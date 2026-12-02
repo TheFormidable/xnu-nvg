@@ -6,6 +6,10 @@
 #define NVG_SEM_OFFSET UINT64_C(0x50000)
 #define NVG_SEM_PAYLOAD UINT32_C(0x13579bdf)
 #define NVG_COPY_COUNT 2u
+#define NVG_VRAM_COUNT 4u
+#define NVG_VRAM_BYTES UINT64_C(0x10000)
+#define NVG_VRAM_DATA UINT64_C(0x1000)
+static inline int nvg_is_copy(unsigned count){return count==NVG_COPY_COUNT||count==NVG_VRAM_COUNT;}
 #define NVG_COPY_BYTES 16384u
 #define NVG_COPY_SRC UINT64_C(0x54000)
 #define NVG_COPY_DST UINT64_C(0x59000)
@@ -14,7 +18,7 @@
 #define NVG_STRESS_COUNT 256u
 #define NVG_WRAP_COUNT 1024u
 #define NVG_WRAP_RING 512u
-static inline unsigned nvg_submit_waves(unsigned count){return count==1?1:count==NVG_COPY_COUNT?2:count==NVG_SERIES_COUNT?5:count==NVG_STRESS_COUNT?9:count==NVG_WRAP_COUNT?4:0;}
+static inline unsigned nvg_submit_waves(unsigned count){return count==1?1:count==NVG_COPY_COUNT?2:count==NVG_VRAM_COUNT?4:count==NVG_SERIES_COUNT?5:count==NVG_STRESS_COUNT?9:count==NVG_WRAP_COUNT?4:0;}
 static inline unsigned nvg_submit_ring(unsigned count){return count==NVG_WRAP_COUNT?NVG_WRAP_RING:32768u;}
 static inline unsigned nvg_submit_put(unsigned count,unsigned total){return total&(nvg_submit_ring(count)-1);}
 #define NVG_CMD_STRIDE 32u
@@ -58,6 +62,21 @@ static inline int nvg_build_copy(uint64_t base,uint64_t bytes,unsigned index,uin
         nvg_copy_header(0x240,3),(uint32_t)(sem>>32),(uint32_t)sem,nvg_release_value(index),
         nvg_copy_header(0x300,1),0x38eu},
         {(uint32_t)cmd,(uint32_t)(cmd>>32)|(NVG_COPY_WORDS<<10)}};
+    return 0;
+}
+/* VRAM is a distinct, owned full 64 KiB VA mapping. No overlap with arena. */
+static inline int nvg_build_vram_copy(uint64_t base,uint64_t bytes,uint64_t local,unsigned index,uint32_t class_engine,struct nvg_copy_packet *out){
+    if(index>=NVG_VRAM_COUNT||(local&4095)||local>(UINT64_C(1)<<40)-NVG_VRAM_BYTES||
+       nvg_build_copy(base,bytes,index%2,class_engine,out))return 22;
+    if(local<base+bytes&&base<local+NVG_VRAM_BYTES)return 22;
+    uint64_t off=nvg_copy_offset(index%2),gpu=local+NVG_VRAM_DATA+off;
+    uint64_t src=index<2?base+NVG_COPY_SRC+off:gpu;
+    uint64_t dst=index<2?gpu:base+NVG_COPY_DST+off;
+    uint64_t sem=base+NVG_SEM_OFFSET+index*NVG_SEM_STRIDE,cmd=base+NVG_CMD_OFFSET+index*NVG_COPY_STRIDE;
+    out->words[3]=(uint32_t)(src>>32);out->words[4]=(uint32_t)src;
+    out->words[5]=(uint32_t)(dst>>32);out->words[6]=(uint32_t)dst;
+    out->words[13]=(uint32_t)(sem>>32);out->words[14]=(uint32_t)sem;out->words[15]=nvg_release_value(index);
+    out->entry[0]=(uint32_t)cmd;out->entry[1]=(uint32_t)(cmd>>32)|(NVG_COPY_WORDS<<10);
     return 0;
 }
 static inline uint8_t nvg_copy_packet_byte(const struct nvg_copy_packet *p,unsigned i){

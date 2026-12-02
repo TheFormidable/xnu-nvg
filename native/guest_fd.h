@@ -55,6 +55,7 @@ int nvg_guest_submit_series(int,struct nvg_submit_result *);
 int nvg_guest_submit_stress(int,struct nvg_submit_result *);
 int nvg_guest_submit_wrap(int,struct nvg_submit_result *);
 int nvg_guest_submit_copy(int,struct nvg_submit_result *);
+int nvg_guest_submit_vram(int,struct nvg_submit_result *);
 #include "rm_dma.h"
 int nvg_guest_dma_map(int,struct nvg_dma_map *);
 int nvg_guest_dma_unmap(int,struct nvg_dma_unmap *);

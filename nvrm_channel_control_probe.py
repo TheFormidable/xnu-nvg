@@ -64,15 +64,16 @@ class SubmitResult(C.Structure):
 assert C.sizeof(SubmitResult)==72
 
 def main():
-    if sys.argv[1:] not in ([],['--execute-one'],['--execute-series'],['--execute-stress'],['--execute-wrap'],['--probe-engines'],['--execute-copy']):return 2
-    execute_copy=sys.argv[1:]==['--execute-copy']
+    if sys.argv[1:] not in ([],['--execute-one'],['--execute-series'],['--execute-stress'],['--execute-wrap'],['--probe-engines'],['--execute-copy'],['--execute-vram']):return 2
+    execute_vram=sys.argv[1:]==['--execute-vram']
+    execute_copy=sys.argv[1:] in (['--execute-copy'],['--execute-vram'])
     execute_wrap=sys.argv[1:]==['--execute-wrap']
     execute_stress=sys.argv[1:]==['--execute-stress']
     execute_series=sys.argv[1:]==['--execute-series']
     probe_engines=sys.argv[1:]==['--probe-engines']
     execute_one=bool(sys.argv[1:]) and not probe_engines
-    expected=2 if execute_copy else 1024 if execute_wrap else 256 if execute_stress else 16 if execute_series else 1
-    expected_waves=2 if execute_copy else 4 if execute_wrap else 9 if execute_stress else 5 if execute_series else 1
+    expected=4 if execute_vram else 2 if execute_copy else 1024 if execute_wrap else 256 if execute_stress else 16 if execute_series else 1
+    expected_waves=4 if execute_vram else 2 if execute_copy else 4 if execute_wrap else 9 if execute_stress else 5 if execute_series else 1
     if sys.platform!='darwin' or os.geteuid()==0:return 2
     a=ABI(Path(__file__).resolve().parent/'build/libnvg_abi.dylib',guest_fd=True)
     lib=a.lib;host=C.CDLL(None)
@@ -90,10 +91,10 @@ def main():
     handles=[];info=Info();dev=Alloc();sub=Alloc()
     arch=Arch();name=Name();values={}
     results=[];va=VA();memory_failures=[]
-    zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False;notifier_read_ok=False;userd_checks=0
+    zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;extra_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False;notifier_read_ok=False;userd_checks=0
     execution=SubmitResult();submit_rc=None
     engine_handles=[];engine_results=[]
-    submit=lib.nvg_guest_submit_copy if execute_copy else lib.nvg_guest_submit_wrap if execute_wrap else lib.nvg_guest_submit_stress if execute_stress else lib.nvg_guest_submit_series if execute_series else lib.nvg_guest_submit_probe;submit.argtypes=[C.c_int,C.POINTER(SubmitResult)];submit.restype=C.c_int
+    submit=lib.nvg_guest_submit_vram if execute_vram else lib.nvg_guest_submit_copy if execute_copy else lib.nvg_guest_submit_wrap if execute_wrap else lib.nvg_guest_submit_stress if execute_stress else lib.nvg_guest_submit_series if execute_series else lib.nvg_guest_submit_probe;submit.argtypes=[C.c_int,C.POINTER(SubmitResult)];submit.restype=C.c_int
     stage_packet=lib.nvg_guest_packet_probe;stage_packet.argtypes=[C.c_int,C.POINTER(MapResult)];stage_packet.restype=C.c_int
     map_usermode=lib.nvg_guest_usermode_probe;map_usermode.argtypes=[C.c_int,C.POINTER(MapResult)];map_usermode.restype=C.c_int
     read_userd=lib.nvg_guest_userd_read;read_userd.argtypes=[C.c_int,C.POINTER(C.c_uint32)];read_userd.restype=C.c_int
@@ -222,6 +223,18 @@ def main():
         qd=DmaMap(root=alloc.object,device=dev.object,dma=vv,memory=rh,length=ring.size,flags=24,status=0xffffffff)
         require(ioctl(fd,0xc0404657,C.byref(qd))==0 and qd.status==0,'ring bind refused status=0x%x errno=%d'%(qd.status,errno()))
         active_dma=(vv,rh,virt.offset)
+        if execute_vram:
+            video=Memory(owner=alloc.object,flags=0x10000,attr=0x18800000,size=65536)
+            video_handle=allocate(0x40,video);require(video_handle is not None,'transfer VRAM allocation refused')
+            result=MapResult();rc=zero(fd,video_handle,C.byref(result))
+            require(not rc and result.bytes==65536 and result.verified==131072,'transfer VRAM zero proof refused')
+            zero_verified+=result.verified
+            video_va=Memory(owner=alloc.object,flags=0x80000,size=65536,vaspace=vh)
+            video_virtual=allocate(0x50a0,video_va);require(video_virtual is not None,'transfer VRAM VA refused')
+            vm=DmaMap(root=alloc.object,device=dev.object,dma=video_virtual,memory=video_handle,length=65536,flags=8,status=0xffffffff)
+            require(ioctl(fd,0xc0404657,C.byref(vm))==0 and vm.status==0,'transfer VRAM bind refused status=0x%x errno=%d'%(vm.status,errno()))
+            extra_dma=(video_virtual,video_handle,video_va.offset)
+            print('NVRM_VRAM_TRANSFER_BIND PASS ram_va=0x%x vram_va=0x%x bytes=65536 zero_verified=131072'%(virt.offset,video_va.offset),flush=True)
         require(ring.size>=0x51000 and virt.size>=0x51000,'combined arena too small')
         print('NVRM_COMMAND_ARENA PASS ring_bytes=%d command_bytes=65536 semaphore_bytes=%d mapped_bytes=%d (reserved only)'%(4096 if execute_wrap else 262144,16384 if execute_wrap else 4096,ring.size),flush=True)
         from blackwell_packet import build_release,self_test
@@ -290,13 +303,18 @@ def main():
                     print('NVRM_FIRST_SUBMIT_RESULT transport=%d errno=%d phase=%d published=%d doorbell=%d completed=%d semaphore=0x%x put=%d token_match=%d timed_out=%d'%(submit_rc,errno() if submit_rc else 0,execution.phase,execution.published,execution.doorbell,execution.completed,execution.value,execution.put,execution.token_match,execution.timed_out),flush=True)
             if execute_one:
                 print('NVRM_SERIES_RESULT packets=%d/%d waves=%d doorbells=%d elapsed_us=%.3f min_wave_us=%.3f max_wave_us=%.3f failure=%d'%(execution.completed,expected,execution.waves,execution.doorbell,execution.elapsed_ns/1000,execution.min_wave_ns/1000,execution.max_wave_ns/1000,execution.failure),flush=True)
-            if execute_copy:print('NVRM_COPY_RESULT completed=%d/2 verified_bytes=%d failure=%d rm_status_or_class=0x%x'%(execution.completed,execution.reserved if not execution.failure else 0,execution.failure,execution.reserved if execution.failure in (11,12) else 0),flush=True)
+            if execute_copy:print(('NVRM_VRAM_COPY_RESULT' if execute_vram else 'NVRM_COPY_RESULT')+' completed=%d/%d verified_bytes=%d failure=%d rm_status_or_class=0x%x'%(execution.completed,expected,execution.reserved if not execution.failure else 0,execution.failure,execution.reserved if execution.failure in (11,12) else 0),flush=True)
             if execute_wrap:print('NVRM_WRAP_RESULT completed=%d wraps=%d final_put=%d ring_entries=512'%(execution.completed,execution.completed//512,execution.put),flush=True)
             schedule_cycles+=1
             if not execute_one:check_userd('AFTER')
             for obj in reversed(engine_handles):release_one(obj,parent=channel)
             release_one(channel,parent=group)
             if execute_one:release_one(um,parent=sub.object)
+        if execute_vram:
+            u=DmaUnmap(root=alloc.object,device=dev.object,dma=video_virtual,memory=video_handle,dma_offset=video_va.offset,status=0xffffffff)
+            require(ioctl(fd,0xc0304658,C.byref(u))==0 and u.status==0,'transfer VRAM unbind refused')
+            extra_dma=None
+            release_one(video_virtual);release_one(video_handle)
         u=DmaUnmap(root=alloc.object,device=dev.object,dma=vv,memory=rh,dma_offset=virt.offset,status=0xffffffff)
         require(ioctl(fd,0xc0304658,C.byref(u))==0 and u.status==0,'ring unbind refused')
         active_dma=None
@@ -345,14 +363,16 @@ def main():
         for obj,parent in reversed(handles):
             # Free the channel first, then unbind before freeing its virtual
             # memory. On ambiguous transport, the VFD rejects further work.
-            if active_dma and obj==active_dma[0]:
-                virtual,physical,offset=active_dma
+            mapping=extra_dma if extra_dma and obj==extra_dma[0] else active_dma if active_dma and obj==active_dma[0] else None
+            if mapping:
+                virtual,physical,offset=mapping
                 u=DmaUnmap(root=alloc.object,device=dev.object,dma=virtual,memory=physical,dma_offset=offset,status=0xffffffff)
                 rc=ioctl(fd,0xc0304658,C.byref(u))
                 if rc or u.status:
                     cleanup_error='DMA cleanup refused status=0x%x errno=%d'%(u.status,errno() if rc else 0)
                     break
-                active_dma=None
+                if mapping==extra_dma:extra_dma=None
+                else:active_dma=None
                 print('NVRM_DMA_FAILURE_CLEANUP PASS',flush=True)
             release=Free(root=alloc.object,parent=parent,object=obj,status=0xffffffff)
             rc=ioctl(fd,0xc0104629,C.byref(release))
@@ -364,14 +384,14 @@ def main():
             print('NVRM_CLEANUP REFUSED '+cleanup_error,file=sys.stderr,flush=True)
             error=(error+'; ' if error else '')+cleanup_error
         elif error:
-            print('NVRM_CLEANUP %s created=%d freed=%d'%('PASS' if created==freed and active_dma is None else 'INCOMPLETE',created,freed),flush=True)
+            print('NVRM_CLEANUP %s created=%d freed=%d'%('PASS' if created==freed and active_dma is None and extra_dma is None else 'INCOMPLETE',created,freed),flush=True)
         if fd>=0 and close(fd):error=error or 'close failed'
         if active and lib.nvg_nvrm_stop():error=error or 'stop failed'
     s=Stats()
     require(stat(C.byref(s))==0,'stats failed')
-    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=((29,29,0,1) if execute_one else (26,26,0,1)):
+    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=((32,32,0,1) if execute_vram else (29,29,0,1) if execute_one else (26,26,0,1)):
         error='physical counters'
-    if not error and (created,freed)!=(29+len(engine_handles),29+len(engine_handles)):error='incomplete hierarchy'
+    if not error and (created,freed)!=(29+len(engine_handles)+2*execute_vram,29+len(engine_handles)+2*execute_vram):error='incomplete hierarchy'
     print('NVRM_RM_HIERARCHY_PROBE %s root=0x%x device=0x%x subdevice=0x%x device_instance=%d subdevice_instance=%d created=%d freed=%d opened=%d closed=%d last_io=0x%x gpu_execution=false' %
           ('REFUSED' if error else 'PASS',alloc.object,dev.object,sub.object,info.device,info.subdevice,created,freed,s.opened,s.closed,s.last_io_status))
     print('NVRM_RM_CAPABILITY_PROBE %s name=%r architecture=0x%x implementation=0x%x revision=0x%x subrevision=0x%x physical_vram_bytes=%d bar1_bytes=%d total_video_bytes=%d heap_free_bytes=%d gpu_execution=false' %
@@ -389,7 +409,7 @@ def main():
     print('NVRM_RM_CHANNEL_PREP_PROBE %s groups=%d contexts=%d created=%d freed=%d gpu_execution=false' %
           ('REFUSED' if error else 'PASS',groups,contexts,created,freed))
     print('NVRM_RM_GPFIFO_PROBE %s channels=%d created=%d freed=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',channels,created,freed))
-    if not error and zero_verified!=0x1c2000:error='incomplete zero verification'
+    if not error and zero_verified!=0x1c2000+0x20000*execute_vram:error='incomplete zero verification'
     print('NVRM_CHANNEL_ZERO_PROBE %s bytes_verified=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',zero_verified))
     if not error and channel_controls!=(3 if notifier_index_ok else 2):error='incomplete channel controls'
     print('NVRM_RM_CHANNEL_CONTROL_PROBE %s controls=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',channel_controls))
@@ -403,8 +423,8 @@ def main():
         if not error and (len(engine_results)!=4 or not all(engine_results)):error='one or more engine objects refused; see RM status'
         print('NVRM_ENGINE_OBJECT_PROBE %s accepted=%d/4 cleanup=%s gpu_execution=false'%('REFUSED' if error else 'PASS',sum(engine_results),str(created==freed and s.opened==s.closed).lower()),flush=True)
     if execute_one:
-        if not error and (submit_rc!=0 or execution.failure or execution.timed_out or execution.completed!=expected or execution.value!=0x13579bdf+expected-1 or (execute_copy and execution.reserved!=16384)):error='GPU release sequence not confirmed; no retry'
-        print(('NVRM_GPU_COPY_PROBE' if execute_copy else 'NVRM_GPU_WRAP_PROBE' if execute_wrap else 'NVRM_GPU_STRESS_PROBE' if execute_stress else 'NVRM_GPU_SERIES_PROBE' if execute_series else 'NVRM_GPU_RELEASE_PROBE')+' %s gpu_execution=%s cleanup=%s'%('REFUSED' if error else 'PASS',str(bool(execution.completed)).lower(),str(created==freed and s.opened==s.closed).lower()),flush=True)
+        if not error and (submit_rc!=0 or execution.failure or execution.timed_out or execution.completed!=expected or execution.value!=0x13579bdf+expected-1 or (execute_copy and execution.reserved!=(32768 if execute_vram else 16384))):error='GPU release sequence not confirmed; no retry'
+        print(('NVRM_GPU_VRAM_PROBE' if execute_vram else 'NVRM_GPU_COPY_PROBE' if execute_copy else 'NVRM_GPU_WRAP_PROBE' if execute_wrap else 'NVRM_GPU_STRESS_PROBE' if execute_stress else 'NVRM_GPU_SERIES_PROBE' if execute_series else 'NVRM_GPU_RELEASE_PROBE')+' %s gpu_execution=%s cleanup=%s'%('REFUSED' if error else 'PASS',str(bool(execution.completed)).lower(),str(created==freed and s.opened==s.closed).lower()),flush=True)
     if error:print(error,file=sys.stderr)
     return 2 if error else 0
 if __name__=='__main__':raise SystemExit(main())

@@ -319,11 +319,11 @@ static int stage_packet(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,ui
  * NVC361_NOTIFY_CHANNEL_PENDING, using the current owned notifier token.
  * Nothing is published until every mapping and initial condition succeeds. */
 struct submit_context {
-    uintptr_t cookie;uint32_t root,sub,objects[4],token;
-    uint64_t sizes[4];volatile uint8_t *maps[4];unsigned depth;
+    uintptr_t cookie;uint32_t root,sub,objects[5],token;
+    uint64_t sizes[5];volatile uint8_t *maps[5];unsigned depth;
     struct nvg_release_packet packets[NVG_WRAP_COUNT];
     unsigned count;
-    struct nvg_copy_packet copies[NVG_COPY_COUNT];
+    struct nvg_copy_packet copies[NVG_VRAM_COUNT];
     struct nvg_submit_result *out;
 };
 static uint64_t monotonic_ns(void){
@@ -342,13 +342,16 @@ static int copy_once(struct submit_context *s){
     volatile uint32_t *put=(volatile uint32_t*)(s->maps[1]+NVG_USERD_GPPUT_OFFSET);
     const volatile struct nvg_notification *slot=(const volatile struct nvg_notification*)(s->maps[2]+16);
     volatile uint32_t *bell=(volatile uint32_t*)(s->maps[3]+0x90);
-    r->phase=5;r->expected=NVG_COPY_COUNT;
+    int vram=s->count==NVG_VRAM_COUNT;
+    volatile uint8_t *local=s->maps[4];
+    r->phase=5;r->expected=s->count;
     if(*put){r->failure=1;return 0;}
     struct nvg_notification n=*slot;
     if(!token_valid(&n,s->token)){r->failure=2;return 0;}
     for(uint64_t i=0;i<s->sizes[0];i++)if(arena[i]){r->failure=3;return 0;}
+    if(vram)for(uint64_t i=0;i<NVG_VRAM_BYTES;i++)if(local[i]){r->failure=15;return 0;}
     for(unsigned i=0;i<NVG_COPY_BYTES;i++)arena[NVG_COPY_SRC+i]=nvg_copy_pattern(i);
-    for(unsigned j=0;j<NVG_COPY_COUNT;j++){
+    for(unsigned j=0;j<s->count;j++){
         const struct nvg_copy_packet *p=&s->copies[j];
         for(unsigned k=0;k<NVG_COPY_WORDS*4;k++)arena[NVG_CMD_OFFSET+j*NVG_COPY_STRIDE+k]=nvg_copy_packet_byte(p,k);
         for(unsigned k=0;k<8;k++)arena[j*8+k]=(uint8_t)(p->entry[k/4]>>(8*(k%4)));
@@ -356,8 +359,8 @@ static int copy_once(struct submit_context *s){
     atomic_thread_fence(memory_order_seq_cst);
     for(uint64_t i=0;i<s->sizes[0];i++){
         uint8_t expected=0;
-        if(i<16){const struct nvg_copy_packet *p=&s->copies[i/8];expected=(uint8_t)(p->entry[(i%8)/4]>>(8*(i%4)));}
-        else if(i>=NVG_CMD_OFFSET&&i<NVG_CMD_OFFSET+NVG_COPY_COUNT*NVG_COPY_STRIDE){
+        if(i<s->count*8u){const struct nvg_copy_packet *p=&s->copies[i/8];expected=(uint8_t)(p->entry[(i%8)/4]>>(8*(i%4)));}
+        else if(i>=NVG_CMD_OFFSET&&i<NVG_CMD_OFFSET+s->count*NVG_COPY_STRIDE){
             uint64_t off=i-NVG_CMD_OFFSET;expected=nvg_copy_packet_byte(&s->copies[off/NVG_COPY_STRIDE],(unsigned)(off%NVG_COPY_STRIDE));
         }else if(i>=NVG_COPY_SRC&&i<NVG_COPY_SRC+NVG_COPY_BYTES)expected=nvg_copy_pattern(i-NVG_COPY_SRC);
         if(arena[i]!=expected){r->failure=4;return 0;}
@@ -365,7 +368,7 @@ static int copy_once(struct submit_context *s){
     uint64_t all_start=monotonic_ns();
     if(!all_start){r->failure=5;return 0;}
     r->token_match=1;
-    for(unsigned j=0;j<NVG_COPY_COUNT;j++){
+    for(unsigned j=0;j<s->count;j++){
         const volatile uint32_t *sem=(const volatile uint32_t*)(arena+NVG_SEM_OFFSET+j*NVG_SEM_STRIDE);
         if(*put!=j||*sem){r->failure=6;break;}
         uint64_t start=monotonic_ns();
@@ -398,10 +401,16 @@ static int copy_once(struct submit_context *s){
         uint64_t ns=finish-start;
         if(!r->waves||ns<r->min_wave_ns)r->min_wave_ns=ns;
         if(ns>r->max_wave_ns)r->max_wave_ns=ns;
-        unsigned offset=nvg_copy_offset(j),len=nvg_copy_length(j);
+        unsigned offset=nvg_copy_offset(j%2),len=nvg_copy_length(j%2);
+        unsigned downloaded=vram?(j<2?0:offset+len):offset+len;
+        unsigned uploaded=vram?(j<2?offset+len:NVG_COPY_BYTES):0;
         for(unsigned i=0;i<NVG_COPY_BYTES;i++){
-            uint8_t expected=i<offset+len?nvg_copy_pattern(i):0;
+            uint8_t expected=i<downloaded?nvg_copy_pattern(i):0;
             if(arena[NVG_COPY_SRC+i]!=nvg_copy_pattern(i)||arena[NVG_COPY_DST+i]!=expected){r->failure=13;break;}
+        }
+        if(vram)for(uint64_t i=0;!r->failure&&i<NVG_VRAM_BYTES;i++){
+            uint8_t expected=i>=NVG_VRAM_DATA&&i<NVG_VRAM_DATA+uploaded?nvg_copy_pattern(i-NVG_VRAM_DATA):0;
+            if(local[i]!=expected)r->failure=16;
         }
         for(uint64_t i=NVG_COPY_SRC+NVG_COPY_BYTES;!r->failure&&i<NVG_COPY_DST;i++)if(arena[i])r->failure=14;
         for(uint64_t i=NVG_COPY_DST+NVG_COPY_BYTES;!r->failure&&i<NVG_ARENA_BYTES;i++)if(arena[i])r->failure=14;
@@ -530,10 +539,10 @@ static int map_submit_next(volatile uint8_t *addr,void *opaque){
     unsigned i=s->depth++;
     s->maps[i]=addr;
     int rc;
-    if(s->depth==4)rc=s->count==NVG_COPY_COUNT?copy_once(s):release_once(s);
+    if(s->depth==(s->count==NVG_VRAM_COUNT?5u:4u))rc=nvg_is_copy(s->count)?copy_once(s):release_once(s);
     else{
         unsigned j=s->depth;struct nvg_map_result result={0};
-        rc=memory_pass(s->cookie,s->root,s->sub,s->objects[j],j==1||j==3,
+        rc=memory_pass(s->cookie,s->root,s->sub,s->objects[j],j==1||j==3||j==4,
             s->sizes[j],0,0,&result,NULL,NULL,0,NULL,0,map_submit_next,s);
     }
     s->maps[i]=NULL;s->depth--;
@@ -541,13 +550,15 @@ static int map_submit_next(volatile uint8_t *addr,void *opaque){
 }
 static int submit_release(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,
                           uint32_t arena,uint32_t userd,uint32_t notifier,uint32_t usermode,
-                          uint64_t bytes,uint64_t userd_bytes,uint64_t va,uint32_t token,unsigned count,uint32_t class_engine,
+                          uint64_t bytes,uint64_t userd_bytes,uint64_t va,uint32_t token,unsigned count,uint32_t class_engine,uint32_t transfer,uint64_t transfer_base,
                           struct nvg_submit_result *out){
     (void)ctx;
-    struct submit_context s={.cookie=cookie,.root=root,.sub=sub,.objects={arena,userd,notifier,usermode},
-        .token=token,.sizes={bytes,userd_bytes,NVG_NOTIFIER_BYTES,NVG_USERMODE_BYTES},.count=count,.out=out};
+    struct submit_context s={.cookie=cookie,.root=root,.sub=sub,.objects={arena,userd,notifier,usermode,transfer},
+        .token=token, .sizes={bytes,userd_bytes,NVG_NOTIFIER_BYTES,NVG_USERMODE_BYTES,NVG_VRAM_BYTES},.count=count,.out=out};
     if(!token||userd_bytes!=UINT64_C(0x80000)||!nvg_submit_waves(count))return 22;
-    if(count==NVG_COPY_COUNT){for(unsigned i=0;i<count;i++)if(nvg_build_copy(va,bytes,i,class_engine,&s.copies[i]))return 22;}
+    if(count==NVG_VRAM_COUNT){if(!transfer||!transfer_base)return 22;for(unsigned i=0;i<count;i++)if(nvg_build_vram_copy(va,bytes,transfer_base,i,class_engine,&s.copies[i]))return 22;}
+    else if(transfer||transfer_base)return 22;
+    else if(count==NVG_COPY_COUNT){for(unsigned i=0;i<count;i++)if(nvg_build_copy(va,bytes,i,class_engine,&s.copies[i]))return 22;}
     else {if(class_engine)return 22;for(unsigned i=0;i<count;i++)if(nvg_build_release_at(va,bytes,i,&s.packets[i]))return 22;}
     struct nvg_map_result result={0};out->phase=1;
     int rc=memory_pass(cookie,root,sub,arena,0,bytes,0,0,&result,NULL,NULL,0,NULL,0,map_submit_next,&s);

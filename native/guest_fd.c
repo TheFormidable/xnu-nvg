@@ -473,6 +473,7 @@ int nvg_guest_submit_series(int fd,struct nvg_submit_result *out){return guest_s
 int nvg_guest_submit_stress(int fd,struct nvg_submit_result *out){return guest_submit(fd,256,out);}
 int nvg_guest_submit_wrap(int fd,struct nvg_submit_result *out){return guest_submit(fd,1024,out);}
 int nvg_guest_submit_copy(int fd,struct nvg_submit_result *out){return guest_submit(fd,2,out);}
+int nvg_guest_submit_vram(int fd,struct nvg_submit_result *out){return guest_submit(fd,4,out);}
 int nvg_guest_dma_map(int fd,struct nvg_dma_map *arg){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;

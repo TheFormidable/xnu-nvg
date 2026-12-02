@@ -43,6 +43,18 @@ int main(void){
     assert(nvg_build_copy(0,NVG_ARENA_BYTES,2,1,&cp)==22&&!nvg_copy_packet_byte(&cp,72));
     assert(nvg_build_copy(0,NVG_ARENA_BYTES,0,0,&cp)==22);
     assert(NVG_COPY_SRC+NVG_COPY_BYTES<NVG_COPY_DST&&NVG_COPY_DST+NVG_COPY_BYTES<NVG_ARENA_BYTES);
+    for(unsigned i=0;i<4;i++){
+        assert(!nvg_build_vram_copy(UINT64_C(0x200000000),NVG_ARENA_BYTES,UINT64_C(0x300000000),i,0x123cab5,&cp));
+        unsigned off=nvg_copy_offset(i%2);
+        assert(cp.words[3]==(i<2?2:3)&&cp.words[4]==(i<2?0x54000:0x1000)+off);
+        assert(cp.words[5]==(i<2?3:2)&&cp.words[6]==(i<2?0x1000:0x59000)+off);
+        assert(cp.words[14]==0x50000+i*16&&cp.words[15]==NVG_SEM_PAYLOAD+i);
+        assert(cp.entry[0]==0x40000+i*128&&cp.entry[1]==0x4802);
+    }
+    assert(nvg_build_vram_copy(0,NVG_ARENA_BYTES,0x1000,0,1,&cp)==22);
+    assert(nvg_build_vram_copy(0,NVG_ARENA_BYTES,UINT64_C(1)<<40,0,1,&cp)==22);
+    assert(nvg_build_vram_copy(0,NVG_ARENA_BYTES,0x100000,4,1,&cp)==22);
+    puts("BLACKWELL_VRAM_PACKET_FIXTURE PASS: distinct bounded VA ranges, upload and download");
     puts("BLACKWELL_COPY_PACKET_FIXTURE PASS: two bounded virtual copies and CE completion");
     puts("BLACKWELL_WRAP_PACKET_FIXTURE PASS: 1024 disjoint commands, modulo producer and bounds");
     puts("BLACKWELL_SERIES_PACKET_FIXTURE PASS: 1024 distinct commands, destinations and values");
