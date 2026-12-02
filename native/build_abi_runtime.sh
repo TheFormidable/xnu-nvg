@@ -20,7 +20,7 @@ tmp="$out.tmp.$$"
 trap 'rm -f "$tmp"' EXIT
 echo "Building ABI runtime: $out"
 "${compiler[@]}" --version
-"${compiler[@]}" -std=c11 -O2 -fno-builtin -fno-fast-math -frounding-math -ftrapping-math -Wall -Wextra -Werror "${opts[@]}" -pthread linux_runtime.c pthread_bridge.c thread_bridge.c numeric_bridge.c fs_bridge.c stdio_bridge.c link_bridge.c fd_vm_bridge.c vfd.c guest_fd.c guest_consumers.c guest_events.c guest_entry.c -lm -o "$tmp"
+"${compiler[@]}" -std=c11 -O2 -fno-builtin -fno-fast-math -frounding-math -ftrapping-math -Wall -Wextra -Werror "${opts[@]}" -pthread linux_runtime.c pthread_bridge.c thread_bridge.c numeric_bridge.c fs_bridge.c stdio_bridge.c link_bridge.c fd_vm_bridge.c vfd.c guest_fd.c guest_consumers.c guest_events.c guest_entry.c signal_bridge.c -lm -o "$tmp"
 test -s "$tmp"
 python3 - "$tmp" <<'PY'
 import ctypes
@@ -33,6 +33,7 @@ from sys import path
 path.insert(0,'..')
 from abi_support import ABI
 ABI(sys.argv[1],guest_fd=True)
+ABI(sys.argv[1])
 for name in ('guest_stdio_init','guest_stdio_shutdown','guest_stdio_slot'):
     getattr(lib,'nvg_'+name)
 print("ABI_RUNTIME_LOAD PASS: required native exports and guest profile")

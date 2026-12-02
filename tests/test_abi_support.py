@@ -185,3 +185,15 @@ class ABI_Test(unittest.TestCase):
             self.assertTrue(all(s.value is None for s in slots))
             self.assertEqual(a.lib.nvg_guest_empty(),1)
             out.write(b'host remains open')
+
+    def test_signal_ppoll_versions(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        a=ABI(p,guest_fd=True);legacy=ABI(p);h=ctypes.CDLL(None)
+        for n,provider in [('sigfillset','libc.so.6'),('sigprocmask','libc.so.6'),('pthread_sigmask','libpthread.so.0')]:
+            self.assertTrue(a.resolve(n,provider,'GLIBC_2.2.5',h)[0])
+            self.assertIsNone(a.resolve(n,provider,'GLIBC_9.9',h)[0])
+        self.assertTrue(a.resolve('ppoll','libc.so.6','GLIBC_2.4',h)[0])
+        self.assertIsNone(a.resolve('ppoll','libc.so.6','GLIBC_2.2.5',h)[0])
+        self.assertIsNone(legacy.resolve('ppoll','libc.so.6','GLIBC_2.4',h)[0])
+        self.assertIsNone(a.resolve('sigaction','libpthread.so.0','GLIBC_2.2.5',h)[0])

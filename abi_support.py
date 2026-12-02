@@ -4,6 +4,8 @@ from pathlib import Path
 BASE='GLIBC_2.2.5'
 WEAK_REVIEWED=set('pthread_once pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split())
 WRAPPED={
+    **{('libc.so.6',BASE,n):'nvg_'+n for n in 'sigemptyset sigfillset sigaddset sigdelset sigismember sigprocmask'.split()},
+    ('libpthread.so.0',BASE,'pthread_sigmask'):'nvg_pthread_sigmask',
     **{('libc.so.6',BASE,n):'nvg_'+n for n in 'dup pipe ftruncate ftruncate64 mmap mmap64 munmap mprotect mlock munlock madvise posix_madvise'.split()},
     **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'read write close lseek lseek64 fcntl'.split()},
     **{('libdl.so.2',BASE,n):'nvg_'+n for n in 'dlopen dlsym dlvsym dlclose dlerror'.split()},
@@ -50,6 +52,7 @@ for name in 'open open64 read write close fcntl lseek lseek64 poll select socket
 for provider in ('libc.so.6','libpthread.so.0'):
     for name in ('openat','openat64'):
         GUEST_WRAPPED[(provider,'GLIBC_2.4',name)]=_GUEST_NAMES[name]
+GUEST_WRAPPED[('libc.so.6','GLIBC_2.4','ppoll')]='nvg_guest_ppoll'
 GUEST_WRAPPED[('libc.so.6',BASE,'writev')]=_GUEST_NAMES['writev']
 GUEST_WRAPPED[('libc.so.6','GLIBC_2.9','pipe2')]=_GUEST_NAMES['pipe2']
 GUEST_WRAPPED[('libc.so.6','GLIBC_2.28','fcntl64')]=_GUEST_NAMES['fcntl64']
