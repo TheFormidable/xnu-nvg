@@ -210,10 +210,8 @@ def main():
                 faults.append(values)
                 print('ELF_FAULT_DETAIL '+json.dumps(values,sort_keys=True),flush=True)
         success=rc==0 and any(e.get('event')=='result' and e.get('status')=='PASS' and e.get('driver_execution') for e in events)
-        hits=re.findall(r'^NVG_PENDING_CALL symbol=([A-Za-z0-9_]+)
-    return 0 if all(x['passed'] for x in report) else 2
-if __name__=='__main__':raise SystemExit(main())
-,output,re.M)
+        hits=[match.group(1) for line in output.splitlines()
+              if (match:=re.fullmatch(r'NVG_PENDING_CALL symbol=([A-Za-z0-9_]+)',line))]
         label='ELF_FULL_DIAGNOSTIC' if a.full_diagnostic else 'ELF_FIRST_EXEC'
         status='RETURNED' if a.full_diagnostic and success else 'PASS' if success else 'PENDING_CALL' if rc==86 and hits else 'NOT_PASS'
         print('%s %s mode=%s returncode=%s'%(label,status,mode,rc),flush=True)
