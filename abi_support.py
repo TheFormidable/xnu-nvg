@@ -4,6 +4,9 @@ from pathlib import Path
 BASE='GLIBC_2.2.5'
 WEAK_REVIEWED=set('pthread_once pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split())
 WRAPPED={
+    **{('libc.so.6',BASE,n):'nvg_'+n for n in 'unlink remove mkdir symlink chmod chown chdir access readlink getcwd dirname flock mkstemp'.split()},
+    ('libc.so.6','GLIBC_2.3','realpath'):'nvg_realpath',
+    ('libc.so.6','GLIBC_2.4','faccessat'):'nvg_faccessat',
     **{('libc.so.6',BASE,n):'nvg_'+n for n in 'strcasecmp strncasecmp strcoll strtok tolower toupper isalpha isalnum isdigit isspace isxdigit isprint islower isupper iswalpha iswdigit btowc wctob __ctype_get_mb_cur_max strerror strerror_r sched_yield usleep clock'.split()},
     ('libpthread.so.0',BASE,'nanosleep'):'nvg_nanosleep',
     **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'sem_init sem_destroy sem_post sem_wait sem_trywait sem_timedwait sem_getvalue'.split()},
@@ -38,7 +41,7 @@ DIRECT_ABI=set('getpid getuid geteuid getgid getegid getpagesize stpcpy strncat 
 # All previously bound descriptor producers/consumers switch as a single profile.
 # No fallback to native descriptor entry points for migrated names.
 _GUEST_NAMES={
-    **{n:'nvg_guest_'+n for n in 'read write close lseek ftruncate mmap fopen fdopen fclose fileno opendir closedir dirfd socket socketpair send recv shutdown poll select bind connect listen accept setsockopt sendmsg recvmsg dup2 pipe2 printf puts putchar fflush writev'.split()},
+    **{n:'nvg_guest_'+n for n in 'read write close lseek ftruncate mmap fopen fdopen fclose fileno opendir closedir dirfd socket socketpair send recv shutdown poll select bind connect listen accept setsockopt sendmsg recvmsg dup2 pipe2 printf puts putchar fflush writev flock mkstemp faccessat'.split()},
     **{n:'nvg_guest_'+target for n,target in {
         'open':'open_abi','open64':'open_abi','openat':'openat_abi','openat64':'openat_abi',
         'dup':'dup_abi','pipe':'pipe_abi','fcntl':'fcntl_abi','fcntl64':'fcntl_abi',

@@ -222,3 +222,15 @@ class ABI_Test(unittest.TestCase):
             self.assertTrue(a.resolve('nanosleep','libpthread.so.0','GLIBC_2.2.5',h)[0])
             self.assertIsNone(a.resolve('__xpg_strerror_r','libc.so.6','GLIBC_2.3.4',h)[0])
             self.assertIsNone(a.resolve('__newlocale','libc.so.6','GLIBC_2.2.5',h)[0])
+
+    def test_path_versions(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        h=ctypes.CDLL(None);legacy=ABI(p);guest=ABI(p,guest_fd=True)
+        for name,version in [('faccessat','GLIBC_2.4'),('flock','GLIBC_2.2.5'),('mkstemp','GLIBC_2.2.5')]:
+            self.assertEqual(guest.resolve(name,'libc.so.6',version,h)[1],'linux_abi:nvg_guest_'+name)
+            self.assertNotEqual(guest.resolve(name,'libc.so.6',version,h)[0],legacy.resolve(name,'libc.so.6',version,h)[0])
+        self.assertTrue(guest.resolve('realpath','libc.so.6','GLIBC_2.3',h)[0])
+        self.assertIsNone(guest.resolve('realpath','libc.so.6','GLIBC_2.2.5',h)[0])
+        self.assertIsNone(guest.resolve('__xmknod','libc.so.6','GLIBC_2.2.5',h)[0])
+        self.assertIsNone(guest.resolve('lockf','libc.so.6','GLIBC_2.2.5',h)[0])
