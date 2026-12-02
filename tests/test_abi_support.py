@@ -234,3 +234,17 @@ class ABI_Test(unittest.TestCase):
         self.assertIsNone(guest.resolve('realpath','libc.so.6','GLIBC_2.2.5',h)[0])
         self.assertIsNone(guest.resolve('__xmknod','libc.so.6','GLIBC_2.2.5',h)[0])
         self.assertIsNone(guest.resolve('lockf','libc.so.6','GLIBC_2.2.5',h)[0])
+
+    def test_system_versions(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        h=ctypes.CDLL(None)
+        for guest in (False,True):
+            a=ABI(p,guest_fd=guest)
+            for n in 'sysconf get_nprocs getenv uname gethostname getlogin_r getrlimit getrusage getpwuid_r getpwnam_r'.split():
+                self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
+                self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
+            self.assertTrue(a.resolve('__sched_cpucount','libc.so.6','GLIBC_2.6',h)[0])
+            for n in ('setrlimit','gnu_get_libc_version','sched_getaffinity'):
+                self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
+            self.assertIsNone(a.resolve('sched_getaffinity','libc.so.6','GLIBC_2.3.4',h)[0])

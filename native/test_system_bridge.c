@@ -1,0 +1,46 @@
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1
+#else
+#define _GNU_SOURCE 1
+#endif
+#include "system_bridge.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <string.h>
+#include <errno.h>
+#include <sys/utsname.h>
+#include <sys/resource.h>
+int *nvg_errno_location(void);
+int main(void){
+    int *e=nvg_errno_location();*e=77;errno=EBUSY;
+    assert(nvg_sysconf(30)==sysconf(_SC_PAGESIZE));
+    assert(nvg_sysconf(84)==sysconf(_SC_NPROCESSORS_ONLN));
+    assert(nvg_get_nprocs()>0&&nvg_sysconf(85)>0);
+    assert(nvg_sysconf(-123)==-1&&*e==22);
+    assert(!setenv("NVG_SYSTEM_FIXTURE","native",1));
+    *e=77;errno=EBUSY;
+    assert(!strcmp(nvg_getenv("NVG_SYSTEM_FIXTURE"),"native")&&*e==77&&errno==EBUSY);
+    assert(!unsetenv("NVG_SYSTEM_FIXTURE"));
+    struct {uint64_t before;struct nvg_utsname u;uint64_t after;} g={.before=123,.after=456};
+    struct utsname native;assert(!uname(&native)&&!nvg_uname(&g.u));
+    assert(!strncmp(g.u.sysname,native.sysname,64)&&g.before==123&&g.after==456);
+    char host[1024];assert(!nvg_gethostname(host,sizeof(host)));
+    if(strlen(host)>1){char small[2]={0,99};assert(nvg_gethostname(small,1)==-1&&*e==36&&small[1]==99);}
+    struct nvg_rlimit limit;struct rlimit real;
+    assert(!getrlimit(RLIMIT_NOFILE,&real)&&!nvg_getrlimit(7,&limit));
+    assert(limit.cur==(real.rlim_cur==RLIM_INFINITY?UINT64_MAX:(uint64_t)real.rlim_cur));
+    assert(nvg_getrlimit(99,&limit)==-1&&*e==95);
+    struct {uint64_t before;struct nvg_rusage u;uint64_t after;} usage={.before=111,.after=222};
+    assert(!nvg_getrusage(0,&usage.u)&&usage.u.maxrss>=0&&usage.before==111&&usage.after==222);
+    struct nvg_passwd pw,*found=NULL;char buf[32768],buf2[32768];
+    *e=77;assert(!nvg_getpwuid_r(getuid(),&pw,buf,sizeof(buf),&found)&&found==&pw&&pw.uid==getuid()&&pw.name&&*e==77);
+    struct nvg_passwd pw2,*found2=NULL;
+    assert(!nvg_getpwnam_r(pw.name,&pw2,buf2,sizeof(buf2),&found2)&&found2==&pw2&&pw2.uid==pw.uid);
+    uint64_t mask[2]={0xff,UINT64_C(1)<<63};
+    assert(nvg___sched_cpucount(sizeof(mask),mask)==9);
+    assert(nvg___sched_cpucount(0,NULL)==0);
+    assert(nvg___sched_cpucount(1,NULL)==-1&&*e==14);
+    puts("SYSTEM_ABI_FIXTURE PASS: sysconf, host identity, environment, resource layouts, account lookup and CPU mask count");
+}

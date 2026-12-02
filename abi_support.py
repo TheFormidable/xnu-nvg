@@ -4,6 +4,8 @@ from pathlib import Path
 BASE='GLIBC_2.2.5'
 WEAK_REVIEWED=set('pthread_once pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split())
 WRAPPED={
+    **{('libc.so.6',BASE,n):'nvg_'+n for n in 'sysconf get_nprocs getenv uname gethostname getlogin_r getrlimit getrusage getpwuid_r getpwnam_r'.split()},
+    ('libc.so.6','GLIBC_2.6','__sched_cpucount'):'nvg___sched_cpucount',
     **{('libc.so.6',BASE,n):'nvg_'+n for n in 'unlink remove mkdir symlink chmod chown chdir access readlink getcwd dirname flock mkstemp'.split()},
     ('libc.so.6','GLIBC_2.3','realpath'):'nvg_realpath',
     ('libc.so.6','GLIBC_2.4','faccessat'):'nvg_faccessat',
