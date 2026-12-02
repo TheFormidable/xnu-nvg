@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <sys/types.h>
 #include "rm_version.h"
+#include "rm_card.h"
 /* Separate guest integer namespace. Never use a returned integer in host libc.
  * Integer operations return -1 and set Linux errno on failure. */
 int nvg_guest_import(int host_fd,int cloexec);
@@ -32,4 +33,5 @@ int nvg_guest_import_socket(int,int);
 int nvg_guest_install_stdio_fd(int,int);
 int nvg_guest_version(int,struct nvg_rm_version *);
 int nvg_guest_ioctl_abi(int,unsigned long,...);
+int nvg_guest_card(int,struct nvg_rm_card *,size_t);
 #endif

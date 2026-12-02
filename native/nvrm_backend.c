@@ -69,6 +69,21 @@ static int query_version(void *ctx,uintptr_t cookie,struct nvg_rm_version *out){
     }
     *out=response;return 0;
 }
+static int query_card(void *ctx,uintptr_t cookie,struct nvg_rm_card *out){
+    (void)ctx;
+    const uint64_t command=NVG_ESC_CARD_INFO;
+    struct nvg_rm_card input={0},response={0};
+    size_t length=sizeof(response);
+    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
+        &input,sizeof(input),NULL,NULL,&response,&length);
+    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
+        pthread_mutex_lock(&diagnostic);
+        stats.last_io_status=(uint32_t)kr;
+        pthread_mutex_unlock(&diagnostic);
+        return 5;
+    }
+    *out=response;return 0;
+}
 static void close_control(void *ctx,uintptr_t cookie){
     (void)ctx;
     kern_return_t kr=IOServiceClose((io_connect_t)cookie);
@@ -81,7 +96,7 @@ int nvg_nvrm_start(void){
     if(!active){
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
-        rc=nvg_vfd_init_version(&ops,NULL,query_version);
+        rc=nvg_vfd_init_queries(&ops,NULL,query_version,query_card);
         if(!rc){
             pthread_mutex_lock(&diagnostic);memset(&stats,0,sizeof(stats));
             pthread_mutex_unlock(&diagnostic);active=1;

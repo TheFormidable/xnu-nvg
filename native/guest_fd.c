@@ -353,3 +353,24 @@ int nvg_guest_version(int fd,struct nvg_rm_version *arg){
     pthread_mutex_unlock(&lock);
     return rc?fail(rc):0;
 }
+
+/* Output array is caller-owned writable guest memory. The actual service
+ * exposes one GPU. Only after a valid physical reply, zero unused records. */
+int nvg_guest_card(int fd,struct nvg_rm_card *arg,size_t n){
+    if(!n||n>NVG_CARD_MAX)return fail(22);
+    pthread_mutex_lock(&lock);
+    int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL)rc=25;
+    else if(!arg)rc=14;
+    else{
+        struct nvg_rm_card card={0};
+        rc=nvg_vfd_card(table[fd].token,&card);
+        if(!rc){
+            memset(arg,0,n*sizeof(*arg));
+            memcpy(arg,&card,sizeof(card));
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    return rc?fail(rc):0;
+}

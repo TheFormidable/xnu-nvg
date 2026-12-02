@@ -31,9 +31,17 @@ int nvg_guest_fcntl_abi(int fd,int cmd,...){
 
 /* Unknown words are refused before reading a variadic argument. */
 int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
-    if(request!=NVG_IOCTL_CHECK_VERSION){*nvg_errno_location()=25;return -1;}
+    if(request==NVG_IOCTL_CHECK_VERSION){
+        va_list ap;va_start(ap,request);
+        struct nvg_rm_version *arg=va_arg(ap,struct nvg_rm_version *);
+        va_end(ap);return nvg_guest_version(fd,arg);
+    }
+    size_t bytes=(request>>16)&0x3fff;
+    if((request&~UINT64_C(0x3fff0000))!=UINT64_C(0xc00046c8)||
+       !bytes||bytes%sizeof(struct nvg_rm_card)||bytes/sizeof(struct nvg_rm_card)>NVG_CARD_MAX){
+        *nvg_errno_location()=25;return -1;
+    }
     va_list ap;va_start(ap,request);
-    struct nvg_rm_version *arg=va_arg(ap,struct nvg_rm_version *);
-    va_end(ap);
-    return nvg_guest_version(fd,arg);
+    struct nvg_rm_card *arg=va_arg(ap,struct nvg_rm_card *);
+    va_end(ap);return nvg_guest_card(fd,arg,bytes/sizeof(*arg));
 }

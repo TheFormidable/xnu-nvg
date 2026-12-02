@@ -14,6 +14,17 @@ class Stats(C.Structure):
 class Version(C.Structure):
     _fields_=[('cmd',C.c_uint32),('reply',C.c_uint32),('version',C.c_char*64)]
 
+class PCI(C.Structure):
+    _fields_=[('domain',C.c_uint32),('bus',C.c_uint8),('slot',C.c_uint8),
+              ('function',C.c_uint8),('pad',C.c_uint8),('vendor_id',C.c_uint16),('device_id',C.c_uint16)]
+class Card(C.Structure):
+    _fields_=[('valid',C.c_uint8),('pad0',C.c_uint8*3),('pci',PCI),
+              ('gpu_id',C.c_uint32),('interrupt_line',C.c_uint16),('pad1',C.c_uint16),
+              ('reg_address',C.c_uint64),('reg_size',C.c_uint64),
+              ('fb_address',C.c_uint64),('fb_size',C.c_uint64),
+              ('minor_number',C.c_uint32),('dev_name',C.c_uint8*10),('pad2',C.c_uint8*2)]
+assert C.sizeof(Card)==72 and Card.reg_address.offset==24 and Card.minor_number.offset==56
+
 def require(ok,message):
     if not ok:raise RuntimeError(message)
 
@@ -31,8 +42,9 @@ def main():
     dup=resolved('dup',C.c_int,C.c_int)
     close=resolved('close',C.c_int,C.c_int)
     read=resolved('read',C.c_ssize_t,C.c_int,C.c_void_p,C.c_size_t)
-    ioctl=resolved('ioctl',C.c_int,C.c_int,C.c_ulong,C.POINTER(Version))
+    ioctl=resolved('ioctl',C.c_int,C.c_int,C.c_ulong,C.c_void_p)
     version=Version(50,0,b'')
+    cards=(Card*32)()
     start=lib.nvg_nvrm_start;start.argtypes=[];start.restype=C.c_int
     stop=lib.nvg_nvrm_stop;stop.argtypes=[];stop.restype=C.c_int
     stat=lib.nvg_nvrm_stats;stat.argtypes=[C.POINTER(Stats)];stat.restype=C.c_int
@@ -65,6 +77,11 @@ def main():
         require(ioctl(alias,0xc04846d2,C.byref(version))==0,'RM version query refused: '+str(errno()))
         require(version.reply==1,'RM version reply not recognized')
         require(version.version==b'620.70.06','RM version mismatch: '+repr(version.version))
+        require(ioctl(alias,0xc00046c8|(C.sizeof(cards)<<16),C.byref(cards))==0,
+                'RM card query refused: '+str(errno()))
+        require(cards[0].valid==1 and cards[0].pci.vendor_id==0x10de and cards[0].pci.device_id,
+                'invalid physical card identity')
+        require(all(bytes(c)==bytes(Card()) for c in cards[1:]),'unexpected extra card records')
         byte=C.c_char()
         require(read(alias,C.byref(byte),1)==-1 and errno()==95,'control read not refused')
         require(close(alias)==0,'final close failed');fds.remove(alias)
@@ -83,6 +100,11 @@ def main():
           ('REFUSED' if error else 'PASS',first.value,s.opened,s.closed,s.caps_ok,s.last_io_status))
     print('NVRM_RM_VERSION_PROBE %s version=%r reply=%d gpu_execution=false' %
           ('REFUSED' if error else 'PASS',version.version,version.reply))
+    card=cards[0]
+    print('NVRM_RM_CARD_PROBE %s pci=%04x:%02x:%02x.%x vendor=0x%04x device=0x%04x gpu_id=0x%x minor=%d reg_bytes=%d fb_bar_bytes=%d gpu_execution=false' %
+          ('REFUSED' if error else 'PASS',card.pci.domain,card.pci.bus,card.pci.slot,
+           card.pci.function,card.pci.vendor_id,card.pci.device_id,card.gpu_id,
+           card.minor_number,card.reg_size,card.fb_size))
     if error:print(error,file=sys.stderr)
     return 2 if error else 0
 if __name__=='__main__':raise SystemExit(main())
