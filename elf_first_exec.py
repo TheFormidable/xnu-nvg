@@ -45,6 +45,7 @@ def run_child(args):
     require(mmap.PAGESIZE==PAGE,'unsupported host page size')
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
     require(args.metadata=='baseline' or args.full_diagnostic,'metadata experiments require full diagnostic')
+    require(not args.trace_imports or args.full_diagnostic,'import tracing requires full diagnostic')
     root=Path(args.driver_dir).resolve(strict=True)
     inv=combine_inventories(json.loads(Path(args.inventory).read_text()),[json.loads(Path(x).read_text()) for x in args.extra_inventory])
     images=[];rows={}
@@ -83,6 +84,15 @@ def run_child(args):
             from link_support import set_worker_paths
             set_worker_paths(abi,mapped)
             emit('loader_paths',modules=[m.path.name for m in mapped])
+        trace_state=None
+        if args.trace_imports:
+            from import_trace import setup,code_windows
+            trace_state=setup(mapped,bindings,emit)
+            code_windows(mapped,emit)
+        def flush_import_trace():
+            if trace_state is not None:
+                from import_trace import report
+                report(trace_state,mapped,emit)
         jobs=[]
         for m in mapped:
             # First run supports DT_INIT only. Refuse unknown init-array ABI.
@@ -132,6 +142,7 @@ def run_child(args):
             emit('negotiate_enter',requested=v.value)
             rc=C.CFUNCTYPE(C.c_int32,C.POINTER(C.c_uint32))(negotiation)(C.byref(v))
             emit('negotiate_return',vk_result=rc,version=v.value)
+            flush_import_trace()
             if rc!=0 or not 1<=v.value<=args.icd_version:
                 emit('result',status='NEGOTIATION_REFUSED',constructors_returned=completed,driver_execution=bool(completed),gpu_execution=False)
                 os._exit(2)
@@ -144,6 +155,7 @@ def run_child(args):
             address=call(None,name)
             owner=next((m for m in mapped if address and m.contains(address-m.base,1,1)),None)
             emit('gipa_return',name=name.decode(),address=hex(address or 0),module=owner.path.name if owner else None,offset=hex(address-owner.base) if owner else None)
+            if args.mode=='egl-gipa' or not owner:flush_import_trace()
             if not owner:
                 emit('result',status='GIPA_REFUSED',constructors_returned=completed,driver_execution=True,gpu_execution=False);os._exit(2)
             if args.mode=='egl-enumerate-version':
@@ -151,6 +163,7 @@ def run_child(args):
                 emit('enumerate_version_enter')
                 rc=C.CFUNCTYPE(C.c_int32,C.POINTER(C.c_uint32))(address)(C.byref(v))
                 emit('enumerate_version_return',vk_result=rc,api_version=v.value)
+                flush_import_trace()
                 if rc or not v.value:
                     emit('result',status='VERSION_REFUSED',constructors_returned=completed,driver_execution=True,gpu_execution=False);os._exit(2)
                 api_version=v.value
@@ -172,6 +185,7 @@ def main():
     p.add_argument('--icd-version',type=int,choices=(1,2,3,4,5,6,7),default=5)
     p.add_argument('--full-diagnostic',action='store_true',help='preload four reviewed modules; fail-stop unresolved function imports, no ABI completeness claim')
     p.add_argument('--metadata',choices=('baseline','dynamic','path','both'),default='baseline')
+    p.add_argument('--trace-imports',action='store_true',help='record bound JUMP_SLOT entries in the disposable diagnostic worker')
     p.add_argument('--child',action='store_true')
     a=p.parse_args()
     if a.extra_inventory is None:a.extra_inventory=['eglcore-report.json']
@@ -184,10 +198,13 @@ def main():
     require(sys.platform=='darwin' and os.getuid()!=0 and os.geteuid()!=0,'non-root macOS only')
     if a.full_diagnostic and a.output=='elf-first-exec.json':
         a.output='elf-full-diagnostic'+('' if a.metadata=='baseline' else '-'+a.metadata)+'.json'
+    if a.trace_imports and a.output.startswith('elf-full-diagnostic') and a.output.endswith('.json'):
+        a.output=a.output[:-5]+'-trace.json'
     report=[]
     for mode in ([a.mode] if a.mode else (MODES[2:] if a.full_diagnostic else MODES)):
         cmd=[sys.executable,str(Path(__file__).resolve()),'--child','--mode',mode,'--driver-dir',a.driver_dir,'--inventory',a.inventory,'--tls-runtime',a.tls_runtime,'--abi-runtime',a.abi_runtime,'--icd-version',str(a.icd_version)]
         if a.full_diagnostic:cmd+=['--full-diagnostic','--metadata',a.metadata]
+        if a.trace_imports:cmd+=['--trace-imports']
         for extra in a.extra_inventory:cmd+=['--extra-inventory',extra]
         try:
             proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=90,env=dict(os.environ,LC_ALL='C',LANG='C'))
