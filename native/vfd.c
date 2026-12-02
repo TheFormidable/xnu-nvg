@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
-struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size;uint32_t virt_obj,dma_memory;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size;uint32_t virt_obj,dma_memory,tsg_obj,ctx_obj;int graphics_known,tsg_known,ctx_known;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -199,13 +199,15 @@ static int fb_index_allowed(uint32_t index){
     }
 }
 static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
-    union {struct nvg_arch_info arch;struct nvg_gpu_name name;struct nvg_fb_info fb;} local;
+    union {struct nvg_arch_info arch;struct nvg_gpu_name name;struct nvg_fb_info fb;struct nvg_engine_list engines;struct nvg_class_list classes;} local;
     memset(&local,0,sizeof(local));
     size_t size;
     switch(arg->cmd){
         case NVG_ARCH_INFO:size=sizeof(local.arch);break;
         case NVG_GPU_NAME:size=sizeof(local.name);break;
         case NVG_FB_INFO_V2:size=sizeof(local.fb);break;
+        case NVG_ENGINE_LIST:size=sizeof(local.engines);break;
+        case NVG_CLASS_LIST:size=sizeof(local.classes);break;
         default:return 95;
     }
     if(arg->flags||arg->size!=size)return 95;
@@ -217,7 +219,8 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
         if(o->device)rc=25;
         else if(!gpu_info)rc=95;
         else if(o->root_uncertain)rc=16;
-        else if(!o->root||!o->subdevice_obj||arg->client!=o->root||arg->object!=o->subdevice_obj)rc=22;
+        else if((arg->cmd==NVG_ENGINE_LIST||arg->cmd==NVG_CLASS_LIST)&&!dma_map)rc=95;
+        else if(!o->root||!o->subdevice_obj||arg->client!=o->root||arg->object!=(arg->cmd==NVG_CLASS_LIST?o->device_obj:o->subdevice_obj))rc=22;
         else{
             rc=0;
             const void *input=(const void*)(uintptr_t)arg->params;
@@ -240,11 +243,12 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                 }
             }
             if(!rc){
-                struct nvg_rm_control q={.client=o->root,.object=o->subdevice_obj,.cmd=arg->cmd,
+                uint32_t object=arg->cmd==NVG_CLASS_LIST?o->device_obj:o->subdevice_obj;
+                struct nvg_rm_control q={.client=o->root,.object=object,.cmd=arg->cmd,
                     .params=(uintptr_t)&local,.size=(uint32_t)size,.status=UINT32_MAX};
                 uint64_t pointer=q.params;
                 rc=gpu_info(context,o->cookie,&q);
-                if(!rc&&(q.client!=o->root||q.object!=o->subdevice_obj||q.cmd!=arg->cmd||
+                if(!rc&&(q.client!=o->root||q.object!=object||q.cmd!=arg->cmd||
                          q.flags||q.params!=pointer||q.size!=size||q.status==UINT32_MAX))rc=5;
                 if(!rc&&!q.status){
                     if(arg->cmd==NVG_GPU_NAME&&
@@ -252,11 +256,37 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                     else if(arg->cmd==NVG_ARCH_INFO){
                         if(!local.arch.architecture)rc=5;
                         memset(local.arch.pad,0,sizeof(local.arch.pad));
+                    }else if(arg->cmd==NVG_ENGINE_LIST){
+                        if(!local.engines.count||local.engines.count>NVG_ENGINE_MAX)rc=5;
+                        else{
+                            int found=0;
+                            for(uint32_t j=0;j<local.engines.count;j++){
+                                if(!local.engines.ids[j]||local.engines.ids[j]>=NVG_ENGINE_MAX){rc=5;break;}
+                                if(local.engines.ids[j]==NVG_ENGINE_GRAPHICS)found=1;
+                            }
+                            if(!rc)o->graphics_known=found;
+                            memset(local.engines.ids+local.engines.count,0,(NVG_ENGINE_MAX-local.engines.count)*sizeof(uint32_t));
+                        }
+                    }else if(arg->cmd==NVG_CLASS_LIST){
+                        if(!local.classes.count||local.classes.count>NVG_CLASS_MAX)rc=5;
+                        else{
+                            int tsg=0,ctx=0;
+                            for(uint32_t j=0;j<local.classes.count;j++){
+                                if(local.classes.ids[j]==NVG_RM_TSG)tsg=1;
+                                if(local.classes.ids[j]==NVG_RM_CTXSHARE)ctx=1;
+                            }
+                            o->tsg_known=tsg;o->ctx_known=ctx;
+                            memset(local.classes.ids+local.classes.count,0,(NVG_CLASS_MAX-local.classes.count)*sizeof(uint32_t));
+                        }
                     }else if(arg->cmd==NVG_FB_INFO_V2){
                         if(local.fb.count!=count)rc=5;
                         for(uint32_t j=0;!rc&&j<count;j++)if(local.fb.entries[j].index!=indices[j])rc=5;
                         memset(local.fb.entries+count,0,(NVG_FB_MAX-count)*sizeof(local.fb.entries[0]));
                     }
+                }
+                if(rc||q.status){
+                    if(arg->cmd==NVG_ENGINE_LIST)o->graphics_known=0;
+                    if(arg->cmd==NVG_CLASS_LIST)o->tsg_known=o->ctx_known=0;
                 }
                 if(!rc){
                     if(!q.status)memcpy((void*)(uintptr_t)arg->params,&local,size);
@@ -316,6 +346,8 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
     struct nvg_subdevice_params s={0};
     struct nvg_va_params va={0};
     struct nvg_memory_params mem={0};
+    struct nvg_tsg_params tsg={0};
+    struct nvg_ctxshare_params ctx={0};
     uint64_t requested_size=0;
     uint32_t *target;
     uint32_t parent;
@@ -345,6 +377,25 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
         if(input.index||input.flags!=NVG_VA_RETRY_SYS||input.size||input.start_internal||
            input.limit_internal||input.big_page||input.base!=NVG_VA_BASE||input.pasid)return 95;
         va.flags=input.flags;va.base=input.base;
+    }else if(arg->cls==NVG_RM_TSG){
+        if(!dma_map||!o->graphics_known||!o->tsg_known)return 95;
+        if(o->tsg_obj)return 16;
+        parent=o->device_obj;target=&o->tsg_obj;size=sizeof(tsg);params=&tsg;
+        if(!parent||!o->subdevice_obj||!o->va_obj||arg->parent!=parent||arg->size!=size)return 22;
+        struct nvg_tsg_params input;
+        memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
+        if(input.error||input.ecc||input.vaspace!=o->va_obj||input.engine!=NVG_ENGINE_GRAPHICS||
+           input.vgpu||input.reserved||input.reserved2||input.internal_flags)return 95;
+        tsg.vaspace=o->va_obj;tsg.engine=NVG_ENGINE_GRAPHICS;
+    }else if(arg->cls==NVG_RM_CTXSHARE){
+        if(!dma_map||!o->ctx_known)return 95;
+        if(o->ctx_obj)return 16;
+        parent=o->tsg_obj;target=&o->ctx_obj;size=sizeof(ctx);params=&ctx;
+        if(!parent||!o->va_obj||arg->parent!=parent||arg->size!=size)return 22;
+        struct nvg_ctxshare_params input;
+        memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
+        if(input.vaspace!=o->va_obj||input.flags||input.subctx||input.reserved)return 95;
+        ctx.vaspace=o->va_obj;
     }else if(arg->cls==NVG_RM_VIRTUAL_MEMORY){
         if(!dma_map)return 95;
         if(o->virt_obj)return 16;
@@ -382,7 +433,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
     int rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=o->root||q.parent!=parent||q.cls!=arg->cls||q.params!=pointer||
              q.size!=size||q.status==UINT32_MAX||
-             (!q.status&&(!q.object||q.object==o->root||q.object==o->device_obj||q.object==o->subdevice_obj||q.object==o->va_obj||q.object==o->sys_obj||q.object==o->local_obj||q.object==o->virt_obj))||
+             (!q.status&&(!q.object||q.object==o->root||q.object==o->device_obj||q.object==o->subdevice_obj||q.object==o->va_obj||q.object==o->sys_obj||q.object==o->local_obj||q.object==o->virt_obj||q.object==o->tsg_obj||q.object==o->ctx_obj))||
              (q.status&&q.object)))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
     if(!q.status){
@@ -394,6 +445,9 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
             o->va_base=va.base;o->va_end=va.size;
             va.pad=va.pad2=0;
             memcpy((void*)(uintptr_t)arg->params,&va,sizeof(va));
+        }else if(arg->cls==NVG_RM_CTXSHARE){
+            if(ctx.vaspace!=o->va_obj||ctx.flags||ctx.reserved){o->root_uncertain=1;return 5;}
+            memcpy((void*)(uintptr_t)arg->params,&ctx,sizeof(ctx));
         }else if(requested_size){
             if(mem.size<requested_size||mem.size>NVG_MEM_MAX*2){o->root_uncertain=1;return 5;}
             if(arg->cls==NVG_RM_VIRTUAL_MEMORY){
@@ -417,7 +471,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
  * transport results poison the allocation state until final close. */
 int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(!arg)return 14;
-    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY)return 95;
+    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE)return 95;
     if(arg->cls==NVG_ROOT_CLIENT&&(arg->root||arg->parent||arg->object||arg->params||arg->size))return 95;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
@@ -466,7 +520,12 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                 if(o->va_obj||o->sys_obj||o->local_obj)rc=16;
             }else if(o->va_obj&&arg->object==o->va_obj){
                 target=&o->va_obj;parent=o->device_obj;
-                if(o->virt_obj)rc=16;
+                if(o->virt_obj||o->tsg_obj||o->ctx_obj)rc=16;
+            }else if(o->tsg_obj&&arg->object==o->tsg_obj){
+                target=&o->tsg_obj;parent=o->device_obj;
+                if(o->ctx_obj)rc=16;
+            }else if(o->ctx_obj&&arg->object==o->ctx_obj){
+                target=&o->ctx_obj;parent=o->tsg_obj;
             }else if(o->virt_obj&&arg->object==o->virt_obj){
                 target=&o->virt_obj;parent=o->device_obj;
                 if(o->dma_memory)rc=16;
@@ -492,6 +551,8 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                         if(target==&o->sys_obj)o->sys_size=0;
                         if(target==&o->local_obj)o->local_size=0;
                         *target=0;
+                        if(target==&o->device_obj)o->tsg_known=o->ctx_known=0;
+                        if(target==&o->subdevice_obj)o->graphics_known=0;
                         if(target==&o->root)o->info_known=0;
                     }
                     *arg=response;

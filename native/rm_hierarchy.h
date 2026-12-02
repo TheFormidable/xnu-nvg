@@ -50,4 +50,20 @@ struct nvg_memory_params {
 };
 _Static_assert(sizeof(struct nvg_va_params)==56&&offsetof(struct nvg_va_params,base)==40,"VASPACE ABI");
 _Static_assert(sizeof(struct nvg_memory_params)==128&&offsetof(struct nvg_memory_params,size)==64&&offsetof(struct nvg_memory_params,address)==96&&offsetof(struct nvg_memory_params,numa)==120,"memory ABI");
+/* 620.70.06: inline engine/class lists and channel group/context allocations. */
+#define NVG_ENGINE_LIST 0x20800170u
+#define NVG_CLASS_LIST 0x800292u
+#define NVG_ENGINE_MAX 84u
+#define NVG_CLASS_MAX 200u
+#define NVG_ENGINE_GRAPHICS 1u
+#define NVG_RM_TSG 0xa06cu
+#define NVG_RM_CTXSHARE 0x9067u
+struct nvg_engine_list {uint32_t count,ids[NVG_ENGINE_MAX];};
+struct nvg_class_list {uint32_t count,ids[NVG_CLASS_MAX];};
+struct nvg_tsg_params {uint32_t error,ecc,vaspace,engine;uint8_t vgpu,pad[3];uint32_t reserved,reserved2,internal_flags;};
+struct nvg_ctxshare_params {uint32_t vaspace,flags,subctx,reserved;};
+_Static_assert(sizeof(struct nvg_engine_list)==340,"engine list ABI");
+_Static_assert(sizeof(struct nvg_class_list)==804,"class list ABI");
+_Static_assert(sizeof(struct nvg_tsg_params)==32&&offsetof(struct nvg_tsg_params,reserved)==20,"channel group ABI");
+_Static_assert(sizeof(struct nvg_ctxshare_params)==16,"context share ABI");
 #endif
