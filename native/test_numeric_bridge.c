@@ -48,6 +48,6 @@ int main(void){
     assert(nvg_strtod("1.25x",&end)==1.25&&*end=='x');
     assert(isinf(nvg_strtof("1e9999",NULL))&&*e==34);
     char *p=nvg_strdup("GPUComp");assert(p&&!strcmp(p,"GPUComp"));nvg_free(p);
-    int64_t now;assert(nvg_time(&now)==now&&now>0);
+    int64_t now=0;int64_t stamp=nvg_time(&now);assert(stamp==now&&now>0);
     puts("NUMERIC_ABI_FIXTURE PASS: math, fenv, Linux errno, conversions and allocator ownership");
 }
