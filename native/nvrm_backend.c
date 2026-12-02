@@ -321,47 +321,104 @@ static int stage_packet(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,ui
 struct submit_context {
     uintptr_t cookie;uint32_t root,sub,objects[4],token;
     uint64_t sizes[4];volatile uint8_t *maps[4];unsigned depth;
-    struct nvg_release_packet packet;
+    struct nvg_release_packet packets[NVG_SERIES_COUNT];
+    unsigned count;
     struct nvg_submit_result *out;
 };
+static uint64_t monotonic_ns(void){
+    struct timespec ts;
+    if(clock_gettime(CLOCK_MONOTONIC,&ts))return 0;
+    return (uint64_t)ts.tv_sec*UINT64_C(1000000000)+(uint64_t)ts.tv_nsec;
+}
+static int token_valid(const struct nvg_notification *n,uint32_t token){
+    return n->info32==token&&!n->info16&&n->status==NVG_TOKEN_NOTIFY_STATUS&&(n->timestamp[0]||n->timestamp[1]);
+}
 static int release_once(struct submit_context *s){
     struct nvg_submit_result *r=s->out;
     volatile uint8_t *arena=s->maps[0];
     volatile uint32_t *put=(volatile uint32_t*)(s->maps[1]+NVG_USERD_GPPUT_OFFSET);
     const volatile struct nvg_notification *slot=(const volatile struct nvg_notification*)(s->maps[2]+16);
     volatile uint32_t *bell=(volatile uint32_t*)(s->maps[3]+0x90);
-    const volatile uint32_t *sem=(const volatile uint32_t*)(arena+NVG_SEM_OFFSET);
     r->phase=5;
-    if(*put||*sem)return 5;
+    r->expected=s->count;
+    if(*put){r->failure=1;return 0;}
     struct nvg_notification n=*slot;
-    if(n.info32!=s->token||n.info16||n.status!=NVG_TOKEN_NOTIFY_STATUS||
-        !(n.timestamp[0]||n.timestamp[1]))return 5;
-    for(uint64_t i=0;i<s->sizes[0];i++)if(arena[i])return 5;
-    /* Write only command and entry; destination remains untouched. */
-    for(uint64_t i=NVG_CMD_OFFSET;i<NVG_CMD_OFFSET+24;i++)arena[i]=nvg_packet_byte(&s->packet,i);
-    for(uint64_t i=0;i<8;i++)arena[i]=nvg_packet_byte(&s->packet,i);
-    atomic_thread_fence(memory_order_seq_cst);
-    for(uint64_t i=0;i<s->sizes[0];i++)if(arena[i]!=nvg_packet_byte(&s->packet,i))return 5;
-    struct timespec start,now;
-    if(clock_gettime(CLOCK_MONOTONIC,&start))return 5;
-    *put=1;r->published=1;
-    atomic_thread_fence(memory_order_seq_cst);
-    /* Fresh token after publishing GPPut, as NVIDIA nvidia-push requires. */
-    n=*slot;
-    r->token_match=n.info32==s->token&&n.status==NVG_TOKEN_NOTIFY_STATUS&&!n.info16;
-    if(!r->token_match)return 5;
-    *bell=n.info32;r->doorbell=1;
-    atomic_thread_fence(memory_order_seq_cst);
-    r->phase=6;
-    for(unsigned i=0;i<2000;i++){
-        r->value=*sem;
-        if(r->value==NVG_SEM_PAYLOAD){r->completed=1;break;}
-        if(clock_gettime(CLOCK_MONOTONIC,&now))break;
-        int64_t ns=(int64_t)(now.tv_sec-start.tv_sec)*1000000000LL+now.tv_nsec-start.tv_nsec;
-        if(ns>=2000000000LL)break;
-        struct timespec delay={0,1000000};(void)nanosleep(&delay,NULL);
+    if(!token_valid(&n,s->token)){r->failure=2;return 0;}
+    for(uint64_t i=0;i<s->sizes[0];i++)if(arena[i]){r->failure=3;return 0;}
+    /* Stage all disjoint packets while GPPut is zero. No CPU writes to any
+     * semaphore destination, even for subsequent waves. */
+    for(unsigned j=0;j<s->count;j++){
+        const struct nvg_release_packet *p=&s->packets[j];
+        for(unsigned k=0;k<24;k++)arena[NVG_CMD_OFFSET+j*NVG_CMD_STRIDE+k]=nvg_packet_byte(p,NVG_CMD_OFFSET+k);
+        for(unsigned k=0;k<8;k++)arena[j*8+k]=nvg_packet_byte(p,k);
     }
-    r->put=*put;r->timed_out=!r->completed;r->phase=7;
+    atomic_thread_fence(memory_order_seq_cst);
+    for(uint64_t i=0;i<s->sizes[0];i++){
+        uint8_t expected=0;
+        if(i<s->count*8u)expected=nvg_packet_byte(&s->packets[i/8],i%8);
+        else if(i>=NVG_CMD_OFFSET&&i<NVG_CMD_OFFSET+s->count*NVG_CMD_STRIDE){
+            uint64_t off=i-NVG_CMD_OFFSET;
+            if(off%NVG_CMD_STRIDE<24)expected=nvg_packet_byte(&s->packets[off/NVG_CMD_STRIDE],NVG_CMD_OFFSET+off%NVG_CMD_STRIDE);
+        }
+        if(arena[i]!=expected){r->failure=4;return 0;}
+    }
+    const unsigned widths[]={1,1,2,4,8};
+    unsigned waves=s->count==1?1:5;
+    uint64_t all_start=monotonic_ns();
+    if(!all_start){r->failure=5;return 0;}
+    r->token_match=1;
+    for(unsigned w=0;w<waves;w++){
+        unsigned first=r->published,end=first+widths[w];
+        if(*put!=first){r->failure=6;break;}
+        for(unsigned j=first;j<end;j++){
+            const volatile uint32_t *sem=(const volatile uint32_t*)(arena+NVG_SEM_OFFSET+j*NVG_SEM_STRIDE);
+            if(*sem){r->failure=7;break;}
+        }
+        if(r->failure)break;
+        uint64_t start=monotonic_ns();
+        if(!start){r->failure=5;break;}
+        n=*slot;
+        if(!token_valid(&n,s->token)){r->token_match=0;r->failure=2;break;}
+        *put=end;r->published=end;
+        atomic_thread_fence(memory_order_seq_cst);
+        n=*slot;
+        if(!token_valid(&n,s->token)){r->token_match=0;r->failure=2;break;}
+        *bell=n.info32;r->doorbell++;
+        atomic_thread_fence(memory_order_seq_cst);
+        r->phase=6;
+        for(unsigned poll=0;poll<2000;poll++){
+            while(r->completed<end){
+                unsigned j=r->completed;
+                const volatile uint32_t *sem=(const volatile uint32_t*)(arena+NVG_SEM_OFFSET+j*NVG_SEM_STRIDE);
+                r->value=*sem;
+                if(r->value!=nvg_release_value(j))break;
+                r->completed++;
+            }
+            if(r->completed==end)break;
+            uint64_t now=monotonic_ns();
+            if(!now){r->failure=5;break;}
+            if(now-start>=UINT64_C(2000000000))break;
+            struct timespec delay={0,1000000};(void)nanosleep(&delay,NULL);
+        }
+        if(r->completed!=end){r->timed_out=!r->failure;break;}
+        uint64_t finish=monotonic_ns();
+        if(!finish){r->failure=5;break;}
+        uint64_t ns=finish-start;
+        if(!r->waves||ns<r->min_wave_ns)r->min_wave_ns=ns;
+        if(ns>r->max_wave_ns)r->max_wave_ns=ns;
+        r->waves++;
+        /* Check every earlier completion remains intact. */
+        for(unsigned j=0;j<end;j++){
+            const volatile uint32_t *sem=(const volatile uint32_t*)(arena+NVG_SEM_OFFSET+j*NVG_SEM_STRIDE);
+            if(*sem!=nvg_release_value(j)){r->failure=8;break;}
+        }
+        if(r->failure)break;
+    }
+    uint64_t finish=monotonic_ns();
+    if(finish>=all_start)r->elapsed_ns=finish-all_start;
+    r->put=*put;r->phase=7;
+    /* Semantic refusal is separate from mapping/transport failure so the
+     * caller can disable the channel and tear down without retry. */
     return 0;
 }
 static int map_submit_next(volatile uint8_t *addr,void *opaque){
@@ -380,12 +437,13 @@ static int map_submit_next(volatile uint8_t *addr,void *opaque){
 }
 static int submit_release(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,
                           uint32_t arena,uint32_t userd,uint32_t notifier,uint32_t usermode,
-                          uint64_t bytes,uint64_t userd_bytes,uint64_t va,uint32_t token,
+                          uint64_t bytes,uint64_t userd_bytes,uint64_t va,uint32_t token,unsigned count,
                           struct nvg_submit_result *out){
     (void)ctx;
     struct submit_context s={.cookie=cookie,.root=root,.sub=sub,.objects={arena,userd,notifier,usermode},
-        .token=token,.sizes={bytes,userd_bytes,NVG_NOTIFIER_BYTES,NVG_USERMODE_BYTES},.out=out};
-    if(!token||userd_bytes!=UINT64_C(0x80000)||nvg_build_release(va,bytes,&s.packet))return 22;
+        .token=token,.sizes={bytes,userd_bytes,NVG_NOTIFIER_BYTES,NVG_USERMODE_BYTES},.count=count,.out=out};
+    if(!token||userd_bytes!=UINT64_C(0x80000)||(count!=1&&count!=NVG_SERIES_COUNT))return 22;
+    for(unsigned i=0;i<count;i++)if(nvg_build_release_at(va,bytes,i,&s.packets[i]))return 22;
     struct nvg_map_result result={0};out->phase=1;
     int rc=memory_pass(cookie,root,sub,arena,0,bytes,0,0,&result,NULL,NULL,0,NULL,0,map_submit_next,&s);
     if(!rc)out->phase=8;

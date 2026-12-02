@@ -60,12 +60,14 @@ class Channel(C.Structure):
     _fields_=[('error',C.c_uint32),('buffer',C.c_uint32),('fifo_offset',C.c_uint64)]+[(n,C.c_uint32) for n in ('fifo_entries','flags','context','vaspace','handle_vaspace')]+[('userd',C.c_uint32*8),('userd_offset',C.c_uint64*8)]+[(n,C.c_uint32) for n in ('engine','cid','subdevice_id','ecc')]+[(n,ChannelDesc) for n in ('instance_mem','userd_mem','ramfc_mem','method_mem')]+[('phys_group',C.c_uint32),('internal_flags',C.c_uint32),('error_mem',ChannelDesc),('ecc_mem',ChannelDesc),('pid',C.c_uint32),('subpid',C.c_uint32),('encrypt_iv',C.c_uint32*3),('decrypt_iv',C.c_uint32*3),('nonce',C.c_uint32*8),('tpc_config',C.c_uint32)]
 assert C.sizeof(Channel)==376 and Channel.userd_offset.offset==72 and Channel.tpc_config.offset==368
 class SubmitResult(C.Structure):
-    _fields_=[(n,C.c_uint32) for n in ('phase','published','doorbell','completed','value','put','token_match','timed_out')]
-assert C.sizeof(SubmitResult)==32
+    _fields_=[(n,C.c_uint32) for n in ('phase','published','doorbell','completed','value','put','token_match','timed_out','expected','waves','failure','reserved')]+[(n,C.c_uint64) for n in ('elapsed_ns','min_wave_ns','max_wave_ns')]
+assert C.sizeof(SubmitResult)==72
 
 def main():
-    if sys.argv[1:] not in ([],['--execute-one']):return 2
-    execute_one=sys.argv[1:]==['--execute-one']
+    if sys.argv[1:] not in ([],['--execute-one'],['--execute-series']):return 2
+    execute_series=sys.argv[1:]==['--execute-series']
+    execute_one=bool(sys.argv[1:])
+    expected=16 if execute_series else 1
     if sys.platform!='darwin' or os.geteuid()==0:return 2
     a=ABI(Path(__file__).resolve().parent/'build/libnvg_abi.dylib',guest_fd=True)
     lib=a.lib;host=C.CDLL(None)
@@ -85,7 +87,7 @@ def main():
     results=[];va=VA();memory_failures=[]
     zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False;notifier_read_ok=False;userd_checks=0
     execution=SubmitResult();submit_rc=None
-    submit=lib.nvg_guest_submit_probe;submit.argtypes=[C.c_int,C.POINTER(SubmitResult)];submit.restype=C.c_int
+    submit=lib.nvg_guest_submit_series if execute_series else lib.nvg_guest_submit_probe;submit.argtypes=[C.c_int,C.POINTER(SubmitResult)];submit.restype=C.c_int
     stage_packet=lib.nvg_guest_packet_probe;stage_packet.argtypes=[C.c_int,C.POINTER(MapResult)];stage_packet.restype=C.c_int
     map_usermode=lib.nvg_guest_usermode_probe;map_usermode.argtypes=[C.c_int,C.POINTER(MapResult)];map_usermode.restype=C.c_int
     read_userd=lib.nvg_guest_userd_read;read_userd.argtypes=[C.c_int,C.POINTER(C.c_uint32)];read_userd.restype=C.c_int
@@ -256,6 +258,7 @@ def main():
                 require(ok,'empty channel GPPut verification failed')
                 userd_checks+=1
             check_userd('BEFORE')
+            if execute_one:require(notifier_read_ok,'token proof missing')
             # Default remains empty scheduling. Explicit mode submits once.
             for enabled in (1,0):
                 payload=(C.c_uint8*3)(enabled,0,0)
@@ -266,10 +269,11 @@ def main():
                 print('NVRM_CHANNEL_SCHEDULE_%s %s transport=%d errno=%d rm_status=0x%x gpu_execution=false'%('ENABLE' if enabled else 'DISABLE','PASS' if ok else 'REFUSED',rc,errno() if rc else 0,request.status),flush=True)
                 require(ok,'channel scheduling control refused')
                 if enabled and execute_one:
-                    require(notifier_read_ok,'token proof missing')
-                    print('NVRM_FIRST_SUBMIT START one_packet=true no_retry=true',flush=True)
+                    print('NVRM_SUBMIT START packets=%d waves=%d no_retry=true'%(expected,5 if execute_series else 1),flush=True)
                     submit_rc=submit(fd,C.byref(execution))
                     print('NVRM_FIRST_SUBMIT_RESULT transport=%d errno=%d phase=%d published=%d doorbell=%d completed=%d semaphore=0x%x put=%d token_match=%d timed_out=%d'%(submit_rc,errno() if submit_rc else 0,execution.phase,execution.published,execution.doorbell,execution.completed,execution.value,execution.put,execution.token_match,execution.timed_out),flush=True)
+            if execute_one:
+                print('NVRM_SERIES_RESULT packets=%d/%d waves=%d doorbells=%d elapsed_us=%.3f min_wave_us=%.3f max_wave_us=%.3f failure=%d'%(execution.completed,expected,execution.waves,execution.doorbell,execution.elapsed_ns/1000,execution.min_wave_ns/1000,execution.max_wave_ns/1000,execution.failure),flush=True)
             schedule_cycles+=1
             if not execute_one:check_userd('AFTER')
             release_one(channel,parent=group)
@@ -377,8 +381,8 @@ def main():
     if not error and userd_checks!=(1 if execute_one else 2):error='incomplete GPPut verification'
     if not error and not notifier_read_ok:error='notifier slot did not confirm returned token/status'
     if execute_one:
-        if not error and (submit_rc!=0 or not execution.completed or execution.value!=0x13579bdf):error='single GPU release not confirmed; no retry'
-        print('NVRM_GPU_RELEASE_PROBE %s gpu_execution=%s cleanup=%s'%('REFUSED' if error else 'PASS',str(bool(execution.completed)).lower(),str(created==freed and s.opened==s.closed).lower()),flush=True)
+        if not error and (submit_rc!=0 or execution.failure or execution.timed_out or execution.completed!=expected or execution.value!=0x13579bdf+expected-1):error='GPU release sequence not confirmed; no retry'
+        print(('NVRM_GPU_SERIES_PROBE' if execute_series else 'NVRM_GPU_RELEASE_PROBE')+' %s gpu_execution=%s cleanup=%s'%('REFUSED' if error else 'PASS',str(bool(execution.completed)).lower(),str(created==freed and s.opened==s.closed).lower()),flush=True)
     if error:print(error,file=sys.stderr)
     return 2 if error else 0
 if __name__=='__main__':raise SystemExit(main())
