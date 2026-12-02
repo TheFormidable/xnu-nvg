@@ -4,6 +4,9 @@ from pathlib import Path
 BASE='GLIBC_2.2.5'
 WEAK_REVIEWED=set('pthread_once pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split())
 WRAPPED={
+    **{('libdl.so.2',BASE,n):'nvg_'+n for n in 'dlopen dlsym dlvsym dlclose dlerror'.split()},
+    ('libc.so.6',BASE,'__cxa_atexit'):'nvg___cxa_atexit',
+    ('libc.so.6',BASE,'__cxa_finalize'):'nvg___cxa_finalize',
     **{('libc.so.6',BASE,n):'nvg_'+n for n in 'fopen fopen64 fdopen fclose fread fwrite ferror feof fflush fgets fileno ftell ftello ftello64 fseek fseeko fseeko64 rewind putc getc _IO_putc _IO_getc fputc fputs puts putchar ungetc putwc getwc ungetwc printf fprintf vfprintf snprintf vsnprintf sprintf vsprintf sscanf'.split()},
     **{('libc.so.6','GLIBC_2.7',n):'nvg_'+n for n in '__isoc99_sscanf __isoc99_fscanf'.split()},
     **{('libc.so.6',BASE,n):'nvg_'+n for n in '__xstat __xstat64 __fxstat __fxstat64 __lxstat __lxstat64 opendir readdir closedir dirfd scandir scandir64 alphasort alphasort64'.split()},
@@ -36,7 +39,7 @@ class ABI:
         slot.argtypes=[C.c_uint];slot.restype=C.c_void_p
         return slot(('stdin','stdout','stderr').index(name)),'linux_abi:stdio_pointer_slot'
     def resolve(self,name,provider,version,host,binding=1):
-        if binding!=1 and not (binding==2 and provider=='libpthread.so.0' and version==BASE and name in WEAK_REVIEWED):return None,'unresolved'
+        if binding!=1 and not (binding==2 and version==BASE and ((provider=='libpthread.so.0' and name in WEAK_REVIEWED) or (provider=='libc.so.6' and name=='__cxa_finalize'))):return None,'unresolved'
         f=self.functions.get((provider,version,name))
         if f is not None:return C.cast(f,C.c_void_p).value,'linux_abi:'+WRAPPED[(provider,version,name)]
         if provider=='libc.so.6' and version==BASE and name in DIRECT_ABI:

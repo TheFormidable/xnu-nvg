@@ -129,9 +129,11 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None):
                     else:remaining.append(p)
                 row['pending']=remaining
             tls_report=dict(templates=checks,host_pointer_bindings_only=True,vendor_calls=0)
+        from link_support import verify_registry
+        link_report=verify_registry(abi,images) if abi is not None else None
         pending=[p for row in rows for p in row['pending']]
         return dict(stage="NATIVE_RW_BINDINGS_ONLY",driver_execution=False,gpu_execution=False,constructors_executed=False,
-                    images=rows,tls_runtime=tls_report,abi_runtime=bool(abi),total_internal=sum(r['internal_relocations'] for r in rows),
+                    images=rows,tls_runtime=tls_report,link_registry=link_report,abi_runtime=bool(abi),total_internal=sum(r['internal_relocations'] for r in rows),
                     total_host_bound=sum(len(r['host_bound']) for r in rows),total_pending=len(pending),
                     pending_categories=dict(Counter(x['category'] for x in pending)),
                     note="Actual process mappings and host pointers, readback verified. Mappings released before report; no vendor code executable. Host bindings are not yet runtime-tested in vendor code.")
