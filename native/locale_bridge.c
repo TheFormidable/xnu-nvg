@@ -1,5 +1,5 @@
 /* C/POSIX guest locale and explicit Unicode iconv adapters.
- * No glibc locale object layout or host global locale mutation. */
+ * Linux public ctype layout only; no glibc private category data or host global locale mutation. */
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE 1
 #else
@@ -16,6 +16,8 @@
 #include <pthread.h>
 #include <errno.h>
 #include <time.h>
+#include <stdio.h>
+#include <stdatomic.h>
 #include "calendar_abi.h"
 #ifdef __APPLE__
 #include <xlocale.h>
@@ -26,23 +28,90 @@ static int fail(int e){*nvg_errno_location()=e;return -1;}
 static int err(int e){switch(e){case E2BIG:return 7;case EINVAL:return 22;case EILSEQ:return 84;
     case EBADF:return 9;case ENOMEM:return 12;case ERANGE:return 34;case ENOENT:return 2;
     default:return 5;}}
-static char c_locale;
+/* Public Linux x86-64 struct __locale_struct. GNU C++ facets directly
+ * index the three ctype pointers. Private __locale_data objects are NOT
+ * implemented; never expose native Darwin category objects. */
+struct guest_locale {
+    void *categories[13];
+    const uint16_t *ctype_b;
+    const int32_t *ctype_tolower,*ctype_toupper;
+    const char *names[13];
+};
+_Static_assert(sizeof(struct guest_locale)==232,"Linux locale layout");
+_Static_assert(offsetof(struct guest_locale,ctype_b)==104,"Linux ctype offset");
+_Static_assert(offsetof(struct guest_locale,names)==128,"Linux names offset");
+static struct guest_locale c_locale;
+static uint16_t classes_table[384];
+static int32_t lower_table[384],upper_table[384];
+static atomic_uint trace_budget;
+void nvg_locale_trace_enable(void){atomic_store(&trace_budget,64);}
+static int trace_take(void){
+    unsigned n=atomic_load(&trace_budget);
+    while(n&&!atomic_compare_exchange_weak(&trace_budget,&n,n-1)){}
+    return n!=0;
+}
+static void trace_newlocale(int mask,const char *name,void *base,int error){
+    if(!trace_take())return;
+    int saved=errno;
+    fprintf(stderr,"NVG_LOCALE op=newlocale mask=0x%x name=%.80s base=%s error=%d\n",
+        (unsigned)mask,name?name:"(null)",base?"present":"null",error);
+    fflush(stderr);errno=saved;
+}
 #define GLOBAL ((void *)(intptr_t)-1)
 static _Thread_local void *selected;
 static int valid(void *p){return p==&c_locale;}
 static int supported(void *p){return valid(p)||p==GLOBAL;}
 static pthread_once_t once=PTHREAD_ONCE_INIT;
 static locale_t native;
-static void create_c(void){native=newlocale(LC_ALL_MASK,"C",NULL);}
+static void create_c(void){
+    native=newlocale(LC_ALL_MASK,"C",NULL);
+    if(!native)return;
+    for(int i=-128;i<=255;i++){
+        int c=i<0?i+256:i;
+        int upper=c>='A'&&c<='Z',lower=c>='a'&&c<='z',digit=c>='0'&&c<='9';
+        int alpha=upper||lower,alnum=alpha||digit,graph=c>=33&&c<=126;
+        int hex=digit||(c>='A'&&c<='F')||(c>='a'&&c<='f');
+        int space=c==32||(c>=9&&c<=13),blank=c==32||c==9;
+        int print=c>=32&&c<=126,cntrl=c<32||c==127,punct=graph&&!alnum;
+        unsigned f=(upper?0x100:0)|(lower?0x200:0)|(alpha?0x400:0)|(digit?0x800:0)|
+            (hex?0x1000:0)|(space?0x2000:0)|(print?0x4000:0)|(graph?0x8000:0)|
+            (blank?1:0)|(cntrl?2:0)|(punct?4:0)|(alnum?8:0);
+        classes_table[i+128]=(uint16_t)(i<0?0:f);
+        lower_table[i+128]=i==-1?-1:upper?c+32:c;
+        upper_table[i+128]=i==-1?-1:lower?c-32:c;
+    }
+    c_locale.ctype_b=classes_table+128;
+    c_locale.ctype_tolower=lower_table+128;
+    c_locale.ctype_toupper=upper_table+128;
+    for(int i=0;i<13;i++)c_locale.names[i]="C";
+}
 static locale_t native_c(void){
     int saved=errno;pthread_once(&once,create_c);errno=saved;
     if(!native)fail(12);
     return native;
 }
+static int is_c_name(const char *s){return !strcmp(s,"C")||!strcmp(s,"POSIX");}
+static int c_environment(void){
+    const char *all=getenv("LC_ALL");
+    if(all&&*all)return is_c_name(all);
+    const char *lang=getenv("LANG");
+    if(lang&&*lang&&!is_c_name(lang))return 0;
+    static const char *const vars[]={"LC_CTYPE","LC_NUMERIC","LC_TIME","LC_COLLATE","LC_MONETARY","LC_MESSAGES",
+        "LC_PAPER","LC_NAME","LC_ADDRESS","LC_TELEPHONE","LC_MEASUREMENT","LC_IDENTIFICATION"};
+    for(size_t i=0;i<sizeof(vars)/sizeof(vars[0]);i++){
+        const char *v=getenv(vars[i]);if(v&&*v&&!is_c_name(v))return 0;
+    }
+    return 1;
+}
 void *nvg___newlocale(int mask,const char *name,void *base){
-    if(!name||(mask&~0x1fbf)||(base&&!valid(base))){fail(22);return NULL;}
-    if(mask&&strcmp(name,"C")&&strcmp(name,"POSIX")){fail(2);return NULL;}
-    if(!native_c())return NULL;
+    int original=mask,error=0;
+    /* glibc legacy LC_ALL bit, used by GNU libstdc++ _S_create_c_locale. */
+    if(mask==0x40)mask=0x1fbf;
+    if(!name||(mask&~0x1fbf)||(base&&!valid(base)))error=22;
+    else if(mask&&!is_c_name(name)&&(*name||!c_environment()))error=2;
+    else if(!native_c())error=12;
+    trace_newlocale(original,name,base,error);
+    if(error){fail(error);return NULL;}
     return &c_locale;
 }
 void *nvg___duplocale(void *p){
@@ -105,7 +174,14 @@ char *nvg___nl_langinfo_l(int item,void *l){
     if(!check(l))return (char*)"";
     /* glibc CODESET and LC_NUMERIC items. Other items explicitly unsupported. */
     switch(item){case 14:return (char*)"ANSI_X3.4-1968";case 0x10000:return (char*)".";
-        case 0x10001:return (char*)"";default:fail(95);return (char*)"";}
+        case 0x10001:case 0x10002:return (char*)"";
+        default:
+            if(trace_take()){
+                int saved=errno;fprintf(stderr,"NVG_LOCALE op=langinfo_unsupported item=0x%x\n",(unsigned)item);
+                fflush(stderr);errno=saved;
+            }
+            fail(95);return (char*)"";
+    }
 }
 /* C locale is stateless, so Linux's 8-byte mbstate_t never stores native
  * state. Reject noninitial state, and preserve caller pointers on size queries. */

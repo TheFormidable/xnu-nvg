@@ -1,4 +1,11 @@
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1
+#else
+#define _GNU_SOURCE 1
+#endif
 #include <stdint.h>
+#include <stdlib.h>
+#include <locale.h>
 #include <stddef.h>
 #include <wchar.h>
 #include <string.h>
@@ -24,6 +31,34 @@ int main(void){
     int *e=nvg_errno_location();void *global=(void*)(intptr_t)-1;
     assert(!nvg___newlocale(0x1fbf,"en_US.UTF-8",NULL)&&*e==2);
     void *l=nvg___newlocale(0x1fbf,"C",NULL);assert(l&&nvg___duplocale(l)==l);
+    assert(nvg___newlocale(0x40,"C",NULL)==l);
+    assert(nvg___newlocale(0x40,"POSIX",l)==l);
+    assert(!nvg___newlocale(0x41,"C",NULL)&&*e==22);
+    assert(!nvg___newlocale(0x40,"en_US.UTF-8",NULL)&&*e==2);
+    assert(!setenv("LC_ALL","C",1));
+    assert(nvg___newlocale(0x40,"",NULL)==l);
+    assert(!setenv("LC_ALL","en_US.UTF-8",1));
+    assert(!nvg___newlocale(0x40,"",NULL)&&*e==2);
+    assert(!unsetenv("LC_ALL"));
+    struct guest_locale_view {
+        void *categories[13];const uint16_t *b;const int32_t *lower,*upper;const char *names[13];
+    } v;
+    memcpy(&v,l,sizeof(v));
+    assert(sizeof(v)==232&&v.b&&v.lower&&v.upper);
+    assert(v.b['A']==0xd508&&v.b['a']==0xd608&&v.b[' ']==0x6001);
+    assert(v.b[9]==0x2003&&v.b[-1]==0&&v.b[255]==0);
+    assert(v.lower['A']=='a'&&v.upper['a']=='A'&&v.lower[-2]==254&&v.upper[-1]==-1);
+    for(int i=0;i<13;i++)assert(!strcmp(v.names[i],"C")&&!v.categories[i]);
+#if defined(__GLIBC__)
+    locale_t real=newlocale(0x40,"C",NULL);assert(real);
+    for(int i=-128;i<=255;i++){
+        assert(v.b[i]==real->__ctype_b[i]);
+        assert(v.lower[i]==real->__ctype_tolower[i]);
+        assert(v.upper[i]==real->__ctype_toupper[i]);
+    }
+    freelocale(real);
+#endif
+    puts("GLIBC_C_LOCALE_LAYOUT_FIXTURE PASS: legacy LC_ALL, environment C and 384 ctype slots");
     assert(nvg___uselocale(l)==global&&nvg___uselocale(NULL)==l);
     assert(nvg___uselocale(global)==l);
     char *end;assert(nvg___strtod_l("1.25x",&end,l)==1.25&&*end=='x');

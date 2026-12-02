@@ -98,6 +98,7 @@ def run_child(args):
         install.argtypes=[];install.restype=C.c_int
         require(install()==0,'native fault handler install refused')
         trace=abi.lib.nvg_link_trace_enable;trace.argtypes=[];trace.restype=None;trace()
+        locale_trace=abi.lib.nvg_locale_trace_enable;locale_trace.argtypes=[];locale_trace.restype=None;locale_trace()
         # Prepare all protections before changing any mapping.
         plans=[(m,protections(m)) for m in mapped]
         protect=C.CDLL(None,use_errno=True).mprotect
@@ -179,7 +180,7 @@ def main():
         if a.full_diagnostic:cmd+=['--full-diagnostic']
         for extra in a.extra_inventory:cmd+=['--extra-inventory',extra]
         try:
-            proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=90)
+            proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=90,env=dict(os.environ,LC_ALL='C',LANG='C'))
             output=proc.stdout;rc=proc.returncode
         except subprocess.TimeoutExpired as exc:
             output=exc.stdout or b''
