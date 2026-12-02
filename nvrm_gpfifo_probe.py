@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Disposable, unprivileged RM root allocation/free probe. No vendor execution."""
+import ctypes as C
+import os,sys
+from pathlib import Path
+from abi_support import ABI,BASE
+from nvrm_runtime_probe import Stats,Version,Card,require
+class Alloc(C.Structure):
+    _fields_=[('root',C.c_uint32),('parent',C.c_uint32),('object',C.c_uint32),('cls',C.c_uint32),
+              ('params',C.c_uint64),('size',C.c_uint32),('status',C.c_uint32)]
+class Free(C.Structure):
+    _fields_=[(n,C.c_uint32) for n in ('root','parent','object','status')]
+assert C.sizeof(Alloc)==32 and C.sizeof(Free)==16
+class Info(C.Structure):
+    _fields_=[(n,C.c_uint32) for n in ('gpu_id','flags','device','subdevice','sli','board','instance')]+[('numa',C.c_int32)]
+class Control(C.Structure):
+    _fields_=[(n,C.c_uint32) for n in ('client','object','cmd','flags')]+[('params',C.c_uint64),('size',C.c_uint32),('status',C.c_uint32)]
+class Device(C.Structure):
+    _fields_=[(n,C.c_uint32) for n in ('device','share','target_client','target_device','flags','pad')]+[(n,C.c_uint64) for n in ('va_size','va_start','va_limit')]+[('va_mode',C.c_uint32),('pad2',C.c_uint32)]
+assert C.sizeof(Info)==32 and C.sizeof(Control)==32 and C.sizeof(Device)==56
+class Arch(C.Structure):
+    _fields_=[('architecture',C.c_uint32),('implementation',C.c_uint32),('revision',C.c_uint32),('subrevision',C.c_uint8),('pad',C.c_uint8*3)]
+class Name(C.Structure):
+    _fields_=[('flags',C.c_uint32),('name',C.c_char*64)]
+class Entry(C.Structure):
+    _fields_=[('index',C.c_uint32),('data',C.c_uint32)]
+class FB(C.Structure):
+    _fields_=[('count',C.c_uint32),('entries',Entry*128)]
+assert C.sizeof(Arch)==16 and C.sizeof(Name)==68 and C.sizeof(FB)==1028
+class VA(C.Structure):
+    _fields_=[('index',C.c_uint32),('flags',C.c_uint32)]+[(n,C.c_uint64) for n in ('size','start_internal','limit_internal')]+[('big_page',C.c_uint32),('pad',C.c_uint32),('base',C.c_uint64),('pasid',C.c_uint32),('pad2',C.c_uint32)]
+class Memory(C.Structure):
+    _fields_=[(n,C.c_uint32) for n in ('owner','type','flags','width','height')]+[('pitch',C.c_int32)]+[(n,C.c_uint32) for n in ('attr','attr2','format','compr','zcull','pad')]+[(n,C.c_uint64) for n in ('range_lo','range_hi','size','alignment','offset','limit','address')]+[(n,C.c_uint32) for n in ('ctag','vaspace','internal_flags','tag')]+[('numa',C.c_int32),('pad2',C.c_uint32)]
+assert C.sizeof(VA)==56 and C.sizeof(Memory)==128
+class MapResult(C.Structure):
+    _fields_=[('phase',C.c_uint32),('status',C.c_uint32),('bytes',C.c_uint64),('verified',C.c_uint64)]
+class DmaMap(C.Structure):
+    _fields_=[(n,C.c_uint32) for n in ('root','device','dma','memory')]+[(n,C.c_uint64) for n in ('offset','length')]+[(n,C.c_uint32) for n in ('flags','flags2','kind','pad')]+[('dma_offset',C.c_uint64),('status',C.c_uint32),('pad2',C.c_uint32)]
+class DmaUnmap(C.Structure):
+    _fields_=[(n,C.c_uint32) for n in ('root','device','dma','memory','flags','pad')]+[(n,C.c_uint64) for n in ('dma_offset','size')]+[('status',C.c_uint32),('pad2',C.c_uint32)]
+assert C.sizeof(DmaMap)==64 and C.sizeof(DmaUnmap)==48
+class Engines(C.Structure):
+    _fields_=[('count',C.c_uint32),('ids',C.c_uint32*84)]
+class Classes(C.Structure):
+    _fields_=[('count',C.c_uint32),('ids',C.c_uint32*200)]
+class TSG(C.Structure):
+    _fields_=[(n,C.c_uint32) for n in ('error','ecc','vaspace','engine')]+[('vgpu',C.c_uint8),('pad',C.c_uint8*3)]+[(n,C.c_uint32) for n in ('reserved','reserved2','internal_flags')]
+class Context(C.Structure):
+    _fields_=[(n,C.c_uint32) for n in ('vaspace','flags','subctx','reserved')]
+assert C.sizeof(Engines)==340 and C.sizeof(Classes)==804 and C.sizeof(TSG)==32 and C.sizeof(Context)==16
+class ChannelDesc(C.Structure):
+    _fields_=[('base',C.c_uint64),('size',C.c_uint64),('address_space',C.c_uint32),('cache_attr',C.c_uint32)]
+class Channel(C.Structure):
+    _fields_=[('error',C.c_uint32),('buffer',C.c_uint32),('fifo_offset',C.c_uint64)]+[(n,C.c_uint32) for n in ('fifo_entries','flags','context','vaspace','handle_vaspace')]+[('userd',C.c_uint32*8),('userd_offset',C.c_uint64*8)]+[(n,C.c_uint32) for n in ('engine','cid','subdevice_id','ecc')]+[(n,ChannelDesc) for n in ('instance_mem','userd_mem','ramfc_mem','method_mem')]+[('phys_group',C.c_uint32),('internal_flags',C.c_uint32),('error_mem',ChannelDesc),('ecc_mem',ChannelDesc),('pid',C.c_uint32),('subpid',C.c_uint32),('encrypt_iv',C.c_uint32*3),('decrypt_iv',C.c_uint32*3),('nonce',C.c_uint32*8),('tpc_config',C.c_uint32)]
+assert C.sizeof(Channel)==376 and Channel.userd_offset.offset==72 and Channel.tpc_config.offset==368
+def main():
+    if sys.platform!='darwin' or os.geteuid()==0:return 2
+    a=ABI(Path(__file__).resolve().parent/'build/libnvg_abi.dylib',guest_fd=True)
+    lib=a.lib;host=C.CDLL(None)
+    def resolve(name,ret,*args):
+        addr,why=a.resolve(name,'libc.so.6',BASE,host)
+        require(addr and why.startswith('linux_abi:nvg_guest_'),name)
+        return C.CFUNCTYPE(ret,*args)(addr)
+    op=resolve('open',C.c_int,C.c_char_p,C.c_int)
+    close=resolve('close',C.c_int,C.c_int)
+    ioctl=resolve('ioctl',C.c_int,C.c_int,C.c_ulong,C.c_void_p)
+    err=lib.nvg_errno_location;err.restype=C.POINTER(C.c_int)
+    stat=lib.nvg_nvrm_stats;stat.argtypes=[C.POINTER(Stats)];stat.restype=C.c_int
+    def errno():return err().contents.value
+    active=False;fd=-1;error=None;created=freed=0
+    handles=[];info=Info();dev=Alloc();sub=Alloc()
+    arch=Arch();name=Name();values={}
+    results=[];va=VA();memory_failures=[]
+    mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0
+    roundtrip=lib.nvg_guest_memory_roundtrip;roundtrip.argtypes=[C.c_int,C.c_uint32,C.POINTER(MapResult)];roundtrip.restype=C.c_int
+    alloc=Alloc(cls=0x41,status=0xffffffff);release=Free(status=0xffffffff)
+    try:
+        require(lib.nvg_guest_empty()==1,'namespace not empty')
+        require(lib.nvg_nvrm_start_dma_probe()==0,'start refused');active=True
+        fd=op(b'/dev/nvidiactl',2);require(fd>=3,'open refused')
+        version=Version(50,0,b'')
+        require(ioctl(fd,0xc04846d2,C.byref(version))==0 and version.version==b'620.70.06','RM mismatch')
+        require(ioctl(fd,0xc020462b,C.byref(alloc))==0,'alloc transport errno='+str(errno()))
+        require(alloc.status==0 and alloc.object!=0,'RM alloc status=0x%x'%alloc.status)
+        created=1;handles.append((alloc.object,0))
+        card=Card()
+        require(ioctl(fd,0xc04846c8,C.byref(card))==0 and card.valid==1,'card query')
+        info=Info(gpu_id=card.gpu_id)
+        q=Control(client=alloc.object,object=alloc.object,cmd=0x205,params=C.addressof(info),size=C.sizeof(info),status=0xffffffff)
+        require(ioctl(fd,0xc020462a,C.byref(q))==0,'GPU ID query transport errno='+str(errno()))
+        require(q.status==0,'GPU ID query RM status=0x%x'%q.status)
+        d=Device(device=info.device,share=alloc.object)
+        dev=Alloc(root=alloc.object,parent=alloc.object,cls=0x80,params=C.addressof(d),size=C.sizeof(d),status=0xffffffff)
+        require(ioctl(fd,0xc020462b,C.byref(dev))==0,'device alloc transport errno='+str(errno()))
+        require(dev.status==0 and dev.object,'device RM status=0x%x'%dev.status)
+        created+=1;handles.append((dev.object,alloc.object))
+        s=C.c_uint32(info.subdevice)
+        sub=Alloc(root=alloc.object,parent=dev.object,cls=0x2080,params=C.addressof(s),size=C.sizeof(s),status=0xffffffff)
+        require(ioctl(fd,0xc020462b,C.byref(sub))==0,'subdevice alloc transport errno='+str(errno()))
+        require(sub.status==0 and sub.object,'subdevice RM status=0x%x'%sub.status)
+        created+=1;handles.append((sub.object,dev.object))
+        def query(command,payload):
+            request=Control(client=alloc.object,object=sub.object,cmd=command,params=C.addressof(payload),
+                            size=C.sizeof(payload),status=0xffffffff)
+            require(ioctl(fd,0xc020462a,C.byref(request))==0,'control 0x%x transport errno=%d'%(command,errno()))
+            require(request.status==0,'control 0x%x RM status=0x%x'%(command,request.status))
+        query(0x20801701,arch)
+        query(0x20800110,name)
+        # Two known working batches from Fable's NVRM path. Heap free is
+        # a snapshot, not a promise that all bytes can be allocated.
+        for indices in ((7,5),(8,0x16)):
+            fb=FB(count=len(indices))
+            for j,index in enumerate(indices):fb.entries[j].index=index
+            query(0x20801303,fb)
+            for j,index in enumerate(indices):values[index]=int(fb.entries[j].data)*1024
+        require(arch.architecture and name.name and values[7]>0 and values[8]>=values[7],
+                'invalid physical capabilities')
+        require(values[0x16]<=values[8],'inconsistent heap snapshot')
+        def allocate(cls,params,parent=None):
+            nonlocal created
+            parent=dev.object if parent is None else parent
+            x=Alloc(root=alloc.object,parent=parent,cls=cls,params=C.addressof(params),
+                    size=C.sizeof(params),status=0xffffffff)
+            rc=ioctl(fd,0xc020462b,C.byref(x))
+            require(rc==0,'allocation 0x%x transport errno=%d'%(cls,errno()))
+            if x.status:
+                memory_failures.append('class=0x%x status=0x%x'%(cls,x.status))
+                print('RM_ALLOC_REFUSED class=0x%x status=0x%x'%(cls,x.status),flush=True)
+                return None
+            require(x.object!=0,'missing allocation handle')
+            created+=1;handles.append((x.object,parent))
+            return x.object
+        def release_one(handle,parent=None):
+            nonlocal freed
+            parent=dev.object if parent is None else parent
+            req=Free(root=alloc.object,parent=parent,object=handle,status=0xffffffff)
+            require(ioctl(fd,0xc0104629,C.byref(req))==0 and req.status==0,
+                    'resource free handle=0x%x status=0x%x errno=%d'%(handle,req.status,errno()))
+            handles.remove((handle,parent));freed+=1
+        va=VA(flags=2,base=0x200000000)
+        vh=allocate(0x90f1,va)
+        if vh:print('NVRM_VASPACE PASS handle=0x%x base=0x%x limit_plus_one=0x%x big_page=%d'%(vh,va.base,va.size,va.big_page),flush=True)
+        require(vh is not None,'VA missing')
+        engines=Engines();classes=Classes()
+        for cmd,obj,payload in ((0x20800170,sub.object,engines),(0x800292,dev.object,classes)):
+            q=Control(client=alloc.object,object=obj,cmd=cmd,params=C.addressof(payload),size=C.sizeof(payload),status=0xffffffff)
+            require(ioctl(fd,0xc020462a,C.byref(q))==0,'list transport cmd=0x%x errno=%d'%(cmd,errno()))
+            require(q.status==0,'list RM cmd=0x%x status=0x%x'%(cmd,q.status))
+        engine_ids=list(engines.ids[:engines.count]);class_ids=list(classes.ids[:classes.count])
+        print('NVRM_ENGINE_LIST PASS count=%d ids=%s'%(engines.count,','.join(hex(i) for i in engine_ids)),flush=True)
+        print('NVRM_CLASS_LIST PASS count=%d ids=%s'%(classes.count,','.join(hex(i) for i in class_ids)),flush=True)
+        require(1 in engine_ids and 0xa06c in class_ids and 0x9067 in class_ids,'graphics group/context not advertised')
+        # Create and explicitly free three groups and their synchronous contexts.
+        # Keep the final pair alive across the DMA matrix to verify co-lifetime.
+        group=context=None
+        for cycle in range(3):
+            group=allocate(0xa06c,TSG(vaspace=vh,engine=1))
+            require(group is not None,'TSG refused')
+            groups+=1
+            cp=Context(vaspace=vh)
+            context=allocate(0x9067,cp,parent=group)
+            require(context is not None,'context share refused')
+            contexts+=1
+            print('NVRM_CHANNEL_GROUP PASS cycle=%d group=0x%x context=0x%x subctx=%d'%(cycle+1,group,context,cp.subctx),flush=True)
+            if cycle!=2:
+                release_one(context,parent=group);release_one(group)
+        require(0xca6f in class_ids,'Blackwell GPFIFO not advertised')
+        # Unscheduled channel only. Never touch USERD, ring a doorbell or submit.
+        ring=Memory(owner=alloc.object,attr=0x22800000,size=0x40000)
+        rh=allocate(0x3e,ring);require(rh is not None,'ring refused')
+        userd=Memory(owner=alloc.object,flags=0x10000,attr=0x18800000,size=0x80000)
+        uh=allocate(0x40,userd);require(uh is not None,'USERD refused')
+        virt=Memory(owner=alloc.object,flags=0x80000,size=ring.size,vaspace=vh)
+        vv=allocate(0x50a0,virt);require(vv is not None,'ring VA refused')
+        qd=DmaMap(root=alloc.object,device=dev.object,dma=vv,memory=rh,length=ring.size,flags=24,status=0xffffffff)
+        require(ioctl(fd,0xc0404657,C.byref(qd))==0 and qd.status==0,'ring bind refused status=0x%x errno=%d'%(qd.status,errno()))
+        ch=Channel(fifo_offset=virt.offset,fifo_entries=32768,flags=0x40,context=context,engine=1)
+        ch.userd[0]=uh
+        channel=allocate(0xca6f,ch,parent=group)
+        if channel is not None:
+            channels+=1
+            print('NVRM_GPFIFO_ALLOC PASS handle=0x%x scheduled=false gpu_execution=false'%channel,flush=True)
+            release_one(channel,parent=group)
+        u=DmaUnmap(root=alloc.object,device=dev.object,dma=vv,memory=rh,dma_offset=virt.offset,status=0xffffffff)
+        require(ioctl(fd,0xc0304658,C.byref(u))==0 and u.status==0,'ring unbind refused')
+        release_one(vv);release_one(uh);release_one(rh)
+        require(channels==1,'unscheduled channel allocation refused; preserve real status')
+        # Independent allocation classes; continue on explicit RM refusal,
+        # never retry a transport-ambiguous operation. Small and bounded.
+        for size in (4096,65536,1048576):
+            for cls,flags,attr in ((0x3e,0,0x22800000),(0x40,0x10000,0x18800000)):
+                m=Memory(owner=alloc.object,flags=flags,attr=attr,size=size)
+                handle=allocate(cls,m)
+                if handle:
+                    require(vh is not None,'VA missing')
+                    virt=Memory(owner=alloc.object,flags=0x80000,size=m.size,vaspace=vh)
+                    virtual=allocate(0x50a0,virt)
+                    require(virtual is not None,'virtual memory refused')
+                    require(virt.offset>=va.base and virt.offset+m.size<=va.size,'VA outside allocation')
+                    qd=DmaMap(root=alloc.object,device=dev.object,dma=virtual,memory=handle,length=m.size,
+                              flags=24 if cls==0x3e else 8,status=0xffffffff)
+                    require(ioctl(fd,0xc0404657,C.byref(qd))==0,'DMA map transport errno=%d'%errno())
+                    require(qd.status==0,'DMA map RM status=0x%x'%qd.status)
+                    bound+=1
+                    print('NVRM_DMA_BIND PASS class=0x%x bytes=%d va=0x%x returned=0x%x'%(cls,m.size,virt.offset,qd.dma_offset),flush=True)
+                    result=MapResult()
+                    rc=roundtrip(fd,handle,C.byref(result))
+                    print('NVRM_MAP_ROUNDTRIP %s class=0x%x requested=%d phase=%d status=0x%x bytes=%d verified=%d errno=%d' %
+                          ('PASS' if not rc else 'REFUSED',cls,size,result.phase,result.status,result.bytes,result.verified,errno() if rc else 0),flush=True)
+                    require(not rc and result.verified==m.size*2,'map roundtrip failed; no further physical operations')
+                    mapped+=1;verified+=result.verified
+                    u=DmaUnmap(root=alloc.object,device=dev.object,dma=virtual,memory=handle,dma_offset=virt.offset,status=0xffffffff)
+                    require(ioctl(fd,0xc0304658,C.byref(u))==0,'DMA unmap transport errno=%d'%errno())
+                    require(u.status==0,'DMA unmap RM status=0x%x'%u.status)
+                    unbound+=1
+                    release_one(virtual)
+                    release_one(handle)
+                    results.append((cls,size,int(m.size)))
+                    print('NVRM_MEMORY_CYCLE PASS class=0x%x requested=%d actual=%d freed=1'%(cls,size,m.size),flush=True)
+        release_one(context,parent=group);release_one(group)
+        if vh:release_one(vh)
+        require(not memory_failures and len(results)==6 and vh is not None,'; '.join(memory_failures) or 'incomplete memory gate')
+    except Exception as exc:error=str(exc)
+    finally:
+        for obj,parent in reversed(handles):
+            release=Free(root=alloc.object,parent=parent,object=obj,status=0xffffffff)
+            if ioctl(fd,0xc0104629,C.byref(release)) or release.status:
+                error=error or 'free failed handle=0x%x status=0x%x errno=%d'%(obj,release.status,errno())
+                break
+            freed+=1
+        if fd>=0 and close(fd):error=error or 'close failed'
+        if active and lib.nvg_nvrm_stop():error=error or 'stop failed'
+    s=Stats()
+    require(stat(C.byref(s))==0,'stats failed')
+    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(13,13,0,1):
+        error='physical counters'
+    if not error and (created,freed)!=(26,26):error='incomplete hierarchy'
+    print('NVRM_RM_HIERARCHY_PROBE %s root=0x%x device=0x%x subdevice=0x%x device_instance=%d subdevice_instance=%d created=%d freed=%d opened=%d closed=%d last_io=0x%x gpu_execution=false' %
+          ('REFUSED' if error else 'PASS',alloc.object,dev.object,sub.object,info.device,info.subdevice,created,freed,s.opened,s.closed,s.last_io_status))
+    print('NVRM_RM_CAPABILITY_PROBE %s name=%r architecture=0x%x implementation=0x%x revision=0x%x subrevision=0x%x physical_vram_bytes=%d bar1_bytes=%d total_video_bytes=%d heap_free_bytes=%d gpu_execution=false' %
+          ('REFUSED' if error else 'PASS',name.name,arch.architecture,arch.implementation,arch.revision,
+           arch.subrevision,values.get(7,0),values.get(5,0),values.get(8,0),values.get(0x16,0)))
+    print('NVRM_RM_MEMORY_PROBE %s cycles=%d created=%d freed=%d failures=%d gpu_execution=false' %
+          ('REFUSED' if error else 'PASS',len(results),created,freed,len(memory_failures)))
+    if not error and mapped!=6:error='incomplete mapping matrix'
+    print('NVRM_RM_MAPPING_PROBE %s cycles=%d bytes_verified=%d gpu_execution=false' %
+          ('REFUSED' if error else 'PASS',mapped,verified))
+    if not error and (bound,unbound)!=(6,6):error='incomplete DMA matrix'
+    print('NVRM_RM_DMA_PROBE %s bound=%d unbound=%d bytes_cpu_verified=%d gpu_execution=false' %
+          ('REFUSED' if error else 'PASS',bound,unbound,verified))
+    if not error and (groups,contexts)!=(3,3):error='incomplete channel preparation'
+    print('NVRM_RM_CHANNEL_PREP_PROBE %s groups=%d contexts=%d created=%d freed=%d gpu_execution=false' %
+          ('REFUSED' if error else 'PASS',groups,contexts,created,freed))
+    print('NVRM_RM_GPFIFO_PROBE %s channels=%d created=%d freed=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',channels,created,freed))
+    if error:print(error,file=sys.stderr)
+    return 2 if error else 0
+if __name__=='__main__':raise SystemExit(main())

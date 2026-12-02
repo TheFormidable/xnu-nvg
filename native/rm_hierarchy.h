@@ -66,4 +66,25 @@ _Static_assert(sizeof(struct nvg_engine_list)==340,"engine list ABI");
 _Static_assert(sizeof(struct nvg_class_list)==804,"class list ABI");
 _Static_assert(sizeof(struct nvg_tsg_params)==32&&offsetof(struct nvg_tsg_params,reserved)==20,"channel group ABI");
 _Static_assert(sizeof(struct nvg_ctxshare_params)==16,"context share ABI");
+/* NVIDIA 620.70.06 alloc/alloc_channel.h, NV_MAX_SUBDEVICES=8.
+ * Allocation only: a deliberately unscheduled graphics channel. */
+#define NVG_RM_GPFIFO 0xca6fu
+#define NVG_CHANNEL_DELAY_SCHEDULE 0x40u
+struct nvg_channel_mem_desc {uint64_t base,size;uint32_t address_space,cache_attr;};
+struct nvg_channel_params {
+    uint32_t error,buffer;uint64_t fifo_offset;
+    uint32_t fifo_entries,flags,context,vaspace,handle_vaspace,userd[8];
+    uint64_t userd_offset[8];
+    uint32_t engine,cid,subdevice_id,ecc;
+    struct nvg_channel_mem_desc instance_mem,userd_mem,ramfc_mem,method_mem;
+    uint32_t phys_group,internal_flags;
+    struct nvg_channel_mem_desc error_mem,ecc_mem;
+    uint32_t pid,subpid,encrypt_iv[3],decrypt_iv[3],nonce[8],tpc_config;
+};
+_Static_assert(sizeof(struct nvg_channel_params)==376 &&
+    offsetof(struct nvg_channel_params,userd)==36 &&
+    offsetof(struct nvg_channel_params,userd_offset)==72 &&
+    offsetof(struct nvg_channel_params,engine)==136 &&
+    offsetof(struct nvg_channel_params,instance_mem)==152 &&
+    offsetof(struct nvg_channel_params,tpc_config)==368,"620.70.06 channel ABI");
 #endif
