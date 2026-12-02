@@ -4,6 +4,7 @@ from pathlib import Path
 BASE='GLIBC_2.2.5'
 WEAK_REVIEWED=set('pthread_once pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split())
 WRAPPED={
+    **{('libc.so.6',BASE,n):'nvg_'+n for n in 'rand srand'.split()},
     **{('libc.so.6',BASE,n):'nvg_'+n for n in 'localtime localtime_r strftime'.split()},
     **{('libc.so.6','GLIBC_2.3',n):'nvg_'+n for n in '__strftime_l __wcsftime_l'.split()},
     **{('libc.so.6',BASE,n):'nvg_'+n for n in '__newlocale __duplocale __freelocale __strtod_l __strtof_l wcstoul __strcoll_l __wcscoll_l __strxfrm_l __wcsxfrm_l __towlower_l __towupper_l __wctype_l __iswctype_l __nl_langinfo_l mbrtowc wcrtomb mbsnrtowcs mbsrtowcs wcsnrtombs iconv_open iconv iconv_close'.split()},
@@ -68,11 +69,21 @@ GUEST_WRAPPED[('libc.so.6','GLIBC_2.4','ppoll')]='nvg_guest_ppoll'
 GUEST_WRAPPED[('libc.so.6',BASE,'writev')]=_GUEST_NAMES['writev']
 GUEST_WRAPPED[('libc.so.6','GLIBC_2.9','pipe2')]=_GUEST_NAMES['pipe2']
 GUEST_WRAPPED[('libc.so.6','GLIBC_2.28','fcntl64')]=_GUEST_NAMES['fcntl64']
+# Only a dedicated disposable worker may select these non-returning calls.
+# This profile is deliberately not selectable through native_bind.py.
+WORKER_WRAPPED={
+    ('libc.so.6',BASE,'exit'):'nvg_worker_exit',
+    ('libc.so.6',BASE,'_exit'):'nvg_worker__exit',
+    ('libc.so.6',BASE,'abort'):'nvg_worker_abort',
+}
 class ABI:
-    def __init__(self,path,guest_fd=False):
+    def __init__(self,path,guest_fd=False,isolated_worker=False):
+        if isolated_worker and not guest_fd:
+            raise ValueError('worker termination requires guest descriptor profile')
         self.lib=C.CDLL(str(Path(path).resolve(strict=True)))
         self.guest_fd=bool(guest_fd)
         self.wrapped=GUEST_WRAPPED if self.guest_fd else WRAPPED
+        if isolated_worker:self.wrapped={**self.wrapped,**WORKER_WRAPPED}
         self.functions={key:getattr(self.lib,name) for key,name in self.wrapped.items()}
     def resolve_data(self,name,provider,version,size,binding=1):
         if binding!=1 or provider!='libc.so.6' or version!=BASE or size not in (0,8) or name not in ('stdin','stdout','stderr'):

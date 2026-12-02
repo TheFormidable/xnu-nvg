@@ -72,3 +72,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c locale_bridge.c test_calendar_abi.c "${iconv_lib[@]}" -o ../build/test_calendar_abi
 ../build/test_calendar_abi
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread random_bridge.c test_random_bridge.c -o ../build/test_random_bridge
+../build/test_random_bridge

@@ -276,3 +276,62 @@ class ABI_Test(unittest.TestCase):
             for n in ('__strftime_l','__wcsftime_l'):
                 self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.3',h)[0])
                 self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
+
+    def test_worker_termination_policy(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        h=ctypes.CDLL(None)
+        with self.assertRaises(ValueError):ABI(p,isolated_worker=True)
+        for guest in (False,True):
+            a=ABI(p,guest_fd=guest)
+            for n in ('exit','_exit','abort','fork','execv','execve','posix_spawn','waitpid'):
+                self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
+            for n in ('rand','srand'):
+                self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
+                self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
+        a=ABI(p,guest_fd=True,isolated_worker=True)
+        for n in ('exit','_exit','abort'):
+            self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
+            self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
+
+    def test_worker_termination_subprocess(self):
+        import subprocess,signal
+        root=Path(__file__).resolve().parents[1]
+        p=root/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        script=r"""
+import atexit,ctypes as C,os,resource,sys,tempfile
+from abi_support import ABI
+resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+a=ABI(sys.argv[1],guest_fd=True,isolated_worker=True)
+h=C.CDLL(None)
+source=tempfile.TemporaryFile()
+init=a.lib.nvg_guest_stdio_init
+init.argtypes=[C.c_int]*3;init.restype=C.c_int
+assert init(source.fileno(),1,2)==0
+CB=C.CFUNCTYPE(None,C.c_void_p)
+@CB
+def destructor(_):
+    os.write(1,b'guest destructor\n')
+d=a.lib.nvg___cxa_atexit
+d.argtypes=[CB,C.c_void_p,C.c_void_p];d.restype=C.c_int
+assert d(destructor,None,None)==0
+atexit.register(lambda:os.write(1,b'host atexit\n'))
+puts=a.lib.nvg_guest_puts;puts.argtypes=[C.c_char_p];puts.restype=C.c_int
+assert puts(b'guest buffered')==0
+name=sys.argv[2]
+address,_=a.resolve(name,'libc.so.6','GLIBC_2.2.5',h)
+assert address
+if name=='abort':C.CFUNCTYPE(None)(address)()
+else:C.CFUNCTYPE(None,C.c_int)(address)(37)
+raise AssertionError('termination returned')
+"""
+        for name,status,expected in (
+            ('exit',37,b'guest destructor\n' + b'guest buffered\n'),
+            ('_exit',37,b''),
+            ('abort',-signal.SIGABRT,b''),
+        ):
+            proc=subprocess.run([sys.executable,'-c',script,str(p),name],cwd=root,
+                                capture_output=True,timeout=15)
+            self.assertEqual(proc.returncode,status,proc.stderr)
+            self.assertEqual(proc.stdout,expected)
