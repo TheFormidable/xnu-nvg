@@ -121,6 +121,11 @@ int nvg_guest_stdio_init(int input,int output,int error){
         installed++;
         standard_owned[i]=nvg_guest_fdopen(i,modes[i]);
         if(!standard_owned[i])goto rollback;
+        /* Trusted setup accepts regular files and pipes only. Fix buffering
+         * before the first operation; stderr must not be fully buffered. */
+        if(i&&setvbuf(standard_owned[i],NULL,i==2?_IONBF:_IOFBF,i==2?0:BUFSIZ)){
+            fail(5);goto rollback;
+        }
     }
     for(int i=0;i<3;i++)standard[i]=standard_owned[i];
     standard_ready=1;return 0;

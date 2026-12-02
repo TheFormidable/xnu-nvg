@@ -295,12 +295,12 @@ class ABI_Test(unittest.TestCase):
             self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
 
     def test_worker_termination_subprocess(self):
-        import subprocess,signal
+        import subprocess,signal,tempfile
         root=Path(__file__).resolve().parents[1]
         p=root/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
         if not p.is_file():self.skipTest('build ABI runtime first')
         script=r"""
-import atexit,ctypes as C,os,resource,sys,tempfile
+import atexit,ctypes as C,os,resource,sys,tempfile,signal
 from abi_support import ABI
 resource.setrlimit(resource.RLIMIT_CORE,(0,0))
 a=ABI(sys.argv[1],guest_fd=True,isolated_worker=True)
@@ -308,7 +308,8 @@ h=C.CDLL(None)
 source=tempfile.TemporaryFile()
 init=a.lib.nvg_guest_stdio_init
 init.argtypes=[C.c_int]*3;init.restype=C.c_int
-assert init(source.fileno(),1,2)==0
+output_fd=int(sys.argv[3])
+assert init(source.fileno(),output_fd,2)==0
 CB=C.CFUNCTYPE(None,C.c_void_p)
 @CB
 def destructor(_):
@@ -319,19 +320,30 @@ assert d(destructor,None,None)==0
 atexit.register(lambda:os.write(1,b'host atexit\n'))
 puts=a.lib.nvg_guest_puts;puts.argtypes=[C.c_char_p];puts.restype=C.c_int
 assert puts(b'guest buffered')==0
+# Check buffering before termination, rather than assume the host default.
+assert os.fstat(output_fd).st_size==0
 name=sys.argv[2]
 address,_=a.resolve(name,'libc.so.6','GLIBC_2.2.5',h)
 assert address
-if name=='abort':C.CFUNCTYPE(None)(address)()
+if name=='abort':
+    # The guest bridge must still terminate when inherited SIGABRT is ignored
+    # and blocked. No guest signal handlers are implemented at present.
+    signal.signal(signal.SIGABRT,signal.SIG_IGN)
+    signal.pthread_sigmask(signal.SIG_BLOCK,{signal.SIGABRT})
+    C.CFUNCTYPE(None)(address)()
 else:C.CFUNCTYPE(None,C.c_int)(address)(37)
 raise AssertionError('termination returned')
 """
-        for name,status,expected in (
-            ('exit',37,b'guest destructor\n' + b'guest buffered\n'),
-            ('_exit',37,b''),
-            ('abort',-signal.SIGABRT,b''),
+        for name,status,callbacks,buffered in (
+            ('exit',37,b'guest destructor\n',b'guest buffered\n'),
+            ('_exit',37,b'',b''),
+            ('abort',-signal.SIGABRT,b'',b''),
         ):
-            proc=subprocess.run([sys.executable,'-c',script,str(p),name],cwd=root,
-                                capture_output=True,timeout=15)
-            self.assertEqual(proc.returncode,status,proc.stderr)
-            self.assertEqual(proc.stdout,expected)
+            with self.subTest(termination=name),tempfile.TemporaryFile() as output:
+                fd=output.fileno()
+                proc=subprocess.run([sys.executable,'-c',script,str(p),name,str(fd)],cwd=root,
+                                    capture_output=True,pass_fds=(fd,),timeout=15)
+                self.assertEqual(proc.returncode,status,proc.stderr)
+                self.assertEqual(proc.stdout,callbacks)
+                output.seek(0)
+                self.assertEqual(output.read(),buffered)
