@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <string.h>
 #include <errno.h>
@@ -147,7 +148,9 @@ int nvg_snprintf(char *p,size_t n,const char *fmt,...){
 }
 int nvg_vsprintf(char *p,const char *fmt,va_list ap){
     if(!fmt_ok(fmt,0,0))return invalid();
-    int old=begin(),v=vsprintf(p,fmt,ap);end(old);return v;
+    /* Avoid Darwin's deprecated vsprintf symbol. The guest ABI is still
+     * unbounded: the caller must provide storage for the entire result. */
+    int old=begin(),v=vsnprintf(p,(size_t)INT_MAX,fmt,ap);end(old);return v;
 }
 int nvg_sprintf(char *p,const char *fmt,...){
     va_list ap;va_start(ap,fmt);int v=nvg_vsprintf(p,fmt,ap);va_end(ap);return v;

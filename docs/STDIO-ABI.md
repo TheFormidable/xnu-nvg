@@ -7,3 +7,4 @@ Intel SysV va_list is checked at compile time. Native FILE pointers are opaque h
 Format support is a conservative standard subset: no GNU %m, %n, positional arguments, grouping, legacy scanf %a or allocating conversions. No claim of identical locale/formatting semantics. fopen modes are restricted to portable standard modes. Host descriptors are not NVIDIA virtual descriptors. No proprietary execution; the bindings are provisional until direct ELF FILE field accesses and format call sites are audited. Tests verify native variadic calls, errno, stream slots, read/write/seek and rejection of unsupported formats.
 
 Run bash run_abi_gate.sh.
+Legacy sprintf/vsprintf keep the caller-owned buffer contract; the bridge cannot infer buffer capacity. They use native vsnprintf with INT_MAX to avoid Darwin's deprecated vsprintf entry point. Reassigning standard stream slots does not redirect host stdout functions; stream replacement and inline FILE layout are not supported.
