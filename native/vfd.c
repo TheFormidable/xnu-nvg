@@ -5,7 +5,7 @@
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
-struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -577,6 +577,8 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
         }else if(arg->cls==NVG_RM_CTXSHARE){
             if(ctx.vaspace!=o->va_obj||ctx.flags||ctx.reserved){o->root_uncertain=1;return 5;}
             memcpy((void*)(uintptr_t)arg->params,&ctx,sizeof(ctx));
+        }else if(arg->cls==NVG_RM_GPFIFO){
+            o->channel_entries=channel.fifo_entries;
         }else if(requested_size){
             if(mem.size<requested_size||mem.size>NVG_MEM_MAX*2){o->root_uncertain=1;return 5;}
             if(arg->cls==NVG_RM_VIRTUAL_MEMORY){
@@ -689,7 +691,7 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                 if(rc)o->root_uncertain=1;
                 else{
                     if(!response.status){
-                        if(target==&o->channel_obj){o->channel_bound=o->channel_token_index=o->channel_token_seen=o->channel_scheduled=0;o->sys_zero=o->local_zero=0;o->token_word=0;o->submit_attempted=o->packet_verified=0;}
+                        if(target==&o->channel_obj){o->channel_bound=o->channel_token_index=o->channel_token_seen=o->channel_scheduled=0;o->sys_zero=o->local_zero=0;o->token_word=0;o->channel_entries=0;o->submit_attempted=o->packet_verified=0;}
                         if(target==&o->virt_obj)o->virt_base=o->virt_size=0;
                         if(target==&o->va_obj)o->va_base=o->va_end=0;
                         if(target==&o->sys_obj){o->sys_size=0;o->sys_zero=o->packet_verified=0;}
@@ -866,7 +868,7 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
         if(o->device)rc=25;
         else if(!submit_one)rc=95;
         else if(o->root_uncertain||o->submit_attempted)rc=16;
-        else if(!o->channel_obj||!o->channel_scheduled||!o->channel_bound||
+        else if(!o->channel_obj||o->channel_entries!=nvg_submit_ring(count)||!o->channel_scheduled||!o->channel_bound||
                 !o->channel_token_index||!o->channel_token_seen||!o->token_word||
                 !o->packet_verified||!o->usermode_verified||!o->sys_zero||!o->local_zero||
                 !o->notifier_dma||!o->notifier_obj||!o->usermode_obj||
@@ -879,7 +881,7 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
                 o->notifier_obj,o->usermode_obj,o->sys_size,o->local_size,o->virt_base,o->token_word,count,&result);
             if(!rc&&(result.phase!=8||result.expected!=count||result.published>count||
                 result.completed>result.published||result.doorbell>nvg_submit_waves(count)||
-                (!result.failure&&!result.timed_out&&(result.completed!=count||result.put!=count||
+                (!result.failure&&!result.timed_out&&(result.completed!=count||result.put!=nvg_submit_put(count,count)||
                  result.published!=count||!result.token_match||result.value!=nvg_release_value(count-1)||
                  result.waves!=nvg_submit_waves(count)||result.doorbell!=result.waves))))rc=5;
             if(rc)o->root_uncertain=1;

@@ -76,6 +76,7 @@ GUEST_WRAPPED[('libc.so.6','GLIBC_2.28','fcntl64')]=_GUEST_NAMES['fcntl64']
 # Only a dedicated disposable worker may select these non-returning calls.
 # This profile is deliberately not selectable through native_bind.py.
 WORKER_WRAPPED={
+    ('libc.so.6',BASE,'setrlimit'):'nvg_worker_setrlimit',
     ('libc.so.6',BASE,'exit'):'nvg_worker_exit',
     ('libc.so.6',BASE,'_exit'):'nvg_worker__exit',
     ('libc.so.6',BASE,'abort'):'nvg_worker_abort',

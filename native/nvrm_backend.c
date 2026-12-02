@@ -321,7 +321,7 @@ static int stage_packet(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,ui
 struct submit_context {
     uintptr_t cookie;uint32_t root,sub,objects[4],token;
     uint64_t sizes[4];volatile uint8_t *maps[4];unsigned depth;
-    struct nvg_release_packet packets[NVG_STRESS_COUNT];
+    struct nvg_release_packet packets[NVG_WRAP_COUNT];
     unsigned count;
     struct nvg_submit_result *out;
 };
@@ -350,12 +350,13 @@ static int release_once(struct submit_context *s){
     for(unsigned j=0;j<s->count;j++){
         const struct nvg_release_packet *p=&s->packets[j];
         for(unsigned k=0;k<24;k++)arena[NVG_CMD_OFFSET+j*NVG_CMD_STRIDE+k]=nvg_packet_byte(p,NVG_CMD_OFFSET+k);
-        for(unsigned k=0;k<8;k++)arena[j*8+k]=nvg_packet_byte(p,k);
+        if(j<nvg_submit_ring(s->count)/2||s->count!=NVG_WRAP_COUNT)
+            for(unsigned k=0;k<8;k++)arena[j*8+k]=nvg_packet_byte(p,k);
     }
     atomic_thread_fence(memory_order_seq_cst);
     for(uint64_t i=0;i<s->sizes[0];i++){
         uint8_t expected=0;
-        if(i<s->count*8u)expected=nvg_packet_byte(&s->packets[i/8],i%8);
+        if(i<(s->count==NVG_WRAP_COUNT?NVG_WRAP_RING/2:s->count)*8u)expected=nvg_packet_byte(&s->packets[i/8],i%8);
         else if(i>=NVG_CMD_OFFSET&&i<NVG_CMD_OFFSET+s->count*NVG_CMD_STRIDE){
             uint64_t off=i-NVG_CMD_OFFSET;
             if(off%NVG_CMD_STRIDE<24)expected=nvg_packet_byte(&s->packets[off/NVG_CMD_STRIDE],NVG_CMD_OFFSET+off%NVG_CMD_STRIDE);
@@ -368,18 +369,34 @@ static int release_once(struct submit_context *s){
     if(!all_start){r->failure=5;return 0;}
     r->token_match=1;
     for(unsigned w=0;w<waves;w++){
-        unsigned first=r->published,end=first+widths[w];
-        if(*put!=first){r->failure=6;break;}
+        unsigned first=r->published,end=first+(s->count==NVG_WRAP_COUNT?NVG_WRAP_RING/2:widths[w]);
+        if(*put!=nvg_submit_put(s->count,first)){r->failure=6;break;}
         for(unsigned j=first;j<end;j++){
             const volatile uint32_t *sem=(const volatile uint32_t*)(arena+NVG_SEM_OFFSET+j*NVG_SEM_STRIDE);
             if(*sem){r->failure=7;break;}
         }
         if(r->failure)break;
+        if(s->count==NVG_WRAP_COUNT&&w){
+            /* Prior wave completed in full. Only ring entries are reused;
+             * command bytes and semaphore destinations remain disjoint. */
+            if(r->completed!=first){r->failure=9;break;}
+            for(unsigned j=first;j<end;j++){
+                unsigned idx=nvg_submit_put(s->count,j);
+                for(unsigned k=0;k<8;k++)arena[idx*8+k]=nvg_packet_byte(&s->packets[j],k);
+            }
+            atomic_thread_fence(memory_order_seq_cst);
+            for(unsigned j=first;j<end;j++){
+                unsigned idx=nvg_submit_put(s->count,j);
+                for(unsigned k=0;k<8;k++)if(arena[idx*8+k]!=nvg_packet_byte(&s->packets[j],k)){r->failure=10;break;}
+                if(r->failure)break;
+            }
+            if(r->failure)break;
+        }
         uint64_t start=monotonic_ns();
         if(!start){r->failure=5;break;}
         n=*slot;
         if(!token_valid(&n,s->token)){r->token_match=0;r->failure=2;break;}
-        *put=end;r->published=end;
+        *put=nvg_submit_put(s->count,end);r->published=end;
         atomic_thread_fence(memory_order_seq_cst);
         n=*slot;
         if(!token_valid(&n,s->token)){r->token_match=0;r->failure=2;break;}

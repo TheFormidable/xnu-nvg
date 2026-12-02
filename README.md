@@ -68,3 +68,5 @@ Stage 54: stage 53 passed 3/3. Explicit `python3 nvrm_channel_control_probe.py -
 Stage 55: stage 54 confirmed first actual CA6F release (0x13579bdf), 29/29 objects and connections. Explicit --execute-series attempts 16 distinct releases on a single channel in five waves (1,1,2,4,8); no retries. Default remains non-submitting. Save work before experimental execution.
 
 Stage 56: stage 55 confirmed 16/16 GPU releases, five doorbells, 6.033 ms measured wall time and complete cleanup. Explicit --execute-stress adds 256 fixed releases in nine waves; adaptive polling and C/POSIX gettext domain-code bindings. Default non-submitting matrix retained.
+
+Stage 57: stage 56 confirmed 256/256 GPU releases in 93 us observed wall time, 9 doorbells, complete cleanup, worker pending=47. Explicit --execute-wrap uses 512 ring entries and 1024 disjoint releases in four 256-entry waves. Two producer wraps, no arbitrary commands or retries. Worker-only soft resource-limit adapter and disposable fixture. Save work before execution.

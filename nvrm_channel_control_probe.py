@@ -64,12 +64,13 @@ class SubmitResult(C.Structure):
 assert C.sizeof(SubmitResult)==72
 
 def main():
-    if sys.argv[1:] not in ([],['--execute-one'],['--execute-series'],['--execute-stress']):return 2
+    if sys.argv[1:] not in ([],['--execute-one'],['--execute-series'],['--execute-stress'],['--execute-wrap']):return 2
+    execute_wrap=sys.argv[1:]==['--execute-wrap']
     execute_stress=sys.argv[1:]==['--execute-stress']
     execute_series=sys.argv[1:]==['--execute-series']
     execute_one=bool(sys.argv[1:])
-    expected=256 if execute_stress else 16 if execute_series else 1
-    expected_waves=9 if execute_stress else 5 if execute_series else 1
+    expected=1024 if execute_wrap else 256 if execute_stress else 16 if execute_series else 1
+    expected_waves=4 if execute_wrap else 9 if execute_stress else 5 if execute_series else 1
     if sys.platform!='darwin' or os.geteuid()==0:return 2
     a=ABI(Path(__file__).resolve().parent/'build/libnvg_abi.dylib',guest_fd=True)
     lib=a.lib;host=C.CDLL(None)
@@ -89,7 +90,7 @@ def main():
     results=[];va=VA();memory_failures=[]
     zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False;notifier_read_ok=False;userd_checks=0
     execution=SubmitResult();submit_rc=None
-    submit=lib.nvg_guest_submit_stress if execute_stress else lib.nvg_guest_submit_series if execute_series else lib.nvg_guest_submit_probe;submit.argtypes=[C.c_int,C.POINTER(SubmitResult)];submit.restype=C.c_int
+    submit=lib.nvg_guest_submit_wrap if execute_wrap else lib.nvg_guest_submit_stress if execute_stress else lib.nvg_guest_submit_series if execute_series else lib.nvg_guest_submit_probe;submit.argtypes=[C.c_int,C.POINTER(SubmitResult)];submit.restype=C.c_int
     stage_packet=lib.nvg_guest_packet_probe;stage_packet.argtypes=[C.c_int,C.POINTER(MapResult)];stage_packet.restype=C.c_int
     map_usermode=lib.nvg_guest_usermode_probe;map_usermode.argtypes=[C.c_int,C.POINTER(MapResult)];map_usermode.restype=C.c_int
     read_userd=lib.nvg_guest_userd_read;read_userd.argtypes=[C.c_int,C.POINTER(C.c_uint32)];read_userd.restype=C.c_int
@@ -219,7 +220,7 @@ def main():
         require(ioctl(fd,0xc0404657,C.byref(qd))==0 and qd.status==0,'ring bind refused status=0x%x errno=%d'%(qd.status,errno()))
         active_dma=(vv,rh,virt.offset)
         require(ring.size>=0x51000 and virt.size>=0x51000,'combined arena too small')
-        print('NVRM_COMMAND_ARENA PASS ring_bytes=262144 command_bytes=65536 semaphore_bytes=4096 mapped_bytes=%d (reserved only)'%ring.size,flush=True)
+        print('NVRM_COMMAND_ARENA PASS ring_bytes=%d command_bytes=65536 semaphore_bytes=%d mapped_bytes=%d (reserved only)'%(4096 if execute_wrap else 262144,16384 if execute_wrap else 4096,ring.size),flush=True)
         from blackwell_packet import build_release,self_test
         self_test()
         packet,entry=build_release(virt.offset,virt.size)
@@ -228,7 +229,7 @@ def main():
         rc=stage_packet(fd,C.byref(staged))
         print('NVRM_PACKET_ROUNDTRIP %s bytes=%d verified=%d phase=%d rm_status=0x%x errno=%d restored_zero=%s gpu_execution=false'%('PASS' if not rc else 'REFUSED',staged.bytes,staged.verified,staged.phase,staged.status,errno() if rc else 0,not rc),flush=True)
         require(not rc and staged.verified==ring.size*4,'packet staging/remap/clear failed')
-        ch=Channel(error=dh,fifo_offset=virt.offset,fifo_entries=32768,flags=0x40,context=context,engine=1)
+        ch=Channel(error=dh,fifo_offset=virt.offset,fifo_entries=512 if execute_wrap else 32768,flags=0x40,context=context,engine=1)
         ch.userd[0]=uh
         channel=allocate(0xca6f,ch,parent=group)
         if channel is not None:
@@ -276,6 +277,7 @@ def main():
                     print('NVRM_FIRST_SUBMIT_RESULT transport=%d errno=%d phase=%d published=%d doorbell=%d completed=%d semaphore=0x%x put=%d token_match=%d timed_out=%d'%(submit_rc,errno() if submit_rc else 0,execution.phase,execution.published,execution.doorbell,execution.completed,execution.value,execution.put,execution.token_match,execution.timed_out),flush=True)
             if execute_one:
                 print('NVRM_SERIES_RESULT packets=%d/%d waves=%d doorbells=%d elapsed_us=%.3f min_wave_us=%.3f max_wave_us=%.3f failure=%d'%(execution.completed,expected,execution.waves,execution.doorbell,execution.elapsed_ns/1000,execution.min_wave_ns/1000,execution.max_wave_ns/1000,execution.failure),flush=True)
+            if execute_wrap:print('NVRM_WRAP_RESULT completed=%d wraps=%d final_put=%d ring_entries=512'%(execution.completed,execution.completed//512,execution.put),flush=True)
             schedule_cycles+=1
             if not execute_one:check_userd('AFTER')
             release_one(channel,parent=group)
@@ -384,7 +386,7 @@ def main():
     if not error and not notifier_read_ok:error='notifier slot did not confirm returned token/status'
     if execute_one:
         if not error and (submit_rc!=0 or execution.failure or execution.timed_out or execution.completed!=expected or execution.value!=0x13579bdf+expected-1):error='GPU release sequence not confirmed; no retry'
-        print(('NVRM_GPU_STRESS_PROBE' if execute_stress else 'NVRM_GPU_SERIES_PROBE' if execute_series else 'NVRM_GPU_RELEASE_PROBE')+' %s gpu_execution=%s cleanup=%s'%('REFUSED' if error else 'PASS',str(bool(execution.completed)).lower(),str(created==freed and s.opened==s.closed).lower()),flush=True)
+        print(('NVRM_GPU_WRAP_PROBE' if execute_wrap else 'NVRM_GPU_STRESS_PROBE' if execute_stress else 'NVRM_GPU_SERIES_PROBE' if execute_series else 'NVRM_GPU_RELEASE_PROBE')+' %s gpu_execution=%s cleanup=%s'%('REFUSED' if error else 'PASS',str(bool(execution.completed)).lower(),str(created==freed and s.opened==s.closed).lower()),flush=True)
     if error:print(error,file=sys.stderr)
     return 2 if error else 0
 if __name__=='__main__':raise SystemExit(main())
