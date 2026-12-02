@@ -1,0 +1,68 @@
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1
+#else
+#define _DEFAULT_SOURCE 1
+#endif
+#include <sys/mman.h>
+#include <sys/types.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <stdlib.h>
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <errno.h>
+int *nvg_errno_location(void);
+ssize_t nvg_read(int,void*,size_t);
+ssize_t nvg_write(int,const void*,size_t);
+int nvg_close(int),nvg_dup(int),nvg_pipe(int*),nvg_fcntl(int,int,...);
+int64_t nvg_lseek64(int,int64_t,int);
+int nvg_ftruncate64(int,int64_t);
+void *nvg_mmap(void*,size_t,int,int,int,int64_t);
+void *nvg_mmap64(void*,size_t,int,int,int,int64_t);
+int nvg_munmap(void*,size_t),nvg_mprotect(void*,size_t,int),nvg_madvise(void*,size_t,int),nvg_posix_madvise(void*,size_t,int);
+int nvg_mlock(void*,size_t),nvg_munlock(void*,size_t);
+int main(void){
+    int *e=nvg_errno_location();*e=77;errno=EBUSY;
+    char path[]="/tmp/nvg-vm-XXXXXX";int fd=mkstemp(path);assert(fd>=0);
+    assert(!unlink(path));
+    assert(!nvg_ftruncate64(fd,8192));
+    assert(nvg_write(fd,"abcd",4)==4);
+    assert(nvg_lseek64(fd,0,0)==0);
+    int copy=nvg_dup(fd);assert(copy>=0);
+    char text[5]={0};assert(nvg_read(copy,text,4)==4&&!strcmp(text,"abcd"));
+    assert(nvg_lseek64(fd,0,1)==4);
+    assert(!nvg_fcntl(copy,2,1)&&nvg_fcntl(copy,1)==1);
+    assert((nvg_fcntl(copy,3)&3)==2);
+    assert(nvg_fcntl(copy,999)==-1&&*e==95);
+    assert(!nvg_close(copy));assert(nvg_read(-1,text,1)==-1&&*e==9);
+    int fds[2];assert(!nvg_pipe(fds));
+    assert(!nvg_fcntl(fds[0],4,0x800));
+    assert(nvg_fcntl(fds[0],3)&0x800);
+    assert(nvg_read(fds[0],text,1)==-1&&*e==11);
+    assert(nvg_write(fds[1],"x",1)==1&&nvg_read(fds[0],text,1)==1&&text[0]=='x');
+    assert(!nvg_close(fds[0])&&!nvg_close(fds[1]));
+    int dev=open("/dev/null",O_RDONLY);assert(dev>=0);
+    assert(nvg_read(dev,text,1)==-1&&*e==95);assert(!close(dev));
+    unsigned char *p=nvg_mmap(NULL,8192,3,0x22,-1,0);
+    assert(p!=MAP_FAILED&&p[0]==0&&p[8191]==0);
+    p[0]=42;p[4096]=17;
+    assert(!nvg_mprotect(p+4096,4096,1)&&p[4096]==17);
+    assert(!nvg_mprotect(p+4096,4096,3));
+    assert(nvg_mprotect(p,4096,5)==-1&&*e==95);
+    assert(nvg_mmap(NULL,4096,3,0x32,-1,0)==MAP_FAILED);
+    assert(nvg_mmap(NULL,4096,5,0x22,-1,0)==MAP_FAILED);
+    assert(nvg_munmap(p+4096,4096)==-1&&p[4096]==17);
+    assert(!nvg_madvise(p,8192,0));
+    *e=77;assert(!nvg_posix_madvise(p,8192,1)&&*e==77);
+    assert(nvg_posix_madvise(p,8192,99)==22&&*e==77);
+    if(!nvg_mlock(p,4096))assert(!nvg_munlock(p,4096));
+    assert(!nvg_munmap(p,8192));
+    assert(nvg_mprotect(p,4096,1)==-1);
+    p=nvg_mmap64(NULL,4096,3,1,fd,0);assert(p!=MAP_FAILED&&!memcmp(p,"abcd",4));
+    p[0]='z';assert(!nvg_munmap(p,4096));
+    assert(nvg_lseek64(fd,0,0)==0&&nvg_read(fd,text,1)==1&&text[0]=='z');
+    assert(!nvg_close(fd));
+    puts("FD_VM_ABI_FIXTURE PASS: descriptor flags, shared offsets, pipes, mappings, protection and device refusal");
+}

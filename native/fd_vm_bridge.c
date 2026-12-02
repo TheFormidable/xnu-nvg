@@ -1,0 +1,164 @@
+/* Provisional ordinary-descriptor and tracked VM backend. No NVIDIA devices,
+ * no arbitrary ioctl/syscall, no executable or fixed mappings. */
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1
+#else
+#define _DEFAULT_SOURCE 1
+#endif
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <errno.h>
+#include <pthread.h>
+#include <limits.h>
+int *nvg_errno_location(void);
+static int linux_error(int e){
+    switch(e){
+        case EPERM:return 1;case ENOENT:return 2;case EINTR:return 4;
+        case EIO:return 5;case ENXIO:return 6;case EBADF:return 9;
+        case EAGAIN:return 11;case ENOMEM:return 12;case EACCES:return 13;
+        case EFAULT:return 14;case EBUSY:return 16;case EEXIST:return 17;
+        case ENODEV:return 19;case ENOTDIR:return 20;case EISDIR:return 21;
+        case EINVAL:return 22;case ENFILE:return 23;case EMFILE:return 24;
+        case EFBIG:return 27;case ENOSPC:return 28;case ESPIPE:return 29;
+        case EROFS:return 30;case EPIPE:return 32;case ENOSYS:return 38;
+        case EOVERFLOW:return 75;case ENOTSUP:return 95;default:return 5;
+    }
+}
+static int fail(int e){*nvg_errno_location()=linux_error(e);return -1;}
+/* These are native descriptor numbers, not a virtual namespace. Caller must
+ * own them and serialize close/reuse with operations. Exclude special devices. */
+static int ordinary(int fd,int regular_only){
+    struct stat s;int old=errno,rc=fstat(fd,&s),e=errno;errno=old;
+    if(rc)return fail(e);
+    if(S_ISREG(s.st_mode)||(!regular_only&&(S_ISFIFO(s.st_mode)||S_ISDIR(s.st_mode))))return 0;
+    return fail(ENOTSUP);
+}
+#define FD_CALL(T,N,ARGS,CALL,REG) T nvg_##N ARGS { \
+    if(ordinary(fd,REG))return -1; \
+    int old=errno;T v=CALL;int e=errno;errno=old; \
+    if(v<0){return fail(e);}return v; }
+FD_CALL(ssize_t,read,(int fd,void *p,size_t n),read(fd,p,n),0)
+FD_CALL(ssize_t,write,(int fd,const void *p,size_t n),write(fd,p,n),0)
+FD_CALL(int,close,(int fd),close(fd),0)
+FD_CALL(int,dup,(int fd),dup(fd),0)
+FD_CALL(int64_t,lseek,(int fd,int64_t offset,int whence),lseek(fd,(off_t)offset,whence),0)
+FD_CALL(int,ftruncate,(int fd,int64_t n),ftruncate(fd,(off_t)n),1)
+int64_t nvg_lseek64(int fd,int64_t off,int w){return nvg_lseek(fd,off,w);}
+int nvg_ftruncate64(int fd,int64_t n){return nvg_ftruncate(fd,n);}
+int nvg_pipe(int *p){
+    if(!p)return fail(EFAULT);
+    int old=errno,rc=pipe(p),e=errno;errno=old;return rc?fail(e):0;
+}
+/* Linux F_* numbers and flag values are not Darwin values. Only audited
+ * integer/no-argument operations are allowed; no pointer-valued fcntl. */
+int nvg_fcntl(int fd,int cmd,...){
+    if(ordinary(fd,0))return -1;
+    int native, arg=0,hasarg=0;
+    switch(cmd){
+        case 0:native=F_DUPFD;hasarg=1;break;
+        case 1:native=F_GETFD;break;
+        case 2:native=F_SETFD;hasarg=1;break;
+        case 3:native=F_GETFL;break;
+        case 4:native=F_SETFL;hasarg=1;break;
+        default:return fail(ENOTSUP);
+    }
+    if(hasarg){va_list ap;va_start(ap,cmd);arg=va_arg(ap,int);va_end(ap);}
+    if(cmd==2){if(arg&~1)return fail(EINVAL);arg=arg?FD_CLOEXEC:0;}
+    if(cmd==4){
+        /* Accept access bits and append/nonblocking only. */
+        if(arg&~(3|0x400|0x800|0x8000))return fail(ENOTSUP);
+        arg=((arg&0x400)?O_APPEND:0)|((arg&0x800)?O_NONBLOCK:0);
+    }
+    int old=errno,v=hasarg?fcntl(fd,native,arg):fcntl(fd,native),e=errno;errno=old;
+    if(v<0)return fail(e);
+    if(cmd==1)return (v&FD_CLOEXEC)?1:0;
+    if(cmd==3){
+        int access=v&O_ACCMODE,out;
+        if(access==O_RDONLY)out=0;else if(access==O_WRONLY)out=1;
+        else if(access==O_RDWR)out=2;else return fail(ENOTSUP);
+        if(v&O_APPEND)out|=0x400;
+        if(v&O_NONBLOCK)out|=0x800;
+        return out|0x8000; /* x86-64 kernel O_LARGEFILE bit */
+    }
+    return v;
+}
+#define LIMIT 4096
+#define PAGE 4096u
+struct region {uintptr_t base;size_t length;};
+static struct region regions[LIMIT];
+static pthread_mutex_t vm_lock=PTHREAD_MUTEX_INITIALIZER;
+static size_t rounded(size_t n){return n&&n<=SIZE_MAX-(PAGE-1)?(n+PAGE-1)&~(size_t)(PAGE-1):0;}
+static int tracked(void *p,size_t n,int exact){
+    uintptr_t base=(uintptr_t)p;
+    if(!n||base%PAGE||base>UINTPTR_MAX-n)return -1;
+    for(int i=0;i<LIMIT;i++){
+        struct region *r=&regions[i];
+        if(!r->length||base<r->base)continue;
+        size_t off=base-r->base;
+        if(off<=r->length&&n<=r->length-off&&(!exact||(off==0&&n==r->length)))return i;
+    }
+    return -1;
+}
+static int prot_native(int p){
+    if(p&~3)return -1;
+    return ((p&1)?PROT_READ:0)|((p&2)?PROT_WRITE:0);
+}
+void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
+    size_t n=rounded(length);int np=prot_native(prot);
+    if(!n||n>PTRDIFF_MAX||sysconf(_SC_PAGESIZE)!=PAGE||np<0||
+       (flags&~0x23)||((flags&3)!=1&&(flags&3)!=2)||off<0||off%PAGE){
+        fail(EINVAL);return MAP_FAILED;
+    }
+    int nf=(flags&3)==1?MAP_SHARED:MAP_PRIVATE;
+    if(flags&0x20){if(fd!=-1||off){fail(EINVAL);return MAP_FAILED;}nf|=MAP_ANON;}
+    else if(ordinary(fd,1))return MAP_FAILED;
+    pthread_mutex_lock(&vm_lock);
+    int i;for(i=0;i<LIMIT&&regions[i].length;i++){}
+    if(i==LIMIT){pthread_mutex_unlock(&vm_lock);fail(ENOMEM);return MAP_FAILED;}
+    int old=errno;void *p=mmap(hint,n,np,nf,fd,(off_t)off);int e=errno;errno=old;
+    if(p!=MAP_FAILED)regions[i]=(struct region){(uintptr_t)p,n};
+    pthread_mutex_unlock(&vm_lock);
+    if(p==MAP_FAILED)fail(e);
+    return p;
+}
+void *nvg_mmap64(void *p,size_t n,int prot,int flags,int fd,int64_t off){return nvg_mmap(p,n,prot,flags,fd,off);}
+static int vm_op(void *p,size_t length,int op,int arg,int posix){
+    size_t n=rounded(length);
+    int old_guest=*nvg_errno_location();
+    if(!n||((uintptr_t)p%PAGE))return posix?22:fail(EINVAL);
+    pthread_mutex_lock(&vm_lock);
+    int i=tracked(p,n,op==0);
+    if(i<0){pthread_mutex_unlock(&vm_lock);return posix?22:fail(EINVAL);}
+    int old=errno,rc=-1,e=EINVAL;
+    switch(op){
+        case 0:rc=munmap(p,n);break;
+        case 1:rc=mprotect(p,n,arg);break;
+        case 2:rc=mlock(p,n);break;
+        case 3:rc=munlock(p,n);break;
+        case 4:rc=madvise(p,n,arg);break;
+    }
+    e=errno;errno=old;
+    if(!rc&&op==0)regions[i]=(struct region){0,0};
+    pthread_mutex_unlock(&vm_lock);
+    if(posix){*nvg_errno_location()=old_guest;return rc?linux_error(e):0;}
+    return rc?fail(e):0;
+}
+int nvg_munmap(void *p,size_t n){return vm_op(p,n,0,0,0);}
+int nvg_mprotect(void *p,size_t n,int prot){int v=prot_native(prot);return v<0?fail(ENOTSUP):vm_op(p,n,1,v,0);}
+int nvg_mlock(void *p,size_t n){return vm_op(p,n,2,0,0);}
+int nvg_munlock(void *p,size_t n){return vm_op(p,n,3,0,0);}
+static int advice(int v){
+    switch(v){
+        case 0:return MADV_NORMAL;case 1:return MADV_RANDOM;
+        case 2:return MADV_SEQUENTIAL;case 3:return MADV_WILLNEED;
+        default:return -1;
+    }
+}
+int nvg_madvise(void *p,size_t n,int v){int a=advice(v);return a<0?fail(ENOTSUP):vm_op(p,n,4,a,0);}
+int nvg_posix_madvise(void *p,size_t n,int v){int a=advice(v);return a<0?22:vm_op(p,n,4,a,1);}

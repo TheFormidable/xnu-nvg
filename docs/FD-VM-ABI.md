@@ -1,0 +1,7 @@
+# Stage 13: ordinary descriptor and VM bridge
+
+Physical stage 12: 258017 internal, 437 native, 309 pending; 18 Python tests passed and six Linux-only skipped. Verified 2604 exported addresses (14 EGL, 7 GLSI, 2582 EGLCore, 1 GPUComp). The new 18 APIs match 45 pending relocation entries in the supplied report; forecast 264 pending.
+
+The bridge covers read/write/close/dup, seek/truncate, pipe, selected fcntl integer operations, and tracked anonymous or regular-file-backed mappings. Guest flag constants are translated explicitly. Mappings are nonexecutable, nonfixed, tracked in a bounded table; protect/advice/lock may operate on contained page ranges, unmap requires an entire mapping. Only a subset of advice values is supported; DONTNEED is excluded because Darwin semantics differ. No arbitrary kernel ioctl/syscall. Native descriptor numbers must be owned by callers and close/reuse externally serialized. Character/block devices, sockets and terminal descriptors are refused. The fd check is not a security sandbox and does not prevent races against native code. No open/openat yet; GPU device namespace, poll/select and special device mapping require a separate design. No vendor code executes. These are provisional pointer bindings, not evidence of vendor compatibility.
+
+Run bash run_abi_gate.sh. Fixture checks flags, regular-file sharing, pipes, memory protection, bounds and special-device rejection.
