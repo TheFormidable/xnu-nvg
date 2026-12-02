@@ -15,6 +15,9 @@
 #include <string.h>
 #include <time.h>
 #include <wchar.h>
+#if defined(__clang__)
+#pragma STDC FENV_ACCESS ON
+#endif
 _Static_assert(sizeof(wchar_t)==4 && sizeof(long)==8 && sizeof(time_t)==8,"Linux LP64 numeric ABI required");
 int *nvg_errno_location(void);
 void *nvg_malloc(size_t);
@@ -44,22 +47,14 @@ UNARY(double,cosh)
 UNARY(double,erf)
 UNARY(double,exp)
 UNARY(double,exp2)
-UNARY(double,log)
-UNARY(double,log10)
-UNARY(double,log1p)
-UNARY(double,log2)
 UNARY(double,sin)
 UNARY(double,sinh)
-UNARY(double,sqrt)
 UNARY(double,tan)
 UNARY(double,tanh)
 UNARY(float,acosf)
 UNARY(float,cosf)
 UNARY(float,expf)
-UNARY(float,log2f)
-UNARY(float,logf)
 UNARY(float,sinf)
-UNARY(float,sqrtf)
 UNARY(float,tanf)
 BINARY(double,atan2)
 BINARY(double,fmod)
@@ -75,6 +70,40 @@ PLAIN(double,trunc)
 PLAIN(float,ceilf)
 PLAIN(float,floorf)
 PLAIN(float,truncf)
+/* Linux domain/pole errors must not depend on Darwin libm's errno policy
+ * or the compiler's treatment of an implicit exception. The explicit
+ * paths preserve the incoming host errno and existing FP flags. */
+static void domain_error(void){
+    int old=errno;
+    *nvg_errno_location()=33;
+    feraiseexcept(FE_INVALID);
+    errno=old;
+}
+static void pole_error(void){
+    int old=errno;
+    *nvg_errno_location()=34;
+    feraiseexcept(FE_DIVBYZERO);
+    errno=old;
+}
+#define SQRT(T,N) T nvg_##N(T x){ \
+    if(x<0){domain_error();return (T)NAN;} \
+    struct scope s;begin(&s);T v=N(x);end(&s,v==0,isnan(x));return v; }
+#define LOG(T,N) T nvg_##N(T x){ \
+    if(x<0){domain_error();return (T)NAN;} \
+    if(x==0){pole_error();return -(T)INFINITY;} \
+    struct scope s;begin(&s);T v=N(x);end(&s,v==0,isnan(x));return v; }
+SQRT(double,sqrt)
+SQRT(float,sqrtf)
+LOG(double,log)
+LOG(double,log10)
+LOG(double,log2)
+LOG(float,logf)
+LOG(float,log2f)
+double nvg_log1p(double x){
+    if(x< -1){domain_error();return NAN;}
+    if(x== -1){pole_error();return -INFINITY;}
+    struct scope s;begin(&s);double v=log1p(x);end(&s,v==0,isnan(x));return v;
+}
 int nvg_finite(double x){return isfinite(x)?1:0;}
 double nvg_fmax(double x,double y){return fmax(x,y);}
 double nvg_frexp(double x,int *e){return frexp(x,e);}

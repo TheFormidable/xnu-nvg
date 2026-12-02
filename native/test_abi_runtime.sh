@@ -19,5 +19,5 @@ esac
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread thread_bridge.c test_thread_bridge.c -o ../build/test_thread_bridge
 ../build/test_thread_bridge
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c numeric_bridge.c test_numeric_bridge.c -lm -o ../build/test_numeric_bridge
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -fno-builtin -fno-fast-math -frounding-math -ftrapping-math -pthread linux_runtime.c numeric_bridge.c test_numeric_bridge.c -lm -o ../build/test_numeric_bridge
 ../build/test_numeric_bridge

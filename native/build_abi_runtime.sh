@@ -20,7 +20,7 @@ tmp="$out.tmp.$$"
 trap 'rm -f "$tmp"' EXIT
 echo "Building ABI runtime: $out"
 "${compiler[@]}" --version
-"${compiler[@]}" -std=c11 -O2 -Wall -Wextra -Werror "${opts[@]}" -pthread linux_runtime.c pthread_bridge.c thread_bridge.c numeric_bridge.c -lm -o "$tmp"
+"${compiler[@]}" -std=c11 -O2 -fno-builtin -fno-fast-math -frounding-math -ftrapping-math -Wall -Wextra -Werror "${opts[@]}" -pthread linux_runtime.c pthread_bridge.c thread_bridge.c numeric_bridge.c -lm -o "$tmp"
 test -s "$tmp"
 python3 - "$tmp" <<'PY'
 import ctypes

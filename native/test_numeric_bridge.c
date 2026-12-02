@@ -6,9 +6,14 @@
 #include <errno.h>
 #include <stdio.h>
 #include <time.h>
+#if defined(__clang__)
+#pragma STDC FENV_ACCESS ON
+#endif
 int *nvg_errno_location(void);
 void nvg_free(void *);
 double nvg_sqrt(double);
+float nvg_sqrtf(float);
+double nvg_log1p(double);
 double nvg_log(double);
 double nvg_pow(double,double);
 double nvg_exp(double);
@@ -29,11 +34,33 @@ int main(void){
     int *e=nvg_errno_location();*e=77;errno=EBUSY;
     assert(nvg_sqrt(81)==9&&*e==77&&errno==EBUSY);
     assert(!nvg_feclearexcept(61));
-    assert(isnan(nvg_sqrt(-1))&&*e==33&&(nvg_fetestexcept(1)&1));
+    double bad=nvg_sqrt(-1);
+    int err=*e,flags=nvg_fetestexcept(61);
+    fprintf(stderr,"NUMERIC sqrt(-1): nan=%d guest_errno=%d flags=0x%x\n",!!isnan(bad),err,flags);
+    assert(isnan(bad));assert(err==33);assert(flags&1);
+    assert(errno==EBUSY);
     assert(!nvg_feclearexcept(61));*e=77;
-    assert(isinf(nvg_log(0))&&*e==34&&(nvg_fetestexcept(4)&4));
+    float badf=nvg_sqrtf(-1.0f);
+    assert(isnan(badf)&&*e==33&&(nvg_fetestexcept(1)&1));
+    assert(!nvg_feclearexcept(61));*e=77;
+    double negzero=nvg_sqrt(-0.0);
+    assert(negzero==0&&signbit(negzero)&&*e==77&&!nvg_fetestexcept(1));
+    assert(isnan(nvg_sqrt(NAN))&&*e==77);
+    assert(!nvg_feclearexcept(61));*e=77;
+    double invalidlog=nvg_log1p(-2);
+    assert(isnan(invalidlog)&&*e==33&&(nvg_fetestexcept(1)&1));
+    assert(!nvg_feclearexcept(61));*e=77;
+    double pole=nvg_log1p(-1);
+    assert(isinf(pole)&&signbit(pole)&&*e==34&&(nvg_fetestexcept(4)&4));
+    assert(!nvg_feclearexcept(61));*e=77;
+    double z=nvg_log(0);err=*e;flags=nvg_fetestexcept(61);
+    fprintf(stderr,"NUMERIC log(0): negative_inf=%d guest_errno=%d flags=0x%x\n",!!(isinf(z)&&signbit(z)),err,flags);
+    assert(isinf(z)&&signbit(z));assert(err==34);assert(flags&4);
     assert(nvg_pow(2,10)==1024);
-    assert(isinf(nvg_exp(10000))&&*e==34);
+    *e=77;
+    double huge=nvg_exp(10000);err=*e;flags=nvg_fetestexcept(61);
+    fprintf(stderr,"NUMERIC exp(10000): inf=%d guest_errno=%d flags=0x%x\n",!!isinf(huge),err,flags);
+    assert(isinf(huge));assert(err==34);assert(flags&8);
     assert(nvg_fetestexcept(4)&4); /* previous flag survives */
     double s,c,i;float sf,cf;
     nvg_sincos(0.5,&s,&c);assert(fabs(s*s+c*c-1)<1e-14);
