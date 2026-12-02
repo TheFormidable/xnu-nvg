@@ -13,4 +13,5 @@ int nvg_nvrm_stop(void);
 int nvg_nvrm_stats(struct nvg_nvrm_stats *);
 int nvg_nvrm_start_registration_probe(void);
 int nvg_nvrm_start_root_probe(void);
+int nvg_nvrm_start_hierarchy_probe(void);
 #endif

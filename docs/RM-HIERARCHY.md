@@ -1,0 +1,8 @@
+# Stage 37: typed device hierarchy
+Stage 36 physical passed: generated root 0xc1d00611, alloc/free status NV_OK, one open/close. 29 native fixtures, 34 Python passes, six skipped. Guest 667/79.
+
+New explicit hierarchy probe profile only. Root -> query actual card GPU ID -> NV0000_CTRL_CMD_GPU_GET_ID_INFO_V2 (0x205, NVOS54 32-byte header and 32-byte parameters) -> NV01_DEVICE_0 (0x80, 56-byte parameters) -> NV20_SUBDEVICE_0 (0x2080, 4-byte parameters). Match device/subdevice instances returned by RM, not assumed zero or GPU ID. Same-root share, zero other VA/target flags, generated handles only. Copy parameters into fixed local typed buffers, no arbitrary embedded pointers forwarded; IOKit RM must support nested user buffers for this exact path. Guest pointers must be valid in process; not a sandbox. Maintain ownership on each control object and require reverse-order free with exact parents. Block mutation after ambiguous allocation/free transport error. Query is read-only. Explicit free success required for physical PASS. No combined registration or memory allocation, no GPU execution. Existing profiles remain restricted. No changes to Fable. No additional relocations expected.
+
+Sources: NVIDIA open-gpu-kernel-modules 620.70.06 src/common/sdk/nvidia/inc/class/cl0080.h, cl2080.h, ctrl/ctrl0000/ctrl0000gpu.h, nvos.h; Fable 7ae653d nvk/nvk-macos.patch lines 12203-12219. Fable uses zero paramsSize in some older allocation paths; here exact reviewed sizes are passed. Physical validation required.
+
+Run existing gates and separately python3 nvrm_hierarchy_probe.py. Do not run within WindowServer or with root.

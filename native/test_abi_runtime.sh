@@ -93,3 +93,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c guest_entry.c test_rm_root.c -o ../build/test_rm_root
 ../build/test_rm_root
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c guest_entry.c test_rm_hierarchy.c -o ../build/test_rm_hierarchy
+../build/test_rm_hierarchy

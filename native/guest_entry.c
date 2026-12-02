@@ -51,6 +51,11 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
         struct nvg_rm_free *arg=va_arg(ap,struct nvg_rm_free *);
         va_end(ap);return nvg_guest_root_free(fd,arg);
     }
+    if(request==NVG_IOCTL_RM_CONTROL){
+        va_list ap;va_start(ap,request);
+        struct nvg_rm_control *arg=va_arg(ap,struct nvg_rm_control *);
+        va_end(ap);return nvg_guest_gpu_info(fd,arg);
+    }
     size_t bytes=(request>>16)&0x3fff;
     if((request&~UINT64_C(0x3fff0000))!=UINT64_C(0xc00046c8)||
        !bytes||bytes%sizeof(struct nvg_rm_card)||bytes/sizeof(struct nvg_rm_card)>NVG_CARD_MAX){

@@ -409,3 +409,11 @@ int nvg_guest_root_free(int fd,struct nvg_rm_free *arg){
     else rc=nvg_vfd_root_free(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
+
+int nvg_guest_gpu_info(int fd,struct nvg_rm_control *arg){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL)rc=25;
+    else rc=nvg_vfd_gpu_info(table[fd].token,arg);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
