@@ -77,7 +77,8 @@ def main():
     handles=[];info=Info();dev=Alloc();sub=Alloc()
     arch=Arch();name=Name();values={}
     results=[];va=VA();memory_failures=[]
-    zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False;notifier_read_ok=False
+    zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False;notifier_read_ok=False;userd_checks=0
+    read_userd=lib.nvg_guest_userd_read;read_userd.argtypes=[C.c_int,C.POINTER(C.c_uint32)];read_userd.restype=C.c_int
     read_notifier=lib.nvg_guest_notifier_read;read_notifier.argtypes=[C.c_int,C.POINTER(NotifierResult)];read_notifier.restype=C.c_int
     zero=lib.nvg_guest_memory_zero;zero.argtypes=[C.c_int,C.c_uint32,C.POINTER(MapResult)];zero.restype=C.c_int
     roundtrip=lib.nvg_guest_memory_roundtrip;roundtrip.argtypes=[C.c_int,C.c_uint32,C.POINTER(MapResult)];roundtrip.restype=C.c_int
@@ -219,8 +220,17 @@ def main():
                 snapshot=NotifierResult()
                 rc=read_notifier(fd,C.byref(snapshot))
                 require(rc==0,'notifier readback transport errno=%d'%errno())
-                notifier_read_ok=bool(snapshot.token_match and not snapshot.status&0x8000)
+                notifier_read_ok=bool(snapshot.token_match and snapshot.timestamp_nonzero and snapshot.info16==0 and snapshot.status==0xffff)
                 print('NVRM_NOTIFIER_READBACK %s token_match=%s timestamp_nonzero=%s info16=0x%x status=0x%x gpu_execution=false'%('PASS' if notifier_read_ok else 'REFUSED',bool(snapshot.token_match),bool(snapshot.timestamp_nonzero),snapshot.info16,snapshot.status),flush=True)
+            def check_userd(label):
+                nonlocal userd_checks
+                value=C.c_uint32(0xffffffff)
+                rc=read_userd(fd,C.byref(value))
+                ok=rc==0 and value.value==0
+                print('NVRM_USERD_GPPUT_%s %s value=%d errno=%d gpu_execution=false'%(label,'PASS' if ok else 'REFUSED',value.value,errno() if rc else 0),flush=True)
+                require(ok,'empty channel GPPut verification failed')
+                userd_checks+=1
+            check_userd('BEFORE')
             # No GPFIFO entry or producer update, no doorbell. RM has
             # initialized USERD; do not write it after creation.
             for enabled in (1,0):
@@ -232,6 +242,7 @@ def main():
                 print('NVRM_CHANNEL_SCHEDULE_%s %s transport=%d errno=%d rm_status=0x%x gpu_execution=false'%('ENABLE' if enabled else 'DISABLE','PASS' if ok else 'REFUSED',rc,errno() if rc else 0,request.status),flush=True)
                 require(ok,'empty-channel scheduling control refused')
             schedule_cycles+=1
+            check_userd('AFTER')
             release_one(channel,parent=group)
         u=DmaUnmap(root=alloc.object,device=dev.object,dma=vv,memory=rh,dma_offset=virt.offset,status=0xffffffff)
         require(ioctl(fd,0xc0304658,C.byref(u))==0 and u.status==0,'ring unbind refused')
@@ -305,7 +316,7 @@ def main():
         if active and lib.nvg_nvrm_stop():error=error or 'stop failed'
     s=Stats()
     require(stat(C.byref(s))==0,'stats failed')
-    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(20,20,0,1):
+    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(22,22,0,1):
         error='physical counters'
     if not error and (created,freed)!=(28,28):error='incomplete hierarchy'
     print('NVRM_RM_HIERARCHY_PROBE %s root=0x%x device=0x%x subdevice=0x%x device_instance=%d subdevice_instance=%d created=%d freed=%d opened=%d closed=%d last_io=0x%x gpu_execution=false' %
@@ -333,7 +344,8 @@ def main():
     print('NVRM_EMPTY_SCHEDULE_PROBE %s cycles=%d scheduled=%s gpu_execution=false'%('REFUSED' if error else 'PASS',schedule_cycles,'true' if scheduled else 'false'),flush=True)
     print('NVRM_NOTIFIER_PROBE %s index_accepted=%s gpu_execution=false'%('REFUSED' if error or not notifier_index_ok else 'PASS','true' if notifier_index_ok else 'false'),flush=True)
     if not error and not notifier_index_ok:error='notifier index rejected despite valid default token and cleanup'
-    if not error and not notifier_read_ok:error='notifier slot did not confirm returned token'
+    if not error and userd_checks!=2:error='incomplete GPPut verification'
+    if not error and not notifier_read_ok:error='notifier slot did not confirm returned token/status'
     if error:print(error,file=sys.stderr)
     return 2 if error else 0
 if __name__=='__main__':raise SystemExit(main())

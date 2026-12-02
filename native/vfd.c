@@ -20,6 +20,7 @@ static nvg_root_free_fn root_free;
 static nvg_gpu_info_fn gpu_info;
 static nvg_roundtrip_fn roundtrip,zero_memory;
 static nvg_notifier_fn notifier_read;
+static nvg_userd_fn userd_read;
 static nvg_dma_map_fn dma_map;
 static nvg_dma_unmap_fn dma_unmap;
 static int ready;
@@ -736,6 +737,35 @@ int nvg_vfd_notifier_read(nvg_vfd fd,struct nvg_notifier_result *out){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* Host-only fixed GPPut read, never maps arbitrary guest addresses. */
+int nvg_vfd_enable_userd_probe(nvg_userd_fn fn){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!zero_memory||!fn)?22:0;
+    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    if(!rc&&userd_read)rc=16;
+    if(!rc)userd_read=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_userd_read(nvg_vfd fd,uint32_t *out){
+    if(!out)return 14;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        if(o->device)rc=25;
+        else if(!userd_read)rc=95;
+        else if(o->root_uncertain||o->channel_scheduled)rc=16;
+        else if(!o->channel_obj||!o->channel_bound||!o->local_obj||!o->local_zero||
+                o->local_size<NVG_USERD_GPPUT_OFFSET+4)rc=22;
+        else{
+            uint32_t value=0;
+            rc=userd_read(context,o->cookie,o->root,o->subdevice_obj,o->local_obj,o->local_size,&value);
+            if(rc)o->root_uncertain=1;
+            else *out=value;
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int memory_probe(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out,int zero){
     if(!out)return 14;
     pthread_mutex_lock(&lock);
@@ -850,6 +880,6 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }

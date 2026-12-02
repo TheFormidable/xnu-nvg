@@ -14,6 +14,10 @@ _Static_assert(sizeof(struct nvg_map_result)==24,"probe result");
 struct nvg_notification {uint32_t timestamp[2],info32;uint16_t info16,status;};
 _Static_assert(sizeof(struct nvg_notification)==16&&offsetof(struct nvg_notification,info32)==8,"NvNotification ABI");
 struct nvg_notifier_result {uint32_t token_match,timestamp_nonzero,info16,status;};
+/* Blackwell B clca6f.h: GPPut is the only documented USERD field. */
+#define NVG_USERD_GPPUT_OFFSET 0x8cu
+#define NVG_TOKEN_NOTIFY_STATUS 0xffffu
+typedef int (*nvg_userd_fn)(void*,uintptr_t,uint32_t,uint32_t,uint32_t,uint64_t,uint32_t*);
 typedef int (*nvg_notifier_fn)(void*,uintptr_t,uint32_t,uint32_t,uint32_t,uint64_t,struct nvg_notification*);
 typedef int (*nvg_roundtrip_fn)(void*,uintptr_t,uint32_t,uint32_t,uint32_t,int,uint64_t,struct nvg_map_result*);
 #endif

@@ -440,6 +440,13 @@ int nvg_guest_notifier_read(int fd,struct nvg_notifier_result *out){
     else rc=nvg_vfd_notifier_read(table[fd].token,out);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
+int nvg_guest_userd_read(int fd,uint32_t *out){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL)rc=25;
+    else rc=nvg_vfd_userd_read(table[fd].token,out);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
 int nvg_guest_dma_map(int fd,struct nvg_dma_map *arg){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;

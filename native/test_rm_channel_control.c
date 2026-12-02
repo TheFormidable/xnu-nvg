@@ -121,10 +121,14 @@ static int roundtrip(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t m
     (void)ctx;assert(c==17&&root==101&&sub==103&&bytes==4096);
     assert(memory==(local?106:105)||(!local&&memory==111));*out=(struct nvg_map_result){8,0,bytes,bytes*2};return 0;
 }
-static unsigned binds,unbinds,zeroes,reads;
+static unsigned binds,unbinds,zeroes,reads,userd_reads;
+static int read_userd(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,uint64_t bytes,uint32_t *out){
+    (void)ctx;assert(c==17&&root==101&&sub==103&&memory==106&&bytes==4096);
+    userd_reads++;*out=0;return 0;
+}
 static int read_notifier(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,uint64_t bytes,struct nvg_notification *out){
     (void)ctx;assert(c==17&&root==101&&sub==103&&memory==111&&bytes==4096);
-    reads++;*out=(struct nvg_notification){{1,2},0x12345678,0,0};return 0;
+    reads++;*out=(struct nvg_notification){{1,2},0x12345678,0,NVG_TOKEN_NOTIFY_STATUS};return 0;
 }
 static int zero_roundtrip(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,int local,uint64_t bytes,struct nvg_map_result *out){
     zeroes++;return roundtrip(ctx,c,root,sub,memory,local,bytes,out);
@@ -142,6 +146,7 @@ int main(void){
     assert(!nvg_vfd_init_dma(&ops,NULL,NULL,card,NULL,NULL,NULL,alloc,release,info,roundtrip,bind,unbind));
     assert(!nvg_vfd_enable_zero_probe(zero_roundtrip));
     assert(!nvg_vfd_enable_notifier_probe(read_notifier));
+    assert(!nvg_vfd_enable_userd_probe(read_userd));
     assert(nvg_vfd_enable_zero_probe(zero_roundtrip)==16);
     int fd=nvg_guest_open("/dev/nvidiactl",2,0),*e=nvg_errno_location();assert(fd>=3);
     struct nvg_rm_alloc root={.cls=0x41};
@@ -277,6 +282,8 @@ int main(void){
     f.object=106;f.parent=102;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
     struct nvg_dma_unmap chu={.root=101,.device=102,.dma=107,.memory=105,.dma_offset=m.offset};
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_DMA_UNMAP,&chu)==-1&&*e==16);
+    uint32_t gp_put=UINT32_MAX;
+    assert(nvg_guest_userd_read(fd,&gp_put)==-1&&*e==22&&!userd_reads&&gp_put==UINT32_MAX);
     struct nvg_notifier_result sample={0};
     assert(nvg_guest_notifier_read(fd,&sample)==-1&&*e==22&&!reads);
     struct nvg_channel_control_word word={0};
@@ -301,7 +308,8 @@ int main(void){
     assert(nvg_guest_notifier_read(fd,&sample)==-1&&*e==22&&!reads);
     cq.cmd=NVG_CHANNEL_TOKEN_INDEX;word.value=1;
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status);
-    assert(!nvg_guest_notifier_read(fd,&sample)&&sample.token_match&&sample.timestamp_nonzero&&!sample.status&&reads==1);
+    assert(!nvg_guest_notifier_read(fd,&sample)&&sample.token_match&&sample.timestamp_nonzero&&sample.status==NVG_TOKEN_NOTIFY_STATUS&&reads==1);
+    assert(!nvg_guest_userd_read(fd,&gp_put)&&!gp_put&&userd_reads==1);
     controls--; /* preserve legacy scheduling assertion counts */
     puts("RM_NOTIFIER_READ_FIXTURE PASS: exact owned slot and token comparison");
     cq.cmd=NVG_CHANNEL_SCHEDULE;word.value=1;
@@ -315,12 +323,15 @@ int main(void){
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&cq.status==0x1f&&controls==6);
     mode=0;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&controls==7);
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)==-1&&*e==16&&controls==7);
+    assert(nvg_guest_userd_read(fd,&gp_put)==-1&&*e==16&&userd_reads==1);
     f.object=110;f.parent=108;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
     sched.enable=0;mode=5;
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&cq.status==0x1f&&controls==8);
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
     mode=0;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&controls==9);
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)==-1&&*e==16&&controls==9);
+    assert(!nvg_guest_userd_read(fd,&gp_put)&&!gp_put&&userd_reads==2);
+    puts("RM_USERD_READ_FIXTURE PASS: exact GPPut, no active-channel access");
     puts("RM_CHANNEL_SCHEDULE_FIXTURE PASS: exact 3-byte ABI, ownership, refusal, enable/disable and free gate");
     puts("RM_CHANNEL_CONTROL_FIXTURE PASS: bind, default token, optional index refusal and ownership");
     f.object=110;f.parent=108;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));

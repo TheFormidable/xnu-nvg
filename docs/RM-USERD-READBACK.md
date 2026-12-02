@@ -1,0 +1,7 @@
+# Stage 51 — token-specific status and USERD inspection
+
+Stage 50 at 02b380f: first physical round confirmed notifier token equality, timestamp, info16=0, status=0xffff, and 384 KiB arena. 28/28 objects and 20/20 connections. Matrix stopped at erroneous generic completion predicate. Worker 49 pending; ordinary guest 58 pending.
+
+NVIDIA 620.70.06 source src/nvidia/src/kernel/gpu/fifo/kernel_channel.c, kchannelNotifyWorkSubmitToken_IMPL lines 4277–4293 deliberately sets IN_PROGRESS TRUE and VALUE 0xFFFF, then kchannelUpdateNotifierMem(...,token,0,notifyStatus). Thus 0xffff is the expected token-notification encoding, NOT a fence-completion status. Require exact token equality, nonzero timestamp, info16=0 and status=0xffff. Do not generalize to other notifier types. Source: https://github.com/NVIDIA/open-gpu-kernel-modules/blob/620.70.06/src/nvidia/src/kernel/gpu/fifo/kernel_channel.c#L4277-L4293
+
+Add host-only GPPut read at byte offset 0x8c per Blackwell B clca6f.h; no invented GPGet field. Owned local USERD only, with channel bound, unscheduled, and initial zero proof. Stable double read, no CPU write, no pointer exposed, no active-channel access. Require GPPut=0 before enable and after disable, expected two extra map connections (22/22). Actual GPU completion still untested. Next work: fixed command encoding and owned usermode doorbell mapping; do not assume arbitrary MMIO access is supported. No Fable changes.
