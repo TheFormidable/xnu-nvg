@@ -78,6 +78,7 @@ def main():
     arch=Arch();name=Name();values={}
     results=[];va=VA();memory_failures=[]
     zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False;notifier_read_ok=False;userd_checks=0
+    map_usermode=lib.nvg_guest_usermode_probe;map_usermode.argtypes=[C.c_int,C.POINTER(MapResult)];map_usermode.restype=C.c_int
     read_userd=lib.nvg_guest_userd_read;read_userd.argtypes=[C.c_int,C.POINTER(C.c_uint32)];read_userd.restype=C.c_int
     read_notifier=lib.nvg_guest_notifier_read;read_notifier.argtypes=[C.c_int,C.POINTER(NotifierResult)];read_notifier.restype=C.c_int
     zero=lib.nvg_guest_memory_zero;zero.argtypes=[C.c_int,C.c_uint32,C.POINTER(MapResult)];zero.restype=C.c_int
@@ -128,8 +129,8 @@ def main():
         def allocate(cls,params,parent=None):
             nonlocal created
             parent=dev.object if parent is None else parent
-            x=Alloc(root=alloc.object,parent=parent,cls=cls,params=C.addressof(params),
-                    size=C.sizeof(params),status=0xffffffff)
+            x=Alloc(root=alloc.object,parent=parent,cls=cls,params=C.addressof(params) if params is not None else 0,
+                    size=C.sizeof(params) if params is not None else 0,status=0xffffffff)
             rc=ioctl(fd,0xc020462b,C.byref(x))
             require(rc==0,'allocation 0x%x transport errno=%d'%(cls,errno()))
             if x.status:
@@ -175,6 +176,12 @@ def main():
                 release_one(context,parent=group);release_one(group)
         require(0xca6f in class_ids,'Blackwell GPFIFO not advertised')
         # Unscheduled channel only. Never touch USERD after channel allocation, ring a doorbell or submit.
+        um=allocate(0xc461,None,parent=sub.object);require(um is not None,'USERMODE allocation refused')
+        umresult=MapResult()
+        rc=map_usermode(fd,C.byref(umresult))
+        print('NVRM_USERMODE_MAP %s phase=%d rm_status=0x%x bytes=%d errno=%d mmio_access=false'%('PASS' if not rc else 'REFUSED',umresult.phase,umresult.status,umresult.bytes,errno() if rc else 0),flush=True)
+        require(not rc,'USERMODE mapping refused')
+        release_one(um,parent=sub.object)
         ring=Memory(owner=alloc.object,attr=0x22800000,size=0x60000)
         rh=allocate(0x3e,ring);require(rh is not None,'ring refused')
         userd=Memory(owner=alloc.object,flags=0x10000,attr=0x18800000,size=0x80000)
@@ -199,6 +206,10 @@ def main():
         active_dma=(vv,rh,virt.offset)
         require(ring.size>=0x51000 and virt.size>=0x51000,'combined arena too small')
         print('NVRM_COMMAND_ARENA PASS ring_bytes=262144 command_bytes=65536 semaphore_bytes=4096 mapped_bytes=%d (reserved only)'%ring.size,flush=True)
+        from blackwell_packet import build_release,self_test
+        self_test()
+        packet,entry=build_release(virt.offset,virt.size)
+        print('BLACKWELL_PACKET_PLAN PASS dwords=%d entries=%d staged=false gpu_execution=false'%(len(packet),len(entry)//2),flush=True)
         ch=Channel(error=dh,fifo_offset=virt.offset,fifo_entries=32768,flags=0x40,context=context,engine=1)
         ch.userd[0]=uh
         channel=allocate(0xca6f,ch,parent=group)
@@ -316,9 +327,9 @@ def main():
         if active and lib.nvg_nvrm_stop():error=error or 'stop failed'
     s=Stats()
     require(stat(C.byref(s))==0,'stats failed')
-    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(22,22,0,1):
+    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(23,23,0,1):
         error='physical counters'
-    if not error and (created,freed)!=(28,28):error='incomplete hierarchy'
+    if not error and (created,freed)!=(29,29):error='incomplete hierarchy'
     print('NVRM_RM_HIERARCHY_PROBE %s root=0x%x device=0x%x subdevice=0x%x device_instance=%d subdevice_instance=%d created=%d freed=%d opened=%d closed=%d last_io=0x%x gpu_execution=false' %
           ('REFUSED' if error else 'PASS',alloc.object,dev.object,sub.object,info.device,info.subdevice,created,freed,s.opened,s.closed,s.last_io_status))
     print('NVRM_RM_CAPABILITY_PROBE %s name=%r architecture=0x%x implementation=0x%x revision=0x%x subrevision=0x%x physical_vram_bytes=%d bar1_bytes=%d total_video_bytes=%d heap_free_bytes=%d gpu_execution=false' %

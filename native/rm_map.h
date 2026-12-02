@@ -17,6 +17,7 @@ struct nvg_notifier_result {uint32_t token_match,timestamp_nonzero,info16,status
 /* Blackwell B clca6f.h: GPPut is the only documented USERD field. */
 #define NVG_USERD_GPPUT_OFFSET 0x8cu
 #define NVG_TOKEN_NOTIFY_STATUS 0xffffu
+typedef int (*nvg_usermode_fn)(void*,uintptr_t,uint32_t,uint32_t,uint32_t,struct nvg_map_result*);
 typedef int (*nvg_userd_fn)(void*,uintptr_t,uint32_t,uint32_t,uint32_t,uint64_t,uint32_t*);
 typedef int (*nvg_notifier_fn)(void*,uintptr_t,uint32_t,uint32_t,uint32_t,uint64_t,struct nvg_notification*);
 typedef int (*nvg_roundtrip_fn)(void*,uintptr_t,uint32_t,uint32_t,uint32_t,int,uint64_t,struct nvg_map_result*);
