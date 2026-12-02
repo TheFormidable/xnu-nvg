@@ -70,3 +70,5 @@ Stage 55: stage 54 confirmed first actual CA6F release (0x13579bdf), 29/29 objec
 Stage 56: stage 55 confirmed 16/16 GPU releases, five doorbells, 6.033 ms measured wall time and complete cleanup. Explicit --execute-stress adds 256 fixed releases in nine waves; adaptive polling and C/POSIX gettext domain-code bindings. Default non-submitting matrix retained.
 
 Stage 57: stage 56 confirmed 256/256 GPU releases in 93 us observed wall time, 9 doorbells, complete cleanup, worker pending=47. Explicit --execute-wrap uses 512 ring entries and 1024 disjoint releases in four 256-entry waves. Two producer wraps, no arbitrary commands or retries. Worker-only soft resource-limit adapter and disposable fixture. Save work before execution.
+
+Stage 58: stage 57 confirmed 1024/1024, two GPFIFO wraps, 105 us observed, complete cleanup and worker pending=46. Explicit --probe-engines tests four advertised engine classes on the owned scheduled graphics channel without submitting methods; worker wait/waitpid/wait4 bindings and isolated fixture. Fable unchanged.

@@ -69,6 +69,10 @@ _Static_assert(sizeof(struct nvg_ctxshare_params)==16,"context share ABI");
 /* NVIDIA 620.70.06 alloc/alloc_channel.h, NV_MAX_SUBDEVICES=8.
  * Allocation only: a deliberately unscheduled graphics channel. */
 #define NVG_RM_GPFIFO 0xca6fu
+#define NVG_RM_COPY 0xcab5u
+#define NVG_RM_2D 0x902du
+#define NVG_RM_3D 0xce97u
+#define NVG_RM_COMPUTE 0xcec0u
 #define NVG_RM_USERMODE 0xc461u /* TURING_USERMODE_A; Fable's proven fallback */
 #define NVG_USERMODE_BYTES UINT64_C(4096)
 /* NV_CONTEXT_DMA_ALLOCATION_PARAMS, NVOS03 MAPPING_KERNEL | HASH_TABLE_DISABLE. */

@@ -5,7 +5,7 @@
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
-struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -276,14 +276,18 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                     }else if(arg->cmd==NVG_CLASS_LIST){
                         if(!local.classes.count||local.classes.count>NVG_CLASS_MAX)rc=5;
                         else{
-                            int tsg=0,ctx=0,channel=0,usermode=0;
+                            int tsg=0,ctx=0,channel=0,usermode=0;uint32_t engine_mask=0;
                             for(uint32_t j=0;j<local.classes.count;j++){
                                 if(local.classes.ids[j]==NVG_RM_TSG)tsg=1;
                                 if(local.classes.ids[j]==NVG_RM_CTXSHARE)ctx=1;
                                 if(local.classes.ids[j]==NVG_RM_GPFIFO)channel=1;
                                 if(local.classes.ids[j]==NVG_RM_USERMODE)usermode=1;
+                                if(local.classes.ids[j]==NVG_RM_COPY)engine_mask|=1u;
+                                if(local.classes.ids[j]==NVG_RM_2D)engine_mask|=2u;
+                                if(local.classes.ids[j]==NVG_RM_3D)engine_mask|=4u;
+                                if(local.classes.ids[j]==NVG_RM_COMPUTE)engine_mask|=8u;
                             }
-                            o->tsg_known=tsg;o->ctx_known=ctx;o->channel_known=channel;o->usermode_known=usermode;
+                            o->tsg_known=tsg;o->ctx_known=ctx;o->channel_known=channel;o->usermode_known=usermode;o->engine_known=engine_mask;
                             memset(local.classes.ids+local.classes.count,0,(NVG_CLASS_MAX-local.classes.count)*sizeof(uint32_t));
                         }
                     }else if(arg->cmd==NVG_FB_INFO_V2){
@@ -294,7 +298,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                 }
                 if(rc||q.status){
                     if(arg->cmd==NVG_ENGINE_LIST)o->graphics_known=0;
-                    if(arg->cmd==NVG_CLASS_LIST)o->tsg_known=o->ctx_known=o->channel_known=o->usermode_known=0;
+                    if(arg->cmd==NVG_CLASS_LIST){o->tsg_known=o->ctx_known=o->channel_known=o->usermode_known=0;o->engine_known=0;}
                 }
                 if(!rc){
                     if(!q.status)memcpy((void*)(uintptr_t)arg->params,&local,size);
@@ -427,11 +431,18 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
 }
 /* Only one device and one subdevice under this generated root. No shared
  * clients, arbitrary VA settings, caller-selected handles or nested pointers. */
+static int engine_slot(uint32_t cls){
+    switch(cls){case NVG_RM_COPY:return 0;case NVG_RM_2D:return 1;case NVG_RM_3D:return 2;case NVG_RM_COMPUTE:return 3;default:return -1;}
+}
+static int has_engine_objects(const struct object *o){
+    return o->engine_objs[0]||o->engine_objs[1]||o->engine_objs[2]||o->engine_objs[3];
+}
 static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
     if(!gpu_info||!root_alloc)return 95;
     if(o->root_uncertain)return 16;
     if(!o->root||!o->info_known||arg->root!=o->root||arg->object)return 22;
-    if(!arg->params&&arg->cls!=NVG_RM_USERMODE)return 14;
+    int slot=engine_slot(arg->cls);
+    if(!arg->params&&arg->cls!=NVG_RM_USERMODE&&slot<0)return 14;
     struct nvg_device_params d={0};
     struct nvg_subdevice_params s={0};
     struct nvg_va_params va={0};
@@ -445,7 +456,12 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
     uint32_t parent;
     void *params;
     size_t size;
-    if(arg->cls==NVG_RM_DEVICE){
+    if(slot>=0){
+        if(!dma_map||!(o->engine_known&(1u<<slot)))return 95;
+        if(o->engine_objs[slot]||o->submit_attempted)return 16;
+        parent=o->channel_obj;target=&o->engine_objs[slot];size=0;params=NULL;
+        if(!parent||!o->channel_bound||!o->channel_scheduled||arg->parent!=parent||arg->params||arg->size)return 22;
+    }else if(arg->cls==NVG_RM_DEVICE){
         if(o->device_obj)return 16;
         parent=o->root;target=&o->device_obj;size=sizeof(d);params=&d;
         if(arg->size!=size||arg->parent!=parent)return 22;
@@ -562,7 +578,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
     int rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=o->root||q.parent!=parent||q.cls!=arg->cls||q.params!=pointer||
              q.size!=size||q.status==UINT32_MAX||
-             (!q.status&&(!q.object||q.object==o->root||q.object==o->device_obj||q.object==o->subdevice_obj||q.object==o->va_obj||q.object==o->sys_obj||q.object==o->local_obj||q.object==o->virt_obj||q.object==o->tsg_obj||q.object==o->ctx_obj||q.object==o->channel_obj||q.object==o->notifier_obj||q.object==o->notifier_dma||q.object==o->usermode_obj))||
+             (!q.status&&(!q.object||q.object==o->root||q.object==o->device_obj||q.object==o->subdevice_obj||q.object==o->va_obj||q.object==o->sys_obj||q.object==o->local_obj||q.object==o->virt_obj||q.object==o->tsg_obj||q.object==o->ctx_obj||q.object==o->channel_obj||q.object==o->notifier_obj||q.object==o->notifier_dma||q.object==o->usermode_obj||q.object==o->engine_objs[0]||q.object==o->engine_objs[1]||q.object==o->engine_objs[2]||q.object==o->engine_objs[3]))||
              (q.status&&q.object)))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
     if(!q.status){
@@ -603,7 +619,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
  * transport results poison the allocation state until final close. */
 int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(!arg)return 14;
-    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE)return 95;
+    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE&&engine_slot(arg->cls)<0)return 95;
     if(arg->cls==NVG_ROOT_CLIENT&&(arg->root||arg->parent||arg->object||arg->params||arg->size))return 95;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
@@ -661,6 +677,13 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                 if(o->channel_obj)rc=16;
             }else if(o->channel_obj&&arg->object==o->channel_obj){
                 target=&o->channel_obj;parent=o->tsg_obj;
+                if(o->channel_scheduled||has_engine_objects(o))rc=16;
+            }else if((o->engine_objs[0]&&arg->object==o->engine_objs[0])||
+                     (o->engine_objs[1]&&arg->object==o->engine_objs[1])||
+                     (o->engine_objs[2]&&arg->object==o->engine_objs[2])||
+                     (o->engine_objs[3]&&arg->object==o->engine_objs[3])){
+                for(unsigned k=0;k<4;k++)if(o->engine_objs[k]==arg->object)target=&o->engine_objs[k];
+                parent=o->channel_obj;
                 if(o->channel_scheduled)rc=16;
             }else if(o->usermode_obj&&arg->object==o->usermode_obj){
                 target=&o->usermode_obj;parent=o->subdevice_obj;
@@ -699,7 +722,7 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                         if(target==&o->local_obj){o->local_size=0;o->local_zero=0;}
                         if(target==&o->notifier_obj){o->notifier_size=0;o->notifier_zero=0;}
                         *target=0;
-                        if(target==&o->device_obj)o->tsg_known=o->ctx_known=o->channel_known=o->usermode_known=0;
+                        if(target==&o->device_obj){o->tsg_known=o->ctx_known=o->channel_known=o->usermode_known=0;o->engine_known=0;}
                         if(target==&o->subdevice_obj)o->graphics_known=0;
                         if(target==&o->root)o->info_known=0;
                     }
@@ -867,7 +890,7 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
         struct object *o=&objects[handles[i].object];
         if(o->device)rc=25;
         else if(!submit_one)rc=95;
-        else if(o->root_uncertain||o->submit_attempted)rc=16;
+        else if(o->root_uncertain||o->submit_attempted||has_engine_objects(o))rc=16;
         else if(!o->channel_obj||o->channel_entries!=nvg_submit_ring(count)||!o->channel_scheduled||!o->channel_bound||
                 !o->channel_token_index||!o->channel_token_seen||!o->token_word||
                 !o->packet_verified||!o->usermode_verified||!o->sys_zero||!o->local_zero||

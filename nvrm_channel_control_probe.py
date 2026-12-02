@@ -64,11 +64,12 @@ class SubmitResult(C.Structure):
 assert C.sizeof(SubmitResult)==72
 
 def main():
-    if sys.argv[1:] not in ([],['--execute-one'],['--execute-series'],['--execute-stress'],['--execute-wrap']):return 2
+    if sys.argv[1:] not in ([],['--execute-one'],['--execute-series'],['--execute-stress'],['--execute-wrap'],['--probe-engines']):return 2
     execute_wrap=sys.argv[1:]==['--execute-wrap']
     execute_stress=sys.argv[1:]==['--execute-stress']
     execute_series=sys.argv[1:]==['--execute-series']
-    execute_one=bool(sys.argv[1:])
+    probe_engines=sys.argv[1:]==['--probe-engines']
+    execute_one=bool(sys.argv[1:]) and not probe_engines
     expected=1024 if execute_wrap else 256 if execute_stress else 16 if execute_series else 1
     expected_waves=4 if execute_wrap else 9 if execute_stress else 5 if execute_series else 1
     if sys.platform!='darwin' or os.geteuid()==0:return 2
@@ -90,6 +91,7 @@ def main():
     results=[];va=VA();memory_failures=[]
     zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False;notifier_read_ok=False;userd_checks=0
     execution=SubmitResult();submit_rc=None
+    engine_handles=[];engine_results=[]
     submit=lib.nvg_guest_submit_wrap if execute_wrap else lib.nvg_guest_submit_stress if execute_stress else lib.nvg_guest_submit_series if execute_series else lib.nvg_guest_submit_probe;submit.argtypes=[C.c_int,C.POINTER(SubmitResult)];submit.restype=C.c_int
     stage_packet=lib.nvg_guest_packet_probe;stage_packet.argtypes=[C.c_int,C.POINTER(MapResult)];stage_packet.restype=C.c_int
     map_usermode=lib.nvg_guest_usermode_probe;map_usermode.argtypes=[C.c_int,C.POINTER(MapResult)];map_usermode.restype=C.c_int
@@ -271,6 +273,16 @@ def main():
                 if ok:scheduled=bool(enabled)
                 print('NVRM_CHANNEL_SCHEDULE_%s %s transport=%d errno=%d rm_status=0x%x gpu_execution=false'%('ENABLE' if enabled else 'DISABLE','PASS' if ok else 'REFUSED',rc,errno() if rc else 0,request.status),flush=True)
                 require(ok,'channel scheduling control refused')
+                if enabled and probe_engines:
+                    for cls,label in ((0xcab5,'COPY'),(0x902d,'2D'),(0xce97,'3D'),(0xcec0,'COMPUTE')):
+                        if cls not in class_ids:
+                            engine_results.append(False)
+                            print('NVRM_ENGINE_OBJECT_%s REFUSED class=0x%x not_advertised=true'%(label,cls),flush=True)
+                            continue
+                        obj=allocate(cls,None,parent=channel)
+                        engine_results.append(obj is not None)
+                        if obj is not None:engine_handles.append(obj)
+                        print('NVRM_ENGINE_OBJECT_%s %s class=0x%x handle=0x%x gpu_execution=false'%(label,'PASS' if obj is not None else 'REFUSED',cls,obj or 0),flush=True)
                 if enabled and execute_one:
                     print('NVRM_SUBMIT START packets=%d waves=%d no_retry=true'%(expected,expected_waves),flush=True)
                     submit_rc=submit(fd,C.byref(execution))
@@ -280,6 +292,7 @@ def main():
             if execute_wrap:print('NVRM_WRAP_RESULT completed=%d wraps=%d final_put=%d ring_entries=512'%(execution.completed,execution.completed//512,execution.put),flush=True)
             schedule_cycles+=1
             if not execute_one:check_userd('AFTER')
+            for obj in reversed(engine_handles):release_one(obj,parent=channel)
             release_one(channel,parent=group)
             if execute_one:release_one(um,parent=sub.object)
         u=DmaUnmap(root=alloc.object,device=dev.object,dma=vv,memory=rh,dma_offset=virt.offset,status=0xffffffff)
@@ -356,7 +369,7 @@ def main():
     require(stat(C.byref(s))==0,'stats failed')
     if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=((29,29,0,1) if execute_one else (26,26,0,1)):
         error='physical counters'
-    if not error and (created,freed)!=(29,29):error='incomplete hierarchy'
+    if not error and (created,freed)!=(29+len(engine_handles),29+len(engine_handles)):error='incomplete hierarchy'
     print('NVRM_RM_HIERARCHY_PROBE %s root=0x%x device=0x%x subdevice=0x%x device_instance=%d subdevice_instance=%d created=%d freed=%d opened=%d closed=%d last_io=0x%x gpu_execution=false' %
           ('REFUSED' if error else 'PASS',alloc.object,dev.object,sub.object,info.device,info.subdevice,created,freed,s.opened,s.closed,s.last_io_status))
     print('NVRM_RM_CAPABILITY_PROBE %s name=%r architecture=0x%x implementation=0x%x revision=0x%x subrevision=0x%x physical_vram_bytes=%d bar1_bytes=%d total_video_bytes=%d heap_free_bytes=%d gpu_execution=false' %
@@ -384,6 +397,9 @@ def main():
     if not error and not notifier_index_ok:error='notifier index rejected despite valid default token and cleanup'
     if not error and userd_checks!=(1 if execute_one else 2):error='incomplete GPPut verification'
     if not error and not notifier_read_ok:error='notifier slot did not confirm returned token/status'
+    if probe_engines:
+        if not error and (len(engine_results)!=4 or not all(engine_results)):error='one or more engine objects refused; see RM status'
+        print('NVRM_ENGINE_OBJECT_PROBE %s accepted=%d/4 cleanup=%s gpu_execution=false'%('REFUSED' if error else 'PASS',sum(engine_results),str(created==freed and s.opened==s.closed).lower()),flush=True)
     if execute_one:
         if not error and (submit_rc!=0 or execution.failure or execution.timed_out or execution.completed!=expected or execution.value!=0x13579bdf+expected-1):error='GPU release sequence not confirmed; no retry'
         print(('NVRM_GPU_WRAP_PROBE' if execute_wrap else 'NVRM_GPU_STRESS_PROBE' if execute_stress else 'NVRM_GPU_SERIES_PROBE' if execute_series else 'NVRM_GPU_RELEASE_PROBE')+' %s gpu_execution=%s cleanup=%s'%('REFUSED' if error else 'PASS',str(bool(execution.completed)).lower(),str(created==freed and s.opened==s.closed).lower()),flush=True)

@@ -38,7 +38,7 @@ static int info(void *p,uintptr_t c,struct nvg_rm_control *q){
     if(q->cmd==NVG_CLASS_LIST){
         assert(q->object==102&&q->size==804);
         struct nvg_class_list *l=(void*)(uintptr_t)q->params;
-        const uint32_t ids[]={NVG_RM_TSG,NVG_RM_CTXSHARE,NVG_RM_GPFIFO,NVG_RM_USERMODE};
+        const uint32_t ids[]={NVG_RM_TSG,NVG_RM_CTXSHARE,NVG_RM_GPFIFO,NVG_RM_USERMODE,NVG_RM_COPY,NVG_RM_2D,NVG_RM_3D,NVG_RM_COMPUTE};
         l->count=sizeof(ids)/sizeof(ids[0]);memcpy(l->ids,ids,sizeof(ids));q->status=0;return 0;
     }
     if(q->cmd!=0x205){
@@ -87,6 +87,9 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *v){
         struct nvg_ctxshare_params *x=(void*)(uintptr_t)v->params;
         assert(v->parent==108&&v->size==16&&x->vaspace==104&&!x->flags&&!x->reserved);
         v->object=109;resources++;
+    }else if(v->cls==NVG_RM_COPY||v->cls==NVG_RM_2D||v->cls==NVG_RM_3D||v->cls==NVG_RM_COMPUTE){
+        assert(v->parent==110&&!v->size&&!v->params);
+        v->object=114+(v->cls==NVG_RM_COPY?0:v->cls==NVG_RM_2D?1:v->cls==NVG_RM_3D?2:3);resources++;
     }else if(v->cls==NVG_RM_USERMODE){
         assert(v->parent==103&&!v->size&&!v->params);v->object=113;resources++;
     }else if(v->cls==NVG_RM_CONTEXT_DMA){
@@ -117,7 +120,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *v){
 }
 static int release(void *p,uintptr_t c,struct nvg_rm_free *v){
     (void)p;assert(c==17&&v->root==101);
-    if(v->object>=104){assert(v->parent==(v->object==113?103u:(v->object==109||v->object==110)?108u:102u)&&resources);resources--;v->status=0;return 0;}
+    if(v->object>=104){assert(v->parent==(v->object>=114?110u:v->object==113?103u:(v->object==109||v->object==110)?108u:102u)&&resources);resources--;v->status=0;return 0;}
     assert(v->object==103-frees&&v->parent==(frees==2?0:102-frees));frees++;v->status=0;return 0;
 }
 static int roundtrip(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,int local,uint64_t bytes,struct nvg_map_result *out){
@@ -257,7 +260,7 @@ int main(void){
     mode=0;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&engineq)&&engines.count==2&&engines.ids[1]==13);
     struct nvg_rm_control classq={.client=101,.object=103,.cmd=NVG_CLASS_LIST,.params=(uintptr_t)&classes,.size=sizeof(classes)};
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&classq)==-1&&*e==22);
-    classq.object=102;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&classq)&&!classq.status&&classes.count==4);
+    classq.object=102;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&classq)&&!classq.status&&classes.count==8);
     assert(classes.ids[0]==NVG_RM_TSG&&classes.ids[1]==NVG_RM_CTXSHARE&&classes.ids[2]==NVG_RM_GPFIFO&&classes.ids[3]==NVG_RM_USERMODE);
     struct nvg_tsg_params tp={.vaspace=104,.engine=13};
     struct nvg_rm_alloc ta={.root=101,.parent=102,.cls=NVG_RM_TSG,.params=(uintptr_t)&tp,.size=sizeof(tp)};
@@ -344,6 +347,9 @@ int main(void){
     assert(!nvg_guest_userd_read(fd,&gp_put)&&!gp_put&&userd_reads==1);
     controls--; /* preserve legacy scheduling assertion counts */
     puts("RM_NOTIFIER_READ_FIXTURE PASS: exact owned slot and token comparison");
+    const uint32_t engine_classes[]={NVG_RM_COPY,NVG_RM_2D,NVG_RM_3D,NVG_RM_COMPUTE};
+    struct nvg_rm_alloc engine={.root=101,.parent=110,.cls=NVG_RM_COPY};
+    assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&engine)==-1&&*e==22);
     cq.cmd=NVG_CHANNEL_SCHEDULE;word.value=1;
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)==-1&&*e==95&&controls==5);
     struct nvg_channel_schedule sched={1,1,0};
@@ -358,6 +364,16 @@ int main(void){
     assert(nvg_guest_userd_read(fd,&gp_put)==-1&&*e==16&&userd_reads==1);
     assert(nvg_guest_usermode_probe(fd,&umresult)==-1&&*e==16&&usermode_maps==1);
     assert(nvg_guest_submit_probe(fd,&submit)==-1&&*e==22&&!submit_calls);
+    for(unsigned k=0;k<4;k++){
+        engine=(struct nvg_rm_alloc){.root=101,.parent=108,.cls=engine_classes[k]};
+        assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&engine)==-1&&*e==22);
+        engine.parent=110;
+        assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&engine)&&!engine.status&&engine.object==114+k);
+        engine.object=0;
+        assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&engine)==-1&&*e==16);
+        f.object=114+k;f.parent=110;
+        assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
+    }
     puts("RM_SUBMIT_GATE_FIXTURE PASS: refuses unproven arena even with active channel");
     f.object=110;f.parent=108;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
     sched.enable=0;mode=5;
@@ -366,6 +382,9 @@ int main(void){
     mode=0;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&controls==9);
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)==-1&&*e==16&&controls==9);
     assert(!nvg_guest_userd_read(fd,&gp_put)&&!gp_put&&userd_reads==2);
+    f.object=110;f.parent=108;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
+    for(uint32_t k=117;k>=114;k--){f.object=k;f.parent=110;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)&&!f.status);}
+    puts("RM_ENGINE_OBJECT_FIXTURE PASS: advertised classes, null parameters, owned active channel and reverse free");
     f.object=113;f.parent=103;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));
     assert(nvg_guest_usermode_probe(fd,&umresult)==-1&&*e==22);
     puts("RM_USERMODE_MAP_FIXTURE PASS: class, ownership, map-only and active-channel refusal");
@@ -390,6 +409,6 @@ int main(void){
     f.parent=102;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));
     f.object=102;f.parent=101;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));
     f.object=101;f.parent=0;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));
-    assert(allocs==14&&queries==1&&frees==3&&!nvg_guest_close(fd)&&closes==1&&!nvg_vfd_shutdown());
+    assert(allocs==18&&queries==1&&frees==3&&!nvg_guest_close(fd)&&closes==1&&!nvg_vfd_shutdown());
     puts("RM_MEMORY_FIXTURE PASS: VA, bounded system and local memory, returned sizes, ownership and reverse free");
 }

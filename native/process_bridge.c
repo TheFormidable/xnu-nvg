@@ -5,7 +5,7 @@
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE 1
 #else
-#define _POSIX_C_SOURCE 200809L
+#define _GNU_SOURCE 1
 #endif
 #include <stdlib.h>
 #include <signal.h>
@@ -14,6 +14,8 @@
 #include <stdio.h>
 #include <errno.h>
 #include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #include "system_bridge.h"
 #include "link_bridge.h"
 int nvg_guest_fflush(FILE *);
@@ -74,3 +76,69 @@ int nvg_worker_setrlimit(int resource,const struct nvg_rlimit *g){
     saved=errno;rc=setrlimit(native,&next);e=errno;errno=saved;
     return rc?limit_fail(limit_errno(e)):0;
 }
+
+/* Worker-only child reaping. No process creation or external PID
+ * control. Translate flags and wait status, not native bit patterns. */
+static int linux_signal(int s){
+    switch(s){
+        case SIGHUP:return 1;case SIGINT:return 2;case SIGQUIT:return 3;
+        case SIGILL:return 4;case SIGTRAP:return 5;case SIGABRT:return 6;
+        case SIGBUS:return 7;case SIGFPE:return 8;case SIGKILL:return 9;
+        case SIGUSR1:return 10;case SIGSEGV:return 11;case SIGUSR2:return 12;
+        case SIGPIPE:return 13;case SIGALRM:return 14;case SIGTERM:return 15;
+        case SIGCHLD:return 17;case SIGCONT:return 18;case SIGSTOP:return 19;
+        case SIGTSTP:return 20;case SIGTTIN:return 21;case SIGTTOU:return 22;
+        case SIGURG:return 23;case SIGXCPU:return 24;case SIGXFSZ:return 25;
+        case SIGVTALRM:return 26;case SIGPROF:return 27;case SIGWINCH:return 28;
+        case SIGIO:return 29;case SIGSYS:return 31;default:return 0;
+    }
+}
+static int translate_wait_status(int native,int *out){
+    if(WIFEXITED(native))*out=WEXITSTATUS(native)<<8;
+    else if(WIFCONTINUED(native))*out=0xffff;
+    else if(WIFSTOPPED(native)){
+        int sig=linux_signal(WSTOPSIG(native));if(!sig)return 95;
+        *out=(sig<<8)|0x7f;
+    }else if(WIFSIGNALED(native)){
+        int sig=linux_signal(WTERMSIG(native));if(!sig)return 95;
+        *out=sig;
+#ifdef WCOREDUMP
+        if(WCOREDUMP(native))*out|=0x80;
+#endif
+    }else return 95;
+    return 0;
+}
+int nvg_worker_wait4(int pid,int *status,int options,struct nvg_rusage *out){
+    if(options&~11)return limit_fail(95);
+    int native=0;
+    if(options&1)native|=WNOHANG;
+    if(options&2)native|=WUNTRACED;
+    if(options&8)native|=WCONTINUED;
+    int st=0;
+    struct rusage u={0};
+    int saved=errno;
+    pid_t child=wait4((pid_t)pid,&st,native,out?&u:NULL);
+    int e=errno;errno=saved;
+    if(child<0){
+        if(e==ECHILD)return limit_fail(10);
+        if(e==EINTR)return limit_fail(4);
+        if(e==ESRCH)return limit_fail(3);
+        return limit_fail(limit_errno(e));
+    }
+    if(!child)return 0;
+    int translated=0,rc=translate_wait_status(st,&translated);
+    if(rc)return limit_fail(rc);
+    if(out){
+        struct nvg_rusage g={u.ru_utime.tv_sec,u.ru_utime.tv_usec,u.ru_stime.tv_sec,u.ru_stime.tv_usec,
+            u.ru_maxrss,u.ru_ixrss,u.ru_idrss,u.ru_isrss,u.ru_minflt,u.ru_majflt,u.ru_nswap,
+            u.ru_inblock,u.ru_oublock,u.ru_msgsnd,u.ru_msgrcv,u.ru_nsignals,u.ru_nvcsw,u.ru_nivcsw};
+#ifdef __APPLE__
+        g.maxrss/=1024;
+#endif
+        *out=g;
+    }
+    if(status)*status=translated;
+    return (int)child;
+}
+int nvg_worker_waitpid(int pid,int *status,int options){return nvg_worker_wait4(pid,status,options,NULL);}
+int nvg_worker_wait(int *status){return nvg_worker_wait4(-1,status,0,NULL);}
