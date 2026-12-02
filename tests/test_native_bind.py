@@ -1,0 +1,28 @@
+import hashlib
+import pathlib
+import shutil
+import subprocess
+import tempfile
+import unittest
+import sys
+import platform
+from native_bind import native_bind,group
+class NativeBindTest(unittest.TestCase):
+    def test_categories(self):
+        self.assertEqual(group('ioctl',1),'device_fd_memory')
+        self.assertEqual(group('pthread_mutex_init',1),'pthread_layout_and_sync')
+        self.assertEqual(group('dlopen',1),'dynamic_linker')
+        self.assertEqual(group('__gmon_start__',2),'weak_optional_unresolved')
+    @unittest.skipUnless(sys.platform.startswith('linux') and shutil.which('cc') and platform.machine()=='x86_64','Linux x86-64 ELF toolchain required')
+    def test_native_real_libc_address(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d);c=root/'fixture.c';lib=root/'fixture.so'
+            c.write_text('#include <string.h>\n#include <stdlib.h>\nstatic int x=3; static int *volatile p=&x; __attribute__((constructor)) static void never(void){__builtin_trap();} size_t fixture(const char *s){return strlen(s)+*p+(malloc(4)!=0);}')
+            subprocess.run(['cc','-shared','-fPIC','-fno-builtin','-o',str(lib),str(c)],check=True)
+            report={'elf':{'stage':'STATIC_ONLY','libraries':[{'path':lib.name,'sha256':hashlib.sha256(lib.read_bytes()).hexdigest()}]}}
+            x=native_bind(root,report)
+            self.assertGreater(x['total_internal'],0)
+            self.assertTrue(any(b['symbol']=='strlen' for b in x['images'][0]['host_bound']))
+            self.assertTrue(any(b['symbol']=='malloc' for b in x['images'][0]['pending']))
+            self.assertFalse(x['constructors_executed'])
+            self.assertFalse(x['driver_execution'])

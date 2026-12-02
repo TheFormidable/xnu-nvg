@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Native RW mapping and a conservative glibc binding pass; vendor code is never executable."""
+import argparse
+import ctypes
+import json
+import mmap
+from pathlib import Path
+import platform
+import struct
+from collections import Counter
+from elf_plan import Image,require,unpack,MASK
+
+# C ABI functions with no OS-specific structs, flags, callbacks, or errno contract.
+# Only the exact observed Linux version/provider is admitted.
+DIRECT=set("memcpy memmove memset memcmp memchr strlen strcmp strncmp strcpy strncpy strcat strchr strrchr strstr".split())
+WEAK=set("_ITM_deregisterTMCloneTable _ITM_registerTMCloneTable __gmon_start__ __cxa_finalize".split())
+def versions(m):
+    """GNU Verneed / Vernaux: identify the provider and version, not just its index."""
+    n=m.tag(0x6fffffff,0); ptr=m.tag(0x6ffffffe,0)
+    require(n<=4096 and (not n or ptr),"invalid DT_VERNEED")
+    result={}
+    for i in range(n):
+        m.check(ptr,16)
+        ver,count,file,aux,nxt=unpack('<HHIII',m.image,ptr)
+        require(ver==1 and 0<count<=4096 and aux>=16,"invalid Verneed")
+        provider=m.string(file); a=ptr+aux
+        for j in range(count):
+            m.check(a,16)
+            h,flags,other,name,anext=unpack('<IHHII',m.image,a)
+            key=other&0x7fff
+            require(key>1 and key not in result,"duplicate/invalid version index")
+            result[key]=(provider,m.string(name))
+            if j+1<count: require(anext>=16,"invalid Vernaux chain");a+=anext
+            else: require(anext==0,"unterminated Vernaux chain")
+        if i+1<n: require(nxt>=16,"invalid Verneed chain");ptr+=nxt
+        else: require(nxt==0,"unterminated Verneed chain")
+    return result
+def group(name,binding):
+    if binding==2 and name in WEAK:return "weak_optional_unresolved"
+    if name.startswith("pthread_"):return "pthread_layout_and_sync"
+    if name.startswith("dl"):return "dynamic_linker"
+    if name in ("__errno_location","syscall"):return "linux_errno_or_syscall"
+    if name in ("open","open64","openat64","close","ioctl","fcntl","dup","read","write","mmap","mmap64","munmap","mlock","munlock","poll","ppoll","select","lseek","lseek64"):return "device_fd_memory"
+    if name in ("socket","socketpair","accept","bind","connect","listen","recv","recvmsg","send","sendmsg","setsockopt","shutdown"):return "socket_abi"
+    if "stat" in name or name in ("opendir","readdir","closedir","scandir","scandir64","alphasort","alphasort64","__xmknod"):return "filesystem_layout"
+    if name.startswith("posix_spawn") or name=="waitpid":return "process_abi"
+    if name in DIRECT:return "direct_symbol_unavailable"
+    return "libc_review"
+def native_bind(root,inventory,host=None):
+    require(platform.machine().lower() in ("x86_64","amd64"),"requires x86-64 process")
+    require(inventory['elf']['stage']=='STATIC_ONLY',"invalid inventory")
+    host=host or ctypes.CDLL(None)
+    mappings=[];images=[];rows=[];total=0
+    try:
+        for entry in inventory['elf']['libraries']:
+            p=(root/entry['path']).resolve(strict=True)
+            require(p.is_relative_to(root),"path escapes root")
+            m=Image(p,0)
+            require(m.sha256==entry['sha256'],"hash mismatch: "+p.name)
+            total+=m.span;require(total<=512*1024**2,"mapping budget exceeded")
+            buf=mmap.mmap(-1,m.span,flags=mmap.MAP_PRIVATE|mmap.MAP_ANON,prot=mmap.PROT_READ|mmap.PROT_WRITE)
+            mappings.append(buf);m.base=ctypes.addressof(ctypes.c_char.from_buffer(buf))
+            images.append(m)
+        require(0<len(images)<=128,"invalid image count")
+        for m,buf in zip(images,mappings):
+            version_map=versions(m)
+            # Capture symbol type and addend before the relocation pass.
+            metadata={dst:(m.symbol(si),add) for dst,typ,si,add in m.relocations() if typ in (1,6,7)}
+            plan=m.plan(images)
+            bound=[];remaining=[]
+            for item in plan['pending']:
+                dst=int(item['target'],16);sym,add=metadata[dst]
+                name,bind,typ,vis,ndx,val,size,idx=sym
+                provider,version=version_map.get(idx,(None,None))
+                item.update(provider=provider,version=version)
+                address=None
+                if not ndx and bind==1 and typ in (0,2) and name in DIRECT and (provider,version)==("libc.so.6","GLIBC_2.2.5"):
+                    fn=getattr(host,name,None)
+                    if fn is not None:address=ctypes.cast(fn,ctypes.c_void_p).value
+                if address:
+                    value=address+(add if item['type']==1 else 0)
+                    require(0<=value<=MASK,"host relocation overflow")
+                    struct.pack_into('<Q',m.image,dst,value)
+                    bound.append(dict(symbol=name,provider=provider,version=version,target=item['target']))
+                else:
+                    item['category']=group(name,bind);remaining.append(item)
+            buf[:]=m.image
+            # Verify actual mapped memory; not merely the intermediate bytearray.
+            for b in bound:
+                dst=int(b['target'],16)
+                require(buf[dst:dst+8]==m.image[dst:dst+8],"native mapping readback mismatch")
+            for dst,typ,si,add in m.relocations():
+                if typ==8:
+                    require(struct.unpack_from('<Q',buf,dst)[0]==m.base+add,"native relative relocation mismatch")
+            rows.append(dict(path=m.path.name,sha256=m.sha256,mapped_bytes=m.span,internal_relocations=plan['applied_simulated'],
+                             host_bound=bound,pending=remaining,constructors=plan['constructors'],protection="RW_NO_EXEC",
+                             dynamic_library_name_hints=plan['dynamic_library_name_hints']))
+        pending=[p for row in rows for p in row['pending']]
+        return dict(stage="NATIVE_RW_BINDINGS_ONLY",driver_execution=False,gpu_execution=False,constructors_executed=False,
+                    images=rows,total_internal=sum(r['internal_relocations'] for r in rows),
+                    total_host_bound=sum(len(r['host_bound']) for r in rows),total_pending=len(pending),
+                    pending_categories=dict(Counter(x['category'] for x in pending)),
+                    note="Actual process mappings and host pointers, readback verified. Mappings released before report; no vendor code executable. Host bindings are not yet runtime-tested in vendor code.")
+    finally:
+        for b in mappings:b.close()
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--driver-dir',type=Path,required=True);p.add_argument('--inventory',type=Path,required=True);p.add_argument('--output',type=Path,default=Path('native-bind.json'));a=p.parse_args()
+    try: result=native_bind(a.driver_dir.resolve(strict=True),json.loads(a.inventory.read_text()))
+    except (ValueError,OSError,KeyError,TypeError,struct.error) as e:result=dict(stage="REFUSED",error=str(e),driver_execution=False,gpu_execution=False)
+    a.output.write_text(json.dumps(result,indent=2)+'\n')
+    if result['stage']=="REFUSED":print("REFUSED:",result['error']);return 2
+    print("NATIVE_RW_BINDINGS_ONLY: internal=%d host=%d pending=%d" %(result['total_internal'],result['total_host_bound'],result['total_pending']))
+    return 0
+if __name__=='__main__':raise SystemExit(main())
