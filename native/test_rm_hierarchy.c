@@ -3,7 +3,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-static unsigned allocs,frees,queries,closes;
+static unsigned allocs,frees,queries,closes,subqueries,mode;
 int *nvg_errno_location(void);
 static int op(void *p,uintptr_t *c){(void)p;*c=17;return 0;}
 static int caps(void *p,uintptr_t c,uint64_t *v){(void)p;(void)c;*v=7;return 0;}
@@ -12,7 +12,31 @@ static int card(void *p,uintptr_t c,struct nvg_rm_card *v){
     (void)p;assert(c==17);v->valid=1;v->pci.vendor_id=0x10de;v->pci.device_id=0x2d83;v->gpu_id=0x100;return 0;
 }
 static int info(void *p,uintptr_t c,struct nvg_rm_control *q){
-    (void)p;assert(c==17&&q->client==101&&q->object==101&&q->cmd==0x205&&q->size==32);
+    (void)p;assert(c==17&&q->client==101);
+    if(q->cmd!=0x205){
+        assert(q->object==103);
+        subqueries++;
+        if(mode==1)return 5;
+        if(mode==2){q->status=0x1f;return 0;}
+        q->status=0;
+        if(q->cmd==NVG_ARCH_INFO){
+            struct nvg_arch_info *v=(void*)(uintptr_t)q->params;
+            assert(q->size==16&&!v->architecture);v->architecture=0x1a0;v->implementation=7;
+            memset(v->pad,0xaa,sizeof(v->pad));
+        }else if(q->cmd==NVG_GPU_NAME){
+            struct nvg_gpu_name *v=(void*)(uintptr_t)q->params;
+            assert(q->size==68&&!v->flags);strcpy(v->name,"fixture GPU");
+        }else{
+            struct nvg_fb_info *v=(void*)(uintptr_t)q->params;
+            assert(q->cmd==NVG_FB_INFO_V2&&q->size==1028&&v->count==2);
+            assert(v->entries[0].index==7&&v->entries[1].index==0x16&&!v->entries[0].data);
+            v->entries[0].data=8388608;v->entries[1].data=4194304;
+            if(mode==3)v->entries[0].index=9;
+            v->entries[127].data=123;
+        }
+        return 0;
+    }
+    assert(q->object==101&&q->size==32);
     struct nvg_gpu_info *v=(void*)(uintptr_t)q->params;assert(v->gpu_id==0x100);
     queries++;v->device=5;v->subdevice=2;q->status=0;return 0;
 }
@@ -54,6 +78,26 @@ int main(void){
     struct nvg_subdevice_params s={.subdevice=2};
     struct nvg_rm_alloc sub={.root=101,.parent=102,.cls=0x2080,.params=(uintptr_t)&s,.size=sizeof(s)};
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&sub)&&sub.object==103);
+    struct nvg_arch_info arch={0};
+    struct nvg_rm_control qc={.client=101,.object=102,.cmd=NVG_ARCH_INFO,.params=(uintptr_t)&arch,.size=sizeof(arch)};
+    assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&qc)==-1&&*e==22&&!subqueries);
+    qc.object=103;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&qc)&&!qc.status&&arch.architecture==0x1a0&&!arch.pad[0]);
+    struct nvg_gpu_name name={.flags=1};
+    qc.cmd=NVG_GPU_NAME;qc.params=(uintptr_t)&name;qc.size=sizeof(name);
+    assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&qc)==-1&&*e==95);
+    name.flags=0;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&qc)&&!strcmp(name.name,"fixture GPU"));
+    struct {uint64_t before;struct nvg_fb_info fb;uint32_t after;} bound={.before=123,.fb={.count=2,.entries={{7,99},{0x16,0}}},.after=456};
+    qc.cmd=NVG_FB_INFO_V2;qc.params=(uintptr_t)&bound.fb;qc.size=sizeof(bound.fb);
+    bound.fb.count=129;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&qc)==-1&&*e==22);
+    bound.fb.count=2;bound.fb.entries[0].index=0xff;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&qc)==-1&&*e==95);
+    bound.fb.entries[0].index=7;
+    struct nvg_fb_info prior=bound.fb;
+    mode=1;qc.status=123;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&qc)==-1&&*e==5&&qc.status==123&&!memcmp(&prior,&bound.fb,sizeof(prior)));
+    mode=2;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&qc)&&qc.status==0x1f&&!memcmp(&prior,&bound.fb,sizeof(prior)));
+    mode=3;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&qc)==-1&&*e==5&&!memcmp(&prior,&bound.fb,sizeof(prior)));
+    mode=0;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&qc)&&!qc.status&&bound.fb.entries[0].data==8388608&&bound.fb.entries[1].data==4194304);
+    assert(bound.before==123&&bound.after==456&&!bound.fb.entries[127].data&&subqueries==6);
+    puts("RM_CAPABILITY_FIXTURE PASS: typed read-only queries, real status, bounded output and ownership");
     struct nvg_rm_free f={.root=101,.object=101};
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16&&!frees);
     f.object=102;f.parent=101;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);

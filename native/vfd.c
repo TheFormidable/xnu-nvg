@@ -180,9 +180,88 @@ int nvg_vfd_register(nvg_vfd child,nvg_vfd parent){
 /* Typed query: only root GPU_GET_ID_INFO_V2, for the actual enumerated GPU.
  * Copy parameters to bounded local storage before calling IOKit. This
  * in-process guest ABI assumes valid readable/writable guest pointers. */
+/* Subdevice queries use an explicit read-only allowlist and local
+ * buffers, never pass the guest's raw nested pointer to the kernel. */
+static int fb_index_allowed(uint32_t index){
+    switch(index){
+        case 5:case 7:case 8:case 9:case 10:case 11:case 13:
+        case 0x16:case 0x1d:case 0x20:return 1;
+        default:return 0;
+    }
+}
+static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
+    union {struct nvg_arch_info arch;struct nvg_gpu_name name;struct nvg_fb_info fb;} local;
+    memset(&local,0,sizeof(local));
+    size_t size;
+    switch(arg->cmd){
+        case NVG_ARCH_INFO:size=sizeof(local.arch);break;
+        case NVG_GPU_NAME:size=sizeof(local.name);break;
+        case NVG_FB_INFO_V2:size=sizeof(local.fb);break;
+        default:return 95;
+    }
+    if(arg->flags||arg->size!=size)return 95;
+    if(!arg->params)return 14;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        if(o->device)rc=25;
+        else if(!gpu_info)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!o->root||!o->subdevice_obj||arg->client!=o->root||arg->object!=o->subdevice_obj)rc=22;
+        else{
+            rc=0;
+            const void *input=(const void*)(uintptr_t)arg->params;
+            uint32_t indices[NVG_FB_MAX]={0},count=0;
+            if(arg->cmd==NVG_GPU_NAME){
+                uint32_t flags;memcpy(&flags,input,sizeof(flags));
+                if(flags)rc=95;
+            }else if(arg->cmd==NVG_FB_INFO_V2){
+                struct nvg_fb_info request;
+                memcpy(&request,input,sizeof(request));
+                count=request.count;
+                if(!count||count>NVG_FB_MAX)rc=22;
+                else{
+                    local.fb.count=count;
+                    for(uint32_t j=0;j<count;j++){
+                        indices[j]=request.entries[j].index;
+                        if(!fb_index_allowed(indices[j])){rc=95;break;}
+                        local.fb.entries[j].index=indices[j];
+                    }
+                }
+            }
+            if(!rc){
+                struct nvg_rm_control q={.client=o->root,.object=o->subdevice_obj,.cmd=arg->cmd,
+                    .params=(uintptr_t)&local,.size=(uint32_t)size,.status=UINT32_MAX};
+                uint64_t pointer=q.params;
+                rc=gpu_info(context,o->cookie,&q);
+                if(!rc&&(q.client!=o->root||q.object!=o->subdevice_obj||q.cmd!=arg->cmd||
+                         q.flags||q.params!=pointer||q.size!=size||q.status==UINT32_MAX))rc=5;
+                if(!rc&&!q.status){
+                    if(arg->cmd==NVG_GPU_NAME&&
+                       (local.name.flags||!local.name.name[0]||!memchr(local.name.name,0,sizeof(local.name.name))))rc=5;
+                    else if(arg->cmd==NVG_ARCH_INFO){
+                        if(!local.arch.architecture)rc=5;
+                        memset(local.arch.pad,0,sizeof(local.arch.pad));
+                    }else if(arg->cmd==NVG_FB_INFO_V2){
+                        if(local.fb.count!=count)rc=5;
+                        for(uint32_t j=0;!rc&&j<count;j++)if(local.fb.entries[j].index!=indices[j])rc=5;
+                        memset(local.fb.entries+count,0,(NVG_FB_MAX-count)*sizeof(local.fb.entries[0]));
+                    }
+                }
+                if(!rc){
+                    if(!q.status)memcpy((void*)(uintptr_t)arg->params,&local,size);
+                    arg->status=q.status;
+                }
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(!arg)return 14;
-    if(arg->cmd!=NVG_GPU_ID_INFO||arg->flags||arg->size!=sizeof(struct nvg_gpu_info))return 95;
+    if(arg->cmd!=NVG_GPU_ID_INFO)return subdevice_query(fd,arg);
+    if(arg->flags||arg->size!=sizeof(struct nvg_gpu_info))return 95;
     if(!arg->params)return 14;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
