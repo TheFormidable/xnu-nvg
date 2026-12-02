@@ -1,0 +1,37 @@
+# xnu-nvg
+
+Experimental NVIDIA proprietary Vulkan backend research for Intel macOS.
+
+**Milestone 0.1: static ELF inventory and read-only NVRM discovery.** This is not a working Vulkan ICD. No NVIDIA binaries are included, no kext is installed, and the existing NVK/AIR→NIR path is unchanged. Target: RTX 5050 / Blackwell on Intel macOS with TheFormidable NVRM installed.
+
+## Run on macOS
+
+Python 3.10+ and GNU or LLVM readelf are required for static analysis. For the optional native probe, use the Xcode command line tools. Do not run as root.
+
+```sh
+python3 nvprovk.py --host-only --output host.json
+bash native/build.sh
+./build/nvrm_caps | tee nvrm-caps.txt
+```
+
+The native probe opens and closes a control user client per matched NVRM service and reads selector 7. It does not issue RM escapes, initialize the GPU or map memory. Skip it if the installed kext is not from the reviewed driver family.
+
+Obtain the official Linux x86-64 NVIDIA package matching the actual installed RM/GSP build. Verify the download and applicable license. Extract on Linux and copy the extracted directory to the Mac; do not install or execute the Linux installer on macOS. GNU binutils (greadelf) or LLVM readelf is needed.
+
+```sh
+python3 nvprovk.py --driver-dir /path/to/extracted-driver --output icd-report.json
+# If more than one candidate exists, specify --icd libEGL_nvidia.so.VERSION
+python3 -m unittest discover -s tests -v
+```
+
+The report records hashes, architecture, dependencies, imports, exports, GLIBC versions, relocation types, TLS, constructors and device-facing imports. STATIC_ONLY is never a claim of runtime compatibility. No dynamic linking, exact symbol-version binding, runtime dlopen closure or direct syscall inspection is performed. Exit code indicates whether inventory ran, not whether the ICD works.
+
+## Gates
+
+1. Audit the actual ICD binaries and RM/GSP pairing.
+2. Build a strict standalone ELF loader with synthetic fixtures, reject unsupported inputs before constructors, then resolve ICD entry points in a disposable process.
+3. Implement a versioned, allowlisted Linux device ABI adapter; never blindly forward ioctls or fabricate success.
+4. Negotiate ICD interface; create instance; enumerate GPU; create device; buffer copy; CPU-oracle compute shader. Each is a separate gate.
+5. Decouple NVMTL from NVK-specific interfaces, keep AIR→NIR on NVK and use SPIR-V for the proprietary ICD. Only after offscreen validation investigate IOSurface and presentation.
+
+See [ABI audit](docs/ABI.md). No claimed CUDA, RT core or gaming support. No proprietary binary redistribution. The original driver's license remains independent. Native macOS probe has not been built or run on a Mac by the development environment.
