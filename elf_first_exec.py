@@ -6,6 +6,7 @@ from pathlib import Path
 from elf_plan import Image,require,combine_inventories,PAGE
 from elf_exec_preflight import HOST,page_permissions
 from native_bind import native_bind
+from pending_diagnostic import CORE,COMP,install_guards
 VERSION='620.70.06'
 GLSI='libnvidia-glsi.so.'+VERSION
 EGL='libEGL_nvidia.so.'+VERSION
@@ -54,17 +55,26 @@ def run_child(args):
         images.append(m);rows[m.path.name]=row
     target=GLSI if args.mode=='glsi-init' else EGL
     order=closure(images,target)
-    # Only fully resolved known initial test modules. No implicit dlopen of
-    # GPUCOMP/EGLCORE, no lazy unresolved stubs, no arbitrary export names.
-    require(set(order)<={GLSI,EGL},'closure exceeds first-stage allowlist: '+str(order))
+    if args.full_diagnostic:
+        require(args.mode in ('egl-negotiate','egl-gipa','egl-enumerate-version'),'full diagnostic is ICD-only')
+        # The observed dlopen(CORE, RTLD_NOW) is an explicit extra root,
+        # not a fabricated DT_NEEDED edge. Keep dependency order.
+        for name in closure(images,CORE):
+            if name not in order:order.append(name)
+        require(set(order)=={GLSI,EGL,CORE,COMP},'unexpected full closure: '+str(order))
+    else:
+        require(set(order)<={GLSI,EGL},'closure exceeds first-stage allowlist: '+str(order))
     chosen=dict(inv);chosen['elf']=dict(inv['elf'],libraries=[rows[x] for x in order])
-    emit('closure',mode=args.mode,modules=order)
+    emit('closure',mode=args.mode,modules=order,diagnostic_only=args.full_diagnostic)
     from pthread_inventory import candidates
     for row in candidates([m for m in images if m.path.name in order]):
         emit('pthread_candidates',**row)
     def execute(abi,mapped,bindings):
         require([m.path.name for m in mapped]==order,'mapped order mismatch')
-        require(all(not r['pending'] for r in bindings),'unresolved closure imports: '+str([(r['path'],len(r['pending'])) for r in bindings]))
+        if args.full_diagnostic:
+            install_guards(abi,mapped,bindings,emit)
+        else:
+            require(all(not r['pending'] for r in bindings),'unresolved closure imports: '+str([(r['path'],len(r['pending'])) for r in bindings]))
         jobs=[]
         for m in mapped:
             # First run supports DT_INIT only. Refuse unknown init-array ABI.
@@ -78,7 +88,7 @@ def run_child(args):
             symbol='vk_icdGetInstanceProcAddr'
         else:symbol=None
         if symbol:
-            m=mapped[-1];entries=m.exports.get(symbol,[])
+            m=next(m for m in mapped if m.path.name==EGL);entries=m.exports.get(symbol,[])
             require(len(entries)==1 and entries[0][1]==1,'ICD export absent: '+symbol)
             v=entries[0][0];m.check(v,1,1)
             emit('entrypoint',module=m.path.name,symbol=symbol,offset=hex(v),bytes=m.image[v:v+48].hex())
@@ -151,6 +161,7 @@ def main():
     p.add_argument('--output',default='elf-first-exec.json')
     p.add_argument('--mode',choices=MODES)
     p.add_argument('--icd-version',type=int,choices=(1,2,3,4,5,6,7),default=5)
+    p.add_argument('--full-diagnostic',action='store_true',help='preload four reviewed modules; fail-stop unresolved function imports, no ABI completeness claim')
     p.add_argument('--child',action='store_true')
     a=p.parse_args()
     if a.extra_inventory is None:a.extra_inventory=['eglcore-report.json']
@@ -161,9 +172,11 @@ def main():
         except (ValueError,OSError,KeyError,TypeError) as exc:
             emit('refused',reason=str(exc));return 2
     require(sys.platform=='darwin' and os.getuid()!=0 and os.geteuid()!=0,'non-root macOS only')
+    if a.full_diagnostic and a.output=='elf-first-exec.json':a.output='elf-full-diagnostic.json'
     report=[]
-    for mode in ([a.mode] if a.mode else MODES):
+    for mode in ([a.mode] if a.mode else (MODES[2:] if a.full_diagnostic else MODES)):
         cmd=[sys.executable,str(Path(__file__).resolve()),'--child','--mode',mode,'--driver-dir',a.driver_dir,'--inventory',a.inventory,'--tls-runtime',a.tls_runtime,'--abi-runtime',a.abi_runtime,'--icd-version',str(a.icd_version)]
+        if a.full_diagnostic:cmd+=['--full-diagnostic']
         for extra in a.extra_inventory:cmd+=['--extra-inventory',extra]
         try:
             proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=90)
@@ -197,8 +210,14 @@ def main():
                 faults.append(values)
                 print('ELF_FAULT_DETAIL '+json.dumps(values,sort_keys=True),flush=True)
         success=rc==0 and any(e.get('event')=='result' and e.get('status')=='PASS' and e.get('driver_execution') for e in events)
-        print('ELF_FIRST_EXEC %s mode=%s returncode=%s'%('PASS' if success else 'NOT_PASS',mode,rc),flush=True)
-        report.append(dict(mode=mode,returncode=rc,passed=success,events=events,faults=faults,output=output))
-        Path(a.output).write_text(json.dumps(dict(stage='ELF_FIRST_EXEC',runs=report),indent=2)+'\n')
+        hits=re.findall(r'^NVG_PENDING_CALL symbol=([A-Za-z0-9_]+)
+    return 0 if all(x['passed'] for x in report) else 2
+if __name__=='__main__':raise SystemExit(main())
+,output,re.M)
+        label='ELF_FULL_DIAGNOSTIC' if a.full_diagnostic else 'ELF_FIRST_EXEC'
+        status='RETURNED' if a.full_diagnostic and success else 'PASS' if success else 'PENDING_CALL' if rc==86 and hits else 'NOT_PASS'
+        print('%s %s mode=%s returncode=%s'%(label,status,mode,rc),flush=True)
+        report.append(dict(mode=mode,returncode=rc,passed=success,diagnostic_only=a.full_diagnostic,pending_calls=hits,events=events,faults=faults,output=output))
+        Path(a.output).write_text(json.dumps(dict(stage=label,diagnostic_only=a.full_diagnostic,runs=report),indent=2)+'\n')
     return 0 if all(x['passed'] for x in report) else 2
 if __name__=='__main__':raise SystemExit(main())
