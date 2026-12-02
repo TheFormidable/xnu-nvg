@@ -87,7 +87,10 @@ _Static_assert(sizeof(struct nvg_channel_params)==376 &&
     offsetof(struct nvg_channel_params,engine)==136 &&
     offsetof(struct nvg_channel_params,instance_mem)==152 &&
     offsetof(struct nvg_channel_params,tpc_config)==368,"620.70.06 channel ABI");
-/* 620.70.06 ctrla06fgpfifo.h / ctrlc36f.h. No scheduling or submit. */
+/* 620.70.06 ctrla06fgpfifo.h / ctrlc36f.h. Empty scheduling only; no submit. */
+#define NVG_CHANNEL_SCHEDULE 0xa06f0103u
+struct nvg_channel_schedule {uint8_t enable,skip_submit,skip_enable;};
+_Static_assert(sizeof(struct nvg_channel_schedule)==3,"schedule ABI");
 #define NVG_CHANNEL_BIND 0xa06f0104u
 #define NVG_CHANNEL_TOKEN 0xc36f0108u
 #define NVG_CHANNEL_TOKEN_INDEX 0xc36f010au

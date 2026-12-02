@@ -16,7 +16,7 @@ DIRECT=set("memcpy memmove memset memcmp memchr strlen strcmp strncmp strcpy str
 WEAK=set("_ITM_deregisterTMCloneTable _ITM_registerTMCloneTable __gmon_start__ __cxa_finalize".split())
 # Optional instrumentation symbols only. Never null a required import or
 # an arbitrary weak import. This is the reviewed closed RW inventory scope.
-WEAK_NULL=set("_ITM_deregisterTMCloneTable _ITM_registerTMCloneTable __gmon_start__".split())
+WEAK_NULL=set("_ITM_deregisterTMCloneTable _ITM_registerTMCloneTable __gmon_start__ ZSTD_trace_compress_begin ZSTD_trace_compress_end ZSTD_trace_decompress_begin ZSTD_trace_decompress_end".split())
 def weak_null_allowed(name,binding,symbol_type,defined,provider,version,relocation,addend):
     return (name in WEAK_NULL and binding==2 and symbol_type in (0,2)
             and not defined and provider is None and version is None

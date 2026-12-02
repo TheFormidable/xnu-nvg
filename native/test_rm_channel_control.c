@@ -13,6 +13,13 @@ static int card(void *p,uintptr_t c,struct nvg_rm_card *v){
 }
 static int info(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&q->client==101);
+    if(q->cmd==NVG_CHANNEL_SCHEDULE){
+        assert(q->object==110&&q->size==3);
+        struct nvg_channel_schedule *s=(void*)(uintptr_t)q->params;
+        assert(s->enable<=1&&!s->skip_submit&&!s->skip_enable);
+        controls++;
+        q->status=mode==5?0x1f:0;return 0;
+    }
     if(q->cmd==NVG_CHANNEL_BIND||q->cmd==NVG_CHANNEL_TOKEN_INDEX||q->cmd==NVG_CHANNEL_TOKEN){
         assert(q->object==110&&q->size==4);
         struct nvg_channel_control_word *w=(void*)(uintptr_t)q->params;
@@ -235,10 +242,12 @@ int main(void){
     ch.flags=0x20;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)==-1&&*e==95);
     ch.flags=0x40;ch.userd[0]=999;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)==-1&&*e==95);
     ch.userd[0]=106;ch.fifo_entries=1024;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)==-1&&*e==95);
+    assert(!nvg_guest_memory_zero(fd,105,&result));
+    assert(!nvg_guest_memory_zero(fd,106,&result)&&zeroes==4);
     ch.fifo_entries=512;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)&&cha.object==110);
     cha.object=0;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)==-1&&*e==16);
-    assert(nvg_guest_memory_zero(fd,105,&result)==-1&&*e==16&&zeroes==2);
-    assert(nvg_guest_memory_zero(fd,106,&result)==-1&&*e==16&&zeroes==2);
+    assert(nvg_guest_memory_zero(fd,105,&result)==-1&&*e==16&&zeroes==4);
+    assert(nvg_guest_memory_zero(fd,106,&result)==-1&&*e==16&&zeroes==4);
     puts("RM_CHANNEL_ZERO_FIXTURE PASS: owned memory only, no writes after channel creation");
     f.object=109;f.parent=108;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
     f.object=106;f.parent=102;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
@@ -263,9 +272,25 @@ int main(void){
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&cq.status==0x1f&&controls==4);
     mode=0;cq.cmd=NVG_CHANNEL_TOKEN;word.value=0;
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&word.value==0x12345678&&controls==5);
-    cq.cmd=0xa06f0103;word.value=1;
+    cq.cmd=NVG_CHANNEL_SCHEDULE;word.value=1;
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)==-1&&*e==95&&controls==5);
-    puts("RM_CHANNEL_CONTROL_FIXTURE PASS: bind, default token, optional index refusal, ownership and scheduling refusal");
+    struct nvg_channel_schedule sched={1,1,0};
+    cq.params=(uintptr_t)&sched;cq.size=sizeof(sched);
+    assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)==-1&&*e==95&&controls==5);
+    sched.skip_submit=0;cq.object=109;
+    assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)==-1&&*e==22&&controls==5);
+    cq.object=110;mode=5;
+    assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&cq.status==0x1f&&controls==6);
+    mode=0;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&controls==7);
+    assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)==-1&&*e==16&&controls==7);
+    f.object=110;f.parent=108;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
+    sched.enable=0;mode=5;
+    assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&cq.status==0x1f&&controls==8);
+    assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
+    mode=0;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&controls==9);
+    assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)==-1&&*e==16&&controls==9);
+    puts("RM_CHANNEL_SCHEDULE_FIXTURE PASS: exact 3-byte ABI, ownership, refusal, enable/disable and free gate");
+    puts("RM_CHANNEL_CONTROL_FIXTURE PASS: bind, default token, optional index refusal and ownership");
     f.object=110;f.parent=108;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_DMA_UNMAP,&chu)&&!chu.status);
     f.object=107;f.parent=102;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));

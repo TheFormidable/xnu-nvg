@@ -17,7 +17,10 @@ class NativeBindTest(unittest.TestCase):
             self.assertFalse(weak_null_allowed(name,2,0,0,None,None,7,0))
             self.assertFalse(weak_null_allowed(name,2,0,0,None,None,6,1))
         self.assertFalse(weak_null_allowed('__morestack',2,0,0,None,None,6,0))
-        self.assertFalse(weak_null_allowed('ZSTD_trace_compress_begin',2,0,0,None,None,6,0))
+        for name in ('ZSTD_trace_compress_begin','ZSTD_trace_compress_end','ZSTD_trace_decompress_begin','ZSTD_trace_decompress_end'):
+            self.assertTrue(weak_null_allowed(name,2,0,0,None,None,6,0))
+            self.assertFalse(weak_null_allowed(name,1,0,0,None,None,6,0))
+            self.assertFalse(weak_null_allowed(name,2,0,0,None,None,7,0))
     def test_categories(self):
         self.assertEqual(group('ioctl',1),'device_fd_memory')
         self.assertEqual(group('pthread_mutex_init',1),'pthread_layout_and_sync')

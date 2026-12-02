@@ -71,7 +71,7 @@ def main():
     handles=[];info=Info();dev=Alloc();sub=Alloc()
     arch=Arch();name=Name();values={}
     results=[];va=VA();memory_failures=[]
-    zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None
+    zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0
     zero=lib.nvg_guest_memory_zero;zero.argtypes=[C.c_int,C.c_uint32,C.POINTER(MapResult)];zero.restype=C.c_int
     roundtrip=lib.nvg_guest_memory_roundtrip;roundtrip.argtypes=[C.c_int,C.c_uint32,C.POINTER(MapResult)];roundtrip.restype=C.c_int
     alloc=Alloc(cls=0x41,status=0xffffffff);release=Free(status=0xffffffff)
@@ -166,7 +166,7 @@ def main():
             if cycle!=2:
                 release_one(context,parent=group);release_one(group)
         require(0xca6f in class_ids,'Blackwell GPFIFO not advertised')
-        # Unscheduled channel only. Never touch USERD, ring a doorbell or submit.
+        # Unscheduled channel only. Never touch USERD after channel allocation, ring a doorbell or submit.
         ring=Memory(owner=alloc.object,attr=0x22800000,size=0x40000)
         rh=allocate(0x3e,ring);require(rh is not None,'ring refused')
         userd=Memory(owner=alloc.object,flags=0x10000,attr=0x18800000,size=0x80000)
@@ -198,6 +198,17 @@ def main():
                 require(rc==0 and request.status==0,label+' refused')
                 channel_controls+=1
                 if cmd==0xc36f0108:print('NVRM_WORK_TOKEN_OBTAINED PASS token_present=true (opaque; not used)',flush=True)
+            # No GPFIFO entry or producer update, no doorbell. RM has
+            # initialized USERD; do not write it after creation.
+            for enabled in (1,0):
+                payload=(C.c_uint8*3)(enabled,0,0)
+                request=Control(client=alloc.object,object=channel,cmd=0xa06f0103,params=C.addressof(payload),size=3,status=0xffffffff)
+                rc=ioctl(fd,0xc020462a,C.byref(request))
+                ok=rc==0 and request.status==0
+                if ok:scheduled=bool(enabled)
+                print('NVRM_CHANNEL_SCHEDULE_%s %s transport=%d errno=%d rm_status=0x%x gpu_execution=false'%('ENABLE' if enabled else 'DISABLE','PASS' if ok else 'REFUSED',rc,errno() if rc else 0,request.status),flush=True)
+                require(ok,'empty-channel scheduling control refused')
+            schedule_cycles+=1
             release_one(channel,parent=group)
         u=DmaUnmap(root=alloc.object,device=dev.object,dma=vv,memory=rh,dma_offset=virt.offset,status=0xffffffff)
         require(ioctl(fd,0xc0304658,C.byref(u))==0 and u.status==0,'ring unbind refused')
@@ -295,6 +306,8 @@ def main():
     print('NVRM_CHANNEL_ZERO_PROBE %s bytes_verified=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',zero_verified))
     if not error and channel_controls!=2:error='incomplete channel controls'
     print('NVRM_RM_CHANNEL_CONTROL_PROBE %s controls=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',channel_controls))
+    if not error and (schedule_cycles!=1 or scheduled):error='incomplete scheduling lifecycle'
+    print('NVRM_EMPTY_SCHEDULE_PROBE %s cycles=%d scheduled=%s gpu_execution=false'%('REFUSED' if error else 'PASS',schedule_cycles,'true' if scheduled else 'false'),flush=True)
     if error:print(error,file=sys.stderr)
     return 2 if error else 0
 if __name__=='__main__':raise SystemExit(main())
