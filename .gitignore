@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+build/
+*.json
+*.so*
+*.run
+nvrm-caps.txt

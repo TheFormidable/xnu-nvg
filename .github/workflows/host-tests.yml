@@ -1,0 +1,10 @@
+name: Host tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 nvprovk.py --host-only --output /tmp/host.json
+      - run: bash -n native/build.sh
