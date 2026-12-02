@@ -26,7 +26,7 @@ int main(void){
     struct nvg_rm_card card={0};
     assert(nvg_guest_ioctl_abi(dev,NVG_IOCTL_CHECK_VERSION,&version)==-1&&*e==25);
     assert(nvg_guest_ioctl_abi(dev,NVG_CARD_REQUEST(1),&card)==-1&&*e==25);
-    assert(nvg_guest_ioctl_abi(dev,0xc00446c9ul)==-1&&*e==25);
+    assert(nvg_guest_ioctl_abi(dev,0xc00446c9ul,(struct nvg_rm_register*)NULL)==-1&&*e==14);
     uint64_t word=0;assert(nvg_guest_caps(dev,&word)==-1&&*e==25);
     assert(nvg_guest_read(dev,&word,8)==-1&&*e==95);
     int alias=nvg_guest_dup(dev,3,0);assert(alias>=3&&alias!=dev);

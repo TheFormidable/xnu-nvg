@@ -92,7 +92,7 @@ def main():
         require(index(dev,C.byref(dev_index))==0,'device index failed')
         require(ctl_index.value!=dev_index.value,'physical clients share index')
         require(ioctl(dev,0xc04846d2,C.byref(version))==-1 and errno()==25,'device version accepted')
-        require(ioctl(dev,0xc00446c9,None)==-1 and errno()==25,'unimplemented register accepted')
+        require(ioctl(dev,0xc00446c9,None)==-1 and errno()==14,'null register argument accepted')
         da=dup(dev);require(da>=0 and da!=dev,'device dup failed');fds.add(da)
         require(close(dev)==0,'device original close failed');fds.remove(dev)
         require(index(da,C.byref(alias_index))==0 and alias_index.value==dev_index.value,'device alias identity changed')

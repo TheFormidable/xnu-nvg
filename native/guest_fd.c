@@ -383,3 +383,14 @@ int nvg_guest_nvrm_index(int fd,uint32_t *out){
     else rc=nvg_vfd_index(table[fd].token,out);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
+
+int nvg_guest_register(int fd,const struct nvg_rm_register *arg){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=DEVICE)rc=25;
+    else if(!arg)rc=14;
+    else if(!live(arg->ctl_fd))rc=9;
+    else if(table[arg->ctl_fd].kind!=CONTROL)rc=22;
+    else rc=nvg_vfd_register(table[fd].token,table[arg->ctl_fd].token);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}

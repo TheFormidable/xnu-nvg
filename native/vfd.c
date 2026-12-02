@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
-struct object {uintptr_t cookie;unsigned refs;int device;};
+struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -14,6 +14,7 @@ static nvg_version_query_fn version_query;
 static nvg_card_query_fn card_query;
 static nvg_device_open_fn device_open;
 static nvg_index_fn index_query;
+static nvg_register_fn register_query;
 static int ready;
 static uint64_t next=1;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
@@ -24,12 +25,15 @@ static int issue(int i,unsigned j,nvg_vfd *out){
     handles[i]=(struct handle){next++,j};objects[j].refs++;
     *out=handles[i].token;return 0;
 }
-int nvg_vfd_init_devices(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index){
-    if(!o||!o->open_control||!o->caps||!o->close||(device&&!index))return 22;
+int nvg_vfd_init_registration(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index,nvg_register_fn reg){
+    if(!o||!o->open_control||!o->caps||!o->close||(device&&!index)||(reg&&(!device||!index)))return 22;
     pthread_mutex_lock(&lock);
     int rc=ready?16:0;
-    if(!rc){ops=*o;context=ctx;version_query=query;card_query=card;device_open=device;index_query=index;ready=1;}
+    if(!rc){ops=*o;context=ctx;version_query=query;card_query=card;device_open=device;index_query=index;register_query=reg;ready=1;}
     pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_init_devices(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index){
+    return nvg_vfd_init_registration(o,ctx,query,card,device,index,NULL);
 }
 int nvg_vfd_init_queries(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card){
     return nvg_vfd_init_devices(o,ctx,query,card,NULL,NULL);
@@ -137,13 +141,46 @@ int nvg_vfd_index(nvg_vfd fd,uint32_t *out){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* One directed edge device -> control, never guest fd numbers in RM.
+ * Pin parent even on transport failure: RM may have committed before a
+ * malformed reply. Retrying on that device is refused; close to recover. */
+int nvg_vfd_register(nvg_vfd child,nvg_vfd parent){
+    pthread_mutex_lock(&lock);
+    int i=find(child),j=find(parent),rc=9;
+    if(ready&&i>=0&&j>=0){
+        unsigned ci=handles[i].object,pi=handles[j].object;
+        struct object *c=&objects[ci],*p=&objects[pi];
+        if(!c->device||p->device||ci==pi)rc=22;
+        else if(c->parent_plus_one)rc=16;
+        else if(!register_query)rc=95;
+        else{
+            uint32_t index=0;
+            rc=index_query(context,p->cookie,&index);
+            if(!rc&&index>INT32_MAX)rc=5;
+            if(!rc){
+                c->parent_plus_one=pi+1;p->refs++;
+                rc=register_query(context,c->cookie,index);
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+static void release_object(unsigned j){
+    struct object *o=&objects[j];
+    if(!--o->refs){
+        unsigned parent=o->parent_plus_one;
+        ops.close(context,o->cookie);
+        memset(o,0,sizeof(*o));
+        if(parent)release_object(parent-1);
+    }
+}
 int nvg_vfd_close(nvg_vfd fd){
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
-        struct object *o=&objects[handles[i].object];
+        unsigned object=handles[i].object;
         handles[i]=(struct handle){0,0};
-        if(!--o->refs){ops.close(context,o->cookie);o->cookie=0;}
+        release_object(object);
         rc=0;
     }
     pthread_mutex_unlock(&lock);return rc;
@@ -152,6 +189,6 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }
