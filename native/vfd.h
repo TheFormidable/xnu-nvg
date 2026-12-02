@@ -22,4 +22,8 @@ int nvg_vfd_init_version(const struct nvg_vfd_ops *,void *,nvg_version_query_fn)
 int nvg_vfd_version(nvg_vfd,struct nvg_rm_version *);
 int nvg_vfd_init_queries(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn);
 int nvg_vfd_card(nvg_vfd,struct nvg_rm_card *);
+typedef int (*nvg_device_open_fn)(void *,uintptr_t *);
+typedef int (*nvg_index_fn)(void *,uintptr_t,uint32_t *);
+int nvg_vfd_init_devices(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn,nvg_device_open_fn,nvg_index_fn);
+int nvg_vfd_index(nvg_vfd,uint32_t *);
 #endif

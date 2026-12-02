@@ -84,3 +84,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c guest_entry.c test_rm_card.c -o ../build/test_rm_card
 ../build/test_rm_card
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c guest_entry.c test_rm_device.c -o ../build/test_rm_device
+../build/test_rm_device

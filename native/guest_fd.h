@@ -34,4 +34,6 @@ int nvg_guest_install_stdio_fd(int,int);
 int nvg_guest_version(int,struct nvg_rm_version *);
 int nvg_guest_ioctl_abi(int,unsigned long,...);
 int nvg_guest_card(int,struct nvg_rm_card *,size_t);
+/* Host-only diagnostic, not an ELF import. */
+int nvg_guest_nvrm_index(int,uint32_t *);
 #endif

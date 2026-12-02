@@ -55,6 +55,8 @@ def main():
         s=Stats();require(stat(C.byref(s))==0,'stats failed');return s
     fds=set();started=False;first=C.c_uint64();second=C.c_uint64()
     error=None
+    ctl_index=C.c_uint32();dev_index=C.c_uint32();alias_index=C.c_uint32()
+    index=lib.nvg_guest_nvrm_index;index.argtypes=[C.c_int,C.POINTER(C.c_uint32)];index.restype=C.c_int
     try:
         require(lib.nvg_guest_empty()==1,'guest descriptors not empty')
         require(op(b'/dev/nvidiactl',2)==-1 and errno()==19,'backend unexpectedly active')
@@ -62,7 +64,7 @@ def main():
         started=True
         require(start()==16,'duplicate start not refused')
         require(snapshot().opened==0,'start opened hardware implicitly')
-        require(op(b'/dev/nvidia0',2)==-1 and errno()==19,'device fd not refused')
+        require(op(b'/dev/nvidia1',2)==-1 and errno()==19,'unsupported device fd not refused')
         require(op(b'/dev/nvidiactl',0)==-1 and errno()==22,'read-only control not refused')
         fd=op(b'/dev/nvidiactl',2)
         require(fd>=3,'resolved open refused: '+str(errno()));fds.add(fd)
@@ -84,6 +86,19 @@ def main():
         require(all(bytes(c)==bytes(Card()) for c in cards[1:]),'unexpected extra card records')
         byte=C.c_char()
         require(read(alias,C.byref(byte),1)==-1 and errno()==95,'control read not refused')
+        require(index(alias,C.byref(ctl_index))==0,'control index failed')
+        dev=op(b'/dev/nvidia0',2)
+        require(dev>=3,'device open refused: '+str(errno()));fds.add(dev)
+        require(index(dev,C.byref(dev_index))==0,'device index failed')
+        require(ctl_index.value!=dev_index.value,'physical clients share index')
+        require(ioctl(dev,0xc04846d2,C.byref(version))==-1 and errno()==25,'device version accepted')
+        require(ioctl(dev,0xc00446c9,None)==-1 and errno()==25,'unimplemented register accepted')
+        da=dup(dev);require(da>=0 and da!=dev,'device dup failed');fds.add(da)
+        require(close(dev)==0,'device original close failed');fds.remove(dev)
+        require(index(da,C.byref(alias_index))==0 and alias_index.value==dev_index.value,'device alias identity changed')
+        require(snapshot().closed==0,'device alias lost physical client')
+        require(close(da)==0,'device final close failed');fds.remove(da)
+        require(snapshot().closed==1,'device physical close count mismatch')
         require(close(alias)==0,'final close failed');fds.remove(alias)
         require(lib.nvg_guest_empty()==1,'guest fd leak')
     except Exception as e:error=str(e)
@@ -94,7 +109,7 @@ def main():
             rc=stop()
             if rc:error=error or 'backend stop failed: '+str(rc)
     s=snapshot()
-    if not error and (s.opened,s.closed,s.caps_ok,s.open_failed,s.close_failed,s.caps_failed)!=(1,1,2,0,0,0):
+    if not error and (s.opened,s.closed,s.caps_ok,s.open_failed,s.close_failed,s.caps_failed)!=(2,2,2,0,0,0):
         error='unexpected physical counters'
     print('NVRM_RUNTIME_PROBE %s caps=0x%x opened=%d closed=%d caps_ok=%d last_io=0x%x gpu_execution=false' %
           ('REFUSED' if error else 'PASS',first.value,s.opened,s.closed,s.caps_ok,s.last_io_status))
@@ -105,6 +120,8 @@ def main():
           ('REFUSED' if error else 'PASS',card.pci.domain,card.pci.bus,card.pci.slot,
            card.pci.function,card.pci.vendor_id,card.pci.device_id,card.gpu_id,
            card.minor_number,card.reg_size,card.fb_size))
+    print('NVRM_RM_DEVICE_PROBE %s ctl_index=%d device_index=%d alias_index=%d register_fd=unsupported gpu_execution=false' %
+          ('REFUSED' if error else 'PASS',ctl_index.value,dev_index.value,alias_index.value))
     if error:print(error,file=sys.stderr)
     return 2 if error else 0
 if __name__=='__main__':raise SystemExit(main())

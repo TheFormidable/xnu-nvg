@@ -1,0 +1,7 @@
+# Stage 34: physical device client lifecycle
+
+Stage 33 physical: 667/79 guest, 624/122 legacy; 26 native and 34 Python passes, six skips. PCI 0000:01:00.0 vendor 10de device 2d83 GPU ID 100 minor 0, register aperture 64 MiB, FB BAR 8 GiB, RM 620.70.06.
+
+Add exact /dev/nvidia0 with Linux O_RDWR and existing optional flags. Integrated backend opens IOKit type 1, distinct from type 0 control, and queries actual client index through selector 2. Separate guest descriptor roles; aliases retain same physical client, dup2 closes replaced client, ordinary native operations refused. Control-only version/card/caps rejected on device. Other /dev/nvidiaN paths remain refused. Existing mock backends do not enable device opening without explicit callback. No selector 3 binding: internal index is a diagnostic only, not a guest fd or a register-fd operation. NV_ESC_REGISTER_FD remains explicitly unsupported because Fable's escape handler does not demonstrate equivalent registration semantics. Do not fabricate success. Physical probe holds two clients simultaneously, compares distinct kernel indices, checks alias identity and exactly two opens/closes. Existing standalone probe remains control-only. No additional relocations expected; no RM allocations, memory mappings, GPU execution or Fable edits.
+
+Source: https://github.com/TheFormidable/nvidia-macos-driver/blob/7ae653dbff8efc919f5f09c115683eba42e2ce5b/kexts/NVRM/NVRM.cpp#L3603-L3619 and #L4036-L4042, #L4146-L4175.

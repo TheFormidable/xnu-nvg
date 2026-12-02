@@ -1,5 +1,5 @@
 /* Integrated, explicitly activated capability and version-query backend.
- * No IOKit operations at library load. No device type 1 or arbitrary RM escapes. */
+ * No IOKit operations at library load. Control and device clients; no arbitrary RM escapes. */
 #include "nvrm_backend.h"
 #include "vfd.h"
 #include <pthread.h>
@@ -22,8 +22,7 @@ static void record(unsigned operation,int ok,uint32_t status){
     if(!ok)stats.last_io_status=status;
     pthread_mutex_unlock(&diagnostic);
 }
-static int open_control(void *ctx,uintptr_t *out){
-    (void)ctx;
+static int open_type(unsigned type,uintptr_t *out){
     if(geteuid()==0){record(0,0,0);return 13;}
     CFMutableDictionaryRef match=IOServiceMatching("NVRM");
     if(!match){record(0,0,0);return 12;}
@@ -38,12 +37,24 @@ static int open_control(void *ctx,uintptr_t *out){
         record(0,0,0);return 19;
     }
     io_connect_t conn=IO_OBJECT_NULL;
-    kr=IOServiceOpen(svc,mach_task_self(),0,&conn);
+    kr=IOServiceOpen(svc,mach_task_self(),type,&conn);
     IOObjectRelease(svc);
     if(kr!=KERN_SUCCESS||conn==IO_OBJECT_NULL){
         record(0,0,(uint32_t)kr);return 13;
     }
     *out=(uintptr_t)conn;record(0,1,0);return 0;
+}
+static int open_control(void *ctx,uintptr_t *out){(void)ctx;return open_type(0,out);}
+static int open_device(void *ctx,uintptr_t *out){(void)ctx;return open_type(1,out);}
+static int query_index(void *ctx,uintptr_t cookie,uint32_t *out){
+    (void)ctx;
+    uint64_t value=0;uint32_t count=1;
+    kern_return_t kr=IOConnectCallScalarMethod((io_connect_t)cookie,2,NULL,0,&value,&count);
+    if(kr!=KERN_SUCCESS||count!=1||value>INT32_MAX){
+        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
+        pthread_mutex_unlock(&diagnostic);return 5;
+    }
+    *out=(uint32_t)value;return 0;
 }
 static int query_caps(void *ctx,uintptr_t cookie,uint64_t *out){
     (void)ctx;
@@ -96,7 +107,7 @@ int nvg_nvrm_start(void){
     if(!active){
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
-        rc=nvg_vfd_init_queries(&ops,NULL,query_version,query_card);
+        rc=nvg_vfd_init_devices(&ops,NULL,query_version,query_card,open_device,query_index);
         if(!rc){
             pthread_mutex_lock(&diagnostic);memset(&stats,0,sizeof(stats));
             pthread_mutex_unlock(&diagnostic);active=1;

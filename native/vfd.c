@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
-struct object {uintptr_t cookie;unsigned refs;};
+struct object {uintptr_t cookie;unsigned refs;int device;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -12,6 +12,8 @@ static struct nvg_vfd_ops ops;
 static void *context;
 static nvg_version_query_fn version_query;
 static nvg_card_query_fn card_query;
+static nvg_device_open_fn device_open;
+static nvg_index_fn index_query;
 static int ready;
 static uint64_t next=1;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
@@ -22,12 +24,15 @@ static int issue(int i,unsigned j,nvg_vfd *out){
     handles[i]=(struct handle){next++,j};objects[j].refs++;
     *out=handles[i].token;return 0;
 }
-int nvg_vfd_init_queries(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card){
-    if(!o||!o->open_control||!o->caps||!o->close)return 22;
+int nvg_vfd_init_devices(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index){
+    if(!o||!o->open_control||!o->caps||!o->close||(device&&!index))return 22;
     pthread_mutex_lock(&lock);
     int rc=ready?16:0;
-    if(!rc){ops=*o;context=ctx;version_query=query;card_query=card;ready=1;}
+    if(!rc){ops=*o;context=ctx;version_query=query;card_query=card;device_open=device;index_query=index;ready=1;}
     pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_init_queries(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card){
+    return nvg_vfd_init_devices(o,ctx,query,card,NULL,NULL);
 }
 int nvg_vfd_init_version(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query){
     return nvg_vfd_init_queries(o,ctx,query,NULL);
@@ -40,8 +45,8 @@ int nvg_vfd_version(nvg_vfd fd,struct nvg_rm_version *out){
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
-        rc=95;
-        if(version_query){
+        rc=objects[handles[i].object].device?25:95;
+        if(rc==95&&version_query){
             struct nvg_rm_version response={.cmd=NVG_VERSION_QUERY};
             rc=version_query(context,objects[handles[i].object].cookie,&response);
             if(!rc){
@@ -58,8 +63,8 @@ int nvg_vfd_card(nvg_vfd fd,struct nvg_rm_card *out){
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
-        rc=95;
-        if(card_query){
+        rc=objects[handles[i].object].device?25:95;
+        if(rc==95&&card_query){
             struct nvg_rm_card card={0};
             rc=card_query(context,objects[handles[i].object].cookie,&card);
             if(!rc){
@@ -79,17 +84,18 @@ int nvg_vfd_open(const char *path,int flags,nvg_vfd *out){
     if(!path||!out)return 22;
     /* Only control and Linux O_RDWR, optional O_CLOEXEC / O_LARGEFILE.
      * Tokens are process-local and never inherited. */
-    if(strcmp(path,"/dev/nvidiactl"))return 19;
+    int device=!strcmp(path,"/dev/nvidia0");
+    if(!device&&strcmp(path,"/dev/nvidiactl"))return 19;
     if((flags&3)!=2||(flags&~(3|0x80000|0x8000)))return 22;
     pthread_mutex_lock(&lock);
     int rc=0,i=slot(),j;
     for(j=0;j<MAX&&objects[j].refs;j++){}
-    if(!ready)rc=19;
+    if(!ready||(device&&!device_open))rc=19;
     else if(i<0||j==MAX||!next)rc=24;
     else{
-        uintptr_t cookie=0;rc=ops.open_control(context,&cookie);
+        uintptr_t cookie=0;rc=device?device_open(context,&cookie):ops.open_control(context,&cookie);
         if(!rc){
-            objects[j].cookie=cookie;
+            objects[j].cookie=cookie;objects[j].device=device;
             rc=issue(i,(unsigned)j,out);
             if(rc){ops.close(context,cookie);objects[j].cookie=0;}
         }
@@ -109,10 +115,25 @@ int nvg_vfd_caps(nvg_vfd fd,uint64_t *out){
     if(!out)return 22;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
-    if(ready&&i>=0){
+    if(ready&&i>=0&&objects[handles[i].object].device)rc=25;
+    else if(ready&&i>=0){
         uint64_t caps=0;
         rc=ops.caps(context,objects[handles[i].object].cookie,&caps);
         if(!rc)*out=caps;
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_index(nvg_vfd fd,uint32_t *out){
+    if(!out)return 14;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        rc=95;
+        if(index_query){
+            uint32_t index=0;
+            rc=index_query(context,objects[handles[i].object].cookie,&index);
+            if(!rc){if(index>INT32_MAX)rc=5;else *out=index;}
+        }
     }
     pthread_mutex_unlock(&lock);return rc;
 }
@@ -131,6 +152,6 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }

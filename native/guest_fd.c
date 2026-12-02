@@ -16,7 +16,7 @@
 #include <errno.h>
 #include <string.h>
 int *nvg_errno_location(void);
-enum { FREE=0, HOST=1, CONTROL=2, LIMIT=1024 };
+enum { FREE=0, HOST=1, CONTROL=2, DEVICE=3, LIMIT=1024 };
 struct entry {int kind,host,cloexec;nvg_vfd token;int claimed;};
 static struct entry table[LIMIT];
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
@@ -33,6 +33,7 @@ static int map_error(int e){
         case EPIPE:return 32;case ENOTSUP:return 95;default:return 5;
     }
 }
+static int virtual_kind(int kind){return kind==CONTROL||kind==DEVICE;}
 static int live(int fd){return fd>=0&&fd<LIMIT&&table[fd].kind!=FREE;}
 static int slot(int minimum){
     for(int i=minimum;i<LIMIT;i++)if(table[i].kind==FREE)return i;
@@ -66,7 +67,7 @@ int nvg_guest_open_control(const char *path,int flags){
     int i=slot(3),rc=0;nvg_vfd token=0;
     if(i<0)rc=24;
     else if(!(rc=nvg_vfd_open(path,flags,&token)))
-        table[i]=(struct entry){CONTROL,-1,!!(flags&0x80000),token,0};
+        table[i]=(struct entry){!strcmp(path,"/dev/nvidia0")?DEVICE:CONTROL,-1,!!(flags&0x80000),token,0};
     pthread_mutex_unlock(&lock);
     return rc?fail(rc):i;
 }
@@ -78,7 +79,7 @@ int nvg_guest_dup(int fd,int minimum,int cloexec){
     else if((i=slot(minimum))<0)rc=24;
     else{
         struct entry e=table[fd];e.cloexec=cloexec;e.claimed=0;
-        if(e.kind==CONTROL)rc=nvg_vfd_dup(e.token,&e.token);
+        if(virtual_kind(e.kind))rc=nvg_vfd_dup(e.token,&e.token);
         else{e.host=duplicate_native(e.host);if(e.host<0)rc=*nvg_errno_location();}
         if(!rc)table[i]=e;
     }
@@ -99,7 +100,7 @@ int nvg_guest_close(int fd){
     if(!live(fd)){pthread_mutex_unlock(&lock);return fail(9);}
     if(table[fd].claimed){pthread_mutex_unlock(&lock);return fail(16);}
     struct entry e=table[fd];int rc=0;
-    if(e.kind==CONTROL)rc=nvg_vfd_close(e.token);
+    if(virtual_kind(e.kind))rc=nvg_vfd_close(e.token);
     else close_native(e.host);
     if(!rc)table[fd]=(struct entry){0};
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
@@ -157,7 +158,7 @@ static int translate_open(int flags,int *native){
 int nvg_guest_openat(int dir,const char *path,int flags,unsigned mode){
     if(!path)return fail(14);
     if(!*path)return fail(2);
-    if(!strcmp(path,"/dev/nvidiactl"))return nvg_guest_open_control(path,flags);
+    if(!strcmp(path,"/dev/nvidiactl")||!strcmp(path,"/dev/nvidia0"))return nvg_guest_open_control(path,flags);
     if(!strncmp(path,"/dev/",5)||!strcmp(path,"/dev"))return fail(19);
     int nf;if(translate_open(flags,&nf))return -1;
     if((flags&0x200)&&(flags&3)==0)return fail(22);
@@ -207,14 +208,14 @@ int nvg_guest_dup2(int fd,int dest){
     else if(fd!=dest){
         struct entry e=table[fd];e.cloexec=0;e.claimed=0;
         /* Prepare alias before changing destination. */
-        if(e.kind==CONTROL)rc=nvg_vfd_dup(e.token,&e.token);
+        if(virtual_kind(e.kind))rc=nvg_vfd_dup(e.token,&e.token);
         else{e.host=duplicate_native(e.host);if(e.host<0)rc=*nvg_errno_location();}
         if(!rc){
             struct entry old=table[dest];
-            if(old.kind==CONTROL)rc=nvg_vfd_close(old.token);
+            if(virtual_kind(old.kind))rc=nvg_vfd_close(old.token);
             else if(old.kind==HOST)close_native(old.host);
             if(!rc)table[dest]=e;
-            else if(e.kind==CONTROL)(void)nvg_vfd_close(e.token);
+            else if(virtual_kind(e.kind))(void)nvg_vfd_close(e.token);
             else close_native(e.host);
         }
     }
@@ -264,7 +265,7 @@ int nvg_guest_fcntl(int fd,int cmd,int arg){
     }
     pthread_mutex_lock(&lock);
     if(!live(fd)){pthread_mutex_unlock(&lock);return fail(9);}
-    if(table[fd].kind==CONTROL){
+    if(virtual_kind(table[fd].kind)){
         pthread_mutex_unlock(&lock);
         if(cmd==3)return 2|0x8000;
         return fail(95);
@@ -373,4 +374,12 @@ int nvg_guest_card(int fd,struct nvg_rm_card *arg,size_t n){
     }
     pthread_mutex_unlock(&lock);
     return rc?fail(rc):0;
+}
+
+int nvg_guest_nvrm_index(int fd,uint32_t *out){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(!virtual_kind(table[fd].kind))rc=25;
+    else rc=nvg_vfd_index(table[fd].token,out);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
