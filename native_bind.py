@@ -81,6 +81,8 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None):
                     if fn is not None:address=ctypes.cast(fn,ctypes.c_void_p).value
                 if address is None and abi is not None and item['type'] in (1,6,7) and not ndx and bind in (1,2) and typ in (0,2):
                     address,backend=abi.resolve(name,provider,version,host,binding=bind)
+                if address is None and abi is not None and item['type']==6 and not ndx and typ==1 and add==0:
+                    address,backend=abi.resolve_data(name,provider,version,size,binding=bind)
                 if address:
                     value=address+(add if item['type']==1 else 0)
                     require(0<=value<=MASK,"host relocation overflow")

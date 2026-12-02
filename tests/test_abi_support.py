@@ -51,3 +51,17 @@ class ABI_Test(unittest.TestCase):
             self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
             self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
         self.assertIsNone(a.resolve('__xmknod','libc.so.6','GLIBC_2.2.5',h)[0])
+
+    def test_stdio_versions_and_data(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        a=ABI(p);h=ctypes.CDLL(None)
+        for name in ('stdin','stdout','stderr'):
+            addr,backend=a.resolve_data(name,'libc.so.6','GLIBC_2.2.5',8)
+            self.assertTrue(addr and ctypes.c_void_p.from_address(addr).value)
+            self.assertEqual(backend,'linux_abi:stdio_pointer_slot')
+            self.assertIsNone(a.resolve_data(name,'libc.so.6','GLIBC_9.9',8)[0])
+            self.assertIsNone(a.resolve_data(name,'libc.so.6','GLIBC_2.2.5',16)[0])
+            self.assertIsNone(a.resolve(name,'libc.so.6','GLIBC_2.2.5',h)[0])
+        self.assertTrue(a.resolve('__isoc99_sscanf','libc.so.6','GLIBC_2.7',h)[0])
+        self.assertIsNone(a.resolve('__isoc99_sscanf','libc.so.6','GLIBC_2.2.5',h)[0])

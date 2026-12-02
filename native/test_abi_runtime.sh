@@ -24,3 +24,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c fs_bridge.c test_fs_bridge.c -o ../build/test_fs_bridge
 ../build/test_fs_bridge
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c stdio_bridge.c test_stdio_bridge.c -o ../build/test_stdio_bridge
+../build/test_stdio_bridge
