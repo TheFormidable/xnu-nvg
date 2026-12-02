@@ -99,6 +99,7 @@ int nvg_worker_lockf(int fd,int cmd,int64_t length){
 #if defined(F_OFD_SETLK) && defined(F_OFD_GETLK)
     int saved=errno,rc=0;uint64_t generation=0;int64_t start=0;
     for(int first=1;;first=0){
+        int conflict=0;
         pthread_mutex_lock(&lock);
         if(!live(fd)||( !first&&generation!=generations[fd]))rc=9;
         else if(table[fd].kind!=HOST)rc=95;
@@ -143,13 +144,14 @@ int nvg_worker_lockf(int fd,int cmd,int64_t length){
                     if(cmd==0&&!r){/* No guest-owned lock to release. */}
                     else if(fcntl(r?r->fd:host,cmd==3?F_OFD_GETLK:F_OFD_SETLK,&fl)<0){
                         int e=errno;rc=e==EDEADLK?35:map_error(e);
+                        conflict=(e==EAGAIN||e==EACCES);
                     }else if(cmd==3&&fl.l_type!=F_UNLCK)rc=13;
                 }
                 if(rc&&created){close_native(r->fd);memset(r,0,sizeof(*r));}
             }
         }
         pthread_mutex_unlock(&lock);
-        if(cmd!=1||(rc!=11&&rc!=13))break;
+        if(cmd!=1||!conflict)break;
         struct timespec pause={0,10000000};
         if(nanosleep(&pause,NULL)<0){rc=map_error(errno);break;}
         rc=0;
