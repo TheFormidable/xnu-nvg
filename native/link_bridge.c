@@ -12,7 +12,7 @@
 #define MODULES 128
 #define SYMBOLS 16384
 #define NAME 256
-struct module {char name[NAME],soname[NAME];unsigned refs;uintptr_t base;size_t span;struct nvg_phdr *phdr;unsigned phnum;struct nvg_link_map map;};
+struct module {char name[NAME],soname[NAME],path[4096];unsigned refs;uintptr_t base;size_t span;struct nvg_phdr *phdr;unsigned phnum;struct nvg_link_map map;};
 struct symbol {unsigned id;char name[NAME],version[NAME];uintptr_t address;size_t size;uintptr_t elf_record;};
 static struct module modules[MODULES+1];
 static struct symbol symbols[SYMBOLS];
@@ -42,6 +42,21 @@ int nvg_link_enable_worker_scope(void){
     pthread_mutex_lock(&lock);
     int rc=frozen?16:0;
     if(!rc)worker_scope=1;
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Host-only one-time path publication after namespace verification.
+ * The caller supplies the same canonical path whose ELF hash was verified.
+ * Does not change module lookup names, load files or add providers. */
+int nvg_link_worker_path(unsigned id,const char *path){
+    if(!id||id>MODULES||!path||path[0]!='/'||strlen(path)>=4096)return 22;
+    pthread_mutex_lock(&lock);
+    struct module *m=&modules[id];int rc=22;
+    if(worker_scope&&frozen&&m->map.dynamic&&!m->path[0]){
+        const char *leaf=strrchr(path,'/');
+        if(leaf&&!strcmp(leaf+1,m->name)){
+            strcpy(m->path,path);m->map.name=m->path;rc=0;
+        }
+    }
     pthread_mutex_unlock(&lock);return rc;
 }
 static int valid(const char *s){return s&&*s&&strlen(s)<NAME;}
@@ -134,7 +149,7 @@ static int address_info(const void *ptr,struct nvg_dl_info *out,void **extra,int
     if(frozen)for(unsigned i=1;i<=MODULES;i++){
         struct module *m=&modules[i];const struct nvg_phdr *p=segment(m,addr);
         if(!p)continue;
-        result.fname=m->name;
+        result.fname=m->path[0]?m->path:m->name;
         uint64_t first=UINT64_MAX;
         for(unsigned j=0;j<m->phnum;j++)
             if(m->phdr[j].type==1&&m->phdr[j].memsz&&m->phdr[j].vaddr<first)first=m->phdr[j].vaddr;
@@ -158,12 +173,17 @@ static int address_info(const void *ptr,struct nvg_dl_info *out,void **extra,int
 }
 /* Diagnostics only: a virtual provider function has a real callable
  * address, but no ELF image or private glibc loader metadata. */
-static void trace_address(const void *ptr,int flag,int found){
+static void trace_address(const void *ptr,int flag,int found,const void *caller){
     unsigned n=atomic_load(&trace_budget);
     while(n&&!atomic_compare_exchange_weak(&trace_budget,&n,n-1)){}
     if(!n)return;
-    char provider[NAME]="",name[NAME]="";
+    char provider[NAME]="",name[NAME]="",owner[NAME]="",source[NAME]="";
+    uintptr_t offset=0,caller_offset=0;
     pthread_mutex_lock(&lock);
+    if(frozen)for(unsigned i=1;i<=MODULES;i++){
+        if(segment(&modules[i],(uintptr_t)ptr)){memcpy(owner,modules[i].name,NAME);offset=(uintptr_t)ptr-modules[i].base;}
+        if(segment(&modules[i],(uintptr_t)caller)){memcpy(source,modules[i].name,NAME);caller_offset=(uintptr_t)caller-modules[i].base;}
+    }
     if(frozen)for(unsigned i=0;i<count;i++){
         const struct symbol *s=&symbols[i];
         if(s->address==(uintptr_t)ptr&&!s->version[0]){
@@ -173,16 +193,16 @@ static void trace_address(const void *ptr,int flag,int found){
     }
     pthread_mutex_unlock(&lock);
     int saved=errno;
-    fprintf(stderr,"NVG_LINK_ADDRESS ptr=%p flag=%d ok=%d known_provider=%s known_symbol=%s\n",
-            ptr,flag,found,provider,name);
+    fprintf(stderr,"NVG_LINK_ADDRESS ptr=%p flag=%d ok=%d known_provider=%s known_symbol=%s owner=%s offset=0x%llx caller_module=%s caller_offset=0x%llx\n",
+            ptr,flag,found,provider,name,owner,(unsigned long long)offset,source,(unsigned long long)caller_offset);
     fflush(stderr);errno=saved;
 }
 int nvg_dladdr(const void *ptr,struct nvg_dl_info *out){
-    int rc=address_info(ptr,out,NULL,0);trace_address(ptr,0,rc);return rc;
+    int rc=address_info(ptr,out,NULL,0);trace_address(ptr,0,rc,__builtin_return_address(0));return rc;
 }
 int nvg_dladdr1(const void *ptr,struct nvg_dl_info *out,void **extra,int flag){
     if(flag!=1&&flag!=2)return 0;
-    int rc=address_info(ptr,out,extra,flag);trace_address(ptr,flag,rc);return rc;
+    int rc=address_info(ptr,out,extra,flag);trace_address(ptr,flag,rc,__builtin_return_address(0));return rc;
 }
 int nvg_dl_iterate_phdr(int (*callback)(struct nvg_phdr_info *,size_t,void *),void *arg){
     if(!callback)return -1;

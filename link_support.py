@@ -174,3 +174,12 @@ def verify_registry(abi,images,on_ready=None):
         return dict(mode="closed_namespace_preflight",modules=checks,vendor_calls=0,program_headers_verified=True,address_lookup_verified=True,dladdr1_metadata_verified=True,versioned_vendor_exports_supported=False)
     finally:
         reset()
+
+def set_worker_paths(abi,images):
+    """Expose verified actual local ELF paths only in the explicit experiment."""
+    import os
+    fn=abi.lib.nvg_link_worker_path
+    fn.argtypes=[C.c_uint,C.c_char_p];fn.restype=C.c_int
+    for m in images:
+        path=os.fsencode(m.path.resolve(strict=True))
+        require(fn(m.module_id,path)==0,'worker module path refused: '+m.path.name)

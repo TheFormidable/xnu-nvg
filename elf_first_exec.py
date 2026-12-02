@@ -44,6 +44,7 @@ def run_child(args):
     require(os.getuid()!=0 and os.geteuid()!=0,'refuse privileged worker')
     require(mmap.PAGESIZE==PAGE,'unsupported host page size')
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+    require(args.metadata=='baseline' or args.full_diagnostic,'metadata experiments require full diagnostic')
     root=Path(args.driver_dir).resolve(strict=True)
     inv=combine_inventories(json.loads(Path(args.inventory).read_text()),[json.loads(Path(x).read_text()) for x in args.extra_inventory])
     images=[];rows={}
@@ -75,6 +76,13 @@ def run_child(args):
             install_guards(abi,mapped,bindings,emit)
         else:
             require(all(not r['pending'] for r in bindings),'unresolved closure imports: '+str([(r['path'],len(r['pending'])) for r in bindings]))
+        if args.metadata in ('dynamic','both'):
+            from loader_metadata import normalize
+            normalize(mapped,emit)
+        if args.metadata in ('path','both'):
+            from link_support import set_worker_paths
+            set_worker_paths(abi,mapped)
+            emit('loader_paths',modules=[m.path.name for m in mapped])
         jobs=[]
         for m in mapped:
             # First run supports DT_INIT only. Refuse unknown init-array ABI.
@@ -163,6 +171,7 @@ def main():
     p.add_argument('--mode',choices=MODES)
     p.add_argument('--icd-version',type=int,choices=(1,2,3,4,5,6,7),default=5)
     p.add_argument('--full-diagnostic',action='store_true',help='preload four reviewed modules; fail-stop unresolved function imports, no ABI completeness claim')
+    p.add_argument('--metadata',choices=('baseline','dynamic','path','both'),default='baseline')
     p.add_argument('--child',action='store_true')
     a=p.parse_args()
     if a.extra_inventory is None:a.extra_inventory=['eglcore-report.json']
@@ -173,11 +182,12 @@ def main():
         except (ValueError,OSError,KeyError,TypeError) as exc:
             emit('refused',reason=str(exc));return 2
     require(sys.platform=='darwin' and os.getuid()!=0 and os.geteuid()!=0,'non-root macOS only')
-    if a.full_diagnostic and a.output=='elf-first-exec.json':a.output='elf-full-diagnostic.json'
+    if a.full_diagnostic and a.output=='elf-first-exec.json':
+        a.output='elf-full-diagnostic'+('' if a.metadata=='baseline' else '-'+a.metadata)+'.json'
     report=[]
     for mode in ([a.mode] if a.mode else (MODES[2:] if a.full_diagnostic else MODES)):
         cmd=[sys.executable,str(Path(__file__).resolve()),'--child','--mode',mode,'--driver-dir',a.driver_dir,'--inventory',a.inventory,'--tls-runtime',a.tls_runtime,'--abi-runtime',a.abi_runtime,'--icd-version',str(a.icd_version)]
-        if a.full_diagnostic:cmd+=['--full-diagnostic']
+        if a.full_diagnostic:cmd+=['--full-diagnostic','--metadata',a.metadata]
         for extra in a.extra_inventory:cmd+=['--extra-inventory',extra]
         try:
             proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=90,env=dict(os.environ,LC_ALL='C',LANG='C'))
@@ -216,7 +226,7 @@ def main():
         label='ELF_FULL_DIAGNOSTIC' if a.full_diagnostic else 'ELF_FIRST_EXEC'
         status='RETURNED' if a.full_diagnostic and success else 'PASS' if success else 'PENDING_CALL' if rc==86 and hits else 'NOT_PASS'
         print('%s %s mode=%s returncode=%s'%(label,status,mode,rc),flush=True)
-        report.append(dict(mode=mode,returncode=rc,passed=success,diagnostic_only=a.full_diagnostic,pending_calls=hits,events=events,faults=faults,output=output))
+        report.append(dict(mode=mode,metadata=a.metadata,returncode=rc,passed=success,diagnostic_only=a.full_diagnostic,pending_calls=hits,events=events,faults=faults,output=output))
         Path(a.output).write_text(json.dumps(dict(stage=label,diagnostic_only=a.full_diagnostic,runs=report),indent=2)+'\n')
     return 0 if all(x['passed'] for x in report) else 2
 if __name__=='__main__':raise SystemExit(main())

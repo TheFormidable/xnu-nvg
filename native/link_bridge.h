@@ -6,6 +6,7 @@ int nvg_link_register(unsigned,const char*,const char*);
 int nvg_link_export(unsigned,const char*,const char*,uintptr_t);
 int nvg_link_freeze(void);
 int nvg_link_enable_worker_scope(void);
+int nvg_link_worker_path(unsigned,const char *);
 void nvg_link_reset(void);
 void *nvg_dlopen(const char*,int);
 void *nvg_dlsym(void*,const char*);
