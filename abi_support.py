@@ -2,7 +2,7 @@
 import ctypes as C
 from pathlib import Path
 BASE='GLIBC_2.2.5'
-WEAK_REVIEWED=set('pthread_once pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split())
+WEAK_REVIEWED=set('pthread_once pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock __pthread_key_create'.split())
 WRAPPED={
     ('libdl.so.2','GLIBC_2.3.3','dladdr'):'nvg_dladdr',
     ('libc.so.6',BASE,'dl_iterate_phdr'):'nvg_dl_iterate_phdr',
@@ -39,6 +39,7 @@ WRAPPED={
     ('libpthread.so.0','GLIBC_2.4','pthread_mutexattr_setprotocol'):'nvg_pthread_mutexattr_setprotocol',
     **{('libc.so.6',BASE,n):'nvg_'+n for n in
        'malloc calloc realloc free malloc_usable_size posix_memalign gettimeofday'.split()},
+    ('libpthread.so.0',BASE,'__pthread_key_create'):'nvg_pthread_key_create',
     ('libc.so.6',BASE,'__errno_location'):'nvg_errno_location',
     ('libpthread.so.0',BASE,'__errno_location'):'nvg_errno_location',
     ('librt.so.1',BASE,'clock_gettime'):'nvg_clock_gettime',

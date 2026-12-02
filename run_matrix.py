@@ -7,6 +7,7 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('--repeat',type=int,default=1,choices=range(1,6))
     ap.add_argument('--no-hardware',action='store_true')
+    ap.add_argument('--focus',choices=['channel-control'],help='run ABI gate and only the integrated channel-control physical probe')
     args=ap.parse_args()
     if hasattr(os,'geteuid') and os.geteuid()==0 and not args.no_hardware:
         ap.error('hardware tests must not run as root')
@@ -47,10 +48,11 @@ def main():
                 ('gpfifo',[sys.executable,'nvrm_gpfifo_probe.py']),
                 ('channel-control',[sys.executable,'nvrm_channel_control_probe.py']),
             ):
+                if args.focus and name!=args.focus:continue
                 if not run(name+'-'+str(i+1),cmd,120):
                     good=False;break
             if not good:break
-    expected=['abi']+[name+'-'+str(i+1) for i in range(args.repeat) for name in ('runtime','register','root','hierarchy','capability','memory','mapping','dma','channel-prep','gpfifo','channel-control')]
+    expected=['abi']+[name+'-'+str(i+1) for i in range(args.repeat) for name in ('runtime','register','root','hierarchy','capability','memory','mapping','dma','channel-prep','gpfifo','channel-control') if not args.focus or name==args.focus]
     done={x['test'] for x in results}
     for name in expected:
         if name not in done:results.append(dict(test=name,state='skipped',reason='hardware disabled' if args.no_hardware else 'earlier gate failed'))
@@ -59,7 +61,7 @@ def main():
         if results[0]['exit_code']==0 and src.is_file(): (out/name).write_bytes(src.read_bytes())
     revision=subprocess.run(['git','rev-parse','HEAD'],cwd=ROOT,capture_output=True,text=True).stdout.strip()
     report=dict(commit=revision,platform=platform.platform(),hardware_requested=not args.no_hardware,
-                hardware_executed=any(x['test'].startswith('runtime-') and x['state']!='skipped' for x in results),
+                hardware_executed=any(x['test']!='abi' and x['state']!='skipped' for x in results),focus=args.focus,
                 gpu_execution=False,passed=good,results=results)
     (out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     print('\nMATRIX '+('PASS' if good else 'REFUSED')+' report='+str(out/'report.json'),flush=True)

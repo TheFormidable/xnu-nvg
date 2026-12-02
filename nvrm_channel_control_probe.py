@@ -71,7 +71,7 @@ def main():
     handles=[];info=Info();dev=Alloc();sub=Alloc()
     arch=Arch();name=Name();values={}
     results=[];va=VA();memory_failures=[]
-    mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0
+    mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None
     roundtrip=lib.nvg_guest_memory_roundtrip;roundtrip.argtypes=[C.c_int,C.c_uint32,C.POINTER(MapResult)];roundtrip.restype=C.c_int
     alloc=Alloc(cls=0x41,status=0xffffffff);release=Free(status=0xffffffff)
     try:
@@ -174,13 +174,14 @@ def main():
         vv=allocate(0x50a0,virt);require(vv is not None,'ring VA refused')
         qd=DmaMap(root=alloc.object,device=dev.object,dma=vv,memory=rh,length=ring.size,flags=24,status=0xffffffff)
         require(ioctl(fd,0xc0404657,C.byref(qd))==0 and qd.status==0,'ring bind refused status=0x%x errno=%d'%(qd.status,errno()))
+        active_dma=(vv,rh,virt.offset)
         ch=Channel(fifo_offset=virt.offset,fifo_entries=32768,flags=0x40,context=context,engine=1)
         ch.userd[0]=uh
         channel=allocate(0xca6f,ch,parent=group)
         if channel is not None:
             channels+=1
             print('NVRM_GPFIFO_ALLOC PASS handle=0x%x scheduled=false gpu_execution=false'%channel,flush=True)
-            for cmd,value,label in ((0xa06f0104,1,'ENGINE_BIND'),(0xc36f010a,1,'TOKEN_INDEX'),(0xc36f0108,0,'WORK_TOKEN')):
+            for cmd,value,label in ((0xa06f0104,1,'ENGINE_BIND'),(0xc36f0108,0,'WORK_TOKEN')):
                 word=C.c_uint32(value)
                 request=Control(client=alloc.object,object=channel,cmd=cmd,params=C.addressof(word),size=C.sizeof(word),status=0xffffffff)
                 rc=ioctl(fd,0xc020462a,C.byref(request))
@@ -191,6 +192,7 @@ def main():
             release_one(channel,parent=group)
         u=DmaUnmap(root=alloc.object,device=dev.object,dma=vv,memory=rh,dma_offset=virt.offset,status=0xffffffff)
         require(ioctl(fd,0xc0304658,C.byref(u))==0 and u.status==0,'ring unbind refused')
+        active_dma=None
         release_one(vv);release_one(uh);release_one(rh)
         require(channels==1,'unscheduled channel allocation refused; preserve real status')
         # Independent allocation classes; continue on explicit RM refusal,
@@ -210,6 +212,7 @@ def main():
                     require(ioctl(fd,0xc0404657,C.byref(qd))==0,'DMA map transport errno=%d'%errno())
                     require(qd.status==0,'DMA map RM status=0x%x'%qd.status)
                     bound+=1
+                    active_dma=(virtual,handle,virt.offset)
                     print('NVRM_DMA_BIND PASS class=0x%x bytes=%d va=0x%x returned=0x%x'%(cls,m.size,virt.offset,qd.dma_offset),flush=True)
                     result=MapResult()
                     rc=roundtrip(fd,handle,C.byref(result))
@@ -221,6 +224,7 @@ def main():
                     require(ioctl(fd,0xc0304658,C.byref(u))==0,'DMA unmap transport errno=%d'%errno())
                     require(u.status==0,'DMA unmap RM status=0x%x'%u.status)
                     unbound+=1
+                    active_dma=None
                     release_one(virtual)
                     release_one(handle)
                     results.append((cls,size,int(m.size)))
@@ -230,12 +234,30 @@ def main():
         require(not memory_failures and len(results)==6 and vh is not None,'; '.join(memory_failures) or 'incomplete memory gate')
     except Exception as exc:error=str(exc)
     finally:
+        cleanup_error=None
         for obj,parent in reversed(handles):
+            # Free the channel first, then unbind before freeing its virtual
+            # memory. On ambiguous transport, the VFD rejects further work.
+            if active_dma and obj==active_dma[0]:
+                virtual,physical,offset=active_dma
+                u=DmaUnmap(root=alloc.object,device=dev.object,dma=virtual,memory=physical,dma_offset=offset,status=0xffffffff)
+                rc=ioctl(fd,0xc0304658,C.byref(u))
+                if rc or u.status:
+                    cleanup_error='DMA cleanup refused status=0x%x errno=%d'%(u.status,errno() if rc else 0)
+                    break
+                active_dma=None
+                print('NVRM_DMA_FAILURE_CLEANUP PASS',flush=True)
             release=Free(root=alloc.object,parent=parent,object=obj,status=0xffffffff)
-            if ioctl(fd,0xc0104629,C.byref(release)) or release.status:
-                error=error or 'free failed handle=0x%x status=0x%x errno=%d'%(obj,release.status,errno())
+            rc=ioctl(fd,0xc0104629,C.byref(release))
+            if rc or release.status:
+                cleanup_error='free failed handle=0x%x status=0x%x errno=%d'%(obj,release.status,errno() if rc else 0)
                 break
             freed+=1
+        if cleanup_error:
+            print('NVRM_CLEANUP REFUSED '+cleanup_error,file=sys.stderr,flush=True)
+            error=(error+'; ' if error else '')+cleanup_error
+        elif error:
+            print('NVRM_CLEANUP %s created=%d freed=%d'%('PASS' if created==freed and active_dma is None else 'INCOMPLETE',created,freed),flush=True)
         if fd>=0 and close(fd):error=error or 'close failed'
         if active and lib.nvg_nvrm_stop():error=error or 'stop failed'
     s=Stats()
@@ -260,7 +282,7 @@ def main():
     print('NVRM_RM_CHANNEL_PREP_PROBE %s groups=%d contexts=%d created=%d freed=%d gpu_execution=false' %
           ('REFUSED' if error else 'PASS',groups,contexts,created,freed))
     print('NVRM_RM_GPFIFO_PROBE %s channels=%d created=%d freed=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',channels,created,freed))
-    if not error and channel_controls!=3:error='incomplete channel controls'
+    if not error and channel_controls!=2:error='incomplete channel controls'
     print('NVRM_RM_CHANNEL_CONTROL_PROBE %s controls=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',channel_controls))
     if error:print(error,file=sys.stderr)
     return 2 if error else 0

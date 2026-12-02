@@ -6,8 +6,18 @@ import tempfile
 import unittest
 import sys
 import platform
-from native_bind import native_bind,group
+from native_bind import native_bind,group,weak_null_allowed
 class NativeBindTest(unittest.TestCase):
+    def test_weak_null_policy(self):
+        for name in ('_ITM_deregisterTMCloneTable','_ITM_registerTMCloneTable','__gmon_start__'):
+            self.assertTrue(weak_null_allowed(name,2,0,0,None,None,6,0))
+            self.assertFalse(weak_null_allowed(name,1,0,0,None,None,6,0))
+            self.assertFalse(weak_null_allowed(name,2,0,1,None,None,6,0))
+            self.assertFalse(weak_null_allowed(name,2,0,0,'libc.so.6','GLIBC_2.2.5',6,0))
+            self.assertFalse(weak_null_allowed(name,2,0,0,None,None,7,0))
+            self.assertFalse(weak_null_allowed(name,2,0,0,None,None,6,1))
+        self.assertFalse(weak_null_allowed('__morestack',2,0,0,None,None,6,0))
+        self.assertFalse(weak_null_allowed('ZSTD_trace_compress_begin',2,0,0,None,None,6,0))
     def test_categories(self):
         self.assertEqual(group('ioctl',1),'device_fd_memory')
         self.assertEqual(group('pthread_mutex_init',1),'pthread_layout_and_sync')

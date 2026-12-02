@@ -14,6 +14,13 @@ from elf_plan import Image,require,unpack,MASK,combine_inventories
 # Only the exact observed Linux version/provider is admitted.
 DIRECT=set("memcpy memmove memset memcmp memchr strlen strcmp strncmp strcpy strncpy strcat strchr strrchr strstr".split())
 WEAK=set("_ITM_deregisterTMCloneTable _ITM_registerTMCloneTable __gmon_start__ __cxa_finalize".split())
+# Optional instrumentation symbols only. Never null a required import or
+# an arbitrary weak import. This is the reviewed closed RW inventory scope.
+WEAK_NULL=set("_ITM_deregisterTMCloneTable _ITM_registerTMCloneTable __gmon_start__".split())
+def weak_null_allowed(name,binding,symbol_type,defined,provider,version,relocation,addend):
+    return (name in WEAK_NULL and binding==2 and symbol_type in (0,2)
+            and not defined and provider is None and version is None
+            and relocation==6 and addend==0)
 def versions(m):
     """GNU Verneed / Vernaux: identify the provider and version, not just its index."""
     n=m.tag(0x6fffffff,0); ptr=m.tag(0x6ffffffe,0)
@@ -83,7 +90,7 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest
             # Capture symbol type and addend before the relocation pass.
             metadata={dst:(m.symbol(si),add) for dst,typ,si,add in m.relocations() if typ in (1,6,7,16,17)}
             plan=m.plan(images)
-            bound=[];remaining=[]
+            bound=[];remaining=[];weak_null=[]
             for item in plan['pending']:
                 dst=int(item['target'],16);sym,add=metadata[dst]
                 name,bind,typ,vis,ndx,val,size,idx=sym
@@ -97,6 +104,10 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest
                     address,backend=abi.resolve(name,provider,version,host,binding=bind)
                 if address is None and abi is not None and item['type']==6 and not ndx and typ==1 and add==0:
                     address,backend=abi.resolve_data(name,provider,version,size,binding=bind)
+                if address is None and weak_null_allowed(name,bind,typ,ndx,provider,version,item['type'],add):
+                    struct.pack_into('<Q',m.image,dst,0)
+                    weak_null.append(dict(symbol=name,target=item['target'],backend='elf_undefined_weak_zero'))
+                    continue
                 if address:
                     value=address+(add if item['type']==1 else 0)
                     require(0<=value<=MASK,"host relocation overflow")
@@ -109,13 +120,15 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest
             for b in bound:
                 dst=int(b['target'],16)
                 require(buf[dst:dst+8]==m.image[dst:dst+8],"native mapping readback mismatch")
+            for b in weak_null:
+                require(struct.unpack_from('<Q',buf,int(b['target'],16))[0]==0,'weak null readback mismatch')
             for t in plan['tls_relocations']:
                 require(struct.unpack_from('<Q',buf,int(t['target'],16))[0]==t['value'],"TLS relocation readback mismatch")
             for dst,typ,si,add in m.relocations():
                 if typ==8:
                     require(struct.unpack_from('<Q',buf,dst)[0]==m.base+add,"native relative relocation mismatch")
             rows.append(dict(path=m.path.name,sha256=m.sha256,mapped_bytes=m.span,internal_relocations=plan['applied_simulated'],
-                             host_bound=bound,pending=remaining,constructors=plan['constructors'],protection="RW_NO_EXEC",
+                             host_bound=bound,weak_null=weak_null,pending=remaining,constructors=plan['constructors'],protection="RW_NO_EXEC",
                              tls=plan['tls'],tls_relocations=plan['tls_relocations'],
                              dynamic_library_name_hints=plan['dynamic_library_name_hints']))
         tls_report=None
@@ -148,7 +161,7 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest
         pending=[p for row in rows for p in row['pending']]
         return dict(stage="NATIVE_RW_BINDINGS_ONLY",driver_execution=False,gpu_execution=False,constructors_executed=False,
                     images=rows,descriptor_profile='guest' if guest_fd else 'legacy_native',guest_stdio_preflight=stdio_ready,tls_runtime=tls_report,link_registry=link_report,abi_runtime=bool(abi),total_internal=sum(r['internal_relocations'] for r in rows),
-                    total_host_bound=sum(len(r['host_bound']) for r in rows),total_pending=len(pending),
+                    total_host_bound=sum(len(r['host_bound']) for r in rows),total_weak_null=sum(len(r['weak_null']) for r in rows),total_pending=len(pending),
                     pending_categories=dict(Counter(x['category'] for x in pending)),
                     note="Actual process mappings and host pointers, readback verified. Mappings released before report; no vendor code executable. Host bindings are not yet runtime-tested in vendor code.")
     finally:
@@ -167,6 +180,7 @@ def main():
     a.output.write_text(json.dumps(result,indent=2)+'\n')
     if result['stage']=="REFUSED":print("REFUSED:",result['error']);return 2
     print("NATIVE_RW_BINDINGS_ONLY: internal=%d host=%d pending=%d" %(result['total_internal'],result['total_host_bound'],result['total_pending']))
+    print('ELF_REVIEWED_WEAK_NULL count=%d'%result['total_weak_null'])
     if a.guest_fd:
         # Exact outstanding relocation inventory, not a claim these are all required at runtime.
         from collections import Counter

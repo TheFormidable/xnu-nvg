@@ -29,6 +29,8 @@ class ABI_Test(unittest.TestCase):
         for name in ('pthread_once','pthread_rwlock_rdlock','pthread_rwlock_wrlock','pthread_rwlock_unlock'):
             self.assertTrue(a.resolve(name,'libpthread.so.0','GLIBC_2.2.5',h,binding=2)[0])
         self.assertTrue(a.resolve('pthread_create','libpthread.so.0','GLIBC_2.2.5',h)[0])
+        self.assertEqual(a.resolve('__pthread_key_create','libpthread.so.0','GLIBC_2.2.5',h,binding=2)[0],a.resolve('pthread_key_create','libpthread.so.0','GLIBC_2.2.5',h)[0])
+        self.assertIsNone(a.resolve('__pthread_key_create','libc.so.6','GLIBC_2.2.5',h,binding=2)[0])
         for name in ('pthread_create','pthread_sigmask','__cxa_finalize'):
             self.assertIsNone(a.resolve(name,'libpthread.so.0','GLIBC_2.2.5',h,binding=2)[0])
         self.assertIsNone(a.resolve('pthread_once','libpthread.so.0','GLIBC_9.9',h,binding=2)[0])

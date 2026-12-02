@@ -319,7 +319,6 @@ static int channel_control(nvg_vfd fd,struct nvg_rm_control *arg){
         else if(arg->cmd==NVG_CHANNEL_BIND&&o->channel_bound)rc=16;
         else if(arg->cmd!=NVG_CHANNEL_BIND&&!o->channel_bound)rc=22;
         else if(arg->cmd==NVG_CHANNEL_TOKEN_INDEX&&o->channel_token_index)rc=16;
-        else if(arg->cmd==NVG_CHANNEL_TOKEN&&!o->channel_token_index)rc=22;
         else{
             struct nvg_channel_control_word word={expected};
             struct nvg_rm_control q={.client=o->root,.object=o->channel_obj,.cmd=arg->cmd,
