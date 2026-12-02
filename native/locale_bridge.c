@@ -15,6 +15,8 @@
 #include <iconv.h>
 #include <pthread.h>
 #include <errno.h>
+#include <time.h>
+#include "calendar_abi.h"
 #ifdef __APPLE__
 #include <xlocale.h>
 #endif
@@ -203,4 +205,70 @@ int nvg_iconv_close(void *p){
     int old=errno,rc=iconv_close(c->cd),e=errno;errno=old;
     if(!rc)c->token=0;
     pthread_mutex_unlock(&lock);return rc?fail(err(e)):0;
+}
+
+/* Calendar conversion shares the same immutable C locale as numeric _l.
+ * TZ is the real host timezone. The caller must serialize TZ mutations. */
+_Static_assert(sizeof(time_t)==8,"LP64 time_t required");
+struct nvg_tm *nvg_localtime_r(const int64_t *seconds,struct nvg_tm *out){
+    if(!seconds||!out){fail(14);return NULL;}
+    time_t t=(time_t)*seconds;
+    struct tm n={0};
+    int saved=errno;errno=0;
+    struct tm *v=localtime_r(&t,&n);int e=errno;errno=saved;
+    if(!v){fail(e==EOVERFLOW?75:e?err(e):75);return NULL;}
+    struct nvg_tm g={n.tm_sec,n.tm_min,n.tm_hour,n.tm_mday,n.tm_mon,n.tm_year,
+        n.tm_wday,n.tm_yday,n.tm_isdst,0,n.tm_gmtoff,n.tm_zone};
+    memcpy(out,&g,sizeof(g));return out;
+}
+static _Thread_local struct nvg_tm local_result;
+struct nvg_tm *nvg_localtime(const int64_t *seconds){
+    return nvg_localtime_r(seconds,&local_result);
+}
+static int calendar_native(const struct nvg_tm *g,struct tm *n){
+    if(!g)return fail(14);
+    memset(n,0,sizeof(*n));
+    n->tm_sec=g->sec;n->tm_min=g->min;n->tm_hour=g->hour;
+    n->tm_mday=g->mday;n->tm_mon=g->mon;n->tm_year=g->year;
+    n->tm_wday=g->wday;n->tm_yday=g->yday;n->tm_isdst=g->isdst;
+    n->tm_gmtoff=(long)g->gmtoff;n->tm_zone=(char*)g->zone;
+    return 0;
+}
+/* Restrict to reviewed portable C-locale specifiers; GNU extensions and
+ * modifiers (including %s, %:z, %-d) require dedicated semantic tests. */
+static int format_ok(const char *f){
+    if(!f)return fail(14);
+    while(*f){
+        if(*f++!='%')continue;
+        if(!*f||!strchr("aAbBcCdDeFgGhHIjmMnprRStTuUVwWxXyYzZ%",*f))return fail(95);
+        f++;
+    }
+    return 0;
+}
+static size_t format_time(char *out,size_t n,const char *f,const struct nvg_tm *g){
+    if(n&&!out){fail(14);return 0;}
+    if(!n)return 0;
+    struct tm v;
+    if(format_ok(f)||calendar_native(g,&v))return 0;
+    locale_t l=native_c();if(!l)return 0;
+    int saved=errno;size_t rc=strftime_l(out,n,f,&v,l);errno=saved;return rc;
+}
+size_t nvg_strftime(char *out,size_t n,const char *f,const struct nvg_tm *g){
+    return format_time(out,n,f,g);
+}
+size_t nvg___strftime_l(char *out,size_t n,const char *f,const struct nvg_tm *g,void *l){
+    return check(l)?format_time(out,n,f,g):0;
+}
+size_t nvg___wcsftime_l(wchar_t *out,size_t n,const wchar_t *f,const struct nvg_tm *g,void *l){
+    if(!check(l))return 0;
+    if(!f||(n&&!out)){fail(14);return 0;}
+    if(!n)return 0;
+    struct tm v;if(calendar_native(g,&v))return 0;
+    for(const wchar_t *p=f;*p;p++){
+        if(*p!=L'%')continue;
+        ++p;
+        if(!*p||!wcschr(L"aAbBcCdDeFgGhHIjmMnprRStTuUVwWxXyYzZ%",*p)){fail(95);return 0;}
+    }
+    locale_t c=native_c();if(!c)return 0;
+    int saved=errno;size_t rc=wcsftime_l(out,n,f,&v,c);errno=saved;return rc;
 }

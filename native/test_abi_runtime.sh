@@ -69,3 +69,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c locale_bridge.c test_locale_bridge.c "${iconv_lib[@]}" -o ../build/test_locale_bridge
 ../build/test_locale_bridge
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c locale_bridge.c test_calendar_abi.c "${iconv_lib[@]}" -o ../build/test_calendar_abi
+../build/test_calendar_abi

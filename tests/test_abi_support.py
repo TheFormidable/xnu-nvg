@@ -41,7 +41,9 @@ class ABI_Test(unittest.TestCase):
             self.assertTrue(a.resolve(n,lib,'GLIBC_2.2.5',h)[0])
             self.assertIsNone(a.resolve(n,lib,'GLIBC_9.9',h)[0])
         self.assertIsNone(a.resolve('sqrt','libc.so.6','GLIBC_2.2.5',h)[0])
-        self.assertIsNone(a.resolve('__strtod_l','libc.so.6','GLIBC_2.2.5',h)[0])
+        self.assertTrue(a.resolve('__strtod_l','libc.so.6','GLIBC_2.2.5',h)[0])
+        self.assertIsNone(a.resolve('__strtod_l','libc.so.6','GLIBC_9.9',h)[0])
+        self.assertIsNone(a.resolve('__strtod_l','libm.so.6','GLIBC_2.2.5',h)[0])
 
     def test_fs_versions(self):
         p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
@@ -259,5 +261,18 @@ class ABI_Test(unittest.TestCase):
                 self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
                 self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
             for n in ('__uselocale','strtold_l'):
+                self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.3',h)[0])
+                self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
+
+    def test_calendar_versions(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        h=ctypes.CDLL(None)
+        for guest in (False,True):
+            a=ABI(p,guest_fd=guest)
+            for n in ('localtime','localtime_r','strftime'):
+                self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
+                self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
+            for n in ('__strftime_l','__wcsftime_l'):
                 self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.3',h)[0])
                 self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
