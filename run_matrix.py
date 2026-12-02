@@ -56,7 +56,7 @@ def main():
     done={x['test'] for x in results}
     for name in expected:
         if name not in done:results.append(dict(test=name,state='skipped',reason='hardware disabled' if args.no_hardware else 'earlier gate failed'))
-    for name in ('full-bind-abi.json','full-bind-guest.json'):
+    for name in ('full-bind-abi.json','full-bind-guest.json','full-bind-worker-rw.json'):
         src=ROOT/name
         if results[0]['exit_code']==0 and src.is_file(): (out/name).write_bytes(src.read_bytes())
     revision=subprocess.run(['git','rev-parse','HEAD'],cwd=ROOT,capture_output=True,text=True).stdout.strip()

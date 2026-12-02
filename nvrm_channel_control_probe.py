@@ -71,7 +71,8 @@ def main():
     handles=[];info=Info();dev=Alloc();sub=Alloc()
     arch=Arch();name=Name();values={}
     results=[];va=VA();memory_failures=[]
-    mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None
+    zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None
+    zero=lib.nvg_guest_memory_zero;zero.argtypes=[C.c_int,C.c_uint32,C.POINTER(MapResult)];zero.restype=C.c_int
     roundtrip=lib.nvg_guest_memory_roundtrip;roundtrip.argtypes=[C.c_int,C.c_uint32,C.POINTER(MapResult)];roundtrip.restype=C.c_int
     alloc=Alloc(cls=0x41,status=0xffffffff);release=Free(status=0xffffffff)
     try:
@@ -170,6 +171,14 @@ def main():
         rh=allocate(0x3e,ring);require(rh is not None,'ring refused')
         userd=Memory(owner=alloc.object,flags=0x10000,attr=0x18800000,size=0x80000)
         uh=allocate(0x40,userd);require(uh is not None,'USERD refused')
+        # Zero only freshly allocated private memory, before RM creates
+        # the channel and initializes its own USERD fields.
+        for handle,size,label in ((rh,ring.size,'RING'),(uh,userd.size,'USERD')):
+            result=MapResult()
+            rc=zero(fd,handle,C.byref(result))
+            print('NVRM_CHANNEL_%s_ZERO %s bytes=%d verified=%d phase=%d status=0x%x errno=%d'%(label,'PASS' if not rc else 'REFUSED',result.bytes,result.verified,result.phase,result.status,errno() if rc else 0),flush=True)
+            require(not rc and result.verified==size*2,label+' zero initialization failed')
+            zero_verified+=result.verified
         virt=Memory(owner=alloc.object,flags=0x80000,size=ring.size,vaspace=vh)
         vv=allocate(0x50a0,virt);require(vv is not None,'ring VA refused')
         qd=DmaMap(root=alloc.object,device=dev.object,dma=vv,memory=rh,length=ring.size,flags=24,status=0xffffffff)
@@ -262,7 +271,7 @@ def main():
         if active and lib.nvg_nvrm_stop():error=error or 'stop failed'
     s=Stats()
     require(stat(C.byref(s))==0,'stats failed')
-    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(13,13,0,1):
+    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(17,17,0,1):
         error='physical counters'
     if not error and (created,freed)!=(26,26):error='incomplete hierarchy'
     print('NVRM_RM_HIERARCHY_PROBE %s root=0x%x device=0x%x subdevice=0x%x device_instance=%d subdevice_instance=%d created=%d freed=%d opened=%d closed=%d last_io=0x%x gpu_execution=false' %
@@ -282,6 +291,8 @@ def main():
     print('NVRM_RM_CHANNEL_PREP_PROBE %s groups=%d contexts=%d created=%d freed=%d gpu_execution=false' %
           ('REFUSED' if error else 'PASS',groups,contexts,created,freed))
     print('NVRM_RM_GPFIFO_PROBE %s channels=%d created=%d freed=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',channels,created,freed))
+    if not error and zero_verified!=0x180000:error='incomplete zero verification'
+    print('NVRM_CHANNEL_ZERO_PROBE %s bytes_verified=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',zero_verified))
     if not error and channel_controls!=2:error='incomplete channel controls'
     print('NVRM_RM_CHANNEL_CONTROL_PROBE %s controls=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',channel_controls))
     if error:print(error,file=sys.stderr)

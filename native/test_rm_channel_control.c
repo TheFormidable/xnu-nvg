@@ -109,7 +109,10 @@ static int roundtrip(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t m
     (void)ctx;assert(c==17&&root==101&&sub==103&&bytes==4096);
     assert(memory==(local?106:105));*out=(struct nvg_map_result){8,0,bytes,bytes*2};return 0;
 }
-static unsigned binds,unbinds;
+static unsigned binds,unbinds,zeroes;
+static int zero_roundtrip(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,int local,uint64_t bytes,struct nvg_map_result *out){
+    zeroes++;return roundtrip(ctx,c,root,sub,memory,local,bytes,out);
+}
 static int bind(void *ctx,uintptr_t c,struct nvg_dma_map *q){
     (void)ctx;assert(c==17&&q->root==101&&q->device==102&&q->dma==107&&q->length==4096&&!q->dma_offset);
     assert(q->flags==(q->memory==105?24u:8u));binds++;q->dma_offset=NVG_VA_BASE+4096;q->status=0;return 0;
@@ -121,6 +124,8 @@ static int unbind(void *ctx,uintptr_t c,struct nvg_dma_unmap *q){
 int main(void){
     struct nvg_vfd_ops ops={op,caps,cl};
     assert(!nvg_vfd_init_dma(&ops,NULL,NULL,card,NULL,NULL,NULL,alloc,release,info,roundtrip,bind,unbind));
+    assert(!nvg_vfd_enable_zero_probe(zero_roundtrip));
+    assert(nvg_vfd_enable_zero_probe(zero_roundtrip)==16);
     int fd=nvg_guest_open("/dev/nvidiactl",2,0),*e=nvg_errno_location();assert(fd>=3);
     struct nvg_rm_alloc root={.cls=0x41};
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&root)&&root.object==101);
@@ -173,6 +178,9 @@ int main(void){
     assert(nvg_guest_memory_roundtrip(fd,104,&result)==-1&&*e==22);
     assert(!nvg_guest_memory_roundtrip(fd,105,&result)&&result.verified==8192);
     assert(!nvg_guest_memory_roundtrip(fd,106,&result)&&result.phase==8&&result.bytes==4096);
+    assert(nvg_guest_memory_zero(fd,104,&result)==-1&&*e==22&&!zeroes);
+    assert(!nvg_guest_memory_zero(fd,105,&result)&&result.verified==8192);
+    assert(!nvg_guest_memory_zero(fd,106,&result)&&result.verified==8192&&zeroes==2);
     assert(nvg_guest_memory_roundtrip(-1,106,&result)==-1&&*e==9);
     puts("RM_MAPPING_OWNERSHIP_FIXTURE PASS: exact owned allocation, bounded size and callback results");
     struct nvg_rm_free f={.root=101,.object=103,.parent=102};
@@ -229,6 +237,9 @@ int main(void){
     ch.userd[0]=106;ch.fifo_entries=1024;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)==-1&&*e==95);
     ch.fifo_entries=512;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)&&cha.object==110);
     cha.object=0;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)==-1&&*e==16);
+    assert(nvg_guest_memory_zero(fd,105,&result)==-1&&*e==16&&zeroes==2);
+    assert(nvg_guest_memory_zero(fd,106,&result)==-1&&*e==16&&zeroes==2);
+    puts("RM_CHANNEL_ZERO_FIXTURE PASS: owned memory only, no writes after channel creation");
     f.object=109;f.parent=108;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
     f.object=106;f.parent=102;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
     struct nvg_dma_unmap chu={.root=101,.device=102,.dma=107,.memory=105,.dma_offset=m.offset};

@@ -18,7 +18,7 @@ static nvg_register_fn register_query;
 static nvg_root_alloc_fn root_alloc;
 static nvg_root_free_fn root_free;
 static nvg_gpu_info_fn gpu_info;
-static nvg_roundtrip_fn roundtrip;
+static nvg_roundtrip_fn roundtrip,zero_memory;
 static nvg_dma_map_fn dma_map;
 static nvg_dma_unmap_fn dma_unmap;
 static int ready;
@@ -633,14 +633,23 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
 }
 /* Host-only experiment. No address escapes this callback, and only
  * the exact live allocation owned by this control connection is eligible. */
-int nvg_vfd_roundtrip(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){
+/* Register only before opening any descriptors. Host probe only. */
+int nvg_vfd_enable_zero_probe(nvg_roundtrip_fn fn){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!roundtrip||!dma_map||!fn)?22:0;
+    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    if(!rc&&zero_memory)rc=16;
+    if(!rc)zero_memory=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+static int memory_probe(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out,int zero){
     if(!out)return 14;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
         if(o->device)rc=25;
-        else if(!roundtrip)rc=95;
+        else if(!(zero?zero_memory:roundtrip))rc=95;
         else if(o->root_uncertain||o->channel_obj)rc=16;
         else if(!o->subdevice_obj||!memory||(memory!=o->sys_obj&&memory!=o->local_obj))rc=22;
         else{
@@ -649,7 +658,7 @@ int nvg_vfd_roundtrip(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){
             if(!size||size>NVG_MEM_MAX||(size&4095))rc=22;
             else{
                 struct nvg_map_result result={0};
-                rc=roundtrip(context,o->cookie,o->root,o->subdevice_obj,memory,local,size,&result);
+                rc=(zero?zero_memory:roundtrip)(context,o->cookie,o->root,o->subdevice_obj,memory,local,size,&result);
                 if(!rc&&(result.phase!=8||result.status||result.bytes!=size||result.verified!=size*2))rc=5;
                 *out=result;
                 if(rc)o->root_uncertain=1;
@@ -658,6 +667,8 @@ int nvg_vfd_roundtrip(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+int nvg_vfd_roundtrip(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){return memory_probe(fd,memory,out,0);}
+int nvg_vfd_zero_memory(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){return memory_probe(fd,memory,out,1);}
 /* One full owned linear allocation bound at offset zero. No caller-selected
  * address, page-kind override, sparse ranges, foreign memory, or submission. */
 int nvg_vfd_dma_map(nvg_vfd fd,struct nvg_dma_map *arg){
@@ -742,6 +753,6 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;roundtrip=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;roundtrip=NULL;zero_memory=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }

@@ -53,13 +53,14 @@ def group(name,binding):
     if name.startswith("posix_spawn") or name=="waitpid":return "process_abi"
     if name in DIRECT:return "direct_symbol_unavailable"
     return "libc_review"
-def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest_fd=False):
+def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest_fd=False,worker_rw=False):
     require(platform.machine().lower() in ("x86_64","amd64"),"requires x86-64 process")
     require(inventory['elf']['stage']=='STATIC_ONLY',"invalid inventory")
     host=host or ctypes.CDLL(None)
     from abi_support import ABI
     require(not guest_fd or abi_runtime is not None,'guest fd profile needs ABI runtime')
-    abi=ABI(abi_runtime,guest_fd=guest_fd) if abi_runtime is not None else None
+    require(not worker_rw or (guest_fd and abi_runtime is not None),'worker RW profile requires guest fd and runtime')
+    abi=ABI(abi_runtime,guest_fd=guest_fd,isolated_worker=worker_rw) if abi_runtime is not None else None
     mappings=[];images=[];rows=[];total=0
     stdio_ready=False;stdio_files=[]
     try:
@@ -160,7 +161,7 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest
         link_report=verify_registry(abi,images) if abi is not None else None
         pending=[p for row in rows for p in row['pending']]
         return dict(stage="NATIVE_RW_BINDINGS_ONLY",driver_execution=False,gpu_execution=False,constructors_executed=False,
-                    images=rows,descriptor_profile='guest' if guest_fd else 'legacy_native',guest_stdio_preflight=stdio_ready,tls_runtime=tls_report,link_registry=link_report,abi_runtime=bool(abi),total_internal=sum(r['internal_relocations'] for r in rows),
+                    images=rows,descriptor_profile='guest_worker_rw' if worker_rw else 'guest' if guest_fd else 'legacy_native',guest_stdio_preflight=stdio_ready,tls_runtime=tls_report,link_registry=link_report,abi_runtime=bool(abi),total_internal=sum(r['internal_relocations'] for r in rows),
                     total_host_bound=sum(len(r['host_bound']) for r in rows),total_weak_null=sum(len(r['weak_null']) for r in rows),total_pending=len(pending),
                     pending_categories=dict(Counter(x['category'] for x in pending)),
                     note="Actual process mappings and host pointers, readback verified. Mappings released before report; no vendor code executable. Host bindings are not yet runtime-tested in vendor code.")
@@ -174,19 +175,20 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest
             for b in mappings:b.close()
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--driver-dir',type=Path,required=True);p.add_argument('--inventory',type=Path,required=True);p.add_argument('--tls-runtime',type=Path);p.add_argument('--abi-runtime',type=Path);p.add_argument('--extra-inventory',type=Path,action='append',default=[]);p.add_argument('--output',type=Path,default=Path('native-bind.json'));p.add_argument('--guest-fd',action='store_true',help='experimental unified guest descriptor profile, RW only');a=p.parse_args()
-    try: result=native_bind(a.driver_dir.resolve(strict=True),combine_inventories(json.loads(a.inventory.read_text()),[json.loads(x.read_text()) for x in a.extra_inventory]),tls_runtime=a.tls_runtime,abi_runtime=a.abi_runtime,guest_fd=a.guest_fd)
+    p.add_argument('--driver-dir',type=Path,required=True);p.add_argument('--inventory',type=Path,required=True);p.add_argument('--tls-runtime',type=Path);p.add_argument('--abi-runtime',type=Path);p.add_argument('--extra-inventory',type=Path,action='append',default=[]);p.add_argument('--output',type=Path,default=Path('native-bind.json'));p.add_argument('--guest-fd',action='store_true',help='experimental unified guest descriptor profile, RW only');p.add_argument('--worker-rw',action='store_true',help='disposable CLI process; map RW only, include reviewed worker termination addresses');a=p.parse_args()
+    try: result=native_bind(a.driver_dir.resolve(strict=True),combine_inventories(json.loads(a.inventory.read_text()),[json.loads(x.read_text()) for x in a.extra_inventory]),tls_runtime=a.tls_runtime,abi_runtime=a.abi_runtime,guest_fd=a.guest_fd,worker_rw=a.worker_rw)
     except (ValueError,OSError,KeyError,TypeError,struct.error) as e:result=dict(stage="REFUSED",error=str(e),driver_execution=False,gpu_execution=False)
     a.output.write_text(json.dumps(result,indent=2)+'\n')
     if result['stage']=="REFUSED":print("REFUSED:",result['error']);return 2
     print("NATIVE_RW_BINDINGS_ONLY: internal=%d host=%d pending=%d" %(result['total_internal'],result['total_host_bound'],result['total_pending']))
     print('ELF_REVIEWED_WEAK_NULL count=%d'%result['total_weak_null'])
+    if a.worker_rw:print('WORKER_RW_BINDINGS_ONLY pending=%d (no execution)'%result['total_pending'])
     if a.guest_fd:
         # Exact outstanding relocation inventory, not a claim these are all required at runtime.
         from collections import Counter
-        groups=Counter((row['path'],str(item.get('symbol','')),str(item.get('provider','')),str(item.get('version','')),str(item.get('category','')),str(item.get('type',''))) for row in result['images'] for item in row['pending'])
+        groups=Counter((row['path'],str(item.get('symbol','')),str(item.get('provider','')),str(item.get('version','')),str(item.get('category','')),str(item.get('type','')),str(item.get('binding','')),str(item.get('symbol_type',''))) for row in result['images'] for item in row['pending'])
         print('GUEST_ABI_PENDING_INVENTORY count=%d unique=%d'%(result['total_pending'],len(groups)))
-        for (module,symbol,provider,version,category,kind),count in sorted(groups.items()):
-            print('ABI_PENDING module=%s symbol=%s provider=%s version=%s category=%s relocation=%s count=%d'%(module,symbol,provider,version,category,kind,count))
+        for (module,symbol,provider,version,category,kind,binding,symbol_type),count in sorted(groups.items()):
+            print('ABI_PENDING module=%s symbol=%s provider=%s version=%s category=%s relocation=%s binding=%s symbol_type=%s count=%d'%(module,symbol,provider,version,category,kind,binding,symbol_type,count))
     return 0
 if __name__=='__main__':raise SystemExit(main())
