@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Experimental disposable ELF worker, no RM backend. Fixed entrypoints only.
 The default binder stays RW-only. Do not run as root or in a host application."""
-import argparse,ctypes as C,json,mmap,os,platform,resource,subprocess,sys
+import argparse,ctypes as C,json,mmap,os,platform,resource,subprocess,sys,struct,re
 from pathlib import Path
 from elf_plan import Image,require,combine_inventories,PAGE
 from elf_exec_preflight import HOST,page_permissions
@@ -9,7 +9,7 @@ from native_bind import native_bind
 VERSION='620.70.06'
 GLSI='libnvidia-glsi.so.'+VERSION
 EGL='libEGL_nvidia.so.'+VERSION
-MODES=('glsi-init','egl-init','egl-negotiate')
+MODES=('glsi-init','egl-init','egl-negotiate','egl-gipa','egl-enumerate-version')
 def closure(images,target):
     by={m.path.name:m for m in images}
     order=[];active=set();done=set()
@@ -68,11 +68,23 @@ def run_child(args):
             require(not m.tag(27,0),'init arrays require later review')
             init=m.tag(12,0)
             if init:m.check(init,1,1);jobs.append((m,m.base+init))
-        negotiation=None
+        negotiation=None;gipa=None
         if args.mode=='egl-negotiate':
-            m=mapped[-1];entries=m.exports.get('vk_icdNegotiateLoaderICDInterfaceVersion',[])
-            require(len(entries)==1 and entries[0][1]==1,'ICD negotiation export absent')
-            v=entries[0][0];m.check(v,1,1);negotiation=m.base+v
+            symbol='vk_icdNegotiateLoaderICDInterfaceVersion'
+        elif args.mode in ('egl-gipa','egl-enumerate-version'):
+            symbol='vk_icdGetInstanceProcAddr'
+        else:symbol=None
+        if symbol:
+            m=mapped[-1];entries=m.exports.get(symbol,[])
+            require(len(entries)==1 and entries[0][1]==1,'ICD export absent: '+symbol)
+            v=entries[0][0];m.check(v,1,1)
+            emit('entrypoint',module=m.path.name,symbol=symbol,offset=hex(v),bytes=m.image[v:v+48].hex())
+            if args.mode=='egl-negotiate':negotiation=m.base+v
+            else:gipa=m.base+v
+        install=abi.lib.nvg_worker_fault_install
+        install.argtypes=[];install.restype=C.c_int
+        require(install()==0,'native fault handler install refused')
+        trace=abi.lib.nvg_link_trace_enable;trace.argtypes=[];trace.restype=None;trace()
         # Prepare all protections before changing any mapping.
         plans=[(m,protections(m)) for m in mapped]
         protect=C.CDLL(None,use_errno=True).mprotect
@@ -80,7 +92,7 @@ def run_child(args):
         for m,regions in plans:
             for start,size,prot in regions:
                 require(protect(m.base+start,size,prot)==0,'mprotect '+m.path.name+': '+str(C.get_errno()))
-            emit('protected',module=m.path.name,regions=len(regions),wx=False)
+            emit('protected',module=m.path.name,regions=len(regions),wx=False,base=hex(m.base),span=hex(m.span))
         # glibc shared-object DT_INIT is invoked with argc/argv/envp.
         # Fixed minimal argv/envp: no inherited sensitive environment strings.
         argv=(C.c_char_p*2)(b'xnu-nvg-first-exec',None)
@@ -94,17 +106,35 @@ def run_child(args):
             emit('init_return',module=m.path.name)
         version=None
         if negotiation is not None:
-            v=C.c_uint32(5)
+            v=C.c_uint32(args.icd_version)
             emit('negotiate_enter',requested=v.value)
             rc=C.CFUNCTYPE(C.c_int32,C.POINTER(C.c_uint32))(negotiation)(C.byref(v))
             emit('negotiate_return',vk_result=rc,version=v.value)
-            if rc!=0 or not 1<=v.value<=5:
+            if rc!=0 or not 1<=v.value<=args.icd_version:
                 emit('result',status='NEGOTIATION_REFUSED',constructors_returned=completed,driver_execution=bool(completed),gpu_execution=False)
                 os._exit(2)
             version=v.value
+        api_version=None
+        if gipa is not None:
+            call=C.CFUNCTYPE(C.c_void_p,C.c_void_p,C.c_char_p)(gipa)
+            name=b'vkEnumerateInstanceVersion' if args.mode=='egl-enumerate-version' else b'vkCreateInstance'
+            emit('gipa_enter',name=name.decode())
+            address=call(None,name)
+            owner=next((m for m in mapped if address and m.contains(address-m.base,1,1)),None)
+            emit('gipa_return',name=name.decode(),address=hex(address or 0),module=owner.path.name if owner else None,offset=hex(address-owner.base) if owner else None)
+            if not owner:
+                emit('result',status='GIPA_REFUSED',constructors_returned=completed,driver_execution=True,gpu_execution=False);os._exit(2)
+            if args.mode=='egl-enumerate-version':
+                v=C.c_uint32(0)
+                emit('enumerate_version_enter')
+                rc=C.CFUNCTYPE(C.c_int32,C.POINTER(C.c_uint32))(address)(C.byref(v))
+                emit('enumerate_version_return',vk_result=rc,api_version=v.value)
+                if rc or not v.value:
+                    emit('result',status='VERSION_REFUSED',constructors_returned=completed,driver_execution=True,gpu_execution=False);os._exit(2)
+                api_version=v.value
         # No dlclose/reset/unmap/destructor guesses after proprietary code.
         # Process exit reclaims mappings and any worker-owned resources.
-        emit('result',status='PASS',constructors_returned=completed,driver_execution=bool(completed or negotiation is not None),gpu_execution=False,icd_version=version)
+        emit('result',status='PASS',constructors_returned=completed,driver_execution=bool(completed or negotiation is not None),gpu_execution=False,icd_version=version,api_version=api_version)
         os._exit(0)
     native_bind(root,chosen,tls_runtime=Path(args.tls_runtime),abi_runtime=Path(args.abi_runtime),guest_fd=True,worker_rw=True,on_ready=execute)
     raise ValueError('execution callback unexpectedly returned')
@@ -117,6 +147,7 @@ def main():
     p.add_argument('--abi-runtime',default='build/libnvg_abi.dylib')
     p.add_argument('--output',default='elf-first-exec.json')
     p.add_argument('--mode',choices=MODES)
+    p.add_argument('--icd-version',type=int,choices=(1,2,3,4,5,6,7),default=5)
     p.add_argument('--child',action='store_true')
     a=p.parse_args()
     if a.extra_inventory is None:a.extra_inventory=['eglcore-report.json']
@@ -129,7 +160,7 @@ def main():
     require(sys.platform=='darwin' and os.getuid()!=0 and os.geteuid()!=0,'non-root macOS only')
     report=[]
     for mode in ([a.mode] if a.mode else MODES):
-        cmd=[sys.executable,str(Path(__file__).resolve()),'--child','--mode',mode,'--driver-dir',a.driver_dir,'--inventory',a.inventory,'--tls-runtime',a.tls_runtime,'--abi-runtime',a.abi_runtime]
+        cmd=[sys.executable,str(Path(__file__).resolve()),'--child','--mode',mode,'--driver-dir',a.driver_dir,'--inventory',a.inventory,'--tls-runtime',a.tls_runtime,'--abi-runtime',a.abi_runtime,'--icd-version',str(a.icd_version)]
         for extra in a.extra_inventory:cmd+=['--extra-inventory',extra]
         try:
             proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=90)
@@ -144,9 +175,27 @@ def main():
             if line.startswith('NVG_EXEC '):
                 try:events.append(json.loads(line[9:]))
                 except ValueError:pass
+        faults=[]
+        for line in output.splitlines():
+            if line.startswith('NVG_FAULT '):
+                values={k:int(v,16) for k,v in re.findall(r'(\w+)=(0x[0-9a-f]+)',line)}
+                for event in events:
+                    if event.get('event')!='protected':continue
+                    base=int(event['base'],16);span=int(event['span'],16)
+                    rip=values.get('rip',0)
+                    if base<=rip<base+span:
+                        off=rip-base;values.update(module=event['module'],offset=hex(off))
+                        path=Path(a.driver_dir)/event['module']
+                        m=Image(path,0)
+                        if m.contains(off,1,1):
+                            values['instruction_window']=m.image[max(0,off-16):off+32].hex()
+                            values['instruction_offset_in_window']=min(off,16)
+                        break
+                faults.append(values)
+                print('ELF_FAULT_DETAIL '+json.dumps(values,sort_keys=True),flush=True)
         success=rc==0 and any(e.get('event')=='result' and e.get('status')=='PASS' and e.get('driver_execution') for e in events)
         print('ELF_FIRST_EXEC %s mode=%s returncode=%s'%('PASS' if success else 'NOT_PASS',mode,rc),flush=True)
-        report.append(dict(mode=mode,returncode=rc,passed=success,events=events,output=output))
+        report.append(dict(mode=mode,returncode=rc,passed=success,events=events,faults=faults,output=output))
         Path(a.output).write_text(json.dumps(dict(stage='ELF_FIRST_EXEC',runs=report),indent=2)+'\n')
     return 0 if all(x['passed'] for x in report) else 2
 if __name__=='__main__':raise SystemExit(main())

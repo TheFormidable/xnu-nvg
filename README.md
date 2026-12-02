@@ -86,3 +86,5 @@ Stage 63: stage 62 worker confirmed 709 host +16 weak +21 pending. Real ELF dlad
 Stage 64: stage 63 confirmed 714 host +16 weak +16 pending. Worker Linux syscall allowlist (unknown numbers ENOSYS with bounded diagnostics), one-argument signal dispositions and self-only kill. Six expected fewer pending relocations. Static ELF W^X/RELRO and initialization dependency preflight plus fixed synthetic RX fixture, no vendor execution. Fable unchanged.
 
 Stage 65: stage 64 validated 720 host +16 weak +10 pending, zero W^X conflicts and synthetic RX return 42. Explicit elf_first_exec.py attempts fixed GLSI/EGL DT_INIT and ICD negotiation in separate non-root macOS workers, resolved dependency closures only, real W^X/RELRO, no RM initialization. Default ABI gate remains non-vendor-executing. Experimental; no Fable edits.
+
+Stage 66: stage 65 physically returned from GLSI and EGL DT_INIT, first genuine NVIDIA ELF code on Intel macOS; ICD negotiation crashed SIGSEGV. Explicit worker now captures native fault registers and module-relative offset, bounded link calls, and adds independent GIPA/API-version probes. No RM start or new ABI bindings. Fable unchanged.

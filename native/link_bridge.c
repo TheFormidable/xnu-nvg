@@ -6,6 +6,9 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <stdio.h>
+#include <errno.h>
+#include <stdatomic.h>
 #define MODULES 128
 #define SYMBOLS 16384
 #define NAME 256
@@ -15,6 +18,16 @@ static struct module modules[MODULES+1];
 static struct symbol symbols[SYMBOLS];
 static unsigned count;
 static int frozen;
+static atomic_uint trace_budget;
+void nvg_link_trace_enable(void){atomic_store(&trace_budget,256);}
+static void trace_link(const char *op,const char *name,const char *version,unsigned flags,int ok){
+    unsigned n=atomic_load(&trace_budget);
+    while(n&&!atomic_compare_exchange_weak(&trace_budget,&n,n-1)){}
+    if(!n)return;
+    int saved=errno;
+    fprintf(stderr,"NVG_LINK op=%s name=%.255s version=%.255s flags=0x%x ok=%d\n",op,name?name:"(null)",version?version:"",flags,ok);
+    fflush(stderr);errno=saved;
+}
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
 static _Thread_local char error[192];
 static _Thread_local char returned[192];
@@ -181,14 +194,14 @@ void *nvg_dlopen(const char *name,int flags){
     /* Linux RTLD_LAZY=1, NOW=2, NOLOAD=4, LOCAL=0, NODELETE=0x1000.
      * GLOBAL and DEEPBIND are intentionally not implemented. */
     if(!basename_ok(name)||(flags&~0x1007)||((flags&3)!=1&&(flags&3)!=2)){
-        set_error("unsupported dlopen name or flags");return NULL;
+        set_error("unsupported dlopen name or flags");trace_link("dlopen",name,NULL,(unsigned)flags,0);return NULL;
     }
     pthread_mutex_lock(&lock);void *out=NULL;
     if(frozen)for(unsigned i=1;i<=MODULES;i++)if(modules[i].name[0]&&
         (!strcmp(name,modules[i].name)||!strcmp(name,modules[i].soname))){
         if(modules[i].refs<UINT_MAX){modules[i].refs++;out=&modules[i];}break;
     }
-    pthread_mutex_unlock(&lock);if(!out)set_error("module not registered in ELF namespace");return out;
+    pthread_mutex_unlock(&lock);if(!out)set_error("module not registered in ELF namespace");trace_link("dlopen",name,NULL,(unsigned)flags,out!=NULL);return out;
 }
 static void *lookup(void *h,const char *name,const char *version){
     if(!valid(name)){set_error("invalid symbol");return NULL;}
@@ -200,6 +213,7 @@ static void *lookup(void *h,const char *name,const char *version){
     }
     pthread_mutex_unlock(&lock);
     if(!out)set_error("symbol/version not registered in handle");
+    trace_link("lookup",name,version,id,out!=0);
     return (void*)out;
 }
 void *nvg_dlsym(void *h,const char *name){return lookup(h,name,"");}
