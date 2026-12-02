@@ -67,6 +67,31 @@ int main(void){
         assert(alloc_rc==95||alloc_rc==28||alloc_rc==22||alloc_rc==5);
         printf("WORKER_FALLOCATE_FIXTURE UNSUPPORTED filesystem errno=%d\n",alloc_rc);
     }
+    /* Two independently opened guest descriptors share the guest process
+     * lock owner. Native independent OFDs observe actual kernel conflicts. */
+    assert(nvg_worker_lockf(-1,2,8)==-1&&*err==9);
+    assert(nvg_worker_lockf(f,99,8)==-1&&*err==22);
+    assert(nvg_guest_lseek(f,0,0)==0);
+    int lock_rc=nvg_worker_lockf(f,2,16);
+    if(!lock_rc){
+        int other=nvg_guest_openat(dir,"file",2,0);assert(other>=3);
+        assert(!nvg_worker_lockf(other,3,16));
+        assert(!nvg_worker_lockf(other,2,8));
+        assert(nvg_guest_lseek(f,0,0)==0);
+        char byte=0;assert(nvg_guest_read(f,&byte,1)>=0);
+        int native_dir=nvg_guest_pin_native(dir);assert(native_dir>=0);
+        int outside=openat(native_dir,"file",O_RDWR|O_CLOEXEC);assert(outside>=0&&!close(native_dir));
+        struct flock probe={.l_type=F_WRLCK,.l_whence=SEEK_SET,.l_start=0,.l_len=16};
+        assert(fcntl(outside,F_GETLK,&probe)==0&&probe.l_type!=F_UNLCK);
+        assert(!nvg_guest_close(other)); /* any guest close releases all regions */
+        probe=(struct flock){.l_type=F_WRLCK,.l_whence=SEEK_SET,.l_start=0,.l_len=16};
+        assert(fcntl(outside,F_GETLK,&probe)==0&&probe.l_type==F_UNLCK);
+        assert(!close(outside));
+        puts("WORKER_LOCKF_FIXTURE PASS: real range lock, pin survival, independent alias and close release");
+    }else{
+        assert(*err==95||*err==22||*err==5||*err==13);
+        printf("WORKER_LOCKF_FIXTURE UNSUPPORTED filesystem errno=%d\n",*err);
+    }
     assert(!nvg_guest_close(f)&&!nvg_guest_close(dir));
     char file[512];snprintf(file,sizeof(file),"%s/file",path);
     assert(!unlink(file)&&!rmdir(path));

@@ -63,6 +63,30 @@ void *nvg_memalign(size_t align,size_t n){
     if(rc){linux_errno=rc==EINVAL?22:12;return NULL;}
     return p;
 }
+/* SysV/glibc mallinfo returns a 40-byte struct by hidden result pointer.
+ * Darwin exposes zone statistics, not ptmalloc's arena/bin topology.
+ * Report actual default-zone bytes in the closest aggregate fields;
+ * unsupported fields stay zero, never invent free-chunk counts. */
+struct nvg_mallinfo {
+    int32_t arena,ordblks,smblks,hblks,hblkhd,usmblks,fsmblks,uordblks,fordblks,keepcost;
+};
+_Static_assert(sizeof(struct nvg_mallinfo)==40,"Linux mallinfo layout");
+static int32_t stat_int(size_t n){return n>INT32_MAX?INT32_MAX:(int32_t)n;}
+struct nvg_mallinfo nvg_worker_mallinfo(void){
+    struct nvg_mallinfo out={0};int saved=errno;
+#ifdef __APPLE__
+    malloc_statistics_t stats={0};
+    malloc_zone_statistics(malloc_default_zone(),&stats);
+    out.arena=stat_int(stats.size_allocated);
+    out.uordblks=stat_int(stats.size_in_use);
+    out.fordblks=stat_int(stats.size_allocated>=stats.size_in_use?stats.size_allocated-stats.size_in_use:0);
+#else
+    struct mallinfo2 stats=mallinfo2();
+    out=(struct nvg_mallinfo){stat_int(stats.arena),stat_int(stats.ordblks),stat_int(stats.smblks),stat_int(stats.hblks),
+        stat_int(stats.hblkhd),stat_int(stats.usmblks),stat_int(stats.fsmblks),stat_int(stats.uordblks),stat_int(stats.fordblks),stat_int(stats.keepcost)};
+#endif
+    errno=saved;return out;
+}
 struct nvg_timespec { int64_t sec,nsec; };
 struct nvg_timeval { int64_t sec,usec; };
 static int time_error(int e){

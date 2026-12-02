@@ -13,6 +13,8 @@ void nvg_free(void*);
 size_t nvg_malloc_usable_size(void*);
 int nvg_posix_memalign(void**,size_t,size_t);
 void *nvg_memalign(size_t,size_t);
+struct nvg_mallinfo {int32_t arena,ordblks,smblks,hblks,hblkhd,usmblks,fsmblks,uordblks,fordblks,keepcost;};
+struct nvg_mallinfo nvg_worker_mallinfo(void);
 struct nvg_timespec {int64_t sec,nsec;};
 struct nvg_timeval {int64_t sec,usec;};
 int nvg_clock_gettime(int,struct nvg_timespec*);
@@ -53,6 +55,13 @@ int main(void){
     q=nvg_memalign(4096,0);assert(q&&((uintptr_t)q%4096)==0);nvg_free(q);
     assert(!nvg_memalign(64,SIZE_MAX)&&*e==12);
     assert(!nvg_memalign(SIZE_MAX,64)&&*e==12);
+    struct nvg_mallinfo before=nvg_worker_mallinfo();
+    void *held[256];
+    for(unsigned i=0;i<256;i++){held[i]=nvg_malloc(1024);assert(held[i]);memset(held[i],1,1024);}
+    struct nvg_mallinfo after=nvg_worker_mallinfo();
+    assert(sizeof(after)==40&&after.uordblks>=before.uordblks&&after.uordblks>0&&after.arena>=0&&after.fordblks>=0);
+    for(unsigned i=0;i<256;i++)nvg_free(held[i]);
+    puts("WORKER_MALLINFO_FIXTURE PASS: 40-byte return ABI, native allocator statistics");
     puts("WORKER_MEMALIGN_FIXTURE PASS: rounded alignment, shared allocator, overflow");
     struct nvg_timespec t;struct nvg_timeval tv;
     for(int i=0;i<4;i++){assert(!nvg_clock_gettime(i,&t));assert(t.sec>=0&&t.nsec>=0&&t.nsec<1000000000);}

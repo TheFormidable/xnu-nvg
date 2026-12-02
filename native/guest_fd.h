@@ -33,6 +33,7 @@ int nvg_guest_dup2(int,int);
 int nvg_guest_pipe2(int [2],int);
 int64_t nvg_guest_lseek(int,int64_t,int);
 int nvg_guest_ftruncate(int,int64_t);
+int nvg_worker_lockf(int,int,int64_t);
 int nvg_worker_fallocate64(int,int,int64_t,int64_t);
 int nvg_worker_posix_fallocate(int,int64_t,int64_t);
 int nvg_guest_fcntl(int,int,int);

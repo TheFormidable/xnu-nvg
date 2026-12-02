@@ -3,7 +3,7 @@
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE 1
 #else
-#define _POSIX_C_SOURCE 200809L
+#define _GNU_SOURCE 1
 #endif
 #include "guest_fd.h"
 #include "vfd.h"
@@ -15,10 +15,13 @@
 #include <limits.h>
 #include <errno.h>
 #include <string.h>
+#include <stdio.h>
+#include <time.h>
 int *nvg_errno_location(void);
 enum { FREE=0, HOST=1, CONTROL=2, DEVICE=3, LIMIT=1024 };
 struct entry {int kind,host,cloexec;nvg_vfd token;int claimed;};
 static struct entry table[LIMIT];
+static uint64_t generations[LIMIT];
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static int map_error(int e){
@@ -44,6 +47,118 @@ static int duplicate_native(int fd){
     return v<0?fail(map_error(e)):v;
 }
 static void close_native(int fd){int old=errno;(void)close(fd);errno=old;}
+/* A separate open-file description owns each inode's guest record locks.
+ * Temporary pins and spawned child descriptors cannot retain those locks.
+ * Only this closed worker namespace is emulated, not arbitrary host fcntl. */
+struct record_lock {int used,fd;dev_t dev;ino_t ino;};
+static struct record_lock record_locks[LIMIT];
+static int same_inode(const struct stat *st,const struct record_lock *r){
+    return r->used&&st->st_dev==r->dev&&st->st_ino==r->ino;
+}
+static struct record_lock *find_record(const struct stat *st){
+    for(int i=0;i<LIMIT;i++)if(same_inode(st,&record_locks[i]))return &record_locks[i];
+    return NULL;
+}
+/* Called under table lock before guest close/replacement/FILE consumption.
+ * Closing this independent OFD releases every region for this inode. */
+static void release_records(int host){
+    int saved=errno;struct stat st;
+    if(!fstat(host,&st)){
+        struct record_lock *r=find_record(&st);
+        if(r){close_native(r->fd);memset(r,0,sizeof(*r));}
+    }
+    errno=saved;
+}
+#if defined(F_OFD_SETLK) && defined(F_OFD_GETLK)
+static int independent_lock_fd(int host,const struct stat *expected){
+    char path[4096];
+#ifdef __APPLE__
+    if(fcntl(host,F_GETPATH,path)<0)return -1;
+    struct stat before;
+    if(lstat(path,&before)<0)return -1;
+    if(!S_ISREG(before.st_mode)||before.st_dev!=expected->st_dev||before.st_ino!=expected->st_ino){errno=ENOTSUP;return -1;}
+    int fd=open(path,O_WRONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK);
+#else
+    int n=snprintf(path,sizeof(path),"/proc/self/fd/%d",host);
+    if(n<0||(size_t)n>=sizeof(path)){errno=EINVAL;return -1;}
+    int fd=open(path,O_WRONLY|O_CLOEXEC|O_NONBLOCK);
+#endif
+    if(fd<0)return -1;
+    struct stat actual;
+    if(fstat(fd,&actual)<0){int e=errno;close_native(fd);errno=e;return -1;}
+    if(!S_ISREG(actual.st_mode)||actual.st_dev!=expected->st_dev||actual.st_ino!=expected->st_ino){
+        close_native(fd);errno=ENOTSUP;return -1;
+    }
+    return fd;
+}
+#endif
+int nvg_worker_lockf(int fd,int cmd,int64_t length){
+    /* Linux F_ULOCK=0,F_LOCK=1,F_TLOCK=2,F_TEST=3. Capture the
+     * current offset once; keep blocking waits outside the table mutex. */
+    if(cmd<0||cmd>3)return fail(22);
+#if defined(F_OFD_SETLK) && defined(F_OFD_GETLK)
+    int saved=errno,rc=0;uint64_t generation=0;int64_t start=0;
+    for(int first=1;;first=0){
+        pthread_mutex_lock(&lock);
+        if(!live(fd)||( !first&&generation!=generations[fd]))rc=9;
+        else if(table[fd].kind!=HOST)rc=95;
+        else{
+            int host=table[fd].host;struct stat st;
+            if(fstat(host,&st)<0)rc=map_error(errno);
+            else if(!S_ISREG(st.st_mode))rc=95;
+            else{
+                if(first){
+                    generation=generations[fd];
+                    off_t pos=lseek(host,0,SEEK_CUR);
+                    if(pos<0)rc=map_error(errno);
+                    else{
+                        start=(int64_t)pos;
+                        if(length<0){
+                            if(length< -start)rc=22;
+                            else if(length==INT64_MIN)rc=22;
+                            else{start+=length;length=-length;}
+                        }
+                        if(length>0&&start>INT64_MAX-length)rc=75;
+                    }
+                }
+                struct record_lock *r=rc?NULL:find_record(&st);
+                int created=0;
+                if(!rc&&(cmd==1||cmd==2)){
+                    int flags=fcntl(host,F_GETFL);
+                    if(flags<0)rc=map_error(errno);
+                    else if((flags&O_ACCMODE)==O_RDONLY)rc=9;
+                    if(!rc&&!r){
+                        for(int i=0;i<LIMIT;i++)if(!record_locks[i].used){r=&record_locks[i];break;}
+                        if(!r)rc=24;
+                        else{
+                            int n=independent_lock_fd(host,&st);
+                            if(n<0){rc=map_error(errno);r=NULL;}
+                            else{*r=(struct record_lock){1,n,st.st_dev,st.st_ino};created=1;}
+                        }
+                    }
+                }
+                if(!rc){
+                    struct flock fl={.l_type=cmd==0?F_UNLCK:cmd==3?F_RDLCK:F_WRLCK,
+                        .l_whence=SEEK_SET,.l_start=(off_t)start,.l_len=(off_t)length,.l_pid=0};
+                    if(cmd==0&&!r){/* No guest-owned lock to release. */}
+                    else if(fcntl(r?r->fd:host,cmd==3?F_OFD_GETLK:F_OFD_SETLK,&fl)<0){
+                        int e=errno;rc=e==EDEADLK?35:map_error(e);
+                    }else if(cmd==3&&fl.l_type!=F_UNLCK)rc=13;
+                }
+                if(rc&&created){close_native(r->fd);memset(r,0,sizeof(*r));}
+            }
+        }
+        pthread_mutex_unlock(&lock);
+        if(cmd!=1||(rc!=11&&rc!=13))break;
+        struct timespec pause={0,10000000};
+        if(nanosleep(&pause,NULL)<0){rc=map_error(errno);break;}
+        rc=0;
+    }
+    errno=saved;return rc?fail(rc):0;
+#else
+    (void)fd;(void)length;return fail(95);
+#endif
+}
 static int import_native(int host,int cloexec,int socket_only){
     if(cloexec!=0&&cloexec!=1)return fail(22);
     /* Own a duplicate before checking type; external caller must keep
@@ -101,8 +216,8 @@ int nvg_guest_close(int fd){
     if(table[fd].claimed){pthread_mutex_unlock(&lock);return fail(16);}
     struct entry e=table[fd];int rc=0;
     if(virtual_kind(e.kind))rc=nvg_vfd_close(e.token);
-    else close_native(e.host);
-    if(!rc)table[fd]=(struct entry){0};
+    else{release_records(e.host);close_native(e.host);}
+    if(!rc){table[fd]=(struct entry){0};generations[fd]++;}
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 /* Pin ordinary open-file descriptions using a private native duplicate.
@@ -235,8 +350,8 @@ int nvg_guest_dup2(int fd,int dest){
         if(!rc){
             struct entry old=table[dest];
             if(virtual_kind(old.kind))rc=nvg_vfd_close(old.token);
-            else if(old.kind==HOST)close_native(old.host);
-            if(!rc)table[dest]=e;
+            else if(old.kind==HOST){release_records(old.host);close_native(old.host);}
+            if(!rc){table[dest]=e;generations[dest]++;}
             else if(virtual_kind(e.kind))(void)nvg_vfd_close(e.token);
             else close_native(e.host);
         }
@@ -357,7 +472,7 @@ int nvg_guest_claim_native(int fd){
 int nvg_guest_release_claim(int fd,int consume){
     pthread_mutex_lock(&lock);int rc=0;
     if(!live(fd)||table[fd].kind!=HOST||!table[fd].claimed)rc=9;
-    else if(consume){close_native(table[fd].host);table[fd]=(struct entry){0};}
+    else if(consume){release_records(table[fd].host);close_native(table[fd].host);table[fd]=(struct entry){0};generations[fd]++;}
     else table[fd].claimed=0;
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
