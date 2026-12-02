@@ -21,6 +21,14 @@ def weak_null_allowed(name,binding,symbol_type,defined,provider,version,relocati
     return (name in WEAK_NULL and binding==2 and symbol_type in (0,2)
             and not defined and provider is None and version is None
             and relocation==6 and addend==0)
+def reviewed_morestack_zero(m,images,abi,worker_rw,name,binding,symbol_type,defined,provider,version,relocation,addend):
+    # Standard ELF undefined weak GLOB_DAT semantics in this closed worker
+    # namespace only; not an assertion that a subsequent call is safe.
+    return (worker_rw and abi is not None and m.path.name=='libnvidia-gpucomp.so.620.70.06'
+            and name=='__morestack' and binding==2 and symbol_type==0 and not defined
+            and provider is None and version is None and relocation==6 and addend==0
+            and not any(name in x.exports for x in images)
+            and not any(n==name for _,_,n in abi.wrapped))
 def versions(m):
     """GNU Verneed / Vernaux: identify the provider and version, not just its index."""
     n=m.tag(0x6fffffff,0); ptr=m.tag(0x6ffffffe,0)
@@ -113,7 +121,7 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest
                     address,backend=abi.resolve(name,provider,version,host,binding=bind)
                 if address is None and abi is not None and item['type']==6 and not ndx and typ==1 and add==0:
                     address,backend=abi.resolve_data(name,provider,version,size,binding=bind)
-                if address is None and weak_null_allowed(name,bind,typ,ndx,provider,version,item['type'],add):
+                if address is None and (weak_null_allowed(name,bind,typ,ndx,provider,version,item['type'],add) or reviewed_morestack_zero(m,images,abi,worker_rw,name,bind,typ,ndx,provider,version,item['type'],add)):
                     struct.pack_into('<Q',m.image,dst,0)
                     weak_null.append(dict(symbol=name,target=item['target'],backend='elf_undefined_weak_zero'))
                     continue

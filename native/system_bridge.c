@@ -14,6 +14,8 @@
 #include <pwd.h>
 #include <errno.h>
 #include <limits.h>
+#include <sched.h>
+#include <stdio.h>
 #ifdef __APPLE__
 #include <sys/sysctl.h>
 #endif
@@ -173,4 +175,21 @@ int nvg___sched_cpucount(size_t n,const void *set){
     for(size_t i=0;i<n/sizeof(unsigned long)*sizeof(unsigned long);i++)
         count+=__builtin_popcount((unsigned)bytes[i]);
     return count;
+}
+
+/* Linux strict CPU affinity has no Darwin equivalent. Do not invent a
+ * mask from hw.logicalcpu or imply an enforced affinity policy. */
+int nvg_worker_sched_getaffinity(int pid,size_t bytes,void *mask){
+    if(!mask)return fail(14);
+    if(pid<0||!bytes||bytes>4096||bytes%sizeof(unsigned long))return fail(22);
+#ifdef __APPLE__
+    int saved=errno;
+    fputs("NVG_SCHED_AFFINITY_UNSUPPORTED strict_cpu_mask_not_available\n",stderr);
+    errno=saved;return fail(95);
+#else
+    unsigned long local[4096/sizeof(unsigned long)]={0};
+    int saved=errno,rc=sched_getaffinity((pid_t)pid,bytes,(cpu_set_t*)local),e=errno;errno=saved;
+    if(rc)return fail(err(e));
+    memcpy(mask,local,bytes);return 0;
+#endif
 }

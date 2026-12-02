@@ -26,4 +26,5 @@ int nvg_getrusage(int,struct nvg_rusage *);
 int nvg_getpwuid_r(uint32_t,struct nvg_passwd *,char *,size_t,struct nvg_passwd **);
 int nvg_getpwnam_r(const char *,struct nvg_passwd *,char *,size_t,struct nvg_passwd **);
 int nvg___sched_cpucount(size_t,const void *);
+int nvg_worker_sched_getaffinity(int,size_t,void *);
 #endif

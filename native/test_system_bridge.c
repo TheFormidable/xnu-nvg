@@ -12,6 +12,7 @@
 #include <errno.h>
 #include <sys/utsname.h>
 #include <sys/resource.h>
+#include <sched.h>
 int *nvg_errno_location(void);
 int main(void){
     int *e=nvg_errno_location();*e=77;errno=EBUSY;
@@ -42,5 +43,19 @@ int main(void){
     assert(nvg___sched_cpucount(sizeof(mask),mask)==9);
     assert(nvg___sched_cpucount(0,NULL)==0);
     assert(nvg___sched_cpucount(1,NULL)==-1&&*e==14);
+    unsigned long affinity[128];memset(affinity,0xa5,sizeof(affinity));
+    assert(nvg_worker_sched_getaffinity(0,0,affinity)==-1&&*e==22);
+    assert(nvg_worker_sched_getaffinity(0,sizeof(affinity),NULL)==-1&&*e==14);
+#ifdef __APPLE__
+    unsigned long original[128];memcpy(original,affinity,sizeof(original));
+    assert(nvg_worker_sched_getaffinity(0,sizeof(affinity),affinity)==-1&&*e==95);
+    assert(!memcmp(original,affinity,sizeof(original)));
+#else
+    unsigned long expected[128]={0};
+    assert(!sched_getaffinity(0,sizeof(expected),(cpu_set_t*)expected));
+    assert(!nvg_worker_sched_getaffinity(0,sizeof(affinity),affinity));
+    assert(!memcmp(expected,affinity,sizeof(expected)));
+#endif
+    puts("WORKER_SCHED_AFFINITY_FIXTURE PASS: native Linux mask or explicit Darwin refusal");
     puts("SYSTEM_ABI_FIXTURE PASS: sysconf, host identity, environment, resource layouts, account lookup and CPU mask count");
 }
