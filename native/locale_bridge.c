@@ -1,0 +1,206 @@
+/* C/POSIX guest locale and explicit Unicode iconv adapters.
+ * No glibc locale object layout or host global locale mutation. */
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1
+#else
+#define _GNU_SOURCE 1
+#endif
+#include <stdint.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <wchar.h>
+#include <locale.h>
+#include <iconv.h>
+#include <pthread.h>
+#include <errno.h>
+#ifdef __APPLE__
+#include <xlocale.h>
+#endif
+_Static_assert(sizeof(wchar_t)==4&&sizeof(long double)==16,"x86-64 locale ABI");
+int *nvg_errno_location(void);
+static int fail(int e){*nvg_errno_location()=e;return -1;}
+static int err(int e){switch(e){case E2BIG:return 7;case EINVAL:return 22;case EILSEQ:return 84;
+    case EBADF:return 9;case ENOMEM:return 12;case ERANGE:return 34;case ENOENT:return 2;
+    default:return 5;}}
+static char c_locale;
+#define GLOBAL ((void *)(intptr_t)-1)
+static _Thread_local void *selected;
+static int valid(void *p){return p==&c_locale;}
+static int supported(void *p){return valid(p)||p==GLOBAL;}
+static pthread_once_t once=PTHREAD_ONCE_INIT;
+static locale_t native;
+static void create_c(void){native=newlocale(LC_ALL_MASK,"C",NULL);}
+static locale_t native_c(void){
+    int saved=errno;pthread_once(&once,create_c);errno=saved;
+    if(!native)fail(12);
+    return native;
+}
+void *nvg___newlocale(int mask,const char *name,void *base){
+    if(!name||(mask&~0x1fbf)||(base&&!valid(base))){fail(22);return NULL;}
+    if(mask&&strcmp(name,"C")&&strcmp(name,"POSIX")){fail(2);return NULL;}
+    if(!native_c())return NULL;
+    return &c_locale;
+}
+void *nvg___duplocale(void *p){
+    if(!supported(p)){fail(22);return NULL;}
+    return nvg___newlocale(0,"C",NULL);
+}
+void nvg___freelocale(void *p){if(!valid(p))fail(22);}
+void *nvg___uselocale(void *p){
+    void *old=selected?selected:GLOBAL;
+    if(!p)return old;
+    if(!supported(p)){fail(22);return NULL;}
+    selected=p;return old;
+}
+static int check(void *p){return valid(p)?1:(fail(22),0);}
+#define NUM(T,N,H) T nvg_##N(const char *s,char **end,void *l){ \
+    if(!check(l))return 0; \
+    locale_t c=native_c();if(!c)return 0; \
+    int old=errno;errno=0;T v=H(s,end,c);int e=errno;errno=old;if(e)fail(err(e));return v; }
+NUM(double,__strtod_l,strtod_l)
+NUM(float,__strtof_l,strtof_l)
+NUM(long double,strtold_l,strtold_l)
+unsigned long nvg_wcstoul(const wchar_t *s,wchar_t **end,int base){
+    if(base&&(base<2||base>36)){fail(22);return 0;}
+    locale_t c=native_c();if(!c)return 0;
+    int old=errno;errno=0;unsigned long v=wcstoul_l(s,end,base,c);
+    int e=errno;errno=old;if(e)fail(err(e));return v;
+}
+int nvg___strcoll_l(const char *a,const char *b,void *l){return check(l)?strcmp(a,b):0;}
+int nvg___wcscoll_l(const wchar_t *a,const wchar_t *b,void *l){return check(l)?wcscmp(a,b):0;}
+size_t nvg___strxfrm_l(char *d,const char *s,size_t n,void *l){
+    if(!check(l))return 0;
+    size_t len=strlen(s);if(n)memcpy(d,s,n<=len?n:len+1);return len;
+}
+size_t nvg___wcsxfrm_l(wchar_t *d,const wchar_t *s,size_t n,void *l){
+    if(!check(l))return 0;
+    size_t len=wcslen(s);if(n)wmemcpy(d,s,n<=len?n:len+1);return len;
+}
+static int between(uint32_t c,uint32_t a,uint32_t b){return c>=a&&c<=b;}
+uint32_t nvg___towlower_l(uint32_t c,void *l){return check(l)&&between(c,'A','Z')?c+32:c;}
+uint32_t nvg___towupper_l(uint32_t c,void *l){return check(l)&&between(c,'a','z')?c-32:c;}
+static const char *const classes[]={"alnum","alpha","blank","cntrl","digit","graph","lower","print","punct","space","upper","xdigit"};
+unsigned long nvg___wctype_l(const char *name,void *l){
+    if(!check(l)||!name)return 0;
+    for(size_t i=0;i<sizeof(classes)/sizeof(classes[0]);i++)if(!strcmp(name,classes[i]))return i+1;
+    return 0;
+}
+int nvg___iswctype_l(uint32_t c,unsigned long cls,void *l){
+    if(!check(l))return 0;
+    int lower=between(c,'a','z'),upper=between(c,'A','Z'),digit=between(c,'0','9');
+    int alnum=lower||upper||digit,graph=between(c,33,126);
+    switch(cls){
+        case 1:return alnum;case 2:return lower||upper;case 3:return c==9||c==32;
+        case 4:return c<32||c==127;case 5:return digit;case 6:return graph;
+        case 7:return lower;case 8:return between(c,32,126);case 9:return graph&&!alnum;
+        case 10:return c==32||between(c,9,13);case 11:return upper;
+        case 12:return digit||between(c,'a','f')||between(c,'A','F');default:return 0;
+    }
+}
+char *nvg___nl_langinfo_l(int item,void *l){
+    if(!check(l))return (char*)"";
+    /* glibc CODESET and LC_NUMERIC items. Other items explicitly unsupported. */
+    switch(item){case 14:return (char*)"ANSI_X3.4-1968";case 0x10000:return (char*)".";
+        case 0x10001:return (char*)"";default:fail(95);return (char*)"";}
+}
+/* C locale is stateless, so Linux's 8-byte mbstate_t never stores native
+ * state. Reject noninitial state, and preserve caller pointers on size queries. */
+static int initial(const void *state){
+    uint64_t v=0;if(state)memcpy(&v,state,8);
+    if(v){fail(22);return 0;}return 1;
+}
+size_t nvg_mbrtowc(wchar_t *out,const char *s,size_t n,void *state){
+    if(!initial(state))return (size_t)-1;
+    if(!s)return 0;
+    if(!n)return (size_t)-2;
+    unsigned char c=(unsigned char)*s;
+    if(c>127){fail(84);return (size_t)-1;}
+    if(out)*out=(wchar_t)c;
+    return c?1:0;
+}
+size_t nvg_wcrtomb(char *out,wchar_t c,void *state){
+    if(!initial(state))return (size_t)-1;
+    if(!out)return 1;
+    if((uint32_t)c>127){fail(84);return (size_t)-1;}
+    *out=(char)c;return 1;
+}
+size_t nvg_mbsnrtowcs(wchar_t *out,const char **src,size_t bytes,size_t n,void *state){
+    if(!initial(state)||!src||!*src){fail(22);return (size_t)-1;}
+    const char *p=*src;size_t i=0;
+    for(;i<bytes&&(!out||i<n);i++){
+        unsigned char c=(unsigned char)p[i];
+        if(c>127){if(out)*src=p+i;fail(84);return (size_t)-1;}
+        if(out)out[i]=(wchar_t)c;
+        if(!c){if(out)*src=NULL;return i;}
+    }
+    if(out)*src=p+i;
+    return i;
+}
+size_t nvg_mbsrtowcs(wchar_t *out,const char **src,size_t n,void *state){
+    return nvg_mbsnrtowcs(out,src,SIZE_MAX,n,state);
+}
+size_t nvg_wcsnrtombs(char *out,const wchar_t **src,size_t chars,size_t n,void *state){
+    if(!initial(state)||!src||!*src){fail(22);return (size_t)-1;}
+    const wchar_t *p=*src;size_t i=0;
+    for(;i<chars&&(!out||i<n);i++){
+        if((uint32_t)p[i]>127){if(out)*src=p+i;fail(84);return (size_t)-1;}
+        if(out)out[i]=(char)p[i];
+        if(!p[i]){if(out)*src=NULL;return i;}
+    }
+    if(out)*src=p+i;
+    return i;
+}
+/* Native iconv performs real conversion. Restrict encoding names to
+ * stateless explicitly endian Unicode / ASCII / Latin-1, no //IGNORE.
+ * Native handles never exposed; monotonic guest tokens avoid stale aliases. */
+#define LIMIT 128
+struct conversion {uintptr_t token;iconv_t cd;};
+static struct conversion cv[LIMIT];
+static uintptr_t next=1;
+static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
+static const char *encoding(const char *s){
+    static const char *const names[]={"UTF-8","UTF-16LE","UTF-16BE","UTF-32LE","UTF-32BE","ASCII","ISO-8859-1"};
+    if(!s)return NULL;
+    for(size_t i=0;i<sizeof(names)/sizeof(names[0]);i++)if(!strcasecmp(s,names[i]))return names[i];
+    if(!strcasecmp(s,"UTF8"))return "UTF-8";
+    if(!strcasecmp(s,"WCHAR_T"))return "UTF-32LE";
+    if(!strcasecmp(s,"ANSI_X3.4-1968")||!strcasecmp(s,"US-ASCII"))return "ASCII";
+    return NULL;
+}
+static struct conversion *lookup(void *p){
+    uintptr_t key=(uintptr_t)p;
+    if(key)for(size_t i=0;i<LIMIT;i++)if(cv[i].token==key)return &cv[i];
+    return NULL;
+}
+void *nvg_iconv_open(const char *to,const char *from){
+    const char *t=encoding(to),*f=encoding(from);
+    if(!t||!f){fail(22);return GLOBAL;}
+    pthread_mutex_lock(&lock);
+    size_t i=0;while(i<LIMIT&&cv[i].token)i++;
+    if(i==LIMIT||next==UINTPTR_MAX){pthread_mutex_unlock(&lock);fail(12);return GLOBAL;}
+    int old=errno;iconv_t cd=iconv_open(t,f);int e=errno;errno=old;
+    if(cd==(iconv_t)-1){pthread_mutex_unlock(&lock);fail(err(e));return GLOBAL;}
+    uintptr_t token=next++;cv[i]=(struct conversion){token,cd};
+    pthread_mutex_unlock(&lock);return (void*)token;
+}
+size_t nvg_iconv(void *p,char **in,size_t *inleft,char **out,size_t *outleft){
+    pthread_mutex_lock(&lock);struct conversion *c=lookup(p);
+    if(!c){pthread_mutex_unlock(&lock);fail(9);return (size_t)-1;}
+    if(in&&*in&&(!inleft||!out||!*out||!outleft)){
+        pthread_mutex_unlock(&lock);fail(22);return (size_t)-1;
+    }
+    /* Darwin SDKs differ in const qualification of iconv input. */
+    int old=errno;size_t rc=iconv(c->cd,(void*)in,inleft,out,outleft);int e=errno;errno=old;
+    pthread_mutex_unlock(&lock);
+    if(rc==(size_t)-1)fail(err(e));
+    return rc;
+}
+int nvg_iconv_close(void *p){
+    pthread_mutex_lock(&lock);struct conversion *c=lookup(p);
+    if(!c){pthread_mutex_unlock(&lock);return fail(9);}
+    int old=errno,rc=iconv_close(c->cd),e=errno;errno=old;
+    if(!rc)c->token=0;
+    pthread_mutex_unlock(&lock);return rc?fail(err(e)):0;
+}

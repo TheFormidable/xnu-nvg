@@ -221,7 +221,7 @@ class ABI_Test(unittest.TestCase):
                 self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
             self.assertTrue(a.resolve('nanosleep','libpthread.so.0','GLIBC_2.2.5',h)[0])
             self.assertIsNone(a.resolve('__xpg_strerror_r','libc.so.6','GLIBC_2.3.4',h)[0])
-            self.assertIsNone(a.resolve('__newlocale','libc.so.6','GLIBC_2.2.5',h)[0])
+            self.assertTrue(a.resolve('__newlocale','libc.so.6','GLIBC_2.2.5',h)[0])
 
     def test_path_versions(self):
         p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
@@ -248,3 +248,16 @@ class ABI_Test(unittest.TestCase):
             for n in ('setrlimit','gnu_get_libc_version','sched_getaffinity'):
                 self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
             self.assertIsNone(a.resolve('sched_getaffinity','libc.so.6','GLIBC_2.3.4',h)[0])
+
+    def test_locale_iconv_versions(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        h=ctypes.CDLL(None)
+        for guest in (False,True):
+            a=ABI(p,guest_fd=guest)
+            for n in '__newlocale __duplocale __freelocale __strtod_l __strtof_l wcstoul __strcoll_l __wcscoll_l __strxfrm_l __wcsxfrm_l __towlower_l __towupper_l __wctype_l __iswctype_l __nl_langinfo_l mbrtowc wcrtomb mbsnrtowcs mbsrtowcs wcsnrtombs iconv_open iconv iconv_close'.split():
+                self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
+                self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
+            for n in ('__uselocale','strtold_l'):
+                self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.3',h)[0])
+                self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])

@@ -3,8 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p ../build
 case "$(uname -s)" in
- Darwin) compiler=(xcrun --sdk macosx clang -arch x86_64);;
- Linux) compiler=(cc);;
+ Darwin) compiler=(xcrun --sdk macosx clang -arch x86_64); iconv_lib=(-liconv);;
+ Linux) compiler=(cc); iconv_lib=();;
  *) echo "Unsupported host" >&2; exit 2;;
 esac
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c test_abi_runtime.c -o ../build/test_abi_runtime
@@ -66,3 +66,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c system_bridge.c test_system_bridge.c -o ../build/test_system_bridge
 ../build/test_system_bridge
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c locale_bridge.c test_locale_bridge.c "${iconv_lib[@]}" -o ../build/test_locale_bridge
+../build/test_locale_bridge
