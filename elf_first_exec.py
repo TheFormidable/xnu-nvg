@@ -59,6 +59,9 @@ def run_child(args):
     require(set(order)<={GLSI,EGL},'closure exceeds first-stage allowlist: '+str(order))
     chosen=dict(inv);chosen['elf']=dict(inv['elf'],libraries=[rows[x] for x in order])
     emit('closure',mode=args.mode,modules=order)
+    from pthread_inventory import candidates
+    for row in candidates([m for m in images if m.path.name in order]):
+        emit('pthread_candidates',**row)
     def execute(abi,mapped,bindings):
         require([m.path.name for m in mapped]==order,'mapped order mismatch')
         require(all(not r['pending'] for r in bindings),'unresolved closure imports: '+str([(r['path'],len(r['pending'])) for r in bindings]))

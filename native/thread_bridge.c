@@ -90,6 +90,9 @@ int nvg_pthread_create(uint64_t *out,const void *attr,void *(*fn)(void *),void *
 }
 int nvg_pthread_join(uint64_t t,void **out){return t?err(pthread_join(native(t),out)):3;}
 int nvg_pthread_detach(uint64_t t){return t?err(pthread_detach(native(t))):3;}
+/* Native thread termination preserves join value and native TLS destructors.
+ * Worker only; no promise of glibc-specific C++ unwind or cleanup ABI. */
+_Noreturn void nvg_worker_pthread_exit(void *value){pthread_exit(value);}
 int nvg_pthread_key_create(uint32_t *out,void (*fn)(void *)){
     if(!out)return 22;
     pthread_key_t k;int rc=pthread_key_create(&k,fn);if(rc)return err(rc);
@@ -102,6 +105,13 @@ int nvg_pthread_setspecific(uint32_t k,const void *p){return err(pthread_setspec
 void *nvg_pthread_getspecific(uint32_t k){return pthread_getspecific((pthread_key_t)k);}
 static pthread_mutex_t once_lock=PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t once_cv=PTHREAD_COND_INITIALIZER;
+static void once_abandoned(void *arg){
+    int32_t *p=arg;
+    pthread_mutex_lock(&once_lock);
+    __atomic_store_n(p,0,__ATOMIC_RELEASE);
+    pthread_cond_broadcast(&once_cv);
+    pthread_mutex_unlock(&once_lock);
+}
 int nvg_pthread_once(int32_t *p,void (*fn)(void)){
     if(!p||!fn||((uintptr_t)p%4))return 22;
     int rc=pthread_mutex_lock(&once_lock);if(rc)return err(rc);
@@ -114,7 +124,9 @@ int nvg_pthread_once(int32_t *p,void (*fn)(void)){
     if(v!=0){pthread_mutex_unlock(&once_lock);return 22;}
     __atomic_store_n(p,1,__ATOMIC_RELAXED);
     pthread_mutex_unlock(&once_lock);
+    pthread_cleanup_push(once_abandoned,p);
     fn();
+    pthread_cleanup_pop(0);
     pthread_mutex_lock(&once_lock);
     __atomic_store_n(p,2,__ATOMIC_RELEASE);
     pthread_cond_broadcast(&once_cv);

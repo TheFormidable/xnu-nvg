@@ -18,4 +18,5 @@ int nvg_pthread_equal(uint64_t,uint64_t);
 int nvg_pthread_attr_getstacksize(const void *,size_t *);
 int nvg_pthread_attr_getdetachstate(const void *,int *);
 int nvg_pthread_attr_setdetachstate(void *,int);
+_Noreturn void nvg_worker_pthread_exit(void *);
 #endif

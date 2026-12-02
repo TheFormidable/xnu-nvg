@@ -9,6 +9,19 @@ static int count;
 static uint32_t key;
 static atomic_int destructors;
 static uint64_t main_id;
+static int exit_value;
+static int32_t retry_once;
+static void abandoned_init(void){nvg_worker_pthread_exit(&exit_value);}
+static void *exit_worker(void *p){
+    assert(!nvg_pthread_setspecific(key,p));
+    nvg_worker_pthread_exit(p);
+}
+static void *abandon_worker(void *p){
+    (void)p; (void)nvg_pthread_once(&retry_once,abandoned_init);
+    assert(0);return NULL;
+}
+static int retry_count;
+static void retry_init(void){retry_count++;}
 static void init(void){count=42;}
 static void destroy(void *p){assert(p);atomic_fetch_add(&destructors,1);}
 static void *worker(void *p){
@@ -40,6 +53,15 @@ int main(void){
     for(int i=0;i<8;i++)assert(!nvg_pthread_create(&ids[i],g.attr,worker,&values[i]));
     for(int i=0;i<8;i++){void *out=NULL;assert(!nvg_pthread_join(ids[i],&out));assert(out==&values[i]);}
     assert(count==42&&once==2&&atomic_load(&destructors)==8);
+    uint64_t exit_id;void *result=NULL;
+    assert(!nvg_pthread_create(&exit_id,g.attr,exit_worker,&exit_value));
+    assert(!nvg_pthread_join(exit_id,&result)&&result==&exit_value);
+    assert(atomic_load(&destructors)==9);
+    assert(!nvg_pthread_create(&exit_id,g.attr,abandon_worker,NULL));
+    result=NULL;assert(!nvg_pthread_join(exit_id,&result)&&result==&exit_value);
+    assert(retry_once==0);
+    assert(!nvg_pthread_once(&retry_once,retry_init)&&retry_once==2&&retry_count==1);
+    puts("WORKER_PTHREAD_EXIT_FIXTURE PASS: join value, TLS destructor, abandoned once retry");
     assert(!nvg_pthread_key_delete(key));
     assert(!nvg_pthread_attr_destroy(g.attr));
     assert(nvg_pthread_attr_setstacksize(g.attr,2*1024*1024)==22);
