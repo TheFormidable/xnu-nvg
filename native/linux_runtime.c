@@ -49,6 +49,20 @@ int nvg_posix_memalign(void **out,size_t align,size_t n){
     if(rc)return rc==EINVAL?22:12;
     *out=p;return 0;
 }
+/* GNU memalign rounds a non-power-of-two alignment upward and accepts
+ * small alignments. Use the same allocator family as nvg_free/realloc. */
+void *nvg_memalign(size_t align,size_t n){
+    if(n>PTRDIFF_MAX||align>PTRDIFF_MAX){linux_errno=12;return NULL;}
+    size_t rounded=sizeof(void*);
+    while(rounded<align){
+        if(rounded>PTRDIFF_MAX/2){linux_errno=22;return NULL;}
+        rounded*=2;
+    }
+    void *p=NULL;
+    int saved=errno,rc=posix_memalign(&p,rounded,n?n:1);errno=saved;
+    if(rc){linux_errno=rc==EINVAL?22:12;return NULL;}
+    return p;
+}
 struct nvg_timespec { int64_t sec,nsec; };
 struct nvg_timeval { int64_t sec,usec; };
 static int time_error(int e){

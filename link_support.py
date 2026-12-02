@@ -72,7 +72,17 @@ def verify_worker_scope(abi):
         require(sym(main,name.encode())==address and sym(None,name.encode())==address,'worker global lookup mismatch: '+name)
     require(not vsym(pthread,b'pthread_once',b'GLIBC_9.99') and err(),'worker unknown version accepted')
     require(not op(b'/usr/lib/libSystem.B.dylib',0x101) and err(),'worker native dylib path accepted')
+    libc=op(b'libc.so.6',1)
+    require(libc,'worker libc handle missing')
+    for name,version in [('memalign',BASE),('clock_gettime','GLIBC_2.17')]:
+        address,_=abi.resolve(name,'libc.so.6',version,host)
+        require(address and sym(libc,name.encode())==address and vsym(libc,name.encode(),version.encode())==address,
+                'worker libc dynamic lookup mismatch: '+name)
+        require(sym(main,name.encode())==address and vsym(None,name.encode(),version.encode())==address,
+                'worker global libc lookup mismatch: '+name)
+    require(close(libc)==0,'worker libc close failed')
     require(close(main)==0 and close(pthread)==0,'worker handle cleanup')
+    print('ELF_WORKER_DYNAMIC_ALLOC_CLOCK PASS memalign=1 clock_gettime_GLIBC_2.17=1',flush=True)
     print('ELF_WORKER_DYNAMIC_SCOPE PASS pthread=13 main=13 exact_versions=13',flush=True)
 
 def verify_registry(abi,images,on_ready=None):

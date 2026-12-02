@@ -12,6 +12,7 @@ void *nvg_realloc(void*,size_t);
 void nvg_free(void*);
 size_t nvg_malloc_usable_size(void*);
 int nvg_posix_memalign(void**,size_t,size_t);
+void *nvg_memalign(size_t,size_t);
 struct nvg_timespec {int64_t sec,nsec;};
 struct nvg_timeval {int64_t sec,usec;};
 int nvg_clock_gettime(int,struct nvg_timespec*);
@@ -38,6 +39,21 @@ int main(void){
     assert(!nvg_posix_memalign(&q,64,128)&&q&&((uintptr_t)q%64)==0);
     nvg_free(q);
     q=nvg_malloc(0);assert(q);nvg_free(q);
+    *e=77;
+    const size_t alignments[]={0,1,8,16,64,96,4096};
+    const size_t expected[]={8,8,8,16,64,128,4096};
+    for(size_t i=0;i<sizeof(alignments)/sizeof(alignments[0]);i++){
+        unsigned char *v=nvg_memalign(alignments[i],129);
+        assert(v&&((uintptr_t)v%expected[i])==0&&*e==77);
+        memset(v,0x5a,129);assert(nvg_malloc_usable_size(v)>=129);
+        v=nvg_realloc(v,256);assert(v);
+        for(size_t k=0;k<129;k++)assert(v[k]==0x5a);
+        nvg_free(v);
+    }
+    q=nvg_memalign(4096,0);assert(q&&((uintptr_t)q%4096)==0);nvg_free(q);
+    assert(!nvg_memalign(64,SIZE_MAX)&&*e==12);
+    assert(!nvg_memalign(SIZE_MAX,64)&&*e==12);
+    puts("WORKER_MEMALIGN_FIXTURE PASS: rounded alignment, shared allocator, overflow");
     struct nvg_timespec t;struct nvg_timeval tv;
     for(int i=0;i<4;i++){assert(!nvg_clock_gettime(i,&t));assert(t.sec>=0&&t.nsec>=0&&t.nsec<1000000000);}
     assert(nvg_clock_gettime(999,&t)==-1&&*e==22);

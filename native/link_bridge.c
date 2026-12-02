@@ -156,10 +156,33 @@ static int address_info(const void *ptr,struct nvg_dl_info *out,void **extra,int
     if(found){*out=result;if(extra)*extra=detail;}
     return found;
 }
-int nvg_dladdr(const void *ptr,struct nvg_dl_info *out){return address_info(ptr,out,NULL,0);}
+/* Diagnostics only: a virtual provider function has a real callable
+ * address, but no ELF image or private glibc loader metadata. */
+static void trace_address(const void *ptr,int flag,int found){
+    unsigned n=atomic_load(&trace_budget);
+    while(n&&!atomic_compare_exchange_weak(&trace_budget,&n,n-1)){}
+    if(!n)return;
+    char provider[NAME]="",name[NAME]="";
+    pthread_mutex_lock(&lock);
+    if(frozen)for(unsigned i=0;i<count;i++){
+        const struct symbol *s=&symbols[i];
+        if(s->address==(uintptr_t)ptr&&!s->version[0]){
+            memcpy(provider,modules[s->id].name,NAME);
+            memcpy(name,s->name,NAME);break;
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    int saved=errno;
+    fprintf(stderr,"NVG_LINK_ADDRESS ptr=%p flag=%d ok=%d known_provider=%s known_symbol=%s\n",
+            ptr,flag,found,provider,name);
+    fflush(stderr);errno=saved;
+}
+int nvg_dladdr(const void *ptr,struct nvg_dl_info *out){
+    int rc=address_info(ptr,out,NULL,0);trace_address(ptr,0,rc);return rc;
+}
 int nvg_dladdr1(const void *ptr,struct nvg_dl_info *out,void **extra,int flag){
     if(flag!=1&&flag!=2)return 0;
-    return address_info(ptr,out,extra,flag);
+    int rc=address_info(ptr,out,extra,flag);trace_address(ptr,flag,rc);return rc;
 }
 int nvg_dl_iterate_phdr(int (*callback)(struct nvg_phdr_info *,size_t,void *),void *arg){
     if(!callback)return -1;
