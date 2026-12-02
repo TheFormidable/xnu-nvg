@@ -1,0 +1,61 @@
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1
+#else
+#define _POSIX_C_SOURCE 200809L
+#endif
+#include "guest_fd.h"
+#include "vfd.h"
+#include <assert.h>
+#include <stdio.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <stdint.h>
+#include <string.h>
+#include <pthread.h>
+int *nvg_errno_location(void);
+static unsigned opened,closed;
+static int op(void *p,uintptr_t *out){(void)p;*out=++opened;return 0;}
+static int caps(void *p,uintptr_t t,uint64_t *out){(void)p;assert(t);*out=7;return 0;}
+static void cl(void *p,uintptr_t t){(void)p;assert(t);closed++;}
+static void *worker(void *p){
+    int fd=*(int*)p;
+    for(int i=0;i<500;i++){
+        int d=nvg_guest_dup(fd,3,1);uint64_t v;
+        assert(d>=3&&nvg_guest_getfd(d)==1);
+        assert(!nvg_guest_caps(d,&v)&&v==7);
+        assert(!nvg_guest_close(d));
+    }return NULL;
+}
+int main(void){
+    struct nvg_vfd_ops ops={op,caps,cl};assert(!nvg_vfd_init(&ops,NULL));
+    assert(nvg_guest_empty());
+    int *err=nvg_errno_location();
+    int pipes[2];assert(!pipe(pipes));
+    int a=nvg_guest_import(pipes[0],0),b=nvg_guest_import(pipes[1],1);
+    assert(a>=3&&b>=3&&a!=b);
+    assert(!close(pipes[0])&&!close(pipes[1]));
+    int c=nvg_guest_open_control("/dev/nvidiactl",0x80002);
+    assert(c>=3&&c!=a&&c!=b&&nvg_guest_getfd(c)==1);
+    assert(nvg_guest_open_control("/dev/nvidia0",2)<0&&*err==19);
+    assert(nvg_guest_write(b,"x",1)==1);
+    char v=0;assert(nvg_guest_read(a,&v,1)==1&&v=='x');
+    assert(nvg_guest_read(c,&v,1)<0&&*err==95);
+    assert(nvg_guest_write(c,&v,1)<0&&*err==95);
+    uint64_t capability=0;assert(nvg_guest_caps(a,&capability)<0&&*err==25);
+    assert(!nvg_guest_caps(c,&capability)&&capability==7);
+    int d=nvg_guest_dup(c,100,0);assert(d>=100&&nvg_guest_getfd(d)==0);
+    assert(!nvg_guest_setfd(d,1)&&nvg_guest_getfd(d)==1);
+    assert(nvg_guest_getfd(c)==1);
+    assert(!nvg_guest_close(c)&&closed==0);
+    assert(nvg_guest_caps(c,&capability)<0&&*err==9);
+    pthread_t th[4];
+    for(int i=0;i<4;i++)assert(!pthread_create(&th[i],NULL,worker,&d));
+    for(int i=0;i<4;i++)assert(!pthread_join(th[i],NULL));
+    assert(!nvg_guest_close(d)&&opened==1&&closed==1);
+    assert(!nvg_guest_close(a)&&!nvg_guest_close(b));
+    int dev=open("/dev/null",O_RDONLY);assert(dev>=0);
+    assert(nvg_guest_import(dev,0)<0&&*err==95);assert(!close(dev));
+    assert(nvg_guest_import(-1,0)<0&&*err==9);
+    assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
+    puts("GUEST_FD_FIXTURE PASS: isolated integer namespace, mixed descriptors, flags, 2000 concurrent aliases and final close");
+}

@@ -36,3 +36,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread vfd.c test_vfd.c -o ../build/test_vfd
 ../build/test_vfd
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c test_guest_fd.c -o ../build/test_guest_fd
+../build/test_guest_fd
