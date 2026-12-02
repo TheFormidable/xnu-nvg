@@ -45,7 +45,11 @@ def extract(archive,dest,zstd):
     # dest is a newly created private staging directory.
     links=[];count=0;total=0
     with archive.open("rb") as f:
-        payload_offset(f)
+        offset=payload_offset(f)
+        # Popen inherits the OS file descriptor, not BufferedReader.tell().
+        # Python may have read ahead, even after seek() within its buffer.
+        # Synchronize the actual descriptor and do not read through f again.
+        os.lseek(f.fileno(),offset,os.SEEK_SET)
         proc=subprocess.Popen([zstd,"-dc"],stdin=f,stdout=subprocess.PIPE)
         try:
             with tarfile.open(fileobj=proc.stdout,mode="r|") as tf:
