@@ -5,3 +5,6 @@ build/
 *.so*
 *.run
 nvrm-caps.txt
+
+vendor-local/
+*.run.part
