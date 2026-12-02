@@ -2,7 +2,7 @@
 
 **Mission: become the primary proprietary NVIDIA graphics backend for TheFormidable's Fable fork of NullMoth on Intel macOS, ultimately replacing NVK and NAK in its NVIDIA production path.**
 
-Current implementation is experimental: physical NVRM control, RM version and card enumeration validated on macOS; stage 34 device-client lifecycle awaits physical validation. No vendor ICD execution, shader dispatch or working Vulkan implementation yet. NVK remains the existing production/reference and recovery path until acceptance gates are met. No proprietary NVIDIA binaries are shipped.
+Current implementation: stage 43 physically validated on RTX 5050 (three complete matrix rounds); stage 44 adds experimental unscheduled GPFIFO allocation and awaits compilation and hardware validation. RM registration, hierarchy, VA, system/local memory, CPU mapping, DMA binding, graphics TSG and context share passed. No GPU command execution or vendor ICD execution yet. NVK is a temporary development/reference and recovery path only. The final NVIDIA production dependency closure must exclude NVK and NAK, including transitive runtime and shader dependencies. No proprietary NVIDIA binaries are shipped.
 
 See [production architecture and migration gates](docs/FABLE-PRODUCTION.md) for the governing scope, Fable integration audit and release criteria. The milestone history below describes earlier research, not current production readiness.
 
