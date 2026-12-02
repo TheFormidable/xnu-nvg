@@ -11,6 +11,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <sys/uio.h>
+#include <limits.h>
 #include <errno.h>
 #include <string.h>
 int *nvg_errno_location(void);
@@ -303,4 +305,33 @@ int nvg_guest_release_claim(int fd,int consume){
     else if(consume){close_native(table[fd].host);table[fd]=(struct entry){0};}
     else table[fd].claimed=0;
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
+
+/* Trusted host setup only. Never an ELF import; no special-device import. */
+int nvg_guest_install_stdio_fd(int dest,int host){
+    if(dest<0||dest>2)return fail(22);
+    int owned=duplicate_native(host);if(owned<0)return -1;
+    struct stat st;int old=errno,rc=fstat(owned,&st),e=errno;errno=old;
+    if(rc||(!S_ISREG(st.st_mode)&&!S_ISFIFO(st.st_mode))){
+        close_native(owned);return fail(rc?map_error(e):95);
+    }
+    pthread_mutex_lock(&lock);
+    if(live(dest))rc=16;
+    else{table[dest]=(struct entry){HOST,owned,0,0,0};rc=0;}
+    pthread_mutex_unlock(&lock);
+    if(rc){close_native(owned);return fail(rc);}return 0;
+}
+struct nvg_write_iov {void *base;size_t length;};
+_Static_assert(sizeof(struct nvg_write_iov)==16,"Linux x86-64 iovec");
+ssize_t nvg_guest_writev(int fd,const struct nvg_write_iov *iov,int count){
+    if(count<0||count>1024)return fail(22);
+    if(count&&!iov)return fail(14);
+    struct iovec native[1024];size_t total=0;
+    for(int i=0;i<count;i++){
+        if(iov[i].length>(size_t)SSIZE_MAX-total)return fail(22);
+        native[i].iov_base=iov[i].base;native[i].iov_len=iov[i].length;total+=iov[i].length;
+    }
+    int pin=nvg_guest_pin_native(fd);if(pin<0)return -1;
+    int old=errno;ssize_t rc=writev(pin,native,count);int e=errno;errno=old;
+    close_native(pin);return rc<0?fail(map_error(e)):rc;
 }

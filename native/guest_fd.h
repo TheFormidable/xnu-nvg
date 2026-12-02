@@ -28,4 +28,5 @@ int nvg_guest_claim_native(int);
 int nvg_guest_release_claim(int,int);
 /* Internal import restricted to native socket descriptors. */
 int nvg_guest_import_socket(int,int);
+int nvg_guest_install_stdio_fd(int,int);
 #endif

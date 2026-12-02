@@ -137,3 +137,51 @@ class ABI_Test(unittest.TestCase):
             finally:
                 if fd>=0:close(fd)
         self.assertEqual(a.lib.nvg_guest_empty(),1)
+
+    def test_guest_stdio_slots_and_writev(self):
+        import tempfile
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        a=ABI(p,guest_fd=True);legacy=ABI(p);h=ctypes.CDLL(None)
+        I=ctypes.c_int;P=ctypes.c_void_p;S=ctypes.c_size_t
+        def fn(name,result,*args):
+            addr,backend=a.resolve(name,'libc.so.6','GLIBC_2.2.5',h)
+            self.assertTrue(addr and backend.startswith('linux_abi:nvg_guest_'))
+            return ctypes.CFUNCTYPE(result,*args)(addr)
+        init=a.lib.nvg_guest_stdio_init;init.argtypes=[I]*3;init.restype=I
+        shutdown=a.lib.nvg_guest_stdio_shutdown;shutdown.argtypes=[];shutdown.restype=I
+        fileno=fn('fileno',I,P);close=fn('close',I,I);flush=fn('fflush',I,P)
+        puts=fn('puts',I,ctypes.c_char_p);putchar=fn('putchar',I,I)
+        printf=fn('printf',I,ctypes.c_char_p)
+        class IOV(ctypes.Structure):
+            _fields_=[('base',P),('length',S)]
+        writev=fn('writev',ctypes.c_ssize_t,I,ctypes.POINTER(IOV),I)
+        with tempfile.TemporaryFile() as inp,tempfile.TemporaryFile() as out,tempfile.TemporaryFile() as err:
+            self.assertEqual(init(inp.fileno(),-1,err.fileno()),-1)
+            self.assertEqual(a.lib.nvg_guest_empty(),1)
+            self.assertEqual(init(inp.fileno(),out.fileno(),err.fileno()),0)
+            slots=[]
+            try:
+                for i,name in enumerate(('stdin','stdout','stderr')):
+                    addr,backend=a.resolve_data(name,'libc.so.6','GLIBC_2.2.5',8)
+                    self.assertEqual(backend,'linux_abi:guest_stdio_pointer_slot')
+                    self.assertNotEqual(addr,legacy.resolve_data(name,'libc.so.6','GLIBC_2.2.5',8)[0])
+                    slots.append(ctypes.c_void_p.from_address(addr))
+                    self.assertEqual(fileno(slots[-1].value),i)
+                    self.assertEqual(close(i),-1)
+                self.assertEqual(puts(b'guest'),0)
+                self.assertEqual(putchar(ord('!')),ord('!'))
+                self.assertEqual(printf(b'ok'),2)
+                self.assertEqual(flush(None),0)
+                b1=ctypes.create_string_buffer(b'one');b2=ctypes.create_string_buffer(b'two')
+                v=(IOV*2)(IOV(ctypes.addressof(b1),3),IOV(ctypes.addressof(b2),3))
+                self.assertEqual(writev(2,v,2),6)
+                self.assertEqual(writev(2,v,1025),-1)
+                self.assertEqual(writev(999,v,2),-1)
+                out.seek(0);err.seek(0)
+                self.assertEqual(out.read(),b'guest\n!ok')
+                self.assertEqual(err.read(),b'onetwo')
+            finally:self.assertEqual(shutdown(),0)
+            self.assertTrue(all(s.value is None for s in slots))
+            self.assertEqual(a.lib.nvg_guest_empty(),1)
+            out.write(b'host remains open')

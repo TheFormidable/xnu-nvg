@@ -1,0 +1,7 @@
+# Stage 21: standard guest streams and writev
+
+Physical stage 20: legacy internal=258017 host=482 pending=264; guest internal=258017 host=518 pending=228. Both reports show no vendor/GPU execution. The guest profile now has its own stable standard stream slots, trusted setup with duplicate ordinary file/pipe descriptors in guest slots 0/1/2, rollback and explicit teardown. The guest resolver redirects printf/puts/putchar/fflush; fflush(NULL) only flushes registered guest streams. Legacy profile remains unchanged. The RW report tests setup against three temporary files, checks fileno, then verifies teardown. No host stdio streams are replaced or closed. Tests exercise resolved pointers and rollback, guest slots, output isolation and vector writes.
+
+writev adds one exact libc GLIBC_2.2.5 import observed in GPUComp's pending report (forecast guest=519, pending=227; verify on hardware). Limit 1024 vectors, explicit Linux iovec layout, overflow and pin checks.
+
+Limitations: setup/teardown and standard stream reassignment require quiescent guest; concurrent close/use is not supported. Explicit source descriptors must be regular files or pipes; terminals and special devices are not automatically imported. Inline glibc FILE layout remains unsupported, standard stream close/dup2 restrictions remain, and native stdio calls on arbitrary pointers are not sandboxed. NVRM backend remains independent and no RM escape is implemented. No proprietary code is executed. Fable untouched.

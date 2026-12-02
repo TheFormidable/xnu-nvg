@@ -54,7 +54,20 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest
     require(not guest_fd or abi_runtime is not None,'guest fd profile needs ABI runtime')
     abi=ABI(abi_runtime,guest_fd=guest_fd) if abi_runtime is not None else None
     mappings=[];images=[];rows=[];total=0
+    stdio_ready=False;stdio_files=[]
     try:
+        if guest_fd:
+            import tempfile
+            for _ in range(3):stdio_files.append(tempfile.TemporaryFile())
+            init=abi.lib.nvg_guest_stdio_init
+            init.argtypes=[ctypes.c_int]*3;init.restype=ctypes.c_int
+            require(init(*(f.fileno() for f in stdio_files))==0,'guest stdio setup refused')
+            stdio_ready=True
+            for i,name in enumerate(('stdin','stdout','stderr')):
+                slot,_=abi.resolve_data(name,'libc.so.6','GLIBC_2.2.5',8)
+                require(slot and ctypes.c_void_p.from_address(slot).value,'guest stdio slot missing')
+                fileno=abi.lib.nvg_guest_fileno;fileno.argtypes=[ctypes.c_void_p];fileno.restype=ctypes.c_int
+                require(fileno(ctypes.c_void_p.from_address(slot).value)==i,'guest standard descriptor mismatch')
         for entry in inventory['elf']['libraries']:
             p=(root/entry['path']).resolve(strict=True)
             require(p.is_relative_to(root),"path escapes root")
@@ -134,12 +147,18 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest
         link_report=verify_registry(abi,images) if abi is not None else None
         pending=[p for row in rows for p in row['pending']]
         return dict(stage="NATIVE_RW_BINDINGS_ONLY",driver_execution=False,gpu_execution=False,constructors_executed=False,
-                    images=rows,descriptor_profile='guest' if guest_fd else 'legacy_native',tls_runtime=tls_report,link_registry=link_report,abi_runtime=bool(abi),total_internal=sum(r['internal_relocations'] for r in rows),
+                    images=rows,descriptor_profile='guest' if guest_fd else 'legacy_native',guest_stdio_preflight=stdio_ready,tls_runtime=tls_report,link_registry=link_report,abi_runtime=bool(abi),total_internal=sum(r['internal_relocations'] for r in rows),
                     total_host_bound=sum(len(r['host_bound']) for r in rows),total_pending=len(pending),
                     pending_categories=dict(Counter(x['category'] for x in pending)),
                     note="Actual process mappings and host pointers, readback verified. Mappings released before report; no vendor code executable. Host bindings are not yet runtime-tested in vendor code.")
     finally:
-        for b in mappings:b.close()
+        try:
+            if stdio_ready:
+                require(abi.lib.nvg_guest_stdio_shutdown()==0,'guest stdio teardown refused')
+                require(abi.lib.nvg_guest_empty()==1,'guest descriptor leak')
+        finally:
+            for f in stdio_files:f.close()
+            for b in mappings:b.close()
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--driver-dir',type=Path,required=True);p.add_argument('--inventory',type=Path,required=True);p.add_argument('--tls-runtime',type=Path);p.add_argument('--abi-runtime',type=Path);p.add_argument('--extra-inventory',type=Path,action='append',default=[]);p.add_argument('--output',type=Path,default=Path('native-bind.json'));p.add_argument('--guest-fd',action='store_true',help='experimental unified guest descriptor profile, RW only');a=p.parse_args()

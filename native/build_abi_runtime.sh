@@ -33,6 +33,8 @@ from sys import path
 path.insert(0,'..')
 from abi_support import ABI
 ABI(sys.argv[1],guest_fd=True)
+for name in ('guest_stdio_init','guest_stdio_shutdown','guest_stdio_slot'):
+    getattr(lib,'nvg_'+name)
 print("ABI_RUNTIME_LOAD PASS: required native exports and guest profile")
 PY
 mv -f "$tmp" "$out"

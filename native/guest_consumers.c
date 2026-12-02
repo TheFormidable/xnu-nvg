@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <string.h>
+#include <stdarg.h>
 int *nvg_errno_location(void);
 FILE *nvg_fdopen(int,const char *);
 int nvg_fclose(FILE *);
@@ -30,6 +31,9 @@ void *nvg_guest_mmap(void *p,size_t n,int prot,int flags,int fd,int64_t off){
 #define LIMIT 1024
 struct owner {void *stream;int kind,fd;};
 static struct owner owners[LIMIT];
+/* Lifecycle setup/teardown requires a quiescent guest. Slots have stable addresses. */
+static FILE *standard[3],*standard_owned[3];
+static int standard_ready;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
 static int register_owner(void *stream,int kind,int fd){
     pthread_mutex_lock(&lock);int i;
@@ -77,6 +81,10 @@ FILE *nvg_guest_fopen(const char *path,const char *mode){
 int nvg_guest_fileno(FILE *f){return get_owner(f,1,0);}
 int nvg_guest_fclose(FILE *f){
     int fd=get_owner(f,1,1);if(fd<0)return -1;
+    for(int i=0;i<3;i++){
+        if(standard[i]==f)standard[i]=NULL;
+        if(standard_owned[i]==f)standard_owned[i]=NULL;
+    }
     int rc=nvg_fclose(f),e=*nvg_errno_location();
     int release=nvg_guest_release_claim(fd,1);
     if(rc){fail(e);return rc;}return release;
@@ -100,4 +108,65 @@ int nvg_guest_closedir(struct nvg_dir *d){
     int rc=nvg_closedir(d),e=*nvg_errno_location();
     int release=nvg_guest_release_claim(fd,1);
     if(rc){fail(e);return rc;}return release;
+}
+
+/* Explicit, host-only setup. Duplicate sources, never close the host originals.
+ * No implicit process-wide stdio replacement. */
+int nvg_guest_stdio_init(int input,int output,int error){
+    if(standard_ready)return fail(16);
+    int sources[3]={input,output,error},installed=0;
+    const char *modes[3]={"r","w","w"};
+    for(int i=0;i<3;i++){
+        if(nvg_guest_install_stdio_fd(i,sources[i]))goto rollback;
+        installed++;
+        standard_owned[i]=nvg_guest_fdopen(i,modes[i]);
+        if(!standard_owned[i])goto rollback;
+    }
+    for(int i=0;i<3;i++)standard[i]=standard_owned[i];
+    standard_ready=1;return 0;
+rollback:;
+    int e=*nvg_errno_location();
+    for(int i=0;i<installed;i++){
+        if(standard_owned[i])nvg_guest_fclose(standard_owned[i]);
+        else nvg_guest_close(i);
+    }
+    return fail(e);
+}
+int nvg_guest_stdio_shutdown(void){
+    if(!standard_ready)return fail(22);
+    int rc=0,e=0;
+    for(int i=0;i<3;i++){
+        if(standard_owned[i]&&nvg_guest_fclose(standard_owned[i])){rc=-1;e=*nvg_errno_location();}
+        standard[i]=NULL;
+    }
+    standard_ready=0;return rc?fail(e):0;
+}
+void *nvg_guest_stdio_slot(unsigned i){return i<3?&standard[i]:NULL;}
+int nvg_vfprintf(FILE *,const char *,va_list);
+int nvg_fputs(const char *,FILE *);
+int nvg_fputc(int,FILE *);
+int nvg_fflush(FILE *);
+int nvg_guest_printf(const char *format,...){
+    FILE *f=standard[1];if(get_owner(f,1,0)<0)return -1;
+    va_list ap;va_start(ap,format);int rc=nvg_vfprintf(f,format,ap);va_end(ap);return rc;
+}
+int nvg_guest_puts(const char *s){
+    FILE *f=standard[1];if(get_owner(f,1,0)<0)return -1;
+    flockfile(f);
+    int rc=nvg_fputs(s,f);
+    if(rc>=0)rc=nvg_fputc('\n',f);
+    funlockfile(f);return rc<0?-1:0;
+}
+int nvg_guest_putchar(int v){
+    FILE *f=standard[1];return get_owner(f,1,0)<0?-1:nvg_fputc(v,f);
+}
+int nvg_guest_fflush(FILE *f){
+    if(f)return get_owner(f,1,0)<0?-1:nvg_fflush(f);
+    /* Only registered guest FILEs, not unrelated host streams. */
+    int rc=0,e=0;
+    pthread_mutex_lock(&lock);
+    for(int i=0;i<LIMIT;i++)if(owners[i].stream&&owners[i].kind==1)
+        if(nvg_fflush(owners[i].stream)){rc=-1;e=*nvg_errno_location();}
+    pthread_mutex_unlock(&lock);
+    return rc?fail(e):0;
 }
