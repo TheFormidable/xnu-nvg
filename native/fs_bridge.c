@@ -7,6 +7,8 @@
 #include "fs_bridge.h"
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
 #ifndef __APPLE__
 #include <sys/sysmacros.h>
 #endif
@@ -156,3 +158,21 @@ int nvg_scandir(const char *path,struct nvg_dirent ***out,nvg_filter select,nvg_
     *out=v;*nvg_errno_location()=saved;return (int)n;
 }
 int nvg_scandir64(const char *p,struct nvg_dirent ***out,nvg_filter f,nvg_compare c){return nvg_scandir(p,out,f,c);}
+
+/* Linux __xmknod v0: only ordinary files and FIFOs in the isolated
+ * worker. Never manufacture Linux device nodes or route to host devices. */
+int nvg_worker_xmknod(int ver,const char *path,uint32_t mode,const uint64_t *dev){
+    if(ver!=0)return fail(EINVAL);
+    if(!path||!dev)return fail(EFAULT);
+    if(mode&~0177777u)return fail(EINVAL);
+    uint32_t type=mode&0170000u;
+    if(type==0020000u||type==0060000u)return fail(EPERM);
+    if(type&&type!=0100000u&&type!=0010000u)return fail(ENOTSUP);
+    int saved=errno,rc,e;
+    if(type==0010000u)rc=mkfifo(path,(mode_t)(mode&07777u));
+    else{
+        int fd=open(path,O_WRONLY|O_CREAT|O_EXCL,(mode_t)(mode&07777u));
+        rc=fd<0?-1:close(fd);
+    }
+    e=errno;errno=saved;return rc?fail(e):0;
+}

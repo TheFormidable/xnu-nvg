@@ -398,7 +398,7 @@ static int copy_once(struct submit_context *s){
         atomic_thread_fence(memory_order_acquire);
         uint64_t finish=monotonic_ns();
         if(!finish){r->failure=5;break;}
-        uint64_t ns=finish-start;
+        uint64_t ns=finish-start;r->submit_ns+=ns;
         if(!r->waves||ns<r->min_wave_ns)r->min_wave_ns=ns;
         if(ns>r->max_wave_ns)r->max_wave_ns=ns;
         unsigned offset=nvg_copy_offset(j%2),len=nvg_copy_length(j%2);
@@ -408,12 +408,19 @@ static int copy_once(struct submit_context *s){
             uint8_t expected=i<downloaded?nvg_copy_pattern(i):0;
             if(arena[NVG_COPY_SRC+i]!=nvg_copy_pattern(i)||arena[NVG_COPY_DST+i]!=expected){r->failure=13;break;}
         }
-        if(vram)for(uint64_t i=0;!r->failure&&i<NVG_VRAM_BYTES;i++){
-            uint8_t expected=i>=NVG_VRAM_DATA&&i<NVG_VRAM_DATA+uploaded?nvg_copy_pattern(i-NVG_VRAM_DATA):0;
-            if(local[i]!=expected)r->failure=16;
+        /* BAR1 is mapped allocation memory, not MMIO registers. Aligned
+         * 64-bit reads compare every byte while reducing PCIe read count. */
+        if(vram)for(uint64_t i=0;!r->failure&&i<NVG_VRAM_BYTES;i+=8){
+            uint64_t expected=0;
+            if(i>=NVG_VRAM_DATA&&i<NVG_VRAM_DATA+uploaded)
+                for(unsigned k=0;k<8;k++)expected|=(uint64_t)nvg_copy_pattern(i-NVG_VRAM_DATA+k)<<(8*k);
+            if(*(const volatile uint64_t*)(local+i)!=expected)r->failure=16;
         }
         for(uint64_t i=NVG_COPY_SRC+NVG_COPY_BYTES;!r->failure&&i<NVG_COPY_DST;i++)if(arena[i])r->failure=14;
         for(uint64_t i=NVG_COPY_DST+NVG_COPY_BYTES;!r->failure&&i<NVG_ARENA_BYTES;i++)if(arena[i])r->failure=14;
+        uint64_t checked=monotonic_ns();
+        if(!checked||checked<finish){r->failure=5;break;}
+        r->verify_ns+=checked-finish;
         if(r->failure)break;
         r->completed++;r->waves++;r->reserved+=len;
     }

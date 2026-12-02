@@ -60,8 +60,8 @@ class Channel(C.Structure):
     _fields_=[('error',C.c_uint32),('buffer',C.c_uint32),('fifo_offset',C.c_uint64)]+[(n,C.c_uint32) for n in ('fifo_entries','flags','context','vaspace','handle_vaspace')]+[('userd',C.c_uint32*8),('userd_offset',C.c_uint64*8)]+[(n,C.c_uint32) for n in ('engine','cid','subdevice_id','ecc')]+[(n,ChannelDesc) for n in ('instance_mem','userd_mem','ramfc_mem','method_mem')]+[('phys_group',C.c_uint32),('internal_flags',C.c_uint32),('error_mem',ChannelDesc),('ecc_mem',ChannelDesc),('pid',C.c_uint32),('subpid',C.c_uint32),('encrypt_iv',C.c_uint32*3),('decrypt_iv',C.c_uint32*3),('nonce',C.c_uint32*8),('tpc_config',C.c_uint32)]
 assert C.sizeof(Channel)==376 and Channel.userd_offset.offset==72 and Channel.tpc_config.offset==368
 class SubmitResult(C.Structure):
-    _fields_=[(n,C.c_uint32) for n in ('phase','published','doorbell','completed','value','put','token_match','timed_out','expected','waves','failure','reserved')]+[(n,C.c_uint64) for n in ('elapsed_ns','min_wave_ns','max_wave_ns')]
-assert C.sizeof(SubmitResult)==72
+    _fields_=[(n,C.c_uint32) for n in ('phase','published','doorbell','completed','value','put','token_match','timed_out','expected','waves','failure','reserved')]+[(n,C.c_uint64) for n in ('elapsed_ns','min_wave_ns','max_wave_ns','submit_ns','verify_ns')]
+assert C.sizeof(SubmitResult)==88
 
 def main():
     if sys.argv[1:] not in ([],['--execute-one'],['--execute-series'],['--execute-stress'],['--execute-wrap'],['--probe-engines'],['--execute-copy'],['--execute-vram']):return 2
@@ -303,6 +303,7 @@ def main():
                     print('NVRM_FIRST_SUBMIT_RESULT transport=%d errno=%d phase=%d published=%d doorbell=%d completed=%d semaphore=0x%x put=%d token_match=%d timed_out=%d'%(submit_rc,errno() if submit_rc else 0,execution.phase,execution.published,execution.doorbell,execution.completed,execution.value,execution.put,execution.token_match,execution.timed_out),flush=True)
             if execute_one:
                 print('NVRM_SERIES_RESULT packets=%d/%d waves=%d doorbells=%d elapsed_us=%.3f min_wave_us=%.3f max_wave_us=%.3f failure=%d'%(execution.completed,expected,execution.waves,execution.doorbell,execution.elapsed_ns/1000,execution.min_wave_ns/1000,execution.max_wave_ns/1000,execution.failure),flush=True)
+            if execute_copy:print('NVRM_COPY_TIMING submit_us=%.3f verify_us=%.3f elapsed_us=%.3f'%(execution.submit_ns/1000,execution.verify_ns/1000,execution.elapsed_ns/1000),flush=True)
             if execute_copy:print(('NVRM_VRAM_COPY_RESULT' if execute_vram else 'NVRM_COPY_RESULT')+' completed=%d/%d verified_bytes=%d failure=%d rm_status_or_class=0x%x'%(execution.completed,expected,execution.reserved if not execution.failure else 0,execution.failure,execution.reserved if execution.failure in (11,12) else 0),flush=True)
             if execute_wrap:print('NVRM_WRAP_RESULT completed=%d wraps=%d final_put=%d ring_entries=512'%(execution.completed,execution.completed//512,execution.put),flush=True)
             schedule_cycles+=1

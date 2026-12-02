@@ -114,3 +114,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 test_blackwell_packet.c -o ../build/test_blackwell_packet
 ../build/test_blackwell_packet
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 jump_bridge.c test_jump_bridge.c -o ../build/test_jump_bridge
+../build/test_jump_bridge

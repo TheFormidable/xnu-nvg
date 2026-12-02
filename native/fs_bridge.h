@@ -37,4 +37,5 @@ int nvg_scandir(const char *,struct nvg_dirent ***,nvg_filter,nvg_compare);
 int nvg_scandir64(const char *,struct nvg_dirent ***,nvg_filter,nvg_compare);
 int nvg_alphasort(const struct nvg_dirent **,const struct nvg_dirent **);
 int nvg_alphasort64(const struct nvg_dirent **,const struct nvg_dirent **);
+int nvg_worker_xmknod(int,const char *,uint32_t,const uint64_t *);
 #endif

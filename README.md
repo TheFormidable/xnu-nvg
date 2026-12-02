@@ -76,3 +76,5 @@ Stage 58: stage 57 confirmed 1024/1024, two GPFIFO wraps, 105 us observed, compl
 Stage 59: stage 58 confirmed all four engine objects and complete cleanup; worker pending=42. Explicit --execute-copy attempts 4 KiB and 12 KiB virtual system-memory copies using owned CAB5 object, RM class-engine query, CE completion semaphores and destination/source/guard verification. Worker alarm, raise and setsid adapters isolated. Experimental: save work before execution.
 
 Stage 60: stage 59 physically passed 16 KiB system-memory copy, 30/30 objects, 29/29 connections, worker pending=38. Explicit --execute-vram adds separate 64 KiB VRAM and VA allocation, four CAB5 copies RAM→VRAM→RAM, full data/guard checks, no retries. Experimental, save work first. ABI and Fable unchanged.
+
+Stage 61: stage 60 validated four RAM/VRAM transfers, 32 KiB, 32/32 objects and connections. Copy timing now separates submit/poll from full verification, using aligned 64-bit VRAM allocation reads. Isolated worker opaque _setjmp/longjmp pair and __xmknod FIFO/regular subset; seven expected fewer relocations. No Fable edits.
