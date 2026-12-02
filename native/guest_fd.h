@@ -24,4 +24,6 @@ int nvg_guest_pipe2(int [2],int);
 int64_t nvg_guest_lseek(int,int64_t,int);
 int nvg_guest_ftruncate(int,int64_t);
 int nvg_guest_fcntl(int,int,int);
+int nvg_guest_claim_native(int);
+int nvg_guest_release_claim(int,int);
 #endif

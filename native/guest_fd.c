@@ -15,7 +15,7 @@
 #include <string.h>
 int *nvg_errno_location(void);
 enum { FREE=0, HOST=1, CONTROL=2, LIMIT=1024 };
-struct entry {int kind,host,cloexec;nvg_vfd token;};
+struct entry {int kind,host,cloexec;nvg_vfd token;int claimed;};
 static struct entry table[LIMIT];
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
 static int fail(int e){*nvg_errno_location()=e;return -1;}
@@ -53,7 +53,7 @@ int nvg_guest_import(int host,int cloexec){
     }
     pthread_mutex_lock(&lock);
     int i=slot(3);
-    if(i>=0)table[i]=(struct entry){HOST,owned,cloexec,0};
+    if(i>=0)table[i]=(struct entry){HOST,owned,cloexec,0,0};
     pthread_mutex_unlock(&lock);
     if(i<0){close_native(owned);return fail(24);}return i;
 }
@@ -62,7 +62,7 @@ int nvg_guest_open_control(const char *path,int flags){
     int i=slot(3),rc=0;nvg_vfd token=0;
     if(i<0)rc=24;
     else if(!(rc=nvg_vfd_open(path,flags,&token)))
-        table[i]=(struct entry){CONTROL,-1,!!(flags&0x80000),token};
+        table[i]=(struct entry){CONTROL,-1,!!(flags&0x80000),token,0};
     pthread_mutex_unlock(&lock);
     return rc?fail(rc):i;
 }
@@ -73,7 +73,7 @@ int nvg_guest_dup(int fd,int minimum,int cloexec){
     if(!live(fd))rc=9;
     else if((i=slot(minimum))<0)rc=24;
     else{
-        struct entry e=table[fd];e.cloexec=cloexec;
+        struct entry e=table[fd];e.cloexec=cloexec;e.claimed=0;
         if(e.kind==CONTROL)rc=nvg_vfd_dup(e.token,&e.token);
         else{e.host=duplicate_native(e.host);if(e.host<0)rc=*nvg_errno_location();}
         if(!rc)table[i]=e;
@@ -93,6 +93,7 @@ int nvg_guest_setfd(int fd,int flags){
 int nvg_guest_close(int fd){
     pthread_mutex_lock(&lock);
     if(!live(fd)){pthread_mutex_unlock(&lock);return fail(9);}
+    if(table[fd].claimed){pthread_mutex_unlock(&lock);return fail(16);}
     struct entry e=table[fd];int rc=0;
     if(e.kind==CONTROL)rc=nvg_vfd_close(e.token);
     else close_native(e.host);
@@ -198,8 +199,9 @@ int nvg_guest_dup2(int fd,int dest){
     pthread_mutex_lock(&lock);
     int rc=0;
     if(!live(fd))rc=9;
+    else if(fd!=dest&&table[dest].claimed)rc=16;
     else if(fd!=dest){
-        struct entry e=table[fd];e.cloexec=0;
+        struct entry e=table[fd];e.cloexec=0;e.claimed=0;
         /* Prepare alias before changing destination. */
         if(e.kind==CONTROL)rc=nvg_vfd_dup(e.token,&e.token);
         else{e.host=duplicate_native(e.host);if(e.host<0)rc=*nvg_errno_location();}
@@ -280,4 +282,23 @@ int nvg_guest_fcntl(int fd,int cmd,int arg){
     if(v&O_APPEND)out|=0x400;
     if(v&O_NONBLOCK)out|=0x800;
     return out|0x8000;
+}
+
+/* FILE/DIR adapters exclusively claim the guest slot. The returned host pin
+ * is independent and must be closed by the consumer. No guest code calls
+ * these helpers directly. The claim prevents close/dup2 reuse of the slot. */
+int nvg_guest_claim_native(int fd){
+    pthread_mutex_lock(&lock);int v;
+    if(!live(fd))v=fail(9);
+    else if(table[fd].kind!=HOST)v=fail(95);
+    else if(table[fd].claimed)v=fail(16);
+    else{v=duplicate_native(table[fd].host);if(v>=0)table[fd].claimed=1;}
+    pthread_mutex_unlock(&lock);return v;
+}
+int nvg_guest_release_claim(int fd,int consume){
+    pthread_mutex_lock(&lock);int rc=0;
+    if(!live(fd)||table[fd].kind!=HOST||!table[fd].claimed)rc=9;
+    else if(consume){close_native(table[fd].host);table[fd]=(struct entry){0};}
+    else table[fd].claimed=0;
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
