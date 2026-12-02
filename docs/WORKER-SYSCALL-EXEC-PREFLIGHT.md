@@ -1,0 +1,6 @@
+# Stage 64 — syscall, signals and executable preflight
+Stage 63 confirmed 16 pending: EGL 1, glsi 0, eglcore 5, gpucomp 10. Worker 714 host and 16 reviewed weak zero. 
+syscall() translates only named Linux x86-64 numbers, uses existing descriptor/clock/identity adapters, never forwards raw numbers to Darwin. Unknown numbers return Linux ENOSYS and log up to 32 numbers (not arguments). This is partial coverage, not proof of vendor requirements. No raw futex, mmap or thread-ID passthrough. 
+Worker-only sigaction/signal translate basic one-argument handlers, flags and masks. Linux sigaction 152 bytes, no SA_SIGINFO, SA_RESTORER, alternate stack or RT signals. Do not change unrelated native callbacks. kill restricted to self (including probe signal 0). Disposition changes should be serialized and signals blocked while changing handlers; callbacks must be async-signal-safe. 
+Expected 10 pending after six relocation bindings. No fake libc version, affinity, mallinfo or morestack. 
+Static ELF preflight hashes all four libraries, models page-level W^X and GNU RELRO, DT_NEEDED ordering and init entries, reports gaps/missing/cycles. Separate fixed six-byte local x86-64 fixture tests RW-to-RX transition and returns 42. No vendor pages made executable, no constructors invoked. A passing preflight is not a loadable ICD. Fable untouched.

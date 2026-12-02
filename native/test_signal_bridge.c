@@ -11,7 +11,10 @@
 #include <pthread.h>
 #include <errno.h>
 #include <string.h>
+#include <unistd.h>
 int *nvg_errno_location(void);
+static volatile sig_atomic_t seen;
+static void handler(int sig){seen=sig;}
 static void *worker(void *arg){
     (void)arg;struct nvg_sigset s;
     assert(!nvg_pthread_sigmask(0,NULL,&s)&&nvg_sigismember(&s,10)==1);
@@ -47,5 +50,17 @@ int main(void){
     assert(!nvg_pthread_sigmask(2,&original,NULL));
     assert(!nvg_pthread_sigmask(0,NULL,&now)&&!memcmp(&original,&now,sizeof(now)));
     assert(nvg_guest_empty());
+    struct nvg_sigaction before,act={.handler=(uintptr_t)handler,.flags=0x10000000},current;
+    assert(!nvg_worker_sigaction(10,NULL,&before));
+    assert(!nvg_worker_sigaction(10,&act,&current)&&current.handler==before.handler);
+    assert(!nvg_worker_sigaction(10,NULL,&current)&&current.handler==(uintptr_t)handler);
+    assert(!nvg_worker_kill((int)getpid(),10)&&seen==10);
+    assert(nvg_worker_signal(10,1)==(uintptr_t)handler);
+    assert(!nvg_worker_kill((int)getpid(),10)&&seen==10);
+    assert(nvg_worker_kill(0,10)==-1&&*e==95);
+    assert(nvg_worker_sigaction(9,&act,NULL)==-1&&*e==22);
+    act.flags=4;assert(nvg_worker_sigaction(10,&act,NULL)==-1&&*e==95);
+    assert(!nvg_worker_sigaction(10,&before,NULL));
+    puts("WORKER_SIGNAL_FIXTURE PASS: translated callback, dispositions, self kill and unsupported flags");
     puts("SIGNAL_PPOLL_FIXTURE PASS: Linux signal sets, thread masks, poll timeout, readiness and atomic-mask refusal");
 }

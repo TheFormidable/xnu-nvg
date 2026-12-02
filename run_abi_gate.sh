@@ -34,3 +34,4 @@ python3 native_bind.py \
   --guest-fd --worker-rw \
   --output full-bind-worker-rw.json
 python3 -m unittest discover -s tests -v
+python3 elf_exec_preflight.py --driver-dir vendor-local/620.70.06 --inventory icd-report.json --extra-inventory eglcore-report.json --output elf-exec-preflight.json

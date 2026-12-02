@@ -11,6 +11,8 @@
 #include <errno.h>
 #include <limits.h>
 #include <string.h>
+#include <stdatomic.h>
+#include <unistd.h>
 int *nvg_errno_location(void);
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static int err(int e){
@@ -105,4 +107,81 @@ int nvg_guest_ppoll(struct nvg_pollfd *fds,size_t n,const struct nvg_poll_timesp
         if(requested!=guest.bits[0])return fail(95);
     }
     return nvg_guest_poll(fds,n,ms);
+}
+
+/* Disposable worker only. One-argument handlers, Linux signal numbering.
+ * No SA_SIGINFO, custom restorer, alternate-stack or RT signal ABI. */
+_Static_assert(ATOMIC_POINTER_LOCK_FREE==2,"signal handlers need lock-free publication");
+static _Atomic(uintptr_t) handlers[32];
+static pthread_mutex_t disposition_lock=PTHREAD_MUTEX_INITIALIZER;
+static void worker_trampoline(int n){
+    for(int i=1;i<32;i++)if(host_signal[i]==n){
+        uintptr_t p=atomic_load_explicit(&handlers[i],memory_order_acquire);
+        if(p>1&&p!=UINTPTR_MAX)((void (*)(int))p)(i);
+        return;
+    }
+}
+static int host_flags(uint32_t flags,int *out){
+    const uint32_t supported=0x00000001u|0x00000002u|0x10000000u|0x40000000u;
+    if(flags&~supported)return 95;
+    int f=0;
+    if(flags&1)f|=SA_NOCLDSTOP;
+    if(flags&2)f|=SA_NOCLDWAIT;
+    if(flags&0x10000000u)f|=SA_RESTART;
+    if(flags&0x40000000u)f|=SA_NODEFER;
+    *out=f;return 0;
+}
+static int guest_action(int sig,const struct sigaction *native,struct nvg_sigaction *out){
+    if(native->sa_flags&SA_SIGINFO)return 95;
+    struct nvg_sigaction g={0};
+    if(native->sa_handler==SIG_DFL)g.handler=0;
+    else if(native->sa_handler==SIG_IGN)g.handler=1;
+    else if(native->sa_handler==worker_trampoline){
+        g.handler=atomic_load_explicit(&handlers[sig],memory_order_acquire);
+        if(g.handler<=1||g.handler==UINTPTR_MAX)return 95;
+    }else return 95; /* no native callbacks returned to the guest */
+    if(native->sa_flags&(SA_ONSTACK|SA_RESETHAND))return 95;
+    if(native->sa_flags&SA_NOCLDSTOP)g.flags|=1;
+    if(native->sa_flags&SA_NOCLDWAIT)g.flags|=2;
+    if(native->sa_flags&SA_RESTART)g.flags|=0x10000000u;
+    if(native->sa_flags&SA_NODEFER)g.flags|=0x40000000u;
+    from_native(&native->sa_mask,&g.mask);*out=g;return 0;
+}
+int nvg_worker_sigaction(int sig,const struct nvg_sigaction *act,struct nvg_sigaction *old){
+    if(sig<=0||sig>=32||!host_signal[sig]||(act&&(sig==9||sig==19)))return fail(22);
+    struct sigaction next={0},before;
+    if(act){
+        if(act->handler==UINTPTR_MAX||act->restorer||!representable(&act->mask))return fail(95);
+        int rc=host_flags((uint32_t)act->flags,&next.sa_flags);if(rc)return fail(rc);
+        if(sigemptyset(&next.sa_mask))return fail(err(errno));
+        apply_set(&next.sa_mask,&act->mask,0);
+        next.sa_handler=act->handler==0?SIG_DFL:act->handler==1?SIG_IGN:worker_trampoline;
+    }
+    int saved=errno,rc=0;struct nvg_sigaction previous;
+    pthread_mutex_lock(&disposition_lock);
+    if(sigaction(host_signal[sig],NULL,&before))rc=err(errno);
+    else if((rc=guest_action(sig,&before,&previous))==0&&act){
+        uintptr_t prior=atomic_load_explicit(&handlers[sig],memory_order_relaxed);
+        /* Keep the prior callback live when replacing it with DFL/IGN.
+         * Only explicit guest callbacks are published for the trampoline. */
+        if(act->handler>1)atomic_store_explicit(&handlers[sig],act->handler,memory_order_release);
+        if(sigaction(host_signal[sig],&next,NULL)){
+            rc=err(errno);atomic_store_explicit(&handlers[sig],prior,memory_order_release);
+        }
+    }
+    if(!rc&&old)*old=previous;
+    pthread_mutex_unlock(&disposition_lock);errno=saved;
+    return rc?fail(rc):0;
+}
+uintptr_t nvg_worker_signal(int sig,uintptr_t handler){
+    struct nvg_sigaction a={.handler=handler,.flags=0x10000000},old;
+    if(nvg_worker_sigaction(sig,&a,&old))return UINTPTR_MAX;
+    return old.handler;
+}
+int nvg_worker_kill(int pid,int sig){
+    /* No process-group or arbitrary external PID operations. */
+    if(pid!=(int)getpid())return fail(95);
+    if(sig<0||sig>=32||(sig&&!host_signal[sig]))return fail(22);
+    int saved=errno,rc=kill((pid_t)pid,sig?host_signal[sig]:0),e=errno;errno=saved;
+    return rc?fail(err(e)):0;
 }

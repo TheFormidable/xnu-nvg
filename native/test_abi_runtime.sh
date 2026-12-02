@@ -120,3 +120,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c spawn_bridge.c test_spawn_bridge.c -o ../build/test_spawn_bridge
 ../build/test_spawn_bridge
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c guest_entry.c guest_events.c signal_bridge.c system_bridge.c text_time_bridge.c syscall_bridge.c test_syscall_bridge.c -o ../build/test_syscall_bridge
+../build/test_syscall_bridge
