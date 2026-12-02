@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Physical NVRM probe using resolved functions in the actual shared runtime.
+No vendor ELF execution, no generic ioctl, no root."""
+import ctypes as C
+import os
+from pathlib import Path
+import sys
+from abi_support import ABI,BASE
+
+class Stats(C.Structure):
+    _fields_=[(n,C.c_uint64) for n in
+              'opened closed caps_ok open_failed close_failed caps_failed last_io_status'.split()]
+
+def require(ok,message):
+    if not ok:raise RuntimeError(message)
+
+def main():
+    if sys.platform!='darwin' or os.geteuid()==0:
+        print('Requires unprivileged Intel macOS',file=sys.stderr)
+        return 2
+    path=Path(__file__).resolve().parent/'build/libnvg_abi.dylib'
+    a=ABI(path,guest_fd=True);lib=a.lib;host=C.CDLL(None)
+    def resolved(name,ret,*args):
+        addr,backend=a.resolve(name,'libc.so.6',BASE,host)
+        require(addr and backend.startswith('linux_abi:nvg_guest_'),name+' not guest resolved')
+        return C.CFUNCTYPE(ret,*args)(addr)
+    op=resolved('open',C.c_int,C.c_char_p,C.c_int)
+    dup=resolved('dup',C.c_int,C.c_int)
+    close=resolved('close',C.c_int,C.c_int)
+    read=resolved('read',C.c_ssize_t,C.c_int,C.c_void_p,C.c_size_t)
+    start=lib.nvg_nvrm_start;start.argtypes=[];start.restype=C.c_int
+    stop=lib.nvg_nvrm_stop;stop.argtypes=[];stop.restype=C.c_int
+    stat=lib.nvg_nvrm_stats;stat.argtypes=[C.POINTER(Stats)];stat.restype=C.c_int
+    caps=lib.nvg_guest_caps;caps.argtypes=[C.c_int,C.POINTER(C.c_uint64)];caps.restype=C.c_int
+    err=lib.nvg_errno_location;err.argtypes=[];err.restype=C.POINTER(C.c_int)
+    def errno():return err().contents.value
+    def snapshot():
+        s=Stats();require(stat(C.byref(s))==0,'stats failed');return s
+    fds=set();started=False;first=C.c_uint64();second=C.c_uint64()
+    error=None
+    try:
+        require(lib.nvg_guest_empty()==1,'guest descriptors not empty')
+        require(op(b'/dev/nvidiactl',2)==-1 and errno()==19,'backend unexpectedly active')
+        require(start()==0,'backend start failed')
+        started=True
+        require(start()==16,'duplicate start not refused')
+        require(snapshot().opened==0,'start opened hardware implicitly')
+        require(op(b'/dev/nvidia0',2)==-1 and errno()==19,'device fd not refused')
+        require(op(b'/dev/nvidiactl',0)==-1 and errno()==22,'read-only control not refused')
+        fd=op(b'/dev/nvidiactl',2)
+        require(fd>=3,'resolved open refused: '+str(errno()));fds.add(fd)
+        require(caps(fd,C.byref(first))==0,'physical caps failed: '+str(errno()))
+        alias=dup(fd);require(alias>=0 and alias!=fd,'resolved dup failed');fds.add(alias)
+        require(stop()==16,'live connection shutdown not refused')
+        require(close(fd)==0,'resolved close failed');fds.remove(fd)
+        require(snapshot().closed==0,'alias did not retain connection')
+        require(caps(fd,C.byref(second))==-1 and errno()==9,'stale guest descriptor accepted')
+        require(caps(alias,C.byref(second))==0 and first.value==second.value,'alias caps mismatch')
+        byte=C.c_char()
+        require(read(alias,C.byref(byte),1)==-1 and errno()==95,'control read not refused')
+        require(close(alias)==0,'final close failed');fds.remove(alias)
+        require(lib.nvg_guest_empty()==1,'guest fd leak')
+    except Exception as e:error=str(e)
+    finally:
+        for fd in fds:
+            if close(fd)!=0:error=error or 'cleanup close failed'
+        if started:
+            rc=stop()
+            if rc:error=error or 'backend stop failed: '+str(rc)
+    s=snapshot()
+    if not error and (s.opened,s.closed,s.caps_ok,s.open_failed,s.close_failed,s.caps_failed)!=(1,1,2,0,0,0):
+        error='unexpected physical counters'
+    print('NVRM_RUNTIME_PROBE %s caps=0x%x opened=%d closed=%d caps_ok=%d last_io=0x%x gpu_execution=false' %
+          ('REFUSED' if error else 'PASS',first.value,s.opened,s.closed,s.caps_ok,s.last_io_status))
+    if error:print(error,file=sys.stderr)
+    return 2 if error else 0
+if __name__=='__main__':raise SystemExit(main())

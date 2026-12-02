@@ -359,3 +359,31 @@ raise AssertionError('termination returned')
             self.assertIsNone(a.resolve('dladdr','libdl.so.2','GLIBC_2.2.5',h)[0])
             self.assertIsNone(a.resolve('dl_iterate_phdr','libdl.so.2','GLIBC_2.2.5',h)[0])
             self.assertIsNone(a.resolve('__gmon_start__',None,None,h,binding=2)[0])
+
+    def test_nvrm_backend_lifecycle(self):
+        import os
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        a=ABI(p,guest_fd=True);lib=a.lib;h=ctypes.CDLL(None)
+        class Stats(ctypes.Structure):
+            _fields_=[(n,ctypes.c_uint64) for n in
+                      'opened closed caps_ok open_failed close_failed caps_failed last_io_status'.split()]
+        stat=lib.nvg_nvrm_stats;stat.argtypes=[ctypes.POINTER(Stats)];stat.restype=ctypes.c_int
+        s=Stats();self.assertEqual(stat(ctypes.byref(s)),0)
+        self.assertEqual(s.opened,0)
+        for name in ('nvrm_start','nvrm_stop','nvrm_stats','ioctl','syscall'):
+            self.assertIsNone(a.resolve(name,'libc.so.6','GLIBC_2.2.5',h)[0])
+        if sys.platform!='darwin':
+            self.assertEqual(lib.nvg_nvrm_start(),95)
+            self.assertEqual(lib.nvg_nvrm_stop(),95)
+        elif os.geteuid()==0:
+            self.assertEqual(lib.nvg_nvrm_start(),13)
+        else:
+            self.assertEqual(lib.nvg_nvrm_start(),0)
+            try:
+                self.assertEqual(lib.nvg_nvrm_start(),16)
+                self.assertEqual(stat(ctypes.byref(s)),0)
+                self.assertEqual((s.opened,s.closed,s.caps_ok),(0,0,0))
+            finally:self.assertEqual(lib.nvg_nvrm_stop(),0)
+            self.assertEqual(lib.nvg_nvrm_stop(),22)
+        self.assertEqual(lib.nvg_guest_empty(),1)

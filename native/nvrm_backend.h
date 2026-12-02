@@ -1,0 +1,14 @@
+#ifndef NVG_NVRM_BACKEND_H
+#define NVG_NVRM_BACKEND_H
+#include <stdint.h>
+/* Host-only lifecycle; positive Linux errno. No ELF imports.
+ * Exclusive ownership of the VFD registry while active. */
+struct nvg_nvrm_stats {
+    uint64_t opened,closed,caps_ok,open_failed,close_failed,caps_failed;
+    uint64_t last_io_status;
+};
+_Static_assert(sizeof(struct nvg_nvrm_stats)==56,"NVRM diagnostics ABI");
+int nvg_nvrm_start(void);
+int nvg_nvrm_stop(void);
+int nvg_nvrm_stats(struct nvg_nvrm_stats *);
+#endif

@@ -1,0 +1,7 @@
+# Stage 31: integrated physical NVRM backend
+
+Physical stage 30: internal 258017, legacy 624/122, guest 663/83; 24 native fixtures, 32 Python passes, six skipped. Standalone NVRM control probe caps=0x7. One of two forecast introspection relocations did not match; inspect fresh full-bind-guest.json before changing version allowlist.
+
+The shared ABI runtime now contains an opt-in, host-only NVRM backend. Activation registers callbacks without opening any service. Only the existing type 0 control client, selector 7 capability query and final close are allowed. Exactly one matching NVRM service is required; no root. Linux returns ENOTSUP instead of simulating hardware. Diagnostics record real successful and failed opens, queries, closes and last IOKit status. Stop refuses live aliases; failed close is reported at stop, not hidden as success. Host must exclusively own the VFD lifecycle and serialize setup/teardown before/after guest activity. No library-load IOKit calls.
+
+run_nvrm_vfd_probe.sh retains the standalone probe and also runs a physical probe through the actual shared ABI runtime: exact resolved Linux open/dup/close/read pointers, alias lifetime, stale descriptor refusal, busy shutdown, two real capability queries, final cleanup. The ordinary gate adds a hardware-free lifecycle test and does not activate vendor execution. No new relocation bindings expected: guest 663/83, legacy 624/122. No RM escape, generic ioctl, GPU submission, device type 1 or proprietary ELF execution. Fable unchanged.
