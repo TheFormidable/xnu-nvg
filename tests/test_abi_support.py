@@ -209,3 +209,16 @@ class ABI_Test(unittest.TestCase):
                 self.assertIsNone(a.resolve(n,'libpthread.so.0','GLIBC_9.9',h)[0])
                 self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
             self.assertIsNone(a.resolve('sem_open','libpthread.so.0','GLIBC_2.2.5',h)[0])
+
+    def test_text_time_versions(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        h=ctypes.CDLL(None)
+        for guest in (False,True):
+            a=ABI(p,guest_fd=guest)
+            for n in 'strcasecmp strcoll iswalpha strerror_r __ctype_get_mb_cur_max clock'.split():
+                self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
+                self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
+            self.assertTrue(a.resolve('nanosleep','libpthread.so.0','GLIBC_2.2.5',h)[0])
+            self.assertIsNone(a.resolve('__xpg_strerror_r','libc.so.6','GLIBC_2.3.4',h)[0])
+            self.assertIsNone(a.resolve('__newlocale','libc.so.6','GLIBC_2.2.5',h)[0])
