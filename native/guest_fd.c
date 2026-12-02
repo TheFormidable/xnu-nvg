@@ -41,14 +41,14 @@ static int duplicate_native(int fd){
     return v<0?fail(map_error(e)):v;
 }
 static void close_native(int fd){int old=errno;(void)close(fd);errno=old;}
-int nvg_guest_import(int host,int cloexec){
+static int import_native(int host,int cloexec,int socket_only){
     if(cloexec!=0&&cloexec!=1)return fail(22);
     /* Own a duplicate before checking type; external caller must keep
      * source alive until import returns. All native copies are CLOEXEC. */
     int owned=duplicate_native(host);if(owned<0)return -1;
     struct stat st;int old=errno,rc=fstat(owned,&st),e=errno;errno=old;
     if(rc){close_native(owned);return fail(map_error(e));}
-    if(!S_ISREG(st.st_mode)&&!S_ISFIFO(st.st_mode)&&!S_ISDIR(st.st_mode)){
+    if(socket_only?!S_ISSOCK(st.st_mode):(!S_ISREG(st.st_mode)&&!S_ISFIFO(st.st_mode)&&!S_ISDIR(st.st_mode))){
         close_native(owned);return fail(95);
     }
     pthread_mutex_lock(&lock);
@@ -57,6 +57,8 @@ int nvg_guest_import(int host,int cloexec){
     pthread_mutex_unlock(&lock);
     if(i<0){close_native(owned);return fail(24);}return i;
 }
+int nvg_guest_import(int host,int cloexec){return import_native(host,cloexec,0);}
+int nvg_guest_import_socket(int host,int cloexec){return import_native(host,cloexec,1);}
 int nvg_guest_open_control(const char *path,int flags){
     pthread_mutex_lock(&lock);
     int i=slot(3),rc=0;nvg_vfd token=0;

@@ -26,4 +26,6 @@ int nvg_guest_ftruncate(int,int64_t);
 int nvg_guest_fcntl(int,int,int);
 int nvg_guest_claim_native(int);
 int nvg_guest_release_claim(int,int);
+/* Internal import restricted to native socket descriptors. */
+int nvg_guest_import_socket(int,int);
 #endif
