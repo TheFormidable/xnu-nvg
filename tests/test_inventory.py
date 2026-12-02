@@ -1,7 +1,7 @@
 import unittest
 import tempfile
 from pathlib import Path
-from nvprovk import parse,index,inventory
+from nvprovk import parse,index,inventory,index_x64,select_icd
 from linuxabi import decode
 import shutil,subprocess,sys,struct
 class Test(unittest.TestCase):
@@ -32,3 +32,35 @@ Relocation section '.rela.dyn':
             subprocess.run(['cc','-shared','-fPIC','-Wl,-soname,libfixture.so','-o',str(p/'libfixture.so'),str(p/'dep.c')],check=True)
             subprocess.run(['cc','-shared','-fPIC','-o',str(p/'libEGL_nvidia.so'),str(p/'icd.c'),'-L'+str(p),'-lfixture'],check=True)
             x=inventory(p,p/'libEGL_nvidia.so','readelf');self.assertEqual(len(x['libraries']),2);self.assertTrue(all(x['icd_exports'].values()));self.assertFalse(x['gpu_execution'])
+
+    def test_architecture_filter(self):
+        def elf(cls,machine):
+            b=bytearray(64)
+            b[:7]=b'\x7fELF'+bytes([cls,1,1])
+            struct.pack_into('<HHI',b,16,3,machine,1)
+            struct.pack_into('<H',b,52,64)
+            return bytes(b)
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d).resolve()
+            (p/'32').mkdir()
+            (p/'64').mkdir()
+            name='libEGL_nvidia.so.620.70.06'
+            (p/'32'/name).write_bytes(elf(1,3))
+            good=p/'64'/name
+            good.write_bytes(elf(2,62))
+            (p/'64'/'libEGL_nvidia.so.0').symlink_to(name)
+            self.assertEqual(index_x64(p)[name],{good})
+            self.assertEqual(select_icd(p),good)
+            (p/'libEGL_nvidia.so.1').write_bytes(elf(2,62))
+            with self.assertRaisesRegex(RuntimeError,'candidates:'): select_icd(p)
+    @unittest.skipUnless(sys.platform.startswith('linux') and shutil.which('cc') and shutil.which('readelf'),'Linux ELF toolchain required')
+    def test_missing_soname_symlink(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d).resolve()
+            (p/'dep.c').write_text('int dep(void){return 7;}')
+            (p/'icd.c').write_text('extern int dep(void); int vk_icdGetInstanceProcAddr(void){return dep();} int vk_icdNegotiateLoaderICDInterfaceVersion(void){return 0;}')
+            subprocess.run(['cc','-shared','-fPIC','-Wl,-soname,libfixture.so.1','-o',str(p/'libfixture.so.1.2'),str(p/'dep.c')],check=True)
+            subprocess.run(['cc','-shared','-fPIC','-o',str(p/'libEGL_nvidia.so'),str(p/'icd.c'),str(p/'libfixture.so.1.2')],check=True)
+            x=inventory(p,p/'libEGL_nvidia.so','readelf')
+            self.assertEqual(len(x['libraries']),2)
+            self.assertTrue(any(e['needed']=='libfixture.so.1' and e['state']=='local' for e in x['dependencies']))

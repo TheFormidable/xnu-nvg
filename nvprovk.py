@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import os
+import struct
 from collections import Counter, deque
 ICD_EXPORTS=('vk_icdGetInstanceProcAddr','vk_icdNegotiateLoaderICDInterfaceVersion')
 LEGACY_RELOCS={'R_X86_64_64','R_X86_64_GLOB_DAT','R_X86_64_JUMP_SLOT','R_X86_64_RELATIVE','R_X86_64_DTPMOD64','R_X86_64_DTPOFF64'}
@@ -45,12 +46,47 @@ def index(root):
             if q.is_relative_to(root) and q.is_file(): out.setdefault(p.name,set()).add(q)
         except (OSError,RuntimeError): pass
     return out
+def is_elf64_x86(path):
+    """Check ELF identity without relying on the directory name or readelf output."""
+    try:
+        with path.open('rb') as f: hdr=f.read(64)
+        return (len(hdr)==64 and hdr[:7]==b'\x7fELF\x02\x01\x01'
+                and struct.unpack_from('<HHI',hdr,16)==(3,62,1)
+                and struct.unpack_from('<H',hdr,52)[0]==64)
+    except OSError:
+        return False
+def index_x64(root):
+    return {name: filtered for name, paths in index(root).items()
+            if (filtered:={p for p in paths if is_elf64_x86(p)})}
+def select_icd(root):
+    choices=sorted({p for n,ps in index_x64(root).items()
+                    if re.match(r'^libEGL_nvidia\.so(?:\.|$)',n) for p in ps})
+    if len(choices)!=1:
+        listed=', '.join(str(p.relative_to(root)) for p in choices) or '(none)'
+        raise RuntimeError('select one x86-64 ICD using --icd; candidates: '+listed)
+    return choices[0]
 def inventory(root,icd,tool):
-    idx=index(root); seen={}; queue=deque([icd]); edges=[]; blockers=[]
+    idx=index_x64(root); seen={}; queue=deque([icd]); edges=[]; blockers=[]
+    sonames={}
+    def resolve_needed(name):
+        exact=idx.get(name,set())
+        if exact: return exact
+        # NVIDIA archives may omit install-time SONAME symlinks. Verify the
+        # actual DT_SONAME rather than assuming from a versioned filename.
+        candidates={p for n,ps in idx.items() if n.startswith(name+'.') or name.startswith(n+'.') or n.split('.so')[0]==name.split('.so')[0] for p in ps}
+        matches=set()
+        for p in candidates:
+            if p not in sonames:
+                raw=run([tool,'--wide','--dynamic',str(p)])
+                m=re.search(r'\(SONAME\).*?\[([^\]]+)\]',raw)
+                sonames[p]=m.group(1) if m else None
+            if sonames[p]==name: matches.add(p)
+        return matches
     while queue:
         p=queue.popleft().resolve()
         if p in seen: continue
         if not p.is_relative_to(root) or len(seen)>=128: raise RuntimeError('dependency boundary exceeded')
+        if not is_elf64_x86(p): raise RuntimeError('expected x86-64 ET_DYN: '+str(p))
         data=parse(run([tool,'--wide','--file-header','--program-headers','--dynamic','--dyn-syms','--relocs','--version-info',str(p)]))
         if not data['is_x86_64'] or not data['is_shared']: raise RuntimeError('expected x86-64 ET_DYN: '+str(p))
         h=hashlib.sha256()
@@ -60,11 +96,11 @@ def inventory(root,icd,tool):
         seen[p]=data
         if data['unsupported_relocations']: blockers.append(dict(path=data['path'],unsupported_relocations=data['unsupported_relocations']))
         for name in data['needed']:
-            c=idx.get(name,set()); target=None
+            c=resolve_needed(name); target=None
             if len(c)==1:
                 dep=next(iter(c));queue.append(dep);target=str(dep.relative_to(root));state='local'
             else: state='ambiguous' if c else 'external_or_missing'
-            edge=dict(source=data['path'],needed=name,state=state,target=target);edges.append(edge)
+            edge=dict(source=data['path'],needed=name,state=state,target=target,candidates=sorted(str(q.relative_to(root)) for q in c));edges.append(edge)
             if state!='local': blockers.append(edge)
     entry=seen[icd.resolve()]; exports=set().union(*(set(x['exports']) for x in seen.values()))
     for x in seen.values(): x['imports_not_in_local_closure']=[n for n in x['imports'] if n['symbol'].split('@')[0] not in exports]
@@ -92,13 +128,12 @@ def main():
             tool=a.readelf or next((shutil.which(n) for n in ('greadelf','llvm-readelf','readelf') if shutil.which(n)),None)
             if not tool: raise RuntimeError('GNU or LLVM readelf required')
             if a.icd: icd=(root/a.icd).resolve(strict=True)
-            else:
-                choices={p for n,ps in index(root).items() if re.match(r'^libEGL_nvidia\.so(?:\.|$)',n) for p in ps}
-                if len(choices)!=1: raise RuntimeError('select one ICD using --icd')
-                icd=next(iter(choices))
+            else: icd=select_icd(root)
             report['elf']=inventory(root,icd,tool)
     except (OSError,RuntimeError,subprocess.TimeoutExpired) as e: report['error']=str(e);rc=2
     a.output.write_text(json.dumps(report,indent=2)+'\n');print(a.output)
+    if 'elf' in report:
+        e=report['elf']; print(f"STATIC_ONLY: {len(e['libraries'])} libraries, {len(e['blockers'])} blockers, exports={e['icd_exports']}")
     if rc: print(report['error'],file=sys.stderr)
     return rc
 if __name__=='__main__': raise SystemExit(main())
