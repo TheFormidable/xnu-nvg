@@ -10,3 +10,7 @@ python3 -m unittest discover -s tests -v
 ```
 
 Next: implement the dynamic TLS runtime and test independent thread storage on synthetic ELF fixtures before enabling vendor execution; map remaining libc and pthread ABI; validate dependency scopes, weak/versioned bindings and memory protections. The merged inventory is explicitly supplied, not an observed dynamic loading trace.
+
+## Standalone TLS runtime fixture
+
+native/tls_runtime.c provides bounded process-lifetime module registration, immutable templates after freeze, aligned per-thread allocation, zero fill, bounds checks and automatic thread-exit cleanup. The C fixture passed locally on Linux using cc with -Wall -Wextra -Werror. Run on Intel macOS with `bash native/test_tls.sh`. It is not linked into native_bind or exposed as the vendor __tls_get_addr yet; no vendor calls or dynamic unloading are supported. A real loader must register relocated TLS templates, establish exact module identities and handle runtime failures without exposing null pointers to vendor code.
