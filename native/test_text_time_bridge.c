@@ -77,7 +77,8 @@ int main(void){
     assert(!nvg_fnmatch("*.so","nvidia.so",0)&&nvg_fnmatch("*.so","nvidia.dylib",0)==1);
     assert(nvg_fnmatch("*","a/b",1)==1&&!nvg_fnmatch("*","a/b",0));
     assert(nvg_fnmatch("*",".hidden",4)==1&&!nvg_fnmatch("*",".hidden",0));
-    assert(!nvg_fnmatch("a\\\\*","a*",0)&&nvg_fnmatch("a\\\\*","a*",2)==1);
+    const char escaped_star[]={'a',0x5c,'*',0};
+    assert(!nvg_fnmatch(escaped_star,"a*",0)&&nvg_fnmatch(escaped_star,"a*",2)==1);
     assert(*e==77&&errno==EBUSY);
     assert(nvg_fnmatch("*","a",32)==-1&&*e==95);
     assert(nvg_sched_get_priority_min(0)==sched_get_priority_min(SCHED_OTHER));

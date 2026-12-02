@@ -208,7 +208,7 @@ def main():
                     if not notifier_index_ok:continue # explicit RM refusal, default token still useful
                 require(rc==0 and request.status==0,label+' refused')
                 channel_controls+=1
-                if cmd==0xc36f0108:print('NVRM_WORK_TOKEN_OBTAINED PASS token_present=true (opaque; not used)',flush=True)
+                if cmd==0xc36f0108:print('NVRM_WORK_TOKEN_OBTAINED PASS rm_accepted=true return_word_nonzero=%s notifier_readback=false (opaque; not used)'%('true' if word.value else 'false'),flush=True)
             # No GPFIFO entry or producer update, no doorbell. RM has
             # initialized USERD; do not write it after creation.
             for enabled in (1,0):
