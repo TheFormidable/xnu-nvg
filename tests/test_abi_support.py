@@ -42,3 +42,12 @@ class ABI_Test(unittest.TestCase):
             self.assertIsNone(a.resolve(n,lib,'GLIBC_9.9',h)[0])
         self.assertIsNone(a.resolve('sqrt','libc.so.6','GLIBC_2.2.5',h)[0])
         self.assertIsNone(a.resolve('__strtod_l','libc.so.6','GLIBC_2.2.5',h)[0])
+
+    def test_fs_versions(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        a=ABI(p);h=ctypes.CDLL(None)
+        for n in ('__xstat','__fxstat64','__lxstat64','readdir','scandir64','alphasort64'):
+            self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
+            self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
+        self.assertIsNone(a.resolve('__xmknod','libc.so.6','GLIBC_2.2.5',h)[0])

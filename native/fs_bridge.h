@@ -1,0 +1,40 @@
+#ifndef NVG_FS_BRIDGE_H
+#define NVG_FS_BRIDGE_H
+#include <stdint.h>
+#include <stddef.h>
+struct nvg_stat {
+    uint64_t dev,ino,nlink;
+    uint32_t mode,uid,gid,pad;
+    uint64_t rdev;
+    int64_t size,blksize,blocks;
+    int64_t atime_sec,atime_nsec,mtime_sec,mtime_nsec,ctime_sec,ctime_nsec;
+    int64_t reserved[3];
+};
+struct nvg_dirent {
+    uint64_t ino;
+    int64_t off;
+    uint16_t reclen;
+    uint8_t type;
+    char name[256];
+};
+_Static_assert(sizeof(struct nvg_stat)==144,"Linux x86-64 stat size");
+_Static_assert(offsetof(struct nvg_stat,mode)==24 && offsetof(struct nvg_stat,rdev)==40 && offsetof(struct nvg_stat,atime_sec)==72,"stat offsets");
+_Static_assert(sizeof(struct nvg_dirent)==280 && offsetof(struct nvg_dirent,name)==19,"Linux x86-64 dirent size");
+struct nvg_dir;
+typedef int (*nvg_filter)(const struct nvg_dirent *);
+typedef int (*nvg_compare)(const struct nvg_dirent **,const struct nvg_dirent **);
+int nvg___xstat(int,const char *,struct nvg_stat *);
+int nvg___xstat64(int,const char *,struct nvg_stat *);
+int nvg___fxstat(int,int,struct nvg_stat *);
+int nvg___fxstat64(int,int,struct nvg_stat *);
+int nvg___lxstat(int,const char *,struct nvg_stat *);
+int nvg___lxstat64(int,const char *,struct nvg_stat *);
+struct nvg_dir *nvg_opendir(const char *);
+struct nvg_dirent *nvg_readdir(struct nvg_dir *);
+int nvg_closedir(struct nvg_dir *);
+int nvg_dirfd(struct nvg_dir *);
+int nvg_scandir(const char *,struct nvg_dirent ***,nvg_filter,nvg_compare);
+int nvg_scandir64(const char *,struct nvg_dirent ***,nvg_filter,nvg_compare);
+int nvg_alphasort(const struct nvg_dirent **,const struct nvg_dirent **);
+int nvg_alphasort64(const struct nvg_dirent **,const struct nvg_dirent **);
+#endif

@@ -1,0 +1,158 @@
+/* Ordinary host filesystem ABI. GPU virtual descriptors are not supported. */
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1
+#else
+#define _DEFAULT_SOURCE 1
+#endif
+#include "fs_bridge.h"
+#include <sys/types.h>
+#include <sys/stat.h>
+#ifndef __APPLE__
+#include <sys/sysmacros.h>
+#endif
+#include <dirent.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <limits.h>
+int *nvg_errno_location(void);
+void *nvg_malloc(size_t);
+void *nvg_realloc(void *,size_t);
+void nvg_free(void *);
+static int linux_error(int e){
+    switch(e){
+        case EPERM:return 1;case ENOENT:return 2;case EINTR:return 4;
+        case EIO:return 5;case ENXIO:return 6;case EBADF:return 9;
+        case EAGAIN:return 11;case ENOMEM:return 12;case EACCES:return 13;
+        case EFAULT:return 14;case EBUSY:return 16;case EEXIST:return 17;
+        case ENODEV:return 19;case ENOTDIR:return 20;case EISDIR:return 21;
+        case EINVAL:return 22;case ENFILE:return 23;case EMFILE:return 24;
+        case EFBIG:return 27;case ENOSPC:return 28;case EROFS:return 30;
+        case ENAMETOOLONG:return 36;case ENOSYS:return 38;case ELOOP:return 40;
+        case EOVERFLOW:return 75;case ENOTSUP:return 95;
+        default:return 5;
+    }
+}
+static int fail(int e){*nvg_errno_location()=linux_error(e);return -1;}
+static uint64_t dev_number(dev_t d){
+    uint64_t a=(uint32_t)major(d),b=(uint32_t)minor(d);
+    return ((a&0xfff)<<8)|(b&0xff)|((b&~UINT64_C(0xff))<<12)|((a&~UINT64_C(0xfff))<<32);
+}
+static void convert(const struct stat *s,struct nvg_stat *out){
+    struct nvg_stat g={0};
+    g.dev=dev_number(s->st_dev);g.ino=s->st_ino;g.nlink=s->st_nlink;
+    g.mode=s->st_mode;g.uid=s->st_uid;g.gid=s->st_gid;g.rdev=dev_number(s->st_rdev);
+    g.size=s->st_size;g.blksize=s->st_blksize;g.blocks=s->st_blocks;
+#ifdef __APPLE__
+    g.atime_sec=s->st_atimespec.tv_sec;g.atime_nsec=s->st_atimespec.tv_nsec;
+    g.mtime_sec=s->st_mtimespec.tv_sec;g.mtime_nsec=s->st_mtimespec.tv_nsec;
+    g.ctime_sec=s->st_ctimespec.tv_sec;g.ctime_nsec=s->st_ctimespec.tv_nsec;
+#else
+    g.atime_sec=s->st_atim.tv_sec;g.atime_nsec=s->st_atim.tv_nsec;
+    g.mtime_sec=s->st_mtim.tv_sec;g.mtime_nsec=s->st_mtim.tv_nsec;
+    g.ctime_sec=s->st_ctim.tv_sec;g.ctime_nsec=s->st_ctim.tv_nsec;
+#endif
+    memcpy(out,&g,sizeof(g));
+}
+static int stat_op(int ver,const char *p,int fd,struct nvg_stat *out,int op){
+    if(ver!=0&&ver!=1)return fail(EINVAL);
+    if(!out||(op!=1&&!p))return fail(EFAULT);
+    struct stat s;
+    int old=errno,rc=op==1?fstat(fd,&s):op==2?lstat(p,&s):stat(p,&s);
+    int e=errno;errno=old;
+    if(rc)return fail(e);
+    convert(&s,out);return 0;
+}
+int nvg___xstat(int v,const char *p,struct nvg_stat *out){return stat_op(v,p,0,out,0);}
+int nvg___xstat64(int v,const char *p,struct nvg_stat *out){return nvg___xstat(v,p,out);}
+int nvg___fxstat(int v,int fd,struct nvg_stat *out){return stat_op(v,NULL,fd,out,1);}
+int nvg___fxstat64(int v,int fd,struct nvg_stat *out){return nvg___fxstat(v,fd,out);}
+int nvg___lxstat(int v,const char *p,struct nvg_stat *out){return stat_op(v,p,0,out,2);}
+int nvg___lxstat64(int v,const char *p,struct nvg_stat *out){return nvg___lxstat(v,p,out);}
+
+struct nvg_dir {DIR *host;struct nvg_dirent current;};
+struct nvg_dir *nvg_opendir(const char *p){
+    if(!p){fail(EFAULT);return NULL;}
+    int old=errno;DIR *d=opendir(p);int e=errno;errno=old;
+    if(!d){fail(e);return NULL;}
+    struct nvg_dir *g=nvg_malloc(sizeof(*g));
+    if(!g){closedir(d);errno=old;return NULL;}
+    g->host=d;return g;
+}
+static uint8_t dtype(unsigned char t){
+    switch(t){
+        case DT_FIFO:return 1;case DT_CHR:return 2;case DT_DIR:return 4;
+        case DT_BLK:return 6;case DT_REG:return 8;case DT_LNK:return 10;
+        case DT_SOCK:return 12;default:return 0;
+    }
+}
+struct nvg_dirent *nvg_readdir(struct nvg_dir *g){
+    if(!g){fail(EBADF);return NULL;}
+    int old=errno;errno=0;struct dirent *d=readdir(g->host);int e=errno;
+    if(!d){errno=old;if(e)fail(e);return NULL;}
+    size_t n=strlen(d->d_name);
+    if(n>=sizeof(g->current.name)){errno=old;fail(ENAMETOOLONG);return NULL;}
+    errno=0;
+    long off=telldir(g->host);
+    e=errno;errno=old;
+    if(off==-1&&e){fail(e);return NULL;}
+    memset(&g->current,0,sizeof(g->current));
+    g->current.ino=d->d_ino;g->current.off=off;g->current.type=dtype(d->d_type);
+    g->current.reclen=(uint16_t)((offsetof(struct nvg_dirent,name)+n+1+7)&~(size_t)7);
+    memcpy(g->current.name,d->d_name,n+1);return &g->current;
+}
+int nvg_closedir(struct nvg_dir *g){
+    if(!g)return fail(EBADF);
+    int old=errno,rc=closedir(g->host),e=errno;nvg_free(g);errno=old;
+    return rc?fail(e):0;
+}
+int nvg_dirfd(struct nvg_dir *g){
+    if(!g)return fail(EBADF);
+    int old=errno,fd=dirfd(g->host),e=errno;errno=old;
+    return fd<0?fail(e):fd;
+}
+int nvg_alphasort(const struct nvg_dirent **a,const struct nvg_dirent **b){
+    return strcoll((*a)->name,(*b)->name);
+}
+int nvg_alphasort64(const struct nvg_dirent **a,const struct nvg_dirent **b){return nvg_alphasort(a,b);}
+static void sort(struct nvg_dirent **v,struct nvg_dirent **tmp,size_t a,size_t b,nvg_compare cmp){
+    if(b-a<2)return;
+    size_t m=a+(b-a)/2;sort(v,tmp,a,m,cmp);sort(v,tmp,m,b,cmp);
+    size_t i=a,j=m,k=a;
+    while(i<m&&j<b){
+        const struct nvg_dirent *left=v[i],*right=v[j];
+        tmp[k++]=cmp(&left,&right)<=0?v[i++]:v[j++];
+    }
+    while(i<m)tmp[k++]=v[i++];
+    while(j<b)tmp[k++]=v[j++];
+    memcpy(v+a,tmp+a,(b-a)*sizeof(*v));
+}
+int nvg_scandir(const char *path,struct nvg_dirent ***out,nvg_filter select,nvg_compare cmp){
+    if(!out)return fail(EFAULT);
+    struct nvg_dir *d=nvg_opendir(path);if(!d)return -1;
+    struct nvg_dirent **v=NULL;size_t n=0,cap=0;
+    int saved=*nvg_errno_location(),error=0;
+    for(;;){
+        *nvg_errno_location()=0;
+        struct nvg_dirent *e=nvg_readdir(d);
+        if(!e){error=*nvg_errno_location();break;}
+        if(select&&!select(e))continue;
+        if(n==(size_t)INT_MAX){error=75;break;}
+        if(n==cap){
+            size_t next=cap?cap*2:32;if(next>(size_t)INT_MAX)next=INT_MAX;
+            void *p=nvg_realloc(v,next*sizeof(*v));if(!p){error=12;break;}
+            v=p;cap=next;
+        }
+        v[n]=nvg_malloc(sizeof(*e));if(!v[n]){error=12;break;}
+        memcpy(v[n],e,sizeof(*e));n++;
+    }
+    if(nvg_closedir(d)&&!error)error=*nvg_errno_location();
+    if(!error&&cmp&&n>1){
+        struct nvg_dirent **tmp=nvg_malloc(n*sizeof(*tmp));
+        if(!tmp)error=12;
+        else{sort(v,tmp,0,n,cmp);nvg_free(tmp);}
+    }
+    if(error){for(size_t i=0;i<n;i++)nvg_free(v[i]);nvg_free(v);*nvg_errno_location()=error;return -1;}
+    *out=v;*nvg_errno_location()=saved;return (int)n;
+}
+int nvg_scandir64(const char *p,struct nvg_dirent ***out,nvg_filter f,nvg_compare c){return nvg_scandir(p,out,f,c);}
