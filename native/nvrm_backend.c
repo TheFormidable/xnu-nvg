@@ -71,6 +71,33 @@ static int register_device(void *ctx,uintptr_t cookie,uint32_t index){
     }
     return 0;
 }
+/* Only these two fixed root operations; all inputs built by VFD. */
+static int alloc_root(void *ctx,uintptr_t cookie,struct nvg_rm_alloc *arg){
+    (void)ctx;
+    const uint64_t command=NVG_ESC_RM_ALLOC;
+    struct nvg_rm_alloc response={.status=UINT32_MAX};
+    size_t length=sizeof(response);
+    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
+        arg,sizeof(*arg),NULL,NULL,&response,&length);
+    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
+        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
+        pthread_mutex_unlock(&diagnostic);return 5;
+    }
+    *arg=response;return 0;
+}
+static int free_root(void *ctx,uintptr_t cookie,struct nvg_rm_free *arg){
+    (void)ctx;
+    const uint64_t command=NVG_ESC_RM_FREE;
+    struct nvg_rm_free response={.status=UINT32_MAX};
+    size_t length=sizeof(response);
+    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
+        arg,sizeof(*arg),NULL,NULL,&response,&length);
+    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
+        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
+        pthread_mutex_unlock(&diagnostic);return 5;
+    }
+    *arg=response;return 0;
+}
 static int query_caps(void *ctx,uintptr_t cookie,uint64_t *out){
     (void)ctx;
     uint64_t word=0;uint32_t count=1;
@@ -115,14 +142,14 @@ static void close_control(void *ctx,uintptr_t cookie){
     kern_return_t kr=IOServiceClose((io_connect_t)cookie);
     record(2,kr==KERN_SUCCESS,(uint32_t)kr);
 }
-static int start_backend(int registration){
+static int start_backend(int registration,int roots){
     if(geteuid()==0)return 13;
     pthread_mutex_lock(&lifecycle);
     int rc=16;
     if(!active){
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
-        rc=nvg_vfd_init_registration(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL);
+        rc=nvg_vfd_init_roots(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL);
         if(!rc){
             pthread_mutex_lock(&diagnostic);memset(&stats,0,sizeof(stats));
             pthread_mutex_unlock(&diagnostic);active=1;
@@ -130,8 +157,9 @@ static int start_backend(int registration){
     }
     pthread_mutex_unlock(&lifecycle);return rc;
 }
-int nvg_nvrm_start(void){return start_backend(0);}
-int nvg_nvrm_start_registration_probe(void){return start_backend(1);}
+int nvg_nvrm_start(void){return start_backend(0,0);}
+int nvg_nvrm_start_registration_probe(void){return start_backend(1,0);}
+int nvg_nvrm_start_root_probe(void){return start_backend(0,1);}
 int nvg_nvrm_stop(void){
     pthread_mutex_lock(&lifecycle);
     int rc=active?nvg_vfd_shutdown():22;
@@ -152,6 +180,7 @@ int nvg_nvrm_stats(struct nvg_nvrm_stats *out){
 /* Linux CI never substitutes a fake physical device. */
 int nvg_nvrm_start(void){return 95;}
 int nvg_nvrm_start_registration_probe(void){return 95;}
+int nvg_nvrm_start_root_probe(void){return 95;}
 int nvg_nvrm_stop(void){return 95;}
 int nvg_nvrm_stats(struct nvg_nvrm_stats *out){
     if(!out)return 22;

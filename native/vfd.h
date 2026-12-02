@@ -4,6 +4,7 @@
 #include "rm_version.h"
 #include "rm_card.h"
 #include "rm_register.h"
+#include "rm_root.h"
 /* Internal tokens, not Linux int file descriptors. Backend callbacks return
  * positive Linux errno on failure; caller owns backend context for registry lifetime. */
 typedef uint64_t nvg_vfd;
@@ -29,4 +30,7 @@ int nvg_vfd_init_devices(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,
 int nvg_vfd_index(nvg_vfd,uint32_t *);
 int nvg_vfd_init_registration(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn,nvg_device_open_fn,nvg_index_fn,nvg_register_fn);
 int nvg_vfd_register(nvg_vfd,nvg_vfd);
+int nvg_vfd_init_roots(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn,nvg_device_open_fn,nvg_index_fn,nvg_register_fn,nvg_root_alloc_fn,nvg_root_free_fn);
+int nvg_vfd_root_alloc(nvg_vfd,struct nvg_rm_alloc *);
+int nvg_vfd_root_free(nvg_vfd,struct nvg_rm_free *);
 #endif

@@ -394,3 +394,18 @@ int nvg_guest_register(int fd,const struct nvg_rm_register *arg){
     else rc=nvg_vfd_register(table[fd].token,table[arg->ctl_fd].token);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
+
+int nvg_guest_root_alloc(int fd,struct nvg_rm_alloc *arg){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL)rc=25;
+    else rc=nvg_vfd_root_alloc(table[fd].token,arg);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
+int nvg_guest_root_free(int fd,struct nvg_rm_free *arg){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL)rc=25;
+    else rc=nvg_vfd_root_free(table[fd].token,arg);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}

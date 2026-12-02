@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
-struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;};
+struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root;int root_uncertain;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -15,6 +15,8 @@ static nvg_card_query_fn card_query;
 static nvg_device_open_fn device_open;
 static nvg_index_fn index_query;
 static nvg_register_fn register_query;
+static nvg_root_alloc_fn root_alloc;
+static nvg_root_free_fn root_free;
 static int ready;
 static uint64_t next=1;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
@@ -25,12 +27,15 @@ static int issue(int i,unsigned j,nvg_vfd *out){
     handles[i]=(struct handle){next++,j};objects[j].refs++;
     *out=handles[i].token;return 0;
 }
-int nvg_vfd_init_registration(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index,nvg_register_fn reg){
-    if(!o||!o->open_control||!o->caps||!o->close||(device&&!index)||(reg&&(!device||!index)))return 22;
+int nvg_vfd_init_roots(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index,nvg_register_fn reg,nvg_root_alloc_fn alloc,nvg_root_free_fn free_root){
+    if(!o||!o->open_control||!o->caps||!o->close||(device&&!index)||(reg&&(!device||!index))||(!alloc!=!free_root))return 22;
     pthread_mutex_lock(&lock);
     int rc=ready?16:0;
-    if(!rc){ops=*o;context=ctx;version_query=query;card_query=card;device_open=device;index_query=index;register_query=reg;ready=1;}
+    if(!rc){ops=*o;context=ctx;version_query=query;card_query=card;device_open=device;index_query=index;register_query=reg;root_alloc=alloc;root_free=free_root;ready=1;}
     pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_init_registration(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index,nvg_register_fn reg){
+    return nvg_vfd_init_roots(o,ctx,query,card,device,index,reg,NULL,NULL);
 }
 int nvg_vfd_init_devices(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index){
     return nvg_vfd_init_registration(o,ctx,query,card,device,index,NULL);
@@ -165,6 +170,61 @@ int nvg_vfd_register(nvg_vfd child,nvg_vfd parent){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* A single generated root per control object, shared by aliases.
+ * Only explicit NV01_ROOT_CLIENT, zero root/parent/object/params/size.
+ * Preserve RM status separately from transport errno. Ambiguous
+ * transport results poison the allocation state until final close. */
+int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
+    if(!arg)return 14;
+    if(arg->cls!=NVG_ROOT_CLIENT||arg->root||arg->parent||arg->object||arg->params||arg->size)return 95;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        if(o->device)rc=25;
+        else if(!root_alloc)rc=95;
+        else if(o->root||o->root_uncertain)rc=16;
+        else{
+            struct nvg_rm_alloc response={.cls=NVG_ROOT_CLIENT,.status=UINT32_MAX};
+            rc=root_alloc(context,o->cookie,&response);
+            if(!rc&&(response.cls!=NVG_ROOT_CLIENT||response.parent||response.params||response.size||
+                      response.status==UINT32_MAX||
+                      (!response.status&&(!response.object||(response.root&&response.root!=response.object)))))rc=5;
+            if(rc)o->root_uncertain=1;
+            else{
+                if(!response.status)o->root=response.object;
+                else if(response.object||response.root){o->root_uncertain=1;rc=5;}
+                if(!rc)*arg=response;
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
+    if(!arg)return 14;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        unsigned j=handles[i].object;struct object *o=&objects[j];
+        if(o->device)rc=25;
+        else if(!root_free)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!o->root||arg->root!=o->root||arg->object!=o->root||arg->parent)rc=22;
+        else{
+            rc=0;
+            for(unsigned k=0;k<MAX;k++)if(objects[k].refs&&objects[k].parent_plus_one==j+1){rc=16;break;}
+            if(!rc){
+                struct nvg_rm_free response={.root=o->root,.object=o->root,.status=UINT32_MAX};
+                rc=root_free(context,o->cookie,&response);
+                if(!rc&&(response.root!=o->root||response.object!=o->root||response.parent||
+                         response.status==UINT32_MAX))rc=5;
+                if(rc)o->root_uncertain=1;
+                else{if(!response.status)o->root=0;*arg=response;}
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static void release_object(unsigned j){
     struct object *o=&objects[j];
     if(!--o->refs){
@@ -189,6 +249,6 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }

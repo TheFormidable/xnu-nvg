@@ -41,6 +41,16 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
         const struct nvg_rm_register *arg=va_arg(ap,const struct nvg_rm_register *);
         va_end(ap);return nvg_guest_register(fd,arg);
     }
+    if(request==NVG_IOCTL_RM_ALLOC){
+        va_list ap;va_start(ap,request);
+        struct nvg_rm_alloc *arg=va_arg(ap,struct nvg_rm_alloc *);
+        va_end(ap);return nvg_guest_root_alloc(fd,arg);
+    }
+    if(request==NVG_IOCTL_RM_FREE){
+        va_list ap;va_start(ap,request);
+        struct nvg_rm_free *arg=va_arg(ap,struct nvg_rm_free *);
+        va_end(ap);return nvg_guest_root_free(fd,arg);
+    }
     size_t bytes=(request>>16)&0x3fff;
     if((request&~UINT64_C(0x3fff0000))!=UINT64_C(0xc00046c8)||
        !bytes||bytes%sizeof(struct nvg_rm_card)||bytes/sizeof(struct nvg_rm_card)>NVG_CARD_MAX){

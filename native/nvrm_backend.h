@@ -11,4 +11,6 @@ _Static_assert(sizeof(struct nvg_nvrm_stats)==56,"NVRM diagnostics ABI");
 int nvg_nvrm_start(void);
 int nvg_nvrm_stop(void);
 int nvg_nvrm_stats(struct nvg_nvrm_stats *);
+int nvg_nvrm_start_registration_probe(void);
+int nvg_nvrm_start_root_probe(void);
 #endif
