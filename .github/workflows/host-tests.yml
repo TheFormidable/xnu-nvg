@@ -12,3 +12,7 @@ jobs:
       - run: bash native/test_tls.sh
       - run: bash native/build_tls_runtime.sh
       - run: python3 elf_exec_fixture.py
+
+      - run: bash native/build_abi_runtime.sh
+      - run: bash native/test_abi_runtime.sh
+      - run: python3 -m unittest discover -s tests -p test_abi_support.py -v

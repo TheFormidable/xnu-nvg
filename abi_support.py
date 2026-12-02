@@ -1,0 +1,26 @@
+"""Exact-version allowlist for native ABI adapters, not a general glibc."""
+import ctypes as C
+from pathlib import Path
+BASE='GLIBC_2.2.5'
+WRAPPED={
+    **{('libc.so.6',BASE,n):'nvg_'+n for n in
+       'malloc calloc realloc free malloc_usable_size posix_memalign gettimeofday'.split()},
+    ('libc.so.6',BASE,'__errno_location'):'nvg_errno_location',
+    ('libpthread.so.0',BASE,'__errno_location'):'nvg_errno_location',
+    ('librt.so.1',BASE,'clock_gettime'):'nvg_clock_gettime',
+    ('libc.so.6',BASE,'clock_gettime'):'nvg_clock_gettime',
+}
+# Stateless functions or functions whose entire object layout is identical on LP64 x86-64.
+# No FILE, pthread objects, flags, descriptors, arbitrary syscalls, or variadic calls.
+DIRECT_ABI=set('getpid getuid geteuid getgid getegid getpagesize stpcpy strncat strnlen strpbrk strtok_r'.split())
+class ABI:
+    def __init__(self,path):
+        self.lib=C.CDLL(str(Path(path).resolve(strict=True)))
+        self.functions={key:getattr(self.lib,name) for key,name in WRAPPED.items()}
+    def resolve(self,name,provider,version,host):
+        f=self.functions.get((provider,version,name))
+        if f is not None:return C.cast(f,C.c_void_p).value,'linux_abi:'+WRAPPED[(provider,version,name)]
+        if provider=='libc.so.6' and version==BASE and name in DIRECT_ABI:
+            f=getattr(host,name,None)
+            if f is not None:return C.cast(f,C.c_void_p).value,'host_libc_reviewed'
+        return None,'unresolved'

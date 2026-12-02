@@ -1,0 +1,81 @@
+/* Linux x86-64 ABI adapters. No device access or arbitrary syscall forwarding.
+ * All guest heap allocations use one host malloc family; do not mix allocators. */
+#define _POSIX_C_SOURCE 200809L
+#include <stdint.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <errno.h>
+#include <time.h>
+#include <sys/time.h>
+#include <limits.h>
+#ifdef __APPLE__
+#include <malloc/malloc.h>
+#else
+#include <malloc.h>
+#endif
+_Static_assert(sizeof(void*)==8 && sizeof(long)==8,"LP64 required");
+static _Thread_local int linux_errno;
+int *nvg_errno_location(void) { return &linux_errno; }
+void *nvg_malloc(size_t n) {
+    if(n>PTRDIFF_MAX){linux_errno=12;return NULL;}
+    void *p=malloc(n?n:1);if(!p)linux_errno=12;return p;
+}
+void *nvg_calloc(size_t n,size_t s) {
+    if(s && n>PTRDIFF_MAX/s){linux_errno=12;return NULL;}
+    void *p=calloc(n&&s?n:1,n&&s?s:1);if(!p)linux_errno=12;return p;
+}
+void nvg_free(void *p){free(p);}
+void *nvg_realloc(void *p,size_t n) {
+    if(p && !n){free(p);return NULL;}
+    if(n>PTRDIFF_MAX){linux_errno=12;return NULL;}
+    void *q=realloc(p,n?n:1);if(!q)linux_errno=12;return q;
+}
+size_t nvg_malloc_usable_size(void *p){
+    if(!p)return 0;
+#ifdef __APPLE__
+    return malloc_size(p);
+#else
+    return malloc_usable_size(p);
+#endif
+}
+int nvg_posix_memalign(void **out,size_t align,size_t n){
+    if(!out || align<sizeof(void*) || (align&(align-1)))return 22;
+    if(n>PTRDIFF_MAX)return 12;
+    void *p=NULL;int rc=posix_memalign(&p,align,n?n:1);
+    if(rc)return rc==EINVAL?22:12;
+    *out=p;return 0;
+}
+struct nvg_timespec { int64_t sec,nsec; };
+struct nvg_timeval { int64_t sec,usec; };
+static int time_error(int e){
+    switch(e){
+        case EINVAL:linux_errno=22;break;
+        case EFAULT:linux_errno=14;break;
+        case EPERM:linux_errno=1;break;
+        case EOVERFLOW:linux_errno=75;break;
+        default:linux_errno=5;break;
+    }
+    return -1;
+}
+int nvg_clock_gettime(int id,struct nvg_timespec *out){
+    if(!out)return time_error(EFAULT);
+    clockid_t c;
+    switch(id){
+        case 0:c=CLOCK_REALTIME;break;
+        case 1:c=CLOCK_MONOTONIC;break;
+        case 2:c=CLOCK_PROCESS_CPUTIME_ID;break;
+        case 3:c=CLOCK_THREAD_CPUTIME_ID;break;
+        default:return time_error(EINVAL);
+    }
+    struct timespec t;
+    if(clock_gettime(c,&t))return time_error(errno);
+    out->sec=t.tv_sec;out->nsec=t.tv_nsec;return 0;
+}
+int nvg_gettimeofday(struct nvg_timeval *out,void *tz){
+    /* Legacy timezone output not implemented. Never pass Linux layout to Darwin. */
+    if(tz)return time_error(EINVAL);
+    if(!out)return time_error(EFAULT);
+    struct timeval t;
+    if(gettimeofday(&t,NULL))return time_error(errno);
+    out->sec=t.tv_sec;out->usec=t.tv_usec;return 0;
+}

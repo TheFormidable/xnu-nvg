@@ -46,10 +46,12 @@ def group(name,binding):
     if name.startswith("posix_spawn") or name=="waitpid":return "process_abi"
     if name in DIRECT:return "direct_symbol_unavailable"
     return "libc_review"
-def native_bind(root,inventory,host=None,tls_runtime=None):
+def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None):
     require(platform.machine().lower() in ("x86_64","amd64"),"requires x86-64 process")
     require(inventory['elf']['stage']=='STATIC_ONLY',"invalid inventory")
     host=host or ctypes.CDLL(None)
+    from abi_support import ABI
+    abi=ABI(abi_runtime) if abi_runtime is not None else None
     mappings=[];images=[];rows=[];total=0
     try:
         for entry in inventory['elf']['libraries']:
@@ -73,15 +75,17 @@ def native_bind(root,inventory,host=None,tls_runtime=None):
                 name,bind,typ,vis,ndx,val,size,idx=sym
                 provider,version=version_map.get(idx,(None,None))
                 item.update(provider=provider,version=version,symbol_type=typ)
-                address=None
+                address=None;backend='host_libc'
                 if item['type'] in (1,6,7) and not ndx and bind==1 and typ in (0,2) and name in DIRECT and (provider,version)==("libc.so.6","GLIBC_2.2.5"):
                     fn=getattr(host,name,None)
                     if fn is not None:address=ctypes.cast(fn,ctypes.c_void_p).value
+                if address is None and abi is not None and item['type'] in (1,6,7) and not ndx and bind==1 and typ in (0,2):
+                    address,backend=abi.resolve(name,provider,version,host)
                 if address:
                     value=address+(add if item['type']==1 else 0)
                     require(0<=value<=MASK,"host relocation overflow")
                     struct.pack_into('<Q',m.image,dst,value)
-                    bound.append(dict(symbol=name,provider=provider,version=version,target=item['target']))
+                    bound.append(dict(symbol=name,provider=provider,version=version,target=item['target'],backend=backend))
                 else:
                     item['category']='tls_runtime_or_scope' if item['type'] in (16,17) or name=='__tls_get_addr' else group(name,bind);remaining.append(item)
             buf[:]=m.image
@@ -125,7 +129,7 @@ def native_bind(root,inventory,host=None,tls_runtime=None):
             tls_report=dict(templates=checks,host_pointer_bindings_only=True,vendor_calls=0)
         pending=[p for row in rows for p in row['pending']]
         return dict(stage="NATIVE_RW_BINDINGS_ONLY",driver_execution=False,gpu_execution=False,constructors_executed=False,
-                    images=rows,tls_runtime=tls_report,total_internal=sum(r['internal_relocations'] for r in rows),
+                    images=rows,tls_runtime=tls_report,abi_runtime=bool(abi),total_internal=sum(r['internal_relocations'] for r in rows),
                     total_host_bound=sum(len(r['host_bound']) for r in rows),total_pending=len(pending),
                     pending_categories=dict(Counter(x['category'] for x in pending)),
                     note="Actual process mappings and host pointers, readback verified. Mappings released before report; no vendor code executable. Host bindings are not yet runtime-tested in vendor code.")
@@ -133,8 +137,8 @@ def native_bind(root,inventory,host=None,tls_runtime=None):
         for b in mappings:b.close()
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--driver-dir',type=Path,required=True);p.add_argument('--inventory',type=Path,required=True);p.add_argument('--tls-runtime',type=Path);p.add_argument('--extra-inventory',type=Path,action='append',default=[]);p.add_argument('--output',type=Path,default=Path('native-bind.json'));a=p.parse_args()
-    try: result=native_bind(a.driver_dir.resolve(strict=True),combine_inventories(json.loads(a.inventory.read_text()),[json.loads(x.read_text()) for x in a.extra_inventory]),tls_runtime=a.tls_runtime)
+    p.add_argument('--driver-dir',type=Path,required=True);p.add_argument('--inventory',type=Path,required=True);p.add_argument('--tls-runtime',type=Path);p.add_argument('--abi-runtime',type=Path);p.add_argument('--extra-inventory',type=Path,action='append',default=[]);p.add_argument('--output',type=Path,default=Path('native-bind.json'));a=p.parse_args()
+    try: result=native_bind(a.driver_dir.resolve(strict=True),combine_inventories(json.loads(a.inventory.read_text()),[json.loads(x.read_text()) for x in a.extra_inventory]),tls_runtime=a.tls_runtime,abi_runtime=a.abi_runtime)
     except (ValueError,OSError,KeyError,TypeError,struct.error) as e:result=dict(stage="REFUSED",error=str(e),driver_execution=False,gpu_execution=False)
     a.output.write_text(json.dumps(result,indent=2)+'\n')
     if result['stage']=="REFUSED":print("REFUSED:",result['error']);return 2

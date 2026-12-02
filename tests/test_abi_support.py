@@ -1,0 +1,13 @@
+import ctypes
+import unittest
+import sys
+from pathlib import Path
+from abi_support import ABI
+class ABI_Test(unittest.TestCase):
+    def test_exact_provider_and_version(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        a=ABI(p);h=ctypes.CDLL(None)
+        self.assertTrue(a.resolve('malloc','libc.so.6','GLIBC_2.2.5',h)[0])
+        for sym,lib,ver in [('malloc','libpthread.so.0','GLIBC_2.2.5'),('malloc','libc.so.6','GLIBC_9.9'),('ioctl','libc.so.6','GLIBC_2.2.5'),('syscall','libc.so.6','GLIBC_2.2.5'),('pthread_mutex_lock','libpthread.so.0','GLIBC_2.2.5')]:
+            self.assertIsNone(a.resolve(sym,lib,ver,h)[0])
