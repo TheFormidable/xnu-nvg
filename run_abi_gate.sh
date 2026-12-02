@@ -17,4 +17,12 @@ python3 native_bind.py \
   --tls-runtime "build/libnvg_tls.$ext" \
   --abi-runtime "build/libnvg_abi.$ext" \
   --output full-bind-abi.json
+python3 native_bind.py \
+  --driver-dir vendor-local/620.70.06 \
+  --inventory icd-report.json \
+  --extra-inventory eglcore-report.json \
+  --tls-runtime "build/libnvg_tls.$ext" \
+  --abi-runtime "build/libnvg_abi.$ext" \
+  --guest-fd \
+  --output full-bind-guest.json
 python3 -m unittest discover -s tests -v

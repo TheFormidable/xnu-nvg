@@ -30,10 +30,34 @@ WRAPPED={
 # Stateless functions or functions whose entire object layout is identical on LP64 x86-64.
 # No FILE, pthread objects, flags, descriptors, arbitrary syscalls, or variadic calls.
 DIRECT_ABI=set('getpid getuid geteuid getgid getegid getpagesize stpcpy strncat strnlen strpbrk strtok_r qsort bsearch wcslen wcsncmp wcscmp wmemcpy wmemmove wmemset wmemchr'.split())
+# All previously bound descriptor producers/consumers switch as a single profile.
+# No fallback to native descriptor entry points for migrated names.
+_GUEST_NAMES={
+    **{n:'nvg_guest_'+n for n in 'read write close lseek ftruncate mmap fopen fdopen fclose fileno opendir closedir dirfd socket socketpair send recv shutdown poll select bind connect listen accept setsockopt sendmsg recvmsg dup2 pipe2'.split()},
+    **{n:'nvg_guest_'+target for n,target in {
+        'open':'open_abi','open64':'open_abi','openat':'openat_abi','openat64':'openat_abi',
+        'dup':'dup_abi','pipe':'pipe_abi','fcntl':'fcntl_abi','fcntl64':'fcntl_abi',
+        'lseek64':'lseek','ftruncate64':'ftruncate','mmap64':'mmap',
+        'fopen64':'fopen','__fxstat':'fxstat','__fxstat64':'fxstat'
+    }.items()}
+}
+GUEST_WRAPPED={key:_GUEST_NAMES.get(key[2],value) for key,value in WRAPPED.items()}
+# Historic x86-64 glibc public ABI versions, restricted to exact tuples.
+for name in 'open open64 read write close dup dup2 pipe fcntl lseek lseek64 ftruncate ftruncate64 mmap mmap64 poll select socket socketpair send recv shutdown bind connect listen accept setsockopt sendmsg recvmsg'.split():
+    GUEST_WRAPPED[('libc.so.6',BASE,name)]=_GUEST_NAMES[name]
+for name in 'open open64 read write close fcntl lseek lseek64 poll select socket socketpair send recv shutdown bind connect listen accept setsockopt sendmsg recvmsg'.split():
+    GUEST_WRAPPED[('libpthread.so.0',BASE,name)]=_GUEST_NAMES[name]
+for provider in ('libc.so.6','libpthread.so.0'):
+    for name in ('openat','openat64'):
+        GUEST_WRAPPED[(provider,'GLIBC_2.4',name)]=_GUEST_NAMES[name]
+GUEST_WRAPPED[('libc.so.6','GLIBC_2.9','pipe2')]=_GUEST_NAMES['pipe2']
+GUEST_WRAPPED[('libc.so.6','GLIBC_2.28','fcntl64')]=_GUEST_NAMES['fcntl64']
 class ABI:
-    def __init__(self,path):
+    def __init__(self,path,guest_fd=False):
         self.lib=C.CDLL(str(Path(path).resolve(strict=True)))
-        self.functions={key:getattr(self.lib,name) for key,name in WRAPPED.items()}
+        self.guest_fd=bool(guest_fd)
+        self.wrapped=GUEST_WRAPPED if self.guest_fd else WRAPPED
+        self.functions={key:getattr(self.lib,name) for key,name in self.wrapped.items()}
     def resolve_data(self,name,provider,version,size,binding=1):
         if binding!=1 or provider!='libc.so.6' or version!=BASE or size not in (0,8) or name not in ('stdin','stdout','stderr'):
             return None,'unresolved'
@@ -43,7 +67,7 @@ class ABI:
     def resolve(self,name,provider,version,host,binding=1):
         if binding!=1 and not (binding==2 and version==BASE and ((provider=='libpthread.so.0' and name in WEAK_REVIEWED) or (provider=='libc.so.6' and name=='__cxa_finalize'))):return None,'unresolved'
         f=self.functions.get((provider,version,name))
-        if f is not None:return C.cast(f,C.c_void_p).value,'linux_abi:'+WRAPPED[(provider,version,name)]
+        if f is not None:return C.cast(f,C.c_void_p).value,'linux_abi:'+self.wrapped[(provider,version,name)]
         if provider=='libc.so.6' and version==BASE and name in DIRECT_ABI:
             f=getattr(host,name,None)
             if f is not None:return C.cast(f,C.c_void_p).value,'host_libc_reviewed'

@@ -1,0 +1,30 @@
+/* SysV variadic entry points for the experimental guest descriptor profile.
+ * The fixed-argument internal helpers are not direct substitutes for open/fcntl. */
+#include "guest_fd.h"
+#include <stdarg.h>
+#include <stdint.h>
+int *nvg_errno_location(void);
+static unsigned mode_arg(int flags,va_list ap){
+    return (flags&0x40)?va_arg(ap,unsigned int):0;
+}
+int nvg_guest_open_abi(const char *p,int flags,...){
+    va_list ap;va_start(ap,flags);unsigned mode=mode_arg(flags,ap);va_end(ap);
+    return nvg_guest_open(p,flags,mode);
+}
+int nvg_guest_openat_abi(int dir,const char *p,int flags,...){
+    va_list ap;va_start(ap,flags);unsigned mode=mode_arg(flags,ap);va_end(ap);
+    return nvg_guest_openat(dir,p,flags,mode);
+}
+int nvg_guest_dup_abi(int fd){return nvg_guest_dup(fd,0,0);}
+int nvg_guest_pipe_abi(int out[2]){return nvg_guest_pipe2(out,0);}
+int nvg_guest_fcntl_abi(int fd,int cmd,...){
+    int arg=0;
+    switch(cmd){
+        case 0:case 2:case 4:case 1030:{
+            va_list ap;va_start(ap,cmd);arg=va_arg(ap,int);va_end(ap);break;
+        }
+        case 1:case 3:break;
+        default:*nvg_errno_location()=95;return -1;
+    }
+    return nvg_guest_fcntl(fd,cmd,arg);
+}
