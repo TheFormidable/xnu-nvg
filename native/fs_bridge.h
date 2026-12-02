@@ -38,4 +38,8 @@ int nvg_scandir64(const char *,struct nvg_dirent ***,nvg_filter,nvg_compare);
 int nvg_alphasort(const struct nvg_dirent **,const struct nvg_dirent **);
 int nvg_alphasort64(const struct nvg_dirent **,const struct nvg_dirent **);
 int nvg_worker_xmknod(int,const char *,uint32_t,const uint64_t *);
+struct nvg_statfs {int64_t type,bsize;uint64_t blocks,bfree,bavail,files,ffree;int32_t fsid[2];int64_t namelen,frsize,flags,spare[4];};
+_Static_assert(sizeof(struct nvg_statfs)==120&&offsetof(struct nvg_statfs,namelen)==64,"Linux x86-64 statfs");
+int nvg_statfs(const char *,struct nvg_statfs *);
+int nvg_statfs64(const char *,struct nvg_statfs *);
 #endif

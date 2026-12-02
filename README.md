@@ -80,3 +80,5 @@ Stage 60: stage 59 physically passed 16 KiB system-memory copy, 30/30 objects, 2
 Stage 61: stage 60 validated four RAM/VRAM transfers, 32 KiB, 32/32 objects and connections. Copy timing now separates submit/poll from full verification, using aligned 64-bit VRAM allocation reads. Isolated worker opaque _setjmp/longjmp pair and __xmknod FIFO/regular subset; seven expected fewer relocations. No Fable edits.
 
 Stage 62: stage 61 physically passed 31 pending worker relocations and four RAM/VRAM copies. Focus switches to proprietary ELF execution. Worker-only posix_spawn and four action functions use ordered actions and a translated guest descriptor snapshot; Darwin native helpers only, no Linux exec or spawn attrs. Expected 21 remaining; no new GPU methods or Fable changes.
+
+Stage 63: stage 62 worker confirmed 709 host +16 weak +21 pending. Real ELF dladdr1 public link_map and dynamic-symbol records; Linux statfs layout with unknown Darwin-only type; bounded native file reservation. Expected 16 remaining; no new GPU work or Fable changes.

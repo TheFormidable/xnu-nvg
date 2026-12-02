@@ -9,8 +9,8 @@
 #define MODULES 128
 #define SYMBOLS 16384
 #define NAME 256
-struct module {char name[NAME],soname[NAME];unsigned refs;uintptr_t base;size_t span;struct nvg_phdr *phdr;unsigned phnum;};
-struct symbol {unsigned id;char name[NAME],version[NAME];uintptr_t address;size_t size;};
+struct module {char name[NAME],soname[NAME];unsigned refs;uintptr_t base;size_t span;struct nvg_phdr *phdr;unsigned phnum;struct nvg_link_map map;};
+struct symbol {unsigned id;char name[NAME],version[NAME];uintptr_t address;size_t size;uintptr_t elf_record;};
 static struct module modules[MODULES+1];
 static struct symbol symbols[SYMBOLS];
 static unsigned count;
@@ -76,9 +76,36 @@ static const struct nvg_phdr *segment(const struct module *m,uintptr_t addr){
     }
     return NULL;
 }
-int nvg_dladdr(const void *ptr,struct nvg_dl_info *out){
-    if(!out)return 0;
-    uintptr_t addr=(uintptr_t)ptr;struct nvg_dl_info result={0};int found=0;
+int nvg_link_dynamic(unsigned id,uintptr_t address){
+    if(!id||id>MODULES||!address)return 22;
+    pthread_mutex_lock(&lock);
+    struct module *m=&modules[id];const struct nvg_phdr *p=segment(m,address);
+    int rc=22;
+    if(!frozen&&p&&!m->map.dynamic&&address-m->base-p->vaddr<=p->memsz&&
+       p->memsz-(address-m->base-p->vaddr)>=16){
+        for(unsigned i=0;i<m->phnum;i++)if(m->phdr[i].type==2&&m->phdr[i].vaddr==address-m->base&&m->phdr[i].filesz>=16){
+            m->map=(struct nvg_link_map){m->base,m->name,(void*)address,NULL,NULL};rc=0;break;
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_link_symbol_record(unsigned id,const char *name,uintptr_t address,uintptr_t record){
+    if(!id||id>MODULES||!name||!record)return 22;
+    pthread_mutex_lock(&lock);
+    struct module *m=&modules[id];const struct nvg_phdr *p=segment(m,record);
+    int rc=22;
+    if(!frozen&&p&&p->memsz-(record-m->base-p->vaddr)>=24)
+        for(unsigned j=0;j<count;j++){
+            struct symbol *s=&symbols[j];
+            if(s->id==id&&s->address==address&&!s->version[0]&&!strcmp(s->name,name)&&!s->elf_record){
+                s->elf_record=record;rc=0;break;
+            }
+        }
+    pthread_mutex_unlock(&lock);return rc;
+}
+static int address_info(const void *ptr,struct nvg_dl_info *out,void **extra,int flag){
+    if(!out||(flag&&(!extra||(flag!=1&&flag!=2))))return 0;
+    uintptr_t addr=(uintptr_t)ptr;struct nvg_dl_info result={0};int found=0;void *detail=NULL;
     pthread_mutex_lock(&lock);
     if(frozen)for(unsigned i=1;i<=MODULES;i++){
         struct module *m=&modules[i];const struct nvg_phdr *p=segment(m,addr);
@@ -97,11 +124,18 @@ int nvg_dladdr(const void *ptr,struct nvg_dl_info *out){
             if(!best||s->address>best->address)best=s;
         }
         if(best){result.sname=best->name;result.saddr=(void*)best->address;}
+        if(flag==1)detail=best?(void*)best->elf_record:NULL;
+        if(flag==2){if(!m->map.dynamic)break;detail=&m->map;}
         found=1;break;
     }
     pthread_mutex_unlock(&lock);
-    if(found)*out=result;
+    if(found){*out=result;if(extra)*extra=detail;}
     return found;
+}
+int nvg_dladdr(const void *ptr,struct nvg_dl_info *out){return address_info(ptr,out,NULL,0);}
+int nvg_dladdr1(const void *ptr,struct nvg_dl_info *out,void **extra,int flag){
+    if(flag!=1&&flag!=2)return 0;
+    return address_info(ptr,out,extra,flag);
 }
 int nvg_dl_iterate_phdr(int (*callback)(struct nvg_phdr_info *,size_t,void *),void *arg){
     if(!callback)return -1;
@@ -120,7 +154,19 @@ int nvg_dl_iterate_phdr(int (*callback)(struct nvg_phdr_info *,size_t,void *),vo
     }
     return 0;
 }
-int nvg_link_freeze(void){pthread_mutex_lock(&lock);frozen=1;pthread_mutex_unlock(&lock);return 0;}
+int nvg_link_freeze(void){
+    pthread_mutex_lock(&lock);
+    if(!frozen){
+        struct nvg_link_map *prev=NULL;
+        for(unsigned i=1;i<=MODULES;i++)if(modules[i].map.dynamic){
+            struct nvg_link_map *m=&modules[i].map;m->prev=prev;
+            if(prev)prev->next=m;
+            prev=m;
+        }
+        frozen=1;
+    }
+    pthread_mutex_unlock(&lock);return 0;
+}
 /* Host-only teardown: all users must be quiescent, no guest threads active. */
 void nvg_link_reset(void){
     pthread_mutex_lock(&lock);for(unsigned i=1;i<=MODULES;i++)free(modules[i].phdr);

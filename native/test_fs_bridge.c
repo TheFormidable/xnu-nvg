@@ -48,6 +48,15 @@ int main(void){
     assert(nvg_scandir64(path,&list,filter,nvg_alphasort64)==2);
     assert(!strcmp(list[0]->name,"a")&&!strcmp(list[1]->name,"z"));
     nvg_free(list[0]);nvg_free(list[1]);nvg_free(list);
+    struct {uint64_t pre;struct nvg_statfs s;uint64_t post;} volume={.pre=123,.post=456};
+    *e=77;errno=EBUSY;
+    assert(!nvg_statfs(path,&volume.s)&&volume.s.bsize>0&&volume.s.blocks>0&&volume.s.namelen>0);
+    assert(volume.s.bfree<=volume.s.blocks);
+    assert(volume.pre==123&&volume.post==456&&*e==77&&errno==EBUSY);
+    assert(!nvg_statfs64(path,&volume.s));
+    struct nvg_statfs savedfs=volume.s;
+    assert(nvg_statfs("/nonexistent-nvg-statfs-fixture",&volume.s)==-1&&*e==2&&!memcmp(&savedfs,&volume.s,sizeof(savedfs)));
+    puts("STATFS_ABI_FIXTURE PASS: capacity, flags, Linux layout and error atomicity");
     char node[512];snprintf(node,sizeof(node),"%s/node",path);
     uint64_t device=0;
     *e=77;errno=EBUSY;

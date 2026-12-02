@@ -23,5 +23,11 @@ _Static_assert(sizeof(struct nvg_dl_info)==32,"Linux Dl_info");
 int nvg_link_image(unsigned,uintptr_t,size_t,const struct nvg_phdr *,unsigned);
 int nvg_link_export_sized(unsigned,const char*,const char*,uintptr_t,size_t);
 int nvg_dladdr(const void *,struct nvg_dl_info *);
+/* Public glibc link_map prefix; private loader fields are not exposed. */
+struct nvg_link_map {uintptr_t addr;const char *name;void *dynamic;struct nvg_link_map *next,*prev;};
+_Static_assert(sizeof(struct nvg_link_map)==40,"Linux link_map public prefix");
+int nvg_link_dynamic(unsigned,uintptr_t);
+int nvg_link_symbol_record(unsigned,const char *,uintptr_t,uintptr_t);
+int nvg_dladdr1(const void *,struct nvg_dl_info *,void **,int);
 int nvg_dl_iterate_phdr(int (*)(struct nvg_phdr_info *,size_t,void *),void *);
 #endif

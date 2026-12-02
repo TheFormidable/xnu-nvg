@@ -276,6 +276,38 @@ int nvg_guest_ftruncate(int fd,int64_t length){
     int old=errno,rc=ftruncate(n,(off_t)length),e=errno;errno=old;
     close_native(n);return rc?fail(map_error(e)):0;
 }
+/* Real reservation on regular guest files. Darwin subset: empty files,
+ * offset zero, allocation before extending EOF. Never simulate allocation
+ * with ftruncate alone. Caller must serialize changes to the file. */
+static int reserve_file(int fd,int64_t offset,int64_t length){
+    if(offset<0||length<=0||offset>INT64_MAX-length)return 22;
+    int saved_guest=*nvg_errno_location();
+    int n=nvg_guest_pin_native(fd);
+    if(n<0){int ge=*nvg_errno_location();*nvg_errno_location()=saved_guest;return ge;}
+    int saved=errno,rc=0;
+    struct stat st;
+    if(fstat(n,&st))rc=map_error(errno);
+    else if(!S_ISREG(st.st_mode))rc=95;
+    else{
+#ifdef __APPLE__
+        if(offset||st.st_size)rc=95;
+        else{
+            fstore_t store={.fst_flags=F_ALLOCATEALL,.fst_posmode=F_PEOFPOSMODE,.fst_offset=0,.fst_length=(off_t)length,.fst_bytesalloc=0};
+            if(fcntl(n,F_PREALLOCATE,&store)<0)rc=map_error(errno);
+            else if(store.fst_bytesalloc<length)rc=28;
+            else if(ftruncate(n,(off_t)length))rc=map_error(errno);
+        }
+#else
+        int e=posix_fallocate(n,(off_t)offset,(off_t)length);rc=e?map_error(e):0;
+#endif
+    }
+    close_native(n);errno=saved;*nvg_errno_location()=saved_guest;return rc;
+}
+int nvg_worker_fallocate64(int fd,int mode,int64_t offset,int64_t length){
+    if(mode)return fail(95);
+    int rc=reserve_file(fd,offset,length);return rc?fail(rc):0;
+}
+int nvg_worker_posix_fallocate(int fd,int64_t offset,int64_t length){return reserve_file(fd,offset,length);}
 int nvg_guest_fcntl(int fd,int cmd,int arg){
     switch(cmd){
         case 0:return nvg_guest_dup(fd,arg,0);

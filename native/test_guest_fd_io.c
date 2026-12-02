@@ -54,6 +54,19 @@ int main(void){
     assert(!nvg_guest_close(p[0])&&!nvg_guest_close(p[1]));
     assert(!nvg_guest_close(ctl)&&!nvg_guest_close(f));
     f=nvg_guest_openat(dir,"file",2|0x200,0);assert(f>=3&&nvg_guest_lseek(f,0,2)==0);
+    *err=77;
+    assert(nvg_worker_posix_fallocate(f,-1,4096)==22&&*err==77);
+    assert(nvg_worker_fallocate64(f,1,0,4096)==-1&&*err==95);
+    int alloc_rc=nvg_worker_posix_fallocate(f,0,65536);
+    if(!alloc_rc){
+        assert(nvg_guest_lseek(f,0,2)==65536);
+        assert(!nvg_guest_ftruncate(f,0));
+        assert(!nvg_worker_fallocate64(f,0,0,4096)&&nvg_guest_lseek(f,0,2)==4096);
+        puts("WORKER_FALLOCATE_FIXTURE PASS: native reservation and EOF");
+    }else{
+        assert(alloc_rc==95||alloc_rc==28||alloc_rc==22||alloc_rc==5);
+        printf("WORKER_FALLOCATE_FIXTURE UNSUPPORTED filesystem errno=%d\n",alloc_rc);
+    }
     assert(!nvg_guest_close(f)&&!nvg_guest_close(dir));
     char file[512];snprintf(file,sizeof(file),"%s/file",path);
     assert(!unlink(file)&&!rmdir(path));

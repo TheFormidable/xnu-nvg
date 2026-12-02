@@ -7,6 +7,12 @@
 #include "fs_bridge.h"
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
+#ifdef __APPLE__
+#include <sys/mount.h>
+#else
+#include <sys/vfs.h>
+#endif
 #include <fcntl.h>
 #include <unistd.h>
 #ifndef __APPLE__
@@ -176,3 +182,36 @@ int nvg_worker_xmknod(int ver,const char *path,uint32_t mode,const uint64_t *dev
     }
     e=errno;errno=saved;return rc?fail(e):0;
 }
+
+/* Linux statfs capacity and flags. Darwin-only filesystems have no
+ * Linux kernel magic: return zero (unknown), not a made-up ext4 type. */
+int nvg_statfs(const char *path,struct nvg_statfs *out){
+    if(!path||!out)return fail(EFAULT);
+    struct statfs x;
+    int saved=errno,rc=statfs(path,&x),e=errno;errno=saved;
+    if(rc)return fail(e);
+    struct nvg_statfs z={0};
+    z.bsize=x.f_bsize;z.blocks=x.f_blocks;z.bfree=x.f_bfree;
+    z.bavail=x.f_bavail;z.files=x.f_files;z.ffree=x.f_ffree;
+    memcpy(z.fsid,&x.f_fsid,sizeof(z.fsid));
+#ifdef __APPLE__
+    struct statvfs v;
+    saved=errno;rc=statvfs(path,&v);e=errno;errno=saved;
+    if(rc)return fail(e);
+    z.namelen=v.f_namemax;z.frsize=v.f_frsize;
+    if(!strcmp(x.f_fstypename,"nfs"))z.type=0x6969;
+    else if(!strcmp(x.f_fstypename,"msdos"))z.type=0x4d44;
+    else if(!strcmp(x.f_fstypename,"exfat"))z.type=0x2011bab0;
+    else if(!strcmp(x.f_fstypename,"cd9660"))z.type=0x9660;
+    else if(!strcmp(x.f_fstypename,"udf"))z.type=0x15013346;
+    if(x.f_flags&MNT_RDONLY)z.flags|=1;
+    if(x.f_flags&MNT_NOSUID)z.flags|=2;
+    if(x.f_flags&MNT_NODEV)z.flags|=4;
+    if(x.f_flags&MNT_NOEXEC)z.flags|=8;
+    if(x.f_flags&MNT_SYNCHRONOUS)z.flags|=16;
+#else
+    z.type=x.f_type;z.namelen=x.f_namelen;z.frsize=x.f_frsize;z.flags=x.f_flags;
+#endif
+    *out=z;return 0;
+}
+int nvg_statfs64(const char *path,struct nvg_statfs *out){return nvg_statfs(path,out);}

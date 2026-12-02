@@ -1,0 +1,6 @@
+# Stage 63 — ELF metadata and filesystem ABI
+Stage 62 confirmed 21 pending, 709 host, 16 weak. Three profiles remain distinct. 
+dladdr1 RTLD_DL_SYMENT/RTLD_DL_LINKMAP uses registered mapped ELF dynamic symbol records and actual PT_DYNAMIC address, with public 40-byte link_map prefix and immutable linked namespace. No private glibc link_map internals, versioned exports or Mach-O introspection. Verify registry against actual vendor RW mappings, no vendor execution.
+statfs and statfs64 share Linux x86-64 120-byte layout. Native capacity, fsid, name limits and translated flags. Darwin-only filesystem type has no Linux magic: return zero (unknown), never claim ext4; map recognized shared filesystem types. 
+fallocate64 mode 0 and posix_fallocate: real native reservation on ordinary guest descriptors. Darwin intentionally limited to empty file, offset zero, F_PREALLOCATE F_ALLOCATEALL then extend EOF; other ranges unsupported. Linux native posix_fallocate. File mutations must be serialized. No false success by sparse ftruncate alone. Fixtures exercise actual reservation where filesystem supports it. 
+Five exact worker import bindings, expected 16 pending. Do not treat mapped pointers as proof of vendor-call semantics. No Fable changes.
