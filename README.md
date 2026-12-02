@@ -60,3 +60,5 @@ Stage 50: verified stage 49 3/3, 50 worker pending; add fixed-slot notifier read
 Stage 51: stage 50 confirmed token equality and timestamp but misclassified the intentional NVIDIA status 0xffff. Correct token-specific predicate and verify Blackwell GPPut before and after empty scheduling; no producer write or submission.
 
 Stage 52: stage 51 passed 3/3. Probe owned TURING_USERMODE_A map/unmap without touching registers; construct and check Blackwell CA6F semaphore release packet offline. No work submission.
+
+Stage 53: stage 52 passed all three physical rounds. Native CA6F encoder and fixed packet staging/remap/clear on owned DMA arena before channel creation; verify the entire arena and never write the semaphore payload to its destination. No producer update or GPU submission.

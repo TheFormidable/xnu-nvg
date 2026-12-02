@@ -124,7 +124,10 @@ static int roundtrip(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t m
     (void)ctx;assert(c==17&&root==101&&sub==103&&bytes==4096);
     assert(memory==(local?106:105)||(!local&&memory==111));*out=(struct nvg_map_result){8,0,bytes,bytes*2};return 0;
 }
-static unsigned binds,unbinds,zeroes,reads,userd_reads,usermode_maps;
+static unsigned binds,unbinds,zeroes,reads,userd_reads,usermode_maps,packet_calls;
+static int stage_packet(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,uint64_t bytes,uint64_t va,struct nvg_map_result *out){
+    (void)ctx;(void)c;(void)root;(void)sub;(void)memory;(void)va;packet_calls++;*out=(struct nvg_map_result){8,0,bytes,bytes*4};return 0;
+}
 static int map_usermode(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_map_result *out){
     (void)ctx;assert(c==17&&root==101&&sub==103&&memory==113);usermode_maps++;*out=(struct nvg_map_result){8,0,4096,0};return 0;
 }
@@ -154,8 +157,11 @@ int main(void){
     assert(!nvg_vfd_enable_notifier_probe(read_notifier));
     assert(!nvg_vfd_enable_userd_probe(read_userd));
     assert(!nvg_vfd_enable_usermode_probe(map_usermode));
+    assert(!nvg_vfd_enable_packet_probe(stage_packet));
     assert(nvg_vfd_enable_zero_probe(zero_roundtrip)==16);
     int fd=nvg_guest_open("/dev/nvidiactl",2,0),*e=nvg_errno_location();assert(fd>=3);
+    struct nvg_map_result pkt={0};
+    assert(nvg_guest_packet_probe(fd,&pkt)==-1&&*e==22&&!packet_calls);
     struct nvg_rm_alloc root={.cls=0x41};
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&root)&&root.object==101);
     struct nvg_gpu_info data={.gpu_id=0x100};
@@ -262,6 +268,7 @@ int main(void){
     struct nvg_rm_alloc cha={.root=101,.parent=108,.cls=NVG_RM_GPFIFO,.params=(uintptr_t)&ch,.size=sizeof(ch)};
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)==-1&&*e==22);
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_DMA_MAP,&chmap)&&!chmap.status);
+    assert(nvg_guest_packet_probe(fd,&pkt)==-1&&*e==22&&!packet_calls);
     ch.flags=0x20;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)==-1&&*e==95);
     ch.flags=0x40;ch.userd[0]=999;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)==-1&&*e==95);
     ch.userd[0]=106;ch.fifo_entries=1024;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)==-1&&*e==95);
@@ -285,6 +292,8 @@ int main(void){
     cha.object=0;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)==-1&&*e==16);
     assert(nvg_guest_memory_zero(fd,105,&result)==-1&&*e==16&&zeroes==5);
     assert(nvg_guest_memory_zero(fd,106,&result)==-1&&*e==16&&zeroes==5);
+    assert(nvg_guest_packet_probe(fd,&pkt)==-1&&*e==16&&!packet_calls);
+    puts("RM_PACKET_OWNERSHIP_FIXTURE PASS: refuse missing arena, wrong size and live channel");
     puts("RM_CHANNEL_ZERO_FIXTURE PASS: owned memory only, no writes after channel creation");
     f.object=109;f.parent=108;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
     f.object=106;f.parent=102;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);

@@ -1,6 +1,7 @@
 /* Stage 14: internal capability-only virtual descriptor registry.
  * No syscall or ioctl forwarding. Serialize callbacks, no reentrancy. */
 #include "vfd.h"
+#include "blackwell_packet.h"
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
@@ -22,6 +23,7 @@ static nvg_roundtrip_fn roundtrip,zero_memory;
 static nvg_notifier_fn notifier_read;
 static nvg_userd_fn userd_read;
 static nvg_usermode_fn usermode_map;
+static nvg_packet_fn packet_stage;
 static nvg_dma_map_fn dma_map;
 static nvg_dma_unmap_fn dma_unmap;
 static int ready;
@@ -805,6 +807,41 @@ int nvg_vfd_usermode_probe(nvg_vfd fd,struct nvg_map_result *out){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* No channel exists during the write/remap/clear proof. */
+int nvg_vfd_enable_packet_probe(nvg_packet_fn fn){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!zero_memory||!fn)?22:0;
+    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    if(!rc&&packet_stage)rc=16;
+    if(!rc)packet_stage=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_packet_probe(nvg_vfd fd,struct nvg_map_result *out){
+    if(!out)return 14;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        if(o->device)rc=25;
+        else if(!packet_stage)rc=95;
+        else if(o->root_uncertain||o->channel_obj)rc=16;
+        else if(!o->subdevice_obj||!o->sys_obj||!o->virt_obj||!o->sys_zero||
+                o->dma_memory!=o->sys_obj||o->sys_size!=NVG_ARENA_BYTES||o->virt_size<o->sys_size)rc=22;
+        else{
+            struct nvg_release_packet packet;
+            rc=nvg_build_release(o->virt_base,o->sys_size,&packet);
+            if(!rc){
+                struct nvg_map_result result={0};
+                rc=packet_stage(context,o->cookie,o->root,o->subdevice_obj,o->sys_obj,o->sys_size,o->virt_base,&result);
+                if(!rc&&(result.phase!=8||result.status||result.bytes!=o->sys_size||result.verified!=o->sys_size*4))rc=5;
+                o->sys_zero=!rc;
+                if(rc)o->root_uncertain=1;
+                *out=result;
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int memory_probe(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out,int zero){
     if(!out)return 14;
     pthread_mutex_lock(&lock);
@@ -919,6 +956,6 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }

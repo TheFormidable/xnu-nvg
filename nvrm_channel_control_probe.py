@@ -78,6 +78,7 @@ def main():
     arch=Arch();name=Name();values={}
     results=[];va=VA();memory_failures=[]
     zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False;notifier_read_ok=False;userd_checks=0
+    stage_packet=lib.nvg_guest_packet_probe;stage_packet.argtypes=[C.c_int,C.POINTER(MapResult)];stage_packet.restype=C.c_int
     map_usermode=lib.nvg_guest_usermode_probe;map_usermode.argtypes=[C.c_int,C.POINTER(MapResult)];map_usermode.restype=C.c_int
     read_userd=lib.nvg_guest_userd_read;read_userd.argtypes=[C.c_int,C.POINTER(C.c_uint32)];read_userd.restype=C.c_int
     read_notifier=lib.nvg_guest_notifier_read;read_notifier.argtypes=[C.c_int,C.POINTER(NotifierResult)];read_notifier.restype=C.c_int
@@ -211,6 +212,10 @@ def main():
         self_test()
         packet,entry=build_release(virt.offset,virt.size)
         print('BLACKWELL_PACKET_PLAN PASS dwords=%d entries=%d staged=false gpu_execution=false'%(len(packet),len(entry)//2),flush=True)
+        staged=MapResult()
+        rc=stage_packet(fd,C.byref(staged))
+        print('NVRM_PACKET_ROUNDTRIP %s bytes=%d verified=%d phase=%d rm_status=0x%x errno=%d restored_zero=%s gpu_execution=false'%('PASS' if not rc else 'REFUSED',staged.bytes,staged.verified,staged.phase,staged.status,errno() if rc else 0,not rc),flush=True)
+        require(not rc and staged.verified==ring.size*4,'packet staging/remap/clear failed')
         ch=Channel(error=dh,fifo_offset=virt.offset,fifo_entries=32768,flags=0x40,context=context,engine=1)
         ch.userd[0]=uh
         channel=allocate(0xca6f,ch,parent=group)
@@ -328,7 +333,7 @@ def main():
         if active and lib.nvg_nvrm_stop():error=error or 'stop failed'
     s=Stats()
     require(stat(C.byref(s))==0,'stats failed')
-    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(23,23,0,1):
+    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(26,26,0,1):
         error='physical counters'
     if not error and (created,freed)!=(29,29):error='incomplete hierarchy'
     print('NVRM_RM_HIERARCHY_PROBE %s root=0x%x device=0x%x subdevice=0x%x device_instance=%d subdevice_instance=%d created=%d freed=%d opened=%d closed=%d last_io=0x%x gpu_execution=false' %

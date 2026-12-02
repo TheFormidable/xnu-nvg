@@ -1,0 +1,18 @@
+#include "blackwell_packet.h"
+#include <assert.h>
+#include <stdio.h>
+int main(void){
+    struct nvg_release_packet p={0};
+    assert(!nvg_build_release(UINT64_C(0x200000000),NVG_ARENA_BYTES,&p));
+    assert(p.words[0]==0x20050017&&p.words[1]==0x50000&&p.words[2]==2&&p.words[3]==NVG_SEM_PAYLOAD&&p.words[4]==0&&p.words[5]==1);
+    assert(p.entry[0]==0x40000&&p.entry[1]==0x1802);
+    assert(nvg_packet_byte(&p,2)==4&&nvg_packet_byte(&p,4)==2&&nvg_packet_byte(&p,5)==0x18);
+    assert(nvg_packet_byte(&p,NVG_CMD_OFFSET)==0x17&&nvg_packet_byte(&p,NVG_CMD_OFFSET+12)==0xdf);
+    for(uint64_t j=NVG_SEM_OFFSET;j<NVG_SEM_OFFSET+4096;j++)assert(!nvg_packet_byte(&p,j));
+    assert(nvg_build_release(1,NVG_ARENA_BYTES,&p)==22);
+    assert(nvg_build_release(UINT64_C(1)<<40,NVG_ARENA_BYTES,&p)==22);
+    assert(nvg_build_release(0,4096,&p)==22);
+    assert(nvg_build_release(0,NVG_ARENA_BYTES,NULL)==22);
+    puts("BLACKWELL_NATIVE_PACKET_FIXTURE PASS: exact words, little endian, bounds and zero semaphore");
+    return 0;
+}

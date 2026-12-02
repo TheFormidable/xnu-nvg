@@ -454,6 +454,13 @@ int nvg_guest_usermode_probe(int fd,struct nvg_map_result *out){
     else rc=nvg_vfd_usermode_probe(table[fd].token,out);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
+int nvg_guest_packet_probe(int fd,struct nvg_map_result *out){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL)rc=25;
+    else rc=nvg_vfd_packet_probe(table[fd].token,out);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
 int nvg_guest_dma_map(int fd,struct nvg_dma_map *arg){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;

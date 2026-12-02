@@ -111,3 +111,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c guest_entry.c test_rm_channel_control.c -o ../build/test_rm_channel_control
 ../build/test_rm_channel_control
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 test_blackwell_packet.c -o ../build/test_blackwell_packet
+../build/test_blackwell_packet

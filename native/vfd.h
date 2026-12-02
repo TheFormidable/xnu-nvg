@@ -47,6 +47,8 @@ int nvg_vfd_enable_userd_probe(nvg_userd_fn);
 int nvg_vfd_userd_read(nvg_vfd,uint32_t *);
 int nvg_vfd_enable_usermode_probe(nvg_usermode_fn);
 int nvg_vfd_usermode_probe(nvg_vfd,struct nvg_map_result *);
+int nvg_vfd_enable_packet_probe(nvg_packet_fn);
+int nvg_vfd_packet_probe(nvg_vfd,struct nvg_map_result *);
 #include "rm_dma.h"
 int nvg_vfd_init_dma(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn,nvg_device_open_fn,nvg_index_fn,nvg_register_fn,nvg_root_alloc_fn,nvg_root_free_fn,nvg_gpu_info_fn,nvg_roundtrip_fn,nvg_dma_map_fn,nvg_dma_unmap_fn);
 int nvg_vfd_dma_map(nvg_vfd,struct nvg_dma_map *);
