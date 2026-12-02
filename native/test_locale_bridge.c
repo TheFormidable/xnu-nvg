@@ -81,7 +81,7 @@ int main(void){
     size_t il=6,ol=3;
     assert(nvg_iconv(cd,&ip,&il,&op,&ol)==(size_t)-1&&*e==7&&il==6);
     ol=8;assert(nvg_iconv(cd,&ip,&il,&op,&ol)==0&&!il&&!ol);
-    uint32_t v[2];memcpy(v,out,8);assert(v[0]==0xe9&&v[1]==0x1f600);
+    uint32_t unicode[2];memcpy(unicode,out,8);assert(unicode[0]==0xe9&&unicode[1]==0x1f600);
     char bad[]="\xff";ip=bad;il=1;op=out;ol=8;
     assert(nvg_iconv(cd,&ip,&il,&op,&ol)==(size_t)-1&&*e==84);
     assert(!nvg_iconv_close(cd)&&nvg_iconv_close(cd)==-1&&*e==9);
