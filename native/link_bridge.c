@@ -17,7 +17,12 @@ struct symbol {unsigned id;char name[NAME],version[NAME];uintptr_t address;size_
 static struct module modules[MODULES+1];
 static struct symbol symbols[SYMBOLS];
 static unsigned count;
-static int frozen;
+static int frozen,worker_scope;
+static unsigned main_refs;
+#define MAIN_ID (MODULES+1u)
+/* Host-only opt-in before freeze. All registered modules form the initial
+ * global namespace. No implicit filesystem loading or symbol interposition. */
+int nvg_link_enable_worker_scope(void);
 static atomic_uint trace_budget;
 void nvg_link_trace_enable(void){atomic_store(&trace_budget,256);}
 static void trace_link(const char *op,const char *name,const char *version,unsigned flags,int ok){
@@ -33,6 +38,12 @@ static _Thread_local char error[192];
 static _Thread_local char returned[192];
 static void set_error(const char *s){size_t n=strlen(s);if(n>=sizeof(error))n=sizeof(error)-1;memcpy(error,s,n);error[n]=0;}
 char *nvg_dlerror(void){if(!error[0])return NULL;memcpy(returned,error,sizeof(error));error[0]=0;return returned;}
+int nvg_link_enable_worker_scope(void){
+    pthread_mutex_lock(&lock);
+    int rc=frozen?16:0;
+    if(!rc)worker_scope=1;
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int valid(const char *s){return s&&*s&&strlen(s)<NAME;}
 static int basename_ok(const char *s){return valid(s)&&!strchr(s,'/');}
 int nvg_link_register(unsigned id,const char *name,const char *soname){
@@ -184,46 +195,62 @@ int nvg_link_freeze(void){
 void nvg_link_reset(void){
     pthread_mutex_lock(&lock);for(unsigned i=1;i<=MODULES;i++)free(modules[i].phdr);
     memset(modules,0,sizeof(modules));memset(symbols,0,sizeof(symbols));
-    count=0;frozen=0;pthread_mutex_unlock(&lock);error[0]=0;
+    count=0;frozen=0;worker_scope=0;main_refs=0;pthread_mutex_unlock(&lock);error[0]=0;
 }
 static unsigned handle_id(void *handle){
+    if(worker_scope&&handle==&main_refs&&main_refs)return MAIN_ID;
     for(unsigned i=1;i<=MODULES;i++)if(handle==&modules[i]&&modules[i].refs)return i;
     return 0;
 }
 void *nvg_dlopen(const char *name,int flags){
-    /* Linux RTLD_LAZY=1, NOW=2, NOLOAD=4, LOCAL=0, NODELETE=0x1000.
-     * GLOBAL and DEEPBIND are intentionally not implemented. */
-    if(!basename_ok(name)||(flags&~0x1007)||((flags&3)!=1&&(flags&3)!=2)){
+    /* RTLD_GLOBAL is meaningful only in the opt-in closed worker scope.
+     * Every registered provider is in that scope from startup. */
+    pthread_mutex_lock(&lock);
+    void *out=NULL;
+    unsigned mask=worker_scope?0x1107u:0x1007u;
+    if((name?!basename_ok(name):!worker_scope)||((unsigned)flags&~mask)||
+       ((flags&3)!=1&&(flags&3)!=2)){
+        pthread_mutex_unlock(&lock);
         set_error("unsupported dlopen name or flags");trace_link("dlopen",name,NULL,(unsigned)flags,0);return NULL;
     }
-    pthread_mutex_lock(&lock);void *out=NULL;
-    if(frozen)for(unsigned i=1;i<=MODULES;i++)if(modules[i].name[0]&&
-        (!strcmp(name,modules[i].name)||!strcmp(name,modules[i].soname))){
-        if(modules[i].refs<UINT_MAX){modules[i].refs++;out=&modules[i];}break;
-    }
-    pthread_mutex_unlock(&lock);if(!out)set_error("module not registered in ELF namespace");trace_link("dlopen",name,NULL,(unsigned)flags,out!=NULL);return out;
-}
-static void *lookup(void *h,const char *name,const char *version){
-    if(!valid(name)){set_error("invalid symbol");return NULL;}
-    pthread_mutex_lock(&lock);
-    unsigned id=handle_id(h);uintptr_t out=0;
-    if(frozen&&id)for(unsigned i=0;i<count;i++){
-        struct symbol *s=&symbols[i];
-        if(s->id==id&&!strcmp(s->name,name)&&!strcmp(s->version,version)){out=s->address;break;}
+    if(frozen){
+        if(!name){
+            if(main_refs<UINT_MAX){main_refs++;out=&main_refs;}
+        }else for(unsigned i=1;i<=MODULES;i++)if(modules[i].name[0]&&
+            (!strcmp(name,modules[i].name)||!strcmp(name,modules[i].soname))){
+            if(modules[i].refs<UINT_MAX){modules[i].refs++;out=&modules[i];}break;
+        }
     }
     pthread_mutex_unlock(&lock);
-    if(!out)set_error("symbol/version not registered in handle");
+    if(!out)set_error("module not registered in ELF namespace");
+    trace_link("dlopen",name,NULL,(unsigned)flags,out!=NULL);return out;
+}
+static void *lookup(void *h,const char *name,const char *version){
+    if(!valid(name)){set_error("invalid symbol");trace_link("lookup",name,version,0,0);return NULL;}
+    pthread_mutex_lock(&lock);
+    unsigned id=(!h&&worker_scope)?MAIN_ID:handle_id(h);
+    uintptr_t out=0;int ambiguous=0;
+    if(frozen&&id)for(unsigned i=0;i<count;i++){
+        struct symbol *s=&symbols[i];
+        if((id==MAIN_ID||s->id==id)&&!strcmp(s->name,name)&&!strcmp(s->version,version)){
+            if(!out)out=s->address;
+            else if(out!=s->address){ambiguous=1;out=0;break;}
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    if(!out)set_error(ambiguous?"ambiguous global symbol":"symbol/version not registered in handle");
     trace_link("lookup",name,version,id,out!=0);
     return (void*)out;
 }
 void *nvg_dlsym(void *h,const char *name){return lookup(h,name,"");}
 void *nvg_dlvsym(void *h,const char *name,const char *version){
-    if(!valid(version)){set_error("invalid symbol version");return NULL;}
+    if(!valid(version)){set_error("invalid symbol version");trace_link("dlvsym",name,version,0,0);return NULL;}
     return lookup(h,name,version);
 }
 int nvg_dlclose(void *h){
     pthread_mutex_lock(&lock);unsigned id=handle_id(h);
-    if(id)modules[id].refs--;
+    if(id==MAIN_ID)main_refs--;
+    else if(id)modules[id].refs--;
     pthread_mutex_unlock(&lock);
     if(!id){set_error("invalid or closed module handle");return -1;}return 0;
 }

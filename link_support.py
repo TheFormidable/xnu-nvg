@@ -1,6 +1,78 @@
 """Verify a closed ELF namespace against actual RW image addresses."""
 import ctypes as C
 from elf_plan import require
+def register_abi_providers(abi,images):
+    """Virtual providers expose only reviewed callable ABI addresses.
+    They have no fabricated ELF headers or link_map. Unversioned lookup is
+    enabled only where every registered version resolves identically."""
+    from abi_support import BASE,DIRECT_ABI
+    from native_bind import DIRECT
+    from collections import defaultdict
+    lib=abi.lib
+    reg=lib.nvg_link_register;reg.argtypes=[C.c_uint,C.c_char_p,C.c_char_p];reg.restype=C.c_int
+    exp=lib.nvg_link_export;exp.argtypes=[C.c_uint,C.c_char_p,C.c_char_p,C.c_size_t];exp.restype=C.c_int
+    enable=lib.nvg_link_enable_worker_scope;enable.argtypes=[];enable.restype=C.c_int
+    require(abi.guest_fd,'worker namespace needs guest descriptor ABI')
+    providers=('libpthread.so.0','libc.so.6','libdl.so.2','libm.so.6','librt.so.1')
+    used={m.module_id for m in images}
+    slots=[i for i in range(1,129) if i not in used]
+    require(len(slots)>=len(providers),'no registry slots for ABI providers')
+    host=C.CDLL(None)
+    entries=defaultdict(dict)
+    for provider,version,name in sorted(abi.wrapped):
+        if provider not in providers:continue
+        address,_=abi.resolve(name,provider,version,host)
+        require(address,'ABI dynamic address missing: '+name)
+        entries[(provider,name)][version]=address
+    for name in sorted(DIRECT|DIRECT_ABI):
+        address,_=abi.resolve(name,'libc.so.6',BASE,host)
+        if not address and name in DIRECT:
+            fn=getattr(host,name,None)
+            if fn is not None:address=C.cast(fn,C.c_void_p).value
+        if address:entries[('libc.so.6',name)][BASE]=address
+    # FILE data slots are the same Linux-compatible pointer slots already
+    # bound by the relocator, not Darwin's own stdio globals.
+    for name in ('stdin','stdout','stderr'):
+        address,_=abi.resolve_data(name,'libc.so.6',BASE,8)
+        require(address,'ABI stdio data slot missing')
+        entries[('libc.so.6',name)][BASE]=address
+    stats={}
+    for provider,id in zip(providers,slots):
+        require(reg(id,provider.encode(),provider.encode())==0,'ABI provider registration: '+provider)
+        exact=defaults=0
+        for (pr,name),versions in sorted(entries.items()):
+            if pr!=provider:continue
+            for version,address in sorted(versions.items()):
+                require(exp(id,name.encode(),version.encode(),address)==0,'ABI dynamic version: '+name)
+                exact+=1
+            if len(set(versions.values()))==1:
+                require(exp(id,name.encode(),b'',next(iter(versions.values())))==0,'ABI dynamic default: '+name)
+                defaults+=1
+        stats[provider]=dict(exact=exact,defaults=defaults)
+    require(enable()==0,'worker global scope refused')
+    return stats
+
+def verify_worker_scope(abi):
+    lib=abi.lib
+    op=lib.nvg_dlopen;op.argtypes=[C.c_char_p,C.c_int];op.restype=C.c_void_p
+    sym=lib.nvg_dlsym;sym.argtypes=[C.c_void_p,C.c_char_p];sym.restype=C.c_void_p
+    vsym=lib.nvg_dlvsym;vsym.argtypes=[C.c_void_p,C.c_char_p,C.c_char_p];vsym.restype=C.c_void_p
+    close=lib.nvg_dlclose;close.argtypes=[C.c_void_p];close.restype=C.c_int
+    err=lib.nvg_dlerror;err.argtypes=[];err.restype=C.c_char_p
+    from abi_support import BASE
+    host=C.CDLL(None)
+    pthread=op(b'libpthread.so.0',0x101);main=op(None,0x101)
+    require(pthread and main,'worker pthread/main handles missing')
+    for name in ('pthread_once','pthread_self','pthread_key_create','pthread_getspecific','pthread_setspecific','pthread_mutex_lock'):
+        address,_=abi.resolve(name,'libpthread.so.0',BASE,host)
+        require(address and sym(pthread,name.encode())==address and vsym(pthread,name.encode(),BASE.encode())==address,
+                'worker pthread dynamic lookup mismatch: '+name)
+        require(sym(main,name.encode())==address and sym(None,name.encode())==address,'worker global lookup mismatch: '+name)
+    require(not vsym(pthread,b'pthread_once',b'GLIBC_9.99') and err(),'worker unknown version accepted')
+    require(not op(b'/usr/lib/libSystem.B.dylib',0x101) and err(),'worker native dylib path accepted')
+    require(close(main)==0 and close(pthread)==0,'worker handle cleanup')
+    print('ELF_WORKER_DYNAMIC_SCOPE PASS pthread=6 main=6 exact_versions=6',flush=True)
+
 def verify_registry(abi,images,on_ready=None):
     lib=abi.lib
     reg=lib.nvg_link_register;reg.argtypes=[C.c_uint,C.c_char_p,C.c_char_p];reg.restype=C.c_int
@@ -48,7 +120,12 @@ def verify_registry(abi,images,on_ready=None):
                 require(len(matches)==1 and record(m.module_id,name.encode(),m.base+v,matches[0])==0,'ELF symbol metadata refused: '+name)
                 exports[name]=m.base+v
             expected.append((m,soname,exports))
+        provider_stats=register_abi_providers(abi,images) if on_ready is not None else None
         require(freeze()==0,"ELF namespace freeze failed")
+        if provider_stats is not None:
+            verify_worker_scope(abi)
+            import json
+            print("ELF_WORKER_ABI_PROVIDERS "+json.dumps(provider_stats,sort_keys=True),flush=True)
         seen=[]
         @CB
         def visit(p,n,_):
