@@ -41,6 +41,8 @@ int nvg_vfd_init_mapping(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,
 int nvg_vfd_roundtrip(nvg_vfd,uint32_t,struct nvg_map_result *);
 int nvg_vfd_enable_zero_probe(nvg_roundtrip_fn);
 int nvg_vfd_zero_memory(nvg_vfd,uint32_t,struct nvg_map_result *);
+int nvg_vfd_enable_notifier_probe(nvg_notifier_fn);
+int nvg_vfd_notifier_read(nvg_vfd,struct nvg_notifier_result *);
 #include "rm_dma.h"
 int nvg_vfd_init_dma(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn,nvg_device_open_fn,nvg_index_fn,nvg_register_fn,nvg_root_alloc_fn,nvg_root_free_fn,nvg_gpu_info_fn,nvg_roundtrip_fn,nvg_dma_map_fn,nvg_dma_unmap_fn);
 int nvg_vfd_dma_map(nvg_vfd,struct nvg_dma_map *);

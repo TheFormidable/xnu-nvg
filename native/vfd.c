@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
-struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma;int graphics_known,tsg_known,ctx_known,channel_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma;int graphics_known,tsg_known,ctx_known,channel_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -19,6 +19,7 @@ static nvg_root_alloc_fn root_alloc;
 static nvg_root_free_fn root_free;
 static nvg_gpu_info_fn gpu_info;
 static nvg_roundtrip_fn roundtrip,zero_memory;
+static nvg_notifier_fn notifier_read;
 static nvg_dma_map_fn dma_map;
 static nvg_dma_unmap_fn dma_unmap;
 static int ready;
@@ -333,7 +334,7 @@ static int channel_control(nvg_vfd fd,struct nvg_rm_control *arg){
                 if(!q.status){
                     if(arg->cmd==NVG_CHANNEL_BIND)o->channel_bound=1;
                     if(arg->cmd==NVG_CHANNEL_TOKEN_INDEX)o->channel_token_index=1;
-                    if(arg->cmd==NVG_CHANNEL_TOKEN){o->channel_token_seen=1;memcpy((void*)(uintptr_t)arg->params,&word,sizeof(word));}
+                    if(arg->cmd==NVG_CHANNEL_TOKEN){o->channel_token_seen=1;o->token_word=word.value;memcpy((void*)(uintptr_t)arg->params,&word,sizeof(word));}
                 }
                 arg->status=q.status;
             }
@@ -674,7 +675,7 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                 if(rc)o->root_uncertain=1;
                 else{
                     if(!response.status){
-                        if(target==&o->channel_obj){o->channel_bound=o->channel_token_index=o->channel_token_seen=o->channel_scheduled=0;o->sys_zero=o->local_zero=0;}
+                        if(target==&o->channel_obj){o->channel_bound=o->channel_token_index=o->channel_token_seen=o->channel_scheduled=0;o->sys_zero=o->local_zero=0;o->token_word=0;}
                         if(target==&o->virt_obj)o->virt_base=o->virt_size=0;
                         if(target==&o->va_obj)o->va_base=o->va_end=0;
                         if(target==&o->sys_obj){o->sys_size=0;o->sys_zero=0;}
@@ -701,6 +702,38 @@ int nvg_vfd_enable_zero_probe(nvg_roundtrip_fn fn){
     for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&zero_memory)rc=16;
     if(!rc)zero_memory=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Host-only readback of fixed slot 1, never an arbitrary mapped pointer. */
+int nvg_vfd_enable_notifier_probe(nvg_notifier_fn fn){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!zero_memory||!fn)?22:0;
+    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    if(!rc&&notifier_read)rc=16;
+    if(!rc)notifier_read=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_notifier_read(nvg_vfd fd,struct nvg_notifier_result *out){
+    if(!out)return 14;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        if(o->device)rc=25;
+        else if(!notifier_read)rc=95;
+        else if(o->root_uncertain||o->channel_scheduled)rc=16;
+        else if(!o->channel_obj||!o->notifier_obj||!o->notifier_dma||
+                !o->channel_token_index||!o->channel_token_seen||!o->token_word||
+                o->notifier_size!=NVG_NOTIFIER_BYTES)rc=22;
+        else{
+            struct nvg_notification sample={0};
+            rc=notifier_read(context,o->cookie,o->root,o->subdevice_obj,o->notifier_obj,o->notifier_size,&sample);
+            if(rc)o->root_uncertain=1;
+            else *out=(struct nvg_notifier_result){
+                sample.info32==o->token_word,!!(sample.timestamp[0]||sample.timestamp[1]),
+                sample.info16,sample.status};
+        }
+    }
     pthread_mutex_unlock(&lock);return rc;
 }
 static int memory_probe(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out,int zero){
@@ -817,6 +850,6 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;roundtrip=NULL;zero_memory=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }

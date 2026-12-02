@@ -182,3 +182,20 @@ static int priority_limit(int policy,int upper){
 }
 int nvg_sched_get_priority_min(int policy){return priority_limit(policy,0);}
 int nvg_sched_get_priority_max(int policy){return priority_limit(policy,1);}
+
+/* Linux C-locale signal descriptions, not Darwin signal numbering. */
+char *nvg_strsignal(int signal){
+    static const char *const names[]={NULL,"Hangup","Interrupt","Quit","Illegal instruction",
+        "Trace/breakpoint trap","Aborted","Bus error","Floating point exception","Killed",
+        "User defined signal 1","Segmentation fault","User defined signal 2","Broken pipe",
+        "Alarm clock","Terminated","Stack fault","Child exited","Continued","Stopped (signal)",
+        "Stopped","Stopped (tty input)","Stopped (tty output)","Urgent I/O condition",
+        "CPU time limit exceeded","File size limit exceeded","Virtual timer expired",
+        "Profiling timer expired","Window changed","I/O possible","Power failure","Bad system call"};
+    static _Thread_local char buf[64];
+    if(signal>0&&signal<32)return (char*)names[signal];
+    int old=errno;
+    if(signal>=34&&signal<=64)snprintf(buf,sizeof(buf),"Real-time signal %d",signal-34);
+    else snprintf(buf,sizeof(buf),"Unknown signal %d",signal);
+    errno=old;return buf;
+}

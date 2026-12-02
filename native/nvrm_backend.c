@@ -168,7 +168,7 @@ static void map_error(kern_return_t kr){
 }
 static uint8_t pattern(uint64_t i){return (uint8_t)((i*131u)^(i>>8)^0xa5u);}
 static int memory_pass(uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memory,
-                       int local,uint64_t bytes,int write,int zero,struct nvg_map_result *out){
+                       int local,uint64_t bytes,int write,int zero,struct nvg_map_result *out,struct nvg_notification *sample){
     uintptr_t map_cookie=0;uint32_t index=0;uint64_t caps=0;
     const uint32_t token=0x80000001u;
     uint64_t token_arg=token;
@@ -198,6 +198,17 @@ static int memory_pass(uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memo
     if(!addr||len!=bytes||addr>UINTPTR_MAX-bytes){rc=5;goto done;}
     out->phase=4;
     volatile uint8_t *p=(volatile uint8_t*)(uintptr_t)addr;
+    if(sample){
+        /* Slot 1 only, no writes; read two consistent snapshots. */
+        const volatile struct nvg_notification *slot=(const volatile struct nvg_notification *)(p+sizeof(*sample));
+        if(write||local||bytes!=NVG_NOTIFIER_BYTES){rc=22;goto done;}
+        struct nvg_notification first=*slot;
+        atomic_thread_fence(memory_order_acquire);
+        struct nvg_notification second=*slot;
+        if(memcmp(&first,&second,sizeof(first))){rc=5;goto done;}
+        *sample=second;
+        goto done;
+    }
     if(write){
         for(uint64_t i=0;i<bytes;i++)p[i]=zero?0:pattern(i);
         atomic_thread_fence(memory_order_seq_cst);
@@ -230,17 +241,23 @@ static int memory_roundtrip(void *ctx,uintptr_t cookie,uint32_t root,uint32_t su
                             int local,uint64_t bytes,struct nvg_map_result *out){
     (void)ctx;
     out->bytes=bytes;
-    int rc=memory_pass(cookie,root,sub,memory,local,bytes,1,0,out);
-    if(!rc)rc=memory_pass(cookie,root,sub,memory,local,bytes,0,0,out);
+    int rc=memory_pass(cookie,root,sub,memory,local,bytes,1,0,out,NULL);
+    if(!rc)rc=memory_pass(cookie,root,sub,memory,local,bytes,0,0,out,NULL);
     return rc;
 }
 static int zero_roundtrip(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memory,
                             int local,uint64_t bytes,struct nvg_map_result *out){
     (void)ctx;
     out->bytes=bytes;
-    int rc=memory_pass(cookie,root,sub,memory,local,bytes,1,1,out);
-    if(!rc)rc=memory_pass(cookie,root,sub,memory,local,bytes,0,1,out);
+    int rc=memory_pass(cookie,root,sub,memory,local,bytes,1,1,out,NULL);
+    if(!rc)rc=memory_pass(cookie,root,sub,memory,local,bytes,0,1,out,NULL);
     return rc;
+}
+static int read_notifier(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memory,
+                         uint64_t bytes,struct nvg_notification *sample){
+    (void)ctx;
+    struct nvg_map_result out={0};
+    return memory_pass(cookie,root,sub,memory,0,bytes,0,0,&out,sample);
 }
 static int bind_dma(void *ctx,uintptr_t cookie,struct nvg_dma_map *arg){
     (void)ctx;
@@ -264,7 +281,7 @@ static int start_backend(int registration,int roots){
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
         rc=nvg_vfd_init_dma(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL,roots>=2?query_gpu_info:NULL,roots>=3?memory_roundtrip:NULL,roots==4?bind_dma:NULL,roots==4?unbind_dma:NULL);
-        if(!rc&&roots==4){rc=nvg_vfd_enable_zero_probe(zero_roundtrip);if(rc)(void)nvg_vfd_shutdown();}
+        if(!rc&&roots==4){rc=nvg_vfd_enable_zero_probe(zero_roundtrip);if(!rc)rc=nvg_vfd_enable_notifier_probe(read_notifier);if(rc)(void)nvg_vfd_shutdown();}
         if(!rc){
             pthread_mutex_lock(&diagnostic);memset(&stats,0,sizeof(stats));
             pthread_mutex_unlock(&diagnostic);active=1;

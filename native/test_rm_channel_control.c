@@ -121,7 +121,11 @@ static int roundtrip(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t m
     (void)ctx;assert(c==17&&root==101&&sub==103&&bytes==4096);
     assert(memory==(local?106:105)||(!local&&memory==111));*out=(struct nvg_map_result){8,0,bytes,bytes*2};return 0;
 }
-static unsigned binds,unbinds,zeroes;
+static unsigned binds,unbinds,zeroes,reads;
+static int read_notifier(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,uint64_t bytes,struct nvg_notification *out){
+    (void)ctx;assert(c==17&&root==101&&sub==103&&memory==111&&bytes==4096);
+    reads++;*out=(struct nvg_notification){{1,2},0x12345678,0,0};return 0;
+}
 static int zero_roundtrip(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,int local,uint64_t bytes,struct nvg_map_result *out){
     zeroes++;return roundtrip(ctx,c,root,sub,memory,local,bytes,out);
 }
@@ -137,6 +141,7 @@ int main(void){
     struct nvg_vfd_ops ops={op,caps,cl};
     assert(!nvg_vfd_init_dma(&ops,NULL,NULL,card,NULL,NULL,NULL,alloc,release,info,roundtrip,bind,unbind));
     assert(!nvg_vfd_enable_zero_probe(zero_roundtrip));
+    assert(!nvg_vfd_enable_notifier_probe(read_notifier));
     assert(nvg_vfd_enable_zero_probe(zero_roundtrip)==16);
     int fd=nvg_guest_open("/dev/nvidiactl",2,0),*e=nvg_errno_location();assert(fd>=3);
     struct nvg_rm_alloc root={.cls=0x41};
@@ -272,6 +277,8 @@ int main(void){
     f.object=106;f.parent=102;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
     struct nvg_dma_unmap chu={.root=101,.device=102,.dma=107,.memory=105,.dma_offset=m.offset};
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_DMA_UNMAP,&chu)==-1&&*e==16);
+    struct nvg_notifier_result sample={0};
+    assert(nvg_guest_notifier_read(fd,&sample)==-1&&*e==22&&!reads);
     struct nvg_channel_control_word word={0};
     struct nvg_rm_control cq={.client=101,.object=110,.cmd=NVG_CHANNEL_TOKEN,.params=(uintptr_t)&word,.size=4,.status=99};
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)==-1&&*e==22&&!controls);
@@ -291,6 +298,12 @@ int main(void){
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&cq.status==0x1f&&controls==4);
     mode=0;cq.cmd=NVG_CHANNEL_TOKEN;word.value=0;
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&word.value==0x12345678&&controls==5);
+    assert(nvg_guest_notifier_read(fd,&sample)==-1&&*e==22&&!reads);
+    cq.cmd=NVG_CHANNEL_TOKEN_INDEX;word.value=1;
+    assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status);
+    assert(!nvg_guest_notifier_read(fd,&sample)&&sample.token_match&&sample.timestamp_nonzero&&!sample.status&&reads==1);
+    controls--; /* preserve legacy scheduling assertion counts */
+    puts("RM_NOTIFIER_READ_FIXTURE PASS: exact owned slot and token comparison");
     cq.cmd=NVG_CHANNEL_SCHEDULE;word.value=1;
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)==-1&&*e==95&&controls==5);
     struct nvg_channel_schedule sched={1,1,0};

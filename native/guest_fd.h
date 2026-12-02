@@ -46,6 +46,7 @@ int nvg_guest_gpu_info(int,struct nvg_rm_control *);
 #include "rm_map.h"
 int nvg_guest_memory_roundtrip(int,uint32_t,struct nvg_map_result *);
 int nvg_guest_memory_zero(int,uint32_t,struct nvg_map_result *);
+int nvg_guest_notifier_read(int,struct nvg_notifier_result *);
 #include "rm_dma.h"
 int nvg_guest_dma_map(int,struct nvg_dma_map *);
 int nvg_guest_dma_unmap(int,struct nvg_dma_unmap *);

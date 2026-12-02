@@ -10,5 +10,10 @@ struct nvg_map_result {uint32_t phase,status;uint64_t bytes,verified;};
 _Static_assert(sizeof(struct nvg_map_request)==56&&offsetof(struct nvg_map_request,fd)==48,"NVOS33 with fd");
 _Static_assert(sizeof(struct nvg_unmap_request)==32&&offsetof(struct nvg_unmap_request,linear)==16,"NVOS34");
 _Static_assert(sizeof(struct nvg_map_result)==24,"probe result");
+/* 620.70.06 nvgputypes.h: slot 1 contains a 16-byte NvNotification. */
+struct nvg_notification {uint32_t timestamp[2],info32;uint16_t info16,status;};
+_Static_assert(sizeof(struct nvg_notification)==16&&offsetof(struct nvg_notification,info32)==8,"NvNotification ABI");
+struct nvg_notifier_result {uint32_t token_match,timestamp_nonzero,info16,status;};
+typedef int (*nvg_notifier_fn)(void*,uintptr_t,uint32_t,uint32_t,uint32_t,uint64_t,struct nvg_notification*);
 typedef int (*nvg_roundtrip_fn)(void*,uintptr_t,uint32_t,uint32_t,uint32_t,int,uint64_t,struct nvg_map_result*);
 #endif

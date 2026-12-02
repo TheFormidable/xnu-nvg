@@ -48,6 +48,9 @@ class TSG(C.Structure):
 class Context(C.Structure):
     _fields_=[(n,C.c_uint32) for n in ('vaspace','flags','subctx','reserved')]
 assert C.sizeof(Engines)==340 and C.sizeof(Classes)==804 and C.sizeof(TSG)==32 and C.sizeof(Context)==16
+class NotifierResult(C.Structure):
+    _fields_=[(n,C.c_uint32) for n in ('token_match','timestamp_nonzero','info16','status')]
+assert C.sizeof(NotifierResult)==16
 class ContextDMA(C.Structure):
     _fields_=[(n,C.c_uint32) for n in ('subdevice','flags','memory','pad')]+[('offset',C.c_uint64),('limit',C.c_uint64)]
 assert C.sizeof(ContextDMA)==32 and ContextDMA.offset.offset==16
@@ -74,7 +77,8 @@ def main():
     handles=[];info=Info();dev=Alloc();sub=Alloc()
     arch=Arch();name=Name();values={}
     results=[];va=VA();memory_failures=[]
-    zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False
+    zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False;notifier_read_ok=False
+    read_notifier=lib.nvg_guest_notifier_read;read_notifier.argtypes=[C.c_int,C.POINTER(NotifierResult)];read_notifier.restype=C.c_int
     zero=lib.nvg_guest_memory_zero;zero.argtypes=[C.c_int,C.c_uint32,C.POINTER(MapResult)];zero.restype=C.c_int
     roundtrip=lib.nvg_guest_memory_roundtrip;roundtrip.argtypes=[C.c_int,C.c_uint32,C.POINTER(MapResult)];roundtrip.restype=C.c_int
     alloc=Alloc(cls=0x41,status=0xffffffff);release=Free(status=0xffffffff)
@@ -170,7 +174,7 @@ def main():
                 release_one(context,parent=group);release_one(group)
         require(0xca6f in class_ids,'Blackwell GPFIFO not advertised')
         # Unscheduled channel only. Never touch USERD after channel allocation, ring a doorbell or submit.
-        ring=Memory(owner=alloc.object,attr=0x22800000,size=0x40000)
+        ring=Memory(owner=alloc.object,attr=0x22800000,size=0x60000)
         rh=allocate(0x3e,ring);require(rh is not None,'ring refused')
         userd=Memory(owner=alloc.object,flags=0x10000,attr=0x18800000,size=0x80000)
         uh=allocate(0x40,userd);require(uh is not None,'USERD refused')
@@ -192,6 +196,8 @@ def main():
         qd=DmaMap(root=alloc.object,device=dev.object,dma=vv,memory=rh,length=ring.size,flags=24,status=0xffffffff)
         require(ioctl(fd,0xc0404657,C.byref(qd))==0 and qd.status==0,'ring bind refused status=0x%x errno=%d'%(qd.status,errno()))
         active_dma=(vv,rh,virt.offset)
+        require(ring.size>=0x51000 and virt.size>=0x51000,'combined arena too small')
+        print('NVRM_COMMAND_ARENA PASS ring_bytes=262144 command_bytes=65536 semaphore_bytes=4096 mapped_bytes=%d (reserved only)'%ring.size,flush=True)
         ch=Channel(error=dh,fifo_offset=virt.offset,fifo_entries=32768,flags=0x40,context=context,engine=1)
         ch.userd[0]=uh
         channel=allocate(0xca6f,ch,parent=group)
@@ -209,6 +215,12 @@ def main():
                 require(rc==0 and request.status==0,label+' refused')
                 channel_controls+=1
                 if cmd==0xc36f0108:print('NVRM_WORK_TOKEN_OBTAINED PASS rm_accepted=true return_word_nonzero=%s notifier_readback=false (opaque; not used)'%('true' if word.value else 'false'),flush=True)
+            if notifier_index_ok and word.value:
+                snapshot=NotifierResult()
+                rc=read_notifier(fd,C.byref(snapshot))
+                require(rc==0,'notifier readback transport errno=%d'%errno())
+                notifier_read_ok=bool(snapshot.token_match and not snapshot.status&0x8000)
+                print('NVRM_NOTIFIER_READBACK %s token_match=%s timestamp_nonzero=%s info16=0x%x status=0x%x gpu_execution=false'%('PASS' if notifier_read_ok else 'REFUSED',bool(snapshot.token_match),bool(snapshot.timestamp_nonzero),snapshot.info16,snapshot.status),flush=True)
             # No GPFIFO entry or producer update, no doorbell. RM has
             # initialized USERD; do not write it after creation.
             for enabled in (1,0):
@@ -293,7 +305,7 @@ def main():
         if active and lib.nvg_nvrm_stop():error=error or 'stop failed'
     s=Stats()
     require(stat(C.byref(s))==0,'stats failed')
-    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(19,19,0,1):
+    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(20,20,0,1):
         error='physical counters'
     if not error and (created,freed)!=(28,28):error='incomplete hierarchy'
     print('NVRM_RM_HIERARCHY_PROBE %s root=0x%x device=0x%x subdevice=0x%x device_instance=%d subdevice_instance=%d created=%d freed=%d opened=%d closed=%d last_io=0x%x gpu_execution=false' %
@@ -313,7 +325,7 @@ def main():
     print('NVRM_RM_CHANNEL_PREP_PROBE %s groups=%d contexts=%d created=%d freed=%d gpu_execution=false' %
           ('REFUSED' if error else 'PASS',groups,contexts,created,freed))
     print('NVRM_RM_GPFIFO_PROBE %s channels=%d created=%d freed=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',channels,created,freed))
-    if not error and zero_verified!=0x182000:error='incomplete zero verification'
+    if not error and zero_verified!=0x1c2000:error='incomplete zero verification'
     print('NVRM_CHANNEL_ZERO_PROBE %s bytes_verified=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',zero_verified))
     if not error and channel_controls!=(3 if notifier_index_ok else 2):error='incomplete channel controls'
     print('NVRM_RM_CHANNEL_CONTROL_PROBE %s controls=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',channel_controls))
@@ -321,6 +333,7 @@ def main():
     print('NVRM_EMPTY_SCHEDULE_PROBE %s cycles=%d scheduled=%s gpu_execution=false'%('REFUSED' if error else 'PASS',schedule_cycles,'true' if scheduled else 'false'),flush=True)
     print('NVRM_NOTIFIER_PROBE %s index_accepted=%s gpu_execution=false'%('REFUSED' if error or not notifier_index_ok else 'PASS','true' if notifier_index_ok else 'false'),flush=True)
     if not error and not notifier_index_ok:error='notifier index rejected despite valid default token and cleanup'
+    if not error and not notifier_read_ok:error='notifier slot did not confirm returned token'
     if error:print(error,file=sys.stderr)
     return 2 if error else 0
 if __name__=='__main__':raise SystemExit(main())

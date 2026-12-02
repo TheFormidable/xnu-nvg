@@ -25,6 +25,7 @@ struct nvg_sleep_time {int64_t sec,nsec;};
 int nvg_nanosleep(const struct nvg_sleep_time*,struct nvg_sleep_time*);
 int nvg_usleep(unsigned),nvg_sched_yield(void);
 int64_t nvg_clock(void);
+char *nvg_strsignal(int);
 int nvg_fnmatch(const char *,const char *,int);
 int nvg_sched_get_priority_min(int),nvg_sched_get_priority_max(int);
 static void handler(int s){(void)s;}
@@ -84,6 +85,11 @@ int main(void){
     assert(nvg_sched_get_priority_min(0)==sched_get_priority_min(SCHED_OTHER));
     assert(nvg_sched_get_priority_max(1)==sched_get_priority_max(SCHED_FIFO));
     assert(nvg_sched_get_priority_max(99)==-1&&*e==95);
+    *e=77;errno=EBUSY;
+    assert(!strcmp(nvg_strsignal(7),"Bus error")&&!strcmp(nvg_strsignal(10),"User defined signal 1"));
+    assert(!strcmp(nvg_strsignal(34),"Real-time signal 0")&&!strcmp(nvg_strsignal(999),"Unknown signal 999"));
+    assert(*e==77&&errno==EBUSY);
+    puts("STRSIGNAL_FIXTURE PASS: Linux signal numbering and thread-local descriptions");
     puts("PATTERN_PRIORITY_FIXTURE PASS: translated Linux flags and host policy limits");
     puts("TEXT_TIME_ABI_FIXTURE PASS: C locale, GNU errno text, tokenization, clocks and interrupted sleep");
 }
