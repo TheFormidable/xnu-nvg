@@ -26,3 +26,15 @@ class NativeBindTest(unittest.TestCase):
             self.assertTrue(any(b['symbol']=='malloc' for b in x['images'][0]['pending']))
             self.assertFalse(x['constructors_executed'])
             self.assertFalse(x['driver_execution'])
+
+    @unittest.skipUnless(sys.platform.startswith('linux') and shutil.which('cc') and platform.machine()=='x86_64','Linux x86-64 ELF toolchain required')
+    def test_tls_mapping(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d);c=root/'tls.c';lib=root/'tls.so'
+            c.write_text('static __thread int x=9; int fixture(void){return ++x;}')
+            subprocess.run(['cc','-shared','-fPIC','-ftls-model=local-dynamic','-o',str(lib),str(c)],check=True)
+            report={'elf':{'stage':'STATIC_ONLY','libraries':[{'path':lib.name,'sha256':hashlib.sha256(lib.read_bytes()).hexdigest()}]}}
+            x=native_bind(root,report)
+            self.assertTrue(any(t['type']==16 for t in x['images'][0]['tls_relocations']))
+            self.assertTrue(any(t['symbol']=='__tls_get_addr' and t['category']=='tls_runtime_or_scope' for t in x['images'][0]['pending']))
+            self.assertFalse(x['driver_execution'])

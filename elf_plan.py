@@ -29,7 +29,7 @@ class Image:
         require((ty,mach,ver,ehsize,phsize,shsize)==(3,62,1,64,56,64),"unsupported ELF header")
         require(0<phnum<=1024 and 0<shnum<=65535,"unsupported extended/missing tables")
         require(phoff+phnum*56<=len(raw) and shoff+shnum*64<=len(raw),"truncated tables")
-        self.loads=[]; dynamic=[]; self.tls=False
+        self.loads=[]; dynamic=[]; self.tls=None; self.module_id=0
         for i in range(phnum):
             typ,fl,off,va,pa,fs,ms,align=unpack('<IIQQQQQQ',raw,phoff+i*56)
             if typ==1:
@@ -37,9 +37,20 @@ class Image:
                 require(align in (0,1) or (align&(align-1)==0 and va%align==off%align),"PT_LOAD alignment")
                 if ms: self.loads.append((va,va+ms,fl,off,fs))
             elif typ==2: dynamic.append((va,fs))
-            elif typ==7: self.tls=True
+            elif typ==7:
+                require(self.tls is None and 0<ms<=MAX_IMAGE and fs<=ms and off+fs<=len(raw),"invalid PT_TLS")
+                align=max(1,align)
+                require(align&(align-1)==0 and align<=MAX_IMAGE and va%align==off%align,"invalid TLS alignment")
+                self.tls=dict(vaddr=va,filesz=fs,memsz=ms,alignment=align,file_offset=off)
         require(self.loads and len(dynamic)==1,"missing or ambiguous load/dynamic segment")
         self.loads.sort()
+        if self.tls:
+            t=self.tls
+            # TBSS can overlap later non-TLS virtual data. Only the initialized
+            # TLS template must have a corresponding file-backed load range.
+            require(any(a<=t['vaddr'] and t['vaddr']+t['filesz']<=a+fs
+                        and t['file_offset']==off+t['vaddr']-a
+                        for a,b,fl,off,fs in self.loads),"TLS template not file-backed")
         require(all(a[1]<=b[0] for a,b in zip(self.loads,self.loads[1:])),"overlapping PT_LOAD bytes")
         self.span=(max(x[1] for x in self.loads)+PAGE-1)&~(PAGE-1)
         self.image=bytearray(self.span)
@@ -94,7 +105,6 @@ class Image:
         return self.string(n),info>>4,info&15,other&3,ndx,val,size,version
     def relocations(self):
         require(not any(t in self.tags for t in (17,18,19,35,36,37,22)),"REL/RELR/textrel not supported")
-        if self.tls: raise ValueError("PT_TLS not supported in stage 1")
         tables=[]
         for addr,sz in [(7,8),(23,2)]:
             n=self.tag(sz,0)
@@ -119,7 +129,7 @@ class Image:
                 seen.add(dst)
                 yield dst,typ,si,add
     def plan(self,others):
-        records=list(self.relocations()); counts={}; pending=[]; applied=0
+        records=list(self.relocations()); counts={}; pending=[]; applied=0; tls_records=[]
         for dst,typ,si,add in records:
             counts[str(typ)]=counts.get(str(typ),0)+1
             value=None
@@ -127,6 +137,22 @@ class Image:
                 require(si==0,"RELATIVE with symbol")
                 value=self.base+add
                 require(0<=value<=MASK,"relative address overflow")
+            elif typ in (16,17):
+                name,bind,st,vis,ndx,val,size,version=self.symbol(si)
+                local_tls=bool(self.tls and si and ndx and ndx<0xff00 and st==6
+                               and (bind==0 or vis in (2,3))
+                               and val+size<=self.tls['memsz'])
+                if typ==16 and (si==0 or local_tls) and self.tls:
+                    require(add==0 and self.module_id>0,"invalid DTPMOD64")
+                    value=self.module_id
+                elif typ==17 and local_tls:
+                    value=val+add
+                    require(0<=value<self.tls['memsz'],"DTPOFF64 outside TLS block")
+                if value is None:
+                    pending.append(dict(target=hex(dst),type=typ,symbol=name,version_index=version,
+                                        binding=bind,defined=bool(ndx),reason="unproven_tls_scope"))
+                    continue
+                tls_records.append(dict(target=hex(dst),type=typ,value=value))
             elif typ in (1,6,7):
                 name,bind,st,vis,ndx,val,size,version=self.symbol(si)
                 # No IFUNC, TLS, GNU unique, versioned cross-binding, or ELF interposition assumptions.
@@ -150,6 +176,8 @@ class Image:
         return dict(path=self.path.name,sha256=self.sha256,simulated_base=hex(self.base),image_bytes=self.span,
                     relocation_counts=counts,applied_simulated=applied,pending=pending,
                     constructors=dict(init=hex(init),init_array=hex(initarr),count=initsz//8,executed=False),
+                    tls=dict(self.tls,module_id=self.module_id,runtime_ready=False) if self.tls else None,
+                    tls_relocations=tls_records,
                     dynamic_library_name_hints=self.raw_hints,icd_exports={n:bool(self.exports.get(n)) for n in ('vk_icdGetInstanceProcAddr','vk_icdNegotiateLoaderICDInterfaceVersion')})
 
 def build_plan(root,report):
@@ -160,16 +188,27 @@ def build_plan(root,report):
         p=(root/row['path']).resolve(strict=True)
         require(p.is_relative_to(root),"path escapes library root")
         m=Image(p,base);require(m.sha256==row['sha256'],"inventory hash differs: "+p.name)
-        images.append(m);base+=((m.span+0xffff)&~0xffff)+0x10000
+        m.module_id=len(images)+1;images.append(m);base+=((m.span+0xffff)&~0xffff)+0x10000
     plans=[m.plan(images) for m in images]
     return dict(stage="NON_EXECUTABLE_RELOCATION_PLAN",gpu_execution=False,driver_execution=False,constructors_executed=False,images=plans,
                 total_applied=sum(x['applied_simulated'] for x in plans),total_pending=sum(len(x['pending']) for x in plans),
                 note="Simulated addresses only; no ABI binding, real dynamic linking, or executable memory. Hints are strings, not observed dlopen calls.")
+def combine_inventories(primary,extras):
+    """Explicitly add inspected dynamic candidates without pretending they were dlopened."""
+    result=dict(primary); core=dict(primary['elf']); rows={}
+    for inv in [primary,*extras]:
+        require(inv['elf']['stage']=='STATIC_ONLY',"invalid inventory stage")
+        for row in inv['elf']['libraries']:
+            path=row['path']
+            if path in rows:require(rows[path]['sha256']==row['sha256'],"conflicting inventory hash: "+path)
+            else:rows[path]=row
+    core['libraries']=list(rows.values()); result['elf']=core
+    return result
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--driver-dir',type=Path,required=True);p.add_argument('--inventory',type=Path,required=True);p.add_argument('--output',type=Path,default=Path('link-plan.json'));a=p.parse_args()
+    p.add_argument('--driver-dir',type=Path,required=True);p.add_argument('--inventory',type=Path,required=True);p.add_argument('--extra-inventory',type=Path,action='append',default=[]);p.add_argument('--output',type=Path,default=Path('link-plan.json'));a=p.parse_args()
     try:
-        result=build_plan(a.driver_dir.resolve(strict=True),json.loads(a.inventory.read_text()))
+        result=build_plan(a.driver_dir.resolve(strict=True),combine_inventories(json.loads(a.inventory.read_text()),[json.loads(x.read_text()) for x in a.extra_inventory]))
     except (ValueError,OSError,KeyError,TypeError,struct.error) as exc:
         result=dict(stage="REFUSED",error=str(exc),driver_execution=False,gpu_execution=False)
     a.output.write_text(json.dumps(result,indent=2)+'\n')

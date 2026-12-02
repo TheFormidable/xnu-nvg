@@ -8,7 +8,7 @@ from pathlib import Path
 import platform
 import struct
 from collections import Counter
-from elf_plan import Image,require,unpack,MASK
+from elf_plan import Image,require,unpack,MASK,combine_inventories
 
 # C ABI functions with no OS-specific structs, flags, callbacks, or errno contract.
 # Only the exact observed Linux version/provider is admitted.
@@ -60,12 +60,12 @@ def native_bind(root,inventory,host=None):
             total+=m.span;require(total<=512*1024**2,"mapping budget exceeded")
             buf=mmap.mmap(-1,m.span,flags=mmap.MAP_PRIVATE|mmap.MAP_ANON,prot=mmap.PROT_READ|mmap.PROT_WRITE)
             mappings.append(buf);m.base=ctypes.addressof(ctypes.c_char.from_buffer(buf))
-            images.append(m)
+            m.module_id=len(images)+1;images.append(m)
         require(0<len(images)<=128,"invalid image count")
         for m,buf in zip(images,mappings):
             version_map=versions(m)
             # Capture symbol type and addend before the relocation pass.
-            metadata={dst:(m.symbol(si),add) for dst,typ,si,add in m.relocations() if typ in (1,6,7)}
+            metadata={dst:(m.symbol(si),add) for dst,typ,si,add in m.relocations() if typ in (1,6,7,16,17)}
             plan=m.plan(images)
             bound=[];remaining=[]
             for item in plan['pending']:
@@ -74,7 +74,7 @@ def native_bind(root,inventory,host=None):
                 provider,version=version_map.get(idx,(None,None))
                 item.update(provider=provider,version=version)
                 address=None
-                if not ndx and bind==1 and typ in (0,2) and name in DIRECT and (provider,version)==("libc.so.6","GLIBC_2.2.5"):
+                if item['type'] in (1,6,7) and not ndx and bind==1 and typ in (0,2) and name in DIRECT and (provider,version)==("libc.so.6","GLIBC_2.2.5"):
                     fn=getattr(host,name,None)
                     if fn is not None:address=ctypes.cast(fn,ctypes.c_void_p).value
                 if address:
@@ -83,17 +83,20 @@ def native_bind(root,inventory,host=None):
                     struct.pack_into('<Q',m.image,dst,value)
                     bound.append(dict(symbol=name,provider=provider,version=version,target=item['target']))
                 else:
-                    item['category']=group(name,bind);remaining.append(item)
+                    item['category']='tls_runtime_or_scope' if item['type'] in (16,17) or name=='__tls_get_addr' else group(name,bind);remaining.append(item)
             buf[:]=m.image
             # Verify actual mapped memory; not merely the intermediate bytearray.
             for b in bound:
                 dst=int(b['target'],16)
                 require(buf[dst:dst+8]==m.image[dst:dst+8],"native mapping readback mismatch")
+            for t in plan['tls_relocations']:
+                require(struct.unpack_from('<Q',buf,int(t['target'],16))[0]==t['value'],"TLS relocation readback mismatch")
             for dst,typ,si,add in m.relocations():
                 if typ==8:
                     require(struct.unpack_from('<Q',buf,dst)[0]==m.base+add,"native relative relocation mismatch")
             rows.append(dict(path=m.path.name,sha256=m.sha256,mapped_bytes=m.span,internal_relocations=plan['applied_simulated'],
                              host_bound=bound,pending=remaining,constructors=plan['constructors'],protection="RW_NO_EXEC",
+                             tls=plan['tls'],tls_relocations=plan['tls_relocations'],
                              dynamic_library_name_hints=plan['dynamic_library_name_hints']))
         pending=[p for row in rows for p in row['pending']]
         return dict(stage="NATIVE_RW_BINDINGS_ONLY",driver_execution=False,gpu_execution=False,constructors_executed=False,
@@ -105,8 +108,8 @@ def native_bind(root,inventory,host=None):
         for b in mappings:b.close()
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--driver-dir',type=Path,required=True);p.add_argument('--inventory',type=Path,required=True);p.add_argument('--output',type=Path,default=Path('native-bind.json'));a=p.parse_args()
-    try: result=native_bind(a.driver_dir.resolve(strict=True),json.loads(a.inventory.read_text()))
+    p.add_argument('--driver-dir',type=Path,required=True);p.add_argument('--inventory',type=Path,required=True);p.add_argument('--extra-inventory',type=Path,action='append',default=[]);p.add_argument('--output',type=Path,default=Path('native-bind.json'));a=p.parse_args()
+    try: result=native_bind(a.driver_dir.resolve(strict=True),combine_inventories(json.loads(a.inventory.read_text()),[json.loads(x.read_text()) for x in a.extra_inventory]))
     except (ValueError,OSError,KeyError,TypeError,struct.error) as e:result=dict(stage="REFUSED",error=str(e),driver_execution=False,gpu_execution=False)
     a.output.write_text(json.dumps(result,indent=2)+'\n')
     if result['stage']=="REFUSED":print("REFUSED:",result['error']);return 2

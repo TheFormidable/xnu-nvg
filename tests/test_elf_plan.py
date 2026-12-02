@@ -23,3 +23,24 @@ class PlanTest(unittest.TestCase):
             self.assertFalse(plan['constructors_executed'])
             report['elf']['libraries'][0]['sha256']='0'*64
             with self.assertRaisesRegex(ValueError,'hash differs'):build_plan(p,report)
+
+    @unittest.skipUnless(__import__('sys').platform.startswith('linux') and shutil.which('cc'),'Linux ELF toolchain required')
+    def test_tls_local_dynamic(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d);src=p/'tls.c';lib=p/'tls.so'
+            src.write_text('static __thread int value=7; int fixture(void){return ++value;}')
+            subprocess.run(['cc','-shared','-fPIC','-ftls-model=local-dynamic','-o',str(lib),str(src)],check=True)
+            report={'elf':{'stage':'STATIC_ONLY','libraries':[{'path':lib.name,'sha256':hashlib.sha256(lib.read_bytes()).hexdigest()}]}}
+            x=build_plan(p,report)['images'][0]
+            self.assertFalse(x['tls']['runtime_ready'])
+            self.assertEqual(x['tls']['module_id'],1)
+            self.assertGreaterEqual(x['tls']['memsz'],4)
+            self.assertTrue(any(t['type']==16 and t['value']==1 for t in x['tls_relocations']))
+            self.assertTrue(any(t['symbol']=='__tls_get_addr' for t in x['pending']))
+    def test_inventory_merge(self):
+        from elf_plan import combine_inventories
+        x={'elf':{'stage':'STATIC_ONLY','libraries':[{'path':'a.so','sha256':'a'}]}}
+        y={'elf':{'stage':'STATIC_ONLY','libraries':[{'path':'a.so','sha256':'a'},{'path':'b.so','sha256':'b'}]}}
+        self.assertEqual(len(combine_inventories(x,[y])['elf']['libraries']),2)
+        y['elf']['libraries'][0]['sha256']='bad'
+        with self.assertRaisesRegex(ValueError,'conflicting'):combine_inventories(x,[y])
