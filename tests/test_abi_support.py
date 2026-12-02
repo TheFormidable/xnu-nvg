@@ -103,7 +103,7 @@ class ABI_Test(unittest.TestCase):
         for name,provider,version in [('open','libc.so.6','GLIBC_2.2.5'),('openat64','libc.so.6','GLIBC_2.4'),('recvmsg','libpthread.so.0','GLIBC_2.2.5')]:
             self.assertTrue(a.resolve(name,provider,version,h)[0])
             self.assertIsNone(a.resolve(name,provider,'GLIBC_9.9',h)[0])
-        for name in ('ioctl','syscall','openat64'):
+        for name in ('syscall','openat64'):
             self.assertIsNone(a.resolve(name,'libc.so.6','GLIBC_2.2.5',h)[0])
 
     def test_guest_profile_resolved_calls(self):
@@ -371,7 +371,7 @@ raise AssertionError('termination returned')
         stat=lib.nvg_nvrm_stats;stat.argtypes=[ctypes.POINTER(Stats)];stat.restype=ctypes.c_int
         s=Stats();self.assertEqual(stat(ctypes.byref(s)),0)
         self.assertEqual(s.opened,0)
-        for name in ('nvrm_start','nvrm_stop','nvrm_stats','ioctl','syscall'):
+        for name in ('nvrm_start','nvrm_stop','nvrm_stats','syscall'):
             self.assertIsNone(a.resolve(name,'libc.so.6','GLIBC_2.2.5',h)[0])
         if sys.platform!='darwin':
             self.assertEqual(lib.nvg_nvrm_start(),95)
@@ -387,3 +387,24 @@ raise AssertionError('termination returned')
             finally:self.assertEqual(lib.nvg_nvrm_stop(),0)
             self.assertEqual(lib.nvg_nvrm_stop(),22)
         self.assertEqual(lib.nvg_guest_empty(),1)
+
+    def test_rm_version_ioctl_binding(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        h=ctypes.CDLL(None);a=ABI(p,guest_fd=True)
+        address,backend=a.resolve('ioctl','libc.so.6','GLIBC_2.2.5',h)
+        self.assertTrue(address)
+        self.assertEqual(backend,'linux_abi:nvg_guest_ioctl_abi')
+        self.assertIsNone(ABI(p).resolve('ioctl','libc.so.6','GLIBC_2.2.5',h)[0])
+        self.assertIsNone(a.resolve('ioctl','libpthread.so.0','GLIBC_2.2.5',h)[0])
+        self.assertIsNone(a.resolve('ioctl','libc.so.6','GLIBC_9.9',h)[0])
+        class Version(ctypes.Structure):
+            _fields_=[('cmd',ctypes.c_uint32),('reply',ctypes.c_uint32),('version',ctypes.c_char*64)]
+        fn=ctypes.CFUNCTYPE(ctypes.c_int,ctypes.c_int,ctypes.c_ulong,ctypes.POINTER(Version))(address)
+        v=Version(50,0,b'')
+        self.assertEqual(fn(-1,0xc04846d2,ctypes.byref(v)),-1)
+        e=a.lib.nvg_errno_location;e.restype=ctypes.POINTER(ctypes.c_int)
+        self.assertEqual(e().contents.value,9)
+        self.assertEqual(fn(-1,0xc04846d3,ctypes.byref(v)),-1)
+        self.assertEqual(e().contents.value,25)
+        self.assertEqual(v.reply,0)

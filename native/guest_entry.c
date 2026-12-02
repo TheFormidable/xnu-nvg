@@ -28,3 +28,12 @@ int nvg_guest_fcntl_abi(int fd,int cmd,...){
     }
     return nvg_guest_fcntl(fd,cmd,arg);
 }
+
+/* Unknown words are refused before reading a variadic argument. */
+int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
+    if(request!=NVG_IOCTL_CHECK_VERSION){*nvg_errno_location()=25;return -1;}
+    va_list ap;va_start(ap,request);
+    struct nvg_rm_version *arg=va_arg(ap,struct nvg_rm_version *);
+    va_end(ap);
+    return nvg_guest_version(fd,arg);
+}

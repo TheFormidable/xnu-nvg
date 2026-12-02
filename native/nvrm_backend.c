@@ -1,5 +1,5 @@
-/* Integrated, explicitly activated capability-only backend.
- * No IOKit operations at library load. No device type 1 or RM escapes. */
+/* Integrated, explicitly activated capability and version-query backend.
+ * No IOKit operations at library load. No device type 1 or arbitrary RM escapes. */
 #include "nvrm_backend.h"
 #include "vfd.h"
 #include <pthread.h>
@@ -52,6 +52,23 @@ static int query_caps(void *ctx,uintptr_t cookie,uint64_t *out){
     if(kr!=KERN_SUCCESS||count!=1){record(1,0,(uint32_t)kr);return 5;}
     *out=word;record(1,1,0);return 0;
 }
+static int query_version(void *ctx,uintptr_t cookie,struct nvg_rm_version *out){
+    (void)ctx;
+    /* Fixed selector and command, exact input and output structure.
+     * Never forward a caller-controlled escape number or kernel pointer. */
+    const uint64_t command=NVG_ESC_CHECK_VERSION;
+    struct nvg_rm_version input={.cmd=NVG_VERSION_QUERY},response={0};
+    size_t length=sizeof(response);
+    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
+        &input,sizeof(input),NULL,NULL,&response,&length);
+    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
+        pthread_mutex_lock(&diagnostic);
+        stats.last_io_status=(uint32_t)kr;
+        pthread_mutex_unlock(&diagnostic);
+        return 5;
+    }
+    *out=response;return 0;
+}
 static void close_control(void *ctx,uintptr_t cookie){
     (void)ctx;
     kern_return_t kr=IOServiceClose((io_connect_t)cookie);
@@ -64,7 +81,7 @@ int nvg_nvrm_start(void){
     if(!active){
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
-        rc=nvg_vfd_init(&ops,NULL);
+        rc=nvg_vfd_init_version(&ops,NULL,query_version);
         if(!rc){
             pthread_mutex_lock(&diagnostic);memset(&stats,0,sizeof(stats));
             pthread_mutex_unlock(&diagnostic);active=1;

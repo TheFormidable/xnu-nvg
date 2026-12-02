@@ -335,3 +335,21 @@ ssize_t nvg_guest_writev(int fd,const struct nvg_write_iov *iov,int count){
     int old=errno;ssize_t rc=writev(pin,native,count);int e=errno;errno=old;
     close_native(pin);return rc<0?fail(map_error(e)):rc;
 }
+
+/* Pointer belongs to the trusted in-process guest, not an untrusted IPC
+ * buffer. No nested pointers or kernel passthrough. On error leave unchanged. */
+int nvg_guest_version(int fd,struct nvg_rm_version *arg){
+    pthread_mutex_lock(&lock);
+    int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL)rc=25;
+    else if(!arg)rc=14;
+    else if(arg->cmd!=NVG_VERSION_QUERY)rc=95;
+    else{
+        struct nvg_rm_version response={0};
+        rc=nvg_vfd_version(table[fd].token,&response);
+        if(!rc)memcpy(arg,&response,sizeof(response));
+    }
+    pthread_mutex_unlock(&lock);
+    return rc?fail(rc):0;
+}

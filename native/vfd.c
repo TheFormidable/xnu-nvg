@@ -10,6 +10,7 @@ static struct object objects[MAX];
 static struct handle handles[MAX];
 static struct nvg_vfd_ops ops;
 static void *context;
+static nvg_version_query_fn version_query;
 static int ready;
 static uint64_t next=1;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
@@ -20,11 +21,32 @@ static int issue(int i,unsigned j,nvg_vfd *out){
     handles[i]=(struct handle){next++,j};objects[j].refs++;
     *out=handles[i].token;return 0;
 }
-int nvg_vfd_init(const struct nvg_vfd_ops *o,void *ctx){
+int nvg_vfd_init_version(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query){
     if(!o||!o->open_control||!o->caps||!o->close)return 22;
     pthread_mutex_lock(&lock);
     int rc=ready?16:0;
-    if(!rc){ops=*o;context=ctx;ready=1;}
+    if(!rc){ops=*o;context=ctx;version_query=query;ready=1;}
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_init(const struct nvg_vfd_ops *o,void *ctx){
+    return nvg_vfd_init_version(o,ctx,NULL);
+}
+int nvg_vfd_version(nvg_vfd fd,struct nvg_rm_version *out){
+    if(!out)return 14;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        rc=95;
+        if(version_query){
+            struct nvg_rm_version response={.cmd=NVG_VERSION_QUERY};
+            rc=version_query(context,objects[handles[i].object].cookie,&response);
+            if(!rc){
+                if(response.cmd!=NVG_VERSION_QUERY||response.reply!=1||
+                   !response.version[0]||!memchr(response.version,0,sizeof(response.version)))rc=5;
+                else *out=response;
+            }
+        }
+    }
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_open(const char *path,int flags,nvg_vfd *out){
@@ -83,6 +105,6 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }

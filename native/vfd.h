@@ -1,6 +1,7 @@
 #ifndef NVG_VFD_H
 #define NVG_VFD_H
 #include <stdint.h>
+#include "rm_version.h"
 /* Internal tokens, not Linux int file descriptors. Backend callbacks return
  * positive Linux errno on failure; caller owns backend context for registry lifetime. */
 typedef uint64_t nvg_vfd;
@@ -15,4 +16,7 @@ int nvg_vfd_dup(nvg_vfd,nvg_vfd *);
 int nvg_vfd_caps(nvg_vfd,uint64_t *);
 int nvg_vfd_close(nvg_vfd);
 int nvg_vfd_shutdown(void);
+/* Optional, typed, read-only backend callback; never generic escape. */
+int nvg_vfd_init_version(const struct nvg_vfd_ops *,void *,nvg_version_query_fn);
+int nvg_vfd_version(nvg_vfd,struct nvg_rm_version *);
 #endif

@@ -11,6 +11,9 @@ class Stats(C.Structure):
     _fields_=[(n,C.c_uint64) for n in
               'opened closed caps_ok open_failed close_failed caps_failed last_io_status'.split()]
 
+class Version(C.Structure):
+    _fields_=[('cmd',C.c_uint32),('reply',C.c_uint32),('version',C.c_char*64)]
+
 def require(ok,message):
     if not ok:raise RuntimeError(message)
 
@@ -28,6 +31,8 @@ def main():
     dup=resolved('dup',C.c_int,C.c_int)
     close=resolved('close',C.c_int,C.c_int)
     read=resolved('read',C.c_ssize_t,C.c_int,C.c_void_p,C.c_size_t)
+    ioctl=resolved('ioctl',C.c_int,C.c_int,C.c_ulong,C.POINTER(Version))
+    version=Version(50,0,b'')
     start=lib.nvg_nvrm_start;start.argtypes=[];start.restype=C.c_int
     stop=lib.nvg_nvrm_stop;stop.argtypes=[];stop.restype=C.c_int
     stat=lib.nvg_nvrm_stats;stat.argtypes=[C.POINTER(Stats)];stat.restype=C.c_int
@@ -56,6 +61,10 @@ def main():
         require(snapshot().closed==0,'alias did not retain connection')
         require(caps(fd,C.byref(second))==-1 and errno()==9,'stale guest descriptor accepted')
         require(caps(alias,C.byref(second))==0 and first.value==second.value,'alias caps mismatch')
+        require(ioctl(alias,0xc04846d3,C.byref(version))==-1 and errno()==25,'unknown ioctl not refused')
+        require(ioctl(alias,0xc04846d2,C.byref(version))==0,'RM version query refused: '+str(errno()))
+        require(version.reply==1,'RM version reply not recognized')
+        require(version.version==b'620.70.06','RM version mismatch: '+repr(version.version))
         byte=C.c_char()
         require(read(alias,C.byref(byte),1)==-1 and errno()==95,'control read not refused')
         require(close(alias)==0,'final close failed');fds.remove(alias)
@@ -72,6 +81,8 @@ def main():
         error='unexpected physical counters'
     print('NVRM_RUNTIME_PROBE %s caps=0x%x opened=%d closed=%d caps_ok=%d last_io=0x%x gpu_execution=false' %
           ('REFUSED' if error else 'PASS',first.value,s.opened,s.closed,s.caps_ok,s.last_io_status))
+    print('NVRM_RM_VERSION_PROBE %s version=%r reply=%d gpu_execution=false' %
+          ('REFUSED' if error else 'PASS',version.version,version.reply))
     if error:print(error,file=sys.stderr)
     return 2 if error else 0
 if __name__=='__main__':raise SystemExit(main())

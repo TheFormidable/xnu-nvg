@@ -78,3 +78,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread link_bridge.c test_link_introspection.c -o ../build/test_link_introspection
 ../build/test_link_introspection
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c guest_entry.c test_rm_version.c -o ../build/test_rm_version
+../build/test_rm_version

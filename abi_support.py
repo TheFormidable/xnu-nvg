@@ -67,6 +67,7 @@ for name in 'open open64 read write close fcntl lseek lseek64 poll select socket
 for provider in ('libc.so.6','libpthread.so.0'):
     for name in ('openat','openat64'):
         GUEST_WRAPPED[(provider,'GLIBC_2.4',name)]=_GUEST_NAMES[name]
+GUEST_WRAPPED[('libc.so.6',BASE,'ioctl')]='nvg_guest_ioctl_abi'
 GUEST_WRAPPED[('libc.so.6','GLIBC_2.4','ppoll')]='nvg_guest_ppoll'
 GUEST_WRAPPED[('libc.so.6',BASE,'writev')]=_GUEST_NAMES['writev']
 GUEST_WRAPPED[('libc.so.6','GLIBC_2.9','pipe2')]=_GUEST_NAMES['pipe2']
