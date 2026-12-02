@@ -35,3 +35,14 @@ The report records hashes, architecture, dependencies, imports, exports, GLIBC v
 5. Decouple NVMTL from NVK-specific interfaces, keep AIR→NIR on NVK and use SPIR-V for the proprietary ICD. Only after offscreen validation investigate IOSurface and presentation.
 
 See [ABI audit](docs/ABI.md). No claimed CUDA, RT core or gaming support. No proprietary binary redistribution. The original driver's license remains independent. Native macOS probe has not been built or run on a Mac by the development environment.
+
+## Matching NVIDIA package (620.70.06)
+
+The reviewed fable RM/GSP pin is 620.70.06. Verify this is your installed build before attempting runtime work. The following extracts local shared libraries without executing the Linux installer. Install zstd and GNU binutils with your package manager first.
+
+```sh
+python3 prepare_driver.py --download
+python3 nvprovk.py --driver-dir vendor-local/620.70.06 --output icd-report.json
+```
+
+The archive hash is pinned to the existing fable firmware-fetch pin. The extractor is experimental and has not yet been tested with the actual NVIDIA archive. Nothing is installed or loaded.
