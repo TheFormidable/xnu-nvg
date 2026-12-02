@@ -1,6 +1,10 @@
 /* Linux x86-64 ABI adapters. No device access or arbitrary syscall forwarding.
  * All guest heap allocations use one host malloc family; do not mix allocators. */
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1
+#else
 #define _POSIX_C_SOURCE 200809L
+#endif
 #include <stdint.h>
 #include <stddef.h>
 #include <stdlib.h>

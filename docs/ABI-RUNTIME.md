@@ -12,3 +12,7 @@ python3 native_bind.py --driver-dir vendor-local/620.70.06 --inventory icd-repor
 python3 -m unittest discover -s tests -v
 ```
 The standalone test calls native wrappers, not NVIDIA code. Runtime address resolution is not proof of vendor compatibility.
+
+## Build troubleshooting
+
+The first macOS report was REFUSED because build/libnvg_abi.dylib did not exist. The original compiler output was not supplied; the underlying failure is not established. The build now uses Xcode clang explicitly on Darwin, enables Darwin SDK declarations, validates native exports before publishing the output, and prints the final path. Run `bash run_abi_gate.sh` from the checkout. The gate stops at the first failure. Capture terminal output with `bash run_abi_gate.sh > abi-gate.log 2>&1` and inspect it with `cat abi-gate.log`. No NVIDIA executable mapping or kernel operation is introduced.

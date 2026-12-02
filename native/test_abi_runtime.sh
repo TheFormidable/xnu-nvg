@@ -2,5 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p ../build
-cc -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c test_abi_runtime.c -o ../build/test_abi_runtime
+case "$(uname -s)" in
+ Darwin) compiler=(xcrun --sdk macosx clang -arch x86_64);;
+ Linux) compiler=(cc);;
+ *) echo "Unsupported host" >&2; exit 2;;
+esac
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c test_abi_runtime.c -o ../build/test_abi_runtime
 ../build/test_abi_runtime
