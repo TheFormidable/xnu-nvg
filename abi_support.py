@@ -4,6 +4,7 @@ from pathlib import Path
 BASE='GLIBC_2.2.5'
 WEAK_REVIEWED=set('pthread_once pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split())
 WRAPPED={
+    **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'sem_init sem_destroy sem_post sem_wait sem_trywait sem_timedwait sem_getvalue'.split()},
     **{('libc.so.6',BASE,n):'nvg_'+n for n in 'sigemptyset sigfillset sigaddset sigdelset sigismember sigprocmask'.split()},
     ('libpthread.so.0',BASE,'pthread_sigmask'):'nvg_pthread_sigmask',
     **{('libc.so.6',BASE,n):'nvg_'+n for n in 'dup pipe ftruncate ftruncate64 mmap mmap64 munmap mprotect mlock munlock madvise posix_madvise'.split()},

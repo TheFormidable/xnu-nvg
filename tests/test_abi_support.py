@@ -197,3 +197,15 @@ class ABI_Test(unittest.TestCase):
         self.assertIsNone(a.resolve('ppoll','libc.so.6','GLIBC_2.2.5',h)[0])
         self.assertIsNone(legacy.resolve('ppoll','libc.so.6','GLIBC_2.4',h)[0])
         self.assertIsNone(a.resolve('sigaction','libpthread.so.0','GLIBC_2.2.5',h)[0])
+
+    def test_semaphore_versions(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        h=ctypes.CDLL(None)
+        for guest in (False,True):
+            a=ABI(p,guest_fd=guest)
+            for n in 'sem_init sem_destroy sem_post sem_wait sem_trywait sem_timedwait sem_getvalue'.split():
+                self.assertTrue(a.resolve(n,'libpthread.so.0','GLIBC_2.2.5',h)[0])
+                self.assertIsNone(a.resolve(n,'libpthread.so.0','GLIBC_9.9',h)[0])
+                self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
+            self.assertIsNone(a.resolve('sem_open','libpthread.so.0','GLIBC_2.2.5',h)[0])

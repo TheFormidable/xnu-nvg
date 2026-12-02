@@ -54,3 +54,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c guest_events.c signal_bridge.c test_signal_bridge.c -o ../build/test_signal_bridge
 ../build/test_signal_bridge
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c sem_bridge.c test_sem_bridge.c -o ../build/test_sem_bridge
+../build/test_sem_bridge
