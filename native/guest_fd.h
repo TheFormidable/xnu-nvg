@@ -15,4 +15,13 @@ ssize_t nvg_guest_read(int fd,void *buf,size_t n);
 ssize_t nvg_guest_write(int fd,const void *buf,size_t n);
 int nvg_guest_caps(int fd,uint64_t *out);
 int nvg_guest_empty(void);
+/* Host-only pin: caller closes returned native duplicate, never exposes it to guest. */
+int nvg_guest_pin_native(int fd);
+int nvg_guest_open(const char *,int,unsigned);
+int nvg_guest_openat(int,const char *,int,unsigned);
+int nvg_guest_dup2(int,int);
+int nvg_guest_pipe2(int [2],int);
+int64_t nvg_guest_lseek(int,int64_t,int);
+int nvg_guest_ftruncate(int,int64_t);
+int nvg_guest_fcntl(int,int,int);
 #endif

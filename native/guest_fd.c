@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <errno.h>
+#include <string.h>
 int *nvg_errno_location(void);
 enum { FREE=0, HOST=1, CONTROL=2, LIMIT=1024 };
 struct entry {int kind,host,cloexec;nvg_vfd token;};
@@ -20,7 +21,10 @@ static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static int map_error(int e){
     switch(e){
-        case EPERM:return 1;case EINTR:return 4;case EIO:return 5;
+        case EPERM:return 1;case ENOENT:return 2;case EINTR:return 4;case EIO:return 5;
+        case EEXIST:return 17;case ENOTDIR:return 20;case EISDIR:return 21;
+        case ELOOP:return 40;case ENAMETOOLONG:return 36;case ESPIPE:return 29;
+        case EROFS:return 30;case EFBIG:return 27;case EOVERFLOW:return 75;
         case EBADF:return 9;case EAGAIN:return 11;case ENOMEM:return 12;
         case EACCES:return 13;case EFAULT:return 14;case EINVAL:return 22;
         case ENFILE:return 23;case EMFILE:return 24;case ENOSPC:return 28;
@@ -97,7 +101,7 @@ int nvg_guest_close(int fd){
 }
 /* Pin ordinary open-file descriptions using a private native duplicate.
  * No registry lock held during a potentially blocking read/write. */
-static int pin(int fd){
+int nvg_guest_pin_native(int fd){
     pthread_mutex_lock(&lock);int v;
     if(!live(fd))v=fail(9);
     else if(table[fd].kind!=HOST)v=fail(95);
@@ -105,12 +109,12 @@ static int pin(int fd){
     pthread_mutex_unlock(&lock);return v;
 }
 ssize_t nvg_guest_read(int fd,void *buf,size_t n){
-    int native=pin(fd);if(native<0)return -1;
+    int native=nvg_guest_pin_native(fd);if(native<0)return -1;
     int old=errno;ssize_t v=read(native,buf,n);int e=errno;errno=old;
     close_native(native);return v<0?fail(map_error(e)):v;
 }
 ssize_t nvg_guest_write(int fd,const void *buf,size_t n){
-    int native=pin(fd);if(native<0)return -1;
+    int native=nvg_guest_pin_native(fd);if(native<0)return -1;
     int old=errno;ssize_t v=write(native,buf,n);int e=errno;errno=old;
     close_native(native);return v<0?fail(map_error(e)):v;
 }
@@ -125,4 +129,155 @@ int nvg_guest_empty(void){
     pthread_mutex_lock(&lock);int empty=1;
     for(int i=0;i<LIMIT;i++)if(table[i].kind){empty=0;break;}
     pthread_mutex_unlock(&lock);return empty;
+}
+
+/* Linux x86-64 flag values. Always make native descriptors CLOEXEC.
+ * No O_PATH, O_DIRECT, O_TMPFILE, or device passthrough. */
+static int translate_open(int flags,int *native){
+    const int supported=3|0x40|0x80|0x200|0x400|0x800|0x8000|0x10000|0x20000|0x80000;
+    if((flags&~supported)||(flags&3)==3)return fail(22);
+    int f=O_CLOEXEC;
+    switch(flags&3){case 0:f|=O_RDONLY;break;case 1:f|=O_WRONLY;break;case 2:f|=O_RDWR;break;}
+    if(flags&0x40)f|=O_CREAT;
+    if(flags&0x80)f|=O_EXCL;
+    if(flags&0x400)f|=O_APPEND;
+    if(flags&0x800)f|=O_NONBLOCK;
+    if(flags&0x10000)f|=O_DIRECTORY;
+    if(flags&0x20000)f|=O_NOFOLLOW;
+    *native=f;return 0;
+}
+/* Native regular files/directories only. Precheck and verify after opening.
+ * This is not a filesystem sandbox: pathname races are not prevented.
+ * O_TRUNC is applied after descriptor type verification. */
+int nvg_guest_openat(int dir,const char *path,int flags,unsigned mode){
+    if(!path)return fail(14);
+    if(!*path)return fail(2);
+    if(!strcmp(path,"/dev/nvidiactl"))return nvg_guest_open_control(path,flags);
+    if(!strncmp(path,"/dev/",5)||!strcmp(path,"/dev"))return fail(19);
+    int nf;if(translate_open(flags,&nf))return -1;
+    if((flags&0x200)&&(flags&3)==0)return fail(22);
+    int saved=errno,base=AT_FDCWD,owned=-1;
+    if(path[0]!='/'&&dir!=-100){
+        owned=nvg_guest_pin_native(dir);if(owned<0)return -1;
+        base=owned;
+    }
+    struct stat st;
+    int rc=fstatat(base,path,&st,(flags&0x20000)?AT_SYMLINK_NOFOLLOW:0),e=errno;
+    if(!rc&&!S_ISREG(st.st_mode)&&!S_ISDIR(st.st_mode)){
+        if(owned>=0)close_native(owned);
+        errno=saved;return fail(S_ISLNK(st.st_mode)?40:95);
+    }
+    if(rc&&(e!=ENOENT||!(flags&0x40))){
+        if(owned>=0)close_native(owned);
+        errno=saved;return fail(map_error(e));
+    }
+    int fd=openat(base,path,nf|O_NONBLOCK,(mode_t)(mode&07777u));e=errno;
+    if(owned>=0)close_native(owned);
+    errno=saved;
+    if(fd<0)return fail(map_error(e));
+    rc=fstat(fd,&st);e=errno;errno=saved;
+    if(rc||(!S_ISREG(st.st_mode)&&!S_ISDIR(st.st_mode))){
+        close_native(fd);return fail(rc?map_error(e):95);
+    }
+    if(!(flags&0x800)){
+        int current=fcntl(fd,F_GETFL);
+        rc=current<0?-1:fcntl(fd,F_SETFL,current&~O_NONBLOCK);
+        e=errno;errno=saved;
+        if(rc<0){close_native(fd);return fail(map_error(e));}
+    }
+    if(flags&0x200){
+        rc=ftruncate(fd,0);e=errno;errno=saved;
+        if(rc){close_native(fd);return fail(map_error(e));}
+    }
+    int out=nvg_guest_import(fd,!!(flags&0x80000));
+    close_native(fd);return out;
+}
+int nvg_guest_open(const char *path,int flags,unsigned mode){return nvg_guest_openat(-100,path,flags,mode);}
+int nvg_guest_dup2(int fd,int dest){
+    if(dest<0||dest>=LIMIT)return fail(9);
+    pthread_mutex_lock(&lock);
+    int rc=0;
+    if(!live(fd))rc=9;
+    else if(fd!=dest){
+        struct entry e=table[fd];e.cloexec=0;
+        /* Prepare alias before changing destination. */
+        if(e.kind==CONTROL)rc=nvg_vfd_dup(e.token,&e.token);
+        else{e.host=duplicate_native(e.host);if(e.host<0)rc=*nvg_errno_location();}
+        if(!rc){
+            struct entry old=table[dest];
+            if(old.kind==CONTROL)rc=nvg_vfd_close(old.token);
+            else if(old.kind==HOST)close_native(old.host);
+            if(!rc)table[dest]=e;
+            else if(e.kind==CONTROL)(void)nvg_vfd_close(e.token);
+            else close_native(e.host);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc?fail(rc):dest;
+}
+int nvg_guest_pipe2(int out[2],int flags){
+    if(!out)return fail(14);
+    if(flags&~(0x800|0x80000))return fail(22);
+    int saved=errno,p[2],rc=pipe(p),e=errno;errno=saved;
+    if(rc)return fail(map_error(e));
+    if(flags&0x800){
+        for(int i=0;i<2;i++){
+            int f=fcntl(p[i],F_GETFL);
+            if(f<0||fcntl(p[i],F_SETFL,f|O_NONBLOCK)<0){
+                e=errno;close_native(p[0]);close_native(p[1]);errno=saved;return fail(map_error(e));
+            }
+        }
+    }
+    errno=saved;
+    int a=nvg_guest_import(p[0],!!(flags&0x80000)),b=-1;
+    if(a>=0)b=nvg_guest_import(p[1],!!(flags&0x80000));
+    int ge=*nvg_errno_location();
+    close_native(p[0]);close_native(p[1]);
+    if(a<0||b<0){if(a>=0)nvg_guest_close(a);return fail(ge);}
+    out[0]=a;out[1]=b;return 0;
+}
+int64_t nvg_guest_lseek(int fd,int64_t offset,int whence){
+    if(whence<0||whence>2)return fail(22);
+    int n=nvg_guest_pin_native(fd);if(n<0)return -1;
+    int old=errno;off_t v=lseek(n,(off_t)offset,whence),e=errno;errno=old;
+    close_native(n);return v<0?fail((int)map_error((int)e)):(int64_t)v;
+}
+int nvg_guest_ftruncate(int fd,int64_t length){
+    if(length<0)return fail(22);
+    int n=nvg_guest_pin_native(fd);if(n<0)return -1;
+    int old=errno,rc=ftruncate(n,(off_t)length),e=errno;errno=old;
+    close_native(n);return rc?fail(map_error(e)):0;
+}
+int nvg_guest_fcntl(int fd,int cmd,int arg){
+    switch(cmd){
+        case 0:return nvg_guest_dup(fd,arg,0);
+        case 1:return nvg_guest_getfd(fd);
+        case 2:return nvg_guest_setfd(fd,arg);
+        case 1030:return nvg_guest_dup(fd,arg,1);
+        case 3:case 4:break;
+        default:return fail(95);
+    }
+    pthread_mutex_lock(&lock);
+    if(!live(fd)){pthread_mutex_unlock(&lock);return fail(9);}
+    if(table[fd].kind==CONTROL){
+        pthread_mutex_unlock(&lock);
+        if(cmd==3)return 2|0x8000;
+        return fail(95);
+    }
+    int n=duplicate_native(table[fd].host);pthread_mutex_unlock(&lock);
+    if(n<0)return -1;
+    int saved=errno,v=fcntl(n,F_GETFL),e=errno;errno=saved;
+    if(v<0){close_native(n);return fail(map_error(e));}
+    if(cmd==4){
+        if(arg&~(3|0x400|0x800|0x8000)){close_native(n);return fail(95);}
+        v&=~(O_APPEND|O_NONBLOCK);
+        if(arg&0x400)v|=O_APPEND;
+        if(arg&0x800)v|=O_NONBLOCK;
+        int rc=fcntl(n,F_SETFL,v);e=errno;errno=saved;close_native(n);
+        return rc<0?fail(map_error(e)):0;
+    }
+    close_native(n);
+    int out=v&O_ACCMODE;
+    if(v&O_APPEND)out|=0x400;
+    if(v&O_NONBLOCK)out|=0x800;
+    return out|0x8000;
 }
