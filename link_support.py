@@ -63,15 +63,17 @@ def verify_worker_scope(abi):
     host=C.CDLL(None)
     pthread=op(b'libpthread.so.0',0x101);main=op(None,0x101)
     require(pthread and main,'worker pthread/main handles missing')
-    for name in ('pthread_once','pthread_self','pthread_equal','pthread_key_create','pthread_getspecific','pthread_setspecific','pthread_mutex_lock','pthread_attr_getstacksize','pthread_rwlock_tryrdlock','pthread_exit'):
-        address,_=abi.resolve(name,'libpthread.so.0',BASE,host)
-        require(address and sym(pthread,name.encode())==address and vsym(pthread,name.encode(),BASE.encode())==address,
+    names=[(name,BASE) for name in ('pthread_once','pthread_self','pthread_equal','pthread_key_create','pthread_getspecific','pthread_setspecific','pthread_mutex_lock','pthread_attr_getstacksize','pthread_rwlock_tryrdlock','pthread_exit','pthread_getcpuclockid')]
+    names += [('pthread_setname_np','GLIBC_2.12'),('pthread_setaffinity_np','GLIBC_2.3.4')]
+    for name,version in names:
+        address,_=abi.resolve(name,'libpthread.so.0',version,host)
+        require(address and sym(pthread,name.encode())==address and vsym(pthread,name.encode(),version.encode())==address,
                 'worker pthread dynamic lookup mismatch: '+name)
         require(sym(main,name.encode())==address and sym(None,name.encode())==address,'worker global lookup mismatch: '+name)
     require(not vsym(pthread,b'pthread_once',b'GLIBC_9.99') and err(),'worker unknown version accepted')
     require(not op(b'/usr/lib/libSystem.B.dylib',0x101) and err(),'worker native dylib path accepted')
     require(close(main)==0 and close(pthread)==0,'worker handle cleanup')
-    print('ELF_WORKER_DYNAMIC_SCOPE PASS pthread=10 main=10 exact_versions=10',flush=True)
+    print('ELF_WORKER_DYNAMIC_SCOPE PASS pthread=13 main=13 exact_versions=13',flush=True)
 
 def verify_registry(abi,images,on_ready=None):
     lib=abi.lib

@@ -19,4 +19,7 @@ int nvg_pthread_attr_getstacksize(const void *,size_t *);
 int nvg_pthread_attr_getdetachstate(const void *,int *);
 int nvg_pthread_attr_setdetachstate(void *,int);
 _Noreturn void nvg_worker_pthread_exit(void *);
+int nvg_worker_pthread_setname_np(uint64_t,const char *);
+int nvg_worker_pthread_setaffinity_np(uint64_t,size_t,const void *);
+int nvg_worker_pthread_getcpuclockid(uint64_t,int32_t *);
 #endif

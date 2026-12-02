@@ -3,13 +3,15 @@
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE 1
 #else
-#define _POSIX_C_SOURCE 200809L
+#define _GNU_SOURCE 1
 #endif
 #include "thread_bridge.h"
 #include <pthread.h>
 #include <errno.h>
 #include <string.h>
 #include <unistd.h>
+#include <stdio.h>
+#include <sched.h>
 _Static_assert(sizeof(pthread_t)==sizeof(uint64_t),"64-bit pthread token required");
 #define ATTR_BYTES 56
 #define ATTR_MAGIC UINT64_C(0x4e56474154545231)
@@ -24,6 +26,8 @@ static int err(int e){
         case EDEADLK:return 35;
         case EPERM:return 1;
         case EBUSY:return 16;
+        case ERANGE:return 34;
+        case ENOTSUP:return 95;
         default:return 95;
     }
 }
@@ -32,6 +36,49 @@ static pthread_t native(uint64_t v){pthread_t t;memcpy(&t,&v,8);return t;}
 uint64_t nvg_pthread_self(void){return token(pthread_self());}
 /* Valid live guest pthread tokens preserve native identity; no pointer dereference. */
 int nvg_pthread_equal(uint64_t a,uint64_t b){return a==b;}
+/* Linux names are 16 bytes including NUL. Darwin only renames self.
+ * Never treat a Mach affinity tag as a Linux CPU bitmask. */
+int nvg_worker_pthread_setname_np(uint64_t thread,const char *name){
+    if(!thread)return 3;
+    if(!name)return 22;
+    if(strnlen(name,16)>=16)return 34;
+    int saved=errno,rc;
+#ifdef __APPLE__
+    if(thread!=nvg_pthread_self())return 95;
+    rc=pthread_setname_np(name);
+#else
+    rc=pthread_setname_np(native(thread),name);
+#endif
+    errno=saved;return err(rc);
+}
+int nvg_worker_pthread_setaffinity_np(uint64_t thread,size_t bytes,const void *mask){
+    if(!thread)return 3;
+    if(!mask||!bytes||bytes>4096||bytes%sizeof(unsigned long))return 22;
+    const unsigned char *p=mask;unsigned any=0;
+    for(size_t i=0;i<bytes;i++)any|=p[i];
+    if(!any)return 22;
+#ifdef __APPLE__
+    /* Mach THREAD_AFFINITY_POLICY groups threads by cache preference;
+     * it cannot implement Linux logical-CPU binding. */
+    int saved=errno;
+    fputs("NVG_PTHREAD_AFFINITY_UNSUPPORTED strict_cpu_mask_not_available\n",stderr);
+    errno=saved;return 95;
+#else
+    int saved=errno,rc=pthread_setaffinity_np(native(thread),bytes,(const cpu_set_t*)mask);
+    errno=saved;return err(rc);
+#endif
+}
+int nvg_worker_pthread_getcpuclockid(uint64_t thread,int32_t *clock){
+    if(!thread)return 3;
+    if(!clock)return 22;
+    /* Current nvg_clock_gettime handles only fixed Linux clocks 0..3.
+     * A per-target clock cannot be represented by CLOCK_THREAD_CPUTIME_ID
+     * (which would incorrectly measure the calling thread).
+     * Return a real unsupported-operation error and leave output intact. */
+    int saved=errno;
+    fputs("NVG_PTHREAD_CPUCLOCK_UNSUPPORTED per_thread_clock_id_not_available\n",stderr);
+    errno=saved;return 95;
+}
 static int get_attr(const void *p,size_t *size){
     uint64_t a[7];memcpy(a,p,sizeof(a));
     if(a[0]!=ATTR_MAGIC)return 22;

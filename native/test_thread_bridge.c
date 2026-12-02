@@ -1,9 +1,17 @@
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1
+#else
+#define _GNU_SOURCE 1
+#endif
 #include "thread_bridge.h"
 #include <pthread.h>
 #include <assert.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <stdatomic.h>
+#include <errno.h>
+#include <string.h>
+#include <sched.h>
 static int32_t once=0;
 static int count;
 static uint32_t key;
@@ -78,6 +86,26 @@ int main(void){
     while(!detached_done)pthread_cond_wait(&cv,&lock);
     pthread_mutex_unlock(&lock);
     assert(!nvg_pthread_attr_destroy(g.attr)&&g.a==1&&g.b==2);
+    char name[64]={0};
+    errno=EBUSY;
+    assert(!nvg_worker_pthread_setname_np(main_id,"nvg-thread"));
+    assert(errno==EBUSY&&!pthread_getname_np(pthread_self(),name,sizeof(name))&&!strcmp(name,"nvg-thread"));
+    assert(nvg_worker_pthread_setname_np(main_id,"1234567890123456")==34);
+    assert(nvg_worker_pthread_setname_np(0,"nvg")==3);
+    int32_t clock=12345;
+    assert(nvg_worker_pthread_getcpuclockid(main_id,&clock)==95&&clock==12345);
+    assert(nvg_worker_pthread_getcpuclockid(main_id,NULL)==22);
+    unsigned long empty=0,mask=1;
+    assert(nvg_worker_pthread_setaffinity_np(main_id,sizeof(empty),&empty)==22);
+    assert(nvg_worker_pthread_setaffinity_np(main_id,0,&mask)==22);
+#ifdef __APPLE__
+    assert(nvg_worker_pthread_setaffinity_np(main_id,sizeof(mask),&mask)==95);
+#else
+    cpu_set_t native_mask;
+    assert(!pthread_getaffinity_np(pthread_self(),sizeof(native_mask),&native_mask));
+    assert(!nvg_worker_pthread_setaffinity_np(main_id,sizeof(native_mask),&native_mask));
+#endif
+    puts("WORKER_PTHREAD_PLATFORM_FIXTURE PASS: native self name, clock refusal and CPU mask policy");
     puts("PTHREAD_DYNAMIC_THREAD_FIXTURE PASS: equal tokens, attribute getters and detached creation");
     puts("PTHREAD_THREAD_FIXTURE PASS: creation, join, detach, once, TLS keys, stack attributes");
 }

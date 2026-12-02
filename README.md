@@ -94,3 +94,5 @@ Stage 67: stage 66 confirmed all three ICD paths failed identically after dlopen
 Stage 68: stage 67 validated 399 dynamic symbols per provider namespace, libpthread open and pthread_self lookup successful; all three ICD paths stopped at missing pthread_equal with SIGABRT. Add 13 reviewed pthread dynamic entries, guest stderr capture and expanded fixtures. Static pending count expected unchanged at ten. No Fable or RM changes.
 
 Stage 69: stage 68 confirmed 412 dynamic names, 21 successful pthread lookups, then explicit missing pthread_exit GLIBC_2.2.5 abort. Worker-only native thread exit with join value/TLS destructors, cleanup for interrupted pthread_once, and read-only pthread string candidate inventory. Ten static imports unchanged, no RM or Fable changes.
+
+Stage 70: stage 69 validated 413 dynamic names and native pthread exit; the three remaining EGL pthread name candidates were all observed at runtime. Add exact worker symbols for naming, affinity and target CPU clock; self naming is native on Darwin, strict affinity and per-target clock return explicit ENOTSUP. Ten static relocations unchanged. No RM/Fable changes.
