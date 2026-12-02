@@ -32,3 +32,13 @@ class ABI_Test(unittest.TestCase):
         for name in ('pthread_create','pthread_sigmask','__cxa_finalize'):
             self.assertIsNone(a.resolve(name,'libpthread.so.0','GLIBC_2.2.5',h,binding=2)[0])
         self.assertIsNone(a.resolve('pthread_once','libpthread.so.0','GLIBC_9.9',h,binding=2)[0])
+
+    def test_numeric_versions(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        a=ABI(p);h=ctypes.CDLL(None)
+        for n,lib in [('sincos','libm.so.6'),('sqrt','libm.so.6'),('strtol','libc.so.6'),('strdup','libc.so.6')]:
+            self.assertTrue(a.resolve(n,lib,'GLIBC_2.2.5',h)[0])
+            self.assertIsNone(a.resolve(n,lib,'GLIBC_9.9',h)[0])
+        self.assertIsNone(a.resolve('sqrt','libc.so.6','GLIBC_2.2.5',h)[0])
+        self.assertIsNone(a.resolve('__strtod_l','libc.so.6','GLIBC_2.2.5',h)[0])

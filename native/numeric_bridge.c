@@ -1,0 +1,131 @@
+/* Linux x86-64 numeric ABI. No locale-object, FILE, or device layout forwarding.
+ * Host math results can differ from glibc by ULPs. Range/domain errno adaptation
+ * is deliberately separate from the native floating-point exception state. */
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1
+#else
+#define _POSIX_C_SOURCE 200809L
+#endif
+#include <math.h>
+#include <fenv.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <wchar.h>
+_Static_assert(sizeof(wchar_t)==4 && sizeof(long)==8 && sizeof(time_t)==8,"Linux LP64 numeric ABI required");
+int *nvg_errno_location(void);
+void *nvg_malloc(size_t);
+
+struct scope { fenv_t env; int saved_errno, held; };
+static void begin(struct scope *s){
+    s->saved_errno=errno;
+    s->held=feholdexcept(&s->env)==0;
+    errno=0;
+}
+static void end(struct scope *s,int zero_result,int nan_input){
+    int e=errno;
+    int flags=s->held?fetestexcept(FE_INVALID|FE_DIVBYZERO|FE_OVERFLOW|FE_UNDERFLOW):0;
+    if(e==EDOM || ((flags&FE_INVALID)&&!nan_input))*nvg_errno_location()=33;
+    else if(e==ERANGE || (flags&(FE_DIVBYZERO|FE_OVERFLOW)) || ((flags&FE_UNDERFLOW)&&zero_result))*nvg_errno_location()=34;
+    if(s->held)feupdateenv(&s->env);
+    errno=s->saved_errno;
+}
+#define UNARY(T,N) T nvg_##N(T x){struct scope s;begin(&s);T v=N(x);end(&s,v==0,isnan(x));return v;}
+#define BINARY(T,N) T nvg_##N(T x,T y){struct scope s;begin(&s);T v=N(x,y);end(&s,v==0,isnan(x)||isnan(y));return v;}
+#define PLAIN(T,N) T nvg_##N(T x){return N(x);}
+UNARY(double,acos)
+UNARY(double,asin)
+UNARY(double,atan)
+UNARY(double,cos)
+UNARY(double,cosh)
+UNARY(double,erf)
+UNARY(double,exp)
+UNARY(double,exp2)
+UNARY(double,log)
+UNARY(double,log10)
+UNARY(double,log1p)
+UNARY(double,log2)
+UNARY(double,sin)
+UNARY(double,sinh)
+UNARY(double,sqrt)
+UNARY(double,tan)
+UNARY(double,tanh)
+UNARY(float,acosf)
+UNARY(float,cosf)
+UNARY(float,expf)
+UNARY(float,log2f)
+UNARY(float,logf)
+UNARY(float,sinf)
+UNARY(float,sqrtf)
+UNARY(float,tanf)
+BINARY(double,atan2)
+BINARY(double,fmod)
+BINARY(double,pow)
+BINARY(float,fmodf)
+BINARY(float,powf)
+PLAIN(double,ceil)
+PLAIN(double,fabs)
+PLAIN(double,floor)
+PLAIN(double,logb)
+PLAIN(double,round)
+PLAIN(double,trunc)
+PLAIN(float,ceilf)
+PLAIN(float,floorf)
+PLAIN(float,truncf)
+int nvg_finite(double x){return isfinite(x)?1:0;}
+double nvg_fmax(double x,double y){return fmax(x,y);}
+double nvg_frexp(double x,int *e){return frexp(x,e);}
+double nvg_modf(double x,double *i){return modf(x,i);}
+double nvg_ldexp(double x,int e){struct scope s;begin(&s);double v=ldexp(x,e);end(&s,v==0,isnan(x));return v;}
+void nvg_sincos(double x,double *s,double *c){double a=nvg_sin(x),b=nvg_cos(x);*s=a;*c=b;}
+void nvg_sincosf(float x,float *s,float *c){float a=nvg_sinf(x),b=nvg_cosf(x);*s=a;*c=b;}
+/* glibc x86 FE_* masks; do not assume an arbitrary host layout. */
+static int host_flags(int f){
+    int h=0;
+    if(f&1)h|=FE_INVALID;
+    if(f&4)h|=FE_DIVBYZERO;
+    if(f&8)h|=FE_OVERFLOW;
+    if(f&16)h|=FE_UNDERFLOW;
+    if(f&32)h|=FE_INEXACT;
+    return h;
+}
+int nvg_feclearexcept(int f){return feclearexcept(host_flags(f));}
+int nvg_fetestexcept(int f){
+    int h=fetestexcept(host_flags(f)),g=0;
+    if(h&FE_INVALID)g|=1;
+    if(h&FE_DIVBYZERO)g|=4;
+    if(h&FE_OVERFLOW)g|=8;
+    if(h&FE_UNDERFLOW)g|=16;
+    if(h&FE_INEXACT)g|=32;
+    return g;
+}
+static void convert_error(int e){
+    if(e==ERANGE)*nvg_errno_location()=34;
+    else if(e==EINVAL)*nvg_errno_location()=22;
+    else if(e==EDOM)*nvg_errno_location()=33;
+}
+#define INTCONV(T,N) T nvg_##N(const char *s,char **endp,int base){ \
+    if(base!=0&&(base<2||base>36)){*nvg_errno_location()=22;return 0;} \
+    int old=errno;errno=0;T v=N(s,endp,base);convert_error(errno);errno=old;return v; }
+#define FPCONV(T,N) T nvg_##N(const char *s,char **endp){ \
+    int old=errno;errno=0;T v=N(s,endp);convert_error(errno);errno=old;return v; }
+INTCONV(long,strtol)
+INTCONV(unsigned long,strtoul)
+INTCONV(long long,strtoll)
+INTCONV(unsigned long long,strtoull)
+FPCONV(double,strtod)
+FPCONV(float,strtof)
+char *nvg_strdup(const char *s){
+    size_t n=strlen(s);
+    if(n>=PTRDIFF_MAX){*nvg_errno_location()=12;return NULL;}
+    char *p=nvg_malloc(n+1);if(p)memcpy(p,s,n+1);return p;
+}
+int64_t nvg_time(int64_t *out){
+    int old=errno;errno=0;time_t v=time(NULL);int e=errno;errno=old;
+    if(v==(time_t)-1&&e)*nvg_errno_location()=e==EOVERFLOW?75:5;
+    if(out)*out=(int64_t)v;
+    return (int64_t)v;
+}

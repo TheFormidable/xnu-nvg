@@ -1,0 +1,53 @@
+#include <assert.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <stdio.h>
+#include <time.h>
+int *nvg_errno_location(void);
+void nvg_free(void *);
+double nvg_sqrt(double);
+double nvg_log(double);
+double nvg_pow(double,double);
+double nvg_exp(double);
+double nvg_modf(double,double*);
+double nvg_frexp(double,int*);
+void nvg_sincos(double,double*,double*);
+void nvg_sincosf(float,float*,float*);
+int nvg_finite(double);
+int nvg_feclearexcept(int);
+int nvg_fetestexcept(int);
+long nvg_strtol(const char*,char**,int);
+unsigned long long nvg_strtoull(const char*,char**,int);
+double nvg_strtod(const char*,char**);
+float nvg_strtof(const char*,char**);
+char *nvg_strdup(const char*);
+int64_t nvg_time(int64_t*);
+int main(void){
+    int *e=nvg_errno_location();*e=77;errno=EBUSY;
+    assert(nvg_sqrt(81)==9&&*e==77&&errno==EBUSY);
+    assert(!nvg_feclearexcept(61));
+    assert(isnan(nvg_sqrt(-1))&&*e==33&&(nvg_fetestexcept(1)&1));
+    assert(!nvg_feclearexcept(61));*e=77;
+    assert(isinf(nvg_log(0))&&*e==34&&(nvg_fetestexcept(4)&4));
+    assert(nvg_pow(2,10)==1024);
+    assert(isinf(nvg_exp(10000))&&*e==34);
+    assert(nvg_fetestexcept(4)&4); /* previous flag survives */
+    double s,c,i;float sf,cf;
+    nvg_sincos(0.5,&s,&c);assert(fabs(s*s+c*c-1)<1e-14);
+    nvg_sincosf(0.5f,&sf,&cf);assert(fabsf(sf*sf+cf*cf-1)<1e-6f);
+    int ex;assert(nvg_frexp(8,&ex)==0.5&&ex==4);
+    assert(nvg_modf(2.5,&i)==0.5&&i==2);
+    assert(nvg_finite(1)&&!nvg_finite(INFINITY)&&!nvg_finite(NAN));
+    char *end;*e=77;
+    assert(nvg_strtol("ff!",&end,16)==255&&*end=='!'&&*e==77);
+    assert(nvg_strtol("1",NULL,37)==0&&*e==22);
+    assert(nvg_strtoull("99999999999999999999999999",NULL,10)==UINT64_MAX&&*e==34);
+    assert(nvg_strtod("1.25x",&end)==1.25&&*end=='x');
+    assert(isinf(nvg_strtof("1e9999",NULL))&&*e==34);
+    char *p=nvg_strdup("GPUComp");assert(p&&!strcmp(p,"GPUComp"));nvg_free(p);
+    int64_t now;assert(nvg_time(&now)==now&&now>0);
+    puts("NUMERIC_ABI_FIXTURE PASS: math, fenv, Linux errno, conversions and allocator ownership");
+}

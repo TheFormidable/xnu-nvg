@@ -4,6 +4,8 @@ from pathlib import Path
 BASE='GLIBC_2.2.5'
 WEAK_REVIEWED=set('pthread_once pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split())
 WRAPPED={
+    **{('libm.so.6',BASE,n):'nvg_'+n for n in 'acos asin atan cos cosh erf exp exp2 log log10 log1p log2 sin sinh sqrt tan tanh acosf cosf expf log2f logf sinf sqrtf tanf atan2 fmod pow fmodf powf ceil fabs floor logb round trunc ceilf floorf truncf finite fmax frexp ldexp modf sincos sincosf feclearexcept fetestexcept'.split()},
+    **{('libc.so.6',BASE,n):'nvg_'+n for n in 'strtol strtoul strtoll strtoull strtod strtof strdup time'.split()},
     **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'pthread_once pthread_self pthread_create pthread_join pthread_detach pthread_key_create pthread_key_delete pthread_setspecific pthread_getspecific pthread_attr_init pthread_attr_destroy pthread_attr_setstacksize'.split()},
     **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'pthread_condattr_init pthread_condattr_destroy pthread_rwlock_init pthread_rwlock_destroy pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split()},
     **{('libpthread.so.0','GLIBC_2.3.2',n):'nvg_'+n for n in 'pthread_cond_init pthread_cond_destroy pthread_cond_wait pthread_cond_timedwait pthread_cond_signal pthread_cond_broadcast'.split()},
@@ -19,7 +21,7 @@ WRAPPED={
 }
 # Stateless functions or functions whose entire object layout is identical on LP64 x86-64.
 # No FILE, pthread objects, flags, descriptors, arbitrary syscalls, or variadic calls.
-DIRECT_ABI=set('getpid getuid geteuid getgid getegid getpagesize stpcpy strncat strnlen strpbrk strtok_r'.split())
+DIRECT_ABI=set('getpid getuid geteuid getgid getegid getpagesize stpcpy strncat strnlen strpbrk strtok_r qsort bsearch wcslen wcsncmp wcscmp wmemcpy wmemmove wmemset wmemchr'.split())
 class ABI:
     def __init__(self,path):
         self.lib=C.CDLL(str(Path(path).resolve(strict=True)))
