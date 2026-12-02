@@ -167,6 +167,7 @@ int main(void){
     struct nvg_submit_result submit={0};
     assert(nvg_guest_submit_probe(fd,&submit)==-1&&*e==22&&!submit_calls);
     assert(nvg_guest_submit_series(fd,&submit)==-1&&*e==22&&!submit_calls);
+    assert(nvg_guest_submit_stress(fd,&submit)==-1&&*e==22&&!submit_calls);
     struct nvg_map_result pkt={0};
     assert(nvg_guest_packet_probe(fd,&pkt)==-1&&*e==22&&!packet_calls);
     struct nvg_rm_alloc root={.cls=0x41};

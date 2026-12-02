@@ -66,3 +66,5 @@ Stage 53: stage 52 passed all three physical rounds. Native CA6F encoder and fix
 Stage 54: stage 53 passed 3/3. Explicit `python3 nvrm_channel_control_probe.py --execute-one` attempts a single CA6F semaphore release using simultaneous owned mappings and a bounded poll; normal matrix remains non-submitting. Save work first; experimental GPU submission can hang/reset the graphics driver. No retries.
 
 Stage 55: stage 54 confirmed first actual CA6F release (0x13579bdf), 29/29 objects and connections. Explicit --execute-series attempts 16 distinct releases on a single channel in five waves (1,1,2,4,8); no retries. Default remains non-submitting. Save work before experimental execution.
+
+Stage 56: stage 55 confirmed 16/16 GPU releases, five doorbells, 6.033 ms measured wall time and complete cleanup. Explicit --execute-stress adds 256 fixed releases in nine waves; adaptive polling and C/POSIX gettext domain-code bindings. Default non-submitting matrix retained.

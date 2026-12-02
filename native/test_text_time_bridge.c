@@ -26,6 +26,7 @@ int nvg_nanosleep(const struct nvg_sleep_time*,struct nvg_sleep_time*);
 int nvg_usleep(unsigned),nvg_sched_yield(void);
 int64_t nvg_clock(void);
 char *nvg_strsignal(int);
+char *nvg_dgettext(const char*,const char*),*nvg_bind_textdomain_codeset(const char*,const char*);
 int nvg_fnmatch(const char *,const char *,int);
 int nvg_sched_get_priority_min(int),nvg_sched_get_priority_max(int);
 static void handler(int s){(void)s;}
@@ -89,6 +90,18 @@ int main(void){
     assert(!strcmp(nvg_strsignal(7),"Bus error")&&!strcmp(nvg_strsignal(10),"User defined signal 1"));
     assert(!strcmp(nvg_strsignal(34),"Real-time signal 0")&&!strcmp(nvg_strsignal(999),"Unknown signal 999"));
     assert(*e==77&&errno==EBUSY);
+    const char message[]="NVIDIA";
+    assert(nvg_dgettext("gpu",message)==message);
+    assert(!nvg_bind_textdomain_codeset("gpu",NULL));
+    char *original=nvg_bind_textdomain_codeset("gpu","UTF-8");
+    assert(original&&!strcmp(original,"UTF-8"));
+    assert(nvg_bind_textdomain_codeset("gpu",NULL)==original);
+    assert(!strcmp(nvg_bind_textdomain_codeset("gpu","ASCII"),"ASCII")&&!strcmp(original,"UTF-8"));
+    assert(!strcmp(nvg_bind_textdomain_codeset("other","UTF-8"),"UTF-8"));
+    assert(!strcmp(nvg_bind_textdomain_codeset("gpu",NULL),"ASCII"));
+    assert(!strcmp(nvg_dgettext("gpu",message),message)&&*e==77&&errno==EBUSY);
+    assert(!nvg_bind_textdomain_codeset("",NULL)&&*e==22);
+    puts("GETTEXT_C_LOCALE_FIXTURE PASS: identity lookup, domain codeset state and stable strings");
     puts("STRSIGNAL_FIXTURE PASS: Linux signal numbering and thread-local descriptions");
     puts("PATTERN_PRIORITY_FIXTURE PASS: translated Linux flags and host policy limits");
     puts("TEXT_TIME_ABI_FIXTURE PASS: C locale, GNU errno text, tokenization, clocks and interrupted sleep");

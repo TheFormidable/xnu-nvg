@@ -13,15 +13,17 @@ int main(void){
     assert(nvg_build_release(UINT64_C(1)<<40,NVG_ARENA_BYTES,&p)==22);
     assert(nvg_build_release(0,4096,&p)==22);
     assert(nvg_build_release(0,NVG_ARENA_BYTES,NULL)==22);
-    for(unsigned i=0;i<NVG_SERIES_COUNT;i++){
+    for(unsigned i=0;i<NVG_STRESS_COUNT;i++){
         assert(!nvg_build_release_at(UINT64_C(0x200000000),NVG_ARENA_BYTES,i,&p));
         assert(p.words[1]==0x50000+i*16&&p.words[2]==2&&p.words[3]==0x13579bdf+i);
         assert(p.entry[0]==0x40000+i*32&&p.entry[1]==0x1802);
         assert(NVG_CMD_OFFSET+i*NVG_CMD_STRIDE+24<=NVG_SEM_OFFSET);
         assert(NVG_SEM_OFFSET+i*NVG_SEM_STRIDE+4<=NVG_ARENA_BYTES);
     }
-    assert(nvg_build_release_at(0,NVG_ARENA_BYTES,NVG_SERIES_COUNT,&p)==22);
-    puts("BLACKWELL_SERIES_PACKET_FIXTURE PASS: 16 distinct commands, destinations and values");
+    assert(nvg_build_release_at(0,NVG_ARENA_BYTES,NVG_STRESS_COUNT,&p)==22);
+    assert(nvg_submit_waves(1)==1&&nvg_submit_waves(16)==5&&nvg_submit_waves(256)==9&&!nvg_submit_waves(17));
+    assert(NVG_SEM_OFFSET+NVG_STRESS_COUNT*NVG_SEM_STRIDE<=NVG_SEM_OFFSET+4096);
+    puts("BLACKWELL_SERIES_PACKET_FIXTURE PASS: 256 distinct commands, destinations and values");
     puts("BLACKWELL_NATIVE_PACKET_FIXTURE PASS: exact words, little endian, bounds and zero semaphore");
     return 0;
 }

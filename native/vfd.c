@@ -857,7 +857,7 @@ int nvg_vfd_enable_submit_probe(nvg_submit_fn fn){
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out){
-    if(count!=1&&count!=NVG_SERIES_COUNT)return 22;
+    if(!nvg_submit_waves(count))return 22;
     if(!out)return 14;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
@@ -878,10 +878,10 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
             rc=submit_one(context,o->cookie,o->root,o->subdevice_obj,o->sys_obj,o->local_obj,
                 o->notifier_obj,o->usermode_obj,o->sys_size,o->local_size,o->virt_base,o->token_word,count,&result);
             if(!rc&&(result.phase!=8||result.expected!=count||result.published>count||
-                result.completed>result.published||result.doorbell>(count==1?1u:5u)||
+                result.completed>result.published||result.doorbell>nvg_submit_waves(count)||
                 (!result.failure&&!result.timed_out&&(result.completed!=count||result.put!=count||
                  result.published!=count||!result.token_match||result.value!=nvg_release_value(count-1)||
-                 result.waves!=(count==1?1u:5u)||result.doorbell!=result.waves))))rc=5;
+                 result.waves!=nvg_submit_waves(count)||result.doorbell!=result.waves))))rc=5;
             if(rc)o->root_uncertain=1;
             *out=result;
         }

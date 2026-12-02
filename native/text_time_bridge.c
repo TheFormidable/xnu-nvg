@@ -15,6 +15,7 @@
 #include <limits.h>
 #include <fnmatch.h>
 #include <locale.h>
+#include <pthread.h>
 int *nvg_errno_location(void);
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static int range(int c,int a,int b){return c>=a&&c<=b;}
@@ -198,4 +199,44 @@ char *nvg_strsignal(int signal){
     if(signal>=34&&signal<=64)snprintf(buf,sizeof(buf),"Real-time signal %d",signal-34);
     else snprintf(buf,sizeof(buf),"Unknown signal %d",signal);
     errno=old;return buf;
+}
+
+/* C/POSIX locale only: GNU gettext returns the original msgid. No
+ * catalog loading or global host locale mutation. Domain codeset state
+ * is independent of lookup and uses stable, bounded string storage. */
+#define NVG_DOMAIN_MAX 32
+#define NVG_CODESET_MAX 64
+struct nvg_domain_code {char domain[128];const char *code;};
+static struct nvg_domain_code domains[NVG_DOMAIN_MAX];
+static char codes[NVG_CODESET_MAX][128];
+static unsigned code_count;
+static pthread_mutex_t domain_lock=PTHREAD_MUTEX_INITIALIZER;
+char *nvg_dgettext(const char *domain,const char *msgid){
+    (void)domain;
+    return (char*)msgid;
+}
+char *nvg_bind_textdomain_codeset(const char *domain,const char *codeset){
+    if(!domain||!*domain||strlen(domain)>=sizeof(domains[0].domain)||
+       (codeset&&strlen(codeset)>=sizeof(codes[0]))){fail(22);return NULL;}
+    pthread_mutex_lock(&domain_lock);
+    unsigned i=0,empty=NVG_DOMAIN_MAX;
+    for(;i<NVG_DOMAIN_MAX;i++){
+        if(!domains[i].domain[0]){if(empty==NVG_DOMAIN_MAX)empty=i;}
+        else if(!strcmp(domains[i].domain,domain))break;
+    }
+    char *result=NULL;
+    if(!codeset){
+        if(i<NVG_DOMAIN_MAX)result=(char*)domains[i].code;
+    }else{
+        unsigned j=0;
+        for(;j<code_count;j++)if(!strcmp(codes[j],codeset))break;
+        if((i==NVG_DOMAIN_MAX&&empty==NVG_DOMAIN_MAX)||j==NVG_CODESET_MAX)fail(12);
+        else{
+            if(j==code_count){strcpy(codes[j],codeset);code_count++;}
+            if(i==NVG_DOMAIN_MAX){i=empty;strcpy(domains[i].domain,domain);}
+            domains[i].code=codes[j];result=codes[j];
+        }
+    }
+    pthread_mutex_unlock(&domain_lock);
+    return result;
 }

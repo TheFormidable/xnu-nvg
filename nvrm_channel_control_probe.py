@@ -64,10 +64,12 @@ class SubmitResult(C.Structure):
 assert C.sizeof(SubmitResult)==72
 
 def main():
-    if sys.argv[1:] not in ([],['--execute-one'],['--execute-series']):return 2
+    if sys.argv[1:] not in ([],['--execute-one'],['--execute-series'],['--execute-stress']):return 2
+    execute_stress=sys.argv[1:]==['--execute-stress']
     execute_series=sys.argv[1:]==['--execute-series']
     execute_one=bool(sys.argv[1:])
-    expected=16 if execute_series else 1
+    expected=256 if execute_stress else 16 if execute_series else 1
+    expected_waves=9 if execute_stress else 5 if execute_series else 1
     if sys.platform!='darwin' or os.geteuid()==0:return 2
     a=ABI(Path(__file__).resolve().parent/'build/libnvg_abi.dylib',guest_fd=True)
     lib=a.lib;host=C.CDLL(None)
@@ -87,7 +89,7 @@ def main():
     results=[];va=VA();memory_failures=[]
     zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False;notifier_read_ok=False;userd_checks=0
     execution=SubmitResult();submit_rc=None
-    submit=lib.nvg_guest_submit_series if execute_series else lib.nvg_guest_submit_probe;submit.argtypes=[C.c_int,C.POINTER(SubmitResult)];submit.restype=C.c_int
+    submit=lib.nvg_guest_submit_stress if execute_stress else lib.nvg_guest_submit_series if execute_series else lib.nvg_guest_submit_probe;submit.argtypes=[C.c_int,C.POINTER(SubmitResult)];submit.restype=C.c_int
     stage_packet=lib.nvg_guest_packet_probe;stage_packet.argtypes=[C.c_int,C.POINTER(MapResult)];stage_packet.restype=C.c_int
     map_usermode=lib.nvg_guest_usermode_probe;map_usermode.argtypes=[C.c_int,C.POINTER(MapResult)];map_usermode.restype=C.c_int
     read_userd=lib.nvg_guest_userd_read;read_userd.argtypes=[C.c_int,C.POINTER(C.c_uint32)];read_userd.restype=C.c_int
@@ -269,7 +271,7 @@ def main():
                 print('NVRM_CHANNEL_SCHEDULE_%s %s transport=%d errno=%d rm_status=0x%x gpu_execution=false'%('ENABLE' if enabled else 'DISABLE','PASS' if ok else 'REFUSED',rc,errno() if rc else 0,request.status),flush=True)
                 require(ok,'channel scheduling control refused')
                 if enabled and execute_one:
-                    print('NVRM_SUBMIT START packets=%d waves=%d no_retry=true'%(expected,5 if execute_series else 1),flush=True)
+                    print('NVRM_SUBMIT START packets=%d waves=%d no_retry=true'%(expected,expected_waves),flush=True)
                     submit_rc=submit(fd,C.byref(execution))
                     print('NVRM_FIRST_SUBMIT_RESULT transport=%d errno=%d phase=%d published=%d doorbell=%d completed=%d semaphore=0x%x put=%d token_match=%d timed_out=%d'%(submit_rc,errno() if submit_rc else 0,execution.phase,execution.published,execution.doorbell,execution.completed,execution.value,execution.put,execution.token_match,execution.timed_out),flush=True)
             if execute_one:
@@ -382,7 +384,7 @@ def main():
     if not error and not notifier_read_ok:error='notifier slot did not confirm returned token/status'
     if execute_one:
         if not error and (submit_rc!=0 or execution.failure or execution.timed_out or execution.completed!=expected or execution.value!=0x13579bdf+expected-1):error='GPU release sequence not confirmed; no retry'
-        print(('NVRM_GPU_SERIES_PROBE' if execute_series else 'NVRM_GPU_RELEASE_PROBE')+' %s gpu_execution=%s cleanup=%s'%('REFUSED' if error else 'PASS',str(bool(execution.completed)).lower(),str(created==freed and s.opened==s.closed).lower()),flush=True)
+        print(('NVRM_GPU_STRESS_PROBE' if execute_stress else 'NVRM_GPU_SERIES_PROBE' if execute_series else 'NVRM_GPU_RELEASE_PROBE')+' %s gpu_execution=%s cleanup=%s'%('REFUSED' if error else 'PASS',str(bool(execution.completed)).lower(),str(created==freed and s.opened==s.closed).lower()),flush=True)
     if error:print(error,file=sys.stderr)
     return 2 if error else 0
 if __name__=='__main__':raise SystemExit(main())

@@ -16,7 +16,7 @@ WRAPPED={
     **{('libc.so.6',BASE,n):'nvg_'+n for n in 'unlink remove mkdir symlink chmod chown chdir access readlink getcwd dirname flock mkstemp'.split()},
     ('libc.so.6','GLIBC_2.3','realpath'):'nvg_realpath',
     ('libc.so.6','GLIBC_2.4','faccessat'):'nvg_faccessat',
-    **{('libc.so.6',BASE,n):'nvg_'+n for n in 'fnmatch sched_get_priority_min sched_get_priority_max strcasecmp strncasecmp strcoll strtok tolower toupper isalpha isalnum isdigit isspace isxdigit isprint islower isupper iswalpha iswdigit btowc wctob __ctype_get_mb_cur_max strerror strerror_r strsignal sched_yield usleep clock'.split()},
+    **{('libc.so.6',BASE,n):'nvg_'+n for n in 'dgettext bind_textdomain_codeset fnmatch sched_get_priority_min sched_get_priority_max strcasecmp strncasecmp strcoll strtok tolower toupper isalpha isalnum isdigit isspace isxdigit isprint islower isupper iswalpha iswdigit btowc wctob __ctype_get_mb_cur_max strerror strerror_r strsignal sched_yield usleep clock'.split()},
     ('libpthread.so.0',BASE,'nanosleep'):'nvg_nanosleep',
     **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'sem_init sem_destroy sem_post sem_wait sem_trywait sem_timedwait sem_getvalue'.split()},
     **{('libc.so.6',BASE,n):'nvg_'+n for n in 'sigemptyset sigfillset sigaddset sigdelset sigismember sigprocmask'.split()},

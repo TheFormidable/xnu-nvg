@@ -321,7 +321,7 @@ static int stage_packet(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,ui
 struct submit_context {
     uintptr_t cookie;uint32_t root,sub,objects[4],token;
     uint64_t sizes[4];volatile uint8_t *maps[4];unsigned depth;
-    struct nvg_release_packet packets[NVG_SERIES_COUNT];
+    struct nvg_release_packet packets[NVG_STRESS_COUNT];
     unsigned count;
     struct nvg_submit_result *out;
 };
@@ -362,8 +362,8 @@ static int release_once(struct submit_context *s){
         }
         if(arena[i]!=expected){r->failure=4;return 0;}
     }
-    const unsigned widths[]={1,1,2,4,8};
-    unsigned waves=s->count==1?1:5;
+    const unsigned widths[]={1,1,2,4,8,16,32,64,128};
+    unsigned waves=nvg_submit_waves(s->count);
     uint64_t all_start=monotonic_ns();
     if(!all_start){r->failure=5;return 0;}
     r->token_match=1;
@@ -386,7 +386,7 @@ static int release_once(struct submit_context *s){
         *bell=n.info32;r->doorbell++;
         atomic_thread_fence(memory_order_seq_cst);
         r->phase=6;
-        for(unsigned poll=0;poll<2000;poll++){
+        for(unsigned poll=0;poll<10000000;poll++){
             while(r->completed<end){
                 unsigned j=r->completed;
                 const volatile uint32_t *sem=(const volatile uint32_t*)(arena+NVG_SEM_OFFSET+j*NVG_SEM_STRIDE);
@@ -398,7 +398,15 @@ static int release_once(struct submit_context *s){
             uint64_t now=monotonic_ns();
             if(!now){r->failure=5;break;}
             if(now-start>=UINT64_C(2000000000))break;
-            struct timespec delay={0,1000000};(void)nanosleep(&delay,NULL);
+            /* Bounded adaptive polling: spin for at most 100 us per wave,
+             * then yield with 50 us requested sleep until the deadline. */
+            if(now-start<UINT64_C(100000)){
+#if defined(__x86_64__)
+                __asm__ __volatile__("pause" ::: "memory");
+#endif
+            }else{
+                struct timespec delay={0,50000};(void)nanosleep(&delay,NULL);
+            }
         }
         if(r->completed!=end){r->timed_out=!r->failure;break;}
         uint64_t finish=monotonic_ns();
@@ -442,7 +450,7 @@ static int submit_release(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,
     (void)ctx;
     struct submit_context s={.cookie=cookie,.root=root,.sub=sub,.objects={arena,userd,notifier,usermode},
         .token=token,.sizes={bytes,userd_bytes,NVG_NOTIFIER_BYTES,NVG_USERMODE_BYTES},.count=count,.out=out};
-    if(!token||userd_bytes!=UINT64_C(0x80000)||(count!=1&&count!=NVG_SERIES_COUNT))return 22;
+    if(!token||userd_bytes!=UINT64_C(0x80000)||!nvg_submit_waves(count))return 22;
     for(unsigned i=0;i<count;i++)if(nvg_build_release_at(va,bytes,i,&s.packets[i]))return 22;
     struct nvg_map_result result={0};out->phase=1;
     int rc=memory_pass(cookie,root,sub,arena,0,bytes,0,0,&result,NULL,NULL,0,NULL,0,map_submit_next,&s);
