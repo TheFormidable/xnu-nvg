@@ -78,3 +78,5 @@ Stage 59: stage 58 confirmed all four engine objects and complete cleanup; worke
 Stage 60: stage 59 physically passed 16 KiB system-memory copy, 30/30 objects, 29/29 connections, worker pending=38. Explicit --execute-vram adds separate 64 KiB VRAM and VA allocation, four CAB5 copies RAM→VRAM→RAM, full data/guard checks, no retries. Experimental, save work first. ABI and Fable unchanged.
 
 Stage 61: stage 60 validated four RAM/VRAM transfers, 32 KiB, 32/32 objects and connections. Copy timing now separates submit/poll from full verification, using aligned 64-bit VRAM allocation reads. Isolated worker opaque _setjmp/longjmp pair and __xmknod FIFO/regular subset; seven expected fewer relocations. No Fable edits.
+
+Stage 62: stage 61 physically passed 31 pending worker relocations and four RAM/VRAM copies. Focus switches to proprietary ELF execution. Worker-only posix_spawn and four action functions use ordered actions and a translated guest descriptor snapshot; Darwin native helpers only, no Linux exec or spawn attrs. Expected 21 remaining; no new GPU methods or Fable changes.

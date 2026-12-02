@@ -114,6 +114,28 @@ int nvg_guest_pin_native(int fd){
     else v=duplicate_native(table[fd].host);
     pthread_mutex_unlock(&lock);return v;
 }
+_Static_assert(NVG_SPAWN_FD_LIMIT==LIMIT,"spawn descriptor bound");
+int nvg_guest_spawn_snapshot(struct nvg_spawn_fd *out,int highest){
+    if(!out||highest<0||highest>=LIMIT)return 22;
+    for(int i=0;i<LIMIT;i++)out[i]=(struct nvg_spawn_fd){-1,0,0};
+    pthread_mutex_lock(&lock);
+    int rc=0;
+    for(int i=0;i<LIMIT;i++)if(live(i)&&i>highest)highest=i;
+    for(int i=0;!rc&&i<LIMIT;i++)if(live(i)){
+        const struct entry *e=&table[i];
+        out[i].cloexec=e->cloexec;
+        if(virtual_kind(e->kind)){
+            out[i].virtual_fd=1;
+            if(!e->cloexec)rc=95; /* Never inherit a GPU connection. */
+        }else{
+            int saved=errno,n=fcntl(e->host,F_DUPFD_CLOEXEC,highest+1),error=errno;errno=saved;
+            if(n<0)rc=map_error(error);else out[i].native=n;
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    if(rc)for(int i=0;i<LIMIT;i++)if(out[i].native>=0){close_native(out[i].native);out[i].native=-1;}
+    return rc;
+}
 ssize_t nvg_guest_read(int fd,void *buf,size_t n){
     int native=nvg_guest_pin_native(fd);if(native<0)return -1;
     int old=errno;ssize_t v=read(native,buf,n);int e=errno;errno=old;

@@ -22,6 +22,11 @@ int nvg_guest_caps(int fd,uint64_t *out);
 int nvg_guest_empty(void);
 /* Host-only pin: caller closes returned native duplicate, never exposes it to guest. */
 int nvg_guest_pin_native(int fd);
+/* Internal worker snapshot. Native copies are CLOEXEC and above every
+ * guest fd/action target. Caller closes every nonnegative pin. */
+#define NVG_SPAWN_FD_LIMIT 1024
+struct nvg_spawn_fd {int native,cloexec,virtual_fd;};
+int nvg_guest_spawn_snapshot(struct nvg_spawn_fd *,int);
 int nvg_guest_open(const char *,int,unsigned);
 int nvg_guest_openat(int,const char *,int,unsigned);
 int nvg_guest_dup2(int,int);

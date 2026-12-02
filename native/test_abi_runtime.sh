@@ -117,3 +117,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 jump_bridge.c test_jump_bridge.c -o ../build/test_jump_bridge
 ../build/test_jump_bridge
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c spawn_bridge.c test_spawn_bridge.c -o ../build/test_spawn_bridge
+../build/test_spawn_bridge
