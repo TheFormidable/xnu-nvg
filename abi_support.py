@@ -3,6 +3,9 @@ import ctypes as C
 from pathlib import Path
 BASE='GLIBC_2.2.5'
 WRAPPED={
+    **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'pthread_condattr_init pthread_condattr_destroy pthread_rwlock_init pthread_rwlock_destroy pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split()},
+    **{('libpthread.so.0','GLIBC_2.3.2',n):'nvg_'+n for n in 'pthread_cond_init pthread_cond_destroy pthread_cond_wait pthread_cond_timedwait pthread_cond_signal pthread_cond_broadcast'.split()},
+    ('libpthread.so.0','GLIBC_2.3.3','pthread_condattr_setclock'):'nvg_pthread_condattr_setclock',
     **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'pthread_mutex_init pthread_mutex_destroy pthread_mutex_lock pthread_mutex_trylock pthread_mutex_unlock pthread_mutexattr_init pthread_mutexattr_destroy pthread_mutexattr_settype'.split()},
     ('libpthread.so.0','GLIBC_2.4','pthread_mutexattr_setprotocol'):'nvg_pthread_mutexattr_setprotocol',
     **{('libc.so.6',BASE,n):'nvg_'+n for n in

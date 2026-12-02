@@ -13,3 +13,11 @@ class ABI_Test(unittest.TestCase):
         self.assertTrue(a.resolve('pthread_mutexattr_setprotocol','libpthread.so.0','GLIBC_2.4',h)[0])
         for sym,lib,ver in [('malloc','libpthread.so.0','GLIBC_2.2.5'),('malloc','libc.so.6','GLIBC_9.9'),('ioctl','libc.so.6','GLIBC_2.2.5'),('syscall','libc.so.6','GLIBC_2.2.5'),('pthread_mutex_lock','libpthread.so.0','GLIBC_2.3.2')]:
             self.assertIsNone(a.resolve(sym,lib,ver,h)[0])
+
+    def test_cond_rw_versions(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        a=ABI(p);h=ctypes.CDLL(None)
+        for n,v in [('pthread_cond_wait','GLIBC_2.3.2'),('pthread_condattr_setclock','GLIBC_2.3.3'),('pthread_rwlock_rdlock','GLIBC_2.2.5')]:
+            self.assertTrue(a.resolve(n,'libpthread.so.0',v,h)[0])
+            self.assertIsNone(a.resolve(n,'libpthread.so.0','GLIBC_9.9',h)[0])
