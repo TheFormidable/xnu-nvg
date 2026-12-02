@@ -1,0 +1,102 @@
+/* Restricted Linux x86-64 pthread bridge. Thread IDs are opaque host tokens.
+ * No guest TCB access, cancellation, fork recovery, or arbitrary attr layout. */
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1
+#else
+#define _POSIX_C_SOURCE 200809L
+#endif
+#include "thread_bridge.h"
+#include <pthread.h>
+#include <errno.h>
+#include <string.h>
+#include <unistd.h>
+_Static_assert(sizeof(pthread_t)==sizeof(uint64_t),"64-bit pthread token required");
+#define ATTR_BYTES 56
+#define ATTR_MAGIC UINT64_C(0x4e56474154545231)
+#define DEFAULT_STACK (8u*1024u*1024u)
+static int err(int e){
+    switch(e){
+        case 0:return 0;
+        case EINVAL:return 22;
+        case EAGAIN:return 11;
+        case ENOMEM:return 12;
+        case ESRCH:return 3;
+        case EDEADLK:return 35;
+        case EPERM:return 1;
+        case EBUSY:return 16;
+        default:return 95;
+    }
+}
+static uint64_t token(pthread_t t){uint64_t v;memcpy(&v,&t,8);return v;}
+static pthread_t native(uint64_t v){pthread_t t;memcpy(&t,&v,8);return t;}
+uint64_t nvg_pthread_self(void){return token(pthread_self());}
+static int get_attr(const void *p,size_t *size){
+    uint64_t a[7];memcpy(a,p,sizeof(a));
+    if(a[0]!=ATTR_MAGIC)return 22;
+    for(unsigned i=2;i<7;i++)if(a[i])return 95;
+    *size=(size_t)a[1];return 0;
+}
+int nvg_pthread_attr_init(void *p){
+    if(!p)return 22;
+    uint64_t a[7]={ATTR_MAGIC,DEFAULT_STACK,0,0,0,0,0};
+    memcpy(p,a,ATTR_BYTES);return 0;
+}
+int nvg_pthread_attr_destroy(void *p){
+    size_t size;if(!p)return 22;
+    int rc=get_attr(p,&size);if(rc)return rc;
+    memset(p,0,ATTR_BYTES);return 0;
+}
+int nvg_pthread_attr_setstacksize(void *p,size_t size){
+    size_t old;if(!p)return 22;
+    int rc=get_attr(p,&old);if(rc)return rc;
+    if(size<16384)return 22;
+    pthread_attr_t a;rc=pthread_attr_init(&a);if(rc)return err(rc);
+    rc=pthread_attr_setstacksize(&a,size);
+    pthread_attr_destroy(&a);
+    if(rc)return err(rc);
+    uint64_t n=size;memcpy((unsigned char*)p+8,&n,8);return 0;
+}
+int nvg_pthread_create(uint64_t *out,const void *attr,void *(*fn)(void *),void *arg){
+    if(!out||!fn)return 22;
+    size_t size=DEFAULT_STACK;
+    if(attr){int rc=get_attr(attr,&size);if(rc)return rc;}
+    pthread_attr_t a;int rc=pthread_attr_init(&a);if(rc)return err(rc);
+    pthread_t t;
+    rc=pthread_attr_setstacksize(&a,size);
+    if(!rc)rc=pthread_create(&t,&a,fn,arg);
+    pthread_attr_destroy(&a);
+    if(!rc)*out=token(t);
+    return err(rc);
+}
+int nvg_pthread_join(uint64_t t,void **out){return t?err(pthread_join(native(t),out)):3;}
+int nvg_pthread_detach(uint64_t t){return t?err(pthread_detach(native(t))):3;}
+int nvg_pthread_key_create(uint32_t *out,void (*fn)(void *)){
+    if(!out)return 22;
+    pthread_key_t k;int rc=pthread_key_create(&k,fn);if(rc)return err(rc);
+    uint64_t v=(uint64_t)k;
+    if(v>UINT32_MAX){pthread_key_delete(k);return 11;}
+    *out=(uint32_t)v;return 0;
+}
+int nvg_pthread_key_delete(uint32_t k){return err(pthread_key_delete((pthread_key_t)k));}
+int nvg_pthread_setspecific(uint32_t k,const void *p){return err(pthread_setspecific((pthread_key_t)k,p));}
+void *nvg_pthread_getspecific(uint32_t k){return pthread_getspecific((pthread_key_t)k);}
+static pthread_mutex_t once_lock=PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t once_cv=PTHREAD_COND_INITIALIZER;
+int nvg_pthread_once(int32_t *p,void (*fn)(void)){
+    if(!p||!fn||((uintptr_t)p%4))return 22;
+    int rc=pthread_mutex_lock(&once_lock);if(rc)return err(rc);
+    int32_t v;
+    while((v=__atomic_load_n(p,__ATOMIC_ACQUIRE))==1){
+        rc=pthread_cond_wait(&once_cv,&once_lock);
+        if(rc){pthread_mutex_unlock(&once_lock);return err(rc);}
+    }
+    if(v==2){pthread_mutex_unlock(&once_lock);return 0;}
+    if(v!=0){pthread_mutex_unlock(&once_lock);return 22;}
+    __atomic_store_n(p,1,__ATOMIC_RELAXED);
+    pthread_mutex_unlock(&once_lock);
+    fn();
+    pthread_mutex_lock(&once_lock);
+    __atomic_store_n(p,2,__ATOMIC_RELEASE);
+    pthread_cond_broadcast(&once_cv);
+    pthread_mutex_unlock(&once_lock);return 0;
+}

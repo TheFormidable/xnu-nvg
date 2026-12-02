@@ -15,3 +15,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread pthread_bridge.c test_cond_rw.c -o ../build/test_cond_rw
 ../build/test_cond_rw
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread thread_bridge.c test_thread_bridge.c -o ../build/test_thread_bridge
+../build/test_thread_bridge

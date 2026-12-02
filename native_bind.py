@@ -79,8 +79,8 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None):
                 if item['type'] in (1,6,7) and not ndx and bind==1 and typ in (0,2) and name in DIRECT and (provider,version)==("libc.so.6","GLIBC_2.2.5"):
                     fn=getattr(host,name,None)
                     if fn is not None:address=ctypes.cast(fn,ctypes.c_void_p).value
-                if address is None and abi is not None and item['type'] in (1,6,7) and not ndx and bind==1 and typ in (0,2):
-                    address,backend=abi.resolve(name,provider,version,host)
+                if address is None and abi is not None and item['type'] in (1,6,7) and not ndx and bind in (1,2) and typ in (0,2):
+                    address,backend=abi.resolve(name,provider,version,host,binding=bind)
                 if address:
                     value=address+(add if item['type']==1 else 0)
                     require(0<=value<=MASK,"host relocation overflow")

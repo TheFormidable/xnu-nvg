@@ -1,0 +1,7 @@
+# Thread lifecycle gate
+
+Physical macOS at ad14ac9: 258017 internal, 155 native, 591 pending. Cond/RW fixture passed. 20 pthread relocation entries remain, including four weak imports (once and three rwlock operations). This gate targets 19 entries, leaving pthread_sigmask for separate Linux signal-number/layout translation.
+
+Implements twelve named thread lifecycle, once, TLS key and stack-attribute wrappers. Weak imports are eligible only for the four exact reviewed pthread symbols at libpthread.so.0 / GLIBC_2.2.5. No generic weak zeroing. The guest thread token is opaque; the guest attr is a private 56-byte representation for these APIs only, not glibc's internal layout. Default stack chosen as 8 MiB; host alignment/limits still apply. The implementation assumes valid live thread tokens and valid object ownership. No cancellation, fork recovery, guest TCB/FS access, signal-mask bridge, direct futex, arbitrary guest attribute inspection, or unloading. Once requires callbacks that return normally. Fixture uses native callbacks, not vendor code. Vendor mappings remain RW/NX.
+
+Run bash run_abi_gate.sh. Expected new test: PTHREAD_THREAD_FIXTURE PASS. Expected native=174, pending=572, to be verified on hardware.

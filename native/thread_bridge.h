@@ -1,0 +1,17 @@
+#ifndef NVG_THREAD_BRIDGE_H
+#define NVG_THREAD_BRIDGE_H
+#include <stdint.h>
+#include <stddef.h>
+int nvg_pthread_once(int32_t *,void (*)(void));
+uint64_t nvg_pthread_self(void);
+int nvg_pthread_create(uint64_t *,const void *,void *(*)(void *),void *);
+int nvg_pthread_join(uint64_t,void **);
+int nvg_pthread_detach(uint64_t);
+int nvg_pthread_key_create(uint32_t *,void (*)(void *));
+int nvg_pthread_key_delete(uint32_t);
+int nvg_pthread_setspecific(uint32_t,const void *);
+void *nvg_pthread_getspecific(uint32_t);
+int nvg_pthread_attr_init(void *);
+int nvg_pthread_attr_destroy(void *);
+int nvg_pthread_attr_setstacksize(void *,size_t);
+#endif

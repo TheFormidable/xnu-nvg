@@ -2,7 +2,9 @@
 import ctypes as C
 from pathlib import Path
 BASE='GLIBC_2.2.5'
+WEAK_REVIEWED=set('pthread_once pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split())
 WRAPPED={
+    **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'pthread_once pthread_self pthread_create pthread_join pthread_detach pthread_key_create pthread_key_delete pthread_setspecific pthread_getspecific pthread_attr_init pthread_attr_destroy pthread_attr_setstacksize'.split()},
     **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'pthread_condattr_init pthread_condattr_destroy pthread_rwlock_init pthread_rwlock_destroy pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split()},
     **{('libpthread.so.0','GLIBC_2.3.2',n):'nvg_'+n for n in 'pthread_cond_init pthread_cond_destroy pthread_cond_wait pthread_cond_timedwait pthread_cond_signal pthread_cond_broadcast'.split()},
     ('libpthread.so.0','GLIBC_2.3.3','pthread_condattr_setclock'):'nvg_pthread_condattr_setclock',
@@ -22,7 +24,8 @@ class ABI:
     def __init__(self,path):
         self.lib=C.CDLL(str(Path(path).resolve(strict=True)))
         self.functions={key:getattr(self.lib,name) for key,name in WRAPPED.items()}
-    def resolve(self,name,provider,version,host):
+    def resolve(self,name,provider,version,host,binding=1):
+        if binding!=1 and not (binding==2 and provider=='libpthread.so.0' and version==BASE and name in WEAK_REVIEWED):return None,'unresolved'
         f=self.functions.get((provider,version,name))
         if f is not None:return C.cast(f,C.c_void_p).value,'linux_abi:'+WRAPPED[(provider,version,name)]
         if provider=='libc.so.6' and version==BASE and name in DIRECT_ABI:
