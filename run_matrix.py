@@ -42,11 +42,12 @@ def main():
                 ('capability',[sys.executable,'nvrm_capability_probe.py']),
                 ('memory',[sys.executable,'nvrm_memory_probe.py']),
                 ('mapping',[sys.executable,'nvrm_mapping_probe.py']),
+                ('dma',[sys.executable,'nvrm_dma_probe.py']),
             ):
                 if not run(name+'-'+str(i+1),cmd,120):
                     good=False;break
             if not good:break
-    expected=['abi']+[name+'-'+str(i+1) for i in range(args.repeat) for name in ('runtime','register','root','hierarchy','capability','memory','mapping')]
+    expected=['abi']+[name+'-'+str(i+1) for i in range(args.repeat) for name in ('runtime','register','root','hierarchy','capability','memory','mapping','dma')]
     done={x['test'] for x in results}
     for name in expected:
         if name not in done:results.append(dict(test=name,state='skipped',reason='hardware disabled' if args.no_hardware else 'earlier gate failed'))

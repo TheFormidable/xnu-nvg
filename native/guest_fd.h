@@ -45,4 +45,7 @@ int nvg_guest_root_free(int,struct nvg_rm_free *);
 int nvg_guest_gpu_info(int,struct nvg_rm_control *);
 #include "rm_map.h"
 int nvg_guest_memory_roundtrip(int,uint32_t,struct nvg_map_result *);
+#include "rm_dma.h"
+int nvg_guest_dma_map(int,struct nvg_dma_map *);
+int nvg_guest_dma_unmap(int,struct nvg_dma_unmap *);
 #endif

@@ -234,6 +234,20 @@ static int memory_roundtrip(void *ctx,uintptr_t cookie,uint32_t root,uint32_t su
     if(!rc)rc=memory_pass(cookie,root,sub,memory,local,bytes,0,out);
     return rc;
 }
+static int bind_dma(void *ctx,uintptr_t cookie,struct nvg_dma_map *arg){
+    (void)ctx;
+    struct nvg_dma_map out={.status=UINT32_MAX};
+    int rc=map_escape((io_connect_t)cookie,NVG_ESC_DMA_MAP,arg,&out,sizeof(out));
+    if(!rc)*arg=out;
+    return rc;
+}
+static int unbind_dma(void *ctx,uintptr_t cookie,struct nvg_dma_unmap *arg){
+    (void)ctx;
+    struct nvg_dma_unmap out={.status=UINT32_MAX};
+    int rc=map_escape((io_connect_t)cookie,NVG_ESC_DMA_UNMAP,arg,&out,sizeof(out));
+    if(!rc)*arg=out;
+    return rc;
+}
 static int start_backend(int registration,int roots){
     if(geteuid()==0)return 13;
     pthread_mutex_lock(&lifecycle);
@@ -241,7 +255,7 @@ static int start_backend(int registration,int roots){
     if(!active){
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
-        rc=nvg_vfd_init_mapping(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL,roots>=2?query_gpu_info:NULL,roots==3?memory_roundtrip:NULL);
+        rc=nvg_vfd_init_dma(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL,roots>=2?query_gpu_info:NULL,roots>=3?memory_roundtrip:NULL,roots==4?bind_dma:NULL,roots==4?unbind_dma:NULL);
         if(!rc){
             pthread_mutex_lock(&diagnostic);memset(&stats,0,sizeof(stats));
             pthread_mutex_unlock(&diagnostic);active=1;
@@ -254,6 +268,7 @@ int nvg_nvrm_start_registration_probe(void){return start_backend(1,0);}
 int nvg_nvrm_start_root_probe(void){return start_backend(0,1);}
 int nvg_nvrm_start_hierarchy_probe(void){return start_backend(0,2);}
 int nvg_nvrm_start_mapping_probe(void){return start_backend(0,3);}
+int nvg_nvrm_start_dma_probe(void){return start_backend(0,4);}
 int nvg_nvrm_stop(void){
     pthread_mutex_lock(&lifecycle);
     int rc=active?nvg_vfd_shutdown():22;
@@ -277,6 +292,7 @@ int nvg_nvrm_start_registration_probe(void){return 95;}
 int nvg_nvrm_start_root_probe(void){return 95;}
 int nvg_nvrm_start_hierarchy_probe(void){return 95;}
 int nvg_nvrm_start_mapping_probe(void){return 95;}
+int nvg_nvrm_start_dma_probe(void){return 95;}
 int nvg_nvrm_stop(void){return 95;}
 int nvg_nvrm_stats(struct nvg_nvrm_stats *out){
     if(!out)return 22;
