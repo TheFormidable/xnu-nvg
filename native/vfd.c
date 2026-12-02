@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
-struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size;uint32_t virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj;int graphics_known,tsg_known,ctx_known,channel_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,sys_zero,local_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma;int graphics_known,tsg_known,ctx_known,channel_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -432,6 +432,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
     struct nvg_tsg_params tsg={0};
     struct nvg_ctxshare_params ctx={0};
     struct nvg_channel_params channel={0};
+    struct nvg_context_dma notifier={0};
     uint64_t requested_size=0;
     uint32_t *target;
     uint32_t parent;
@@ -480,6 +481,15 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
         memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
         if(input.vaspace!=o->va_obj||input.flags||input.subctx||input.reserved)return 95;
         ctx.vaspace=o->va_obj;
+    }else if(arg->cls==NVG_RM_CONTEXT_DMA){
+        if(!dma_map||!zero_memory)return 95;
+        if(o->notifier_dma||o->channel_obj)return 16;
+        parent=o->device_obj;target=&o->notifier_dma;size=sizeof(notifier);params=&notifier;
+        if(!parent||!o->ctx_obj||!o->notifier_obj||!o->notifier_zero||arg->parent!=parent||arg->size!=size)return 22;
+        struct nvg_context_dma input;
+        memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
+        notifier.flags=NVG_NOTIFIER_FLAGS;notifier.memory=o->notifier_obj;notifier.limit=o->notifier_size-1;
+        if(memcmp(&input,&notifier,sizeof(input)))return 95;
     }else if(arg->cls==NVG_RM_GPFIFO){
         if(!dma_map||!o->graphics_known||!o->channel_known)return 95;
         if(o->channel_obj)return 16;
@@ -496,6 +506,8 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
         channel.fifo_offset=o->virt_base;channel.fifo_entries=input.fifo_entries;
         channel.flags=NVG_CHANNEL_DELAY_SCHEDULE;
         channel.context=o->ctx_obj;channel.userd[0]=o->local_obj;channel.engine=NVG_ENGINE_GRAPHICS;
+        if(o->notifier_obj&&!o->notifier_dma)return 22;
+        channel.error=o->notifier_dma;
         /* Compare every input field, including all reserved bytes; the
          * actual backend receives a separately constructed canonical payload. */
         if(memcmp(&input,&channel,sizeof(channel)))return 95;
@@ -516,6 +528,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
     }else if(arg->cls==NVG_RM_SYSTEM_MEMORY||arg->cls==NVG_RM_LOCAL_MEMORY){
         int local=arg->cls==NVG_RM_LOCAL_MEMORY;
         target=local?&o->local_obj:&o->sys_obj;
+        if(!local&&*target&&o->ctx_obj&&zero_memory&&!o->channel_obj)target=&o->notifier_obj;
         if(*target)return 16;
         parent=o->device_obj;size=sizeof(mem);params=&mem;
         if(!parent||!o->subdevice_obj||arg->parent!=parent||arg->size!=size)return 22;
@@ -527,6 +540,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
            input.range_lo||input.range_hi||input.alignment||input.offset||input.limit||input.address||
            input.ctag||input.vaspace||input.internal_flags||input.tag||input.numa||
            !input.size||input.size>NVG_MEM_MAX||(input.size&4095))return 95;
+        if(target==&o->notifier_obj&&input.size!=NVG_NOTIFIER_BYTES)return 95;
         mem.owner=o->root;mem.flags=input.flags;mem.attr=input.attr;mem.size=input.size;
         requested_size=input.size;
     }else return 95;
@@ -536,7 +550,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
     int rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=o->root||q.parent!=parent||q.cls!=arg->cls||q.params!=pointer||
              q.size!=size||q.status==UINT32_MAX||
-             (!q.status&&(!q.object||q.object==o->root||q.object==o->device_obj||q.object==o->subdevice_obj||q.object==o->va_obj||q.object==o->sys_obj||q.object==o->local_obj||q.object==o->virt_obj||q.object==o->tsg_obj||q.object==o->ctx_obj||q.object==o->channel_obj))||
+             (!q.status&&(!q.object||q.object==o->root||q.object==o->device_obj||q.object==o->subdevice_obj||q.object==o->va_obj||q.object==o->sys_obj||q.object==o->local_obj||q.object==o->virt_obj||q.object==o->tsg_obj||q.object==o->ctx_obj||q.object==o->channel_obj||q.object==o->notifier_obj||q.object==o->notifier_dma))||
              (q.status&&q.object)))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
     if(!q.status){
@@ -558,6 +572,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
                    mem.size>o->va_end-mem.offset){o->root_uncertain=1;return 5;}
                 o->virt_base=mem.offset;o->virt_size=mem.size;
             }else if(arg->cls==NVG_RM_LOCAL_MEMORY)o->local_size=mem.size;
+            else if(target==&o->notifier_obj){if(mem.size!=NVG_NOTIFIER_BYTES){o->root_uncertain=1;return 5;}o->notifier_size=mem.size;}
             else o->sys_size=mem.size;
             mem.pad=mem.pad2=0;
             /* This allocation-only gate does not expose unverified mappings. */
@@ -574,7 +589,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
  * transport results poison the allocation state until final close. */
 int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(!arg)return 14;
-    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO)return 95;
+    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_CONTEXT_DMA)return 95;
     if(arg->cls==NVG_ROOT_CLIENT&&(arg->root||arg->parent||arg->object||arg->params||arg->size))return 95;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
@@ -617,10 +632,10 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                 if(o->device_obj||o->subdevice_obj)rc=16;
             }else if(o->device_obj&&arg->object==o->device_obj){
                 target=&o->device_obj;parent=o->root;
-                if(o->subdevice_obj||o->va_obj||o->sys_obj||o->local_obj)rc=16;
+                if(o->subdevice_obj||o->va_obj||o->sys_obj||o->local_obj||o->notifier_obj||o->notifier_dma)rc=16;
             }else if(o->subdevice_obj&&arg->object==o->subdevice_obj){
                 target=&o->subdevice_obj;parent=o->device_obj;
-                if(o->va_obj||o->sys_obj||o->local_obj)rc=16;
+                if(o->va_obj||o->sys_obj||o->local_obj||o->notifier_obj||o->notifier_dma)rc=16;
             }else if(o->va_obj&&arg->object==o->va_obj){
                 target=&o->va_obj;parent=o->device_obj;
                 if(o->virt_obj||o->tsg_obj||o->ctx_obj)rc=16;
@@ -633,6 +648,12 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
             }else if(o->channel_obj&&arg->object==o->channel_obj){
                 target=&o->channel_obj;parent=o->tsg_obj;
                 if(o->channel_scheduled)rc=16;
+            }else if(o->notifier_dma&&arg->object==o->notifier_dma){
+                target=&o->notifier_dma;parent=o->device_obj;
+                if(o->channel_obj)rc=16;
+            }else if(o->notifier_obj&&arg->object==o->notifier_obj){
+                target=&o->notifier_obj;parent=o->device_obj;
+                if(o->notifier_dma||o->channel_obj)rc=16;
             }else if(o->virt_obj&&arg->object==o->virt_obj){
                 target=&o->virt_obj;parent=o->device_obj;
                 if(o->dma_memory)rc=16;
@@ -658,6 +679,7 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                         if(target==&o->va_obj)o->va_base=o->va_end=0;
                         if(target==&o->sys_obj){o->sys_size=0;o->sys_zero=0;}
                         if(target==&o->local_obj){o->local_size=0;o->local_zero=0;}
+                        if(target==&o->notifier_obj){o->notifier_size=0;o->notifier_zero=0;}
                         *target=0;
                         if(target==&o->device_obj)o->tsg_known=o->ctx_known=o->channel_known=0;
                         if(target==&o->subdevice_obj)o->graphics_known=0;
@@ -690,17 +712,19 @@ static int memory_probe(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out,in
         if(o->device)rc=25;
         else if(!(zero?zero_memory:roundtrip))rc=95;
         else if(o->root_uncertain||o->channel_obj)rc=16;
-        else if(!o->subdevice_obj||!memory||(memory!=o->sys_obj&&memory!=o->local_obj))rc=22;
+        else if(!o->subdevice_obj||!memory||(memory!=o->sys_obj&&memory!=o->local_obj&&memory!=o->notifier_obj))rc=22;
+        else if(memory==o->notifier_obj&&(!zero||o->notifier_dma))rc=16;
         else{
             int local=memory==o->local_obj;
-            uint64_t size=local?o->local_size:o->sys_size;
+            uint64_t size=memory==o->notifier_obj?o->notifier_size:local?o->local_size:o->sys_size;
             if(!size||size>NVG_MEM_MAX||(size&4095))rc=22;
             else{
                 struct nvg_map_result result={0};
                 rc=(zero?zero_memory:roundtrip)(context,o->cookie,o->root,o->subdevice_obj,memory,local,size,&result);
                 if(!rc&&(result.phase!=8||result.status||result.bytes!=size||result.verified!=size*2))rc=5;
                 *out=result;
-                if(local)o->local_zero=!rc&&zero;else o->sys_zero=!rc&&zero;
+                if(memory==o->notifier_obj)o->notifier_zero=!rc&&zero;
+                else if(local)o->local_zero=!rc&&zero;else o->sys_zero=!rc&&zero;
                 if(rc)o->root_uncertain=1;
             }
         }

@@ -48,6 +48,9 @@ class TSG(C.Structure):
 class Context(C.Structure):
     _fields_=[(n,C.c_uint32) for n in ('vaspace','flags','subctx','reserved')]
 assert C.sizeof(Engines)==340 and C.sizeof(Classes)==804 and C.sizeof(TSG)==32 and C.sizeof(Context)==16
+class ContextDMA(C.Structure):
+    _fields_=[(n,C.c_uint32) for n in ('subdevice','flags','memory','pad')]+[('offset',C.c_uint64),('limit',C.c_uint64)]
+assert C.sizeof(ContextDMA)==32 and ContextDMA.offset.offset==16
 class ChannelDesc(C.Structure):
     _fields_=[('base',C.c_uint64),('size',C.c_uint64),('address_space',C.c_uint32),('cache_attr',C.c_uint32)]
 class Channel(C.Structure):
@@ -71,7 +74,7 @@ def main():
     handles=[];info=Info();dev=Alloc();sub=Alloc()
     arch=Arch();name=Name();values={}
     results=[];va=VA();memory_failures=[]
-    zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0
+    zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False
     zero=lib.nvg_guest_memory_zero;zero.argtypes=[C.c_int,C.c_uint32,C.POINTER(MapResult)];zero.restype=C.c_int
     roundtrip=lib.nvg_guest_memory_roundtrip;roundtrip.argtypes=[C.c_int,C.c_uint32,C.POINTER(MapResult)];roundtrip.restype=C.c_int
     alloc=Alloc(cls=0x41,status=0xffffffff);release=Free(status=0xffffffff)
@@ -171,30 +174,38 @@ def main():
         rh=allocate(0x3e,ring);require(rh is not None,'ring refused')
         userd=Memory(owner=alloc.object,flags=0x10000,attr=0x18800000,size=0x80000)
         uh=allocate(0x40,userd);require(uh is not None,'USERD refused')
+        notifier=Memory(owner=alloc.object,attr=0x22800000,size=4096)
+        nh=allocate(0x3e,notifier);require(nh is not None,'notifier memory refused')
         # Zero only freshly allocated private memory, before RM creates
         # the channel and initializes its own USERD fields.
-        for handle,size,label in ((rh,ring.size,'RING'),(uh,userd.size,'USERD')):
+        for handle,size,label in ((rh,ring.size,'RING'),(uh,userd.size,'USERD'),(nh,notifier.size,'NOTIFIER')):
             result=MapResult()
             rc=zero(fd,handle,C.byref(result))
             print('NVRM_CHANNEL_%s_ZERO %s bytes=%d verified=%d phase=%d status=0x%x errno=%d'%(label,'PASS' if not rc else 'REFUSED',result.bytes,result.verified,result.phase,result.status,errno() if rc else 0),flush=True)
             require(not rc and result.verified==size*2,label+' zero initialization failed')
             zero_verified+=result.verified
+        nd=ContextDMA(flags=0x20100000,memory=nh,limit=notifier.size-1)
+        dh=allocate(0x2,nd);require(dh is not None,'notifier context DMA refused')
+        print('NVRM_NOTIFIER_CONTEXT_DMA PASS handle=0x%x'%dh,flush=True)
         virt=Memory(owner=alloc.object,flags=0x80000,size=ring.size,vaspace=vh)
         vv=allocate(0x50a0,virt);require(vv is not None,'ring VA refused')
         qd=DmaMap(root=alloc.object,device=dev.object,dma=vv,memory=rh,length=ring.size,flags=24,status=0xffffffff)
         require(ioctl(fd,0xc0404657,C.byref(qd))==0 and qd.status==0,'ring bind refused status=0x%x errno=%d'%(qd.status,errno()))
         active_dma=(vv,rh,virt.offset)
-        ch=Channel(fifo_offset=virt.offset,fifo_entries=32768,flags=0x40,context=context,engine=1)
+        ch=Channel(error=dh,fifo_offset=virt.offset,fifo_entries=32768,flags=0x40,context=context,engine=1)
         ch.userd[0]=uh
         channel=allocate(0xca6f,ch,parent=group)
         if channel is not None:
             channels+=1
             print('NVRM_GPFIFO_ALLOC PASS handle=0x%x scheduled=false gpu_execution=false'%channel,flush=True)
-            for cmd,value,label in ((0xa06f0104,1,'ENGINE_BIND'),(0xc36f0108,0,'WORK_TOKEN')):
+            for cmd,value,label in ((0xa06f0104,1,'ENGINE_BIND'),(0xc36f010a,1,'TOKEN_INDEX'),(0xc36f0108,0,'WORK_TOKEN')):
                 word=C.c_uint32(value)
                 request=Control(client=alloc.object,object=channel,cmd=cmd,params=C.addressof(word),size=C.sizeof(word),status=0xffffffff)
                 rc=ioctl(fd,0xc020462a,C.byref(request))
                 print('NVRM_CHANNEL_%s %s transport=%d errno=%d rm_status=0x%x scheduled=false gpu_execution=false'%(label,'PASS' if rc==0 and request.status==0 else 'REFUSED',rc,errno() if rc else 0,request.status),flush=True)
+                if cmd==0xc36f010a and rc==0:
+                    notifier_index_ok=request.status==0
+                    if not notifier_index_ok:continue # explicit RM refusal, default token still useful
                 require(rc==0 and request.status==0,label+' refused')
                 channel_controls+=1
                 if cmd==0xc36f0108:print('NVRM_WORK_TOKEN_OBTAINED PASS token_present=true (opaque; not used)',flush=True)
@@ -213,7 +224,7 @@ def main():
         u=DmaUnmap(root=alloc.object,device=dev.object,dma=vv,memory=rh,dma_offset=virt.offset,status=0xffffffff)
         require(ioctl(fd,0xc0304658,C.byref(u))==0 and u.status==0,'ring unbind refused')
         active_dma=None
-        release_one(vv);release_one(uh);release_one(rh)
+        release_one(vv);release_one(dh);release_one(nh);release_one(uh);release_one(rh)
         require(channels==1,'unscheduled channel allocation refused; preserve real status')
         # Independent allocation classes; continue on explicit RM refusal,
         # never retry a transport-ambiguous operation. Small and bounded.
@@ -282,9 +293,9 @@ def main():
         if active and lib.nvg_nvrm_stop():error=error or 'stop failed'
     s=Stats()
     require(stat(C.byref(s))==0,'stats failed')
-    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(17,17,0,1):
+    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(19,19,0,1):
         error='physical counters'
-    if not error and (created,freed)!=(26,26):error='incomplete hierarchy'
+    if not error and (created,freed)!=(28,28):error='incomplete hierarchy'
     print('NVRM_RM_HIERARCHY_PROBE %s root=0x%x device=0x%x subdevice=0x%x device_instance=%d subdevice_instance=%d created=%d freed=%d opened=%d closed=%d last_io=0x%x gpu_execution=false' %
           ('REFUSED' if error else 'PASS',alloc.object,dev.object,sub.object,info.device,info.subdevice,created,freed,s.opened,s.closed,s.last_io_status))
     print('NVRM_RM_CAPABILITY_PROBE %s name=%r architecture=0x%x implementation=0x%x revision=0x%x subrevision=0x%x physical_vram_bytes=%d bar1_bytes=%d total_video_bytes=%d heap_free_bytes=%d gpu_execution=false' %
@@ -302,12 +313,14 @@ def main():
     print('NVRM_RM_CHANNEL_PREP_PROBE %s groups=%d contexts=%d created=%d freed=%d gpu_execution=false' %
           ('REFUSED' if error else 'PASS',groups,contexts,created,freed))
     print('NVRM_RM_GPFIFO_PROBE %s channels=%d created=%d freed=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',channels,created,freed))
-    if not error and zero_verified!=0x180000:error='incomplete zero verification'
+    if not error and zero_verified!=0x182000:error='incomplete zero verification'
     print('NVRM_CHANNEL_ZERO_PROBE %s bytes_verified=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',zero_verified))
-    if not error and channel_controls!=2:error='incomplete channel controls'
+    if not error and channel_controls!=(3 if notifier_index_ok else 2):error='incomplete channel controls'
     print('NVRM_RM_CHANNEL_CONTROL_PROBE %s controls=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',channel_controls))
     if not error and (schedule_cycles!=1 or scheduled):error='incomplete scheduling lifecycle'
     print('NVRM_EMPTY_SCHEDULE_PROBE %s cycles=%d scheduled=%s gpu_execution=false'%('REFUSED' if error else 'PASS',schedule_cycles,'true' if scheduled else 'false'),flush=True)
+    print('NVRM_NOTIFIER_PROBE %s index_accepted=%s gpu_execution=false'%('REFUSED' if error or not notifier_index_ok else 'PASS','true' if notifier_index_ok else 'false'),flush=True)
+    if not error and not notifier_index_ok:error='notifier index rejected despite valid default token and cleanup'
     if error:print(error,file=sys.stderr)
     return 2 if error else 0
 if __name__=='__main__':raise SystemExit(main())

@@ -69,6 +69,12 @@ _Static_assert(sizeof(struct nvg_ctxshare_params)==16,"context share ABI");
 /* NVIDIA 620.70.06 alloc/alloc_channel.h, NV_MAX_SUBDEVICES=8.
  * Allocation only: a deliberately unscheduled graphics channel. */
 #define NVG_RM_GPFIFO 0xca6fu
+/* NV_CONTEXT_DMA_ALLOCATION_PARAMS, NVOS03 MAPPING_KERNEL | HASH_TABLE_DISABLE. */
+#define NVG_RM_CONTEXT_DMA 0x2u
+#define NVG_NOTIFIER_FLAGS 0x20100000u
+#define NVG_NOTIFIER_BYTES UINT64_C(4096)
+struct nvg_context_dma {uint32_t subdevice,flags,memory,pad;uint64_t offset,limit;};
+_Static_assert(sizeof(struct nvg_context_dma)==32&&offsetof(struct nvg_context_dma,offset)==16,"context DMA ABI");
 #define NVG_CHANNEL_DELAY_SCHEDULE 0x40u
 struct nvg_channel_mem_desc {uint64_t base,size;uint32_t address_space,cache_attr;};
 struct nvg_channel_params {

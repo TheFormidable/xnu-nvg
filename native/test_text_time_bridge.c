@@ -12,6 +12,7 @@
 #include <time.h>
 #include <pthread.h>
 #include <signal.h>
+#include <sched.h>
 int *nvg_errno_location(void);
 int nvg_tolower(int),nvg_toupper(int),nvg_isalpha(int),nvg_isalnum(int),nvg_isspace(int);
 int nvg_isxdigit(int),nvg_isprint(int),nvg_islower(int),nvg_isupper(int),nvg_isdigit(int);
@@ -24,6 +25,8 @@ struct nvg_sleep_time {int64_t sec,nsec;};
 int nvg_nanosleep(const struct nvg_sleep_time*,struct nvg_sleep_time*);
 int nvg_usleep(unsigned),nvg_sched_yield(void);
 int64_t nvg_clock(void);
+int nvg_fnmatch(const char *,const char *,int);
+int nvg_sched_get_priority_min(int),nvg_sched_get_priority_max(int);
 static void handler(int s){(void)s;}
 static void *interrupt(void *p){
     pthread_t *target=p;
@@ -70,5 +73,16 @@ int main(void){
     struct nvg_sleep_time request={2,0};
     assert(nvg_nanosleep(&request,&rem)==-1&&*e==4&&rem.sec>=0&&rem.sec<2&&rem.nsec>=0&&rem.nsec<1000000000);
     assert(!pthread_join(worker,NULL)&&!sigaction(SIGUSR1,&previous,NULL));
+    *e=77;errno=EBUSY;
+    assert(!nvg_fnmatch("*.so","nvidia.so",0)&&nvg_fnmatch("*.so","nvidia.dylib",0)==1);
+    assert(nvg_fnmatch("*","a/b",1)==1&&!nvg_fnmatch("*","a/b",0));
+    assert(nvg_fnmatch("*",".hidden",4)==1&&!nvg_fnmatch("*",".hidden",0));
+    assert(!nvg_fnmatch("a\\\\*","a*",0)&&nvg_fnmatch("a\\\\*","a*",2)==1);
+    assert(*e==77&&errno==EBUSY);
+    assert(nvg_fnmatch("*","a",32)==-1&&*e==95);
+    assert(nvg_sched_get_priority_min(0)==sched_get_priority_min(SCHED_OTHER));
+    assert(nvg_sched_get_priority_max(1)==sched_get_priority_max(SCHED_FIFO));
+    assert(nvg_sched_get_priority_max(99)==-1&&*e==95);
+    puts("PATTERN_PRIORITY_FIXTURE PASS: translated Linux flags and host policy limits");
     puts("TEXT_TIME_ABI_FIXTURE PASS: C locale, GNU errno text, tokenization, clocks and interrupted sleep");
 }

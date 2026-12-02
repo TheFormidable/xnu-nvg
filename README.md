@@ -52,3 +52,5 @@ python3 nvprovk.py --driver-dir vendor-local/620.70.06 --output icd-report.json
 ```
 
 The archive hash is pinned to the existing fable firmware-fetch pin. The extractor is experimental; validate the exact archive and local inventory before use. Nothing is installed or loaded.
+
+Stage 49: stage 48 scheduling physically passed 3/3; add isolated notifier allocation and exact context DMA, test notification index, add fnmatch and host scheduling priority query adapters. No GPU submission.

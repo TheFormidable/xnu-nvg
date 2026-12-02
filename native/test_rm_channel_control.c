@@ -86,9 +86,13 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *v){
         struct nvg_ctxshare_params *x=(void*)(uintptr_t)v->params;
         assert(v->parent==108&&v->size==16&&x->vaspace==104&&!x->flags&&!x->reserved);
         v->object=109;resources++;
+    }else if(v->cls==NVG_RM_CONTEXT_DMA){
+        struct nvg_context_dma *n=(void*)(uintptr_t)v->params;
+        assert(v->parent==102&&v->size==32&&n->flags==NVG_NOTIFIER_FLAGS&&n->memory==111&&!n->subdevice&&!n->offset&&n->limit==4095);
+        v->object=112;resources++;
     }else if(v->cls==NVG_RM_GPFIFO){
         struct nvg_channel_params *ch=(void*)(uintptr_t)v->params;
-        assert(v->parent==108&&v->size==376&&ch->context==109&&ch->flags==0x40&&ch->fifo_offset==NVG_VA_BASE+4096&&ch->fifo_entries==512&&ch->userd[0]==106&&ch->engine==1&&!ch->vaspace&&!ch->error);
+        assert(v->parent==108&&v->size==376&&ch->context==109&&ch->flags==0x40&&ch->fifo_offset==NVG_VA_BASE+4096&&ch->fifo_entries==512&&ch->userd[0]==106&&ch->engine==1&&!ch->vaspace&&ch->error==112);
         v->object=110;resources++;
     }else if(v->cls==NVG_RM_VIRTUAL_MEMORY){
         struct nvg_memory_params *m=(void*)(uintptr_t)v->params;
@@ -99,6 +103,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *v){
         assert(v->parent==102&&v->size==128&&m->owner==101&&m->size==4096);
         assert(m->attr==(v->cls==NVG_RM_LOCAL_MEMORY?NVG_MEM_LOCAL_ATTR:NVG_MEM_SYSTEM_ATTR));
         v->object=v->cls==NVG_RM_LOCAL_MEMORY?106:105;resources++;
+        if(v->cls==NVG_RM_SYSTEM_MEMORY&&mode==6)v->object=111;
         m->address=1234;
     }else{
         struct nvg_subdevice_params *s=(void*)(uintptr_t)v->params;
@@ -114,7 +119,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *v){
 }
 static int roundtrip(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,int local,uint64_t bytes,struct nvg_map_result *out){
     (void)ctx;assert(c==17&&root==101&&sub==103&&bytes==4096);
-    assert(memory==(local?106:105));*out=(struct nvg_map_result){8,0,bytes,bytes*2};return 0;
+    assert(memory==(local?106:105)||(!local&&memory==111));*out=(struct nvg_map_result){8,0,bytes,bytes*2};return 0;
 }
 static unsigned binds,unbinds,zeroes;
 static int zero_roundtrip(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,int local,uint64_t bytes,struct nvg_map_result *out){
@@ -244,10 +249,24 @@ int main(void){
     ch.userd[0]=106;ch.fifo_entries=1024;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)==-1&&*e==95);
     assert(!nvg_guest_memory_zero(fd,105,&result));
     assert(!nvg_guest_memory_zero(fd,106,&result)&&zeroes==4);
+    struct nvg_memory_params nm={.owner=101,.attr=NVG_MEM_SYSTEM_ATTR,.size=4096};
+    struct nvg_rm_alloc na={.root=101,.parent=102,.cls=NVG_RM_SYSTEM_MEMORY,.params=(uintptr_t)&nm,.size=sizeof(nm)};
+    mode=6;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&na)&&na.object==111);mode=0;
+    struct nvg_context_dma nd={.flags=NVG_NOTIFIER_FLAGS,.memory=111,.limit=4095};
+    struct nvg_rm_alloc nda={.root=101,.parent=102,.cls=NVG_RM_CONTEXT_DMA,.params=(uintptr_t)&nd,.size=sizeof(nd)};
+    assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&nda)==-1&&*e==22);
+    assert(!nvg_guest_memory_zero(fd,111,&result)&&zeroes==5);
+    nd.memory=105;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&nda)==-1&&*e==95);
+    nd.memory=111;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&nda)&&nda.object==112);
+    assert(nvg_guest_memory_zero(fd,111,&result)==-1&&*e==16);
+    f.object=111;f.parent=102;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
+    ch.error=112;
     ch.fifo_entries=512;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)&&cha.object==110);
+    f.object=112;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
+    puts("RM_NOTIFIER_FIXTURE PASS: distinct memory, exact DMA ABI, zero proof and dependency lifetime");
     cha.object=0;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&cha)==-1&&*e==16);
-    assert(nvg_guest_memory_zero(fd,105,&result)==-1&&*e==16&&zeroes==4);
-    assert(nvg_guest_memory_zero(fd,106,&result)==-1&&*e==16&&zeroes==4);
+    assert(nvg_guest_memory_zero(fd,105,&result)==-1&&*e==16&&zeroes==5);
+    assert(nvg_guest_memory_zero(fd,106,&result)==-1&&*e==16&&zeroes==5);
     puts("RM_CHANNEL_ZERO_FIXTURE PASS: owned memory only, no writes after channel creation");
     f.object=109;f.parent=108;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
     f.object=106;f.parent=102;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
@@ -292,6 +311,8 @@ int main(void){
     puts("RM_CHANNEL_SCHEDULE_FIXTURE PASS: exact 3-byte ABI, ownership, refusal, enable/disable and free gate");
     puts("RM_CHANNEL_CONTROL_FIXTURE PASS: bind, default token, optional index refusal and ownership");
     f.object=110;f.parent=108;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));
+    f.object=112;f.parent=102;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));
+    f.object=111;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_DMA_UNMAP,&chu)&&!chu.status);
     f.object=107;f.parent=102;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));
     puts("RM_GPFIFO_FIXTURE PASS: exact channel ABI, delayed scheduling, owned memory and reverse teardown");
@@ -307,6 +328,6 @@ int main(void){
     f.parent=102;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));
     f.object=102;f.parent=101;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));
     f.object=101;f.parent=0;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f));
-    assert(allocs==11&&queries==1&&frees==3&&!nvg_guest_close(fd)&&closes==1&&!nvg_vfd_shutdown());
+    assert(allocs==13&&queries==1&&frees==3&&!nvg_guest_close(fd)&&closes==1&&!nvg_vfd_shutdown());
     puts("RM_MEMORY_FIXTURE PASS: VA, bounded system and local memory, returned sizes, ownership and reverse free");
 }

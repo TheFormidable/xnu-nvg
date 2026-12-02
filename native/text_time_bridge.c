@@ -13,6 +13,8 @@
 #include <sched.h>
 #include <errno.h>
 #include <limits.h>
+#include <fnmatch.h>
+#include <locale.h>
 int *nvg_errno_location(void);
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static int range(int c,int a,int b){return c>=a&&c<=b;}
@@ -149,3 +151,34 @@ int64_t nvg_clock(void){
     if(t.tv_sec<0||t.tv_sec>(INT64_MAX-fraction)/1000000)return fail(75);
     return (int64_t)t.tv_sec*1000000+fraction;
 }
+
+/* Linux flag numbers differ from Darwin. C-locale scope is thread-local. */
+int nvg_fnmatch(const char *pattern,const char *value,int flags){
+    if(!pattern||!value)return fail(14);
+    int native=0;
+    if(flags&1)native|=FNM_PATHNAME;
+    if(flags&2)native|=FNM_NOESCAPE;
+    if(flags&4)native|=FNM_PERIOD;
+    if(flags&~7)return fail(95);
+    int old=errno;
+    locale_t loc=newlocale(LC_ALL_MASK,"C",(locale_t)0);
+    if(!loc){errno=old;return fail(12);}
+    locale_t prev=uselocale(loc);
+    if(!prev){freelocale(loc);errno=old;return fail(5);}
+    int rc=fnmatch(pattern,value,native);
+    if(!uselocale(prev)){errno=old;return fail(5);}
+    freelocale(loc);errno=old;
+    if(!rc)return 0;
+    if(rc==FNM_NOMATCH)return 1;
+    return fail(5);
+}
+/* Report host scheduling limits for the corresponding policy, not
+ * pretend Darwin has Linux scheduling classes or fixed priority ranges. */
+static int priority_limit(int policy,int upper){
+    int native;
+    switch(policy){case 0:native=SCHED_OTHER;break;case 1:native=SCHED_FIFO;break;case 2:native=SCHED_RR;break;default:return fail(95);}
+    int old=errno,rc=upper?sched_get_priority_max(native):sched_get_priority_min(native),e=errno;errno=old;
+    return rc<0?fail(sleep_error(e)):rc;
+}
+int nvg_sched_get_priority_min(int policy){return priority_limit(policy,0);}
+int nvg_sched_get_priority_max(int policy){return priority_limit(policy,1);}
