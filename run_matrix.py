@@ -45,11 +45,12 @@ def main():
                 ('dma',[sys.executable,'nvrm_dma_probe.py']),
                 ('channel-prep',[sys.executable,'nvrm_channel_prep_probe.py']),
                 ('gpfifo',[sys.executable,'nvrm_gpfifo_probe.py']),
+                ('channel-control',[sys.executable,'nvrm_channel_control_probe.py']),
             ):
                 if not run(name+'-'+str(i+1),cmd,120):
                     good=False;break
             if not good:break
-    expected=['abi']+[name+'-'+str(i+1) for i in range(args.repeat) for name in ('runtime','register','root','hierarchy','capability','memory','mapping','dma','channel-prep','gpfifo')]
+    expected=['abi']+[name+'-'+str(i+1) for i in range(args.repeat) for name in ('runtime','register','root','hierarchy','capability','memory','mapping','dma','channel-prep','gpfifo','channel-control')]
     done={x['test'] for x in results}
     for name in expected:
         if name not in done:results.append(dict(test=name,state='skipped',reason='hardware disabled' if args.no_hardware else 'earlier gate failed'))

@@ -167,5 +167,12 @@ def main():
     a.output.write_text(json.dumps(result,indent=2)+'\n')
     if result['stage']=="REFUSED":print("REFUSED:",result['error']);return 2
     print("NATIVE_RW_BINDINGS_ONLY: internal=%d host=%d pending=%d" %(result['total_internal'],result['total_host_bound'],result['total_pending']))
+    if a.guest_fd:
+        # Exact outstanding relocation inventory, not a claim these are all required at runtime.
+        from collections import Counter
+        groups=Counter((row['path'],str(item.get('symbol','')),str(item.get('provider','')),str(item.get('version','')),str(item.get('category','')),str(item.get('type',''))) for row in result['images'] for item in row['pending'])
+        print('GUEST_ABI_PENDING_INVENTORY count=%d unique=%d'%(result['total_pending'],len(groups)))
+        for (module,symbol,provider,version,category,kind),count in sorted(groups.items()):
+            print('ABI_PENDING module=%s symbol=%s provider=%s version=%s category=%s relocation=%s count=%d'%(module,symbol,provider,version,category,kind,count))
     return 0
 if __name__=='__main__':raise SystemExit(main())

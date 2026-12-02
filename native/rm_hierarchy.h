@@ -87,4 +87,11 @@ _Static_assert(sizeof(struct nvg_channel_params)==376 &&
     offsetof(struct nvg_channel_params,engine)==136 &&
     offsetof(struct nvg_channel_params,instance_mem)==152 &&
     offsetof(struct nvg_channel_params,tpc_config)==368,"620.70.06 channel ABI");
+/* 620.70.06 ctrla06fgpfifo.h / ctrlc36f.h. No scheduling or submit. */
+#define NVG_CHANNEL_BIND 0xa06f0104u
+#define NVG_CHANNEL_TOKEN 0xc36f0108u
+#define NVG_CHANNEL_TOKEN_INDEX 0xc36f010au
+#define NVG_CHANNEL_DEFAULT_TOKEN_INDEX 1u
+struct nvg_channel_control_word {uint32_t value;};
+_Static_assert(sizeof(struct nvg_channel_control_word)==4,"channel control ABI");
 #endif

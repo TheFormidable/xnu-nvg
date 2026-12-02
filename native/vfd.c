@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
-struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size;uint32_t virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj;int graphics_known,tsg_known,ctx_known,channel_known;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size;uint32_t virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj;int graphics_known,tsg_known,ctx_known,channel_known,channel_bound,channel_token_index;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -298,8 +298,53 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* The only new mutable channel controls are typed and restricted to the
+ * owned, delayed-scheduling graphics channel. No enable or doorbell path. */
+static int channel_control(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->flags||arg->size!=sizeof(struct nvg_channel_control_word))return 95;
+    if(!arg->params)return 14;
+    struct nvg_channel_control_word input;
+    memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
+    uint32_t expected=arg->cmd==NVG_CHANNEL_BIND?NVG_ENGINE_GRAPHICS:
+        arg->cmd==NVG_CHANNEL_TOKEN_INDEX?NVG_CHANNEL_DEFAULT_TOKEN_INDEX:0;
+    if(input.value!=expected)return 95;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        if(o->device)rc=25;
+        else if(!gpu_info||!dma_map)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!o->channel_obj||arg->client!=o->root||arg->object!=o->channel_obj)rc=22;
+        else if(arg->cmd==NVG_CHANNEL_BIND&&o->channel_bound)rc=16;
+        else if(arg->cmd!=NVG_CHANNEL_BIND&&!o->channel_bound)rc=22;
+        else if(arg->cmd==NVG_CHANNEL_TOKEN_INDEX&&o->channel_token_index)rc=16;
+        else if(arg->cmd==NVG_CHANNEL_TOKEN&&!o->channel_token_index)rc=22;
+        else{
+            struct nvg_channel_control_word word={expected};
+            struct nvg_rm_control q={.client=o->root,.object=o->channel_obj,.cmd=arg->cmd,
+                .params=(uintptr_t)&word,.size=sizeof(word),.status=UINT32_MAX};
+            uint64_t pointer=q.params;
+            rc=gpu_info(context,o->cookie,&q);
+            if(!rc&&(q.client!=o->root||q.object!=o->channel_obj||q.cmd!=arg->cmd||
+                q.flags||q.params!=pointer||q.size!=sizeof(word)||q.status==UINT32_MAX||
+                (!q.status&&arg->cmd!=NVG_CHANNEL_TOKEN&&word.value!=expected)))rc=5;
+            if(rc)o->root_uncertain=1;
+            else{
+                if(!q.status){
+                    if(arg->cmd==NVG_CHANNEL_BIND)o->channel_bound=1;
+                    if(arg->cmd==NVG_CHANNEL_TOKEN_INDEX)o->channel_token_index=1;
+                    if(arg->cmd==NVG_CHANNEL_TOKEN)memcpy((void*)(uintptr_t)arg->params,&word,sizeof(word));
+                }
+                arg->status=q.status;
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(!arg)return 14;
+    if(arg->cmd==NVG_CHANNEL_BIND||arg->cmd==NVG_CHANNEL_TOKEN_INDEX||arg->cmd==NVG_CHANNEL_TOKEN)return channel_control(fd,arg);
     if(arg->cmd!=NVG_GPU_ID_INFO)return subdevice_query(fd,arg);
     if(arg->flags||arg->size!=sizeof(struct nvg_gpu_info))return 95;
     if(!arg->params)return 14;
@@ -570,6 +615,7 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                 if(rc)o->root_uncertain=1;
                 else{
                     if(!response.status){
+                        if(target==&o->channel_obj)o->channel_bound=o->channel_token_index=0;
                         if(target==&o->virt_obj)o->virt_base=o->virt_size=0;
                         if(target==&o->va_obj)o->va_base=o->va_end=0;
                         if(target==&o->sys_obj)o->sys_size=0;
