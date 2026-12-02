@@ -63,7 +63,7 @@ def verify_worker_scope(abi):
     host=C.CDLL(None)
     pthread=op(b'libpthread.so.0',0x101);main=op(None,0x101)
     require(pthread and main,'worker pthread/main handles missing')
-    for name in ('pthread_once','pthread_self','pthread_key_create','pthread_getspecific','pthread_setspecific','pthread_mutex_lock'):
+    for name in ('pthread_once','pthread_self','pthread_equal','pthread_key_create','pthread_getspecific','pthread_setspecific','pthread_mutex_lock','pthread_attr_getstacksize','pthread_rwlock_tryrdlock'):
         address,_=abi.resolve(name,'libpthread.so.0',BASE,host)
         require(address and sym(pthread,name.encode())==address and vsym(pthread,name.encode(),BASE.encode())==address,
                 'worker pthread dynamic lookup mismatch: '+name)
@@ -71,7 +71,7 @@ def verify_worker_scope(abi):
     require(not vsym(pthread,b'pthread_once',b'GLIBC_9.99') and err(),'worker unknown version accepted')
     require(not op(b'/usr/lib/libSystem.B.dylib',0x101) and err(),'worker native dylib path accepted')
     require(close(main)==0 and close(pthread)==0,'worker handle cleanup')
-    print('ELF_WORKER_DYNAMIC_SCOPE PASS pthread=6 main=6 exact_versions=6',flush=True)
+    print('ELF_WORKER_DYNAMIC_SCOPE PASS pthread=9 main=9 exact_versions=9',flush=True)
 
 def verify_registry(abi,images,on_ready=None):
     lib=abi.lib

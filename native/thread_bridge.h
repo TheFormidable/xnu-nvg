@@ -14,4 +14,8 @@ void *nvg_pthread_getspecific(uint32_t);
 int nvg_pthread_attr_init(void *);
 int nvg_pthread_attr_destroy(void *);
 int nvg_pthread_attr_setstacksize(void *,size_t);
+int nvg_pthread_equal(uint64_t,uint64_t);
+int nvg_pthread_attr_getstacksize(const void *,size_t *);
+int nvg_pthread_attr_getdetachstate(const void *,int *);
+int nvg_pthread_attr_setdetachstate(void *,int);
 #endif

@@ -43,6 +43,21 @@ int nvg_pthread_mutexattr_setprotocol(void *p,int v){
     if(!p||attr_get(p)<0||attr_get(p)>2||v<0||v>2)return 22;
     return v==0?0:95;
 }
+int nvg_pthread_mutexattr_gettype(const void *p,int *out){
+    int k=attr_get(p);if(!out||k<0||k>2)return 22;*out=k;return 0;
+}
+int nvg_pthread_mutexattr_getprotocol(const void *p,int *out){
+    int k=attr_get(p);if(!out||k<0||k>2)return 22;*out=0;return 0;
+}
+static int private_attr(const void *p,int max,int *out){
+    int k=attr_get(p);if(!out||k<0||k>max)return 22;*out=0;return 0;
+}
+static int set_private(const void *p,int max,int value){
+    int k=attr_get(p);if(k<0||k>max||value<0||value>1)return 22;
+    return value?95:0;
+}
+int nvg_pthread_mutexattr_getpshared(const void *p,int *out){return private_attr(p,2,out);}
+int nvg_pthread_mutexattr_setpshared(void *p,int value){return set_private(p,2,value);}
 static struct entry *find(void *p) {
     for(unsigned i=0;i<LIMIT;i++)if(table[i].guest==p)return &table[i];
     return NULL;
@@ -131,6 +146,11 @@ int nvg_pthread_condattr_setclock(void *p,int v){
     if(!p||attr_get(p)<0||attr_get(p)>1||v<0||v>1)return 22;
     attr_put(p,v);return 0;
 }
+int nvg_pthread_condattr_getclock(const void *p,int *out){
+    int k=attr_get(p);if(!out||k<0||k>1)return 22;*out=k;return 0;
+}
+int nvg_pthread_condattr_getpshared(const void *p,int *out){return private_attr(p,1,out);}
+int nvg_pthread_condattr_setpshared(void *p,int value){return set_private(p,1,value);}
 static struct cond_entry *cond_find(void *p){
     for(unsigned i=0;i<LIMIT;i++)if(conds[i].guest==p)return &conds[i];
     return NULL;
@@ -251,7 +271,7 @@ static int rw_op(void *p,int op){
     if(!rc)e->refs++;
     pthread_mutex_unlock(&registry);
     if(rc)return rc;
-    rc=op==0?pthread_rwlock_rdlock(&e->native):op==1?pthread_rwlock_wrlock(&e->native):pthread_rwlock_unlock(&e->native);
+    rc=op==0?pthread_rwlock_rdlock(&e->native):op==1?pthread_rwlock_wrlock(&e->native):op==3?pthread_rwlock_tryrdlock(&e->native):op==4?pthread_rwlock_trywrlock(&e->native):pthread_rwlock_unlock(&e->native);
     pthread_mutex_lock(&registry);
     if(!rc){if(op==2)e->held--;else e->held++;}
     e->refs--;pthread_mutex_unlock(&registry);return linux_error(rc);
@@ -259,6 +279,8 @@ static int rw_op(void *p,int op){
 int nvg_pthread_rwlock_rdlock(void *p){return rw_op(p,0);}
 int nvg_pthread_rwlock_wrlock(void *p){return rw_op(p,1);}
 int nvg_pthread_rwlock_unlock(void *p){return rw_op(p,2);}
+int nvg_pthread_rwlock_tryrdlock(void *p){return rw_op(p,3);}
+int nvg_pthread_rwlock_trywrlock(void *p){return rw_op(p,4);}
 int nvg_pthread_rwlock_destroy(void *p){
     if(!p)return 22;
     pthread_mutex_lock(&registry);

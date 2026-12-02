@@ -26,4 +26,13 @@ int nvg_pthread_rwlock_destroy(void *);
 int nvg_pthread_rwlock_rdlock(void *);
 int nvg_pthread_rwlock_wrlock(void *);
 int nvg_pthread_rwlock_unlock(void *);
+int nvg_pthread_mutexattr_gettype(const void *,int *);
+int nvg_pthread_mutexattr_getprotocol(const void *,int *);
+int nvg_pthread_mutexattr_getpshared(const void *,int *);
+int nvg_pthread_mutexattr_setpshared(void *,int);
+int nvg_pthread_condattr_getclock(const void *,int *);
+int nvg_pthread_condattr_getpshared(const void *,int *);
+int nvg_pthread_condattr_setpshared(void *,int);
+int nvg_pthread_rwlock_tryrdlock(void *);
+int nvg_pthread_rwlock_trywrlock(void *);
 #endif

@@ -30,10 +30,13 @@ static int err(int e){
 static uint64_t token(pthread_t t){uint64_t v;memcpy(&v,&t,8);return v;}
 static pthread_t native(uint64_t v){pthread_t t;memcpy(&t,&v,8);return t;}
 uint64_t nvg_pthread_self(void){return token(pthread_self());}
+/* Valid live guest pthread tokens preserve native identity; no pointer dereference. */
+int nvg_pthread_equal(uint64_t a,uint64_t b){return a==b;}
 static int get_attr(const void *p,size_t *size){
     uint64_t a[7];memcpy(a,p,sizeof(a));
     if(a[0]!=ATTR_MAGIC)return 22;
-    for(unsigned i=2;i<7;i++)if(a[i])return 95;
+    if(a[2]>1)return 22;
+    for(unsigned i=3;i<7;i++)if(a[i])return 95;
     *size=(size_t)a[1];return 0;
 }
 int nvg_pthread_attr_init(void *p){
@@ -56,13 +59,30 @@ int nvg_pthread_attr_setstacksize(void *p,size_t size){
     if(rc)return err(rc);
     uint64_t n=size;memcpy((unsigned char*)p+8,&n,8);return 0;
 }
+int nvg_pthread_attr_getstacksize(const void *p,size_t *out){
+    if(!p||!out)return 22;
+    size_t size;int rc=get_attr(p,&size);if(!rc)*out=size;return rc;
+}
+int nvg_pthread_attr_getdetachstate(const void *p,int *out){
+    if(!p||!out)return 22;
+    size_t size;int rc=get_attr(p,&size);
+    if(!rc){uint64_t state;memcpy(&state,(const unsigned char*)p+16,8);*out=(int)state;}
+    return rc;
+}
+int nvg_pthread_attr_setdetachstate(void *p,int state){
+    if(!p||(state!=0&&state!=1))return 22;
+    size_t size;int rc=get_attr(p,&size);
+    if(!rc){uint64_t v=(unsigned)state;memcpy((unsigned char*)p+16,&v,8);}
+    return rc;
+}
 int nvg_pthread_create(uint64_t *out,const void *attr,void *(*fn)(void *),void *arg){
     if(!out||!fn)return 22;
-    size_t size=DEFAULT_STACK;
-    if(attr){int rc=get_attr(attr,&size);if(rc)return rc;}
+    size_t size=DEFAULT_STACK;int detached=0;
+    if(attr){int rc=get_attr(attr,&size);if(rc)return rc;rc=nvg_pthread_attr_getdetachstate(attr,&detached);if(rc)return rc;}
     pthread_attr_t a;int rc=pthread_attr_init(&a);if(rc)return err(rc);
     pthread_t t;
     rc=pthread_attr_setstacksize(&a,size);
+    if(!rc&&detached)rc=pthread_attr_setdetachstate(&a,PTHREAD_CREATE_DETACHED);
     if(!rc)rc=pthread_create(&t,&a,fn,arg);
     pthread_attr_destroy(&a);
     if(!rc)*out=token(t);

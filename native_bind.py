@@ -67,7 +67,14 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest
     try:
         if guest_fd:
             import tempfile
-            for _ in range(3):stdio_files.append(tempfile.TemporaryFile())
+            for _ in range(2):stdio_files.append(tempfile.TemporaryFile())
+            # The explicit child is normally launched with stderr captured
+            # by its parent. Preserve genuine vendor diagnostics on abort.
+            # RW-only profiles keep all stdio private. No terminal/device import.
+            import os,stat
+            if on_ready is not None and (stat.S_ISFIFO(os.fstat(2).st_mode) or stat.S_ISREG(os.fstat(2).st_mode)):
+                stdio_files.append(os.fdopen(os.dup(2),'wb',buffering=0))
+            else:stdio_files.append(tempfile.TemporaryFile())
             init=abi.lib.nvg_guest_stdio_init
             init.argtypes=[ctypes.c_int]*3;init.restype=ctypes.c_int
             require(init(*(f.fileno() for f in stdio_files))==0,'guest stdio setup refused')

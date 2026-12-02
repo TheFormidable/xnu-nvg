@@ -7,6 +7,10 @@
 struct guarded { uint64_t before; unsigned char mutex[40]; uint64_t after; };
 static struct guarded g={0x12345678,{0},0xabcdef};
 static unsigned counter;
+static _Alignas(8) unsigned char rw[56];
+static void *try_worker(void *arg){
+    (void)arg;assert(nvg_pthread_rwlock_tryrdlock(rw)==16);assert(nvg_pthread_rwlock_trywrlock(rw)==16);return NULL;
+}
 static void *worker(void *p) {
     (void)p;
     for(unsigned i=0;i<20000;i++){
@@ -44,5 +48,24 @@ int main(void) {
     assert(!nvg_pthread_mutexattr_destroy(attr));
     assert(nvg_pthread_mutexattr_settype(attr,0)==22);
     assert(g.before==0x12345678&&g.after==0xabcdef);
+    int value=-1;
+    assert(!nvg_pthread_mutexattr_init(attr));
+    assert(!nvg_pthread_mutexattr_gettype(attr,&value)&&value==0);
+    assert(!nvg_pthread_mutexattr_settype(attr,1)&&!nvg_pthread_mutexattr_gettype(attr,&value)&&value==1);
+    assert(!nvg_pthread_mutexattr_getprotocol(attr,&value)&&value==0);
+    assert(!nvg_pthread_mutexattr_getpshared(attr,&value)&&value==0);
+    assert(nvg_pthread_mutexattr_setpshared(attr,1)==95&&!nvg_pthread_mutexattr_setpshared(attr,0));
+    assert(!nvg_pthread_mutexattr_destroy(attr));
+    assert(!nvg_pthread_condattr_init(attr)&&!nvg_pthread_condattr_setclock(attr,1));
+    assert(!nvg_pthread_condattr_getclock(attr,&value)&&value==1);
+    assert(!nvg_pthread_condattr_getpshared(attr,&value)&&value==0);
+    assert(nvg_pthread_condattr_setpshared(attr,1)==95&&!nvg_pthread_condattr_setpshared(attr,0));
+    assert(!nvg_pthread_condattr_destroy(attr));
+    assert(!nvg_pthread_rwlock_trywrlock(rw));
+    pthread_t trial;assert(!pthread_create(&trial,NULL,try_worker,NULL)&&!pthread_join(trial,NULL));
+    assert(!nvg_pthread_rwlock_unlock(rw));
+    assert(!nvg_pthread_rwlock_tryrdlock(rw)&&!nvg_pthread_rwlock_unlock(rw));
+    assert(!nvg_pthread_rwlock_destroy(rw));
+    puts("PTHREAD_DYNAMIC_SYNC_FIXTURE PASS: getters, private-only attributes and try locks");
     puts("PTHREAD_MUTEX_FIXTURE PASS: contention, recursive/errorcheck, lifetime, guest bounds");
 }
