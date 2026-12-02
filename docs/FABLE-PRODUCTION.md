@@ -1,0 +1,50 @@
+# Production architecture contract — xnu-nvg for Fable
+
+Status: accepted project direction, implementation incomplete. Baseline xnu-nvg 803a49e (stage 34, not yet tested on Mac); stage 33 physical evidence: 667/746 external bindings, 258017 internal relocations, 26 native fixtures, 34 Python passes, six skips. Actual RM version 620.70.06; PCI 0000:01:00.0, 10de:2d83, GPU ID 0x100. Card BAR sizes are not VRAM measurements. gpu_execution=false. Fable audit snapshot 7ae653dbff8efc919f5f09c115683eba42e2ce5b.
+
+## Mission and boundary
+
+Become Fable's primary production NVIDIA graphics backend, using the official proprietary NVIDIA Linux x86-64 Vulkan ICD/compiler on Intel XNU, not NVK or NAK. Native macOS integration, not a Linux VM or remote GPU. Preserve Fable's Metal API/OS integration, NVRM, GSP, display, surface and media components where applicable. Vulkan applications may enter a native ICD facade directly; Metal apps go through NVMTL. No claim of CUDA, native Metal driver binary compatibility, or proprietary feature parity. No promise of Windows performance until measured. During development retain NVK as a separately selected recovery/reference backend; final NVIDIA production package and dependency graph must not need NVK/NAK. No removal of unrelated AMD/Intel drivers implied.
+
+No proprietary binaries in Git or redistributable packages without permission. Obtain official payload locally, verify provenance, hash and exact supported RM/GSP version; review license and distribution conditions before production. Do not bypass licenses, kernel authorization, AMFI or system protections. Never fake success or advertise untested features.
+
+## Target interfaces
+
+1. Native ICD facade: Mach-O x86-64 library with versioned ABI, native Vulkan loader negotiation and proc-address dispatch, correct loader dispatchable handles, extension enumeration, pNext and allocator callback semantics; local ELF modules remain private. Experimental initialization supervised in separate disposable process. Choose production placement after measuring; a worker is not by itself a security sandbox. If worker transport is required, design typed handle tables, bounded message validation, batching and shared memory; never marshal raw host pointers. In-process production is contingent on proving TLS, direct Linux syscall handling, signals, callbacks, constructors, W^X and failure containment. Do not map vendor text executable before a reviewed execution gate.
+2. Linux runtime: exact GLIBC/provider versions, ELF relocations and dependency closure, TLS, loader metadata, syscalls (including inline instructions), resource/descriptor semantics. Unknown requests explicitly fail; don't equate resolving relocations with correct behavior. Inspect actual vendor paths; weak undefined symbols need reviewed ELF semantics. No blanket stubs.
+3. RM bridge: typed per-command policy, exact layout/size/role/ownership/lifetime. Stage 34 opens control and device clients and queries indices; NV_ESC_REGISTER_FD remains unsupported. Audit actual Linux semantics before adapter design; Fable selector 2 is an index and selector 3 binds a number, neither alone proves registration equivalence. Then RM root/client creation, device/subdevice, allocation/free, map/unmap, event wait, channels and submission. Audit pointer-bearing structures and nested payloads against matching headers; preserve authorization. No arbitrary kernel command forwarding.
+4. Shader path: share AIR decoding, semantic validation, resource reflection and specialization with Fable. Use current AIR-to-SPIR-V translator as initial correctness reference; preserve useful AIR-to-NIR work via portable semantic IR or validated SPIR-V emission. Never pass Mesa NIR/private structures to proprietary ICD. Vendor compiles SPIR-V, not our NAK. No claim that NIR->SPIR-V emission already exists or that compiler internals are accessible. Cache keys include shader, specialization, pipeline layout, device UUID, driver/build and backend. Validate against real shaders, not just tiny kernels.
+5. macOS integration: implement backend-neutral buffer/image lifetime, external memory import/export, IOSurface and explicit fences via documented/verified mechanisms. Linux fd/dma-buf and macOS Mach/IOSurface handles are not interchangeable. Start with explicit copies and offscreen output; require correct cross-process sharing, cache coherency and ownership before zero-copy. Build native WSI/presentation route with actual frame pacing and no fake VK_EXT_metal_surface support. Keep existing macOS video/audio stack unless separately ported.
+6. Backend selection: explicit dev selection, backend ID and capability report; separate NVK/proprietary objects, caches and handles. Never switch existing VkDevice resources across backends. Rollback only by restarting/reinitializing with alternate backend, not per-call fallback. Do not activate experimental backend in WindowServer or system-wide by default.
+
+## Fable audit and migration seams
+
+Reviewed snapshot:
+- plugin/nvmtl_vk.c:90-146,1196-1225 chooses native libvulkan_nouveau.dylib, resolves ICD and loader entry points. Create backend-neutral selector and facade; no symlink-only substitution.
+- plugin/nvmtl_vk.c:1208-1216 resolves private hooks: nvmtl_nvk_stage_import, nvmtl_nvk_surface_dirty, nvmtl_nvk_fence_v1, nvmtl_nvk_sample_depth_contract_v1, nvmtl_nvk_sample_depth_image_v1, nvmtl_nvk_sparse_bind_v1, nvmtl_nvk_tsg_reprioritise_v1, nvmtl_nvk_fence_dropped_v1, nvmtl_nvk_recover_stats_v1. Each requires supported standard API, verified RM/macOS equivalent, or explicit unsupported capability. No fake success. Surface import is gated on private hook + external fd + DRM modifier support (2940-2952).
+- plugin/nvmtl_vk.h includes nvmtl_nvk_layout.h and NVK-specific resource assumptions. Audit layout/tiling, memory pools, hazards and synchronization. Do not reuse private NVK image metadata for proprietary resources.
+- plugin/NVMTLDevice.m:872-921 NVK_ACCEL_ID selection; replace NVIDIA device selection with matching PCI identity/UUID. AMD/Intel unaffected.
+- plugin/NVMTLLibraryLoad.m:144-175 existing shader translator dynamic loading. Verify current Fable frontend contracts before changing AIR output. The audited remote snapshot may lag other ongoing branches.
+- package/stage_vulkan_loader.sh stages Khronos loader opt-in; native facade packaging, signing, version manifest and ICD JSON need separate gates.
+
+Reference: https://github.com/TheFormidable/nvidia-macos-driver/tree/7ae653dbff8efc919f5f09c115683eba42e2ce5b
+
+## Ordered acceptance gates (not estimates)
+
+| Gate | Required evidence |
+|---|---|
+| P0 | Stage 34 physical device lifecycle passes; version/card/descriptor role verified |
+| P1 | Correct register-fd semantics and RM object lifetime; matched Linux oracle or reviewed equivalent; allocate/free and map/unmap with bounds and cleanup |
+| P2 | Disposable execution supervisor; reviewed closure, TLS, constructors, inline syscall policy; actual ICD negotiation and vkCreateInstance; failure diagnostics |
+| P3 | Enumerate matching physical GPU, create device/queue, copy buffer and dispatch real compute with CPU oracle; zero fake results |
+| P4 | Offscreen triangle, texture/depth/blend, graphics pipelines and shader reflection; targeted Vulkan CTS plus real AIR shader corpus |
+| P5 | Fable backend facade, shader SPIR-V route, private hook migration and capability negotiation; Metal resource and synchronization parity tests |
+| P6 | IOSurface/presentation, multiple processes, desktop recovery, video/screen capture interoperability; long-run resource and fault checks |
+| P7 | Opt-in game testing with repeatable 1080p workloads, cold/warm pipeline caches, CPU/GPU frame times, 1% lows, VRAM, artifacts, hangs; same settings and hardware NVK/Windows baseline. No frame generation counted as native FPS |
+| P8 | Release decision: validated feature matrix, stable desktop/games, audited packaging/licensing, safe recovery and no NVK/NAK imports, link/runtime dependencies or shader compilation in NVIDIA production path. Test clean install without NVK/NAK. Only then retire NVK fallback from NVIDIA production. |
+
+P2/P1 may overlap in synthetic or supervised diagnostics; no unreviewed hardware execution. P3 is proof of GPU execution, not readiness for production. Add gates when real traces demand them. Gaming first, compute/AI beyond graphics afterward. Benchmark targets are goals, not guaranteed gains.
+
+## Immediate next work
+
+Validate existing stage 34 (no changes to its gate here), investigate register-fd in pinned Linux driver and Fable RM dispatch, specify a typed translation with ownership/lifetime tests before changing behavior. Keep xnu-nvg separate while gates mature. No Fable code or installed driver changed by this architecture update.

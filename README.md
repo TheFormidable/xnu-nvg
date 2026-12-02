@@ -1,6 +1,12 @@
 # xnu-nvg
 
-Experimental NVIDIA proprietary Vulkan backend research for Intel macOS.
+**Mission: become the primary proprietary NVIDIA graphics backend for TheFormidable's Fable fork of NullMoth on Intel macOS, ultimately replacing NVK and NAK in its NVIDIA production path.**
+
+Current implementation is experimental: physical NVRM control, RM version and card enumeration validated on macOS; stage 34 device-client lifecycle awaits physical validation. No vendor ICD execution, shader dispatch or working Vulkan implementation yet. NVK remains the existing production/reference and recovery path until acceptance gates are met. No proprietary NVIDIA binaries are shipped.
+
+See [production architecture and migration gates](docs/FABLE-PRODUCTION.md) for the governing scope, Fable integration audit and release criteria. The milestone history below describes earlier research, not current production readiness.
+
+## Original milestone (historical)
 
 **Milestone 0.1: static ELF inventory and read-only NVRM discovery.** This is not a working Vulkan ICD. No NVIDIA binaries are included, no kext is installed, and the existing NVK/AIR→NIR path is unchanged. Target: RTX 5050 / Blackwell on Intel macOS with TheFormidable NVRM installed.
 
@@ -26,7 +32,7 @@ python3 -m unittest discover -s tests -v
 
 The report records hashes, architecture, dependencies, imports, exports, GLIBC versions, relocation types, TLS, constructors and device-facing imports. STATIC_ONLY is never a claim of runtime compatibility. No dynamic linking, exact symbol-version binding, runtime dlopen closure or direct syscall inspection is performed. Exit code indicates whether inventory ran, not whether the ICD works.
 
-## Gates
+## Original research gates (superseded by production architecture)
 
 1. Audit the actual ICD binaries and RM/GSP pairing.
 2. Build a strict standalone ELF loader with synthetic fixtures, reject unsupported inputs before constructors, then resolve ICD entry points in a disposable process.
@@ -45,4 +51,4 @@ python3 prepare_driver.py --download
 python3 nvprovk.py --driver-dir vendor-local/620.70.06 --output icd-report.json
 ```
 
-The archive hash is pinned to the existing fable firmware-fetch pin. The extractor is experimental and has not yet been tested with the actual NVIDIA archive. Nothing is installed or loaded.
+The archive hash is pinned to the existing fable firmware-fetch pin. The extractor is experimental; validate the exact archive and local inventory before use. Nothing is installed or loaded.
