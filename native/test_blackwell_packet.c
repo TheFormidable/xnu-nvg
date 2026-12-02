@@ -28,6 +28,22 @@ int main(void){
     assert(nvg_submit_put(NVG_WRAP_COUNT,768)==256&&nvg_submit_put(NVG_WRAP_COUNT,1024)==0);
     assert(NVG_CMD_OFFSET+NVG_WRAP_COUNT*NVG_CMD_STRIDE<=NVG_SEM_OFFSET);
     assert(NVG_SEM_OFFSET+NVG_WRAP_COUNT*NVG_SEM_STRIDE<=NVG_ARENA_BYTES);
+    struct nvg_copy_packet cp;
+    for(unsigned i=0;i<2;i++){
+        assert(!nvg_build_copy(UINT64_C(0x200000000),NVG_ARENA_BYTES,i,0x123cab5,&cp));
+        assert(cp.words[0]==0x20018000&&cp.words[1]==0x123cab5);
+        assert(cp.words[2]==0x20068100&&cp.words[3]==2&&cp.words[4]==0x54000+nvg_copy_offset(i));
+        assert(cp.words[5]==2&&cp.words[6]==0x59000+nvg_copy_offset(i));
+        assert(cp.words[7]==nvg_copy_length(i)&&cp.words[8]==cp.words[7]);
+        assert(cp.words[9]==0x20028106&&cp.words[10]==cp.words[7]&&cp.words[11]==1);
+        assert(cp.words[12]==0x20038090&&cp.words[13]==2&&cp.words[14]==0x50000+i*16&&cp.words[15]==NVG_SEM_PAYLOAD+i);
+        assert(cp.words[16]==0x200180c0&&cp.words[17]==0x38e);
+        assert(cp.entry[0]==0x40000+i*128&&cp.entry[1]==0x4802);
+    }
+    assert(nvg_build_copy(0,NVG_ARENA_BYTES,2,1,&cp)==22&&!nvg_copy_packet_byte(&cp,72));
+    assert(nvg_build_copy(0,NVG_ARENA_BYTES,0,0,&cp)==22);
+    assert(NVG_COPY_SRC+NVG_COPY_BYTES<NVG_COPY_DST&&NVG_COPY_DST+NVG_COPY_BYTES<NVG_ARENA_BYTES);
+    puts("BLACKWELL_COPY_PACKET_FIXTURE PASS: two bounded virtual copies and CE completion");
     puts("BLACKWELL_WRAP_PACKET_FIXTURE PASS: 1024 disjoint commands, modulo producer and bounds");
     puts("BLACKWELL_SERIES_PACKET_FIXTURE PASS: 1024 distinct commands, destinations and values");
     puts("BLACKWELL_NATIVE_PACKET_FIXTURE PASS: exact words, little endian, bounds and zero semaphore");

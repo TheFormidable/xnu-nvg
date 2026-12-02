@@ -142,3 +142,17 @@ int nvg_worker_wait4(int pid,int *status,int options,struct nvg_rusage *out){
 }
 int nvg_worker_waitpid(int pid,int *status,int options){return nvg_worker_wait4(pid,status,options,NULL);}
 int nvg_worker_wait(int *status){return nvg_worker_wait4(-1,status,0,NULL);}
+
+/* Isolated worker only; no arbitrary PID or host embedding changes. */
+unsigned nvg_worker_alarm(unsigned seconds){int saved=errno;unsigned old=alarm(seconds);errno=saved;return old;}
+int nvg_worker_raise(int sig){
+    int native=0;
+    for(int i=1;i<NSIG;i++)if(linux_signal(i)==sig&&sig>0){native=i;break;}
+    if(!native)return limit_fail(22);
+    int saved=errno,rc=raise(native),e=errno;errno=saved;
+    return rc?limit_fail(limit_errno(e?e:rc)):0;
+}
+int nvg_worker_setsid(void){
+    int saved=errno;pid_t r=setsid();int e=errno;errno=saved;
+    return r<0?limit_fail(limit_errno(e)):(int)r;
+}

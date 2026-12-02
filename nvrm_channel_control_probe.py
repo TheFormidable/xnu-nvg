@@ -64,14 +64,15 @@ class SubmitResult(C.Structure):
 assert C.sizeof(SubmitResult)==72
 
 def main():
-    if sys.argv[1:] not in ([],['--execute-one'],['--execute-series'],['--execute-stress'],['--execute-wrap'],['--probe-engines']):return 2
+    if sys.argv[1:] not in ([],['--execute-one'],['--execute-series'],['--execute-stress'],['--execute-wrap'],['--probe-engines'],['--execute-copy']):return 2
+    execute_copy=sys.argv[1:]==['--execute-copy']
     execute_wrap=sys.argv[1:]==['--execute-wrap']
     execute_stress=sys.argv[1:]==['--execute-stress']
     execute_series=sys.argv[1:]==['--execute-series']
     probe_engines=sys.argv[1:]==['--probe-engines']
     execute_one=bool(sys.argv[1:]) and not probe_engines
-    expected=1024 if execute_wrap else 256 if execute_stress else 16 if execute_series else 1
-    expected_waves=4 if execute_wrap else 9 if execute_stress else 5 if execute_series else 1
+    expected=2 if execute_copy else 1024 if execute_wrap else 256 if execute_stress else 16 if execute_series else 1
+    expected_waves=2 if execute_copy else 4 if execute_wrap else 9 if execute_stress else 5 if execute_series else 1
     if sys.platform!='darwin' or os.geteuid()==0:return 2
     a=ABI(Path(__file__).resolve().parent/'build/libnvg_abi.dylib',guest_fd=True)
     lib=a.lib;host=C.CDLL(None)
@@ -92,7 +93,7 @@ def main():
     zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False;notifier_read_ok=False;userd_checks=0
     execution=SubmitResult();submit_rc=None
     engine_handles=[];engine_results=[]
-    submit=lib.nvg_guest_submit_wrap if execute_wrap else lib.nvg_guest_submit_stress if execute_stress else lib.nvg_guest_submit_series if execute_series else lib.nvg_guest_submit_probe;submit.argtypes=[C.c_int,C.POINTER(SubmitResult)];submit.restype=C.c_int
+    submit=lib.nvg_guest_submit_copy if execute_copy else lib.nvg_guest_submit_wrap if execute_wrap else lib.nvg_guest_submit_stress if execute_stress else lib.nvg_guest_submit_series if execute_series else lib.nvg_guest_submit_probe;submit.argtypes=[C.c_int,C.POINTER(SubmitResult)];submit.restype=C.c_int
     stage_packet=lib.nvg_guest_packet_probe;stage_packet.argtypes=[C.c_int,C.POINTER(MapResult)];stage_packet.restype=C.c_int
     map_usermode=lib.nvg_guest_usermode_probe;map_usermode.argtypes=[C.c_int,C.POINTER(MapResult)];map_usermode.restype=C.c_int
     read_userd=lib.nvg_guest_userd_read;read_userd.argtypes=[C.c_int,C.POINTER(C.c_uint32)];read_userd.restype=C.c_int
@@ -273,8 +274,8 @@ def main():
                 if ok:scheduled=bool(enabled)
                 print('NVRM_CHANNEL_SCHEDULE_%s %s transport=%d errno=%d rm_status=0x%x gpu_execution=false'%('ENABLE' if enabled else 'DISABLE','PASS' if ok else 'REFUSED',rc,errno() if rc else 0,request.status),flush=True)
                 require(ok,'channel scheduling control refused')
-                if enabled and probe_engines:
-                    for cls,label in ((0xcab5,'COPY'),(0x902d,'2D'),(0xce97,'3D'),(0xcec0,'COMPUTE')):
+                if enabled and (probe_engines or execute_copy):
+                    for cls,label in (((0xcab5,'COPY'),) if execute_copy else ((0xcab5,'COPY'),(0x902d,'2D'),(0xce97,'3D'),(0xcec0,'COMPUTE'))):
                         if cls not in class_ids:
                             engine_results.append(False)
                             print('NVRM_ENGINE_OBJECT_%s REFUSED class=0x%x not_advertised=true'%(label,cls),flush=True)
@@ -283,12 +284,13 @@ def main():
                         engine_results.append(obj is not None)
                         if obj is not None:engine_handles.append(obj)
                         print('NVRM_ENGINE_OBJECT_%s %s class=0x%x handle=0x%x gpu_execution=false'%(label,'PASS' if obj is not None else 'REFUSED',cls,obj or 0),flush=True)
-                if enabled and execute_one:
+                if enabled and execute_one and (not execute_copy or engine_handles):
                     print('NVRM_SUBMIT START packets=%d waves=%d no_retry=true'%(expected,expected_waves),flush=True)
                     submit_rc=submit(fd,C.byref(execution))
                     print('NVRM_FIRST_SUBMIT_RESULT transport=%d errno=%d phase=%d published=%d doorbell=%d completed=%d semaphore=0x%x put=%d token_match=%d timed_out=%d'%(submit_rc,errno() if submit_rc else 0,execution.phase,execution.published,execution.doorbell,execution.completed,execution.value,execution.put,execution.token_match,execution.timed_out),flush=True)
             if execute_one:
                 print('NVRM_SERIES_RESULT packets=%d/%d waves=%d doorbells=%d elapsed_us=%.3f min_wave_us=%.3f max_wave_us=%.3f failure=%d'%(execution.completed,expected,execution.waves,execution.doorbell,execution.elapsed_ns/1000,execution.min_wave_ns/1000,execution.max_wave_ns/1000,execution.failure),flush=True)
+            if execute_copy:print('NVRM_COPY_RESULT completed=%d/2 verified_bytes=%d failure=%d rm_status_or_class=0x%x'%(execution.completed,execution.reserved if not execution.failure else 0,execution.failure,execution.reserved if execution.failure in (11,12) else 0),flush=True)
             if execute_wrap:print('NVRM_WRAP_RESULT completed=%d wraps=%d final_put=%d ring_entries=512'%(execution.completed,execution.completed//512,execution.put),flush=True)
             schedule_cycles+=1
             if not execute_one:check_userd('AFTER')
@@ -401,8 +403,8 @@ def main():
         if not error and (len(engine_results)!=4 or not all(engine_results)):error='one or more engine objects refused; see RM status'
         print('NVRM_ENGINE_OBJECT_PROBE %s accepted=%d/4 cleanup=%s gpu_execution=false'%('REFUSED' if error else 'PASS',sum(engine_results),str(created==freed and s.opened==s.closed).lower()),flush=True)
     if execute_one:
-        if not error and (submit_rc!=0 or execution.failure or execution.timed_out or execution.completed!=expected or execution.value!=0x13579bdf+expected-1):error='GPU release sequence not confirmed; no retry'
-        print(('NVRM_GPU_WRAP_PROBE' if execute_wrap else 'NVRM_GPU_STRESS_PROBE' if execute_stress else 'NVRM_GPU_SERIES_PROBE' if execute_series else 'NVRM_GPU_RELEASE_PROBE')+' %s gpu_execution=%s cleanup=%s'%('REFUSED' if error else 'PASS',str(bool(execution.completed)).lower(),str(created==freed and s.opened==s.closed).lower()),flush=True)
+        if not error and (submit_rc!=0 or execution.failure or execution.timed_out or execution.completed!=expected or execution.value!=0x13579bdf+expected-1 or (execute_copy and execution.reserved!=16384)):error='GPU release sequence not confirmed; no retry'
+        print(('NVRM_GPU_COPY_PROBE' if execute_copy else 'NVRM_GPU_WRAP_PROBE' if execute_wrap else 'NVRM_GPU_STRESS_PROBE' if execute_stress else 'NVRM_GPU_SERIES_PROBE' if execute_series else 'NVRM_GPU_RELEASE_PROBE')+' %s gpu_execution=%s cleanup=%s'%('REFUSED' if error else 'PASS',str(bool(execution.completed)).lower(),str(created==freed and s.opened==s.closed).lower()),flush=True)
     if error:print(error,file=sys.stderr)
     return 2 if error else 0
 if __name__=='__main__':raise SystemExit(main())

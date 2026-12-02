@@ -890,8 +890,8 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
         struct object *o=&objects[handles[i].object];
         if(o->device)rc=25;
         else if(!submit_one)rc=95;
-        else if(o->root_uncertain||o->submit_attempted||has_engine_objects(o))rc=16;
-        else if(!o->channel_obj||o->channel_entries!=nvg_submit_ring(count)||!o->channel_scheduled||!o->channel_bound||
+        else if(o->root_uncertain||o->submit_attempted||(count!=NVG_COPY_COUNT&&has_engine_objects(o)))rc=16;
+        else if((count==NVG_COPY_COUNT&&(!o->engine_objs[0]||o->engine_objs[1]||o->engine_objs[2]||o->engine_objs[3]))||!o->channel_obj||o->channel_entries!=nvg_submit_ring(count)||!o->channel_scheduled||!o->channel_bound||
                 !o->channel_token_index||!o->channel_token_seen||!o->token_word||
                 !o->packet_verified||!o->usermode_verified||!o->sys_zero||!o->local_zero||
                 !o->notifier_dma||!o->notifier_obj||!o->usermode_obj||
@@ -900,13 +900,27 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
         else{
             struct nvg_submit_result result={0};
             o->submit_attempted=1;
-            rc=submit_one(context,o->cookie,o->root,o->subdevice_obj,o->sys_obj,o->local_obj,
-                o->notifier_obj,o->usermode_obj,o->sys_size,o->local_size,o->virt_base,o->token_word,count,&result);
+            uint32_t class_engine=0;
+            if(count==NVG_COPY_COUNT){
+                struct nvg_class_engine ce={.object=o->engine_objs[0]};
+                struct nvg_rm_control q={.client=o->root,.object=o->channel_obj,.cmd=NVG_CHANNEL_CLASS_ENGINE,
+                    .params=(uintptr_t)&ce,.size=sizeof(ce),.status=UINT32_MAX};
+                rc=gpu_info(context,o->cookie,&q);
+                if(!rc&&(q.client!=o->root||q.object!=o->channel_obj||q.cmd!=NVG_CHANNEL_CLASS_ENGINE||
+                    q.params!=(uintptr_t)&ce||q.size!=sizeof(ce)||q.flags||q.status==UINT32_MAX||
+                    ce.object!=o->engine_objs[0]))rc=5;
+                if(!rc&&q.status){result.expected=count;result.phase=8;result.failure=11;result.reserved=q.status;}
+                else if(!rc&&(!ce.class_engine||ce.class_id!=NVG_RM_COPY)){result.expected=count;result.phase=8;result.failure=12;result.reserved=ce.class_id;}
+                else if(!rc)class_engine=ce.class_engine;
+            }
+            if(!rc&&!result.failure)rc=submit_one(context,o->cookie,o->root,o->subdevice_obj,o->sys_obj,o->local_obj,
+                o->notifier_obj,o->usermode_obj,o->sys_size,o->local_size,o->virt_base,o->token_word,count,class_engine,&result);
             if(!rc&&(result.phase!=8||result.expected!=count||result.published>count||
                 result.completed>result.published||result.doorbell>nvg_submit_waves(count)||
                 (!result.failure&&!result.timed_out&&(result.completed!=count||result.put!=nvg_submit_put(count,count)||
                  result.published!=count||!result.token_match||result.value!=nvg_release_value(count-1)||
-                 result.waves!=nvg_submit_waves(count)||result.doorbell!=result.waves))))rc=5;
+                 result.waves!=nvg_submit_waves(count)||result.doorbell!=result.waves||
+                 (count==NVG_COPY_COUNT&&result.reserved!=NVG_COPY_BYTES)))))rc=5;
             if(rc)o->root_uncertain=1;
             *out=result;
         }

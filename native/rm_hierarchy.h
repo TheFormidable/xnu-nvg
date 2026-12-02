@@ -104,6 +104,9 @@ _Static_assert(sizeof(struct nvg_channel_params)==376 &&
 struct nvg_channel_schedule {uint8_t enable,skip_submit,skip_enable;};
 _Static_assert(sizeof(struct nvg_channel_schedule)==3,"schedule ABI");
 #define NVG_CHANNEL_BIND 0xa06f0104u
+#define NVG_CHANNEL_CLASS_ENGINE 0x906f0101u
+struct nvg_class_engine {uint32_t object,class_engine,class_id,engine_id;};
+_Static_assert(sizeof(struct nvg_class_engine)==16,"NV906F class engine ABI");
 #define NVG_CHANNEL_TOKEN 0xc36f0108u
 #define NVG_CHANNEL_TOKEN_INDEX 0xc36f010au
 #define NVG_CHANNEL_DEFAULT_TOKEN_INDEX 1u
