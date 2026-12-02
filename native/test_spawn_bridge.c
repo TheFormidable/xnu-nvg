@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/wait.h>
+#include <sys/stat.h>
 #include <fcntl.h>
 #include <errno.h>
 int nvg_worker_posix_spawn_file_actions_init(void*);
@@ -19,7 +20,69 @@ int nvg_worker_posix_spawn_file_actions_adddup2(void*,int,int);
 int nvg_worker_posix_spawn_file_actions_addopen(void*,int,const char*,int,unsigned);
 int nvg_worker_posix_spawn(int*,const char*,const void*,const void*,char*const[],char*const[]);
 int *nvg_errno_location(void);
-int main(void){
+int nvg_worker_execve(const char*,char*const[],char*const[]);
+int nvg_worker_execv(const char*,char*const[]);
+#ifdef __APPLE__
+static void exec_fixture(const char *self,int use_env){
+    int pipefd[2];assert(!pipe(pipefd));
+    pid_t child=fork();assert(child>=0);
+    if(!child){
+        close(pipefd[0]);
+        assert(!nvg_guest_install_stdio_fd(1,pipefd[1]));
+        close(pipefd[1]);
+        int fd=open("/dev/null",O_RDONLY);
+        assert(fd>=0);
+        assert(dup2(fd,60)==60);
+        if(fd!=60)close(fd);
+        char tmp[]="/tmp/nvg-exec-XXXXXX";
+        int source=mkstemp(tmp);assert(source>=0&&!unlink(tmp));
+        assert(write(source,"xyz",3)==3&&lseek(source,0,SEEK_SET)==0);
+        int guest=nvg_guest_import(source,0);assert(guest>=3);
+        close(source);
+        int keep=nvg_guest_dup(guest,50,0);
+        int drop=nvg_guest_dup(guest,51,1);
+        assert(keep==50&&drop==51&&!nvg_guest_close(guest));
+        char pid[32];snprintf(pid,sizeof(pid),"%d",(int)getpid());
+        char *args[]={(char*)self,"--exec-target",pid,NULL};
+        char *env[]={"NVG_EXEC_TEST=explicit",NULL};
+        int *e=nvg_errno_location();
+        errno=EBUSY;
+        assert(nvg_worker_execve("/nonexistent-nvg-exec-742",args,env)==-1&&*e==2&&errno==EBUSY);
+        assert(nvg_guest_lseek(keep,0,1)==0);
+        /* A real kernel exec-format failure must preserve the worker fds. */
+        char invalid[]="/tmp/nvg-exec-invalid-XXXXXX";
+        int bad=mkstemp(invalid);assert(bad>=0);
+        assert(write(bad,"invalid executable",18)==18);
+        assert(!fchmod(bad,0700)&&!close(bad));
+        assert(nvg_worker_execve(invalid,args,env)==-1&&*e!=0);
+        assert(!unlink(invalid)&&nvg_guest_lseek(keep,0,1)==0&&fcntl(60,F_GETFD)>=0);
+        if(use_env){assert(!setenv("NVG_EXEC_TEST","inherited",1));nvg_worker_execv(self,args);}
+        else nvg_worker_execve(self,args,env);
+        _exit(88);
+    }
+    close(pipefd[1]);int status;
+    assert(waitpid(child,&status,0)==child&&WIFEXITED(status)&&WEXITSTATUS(status)==0);
+    char buf[64]={0};ssize_t n=read(pipefd[0],buf,sizeof(buf)-1);
+    assert(n>0&&!strcmp(buf,use_env?"inherited\n":"explicit\n"));
+    assert(!close(pipefd[0]));
+}
+#endif
+int main(int argc,char **argv){
+#ifdef __APPLE__
+    if(argc==3&&!strcmp(argv[1],"--exec-target")){
+        assert(getpid()==(pid_t)strtol(argv[2],NULL,10));
+        char data[4]={0};assert(read(50,data,3)==3&&!strcmp(data,"xyz"));
+        assert(fcntl(51,F_GETFD)==-1&&errno==EBADF);
+        assert(fcntl(60,F_GETFD)==-1&&errno==EBADF);
+        const char *env=getenv("NVG_EXEC_TEST");assert(env);
+        puts(env);return 0;
+    }
+    char *self=realpath(argv[0],NULL);assert(self);
+    exec_fixture(self,0);exec_fixture(self,1);free(self);
+    puts("WORKER_EXEC_NATIVE_FIXTURE PASS: same PID, argv, environment, guest fd inheritance and failure preservation");
+#else
+    (void)argc;(void)argv;
+#endif
     struct {uint64_t before;_Alignas(8) unsigned char bytes[80];uint64_t after;} actions={.before=11,.after=22};
     void *a=actions.bytes;
     assert(!nvg_worker_posix_spawn_file_actions_init(a));

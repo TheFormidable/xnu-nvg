@@ -292,7 +292,7 @@ class ABI_Test(unittest.TestCase):
                 self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
                 self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
         a=ABI(p,guest_fd=True,isolated_worker=True)
-        for n in ('exit','_exit','abort'):
+        for n in ('exit','_exit','abort','execv','execve'):
             self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
             self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
 

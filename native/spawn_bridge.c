@@ -16,6 +16,10 @@
 #include <sys/stat.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __APPLE__
+#include <crt_externs.h>
+#endif
+int *nvg_errno_location(void);
 #define ACTION_SETS 32
 #define ACTIONS 64
 #define PATH_LIMIT 4096
@@ -98,7 +102,7 @@ static int check_open(const struct action *a){
     if(rc)return errno==ENOENT&&(a->flags&O_CREAT)?0:native_error(errno);
     return S_ISREG(st.st_mode)?0:S_ISLNK(st.st_mode)?40:95;
 }
-static int spawn_native(pid_t *pid,const char *path,const struct action_set *s,char *const argv[],char *const envp[]){
+static int spawn_native(pid_t *pid,const char *path,const struct action_set *s,char *const argv[],char *const envp[],int replace){
     struct nvg_spawn_fd fds[NVG_SPAWN_FD_LIMIT];
     unsigned char state[NVG_SPAWN_FD_LIMIT]={0}; /* 1=inherited, 2=guest CLOEXEC */
     int highest=2;
@@ -119,7 +123,7 @@ static int spawn_native(pid_t *pid,const char *path,const struct action_set *s,c
     e=posix_spawnattr_init(&attr);
     if(e){rc=native_error(e);goto done;}
     attr_ready=1;
-    e=posix_spawnattr_setflags(&attr,POSIX_SPAWN_CLOEXEC_DEFAULT);
+    e=posix_spawnattr_setflags(&attr,(short)(POSIX_SPAWN_CLOEXEC_DEFAULT|(replace?POSIX_SPAWN_SETEXEC:0)));
     if(e){rc=native_error(e);goto done;}
     for(int i=0;i<NVG_SPAWN_FD_LIMIT;i++)if(fds[i].native>=0){
         e=posix_spawn_file_actions_adddup2(&native,fds[i].native,i);
@@ -142,6 +146,8 @@ static int spawn_native(pid_t *pid,const char *path,const struct action_set *s,c
         if(e){rc=native_error(e);goto done;}
     }
     e=posix_spawn(pid,path,&native,&attr,argv,envp);
+    /* SETEXEC success never returns. Do not silently fall back to a child. */
+    if(replace&&!e)_Exit(87);
     rc=native_error(e);
 done:
     if(attr_ready)(void)posix_spawnattr_destroy(&attr);
@@ -159,10 +165,44 @@ int nvg_worker_posix_spawn(int *pid,const char *path,const void *actions,const v
     int rc=actions&&!s?22:0,saved=errno;
 #ifdef __APPLE__
     pid_t child=0;
-    if(!rc)rc=spawn_native(&child,path,s,argv,envp);
+    if(!rc)rc=spawn_native(&child,path,s,argv,envp,0);
     if(!rc)*pid=(int)child;
 #else
     if(!rc)rc=native_error(ENOTSUP); /* no reviewed close-all policy on Linux test host */
 #endif
     errno=saved;pthread_mutex_unlock(&action_lock);return rc;
+}
+
+/* Worker-only native executable replacement. Snapshot guest fds before
+ * SETEXEC, not raw host integers. No ELF executable loader in this path.
+ * As with spawn, callers must serialize guest descriptor/environment changes
+ * around replacement. Native error mapping on a returned failure. */
+int nvg_worker_execve(const char *path,char *const argv[],char *const envp[]){
+    int rc=0,saved=errno;
+    if(!path||!argv||!argv[0]||!envp)rc=14;
+    else if(!*path)rc=2;
+    else{
+#ifdef __APPLE__
+        struct stat st;
+        if(stat(path,&st)<0)rc=native_error(errno);
+        else if(!S_ISREG(st.st_mode))rc=13;
+        else if(access(path,X_OK)<0)rc=native_error(errno);
+        else{
+            pthread_mutex_lock(&action_lock);
+            rc=spawn_native(NULL,path,NULL,argv,envp,1);
+            pthread_mutex_unlock(&action_lock);
+        }
+#else
+        rc=95; /* no reviewed Linux replacement descriptor policy */
+#endif
+    }
+    errno=saved;*nvg_errno_location()=rc;return -1;
+}
+int nvg_worker_execv(const char *path,char *const argv[]){
+#ifdef __APPLE__
+    return nvg_worker_execve(path,argv,*_NSGetEnviron());
+#else
+    extern char **environ;
+    return nvg_worker_execve(path,argv,environ);
+#endif
 }
