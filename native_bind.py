@@ -46,7 +46,7 @@ def group(name,binding):
     if name.startswith("posix_spawn") or name=="waitpid":return "process_abi"
     if name in DIRECT:return "direct_symbol_unavailable"
     return "libc_review"
-def native_bind(root,inventory,host=None):
+def native_bind(root,inventory,host=None,tls_runtime=None):
     require(platform.machine().lower() in ("x86_64","amd64"),"requires x86-64 process")
     require(inventory['elf']['stage']=='STATIC_ONLY',"invalid inventory")
     host=host or ctypes.CDLL(None)
@@ -72,7 +72,7 @@ def native_bind(root,inventory,host=None):
                 dst=int(item['target'],16);sym,add=metadata[dst]
                 name,bind,typ,vis,ndx,val,size,idx=sym
                 provider,version=version_map.get(idx,(None,None))
-                item.update(provider=provider,version=version)
+                item.update(provider=provider,version=version,symbol_type=typ)
                 address=None
                 if item['type'] in (1,6,7) and not ndx and bind==1 and typ in (0,2) and name in DIRECT and (provider,version)==("libc.so.6","GLIBC_2.2.5"):
                     fn=getattr(host,name,None)
@@ -98,9 +98,34 @@ def native_bind(root,inventory,host=None):
                              host_bound=bound,pending=remaining,constructors=plan['constructors'],protection="RW_NO_EXEC",
                              tls=plan['tls'],tls_relocations=plan['tls_relocations'],
                              dynamic_library_name_hints=plan['dynamic_library_name_hints']))
+        tls_report=None
+        if tls_runtime is not None:
+            from tls_support import TLSRuntime
+            runtime=TLSRuntime(tls_runtime)
+            for m,row in zip(images,rows):
+                if not m.tls: continue
+                t=m.tls; start=t['vaddr'];end=start+t['filesz']
+                require(not any(int(p['target'],16)<end and int(p['target'],16)+8>start for p in row['pending']),
+                        "unresolved TLS template relocation: "+m.path.name)
+                runtime.register(m)
+            runtime.freeze()
+            checks=[runtime.verify(m) for m in images if m.tls]
+            for m,buf,row in zip(images,mappings,rows):
+                remaining=[]
+                for p in row['pending']:
+                    if (p['symbol']=='__tls_get_addr' and p['type'] in (6,7)
+                        and not p['defined'] and p['binding']==1 and p['symbol_type'] in (0,2)
+                        and (p['provider'],p['version'])==('ld-linux-x86-64.so.2','GLIBC_2.3')):
+                        dst=int(p['target'],16)
+                        struct.pack_into('<Q',buf,dst,runtime.address)
+                        require(struct.unpack_from('<Q',buf,dst)[0]==runtime.address,"TLS binding readback")
+                        row['host_bound'].append(dict(symbol=p['symbol'],provider=p['provider'],version=p['version'],target=p['target'],backend='nvg_tls_get_addr'))
+                    else:remaining.append(p)
+                row['pending']=remaining
+            tls_report=dict(templates=checks,host_pointer_bindings_only=True,vendor_calls=0)
         pending=[p for row in rows for p in row['pending']]
         return dict(stage="NATIVE_RW_BINDINGS_ONLY",driver_execution=False,gpu_execution=False,constructors_executed=False,
-                    images=rows,total_internal=sum(r['internal_relocations'] for r in rows),
+                    images=rows,tls_runtime=tls_report,total_internal=sum(r['internal_relocations'] for r in rows),
                     total_host_bound=sum(len(r['host_bound']) for r in rows),total_pending=len(pending),
                     pending_categories=dict(Counter(x['category'] for x in pending)),
                     note="Actual process mappings and host pointers, readback verified. Mappings released before report; no vendor code executable. Host bindings are not yet runtime-tested in vendor code.")
@@ -108,8 +133,8 @@ def native_bind(root,inventory,host=None):
         for b in mappings:b.close()
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--driver-dir',type=Path,required=True);p.add_argument('--inventory',type=Path,required=True);p.add_argument('--extra-inventory',type=Path,action='append',default=[]);p.add_argument('--output',type=Path,default=Path('native-bind.json'));a=p.parse_args()
-    try: result=native_bind(a.driver_dir.resolve(strict=True),combine_inventories(json.loads(a.inventory.read_text()),[json.loads(x.read_text()) for x in a.extra_inventory]))
+    p.add_argument('--driver-dir',type=Path,required=True);p.add_argument('--inventory',type=Path,required=True);p.add_argument('--tls-runtime',type=Path);p.add_argument('--extra-inventory',type=Path,action='append',default=[]);p.add_argument('--output',type=Path,default=Path('native-bind.json'));a=p.parse_args()
+    try: result=native_bind(a.driver_dir.resolve(strict=True),combine_inventories(json.loads(a.inventory.read_text()),[json.loads(x.read_text()) for x in a.extra_inventory]),tls_runtime=a.tls_runtime)
     except (ValueError,OSError,KeyError,TypeError,struct.error) as e:result=dict(stage="REFUSED",error=str(e),driver_execution=False,gpu_execution=False)
     a.output.write_text(json.dumps(result,indent=2)+'\n')
     if result['stage']=="REFUSED":print("REFUSED:",result['error']);return 2
