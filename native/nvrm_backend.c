@@ -10,6 +10,7 @@
 #include <mach/mach.h>
 #include <unistd.h>
 #include <stdatomic.h>
+#include <time.h>
 static pthread_mutex_t lifecycle=PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t diagnostic=PTHREAD_MUTEX_INITIALIZER;
 static struct nvg_nvrm_stats stats;
@@ -168,8 +169,9 @@ static void map_error(kern_return_t kr){
     pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;pthread_mutex_unlock(&diagnostic);
 }
 static uint8_t pattern(uint64_t i){return (uint8_t)((i*131u)^(i>>8)^0xa5u);}
+typedef int (*mapped_action)(volatile uint8_t*,void*);
 static int memory_pass(uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memory,
-                       int local,uint64_t bytes,int write,int zero,struct nvg_map_result *out,struct nvg_notification *sample,uint32_t *gp_put,int map_only,const struct nvg_release_packet *packet,int packet_mode){
+                       int local,uint64_t bytes,int write,int zero,struct nvg_map_result *out,struct nvg_notification *sample,uint32_t *gp_put,int map_only,const struct nvg_release_packet *packet,int packet_mode,mapped_action action,void *action_ctx){
     uintptr_t map_cookie=0;uint32_t index=0;uint64_t caps=0;
     const uint32_t token=0x80000001u;
     uint64_t token_arg=token;
@@ -198,6 +200,7 @@ static int memory_pass(uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memo
     io_mapped=1;
     if(!addr||len!=bytes||addr>UINTPTR_MAX-bytes){rc=5;goto done;}
     out->phase=4;
+    if(action){rc=action((volatile uint8_t*)(uintptr_t)addr,action_ctx);goto done;}
     if(map_only){if(write||sample||gp_put||!local||bytes!=NVG_USERMODE_BYTES)rc=22;goto done;}
     volatile uint8_t *p=(volatile uint8_t*)(uintptr_t)addr;
     if(packet){
@@ -271,35 +274,35 @@ static int memory_roundtrip(void *ctx,uintptr_t cookie,uint32_t root,uint32_t su
                             int local,uint64_t bytes,struct nvg_map_result *out){
     (void)ctx;
     out->bytes=bytes;
-    int rc=memory_pass(cookie,root,sub,memory,local,bytes,1,0,out,NULL,NULL,0,NULL,0);
-    if(!rc)rc=memory_pass(cookie,root,sub,memory,local,bytes,0,0,out,NULL,NULL,0,NULL,0);
+    int rc=memory_pass(cookie,root,sub,memory,local,bytes,1,0,out,NULL,NULL,0,NULL,0,NULL,NULL);
+    if(!rc)rc=memory_pass(cookie,root,sub,memory,local,bytes,0,0,out,NULL,NULL,0,NULL,0,NULL,NULL);
     return rc;
 }
 static int zero_roundtrip(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memory,
                             int local,uint64_t bytes,struct nvg_map_result *out){
     (void)ctx;
     out->bytes=bytes;
-    int rc=memory_pass(cookie,root,sub,memory,local,bytes,1,1,out,NULL,NULL,0,NULL,0);
-    if(!rc)rc=memory_pass(cookie,root,sub,memory,local,bytes,0,1,out,NULL,NULL,0,NULL,0);
+    int rc=memory_pass(cookie,root,sub,memory,local,bytes,1,1,out,NULL,NULL,0,NULL,0,NULL,NULL);
+    if(!rc)rc=memory_pass(cookie,root,sub,memory,local,bytes,0,1,out,NULL,NULL,0,NULL,0,NULL,NULL);
     return rc;
 }
 static int read_notifier(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memory,
                          uint64_t bytes,struct nvg_notification *sample){
     (void)ctx;
     struct nvg_map_result out={0};
-    return memory_pass(cookie,root,sub,memory,0,bytes,0,0,&out,sample,NULL,0,NULL,0);
+    return memory_pass(cookie,root,sub,memory,0,bytes,0,0,&out,sample,NULL,0,NULL,0,NULL,NULL);
 }
 static int read_userd(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memory,
                       uint64_t bytes,uint32_t *gp_put){
     (void)ctx;
     struct nvg_map_result out={0};
-    return memory_pass(cookie,root,sub,memory,1,bytes,0,0,&out,NULL,gp_put,0,NULL,0);
+    return memory_pass(cookie,root,sub,memory,1,bytes,0,0,&out,NULL,gp_put,0,NULL,0,NULL,NULL);
 }
 static int map_usermode(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memory,
                         struct nvg_map_result *out){
     (void)ctx;
     out->bytes=NVG_USERMODE_BYTES;
-    return memory_pass(cookie,root,sub,memory,1,NVG_USERMODE_BYTES,0,0,out,NULL,NULL,1,NULL,0);
+    return memory_pass(cookie,root,sub,memory,1,NVG_USERMODE_BYTES,0,0,out,NULL,NULL,1,NULL,0,NULL,NULL);
 }
 static int stage_packet(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memory,
                         uint64_t bytes,uint64_t va,struct nvg_map_result *out){
@@ -309,7 +312,83 @@ static int stage_packet(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,ui
     if(rc)return rc;
     out->bytes=bytes;
     for(int pass=1;!rc&&pass<=3;pass++)
-        rc=memory_pass(cookie,root,sub,memory,0,bytes,0,0,out,NULL,NULL,0,&packet,pass);
+        rc=memory_pass(cookie,root,sub,memory,0,bytes,0,0,out,NULL,NULL,0,&packet,pass,NULL,NULL);
+    return rc;
+}
+/* Four simultaneously live, owned mappings. The only MMIO write is
+ * NVC361_NOTIFY_CHANNEL_PENDING, using the current owned notifier token.
+ * Nothing is published until every mapping and initial condition succeeds. */
+struct submit_context {
+    uintptr_t cookie;uint32_t root,sub,objects[4],token;
+    uint64_t sizes[4];volatile uint8_t *maps[4];unsigned depth;
+    struct nvg_release_packet packet;
+    struct nvg_submit_result *out;
+};
+static int release_once(struct submit_context *s){
+    struct nvg_submit_result *r=s->out;
+    volatile uint8_t *arena=s->maps[0];
+    volatile uint32_t *put=(volatile uint32_t*)(s->maps[1]+NVG_USERD_GPPUT_OFFSET);
+    const volatile struct nvg_notification *slot=(const volatile struct nvg_notification*)(s->maps[2]+16);
+    volatile uint32_t *bell=(volatile uint32_t*)(s->maps[3]+0x90);
+    const volatile uint32_t *sem=(const volatile uint32_t*)(arena+NVG_SEM_OFFSET);
+    r->phase=5;
+    if(*put||*sem)return 5;
+    struct nvg_notification n=*slot;
+    if(n.info32!=s->token||n.info16||n.status!=NVG_TOKEN_NOTIFY_STATUS||
+        !(n.timestamp[0]||n.timestamp[1]))return 5;
+    for(uint64_t i=0;i<s->sizes[0];i++)if(arena[i])return 5;
+    /* Write only command and entry; destination remains untouched. */
+    for(uint64_t i=NVG_CMD_OFFSET;i<NVG_CMD_OFFSET+24;i++)arena[i]=nvg_packet_byte(&s->packet,i);
+    for(uint64_t i=0;i<8;i++)arena[i]=nvg_packet_byte(&s->packet,i);
+    atomic_thread_fence(memory_order_seq_cst);
+    for(uint64_t i=0;i<s->sizes[0];i++)if(arena[i]!=nvg_packet_byte(&s->packet,i))return 5;
+    struct timespec start,now;
+    if(clock_gettime(CLOCK_MONOTONIC,&start))return 5;
+    *put=1;r->published=1;
+    atomic_thread_fence(memory_order_seq_cst);
+    /* Fresh token after publishing GPPut, as NVIDIA nvidia-push requires. */
+    n=*slot;
+    r->token_match=n.info32==s->token&&n.status==NVG_TOKEN_NOTIFY_STATUS&&!n.info16;
+    if(!r->token_match)return 5;
+    *bell=n.info32;r->doorbell=1;
+    atomic_thread_fence(memory_order_seq_cst);
+    r->phase=6;
+    for(unsigned i=0;i<2000;i++){
+        r->value=*sem;
+        if(r->value==NVG_SEM_PAYLOAD){r->completed=1;break;}
+        if(clock_gettime(CLOCK_MONOTONIC,&now))break;
+        int64_t ns=(int64_t)(now.tv_sec-start.tv_sec)*1000000000LL+now.tv_nsec-start.tv_nsec;
+        if(ns>=2000000000LL)break;
+        struct timespec delay={0,1000000};(void)nanosleep(&delay,NULL);
+    }
+    r->put=*put;r->timed_out=!r->completed;r->phase=7;
+    return 0;
+}
+static int map_submit_next(volatile uint8_t *addr,void *opaque){
+    struct submit_context *s=opaque;
+    unsigned i=s->depth++;
+    s->maps[i]=addr;
+    int rc;
+    if(s->depth==4)rc=release_once(s);
+    else{
+        unsigned j=s->depth;struct nvg_map_result result={0};
+        rc=memory_pass(s->cookie,s->root,s->sub,s->objects[j],j==1||j==3,
+            s->sizes[j],0,0,&result,NULL,NULL,0,NULL,0,map_submit_next,s);
+    }
+    s->maps[i]=NULL;s->depth--;
+    return rc;
+}
+static int submit_release(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,
+                          uint32_t arena,uint32_t userd,uint32_t notifier,uint32_t usermode,
+                          uint64_t bytes,uint64_t userd_bytes,uint64_t va,uint32_t token,
+                          struct nvg_submit_result *out){
+    (void)ctx;
+    struct submit_context s={.cookie=cookie,.root=root,.sub=sub,.objects={arena,userd,notifier,usermode},
+        .token=token,.sizes={bytes,userd_bytes,NVG_NOTIFIER_BYTES,NVG_USERMODE_BYTES},.out=out};
+    if(!token||userd_bytes!=UINT64_C(0x80000)||nvg_build_release(va,bytes,&s.packet))return 22;
+    struct nvg_map_result result={0};out->phase=1;
+    int rc=memory_pass(cookie,root,sub,arena,0,bytes,0,0,&result,NULL,NULL,0,NULL,0,map_submit_next,&s);
+    if(!rc)out->phase=8;
     return rc;
 }
 static int bind_dma(void *ctx,uintptr_t cookie,struct nvg_dma_map *arg){
@@ -334,7 +413,7 @@ static int start_backend(int registration,int roots){
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
         rc=nvg_vfd_init_dma(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL,roots>=2?query_gpu_info:NULL,roots>=3?memory_roundtrip:NULL,roots==4?bind_dma:NULL,roots==4?unbind_dma:NULL);
-        if(!rc&&roots==4){rc=nvg_vfd_enable_zero_probe(zero_roundtrip);if(!rc)rc=nvg_vfd_enable_notifier_probe(read_notifier);if(!rc)rc=nvg_vfd_enable_userd_probe(read_userd);if(!rc)rc=nvg_vfd_enable_usermode_probe(map_usermode);if(!rc)rc=nvg_vfd_enable_packet_probe(stage_packet);if(rc)(void)nvg_vfd_shutdown();}
+        if(!rc&&roots==4){rc=nvg_vfd_enable_zero_probe(zero_roundtrip);if(!rc)rc=nvg_vfd_enable_notifier_probe(read_notifier);if(!rc)rc=nvg_vfd_enable_userd_probe(read_userd);if(!rc)rc=nvg_vfd_enable_usermode_probe(map_usermode);if(!rc)rc=nvg_vfd_enable_packet_probe(stage_packet);if(!rc)rc=nvg_vfd_enable_submit_probe(submit_release);if(rc)(void)nvg_vfd_shutdown();}
         if(!rc){
             pthread_mutex_lock(&diagnostic);memset(&stats,0,sizeof(stats));
             pthread_mutex_unlock(&diagnostic);active=1;

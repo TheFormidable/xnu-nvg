@@ -5,7 +5,7 @@
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
-struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -24,6 +24,7 @@ static nvg_notifier_fn notifier_read;
 static nvg_userd_fn userd_read;
 static nvg_usermode_fn usermode_map;
 static nvg_packet_fn packet_stage;
+static nvg_submit_fn submit_one;
 static nvg_dma_map_fn dma_map;
 static nvg_dma_unmap_fn dma_unmap;
 static int ready;
@@ -688,10 +689,11 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                 if(rc)o->root_uncertain=1;
                 else{
                     if(!response.status){
-                        if(target==&o->channel_obj){o->channel_bound=o->channel_token_index=o->channel_token_seen=o->channel_scheduled=0;o->sys_zero=o->local_zero=0;o->token_word=0;}
+                        if(target==&o->channel_obj){o->channel_bound=o->channel_token_index=o->channel_token_seen=o->channel_scheduled=0;o->sys_zero=o->local_zero=0;o->token_word=0;o->submit_attempted=o->packet_verified=0;}
                         if(target==&o->virt_obj)o->virt_base=o->virt_size=0;
                         if(target==&o->va_obj)o->va_base=o->va_end=0;
-                        if(target==&o->sys_obj){o->sys_size=0;o->sys_zero=0;}
+                        if(target==&o->sys_obj){o->sys_size=0;o->sys_zero=o->packet_verified=0;}
+                        if(target==&o->usermode_obj)o->usermode_verified=0;
                         if(target==&o->local_obj){o->local_size=0;o->local_zero=0;}
                         if(target==&o->notifier_obj){o->notifier_size=0;o->notifier_zero=0;}
                         *target=0;
@@ -801,6 +803,7 @@ int nvg_vfd_usermode_probe(nvg_vfd fd,struct nvg_map_result *out){
             struct nvg_map_result result={0};
             rc=usermode_map(context,o->cookie,o->root,o->subdevice_obj,o->usermode_obj,&result);
             if(!rc&&(result.phase!=8||result.status||result.bytes!=NVG_USERMODE_BYTES||result.verified))rc=5;
+            o->usermode_verified=!rc;
             if(rc)o->root_uncertain=1;
             *out=result;
         }
@@ -834,10 +837,50 @@ int nvg_vfd_packet_probe(nvg_vfd fd,struct nvg_map_result *out){
                 struct nvg_map_result result={0};
                 rc=packet_stage(context,o->cookie,o->root,o->subdevice_obj,o->sys_obj,o->sys_size,o->virt_base,&result);
                 if(!rc&&(result.phase!=8||result.status||result.bytes!=o->sys_size||result.verified!=o->sys_size*4))rc=5;
-                o->sys_zero=!rc;
+                o->sys_zero=!rc;o->packet_verified=!rc;
                 if(rc)o->root_uncertain=1;
                 *out=result;
             }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Host-only one-shot experiment, only after successful empty scheduling.
+ * A timeout is an observation, not transport ambiguity: caller disables
+ * and destroys the channel without retrying. */
+int nvg_vfd_enable_submit_probe(nvg_submit_fn fn){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!packet_stage||!usermode_map||!fn)?22:0;
+    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    if(!rc&&submit_one)rc=16;
+    if(!rc)submit_one=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_submit_probe(nvg_vfd fd,struct nvg_submit_result *out){
+    if(!out)return 14;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        if(o->device)rc=25;
+        else if(!submit_one)rc=95;
+        else if(o->root_uncertain||o->submit_attempted)rc=16;
+        else if(!o->channel_obj||!o->channel_scheduled||!o->channel_bound||
+                !o->channel_token_index||!o->channel_token_seen||!o->token_word||
+                !o->packet_verified||!o->usermode_verified||!o->sys_zero||!o->local_zero||
+                !o->notifier_dma||!o->notifier_obj||!o->usermode_obj||
+                o->dma_memory!=o->sys_obj||o->sys_size!=NVG_ARENA_BYTES||
+                o->local_size!=UINT64_C(0x80000)||o->notifier_size!=NVG_NOTIFIER_BYTES)rc=22;
+        else{
+            struct nvg_submit_result result={0};
+            o->submit_attempted=1;
+            rc=submit_one(context,o->cookie,o->root,o->subdevice_obj,o->sys_obj,o->local_obj,
+                o->notifier_obj,o->usermode_obj,o->sys_size,o->local_size,o->virt_base,o->token_word,&result);
+            if(!rc&&(result.phase!=8||!result.published||!result.doorbell||!result.token_match||
+                result.put!=1||result.completed==result.timed_out||
+                (result.completed&&result.value!=NVG_SEM_PAYLOAD)))rc=5;
+            if(rc)o->root_uncertain=1;
+            *out=result;
         }
     }
     pthread_mutex_unlock(&lock);return rc;
@@ -863,7 +906,7 @@ static int memory_probe(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out,in
                 if(!rc&&(result.phase!=8||result.status||result.bytes!=size||result.verified!=size*2))rc=5;
                 *out=result;
                 if(memory==o->notifier_obj)o->notifier_zero=!rc&&zero;
-                else if(local)o->local_zero=!rc&&zero;else o->sys_zero=!rc&&zero;
+                else if(local)o->local_zero=!rc&&zero;else {o->sys_zero=!rc&&zero;o->packet_verified=0;}
                 if(rc)o->root_uncertain=1;
             }
         }
@@ -927,7 +970,7 @@ int nvg_vfd_dma_unmap(nvg_vfd fd,struct nvg_dma_unmap *arg){
             if(!rc&&(q.root!=o->root||q.device!=o->device_obj||q.dma!=o->virt_obj||
                      q.memory!=o->dma_memory||q.dma_offset!=o->virt_base||q.status==UINT32_MAX))rc=5;
             if(rc)o->root_uncertain=1;
-            else{if(!q.status)o->dma_memory=0;arg->status=q.status;}
+            else{if(!q.status){o->dma_memory=0;o->packet_verified=0;}arg->status=q.status;}
         }
     }
     pthread_mutex_unlock(&lock);return rc;
@@ -956,6 +999,6 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }

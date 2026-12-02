@@ -17,6 +17,10 @@ struct nvg_notifier_result {uint32_t token_match,timestamp_nonzero,info16,status
 /* Blackwell B clca6f.h: GPPut is the only documented USERD field. */
 #define NVG_USERD_GPPUT_OFFSET 0x8cu
 #define NVG_TOKEN_NOTIFY_STATUS 0xffffu
+/* Single fixed release experiment; flags are observations, never guest inputs. */
+struct nvg_submit_result {uint32_t phase,published,doorbell,completed,value,put,token_match,timed_out;};
+_Static_assert(sizeof(struct nvg_submit_result)==32,"submit result ABI");
+typedef int (*nvg_submit_fn)(void*,uintptr_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint64_t,uint64_t,uint64_t,uint32_t,struct nvg_submit_result*);
 typedef int (*nvg_packet_fn)(void*,uintptr_t,uint32_t,uint32_t,uint32_t,uint64_t,uint64_t,struct nvg_map_result*);
 typedef int (*nvg_usermode_fn)(void*,uintptr_t,uint32_t,uint32_t,uint32_t,struct nvg_map_result*);
 typedef int (*nvg_userd_fn)(void*,uintptr_t,uint32_t,uint32_t,uint32_t,uint64_t,uint32_t*);

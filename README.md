@@ -62,3 +62,5 @@ Stage 51: stage 50 confirmed token equality and timestamp but misclassified the 
 Stage 52: stage 51 passed 3/3. Probe owned TURING_USERMODE_A map/unmap without touching registers; construct and check Blackwell CA6F semaphore release packet offline. No work submission.
 
 Stage 53: stage 52 passed all three physical rounds. Native CA6F encoder and fixed packet staging/remap/clear on owned DMA arena before channel creation; verify the entire arena and never write the semaphore payload to its destination. No producer update or GPU submission.
+
+Stage 54: stage 53 passed 3/3. Explicit `python3 nvrm_channel_control_probe.py --execute-one` attempts a single CA6F semaphore release using simultaneous owned mappings and a bounded poll; normal matrix remains non-submitting. Save work first; experimental GPU submission can hang/reset the graphics driver. No retries.

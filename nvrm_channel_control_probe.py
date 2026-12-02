@@ -59,7 +59,13 @@ class ChannelDesc(C.Structure):
 class Channel(C.Structure):
     _fields_=[('error',C.c_uint32),('buffer',C.c_uint32),('fifo_offset',C.c_uint64)]+[(n,C.c_uint32) for n in ('fifo_entries','flags','context','vaspace','handle_vaspace')]+[('userd',C.c_uint32*8),('userd_offset',C.c_uint64*8)]+[(n,C.c_uint32) for n in ('engine','cid','subdevice_id','ecc')]+[(n,ChannelDesc) for n in ('instance_mem','userd_mem','ramfc_mem','method_mem')]+[('phys_group',C.c_uint32),('internal_flags',C.c_uint32),('error_mem',ChannelDesc),('ecc_mem',ChannelDesc),('pid',C.c_uint32),('subpid',C.c_uint32),('encrypt_iv',C.c_uint32*3),('decrypt_iv',C.c_uint32*3),('nonce',C.c_uint32*8),('tpc_config',C.c_uint32)]
 assert C.sizeof(Channel)==376 and Channel.userd_offset.offset==72 and Channel.tpc_config.offset==368
+class SubmitResult(C.Structure):
+    _fields_=[(n,C.c_uint32) for n in ('phase','published','doorbell','completed','value','put','token_match','timed_out')]
+assert C.sizeof(SubmitResult)==32
+
 def main():
+    if sys.argv[1:] not in ([],['--execute-one']):return 2
+    execute_one=sys.argv[1:]==['--execute-one']
     if sys.platform!='darwin' or os.geteuid()==0:return 2
     a=ABI(Path(__file__).resolve().parent/'build/libnvg_abi.dylib',guest_fd=True)
     lib=a.lib;host=C.CDLL(None)
@@ -78,6 +84,8 @@ def main():
     arch=Arch();name=Name();values={}
     results=[];va=VA();memory_failures=[]
     zero_verified=0; mapped=0;verified=0;bound=unbound=0;groups=contexts=0;channels=0;channel_controls=0;active_dma=None;scheduled=False;schedule_cycles=0;notifier_index_ok=False;notifier_read_ok=False;userd_checks=0
+    execution=SubmitResult();submit_rc=None
+    submit=lib.nvg_guest_submit_probe;submit.argtypes=[C.c_int,C.POINTER(SubmitResult)];submit.restype=C.c_int
     stage_packet=lib.nvg_guest_packet_probe;stage_packet.argtypes=[C.c_int,C.POINTER(MapResult)];stage_packet.restype=C.c_int
     map_usermode=lib.nvg_guest_usermode_probe;map_usermode.argtypes=[C.c_int,C.POINTER(MapResult)];map_usermode.restype=C.c_int
     read_userd=lib.nvg_guest_userd_read;read_userd.argtypes=[C.c_int,C.POINTER(C.c_uint32)];read_userd.restype=C.c_int
@@ -183,7 +191,7 @@ def main():
         rc=map_usermode(fd,C.byref(umresult))
         print('NVRM_USERMODE_MAP %s phase=%d rm_status=0x%x bytes=%d errno=%d mmio_access=false'%('PASS' if not rc else 'REFUSED',umresult.phase,umresult.status,umresult.bytes,errno() if rc else 0),flush=True)
         require(not rc,'USERMODE mapping refused')
-        release_one(um,parent=sub.object)
+        if not execute_one:release_one(um,parent=sub.object)
         ring=Memory(owner=alloc.object,attr=0x22800000,size=0x60000)
         rh=allocate(0x3e,ring);require(rh is not None,'ring refused')
         userd=Memory(owner=alloc.object,flags=0x10000,attr=0x18800000,size=0x80000)
@@ -248,8 +256,7 @@ def main():
                 require(ok,'empty channel GPPut verification failed')
                 userd_checks+=1
             check_userd('BEFORE')
-            # No GPFIFO entry or producer update, no doorbell. RM has
-            # initialized USERD; do not write it after creation.
+            # Default remains empty scheduling. Explicit mode submits once.
             for enabled in (1,0):
                 payload=(C.c_uint8*3)(enabled,0,0)
                 request=Control(client=alloc.object,object=channel,cmd=0xa06f0103,params=C.addressof(payload),size=3,status=0xffffffff)
@@ -257,10 +264,16 @@ def main():
                 ok=rc==0 and request.status==0
                 if ok:scheduled=bool(enabled)
                 print('NVRM_CHANNEL_SCHEDULE_%s %s transport=%d errno=%d rm_status=0x%x gpu_execution=false'%('ENABLE' if enabled else 'DISABLE','PASS' if ok else 'REFUSED',rc,errno() if rc else 0,request.status),flush=True)
-                require(ok,'empty-channel scheduling control refused')
+                require(ok,'channel scheduling control refused')
+                if enabled and execute_one:
+                    require(notifier_read_ok,'token proof missing')
+                    print('NVRM_FIRST_SUBMIT START one_packet=true no_retry=true',flush=True)
+                    submit_rc=submit(fd,C.byref(execution))
+                    print('NVRM_FIRST_SUBMIT_RESULT transport=%d errno=%d phase=%d published=%d doorbell=%d completed=%d semaphore=0x%x put=%d token_match=%d timed_out=%d'%(submit_rc,errno() if submit_rc else 0,execution.phase,execution.published,execution.doorbell,execution.completed,execution.value,execution.put,execution.token_match,execution.timed_out),flush=True)
             schedule_cycles+=1
-            check_userd('AFTER')
+            if not execute_one:check_userd('AFTER')
             release_one(channel,parent=group)
+            if execute_one:release_one(um,parent=sub.object)
         u=DmaUnmap(root=alloc.object,device=dev.object,dma=vv,memory=rh,dma_offset=virt.offset,status=0xffffffff)
         require(ioctl(fd,0xc0304658,C.byref(u))==0 and u.status==0,'ring unbind refused')
         active_dma=None
@@ -333,7 +346,7 @@ def main():
         if active and lib.nvg_nvrm_stop():error=error or 'stop failed'
     s=Stats()
     require(stat(C.byref(s))==0,'stats failed')
-    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(26,26,0,1):
+    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=((29,29,0,1) if execute_one else (26,26,0,1)):
         error='physical counters'
     if not error and (created,freed)!=(29,29):error='incomplete hierarchy'
     print('NVRM_RM_HIERARCHY_PROBE %s root=0x%x device=0x%x subdevice=0x%x device_instance=%d subdevice_instance=%d created=%d freed=%d opened=%d closed=%d last_io=0x%x gpu_execution=false' %
@@ -358,11 +371,14 @@ def main():
     if not error and channel_controls!=(3 if notifier_index_ok else 2):error='incomplete channel controls'
     print('NVRM_RM_CHANNEL_CONTROL_PROBE %s controls=%d scheduled=false gpu_execution=false'%('REFUSED' if error else 'PASS',channel_controls))
     if not error and (schedule_cycles!=1 or scheduled):error='incomplete scheduling lifecycle'
-    print('NVRM_EMPTY_SCHEDULE_PROBE %s cycles=%d scheduled=%s gpu_execution=false'%('REFUSED' if error else 'PASS',schedule_cycles,'true' if scheduled else 'false'),flush=True)
+    print(('NVRM_SUBMIT_SCHEDULE_PROBE' if execute_one else 'NVRM_EMPTY_SCHEDULE_PROBE')+' %s cycles=%d scheduled=%s gpu_execution=false'%('REFUSED' if error else 'PASS',schedule_cycles,'true' if scheduled else 'false'),flush=True)
     print('NVRM_NOTIFIER_PROBE %s index_accepted=%s gpu_execution=false'%('REFUSED' if error or not notifier_index_ok else 'PASS','true' if notifier_index_ok else 'false'),flush=True)
     if not error and not notifier_index_ok:error='notifier index rejected despite valid default token and cleanup'
-    if not error and userd_checks!=2:error='incomplete GPPut verification'
+    if not error and userd_checks!=(1 if execute_one else 2):error='incomplete GPPut verification'
     if not error and not notifier_read_ok:error='notifier slot did not confirm returned token/status'
+    if execute_one:
+        if not error and (submit_rc!=0 or not execution.completed or execution.value!=0x13579bdf):error='single GPU release not confirmed; no retry'
+        print('NVRM_GPU_RELEASE_PROBE %s gpu_execution=%s cleanup=%s'%('REFUSED' if error else 'PASS',str(bool(execution.completed)).lower(),str(created==freed and s.opened==s.closed).lower()),flush=True)
     if error:print(error,file=sys.stderr)
     return 2 if error else 0
 if __name__=='__main__':raise SystemExit(main())

@@ -50,6 +50,7 @@ int nvg_guest_notifier_read(int,struct nvg_notifier_result *);
 int nvg_guest_userd_read(int,uint32_t *);
 int nvg_guest_usermode_probe(int,struct nvg_map_result *);
 int nvg_guest_packet_probe(int,struct nvg_map_result *);
+int nvg_guest_submit_probe(int,struct nvg_submit_result *);
 #include "rm_dma.h"
 int nvg_guest_dma_map(int,struct nvg_dma_map *);
 int nvg_guest_dma_unmap(int,struct nvg_dma_unmap *);

@@ -124,7 +124,10 @@ static int roundtrip(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t m
     (void)ctx;assert(c==17&&root==101&&sub==103&&bytes==4096);
     assert(memory==(local?106:105)||(!local&&memory==111));*out=(struct nvg_map_result){8,0,bytes,bytes*2};return 0;
 }
-static unsigned binds,unbinds,zeroes,reads,userd_reads,usermode_maps,packet_calls;
+static unsigned binds,unbinds,zeroes,reads,userd_reads,usermode_maps,packet_calls,submit_calls;
+static int submit_one(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t arena,uint32_t userd,uint32_t notifier,uint32_t um,uint64_t bytes,uint64_t ub,uint64_t va,uint32_t token,struct nvg_submit_result *out){
+    (void)ctx;(void)c;(void)root;(void)sub;(void)arena;(void)userd;(void)notifier;(void)um;(void)bytes;(void)ub;(void)va;(void)token;(void)out;submit_calls++;return 5;
+}
 static int stage_packet(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,uint64_t bytes,uint64_t va,struct nvg_map_result *out){
     (void)ctx;(void)c;(void)root;(void)sub;(void)memory;(void)va;packet_calls++;*out=(struct nvg_map_result){8,0,bytes,bytes*4};return 0;
 }
@@ -158,8 +161,11 @@ int main(void){
     assert(!nvg_vfd_enable_userd_probe(read_userd));
     assert(!nvg_vfd_enable_usermode_probe(map_usermode));
     assert(!nvg_vfd_enable_packet_probe(stage_packet));
+    assert(!nvg_vfd_enable_submit_probe(submit_one));
     assert(nvg_vfd_enable_zero_probe(zero_roundtrip)==16);
     int fd=nvg_guest_open("/dev/nvidiactl",2,0),*e=nvg_errno_location();assert(fd>=3);
+    struct nvg_submit_result submit={0};
+    assert(nvg_guest_submit_probe(fd,&submit)==-1&&*e==22&&!submit_calls);
     struct nvg_map_result pkt={0};
     assert(nvg_guest_packet_probe(fd,&pkt)==-1&&*e==22&&!packet_calls);
     struct nvg_rm_alloc root={.cls=0x41};
@@ -348,6 +354,8 @@ int main(void){
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)==-1&&*e==16&&controls==7);
     assert(nvg_guest_userd_read(fd,&gp_put)==-1&&*e==16&&userd_reads==1);
     assert(nvg_guest_usermode_probe(fd,&umresult)==-1&&*e==16&&usermode_maps==1);
+    assert(nvg_guest_submit_probe(fd,&submit)==-1&&*e==22&&!submit_calls);
+    puts("RM_SUBMIT_GATE_FIXTURE PASS: refuses unproven arena even with active channel");
     f.object=110;f.parent=108;assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
     sched.enable=0;mode=5;
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&cq)&&cq.status==0x1f&&controls==8);
