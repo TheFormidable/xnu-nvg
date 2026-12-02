@@ -28,4 +28,26 @@ struct nvg_fb_info {uint32_t count;struct nvg_fb_entry entries[NVG_FB_MAX];};
 _Static_assert(sizeof(struct nvg_arch_info)==16,"arch info ABI");
 _Static_assert(sizeof(struct nvg_gpu_name)==68,"GPU name ABI");
 _Static_assert(sizeof(struct nvg_fb_info)==1028&&offsetof(struct nvg_fb_info,entries)==4,"FB INFO V2 ABI");
+/* NVIDIA 620.70.06 nvos.h; experimental bounded allocations. */
+#define NVG_RM_VASPACE 0x90f1u
+#define NVG_RM_SYSTEM_MEMORY 0x3eu
+#define NVG_RM_LOCAL_MEMORY 0x40u
+#define NVG_VA_RETRY_SYS 2u
+#define NVG_VA_BASE UINT64_C(0x200000000)
+#define NVG_MEM_MAX UINT64_C(1048576)
+#define NVG_MEM_SYSTEM_ATTR UINT32_C(0x22800000)
+#define NVG_MEM_LOCAL_ATTR UINT32_C(0x18800000)
+#define NVG_MEM_PERSISTENT UINT32_C(0x10000)
+struct nvg_va_params {
+    uint32_t index,flags;uint64_t size,start_internal,limit_internal;
+    uint32_t big_page,pad;uint64_t base;uint32_t pasid,pad2;
+};
+struct nvg_memory_params {
+    uint32_t owner,type,flags,width,height;int32_t pitch;
+    uint32_t attr,attr2,format,compr,zCull,pad;
+    uint64_t range_lo,range_hi,size,alignment,offset,limit,address;
+    uint32_t ctag,vaspace,internal_flags,tag;int32_t numa;uint32_t pad2;
+};
+_Static_assert(sizeof(struct nvg_va_params)==56&&offsetof(struct nvg_va_params,base)==40,"VASPACE ABI");
+_Static_assert(sizeof(struct nvg_memory_params)==128&&offsetof(struct nvg_memory_params,size)==64&&offsetof(struct nvg_memory_params,address)==96&&offsetof(struct nvg_memory_params,numa)==120,"memory ABI");
 #endif

@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
-struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -305,6 +305,9 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
     if(!arg->params)return 14;
     struct nvg_device_params d={0};
     struct nvg_subdevice_params s={0};
+    struct nvg_va_params va={0};
+    struct nvg_memory_params mem={0};
+    uint64_t requested_size=0;
     uint32_t *target;
     uint32_t parent;
     void *params;
@@ -324,6 +327,31 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
         if(!parent||arg->size!=size||arg->parent!=parent)return 22;
         memcpy(&s,(const void*)(uintptr_t)arg->params,sizeof(s));
         if(s.subdevice!=o->subdevice_instance)return 22;
+    }else if(arg->cls==NVG_RM_VASPACE){
+        if(o->va_obj)return 16;
+        parent=o->device_obj;target=&o->va_obj;size=sizeof(va);params=&va;
+        if(!parent||!o->subdevice_obj||arg->size!=size||arg->parent!=parent)return 22;
+        struct nvg_va_params input;
+        memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
+        if(input.index||input.flags!=NVG_VA_RETRY_SYS||input.size||input.start_internal||
+           input.limit_internal||input.big_page||input.base!=NVG_VA_BASE||input.pasid)return 95;
+        va.flags=input.flags;va.base=input.base;
+    }else if(arg->cls==NVG_RM_SYSTEM_MEMORY||arg->cls==NVG_RM_LOCAL_MEMORY){
+        int local=arg->cls==NVG_RM_LOCAL_MEMORY;
+        target=local?&o->local_obj:&o->sys_obj;
+        if(*target)return 16;
+        parent=o->device_obj;size=sizeof(mem);params=&mem;
+        if(!parent||!o->subdevice_obj||arg->parent!=parent||arg->size!=size)return 22;
+        struct nvg_memory_params input;
+        memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
+        if(input.owner!=o->root||input.type||input.flags!=(local?NVG_MEM_PERSISTENT:0)||
+           input.attr!=(local?NVG_MEM_LOCAL_ATTR:NVG_MEM_SYSTEM_ATTR)||input.attr2||
+           input.width||input.height||input.pitch||input.format||input.compr||input.zCull||
+           input.range_lo||input.range_hi||input.alignment||input.offset||input.limit||input.address||
+           input.ctag||input.vaspace||input.internal_flags||input.tag||input.numa||
+           !input.size||input.size>NVG_MEM_MAX||(input.size&4095))return 95;
+        mem.owner=o->root;mem.flags=input.flags;mem.attr=input.attr;mem.size=input.size;
+        requested_size=input.size;
     }else return 95;
     struct nvg_rm_alloc q={.root=o->root,.parent=parent,.cls=arg->cls,.params=(uintptr_t)params,
         .size=(uint32_t)size,.status=UINT32_MAX};
@@ -331,10 +359,25 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
     int rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=o->root||q.parent!=parent||q.cls!=arg->cls||q.params!=pointer||
              q.size!=size||q.status==UINT32_MAX||
-             (!q.status&&(!q.object||q.object==o->root||q.object==o->device_obj||q.object==o->subdevice_obj))||
+             (!q.status&&(!q.object||q.object==o->root||q.object==o->device_obj||q.object==o->subdevice_obj||q.object==o->va_obj||q.object==o->sys_obj||q.object==o->local_obj))||
              (q.status&&q.object)))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
-    if(!q.status)*target=q.object;
+    if(!q.status){
+        /* Track the returned handle before validating payload: it belongs to
+         * this connection even if the backend returns an unexpected size. */
+        *target=q.object;
+        if(arg->cls==NVG_RM_VASPACE){
+            if(va.base<NVG_VA_BASE||va.size<=va.base){o->root_uncertain=1;return 5;}
+            va.pad=va.pad2=0;
+            memcpy((void*)(uintptr_t)arg->params,&va,sizeof(va));
+        }else if(requested_size){
+            if(mem.size<requested_size||mem.size>NVG_MEM_MAX*2){o->root_uncertain=1;return 5;}
+            mem.pad=mem.pad2=0;
+            /* This allocation-only gate does not expose unverified mappings. */
+            mem.address=0;
+            memcpy((void*)(uintptr_t)arg->params,&mem,sizeof(mem));
+        }
+    }
     arg->object=q.object;arg->status=q.status;
     return 0;
 }
@@ -344,7 +387,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
  * transport results poison the allocation state until final close. */
 int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(!arg)return 14;
-    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE)return 95;
+    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY)return 95;
     if(arg->cls==NVG_ROOT_CLIENT&&(arg->root||arg->parent||arg->object||arg->params||arg->size))return 95;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
@@ -387,9 +430,16 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                 if(o->device_obj||o->subdevice_obj)rc=16;
             }else if(o->device_obj&&arg->object==o->device_obj){
                 target=&o->device_obj;parent=o->root;
-                if(o->subdevice_obj)rc=16;
+                if(o->subdevice_obj||o->va_obj||o->sys_obj||o->local_obj)rc=16;
             }else if(o->subdevice_obj&&arg->object==o->subdevice_obj){
                 target=&o->subdevice_obj;parent=o->device_obj;
+                if(o->va_obj||o->sys_obj||o->local_obj)rc=16;
+            }else if(o->va_obj&&arg->object==o->va_obj){
+                target=&o->va_obj;parent=o->device_obj;
+            }else if(o->sys_obj&&arg->object==o->sys_obj){
+                target=&o->sys_obj;parent=o->device_obj;
+            }else if(o->local_obj&&arg->object==o->local_obj){
+                target=&o->local_obj;parent=o->device_obj;
             }else rc=22;
             if(!rc&&arg->parent!=parent)rc=22;
             for(unsigned k=0;!rc&&k<MAX;k++)if(objects[k].refs&&objects[k].parent_plus_one==j+1)rc=16;
