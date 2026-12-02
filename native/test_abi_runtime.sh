@@ -48,3 +48,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c guest_events.c test_guest_events.c -o ../build/test_guest_events
 ../build/test_guest_events
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c guest_events.c test_guest_messages.c -o ../build/test_guest_messages
+../build/test_guest_messages

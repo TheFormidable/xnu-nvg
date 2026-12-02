@@ -8,6 +8,9 @@
 #include "guest_events.h"
 #include "guest_fd.h"
 #include <sys/socket.h>
+#include <sys/un.h>
+#include <sys/uio.h>
+#include <sys/stat.h>
 #include <sys/select.h>
 #include <poll.h>
 #include <fcntl.h>
@@ -27,6 +30,10 @@ static int err(int e){
         case ENOTSOCK:return 88;case EMSGSIZE:return 90;case EPROTONOSUPPORT:return 93;
         case EAFNOSUPPORT:return 97;case ENOTSUP:return 95;case ENOBUFS:return 105;
         case ECONNRESET:return 104;case ENOTCONN:return 107;case ETIMEDOUT:return 110;
+        case ENOENT:return 2;case EADDRINUSE:return 98;case EADDRNOTAVAIL:return 99;
+        case ECONNREFUSED:return 111;case EINPROGRESS:return 115;case EALREADY:return 114;
+        case EISCONN:return 106;case ENAMETOOLONG:return 36;case ENOPROTOOPT:return 92;
+        case EDESTADDRREQ:return 89;case ECONNABORTED:return 103;
         default:return 5;
     }
 }
@@ -182,4 +189,191 @@ int nvg_guest_select(int n,struct nvg_fdset *r,struct nvg_fdset *w,struct nvg_fd
     if(w)*w=gw;
     if(x)*x=gx;
     return count;
+}
+
+/* Linux sockaddr_un starts with uint16_t family; Darwin has length/family
+ * bytes. Abstract Linux addresses have no native Darwin equivalent. */
+static int unix_address(const void *p,uint32_t n,struct sockaddr_un *out,socklen_t *len){
+    if(!p)return fail(14);
+    if(n<3||n>110)return fail(22);
+    uint16_t family;memcpy(&family,p,2);
+    if(family!=1)return fail(97);
+    const char *path=(const char*)p+2;
+    if(!path[0])return fail(95);
+    const char *end=memchr(path,0,n-2);
+    if(!end)return fail(22);
+    size_t count=(size_t)(end-path)+1;
+    if(count>sizeof(out->sun_path))return fail(36);
+    memset(out,0,sizeof(*out));out->sun_family=AF_UNIX;
+    memcpy(out->sun_path,path,count);
+    *len=(socklen_t)(offsetof(struct sockaddr_un,sun_path)+count);
+#ifdef __APPLE__
+    out->sun_len=(uint8_t)*len;
+#endif
+    return 0;
+}
+static int address_op(int fd,const void *p,uint32_t n,int connecting){
+    struct sockaddr_un address;socklen_t len;
+    if(unix_address(p,n,&address,&len))return -1;
+    int host=nvg_guest_pin_native(fd);if(host<0)return -1;
+    int old=errno,rc=connecting?connect(host,(struct sockaddr*)&address,len):bind(host,(struct sockaddr*)&address,len);
+    int e=errno;errno=old;drop(host);return rc<0?fail(err(e)):rc;
+}
+int nvg_guest_bind(int fd,const void *p,uint32_t n){return address_op(fd,p,n,0);}
+int nvg_guest_connect(int fd,const void *p,uint32_t n){return address_op(fd,p,n,1);}
+int nvg_guest_listen(int fd,int backlog){
+    int host=nvg_guest_pin_native(fd);if(host<0)return -1;
+    int old=errno,rc=listen(host,backlog),e=errno;errno=old;drop(host);
+    return rc<0?fail(err(e)):rc;
+}
+int nvg_guest_accept(int fd,void *p,uint32_t *n){
+    if(p&&!n)return fail(14);
+    int host=nvg_guest_pin_native(fd);if(host<0)return -1;
+    struct sockaddr_un address={0};socklen_t len=sizeof(address);
+    int old=errno,accepted=accept(host,(struct sockaddr*)&address,&len),e=errno;errno=old;drop(host);
+    if(accepted<0)return fail(err(e));
+    if(setup(accepted,0)){e=errno;errno=old;drop(accepted);return fail(err(e));}
+    errno=old;
+    uint8_t guest[110]={1,0};
+    size_t count=0;
+    if(len>offsetof(struct sockaddr_un,sun_path)){
+        count=len-offsetof(struct sockaddr_un,sun_path);
+        if(count>sizeof(address.sun_path))count=sizeof(address.sun_path);
+        memcpy(guest+2,address.sun_path,count);
+    }
+    int g=nvg_guest_import_socket(accepted,0);drop(accepted);
+    if(g<0)return -1;
+    if(p){uint32_t needed=(uint32_t)(count+2),copy=*n<needed?*n:needed;memcpy(p,guest,copy);*n=needed;}
+    return g;
+}
+/* Explicit integer SOL_SOCKET options; not generic option passthrough. */
+int nvg_guest_setsockopt(int fd,int level,int option,const void *p,uint32_t n){
+    if(level!=1)return fail(92);
+    if(!p)return fail(14);
+    if(n!=4)return fail(22);
+    int native;
+    switch(option){
+        case 2:native=SO_REUSEADDR;break;
+        case 7:native=SO_SNDBUF;break;
+        case 8:native=SO_RCVBUF;break;
+        case 9:native=SO_KEEPALIVE;break;
+        default:return fail(92);
+    }
+    int32_t value;memcpy(&value,p,4);
+    int host=nvg_guest_pin_native(fd);if(host<0)return -1;
+    int old=errno,rc=setsockopt(host,SOL_SOCKET,native,&value,sizeof(value)),e=errno;errno=old;drop(host);
+    return rc<0?fail(err(e)):rc;
+}
+#define IOV_LIMIT 64
+#define RIGHTS_LIMIT 16
+#define CONTROL_SIZE CMSG_SPACE(RIGHTS_LIMIT*sizeof(int))
+union control_buffer {struct cmsghdr align;unsigned char bytes[CONTROL_SIZE];};
+static int iov_native(const struct nvg_msghdr *g,struct iovec *v){
+    if(!g)return fail(14);
+    if(g->name||g->namelen)return fail(95);
+    if(g->iovlen>IOV_LIMIT)return fail(90);
+    if(g->iovlen&&!g->iov)return fail(14);
+    size_t sum=0;
+    for(size_t i=0;i<g->iovlen;i++){
+        if(g->iov[i].length>(size_t)SSIZE_MAX-sum)return fail(90);
+        v[i].iov_base=g->iov[i].base;v[i].iov_len=g->iov[i].length;sum+=v[i].iov_len;
+    }
+    if(g->controllen&&!g->control)return fail(14);
+    return 0;
+}
+static void drop_many(int *fds,size_t n){for(size_t i=0;i<n;i++)drop(fds[i]);}
+ssize_t nvg_guest_sendmsg(int fd,const struct nvg_msghdr *g,int flags){
+    int f=msg_flags(flags,0);if(f<0)return -1;
+    struct iovec iov[IOV_LIMIT];
+    if(iov_native(g,iov))return -1;
+    struct msghdr msg={0};msg.msg_iov=iov;msg.msg_iovlen=(int)g->iovlen;
+    union control_buffer control={0};int pins[RIGHTS_LIMIT];size_t count=0;
+    if(g->controllen){
+        if(g->controllen<20||g->controllen>16+RIGHTS_LIMIT*4)return fail(22);
+        struct nvg_cmsghdr header;memcpy(&header,g->control,sizeof(header));
+        if(header.level!=1||header.type!=1)return fail(95);
+        if(header.length<20||header.length>g->controllen||(header.length-16)%4)return fail(22);
+        size_t aligned=(header.length+7)&~(size_t)7;
+        if(g->controllen!=header.length&&g->controllen!=aligned)return fail(95);
+        count=(header.length-16)/4;
+        for(size_t i=0;i<count;i++){
+            int32_t guest;memcpy(&guest,(const char*)g->control+16+i*4,4);
+            pins[i]=nvg_guest_pin_native(guest);
+            if(pins[i]<0){drop_many(pins,i);return -1;}
+        }
+        msg.msg_control=control.bytes;msg.msg_controllen=(socklen_t)CMSG_SPACE(count*sizeof(int));
+        struct cmsghdr *c=CMSG_FIRSTHDR(&msg);c->cmsg_len=CMSG_LEN(count*sizeof(int));
+        c->cmsg_level=SOL_SOCKET;c->cmsg_type=SCM_RIGHTS;
+        memcpy(CMSG_DATA(c),pins,count*sizeof(int));
+    }
+    int host=nvg_guest_pin_native(fd);
+    if(host<0){drop_many(pins,count);return -1;}
+    int old=errno;ssize_t rc=sendmsg(host,&msg,f);int e=errno;errno=old;
+    drop(host);drop_many(pins,count);
+    return rc<0?fail(err(e)):rc;
+}
+static int received_fd(int fd,int cloexec){
+    struct stat st;int old=errno,rc=fstat(fd,&st),e=errno;errno=old;
+    if(rc)return fail(err(e));
+    if(S_ISSOCK(st.st_mode)){
+        struct sockaddr_storage address;socklen_t len=sizeof(address);
+        rc=getsockname(fd,(struct sockaddr*)&address,&len);e=errno;errno=old;
+        if(rc)return fail(err(e));
+        if(address.ss_family!=AF_UNIX)return fail(97);
+#ifdef __APPLE__
+        int one=1;rc=setsockopt(fd,SOL_SOCKET,SO_NOSIGPIPE,&one,sizeof(one));e=errno;errno=old;
+        if(rc)return fail(err(e));
+#endif
+        return nvg_guest_import_socket(fd,cloexec);
+    }
+    return nvg_guest_import(fd,cloexec);
+}
+ssize_t nvg_guest_recvmsg(int fd,struct nvg_msghdr *g,int flags){
+    int cloexec=!!(flags&0x40000000),f=msg_flags(flags&~0x40000000,1);
+    if(f<0)return -1;
+    struct iovec iov[IOV_LIMIT];if(iov_native(g,iov))return -1;
+    struct msghdr msg={0};msg.msg_iov=iov;msg.msg_iovlen=(int)g->iovlen;
+    union control_buffer control={0};msg.msg_control=control.bytes;msg.msg_controllen=sizeof(control.bytes);
+#ifdef MSG_CMSG_CLOEXEC
+    f|=MSG_CMSG_CLOEXEC;
+#endif
+    int host=nvg_guest_pin_native(fd);if(host<0)return -1;
+    int ge=*nvg_errno_location(),old=errno;
+    ssize_t rc=recvmsg(host,&msg,f);int e=errno;errno=old;drop(host);
+    if(rc<0)return fail(err(e));
+    int outflags=0,discard=0;
+    if(msg.msg_flags&MSG_CTRUNC)discard=1;
+    if(msg.msg_flags&MSG_TRUNC)outflags|=0x20;
+    if(msg.msg_flags&MSG_EOR)outflags|=0x80;
+    int native[RIGHTS_LIMIT],guest[RIGHTS_LIMIT];size_t count=0;
+    for(struct cmsghdr *c=CMSG_FIRSTHDR(&msg);c;c=CMSG_NXTHDR(&msg,c)){
+        if(c->cmsg_len<CMSG_LEN(0)){discard=1;break;}
+        if(c->cmsg_level!=SOL_SOCKET||c->cmsg_type!=SCM_RIGHTS){discard=1;continue;}
+        size_t bytes=c->cmsg_len-CMSG_LEN(0);
+        if(bytes%sizeof(int))discard=1;
+        for(size_t i=0;i<bytes/sizeof(int);i++){
+            int received;memcpy(&received,CMSG_DATA(c)+i*sizeof(int),sizeof(int));
+            if(count<RIGHTS_LIMIT)native[count++]=received;
+            else{drop(received);discard=1;}
+        }
+    }
+    size_t actual=16+count*4,aligned=(actual+7)&~(size_t)7,used=0;
+    if(count&&g->controllen<actual)discard=1;
+    if(count&&!discard){
+        size_t imported=0;
+        for(;imported<count;imported++){
+            guest[imported]=received_fd(native[imported],cloexec);
+            if(guest[imported]<0){discard=1;break;}
+        }
+        if(discard){for(size_t i=0;i<imported;i++)nvg_guest_close(guest[i]);}
+        else{
+            struct nvg_cmsghdr header={actual,1,1};
+            used=g->controllen>=aligned?aligned:actual;
+            memset(g->control,0,used);memcpy(g->control,&header,16);
+            memcpy((char*)g->control+16,guest,count*4);
+        }
+    }
+    drop_many(native,count);
+    g->controllen=used;g->flags=outflags|(discard?8:0);
+    *nvg_errno_location()=ge;return rc;
 }
