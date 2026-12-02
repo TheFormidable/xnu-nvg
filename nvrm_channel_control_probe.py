@@ -176,6 +176,7 @@ def main():
                 release_one(context,parent=group);release_one(group)
         require(0xca6f in class_ids,'Blackwell GPFIFO not advertised')
         # Unscheduled channel only. Never touch USERD after channel allocation, ring a doorbell or submit.
+        require(0xc461 in class_ids,'TURING_USERMODE_A not advertised')
         um=allocate(0xc461,None,parent=sub.object);require(um is not None,'USERMODE allocation refused')
         umresult=MapResult()
         rc=map_usermode(fd,C.byref(umresult))

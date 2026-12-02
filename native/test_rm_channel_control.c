@@ -38,7 +38,8 @@ static int info(void *p,uintptr_t c,struct nvg_rm_control *q){
     if(q->cmd==NVG_CLASS_LIST){
         assert(q->object==102&&q->size==804);
         struct nvg_class_list *l=(void*)(uintptr_t)q->params;
-        l->count=4;l->ids[0]=NVG_RM_TSG;l->ids[1]=NVG_RM_CTXSHARE;l->ids[2]=NVG_RM_GPFIFO;l->ids[3]=NVG_RM_USERMODE;q->status=0;return 0;
+        const uint32_t ids[]={NVG_RM_TSG,NVG_RM_CTXSHARE,NVG_RM_GPFIFO,NVG_RM_USERMODE};
+        l->count=sizeof(ids)/sizeof(ids[0]);memcpy(l->ids,ids,sizeof(ids));q->status=0;return 0;
     }
     if(q->cmd!=0x205){
         assert(q->object==103);
@@ -241,7 +242,8 @@ int main(void){
     mode=0;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&engineq)&&engines.count==2&&engines.ids[1]==13);
     struct nvg_rm_control classq={.client=101,.object=103,.cmd=NVG_CLASS_LIST,.params=(uintptr_t)&classes,.size=sizeof(classes)};
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&classq)==-1&&*e==22);
-    classq.object=102;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&classq)&&classes.count==3);
+    classq.object=102;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_CONTROL,&classq)&&!classq.status&&classes.count==4);
+    assert(classes.ids[0]==NVG_RM_TSG&&classes.ids[1]==NVG_RM_CTXSHARE&&classes.ids[2]==NVG_RM_GPFIFO&&classes.ids[3]==NVG_RM_USERMODE);
     struct nvg_tsg_params tp={.vaspace=104,.engine=13};
     struct nvg_rm_alloc ta={.root=101,.parent=102,.cls=NVG_RM_TSG,.params=(uintptr_t)&tp,.size=sizeof(tp)};
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&ta)==-1&&*e==95);
@@ -292,7 +294,7 @@ int main(void){
     assert(nvg_guest_usermode_probe(fd,&umresult)==-1&&*e==22&&!usermode_maps);
     struct nvg_rm_alloc um={.root=101,.parent=102,.cls=NVG_RM_USERMODE};
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&um)==-1&&*e==22);
-    um.parent=103;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&um)&&um.object==113);
+    um.parent=103;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&um)&&!um.status&&um.object==113);
     assert(!nvg_guest_usermode_probe(fd,&umresult)&&umresult.bytes==4096&&!umresult.verified&&usermode_maps==1);
     uint32_t gp_put=UINT32_MAX;
     assert(nvg_guest_userd_read(fd,&gp_put)==-1&&*e==22&&!userd_reads&&gp_put==UINT32_MAX);
