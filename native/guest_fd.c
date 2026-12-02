@@ -417,3 +417,11 @@ int nvg_guest_gpu_info(int fd,struct nvg_rm_control *arg){
     else rc=nvg_vfd_gpu_info(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
+
+int nvg_guest_memory_roundtrip(int fd,uint32_t memory,struct nvg_map_result *out){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL)rc=25;
+    else rc=nvg_vfd_roundtrip(table[fd].token,memory,out);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}

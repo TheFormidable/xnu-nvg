@@ -69,9 +69,13 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *v){
     if(v->object>=104){assert(v->parent==102&&resources);resources--;v->status=0;return 0;}
     assert(v->object==103-frees&&v->parent==(frees==2?0:102-frees));frees++;v->status=0;return 0;
 }
+static int roundtrip(void *ctx,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,int local,uint64_t bytes,struct nvg_map_result *out){
+    (void)ctx;assert(c==17&&root==101&&sub==103&&bytes==4096);
+    assert(memory==(local?106:105));*out=(struct nvg_map_result){8,0,bytes,bytes*2};return 0;
+}
 int main(void){
     struct nvg_vfd_ops ops={op,caps,cl};
-    assert(!nvg_vfd_init_hierarchy(&ops,NULL,NULL,card,NULL,NULL,NULL,alloc,release,info));
+    assert(!nvg_vfd_init_mapping(&ops,NULL,NULL,card,NULL,NULL,NULL,alloc,release,info,roundtrip));
     int fd=nvg_guest_open("/dev/nvidiactl",2,0),*e=nvg_errno_location();assert(fd>=3);
     struct nvg_rm_alloc root={.cls=0x41};
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&root)&&root.object==101);
@@ -120,6 +124,12 @@ int main(void){
     m=(struct nvg_memory_params){.owner=101,.flags=NVG_MEM_PERSISTENT,.attr=NVG_MEM_LOCAL_ATTR,.size=4096};
     x.cls=NVG_RM_LOCAL_MEMORY;x.object=0;
     assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_ALLOC,&x)&&x.object==106&&resources==3);
+    struct nvg_map_result result={0};
+    assert(nvg_guest_memory_roundtrip(fd,104,&result)==-1&&*e==22);
+    assert(!nvg_guest_memory_roundtrip(fd,105,&result)&&result.verified==8192);
+    assert(!nvg_guest_memory_roundtrip(fd,106,&result)&&result.phase==8&&result.bytes==4096);
+    assert(nvg_guest_memory_roundtrip(-1,106,&result)==-1&&*e==9);
+    puts("RM_MAPPING_OWNERSHIP_FIXTURE PASS: exact owned allocation, bounded size and callback results");
     struct nvg_rm_free f={.root=101,.object=103,.parent=102};
     assert(nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)==-1&&*e==16);
     for(uint32_t k=106;k>=104;k--){f.object=k;assert(!nvg_guest_ioctl_abi(fd,NVG_IOCTL_RM_FREE,&f)&&!f.status);}

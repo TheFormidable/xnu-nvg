@@ -8,6 +8,7 @@
 #include <IOKit/IOKitLib.h>
 #include <mach/mach.h>
 #include <unistd.h>
+#include <stdatomic.h>
 static pthread_mutex_t lifecycle=PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t diagnostic=PTHREAD_MUTEX_INITIALIZER;
 static struct nvg_nvrm_stats stats;
@@ -155,6 +156,84 @@ static void close_control(void *ctx,uintptr_t cookie){
     kern_return_t kr=IOServiceClose((io_connect_t)cookie);
     record(2,kr==KERN_SUCCESS,(uint32_t)kr);
 }
+static int map_escape(io_connect_t conn,uint64_t command,const void *in,void *out,size_t size){
+    size_t length=size;
+    kern_return_t kr=IOConnectCallMethod(conn,1,&command,1,in,size,NULL,NULL,out,&length);
+    if(kr==KERN_SUCCESS&&length==size)return 0;
+    pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
+    pthread_mutex_unlock(&diagnostic);return 5;
+}
+static void map_error(kern_return_t kr){
+    pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;pthread_mutex_unlock(&diagnostic);
+}
+static uint8_t pattern(uint64_t i){return (uint8_t)((i*131u)^(i>>8)^0xa5u);}
+static int memory_pass(uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memory,
+                       int local,uint64_t bytes,int write,struct nvg_map_result *out){
+    uintptr_t map_cookie=0;uint32_t index=0;uint64_t caps=0;
+    const uint32_t token=0x80000001u;
+    uint64_t token_arg=token;
+    mach_vm_address_t addr=0;mach_vm_size_t len=0;
+    int rc=0,rm_mapped=0,io_mapped=0;
+    out->phase=1;
+    if((rc=open_type(local?1:0,&map_cookie)))return rc;
+    io_connect_t conn=(io_connect_t)map_cookie;
+    struct nvg_map_request request={.root=root,.device=sub,.memory=memory,.length=bytes,
+        .status=UINT32_MAX,.flags=local?0:1u<<15},reply={.status=UINT32_MAX};
+    if((rc=query_index(NULL,map_cookie,&index)))goto done;
+    if((rc=query_caps(NULL,map_cookie,&caps)))goto done;
+    if(!(caps&1)){rc=95;goto done;}
+    request.fd=(int32_t)index;
+    out->phase=2;
+    rc=map_escape((io_connect_t)cookie,NVG_ESC_MAP,&request,&reply,sizeof(reply));
+    if(rc)goto done;
+    out->status=reply.status;
+    if(reply.status){rc=5;goto done;}
+    rm_mapped=1;
+    if(reply.root!=root||reply.device!=sub||reply.memory!=memory||reply.offset||
+       reply.length!=bytes||reply.fd!=request.fd){rc=5;goto done;}
+    out->phase=3;
+    kern_return_t kr=IOConnectMapMemory64(conn,token,mach_task_self(),&addr,&len,kIOMapAnywhere);
+    if(kr!=KERN_SUCCESS){map_error(kr);rc=5;goto done;}
+    io_mapped=1;
+    if(!addr||len!=bytes||addr>UINTPTR_MAX-bytes){rc=5;goto done;}
+    out->phase=4;
+    volatile uint8_t *p=(volatile uint8_t*)(uintptr_t)addr;
+    if(write){
+        for(uint64_t i=0;i<bytes;i++)p[i]=pattern(i);
+        atomic_thread_fence(memory_order_seq_cst);
+    }
+    for(uint64_t i=0;i<bytes;i++){
+        if(p[i]!=pattern(i)){rc=5;break;}
+        out->verified++;
+    }
+done:
+    if(io_mapped){
+        kern_return_t kr2=IOConnectUnmapMemory64(conn,token,mach_task_self(),addr);
+        if(kr2!=KERN_SUCCESS){map_error(kr2);rc=5;}
+        else{
+            kr2=IOConnectCallScalarMethod(conn,8,&token_arg,1,NULL,NULL);
+            if(kr2!=KERN_SUCCESS){map_error(kr2);rc=5;}
+        }
+    }
+    if(rm_mapped){
+        struct nvg_unmap_request u={.root=root,.device=sub,.memory=memory,.linear=reply.linear,.status=UINT32_MAX},ur={.status=UINT32_MAX};
+        int urc=map_escape((io_connect_t)cookie,NVG_ESC_UNMAP,&u,&ur,sizeof(ur));
+        if(urc||ur.status||ur.root!=root||ur.device!=sub||ur.memory!=memory||ur.linear!=u.linear){
+            out->status=ur.status;rc=5;
+        }
+    }
+    close_control(NULL,map_cookie);
+    if(!rc)out->phase=write?5:8;
+    return rc;
+}
+static int memory_roundtrip(void *ctx,uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memory,
+                            int local,uint64_t bytes,struct nvg_map_result *out){
+    (void)ctx;
+    out->bytes=bytes;
+    int rc=memory_pass(cookie,root,sub,memory,local,bytes,1,out);
+    if(!rc)rc=memory_pass(cookie,root,sub,memory,local,bytes,0,out);
+    return rc;
+}
 static int start_backend(int registration,int roots){
     if(geteuid()==0)return 13;
     pthread_mutex_lock(&lifecycle);
@@ -162,7 +241,7 @@ static int start_backend(int registration,int roots){
     if(!active){
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
-        rc=nvg_vfd_init_hierarchy(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL,roots==2?query_gpu_info:NULL);
+        rc=nvg_vfd_init_mapping(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL,roots>=2?query_gpu_info:NULL,roots==3?memory_roundtrip:NULL);
         if(!rc){
             pthread_mutex_lock(&diagnostic);memset(&stats,0,sizeof(stats));
             pthread_mutex_unlock(&diagnostic);active=1;
@@ -174,6 +253,7 @@ int nvg_nvrm_start(void){return start_backend(0,0);}
 int nvg_nvrm_start_registration_probe(void){return start_backend(1,0);}
 int nvg_nvrm_start_root_probe(void){return start_backend(0,1);}
 int nvg_nvrm_start_hierarchy_probe(void){return start_backend(0,2);}
+int nvg_nvrm_start_mapping_probe(void){return start_backend(0,3);}
 int nvg_nvrm_stop(void){
     pthread_mutex_lock(&lifecycle);
     int rc=active?nvg_vfd_shutdown():22;
@@ -196,6 +276,7 @@ int nvg_nvrm_start(void){return 95;}
 int nvg_nvrm_start_registration_probe(void){return 95;}
 int nvg_nvrm_start_root_probe(void){return 95;}
 int nvg_nvrm_start_hierarchy_probe(void){return 95;}
+int nvg_nvrm_start_mapping_probe(void){return 95;}
 int nvg_nvrm_stop(void){return 95;}
 int nvg_nvrm_stats(struct nvg_nvrm_stats *out){
     if(!out)return 22;

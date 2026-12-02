@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
-struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -18,6 +18,7 @@ static nvg_register_fn register_query;
 static nvg_root_alloc_fn root_alloc;
 static nvg_root_free_fn root_free;
 static nvg_gpu_info_fn gpu_info;
+static nvg_roundtrip_fn roundtrip;
 static int ready;
 static uint64_t next=1;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
@@ -28,12 +29,15 @@ static int issue(int i,unsigned j,nvg_vfd *out){
     handles[i]=(struct handle){next++,j};objects[j].refs++;
     *out=handles[i].token;return 0;
 }
-int nvg_vfd_init_hierarchy(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index,nvg_register_fn reg,nvg_root_alloc_fn alloc,nvg_root_free_fn free_root,nvg_gpu_info_fn info){
-    if(!o||!o->open_control||!o->caps||!o->close||(device&&!index)||(reg&&(!device||!index))||(!alloc!=!free_root)||(info&&(!alloc||!card)))return 22;
+int nvg_vfd_init_mapping(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index,nvg_register_fn reg,nvg_root_alloc_fn alloc,nvg_root_free_fn free_root,nvg_gpu_info_fn info,nvg_roundtrip_fn map){
+    if(!o||!o->open_control||!o->caps||!o->close||(device&&!index)||(reg&&(!device||!index))||(!alloc!=!free_root)||(info&&(!alloc||!card))||(map&&!info))return 22;
     pthread_mutex_lock(&lock);
     int rc=ready?16:0;
-    if(!rc){ops=*o;context=ctx;version_query=query;card_query=card;device_open=device;index_query=index;register_query=reg;root_alloc=alloc;root_free=free_root;gpu_info=info;ready=1;}
+    if(!rc){ops=*o;context=ctx;version_query=query;card_query=card;device_open=device;index_query=index;register_query=reg;root_alloc=alloc;root_free=free_root;gpu_info=info;roundtrip=map;ready=1;}
     pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_init_hierarchy(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index,nvg_register_fn reg,nvg_root_alloc_fn alloc,nvg_root_free_fn free_root,nvg_gpu_info_fn info){
+    return nvg_vfd_init_mapping(o,ctx,query,card,device,index,reg,alloc,free_root,info,NULL);
 }
 int nvg_vfd_init_roots(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index,nvg_register_fn reg,nvg_root_alloc_fn alloc,nvg_root_free_fn free_root){
     return nvg_vfd_init_hierarchy(o,ctx,query,card,device,index,reg,alloc,free_root,NULL);
@@ -372,6 +376,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
             memcpy((void*)(uintptr_t)arg->params,&va,sizeof(va));
         }else if(requested_size){
             if(mem.size<requested_size||mem.size>NVG_MEM_MAX*2){o->root_uncertain=1;return 5;}
+            if(arg->cls==NVG_RM_LOCAL_MEMORY)o->local_size=mem.size;else o->sys_size=mem.size;
             mem.pad=mem.pad2=0;
             /* This allocation-only gate does not expose unverified mappings. */
             mem.address=0;
@@ -451,11 +456,40 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                 if(rc)o->root_uncertain=1;
                 else{
                     if(!response.status){
+                        if(target==&o->sys_obj)o->sys_size=0;
+                        if(target==&o->local_obj)o->local_size=0;
                         *target=0;
                         if(target==&o->root)o->info_known=0;
                     }
                     *arg=response;
                 }
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Host-only experiment. No address escapes this callback, and only
+ * the exact live allocation owned by this control connection is eligible. */
+int nvg_vfd_roundtrip(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){
+    if(!out)return 14;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        if(o->device)rc=25;
+        else if(!roundtrip)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!o->subdevice_obj||!memory||(memory!=o->sys_obj&&memory!=o->local_obj))rc=22;
+        else{
+            int local=memory==o->local_obj;
+            uint64_t size=local?o->local_size:o->sys_size;
+            if(!size||size>NVG_MEM_MAX||(size&4095))rc=22;
+            else{
+                struct nvg_map_result result={0};
+                rc=roundtrip(context,o->cookie,o->root,o->subdevice_obj,memory,local,size,&result);
+                if(!rc&&(result.phase!=8||result.status||result.bytes!=size||result.verified!=size*2))rc=5;
+                *out=result;
+                if(rc)o->root_uncertain=1;
             }
         }
     }
@@ -485,6 +519,6 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;roundtrip=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sequential local test matrix; no privileged operations or installation."""
-import argparse,datetime,json,os,platform,subprocess,sys
+import argparse,datetime,json,os,platform,subprocess,sys,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 def main():
@@ -13,8 +13,10 @@ def main():
     stamp=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
     out=ROOT/'build'/('matrix-'+stamp);out.mkdir(parents=True,exist_ok=False)
     results=[]
+    if not args.no_hardware and sys.platform!='darwin':ap.error('physical matrix requires macOS; use --no-hardware')
     def run(name,command,timeout):
         print('\n=== '+name+' ===',flush=True)
+        start=time.monotonic()
         try:
             p=subprocess.run(command,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=timeout)
             data=p.stdout;status=p.returncode
@@ -24,7 +26,7 @@ def main():
             data=str(exc).encode();status=127
         (out/(name+'.log')).write_bytes(data)
         print(data.decode(errors='replace'),end='\n',flush=True)
-        results.append(dict(test=name,exit_code=status,log=name+'.log'))
+        results.append(dict(test=name,exit_code=status,log=name+'.log',state='pass' if status==0 else 'fail',seconds=round(time.monotonic()-start,3)))
         return status==0
     # ABI gate must pass before touching physical hardware.
     good=run('abi',['bash','run_abi_gate.sh'],900)
@@ -39,16 +41,21 @@ def main():
                 ('hierarchy',[sys.executable,'nvrm_hierarchy_probe.py']),
                 ('capability',[sys.executable,'nvrm_capability_probe.py']),
                 ('memory',[sys.executable,'nvrm_memory_probe.py']),
+                ('mapping',[sys.executable,'nvrm_mapping_probe.py']),
             ):
                 if not run(name+'-'+str(i+1),cmd,120):
                     good=False;break
             if not good:break
+    expected=['abi']+[name+'-'+str(i+1) for i in range(args.repeat) for name in ('runtime','register','root','hierarchy','capability','memory','mapping')]
+    done={x['test'] for x in results}
+    for name in expected:
+        if name not in done:results.append(dict(test=name,state='skipped',reason='hardware disabled' if args.no_hardware else 'earlier gate failed'))
     for name in ('full-bind-abi.json','full-bind-guest.json'):
         src=ROOT/name
-        if src.is_file(): (out/name).write_bytes(src.read_bytes())
+        if results[0]['exit_code']==0 and src.is_file(): (out/name).write_bytes(src.read_bytes())
     revision=subprocess.run(['git','rev-parse','HEAD'],cwd=ROOT,capture_output=True,text=True).stdout.strip()
     report=dict(commit=revision,platform=platform.platform(),hardware_requested=not args.no_hardware,
-                hardware_executed=any(x['test'].startswith('runtime-') for x in results),
+                hardware_executed=any(x['test'].startswith('runtime-') and x['state']!='skipped' for x in results),
                 gpu_execution=False,passed=good,results=results)
     (out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     print('\nMATRIX '+('PASS' if good else 'REFUSED')+' report='+str(out/'report.json'),flush=True)
