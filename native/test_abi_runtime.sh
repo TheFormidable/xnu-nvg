@@ -9,3 +9,6 @@ case "$(uname -s)" in
 esac
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c test_abi_runtime.c -o ../build/test_abi_runtime
 ../build/test_abi_runtime
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread pthread_bridge.c test_pthread_bridge.c -o ../build/test_pthread_bridge
+../build/test_pthread_bridge

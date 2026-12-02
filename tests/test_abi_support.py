@@ -9,5 +9,7 @@ class ABI_Test(unittest.TestCase):
         if not p.is_file():self.skipTest('build ABI runtime first')
         a=ABI(p);h=ctypes.CDLL(None)
         self.assertTrue(a.resolve('malloc','libc.so.6','GLIBC_2.2.5',h)[0])
-        for sym,lib,ver in [('malloc','libpthread.so.0','GLIBC_2.2.5'),('malloc','libc.so.6','GLIBC_9.9'),('ioctl','libc.so.6','GLIBC_2.2.5'),('syscall','libc.so.6','GLIBC_2.2.5'),('pthread_mutex_lock','libpthread.so.0','GLIBC_2.2.5')]:
+        self.assertTrue(a.resolve('pthread_mutex_lock','libpthread.so.0','GLIBC_2.2.5',h)[0])
+        self.assertTrue(a.resolve('pthread_mutexattr_setprotocol','libpthread.so.0','GLIBC_2.4',h)[0])
+        for sym,lib,ver in [('malloc','libpthread.so.0','GLIBC_2.2.5'),('malloc','libc.so.6','GLIBC_9.9'),('ioctl','libc.so.6','GLIBC_2.2.5'),('syscall','libc.so.6','GLIBC_2.2.5'),('pthread_mutex_lock','libpthread.so.0','GLIBC_2.3.2')]:
             self.assertIsNone(a.resolve(sym,lib,ver,h)[0])

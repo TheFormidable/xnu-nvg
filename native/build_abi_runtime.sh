@@ -20,14 +20,14 @@ tmp="$out.tmp.$$"
 trap 'rm -f "$tmp"' EXIT
 echo "Building ABI runtime: $out"
 "${compiler[@]}" --version
-"${compiler[@]}" -std=c11 -O2 -Wall -Wextra -Werror "${opts[@]}" linux_runtime.c -o "$tmp"
+"${compiler[@]}" -std=c11 -O2 -Wall -Wextra -Werror "${opts[@]}" -pthread linux_runtime.c pthread_bridge.c -o "$tmp"
 test -s "$tmp"
 python3 - "$tmp" <<'PY'
 import ctypes
 import sys
 from pathlib import Path
 lib = ctypes.CDLL(str(Path(sys.argv[1]).resolve()))
-for name in ('malloc','calloc','realloc','free','malloc_usable_size','posix_memalign','errno_location','clock_gettime','gettimeofday'):
+for name in ('malloc','calloc','realloc','free','malloc_usable_size','posix_memalign','errno_location','clock_gettime','gettimeofday','pthread_mutex_init','pthread_mutex_lock','pthread_mutex_unlock','pthread_mutex_trylock','pthread_mutex_destroy','pthread_mutexattr_init','pthread_mutexattr_destroy','pthread_mutexattr_settype','pthread_mutexattr_setprotocol'):
     getattr(lib,'nvg_'+name)
 print("ABI_RUNTIME_LOAD PASS: required native exports")
 PY
