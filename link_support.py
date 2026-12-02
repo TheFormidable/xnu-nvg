@@ -1,7 +1,7 @@
 """Verify a closed ELF namespace against actual RW image addresses."""
 import ctypes as C
 from elf_plan import require
-def verify_registry(abi,images):
+def verify_registry(abi,images,on_ready=None):
     lib=abi.lib
     reg=lib.nvg_link_register;reg.argtypes=[C.c_uint,C.c_char_p,C.c_char_p];reg.restype=C.c_int
     exp=lib.nvg_link_export_sized;exp.argtypes=[C.c_uint,C.c_char_p,C.c_char_p,C.c_size_t,C.c_size_t];exp.restype=C.c_int
@@ -81,6 +81,7 @@ def verify_registry(abi,images):
             require(close(handle)==0,"ELF namespace close failed")
             checks.append(dict(path=m.path.name,soname=soname,verified_exports=sorted(exports)))
         require(not op(b'nvg-nonexistent-fixture.so',2) and error() and not error(),"ELF missing module/error semantics")
+        if on_ready is not None:on_ready()
         return dict(mode="closed_namespace_preflight",modules=checks,vendor_calls=0,program_headers_verified=True,address_lookup_verified=True,dladdr1_metadata_verified=True,versioned_vendor_exports_supported=False)
     finally:
         reset()

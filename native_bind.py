@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native RW mapping and a conservative glibc binding pass; vendor code is never executable."""
+"""Native RW mapping and conservative glibc binding; default CLI never executes vendor code."""
 import argparse
 import ctypes
 import json
@@ -53,7 +53,7 @@ def group(name,binding):
     if name.startswith("posix_spawn") or name=="waitpid":return "process_abi"
     if name in DIRECT:return "direct_symbol_unavailable"
     return "libc_review"
-def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest_fd=False,worker_rw=False):
+def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest_fd=False,worker_rw=False,on_ready=None):
     require(platform.machine().lower() in ("x86_64","amd64"),"requires x86-64 process")
     require(inventory['elf']['stage']=='STATIC_ONLY',"invalid inventory")
     host=host or ctypes.CDLL(None)
@@ -61,6 +61,7 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest
     require(not guest_fd or abi_runtime is not None,'guest fd profile needs ABI runtime')
     require(not worker_rw or (guest_fd and abi_runtime is not None),'worker RW profile requires guest fd and runtime')
     abi=ABI(abi_runtime,guest_fd=guest_fd,isolated_worker=worker_rw) if abi_runtime is not None else None
+    require(on_ready is None or (worker_rw and guest_fd and abi_runtime and tls_runtime),'execution callback requires complete worker runtime')
     mappings=[];images=[];rows=[];total=0
     stdio_ready=False;stdio_files=[]
     try:
@@ -158,7 +159,7 @@ def native_bind(root,inventory,host=None,tls_runtime=None,abi_runtime=None,guest
                 row['pending']=remaining
             tls_report=dict(templates=checks,host_pointer_bindings_only=True,vendor_calls=0)
         from link_support import verify_registry
-        link_report=verify_registry(abi,images) if abi is not None else None
+        link_report=verify_registry(abi,images,on_ready=(lambda: on_ready(abi,images,rows)) if on_ready is not None else None) if abi is not None else None
         pending=[p for row in rows for p in row['pending']]
         return dict(stage="NATIVE_RW_BINDINGS_ONLY",driver_execution=False,gpu_execution=False,constructors_executed=False,
                     images=rows,descriptor_profile='guest_worker_rw' if worker_rw else 'guest' if guest_fd else 'legacy_native',guest_stdio_preflight=stdio_ready,tls_runtime=tls_report,link_registry=link_report,abi_runtime=bool(abi),total_internal=sum(r['internal_relocations'] for r in rows),

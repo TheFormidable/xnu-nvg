@@ -5,7 +5,7 @@ import argparse,json,struct,mmap,ctypes
 from pathlib import Path
 from elf_plan import Image,require,combine_inventories,PAGE
 HOST={'libc.so.6','libm.so.6','libpthread.so.0','libdl.so.2','librt.so.1','ld-linux-x86-64.so.2'}
-def page_plan(m):
+def page_permissions(m):
     pages={}
     for start,end,flags,_,_ in m.loads:
         for p in range(start//PAGE*PAGE,(end+PAGE-1)//PAGE*PAGE,PAGE):
@@ -24,10 +24,14 @@ def page_plan(m):
     if n:
         require(n%8==0,'unaligned init array');m.check(arr,n)
     final={p:f&~2 if p in relro else f for p,f in pages.items()}
+    return final,conflicts,relro,init,arr,n
+
+def page_plan(m):
+    final,conflicts,relro,init,arr,n=page_permissions(m)
     counts={str(f):sum(1 for x in final.values() if x==f) for f in sorted(set(final.values()))}
     return dict(path=m.path.name,needed=m.needed,init=hex(init),init_array=hex(arr),init_array_count=n//8,
                 page_flags_counts=counts,relro_pages=len(set(relro)),wx_conflicts=conflicts,
-                unmapped_pages=m.span//PAGE-len(pages))
+                unmapped_pages=m.span//PAGE-len(final))
 def dependency_plan(images):
     by={m.path.name:m for m in images};order=[];active=set();done=set();missing=set();cycles=[]
     def visit(name):
