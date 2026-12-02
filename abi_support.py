@@ -4,6 +4,8 @@ from pathlib import Path
 BASE='GLIBC_2.2.5'
 WEAK_REVIEWED=set('pthread_once pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split())
 WRAPPED={
+    ('libdl.so.2','GLIBC_2.3.3','dladdr'):'nvg_dladdr',
+    ('libc.so.6',BASE,'dl_iterate_phdr'):'nvg_dl_iterate_phdr',
     **{('libc.so.6',BASE,n):'nvg_'+n for n in 'rand srand'.split()},
     **{('libc.so.6',BASE,n):'nvg_'+n for n in 'localtime localtime_r strftime'.split()},
     **{('libc.so.6','GLIBC_2.3',n):'nvg_'+n for n in '__strftime_l __wcsftime_l'.split()},

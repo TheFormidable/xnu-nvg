@@ -1,6 +1,7 @@
 #ifndef NVG_LINK_BRIDGE_H
 #define NVG_LINK_BRIDGE_H
 #include <stdint.h>
+#include <stddef.h>
 int nvg_link_register(unsigned,const char*,const char*);
 int nvg_link_export(unsigned,const char*,const char*,uintptr_t);
 int nvg_link_freeze(void);
@@ -12,4 +13,15 @@ int nvg_dlclose(void*);
 char *nvg_dlerror(void);
 int nvg___cxa_atexit(void (*)(void*),void*,void*);
 void nvg___cxa_finalize(void*);
+/* Linux x86-64 program header and initial dl_phdr_info ABI prefix. */
+struct nvg_phdr {uint32_t type,flags;uint64_t offset,vaddr,paddr,filesz,memsz,align;};
+struct nvg_phdr_info {uintptr_t addr;const char *name;const struct nvg_phdr *phdr;uint16_t phnum;};
+struct nvg_dl_info {const char *fname;void *fbase;const char *sname;void *saddr;};
+_Static_assert(sizeof(struct nvg_phdr)==56,"ELF64 phdr");
+_Static_assert(sizeof(struct nvg_phdr_info)==32,"Linux dl_phdr_info prefix");
+_Static_assert(sizeof(struct nvg_dl_info)==32,"Linux Dl_info");
+int nvg_link_image(unsigned,uintptr_t,size_t,const struct nvg_phdr *,unsigned);
+int nvg_link_export_sized(unsigned,const char*,const char*,uintptr_t,size_t);
+int nvg_dladdr(const void *,struct nvg_dl_info *);
+int nvg_dl_iterate_phdr(int (*)(struct nvg_phdr_info *,size_t,void *),void *);
 #endif

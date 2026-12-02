@@ -347,3 +347,15 @@ raise AssertionError('termination returned')
                 self.assertEqual(proc.stdout,callbacks)
                 output.seek(0)
                 self.assertEqual(output.read(),buffered)
+
+    def test_elf_introspection_versions(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        h=ctypes.CDLL(None)
+        for guest in (False,True):
+            a=ABI(p,guest_fd=guest)
+            self.assertTrue(a.resolve('dladdr','libdl.so.2','GLIBC_2.3.3',h)[0])
+            self.assertTrue(a.resolve('dl_iterate_phdr','libc.so.6','GLIBC_2.2.5',h)[0])
+            self.assertIsNone(a.resolve('dladdr','libdl.so.2','GLIBC_2.2.5',h)[0])
+            self.assertIsNone(a.resolve('dl_iterate_phdr','libdl.so.2','GLIBC_2.2.5',h)[0])
+            self.assertIsNone(a.resolve('__gmon_start__',None,None,h,binding=2)[0])

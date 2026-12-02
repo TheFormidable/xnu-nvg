@@ -75,3 +75,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread random_bridge.c test_random_bridge.c -o ../build/test_random_bridge
 ../build/test_random_bridge
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread link_bridge.c test_link_introspection.c -o ../build/test_link_introspection
+../build/test_link_introspection

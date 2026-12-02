@@ -29,6 +29,7 @@ class Image:
         require((ty,mach,ver,ehsize,phsize,shsize)==(3,62,1,64,56,64),"unsupported ELF header")
         require(0<phnum<=1024 and 0<shnum<=65535,"unsupported extended/missing tables")
         require(phoff+phnum*56<=len(raw) and shoff+shnum*64<=len(raw),"truncated tables")
+        self.phnum=phnum; self.phdr_bytes=raw[phoff:phoff+phnum*56]
         self.loads=[]; dynamic=[]; self.tls=None; self.module_id=0
         for i in range(phnum):
             typ,fl,off,va,pa,fs,ms,align=unpack('<IIQQQQQQ',raw,phoff+i*56)
@@ -75,11 +76,13 @@ class Image:
         self.nsym=sym[5]//24; self.check(self.symtab,sym[5])
         self.versym=self.tag(0x6ffffff0,0)
         if self.versym:self.check(self.versym,self.nsym*2)
-        self.exports={}
+        self.exports={}; self.export_sizes={}
         for i in range(1,self.nsym):
             name,bind,typ,vis,ndx,val,size,version=self.symbol(i)
             if ndx not in (0,0xfff1,0xfff2) and bind in (1,2) and typ in (0,1,2) and vis in (0,3) and version<=1:
-                if self.contains(val,1): self.exports.setdefault(name,[]).append((val,bind))
+                if self.contains(val,1):
+                    self.exports.setdefault(name,[]).append((val,bind))
+                    self.export_sizes[(name,val)]=size if self.contains(val,size) else 0
         self.needed=[self.string(i) for i in self.tags.get(1,[])]
         self.raw_hints=sorted({m.decode('ascii') for m in re.findall(rb'lib[A-Za-z0-9_.+-]{1,100}\.so(?:\.[0-9.]+)?',raw)})
     def contains(self,va,n,flags=0):

@@ -5,11 +5,12 @@
 #include <string.h>
 #include <limits.h>
 #include <stddef.h>
+#include <stdlib.h>
 #define MODULES 128
 #define SYMBOLS 16384
 #define NAME 256
-struct module {char name[NAME],soname[NAME];unsigned refs;};
-struct symbol {unsigned id;char name[NAME],version[NAME];uintptr_t address;};
+struct module {char name[NAME],soname[NAME];unsigned refs;uintptr_t base;size_t span;struct nvg_phdr *phdr;unsigned phnum;};
+struct symbol {unsigned id;char name[NAME],version[NAME];uintptr_t address;size_t size;};
 static struct module modules[MODULES+1];
 static struct symbol symbols[SYMBOLS];
 static unsigned count;
@@ -32,20 +33,98 @@ int nvg_link_register(unsigned id,const char *name,const char *soname){
     if(!rc){strcpy(modules[id].name,name);strcpy(modules[id].soname,soname);}
     pthread_mutex_unlock(&lock);return rc;
 }
-int nvg_link_export(unsigned id,const char *name,const char *version,uintptr_t address){
+int nvg_link_export_sized(unsigned id,const char *name,const char *version,uintptr_t address,size_t size){
     if(!id||id>MODULES||!valid(name)||!version||strlen(version)>=NAME||!address)return 22;
     pthread_mutex_lock(&lock);int rc=0;
     if(frozen||!modules[id].name[0])rc=22;
     else if(count>=SYMBOLS)rc=12;
     for(unsigned i=0;!rc&&i<count;i++)
         if(symbols[i].id==id&&!strcmp(symbols[i].name,name)&&!strcmp(symbols[i].version,version))rc=17;
-    if(!rc){struct symbol *s=&symbols[count++];s->id=id;s->address=address;strcpy(s->name,name);strcpy(s->version,version);}
+    if(!rc){struct symbol *s=&symbols[count++];s->id=id;s->address=address;s->size=size;strcpy(s->name,name);strcpy(s->version,version);}
     pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_link_export(unsigned id,const char *name,const char *version,uintptr_t address){
+    return nvg_link_export_sized(id,name,version,address,0);
+}
+int nvg_link_image(unsigned id,uintptr_t base,size_t span,const struct nvg_phdr *p,unsigned n){
+    if(!id||id>MODULES||!base||!span||span>256u*1024u*1024u||
+       span>UINTPTR_MAX-base||!p||!n||n>1024)return 22;
+    unsigned loads=0;
+    for(unsigned i=0;i<n;i++)if(p[i].type==1){
+        if(p[i].filesz>p[i].memsz||p[i].vaddr>span||p[i].memsz>span-p[i].vaddr)return 22;
+        if(p[i].memsz)loads++;
+    }
+    if(!loads)return 22;
+    struct nvg_phdr *copy=malloc(n*sizeof(*copy));if(!copy)return 12;
+    memcpy(copy,p,n*sizeof(*copy));
+    pthread_mutex_lock(&lock);int rc=0;
+    struct module *m=&modules[id];
+    if(frozen||!m->name[0]||m->phdr)rc=16;
+    for(unsigned i=1;!rc&&i<=MODULES;i++){
+        struct module *o=&modules[i];
+        if(o->phdr&&base<o->base+o->span&&o->base<base+span)rc=17;
+    }
+    if(!rc){m->base=base;m->span=span;m->phdr=copy;m->phnum=n;copy=NULL;}
+    pthread_mutex_unlock(&lock);free(copy);return rc;
+}
+static const struct nvg_phdr *segment(const struct module *m,uintptr_t addr){
+    if(!m->phdr||addr<m->base||addr-m->base>=m->span)return NULL;
+    uint64_t v=addr-m->base;
+    for(unsigned i=0;i<m->phnum;i++){
+        const struct nvg_phdr *p=&m->phdr[i];
+        if(p->type==1&&v>=p->vaddr&&v-p->vaddr<p->memsz)return p;
+    }
+    return NULL;
+}
+int nvg_dladdr(const void *ptr,struct nvg_dl_info *out){
+    if(!out)return 0;
+    uintptr_t addr=(uintptr_t)ptr;struct nvg_dl_info result={0};int found=0;
+    pthread_mutex_lock(&lock);
+    if(frozen)for(unsigned i=1;i<=MODULES;i++){
+        struct module *m=&modules[i];const struct nvg_phdr *p=segment(m,addr);
+        if(!p)continue;
+        result.fname=m->name;
+        uint64_t first=UINT64_MAX;
+        for(unsigned j=0;j<m->phnum;j++)
+            if(m->phdr[j].type==1&&m->phdr[j].memsz&&m->phdr[j].vaddr<first)first=m->phdr[j].vaddr;
+        result.fbase=(void*)(m->base+(first&~UINT64_C(4095)));
+        const struct symbol *best=NULL;
+        for(unsigned j=0;j<count;j++){
+            const struct symbol *s=&symbols[j];
+            if(s->id!=i||s->address>addr||segment(m,s->address)!=p)continue;
+            uintptr_t distance=addr-s->address;
+            if(distance&&distance>=s->size)continue;
+            if(!best||s->address>best->address)best=s;
+        }
+        if(best){result.sname=best->name;result.saddr=(void*)best->address;}
+        found=1;break;
+    }
+    pthread_mutex_unlock(&lock);
+    if(found)*out=result;
+    return found;
+}
+int nvg_dl_iterate_phdr(int (*callback)(struct nvg_phdr_info *,size_t,void *),void *arg){
+    if(!callback)return -1;
+    struct nvg_phdr_info snapshot[MODULES];unsigned n=0;
+    pthread_mutex_lock(&lock);
+    if(frozen)for(unsigned i=1;i<=MODULES;i++){
+        const struct module *m=&modules[i];
+        if(m->phdr)snapshot[n++]=(struct nvg_phdr_info){m->base,m->name,m->phdr,(uint16_t)m->phnum};
+    }
+    pthread_mutex_unlock(&lock);
+    /* Immutable registry, externally serialized reset. Callbacks may query
+     * the namespace recursively. Report only the historical 32-byte prefix:
+     * modern TLS/adds/subs fields are not yet implemented. */
+    for(unsigned i=0;i<n;i++){
+        int rc=callback(&snapshot[i],sizeof(snapshot[i]),arg);if(rc)return rc;
+    }
+    return 0;
 }
 int nvg_link_freeze(void){pthread_mutex_lock(&lock);frozen=1;pthread_mutex_unlock(&lock);return 0;}
 /* Host-only teardown: all users must be quiescent, no guest threads active. */
 void nvg_link_reset(void){
-    pthread_mutex_lock(&lock);memset(modules,0,sizeof(modules));memset(symbols,0,sizeof(symbols));
+    pthread_mutex_lock(&lock);for(unsigned i=1;i<=MODULES;i++)free(modules[i].phdr);
+    memset(modules,0,sizeof(modules));memset(symbols,0,sizeof(symbols));
     count=0;frozen=0;pthread_mutex_unlock(&lock);error[0]=0;
 }
 static unsigned handle_id(void *handle){
