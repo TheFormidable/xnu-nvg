@@ -108,8 +108,9 @@ _Static_assert(sizeof(struct nvg_linux_update_map)==40&&sizeof(struct nvg_linux_
 /* Worker resource limits, not an assertion that all such allocations exist.
  * The registry must separately prove the exact object, length and mapping mode. */
 #define NVG_WORKER_HEAP_MAX UINT64_C(0x1000000)
-/* Sparse GPU VA reservations back no memory; they are bounded separately. */
-#define NVG_WORKER_SPARSE_VA_MAX UINT64_C(0x4000000)
+/* Sparse GPU VA reservations back no memory; they are bounded separately.
+ * vkCreateDevice reserves 0x7f5c0000 bytes (just under 2 GiB); allow 4 GiB. */
+#define NVG_WORKER_SPARSE_VA_MAX UINT64_C(0x100000000)
 static inline int nvg_worker_map_profile(uint64_t length,uint32_t flags){
     return (length==NVG_WORKER_RUSD_BYTES&&flags==1)||
         (length&&length<=NVG_WORKER_HEAP_MAX&&(!(length&4095u)||length==512)&&(flags==0||flags==0x8000u));
