@@ -504,6 +504,16 @@ static int heap_diag(int fd,void *arg){
         sizeof(q),(mach_vm_address_t)(uintptr_t)&q,&copied);
     if(kr!=KERN_SUCCESS||copied!=sizeof(q)){*nvg_errno_location()=14;return -1;}
     int rc=nvg_guest_heap(fd,&q);
+    if(rc<0){
+        int saved=errno;
+        fprintf(stderr,"NVG_HEAP32_REFUSED function=%u root=0x%x parent=0x%x va=0x%x ivc=%d errno=%d\n",q.function,q.root,q.parent,q.vaspace,(int)q.ivc,*nvg_errno_location());
+        if(q.function==18){
+            struct nvg_heap_diag h;memcpy(&h,&q,sizeof(h));
+            fprintf(stderr,"NVG_HEAP32_ALIGNMENT_REFUSED type=%u attr=0x%x flags=0x%x size=0x%llx height=%u width=%u pitch=%u attr2=0x%x\n",
+                heap_u32(&h,0),heap_u32(&h,4),heap_u32(&h,8),(unsigned long long)heap_u64(&h,16),heap_u32(&h,24),heap_u32(&h,28),heap_u32(&h,32),heap_u32(&h,52));
+        }
+        errno=saved;
+    }
     if(!rc){
         kr=mach_vm_write(mach_task_self(),(mach_vm_address_t)(uintptr_t)arg,
             (vm_offset_t)(uintptr_t)&q,(mach_msg_type_number_t)sizeof(q));
