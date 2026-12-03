@@ -161,11 +161,11 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
     /* Native channel and engine creation use the class-specific ABI, even
      * when Linux's legacy ALLOC64 size field is zero. */
     if(x.cls==NVG_RM_GPFIFO||x.cls==NVG_RM_COPY||x.cls==NVG_RM_2D||
-       x.cls==NVG_RM_3D||x.cls==NVG_RM_COMPUTE||x.cls==0xdau||x.cls==NVG_RM_CONTEXT_DMA){
+       x.cls==NVG_RM_3D||x.cls==NVG_RM_COMPUTE||x.cls==0xdau||x.cls==NVG_RM_CONTEXT_DMA||x.cls==0x9072u||x.cls==0xcd40u){
         if(x.flags||x.rights||!x.root||!x.parent||!x.object){*nvg_errno_location()=95;return -1;}
         union {struct nvg_channel_params channel;struct nvg_context_dma notifier;uint32_t engine[4];struct {uint32_t memory,max_memory;uint64_t flags;} sem;} p={0};
         size_t size=x.cls==NVG_RM_GPFIFO?sizeof(p.channel):x.cls==0xdau?sizeof(p.sem):
-            x.cls==NVG_RM_CONTEXT_DMA?sizeof(p.notifier):x.params?(x.cls==NVG_RM_COPY?8:16):0;
+            x.cls==NVG_RM_CONTEXT_DMA?sizeof(p.notifier):x.cls==0x9072u?12:x.params?(x.cls==NVG_RM_COPY?8:16):0;
         if((x.size&&x.size!=size)||!!x.params!=!!size){*nvg_errno_location()=95;return -1;}
         if(size){
 #ifdef __APPLE__
@@ -179,7 +179,7 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
             .params=size?(uintptr_t)&p:0,.size=(uint32_t)size,.status=x.status};
         int rc=nvg_guest_root_alloc(fd,&a);
         if(!rc){
-            if(!a.status&&(x.cls==NVG_RM_GPFIFO||((x.cls==NVG_RM_2D||x.cls==NVG_RM_3D||x.cls==NVG_RM_COMPUTE)&&size==16))){
+            if(!a.status&&(x.cls==NVG_RM_GPFIFO||((x.cls==NVG_RM_2D||x.cls==NVG_RM_3D||x.cls==NVG_RM_COMPUTE||x.cls==0xcd40u)&&size==16))){
 #ifdef __APPLE__
                 if(mach_vm_write(mach_task_self(),x.params,(vm_offset_t)(uintptr_t)&p,(mach_msg_type_number_t)size)!=KERN_SUCCESS){
                     struct nvg_rm_free free_channel={.root=x.root,.parent=x.parent,.object=x.object};
@@ -738,7 +738,14 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
     if(request==NVG_IOCTL_RM_ALLOC64){
         va_list ap;va_start(ap,request);
         struct nvg_rm_alloc64 *arg=va_arg(ap,struct nvg_rm_alloc64 *);
-        va_end(ap);return ioctl_result(fd,request,alloc64(fd,arg));
+        va_end(ap);int rc=alloc64(fd,arg);
+        if(rc<0&&arg){
+            int saved=errno,ge=*nvg_errno_location();
+            fprintf(stderr,"NVG_ALLOC64_REFUSED root=0x%x parent=0x%x object=0x%x class=0x%x params_present=%u rights_present=%u size=%u flags=0x%x errno=%d\n",
+                arg->root,arg->parent,arg->object,arg->cls,!!arg->params,!!arg->rights,arg->size,arg->flags,ge);
+            errno=saved;*nvg_errno_location()=ge;
+        }
+        return ioctl_result(fd,request,rc);
     }
     if(request==NVG_IOCTL_RM_ALLOC){
         va_list ap;va_start(ap,request);
