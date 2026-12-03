@@ -58,8 +58,28 @@ ASTC (0) y tile shaders (0) salen bien: no se prometen.
 
 Para Metal, estas funciones no existen en este dispositivo aunque el hardware las tenga. Para cada una, NVGMetal tiene que decidir entre declararla, con su prueba en MetalTest, o seguir negándola. Las respuestas dependen de lo que declara el dispositivo (`featureProfile`, `targetDeviceArchitecture` y similares). El siguiente paso es averiguar qué declaración activa cada familia.
 
+## Pasada 2: ruta propietaria (plugin de desarrollo, `--plugin`)
+
+Datos: [family-answers-run2-proprietary.json](family-answers-run2-proprietary.json).
+- Dispositivo: "NVIDIA GeForce RTX 5050 (NVMTL over NVIDIA GeForce RTX 5050)", ya sin NVK. Es el mismo `registryID`, con 231 respuestas tomadas de `device-ivar`.
+- Lanzada una vez por Isaac. Guarda limpia: WindowServer en el PID 204 y los 30 contadores de fallo a 0 antes y después.
+- La fachada creó el `VkDevice` (RM 620.70.06), con solo los `NVG_CONTROL_REFUSED errno=95` habituales.
+
+**Solo cambian cinco claves, y todas pasan de 1 a 0:**
+
+| clave | NVK | propietaria |
+|---|---|---|
+| `familySupportsProgrammableSamplePositions` | 1 | 0 |
+| `familySupportsRayTracingTraversalMetrics` | 1 | 0 |
+| `areProgrammableSamplePositionsSupported` | 1 | 0 |
+| `supportsRaytracing` | 1 | 0 |
+| `supportsRaytracingFromRender` | 1 | 0 |
+
+El resto queda igual, incluidas las siete contradicciones de la sección 1 y Metal 4.
+
+**Hallazgo nuevo:** en la ruta propietaria, el getter público `supportsRaytracing` dice 0, pero la familia sigue diciendo 1 en el resto de ray tracing: `RayTracingCurves`, `ICBs`, `MultiLevelInstancing`, `PerPrimitiveData`, `BuffersFromTables`, `IndirectInstanceAccelerationStructureBuild` y `HeapAccelerationStructureAllocation`. Es otra contradicción entre las dos tablas, y en este caso en sentido contrario: el driver sí tiene `rayQuery` y aceleración de BVH, y es el plugin el que lo apaga en la API pública. Para NVGMetal, el ray tracing es un claim que hay que decidir con su prueba (grupo F) y declarar igual en las dos tablas.
+
 ## Pendiente
 
-- La pasada 2, por la ruta propietaria (`--plugin` con el plugin de desarrollo), y el diff contra la pasada 1.
 - Mapear qué propiedad declarada por el dispositivo cambia cada respuesta, empezando por `MeshShaders`, `Int64`, `SIMDGroupMatrix` y Metal 4.
 - Añadir a `nvgmetal-caps.json` una regla que compruebe que cada claim público coincide con la familia (sección 1).
