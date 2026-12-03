@@ -15,5 +15,8 @@ done
 # Stage 146: optional libcuda.so.1, mapped only when the vendor closure dlopen()s it.
 (cd .. && python3 inproc_manifest.py --optional libcuda.so.620.70.06 --output build/nvg-optional-libcuda.manifest)
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" inproc/test_inproc_icd.c -o ../build/test_inproc_icd
+# Stage 146 physical probe of the optional module (ray queries, VK_NVX_binary_import, capability dump).
+python3 inproc/gen_rt_probe_spv.py >/dev/null
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" -Iinproc inproc/test_rt_probe.c -o ../build/test_rt_probe
 nm -gU ../build/libnvg_vulkan.dylib | grep -E 'vk_icd|nvg_backend' 
 echo "INPROC_BUILD PASS $(cd ../build && pwd)/libnvg_vulkan.dylib"

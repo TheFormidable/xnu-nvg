@@ -49,3 +49,12 @@ EXPORT int nvg_backend_optional_v1(char *out, size_t cap) {
     if (!out || !cap || nvg_inproc_load()) return -1;
     return nvg_inproc_optional(out, cap);
 }
+/* Stage 146, NGI draft §8 (nvg_module_load): load an optional module explicitly, through the same link
+ * namespace and the same deferred path the vendor's own dlopen takes. Only "cuda" exists. 0 loaded;
+ * -2 unknown name; -1 refused (nvg_backend_optional_v1 says why). Never falls back to anything. */
+EXPORT int nvg_module_load_v0(const char *name) {
+    if (!name || strcmp(name, "cuda")) return -2;
+    if (nvg_inproc_load()) return -1;
+    void *(*dl)(const char *, int) = (void *(*)(const char *, int))nvg_inproc_abi_symbol("nvg_dlopen");
+    return dl && dl("libcuda.so.1", 2) ? 0 : -1;
+}
