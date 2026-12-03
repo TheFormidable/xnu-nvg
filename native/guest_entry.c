@@ -770,7 +770,7 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
         if(mach_vm_read_overwrite(mach_task_self(),(uintptr_t)arg,sizeof(p),(mach_vm_address_t)(uintptr_t)&p,&copied)!=KERN_SUCCESS||copied!=sizeof(p)){
             *nvg_errno_location()=14;return ioctl_result(fd,request,-1);
         }
-        if(nvg_io_take())fprintf(stderr,"NVG_OS_EVENT_INPUT diagnostic_only=1 op=%s client=0x%x device=0x%x event_fd=%u status=0x%x\n",request==UINT64_C(0xc01046ce)?"alloc":"free",p.client,p.device,p.fd,p.status);
+        fprintf(stderr,"NVG_OS_EVENT_INPUT diagnostic_only=1 op=%s ioctl_fd=%d client=0x%x device=0x%x event_fd=%u status=0x%x\n",request==UINT64_C(0xc01046ce)?"alloc":"free",fd,p.client,p.device,p.fd,p.status);
 #endif
         *nvg_errno_location()=95;return ioctl_result(fd,request,-1);
     }
