@@ -368,6 +368,13 @@ static int optional_load(unsigned id) {
     if (id != OPTIONAL_ID || O.state != 1) return -1;
     O.triggers++;
     double t0 = now_ms();
+    /* diagnostics only: from the first optional dlopen on, log the guest's link, path, syscall
+     * and RM traffic (bounded budgets per facility); results are unchanged */
+    if (getenv("NVG_OPTIONAL_TRACE") && !strcmp(getenv("NVG_OPTIONAL_TRACE"), "1")) {
+        static const char *const tr[] = { "nvg_link_trace_enable", "nvg_syscall_trace_enable", "nvg_consumer_trace_enable",
+            "nvg_fs_trace_enable", "nvg_device_trace_enable", "nvg_path_trace_enable", "nvg_ioctl_trace_enable" };
+        for (size_t k = 0; k < sizeof tr / sizeof tr[0]; k++) { void (*f)(void) = dlsym(M.abi, tr[k]); if (f) f(); }
+    }
     note("optional %s requested by the vendor closure: mapping", OPT.soname);
     struct module *m = &OPT;
     if (map_module(m, g_dir) || relocate(m)) return optional_fail();
