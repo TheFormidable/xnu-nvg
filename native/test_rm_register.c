@@ -15,7 +15,7 @@ static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);cal
 static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries,heap_allocs,heap_frees;
 static unsigned dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees,display_allocs,display_frees,extra_sub_freed,info_v2_calls;
 static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees,fb_allocs,fb_frees,fb_refuse;
-static unsigned map_starts,map_updates,map_cpu_ends,map_rm_ends;
+static unsigned map_starts,map_updates,map_cpu_ends,map_rm_ends,map_fail_clean;
 static _Alignas(4096) unsigned char map_fixture[65536];
 static int32_t numa_node=-1;
 static int attached_present=1;
@@ -101,7 +101,8 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
 }
 static int fixture_map_start(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,uint32_t *status){
     (void)p;assert(c==17&&d==23&&root==0x1234&&sub==0x789a&&memory==0xbee01000u);
-    *out=(struct nvg_persistent_map){.linear=0x123000,.address=(uintptr_t)map_fixture,.rm_live=1,.io_live=1};
+    if(map_fail_clean){out->safe_failure=1;*status=0;return 5;}
+    *out=(struct nvg_persistent_map){.linear=0x123000,.address=(uintptr_t)map_fixture,.rm_live=1,.io_live=1,.reply_flags=0x10000};
     *status=0;map_starts++;return 0;
 }
 static int fixture_map_update(void *p,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,uint32_t *status){
@@ -743,7 +744,14 @@ int main(void){
     struct nvg_linux_map_mem mm={.root=oroot.object,.device=osa.object,.memory=ma.object,.length=65536,.fd=mapfd};
     mm.length=4096;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&mm)==-1&&*e==95&&!map_starts);
     mm.length=65536;mm.fd=od;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&mm)==-1&&*e==16&&!map_starts);
-    mm.fd=mapfd;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&mm)&&!mm.status&&mm.linear==NVG_WORKER_MAP_OFFSET&&map_starts==1);
+    assert(nvg_map_reply_flags_valid(0)&&nvg_map_reply_flags_valid(0x8000)&&nvg_map_reply_flags_valid(0x10000));
+    assert(!nvg_map_reply_flags_valid(0x18000)&&!nvg_map_reply_flags_valid(0x100)&&!nvg_map_reply_flags_valid(0x40000));
+    mm.fd=mapfd;map_fail_clean=1;
+    struct nvg_linux_map_mem unchanged=mm;
+    assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&mm)==-1&&*e==5&&!memcmp(&unchanged,&mm,sizeof(mm))&&!map_starts);
+    map_fail_clean=0;
+    assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&mm)&&!mm.status&&mm.linear==NVG_WORKER_MAP_OFFSET&&mm.flags==0x10000&&map_starts==1);
+    puts("RM_WORKER_MAP_OUTPUT_FLAGS_FIXTURE PASS: native IN/OUT mapping mode and recoverable rollback");
     uint64_t address=0;
     assert(nvg_guest_map_claim(mapfd,65536,7,1,mm.linear,&address)==-1&&*e==95&&!address);
     assert(!nvg_guest_map_claim(mapfd,65536,3,1,mm.linear,&address)&&address==(uintptr_t)map_fixture);

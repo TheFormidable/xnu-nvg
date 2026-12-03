@@ -1788,11 +1788,12 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
                 uint32_t status=UINT32_MAX;struct nvg_persistent_map p={0};
                 rc=pmap_start(context,o->cookie,d->cookie,r->handle,r->subdevice_native,s->native,&p,&status);
                 if(!rc&&(status==UINT32_MAX||(!status&&(!p.rm_live||!p.io_live||!p.address||
-                    (p.address&4095u)||p.address>UINTPTR_MAX-NVG_WORKER_MAP_BYTES))||
+                    (p.address&4095u)||p.address>UINTPTR_MAX-NVG_WORKER_MAP_BYTES||
+                    !nvg_map_reply_flags_valid(p.reply_flags)))||
                     (status&&(p.rm_live||p.io_live))))rc=5;
                 if(p.rm_live||p.io_live){s->map=p;s->map_target=target_id;d->refs++;}
-                if(rc)o->root_uncertain=1;
-                else{arg->status=status;if(!status)arg->linear=NVG_WORKER_MAP_OFFSET;}
+                if(rc){if(!p.safe_failure||p.rm_live||p.io_live)o->root_uncertain=1;}
+                else{arg->status=status;if(!status){arg->linear=NVG_WORKER_MAP_OFFSET;arg->flags=p.reply_flags;}}
                 fprintf(stderr,"NVG_PERSISTENT_MAP_PREPARE rc=%d status=0x%x rm=%u io=%u bytes=%llu\n",rc,status,p.rm_live,p.io_live,(unsigned long long)arg->length);
             }
         }

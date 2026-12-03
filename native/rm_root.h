@@ -87,8 +87,13 @@ _Static_assert(sizeof(struct nvg_linux_update_map)==40&&sizeof(struct nvg_linux_
 #define NVG_WORKER_MAP_OFFSET UINT64_C(65536)
 struct nvg_persistent_map {
     uint64_t linear,address;
-    uint32_t rm_live,io_live;
+    uint32_t rm_live,io_live,reply_flags,safe_failure;
 };
+/* NVIDIA NVOS33_FLAGS_MAPPING is an IN/OUT two-bit field (16:15).
+ * Input policy stays flags=0; accept only the documented output modes. */
+static inline int nvg_map_reply_flags_valid(uint32_t flags){
+    return flags==0||flags==0x8000u||flags==0x10000u;
+}
 typedef int (*nvg_pmap_start_fn)(void *,uintptr_t,uintptr_t,uint32_t,uint32_t,uint32_t,struct nvg_persistent_map *,uint32_t *);
 typedef int (*nvg_pmap_update_fn)(void *,uintptr_t,uint32_t,uint32_t,uint32_t,struct nvg_persistent_map *,uint32_t *);
 typedef int (*nvg_pmap_end_fn)(void *,uintptr_t,uintptr_t,uint32_t,uint32_t,uint32_t,struct nvg_persistent_map *,int,uint32_t *);
