@@ -57,14 +57,17 @@ vertex and fragment NVucs read and write exactly the attributes of the driver's 
 
 | map | what air2nvvm replaces | MetalTest decides |
 |---|---|---|
-| `vf.map` | testVert, testFrag, fullTri, solidFrag, discardDepthFrag, primFrag, stageInVert, stageInFrag, meshFrag, tessFrag | raster_*, discard_depth_export, points_lines_strips, vertex_descriptor_instancing, mesh_shader, tessellation_quad, mrt8_formats, dual_source_blend, programmable_sample_positions |
+| `vf.map` | testVert, testFrag, fullTri, solidFrag, discardDepthFrag, primFrag, stageInVert, stageInFrag, meshFrag, tessFrag, dualFrag, mrt8Frag | raster_*, discard_depth_export, points_lines_strips, vertex_descriptor_instancing, mesh_shader, tessellation_quad, mrt8_formats, dual_source_blend, programmable_sample_positions |
 | `compute2.map` | makeIndirect, mathOracle, halfOracle, int32Oracle, int64Oracle, dispatchShape, bigGrid, makeDispatchArgs, indirectTarget, hazardWrite, hazardRead, texBufferWrite, packedReads (both ABIs), incr | the oracles of each |
 | `scene.map` | sceneFragment and its vertex shader fullscreen | the scene against a driver reference (PSNR) |
 | `n8.map` | all of the above plus the seven of `all.map` | the whole suite |
 
-Left with the driver, and why: primVert (its vertex-output map differs from the driver's), mrt8Frag (render target
-6 writes w, the driver's does not), dualFrag (air2nvvm loses the index-1 output of dual-source blending),
-geometry/geometryFrag (two float3 varyings: the SPIR-V has no names to place them), everything in the bindless set 2
+dualFrag: air2nvvm wrote both dual-source outputs to render target 0; `[[color(0), index(1)]]` now goes to render
+target 1 as in the driver's NVuc, which ours now equals instruction for instruction and section for section.
+mrt8Frag: ours also writes w of render target 6, which the driver's leaves out (it knows the attachment format;
+the hardware drops components a format does not have, and Metal's function returns all four).
+
+Left with the driver, and why: primVert (its vertex-output map differs from the driver's), geometry/geometryFrag (two float3 varyings: the SPIR-V has no names to place them), everything in the bindless set 2
 (textures, argument buffers), visible function tables.
 
 sceneFragment on the CPU: 1989 instructions against the driver's 2578, no jump table (the driver's has 9 BRX), no
