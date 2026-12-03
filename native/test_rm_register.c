@@ -16,7 +16,7 @@ static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,
 static unsigned dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees,display_allocs,display_frees,extra_sub_freed,info_v2_calls;
 static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees,fb_allocs,fb_frees,fb_refuse;
 static unsigned map_starts,map_updates,map_cpu_ends,map_rm_ends,map_fail_clean,tsg_allocs,tsg_frees;
-static unsigned channel_allocs,channel_frees,engine_allocs,engine_frees,channel_schedules,sem_binds,sem_unbinds,sem_frees,notifier_allocs,notifier_frees,ctxprop_calls,zcull_binds,lg_promotions;
+static unsigned channel_allocs,channel_frees,engine_allocs,engine_frees,channel_schedules,sem_binds,sem_unbinds,sem_frees,notifier_allocs,notifier_frees,ctxprop_calls,zcull_binds,lg_promotions,preempt_modes;
 static _Alignas(4096) unsigned char heap_map_fixture[524288];
 static _Alignas(4096) unsigned char map_fixture[65536],map_fixture2[65536],map_rusd[4096];
 static int32_t numa_node=-1;
@@ -211,7 +211,8 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&!a->data.alloc.range_begin);
         assert((a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==8&&a->data.alloc.size==(a->data.alloc.memory==1?131072:262144))||
                (a->data.alloc.attr==0x22800000u&&a->data.alloc.attr2==4&&a->data.alloc.size==8448)||
-               (a->data.alloc.attr==0xa2800000u&&a->data.alloc.attr2==8&&a->data.alloc.size==16384));
+               (a->data.alloc.attr==0xa2800000u&&a->data.alloc.attr2==8&&a->data.alloc.size==16384)||
+               (a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==4&&a->data.alloc.size==1048576&&a->data.alloc.memory==2));
         if(a->data.alloc.size==8448)a->data.alloc.size=12288;
         a->status=0;return 0;
     }
@@ -267,6 +268,12 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         uint32_t *p=(void*)(uintptr_t)q->params;
         assert(q->client==0x1234&&q->object==0x6789&&q->size==12&&p[0]==8&&!p[1]&&!p[2]);
         p[1]=4096;p[2]=ctxprop_calls++?0x20000:0x50000;q->status=0;return 0;
+    }
+    if(q->cmd==NVG_GR_PREEMPTION_MODE){
+        const struct nvg_gr_preemption_mode *m=(const void*)(uintptr_t)q->params;
+        assert(q->client==0x1234&&q->object==0x789a&&q->size==32&&m->flags==3&&m->gfxp==1&&m->cilp==2&&!m->route_flags&&!m->route);
+        assert(m->channel==0xbee04000u||(preempt_modes&&m->channel!=0xbee04000u));
+        preempt_modes++;q->status=0;return 0;
     }
     if(q->cmd==NVG_GR_LG_SECTOR_PROMOTION){
         const uint32_t *v=(const void*)(uintptr_t)q->params;
@@ -725,6 +732,15 @@ int main(void){
             iph.data.alloc.attr=0xa2000000u;iph.data.alloc.attr2=8;iph.data.alloc.size=131072;
             iph.data.alloc.range_end=UINT64_MAX;
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&iph)&&!iph.status);
+            {
+                struct nvg_heap32 sys4=iph;sys4.data.alloc.memory=2;sys4.data.alloc.attr2=4;sys4.data.alloc.size=1048576;
+                struct nvg_heap32 bad4=sys4;bad4.data.alloc.attr=0xa2800000u;
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&bad4)==-1&&*e==95);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sys4)&&!sys4.status);
+                struct nvg_rm_free sys4f={.root=a.object,.parent=dc.object,.object=2};
+                assert(!nvg_guest_root_free(c,&sys4f)&&!sys4f.status);
+                puts("RM_WORKER_ICD_SYSMEM_ATTR2_FIXTURE PASS: exact 1MiB attr 0xa2000000/attr2 4 profile, cached variant refused, owned free");
+            }
             struct nvg_dma_map idm={.root=a.object,.device=dc.object,.dma=ih.data.alloc.memory,.memory=1,.length=131072,.flags=24};
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&idm)&&!idm.status&&idm.dma_offset==0x8000000&&worker_dma_binds==2);
             struct nvg_rm_free ihf={.root=a.object,.parent=dc.object,.object=ih.data.alloc.memory};
@@ -1270,6 +1286,16 @@ int main(void){
                     promo=2;lq.size=8;assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==95);
                     lq.size=4;lq.object=osa.object;assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==22);
                     lq.object=channel_a.object;assert(!nvg_guest_gpu_info(oc,&lq)&&!lq.status&&lg_promotions==1&&promo==2);
+                    struct nvg_gr_preemption_mode pm={.flags=3,.channel=channel_a.object,.gfxp=1,.cilp=2,.route=1};
+                    struct nvg_rm_control pq={.client=oroot.object,.object=osa.object,.cmd=NVG_GR_PREEMPTION_MODE,.params=(uintptr_t)&pm,.size=32};
+                    assert(nvg_guest_gpu_info(oc,&pq)==-1&&*e==95&&!preempt_modes);
+                    pm.route=0;pm.flags=4;assert(nvg_guest_gpu_info(oc,&pq)==-1&&*e==95);
+                    pm.flags=3;pm.cilp=3;assert(nvg_guest_gpu_info(oc,&pq)==-1&&*e==95);
+                    pm.cilp=2;pm.channel=0xdead;assert(nvg_guest_gpu_info(oc,&pq)==-1&&*e==22);
+                    pm.channel=channel_a.object;pq.object=oda.object;assert(nvg_guest_gpu_info(oc,&pq)==-1&&*e==22&&!preempt_modes);
+                    pq.object=osa.object;assert(!nvg_guest_gpu_info(oc,&pq)&&!pq.status&&preempt_modes==1&&pm.channel==channel_a.object);
+                    pm.channel=group_a.object;assert(!nvg_guest_gpu_info(oc,&pq)&&!pq.status&&preempt_modes==2);
+                    puts("RM_WORKER_ICD_PREEMPTION_MODE_FIXTURE PASS: owned channel/TSG translation, flag/mode enums, default GR route and subdevice ownership");
                     puts("RM_WORKER_ICD_LG_PROMOTION_FIXTURE PASS: owned channel translation, enum bound, exact size and input-only word");
                     puts("RM_WORKER_ICD_ZCULL_BIND_FIXTURE PASS: owned channel/TSG translation, exact native ZCULL size/alignment mapping, mode and client refusal, single bind and pinned buffer");
                     struct nvg_rm_free blocked={.root=oroot.object,.parent=oda.object,.object=1};

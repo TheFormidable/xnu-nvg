@@ -153,6 +153,11 @@ _Static_assert(sizeof(struct nvg_cpu_info)==108&&offsetof(struct nvg_cpu_info,co
 /* NV0090_CTRL_CMD_SET_LG_SECTOR_PROMOTION on a channel's graphics context:
  * one NV0090_CTRL_SET_LG_SECTOR_PROMOTION_TYPE word (NONE, 64B, 128B). */
 #define NVG_GR_LG_SECTOR_PROMOTION 0x90010bu
+/* NV2080_CTRL_CMD_GR_SET_CTXSW_PREEMPTION_MODE: flags (CILP bit0, GFXP bit1),
+ * hChannel, graphics and compute modes, NV2080_CTRL_GR_ROUTE_INFO. */
+#define NVG_GR_PREEMPTION_MODE 0x20801210u
+struct nvg_gr_preemption_mode {uint32_t flags,channel,gfxp,cilp,route_flags,route_pad;uint64_t route;};
+_Static_assert(sizeof(struct nvg_gr_preemption_mode)==32,"NV2080_CTRL_GR_SET_CTXSW_PREEMPTION_MODE_PARAMS");
 struct nvg_zcull_bind {uint32_t client,channel;uint64_t va;uint32_t mode,pad;};
 _Static_assert(sizeof(struct nvg_zcull_bind)==24,"NV2080_CTRL_GR_CTXSW_ZCULL_BIND_PARAMS");
 #define NVG_GLOBAL_SM_ORDER 0x2080121bu

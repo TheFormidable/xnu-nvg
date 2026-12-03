@@ -881,6 +881,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
 static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_zcull_bind(nvg_vfd fd,struct nvg_rm_control *arg);
+static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg);
 static int channel_control(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery)return worker_channel_command(fd,arg);
     if(arg->flags||arg->size!=sizeof(struct nvg_channel_control_word))return 95;
@@ -1502,6 +1503,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==0x801707u)return worker_context_properties(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_ZCULL_BIND)return worker_zcull_bind(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_LG_SECTOR_PROMOTION)return worker_channel_command(fd,arg);
+    if(root_discovery&&arg->cmd==NVG_GR_PREEMPTION_MODE)return worker_preemption_mode(fd,arg);
     if(arg->cmd==0x2080220bu||arg->cmd==0x2080220cu)return worker_watchdog(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_SIZE)return worker_zbc_range(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_ENTRY)return worker_zbc_entry(fd,arg);
@@ -2458,6 +2460,36 @@ static int worker_zcull_bind(nvg_vfd fd,struct nvg_rm_control *arg){
     if(rc&&rc!=5)fprintf(stderr,"NVG_ICD_ZCULL_BIND_REFUSED channel=0x%x mode=%u buffer=0x%llx errno=%d\n",p.channel,p.mode,(unsigned long long)p.va,rc);
     pthread_mutex_unlock(&lock);return rc;
 }
+/* NV2080_CTRL_CMD_GR_SET_CTXSW_PREEMPTION_MODE on the owned subdevice for
+ * an owned channel or TSG. Only the CILP/GFXP flag bits and the public mode
+ * enums are admitted; GR routing must be the default (no SMC partition).
+ * This control names no buffer: RM keeps buffer policy and returns status. */
+static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg){
+    struct nvg_gr_preemption_mode p={0};
+    if(arg->flags||arg->size!=sizeof(p))return 95;
+    int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
+    if((p.flags&~3u)||p.gfxp>2||p.cilp>2||p.route_flags||p.route_pad||p.route)rc=95;
+    pthread_mutex_lock(&lock);int i=find(fd);if(!rc)rc=9;
+    if(rc==9&&ready&&i>=0){
+        struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
+        struct discovery_channel *c=worker_find_channel(r,p.channel);
+        struct discovery_tsg *t=NULL;
+        if(r&&!c)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==p.channel)t=&r->tsg[k];
+        if(o->device)rc=25;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->subdevice_native||arg->object!=r->subdevice_guest||(!c&&!t))rc=22;
+        else{
+            struct nvg_gr_preemption_mode n=p;n.channel=c?c->native:t->native;
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=NVG_GR_PREEMPTION_MODE,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=NVG_GR_PREEMPTION_MODE||q.flags||q.params!=(uintptr_t)&n||q.size!=sizeof(n)||q.status==UINT32_MAX))rc=5;
+            if(rc)o->root_uncertain=1;else arg->status=q.status;
+            fprintf(stderr,"NVG_ICD_PREEMPTION_MODE_NATIVE target=%s flags=0x%x gfxp=%u cilp=%u rc=%d status=0x%x\n",c?"channel":"tsg",p.flags,p.gfxp,p.cilp,rc,q.status);
+        }
+    }
+    if(rc&&rc!=5)fprintf(stderr,"NVG_ICD_PREEMPTION_MODE_REFUSED channel=0x%x flags=0x%x gfxp=%u cilp=%u route=0x%x/0x%llx errno=%d\n",p.channel,p.flags,p.gfxp,p.cilp,p.route_flags,(unsigned long long)p.route,rc);
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int worker_free_sem(struct object *o,struct discovery_root *r,struct discovery_semaphore *sem,uint32_t *status){
     for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++)for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)
         if(r->channels[i].sem[k].surface==sem->guest)return 16;
@@ -2919,6 +2951,8 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
      * size/handle are variable, allocation is performed by RM. */
     if(a->flags==0x400du&&!a->alignment)
         return ((a->attr==0xa2000000u||a->attr==0xa2800000u)&&a->attr2==8)||
+               /* Stage 142 device-creation profile: 1 MiB, attr2 4. */
+               (a->attr==0xa2000000u&&a->attr2==4)||
                ((a->attr==0x42000000u||a->attr==0x42800000u||a->attr==0x22800000u||a->attr==0x22000000u)&&
                 (a->attr2==4||a->attr2==8))||
                (a->attr==0x800000u&&a->attr2==4);
