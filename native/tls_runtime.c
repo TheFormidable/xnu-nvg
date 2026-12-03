@@ -19,10 +19,10 @@ static void destroy(void *p) {
     for (unsigned i=1;i<=N;i++) free(b->block[i]);
     free(b);
 }
-int nvg_tls_register(unsigned id,const void *data,size_t filesz,size_t memsz,size_t align) {
+static int add(unsigned id,const void *data,size_t filesz,size_t memsz,size_t align,int late) {
     if (!id || id>N || !memsz || memsz>LIMIT || filesz>memsz || (filesz && !data) || !align || (align&(align-1)) || align>LIMIT) return EINVAL;
     int rc=pthread_mutex_lock(&lock); if(rc) return rc;
-    if(frozen || modules[id].memsz) rc=EBUSY;
+    if(frozen!=late || modules[id].memsz) rc=EBUSY;
     else if(memsz>LIMIT-total) rc=ENOMEM;
     else {
         unsigned char *p=filesz?malloc(filesz):NULL;
@@ -35,6 +35,8 @@ int nvg_tls_register(unsigned id,const void *data,size_t filesz,size_t memsz,siz
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+int nvg_tls_register(unsigned id,const void *data,size_t filesz,size_t memsz,size_t align){return add(id,data,filesz,memsz,align,0);}
+int nvg_tls_register_late(unsigned id,const void *data,size_t filesz,size_t memsz,size_t align){return add(id,data,filesz,memsz,align,1);}
 int nvg_tls_freeze(void) {
     int rc=pthread_mutex_lock(&lock);if(rc)return rc;
     if(!frozen){rc=pthread_key_create(&key,destroy);if(!rc)frozen=1;}

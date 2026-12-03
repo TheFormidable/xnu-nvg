@@ -1,0 +1,3 @@
+define void @main_4() #0 {
+%3 = call <4 x i32> @llvm.nvvm.tex.query.composite(i32 0, i64 %2, i32 1)
+%11 = call i32 @llvm.nvvm.tex.query(i32 51, i64 %10, i32 0)

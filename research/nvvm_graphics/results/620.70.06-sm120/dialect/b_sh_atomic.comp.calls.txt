@@ -1,0 +1,2 @@
+define void @main_4() #0 {
+%12 = call i32 @nv.glv.atomic_p3_i(ptr addrspace(3) %10, i32 %11, i32 65537, i32 undef)

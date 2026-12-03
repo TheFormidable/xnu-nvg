@@ -30,6 +30,11 @@
  *   NVG_AIR2NVVM_MODE=n       the compile mode of a substituted GLVC (req+0x208), default 3 (SOLID complete, the
  *                             dialect air2nvvm writes); the driver's own compiles use 1 (SOLID partial)
  *   NVG_AIR2NVVM_TRACE=1      one line per GLV* call
+ *   NVG_AIR2NVVM_LOWERDUMP=1  with _DIR: also N-<model>-<entry>.lower.txt (the lowering input as the ICD passed it:
+ *                             the 0x88 bytes Lower reads, the knob string at +0x60 and every non-zero 0x90-byte entry
+ *                             of the descriptor layout at +0x48) and N-...lower.glvc (the GLVC serialized right after
+ *                             Lower returns, before the ICD touches the module again), to tell where the resolved
+ *                             record words come from. Read-only; no effect on what the driver compiles
  * Log lines go to stderr prefixed "AIR2NVVM".
  */
 #include <pthread.h>
@@ -69,7 +74,9 @@ static const fwd_t g_thunk[NFWD] = { fwd0, fwd1, fwd2, fwd3, fwd4, fwd5, fwd6, f
     fwd31, fwd32, fwd33, fwd34, fwd35, fwd36, fwd37, fwd38, fwd39 };
 
 /* ---------- the shader the current thread lowered last ---------- */
-struct shader { int valid; unsigned model; char entry[128]; uint64_t spv_hash; size_t spv_len; uintptr_t module; const char *sub; unsigned char *spv; };
+struct shader { int valid; unsigned model; char entry[128]; uint64_t spv_hash; size_t spv_len; uintptr_t module; const char *sub; unsigned char *spv;
+                unsigned char *early; size_t early_len; char *lowerdump; };
+static uint32_t g_last_sm;   /* creq+0x10 of the last compile: GLVSerializeGLVC needs it */
 static __thread struct shader t_last;
 
 static uint64_t fnv1a(const unsigned char *p, size_t n) {
@@ -83,6 +90,50 @@ typedef int (*lower_fn)(void *, void *, void *);
 typedef int (*compile_fn)(void *, void *, void *);
 typedef void (*sglvc_fn)(void *, void *);
 typedef int (*dglvc_fn)(void *, void *, void *);
+
+static void *host_alloc(void *ctx, size_t n);
+/* NVG_AIR2NVVM_LOWERDUMP: what Lower read (fields found by tracing Lower on the CPU: in+0x0..0x87, the string at
+ * in+0x60, the layout at in+0x48: u32 nsets at +4, u32 count[i] at +8+4i, entry array pointer[i] at +0x88+8i,
+ * entries of 0x90 bytes) and the GLVC as Lower left it */
+static void lower_dump(struct shader *s, void *req, void *in, void *out, int rc) {
+    size_t cap = 4 << 20, n = 0; char *t = malloc(cap);  /* n8 cut set 0 at binding 186 with 64 KiB */ if (!t) return;
+#define P(...) do { if (n < cap) n += (size_t)snprintf(t + n, cap - n, __VA_ARGS__); } while (0)
+    const unsigned char *i = in;
+    for (unsigned o = 0; o < 0x88; o += 8) { uint64_t v; memcpy(&v, i + o, 8); if (v) P("in+0x%03x = 0x%016llx\n", o, (unsigned long long)v); }
+    const char *knobs = *(const char *const *)(i + 0x60);
+    if (knobs) P("in+0x60 string \"%.*s\"\n", 2000, knobs);
+    const unsigned char *lay = *(const unsigned char *const *)(i + 0x48);
+    if (lay) {
+        uint32_t nsets = *(const uint32_t *)(lay + 4);
+        P("layout nsets %u\n", nsets);
+        for (uint32_t k = 0; k < nsets && k < 32; k++) {
+            uint32_t cnt = *(const uint32_t *)(lay + 8 + 4 * k);
+            const unsigned char *e = *(const unsigned char *const *)(lay + 0x88 + 8 * k);
+            P("layout set %u count %u%s\n", k, cnt, e ? "" : " (no entries)");
+            for (uint32_t b = 0; e && b < cnt && b < 4096; b++) {
+                const unsigned char *x = e + 0x90 * b; int nz = 0;
+                for (unsigned o = 0; o < 0x90; o++) nz |= x[o];
+                if (!nz) continue;
+                P("layout set %u binding %u:", k, b);
+                for (unsigned o = 0; o < 0x90; o += 4) P(" %08x", *(const uint32_t *)(x + o));
+                P("\n");
+            }
+        }
+    }
+#undef P
+    s->lowerdump = t;
+    sglvc_fn ser = (sglvc_fn)g_real_lookup("GLVSerializeGLVC");
+    if (!rc && ser && g_last_sm) {
+        unsigned char *fc = calloc(1, 0x200);
+        if (fc) {
+            *(void **)fc = out; *(void **)(fc + 8) = *(void **)((unsigned char *)out + 0x20); *(uint32_t *)(fc + 0x10) = g_last_sm;
+            void *a0[4] = { req, 0, fc, (void *)host_alloc }, *a1[2] = { 0, 0 };
+            ser(a0, a1);
+            s->early = a1[0]; s->early_len = (size_t)(uintptr_t)a1[1];
+            free(fc);
+        }
+    }
+}
 
 static int w_lower(void *req, void *in, void *out) {
     lower_fn real = (lower_fn)g_real_lookup("GLVLowerToNVVMIR");
@@ -98,7 +149,8 @@ static int w_lower(void *req, void *in, void *out) {
     s.module = *(uintptr_t *)((unsigned char *)out + 0x20);
     s.sub = s.spv_hash ? mapped(&s, spv) : NULL;
     if (s.spv_hash && env("NVG_AIR2NVVM_DIR") && (s.spv = malloc(s.spv_len))) memcpy(s.spv, spv, s.spv_len);
-    free(t_last.spv);
+    if (env("NVG_AIR2NVVM_DIR") && env("NVG_AIR2NVVM_LOWERDUMP")) lower_dump(&s, req, in, out, rc);
+    free(t_last.spv); free(t_last.early); free(t_last.lowerdump);
     t_last = s;
     logf_("lower model=%u entry=%s spirv=%zu bytes fnv=%016llx rc=%d", s.model, s.entry, s.spv_len, (unsigned long long)s.spv_hash, rc);
     return rc;
@@ -249,13 +301,18 @@ static unsigned char *splice_glvc(const struct glvc *ours, const struct glvc *ic
             splice(&y, a, z, t + ta, tz - ta);
             snprintf(note + strlen(note), notecap - strlen(note), "%s ", secs[k]);
         }
-    /* the dialect stays air2nvvm's: the driver's dp says GLVSOLID_Partial for its own SPIR-V lowering */
+    /* dp fields that stay air2nvvm's: glvSOLIDVersion (the driver's dp says GLVSOLID_Partial for its own SPIR-V
+     * lowering); canReplaceConstantDepth (false in air2nvvm's GLVC: with the driver's true, the compiler drops a
+     * constant fragment depth from the NVuc and the substituted pipeline lost it, MetalTest discard_depth_export
+     * in window n8; with false the NVuc writes it, SPH depth bit and register) */
     {
+        static const char *keepk[] = { "glvSOLIDVersion", "canReplaceConstantDepth" };
         const char *o = (const char *)ours->b + 24; size_t on = ours->yaml_end - 24;
-        if (has(what, "dp") && !field(o, on, "glvSOLIDVersion", &ta, &tz) && !field(y.p, y.n, "glvSOLIDVersion", &a, &z)) {
-            char keep[96]; size_t kn = tz - ta < sizeof keep ? tz - ta : sizeof keep - 1;
-            memcpy(keep, o + ta, kn); splice(&y, a, z, keep, kn);
-        }
+        for (unsigned k = 0; k < 2; k++)
+            if (has(what, "dp") && !field(o, on, keepk[k], &ta, &tz) && !field(y.p, y.n, keepk[k], &a, &z)) {
+                char keep[96]; size_t kn = tz - ta < sizeof keep ? tz - ta : sizeof keep - 1;
+                memcpy(keep, o + ta, kn); splice(&y, a, z, keep, kn);
+            }
     }
     static const char *opt[] = { "glvOptLevel", "glvDebugInfoLevel" }, *local[] = { "localSizeX", "localSizeY", "localSizeZ" };
     for (unsigned k = 0; k < 2 && has(what, "opt"); k++)
@@ -335,7 +392,7 @@ static int w_compile(void *req, void *creq, void *res) {
     compile_fn real = (compile_fn)g_real_lookup("GLVCompileNVVMIRToUCode");
     sglvc_fn ser = (sglvc_fn)g_real_lookup("GLVSerializeGLVC");
     dglvc_fn des = (dglvc_fn)g_real_lookup("GLVDeserializeGLVC");
-    struct shader s = t_last; t_last.valid = 0; t_last.spv = NULL;
+    struct shader s = t_last; t_last.valid = 0; t_last.spv = NULL; t_last.early = NULL; t_last.lowerdump = NULL;
     unsigned n; pthread_mutex_lock(&g_lock); n = g_seq++; pthread_mutex_unlock(&g_lock);
     const char *dir = env("NVG_AIR2NVVM_DIR");
     const char *sub = s.valid ? s.sub : NULL;
@@ -363,6 +420,8 @@ static int w_compile(void *req, void *creq, void *res) {
         char p[1200];
         if (icd) { snprintf(p, sizeof p, "%s.icd.glvc", base); write_file(p, icd, icd_len); }
         if (s.spv) { snprintf(p, sizeof p, "%s.spv", base); write_file(p, s.spv, s.spv_len); }
+        if (s.lowerdump) { snprintf(p, sizeof p, "%s.lower.txt", base); write_file(p, s.lowerdump, strlen(s.lowerdump)); }
+        if (s.early) { snprintf(p, sizeof p, "%s.lower.glvc", base); write_file(p, s.early, s.early_len); }
         snprintf(p, sizeof p, "%s.state.txt", base);
         FILE *f = fopen(p, "w");
         if (f) {
@@ -420,7 +479,8 @@ static int w_compile(void *req, void *creq, void *res) {
         rc = real(req, creq, res);
         if (dir) { logf_("compile #%u model=%u entry=%s rc=%d", n, s.model, s.entry, rc); if (!rc) save_nvuc(base, "icd", res); }
     }
-    free(icd); free(s.spv);
+    g_last_sm = *(uint32_t *)((unsigned char *)creq + 0x10);
+    free(icd); free(s.spv); free(s.early); free(s.lowerdump);
     return rc;
 }
 
