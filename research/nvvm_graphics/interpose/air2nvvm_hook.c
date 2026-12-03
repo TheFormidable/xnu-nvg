@@ -24,7 +24,9 @@
  *                             (OpEntryPoint, OpName) hold that name, or * any)
  *   NVG_AIR2NVVM_SPLICE=list  what the substituted GLVC takes from the driver's own GLVC of the same shader:
  *                             dp, cgopts, opt (glvOptLevel and glvDebugInfoLevel), local (localSizeX/Y/Z);
- *                             default "dp,cgopts,opt,local"; "none" keeps air2nvvm's YAML as packed
+ *                             records (the type-record words in which the ICD's lowering wrote where the pipeline
+ *                             layout put each resource, matched by class/set/binding, push members by index);
+ *                             default "dp,cgopts,opt,local,records"; "none" keeps air2nvvm's GLVC as packed
  *   NVG_AIR2NVVM_MODE=n       the compile mode of a substituted GLVC (req+0x208), default 3 (SOLID complete, the
  *                             dialect air2nvvm writes); the driver's own compiles use 1 (SOLID partial)
  *   NVG_AIR2NVVM_TRACE=1      one line per GLV* call
@@ -176,6 +178,39 @@ static int has(const char *list, const char *w) {
     return 0;
 }
 /* our GLVC with the chosen parts of the driver's YAML; returns a malloc'd blob */
+/* The words of a 264-byte type record in which the ICD's SPIR-V lowering writes where the pipeline layout put the
+ * resource (descriptor kind, constant bank / heap location; words 26 of composites are the member count and stay
+ * ours). Without them NVIDIA's compiler cannot place a storage buffer or a push member (CONTRACT.md §11e). */
+static const unsigned resolved_words[] = { 3, 26, 27, 28, 29, 38, 39, 40, 41, 42, 43, 44 };
+static int rec_key(const uint32_t *w, uint32_t k[4]) {
+    uint32_t cls = w[2] & 0xffff;
+    if (cls == 0x2200) { k[0] = 0x2200; k[1] = w[10]; k[2] = k[3] = 0; return 0; }       /* push member, by index */
+    if (cls == 0x2010) { k[0] = 0x2010; k[1] = k[2] = k[3] = 0; return 0; }              /* push block */
+    if (w[12] == 0xffffffffu || w[21] == 0xffffffffu) return -1;                         /* not a bound resource */
+    k[0] = cls & ~0x40u; k[1] = w[21]; k[2] = w[12]; k[3] = w[1]; return 0;
+}
+/* ours: n_ours type records (patched in place); icd: the driver's GLVC records. -1 if one of ours has no counterpart:
+ * the pipeline layout does not have that resource, and compiling it would read a descriptor nobody wrote. */
+static int resolve_records(unsigned char *ours, uint32_t n_ours, const unsigned char *icd, uint32_t n_icd, char *note, size_t cap) {
+    unsigned copied = 0;
+    for (uint32_t i = 0; i < n_ours; i++) {
+        uint32_t *w = (uint32_t *)(ours + 264u * i), k[4], kd[4];
+        if (rec_key(w, k)) continue;
+        const uint32_t *d = NULL;
+        for (uint32_t j = 0; j < n_icd && !d; j++) {
+            const uint32_t *x = (const uint32_t *)(icd + 264u * j);
+            if (!rec_key(x, kd) && !memcmp(k, kd, sizeof k)) d = x;
+        }
+        if (!d) { snprintf(note, cap, "records: no driver record for class 0x%x set %u binding %u", k[0], k[1], k[2]); return -1; }
+        for (unsigned r = 0; r < sizeof resolved_words / sizeof *resolved_words; r++) {
+            unsigned x = resolved_words[r];
+            if (x == 26 && (w[1] == 1 || w[1] == 2)) continue;
+            if (w[x] != d[x]) { w[x] = d[x]; copied++; }
+        }
+    }
+    snprintf(note, cap, "records(%u words) ", copied);
+    return 0;
+}
 static unsigned char *splice_glvc(const struct glvc *ours, const struct glvc *icd, const char *what, size_t *len, char *note, size_t notecap) {
     struct buf y = {0};
     put(&y, ours->b + 24, ours->yaml_end - 24);
@@ -209,6 +244,11 @@ static unsigned char *splice_glvc(const struct glvc *ours, const struct glvc *ic
     unsigned char *out = malloc(*len);
     memcpy(out, ours->b, 24); memcpy(out + 24, y.p, y.n); memcpy(out + 24 + y.n, ours->b + ours->yaml_end, rest);
     free(y.p);
+    if (has(what, "records")) {
+        int r = resolve_records(out + 24 + y.n + 1, *(const uint32_t *)(out + 4), icd->b + icd->yaml_end + 1, *(const uint32_t *)(icd->b + 4),
+                                note + strlen(note), notecap - strlen(note));
+        if (r < 0) { free(out); return NULL; }
+    }
     return out;
 }
 
@@ -312,10 +352,18 @@ static int w_compile(void *req, void *creq, void *res) {
             logf_("SUBSTITUTE #%u %s: %s is not a GLVC v4 file; refusing the compile", n, s.entry, sub);
             free(ours); free(icd); return 1;
         }
-        const char *what = env("NVG_AIR2NVVM_SPLICE") ? env("NVG_AIR2NVVM_SPLICE") : "dp,cgopts,opt,local";
+        const char *what = env("NVG_AIR2NVVM_SPLICE") ? env("NVG_AIR2NVVM_SPLICE") : "dp,cgopts,opt,local,records";
         unsigned char *blob = ours; size_t blen = len; char note[256] = "nothing";
-        if (strcmp(what, "none") && icd && !glvc_parse(icd, icd_len, &gi)) {
+        if (strcmp(what, "none")) {
+            if (!icd || glvc_parse(icd, icd_len, &gi)) {
+                logf_("SUBSTITUTE #%u %s: no GLVC of the driver's own to take the layout from; refusing the compile", n, s.entry);
+                free(ours); free(icd); return 1;
+            }
             blob = splice_glvc(&go, &gi, what, &blen, note, sizeof note);
+            if (!blob) {
+                logf_("SUBSTITUTE #%u %s: %s; refusing the compile", n, s.entry, note);
+                free(ours); free(icd); return 1;
+            }
         }
         if (dir) { char p[1200]; snprintf(p, sizeof p, "%s.air2nvvm.glvc", base); write_file(p, blob, blen); }
         unsigned char *req2 = calloc(1, 0x2000), *creq2 = calloc(1, 0x2000);

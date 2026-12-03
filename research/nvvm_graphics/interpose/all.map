@@ -1,5 +1,5 @@
 # <model> <entry | spv:name | fnv:hex | *> <glvc>; @/ is this directory (air2nvvm-run.sh rewrites it)
-# by entry name: the same GLVCs, for a MetalTest whose translator output changed since capture n2; vertex/fragment stay with the driver
+# by entry name: the same GLVCs, for a MetalTest whose translator output changed since capture n4; vertex/fragment stay with the driver
 5 spv:integerOracle @/integerOracle.glvc
 5 spv:floatOracle @/floatOracle.glvc
 5 spv:groupOracle @/groupOracle.glvc
