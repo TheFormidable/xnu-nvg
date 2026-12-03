@@ -3233,7 +3233,9 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
     if(a->flags==0xc00du&&!a->alignment&&a->attr2==4)
         return !a->attr||a->attr==0x800000u;
     /* Map-not-required provided-name family with forced 64 KiB alignment. */
-    if(a->flags==0xc10du&&a->attr==0xa2000000u&&a->attr2==4&&a->alignment==65536)
+    /* Stage 145: and its PHYSICALITY_NONCONTIGUOUS form (0xaa...), the ICD's system-memory retry for a large image
+     * (17 MiB RGBA16F 1080p observed). */
+    if(a->flags==0xc10du&&(a->attr==0xa2000000u||a->attr==0xaa000000u)&&a->attr2==4&&a->alignment==65536)
         return !(a->size&65535u);
     if(a->flags==0x1c10du&&a->attr==0x1000000u&&a->attr2==4&&a->alignment==65536)
         return !(a->size&65535u);
@@ -3242,6 +3244,10 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
      * LOCATION=VIDMEM, COHERENCY=UNCACHED and COMPR=NONE or ANY (RM decides
      * whether compression tags are actually attached); attr2 GPU_CACHEABLE. */
     if(a->flags==0xc10du&&(a->attr==0x1000000u||a->attr==0x1002000u)&&a->attr2==4&&a->alignment==65536)
+        return !(a->size&65535u);
+    /* Stage 145: the same with PHYSICALITY_NONCONTIGUOUS (attr bits 28:27 = 1), which the ICD asks for large
+     * device-local images and buffers (>= 16 MiB observed); RM chooses the pages. */
+    if(a->flags==0xc10du&&(a->attr==0x9000000u||a->attr==0x9002000u)&&a->attr2==4&&a->alignment==65536)
         return !(a->size&65535u);
     return 0;
 }
@@ -3257,7 +3263,8 @@ static int typed_sparse_attr(uint32_t type,uint32_t attr){
     if(attr&((1u<<3)|(15u<<4)|(3u<<8)|(3u<<10)|(1u<<14)|(1u<<22)))return 0;
     if((compr!=0&&compr!=2)||format!=2)return 0;
     if(type==2&&(ztype||zs))return 0;
-    if(((attr>>23)&3u)!=2||((attr>>25)&3u)||((attr>>27)&3u)||((attr>>29)&7u))return 0;
+    /* physicality DEFAULT or (Stage 145, images of 16 MiB and more: 0x9022004 observed) NONCONTIGUOUS */
+    if(((attr>>23)&3u)!=2||((attr>>25)&3u)||((attr>>27)&3u)>1||((attr>>29)&7u))return 0;
     return 1;
 }
 static int heap_extra_profile(const struct nvg_heap_alloc *a){
@@ -3287,6 +3294,9 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
      * (compressible) VkDeviceMemory maps with 6 = PREFER_ZBC|GPU_CACHEABLE. */
     if(a->flags==0xa0100u&&a->attr==0x11000000u&&(a->attr2==5||(a->attr2==6&&a->alignment==65536))&&
        (a->alignment==512||a->alignment==65536)&&!(a->size&(a->alignment-1)))return 2;
+    /* Stage 145: the VA of device-local memory RM placed noncontiguous (attr PAGE_SIZE_BIG|PHYSICALITY_NONCONTIGUOUS,
+     * the 0xc10d 0x9000000/0x9002000 allocations above; 17 MiB 1080p RGBA16F observed), 64 KiB pages. */
+    if(a->flags==0xa0100u&&a->attr==0x9000000u&&(a->attr2==5||a->attr2==6)&&a->alignment==65536&&!(a->size&65535u))return 2;
     /* Stage 142 fallback VA for a 64 KiB page after a sparse carve-out. */
     if(a->flags==0xa0100u&&a->attr==0xaa800000u&&a->attr2==5&&a->alignment==65536&&!(a->size&65535u))return 2;
     return 0;
