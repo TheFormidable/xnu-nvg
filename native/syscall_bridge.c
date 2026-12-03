@@ -10,6 +10,8 @@
 #include <errno.h>
 #include <stdio.h>
 #include <stdatomic.h>
+#include "io_trace.h"
+NVG_IO_ENABLE(nvg_syscall_trace_enable)
 int *nvg_errno_location(void);
 int nvg_clock_gettime(int,void*);
 int nvg_gettimeofday(void*,void*);
@@ -45,5 +47,5 @@ long nvg_worker_syscall(long nr,...){
         }
     }
 #undef ARG
-    va_end(ap);return rc;
+    va_end(ap);nvg_io_log("syscall",NULL,0,rc,*nvg_errno_location(),(unsigned long)nr);return rc;
 }

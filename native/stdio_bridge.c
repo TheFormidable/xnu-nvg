@@ -17,6 +17,8 @@
 #include <pthread.h>
 #include <sys/types.h>
 _Static_assert(sizeof(va_list)==24 && sizeof(off_t)==8 && sizeof(long)==8,"x86-64 SysV ABI required");
+#include "io_trace.h"
+NVG_IO_ENABLE(nvg_stdio_trace_enable)
 int *nvg_errno_location(void);
 static int map_errno(int e){
     switch(e){
@@ -139,12 +141,21 @@ int nvg_fprintf(FILE *f,const char *fmt,...){
 int nvg_printf(const char *fmt,...){
     va_list ap;va_start(ap,fmt);int v=nvg_vfprintf(stdout,fmt,ap);va_end(ap);return v;
 }
-int nvg_vsnprintf(char *p,size_t n,const char *fmt,va_list ap){
+static int render_snprintf(char *p,size_t n,const char *fmt,va_list ap){
     if(!fmt_ok(fmt,0,0))return invalid();
     int old=begin(),v=vsnprintf(p,n,fmt,ap);end(old);return v;
 }
+int nvg_vsnprintf(char *p,size_t n,const char *fmt,va_list ap){
+    int v=render_snprintf(p,n,fmt,ap);
+    /* Only explicit vsnprintf calls; exclude thousands of snprintf calls.
+     * Do not read output on error or beyond the actual buffer capacity. */
+    if(v<0)nvg_io_log("vsnprintf_error",fmt,256,v,*nvg_errno_location(),0);
+    else if(p&&n){size_t count=(size_t)v<n?(size_t)v:n-1;
+        nvg_io_log("vsnprintf",p,count<512?count:512,v,*nvg_errno_location(),n);}
+    return v;
+}
 int nvg_snprintf(char *p,size_t n,const char *fmt,...){
-    va_list ap;va_start(ap,fmt);int v=nvg_vsnprintf(p,n,fmt,ap);va_end(ap);return v;
+    va_list ap;va_start(ap,fmt);int v=render_snprintf(p,n,fmt,ap);va_end(ap);return v;
 }
 int nvg_vsprintf(char *p,const char *fmt,va_list ap){
     if(!fmt_ok(fmt,0,0))return invalid();

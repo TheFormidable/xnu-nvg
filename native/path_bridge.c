@@ -16,6 +16,8 @@
 #include <stdint.h>
 #include <errno.h>
 #include <limits.h>
+#include "io_trace.h"
+NVG_IO_ENABLE(nvg_path_trace_enable)
 int *nvg_errno_location(void);
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static int err(int e){
@@ -48,10 +50,14 @@ PATH_OP(chmod,chmod(p,(mode_t)(mode&07777u)),(const char *p,unsigned mode),p)
 PATH_OP(chown,chown(p,(uid_t)uid,(gid_t)gid),(const char *p,uint32_t uid,uint32_t gid),p)
 PATH_OP(chdir,chdir(p),(const char *p),p)
 int nvg_access(const char *p,int mode){
-    if(!p)return fail(14);
-    if(mode&~7)return fail(22);
-    int old=errno,rc=access(p,mode),e=errno;errno=old;
-    return rc<0?fail(err(e)):rc;
+    int rc;
+    if(!p)rc=fail(14);
+    else if(mode&~7)rc=fail(22);
+    else{
+        int old=errno;rc=access(p,mode);int e=errno;errno=old;
+        if(rc<0)rc=fail(err(e));
+    }
+    nvg_io_log("access",p,512,rc,*nvg_errno_location(),(unsigned long)mode);return rc;
 }
 ssize_t nvg_readlink(const char *p,char *buf,size_t n){
     if(!p||!buf)return fail(14);

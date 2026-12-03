@@ -64,6 +64,7 @@ def run_child(args):
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
     require(args.metadata=='baseline' or args.full_diagnostic,'metadata experiments require full diagnostic')
     require(not args.trace_imports or args.full_diagnostic or args.full_closure,'import tracing requires full closure')
+    require(not args.trace_io or args.full_closure,'IO trace requires strict full closure')
     root=Path(args.driver_dir).resolve(strict=True)
     inv=combine_inventories(json.loads(Path(args.inventory).read_text()),[json.loads(Path(x).read_text()) for x in args.extra_inventory])
     images=[];rows={}
@@ -144,6 +145,11 @@ def run_child(args):
             initfn(address)(1,argv,env)
             completed.append(m.path.name)
             emit('init_return',module=m.path.name)
+        if args.trace_io:
+            for name in ('fs','path','consumer','stdio','syscall'):
+                enable=getattr(abi.lib,'nvg_'+name+'_trace_enable')
+                enable.argtypes=[];enable.restype=None;enable()
+            emit('io_trace_enabled',after_constructors=True,max_per_category=512)
         version=None
         if negotiation is not None:
             v=C.c_uint32(args.icd_version)
@@ -196,6 +202,7 @@ def main():
     scope.add_argument('--full-closure',action='store_true',help='preload four reviewed modules; refuse every pending import, no guards')
     p.add_argument('--metadata',choices=('baseline','dynamic','path','both'),default='baseline')
     p.add_argument('--trace-imports',action='store_true',help='record bound JUMP_SLOT entries in the disposable diagnostic worker')
+    p.add_argument('--trace-io',action='store_true',help='bounded path, syscall and explicit vsnprintf diagnostics after constructors')
     p.add_argument('--child',action='store_true')
     a=p.parse_args()
     if a.extra_inventory is None:a.extra_inventory=['eglcore-report.json']
@@ -212,12 +219,15 @@ def main():
         a.output='elf-full-closure.json'
     if a.trace_imports and a.output in ('elf-full-closure.json','elf-full-diagnostic.json','elf-full-diagnostic-dynamic.json','elf-full-diagnostic-path.json','elf-full-diagnostic-both.json'):
         a.output=a.output[:-5]+'-trace.json'
+    if a.trace_io and a.output in ('elf-full-closure.json','elf-full-closure-trace.json'):
+        a.output=a.output[:-5]+'-io.json'
     report=[]
     for mode in ([a.mode] if a.mode else (MODES[2:] if a.full_diagnostic or a.full_closure else MODES)):
         cmd=[sys.executable,str(Path(__file__).resolve()),'--child','--mode',mode,'--driver-dir',a.driver_dir,'--inventory',a.inventory,'--tls-runtime',a.tls_runtime,'--abi-runtime',a.abi_runtime,'--icd-version',str(a.icd_version)]
         if a.full_diagnostic:cmd+=['--full-diagnostic','--metadata',a.metadata]
         if a.full_closure:cmd+=['--full-closure']
         if a.trace_imports:cmd+=['--trace-imports']
+        if a.trace_io:cmd+=['--trace-io']
         for extra in a.extra_inventory:cmd+=['--extra-inventory',extra]
         try:
             proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=90,env=dict(os.environ,LC_ALL='C',LANG='C'))
@@ -256,7 +266,7 @@ def main():
         label='ELF_FULL_CLOSURE' if a.full_closure else 'ELF_FULL_DIAGNOSTIC' if a.full_diagnostic else 'ELF_FIRST_EXEC'
         status='RETURNED' if a.full_diagnostic and success else 'PASS' if success else 'PENDING_CALL' if rc==86 and hits else 'NOT_PASS'
         print('%s %s mode=%s returncode=%s'%(label,status,mode,rc),flush=True)
-        report.append(dict(mode=mode,strict_full_closure=a.full_closure,trace_imports=a.trace_imports,metadata=a.metadata,returncode=rc,passed=success,diagnostic_only=a.full_diagnostic,pending_calls=hits,events=events,faults=faults,output=output))
+        report.append(dict(mode=mode,strict_full_closure=a.full_closure,trace_imports=a.trace_imports,trace_io=a.trace_io,metadata=a.metadata,returncode=rc,passed=success,diagnostic_only=a.full_diagnostic,pending_calls=hits,events=events,faults=faults,output=output))
         Path(a.output).write_text(json.dumps(dict(stage=label,diagnostic_only=a.full_diagnostic,runs=report),indent=2)+'\n')
     return 0 if all(x['passed'] for x in report) else 2
 if __name__=='__main__':raise SystemExit(main())

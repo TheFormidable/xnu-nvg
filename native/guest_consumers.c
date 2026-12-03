@@ -13,6 +13,8 @@
 #include <errno.h>
 #include <string.h>
 #include <stdarg.h>
+#include "io_trace.h"
+NVG_IO_ENABLE(nvg_consumer_trace_enable)
 int *nvg_errno_location(void);
 FILE *nvg_fdopen(int,const char *);
 int nvg_fclose(FILE *);
@@ -68,7 +70,7 @@ static int mode_flags(const char *m){
     if(plus)flags=(flags&~3)|2;
     return flags;
 }
-FILE *nvg_guest_fopen(const char *path,const char *mode){
+static FILE *guest_fopen(const char *path,const char *mode){
     int flags=mode_flags(mode);
     if(flags<0){fail(22);return NULL;}
     /* Do not even open the control client on a stdio path. */
@@ -77,6 +79,10 @@ FILE *nvg_guest_fopen(const char *path,const char *mode){
     FILE *f=nvg_guest_fdopen(fd,mode);
     if(!f){int e=*nvg_errno_location();nvg_guest_close(fd);fail(e);}
     return f;
+}
+FILE *nvg_guest_fopen(const char *path,const char *mode){
+    FILE *out=guest_fopen(path,mode);
+    nvg_io_log("fopen",path,512,out?0:-1,*nvg_errno_location(),0);return out;
 }
 int nvg_guest_fileno(FILE *f){return get_owner(f,1,0);}
 int nvg_guest_fclose(FILE *f){

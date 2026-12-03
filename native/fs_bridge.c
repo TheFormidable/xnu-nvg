@@ -23,6 +23,8 @@
 #include <string.h>
 #include <errno.h>
 #include <limits.h>
+#include "io_trace.h"
+NVG_IO_ENABLE(nvg_fs_trace_enable)
 int *nvg_errno_location(void);
 void *nvg_malloc(size_t);
 void *nvg_realloc(void *,size_t);
@@ -71,7 +73,10 @@ static int stat_op(int ver,const char *p,int fd,struct nvg_stat *out,int op){
     if(rc)return fail(e);
     convert(&s,out);return 0;
 }
-int nvg___xstat(int v,const char *p,struct nvg_stat *out){return stat_op(v,p,0,out,0);}
+int nvg___xstat(int v,const char *p,struct nvg_stat *out){
+    int rc=stat_op(v,p,0,out,0);
+    nvg_io_log("xstat",p,512,rc,*nvg_errno_location(),(unsigned long)v);return rc;
+}
 int nvg___xstat64(int v,const char *p,struct nvg_stat *out){return nvg___xstat(v,p,out);}
 int nvg___fxstat(int v,int fd,struct nvg_stat *out){return stat_op(v,NULL,fd,out,1);}
 int nvg___fxstat64(int v,int fd,struct nvg_stat *out){return nvg___fxstat(v,fd,out);}
@@ -167,7 +172,7 @@ int nvg_scandir64(const char *p,struct nvg_dirent ***out,nvg_filter f,nvg_compar
 
 /* Linux __xmknod v0: only ordinary files and FIFOs in the isolated
  * worker. Never manufacture Linux device nodes or route to host devices. */
-int nvg_worker_xmknod(int ver,const char *path,uint32_t mode,const uint64_t *dev){
+static int worker_xmknod(int ver,const char *path,uint32_t mode,const uint64_t *dev){
     if(ver!=0)return fail(EINVAL);
     if(!path||!dev)return fail(EFAULT);
     if(mode&~0177777u)return fail(EINVAL);
@@ -181,6 +186,11 @@ int nvg_worker_xmknod(int ver,const char *path,uint32_t mode,const uint64_t *dev
         rc=fd<0?-1:close(fd);
     }
     e=errno;errno=saved;return rc?fail(e):0;
+}
+
+int nvg_worker_xmknod(int ver,const char *path,uint32_t mode,const uint64_t *dev){
+    int rc=worker_xmknod(ver,path,mode,dev);
+    nvg_io_log("xmknod",path,512,rc,*nvg_errno_location(),mode);return rc;
 }
 
 /* Linux statfs capacity and flags. Darwin-only filesystems have no
