@@ -383,3 +383,5 @@ redistribuye) y compara instrucción por instrucción con el NVuc del driver del
   En los 68 compiles capturados, nuestras secciones son iguales a las del driver salvo los hashes. El código NVuc es
   idéntico en CPU en los 39 shaders. Con el hook en modo `state,local,layout`, del driver solo sale el estado de
   pipeline.
+  Ventana n11: 45 de 45 sin fallos, 54 sustituciones con `state` y `layout`, y escena a 340,1 FPS frente a 139,1 del
+  driver, con el mismo PSNR que en n10.
