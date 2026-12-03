@@ -302,7 +302,7 @@ nmd-pr36/tools/air-nir/metal/ab_kernel.air	ab_kernel	kernel	pending-resource		sa
 nmd-pr36/tools/air-nir/metal/agg_ops.air	agg_ops	kernel	compiled-unverified	352	
 nmd-pr36/tools/air-nir/metal/align_guard.air	align_copy	kernel	compiled-unverified	72	
 nmd-pr36/tools/air-nir/metal/atomic_float.air	atomic_float	kernel	compiled-unverified	80	
-nmd-pr36/tools/air-nir/metal/coherent.air	coherent_k	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.load.device_coherent.f32.p1f32; AIR intrinsic not supported yet: air.load.device_coherent.i32.p1i32; AIR intrinsic not supported yet: air.store.device_coherent.f32.p1f32; AIR intrinsic not supported yet: air.store.device_coherent.i32.p1i32
+nmd-pr36/tools/air-nir/metal/coherent.air	coherent_k	kernel	compiled-unverified	96	
 nmd-pr36/tools/air-nir/metal/const_table.air	const_table	kernel	compiled-unverified	216	
 nmd-pr36/tools/air-nir/metal/conv.air	conv	kernel	compiled-unverified	152	
 nmd-pr36/tools/air-nir/metal/conv_edge.air	conv_edge	kernel	compiled-unverified	88	
@@ -342,18 +342,18 @@ nmd-pr36/tools/air-nir/metal/lv_write.air	lv_lanes	kernel	pending-metadata		argu
 nmd-pr36/tools/air-nir/metal/lv_write.air	lv_loop	kernel	pending-resource		write to a mip level other than 0
 nmd-pr36/tools/air-nir/metal/lv_write.air	lv_one	kernel	pending-resource		write to a mip level other than 0
 nmd-pr36/tools/air-nir/metal/lv_write.air	lv_slice	kernel	pending-metadata		argument kind not translated yet: air.imageblock
-nmd-pr36/tools/air-nir/metal/mad_sat.air	mad_sat_k	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.mad_sat.s.i32; AIR intrinsic not supported yet: air.mad_sat.u.i32
-nmd-pr36/tools/air-nir/metal/mad_sat.air	mad_sat_v	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.mad_sat.s.v4i32
+nmd-pr36/tools/air-nir/metal/mad_sat.air	mad_sat_k	kernel	compiled-unverified	376	
+nmd-pr36/tools/air-nir/metal/mad_sat.air	mad_sat_v	kernel	compiled-unverified	256	
 nmd-pr36/tools/air-nir/metal/mat_const.air	mat_const	kernel	compiled-unverified	208	
-nmd-pr36/tools/air-nir/metal/math_lib.air	math_lib	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.mad24.s.i32
-nmd-pr36/tools/air-nir/metal/metal_edge.air	minmax_nan	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.fmedian3.f32
+nmd-pr36/tools/air-nir/metal/math_lib.air	math_lib	kernel	compiled-unverified	352	
+nmd-pr36/tools/air-nir/metal/metal_edge.air	minmax_nan	kernel	compiled-unverified	104	
 nmd-pr36/tools/air-nir/metal/metal_edge.air	narrow_exact	kernel	compiled-unverified	80	
 nmd-pr36/tools/air-nir/metal/metal_edge.air	pow_edge	kernel	compiled-unverified	88	
 nmd-pr36/tools/air-nir/metal/metal_edge.air	round_edge	kernel	compiled-unverified	88	
 nmd-pr36/tools/air-nir/metal/narrow.air	narrow	kernel	compiled-unverified	160	
 nmd-pr36/tools/air-nir/metal/oob_kernel.air	oob_kernel	kernel	compiled-unverified	104	
-nmd-pr36/tools/air-nir/metal/pack.air	pack	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.ldexp.f32; AIR intrinsic not supported yet: air.ldexp.v4f32; AIR intrinsic not supported yet: air.pack.snorm2x16.v2f32; AIR intrinsic not supported yet: air.pack.snorm4x8.v4f32; AIR intrinsic not supported yet: air.pack.unorm2x16.v2f32; AIR intrinsic not supporte
-nmd-pr36/tools/air-nir/metal/pack565_bias.air	pack565	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.pack.unorm.rgb565.v3f16; AIR intrinsic not supported yet: air.pack.unorm.rgb565.v3f32
+nmd-pr36/tools/air-nir/metal/pack.air	pack	kernel	compiled-unverified	512	
+nmd-pr36/tools/air-nir/metal/pack565_bias.air	pack565	kernel	compiled-unverified	120	
 nmd-pr36/tools/air-nir/metal/pack565_bias.air	sample_bias_k	kernel	compiled-unverified	104	
 nmd-pr36/tools/air-nir/metal/ptr_ops.air	ptr_ops	kernel	nvidia-compiler-error		exit 0; reload rc=0; compile rc=0
 nmd-pr36/tools/air-nir/metal/sgmat.air	sgmat_mac	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_init_diag.v64f32.f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_init_filled.v64f32.f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_load.v64f32.p1f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_mul
@@ -391,7 +391,7 @@ nmd-pr36/tools/air-nir/metal/tex_null.air	tex_null_tb	kernel	pending-resource		t
 nmd-pr36/tools/air-nir/metal/tex_offset.air	tex_offset	kernel	pending-intrinsic		gather with an offset; sample with a run-time offset
 nmd-pr36/tools/air-nir/metal/tex_pixborder.air	tex_pixborder	kernel	compiled-unverified	80	
 nmd-pr36/tools/air-nir/metal/tex_pixel.air	tex_pixel	kernel	compiled-unverified	136	
-nmd-pr36/tools/air-nir/metal/tex_pixel_array.air	tex_pixel_array	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.is_uniform.i32
+nmd-pr36/tools/air-nir/metal/tex_pixel_array.air	tex_pixel_array	kernel	compiled-unverified	120	
 nmd-pr36/tools/air-nir/metal/tex_pixmodes.air	tex_pixmodes	kernel	pending-intrinsic		gather with an offset
 nmd-pr36/tools/air-nir/metal/tex_pixwrap.air	tex_pixwrap	kernel	pending-intrinsic		gather with an offset
 nmd-pr36/tools/air-nir/metal/tex_query.air	tex_query	kernel	compiled-unverified	64	
@@ -406,7 +406,7 @@ nmd-pr36/tools/air-nir/metal/tg_reduce.air	tg_reduce	kernel	compiled-unverified	
 nmd-pr36/tools/air-nir/metal/tg_transpose.air	tg_transpose	kernel	compiled-unverified	216	
 nmd-pr36/tools/air-nir/metal/thread_array.air	thread_array	kernel	compiled-unverified	208	
 nmd-pr36/tools/air-nir/metal/u2f_frac.air	u2f_frac	kernel	compiled-unverified	80	
-nmd-pr36/tools/air-nir/metal/unpack565.air	unpack565	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.unpack.unorm.rgb565.v3f16; AIR intrinsic not supported yet: air.unpack.unorm.rgb565.v3f32
+nmd-pr36/tools/air-nir/metal/unpack565.air	unpack565	kernel	compiled-unverified	112	
 nmd-pr36/tools/air-nir/metal/vec_ops.air	vec_ops	kernel	compiled-unverified	656	
 nmd-pr36/tools/air-nir/metal/vft_fx.air	vft_a	visible	pending-stage		visible functions are not translated yet
 nmd-pr36/tools/air-nir/metal/vft_fx.air	vft_b	visible	pending-stage		visible functions are not translated yet

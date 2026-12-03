@@ -1,0 +1,21 @@
+# <model> <entry | spv:name | fnv:hex | *> <glvc>; @/ is this directory (air2nvvm-run.sh rewrites it)
+5 arrayMipOracle @/core.arrayMipOracle.glvc
+5 spv:arrayMipOracle @/core.arrayMipOracle.glvc
+5 atomicOracle @/core.atomicOracle.glvc
+5 spv:atomicOracle @/core.atomicOracle.glvc
+5 floatOracle @/core.floatOracle.glvc
+5 spv:floatOracle @/core.floatOracle.glvc
+5 groupOracle @/core.groupOracle.glvc
+5 spv:groupOracle @/core.groupOracle.glvc
+5 integerOracle @/core.integerOracle.glvc
+5 spv:integerOracle @/core.integerOracle.glvc
+5 makeIndirect @/core.makeIndirect.glvc
+5 spv:makeIndirect @/core.makeIndirect.glvc
+4 testFrag @/core.testFrag.glvc
+4 spv:testFrag @/core.testFrag.glvc
+0 testVert @/core.testVert.glvc
+0 spv:testVert @/core.testVert.glvc
+5 textureRead @/core.textureRead.glvc
+5 spv:textureRead @/core.textureRead.glvc
+5 textureWrite @/core.textureWrite.glvc
+5 spv:textureWrite @/core.textureWrite.glvc

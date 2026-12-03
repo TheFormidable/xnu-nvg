@@ -4,11 +4,11 @@
 
 | category | functions |
 |---|---|
-| compiled-unverified | 251 |
+| compiled-unverified | 260 |
 | pending-metadata | 122 |
 | pending-resource | 32 |
 | pending-stage | 32 |
-| pending-intrinsic | 22 |
+| pending-intrinsic | 13 |
 | nvidia-compiler-error | 3 |
 | legalization-error | 2 |
 
@@ -20,10 +20,10 @@
 | fragment | pending-metadata | 40 |
 | fragment | pending-resource | 11 |
 | intersection | pending-stage | 1 |
-| kernel | compiled-unverified | 109 |
+| kernel | compiled-unverified | 118 |
 | kernel | legalization-error | 1 |
 | kernel | nvidia-compiler-error | 2 |
-| kernel | pending-intrinsic | 20 |
+| kernel | pending-intrinsic | 11 |
 | kernel | pending-metadata | 50 |
 | kernel | pending-resource | 19 |
 | mesh | pending-stage | 5 |
@@ -42,29 +42,6 @@
 - `air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f16.v64f16.v64f32`: 3
 - `air.simdgroup_matrix_8x8_store.v64f32.p3f32`: 3
 - `air.get_sample_position.v2f32`: 1
-- `air.load.device_coherent.f32.p1f32`: 1
-- `air.load.device_coherent.i32.p1i32`: 1
-- `air.store.device_coherent.f32.p1f32`: 1
-- `air.store.device_coherent.i32.p1i32`: 1
-- `air.mad_sat.s.i32`: 1
-- `air.mad_sat.u.i32`: 1
-- `air.mad_sat.s.v4i32`: 1
-- `air.mad24.s.i32`: 1
-- `air.fmedian3.f32`: 1
-- `air.ldexp.f32`: 1
-- `air.ldexp.v4f32`: 1
-- `air.pack.snorm2x16.v2f32`: 1
-- `air.pack.snorm4x8.v4f32`: 1
-- `air.pack.unorm2x16.v2f32`: 1
-- `air.pack.unorm4x8.v4f32`: 1
-- `air.unpack.snorm2x16.v2f32`: 1
-- `air.unpack.snorm4x8.v4f32`: 1
-- `air.unpack.unorm2x16.v2f16`: 1
-- `air.unpack.unorm2x16.v2f32`: 1
-- `air.unpack.unorm4x8.v4f16`: 1
-- `air.unpack.unorm4x8.v4f32`: 1
-- `air.pack.unorm.rgb565.v3f16`: 1
-- `air.pack.unorm.rgb565.v3f32`: 1
 - `air.simdgroup_matrix_8x8_init_filled.v64f32.f32`: 1
 - `air.simdgroup_matrix_8x8_load.v64f32.p1f32`: 1
 - `air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f32.v64f32.v64f32`: 1
@@ -74,9 +51,6 @@
 - `texture operation air.read_depth_2d_ms_array.f32`: 1
 - `air.fence_texture_2d`: 1
 - `sample with a run-time offset`: 1
-- `air.is_uniform.i32`: 1
-- `air.unpack.unorm.rgb565.v3f16`: 1
-- `air.unpack.unorm.rgb565.v3f32`: 1
 - `texture operation air.gather_compare_depth_2d.f32`: 1
 
 ## Other refusals
