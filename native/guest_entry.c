@@ -721,6 +721,13 @@ static int uvm_ioctl(uint32_t token,unsigned long request,void *arg){
             uint32_t status=NVG_UVM_NV_ERR_INVALID_ARGUMENT;memcpy(p+4,&status,sizeof(status));
         }else rc=nvg_uvm_call(target,(uint32_t)request,p,(size_t)size);
     }else rc=nvg_uvm_call(token,(uint32_t)request,p,(size_t)size);
+    {   /* every UVM call is one line: few per process, and each is the kext's own answer */
+        uint32_t status=0;
+        if(size==16)memcpy(&status,p+8,4);else if(size==8)memcpy(&status,p+4,4);
+        int saved=errno;
+        fprintf(stderr,"NVG_UVM request=0x%lx size=%ld rc=%d rmStatus=0x%x\n",request,size,rc,rc?0u:status);
+        fflush(stderr);errno=saved;
+    }
     if(rc){*nvg_errno_location()=rc;return -1;}
     if(size){
 #ifdef __APPLE__
