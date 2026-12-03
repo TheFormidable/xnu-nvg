@@ -1,0 +1,1 @@
+{"status":"ok","entry":"testFrag","stage":"fragment","set":1,"local_size":[64,1,1],"buffer_mask":1,"shared_bytes":0,"uses":{"barrier":false,"shared":false,"num_groups":false,"subgroup":false,"discard":false},"resources":[{"kind":"table","global":"nvmtl.table","set":1,"binding":640,"slot":0,"bytes":0,"dim":"","comp":"","depth":false,"words":[0,0]}],"air_intrinsics":[],"notes":[]}
