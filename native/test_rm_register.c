@@ -12,7 +12,7 @@ static int caps(void *p,uintptr_t c,uint64_t *o){(void)p;assert(c==17);*o=7;retu
 static void cl(void *p,uintptr_t c){(void)p;order[closes++]=c;}
 static int idx(void *p,uintptr_t c,uint32_t *o){(void)p;*o=(uint32_t)c+100;return 0;}
 static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);calls++;return mode?5:0;}
-static unsigned roots,freed,devices,devices_freed,subs,subs_freed;
+static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed;
 static int32_t numa_node=-1;
 static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
     (void)p;assert(c==17);out->valid=1;out->pci.vendor_id=0x10de;
@@ -31,11 +31,18 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         struct nvg_subdevice_params *s=(void*)(uintptr_t)a->params;
         assert(s->subdevice==0);subs++;a->object=0x789a;a->status=0;return 0;
     }
+    if(a->cls==NVG_RM_VASPACE){
+        assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==56);
+        struct nvg_va_params *va=(void*)(uintptr_t)a->params;
+        assert(va->flags==NVG_VA_RETRY_SYS&&va->base==NVG_VA_BASE&&!va->size);
+        vas++;va->size=UINT64_C(0x10000000000);a->object=0x89ab;a->status=0;return 0;
+    }
     assert(a->cls==NVG_ROOT_CLIENT&&!a->root&&!a->parent&&!a->object);
     roots++;a->object=0x1234;a->status=0;return 0;
 }
 static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     (void)p;assert(c==17&&a->root==0x1234);
+    if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
     if(a->object==0x789a){assert(a->parent==0x6789);subs_freed++;a->status=0;return 0;}
     if(a->object==0x6789){assert(a->parent==a->root);devices_freed++;a->status=0;return 0;}
     assert(a->object==a->root&&!a->parent);
@@ -90,7 +97,7 @@ int main(void){
     }
     puts("RM_REGISTER_FIXTURE PASS: typed fd translation, duplicate refusal, retained control, alias cleanup and ambiguous error lifetime");
     for(mode=0;mode<2;mode++){
-        calls=closes=roots=freed=devices=devices_freed=subs=subs_freed=0;
+        calls=closes=roots=freed=devices=devices_freed=subs=subs_freed=vas=vas_freed=0;
         assert(!nvg_vfd_init_roots(&ops,NULL,NULL,card,dev,idx,reg,alloc,release));
         assert(!nvg_vfd_enable_root_discovery(discovery));
         int c=nvg_guest_open("/dev/nvidiactl",2,0),d=nvg_guest_open("/dev/nvidia0",2,0);
@@ -165,6 +172,23 @@ int main(void){
             assert(!nvg_guest_root_alloc(c,&sc)&&!sc.status);
 #endif
             assert(subs==1);
+            struct nvg_va_params vp={.flags=NVG_VA_RETRY_SYS,.base=NVG_VA_BASE};
+            struct nvg_rm_alloc vc={.root=a.object,.parent=dc.object,.object=0xfade0003,
+                .cls=NVG_RM_VASPACE,.params=(uintptr_t)&vp,.size=sizeof(vp)};
+            vp.flags=16;assert(nvg_guest_root_alloc(c,&vc)==-1&&*e==95&&!vas);
+            vp.flags=NVG_VA_RETRY_SYS;
+#ifdef __APPLE__
+            struct nvg_rm_alloc64 va64={.root=a.object,.parent=dc.object,.object=vc.object,
+                .cls=NVG_RM_VASPACE,.params=(uintptr_t)&vp};
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&va64)&&!va64.status&&va64.object==vc.object);
+#else
+            assert(!nvg_guest_root_alloc(c,&vc)&&!vc.status);
+#endif
+            assert(vas==1&&vp.size==UINT64_C(0x10000000000));
+            assert(nvg_guest_root_alloc(c,&vc)==-1&&*e==16&&vas==1);
+            struct nvg_rm_free vf={.root=a.object,.parent=dc.object,.object=vc.object};
+            assert(!nvg_guest_root_free(c,&vf)&&!vf.status&&vas_freed==1);
+            assert(nvg_guest_root_free(c,&vf)==-1&&*e==22&&vas_freed==1);
             assert(nvg_guest_root_alloc(c,&sc)==-1&&*e==16&&subs==1);
             struct nvg_rm_free blocked={.root=a.object,.parent=a.object,.object=dc.object};
             assert(nvg_guest_root_free(c,&blocked)==-1&&*e==16&&!devices_freed);
@@ -190,5 +214,6 @@ int main(void){
     puts("RM_WORKER_REGISTER_FIXTURE PASS: attached owned control, alias translation, bounded device allocation, terminal cleanup on success and uncertain failure");
     puts("RM_WORKER_DEVICE_FIXTURE PASS: exact flag4, real handle mapping, duplicate and foreign free refusal");
     puts("RM_WORKER_SUBDEVICE_FIXTURE PASS: verified instance, native parent mapping, duplicate and parent lifetime checks");
+    puts("RM_WORKER_VASPACE_FIXTURE PASS: bounded known profile, real parent mapping, output size and duplicate refusal");
     puts("RM_NUMA_NAMESPACE_FIXTURE PASS: registered device, verified no-node, invalid capacity, detached/ambiguous refusal, zero memory and canaries");
 }

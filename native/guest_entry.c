@@ -138,6 +138,44 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         *nvg_errno_location()=95;return -1;
 #endif
     }
+    if(x.cls==NVG_RM_VASPACE&&!x.size&&!x.flags&&!x.rights&&x.root&&
+       x.parent&&x.parent!=x.root&&x.object&&x.params){
+#ifdef __APPLE__
+        struct nvg_va_params va={0};
+        mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),
+            (mach_vm_address_t)x.params,sizeof(va),(mach_vm_address_t)(uintptr_t)&va,&copied);
+        if(kr!=KERN_SUCCESS||copied!=sizeof(va)){*nvg_errno_location()=14;return -1;}
+        if(nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_VASPACE_ALLOC64_INPUT bytes=%zu index=%u flags=0x%x size=0x%llx start=0x%llx limit=0x%llx big_page=%u base=0x%llx pasid=%u\n",
+                sizeof(va),va.index,va.flags,(unsigned long long)va.size,
+                (unsigned long long)va.start_internal,(unsigned long long)va.limit_internal,
+                va.big_page,(unsigned long long)va.base,va.pasid);
+            fflush(stderr);errno=saved;
+        }
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,
+            .cls=x.cls,.params=(uintptr_t)&va,.size=sizeof(va),.status=x.status};
+        int rc=nvg_guest_root_alloc(fd,&a);
+        if(!rc){
+            if(!a.status){
+                kr=mach_vm_write(mach_task_self(),(mach_vm_address_t)x.params,
+                    (vm_offset_t)(uintptr_t)&va,(mach_msg_type_number_t)sizeof(va));
+                if(kr!=KERN_SUCCESS){*nvg_errno_location()=14;return -1;}
+            }
+            arg->status=a.status;
+            if(nvg_io_take()){
+                int saved=errno;
+                fprintf(stderr,"NVG_VASPACE_ALLOC64_RESULT guest_object=0x%x status=0x%x base=0x%llx size=0x%llx source=native_rm\n",
+                    x.object,a.status,(unsigned long long)va.base,(unsigned long long)va.size);
+                fflush(stderr);errno=saved;
+            }
+        }
+        return rc;
+#else
+        *nvg_errno_location()=95;return -1;
+#endif
+    }
     if((x.cls!=NVG_ROOT_CLIENT&&x.cls!=NVG_ROOT_LEGACY)||x.root||x.parent||x.object||x.params||x.rights||x.size||
        (x.flags&~NVG_ALLOC64_FINN_SERIALIZED)){
         *nvg_errno_location()=95;return -1;
@@ -254,7 +292,7 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
         va_list ap;va_start(ap,request);
         struct nvg_rm_alloc *arg=va_arg(ap,struct nvg_rm_alloc *);
         va_end(ap);
-        if(arg&&(arg->cls==NVG_RM_DEVICE||arg->cls==NVG_RM_SUBDEVICE)&&arg->object){*nvg_errno_location()=95;return ioctl_result(fd,request,-1);}
+        if(arg&&(arg->cls==NVG_RM_DEVICE||arg->cls==NVG_RM_SUBDEVICE||arg->cls==NVG_RM_VASPACE)&&arg->object){*nvg_errno_location()=95;return ioctl_result(fd,request,-1);}
         return ioctl_result(fd,request,nvg_guest_root_alloc(fd,arg));
     }
     if(request==NVG_IOCTL_RM_FREE){

@@ -6,7 +6,7 @@
 #include <string.h>
 #define MAX 128
 #define DISCOVERY_ROOT_MAX 8
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native;int probed,attached,numa_known;int32_t numa;};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native;int probed,attached,numa_known;int32_t numa;};
 struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
@@ -886,7 +886,7 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
              (!q.status&&(!q.object||find_discovery_root(o,q.object)))||
              (q.status&&q.object)))rc=5;
     if(!rc&&!q.status)for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++)
-        if(o->roots[k].handle&&(o->roots[k].device_native==q.object||o->roots[k].subdevice_native==q.object))rc=5;
+        if(o->roots[k].handle&&(o->roots[k].device_native==q.object||o->roots[k].subdevice_native==q.object||o->roots[k].va_native==q.object))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
     if(!q.status){r->device_guest=arg->object;r->device_native=q.object;}
     arg->status=q.status;
@@ -921,9 +921,63 @@ static int alloc_discovery_subdevice(struct object *o,struct nvg_rm_alloc *arg){
              (q.status&&q.object)))rc=5;
     if(!rc&&!q.status)for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++)
         if(o->roots[k].handle&&(o->roots[k].device_native==q.object||
-                               o->roots[k].subdevice_native==q.object))rc=5;
+                               o->roots[k].subdevice_native==q.object||o->roots[k].va_native==q.object))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
     if(!q.status){r->subdevice_guest=arg->object;r->subdevice_native=q.object;}
+    arg->status=q.status;return 0;
+}
+/* Stage 95: use only the already reviewed private VASPACE profile.
+ * No guest-selected ranges, ATS, external ownership, or page faulting. */
+static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
+    if(!register_query||!root_discovery)return 95;
+    if(o->root_uncertain)return 16;
+    if(!arg->params)return 14;
+    if(!arg->object||arg->object==arg->root||arg->object==arg->parent||
+       arg->size!=sizeof(struct nvg_va_params))return 22;
+    struct discovery_root *r=find_discovery_root(o,arg->root);
+    if(!r||!r->attached||!r->numa_known||!o->card_known||!r->device_native||
+       !r->subdevice_native||arg->parent!=r->device_guest||
+       arg->object==r->subdevice_guest)return 22;
+    if(r->va_native)return 16;
+    unsigned parent=(unsigned)(o-objects)+1;
+    int registered=0;
+    for(unsigned k=0;k<MAX;k++)
+        if(objects[k].refs&&objects[k].device&&objects[k].registration_confirmed&&
+           objects[k].parent_plus_one==parent)registered=1;
+    if(!registered)return 22;
+    struct nvg_va_params input,va={0};
+    memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
+    if(input.index||input.flags!=NVG_VA_RETRY_SYS||input.size||input.start_internal||
+       input.limit_internal||input.big_page||input.base!=NVG_VA_BASE||input.pasid)return 95;
+    va.flags=input.flags;va.base=input.base;
+    struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_VASPACE,
+        .params=(uintptr_t)&va,.size=sizeof(va),.status=UINT32_MAX};
+    int rc=root_alloc(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_VASPACE||
+             q.params!=(uintptr_t)&va||q.size!=sizeof(va)||q.status==UINT32_MAX||
+             (!q.status&&(!q.object||find_discovery_root(o,q.object)))||
+             (q.status&&q.object)))rc=5;
+    if(!rc&&!q.status)for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++)
+        if(o->roots[k].handle&&(o->roots[k].device_native==q.object||
+           o->roots[k].subdevice_native==q.object||o->roots[k].va_native==q.object))rc=5;
+    if(rc){o->root_uncertain=1;return rc;}
+    if(!q.status){
+        r->va_guest=arg->object;r->va_native=q.object;
+        if(va.base<NVG_VA_BASE||va.size<=va.base){o->root_uncertain=1;return 5;}
+        va.pad=va.pad2=0;
+        memcpy((void*)(uintptr_t)arg->params,&va,sizeof(va));
+    }
+    arg->status=q.status;return 0;
+}
+static int free_discovery_va(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
+    if(!r->va_native||arg->object!=r->va_guest||arg->parent!=r->device_guest)return 22;
+    struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,
+        .object=r->va_native,.status=UINT32_MAX};
+    int rc=root_free(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->va_native||
+             q.status==UINT32_MAX))rc=5;
+    if(rc){o->root_uncertain=1;return rc;}
+    if(!q.status)r->va_native=r->va_guest=0;
     arg->status=q.status;return 0;
 }
 static int free_discovery_subdevice(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
@@ -940,7 +994,7 @@ static int free_discovery_subdevice(struct object *o,struct discovery_root *r,st
 }
 static int free_discovery_device(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     if(!r->device_native||arg->object!=r->device_guest||arg->parent!=r->handle)return 22;
-    if(r->subdevice_native)return 16;
+    if(r->subdevice_native||r->va_native)return 16;
     struct nvg_rm_free q={.root=r->handle,.parent=r->handle,
         .object=r->device_native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
@@ -954,6 +1008,7 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     if(o->root_uncertain)return 16;
     struct discovery_root *root=find_discovery_root(o,arg->root);
     if(!root)return 22;
+    if(root->va_native&&arg->object==root->va_guest)return free_discovery_va(o,root,arg);
     if(root->subdevice_native&&arg->object==root->subdevice_guest)return free_discovery_subdevice(o,root,arg);
     if(arg->object!=arg->root)return free_discovery_device(o,root,arg);
     if(root->device_native)return 16;
@@ -978,6 +1033,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
         else if(!root_alloc)rc=95;
         else if(root_discovery&&arg->cls==NVG_RM_DEVICE&&arg->object)rc=alloc_discovery_device(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_SUBDEVICE&&arg->object)rc=alloc_discovery_subdevice(o,arg);
+        else if(root_discovery&&arg->cls==NVG_RM_VASPACE&&arg->object)rc=alloc_discovery_va(o,arg);
         else if(arg->cls!=NVG_ROOT_CLIENT)rc=alloc_child(o,arg);
         else if(root_discovery)rc=alloc_discovery_root(o,arg);
         else if(o->root||o->root_uncertain)rc=16;
@@ -1401,7 +1457,11 @@ int nvg_vfd_worker_free_root(nvg_vfd fd){
             rc=o->root_uncertain?16:0;
             for(unsigned k=DISCOVERY_ROOT_MAX;!rc&&k>0;k--)if(o->roots[k-1].handle){
                 struct discovery_root *r=&o->roots[k-1];
-                if(r->subdevice_native){
+                if(r->va_native){
+                    struct nvg_rm_free va={.root=r->handle,.parent=r->device_guest,.object=r->va_guest};
+                    rc=free_discovery_va(o,r,&va);if(!rc&&va.status)rc=5;
+                }
+                if(!rc&&r->subdevice_native){
                     struct nvg_rm_free sub={.root=r->handle,.parent=r->device_guest,.object=r->subdevice_guest};
                     rc=free_discovery_subdevice(o,r,&sub);if(!rc&&sub.status)rc=5;
                 }
