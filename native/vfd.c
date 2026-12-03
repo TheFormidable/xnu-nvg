@@ -21,6 +21,8 @@ struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt;uint64_
 #define DISCOVERY_CHANNEL_MAX 32
 #define DISCOVERY_ENGINE_MAX 16
 #define DISCOVERY_SEM_MAX 16
+#define DISCOVERY_NOTIFIER_MAX 64
+struct discovery_notifier {uint32_t guest,native,memory;};
 #define NVG_RM_SEMAPHORE 0xdau
 #define NVG_SEM_BIND 0xda0002u
 #define NVG_SEM_UNBIND 0xda0006u
@@ -30,13 +32,14 @@ _Static_assert(sizeof(struct nvg_worker_sem_params)==16&&sizeof(struct nvg_worke
 struct discovery_semaphore {uint32_t guest,native,memory,max_memory;};
 struct discovery_sem_binding {uint32_t surface;struct nvg_worker_sem_bind bind;};
 struct discovery_engine {uint32_t guest,native,cls;};
-struct discovery_channel {uint32_t guest,native,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine;unsigned bound,scheduled;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
+struct discovery_channel {uint32_t guest,native,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine,error,ecc;unsigned bound,scheduled;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
 struct discovery_tsg {uint32_t guest,native,ctx_guest,ctx_native;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
 static int root_native_used(const struct discovery_root *r,uint32_t h){
+    if(h)for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native==h)return 1;
     if(h)for(unsigned i=0;i<DISCOVERY_SEM_MAX;i++)if(r->sems[i].native==h)return 1;
     if(h)for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){if(r->channels[i].native==h)return 1;for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(r->channels[i].engines[k].native==h)return 1;}
     if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native==h||r->tsg[k].ctx_native==h)return 1;
@@ -46,6 +49,7 @@ static int root_native_used(const struct discovery_root *r,uint32_t h){
         h==r->fbmem_native||h==r->regmem_native||h==r->va_native||h==r->heap_memory||h==r->heap_virtual||h==r->legacy_native||h==r->display_native);
 }
 static int root_guest_used(const struct discovery_root *r,uint32_t h){
+    if(h)for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].guest==h)return 1;
     if(h)for(unsigned i=0;i<DISCOVERY_SEM_MAX;i++)if(r->sems[i].guest==h)return 1;
     if(h)for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){if(r->channels[i].guest==h)return 1;for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(r->channels[i].engines[k].guest==h)return 1;}
     if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].guest==h||r->tsg[k].ctx_guest==h)return 1;
@@ -2043,10 +2047,51 @@ static int worker_channel_dependency(struct discovery_root *r,uint32_t h){
     if(!h)return 0;
     for(unsigned k=0;k<DISCOVERY_CHANNEL_MAX;k++){
         struct discovery_channel *c=&r->channels[k];
-        if(c->native&&(h==c->ring||h==c->ring_phys||h==c->userd||h==c->ctx||h==c->parent_guest))return 1;
+        if(c->native&&(h==c->ring||h==c->ring_phys||h==c->userd||h==c->ctx||h==c->parent_guest||h==c->error||h==c->ecc))return 1;
     }
     return 0;
 }
+/* NVOS03 Context DMA: only an owned physical memory object's range.
+ * No arbitrary system addresses or caller-supplied native handles. */
+static struct discovery_notifier *worker_find_notifier(struct discovery_root *r,uint32_t h){
+    if(h)for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].guest==h&&r->notifiers[k].native)return &r->notifiers[k];
+    return NULL;
+}
+static int worker_alloc_notifier(struct object *o,struct nvg_rm_alloc *arg){
+    struct discovery_root *r=find_discovery_root(o,arg->root);
+    if(o->root_uncertain)return 16;
+    if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->device_native||
+       arg->parent!=r->device_guest||!arg->object||root_guest_used(r,arg->object))return 22;
+    if(arg->size!=sizeof(struct nvg_context_dma))return 95;
+    struct nvg_context_dma in={0};
+    int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
+    if(in.flags!=NVG_NOTIFIER_FLAGS||in.pad||in.limit<in.offset||
+       (in.subdevice&&in.subdevice!=r->subdevice_guest))return 95;
+    struct discovery_heap_extra *m=worker_heap(r,in.memory);
+    if(!m||m->virt||!m->mapping.claimed||!m->mapping.map.io_live||in.limit>=m->size)return 22;
+    unsigned k=0;while(k<DISCOVERY_NOTIFIER_MAX&&r->notifiers[k].native)k++;
+    if(k==DISCOVERY_NOTIFIER_MAX)return 28;
+    struct nvg_context_dma p=in;p.subdevice=in.subdevice?r->subdevice_native:0;
+    struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_CONTEXT_DMA,
+        .params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+    rc=root_alloc(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_CONTEXT_DMA||
+       q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
+       (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
+    if(rc)o->root_uncertain=1;
+    else{if(!q.status)r->notifiers[k]=(struct discovery_notifier){.guest=arg->object,.native=q.object,.memory=in.memory};arg->status=q.status;}
+    fprintf(stderr,"NVG_ICD_NOTIFIER_NATIVE rc=%d status=0x%x\n",rc,q.status);
+    return rc;
+}
+static int worker_free_notifier(struct object *o,struct discovery_root *r,struct discovery_notifier *n,uint32_t *status){
+    if(worker_channel_dependency(r,n->guest))return 16;
+    struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=n->native,.status=UINT32_MAX};
+    int rc=root_free(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=n->native||q.status==UINT32_MAX))rc=5;
+    if(rc)o->root_uncertain=1;else{*status=q.status;if(!q.status)*n=(struct discovery_notifier){0};}
+    return rc;
+}
+
 static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(o->root_uncertain)return 16;
@@ -2062,9 +2107,11 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
      * client-map flags are allowed; RM validates its own engine policy. */
     const uint32_t allowed=0x794000d0u;
     if(!(in.flags&NVG_CHANNEL_DELAY_SCHEDULE)||(in.flags&~allowed)||
-       !worker_engine_known(r,in.engine)||in.error||in.ecc||in.buffer||
+       !worker_engine_known(r,in.engine)||in.buffer||
        !in.fifo_entries||in.fifo_entries>32768||(in.fifo_entries&(in.fifo_entries-1))||
        (in.fifo_offset&7u))return 95;
+    struct discovery_notifier *error=worker_find_notifier(r,in.error),*ecc=worker_find_notifier(r,in.ecc);
+    if((in.error&&!error)||(in.ecc&&!ecc))return 22;
     uint32_t parent=r->device_native,ctx=0;
     if(arg->parent!=r->device_guest){
         struct discovery_tsg *t=NULL;
@@ -2090,9 +2137,10 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     /* Reconstruct, rather than pass arbitrary descriptors/reserved fields. */
     p.fifo_offset=in.fifo_offset;p.fifo_entries=in.fifo_entries;p.flags=in.flags;
     p.engine=in.engine;p.context=in.context;p.vaspace=in.vaspace;p.handle_vaspace=in.handle_vaspace;
-    p.userd[0]=in.userd[0];p.userd_offset[0]=in.userd_offset[0];
+    p.userd[0]=in.userd[0];p.userd_offset[0]=in.userd_offset[0];p.error=in.error;p.ecc=in.ecc;
     if(memcmp(&p,&in,sizeof(p)))return 95;
     p.context=ctx;p.vaspace=in.vaspace?r->va_native:0;p.handle_vaspace=in.handle_vaspace?r->va_native:0;
+    p.error=error?error->native:0;p.ecc=ecc?ecc->native:0;
     unsigned k=0;while(k<DISCOVERY_CHANNEL_MAX&&r->channels[k].native)k++;
     if(k==DISCOVERY_CHANNEL_MAX)return 28;
     struct nvg_rm_alloc q={.root=r->handle,.parent=parent,.cls=NVG_RM_GPFIFO,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
@@ -2102,7 +2150,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if(rc)o->root_uncertain=1;
     else{
         if(!q.status)r->channels[k]=(struct discovery_channel){.guest=arg->object,.native=q.object,.parent_guest=arg->parent,.parent_native=parent,
-            .ctx=in.context,.ring=ring->handle,.ring_phys=phys->handle,.userd=in.userd[0],.engine=in.engine};
+            .ctx=in.context,.ring=ring->handle,.ring_phys=phys->handle,.userd=in.userd[0],.engine=in.engine,.error=in.error,.ecc=in.ecc};
         arg->status=q.status;
         /* cid/subdevice_id are public output identifiers, not native handles
          * or descriptor addresses. Preserve the guest input namespace. */
@@ -2120,9 +2168,10 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     if(!c||slot<0||!(r->engine_known&(1u<<slot))||!c->bound)return 22;
     uint32_t p[4]={0},size=arg->size;
     if(arg->params){
-        if(arg->cls!=NVG_RM_COPY||size!=8)return 95;
+        if(size!=(arg->cls==NVG_RM_COPY?8:16))return 95;
         int rc=caps_copyin(p,arg->params,size);if(rc)return rc;
-        if(p[0]!=1||!worker_engine_known(r,p[1]))return 95;
+        if(arg->cls==NVG_RM_COPY){if(p[0]!=1||!worker_engine_known(r,p[1]))return 95;}
+        else if(p[0]!=2||p[1]||p[2]!=16||p[3])return 95;
     }else if(size)return 95;
     unsigned k=0;while(k<DISCOVERY_ENGINE_MAX&&c->engines[k].native)k++;
     if(k==DISCOVERY_ENGINE_MAX)return 28;
@@ -2131,7 +2180,8 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     if(!rc&&(q.root!=r->handle||q.parent!=c->native||q.cls!=arg->cls||q.params!=(size?(uintptr_t)p:0)||
        q.size!=size||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc)o->root_uncertain=1;
-    else{if(!q.status)c->engines[k]=(struct discovery_engine){.guest=arg->object,.native=q.object,.cls=arg->cls};arg->status=q.status;}
+    else{if(!q.status)c->engines[k]=(struct discovery_engine){.guest=arg->object,.native=q.object,.cls=arg->cls};arg->status=q.status;
+        if(!q.status&&size==16){uint32_t result[4]={2,0,16,p[3]};rc=caps_copyout(arg->params,result,sizeof(result));}}
     fprintf(stderr,"NVG_ICD_ENGINE_NATIVE class=0x%x rc=%d status=0x%x\n",arg->cls,rc,q.status);
     return rc;
 }
@@ -2377,6 +2427,7 @@ static int free_discovery_tsg(struct object *o,struct discovery_root *r,struct n
 }
 static int free_discovery_tsgs(struct object *o,struct discovery_root *r,uint32_t *status){
     int channels_rc=worker_free_channels(o,r,status);if(channels_rc||*status)return channels_rc;
+    for(unsigned k=DISCOVERY_NOTIFIER_MAX;k>0;k--)if(r->notifiers[k-1].native){int rc=worker_free_notifier(o,r,&r->notifiers[k-1],status);if(rc||*status)return rc;}
     for(unsigned k=DISCOVERY_SEM_MAX;k>0;k--)if(r->sems[k-1].native){int rc=worker_free_sem(o,r,&r->sems[k-1],status);if(rc||*status)return rc;}
     for(unsigned k=DISCOVERY_TSG_MAX;k>0;k--)if(r->tsg[k-1].native){
         struct discovery_tsg *t=&r->tsg[k-1];
@@ -2702,6 +2753,7 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
     if(arg->object)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==arg->object){extra=&r->heaps[k];slot=&extra->handle;break;}
     if(!*slot||arg->object!=*slot||arg->parent!=r->device_guest)return 22;
     if(worker_channel_dependency(r,arg->object))return 16;
+    for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object)return 16;
     for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)if(r->sems[k].native&&(r->sems[k].memory==arg->object||r->sems[k].max_memory==arg->object))return 16;
     if(extra){
         if(extra->virt&&extra->bound_memory){uint32_t status=0;int rc=unbind_extra_heap(o,r,extra,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
@@ -3068,6 +3120,8 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     if(o->root_uncertain)return 16;
     struct discovery_root *root=find_discovery_root(o,arg->root);
     if(!root)return 22;
+    struct discovery_notifier *notifier=worker_find_notifier(root,arg->object);
+    if(notifier){if(arg->parent!=root->device_guest)return 22;return worker_free_notifier(o,root,notifier,&arg->status);}
     struct discovery_semaphore *sem=worker_find_sem(root,arg->object);
     if(sem){if(arg->parent!=root->subdevice_guest)return 22;return worker_free_sem(o,root,sem,&arg->status);}
     for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){
@@ -3114,6 +3168,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
         else if(root_discovery&&arg->cls==NVG_RM_LEGACY_VIRTUAL&&arg->object)rc=alloc_discovery_legacy(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_TSG&&arg->object)rc=alloc_discovery_tsg(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_CTXSHARE&&arg->object)rc=alloc_discovery_ctx(o,arg);
+        else if(root_discovery&&arg->cls==NVG_RM_CONTEXT_DMA&&arg->object)rc=worker_alloc_notifier(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_GPFIFO&&arg->object)rc=worker_alloc_channel(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_SEMAPHORE&&arg->object)rc=worker_alloc_sem(o,arg);
         else if(root_discovery&&engine_slot(arg->cls)>=0&&arg->object)rc=worker_alloc_engine(o,arg);
