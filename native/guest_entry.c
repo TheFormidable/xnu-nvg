@@ -482,7 +482,7 @@ static int dup_diag(int fd,void *arg){
 /* Collect exact scalar fields of the next Linux reference memory
  * requests, without touching pointed-to memory or forwarding IOCTLs.
  * Refusal is unchanged; diagnostics inform the persistent map design. */
-static int next_memory_diag(unsigned long request,const void *arg){
+static int next_memory_diag(int fd,unsigned long request,void *arg){
     union {struct nvg_linux_alloc_mem a;struct nvg_linux_map_mem m;
         struct nvg_linux_update_map u;struct nvg_linux_unmap_mem f;} p={0};
     size_t size=request==NVG_IOCTL_ALLOC_MEMORY_FD?sizeof(p.a):request==NVG_IOCTL_MAP_MEMORY_FD?sizeof(p.m):
@@ -506,13 +506,31 @@ static int next_memory_diag(unsigned long request,const void *arg){
         else fprintf(stderr,"NVG_UNMAP_MEMORY_INPUT root=0x%x device=0x%x object=0x%x linear_present=%d flags=0x%x status=0x%x\n",p.f.root,p.f.device,p.f.memory,!!p.f.linear,p.f.flags,p.f.status);
         fflush(stderr);errno=saved;
     }
+    if(request==NVG_IOCTL_ALLOC_MEMORY_FD&&p.a.cls==NVG_RM_REGISTER_MEMORY){
+        int rc=nvg_guest_alloc_register_memory(fd,&p.a);
+        if(!rc){
+#ifdef __APPLE__
+            if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)&p.a,sizeof(p.a))!=KERN_SUCCESS){
+                *nvg_errno_location()=14;return -1;
+            }
+#else
+            memcpy(arg,&p.a,sizeof(p.a));
+#endif
+            if(nvg_io_take()){
+                int saved=errno;
+                fprintf(stderr,"NVG_REGISTER_MEMORY_RESULT object=0x%x limit=0x%llx status=0x%x source=native_rm\n",
+                    p.a.object,(unsigned long long)p.a.limit,p.a.status);fflush(stderr);errno=saved;
+            }
+        }
+        return rc;
+    }
     *nvg_errno_location()=95;return -1;
 }
 int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
     if(request==NVG_IOCTL_ALLOC_MEMORY_FD||request==NVG_IOCTL_MAP_MEMORY_FD||
        request==NVG_IOCTL_UPDATE_MAPPING||request==NVG_IOCTL_UNMAP_MEMORY){
-        va_list ap;va_start(ap,request);const void *arg=va_arg(ap,const void *);va_end(ap);
-        return ioctl_result(fd,request,next_memory_diag(request,arg));
+        va_list ap;va_start(ap,request);void *arg=va_arg(ap,void *);va_end(ap);
+        return ioctl_result(fd,request,next_memory_diag(fd,request,arg));
     }
     if(request==NVG_IOCTL_CHECK_VERSION){
         va_list ap;va_start(ap,request);

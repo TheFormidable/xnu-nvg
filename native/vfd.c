@@ -13,19 +13,19 @@
 #define DISCOVERY_ROOT_MAX 8
 #define DISCOVERY_SUBRES_MAX 4
 struct discovery_subres {uint32_t guest,native,cls;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,legacy_guest,legacy_native,display_guest,display_native,share_client;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
 static int root_native_used(const struct discovery_root *r,uint32_t h){
     if(h)for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].native==h)return 1;
     return h&&(h==r->handle||h==r->device_native||h==r->subdevice_native||
-        h==r->va_native||h==r->heap_memory||h==r->legacy_native||h==r->display_native);
+        h==r->regmem_native||h==r->va_native||h==r->heap_memory||h==r->legacy_native||h==r->display_native);
 }
 static int root_guest_used(const struct discovery_root *r,uint32_t h){
     if(h)for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].guest==h)return 1;
     return h&&(h==r->handle||h==r->device_guest||h==r->subdevice_guest||
-        h==r->va_guest||h==r->heap_memory||h==r->legacy_guest||h==r->display_guest);
+        h==r->regmem_guest||h==r->va_guest||h==r->heap_memory||h==r->legacy_guest||h==r->display_guest);
 }
 /* Native Device allocation is itself proof of access; observing the global
  * attachment list alone is never proof of an owned Device or attach action. */
@@ -1113,6 +1113,7 @@ static int worker_addr_space(nvg_vfd fd,struct nvg_rm_control *arg){
         else{
             uint32_t native=0;
             if(r->heap_memory==in.object)native=r->heap_memory;
+            if(r->regmem_guest==in.object)native=r->regmem_native;
             for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].native&&r->subres[k].guest==in.object)native=r->subres[k].native;
             if(!native)rc=22;
             else{
@@ -1910,8 +1911,66 @@ static int free_discovery_display(struct object *o,struct discovery_root *r,stru
     if(!q.status)r->display_guest=r->display_native=0;
     arg->status=q.status;return 0;
 }
+/* NVIDIA rmapi_deprecated_allocmemory.c translates the exact NVOS02
+ * register-memory profile into null-param RmAlloc and a legacy
+ * limit of 0xffffffff. No CPU/BAR mapping occurs here. Native RM
+ * enforces the caller's normal privileges; use only the owning
+ * registered device's control connection. */
+int nvg_vfd_alloc_register_memory(nvg_vfd fd,struct nvg_linux_alloc_mem *arg){
+    if(!arg)return 14;
+    if(arg->cls!=NVG_RM_REGISTER_MEMORY||arg->flags!=0x10000u||
+       arg->memory||arg->limit||arg->fd!=-1)return 95;
+    if(!arg->root||!arg->parent||!arg->object)return 22;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *d=&objects[handles[i].object];
+        if(!d->device)rc=25;
+        else if(!root_discovery||!register_query||!root_alloc)rc=95;
+        else if(!d->registration_confirmed||!d->parent_plus_one)rc=22;
+        else{
+            struct object *o=&objects[d->parent_plus_one-1];
+            struct discovery_root *r=find_discovery_root(o,arg->root);
+            if(o->root_uncertain)rc=16;
+            else if(!r||!root_access(r)||!r->numa_known||!o->card_known||
+                !r->device_native||arg->parent!=r->device_guest)rc=22;
+            else if(r->regmem_native)rc=16;
+            else if(root_guest_used(r,arg->object))rc=22;
+            else{
+                struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,
+                    .cls=NVG_RM_REGISTER_MEMORY,.status=UINT32_MAX};
+                rc=root_alloc(context,o->cookie,&q);
+                if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_REGISTER_MEMORY||
+                    q.params||q.size||q.status==UINT32_MAX||
+                    (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
+                if(rc)o->root_uncertain=1;
+                else{
+                    if(!q.status){r->regmem_guest=arg->object;r->regmem_native=q.object;}
+                    arg->limit=UINT64_C(0xffffffff);arg->status=q.status;
+                }
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+static int free_discovery_regmem(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
+    if(!r->regmem_native||arg->object!=r->regmem_guest||arg->parent!=r->device_guest)return 22;
+    struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=r->regmem_native,.status=UINT32_MAX};
+    int rc=root_free(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||
+        q.object!=r->regmem_native||q.status==UINT32_MAX))rc=5;
+    if(rc){o->root_uncertain=1;return rc;}
+    if(!q.status)r->regmem_guest=r->regmem_native=0;
+    arg->status=q.status;return 0;
+}
 static int free_discovery_device(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     if(!r->device_native||arg->object!=r->device_guest||arg->parent!=r->handle)return 22;
+    if(r->regmem_native){
+        struct nvg_rm_free child={.root=r->handle,.parent=r->device_guest,.object=r->regmem_guest};
+        int rc=free_discovery_regmem(o,r,&child);
+        if(rc)return rc;
+        if(child.status){arg->status=child.status;return 0;}
+    }
     if(r->display_native){
         struct nvg_rm_free child={.root=r->handle,.parent=r->device_guest,.object=r->display_guest};
         int rc=free_discovery_display(o,r,&child);
@@ -1958,6 +2017,7 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     struct discovery_root *root=find_discovery_root(o,arg->root);
     if(!root)return 22;
     for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(root->subres[k].native&&root->subres[k].guest==arg->object)return free_discovery_subres(o,root,arg);
+    if(root->regmem_native&&arg->object==root->regmem_guest)return free_discovery_regmem(o,root,arg);
     if(root->display_native&&arg->object==root->display_guest)return free_discovery_display(o,root,arg);
     if(root->legacy_native&&arg->object==root->legacy_guest)return free_discovery_legacy(o,root,arg);
     if(root->heap_memory&&arg->object==root->heap_memory)return free_discovery_heap(o,root,arg);

@@ -674,6 +674,13 @@ int nvg_guest_attach_gpus_fd(int fd,const struct nvg_attach_fd *arg){
     else rc=nvg_vfd_attach_gpus_fd(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
+int nvg_guest_alloc_register_memory(int fd,struct nvg_linux_alloc_mem *arg){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=DEVICE)rc=25;
+    else rc=nvg_vfd_alloc_register_memory(table[fd].token,arg);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
 int nvg_guest_heap(int fd,struct nvg_heap32 *arg){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;
