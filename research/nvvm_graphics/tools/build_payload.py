@@ -8,7 +8,10 @@ For every shader the capture holds (NNN-<model>-<entry>.spv + .icd.glvc, written
   2. translate the same function from the AIR fixture with air2nvvm, pack it (tools/air2glvc.py);
   3. refuse it unless every resource it binds is in the SPIR-V layout (same set, binding, kind, read-only);
   4. compile it on the CPU with NVIDIA's libraries exactly as the interposer will: spliced with the driver's
-     dp/cgopts/opt level/local size from the .icd.glvc, GLVDeserializeGLVC + GLVCompileNVVMIRToUCode in mode 3;
+     dp/cgopts/local size from the .icd.glvc (glvOptLevel stays NONE, see CONTRACT.md §11b),
+     GLVDeserializeGLVC + GLVCompileNVVMIRToUCode in mode 3 - the CPU compile is byte-identical to the Mac's (n4);
+  4b. refuse it unless its NVuc has the same sections as the driver's own NVuc of that shader: an extra section
+     (59: global-variable relocations, 24: ...) is something the ICD does not set up (n4: Xid 13);
   5. write <name>.glvc, <name>.json and the map lines: payload.map matches the exact SPIR-V the capture saw
      (`<model> fnv:<FNV-1a 64 of the SPIR-V> @/<name>.glvc`), payload-byname.map matches by entry name
      (`<model> spv:<name> ...`, for a MetalTest whose translator output changed since the capture).
@@ -30,6 +33,11 @@ import nvuc  # noqa: E402
 import spv_layout  # noqa: E402
 
 T = os.path.dirname(os.path.abspath(__file__))
+SPLICE = ('dp', 'cgopts', 'local')  # the interposer's default (NVG_AIR2NVVM_SPLICE)
+
+
+def sections(b):
+    return [(s['kind'], s['aux'][1] if s['kind'] == 59 else None) for s in nvuc.normalize(b)[1]['sections']]
 
 
 def fixture_for(fixtures, name):
@@ -89,7 +97,8 @@ def main():
             rec['status'] = 'air2nvvm failed'
             rec['reason'] = (r.stderr or r.stdout).strip()[-400:]
             continue
-        subprocess.run([sys.executable, '-I', os.path.join(T, 'air2glvc.py'), o + '.bc', o + '.json', o + '.glvc'], check=True)
+        subprocess.run([sys.executable, '-I', os.path.join(T, 'air2glvc.py'), o + '.bc', o + '.json', o + '.glvc', '--opt', 'NONE'],
+                       check=True)
         errs = spv_layout.check(lay, json.load(open(o + '.json')))
         if errs:
             rec['status'] = 'layout mismatch'
@@ -97,7 +106,7 @@ def main():
             os.remove(o + '.glvc')
             continue
         spliced = o + '.spliced.glvc'
-        open(spliced, 'wb').write(glvc_splice.splice(open(o + '.glvc', 'rb').read(), open(icd, 'rb').read()))
+        open(spliced, 'wb').write(glvc_splice.splice(open(o + '.glvc', 'rb').read(), open(icd, 'rb').read(), SPLICE))
         uc = o + '.nvuc'
         if os.path.exists(uc):
             os.remove(uc)
@@ -108,11 +117,22 @@ def main():
             rec['reason'] = f'exit {r.returncode}'
             os.remove(o + '.glvc')
             continue
-        code = nvuc.code(open(uc, 'rb').read())
-        rec['instructions'] = len(code) // 16
+        ub = open(uc, 'rb').read()
+        rec['instructions'] = len(nvuc.code(ub)) // 16
         ref = os.path.join(cap, base + '.icd.nvuc')
-        if os.path.exists(ref):
-            rec['driver_instructions'] = len(nvuc.code(open(ref, 'rb').read())) // 16
+        if not os.path.exists(ref):
+            rec['status'] = 'no driver NVuc to compare sections with'
+            os.remove(o + '.glvc')
+            continue
+        rb = open(ref, 'rb').read()
+        rec['driver_instructions'] = len(nvuc.code(rb)) // 16
+        mine, theirs = sorted({k for k, _ in sections(ub)}), sorted({k for k, _ in sections(rb)})
+        rec['nvuc_sections'] = mine
+        if mine != theirs:
+            rec['status'] = 'nvuc sections differ'
+            rec['reason'] = f'ours {mine} vs driver {theirs}'
+            os.remove(o + '.glvc')
+            continue
         rec['status'] = 'ok'
         rec['layout'] = {f'{s}:{b}': v['kind'] for (s, b), v in sorted(lay['bindings'].items())}
         maplines.append(f"{model} fnv:{rec['spirv_fnv1a']} @/{name}.glvc")
