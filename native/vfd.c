@@ -5,6 +5,10 @@
 #include <pthread.h>
 #include <string.h>
 #include <stdio.h>
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <mach/mach_vm.h>
+#endif
 #define MAX 128
 #define DISCOVERY_ROOT_MAX 8
 struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,legacy_guest,legacy_native,display_guest,display_native,share_client;uint64_t va_base,va_limit;int probed,attached,numa_known;int32_t numa;};
@@ -425,7 +429,117 @@ static int worker_gpu_info_v2(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* Reviewed legacy controls use either a fixed inline buffer or one bounded
+ * table. Do not forward guest pointers to the kernel. Both the outer
+ * argument and nested table are copied using task VM on Darwin. */
+static int caps_copyin(void *dst,uint64_t src,size_t n){
+    if(!src||n>UINT64_MAX-src)return 14;
+#ifdef __APPLE__
+    mach_vm_size_t done=0;
+    kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),src,n,(mach_vm_address_t)(uintptr_t)dst,&done);
+    return kr==KERN_SUCCESS&&done==n?0:14;
+#else
+    memcpy(dst,(const void*)(uintptr_t)src,n);return 0;
+#endif
+}
+static int caps_copyout(uint64_t dst,const void *src,size_t n){
+    if(!dst||n>UINT64_MAX-dst)return 14;
+#ifdef __APPLE__
+    return mach_vm_write(mach_task_self(),dst,(vm_offset_t)(uintptr_t)src,(mach_msg_type_number_t)n)==KERN_SUCCESS?0:14;
+#else
+    memcpy((void*)(uintptr_t)dst,src,n);return 0;
+#endif
+}
+static int worker_caps_command(uint32_t cmd){
+    return cmd==NVG_DMA_CAPS||cmd==NVG_DMA_VA_CAPS||cmd==NVG_FB_CAPS_LEGACY||
+        cmd==NVG_FIFO_CAPS_LEGACY||cmd==NVG_GR_CAPS_LEGACY||cmd==NVG_GR_INFO_LEGACY;
+}
+static int worker_device_caps(nvg_vfd fd,struct nvg_rm_control *arg){
+    union {struct nvg_dma_caps dma;struct nvg_va_caps va;struct nvg_count_pointer table;} in={0},local={0};
+    union {uint8_t bytes[63*8];struct nvg_info_pair pairs[63];} nested={0},indices={0};
+    int dma=arg->cmd==NVG_DMA_CAPS,va=arg->cmd==NVG_DMA_VA_CAPS,gr=arg->cmd==NVG_GR_INFO_LEGACY;
+    size_t size=dma?sizeof(in.dma):va?sizeof(in.va):sizeof(in.table),n=0;
+    if(arg->flags||arg->size!=size)return 95;
+    int rc=caps_copyin(&in,arg->params,size);
+    if(rc)return rc;
+    if(dma){
+        if(in.dma.count!=8)return 95;
+        local.dma.count=8;
+    }else if(!va){
+        unsigned expected=arg->cmd==NVG_FB_CAPS_LEGACY?3:arg->cmd==NVG_FIFO_CAPS_LEGACY?2:23;
+        if(gr){
+            if(!in.table.count||in.table.count>63)return 95;
+            n=in.table.count*sizeof(struct nvg_info_pair);
+        }else{
+            if(in.table.count!=expected)return 95;
+            n=expected;
+        }
+        if(!in.table.pointer||n>UINT64_MAX-in.table.pointer)return 14;
+        /* No aliasing with the outer parameter block. */
+        if(in.table.pointer<arg->params+size&&arg->params<in.table.pointer+n)return 22;
+        if(gr){
+            rc=caps_copyin(&indices,in.table.pointer,n);if(rc)return rc;
+            for(unsigned k=0;k<in.table.count;k++){
+                if(indices.pairs[k].index>=63)return 95;
+                nested.pairs[k].index=indices.pairs[k].index;
+            }
+        }
+        local.table.count=in.table.count;local.table.pointer=(uintptr_t)&nested;
+    }
+    pthread_mutex_lock(&lock);
+    int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||
+                !r->device_native||arg->object!=r->device_guest)rc=22;
+        else if(va&&(!r->va_native||(in.va.vaspace&&in.va.vaspace!=r->va_guest)))rc=22;
+        else{
+            if(va)local.va.vaspace=in.va.vaspace?r->va_native:0;
+            uint32_t native_va=va?local.va.vaspace:0;
+            /* FB and FIFO have identical inline V2 results per NVIDIA
+             * header; use these to avoid kernel-side nested pointers.
+             * GR legacy controls retain their exact ABI and bounce buffer. */
+            uint32_t cmd=arg->cmd;
+            void *payload=&local;size_t bytes=size;
+            if(cmd==NVG_FB_CAPS_LEGACY){cmd=0x801307u;payload=&nested;bytes=n;}
+            if(cmd==NVG_FIFO_CAPS_LEGACY){cmd=0x801713u;payload=&nested;bytes=n;}
+            struct nvg_rm_control q={.client=r->handle,.object=r->device_native,
+                .cmd=cmd,.params=(uintptr_t)payload,.size=(uint32_t)bytes,.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->device_native||q.cmd!=cmd||
+                q.flags||q.params!=(uintptr_t)payload||q.size!=bytes||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status){
+                if(dma){
+                    if(local.dma.count!=8)rc=5;
+                    else rc=caps_copyout(arg->params,&local.dma,sizeof(local.dma));
+                }else if(va){
+                    if(local.va.vaspace!=native_va||!local.va.va_bits||local.va.va_bits>64||
+                       local.va.formats>16)rc=5;
+                    else{
+                        local.va.vaspace=in.va.vaspace;local.va.pad=0;
+                        rc=caps_copyout(arg->params,&local.va,sizeof(local.va));
+                    }
+                }else{
+                    if(local.table.count!=in.table.count||local.table.pointer!=(uintptr_t)&nested)rc=5;
+                    if(gr)for(unsigned k=0;!rc&&k<in.table.count;k++)
+                        if(nested.pairs[k].index!=indices.pairs[k].index)rc=5;
+                    if(!rc)rc=caps_copyout(in.table.pointer,&nested,n);
+                    /* Count and pointer are inputs. Leave guest outer
+                     * bytes intact, including padding and original pointer. */
+                }
+            }
+            if(!rc)arg->status=q.status;
+            else fprintf(stderr,"NVG_DEVICE_CAPS_REJECT cmd=0x%x native_cmd=0x%x rc=%d status=0x%x\n",arg->cmd,cmd,rc,q.status);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(worker_caps_command(arg->cmd))return worker_device_caps(fd,arg);
     if(arg->cmd==NVG_GPU_INFO_V2)return worker_gpu_info_v2(fd,arg);
     int extra=worker_readonly_slot(arg->cmd);
     if(extra>=0)return worker_readonly_query(fd,arg,extra);

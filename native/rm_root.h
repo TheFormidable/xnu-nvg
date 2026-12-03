@@ -55,6 +55,26 @@ _Static_assert(sizeof(struct nvg_export_fd)==24&&offsetof(struct nvg_export_fd,f
 #define NVG_GPU_UUID_FROM_ID 0x275u
 struct nvg_gpu_uuid {uint32_t gpu_id,flags;unsigned char uuid[256];uint32_t length;};
 _Static_assert(sizeof(struct nvg_gpu_uuid)==268,"GPU UUID ABI");
+#define NVG_DMA_CAPS 0x80180du
+#define NVG_DMA_VA_CAPS 0x801806u
+#define NVG_FB_CAPS_LEGACY 0x801301u
+#define NVG_FIFO_CAPS_LEGACY 0x801701u
+#define NVG_GR_CAPS_LEGACY 0x801102u
+#define NVG_GR_INFO_LEGACY 0x801104u
+struct nvg_dma_caps {uint32_t count;uint8_t caps[8];};
+struct nvg_va_caps {
+    uint32_t va_bits,pde_bits,formats,big_page,compression_page,dual_page,ideal_vram_page;
+    struct {uint32_t size,coverage;} big,small[16];
+    uint32_t vaspace;
+    uint64_t range_lo;
+    uint32_t va_id,pad;
+    uint64_t page_mask;
+};
+struct nvg_count_pointer {uint32_t count,pad;uint64_t pointer;};
+struct nvg_info_pair {uint32_t index,data;};
+_Static_assert(sizeof(struct nvg_dma_caps)==12,"DMA caps ABI");
+_Static_assert(sizeof(struct nvg_va_caps)==192&&offsetof(struct nvg_va_caps,vaspace)==164&&offsetof(struct nvg_va_caps,range_lo)==168&&offsetof(struct nvg_va_caps,page_mask)==184,"VA caps ABI");
+_Static_assert(sizeof(struct nvg_count_pointer)==16&&offsetof(struct nvg_count_pointer,pointer)==8,"legacy table ABI");
 #define NVG_RM_DISPLAY_COMMON 0x73u
 #define NVG_GPU_INFO_V2 0x20800102u
 #define NVG_GPU_INFO_V2_MAX 73u

@@ -90,6 +90,32 @@ static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
 }
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&(q->client==0x1234||q->client==0x1235));
+    if(q->cmd==NVG_DMA_CAPS||q->cmd==NVG_DMA_VA_CAPS||q->cmd==0x801307u||
+       q->cmd==0x801713u||q->cmd==NVG_GR_CAPS_LEGACY||q->cmd==NVG_GR_INFO_LEGACY){
+        assert(q->client==0x1235&&q->object==0x6789);
+        if(q->cmd==NVG_DMA_CAPS){
+            struct nvg_dma_caps *p=(void*)(uintptr_t)q->params;
+            assert(q->size==12&&p->count==8&&!p->caps[0]);p->caps[0]=0x14;
+        }else if(q->cmd==NVG_DMA_VA_CAPS){
+            struct nvg_va_caps *p=(void*)(uintptr_t)q->params;
+            assert(q->size==192&&p->vaspace==0xbeef0300&&!p->va_bits);
+            p->va_bits=57;p->formats=2;p->range_lo=0x100000;
+        }else if(q->cmd==0x801307u||q->cmd==0x801713u){
+            assert(q->size==(q->cmd==0x801307u?3:2));
+            unsigned char *p=(void*)(uintptr_t)q->params;assert(!p[0]);p[0]=0x31;
+        }else{
+            struct nvg_count_pointer *p=(void*)(uintptr_t)q->params;
+            assert(q->size==16&&p->pointer&&!p->pad);
+            if(q->cmd==NVG_GR_CAPS_LEGACY){
+                assert(p->count==23);((uint8_t*)(uintptr_t)p->pointer)[0]=0x42;
+            }else{
+                assert(p->count==2);struct nvg_info_pair *x=(void*)(uintptr_t)p->pointer;
+                assert(x[0].index==12&&x[1].index==34&&!x[0].data&&!x[1].data);
+                x[0].data=0x120;x[1].data=24;
+            }
+        }
+        q->status=0;return 0;
+    }
     if(q->cmd==NVG_GPU_INFO_V2){
         assert(q->client==0x1235&&q->object==0x789a&&q->size==588);
         struct nvg_gpu_info_v2 *p=(void*)(uintptr_t)q->params;
@@ -409,6 +435,27 @@ int main(void){
             duplicate.source_object=vc.object;
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)&&!duplicate.status&&dup_calls==1);
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)==-1&&*e==16&&dup_calls==1);
+            struct nvg_dma_caps cap={.count=7};
+            struct nvg_rm_control cc={.client=b.object,.object=b_dev.object,.cmd=NVG_DMA_CAPS,.params=(uintptr_t)&cap,.size=sizeof(cap)};
+            assert(nvg_guest_gpu_info(c,&cc)==-1&&*e==95);
+            cap.count=8;assert(!nvg_guest_gpu_info(c,&cc)&&!cc.status&&cap.caps[0]==0x14);
+            struct nvg_va_caps vac={.vaspace=0xdead};
+            cc.cmd=NVG_DMA_VA_CAPS;cc.params=(uintptr_t)&vac;cc.size=sizeof(vac);
+            assert(nvg_guest_gpu_info(c,&cc)==-1&&*e==22);
+            vac.vaspace=duplicate.object;assert(!nvg_guest_gpu_info(c,&cc)&&!cc.status&&vac.va_bits==57&&vac.vaspace==duplicate.object);
+            unsigned char bytes[25];memset(bytes,0xa5,sizeof(bytes));
+            struct nvg_count_pointer cp={.count=3,.pointer=(uintptr_t)(bytes+1)};
+            cc.params=(uintptr_t)&cp;cc.size=sizeof(cp);cc.cmd=NVG_FB_CAPS_LEGACY;
+            assert(!nvg_guest_gpu_info(c,&cc)&&!cc.status&&bytes[1]==0x31&&bytes[0]==0xa5&&bytes[4]==0xa5);
+            cp.count=2;cc.cmd=NVG_FIFO_CAPS_LEGACY;
+            assert(!nvg_guest_gpu_info(c,&cc)&&!cc.status&&bytes[1]==0x31&&cp.pointer==(uintptr_t)(bytes+1));
+            cp.count=23;cc.cmd=NVG_GR_CAPS_LEGACY;
+            assert(!nvg_guest_gpu_info(c,&cc)&&!cc.status&&bytes[1]==0x42&&bytes[24]==0xa5);
+            struct nvg_info_pair gp[2]={{12,UINT32_MAX},{63,UINT32_MAX}};
+            cp.count=2;cp.pointer=(uintptr_t)gp;cc.cmd=NVG_GR_INFO_LEGACY;
+            assert(nvg_guest_gpu_info(c,&cc)==-1&&*e==95);
+            gp[1].index=34;assert(!nvg_guest_gpu_info(c,&cc)&&!cc.status&&gp[0].data==0x120&&gp[1].data==24);
+            puts("RM_WORKER_DEVICE_CAPS_FIXTURE PASS: six controls, VA ownership, bounded nested tables and canaries");
             struct nvg_rm_free b_free={.root=b.object,.parent=b.object,.object=b_dev.object};
             assert(!nvg_guest_root_free(c,&b_free)&&!b_free.status&&dup_freed==1&&extra_device_freed==1&&display_frees==1&&extra_sub_freed==1);
             b_free.parent=0;b_free.object=b.object;
