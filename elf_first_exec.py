@@ -65,6 +65,7 @@ def run_child(args):
     require(args.metadata=='baseline' or args.full_diagnostic,'metadata experiments require full diagnostic')
     require(not args.trace_imports or args.full_diagnostic or args.full_closure,'import tracing requires full closure')
     require(not args.trace_io or args.full_closure,'IO trace requires strict full closure')
+    require(not args.rm_query or args.full_closure,'RM query backend requires strict full closure')
     root=Path(args.driver_dir).resolve(strict=True)
     inv=combine_inventories(json.loads(Path(args.inventory).read_text()),[json.loads(Path(x).read_text()) for x in args.extra_inventory])
     images=[];rows={}
@@ -99,6 +100,9 @@ def run_child(args):
             trace_state=setup(mapped,bindings,emit)
             code_windows(mapped,emit)
         def flush_import_trace():
+            if args.rm_query:
+                from worker_rm import snapshot
+                emit('rm_observed',profile='query_only',**snapshot(abi.lib))
             if trace_state is not None:
                 from import_trace import report
                 report(trace_state,mapped,emit)
@@ -139,6 +143,9 @@ def run_child(args):
         argv=(C.c_char_p*2)(b'xnu-nvg-first-exec',None)
         env=(C.c_char_p*1)(None)
         initfn=C.CFUNCTYPE(None,C.c_int,C.POINTER(C.c_char_p),C.POINTER(C.c_char_p))
+        if args.rm_query:
+            from worker_rm import start
+            start(abi,VERSION,emit)
         completed=[]
         for m,address in jobs:
             emit('init_enter',module=m.path.name,offset=hex(address-m.base))
@@ -146,7 +153,7 @@ def run_child(args):
             completed.append(m.path.name)
             emit('init_return',module=m.path.name)
         if args.trace_io:
-            for name in ('fs','path','consumer','stdio','syscall'):
+            for name in ('fs','path','consumer','stdio','syscall','device','ioctl'):
                 enable=getattr(abi.lib,'nvg_'+name+'_trace_enable')
                 enable.argtypes=[];enable.restype=None;enable()
             emit('io_trace_enabled',after_constructors=True,max_per_category=512)
@@ -203,6 +210,7 @@ def main():
     p.add_argument('--metadata',choices=('baseline','dynamic','path','both'),default='baseline')
     p.add_argument('--trace-imports',action='store_true',help='record bound JUMP_SLOT entries in the disposable diagnostic worker')
     p.add_argument('--trace-io',action='store_true',help='bounded path, syscall and explicit vsnprintf diagnostics after constructors')
+    p.add_argument('--rm-query',action='store_true',help='enable real query-only NVRM backend after physical version/card validation')
     p.add_argument('--child',action='store_true')
     a=p.parse_args()
     if a.extra_inventory is None:a.extra_inventory=['eglcore-report.json']
@@ -221,6 +229,8 @@ def main():
         a.output=a.output[:-5]+'-trace.json'
     if a.trace_io and a.output in ('elf-full-closure.json','elf-full-closure-trace.json'):
         a.output=a.output[:-5]+'-io.json'
+    if a.rm_query and a.output.startswith('elf-full-closure') and a.output.endswith('.json'):
+        a.output=a.output[:-5]+'-rm.json'
     report=[]
     for mode in ([a.mode] if a.mode else (MODES[2:] if a.full_diagnostic or a.full_closure else MODES)):
         cmd=[sys.executable,str(Path(__file__).resolve()),'--child','--mode',mode,'--driver-dir',a.driver_dir,'--inventory',a.inventory,'--tls-runtime',a.tls_runtime,'--abi-runtime',a.abi_runtime,'--icd-version',str(a.icd_version)]
@@ -228,6 +238,7 @@ def main():
         if a.full_closure:cmd+=['--full-closure']
         if a.trace_imports:cmd+=['--trace-imports']
         if a.trace_io:cmd+=['--trace-io']
+        if a.rm_query:cmd+=['--rm-query']
         for extra in a.extra_inventory:cmd+=['--extra-inventory',extra]
         try:
             proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=90,env=dict(os.environ,LC_ALL='C',LANG='C'))
@@ -266,7 +277,7 @@ def main():
         label='ELF_FULL_CLOSURE' if a.full_closure else 'ELF_FULL_DIAGNOSTIC' if a.full_diagnostic else 'ELF_FIRST_EXEC'
         status='RETURNED' if a.full_diagnostic and success else 'PASS' if success else 'PENDING_CALL' if rc==86 and hits else 'NOT_PASS'
         print('%s %s mode=%s returncode=%s'%(label,status,mode,rc),flush=True)
-        report.append(dict(mode=mode,strict_full_closure=a.full_closure,trace_imports=a.trace_imports,trace_io=a.trace_io,metadata=a.metadata,returncode=rc,passed=success,diagnostic_only=a.full_diagnostic,pending_calls=hits,events=events,faults=faults,output=output))
+        report.append(dict(mode=mode,strict_full_closure=a.full_closure,trace_imports=a.trace_imports,trace_io=a.trace_io,rm_query=a.rm_query,metadata=a.metadata,returncode=rc,passed=success,diagnostic_only=a.full_diagnostic,pending_calls=hits,events=events,faults=faults,output=output))
         Path(a.output).write_text(json.dumps(dict(stage=label,diagnostic_only=a.full_diagnostic,runs=report),indent=2)+'\n')
     return 0 if all(x['passed'] for x in report) else 2
 if __name__=='__main__':raise SystemExit(main())

@@ -76,4 +76,19 @@ int main(void){
     assert(nvg___xstat(1,file,&g.st)==-1&&*e==2);
     assert(nvg_opendir(path)==NULL&&*e==2);
     puts("FILESYSTEM_ABI_FIXTURE PASS: stat layouts, symlinks, directory entries, callbacks, errno and canaries");
+    /* Synthetic metadata fixture only. Real publication requires host
+     * verified NVRM readback in the execution worker. */
+    struct nvg_rm_card card={0};assert(!nvg_worker_device_stat(1,&g.st));
+    assert(nvg_worker_device_namespace_enable(&card)==22);
+    card.valid=1;card.pci.vendor_id=0x10de;card.pci.device_id=0x1234;
+    assert(!nvg_worker_device_namespace_enable(&card));
+    assert(nvg_worker_device_namespace_enable(&card)==16);
+    *e=77;errno=EBUSY;
+    assert(!nvg___xstat(1,"/dev/nvidiactl",&g.st)&&g.st.rdev==((195u<<8)|255u));
+    assert((g.st.mode&0170000)==0020000&&g.pre==0x123&&g.post==0x456&&*e==77&&errno==EBUSY);
+    assert(!nvg___lxstat(1,"/dev/nvidia0",&g.st)&&g.st.rdev==(195u<<8));
+    copy=g.st;assert(nvg___xstat(99,"/dev/nvidiactl",&g.st)==-1&&*e==22&&!memcmp(&copy,&g.st,sizeof(copy)));
+    assert(!nvg_worker_device_stat(3,&g.st));
+    assert(nvg_worker_xmknod(0,"/dev/nvidiactl",0020666,&device)==-1&&*e==1);
+    puts("WORKER_DEVICE_STAT_FIXTURE PASS: exact virtual nodes, Linux dev_t, no host mknod");
 }

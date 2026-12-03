@@ -17,6 +17,8 @@
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
+#include "io_trace.h"
+NVG_IO_ENABLE(nvg_device_trace_enable)
 int *nvg_errno_location(void);
 enum { FREE=0, HOST=1, CONTROL=2, DEVICE=3, LIMIT=1024 };
 struct entry {int kind,host,cloexec;nvg_vfd token;int claimed;};
@@ -186,6 +188,11 @@ static int import_native(int host,int cloexec,int socket_only){
 }
 int nvg_guest_import(int host,int cloexec){return import_native(host,cloexec,0);}
 int nvg_guest_import_socket(int host,int cloexec){return import_native(host,cloexec,1);}
+int nvg_guest_device_role(int fd){
+    pthread_mutex_lock(&lock);
+    int role=live(fd)?(table[fd].kind==CONTROL?1:table[fd].kind==DEVICE?2:0):0;
+    pthread_mutex_unlock(&lock);return role;
+}
 int nvg_guest_open_control(const char *path,int flags){
     pthread_mutex_lock(&lock);
     int i=slot(3),rc=0;nvg_vfd token=0;
@@ -193,7 +200,9 @@ int nvg_guest_open_control(const char *path,int flags){
     else if(!(rc=nvg_vfd_open(path,flags,&token)))
         table[i]=(struct entry){!strcmp(path,"/dev/nvidia0")?DEVICE:CONTROL,-1,!!(flags&0x80000),token,0};
     pthread_mutex_unlock(&lock);
-    return rc?fail(rc):i;
+    int result=rc?fail(rc):i;
+    nvg_io_log("device_open",path,128,result,*nvg_errno_location(),(unsigned long)flags);
+    return result;
 }
 int nvg_guest_dup(int fd,int minimum,int cloexec){
     if(minimum<0||minimum>=LIMIT||(cloexec!=0&&cloexec!=1))return fail(22);

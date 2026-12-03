@@ -2,6 +2,7 @@
 #define NVG_FS_BRIDGE_H
 #include <stdint.h>
 #include <stddef.h>
+#include "rm_card.h"
 struct nvg_stat {
     uint64_t dev,ino,nlink;
     uint32_t mode,uid,gid,pad;
@@ -23,6 +24,9 @@ _Static_assert(sizeof(struct nvg_dirent)==280 && offsetof(struct nvg_dirent,name
 struct nvg_dir;
 typedef int (*nvg_filter)(const struct nvg_dirent *);
 typedef int (*nvg_compare)(const struct nvg_dirent **,const struct nvg_dirent **);
+/* Host-only namespace setup; role 1 control, role 2 device. */
+int nvg_worker_device_namespace_enable(const struct nvg_rm_card *);
+int nvg_worker_device_stat(int,struct nvg_stat *);
 int nvg___xstat(int,const char *,struct nvg_stat *);
 int nvg___xstat64(int,const char *,struct nvg_stat *);
 int nvg___fxstat(int,int,struct nvg_stat *);

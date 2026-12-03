@@ -64,9 +64,37 @@ static void convert(const struct stat *s,struct nvg_stat *out){
 #endif
     memcpy(out,&g,sizeof(g));
 }
+/* Guest-only projection of the Linux NVIDIA character-device namespace.
+ * Host controller must first prove the real NVRM control/device connection,
+ * matching version and a valid single card. No host mknod or file changes.
+ * Publication is once per disposable worker, before vendor execution. */
+static atomic_uint device_namespace;
+int nvg_worker_device_namespace_enable(const struct nvg_rm_card *card){
+    if(!card||card->valid!=1||card->pci.vendor_id!=0x10de||!card->pci.device_id||
+       card->minor_number!=0||card->pci.slot>31||card->pci.function>7)return 22;
+    unsigned expected=0;
+    return atomic_compare_exchange_strong(&device_namespace,&expected,1)?0:16;
+}
+int nvg_worker_device_stat(int role,struct nvg_stat *out){
+    if(!atomic_load(&device_namespace)||role<1||role>2)return 0;
+    if(!out)return fail(EFAULT);
+    /* Linux ABI identifiers: NVIDIA char major 195, control minor 255,
+     * device minor 0. Inodes and permissions are virtual namespace data,
+     * not properties of Darwin's actual /dev filesystem. */
+    struct nvg_stat g={0};
+    g.ino=role==1?1:2;g.nlink=1;g.mode=0020666;
+    g.uid=(uint32_t)getuid();g.gid=(uint32_t)getgid();
+    g.rdev=(UINT64_C(195)<<8)|(role==1?255u:0u);g.blksize=4096;
+    *out=g;return 1;
+}
 static int stat_op(int ver,const char *p,int fd,struct nvg_stat *out,int op){
     if(ver!=0&&ver!=1)return fail(EINVAL);
     if(!out||(op!=1&&!p))return fail(EFAULT);
+    if(op!=1){
+        int role=!strcmp(p,"/dev/nvidiactl")?1:!strcmp(p,"/dev/nvidia0")?2:0;
+        int found=nvg_worker_device_stat(role,out);
+        if(found)return found<0?-1:0;
+    }
     struct stat s;
     int old=errno,rc=op==1?fstat(fd,&s):op==2?lstat(p,&s):stat(p,&s);
     int e=errno;errno=old;

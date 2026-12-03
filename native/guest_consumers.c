@@ -22,6 +22,13 @@ void *nvg_mmap(void *,size_t,int,int,int,int64_t);
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static void close_native(int fd){int e=errno;(void)close(fd);errno=e;}
 int nvg_guest_fxstat(int ver,int fd,struct nvg_stat *out){
+    int role=nvg_guest_device_role(fd);
+    if(role){
+        if(ver!=0&&ver!=1)return fail(22);
+        if(!out)return fail(14);
+        int rc=nvg_worker_device_stat(role,out);
+        if(rc)return rc<0?-1:0;
+    }
     int pin=nvg_guest_pin_native(fd);if(pin<0)return -1;
     int rc=nvg___fxstat(ver,pin,out);close_native(pin);return rc;
 }

@@ -12,6 +12,7 @@
  * Integer operations return -1 and set Linux errno on failure. */
 int nvg_guest_import(int host_fd,int cloexec);
 int nvg_guest_open_control(const char *path,int flags);
+int nvg_guest_device_role(int);
 int nvg_guest_dup(int fd,int minimum,int cloexec);
 int nvg_guest_getfd(int fd);
 int nvg_guest_setfd(int fd,int flags);

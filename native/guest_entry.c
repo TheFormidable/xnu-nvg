@@ -3,7 +3,17 @@
 #include "guest_fd.h"
 #include <stdarg.h>
 #include <stdint.h>
+#include "io_trace.h"
+NVG_IO_ENABLE(nvg_ioctl_trace_enable)
 int *nvg_errno_location(void);
+static int ioctl_result(int fd,unsigned long request,int rc){
+    if(nvg_io_take()){
+        int saved=errno;
+        fprintf(stderr,"NVG_IOCTL fd=%d request=0x%lx rc=%d guest_errno=%d\n",fd,request,rc,rc<0?*nvg_errno_location():0);
+        fflush(stderr);errno=saved;
+    }
+    return rc;
+}
 static unsigned mode_arg(int flags,va_list ap){
     return (flags&0x40)?va_arg(ap,unsigned int):0;
 }
@@ -34,44 +44,44 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
     if(request==NVG_IOCTL_CHECK_VERSION){
         va_list ap;va_start(ap,request);
         struct nvg_rm_version *arg=va_arg(ap,struct nvg_rm_version *);
-        va_end(ap);return nvg_guest_version(fd,arg);
+        va_end(ap);return ioctl_result(fd,request,nvg_guest_version(fd,arg));
     }
     if(request==NVG_IOCTL_REGISTER_FD){
         va_list ap;va_start(ap,request);
         const struct nvg_rm_register *arg=va_arg(ap,const struct nvg_rm_register *);
-        va_end(ap);return nvg_guest_register(fd,arg);
+        va_end(ap);return ioctl_result(fd,request,nvg_guest_register(fd,arg));
     }
     if(request==NVG_IOCTL_RM_ALLOC){
         va_list ap;va_start(ap,request);
         struct nvg_rm_alloc *arg=va_arg(ap,struct nvg_rm_alloc *);
-        va_end(ap);return nvg_guest_root_alloc(fd,arg);
+        va_end(ap);return ioctl_result(fd,request,nvg_guest_root_alloc(fd,arg));
     }
     if(request==NVG_IOCTL_RM_FREE){
         va_list ap;va_start(ap,request);
         struct nvg_rm_free *arg=va_arg(ap,struct nvg_rm_free *);
-        va_end(ap);return nvg_guest_root_free(fd,arg);
+        va_end(ap);return ioctl_result(fd,request,nvg_guest_root_free(fd,arg));
     }
     if(request==NVG_IOCTL_RM_CONTROL){
         va_list ap;va_start(ap,request);
         struct nvg_rm_control *arg=va_arg(ap,struct nvg_rm_control *);
-        va_end(ap);return nvg_guest_gpu_info(fd,arg);
+        va_end(ap);return ioctl_result(fd,request,nvg_guest_gpu_info(fd,arg));
     }
     if(request==NVG_IOCTL_DMA_MAP){
         va_list ap;va_start(ap,request);
         struct nvg_dma_map *arg=va_arg(ap,struct nvg_dma_map *);
-        va_end(ap);return nvg_guest_dma_map(fd,arg);
+        va_end(ap);return ioctl_result(fd,request,nvg_guest_dma_map(fd,arg));
     }
     if(request==NVG_IOCTL_DMA_UNMAP){
         va_list ap;va_start(ap,request);
         struct nvg_dma_unmap *arg=va_arg(ap,struct nvg_dma_unmap *);
-        va_end(ap);return nvg_guest_dma_unmap(fd,arg);
+        va_end(ap);return ioctl_result(fd,request,nvg_guest_dma_unmap(fd,arg));
     }
     size_t bytes=(request>>16)&0x3fff;
     if((request&~UINT64_C(0x3fff0000))!=UINT64_C(0xc00046c8)||
        !bytes||bytes%sizeof(struct nvg_rm_card)||bytes/sizeof(struct nvg_rm_card)>NVG_CARD_MAX){
-        *nvg_errno_location()=25;return -1;
+        *nvg_errno_location()=25;return ioctl_result(fd,request,-1);
     }
     va_list ap;va_start(ap,request);
     struct nvg_rm_card *arg=va_arg(ap,struct nvg_rm_card *);
-    va_end(ap);return nvg_guest_card(fd,arg,bytes/sizeof(*arg));
+    va_end(ap);return ioctl_result(fd,request,nvg_guest_card(fd,arg,bytes/sizeof(*arg)));
 }
