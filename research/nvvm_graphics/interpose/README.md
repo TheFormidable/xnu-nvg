@@ -49,6 +49,24 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 8b (the opt-2 compiler crashes; not needed for window n8, which keeps 0abe958)
+
+The ten corpus functions that crashed NVIDIA's compiler at `glvOptLevel` 2 (all SIGSEGV inside gpucomp) had two
+causes, each reduced with `llvm-reduce` on the GLVC path (round trip through LLVM 18 bitcode crashes the same way):
+
+- agg_ops, nvconv{3,4,5}_{s,t,k} (gpucomp+0x1765059): a scalar load or store straight on an aggregate alloca.
+  Opaque pointers fold the zero GEP (`getelementptr [4 x float], ptr %a, 0, 0`) that typed-pointer IR always had;
+  minimal case `%a = alloca [4 x float]` + `store float 0.0, ptr %a`, and the same store through a GEP compiles.
+  air2nvvm now routes those accesses through an explicit inbounds GEP to the first scalar member (same address).
+- geometry (gpucomp+0x376ebf3): `llvm.vector.reduce.or.v3i1` (Metal `any()` of a float3 test). Written as scalar ors
+  it compiles. air2nvvm now expands every integer `llvm.vector.reduce.*` into extractelement + the scalar operation.
+
+Corpus at opt 2 (`results/620.70.06-sm120/air-corpus-opt2/`): 0 compiler errors, 332 compile (the corpus has no
+driver GLVC to take resolved record words from, so its opt-2 code is not representative; only the crash is).
+Payload: only the four shaders with a reduction change. dispatchShape now has the driver's 91 instructions and the
+same memory operations; indirectTarget the same count with the test inverted; textureWrite 32 against 40 before;
+sceneFragment 1976 (padded count; 1959 in nvdisasm) against 2000. Every other NVuc keeps the same code.
+
 ### Payload round 8 (for window n8: vertex/fragment, more compute, the scene, the lowering dump)
 
 Built by `tools/build_payload.py` from capture n7g. `payload/manifest.json` lists every captured shader with its
