@@ -8,7 +8,7 @@ case "$(uname -s)" in
    compiler=(xcrun --sdk macosx clang -arch x86_64)
    opts=(-dynamiclib)
    iconv_lib=(-liconv)
-   nvrm_lib=(-framework IOKit -framework CoreFoundation)
+   nvrm_lib=(-DNVG_UVM_IOKIT -framework IOKit -framework CoreFoundation)
    out=../build/libnvg_abi.dylib
    ;;
  Linux)
@@ -24,7 +24,7 @@ tmp="$out.tmp.$$"
 trap 'rm -f "$tmp"' EXIT
 echo "Building ABI runtime: $out"
 "${compiler[@]}" --version
-"${compiler[@]}" -std=c11 -O2 -fno-builtin -fno-fast-math -frounding-math -ftrapping-math -Wall -Wextra -Werror "${opts[@]}" -pthread linux_runtime.c pthread_bridge.c thread_bridge.c numeric_bridge.c fs_bridge.c stdio_bridge.c link_bridge.c fd_vm_bridge.c vfd.c guest_fd.c guest_consumers.c guest_events.c guest_entry.c signal_bridge.c sem_bridge.c text_time_bridge.c path_bridge.c system_bridge.c locale_bridge.c random_bridge.c process_bridge.c jump_bridge.c spawn_bridge.c syscall_bridge.c fault_bridge.c pending_guard.c backtrace_bridge.c fork_bridge.c optional_bridge.c nvrm_backend.c -lm "${iconv_lib[@]}" "${nvrm_lib[@]}" -o "$tmp"
+"${compiler[@]}" -std=c11 -O2 -fno-builtin -fno-fast-math -frounding-math -ftrapping-math -Wall -Wextra -Werror "${opts[@]}" -pthread linux_runtime.c pthread_bridge.c thread_bridge.c numeric_bridge.c fs_bridge.c stdio_bridge.c link_bridge.c fd_vm_bridge.c vfd.c guest_fd.c uvm_fd.c guest_consumers.c guest_events.c guest_entry.c signal_bridge.c sem_bridge.c text_time_bridge.c path_bridge.c system_bridge.c locale_bridge.c random_bridge.c process_bridge.c jump_bridge.c spawn_bridge.c syscall_bridge.c fault_bridge.c pending_guard.c backtrace_bridge.c fork_bridge.c optional_bridge.c unwind_bridge.c nvrm_backend.c -lm "${iconv_lib[@]}" "${nvrm_lib[@]}" -o "$tmp"
 test -s "$tmp"
 python3 - "$tmp" <<'PY'
 import ctypes
@@ -42,6 +42,8 @@ ABI(sys.argv[1])
 for name in ('guest_stdio_init','guest_stdio_shutdown','guest_stdio_slot'):
     getattr(lib,'nvg_'+name)
 for name in ('nvrm_start','nvrm_stop','nvrm_stats'):
+    getattr(lib,'nvg_'+name)
+for name in ('_Unwind_RaiseException','_Unwind_Resume','_Unwind_Resume_or_Rethrow','_Unwind_DeleteException','_Unwind_GetLanguageSpecificData','_Unwind_GetRegionStart','_Unwind_GetIPInfo','_Unwind_SetGR','_Unwind_SetIP','_Unwind_GetDataRelBase','_Unwind_GetTextRelBase','__popcountdi2','unwind_register_image'):
     getattr(lib,'nvg_'+name)
 print("ABI_RUNTIME_LOAD PASS: required native exports and guest profile")
 PY
