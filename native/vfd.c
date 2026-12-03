@@ -1,3 +1,6 @@
+#if defined(__linux__)
+#define _GNU_SOURCE 1   /* POSIX 2008 and XSI declarations under -std=c11 (CI host tests) */
+#endif
 /* Stage 14: internal capability-only virtual descriptor registry.
  * No syscall or ioctl forwarding. Serialize callbacks, no reentrancy. */
 #include "vfd.h"

@@ -1,3 +1,6 @@
+#if defined(__linux__)
+#define _GNU_SOURCE 1   /* POSIX 2008 and XSI declarations under -std=c11 (CI host tests) */
+#endif
 /* Closed namespace preflight. No host dlopen, no filesystem loading,
  * no constructors, no executable permission changes and no implicit unloading. */
 #include "link_bridge.h"
