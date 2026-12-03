@@ -303,3 +303,26 @@ byte de código.
 
 simdOracle y textureWrite se sustituyeron dos veces en n5 porque MetalTest crea dos pipelines con el mismo SPIR-V
 (004/005 y 006/008 tienen el mismo FNV-1a): es el mismo kernel, no otro con el mismo nombre.
+
+### 11g. SASS con nvdisasm (aprobado por Isaac solo en la nube, 2026-12-03)
+
+`tools/sass.py` desensambla la sección de código del NVuc con `nvdisasm -b SM120` (CUDA 13.5, rueda PyPI; no se
+redistribuye) y compara instrucción por instrucción con el NVuc del driver del mismo SPIR-V
+(`results/sass-n5/*.txt`, payload ronda 5 contra la captura n5). Lo que mostró y se corrigió:
+
+- **atomicOracle**: nuestros `atomicrmw` iban con el ámbito por defecto de LLVM (sistema): `REDG.E.ADD.STRONG.SYS`.
+  El driver usa `.STRONG.GPU`. El ámbito de Metal (penúltimo argumento de `air.atomic.*`, 2 = device) pasa ahora a
+  `syncscope("device")`, que compila a `.STRONG.GPU` (`"block"` daría `.STRONG.SM`). Queda una diferencia
+  menor: nuestra dirección es de 64 bits (`[R2.64+UR4]`, `MATCH.ALL.U64`) y la del driver de 32.
+- **simdOracle**: `simd_sum` era un bucle con un `SHFL` por carril activo. NVIDIA, con el warp completo, usa
+  `REDUX`: `llvm.nvvm.redux(op, x)`. Los códigos se comprobaron con nvdisasm: 0 SUM, 1 SUM.S32, 2 MIN,
+  3 MIN.S32, 4 MAX, 5 MAX.S32, 8 OR y 10 XOR. 6/7 salen como `REDUX` sin sufijo, presumiblemente AND, sin
+  confirmar, así que siguen yendo por el bucle. air2nvvm toma esa vía cuando ballot == todos los carriles. Hay una
+  trampa: si la prueba usa el mismo valor que la máscara del bucle, el compilador forma un `switch` y lo baja a
+  `BRX` con una tabla de saltos en `c[0x1]` (secciones NVuc 16 y 0x1210, que el ICD no prepara). build_payload lo
+  rechazó, y ahora la prueba usa su propio ballot.
+- Sin cambios: integerOracle y specialize tienen el mismo número de instrucciones que el driver y las mismas
+  operaciones de memoria (specialize, idéntico). groupOracle tiene la misma secuencia STS/LDS. textureWrite comprueba
+  límites con `TXQ` donde el driver lee la cabecera de la textura del heap (`c[0x0][0x2d0]`) y comprueba el
+  descriptor nulo. floatOracle hace la raíz cuadrada con la ruta precisa (comprueba los denormales) donde el driver
+  usa `MUFU.SQRT`.
