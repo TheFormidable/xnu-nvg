@@ -697,7 +697,7 @@ int nvg_guest_map_prepare(int fd,struct nvg_linux_map_mem *arg){
     if(arg->offset||!nvg_worker_map_profile(arg->length,arg->flags)||arg->linear)return fail(95);
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd)||!live(arg->fd))rc=9;
-    else if(table[fd].kind!=CONTROL||(table[arg->fd].kind!=(arg->flags==1?CONTROL:DEVICE)))rc=25;
+    else if(table[fd].kind!=CONTROL||(table[arg->fd].kind!=((arg->flags==1||arg->length==UINT64_C(0x20000)||arg->length==UINT64_C(0x3000))?CONTROL:DEVICE)))rc=25;
     else rc=nvg_vfd_map_prepare(table[fd].token,table[arg->fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
