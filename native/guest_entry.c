@@ -38,7 +38,7 @@ static void trace_device_alloc64(const struct nvg_rm_alloc64 *x){
 NVG_IO_ENABLE(nvg_ioctl_trace_enable)
 int *nvg_errno_location(void);
 static int ioctl_result(int fd,unsigned long request,int rc){
-    if(nvg_io_take()){
+    if(nvg_io_take()||rc<0){
         int saved=errno;
         fprintf(stderr,"NVG_IOCTL fd=%d request=0x%lx rc=%d guest_errno=%d\n",fd,request,rc,rc<0?*nvg_errno_location():0);
         fflush(stderr);errno=saved;
@@ -410,6 +410,7 @@ static int control_result(int fd,struct nvg_rm_control *arg){
     }
 #endif
     int rc=nvg_guest_gpu_info(fd,arg);
+    if(rc<0&&arg)fprintf(stderr,"NVG_CONTROL_REFUSED client=0x%x object=0x%x cmd=0x%x size=%u errno=%d\n",arg->client,arg->object,arg->cmd,arg->size,*nvg_errno_location());
     if(!rc&&arg&&nvg_io_take()){
         int saved=errno;
         fprintf(stderr,"NVG_CONTROL_RESULT cmd=0x%x status=0x%x\n",arg->cmd,arg->status);
@@ -441,6 +442,7 @@ static int free_result(int fd,struct nvg_rm_free *arg){
         fflush(stderr);errno=saved;
     }
     int rc=nvg_guest_root_free(fd,arg);
+    if(rc<0&&arg)fprintf(stderr,"NVG_FREE_REFUSED root=0x%x parent=0x%x object=0x%x errno=%d\n",arg->root,arg->parent,arg->object,*nvg_errno_location());
     if(!rc&&arg&&nvg_io_take()){
         int saved=errno;
         fprintf(stderr,"NVG_FREE_RESULT status=0x%x\n",arg->status);
@@ -623,6 +625,26 @@ static int next_memory_diag(int fd,unsigned long request,void *arg){
     *nvg_errno_location()=95;return -1;
 }
 int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
+    if(request==NVG_IOCTL_CONTEXT_DMA39){
+        va_list ap;va_start(ap,request);void *arg=va_arg(ap,void*);va_end(ap);
+        if(!arg){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+        struct nvg_context_dma39 p={0};
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        if(mach_vm_read_overwrite(mach_task_self(),(uintptr_t)arg,sizeof(p),(mach_vm_address_t)(uintptr_t)&p,&copied)!=KERN_SUCCESS||copied!=sizeof(p)){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+#else
+        memcpy(&p,arg,sizeof(p));
+#endif
+        int rc=nvg_guest_context_dma39(fd,&p);
+        if(!rc){
+#ifdef __APPLE__
+            if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)&p,sizeof(p))!=KERN_SUCCESS){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+#else
+            memcpy(arg,&p,sizeof(p));
+#endif
+        }
+        return ioctl_result(fd,request,rc);
+    }
     if(request==NVG_IOCTL_ALLOC_MEMORY_FD||request==NVG_IOCTL_MAP_MEMORY_FD||
        request==NVG_IOCTL_UPDATE_MAPPING||request==NVG_IOCTL_UNMAP_MEMORY){
         va_list ap;va_start(ap,request);void *arg=va_arg(ap,void *);va_end(ap);
@@ -758,6 +780,8 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
             fflush(stderr);errno=saved;
         }
         int rc=request==NVG_IOCTL_DMA_MAP?nvg_guest_dma_map(fd,&p.m):nvg_guest_dma_unmap(fd,&p.u);
+        if(rc<0&&request==NVG_IOCTL_DMA_MAP)
+            fprintf(stderr,"NVG_DMA_MAP_REFUSED root=0x%x device=0x%x dma=0x%x memory=0x%x offset=0x%llx length=0x%llx flags=0x%x flags2=0x%x kind=0x%x dma_offset=0x%llx errno=%d\n",p.m.root,p.m.device,p.m.dma,p.m.memory,(unsigned long long)p.m.offset,(unsigned long long)p.m.length,p.m.flags,p.m.flags2,p.m.kind,(unsigned long long)p.m.dma_offset,*nvg_errno_location());
         if(!rc){
 #ifdef __APPLE__
             if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)&p,size)!=KERN_SUCCESS){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
