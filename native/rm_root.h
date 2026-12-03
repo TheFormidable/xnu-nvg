@@ -100,7 +100,8 @@ _Static_assert(sizeof(struct nvg_linux_update_map)==40&&sizeof(struct nvg_linux_
 #define NVG_WORKER_RUSD_BYTES UINT64_C(0xc70)
 #define NVG_WORKER_RUSD_PAGE UINT64_C(4096)
 static inline int nvg_worker_map_profile(uint64_t length,uint32_t flags){
-    return (length==NVG_WORKER_MAP_BYTES&&flags==0)||(length==NVG_WORKER_RUSD_BYTES&&flags==1);
+    return (length==NVG_WORKER_MAP_BYTES&&flags==0)||(length==NVG_WORKER_RUSD_BYTES&&flags==1)||
+        (length==UINT64_C(0x20000)&&flags==0)||(length==UINT64_C(0x3000)&&flags==0x8000u);
 }
 #define NVG_WORKER_MAP_OFFSET UINT64_C(65536)
 struct nvg_persistent_map {
@@ -113,6 +114,7 @@ static inline int nvg_map_reply_flags_valid(uint32_t flags){
     return flags==0||flags==0x8000u||flags==0x10000u;
 }
 static inline int nvg_map_reply_profile_valid(uint32_t flags,uint32_t requested){
+    if(requested==0x8000u)return nvg_map_reply_flags_valid(flags);
     return requested<=1&&(flags&3u)==requested&&nvg_map_reply_flags_valid(flags&~3u);
 }
 typedef int (*nvg_pmap_start_fn)(void *,uintptr_t,uintptr_t,uint32_t,uint32_t,uint32_t,struct nvg_persistent_map *,uint32_t *);
