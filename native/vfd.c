@@ -14,6 +14,7 @@
 #define DISCOVERY_SUBRES_MAX 5
 #define DISCOVERY_HEAP_EXTRA_MAX 256
 #define DISCOVERY_TSG_MAX 8
+#define DISCOVERY_SPARSE_BIND_MAX 32
 #define DISCOVERY_MAP_MAX (DISCOVERY_SUBRES_MAX+DISCOVERY_HEAP_EXTRA_MAX)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
 struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
@@ -34,7 +35,9 @@ struct discovery_sem_binding {uint32_t surface;struct nvg_worker_sem_bind bind;}
 struct discovery_engine {uint32_t guest,native,cls;};
 struct discovery_channel {uint32_t guest,native,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine,error,ecc,zcull_virt;unsigned bound,scheduled,zcull_set;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
 struct discovery_tsg {uint32_t guest,native,ctx_guest,ctx_native,zcull_virt;unsigned zcull_set;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;};
+/* Owned physical memory mapped into a subrange of an owned sparse reservation. */
+struct discovery_sparse_bind {uint32_t sparse,memory;uint64_t offset,size;};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
@@ -2912,6 +2915,16 @@ static int unbind_extra_heap(struct object *o,struct discovery_root *r,struct di
     if(!q.status){virt->bound_memory=0;virt->bound_offset=virt->bound_size=0;}
     return 0;
 }
+static int sparse_unbind(struct object *o,struct discovery_root *r,struct discovery_heap_extra *sp,struct discovery_sparse_bind *b,uint32_t *status){
+    struct nvg_dma_unmap q={.root=r->handle,.device=r->device_native,.dma=sp->handle,.memory=b->memory,
+        .dma_offset=b->offset,.size=b->size,.status=UINT32_MAX};
+    int rc=dma_unmap(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=sp->handle||q.memory!=b->memory||
+        q.dma_offset!=b->offset||q.size!=b->size||q.flags||q.status==UINT32_MAX))rc=5;
+    if(rc){o->root_uncertain=1;return rc;}
+    *status=q.status;if(!q.status)*b=(struct discovery_sparse_bind){0};
+    return 0;
+}
 static int free_discovery_heap(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     uint32_t *slot=arg->object&&arg->object==r->heap_virtual?&r->heap_virtual:&r->heap_memory;
     struct discovery_heap_extra *extra=NULL;
@@ -2926,6 +2939,12 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
     }
     if(extra){
         if(extra->virt&&extra->bound_memory){uint32_t status=0;int rc=unbind_extra_heap(o,r,extra,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
+        if(!extra->virt)for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++)if(r->sparse_binds[k].sparse&&r->sparse_binds[k].memory==extra->handle){
+            fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=sparse dependency=0x%x\n",arg->object,r->sparse_binds[k].sparse);return 16;
+        }
+        if(extra->sparse)for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++)if(r->sparse_binds[k].sparse==extra->handle){
+            uint32_t status=0;int rc=sparse_unbind(o,r,extra,&r->sparse_binds[k],&status);if(rc)return rc;if(status){arg->status=status;return 0;}
+        }
         if(!extra->virt)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].bound_memory==extra->handle){
             fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=dma dependency=0x%x\n",arg->object,r->heaps[k].handle);return 16;
         }
@@ -3033,6 +3052,11 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
 }
 static int free_extra_heaps(struct object *o,struct discovery_root *r,uint32_t *status){
     *status=0;
+    for(unsigned k=DISCOVERY_SPARSE_BIND_MAX;k>0;k--)if(r->sparse_binds[k-1].sparse){
+        struct discovery_heap_extra *sp=find_extra_heap(r,r->sparse_binds[k-1].sparse);
+        if(!sp)return 22;
+        int rc=sparse_unbind(o,r,sp,&r->sparse_binds[k-1],status);if(rc||*status)return rc;
+    }
     for(unsigned k=DISCOVERY_HEAP_EXTRA_MAX;k>0;k--)if(r->heaps[k-1].bound_memory){
         int rc=unbind_extra_heap(o,r,&r->heaps[k-1],0,status);if(rc||*status)return rc;
     }
@@ -3722,6 +3746,40 @@ int nvg_vfd_zero_memory(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){r
  * pairs. The already proven native RM backend performs the actual bind.
  * No arbitrary GPU address, kernel mapping, fixed-offset override,
  * encryption, peer memory, or undocumented flag forwarding. */
+/* NVOS46 into an owned sparse reservation: one whole owned physical
+ * allocation (64 KiB granular, offset 0), ordinary access, page kind and
+ * page size only; no kernel mapping, P2P, cache or encryption overrides.
+ * A fixed offset must lie in the reservation; RM's chosen offset is checked
+ * against the reservation and the binding is recorded so the physical
+ * memory cannot be freed while mapped. */
+static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,struct discovery_heap_extra *sp,struct discovery_heap_extra *phys,struct nvg_dma_map *arg){
+    int fixed=(arg->flags&0x8000u)!=0;
+    if(arg->offset||arg->flags2||arg->kind||!arg->length||(arg->length&65535u)||arg->length>phys->size||
+       (arg->flags&~0x8f0bu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6)return 95;
+    if(fixed?((arg->dma_offset&65535u)||arg->dma_offset<sp->offset||arg->dma_offset-sp->offset>=sp->size||
+              arg->length>sp->size-(arg->dma_offset-sp->offset)):arg->dma_offset!=0)return 95;
+    for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
+        const struct discovery_sparse_bind *b=&r->sparse_binds[k];
+        if(fixed&&b->sparse==sp->handle&&arg->dma_offset<b->offset+b->size&&b->offset<arg->dma_offset+arg->length)return 16;
+    }
+    unsigned slot=DISCOVERY_SPARSE_BIND_MAX;
+    for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++)if(!r->sparse_binds[k].sparse){slot=k;break;}
+    if(slot==DISCOVERY_SPARSE_BIND_MAX)return 28;
+    struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=sp->handle,.memory=phys->handle,
+        .length=arg->length,.flags=arg->flags,.dma_offset=arg->dma_offset,.status=UINT32_MAX};
+    int rc=dma_map(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=sp->handle||q.memory!=phys->handle||
+        q.offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
+    if(!rc&&!q.status){
+        uint64_t rel=q.dma_offset-sp->offset;
+        if(q.dma_offset<sp->offset||rel>=sp->size||q.length>sp->size-rel||(fixed&&q.dma_offset!=arg->dma_offset))rc=5;
+        else r->sparse_binds[slot]=(struct discovery_sparse_bind){.sparse=sp->handle,.memory=phys->handle,.offset=q.dma_offset,.size=q.length};
+    }
+    if(rc)o->root_uncertain=1;
+    else{arg->status=q.status;arg->dma_offset=q.dma_offset;}
+    fprintf(stderr,"NVG_WORKER_SPARSE_MAP_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x offset=0x%llx\n",rc,q.status,(unsigned long long)arg->length,arg->flags,(unsigned long long)q.dma_offset);
+    return rc;
+}
 static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
     if(o->device)return 25;
     if(!dma_map||!dma_unmap)return 95;
@@ -3730,7 +3788,7 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->va_native||arg->device!=r->device_guest)return 22;
     struct discovery_heap_extra *virt=find_extra_heap(r,arg->dma),*phys=find_extra_heap(r,arg->memory);
     if(!virt||!phys||!virt->virt||phys->virt)return 22;
-    if(virt->sparse)return 95; /* partial sparse binding is not modelled */
+    if(virt->sparse)return worker_sparse_map_locked(o,r,virt,phys,arg);
     if(virt->bound_memory)return 16;
     /* NVOS46 ordinary owned mapping: access, cache, page size and
      * shader access. Kernel CPU mapping is delegated to native RM only
@@ -3762,6 +3820,18 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
     if(!r||arg->device!=r->device_guest)return 22;
     struct discovery_heap_extra *virt=find_extra_heap(r,arg->dma);
     if(virt&&virt->sparse){
+        for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
+            struct discovery_sparse_bind *b=&r->sparse_binds[k];
+            if(b->sparse!=virt->handle||b->offset!=arg->dma_offset)continue;
+            if(arg->flags||(arg->memory&&arg->memory!=b->memory)||(arg->size&&arg->size!=b->size))return 95;
+            int rc=sparse_unbind(o,r,virt,b,&arg->status);
+            fprintf(stderr,"NVG_WORKER_SPARSE_UNBIND_NATIVE rc=%d status=0x%x offset=0x%llx\n",rc,arg->status,(unsigned long long)arg->dma_offset);
+            return rc;
+        }
+        for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
+            const struct discovery_sparse_bind *b=&r->sparse_binds[k];
+            if(b->sparse==virt->handle&&arg->dma_offset<b->offset+b->size&&b->offset<arg->dma_offset+arg->size)return 16;
+        }
         /* NVOS47 on a sparse reservation with no memory: RM invalidates
          * that 64 KiB-granular subrange of the owned reservation. Nothing
          * was bound by us there, so no registry state changes. */

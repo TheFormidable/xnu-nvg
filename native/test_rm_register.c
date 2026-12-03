@@ -186,13 +186,21 @@ static int legacy_local(void *p,uintptr_t c,struct nvg_linux_alloc_mem *a){
     a->limit=UINT64_C(0x1dfffffff);a->status=0;return 0;
 }
 static unsigned worker_dma_binds,worker_dma_unbinds;
+static unsigned sparse_binds,sparse_unbinds;
 static int worker_bind(void *p,uintptr_t c,struct nvg_dma_map *a){
-    (void)p;assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->length==131072&&((a->flags==24&&!a->flags2)||(a->flags==0x118&&a->flags2==2)||((a->flags==0x130||a->flags==0x30)&&!a->flags2)));
+    (void)p;
+    if(a->dma==0x9ac4){
+        assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->memory==2&&a->length==0x10000&&!a->offset&&!a->flags2&&
+               ((a->flags==8&&!a->dma_offset)||(a->flags==0x8008&&a->dma_offset==0x10020000)));
+        if(a->flags==8)a->dma_offset=0x10000000;
+        sparse_binds++;a->status=0;return 0;
+    }assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->length==131072&&((a->flags==24&&!a->flags2)||(a->flags==0x118&&a->flags2==2)||((a->flags==0x130||a->flags==0x30)&&!a->flags2)));
     worker_dma_binds++;a->dma_offset=0x8000000;a->status=0;return 0;
 }
 static unsigned sparse_unmaps;
 static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
     (void)p;
+    if(a->dma==0x9ac4&&a->memory){assert(c==17&&a->memory==2&&!a->flags&&(a->dma_offset==0x10000000||a->dma_offset==0x10020000)&&a->size==0x10000);sparse_unbinds++;a->status=0;return 0;}
     if(a->dma==0x9ac4){assert(c==17&&a->root==0x1234&&a->device==0x6789&&!a->memory&&!a->flags&&a->dma_offset==0x10010000&&a->size==0x20000);sparse_unmaps++;a->status=0;return 0;}assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->dma_offset==0x8000000&&!a->flags);
     worker_dma_unbinds++;a->status=0;return 0;
 }
@@ -812,10 +820,27 @@ int main(void){
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&fv)&&!fv.status&&fv.data.alloc.memory==0x9ac5);
                 struct nvg_rm_free fvf={.root=a.object,.parent=dc.object,.object=0x9ac5};
                 assert(!nvg_guest_root_free(c,&fvf)&&!fvf.status);
+                struct nvg_dma_map sm={.root=a.object,.device=dc.object,.dma=0x9ac4,.memory=2,.length=0x10000,.flags=8};
+                struct nvg_dma_map smbad=sm;smbad.flags=0x28;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&smbad)==-1&&*e==95);
+                smbad=sm;smbad.length=0x8000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&smbad)==-1&&*e==95);
+                smbad=sm;smbad.dma_offset=0x10000000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&smbad)==-1&&*e==95&&!sparse_binds);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&sm)&&!sm.status&&sm.dma_offset==0x10000000&&sparse_binds==1);
+                struct nvg_rm_free pinned={.root=a.object,.parent=dc.object,.object=2};
+                assert(nvg_guest_root_free(c,&pinned)==-1&&*e==16);
+                struct nvg_dma_map sf=sm;sf.flags=0x8008;sf.dma_offset=0x10000000;
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&sf)==-1&&*e==16);
+                sf.dma_offset=0x10000000+0x2000000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&sf)==-1&&*e==95);
+                sf.dma_offset=0x10020000;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&sf)&&!sf.status&&sf.dma_offset==0x10020000&&sparse_binds==2);
+                struct nvg_dma_unmap inv={.root=a.object,.device=dc.object,.dma=0x9ac4,.dma_offset=0x10010000,.size=0x20000};
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&inv)==-1&&*e==16&&sparse_unmaps==1);
+                struct nvg_dma_unmap sbu={.root=a.object,.device=dc.object,.dma=0x9ac4,.dma_offset=0x10000000,.memory=3};
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&sbu)==-1&&*e==95);
+                sbu.memory=0;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&sbu)&&!sbu.status&&sparse_unbinds==1);
+                puts("RM_WORKER_ICD_SPARSE_BIND_FIXTURE PASS: whole owned memory into sparse reservation, RM/fixed offsets in range, overlap and flag refusal, pinned memory, exact unbind");
                 puts("RM_WORKER_ICD_ALIGNED_VA_FIXTURE PASS: 64KiB-aligned 0xaa800000/attr2 5 VA in owned range, 512-byte variant refused");
                 puts("RM_WORKER_ICD_SPARSE_UNMAP_FIXTURE PASS: 64KiB-granular in-range sparse invalidation, no memory, bounds and alignment refusal");
                 struct nvg_rm_free spf={.root=a.object,.parent=dc.object,.object=0x9ac4},sppf={.root=a.object,.parent=dc.object,.object=2};
-                assert(!nvg_guest_root_free(c,&spf)&&!spf.status&&!nvg_guest_root_free(c,&sppf)&&!sppf.status);
+                assert(!nvg_guest_root_free(c,&spf)&&!spf.status&&sparse_unbinds==2&&!nvg_guest_root_free(c,&sppf)&&!sppf.status);
                 puts("RM_WORKER_ICD_SPARSE_VA_FIXTURE PASS: provided-name 32MiB sparse VA in owned range, alignment/size/VASPACE/name refusal, DMA bind refused, free");
                 puts("RM_WORKER_ICD_VIRTUAL_ATTR2_FIXTURE PASS: owned-range 1MiB attr 0xaa800000/attr2 5 reservation and free");
             }
