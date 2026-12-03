@@ -92,6 +92,17 @@ Window n11:
 Expected: 45 of 45 and the scene with n10's PSNR, since the code is the same. Each substitution should log
 `state(N keys) layout(N words)`.
 
+Window n11 (3996262): guard clean (Xid 0, no counter rose).
+
+| run | result |
+|---|---|
+| n11-n11l (suite) | 45 of 45 without failures (4 unsupported); 54 substitutions, all `state(...) layout(...)` with compile rc=0, none refused |
+| n11s-n11l (scene) | 340.14 FPS (p50 2.892 ms) against the driver's 139.12 FPS (n11s-capture); PSNR 80.69 / 74.03 / 77.42 dB, the same as n10 |
+
+Every shader air2nvvm translates now runs on the RTX 5050 with its own bitcode, record words, dp, cgopts and
+glvOptLevel. Only the Metal pipeline's own state (blend, formats, output masks, vertex mode, workgroup size) is
+read from the driver's GLVC.
+
 ### Payload round 10 (record words from the pipeline layout, without the driver's GLVC)
 
 The step towards a GLVC contract without SPIR-V: the resolved words of each type record (descriptor kind,
