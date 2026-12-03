@@ -353,6 +353,10 @@ def run_child(args):
             from import_trace import setup,code_windows
             trace_state=setup(mapped,bindings,emit)
             code_windows(mapped,emit)
+        compiler_trace=None
+        if args.trace_compiler:
+            from compiler_boundary import setup as setup_compiler_trace
+            compiler_trace=setup_compiler_trace(mapped,emit)
         def flush_import_trace():
             if args.rm_query:
                 from worker_rm import snapshot
@@ -360,6 +364,9 @@ def run_child(args):
             if trace_state is not None:
                 from import_trace import report
                 report(trace_state,mapped,emit)
+            if args.trace_compiler:
+                from compiler_boundary import report as report_compiler_trace
+                report_compiler_trace(compiler_trace,mapped,emit)
             if args.rm_query:
                 from worker_rm import finish
                 if not finish(abi,emit):emit('rm_cleanup_warning',terminal_only=True)
@@ -484,11 +491,13 @@ def main():
     scope.add_argument('--full-closure',action='store_true',help='preload four reviewed modules; refuse every pending import, no guards')
     p.add_argument('--metadata',choices=('baseline','dynamic','path','both'),default='baseline')
     p.add_argument('--trace-imports',action='store_true',help='record bound JUMP_SLOT entries in the disposable diagnostic worker')
+    p.add_argument('--trace-compiler',action='store_true',help='research: count verified NVIDIA intermodule JUMP_SLOT calls')
     p.add_argument('--trace-io',action='store_true',help='bounded path, syscall and explicit vsnprintf diagnostics after constructors')
     p.add_argument('--rm-query',action='store_true',help='enable real query-only NVRM backend after physical version/card validation')
     p.add_argument('--rm-roots',action='store_true',help='opt-in root allocation/free and owned device registration in addition to --rm-query; no child objects or GPU submission')
     p.add_argument('--child',action='store_true')
     a=p.parse_args()
+    if a.trace_compiler and not (a.full_closure and a.with_spirv and a.rm_roots and a.rm_query):p.error('--trace-compiler requires strict five-module worker and RM roots')
     if a.fill_probe and not a.device_probe:p.error('--fill-probe requires --device-probe')
     if a.device_probe and not (a.mode==PROBE_MODE and a.with_spirv and a.full_closure and a.rm_query and a.rm_roots):p.error('--device-probe requires strict five-module instance mode and RM roots')
     if a.extra_inventory is None:a.extra_inventory=['eglcore-report.json']
@@ -520,6 +529,7 @@ def main():
         if a.full_diagnostic:cmd+=['--full-diagnostic','--metadata',a.metadata]
         if a.full_closure:cmd+=['--full-closure']
         if a.trace_imports:cmd+=['--trace-imports']
+        if a.trace_compiler:cmd+=['--trace-compiler']
         if a.trace_io:cmd+=['--trace-io']
         if a.rm_query:cmd+=['--rm-query']
         if a.rm_roots:cmd+=['--rm-roots']
