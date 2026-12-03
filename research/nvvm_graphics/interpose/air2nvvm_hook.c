@@ -26,7 +26,11 @@
  *                             dp, cgopts, opt (glvOptLevel and glvDebugInfoLevel), local (localSizeX/Y/Z);
  *                             records (the type-record words in which the ICD's lowering wrote where the pipeline
  *                             layout put each resource, matched by class/set/binding, push members by index);
+ *                             layout (the same words computed from the descriptor layout Lower was given and the
+ *                             rules in NVG_AIR2NVVM_RULES, layout_resolve.h: the path without the driver's GLVC;
+ *                             with records too, only compared with the driver's and logged as layout-check);
  *                             default "dp,cgopts,opt,local,records"; "none" keeps air2nvvm's GLVC as packed
+ *   NVG_AIR2NVVM_RULES=file   rules for "layout" (tools/derive_resolved.py --no-lower --c-rules)
  *   NVG_AIR2NVVM_MODE=n       the compile mode of a substituted GLVC (req+0x208), default 3 (SOLID complete, the
  *                             dialect air2nvvm writes); the driver's own compiles use 1 (SOLID partial)
  *   NVG_AIR2NVVM_TRACE=1      one line per GLV* call
@@ -43,6 +47,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "layout_resolve.h"
 
 typedef void *(*lookup_fn)(const char *);
 typedef uintptr_t (*fwd_t)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t);
@@ -75,7 +81,7 @@ static const fwd_t g_thunk[NFWD] = { fwd0, fwd1, fwd2, fwd3, fwd4, fwd5, fwd6, f
 
 /* ---------- the shader the current thread lowered last ---------- */
 struct shader { int valid; unsigned model; char entry[128]; uint64_t spv_hash; size_t spv_len; uintptr_t module; const char *sub; unsigned char *spv;
-                unsigned char *early; size_t early_len; char *lowerdump; };
+                unsigned char *early; size_t early_len; char *lowerdump; struct lr_layout layout; uint32_t *layout_mem; };
 static uint32_t g_last_sm;   /* creq+0x10 of the last compile: GLVSerializeGLVC needs it */
 static __thread struct shader t_last;
 
@@ -135,6 +141,30 @@ static void lower_dump(struct shader *s, void *req, void *in, void *out, int rc)
     }
 }
 
+/* the descriptor layout Lower was given (in+0x48: u32 nsets at +4, u32 count[i] at +8+4i, entries pointer[i] at
+ * +0x88+8i, entries of 0x90 bytes), kept for a substituted shader: the 36 words of each entry, for layout_resolve.h */
+static void copy_layout(struct shader *s, const unsigned char *in) {
+    const unsigned char *lay = *(const unsigned char *const *)(in + 0x48);
+    if (!lay) return;
+    uint32_t nsets = *(const uint32_t *)(lay + 4), total = 0;
+    if (nsets > 32) nsets = 32;
+    for (uint32_t k = 0; k < nsets; k++) {
+        uint32_t c = *(const uint32_t *)(lay + 8 + 4 * k);
+        if (*(const void *const *)(lay + 0x88 + 8 * k) && c <= 65536) total += c;
+    }
+    uint32_t *m = calloc(total ? total : 1, 36 * sizeof *m), at = 0;
+    if (!m) return;
+    s->layout.nsets = nsets; s->layout_mem = m;
+    for (uint32_t k = 0; k < nsets; k++) {
+        uint32_t c = *(const uint32_t *)(lay + 8 + 4 * k);
+        const unsigned char *e = *(const unsigned char *const *)(lay + 0x88 + 8 * k);
+        if (!e || c > 65536) continue;
+        s->layout.count[k] = c; s->layout.entries[k] = m + 36u * at;
+        for (uint32_t b = 0; b < c; b++) memcpy(m + 36u * (at + b), e + 0x90u * b, 36 * sizeof *m);
+        at += c;
+    }
+}
+
 static int w_lower(void *req, void *in, void *out) {
     lower_fn real = (lower_fn)g_real_lookup("GLVLowerToNVVMIR");
     int rc = real(req, in, out);
@@ -150,7 +180,8 @@ static int w_lower(void *req, void *in, void *out) {
     s.sub = s.spv_hash ? mapped(&s, spv) : NULL;
     if (s.spv_hash && env("NVG_AIR2NVVM_DIR") && (s.spv = malloc(s.spv_len))) memcpy(s.spv, spv, s.spv_len);
     if (env("NVG_AIR2NVVM_DIR") && env("NVG_AIR2NVVM_LOWERDUMP")) lower_dump(&s, req, in, out, rc);
-    free(t_last.spv); free(t_last.early); free(t_last.lowerdump);
+    if (s.sub) copy_layout(&s, in);
+    free(t_last.spv); free(t_last.early); free(t_last.lowerdump); free(t_last.layout_mem);
     t_last = s;
     logf_("lower model=%u entry=%s spirv=%zu bytes fnv=%016llx rc=%d", s.model, s.entry, s.spv_len, (unsigned long long)s.spv_hash, rc);
     return rc;
@@ -290,7 +321,36 @@ static int resolve_records(unsigned char *ours, uint32_t n_ours, const unsigned 
     snprintf(note, cap, "records(%u words) ", copied);
     return 0;
 }
-static unsigned char *splice_glvc(const struct glvc *ours, const struct glvc *icd, const char *what, size_t *len, char *note, size_t notecap) {
+static struct lr_rules g_rules; static int g_rules_loaded;
+/* "layout": our type records' resolved words from the pipeline layout and the rules (NVG_AIR2NVVM_RULES), not from
+ * the driver's GLVC. With "records" too, the driver's words are used and the layout's are only compared with them. */
+static int layout_records(unsigned char *t, uint32_t n, const struct shader *s, int check_only, char *note, size_t cap) {
+    pthread_mutex_lock(&g_lock);
+    if (!g_rules_loaded) {
+        g_rules_loaded = 1;
+        if (!env("NVG_AIR2NVVM_RULES") || lr_load(env("NVG_AIR2NVVM_RULES"), &g_rules)) logf_("rules %s: cannot load", env("NVG_AIR2NVVM_RULES") ? env("NVG_AIR2NVVM_RULES") : "(NVG_AIR2NVVM_RULES unset)");
+        else logf_("rules %s: %zu", env("NVG_AIR2NVVM_RULES"), g_rules.n);
+    }
+    pthread_mutex_unlock(&g_lock);
+    if (!g_rules.n) { snprintf(note, cap, "layout: no rules loaded"); return -1; }
+    if (!s->layout_mem) { snprintf(note, cap, "layout: Lower was given no descriptor layout"); return -1; }
+    uint32_t *r = malloc(n ? 264u * n : 1);
+    if (!r) return -1;
+    memcpy(r, t, 264u * n);
+    int k = lr_resolve(r, n, s->model, &s->layout, &g_rules, note, cap);
+    if (k >= 0 && check_only) {
+        unsigned d = 0;
+        for (uint32_t i = 0; i < 66u * n; i++) d += r[i] != ((const uint32_t *)t)[i];
+        snprintf(note, cap, "layout-check(%u words differ from the driver's) ", d);
+    } else if (k >= 0) {
+        memcpy(t, r, 264u * n);
+        snprintf(note, cap, "layout(%d words) ", k);
+    }
+    free(r);
+    return k < 0 && !check_only ? -1 : 0;
+}
+
+static unsigned char *splice_glvc(const struct glvc *ours, const struct glvc *icd, const struct shader *s, const char *what, size_t *len, char *note, size_t notecap) {
     struct buf y = {0};
     put(&y, ours->b + 24, ours->yaml_end - 24);
     const char *t = (const char *)icd->b + 24; size_t tn = icd->yaml_end - 24;
@@ -331,6 +391,12 @@ static unsigned char *splice_glvc(const struct glvc *ours, const struct glvc *ic
     if (has(what, "records")) {
         int r = resolve_records(out + 24 + y.n + 1, *(const uint32_t *)(out + 4), icd->b + icd->yaml_end + 1, *(const uint32_t *)(icd->b + 4),
                                 note + strlen(note), notecap - strlen(note));
+        if (r < 0) { free(out); return NULL; }
+    }
+    if (has(what, "layout")) {
+        char ln[200];
+        int r = layout_records(out + 24 + y.n + 1, *(const uint32_t *)(out + 4), s, has(what, "records"), ln, sizeof ln);
+        snprintf(note + strlen(note), notecap - strlen(note), "%s", ln);
         if (r < 0) { free(out); return NULL; }
     }
     return out;
@@ -392,7 +458,7 @@ static int w_compile(void *req, void *creq, void *res) {
     compile_fn real = (compile_fn)g_real_lookup("GLVCompileNVVMIRToUCode");
     sglvc_fn ser = (sglvc_fn)g_real_lookup("GLVSerializeGLVC");
     dglvc_fn des = (dglvc_fn)g_real_lookup("GLVDeserializeGLVC");
-    struct shader s = t_last; t_last.valid = 0; t_last.spv = NULL; t_last.early = NULL; t_last.lowerdump = NULL;
+    struct shader s = t_last; t_last.valid = 0; t_last.spv = NULL; t_last.early = NULL; t_last.lowerdump = NULL; t_last.layout_mem = NULL;
     unsigned n; pthread_mutex_lock(&g_lock); n = g_seq++; pthread_mutex_unlock(&g_lock);
     const char *dir = env("NVG_AIR2NVVM_DIR");
     const char *sub = s.valid ? s.sub : NULL;
@@ -445,7 +511,7 @@ static int w_compile(void *req, void *creq, void *res) {
                 logf_("SUBSTITUTE #%u %s: no GLVC of the driver's own to take the layout from; refusing the compile", n, s.entry);
                 free(ours); free(icd); return 1;
             }
-            blob = splice_glvc(&go, &gi, what, &blen, note, sizeof note);
+            blob = splice_glvc(&go, &gi, &s, what, &blen, note, sizeof note);
             if (!blob) {
                 logf_("SUBSTITUTE #%u %s: %s; refusing the compile", n, s.entry, note);
                 free(ours); free(icd); return 1;
@@ -480,7 +546,7 @@ static int w_compile(void *req, void *creq, void *res) {
         if (dir) { logf_("compile #%u model=%u entry=%s rc=%d", n, s.model, s.entry, rc); if (!rc) save_nvuc(base, "icd", res); }
     }
     g_last_sm = *(uint32_t *)((unsigned char *)creq + 0x10);
-    free(icd); free(s.spv); free(s.early); free(s.lowerdump);
+    free(icd); free(s.spv); free(s.early); free(s.lowerdump); free(s.layout_mem);
     return rc;
 }
 
