@@ -18,6 +18,8 @@ research of an independent XNU kernel driver may start, but the operating kext i
 | `../include/nvg_binding_abi.h` | NVG Binding ABI v2: the resource layout shared by nvg-core and air2nvvm |
 | `../include/rmt_abi.h`, `../native/rmt_table.c` | RMT v1 (draft): what xnu-nvg needs from a kernel driver, and the allowlist of Linux RM ioctls the guest ABI takes today |
 | `caps/features-620.70.06.txt` | the extensions and features the driver really announces (293 device extensions), analysed in `docs/09-capacidades-medidas.md` |
+| `caps/caps-620.70.06-decoded.json` | the same driver measured on the Mac with `nvg_caps_dump`, feature bits named by `native/inproc/decode_caps.py`, queue families and memory types |
+| `docs/spec/spi-census-MetalTest.json` | which Objective-C messages Apple's frameworks sent to the Metal plugin while MetalTest ran, classified by role (docs/10) |
 | `../native/inproc/nvg_caps_dump.c` | read-only dump of the proprietary driver's extensions and features (`native/build_caps_dump.sh --run`) |
 
 Host test: `bash native/test_rmt_table.sh` (Linux and macOS).

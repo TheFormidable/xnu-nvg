@@ -44,7 +44,7 @@ Cambios frente al fork:
 
 ### 4.1 Mapeo
 
-- nvg-core abre, al crear el dispositivo, **una cola por familia útil**: gráfica+cómputo, cómputo asíncrono y transferencia, si el driver las ofrece **[P número real]**.
+- nvg-core abre, al crear el dispositivo, **una cola por familia útil**: gráfica+cómputo, cómputo asíncrono y transferencia. **Medido** ([10](10-censo-spi-y-capacidades-mac.md) §2): familia 0 gráficos+cómputo (16 colas), familia 2 cómputo asíncrono (8), familia 1 transferencia (2), y una cola de decode y otra de encode de vídeo.
 - Una `MTLCommandQueue` es una **línea de tiempo lógica** (un timeline semaphore propio), no una `VkQueue`. Los command buffers de una `MTLCommandQueue` se reparten por encoder a la cola física adecuada (blit puro → transferencia; cómputo sin dependencia de render → async compute cuando la cola lo permita) y se encadenan con el timeline para conservar el orden Metal.
 - Política inicial conservadora: todo a la cola gráfica (como hoy) y activar el reparto por medición; el grupo B mide el solapamiento (`concurrent_queues`: 1,31× hoy frente a 2,71× en B **[DF]**).
 
@@ -83,7 +83,7 @@ La lógica de hazards es C puro, probada en el host con trazas de MetalTest.
 | `storageMode` | memoria | nota |
 |---|---|---|
 | `Private` | device-local | la normal |
-| `Shared` | host-visible coherente; **device-local + host-visible si el driver la ofrece** (BAR1 ampliado por ReBAR) | el fork deja los `Shared` siempre en RAM del sistema (`NVMTL_SHARED_VRAM` desactivado) **[DF]**; NVRM del fork amplía BAR1 a 8 GB **[DF, HOW-IT-WORKS]**. Elegir VRAM o sysmem por tamaño y patrón de acceso es medición del grupo B **[P]** |
+| `Shared` | host-visible coherente; **device-local + host-visible: el driver la ofrece** (tipo 4, toda la VRAM, medido en [10](10-censo-spi-y-capacidades-mac.md) §2) | el fork deja los `Shared` siempre en RAM del sistema (`NVMTL_SHARED_VRAM` desactivado) **[DF]**; NVRM del fork amplía BAR1 a 8 GB **[DF, HOW-IT-WORKS]**. Elegir VRAM o sysmem por tamaño y patrón de acceso es medición del grupo B **[P]** |
 | `Managed` | no existe en Apple Silicon; en Mac2 sí: device-local + copia sombra en sysmem, `didModifyRange:` sube, `synchronizeResource:` baja | |
 | `Memoryless` | device-local de vida de render pass (`LAZILY_ALLOCATED` no existe en NVIDIA de escritorio: se asigna normal y se reutiliza de un pool) | |
 

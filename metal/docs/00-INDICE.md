@@ -48,6 +48,7 @@ Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el 
 | 07 | [Inicialización, recuperación y telemetría](07-inicializacion-recuperacion-telemetria.md) | arranque por proceso, selección del plugin, niveles de recuperación, esquema de telemetría v2 |
 | 08 | [Migración componente por componente](08-migracion.md) | fases M0-M8, K y W, puertas de salida, dependencias con A-G, riesgos |
 | 09 | [Capacidades medidas del driver](09-capacidades-medidas.md) | qué anuncia de verdad el ICD 620.70.06 y qué decisiones cierra |
+| 10 | [Censo SPI y capacidades en el Mac](10-censo-spi-y-capacidades-mac.md) | qué SPI piden de verdad los frameworks (solo el dispositivo hereda de Apple), features decodificadas, colas y memoria |
 | K0 | [Estudio del port del controlador XNU](K0/K0-estudio-port.md) | frontera RM↔SO de open-gpu-kernel-modules 620.70.06, decisiones D-K1..D-K11, fases K0a-K0d |
 
 ## Decisiones de Isaac (2026-12-03, 20:55 UTC)
@@ -64,7 +65,8 @@ Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el 
 
 ## Lo que falta medir antes de cerrar partes del diseño
 
-- **Medido [DF], 2026-12-03:** la lista de extensiones del ICD (293) ya existe y está analizada en [09-capacidades-medidas.md](09-capacidades-medidas.md). El driver anuncia `VK_EXT_descriptor_heap`, `descriptor_buffer`, `shader_object`, `pipeline_binary`, `mesh_shader`, `device_generated_commands`, `device_fault`, semáforos externos y Vulkan Video con AV1. Quedan por decodificar los bits de 10 structs de features.
+- **Medido [DF], 2026-12-03:** la lista de extensiones del ICD (293) ya existe y está analizada en [09-capacidades-medidas.md](09-capacidades-medidas.md). El driver anuncia `VK_EXT_descriptor_heap`, `descriptor_buffer`, `shader_object`, `pipeline_binary`, `mesh_shader`, `device_generated_commands`, `device_fault`, semáforos externos y Vulkan Video con AV1. Los bits de features, las familias de colas y la memoria quedaron medidos en la ventana del Mac ([10](10-censo-spi-y-capacidades-mac.md)). También el censo SPI de MetalTest: solo el dispositivo hereda de una clase privada de Apple.
+- **[P]** Censo SPI con CAMetalLayer, MPS, MetalFX y un juego real; origen del heap de host de 1,5 GiB.
 - **[P]** El layout (lineal o block-linear) con el que NVAccel asigna las IOSurfaces en VRAM.
 - **[P]** Si el ICD acepta un binario producido fuera de él por `VK_KHR_pipeline_binary` o `VK_EXT_shader_object`.
 
