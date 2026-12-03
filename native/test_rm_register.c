@@ -186,7 +186,7 @@ static int legacy_local(void *p,uintptr_t c,struct nvg_linux_alloc_mem *a){
 }
 static unsigned worker_dma_binds,worker_dma_unbinds;
 static int worker_bind(void *p,uintptr_t c,struct nvg_dma_map *a){
-    (void)p;assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->length==131072&&a->flags==24);
+    (void)p;assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->length==131072&&((a->flags==24&&!a->flags2)||(a->flags==0x118&&a->flags2==2)));
     worker_dma_binds++;a->dma_offset=0x8000000;a->status=0;return 0;
 }
 static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
@@ -1161,7 +1161,9 @@ int main(void){
             ring_va.data.alloc.attr2=9;ring_va.data.alloc.size=131072;
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_HEAP32,&ring_va)&&!ring_va.status);
             struct nvg_dma_map ring_dma={.root=oroot.object,.device=oda.object,.dma=ring_va.data.alloc.memory,.memory=1,.length=131072,.flags=24};
-            assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_MAP,&ring_dma)&&!ring_dma.status);
+            ring_dma.flags=0x38;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_MAP,&ring_dma)==-1&&*e==95);
+            ring_dma.flags=0x118;ring_dma.flags2=3;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_MAP,&ring_dma)==-1&&*e==95);
+            ring_dma.flags2=2;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_MAP,&ring_dma)&&!ring_dma.status);
             struct nvg_tsg_params group_p={.vaspace=channel_va.object,.engine=1};
             struct nvg_rm_alloc64 group_a={.root=oroot.object,.parent=oda.object,.object=0xfade1100,.cls=NVG_RM_TSG,.params=(uintptr_t)&group_p};
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&group_a)&&!group_a.status);
@@ -1174,7 +1176,13 @@ int main(void){
             struct nvg_context_dma notifier_p={.flags=NVG_NOTIFIER_FLAGS,.memory=1,.limit=4095};
             struct nvg_rm_alloc64 notifier_a={.root=oroot.object,.parent=oda.object,.object=0xfade1103,.cls=NVG_RM_CONTEXT_DMA,.params=(uintptr_t)&notifier_p};
             notifier_p.limit=131072;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&notifier_a)==-1&&*e==22&&!notifier_allocs);
-            notifier_p.limit=4095;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&notifier_a)&&!notifier_a.status&&notifier_allocs==1);
+            notifier_p.limit=4095;
+            struct nvg_context_dma39 old_notifier={.root=oroot.object,.object=notifier_a.object,.cls=NVG_RM_CONTEXT_DMA,.flags=NVG_NOTIFIER_FLAGS,.memory=1,.limit=4095};
+            old_notifier.selector=1;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_CONTEXT_DMA39,&old_notifier)==-1&&*e==95&&!notifier_allocs);
+            old_notifier.selector=0;old_notifier.memory=0xdead;
+            assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_CONTEXT_DMA39,&old_notifier)==-1&&*e==22&&!notifier_allocs);
+            old_notifier.memory=1;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_CONTEXT_DMA39,&old_notifier)&&!old_notifier.status&&notifier_allocs==1);
+            puts("RM_WORKER_CONTEXT_DMA39_FIXTURE PASS: Linux client-parent translation, foreign memory and selector refusal");
             for(unsigned n=0;n<2;n++){
                 struct nvg_channel_params channel_p={.fifo_offset=0x8000000,.fifo_entries=512,.flags=NVG_CHANNEL_DELAY_SCHEDULE,
                     .context=n?0:context_a.object,.handle_vaspace=channel_va.object,.userd={1},.engine=1,.error=notifier_a.object};
