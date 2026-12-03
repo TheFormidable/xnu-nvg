@@ -1,5 +1,5 @@
 # <model> <entry | spv:name | fnv:hex | *> <glvc>; @/ is this directory (air2nvvm-run.sh rewrites it)
-# payload round 4: all seven kernels built from capture n5 (exact SPIR-V by FNV-1a); payload/manifest.json lists what was left out and why
+# payload round 5: all seven kernels built from capture n5 (exact SPIR-V by FNV-1a); payload/manifest.json lists what was left out and why
 5 fnv:bd210f5c2ea74714 @/integerOracle.glvc
 5 fnv:0f24282483cebd2c @/floatOracle.glvc
 5 fnv:7d9ce93ac3ed024f @/groupOracle.glvc
