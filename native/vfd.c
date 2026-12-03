@@ -1501,6 +1501,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==0x801b01u||arg->cmd==0x801b02u||arg->cmd==0x801c02u)return worker_video_caps(fd,arg);
     if(arg->cmd==0x801707u)return worker_context_properties(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_ZCULL_BIND)return worker_zcull_bind(fd,arg);
+    if(root_discovery&&arg->cmd==NVG_GR_LG_SECTOR_PROMOTION)return worker_channel_command(fd,arg);
     if(arg->cmd==0x2080220bu||arg->cmd==0x2080220cu)return worker_watchdog(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_SIZE)return worker_zbc_range(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_ENTRY)return worker_zbc_entry(fd,arg);
@@ -2297,6 +2298,10 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
             }
             case NVG_CHANNEL_TOKEN:
                 if(!c->bound)rc=22;else p.w.value=0;
+                break;
+            case NVG_GR_LG_SECTOR_PROMOTION:
+                /* Input-only enum on the owned channel's graphics context. */
+                if(p.w.value>2)rc=95;
                 break;
             case NVG_CHANNEL_CLASS_ENGINE:
                 guest_object=p.cls.object;

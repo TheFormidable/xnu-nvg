@@ -150,6 +150,9 @@ _Static_assert(sizeof(struct nvg_cpu_info)==108&&offsetof(struct nvg_cpu_info,co
 #define NVG_ZCULL_INFO 0x20801206u
 /* NV2080_CTRL_CMD_GR_CTXSW_ZCULL_BIND / NV2080_CTRL_GR_CTXSW_ZCULL_BIND_PARAMS */
 #define NVG_GR_ZCULL_BIND 0x20801208u
+/* NV0090_CTRL_CMD_SET_LG_SECTOR_PROMOTION on a channel's graphics context:
+ * one NV0090_CTRL_SET_LG_SECTOR_PROMOTION_TYPE word (NONE, 64B, 128B). */
+#define NVG_GR_LG_SECTOR_PROMOTION 0x90010bu
 struct nvg_zcull_bind {uint32_t client,channel;uint64_t va;uint32_t mode,pad;};
 _Static_assert(sizeof(struct nvg_zcull_bind)==24,"NV2080_CTRL_GR_CTXSW_ZCULL_BIND_PARAMS");
 #define NVG_GLOBAL_SM_ORDER 0x2080121bu

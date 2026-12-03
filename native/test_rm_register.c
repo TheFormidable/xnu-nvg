@@ -16,7 +16,7 @@ static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,
 static unsigned dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees,display_allocs,display_frees,extra_sub_freed,info_v2_calls;
 static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees,fb_allocs,fb_frees,fb_refuse;
 static unsigned map_starts,map_updates,map_cpu_ends,map_rm_ends,map_fail_clean,tsg_allocs,tsg_frees;
-static unsigned channel_allocs,channel_frees,engine_allocs,engine_frees,channel_schedules,sem_binds,sem_unbinds,sem_frees,notifier_allocs,notifier_frees,ctxprop_calls,zcull_binds;
+static unsigned channel_allocs,channel_frees,engine_allocs,engine_frees,channel_schedules,sem_binds,sem_unbinds,sem_frees,notifier_allocs,notifier_frees,ctxprop_calls,zcull_binds,lg_promotions;
 static _Alignas(4096) unsigned char heap_map_fixture[524288];
 static _Alignas(4096) unsigned char map_fixture[65536],map_fixture2[65536],map_rusd[4096];
 static int32_t numa_node=-1;
@@ -267,6 +267,11 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         uint32_t *p=(void*)(uintptr_t)q->params;
         assert(q->client==0x1234&&q->object==0x6789&&q->size==12&&p[0]==8&&!p[1]&&!p[2]);
         p[1]=4096;p[2]=ctxprop_calls++?0x20000:0x50000;q->status=0;return 0;
+    }
+    if(q->cmd==NVG_GR_LG_SECTOR_PROMOTION){
+        const uint32_t *v=(const void*)(uintptr_t)q->params;
+        assert(q->client==0x1234&&q->object==0xbee04000u&&q->size==4&&*v==2);
+        lg_promotions++;q->status=0;return 0;
     }
     if(q->cmd==NVG_GR_ZCULL_BIND){
         const struct nvg_zcull_bind *z=(const void*)(uintptr_t)q->params;
@@ -1259,6 +1264,13 @@ int main(void){
                     struct nvg_zcull_bind zt={.client=oroot.object,.channel=group_a.object,.mode=1};
                     struct nvg_rm_control ztq={.client=oroot.object,.object=osa.object,.cmd=NVG_GR_ZCULL_BIND,.params=(uintptr_t)&zt,.size=24};
                     assert(!nvg_guest_gpu_info(oc,&ztq)&&!ztq.status&&zcull_binds==2);
+                    uint32_t promo=3;
+                    struct nvg_rm_control lq={.client=oroot.object,.object=channel_a.object,.cmd=NVG_GR_LG_SECTOR_PROMOTION,.params=(uintptr_t)&promo,.size=4};
+                    assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==95&&!lg_promotions);
+                    promo=2;lq.size=8;assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==95);
+                    lq.size=4;lq.object=osa.object;assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==22);
+                    lq.object=channel_a.object;assert(!nvg_guest_gpu_info(oc,&lq)&&!lq.status&&lg_promotions==1&&promo==2);
+                    puts("RM_WORKER_ICD_LG_PROMOTION_FIXTURE PASS: owned channel translation, enum bound, exact size and input-only word");
                     puts("RM_WORKER_ICD_ZCULL_BIND_FIXTURE PASS: owned channel/TSG translation, exact native ZCULL size/alignment mapping, mode and client refusal, single bind and pinned buffer");
                     struct nvg_rm_free blocked={.root=oroot.object,.parent=oda.object,.object=1};
                     assert(nvg_guest_root_free(oc,&blocked)==-1&&*e==16);
