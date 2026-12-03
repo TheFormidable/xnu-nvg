@@ -82,6 +82,13 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
             x.root,x.parent,x.object,x.cls,!!x.params,!!x.rights,x.size,x.flags,x.status);
         trace_device_alloc64(&x);
 #ifdef __APPLE__
+        /* Public NV0005_ALLOC_PARAMETERS. Capture identifiers only; the
+         * OS-event data field is a Linux event token, not a native pointer. */
+        if((x.cls==0x79u||x.cls==0x5u)&&x.params&&!x.flags&&!x.rights&&(!x.size||x.size==24)){
+            struct {uint32_t client,resource,cls,index;uint64_t data;} p={0};mach_vm_size_t copied=0;
+            if(mach_vm_read_overwrite(mach_task_self(),x.params,sizeof(p),(mach_vm_address_t)(uintptr_t)&p,&copied)==KERN_SUCCESS&&copied==sizeof(p))
+                fprintf(stderr,"NVG_RM_EVENT_INPUT diagnostic_only=1 client=0x%x resource=0x%x class=0x%x index=0x%x data_present=%u\n",p.client,p.resource,p.cls,p.index,!!p.data);
+        }
         /* Diagnostic only: the current standalone channel path does not
          * establish ownership for ICD clients. Capture the reviewed scalar
          * layout, but keep the allocation refused pending that proof. */
@@ -711,6 +718,21 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
         va_list ap;va_start(ap,request);
         struct nvg_rm_free *arg=va_arg(ap,struct nvg_rm_free *);
         va_end(ap);return ioctl_result(fd,request,free_result(fd,arg));
+    }
+    /* Linux OS event registration is not a generic RM escape. Fable's
+     * selector 6 delivers a wake sequence, not a Linux event-data queue.
+     * Do not claim successful registration before the event bridge exists. */
+    if(request==UINT64_C(0xc01046ce)||request==UINT64_C(0xc01046cf)){
+        va_list ap;va_start(ap,request);void *arg=va_arg(ap,void*);va_end(ap);
+        if(!arg){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+#ifdef __APPLE__
+        struct {uint32_t client,device,fd,status;} p={0};mach_vm_size_t copied=0;
+        if(mach_vm_read_overwrite(mach_task_self(),(uintptr_t)arg,sizeof(p),(mach_vm_address_t)(uintptr_t)&p,&copied)!=KERN_SUCCESS||copied!=sizeof(p)){
+            *nvg_errno_location()=14;return ioctl_result(fd,request,-1);
+        }
+        if(nvg_io_take())fprintf(stderr,"NVG_OS_EVENT_INPUT diagnostic_only=1 op=%s client=0x%x device=0x%x event_fd=%u status=0x%x\n",request==UINT64_C(0xc01046ce)?"alloc":"free",p.client,p.device,p.fd,p.status);
+#endif
+        *nvg_errno_location()=95;return ioctl_result(fd,request,-1);
     }
     if(request==NVG_IOCTL_RM_CONTROL){
         va_list ap;va_start(ap,request);
