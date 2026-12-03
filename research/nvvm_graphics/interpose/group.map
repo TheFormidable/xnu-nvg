@@ -1,0 +1,3 @@
+# <model> <entry | spv:name | fnv:hex | *> <glvc>; @/ is this directory (air2nvvm-run.sh rewrites it)
+# payload round 4: groupOracle alone (threadgroup memory through the typed access chain; capture n5, exact SPIR-V by FNV-1a)
+5 fnv:7d9ce93ac3ed024f @/groupOracle.glvc
