@@ -141,7 +141,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
     if(a->object==0xbee02000u){assert(a->parent==0x6789);regmem_frees++;a->status=0;return 0;}
     if(a->object==0x9abd){assert(a->parent==0x6789);legacy_frees++;a->status=0;return 0;}
-    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2){assert(a->parent==0x6789);a->status=0;return 0;}
+    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3){assert(a->parent==0x6789);a->status=0;return 0;}
     if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
@@ -218,9 +218,9 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     }
     if(a->data.alloc.flags==0x400d){assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);a->status=0;return 0;}
     if(a->data.alloc.flags==0xa0000&&a->data.alloc.attr==0xaa800000u){
-        assert(a->vaspace==0x89ab&&a->data.alloc.attr2==9&&a->data.alloc.size==131072&&
+        assert(a->vaspace==0x89ab&&((a->data.alloc.attr2==9&&a->data.alloc.size==131072)||(a->data.alloc.attr2==5&&a->data.alloc.size==1048576))&&
                a->data.alloc.range_begin==UINT64_C(0x4000000)&&a->data.alloc.range_end==UINT64_C(0xdfffffffff));
-        a->data.alloc.memory=0x9ac0;a->data.alloc.offset=0x8000000;a->status=0;return 0;
+        a->data.alloc.memory=a->data.alloc.attr2==5?0x9ac3:0x9ac0;a->data.alloc.offset=0x8000000;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xa0000){assert(a->vaspace==0x89ab&&a->data.alloc.attr==0x4a800000u&&a->data.alloc.attr2==9);a->data.alloc.memory=a->data.alloc.size==131072?0x9ac0:0x9ac1;a->data.alloc.offset=a->data.alloc.size==131072?0x8000000:0x9000000;a->status=0;return 0;}
     if(a->data.alloc.flags==0x80110){assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x1234&&a->data.alloc.size==65536&&a->data.alloc.alignment==65536&&!a->data.alloc.attr&&a->data.alloc.offset==0x4000000);a->data.alloc.memory=0x9abe;a->status=0;return 0;}
@@ -751,6 +751,15 @@ int main(void){
             idu.memory=0;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&idu)&&!idu.status&&worker_dma_unbinds==2);
             assert(!nvg_guest_root_free(c,&ihf)&&!ihf.status&&worker_dma_unbinds==2);
             assert(!nvg_guest_root_free(c,&ipf)&&!ipf.status);
+            {
+                struct nvg_heap32 v5=ih;v5.data.alloc.memory=0;v5.data.alloc.offset=0;v5.data.alloc.attr2=5;v5.data.alloc.size=1048576;
+                struct nvg_heap32 v5bad=v5;v5bad.data.alloc.attr2=6;
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&v5bad)==-1&&*e==95);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&v5)&&!v5.status&&v5.data.alloc.memory==0x9ac3);
+                struct nvg_rm_free v5f={.root=a.object,.parent=dc.object,.object=0x9ac3};
+                assert(!nvg_guest_root_free(c,&v5f)&&!v5f.status);
+                puts("RM_WORKER_ICD_VIRTUAL_ATTR2_FIXTURE PASS: owned-range 1MiB attr 0xaa800000/attr2 5 reservation and free");
+            }
             for(unsigned k=0;k<2;k++){
                 struct nvg_heap32 local={.root=a.object,.parent=dc.object,.function=2};
                 local.data.alloc.owner=0x474c0000u;local.data.alloc.memory=3;
