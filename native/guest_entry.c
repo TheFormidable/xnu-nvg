@@ -5,6 +5,36 @@
 #include <stdint.h>
 #include <string.h>
 #include "io_trace.h"
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <mach/mach_vm.h>
+#endif
+/* Stage 92: read only the exact device-class input in this worker's own
+ * address space. Never forward or allocate based on this diagnostic.
+ * The Linux caller uses size=0 for this class; pointer validity alone
+ * does not prove the caller intended the full native structure. */
+static void trace_device_alloc64(const struct nvg_rm_alloc64 *x){
+    if(x->cls!=NVG_RM_DEVICE||!x->params||x->rights||x->flags||
+       x->size||!x->root||x->parent!=x->root||!x->object)return;
+#ifdef __APPLE__
+    struct nvg_device_params d={0};
+    mach_vm_size_t copied=0;
+    kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),
+        (mach_vm_address_t)x->params,sizeof(d),
+        (mach_vm_address_t)(uintptr_t)&d,&copied);
+    if(kr!=KERN_SUCCESS||copied!=sizeof(d)){
+        fprintf(stderr,"NVG_DEVICE_ALLOC64_INPUT unavailable kr=%d bytes=%llu\n",
+            (int)kr,(unsigned long long)copied);
+        return;
+    }
+    fprintf(stderr,"NVG_DEVICE_ALLOC64_INPUT diagnostic_only=1 bytes=%zu device=%u share=0x%x target_client=0x%x target_device=0x%x flags=0x%x va_size=0x%llx va_start=0x%llx va_limit=0x%llx va_mode=%u pad=0x%x pad2=0x%x\n",
+        sizeof(d),d.device,d.share,d.target_client,d.target_device,d.flags,
+        (unsigned long long)d.va_size,(unsigned long long)d.va_start,
+        (unsigned long long)d.va_limit,d.va_mode,d.pad,d.pad2);
+#else
+    fprintf(stderr,"NVG_DEVICE_ALLOC64_INPUT unavailable platform=non_darwin\n");
+#endif
+}
 NVG_IO_ENABLE(nvg_ioctl_trace_enable)
 int *nvg_errno_location(void);
 static int ioctl_result(int fd,unsigned long request,int rc){
@@ -50,6 +80,7 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         int saved=errno;
         fprintf(stderr,"NVG_ALLOC64 root=0x%x parent=0x%x object=0x%x class=0x%x params_present=%d rights_present=%d size=%u flags=0x%x status=0x%x\n",
             x.root,x.parent,x.object,x.cls,!!x.params,!!x.rights,x.size,x.flags,x.status);
+        trace_device_alloc64(&x);
         fflush(stderr);errno=saved;
     }
     if((x.cls!=NVG_ROOT_CLIENT&&x.cls!=NVG_ROOT_LEGACY)||x.root||x.parent||x.object||x.params||x.rights||x.size||
