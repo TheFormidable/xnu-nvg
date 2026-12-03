@@ -89,11 +89,15 @@ struct nvg_ce_pce_mask {uint32_t engine,mask;};
 _Static_assert(sizeof(struct nvg_engine_partners)==144&&sizeof(struct nvg_ce_caps_v2)==8&&sizeof(struct nvg_ce_pce_mask)==8,"engine query ABI");
 #define NVG_ADDR_SPACE_TYPE 0xd01u
 #define NVG_DEVICE_ADVANCED_FLAGS 0x100cu
+#define NVG_DEVICE_VAMODE_MULTIPLE 2u   /* NV_DEVICE_ALLOCATION_VAMODE_MULTIPLE_VASPACES */
 #define NVG_DEVICE_ADVANCED_VA UINT64_C(0x10000000000)
 struct nvg_usermode_params {uint8_t bar1,priv;};
 struct nvg_rusd_params {uint64_t mask;};
+/* NV2081_ALLOC_PARAMETERS (cl2081.h). resource_list.h gives NV2081_BINAPI RS_OPTIONAL params: RM ignores the caller's
+ * paramsSize and copies these 4 bytes whenever the pointer is non-NULL (rmapiGetClassAllocParamSize). */
+struct nvg_binapi_params {uint32_t reserved;};
 struct nvg_addr_space {uint32_t object,map_flags,type;};
-_Static_assert(sizeof(struct nvg_usermode_params)==2&&sizeof(struct nvg_rusd_params)==8&&sizeof(struct nvg_addr_space)==12,"discovery resource ABI");
+_Static_assert(sizeof(struct nvg_usermode_params)==2&&sizeof(struct nvg_rusd_params)==8&&sizeof(struct nvg_addr_space)==12&&sizeof(struct nvg_binapi_params)==4,"discovery resource ABI");
 /* Diagnostic-only Linux wrapper layouts, never forwarded as raw ioctls. */
 #define NVG_RM_REGISTER_MEMORY 0x3fu
 #define NVG_RM_LEGACY_LOCAL_USER 0x40u
@@ -211,6 +215,15 @@ _Static_assert(sizeof(struct nvg_bus_info_v2)==420,"bus info ABI");
 _Static_assert(sizeof(struct nvg_sub_gr_info)==32,"subdevice GR info ABI");
 _Static_assert(sizeof(struct nvg_ecc_status)==1824&&offsetof(struct nvg_ecc_status,flags)==1804,"ECC ABI");
 _Static_assert(sizeof(struct nvg_sm_order)==10264&&offsetof(struct nvg_sm_order,route)==10248,"SM order ABI");
+/* NV0080_CTRL_CMD_HOST_GET_CAPS_V2: NvU8 capsTbl[3], inline */
+#define NVG_HOST_CAPS_V2 0x801402u
+/* NV2080_CTRL_CMD_GPU_GET_GID_INFO (ctrl2080gpu.h, 620.70.06): the GPU's UUID, read-only. index is ignored for the GPU
+ * UUID; flags select ASCII (0) or binary (2) SHA-1 of the whole GPU (MODE_GPU, no uGPU). */
+#define NVG_GPU_GID_INFO 0x2080014au
+#define NVG_GID_FLAGS_ASCII 0u
+#define NVG_GID_FLAGS_BINARY 2u
+struct nvg_gid_info {uint32_t index,flags,length;uint8_t data[256];};
+_Static_assert(sizeof(struct nvg_gid_info)==268,"NV2080_CTRL_GPU_GET_GID_INFO_PARAMS");
 #define NVG_DMA_CAPS 0x80180du
 #define NVG_DMA_VA_CAPS 0x801806u
 #define NVG_FB_CAPS_LEGACY 0x801301u

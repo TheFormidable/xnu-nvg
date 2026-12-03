@@ -429,6 +429,8 @@ static int fb_index_allowed(uint32_t index){
     switch(index){
         case 5:case 7:case 8:case 9:case 10:case 11:case 13:
         case 0x16:case 0x1d:case 0x20:return 1;
+        /* libcuda's cuInit (RTX 5050, 2026-12-03): FB_TAX_SIZE_KB and NUMA_NODE_ID, read-only scalars (ctrl2080fb.h) */
+        case 0x10:case 0x3b:return 1;
         default:return 0;
     }
 }
@@ -491,6 +493,51 @@ static int worker_readonly_query(nvg_vfd fd,struct nvg_rm_control *arg,int slot)
  * and indexes <73; allow only ordinary index type (no partition IDs).
  * RM's GSP forwarding may mark the reserved high bit internally;
  * only accept an otherwise identical index and restore caller's index. */
+/* NV2080_CTRL_CMD_GPU_GET_GID_INFO on the owned subdevice (libcuda's cuInit, RTX 5050, 2026-12-03). Only index 0 and the
+ * plain MODE_GPU/SHA1 flags (ASCII or binary). RM's answer is checked: binary is exactly 16 bytes, ASCII is one
+ * NUL-terminated "GPU-" string inside the buffer; bytes past the length are zeroed. */
+static int caps_copyin(void *dst,uint64_t src,size_t n);
+static int caps_copyout(uint64_t dst,const void *src,size_t n);
+static int worker_gid_info(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->flags||arg->size!=sizeof(struct nvg_gid_info))return 95;
+    if(!arg->params)return 14;
+    struct nvg_gid_info input,local={0};
+    int rc=caps_copyin(&input,arg->params,sizeof(input));if(rc)return rc;
+    if(input.index||(input.flags!=NVG_GID_FLAGS_ASCII&&input.flags!=NVG_GID_FLAGS_BINARY)){
+        fprintf(stderr,"NVG_GID_INFO_REFUSED index=%u flags=0x%x\n",input.index,input.flags);return 95;}
+    local.flags=input.flags;
+    pthread_mutex_lock(&lock);
+    int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||
+            !r->device_native||!r->subdevice_native||arg->object!=r->subdevice_guest)rc=22;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,
+                .cmd=NVG_GPU_GID_INFO,.params=(uintptr_t)&local,.size=sizeof(local),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||
+                q.cmd!=NVG_GPU_GID_INFO||q.flags||q.params!=(uintptr_t)&local||
+                q.size!=sizeof(local)||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status){
+                if(local.index||local.flags!=input.flags)rc=5;
+                else if(input.flags==NVG_GID_FLAGS_BINARY&&local.length!=16)rc=5;
+                else if(input.flags==NVG_GID_FLAGS_ASCII&&(!local.length||local.length>sizeof(local.data)||
+                    memcmp(local.data,"GPU-",4)||!memchr(local.data,0,local.length)))rc=5;
+                if(!rc){
+                    memset(local.data+local.length,0,sizeof(local.data)-local.length);
+                    rc=caps_copyout(arg->params,&local,sizeof(local));
+                }
+            }
+            if(!rc)arg->status=q.status;
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int worker_gpu_info_v2(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_gpu_info_v2))return 95;
     if(!arg->params)return 14;
@@ -558,19 +605,21 @@ static int caps_copyout(uint64_t dst,const void *src,size_t n){
 }
 static int worker_caps_command(uint32_t cmd){
     return cmd==NVG_DMA_CAPS||cmd==NVG_DMA_VA_CAPS||cmd==NVG_FB_CAPS_LEGACY||
-        cmd==NVG_FIFO_CAPS_LEGACY||cmd==NVG_GR_CAPS_LEGACY||cmd==NVG_GR_INFO_LEGACY;
+        cmd==NVG_FIFO_CAPS_LEGACY||cmd==NVG_GR_CAPS_LEGACY||cmd==NVG_GR_INFO_LEGACY||cmd==NVG_HOST_CAPS_V2;
 }
 static int worker_device_caps(nvg_vfd fd,struct nvg_rm_control *arg){
-    union {struct nvg_dma_caps dma;struct nvg_va_caps va;struct nvg_count_pointer table;} in={0},local={0};
+    union {struct nvg_dma_caps dma;struct nvg_va_caps va;struct nvg_count_pointer table;uint8_t host[3];} in={0},local={0};
     union {uint8_t bytes[63*8];struct nvg_info_pair pairs[63];} nested={0},indices={0};
-    int dma=arg->cmd==NVG_DMA_CAPS,va=arg->cmd==NVG_DMA_VA_CAPS,gr=arg->cmd==NVG_GR_INFO_LEGACY;
-    size_t size=dma?sizeof(in.dma):va?sizeof(in.va):sizeof(in.table),n=0;
+    int dma=arg->cmd==NVG_DMA_CAPS,va=arg->cmd==NVG_DMA_VA_CAPS,gr=arg->cmd==NVG_GR_INFO_LEGACY,host=arg->cmd==NVG_HOST_CAPS_V2;
+    size_t size=dma?sizeof(in.dma):va?sizeof(in.va):host?sizeof(in.host):sizeof(in.table),n=0;
     if(arg->flags||arg->size!=size)return 95;
     int rc=caps_copyin(&in,arg->params,size);
     if(rc)return rc;
     if(dma){
         if(in.dma.count!=8)return 95;
         local.dma.count=8;
+    }else if(host){
+        /* NV0080_CTRL_HOST_GET_CAPS_V2: an inline 3-byte output table, nothing read from the guest's bytes */
     }else if(!va){
         unsigned expected=arg->cmd==NVG_FB_CAPS_LEGACY?3:arg->cmd==NVG_FIFO_CAPS_LEGACY?2:23;
         if(gr){
@@ -619,7 +668,8 @@ static int worker_device_caps(nvg_vfd fd,struct nvg_rm_control *arg){
             if(!rc&&(q.client!=r->handle||q.object!=r->device_native||q.cmd!=cmd||
                 q.flags||q.params!=(uintptr_t)payload||q.size!=bytes||q.status==UINT32_MAX))rc=5;
             if(!rc&&!q.status){
-                if(dma){
+                if(host)rc=caps_copyout(arg->params,local.host,sizeof(local.host));
+                else if(dma){
                     if(local.dma.count!=8)rc=5;
                     else rc=caps_copyout(arg->params,&local.dma,sizeof(local.dma));
                 }else if(va){
@@ -812,6 +862,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
     if(worker_extended_command(arg->cmd))return worker_extended_query(fd,arg);
     if(worker_caps_command(arg->cmd))return worker_device_caps(fd,arg);
     if(arg->cmd==NVG_GPU_INFO_V2)return worker_gpu_info_v2(fd,arg);
+    if(arg->cmd==NVG_GPU_GID_INFO)return worker_gid_info(fd,arg);
     int extra=worker_readonly_slot(arg->cmd);
     if(extra>=0)return worker_readonly_query(fd,arg,extra);
     union {struct nvg_arch_info arch;struct nvg_gpu_name name;struct nvg_fb_info fb;struct nvg_engine_list engines;struct nvg_class_list classes;} local;
@@ -865,7 +916,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                     local.fb.count=count;
                     for(uint32_t j=0;j<count;j++){
                         indices[j]=request.entries[j].index;
-                        if(!fb_index_allowed(indices[j])){rc=95;break;}
+                        if(!fb_index_allowed(indices[j])){fprintf(stderr,"NVG_FB_INFO_REFUSED_INDEX index=0x%x slot=%u count=%u\n",indices[j],j,count);rc=95;break;}
                         local.fb.entries[j].index=indices[j];
                     }
                 }
@@ -1984,9 +2035,13 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
      * allocation is implied. Only that exact self-share profile is added. */
     int basic=d.flags==4u&&!d.va_size;
     int advanced=d.flags==NVG_DEVICE_ADVANCED_FLAGS&&d.va_size==NVG_DEVICE_ADVANCED_VA&&d.share==r->handle;
+    /* libcuda's cuInit (observed on the RTX 5050, 2026-12-03): a self-shared device with
+     * NV_DEVICE_ALLOCATION_VAMODE_MULTIPLE_VASPACES and nothing else. RM then makes no default VA space; every VA
+     * space is a later explicit FERMI_VASPACE_A, which keeps its own reviewed profile. */
+    int multi_va=!d.flags&&!d.va_size&&d.va_mode==NVG_DEVICE_VAMODE_MULTIPLE&&d.share==r->handle;
     if(d.device!=r->device_instance||!d.share||d.target_client||
-       d.target_device||(!basic&&!advanced)||d.va_start||d.va_limit||
-       d.va_mode||d.pad||d.pad2)return 95;
+       d.target_device||(!basic&&!advanced&&!multi_va)||d.va_start||d.va_limit||
+       (d.va_mode&&!multi_va)||d.pad||d.pad2)return 95;
     const uint32_t share=d.share;
     if(share==r->handle){if(!root_registration_proof(r))return 22;}
     else{
@@ -2021,6 +2076,7 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
         fprintf(stderr,"NVG_SHARED_DEVICE_NATIVE client=0x%x share=0x%x native_object=0x%x\n",r->handle,share,q.object);
     if(!q.status){r->device_guest=arg->object;r->device_native=q.object;r->share_client=share==r->handle?0:share;
         if(!r->attached)fprintf(stderr,"NVG_OBSERVED_DEVICE_NATIVE client=0x%x native_object=0x%x\n",r->handle,q.object);
+        if(multi_va)fprintf(stderr,"NVG_MULTI_VA_DEVICE_NATIVE client=0x%x native_object=0x%x\n",r->handle,q.object);
         if(advanced)fprintf(stderr,"NVG_ADVANCED_DEVICE_NATIVE client=0x%x native_object=0x%x va_size=0x%llx\n",
             r->handle,q.object,(unsigned long long)NVG_DEVICE_ADVANCED_VA);}
     arg->status=q.status;
@@ -2960,7 +3016,7 @@ static int alloc_discovery_subres(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->subdevice_native||
        arg->parent!=r->subdevice_guest||!arg->object||root_guest_used(r,arg->object))return 22;
-    union {struct nvg_usermode_params um;struct nvg_rusd_params rusd;} p={0};
+    union {struct nvg_usermode_params um;struct nvg_rusd_params rusd;struct nvg_binapi_params bin;} p={0};
     size_t size=arg->size;
     if(arg->cls==NVG_RM_HOPPER_USERMODE){
         if(size!=0&&size!=sizeof(p.um))return 95;
@@ -2971,7 +3027,14 @@ static int alloc_discovery_subres(struct object *o,struct nvg_rm_alloc *arg){
         if(size!=sizeof(p.rusd))return 95;
         int rc=caps_copyin(&p.rusd,arg->params,size);if(rc)return rc;
         if(p.rusd.mask&~UINT64_C(0xff))return 95;
-    }else if(arg->cls==NVG_RM_ZBC||arg->cls==NVG_RM_BINAPI){
+    }else if(arg->cls==NVG_RM_BINAPI){
+        /* libcuda's cuInit passes NV2081_ALLOC_PARAMETERS (observed on the RTX 5050, 2026-12-03); the Vulkan path passes
+         * none. Both are RM's own optional-params profile; only the zero reserved word is forwarded. */
+        if(size!=0&&size!=sizeof(p.bin))return 95;
+        if(size){int rc=caps_copyin(&p.bin,arg->params,size);if(rc)return rc;}
+        else if(arg->params)return 95;
+        if(p.bin.reserved)return 95;
+    }else if(arg->cls==NVG_RM_ZBC){
         if(size||arg->params)return 95;
     }else return 95;
     unsigned k=arg->cls==NVG_RM_BINAPI?DISCOVERY_SUBRES_MAX-1:0;

@@ -264,8 +264,9 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
     if((x.cls==NVG_RM_HOPPER_USERMODE||x.cls==NVG_RM_RUSD||x.cls==NVG_RM_ZBC||x.cls==NVG_RM_BINAPI)&&
        !x.size&&!x.flags&&!x.rights&&x.root&&x.parent&&x.parent!=x.root&&x.object){
         size_t size=x.cls==NVG_RM_RUSD?sizeof(struct nvg_rusd_params):
-            x.cls==NVG_RM_HOPPER_USERMODE&&x.params?sizeof(struct nvg_usermode_params):0;
-        union {struct nvg_rusd_params rusd;struct nvg_usermode_params um;} p={0};
+            x.cls==NVG_RM_HOPPER_USERMODE&&x.params?sizeof(struct nvg_usermode_params):
+            x.cls==NVG_RM_BINAPI&&x.params?sizeof(struct nvg_binapi_params):0;
+        union {struct nvg_rusd_params rusd;struct nvg_usermode_params um;struct nvg_binapi_params bin;} p={0};
         if((size&&!x.params)||(!size&&x.params)){*nvg_errno_location()=95;return -1;}
         if(size){
 #ifdef __APPLE__
