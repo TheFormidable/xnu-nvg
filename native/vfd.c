@@ -15,7 +15,7 @@
 #define DISCOVERY_SUBRES_MAX 5
 #define DISCOVERY_HEAP_EXTRA_MAX 256
 #define DISCOVERY_TSG_MAX 8
-#define DISCOVERY_SPARSE_BIND_MAX 32
+#define DISCOVERY_SPARSE_BIND_MAX 256
 #define DISCOVERY_MAP_MAX (DISCOVERY_SUBRES_MAX+DISCOVERY_HEAP_EXTRA_MAX)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
 struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
@@ -3074,8 +3074,8 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
     if(arg->object)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==arg->object){extra=&r->heaps[k];slot=&extra->handle;break;}
     if(!*slot||arg->object!=*slot||arg->parent!=r->device_guest)return 22;
     if(worker_channel_dependency(r,arg->object)){fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=channel\n",arg->object);return 16;}
-    for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object){
-        fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=notifier dependency=0x%x\n",arg->object,r->notifiers[k].guest);return 16;
+    for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object&&worker_channel_dependency(r,r->notifiers[k].guest)){
+        fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=live_notifier dependency=0x%x\n",arg->object,r->notifiers[k].guest);return 16;
     }
     for(unsigned k=0;k<DISCOVERY_MAPPER_MAX;k++)if(r->mappers[k].native&&r->mappers[k].notification==arg->object){
         fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=memory_mapper dependency=0x%x\n",arg->object,r->mappers[k].guest);return 16;
@@ -3095,6 +3095,14 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
             fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=dma dependency=0x%x\n",arg->object,r->heaps[k].handle);return 16;
         }
         if(extra->mapping.map_target){uint32_t status=0;int rc=release_subres_mapping(o,r,&extra->mapping,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
+    }
+    /* ICD frees backing allocations after destroying channels, without an
+     * explicit NVOS00 for each legacy Context DMA. Release only orphaned
+     * notifiers after proving all other dependencies are gone. */
+    for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object){
+        uint32_t status=0;int rc=worker_free_notifier(o,r,&r->notifiers[k],&status);
+        if(rc)return rc;if(status){arg->status=status;return 0;}
+        fprintf(stderr,"NVG_HEAP_ORPHAN_NOTIFIER_RELEASED memory=0x%x\n",arg->object);
     }
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=*slot,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
@@ -3927,8 +3935,12 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
         q.offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
     if(!rc&&!q.status){
         uint64_t rel=q.dma_offset-sp->offset;
-        if(q.dma_offset<sp->offset||rel>=sp->size||q.length>sp->size-rel||(fixed&&q.dma_offset!=arg->dma_offset))rc=5;
-        else r->sparse_binds[slot]=(struct discovery_sparse_bind){.sparse=sp->handle,.memory=phys->handle,.offset=q.dma_offset,.size=q.length};
+        if(q.dma_offset<sp->offset||rel>=sp->size||q.length>sp->size-rel||(q.dma_offset&65535u)||(fixed&&q.dma_offset!=arg->dma_offset))rc=5;
+        for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX&&!rc;k++){
+            const struct discovery_sparse_bind *b=&r->sparse_binds[k];
+            if(b->sparse==sp->handle&&q.dma_offset<b->offset+b->size&&b->offset<q.dma_offset+q.length)rc=5;
+        }
+        if(!rc)r->sparse_binds[slot]=(struct discovery_sparse_bind){.sparse=sp->handle,.memory=phys->handle,.offset=q.dma_offset,.size=q.length};
     }
     if(rc)o->root_uncertain=1;
     else{arg->status=q.status;arg->dma_offset=q.dma_offset;}
@@ -4352,26 +4364,40 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
     for(;;){
         pthread_mutex_lock(&lock);
         int rc=0,ready_count=0;unsigned pin=MAX;uintptr_t cookie=0;uint32_t seen=0;
+        uint32_t snapshot[MAX]={0};unsigned char sampled[MAX]={0},consume[MAX]={0};
+        for(unsigned k=0;k<n;k++){revents[k]=0;}
         for(unsigned k=0;k<n&&!rc;k++){
             revents[k]=0;
             int i=find(fds[k]);
-            if(!ready||i<0){rc=9;break;}
-            struct object *d=&objects[handles[i].object];
+            if(!ready||i<0){revents[k]=32;ready_count++;continue;}
+            unsigned j=handles[i].object;
+            struct object *d=&objects[j];
             if(!d->device||!d->event_registered||!event_wait){rc=95;break;}
-            uint64_t now=0;
-            rc=event_wait(context,d->cookie,d->event_seen,0,&now);
-            if(rc)break;
-            if((uint32_t)now!=d->event_seen&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){
-                revents[k]=events[k]&(NVG_POLLIN|NVG_POLLPRI);d->event_seen=(uint32_t)now;ready_count++;
+            if(!sampled[j]){
+                uint64_t now=0;rc=event_wait(context,d->cookie,d->event_seen,0,&now);
+                if(rc)break;
+                snapshot[j]=(uint32_t)now;sampled[j]=1;
             }
-            if(pin==MAX){pin=handles[i].object;cookie=d->cookie;seen=d->event_seen;}
+            if(snapshot[j]!=d->event_seen&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){
+                revents[k]=events[k]&(NVG_POLLIN|NVG_POLLPRI);consume[j]=1;ready_count++;
+            }
+            if(pin==MAX&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){pin=j;cookie=d->cookie;seen=d->event_seen;}
         }
+        /* Commit observations only after the entire set has been validated.
+         * Duplicate descriptors and aliases see the same count transition. */
+        if(!rc)for(unsigned j=0;j<MAX;j++)if(consume[j])objects[j].event_seen=snapshot[j];
         if(rc||ready_count||!timeout_ms){pthread_mutex_unlock(&lock);if(!rc)*count=ready_count;return rc;}
         int64_t now_us=event_now_us();
         if(now_us<0){pthread_mutex_unlock(&lock);return 5;}
         if(deadline>=0&&now_us>=deadline){pthread_mutex_unlock(&lock);return 0;}
         uint64_t slice=n==1?NVG_EVENT_WAIT_MAX_US:2000u;
         if(deadline>=0&&(uint64_t)(deadline-now_us)<slice)slice=(uint64_t)(deadline-now_us);
+        if(pin==MAX){
+            pthread_mutex_unlock(&lock);
+            struct timespec delay={.tv_sec=(time_t)(slice/1000000),.tv_nsec=(long)((slice%1000000)*1000)};
+            if(nanosleep(&delay,NULL))return 4;
+            continue;
+        }
         objects[pin].refs++;
         pthread_mutex_unlock(&lock);
         uint64_t out=0;
