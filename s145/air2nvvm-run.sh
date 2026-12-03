@@ -5,9 +5,9 @@
 # runs (each with its own WindowServer and NVRM counter check):
 #   TAG-capture  NVG_LINK_INTERPOSE with no map: every shader compiles as today; the hook saves, per compile, the
 #                driver's own GLVC (real dp / glvlo / cgopts / records), the SPIR-V, the req/creq words and the NVuc
-#   TAG-compute  the same, with the compute kernels captured in n2 compiled from air2nvvm's GLVC instead, matched by
-#                the exact SPIR-V (research/nvvm_graphics/interpose/compute.map); the strict oracles decide
-#   TAG-all      the same GLVCs matched by entry name (all.map), in case MetalTest's SPIR-V changed since n2
+#   TAG-compute  the same, with integerOracle, atomicOracle and specialize compiled from air2nvvm's GLVC instead,
+#                matched by the exact SPIR-V (research/nvvm_graphics/interpose/compute.map); the strict oracles decide
+#   TAG-all      all seven kernels of the payload (all.map)
 # The hook never writes the vendor image and never falls back: a GLVC that does not deserialize or compile is a
 # failed pipeline. MetalTest's identity carries "interpose":{path, sha256}, so these runs are marked experimental.
 # Results: s145/runs/TAG-*/ (as metaltest-run.sh) plus air2nvvm/ (capture) and air2nvvm-summary.txt.
