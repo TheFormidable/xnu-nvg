@@ -21,6 +21,12 @@ static void *worker(void *arg) {
     assert(*(unsigned char*)nvg_tls_get_addr(&first)==value&&*r==value);
     return NULL;
 }
+static void *late_worker(void *arg){
+    const struct nvg_tls_index late={33,0};
+    unsigned char *p=nvg_tls_get_addr(&late);
+    assert(p&&p[0]==5&&p[1]==6);p[0]=(unsigned char)*(int*)arg;
+    return NULL;
+}
 int main(void){
     unsigned char a[]={7,8},b[]={3};
     assert(nvg_tls_get_addr(&first)==NULL);
@@ -38,5 +44,18 @@ int main(void){
     for(int i=0;i<2;i++)assert(!pthread_join(t[i],NULL));
     assert(*(unsigned char*)nvg_tls_get_addr(&first)==7);
     assert(*(unsigned char*)nvg_tls_get_addr(&other)==3);
-    puts("TLS_RUNTIME_FIXTURE PASS: templates, alignment, zero fill, bounds, independent threads");
+    /* late template: refused before the freeze was tested above by EBUSY on id 3; an existing
+     * thread (this one) sees it on first access, a taken id stays refused */
+    unsigned char c[]={5,6,7};const struct nvg_tls_index late={33,0},late_tail={33,15};
+    assert(nvg_tls_register_late(1,c,3,16,8)==EBUSY);
+    assert(nvg_tls_register_late(33,c,3,16,3)==EINVAL);
+    assert(!nvg_tls_get_addr(&late));
+    assert(!nvg_tls_register_late(33,c,3,16,8));c[0]=99;
+    assert(nvg_tls_register_late(33,c,3,16,8)==EBUSY);
+    unsigned char *l=nvg_tls_get_addr(&late);assert(l&&l[0]==5&&l[2]==7&&!*(unsigned char*)nvg_tls_get_addr(&late_tail));
+    l[0]=1;
+    pthread_t lt;int lv=44;
+    assert(!pthread_create(&lt,NULL,late_worker,&lv));assert(!pthread_join(lt,NULL));
+    assert(l[0]==1&&nvg_tls_get_addr(&late)==l);
+    puts("TLS_RUNTIME_FIXTURE PASS: templates, alignment, zero fill, bounds, independent threads, late templates");
 }

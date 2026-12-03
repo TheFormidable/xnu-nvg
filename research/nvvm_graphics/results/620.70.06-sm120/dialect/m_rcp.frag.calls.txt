@@ -1,0 +1,4 @@
+define void @main_4() #0 {
+%2 = call <4 x float> @llvm.nvvm.read.attribute.v4f32(i32 0, i32 19, i32 0, i32 undef, i32 undef)
+%6 = call <4 x float> @llvm.nvvm.read.attribute.v4f32(i32 0, i32 19, i32 0, i32 undef, i32 undef)
+%8 = call fast float @llvm.nvvm.rsqrt.approx.ftz.f32(float %7)

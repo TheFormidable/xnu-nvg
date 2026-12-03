@@ -4,6 +4,7 @@
 #define _DARWIN_C_SOURCE 1
 #else
 #define _POSIX_C_SOURCE 200809L
+#define _DEFAULT_SOURCE 1   /* SA_ONSTACK, SA_NOCLDWAIT (XSI) under -std=c11 */
 #endif
 #include "signal_bridge.h"
 #include <signal.h>

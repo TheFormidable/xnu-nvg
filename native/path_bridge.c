@@ -49,6 +49,10 @@ PATH_OP(symlink,symlink(target,p),(const char *target,const char *p),target&&p)
 PATH_OP(chmod,chmod(p,(mode_t)(mode&07777u)),(const char *p,unsigned mode),p)
 PATH_OP(chown,chown(p,(uid_t)uid,(gid_t)gid),(const char *p,uint32_t uid,uint32_t gid),p)
 PATH_OP(chdir,chdir(p),(const char *p),p)
+/* Stage 146 (optional libcuda module). */
+PATH_OP(rename,rename(from,p),(const char *from,const char *p),from&&p)
+PATH_OP(rmdir,rmdir(p),(const char *p),p)
+PATH_OP(mkfifo,mkfifo(p,(mode_t)(mode&07777u)),(const char *p,unsigned mode),p)
 int nvg_access(const char *p,int mode){
     int rc;
     if(!p)rc=fail(14);
