@@ -1,0 +1,4 @@
+# <model> <entry | spv:name | fnv:hex | *> <glvc>; @/ is this directory (air2nvvm-run.sh rewrites it)
+# payload round 8: the MetalTest scene full-screen pass, sceneFragment with its vertex shader fullscreen (uv at location 0; capture n7g)
+4 fnv:aea1f8ba7bb3c598 @/sceneFragment.glvc
+0 fnv:72f492b5f0c37491 @/fullscreen.glvc
