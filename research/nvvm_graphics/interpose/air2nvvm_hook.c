@@ -189,6 +189,15 @@ static int rec_key(const uint32_t *w, uint32_t k[4]) {
     if (w[12] == 0xffffffffu || w[21] == 0xffffffffu) return -1;                         /* not a bound resource */
     k[0] = cls & ~0x40u; k[1] = w[21]; k[2] = w[12]; k[3] = w[1]; return 0;
 }
+/* indices of the threadgroup array records (class bits 0, shared, variable, array); the element record follows each */
+static uint32_t shared_arrays(const unsigned char *t, uint32_t n, uint32_t *out, uint32_t cap) {
+    uint32_t m = 0;
+    for (uint32_t i = 0; i + 1 < n && m < cap; i++) {
+        const uint32_t *w = (const uint32_t *)(t + 264u * i);
+        if ((w[2] & 0xffff) == 0 && (w[2] & 0x20000) && (w[2] & 0x100000) && w[1] == 2) out[m++] = i;
+    }
+    return m;
+}
 /* ours: n_ours type records (patched in place); icd: the driver's GLVC records. -1 if one of ours has no counterpart:
  * the pipeline layout does not have that resource, and compiling it would read a descriptor nobody wrote. */
 static int resolve_records(unsigned char *ours, uint32_t n_ours, const unsigned char *icd, uint32_t n_icd, char *note, size_t cap) {
@@ -207,6 +216,24 @@ static int resolve_records(unsigned char *ours, uint32_t n_ours, const unsigned 
             if (x == 26 && (w[1] == 1 || w[1] == 2)) continue;
             if (w[x] != d[x]) { w[x] = d[x]; copied++; }
         }
+    }
+    /* threadgroup arrays are not bound: the n-th of ours (air2nvvm's [N x u32]) takes array word 31 and element word 26
+     * from the n-th of the driver's, which must have the same size and 4-byte scalar elements (CONTRACT.md §11f) */
+    uint32_t so[64], sd[64], nso = shared_arrays(ours, n_ours, so, 64), nsd = shared_arrays(icd, n_icd, sd, 64);
+    if (nso != nsd) { snprintf(note, cap, "records: %u threadgroup arrays here, %u in the driver GLVC", nso, nsd); return -1; }
+    for (uint32_t k = 0; k < nso; k++) {
+        uint32_t *a = (uint32_t *)(ours + 264u * so[k]), *e = a + 66;
+        const uint32_t *da = (const uint32_t *)(icd + 264u * sd[k]), *de = da + 66;
+        if (a[22] != da[22] || de[1] != 0 || de[22] != 4 || de[23] != 4) {
+            snprintf(note, cap, "records: threadgroup array #%u: %u bytes of words here, driver %u bytes of %u-byte elements", k, a[22], da[22], de[22]);
+            return -1;
+        }
+        if (!da[31] || !de[26]) {  /* the ICD did not resolve it: the access chain would be deleted (§11f) */
+            snprintf(note, cap, "records: threadgroup array #%u has no resolved words in the driver GLVC", k);
+            return -1;
+        }
+        if (a[31] != da[31]) { a[31] = da[31]; copied++; }
+        if (e[26] != de[26]) { e[26] = de[26]; copied++; }
     }
     snprintf(note, cap, "records(%u words) ", copied);
     return 0;
