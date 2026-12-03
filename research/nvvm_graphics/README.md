@@ -98,6 +98,45 @@ Detalle en [CONTRACT.md](CONTRACT.md) y [STELA-AUDIT.md](STELA-AUDIT.md).
   formato de los blobs de `VK_EXT_shader_object` / `VK_KHR_pipeline_binary` (captura pedida al
   hilo MetalTest/NVMTL).
 
+## Ronda 3 (2026-12-03): air2nvvm v1 sobre AIR real
+
+Arquitectura: Metal AIR → air2nvvm (LLVM→LLVM) → NVVM SOLID → GLVC → compilador propietario de
+NVIDIA. Sin SPIR-V, NIR, Mesa, NVK ni NAK en la ruta; los shaders GLSL de este directorio solo
+sirven para que NVIDIA nos muestre su dialecto (catálogos), nunca como camino de producción.
+
+- **Corpus real**: MetalTest y los fixtures del PR #36 compilados con el Metal Toolchain de Apple
+  (macOS 26.7.3, metalfe-32023.883): 217 módulos, **464 funciones de entrada**.
+  `tools/classify_corpus.py` las pasa todas por air2nvvm + NVIDIA (CPU) y las clasifica:
+  **251 compilan a ucode sm_120** (109 kernels, 77 fragment, 65 vertex; ejecución en GPU aún no
+  verificada), 122 con metadatos pendientes, 32 recursos pendientes, 32 etapas no traducidas
+  (visible/mesh/object/intersection), 22 intrínsecos pendientes, 3 errores del compilador de
+  NVIDIA y 2 de legalización. Detalle por función en `results/620.70.06-sm120/air-corpus/`.
+- **air2nvvm v1** (`air2nvvm/air2nvvm.cpp`): lee metallib, `.air` envuelto, bitcode o texto;
+  `--entry`; kernels (ids por `read.sreg` + `nv.glv.adjust_*`, ABI de push de 48 B de NVMTL),
+  buffers Metal por la tabla de direcciones (set S, binding 640, 31×u64) con loads/stores/atómicos
+  **LLVM nativos** (LDC → LDG/STG/ATOMG/RED), memoria threadgroup como globales addrspace(3),
+  barreras, SIMD-group y quad (`shfl`/`vote`, reducciones y scans sobre los lanes activos),
+  texturas, samplers (de argumento y constexpr) e imágenes con los intrínsecos de NVIDIA
+  (`tex.fetch/load/gather/query`, `surface.load/store`), derivadas, discard, interpolación
+  perspective/flat/no_perspective/centroid, function constants (`--fc`), conversiones con
+  saturación y la mayoría de la matemática AIR. El cuerpo LLVM del shader se conserva; solo se
+  reescriben llamadas `air.*`, argumentos y espacios de direcciones. Lo no soportado se rechaza
+  con categoría, nunca se adivina.
+- **Registros GLVC de 264 bytes** (`tools/glvc_records.py`): generador escrito desde cero,
+  **86/86 casos idénticos byte a byte** a los que emite NVIDIA (tabla de buffers UBO/SSBO,
+  push constants, 30 tipos de textura, 33 de imagen, samplers, depth, threadgroup).
+  `tools/air2glvc.py` empaqueta módulo + reflexión en un GLVC.
+- **Dialecto medido** (`results/620.70.06-sm120/dialect/`): formas exactas de NVIDIA para
+  subgroup/quad, texturas por dimensión, superficies, atómicos de imagen, consultas, barreras
+  (`membar` 0 = dispositivo, 3 = grupo, 17 = memoria compartida), derivadas, front_facing,
+  sample_id, point_coord, frag depth y coverage.
+- Hallazgos: un global addrspace(4) sin registro hace abortar al compilador (los datos
+  constantes inicializados se copian a privado, como hace NVIDIA); `TypeIdBindings` puede ir
+  vacío; el primer byte de la tabla de registros es el terminador del YAML.
+- Plantillas de etapa con `glvOptLevel NONE` y `dp` en cero: compilación válida pero no el
+  contrato de producción. `air2glvc.py --opt 3` y la captura real del driver quedan para la
+  siguiente ronda.
+
 ## Reproducir
 
 ```
@@ -111,6 +150,9 @@ python3 -I research/nvvm_graphics/harness/run_corpus.py /tmp/probe_stages vendor
 python3 -I research/nvvm_graphics/adapters/check.py vendor-local/620.70.06 --probe
 sh research/nvvm_graphics/air2nvvm/build.sh /tmp/air2nvvm   # necesita llvm-18-dev
 sh research/nvvm_graphics/air2nvvm/run_e2e.sh /tmp/air2nvvm /tmp/probe_stages vendor-local/620.70.06 /tmp/e2e
+python3 -I research/nvvm_graphics/tools/glvc_records.py verify research/nvvm_graphics/results/620.70.06-sm120/records/catalog.json
+python3 -I research/nvvm_graphics/tools/classify_corpus.py <air corpus out> /tmp/cls --air2nvvm /tmp/air2nvvm --probe /tmp/probe_stages --lib vendor-local/620.70.06
+# corpus AIR: en un Mac con el Metal Toolchain, tools/compile_air_corpus.sh (fuentes MetalTest + PR #36 sin modificar)
 ```
 
 SHA-256 analizados: glvkspirv `8515cefb…7406c`, gpucomp `c3ed1135…3e1d`, glcore

@@ -1,13 +1,24 @@
 #!/bin/sh
-# End-to-end on the CPU: Metal AIR -> air2nvvm -> GLVC -> NVIDIA GLVDeserializeGLVC + GLVCompileNVVMIRToUCode -> NVuc.
+# End to end on the CPU over real AIR (MetalTest compiled by Apple's Metal toolchain, fixtures/metaltest):
+#   AIR -> air2nvvm -> air2glvc.py -> NVIDIA GLVDeserializeGLVC + GLVCompileNVVMIRToUCode -> NVuc (sm_120)
 # usage: run_e2e.sh <air2nvvm> <probe_stages> <lib dir> <out dir>
-set -eu
+# Exit status is non-zero if any entry of the fixture list stops compiling.
+set -u
 A=$1; P=$2; L=$3; O=$4; D=$(cd "$(dirname "$0")" && pwd); T=$D/../tools
 mkdir -p "$O"
-for f in "$D"/fixtures/*.air.ll; do
-  n=$(basename "$f" .air.ll); st=${n##*.}
-  "$A" "$f" -o "$O/$n.nvvm.bc" --link color=0,id=1
-  python3 -I "$T/glvc.py" wrap "$D/templates/$st" "$O/$n.nvvm.bc" "$O/$n.glvc"
-  NOTRACE=1 STAGES=reload,compile GLVCIN="$O/$n.glvc" UCOUT="$O/$n.nvuc" "$P" "$L" 3 | grep -E "compile\]|ucode|FAULT" | sed "s/^/$n: /"
-  [ -f "$O/$n.nvuc" ] && python3 -I "$T/nvuc.py" info "$O/$n.nvuc" | sed "s/^/$n: /" | cut -c1-200
+python3 -I "$T/glvc_records.py" verify "$D/../results/620.70.06-sm120/records/catalog.json" || exit 1
+bad=0
+# module:entry pairs that must keep compiling (kernels with buffers, threadgroup memory, barriers, atomics,
+# SIMD-group ops, textures; vertex and fragment functions with buffers and varyings)
+for me in core:integerOracle core:floatOracle core:groupOracle core:atomicOracle core:textureWrite core:textureRead \
+          core:testVert core:testFrag core:makeIndirect core:arrayMipOracle; do
+  m=${me%%:*}; e=${me#*:}; f=$D/fixtures/metaltest/$m.air; b=$O/$m.$e
+  keys=$(grep -o '!"air\.\(vertex_output\|fragment_input\)", !"[^"]*"' "$D/fixtures/metaltest/$m.ll" | sed 's/.*, !"\(.*\)"/\1/' | sort -u | awk '{printf "%s%s=%d", (NR>1?",":""), $0, NR-1}')
+  if ! "$A" "$f" --entry "$e" -o "$b.bc" --reflect "$b.json" --local-size 64,1,1 ${keys:+--link "$keys"}; then bad=1; continue; fi
+  python3 -I "$T/air2glvc.py" "$b.bc" "$b.json" "$b.glvc"
+  rm -f "$b.nvuc"
+  NOTRACE=1 STAGES=reload,compile GLVCIN="$b.glvc" UCOUT="$b.nvuc" "$P" "$L" 3 > "$b.log" 2>&1
+  if [ -f "$b.nvuc" ]; then echo "$m:$e $(python3 -I "$T/nvuc.py" info "$b.nvuc" | grep -o "'instructions': [0-9]*")"
+  else echo "$m:$e FAILED (see $b.log)"; bad=1; fi
 done
+exit $bad

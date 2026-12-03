@@ -1,0 +1,465 @@
+module	entry	stage	category	instructions	message
+metaltest/argument.air	argumentOracle	kernel	pending-resource		sample not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+metaltest/compile.air	compileFrag	fragment	pending-metadata		function constant 0 (salt) needs --fc 0=value
+metaltest/compile.air	compileKernel	kernel	pending-metadata		function constant 0 (salt) needs --fc 0=value
+metaltest/compile.air	compileVert	vertex	pending-metadata		function constant 0 (salt) needs --fc 0=value
+metaltest/compute2.air	bigGrid	kernel	compiled-unverified	64	
+metaltest/compute2.air	dispatchShape	kernel	compiled-unverified	176	
+metaltest/compute2.air	hazardRead	kernel	compiled-unverified	112	
+metaltest/compute2.air	hazardWrite	kernel	compiled-unverified	56	
+metaltest/compute2.air	incr	kernel	compiled-unverified	48	
+metaltest/compute2.air	indirectTarget	kernel	compiled-unverified	64	
+metaltest/compute2.air	makeDispatchArgs	kernel	compiled-unverified	48	
+metaltest/compute2.air	packedReads	kernel	compiled-unverified	136	
+metaltest/compute2.air	texBufferRead	kernel	compiled-unverified	64	
+metaltest/compute2.air	texBufferWrite	kernel	compiled-unverified	40	
+metaltest/core.air	arrayMipOracle	kernel	compiled-unverified	72	
+metaltest/core.air	atomicOracle	kernel	compiled-unverified	56	
+metaltest/core.air	floatOracle	kernel	compiled-unverified	104	
+metaltest/core.air	groupOracle	kernel	compiled-unverified	104	
+metaltest/core.air	integerOracle	kernel	compiled-unverified	128	
+metaltest/core.air	makeIndirect	kernel	compiled-unverified	48	
+metaltest/core.air	testFrag	fragment	compiled-unverified	16	
+metaltest/core.air	testVert	vertex	compiled-unverified	40	
+metaltest/core.air	textureRead	kernel	compiled-unverified	80	
+metaltest/core.air	textureWrite	kernel	compiled-unverified	64	
+metaltest/math.air	halfOracle	kernel	compiled-unverified	104	
+metaltest/math.air	int32Oracle	kernel	compiled-unverified	264	
+metaltest/math.air	int64Oracle	kernel	compiled-unverified	1064	
+metaltest/math.air	mathOracle	kernel	compiled-unverified	240	
+metaltest/mesh.air	meshFrag	fragment	compiled-unverified	40	
+metaltest/mesh.air	meshTriangle	mesh	pending-stage		mesh functions are not translated yet
+metaltest/micro.air	microAtomic	kernel	compiled-unverified	72	
+metaltest/micro.air	microCopy4	kernel	compiled-unverified	72	
+metaltest/micro.air	microFma16	kernel	compiled-unverified	128	
+metaltest/micro.air	microFma32	kernel	compiled-unverified	168	
+metaltest/micro.air	microFrag	fragment	compiled-unverified	16	
+metaltest/micro.air	microFragTex	fragment	compiled-unverified	32	
+metaltest/micro.air	microFull	vertex	compiled-unverified	40	
+metaltest/micro.air	microInt32	kernel	compiled-unverified	168	
+metaltest/micro.air	microNop	kernel	compiled-unverified	56	
+metaltest/micro.air	microSample	kernel	compiled-unverified	136	
+metaltest/micro.air	microSolid	fragment	compiled-unverified	16	
+metaltest/micro.air	microSum	kernel	compiled-unverified	104	
+metaltest/micro.air	microTg	kernel	compiled-unverified	96	
+metaltest/micro.air	microVert	vertex	compiled-unverified	40	
+metaltest/raster2.air	ampFrag	fragment	pending-metadata		argument kind not translated yet: air.render_target_array_index
+metaltest/raster2.air	ampVert	vertex	pending-metadata		argument kind not translated yet: air.amplification_id
+metaltest/raster2.air	discardDepthFrag	fragment	compiled-unverified	40	
+metaltest/raster2.air	dualFrag	fragment	compiled-unverified	24	
+metaltest/raster2.air	fullTri	vertex	compiled-unverified	40	
+metaltest/raster2.air	mrt8Frag	fragment	pending-metadata		integer render target (NVIDIA's integer RT write not measured yet)
+metaltest/raster2.air	posVert	vertex	compiled-unverified	56	
+metaltest/raster2.air	primFrag	fragment	compiled-unverified	16	
+metaltest/raster2.air	primVert	vertex	pending-metadata		output not translated yet: air.point_size
+metaltest/raster2.air	solidFrag	fragment	compiled-unverified	16	
+metaltest/raster2.air	stageInFrag	fragment	compiled-unverified	40	
+metaltest/raster2.air	stageInVert	vertex	compiled-unverified	72	
+metaltest/ray.air	rayOracle	kernel	pending-metadata		argument kind not translated yet: air.primitive_acceleration_structure
+metaltest/rog.air	rogFrag	fragment	compiled-unverified	48	
+metaltest/rog.air	rogVert	vertex	compiled-unverified	40	
+metaltest/scene.air	animate	kernel	compiled-unverified	144	
+metaltest/scene.air	bloom	kernel	compiled-unverified	200	
+metaltest/scene.air	composite	fragment	compiled-unverified	264	
+metaltest/scene.air	fullscreen	vertex	compiled-unverified	40	
+metaltest/scene.air	geometry	vertex	nvidia-compiler-error		exit 0; reload rc=0; compile rc=0
+metaltest/scene.air	geometryFrag	fragment	compiled-unverified	440	
+metaltest/scene.air	sceneFragment	fragment	compiled-unverified	4712	
+metaltest/simd.air	simdOracle	kernel	compiled-unverified	96	
+metaltest/simd2.air	simdOps	kernel	compiled-unverified	464	
+metaltest/special.air	specialize	kernel	pending-metadata		function constant 0 (multiplier) needs --fc 0=value
+metaltest/tess.air	tessFactors	kernel	compiled-unverified	136	
+metaltest/tess.air	tessFrag	fragment	compiled-unverified	40	
+metaltest/tess.air	tessVert	vertex	pending-metadata		argument kind not translated yet: air.patch_control_point_input
+metaltest/textures2.air	cubeSample	kernel	compiled-unverified	152	
+metaltest/textures2.air	readTexelInt	kernel	compiled-unverified	24	
+metaltest/textures2.air	readTexelUint	kernel	compiled-unverified	24	
+metaltest/textures2.air	sampleCompare	kernel	compiled-unverified	72	
+metaltest/textures2.air	sampleLevel	kernel	compiled-unverified	32	
+metaltest/textures2.air	sampleTexel	kernel	compiled-unverified	32	
+metaltest/textures2.air	samplerModes	kernel	compiled-unverified	72	
+metaltest/textures2.air	volumeRead	kernel	compiled-unverified	112	
+metaltest/visible.air	visDouble	visible	pending-stage		visible functions are not translated yet
+metaltest/visible.air	visSquarePlusOne	visible	pending-stage		visible functions are not translated yet
+metaltest/visible.air	visibleCaller	kernel	pending-metadata		argument kind not translated yet: air.visible_function_table
+nmd-pr36/nvk/curves/oracle/curve_oracle.air	curve_oracle	kernel	pending-metadata		argument kind not translated yet: air.primitive_acceleration_structure
+nmd-pr36/plugin/nvconv.air	nvconv3_b	kernel	compiled-unverified	1504	
+nmd-pr36/plugin/nvconv.air	nvconv3_s	kernel	compiled-unverified	1512	
+nmd-pr36/plugin/nvconv.air	nvconv3_t	kernel	compiled-unverified	1528	
+nmd-pr36/plugin/nvconv.air	nvconv4_b	kernel	compiled-unverified	1624	
+nmd-pr36/plugin/nvconv.air	nvconv4_k	kernel	compiled-unverified	1728	
+nmd-pr36/plugin/nvconv.air	nvconv4_s	kernel	compiled-unverified	1640	
+nmd-pr36/plugin/nvconv.air	nvconv4_t	kernel	compiled-unverified	1648	
+nmd-pr36/plugin/nvconv.air	nvconv5_b	kernel	compiled-unverified	1680	
+nmd-pr36/plugin/nvconv.air	nvconv5_k	kernel	compiled-unverified	1784	
+nmd-pr36/plugin/nvconv.air	nvconv5_s	kernel	compiled-unverified	1696	
+nmd-pr36/plugin/nvconv.air	nvconv5_t	kernel	compiled-unverified	1704	
+nmd-pr36/plugin/nvconv.air	nvconv_cmp	kernel	compiled-unverified	208	
+nmd-pr36/plugin/nvconv.air	nvconv_copy	kernel	compiled-unverified	72	
+nmd-pr36/plugin/nvconv.air	nvconv_reduce	kernel	compiled-unverified	600	
+nmd-pr36/plugin/nvconv.air	nvconvm3_s	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_init_diag.v64f32.f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_load.v64f16.p3f16; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f16.v64f16.v64f32; AIR intrinsic not supported yet: air
+nmd-pr36/plugin/nvconv.air	nvconvm4_s	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_init_diag.v64f32.f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_load.v64f16.p3f16; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f16.v64f16.v64f32; AIR intrinsic not supported yet: air
+nmd-pr36/plugin/nvconv.air	nvconvm5_s	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_init_diag.v64f32.f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_load.v64f16.p3f16; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f16.v64f16.v64f32; AIR intrinsic not supported yet: air
+nmd-pr36/tools/air-nir/metal-linkm/lm_cc_args.air	color_conversion	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal-linkm/lm_cc_dead.air	color_conversion	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal-linkm/lm_ift.air	lm_ift_k	kernel	pending-metadata		argument kind not translated yet: air.instance_acceleration_structure
+nmd-pr36/tools/air-nir/metal-linkm/lm_ift_fx.air	lm_isect	intersection	pending-stage		intersection functions are not translated yet
+nmd-pr36/tools/air-nir/metal-linkm/lm_rb_args.air	custom_fn	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal-linkm/lm_rb_dead.air	custom_fn	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal-linkm/lm_rb_layer.air	custom_fn	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal-render/r_a8.air	ra8_fs	fragment	compiled-unverified	40	
+nmd-pr36/tools/air-nir/metal-render/r_a8.air	ra8_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_amp.air	ramp_fs	fragment	pending-metadata		argument kind not translated yet: air.amplification_id
+nmd-pr36/tools/air-nir/metal-render/r_amp.air	ramp_vs	vertex	pending-metadata		argument kind not translated yet: air.amplification_id
+nmd-pr36/tools/air-nir/metal-render/r_ampf.air	rampf_fs	fragment	pending-metadata		argument kind not translated yet: air.amplification_id
+nmd-pr36/tools/air-nir/metal-render/r_ampf.air	rampf_vs	vertex	pending-metadata		argument kind not translated yet: air.amplification_id
+nmd-pr36/tools/air-nir/metal-render/r_ampmv.air	rampmv_fs	fragment	pending-metadata		argument kind not translated yet: air.amplification_id
+nmd-pr36/tools/air-nir/metal-render/r_ampmv.air	rampmv_vs	vertex	pending-metadata		argument kind not translated yet: air.amplification_id
+nmd-pr36/tools/air-nir/metal-render/r_argbuf.air	rab_fs	fragment	pending-resource		sample not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/air-nir/metal-render/r_argbuf.air	rab_vs	vertex	pending-resource		texture read not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/air-nir/metal-render/r_argbuf_data.air	rab_fs	fragment	pending-resource		sample not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/air-nir/metal-render/r_argbuf_data.air	rab_vs	vertex	pending-resource		texture read not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/air-nir/metal-render/r_argpixel.air	rap_fs	fragment	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_argpixel.air	rap_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_bsearch.air	rbs_fs	fragment	compiled-unverified	104	
+nmd-pr36/tools/air-nir/metal-render/r_bsearch.air	rbs_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_buffers.air	rb_fs	fragment	compiled-unverified	88	
+nmd-pr36/tools/air-nir/metal-render/r_buffers.air	rb_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_clip.air	rc_fs	fragment	compiled-unverified	48	
+nmd-pr36/tools/air-nir/metal-render/r_clip.air	rc_vs	vertex	pending-metadata		output not translated yet: air.clip_distance
+nmd-pr36/tools/air-nir/metal-render/r_depth.air	rz_fs	fragment	compiled-unverified	40	
+nmd-pr36/tools/air-nir/metal-render/r_depth.air	rz_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_discard.air	rd_fs	fragment	compiled-unverified	48	
+nmd-pr36/tools/air-nir/metal-render/r_discard.air	rd_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_dual.air	rdual_fs	fragment	compiled-unverified	48	
+nmd-pr36/tools/air-nir/metal-render/r_dual.air	rdual_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_dummy.air	rd_fs	fragment	compiled-unverified	64	
+nmd-pr36/tools/air-nir/metal-render/r_dummy.air	rd_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_dummy.air	rdr_fs	fragment	compiled-unverified	80	
+nmd-pr36/tools/air-nir/metal-render/r_dummy.air	rdw_k	kernel	compiled-unverified	64	
+nmd-pr36/tools/air-nir/metal-render/r_fc.air	rfc_fs	fragment	pending-metadata		function constant 0 (fc_red) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_fc.air	rfc_vs	vertex	pending-metadata		function constant 0 (fc_red) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_fcin.air	rfi_fs	fragment	pending-metadata		function constant 0 (fci_col) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_fcin.air	rfi_vs	vertex	pending-metadata		function constant 0 (fci_col) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_fckept.air	fck_fs	fragment	pending-metadata		function constant 0 (fck_scale) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_fckept.air	fck_vs	vertex	pending-metadata		function constant 0 (fck_scale) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_fcopt.air	rfop_fs	fragment	pending-metadata		function constant 0 (fco_gen) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_fcopt.air	rfop_vs	vertex	pending-metadata		function constant 0 (fco_gen) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_fcout.air	rfo_fs	fragment	pending-metadata		function constant 0 (fco_tint) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_fcout.air	rfo_vs	vertex	pending-metadata		function constant 0 (fco_tint) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_fetch.air	rff_fs	fragment	pending-metadata		argument kind not translated yet: air.render_target
+nmd-pr36/tools/air-nir/metal-render/r_fetch.air	rff_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_fetch.air	rfm_fs	fragment	pending-metadata		argument kind not translated yet: air.render_target
+nmd-pr36/tools/air-nir/metal-render/r_fetch.air	rfn_fs	fragment	pending-metadata		argument kind not translated yet: air.render_target
+nmd-pr36/tools/air-nir/metal-render/r_front.air	rf_fs	fragment	compiled-unverified	32	
+nmd-pr36/tools/air-nir/metal-render/r_front.air	rf_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_gluni.air	rgu_fs	fragment	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_gluni.air	rgu_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_handlechoice.air	rhc_fs	fragment	legalization-error		lost global nvmtl.texture.1
+nmd-pr36/tools/air-nir/metal-render/r_handlechoice.air	rhc_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_instanced.air	ri_fs	fragment	compiled-unverified	32	
+nmd-pr36/tools/air-nir/metal-render/r_instanced.air	ri_vs	vertex	pending-metadata		argument kind not translated yet: air.base_instance
+nmd-pr36/tools/air-nir/metal-render/r_interp.air	rp_fs	fragment	compiled-unverified	24	
+nmd-pr36/tools/air-nir/metal-render/r_interp.air	rp_vs	vertex	compiled-unverified	96	
+nmd-pr36/tools/air-nir/metal-render/r_k16.air	rk16_fs	fragment	compiled-unverified	64	
+nmd-pr36/tools/air-nir/metal-render/r_k16.air	rk16_vs	vertex	compiled-unverified	136	
+nmd-pr36/tools/air-nir/metal-render/r_k16b.air	rk16b_fs	fragment	compiled-unverified	112	
+nmd-pr36/tools/air-nir/metal-render/r_k16b.air	rk16b_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k16c.air	rk16c_fs	fragment	compiled-unverified	152	
+nmd-pr36/tools/air-nir/metal-render/r_k16c.air	rk16c_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k16d.air	rk16d_fs	fragment	compiled-unverified	240	
+nmd-pr36/tools/air-nir/metal-render/r_k16d.air	rk16d_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k17.air	rk17_fs	fragment	compiled-unverified	432	
+nmd-pr36/tools/air-nir/metal-render/r_k17.air	rk17_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k17b.air	rk17b_fs	fragment	compiled-unverified	184	
+nmd-pr36/tools/air-nir/metal-render/r_k17b.air	rk17b_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k17c.air	rk17c_fs	fragment	compiled-unverified	152	
+nmd-pr36/tools/air-nir/metal-render/r_k17c.air	rk17c_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k17e.air	rk17e_fs	fragment	compiled-unverified	160	
+nmd-pr36/tools/air-nir/metal-render/r_k17e.air	rk17e_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k18.air	rk18_fs	fragment	pending-metadata		function constant 0 (rk18_twice) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k18.air	rk18_vs	vertex	pending-metadata		function constant 0 (rk18_twice) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k18c.air	rk18c_fs	fragment	compiled-unverified	168	
+nmd-pr36/tools/air-nir/metal-render/r_k18c.air	rk18c_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k18d.air	rk18d_fs	fragment	compiled-unverified	152	
+nmd-pr36/tools/air-nir/metal-render/r_k18d.air	rk18d_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k18e.air	rk18e_fs	fragment	pending-metadata		function constant 0 (rk18e_mode) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k18e.air	rk18e_vs	vertex	pending-metadata		function constant 0 (rk18e_mode) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k18f.air	rk18f_fs	fragment	pending-metadata		function constant 0 (rk18f_on) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k18f.air	rk18f_vs	vertex	pending-metadata		function constant 0 (rk18f_on) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k21.air	rk21_fs	fragment	pending-metadata		function constant 0 (rk21_tables) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k21.air	rk21_vs	vertex	pending-metadata		function constant 0 (rk21_tables) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k21b.air	rk21b_fs	fragment	pending-metadata		function constant 0 (rk21b_word) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k21b.air	rk21b_vs	vertex	pending-metadata		function constant 0 (rk21b_word) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k21c.air	rk21c_fs	fragment	pending-metadata		function constant 0 (rk21c_word) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k21c.air	rk21c_vs	vertex	pending-metadata		function constant 0 (rk21c_word) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k22a.air	rk22a_fs	fragment	compiled-unverified	160	
+nmd-pr36/tools/air-nir/metal-render/r_k22a.air	rk22a_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k22b.air	rk22b_fs	fragment	compiled-unverified	192	
+nmd-pr36/tools/air-nir/metal-render/r_k22b.air	rk22b_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k22c.air	rk22c_fs	fragment	pending-metadata		function constant 0 (rk22c_tables) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k22c.air	rk22c_vs	vertex	pending-metadata		function constant 0 (rk22c_tables) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k22d.air	rk22d_fs	fragment	pending-metadata		function constant 0 (rk22d_mode) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k22d.air	rk22d_vs	vertex	pending-metadata		function constant 0 (rk22d_mode) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k23a.air	rk23a_fs	fragment	compiled-unverified	96	
+nmd-pr36/tools/air-nir/metal-render/r_k23a.air	rk23a_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k23b.air	rk23b_fs	fragment	compiled-unverified	96	
+nmd-pr36/tools/air-nir/metal-render/r_k23b.air	rk23b_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_k23c.air	rk23c_fs	fragment	pending-metadata		function constant 0 (rk23c_dither) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k23c.air	rk23c_vs	vertex	pending-metadata		function constant 0 (rk23c_dither) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k23d.air	rk23d_fs	fragment	pending-metadata		function constant 0 (rk23d_state) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k23d.air	rk23d_vs	vertex	pending-metadata		function constant 0 (rk23d_state) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k23e.air	rk23e_fs	fragment	pending-metadata		function constant 0 (rk23e_a) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k23e.air	rk23e_vs	vertex	pending-metadata		function constant 0 (rk23e_a) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_k24.air	rk24_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k24.air	rk24a_fs	fragment	compiled-unverified	80	
+nmd-pr36/tools/air-nir/metal-render/r_k24.air	rk24b_fs	fragment	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_k26.air	rk26_fs	fragment	compiled-unverified	360	
+nmd-pr36/tools/air-nir/metal-render/r_k26.air	rk26_textvs	vertex	compiled-unverified	64	
+nmd-pr36/tools/air-nir/metal-render/r_k26.air	rk26_vs	vertex	compiled-unverified	64	
+nmd-pr36/tools/air-nir/metal-render/r_k29.air	rk29_fs	fragment	pending-metadata		function constant 3 (k29_v2_real) needs --fc 3=value
+nmd-pr36/tools/air-nir/metal-render/r_k29.air	rk29_vs	vertex	pending-metadata		function constant 3 (k29_v2_real) needs --fc 3=value
+nmd-pr36/tools/air-nir/metal-render/r_k29.air	rk29ab_vs	vertex	pending-metadata		function constant 3 (k29_v2_real) needs --fc 3=value
+nmd-pr36/tools/air-nir/metal-render/r_k30.air	rk30_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_k30.air	rk30a_fs	fragment	compiled-unverified	120	
+nmd-pr36/tools/air-nir/metal-render/r_k30.air	rk30b_fs	fragment	compiled-unverified	104	
+nmd-pr36/tools/air-nir/metal-render/r_k30.air	rk30s_fs	fragment	compiled-unverified	96	
+nmd-pr36/tools/air-nir/metal-render/r_k30.air	rk30w_fs	fragment	compiled-unverified	64	
+nmd-pr36/tools/air-nir/metal-render/r_k31.air	rk31c_fs	fragment	pending-resource		a texture or sampler handle used as data (argument buffer or stored pointer)
+nmd-pr36/tools/air-nir/metal-render/r_k31.air	rk31l_fs	fragment	pending-resource		a texture or sampler handle used as data (argument buffer or stored pointer)
+nmd-pr36/tools/air-nir/metal-render/r_k31.air	rk31l_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_k31_fx.air	rk31l_fx	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal-render/r_k31c_fx.air	rk31c_fx	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal-render/r_k31md_fx.air	rk31l_fx	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal-render/r_kept.air	rk_fs	fragment	compiled-unverified	104	
+nmd-pr36/tools/air-nir/metal-render/r_kept.air	rk_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_kept2.air	rk2_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_kept2.air	rkg_fs	fragment	compiled-unverified	120	
+nmd-pr36/tools/air-nir/metal-render/r_kept2.air	rkm_fs	fragment	compiled-unverified	192	
+nmd-pr36/tools/air-nir/metal-render/r_link.air	rl_fs	fragment	compiled-unverified	64	
+nmd-pr36/tools/air-nir/metal-render/r_link.air	rl_vs	vertex	compiled-unverified	88	
+nmd-pr36/tools/air-nir/metal-render/r_linkctor.air	rlc_fs	fragment	pending-metadata		function constant 0 (rlc_n) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_linkctor.air	rlc_vs	vertex	pending-metadata		function constant 0 (rlc_n) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_linkctor_fx.air	rlc_fx	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal-render/r_linkpix.air	rlp_fs	fragment	pending-resource		a texture or sampler handle used as data (argument buffer or stored pointer)
+nmd-pr36/tools/air-nir/metal-render/r_linkpix.air	rlp_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_linkpix_fx.air	rlp_fx	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal-render/r_linksamp.air	rls_fs	fragment	pending-resource		a texture or sampler handle used as data (argument buffer or stored pointer)
+nmd-pr36/tools/air-nir/metal-render/r_linksamp.air	rls_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_linksamp_fx.air	rls_fx	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal-render/r_mesh.air	mq_frag	fragment	compiled-unverified	64	
+nmd-pr36/tools/air-nir/metal-render/r_mesh.air	mq_mesh	mesh	pending-stage		mesh functions are not translated yet
+nmd-pr36/tools/air-nir/metal-render/r_mesh.air	mq_mesho	mesh	pending-stage		mesh functions are not translated yet
+nmd-pr36/tools/air-nir/metal-render/r_mesh.air	mq_obj	object	pending-stage		object functions are not translated yet
+nmd-pr36/tools/air-nir/metal-render/r_meshfc.air	mf_frag	fragment	pending-metadata		function constant 0 (has_vcolor) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal-render/r_meshfc.air	mf_mesh	mesh	pending-stage		mesh functions are not translated yet
+nmd-pr36/tools/air-nir/metal-render/r_meshin.air	mi_frag	fragment	compiled-unverified	80	
+nmd-pr36/tools/air-nir/metal-render/r_meshin.air	mi_mesh	mesh	pending-stage		mesh functions are not translated yet
+nmd-pr36/tools/air-nir/metal-render/r_minlod.air	rml_fs	fragment	compiled-unverified	88	
+nmd-pr36/tools/air-nir/metal-render/r_minlod.air	rml_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_mrt.air	rm_fs	fragment	compiled-unverified	48	
+nmd-pr36/tools/air-nir/metal-render/r_mrt.air	rm_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_nofrag.air	rnf_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_oob.air	ro_fs	fragment	compiled-unverified	64	
+nmd-pr36/tools/air-nir/metal-render/r_oob.air	ro_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_oob2.air	ro2_fs	fragment	compiled-unverified	128	
+nmd-pr36/tools/air-nir/metal-render/r_oob2.air	ro2_vs	vertex	compiled-unverified	136	
+nmd-pr36/tools/air-nir/metal-render/r_pixfrag.air	rpf_fs	fragment	compiled-unverified	80	
+nmd-pr36/tools/air-nir/metal-render/r_pixfrag.air	rpf_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_points.air	rpt_fs	fragment	compiled-unverified	48	
+nmd-pr36/tools/air-nir/metal-render/r_points.air	rpt_vs	vertex	pending-metadata		output not translated yet: air.point_size
+nmd-pr36/tools/air-nir/metal-render/r_primid.air	rq_fs	fragment	pending-metadata		argument kind not translated yet: air.primitive_id
+nmd-pr36/tools/air-nir/metal-render/r_primid.air	rq_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_rleblit.air	rbl_fs	fragment	compiled-unverified	88	
+nmd-pr36/tools/air-nir/metal-render/r_rleblit.air	rbl_vs	vertex	compiled-unverified	232	
+nmd-pr36/tools/air-nir/metal-render/r_rog.air	rrog_fs	fragment	pending-metadata		argument kind not translated yet: air.render_target
+nmd-pr36/tools/air-nir/metal-render/r_rog.air	rrog_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_spos.air	rsp_fs	fragment	pending-intrinsic		AIR intrinsic not supported yet: air.get_sample_position.v2f32
+nmd-pr36/tools/air-nir/metal-render/r_spos.air	rsp_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_stage_in.air	rs_fs	fragment	compiled-unverified	128	
+nmd-pr36/tools/air-nir/metal-render/r_stage_in.air	rs_vs	vertex	compiled-unverified	88	
+nmd-pr36/tools/air-nir/metal-render/r_stencil.air	rst_fs	fragment	pending-metadata		output not translated yet: air.stencil
+nmd-pr36/tools/air-nir/metal-render/r_stencil.air	rst_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_tess.air	tq_fs	fragment	compiled-unverified	80	
+nmd-pr36/tools/air-nir/metal-render/r_tess.air	tq_vs	vertex	pending-metadata		argument kind not translated yet: air.patch_control_point_input
+nmd-pr36/tools/air-nir/metal-render/r_tess.air	tt_factors	kernel	compiled-unverified	96	
+nmd-pr36/tools/air-nir/metal-render/r_tess.air	tt_fs	fragment	compiled-unverified	48	
+nmd-pr36/tools/air-nir/metal-render/r_tess.air	tt_vs	vertex	pending-metadata		argument kind not translated yet: air.patch_control_point_input
+nmd-pr36/tools/air-nir/metal-render/r_texlocal.air	rtl_fs	fragment	pending-resource		a texture or sampler handle used as data (argument buffer or stored pointer)
+nmd-pr36/tools/air-nir/metal-render/r_texlocal.air	rtl_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_texture.air	rt_fs	fragment	compiled-unverified	48	
+nmd-pr36/tools/air-nir/metal-render/r_texture.air	rt_vs	vertex	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal-render/r_tile.air	rt_fs	fragment	compiled-unverified	32	
+nmd-pr36/tools/air-nir/metal-render/r_tile.air	rt_tile	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal-render/r_tile.air	rt_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_tile_ms.air	rtm_fs	fragment	compiled-unverified	24	
+nmd-pr36/tools/air-nir/metal-render/r_tile_ms.air	rtm_tile	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal-render/r_tile_ms.air	rtm_vs	vertex	compiled-unverified	56	
+nmd-pr36/tools/air-nir/metal-render/r_vpidx.air	rvp_fs	fragment	pending-metadata		argument kind not translated yet: air.viewport_array_index
+nmd-pr36/tools/air-nir/metal-render/r_vpidx.air	rvp_vs	vertex	pending-metadata		output not translated yet: air.viewport_array_index
+nmd-pr36/tools/air-nir/metal/ab_encoder.air	ab_encoder	kernel	pending-resource		sample not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/air-nir/metal/ab_kernel.air	ab_kernel	kernel	pending-resource		sample not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/air-nir/metal/agg_ops.air	agg_ops	kernel	compiled-unverified	352	
+nmd-pr36/tools/air-nir/metal/align_guard.air	align_copy	kernel	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal/atomic_float.air	atomic_float	kernel	compiled-unverified	80	
+nmd-pr36/tools/air-nir/metal/coherent.air	coherent_k	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.load.device_coherent.f32.p1f32; AIR intrinsic not supported yet: air.load.device_coherent.i32.p1i32; AIR intrinsic not supported yet: air.store.device_coherent.f32.p1f32; AIR intrinsic not supported yet: air.store.device_coherent.i32.p1i32
+nmd-pr36/tools/air-nir/metal/const_table.air	const_table	kernel	compiled-unverified	216	
+nmd-pr36/tools/air-nir/metal/conv.air	conv	kernel	compiled-unverified	152	
+nmd-pr36/tools/air-nir/metal/conv_edge.air	conv_edge	kernel	compiled-unverified	88	
+nmd-pr36/tools/air-nir/metal/ctrl_flow.air	ctrl_flow	kernel	compiled-unverified	240	
+nmd-pr36/tools/air-nir/metal/dev_atomics.air	dev_atomics	kernel	legalization-error		result type of air.atomic.global.cmpxchg.weak.i32
+nmd-pr36/tools/air-nir/metal/fc_argindex.air	fc_argindex	kernel	pending-metadata		function constant 0 (bidx) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal/fc_gate.air	fc_gate	kernel	pending-metadata		function constant 0 (mode_fc) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal/fc_gate28.air	fc_gate28	kernel	pending-metadata		function constant 11 (k28_fourcc_real) needs --fc 11=value
+nmd-pr36/tools/air-nir/metal/fc_kernel.air	fc_kernel	kernel	pending-metadata		function constant 0 (use_scale) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal/fc_nogate.air	fc_nogate	kernel	pending-metadata		function constant 0 (kFloat) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal/fc_pair.air	fc_pair	kernel	pending-metadata		function constant 7 (k28_user) needs --fc 7=value
+nmd-pr36/tools/air-nir/metal/fc_refuse.air	fc_refuse	kernel	pending-metadata		function constant 0 (use_scale) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal/fc_texture.air	fc_texture	kernel	pending-metadata		function constant 0 (tex_base) needs --fc 0=value
+nmd-pr36/tools/air-nir/metal/fc_vec.air	fc_vec	kernel	pending-metadata		function constant 5 (grid_fc) needs --fc 5=value
+nmd-pr36/tools/air-nir/metal/fmath.air	fmath	kernel	compiled-unverified	144	
+nmd-pr36/tools/air-nir/metal/fmath_precise.air	fmath_precise	kernel	compiled-unverified	144	
+nmd-pr36/tools/air-nir/metal/grid2d.air	grid2d	kernel	compiled-unverified	168	
+nmd-pr36/tools/air-nir/metal/grid3d.air	grid3d	kernel	compiled-unverified	144	
+nmd-pr36/tools/air-nir/metal/ib_refuse.air	ib_refuse	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal/ib_slice.air	ib_cross	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal/ib_slice.air	ib_layer	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal/ib_slice.air	ib_own	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal/ib_slice.air	ib_region	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal/ib_slice.air	ib_rtsize	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal/ib_slice.air	ib_scale2	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal/ib_slice.air	ib_uint	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal/ib_slice.air	ib_whole_nt	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal/ib_slice.air	ib_whole_t	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal/ib_slice.air	ib_widen	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal/imath.air	imath	kernel	compiled-unverified	224	
+nmd-pr36/tools/air-nir/metal/k31_vft.air	k31_vft	kernel	pending-metadata		argument kind not translated yet: air.visible_function_table
+nmd-pr36/tools/air-nir/metal/k31_vft_fx.air	k31_va	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal/k31_vft_fx.air	k31_vb	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal/loop_phi.air	loop_phi	kernel	compiled-unverified	208	
+nmd-pr36/tools/air-nir/metal/lv_write.air	lv_array	kernel	pending-resource		write to a mip level other than 0
+nmd-pr36/tools/air-nir/metal/lv_write.air	lv_lanes	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal/lv_write.air	lv_loop	kernel	pending-resource		write to a mip level other than 0
+nmd-pr36/tools/air-nir/metal/lv_write.air	lv_one	kernel	pending-resource		write to a mip level other than 0
+nmd-pr36/tools/air-nir/metal/lv_write.air	lv_slice	kernel	pending-metadata		argument kind not translated yet: air.imageblock
+nmd-pr36/tools/air-nir/metal/mad_sat.air	mad_sat_k	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.mad_sat.s.i32; AIR intrinsic not supported yet: air.mad_sat.u.i32
+nmd-pr36/tools/air-nir/metal/mad_sat.air	mad_sat_v	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.mad_sat.s.v4i32
+nmd-pr36/tools/air-nir/metal/mat_const.air	mat_const	kernel	compiled-unverified	208	
+nmd-pr36/tools/air-nir/metal/math_lib.air	math_lib	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.mad24.s.i32
+nmd-pr36/tools/air-nir/metal/metal_edge.air	minmax_nan	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.fmedian3.f32
+nmd-pr36/tools/air-nir/metal/metal_edge.air	narrow_exact	kernel	compiled-unverified	80	
+nmd-pr36/tools/air-nir/metal/metal_edge.air	pow_edge	kernel	compiled-unverified	88	
+nmd-pr36/tools/air-nir/metal/metal_edge.air	round_edge	kernel	compiled-unverified	88	
+nmd-pr36/tools/air-nir/metal/narrow.air	narrow	kernel	compiled-unverified	160	
+nmd-pr36/tools/air-nir/metal/oob_kernel.air	oob_kernel	kernel	compiled-unverified	104	
+nmd-pr36/tools/air-nir/metal/pack.air	pack	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.ldexp.f32; AIR intrinsic not supported yet: air.ldexp.v4f32; AIR intrinsic not supported yet: air.pack.snorm2x16.v2f32; AIR intrinsic not supported yet: air.pack.snorm4x8.v4f32; AIR intrinsic not supported yet: air.pack.unorm2x16.v2f32; AIR intrinsic not supporte
+nmd-pr36/tools/air-nir/metal/pack565_bias.air	pack565	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.pack.unorm.rgb565.v3f16; AIR intrinsic not supported yet: air.pack.unorm.rgb565.v3f32
+nmd-pr36/tools/air-nir/metal/pack565_bias.air	sample_bias_k	kernel	compiled-unverified	104	
+nmd-pr36/tools/air-nir/metal/ptr_ops.air	ptr_ops	kernel	nvidia-compiler-error		exit 0; reload rc=0; compile rc=0
+nmd-pr36/tools/air-nir/metal/sgmat.air	sgmat_mac	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_init_diag.v64f32.f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_init_filled.v64f32.f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_load.v64f32.p1f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_mul
+nmd-pr36/tools/air-nir/metal/simd_builtins.air	simd_builtins	kernel	compiled-unverified	136	
+nmd-pr36/tools/air-nir/metal/simd_fill.air	simd_fill	kernel	pending-metadata		argument kind not translated yet: air.quadgroups_per_threadgroup
+nmd-pr36/tools/air-nir/metal/simd_funcs.air	simd_funcs	kernel	compiled-unverified	520	
+nmd-pr36/tools/air-nir/metal/stage_in_k.air	stage_in_k	kernel	pending-metadata		stage_in of a kernel or patch input
+nmd-pr36/tools/air-nir/metal/struct_buf.air	struct_buf	kernel	compiled-unverified	536	
+nmd-pr36/tools/air-nir/metal/switch.air	switch_case	kernel	compiled-unverified	248	
+nmd-pr36/tools/air-nir/metal/tex_aref.air	tex_aref	kernel	pending-resource		texture type array<texture2d<float, sample>, 4>
+nmd-pr36/tools/air-nir/metal/tex_argpixel.air	tex_argpixel	kernel	compiled-unverified	136	
+nmd-pr36/tools/air-nir/metal/tex_array3d.air	tex_array3d	kernel	compiled-unverified	152	
+nmd-pr36/tools/air-nir/metal/tex_arrays.air	tex_arrays	kernel	pending-resource		texture type array<texture2d<float, sample>, 4>
+nmd-pr36/tools/air-nir/metal/tex_bicubic.air	tex_bicubic	kernel	compiled-unverified	232	
+nmd-pr36/tools/air-nir/metal/tex_buffer.air	tex_buffer	kernel	compiled-unverified	72	
+nmd-pr36/tools/air-nir/metal/tex_choice.air	tex_choice	kernel	pending-resource		texture read not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/air-nir/metal/tex_choice.air	tex_choice_null	kernel	pending-resource		texture read not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/air-nir/metal/tex_choice.air	tex_null_tbuf	kernel	pending-resource		texture read not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/air-nir/metal/tex_cube.air	tex_cube	kernel	compiled-unverified	128	
+nmd-pr36/tools/air-nir/metal/tex_cube_rw.air	tex_cube_arrw	kernel	pending-resource		write to a mip level other than 0
+nmd-pr36/tools/air-nir/metal/tex_cube_rw.air	tex_cube_rd	kernel	nvidia-compiler-error		exit -4; reload rc=0; compile rc=?
+nmd-pr36/tools/air-nir/metal/tex_cube_rw.air	tex_cube_rwk	kernel	pending-resource		write to a mip level other than 0
+nmd-pr36/tools/air-nir/metal/tex_cube_write.air	tex_cube_write	kernel	pending-resource		write to a mip level other than 0
+nmd-pr36/tools/air-nir/metal/tex_depth.air	tex_depth	kernel	pending-intrinsic		texture operation air.read_depth_2d.f32
+nmd-pr36/tools/air-nir/metal/tex_depth_ms.air	tdm_fs	fragment	compiled-unverified	16	
+nmd-pr36/tools/air-nir/metal/tex_depth_ms.air	tdm_vs	vertex	compiled-unverified	40	
+nmd-pr36/tools/air-nir/metal/tex_depth_ms.air	tex_depth_asize	kernel	compiled-unverified	16	
+nmd-pr36/tools/air-nir/metal/tex_depth_ms.air	tex_depth_ms	kernel	pending-intrinsic		texture operation air.read_depth_2d_ms.f32; texture operation air.read_depth_2d_ms_array.f32
+nmd-pr36/tools/air-nir/metal/tex_fence.air	tex_fence	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.fence_texture_2d
+nmd-pr36/tools/air-nir/metal/tex_gather_depth.air	tex_gather_depth	kernel	pending-intrinsic		gather with an offset
+nmd-pr36/tools/air-nir/metal/tex_intsample.air	tex_intsample	kernel	compiled-unverified	208	
+nmd-pr36/tools/air-nir/metal/tex_ms.air	tex_ms	kernel	compiled-unverified	176	
+nmd-pr36/tools/air-nir/metal/tex_null.air	tex_null	kernel	pending-resource		texture query not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/air-nir/metal/tex_null.air	tex_null_tb	kernel	pending-resource		texture query not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/air-nir/metal/tex_offset.air	tex_offset	kernel	pending-intrinsic		gather with an offset; sample with a run-time offset
+nmd-pr36/tools/air-nir/metal/tex_pixborder.air	tex_pixborder	kernel	compiled-unverified	80	
+nmd-pr36/tools/air-nir/metal/tex_pixel.air	tex_pixel	kernel	compiled-unverified	136	
+nmd-pr36/tools/air-nir/metal/tex_pixel_array.air	tex_pixel_array	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.is_uniform.i32
+nmd-pr36/tools/air-nir/metal/tex_pixmodes.air	tex_pixmodes	kernel	pending-intrinsic		gather with an offset
+nmd-pr36/tools/air-nir/metal/tex_pixwrap.air	tex_pixwrap	kernel	pending-intrinsic		gather with an offset
+nmd-pr36/tools/air-nir/metal/tex_query.air	tex_query	kernel	compiled-unverified	64	
+nmd-pr36/tools/air-nir/metal/tex_read.air	tex_read	kernel	compiled-unverified	216	
+nmd-pr36/tools/air-nir/metal/tex_sample.air	tex_sample	kernel	compiled-unverified	200	
+nmd-pr36/tools/air-nir/metal/tex_tbarray.air	tex_tbarray	kernel	pending-resource		texture type array<texture_buffer<float, read>, 3>
+nmd-pr36/tools/air-nir/metal/tex_warrays.air	tex_warrays	kernel	pending-resource		texture type array<texture2d<float, write>, 3>
+nmd-pr36/tools/air-nir/metal/tex_write.air	tex_write	kernel	compiled-unverified	104	
+nmd-pr36/tools/air-nir/metal/tg_arg.air	tg_arg	kernel	compiled-unverified	112	
+nmd-pr36/tools/air-nir/metal/tg_atomics.air	tg_atomics	kernel	compiled-unverified	248	
+nmd-pr36/tools/air-nir/metal/tg_reduce.air	tg_reduce	kernel	compiled-unverified	168	
+nmd-pr36/tools/air-nir/metal/tg_transpose.air	tg_transpose	kernel	compiled-unverified	216	
+nmd-pr36/tools/air-nir/metal/thread_array.air	thread_array	kernel	compiled-unverified	208	
+nmd-pr36/tools/air-nir/metal/u2f_frac.air	u2f_frac	kernel	compiled-unverified	80	
+nmd-pr36/tools/air-nir/metal/unpack565.air	unpack565	kernel	pending-intrinsic		AIR intrinsic not supported yet: air.unpack.unorm.rgb565.v3f16; AIR intrinsic not supported yet: air.unpack.unorm.rgb565.v3f32
+nmd-pr36/tools/air-nir/metal/vec_ops.air	vec_ops	kernel	compiled-unverified	656	
+nmd-pr36/tools/air-nir/metal/vft_fx.air	vft_a	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal/vft_fx.air	vft_b	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal/vft_fx.air	vft_c	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal/vft_k.air	vft_h	kernel	pending-metadata		argument kind not translated yet: air.visible_function_table
+nmd-pr36/tools/air-nir/metal/vft_k.air	vft_k	kernel	pending-metadata		argument kind not translated yet: air.visible_function_table
+nmd-pr36/tools/air-nir/metal/vft_tex.air	vft_tex	kernel	pending-metadata		argument kind not translated yet: air.visible_function_table
+nmd-pr36/tools/air-nir/metal/vft_tex_fx.air	rbx_mix	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal/vft_tex_fx.air	rbx_read	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal/vft_tex_fx.air	rbx_tint	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/metal/vis_k.air	vis_k	kernel	compiled-unverified	152	
+nmd-pr36/tools/air-nir/metal/vis_k_fx.air	visk_fx	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/air-nir/rt/rt_card.air	rq_inst	kernel	pending-metadata		function constant 0 (rt_use_table) needs --fc 0=value
+nmd-pr36/tools/air-nir/rt/rt_card.air	rq_more	kernel	pending-metadata		function constant 0 (rt_use_table) needs --fc 0=value
+nmd-pr36/tools/air-nir/rt/rt_card.air	rq_prim	kernel	pending-metadata		function constant 0 (rt_use_table) needs --fc 0=value
+nmd-pr36/tools/air-nir/rt/rt_card.air	rt_gated	kernel	pending-metadata		function constant 0 (rt_use_table) needs --fc 0=value
+nmd-pr36/tools/air-nir/rt/rt_card.air	rt_prim	kernel	pending-metadata		function constant 0 (rt_use_table) needs --fc 0=value
+nmd-pr36/tools/air-nir/rt/rt_card.air	rt_ptr3	kernel	pending-metadata		function constant 0 (rt_use_table) needs --fc 0=value
+nmd-pr36/tools/air-nir/rt/rt_card.air	rt_trace	kernel	pending-metadata		function constant 0 (rt_use_table) needs --fc 0=value
+nmd-pr36/tools/air-nir/rt/rt_card.air	rt_unused	kernel	pending-metadata		function constant 0 (rt_use_table) needs --fc 0=value
+nmd-pr36/tools/air-nir/rt/tg_card.air	tg_fcsel	kernel	pending-metadata		function constant 1 (tg_fc_half) needs --fc 1=value
+nmd-pr36/tools/air-nir/rt/tg_card.air	tg_half	kernel	pending-metadata		function constant 1 (tg_fc_half) needs --fc 1=value
+nmd-pr36/tools/air-nir/rt/tg_card.air	tg_merge	kernel	pending-metadata		function constant 1 (tg_fc_half) needs --fc 1=value
+nmd-pr36/tools/air-nir/rt/tg_card.air	tg_mixed	kernel	pending-metadata		function constant 1 (tg_fc_half) needs --fc 1=value
+nmd-pr36/tools/debug-layer/dl_types.air	dl_types	kernel	compiled-unverified	112	
+nmd-pr36/tools/debug-layer/dl_vft.air	dl_a	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/debug-layer/dl_vft.air	dl_b	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/tools/debug-layer/dl_vft.air	dl_vft	kernel	pending-metadata		argument kind not translated yet: air.visible_function_table
+nmd-pr36/tools/fetch-direct/fd.air	fd_fill1	fragment	compiled-unverified	24	
+nmd-pr36/tools/fetch-direct/fd.air	fd_fill2	fragment	compiled-unverified	64	
+nmd-pr36/tools/fetch-direct/fd.air	fd_fill3	fragment	compiled-unverified	64	
+nmd-pr36/tools/fetch-direct/fd.air	fd_fill4	fragment	compiled-unverified	24	
+nmd-pr36/tools/fetch-direct/fd.air	fd_inplace	fragment	pending-metadata		argument kind not translated yet: air.render_target
+nmd-pr36/tools/fetch-direct/fd.air	fd_noatt	fragment	pending-metadata		argument kind not translated yet: air.render_target
+nmd-pr36/tools/fetch-direct/fd.air	fd_pathblit	fragment	pending-metadata		argument kind not translated yet: air.render_target
+nmd-pr36/tools/fetch-direct/fd.air	fd_read1f	fragment	pending-metadata		argument kind not translated yet: air.render_target
+nmd-pr36/tools/fetch-direct/fd.air	fd_read1h	fragment	pending-metadata		argument kind not translated yet: air.render_target
+nmd-pr36/tools/fetch-direct/fd.air	fd_read2	fragment	pending-metadata		argument kind not translated yet: air.render_target
+nmd-pr36/tools/fetch-direct/fd.air	fd_read4	fragment	pending-metadata		argument kind not translated yet: air.render_target
+nmd-pr36/tools/fetch-direct/fd.air	fd_read4f	fragment	pending-metadata		argument kind not translated yet: air.render_target
+nmd-pr36/tools/fetch-direct/fd.air	fd_vs	vertex	compiled-unverified	136	
+nmd-pr36/tools/fixtures/integer_texture_handle.air	fs	fragment	pending-resource		sample not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/fixtures/webgpu_msaa_resolve.air	mip_query	fragment	pending-resource		texture query not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/fixtures/webgpu_msaa_resolve.air	msaa_fill	fragment	compiled-unverified	24	
+nmd-pr36/tools/fixtures/webgpu_msaa_resolve.air	msaa_fullscreen	vertex	compiled-unverified	40	
+nmd-pr36/tools/fixtures/webgpu_msaa_resolve.air	msaa_query	fragment	pending-resource		texture query not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/fixtures/webgpu_msaa_resolve.air	msaa_resolve	fragment	pending-resource		texture read not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/oracle_storage_clear.air	clear_main	kernel	pending-resource		texture write not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)
+nmd-pr36/tools/oracles/macos26_gaps/gaps26.air	fs_red	fragment	compiled-unverified	16	
+nmd-pr36/tools/oracles/macos26_gaps/gaps26.air	fs_two	fragment	compiled-unverified	24	
+nmd-pr36/tools/oracles/macos26_gaps/gaps26.air	fs_v	vertex	compiled-unverified	40	
+nmd-pr36/tools/oracles/macos26_gaps/gaps26.air	k_fill	kernel	compiled-unverified	48	
+nmd-pr36/tools/oracles/macos26_gaps/gaps26.air	k_read	kernel	compiled-unverified	24	
+nmd-pr36/tools/oracles/visible-fn-constants/kern.air	k	kernel	pending-metadata		function constant 0 (use_custom) needs --fc 0=value
+nmd-pr36/tools/oracles/visible-fn-constants/vis.air	custom_fn	visible	pending-stage		visible functions are not translated yet
+nmd-pr36/translator/translator/tests/fixtures/shadow_pcf/shadow_pcf_gather_compare.air	fs_main_gather_compare	fragment	pending-intrinsic		texture operation air.gather_compare_depth_2d.f32

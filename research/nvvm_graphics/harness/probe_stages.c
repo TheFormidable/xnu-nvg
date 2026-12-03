@@ -64,6 +64,14 @@ static int apply(const char *arg) {
     case 'd': *(uint32_t *)(base + off) = (uint32_t)strtoul(val + 1, 0, 0); break;
     case 'b': *(uint8_t *)(base + off) = (uint8_t)strtoul(val + 1, 0, 0); break;
     case 'A': *(void **)(base + off) = &alloc_obj; break;
+    case 'L': { /* descriptor-layout table read by Lower at in+0x48: L<nsets>:<bindings per set>
+                   layout: u32 ?, u32 nsets, u32 count[32] @+8, ptr binding_info[32] @+0x88 (0x90 bytes per binding, zeroed) */
+                unsigned ns = 0, nb = 0; sscanf(val + 1, "%u:%u", &ns, &nb); uint8_t *t = calloc(1, 0x188);
+                *(uint32_t *)(t + 4) = ns;
+                for (unsigned i = 0; i < ns && i < 32; i++) { *(uint32_t *)(t + 8 + 4 * i) = nb; *(void **)(t + 0x88 + 8 * i) = calloc(nb ? nb : 1, 0x90); }
+                *(void **)(base + off) = t; break; }
+    case 'x': { size_t n = strlen(val + 1) / 2; uint8_t *b = calloc(1, n + 64); /* raw bytes, little-endian as written */
+                for (size_t i = 0; i < n; i++) sscanf(val + 1 + 2 * i, "%2hhx", &b[i]); *(void **)(base + off) = b; break; }
     default: *(uint64_t *)(base + off) = strtoull(val, 0, 0);
     }
     return 0;

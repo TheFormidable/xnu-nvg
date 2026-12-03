@@ -7,7 +7,7 @@ Layout observed from GLVSerializeGLVC output and GLVDeserializeGLVC code:
   binary tables (entry-point and binding records)
   LLVM bitcode (bitcodeLen bytes, at the very end)
 usage: glvc.py split <blob> <outprefix>      -> prefix.hdr, prefix.yaml, prefix.tables, prefix.bc
-       glvc.py join <outprefix> <blob>        (recomputes bitcodeLen from prefix.bc)
+       glvc.py join <outprefix> <blob> [bc]   (recomputes bitcodeLen; bc defaults to prefix.bc)
        glvc.py info <blob>
        glvc.py template <blob> <outprefix>  -> stage template without type records (direct-intrinsic form)
        glvc.py wrap <outprefix-template> <module.bc> <blob>   (template + our bitcode -> GLVC)
@@ -34,7 +34,7 @@ def main():
         print(p['info'])
     elif cmd == 'join':
         pre = sys.argv[2]
-        hdr = bytearray(open(pre + '.hdr', 'rb').read()); bc = open(pre + '.bc', 'rb').read()
+        hdr = bytearray(open(pre + '.hdr', 'rb').read()); bc = open(sys.argv[4] if len(sys.argv) > 4 else pre + '.bc', 'rb').read()
         struct.pack_into('<I', hdr, 12, len(bc))
         open(sys.argv[3], 'wb').write(bytes(hdr) + open(pre + '.yaml', 'rb').read() + open(pre + '.tables', 'rb').read() + bc)
     elif cmd == 'template':

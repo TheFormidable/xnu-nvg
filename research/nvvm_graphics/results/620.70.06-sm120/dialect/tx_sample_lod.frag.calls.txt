@@ -1,0 +1,3 @@
+define void @main_4() #0 {
+%4 = call <2 x float> @llvm.nvvm.read.attribute.v2f32(i32 0, i32 19, i32 0, i32 undef, i32 undef)
+%8 = call <4 x float> @llvm.nvvm.tex.fetch.v4f32(i32 99, i64 %5, i64 0, float %6, float %7, float undef, i32 undef, float 2.000000e+00)

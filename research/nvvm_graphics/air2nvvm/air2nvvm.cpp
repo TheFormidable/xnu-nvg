@@ -1,30 +1,40 @@
 // air2nvvm: Metal AIR -> NVVM SOLID graphics IR, as an LLVM-to-LLVM transformation.
-// Prototype v0 (research branch). No Mesa, no NIR, no SPIR-V, no NAK.
+// v1 (research branch). No Mesa, no NIR, no SPIR-V, no NAK.
 //
-// Input : an AIR module (LLVM bitcode or text) with !air.vertex or !air.fragment.
-// Output: an NVVM SOLID module in the direct-intrinsic form documented in ../CONTRACT.md §4b,
-//         ready to be wrapped in a GLVC (tools/glvc.py) and compiled by NVIDIA's own
-//         GLVDeserializeGLVC -> GLVCompileNVVMIRToUCode.
+// Input : AIR as Apple's Metal toolchain writes it: a .metallib, a wrapped .air bitcode file, raw
+//         bitcode or LLVM text. One entry function is translated (--entry, or the module's only one).
+// Output: an NVVM SOLID module (bitcode, or text with -o x.ll) in the direct form documented in
+//         ../CONTRACT.md: NVIDIA's own intrinsics for stage I/O, textures, surfaces and SIMD groups,
+//         native LLVM loads/stores/atomics for Metal buffers and threadgroup memory. The shader body
+//         keeps its LLVM instructions; only air.* calls, arguments and address spaces are rewritten.
+//         --reflect writes the resource layout as JSON; tools/air2glvc.py turns both into a GLVC that
+//         NVIDIA's GLVDeserializeGLVC + GLVCompileNVVMIRToUCode compile.
 //
-// Supported in v0: stage I/O (vertex_input, vertex_id, instance_id, position, vertex_output,
-// fragment_input [perspective|flat], render_target float4/float), AIR math intrinsics in the
-// table below. Everything else is rejected with a precise error: buffers, textures, samplers,
-// argument buffers and threadgroup memory need GLV resource records (next round).
+// Resource ABI (the NVMTL plugin's, PR #36 nvmtl_air_nir_abi.h): set S binding 640 holds the
+// buffer-address table (31 x u64, stride 8), [[buffer(n)]] is entry n; textures 32+n (sampled or
+// read), 480+n (write / read_write), samplers 160+n; constexpr samplers 176+k. A kernel reads 48
+// bytes of push constants (threads_per_grid, thread_base, threadgroup_base, threadgroups_per_grid).
+// S is 0 for kernels and vertex functions, 1 for fragment functions (--set overrides).
 //
-// Inter-stage linking: Metal matches vertex outputs and fragment inputs by user(name).
-// The caller (NVMTL) owns the link map; pass it as --link name=location,... so both stages
-// agree. Location N maps to attribute slot 19+N.
+// Errors are classified (--classify prints one JSON line instead of failing): stage, metadata,
+// resource, intrinsic, legalization. Unsupported constructs are refused, never guessed.
+#include "llvm/Bitcode/BitcodeReader.h"
 #include "llvm/Bitcode/BitcodeWriter.h"
+#include "llvm/IR/Constants.h"
 #include "llvm/IR/IRBuilder.h"
+#include "llvm/IR/InstIterator.h"
 #include "llvm/IR/Intrinsics.h"
 #include "llvm/IR/LLVMContext.h"
 #include "llvm/IR/Module.h"
 #include "llvm/IR/Verifier.h"
 #include "llvm/IRReader/IRReader.h"
+#include "llvm/Support/MemoryBuffer.h"
 #include "llvm/Support/SourceMgr.h"
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/Transforms/Utils/Cloning.h"
+#include <cmath>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -34,218 +44,1367 @@ static const char *kDataLayout =
     "e-p:64:64:64-p1:64:64:64-p3:32:32:32-p4:32:32:32-p5:32:32:32-i1:8:8-i8:8:8-i16:16:16-"
     "i32:32:32-i64:64:64-f32:32:32-f64:64:64-v16:16:16-v32:32:32-v64:64:64-v128:128:128-n32-a:8:8";
 static const char *kTriple = "nvsass-nvidia-spirv";
-static const unsigned kUserSlotBase = 19; // location N -> attribute slot 19+N (measured)
+static const unsigned kUserSlotBase = 19;  // location N -> attribute slot 19+N (measured)
+static const unsigned kTableBinding = 640, kTableEntries = 31, kPushWords = 12;
+static const unsigned kTexBase = 32, kImgBase = 480, kSmpBase = 160, kStaticSmpBase = 176;
 
-[[noreturn]] static void die(const Twine &m) { errs() << "air2nvvm: " << m << "\n"; exit(2); }
+struct Fail { std::string cat, msg; };
+[[noreturn]] static void fail(const std::string &cat, const Twine &m) { throw Fail{cat, m.str()}; }
 
 static std::string mdstr(const Metadata *m) {
   if (auto *s = dyn_cast_or_null<MDString>(m)) return s->getString().str();
   return "";
 }
+static bool isInt(const Metadata *m) {
+  auto *c = dyn_cast_or_null<ConstantAsMetadata>(m);
+  return c && isa<ConstantInt>(c->getValue());
+}
 static int64_t mdint(const Metadata *m) {
-  if (auto *c = dyn_cast_or_null<ConstantAsMetadata>(m))
-    if (auto *ci = dyn_cast<ConstantInt>(c->getValue())) return ci->getSExtValue();
-  die("expected integer metadata");
+  if (isInt(m)) return cast<ConstantInt>(cast<ConstantAsMetadata>(m)->getValue())->getSExtValue();
+  fail("metadata", "expected integer metadata");
 }
 static bool has(const MDNode *n, StringRef s) {
   for (auto &op : n->operands()) if (mdstr(op) == s) return true;
   return false;
 }
-static std::string userName(const MDNode *n) {
-  for (auto &op : n->operands()) { std::string s = mdstr(op); if (StringRef(s).starts_with("user(")) return s.substr(5, s.size() - 6); }
+// the integer after a named key (air.location_index i32 N)
+static int64_t after(const MDNode *n, StringRef key, int64_t dflt = -1) {
+  for (unsigned i = 0; i + 1 < n->getNumOperands(); ++i)
+    if (mdstr(n->getOperand(i)) == key && isInt(n->getOperand(i + 1))) return mdint(n->getOperand(i + 1));
+  return dflt;
+}
+static std::string afterStr(const MDNode *n, StringRef key) {
+  for (unsigned i = 0; i + 1 < n->getNumOperands(); ++i)
+    if (mdstr(n->getOperand(i)) == key) return mdstr(n->getOperand(i + 1));
   return "";
 }
+static std::string jsonEsc(const std::string &s) {
+  std::string o;
+  for (char c : s) { if (c == '"' || c == '\\') o += '\\'; if ((unsigned char)c >= 0x20) o += c; }
+  return o;
+}
+
+// ---- resources (the reflection; tools/air2glvc.py builds the GLVC records from it, in this order) ----
+struct Res {
+  std::string kind;   // table | push | texture | image | sampler | shared
+  std::string glob;   // the module global it binds
+  unsigned set = 0, binding = 0, slot = 0, bytes = 0;
+  std::string dim, comp;  // texture/image: 1d 2d 3d cube 1darray 2darray cubearray 2dms 2dmsarray buffer; f i u
+  bool depth = false;
+  uint64_t words[2] = {0, 0};  // constexpr sampler state
+  unsigned records() const {
+    return kind == "table" || kind == "push" ? 3 : kind == "shared" ? 2 : 1;
+  }
+};
+
+struct TexInfo { std::string dim, comp; bool depth = false, storage = false; unsigned slot = 0; Value *handleGlobal = nullptr; };
 
 struct Ctx {
-  Module &M; LLVMContext &C; IRBuilder<> B; std::map<std::string, unsigned> link;
+  Module &M; LLVMContext &C; IRBuilder<> B;
+  std::string stage;  // kernel | vertex | fragment
+  unsigned set = 0;
+  unsigned local[3] = {1, 1, 1};
+  std::map<unsigned, unsigned> tgLen;
+  std::map<unsigned, std::string> fcVal;
+  std::map<std::string, unsigned> link;
   std::vector<Metadata *> attrProps;
+  std::vector<Res> res;
+  Function *entry = nullptr;
+  GlobalVariable *table = nullptr, *push = nullptr;
+  std::map<unsigned, GlobalVariable *> texG, imgG, smpG;
+  std::map<int, TexInfo> resById;  // placeholder id -> texture / sampler
+  Function *placeholder[8] = {};
+  std::map<std::string, Value *> cache;
+  uint32_t bufferMask = 0;
+  bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false;
+  unsigned sharedBytes = 0;
+  std::vector<std::string> notes;
+
   Ctx(Module &m) : M(m), C(m.getContext()), B(m.getContext()) {}
-  unsigned slotFor(const std::string &name) {
-    auto it = link.find(name);
-    if (it == link.end()) die("no --link location for user(" + name + ")");
-    return kUserSlotBase + it->second;
+  Type *i32() { return B.getInt32Ty(); }
+  Type *f32() { return B.getFloatTy(); }
+
+  FunctionCallee decl(const std::string &n, Type *ret, ArrayRef<Type *> args, bool readnone = false) {
+    FunctionCallee f = M.getOrInsertFunction(n, FunctionType::get(ret, args, false));
+    if (auto *fn = dyn_cast<Function>(f.getCallee())) { fn->addFnAttr(Attribute::NoUnwind); if (readnone) fn->setDoesNotAccessMemory(); }
+    return f;
+  }
+  static std::string suffix(Type *t) {
+    if (auto *vt = dyn_cast<FixedVectorType>(t)) return "v" + std::to_string(vt->getNumElements()) + suffix(vt->getElementType());
+    if (t->isFloatTy()) return "f32";
+    if (t->isIntegerTy(32)) return "i32";
+    fail("legalization", "attribute type not 32-bit");
   }
   // llvm.nvvm.read.attribute.<ty>(i32 kind, i32 slot, i32 0, i32 undef, i32 undef)
   Value *readAttr(Type *ty, unsigned kind, unsigned slot) {
-    std::string n = "llvm.nvvm.read.attribute." + suffix(ty);
-    auto *i32 = B.getInt32Ty();
-    FunctionCallee f = M.getOrInsertFunction(n, FunctionType::get(ty, {i32, i32, i32, i32, i32}, false));
-    if (auto *fn = dyn_cast<Function>(f.getCallee())) { fn->addFnAttr(Attribute::NoUnwind); fn->setOnlyReadsMemory(); }
-    return B.CreateCall(f, {B.getInt32(kind), B.getInt32(slot), B.getInt32(0), UndefValue::get(i32), UndefValue::get(i32)});
+    auto f = decl("llvm.nvvm.read.attribute." + suffix(ty), ty, {i32(), i32(), i32(), i32(), i32()});
+    cast<Function>(f.getCallee())->setOnlyReadsMemory();
+    return B.CreateCall(f, {B.getInt32(kind), B.getInt32(slot), B.getInt32(0), UndefValue::get(i32()), UndefValue::get(i32())});
   }
   void writeAttr(Value *v, unsigned kind, unsigned slot) {
-    std::string n = "llvm.nvvm.write.attribute." + suffix(v->getType());
-    auto *i32 = B.getInt32Ty();
-    FunctionCallee f = M.getOrInsertFunction(n, FunctionType::get(B.getVoidTy(), {i32, i32, i32, i32, i32, v->getType()}, false));
-    if (auto *fn = dyn_cast<Function>(f.getCallee())) fn->addFnAttr(Attribute::NoUnwind);
-    B.CreateCall(f, {B.getInt32(kind), B.getInt32(slot), B.getInt32(0), UndefValue::get(i32), UndefValue::get(i32), v});
+    auto f = decl("llvm.nvvm.write.attribute." + suffix(v->getType()), B.getVoidTy(), {i32(), i32(), i32(), i32(), i32(), v->getType()});
+    B.CreateCall(f, {B.getInt32(kind), B.getInt32(slot), B.getInt32(0), UndefValue::get(i32()), UndefValue::get(i32()), v});
   }
-  void writeRT(unsigned rt, Value *v) {
-    auto *f32 = B.getFloatTy();
-    FunctionCallee f = M.getOrInsertFunction("llvm.nvvm.write.render.target.comp.f32",
-                                             FunctionType::get(B.getVoidTy(), {B.getInt32Ty(), B.getInt8Ty(), f32}, false));
-    if (auto *fn = dyn_cast<Function>(f.getCallee())) fn->addFnAttr(Attribute::NoUnwind);
-    Type *t = v->getType();
-    if (t->isFloatTy()) { B.CreateCall(f, {B.getInt32(rt), B.getInt8(0), v}); return; }
-    auto *vt = dyn_cast<FixedVectorType>(t);
-    if (!vt || !vt->getElementType()->isFloatTy()) die("render_target: only float/floatN in v0 (got non-float)");
-    for (unsigned c = 0; c < vt->getNumElements(); ++c) B.CreateCall(f, {B.getInt32(rt), B.getInt8(c), B.CreateExtractElement(v, c)});
+  Value *sreg(unsigned n) { return B.CreateCall(decl("llvm.nvvm.read.sreg.i32", i32(), {i32()}, true), {B.getInt32(n)}); }
+  // a <3 x i32> system value as NVIDIA's lowering reads it: three sregs, then its nv.glv.adjust_* pseudo-op
+  Value *sreg3(unsigned base, const char *adjust) {
+    std::string key = std::string("sreg3.") + std::to_string(base);
+    if (cache.count(key)) return cache[key];
+    IRBuilder<>::InsertPointGuard g(B); B.SetInsertPoint(&*entry->getEntryBlock().getFirstInsertionPt());
+    Value *v = UndefValue::get(FixedVectorType::get(i32(), 3));
+    for (unsigned i = 0; i < 3; ++i) v = B.CreateInsertElement(v, sreg(base + i), i);
+    if (adjust) v = B.CreateCall(decl(adjust, v->getType(), {v->getType()}), {v});
+    return cache[key] = v;
+  }
+  Value *pushWord(unsigned i) {
+    if (!push) {
+      auto *ty = StructType::create(C, {ArrayType::get(i32(), kPushWords)}, "nvmtl.Push");
+      push = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.push", nullptr,
+                                GlobalValue::NotThreadLocal, 4);
+      Res r; r.kind = "push"; r.glob = push->getName().str(); r.bytes = 4 * kPushWords; res.push_back(r);
+    }
+    Value *p = B.CreateInBoundsGEP(push->getValueType(), push, {B.getInt32(0), B.getInt32(0), B.getInt32(i)});
+    return B.CreateLoad(i32(), p);
+  }
+  Value *tableEntry(unsigned n, Type *ptrTy) {
+    if (n >= kTableEntries) fail("resource", "[[buffer(" + Twine(n) + ")]] beyond the 31-entry address table");
+    if (!table) {
+      auto *ty = StructType::create(C, {ArrayType::get(B.getInt64Ty(), kTableEntries)}, "nvmtl.Table");
+      table = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.table", nullptr,
+                                 GlobalValue::NotThreadLocal, 4);
+      Res r; r.kind = "table"; r.glob = table->getName().str(); r.set = set; r.binding = kTableBinding; res.push_back(r);
+    }
+    bufferMask |= 1u << n;
+    Value *p = B.CreateInBoundsGEP(table->getValueType(), table, {B.getInt32(0), B.getInt32(0), B.getInt32(n)});
+    Value *a = B.CreateLoad(B.getInt64Ty(), p);
+    return B.CreateIntToPtr(a, ptrTy);
+  }
+  GlobalVariable *handleGlobal(std::map<unsigned, GlobalVariable *> &m, const std::string &kind, unsigned slot, const TexInfo *ti) {
+    auto it = m.find(slot);
+    if (it != m.end()) return it->second;
+    unsigned base = kind == "texture" ? kTexBase : kind == "image" ? kImgBase : kSmpBase;
+    auto *g = new GlobalVariable(M, i32(), true, GlobalValue::InternalLinkage, UndefValue::get(i32()),
+                                 "nvmtl." + kind + "." + std::to_string(slot), nullptr, GlobalValue::NotThreadLocal, 4);
+    Res r; r.kind = kind; r.glob = g->getName().str(); r.set = set; r.slot = slot;
+    r.binding = (kind == "sampler" && slot >= 16) ? kStaticSmpBase + (slot - 16) : base + slot;
+    if (ti) { r.dim = ti->dim; r.comp = ti->comp; r.depth = ti->depth; }
+    res.push_back(r);
+    return m[slot] = g;
+  }
+  Value *placeholderFor(int id, Type *ty) {
+    unsigned as = cast<PointerType>(ty)->getAddressSpace();
+    if (!placeholder[as])
+      placeholder[as] = cast<Function>(decl("air2nvvm.res.p" + std::to_string(as), ty, {i32()}, true).getCallee());
+    return B.CreateCall(placeholder[as], {B.getInt32(id)});
   }
   void prop(std::vector<int> kv) {
     std::vector<Metadata *> ops;
     for (int x : kv) ops.push_back(ConstantAsMetadata::get(B.getInt32(x)));
     attrProps.push_back(MDNode::get(C, ops));
   }
-  static std::string suffix(Type *t) {
-    if (auto *vt = dyn_cast<FixedVectorType>(t)) return "v" + std::to_string(vt->getNumElements()) + suffix(vt->getElementType());
-    if (t->isFloatTy()) return "f32";
-    if (t->isIntegerTy(32)) return "i32";
-    die("attribute type not supported in v0");
+  unsigned slotFor(const std::string &name) {
+    auto it = link.find(name);
+    if (it == link.end()) fail("metadata", "no --link location for varying " + name);
+    return kUserSlotBase + it->second;
   }
 };
 
-// AIR intrinsic -> LLVM intrinsic. Everything not listed is rejected (never guessed).
-static Value *lowerAirCall(Ctx &X, CallInst *ci) {
-  Function *f = ci->getCalledFunction();
-  if (!f) die("indirect call in AIR body");
-  StringRef n = f->getName();
-  if (!n.starts_with("air.")) return nullptr;
-  StringRef base = n.drop_front(4).split('.').first; // e.g. fast_sqrt from air.fast_sqrt.f32
-  bool fast = base.consume_front("fast_");
-  Type *t = ci->getType();
-  IRBuilder<> &B = X.B; B.SetInsertPoint(ci);
-  auto un = [&](Intrinsic::ID id) { return B.CreateUnaryIntrinsic(id, ci->getArgOperand(0)); };
-  auto bin = [&](Intrinsic::ID id) { return B.CreateBinaryIntrinsic(id, ci->getArgOperand(0), ci->getArgOperand(1)); };
-  Value *r = nullptr;
-  if (base == "sqrt") r = un(Intrinsic::sqrt);
-  else if (base == "rsqrt") r = B.CreateFDiv(ConstantFP::get(t, 1.0), un(Intrinsic::sqrt));
-  else if (base == "fabs") r = un(Intrinsic::fabs);
-  else if (base == "floor") r = un(Intrinsic::floor);
-  else if (base == "ceil") r = un(Intrinsic::ceil);
-  else if (base == "trunc") r = un(Intrinsic::trunc);
-  else if (base == "rint") r = un(Intrinsic::rint);
-  else if (base == "sin") r = un(Intrinsic::sin);
-  else if (base == "cos") r = un(Intrinsic::cos);
-  else if (base == "exp2") r = un(Intrinsic::exp2);
-  else if (base == "log2") r = un(Intrinsic::log2);
-  else if (base == "fmin") r = bin(Intrinsic::minnum);
-  else if (base == "fmax") r = bin(Intrinsic::maxnum);
-  else if (base == "fma") r = B.CreateIntrinsic(Intrinsic::fma, {t}, {ci->getArgOperand(0), ci->getArgOperand(1), ci->getArgOperand(2)});
-  else if (base == "saturate") {
-    Value *z = ConstantFP::get(t, 0.0), *o = ConstantFP::get(t, 1.0);
-    r = B.CreateBinaryIntrinsic(Intrinsic::minnum, B.CreateBinaryIntrinsic(Intrinsic::maxnum, ci->getArgOperand(0), z), o);
-  } else if (base == "fract") {
-    Value *x = ci->getArgOperand(0); r = B.CreateFSub(x, B.CreateUnaryIntrinsic(Intrinsic::floor, x));
-  } else if (base == "dot") {
-    Value *a = ci->getArgOperand(0), *b = ci->getArgOperand(1), *m = B.CreateFMul(a, b);
-    unsigned k = cast<FixedVectorType>(a->getType())->getNumElements();
-    r = B.CreateExtractElement(m, uint64_t(0));
-    for (unsigned i = 1; i < k; ++i) r = B.CreateFAdd(r, B.CreateExtractElement(m, i));
-  } else
-    die("AIR intrinsic not supported in v0: " + n);
-  if (fast) if (auto *I = dyn_cast<Instruction>(r)) if (isa<FPMathOperator>(I)) I->setFast(true);
+// ---- texture type from air.arg_type_name ("texture2d<float, sample>", "depth2d_array<float>", ...) ----
+static TexInfo parseTexType(const std::string &tn) {
+  TexInfo t;
+  std::string base = tn.substr(0, tn.find('<'));
+  std::string args = tn.find('<') == std::string::npos ? "" : tn.substr(tn.find('<') + 1);
+  if (StringRef(base).starts_with("depth")) { t.depth = true; base = "texture" + base.substr(5); }
+  static const std::map<std::string, std::string> dims = {
+      {"texture1d", "1d"}, {"texture1d_array", "1darray"}, {"texture2d", "2d"}, {"texture2d_array", "2darray"},
+      {"texture3d", "3d"}, {"texturecube", "cube"}, {"texturecube_array", "cubearray"}, {"texture2d_ms", "2dms"},
+      {"texture2d_ms_array", "2dmsarray"}, {"texture_buffer", "buffer"}};
+  auto it = dims.find(base);
+  if (it == dims.end()) fail("resource", "texture type " + tn);
+  t.dim = it->second;
+  StringRef a(args);
+  t.comp = a.starts_with("uint") || a.starts_with("ushort") ? "u" : a.starts_with("int") || a.starts_with("short") ? "i" : "f";
+  t.storage = a.contains("write");  // write or read_write
+  return t;
+}
+static unsigned dimCode(const std::string &d) {  // NVIDIA's texture/surface dimension field (measured)
+  static const std::map<std::string, unsigned> m = {{"1d", 0}, {"1darray", 1}, {"buffer", 2}, {"2d", 3}, {"2dms", 3},
+                                                     {"2darray", 4}, {"2dmsarray", 4}, {"3d", 5}, {"cube", 7}, {"cubearray", 8}};
+  return m.at(d);
+}
+static unsigned spatial(const std::string &d) {
+  return d == "1d" || d == "1darray" || d == "buffer" ? 1 : d == "3d" || d == "cube" || d == "cubearray" ? 3 : 2;
+}
+static bool isArray(const std::string &d) { return StringRef(d).ends_with("array"); }
+
+// ---- the module: metallib / wrapped bitcode / bitcode / text ----
+static std::unique_ptr<Module> loadModule(const std::string &path, const std::string &entry, LLVMContext &C) {
+  auto buf = MemoryBuffer::getFile(path);
+  if (!buf) fail("stage", "cannot read " + path);
+  StringRef data = (*buf)->getBuffer();
+  auto defines = [&](Module &m) { return entry.empty() || (m.getFunction(entry) && !m.getFunction(entry)->isDeclaration()); };
+  if (data.starts_with("MTLB")) {
+    // a metallib: every function's module is a wrapped bitcode file (0x0B17C0DE, version, offset, size, cputype)
+    for (size_t at = 0; (at = data.find(StringRef("\xde\xc0\x17\x0b", 4), at)) != StringRef::npos; at += 4) {
+      if (at + 20 > data.size()) break;
+      uint32_t off = support::endian::read32le(data.data() + at + 8), size = support::endian::read32le(data.data() + at + 12);
+      if (at + off + size > data.size()) continue;
+      auto mb = MemoryBuffer::getMemBuffer(data.substr(at, off + size), path, false);
+      auto m = parseBitcodeFile(mb->getMemBufferRef(), C);
+      if (!m) { consumeError(m.takeError()); continue; }
+      if (defines(**m)) return std::move(*m);
+    }
+    fail("stage", "no module in the metallib defines " + (entry.empty() ? std::string("an entry") : entry));
+  }
+  SMDiagnostic err;
+  std::unique_ptr<Module> M = parseIR((*buf)->getMemBufferRef(), err, C);
+  if (!M) { std::string s; raw_string_ostream os(s); err.print("air2nvvm", os); fail("stage", os.str()); }
+  return M;
+}
+
+// ---- math helpers (expansions written here; NVIDIA's own lowering expands GLSL ext-insts the same way) ----
+static Value *mapScalar(IRBuilder<> &B, Value *v, const std::function<Value *(Value *)> &f) {
+  auto *vt = dyn_cast<FixedVectorType>(v->getType());
+  if (!vt) return f(v);
+  Value *r = UndefValue::get(vt);
+  for (unsigned i = 0; i < vt->getNumElements(); ++i) r = B.CreateInsertElement(r, f(B.CreateExtractElement(v, i)), i);
   return r;
+}
+static Value *mapScalar2(IRBuilder<> &B, Value *a, Value *b, const std::function<Value *(Value *, Value *)> &f) {
+  auto *vt = dyn_cast<FixedVectorType>(a->getType());
+  if (!vt) return f(a, b);
+  Value *r = UndefValue::get(vt);
+  for (unsigned i = 0; i < vt->getNumElements(); ++i)
+    r = B.CreateInsertElement(r, f(B.CreateExtractElement(a, i), B.CreateExtractElement(b, i)), i);
+  return r;
+}
+static Value *cf(IRBuilder<> &B, Type *t, double v) { return ConstantFP::get(t, v); }
+// atan on [-inf, inf]: reduce to [0,1] by 1/x, minimax odd polynomial (|err| < 1e-5)
+static Value *atanS(IRBuilder<> &B, Value *x) {
+  Type *t = x->getType();
+  Value *ax = B.CreateUnaryIntrinsic(Intrinsic::fabs, x);
+  Value *inv = B.CreateFCmpOGT(ax, cf(B, t, 1.0));
+  Value *z = B.CreateSelect(inv, B.CreateFDiv(cf(B, t, 1.0), ax), ax);
+  Value *z2 = B.CreateFMul(z, z);
+  static const double c[] = {-0.0117212, 0.05265332, -0.11643287, 0.19354346, -0.33262347, 0.99997726};
+  Value *p = cf(B, t, c[0]);
+  for (int i = 1; i < 6; ++i) p = B.CreateFAdd(B.CreateFMul(p, z2), cf(B, t, c[i]));
+  Value *r = B.CreateFMul(p, z);
+  r = B.CreateSelect(inv, B.CreateFSub(cf(B, t, M_PI_2), r), r);
+  return B.CreateBinaryIntrinsic(Intrinsic::copysign, r, x);
+}
+static Value *atan2S(IRBuilder<> &B, Value *y, Value *x) {
+  Type *t = y->getType();
+  Value *r = atanS(B, B.CreateFDiv(y, x));
+  Value *neg = B.CreateFCmpOLT(x, cf(B, t, 0.0));
+  Value *adj = B.CreateBinaryIntrinsic(Intrinsic::copysign, cf(B, t, M_PI), y);
+  r = B.CreateSelect(neg, B.CreateFAdd(r, adj), r);
+  Value *x0 = B.CreateFCmpOEQ(x, cf(B, t, 0.0));
+  return B.CreateSelect(x0, B.CreateBinaryIntrinsic(Intrinsic::copysign, cf(B, t, M_PI_2), y), r);
+}
+static Value *asinS(IRBuilder<> &B, Value *x) {  // atan2(x, sqrt(1 - x*x))
+  Type *t = x->getType();
+  return atan2S(B, x, B.CreateUnaryIntrinsic(Intrinsic::sqrt, B.CreateFSub(cf(B, t, 1.0), B.CreateFMul(x, x))));
+}
+static Value *acosS(IRBuilder<> &B, Value *x) {
+  Type *t = x->getType();
+  return atan2S(B, B.CreateUnaryIntrinsic(Intrinsic::sqrt, B.CreateFSub(cf(B, t, 1.0), B.CreateFMul(x, x))), x);
+}
+static Value *expE(IRBuilder<> &B, Value *x) { return B.CreateUnaryIntrinsic(Intrinsic::exp2, B.CreateFMul(x, cf(B, x->getType(), M_LOG2E))); }
+
+// ---- AIR call lowering ----
+struct Lower {
+  Ctx &X; IRBuilder<> &B;
+  explicit Lower(Ctx &x) : X(x), B(x.B) {}
+
+  TexInfo &texOf(Value *v, const char *what) {
+    v = v->stripPointerCasts();
+    if (auto *ci = dyn_cast<CallInst>(v))
+      if (ci->getCalledFunction() && ci->getCalledFunction()->getName().starts_with("air2nvvm.res."))
+        return X.resById.at((int)cast<ConstantInt>(ci->getArgOperand(0))->getZExtValue());
+    fail("resource", Twine(what) + " not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument "
+                     "buffers and dynamic selection of textures need the heap path)");
+  }
+  Value *handle(TexInfo &t) {
+    auto *g = cast<GlobalVariable>(t.handleGlobal);
+    return B.CreateLoad(X.i32(), g);
+  }
+  Value *texHandle(TexInfo &t, TexInfo *s) {
+    Value *h = handle(t);
+    if (s) h = B.CreateOr(h, handle(*s));  // a separate texture and sampler: their handles OR'ed (measured)
+    return B.CreateZExt(h, B.getInt64Ty());
+  }
+  // element type the NVVM intrinsic returns for this texture: v4f32 / v4i32
+  Type *texelTy(TexInfo &t) { return FixedVectorType::get(t.comp == "f" ? X.f32() : X.i32(), 4); }
+  // AIR returns { <4 x T>, i8 } (sparse residency status) or <4 x T> / T: adapt the 32-bit result
+  Value *texResult(CallInst *ci, Value *v4) {
+    Type *rt = ci->getType();
+    auto adapt = [&](Type *want) -> Value * {
+      Value *v = v4;
+      if (want->isFloatingPointTy() || want->isIntegerTy()) v = B.CreateExtractElement(v4, uint64_t(0));
+      Type *we = want->getScalarType(), *ve = v->getType()->getScalarType();
+      if (we == ve) return v;
+      if (we->isHalfTy()) return B.CreateFPTrunc(v, want);
+      if (we->isIntegerTy() && ve->isIntegerTy()) return B.CreateTrunc(v, want);
+      fail("legalization", "texel type");
+    };
+    if (auto *st = dyn_cast<StructType>(rt)) {
+      Value *r = UndefValue::get(st);
+      r = B.CreateInsertValue(r, adapt(st->getElementType(0)), 0);
+      return B.CreateInsertValue(r, ConstantInt::get(st->getElementType(1), 1), 1);  // resident
+    }
+    return adapt(rt);
+  }
+  Value *toF32(Value *v) { return v->getType()->getScalarType()->isFloatTy() ? v : B.CreateFPExt(v, FixedVectorType::get(X.f32(), cast<FixedVectorType>(v->getType())->getNumElements())); }
+  Value *toI32(Value *v) {
+    if (v->getType()->getScalarType()->isIntegerTy(32)) return v;
+    Type *t = v->getType()->isVectorTy() ? (Type *)FixedVectorType::get(X.i32(), cast<FixedVectorType>(v->getType())->getNumElements()) : X.i32();
+    return B.CreateZExtOrTrunc(v, t);
+  }
+  Value *comp(Value *v, unsigned i) { return v->getType()->isVectorTy() ? B.CreateExtractElement(v, i) : (i ? nullptr : v); }
+  Value *fcomp(Value *v, unsigned i) {
+    Value *c = comp(v, i);
+    if (!c) return UndefValue::get(X.f32());
+    return c->getType()->isFloatTy() ? c : B.CreateFPExt(c, X.f32());
+  }
+  Value *icomp(Value *v, unsigned i) { Value *c = comp(v, i); return c ? B.CreateZExtOrTrunc(c, X.i32()) : UndefValue::get(X.i32()); }
+
+  Value *texture(CallInst *ci, StringRef name) {
+    auto arg = [&](unsigned i) { return ci->getArgOperand(i); };
+    unsigned n = ci->arg_size();
+    Type *I32 = X.i32(), *F32 = X.f32(), *I64 = B.getInt64Ty();
+    if (name.starts_with("air.get_width_") || name.starts_with("air.get_height_") || name.starts_with("air.get_depth_") ||
+        name.starts_with("air.get_array_size_") || name.starts_with("air.get_num_mip_levels_") || name.starts_with("air.get_num_samples_")) {
+      TexInfo &t = texOf(arg(0), "texture query");
+      Value *h = B.CreateZExt(handle(t), I64);
+      if (name.starts_with("air.get_num_mip_levels_"))
+        return B.CreateCall(X.decl("llvm.nvvm.tex.query", I32, {I32, I64, I32}), {B.getInt32(48 | dimCode(t.dim)), h, B.getInt32(0)});
+      if (name.starts_with("air.get_num_samples_"))
+        return B.CreateCall(X.decl("llvm.nvvm.tex.query", I32, {I32, I64, I32}), {B.getInt32(64 | dimCode(t.dim)), h, B.getInt32(0)});
+      Value *lod = n > 1 ? toI32(arg(1)) : B.getInt32(0);
+      Value *q = B.CreateCall(X.decl("llvm.nvvm.tex.query.composite", FixedVectorType::get(I32, 4), {I32, I64, I32}), {B.getInt32(0), h, lod});
+      unsigned c = name.starts_with("air.get_width_") ? 0 : name.starts_with("air.get_height_") ? 1 :
+                   name.starts_with("air.get_depth_") ? 2 : spatial(t.dim) == 1 ? 1 : 2;  // array size after the spatial size
+      return B.CreateZExtOrTrunc(B.CreateExtractElement(q, c), ci->getType());
+    }
+    if (name.starts_with("air.write_texture_")) {
+      TexInfo &t = texOf(arg(0), "texture write");
+      if (!t.storage) fail("resource", "write to a texture not declared access::write/read_write");
+      // (texture, coord, [layer,] texel, [lod,] access)
+      unsigned at = 1; Value *coord = arg(at++), *layer = isArray(t.dim) ? arg(at++) : nullptr, *texel = arg(at++);
+      Value *lod = at + 1 < n ? arg(at) : nullptr;
+      if (lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero()) && !StringRef(t.dim).starts_with("2dms"))
+        fail("resource", "write to a mip level other than 0");
+      Value *x0 = icomp(coord, 0), *x1 = spatial(t.dim) > 1 ? icomp(coord, 1) : UndefValue::get(I32);
+      Value *x2 = spatial(t.dim) > 2 ? icomp(coord, 2) : UndefValue::get(I32);
+      Value *l = layer ? B.CreateZExtOrTrunc(layer, I32) : UndefValue::get(I32);
+      bool f = t.comp == "f";
+      Value *v = f ? toF32(texel) : toI32(texel);
+      Type *vt = v->getType();
+      B.CreateCall(X.decl(std::string("llvm.nvvm.surface.store.") + (f ? "v4f32" : "v4i32"), B.getVoidTy(), {I64, I64, I32, I32, I32, I32, vt}),
+                   {B.getInt64(0xd40 | dimCode(t.dim)), B.CreateZExt(handle(t), I64), x0, x1, x2, l, v});
+      return nullptr;
+    }
+    if (name.starts_with("air.read_texture_")) {
+      TexInfo &t = texOf(arg(0), "texture read");
+      // (texture, [read sampler,] coord, [layer,] [offset,] lod, access)
+      unsigned at = arg(1)->getType()->isPointerTy() ? 2 : 1;
+      Value *coord = arg(at++), *layer = isArray(t.dim) ? arg(at++) : nullptr;
+      Value *lod = nullptr;
+      if (t.dim != "buffer") lod = (at + 2 < n) ? arg(at + 1) : (at + 1 < n ? arg(at) : nullptr);
+      Value *x0 = icomp(coord, 0), *x1 = spatial(t.dim) > 1 ? icomp(coord, 1) : UndefValue::get(I32);
+      Value *x2 = spatial(t.dim) > 2 ? icomp(coord, 2) : UndefValue::get(I32);
+      Value *l = layer ? B.CreateZExtOrTrunc(layer, I32) : UndefValue::get(I32);
+      Value *lv = lod ? B.CreateZExtOrTrunc(lod, I32) : B.getInt32(0);
+      Type *rt = texelTy(t);
+      std::string sfx = t.comp == "f" ? "v4f32" : "v4i32";
+      Value *r;
+      if (t.storage) {
+        if (lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero())) fail("resource", "read of a storage texture at a level other than 0");
+        r = B.CreateCall(X.decl("llvm.nvvm.surface.load." + sfx, rt, {I64, I64, I32, I32, I32, I32}),
+                         {B.getInt64(0x540 | dimCode(t.dim)), B.CreateZExt(handle(t), I64), x0, x1, x2, l});
+      } else {
+        bool ms = StringRef(t.dim).starts_with("2dms");
+        unsigned mode = ms ? 256 | dimCode(t.dim) : t.dim == "buffer" ? dimCode(t.dim) : 32 | dimCode(t.dim);
+        r = B.CreateCall(X.decl("llvm.nvvm.tex.load." + sfx, rt, {I32, I64, I64, I32, I32, I32, I32, I32, I32}),
+                         {B.getInt32(mode), B.CreateZExt(handle(t), I64), B.getInt64(0), x0, x1, x2, l,
+                          ms ? B.getInt32(0) : lv, ms ? lv : (Value *)UndefValue::get(I32)});
+      }
+      return texResult(ci, r);
+    }
+    bool compare = name.starts_with("air.sample_compare_"), gather = name.starts_with("air.gather_");
+    if (name.starts_with("air.sample_texture_") || name.starts_with("air.sample_depth_") || compare ||
+        name.starts_with("air.gather_texture_") || name.starts_with("air.gather_depth_")) {
+      TexInfo &t = texOf(arg(0), "sample"); TexInfo &s = texOf(arg(1), "sampler");
+      unsigned at = 2;
+      if ((compare || name.starts_with("air.sample_depth_") || name.starts_with("air.gather_depth_")) &&
+          arg(at)->getType()->isIntegerTy(32)) at++;  // the depth functions' leading i32
+      Value *coord = arg(at++);
+      Value *layer = isArray(t.dim) ? arg(at++) : nullptr;
+      Value *ref = compare ? arg(at++) : nullptr;
+      bool grad = name.contains("_grad");
+      Value *ddx = nullptr, *ddy = nullptr;
+      if (grad) { ddx = arg(at); ddy = arg(at + 1); at += 3; }
+      Value *offset = nullptr, *lod = nullptr; bool isLod = false;
+      int gatherComp = -1;
+      for (unsigned i = at; i < n; ++i) {
+        Value *v = arg(i);
+        if (!offset && v->getType()->isVectorTy() && v->getType()->getScalarType()->isIntegerTy(32) && t.dim != "cube") { offset = v; continue; }
+        if (!grad && !lod && v->getType()->isFloatingPointTy() && i > at && arg(i - 1)->getType()->isIntegerTy(1)) {
+          auto *flag = dyn_cast<ConstantInt>(arg(i - 1));
+          if (!flag) fail("intrinsic", "sample with a run-time level/bias choice");
+          isLod = flag->isOne(); lod = v; ++i;  // skip the min-LOD clamp that follows
+          continue;
+        }
+        if (gather && v->getType()->isIntegerTy(32) && i + 1 == n - 0) gatherComp = 0;
+      }
+      if (gather) {
+        // gather(texture, sampler, coord, [layer,] offset, component, access)
+        auto *c = dyn_cast<ConstantInt>(arg(n - 2));
+        gatherComp = c ? (int)c->getZExtValue() : 0;
+      }
+      if (offset && isa<Constant>(offset) && cast<Constant>(offset)->isZeroValue()) offset = nullptr;
+      if (offset && !isa<Constant>(offset)) fail("intrinsic", "sample with a run-time offset");
+      unsigned mode = 64 | dimCode(t.dim);
+      if (lod && !isLod && X.stage != "fragment") { isLod = true; lod = cf(B, X.f32(), 0.0); }  // no derivatives outside fragments
+      if (lod && isLod) mode |= 32;
+      else if (lod && !(isa<ConstantFP>(lod) && cast<ConstantFP>(lod)->isZero())) mode |= 16;
+      else lod = nullptr;
+      Value *h = texHandle(t, &s);
+      Value *u = fcomp(coord, 0), *v = spatial(t.dim) > 1 ? fcomp(coord, 1) : UndefValue::get(F32);
+      Value *w = spatial(t.dim) > 2 ? fcomp(coord, 2) : UndefValue::get(F32);
+      Value *li = UndefValue::get(I32);
+      if (layer) li = layer->getType()->isIntegerTy() ? B.CreateZExtOrTrunc(layer, I32)
+                     : (Value *)B.CreateCall(X.decl("llvm.nvvm.cvt.i32.f32", I32, {I32, F32}, true), {B.getInt32(68), B.CreateFPExt(layer, F32)});
+      Value *lf = lod ? (lod->getType()->isFloatTy() ? lod : B.CreateFPExt(lod, F32)) : UndefValue::get(F32);
+      Type *rt = texelTy(t); std::string sfx = t.comp == "f" ? "v4f32" : "v4i32";
+      Value *r;
+      if (gather) {
+        std::vector<Value *> a = {B.getInt32(64 | dimCode(t.dim)), h, B.getInt64(0), u, v, w, li, B.getInt32(gatherComp)};
+        std::vector<Type *> ty = {I32, I64, I64, F32, F32, F32, I32, I32};
+        std::string fn = "llvm.nvvm.tex.gather." + sfx;
+        if (ref) { a.push_back(B.CreateFPExt(ref, F32)); ty.push_back(F32); fn = "llvm.nvvm.tex.gather.compare." + sfx; a[7] = B.getInt32(0); }
+        if (offset) fail("intrinsic", "gather with an offset");
+        r = B.CreateCall(X.decl(fn, rt, ty), a);
+      } else if (grad) {
+        std::vector<Value *> a = {B.getInt32(64 | dimCode(t.dim)), h, B.getInt64(0), u, v, w, li};
+        std::vector<Type *> ty = {I32, I64, I64, F32, F32, F32, I32};
+        for (Value *d : {ddx, ddy}) for (unsigned c = 0; c < 3; ++c) { a.push_back(c < spatial(t.dim) ? fcomp(d, c) : UndefValue::get(F32)); ty.push_back(F32); }
+        if (offset || ref) fail("intrinsic", "gradient sample with an offset or a reference");
+        r = B.CreateCall(X.decl("llvm.nvvm.tex.fetch.grad." + sfx, rt, ty), a);
+      } else {
+        std::vector<Value *> a = {B.getInt32(mode), h, B.getInt64(0), u, v, w, li, lf};
+        std::vector<Type *> ty = {I32, I64, I64, F32, F32, F32, I32, F32};
+        std::string fn = "llvm.nvvm.tex.fetch." + sfx;
+        if (offset) {
+          if (ref) fail("intrinsic", "compare sample with an offset");
+          for (unsigned c = 0; c < 3; ++c) { a.push_back(c < spatial(t.dim) ? icomp(offset, c) : UndefValue::get(I32)); ty.push_back(I32); }
+          fn = "llvm.nvvm.tex.fetch.offset." + sfx;
+        }
+        if (ref) { a.push_back(B.CreateFPExt(ref, F32)); ty.push_back(F32); fn = "llvm.nvvm.tex.fetch.compare." + sfx; }
+        r = B.CreateCall(X.decl(fn, rt, ty), a);
+      }
+      return texResult(ci, r);
+    }
+    fail("intrinsic", "texture operation " + name);
+  }
+
+  Value *shfl(const char *kind, Value *v, Value *lane, unsigned c) {
+    // llvm.nvvm.shfl.<kind>.i32p(i32 v, i32 lane, i32 c) -> {i32, i1}; 32-bit values only, wider ones by halves
+    Type *t = v->getType(); unsigned bits = t->getPrimitiveSizeInBits();
+    if (auto *vt = dyn_cast<FixedVectorType>(t)) {
+      Value *r = UndefValue::get(vt);
+      for (unsigned i = 0; i < vt->getNumElements(); ++i) r = B.CreateInsertElement(r, shfl(kind, B.CreateExtractElement(v, i), lane, c), i);
+      return r;
+    }
+    auto f = X.decl(std::string("llvm.nvvm.shfl.") + kind + ".i32p", StructType::get(X.C, {X.i32(), B.getInt1Ty()}), {X.i32(), X.i32(), X.i32()});
+    auto one = [&](Value *w) { return B.CreateExtractValue(B.CreateCall(f, {w, lane, B.getInt32(c)}), 0); };
+    if (bits == 64) {
+      Value *w = B.CreateBitCast(v, FixedVectorType::get(X.i32(), 2));
+      Value *lo = one(B.CreateExtractElement(w, uint64_t(0))), *hi = one(B.CreateExtractElement(w, 1));
+      Value *r = B.CreateInsertElement(B.CreateInsertElement(UndefValue::get(w->getType()), lo, uint64_t(0)), hi, 1);
+      return B.CreateBitCast(r, t);
+    }
+    if (bits > 32) fail("intrinsic", "SIMD shuffle of a value wider than 64 bits");
+    Value *w = t->isIntegerTy(32) ? v : t->isFloatTy() ? B.CreateBitCast(v, X.i32()) : t->isHalfTy() ? B.CreateZExt(B.CreateBitCast(v, B.getInt16Ty()), X.i32()) : B.CreateZExtOrTrunc(v, X.i32());
+    Value *r = one(w);
+    if (t->isIntegerTy(32)) return r;
+    if (t->isFloatTy()) return B.CreateBitCast(r, t);
+    if (t->isHalfTy()) return B.CreateBitCast(B.CreateTrunc(r, B.getInt16Ty()), t);
+    return B.CreateTrunc(r, t);
+  }
+  Value *ballot(Value *p) {
+    auto f = X.decl("llvm.nvvm.vote", StructType::get(X.C, {X.i32(), B.getInt1Ty()}), {X.i32(), B.getInt1Ty()});
+    return B.CreateExtractValue(B.CreateCall(f, {B.getInt32(3), p}), 0);
+  }
+  Value *vote(unsigned mode, Value *p) {
+    auto f = X.decl("llvm.nvvm.vote", StructType::get(X.C, {X.i32(), B.getInt1Ty()}), {X.i32(), B.getInt1Ty()});
+    return B.CreateExtractValue(B.CreateCall(f, {B.getInt32(mode), p}), 1);
+  }
+  Value *combine(StringRef op, Value *a, Value *b, bool sgn) {
+    bool fp = a->getType()->getScalarType()->isFloatingPointTy();
+    if (op == "sum") return fp ? B.CreateFAdd(a, b) : B.CreateAdd(a, b);
+    if (op == "product") return fp ? B.CreateFMul(a, b) : B.CreateMul(a, b);
+    if (op == "min") return fp ? B.CreateBinaryIntrinsic(Intrinsic::minnum, a, b) : B.CreateBinaryIntrinsic(sgn ? Intrinsic::smin : Intrinsic::umin, a, b);
+    if (op == "max") return fp ? B.CreateBinaryIntrinsic(Intrinsic::maxnum, a, b) : B.CreateBinaryIntrinsic(sgn ? Intrinsic::smax : Intrinsic::umax, a, b);
+    if (op == "and") return B.CreateAnd(a, b);
+    if (op == "or") return B.CreateOr(a, b);
+    if (op == "xor") return B.CreateXor(a, b);
+    fail("intrinsic", "SIMD reduction " + op);
+  }
+  // reduction / scan over the active lanes of the SIMD group (or of a quad when width is 4): a loop over the lanes of the
+  // active mask, each value fetched with shfl.idx, so inactive lanes never contribute (Metal's semantics)
+  Value *reduce(StringRef op, Value *x, bool sgn, unsigned width, int scan /*0 none, 1 inclusive, 2 exclusive*/) {
+    Function *F = B.GetInsertBlock()->getParent();
+    Value *mask = ballot(B.getTrue());
+    Value *lane = X.sreg(12);
+    if (width == 4) {
+      Value *quad = B.CreateAnd(lane, B.getInt32(~3u));
+      mask = B.CreateAnd(B.CreateLShr(mask, quad), B.getInt32(0xf));
+      mask = B.CreateShl(mask, quad);
+    }
+    BasicBlock *pre = B.GetInsertBlock();
+    BasicBlock *loop = BasicBlock::Create(X.C, "simd.loop", F), *body = BasicBlock::Create(X.C, "simd.body", F),
+               *done = BasicBlock::Create(X.C, "simd.done", F);
+    // move what followed the insertion point into done
+    Instruction *ip = &*B.GetInsertPoint();
+    done->splice(done->end(), pre, ip->getIterator(), pre->end());
+    for (BasicBlock *succ : successors(done)) for (PHINode &phi : succ->phis()) phi.replaceIncomingBlockWith(pre, done);
+    B.SetInsertPoint(pre); B.CreateBr(loop);
+    B.SetInsertPoint(loop);
+    PHINode *m = B.CreatePHI(X.i32(), 2), *acc = B.CreatePHI(x->getType(), 2), *have = B.CreatePHI(B.getInt1Ty(), 2);
+    m->addIncoming(mask, pre); acc->addIncoming(UndefValue::get(x->getType()), pre); have->addIncoming(B.getFalse(), pre);
+    B.CreateCondBr(B.CreateICmpEQ(m, B.getInt32(0)), done, body);
+    B.SetInsertPoint(body);
+    Value *j = B.CreateBinaryIntrinsic(Intrinsic::cttz, m, B.getTrue());
+    Value *vj = shfl("idx", x, j, 31);
+    Value *take = scan == 0 ? (Value *)B.getTrue() : scan == 1 ? B.CreateICmpULE(j, lane) : B.CreateICmpULT(j, lane);
+    Value *nacc = B.CreateSelect(have, combine(op, acc, vj, sgn), vj);
+    Value *acc2 = B.CreateSelect(take, nacc, acc), *have2 = B.CreateOr(have, take);
+    Value *m2 = B.CreateAnd(m, B.CreateSub(m, B.getInt32(1)));
+    m->addIncoming(m2, body); acc->addIncoming(acc2, body); have->addIncoming(have2, body);
+    B.CreateBr(loop);
+    B.SetInsertPoint(done, done->begin());
+    Value *r = acc;
+    if (scan == 2) {  // the first lane's exclusive scan is the identity
+      bool fp = x->getType()->getScalarType()->isFloatingPointTy();
+      Constant *id = op == "sum" || op == "or" || op == "xor" ? Constant::getNullValue(x->getType())
+                     : op == "product" ? (fp ? ConstantFP::get(x->getType(), 1.0) : ConstantInt::get(x->getType(), 1)) : nullptr;
+      if (!id) fail("intrinsic", "exclusive SIMD scan of " + op);
+      r = B.CreateSelect(have, acc, id);
+    }
+    return r;
+  }
+
+  Value *simd(CallInst *ci, StringRef name) {
+    X.usesSubgroup = true;
+    auto arg = [&](unsigned i) { return ci->getArgOperand(i); };
+    StringRef s = name.drop_front(4);  // simd_sum.u.i32 / quad_shuffle.u.i32
+    bool quad = s.starts_with("quad_");
+    StringRef op = s.drop_front(5).split('.').first;
+    bool sgn = s.contains(".s.");
+    unsigned c = quad ? 0x1c1f : 31, w = quad ? 4 : 32;
+    auto lane16 = [&](Value *v) { return B.CreateZExtOrTrunc(v, X.i32()); };
+    if (op == "shuffle") return quad ? shfl("idx", arg(0), lane16(arg(1)), c) : shfl("idx", arg(0), lane16(arg(1)), 31);
+    if (op == "broadcast") return shfl("idx", arg(0), lane16(arg(1)), c);
+    if (op == "shuffle_xor") return shfl("bfly", arg(0), lane16(arg(1)), c);
+    if (op == "shuffle_up") return shfl("up", arg(0), lane16(arg(1)), quad ? 0x1c00 : 0);
+    if (op == "shuffle_down") return shfl("down", arg(0), lane16(arg(1)), c);
+    if (op == "broadcast_first") {
+      Value *first = B.CreateBinaryIntrinsic(Intrinsic::cttz, ballot(B.getTrue()), B.getTrue());
+      return shfl("idx", arg(0), first, 31);
+    }
+    if (op == "ballot") {
+      Value *b = ballot(arg(0));
+      if (quad) b = B.CreateAnd(B.CreateLShr(b, B.CreateAnd(X.sreg(12), B.getInt32(~3u))), B.getInt32(0xf));
+      return B.CreateZExt(b, ci->getType());
+    }
+    if (op == "all") return quad ? fail("intrinsic", "quad_all"), nullptr : vote(0, arg(0));
+    if (op == "any") return quad ? fail("intrinsic", "quad_any"), nullptr : vote(1, arg(0));
+    if (op == "is_first") {
+      Value *first = B.CreateBinaryIntrinsic(Intrinsic::cttz, ballot(B.getTrue()), B.getTrue());
+      return B.CreateICmpEQ(X.sreg(12), first);
+    }
+    if (op == "active_threads_mask") return B.CreateZExt(ballot(B.getTrue()), ci->getType());
+    if (op.starts_with("prefix_inclusive_")) return reduce(op.drop_front(17), arg(0), sgn, w, 1);
+    if (op.starts_with("prefix_exclusive_")) return reduce(op.drop_front(17), arg(0), sgn, w, 2);
+    if (op == "sum" || op == "product" || op == "min" || op == "max" || op == "and" || op == "or" || op == "xor")
+      return reduce(op, arg(0), sgn, w, 0);
+    fail("intrinsic", name);
+  }
+
+  Value *atomic(CallInst *ci, StringRef name) {
+    // air.atomic.{global,local}.<op>[.s|.u|.f].<ty>(ptr, [args,] order, scope, volatile)
+    SmallVector<StringRef, 6> p; name.split(p, '.');
+    StringRef op = p[3];
+    bool sgn = p.size() > 5 && p[4] == "s";
+    Value *ptr = ci->getArgOperand(0);
+    if (op == "load") {
+      auto *li = B.CreateLoad(ci->getType(), ptr); li->setAtomic(AtomicOrdering::Monotonic); li->setAlignment(Align(ci->getType()->getPrimitiveSizeInBits() / 8));
+      return li;
+    }
+    if (op == "store") {
+      Value *v = ci->getArgOperand(1);
+      auto *si = B.CreateStore(v, ptr); si->setAtomic(AtomicOrdering::Monotonic); si->setAlignment(Align(v->getType()->getPrimitiveSizeInBits() / 8));
+      return nullptr;
+    }
+    if (op == "cmpxchg") {
+      // (ptr, ptr expected, desired, success order, failure order, scope, volatile) -> i1, *expected updated
+      Value *expP = ci->getArgOperand(1), *des = ci->getArgOperand(2);
+      Value *exp = B.CreateLoad(des->getType(), expP);
+      auto *cx = B.CreateAtomicCmpXchg(ptr, exp, des, MaybeAlign(), AtomicOrdering::Monotonic, AtomicOrdering::Monotonic);
+      cx->setWeak(name.contains(".weak"));
+      B.CreateStore(B.CreateExtractValue(cx, 0), expP);
+      return B.CreateExtractValue(cx, 1);
+    }
+    bool fp = ci->getType()->isFloatingPointTy();
+    AtomicRMWInst::BinOp bo;
+    if (op == "add") bo = fp ? AtomicRMWInst::FAdd : AtomicRMWInst::Add;
+    else if (op == "sub") bo = fp ? AtomicRMWInst::FSub : AtomicRMWInst::Sub;
+    else if (op == "and") bo = AtomicRMWInst::And;
+    else if (op == "or") bo = AtomicRMWInst::Or;
+    else if (op == "xor") bo = AtomicRMWInst::Xor;
+    else if (op == "xchg") bo = AtomicRMWInst::Xchg;
+    else if (op == "min") bo = fp ? AtomicRMWInst::FMin : sgn ? AtomicRMWInst::Min : AtomicRMWInst::UMin;
+    else if (op == "max") bo = fp ? AtomicRMWInst::FMax : sgn ? AtomicRMWInst::Max : AtomicRMWInst::UMax;
+    else fail("intrinsic", name);
+    return B.CreateAtomicRMW(bo, ptr, ci->getArgOperand(1), MaybeAlign(), AtomicOrdering::Monotonic);
+  }
+
+  Value *convert(CallInst *ci, StringRef name) {
+    // air.convert.<to kind>.<to ty>.<from kind>.<from ty>, kinds f / s / u ; .sat. variants saturate
+    SmallVector<StringRef, 8> p; name.split(p, '.');
+    bool sat = p.size() > 2 && p[2] == "sat";
+    unsigned k = sat ? 3 : 2;
+    if (p.size() < k + 4) fail("intrinsic", name);
+    StringRef to = p[k], from = p[k + 2];
+    Value *v = ci->getArgOperand(0); Type *T = ci->getType();
+    if (to == "f" && from == "f") return T->getScalarSizeInBits() > v->getType()->getScalarSizeInBits() ? B.CreateFPExt(v, T) : B.CreateFPTrunc(v, T);
+    if (to == "f") return from == "s" ? B.CreateSIToFP(v, T) : B.CreateUIToFP(v, T);
+    if (from == "f") return B.CreateIntrinsic(to == "s" ? Intrinsic::fptosi_sat : Intrinsic::fptoui_sat, {T, v->getType()}, {v});
+    if (sat) {
+      unsigned tb = T->getScalarSizeInBits(), fb = v->getType()->getScalarSizeInBits();
+      bool ss = from == "s", ts = to == "s";
+      Value *x = v;
+      if (fb > tb || (ss != ts)) {
+        // clamp in the wider of the two, then truncate
+        APInt lo = ts ? APInt::getSignedMinValue(tb) : APInt::getMinValue(tb), hi = ts ? APInt::getSignedMaxValue(tb) : APInt::getMaxValue(tb);
+        unsigned wb = std::max(tb, fb) + 1;
+        Type *W = T->isVectorTy() ? (Type *)VectorType::get(IntegerType::get(X.C, wb), cast<VectorType>(T)) : IntegerType::get(X.C, wb);
+        x = ss ? B.CreateSExt(v, W) : B.CreateZExt(v, W);
+        Constant *L = ConstantInt::get(W, ts ? lo.sext(wb) : lo.zext(wb)), *H = ConstantInt::get(W, ts ? hi.sext(wb) : hi.zext(wb));
+        x = B.CreateBinaryIntrinsic(Intrinsic::smax, x, L); x = B.CreateBinaryIntrinsic(Intrinsic::smin, x, H);
+        return B.CreateTrunc(x, T);
+      }
+      return from == "s" ? B.CreateSExtOrTrunc(v, T) : B.CreateZExtOrTrunc(v, T);
+    }
+    return from == "s" ? B.CreateSExtOrTrunc(v, T) : B.CreateZExtOrTrunc(v, T);
+  }
+
+  Value *math(CallInst *ci, StringRef base, bool fast) {
+    auto a = [&](unsigned i) { return ci->getArgOperand(i); };
+    Type *t = ci->getType();
+    auto un = [&](Intrinsic::ID id) { return B.CreateUnaryIntrinsic(id, a(0)); };
+    auto bin = [&](Intrinsic::ID id) { return B.CreateBinaryIntrinsic(id, a(0), a(1)); };
+    auto map1 = [&](std::function<Value *(Value *)> f) { return mapScalar(B, a(0), f); };
+    if (base == "sqrt") return un(Intrinsic::sqrt);
+    if (base == "rsqrt") return B.CreateFDiv(ConstantFP::get(t, 1.0), un(Intrinsic::sqrt));
+    if (base == "fabs") return un(Intrinsic::fabs);
+    if (base == "floor") return un(Intrinsic::floor);
+    if (base == "ceil") return un(Intrinsic::ceil);
+    if (base == "trunc") return un(Intrinsic::trunc);
+    if (base == "rint") return un(Intrinsic::rint);
+    if (base == "round") return un(Intrinsic::round);
+    if (base == "sin") return un(Intrinsic::sin);
+    if (base == "cos") return un(Intrinsic::cos);
+    if (base == "tan") return B.CreateFDiv(un(Intrinsic::sin), un(Intrinsic::cos));
+    if (base == "exp2") return un(Intrinsic::exp2);
+    if (base == "log2") return un(Intrinsic::log2);
+    if (base == "exp") return expE(B, a(0));
+    if (base == "exp10") return B.CreateUnaryIntrinsic(Intrinsic::exp2, B.CreateFMul(a(0), ConstantFP::get(t, M_LN10 / M_LN2)));
+    if (base == "log") return B.CreateFMul(un(Intrinsic::log2), ConstantFP::get(t, M_LN2));
+    if (base == "log10") return B.CreateFMul(un(Intrinsic::log2), ConstantFP::get(t, M_LN2 / M_LN10));
+    if (base == "pow" || base == "powr") return B.CreateUnaryIntrinsic(Intrinsic::exp2, B.CreateFMul(a(1), B.CreateUnaryIntrinsic(Intrinsic::log2, a(0))));
+    if (base == "fmin") return bin(Intrinsic::minnum);
+    if (base == "fmax") return bin(Intrinsic::maxnum);
+    if (base == "fmin3") return B.CreateBinaryIntrinsic(Intrinsic::minnum, bin(Intrinsic::minnum), a(2));
+    if (base == "fmax3") return B.CreateBinaryIntrinsic(Intrinsic::maxnum, bin(Intrinsic::maxnum), a(2));
+    if (base == "fma" || base == "mad") return B.CreateIntrinsic(Intrinsic::fma, {t}, {a(0), a(1), a(2)});
+    if (base == "copysign") return bin(Intrinsic::copysign);
+    if (base == "fmod") return B.CreateFRem(a(0), a(1));
+    if (base == "saturate") return B.CreateBinaryIntrinsic(Intrinsic::minnum, B.CreateBinaryIntrinsic(Intrinsic::maxnum, a(0), ConstantFP::get(t, 0.0)), ConstantFP::get(t, 1.0));
+    if (base == "fract") return B.CreateBinaryIntrinsic(Intrinsic::minnum, B.CreateFSub(a(0), un(Intrinsic::floor)), ConstantFP::get(t, 0x1.fffffep-1));
+    if (base == "clamp" && t->getScalarType()->isFloatingPointTy())
+      return B.CreateBinaryIntrinsic(Intrinsic::minnum, B.CreateBinaryIntrinsic(Intrinsic::maxnum, a(0), a(1)), a(2));
+    if (base == "mix") return B.CreateIntrinsic(Intrinsic::fma, {t}, {B.CreateFSub(a(1), a(0)), a(2), a(0)});
+    if (base == "step") return B.CreateSelect(B.CreateFCmpOLT(a(1), a(0)), ConstantFP::get(t, 0.0), ConstantFP::get(t, 1.0));
+    if (base == "smoothstep") {
+      Value *x = B.CreateFDiv(B.CreateFSub(a(2), a(0)), B.CreateFSub(a(1), a(0)));
+      x = B.CreateBinaryIntrinsic(Intrinsic::minnum, B.CreateBinaryIntrinsic(Intrinsic::maxnum, x, ConstantFP::get(t, 0.0)), ConstantFP::get(t, 1.0));
+      return B.CreateFMul(B.CreateFMul(x, x), B.CreateFSub(ConstantFP::get(t, 3.0), B.CreateFMul(x, ConstantFP::get(t, 2.0))));
+    }
+    if (base == "sign") {
+      Value *s = B.CreateBinaryIntrinsic(Intrinsic::copysign, ConstantFP::get(t, 1.0), a(0));
+      return B.CreateSelect(B.CreateFCmpOEQ(a(0), ConstantFP::get(t, 0.0)), ConstantFP::get(t, 0.0), s);
+    }
+    if (base == "atan") return map1([&](Value *x) { return atanS(B, x); });
+    if (base == "atan2") return mapScalar2(B, a(0), a(1), [&](Value *y, Value *x) { return atan2S(B, y, x); });
+    if (base == "asin") return map1([&](Value *x) { return asinS(B, x); });
+    if (base == "acos") return map1([&](Value *x) { return acosS(B, x); });
+    if (base == "sinh" || base == "cosh" || base == "tanh") {
+      Value *e = expE(B, a(0)), *ie = B.CreateFDiv(ConstantFP::get(t, 1.0), e);
+      if (base == "sinh") return B.CreateFMul(B.CreateFSub(e, ie), ConstantFP::get(t, 0.5));
+      if (base == "cosh") return B.CreateFMul(B.CreateFAdd(e, ie), ConstantFP::get(t, 0.5));
+      // tanh = 1 - 2 / (e^2x + 1), clamped so large |x| stays finite
+      Value *x = B.CreateBinaryIntrinsic(Intrinsic::minnum, B.CreateBinaryIntrinsic(Intrinsic::maxnum, a(0), ConstantFP::get(t, -15.0)), ConstantFP::get(t, 15.0));
+      Value *e2 = expE(B, B.CreateFMul(x, ConstantFP::get(t, 2.0)));
+      return B.CreateFSub(ConstantFP::get(t, 1.0), B.CreateFDiv(ConstantFP::get(t, 2.0), B.CreateFAdd(e2, ConstantFP::get(t, 1.0))));
+    }
+    if (base == "dot") {
+      Value *m = B.CreateFMul(a(0), a(1));
+      unsigned k = cast<FixedVectorType>(a(0)->getType())->getNumElements();
+      Value *r = B.CreateExtractElement(m, uint64_t(0));
+      for (unsigned i = 1; i < k; ++i) r = B.CreateFAdd(r, B.CreateExtractElement(m, i));
+      return r;
+    }
+    if (base == "length") {
+      if (!a(0)->getType()->isVectorTy()) return un(Intrinsic::fabs);
+      Value *m = B.CreateFMul(a(0), a(0)); unsigned k = cast<FixedVectorType>(a(0)->getType())->getNumElements();
+      Value *r = B.CreateExtractElement(m, uint64_t(0));
+      for (unsigned i = 1; i < k; ++i) r = B.CreateFAdd(r, B.CreateExtractElement(m, i));
+      return B.CreateUnaryIntrinsic(Intrinsic::sqrt, r);
+    }
+    if (base == "normalize") {
+      Value *m = B.CreateFMul(a(0), a(0)); unsigned k = cast<FixedVectorType>(a(0)->getType())->getNumElements();
+      Value *r = B.CreateExtractElement(m, uint64_t(0));
+      for (unsigned i = 1; i < k; ++i) r = B.CreateFAdd(r, B.CreateExtractElement(m, i));
+      Value *inv = B.CreateFDiv(ConstantFP::get(r->getType(), 1.0), B.CreateUnaryIntrinsic(Intrinsic::sqrt, r));
+      return B.CreateFMul(a(0), B.CreateVectorSplat(k, inv));
+    }
+    if (base == "cross") {
+      auto e = [&](Value *v, unsigned i) { return B.CreateExtractElement(v, i); };
+      Value *r = UndefValue::get(t);
+      for (unsigned i = 0; i < 3; ++i) {
+        unsigned j = (i + 1) % 3, k = (i + 2) % 3;
+        r = B.CreateInsertElement(r, B.CreateFSub(B.CreateFMul(e(a(0), j), e(a(1), k)), B.CreateFMul(e(a(0), k), e(a(1), j))), i);
+      }
+      return r;
+    }
+    if (base == "isnan") return B.CreateFCmpUNO(a(0), a(0));
+    if (base == "isinf") return B.CreateFCmpOEQ(un(Intrinsic::fabs), ConstantFP::getInfinity(a(0)->getType()));
+    if (base == "isfinite") return B.CreateFCmpOLT(un(Intrinsic::fabs), ConstantFP::getInfinity(a(0)->getType()));
+    if (base == "signbit") return B.CreateICmpSLT(B.CreateBitCast(a(0), IntegerType::get(X.C, a(0)->getType()->getScalarSizeInBits())), B.getIntN(a(0)->getType()->getScalarSizeInBits(), 0));
+    (void)fast;
+    return nullptr;
+  }
+
+  Value *integer(CallInst *ci, StringRef base, bool sgn) {
+    auto a = [&](unsigned i) { return ci->getArgOperand(i); };
+    Type *t = ci->getType();
+    if (base == "abs") return B.CreateBinaryIntrinsic(Intrinsic::abs, a(0), B.getFalse());
+    if (base == "min") return B.CreateBinaryIntrinsic(sgn ? Intrinsic::smin : Intrinsic::umin, a(0), a(1));
+    if (base == "max") return B.CreateBinaryIntrinsic(sgn ? Intrinsic::smax : Intrinsic::umax, a(0), a(1));
+    if (base == "clamp") return B.CreateBinaryIntrinsic(sgn ? Intrinsic::smin : Intrinsic::umin,
+                                                       B.CreateBinaryIntrinsic(sgn ? Intrinsic::smax : Intrinsic::umax, a(0), a(1)), a(2));
+    if (base == "clz") return B.CreateBinaryIntrinsic(Intrinsic::ctlz, a(0), B.getFalse());
+    if (base == "ctz") return B.CreateBinaryIntrinsic(Intrinsic::cttz, a(0), B.getFalse());
+    if (base == "popcount") return B.CreateUnaryIntrinsic(Intrinsic::ctpop, a(0));
+    if (base == "reverse_bits") return B.CreateUnaryIntrinsic(Intrinsic::bitreverse, a(0));
+    if (base == "rotate") return B.CreateIntrinsic(Intrinsic::fshl, {t}, {a(0), a(0), a(1)});
+    if (base == "add_sat") return B.CreateBinaryIntrinsic(sgn ? Intrinsic::sadd_sat : Intrinsic::uadd_sat, a(0), a(1));
+    if (base == "sub_sat") return B.CreateBinaryIntrinsic(sgn ? Intrinsic::ssub_sat : Intrinsic::usub_sat, a(0), a(1));
+    if (base == "mul_hi") {
+      unsigned bits = t->getScalarSizeInBits();
+      Type *W = t->isVectorTy() ? (Type *)VectorType::get(IntegerType::get(X.C, 2 * bits), cast<VectorType>(t)) : IntegerType::get(X.C, 2 * bits);
+      Value *x = sgn ? B.CreateSExt(a(0), W) : B.CreateZExt(a(0), W), *y = sgn ? B.CreateSExt(a(1), W) : B.CreateZExt(a(1), W);
+      return B.CreateTrunc(B.CreateLShr(B.CreateMul(x, y), bits), t);
+    }
+    if (base == "abs_diff") {
+      Value *gt = sgn ? B.CreateICmpSGT(a(0), a(1)) : B.CreateICmpUGT(a(0), a(1));
+      return B.CreateSelect(gt, B.CreateSub(a(0), a(1)), B.CreateSub(a(1), a(0)));
+    }
+    if (base == "hadd" || base == "rhadd") {  // (x + y [+ 1]) >> 1 without overflow
+      Value *r = B.CreateAdd(sgn ? B.CreateAShr(a(0), 1) : B.CreateLShr(a(0), 1), sgn ? B.CreateAShr(a(1), 1) : B.CreateLShr(a(1), 1));
+      Value *lsb = base == "hadd" ? B.CreateAnd(B.CreateAnd(a(0), a(1)), ConstantInt::get(t, 1)) : B.CreateAnd(B.CreateOr(a(0), a(1)), ConstantInt::get(t, 1));
+      return B.CreateAdd(r, lsb);
+    }
+    if (base == "extract_bits") {  // (x, offset, bits)
+      unsigned bits = t->getScalarSizeInBits();
+      Value *off = B.CreateZExtOrTrunc(a(1), t), *n = B.CreateZExtOrTrunc(a(2), t);
+      Value *sh = B.CreateShl(a(0), B.CreateSub(ConstantInt::get(t, bits), B.CreateAdd(off, n)));
+      Value *r = sgn ? B.CreateAShr(sh, B.CreateSub(ConstantInt::get(t, bits), n)) : B.CreateLShr(sh, B.CreateSub(ConstantInt::get(t, bits), n));
+      return B.CreateSelect(B.CreateICmpEQ(n, ConstantInt::get(t, 0)), ConstantInt::get(t, 0), r);
+    }
+    if (base == "insert_bits") {  // (base, insert, offset, bits)
+      Value *off = B.CreateZExtOrTrunc(a(2), t), *n = B.CreateZExtOrTrunc(a(3), t);
+      unsigned bits = t->getScalarSizeInBits();
+      Value *ones = B.CreateSelect(B.CreateICmpUGE(n, ConstantInt::get(t, bits)), Constant::getAllOnesValue(t),
+                                   B.CreateSub(B.CreateShl(ConstantInt::get(t, 1), n), ConstantInt::get(t, 1)));
+      Value *mask = B.CreateShl(ones, off);
+      return B.CreateOr(B.CreateAnd(a(0), B.CreateNot(mask)), B.CreateAnd(B.CreateShl(a(1), off), mask));
+    }
+    return nullptr;
+  }
+
+  // nullptr: lowered and erased (void); otherwise the replacement
+  void call(CallInst *ci) {
+    Function *f = ci->getCalledFunction();
+    if (!f) fail("legalization", "indirect call (visible functions need linking)");
+    StringRef n = f->getName();
+    if (!n.starts_with("air.")) return;
+    B.SetInsertPoint(ci);
+    Value *r = nullptr; bool handled = true;
+    if (n.starts_with("air.convert.")) r = convert(ci, n);
+    else if (n.starts_with("air.atomic.")) r = atomic(ci, n);
+    else if (n == "air.wg.barrier" || n == "air.simdgroup.barrier" || n.starts_with("air.mem.barrier") || n == "air.atomic.fence") {
+      unsigned flags = 0;
+      if (auto *c = dyn_cast<ConstantInt>(ci->getArgOperand(0))) flags = c->getZExtValue();
+      if (n == "air.wg.barrier") { B.CreateCall(X.decl("llvm.nvvm.barrier0", B.getVoidTy(), {})); X.usesBarrier = true; }
+      auto membar = [&](unsigned m) { B.CreateCall(X.decl("llvm.nvvm.membar", B.getVoidTy(), {X.i32()}), {B.getInt32(m)}); };
+      if (flags & 2) membar(n == "air.wg.barrier" ? 17 : 17);
+      if (flags & (1 | 4)) membar(0);
+      if (n == "air.simdgroup.barrier" && !flags) membar(17);
+    } else if (n.starts_with("air.simd_") || n.starts_with("air.quad_")) r = simd(ci, n);
+    else if (n == "air.discard_fragment") {
+      B.CreateCall(X.decl("llvm.nvvm.discard.fragment", B.getVoidTy(), {B.getInt1Ty()}), {B.getTrue()});
+      B.CreateCall(X.decl("llvm.nvvm.exit", B.getVoidTy(), {}));
+      X.usesDiscard = true;
+    } else if (n.starts_with("air.dfdx") || n.starts_with("air.dfdy") || n.starts_with("air.fwidth")) {
+      bool coarse = n.contains("coarse");
+      auto d = [&](const char *axis, Value *v) {
+        return mapScalar(B, v, [&](Value *s) {
+          Value *x = s->getType()->isFloatTy() ? s : B.CreateFPExt(s, X.f32());
+          Value *r = B.CreateCall(X.decl(std::string("llvm.nvvm.") + axis + (coarse ? ".coarse.f32" : ".fine.f32"), X.f32(), {X.f32()}, true), {x});
+          return s->getType()->isFloatTy() ? r : B.CreateFPTrunc(r, s->getType());
+        });
+      };
+      Value *v = ci->getArgOperand(0);
+      if (n.starts_with("air.dfdx")) r = d("dfdx", v);
+      else if (n.starts_with("air.dfdy")) r = d("dfdy", v);
+      else r = B.CreateFAdd(B.CreateUnaryIntrinsic(Intrinsic::fabs, d("dfdx", v)), B.CreateUnaryIntrinsic(Intrinsic::fabs, d("dfdy", v)));
+    } else if (n.starts_with("air.sample_") || n.starts_with("air.read_") || n.starts_with("air.write_") || n.starts_with("air.gather_") ||
+               n.starts_with("air.get_width_") || n.starts_with("air.get_height_") || n.starts_with("air.get_depth_") ||
+               n.starts_with("air.get_array_size_") || n.starts_with("air.get_num_mip_levels_") || n.starts_with("air.get_num_samples_"))
+      r = texture(ci, n);
+    else if (n == "air.get_read_sampler") r = Constant::getNullValue(ci->getType());
+    else if (n.starts_with("air.any") || n.starts_with("air.all")) {
+      Value *v = ci->getArgOperand(0);
+      r = v->getType()->isVectorTy() ? (n.starts_with("air.any") ? B.CreateOrReduce(v) : B.CreateAndReduce(v)) : v;
+      if (r->getType() != ci->getType()) r = B.CreateZExtOrTrunc(r, ci->getType());
+    } else {
+      StringRef rest = n.drop_front(4);
+      StringRef base = rest.split('.').first;
+      bool fast = base.consume_front("fast_");
+      bool sgn = rest.contains(".s.");
+      bool fpTy = ci->getType()->getScalarType()->isFloatingPointTy() ||
+                  (ci->arg_size() && ci->getArgOperand(0)->getType()->getScalarType()->isFloatingPointTy());
+      if (fpTy) r = math(ci, base, fast); else r = integer(ci, base, sgn);
+      if (!r && !fpTy) r = math(ci, base, fast);
+      if (!r) handled = false;
+      else if (fast) if (auto *I = dyn_cast<Instruction>(r)) if (isa<FPMathOperator>(I)) I->setFast(true);
+    }
+    if (!handled) fail("intrinsic", "AIR intrinsic not supported yet: " + n);
+    if (r) {
+      if (r->getType() != ci->getType()) fail("legalization", "result type of " + n);
+      ci->replaceAllUsesWith(r);
+    }
+    ci->eraseFromParent();
+  }
+};
+
+// every air.* intrinsic the entry can reach, for the classifier's "pending intrinsic" list
+static std::set<std::string> reachableAir(Function *root) {
+  std::set<std::string> out; std::set<Function *> seen; std::vector<Function *> work{root};
+  while (!work.empty()) {
+    Function *f = work.back(); work.pop_back();
+    if (!seen.insert(f).second) continue;
+    for (Instruction &I : instructions(f))
+      if (auto *cb = dyn_cast<CallBase>(&I))
+        if (Function *g = cb->getCalledFunction()) {
+          if (g->getName().starts_with("air.")) out.insert(g->getName().str());
+          else if (!g->isDeclaration()) work.push_back(g);
+        }
+  }
+  return out;
+}
+
+// move the uses of an as2 pointer to a private (as0) one, retyping the pointer arithmetic that follows it
+static void retarget(Value *old, Value *nw) {
+  auto *p0 = nw->getType();
+  for (Use &U : make_early_inc_range(old->uses())) {
+    auto *I = dyn_cast<Instruction>(U.getUser());
+    if (!I) fail("legalization", "constant data used by a constant expression");
+    U.set(nw);
+    if ((isa<GetElementPtrInst>(I) || isa<CastInst>(I) || isa<PHINode>(I) || isa<SelectInst>(I)) && I->getType()->isPointerTy() &&
+        I->getType()->getPointerAddressSpace() == 2) {
+      Value *tmp = I; I->mutateType(p0);
+      (void)tmp;
+    }
+  }
+}
+
+// as2 (Metal constant) values become as1 (global): NVVM has no as2; constant buffers are read through LDG
+static void normalizeAddressSpaces(Ctx &X, Function *F) {
+  auto *p1 = PointerType::get(X.C, 1);
+  std::vector<Instruction *> fix;
+  for (Instruction &I : instructions(F)) {
+    for (Use &U : I.operands()) {
+      Value *v = U.get();
+      if (auto *pt = dyn_cast<PointerType>(v->getType()))
+        if (pt->getAddressSpace() == 2 && isa<Constant>(v)) {
+          auto *c = cast<Constant>(v);
+          if (c->isNullValue()) U.set(ConstantPointerNull::get(p1));
+          else if (isa<UndefValue>(c)) U.set(UndefValue::get(p1));
+          else fail("legalization", "a constant pointer into the constant address space");
+        }
+    }
+    if (auto *pt = dyn_cast<PointerType>(I.getType()); pt && pt->getAddressSpace() == 2) I.mutateType(p1);
+    if (auto *ci = dyn_cast<CallInst>(&I))
+      if (Function *g = ci->getCalledFunction(); g && g->isIntrinsic()) fix.push_back(ci);
+  }
+  // overloaded intrinsics (memcpy/memset/lifetime ...) whose pointer operands changed space: re-declare
+  for (Instruction *I : fix) {
+    auto *ci = cast<CallInst>(I); Function *g = ci->getCalledFunction();
+    SmallVector<Type *, 4> tys;
+    if (!Intrinsic::getIntrinsicSignature(g, tys)) continue;
+    bool changed = false;
+    SmallVector<Type *, 4> nt;
+    for (Type *t : tys) { if (auto *pt = dyn_cast<PointerType>(t); pt && pt->getAddressSpace() == 2) { nt.push_back(p1); changed = true; } else nt.push_back(t); }
+    // the operand types already changed: derive the overload from the operands instead
+    if (!changed) {
+      bool opChanged = false;
+      for (Value *a : ci->args()) if (auto *pt = dyn_cast<PointerType>(a->getType()); pt && pt->getAddressSpace() == 1) opChanged = true;
+      if (!opChanged) continue;
+    }
+    Intrinsic::ID id = g->getIntrinsicID();
+    if (id == Intrinsic::memcpy || id == Intrinsic::memmove) nt = {ci->getArgOperand(0)->getType(), ci->getArgOperand(1)->getType(), ci->getArgOperand(2)->getType()};
+    else if (id == Intrinsic::memset) nt = {ci->getArgOperand(0)->getType(), ci->getArgOperand(2)->getType()};
+    else if (id == Intrinsic::lifetime_start || id == Intrinsic::lifetime_end) nt = {ci->getArgOperand(1)->getType()};
+    else continue;
+    ci->setCalledFunction(Intrinsic::getDeclaration(&X.M, id, nt));
+  }
 }
 
 int main(int argc, char **argv) {
-  std::string in, out = "-", linkArg;
-  for (int i = 1; i < argc; ++i) {
-    std::string a = argv[i];
-    if (a == "-o" && i + 1 < argc) out = argv[++i];
-    else if (a == "--link" && i + 1 < argc) linkArg = argv[++i];
-    else in = a;
+  std::string in, out = "-", entryName, reflectPath; bool classify = false; int setOverride = -1;
+  std::map<std::string, std::string> opt;
+  Ctx *Xp = nullptr;
+  std::string stageForJson;
+  try {
+    std::string linkArg, localArg, tgArg, fcArg;
+    for (int i = 1; i < argc; ++i) {
+      std::string a = argv[i];
+      auto next = [&]() -> std::string { if (i + 1 >= argc) fail("stage", "missing value for " + a); return argv[++i]; };
+      if (a == "-o") out = next();
+      else if (a == "--link") linkArg = next();
+      else if (a == "--entry") entryName = next();
+      else if (a == "--local-size") localArg = next();
+      else if (a == "--tg-len") tgArg = next();
+      else if (a == "--fc") fcArg = next();
+      else if (a == "--reflect") reflectPath = next();
+      else if (a == "--set") setOverride = std::stoi(next());
+      else if (a == "--classify") classify = true;
+      else in = a;
+    }
+    if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
+                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify]");
+    static LLVMContext C;
+    std::unique_ptr<Module> Mp = loadModule(in, entryName, C);
+    Module &M = *Mp;
+    static Ctx *keep; keep = new Ctx(M); Ctx &X = *keep; Xp = keep;
+    auto splitList = [](StringRef s, auto fn) {
+      for (StringRef rest = s; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; auto [k, v] = item.rsplit('='); fn(k.str(), v.str()); }
+    };
+    splitList(linkArg, [&](std::string k, std::string v) { X.link[k] = std::stoul(v); });
+    splitList(tgArg, [&](std::string k, std::string v) { X.tgLen[std::stoul(k)] = std::stoul(v); });
+    splitList(fcArg, [&](std::string k, std::string v) { X.fcVal[std::stoul(k)] = v; });
+    if (!localArg.empty()) { unsigned i = 0; for (StringRef r = localArg; !r.empty() && i < 3; ++i) { auto [a, b] = r.split(','); X.local[i] = std::stoul(a.str()); r = b; } }
+
+    // ---- the entry ----
+    MDNode *desc = nullptr;
+    for (const char *st : {"air.kernel", "air.vertex", "air.fragment", "air.mesh", "air.object", "air.intersection", "air.visible"}) {
+      NamedMDNode *nm = M.getNamedMetadata(st);
+      if (!nm) continue;
+      for (MDNode *n : nm->operands()) {
+        auto *fn = dyn_cast_or_null<Function>(cast<ValueAsMetadata>(n->getOperand(0))->getValue());
+        if (!fn || (!entryName.empty() && fn->getName() != entryName)) continue;
+        if (desc && entryName.empty()) fail("stage", "the module has several entries: pass --entry");
+        desc = n; X.stage = std::string(st).substr(4);
+      }
+    }
+    if (!desc) fail("stage", "no AIR entry " + entryName);
+    stageForJson = X.stage; entryName = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue())->getName().str();
+    if (X.stage != "kernel" && X.stage != "vertex" && X.stage != "fragment")
+      fail("stage", X.stage + " functions are not translated yet (mesh/object/intersection/visible)");
+    X.set = setOverride >= 0 ? setOverride : X.stage == "fragment" ? 1 : 0;
+    auto *air = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue());
+    MDNode *outs = X.stage == "kernel" ? nullptr : cast<MDNode>(desc->getOperand(1));
+    auto *ins = cast<MDNode>(desc->getOperand(2));
+
+    // ---- function constants: the value replaces every load of its initializer global ----
+    if (NamedMDNode *fcs = M.getNamedMetadata("air.function_constants")) {
+      for (MDNode *n : fcs->operands()) {
+        auto *g = dyn_cast_or_null<GlobalVariable>(cast<ValueAsMetadata>(n->getOperand(0))->getValue());
+        unsigned idx = mdint(n->getOperand(3));
+        if (!g) continue;
+        bool used = false;
+        for (User *u : g->users()) if (isa<LoadInst>(u)) used = true;
+        if (!used) continue;
+        auto it = X.fcVal.find(idx);
+        if (it == X.fcVal.end()) fail("metadata", "function constant " + Twine(idx) + " (" + mdstr(n->getOperand(2)) + ") needs --fc " + Twine(idx) + "=value");
+        Type *t = g->getValueType(); Constant *c;
+        if (t->isFloatingPointTy()) c = ConstantFP::get(t, std::stod(it->second));
+        else if (t->isIntegerTy()) c = ConstantInt::get(t, std::stoll(it->second, nullptr, 0));
+        else fail("metadata", "function constant " + Twine(idx) + " of a vector/struct type");
+        for (User *u : make_early_inc_range(g->users())) if (auto *li = dyn_cast<LoadInst>(u)) { li->replaceAllUsesWith(c); li->eraseFromParent(); }
+      }
+    }
+    // static initializers (only the function-constant copies AIR emits): run them by forwarding constant stores
+    if (GlobalVariable *ctors = M.getGlobalVariable("llvm.global_ctors")) {
+      if (auto *arr = dyn_cast<ConstantArray>(ctors->getInitializer())) {
+        for (Use &u : arr->operands()) {
+          auto *f = dyn_cast<Function>(cast<ConstantStruct>(u.get())->getOperand(1)->stripPointerCasts());
+          if (!f) continue;
+          for (Instruction &I : instructions(f)) {
+            if (auto *si = dyn_cast<StoreInst>(&I)) {
+              auto *g = dyn_cast<GlobalVariable>(si->getPointerOperand());
+              auto *c = dyn_cast<Constant>(si->getValueOperand());
+              if (!g || !c) fail("legalization", "a static initializer that is not a function-constant copy");
+              g->setInitializer(c); g->setConstant(true);
+            } else if (!isa<ReturnInst>(&I) && !isa<LoadInst>(&I))
+              fail("legalization", "a static initializer that is not a function-constant copy");
+          }
+        }
+      }
+      ctors->eraseFromParent();
+    }
+
+    // ---- main_4 ----
+    Function *entry = Function::Create(FunctionType::get(Type::getVoidTy(C), false), GlobalValue::ExternalLinkage, "main_4", M);
+    entry->addFnAttr(Attribute::NoInline);
+    X.entry = entry;
+    X.B.SetInsertPoint(BasicBlock::Create(C, "entry", entry));
+    IRBuilder<> &B = X.B;
+    int nextId = 0;
+    std::vector<Value *> args(air->arg_size(), nullptr);
+    bool kernel = X.stage == "kernel", vs = X.stage == "vertex", fs = X.stage == "fragment";
+    for (const MDOperand &op : ins->operands()) {
+      auto *n = cast<MDNode>(op);
+      unsigned idx = mdint(n->getOperand(0)); std::string kind = mdstr(n->getOperand(1));
+      Type *ty = air->getArg(idx)->getType();
+      Value *v = nullptr;
+      auto asTy = [&](Value *x) -> Value * {  // a 32-bit <3 x i32> system value to the argument's type (uint, uint2, uint3, ushort...)
+        if (x->getType() == ty) return x;
+        auto *vt = dyn_cast<FixedVectorType>(ty);
+        unsigned want = vt ? vt->getNumElements() : 1;
+        Type *et = ty->getScalarType();
+        if (!x->getType()->isVectorTy()) return B.CreateZExtOrTrunc(x, ty);
+        if (want == 1) return B.CreateZExtOrTrunc(B.CreateExtractElement(x, uint64_t(0)), et);
+        SmallVector<int, 4> m; for (unsigned i = 0; i < want; ++i) m.push_back(i);
+        Value *s = B.CreateShuffleVector(x, m);
+        return et->isIntegerTy(32) ? s : B.CreateZExtOrTrunc(s, ty);
+      };
+      if (kind == "air.buffer" || kind == "air.indirect_buffer") {
+        int loc = after(n, "air.location_index");
+        if (loc < 0) fail("metadata", "buffer without location_index");
+        if (!ty->isPointerTy()) fail("resource", "a buffer argument passed by value");
+        v = X.tableEntry(loc, ty);
+      } else if (kind == "air.texture") {
+        TexInfo t = parseTexType(afterStr(n, "air.arg_type_name"));
+        t.slot = after(n, "air.location_index");
+        if (has(n, "air.write") || has(n, "air.read_write")) t.storage = true;
+        t.handleGlobal = X.handleGlobal(t.storage ? X.imgG : X.texG, t.storage ? "image" : "texture", t.slot, &t);
+        X.resById[nextId] = t; v = X.placeholderFor(nextId++, ty);
+      } else if (kind == "air.sampler") {
+        TexInfo s; s.slot = after(n, "air.location_index"); s.dim = "sampler";
+        s.handleGlobal = X.handleGlobal(X.smpG, "sampler", s.slot, nullptr);
+        X.resById[nextId] = s; v = X.placeholderFor(nextId++, ty);
+      } else if (kind == "air.threadgroup") {
+        int loc = after(n, "air.location_index");
+        unsigned bytes = X.tgLen.count(loc) ? X.tgLen[loc] : 0;
+        if (!bytes) {
+          int64_t es = after(n, "air.arg_type_size", 4);
+          bytes = std::min<int64_t>(32768, std::max<int64_t>(es, es * 512));
+          X.notes.push_back("threadgroup(" + std::to_string(loc) + ") sized by default to " + std::to_string(bytes) + " bytes; pass --tg-len");
+        }
+        auto *at = ArrayType::get(B.getInt8Ty(), bytes);
+        auto *g = new GlobalVariable(M, at, false, GlobalValue::InternalLinkage, UndefValue::get(at), "nvmtl.tg." + std::to_string(loc),
+                                     nullptr, GlobalValue::NotThreadLocal, 3);
+        g->setAlignment(Align(16));
+        v = g;
+      } else if (kernel && kind == "air.thread_position_in_grid") {
+        Value *gid = X.sreg3(44, "nv.glv.adjust_workgroup_id"), *sz = X.sreg3(41, "nv.glv.adjust_workgroup_size"),
+              *lid = X.sreg3(38, "nv.glv.adjust_local_id");
+        Value *base = UndefValue::get(gid->getType());
+        for (unsigned i = 0; i < 3; ++i) base = B.CreateInsertElement(base, X.pushWord(3 + i), i);
+        v = asTy(B.CreateAdd(B.CreateAdd(B.CreateMul(gid, sz), lid), base));
+      } else if (kernel && kind == "air.threadgroup_position_in_grid") {
+        Value *gid = X.sreg3(44, "nv.glv.adjust_workgroup_id"), *base = UndefValue::get(gid->getType());
+        for (unsigned i = 0; i < 3; ++i) base = B.CreateInsertElement(base, X.pushWord(6 + i), i);
+        v = asTy(B.CreateAdd(gid, base));
+      } else if (kernel && kind == "air.thread_position_in_threadgroup") v = asTy(X.sreg3(38, "nv.glv.adjust_local_id"));
+      else if (kernel && kind == "air.threads_per_threadgroup") v = asTy(X.sreg3(41, "nv.glv.adjust_workgroup_size"));
+      else if (kernel && kind == "air.thread_index_in_threadgroup") {
+        Value *l = X.sreg3(38, "nv.glv.adjust_local_id"), *s = X.sreg3(41, "nv.glv.adjust_workgroup_size");
+        auto e = [&](Value *x, unsigned i) { return B.CreateExtractElement(x, i); };
+        v = asTy(B.CreateAdd(e(l, 0), B.CreateMul(e(s, 0), B.CreateAdd(e(l, 1), B.CreateMul(e(s, 1), e(l, 2))))));
+      } else if (kernel && (kind == "air.threads_per_grid" || kind == "air.threadgroups_per_grid")) {
+        unsigned first = kind == "air.threads_per_grid" ? 0 : 9;
+        Value *groups = X.sreg3(47, nullptr); X.usesNumGroups = true;
+        Value *r = UndefValue::get(groups->getType());
+        for (unsigned i = 0; i < 3; ++i) {
+          Value *w = X.pushWord(first + i);
+          Value *ind = B.CreateICmpNE(B.CreateAnd(w, B.getInt32(0x80000000u)), B.getInt32(0));
+          Value *g = B.CreateExtractElement(groups, i);
+          Value *gpu = first == 0 ? B.CreateMul(g, B.CreateAnd(w, B.getInt32(0x7fffffff))) : g;
+          r = B.CreateInsertElement(r, B.CreateSelect(ind, gpu, w), i);
+        }
+        v = asTy(r);
+      } else if (kind == "air.thread_index_in_simdgroup") v = asTy(X.sreg(12));
+      else if (kind == "air.threads_per_simdgroup" || kind == "air.thread_execution_width") v = asTy(B.getInt32(32));
+      else if (kernel && (kind == "air.simdgroup_index_in_threadgroup" || kind == "air.simdgroups_per_threadgroup" ||
+                          kind == "air.quadgroup_index_in_threadgroup" || kind == "air.thread_index_in_quadgroup")) {
+        Value *l = X.sreg3(38, "nv.glv.adjust_local_id"), *s = X.sreg3(41, "nv.glv.adjust_workgroup_size");
+        auto e = [&](Value *x, unsigned i) { return B.CreateExtractElement(x, i); };
+        Value *lin = B.CreateAdd(e(l, 0), B.CreateMul(e(s, 0), B.CreateAdd(e(l, 1), B.CreateMul(e(s, 1), e(l, 2)))));
+        Value *tot = B.CreateMul(B.CreateMul(e(s, 0), e(s, 1)), e(s, 2));
+        if (kind == "air.simdgroup_index_in_threadgroup") v = asTy(B.CreateLShr(lin, 5));
+        else if (kind == "air.simdgroups_per_threadgroup") v = asTy(B.CreateLShr(B.CreateAdd(tot, B.getInt32(31)), 5));
+        else if (kind == "air.quadgroup_index_in_threadgroup") v = asTy(B.CreateLShr(lin, 2));
+        else v = asTy(B.CreateAnd(X.sreg(12), B.getInt32(3)));
+      } else if (vs && kind == "air.vertex_input") {
+        int loc = after(n, "air.location_index");
+        Type *et = ty->getScalarType();
+        unsigned k = ty->isVectorTy() ? cast<FixedVectorType>(ty)->getNumElements() : 1;
+        Type *rt = et->isFloatingPointTy() ? X.f32() : X.i32();
+        if (k > 1) rt = FixedVectorType::get(rt, k);
+        v = X.readAttr(rt, 0, kUserSlotBase + loc);
+        if (rt != ty) v = et->isFloatingPointTy() ? B.CreateFPTrunc(v, ty) : B.CreateTrunc(v, ty);
+      } else if (vs && kind == "air.vertex_id") v = asTy(X.readAttr(X.i32(), 2, 1));
+      else if (vs && kind == "air.instance_id") v = asTy(X.readAttr(X.i32(), 0, 3));  // slot of gl_InstanceIndex in the corpus
+      else if (fs && kind == "air.position") v = X.readAttr(FixedVectorType::get(X.f32(), 4), 0, 0);
+      else if (fs && kind == "air.front_facing") v = B.CreateTrunc(X.readAttr(X.i32(), 2, 17), ty);
+      else if (fs && kind == "air.sample_id") v = asTy(X.sreg(2));
+      else if (fs && kind == "air.point_coord") v = X.readAttr(FixedVectorType::get(X.f32(), 2), 4, 7);
+      else if (fs && kind == "air.fragment_input") {
+        std::string key = mdstr(n->getOperand(2));
+        unsigned slot = X.slotFor(key);
+        Type *et = ty->getScalarType();
+        unsigned k = ty->isVectorTy() ? cast<FixedVectorType>(ty)->getNumElements() : 1;
+        Type *rt = et->isFloatingPointTy() ? X.f32() : X.i32();
+        if (k > 1) rt = FixedVectorType::get(rt, k);
+        bool flat = has(n, "air.flat") || !et->isFloatingPointTy(), noper = has(n, "air.no_perspective");
+        unsigned readKind = 0;
+        if (flat) X.prop({(int)slot, 1, 1, 4, 1});
+        else if (has(n, "air.sample")) fail("metadata", "sample-rate interpolation (needs NVIDIA's sample-index sequence)");
+        else if (has(n, "air.centroid")) { readKind = 4; X.prop(noper ? std::vector<int>{(int)slot, 1, 3, 2, 2, 4, 1} : std::vector<int>{(int)slot, 2, 2, 4, 1}); }
+        else X.prop(noper ? std::vector<int>{(int)slot, 1, 3, 4, 1} : std::vector<int>{(int)slot, 4, 1});
+        v = X.readAttr(rt, readKind, slot);
+        if (rt != ty) v = et->isFloatingPointTy() ? B.CreateFPTrunc(v, ty) : B.CreateTrunc(v, ty);
+      } else if (kind == "air.stage_in" || kind == "air.patch_input")
+        fail("metadata", "stage_in of a kernel or patch input");
+      else fail("metadata", "argument kind not translated yet: " + kind);
+      args[idx] = v;
+    }
+    for (unsigned i = 0; i < args.size(); ++i) if (!args[i]) fail("metadata", "AIR argument without input metadata: #" + Twine(i));
+
+    CallInst *call = B.CreateCall(air, args);
+    Value *ret = call;
+    auto field = [&](unsigned i) -> Value * { return ret->getType()->isStructTy() ? B.CreateExtractValue(ret, i) : ret; };
+    auto to32 = [&](Value *v) -> Value * {
+      Type *et = v->getType()->getScalarType();
+      if (et->isFloatTy() || et->isIntegerTy(32)) return v;
+      unsigned k = v->getType()->isVectorTy() ? cast<FixedVectorType>(v->getType())->getNumElements() : 1;
+      Type *t = et->isFloatingPointTy() ? X.f32() : X.i32(); if (k > 1) t = FixedVectorType::get(t, k);
+      return et->isFloatingPointTy() ? B.CreateFPExt(v, t) : B.CreateZExt(v, t);
+    };
+    if (outs)
+      for (unsigned i = 0; i < outs->getNumOperands(); ++i) {
+        auto *n = cast<MDNode>(outs->getOperand(i)); std::string kind = mdstr(n->getOperand(0));
+        if (kind == "air.position" && vs) { X.writeAttr(field(i), 0, 0); X.prop({0, 3, 2}); }
+        else if (kind == "air.vertex_output") { unsigned s = X.slotFor(mdstr(n->getOperand(1))); X.writeAttr(to32(field(i)), 0, s); X.prop({(int)s, 3, 2}); }
+        else if (kind == "air.render_target") {
+          Value *v = to32(field(i)); unsigned rt = mdint(n->getOperand(1));
+          if (!v->getType()->getScalarType()->isFloatTy()) fail("metadata", "integer render target (NVIDIA's integer RT write not measured yet)");
+          auto f = X.decl("llvm.nvvm.write.render.target.comp.f32", B.getVoidTy(), {X.i32(), B.getInt8Ty(), X.f32()});
+          unsigned k = v->getType()->isVectorTy() ? cast<FixedVectorType>(v->getType())->getNumElements() : 1;
+          for (unsigned c = 0; c < k; ++c) B.CreateCall(f, {B.getInt32(rt), B.getInt8(c), k > 1 ? B.CreateExtractElement(v, c) : v});
+        } else if (kind == "air.depth" && fs) {
+          B.CreateCall(X.decl("llvm.nvvm.write.frag.depth", B.getVoidTy(), {X.f32()}), {to32(field(i))});
+        } else if (kind == "air.sample_mask" && fs) {
+          B.CreateCall(X.decl("llvm.nvvm.write.coverage", B.getVoidTy(), {X.i32()}), {to32(field(i))});
+        } else fail("metadata", "output not translated yet: " + kind);
+      }
+    else if (!air->getReturnType()->isVoidTy()) fail("metadata", "kernel with a return value");
+    B.CreateRetVoid();
+
+    // ---- inline everything into main_4 ----
+    for (bool again = true; again;) {
+      again = false;
+      std::vector<CallInst *> calls;
+      for (Instruction &I : instructions(entry))
+        if (auto *ci = dyn_cast<CallInst>(&I)) if (Function *f = ci->getCalledFunction(); f && !f->isDeclaration()) calls.push_back(ci);
+      for (CallInst *ci : calls) {
+        InlineFunctionInfo ifi;
+        if (!InlineFunction(*ci, ifi).isSuccess()) fail("legalization", "cannot inline " + ci->getCalledFunction()->getName());
+        again = true;
+      }
+    }
+    // the AIR functions are inlined: drop every other body (their uses of globals and placeholders go with them)
+    for (Function &F : M) if (&F != entry && !F.isDeclaration()) F.dropAllReferences();
+    for (Function &F : make_early_inc_range(M)) if (&F != entry && !F.isDeclaration() && F.use_empty()) F.eraseFromParent();
+    for (Function &F : make_early_inc_range(M)) if (&F != entry && !F.isDeclaration()) { F.deleteBody(); }
+    // constexpr samplers: each __air_sampler_state global becomes a static sampler slot
+    {
+      unsigned k = 0;
+      for (GlobalVariable &g : make_early_inc_range(M.globals())) {
+        if (!g.getName().starts_with("__air_sampler_state")) continue;
+        bool inEntry = false;
+        for (User *u : g.users()) if (auto *ui = dyn_cast<Instruction>(u); ui && ui->getFunction() == entry) inEntry = true;
+        if (!inEntry) continue;
+        TexInfo s; s.slot = 16 + k++; s.dim = "sampler";
+        s.handleGlobal = X.handleGlobal(X.smpG, "sampler", s.slot, nullptr);
+        if (auto *cd = dyn_cast_or_null<ConstantDataArray>(g.hasInitializer() ? g.getInitializer() : nullptr))
+          for (unsigned w = 0; w < 2 && w < cd->getNumElements(); ++w) X.res.back().words[w] = cd->getElementAsInteger(w);
+        int id = nextId++; X.resById[id] = s;
+        for (Use &u : make_early_inc_range(g.uses())) {
+          if (auto *ui = dyn_cast<Instruction>(u.getUser()); ui && ui->getFunction() != entry) continue;
+          auto *I = dyn_cast<Instruction>(u.getUser());
+          if (!I) fail("legalization", "a constexpr sampler used in a constant expression");
+          IRBuilder<>::InsertPointGuard gd(B);
+          if (auto *phi = dyn_cast<PHINode>(I)) B.SetInsertPoint(phi->getIncomingBlock(u)->getTerminator()); else B.SetInsertPoint(I);
+          u.set(X.placeholderFor(id, g.getType()));
+        }
+        if (g.use_empty()) g.eraseFromParent();
+      }
+    }
+
+    // initialized constant-space data (lookup tables): a private copy, as NVIDIA's own lowering does for const arrays
+    for (GlobalVariable &g : make_early_inc_range(M.globals())) {
+      if (g.getAddressSpace() != 2 || g.use_empty()) continue;
+      if (!g.hasInitializer() || isa<UndefValue>(g.getInitializer())) fail("legalization", "constant-space global without a value: " + g.getName());
+      IRBuilder<> eb(&*entry->getEntryBlock().getFirstInsertionPt());
+      AllocaInst *a = eb.CreateAlloca(g.getValueType(), nullptr, g.getName());
+      a->setAlignment(g.getAlign().valueOrOne());
+      eb.CreateStore(g.getInitializer(), a);
+      std::vector<ConstantExpr *> ces;
+      for (User *u : g.users()) if (auto *ce = dyn_cast<ConstantExpr>(u)) ces.push_back(ce);
+      for (ConstantExpr *ce : ces) {
+        for (Use &u : make_early_inc_range(ce->uses()))
+          if (auto *I = dyn_cast<Instruction>(u.getUser())) { Instruction *ni = ce->getAsInstruction(); ni->insertBefore(I); u.set(ni); }
+      }
+      retarget(&g, a);
+    }
+    for (GlobalVariable &g : make_early_inc_range(M.globals())) {
+      if (g.getAddressSpace() == 3 && !g.use_empty()) {
+        X.usesShared = true; X.sharedBytes += M.getDataLayout().getTypeAllocSize(g.getValueType());
+        Res r; r.kind = "shared"; r.glob = g.getName().str(); r.bytes = M.getDataLayout().getTypeAllocSize(g.getValueType()); X.res.push_back(r);
+      }
+    }
+
+    // ---- lower air.* calls; refuse everything else that is not NVVM ----
+    std::set<std::string> airNames = reachableAir(entry);
+    {
+      Lower L(X);
+      std::vector<CallInst *> calls;
+      for (Instruction &I : instructions(entry)) if (auto *ci = dyn_cast<CallInst>(&I)) calls.push_back(ci);
+      std::vector<std::string> pending;
+      for (CallInst *ci : calls) {
+        try { L.call(ci); } catch (Fail &f) { if (f.cat != "intrinsic") throw; pending.push_back(f.msg); }
+      }
+      if (!pending.empty()) {
+        std::set<std::string> u(pending.begin(), pending.end()); std::string all;
+        for (auto &s : u) all += (all.empty() ? "" : "; ") + s;
+        fail("intrinsic", all);
+      }
+    }
+    // the placeholders were consumed by the texture lowering; anything left means a texture escaped into memory
+    for (Function *p : X.placeholder) if (p) {
+      for (User *u : make_early_inc_range(p->users())) {
+        auto *ci = cast<CallInst>(u);
+        if (!ci->use_empty()) {
+          bool deadOnly = true;
+          for (User *uu : ci->users()) if (!isa<Instruction>(uu) || !cast<Instruction>(uu)->use_empty() || !isa<CastInst>(uu)) deadOnly = false;
+          if (!deadOnly) fail("resource", "a texture or sampler handle used as data (argument buffer or stored pointer)");
+        }
+        for (User *uu : make_early_inc_range(ci->users())) cast<Instruction>(uu)->eraseFromParent();
+        ci->eraseFromParent();
+      }
+      p->eraseFromParent();
+    }
+    normalizeAddressSpaces(X, entry);
+
+    // ---- drop AIR, set the NVVM target ----
+    std::vector<Function *> dead;
+    for (Function &F : M) if (&F != entry && (F.use_empty() || F.getName().starts_with("air."))) dead.push_back(&F);
+    for (Function *F : dead) { if (!F->use_empty()) fail("legalization", "unlowered use of " + F->getName()); F->eraseFromParent(); }
+    for (GlobalVariable &g : make_early_inc_range(M.globals())) if (g.use_empty() && g.getName() != "llvm.used") g.eraseFromParent();
+    if (GlobalVariable *u = M.getGlobalVariable("llvm.used")) u->eraseFromParent();
+    if (GlobalVariable *u = M.getGlobalVariable("llvm.compiler.used")) u->eraseFromParent();
+    std::vector<NamedMDNode *> mds;
+    for (NamedMDNode &N : M.named_metadata()) mds.push_back(&N);
+    for (NamedMDNode *N : mds) N->eraseFromParent();
+    for (Instruction &I : instructions(entry)) {  // AIR's tbaa/alias scopes/loop hints are left as they are; strip debug locs
+      I.setDebugLoc(DebugLoc());
+    }
+    for (GlobalVariable &g : M.globals()) {
+      unsigned as = g.getAddressSpace();
+      if (as != 3 && as != 4) fail("legalization", "global " + g.getName() + " in address space " + Twine(as));
+    }
+    M.setDataLayout(kDataLayout); M.setTargetTriple(kTriple); M.setSourceFileName("AIR");
+
+    // !glvc.bindings: one entry per GLVC type record, the global at a variable's first record
+    std::vector<Metadata *> binds, ifaces;
+    for (Res &r : X.res) {
+      GlobalVariable *g = M.getGlobalVariable(r.glob, true);
+      if (!g) fail("legalization", "lost global " + r.glob);
+      binds.push_back(ValueAsMetadata::get(g)); ifaces.push_back(ValueAsMetadata::get(g));
+      for (unsigned k = 1; k < r.records(); ++k) binds.push_back(nullptr);
+    }
+    M.getOrInsertNamedMetadata("glvc.epi")->addOperand(MDNode::get(C, {ValueAsMetadata::get(entry)}));
+    M.getOrInsertNamedMetadata("glvc.bindings")->addOperand(MDNode::get(C, binds));
+    M.getOrInsertNamedMetadata("glvc.interfaces")->addOperand(MDNode::get(C, ifaces));
+    if (!X.attrProps.empty())
+      M.getOrInsertNamedMetadata("nvvm.annotations")->addOperand(MDNode::get(C,
+          {ValueAsMetadata::get(entry), MDString::get(C, "attribute_properties"), MDNode::get(C, X.attrProps)}));
+
+    std::string verr; raw_string_ostream vos(verr);
+    if (verifyModule(M, &vos)) fail("legalization", "verifier: " + vos.str().substr(0, 400));
+
+    if (!out.empty() && out != "-") {
+      std::error_code ec; raw_fd_ostream os(out, ec);
+      if (ec) fail("stage", "cannot write " + out);
+      if (StringRef(out).ends_with(".ll")) M.print(os, nullptr); else WriteBitcodeToFile(M, os);
+    }
+    // ---- reflection ----
+    std::string j;
+    raw_string_ostream js(j);
+    js << "{\"status\":\"ok\",\"entry\":\"" << jsonEsc(entryName) << "\",\"stage\":\"" << X.stage << "\",\"set\":" << X.set
+       << ",\"local_size\":[" << X.local[0] << "," << X.local[1] << "," << X.local[2] << "],\"buffer_mask\":" << X.bufferMask
+       << ",\"shared_bytes\":" << X.sharedBytes << ",\"uses\":{\"barrier\":" << (X.usesBarrier ? "true" : "false")
+       << ",\"shared\":" << (X.usesShared ? "true" : "false") << ",\"num_groups\":" << (X.usesNumGroups ? "true" : "false")
+       << ",\"subgroup\":" << (X.usesSubgroup ? "true" : "false") << ",\"discard\":" << (X.usesDiscard ? "true" : "false") << "},\"resources\":[";
+    for (size_t i = 0; i < X.res.size(); ++i) {
+      Res &r = X.res[i];
+      js << (i ? "," : "") << "{\"kind\":\"" << r.kind << "\",\"global\":\"" << r.glob << "\",\"set\":" << r.set << ",\"binding\":" << r.binding
+         << ",\"slot\":" << r.slot << ",\"bytes\":" << r.bytes << ",\"dim\":\"" << r.dim << "\",\"comp\":\"" << r.comp << "\",\"depth\":"
+         << (r.depth ? "true" : "false") << ",\"words\":[" << r.words[0] << "," << r.words[1] << "]}";
+    }
+    js << "],\"air_intrinsics\":[";
+    { size_t i = 0; for (auto &s : airNames) js << (i++ ? "," : "") << "\"" << s << "\""; }
+    js << "],\"notes\":[";
+    for (size_t i = 0; i < X.notes.size(); ++i) js << (i ? "," : "") << "\"" << jsonEsc(X.notes[i]) << "\"";
+    js << "]}";
+    js.flush();
+    if (!reflectPath.empty()) { std::error_code ec; raw_fd_ostream os(reflectPath, ec); os << j << "\n"; }
+    if (classify) llvm::outs() << j << "\n";
+    return 0;
+  } catch (Fail &f) {
+    if (classify) {
+      llvm::outs() << "{\"status\":\"refused\",\"stage\":\"" << stageForJson << "\",\"category\":\"" << f.cat << "\",\"message\":\"" << jsonEsc(f.msg) << "\"}\n";
+      return 0;
+    }
+    errs() << "air2nvvm: [" << f.cat << "] " << f.msg << "\n";
+    return 2;
   }
-  if (in.empty()) die("usage: air2nvvm <air.ll|air.bc> -o out.bc --link name=loc,...");
-  LLVMContext C; SMDiagnostic err;
-  std::unique_ptr<Module> M = parseIRFile(in, err, C);
-  if (!M) { err.print("air2nvvm", errs()); return 2; }
-  Ctx X(*M);
-  for (StringRef rest = linkArg; !rest.empty();) {
-    auto [item, tail] = rest.split(','); rest = tail;
-    auto [k, v] = item.split('='); X.link[k.str()] = std::stoul(v.str());
-  }
-
-  NamedMDNode *vs = M->getNamedMetadata("air.vertex"), *fs = M->getNamedMetadata("air.fragment");
-  if (M->getNamedMetadata("air.kernel")) die("kernels: not in v0 (compute needs workgroup/resource records)");
-  if (!vs == !fs) die("need exactly one of !air.vertex / !air.fragment");
-  bool isVS = vs != nullptr;
-  MDNode *desc = (isVS ? vs : fs)->getOperand(0);
-  auto *air = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue());
-  auto *outs = cast<MDNode>(desc->getOperand(1)), *ins = cast<MDNode>(desc->getOperand(2));
-
-  // New entry: void main_4() noinline, like NVIDIA's own lowering.
-  Function *entry = Function::Create(FunctionType::get(Type::getVoidTy(C), false), GlobalValue::ExternalLinkage, "main_4", *M);
-  entry->addFnAttr(Attribute::NoInline);
-  X.B.SetInsertPoint(BasicBlock::Create(C, "entry", entry));
-
-  std::vector<Value *> args(air->arg_size(), nullptr);
-  for (const MDOperand &op : ins->operands()) {
-    auto *n = cast<MDNode>(op);
-    unsigned idx = mdint(n->getOperand(0)); std::string kind = mdstr(n->getOperand(1));
-    Type *ty = air->getArg(idx)->getType();
-    Type *rd = ty->isIntegerTy() && !ty->isIntegerTy(32) ? Type::getInt32Ty(C) : ty;
-    Value *v = nullptr;
-    if (kind == "air.vertex_input") {
-      unsigned loc = mdint(n->getOperand(3));
-      v = X.readAttr(rd, 0, kUserSlotBase + loc);
-    } else if (kind == "air.vertex_id") v = X.readAttr(rd, 2, 1);
-    else if (kind == "air.instance_id") v = X.readAttr(rd, 0, 3); // hypothesis: slot of gl_InstanceIndex in corpus
-    else if (kind == "air.position" && !isVS) v = X.readAttr(rd, 0, 0);
-    else if (kind == "air.fragment_input") {
-      unsigned slot = X.slotFor(userName(n));
-      if (has(n, "air.flat")) X.prop({(int)slot, 1, 1, 4, 1});
-      else if (has(n, "air.no_perspective") || has(n, "air.sample") || has(n, "air.centroid"))
-        die("fragment_input interpolation not in v0: " + userName(n));
-      else X.prop({(int)slot, 4, 1});
-      v = X.readAttr(rd, 0, slot);
-    } else die("input not supported in v0: " + kind);
-    if (rd != ty) v = X.B.CreateTrunc(v, ty);
-    args[idx] = v;
-  }
-  for (unsigned i = 0; i < args.size(); ++i) if (!args[i]) die("AIR argument without input metadata: #" + Twine(i));
-
-  CallInst *call = X.B.CreateCall(air, args);
-  Value *ret = call;
-  auto field = [&](unsigned i) -> Value * {
-    return ret->getType()->isStructTy() ? X.B.CreateExtractValue(ret, i) : ret;
-  };
-  for (unsigned i = 0; i < outs->getNumOperands(); ++i) {
-    auto *n = cast<MDNode>(outs->getOperand(i)); std::string kind = mdstr(n->getOperand(0));
-    if (kind == "air.position" && isVS) { X.writeAttr(field(i), 0, 0); X.prop({0, 3, 2}); }
-    else if (kind == "air.vertex_output") { unsigned s = X.slotFor(userName(n)); X.writeAttr(field(i), 0, s); X.prop({(int)s, 3, 2}); }
-    else if (kind == "air.render_target") X.writeRT(mdint(n->getOperand(1)), field(i));
-    else die("output not supported in v0: " + kind);
-  }
-  X.B.CreateRetVoid();
-
-  // Inline the AIR body into main_4, then lower AIR intrinsics inside it.
-  InlineFunctionInfo ifi;
-  if (!InlineFunction(*call, ifi).isSuccess()) die("cannot inline AIR entry");
-  std::vector<CallInst *> calls;
-  for (auto &BB : *entry) for (auto &I : BB) if (auto *ci = dyn_cast<CallInst>(&I)) calls.push_back(ci);
-  for (CallInst *ci : calls) if (Value *r = lowerAirCall(X, ci)) { ci->replaceAllUsesWith(r); ci->eraseFromParent(); }
-
-  // Drop AIR: functions, named metadata, module flags; set the NVVM target.
-  air->eraseFromParent();
-  std::vector<Function *> dead;
-  for (Function &F : *M) if (F.getName().starts_with("air.") && F.use_empty()) dead.push_back(&F);
-  for (Function *F : dead) F->eraseFromParent();
-  std::vector<NamedMDNode *> mds;
-  for (NamedMDNode &N : M->named_metadata()) mds.push_back(&N);
-  for (NamedMDNode *N : mds) N->eraseFromParent();
-  M->setDataLayout(kDataLayout); M->setTargetTriple(kTriple); M->setSourceFileName("AIR");
-
-  auto *epi = M->getOrInsertNamedMetadata("glvc.epi");
-  epi->addOperand(MDNode::get(C, {ValueAsMetadata::get(entry)}));
-  M->getOrInsertNamedMetadata("glvc.bindings")->addOperand(MDNode::get(C, {}));
-  M->getOrInsertNamedMetadata("glvc.interfaces")->addOperand(MDNode::get(C, {}));
-  if (!X.attrProps.empty())
-    M->getOrInsertNamedMetadata("nvvm.annotations")->addOperand(MDNode::get(C,
-        {ValueAsMetadata::get(entry), MDString::get(C, "attribute_properties"), MDNode::get(C, X.attrProps)}));
-
-  if (verifyModule(*M, &errs())) die("verifier failed");
-  std::error_code ec; raw_fd_ostream os(out, ec);
-  if (ec) die("cannot write " + out);
-  if (StringRef(out).ends_with(".ll")) M->print(os, nullptr); else WriteBitcodeToFile(*M, os);
-  return 0;
 }
