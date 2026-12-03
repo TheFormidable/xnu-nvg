@@ -18,7 +18,7 @@ static nvg_index_fn index_query;
 static nvg_register_fn register_query;
 static nvg_root_alloc_fn root_alloc;
 static nvg_root_free_fn root_free;
-static nvg_gpu_info_fn gpu_info;
+static nvg_gpu_info_fn gpu_info,root_discovery;
 static nvg_roundtrip_fn roundtrip,zero_memory;
 static nvg_notifier_fn notifier_read;
 static nvg_userd_fn userd_read;
@@ -394,8 +394,88 @@ static int channel_schedule(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* Additional read-only controls on the existing root-only profile.
+ * No child allocation callback or raw user-selected escape is enabled. */
+int nvg_vfd_enable_root_discovery(nvg_gpu_info_fn fn){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!root_alloc||!card_query||gpu_info||!fn)?22:0;
+    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    if(!rc&&root_discovery)rc=16;
+    if(!rc)root_discovery=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+static int validate_ids(const uint32_t *ids,uint32_t gpu,unsigned *count){
+    unsigned n=0;
+    while(n<NVG_GPU_IDS_MAX&&ids[n]!=NVG_GPU_INVALID_ID){
+        if(ids[n]!=gpu||n)return 5;
+        n++;
+    }
+    for(unsigned i=n;i<NVG_GPU_IDS_MAX;i++)if(ids[i]!=NVG_GPU_INVALID_ID)return 5;
+    *count=n;return 0;
+}
+static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
+    union {struct nvg_gpu_probed_ids probed;struct nvg_gpu_attached_ids attached;
+           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;} data;
+    memset(&data,0,sizeof(data));
+    size_t bytes;
+    switch(arg->cmd){
+        case NVG_GPU_PROBED_IDS:bytes=sizeof(data.probed);break;
+        case NVG_GPU_ATTACHED_IDS:bytes=sizeof(data.attached);break;
+        case NVG_GPU_PCI_INFO:bytes=sizeof(data.pci);break;
+        case NVG_GPU_ID_INFO:bytes=sizeof(data.info);break;
+        default:return 95;
+    }
+    if(arg->flags||arg->size!=bytes)return 95;
+    if(!arg->params)return 14;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        if(o->device)rc=25;
+        else if(!root_discovery)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!o->root||!o->card_known||arg->client!=o->root||arg->object!=o->root)rc=22;
+        else{
+            rc=0;
+            if(arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ID_INFO){
+                uint32_t id;memcpy(&id,(const void*)(uintptr_t)arg->params,sizeof(id));
+                if(id!=o->gpu_id)rc=22;
+                else if(arg->cmd==NVG_GPU_PCI_INFO)data.pci.gpu_id=id;
+                else data.info.gpu_id=id;
+            }
+            if(!rc){
+                struct nvg_rm_control q={.client=o->root,.object=o->root,.cmd=arg->cmd,
+                    .params=(uintptr_t)&data,.size=(uint32_t)bytes,.status=UINT32_MAX};
+                rc=root_discovery(context,o->cookie,&q);
+                if(!rc&&(q.client!=o->root||q.object!=o->root||q.cmd!=arg->cmd||q.flags||
+                         q.params!=(uintptr_t)&data||q.size!=bytes||q.status==UINT32_MAX))rc=5;
+                if(!rc&&!q.status){
+                    unsigned n=0,m=0;
+                    if(arg->cmd==NVG_GPU_PROBED_IDS){
+                        rc=validate_ids(data.probed.ids,o->gpu_id,&n);
+                        if(!rc)rc=validate_ids(data.probed.excluded,o->gpu_id,&m);
+                        if(!rc&&n+m>1)rc=5;
+                    }else if(arg->cmd==NVG_GPU_ATTACHED_IDS)
+                        rc=validate_ids(data.attached.ids,o->gpu_id,&n);
+                    else if(arg->cmd==NVG_GPU_PCI_INFO&&
+                            (data.pci.gpu_id!=o->gpu_id||data.pci.bus>255||data.pci.slot>31))rc=5;
+                    else if(arg->cmd==NVG_GPU_ID_INFO&&data.info.gpu_id!=o->gpu_id)rc=5;
+                    if(!rc)memcpy((void*)(uintptr_t)arg->params,&data,bytes);
+                }
+                if(!rc)arg->status=q.status;
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(!arg)return 14;
+    if(arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO)
+        return discover_root(fd,arg);
+    if(arg->cmd==NVG_GPU_ID_INFO){
+        pthread_mutex_lock(&lock);int discovery=root_discovery!=NULL;pthread_mutex_unlock(&lock);
+        if(discovery)return discover_root(fd,arg);
+    }
     if(arg->cmd==NVG_CHANNEL_SCHEDULE)return channel_schedule(fd,arg);
     if(arg->cmd==NVG_CHANNEL_BIND||arg->cmd==NVG_CHANNEL_TOKEN_INDEX||arg->cmd==NVG_CHANNEL_TOKEN)return channel_control(fd,arg);
     if(arg->cmd!=NVG_GPU_ID_INFO)return subdevice_query(fd,arg);
@@ -1050,6 +1130,25 @@ int nvg_vfd_dma_unmap(nvg_vfd fd,struct nvg_dma_unmap *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* Host-only terminal worker cleanup. No arbitrary guest handle is
+ * accepted: use the root recorded by this registry. No child profile. */
+int nvg_vfd_worker_free_root(nvg_vfd fd){
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;struct nvg_rm_free f={0};
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        if(o->device||!o->root)rc=0;
+        else if(gpu_info||o->root_uncertain)rc=16;
+        else if(!root_free)rc=95;
+        else{f.root=f.object=o->root;rc=0;}
+    }
+    pthread_mutex_unlock(&lock);
+    if(!rc&&f.root){
+        rc=nvg_vfd_root_free(fd,&f);
+        if(!rc&&f.status)rc=5;
+    }
+    return rc;
+}
 static void release_object(unsigned j){
     struct object *o=&objects[j];
     if(!--o->refs){
@@ -1074,6 +1173,6 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }

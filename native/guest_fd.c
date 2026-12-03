@@ -238,6 +238,30 @@ int nvg_guest_close(int fd){
     if(!rc){table[fd]=(struct entry){0};generations[fd]++;}
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
+/* Only on the terminal path of the isolated worker. Close device
+ * descriptors first, then controls; try explicit owned root free before
+ * final close. No ordinary host descriptor is touched. */
+int nvg_guest_worker_close_rm(void){
+#ifdef __APPLE__
+    if(!pthread_main_np()||pthread_is_threaded_np())return 16;
+#endif
+    pthread_mutex_lock(&lock);
+    int rc=0;
+    for(int kind=DEVICE;kind>=CONTROL;kind--){
+        for(int i=0;i<LIMIT;i++)if(table[i].kind==kind){
+            struct entry *e=&table[i];
+            if(e->claimed){if(!rc)rc=16;continue;}
+            if(kind==CONTROL){
+                int err=nvg_vfd_worker_free_root(e->token);
+                if(err&&!rc)rc=err;
+            }
+            int err=nvg_vfd_close(e->token);
+            if(err){if(!rc)rc=err;}
+            else{*e=(struct entry){0};generations[i]++;}
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 /* Pin ordinary open-file descriptions using a private native duplicate.
  * No registry lock held during a potentially blocking read/write. */
 int nvg_guest_pin_native(int fd){

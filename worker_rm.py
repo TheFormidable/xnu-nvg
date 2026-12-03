@@ -65,3 +65,14 @@ def start(abi,version,emit,roots=False):
     emit('rm_preflight',profile=profile,version=actual,pci_vendor=hex(card.pci.vendor),
          pci_device=hex(card.pci.device),gpu_id=card.gpu_id,minor=card.minor,caps=hex(caps.value),
          device_index=index.value,virtual_nodes=['/dev/nvidiactl','/dev/nvidia0'],**stats)
+
+def finish(abi,emit):
+    """Terminal only; never resume guest execution after cleanup."""
+    lib=abi.lib
+    before=snapshot(lib)
+    rc=fn(lib,'nvg_guest_worker_close_rm',[])()
+    stop=fn(lib,'nvg_nvrm_stop',[])() if rc==0 else None
+    after=snapshot(lib)
+    emit('rm_terminal_cleanup',cleanup_rc=rc,stop_rc=stop,
+         open_before=before['opened']-before['closed'],**after)
+    return rc==0 and stop==0 and after['opened']==after['closed'] and not after['close_failed']

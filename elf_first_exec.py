@@ -107,6 +107,9 @@ def run_child(args):
             if trace_state is not None:
                 from import_trace import report
                 report(trace_state,mapped,emit)
+            if args.rm_query:
+                from worker_rm import finish
+                if not finish(abi,emit):emit('rm_cleanup_warning',terminal_only=True)
         jobs=[]
         for m in mapped:
             # First run supports DT_INIT only. Refuse unknown init-array ABI.

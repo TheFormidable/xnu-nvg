@@ -5,6 +5,17 @@
 #define NVG_ESC_RM_CONTROL 0x2au
 #define NVG_IOCTL_RM_CONTROL UINT64_C(0xc020462a)
 #define NVG_GPU_ID_INFO 0x205u
+#define NVG_GPU_PROBED_IDS 0x214u
+#define NVG_GPU_ATTACHED_IDS 0x201u
+#define NVG_GPU_PCI_INFO 0x21bu
+#define NVG_GPU_IDS_MAX 32u
+#define NVG_GPU_INVALID_ID UINT32_MAX
+struct nvg_gpu_probed_ids {uint32_t ids[32],excluded[32],flags[32];};
+struct nvg_gpu_attached_ids {uint32_t ids[32];};
+struct nvg_gpu_pci_info {uint32_t gpu_id,domain;uint16_t bus,slot;};
+_Static_assert(sizeof(struct nvg_gpu_probed_ids)==384&&offsetof(struct nvg_gpu_probed_ids,flags)==256,"GET_PROBED_IDS");
+_Static_assert(sizeof(struct nvg_gpu_attached_ids)==128,"GET_ATTACHED_IDS");
+_Static_assert(sizeof(struct nvg_gpu_pci_info)==12,"GET_PCI_INFO");
 #define NVG_RM_DEVICE 0x80u
 #define NVG_RM_SUBDEVICE 0x2080u
 struct nvg_rm_control {uint32_t client,object,cmd,flags;uint64_t params;uint32_t size,status;};

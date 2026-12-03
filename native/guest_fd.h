@@ -17,6 +17,8 @@ int nvg_guest_dup(int fd,int minimum,int cloexec);
 int nvg_guest_getfd(int fd);
 int nvg_guest_setfd(int fd,int flags);
 int nvg_guest_close(int fd);
+/* Host-only, terminal never-threaded worker cleanup; no further guest calls. */
+int nvg_guest_worker_close_rm(void);
 ssize_t nvg_guest_read(int fd,void *buf,size_t n);
 ssize_t nvg_guest_write(int fd,const void *buf,size_t n);
 int nvg_guest_caps(int fd,uint64_t *out);
