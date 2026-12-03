@@ -28,7 +28,7 @@ Salida: CVPixelBuffer sobre IOSurface en VRAM ─► importada como en [05] ─�
 
 | opción | ventaja | coste | decisión |
 |---|---|---|---|
-| **V1 Vulkan Video del ICD NVIDIA** | mismo runtime que los gráficos, sin CUDA, códecs que NVIDIA ya soporta en Blackwell (AV1 incluido en el driver de Linux) | depende de que el ICD 620.70.06 anuncie `VK_KHR_video_*` a través de la fachada **[P]** | **preferida** |
+| **V1 Vulkan Video del ICD NVIDIA** (anunciado: decode H.264/H.265/AV1/VP9 y encode H.264/H.265/AV1 **[DF, enumeración]**, ver [09](09-capacidades-medidas.md)) | mismo runtime que los gráficos, sin CUDA, códecs que NVIDIA ya soporta en Blackwell (AV1 incluido en el driver de Linux) | depende de que el ICD 620.70.06 anuncie `VK_KHR_video_*` a través de la fachada **[P]** | **preferida** |
 | V2 `libnvcuvid` / `libnvidia-encode` de NVIDIA | API de NVIDIA completa (NVDEC/NVENC SDK) | requiere el módulo CUDA (grupo F) y un cierre ELF mayor | alternativa si V1 no está o no cubre codificación |
 | V3 programar las clases a mano (modelo NVEncVT) | ninguna dependencia | repite el modelo NVK, se rompe con cada arquitectura | descartada |
 
