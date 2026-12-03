@@ -3864,6 +3864,30 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
     fprintf(stderr,"NVG_WORKER_SPARSE_MAP_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x offset=0x%llx\n",rc,q.status,(unsigned long long)arg->length,arg->flags,(unsigned long long)q.dma_offset);
     return rc;
 }
+/* Diagnostic: what an owned guest handle names. */
+static const char *handle_kind(struct discovery_root *r,uint32_t h){
+    if(!h)return "none";
+    struct discovery_heap_extra *x=find_extra_heap(r,h);
+    if(x)return x->sparse?"heap_sparse":x->virt?"heap_virtual":"heap_physical";
+    if(h==r->legacy_guest)return "legacy_virtual";
+    if(h==r->va_guest)return "vaspace";
+    if(h==r->device_guest||h==r->subdevice_guest)return "device";
+    if(h==r->heap_memory||h==r->heap_virtual)return "heap_primary";
+    if(h==r->fbmem_guest||h==r->regmem_guest)return "fb_or_regmem";
+    for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].guest==h)return "notifier";
+    for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)if(r->sems[k].native&&r->sems[k].guest==h)return "semaphore";
+    for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].native&&r->subres[k].guest==h)return "subresource";
+    for(unsigned k=0;k<DISCOVERY_EVENT_MAX;k++)if(r->events[k].native&&r->events[k].guest==h)return "event";
+    for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++){if(r->tsg[k].native&&r->tsg[k].guest==h)return "tsg";if(r->tsg[k].native&&tsg_ctx(&r->tsg[k],h)>=0)return "ctxshare";}
+    for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){
+        if(!r->channels[i].native)continue;
+        if(r->channels[i].guest==h)return "channel";
+        for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(r->channels[i].engines[k].native&&r->channels[i].engines[k].guest==h){
+            static char b[32];snprintf(b,sizeof(b),"engine_0x%x",r->channels[i].engines[k].cls);return b;
+        }
+    }
+    return "unknown";
+}
 static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
     if(o->device)return 25;
     if(!dma_map||!dma_unmap)return 95;
@@ -3871,7 +3895,10 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->va_native||arg->device!=r->device_guest)return 22;
     struct discovery_heap_extra *virt=find_extra_heap(r,arg->dma),*phys=find_extra_heap(r,arg->memory);
-    if(!virt||!phys||!virt->virt||phys->virt)return 22;
+    if(!virt||!phys||!virt->virt||phys->virt){
+        fprintf(stderr,"NVG_DMA_MAP_HANDLES dma=%s memory=%s\n",handle_kind(r,arg->dma),handle_kind(r,arg->memory));
+        return 22;
+    }
     if(virt->sparse)return worker_sparse_map_locked(o,r,virt,phys,arg);
     if(virt->bound_memory)return 16;
     /* NVOS46 ordinary owned mapping: access, cache, page size and
