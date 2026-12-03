@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+static int boost_foreign;
 static unsigned calls,closes,mode;
 static uintptr_t order[32];
 int *nvg_errno_location(void);
@@ -426,6 +427,13 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         strcpy(v->branch,"r620");strcpy(v->title,"fixture title");v->changelist=7;v->official_changelist=9;
         q->status=0;return 0;
     }
+    if(q->cmd==NVG_SYNC_BOOST_GROUP_INFO){
+        assert(q->client==q->object&&q->size==2244);
+        struct nvg_sync_boost_info *b=(void*)(uintptr_t)q->params;
+        assert(!b->count);
+        if(boost_foreign){b->count=1;b->groups[0].gpus=1;b->groups[0].ids[0]=0xdead;}
+        q->status=0;return 0;
+    }
     if(q->cmd==NVG_SYSTEM_CPU_INFO){
         assert(q->client==q->object&&q->size==108);
         struct nvg_cpu_info *p=(void*)(uintptr_t)q->params;
@@ -787,6 +795,16 @@ int main(void){
             struct nvg_cpu_info cpu={0};
             gsc.cmd=NVG_SYSTEM_CPU_INFO;gsc.params=(uintptr_t)&cpu;gsc.size=sizeof(cpu);
             assert(!nvg_guest_gpu_info(c,&gsc)&&!gsc.status&&cpu.logical==12&&cpu.physical==6&&cpu.cores==6);
+            {   /* SYNC_GPU_BOOST_GROUP_INFO: exact size, root only; a group naming another GPU is a fault */
+                static struct nvg_sync_boost_info boost;memset(&boost,0x55,sizeof(boost));
+                struct nvg_rm_control bq={.client=a.object,.object=a.object,.cmd=NVG_SYNC_BOOST_GROUP_INFO,.params=(uintptr_t)&boost,.size=sizeof(boost)};
+                bq.size=2240;assert(nvg_guest_gpu_info(c,&bq)==-1&&*e==95);bq.size=sizeof(boost);
+                bq.object=dc.object;assert(nvg_guest_gpu_info(c,&bq)==-1&&*e==22);bq.object=a.object;
+                assert(!nvg_guest_gpu_info(c,&bq)&&!bq.status&&!boost.count&&!boost.groups[15].group&&!boost.groups[0].ids[31]);
+                boost_foreign=1;memset(&boost,0x55,sizeof(boost));
+                assert(nvg_guest_gpu_info(c,&bq)==-1&&*e==5&&boost.count==0x55555555u);
+                boost_foreign=0;
+            }
             {   /* deprecated GET_BUILD_VERSION: V2 from RM, RM's own converter rules, no guest pointer forwarded */
                 struct nvg_build_version bv={0};char d1[64],v1[64],t1[64];
                 struct nvg_rm_control bq={.client=a.object,.object=a.object,.cmd=NVG_SYSTEM_BUILD_VERSION,.params=(uintptr_t)&bv,.size=sizeof(bv)};

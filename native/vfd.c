@@ -1091,7 +1091,7 @@ static struct discovery_root *find_discovery_root(struct object *o,uint32_t hand
 }
 static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
     union {struct nvg_gpu_probed_ids probed;struct nvg_gpu_attached_ids attached;
-           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;struct nvg_gpu_attach_ids attach;struct nvg_gpu_active_ids active;struct nvg_gpu_init_status init;struct nvg_gpu_device_ids devices;struct nvg_gpu_uuid uuid;struct nvg_gsync_ids gsync;struct nvg_cpu_info cpu;} data;
+           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;struct nvg_gpu_attach_ids attach;struct nvg_gpu_active_ids active;struct nvg_gpu_init_status init;struct nvg_gpu_device_ids devices;struct nvg_gpu_uuid uuid;struct nvg_gsync_ids gsync;struct nvg_cpu_info cpu;struct nvg_sync_boost_info boost;} data;
     memset(&data,0,sizeof(data));
     size_t bytes;
     switch(arg->cmd){
@@ -1107,6 +1107,7 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
         case NVG_GPU_UUID_FROM_ID:bytes=sizeof(data.uuid);break;
         case NVG_GSYNC_ATTACHED_IDS:bytes=sizeof(data.gsync);break;
         case NVG_SYSTEM_CPU_INFO:bytes=sizeof(data.cpu);break;
+        case NVG_SYNC_BOOST_GROUP_INFO:bytes=sizeof(data.boost);break;
         default:return 95;
     }
     if(arg->flags||arg->size!=bytes)return 95;
@@ -1216,8 +1217,18 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                         memset(data.cpu.pad2,0,sizeof(data.cpu.pad2));
                         if(data.cpu.cc>1)rc=5;
                     }
+                    if(!rc&&arg->cmd==NVG_SYNC_BOOST_GROUP_INFO){
+                        /* Only groups of this one GPU can exist here; unused entries go back zeroed. */
+                        if(data.boost.count>16)rc=5;
+                        for(unsigned k=0;!rc&&k<data.boost.count;k++){
+                            if(!data.boost.groups[k].gpus||data.boost.groups[k].gpus>32||data.boost.groups[k].bridgeless>1)rc=5;
+                            for(unsigned j=0;!rc&&j<data.boost.groups[k].gpus;j++)if(data.boost.groups[k].ids[j]!=o->gpu_id)rc=5;
+                            memset(data.boost.groups[k].pad,0,sizeof(data.boost.groups[k].pad));
+                        }
+                        if(!rc)memset(data.boost.groups+data.boost.count,0,(16-data.boost.count)*sizeof(data.boost.groups[0]));
+                    }
                     if(!rc&&!transition){
-                        if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO)
+                        if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_SYNC_BOOST_GROUP_INFO)
                             rc=caps_copyout(arg->params,&data,bytes);
                         else memcpy((void*)(uintptr_t)arg->params,&data,bytes);
                     }
@@ -1688,7 +1699,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==NVG_SYSTEM_BUILD_VERSION)return root_build_version(fd,arg);
     if(arg->cmd==NVG_CLIENT_INHERITED_SHARE)return root_share_policy(fd,arg);
     if((arg->cmd>>16)==0xcb33u)return cc_control(fd,arg);
-    if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_GPU_UUID_FROM_ID||arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS||arg->cmd==NVG_GPU_INIT_STATUS||arg->cmd==NVG_GPU_DEVICE_IDS)
+    if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_SYNC_BOOST_GROUP_INFO||arg->cmd==NVG_GPU_UUID_FROM_ID||arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS||arg->cmd==NVG_GPU_INIT_STATUS||arg->cmd==NVG_GPU_DEVICE_IDS)
         return discover_root(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO){
         pthread_mutex_lock(&lock);int discovery=root_discovery!=NULL;pthread_mutex_unlock(&lock);
