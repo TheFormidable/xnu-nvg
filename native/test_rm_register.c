@@ -697,10 +697,10 @@ int main(void){
             struct nvg_rm_control vq={.client=a.object,.object=dc.object,.cmd=0x801c02u,.params=(uintptr_t)video,.size=12};
             assert(!nvg_guest_gpu_info(c,&vq)&&!vq.status&&(video[0]&255)==0x52);
             uint8_t enc[8]={0xaa,0,0,0,0,0,0,0xbb};
-            struct nvg_count_pointer ep={.count=6,.pointer=(uintptr_t)(enc+1)};
-            vq.cmd=0x801b01u;vq.params=(uintptr_t)&ep;vq.size=sizeof(ep);
+            struct nvg_count_pointer enc_caps={.count=6,.pointer=(uintptr_t)(enc+1)};
+            vq.cmd=0x801b01u;vq.params=(uintptr_t)&enc_caps;vq.size=sizeof(enc_caps);
             assert(!nvg_guest_gpu_info(c,&vq)&&!vq.status&&enc[0]==0xaa&&enc[1]==0x52&&enc[7]==0xbb);
-            ep.count=7;assert(nvg_guest_gpu_info(c,&vq)==-1&&*e==95);
+            enc_caps.count=7;assert(nvg_guest_gpu_info(c,&vq)==-1&&*e==95);
             puts("RM_WORKER_VIDEO_WATCHDOG_FIXTURE PASS: native decoder and encoder caps, bounded nested copy, watchdog pair");
             puts("RM_WORKER_PERF_BOOST_FIXTURE PASS: two seconds, owned subdevice, indefinite and foreign refusal");
             puts("RM_WORKER_ICD_HEAP_FIXTURE PASS: exact 128KiB/8448-byte profiles, full range sentinel and free");
@@ -710,10 +710,10 @@ int main(void){
             tp.vaspace=vc.object;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)&&!ta.status&&tsg_allocs==1);
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)==-1&&*e==22&&tsg_allocs==1);
             struct nvg_rm_free tf={.root=a.object,.parent=dc.object,.object=ta.object};
-            struct nvg_ctxshare_params cp={.vaspace=vc.object};
-            struct nvg_rm_alloc64 ca={.root=a.object,.parent=ta.object,.object=0xcef90000,.cls=NVG_RM_CTXSHARE,.params=(uintptr_t)&cp};
-            cp.vaspace=0x89ab;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ca)==-1&&*e==95);
-            cp.vaspace=vc.object;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ca)&&!ca.status);
+            struct nvg_ctxshare_params ctx_params={.vaspace=vc.object};
+            struct nvg_rm_alloc64 ca={.root=a.object,.parent=ta.object,.object=0xcef90000,.cls=NVG_RM_CTXSHARE,.params=(uintptr_t)&ctx_params};
+            ctx_params.vaspace=0x89ab;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ca)==-1&&*e==95);
+            ctx_params.vaspace=vc.object;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ca)&&!ca.status);
             assert(nvg_guest_root_free(c,&tf)==-1&&*e==16&&!tsg_frees);
             struct nvg_rm_free cf={.root=a.object,.parent=ta.object,.object=ca.object};
             assert(!nvg_guest_root_free(c,&cf)&&!cf.status);
