@@ -1,0 +1,4 @@
+define void @main_4() #0 {
+%1 = call i32 @llvm.nvvm.read.attribute.i32(i32 2, i32 17, i32 0, i32 undef, i32 undef)
+%6 = call i32 @llvm.nvvm.read.sreg.i32(i32 2)
+%8 = call <2 x float> @llvm.nvvm.read.attribute.v2f32(i32 4, i32 7, i32 0, i32 undef, i32 undef)

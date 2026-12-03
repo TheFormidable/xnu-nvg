@@ -1,0 +1,17 @@
+# <model> <entry | spv:name | fnv:hex | *> <glvc>; @/ is this directory (air2nvvm-run.sh rewrites it)
+# payload round 8: compute kernels beyond the seven, same memory operations as the driver except int64Oracle (64-bit accesses split in two 32-bit ones; capture n7g)
+5 fnv:57b3c777e3bca340 @/makeIndirect.glvc
+5 fnv:fb24118c7038c65c @/mathOracle.glvc
+5 fnv:1bdfb9bdf0440b8f @/halfOracle.glvc
+5 fnv:15ef2b35ac894c60 @/int32Oracle.glvc
+5 fnv:dd8e71a8585aea2d @/int64Oracle.glvc
+5 fnv:ddbdce58920a0f0f @/dispatchShape.glvc
+5 fnv:c3a5fc1bd1c6bf19 @/bigGrid.glvc
+5 fnv:4f917027f4ca0c04 @/makeDispatchArgs.glvc
+5 fnv:25d47e0338e73baa @/indirectTarget.glvc
+5 fnv:e39be357a8e064f3 @/hazardWrite.glvc
+5 fnv:afe6f7365d6de98d @/hazardRead.glvc
+5 fnv:e0901e2bb45758c9 @/texBufferWrite.glvc
+5 fnv:b73ca76b94411fbf @/packedReads.glvc
+5 fnv:085d37c320e9ec8a @/packedReads.2.glvc
+5 fnv:69a6cad4bed3ba43 @/incr.glvc
