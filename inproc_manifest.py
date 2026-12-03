@@ -189,8 +189,9 @@ def build(root,inventory,order):
     summary['totals']=dict(summary['totals']);summary['manifest_sha256']=digest;summary['order']=order
     return body+'END %s\n'%digest,summary
 
-OPTIONAL_ID=32   # above the base modules (1..5) and their ABI provider slots (6..10)
-OPTIONAL_ALLOWED=('libcuda.so.'+VERSION,)
+# Reviewed optional modules and their fixed ids, above the base modules (1..5) and their ABI
+# provider slots (6..10). Ids are stable: they are the modules' TLS ids as well.
+OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33}
 
 def build_optional(root,base_manifest,name):
     """Stage 146: manifest of one optional module, loaded only when the vendor closure dlopen()s it.
@@ -209,8 +210,9 @@ def build_optional(root,base_manifest,name):
         require(m.sha256==row[4],'base module changed: '+row[2])
         m.module_id=mid;images.append(m)
     path=(root/name).resolve(strict=True);require(path.is_relative_to(root),'path escapes root')
-    opt=Image(path,OPTIONAL_ID<<SHIFT);opt.module_id=OPTIONAL_ID
-    require(opt.tls is None,'optional module with TLS needs a TLS runtime that accepts late templates')
+    oid=OPTIONAL_ALLOWED[name]
+    opt=Image(path,oid<<SHIFT);opt.module_id=oid
+    # dynamic TLS only (DTPMOD64/DTPOFF64 through __tls_get_addr): the template is registered late
     require(opt.span<(1<<SHIFT),'module too large for symbolic base')
     ids={m.module_id:m for m in images+[opt]}
     def sym_ref(value):
@@ -218,7 +220,7 @@ def build_optional(root,base_manifest,name):
         require(mod in ids and off<ids[mod].span,'symbolic value outside modules')
         return mod,off
     summary=dict(format=FORMAT,driver=VERSION,base_manifest_sha256=digest,modules=[],totals=defaultdict(int))
-    lines=['NVGO %d %s %s 1'%(FORMAT,VERSION,digest)]+module_lines(opt,images+[opt],summary,sym_ref,optional=True)
+    lines=['NVGO %d %s %s %d'%(FORMAT,VERSION,digest,oid)]+module_lines(opt,images+[opt],summary,sym_ref,optional=True)
     out='\n'.join(lines)+'\n'
     sha=hashlib.sha256(out.encode()).hexdigest()
     summary['totals']=dict(summary['totals']);summary['manifest_sha256']=sha

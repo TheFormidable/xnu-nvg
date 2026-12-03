@@ -40,7 +40,9 @@ static void show_optional(const char *when) {
 static int optional_is(const char *state) {
     char s[2048] = "", want_s[64]; optional_state(s, sizeof s);
     snprintf(want_s, sizeof want_s, "\"state\":\"%s\"", state);
-    return strstr(s, want_s) != NULL;
+    char *o = strstr(s, "\"slot\":\"libcuda\""), *end = o ? strchr(o, '}') : NULL;   /* libcuda's own object */
+    if (!o || !end) return 0;
+    *end = 0; return strstr(o, want_s) != NULL;
 }
 #define I(name) PFN_##name name = (PFN_##name)gipa(inst, #name); if (!name) { printf("RT_PROBE FAIL missing %s\n", #name); return 2; }
 #define D(name) PFN_##name name = (PFN_##name)gdpa(dev, #name); if (!name) { printf("RT_PROBE FAIL missing %s\n", #name); return 2; }
