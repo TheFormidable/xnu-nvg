@@ -22,6 +22,8 @@ mkdir -p "$B/MacOS" "$D/tmp" || exit 2
 cp "$P" "$B/MacOS/NVMTLDriver"
 ln -s "$INST/Contents/Info.plist" "$B/Info.plist"; ln -s "$INST/Contents/Resources" "$B/Resources"
 for f in "$INST"/Contents/MacOS/*; do n=$(basename "$f"); [ "$n" = NVMTLDriver ] || ln -s "$f" "$B/MacOS/$n"; done
+# NVMTL_TRANSLATE: a development AIR -> SPIR-V translator for this run's bundle only (the installed one is never touched)
+if [ -n "${NVMTL_TRANSLATE:-}" ]; then rm -f "$B/MacOS/libnvmtl_translate.dylib"; cp "$NVMTL_TRANSLATE" "$B/MacOS/libnvmtl_translate.dylib"; fi
 # Fault counters: any rise fails the run. Every name is read; one the kext does not publish reads "absent".
 FAULTS="nvrm_xid_count nvrm_chan_recovered nvrm_chan_gave_up nvrm_chan_dropped nvrm_bugchecks nvrm_rm_asserts
  nvrm_rc_refused nvrm_rc_wait_timeouts nvrm_nano_leaked nvrm_nano_bad_handle nvrm_dma_fail nvrm_dma_leaked nvrm_kmap_nomem
@@ -36,7 +38,7 @@ gauges() { for n in $GAUGES; do printf '%s=%s ' "$n" "$(sysctl -n debug.$n 2>/de
 vmfree() { vm_stat | awk '/page size of/ {ps=$8} /Pages free/ {gsub("\\.","",$3); print $3*ps}'; }
 ws() { pid=$(pgrep -x WindowServer | head -1); echo "$pid $(ps -o lstart= -p "$pid" 2>/dev/null)"; }
 w0=$(ws); c0=$(counters); g0=$(gauges); m0=$(vmfree)
-{ echo "plugin $(shasum -a256 "$P" | cut -c1-64) $P"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64) $ICD"; echo "inst $INST"
+{ echo "plugin $(shasum -a256 "$P" | cut -c1-64) $P"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64) $ICD"; echo "inst $INST"; echo "translator $(shasum -a256 "$B/MacOS/libnvmtl_translate.dylib" | cut -c1-64) ${NVMTL_TRANSLATE:-installed}"
   echo "metaltest $(shasum -a256 "$MT/MetalTest" | cut -c1-64)"; echo "args $*"; echo "windowserver before: $w0"; echo "counters before: $c0"; echo "gauges before: $g0"; echo "host free bytes before: $m0"; } > "$D/env.txt"
 cd "$D" || exit 2
 TMPDIR="$D/tmp" NVMTL_AIRCACHE="$D/aircache" NVG_INPROC_QUIET=${NVG_INPROC_QUIET:-} \

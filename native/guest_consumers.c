@@ -98,9 +98,12 @@ static int mode_flags(const char *m){
     int flags;
     switch(*m++){case 'r':flags=0;break;case 'w':flags=1|0x40|0x200;break;
         case 'a':flags=1|0x40|0x400;break;default:return -1;}
-    int plus=0,binary=0;
-    while(*m){if(*m=='+'&&!plus)plus=1;else if(*m=='b'&&!binary)binary=1;else return -1;m++;}
+    /* glibc's 'e' is O_CLOEXEC at open (NVIDIA's GLCache opens its .toc with "rb+e" and "ab+e");
+       'x', 'c' and 'm' stay refused until something needs them */
+    int plus=0,binary=0,cloexec=0;
+    while(*m){if(*m=='+'&&!plus)plus=1;else if(*m=='b'&&!binary)binary=1;else if(*m=='e'&&!cloexec)cloexec=1;else return -1;m++;}
     if(plus)flags=(flags&~3)|2;
+    if(cloexec)flags|=0x80000;
     return flags;
 }
 static FILE *guest_fopen(const char *path,const char *mode){
@@ -108,14 +111,21 @@ static FILE *guest_fopen(const char *path,const char *mode){
     if(flags<0){fail(22);return NULL;}
     /* Do not even open the control client on a stdio path. */
     if(path&&(!strcmp(path,"/dev/nvidiactl"))){fail(95);return NULL;}
+    /* the host stream takes the mode without 'e': close-on-exec is already on the descriptor */
+    char host_mode[8];size_t n=0;
+    for(const char *c=mode;*c&&n<sizeof host_mode-1;c++)if(*c!='e')host_mode[n++]=*c;
+    host_mode[n]=0;
     int fd=nvg_guest_open(path,flags,0666);if(fd<0)return NULL;
-    FILE *f=nvg_guest_fdopen(fd,mode);
+    FILE *f=nvg_guest_fdopen(fd,host_mode);
     if(!f){int e=*nvg_errno_location();nvg_guest_close(fd);fail(e);}
     return f;
 }
 FILE *nvg_guest_fopen(const char *path,const char *mode){
     FILE *out=guest_fopen(path,mode);
-    nvg_io_log("fopen",path,512,out?0:-1,*nvg_errno_location(),0);return out;
+    /* detail = the mode string's first 8 bytes, little-endian, so a refused mode is visible in the trace */
+    unsigned long md=0;
+    for(int i=0;mode&&i<8&&mode[i];i++)md|=(unsigned long)(unsigned char)mode[i]<<(8*i);
+    nvg_io_log("fopen",path,512,out?0:-1,*nvg_errno_location(),md);return out;
 }
 int nvg_guest_fileno(FILE *f){return get_owner(f,1,0);}
 int nvg_guest_fclose(FILE *f){
