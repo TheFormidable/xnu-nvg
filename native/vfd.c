@@ -7,7 +7,7 @@
 #define MAX 128
 #define DISCOVERY_ROOT_MAX 8
 struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory;int probed,attached,numa_known;int32_t numa;};
-struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie,attach_cookie;int attach_pinned;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie,attach_cookie;int attach_pinned,export_state;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -1189,6 +1189,62 @@ static int free_discovery_subdevice(struct object *o,struct discovery_root *r,st
     if(rc){o->root_uncertain=1;return rc;}
     if(!q.status)r->subdevice_native=r->subdevice_guest=0;
     arg->status=q.status;return 0;
+}
+/* NVIDIA 620.70.06 os.c cliresCtrlCmdOsUnixExportObjectToFd_IMPL
+ * retains the resource using RmExportObject, initializes a separate
+ * control nvfp and releases that reference in native file cleanup.
+ * Fable's nv_get_file_private resolves unbound IOKit client indices
+ * belonging to this process. Never send the Linux guest fd itself.
+ * Only the observed owned heap object and single-object export are enabled.
+ * The export's lifetime is the destination open-file description, not
+ * the original handle or descriptor number. */
+int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const struct nvg_export_fd *input){
+    if(!arg||!input)return 14;
+    if(arg->cmd!=NVG_EXPORT_OBJECT_FD||arg->flags||arg->size!=sizeof(*input)||
+       input->type!=1||input->flags)return 95;
+    pthread_mutex_lock(&lock);
+    int i=find(src),j=find(dst),rc=9;
+    if(ready&&i>=0&&j>=0){
+        struct object *s=&objects[handles[i].object],*d=&objects[handles[j].object];
+        struct discovery_root *r=find_discovery_root(s,arg->client);
+        if(s->device||d->device)rc=25;
+        else if(s==d)rc=22;
+        else if(!root_discovery||!heap_query||!index_query)rc=95;
+        else if(s->root_uncertain||d->root_uncertain||d->export_state)rc=16;
+        else if(!r||arg->object!=r->handle||!r->attached||!r->numa_known||
+                !s->card_known||!d->card_known||s->gpu_id!=d->gpu_id||
+                !d->attach_pinned||!r->device_native||!r->heap_memory||
+                input->device!=r->device_guest||input->parent!=r->device_guest||
+                input->object!=r->heap_memory)rc=22;
+        else{
+            rc=0;
+            for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++)if(d->roots[k].handle)rc=22;
+            uint32_t idx=0;
+            if(!rc)rc=index_query(context,d->cookie,&idx);
+            if(!rc&&idx>INT32_MAX)rc=5;
+            if(!rc){
+                struct nvg_export_fd data={.type=1,.device=r->device_native,
+                    .parent=r->device_native,.object=r->heap_memory,.fd=(int32_t)idx};
+                const struct nvg_export_fd before=data;
+                struct nvg_rm_control q={.client=r->handle,.object=r->handle,
+                    .cmd=NVG_EXPORT_OBJECT_FD,.params=(uintptr_t)&data,
+                    .size=sizeof(data),.status=UINT32_MAX};
+                rc=root_discovery(context,s->cookie,&q);
+                if(!rc&&(q.client!=r->handle||q.object!=r->handle||
+                   q.cmd!=NVG_EXPORT_OBJECT_FD||q.flags||q.params!=(uintptr_t)&data||
+                   q.size!=sizeof(data)||q.status==UINT32_MAX||
+                   memcmp(&data,&before,sizeof(data))))rc=5;
+                /* A transport failure could have committed the export.
+                 * Refuse retries on that destination until native close. */
+                if(rc)d->export_state=2;
+                else{
+                    if(!q.status)d->export_state=1;
+                    arg->status=q.status;
+                }
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
 }
 static int free_discovery_heap(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     if(!r->heap_memory||arg->object!=r->heap_memory||arg->parent!=r->device_guest)return 22;

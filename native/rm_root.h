@@ -49,6 +49,9 @@ struct nvg_heap32 {
     uint64_t total,free;
     union {struct nvg_heap_alloc alloc;struct {uint32_t owner,memory,flags;} release;unsigned char raw[144];} data;
 };
+#define NVG_EXPORT_OBJECT_FD 0x3d05u
+struct nvg_export_fd {uint32_t type,device,parent,object;int32_t fd;uint32_t flags;};
+_Static_assert(sizeof(struct nvg_export_fd)==24&&offsetof(struct nvg_export_fd,fd)==16,"RM export fd ABI");
 struct nvg_dup55 {uint32_t client,parent,object,source_client,source_object,flags,status;};
 _Static_assert(sizeof(struct nvg_heap32)==184&&offsetof(struct nvg_heap32,data)==40,"NVOS32");
 _Static_assert(sizeof(struct nvg_heap_alloc)==120&&offsetof(struct nvg_heap_alloc,size)==48&&offsetof(struct nvg_heap_alloc,attr2)==104,"NVOS32 AllocSize");

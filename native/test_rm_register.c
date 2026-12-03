@@ -13,7 +13,7 @@ static void cl(void *p,uintptr_t c){(void)p;order[closes++]=c;}
 static int idx(void *p,uintptr_t c,uint32_t *o){(void)p;*o=(uint32_t)c+100;return 0;}
 static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);calls++;return mode?5:0;}
 static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries,heap_allocs,heap_frees;
-static unsigned dup_calls,dup_freed,extra_freed,extra_device_freed;
+static unsigned dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls;
 static int32_t numa_node=-1;
 static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
     (void)p;assert(c==17);out->valid=1;out->pci.vendor_id=0x10de;
@@ -71,6 +71,12 @@ static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
 }
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&(q->client==0x1234||q->client==0x1235));
+    if(q->cmd==NVG_EXPORT_OBJECT_FD){
+        assert(q->client==0x1234&&q->object==0x1234&&q->size==24&&!q->flags);
+        const struct nvg_export_fd *x=(void*)(uintptr_t)q->params;
+        assert(x->type==1&&x->device==0x6789&&x->parent==0x6789&&x->object==0x9abc&&x->fd==117&&!x->flags);
+        export_calls++;q->status=export_calls==1?0x57:0;return 0;
+    }
     if(q->cmd==0x00800280u||q->cmd==0x00800289u||q->cmd==0x20800142u||
        q->cmd==0x20800119u||q->cmd==0x20801801u||q->cmd==0x20801315u||q->cmd==0x20801352u){
         int device=q->cmd==0x00800280u||q->cmd==0x00800289u;
@@ -162,7 +168,7 @@ int main(void){
         assert(!nvg_vfd_enable_root_discovery(discovery));
         assert(!nvg_vfd_enable_heap(heap));
         assert(!nvg_vfd_enable_va_dup(dup_va));
-        dup_calls=dup_freed=extra_freed=extra_device_freed=0;
+        dup_calls=dup_freed=extra_freed=extra_device_freed=export_calls=0;
         int c=nvg_guest_open("/dev/nvidiactl",2,0),d=nvg_guest_open("/dev/nvidia0",2,0);
         assert(c>=3&&d>=3);
         struct nvg_rm_register x={.ctl_fd=c};
@@ -312,10 +318,7 @@ int main(void){
             int export_alias=nvg_guest_dup(export_fd,3,0);
             assert(export_alias>=3);
             assert(nvg_guest_ioctl_abi(export_alias,NVG_IOCTL_ATTACH_GPUS_FD,&attach)==-1&&*e==16&&calls==2);
-            assert(!nvg_guest_close(export_fd)&&!closes);
-            assert(!nvg_guest_close(export_alias)&&closes==2&&order[0]==23&&order[1]==17);
-            calls=1;closes=0;
-            puts("RM_WORKER_ATTACH_FD_FIXTURE PASS: native device pin, exact GPU, alias lifetime, final close");
+            /* Keep the attached control alive for the real export fixture below. */
             struct nvg_rm_alloc64 b={.cls=NVG_ROOT_LEGACY};
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b)&&!b.status&&b.object==0x1235);
             struct nvg_gpu_probed_ids b_ids={0};
@@ -348,10 +351,27 @@ int main(void){
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hp)==-1&&*e==95&&!heap_allocs);
             hp.data.alloc.size=4096;
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hp)&&!hp.status&&hp.data.alloc.memory==0x9abc&&heap_allocs==1);
+            struct nvg_export_fd ex={.type=1,.device=dc.object,.parent=dc.object,.object=0x9abc,.fd=export_fd};
+            struct nvg_rm_control eq={.client=a.object,.object=a.object,.cmd=NVG_EXPORT_OBJECT_FD,.params=(uintptr_t)&ex,.size=sizeof(ex)};
+            ex.flags=1;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&eq)==-1&&*e==95&&!export_calls);
+            ex.flags=0;ex.object=0x89ab;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&eq)==-1&&*e==22&&!export_calls);
+            ex.object=0x9abc;ex.fd=d;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&eq)==-1&&*e==25&&!export_calls);
+            ex.fd=c;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&eq)==-1&&*e==22&&!export_calls);
+            ex.fd=export_alias;struct nvg_export_fd before_ex=ex;
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&eq)&&eq.status==0x57&&export_calls==1);
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&eq)&&!eq.status&&export_calls==2);
+            assert(!memcmp(&ex,&before_ex,sizeof(ex)));
+            ex.fd=export_fd;
+            assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&eq)==-1&&*e==16&&export_calls==2);
+            assert(!nvg_guest_close(export_fd)&&!closes);
             struct nvg_heap32 hf={.root=a.object,.parent=dc.object,.function=3};
             hf.data.release.owner=a.object;hf.data.release.memory=0x9abc;hf.data.release.flags=1;
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hf)&&!hf.status&&heap_frees==1);
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hf)==-1&&*e==22&&heap_frees==1);
+            assert(!nvg_guest_close(export_alias)&&closes==2&&order[0]==23&&order[1]==17);
+            calls=1;closes=0;
+            puts("RM_WORKER_ATTACH_FD_FIXTURE PASS: native device pin, exact GPU, alias lifetime, final close");
+            puts("RM_WORKER_EXPORT_FD_FIXTURE PASS: translated index, native status, alias ownership, original handle free before destination close");
             assert(!nvg_guest_root_free(c,&vf)&&!vf.status&&vas_freed==2);
             assert(nvg_guest_root_alloc(c,&sc)==-1&&*e==16&&subs==1);
             assert(nvg_guest_root_alloc(c,&dc)==-1&&*e==16&&devices==1);

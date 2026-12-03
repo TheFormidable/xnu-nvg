@@ -239,6 +239,8 @@ static int control_result(int fd,struct nvg_rm_control *arg){
     if(!rc&&arg&&nvg_io_take()){
         int saved=errno;
         fprintf(stderr,"NVG_CONTROL_RESULT cmd=0x%x status=0x%x\n",arg->cmd,arg->status);
+        if(arg->cmd==NVG_EXPORT_OBJECT_FD)
+            fprintf(stderr,"NVG_EXPORT_FD_RESULT status=0x%x source=native_rm\n",arg->status);
         if(!arg->status&&arg->cmd==NVG_ARCH_INFO&&arg->size==sizeof(struct nvg_arch_info)&&arg->params){
             struct nvg_arch_info a;memcpy(&a,(const void*)(uintptr_t)arg->params,sizeof(a));
             fprintf(stderr,"NVG_ARCH_INFO_RESULT architecture=0x%x implementation=0x%x revision=0x%x subrevision=0x%x source=native_rm\n",

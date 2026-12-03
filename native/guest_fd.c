@@ -10,6 +10,7 @@
 #include <pthread.h>
 #ifdef __APPLE__
 #include <mach/mach.h>
+#include <mach/mach_vm.h>
 #endif
 #include <fcntl.h>
 #include <unistd.h>
@@ -692,6 +693,28 @@ int nvg_guest_gpu_info(int fd,struct nvg_rm_control *arg){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
+    else if(arg&&arg->cmd==NVG_EXPORT_OBJECT_FD){
+        struct nvg_export_fd input={0};
+        rc=0;
+        if(arg->flags||arg->size!=sizeof(input))rc=95;
+        else if(!arg->params)rc=14;
+        else{
+#ifdef __APPLE__
+            mach_vm_size_t copied=0;
+            kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(mach_vm_address_t)arg->params,
+                sizeof(input),(mach_vm_address_t)(uintptr_t)&input,&copied);
+            if(kr!=KERN_SUCCESS||copied!=sizeof(input))rc=14;
+#else
+            memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
+#endif
+        }
+        if(!rc){
+            if(input.type!=1||input.flags)rc=95;
+            else if(!live(input.fd))rc=9;
+            else if(table[input.fd].kind!=CONTROL)rc=25;
+            else rc=nvg_vfd_export_fd(table[fd].token,table[input.fd].token,arg,&input);
+        }
+    }
     else rc=nvg_vfd_gpu_info(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
