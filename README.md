@@ -148,3 +148,19 @@ Stage 96: stage 95 physical report repeats NV0080/NV2080 success in all three mo
 Stage 97: stage 96 physical report confirms default private VA allocation in all three modes (base 0x100000, size 0x1fffffffff00000, native status 0); 31 imported ioctls per mode and terminal cleanup 6/6. First unsupported control is NV2080 architecture info 0x20801701 (16 bytes) on guest subdevice fade0002. Reuse the existing typed read-only architecture/name/FB V2/engine list/class list validation in discovery worker, translating only owned guest handles to native object handles. Keep probe capability flags separate; no DMA or submission enabled in worker. Test all five schemas with wrong handle/size/index refusal; trace real architecture result. Parent free with live children remains refused, terminal cleanup still child-first. Compile and physical validation pending.
 
 Stage 98: stage 97 physical trace confirms architecture 0x1b0 implementation 7 revision a1 and GPU name control status 0 in all three modes. Next ioctl 0xc0b8464a is NV_ESC_RM_VID_HEAP_CONTROL / 184-byte NVOS32. Subfunction is not known yet. Capture fixed header and selected scalar INFO/ALLOC_SIZE/GET_MEM_ALIGNMENT fields using safe local Mach read; no heap forwarding or modification. Correct observed ICD device-only free by explicitly freeing tracked VA and subdevice first; preserve foreign-handle refusal and stop on real child errors. Add fixture for diagnostic refusal and recursive cleanup. Compile and physical validation pending. No Fable changes.
+
+
+## Stage 99 — Linux reference and subsystem batching
+
+Stop treating the first failing ioctl as the complete implementation plan. On the same RTX 5050 (10de:2d83) with native Linux x86-64 NVIDIA driver 620.70.06, install the distribution's compiler, strace and Vulkan loader development headers (Ubuntu/Debian: build-essential strace libvulkan-dev vulkan-tools). Do not install Linux driver packages on macOS. Run as an ordinary user:
+
+    python3 linux_reference.py --out linux-reference-99
+
+The runner observes ioctl calls on NVIDIA device fds through a small Linux-only preload and independently saves strace output when available. It captures direct EGL negotiation, the isolated EGL loader path and the official NVIDIA manifest path; smoke tests create instance/device, submit a 4 KiB fill and verify the actual result against a CPU oracle. No graphics presentation, shaders or performance claims. No driver binaries are bundled. Exact driver and GPU are required by default; mismatches are explicitly diagnostic. A successful official manifest is not proof that the EGL path works. The raw strace may contain addresses, local paths and environment-specific data; share reference.json first, review raw files before sharing. The preload observes libc ioctl calls only; direct syscalls must be reconciled with strace. Do not infer that every operation present only in a successful Linux run is unsupported on macOS.
+
+On the Mac, keep the existing strict full-closure run with stage 98 heap diagnostic; then compare:
+
+    python3 compare_reference.py linux-reference-99/reference.json elf-full-closure-trace-io-rm-roots.json
+
+The comparison groups by request, class/control/subfunction, size and flags, retains real RM status when recorded, and distinguishes not observed from rejected. Use the matching EGL negotiation as the initial oracle; subsequent smoke gates expose memory and channel families, which can be implemented in batches using existing native probes, with negative tests and physical validation. No automatic ioctl passthrough, new kext, or Fable change. Linux hardware validation and C smoke compilation pending.
+
