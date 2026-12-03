@@ -1013,7 +1013,20 @@ static int free_discovery_subdevice(struct object *o,struct discovery_root *r,st
 }
 static int free_discovery_device(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     if(!r->device_native||arg->object!=r->device_guest||arg->parent!=r->handle)return 22;
-    if(r->subdevice_native||r->va_native)return 16;
+    /* Stage 98: the ICD frees its device without freeing the subdevice
+     * separately. Explicitly release only tracked children first. */
+    if(r->va_native){
+        struct nvg_rm_free child={.root=r->handle,.parent=r->device_guest,.object=r->va_guest};
+        int rc=free_discovery_va(o,r,&child);
+        if(rc)return rc;
+        if(child.status){arg->status=child.status;return 0;}
+    }
+    if(r->subdevice_native){
+        struct nvg_rm_free child={.root=r->handle,.parent=r->device_guest,.object=r->subdevice_guest};
+        int rc=free_discovery_subdevice(o,r,&child);
+        if(rc)return rc;
+        if(child.status){arg->status=child.status;return 0;}
+    }
     struct nvg_rm_free q={.root=r->handle,.parent=r->handle,
         .object=r->device_native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);

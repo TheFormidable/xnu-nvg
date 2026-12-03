@@ -261,6 +261,55 @@ static int free_result(int fd,struct nvg_rm_free *arg){
     }
     return rc;
 }
+/* Stage 98: NVOS32, NVIDIA 620.70.06 nvos.h. Diagnostic only.
+ * Capture the fixed header and selected scalar fields, never nested
+ * addresses, callbacks or descriptors. No native heap operation yet. */
+struct nvg_heap_diag {
+    uint32_t root,parent,function,vaspace;
+    int16_t ivc;uint16_t pad;
+    uint32_t status;
+    uint64_t total,free;
+    unsigned char data[144];
+};
+_Static_assert(sizeof(struct nvg_heap_diag)==184,"NVOS32 diagnostic ABI");
+_Static_assert(offsetof(struct nvg_heap_diag,data)==40,"NVOS32 union offset");
+#ifdef __APPLE__
+static uint32_t heap_u32(const struct nvg_heap_diag *h,unsigned off){
+    uint32_t n;memcpy(&n,h->data+off,sizeof(n));return n;
+}
+static uint64_t heap_u64(const struct nvg_heap_diag *h,unsigned off){
+    uint64_t n;memcpy(&n,h->data+off,sizeof(n));return n;
+}
+#endif
+static int heap_diag(const void *arg){
+    if(!arg){*nvg_errno_location()=14;return -1;}
+#ifdef __APPLE__
+    if(nvg_io_take()){
+        int saved=errno;
+        struct nvg_heap_diag h={0};mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),
+            (mach_vm_address_t)(uintptr_t)arg,sizeof(h),
+            (mach_vm_address_t)(uintptr_t)&h,&copied);
+        if(kr==KERN_SUCCESS&&copied==sizeof(h)){
+            fprintf(stderr,"NVG_HEAP32_INPUT diagnostic_only=1 root=0x%x parent=0x%x function=%u vaspace=0x%x ivc=%d status=0x%x total=0x%llx free=0x%llx\n",
+                h.root,h.parent,h.function,h.vaspace,(int)h.ivc,h.status,
+                (unsigned long long)h.total,(unsigned long long)h.free);
+            if(h.function==5)
+                fprintf(stderr,"NVG_HEAP32_INFO attr=0x%x\n",heap_u32(&h,0));
+            else if(h.function==2)
+                fprintf(stderr,"NVG_HEAP32_ALLOC_SIZE owner=0x%x memory=0x%x type=%u flags=0x%x attr=0x%x size=0x%llx alignment=0x%llx attr2=0x%x numa=%d\n",
+                    heap_u32(&h,0),heap_u32(&h,4),heap_u32(&h,8),heap_u32(&h,12),heap_u32(&h,16),
+                    (unsigned long long)heap_u64(&h,48),(unsigned long long)heap_u64(&h,56),heap_u32(&h,104),(int32_t)heap_u32(&h,112));
+            else if(h.function==18)
+                fprintf(stderr,"NVG_HEAP32_ALIGNMENT type=%u attr=0x%x flags=0x%x size=0x%llx height=%u width=%u pitch=%u attr2=0x%x\n",
+                    heap_u32(&h,0),heap_u32(&h,4),heap_u32(&h,8),(unsigned long long)heap_u64(&h,16),
+                    heap_u32(&h,24),heap_u32(&h,28),heap_u32(&h,32),heap_u32(&h,52));
+        }else fprintf(stderr,"NVG_HEAP32_INPUT unavailable kr=%d bytes=%llu\n",(int)kr,(unsigned long long)copied);
+        fflush(stderr);errno=saved;
+    }
+#endif
+    *nvg_errno_location()=25;return -1;
+}
 /* Unknown words are refused before reading a variadic argument. */
 int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
     if(request==NVG_IOCTL_CHECK_VERSION){
@@ -296,6 +345,11 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
             fflush(stderr);errno=saved;
         }
         return ioctl_result(fd,request,rc);
+    }
+    if(request==UINT64_C(0xc0b8464a)){
+        va_list ap;va_start(ap,request);
+        const void *arg=va_arg(ap,const void *);
+        va_end(ap);return ioctl_result(fd,request,heap_diag(arg));
     }
     if(request==NVG_IOCTL_RM_ALLOC64){
         va_list ap;va_start(ap,request);

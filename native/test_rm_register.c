@@ -253,17 +253,21 @@ int main(void){
             assert(vas==2&&vp.base==UINT64_C(0x10000)&&vp.size==UINT64_C(0x10000000000));
             assert(!nvg_guest_root_free(c,&vf)&&!vf.status&&vas_freed==2);
             assert(nvg_guest_root_alloc(c,&sc)==-1&&*e==16&&subs==1);
-            struct nvg_rm_free blocked={.root=a.object,.parent=a.object,.object=dc.object};
-            assert(nvg_guest_root_free(c,&blocked)==-1&&*e==16&&!devices_freed);
-            struct nvg_rm_free sf={.root=a.object,.parent=dc.object,.object=sc.object};
-            assert(!nvg_guest_root_free(c,&sf)&&!sf.status&&subs_freed==1);
-            assert(nvg_guest_root_free(c,&sf)==-1&&*e==22&&subs_freed==1);
             assert(nvg_guest_root_alloc(c,&dc)==-1&&*e==16&&devices==1);
             struct nvg_rm_free df={.root=a.object,.parent=a.object,.object=0x6789};
-            assert(nvg_guest_root_free(c,&df)==-1&&*e==22&&!devices_freed);
+            assert(nvg_guest_root_free(c,&df)==-1&&*e==22&&!devices_freed&&!subs_freed);
+            /* Recreate VA, then exercise actual ICD parent-only free. */
+            vp=(struct nvg_va_params){.flags=NVG_VA_RETRY_SYS,.base=0};
+            assert(!nvg_guest_root_alloc(c,&vc)&&!vc.status&&vas==3);
             df.object=dc.object;
-            assert(!nvg_guest_root_free(c,&df)&&!df.status&&df.object==dc.object&&devices_freed==1);
+            assert(!nvg_guest_root_free(c,&df)&&!df.status&&df.object==dc.object&&devices_freed==1&&subs_freed==1&&vas_freed==3);
+            struct nvg_rm_free sf={.root=a.object,.parent=dc.object,.object=sc.object};
+            assert(nvg_guest_root_free(c,&sf)==-1&&*e==22&&subs_freed==1);
+            assert(nvg_guest_root_free(c,&vf)==-1&&*e==22&&vas_freed==3);
             assert(nvg_guest_root_free(c,&df)==-1&&*e==22&&devices_freed==1);
+            unsigned char heap[184]={0},before[184]={0};
+            assert(nvg_guest_ioctl_abi(c,UINT64_C(0xc0b8464a),heap)==-1&&*e==25&&!memcmp(heap,before,sizeof(heap)));
+            assert(nvg_guest_ioctl_abi(c,UINT64_C(0xc0b8464a),(void*)NULL)==-1&&*e==14);
             q.cmd=NVG_GPU_DETACH_IDS;q.params=(uintptr_t)&at.ids;q.size=128;
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
             assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_NUMA_INFO,&n.data)==-1&&*e==95);
@@ -279,5 +283,6 @@ int main(void){
     puts("RM_WORKER_SUBDEVICE_FIXTURE PASS: verified instance, native parent mapping, duplicate and parent lifetime checks");
     puts("RM_WORKER_VASPACE_FIXTURE PASS: explicit and RM-default base, real parent mapping, output range, unknown base and duplicate refusal");
     puts("RM_WORKER_QUERY_FIXTURE PASS: five read-only schemas, real handle translation, wrong handle and size refusal");
+    puts("RM_WORKER_HEAP_DIAG_FIXTURE PASS: no mutation or forwarding, null refusal, tracked child-first device cleanup");
     puts("RM_NUMA_NAMESPACE_FIXTURE PASS: registered device, verified no-node, invalid capacity, detached/ambiguous refusal, zero memory and canaries");
 }
