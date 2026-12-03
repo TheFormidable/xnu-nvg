@@ -58,7 +58,7 @@ static int tsg_ctx(const struct discovery_tsg *t,uint32_t guest){
 static int tsg_has_ctx(const struct discovery_tsg *t){for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(t->ctx_native[c])return 1;return 0;}
 /* Owned physical memory mapped into a subrange of an owned sparse reservation. */
 struct discovery_sparse_bind {uint32_t sparse,memory;uint64_t offset,size;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];uint32_t released_notifiers[DISCOVERY_NOTIFIER_MAX];};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
@@ -2161,7 +2161,8 @@ static int worker_alloc_notifier(struct object *o,struct nvg_rm_alloc *arg){
        q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
        (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc)o->root_uncertain=1;
-    else{if(!q.status)r->notifiers[k]=(struct discovery_notifier){.guest=arg->object, .native=q.object,.memory=in.memory,.offset=in.offset,.limit=in.limit};arg->status=q.status;}
+    else{if(!q.status){r->notifiers[k]=(struct discovery_notifier){.guest=arg->object, .native=q.object,.memory=in.memory,.offset=in.offset,.limit=in.limit};
+        for(unsigned x=0;x<DISCOVERY_NOTIFIER_MAX;x++)if(r->released_notifiers[x]==arg->object)r->released_notifiers[x]=0;}arg->status=q.status;}
     fprintf(stderr,"NVG_ICD_NOTIFIER_NATIVE rc=%d status=0x%x\n",rc,q.status);
     return rc;
 }
@@ -3095,14 +3096,18 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
             fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=dma dependency=0x%x\n",arg->object,r->heaps[k].handle);return 16;
         }
     }
-    /* ICD frees backing allocations after destroying channels, without an
-     * explicit NVOS00 for each legacy Context DMA. Release only orphaned
-     * notifiers after proving all other dependencies are gone, before
-     * retiring their backing CPU/RM mapping. */
+    /* ICD frees backing allocations after destroying channels and only
+     * then sends NVOS00 for the legacy Context DMA that used it (observed in
+     * Stage 143). Release orphaned notifiers after proving all other
+     * dependencies are gone, before retiring their backing CPU/RM mapping,
+     * and remember each guest handle so that the later NVOS00 is answered
+     * with the RM status of the free already performed. */
     for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object){
-        uint32_t status=0;int rc=worker_free_notifier(o,r,&r->notifiers[k],&status);
+        uint32_t guest=r->notifiers[k].guest,status=0;int rc=worker_free_notifier(o,r,&r->notifiers[k],&status);
         if(rc)return rc;if(status){arg->status=status;return 0;}
-        fprintf(stderr,"NVG_HEAP_ORPHAN_NOTIFIER_RELEASED memory=0x%x\n",arg->object);
+        unsigned x=0;while(x<DISCOVERY_NOTIFIER_MAX&&r->released_notifiers[x]&&r->released_notifiers[x]!=guest)x++;
+        if(x<DISCOVERY_NOTIFIER_MAX)r->released_notifiers[x]=guest;
+        fprintf(stderr,"NVG_HEAP_ORPHAN_NOTIFIER_RELEASED memory=0x%x notifier=0x%x\n",arg->object,guest);
     }
     if(extra&&extra->mapping.map_target){uint32_t status=0;int rc=release_subres_mapping(o,r,&extra->mapping,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=*slot,.status=UINT32_MAX};
@@ -3525,6 +3530,13 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     if((root->heap_virtual&&arg->object==root->heap_virtual)||(root->heap_memory&&arg->object==root->heap_memory))return free_discovery_heap(o,root,arg);
     if(root->va_native&&arg->object==root->va_guest)return free_discovery_va(o,root,arg);
     if(root->subdevice_native&&arg->object==root->subdevice_guest)return free_discovery_subdevice(o,root,arg);
+    /* Deferred NVOS00 of a Context DMA already released with its backing
+     * heap: report the RM status of that free (zero) once, then forget it. */
+    if(arg->object&&arg->parent==root->device_guest)for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(root->released_notifiers[k]==arg->object){
+        root->released_notifiers[k]=0;arg->status=0;
+        fprintf(stderr,"NVG_ORPHAN_NOTIFIER_FREE_ACK object=0x%x\n",arg->object);
+        return 0;
+    }
     if(arg->object!=arg->root)return free_discovery_device(o,root,arg);
     if(root->device_native)return 16;
     if(arg->parent&&arg->parent!=arg->root)return 22;

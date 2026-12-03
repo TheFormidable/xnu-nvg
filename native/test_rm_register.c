@@ -1652,7 +1652,16 @@ int main(void){
         assert(!nvg_guest_map_munmap(mapped,hm.length));
         struct nvg_rm_free hf={.root=oroot.object,.parent=oda.object,.object=hp.data.alloc.memory};
         assert(!nvg_guest_root_free(oc,&hf)&&!hf.status&&notifier_frees==1);
-        puts("RM_WORKER_ORPHAN_NOTIFIER_FIXTURE PASS: backing memory free retires unused native notifier after channels and other dependents");
+        /* The ICD's later NVOS00 for that Context DMA gets the RM status of
+         * the free already performed, once; foreign parents and a second
+         * free stay refused, and no extra native free is sent. */
+        if(!k){
+            struct nvg_rm_free nf={.root=oroot.object,.parent=osa.object,.object=0xfade1103};
+            assert(nvg_guest_root_free(oc,&nf)==-1&&*e==22);
+            nf.parent=oda.object;nf.status=UINT32_MAX;assert(!nvg_guest_root_free(oc,&nf)&&!nf.status&&notifier_frees==1);
+            nf.status=0;assert(nvg_guest_root_free(oc,&nf)==-1&&*e==22&&notifier_frees==1);
+        }
+        puts("RM_WORKER_ORPHAN_NOTIFIER_FIXTURE PASS: backing memory free retires unused native notifier after channels and other dependents; deferred NVOS00 acknowledged once with the RM status");
     }
     struct nvg_heap32 lp={.root=oroot.object,.parent=oda.object,.function=2};
     lp.data.alloc.owner=0x474c0000u;lp.data.alloc.memory=3;lp.data.alloc.flags=0x1400d;
