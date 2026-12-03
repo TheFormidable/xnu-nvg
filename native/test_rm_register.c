@@ -13,7 +13,7 @@ static void cl(void *p,uintptr_t c){(void)p;order[closes++]=c;}
 static int idx(void *p,uintptr_t c,uint32_t *o){(void)p;*o=(uint32_t)c+100;return 0;}
 static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);calls++;return mode?5:0;}
 static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries,heap_allocs,heap_frees;
-static unsigned dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls;
+static unsigned dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees;
 static int32_t numa_node=-1;
 static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
     (void)p;assert(c==17);out->valid=1;out->pci.vendor_id=0x10de;
@@ -21,7 +21,7 @@ static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
 }
 static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     (void)p;assert(c==17);
-    if(a->cls==NVG_RM_DEVICE&&a->root==0x1235){assert(a->parent==0x1235&&a->size==56);a->object=0x678a;a->status=0;return 0;}
+    if(a->cls==NVG_RM_DEVICE&&a->root==0x1235){assert(a->parent==0x1235&&a->size==56);assert(((struct nvg_device_params*)(uintptr_t)a->params)->share==0x1234);a->object=0x678a;a->status=0;return 0;}
     if(a->cls==NVG_RM_DEVICE){
         assert(a->root==0x1234&&a->parent==a->root&&!a->object&&a->size==56);
         struct nvg_device_params *d=(void*)(uintptr_t)a->params;
@@ -32,6 +32,12 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==4);
         struct nvg_subdevice_params *s=(void*)(uintptr_t)a->params;
         assert(s->subdevice==0);subs++;a->object=0x789a;a->status=0;return 0;
+    }
+    if(a->cls==NVG_RM_LEGACY_VIRTUAL){
+        assert(a->root==0x1234&&a->parent==0x6789&&a->size==24);
+        struct nvg_legacy_virtual *v=(void*)(uintptr_t)a->params;
+        assert(!v->offset&&!v->limit&&v->vaspace==0x89ab&&!v->pad);
+        legacy_allocs++;v->limit=0xfffffff;a->object=0x9abd;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_VASPACE){
         assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==56);
@@ -52,6 +58,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
         a->status=0;return 0;
     }
     assert(a->root==0x1234);
+    if(a->object==0x9abd){assert(a->parent==0x6789);legacy_frees++;a->status=0;return 0;}
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
     if(a->object==0x789a){assert(a->parent==0x6789);subs_freed++;a->status=0;return 0;}
@@ -71,6 +78,12 @@ static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
 }
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&(q->client==0x1234||q->client==0x1235));
+    if(q->cmd==NVG_GPU_UUID_FROM_ID){
+        assert(q->client==q->object&&q->size==268);
+        struct nvg_gpu_uuid *u=(void*)(uintptr_t)q->params;
+        assert(u->gpu_id==0x100&&u->flags==2&&!u->length);
+        memset(u->uuid,0x5a,16);u->length=16;q->status=0;return 0;
+    }
     if(q->cmd==NVG_EXPORT_OBJECT_FD){
         assert(q->client==0x1234&&q->object==0x1234&&q->size==24&&!q->flags);
         const struct nvg_export_fd *x=(void*)(uintptr_t)q->params;
@@ -168,7 +181,7 @@ int main(void){
         assert(!nvg_vfd_enable_root_discovery(discovery));
         assert(!nvg_vfd_enable_heap(heap));
         assert(!nvg_vfd_enable_va_dup(dup_va));
-        dup_calls=dup_freed=extra_freed=extra_device_freed=export_calls=0;
+        dup_calls=dup_freed=extra_freed=extra_device_freed=export_calls=legacy_allocs=legacy_frees=0;
         int c=nvg_guest_open("/dev/nvidiactl",2,0),d=nvg_guest_open("/dev/nvidia0",2,0);
         assert(c>=3&&d>=3);
         struct nvg_rm_register x={.ctl_fd=c};
@@ -319,21 +332,35 @@ int main(void){
             assert(export_alias>=3);
             assert(nvg_guest_ioctl_abi(export_alias,NVG_IOCTL_ATTACH_GPUS_FD,&attach)==-1&&*e==16&&calls==2);
             /* Keep the attached control alive for the real export fixture below. */
+            struct nvg_gpu_uuid uuid={.gpu_id=0x100,.flags=2};
+            struct nvg_rm_control uq={.client=a.object,.object=a.object,.cmd=NVG_GPU_UUID_FROM_ID,.params=(uintptr_t)&uuid,.size=sizeof(uuid)};
+            uuid.flags=1;assert(nvg_guest_gpu_info(c,&uq)==-1&&*e==95);
+            uuid.flags=2;assert(!nvg_guest_gpu_info(c,&uq)&&!uq.status&&uuid.length==16&&uuid.uuid[0]==0x5a&&!uuid.uuid[16]);
+            struct nvg_legacy_virtual lv={.vaspace=vc.object};
+            struct nvg_rm_alloc64 la={.root=a.object,.parent=dc.object,.object=0xfade0004,.cls=NVG_RM_LEGACY_VIRTUAL,.params=(uintptr_t)&lv};
+            lv.vaspace=0x89ab;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&la)==-1&&*e==95&&!legacy_allocs);
+            lv.vaspace=vc.object;
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&la)&&!la.status&&legacy_allocs==1&&lv.limit==0xfffffff&&lv.vaspace==vc.object);
+            assert(nvg_guest_root_free(c,&vf)==-1&&*e==16);
+            struct nvg_rm_free lf={.root=a.object,.parent=dc.object,.object=la.object};
+            assert(!nvg_guest_root_free(c,&lf)&&!lf.status&&legacy_frees==1);
+            puts("RM_WORKER_UUID_LEGACY_VIRTUAL_FIXTURE PASS: typed UUID and 24-byte virtual memory with native VA translation");
             struct nvg_rm_alloc64 b={.cls=NVG_ROOT_LEGACY};
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b)&&!b.status&&b.object==0x1235);
             struct nvg_gpu_probed_ids b_ids={0};
             struct nvg_rm_control bq={.client=b.object,.object=b.object,.cmd=NVG_GPU_PROBED_IDS,.params=(uintptr_t)&b_ids,.size=sizeof(b_ids)};
             assert(!nvg_guest_gpu_info(c,&bq)&&!bq.status);
-            struct nvg_gpu_attach_ids b_at={0};b_at.ids[0]=0x100;b_at.ids[1]=UINT32_MAX;
-            bq.cmd=NVG_GPU_ATTACH_IDS;bq.params=(uintptr_t)&b_at;bq.size=sizeof(b_at);
-            assert(!nvg_guest_gpu_info(c,&bq)&&!bq.status);
+            /* Actual ICD creates the shared root without a separate attach. */
             struct nvg_gpu_info b_info={.gpu_id=0x100};
             bq.cmd=NVG_GPU_ID_INFO;bq.params=(uintptr_t)&b_info;bq.size=sizeof(b_info);
             assert(!nvg_guest_gpu_info(c,&bq)&&!bq.status);
-            struct nvg_device_params b_dp={.share=b.object,.flags=4};
+            struct nvg_device_params b_dp={.share=a.object,.flags=4};
             struct nvg_rm_alloc b_dev={.root=b.object,.parent=b.object,.object=0xbeef0003,
                 .cls=NVG_RM_DEVICE,.params=(uintptr_t)&b_dp,.size=sizeof(b_dp)};
-            assert(!nvg_guest_root_alloc(c,&b_dev)&&!b_dev.status);
+            b_dp.share=b.object;assert(nvg_guest_root_alloc(c,&b_dev)==-1&&*e==22);
+            b_dp.share=0xdead;assert(nvg_guest_root_alloc(c,&b_dev)==-1&&*e==22);
+            b_dp.share=a.object;assert(!nvg_guest_root_alloc(c,&b_dev)&&!b_dev.status);
+            puts("RM_WORKER_SHARED_DEVICE_FIXTURE PASS: live same-control share root without explicit second attach");
             struct nvg_dup55 duplicate={.client=b.object,.parent=b_dev.object,.object=0xbeef0300,
                 .source_client=a.object,.source_object=vc.object,.flags=1};
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)==-1&&*e==95&&!dup_calls);

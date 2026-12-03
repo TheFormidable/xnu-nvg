@@ -138,6 +138,48 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         *nvg_errno_location()=95;return -1;
 #endif
     }
+    if(x.cls==NVG_RM_LEGACY_VIRTUAL&&!x.size&&!x.flags&&!x.rights&&x.root&&
+       x.parent&&x.parent!=x.root&&x.object&&x.params){
+        struct nvg_legacy_virtual p={0};
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(mach_vm_address_t)x.params,
+            sizeof(p),(mach_vm_address_t)(uintptr_t)&p,&copied);
+        if(kr!=KERN_SUCCESS||copied!=sizeof(p)){*nvg_errno_location()=14;return -1;}
+#else
+        memcpy(&p,(const void*)(uintptr_t)x.params,sizeof(p));
+#endif
+        if(nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_LEGACY_VIRTUAL_INPUT offset=0x%llx limit=0x%llx vaspace=0x%x pad=0x%x\n",
+                (unsigned long long)p.offset,(unsigned long long)p.limit,p.vaspace,p.pad);
+            fflush(stderr);errno=saved;
+        }
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,
+            .params=(uintptr_t)&p,.size=sizeof(p),.status=x.status};
+        int rc=nvg_guest_root_alloc(fd,&a);
+        if(!rc){
+            if(!a.status){
+#ifdef __APPLE__
+                kr=mach_vm_write(mach_task_self(),(mach_vm_address_t)x.params,
+                    (vm_offset_t)(uintptr_t)&p,(mach_msg_type_number_t)sizeof(p));
+                if(kr!=KERN_SUCCESS){
+                    struct nvg_rm_free f={.root=x.root,.parent=x.parent,.object=x.object};
+                    (void)nvg_guest_root_free(fd,&f);*nvg_errno_location()=14;return -1;
+                }
+#else
+                memcpy((void*)(uintptr_t)x.params,&p,sizeof(p));
+#endif
+            }
+            arg->status=a.status;
+            if(nvg_io_take()){
+                int saved=errno;
+                fprintf(stderr,"NVG_LEGACY_VIRTUAL_RESULT status=0x%x limit=0x%llx source=native_rm\n",a.status,(unsigned long long)p.limit);
+                fflush(stderr);errno=saved;
+            }
+        }
+        return rc;
+    }
     if(x.cls==NVG_RM_VASPACE&&!x.size&&!x.flags&&!x.rights&&x.root&&
        x.parent&&x.parent!=x.root&&x.object&&x.params){
 #ifdef __APPLE__

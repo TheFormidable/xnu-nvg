@@ -52,6 +52,12 @@ struct nvg_heap32 {
 #define NVG_EXPORT_OBJECT_FD 0x3d05u
 struct nvg_export_fd {uint32_t type,device,parent,object;int32_t fd;uint32_t flags;};
 _Static_assert(sizeof(struct nvg_export_fd)==24&&offsetof(struct nvg_export_fd,fd)==16,"RM export fd ABI");
+#define NVG_GPU_UUID_FROM_ID 0x275u
+struct nvg_gpu_uuid {uint32_t gpu_id,flags;unsigned char uuid[256];uint32_t length;};
+_Static_assert(sizeof(struct nvg_gpu_uuid)==268,"GPU UUID ABI");
+#define NVG_RM_LEGACY_VIRTUAL 0x70u
+struct nvg_legacy_virtual {uint64_t offset,limit;uint32_t vaspace,pad;};
+_Static_assert(sizeof(struct nvg_legacy_virtual)==24,"NV01_MEMORY_VIRTUAL ABI");
 struct nvg_dup55 {uint32_t client,parent,object,source_client,source_object,flags,status;};
 _Static_assert(sizeof(struct nvg_heap32)==184&&offsetof(struct nvg_heap32,data)==40,"NVOS32");
 _Static_assert(sizeof(struct nvg_heap_alloc)==120&&offsetof(struct nvg_heap_alloc,size)==48&&offsetof(struct nvg_heap_alloc,attr2)==104,"NVOS32 AllocSize");
