@@ -24,6 +24,24 @@ def closure(images,target):
         active.remove(name);done.add(name);order.append(name)
     visit(target)
     return order
+def execution_order(images,mode,full=False):
+    target=GLSI if mode=='glsi-init' else EGL
+    order=closure(images,target)
+    if full:
+        require(mode in MODES[2:],'full closure is ICD-only')
+        # EGLCORE is a reviewed extra root from the observed dlopen.
+        for name in closure(images,CORE):
+            if name not in order:order.append(name)
+        require(set(order)=={GLSI,EGL,CORE,COMP},'unexpected full closure: '+str(order))
+    else:
+        require(set(order)<={GLSI,EGL},'closure exceeds first-stage allowlist: '+str(order))
+    return order
+def strict_bindings(bindings):
+    counts=[(r['path'],len(r['pending'])) for r in bindings]
+    require(all(n==0 for _,n in counts),'unresolved closure imports: '+str(counts))
+    return dict(host=sum(len(r['host_bound']) for r in bindings),
+                weak=sum(len(r['weak_null']) for r in bindings),pending=0,
+                guard_targets=0)
 def protections(m):
     flags,conflicts,_,_,_,_=page_permissions(m)
     require(not conflicts,'W^X conflict '+m.path.name)
@@ -45,7 +63,7 @@ def run_child(args):
     require(mmap.PAGESIZE==PAGE,'unsupported host page size')
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
     require(args.metadata=='baseline' or args.full_diagnostic,'metadata experiments require full diagnostic')
-    require(not args.trace_imports or args.full_diagnostic,'import tracing requires full diagnostic')
+    require(not args.trace_imports or args.full_diagnostic or args.full_closure,'import tracing requires full closure')
     root=Path(args.driver_dir).resolve(strict=True)
     inv=combine_inventories(json.loads(Path(args.inventory).read_text()),[json.loads(Path(x).read_text()) for x in args.extra_inventory])
     images=[];rows={}
@@ -55,19 +73,9 @@ def run_child(args):
         m=Image(path,0);require(m.sha256==row['sha256'],'hash mismatch '+path.name)
         require(m.path.name not in rows,'duplicate basename')
         images.append(m);rows[m.path.name]=row
-    target=GLSI if args.mode=='glsi-init' else EGL
-    order=closure(images,target)
-    if args.full_diagnostic:
-        require(args.mode in ('egl-negotiate','egl-gipa','egl-enumerate-version'),'full diagnostic is ICD-only')
-        # The observed dlopen(CORE, RTLD_NOW) is an explicit extra root,
-        # not a fabricated DT_NEEDED edge. Keep dependency order.
-        for name in closure(images,CORE):
-            if name not in order:order.append(name)
-        require(set(order)=={GLSI,EGL,CORE,COMP},'unexpected full closure: '+str(order))
-    else:
-        require(set(order)<={GLSI,EGL},'closure exceeds first-stage allowlist: '+str(order))
+    order=execution_order(images,args.mode,args.full_diagnostic or args.full_closure)
     chosen=dict(inv);chosen['elf']=dict(inv['elf'],libraries=[rows[x] for x in order])
-    emit('closure',mode=args.mode,modules=order,diagnostic_only=args.full_diagnostic)
+    emit('closure',mode=args.mode,modules=order,diagnostic_only=args.full_diagnostic,strict_full_closure=args.full_closure)
     from pthread_inventory import candidates
     for row in candidates([m for m in images if m.path.name in order]):
         emit('pthread_candidates',**row)
@@ -76,7 +84,7 @@ def run_child(args):
         if args.full_diagnostic:
             install_guards(abi,mapped,bindings,emit)
         else:
-            require(all(not r['pending'] for r in bindings),'unresolved closure imports: '+str([(r['path'],len(r['pending'])) for r in bindings]))
+            emit('strict_bindings',**strict_bindings(bindings))
         if args.metadata in ('dynamic','both'):
             from loader_metadata import normalize
             normalize(mapped,emit)
@@ -183,7 +191,9 @@ def main():
     p.add_argument('--output',default='elf-first-exec.json')
     p.add_argument('--mode',choices=MODES)
     p.add_argument('--icd-version',type=int,choices=(1,2,3,4,5,6,7),default=5)
-    p.add_argument('--full-diagnostic',action='store_true',help='preload four reviewed modules; fail-stop unresolved function imports, no ABI completeness claim')
+    scope=p.add_mutually_exclusive_group()
+    scope.add_argument('--full-diagnostic',action='store_true',help='legacy four-module diagnostic with reviewed pending guards')
+    scope.add_argument('--full-closure',action='store_true',help='preload four reviewed modules; refuse every pending import, no guards')
     p.add_argument('--metadata',choices=('baseline','dynamic','path','both'),default='baseline')
     p.add_argument('--trace-imports',action='store_true',help='record bound JUMP_SLOT entries in the disposable diagnostic worker')
     p.add_argument('--child',action='store_true')
@@ -198,12 +208,15 @@ def main():
     require(sys.platform=='darwin' and os.getuid()!=0 and os.geteuid()!=0,'non-root macOS only')
     if a.full_diagnostic and a.output=='elf-first-exec.json':
         a.output='elf-full-diagnostic'+('' if a.metadata=='baseline' else '-'+a.metadata)+'.json'
-    if a.trace_imports and a.output.startswith('elf-full-diagnostic') and a.output.endswith('.json'):
+    if a.full_closure and a.output=='elf-first-exec.json':
+        a.output='elf-full-closure.json'
+    if a.trace_imports and a.output in ('elf-full-closure.json','elf-full-diagnostic.json','elf-full-diagnostic-dynamic.json','elf-full-diagnostic-path.json','elf-full-diagnostic-both.json'):
         a.output=a.output[:-5]+'-trace.json'
     report=[]
-    for mode in ([a.mode] if a.mode else (MODES[2:] if a.full_diagnostic else MODES)):
+    for mode in ([a.mode] if a.mode else (MODES[2:] if a.full_diagnostic or a.full_closure else MODES)):
         cmd=[sys.executable,str(Path(__file__).resolve()),'--child','--mode',mode,'--driver-dir',a.driver_dir,'--inventory',a.inventory,'--tls-runtime',a.tls_runtime,'--abi-runtime',a.abi_runtime,'--icd-version',str(a.icd_version)]
         if a.full_diagnostic:cmd+=['--full-diagnostic','--metadata',a.metadata]
+        if a.full_closure:cmd+=['--full-closure']
         if a.trace_imports:cmd+=['--trace-imports']
         for extra in a.extra_inventory:cmd+=['--extra-inventory',extra]
         try:
@@ -240,10 +253,10 @@ def main():
         success=rc==0 and any(e.get('event')=='result' and e.get('status')=='PASS' and e.get('driver_execution') for e in events)
         hits=[match.group(1) for line in output.splitlines()
               if (match:=re.fullmatch(r'NVG_PENDING_CALL symbol=([A-Za-z0-9_]+)',line))]
-        label='ELF_FULL_DIAGNOSTIC' if a.full_diagnostic else 'ELF_FIRST_EXEC'
+        label='ELF_FULL_CLOSURE' if a.full_closure else 'ELF_FULL_DIAGNOSTIC' if a.full_diagnostic else 'ELF_FIRST_EXEC'
         status='RETURNED' if a.full_diagnostic and success else 'PASS' if success else 'PENDING_CALL' if rc==86 and hits else 'NOT_PASS'
         print('%s %s mode=%s returncode=%s'%(label,status,mode,rc),flush=True)
-        report.append(dict(mode=mode,metadata=a.metadata,returncode=rc,passed=success,diagnostic_only=a.full_diagnostic,pending_calls=hits,events=events,faults=faults,output=output))
+        report.append(dict(mode=mode,strict_full_closure=a.full_closure,trace_imports=a.trace_imports,metadata=a.metadata,returncode=rc,passed=success,diagnostic_only=a.full_diagnostic,pending_calls=hits,events=events,faults=faults,output=output))
         Path(a.output).write_text(json.dumps(dict(stage=label,diagnostic_only=a.full_diagnostic,runs=report),indent=2)+'\n')
     return 0 if all(x['passed'] for x in report) else 2
 if __name__=='__main__':raise SystemExit(main())
