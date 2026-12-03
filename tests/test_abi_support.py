@@ -292,9 +292,22 @@ class ABI_Test(unittest.TestCase):
                 self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
                 self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
         a=ABI(p,guest_fd=True,isolated_worker=True)
-        for n in ('exit','_exit','abort','execv','execve'):
+        for n in ('exit','_exit','abort','execv','execve','gnu_get_libc_version'):
             self.assertTrue(a.resolve(n,'libc.so.6','GLIBC_2.2.5',h)[0])
             self.assertIsNone(a.resolve(n,'libc.so.6','GLIBC_9.9',h)[0])
+
+    def test_final_worker_fork_scope(self):
+        p=Path(__file__).resolve().parents[1]/'build'/('libnvg_abi.dylib' if sys.platform=='darwin' else 'libnvg_abi.so')
+        if not p.is_file():self.skipTest('build ABI runtime first')
+        h=ctypes.CDLL(None)
+        for guest in (False,True):
+            a=ABI(p,guest_fd=guest)
+            self.assertIsNone(a.resolve('fork','libpthread.so.0','GLIBC_2.2.5',h)[0])
+            self.assertIsNone(a.resolve('gnu_get_libc_version','libc.so.6','GLIBC_2.2.5',h)[0])
+        a=ABI(p,guest_fd=True,isolated_worker=True)
+        self.assertTrue(a.resolve('fork','libpthread.so.0','GLIBC_2.2.5',h)[0])
+        self.assertIsNone(a.resolve('fork','libpthread.so.0','GLIBC_9.9',h)[0])
+        self.assertIsNone(a.resolve('fork','libc.so.6','GLIBC_2.2.5',h)[0])
 
     def test_worker_termination_subprocess(self):
         import subprocess,signal,tempfile

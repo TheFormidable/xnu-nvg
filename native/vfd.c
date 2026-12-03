@@ -27,9 +27,14 @@ static nvg_packet_fn packet_stage;
 static nvg_submit_fn submit_one;
 static nvg_dma_map_fn dma_map;
 static nvg_dma_unmap_fn dma_unmap;
-static int ready;
+static int ready,ever_ready;
 static uint64_t next=1;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
+/* Once a GPU backend was initialized, refuse fork for this lifetime.
+ * A stopped backend is not proof that host framework state is fork-safe. */
+int nvg_vfd_fork_allowed(void){
+    pthread_mutex_lock(&lock);int ok=!ever_ready;pthread_mutex_unlock(&lock);return ok;
+}
 static int slot(void){for(int i=0;i<MAX;i++)if(!handles[i].token)return i;return -1;}
 static int find(nvg_vfd fd){if(fd)for(int i=0;i<MAX;i++)if(handles[i].token==fd)return i;return -1;}
 static int issue(int i,unsigned j,nvg_vfd *out){
@@ -41,7 +46,7 @@ int nvg_vfd_init_dma(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn 
     if(!o||!o->open_control||!o->caps||!o->close||(device&&!index)||(reg&&(!device||!index))||(!alloc!=!free_root)||(info&&(!alloc||!card))||(map&&!info)||(!bind!=!unbind)||(bind&&!info))return 22;
     pthread_mutex_lock(&lock);
     int rc=ready?16:0;
-    if(!rc){ops=*o;context=ctx;version_query=query;card_query=card;device_open=device;index_query=index;register_query=reg;root_alloc=alloc;root_free=free_root;gpu_info=info;roundtrip=map;dma_map=bind;dma_unmap=unbind;ready=1;}
+    if(!rc){ops=*o;context=ctx;version_query=query;card_query=card;device_open=device;index_query=index;register_query=reg;root_alloc=alloc;root_free=free_root;gpu_info=info;roundtrip=map;dma_map=bind;dma_unmap=unbind;ready=1;ever_ready=1;}
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_init_mapping(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index,nvg_register_fn reg,nvg_root_alloc_fn alloc,nvg_root_free_fn free_root,nvg_gpu_info_fn info,nvg_roundtrip_fn map){

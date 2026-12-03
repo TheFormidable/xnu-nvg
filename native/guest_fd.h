@@ -20,6 +20,7 @@ ssize_t nvg_guest_read(int fd,void *buf,size_t n);
 ssize_t nvg_guest_write(int fd,const void *buf,size_t n);
 int nvg_guest_caps(int fd,uint64_t *out);
 int nvg_guest_empty(void);
+int nvg_guest_fork_allowed(void);
 /* Host-only pin: caller closes returned native duplicate, never exposes it to guest. */
 int nvg_guest_pin_native(int fd);
 /* Internal worker snapshot. Native copies are CLOEXEC and above every

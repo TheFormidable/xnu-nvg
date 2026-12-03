@@ -52,6 +52,13 @@ static void close_native(int fd){int old=errno;(void)close(fd);errno=old;}
  * Only this closed worker namespace is emulated, not arbitrary host fcntl. */
 struct record_lock {int used,fd;dev_t dev;ino_t ino;};
 static struct record_lock record_locks[LIMIT];
+/* Host-only pre-fork check. OFD locks would be inherited with the wrong
+ * process ownership; never duplicate them or virtual GPU resources. */
+int nvg_guest_fork_allowed(void){
+    pthread_mutex_lock(&lock);int ok=1;
+    for(int i=0;i<LIMIT;i++)if(record_locks[i].used||virtual_kind(table[i].kind)){ok=0;break;}
+    pthread_mutex_unlock(&lock);return ok;
+}
 static int same_inode(const struct stat *st,const struct record_lock *r){
     return r->used&&st->st_dev==r->dev&&st->st_ino==r->ino;
 }

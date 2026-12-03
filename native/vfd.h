@@ -20,6 +20,7 @@ int nvg_vfd_dup(nvg_vfd,nvg_vfd *);
 int nvg_vfd_caps(nvg_vfd,uint64_t *);
 int nvg_vfd_close(nvg_vfd);
 int nvg_vfd_shutdown(void);
+int nvg_vfd_fork_allowed(void);
 /* Optional, typed, read-only backend callback; never generic escape. */
 int nvg_vfd_init_version(const struct nvg_vfd_ops *,void *,nvg_version_query_fn);
 int nvg_vfd_version(nvg_vfd,struct nvg_rm_version *);

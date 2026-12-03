@@ -126,3 +126,6 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -fno-omit-frame-pointer -pthread backtrace_bridge.c test_backtrace_bridge.c -o ../build/test_backtrace_bridge
 ../build/test_backtrace_bridge
+
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c fork_bridge.c test_fork_bridge.c -o ../build/test_fork_bridge
+../build/test_fork_bridge
