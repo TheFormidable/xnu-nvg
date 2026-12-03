@@ -1,6 +1,6 @@
 # Grupo F: AIR → NVVM gráfico (investigación, 620.70.06)
 
-Estado: análisis estático más sondas de CPU sin GPU. Rama aparte; no cambia el backend
+Estado: análisis estático, arnés de compilación en CPU y prototipo AIR → NVVM, todo sin GPU. Rama aparte; no cambia el backend
 Vulkan ni la ruta SPIR-V principal. Bibliotecas sin modificar, tomadas de
 `vendor-local/620.70.06` del iMac (SHA-256 abajo). Nada aquí ejecuta comandos en la GPU.
 
@@ -78,25 +78,25 @@ luego destruye dispatcher y, salvo `b+0x115`, el `LoweredOutput`.
   `supports64bBuffers`, `sharedCompilerConstants`… (layout de descriptores/push data
   lo decide el compilador con parámetros del driver, no el IR solo).
 
-## Lo que todavía NO se sabe (punto 4, pendiente)
+## Ronda 2 (2026-12-03): arnés CPU, contrato y primer AIR → NVVM
 
-Representación exacta de entradas/salidas de etapa, convención de llamada del entry point,
-layout de la petición (`req`, >0x210 bytes), formato GLVC/NvvmContainer, formato del
-ucode resultante y qué modo usa glcore para Blackwell. No se asume equivalencia con NVVM
-público de CUDA.
+Detalle en [CONTRACT.md](CONTRACT.md) y [STELA-AUDIT.md](STELA-AUDIT.md).
 
-## Siguiente paso propuesto
-
-1. **Arnés CPU en Linux (sin GPU)**: glvkspirv y gpucomp cargan y responden en Linux
-   x86‑64 sin dispositivo (`tools/probe_cpu.py`). Reconstruir la petición de
-   `GLSPIRVC`/`LowerToNVVMIR` para compilar el corpus `shaders/` y volcar el IR que
-   produce el propio NVIDIA (`GLVExportCurrentBitcode`), sin GPU ni RM. Esto responde
-   el punto 4 con datos reales y no compite con el otro hilo por la RTX 5050.
-2. **Traza en el iMac** (cuando el otro hilo cree pipelines): interponer en nuestro
-   cargador el puntero que devuelve `__nvvm_p9Q27wN5qg` para registrar modo (`req+0x208`),
-   interfaz usada y tamaños, sin parchear bibliotecas.
-3. Solo con el IR real en mano: comparar con AIR y decidir si un AIR → NVVM70/SOLID es
-   viable (puntos 6 a 9).
+- Arnés CPU (`harness/`): SPIR-V (solo oráculo) → NVVM SOLID → **ucode Blackwell sm_120**
+  con las libs originales en Linux x86-64, sin GPU. 29/31 shaders del corpus (incluidos los 9
+  de Stage 144) compilan; los 29 dan ucode idéntico al recompilar desde GLVC en otro proceso.
+- **GLVC** = IR + contrato completo (YAML con `dp`/`glvlo`/`cgopts`/`epi`, registros con
+  set/binding, bitcode). `GLVDeserializeGLVC` → `GLVCompileNVVMIRToUCode` es la entrada de IR
+  propio sin SPIR-V. El ucode no depende de set/binding: el driver resuelve el layout.
+- Módulos NVVM escritos a mano y bitcode modificado compilan; existe una forma directa del
+  dialecto con intrínsecos (`read/write.attribute`, `write.render.target.comp`) sin registros.
+- **air2nvvm v0** (`air2nvvm/`): pase LLVM→LLVM sin Mesa/NIR/SPIR-V. VS y FS AIR de prueba
+  compilan a ucode con el compilador de NVIDIA.
+- Capa de adaptadores (`adapters/`): manifiesto 620.70.06 con hashes, UUID, clave y offsets de
+  slots; `check.py --probe` rechaza cualquier build que no coincida.
+- No medido todavía: ejecución en GPU, `dp` reales del driver, modo SOLID real en la RTX 5050 y
+  formato de los blobs de `VK_EXT_shader_object` / `VK_KHR_pipeline_binary` (captura pedida al
+  hilo MetalTest/NVMTL).
 
 ## Reproducir
 
@@ -105,7 +105,12 @@ sha256sum vendor-local/620.70.06/libnvidia-{glvkspirv,gpucomp}.so.620.70.06
 python3 -I research/nvvm_graphics/tools/dump_glv_table.py <glvkspirv> 978f00
 python3 -I research/nvvm_graphics/tools/dump_vtbl.py <gpucomp> GLSPIRVC=79e58a0
 python3 -I research/nvvm_graphics/tools/probe_cpu.py vendor-local/620.70.06   # Linux x86-64
-research/nvvm_graphics/shaders/build.sh   # glslang + spirv-val
+research/nvvm_graphics/shaders/build.sh   # glslang + spirv-val (XNU_NVG_MAIN=<main checkout> añade Stage 144)
+sh research/nvvm_graphics/harness/build.sh /tmp/probe_stages
+python3 -I research/nvvm_graphics/harness/run_corpus.py /tmp/probe_stages vendor-local/620.70.06 research/nvvm_graphics/shaders /tmp/corpus
+python3 -I research/nvvm_graphics/adapters/check.py vendor-local/620.70.06 --probe
+sh research/nvvm_graphics/air2nvvm/build.sh /tmp/air2nvvm   # necesita llvm-18-dev
+sh research/nvvm_graphics/air2nvvm/run_e2e.sh /tmp/air2nvvm /tmp/probe_stages vendor-local/620.70.06 /tmp/e2e
 ```
 
 SHA-256 analizados: glvkspirv `8515cefb…7406c`, gpucomp `c3ed1135…3e1d`, glcore

@@ -9,6 +9,8 @@ Layout observed from GLVSerializeGLVC output and GLVDeserializeGLVC code:
 usage: glvc.py split <blob> <outprefix>      -> prefix.hdr, prefix.yaml, prefix.tables, prefix.bc
        glvc.py join <outprefix> <blob>        (recomputes bitcodeLen from prefix.bc)
        glvc.py info <blob>
+       glvc.py template <blob> <outprefix>  -> stage template without type records (direct-intrinsic form)
+       glvc.py wrap <outprefix-template> <module.bc> <blob>   (template + our bitcode -> GLVC)
 """
 import struct, sys
 
@@ -35,6 +37,17 @@ def main():
         hdr = bytearray(open(pre + '.hdr', 'rb').read()); bc = open(pre + '.bc', 'rb').read()
         struct.pack_into('<I', hdr, 12, len(bc))
         open(sys.argv[3], 'wb').write(bytes(hdr) + open(pre + '.yaml', 'rb').read() + open(pre + '.tables', 'rb').read() + bc)
+    elif cmd == 'template':
+        import re
+        p = split(open(sys.argv[2], 'rb').read()); n = p['info']['entry_points']
+        hdr = bytearray(p['hdr']); struct.pack_into('<I', hdr, 4, 0)
+        y = re.sub(rb'(valueBindings|TypeIdBindings|TypeIdBindingsTIDs):( *)\[[^\]]*\]', rb'\1:\2[ ]', p['yaml'])
+        t = p['tables'][:1] + p['tables'][1 + 264 * n:]
+        for k, v in (('hdr', bytes(hdr)), ('yaml', y), ('tables', t)): open(f'{sys.argv[3]}.{k}', 'wb').write(v)
+    elif cmd == 'wrap':
+        pre = sys.argv[2]; bc = open(sys.argv[3], 'rb').read()
+        hdr = bytearray(open(pre + '.hdr', 'rb').read()); struct.pack_into('<I', hdr, 12, len(bc))
+        open(sys.argv[4], 'wb').write(bytes(hdr) + open(pre + '.yaml', 'rb').read() + open(pre + '.tables', 'rb').read() + bc)
     else:
         raise SystemExit(__doc__)
 
