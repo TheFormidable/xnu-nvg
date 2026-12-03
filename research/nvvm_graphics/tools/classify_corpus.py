@@ -62,7 +62,7 @@ def run_one(job):
         rec.update(category='pending-stage', message=f'{stage} functions are not translated yet')
         return rec
     link = ','.join(f'{k}={v}' for k, v in opts['links'].get(air, {}).items())
-    cmd = [opts['air2nvvm'], air, '--entry', fn, '--classify', '-o', base + '.bc', '--reflect', base + '.json', '--local-size', '64,1,1']
+    cmd = [opts['air2nvvm'], air, '--entry', fn, '--classify', '-o', base + '.bc', '--reflect', base + '.json', '--local-size', '64,1,1', '--fc-default']
     if link:
         cmd += ['--link', link]
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)

@@ -31,6 +31,7 @@
 #include "llvm/Support/MemoryBuffer.h"
 #include "llvm/Support/SourceMgr.h"
 #include "llvm/Support/raw_ostream.h"
+#include "llvm/Analysis/ConstantFolding.h"
 #include "llvm/Transforms/Utils/Cloning.h"
 #include <cmath>
 #include <map>
@@ -47,6 +48,8 @@ static const char *kTriple = "nvsass-nvidia-spirv";
 static const unsigned kUserSlotBase = 19;  // location N -> attribute slot 19+N (measured)
 static const unsigned kTableBinding = 640, kTableEntries = 31, kPushWords = 12;
 static const unsigned kTexBase = 32, kImgBase = 480, kSmpBase = 160, kStaticSmpBase = 176;
+// [[color(n)]] inputs (framebuffer fetch): NVMTL's input attachment n at set 3, binding 192 + n
+static const unsigned kFetchSet = 3, kFetchBase = 192;
 
 struct Fail { std::string cat, msg; };
 [[noreturn]] static void fail(const std::string &cat, const Twine &m) { throw Fail{cat, m.str()}; }
@@ -86,7 +89,7 @@ static std::string jsonEsc(const std::string &s) {
 
 // ---- resources (the reflection; tools/air2glvc.py builds the GLVC records from it, in this order) ----
 struct Res {
-  std::string kind;   // table | push | texture | image | sampler | shared
+  std::string kind;   // table | push | texture | image | sampler | shared | input_attachment
   std::string glob;   // the module global it binds
   unsigned set = 0, binding = 0, slot = 0, bytes = 0;
   std::string dim, comp;  // texture/image: 1d 2d 3d cube 1darray 2darray cubearray 2dms 2dmsarray buffer; f i u
@@ -106,6 +109,7 @@ struct Ctx {
   unsigned local[3] = {1, 1, 1};
   std::map<unsigned, unsigned> tgLen;
   std::map<unsigned, std::string> fcVal;
+  unsigned amplification = 1;  // --amplification: the pipeline's vertex amplification count
   std::map<std::string, unsigned> link;
   std::vector<Metadata *> attrProps;
   std::vector<Res> res;
@@ -1112,12 +1116,13 @@ static void normalizeAddressSpaces(Ctx &X, Function *F) {
 }
 
 int main(int argc, char **argv) {
-  std::string in, out = "-", entryName, reflectPath; bool classify = false; int setOverride = -1;
+  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false; int setOverride = -1;
+  std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
   std::map<std::string, std::string> opt;
   Ctx *Xp = nullptr;
   std::string stageForJson;
   try {
-    std::string linkArg, localArg, tgArg, fcArg;
+    std::string linkArg, localArg, tgArg, fcArg; unsigned amplification = 1;
     for (int i = 1; i < argc; ++i) {
       std::string a = argv[i];
       auto next = [&]() -> std::string { if (i + 1 >= argc) fail("stage", "missing value for " + a); return argv[++i]; };
@@ -1130,10 +1135,12 @@ int main(int argc, char **argv) {
       else if (a == "--reflect") reflectPath = next();
       else if (a == "--set") setOverride = std::stoi(next());
       else if (a == "--classify") classify = true;
+      else if (a == "--fc-default") fcDefault = true;
+      else if (a == "--amplification") amplification = std::stoul(next());
       else in = a;
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
-                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify]");
+                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify] [--fc-default] [--amplification n]");
     static LLVMContext C;
     std::unique_ptr<Module> Mp = loadModule(in, entryName, C);
     Module &M = *Mp;
@@ -1144,6 +1151,7 @@ int main(int argc, char **argv) {
     splitList(linkArg, [&](std::string k, std::string v) { X.link[k] = std::stoul(v); });
     splitList(tgArg, [&](std::string k, std::string v) { X.tgLen[std::stoul(k)] = std::stoul(v); });
     splitList(fcArg, [&](std::string k, std::string v) { X.fcVal[std::stoul(k)] = v; });
+    X.amplification = amplification;
     if (!localArg.empty()) { unsigned i = 0; for (StringRef r = localArg; !r.empty() && i < 3; ++i) { auto [a, b] = r.split(','); X.local[i] = std::stoul(a.str()); r = b; } }
 
     // ---- the entry ----
@@ -1177,6 +1185,11 @@ int main(int argc, char **argv) {
         for (User *u : g->users()) if (isa<LoadInst>(u)) used = true;
         if (!used) continue;
         auto it = X.fcVal.find(idx);
+        if (it == X.fcVal.end() && fcDefault) {  // classification only: an unset constant compiles as zero / false
+          it = X.fcVal.emplace(idx, "0").first;
+          fcDefaulted.insert(idx);
+          X.notes.push_back("function constant " + std::to_string(idx) + " (" + mdstr(n->getOperand(2)) + ") unset, compiled as 0 (--fc-default)");
+        }
         if (it == X.fcVal.end()) fail("metadata", "function constant " + Twine(idx) + " (" + mdstr(n->getOperand(2)) + ") needs --fc " + Twine(idx) + "=value");
         Type *t = g->getValueType(); Constant *c;
         if (t->isFloatingPointTy()) c = ConstantFP::get(t, std::stod(it->second));
@@ -1185,12 +1198,39 @@ int main(int argc, char **argv) {
         for (User *u : make_early_inc_range(g->users())) if (auto *li = dyn_cast<LoadInst>(u)) { li->replaceAllUsesWith(c); li->eraseFromParent(); }
       }
     }
-    // static initializers (only the function-constant copies AIR emits): run them by forwarding constant stores
+    // static initializers (the function-constant copies and the expressions over them AIR emits): fold each
+    // instruction to a constant once the function constants have values, and forward the constant stores
+    std::map<GlobalVariable *, unsigned> fcIndex;
+    if (NamedMDNode *fcs = M.getNamedMetadata("air.function_constants"))
+      for (MDNode *n : fcs->operands())
+        if (auto *g = dyn_cast_or_null<GlobalVariable>(cast<ValueAsMetadata>(n->getOperand(0))->getValue())) fcIndex[g] = mdint(n->getOperand(3));
+    std::vector<Function *> ctorFns;
     if (GlobalVariable *ctors = M.getGlobalVariable("llvm.global_ctors")) {
       if (auto *arr = dyn_cast<ConstantArray>(ctors->getInitializer())) {
         for (Use &u : arr->operands()) {
           auto *f = dyn_cast<Function>(cast<ConstantStruct>(u.get())->getOperand(1)->stripPointerCasts());
           if (!f) continue;
+          ctorFns.push_back(f);
+          if (f->size() != 1) fail("legalization", "a static initializer with control flow");
+          const DataLayout &DL = M.getDataLayout();
+          for (Instruction &I : make_early_inc_range(instructions(f))) {
+            Constant *c = nullptr;
+            if (auto *ci = dyn_cast<CallInst>(&I)) {
+              Function *cf = ci->getCalledFunction();
+              StringRef cn = cf ? cf->getName() : "";
+              if (cn == "air.is_function_constant_defined") {
+                auto *g = dyn_cast<GlobalVariable>(ci->getArgOperand(0)->stripPointerCasts());
+                if (!g || !fcIndex.count(g)) fail("legalization", "is_function_constant_defined of a value that is not a function constant");
+                unsigned idx = fcIndex[g];
+                c = ConstantInt::getBool(C, X.fcVal.count(idx) && !fcDefaulted.count(idx));
+              } else if (cn.starts_with("air.normalize_function_constant_predicate")) {
+                if (auto *v = dyn_cast<ConstantInt>(ci->getArgOperand(0))) c = ConstantInt::get(ci->getType(), v->isZero() ? 0 : 1);
+              }
+            } else if (isa<LoadInst>(&I) || isa<StoreInst>(&I) || isa<ReturnInst>(&I)) {
+              continue;
+            } else c = ConstantFoldInstruction(&I, DL);
+            if (c) { I.replaceAllUsesWith(c); I.eraseFromParent(); }
+          }
           for (Instruction &I : instructions(f)) {
             if (auto *si = dyn_cast<StoreInst>(&I)) {
               auto *g = dyn_cast<GlobalVariable>(si->getPointerOperand());
@@ -1203,6 +1243,7 @@ int main(int argc, char **argv) {
         }
       }
       ctors->eraseFromParent();
+      for (Function *f : ctorFns) { f->removeDeadConstantUsers(); if (f->use_empty()) f->eraseFromParent(); }
     }
 
     // ---- main_4 ----
@@ -1214,10 +1255,33 @@ int main(int argc, char **argv) {
     int nextId = 0;
     std::vector<Value *> args(air->arg_size(), nullptr);
     bool kernel = X.stage == "kernel", vs = X.stage == "vertex", fs = X.stage == "fragment";
+    // an argument or output that exists only under a function constant: {[idx,] "air.function_constant", !{pred global,
+    // type, name}, kind, ...}. The predicate's value (a function constant, or a static initializer's result folded above)
+    // decides; the node without the pair is handled as any other.
+    auto fcGate = [&](MDNode *n, unsigned at, bool &present) -> MDNode * {
+      present = true;
+      if (n->getNumOperands() <= at + 1 || mdstr(n->getOperand(at)) != "air.function_constant") return n;
+      auto *pn = dyn_cast<MDNode>(n->getOperand(at + 1));
+      auto *g = pn ? dyn_cast_or_null<GlobalVariable>(cast<ValueAsMetadata>(pn->getOperand(0))->getValue()->stripPointerCasts()) : nullptr;
+      ConstantInt *c = nullptr;
+      if (g) {
+        if (fcIndex.count(g)) {
+          auto it = X.fcVal.find(fcIndex[g]);
+          if (it != X.fcVal.end()) c = ConstantInt::get(Type::getInt64Ty(C), std::stoll(it->second, nullptr, 0));
+        } else if (g->hasInitializer()) c = dyn_cast<ConstantInt>(g->getInitializer());
+      }
+      if (!c) fail("metadata", "an argument or output under a function constant whose value is not known (" + (pn ? mdstr(pn->getOperand(2)) : std::string("?")) + ")");
+      present = !c->isZero();
+      SmallVector<Metadata *, 16> ops;
+      for (unsigned i = 0; i < n->getNumOperands(); ++i) if (i != at && i != at + 1) ops.push_back(n->getOperand(i));
+      return MDNode::get(C, ops);
+    };
     for (const MDOperand &op : ins->operands()) {
-      auto *n = cast<MDNode>(op);
+      bool present;
+      auto *n = fcGate(cast<MDNode>(op), 1, present);
       unsigned idx = mdint(n->getOperand(0)); std::string kind = mdstr(n->getOperand(1));
       Type *ty = air->getArg(idx)->getType();
+      if (!present) { args[idx] = Constant::getNullValue(ty); continue; }  // disabled: what reads it is folded away under the same constant
       Value *v = nullptr;
       auto asTy = [&](Value *x) -> Value * {  // a 32-bit <3 x i32> system value to the argument's type (uint, uint2, uint3, ushort...)
         if (x->getType() == ty) return x;
@@ -1311,6 +1375,14 @@ int main(int argc, char **argv) {
       else if (fs && kind == "air.position") v = X.readAttr(FixedVectorType::get(X.f32(), 4), 0, 0);
       else if (fs && kind == "air.front_facing") v = B.CreateTrunc(X.readAttr(X.i32(), 2, 17), ty);
       else if (fs && kind == "air.sample_id") v = asTy(X.sreg(2));
+      else if (fs && kind == "air.render_target_array_index") v = asTy(X.readAttr(X.i32(), 2, 4));
+      else if (fs && kind == "air.viewport_array_index") v = asTy(X.readAttr(X.i32(), 2, 5));
+      else if ((vs || fs) && kind == "air.amplification_count") v = asTy(B.getInt32(X.amplification));
+      else if ((vs || fs) && kind == "air.amplification_id")
+        // the view index of the multiview pass an amplified pipeline runs as (NVIDIA: driver constant bank 0, offset 4)
+        v = asTy(X.amplification > 1 ? B.CreateCall(X.decl("llvm.nvvm.load.constant.i32.i32", X.i32(), {X.i32(), X.i32(), X.i32()}, true),
+                                                    {B.getInt32(0), B.getInt32(0), B.getInt32(4)})
+                                      : (Value *)B.getInt32(0));
       else if (fs && kind == "air.point_coord") v = X.readAttr(FixedVectorType::get(X.f32(), 2), 4, 7);
       else if (fs && kind == "air.fragment_input") {
         std::string key = mdstr(n->getOperand(2));
@@ -1327,6 +1399,38 @@ int main(int argc, char **argv) {
         else X.prop(noper ? std::vector<int>{(int)slot, 1, 3, 4, 1} : std::vector<int>{(int)slot, 4, 1});
         v = X.readAttr(rt, readKind, slot);
         if (rt != ty) v = et->isFloatingPointTy() ? B.CreateFPTrunc(v, ty) : B.CreateTrunc(v, ty);
+      } else if (fs && kind == "air.render_target") {
+        // [[color(n)]]: a read of input attachment n at the fragment's pixel, as NVIDIA lowers subpassLoad
+        // (tex.load 2D array at fptosi(FragCoord.xy), layer = the fragment's layer)
+        unsigned rt = (unsigned)mdint(n->getOperand(2));
+        if (rt >= 8) fail("metadata", "a [[color(" + Twine(rt) + ")]] input");
+        Type *et = ty->getScalarType();
+        unsigned k = ty->isVectorTy() ? cast<FixedVectorType>(ty)->getNumElements() : 1;
+        if (k > 4 || !(et->isFloatTy() || et->isHalfTy() || et->isIntegerTy(32)))
+          fail("metadata", "a [[color(n)]] input of this type (32-bit float/integer or half, up to 4 components)");
+        std::string gname = "nvmtl.color_input." + std::to_string(rt);
+        auto *g = M.getGlobalVariable(gname, true);
+        if (!g) {
+          g = new GlobalVariable(M, X.i32(), true, GlobalValue::InternalLinkage, UndefValue::get(X.i32()), gname, nullptr,
+                                 GlobalValue::NotThreadLocal, 4);
+          Res r; r.kind = "input_attachment"; r.glob = gname; r.set = kFetchSet; r.binding = kFetchBase + rt; r.slot = rt;
+          r.comp = et->isFloatingPointTy() ? "f" : "u";
+          X.res.push_back(r);
+        }
+        Value *h = B.CreateZExt(B.CreateLoad(X.i32(), g), B.getInt64Ty());
+        Value *pos = B.CreateFPToSI(X.readAttr(FixedVectorType::get(X.f32(), 4), 0, 0), FixedVectorType::get(X.i32(), 4));
+        Value *layer = X.readAttr(X.i32(), 2, 4);
+        Type *rt4 = FixedVectorType::get(et->isFloatingPointTy() ? X.f32() : X.i32(), 4);
+        auto f = X.decl(et->isFloatingPointTy() ? "llvm.nvvm.tex.load.v4f32" : "llvm.nvvm.tex.load.v4i32", rt4,
+                        {X.i32(), B.getInt64Ty(), B.getInt64Ty(), X.i32(), X.i32(), X.i32(), X.i32(), X.i32(), X.i32()});
+        Value *t = B.CreateCall(f, {B.getInt32(4), h, B.getInt64(0), B.CreateExtractElement(pos, uint64_t(0)), B.CreateExtractElement(pos, 1),
+                                    UndefValue::get(X.i32()), layer, B.getInt32(0), B.getInt32(0)});
+        if (k < 4) {
+          SmallVector<int, 4> m; for (unsigned i = 0; i < k; ++i) m.push_back(i);
+          t = k == 1 ? B.CreateExtractElement(t, uint64_t(0)) : B.CreateShuffleVector(t, m);
+        }
+        if (et->isHalfTy()) t = B.CreateFPTrunc(t, ty);
+        v = t;
       } else if (kind == "air.stage_in" || kind == "air.patch_input")
         fail("metadata", "stage_in of a kernel or patch input");
       else fail("metadata", "argument kind not translated yet: " + kind);
@@ -1346,15 +1450,25 @@ int main(int argc, char **argv) {
     };
     if (outs)
       for (unsigned i = 0; i < outs->getNumOperands(); ++i) {
-        auto *n = cast<MDNode>(outs->getOperand(i)); std::string kind = mdstr(n->getOperand(0));
+        bool present;
+        auto *n = fcGate(cast<MDNode>(outs->getOperand(i)), 0, present); std::string kind = mdstr(n->getOperand(0));
+        if (!present) continue;
         if (kind == "air.position" && vs) { X.writeAttr(field(i), 0, 0); X.prop({0, 3, 2}); }
         else if (kind == "air.vertex_output") { unsigned s = X.slotFor(mdstr(n->getOperand(1))); X.writeAttr(to32(field(i)), 0, s); X.prop({(int)s, 3, 2}); }
         else if (kind == "air.render_target") {
           Value *v = to32(field(i)); unsigned rt = mdint(n->getOperand(1));
-          if (!v->getType()->getScalarType()->isFloatTy()) fail("metadata", "integer render target (NVIDIA's integer RT write not measured yet)");
-          auto f = X.decl("llvm.nvvm.write.render.target.comp.f32", B.getVoidTy(), {X.i32(), B.getInt8Ty(), X.f32()});
+          // NVIDIA's per-component render-target write: comp.f32 for float targets, comp.i32 for integer ones
+          bool fl = v->getType()->getScalarType()->isFloatTy();
+          auto f = X.decl(fl ? "llvm.nvvm.write.render.target.comp.f32" : "llvm.nvvm.write.render.target.comp.i32", B.getVoidTy(),
+                          {X.i32(), B.getInt8Ty(), fl ? X.f32() : X.i32()});
           unsigned k = v->getType()->isVectorTy() ? cast<FixedVectorType>(v->getType())->getNumElements() : 1;
           for (unsigned c = 0; c < k; ++c) B.CreateCall(f, {B.getInt32(rt), B.getInt8(c), k > 1 ? B.CreateExtractElement(v, c) : v});
+        } else if (kind == "air.point_size" && vs) {
+          X.writeAttr(to32(field(i)), 0, 6);
+        } else if (kind == "air.render_target_array_index" && vs) {
+          X.writeAttr(B.CreateZExtOrTrunc(field(i), X.i32()), 0, 4);
+        } else if (kind == "air.viewport_array_index" && vs) {
+          X.writeAttr(B.CreateZExtOrTrunc(field(i), X.i32()), 0, 5);
         } else if (kind == "air.depth" && fs) {
           B.CreateCall(X.decl("llvm.nvvm.write.frag.depth", B.getVoidTy(), {X.f32()}), {to32(field(i))});
         } else if (kind == "air.sample_mask" && fs) {
@@ -1405,6 +1519,16 @@ int main(int argc, char **argv) {
       }
     }
 
+    // llvm.used / llvm.compiler.used only keep Apple's function-constant predicates alive
+    for (const char *u : {"llvm.used", "llvm.compiler.used"}) if (GlobalVariable *g = M.getGlobalVariable(u)) g->eraseFromParent();
+    // a scalar constant (a function constant's copy, a folded predicate): its loads become the value
+    for (GlobalVariable &g : make_early_inc_range(M.globals())) {
+      if (g.getAddressSpace() != 2 || !g.isConstant() || !g.hasInitializer() || g.getValueType()->isAggregateType()) continue;
+      for (User *u : make_early_inc_range(g.users()))
+        if (auto *li = dyn_cast<LoadInst>(u); li && li->getType() == g.getValueType()) { li->replaceAllUsesWith(g.getInitializer()); li->eraseFromParent(); }
+      g.removeDeadConstantUsers();
+      if (g.use_empty()) g.eraseFromParent();
+    }
     // initialized constant-space data (lookup tables): a private copy, as NVIDIA's own lowering does for const arrays
     for (GlobalVariable &g : make_early_inc_range(M.globals())) {
       if (g.getAddressSpace() != 2 || g.use_empty()) continue;

@@ -40,6 +40,8 @@ def records(refl):
             r.image(g, res['dim'], res['comp'] or 'f', set_=res['set'], binding=res['binding'])
         elif k == 'sampler':
             r.sampler(g, set_=res['set'], binding=res['binding'])
+        elif k == 'input_attachment':  # subpassInput: a handle record without a type id (as NVIDIA writes it)
+            r.handle(g, 0, set_=res['set'], binding=res['binding'])
         elif k == 'shared':
             r.shared_array(g, res['bytes'])
         else:
