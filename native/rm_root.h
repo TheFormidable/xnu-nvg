@@ -71,6 +71,9 @@ struct nvg_zbc_table_size {uint32_t start,end,type;};
 _Static_assert(sizeof(struct nvg_zbc_table_size)==12,"ZBC range ABI");
 #define NVG_ENGINE_LIST_LEGACY 0x20800123u
 #define NVG_RM_BINAPI 0x2081u
+/* NV_CONFIDENTIAL_COMPUTE (clcb33.h): client-level query object, NV_CONFIDENTIAL_COMPUTE_ALLOC_PARAMS
+ * {NvHandle hClient}. libcuda's cuInit allocates one under its root client. */
+#define NVG_RM_CONF_COMPUTE 0xcb33u
 #define NVG_ENGINE_PARTNERS 0x20800147u
 #define NVG_CE_CAPS_V2 0x20802a03u
 #define NVG_CE_PCE_MASK 0x20802a02u
@@ -154,6 +157,21 @@ struct nvg_cpu_info {
 };
 _Static_assert(sizeof(struct nvg_gsync_ids)==16,"GSYNC attached IDs ABI");
 _Static_assert(sizeof(struct nvg_cpu_info)==108&&offsetof(struct nvg_cpu_info,cores)==96&&offsetof(struct nvg_cpu_info,soc)==104,"CPU info ABI");
+/* NV0000_CTRL_CMD_SYSTEM_GET_BUILD_VERSION (deprecated, embedded pointers) and
+ * its V2 form with inline strings. RM 620.70.06 serves the former only through
+ * its own V1->V2 converter (interface/deprecated/rmapi_deprecated_control.c). */
+#define NVG_SYSTEM_BUILD_VERSION 0x101u
+#define NVG_SYSTEM_BUILD_VERSION_V2 0x13eu
+struct nvg_build_version {uint32_t size_of_strings,pad;uint64_t driver_version,version,title;uint32_t changelist,official_changelist;};
+struct nvg_build_version_v2 {char driver_version[256],version[256],branch[256],title[256];uint32_t changelist,official_changelist;};
+_Static_assert(sizeof(struct nvg_build_version)==40&&offsetof(struct nvg_build_version,changelist)==32,"build version ABI");
+_Static_assert(sizeof(struct nvg_build_version_v2)==1032,"build version V2 ABI");
+/* NV0000_CTRL_CMD_CLIENT_SET_INHERITED_SHARE_POLICY (deprecated alias of SHARE_OBJECT on the client).
+ * Only same-process policies are admitted: RS_SHARE_TYPE_PID with DUP_OBJECT or DEBUG, plain or COMPOSE.
+ * RM ignores the target for PID policies. */
+#define NVG_CLIENT_INHERITED_SHARE 0xd04u
+struct nvg_share_policy {uint32_t target,access_mask;uint16_t type;uint8_t action,pad;};
+_Static_assert(sizeof(struct nvg_share_policy)==12,"RS_SHARE_POLICY ABI");
 #define NVG_BUS_INFO_V2 0x20801823u
 #define NVG_FB_INFO_LEGACY 0x20801301u
 #define NVG_ECC_STATUS 0x2080012fu
