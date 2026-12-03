@@ -344,6 +344,8 @@ static int link_registry(void) {
         if (reg(m->id, m->name, m->soname)) REFUSE("link register %s", m->name);
         if (image(m->id, b, m->span, m->phdr, (unsigned)m->phnum)) REFUSE("link image %s", m->name);
         if (dyn(m->id, b + m->dyn)) REFUSE("link dynamic %s", m->name);
+        /* a research run names where each vendor image lies, so a fault in one can be placed without symbols */
+        if (g_ip.fn) { fprintf(stderr, "NVG_INTERPOSE_MODULE %s base=%p span=0x%llx\n", m->name, (void *)m->base, (unsigned long long)m->span); fflush(stderr); }
         for (size_t k = 0; k < m->nexp; k++) {
             struct expo *e = &m->exp[k];
             uintptr_t addr = b + e->value;

@@ -212,7 +212,11 @@ static void load_map(void) {
     char line[1400];
     while (fgets(line, sizeof line, f)) {
         struct mapent m;
-        if (line[0] == '#' || sscanf(line, "%7s %127s %1023s", m.model, m.entry, m.path) != 3) continue;
+        /* the path is the rest of the line (it may hold spaces), without its newline */
+        int at = 0;
+        if (line[0] == '#' || sscanf(line, "%7s %127s %n", m.model, m.entry, &at) != 2 || !at || !line[at]) continue;
+        line[strcspn(line, "\r\n")] = 0;
+        if (snprintf(m.path, sizeof m.path, "%s", line + at) >= (int)sizeof m.path || !m.path[0]) continue;
         g_map = realloc(g_map, (g_nmap + 1) * sizeof *g_map); g_map[g_nmap++] = m;
     }
     fclose(f);
