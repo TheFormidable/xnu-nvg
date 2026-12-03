@@ -81,6 +81,19 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         fprintf(stderr,"NVG_ALLOC64 root=0x%x parent=0x%x object=0x%x class=0x%x params_present=%d rights_present=%d size=%u flags=0x%x status=0x%x\n",
             x.root,x.parent,x.object,x.cls,!!x.params,!!x.rights,x.size,x.flags,x.status);
         trace_device_alloc64(&x);
+#ifdef __APPLE__
+        /* Diagnostic only: the current standalone channel path does not
+         * establish ownership for ICD clients. Capture the reviewed scalar
+         * layout, but keep the allocation refused pending that proof. */
+        if(x.cls==NVG_RM_TSG&&x.params&&!x.size&&!x.flags&&!x.rights){
+            struct nvg_tsg_params t={0};mach_vm_size_t copied=0;
+            kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),x.params,sizeof(t),(mach_vm_address_t)(uintptr_t)&t,&copied);
+            if(kr==KERN_SUCCESS&&copied==sizeof(t))
+                fprintf(stderr,"NVG_TSG_ALLOC64_INPUT diagnostic_only=1 error=0x%x ecc=0x%x vaspace=0x%x engine=0x%x vgpu=%u reserved=0x%x reserved2=0x%x internal_flags=0x%x\n",
+                    t.error,t.ecc,t.vaspace,t.engine,t.vgpu,t.reserved,t.reserved2,t.internal_flags);
+            else fprintf(stderr,"NVG_TSG_ALLOC64_INPUT unavailable kr=%d bytes=%llu\n",(int)kr,(unsigned long long)copied);
+        }
+#endif
         fflush(stderr);errno=saved;
     }
     /* Size zero is the observed legacy ALLOC64 convention. Stage 93
@@ -323,6 +336,16 @@ static int control_result(int fd,struct nvg_rm_control *arg){
         if(kr==KERN_SUCCESS&&copied==sizeof(words))
             fprintf(stderr,"NVG_EXPORT_FD_INPUT type=%u device=0x%x parent=0x%x object=0x%x fd=%d flags=0x%x\n",
                 words[0],words[1],words[2],words[3],(int32_t)words[4],words[5]);
+        fflush(stderr);errno=saved;
+    }
+#endif
+#ifdef __APPLE__
+    /* PERF_BOOST mutates policy, so log only the exact scalar input. */
+    if(arg&&arg->cmd==0x2080200au&&arg->size==8&&arg->params&&nvg_io_take()){
+        int saved=errno;uint32_t v[2]={0};mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),arg->params,sizeof(v),(mach_vm_address_t)(uintptr_t)v,&copied);
+        if(kr==KERN_SUCCESS&&copied==sizeof(v))
+            fprintf(stderr,"NVG_PERF_BOOST_INPUT diagnostic_only=1 flags=0x%x duration=%u\n",v[0],v[1]);
         fflush(stderr);errno=saved;
     }
 #endif
