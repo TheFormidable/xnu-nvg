@@ -163,6 +163,12 @@ struct nvg_build_version {uint32_t size_of_strings,pad;uint64_t driver_version,v
 struct nvg_build_version_v2 {char driver_version[256],version[256],branch[256],title[256];uint32_t changelist,official_changelist;};
 _Static_assert(sizeof(struct nvg_build_version)==40&&offsetof(struct nvg_build_version,changelist)==32,"build version ABI");
 _Static_assert(sizeof(struct nvg_build_version_v2)==1032,"build version V2 ABI");
+/* NV0000_CTRL_CMD_CLIENT_SET_INHERITED_SHARE_POLICY (deprecated alias of SHARE_OBJECT on the client).
+ * Only same-process policies are admitted: RS_SHARE_TYPE_PID with DUP_OBJECT or DEBUG, plain or COMPOSE.
+ * RM ignores the target for PID policies. */
+#define NVG_CLIENT_INHERITED_SHARE 0xd04u
+struct nvg_share_policy {uint32_t target,access_mask;uint16_t type;uint8_t action,pad;};
+_Static_assert(sizeof(struct nvg_share_policy)==12,"RS_SHARE_POLICY ABI");
 #define NVG_BUS_INFO_V2 0x20801823u
 #define NVG_FB_INFO_LEGACY 0x20801301u
 #define NVG_ECC_STATUS 0x2080012fu

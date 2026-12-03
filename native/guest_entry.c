@@ -434,6 +434,16 @@ static int control_result(int fd,struct nvg_rm_control *arg){
     }
 #endif
 #ifdef __APPLE__
+    /* Fixed 12-byte RS_SHARE_POLICY of NV0000 SET_INHERITED_SHARE_POLICY (0xd04); diagnostics only. */
+    if(arg&&arg->cmd==0xd04u&&arg->size==12&&arg->params&&nvg_io_take()){
+        int saved=errno;uint32_t w[3]={0};mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(mach_vm_address_t)arg->params,sizeof(w),(mach_vm_address_t)(uintptr_t)w,&copied);
+        if(kr==KERN_SUCCESS&&copied==sizeof(w))
+            fprintf(stderr,"NVG_SHARE_POLICY_INPUT target=0x%x access_mask=0x%x type=%u action=0x%x tail=0x%x\n",w[0],w[1],w[2]&0xffffu,(w[2]>>16)&0xffu,w[2]>>24);
+        fflush(stderr);errno=saved;
+    }
+#endif
+#ifdef __APPLE__
     /* Trace the scalar request; the registry admits only the two-second profile. */
     if(arg&&arg->cmd==0x2080200au&&arg->size==8&&arg->params&&nvg_io_take()){
         int saved=errno;uint32_t v[2]={0};mach_vm_size_t copied=0;
