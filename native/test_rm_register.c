@@ -145,6 +145,12 @@ static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
 }
 static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     (void)p;assert(c==17&&a->root==0x1234&&a->parent==0x6789&&a->function==2);
+    if(a->data.alloc.flags==0x400d&&a->data.alloc.range_end==UINT64_MAX){
+        assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==1&&!a->data.alloc.range_begin);
+        assert((a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==8&&a->data.alloc.size==131072)||
+               (a->data.alloc.attr==0x22800000u&&a->data.alloc.attr2==4&&a->data.alloc.size==8448));
+        a->status=0;return 0;
+    }
     if(a->data.alloc.flags==0x400d){assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);a->status=0;return 0;}
     if(a->data.alloc.flags==0xa0000){assert(a->vaspace==0x89ab&&a->data.alloc.attr==0x4a800000u&&a->data.alloc.attr2==9);a->data.alloc.memory=a->data.alloc.size==131072?0x9ac0:0x9ac1;a->data.alloc.offset=a->data.alloc.size==131072?0x8000000:0x9000000;a->status=0;return 0;}
     if(a->data.alloc.flags==0x80110){assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x1234&&a->data.alloc.size==65536&&a->data.alloc.alignment==65536&&!a->data.alloc.attr&&a->data.alloc.offset==0x4000000);a->data.alloc.memory=0x9abe;a->status=0;return 0;}
@@ -158,6 +164,11 @@ static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
 }
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&(q->client==0x1234||q->client==0x1235));
+    if(q->cmd==NVG_ZBC_TABLE_SIZE){
+        struct nvg_zbc_table_size *z=(void*)(uintptr_t)q->params;
+        assert(q->client==0x1235&&q->object==0xbee01003u&&q->size==12&&z->type>=1&&z->type<=3&&!z->start&&!z->end);
+        z->start=1;z->end=15;q->status=0;return 0;
+    }
     if(q->cmd==NVG_ENGINE_PARTNERS){struct nvg_engine_partners *p=(void*)(uintptr_t)q->params;assert(q->object==0x789a&&q->size==144&&p->engine==1&&p->cls==0xca6f&&!p->count);p->count=1;p->ids[0]=2;q->status=0;return 0;}
     if(q->cmd==NVG_CE_CAPS_V2){struct nvg_ce_caps_v2 *p=(void*)(uintptr_t)q->params;assert(q->object==0x789a&&p->engine==2&&!p->caps[0]);p->caps[0]=0x34;q->status=0;return 0;}
     if(q->cmd==NVG_CE_PCE_MASK){struct nvg_ce_pce_mask *p=(void*)(uintptr_t)q->params;assert(q->object==0x789a&&p->engine==2&&!p->mask);p->mask=3;q->status=0;return 0;}
@@ -555,6 +566,18 @@ int main(void){
                 struct nvg_rm_free pf={.root=a.object,.parent=dc.object,.object=1+k},vf2={.root=a.object,.parent=dc.object,.object=0x9ac0+k};
                 assert(!nvg_guest_root_free(c,&vf2)&&!vf2.status);assert(!nvg_guest_root_free(c,&pf)&&!pf.status);
             }
+            for(unsigned k=0;k<2;k++){
+                struct nvg_heap32 hp={.root=a.object,.parent=dc.object,.function=2};
+                hp.data.alloc.owner=0x474c0000u;hp.data.alloc.memory=1;hp.data.alloc.flags=0x400d;
+                hp.data.alloc.attr=k?0x22800000u:0xa2000000u;hp.data.alloc.attr2=k?4:8;
+                hp.data.alloc.size=k?8448:131072;hp.data.alloc.range_end=UINT64_MAX;
+                struct nvg_heap32 bad=hp;bad.data.alloc.range_end=UINT64_MAX-1;
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&bad)==-1);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hp)&&!hp.status);
+                struct nvg_rm_free hf={.root=a.object,.parent=dc.object,.object=1};
+                assert(!nvg_guest_root_free(c,&hf)&&!hf.status);
+            }
+            puts("RM_WORKER_ICD_HEAP_FIXTURE PASS: exact 128KiB/8448-byte profiles, full range sentinel and free");
             puts("RM_WORKER_MULTI_HEAP_FIXTURE PASS: two physical and two virtual allocations coexist, collision refused and owned free");
             puts("RM_WORKER_VIRTUAL_HEAP_FIXTURE PASS: exact fixed GPU VA reservation, owned VASPACE, alignment and native free");
             struct nvg_rm_free lf={.root=a.object,.parent=dc.object,.object=la.object};
@@ -618,6 +641,14 @@ int main(void){
             assert(!nvg_guest_gpu_info(c,&engine_query)&&!engine_query.status&&cm.mask==3);
             uint8_t persist=0;engine_query.cmd=NVG_VIDMEM_PERSISTENCE;engine_query.params=(uintptr_t)&persist;engine_query.size=1;
             assert(!nvg_guest_gpu_info(c,&engine_query)&&!engine_query.status&&persist==1);
+            struct nvg_count_pointer el_old={0};
+            struct nvg_rm_control el_query={.client=b.object,.object=b_sub.object,.cmd=NVG_ENGINE_LIST_LEGACY,.params=(uintptr_t)&el_old,.size=sizeof(el_old)};
+            assert(!nvg_guest_gpu_info(c,&el_query)&&!el_query.status&&el_old.count==1);
+            uint32_t el_guard[3]={0xdead,0,0xbeef};
+            el_old.pointer=(uintptr_t)&el_guard[1];
+            assert(!nvg_guest_gpu_info(c,&el_query)&&!el_query.status&&el_guard[1]==NVG_ENGINE_GRAPHICS&&el_guard[0]==0xdead&&el_guard[2]==0xbeef);
+            el_old.count=0;assert(nvg_guest_gpu_info(c,&el_query)==-1&&*e==95);
+            puts("RM_WORKER_LEGACY_ENGINE_FIXTURE PASS: V2 native query, bounded nested output and count");
             puts("RM_WORKER_INIT_ENGINE_FIXTURE PASS: BINAPI allocation/free, engine partners, CE caps and mask, VRAM persistence");
             puts("RM_WORKER_IMPLICIT_VA_CAPS_FIXTURE PASS: native default VA query before explicit duplicate");
             struct nvg_dup55 duplicate={.client=b.object,.parent=b_dev.object,.object=0xbeef0300,
@@ -688,6 +719,12 @@ int main(void){
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ua)&&!ua.status);
             ua.object=0xbeef1003;ua.cls=NVG_RM_ZBC;ua.params=0;
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ua)&&!ua.status&&subres_allocs==4);
+            struct nvg_zbc_table_size zrange={.start=UINT32_MAX,.end=UINT32_MAX,.type=1};
+            struct nvg_rm_control zquery={.client=b.object,.object=ua.object,.cmd=NVG_ZBC_TABLE_SIZE,.params=(uintptr_t)&zrange,.size=sizeof(zrange)};
+            assert(!nvg_guest_gpu_info(c,&zquery)&&!zquery.status&&zrange.start==1&&zrange.end==15);
+            zrange.type=4;assert(nvg_guest_gpu_info(c,&zquery)==-1&&*e==95);
+            zrange.type=2;zquery.object=0xbeef1000;assert(nvg_guest_gpu_info(c,&zquery)==-1&&*e==22);
+            puts("RM_WORKER_ZBC_RANGE_FIXTURE PASS: owned class, range query and invalid type/object refusal");
             ua.object=0xbeef1004;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ua)==-1&&*e==28);
             struct nvg_rm_free uf={.root=b.object,.parent=b_sub.object,.object=0xbeef1001};
             assert(!nvg_guest_root_free(c,&uf)&&!uf.status&&subres_frees==1);
