@@ -4184,7 +4184,8 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
     }
 }
 
-/* NV01_EVENT_OS_EVENT (class 0x79) on an owned control. The parent is the
+/* NV01_EVENT_OS_EVENT (class 0x79, or NV01_EVENT 0x5 with hClass 0x79) on
+ * an owned control. The parent is the
  * client's subdevice, an owned channel or an owned 0x9072 display SW object;
  * hSrcResource is zero or the parent. data
  * names a guest event file that holds an OS event for the same client and is
@@ -4192,7 +4193,7 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
  * object is freed. RM status is preserved. */
 int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64_t data){
     if(!arg)return 14;
-    if(arg->cls!=NVG_RM_OS_EVENT||arg->size!=sizeof(struct nvg_rm_event_params)||!arg->params)return 95;
+    if((arg->cls!=NVG_RM_OS_EVENT&&arg->cls!=NVG_RM_EVENT)||arg->size!=sizeof(struct nvg_rm_event_params)||!arg->params)return 95;
     struct nvg_rm_event_params p;memcpy(&p,(const void*)(uintptr_t)arg->params,sizeof(p));
     if(p.client!=arg->root||(p.resource&&p.resource!=arg->parent)||p.cls!=NVG_RM_OS_EVENT||p.data!=data||
        (p.index&~(NVG_RM_EVENT_FLAGS|(NVG_RM_EVENT_INDEX_MAX-1))))return 95;
@@ -4227,9 +4228,9 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
         else if(k==DISCOVERY_EVENT_MAX)rc=28;
         else{
             struct nvg_rm_event_params n={.client=r->handle,.resource=p.resource?parent_native:0,.cls=NVG_RM_OS_EVENT,.index=p.index,.data=d->event_index};
-            struct nvg_rm_alloc q={.root=r->handle,.parent=parent_native,.cls=NVG_RM_OS_EVENT,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
+            struct nvg_rm_alloc q={.root=r->handle,.parent=parent_native,.cls=arg->cls,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
             rc=root_alloc(context,o->cookie,&q);
-            if(!rc&&(q.root!=r->handle||q.parent!=parent_native||q.cls!=NVG_RM_OS_EVENT||q.params!=(uintptr_t)&n||
+            if(!rc&&(q.root!=r->handle||q.parent!=parent_native||q.cls!=arg->cls||q.params!=(uintptr_t)&n||
                q.size!=sizeof(n)||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
             if(rc)o->root_uncertain=1;
             else{
@@ -4240,8 +4241,8 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
                     objects[j].refs++;objects[j].event_objects++;
                 }
             }
-            fprintf(stderr,"NVG_RM_EVENT_NATIVE rc=%d status=0x%x index=0x%x parent=%s via=%s file_index=%u\n",
-                    rc,q.status,p.index,parent_native==r->subdevice_native?"subdevice":worker_find_channel(r,arg->parent)?"channel":"display_sw",via_device?"device":"control",d->event_index);
+            fprintf(stderr,"NVG_RM_EVENT_NATIVE class=0x%x rc=%d status=0x%x index=0x%x parent=%s via=%s file_index=%u\n",
+                    arg->cls,rc,q.status,p.index,parent_native==r->subdevice_native?"subdevice":worker_find_channel(r,arg->parent)?"channel":"display_sw",via_device?"device":"control",d->event_index);
         }
     }
     pthread_mutex_unlock(&lock);return rc;

@@ -104,7 +104,7 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         fflush(stderr);errno=saved;
     }
     /* NV01_EVENT_OS_EVENT: typed NV0005_ALLOC_PARAMETERS only. */
-    if(x.cls==NVG_RM_OS_EVENT){
+    if(x.cls==NVG_RM_OS_EVENT||x.cls==NVG_RM_EVENT){
         if(x.flags||x.rights||!x.root||!x.parent||!x.object||!x.params||(x.size&&x.size!=sizeof(struct nvg_rm_event_params))){*nvg_errno_location()=95;return -1;}
         struct nvg_rm_event_params p={0};
 #ifdef __APPLE__

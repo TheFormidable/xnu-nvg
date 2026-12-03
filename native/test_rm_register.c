@@ -29,7 +29,7 @@ static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
 static uint32_t last_event_identity;static unsigned rm_event_allocs,rm_event_frees,vblank_frees_before,vblank_closes_before;
 static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     (void)p;assert(c==17);
-    if(a->cls==NVG_RM_OS_EVENT){
+    if(a->cls==NVG_RM_OS_EVENT||a->cls==NVG_RM_EVENT){
         const struct nvg_rm_event_params *e=(const void*)(uintptr_t)a->params;
         assert(a->root==0x1234&&(a->parent==0x789a||a->parent==0xbee19072u)&&!a->object&&a->size==24);
         if(a->parent==0xbee19072u)assert(!e->resource&&e->index==9);
@@ -1320,6 +1320,8 @@ int main(void){
             ep.resource=0xdead;ea.parent=0xdead;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==22);
             ep.resource=ea.parent=osa.object;ea.size=16;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==95);
             ea.size=0;assert(nvg_guest_ioctl_abi(ef,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==25&&!rm_event_allocs);
+            ea.cls=NVG_RM_EVENT;ep.cls=NVG_RM_EVENT;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==95);   /* hClass must be OS_EVENT */
+            ep.cls=0x79;   /* NV01_EVENT carrying an OS event, as the ICD's semaphore events */
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)&&!ea.status&&rm_event_allocs==1);
             assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==22&&rm_event_allocs==1);
             struct nvg_os_event busy=ev;busy.status=0;

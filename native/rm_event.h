@@ -22,6 +22,8 @@ typedef int (*nvg_event_wait_fn)(void *,uintptr_t,uint32_t,uint32_t,uint64_t *);
  * data, which on Linux is the fd of an event file that holds an OS event for
  * the same client. On Darwin data is that file's Fable connection identity. */
 #define NVG_RM_OS_EVENT 0x79u
+/* NV01_EVENT (0x5) with hClass NV01_EVENT_OS_EVENT is the same object. */
+#define NVG_RM_EVENT 0x5u
 struct nvg_rm_event_params {uint32_t client,resource,cls,index;uint64_t data;};
 _Static_assert(sizeof(struct nvg_rm_event_params)==24,"NV0005_ALLOC_PARAMETERS");
 /* SUBDEVICE_SPECIFIC | WITHOUT_EVENT_DATA | NONSTALL_INTR (nvos.h). */
