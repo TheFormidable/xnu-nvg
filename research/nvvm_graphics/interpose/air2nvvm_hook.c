@@ -25,6 +25,8 @@
  *   NVG_AIR2NVVM_SPLICE=list  what the substituted GLVC takes from the driver's own GLVC of the same shader:
  *                             dp, cgopts, opt (glvOptLevel and glvDebugInfoLevel), local (localSizeX/Y/Z);
  *                             default "dp,cgopts,opt,local"; "none" keeps air2nvvm's YAML as packed
+ *   NVG_AIR2NVVM_MODE=n       the compile mode of a substituted GLVC (req+0x208), default 3 (SOLID complete, the
+ *                             dialect air2nvvm writes); the driver's own compiles use 1 (SOLID partial)
  *   NVG_AIR2NVVM_TRACE=1      one line per GLV* call
  * Log lines go to stderr prefixed "AIR2NVVM".
  */
@@ -185,6 +187,14 @@ static unsigned char *splice_glvc(const struct glvc *ours, const struct glvc *ic
             splice(&y, a, z, t + ta, tz - ta);
             snprintf(note + strlen(note), notecap - strlen(note), "%s ", secs[k]);
         }
+    /* the dialect stays air2nvvm's: the driver's dp says GLVSOLID_Partial for its own SPIR-V lowering */
+    {
+        const char *o = (const char *)ours->b + 24; size_t on = ours->yaml_end - 24;
+        if (has(what, "dp") && !field(o, on, "glvSOLIDVersion", &ta, &tz) && !field(y.p, y.n, "glvSOLIDVersion", &a, &z)) {
+            char keep[96]; size_t kn = tz - ta < sizeof keep ? tz - ta : sizeof keep - 1;
+            memcpy(keep, o + ta, kn); splice(&y, a, z, keep, kn);
+        }
+    }
     static const char *opt[] = { "glvOptLevel", "glvDebugInfoLevel" }, *local[] = { "localSizeX", "localSizeY", "localSizeZ" };
     for (unsigned k = 0; k < 2 && has(what, "opt"); k++)
         if (!field(y.p, y.n, opt[k], &a, &z) && !field(t, tn, opt[k], &ta, &tz)) {
@@ -318,9 +328,14 @@ static int w_compile(void *req, void *creq, void *res) {
         } else {
             *(void **)req2 = *(void **)req;
             *(void **)(req2 + 0x200) = spv_if;
-            *(uint32_t *)(req2 + 0x208) = *(uint32_t *)((unsigned char *)req + 0x208);
+            /* air2nvvm writes the SOLID-complete dialect: compile it in mode 3 whatever the driver's own shaders use
+             * (the driver lowers SPIR-V to SOLID partial, mode 1, whose compile needs request state a fresh
+             * deserialized request does not have: mode 1 on a GLVC request faults inside glvkspirv) */
+            uint32_t mode = env("NVG_AIR2NVVM_MODE") ? (uint32_t)strtoul(env("NVG_AIR2NVVM_MODE"), NULL, 0) : 3;
+            *(uint32_t *)(req2 + 0x208) = mode;
             rc = real(req2, creq2, res);
-            logf_("SUBSTITUTE #%u model=%u entry=%s glvc=%s spliced=[%s] compile rc=%d", n, s.model, s.entry, sub, note, rc);
+            logf_("SUBSTITUTE #%u model=%u entry=%s glvc=%s spliced=[%s] mode=%u (driver %u) compile rc=%d", n, s.model, s.entry, sub, note,
+                  mode, *(uint32_t *)((unsigned char *)req + 0x208), rc);
             if (dir && !rc) save_nvuc(base, "air2nvvm", res);
         }
         /* req2/creq2 stay alive: the result may point into what the compiler allocated for them */

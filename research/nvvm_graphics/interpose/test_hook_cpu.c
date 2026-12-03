@@ -35,6 +35,8 @@ int main(int argc, char **argv) {
     if (fread(spv, 1, n, f) != (size_t)n) return 1; fclose(f);
     uint8_t *req = calloc(1, 0x2000), *in = calloc(1, 0x2000), *out = calloc(1, 0x2000), *creq = calloc(1, 0x2000), *res = calloc(1, 0x2000);
     *(void **)req = alloc_tbl; *(void **)(req + 0x200) = spv_if; *(uint32_t *)(req + 0x208) = 3;
+    /* TEST_DRIVER_MODE=1: lower and compile the driver's way (SOLID partial, mode 1, as the ICD's requests carry) */
+    if (getenv("TEST_DRIVER_MODE")) *(uint32_t *)(req + 0x208) = (uint32_t)strtoul(getenv("TEST_DRIVER_MODE"), 0, 0);
     *(void **)creq = out; *(uint32_t *)(creq + 0x10) = argc > 6 ? (uint32_t)strtoul(argv[6], 0, 0) : 1200;
     *(void **)in = spv; *(uint64_t *)(in + 8) = (uint64_t)n; *(char **)(in + 0x70) = argv[4]; *(uint32_t *)(in + 0x78) = (uint32_t)atoi(argv[5]);
     uint8_t *lay = calloc(1, 0x188); *(uint32_t *)(lay + 4) = 2;   /* descriptor layout: 2 sets x 700 bindings, as the probe's L2:700 */
