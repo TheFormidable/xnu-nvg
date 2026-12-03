@@ -90,6 +90,9 @@ int main(int argc,char **main_argv){
         char data[4]={0};assert(read(50,data,3)==3&&!strcmp(data,"xyz"));
         assert(fcntl(51,F_GETFD)==-1&&errno==EBADF);
         assert(fcntl(60,F_GETFD)==-1&&errno==EBADF);
+        /* Snapshot pins must not leak through the final exec image. The
+         * fixture has no legitimate inherited fds other than 1,2,50. */
+        for(int i=52;i<60;i++)assert(fcntl(i,F_GETFD)==-1&&errno==EBADF);
         const char *env=getenv("NVG_EXEC_TEST");assert(env);
         puts(env);return 0;
     }

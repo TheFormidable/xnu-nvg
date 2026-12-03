@@ -158,6 +158,9 @@ static int spawn_native(pid_t *pid,const char *path,const struct action_set *s,c
     e=posix_spawnattr_setflags(&attr,(short)(POSIX_SPAWN_CLOEXEC_DEFAULT|(replace?POSIX_SPAWN_SETEXEC:0)));
     if(e){rc=native_error(e);goto done;}
     for(int i=0;i<NVG_SPAWN_FD_LIMIT;i++)if(fds[i].native>=0){
+        /* SETEXEC has no subsequent guest file actions: never create a
+         * CLOEXEC guest destination merely to close it again. */
+        if(replace&&fds[i].cloexec)continue;
         e=posix_spawn_file_actions_adddup2(&native,fds[i].native,i);
         if(e){rc=native_error(e);goto done;}
         state[i]=fds[i].cloexec?2:1;
@@ -176,6 +179,21 @@ static int spawn_native(pid_t *pid,const char *path,const struct action_set *s,c
     for(int i=0;i<NVG_SPAWN_FD_LIMIT;i++)if(state[i]==2){
         e=posix_spawn_file_actions_addclose(&native,i);
         if(e){rc=native_error(e);goto done;}
+    }
+    if(replace){
+        /* XNU's exec-copy path can discard CLOEXEC source descriptors
+         * before file actions. Clear only our private snapshot pins that
+         * are needed by DUP2, not any original host/guest descriptors.
+         * CLOEXEC_DEFAULT still excludes the pins from the final image.
+         * The worker must serialize all native process creation here. */
+        for(int i=0;i<NVG_SPAWN_FD_LIMIT;i++)if(fds[i].native>=0&&!fds[i].cloexec){
+            int pin=fds[i].native;
+            if(fcntl(pin,F_SETFD,0)<0){rc=native_error(errno);goto done;}
+            int flags=fcntl(pin,F_GETFD);
+            if(flags<0||(flags&FD_CLOEXEC)){rc=flags<0?native_error(errno):5;goto done;}
+            fprintf(stderr,"NVG_EXEC_INHERIT source=%d guest=%d flags=0x%x\n",pin,i,flags);
+        }
+        fflush(stderr);
     }
     e=posix_spawn(pid,path,&native,&attr,argv,envp);
     /* SETEXEC success never returns. Do not silently fall back to a child. */
