@@ -55,6 +55,28 @@ _Static_assert(sizeof(struct nvg_export_fd)==24&&offsetof(struct nvg_export_fd,f
 #define NVG_GPU_UUID_FROM_ID 0x275u
 struct nvg_gpu_uuid {uint32_t gpu_id,flags;unsigned char uuid[256];uint32_t length;};
 _Static_assert(sizeof(struct nvg_gpu_uuid)==268,"GPU UUID ABI");
+#define NVG_RM_HOPPER_USERMODE 0xc661u
+#define NVG_RM_RUSD 0xdeu
+#define NVG_RM_ZBC 0x9096u
+#define NVG_ADDR_SPACE_TYPE 0xd01u
+#define NVG_DEVICE_ADVANCED_FLAGS 0x100cu
+#define NVG_DEVICE_ADVANCED_VA UINT64_C(0x10000000000)
+struct nvg_usermode_params {uint8_t bar1,priv;};
+struct nvg_rusd_params {uint64_t mask;};
+struct nvg_addr_space {uint32_t object,map_flags,type;};
+_Static_assert(sizeof(struct nvg_usermode_params)==2&&sizeof(struct nvg_rusd_params)==8&&sizeof(struct nvg_addr_space)==12,"discovery resource ABI");
+/* Diagnostic-only Linux wrapper layouts, never forwarded as raw ioctls. */
+#define NVG_IOCTL_ALLOC_MEMORY_FD UINT64_C(0xc0384627)
+#define NVG_IOCTL_MAP_MEMORY_FD UINT64_C(0xc038464e)
+#define NVG_IOCTL_UPDATE_MAPPING UINT64_C(0xc028465e)
+#define NVG_IOCTL_UNMAP_MEMORY UINT64_C(0xc020464f)
+struct nvg_linux_alloc_mem {uint32_t root,parent,object,cls,flags,pad;uint64_t memory,limit;uint32_t status,pad2;int32_t fd;uint32_t pad3;};
+struct nvg_linux_map_mem {uint32_t root,device,memory,pad;uint64_t offset,length,linear;uint32_t status,flags;int32_t fd;uint32_t pad2;};
+struct nvg_linux_update_map {uint32_t root,device,memory,pad;uint64_t old_address,new_address;uint32_t status,pad2;};
+struct nvg_linux_unmap_mem {uint32_t root,device,memory,pad;uint64_t linear;uint32_t status,flags;};
+_Static_assert(sizeof(struct nvg_linux_alloc_mem)==56&&offsetof(struct nvg_linux_alloc_mem,fd)==48,"NVOS02 fd ABI");
+_Static_assert(sizeof(struct nvg_linux_map_mem)==56&&offsetof(struct nvg_linux_map_mem,fd)==48,"NVOS33 fd ABI");
+_Static_assert(sizeof(struct nvg_linux_update_map)==40&&sizeof(struct nvg_linux_unmap_mem)==32,"NVOS56/34 ABI");
 #define NVG_GSYNC_ATTACHED_IDS 0x301u
 #define NVG_SYSTEM_CPU_INFO 0x102u
 struct nvg_gsync_ids {uint32_t ids[4];};

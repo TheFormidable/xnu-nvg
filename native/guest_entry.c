@@ -138,6 +138,41 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         *nvg_errno_location()=95;return -1;
 #endif
     }
+    if((x.cls==NVG_RM_HOPPER_USERMODE||x.cls==NVG_RM_RUSD||x.cls==NVG_RM_ZBC)&&
+       !x.size&&!x.flags&&!x.rights&&x.root&&x.parent&&x.parent!=x.root&&x.object){
+        size_t size=x.cls==NVG_RM_RUSD?sizeof(struct nvg_rusd_params):
+            x.cls==NVG_RM_HOPPER_USERMODE&&x.params?sizeof(struct nvg_usermode_params):0;
+        union {struct nvg_rusd_params rusd;struct nvg_usermode_params um;} p={0};
+        if((size&&!x.params)||(!size&&x.params)){*nvg_errno_location()=95;return -1;}
+        if(size){
+#ifdef __APPLE__
+            mach_vm_size_t copied=0;
+            kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),x.params,size,(mach_vm_address_t)(uintptr_t)&p,&copied);
+            if(kr!=KERN_SUCCESS||copied!=size){*nvg_errno_location()=14;return -1;}
+#else
+            memcpy(&p,(const void*)(uintptr_t)x.params,size);
+#endif
+        }
+        if(nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_SUBRESOURCE_INPUT class=0x%x bytes=%zu bar1=%u priv=%u mask=0x%llx\n",
+                x.cls,size,x.cls==NVG_RM_HOPPER_USERMODE?p.um.bar1:0,
+                x.cls==NVG_RM_HOPPER_USERMODE?p.um.priv:0,
+                (unsigned long long)(x.cls==NVG_RM_RUSD?p.rusd.mask:0));fflush(stderr);errno=saved;
+        }
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,
+            .params=size?(uintptr_t)&p:0,.size=(uint32_t)size,.status=x.status};
+        int rc=nvg_guest_root_alloc(fd,&a);
+        if(!rc){
+            arg->status=a.status;
+            if(nvg_io_take()){
+                int saved=errno;
+                fprintf(stderr,"NVG_SUBRESOURCE_RESULT class=0x%x guest_object=0x%x status=0x%x source=native_rm\n",
+                    x.cls,x.object,a.status);fflush(stderr);errno=saved;
+            }
+        }
+        return rc;
+    }
     if(x.cls==NVG_RM_DISPLAY_COMMON&&!x.size&&!x.flags&&!x.rights&&!x.params&&
        x.root&&x.parent&&x.parent!=x.root&&x.object){
         struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,.status=x.status};
@@ -444,7 +479,41 @@ static int dup_diag(int fd,void *arg){
 #endif
 }
 /* Unknown words are refused before reading a variadic argument. */
+/* Collect exact scalar fields of the next Linux reference memory
+ * requests, without touching pointed-to memory or forwarding IOCTLs.
+ * Refusal is unchanged; diagnostics inform the persistent map design. */
+static int next_memory_diag(unsigned long request,const void *arg){
+    union {struct nvg_linux_alloc_mem a;struct nvg_linux_map_mem m;
+        struct nvg_linux_update_map u;struct nvg_linux_unmap_mem f;} p={0};
+    size_t size=request==NVG_IOCTL_ALLOC_MEMORY_FD?sizeof(p.a):request==NVG_IOCTL_MAP_MEMORY_FD?sizeof(p.m):
+        request==NVG_IOCTL_UPDATE_MAPPING?sizeof(p.u):sizeof(p.f);
+    if(!arg){*nvg_errno_location()=14;return -1;}
+#ifdef __APPLE__
+    mach_vm_size_t copied=0;
+    kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(uintptr_t)arg,size,(mach_vm_address_t)(uintptr_t)&p,&copied);
+    if(kr!=KERN_SUCCESS||copied!=size){*nvg_errno_location()=14;return -1;}
+#else
+    memcpy(&p,arg,size);
+#endif
+    if(nvg_io_take()){
+        int saved=errno;
+        if(request==NVG_IOCTL_ALLOC_MEMORY_FD)
+            fprintf(stderr,"NVG_ALLOC_MEMORY_INPUT root=0x%x parent=0x%x object=0x%x class=0x%x flags=0x%x limit=0x%llx memory_present=%d map_fd=%d status=0x%x\n",p.a.root,p.a.parent,p.a.object,p.a.cls,p.a.flags,(unsigned long long)p.a.limit,!!p.a.memory,p.a.fd,p.a.status);
+        else if(request==NVG_IOCTL_MAP_MEMORY_FD)
+            fprintf(stderr,"NVG_MAP_MEMORY_INPUT root=0x%x device=0x%x object=0x%x offset=0x%llx length=0x%llx flags=0x%x linear_present=%d map_fd=%d status=0x%x\n",p.m.root,p.m.device,p.m.memory,(unsigned long long)p.m.offset,(unsigned long long)p.m.length,p.m.flags,!!p.m.linear,p.m.fd,p.m.status);
+        else if(request==NVG_IOCTL_UPDATE_MAPPING)
+            fprintf(stderr,"NVG_UPDATE_MAPPING_INPUT root=0x%x device=0x%x object=0x%x old_present=%d new_present=%d status=0x%x\n",p.u.root,p.u.device,p.u.memory,!!p.u.old_address,!!p.u.new_address,p.u.status);
+        else fprintf(stderr,"NVG_UNMAP_MEMORY_INPUT root=0x%x device=0x%x object=0x%x linear_present=%d flags=0x%x status=0x%x\n",p.f.root,p.f.device,p.f.memory,!!p.f.linear,p.f.flags,p.f.status);
+        fflush(stderr);errno=saved;
+    }
+    *nvg_errno_location()=95;return -1;
+}
 int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
+    if(request==NVG_IOCTL_ALLOC_MEMORY_FD||request==NVG_IOCTL_MAP_MEMORY_FD||
+       request==NVG_IOCTL_UPDATE_MAPPING||request==NVG_IOCTL_UNMAP_MEMORY){
+        va_list ap;va_start(ap,request);const void *arg=va_arg(ap,const void *);va_end(ap);
+        return ioctl_result(fd,request,next_memory_diag(request,arg));
+    }
     if(request==NVG_IOCTL_CHECK_VERSION){
         va_list ap;va_start(ap,request);
         struct nvg_rm_version *arg=va_arg(ap,struct nvg_rm_version *);
