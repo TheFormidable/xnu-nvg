@@ -850,6 +850,8 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                                 if(local.classes.ids[j]==NVG_RM_2D)engine_mask|=2u;
                                 if(local.classes.ids[j]==NVG_RM_3D)engine_mask|=4u;
                                 if(local.classes.ids[j]==NVG_RM_COMPUTE)engine_mask|=8u;
+                                if(local.classes.ids[j]==0x9072u)engine_mask|=16u;
+                                if(local.classes.ids[j]==0xcd40u)engine_mask|=32u;
                             }
                             if(worker){r->tsg_known=tsg;r->ctx_known=ctx;r->channel_known=channel;r->engine_known=engine_mask;}
                             if(!worker){o->tsg_known=tsg;o->ctx_known=ctx;o->channel_known=channel;o->usermode_known=usermode;o->engine_known=engine_mask;}
@@ -1519,7 +1521,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
 /* Only one device and one subdevice under this generated root. No shared
  * clients, arbitrary VA settings, caller-selected handles or nested pointers. */
 static int engine_slot(uint32_t cls){
-    switch(cls){case NVG_RM_COPY:return 0;case NVG_RM_2D:return 1;case NVG_RM_3D:return 2;case NVG_RM_COMPUTE:return 3;default:return -1;}
+    switch(cls){case NVG_RM_COPY:return 0;case NVG_RM_2D:return 1;case NVG_RM_3D:return 2;case NVG_RM_COMPUTE:return 3;case 0x9072u:return 4;case 0xcd40u:return 5;default:return -1;}
 }
 static int has_engine_objects(const struct object *o){
     return o->engine_objs[0]||o->engine_objs[1]||o->engine_objs[2]||o->engine_objs[3];
@@ -2197,11 +2199,16 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     if(!c||slot<0||!(r->engine_known&(1u<<slot))||!c->bound)return 22;
     uint32_t p[4]={0},size=arg->size;
     if(arg->params){
-        if(size!=(arg->cls==NVG_RM_COPY?8:16))return 95;
+        if(size!=(arg->cls==NVG_RM_COPY?8:arg->cls==0x9072u?12:16))return 95;
         int rc=caps_copyin(p,arg->params,size);if(rc)return rc;
         if(arg->cls==NVG_RM_COPY){if(p[0]!=1||!worker_engine_known(r,p[1]))return 95;}
-        else if(p[0]!=2||p[1]||p[2]!=16||p[3])return 95;
-    }else if(size)return 95;
+        else if(arg->cls==0x9072u){
+            /* NV9072 allocation: logicalHeadId, displayMask, caps.
+             * Native RM validates the actual head and active display mask.
+             * Allocation only; no display modesetting controls. */
+            if(p[0]>=32||p[2])return 95;
+        }else if(p[0]!=2||p[1]||p[2]!=16||p[3])return 95;
+    }else if(size||arg->cls==0x9072u)return 95;
     unsigned k=0;while(k<DISCOVERY_ENGINE_MAX&&c->engines[k].native)k++;
     if(k==DISCOVERY_ENGINE_MAX)return 28;
     struct nvg_rm_alloc q={.root=r->handle,.parent=c->native,.cls=arg->cls,.params=size?(uintptr_t)p:0,.size=size,.status=UINT32_MAX};
