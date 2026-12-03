@@ -10,7 +10,7 @@ MAGIC=0x07230203
 VERSION_1_0=0x00010000
 GENERATOR=0  # unregistered tool
 
-OP=dict(Capability=17,ExtInstImport=11,MemoryModel=14,EntryPoint=15,ExecutionMode=16,
+OP=dict(Capability=17,FOrdGreaterThan=186,Select=169,ExtInstImport=11,MemoryModel=14,EntryPoint=15,ExecutionMode=16,
         Decorate=71,MemberDecorate=72,TypeVoid=19,TypeBool=20,TypeInt=21,TypeFloat=22,
         TypeVector=23,TypeMatrix=24,TypeImage=25,TypeSampledImage=27,TypeArray=28,
         TypeRuntimeArray=29,TypeStruct=30,TypePointer=32,TypeFunction=33,Constant=43,
@@ -76,7 +76,7 @@ RESULT_AT={k:1 for k in ('ExtInstImport','TypeVoid','TypeBool','TypeInt','TypeFl
     'TypeImage','TypeSampledImage','TypeArray','TypeRuntimeArray','TypeStruct','TypePointer','TypeFunction','Label')}
 RESULT_AT.update({k:2 for k in ('Constant','ConstantComposite','SpecConstant','Function','Variable','Load','AccessChain',
     'CompositeConstruct','CompositeExtract','ImageSampleImplicitLod','ConvertSToF','ConvertUToF','FNegate','IAdd','FAdd','IMul',
-    'FMul','FSub','VectorTimesScalar','MatrixTimesVector','Dot','ExtInst')})
+    'FMul','FSub','VectorTimesScalar','MatrixTimesVector','Dot','ExtInst','FOrdGreaterThan','Select')})
 NAMES={v:k for k,v in OP.items()}
 def validate(blob):
     """Structural validation: header, instruction bounds, ids < bound and
@@ -201,5 +201,108 @@ def vertex_mvp_tint():
     m.code('CompositeConstruct','%v4','%c4','%cr','%cg','%cb','%one')
     m.code('AccessChain','%p_pc_v4','%tp','%pc','%i0');m.code('Load','%v4','%tint','%tp')
     m.code('FMul','%v4','%out','%c4','%tint');m.code('Store','%color','%out')
+    m.code('Return');m.code('FunctionEnd')
+    return m.assemble()
+
+def vertex_quad_uv(rect):
+    """Two triangles covering rect=(x0,y0,x1,y1) in clip space, emitting
+    vec2 uv (location 0) from (0,0) at (x0,y0) to (1,1) at (x1,y1)."""
+    x0,y0,x1,y1=rect
+    corners=[(x0,y0,0,0),(x1,y0,1,0),(x1,y1,1,1),(x0,y0,0,0),(x1,y1,1,1),(x0,y1,0,1)]
+    m=Module();_common(m)
+    m.entry('Vertex','%main','main','%pv','%vid','%uv')
+    m.decorate('%vid','BuiltIn',BUILTIN['VertexIndex'])
+    m.member_decorate('%PerVertex',0,'BuiltIn',BUILTIN['Position']);m.decorate('%PerVertex','Block')
+    m.decorate('%uv','Location',0)
+    m.type('TypeVector','%v2','%f32',2)
+    m.const('Constant','%u32','%u6',6)
+    m.type('TypeArray','%arr4','%v4','%u6');m.type('TypeArray','%arr2','%v2','%u6')
+    m.type('TypeStruct','%PerVertex','%v4')
+    m.type('TypePointer','%p_out_pv',STORAGE['Output'],'%PerVertex')
+    m.type('TypePointer','%p_in_i32',STORAGE['Input'],'%i32')
+    m.type('TypePointer','%p_out_v4',STORAGE['Output'],'%v4');m.type('TypePointer','%p_out_v2',STORAGE['Output'],'%v2')
+    m.type('TypePointer','%p_fn_arr4',STORAGE['Function'],'%arr4');m.type('TypePointer','%p_fn_arr2',STORAGE['Function'],'%arr2')
+    m.type('TypePointer','%p_fn_v4',STORAGE['Function'],'%v4');m.type('TypePointer','%p_fn_v2',STORAGE['Function'],'%v2')
+    m.const('Constant','%i32','%i0',0)
+    fl={}
+    def f(v):
+        k='%%f_%08x'%struct.unpack('<I',struct.pack('<f',float(v)))[0]
+        if k not in fl:fl[k]=1;m.const('Constant','%f32',k,float(v))
+        return k
+    pos=[];uvs=[]
+    for i,(x,y,u,v) in enumerate(corners):
+        m.const('ConstantComposite','%v4','%%P%d'%i,f(x),f(y),f(0),f(1));pos.append('%%P%d'%i)
+        m.const('ConstantComposite','%v2','%%T%d'%i,f(u),f(v));uvs.append('%%T%d'%i)
+    m.const('ConstantComposite','%arr4','%parr',*pos);m.const('ConstantComposite','%arr2','%tarr',*uvs)
+    m.var('%p_out_pv','%pv','Output');m.var('%p_in_i32','%vid','Input');m.var('%p_out_v2','%uv','Output')
+    m.code('Function','%void','%main',0,'%fnvoid');m.code('Label','%entry')
+    m.code('Variable','%p_fn_arr4','%pvar',STORAGE['Function'],'%parr')
+    m.code('Variable','%p_fn_arr2','%tvar',STORAGE['Function'],'%tarr')
+    m.code('Load','%i32','%i','%vid')
+    m.code('AccessChain','%p_fn_v4','%pp','%pvar','%i');m.code('Load','%v4','%p','%pp')
+    m.code('AccessChain','%p_out_v4','%dst','%pv','%i0');m.code('Store','%dst','%p')
+    m.code('AccessChain','%p_fn_v2','%tp','%tvar','%i');m.code('Load','%v2','%t','%tp')
+    m.code('Store','%uv','%t')
+    m.code('Return');m.code('FunctionEnd')
+    return m.assemble()
+
+def fragment_texture():
+    """out = texture(sampler2D(set 0, binding 0), uv)."""
+    m=Module();_common(m)
+    m.entry('Fragment','%main','main','%uv','%out')
+    m.mode('%main',7)
+    m.decorate('%uv','Location',0);m.decorate('%out','Location',0)
+    m.decorate('%tex','DescriptorSet',0);m.decorate('%tex','Binding',0)
+    m.type('TypeVector','%v2','%f32',2)
+    m.type('TypeImage','%img','%f32',1,0,0,0,1,0)
+    m.type('TypeSampledImage','%simg','%img')
+    m.type('TypePointer','%p_uc',STORAGE['UniformConstant'],'%simg')
+    m.type('TypePointer','%p_in_v2',STORAGE['Input'],'%v2');m.type('TypePointer','%p_out_v4',STORAGE['Output'],'%v4')
+    m.var('%p_uc','%tex','UniformConstant');m.var('%p_in_v2','%uv','Input');m.var('%p_out_v4','%out','Output')
+    m.code('Function','%void','%main',0,'%fnvoid');m.code('Label','%entry')
+    m.code('Load','%simg','%s','%tex');m.code('Load','%v2','%c','%uv')
+    m.code('ImageSampleImplicitLod','%v4','%r','%s','%c');m.code('Store','%out','%r')
+    m.code('Return');m.code('FunctionEnd')
+    return m.assemble()
+
+
+def vertex_instanced_lit():
+    """UBO {mat4 viewproj; vec4 light;}; per-vertex pos(0), normal(1);
+    per-instance offset(2), color(3). color = col*(0.25+0.75*max(dot(n,L),0))."""
+    m=Module();_common(m)
+    m.ext('%glsl','GLSL.std.450')
+    m.entry('Vertex','%main','main','%pv','%pos','%nrm','%off','%col','%color')
+    m.member_decorate('%PerVertex',0,'BuiltIn',BUILTIN['Position']);m.decorate('%PerVertex','Block')
+    for k,n in enumerate(('%pos','%nrm','%off','%col')):m.decorate(n,'Location',k)
+    m.decorate('%color','Location',0)
+    m.member_decorate('%U',0,'ColMajor');m.member_decorate('%U',0,'Offset',0);m.member_decorate('%U',0,'MatrixStride',16)
+    m.member_decorate('%U',1,'Offset',64);m.decorate('%U','Block');m.decorate('%ubo','DescriptorSet',0);m.decorate('%ubo','Binding',0)
+    m.type('TypeVector','%v3','%f32',3);m.type('TypeMatrix','%m4','%v4',4)
+    m.type('TypeStruct','%PerVertex','%v4');m.type('TypeStruct','%U','%m4','%v4')
+    m.type('TypePointer','%p_out_pv',STORAGE['Output'],'%PerVertex');m.type('TypePointer','%p_in_v3',STORAGE['Input'],'%v3')
+    m.type('TypePointer','%p_out_v4',STORAGE['Output'],'%v4');m.type('TypePointer','%p_u',STORAGE['Uniform'],'%U')
+    m.type('TypePointer','%p_u_m4',STORAGE['Uniform'],'%m4');m.type('TypePointer','%p_u_v4',STORAGE['Uniform'],'%v4')
+    m.const('Constant','%i32','%i0',0);m.const('Constant','%i32','%i1',1)
+    m.const('Constant','%f32','%one',1.0);m.const('Constant','%f32','%zero',0.0)
+    m.const('Constant','%f32','%amb',0.25);m.const('Constant','%f32','%dif',0.75)
+    m.var('%p_out_pv','%pv','Output')
+    for n in ('%pos','%nrm','%off','%col'):m.var('%p_in_v3',n,'Input')
+    m.var('%p_out_v4','%color','Output');m.var('%p_u','%ubo','Uniform')
+    m.code('Function','%void','%main',0,'%fnvoid');m.code('Label','%entry')
+    m.code('Load','%v3','%p3','%pos');m.code('Load','%v3','%o3','%off');m.code('FAdd','%v3','%w3','%p3','%o3')
+    for k,c in enumerate('xyz'):m.code('CompositeExtract','%f32','%w'+c,'%w3',k)
+    m.code('CompositeConstruct','%v4','%w4','%wx','%wy','%wz','%one')
+    m.code('AccessChain','%p_u_m4','%mp','%ubo','%i0');m.code('Load','%m4','%vp','%mp')
+    m.code('MatrixTimesVector','%v4','%clip','%vp','%w4')
+    m.code('AccessChain','%p_out_v4','%dst','%pv','%i0');m.code('Store','%dst','%clip')
+    m.code('AccessChain','%p_u_v4','%lp','%ubo','%i1');m.code('Load','%v4','%l4','%lp')
+    for k,c in enumerate('xyz'):m.code('CompositeExtract','%f32','%l'+c,'%l4',k)
+    m.code('CompositeConstruct','%v3','%l3','%lx','%ly','%lz')
+    m.code('Load','%v3','%n3','%nrm');m.code('Dot','%f32','%nl','%n3','%l3')
+    m.code('ExtInst','%f32','%cl','%glsl',40,'%nl','%zero')  # FMax
+    m.code('FMul','%f32','%d','%cl','%dif');m.code('FAdd','%f32','%k','%d','%amb')
+    m.code('Load','%v3','%c3','%col');m.code('VectorTimesScalar','%v3','%lit','%c3','%k')
+    for k,c in enumerate('rgb'):m.code('CompositeExtract','%f32','%o'+c,'%lit',k)
+    m.code('CompositeConstruct','%v4','%out','%or','%og','%ob','%one');m.code('Store','%color','%out')
     m.code('Return');m.code('FunctionEnd')
     return m.assemble()
