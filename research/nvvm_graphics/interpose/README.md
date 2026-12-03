@@ -41,11 +41,54 @@ times, each with its own WindowServer and NVRM check:
 
 1. **capture**: every shader compiles as today, and the hook saves the real contract per compile.
 2. **compute**: the compute kernels of `core.metal` come from air2nvvm (`compute.map`).
-3. **all**: also `testVert` and `testFrag` (`all.map`).
+3. **all**: the seven kernels of `all.map`.
+
+`AIR2NVVM_VARIANTS` picks other maps by name (`interpose/<name>.map`), as in the round 8 plan below.
 
 NVIDIA's disk shader cache points at a directory of each run, so a substituted NVuc is never served to an ordinary
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
+
+### Payload round 8 (for window n8: vertex/fragment, more compute, the scene, the lowering dump)
+
+Built by `tools/build_payload.py` from capture n7g. `payload/manifest.json` lists every captured shader with its
+status and the reason when it was left out. The CPU compile of every GLVC below has the driver's NVuc sections; the
+vertex and fragment NVucs read and write exactly the attributes of the driver's (`a[...]` in nvdisasm).
+
+| map | what air2nvvm replaces | MetalTest decides |
+|---|---|---|
+| `vf.map` | testVert, testFrag, fullTri, solidFrag, discardDepthFrag, primFrag, stageInVert, stageInFrag, meshFrag, tessFrag | raster_*, discard_depth_export, points_lines_strips, vertex_descriptor_instancing, mesh_shader, tessellation_quad, mrt8_formats, dual_source_blend, programmable_sample_positions |
+| `compute2.map` | makeIndirect, mathOracle, halfOracle, int32Oracle, int64Oracle, dispatchShape, bigGrid, makeDispatchArgs, indirectTarget, hazardWrite, hazardRead, texBufferWrite, packedReads (both ABIs), incr | the oracles of each |
+| `scene.map` | sceneFragment and its vertex shader fullscreen | the scene against a driver reference (PSNR) |
+| `n8.map` | all of the above plus the seven of `all.map` | the whole suite |
+
+Left with the driver, and why: primVert (its vertex-output map differs from the driver's), mrt8Frag (render target
+6 writes w, the driver's does not), dualFrag (air2nvvm loses the index-1 output of dual-source blending),
+geometry/geometryFrag (two float3 varyings: the SPIR-V has no names to place them), everything in the bindless set 2
+(textures, argument buffers), visible function tables.
+
+sceneFragment on the CPU: 1989 instructions against the driver's 2578, no jump table (the driver's has 9 BRX), no
+local memory (the driver's has 16 bytes, 4 LDL and 4 STL), 37 registers allocated against 40 (highest R34 against
+R37), 86 FFMA, 659 FMUL and 275 FADD against 289, 464 and 106 (`-fno-fast-math` AIR keeps multiply and add apart
+unless the source asks for fma; the SPIR-V lets the driver contract them), 181 MUFU against 184. Fewer registers
+can mean more warps per SM, but only the GPU run says what the frame time does.
+
+Window n8, in this order (every run keeps the WindowServer/NVRM guard of `metaltest-run.sh`):
+
+    # 1. the suite: capture (with the lowering dump) and three substituted runs
+    NVG_AIR2NVVM_LOWERDUMP=1 AIR2NVVM_VARIANTS="capture vf compute2 n8" s145/air2nvvm-run.sh n8 900 --tests-only
+    # 2. the scene with the driver's shaders: the image reference and the performance baseline
+    AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n8s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
+    # 3. the scene with sceneFragment and fullscreen from air2nvvm, compared with run 2
+    AIR2NVVM_VARIANTS=scene s145/air2nvvm-run.sh n8s 900 --scene-only --frames 600 --snapshot-frames 0,240,599 \
+        --reference s145/runs/n8s-capture/report.json
+    # 4. the ICD's capabilities for group E (read-only: no device, no submission)
+    bash native/inproc/build_icd_caps.sh && build/icd_caps build/libnvg_vulkan.dylib > s145/runs/n8-icd-caps.json
+
+`NVG_AIR2NVVM_LOWERDUMP=1` adds, per compile, `N-*.lower.txt` (what GLVLowerToNVVMIR was given: the 0x88 bytes it
+reads, the descriptor-layout entries) and `N-*.lower.glvc` (the GLVC right after Lower). Comparing `.lower.glvc`
+with `.icd.glvc` tells whether Lower or the ICD afterwards writes the resolved record words: on the CPU, Lower reads
+nothing of the layout entries but one flag byte (+0x81), and its GLVC has none of them.
 
 ### Payload round 5 (after n6: SASS checked with nvdisasm)
 
