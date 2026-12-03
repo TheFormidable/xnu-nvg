@@ -90,6 +90,39 @@ static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
 }
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&(q->client==0x1234||q->client==0x1235));
+    if(q->client==0x1235&&(q->cmd==NVG_BUS_INFO_V2||q->cmd==NVG_FB_INFO_V2||
+        q->cmd==NVG_SUB_GR_INFO||q->cmd==NVG_ECC_STATUS||q->cmd==NVG_ZCULL_INFO||
+        q->cmd==NVG_GLOBAL_SM_ORDER||q->cmd==NVG_DISPLAY_CAPS||q->cmd==NVG_TIMER_TIME)){
+        assert(q->object==(q->cmd==NVG_DISPLAY_CAPS?0x9abd:0x789a));
+        q->status=0;
+        if(q->cmd==NVG_BUS_INFO_V2){
+            struct nvg_bus_info_v2 *b=(void*)(uintptr_t)q->params;
+            assert(q->size==420&&b->count==2&&b->entries[0].index==3&&b->entries[1].index==0x33&&!b->entries[0].data);
+            b->entries[0].data=7;
+        }else if(q->cmd==NVG_FB_INFO_V2){
+            struct nvg_fb_info *b=(void*)(uintptr_t)q->params;
+            assert(q->size==sizeof(*b)&&b->count==2&&b->entries[0].index==8&&b->entries[1].index==0x44);
+            b->entries[0].data=8192;b->entries[1].data=1024;
+        }else if(q->cmd==NVG_SUB_GR_INFO){
+            struct nvg_sub_gr_info *b=(void*)(uintptr_t)q->params;
+            assert(q->size==32&&b->count==2&&!b->route.flags&&!b->route.route);
+            struct nvg_info_pair *p=(void*)(uintptr_t)b->pointer;
+            assert(p[0].index==12&&p[1].index==34&&!p[0].data);p[0].data=0x120;
+        }else if(q->cmd==NVG_ECC_STATUS){
+            struct nvg_ecc_status *b=(void*)(uintptr_t)q->params;
+            assert(q->size==1824&&!b->flags&&!b->route.flags);q->status=0x56;
+        }else if(q->cmd==NVG_GLOBAL_SM_ORDER){
+            struct nvg_sm_order *b=(void*)(uintptr_t)q->params;
+            assert(q->size==10264&&!b->num_sm&&!b->route.flags);b->num_sm=24;b->num_tpc=12;
+        }else if(q->cmd==NVG_ZCULL_INFO){
+            assert(q->size==40);((uint32_t*)(uintptr_t)q->params)[0]=32;
+        }else if(q->cmd==NVG_DISPLAY_CAPS){
+            assert(q->size==2);((uint8_t*)(uintptr_t)q->params)[0]=3;
+        }else{
+            assert(q->size==8);*(uint64_t*)(uintptr_t)q->params=123456;
+        }
+        return 0;
+    }
     if(q->cmd==NVG_DMA_CAPS||q->cmd==NVG_DMA_VA_CAPS||q->cmd==0x801307u||
        q->cmd==0x801713u||q->cmd==NVG_GR_CAPS_LEGACY||q->cmd==NVG_GR_INFO_LEGACY){
         assert(q->client==0x1235&&q->object==0x6789);
@@ -456,6 +489,31 @@ int main(void){
             assert(nvg_guest_gpu_info(c,&cc)==-1&&*e==95);
             gp[1].index=34;assert(!nvg_guest_gpu_info(c,&cc)&&!cc.status&&gp[0].data==0x120&&gp[1].data==24);
             puts("RM_WORKER_DEVICE_CAPS_FIXTURE PASS: six controls, VA ownership, bounded nested tables and canaries");
+            struct nvg_bus_info_v2 bi={.count=2};
+            bi.entries[0].index=3;bi.entries[1].index=0x20;bi.entries[0].data=0xdead;
+            struct nvg_rm_control xc={.client=b.object,.object=b_sub.object,.cmd=NVG_BUS_INFO_V2,.params=(uintptr_t)&bi,.size=sizeof(bi)};
+            assert(nvg_guest_gpu_info(c,&xc)==-1&&*e==95&&bi.entries[0].data==0xdead);
+            bi.entries[1].index=0x33;assert(!nvg_guest_gpu_info(c,&xc)&&!xc.status&&bi.entries[0].data==7);
+            struct nvg_info_pair fb2[2]={{8,0},{0x44,0}};
+            cp.count=2;cp.pointer=(uintptr_t)fb2;xc.cmd=NVG_FB_INFO_LEGACY;xc.params=(uintptr_t)&cp;xc.size=sizeof(cp);
+            assert(!nvg_guest_gpu_info(c,&xc)&&!xc.status&&fb2[0].data==8192&&fb2[1].data==1024);
+            struct nvg_sub_gr_info sgr={.count=2,.pointer=(uintptr_t)gp};
+            xc.cmd=NVG_SUB_GR_INFO;xc.params=(uintptr_t)&sgr;xc.size=sizeof(sgr);
+            sgr.route.flags=2;assert(nvg_guest_gpu_info(c,&xc)==-1&&*e==95);
+            sgr.route.flags=0;assert(!nvg_guest_gpu_info(c,&xc)&&!xc.status&&gp[0].data==0x120);
+            struct nvg_ecc_status ecc={0};ecc.units[0]=123;
+            xc.cmd=NVG_ECC_STATUS;xc.params=(uintptr_t)&ecc;xc.size=sizeof(ecc);
+            assert(!nvg_guest_gpu_info(c,&xc)&&xc.status==0x56&&ecc.units[0]==123);
+            struct nvg_sm_order sm={0};xc.cmd=NVG_GLOBAL_SM_ORDER;xc.params=(uintptr_t)&sm;xc.size=sizeof(sm);
+            assert(!nvg_guest_gpu_info(c,&xc)&&!xc.status&&sm.num_sm==24&&sm.num_tpc==12);
+            uint32_t zcull[10]={0};xc.cmd=NVG_ZCULL_INFO;xc.params=(uintptr_t)zcull;xc.size=sizeof(zcull);
+            assert(!nvg_guest_gpu_info(c,&xc)&&!xc.status&&zcull[0]==32);
+            uint8_t dcaps[2]={0};xc.cmd=NVG_DISPLAY_CAPS;xc.params=(uintptr_t)dcaps;xc.size=sizeof(dcaps);
+            assert(nvg_guest_gpu_info(c,&xc)==-1&&*e==22);
+            xc.object=display.object;assert(!nvg_guest_gpu_info(c,&xc)&&!xc.status&&dcaps[0]==3);
+            uint64_t timer=0;xc.object=b_sub.object;xc.cmd=NVG_TIMER_TIME;xc.params=(uintptr_t)&timer;xc.size=8;
+            assert(!nvg_guest_gpu_info(c,&xc)&&!xc.status&&timer==123456);
+            puts("RM_WORKER_EXTENDED_CAPS_FIXTURE PASS: eight reviewed controls, clear-index refusal, nested copy and native status");
             struct nvg_rm_free b_free={.root=b.object,.parent=b.object,.object=b_dev.object};
             assert(!nvg_guest_root_free(c,&b_free)&&!b_free.status&&dup_freed==1&&extra_device_freed==1&&display_frees==1&&extra_sub_freed==1);
             b_free.parent=0;b_free.object=b.object;

@@ -538,7 +538,130 @@ static int worker_device_caps(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* The reference's next read-only subdevice controls, checked against
+ * NVIDIA 620.70.06 ctrl2080bus/fb/gpu/gr/tmr and ctrl0073system.
+ * BUS_GET_INFO_V2 also has clear-counter indexes: these are deliberately
+ * not forwarded. No arbitrary routes, handles or nested guest pointers. */
+static int worker_extended_command(uint32_t cmd){
+    return cmd==NVG_BUS_INFO_V2||cmd==NVG_FB_INFO_LEGACY||cmd==NVG_ECC_STATUS||
+        cmd==NVG_SUB_GR_INFO||cmd==NVG_ZCULL_INFO||cmd==NVG_GLOBAL_SM_ORDER||
+        cmd==NVG_DISPLAY_CAPS||cmd==NVG_TIMER_TIME;
+}
+static int worker_extended_query(nvg_vfd fd,struct nvg_rm_control *arg){
+    union payload {struct nvg_bus_info_v2 bus;struct nvg_fb_info fb;
+        struct nvg_count_pointer table;struct nvg_sub_gr_info gr;
+        struct nvg_ecc_status ecc;struct nvg_sm_order sm;
+        uint32_t zcull[10];uint8_t display[2];uint64_t timer;} in={0},local={0};
+    struct nvg_info_pair entries[128]={0},original[128]={0};
+    uint32_t cmd=arg->cmd,native_cmd=cmd,count=0;
+    size_t size=0,native_size=0,nested_bytes=0;
+    uint64_t nested_ptr=0;
+    switch(cmd){
+        case NVG_BUS_INFO_V2:size=sizeof(in.bus);break;
+        case NVG_FB_INFO_LEGACY:size=sizeof(in.table);break;
+        case NVG_SUB_GR_INFO:size=sizeof(in.gr);break;
+        case NVG_ECC_STATUS:size=sizeof(in.ecc);break;
+        case NVG_GLOBAL_SM_ORDER:size=sizeof(in.sm);break;
+        case NVG_ZCULL_INFO:size=sizeof(in.zcull);break;
+        case NVG_DISPLAY_CAPS:size=sizeof(in.display);break;
+        case NVG_TIMER_TIME:size=sizeof(in.timer);break;
+        default:return 95;
+    }
+    if(arg->flags||arg->size!=size)return 95;
+    int rc=caps_copyin(&in,arg->params,size);
+    if(rc)return rc;
+    native_size=size;
+    if(cmd==NVG_BUS_INFO_V2){
+        count=in.bus.count;
+        if(!count||count>52)return 22;
+        local.bus.count=count;
+        for(unsigned k=0;k<count;k++){
+            uint32_t x=in.bus.entries[k].index;
+            if(x>=52||(x>=0x20&&x<=0x23)||(x>=0x28&&x<=0x2b)){
+                fprintf(stderr,"NVG_BUS_INFO_INDEX_REFUSED slot=%u index=0x%x count=%u\n",k,x,count);
+                return 95;
+            }
+            local.bus.entries[k].index=x;
+        }
+    }else if(cmd==NVG_FB_INFO_LEGACY||cmd==NVG_SUB_GR_INFO){
+        count=cmd==NVG_FB_INFO_LEGACY?in.table.count:in.gr.count;
+        nested_ptr=cmd==NVG_FB_INFO_LEGACY?in.table.pointer:in.gr.pointer;
+        if(!count||count>(cmd==NVG_FB_INFO_LEGACY?128u:63u))return 95;
+        nested_bytes=count*sizeof(entries[0]);
+        if(!nested_ptr||nested_bytes>UINT64_MAX-nested_ptr)return 14;
+        if(nested_ptr<arg->params+size&&arg->params<nested_ptr+nested_bytes)return 22;
+        rc=caps_copyin(original,nested_ptr,nested_bytes);if(rc)return rc;
+        for(unsigned k=0;k<count;k++){
+            uint32_t x=original[k].index;
+            if(x>(cmd==NVG_FB_INFO_LEGACY?0x44u:0x3eu)){
+                fprintf(stderr,"NVG_EXTENDED_INDEX_REFUSED cmd=0x%x slot=%u index=0x%x\n",cmd,k,x);return 95;
+            }
+            entries[k].index=x;
+        }
+        if(cmd==NVG_FB_INFO_LEGACY){
+            native_cmd=NVG_FB_INFO_V2;native_size=sizeof(local.fb);local.fb.count=count;
+            for(unsigned k=0;k<count;k++)local.fb.entries[k].index=entries[k].index;
+        }else{
+            if(in.gr.route.flags||in.gr.route.route)return 95;
+            local.gr.count=count;local.gr.pointer=(uintptr_t)entries;
+        }
+    }else if(cmd==NVG_ECC_STATUS){
+        if(in.ecc.flags>1||in.ecc.route.flags||in.ecc.route.route)return 95;
+        local.ecc.flags=in.ecc.flags;
+    }else if(cmd==NVG_GLOBAL_SM_ORDER){
+        if(in.sm.route.flags||in.sm.route.route)return 95;
+    }
+    pthread_mutex_lock(&lock);
+    int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        int display=cmd==NVG_DISPLAY_CAPS;
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||
+            !r->device_native||!(display?r->display_native:r->subdevice_native)||
+            arg->object!=(display?r->display_guest:r->subdevice_guest))rc=22;
+        else{
+            uint32_t obj=display?r->display_native:r->subdevice_native;
+            struct nvg_rm_control q={.client=r->handle,.object=obj,.cmd=native_cmd,
+                .params=(uintptr_t)&local,.size=(uint32_t)native_size,.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=obj||q.cmd!=native_cmd||
+                q.flags||q.params!=(uintptr_t)&local||q.size!=native_size||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status){
+                if(cmd==NVG_BUS_INFO_V2){
+                    if(local.bus.count!=count)rc=5;
+                    for(unsigned k=0;!rc&&k<count;k++)if(local.bus.entries[k].index!=in.bus.entries[k].index)rc=5;
+                    if(!rc)memset(local.bus.entries+count,0,(52-count)*sizeof(local.bus.entries[0]));
+                }else if(cmd==NVG_FB_INFO_LEGACY){
+                    if(local.fb.count!=count)rc=5;
+                    for(unsigned k=0;!rc&&k<count;k++){
+                        if(local.fb.entries[k].index!=original[k].index)rc=5;
+                        else entries[k].data=local.fb.entries[k].data;
+                    }
+                }else if(cmd==NVG_SUB_GR_INFO){
+                    if(local.gr.count!=count||local.gr.pointer!=(uintptr_t)entries||
+                       local.gr.route.flags||local.gr.route.route)rc=5;
+                    for(unsigned k=0;!rc&&k<count;k++)if(entries[k].index!=original[k].index)rc=5;
+                }else if(cmd==NVG_ECC_STATUS){
+                    if(local.ecc.flags!=in.ecc.flags||local.ecc.route.flags||local.ecc.route.route||local.ecc.fatal>1)rc=5;
+                    local.ecc.pad=0;local.ecc.route.pad=0;
+                }else if(cmd==NVG_GLOBAL_SM_ORDER){
+                    if(local.sm.num_sm>512||local.sm.num_tpc>512||local.sm.route.flags||local.sm.route.route)rc=5;
+                    local.sm.pad=0;local.sm.route.pad=0;
+                }
+                if(!rc)rc=nested_bytes?caps_copyout(nested_ptr,entries,nested_bytes):caps_copyout(arg->params,&local,size);
+            }
+            if(!rc)arg->status=q.status;
+            else fprintf(stderr,"NVG_EXTENDED_QUERY_REJECT cmd=0x%x native_cmd=0x%x rc=%d status=0x%x\n",cmd,native_cmd,rc,q.status);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(worker_extended_command(arg->cmd))return worker_extended_query(fd,arg);
     if(worker_caps_command(arg->cmd))return worker_device_caps(fd,arg);
     if(arg->cmd==NVG_GPU_INFO_V2)return worker_gpu_info_v2(fd,arg);
     int extra=worker_readonly_slot(arg->cmd);

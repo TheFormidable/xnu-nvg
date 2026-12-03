@@ -55,6 +55,23 @@ _Static_assert(sizeof(struct nvg_export_fd)==24&&offsetof(struct nvg_export_fd,f
 #define NVG_GPU_UUID_FROM_ID 0x275u
 struct nvg_gpu_uuid {uint32_t gpu_id,flags;unsigned char uuid[256];uint32_t length;};
 _Static_assert(sizeof(struct nvg_gpu_uuid)==268,"GPU UUID ABI");
+#define NVG_BUS_INFO_V2 0x20801823u
+#define NVG_FB_INFO_LEGACY 0x20801301u
+#define NVG_ECC_STATUS 0x2080012fu
+#define NVG_SUB_GR_INFO 0x20801201u
+#define NVG_ZCULL_INFO 0x20801206u
+#define NVG_GLOBAL_SM_ORDER 0x2080121bu
+#define NVG_DISPLAY_CAPS 0x730101u
+#define NVG_TIMER_TIME 0x20800403u
+struct nvg_bus_info_v2 {uint32_t count;struct {uint32_t index,data;} entries[52];};
+struct nvg_gr_route {uint32_t flags,pad;uint64_t route;};
+struct nvg_sub_gr_info {uint32_t count,pad;uint64_t pointer;struct nvg_gr_route route;};
+struct nvg_ecc_status {uint64_t units[225];uint8_t fatal,uncorrectable;uint16_t pad;uint32_t flags;struct nvg_gr_route route;};
+struct nvg_sm_order {uint16_t ids[512][10];uint16_t num_sm,num_tpc;uint32_t pad;struct nvg_gr_route route;};
+_Static_assert(sizeof(struct nvg_bus_info_v2)==420,"bus info ABI");
+_Static_assert(sizeof(struct nvg_sub_gr_info)==32,"subdevice GR info ABI");
+_Static_assert(sizeof(struct nvg_ecc_status)==1824&&offsetof(struct nvg_ecc_status,flags)==1804,"ECC ABI");
+_Static_assert(sizeof(struct nvg_sm_order)==10264&&offsetof(struct nvg_sm_order,route)==10248,"SM order ABI");
 #define NVG_DMA_CAPS 0x80180du
 #define NVG_DMA_VA_CAPS 0x801806u
 #define NVG_FB_CAPS_LEGACY 0x801301u
