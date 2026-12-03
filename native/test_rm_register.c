@@ -37,7 +37,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         struct nvg_channel_params *p=(void*)(uintptr_t)a->params;
         assert(a->root==0x1234&&a->size==376&&!a->object);
         assert(a->parent==(p->context?0xbee03000u:0x6789u)&&(!p->context||p->context==0xbee03001u));
-        assert(p->engine==1&&p->flags==NVG_CHANNEL_DELAY_SCHEDULE&&p->fifo_entries==512&&p->fifo_offset==0x8000000&&p->handle_vaspace==0x89ab&&p->userd[0]==1&&p->error==0xbee07000u);
+        assert(p->engine==1&&p->flags==(p->context?0:NVG_CHANNEL_DELAY_SCHEDULE)&&p->fifo_entries==512&&p->fifo_offset==0x8000000&&p->handle_vaspace==0x89ab&&p->userd[0]==1&&p->error==0xbee07000u);
         a->object=0xbee04000u+channel_allocs++;p->cid=7;p->subdevice_id=1;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_COPY||a->cls==NVG_RM_2D||a->cls==NVG_RM_3D||a->cls==NVG_RM_COMPUTE){
@@ -1190,11 +1190,11 @@ int main(void){
             old_notifier.memory=1;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_CONTEXT_DMA39,&old_notifier)&&!old_notifier.status&&notifier_allocs==1);
             puts("RM_WORKER_CONTEXT_DMA39_FIXTURE PASS: Linux client-parent translation, foreign memory and selector refusal");
             for(unsigned n=0;n<2;n++){
-                struct nvg_channel_params channel_p={.fifo_offset=0x8000000,.fifo_entries=512,.flags=NVG_CHANNEL_DELAY_SCHEDULE,
+                struct nvg_channel_params channel_p={ .fifo_offset=0x8000000,.fifo_entries=512,.flags=n?NVG_CHANNEL_DELAY_SCHEDULE:0,
                     .context=n?0:context_a.object,.handle_vaspace=channel_va.object,.userd={1},.engine=1,.error=notifier_a.object};
                 struct nvg_rm_alloc64 channel_a={.root=oroot.object,.parent=n?oda.object:group_a.object,.object=0xfade1200+n,.cls=NVG_RM_GPFIFO,.params=(uintptr_t)&channel_p};
                 channel_p.flags|=0x20;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)==-1&&*e==95);
-                channel_p.flags=NVG_CHANNEL_DELAY_SCHEDULE;channel_p.fifo_offset=0x4000000;
+                channel_p.flags=n?NVG_CHANNEL_DELAY_SCHEDULE:0;channel_p.fifo_offset=0x4000000;
                 assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)==-1&&*e==22);
                 channel_p.fifo_offset=0x8000000;
                 assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)&&!channel_a.status&&channel_p.cid==7&&channel_p.error==notifier_a.object);
@@ -1241,7 +1241,7 @@ int main(void){
             assert(!nvg_guest_root_free(oc,&gf)&&!gf.status);
             struct nvg_rm_free rvf={.root=oroot.object,.parent=oda.object,.object=ring_va.data.alloc.memory};
             assert(!nvg_guest_root_free(oc,&rvf)&&!rvf.status);
-            puts("RM_WORKER_ICD_CHANNEL_FIXTURE PASS: two native channel parents, owned ring, four engine classes, schedule before token, semaphore binding and reverse free");
+            puts("RM_WORKER_ICD_CHANNEL_FIXTURE PASS: default and delayed scheduling, two native parents, owned ring, four engine classes, semaphore binding and reverse free");
         }
         assert(!nvg_guest_close(mf));
         assert(!nvg_guest_map_munmap(mapped,hm.length));
