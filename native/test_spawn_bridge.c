@@ -29,6 +29,7 @@ static void exec_fixture(const char *self,int use_env){
     if(!child){
         close(pipefd[0]);
         assert(!nvg_guest_install_stdio_fd(1,pipefd[1]));
+        assert(!nvg_guest_install_stdio_fd(2,pipefd[1]));
         close(pipefd[1]);
         int fd=open("/dev/null",O_RDONLY);
         assert(fd>=0);
@@ -49,22 +50,37 @@ static void exec_fixture(const char *self,int use_env){
         errno=EBUSY;
         assert(nvg_worker_execve("/nonexistent-nvg-exec-742",args,env)==-1&&*e==2&&errno==EBUSY);
         assert(nvg_guest_lseek(keep,0,1)==0);
-        /* A real kernel exec-format failure must preserve the worker fds. */
+        /* Unsupported format is rejected before destructive SETEXEC. */
         char invalid[]="/tmp/nvg-exec-invalid-XXXXXX";
         int bad=mkstemp(invalid);assert(bad>=0);
         assert(write(bad,"invalid executable",18)==18);
         assert(!fchmod(bad,0700)&&!close(bad));
-        assert(nvg_worker_execve(invalid,args,env)==-1&&*e!=0);
+        assert(nvg_worker_execve(invalid,args,env)==-1&&*e==8);
         assert(!unlink(invalid)&&nvg_guest_lseek(keep,0,1)==0&&fcntl(60,F_GETFD)>=0);
         if(use_env){assert(!setenv("NVG_EXEC_TEST","inherited",1));nvg_worker_execv(self,args);}
         else nvg_worker_execve(self,args,env);
+        fprintf(stderr,"NVG_EXEC_FIXTURE unexpected return mode=%d guest_errno=%d\n",use_env,*e);
         _exit(88);
     }
-    close(pipefd[1]);int status;
-    assert(waitpid(child,&status,0)==child&&WIFEXITED(status)&&WEXITSTATUS(status)==0);
-    char buf[64]={0};ssize_t n=read(pipefd[0],buf,sizeof(buf)-1);
-    assert(n>0&&!strcmp(buf,use_env?"inherited\n":"explicit\n"));
+    close(pipefd[1]);int status=0;
+    /* Drain output before wait to avoid a full pipe on assertion/crash logs. */
+    char buf[4096]={0};size_t used=0;char chunk[512];ssize_t n;
+    while((n=read(pipefd[0],chunk,sizeof(chunk)))!=0){
+        if(n<0){if(errno==EINTR)continue;break;}
+        size_t copy=(size_t)n;
+        if(copy>sizeof(buf)-1-used)copy=sizeof(buf)-1-used;
+        memcpy(buf+used,chunk,copy);used+=copy;
+    }
     assert(!close(pipefd[0]));
+    pid_t waited=waitpid(child,&status,0);
+    if(waited!=child||!WIFEXITED(status)||WEXITSTATUS(status)!=0||
+        strcmp(buf,use_env?"inherited\n":"explicit\n")){
+        fprintf(stderr,"NVG_EXEC_FIXTURE_FAILURE mode=%d wait=%d raw_status=0x%x exit=%d signal=%d output=%s\n",
+            use_env,(int)waited,(unsigned)status,WIFEXITED(status)?WEXITSTATUS(status):-1,
+            WIFSIGNALED(status)?WTERMSIG(status):0,buf);
+    }
+    assert(waited==child&&WIFEXITED(status)&&WEXITSTATUS(status)==0);
+    assert(used>0&&!strcmp(buf,use_env?"inherited\n":"explicit\n"));
 }
 #endif
 int main(int argc,char **main_argv){
@@ -79,7 +95,7 @@ int main(int argc,char **main_argv){
     }
     char *self=realpath(main_argv[0],NULL);assert(self);
     exec_fixture(self,0);exec_fixture(self,1);free(self);
-    puts("WORKER_EXEC_NATIVE_FIXTURE PASS: same PID, main_argv, environment, guest fd inheritance and failure preservation");
+    puts("WORKER_EXEC_NATIVE_FIXTURE PASS: same PID, arguments, environment, guest fd inheritance and preflight failure preservation");
 #else
     (void)argc;(void)main_argv;
 #endif

@@ -16,6 +16,7 @@
 #include <sys/stat.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 #ifdef __APPLE__
 #include <crt_externs.h>
 #endif
@@ -102,6 +103,37 @@ static int check_open(const struct action *a){
     if(rc)return errno==ENOENT&&(a->flags&O_CREAT)?0:native_error(errno);
     return S_ISREG(st.st_mode)?0:S_ISLNK(st.st_mode)?40:95;
 }
+/* Reject known unsupported executable formats before SETEXEC can mutate
+ * the process descriptor table. This is a format preflight, not proof that
+ * XNU will accept the image. Scripts and execute-only files remain outside
+ * the reviewed replacement subset. */
+static int check_exec_image(const char *path){
+    int fd=open(path,O_RDONLY|O_CLOEXEC|O_NONBLOCK);
+    if(fd<0)return native_error(errno);
+    struct stat st;
+    unsigned char magic[4]={0};
+    int rc=0;
+    if(fstat(fd,&st)<0)rc=native_error(errno);
+    else if(!S_ISREG(st.st_mode))rc=13;
+    else{
+        ssize_t n=pread(fd,magic,sizeof(magic),0);
+        if(n<0)rc=native_error(errno);
+        else if(n!=4)rc=8;
+        else{
+            static const unsigned char accepted[][4]={
+                {0xcf,0xfa,0xed,0xfe}, /* MH_MAGIC_64 little endian */
+                {0xca,0xfe,0xba,0xbe}, /* FAT_MAGIC big endian */
+                {0xbe,0xba,0xfe,0xca},
+                {0xca,0xfe,0xba,0xbf}, /* FAT_MAGIC_64 */
+                {0xbf,0xba,0xfe,0xca}
+            };
+            rc=8;
+            for(size_t i=0;i<sizeof(accepted)/sizeof(accepted[0]);i++)
+                if(!memcmp(magic,accepted[i],4)){rc=0;break;}
+        }
+    }
+    (void)close(fd);return rc;
+}
 static int spawn_native(pid_t *pid,const char *path,const struct action_set *s,char *const argv[],char *const envp[],int replace){
     struct nvg_spawn_fd fds[NVG_SPAWN_FD_LIMIT];
     unsigned char state[NVG_SPAWN_FD_LIMIT]={0}; /* 1=inherited, 2=guest CLOEXEC */
@@ -148,6 +180,13 @@ static int spawn_native(pid_t *pid,const char *path,const struct action_set *s,c
     e=posix_spawn(pid,path,&native,&attr,argv,envp);
     /* SETEXEC success never returns. Do not silently fall back to a child. */
     if(replace&&!e)_Exit(87);
+    if(replace&&e){
+        /* A returned late SETEXEC failure may already have changed host
+         * descriptors. No rollback guarantee: stop the disposable worker,
+         * rather than resume using potentially invalid guest mappings. */
+        fprintf(stderr,"NVG_EXEC_SETEXEC_LATE_FAILURE native_errno=%d linux_errno=%d\n",e,native_error(e));
+        fflush(stderr);_Exit(89);
+    }
     rc=native_error(e);
 done:
     if(attr_ready)(void)posix_spawnattr_destroy(&attr);
@@ -187,6 +226,7 @@ int nvg_worker_execve(const char *path,char *const argv[],char *const envp[]){
         if(stat(path,&st)<0)rc=native_error(errno);
         else if(!S_ISREG(st.st_mode))rc=13;
         else if(access(path,X_OK)<0)rc=native_error(errno);
+        else if((rc=check_exec_image(path))!=0){/* preflight refused */}
         else{
             pthread_mutex_lock(&action_lock);
             rc=spawn_native(NULL,path,NULL,argv,envp,1);
