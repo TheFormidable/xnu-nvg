@@ -37,7 +37,8 @@ struct discovery_semaphore {uint32_t guest,native,memory,max_memory;};
 struct discovery_event {uint32_t guest,native,parent_guest,parent_native,index;unsigned file;};
 #define DISCOVERY_EVENT_MAX 32
 struct discovery_sem_binding {uint32_t surface;struct nvg_worker_sem_bind bind;};
-struct discovery_engine {uint32_t guest,native,cls;};
+/* mapped: the object's 4 KiB NVOS46 window in the legacy virtual object. */
+struct discovery_engine {uint32_t guest,native,cls,mapped;uint64_t map_offset;};
 struct discovery_channel {uint32_t guest,native,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine,error,ecc,zcull_virt;unsigned bound,scheduled,zcull_set;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
 /* A TSG holds up to DISCOVERY_CTX_MAX FERMI_CONTEXT_SHARE subcontexts. */
 #define DISCOVERY_CTX_MAX 4
@@ -2057,6 +2058,8 @@ static int alloc_discovery_legacy(struct object *o,struct nvg_rm_alloc *arg){
 }
 static int free_discovery_legacy(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     if(!r->legacy_native||arg->object!=r->legacy_guest||arg->parent!=r->device_guest)return 22;
+    for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++)for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)
+        if(r->channels[i].native&&r->channels[i].engines[k].mapped)return 16;
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=r->legacy_native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->legacy_native||q.status==UINT32_MAX))rc=5;
@@ -2573,7 +2576,9 @@ static int worker_free_events(struct object *o,struct discovery_root *r,uint32_t
     }
     return 0;
 }
+static int engine_unmap(struct object *o,struct discovery_root *r,struct discovery_engine *e,uint64_t size,uint32_t *status);
 static int worker_free_engine(struct object *o,struct discovery_root *r,struct discovery_channel *c,struct discovery_engine *e,uint32_t *status){
+    if(e->mapped){int rc=engine_unmap(o,r,e,0,status);if(rc||*status)return rc;}
     {int rc=worker_free_events(o,r,e->native,status);if(rc||*status)return rc;}
     struct nvg_rm_free q={.root=r->handle,.parent=c->native,.object=e->native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
@@ -3864,6 +3869,49 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
     fprintf(stderr,"NVG_WORKER_SPARSE_MAP_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x offset=0x%llx\n",rc,q.status,(unsigned long long)arg->length,arg->flags,(unsigned long long)q.dma_offset);
     return rc;
 }
+/* Blackwell compute (0xcec0) objects are NVOS46-mapped into the client's
+ * legacy virtual object: one 4 KiB window per object, RM-chosen offset,
+ * default flags. RM resolves what the object exposes; status preserved. */
+#define NVG_ENGINE_MAP_CLASS 0xcec0u
+#define NVG_ENGINE_MAP_BYTES 0x1000u
+static struct discovery_engine *engine_by_guest(struct discovery_root *r,uint32_t h,struct discovery_channel **owner){
+    if(h)for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){
+        if(!r->channels[i].native)continue;
+        for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(r->channels[i].engines[k].native&&r->channels[i].engines[k].guest==h){
+            if(owner)*owner=&r->channels[i];return &r->channels[i].engines[k];
+        }
+    }
+    return NULL;
+}
+static int engine_map_locked(struct object *o,struct discovery_root *r,struct nvg_dma_map *arg){
+    struct discovery_engine *e=engine_by_guest(r,arg->memory,NULL);
+    if(!e||e->cls!=NVG_ENGINE_MAP_CLASS)return 22;
+    if(arg->offset||arg->length!=NVG_ENGINE_MAP_BYTES||arg->flags||arg->flags2||arg->kind||arg->dma_offset)return 95;
+    if(e->mapped)return 16;
+    struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=r->legacy_native,.memory=e->native,
+        .length=NVG_ENGINE_MAP_BYTES,.status=UINT32_MAX};
+    int rc=dma_map(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=r->legacy_native||q.memory!=e->native||
+        q.offset||q.length!=NVG_ENGINE_MAP_BYTES||q.status==UINT32_MAX))rc=5;
+    if(rc)o->root_uncertain=1;
+    else{
+        if(!q.status){e->mapped=1;e->map_offset=q.dma_offset;}
+        arg->status=q.status;arg->dma_offset=q.dma_offset;
+    }
+    fprintf(stderr,"NVG_ENGINE_MAP_NATIVE class=0x%x rc=%d status=0x%x\n",e->cls,rc,q.status);
+    return rc;
+}
+static int engine_unmap(struct object *o,struct discovery_root *r,struct discovery_engine *e,uint64_t size,uint32_t *status){
+    struct nvg_dma_unmap q={.root=r->handle,.device=r->device_native,.dma=r->legacy_native,.memory=e->native,
+        .dma_offset=e->map_offset,.size=size,.status=UINT32_MAX};
+    int rc=dma_unmap(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=r->legacy_native||q.memory!=e->native||
+        q.dma_offset!=e->map_offset||q.size!=size||q.flags||q.status==UINT32_MAX))rc=5;
+    if(rc)o->root_uncertain=1;
+    else{*status=q.status;if(!q.status){e->mapped=0;e->map_offset=0;}}
+    fprintf(stderr,"NVG_ENGINE_UNMAP_NATIVE class=0x%x rc=%d status=0x%x\n",e->cls,rc,q.status);
+    return rc;
+}
 /* Diagnostic: what an owned guest handle names. */
 static const char *handle_kind(struct discovery_root *r,uint32_t h){
     if(!h)return "none";
@@ -3894,6 +3942,7 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
     if(o->root_uncertain)return 16;
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->va_native||arg->device!=r->device_guest)return 22;
+    if(r->legacy_native&&arg->dma==r->legacy_guest)return engine_map_locked(o,r,arg);
     struct discovery_heap_extra *virt=find_extra_heap(r,arg->dma),*phys=find_extra_heap(r,arg->memory);
     if(!virt||!phys||!virt->virt||phys->virt){
         fprintf(stderr,"NVG_DMA_MAP_HANDLES dma=%s memory=%s\n",handle_kind(r,arg->dma),handle_kind(r,arg->memory));
@@ -3929,6 +3978,16 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
     if(o->root_uncertain)return 16;
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||arg->device!=r->device_guest)return 22;
+    if(r->legacy_native&&arg->dma==r->legacy_guest){
+        struct discovery_engine *e=NULL;
+        for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX&&!e;i++)for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++){
+            struct discovery_engine *x=&r->channels[i].engines[k];
+            if(r->channels[i].native&&x->native&&x->mapped&&x->map_offset==arg->dma_offset){e=x;break;}
+        }
+        if(!e||(arg->memory&&arg->memory!=e->guest))return 22;
+        if(arg->flags||(arg->size&&arg->size!=NVG_ENGINE_MAP_BYTES))return 95;
+        return engine_unmap(o,r,e,arg->size,&arg->status);
+    }
     struct discovery_heap_extra *virt=find_extra_heap(r,arg->dma);
     if(virt&&virt->sparse){
         for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
