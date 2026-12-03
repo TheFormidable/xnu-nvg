@@ -151,17 +151,19 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         *nvg_errno_location()=95;return -1;
 #endif
     }
-    if(x.cls==NVG_RM_TSG&&!x.size&&!x.flags&&!x.rights&&x.root&&x.parent&&x.parent!=x.root&&x.object&&x.params){
-        struct nvg_tsg_params t={0};
+    if((x.cls==NVG_RM_TSG||x.cls==NVG_RM_CTXSHARE)&&!x.size&&!x.flags&&!x.rights&&x.root&&x.parent&&x.parent!=x.root&&x.object&&x.params){
+        union {struct nvg_tsg_params tsg;struct nvg_ctxshare_params ctx;} t={0};
+        size_t size=x.cls==NVG_RM_TSG?sizeof(t.tsg):sizeof(t.ctx);
 #ifdef __APPLE__
         mach_vm_size_t copied=0;
-        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),x.params,sizeof(t),(mach_vm_address_t)(uintptr_t)&t,&copied);
-        if(kr!=KERN_SUCCESS||copied!=sizeof(t)){*nvg_errno_location()=14;return -1;}
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),x.params,size,(mach_vm_address_t)(uintptr_t)&t,&copied);
+        if(kr!=KERN_SUCCESS||copied!=size){*nvg_errno_location()=14;return -1;}
 #else
-        memcpy(&t,(const void*)(uintptr_t)x.params,sizeof(t));
+        memcpy(&t,(const void*)(uintptr_t)x.params,size);
 #endif
+        if(x.cls==NVG_RM_CTXSHARE&&nvg_io_take())fprintf(stderr,"NVG_CTXSHARE_INPUT vaspace=0x%x flags=0x%x subctx=%u reserved=0x%x\n",t.ctx.vaspace,t.ctx.flags,t.ctx.subctx,t.ctx.reserved);
         struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,
-            .params=(uintptr_t)&t,.size=sizeof(t),.status=x.status};
+            .params=(uintptr_t)&t,.size=size,.status=x.status};
         int rc=nvg_guest_root_alloc(fd,&a);
         if(!rc)arg->status=a.status;
         return rc;
