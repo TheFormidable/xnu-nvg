@@ -4,7 +4,7 @@
 #define GUARD(name) \
 _Noreturn void nvg_pending_guard_##name(void){ \
     static const char msg[]="NVG_PENDING_CALL symbol=" #name "\n"; \
-    (void)write(STDERR_FILENO,msg,sizeof(msg)-1); \
+    if(write(STDERR_FILENO,msg,sizeof(msg)-1)<0){/* nothing left to report to */} \
     _exit(86); \
 }
 GUARD(backtrace)
