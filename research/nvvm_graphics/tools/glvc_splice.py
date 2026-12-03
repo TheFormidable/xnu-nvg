@@ -12,6 +12,9 @@ driver's record of the same resource (class, set, binding, composite kind; push 
 them NVIDIA's compiler cannot place a storage buffer or a push member (no LDG/STG, or everything behind it is
 deleted at glvOptLevel 2); with them air2nvvm's integerOracle compiles at level 2 to the driver's 136 instructions.
 A bound record with no counterpart in the driver's GLVC is an error: the pipeline layout does not have it.
+Threadgroup arrays are not bound: the n-th of ours takes array word 31 and element word 26 from the n-th of the
+driver's, which must have the same size and 32-bit scalar elements (air2nvvm's [N x u32]); without these two words
+the access chain into it loses its index or is deleted (CONTRACT.md §11f).
 Everything else (epi flags, binding lists, the other record words, bitcode) stays air2nvvm's.
 """
 import struct
@@ -35,6 +38,13 @@ def field(y, key):
 FF = 0xffffffff
 RESOLVED = (3, 26, 27, 28, 29, 38, 39, 40, 41, 42, 43, 44)
 CLS_PUSH, CLS_PUSH_MEMBER = 0x2010, 0x2200
+CLS_SHARED, VAR = 0x20000, 0x100000
+SHARED_ARRAY_RESOLVED, SHARED_ELEM_RESOLVED = (31,), (26,)
+
+
+def _shared_arrays(rs):
+    """indices of the threadgroup array records (the element record follows each)"""
+    return [i for i, w in enumerate(rs) if w[2] & 0xffff == 0 and w[2] & CLS_SHARED and w[2] & VAR and w[1] == 2]
 
 
 def _records(tables):
@@ -77,6 +87,22 @@ def resolve_records(ours_tables, n_type, drv_tables, n_drv):
                 copied += 1
     if missing:
         raise ValueError(f'records with no counterpart in the driver GLVC (not in the pipeline layout): {missing}')
+    so, sd = _shared_arrays(ro), _shared_arrays(rd)
+    if len(so) != len(sd):
+        raise ValueError(f'{len(so)} threadgroup arrays here, {len(sd)} in the driver GLVC')
+    for i, j in zip(so, sd):
+        a, e, da, de = ro[i], ro[i + 1], rd[j], rd[j + 1]
+        if a[22] != da[22] or de[1] != 0 or de[22] != 4 or de[23] != 4:
+            raise ValueError(f'threadgroup array #{so.index(i)}: {a[22]} bytes of 4-byte words here, the driver has '
+                             f'{da[22]} bytes of {de[22]}-byte elements (composite {de[1]})')
+        if not da[31] or not de[26]:
+            raise ValueError(f'threadgroup array #{so.index(i)}: the driver GLVC has no resolved words for it '
+                             '(not lowered by the ICD); the access chain would be deleted')
+        for w, d, words in ((a, da, SHARED_ARRAY_RESOLVED), (e, de, SHARED_ELEM_RESOLVED)):
+            for k in words:
+                if w[k] != d[k]:
+                    w[k] = d[k]
+                    copied += 1
     out = b'\0' + b''.join(struct.pack('<66I', *w) for w in ro) + ours_tables[1 + 264 * len(ro):]
     return out, copied
 

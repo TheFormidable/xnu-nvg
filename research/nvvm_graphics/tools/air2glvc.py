@@ -45,7 +45,9 @@ def records(refl):
         elif k == 'input_attachment':  # subpassInput: a handle record without a type id (as NVIDIA writes it)
             r.handle(g, 0, set_=res['set'], binding=res['binding'])
         elif k == 'shared':
-            r.shared_array(g, res['bytes'])
+            if res['bytes'] % 4:
+                raise SystemExit(f'air2glvc: threadgroup block {g} of {res["bytes"]} bytes is not whole 32-bit words')
+            r.shared_array(g, res['bytes'] // 4)
         else:
             raise SystemExit(f'air2glvc: resource kind {k}')
     return r
