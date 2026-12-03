@@ -26,6 +26,16 @@ static void dump(int all) {
 static void *a_alloc(void *c, size_t n) { (void)c; return malloc(n); }
 static void a_free(void *c, void *p) { (void)c; free(p); }
 static void *alloc_tbl[16] = { (void *)a_alloc, (void *)a_free }; /* 0x80-byte callback table; slots 2..15 null */
+/* CBSPY=1: fill slots 2..15 with loggers to discover the callback contract (CPU only). */
+#define SPY(n) static uint64_t spy##n(uint64_t a, uint64_t b, uint64_t c, uint64_t d) { \
+    fprintf(stderr, "[cb%d] %lx %lx %lx %lx\n", n, (unsigned long)a, (unsigned long)b, (unsigned long)c, (unsigned long)d); \
+    if (getenv("CBSTR") && c && c < 1u << 24 && b > 0x10000) fprintf(stderr, "[cb%d str] %.*s\n", n, (int)c, (char *)b); return 0; }
+SPY(2) SPY(3) SPY(4) SPY(6) SPY(7) SPY(8) SPY(9) SPY(10) SPY(11) SPY(12) SPY(13) SPY(14) SPY(15)
+static void spy_install(void) {
+    void *t[16] = { 0, 0, (void *)spy2, (void *)spy3, (void *)spy4, 0, (void *)spy6, (void *)spy7, (void *)spy8, (void *)spy9,
+                    (void *)spy10, (void *)spy11, (void *)spy12, (void *)spy13, (void *)spy14, (void *)spy15 };
+    for (int i = 2; i < 16; i++) alloc_tbl[i] = t[i];
+}
 #include <sys/uio.h>
 #include <unistd.h>
 static int readable(void *p) { char t[32]; struct iovec l = { t, 32 }, r = { p, 32 }; return process_vm_readv(getpid(), &l, 1, &r, 1, 0) == 32; }
@@ -71,6 +81,7 @@ int main(int argc, char **argv) {
     getif_fn getif = (getif_fn)dlsym(gc, "nvGetCompilerInterface");
     void *spv_if = NULL; const uint64_t k[2] = {1, 1}; getif(0x474c535049525643ull, k, &spv_if);
     notrace = getenv("NOTRACE") != NULL;
+    if (getenv("CBSPY")) spy_install();
     if (!notrace) tr_install();
     uint8_t *req = region("req"), *in = region("in"), *out = region("out"), *creq = region("creq"), *res = region("res");
     (void)in;
