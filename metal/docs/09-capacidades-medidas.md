@@ -35,5 +35,8 @@ La arquitectura definitiva (sin SPIR-V) solo exige S2. S3 es una mejora de robus
 
 ## 3. Lo que no se ha medido todavía
 
+**Actualización:** ambos puntos quedaron medidos en la ventana del Mac; ver [10](10-censo-spi-y-capacidades-mac.md) §2. Era relleno de alineación, no un desajuste de header.
+
+
 - Los bits de feature de 10 structs que el volcado no decodificó (Vulkan 1.2 y 1.3, acceleration structure, ray query, ray tracing pipeline, mesh shader, shader object, pipeline binary, fragment shading rate y extended dynamic state 3): el recuento de bits no coincide con el header usado. `native/inproc/nvg_caps_dump.c` (PR #7) imprime cada struct con el orden de campos del header con el que se compiló y registra la versión de ese header (`header_version`), así que la próxima lectura no tendrá este desajuste.
 - Las familias de colas (cuántas de cómputo asíncrono y de transferencia, y cuáles hacen vídeo), que deciden [02](02-modelo-ejecucion.md) §4.
