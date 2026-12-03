@@ -2,6 +2,7 @@ import unittest
 from types import SimpleNamespace as S
 from pathlib import Path
 from elf_first_exec import closure,protections,execution_order,strict_bindings,GLSI,EGL,CORE,COMP,VkApplicationInfo,VkInstanceCreateInfo,PROBE_MODE,SPIRV
+from elf_first_exec import device_layout_gate, DEVICE_LAYOUTS, VkQueueFamilyProperties, VkPhysicalDeviceMemoryProperties, select_probe_queue, select_probe_memory
 import ctypes as C
 from elf_plan import PAGE
 import mmap
@@ -56,3 +57,26 @@ class FirstExecTests(unittest.TestCase):
         with self.assertRaises(ValueError):execution_order(images,PROBE_MODE,False,True)
         spirv.needed.append('libunexpected.so')
         with self.assertRaises(ValueError):execution_order(images,PROBE_MODE,True,True)
+
+    def test_vulkan_device_lp64_layouts(self):
+        device_layout_gate()
+        for typ,size in DEVICE_LAYOUTS:
+            self.assertEqual(C.sizeof(typ),size)
+
+    def test_device_queue_and_memory_selection(self):
+        families=[VkQueueFamilyProperties(queueFlags=4,queueCount=1),
+                  VkQueueFamilyProperties(queueFlags=1,queueCount=0),
+                  VkQueueFamilyProperties(queueFlags=2,queueCount=1)]
+        self.assertEqual(select_probe_queue(families),2)
+        self.assertIsNone(select_probe_queue(families[:2]))
+        props=VkPhysicalDeviceMemoryProperties(memoryTypeCount=3,memoryHeapCount=1)
+        props.memoryHeaps[0].size=8192
+        props.memoryTypes[0].propertyFlags=2
+        props.memoryTypes[1].propertyFlags=6
+        props.memoryTypes[1].heapIndex=1
+        props.memoryTypes[2].propertyFlags=6
+        self.assertEqual(select_probe_memory(props,7,4096),2)
+        self.assertIsNone(select_probe_memory(props,3,4096))
+        self.assertIsNone(select_probe_memory(props,7,16384))
+        props.memoryTypeCount=33
+        with self.assertRaises(ValueError):select_probe_memory(props,7,4096)
