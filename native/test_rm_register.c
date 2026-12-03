@@ -90,6 +90,18 @@ static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
 }
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&(q->client==0x1234||q->client==0x1235));
+    if(q->cmd==NVG_GSYNC_ATTACHED_IDS){
+        assert(q->client==q->object&&q->size==16);
+        struct nvg_gsync_ids *g=(void*)(uintptr_t)q->params;
+        for(unsigned k=0;k<4;k++){assert(!g->ids[k]);g->ids[k]=UINT32_MAX;}
+        q->status=0;return 0;
+    }
+    if(q->cmd==NVG_SYSTEM_CPU_INFO){
+        assert(q->client==q->object&&q->size==108);
+        struct nvg_cpu_info *p=(void*)(uintptr_t)q->params;
+        assert(!p->logical&&!p->physical);p->logical=12;p->physical=6;
+        memcpy(p->name,"fixture CPU",12);p->cores=6;q->status=0;return 0;
+    }
     if(q->client==0x1235&&(q->cmd==NVG_BUS_INFO_V2||q->cmd==NVG_FB_INFO_V2||
         q->cmd==NVG_SUB_GR_INFO||q->cmd==NVG_ECC_STATUS||q->cmd==NVG_ZCULL_INFO||
         q->cmd==NVG_GLOBAL_SM_ORDER||q->cmd==NVG_DISPLAY_CAPS||q->cmd==NVG_TIMER_TIME)){
@@ -131,7 +143,7 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
             assert(q->size==12&&p->count==8&&!p->caps[0]);p->caps[0]=0x14;
         }else if(q->cmd==NVG_DMA_VA_CAPS){
             struct nvg_va_caps *p=(void*)(uintptr_t)q->params;
-            assert(q->size==192&&p->vaspace==0xbeef0300&&!p->va_bits);
+            assert(q->size==192&&(p->vaspace==0xbeef0300||!p->vaspace)&&!p->va_bits);
             p->va_bits=57;p->formats=2;p->range_lo=0x100000;
         }else if(q->cmd==0x801307u||q->cmd==0x801713u){
             assert(q->size==(q->cmd==0x801307u?3:2));
@@ -411,6 +423,15 @@ int main(void){
             assert(export_alias>=3);
             assert(nvg_guest_ioctl_abi(export_alias,NVG_IOCTL_ATTACH_GPUS_FD,&attach)==-1&&*e==16&&calls==2);
             /* Keep the attached control alive for the real export fixture below. */
+            struct nvg_gsync_ids gs={{0}};
+            struct nvg_rm_control gsc={.client=a.object,.object=a.object,.cmd=NVG_GSYNC_ATTACHED_IDS,.params=(uintptr_t)&gs,.size=sizeof(gs)};
+            gsc.size=12;assert(nvg_guest_gpu_info(c,&gsc)==-1&&*e==95);
+            gsc.size=16;gsc.object=dc.object;assert(nvg_guest_gpu_info(c,&gsc)==-1&&*e==22);
+            gsc.object=a.object;assert(!nvg_guest_gpu_info(c,&gsc)&&!gsc.status&&gs.ids[0]==UINT32_MAX&&gs.ids[3]==UINT32_MAX);
+            struct nvg_cpu_info cpu={0};
+            gsc.cmd=NVG_SYSTEM_CPU_INFO;gsc.params=(uintptr_t)&cpu;gsc.size=sizeof(cpu);
+            assert(!nvg_guest_gpu_info(c,&gsc)&&!gsc.status&&cpu.logical==12&&cpu.physical==6&&cpu.cores==6);
+            puts("RM_WORKER_ROOT_PLATFORM_FIXTURE PASS: native GSYNC and CPU information, bounded root ownership");
             struct nvg_gpu_uuid uuid={.gpu_id=0x100,.flags=2};
             struct nvg_rm_control uq={.client=a.object,.object=a.object,.cmd=NVG_GPU_UUID_FROM_ID,.params=(uintptr_t)&uuid,.size=sizeof(uuid)};
             uuid.flags=1;assert(nvg_guest_gpu_info(c,&uq)==-1&&*e==95);
@@ -460,6 +481,10 @@ int main(void){
             display.object=0xbeef0005;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&display)&&!display.status&&display_allocs==1);
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&display)==-1&&*e==16);
             puts("RM_WORKER_CLIENT_SCOPED_FIXTURE PASS: repeated device/subdevice handles, GPU info array, display object");
+            struct nvg_va_caps implicit_va={0};
+            struct nvg_rm_control implicit_q={.client=b.object,.object=b_dev.object,.cmd=NVG_DMA_VA_CAPS,.params=(uintptr_t)&implicit_va,.size=sizeof(implicit_va)};
+            assert(!nvg_guest_gpu_info(c,&implicit_q)&&!implicit_q.status&&implicit_va.va_bits==57&&!implicit_va.vaspace);
+            puts("RM_WORKER_IMPLICIT_VA_CAPS_FIXTURE PASS: native default VA query before explicit duplicate");
             struct nvg_dup55 duplicate={.client=b.object,.parent=b_dev.object,.object=0xbeef0300,
                 .source_client=a.object,.source_object=vc.object,.flags=1};
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)==-1&&*e==95&&!dup_calls);

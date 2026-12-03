@@ -496,7 +496,7 @@ static int worker_device_caps(nvg_vfd fd,struct nvg_rm_control *arg){
         else if(o->root_uncertain)rc=16;
         else if(!r||!root_access(r)||!r->numa_known||!o->card_known||
                 !r->device_native||arg->object!=r->device_guest)rc=22;
-        else if(va&&(!r->va_native||(in.va.vaspace&&in.va.vaspace!=r->va_guest)))rc=22;
+        else if(va&&in.va.vaspace&&(!r->va_native||in.va.vaspace!=r->va_guest))rc=22;
         else{
             if(va)local.va.vaspace=in.va.vaspace?r->va_native:0;
             uint32_t native_va=va?local.va.vaspace:0;
@@ -905,7 +905,7 @@ static struct discovery_root *find_discovery_root(struct object *o,uint32_t hand
 }
 static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
     union {struct nvg_gpu_probed_ids probed;struct nvg_gpu_attached_ids attached;
-           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;struct nvg_gpu_attach_ids attach;struct nvg_gpu_active_ids active;struct nvg_gpu_init_status init;struct nvg_gpu_device_ids devices;struct nvg_gpu_uuid uuid;} data;
+           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;struct nvg_gpu_attach_ids attach;struct nvg_gpu_active_ids active;struct nvg_gpu_init_status init;struct nvg_gpu_device_ids devices;struct nvg_gpu_uuid uuid;struct nvg_gsync_ids gsync;struct nvg_cpu_info cpu;} data;
     memset(&data,0,sizeof(data));
     size_t bytes;
     switch(arg->cmd){
@@ -919,6 +919,8 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
         case NVG_GPU_INIT_STATUS:bytes=sizeof(data.init);break;
         case NVG_GPU_DEVICE_IDS:bytes=sizeof(data.devices);break;
         case NVG_GPU_UUID_FROM_ID:bytes=sizeof(data.uuid);break;
+        case NVG_GSYNC_ATTACHED_IDS:bytes=sizeof(data.gsync);break;
+        case NVG_SYSTEM_CPU_INFO:bytes=sizeof(data.cpu);break;
         default:return 95;
     }
     if(arg->flags||arg->size!=bytes)return 95;
@@ -1006,7 +1008,24 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                            !data.uuid.length||data.uuid.length>sizeof(data.uuid.uuid))rc=5;
                         else memset(data.uuid.uuid+data.uuid.length,0,sizeof(data.uuid.uuid)-data.uuid.length);
                     }
-                    if(!rc&&!transition)memcpy((void*)(uintptr_t)arg->params,&data,bytes);
+                    if(!rc&&arg->cmd==NVG_GSYNC_ATTACHED_IDS){
+                        int ended=0;
+                        for(unsigned k=0;k<4;k++){
+                            if(data.gsync.ids[k]==UINT32_MAX){ended=1;continue;}
+                            if(ended){rc=5;break;}
+                            for(unsigned j=0;j<k;j++)if(data.gsync.ids[j]==data.gsync.ids[k])rc=5;
+                        }
+                    }
+                    if(!rc&&arg->cmd==NVG_SYSTEM_CPU_INFO){
+                        memset(data.cpu.pad,0,sizeof(data.cpu.pad));
+                        memset(data.cpu.pad2,0,sizeof(data.cpu.pad2));
+                        if(data.cpu.cc>1)rc=5;
+                    }
+                    if(!rc&&!transition){
+                        if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO)
+                            rc=caps_copyout(arg->params,&data,bytes);
+                        else memcpy((void*)(uintptr_t)arg->params,&data,bytes);
+                    }
                     if(!rc&&arg->cmd==NVG_GPU_ID_INFO){
                         root->numa_known=1;root->numa=data.info.numa;root->device_instance=data.info.device;root->subdevice_instance=data.info.subdevice;
                     }
@@ -1051,7 +1070,7 @@ static int legacy_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
 int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(!arg)return 14;
     if(arg->cmd==NVG_GPU_ID_INFO_LEGACY)return legacy_gpu_info(fd,arg);
-    if(arg->cmd==NVG_GPU_UUID_FROM_ID||arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS||arg->cmd==NVG_GPU_INIT_STATUS||arg->cmd==NVG_GPU_DEVICE_IDS)
+    if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_GPU_UUID_FROM_ID||arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS||arg->cmd==NVG_GPU_INIT_STATUS||arg->cmd==NVG_GPU_DEVICE_IDS)
         return discover_root(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO){
         pthread_mutex_lock(&lock);int discovery=root_discovery!=NULL;pthread_mutex_unlock(&lock);
@@ -1334,11 +1353,20 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
     const uint32_t share=d.share;
     if(share==r->handle){if(!r->attached)return 22;}
     else{
-        /* The observed second client shares with a live original client
-         * on the SAME control file. No cross-process/raw native handle. */
-        struct discovery_root *s=find_discovery_root(o,share);
-        if(!s||!s->attached||!s->numa_known||!s->device_native||
+        /* The next reference client is on a distinct control connection.
+         * Resolve only a unique live root in this worker's own registry.
+         * All connections belong to this task; no foreign raw handles. */
+        struct discovery_root *s=NULL;
+        struct object *source=NULL;
+        unsigned matches=0;
+        for(unsigned k=0;k<MAX;k++)if(objects[k].refs&&!objects[k].device){
+            struct discovery_root *candidate=find_discovery_root(&objects[k],share);
+            if(candidate){s=candidate;source=&objects[k];matches++;}
+        }
+        if(matches!=1||!s||!source||source->root_uncertain||!source->card_known||
+           source->gpu_id!=o->gpu_id||!s->attached||!s->numa_known||!s->device_native||
            s->device_instance!=r->device_instance||s->subdevice_instance!=r->subdevice_instance)return 22;
+        if(source!=o)fprintf(stderr,"NVG_SHARED_DEVICE_CROSS_CONTROL client=0x%x share=0x%x\n",r->handle,share);
     }
     struct nvg_rm_alloc q={.root=r->handle,.parent=r->handle,.cls=NVG_RM_DEVICE,
         .params=(uintptr_t)&d,.size=sizeof(d),.status=UINT32_MAX};

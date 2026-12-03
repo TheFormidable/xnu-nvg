@@ -55,6 +55,20 @@ _Static_assert(sizeof(struct nvg_export_fd)==24&&offsetof(struct nvg_export_fd,f
 #define NVG_GPU_UUID_FROM_ID 0x275u
 struct nvg_gpu_uuid {uint32_t gpu_id,flags;unsigned char uuid[256];uint32_t length;};
 _Static_assert(sizeof(struct nvg_gpu_uuid)==268,"GPU UUID ABI");
+#define NVG_GSYNC_ATTACHED_IDS 0x301u
+#define NVG_SYSTEM_CPU_INFO 0x102u
+struct nvg_gsync_ids {uint32_t ids[4];};
+struct nvg_cpu_info {
+    uint32_t type,caps,clock,l1,l2,line,logical,physical;
+    uint8_t name[52];
+    uint32_t family,model;
+    uint8_t stepping,pad[3];
+    uint32_t cores;
+    uint8_t cc,pad2[3];
+    uint32_t soc;
+};
+_Static_assert(sizeof(struct nvg_gsync_ids)==16,"GSYNC attached IDs ABI");
+_Static_assert(sizeof(struct nvg_cpu_info)==108&&offsetof(struct nvg_cpu_info,cores)==96&&offsetof(struct nvg_cpu_info,soc)==104,"CPU info ABI");
 #define NVG_BUS_INFO_V2 0x20801823u
 #define NVG_FB_INFO_LEGACY 0x20801301u
 #define NVG_ECC_STATUS 0x2080012fu
