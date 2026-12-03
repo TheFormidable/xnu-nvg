@@ -59,12 +59,14 @@ static struct {
     char log[4096]; size_t loglen;
 } M;
 
-/* Stage 146: one optional module (libcuda.so.1), described by its own manifest bound to the base
- * manifest's SHA-256, registered with the link bridge as deferred before the namespace freezes and
- * mapped only when the vendor closure dlopen()s it. */
-#define OPTIONAL_ID 32u
-static struct module OPT;
-static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } O;   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
+/* Stage 146: optional modules (libcuda.so.1, libnvidia-rtcore), each described by its own manifest
+ * bound to the base manifest's SHA-256, registered with the link bridge as deferred before the
+ * namespace freezes and mapped only when the vendor closure dlopen()s it. Ids are fixed: they are the
+ * link ids and the TLS ids. */
+#define NOPT 2u
+static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" } };
+static struct module OPTM[NOPT];
+static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 static char g_error[512];
 static char g_dir[PATH_MAX], g_manifest[PATH_MAX];
 static void set_error(const char *fmt, ...) {
@@ -89,13 +91,14 @@ static int hexbytes(const char *h, unsigned char *out, size_t cap, size_t *len) 
 }
 static struct module *module_by_id(unsigned id) {
     for (unsigned i = 0; i < M.nmod; i++) if (M.mod[i].id == id) return &M.mod[i];
-    if (id == OPTIONAL_ID && OPT.id == OPTIONAL_ID) return &OPT;
+    for (unsigned k = 0; id && k < NOPT; k++) if (OPTM[k].id == id) return &OPTM[k];
     return NULL;
 }
 static int cmp_rel(const void *a, const void *b) {
     const struct reloc *x = a, *y = b; return x->dst < y->dst ? -1 : x->dst > y->dst;
 }
-static int parse_manifest(const char *path, int optional) {
+static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base manifest */
+    int optional = slot >= 0; unsigned want = optional ? OSPEC[slot].id : 0;
     FILE *f = fopen(path, "r");
     if (!f) REFUSE("manifest %s: %s", path, strerror(errno));
     CC_SHA256_CTX h; CC_SHA256_Init(&h);
@@ -106,29 +109,30 @@ static int parse_manifest(const char *path, int optional) {
             unsigned char d[32]; CC_SHA256_Final(d, &h);
             char hex[65]; for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", d[i]);
             char want[80]; if (sscanf(line + 4, "%79s", want) != 1 || strcmp(want, hex)) { fclose(f); free(line); REFUSE("manifest digest mismatch"); }
-            snprintf(optional ? O.sha : M.sha, sizeof M.sha, "%s", hex); ended = 1; break;
+            snprintf(optional ? OS[slot].sha : M.sha, sizeof M.sha, "%s", hex); ended = 1; break;
         }
         CC_SHA256_Update(&h, line, (CC_LONG)n);
         if (line[n - 1] == '\n') line[n - 1] = 0;
         char t[8]; if (sscanf(line, "%7s", t) != 1) continue;
         unsigned id; struct module *m;
-        if (optional) {   /* only the header and lines of module OPTIONAL_ID; never a base module, provider or ICD line */
+        if (optional) {   /* only the header and lines of this slot's module; never a base module, provider or ICD line */
             if (!strcmp(t, "NVGO")) {
                 unsigned fmt, nm; char drv[32], base[80];
-                if (lineno != 1 || sscanf(line, "NVGO %u %31s %79s %u", &fmt, drv, base, &nm) != 4 || fmt != 1 || nm != 1 || strcmp(drv, M.driver) || strcmp(base, M.sha)) goto bad;
+                if (lineno != 1 || sscanf(line, "NVGO %u %31s %79s %u", &fmt, drv, base, &nm) != 4 || fmt != 1 || nm != want || strcmp(drv, M.driver) || strcmp(base, M.sha)) goto bad;
                 continue;
             }
-            if (lineno == 1 || !strchr("MPLXRCE", t[0]) || t[1] || sscanf(line + 2, "%u", &id) != 1 || id != OPTIONAL_ID) goto bad;
+            if (lineno == 1 || !strchr("MPLXRCE", t[0]) || t[1] || sscanf(line + 2, "%u", &id) != 1 || id != want) goto bad;
             if (t[0] == 'M') {
-                m = &OPT; if (m->id) goto bad;
+                m = &OPTM[slot]; if (m->id) goto bad;
                 if (sscanf(line, "M %u %63s %63s %64s %llu %llu %llu %llu %llu %llu %llu %llu", &m->id, m->name, m->soname, m->sha,
                            (unsigned long long *)&m->span, (unsigned long long *)&m->init, (unsigned long long *)&m->dyn, (unsigned long long *)&m->phnum,
                            (unsigned long long *)&m->tls_va, (unsigned long long *)&m->tls_filesz, (unsigned long long *)&m->tls_memsz,
                            (unsigned long long *)&m->tls_align) != 12) goto bad;
-                if (m->id != OPTIONAL_ID || !m->span || m->span % PAGE || m->span > (256ull << 20) || m->phnum > 32 || m->tls_memsz) goto bad;
+                if (m->id != want || !m->span || m->span % PAGE || m->span > (256ull << 20) || m->phnum > 32 ||
+                    (m->tls_memsz && (m->tls_va + m->tls_filesz > m->span || !m->tls_align || (m->tls_align & (m->tls_align - 1))))) goto bad;
                 continue;
             }
-            if (OPT.id != OPTIONAL_ID) goto bad;
+            if (OPTM[slot].id != want) goto bad;
         }
         if (optional && (!strcmp(t, "M") || !strcmp(t, "NVGM") || !strcmp(t, "Q") || !strcmp(t, "A") || !strcmp(t, "ICD"))) goto bad;
         if (!strcmp(t, "NVGM")) {
@@ -203,8 +207,9 @@ static int parse_manifest(const char *path, int optional) {
     }
     fclose(f); free(line);
     if (optional) {
-        if (!ended || OPT.id != OPTIONAL_ID || !OPT.nload || !OPT.count) REFUSE("optional manifest incomplete");
-        qsort(OPT.rel, OPT.nrel, sizeof(struct reloc), cmp_rel);
+        struct module *o = &OPTM[slot];
+        if (!ended || o->id != want || !o->nload || !o->count) REFUSE("optional manifest incomplete");
+        qsort(o->rel, o->nrel, sizeof(struct reloc), cmp_rel);
         return 0;
     }
     if (!ended || !M.nmod || !M.icd_module || !module_by_id(M.icd_module)) REFUSE("manifest incomplete");
@@ -358,15 +363,16 @@ static int interpose_open(void) {
 
 /* ---------- Stage 146: optional module ---------- */
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
-static int optional_fail(void) {
-    snprintf(O.error, sizeof O.error, "%s", g_error); O.state = 3;
-    note("optional %s REFUSED %s", OPT.name, O.error);
+static int optional_fail(unsigned k) {
+    snprintf(OS[k].error, sizeof OS[k].error, "%s", g_error); OS[k].state = 3;
+    note("optional %s REFUSED %s", OPTM[k].name, OS[k].error);
     return -1;
 }
 /* Runs on the guest thread that first dlopen()s the module, under the link bridge's load lock. */
 static int optional_load(unsigned id) {
-    if (id != OPTIONAL_ID || O.state != 1) return -1;
-    O.triggers++;
+    unsigned k = 0; while (k < NOPT && OSPEC[k].id != id) k++;
+    if (k == NOPT || OS[k].state != 1) return -1;
+    OS[k].triggers++;
     double t0 = now_ms();
     /* diagnostics only: from the first optional dlopen on, log the guest's link, path, syscall
      * and RM traffic (bounded budgets per facility); results are unchanged */
@@ -375,27 +381,32 @@ static int optional_load(unsigned id) {
             "nvg_fs_trace_enable", "nvg_device_trace_enable", "nvg_path_trace_enable", "nvg_ioctl_trace_enable" };
         for (size_t k = 0; k < sizeof tr / sizeof tr[0]; k++) { void (*f)(void) = dlsym(M.abi, tr[k]); if (f) f(); }
     }
-    note("optional %s requested by the vendor closure: mapping", OPT.soname);
-    struct module *m = &OPT;
-    if (map_module(m, g_dir) || relocate(m)) return optional_fail();
+    struct module *m = &OPTM[k];
+    note("optional %s requested by the vendor closure: mapping", m->soname);
+    if (map_module(m, g_dir) || relocate(m)) return optional_fail(k);
+    if (m->tls_memsz) {   /* dynamic TLS only (checked by the manifest builder): a late template, blocks made on first use */
+        int (*late)(unsigned, const void *, size_t, size_t, size_t) = dlsym(M.tls, "nvg_tls_register_late");
+        if (!late) { set_error("TLS runtime without late templates (rebuild libnvg_tls)"); return optional_fail(k); }
+        if (late(m->id, m->base + m->tls_va, m->tls_filesz, m->tls_memsz, m->tls_align)) { set_error("late TLS register %s", m->name); return optional_fail(k); }
+    }
     int (*image)(unsigned, uintptr_t, size_t, const void *, unsigned) = dlsym(M.abi, "nvg_link_image");
     int (*dyn)(unsigned, uintptr_t) = dlsym(M.abi, "nvg_link_dynamic");
     int (*exps)(unsigned, const char *, const char *, uintptr_t, size_t) = dlsym(M.abi, "nvg_link_export_sized");
     int (*rec)(unsigned, const char *, uintptr_t, uintptr_t) = dlsym(M.abi, "nvg_link_symbol_record");
     int (*publish)(unsigned) = dlsym(M.abi, "nvg_link_publish");
-    if (!image || !dyn || !exps || !rec || !publish) { set_error("link bridge late exports missing"); return optional_fail(); }
+    if (!image || !dyn || !exps || !rec || !publish) { set_error("link bridge late exports missing"); return optional_fail(k); }
     uintptr_t b = (uintptr_t)m->base;
-    if (image(m->id, b, m->span, m->phdr, (unsigned)m->phnum)) { set_error("late link image"); return optional_fail(); }
-    if (dyn(m->id, b + m->dyn)) { set_error("late link dynamic"); return optional_fail(); }
+    if (image(m->id, b, m->span, m->phdr, (unsigned)m->phnum)) { set_error("late link image"); return optional_fail(k); }
+    if (dyn(m->id, b + m->dyn)) { set_error("late link dynamic"); return optional_fail(k); }
     for (size_t k = 0; k < m->nexp; k++) {
         struct expo *e = &m->exp[k];
-        if (exps(m->id, e->name, "", b + e->value, e->size) || rec(m->id, e->name, b + e->value, b + e->record)) { set_error("late link export %s", e->name); return optional_fail(); }
+        if (exps(m->id, e->name, "", b + e->value, e->size) || rec(m->id, e->name, b + e->value, b + e->record)) { set_error("late link export %s", e->name); return optional_fail(k); }
     }
     for (unsigned k = 0; k < m->nprot; k++) {
         int prot = (m->prot[k].prot & 1 ? PROT_READ : 0) | (m->prot[k].prot & 2 ? PROT_WRITE : 0) | (m->prot[k].prot & 4 ? PROT_EXEC : 0);
-        if (mprotect(m->base + m->prot[k].off, m->prot[k].size, prot)) { set_error("mprotect %s: %s", m->name, strerror(errno)); return optional_fail(); }
+        if (mprotect(m->base + m->prot[k].off, m->prot[k].size, prot)) { set_error("mprotect %s: %s", m->name, strerror(errno)); return optional_fail(k); }
     }
-    if (publish(m->id)) { set_error("late link publish"); return optional_fail(); }
+    if (publish(m->id)) { set_error("late link publish"); return optional_fail(k); }
     note("mapped %s base=%p span=0x%llx sha256=%.16s relocations=%llu (optional)", m->name, (void *)m->base, (unsigned long long)m->span, m->sha, (unsigned long long)m->count);
     if (m->init) {
         char *argv[2] = { "xnu-nvg-first-exec", NULL }; char *envp[1] = { NULL };
@@ -403,8 +414,8 @@ static int optional_load(unsigned id) {
         init(1, argv, envp);
         note("init %s returned", m->name);
     }
-    O.load_ms = now_ms() - t0; O.state = 2;
-    note("optional %s loaded in %.1f ms", m->name, O.load_ms);
+    OS[k].load_ms = now_ms() - t0; OS[k].state = 2;
+    note("optional %s loaded in %.1f ms", m->name, OS[k].load_ms);
     return 0;
 }
 /* Before the freeze: parse the optional manifest (a few hundred KB of text; the 100 MB library is not
@@ -412,16 +423,21 @@ static int optional_load(unsigned id) {
  * as it was: the vendor's dlopen of the name then fails as before. */
 static void optional_prepare(void) {
     const char *e = getenv("NVG_OPTIONAL_CUDA");
-    if (e && !strcmp(e, "0")) { O.state = 4; note("optional modules disabled (NVG_OPTIONAL_CUDA=0)"); return; }
     const char *prog = getprogname();
-    if (prog && !strcmp(prog, "WindowServer")) { O.state = 4; note("optional modules disabled in WindowServer"); return; }
-    if (access(O.manifest, R_OK)) { O.state = 0; return; }
-    char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
-    if (parse_manifest(O.manifest, 1)) { snprintf(O.error, sizeof O.error, "%s", g_error); memcpy(g_error, saved, sizeof saved); O.state = 3; note("optional manifest refused: %s", O.error); return; }
+    int off = e && !strcmp(e, "0"), ws = prog && !strcmp(prog, "WindowServer");
+    if (off || ws) {
+        for (unsigned k = 0; k < NOPT; k++) OS[k].state = 4;
+        note("optional modules disabled %s", off ? "(NVG_OPTIONAL_CUDA=0)" : "in WindowServer"); return;
+    }
     int (*defer)(unsigned, const char *, const char *, int (*)(unsigned)) = dlsym(M.abi, "nvg_link_defer");
-    if (!defer || defer(OPT.id, OPT.name, OPT.soname, optional_load)) { snprintf(O.error, sizeof O.error, "link defer refused"); O.state = 3; return; }
-    O.state = 1;
-    note("optional %s (%s) deferred until the vendor closure dlopen()s it, manifest=%.16s", OPT.soname, OPT.name, O.sha);
+    for (unsigned k = 0; k < NOPT; k++) {
+        if (access(OS[k].manifest, R_OK)) { OS[k].state = 0; continue; }
+        char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
+        if (parse_manifest(OS[k].manifest, (int)k)) { snprintf(OS[k].error, sizeof OS[k].error, "%s", g_error); memcpy(g_error, saved, sizeof saved); OS[k].state = 3; note("optional manifest refused: %s", OS[k].error); continue; }
+        if (!defer || defer(OPTM[k].id, OPTM[k].name, OPTM[k].soname, optional_load)) { snprintf(OS[k].error, sizeof OS[k].error, "link defer refused"); OS[k].state = 3; continue; }
+        OS[k].state = 1;
+        note("optional %s (%s) deferred until the vendor closure dlopen()s it, manifest=%.16s", OPTM[k].soname, OPTM[k].name, OS[k].sha);
+    }
 }
 
 /* ---------- link registry (link_support.verify_registry + register_abi_providers) ---------- */
@@ -537,8 +553,8 @@ static void locate(void) {
     }
     if ((e = getenv("NVG_MANIFEST")) && *e) snprintf(g_manifest, sizeof g_manifest, "%s", e);
     else snprintf(g_manifest, sizeof g_manifest, "%s/nvg-closure-620.70.06.manifest", here);
-    if ((e = getenv("NVG_OPTIONAL_MANIFEST")) && *e) snprintf(O.manifest, sizeof O.manifest, "%s", e);
-    else snprintf(O.manifest, sizeof O.manifest, "%s/nvg-optional-libcuda.manifest", here);
+    for (unsigned k = 0; k < NOPT; k++) snprintf(OS[k].manifest, sizeof OS[k].manifest, "%s/nvg-optional-%s.manifest", here, OSPEC[k].stem);
+    if ((e = getenv("NVG_OPTIONAL_MANIFEST")) && *e) snprintf(OS[0].manifest, sizeof OS[0].manifest, "%s", e);   /* libcuda */
     if ((e = getenv("NVG_DRIVER_DIR")) && *e) snprintf(g_dir, sizeof g_dir, "%s", e);
     else snprintf(g_dir, sizeof g_dir, "%s/../vendor-local/620.70.06", here);
 }
@@ -547,7 +563,7 @@ static int load(void) {
     locate();
     if (getuid() == 0 || geteuid() == 0) REFUSE("refusing to host the vendor closure as root");
     if (sysconf(_SC_PAGESIZE) != PAGE) REFUSE("page size");
-    if (parse_manifest(g_manifest, 0)) return -1;
+    if (parse_manifest(g_manifest, -1)) return -1;
     char here[PATH_MAX]; Dl_info info;
     if (!dladdr((const void *)load, &info) || !info.dli_fname) REFUSE("dladdr self");
     snprintf(here, sizeof here, "%s", info.dli_fname); char *s = strrchr(here, '/'); if (s) *s = 0;
@@ -614,23 +630,30 @@ int nvg_inproc_owner(const void *address, const char **module, uint64_t *offset)
             return 1;
         }
     }
-    if (O.state == 2 && (const unsigned char *)address >= OPT.base && (const unsigned char *)address < OPT.base + OPT.span) {
-        if (module) *module = OPT.name;
-        if (offset) *offset = (uint64_t)((const unsigned char *)address - OPT.base);
-        return 1;
-    }
+    for (unsigned k = 0; k < NOPT; k++)
+        if (OS[k].state == 2 && (const unsigned char *)address >= OPTM[k].base && (const unsigned char *)address < OPTM[k].base + OPTM[k].span) {
+            if (module) *module = OPTM[k].name;
+            if (offset) *offset = (uint64_t)((const unsigned char *)address - OPTM[k].base);
+            return 1;
+        }
     return 0;
 }
 
 /* Stage 146: state of the optional module, fresh on every call (identity is cached once). */
 static const char *const ostate[] = { "absent", "deferred", "loaded", "refused", "disabled" };
-int nvg_inproc_optional(char *out, size_t cap) {
+int nvg_inproc_optional(char *out, size_t cap) {   /* one JSON object per slot, comma separated; refused_calls are process-wide */
     char refusals[512] = "";
     int (*rf)(char *, size_t) = M.abi ? (int (*)(char *, size_t))dlsym(M.abi, "nvg_optional_refusals") : NULL;
     if (rf) rf(refusals, sizeof refusals);
-    return snprintf(out, cap, "{\"name\":\"%s\",\"soname\":\"%s\",\"state\":\"%s\",\"manifest_sha256\":\"%s\",\"sha256\":\"%s\",\"base\":\"%p\","
-                    "\"load_ms\":%.1f,\"triggers\":%u,\"refused_calls\":{%s},\"error\":\"%s\"}",
-                    OPT.name, OPT.soname, ostate[O.state], O.sha, OPT.sha, O.state == 2 ? (void *)OPT.base : NULL, O.load_ms, O.triggers, refusals, O.error);
+    size_t n = 0;
+    for (unsigned k = 0; k < NOPT; k++) {
+        int w = snprintf(out + n, n < cap ? cap - n : 0, "%s{\"slot\":\"%s\",\"name\":\"%s\",\"soname\":\"%s\",\"state\":\"%s\",\"manifest_sha256\":\"%s\",\"sha256\":\"%s\",\"base\":\"%p\","
+                         "\"load_ms\":%.1f,\"triggers\":%u,\"refused_calls\":{%s},\"error\":\"%s\"}", k ? "," : "",
+                         OSPEC[k].stem, OPTM[k].name, OPTM[k].soname, ostate[OS[k].state], OS[k].sha, OPTM[k].sha, OS[k].state == 2 ? (void *)OPTM[k].base : NULL,
+                         OS[k].load_ms, OS[k].triggers, refusals, OS[k].error);
+        if (w > 0) n += (size_t)w;
+    }
+    return (int)n;
 }
 
 int nvg_inproc_identity(char *out, size_t cap) {
@@ -643,7 +666,7 @@ int nvg_inproc_identity(char *out, size_t cap) {
     for (unsigned i = 0; i < M.nmod; i++)
         PUT("%s{\"name\":\"%s\",\"sha256\":\"%s\",\"base\":\"%p\",\"span\":%llu}", i ? "," : "", M.mod[i].name, M.mod[i].sha, (void *)M.mod[i].base, (unsigned long long)M.mod[i].span);
     PUT("]");
-    { char opt[1024]; nvg_inproc_optional(opt, sizeof opt); PUT(",\"optional\":[%s]", opt); }
+    { char opt[2048]; nvg_inproc_optional(opt, sizeof opt); PUT(",\"optional\":[%s]", opt); }
     if (g_ip.fn) PUT(",\"interpose\":{\"path\":\"%s\",\"sha256\":\"%s\",\"replaced\":%u}", g_ip.path, g_ip.sha, g_ip.replaced);
     PUT("}");
     return (int)n;
