@@ -51,19 +51,53 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
             x.root,x.parent,x.object,x.cls,!!x.params,!!x.rights,x.size,x.flags,x.status);
         fflush(stderr);errno=saved;
     }
-    if(x.cls!=NVG_ROOT_CLIENT||x.root||x.parent||x.object||x.params||x.rights||x.size||
+    if((x.cls!=NVG_ROOT_CLIENT&&x.cls!=NVG_ROOT_LEGACY)||x.root||x.parent||x.object||x.params||x.rights||x.size||
        (x.flags&~NVG_ALLOC64_FINN_SERIALIZED)){
         *nvg_errno_location()=95;return -1;
     }
-    struct nvg_rm_alloc a={.cls=x.cls,.status=x.status};
+    /* Legacy guest root requests are deliberately normalized to the
+     * already reviewed nonprivileged native client class, never a
+     * privileged root. Preserve the guest's class in the output. */
+    struct nvg_rm_alloc a={.cls=NVG_ROOT_CLIENT,.status=x.status};
     int rc=nvg_guest_root_alloc(fd,&a);
     if(!rc){
         arg->root=a.root;arg->object=a.object;arg->status=a.status;
         if(nvg_io_take()){
             int saved=errno;
-            fprintf(stderr,"NVG_ALLOC64_RESULT root=0x%x object=0x%x status=0x%x\n",a.root,a.object,a.status);
+            fprintf(stderr,"NVG_ALLOC64_RESULT guest_class=0x%x native_class=0x%x root=0x%x object=0x%x status=0x%x\n",x.cls,a.cls,a.root,a.object,a.status);
             fflush(stderr);errno=saved;
         }
+    }
+    return rc;
+}
+/* Capture only fixed-size, reviewed request headers. Never dereference
+ * nested guest pointers for diagnostic purposes. */
+static int control_result(int fd,struct nvg_rm_control *arg){
+    if(arg&&nvg_io_take()){
+        int saved=errno;
+        fprintf(stderr,"NVG_CONTROL client=0x%x object=0x%x cmd=0x%x flags=0x%x params_present=%d size=%u\n",
+            arg->client,arg->object,arg->cmd,arg->flags,!!arg->params,arg->size);
+        fflush(stderr);errno=saved;
+    }
+    int rc=nvg_guest_gpu_info(fd,arg);
+    if(!rc&&arg&&nvg_io_take()){
+        int saved=errno;
+        fprintf(stderr,"NVG_CONTROL_RESULT cmd=0x%x status=0x%x\n",arg->cmd,arg->status);
+        fflush(stderr);errno=saved;
+    }
+    return rc;
+}
+static int free_result(int fd,struct nvg_rm_free *arg){
+    if(arg&&nvg_io_take()){
+        int saved=errno;
+        fprintf(stderr,"NVG_FREE root=0x%x parent=0x%x object=0x%x\n",arg->root,arg->parent,arg->object);
+        fflush(stderr);errno=saved;
+    }
+    int rc=nvg_guest_root_free(fd,arg);
+    if(!rc&&arg&&nvg_io_take()){
+        int saved=errno;
+        fprintf(stderr,"NVG_FREE_RESULT status=0x%x\n",arg->status);
+        fflush(stderr);errno=saved;
     }
     return rc;
 }
@@ -92,12 +126,12 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
     if(request==NVG_IOCTL_RM_FREE){
         va_list ap;va_start(ap,request);
         struct nvg_rm_free *arg=va_arg(ap,struct nvg_rm_free *);
-        va_end(ap);return ioctl_result(fd,request,nvg_guest_root_free(fd,arg));
+        va_end(ap);return ioctl_result(fd,request,free_result(fd,arg));
     }
     if(request==NVG_IOCTL_RM_CONTROL){
         va_list ap;va_start(ap,request);
         struct nvg_rm_control *arg=va_arg(ap,struct nvg_rm_control *);
-        va_end(ap);return ioctl_result(fd,request,nvg_guest_gpu_info(fd,arg));
+        va_end(ap);return ioctl_result(fd,request,control_result(fd,arg));
     }
     if(request==NVG_IOCTL_DMA_MAP){
         va_list ap;va_start(ap,request);

@@ -56,7 +56,7 @@ int main(void){
     assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)==-1&&*e==95&&!allocs&&!memcmp(&old,&b.a,sizeof(old)));
     b.a.flags=NVG_ALLOC64_FINN_SERIALIZED;b.a.params=1;b.a.size=4;old=b.a;
     assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)==-1&&*e==95&&!allocs&&!memcmp(&old,&b.a,sizeof(old)));
-    b.a.params=0;b.a.size=0;b.a.cls=0;old=b.a;
+    b.a.params=0;b.a.size=0;b.a.cls=0x80;old=b.a;
     assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)==-1&&*e==95&&!allocs&&!memcmp(&old,&b.a,sizeof(old)));
     b.a.cls=NVG_ROOT_CLIENT;mode=1;
     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)&&b.a.status==0x1f&&!b.a.object&&allocs==1);
@@ -69,4 +69,19 @@ int main(void){
     assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)==-1&&*e==5&&!memcmp(&old,&b.a,sizeof(old)));
     assert(!nvg_guest_close(c)&&closes==1&&nvg_guest_empty()&&!nvg_vfd_shutdown());
     puts("RM_ALLOC64_ROOT_FIXTURE PASS: 48-byte layout, exact root translation, rights/flags refusal, status and canaries");
+    mode=0;allocs=frees=closes=0;
+    assert(!nvg_vfd_init_roots(&ops,NULL,NULL,NULL,NULL,NULL,NULL,alloc,release));
+    c=nvg_guest_open("/dev/nvidiactl",2,0);assert(c>=3);
+    b.a=(struct nvg_rm_alloc64){.cls=NVG_ROOT_LEGACY,.rights=1};old=b.a;
+    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)==-1&&*e==95&&!allocs&&!memcmp(&old,&b.a,sizeof(old)));
+    b.a.rights=0;b.a.parent=1;old=b.a;
+    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)==-1&&*e==95&&!allocs&&!memcmp(&old,&b.a,sizeof(old)));
+    b.a=(struct nvg_rm_alloc64){.cls=NVG_ROOT_LEGACY};
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)&&!b.a.status&&b.a.object==0x12345678&&allocs==1);
+    assert(b.a.cls==NVG_ROOT_LEGACY&&!b.a.rights&&!b.a.flags&&b.pre==123&&b.post==456);
+    /* Callback above asserts native class is exactly 0x41. */
+    f=(struct nvg_rm_free){.root=b.a.object,.object=b.a.object};
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_FREE,&f)&&!f.status&&frees==1);
+    assert(!nvg_guest_close(c)&&closes==1&&nvg_guest_empty()&&!nvg_vfd_shutdown());
+    puts("RM_ALLOC64_LEGACY_ROOT_FIXTURE PASS: class zero guest, class 0x41 native, real handle and free");
 }

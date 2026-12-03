@@ -10,6 +10,7 @@
 #define NVG_IOCTL_RM_ALLOC64 UINT64_C(0xc030462b)
 #define NVG_ALLOC64_FINN_SERIALIZED 1u
 #define NVG_IOCTL_RM_FREE UINT64_C(0xc0104629)
+#define NVG_ROOT_LEGACY 0x0u
 #define NVG_ROOT_CLIENT 0x41u
 struct nvg_rm_alloc {uint32_t root,parent,object,cls;uint64_t params;uint32_t size,status;};
 /* Public NVOS64 layout. Rights requests and serialized nonempty
