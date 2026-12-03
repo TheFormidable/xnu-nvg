@@ -2966,6 +2966,13 @@ int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
             }
         }
     }
+    if(rc&&arg->function==2){
+        const struct nvg_heap_alloc *p=&arg->data.alloc;
+        fprintf(stderr,"NVG_HEAP_REFUSED rc=%d root=0x%x parent=0x%x va=0x%x owner=0x%x memory=0x%x type=%u flags=0x%x attr=0x%x attr2=0x%x size=0x%llx alignment=0x%llx offset=0x%llx limit=0x%llx begin=0x%llx end=0x%llx address_present=%u numa=%u\n",
+            rc,arg->root,arg->parent,arg->vaspace,p->owner,p->memory,p->type,p->flags,p->attr,p->attr2,
+            (unsigned long long)p->size,(unsigned long long)p->alignment,(unsigned long long)p->offset,(unsigned long long)p->limit,
+            (unsigned long long)p->range_begin,(unsigned long long)p->range_end,!!p->address,p->numa);
+    }
     pthread_mutex_unlock(&lock);return rc;
 }
 /* NV04_DISPLAY_COMMON (0x73): resource_list.h declares RS_NONE,
