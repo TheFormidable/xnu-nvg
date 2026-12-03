@@ -49,9 +49,13 @@ int ioctl(int fd,unsigned long req,...){
     else if(req==0xc020462aUL){kind="control";bytes=32;status_off=28;}
     else if(req==0xc0104629UL){kind="free";bytes=16;status_off=12;}
     else if(req==0xc0b8464aUL){kind="heap";bytes=184;status_off=20;}
+    else if(req==0xc01c4634UL){kind="dup";bytes=28;status_off=24;}
     int trace=nvidia_fd(fd);
     unsigned long long id=trace?atomic_fetch_add(&seq,1):0;
     int have=trace&&bytes&&arg&&copy_local(in,arg,bytes);
+    unsigned char export_in[24]={0};
+    int have_export=have&&req==0xc020462aUL&&u32(in,8)==0x3d05&&u32(in,24)==24&&
+        copy_local(export_in,(void*)(uintptr_t)u64(in,16),sizeof(export_in));
     errno=original;
     int rc=real_ioctl?real_ioctl(fd,req,arg):(int)syscall(SYS_ioctl,fd,req,arg);
     int saved=errno;
@@ -68,7 +72,7 @@ int ioctl(int fd,unsigned long req,...){
             }else if(!strcmp(kind,"heap"))selector=u32(in,8);
         }
         if(after&&rc==0&&status_off>=0)status=u32(out,(size_t)status_off);
-        char extra[256]="";
+        char extra[512]="";
         if(have&&!strcmp(kind,"heap")){
             if(selector==5)snprintf(extra,sizeof(extra),",\"attr\":%u",u32(in,40));
             else if(selector==2)snprintf(extra,sizeof(extra),
@@ -79,10 +83,31 @@ int ioctl(int fd,unsigned long req,...){
                 ",\"type\":%u,\"attr\":%u,\"align_flags\":%u,\"align_size\":%llu",
                 u32(in,40),u32(in,44),u32(in,48),(unsigned long long)u64(in,56));
         }
-        char line[640];int n=snprintf(line,sizeof(line),
+        size_t used=strlen(extra);
+        if(have&&(!strcmp(kind,"alloc")||!strcmp(kind,"free")||!strcmp(kind,"dup")||!strcmp(kind,"heap")||!strcmp(kind,"control"))){
+            int n=snprintf(extra+used,sizeof(extra)-used,
+                ",\"client\":%u,\"object_or_parent\":%u",u32(in,0),u32(in,4));
+            if(n>0&&(size_t)n<sizeof(extra)-used)used+=(size_t)n;
+        }
+        if(have&&!strcmp(kind,"alloc")){
+            snprintf(extra+used,sizeof(extra)-used,",\"object_in\":%u,\"object_out\":%u,\"params_present\":%s",
+                u32(in,8),after?u32(out,8):0,u64(in,16)?"true":"false");
+        }else if(have&&!strcmp(kind,"dup")){
+            snprintf(extra+used,sizeof(extra)-used,",\"object_in\":%u,\"object_out\":%u,\"source_client\":%u,\"source_object\":%u,\"dup_flags\":%u",
+                u32(in,8),after?u32(out,8):0,u32(in,12),u32(in,16),u32(in,20));
+        }else if(have&&!strcmp(kind,"heap")&&selector==2){
+            snprintf(extra+used,sizeof(extra)-used,",\"memory_in\":%u,\"memory_out\":%u,\"vaspace\":%u,\"owner\":%u",
+                u32(in,44),after?u32(out,44):0,u32(in,12),u32(in,40));
+        }else if(have&&!strcmp(kind,"free")){
+            snprintf(extra+used,sizeof(extra)-used,",\"object\":%u",u32(in,8));
+        }else if(have_export){
+            snprintf(extra+used,sizeof(extra)-used,",\"export_type\":%u,\"export_device\":%u,\"export_parent\":%u,\"export_object\":%u,\"export_fd\":%d,\"export_flags\":%u",
+                u32(export_in,0),u32(export_in,4),u32(export_in,8),u32(export_in,12),(int32_t)u32(export_in,16),u32(export_in,20));
+        }
+        char line[1024];int n=snprintf(line,sizeof(line),
             "NVG_REF {\"pid\":%d,\"tid\":%ld,\"seq\":%llu,\"fd\":%d,\"request\":%lu,\"kind\":\"%s\",\"selector\":%lld,\"size\":%u,\"flags\":%u,\"rc\":%d,\"errno\":%d,\"status\":%lld,\"header_read\":%s%s}\n",
             getpid(),syscall(SYS_gettid),id,fd,req,kind,selector,size,flags,rc,rc<0?saved:0,status,have?"true":"false",extra);
-        if(n>0&&(size_t)n<sizeof(line))(void)write(STDERR_FILENO,line,(size_t)n);
+        if(n>0&&(size_t)n<sizeof(line)){ssize_t written=write(STDERR_FILENO,line,(size_t)n);(void)written;}
     }
     errno=saved;return rc;
 }

@@ -256,7 +256,63 @@ static int fb_index_allowed(uint32_t index){
     }
 }
 static struct discovery_root *find_discovery_root(struct object *o,uint32_t handle);
+/* Stage 101: output-only controls from the successful Linux reference,
+ * cross-checked against 620.70.06 ctrl0080gpu, ctrl2080gpu/fb/bus.
+ * No nested pointers, input indexes, exported FDs or mutable controls. */
+static const struct {uint32_t cmd,size,device;} worker_readonly[]={
+    {0x00800280u,4,1},   /* GPU_GET_NUM_SUBDEVICES */
+    {0x00800289u,8,1},   /* GPU_GET_VIRTUALIZATION_MODE */
+    {0x20800142u,4,0},   /* GPU_GET_ID */
+    {0x20800119u,4,0},   /* GPU_GET_SIMULATION_INFO */
+    {0x20801801u,16,0},  /* BUS_GET_PCI_INFO */
+    {0x20801315u,16,0},  /* FB_GET_GPU_CACHE_INFO */
+    {0x20801352u,32,0},  /* FB_GET_SEMAPHORE_SURFACE_LAYOUT */
+};
+static int worker_readonly_slot(uint32_t cmd){
+    for(unsigned k=0;k<sizeof(worker_readonly)/sizeof(worker_readonly[0]);k++)
+        if(worker_readonly[k].cmd==cmd)return (int)k;
+    return -1;
+}
+static int worker_readonly_query(nvg_vfd fd,struct nvg_rm_control *arg,int slot){
+    if(arg->flags||arg->size!=worker_readonly[slot].size)return 95;
+    if(!arg->params)return 14;
+    union {uint64_t align;uint32_t words[8];unsigned char bytes[32];} local={0};
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        int device=worker_readonly[slot].device;
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!r->attached||!r->numa_known||!o->card_known||!r->device_native||
+                (!device&&!r->subdevice_native)||
+                arg->object!=(device?r->device_guest:r->subdevice_guest))rc=22;
+        else{
+            uint32_t native=device?r->device_native:r->subdevice_native;
+            struct nvg_rm_control q={.client=r->handle,.object=native,.cmd=arg->cmd,
+                .params=(uintptr_t)&local,.size=arg->size,.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=native||q.cmd!=arg->cmd||q.flags||
+                      q.params!=(uintptr_t)&local||q.size!=arg->size||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status){
+                if(arg->cmd==0x00800280u&&local.words[0]!=1)rc=5;
+                else if(arg->cmd==0x20800142u&&local.words[0]!=o->gpu_id)rc=5;
+                else if(arg->cmd==0x00800289u){
+                    if(local.bytes[4]>1)rc=5;
+                    memset(local.bytes+5,0,3);
+                }else if(arg->cmd==0x20801352u)memset(local.bytes+28,0,4);
+                if(!rc)memcpy((void*)(uintptr_t)arg->params,&local,arg->size);
+            }
+            if(!rc)arg->status=q.status;
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
+    int extra=worker_readonly_slot(arg->cmd);
+    if(extra>=0)return worker_readonly_query(fd,arg,extra);
     union {struct nvg_arch_info arch;struct nvg_gpu_name name;struct nvg_fb_info fb;struct nvg_engine_list engines;struct nvg_class_list classes;} local;
     memset(&local,0,sizeof(local));
     size_t size;
@@ -289,7 +345,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
         else if(o->root_uncertain)rc=16;
         else if(!worker&&(arg->cmd==NVG_ENGINE_LIST||arg->cmd==NVG_CLASS_LIST)&&!dma_map)rc=95;
         else if(worker&&(!register_query||!r||!r->attached||!r->numa_known||!o->card_known||
-                         !r->device_native||!r->subdevice_native))rc=22;
+                         !r->device_native||(!device_query&&!r->subdevice_native)))rc=22;
         else if(!worker&&!o->subdevice_obj)rc=22;
         else if(!client||!native||!guest||arg->client!=client||arg->object!=guest)rc=22;
         else{

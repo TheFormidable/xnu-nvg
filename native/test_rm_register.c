@@ -57,6 +57,18 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
 }
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&q->client==0x1234);
+    if(q->cmd==0x00800280u||q->cmd==0x00800289u||q->cmd==0x20800142u||
+       q->cmd==0x20800119u||q->cmd==0x20801801u||q->cmd==0x20801315u||q->cmd==0x20801352u){
+        int device=q->cmd==0x00800280u||q->cmd==0x00800289u;
+        assert(q->object==(device?0x6789:0x789a));
+        unsigned size=q->cmd==0x00800289u?8:q->cmd==0x20801352u?32:
+            (q->cmd==0x20801801u||q->cmd==0x20801315u)?16:4;
+        assert(q->size==size);
+        unsigned char *p=(void*)(uintptr_t)q->params;
+        for(unsigned k=0;k<size;k++)assert(!p[k]);
+        uint32_t value=q->cmd==0x00800280u?1:q->cmd==0x20800142u?0x100:0;
+        memcpy(p,&value,sizeof(value));queries++;q->status=0;return 0;
+    }
     if(q->cmd==NVG_ARCH_INFO){
         assert(q->object==0x789a&&q->size==16);
         struct nvg_arch_info *x=(void*)(uintptr_t)q->params;
@@ -232,6 +244,18 @@ int main(void){
             assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22&&queries==4);
             cq.object=dc.object;
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&classes.count==1&&queries==5);
+            const uint32_t cmds[]={0x00800280u,0x00800289u,0x20800142u,0x20800119u,0x20801801u,0x20801315u,0x20801352u};
+            const uint32_t sizes[]={4,8,4,4,16,16,32};
+            uint64_t payload[4];
+            for(unsigned k=0;k<7;k++){
+                memset(payload,0xff,sizeof(payload));
+                cq.cmd=cmds[k];cq.size=sizes[k];cq.params=(uintptr_t)payload;
+                cq.object=k<2?sc.object:dc.object;
+                assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22&&queries==5+k);
+                cq.object=k<2?dc.object:sc.object;
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&queries==6+k);
+            }
+            assert(queries==12);
             struct nvg_va_params vp={.flags=NVG_VA_RETRY_SYS,.base=NVG_VA_BASE};
             struct nvg_rm_alloc vc={.root=a.object,.parent=dc.object,.object=0xfade0003,
                 .cls=NVG_RM_VASPACE,.params=(uintptr_t)&vp,.size=sizeof(vp)};
@@ -300,6 +324,7 @@ int main(void){
     puts("RM_WORKER_SUBDEVICE_FIXTURE PASS: verified instance, native parent mapping, duplicate and parent lifetime checks");
     puts("RM_WORKER_VASPACE_FIXTURE PASS: explicit and RM-default base, real parent mapping, output range, unknown base and duplicate refusal");
     puts("RM_WORKER_QUERY_FIXTURE PASS: five read-only schemas, real handle translation, wrong handle and size refusal");
+    puts("RM_WORKER_REFERENCE_QUERY_FIXTURE PASS: seven reviewed output-only controls, native handles and zeroed input");
     puts("RM_WORKER_HEAP_FIXTURE PASS: exact PCI allocation profile, native handle, typed free, duplicate refusal, NVOS55 diagnostic");
     puts("RM_NUMA_NAMESPACE_FIXTURE PASS: registered device, verified no-node, invalid capacity, detached/ambiguous refusal, zero memory and canaries");
 }

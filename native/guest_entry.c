@@ -224,6 +224,17 @@ static int control_result(int fd,struct nvg_rm_control *arg){
         }
         fflush(stderr);errno=saved;
     }
+#ifdef __APPLE__
+    if(arg&&arg->cmd==0x3d05u&&arg->size==24&&arg->params&&nvg_io_take()){
+        int saved=errno;uint32_t words[6]={0};mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(mach_vm_address_t)arg->params,
+            sizeof(words),(mach_vm_address_t)(uintptr_t)words,&copied);
+        if(kr==KERN_SUCCESS&&copied==sizeof(words))
+            fprintf(stderr,"NVG_EXPORT_FD_INPUT type=%u device=0x%x parent=0x%x object=0x%x fd=%d flags=0x%x\n",
+                words[0],words[1],words[2],words[3],(int32_t)words[4],words[5]);
+        fflush(stderr);errno=saved;
+    }
+#endif
     int rc=nvg_guest_gpu_info(fd,arg);
     if(!rc&&arg&&nvg_io_take()){
         int saved=errno;
