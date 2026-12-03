@@ -294,7 +294,11 @@ def instance_probe(gipa,mapped,probe_device=False,fill=False):
         gpu=False
         if probe_device:
             require(count.value==1,'device probe requires exactly one GPU')
-            gpu=device_probe(resolve,instance,devices[0],mapped,fill)
+            try:
+                gpu=device_probe(resolve,instance,devices[0],mapped,fill)
+            except (ValueError,OSError) as exc:
+                emit('device_probe_refused',reason=str(exc))
+                return False,count.value,False
         return True,count.value,gpu
     finally:
         destroy(instance,None)
@@ -433,7 +437,7 @@ def run_child(args):
                 emit('instance_probe_refused',reason=str(exc));ok=False
             flush_import_trace()
             if not ok:
-                emit('result',status='DEVICE_PROBE_REFUSED' if args.device_probe else 'INSTANCE_OR_PHYSICAL_REFUSED',constructors_returned=completed,driver_execution=True,gpu_execution=False,icd_version=version,physical_count=0);os._exit(2)
+                emit('result',status='DEVICE_PROBE_REFUSED' if args.device_probe else 'INSTANCE_OR_PHYSICAL_REFUSED',constructors_returned=completed,driver_execution=True,gpu_execution=False,icd_version=version,physical_count=physical_count);os._exit(2)
         elif gipa is not None:
             call=C.CFUNCTYPE(C.c_void_p,C.c_void_p,C.c_char_p)(gipa)
             name=b'vkEnumerateInstanceVersion' if args.mode=='egl-enumerate-version' else b'vkCreateInstance'
