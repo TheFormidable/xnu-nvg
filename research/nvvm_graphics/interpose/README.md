@@ -47,6 +47,26 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 4 (after the n5 window: groupOracle)
+
+n5 (80213ab) had no new Xid. With `compute.map` (integerOracle, atomicOracle, specialize from air2nvvm) MetalTest
+passed 12/12: the first AIR-to-NVVM kernels correct on the RTX 5050. With `all.map` (seven kernels) it passed 11/12:
+`threadgroup_memory_barriers` (groupOracle) read 0 where 2016 was expected. Its native loads and stores of the
+threadgroup array compiled to STS/LDS from shared offset 0x100, outside the block the ICD sizes. The fix
+(CONTRACT.md §11f), checked against the n5 capture:
+
+- air2nvvm retypes every threadgroup global to `[N x i32]` and reaches it only through
+  `nv.glv.accesschain._p3_i._p3._a<N>_i.2_i` + `nv.glv.load_i_p3_i` / `store_p3_i_i` (the word lowering the storage
+  buffers already use; 8/16-bit stores and threadgroup atomics are refused for now);
+- the hook (and `tools/glvc_splice.py`, byte-identical on all seven kernels) also copies the two words the ICD resolves
+  in a threadgroup array record (array word 31, element word 26) from the driver's n-th threadgroup array, and refuses
+  the compile when the driver's array differs in size or the words are not resolved.
+
+groupOracle now compiles on the CPU to the same shared-memory sequence as the driver's NVuc (`STS [R2.X4]`,
+`LDS [R2.X4]`, `LDS [R3.X4]`, `STS [R2.X4]`, `LDS [0]`; 40 instructions vs 48, same sections). The other six GLVCs
+compile to byte-identical code. `group.map` substitutes groupOracle alone; `all.map` all seven. simdOracle and
+textureWrite were substituted twice in n5 because MetalTest builds two pipelines from the same SPIR-V (same FNV-1a).
+
 ### Payload round 3 (after the n4 window: Xid 13)
 
 n4 compiled the substitution (mode 3, no fault) but integerOracle's kernel faulted the GPU (Xid 13). Its NVuc carried
@@ -62,7 +82,7 @@ CPU's, so this is now caught on the CPU. What fixes it, all checked against the 
   the compile), byte-identical to `tools/glvc_splice.py`.
 - **NVIDIA's access forms.** air2nvvm addresses push constants (a 12-member block, records byte-identical to the
   driver's), the address table and storage buffers through `nv.glv.accesschain` + `nv.glv.load/store`, the latter
-  on 32-bit words with the pointer arithmetic carried as a byte offset (`lowerSsboAccess`).
+  on 32-bit words with the pointer arithmetic carried as a byte offset (`lowerWordAccess`).
 - **Section check.** `tools/build_payload.py` refuses any NVuc whose sections differ from the driver's NVuc.
 
 Result at the driver's real level (opt 2), CPU, n4 capture — memory instructions per kernel, ours vs driver:

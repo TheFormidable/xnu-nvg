@@ -8,6 +8,8 @@
 #   TAG-compute  the same, with integerOracle, atomicOracle and specialize compiled from air2nvvm's GLVC instead,
 #                matched by the exact SPIR-V (research/nvvm_graphics/interpose/compute.map); the strict oracles decide
 #   TAG-all      all seven kernels of the payload (all.map)
+# AIR2NVVM_VARIANTS picks the runs (default "capture compute all"); any other name runs with interpose/<name>.map,
+# e.g. AIR2NVVM_VARIANTS="group all" (group.map: groupOracle alone).
 # The hook never writes the vendor image and never falls back: a GLVC that does not deserialize or compile is a
 # failed pipeline. MetalTest's identity carries "interpose":{path, sha256}, so these runs are marked experimental.
 # Results: s145/runs/TAG-*/ (as metaltest-run.sh) plus air2nvvm/ (capture) and air2nvvm-summary.txt.
@@ -19,7 +21,8 @@ bash "$I/build_macos.sh" || exit 2
 H=$X/build/libair2nvvm_hook.dylib
 mkmap() { sed "s#@/#$I/payload/#" "$I/$1" > "$2"; }
 rc_all=0
-for v in capture compute all; do
+for v in ${AIR2NVVM_VARIANTS:-capture compute all}; do
+  [ $v = capture ] || [ -f "$I/$v.map" ] || { echo "air2nvvm-run: no $I/$v.map"; exit 2; }
   D=$X/s145/runs/$T-$v
   mkdir -p "$X/s145/runs/.air2nvvm-$T-$v"; C=$X/s145/runs/.air2nvvm-$T-$v
   M=""
