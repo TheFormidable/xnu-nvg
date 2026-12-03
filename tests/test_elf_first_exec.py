@@ -1,7 +1,7 @@
 import unittest
 from types import SimpleNamespace as S
 from pathlib import Path
-from elf_first_exec import closure,protections,execution_order,strict_bindings,GLSI,EGL,CORE,COMP,VkApplicationInfo,VkInstanceCreateInfo,PROBE_MODE
+from elf_first_exec import closure,protections,execution_order,strict_bindings,GLSI,EGL,CORE,COMP,VkApplicationInfo,VkInstanceCreateInfo,PROBE_MODE,SPIRV
 import ctypes as C
 from elf_plan import PAGE
 import mmap
@@ -41,3 +41,18 @@ class FirstExecTests(unittest.TestCase):
         self.assertEqual(C.sizeof(VkInstanceCreateInfo),64)
         self.assertEqual(VkInstanceCreateInfo.pApplicationInfo.offset,24)
         self.assertEqual(VkInstanceCreateInfo.ppEnabledExtensionNames.offset,56)
+
+    def test_spirv_closure_is_opt_in(self):
+        glsi=S(path=Path(GLSI),needed=['libc.so.6'])
+        egl=S(path=Path(EGL),needed=[GLSI])
+        comp=S(path=Path(COMP),needed=['libpthread.so.0'])
+        core=S(path=Path(CORE),needed=[COMP,GLSI])
+        spirv=S(path=Path(SPIRV),needed=[COMP])
+        images=[core,egl,comp,glsi,spirv]
+        self.assertEqual(execution_order(images,PROBE_MODE,True),[GLSI,EGL,COMP,CORE])
+        self.assertEqual(execution_order(images,PROBE_MODE,True,True),[GLSI,EGL,COMP,CORE,SPIRV])
+        with self.assertRaises(ValueError):execution_order(images[:-1],PROBE_MODE,True,True)
+        with self.assertRaises(ValueError):execution_order(images,'egl-negotiate',True,True)
+        with self.assertRaises(ValueError):execution_order(images,PROBE_MODE,False,True)
+        spirv.needed.append('libunexpected.so')
+        with self.assertRaises(ValueError):execution_order(images,PROBE_MODE,True,True)
