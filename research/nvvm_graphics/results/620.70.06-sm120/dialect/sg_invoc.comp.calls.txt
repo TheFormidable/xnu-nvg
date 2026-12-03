@@ -1,0 +1,8 @@
+define void @main_4() #0 {
+%13 = call i32 @llvm.nvvm.read.sreg.i32(i32 12)
+%21 = call i32 @llvm.nvvm.read.sreg.i32(i32 41)
+%23 = call i32 @llvm.nvvm.read.sreg.i32(i32 42)
+%25 = call i32 @llvm.nvvm.read.sreg.i32(i32 43)
+%40 = call i32 @llvm.nvvm.read.sreg.i32(i32 41)
+%42 = call i32 @llvm.nvvm.read.sreg.i32(i32 42)
+%44 = call i32 @llvm.nvvm.read.sreg.i32(i32 43)

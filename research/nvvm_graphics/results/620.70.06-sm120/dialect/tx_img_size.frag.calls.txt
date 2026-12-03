@@ -1,0 +1,2 @@
+define void @main_4() #0 {
+%3 = call <2 x i32> @nv.glv.image.size_v2i(i64 %2, i32 -1874853885, i32 0, i32 0)

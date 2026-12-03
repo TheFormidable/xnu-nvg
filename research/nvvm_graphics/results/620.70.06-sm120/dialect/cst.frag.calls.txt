@@ -1,0 +1,2 @@
+define void @main_4() #0 {
+%1 = call <4 x i32> @llvm.nvvm.read.attribute.v4i32(i32 0, i32 19, i32 0, i32 undef, i32 undef)

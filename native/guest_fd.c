@@ -369,7 +369,7 @@ static int translate_open(int flags,int *native){
 /* Native regular files/directories only. Precheck and verify after opening.
  * This is not a filesystem sandbox: pathname races are not prevented.
  * O_TRUNC is applied after descriptor type verification. */
-int nvg_guest_openat(int dir,const char *path,int flags,unsigned mode){
+static int openat_impl(int dir,const char *path,int flags,unsigned mode){
     if(!path)return fail(14);
     if(!*path)return fail(2);
     if(!strcmp(path,"/dev/nvidiactl")||!strcmp(path,"/dev/nvidia0"))return nvg_guest_open_control(path,flags);
@@ -411,6 +411,10 @@ int nvg_guest_openat(int dir,const char *path,int flags,unsigned mode){
     }
     int out=nvg_guest_import(fd,!!(flags&0x80000));
     close_native(fd);return out;
+}
+int nvg_guest_openat(int dir,const char *path,int flags,unsigned mode){
+    int rc=openat_impl(dir,path,flags,mode);
+    nvg_io_log("openat",path,512,rc,*nvg_errno_location(),(unsigned long)(unsigned)flags);return rc;
 }
 int nvg_guest_open(const char *path,int flags,unsigned mode){return nvg_guest_openat(-100,path,flags,mode);}
 int nvg_guest_dup2(int fd,int dest){

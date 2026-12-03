@@ -1,0 +1,2 @@
+define void @main_4() #0 {
+%14 = call { i32, i1 } @llvm.nvvm.shfl.up.i32p(i32 %13, i32 2, i32 0)

@@ -256,7 +256,9 @@ static int rw_make(void *p,struct rw_entry **out){
 }
 int nvg_pthread_rwlock_init(void *p,const void *attr){
     if(!p)return 22;
-    if(attr)return 95; /* no guest rwlock attributes supported */
+    if(attr){   /* only glibc's default private attribute (8 zero bytes, pthread_rwlockattr_init) */
+        static const unsigned char zero[8];if(memcmp(attr,zero,8))return 95;
+    }
     pthread_mutex_lock(&registry);
     struct rw_entry *e=NULL;int rc=rw_find(p)?16:rw_make(p,&e);
     if(!rc)memset(p,0,RW_SIZE);

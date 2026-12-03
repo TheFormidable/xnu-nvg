@@ -41,11 +41,126 @@ times, each with its own WindowServer and NVRM check:
 
 1. **capture**: every shader compiles as today, and the hook saves the real contract per compile.
 2. **compute**: the compute kernels of `core.metal` come from air2nvvm (`compute.map`).
-3. **all**: also `testVert` and `testFrag` (`all.map`).
+3. **all**: the seven kernels of `all.map`.
+
+`AIR2NVVM_VARIANTS` picks other maps by name (`interpose/<name>.map`), as in the round 8 plan below.
 
 NVIDIA's disk shader cache points at a directory of each run, so a substituted NVuc is never served to an ordinary
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
+
+### Payload round 9 (after window n8: the two failures, the scene's other shaders)
+
+Window n8 (0abe958 + 37ebff8): no Xid, WindowServer intact. 43 of 45 tests passed with air2nvvm's shaders; the scene
+ran at 316 FPS against the driver's 140 (fractal pass 2.468 ms against 6.182 ms; 2.782 ms with MetalTest's fixed
+SPIR-V translator), PSNR 69.2 to 69.8 dB against the driver's image. Fixed since:
+
+- half_conversion_math (`got -299.852753 expected -299.75`): NVIDIA's optimizer folds `fpext(fptrunc float to
+  half)` back to the float. The driver's bitcode converts with `llvm.nvvm.cvt.f16.f32(i32 4, x)`; air2nvvm now does
+  too, and halfOracle's SASS is the driver's instruction for instruction (F2FP.F16.F32.PACK_AB, HMUL2, HADD2.F32).
+  floatOracle (`half(x*0.5)`), sceneFragment and geometryFrag (half4 results) had the same lost rounding.
+- discard_depth_export (`fragment depth 0.25 rejects z 0.5`): the driver's dp has `canReplaceConstantDepth: true`,
+  under which the compiler drops a constant fragment depth from the NVuc (the driver's NVuc has no depth write
+  either; the ICD gets the value some other way that the substituted compile does not provide). The splice (hook
+  and glvc_splice.py) now keeps air2nvvm's `false`: the NVuc writes 0.25 to R5 and its SPH sets the depth bit.
+- geometry / geometryFrag: vertex shaders now use `llvm.nvvm.{sin,cos}.approx.f32` (llvm.sin/cos made the compiler
+  return success with no NVuc in a vertex shader; in compute and fragment code they become the same MUFU.SIN/COS),
+  `usesInstanceIndex` is set when instance_id is read, and instance_id adds driver constant bank 0 offset 4 to the
+  hardware instance as NVIDIA's own Lower does (n8 `082/022-0-main.lower.glvc`); our SASS now has the driver's
+  `LDCU c[0x0][0x4]` + IADD. Varyings by declaration order, confirmed by the driver's SASS (spv_layout.ORDER_CONFIRMED).
+- The lowering dump buffer was 64 KiB and cut set 0 at binding 186; it is 4 MiB now (binding 640 is the table).
+
+From the n8 dump: GLVLowerToNVVMIR does not write the resolved record words. In 89 of 99 compiles the GLVC right
+after Lower lacks words the ICD's compile request has (SSBO w29/w42 = layout entry word 20, the constant-bank slot of
+the buffer address; push members w29 = 0x20 + 4i), so the ICD fills them in between Lower and the compile.
+
+sceneFragment (nvdisasm, CPU = Mac for ours):
+
+| | instructions | registers | local | BRX | FFMA | FMUL | FADD | MUFU |
+|---|---|---|---|---|---|---|---|---|
+| air2nvvm | 1975 | 37 | 0 | 0 | 86 | 659 | 275 | 181 |
+| driver, old SPIR-V | 2578 | 40 | 16 B (4 LDL, 4 STL) | 9 | 289 | 464 | 106 | 184 |
+| driver, new SPIR-V (w13t) | 2143 | 38 | 0 | 0 | 283 | 466 | 106 | 184 |
+
+37, 38 and 40 registers all round to 40 per thread: 51 warps' worth of the SM's 64K registers, above the 48-warp
+limit, so occupancy is the same for the three. The fixture AIR is `-fno-fast-math`, hence few FFMA.
+
+| map | adds |
+|---|---|
+| `scene.map` | sceneFragment under both SPIR-V forms (aea1f8ba7bb3c598 and w13t's 6c4ceb86d7ca8a43, same GLVC), fullscreen, geometry, geometryFrag, animate |
+| `n9.map` | `n8.map` plus the scene shaders above |
+
+Window n9:
+
+    # 1. the suite with the full lowering dump, then the two fixes and everything
+    NVG_AIR2NVVM_LOWERDUMP=1 AIR2NVVM_VARIANTS="capture vf compute2 n9" s145/air2nvvm-run.sh n9 900 --tests-only
+    # 2. the scene with the driver's shaders (reference, baseline)
+    AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n9s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
+    # 3. the scene with every shader air2nvvm translates, against run 2
+    AIR2NVVM_VARIANTS=scene s145/air2nvvm-run.sh n9s 900 --scene-only --frames 600 --snapshot-frames 0,240,599 \
+        --reference s145/runs/n9s-capture/report.json
+
+### Payload round 8b (the opt-2 compiler crashes; not needed for window n8, which keeps 0abe958)
+
+The ten corpus functions that crashed NVIDIA's compiler at `glvOptLevel` 2 (all SIGSEGV inside gpucomp) had two
+causes, each reduced with `llvm-reduce` on the GLVC path (round trip through LLVM 18 bitcode crashes the same way):
+
+- agg_ops, nvconv{3,4,5}_{s,t,k} (gpucomp+0x1765059): a scalar load or store straight on an aggregate alloca.
+  Opaque pointers fold the zero GEP (`getelementptr [4 x float], ptr %a, 0, 0`) that typed-pointer IR always had;
+  minimal case `%a = alloca [4 x float]` + `store float 0.0, ptr %a`, and the same store through a GEP compiles.
+  air2nvvm now routes those accesses through an explicit inbounds GEP to the first scalar member (same address).
+- geometry (gpucomp+0x376ebf3): `llvm.vector.reduce.or.v3i1` (Metal `any()` of a float3 test). Written as scalar ors
+  it compiles. air2nvvm now expands every integer `llvm.vector.reduce.*` into extractelement + the scalar operation.
+
+Corpus at opt 2 (`results/620.70.06-sm120/air-corpus-opt2/`): 0 compiler errors, 332 compile (the corpus has no
+driver GLVC to take resolved record words from, so its opt-2 code is not representative; only the crash is).
+Payload: only the four shaders with a reduction change. dispatchShape now has the driver's 91 instructions and the
+same memory operations; indirectTarget the same count with the test inverted; textureWrite 32 against 40 before;
+sceneFragment 1976 (padded count; 1959 in nvdisasm) against 2000. Every other NVuc keeps the same code.
+
+### Payload round 8 (for window n8: vertex/fragment, more compute, the scene, the lowering dump)
+
+Built by `tools/build_payload.py` from capture n7g. `payload/manifest.json` lists every captured shader with its
+status and the reason when it was left out. The CPU compile of every GLVC below has the driver's NVuc sections; the
+vertex and fragment NVucs read and write exactly the attributes of the driver's (`a[...]` in nvdisasm).
+
+| map | what air2nvvm replaces | MetalTest decides |
+|---|---|---|
+| `vf.map` | testVert, testFrag, fullTri, solidFrag, discardDepthFrag, primFrag, stageInVert, stageInFrag, meshFrag, tessFrag, dualFrag, mrt8Frag | raster_*, discard_depth_export, points_lines_strips, vertex_descriptor_instancing, mesh_shader, tessellation_quad, mrt8_formats, dual_source_blend, programmable_sample_positions |
+| `compute2.map` | makeIndirect, mathOracle, halfOracle, int32Oracle, int64Oracle, dispatchShape, bigGrid, makeDispatchArgs, indirectTarget, hazardWrite, hazardRead, texBufferWrite, packedReads (both ABIs), incr | the oracles of each |
+| `scene.map` | sceneFragment and its vertex shader fullscreen | the scene against a driver reference (PSNR) |
+| `n8.map` | all of the above plus the seven of `all.map` | the whole suite |
+
+dualFrag: air2nvvm wrote both dual-source outputs to render target 0; `[[color(0), index(1)]]` now goes to render
+target 1 as in the driver's NVuc, which ours now equals instruction for instruction and section for section.
+mrt8Frag: ours also writes w of render target 6, which the driver's leaves out (it knows the attachment format;
+the hardware drops components a format does not have, and Metal's function returns all four).
+
+Left with the driver, and why: primVert (its vertex-output map differs from the driver's), geometry/geometryFrag (two float3 varyings: the SPIR-V has no names to place them), everything in the bindless set 2
+(textures, argument buffers), visible function tables.
+
+sceneFragment on the CPU: 1989 instructions against the driver's 2578, no jump table (the driver's has 9 BRX), no
+local memory (the driver's has 16 bytes, 4 LDL and 4 STL), 37 registers allocated against 40 (highest R34 against
+R37), 86 FFMA, 659 FMUL and 275 FADD against 289, 464 and 106 (`-fno-fast-math` AIR keeps multiply and add apart
+unless the source asks for fma; the SPIR-V lets the driver contract them), 181 MUFU against 184. Fewer registers
+can mean more warps per SM, but only the GPU run says what the frame time does.
+
+Window n8, in this order (every run keeps the WindowServer/NVRM guard of `metaltest-run.sh`):
+
+    # 1. the suite: capture (with the lowering dump) and three substituted runs
+    NVG_AIR2NVVM_LOWERDUMP=1 AIR2NVVM_VARIANTS="capture vf compute2 n8" s145/air2nvvm-run.sh n8 900 --tests-only
+    # 2. the scene with the driver's shaders: the image reference and the performance baseline
+    AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n8s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
+    # 3. the scene with sceneFragment and fullscreen from air2nvvm, compared with run 2
+    AIR2NVVM_VARIANTS=scene s145/air2nvvm-run.sh n8s 900 --scene-only --frames 600 --snapshot-frames 0,240,599 \
+        --reference s145/runs/n8s-capture/report.json
+    # 4. the ICD's capabilities for group E (read-only: no device, no submission)
+    bash native/inproc/build_icd_caps.sh && build/icd_caps build/libnvg_vulkan.dylib > s145/runs/n8-icd-caps.json
+
+`NVG_AIR2NVVM_LOWERDUMP=1` adds, per compile, `N-*.lower.txt` (what GLVLowerToNVVMIR was given: the 0x88 bytes it
+reads, the descriptor-layout entries) and `N-*.lower.glvc` (the GLVC right after Lower). Comparing `.lower.glvc`
+with `.icd.glvc` tells whether Lower or the ICD afterwards writes the resolved record words: on the CPU, Lower reads
+nothing of the layout entries but one flag byte (+0x81), and its GLVC has none of them.
 
 ### Payload round 5 (after n6: SASS checked with nvdisasm)
 
