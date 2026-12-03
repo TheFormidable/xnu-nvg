@@ -186,7 +186,7 @@ static int legacy_local(void *p,uintptr_t c,struct nvg_linux_alloc_mem *a){
 }
 static unsigned worker_dma_binds,worker_dma_unbinds;
 static int worker_bind(void *p,uintptr_t c,struct nvg_dma_map *a){
-    (void)p;assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->length==131072&&((a->flags==24&&!a->flags2)||(a->flags==0x118&&a->flags2==2)||(a->flags==0x130&&!a->flags2)));
+    (void)p;assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->length==131072&&((a->flags==24&&!a->flags2)||(a->flags==0x118&&a->flags2==2)||((a->flags==0x130||a->flags==0x30)&&!a->flags2)));
     worker_dma_binds++;a->dma_offset=0x8000000;a->status=0;return 0;
 }
 static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
@@ -209,7 +209,8 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     if(a->data.alloc.flags==0x400d&&a->data.alloc.range_end==UINT64_MAX){
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&!a->data.alloc.range_begin);
         assert((a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==8&&a->data.alloc.size==(a->data.alloc.memory==1?131072:262144))||
-               (a->data.alloc.attr==0x22800000u&&a->data.alloc.attr2==4&&a->data.alloc.size==8448));
+               (a->data.alloc.attr==0x22800000u&&a->data.alloc.attr2==4&&a->data.alloc.size==8448)||
+               (a->data.alloc.attr==0xa2800000u&&a->data.alloc.attr2==8&&a->data.alloc.size==16384));
         if(a->data.alloc.size==8448)a->data.alloc.size=12288;
         a->status=0;return 0;
     }
@@ -670,6 +671,7 @@ int main(void){
             worker_dma_binds=worker_dma_unbinds=0;
             struct nvg_dma_map dm={.root=a.object,.device=dc.object,.dma=0x9ac0,.memory=1,.length=131072,.flags=0x38};
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&dm)==-1&&*e==95&&!worker_dma_binds);
+            dm.flags=0x30;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&dm)==-1&&*e==95&&!worker_dma_binds);
             dm.flags=0x130;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&dm)==-1&&*e==95&&!worker_dma_binds);
             dm.flags=24;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&dm)&&!dm.status&&dm.dma_offset==0x8000000&&worker_dma_binds==1);
             struct nvg_rm_free pinned={.root=a.object,.parent=dc.object,.object=1};
@@ -681,11 +683,11 @@ int main(void){
                 struct nvg_rm_free pf={.root=a.object,.parent=dc.object,.object=1+k},vf2={.root=a.object,.parent=dc.object,.object=0x9ac0+k};
                 assert(!nvg_guest_root_free(c,&vf2)&&!vf2.status);assert(!nvg_guest_root_free(c,&pf)&&!pf.status);
             }
-            for(unsigned k=0;k<2;k++){
+            for(unsigned k=0;k<3;k++){
                 struct nvg_heap32 hp={.root=a.object,.parent=dc.object,.function=2};
                 hp.data.alloc.owner=0x474c0000u;hp.data.alloc.memory=1;hp.data.alloc.flags=0x400d;
-                hp.data.alloc.attr=k?0x22800000u:0xa2000000u;hp.data.alloc.attr2=k?4:8;
-                hp.data.alloc.size=k?8448:131072;hp.data.alloc.range_end=UINT64_MAX;
+                hp.data.alloc.attr=k==2?0xa2800000u:k?0x22800000u:0xa2000000u;hp.data.alloc.attr2=k==1?4:8;
+                hp.data.alloc.size=k==2?16384:k?8448:131072;hp.data.alloc.range_end=UINT64_MAX;
                 struct nvg_heap32 bad=hp;bad.data.alloc.range_end=UINT64_MAX-1;
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&bad)==-1);
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hp)&&!hp.status);
@@ -757,7 +759,7 @@ int main(void){
             enc_caps.count=7;assert(nvg_guest_gpu_info(c,&vq)==-1&&*e==95);
             puts("RM_WORKER_VIDEO_WATCHDOG_FIXTURE PASS: native decoder and encoder caps, bounded nested copy, watchdog pair");
             puts("RM_WORKER_PERF_BOOST_FIXTURE PASS: two seconds, owned subdevice, indefinite and foreign refusal");
-            puts("RM_WORKER_ICD_HEAP_FIXTURE PASS: exact 128KiB/8448-byte profiles, full range sentinel and free");
+            puts("RM_WORKER_ICD_HEAP_FIXTURE PASS: exact 128KiB/8448-byte/16KiB profiles, full range sentinel and free");
             struct nvg_tsg_params tp={.vaspace=vc.object,.engine=1};
             struct nvg_rm_alloc64 ta={.root=a.object,.parent=dc.object,.object=0xcef80000,.cls=NVG_RM_TSG,.params=(uintptr_t)&tp};
             tp.vaspace=0x89ab;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)==-1&&*e==95&&!tsg_allocs);
@@ -1162,14 +1164,17 @@ int main(void){
             ring_va.data.alloc.attr2=9;ring_va.data.alloc.size=131072;
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_HEAP32,&ring_va)&&!ring_va.status);
             struct nvg_dma_map ring_dma={.root=oroot.object,.device=oda.object,.dma=ring_va.data.alloc.memory,.memory=1,.length=131072,.flags=24};
-            ring_dma.flags=0x38;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_MAP,&ring_dma)==-1&&*e==95);
+            ring_dma.flags=0x230;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_MAP,&ring_dma)==-1&&*e==95);
             ring_dma.flags=0x118;ring_dma.flags2=3;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_MAP,&ring_dma)==-1&&*e==95);
             ring_dma.flags2=2;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_MAP,&ring_dma)&&!ring_dma.status);
             struct nvg_dma_unmap ring_rebind={.root=oroot.object,.device=oda.object,.dma=ring_dma.dma,.memory=ring_dma.memory,.dma_offset=ring_dma.dma_offset};
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_UNMAP,&ring_rebind)&&!ring_rebind.status);
             ring_dma.dma_offset=0;ring_dma.flags=0x130;ring_dma.flags2=0;
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_MAP,&ring_dma)&&!ring_dma.status&&ring_dma.dma_offset==0x8000000);
-            puts("RM_WORKER_ICD_KERNEL_DMA_FIXTURE PASS: native kernel-map bit, owned CPU map and explicit 4KiB page policy");
+            assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_UNMAP,&ring_rebind)&&!ring_rebind.status);
+            ring_dma.dma_offset=0;ring_dma.flags=0x30;
+            assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_MAP,&ring_dma)&&!ring_dma.status&&ring_dma.dma_offset==0x8000000);
+            puts("RM_WORKER_ICD_KERNEL_DMA_FIXTURE PASS: native kernel-map bit, owned CPU map and default/explicit 4KiB page policy");
             struct nvg_tsg_params group_p={.vaspace=channel_va.object,.engine=1};
             struct nvg_rm_alloc64 group_a={.root=oroot.object,.parent=oda.object,.object=0xfade1100,.cls=NVG_RM_TSG,.params=(uintptr_t)&group_p};
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&group_a)&&!group_a.status);
