@@ -65,8 +65,8 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     if(a->cls==NVG_RM_CTXSHARE){
         const struct nvg_ctxshare_params *p=(const void*)(uintptr_t)a->params;
         assert(a->root==0x1234&&a->parent==0xbee03000u&&!a->object&&a->size==sizeof(*p));
-        assert(p->vaspace==0x89ab&&p->flags<=1&&!p->subctx&&!p->reserved);
-        a->object=p->flags?0xbee03002u:0xbee03001u;a->status=0;return 0;
+        assert(p->vaspace==0x89ab&&(p->flags<=1?!p->subctx:(p->flags==2&&p->subctx==1))&&!p->reserved);
+        a->object=p->flags==2?0xbee03002u:0xbee03001u;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_TSG){
         const struct nvg_tsg_params *t=(const void*)(uintptr_t)a->params;
@@ -1435,11 +1435,15 @@ int main(void){
             struct nvg_rm_alloc64 context_a={.root=oroot.object,.parent=group_a.object,.object=0xfade1101,.cls=NVG_RM_CTXSHARE,.params=(uintptr_t)&context_p};
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&context_a)&&!context_a.status);
             {
-                /* A second (async) subcontext in the same TSG; SPECIFIED is refused. */
-                struct nvg_ctxshare_params c2p={.vaspace=channel_va.object,.flags=2};
+                /* A second subcontext in the same TSG, as the ICD asks for it:
+                 * SPECIFIED id 1. Ids past 63, ids without SPECIFIED and unknown
+                 * flags are refused. */
+                struct nvg_ctxshare_params c2p={.vaspace=channel_va.object,.flags=2,.subctx=64};
                 struct nvg_rm_alloc64 c2={.root=oroot.object,.parent=group_a.object,.object=0xfade1111,.cls=NVG_RM_CTXSHARE,.params=(uintptr_t)&c2p};
                 assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&c2)==-1&&*e==95);
-                c2p.flags=1;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&c2)&&!c2.status);
+                c2p.flags=1;c2p.subctx=1;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&c2)==-1&&*e==95);
+                c2p.flags=3;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&c2)==-1&&*e==95);
+                c2p.flags=2;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&c2)&&!c2.status);
                 c2.object=context_a.object;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&c2)==-1&&*e==22);
                 struct nvg_rm_free c2f={.root=oroot.object,.parent=group_a.object,.object=0xfade1111};
                 assert(!nvg_guest_root_free(oc,&c2f)&&!c2f.status);

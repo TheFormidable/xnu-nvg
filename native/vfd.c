@@ -2631,8 +2631,9 @@ static int alloc_discovery_ctx(struct object *o,struct nvg_rm_alloc *arg){
     if(arg->size!=sizeof(struct nvg_ctxshare_params))return 95;
     struct nvg_ctxshare_params p={0};
     int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
-    /* flags: SUBCONTEXT_SYNC (0) or ASYNC (1); RM picks the subcontext id. */
-    if(p.vaspace!=r->va_guest||p.flags>1||p.subctx||p.reserved){
+    /* flags: SUBCONTEXT_SYNC (0) or ASYNC (1) with an RM-picked id, or
+     * SPECIFIED (2) with an id below 64 that RM validates against the TSG. */
+    if(p.vaspace!=r->va_guest||p.flags>2||(p.flags<2&&p.subctx)||p.subctx>=64||p.reserved){
         fprintf(stderr,"NVG_CTXSHARE_REFUSED vaspace=0x%x flags=0x%x subctx=%u reserved=0x%x\n",p.vaspace,p.flags,p.subctx,p.reserved);return 95;
     }
     p.vaspace=r->va_native;
