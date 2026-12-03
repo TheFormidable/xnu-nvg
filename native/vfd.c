@@ -254,6 +254,7 @@ static int fb_index_allowed(uint32_t index){
         default:return 0;
     }
 }
+static struct discovery_root *find_discovery_root(struct object *o,uint32_t handle);
 static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
     union {struct nvg_arch_info arch;struct nvg_gpu_name name;struct nvg_fb_info fb;struct nvg_engine_list engines;struct nvg_class_list classes;} local;
     memset(&local,0,sizeof(local));
@@ -272,11 +273,24 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
+        /* Stage 97: the worker uses guest handles, the standalone probe
+         * uses native handles. Share only the reviewed read-only schemas. */
+        int worker=root_discovery!=NULL;
+        struct discovery_root *r=worker?find_discovery_root(o,arg->client):NULL;
+        nvg_gpu_info_fn query=worker?root_discovery:gpu_info;
+        int device_query=arg->cmd==NVG_CLASS_LIST;
+        uint32_t client=worker?(r?r->handle:0):o->root;
+        uint32_t native=worker?(r?(device_query?r->device_native:r->subdevice_native):0):
+            (device_query?o->device_obj:o->subdevice_obj);
+        uint32_t guest=worker?(r?(device_query?r->device_guest:r->subdevice_guest):0):native;
         if(o->device)rc=25;
-        else if(!gpu_info)rc=95;
+        else if(!query)rc=95;
         else if(o->root_uncertain)rc=16;
-        else if((arg->cmd==NVG_ENGINE_LIST||arg->cmd==NVG_CLASS_LIST)&&!dma_map)rc=95;
-        else if(!o->root||!o->subdevice_obj||arg->client!=o->root||arg->object!=(arg->cmd==NVG_CLASS_LIST?o->device_obj:o->subdevice_obj))rc=22;
+        else if(!worker&&(arg->cmd==NVG_ENGINE_LIST||arg->cmd==NVG_CLASS_LIST)&&!dma_map)rc=95;
+        else if(worker&&(!register_query||!r||!r->attached||!r->numa_known||!o->card_known||
+                         !r->device_native||!r->subdevice_native))rc=22;
+        else if(!worker&&!o->subdevice_obj)rc=22;
+        else if(!client||!native||!guest||arg->client!=client||arg->object!=guest)rc=22;
         else{
             rc=0;
             const void *input=(const void*)(uintptr_t)arg->params;
@@ -299,12 +313,12 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                 }
             }
             if(!rc){
-                uint32_t object=arg->cmd==NVG_CLASS_LIST?o->device_obj:o->subdevice_obj;
-                struct nvg_rm_control q={.client=o->root,.object=object,.cmd=arg->cmd,
+                uint32_t object=native;
+                struct nvg_rm_control q={.client=client,.object=object,.cmd=arg->cmd,
                     .params=(uintptr_t)&local,.size=(uint32_t)size,.status=UINT32_MAX};
                 uint64_t pointer=q.params;
-                rc=gpu_info(context,o->cookie,&q);
-                if(!rc&&(q.client!=o->root||q.object!=object||q.cmd!=arg->cmd||
+                rc=query(context,o->cookie,&q);
+                if(!rc&&(q.client!=client||q.object!=object||q.cmd!=arg->cmd||
                          q.flags||q.params!=pointer||q.size!=size||q.status==UINT32_MAX))rc=5;
                 if(!rc&&!q.status){
                     if(arg->cmd==NVG_GPU_NAME&&
@@ -320,7 +334,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                                 if(!local.engines.ids[j]||local.engines.ids[j]>=NVG_ENGINE_MAX){rc=5;break;}
                                 if(local.engines.ids[j]==NVG_ENGINE_GRAPHICS)found=1;
                             }
-                            if(!rc)o->graphics_known=found;
+                            if(!rc&&!worker)o->graphics_known=found;
                             memset(local.engines.ids+local.engines.count,0,(NVG_ENGINE_MAX-local.engines.count)*sizeof(uint32_t));
                         }
                     }else if(arg->cmd==NVG_CLASS_LIST){
@@ -337,7 +351,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                                 if(local.classes.ids[j]==NVG_RM_3D)engine_mask|=4u;
                                 if(local.classes.ids[j]==NVG_RM_COMPUTE)engine_mask|=8u;
                             }
-                            o->tsg_known=tsg;o->ctx_known=ctx;o->channel_known=channel;o->usermode_known=usermode;o->engine_known=engine_mask;
+                            if(!worker){o->tsg_known=tsg;o->ctx_known=ctx;o->channel_known=channel;o->usermode_known=usermode;o->engine_known=engine_mask;}
                             memset(local.classes.ids+local.classes.count,0,(NVG_CLASS_MAX-local.classes.count)*sizeof(uint32_t));
                         }
                     }else if(arg->cmd==NVG_FB_INFO_V2){
@@ -346,7 +360,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                         memset(local.fb.entries+count,0,(NVG_FB_MAX-count)*sizeof(local.fb.entries[0]));
                     }
                 }
-                if(rc||q.status){
+                if(!worker&&(rc||q.status)){
                     if(arg->cmd==NVG_ENGINE_LIST)o->graphics_known=0;
                     if(arg->cmd==NVG_CLASS_LIST){o->tsg_known=o->ctx_known=o->channel_known=o->usermode_known=0;o->engine_known=0;}
                 }

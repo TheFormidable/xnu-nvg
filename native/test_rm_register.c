@@ -12,7 +12,7 @@ static int caps(void *p,uintptr_t c,uint64_t *o){(void)p;assert(c==17);*o=7;retu
 static void cl(void *p,uintptr_t c){(void)p;order[closes++]=c;}
 static int idx(void *p,uintptr_t c,uint32_t *o){(void)p;*o=(uint32_t)c+100;return 0;}
 static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);calls++;return mode?5:0;}
-static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed;
+static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries;
 static int32_t numa_node=-1;
 static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
     (void)p;assert(c==17);out->valid=1;out->pci.vendor_id=0x10de;
@@ -50,7 +50,34 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     freed++;a->status=0;return 0;
 }
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
-    (void)p;assert(c==17&&q->client==0x1234&&q->object==q->client);
+    (void)p;assert(c==17&&q->client==0x1234);
+    if(q->cmd==NVG_ARCH_INFO){
+        assert(q->object==0x789a&&q->size==16);
+        struct nvg_arch_info *x=(void*)(uintptr_t)q->params;
+        assert(!x->architecture&&!x->implementation&&!x->revision);
+        x->architecture=0x190;x->implementation=7;queries++;q->status=0;return 0;
+    }
+    if(q->cmd==NVG_GPU_NAME){
+        assert(q->object==0x789a&&q->size==sizeof(struct nvg_gpu_name));
+        struct nvg_gpu_name *x=(void*)(uintptr_t)q->params;
+        assert(!x->flags);memcpy(x->name,"fixture GPU",12);queries++;q->status=0;return 0;
+    }
+    if(q->cmd==NVG_FB_INFO_V2){
+        assert(q->object==0x789a&&q->size==sizeof(struct nvg_fb_info));
+        struct nvg_fb_info *x=(void*)(uintptr_t)q->params;
+        assert(x->count==1&&x->entries[0].index==5);queries++;q->status=0;return 0;
+    }
+    if(q->cmd==NVG_ENGINE_LIST){
+        assert(q->object==0x789a&&q->size==sizeof(struct nvg_engine_list));
+        struct nvg_engine_list *x=(void*)(uintptr_t)q->params;
+        x->count=1;x->ids[0]=NVG_ENGINE_GRAPHICS;queries++;q->status=0;return 0;
+    }
+    if(q->cmd==NVG_CLASS_LIST){
+        assert(q->object==0x6789&&q->size==sizeof(struct nvg_class_list));
+        struct nvg_class_list *x=(void*)(uintptr_t)q->params;
+        x->count=1;x->ids[0]=NVG_RM_SUBDEVICE;queries++;q->status=0;return 0;
+    }
+    assert(q->object==q->client);
     if(q->cmd==NVG_GPU_PROBED_IDS){
         struct nvg_gpu_probed_ids *a=(void*)(uintptr_t)q->params;
         assert(q->size==sizeof(*a));
@@ -98,7 +125,7 @@ int main(void){
     }
     puts("RM_REGISTER_FIXTURE PASS: typed fd translation, duplicate refusal, retained control, alias cleanup and ambiguous error lifetime");
     for(mode=0;mode<2;mode++){
-        calls=closes=roots=freed=devices=devices_freed=subs=subs_freed=vas=vas_freed=0;
+        calls=closes=roots=freed=devices=devices_freed=subs=subs_freed=vas=vas_freed=queries=0;
         assert(!nvg_vfd_init_roots(&ops,NULL,NULL,card,dev,idx,reg,alloc,release));
         assert(!nvg_vfd_enable_root_discovery(discovery));
         int c=nvg_guest_open("/dev/nvidiactl",2,0),d=nvg_guest_open("/dev/nvidia0",2,0);
@@ -173,6 +200,31 @@ int main(void){
             assert(!nvg_guest_root_alloc(c,&sc)&&!sc.status);
 #endif
             assert(subs==1);
+            struct nvg_arch_info arch={0};
+            struct nvg_rm_control cq={.client=a.object,.object=sc.object,.cmd=NVG_ARCH_INFO,
+                .params=(uintptr_t)&arch,.size=sizeof(arch)};
+            cq.object=0x789a;
+            assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22&&!queries);
+            cq.object=sc.object;cq.size=15;
+            assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95&&!queries);
+            cq.size=sizeof(arch);
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&arch.architecture==0x190&&queries==1);
+            struct nvg_gpu_name nm={0};
+            cq.cmd=NVG_GPU_NAME;cq.params=(uintptr_t)&nm;cq.size=sizeof(nm);
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&!strcmp(nm.name,"fixture GPU"));
+            struct nvg_fb_info fb={.count=1};fb.entries[0].index=0xffffffffu;
+            cq.cmd=NVG_FB_INFO_V2;cq.params=(uintptr_t)&fb;cq.size=sizeof(fb);
+            assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95&&queries==2);
+            fb.entries[0].index=5;
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&queries==3);
+            struct nvg_engine_list el={0};
+            cq.cmd=NVG_ENGINE_LIST;cq.params=(uintptr_t)&el;cq.size=sizeof(el);
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&el.count==1);
+            struct nvg_class_list classes={0};
+            cq.cmd=NVG_CLASS_LIST;cq.params=(uintptr_t)&classes;cq.size=sizeof(classes);
+            assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22&&queries==4);
+            cq.object=dc.object;
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&classes.count==1&&queries==5);
             struct nvg_va_params vp={.flags=NVG_VA_RETRY_SYS,.base=NVG_VA_BASE};
             struct nvg_rm_alloc vc={.root=a.object,.parent=dc.object,.object=0xfade0003,
                 .cls=NVG_RM_VASPACE,.params=(uintptr_t)&vp,.size=sizeof(vp)};
@@ -226,5 +278,6 @@ int main(void){
     puts("RM_WORKER_DEVICE_FIXTURE PASS: exact flag4, real handle mapping, duplicate and foreign free refusal");
     puts("RM_WORKER_SUBDEVICE_FIXTURE PASS: verified instance, native parent mapping, duplicate and parent lifetime checks");
     puts("RM_WORKER_VASPACE_FIXTURE PASS: explicit and RM-default base, real parent mapping, output range, unknown base and duplicate refusal");
+    puts("RM_WORKER_QUERY_FIXTURE PASS: five read-only schemas, real handle translation, wrong handle and size refusal");
     puts("RM_NUMA_NAMESPACE_FIXTURE PASS: registered device, verified no-node, invalid capacity, detached/ambiguous refusal, zero memory and canaries");
 }

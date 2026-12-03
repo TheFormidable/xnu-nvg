@@ -228,6 +228,11 @@ static int control_result(int fd,struct nvg_rm_control *arg){
     if(!rc&&arg&&nvg_io_take()){
         int saved=errno;
         fprintf(stderr,"NVG_CONTROL_RESULT cmd=0x%x status=0x%x\n",arg->cmd,arg->status);
+        if(!arg->status&&arg->cmd==NVG_ARCH_INFO&&arg->size==sizeof(struct nvg_arch_info)&&arg->params){
+            struct nvg_arch_info a;memcpy(&a,(const void*)(uintptr_t)arg->params,sizeof(a));
+            fprintf(stderr,"NVG_ARCH_INFO_RESULT architecture=0x%x implementation=0x%x revision=0x%x subrevision=0x%x source=native_rm\n",
+                a.architecture,a.implementation,a.revision,(unsigned)a.subrevision);
+        }
         if(!arg->status&&arg->cmd==NVG_GPU_ID_INFO_LEGACY&&arg->size==40&&arg->params){
             struct nvg_gpu_info_legacy info;memcpy(&info,(const void*)(uintptr_t)arg->params,sizeof(info));
             fprintf(stderr,"NVG_GPU_LEGACY_ID gpu=0x%x device=%u subdevice=%u flags=0x%x numa=%d name_present=%d\n",
