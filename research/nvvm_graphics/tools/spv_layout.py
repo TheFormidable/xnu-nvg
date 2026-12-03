@@ -147,6 +147,14 @@ def air_varyings(ll_text, entry, model):
     return out
 
 
+# Functions whose varyings of one type are placed by declaration order (the k-th AIR varying of a type at the k-th
+# SPIR-V location of that type), each checked against the driver's own SASS of the MetalTest SPIR-V (n7g capture):
+#   geometry: AST.96 a[0x80] stores the normalize() result (n), AST.96 a[0x90] the Obj.tint loaded at +0x10;
+#   geometryFrag: a[0x80..0x88] is the vector it normalizes (n), a[0x90..0x98] the factor (tint).
+# The SPIR-V has no names for them, so for any other function an ambiguous type stays unresolved.
+ORDER_CONFIRMED = {'geometry', 'geometryFrag'}
+
+
 def link_flags(spv_path, ll_text, entry, model):
     """air2nvvm --link for a vertex/fragment shader: each AIR varying gets the SPIR-V location of the one varying
     of the same type. (None, reason) when the SPIR-V cannot tell (two varyings of one type: the translator's names
@@ -161,6 +169,10 @@ def link_flags(spv_path, ll_text, entry, model):
     pairs = []
     for key, ty in av:
         locs = [n for n, t in sv if t == ty]
+        if len(locs) != 1 and entry in ORDER_CONFIRMED:
+            # declaration order among the varyings of this type, ascending location (see ORDER_CONFIRMED)
+            same = [k for k, t in av if t == ty]
+            locs = [sorted(locs)[same.index(key)]]
         if len(locs) != 1:
             return None, f'{len(locs)} SPIR-V varyings of type {ty}: the location of {key} is not determinable'
         pairs.append(f'{key}={locs[0]}')

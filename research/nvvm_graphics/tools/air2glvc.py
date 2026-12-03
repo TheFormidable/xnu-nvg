@@ -66,6 +66,8 @@ def pack(bc, refl, templates, opt=None):
         y = set_field(y, 'usesNumWorkgroups', 'true' if u['num_groups'] else 'false')
     y = set_field(y, 'usesSubgroupInsts', 'true' if u['subgroup'] else 'false')
     y = set_field(y, 'usesFragmentDiscard', 'true' if u['discard'] else 'false')
+    if refl['stage'] == 'vertex':  # the driver sets it exactly when the SPIR-V reads InstanceIndex (n7g: geometry)
+        y = set_field(y, 'usesInstanceIndex', 'true' if u.get('instance') else 'false')
     if opt:
         y = set_field(y, 'glvOptLevel', 'NVVM_OPT_LEVEL_' + opt)
     r = records(refl)
