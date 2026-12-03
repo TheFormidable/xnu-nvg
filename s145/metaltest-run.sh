@@ -22,20 +22,42 @@ mkdir -p "$B/MacOS" "$D/tmp" || exit 2
 cp "$P" "$B/MacOS/NVMTLDriver"
 ln -s "$INST/Contents/Info.plist" "$B/Info.plist"; ln -s "$INST/Contents/Resources" "$B/Resources"
 for f in "$INST"/Contents/MacOS/*; do n=$(basename "$f"); [ "$n" = NVMTLDriver ] || ln -s "$f" "$B/MacOS/$n"; done
-counters() { for n in debug.nvrm_xid_count debug.nvrm_chan_recovered debug.nvrm_chan_gave_up debug.nvrm_chan_dropped; do printf '%s=%s ' "${n#debug.}" "$(sysctl -n $n)"; done; }
+# Fault counters: any rise fails the run. Every name is read; one the kext does not publish reads "absent".
+FAULTS="nvrm_xid_count nvrm_chan_recovered nvrm_chan_gave_up nvrm_chan_dropped nvrm_bugchecks nvrm_rm_asserts
+ nvrm_rc_refused nvrm_rc_wait_timeouts nvrm_nano_leaked nvrm_nano_bad_handle nvrm_dma_fail nvrm_dma_leaked nvrm_kmap_nomem
+ nvrm_bh_stuck nvrm_wq_abandoned nvrm_wq_enq_fail nvrm_evt_post_drain_stuck nvrm_isr_skipped nvrm_fence_wait_dead
+ nvrm_fence_wait_timeout nvrm_fence_wait_aborted nvrm_fence_expired_gpu nvrm_fence_end_chan_err nvrm_fence_map_fail
+ nvaccel_surface_fence_dead nvaccel_surface_fence_timeouts nvaccel_surface_fence_errors nvaccel_iop_fail
+ nvaccel_vm_refused nvrmfb_flip_latch_timeouts"
+# Resource gauges: recorded before and after, never a verdict by themselves
+GAUGES="nvrm_kmap_live nvrm_dma_live_bytes nvrmfb_vram_mapped_bytes nvrm_fence_live nvaccel_res_new nvaccel_res_free"
+counters() { for n in $FAULTS; do printf '%s=%s ' "$n" "$(sysctl -n debug.$n 2>/dev/null || echo absent)"; done; }
+gauges() { for n in $GAUGES; do printf '%s=%s ' "$n" "$(sysctl -n debug.$n 2>/dev/null || echo absent)"; done; }
+vmfree() { vm_stat | awk '/page size of/ {ps=$8} /Pages free/ {gsub("\\.","",$3); print $3*ps}'; }
 ws() { pid=$(pgrep -x WindowServer | head -1); echo "$pid $(ps -o lstart= -p "$pid" 2>/dev/null)"; }
-w0=$(ws); c0=$(counters)
+w0=$(ws); c0=$(counters); g0=$(gauges); m0=$(vmfree)
 { echo "plugin $(shasum -a256 "$P" | cut -c1-64) $P"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64) $ICD"; echo "inst $INST"
-  echo "metaltest $(shasum -a256 "$MT/MetalTest" | cut -c1-64)"; echo "args $*"; echo "windowserver before: $w0"; echo "counters before: $c0"; } > "$D/env.txt"
+  echo "metaltest $(shasum -a256 "$MT/MetalTest" | cut -c1-64)"; echo "args $*"; echo "windowserver before: $w0"; echo "counters before: $c0"; echo "gauges before: $g0"; echo "host free bytes before: $m0"; } > "$D/env.txt"
 cd "$D" || exit 2
 TMPDIR="$D/tmp" NVMTL_AIRCACHE="$D/aircache" NVG_INPROC_QUIET=${NVG_INPROC_QUIET:-} \
   "$X/s145/run_to.sh" "$S" "$MT/MetalTest" --libs "$MT" --output "$D/report.json" --nvmtl-plugin "$B/MacOS/NVMTLDriver" \
   --require-nvidia-proprietary --icd "$ICD" "$@" > "$D/run.log" 2>&1
 rc=$?
-w1=$(ws); c1=$(counters)
-{ echo "rc $rc"; echo "windowserver after: $w1"; echo "counters after: $c1"; } >> "$D/env.txt"
+w1=$(ws); c1=$(counters); g1=$(gauges); m1=$(vmfree)
+faults=$(ls "$D"/tmp/nvmtl-fault-*.txt 2>/dev/null)
+{ echo "rc $rc"; echo "windowserver after: $w1"; echo "counters after: $c1"; echo "gauges after: $g1"; echo "host free bytes after: $m1"
+  [ -n "$faults" ] && echo "nvmtl faults: $faults"; } >> "$D/env.txt"
 echo "rc=$rc"; echo "WindowServer before: $w0"; echo "WindowServer after:  $w1"; echo "counters before: $c0"; echo "counters after:  $c1"
-[ "$w0" = "$w1" ] || echo "WINDOWSERVER CHANGED"
-[ "$c0" = "$c1" ] || echo "COUNTER ROSE"
+echo "gauges before: $g0"; echo "gauges after:  $g1"
+guard=0
+[ "$w0" = "$w1" ] || { echo "GUARD FAIL: WINDOWSERVER CHANGED"; guard=1; }
+for n in $FAULTS; do
+  a=$(echo "$c0" | tr ' ' '\n' | sed -n "s/^$n=//p"); b=$(echo "$c1" | tr ' ' '\n' | sed -n "s/^$n=//p")
+  [ "$a" = "$b" ] || { echo "GUARD FAIL: $n rose $a -> $b"; guard=1; }
+done
+[ -n "$faults" ] && { echo "GUARD FAIL: plugin fault report(s): $faults"; guard=1; }
 tail -n 3 "$D/run.log"
+# exit 10 = the run disturbed the machine (WindowServer, an NVRM fault counter or a plugin fault report), whatever
+# MetalTest returned; otherwise MetalTest's own code (0 pass, 1 fail, 4 unverified provenance)
+[ $guard = 1 ] && { echo "guard 10" >> "$D/env.txt"; exit 10; }
 exit $rc
