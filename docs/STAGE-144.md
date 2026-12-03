@@ -1,0 +1,94 @@
+# Stage 144: first offscreen rendering and VkDevice lifecycle gate
+
+Physical results on the RTX 5050 (10de:2d83, RM 620.70.06), proprietary
+NVIDIA Vulkan ICD running in the strict five-module disposable worker.
+
+## Commands
+
+```sh
+bash run_abi_gate.sh
+python3 elf_first_exec.py --mode egl-instance --with-spirv --device-probe --fill-probe \
+  --full-closure --rm-query --rm-roots --graphics-probe --render-dir render-out \
+  --cycles 100 --output stage144-cycles100.json
+```
+
+`--graphics-probe` and `--cycles N` run only after the Stage 142 fill probe
+passes in the same worker (Stage 142 stays the functional reference).
+
+## Offscreen triangle (Vulkan 1.0 render pass path)
+
+1. `VkImage` 256x256 `R8G8B8A8_UNORM`, optimal tiling, device-local memory.
+2. Vertex and fragment shaders as SPIR-V 1.0 from `spirv_asm.py` (a small,
+   deterministic assembler with structural validation; the Mac has no
+   glslang). The NVIDIA ICD compiles them (`libnvidia-glvkspirv` +
+   `libnvidia-gpucomp`); NAK is not involved.
+3. `vkCreateGraphicsPipelines` through NVIDIA: 10-18 ms per pipeline.
+4. `vkCmdDraw(3)` inside a render pass (clear, store, final layout
+   TRANSFER_SRC), `vkCmdCopyImageToBuffer` into host-coherent memory that was
+   pre-filled with a 0x5a sentinel, then a transfer-to-host barrier.
+5. Every pixel farther than 1.5 px from an edge is checked against a CPU
+   oracle: 17,672 interior + 45,836 exterior pixels, 0 mismatches, 0
+   sentinel pixels left, for both a solid and a per-vertex interpolated
+   triangle. PNGs are written to `--render-dir`.
+
+Evidence that the GPU produced the image: the first attempt, while the
+device-local image mapping was still refused locally, ended in
+`VK_ERROR_DEVICE_LOST` on the fence (a GPU fault on unmapped memory, the
+desktop was unaffected) and the worker exited without freeing anything.
+
+## New exact RM profiles (native/vfd.c)
+
+Device-local `VkDeviceMemory` and optimal-tiling images required, decoded
+against `nvos.h` 620.70.06:
+
+- NVOS32 physical: flags `0xc10d` (provided name, map not required,
+  forced 64 KiB alignment), attr `0x1000000`/`0x1002000`
+  (PAGE_SIZE_BIG, VIDMEM, COMPR NONE/ANY), attr2 4 (GPU cacheable).
+- NVOS32 virtual: the existing `0xa0100`/`0x11000000` family with attr2 6
+  (PREFER_ZBC) at 64 KiB alignment.
+- NVOS32 sparse VA reservation typed `NVOS32_TYPE_TEXTURE` with attr
+  `0x1022004` (DEPTH_32, COMPR_ANY, BLOCK_LINEAR, BIG). The NVOS32 type is
+  now passed to RM instead of being dropped.
+- NVOS46 `ENABLE_FORCE_COMPRESSED_MAP` (bit 30), accepted only together with
+  `PAGE_KIND_VIRTUAL` as the header documents, for ordinary and sparse maps.
+
+Everything else (ownership, ranges, sizes, sparse overlap, rollback) is
+unchanged. Refused DMA profiles now log `NVG_WORKER_DMA_PROFILE_REFUSED`.
+
+## 100-cycle lifecycle gate
+
+Each cycle: `vkCreateDevice`, three buffers (host, device-local, host),
+host->VRAM copy, GPU fill of the last quarter in VRAM, VRAM->host copy,
+full byte verification, `vkDeviceWaitIdle`, reverse-order destruction,
+`vkDestroyDevice`. Sizes rotate 4 KiB, 64 KiB, 1 MiB, 8 MiB.
+
+- 100/100 verified (227 MiB moved), 19.9 s in one worker.
+- `nvg_vfd_census` (new, read-only) counts every tracked RM object after
+  each cycle: identical to the pre-cycle baseline in all 100 cycles (no
+  growth of roots, heaps, channels, events, sparse binds, notifiers...).
+- RM descriptors: 4676 opened / 4676 closed, terminal cleanup rc 0.
+- Mach thread count stable (2).
+- Median submit+fence: 0.09 ms (4 KiB), 0.11 ms (64 KiB), 0.46 ms (1 MiB),
+  2.7 ms (8 MiB, about 3 GB/s each way including the fill).
+
+### Residual guest heap growth (open)
+
+The new guest allocation accounting (`nvg_guest_heap_stats`, optional
+call-site table `nvg_guest_heap_mark/sites`) shows the ICD retains exactly
+4 x 256 B + 4 x 32 B per VkDevice lifecycle, all through eglcore's
+allocator wrapper (`eglcore+0x981605`, callers near `+0x9c6b30`). It does
+not scale with memory objects or sizes, no RM object, descriptor or thread
+leaks with it, and process resident size plateaus after ~100 cycles. It is
+reported, not hidden; root cause inside eglcore is still to be identified.
+
+## Recovery policy
+
+A failed `vkQueueSubmit` or fence wait (including `VK_ERROR_DEVICE_LOST`)
+never frees or reuses possibly in-flight objects: the worker emits
+`stage144_uncertain` and exits 3. Recovery is a fresh worker process.
+
+## Still pending in Phase 01
+
+Controls `0x20808159` (332 B) and `0x20810107` (2 B) are refused once per
+process and the ICD continues; NVOS02 class 0x3e; memfd sealing; mixed
+RM/ordinary poll; multi-consumer events; sparse 4 KiB/BOTH page sizes.
