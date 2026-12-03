@@ -319,10 +319,24 @@ redistribuye) y compara instrucción por instrucción con el NVuc del driver del
   3 MIN.S32, 4 MAX, 5 MAX.S32, 8 OR y 10 XOR. 6/7 salen como `REDUX` sin sufijo, presumiblemente AND, sin
   confirmar, así que siguen yendo por el bucle. air2nvvm toma esa vía cuando ballot == todos los carriles. Hay una
   trampa: si la prueba usa el mismo valor que la máscara del bucle, el compilador forma un `switch` y lo baja a
-  `BRX` con una tabla de saltos en `c[0x1]` (secciones NVuc 16 y 0x1210, que el ICD no prepara). build_payload lo
+  `BRX` con una tabla de saltos en `c[0x1]` (secciones NVuc 16 y 0x1210). El driver no las tenía en ese shader y build_payload lo
   rechazó, y ahora la prueba usa su propio ballot.
 - Sin cambios: integerOracle y specialize tienen el mismo número de instrucciones que el driver y las mismas
   operaciones de memoria (specialize, idéntico). groupOracle tiene la misma secuencia STS/LDS. textureWrite comprueba
   límites con `TXQ` donde el driver lee la cabecera de la textura del heap (`c[0x0][0x2d0]`) y comprueba el
   descriptor nulo. floatOracle hace la raíz cuadrada con la ruta precisa (comprueba los denormales) donde el driver
   usa `MUFU.SQRT`.
+
+### 11h. Ventana n7 y captura gráfica n7g (2026-12-03)
+
+- n7 (887693b): compute 12/12 y all 12/12 exactas, con atomicOracle en `.STRONG.GPU` y simdOracle en `REDUX`. Sin cambios
+  en el contador Xid (16), WindowServer el mismo y sin informes de fallo. Los runners de stage145 (4d11c5d) ya
+  devuelven 10 si algo de eso cambia.
+- n7g-capture: 109 compilaciones del driver sin sustitución (suite completa + escena): 11 vertex, 17 fragment,
+  79 compute, 1 TCS y 1 TES. Corrección a §11g: las secciones 16/0x1210 (tablas de salto BRX en `c[0x1]`) **sí**
+  las genera el driver en 4 shaders (sceneFragment incluido) y el ICD las prepara. build_payload sigue exigiendo las
+  mismas secciones que el NVuc del driver de ese shader, que es lo prudente.
+- sceneFragment con AIR→NVVM (CPU, nivel 2, contrato del driver, set 1 binding 640, tabla): 1989 instrucciones
+  frente a 2578, sin BRX ni pila local, la mitad de saltos y FFMA 86 frente a 289. El SPIR-V no prohíbe la
+  contracción, así que el driver fusiona FMUL+FADD. AIR solo la permite en `llvm.fmuladd`, porque MetalTest compila
+  con `-fno-fast-math`. Sin ejecutar. Listados en `/mnt/project-files/nvvm-grafico/grupoB/`.

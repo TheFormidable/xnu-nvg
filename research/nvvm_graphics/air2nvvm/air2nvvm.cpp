@@ -639,7 +639,8 @@ struct Lower {
     if (rop >= 0) {
       fast = BasicBlock::Create(X.C, "simd.redux", F);
       // its own ballot: compared with the loop's mask, the two tests on one value become a switch, which NVIDIA's
-      // compiler lowers to a BRX through a constant-bank jump table (NVuc sections 16 and 0x1210) the ICD never sets up
+      // compiler lowers to a BRX through a constant-bank jump table (NVuc sections 16 and 0x1210), which the driver's own
+      // NVuc of this kernel does not have (build_payload requires the same sections)
       B.CreateCondBr(B.CreateICmpEQ(ballot(B.getTrue()), B.getInt32(-1)), fast, loop);
       B.SetInsertPoint(fast);
       auto sw = X.decl("llvm.nvvm.syncwarp", B.getVoidTy(), {X.i32(), X.i32()});
