@@ -86,6 +86,9 @@ _Static_assert(sizeof(struct nvg_usermode_params)==2&&sizeof(struct nvg_rusd_par
 #define NVG_RM_LEGACY_LOCAL_USER 0x40u
 #define NVG_ESC_ALLOC_MEMORY_FD 0x27u
 #define NVG_IOCTL_ALLOC_MEMORY_FD UINT64_C(0xc0384627)
+#define NVG_IOCTL_CONTEXT_DMA39 UINT64_C(0xc0384654)
+struct nvg_context_dma39 {uint32_t root,subdevice,object,cls,flags,selector,memory,pad;uint64_t offset,limit;uint32_t status,pad2;};
+_Static_assert(sizeof(struct nvg_context_dma39)==56&&offsetof(struct nvg_context_dma39,offset)==32,"NVOS39 ABI");
 #define NVG_IOCTL_MAP_MEMORY_FD UINT64_C(0xc038464e)
 #define NVG_IOCTL_UPDATE_MAPPING UINT64_C(0xc028465e)
 #define NVG_IOCTL_UNMAP_MEMORY UINT64_C(0xc020464f)
