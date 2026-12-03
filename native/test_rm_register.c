@@ -134,6 +134,15 @@ static int legacy_local(void *p,uintptr_t c,struct nvg_linux_alloc_mem *a){
     if(fb_refuse){a->status=0x56;return 0;}
     a->limit=UINT64_C(0x1dfffffff);a->status=0;return 0;
 }
+static unsigned worker_dma_binds,worker_dma_unbinds;
+static int worker_bind(void *p,uintptr_t c,struct nvg_dma_map *a){
+    (void)p;assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->length==131072&&a->flags==24);
+    worker_dma_binds++;a->dma_offset=0x8000000;a->status=0;return 0;
+}
+static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
+    (void)p;assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->dma_offset==0x8000000&&!a->flags);
+    worker_dma_unbinds++;a->status=0;return 0;
+}
 static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     (void)p;assert(c==17&&a->root==0x1234&&a->parent==0x6789&&a->function==2);
     if(a->data.alloc.flags==0x400d){assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);a->status=0;return 0;}
@@ -343,6 +352,7 @@ int main(void){
         assert(!nvg_vfd_init_roots(&ops,NULL,NULL,card,dev,idx,reg,alloc,release));
         assert(!nvg_vfd_enable_root_discovery(discovery));
         assert(!nvg_vfd_enable_heap(heap));
+        assert(!nvg_vfd_enable_worker_dma(worker_bind,worker_unbind));
         assert(!nvg_vfd_enable_va_dup(dup_va));
         dup_calls=dup_freed=extra_freed=extra_device_freed=export_calls=legacy_allocs=legacy_frees=display_allocs=display_frees=extra_sub_freed=info_v2_calls=0;
         int c=nvg_guest_open("/dev/nvidiactl",2,0),d=nvg_guest_open("/dev/nvidia0",2,0);
@@ -532,6 +542,15 @@ int main(void){
                 vh.data.alloc.owner=a.object;vh.data.alloc.flags=0xa0000;vh.data.alloc.attr=0x4a800000u;vh.data.alloc.attr2=9;vh.data.alloc.size=131072u<<k;
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&vh)&&!vh.status&&vh.data.alloc.memory==0x9ac0+k);
             }
+            worker_dma_binds=worker_dma_unbinds=0;
+            struct nvg_dma_map dm={.root=a.object,.device=dc.object,.dma=0x9ac0,.memory=1,.length=131072,.flags=0x38};
+            assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&dm)==-1&&*e==95&&!worker_dma_binds);
+            dm.flags=24;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&dm)&&!dm.status&&dm.dma_offset==0x8000000&&worker_dma_binds==1);
+            struct nvg_rm_free pinned={.root=a.object,.parent=dc.object,.object=1};
+            assert(nvg_guest_root_free(c,&pinned)==-1&&*e==16);
+            struct nvg_dma_unmap du={.root=a.object,.device=dc.object,.dma=0x9ac0,.memory=1,.dma_offset=dm.dma_offset};
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&du)&&!du.status&&worker_dma_unbinds==1);
+            puts("RM_WORKER_MULTI_HEAP_DMA_FIXTURE PASS: native typed bind, exact ownership, pinned physical object and unbind");
             for(unsigned k=0;k<2;k++){
                 struct nvg_rm_free pf={.root=a.object,.parent=dc.object,.object=1+k},vf2={.root=a.object,.parent=dc.object,.object=0x9ac0+k};
                 assert(!nvg_guest_root_free(c,&vf2)&&!vf2.status);assert(!nvg_guest_root_free(c,&pf)&&!pf.status);

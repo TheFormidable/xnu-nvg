@@ -13,7 +13,7 @@
 #define DISCOVERY_ROOT_MAX 8
 #define DISCOVERY_SUBRES_MAX 5
 #define DISCOVERY_HEAP_EXTRA_MAX 32
-struct discovery_heap_extra {uint32_t handle,owner;int virt;uint64_t size,offset;};
+struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt;uint64_t size,offset,bound_offset,bound_size;};
 struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated;struct nvg_persistent_map map;};
 struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
@@ -933,6 +933,14 @@ int nvg_vfd_enable_root_discovery(nvg_gpu_info_fn fn){
     for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&root_discovery)rc=16;
     if(!rc)root_discovery=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_enable_worker_dma(nvg_dma_map_fn bind,nvg_dma_unmap_fn unbind){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!root_discovery||!register_query||!bind||!unbind)?22:0;
+    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    if(!rc&&(dma_map||dma_unmap))rc=16;
+    if(!rc){dma_map=bind;dma_unmap=unbind;}
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_enable_heap(nvg_heap_fn fn){
@@ -2013,11 +2021,31 @@ int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const s
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uint32_t h){
+    if(r&&h)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==h)return &r->heaps[k];
+    return NULL;
+}
+static int unbind_extra_heap(struct object *o,struct discovery_root *r,struct discovery_heap_extra *virt,uint64_t size,uint32_t *status){
+    if(!dma_unmap||!virt||!virt->virt||!virt->bound_memory)return 22;
+    struct nvg_dma_unmap q={.root=r->handle,.device=r->device_native,.dma=virt->handle,
+        .memory=virt->bound_memory,.dma_offset=virt->bound_offset,.size=size,.status=UINT32_MAX};
+    int rc=dma_unmap(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=virt->handle||q.memory!=virt->bound_memory||
+        q.dma_offset!=virt->bound_offset||q.size!=size||q.flags||q.status==UINT32_MAX))rc=5;
+    if(rc){o->root_uncertain=1;return rc;}
+    *status=q.status;
+    if(!q.status){virt->bound_memory=0;virt->bound_offset=virt->bound_size=0;}
+    return 0;
+}
 static int free_discovery_heap(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     uint32_t *slot=arg->object&&arg->object==r->heap_virtual?&r->heap_virtual:&r->heap_memory;
     struct discovery_heap_extra *extra=NULL;
     if(arg->object)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==arg->object){extra=&r->heaps[k];slot=&extra->handle;break;}
     if(!*slot||arg->object!=*slot||arg->parent!=r->device_guest)return 22;
+    if(extra){
+        if(extra->virt&&extra->bound_memory){uint32_t status=0;int rc=unbind_extra_heap(o,r,extra,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
+        if(!extra->virt)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].bound_memory==extra->handle)return 16;
+    }
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=*slot,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=*slot||q.status==UINT32_MAX))rc=5;
@@ -2071,6 +2099,9 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
 }
 static int free_extra_heaps(struct object *o,struct discovery_root *r,uint32_t *status){
     *status=0;
+    for(unsigned k=DISCOVERY_HEAP_EXTRA_MAX;k>0;k--)if(r->heaps[k-1].bound_memory){
+        int rc=unbind_extra_heap(o,r,&r->heaps[k-1],0,status);if(rc||*status)return rc;
+    }
     for(unsigned k=DISCOVERY_HEAP_EXTRA_MAX;k>0;k--)if(r->heaps[k-1].handle){
         struct nvg_rm_free f={.root=r->handle,.parent=r->device_guest,.object=r->heaps[k-1].handle};
         int rc=free_discovery_heap(o,r,&f);if(rc||f.status){*status=f.status;return rc;}
@@ -2722,6 +2753,47 @@ int nvg_vfd_roundtrip(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){ret
 int nvg_vfd_zero_memory(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){return memory_probe(fd,memory,out,1);}
 /* One full owned linear allocation bound at offset zero. No caller-selected
  * address, page-kind override, sparse ranges, foreign memory, or submission. */
+/* Worker DMA: only whole, independently owned physical/virtual heap
+ * pairs. The already proven native RM backend performs the actual bind.
+ * No arbitrary GPU address, kernel mapping, fixed-offset override,
+ * encryption, peer memory, or undocumented flag forwarding. */
+static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
+    if(o->device)return 25;
+    if(!dma_map||!dma_unmap)return 95;
+    if(o->root_uncertain)return 16;
+    struct discovery_root *r=find_discovery_root(o,arg->root);
+    if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->va_native||arg->device!=r->device_guest)return 22;
+    struct discovery_heap_extra *virt=find_extra_heap(r,arg->dma),*phys=find_extra_heap(r,arg->memory);
+    if(!virt||!phys||!virt->virt||phys->virt)return 22;
+    if(virt->bound_memory)return 16;
+    if(arg->offset||arg->dma_offset||arg->flags2||arg->kind||!arg->length||
+       arg->length!=virt->size||arg->length>phys->size||(arg->length&4095u)||
+       (arg->flags&~0x18u))return 95;
+    struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=virt->handle,.memory=phys->handle,
+        .length=arg->length,.flags=arg->flags,.status=UINT32_MAX};
+    int rc=dma_map(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=virt->handle||q.memory!=phys->handle||
+        q.offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
+    if(!rc&&!q.status){
+        virt->bound_memory=phys->handle;virt->bound_offset=q.dma_offset;virt->bound_size=q.length;
+        if(q.dma_offset!=0&&q.dma_offset!=virt->offset)rc=5;
+    }
+    if(rc)o->root_uncertain=1;
+    else{arg->status=q.status;arg->dma_offset=q.dma_offset;}
+    fprintf(stderr,"NVG_WORKER_DMA_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x\n",rc,q.status,(unsigned long long)arg->length,arg->flags);
+    return rc;
+}
+static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
+    if(o->device)return 25;
+    if(!dma_map||!dma_unmap)return 95;
+    if(o->root_uncertain)return 16;
+    struct discovery_root *r=find_discovery_root(o,arg->root);
+    if(!r||arg->device!=r->device_guest)return 22;
+    struct discovery_heap_extra *virt=find_extra_heap(r,arg->dma);
+    if(!virt||!virt->virt||!virt->bound_memory||virt->bound_memory!=arg->memory||arg->dma_offset!=virt->bound_offset)return 22;
+    if(arg->flags||(arg->size&&arg->size!=virt->bound_size))return 95;
+    return unbind_extra_heap(o,r,virt,arg->size,&arg->status);
+}
 int nvg_vfd_dma_map(nvg_vfd fd,struct nvg_dma_map *arg){
     if(!arg)return 14;
     pthread_mutex_lock(&lock);
@@ -2731,7 +2803,8 @@ int nvg_vfd_dma_map(nvg_vfd fd,struct nvg_dma_map *arg){
         int extra=o->transfer_va&&arg->dma==o->transfer_va;
         uint32_t va=extra?o->transfer_va:o->virt_obj;
         uint64_t base=extra?o->transfer_base:o->virt_base,span=extra?o->transfer_va_size:o->virt_size;
-        if(o->device)rc=25;
+        if(root_discovery)rc=worker_dma_map_locked(o,arg);
+        else if(o->device)rc=25;
         else if(!dma_map)rc=95;
         else if(o->root_uncertain||(extra?o->transfer_bound:o->dma_memory))rc=16;
         else if(!va||arg->root!=o->root||arg->device!=o->device_obj||arg->dma!=va||
@@ -2769,7 +2842,8 @@ int nvg_vfd_dma_unmap(nvg_vfd fd,struct nvg_dma_unmap *arg){
         int extra=o->transfer_va&&arg->dma==o->transfer_va;
         uint32_t va=extra?o->transfer_va:o->virt_obj,memory=extra?o->transfer_bound:o->dma_memory;
         uint64_t base=extra?o->transfer_base:o->virt_base;
-        if(o->device)rc=25;
+        if(root_discovery)rc=worker_dma_unmap_locked(o,arg);
+        else if(o->device)rc=25;
         else if(!dma_unmap)rc=95;
         else if(o->root_uncertain||o->channel_obj||(!extra&&o->transfer_bound))rc=16;
         else if(!memory||arg->root!=o->root||arg->device!=o->device_obj||

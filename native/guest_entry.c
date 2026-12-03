@@ -642,15 +642,32 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
         struct nvg_rm_control *arg=va_arg(ap,struct nvg_rm_control *);
         va_end(ap);return ioctl_result(fd,request,control_result(fd,arg));
     }
-    if(request==NVG_IOCTL_DMA_MAP){
-        va_list ap;va_start(ap,request);
-        struct nvg_dma_map *arg=va_arg(ap,struct nvg_dma_map *);
-        va_end(ap);return ioctl_result(fd,request,nvg_guest_dma_map(fd,arg));
-    }
-    if(request==NVG_IOCTL_DMA_UNMAP){
-        va_list ap;va_start(ap,request);
-        struct nvg_dma_unmap *arg=va_arg(ap,struct nvg_dma_unmap *);
-        va_end(ap);return ioctl_result(fd,request,nvg_guest_dma_unmap(fd,arg));
+    if(request==NVG_IOCTL_DMA_MAP||request==NVG_IOCTL_DMA_UNMAP){
+        va_list ap;va_start(ap,request);void *arg=va_arg(ap,void *);va_end(ap);
+        union {struct nvg_dma_map m;struct nvg_dma_unmap u;} p={0};
+        size_t size=request==NVG_IOCTL_DMA_MAP?sizeof(p.m):sizeof(p.u);
+        if(!arg){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        if(mach_vm_read_overwrite(mach_task_self(),(uintptr_t)arg,size,(mach_vm_address_t)(uintptr_t)&p,&copied)!=KERN_SUCCESS||copied!=size){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+#else
+        memcpy(&p,arg,size);
+#endif
+        if(nvg_io_take()){
+            int saved=errno;
+            if(request==NVG_IOCTL_DMA_MAP)fprintf(stderr,"NVG_DMA_MAP_INPUT root=0x%x device=0x%x dma=0x%x memory=0x%x offset=0x%llx length=0x%llx flags=0x%x flags2=0x%x kind=0x%x dma_offset=0x%llx\n",p.m.root,p.m.device,p.m.dma,p.m.memory,(unsigned long long)p.m.offset,(unsigned long long)p.m.length,p.m.flags,p.m.flags2,p.m.kind,(unsigned long long)p.m.dma_offset);
+            else fprintf(stderr,"NVG_DMA_UNMAP_INPUT root=0x%x device=0x%x dma=0x%x memory=0x%x flags=0x%x dma_offset=0x%llx size=0x%llx\n",p.u.root,p.u.device,p.u.dma,p.u.memory,p.u.flags,(unsigned long long)p.u.dma_offset,(unsigned long long)p.u.size);
+            fflush(stderr);errno=saved;
+        }
+        int rc=request==NVG_IOCTL_DMA_MAP?nvg_guest_dma_map(fd,&p.m):nvg_guest_dma_unmap(fd,&p.u);
+        if(!rc){
+#ifdef __APPLE__
+            if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)&p,size)!=KERN_SUCCESS){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+#else
+            memcpy(arg,&p,size);
+#endif
+        }
+        return ioctl_result(fd,request,rc);
     }
     size_t bytes=(request>>16)&0x3fff;
     if((request&~UINT64_C(0x3fff0000))!=UINT64_C(0xc00046c8)||
