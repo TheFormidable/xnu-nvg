@@ -235,6 +235,26 @@ int nvg_guest_uvm_token(int fd,uint32_t *out){
     else *out=(uint32_t)table[fd].token;
     pthread_mutex_unlock(&lock);return rc;
 }
+/* Stage 145 (zero-copy): a control descriptor that names an IOSurface plane for vkAllocateMemory's OPAQUE_FD import
+ * (vfd.c import_surface). Close-on-exec; the ICD owns it after a successful import, the caller closes it otherwise. */
+int nvg_guest_surface_token(uint32_t surface,uint32_t plane,uint64_t size){
+    pthread_mutex_lock(&lock);
+    int i=slot(3),rc=0;nvg_vfd token=0;
+    if(i<0)rc=24;
+    else if(!(rc=nvg_vfd_open("/dev/nvidiactl",2|0x80000,&token))){
+        rc=nvg_vfd_surface_token(token,surface,plane,size);
+        if(rc)(void)nvg_vfd_close(token);
+        else table[i]=(struct entry){CONTROL,-1,1,token,0};
+    }
+    pthread_mutex_unlock(&lock);
+    int result=rc?fail(rc):i;
+    nvg_io_log("surface_token",NULL,0,result,*nvg_errno_location(),(unsigned long)surface);
+    return result;
+}
+int nvg_guest_surface_dirty(uint32_t surface,uint32_t plane,uint32_t block,uint32_t *status){
+    int rc=nvg_vfd_surface_dirty(surface,plane,block,status);
+    return rc?fail(rc):0;
+}
 int nvg_guest_dup(int fd,int minimum,int cloexec){
     if(minimum<0||minimum>=LIMIT||(cloexec!=0&&cloexec!=1))return fail(22);
     pthread_mutex_lock(&lock);
@@ -853,6 +873,29 @@ int nvg_guest_gpu_info(int fd,struct nvg_rm_control *arg){
             else if(!live(input.fd))rc=9;
             else if(table[input.fd].kind!=CONTROL)rc=25;
             else rc=nvg_vfd_export_fd(table[fd].token,table[input.fd].token,arg,&input);
+        }
+    }
+    /* NV0000 IMPORT_OBJECT_FROM_FD: the descriptor in the parameters is a guest control fd holding an export */
+    else if(arg&&arg->cmd==NVG_IMPORT_OBJECT_FD){
+        struct nvg_import_fd input={0};
+        rc=0;
+        if(arg->flags||arg->size!=sizeof(input))rc=95;
+        else if(!arg->params)rc=14;
+        else{
+#ifdef __APPLE__
+            mach_vm_size_t copied=0;
+            kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(mach_vm_address_t)arg->params,
+                sizeof(input),(mach_vm_address_t)(uintptr_t)&input,&copied);
+            if(kr!=KERN_SUCCESS||copied!=sizeof(input))rc=14;
+#else
+            memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
+#endif
+        }
+        if(!rc){
+            if(input.type!=1)rc=95;
+            else if(!live(input.fd))rc=9;
+            else if(table[input.fd].kind!=CONTROL)rc=25;
+            else rc=nvg_vfd_import_fd(table[fd].token,table[input.fd].token,arg,&input);
         }
     }
     else rc=nvg_vfd_gpu_info(table[fd].token,arg);
