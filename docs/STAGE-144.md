@@ -36,6 +36,16 @@ device-local image mapping was still refused locally, ended in
 `VK_ERROR_DEVICE_LOST` on the fence (a GPU fault on unmapped memory, the
 desktop was unaffected) and the worker exited without freeing anything.
 
+## Depth-tested cube (vertex input, UBO, push constants, D32)
+
+Indexed cube (24 vertices, 36 `uint16` indices) from a host-visible vertex
+buffer (`R32G32B32_SFLOAT` position and color), MVP from a uniform buffer
+through a descriptor set (std140 column-major `mat4`), a `vec4` tint from
+push constants, `D32_SFLOAT` depth attachment with `LESS`, culling disabled so
+that hidden faces are resolved by the depth test. CPU oracle with per-pixel
+nearest-depth search: 57,277 pixels checked, 0 mismatches, exactly 3 visible
+faces, NVIDIA pipeline compile 12 ms.
+
 ## New exact RM profiles (native/vfd.c)
 
 Device-local `VkDeviceMemory` and optimal-tiling images required, decoded
@@ -49,6 +59,13 @@ against `nvos.h` 620.70.06:
 - NVOS32 sparse VA reservation typed `NVOS32_TYPE_TEXTURE` with attr
   `0x1022004` (DEPTH_32, COMPR_ANY, BLOCK_LINEAR, BIG). The NVOS32 type is
   now passed to RM instead of being dropped.
+- Typed image VA reservations are field-decoded (`typed_sparse_attr`):
+  TEXTURE or DEPTH, single sample, block linear, BIG pages, VIDMEM,
+  compression NONE/ANY, Z type and ZS packing only for DEPTH. DEPTH
+  reservations may carry the surface width/height (passed to RM for ZCULL).
+- CPU-mappable VIDMEM (`0x400d`, attr 0) for the ICD's upload pool, mapped
+  through BAR1, and its 2 MiB huge-page VA (attr `0x11800000`, attr2
+  `0x100005`). Before this the ICD retried 9 times and fell back to sysmem.
 - NVOS46 `ENABLE_FORCE_COMPRESSED_MAP` (bit 30), accepted only together with
   `PAGE_KIND_VIRTUAL` as the header documents, for ordinary and sparse maps.
 
@@ -89,6 +106,8 @@ never frees or reuses possibly in-flight objects: the worker emits
 
 ## Still pending in Phase 01
 
-Controls `0x20808159` (332 B) and `0x20810107` (2 B) are refused once per
-process and the ICD continues; NVOS02 class 0x3e; memfd sealing; mixed
+Controls `0x20808159` (332 B, NV2080 GPU legacy category, message 0x59) and
+`0x20810107` (2 B, class 0x2081) are not defined in the 620.70.06 open SDK
+headers. They are refused once per process and the ICD continues; every
+scene and cycle passes without them, so no need has been shown yet; NVOS02 class 0x3e; memfd sealing; mixed
 RM/ordinary poll; multi-consumer events; sparse 4 KiB/BOTH page sizes.
