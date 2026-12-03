@@ -1,3 +1,6 @@
+#if defined(__linux__)
+#define _GNU_SOURCE 1   /* POSIX 2008 and XSI declarations under -std=c11 (CI host tests) */
+#endif
 /* Closed namespace preflight. No host dlopen, no filesystem loading,
  * no constructors, no executable permission changes and no implicit unloading. */
 #include "link_bridge.h"
@@ -12,12 +15,23 @@
 #define MODULES 128
 #define SYMBOLS 16384
 #define NAME 256
-struct module {char name[NAME],soname[NAME],path[4096];unsigned refs;uintptr_t base;size_t span;struct nvg_phdr *phdr;unsigned phnum;struct nvg_link_map map;};
+/* deferred: 0 ordinary module; Stage 146 optional module 1 registered-not-loaded, 2 published, 3 refused. */
+enum {D_NONE,D_PENDING,D_PUBLISHED,D_REFUSED};
+struct module {char name[NAME],soname[NAME],path[4096];unsigned refs;uintptr_t base;size_t span;struct nvg_phdr *phdr;unsigned phnum;struct nvg_link_map map;int deferred;};
 struct symbol {unsigned id;char name[NAME],version[NAME];uintptr_t address;size_t size;uintptr_t elf_record;};
 static struct module modules[MODULES+1];
 static struct symbol symbols[SYMBOLS];
 static unsigned count;
 static int frozen,worker_scope;
+/* Stage 146: one host callback maps, relocates and initialises a deferred module the first time
+ * the guest dlopen()s it. Serialised by a recursive lock, like glibc's dl_load_lock, so that the
+ * module's own initialiser may dlopen. Late registration is accepted only for a PENDING module. */
+static int (*deferred_loader)(unsigned);
+static pthread_mutex_t load_lock;
+static pthread_once_t load_once=PTHREAD_ONCE_INIT;
+static void load_lock_init(void){pthread_mutexattr_t a;pthread_mutexattr_init(&a);pthread_mutexattr_settype(&a,PTHREAD_MUTEX_RECURSIVE);pthread_mutex_init(&load_lock,&a);pthread_mutexattr_destroy(&a);}
+static int late(const struct module *m){return m->deferred==D_PENDING;}
+static int visible(const struct module *m){return m->deferred==D_NONE||m->deferred==D_PUBLISHED;}
 static unsigned main_refs;
 #define MAIN_ID (MODULES+1u)
 /* Host-only opt-in before freeze. All registered modules form the initial
@@ -37,6 +51,7 @@ static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
 static _Thread_local char error[192];
 static _Thread_local char returned[192];
 static void set_error(const char *s){size_t n=strlen(s);if(n>=sizeof(error))n=sizeof(error)-1;memcpy(error,s,n);error[n]=0;}
+void nvg_link_set_error(const char *s){set_error(s);}
 char *nvg_dlerror(void){if(!error[0])return NULL;memcpy(returned,error,sizeof(error));error[0]=0;return returned;}
 int nvg_link_enable_worker_scope(void){
     pthread_mutex_lock(&lock);
@@ -75,7 +90,7 @@ int nvg_link_register(unsigned id,const char *name,const char *soname){
 int nvg_link_export_sized(unsigned id,const char *name,const char *version,uintptr_t address,size_t size){
     if(!id||id>MODULES||!valid(name)||!version||strlen(version)>=NAME||!address)return 22;
     pthread_mutex_lock(&lock);int rc=0;
-    if(frozen||!modules[id].name[0])rc=22;
+    if((frozen&&!late(&modules[id]))||!modules[id].name[0])rc=22;
     else if(count>=SYMBOLS)rc=12;
     for(unsigned i=0;!rc&&i<count;i++)
         if(symbols[i].id==id&&!strcmp(symbols[i].name,name)&&!strcmp(symbols[i].version,version))rc=17;
@@ -98,7 +113,7 @@ int nvg_link_image(unsigned id,uintptr_t base,size_t span,const struct nvg_phdr 
     memcpy(copy,p,n*sizeof(*copy));
     pthread_mutex_lock(&lock);int rc=0;
     struct module *m=&modules[id];
-    if(frozen||!m->name[0]||m->phdr)rc=16;
+    if((frozen&&!late(m))||!m->name[0]||m->phdr)rc=16;
     for(unsigned i=1;!rc&&i<=MODULES;i++){
         struct module *o=&modules[i];
         if(o->phdr&&base<o->base+o->span&&o->base<base+span)rc=17;
@@ -120,7 +135,7 @@ int nvg_link_dynamic(unsigned id,uintptr_t address){
     pthread_mutex_lock(&lock);
     struct module *m=&modules[id];const struct nvg_phdr *p=segment(m,address);
     int rc=22;
-    if(!frozen&&p&&!m->map.dynamic&&address-m->base-p->vaddr<=p->memsz&&
+    if((!frozen||late(m))&&p&&!m->map.dynamic&&address-m->base-p->vaddr<=p->memsz&&
        p->memsz-(address-m->base-p->vaddr)>=16){
         for(unsigned i=0;i<m->phnum;i++)if(m->phdr[i].type==2&&m->phdr[i].vaddr==address-m->base&&m->phdr[i].filesz>=16){
             m->map=(struct nvg_link_map){m->base,m->name,(void*)address,NULL,NULL};rc=0;break;
@@ -133,7 +148,7 @@ int nvg_link_symbol_record(unsigned id,const char *name,uintptr_t address,uintpt
     pthread_mutex_lock(&lock);
     struct module *m=&modules[id];const struct nvg_phdr *p=segment(m,record);
     int rc=22;
-    if(!frozen&&p&&p->memsz-(record-m->base-p->vaddr)>=24)
+    if((!frozen||late(m))&&p&&p->memsz-(record-m->base-p->vaddr)>=24)
         for(unsigned j=0;j<count;j++){
             struct symbol *s=&symbols[j];
             if(s->id==id&&s->address==address&&!s->version[0]&&!strcmp(s->name,name)&&!s->elf_record){
@@ -147,7 +162,7 @@ static int address_info(const void *ptr,struct nvg_dl_info *out,void **extra,int
     uintptr_t addr=(uintptr_t)ptr;struct nvg_dl_info result={0};int found=0;void *detail=NULL;
     pthread_mutex_lock(&lock);
     if(frozen)for(unsigned i=1;i<=MODULES;i++){
-        struct module *m=&modules[i];const struct nvg_phdr *p=segment(m,addr);
+        struct module *m=&modules[i];const struct nvg_phdr *p=visible(m)?segment(m,addr):NULL;
         if(!p)continue;
         result.fname=m->path[0]?m->path:m->name;
         uint64_t first=UINT64_MAX;
@@ -181,6 +196,7 @@ static void trace_address(const void *ptr,int flag,int found,const void *caller)
     uintptr_t offset=0,caller_offset=0;
     pthread_mutex_lock(&lock);
     if(frozen)for(unsigned i=1;i<=MODULES;i++){
+        if(!visible(&modules[i]))continue;
         if(segment(&modules[i],(uintptr_t)ptr)){memcpy(owner,modules[i].name,NAME);offset=(uintptr_t)ptr-modules[i].base;}
         if(segment(&modules[i],(uintptr_t)caller)){memcpy(source,modules[i].name,NAME);caller_offset=(uintptr_t)caller-modules[i].base;}
     }
@@ -210,7 +226,7 @@ int nvg_dl_iterate_phdr(int (*callback)(struct nvg_phdr_info *,size_t,void *),vo
     pthread_mutex_lock(&lock);
     if(frozen)for(unsigned i=1;i<=MODULES;i++){
         const struct module *m=&modules[i];
-        if(m->phdr)snapshot[n++]=(struct nvg_phdr_info){m->base,m->name,m->phdr,(uint16_t)m->phnum};
+        if(m->phdr&&visible(m))snapshot[n++]=(struct nvg_phdr_info){m->base,m->name,m->phdr,(uint16_t)m->phnum};
     }
     pthread_mutex_unlock(&lock);
     /* Immutable registry, externally serialized reset. Callbacks may query
@@ -225,7 +241,7 @@ int nvg_link_freeze(void){
     pthread_mutex_lock(&lock);
     if(!frozen){
         struct nvg_link_map *prev=NULL;
-        for(unsigned i=1;i<=MODULES;i++)if(modules[i].map.dynamic){
+        for(unsigned i=1;i<=MODULES;i++)if(modules[i].map.dynamic&&visible(&modules[i])){
             struct nvg_link_map *m=&modules[i].map;m->prev=prev;
             if(prev)prev->next=m;
             prev=m;
@@ -234,11 +250,39 @@ int nvg_link_freeze(void){
     }
     pthread_mutex_unlock(&lock);return 0;
 }
+/* Stage 146, host only, before freeze: reserve a module name that is loaded on first dlopen. */
+int nvg_link_defer(unsigned id,const char *name,const char *soname,int (*loader)(unsigned)){
+    if(!loader)return 22;
+    int rc=nvg_link_register(id,name,soname);if(rc)return rc;
+    pthread_mutex_lock(&lock);
+    if(frozen||(deferred_loader&&deferred_loader!=loader))rc=16;
+    else{modules[id].deferred=D_PENDING;deferred_loader=loader;}
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Called by the loader callback once the module is mapped, relocated, protected and registered:
+ * from here on dlsym/dladdr/dl_iterate_phdr see it (its initialiser runs after this, as in glibc). */
+int nvg_link_publish(unsigned id){
+    if(!id||id>MODULES)return 22;
+    pthread_mutex_lock(&lock);
+    struct module *m=&modules[id];int rc=22;
+    if(frozen&&late(m)&&m->phdr&&m->map.dynamic){
+        struct nvg_link_map *tail=NULL;
+        for(unsigned i=1;i<=MODULES;i++)if(i!=id&&modules[i].map.dynamic&&visible(&modules[i])&&!modules[i].map.next)tail=&modules[i].map;
+        m->map.prev=tail;m->map.next=NULL;if(tail)tail->next=&m->map;
+        m->deferred=D_PUBLISHED;rc=0;
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* 0 ordinary or unknown, 1 pending, 2 published, 3 refused. */
+int nvg_link_deferred_state(unsigned id){
+    if(!id||id>MODULES)return 0;
+    pthread_mutex_lock(&lock);int d=modules[id].deferred;pthread_mutex_unlock(&lock);return d;
+}
 /* Host-only teardown: all users must be quiescent, no guest threads active. */
 void nvg_link_reset(void){
     pthread_mutex_lock(&lock);for(unsigned i=1;i<=MODULES;i++)free(modules[i].phdr);
     memset(modules,0,sizeof(modules));memset(symbols,0,sizeof(symbols));
-    count=0;frozen=0;worker_scope=0;main_refs=0;pthread_mutex_unlock(&lock);error[0]=0;
+    count=0;frozen=0;worker_scope=0;main_refs=0;deferred_loader=NULL;pthread_mutex_unlock(&lock);error[0]=0;
 }
 static unsigned handle_id(void *handle){
     if(worker_scope&&handle==&main_refs&&main_refs)return MAIN_ID;
@@ -256,16 +300,32 @@ void *nvg_dlopen(const char *name,int flags){
         pthread_mutex_unlock(&lock);
         set_error("unsupported dlopen name or flags");trace_link("dlopen",name,NULL,(unsigned)flags,0);return NULL;
     }
+    int refused=0;
     if(frozen){
         if(!name){
             if(main_refs<UINT_MAX){main_refs++;out=&main_refs;}
         }else for(unsigned i=1;i<=MODULES;i++)if(modules[i].name[0]&&
             (!strcmp(name,modules[i].name)||!strcmp(name,modules[i].soname))){
+            if(modules[i].deferred==D_PENDING){
+                pthread_mutex_unlock(&lock);
+                pthread_once(&load_once,load_lock_init);
+                pthread_mutex_lock(&load_lock);
+                pthread_mutex_lock(&lock);int pending=modules[i].deferred==D_PENDING;pthread_mutex_unlock(&lock);
+                if(pending){
+                    int rc=deferred_loader?deferred_loader(i):-1;
+                    pthread_mutex_lock(&lock);
+                    if(rc||modules[i].deferred!=D_PUBLISHED)modules[i].deferred=D_REFUSED;
+                    pthread_mutex_unlock(&lock);
+                }
+                pthread_mutex_unlock(&load_lock);
+                pthread_mutex_lock(&lock);
+            }
+            if(modules[i].deferred==D_REFUSED){refused=1;break;}
             if(modules[i].refs<UINT_MAX){modules[i].refs++;out=&modules[i];}break;
         }
     }
     pthread_mutex_unlock(&lock);
-    if(!out)set_error("module not registered in ELF namespace");
+    if(!out)set_error(refused?"optional module refused by the host loader":"module not registered in ELF namespace");
     trace_link("dlopen",name,NULL,(unsigned)flags,out!=NULL);return out;
 }
 static void *lookup(void *h,const char *name,const char *version){
@@ -275,6 +335,7 @@ static void *lookup(void *h,const char *name,const char *version){
     uintptr_t out=0;int ambiguous=0;
     if(frozen&&id)for(unsigned i=0;i<count;i++){
         struct symbol *s=&symbols[i];
+        if(!visible(&modules[s->id]))continue;
         if((id==MAIN_ID||s->id==id)&&!strcmp(s->name,name)&&!strcmp(s->version,version)){
             if(!out)out=s->address;
             else if(out!=s->address){ambiguous=1;out=0;break;}

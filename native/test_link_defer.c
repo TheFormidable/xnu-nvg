@@ -1,0 +1,63 @@
+/* Stage 146: deferred (optional) module in the closed link namespace. */
+#include "link_bridge.h"
+#include <assert.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <string.h>
+static int base_value=1,late_value=2,calls,refuse,reentered;
+static unsigned char image[8192],base_image[8192];
+static struct nvg_phdr ph[2];
+static void *seen_handle;
+static int cb(struct nvg_phdr_info *i,size_t n,void *arg){(void)n;if(!strcmp(i->name,"libopt.so.1.0"))++*(int*)arg;return 0;}
+static int loader(unsigned id){
+    calls++;
+    if(refuse)return -1;
+    /* while not yet published the module is invisible */
+    assert(!nvg_dlsym(NULL,"late_value"));
+    assert(!nvg_link_image(id,(uintptr_t)image,sizeof image,ph,2));
+    assert(!nvg_link_dynamic(id,(uintptr_t)image+4096));
+    assert(!nvg_link_export_sized(id,"late_value","",(uintptr_t)&late_value,4));
+    int k=0;nvg_dl_iterate_phdr(cb,&k);assert(k==0);
+    assert(!nvg_link_publish(id));
+    assert(nvg_link_publish(id)==22);
+    /* its initialiser may dlopen itself (recursive load lock, already published) */
+    seen_handle=nvg_dlopen("libopt.so.1",2);assert(seen_handle);reentered=1;
+    return 0;
+}
+static void *racer(void *p){(void)p;void *h=nvg_dlopen("libopt.so.1",2);assert(h);return h;}
+int main(void){
+    ph[0]=(struct nvg_phdr){1,5,0,0,0,8192,8192,4096};
+    ph[1]=(struct nvg_phdr){2,6,4096,4096,4096,16,16,8};
+    assert(!nvg_link_register(1,"base.so","base.so"));
+    assert(!nvg_link_image(1,(uintptr_t)base_image,sizeof base_image,ph,2));
+    assert(!nvg_link_dynamic(1,(uintptr_t)base_image+4096));
+    assert(!nvg_link_export(1,"base_value","",(uintptr_t)&base_value));
+    assert(nvg_link_defer(2,"base.so","x.so",loader)==17);
+    assert(!nvg_link_defer(2,"libopt.so.1.0","libopt.so.1",loader));
+    assert(nvg_link_deferred_state(2)==1&&nvg_link_deferred_state(1)==0);
+    assert(!nvg_link_enable_worker_scope());
+    assert(!nvg_link_freeze());
+    assert(nvg_link_defer(3,"y.so","y.so",loader)==16);
+    /* ordinary modules still refuse late registration */
+    assert(nvg_link_export(1,"late","",(uintptr_t)&late_value)==22);
+    assert(!nvg_dlsym(NULL,"late_value"));
+    assert(calls==0);   /* nothing loads before the first dlopen */
+    pthread_t t[4];void *h[4];
+    for(int i=0;i<4;i++)assert(!pthread_create(&t[i],NULL,racer,NULL));
+    for(int i=0;i<4;i++){assert(!pthread_join(t[i],&h[i]));assert(h[i]==h[0]);}
+    assert(calls==1&&reentered&&seen_handle==h[0]&&nvg_link_deferred_state(2)==2);
+    assert(nvg_dlsym(h[0],"late_value")==&late_value);
+    assert(nvg_dlsym(NULL,"late_value")==&late_value&&nvg_dlsym(NULL,"base_value")==&base_value);
+    int k=0;nvg_dl_iterate_phdr(cb,&k);assert(k==1);
+    struct nvg_dl_info di;assert(nvg_dladdr(image+16,&di)&&!strcmp(di.fname,"libopt.so.1.0"));
+    struct nvg_dl_info d2;void *lm=NULL;assert(nvg_dladdr1(image+16,&d2,&lm,2)&&lm);
+    struct nvg_link_map *m=lm;assert(m->prev&&!m->next&&m->prev->next==m);
+    /* a refused load stays refused, the loader is not retried */
+    nvg_link_reset();calls=0;refuse=1;
+    assert(!nvg_link_register(1,"base.so","base.so"));
+    assert(!nvg_link_defer(2,"libopt.so.1.0","libopt.so.1",loader));
+    assert(!nvg_link_freeze());
+    assert(!nvg_dlopen("libopt.so.1",2));assert(strstr(nvg_dlerror(),"refused"));
+    assert(!nvg_dlopen("libopt.so.1",2));assert(calls==1&&nvg_link_deferred_state(2)==3);
+    puts("LINK_DEFER PASS");return 0;
+}
