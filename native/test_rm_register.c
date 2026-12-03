@@ -26,7 +26,7 @@ static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
     (void)p;assert(c==17);out->valid=1;out->pci.vendor_id=0x10de;
     out->pci.device_id=0x2d83;out->gpu_id=0x100;return 0;
 }
-static unsigned set_notifications;static uint32_t last_event_identity;static unsigned rm_event_allocs,rm_event_frees,vblank_frees_before,vblank_closes_before;
+static unsigned set_notifications,mapper_allocs,mapper_frees;static uint32_t last_event_identity;static unsigned rm_event_allocs,rm_event_frees,vblank_frees_before,vblank_closes_before;
 static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     (void)p;assert(c==17);
     if(a->cls==NVG_RM_OS_EVENT||a->cls==NVG_RM_EVENT){
@@ -56,6 +56,11 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         else if(a->cls==0x9072u){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==12&&p[0]==1&&!p[1]&&!p[2]);}
         else assert(!a->params&&!a->size);
         a->object=0xbee10000u+a->cls;engine_allocs++;a->status=0;return 0;
+    }
+    if(a->cls==0xfeu){
+        const uint32_t *m=(const void*)(uintptr_t)a->params;
+        assert(a->root==0x1234&&a->parent==0x789a&&!a->object&&a->size==24&&m[0]==0xbee06000u&&m[1]==64&&m[2]==1&&!m[3]&&m[4]==0x100&&!m[5]);
+        mapper_allocs++;a->object=0xbee09000u;a->status=0;return 0;
     }
     if(a->cls==0xdau){
         const uint32_t *p=(const void*)(uintptr_t)a->params;
@@ -144,6 +149,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
         assert(a->parent==(a->object==0xbee04000u?0xbee03000u:0x6789u));channel_frees++;a->status=0;return 0;
     }
     if(a->object==0xbee06000u){assert(a->parent==0x789a);sem_frees++;a->status=0;return 0;}
+    if(a->object==0xbee09000u){assert(a->parent==0x789a);mapper_frees++;a->status=0;return 0;}
     if(a->object>=0xbee08000u&&a->object<0xbee08010u){assert(a->parent==0x789a||a->parent==0xbee19072u);rm_event_frees++;a->status=0;return 0;}
     if(a->object>=0xbee10000u&&a->object<=0xbee1ffffu){assert(a->parent==0xbee04000u);engine_frees++;a->status=0;return 0;}
     if(a->object==0xbee03001u||a->object==0xbee03002u){assert(a->parent==0xbee03000u);a->status=0;return 0;}
@@ -1460,6 +1466,15 @@ int main(void){
             struct {uint32_t memory,max_memory;uint64_t flags;} sem_p={.memory=1};
             struct nvg_rm_alloc64 sem_a={.root=oroot.object,.parent=osa.object,.object=0xfade1102,.cls=0xda,.params=(uintptr_t)&sem_p};
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&sem_a)&&!sem_a.status);
+            /* NV_MEMORY_MAPPER on the owned semaphore surface and heap status word. */
+            uint32_t mapper_p[6]={0xfade1102,64,1,0,0x100,0};
+            struct nvg_rm_alloc64 mapper_a={.root=oroot.object,.parent=osa.object,.object=0xfade1120,.cls=0xfe,.params=(uintptr_t)mapper_p};
+            mapper_p[4]=0x102;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==95);
+            mapper_p[4]=0x100;mapper_p[1]=0;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==95);
+            mapper_p[1]=64;mapper_p[0]=0xdead;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==22);
+            mapper_p[0]=0xfade1102;mapper_p[4]=0x40000;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==22);
+            mapper_p[4]=0x100;mapper_a.parent=oda.object;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==22&&!mapper_allocs);
+            mapper_a.parent=osa.object;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)&&!mapper_a.status&&mapper_allocs==1);
             struct nvg_context_dma notifier_p={.flags=NVG_NOTIFIER_FLAGS,.memory=1,.limit=4095};
             struct nvg_rm_alloc64 notifier_a={.root=oroot.object,.parent=oda.object,.object=0xfade1103,.cls=NVG_RM_CONTEXT_DMA,.params=(uintptr_t)&notifier_p};
             notifier_p.limit=131072;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&notifier_a)==-1&&*e==22&&!notifier_allocs);
@@ -1589,6 +1604,10 @@ int main(void){
             assert(!nvg_guest_root_free(oc,&notifier_f)&&!notifier_f.status&&notifier_frees==1);
             puts("RM_WORKER_ICD_NOTIFIER_FIXTURE PASS: owned range, native error Context DMA and lifetime, typed GR capability copyback");
             struct nvg_rm_free sf={.root=oroot.object,.parent=osa.object,.object=sem_a.object};
+            assert(nvg_guest_root_free(oc,&sf)==-1&&*e==16&&!sem_frees);   /* pinned by the memory mapper */
+            struct nvg_rm_free mf={.root=oroot.object,.parent=osa.object,.object=0xfade1120};
+            assert(!nvg_guest_root_free(oc,&mf)&&!mf.status&&mapper_frees==1);
+            puts("RM_WORKER_MEMORY_MAPPER_FIXTURE PASS: owned semaphore surface and heap status word, queue and alignment bounds, pins and free");
             assert(!nvg_guest_root_free(oc,&sf)&&!sf.status&&sem_frees==1);
             struct nvg_rm_free cf={.root=oroot.object,.parent=group_a.object,.object=context_a.object};
             assert(!nvg_guest_root_free(oc,&cf)&&!cf.status);
