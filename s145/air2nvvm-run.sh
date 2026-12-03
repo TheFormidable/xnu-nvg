@@ -8,6 +8,8 @@
 #   TAG-compute  the same, with integerOracle, atomicOracle and specialize compiled from air2nvvm's GLVC instead,
 #                matched by the exact SPIR-V (research/nvvm_graphics/interpose/compute.map); the strict oracles decide
 #   TAG-all      all seven kernels of the payload (all.map)
+# AIR2NVVM_VARIANTS picks the runs (default "capture compute all"); any other name runs with interpose/<name>.map,
+# e.g. AIR2NVVM_VARIANTS="group all" (group.map: groupOracle alone).
 # The hook never writes the vendor image and never falls back: a GLVC that does not deserialize or compile is a
 # failed pipeline. MetalTest's identity carries "interpose":{path, sha256}, so these runs are marked experimental.
 # Results: s145/runs/TAG-*/ (as metaltest-run.sh) plus air2nvvm/ (capture) and air2nvvm-summary.txt.
@@ -19,12 +21,14 @@ bash "$I/build_macos.sh" || exit 2
 H=$X/build/libair2nvvm_hook.dylib
 mkmap() { sed "s#@/#$I/payload/#" "$I/$1" > "$2"; }
 rc_all=0
-# AIR2NVVM_VARIANTS picks the runs (default all three); a later variant is skipped once a run raised the NVRM Xid count
+# AIR2NVVM_VARIANTS picks the runs (default all three); once a non-capture run raised the NVRM Xid count, later variants are skipped
 xid() { sysctl -n debug.nvrm_xid_count 2>/dev/null || echo 0; }
+xid0=""
 for v in ${AIR2NVVM_VARIANTS:-capture compute all}; do
-  if [ $v = all ] && [ -n "${xid0:-}" ] && [ "$(xid)" != "$xid0" ]; then
-    echo "== $T-all SKIPPED: Xid count moved $xid0 -> $(xid) during an earlier run" | tee -a "$X/s145/runs/$T-air2nvvm-summary.txt"; continue; fi
-  [ $v = compute ] && xid0=$(xid)
+  [ $v = capture ] || [ -f "$I/$v.map" ] || { echo "air2nvvm-run: no $I/$v.map"; exit 2; }
+  if [ $v != capture ] && [ -n "$xid0" ] && [ "$(xid)" != "$xid0" ]; then
+    echo "== $T-$v SKIPPED: Xid count moved $xid0 -> $(xid) during an earlier run" | tee -a "$X/s145/runs/$T-air2nvvm-summary.txt"; continue; fi
+  [ $v != capture ] && [ -z "$xid0" ] && xid0=$(xid)
   D=$X/s145/runs/$T-$v
   mkdir -p "$X/s145/runs/.air2nvvm-$T-$v"; C=$X/s145/runs/.air2nvvm-$T-$v
   M=""
