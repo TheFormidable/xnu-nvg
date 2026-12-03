@@ -390,6 +390,14 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         for(unsigned k=0;k<4;k++){assert(!g->ids[k]);g->ids[k]=UINT32_MAX;}
         q->status=0;return 0;
     }
+    if(q->cmd==NVG_SYSTEM_BUILD_VERSION_V2){
+        assert(q->client==q->object&&q->size==1032);
+        struct nvg_build_version_v2 *v=(void*)(uintptr_t)q->params;
+        assert(!v->driver_version[0]&&!v->changelist);
+        strcpy(v->driver_version,"620.70.06");strcpy(v->version,"rel/gpu_drv/r620/fixture-620.70.06");
+        strcpy(v->branch,"r620");strcpy(v->title,"fixture title");v->changelist=7;v->official_changelist=9;
+        q->status=0;return 0;
+    }
     if(q->cmd==NVG_SYSTEM_CPU_INFO){
         assert(q->client==q->object&&q->size==108);
         struct nvg_cpu_info *p=(void*)(uintptr_t)q->params;
@@ -749,7 +757,20 @@ int main(void){
             struct nvg_cpu_info cpu={0};
             gsc.cmd=NVG_SYSTEM_CPU_INFO;gsc.params=(uintptr_t)&cpu;gsc.size=sizeof(cpu);
             assert(!nvg_guest_gpu_info(c,&gsc)&&!gsc.status&&cpu.logical==12&&cpu.physical==6&&cpu.cores==6);
-            puts("RM_WORKER_ROOT_PLATFORM_FIXTURE PASS: native GSYNC and CPU information, bounded root ownership");
+            {   /* deprecated GET_BUILD_VERSION: V2 from RM, RM's own converter rules, no guest pointer forwarded */
+                struct nvg_build_version bv={0};char d1[64],v1[64],t1[64];
+                struct nvg_rm_control bq={.client=a.object,.object=a.object,.cmd=NVG_SYSTEM_BUILD_VERSION,.params=(uintptr_t)&bv,.size=sizeof(bv)};
+                bq.size=32;assert(nvg_guest_gpu_info(c,&bq)==-1&&*e==95);bq.size=sizeof(bv);
+                bq.object=dc.object;assert(nvg_guest_gpu_info(c,&bq)==-1&&*e==22);bq.object=a.object;
+                assert(!nvg_guest_gpu_info(c,&bq)&&!bq.status&&bv.size_of_strings==35&&!bv.changelist);
+                memset(d1,0x55,sizeof(d1));memset(v1,0x55,sizeof(v1));memset(t1,0x55,sizeof(t1));
+                bv.driver_version=(uintptr_t)d1;bv.version=(uintptr_t)v1;bv.title=(uintptr_t)t1;bv.size_of_strings=34;
+                assert(!nvg_guest_gpu_info(c,&bq)&&bq.status==0x3a&&d1[0]==0x55);
+                bv.size_of_strings=64;
+                assert(!nvg_guest_gpu_info(c,&bq)&&!bq.status&&!strcmp(d1,"620.70.06")&&(unsigned char)d1[10]==0x55&&
+                       !strcmp(v1,"rel/gpu_drv/r620/fixture-620.70.06")&&!strcmp(t1,"fixture title")&&bv.changelist==7&&bv.official_changelist==9);
+            }
+            puts("RM_WORKER_ROOT_PLATFORM_FIXTURE PASS: native GSYNC, CPU and build version information, bounded root ownership");
             struct nvg_gpu_uuid uuid={.gpu_id=0x100,.flags=2};
             struct nvg_rm_control uq={.client=a.object,.object=a.object,.cmd=NVG_GPU_UUID_FROM_ID,.params=(uintptr_t)&uuid,.size=sizeof(uuid)};
             uuid.flags=1;assert(nvg_guest_gpu_info(c,&uq)==-1&&*e==95);

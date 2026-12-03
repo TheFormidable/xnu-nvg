@@ -154,6 +154,15 @@ struct nvg_cpu_info {
 };
 _Static_assert(sizeof(struct nvg_gsync_ids)==16,"GSYNC attached IDs ABI");
 _Static_assert(sizeof(struct nvg_cpu_info)==108&&offsetof(struct nvg_cpu_info,cores)==96&&offsetof(struct nvg_cpu_info,soc)==104,"CPU info ABI");
+/* NV0000_CTRL_CMD_SYSTEM_GET_BUILD_VERSION (deprecated, embedded pointers) and
+ * its V2 form with inline strings. RM 620.70.06 serves the former only through
+ * its own V1->V2 converter (interface/deprecated/rmapi_deprecated_control.c). */
+#define NVG_SYSTEM_BUILD_VERSION 0x101u
+#define NVG_SYSTEM_BUILD_VERSION_V2 0x13eu
+struct nvg_build_version {uint32_t size_of_strings,pad;uint64_t driver_version,version,title;uint32_t changelist,official_changelist;};
+struct nvg_build_version_v2 {char driver_version[256],version[256],branch[256],title[256];uint32_t changelist,official_changelist;};
+_Static_assert(sizeof(struct nvg_build_version)==40&&offsetof(struct nvg_build_version,changelist)==32,"build version ABI");
+_Static_assert(sizeof(struct nvg_build_version_v2)==1032,"build version V2 ABI");
 #define NVG_BUS_INFO_V2 0x20801823u
 #define NVG_FB_INFO_LEGACY 0x20801301u
 #define NVG_ECC_STATUS 0x2080012fu
