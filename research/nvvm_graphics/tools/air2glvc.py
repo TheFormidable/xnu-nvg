@@ -32,6 +32,8 @@ def records(refl):
         k, g = res['kind'], res['global']
         if k == 'table':
             r.u64_table(g, set_=res['set'], binding=res['binding'])
+        elif k == 'ssbo':
+            r.ssbo_words(g, set_=res['set'], binding=res['binding'], readonly=res.get('readonly', False))
         elif k == 'push':
             r.push_words(g, n=res['bytes'] // 4)
         elif k == 'texture':
