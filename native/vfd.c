@@ -1241,6 +1241,37 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* SET_INHERITED_SHARE_POLICY on an owned discovery root, forwarded unchanged to the real RM, only for
+ * same-process policies (RS_SHARE_TYPE_PID, which RM evaluates as source ProcID == destination ProcID):
+ * DUP_OBJECT (RM's own global default) or DEBUG, plain or COMPOSE. Other types, rights or REVOKE/REQUIRE
+ * are refused. libcuda's cuInit sets exactly these two. */
+static int root_share_policy(nvg_vfd fd,struct nvg_rm_control *arg){
+    struct nvg_share_policy in;
+    if(arg->flags||arg->size!=sizeof(in))return 95;
+    if(!arg->params)return 14;
+    int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
+    if(in.type!=4||(in.access_mask!=1&&in.access_mask!=4)||(in.action&~4u)||in.pad||in.target!=arg->client)return 95;
+    pthread_mutex_lock(&lock);
+    int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *root=arg->client==arg->object?find_discovery_root(o,arg->client):NULL;
+        if(o->device)rc=25;
+        else if(!root_discovery)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!root)rc=22;
+        else{
+            struct nvg_share_policy p=in;
+            struct nvg_rm_control q={.client=root->handle,.object=root->handle,.cmd=NVG_CLIENT_INHERITED_SHARE,
+                .params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=root->handle||q.object!=root->handle||q.cmd!=NVG_CLIENT_INHERITED_SHARE||q.flags||
+                     q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX))rc=5;
+            if(!rc)arg->status=q.status;
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 /* GET_BUILD_VERSION (0x101) carries three guest string pointers. Never forward
  * them: ask the real RM for the V2 form on this owned discovery root, then apply
  * RM's own legacy converter rules: any NULL pointer only reports the largest
@@ -1617,6 +1648,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==NVG_ADDR_SPACE_TYPE)return worker_addr_space(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO_LEGACY)return legacy_gpu_info(fd,arg);
     if(arg->cmd==NVG_SYSTEM_BUILD_VERSION)return root_build_version(fd,arg);
+    if(arg->cmd==NVG_CLIENT_INHERITED_SHARE)return root_share_policy(fd,arg);
     if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_GPU_UUID_FROM_ID||arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS||arg->cmd==NVG_GPU_INIT_STATUS||arg->cmd==NVG_GPU_DEVICE_IDS)
         return discover_root(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO){

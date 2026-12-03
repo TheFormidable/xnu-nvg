@@ -390,6 +390,11 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         for(unsigned k=0;k<4;k++){assert(!g->ids[k]);g->ids[k]=UINT32_MAX;}
         q->status=0;return 0;
     }
+    if(q->cmd==NVG_CLIENT_INHERITED_SHARE){
+        assert(q->client==q->object&&q->size==12);
+        struct nvg_share_policy *p=(void*)(uintptr_t)q->params;
+        assert(p->type==4&&(p->access_mask==1||p->access_mask==4)&&(!p->action||p->action==4)&&p->target==q->client);q->status=0;return 0;
+    }
     if(q->cmd==NVG_SYSTEM_BUILD_VERSION_V2){
         assert(q->client==q->object&&q->size==1032);
         struct nvg_build_version_v2 *v=(void*)(uintptr_t)q->params;
@@ -770,7 +775,19 @@ int main(void){
                 assert(!nvg_guest_gpu_info(c,&bq)&&!bq.status&&!strcmp(d1,"620.70.06")&&(unsigned char)d1[10]==0x55&&
                        !strcmp(v1,"rel/gpu_drv/r620/fixture-620.70.06")&&!strcmp(t1,"fixture title")&&bv.changelist==7&&bv.official_changelist==9);
             }
-            puts("RM_WORKER_ROOT_PLATFORM_FIXTURE PASS: native GSYNC, CPU and build version information, bounded root ownership");
+            {   /* inherited share policy: only RM's own same-process DUP default */
+                struct nvg_share_policy sp={.target=a.object,.access_mask=1,.type=4};
+                struct nvg_rm_control sq={.client=a.object,.object=a.object,.cmd=NVG_CLIENT_INHERITED_SHARE,.params=(uintptr_t)&sp,.size=sizeof(sp)};
+                sp.type=1;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==95);sp.type=4;
+                sp.access_mask=3;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==95);sp.access_mask=1;
+                sp.action=1;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==95);sp.action=2;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==95);sp.action=0;
+                sp.access_mask=8;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==95);sp.access_mask=1;
+                sp.target=a.object+1;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==95);sp.target=a.object;
+                sq.object=dc.object;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==22);sq.object=a.object;
+                assert(!nvg_guest_gpu_info(c,&sq)&&!sq.status);
+                sp.access_mask=4;sp.action=4;assert(!nvg_guest_gpu_info(c,&sq)&&!sq.status);
+            }
+            puts("RM_WORKER_ROOT_PLATFORM_FIXTURE PASS: native GSYNC, CPU, build version and same-process share policy, bounded root ownership");
             struct nvg_gpu_uuid uuid={.gpu_id=0x100,.flags=2};
             struct nvg_rm_control uq={.client=a.object,.object=a.object,.cmd=NVG_GPU_UUID_FROM_ID,.params=(uintptr_t)&uuid,.size=sizeof(uuid)};
             uuid.flags=1;assert(nvg_guest_gpu_info(c,&uq)==-1&&*e==95);
