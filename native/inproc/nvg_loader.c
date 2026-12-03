@@ -307,6 +307,10 @@ static int link_registry(void) {
     int (*worker)(void) = dlsym(M.abi, "nvg_link_enable_worker_scope");
     int (*freeze)(void) = dlsym(M.abi, "nvg_link_freeze");
     if (!reg || !exps || !exp || !image || !dyn || !rec || !worker || !freeze) REFUSE("link bridge exports missing");
+    if (getenv("NVG_LINK_TRACE") && !strcmp(getenv("NVG_LINK_TRACE"), "1")) {   /* diagnostics: the guest's dlopen/dlsym, 256 lines */
+        void (*trace)(void) = dlsym(M.abi, "nvg_link_trace_enable");
+        if (trace) trace();
+    }
     for (unsigned i = 0; i < M.nmod; i++) {
         struct module *m = &M.mod[i]; uintptr_t b = (uintptr_t)m->base;
         if (reg(m->id, m->name, m->soname)) REFUSE("link register %s", m->name);

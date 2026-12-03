@@ -70,6 +70,19 @@ int main(int argc, char **argv) {
     uint32_t qn = 8; VkQueueFamilyProperties qf[8]; vkGetPhysicalDeviceQueueFamilyProperties(pds[0], &qn, qf);
     uint32_t fam = UINT32_MAX; for (uint32_t i = 0; i < qn; i++) if ((qf[i].queueFlags & 3) == 3) { fam = i; break; }
     if (fam == UINT32_MAX) { printf("INPROC_SMOKE FAIL no graphics+compute family\n"); return 2; }
+    if (getenv("NVG_TEST_EXTS")) {   /* probe: a device with each listed extension alone (diagnostics, nothing kept) */
+        char list[4096]; snprintf(list, sizeof list, "%s", getenv("NVG_TEST_EXTS"));
+        PFN_vkDestroyDevice dd = NULL;
+        for (char *save = NULL, *e = strtok_r(list, ",", &save); e; e = strtok_r(NULL, ",", &save)) {
+            float prio = 1; VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, fam, 1, &prio };
+            const char *one[1] = { e };
+            VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, NULL, 0, 1, &qci, 0, NULL, 1, one, NULL };
+            VkDevice dev = VK_NULL_HANDLE;
+            r = vkCreateDevice(pds[0], &dci, NULL, &dev);
+            printf("EXT_PROBE %s -> %d\n", e, r); fflush(stdout);
+            if (r == VK_SUCCESS && dev) { dd = (PFN_vkDestroyDevice)vkGetDeviceProcAddr(dev, "vkDestroyDevice"); if (dd) dd(dev, NULL); }
+        }
+    }
     int passed = 0;
     for (int c = 0; c < cycles; c++) {
         float prio = 1; VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, fam, 1, &prio };
@@ -108,6 +121,17 @@ int main(int argc, char **argv) {
         VkSubmitInfo si = { VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL, 0, NULL, NULL, 1, &cmd, 0, NULL };
         if ((r = vkQueueSubmit(q, 1, &si, fence))) { printf("INPROC_SMOKE UNCERTAIN submit %d\n", r); fflush(stdout); _exit(3); }
         if ((r = vkWaitForFences(dev, 1, &fence, VK_TRUE, 5000000000ull))) { printf("INPROC_SMOKE UNCERTAIN fence %d\n", r); fflush(stdout); _exit(3); }
+        if (getenv("NVG_TEST_FENCES")) {   /* fence churn: create, submit empty, wait, destroy (resource-leak probe) */
+            int nf = atoi(getenv("NVG_TEST_FENCES"));
+            for (int k = 0; k < nf; k++) {
+                VkFence f2 = VK_NULL_HANDLE; VkResult fr = vkCreateFence(dev, &fci, NULL, &f2);
+                if (fr) { printf("FENCE_CHURN FAIL create %d at %d\n", fr, k); fflush(stdout); break; }
+                if ((fr = vkQueueSubmit(q, 0, NULL, f2)) || (fr = vkWaitForFences(dev, 1, &f2, VK_TRUE, 5000000000ull))) {
+                    printf("FENCE_CHURN FAIL submit/wait %d at %d\n", fr, k); fflush(stdout); _exit(3); }
+                vkDestroyFence(dev, f2, NULL);
+                if (k + 1 == nf) printf("FENCE_CHURN PASS %d fences\n", nf);
+            }
+        }
         size_t ok = 0; for (size_t i = 0; i < size / 4; i++) ok += ptr[i] == pattern;
         printf("cycle %d: gpu fill %zu/%zu words\n", c, ok, (size_t)(size / 4));
         vkDestroyFence(dev, fence, NULL); vkDestroyCommandPool(dev, pool, NULL); vkUnmapMemory(dev, mem);
