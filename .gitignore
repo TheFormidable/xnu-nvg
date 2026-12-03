@@ -8,3 +8,5 @@ nvrm-caps.txt
 
 vendor-local/
 *.run.part
+s145/runs/
+render-out/
