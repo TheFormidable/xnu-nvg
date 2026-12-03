@@ -2814,7 +2814,7 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
     /* Exact attribute combinations from the Mac and Linux reference,
      * size/handle are variable, allocation is performed by RM. */
     if(a->flags==0x400du&&!a->alignment)
-        return (a->attr==0xa2000000u&&a->attr2==8)||
+        return ((a->attr==0xa2000000u||a->attr==0xa2800000u)&&a->attr2==8)||
                ((a->attr==0x42000000u||a->attr==0x42800000u||a->attr==0x22800000u||a->attr==0x22000000u)&&
                 (a->attr2==4||a->attr2==8))||
                (a->attr==0x800000u&&a->attr2==4);
@@ -3583,12 +3583,12 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
     if(virt->bound_memory)return 16;
     /* NVOS46 ordinary owned mapping: access, cache, page size and
      * shader access. Kernel CPU mapping is delegated to native RM only
-     * for already mapped, owned memory with explicit 4 KiB page policy.
+     * for already mapped, owned memory with default or explicit 4 KiB page policy.
      * No P2P, fixed address or encryption overrides. */
     if(arg->offset||arg->dma_offset||arg->flags2>2||arg->kind||!arg->length||
        arg->length!=virt->size||arg->length>phys->size||(arg->length&4095u)||
        (arg->flags&~0x60ffbu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6||((arg->flags>>17)&3u)==3)return 95;
-    if((arg->flags&0x20u)&&(((arg->flags>>8)&15u)!=1||!phys->mapping.claimed||!phys->mapping.map.io_live||!phys->mapping.map.rm_live))return 95;
+    if((arg->flags&0x20u)&&(((arg->flags>>8)&15u)>1||!phys->mapping.claimed||!phys->mapping.map.io_live||!phys->mapping.map.rm_live))return 95;
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=virt->handle,.memory=phys->handle,
         .length=arg->length,.flags=arg->flags,.flags2=arg->flags2,.status=UINT32_MAX};
     int rc=dma_map(context,o->cookie,&q);
