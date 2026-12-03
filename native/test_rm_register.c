@@ -13,6 +13,7 @@ static void cl(void *p,uintptr_t c){(void)p;order[closes++]=c;}
 static int idx(void *p,uintptr_t c,uint32_t *o){(void)p;*o=(uint32_t)c+100;return 0;}
 static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);calls++;return mode?5:0;}
 static unsigned roots,freed;
+static int32_t numa_node=-1;
 static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
     (void)p;assert(c==17);out->valid=1;out->pci.vendor_id=0x10de;
     out->pci.device_id=0x2d83;out->gpu_id=0x100;return 0;
@@ -31,6 +32,14 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         struct nvg_gpu_probed_ids *a=(void*)(uintptr_t)q->params;
         assert(q->size==sizeof(*a));
         memset(a->ids,0xff,sizeof(a->ids));memset(a->excluded,0xff,sizeof(a->excluded));a->ids[0]=0x100;
+    }else if(q->cmd==NVG_GPU_ID_INFO){
+        struct nvg_gpu_info *a=(void*)(uintptr_t)q->params;
+        assert(q->size==32&&a->gpu_id==0x100);
+        a->numa=numa_node;
+    }else if(q->cmd==NVG_GPU_DETACH_IDS){
+        assert(q->size==128);
+        struct nvg_gpu_attached_ids *a=(void*)(uintptr_t)q->params;
+        assert(a->ids[0]==0x100&&a->ids[1]==UINT32_MAX);
     }else{
         assert(q->cmd==NVG_GPU_ATTACH_IDS&&q->size==132);
         struct nvg_gpu_attach_ids *a=(void*)(uintptr_t)q->params;
@@ -83,11 +92,39 @@ int main(void){
         struct nvg_gpu_attach_ids at={0};at.ids[0]=0x100;at.ids[1]=UINT32_MAX;
         q.cmd=NVG_GPU_ATTACH_IDS;q.params=(uintptr_t)&at;q.size=sizeof(at);
         assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
+        struct {uint64_t pre;struct nvg_numa_info data;uint64_t post;} n={.pre=123,.post=456};
+        memset(&n.data,0xa5,sizeof(n.data));n.data.count=64;
+        struct nvg_numa_info old=n.data;
+        assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_NUMA_INFO,&n.data)==-1&&*e==22&&!memcmp(&old,&n.data,sizeof(old)));
         int alias=nvg_guest_dup(c,3,0);assert(alias>=3);
         x.ctl_fd=alias;
         assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_REGISTER_FD,&x)==(mode?-1:0)&&calls==1&&x.ctl_fd==alias);
         if(mode)assert(*e==5);
         assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_REGISTER_FD,&x)==-1&&*e==16&&calls==1);
+        assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_NUMA_INFO,&n.data)==-1&&*e==25);
+        assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_NUMA_INFO,(struct nvg_numa_info*)NULL)==-1&&*e==14);
+        assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_NUMA_INFO,&n.data)==-1&&*e==(mode?22:95));
+        assert(!memcmp(&old,&n.data,sizeof(old)));
+        struct nvg_gpu_info info={.gpu_id=0x100};
+        q.cmd=NVG_GPU_ID_INFO;q.params=(uintptr_t)&info;q.size=sizeof(info);
+        numa_node=0;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
+        assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_NUMA_INFO,&n.data)==-1&&*e==(mode?22:95));
+        assert(!memcmp(&old,&n.data,sizeof(old)));
+        numa_node=-1;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
+        if(mode){
+            assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_NUMA_INFO,&n.data)==-1&&*e==22);
+            assert(!memcmp(&old,&n.data,sizeof(old)));
+        }else{
+            n.data.count=65;old=n.data;
+            assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_NUMA_INFO,&n.data)==-1&&*e==22&&!memcmp(&old,&n.data,sizeof(old)));
+            n.data.count=64;
+            assert(!nvg_guest_ioctl_abi(d,NVG_IOCTL_NUMA_INFO,&n.data));
+            struct nvg_numa_info expected={.nid=-1};
+            assert(!memcmp(&expected,&n.data,sizeof(expected))&&n.pre==123&&n.post==456);
+            q.cmd=NVG_GPU_DETACH_IDS;q.params=(uintptr_t)&at.ids;q.size=128;
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
+            assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_NUMA_INFO,&n.data)==-1&&*e==95);
+        }
         struct nvg_rm_alloc child={.root=a.object,.parent=a.object,.cls=NVG_RM_DEVICE};
         assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC,&child)==-1&&*e==95&&roots==1);
         assert(!nvg_guest_close(alias)&&!closes);
@@ -95,4 +132,5 @@ int main(void){
         assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
     }
     puts("RM_WORKER_REGISTER_FIXTURE PASS: attached owned control, alias translation, no child allocation, terminal cleanup on success and uncertain failure");
+    puts("RM_NUMA_NAMESPACE_FIXTURE PASS: registered device, verified no-node, invalid capacity, detached/ambiguous refusal, zero memory and canaries");
 }

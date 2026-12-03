@@ -52,6 +52,7 @@ int nvg_guest_card(int,struct nvg_rm_card *,size_t);
 /* Host-only diagnostic, not an ELF import. */
 int nvg_guest_nvrm_index(int,uint32_t *);
 int nvg_guest_register(int,const struct nvg_rm_register *);
+int nvg_guest_numa_info(int,struct nvg_numa_info *);
 int nvg_guest_root_alloc(int,struct nvg_rm_alloc *);
 int nvg_guest_root_free(int,struct nvg_rm_free *);
 int nvg_guest_gpu_info(int,struct nvg_rm_control *);

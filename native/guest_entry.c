@@ -141,6 +141,24 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
         }
         return ioctl_result(fd,request,nvg_guest_register(fd,arg));
     }
+    if(request==NVG_IOCTL_NUMA_INFO){
+        va_list ap;va_start(ap,request);
+        struct nvg_numa_info *arg=va_arg(ap,struct nvg_numa_info *);
+        va_end(ap);
+        if(arg&&nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_NUMA_REQUEST fd=%d offline_capacity=%u\n",fd,arg->count);
+            fflush(stderr);errno=saved;
+        }
+        int rc=nvg_guest_numa_info(fd,arg);
+        if(!rc&&nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_NUMA_RESULT source=guest_disabled_topology nid=%d status=%d mem_size=%llu offline_count=%u\n",
+                arg->nid,arg->status,(unsigned long long)arg->mem_size,arg->count);
+            fflush(stderr);errno=saved;
+        }
+        return ioctl_result(fd,request,rc);
+    }
     if(request==NVG_IOCTL_RM_ALLOC64){
         va_list ap;va_start(ap,request);
         struct nvg_rm_alloc64 *arg=va_arg(ap,struct nvg_rm_alloc64 *);

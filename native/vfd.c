@@ -6,8 +6,8 @@
 #include <string.h>
 #define MAX 128
 #define DISCOVERY_ROOT_MAX 8
-struct discovery_root {uint32_t handle;int probed,attached;};
-struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct discovery_root {uint32_t handle;int probed,attached,numa_known;int32_t numa;};
+struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -201,6 +201,42 @@ int nvg_vfd_register(nvg_vfd child,nvg_vfd parent){
             if(!rc){
                 c->parent_plus_one=pi+1;p->refs++;
                 rc=register_query(context,c->cookie,index);
+                if(!rc)c->registration_confirmed=1;
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Darwin worker exposes no Linux GPU memory hotplug namespace.
+ * Only report its disabled topology when a real owned attached root
+ * has confirmed NO_NUMA_NODE. This is guest OS metadata, not a claim
+ * that a physical NUMA ioctl was forwarded or succeeded. */
+int nvg_vfd_numa_info(nvg_vfd fd,struct nvg_numa_info *arg){
+    if(!arg)return 14;
+    if(arg->count>NVG_NUMA_OFFLINE_MAX)return 22;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *d=&objects[handles[i].object];
+        if(!d->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(!d->registration_confirmed||!d->parent_plus_one)rc=22;
+        else{
+            struct object *p=&objects[d->parent_plus_one-1];
+            rc=95;
+            if(p->root_uncertain)rc=16;
+            else if(p->card_known){
+                int known=0,conflict=0;
+                for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++){
+                    const struct discovery_root *root=&p->roots[k];
+                    if(root->handle&&root->attached&&root->numa_known){
+                        if(root->numa==-1)known=1;else conflict=1;
+                    }
+                }
+                if(known&&!conflict){
+                    struct nvg_numa_info result={.nid=-1,.status=NVG_NUMA_DISABLED};
+                    *arg=result;rc=0;
+                }
             }
         }
     }
@@ -517,7 +553,14 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                     else if(arg->cmd==NVG_GPU_INIT_STATUS&&data.init.gpu_id!=o->gpu_id)rc=5;
                     else if(arg->cmd==NVG_GPU_DEVICE_IDS&&(data.devices.mask&(data.devices.mask-1u)))rc=5;
                     if(!rc&&!transition)memcpy((void*)(uintptr_t)arg->params,&data,bytes);
-                    if(!rc&&transition)root->attached=arg->cmd==NVG_GPU_ATTACH_IDS;
+                    if(!rc&&arg->cmd==NVG_GPU_ID_INFO){
+                        root->numa_known=1;root->numa=data.info.numa;
+                    }
+                    if(!rc&&transition){
+                        root->attached=arg->cmd==NVG_GPU_ATTACH_IDS;
+                        /* Require a fresh physical ID result after reattach. */
+                        root->numa_known=0;
+                    }
                 }
                 if(!rc){
                     if(arg->cmd==NVG_GPU_ATTACH_IDS){
