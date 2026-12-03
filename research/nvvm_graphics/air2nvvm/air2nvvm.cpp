@@ -790,6 +790,20 @@ struct Lower {
       }
       return r;
     }
+    if (base == "fmedian3") {  // max(min(a, b), min(max(a, b), c))
+      Value *lo = bin(Intrinsic::minnum), *hi = bin(Intrinsic::maxnum);
+      return B.CreateBinaryIntrinsic(Intrinsic::maxnum, lo, B.CreateBinaryIntrinsic(Intrinsic::minnum, hi, a(2)));
+    }
+    if (base == "ldexp" && t->getScalarType()->isFloatTy()) {
+      // x * 2^e as two exact power-of-two multiplies, e clamped to [-252, 254] so each half is a normal exponent
+      Type *it = t->isVectorTy() ? (Type *)VectorType::get(X.i32(), cast<VectorType>(t)) : X.i32();
+      Value *e = a(1);
+      if (e->getType() != it) e = B.CreateVectorSplat(cast<FixedVectorType>(t)->getNumElements(), e);
+      e = B.CreateBinaryIntrinsic(Intrinsic::smin, B.CreateBinaryIntrinsic(Intrinsic::smax, e, ConstantInt::get(it, -252)), ConstantInt::get(it, 254));
+      Value *h = B.CreateAShr(e, ConstantInt::get(it, 1)), *k = B.CreateSub(e, h);
+      auto p2 = [&](Value *n) { return B.CreateBitCast(B.CreateShl(B.CreateAdd(n, ConstantInt::get(it, 127)), ConstantInt::get(it, 23)), t); };
+      return B.CreateFMul(B.CreateFMul(a(0), p2(h)), p2(k));
+    }
     if (base == "isnan") return B.CreateFCmpUNO(a(0), a(0));
     if (base == "isinf") return B.CreateFCmpOEQ(un(Intrinsic::fabs), ConstantFP::getInfinity(a(0)->getType()));
     if (base == "isfinite") return B.CreateFCmpOLT(un(Intrinsic::fabs), ConstantFP::getInfinity(a(0)->getType()));
@@ -819,6 +833,29 @@ struct Lower {
       Value *x = sgn ? B.CreateSExt(a(0), W) : B.CreateZExt(a(0), W), *y = sgn ? B.CreateSExt(a(1), W) : B.CreateZExt(a(1), W);
       return B.CreateTrunc(B.CreateLShr(B.CreateMul(x, y), bits), t);
     }
+    if (base == "mad_sat") {
+      // a * b + c clamped to the type, in twice the width (a legal integer type: NVIDIA's compiler stops on i66).
+      // Signed: the product and the sum fit; unsigned: the product fits, the sum saturates.
+      unsigned bits = t->getScalarSizeInBits(), wb = 2 * bits;
+      Type *W = t->isVectorTy() ? (Type *)VectorType::get(IntegerType::get(X.C, wb), cast<VectorType>(t)) : IntegerType::get(X.C, wb);
+      auto w = [&](unsigned i) { return sgn ? B.CreateSExt(a(i), W) : B.CreateZExt(a(i), W); };
+      Value *p = B.CreateMul(w(0), w(1)), *r;
+      if (sgn) {
+        r = B.CreateAdd(p, w(2));
+        r = B.CreateBinaryIntrinsic(Intrinsic::smax, r, ConstantInt::get(W, APInt::getSignedMinValue(bits).sext(wb)));
+        r = B.CreateBinaryIntrinsic(Intrinsic::smin, r, ConstantInt::get(W, APInt::getSignedMaxValue(bits).sext(wb)));
+      } else {
+        r = B.CreateBinaryIntrinsic(Intrinsic::uadd_sat, p, w(2));
+        r = B.CreateBinaryIntrinsic(Intrinsic::umin, r, ConstantInt::get(W, APInt::getMaxValue(bits).zext(wb)));
+      }
+      return B.CreateTrunc(r, t);
+    }
+    if (base == "mad24" || base == "mul24") {  // the low 24 bits of each factor, sign- or zero-extended
+      Value *k8 = ConstantInt::get(t, 8), *m24 = ConstantInt::get(t, 0xffffff);
+      auto n = [&](Value *v) { return sgn ? B.CreateAShr(B.CreateShl(v, k8), k8) : B.CreateAnd(v, m24); };
+      Value *r = B.CreateMul(n(a(0)), n(a(1)));
+      return base == "mad24" ? B.CreateAdd(r, a(2)) : r;
+    }
     if (base == "abs_diff") {
       Value *gt = sgn ? B.CreateICmpSGT(a(0), a(1)) : B.CreateICmpUGT(a(0), a(1));
       return B.CreateSelect(gt, B.CreateSub(a(0), a(1)), B.CreateSub(a(1), a(0)));
@@ -844,6 +881,75 @@ struct Lower {
       return B.CreateOr(B.CreateAnd(a(0), B.CreateNot(mask)), B.CreateAnd(B.CreateShl(a(1), off), mask));
     }
     return nullptr;
+  }
+
+  // air.pack.* / air.unpack.*: unorm/snorm 4x8 and 2x16 (x in the low bits, round to nearest even), half2x16, rgb565
+  // (x in bits 0..4, y 5..10, z 11..15)
+  Value *pack(CallInst *ci, StringRef name) {
+    bool pk = name.starts_with("air.pack.");
+    StringRef f = name.drop_front(pk ? 9 : 11);
+    Value *x = ci->getArgOperand(0); Type *rt = ci->getType();
+    auto fconst = [&](double d) { return ConstantFP::get(X.f32(), d); };
+    auto clampf = [&](Value *v, double lo, double hi) {
+      return B.CreateBinaryIntrinsic(Intrinsic::minnum, B.CreateBinaryIntrinsic(Intrinsic::maxnum, v, fconst(lo)), fconst(hi));
+    };
+    struct Fmt { const char *name; unsigned n, bits; bool snorm; } fmts[] = {
+        {"unorm4x8.", 4, 8, false}, {"snorm4x8.", 4, 8, true}, {"unorm2x16.", 2, 16, false}, {"snorm2x16.", 2, 16, true}};
+    if (f.starts_with("half2x16.")) {
+      if (pk) {
+        Value *v = x->getType()->getScalarType()->isHalfTy() ? x : B.CreateFPTrunc(x, FixedVectorType::get(B.getHalfTy(), 2));
+        return B.CreateBitCast(v, X.i32());
+      }
+      Value *h = B.CreateBitCast(B.CreateZExtOrTrunc(x, X.i32()), FixedVectorType::get(B.getHalfTy(), 2));
+      return rt->getScalarType()->isHalfTy() ? h : B.CreateFPExt(h, rt);
+    }
+    if (f.starts_with("unorm.rgb565.")) {
+      static const unsigned shift[3] = {0, 5, 11}, mask[3] = {31, 63, 31};
+      if (pk) {
+        Value *acc = nullptr;
+        for (unsigned k = 0; k < 3; ++k) {
+          Value *c = B.CreateExtractElement(x, k);
+          if (!c->getType()->isFloatTy()) c = B.CreateFPExt(c, X.f32());
+          c = B.CreateUnaryIntrinsic(Intrinsic::rint, B.CreateFMul(clampf(c, 0, 1), fconst(mask[k])));
+          Value *u = B.CreateShl(B.CreateFPToUI(c, X.i32()), shift[k]);
+          acc = acc ? B.CreateOr(acc, u) : u;
+        }
+        return B.CreateTrunc(acc, rt);
+      }
+      Value *w = B.CreateZExtOrTrunc(x, X.i32()), *r = UndefValue::get(FixedVectorType::get(X.f32(), 3));
+      for (unsigned k = 0; k < 3; ++k) {
+        Value *c = B.CreateUIToFP(B.CreateAnd(B.CreateLShr(w, shift[k]), mask[k]), X.f32());
+        r = B.CreateInsertElement(r, B.CreateFDiv(c, fconst(mask[k])), k);
+      }
+      return rt->getScalarType()->isFloatTy() ? r : B.CreateFPTrunc(r, rt);
+    }
+    for (auto &m : fmts) {
+      if (!f.starts_with(m.name)) continue;
+      double scale = m.snorm ? (1u << (m.bits - 1)) - 1 : (1u << m.bits) - 1;
+      unsigned fieldMask = (1u << m.bits) - 1;
+      if (pk) {
+        Value *acc = nullptr;
+        for (unsigned k = 0; k < m.n; ++k) {
+          Value *c = B.CreateExtractElement(x, k);
+          if (!c->getType()->isFloatTy()) c = B.CreateFPExt(c, X.f32());
+          c = B.CreateUnaryIntrinsic(Intrinsic::rint, B.CreateFMul(clampf(c, m.snorm ? -1 : 0, 1), fconst(scale)));
+          Value *u = B.CreateAnd(m.snorm ? B.CreateFPToSI(c, X.i32()) : B.CreateFPToUI(c, X.i32()), fieldMask);
+          if (k) u = B.CreateShl(u, k * m.bits);
+          acc = acc ? B.CreateOr(acc, u) : u;
+        }
+        return B.CreateZExtOrTrunc(acc, rt);
+      }
+      Value *w = B.CreateZExtOrTrunc(x, X.i32()), *r = UndefValue::get(FixedVectorType::get(X.f32(), m.n));
+      for (unsigned k = 0; k < m.n; ++k) {
+        Value *field = B.CreateTrunc(B.CreateLShr(w, k * m.bits), IntegerType::get(X.C, m.bits));
+        Value *c = m.snorm ? B.CreateSIToFP(field, X.f32()) : B.CreateUIToFP(field, X.f32());
+        c = B.CreateFDiv(c, fconst(scale));
+        if (m.snorm) c = B.CreateBinaryIntrinsic(Intrinsic::maxnum, c, fconst(-1));
+        r = B.CreateInsertElement(r, c, k);
+      }
+      return rt->getScalarType()->isFloatTy() ? r : B.CreateFPTrunc(r, rt);
+    }
+    fail("intrinsic", "AIR intrinsic not supported yet: " + name);
   }
 
   // nullptr: lowered and erased (void); otherwise the replacement
@@ -887,6 +993,26 @@ struct Lower {
                n.starts_with("air.get_array_size_") || n.starts_with("air.get_num_mip_levels_") || n.starts_with("air.get_num_samples_"))
       r = texture(ci, n);
     else if (n == "air.get_read_sampler") r = Constant::getNullValue(ci->getType());
+    else if (n.starts_with("air.pack.") || n.starts_with("air.unpack.")) r = pack(ci, n);
+    else if (n.starts_with("air.load.device_coherent.") || n.starts_with("air.load.system_coherent.")) {
+      // a coherent load: relaxed atomic at device scope, so it is not served from a stale L1 line
+      Type *rt = ci->getType();
+      auto *li = B.CreateLoad(rt, ci->getArgOperand(0)); li->setAtomic(AtomicOrdering::Monotonic);
+      li->setAlignment(Align(rt->getPrimitiveSizeInBits() / 8)); r = li;
+    } else if (n.starts_with("air.store.device_coherent.") || n.starts_with("air.store.system_coherent.")) {
+      Value *v = ci->getArgOperand(0);
+      auto *si = B.CreateStore(v, ci->getArgOperand(1)); si->setAtomic(AtomicOrdering::Monotonic);
+      si->setAlignment(Align(v->getType()->getPrimitiveSizeInBits() / 8));
+    } else if (n.starts_with("air.is_uniform.")) {
+      // the same value in every active lane: compare with the first active lane's value
+      X.usesSubgroup = true;
+      Value *v = ci->getArgOperand(0);
+      if (v->getType()->isIntegerTy(1)) v = B.CreateZExt(v, X.i32());
+      Value *first = B.CreateBinaryIntrinsic(Intrinsic::cttz, ballot(B.getTrue()), B.getTrue());
+      Value *v0 = shfl("idx", v, first, 31);
+      Value *eq = v->getType()->isVectorTy() ? B.CreateAndReduce(B.CreateICmpEQ(v, v0)) : B.CreateICmpEQ(v, v0);
+      r = vote(0, eq);
+    }
     else if (n.starts_with("air.any") || n.starts_with("air.all")) {
       Value *v = ci->getArgOperand(0);
       r = v->getType()->isVectorTy() ? (n.starts_with("air.any") ? B.CreateOrReduce(v) : B.CreateAndReduce(v)) : v;

@@ -3569,8 +3569,20 @@
   "module": "nmd-pr36/tools/air-nir/metal/coherent.air",
   "entry": "coherent_k",
   "stage": "kernel",
-  "category": "pending-intrinsic",
-  "message": "AIR intrinsic not supported yet: air.load.device_coherent.f32.p1f32; AIR intrinsic not supported yet: air.load.device_coherent.i32.p1i32; AIR intrinsic not supported yet: air.store.device_coherent.f32.p1f32; AIR intrinsic not supported yet: air.store.device_coherent.i32.p1i32"
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.load.device_coherent.f32.p1f32",
+   "air.load.device_coherent.i32.p1i32",
+   "air.store.device_coherent.f32.p1f32",
+   "air.store.device_coherent.i32.p1i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 96,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__coherent.air__coherent_k.nvuc"
  },
  {
   "module": "nmd-pr36/tools/air-nir/metal/const_table.air",
@@ -3962,15 +3974,32 @@
   "module": "nmd-pr36/tools/air-nir/metal/mad_sat.air",
   "entry": "mad_sat_k",
   "stage": "kernel",
-  "category": "pending-intrinsic",
-  "message": "AIR intrinsic not supported yet: air.mad_sat.s.i32; AIR intrinsic not supported yet: air.mad_sat.u.i32"
+  "air_intrinsics": [
+   "air.mad_sat.s.i32",
+   "air.mad_sat.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 376,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__mad_sat.air__mad_sat_k.nvuc"
  },
  {
   "module": "nmd-pr36/tools/air-nir/metal/mad_sat.air",
   "entry": "mad_sat_v",
   "stage": "kernel",
-  "category": "pending-intrinsic",
-  "message": "AIR intrinsic not supported yet: air.mad_sat.s.v4i32"
+  "air_intrinsics": [
+   "air.mad_sat.s.v4i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 256,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__mad_sat.air__mad_sat_v.nvuc"
  },
  {
   "module": "nmd-pr36/tools/air-nir/metal/mat_const.air",
@@ -3991,15 +4020,65 @@
   "module": "nmd-pr36/tools/air-nir/metal/math_lib.air",
   "entry": "math_lib",
   "stage": "kernel",
-  "category": "pending-intrinsic",
-  "message": "AIR intrinsic not supported yet: air.mad24.s.i32"
+  "air_intrinsics": [
+   "air.abs_diff.s.i32",
+   "air.acos.f32",
+   "air.add_sat.s.i32",
+   "air.asin.f32",
+   "air.atan2.f32",
+   "air.ceil.f32",
+   "air.clamp.f32",
+   "air.convert.f.f32.u.i1",
+   "air.exp2.f32",
+   "air.extract_bits.s.i32",
+   "air.extract_bits.u.i32",
+   "air.fabs.f32",
+   "air.fma.f16",
+   "air.fmod.f32",
+   "air.fract.f32",
+   "air.hadd.u.i32",
+   "air.insert_bits.u.i32",
+   "air.log.f32",
+   "air.mad24.s.i32",
+   "air.mix.f32",
+   "air.pow.f32",
+   "air.reverse_bits.i32",
+   "air.rhadd.s.i32",
+   "air.round.f32",
+   "air.saturate.f32",
+   "air.sign.f32",
+   "air.sinh.f32",
+   "air.sub_sat.s.i32",
+   "air.trunc.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 352,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__math_lib.air__math_lib.nvuc"
  },
  {
   "module": "nmd-pr36/tools/air-nir/metal/metal_edge.air",
   "entry": "minmax_nan",
   "stage": "kernel",
-  "category": "pending-intrinsic",
-  "message": "AIR intrinsic not supported yet: air.fmedian3.f32"
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.fast_fmin.f32",
+   "air.fmax.f32",
+   "air.fmax3.f32",
+   "air.fmedian3.f32",
+   "air.fmin.f32",
+   "air.fmin3.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 104,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__metal_edge.air__minmax_nan.nvuc"
  },
  {
   "module": "nmd-pr36/tools/air-nir/metal/metal_edge.air",
@@ -4077,15 +4156,46 @@
   "module": "nmd-pr36/tools/air-nir/metal/pack.air",
   "entry": "pack",
   "stage": "kernel",
-  "category": "pending-intrinsic",
-  "message": "AIR intrinsic not supported yet: air.ldexp.f32; AIR intrinsic not supported yet: air.ldexp.v4f32; AIR intrinsic not supported yet: air.pack.snorm2x16.v2f32; AIR intrinsic not supported yet: air.pack.snorm4x8.v4f32; AIR intrinsic not supported yet: air.pack.unorm2x16.v2f32; AIR intrinsic not supported yet: air.pack.unorm4x8.v4f32; AIR intrinsic not supported yet: air.unpack.snorm2x16.v2f32; AIR intrinsic not supported yet: air.unpack.snorm4x8.v4f32; AIR intrinsic not supported yet: air.unpack.unorm2x16.v2f16; AIR intrinsic not supported yet: air.unpack.unorm2x16.v2f32; AIR intrinsic not supported yet: air.unpack.unorm4x8.v4f16; AIR intrinsic not supported yet: air.unpack.unorm4x8.v4f32"
+  "air_intrinsics": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f32.f.v3f16",
+   "air.ldexp.f32",
+   "air.ldexp.v4f32",
+   "air.pack.snorm2x16.v2f32",
+   "air.pack.snorm4x8.v4f32",
+   "air.pack.unorm2x16.v2f32",
+   "air.pack.unorm4x8.v4f32",
+   "air.unpack.snorm2x16.v2f32",
+   "air.unpack.snorm4x8.v4f32",
+   "air.unpack.unorm2x16.v2f16",
+   "air.unpack.unorm2x16.v2f32",
+   "air.unpack.unorm4x8.v4f16",
+   "air.unpack.unorm4x8.v4f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 512,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__pack.air__pack.nvuc"
  },
  {
   "module": "nmd-pr36/tools/air-nir/metal/pack565_bias.air",
   "entry": "pack565",
   "stage": "kernel",
-  "category": "pending-intrinsic",
-  "message": "AIR intrinsic not supported yet: air.pack.unorm.rgb565.v3f16; AIR intrinsic not supported yet: air.pack.unorm.rgb565.v3f32"
+  "air_intrinsics": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.pack.unorm.rgb565.v3f16",
+   "air.pack.unorm.rgb565.v3f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 120,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__pack565_bias.air__pack565.nvuc"
  },
  {
   "module": "nmd-pr36/tools/air-nir/metal/pack565_bias.air",
@@ -4569,8 +4679,19 @@
   "module": "nmd-pr36/tools/air-nir/metal/tex_pixel_array.air",
   "entry": "tex_pixel_array",
   "stage": "kernel",
-  "category": "pending-intrinsic",
-  "message": "AIR intrinsic not supported yet: air.is_uniform.i32"
+  "air_intrinsics": [
+   "air.is_uniform.i32",
+   "air.sample_texture_2d_array.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "table",
+   "push",
+   "sampler"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 120,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_pixel_array.air__tex_pixel_array.nvuc"
  },
  {
   "module": "nmd-pr36/tools/air-nir/metal/tex_pixmodes.air",
@@ -4801,8 +4922,17 @@
   "module": "nmd-pr36/tools/air-nir/metal/unpack565.air",
   "entry": "unpack565",
   "stage": "kernel",
-  "category": "pending-intrinsic",
-  "message": "AIR intrinsic not supported yet: air.unpack.unorm.rgb565.v3f16; AIR intrinsic not supported yet: air.unpack.unorm.rgb565.v3f32"
+  "air_intrinsics": [
+   "air.unpack.unorm.rgb565.v3f16",
+   "air.unpack.unorm.rgb565.v3f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 112,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__unpack565.air__unpack565.nvuc"
  },
  {
   "module": "nmd-pr36/tools/air-nir/metal/vec_ops.air",

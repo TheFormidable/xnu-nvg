@@ -107,9 +107,9 @@ sirven para que NVIDIA nos muestre su dialecto (catálogos), nunca como camino d
 - **Corpus real**: MetalTest y los fixtures del PR #36 compilados con el Metal Toolchain de Apple
   (macOS 26.7.3, metalfe-32023.883): 217 módulos, **464 funciones de entrada**.
   `tools/classify_corpus.py` las pasa todas por air2nvvm + NVIDIA (CPU) y las clasifica:
-  **251 compilan a ucode sm_120** (109 kernels, 77 fragment, 65 vertex; ejecución en GPU aún no
+  **260 compilan a ucode sm_120** (118 kernels, 77 fragment, 65 vertex; ejecución en GPU aún no
   verificada), 122 con metadatos pendientes, 32 recursos pendientes, 32 etapas no traducidas
-  (visible/mesh/object/intersection), 22 intrínsecos pendientes, 3 errores del compilador de
+  (visible/mesh/object/intersection), 13 intrínsecos pendientes, 3 errores del compilador de
   NVIDIA y 2 de legalización. Detalle por función en `results/620.70.06-sm120/air-corpus/`.
 - **air2nvvm v1** (`air2nvvm/air2nvvm.cpp`): lee metallib, `.air` envuelto, bitcode o texto;
   `--entry`; kernels (ids por `read.sreg` + `nv.glv.adjust_*`, ABI de push de 48 B de NVMTL),
@@ -119,7 +119,8 @@ sirven para que NVIDIA nos muestre su dialecto (catálogos), nunca como camino d
   texturas, samplers (de argumento y constexpr) e imágenes con los intrínsecos de NVIDIA
   (`tex.fetch/load/gather/query`, `surface.load/store`), derivadas, discard, interpolación
   perspective/flat/no_perspective/centroid, function constants (`--fc`), conversiones con
-  saturación y la mayoría de la matemática AIR. El cuerpo LLVM del shader se conserva; solo se
+  saturación, pack/unpack (unorm/snorm 4x8 y 2x16, half2x16, rgb565), mad_sat, mad24/mul24,
+  ldexp, fmedian3, loads/stores device_coherent, is_uniform y la mayoría de la matemática AIR. El cuerpo LLVM del shader se conserva; solo se
   reescriben llamadas `air.*`, argumentos y espacios de direcciones. Lo no soportado se rechaza
   con categoría, nunca se adivina.
 - **Registros GLVC de 264 bytes** (`tools/glvc_records.py`): generador escrito desde cero,
@@ -136,6 +137,19 @@ sirven para que NVIDIA nos muestre su dialecto (catálogos), nunca como camino d
 - Plantillas de etapa con `glvOptLevel NONE` y `dp` en cero: compilación válida pero no el
   contrato de producción. `air2glvc.py --opt 3` y la captura real del driver quedan para la
   siguiente ronda.
+
+- **Integración con el backend propietario** (`interpose/`, también en la rama
+  `claude/air2nvvm-interpose` desde Stage 145): un gancho opcional del cargador in-process
+  (`NVG_LINK_INTERPOSE`) envuelve solo la búsqueda de funciones GLV de libnvidia-glvkspirv.
+  - Captura: por cada compilación guarda el GLVC del propio driver (el contrato real: dp, cgopts,
+    glvOptLevel, registros), el SPIR-V y el NVuc.
+  - Sustitución: compila los shaders del mapa desde el GLVC de air2nvvm (`GLVDeserializeGLVC`),
+    con dp/cgopts/opt/localSize del GLVC real del mismo shader. El NVuc entra en el resultado del
+    driver.
+  - Probado en CPU con las bibliotecas reales: el ida y vuelta da ucode idéntico, y la sustitución
+    de `core:integerOracle` compila.
+  - `s145/air2nvvm-run.sh` hace la captura y las ejecuciones físicas en la RTX 5050 (pendiente de
+    la ventana GPU del hilo MetalTest).
 
 ## Reproducir
 
