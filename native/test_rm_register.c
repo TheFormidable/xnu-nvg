@@ -37,14 +37,15 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         assert(a->root==0x1234&&a->parent==0x6789&&a->size==24);
         struct nvg_legacy_virtual *v=(void*)(uintptr_t)a->params;
         assert(!v->offset&&!v->limit&&v->vaspace==0x89ab&&!v->pad);
-        legacy_allocs++;v->limit=0xfffffff;a->object=0x9abd;a->status=0;return 0;
+        legacy_allocs++;v->limit=UINT64_C(0x1ffffffffffffff);a->object=0x9abd;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_VASPACE){
         assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==56);
         struct nvg_va_params *va=(void*)(uintptr_t)a->params;
         assert(va->flags==NVG_VA_RETRY_SYS&&(va->base==NVG_VA_BASE||!va->base)&&!va->size);
-        if(!va->base)va->base=UINT64_C(0x10000);
-        vas++;va->size=UINT64_C(0x10000000000);a->object=0x89ab;a->status=0;return 0;
+        if(!va->base){va->base=UINT64_C(0x100000);va->size=UINT64_C(0x1fffffffff00000);}
+        else va->size=UINT64_C(0x10000000000);
+        vas++;a->object=0x89ab;a->status=0;return 0;
     }
     assert(a->cls==NVG_ROOT_CLIENT&&!a->root&&!a->parent&&!a->object);
     a->object=0x1234+roots++;a->status=0;return 0;
@@ -316,7 +317,7 @@ int main(void){
 #else
             assert(!nvg_guest_root_alloc(c,&vc)&&!vc.status);
 #endif
-            assert(vas==2&&vp.base==UINT64_C(0x10000)&&vp.size==UINT64_C(0x10000000000));
+            assert(vas==2&&vp.base==UINT64_C(0x100000)&&vp.size==UINT64_C(0x1fffffffff00000));
             int export_fd=nvg_guest_open("/dev/nvidiactl",2,0);
             assert(export_fd>=3);
             struct nvg_attach_fd attach={0};
@@ -339,8 +340,10 @@ int main(void){
             struct nvg_legacy_virtual lv={.vaspace=vc.object};
             struct nvg_rm_alloc64 la={.root=a.object,.parent=dc.object,.object=0xfade0004,.cls=NVG_RM_LEGACY_VIRTUAL,.params=(uintptr_t)&lv};
             lv.vaspace=0x89ab;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&la)==-1&&*e==95&&!legacy_allocs);
-            lv.vaspace=vc.object;
-            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&la)&&!la.status&&legacy_allocs==1&&lv.limit==0xfffffff&&lv.vaspace==vc.object);
+            lv.vaspace=vc.object;lv.limit=UINT64_C(0x200000000000000);
+            assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&la)==-1&&*e==95&&!legacy_allocs);
+            lv.limit=0;
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&la)&&!la.status&&legacy_allocs==1&&lv.limit==UINT64_C(0x1ffffffffffffff)&&lv.vaspace==vc.object);
             assert(nvg_guest_root_free(c,&vf)==-1&&*e==16);
             struct nvg_rm_free lf={.root=a.object,.parent=dc.object,.object=la.object};
             assert(!nvg_guest_root_free(c,&lf)&&!lf.status&&legacy_frees==1);

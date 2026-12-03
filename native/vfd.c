@@ -4,6 +4,7 @@
 #include "blackwell_packet.h"
 #include <pthread.h>
 #include <string.h>
+#include <stdio.h>
 #define MAX 128
 #define DISCOVERY_ROOT_MAX 8
 struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,legacy_guest,legacy_native,share_client;uint64_t va_base,va_limit;int probed,attached,numa_known;int32_t numa;};
@@ -1129,11 +1130,13 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
         r->va_guest=arg->object;r->va_native=q.object;
         /* NVIDIA NV_VASPACE_ALLOCATION_PARAMETERS: base=0 requests RM's
          * default, NOT a mapping at zero (ALLOW_ZERO_ADDRESS is not set). */
-        if(!va.base||va.base<input.base||va.size<=va.base||
+        if(!va.base||va.base<input.base||!va.size||va.size-1>UINT64_MAX-va.base||
            (va.base&4095u)||(va.size&4095u)){
             o->root_uncertain=1;return 5;
         }
-        r->va_base=va.base;r->va_limit=va.size;
+        /* vaspace_api.c: vaSize = vasLimit - vaBase + 1.
+         * Store the inclusive absolute end, NOT the returned length. */
+        r->va_base=va.base;r->va_limit=va.base+(va.size-1);
         va.pad=va.pad2=0;
         memcpy((void*)(uintptr_t)arg->params,&va,sizeof(va));
     }
@@ -1208,8 +1211,8 @@ static int alloc_discovery_legacy(struct object *o,struct nvg_rm_alloc *arg){
     struct nvg_legacy_virtual in;
     memcpy(&in,(const void*)(uintptr_t)arg->params,sizeof(in));
     if(in.pad||(in.vaspace&&in.vaspace!=r->va_guest)||
-       (in.offset&&(in.offset<r->va_base||in.offset>=r->va_limit))||
-       (in.limit&&(in.limit<in.offset||in.limit>=r->va_limit)))return 95;
+       (in.offset&&(in.offset<r->va_base||in.offset>r->va_limit))||
+       (in.limit&&(in.limit<in.offset||in.limit>r->va_limit)))return 95;
     struct nvg_legacy_virtual p={.offset=in.offset,.limit=in.limit,
         .vaspace=in.vaspace?r->va_native:0};
     const uint32_t native_va=p.vaspace;
@@ -1224,11 +1227,36 @@ static int alloc_discovery_legacy(struct object *o,struct nvg_rm_alloc *arg){
            q.object==r->va_native||q.object==r->heap_memory)rc=5;
         else{
             r->legacy_guest=arg->object;r->legacy_native=q.object;
+            /* virt_mem_range.c: maxVA = vasLimit + 1, returned limit = maxVA - 1.
+             * For explicit VASPACE the inclusive limit can equal the absolute end. */
             if(p.vaspace!=native_va||p.offset!=in.offset||p.limit<p.offset||
-               (in.vaspace&&p.limit>=r->va_limit))rc=5;
+               (in.limit&&p.limit!=in.limit)||
+               (in.vaspace&&p.limit!=(in.limit?in.limit:r->va_limit))){
+                fprintf(stderr,"NVG_LEGACY_VIRTUAL_RANGE_MISMATCH offset=0x%llx limit=0x%llx expected_end=0x%llx vaspace_match=%d\n",
+                    (unsigned long long)p.offset,(unsigned long long)p.limit,
+                    (unsigned long long)(in.limit?in.limit:r->va_limit),p.vaspace==native_va);
+                /* The allocation envelope and returned handle are already proven.
+                 * Roll back exactly that object, so a bad payload need not poison
+                 * the entire control file if native RM confirms the free. */
+                struct nvg_rm_free f={.root=r->handle,.parent=r->device_native,
+                    .object=r->legacy_native,.status=UINT32_MAX};
+                int fr=root_free(context,o->cookie,&f);
+                if(!fr&&!f.status&&f.root==r->handle&&f.parent==r->device_native&&
+                   f.object==r->legacy_native){
+                    r->legacy_guest=r->legacy_native=0;
+                    fprintf(stderr,"NVG_LEGACY_VIRTUAL_ROLLBACK status=0x0\n");
+                    return 5;
+                }
+                rc=5;
+            }
         }
     }
-    if(rc){o->root_uncertain=1;return rc;}
+    if(rc){
+        fprintf(stderr,"NVG_LEGACY_VIRTUAL_NATIVE_REJECT rc=%d status=0x%x native_object=0x%x base=0x%llx end=0x%llx returned_limit=0x%llx\n",
+            rc,q.status,q.object,(unsigned long long)r->va_base,
+            (unsigned long long)r->va_limit,(unsigned long long)p.limit);
+        o->root_uncertain=1;return rc;
+    }
     if(!q.status){p.vaspace=in.vaspace;p.pad=0;memcpy((void*)(uintptr_t)arg->params,&p,sizeof(p));}
     arg->status=q.status;return 0;
 }
