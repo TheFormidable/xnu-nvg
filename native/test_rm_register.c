@@ -242,7 +242,7 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
             p->class_id=p->object-0xbee10000u;p->engine_id=1;p->class_engine=0x123;
         }else{
             struct nvg_channel_control_word *p=(void*)(uintptr_t)q->params;
-            assert(q->size==4&&p->value==(q->cmd==NVG_CHANNEL_TOKEN?0:1));
+            assert(q->size==4&&p->value==(q->cmd==NVG_CHANNEL_TOKEN?0:q->cmd==NVG_CHANNEL_TOKEN_INDEX&&q->object==0xbee04001u?2:1));
             if(q->cmd==NVG_CHANNEL_TOKEN)p->value=0xaabb;
         }
         q->status=0;return 0;
@@ -1206,7 +1206,9 @@ int main(void){
                 struct nvg_channel_schedule sch={.enable=1};cq.cmd=NVG_CHANNEL_SCHEDULE;cq.params=(uintptr_t)&sch;cq.size=3;
                 assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status);
                 cq.cmd=NVG_CHANNEL_TOKEN_INDEX;cq.params=(uintptr_t)&w;cq.size=4;
-                assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status);
+                w.value=0;assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==95);
+                w.value=256;assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==95);
+                w.value=n?2:1;assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status);
                 cq.cmd=NVG_CHANNEL_TOKEN;w.value=0;
                 assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status&&w.value==0xaabb);
                 if(!n){
@@ -1226,8 +1228,9 @@ int main(void){
                         assert(!nvg_guest_gpu_info(oc,&eq)&&!eq.status&&ce.object==eng.object&&ce.class_id==classes[j]);
                     }
                 }
-                struct nvg_rm_free chf={.root=oroot.object,.parent=channel_a.parent,.object=channel_a.object};
-                assert(!nvg_guest_root_free(oc,&chf)&&!chf.status);
+                struct nvg_rm_free chf={.root=oroot.object,.parent=osa.object,.object=channel_a.object};
+                assert(nvg_guest_root_free(oc,&chf)==-1&&*e==22);
+                chf.parent=oda.object;assert(!nvg_guest_root_free(oc,&chf)&&!chf.status);
             }
             assert(channel_allocs==2&&channel_frees==2&&engine_allocs==4&&engine_frees==4&&channel_schedules==4&&sem_unbinds==1);
             struct nvg_rm_free notifier_f={.root=oroot.object,.parent=oda.object,.object=notifier_a.object};
