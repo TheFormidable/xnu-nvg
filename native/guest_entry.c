@@ -151,6 +151,41 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         *nvg_errno_location()=95;return -1;
 #endif
     }
+    /* Native channel and engine creation use the class-specific ABI, even
+     * when Linux's legacy ALLOC64 size field is zero. */
+    if(x.cls==NVG_RM_GPFIFO||x.cls==NVG_RM_COPY||x.cls==NVG_RM_2D||
+       x.cls==NVG_RM_3D||x.cls==NVG_RM_COMPUTE){
+        if(x.flags||x.rights||!x.root||!x.parent||!x.object){*nvg_errno_location()=95;return -1;}
+        union {struct nvg_channel_params channel;uint32_t ce[2];} p={0};
+        size_t size=x.cls==NVG_RM_GPFIFO?sizeof(p.channel):x.cls==NVG_RM_COPY&&x.params?sizeof(p.ce):0;
+        if((x.size&&x.size!=size)||!!x.params!=!!size){*nvg_errno_location()=95;return -1;}
+        if(size){
+#ifdef __APPLE__
+            mach_vm_size_t copied=0;
+            if(mach_vm_read_overwrite(mach_task_self(),x.params,size,(mach_vm_address_t)(uintptr_t)&p,&copied)!=KERN_SUCCESS||copied!=size){*nvg_errno_location()=14;return -1;}
+#else
+            memcpy(&p,(const void*)(uintptr_t)x.params,size);
+#endif
+        }
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,
+            .params=size?(uintptr_t)&p:0,.size=(uint32_t)size,.status=x.status};
+        int rc=nvg_guest_root_alloc(fd,&a);
+        if(!rc){
+            if(!a.status&&x.cls==NVG_RM_GPFIFO){
+#ifdef __APPLE__
+                if(mach_vm_write(mach_task_self(),x.params,(vm_offset_t)(uintptr_t)&p,(mach_msg_type_number_t)size)!=KERN_SUCCESS){
+                    struct nvg_rm_free free_channel={.root=x.root,.parent=x.parent,.object=x.object};
+                    (void)nvg_guest_root_free(fd,&free_channel);*nvg_errno_location()=14;return -1;
+                }
+#else
+                memcpy((void*)(uintptr_t)x.params,&p,size);
+#endif
+            }
+            arg->status=a.status;
+            if(nvg_io_take())fprintf(stderr,"NVG_ALLOC64_RESULT class=0x%x status=0x%x source=native_rm\n",x.cls,a.status);
+        }
+        return rc;
+    }
     if((x.cls==NVG_RM_TSG||x.cls==NVG_RM_CTXSHARE)&&!x.size&&!x.flags&&!x.rights&&x.root&&x.parent&&x.parent!=x.root&&x.object&&x.params){
         union {struct nvg_tsg_params tsg;struct nvg_ctxshare_params ctx;} t={0};
         size_t size=x.cls==NVG_RM_TSG?sizeof(t.tsg):sizeof(t.ctx);
