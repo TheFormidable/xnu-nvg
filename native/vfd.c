@@ -20,14 +20,24 @@ struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,clai
 struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt;uint64_t size,offset,bound_offset,bound_size;struct discovery_subres mapping;};
 #define DISCOVERY_CHANNEL_MAX 32
 #define DISCOVERY_ENGINE_MAX 16
+#define DISCOVERY_SEM_MAX 16
+#define NVG_RM_SEMAPHORE 0xdau
+#define NVG_SEM_BIND 0xda0002u
+#define NVG_SEM_UNBIND 0xda0006u
+struct nvg_worker_sem_params {uint32_t memory,max_memory;uint64_t flags;};
+struct nvg_worker_sem_bind {uint32_t channel,count,indices[8];};
+_Static_assert(sizeof(struct nvg_worker_sem_params)==16&&sizeof(struct nvg_worker_sem_bind)==40,"semaphore surface ABI");
+struct discovery_semaphore {uint32_t guest,native,memory,max_memory;};
+struct discovery_sem_binding {uint32_t surface;struct nvg_worker_sem_bind bind;};
 struct discovery_engine {uint32_t guest,native,cls;};
-struct discovery_channel {uint32_t guest,native,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine;unsigned bound,scheduled;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];};
+struct discovery_channel {uint32_t guest,native,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine;unsigned bound,scheduled;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
 struct discovery_tsg {uint32_t guest,native,ctx_guest,ctx_native;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
 static int root_native_used(const struct discovery_root *r,uint32_t h){
+    if(h)for(unsigned i=0;i<DISCOVERY_SEM_MAX;i++)if(r->sems[i].native==h)return 1;
     if(h)for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){if(r->channels[i].native==h)return 1;for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(r->channels[i].engines[k].native==h)return 1;}
     if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native==h||r->tsg[k].ctx_native==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==h)return 1;
@@ -36,6 +46,7 @@ static int root_native_used(const struct discovery_root *r,uint32_t h){
         h==r->fbmem_native||h==r->regmem_native||h==r->va_native||h==r->heap_memory||h==r->heap_virtual||h==r->legacy_native||h==r->display_native);
 }
 static int root_guest_used(const struct discovery_root *r,uint32_t h){
+    if(h)for(unsigned i=0;i<DISCOVERY_SEM_MAX;i++)if(r->sems[i].guest==h)return 1;
     if(h)for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){if(r->channels[i].guest==h)return 1;for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(r->channels[i].engines[k].guest==h)return 1;}
     if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].guest==h||r->tsg[k].ctx_guest==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==h)return 1;
@@ -862,6 +873,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
 /* The only new mutable channel controls are typed and restricted to the
  * owned, delayed-scheduling graphics channel. No enable or doorbell path. */
 static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg);
+static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg);
 static int channel_control(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery)return worker_channel_command(fd,arg);
     if(arg->flags||arg->size!=sizeof(struct nvg_channel_control_word))return 95;
@@ -1460,6 +1472,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
         pthread_mutex_lock(&lock);int discovery=root_discovery!=NULL;pthread_mutex_unlock(&lock);
         if(discovery)return discover_root(fd,arg);
     }
+    if(root_discovery&&(arg->cmd==NVG_SEM_BIND||arg->cmd==NVG_SEM_UNBIND))return worker_sem_control(fd,arg);
     if(root_discovery&&arg->cmd==NVG_CHANNEL_CLASS_ENGINE)return worker_channel_command(fd,arg);
     if(arg->cmd==NVG_CHANNEL_SCHEDULE)return channel_schedule(fd,arg);
     if(arg->cmd==NVG_CHANNEL_BIND||arg->cmd==NVG_CHANNEL_TOKEN_INDEX||arg->cmd==NVG_CHANNEL_TOKEN)return channel_control(fd,arg);
@@ -2183,6 +2196,93 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* A semaphore surface ties RM notifications to owned memory and channels.
+ * This is distinct from Linux OS-event descriptors (0x79/0xce). */
+static struct discovery_semaphore *worker_find_sem(struct discovery_root *r,uint32_t h){
+    if(r&&h)for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)if(r->sems[k].guest==h&&r->sems[k].native)return &r->sems[k];
+    return NULL;
+}
+static int worker_alloc_sem(struct object *o,struct nvg_rm_alloc *arg){
+    struct discovery_root *r=find_discovery_root(o,arg->root);
+    if(o->root_uncertain)return 16;
+    if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->subdevice_native||
+       arg->parent!=r->subdevice_guest||!arg->object||root_guest_used(r,arg->object))return 22;
+    if(arg->size!=sizeof(struct nvg_worker_sem_params))return 95;
+    struct nvg_worker_sem_params p={0};
+    int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
+    if(p.flags||!p.memory)return 95;
+    struct discovery_heap_extra *m=worker_heap(r,p.memory),*max=worker_heap(r,p.max_memory);
+    if(!m||m->virt||!m->mapping.claimed||!m->mapping.map.io_live||
+       (p.max_memory&&(!max||max->virt||!max->mapping.claimed||!max->mapping.map.io_live)))return 22;
+    unsigned k=0;while(k<DISCOVERY_SEM_MAX&&r->sems[k].native)k++;
+    if(k==DISCOVERY_SEM_MAX)return 28;
+    struct nvg_worker_sem_params in=p;
+    struct nvg_rm_alloc q={.root=r->handle,.parent=r->subdevice_native,.cls=NVG_RM_SEMAPHORE,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+    rc=root_alloc(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->subdevice_native||q.cls!=NVG_RM_SEMAPHORE||
+       q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
+       (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
+    if(rc)o->root_uncertain=1;
+    else{if(!q.status)r->sems[k]=(struct discovery_semaphore){.guest=arg->object,.native=q.object,.memory=in.memory,.max_memory=in.max_memory};arg->status=q.status;}
+    fprintf(stderr,"NVG_ICD_SEMAPHORE_NATIVE rc=%d status=0x%x\n",rc,q.status);
+    return rc;
+}
+static int worker_sem_binding(struct object *o,struct discovery_root *r,struct discovery_semaphore *sem,struct discovery_channel *c,struct nvg_worker_sem_bind *p,uint32_t cmd,uint32_t *status){
+    struct nvg_worker_sem_bind local=*p;
+    local.channel=c->native;
+    struct nvg_rm_control q={.client=r->handle,.object=sem->native,.cmd=cmd,.params=(uintptr_t)&local,.size=sizeof(local),.status=UINT32_MAX};
+    int rc=root_discovery(context,o->cookie,&q);
+    if(!rc&&(q.client!=r->handle||q.object!=sem->native||q.cmd!=cmd||q.flags||
+       q.params!=(uintptr_t)&local||q.size!=sizeof(local)||q.status==UINT32_MAX))rc=5;
+    if(rc)o->root_uncertain=1;else *status=q.status;
+    return rc;
+}
+static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->flags||arg->size!=sizeof(struct nvg_worker_sem_bind))return 95;
+    struct nvg_worker_sem_bind p={0};
+    int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
+    if(p.count>8)return 95;
+    for(unsigned k=0;k<p.count;k++){
+        uint32_t n=p.indices[k];
+        /* Public GR/CE and FIFO trap notification indexes only. */
+        if(!(n==12||n==35||(n>=23&&n<=32)||(n>=146&&n<=152)||(n>=166&&n<=175)))return 95;
+    }
+    memset(p.indices+p.count,0,(8-p.count)*sizeof(uint32_t));
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
+        struct discovery_semaphore *sem=worker_find_sem(r,arg->object);
+        struct discovery_channel *c=worker_find_channel(r,p.channel);
+        if(o->device)rc=25;
+        else if(o->root_uncertain)rc=16;
+        else if(!root_discovery||!r||!root_access(r)||!sem||!c||!c->bound)rc=22;
+        else{
+            unsigned k=0;while(k<DISCOVERY_SEM_MAX&&c->sem[k].surface&&c->sem[k].surface!=sem->guest)k++;
+            if(k==DISCOVERY_SEM_MAX)rc=28;
+            else if(arg->cmd==NVG_SEM_BIND&&c->sem[k].surface)rc=16;
+            else if(arg->cmd==NVG_SEM_UNBIND&&(!c->sem[k].surface||memcmp(&p,&c->sem[k].bind,sizeof(p))))rc=22;
+            else{
+                rc=worker_sem_binding(o,r,sem,c,&p,arg->cmd,&arg->status);
+                if(!rc&&!arg->status){
+                    if(arg->cmd==NVG_SEM_BIND){c->sem[k].surface=sem->guest;c->sem[k].bind=p;}
+                    else memset(&c->sem[k],0,sizeof(c->sem[k]));
+                }
+                fprintf(stderr,"NVG_ICD_SEMAPHORE_CONTROL cmd=0x%x rc=%d status=0x%x\n",arg->cmd,rc,arg->status);
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+static int worker_free_sem(struct object *o,struct discovery_root *r,struct discovery_semaphore *sem,uint32_t *status){
+    for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++)for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)
+        if(r->channels[i].sem[k].surface==sem->guest)return 16;
+    struct nvg_rm_free q={.root=r->handle,.parent=r->subdevice_native,.object=sem->native,.status=UINT32_MAX};
+    int rc=root_free(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->subdevice_native||q.object!=sem->native||q.status==UINT32_MAX))rc=5;
+    if(rc)o->root_uncertain=1;else{*status=q.status;if(!q.status)*sem=(struct discovery_semaphore){0};}
+    return rc;
+}
+
 static int worker_free_engine(struct object *o,struct discovery_root *r,struct discovery_channel *c,struct discovery_engine *e,uint32_t *status){
     struct nvg_rm_free q={.root=r->handle,.parent=c->native,.object=e->native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
@@ -2199,6 +2299,13 @@ static int worker_free_channel(struct object *o,struct discovery_root *r,struct 
         int rc=root_discovery(context,o->cookie,&q);
         if(!rc&&(q.client!=r->handle||q.object!=c->native||q.cmd!=NVG_CHANNEL_SCHEDULE||q.flags||q.params!=(uintptr_t)&p||q.size!=3||q.status==UINT32_MAX))rc=5;
         if(rc){o->root_uncertain=1;return rc;}if(q.status){*status=q.status;return 0;}c->scheduled=0;
+    }
+    for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)if(c->sem[k].surface){
+        struct discovery_semaphore *sem=worker_find_sem(r,c->sem[k].surface);
+        if(!sem)return 22;
+        int rc=worker_sem_binding(o,r,sem,c,&c->sem[k].bind,NVG_SEM_UNBIND,status);
+        if(rc||*status)return rc;
+        memset(&c->sem[k],0,sizeof(c->sem[k]));
     }
     for(unsigned k=DISCOVERY_ENGINE_MAX;k>0;k--)if(c->engines[k-1].native){
         int rc=worker_free_engine(o,r,c,&c->engines[k-1],status);if(rc||*status)return rc;
@@ -2268,6 +2375,7 @@ static int free_discovery_tsg(struct object *o,struct discovery_root *r,struct n
 }
 static int free_discovery_tsgs(struct object *o,struct discovery_root *r,uint32_t *status){
     int channels_rc=worker_free_channels(o,r,status);if(channels_rc||*status)return channels_rc;
+    for(unsigned k=DISCOVERY_SEM_MAX;k>0;k--)if(r->sems[k-1].native){int rc=worker_free_sem(o,r,&r->sems[k-1],status);if(rc||*status)return rc;}
     for(unsigned k=DISCOVERY_TSG_MAX;k>0;k--)if(r->tsg[k-1].native){
         struct discovery_tsg *t=&r->tsg[k-1];
         if(t->ctx_native){
@@ -2494,6 +2602,7 @@ static int free_discovery_subres(struct object *o,struct discovery_root *r,struc
 static int free_discovery_subdevice(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     if(!r->subdevice_native||arg->object!=r->subdevice_guest||
        arg->parent!=r->device_guest)return 22;
+    for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)if(r->sems[k].native)return 16;
     for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].mapping.map_target)return 16;
     for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native)return 16;
     for(unsigned k=DISCOVERY_SUBRES_MAX;k>0;k--)if(r->subres[k-1].native){
@@ -2590,6 +2699,7 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
     if(arg->object)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==arg->object){extra=&r->heaps[k];slot=&extra->handle;break;}
     if(!*slot||arg->object!=*slot||arg->parent!=r->device_guest)return 22;
     if(worker_channel_dependency(r,arg->object))return 16;
+    for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)if(r->sems[k].native&&(r->sems[k].memory==arg->object||r->sems[k].max_memory==arg->object))return 16;
     if(extra){
         if(extra->virt&&extra->bound_memory){uint32_t status=0;int rc=unbind_extra_heap(o,r,extra,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
         if(!extra->virt)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].bound_memory==extra->handle)return 16;
@@ -2955,6 +3065,8 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     if(o->root_uncertain)return 16;
     struct discovery_root *root=find_discovery_root(o,arg->root);
     if(!root)return 22;
+    struct discovery_semaphore *sem=worker_find_sem(root,arg->object);
+    if(sem){if(arg->parent!=root->subdevice_guest)return 22;return worker_free_sem(o,root,sem,&arg->status);}
     for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){
         struct discovery_channel *c=&root->channels[i];if(!c->native)continue;
         if(c->guest==arg->object){if(arg->parent!=c->parent_guest)return 22;return worker_free_channel(o,root,c,&arg->status);}
@@ -2984,7 +3096,7 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
 }
 int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(!arg)return 14;
-    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_LEGACY_VIRTUAL&&arg->cls!=NVG_RM_DISPLAY_COMMON&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE&&!discovery_subres_class(arg->cls)&&engine_slot(arg->cls)<0)return 95;
+    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_LEGACY_VIRTUAL&&arg->cls!=NVG_RM_DISPLAY_COMMON&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE&&arg->cls!=NVG_RM_SEMAPHORE&&!discovery_subres_class(arg->cls)&&engine_slot(arg->cls)<0)return 95;
     if(arg->cls==NVG_ROOT_CLIENT&&(arg->root||arg->parent||arg->object||arg->params||arg->size))return 95;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
@@ -3000,6 +3112,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
         else if(root_discovery&&arg->cls==NVG_RM_TSG&&arg->object)rc=alloc_discovery_tsg(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_CTXSHARE&&arg->object)rc=alloc_discovery_ctx(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_GPFIFO&&arg->object)rc=worker_alloc_channel(o,arg);
+        else if(root_discovery&&arg->cls==NVG_RM_SEMAPHORE&&arg->object)rc=worker_alloc_sem(o,arg);
         else if(root_discovery&&engine_slot(arg->cls)>=0&&arg->object)rc=worker_alloc_engine(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_DISPLAY_COMMON&&arg->object)rc=alloc_discovery_display(o,arg);
         else if(root_discovery&&discovery_subres_class(arg->cls)&&arg->object)rc=alloc_discovery_subres(o,arg);
