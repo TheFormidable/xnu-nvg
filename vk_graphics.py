@@ -429,6 +429,10 @@ def run_graphics(ctx,emit,out_dir):
         results.append(render_triangle(ctx,emit,'triangle_interpolated',TRI,[(1.,0.,0.,1.),(0.,1.,0.,1.),(0.,0.,1.,1.)],out_dir,clear=(0.,0.,0.,1.),tolerance=2))
     if all(r['passed'] for r in results):
         results.append(render_cube(ctx,emit,'cube_depth',out_dir))
+    if all(r['passed'] for r in results):
+        results.append(textured_quad(ctx,emit,out_dir))
+    if all(r['passed'] for r in results):
+        results.append(instanced_lit_indirect(ctx,emit,out_dir))
     emit('graphics_summary',passed=[r['name'] for r in results if r['passed']],failed=[r['name'] for r in results if not r['passed']])
     return all(r['passed'] for r in results)
 
@@ -653,3 +657,254 @@ def render_cube(ctx,emit,name,out_dir,width=256,height=256,tint=(1.,.6,1.,1.),an
         raise
     emit('render_result',**result)
     return result
+
+# Stage 144c: reusable offscreen scene builder.
+SamplerCreateInfo=S('SamplerCreateInfo',[('sType',U),('pNext',P),('flags',U),('magFilter',U),('minFilter',U),('mipmapMode',U),('addressModeU',U),('addressModeV',U),('addressModeW',U),('mipLodBias',F),('anisotropyEnable',U),('maxAnisotropy',F),('compareEnable',U),('compareOp',U),('minLod',F),('maxLod',F),('borderColor',U),('unnormalizedCoordinates',U)])
+DescriptorImageInfo=S('DescriptorImageInfo',[('sampler',Q),('imageView',Q),('imageLayout',U)])
+LAYOUTS.update({SamplerCreateInfo:80,DescriptorImageInfo:24})
+
+class Scene:
+    def __init__(self,ctx,emit,name,width=256,height=256,depth=False):
+        self.d=Device(ctx,emit,name);self.emit=emit;self.name=name;self.w=width;self.h=height;self.depth=depth
+        self.result=dict(name=name,width=width,height=height)
+    def create(self,kind,fn_create,info_type,info,destroy_name):
+        d=self.d;h=Q()
+        d.check(fn_create,d.fn(fn_create,I,P,C.POINTER(info_type),P,C.POINTER(Q))(d.handle,C.byref(info),None,C.byref(h)))
+        require(h.value,'null '+kind)
+        dfn=d.fn(destroy_name,None,P,Q,P);d.own(kind,h,lambda:dfn(d.handle,h,None))
+        return h
+    def image(self,fmt,usage,aspect,width=None,height=None,label='image'):
+        d=self.d;w=width or self.w;h=height or self.h
+        ii=ImageCreateInfo(sType=14,imageType=1,format=fmt,extent=Extent3D(w,h,1),mipLevels=1,arrayLayers=1,samples=1,tiling=0,usage=usage,initialLayout=0)
+        img=self.create('image','vkCreateImage',ImageCreateInfo,ii,'vkDestroyImage');pos=len(d.objects)-1
+        req=MemoryRequirements();d.fn('vkGetImageMemoryRequirements',None,P,Q,C.POINTER(MemoryRequirements))(d.handle,img,C.byref(req))
+        self.emit('image_requirements',name=self.name,image=label,size=req.size,alignment=req.alignment,memory_type_bits=hex(req.memoryTypeBits))
+        mem,_,_=d.memory(req,False,pos)
+        d.check('vkBindImageMemory',d.fn('vkBindImageMemory',I,P,Q,Q,Q)(d.handle,img,mem,0))
+        vi=ImageViewCreateInfo(sType=15,image=img.value,viewType=1,format=fmt,subresourceRange=SubresourceRange(aspect,0,1,0,1))
+        view=self.create('image_view','vkCreateImageView',ImageViewCreateInfo,vi,'vkDestroyImageView')
+        return img,view
+    def target(self):
+        self.color,self.cview=self.image(37,0x10|0x1,1,label='color')
+        n=1;atts=[AttachmentDescription(format=37,samples=1,loadOp=1,storeOp=0,stencilLoadOp=2,stencilStoreOp=1,initialLayout=0,finalLayout=6)]
+        views=[self.cview.value]
+        if self.depth:
+            self.dimg,self.dview=self.image(126,0x20,2,label='depth');views.append(self.dview.value);n=2
+            atts.append(AttachmentDescription(format=126,samples=1,loadOp=1,storeOp=1,stencilLoadOp=2,stencilStoreOp=1,initialLayout=0,finalLayout=3))
+        self._cref=AttachmentReference(0,2);self._dref=AttachmentReference(1,3)
+        sub=SubpassDescription(pipelineBindPoint=0,colorAttachmentCount=1,pColorAttachments=C.pointer(self._cref),pDepthStencilAttachment=C.cast(C.pointer(self._dref),P) if self.depth else None)
+        deps=(SubpassDependency*2)(SubpassDependency(0xffffffff,0,0x400|0x100,0x400|0x100,0,0x100|0x400,0),SubpassDependency(0,0xffffffff,0x400,0x1000,0x100,0x800,0))
+        A=(AttachmentDescription*n)(*atts)
+        ri=RenderPassCreateInfo(sType=38,attachmentCount=n,pAttachments=A,subpassCount=1,pSubpasses=C.pointer(sub),dependencyCount=2,pDependencies=deps)
+        self.rp=self.create('render_pass','vkCreateRenderPass',RenderPassCreateInfo,ri,'vkDestroyRenderPass')
+        V=(Q*n)(*views)
+        fi=FramebufferCreateInfo(sType=37,renderPass=self.rp.value,attachmentCount=n,pAttachments=V,width=self.w,height=self.h,layers=1)
+        self.fb=self.create('framebuffer','vkCreateFramebuffer',FramebufferCreateInfo,fi,'vkDestroyFramebuffer')
+    def shader(self,code):
+        buf=C.create_string_buffer(code,len(code))
+        si=ShaderModuleCreateInfo(sType=16,codeSize=len(code),pCode=C.cast(buf,P))
+        return self.create('shader_module','vkCreateShaderModule',ShaderModuleCreateInfo,si,'vkDestroyShaderModule')
+    def set_layout(self,bindings):
+        B=(DescriptorSetLayoutBinding*len(bindings))(*[DescriptorSetLayoutBinding(i,t,1,st,None) for i,(t,st) in enumerate(bindings)])
+        li=DescriptorSetLayoutCreateInfo(sType=32,bindingCount=len(bindings),pBindings=B)
+        return self.create('set_layout','vkCreateDescriptorSetLayout',DescriptorSetLayoutCreateInfo,li,'vkDestroyDescriptorSetLayout')
+    def descriptor_set(self,layout,bindings):
+        d=self.d;sizes=(DescriptorPoolSize*len(bindings))(*[DescriptorPoolSize(t,1) for t,_ in bindings])
+        pi=DescriptorPoolCreateInfo(sType=33,maxSets=1,poolSizeCount=len(bindings),pPoolSizes=sizes)
+        pool=self.create('descriptor_pool','vkCreateDescriptorPool',DescriptorPoolCreateInfo,pi,'vkDestroyDescriptorPool')
+        L=(Q*1)(layout.value);ds=Q();ai=DescriptorSetAllocateInfo(sType=34,descriptorPool=pool.value,descriptorSetCount=1,pSetLayouts=L)
+        d.check('vkAllocateDescriptorSets',d.fn('vkAllocateDescriptorSets',I,P,C.POINTER(DescriptorSetAllocateInfo),C.POINTER(Q))(d.handle,C.byref(ai),C.byref(ds)))
+        return ds
+    def write_buffer(self,ds,binding,dtype,buf,size):
+        bi=DescriptorBufferInfo(buf.value,0,size)
+        wr=WriteDescriptorSet(sType=35,dstSet=ds.value,dstBinding=binding,descriptorCount=1,descriptorType=dtype,pBufferInfo=C.pointer(bi))
+        self.d.fn('vkUpdateDescriptorSets',None,P,U,C.POINTER(WriteDescriptorSet),U,P)(self.d.handle,1,C.byref(wr),0,None)
+    def write_image(self,ds,binding,sampler,view):
+        ii=DescriptorImageInfo(sampler.value,view.value,5)
+        wr=WriteDescriptorSet(sType=35,dstSet=ds.value,dstBinding=binding,descriptorCount=1,descriptorType=1,pImageInfo=C.cast(C.pointer(ii),P))
+        self.d.fn('vkUpdateDescriptorSets',None,P,U,C.POINTER(WriteDescriptorSet),U,P)(self.d.handle,1,C.byref(wr),0,None)
+    def pipeline(self,vs,fs,set_layouts=(),push=0,vertex=None,topology=3,spec=None,cache=0):
+        layouts=(Q*max(1,len(set_layouts)))(*[l.value for l in set_layouts])
+        pcr=PushConstantRange(0x11,0,push)
+        pli=PipelineLayoutCreateInfo(sType=30,setLayoutCount=len(set_layouts),pSetLayouts=C.cast(layouts,P) if set_layouts else None,
+                                     pushConstantRangeCount=1 if push else 0,pPushConstantRanges=C.cast(C.pointer(pcr),P) if push else None)
+        self.layout=self.create('pipeline_layout','vkCreatePipelineLayout',PipelineLayoutCreateInfo,pli,'vkDestroyPipelineLayout')
+        mv,mf=self.shader(vs),self.shader(fs)
+        stages=(ShaderStageCreateInfo*2)(ShaderStageCreateInfo(sType=18,stage=1,module=mv.value,pName=b'main',pSpecializationInfo=spec),
+                                          ShaderStageCreateInfo(sType=18,stage=0x10,module=mf.value,pName=b'main'))
+        keep=[]
+        if vertex:
+            # [(stride, rate, [(format, offset), ...]), ...]; locations are
+            # numbered across bindings in order.
+            vb=[];va=[];loc=0
+            for b,(stride,rate,attrs) in enumerate(vertex):
+                vb.append(VertexBinding(b,stride,rate))
+                for f,o in attrs:va.append(VertexAttribute(loc,b,f,o));loc+=1
+            vbd=(VertexBinding*len(vb))(*vb);vad=(VertexAttribute*len(va))(*va);keep+=[vbd,vad]
+            vin=VertexInputStateCreateInfo(sType=19,vertexBindingDescriptionCount=len(vb),pVertexBindingDescriptions=C.cast(vbd,P),vertexAttributeDescriptionCount=len(va),pVertexAttributeDescriptions=C.cast(vad,P))
+        else:vin=VertexInputStateCreateInfo(sType=19)
+        ia=InputAssemblyStateCreateInfo(sType=20,topology=topology)
+        vp=Viewport(0,0,self.w,self.h,0,1);sc=Rect2D(0,0,self.w,self.h)
+        vps=ViewportStateCreateInfo(sType=22,viewportCount=1,pViewports=C.pointer(vp),scissorCount=1,pScissors=C.pointer(sc))
+        rs=RasterizationStateCreateInfo(sType=23,polygonMode=0,cullMode=0,frontFace=0,lineWidth=1.0)
+        ms=MultisampleStateCreateInfo(sType=24,rasterizationSamples=1)
+        ds=DepthStencilStateCreateInfo(sType=25,depthTestEnable=1,depthWriteEnable=1,depthCompareOp=1,maxDepthBounds=1.0)
+        cba=ColorBlendAttachmentState(colorWriteMask=0xf);cb=ColorBlendStateCreateInfo(sType=26,attachmentCount=1,pAttachments=C.pointer(cba))
+        gp=GraphicsPipelineCreateInfo(sType=28,stageCount=2,pStages=stages,pVertexInputState=C.pointer(vin),pInputAssemblyState=C.pointer(ia),pViewportState=C.pointer(vps),
+            pRasterizationState=C.pointer(rs),pMultisampleState=C.pointer(ms),pDepthStencilState=C.cast(C.pointer(ds),P) if self.depth else None,pColorBlendState=C.pointer(cb),
+            layout=self.layout.value,renderPass=self.rp.value,subpass=0,basePipelineIndex=-1)
+        d=self.d;pipe=Q();t0=time.monotonic()
+        rc=d.fn('vkCreateGraphicsPipelines',I,P,Q,U,C.POINTER(GraphicsPipelineCreateInfo),P,C.POINTER(Q))(d.handle,cache,1,C.byref(gp),None,C.byref(pipe))
+        ms_=round((time.monotonic()-t0)*1e3,2);self.result.setdefault('pipeline_ms',[]).append(ms_)
+        d.check('vkCreateGraphicsPipelines',rc,pipeline_present=bool(pipe.value),compile_ms=ms_)
+        dp=d.fn('vkDestroyPipeline',None,P,Q,P);d.own('pipeline',pipe,lambda:dp(d.handle,pipe,None))
+        return pipe
+    def image_barrier(self,cmd,image,old,new,src_access,dst_access,src_stage,dst_stage,aspect=1):
+        b=ImageMemoryBarrier(sType=45,srcAccessMask=src_access,dstAccessMask=dst_access,oldLayout=old,newLayout=new,srcQueueFamilyIndex=0xffffffff,dstQueueFamilyIndex=0xffffffff,image=image.value,subresourceRange=SubresourceRange(aspect,0,1,0,1))
+        self.d.fn('vkCmdPipelineBarrier',None,P,U,U,U,U,P,U,P,U,C.POINTER(ImageMemoryBarrier))(cmd,src_stage,dst_stage,0,0,None,0,None,1,C.byref(b))
+    def begin_pass(self,cmd,clear=(0.,0.,0.,1.)):
+        self.cmd=cmd
+        self._clr=(ClearValue*2)(ClearValue((F*4)(*clear)),ClearValue((F*4)(1.,0.,0.,0.)))
+        rbi=RenderPassBeginInfo(sType=43,renderPass=self.rp.value,framebuffer=self.fb.value,renderArea=Rect2D(0,0,self.w,self.h),clearValueCount=2 if self.depth else 1,pClearValues=self._clr)
+        self.d.fn('vkCmdBeginRenderPass',None,P,C.POINTER(RenderPassBeginInfo),U)(cmd,C.byref(rbi),0)
+    def end_and_read(self,cmd,fence):
+        d=self.d
+        d.fn('vkCmdEndRenderPass',None,P)(cmd)
+        size=self.w*self.h*4;rb,_,rptr,_=d.buffer(size,0x2,True);C.memset(rptr,0x5a,size)
+        region=BufferImageCopy(0,0,0,SubresourceLayers(1,0,0,1),Offset3D(0,0,0),Extent3D(self.w,self.h,1))
+        d.fn('vkCmdCopyImageToBuffer',None,P,Q,U,Q,U,C.POINTER(BufferImageCopy))(cmd,self.color,6,rb,1,C.byref(region))
+        d.barrier(cmd,0x1000,0x4000,0x1000,0x2000)
+        self.emit('draw_submit_enter',name=self.name,width=self.w,height=self.h)
+        self.result['gpu_ms']=round(d.submit(cmd,fence)*1e3,3)
+        return C.string_at(rptr,size)
+    def verify(self,pixels,expected,tolerance=1,extra_ok=True):
+        bad=0;first=None
+        for (x,y),want in expected.items():
+            o=(y*self.w+x)*4;got=pixels[o:o+4]
+            if not all(abs(got[c]-want[c])<=tolerance for c in range(4)):
+                bad+=1
+                if first is None:first=dict(x=x,y=y,got=list(got),want=list(want))
+        png=Path(self.out_dir)/(self.name+'.png');write_png(png,self.w,self.h,pixels)
+        sentinel=pixels.count(b'\x5a\x5a\x5a\x5a')
+        self.result.update(checked=len(expected),bad=bad,first_mismatch=first,sentinel_pixels=sentinel,png=str(png),passed=bad==0 and sentinel==0 and bool(expected) and extra_ok)
+    def run(self,body,out_dir):
+        self.out_dir=out_dir
+        try:
+            body(self)
+            self.result['destroy_order']=self.d.close()
+        except Uncertain:raise
+        except Exception:
+            if self.d.handle.value:
+                try:self.d.close()
+                except Uncertain:raise
+                except Exception as exc:self.emit('render_cleanup_error',name=self.name,reason=str(exc))
+            raise
+        self.emit('render_result',**self.result)
+        return self.result
+
+def checker_texels(n=8):
+    pal=[(255,0,0,255),(0,255,0,255),(0,0,255,255),(255,255,0,255),(255,0,255,255),(0,255,255,255),(255,255,255,255),(255,128,0,255)]
+    return [[pal[(x//n+2*(y//n)+(x*y)//(n*n))%len(pal)] for x in range(64)] for y in range(64)]
+
+def textured_quad(ctx,emit,out_dir):
+    def body(s):
+        d=s.d;s.target()
+        tex=checker_texels();T=64
+        data=bytes(c for row in tex for px in row for c in px)
+        timg,tview=s.image(37,0x4|0x2,1,T,T,label='texture')
+        stg,_,sptr,_=d.buffer(len(data),0x1,True);C.memmove(sptr,data,len(data))
+        smp=s.create('sampler','vkCreateSampler',SamplerCreateInfo,SamplerCreateInfo(sType=31,magFilter=0,minFilter=0,mipmapMode=0,addressModeU=2,addressModeV=2,addressModeW=2,maxLod=0.),'vkDestroySampler')
+        lay=s.set_layout([(1,0x10)]);ds=s.descriptor_set(lay,[(1,0x10)]);s.write_image(ds,0,smp,tview)
+        rect=(-.5,-.5,.5,.5)
+        pipe=s.pipeline(spirv_asm.vertex_quad_uv(rect),spirv_asm.fragment_texture(),set_layouts=[lay])
+        cmd,fence=d.commands();d.begin(cmd)
+        # Upload: UNDEFINED -> TRANSFER_DST, copy, -> SHADER_READ_ONLY.
+        s.image_barrier(cmd,timg,0,7,0,0x1000,0x1,0x1000)
+        region=BufferImageCopy(0,0,0,SubresourceLayers(1,0,0,1),Offset3D(0,0,0),Extent3D(T,T,1))
+        d.fn('vkCmdCopyBufferToImage',None,P,Q,Q,U,U,C.POINTER(BufferImageCopy))(cmd,stg,timg,7,1,C.byref(region))
+        s.image_barrier(cmd,timg,7,5,0x1000,0x20,0x1000,0x80)
+        s.begin_pass(cmd,(0.,0.,0.,1.))
+        d.fn('vkCmdBindPipeline',None,P,U,Q)(cmd,0,pipe)
+        sets=(Q*1)(ds.value);d.fn('vkCmdBindDescriptorSets',None,P,U,Q,U,U,C.POINTER(Q),U,P)(cmd,0,s.layout,0,1,sets,0,None)
+        d.fn('vkCmdDraw',None,P,U,U,U,U)(cmd,6,1,0,0)
+        px=s.end_and_read(cmd,fence)
+        exp={}
+        x0=int((rect[0]+1)*s.w/2);x1=int((rect[2]+1)*s.w/2);y0=int((rect[1]+1)*s.h/2);y1=int((rect[3]+1)*s.h/2)
+        for y in range(s.h):
+            for x in range(s.w):
+                if x0<=x<x1 and y0<=y<y1:
+                    u=(x+.5-x0)/(x1-x0);v=(y+.5-y0)/(y1-y0);exp[(x,y)]=tex[int(v*T)][int(u*T)]
+                elif x<x0-1 or x>x1 or y<y0-1 or y>y1:exp[(x,y)]=(0,0,0,255)
+        s.verify(px,exp)
+    s=Scene(ctx,emit,'quad_textured');return s.run(body,out_dir)
+
+
+INSTANCES=[((-1.1,0.,-0.6),(1.,.2,.2)),((1.1,0.,-0.6),(.2,1.,.2)),((-1.1,0.,1.4),(.2,.4,1.)),((1.1,0.,1.4),(1.,1.,.2))]
+LIGHT=(0.3,-0.8,0.52)
+def lit_oracle(vp,width,height,margin=1.5):
+    import math
+    verts,idx=cube_mesh();L=LIGHT;n=math.sqrt(sum(c*c for c in L));L=[c/n for c in L]
+    tris=[]
+    for off,col in INSTANCES:
+        for t in range(0,len(idx),3):
+            pts=[project(vp,[0.5*verts[idx[t+k]][0][i]+off[i] for i in range(3)],width,height) for k in range(3)]
+            nrm=FACE_NORMALS[idx[t]//4]
+            k=0.25+0.75*max(sum(nrm[i]*L[i] for i in range(3)),0.)
+            tris.append((pts,tuple(round(255*min(1.,c*k)) for c in col)+(255,)))
+    out={}
+    for y in range(height):
+        for x in range(width):
+            px,py=x+.5,y+.5;best=None;near=False
+            for pts,col in tris:
+                (x0,y0,z0),(x1,y1,z1),(x2,y2,z2)=pts
+                den=(y1-y2)*(x0-x2)+(x2-x1)*(y0-y2)
+                if abs(den)<1e-9:continue
+                a=((y1-y2)*(px-x2)+(x2-x1)*(py-y2))/den;b=((y2-y0)*(px-x2)+(x0-x2)*(py-y2))/den;c=1-a-b
+                if min(a,b,c)<-0.2:continue
+                for (ax,ay,_),(bx,by,_) in ((pts[0],pts[1]),(pts[1],pts[2]),(pts[2],pts[0])):
+                    Ln=math.hypot(bx-ax,by-ay)
+                    if Ln and abs((bx-ax)*(ay-py)-(ax-px)*(by-ay))/Ln<margin:near=True
+                if min(a,b,c)<0:continue
+                z=a*z0+b*z1+c*z2
+                if 0<=z<=1 and (best is None or z<best[0]):best=(z,col)
+            if near:continue
+            out[(x,y)]=best[1] if best else (0,0,0,255)
+    return out
+FACE_NORMALS=[n for n,_ in FACES]
+
+def instanced_lit_indirect(ctx,emit,out_dir):
+    """Lit cubes: per-vertex position/normal, per-instance offset/color,
+    UBO view-projection and light, two vkCmdDrawIndexedIndirect calls of two
+    instances each (multiple draw calls, instancing, indirect)."""
+    def body(s):
+        d=s.d;s.target()
+        verts,idx=cube_mesh()
+        vdata=b''.join(struct.pack('<6f',*[0.5*c for c in p],*FACE_NORMALS[i//4]) for i,(p,_) in enumerate(verts))
+        idata=struct.pack('<%dH'%len(idx),*idx)
+        inst=b''.join(struct.pack('<6f',*o,*c) for o,c in INSTANCES)
+        vb,_,vp_,_=d.buffer(len(vdata),0x80,True);C.memmove(vp_,vdata,len(vdata))
+        ib,_,ip_,_=d.buffer(len(idata),0x40,True);C.memmove(ip_,idata,len(idata))
+        nb,_,np_,_=d.buffer(len(inst),0x80,True);C.memmove(np_,inst,len(inst))
+        cmds=struct.pack('<IIIiI',len(idx),2,0,0,0)+struct.pack('<IIIiI',len(idx),2,0,0,2)
+        xb,_,xp_,_=d.buffer(len(cmds),0x100,True);C.memmove(xp_,cmds,len(cmds))
+        vp=mat_mul(perspective(0.9,s.w/s.h,0.5,20.),mat_mul(translate(0,0.2,-5.),mat_mul(rot_x(0.55),rot_y(0.5))))
+        ubo=struct.pack('<16f',*[vp[r][c] for c in range(4) for r in range(4)])+struct.pack('<4f',*LIGHT,0.)
+        import math;n=math.sqrt(sum(c*c for c in LIGHT));ubo=ubo[:64]+struct.pack('<4f',*[c/n for c in LIGHT],0.)
+        ub,_,up_,_=d.buffer(256,0x10,True);C.memmove(up_,ubo,len(ubo))
+        lay=s.set_layout([(6,1)]);ds=s.descriptor_set(lay,[(6,1)]);s.write_buffer(ds,0,6,ub,80)
+        pipe=s.pipeline(spirv_asm.vertex_instanced_lit(),spirv_asm.fragment_passthrough(),set_layouts=[lay],
+                        vertex=[(24,0,[(106,0),(106,12)]),(24,1,[(106,0),(106,12)])])
+        cmd,fence=d.commands();d.begin(cmd);s.begin_pass(cmd)
+        d.fn('vkCmdBindPipeline',None,P,U,Q)(cmd,0,pipe)
+        sets=(Q*1)(ds.value);d.fn('vkCmdBindDescriptorSets',None,P,U,Q,U,U,C.POINTER(Q),U,P)(cmd,0,s.layout,0,1,sets,0,None)
+        bufs=(Q*2)(vb.value,nb.value);offs=(Q*2)(0,0)
+        d.fn('vkCmdBindVertexBuffers',None,P,U,U,C.POINTER(Q),C.POINTER(Q))(cmd,0,2,bufs,offs)
+        d.fn('vkCmdBindIndexBuffer',None,P,Q,Q,U)(cmd,ib,0,0)
+        indirect=d.fn('vkCmdDrawIndexedIndirect',None,P,Q,Q,U,U)
+        indirect(cmd,xb,0,1,20);indirect(cmd,xb,20,1,20)
+        px=s.end_and_read(cmd,fence)
+        exp=lit_oracle(vp,s.w,s.h)
+        colors={v for v in exp.values() if v!=(0,0,0,255)}
+        s.result['distinct_lit_colors']=len(colors)
+        s.verify(px,exp,tolerance=2,extra_ok=len(colors)>=8)
+    s=Scene(ctx,emit,'instanced_lit_indirect',depth=True);return s.run(body,out_dir)

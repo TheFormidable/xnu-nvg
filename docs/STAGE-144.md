@@ -46,6 +46,24 @@ that hidden faces are resolved by the depth test. CPU oracle with per-pixel
 nearest-depth search: 57,277 pixels checked, 0 mismatches, exactly 3 visible
 faces, NVIDIA pipeline compile 12 ms.
 
+## Textured quad (image upload, sampler, layout barriers)
+
+64x64 RGBA8 texture uploaded from a staging buffer with
+`vkCmdCopyBufferToImage` between explicit image barriers
+(UNDEFINED -> TRANSFER_DST -> SHADER_READ_ONLY), nearest sampler, combined
+image sampler descriptor, `OpImageSampleImplicitLod` in the fragment
+shader. 65,020 pixels checked against exact texel lookup, 0 mismatches. No
+new RM profile was needed.
+
+## Lit instanced scene with indirect draws
+
+Four cubes from one mesh: per-vertex position/normal binding plus a
+per-instance offset/color binding (`inputRate INSTANCE`), view-projection
+and light direction in a UBO, Lambert lighting with `GLSL.std.450 FMax`,
+depth test, and two `vkCmdDrawIndexedIndirect` calls (two instances each).
+53,402 pixels checked (tolerance 2/255), 0 mismatches, 8 distinct lit
+colors.
+
 ## New exact RM profiles (native/vfd.c)
 
 Device-local `VkDeviceMemory` and optimal-tiling images required, decoded
