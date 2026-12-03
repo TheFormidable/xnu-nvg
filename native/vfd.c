@@ -2512,14 +2512,6 @@ static int worker_free_sem(struct object *o,struct discovery_root *r,struct disc
     return rc;
 }
 
-static int worker_free_engine(struct object *o,struct discovery_root *r,struct discovery_channel *c,struct discovery_engine *e,uint32_t *status){
-    struct nvg_rm_free q={.root=r->handle,.parent=c->native,.object=e->native,.status=UINT32_MAX};
-    int rc=root_free(context,o->cookie,&q);
-    if(!rc&&(q.root!=r->handle||q.parent!=c->native||q.object!=e->native||q.status==UINT32_MAX))rc=5;
-    if(rc)o->root_uncertain=1;
-    else{*status=q.status;if(!q.status)*e=(struct discovery_engine){0};}
-    return rc;
-}
 static void event_unpin(struct discovery_event *e){
     unsigned file=e->file;*e=(struct discovery_event){0};
     if(file){objects[file-1].event_objects--;release_object(file-1);}
@@ -2542,6 +2534,15 @@ static int worker_free_events(struct object *o,struct discovery_root *r,uint32_t
         int rc=worker_free_event(o,r,e,status);if(rc||*status)return rc;
     }
     return 0;
+}
+static int worker_free_engine(struct object *o,struct discovery_root *r,struct discovery_channel *c,struct discovery_engine *e,uint32_t *status){
+    {int rc=worker_free_events(o,r,e->native,status);if(rc||*status)return rc;}
+    struct nvg_rm_free q={.root=r->handle,.parent=c->native,.object=e->native,.status=UINT32_MAX};
+    int rc=root_free(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=c->native||q.object!=e->native||q.status==UINT32_MAX))rc=5;
+    if(rc)o->root_uncertain=1;
+    else{*status=q.status;if(!q.status)*e=(struct discovery_engine){0};}
+    return rc;
 }
 static int worker_free_channel(struct object *o,struct discovery_root *r,struct discovery_channel *c,uint32_t *status){
     *status=0;
@@ -4184,7 +4185,8 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
 }
 
 /* NV01_EVENT_OS_EVENT (class 0x79) on an owned control. The parent is the
- * client's subdevice or an owned channel and must equal hSrcResource; data
+ * client's subdevice, an owned channel or an owned 0x9072 display SW object;
+ * hSrcResource is zero or the parent. data
  * names a guest event file that holds an OS event for the same client and is
  * replaced by that file's Fable identity. The file is pinned until the RM
  * object is freed. RM status is preserved. */
@@ -4205,7 +4207,15 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
         struct discovery_root *r=find_discovery_root(o,arg->root);
         uint32_t parent_native=0;
         if(r&&r->subdevice_native&&arg->parent==r->subdevice_guest)parent_native=r->subdevice_native;
-        else if(r){struct discovery_channel *c=worker_find_channel(r,arg->parent);if(c)parent_native=c->native;}
+        else if(r){
+            struct discovery_channel *c=worker_find_channel(r,arg->parent);
+            if(c)parent_native=c->native;
+            /* GF100_DISP_SW (0x9072) per-head objects: vblank notification. */
+            else for(unsigned x=0;x<DISCOVERY_CHANNEL_MAX&&!parent_native;x++)for(unsigned y=0;y<DISCOVERY_ENGINE_MAX;y++){
+                struct discovery_engine *g=&r->channels[x].engines[y];
+                if(r->channels[x].native&&g->native&&g->guest==arg->parent&&g->cls==0x9072u){parent_native=g->native;break;}
+            }
+        }
         unsigned k=0;if(r)while(k<DISCOVERY_EVENT_MAX&&r->events[k].native)k++;
         if(o->device||!d->device)rc=25;
         else if(o->root_uncertain)rc=16;
@@ -4231,7 +4241,7 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
                 }
             }
             fprintf(stderr,"NVG_RM_EVENT_NATIVE rc=%d status=0x%x index=0x%x parent=%s via=%s file_index=%u\n",
-                    rc,q.status,p.index,parent_native==r->subdevice_native?"subdevice":"channel",via_device?"device":"control",d->event_index);
+                    rc,q.status,p.index,parent_native==r->subdevice_native?"subdevice":worker_find_channel(r,arg->parent)?"channel":"display_sw",via_device?"device":"control",d->event_index);
         }
     }
     pthread_mutex_unlock(&lock);return rc;

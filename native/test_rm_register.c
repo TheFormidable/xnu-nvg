@@ -26,13 +26,15 @@ static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
     (void)p;assert(c==17);out->valid=1;out->pci.vendor_id=0x10de;
     out->pci.device_id=0x2d83;out->gpu_id=0x100;return 0;
 }
-static uint32_t last_event_identity;static unsigned rm_event_allocs,rm_event_frees;
+static uint32_t last_event_identity;static unsigned rm_event_allocs,rm_event_frees,vblank_frees_before,vblank_closes_before;
 static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     (void)p;assert(c==17);
     if(a->cls==NVG_RM_OS_EVENT){
         const struct nvg_rm_event_params *e=(const void*)(uintptr_t)a->params;
-        assert(a->root==0x1234&&a->parent==0x789a&&!a->object&&a->size==24);
-        assert(e->client==0x1234&&(e->resource==0x789a||!e->resource)&&e->cls==0x79&&(e->index==0x10000005u||e->index==0x3800000cu)&&e->data==last_event_identity);
+        assert(a->root==0x1234&&(a->parent==0x789a||a->parent==0xbee19072u)&&!a->object&&a->size==24);
+        if(a->parent==0xbee19072u)assert(!e->resource&&e->index==9);
+        else assert((e->resource==0x789a||!e->resource)&&(e->index==0x10000005u||e->index==0x3800000cu));
+        assert(e->client==0x1234&&e->cls==0x79&&e->data==last_event_identity);
         a->object=0xbee08000u+rm_event_allocs++;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_CONTEXT_DMA){
@@ -142,7 +144,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
         assert(a->parent==(a->object==0xbee04000u?0xbee03000u:0x6789u));channel_frees++;a->status=0;return 0;
     }
     if(a->object==0xbee06000u){assert(a->parent==0x789a);sem_frees++;a->status=0;return 0;}
-    if(a->object>=0xbee08000u&&a->object<0xbee08010u){assert(a->parent==0x789a);rm_event_frees++;a->status=0;return 0;}
+    if(a->object>=0xbee08000u&&a->object<0xbee08010u){assert(a->parent==0x789a||a->parent==0xbee19072u);rm_event_frees++;a->status=0;return 0;}
     if(a->object>=0xbee10000u&&a->object<=0xbee1ffffu){assert(a->parent==0xbee04000u);engine_frees++;a->status=0;return 0;}
     if(a->object==0xbee03001u){assert(a->parent==0xbee03000u);a->status=0;return 0;}
     if(a->object==0xbee03000u){assert(a->parent==0x6789);tsg_frees++;a->status=0;return 0;}
@@ -1505,12 +1507,27 @@ int main(void){
                         struct nvg_rm_control eq={.client=oroot.object,.object=channel_a.object,.cmd=NVG_CHANNEL_CLASS_ENGINE,.params=(uintptr_t)&ce,.size=16};
                         assert(!nvg_guest_gpu_info(oc,&eq)&&!eq.status&&ce.object==eng.object&&ce.class_id==classes[j]);
                     }
+                    {
+                        /* Per-head vblank event on the display SW object; the
+                         * channel's teardown frees it and releases the file. */
+                        int vf=nvg_guest_open("/dev/nvidia0",2,0);assert(vf>=3);
+                        struct nvg_os_event vev={.client=oroot.object,.device=oda.object,.fd=(uint32_t)vf};
+                        assert(!nvg_guest_ioctl_abi(vf,NVG_IOCTL_ALLOC_OS_EVENT,&vev)&&!vev.status);
+                        struct nvg_rm_event_params vp={.client=oroot.object,.cls=0x79,.index=9,.data=(uint64_t)vf};
+                        struct nvg_rm_alloc64 va={.root=oroot.object,.parent=0xfade1305,.object=0xbeef0400,.cls=0x79,.params=(uintptr_t)&vp};
+                        assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&va)==-1&&*e==22);   /* 0xcd40 is not display SW */
+                        va.parent=0xfade1304;unsigned allocs0=rm_event_allocs,frees0=rm_event_frees;
+                        assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&va)&&!va.status&&rm_event_allocs==allocs0+1);
+                        unsigned closes0=closes;assert(!nvg_guest_close(vf)&&closes==closes0);
+                        vblank_frees_before=frees0;vblank_closes_before=closes0;
+                    }
                 }
                 struct nvg_rm_free chf={.root=oroot.object,.parent=osa.object,.object=channel_a.object};
                 assert(nvg_guest_root_free(oc,&chf)==-1&&*e==22);
                 chf.parent=oda.object;assert(!nvg_guest_root_free(oc,&chf)&&!chf.status);
             }
             assert(channel_allocs==2&&channel_frees==2&&engine_allocs==6&&engine_frees==6&&channel_schedules==4&&sem_unbinds==1);
+            assert(rm_event_frees==vblank_frees_before+1&&closes==vblank_closes_before+1);
             struct nvg_rm_free notifier_f={.root=oroot.object,.parent=oda.object,.object=notifier_a.object};
             assert(!nvg_guest_root_free(oc,&notifier_f)&&!notifier_f.status&&notifier_frees==1);
             puts("RM_WORKER_ICD_NOTIFIER_FIXTURE PASS: owned range, native error Context DMA and lifetime, typed GR capability copyback");
@@ -1546,7 +1563,7 @@ int main(void){
     assert(!nvg_guest_root_free(oc,&local_free)&&!local_free.status);
     puts("RM_WORKER_ICD_LOCAL_MAP_FIXTURE PASS: 512KiB arena, native mapping, update and two-phase release");
     puts("RM_WORKER_ICD_HEAP_MAP_FIXTURE PASS: control sink, exact owned allocation, claim and two-phase release");
-    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==11&&regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==7&&map_rm_ends==7);
+    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==12&&regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==7&&map_rm_ends==7);
     puts("RM_WORKER_RUSD_MAPPING_FIXTURE PASS: exact read-only RUSD bytes, rounded guest page, separate control sink and terminal release");
     puts("RM_WORKER_DUAL_USERMODE_FIXTURE PASS: concurrent BAR1 and BAR0 USERMODE objects, recycled guest fd, distinct addresses, cross-address refusal and terminal release");
     assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
