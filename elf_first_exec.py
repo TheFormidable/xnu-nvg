@@ -261,7 +261,7 @@ def device_probe(resolve,instance,physical,mapped,fill=False):
         destroy(device,None)
         emit('destroy_device_return')
 
-def instance_probe(gipa,mapped,probe_device=False,fill=False):
+def instance_probe(gipa,mapped,probe_device=False,fill=False,refresh_io=None):
     require(C.sizeof(VkApplicationInfo)==48 and C.sizeof(VkInstanceCreateInfo)==64,'Vulkan LP64 layout')
     call=C.CFUNCTYPE(C.c_void_p,C.c_void_p,C.c_char_p)(gipa)
     def resolve(instance,name):
@@ -295,6 +295,7 @@ def instance_probe(gipa,mapped,probe_device=False,fill=False):
         if probe_device:
             require(count.value==1,'device probe requires exactly one GPU')
             try:
+                if refresh_io:refresh_io('device')
                 gpu=device_probe(resolve,instance,devices[0],mapped,fill)
             except (ValueError,OSError) as exc:
                 emit('device_probe_refused',reason=str(exc))
@@ -412,11 +413,12 @@ def run_child(args):
             initfn(address)(1,argv,env)
             completed.append(m.path.name)
             emit('init_return',module=m.path.name)
-        if args.trace_io:
+        def refresh_io(phase):
             for name in ('fs','path','consumer','stdio','syscall','device','ioctl'):
                 enable=getattr(abi.lib,'nvg_'+name+'_trace_enable')
                 enable.argtypes=[];enable.restype=None;enable()
-            emit('io_trace_enabled',after_constructors=True,max_per_category=512)
+            emit('io_trace_enabled',phase=phase,after_constructors=True,max_per_category=512)
+        if args.trace_io:refresh_io('negotiate')
         version=None
         if negotiation is not None:
             v=C.c_uint32(args.icd_version)
@@ -432,7 +434,8 @@ def run_child(args):
         physical_count=0;gpu_execution=False
         if args.mode==PROBE_MODE:
             try:
-                ok,physical_count,gpu_execution=instance_probe(gipa,mapped,args.device_probe,args.fill_probe)
+                if args.trace_io:refresh_io('instance')
+                ok,physical_count,gpu_execution=instance_probe(gipa,mapped,args.device_probe,args.fill_probe,refresh_io if args.trace_io else None)
             except (ValueError,OSError) as exc:
                 emit('instance_probe_refused',reason=str(exc));ok=False
             flush_import_trace()
