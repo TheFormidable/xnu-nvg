@@ -13,7 +13,7 @@
  *
  * Rules: no escape outside rmt_ioctls[] (exact size, or a whole number of elements for card info) reaches the kernel;
  * errors are positive Linux errno; nothing runs as root; no operation is emulated when the kernel lacks it. */
-#include "rmt_abi.h"
+#include "../include/rmt_abi.h"
 #include <errno.h>
 #include <string.h>
 
@@ -49,48 +49,52 @@ const struct rmt_ioctl *rmt_fable_escape_entry(uint32_t escape, size_t size) {
 #define FABLE_ESC_CARD_INFO 200u
 #define FABLE_VERSION_QUERY 50u
 
+static int note(void *ctx, kern_return_t kr, int rc) {
+    if (ctx) ((struct rmt_fable_ctx *)ctx)->status = (uint32_t)kr;
+    return rc;
+}
+
 static int fable_open(void *ctx, int device, uintptr_t *conn) {
-    (void)ctx;
     if (!conn || (device != 0 && device != 1)) return EINVAL;
     if (geteuid() == 0) return EACCES;
     io_iterator_t it = IO_OBJECT_NULL;
-    if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("NVRM"), &it) != KERN_SUCCESS) return ENODEV;
+    kern_return_t kr = IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("NVRM"), &it);
+    if (kr != KERN_SUCCESS) return note(ctx, kr, ENODEV);
     io_service_t svc = IOIteratorNext(it), extra = IOIteratorNext(it);
     IOObjectRelease(it);
     if (extra) IOObjectRelease(extra);
     if (!svc || extra) { if (svc) IOObjectRelease(svc); return ENODEV; }   /* exactly one NVRM service */
     io_connect_t c = IO_OBJECT_NULL;
-    kern_return_t kr = IOServiceOpen(svc, mach_task_self(), (uint32_t)device, &c);
+    kr = IOServiceOpen(svc, mach_task_self(), (uint32_t)device, &c);
     IOObjectRelease(svc);
-    if (kr != KERN_SUCCESS || c == IO_OBJECT_NULL) return EACCES;
+    if (kr != KERN_SUCCESS || c == IO_OBJECT_NULL) return note(ctx, kr, EACCES);
     *conn = (uintptr_t)c;
     return 0;
 }
 
-static void fable_close(void *ctx, uintptr_t conn) {
-    (void)ctx;
-    if (conn) IOServiceClose((io_connect_t)conn);
+static int fable_close(void *ctx, uintptr_t conn) {
+    if (!conn) return EINVAL;
+    kern_return_t kr = IOServiceClose((io_connect_t)conn);
+    return kr == KERN_SUCCESS ? 0 : note(ctx, kr, EIO);
 }
 
 static int fable_rm(void *ctx, uintptr_t conn, uint32_t escape, void *arg, size_t size) {
-    (void)ctx;
     if (!conn || !arg) return EINVAL;
     if (!rmt_fable_escape_entry(escape, size)) return EPERM;     /* never reaches the kernel */
     const uint64_t command = escape;
     size_t length = size;
     kern_return_t kr = IOConnectCallMethod((io_connect_t)conn, FABLE_SEL_ESCAPE, &command, 1, arg, size, NULL, NULL,
                                            arg, &length);
-    if (kr != KERN_SUCCESS || length != size) return EIO;
+    if (kr != KERN_SUCCESS || length != size) return note(ctx, kr, EIO);
     return 0;
 }
 
 static int fable_client_index(void *ctx, uintptr_t conn, uint32_t *out) {
-    (void)ctx;
     uint64_t value = 0;
     uint32_t count = 1;
     if (!out) return EINVAL;
     kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, FABLE_SEL_INDEX, NULL, 0, &value, &count);
-    if (kr != KERN_SUCCESS || count != 1 || value > INT32_MAX) return EIO;
+    if (kr != KERN_SUCCESS || count != 1 || value > INT32_MAX) return note(ctx, kr, EIO);
     *out = (uint32_t)value;
     return 0;
 }
@@ -155,12 +159,11 @@ static int fable_unmap(void *ctx, uintptr_t conn, uint32_t token, uint64_t addre
 }
 
 static int fable_event_wait(void *ctx, uintptr_t conn, uint32_t seen, uint32_t timeout_us, uint32_t *count, uint32_t *reason) {
-    (void)ctx;
     if (!count || timeout_us > FABLE_EVENT_WAIT_MAX_US) return EINVAL;
     uint64_t in[2] = { seen, timeout_us }, value = 0;
     uint32_t n = 1;
     kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, FABLE_SEL_EVENT_WAIT, in, 2, &value, &n);
-    if (kr != KERN_SUCCESS || n != 1) return EIO;
+    if (kr != KERN_SUCCESS || n != 1) return note(ctx, kr, EIO);
     *count = (uint32_t)value;
     if (reason) *reason = (uint32_t)((value >> 32) & 0xffu);   /* 0 on a kext without RMT_CAP_EVENT_REASON */
     return 0;

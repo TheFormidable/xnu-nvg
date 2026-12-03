@@ -76,7 +76,7 @@ struct rmt_caps { uint32_t version_major, version_minor, bits, gpu_count, pci_ve
 struct rmt_adapter {
     const char *name;                                                       /* "fable-v0" */
     int (*open)(void *ctx, int device, uintptr_t *conn);
-    void (*close)(void *ctx, uintptr_t conn);
+    int (*close)(void *ctx, uintptr_t conn);
     int (*caps)(void *ctx, uintptr_t conn, struct rmt_caps *out);
     int (*rm)(void *ctx, uintptr_t conn, uint32_t escape, void *arg, size_t size);
     int (*client_index)(void *ctx, uintptr_t conn, uint32_t *out);
@@ -91,6 +91,8 @@ struct rmt_adapter {
 /* fable-v0 (native/rmt_fable.c). rmt_fable_escape_entry is the allowlist check the adapter applies to every escape
  * (pure data, any host); rmt_fable_v0 exists on macOS only. */
 const struct rmt_ioctl *rmt_fable_escape_entry(uint32_t escape, size_t size);
+/* Optional ctx for fable-v0 calls: on a kernel failure the adapter stores the IOKit status here (diagnostics only). */
+struct rmt_fable_ctx { uint32_t status; };
 #ifdef __APPLE__
 extern const struct rmt_adapter rmt_fable_v0;
 #endif

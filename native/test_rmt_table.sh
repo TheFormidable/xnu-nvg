@@ -12,3 +12,7 @@ cc=(${CC:-cc})
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic -I../include rmt_table.c rmt_fable.c test_rmt_fable.c \
   $([[ $(uname -s) == Darwin ]] && echo "-framework IOKit -framework CoreFoundation") -o "$out"
 "$out"
+# every escape nvrm_backend.c sends now goes through fable-v0's allowlist check: none may be refused
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic -I../include rmt_table.c rmt_fable.c test_rmt_backend_escapes.c \
+  $([[ $(uname -s) == Darwin ]] && echo "-framework IOKit -framework CoreFoundation") -o "$out"
+"$out"
