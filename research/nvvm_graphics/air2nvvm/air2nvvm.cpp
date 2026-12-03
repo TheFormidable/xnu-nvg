@@ -99,7 +99,7 @@ struct Res {
   bool depth = false, readonly = false;
   uint64_t words[2] = {0, 0};  // constexpr sampler state
   unsigned records() const {
-    return kind == "table" || kind == "push" || kind == "ssbo" ? 3 : kind == "shared" ? 2 : 1;
+    return kind == "push" ? 1 + 12 : kind == "table" || kind == "ssbo" ? 3 : kind == "shared" ? 2 : 1;
   }
 };
 
@@ -185,9 +185,10 @@ struct Ctx {
     auto f = decl(n, g->getType(), {g->getType(), st, i32(), i32(), i32()});
     return B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), i});
   }
-  // &g->member0[i] as a GEP instruction (never folded into a constant expression). NVIDIA's own accesschain
-  // pseudo-ops lose their target at glvOptLevel 1-3 when a GLVC is reloaded (everything behind them is deleted);
-  // a plain GEP on the bound global compiles the same at NONE and survives the optimizer.
+  // &g->member0[i] as a GEP instruction: only the storage-buffer base (lowerSsboAccess turns every access through
+  // it into NVIDIA's accesschain form). Descriptors themselves are always addressed with nv.glv.accesschain: with the
+  // record words the ICD resolves (glvc_splice.py records) it compiles to the driver's own constant-bank reads, where
+  // a GEP became a global load (CONTRACT.md §11e).
   Value *gep3(GlobalVariable *g, unsigned i) {
     return B.Insert(GetElementPtrInst::CreateInBounds(g->getValueType(), g, {B.getInt32(0), B.getInt32(0), B.getInt32(i)}));
   }
@@ -207,14 +208,19 @@ struct Ctx {
     if (cast<PointerType>(ptrTy)->getAddressSpace() == 1) return p;
     return B.CreateAddrSpaceCast(p, ptrTy);  // constant (2): retyped to addrspace(1) with everything else below
   }
+  // push constants as the 12-member block MetalTest's SPIR-V declares (metal2vulkan_dispatch_region): one record
+  // per member, so the location the ICD assigns each member (record word 29) can be carried over member by member
   Value *pushWord(unsigned i) {
     if (!push) {
-      auto *ty = StructType::create(C, {ArrayType::get(i32(), kPushWords)}, "NVMTLPush");
+      auto *ty = StructType::create(C, std::vector<Type *>(kPushWords, i32()), "NVMTLPush");
       push = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.push", nullptr,
                                 GlobalValue::NotThreadLocal, 4);
       Res r; r.kind = "push"; r.glob = push->getName().str(); r.bytes = 4 * kPushWords; res.push_back(r);
     }
-    return ldc(i32(), gep3(push, i));
+    for (Res &r : res) if (r.kind == "push") r.slot |= 1u << i;  // members read (record "used" flags)
+    auto *st = cast<StructType>(push->getValueType());
+    auto f = decl("nv.glv.accesschain._p4_i._p4." + st->getName().str() + ".2_i", push->getType(), {push->getType(), st, i32(), i32()});
+    return ldc(i32(), B.CreateCall(f, {push, UndefValue::get(st), B.getInt32(0), B.getInt32(i)}));
   }
   Value *tableEntry(unsigned n, Type *ptrTy) {
     if (n >= kTableEntries) fail("resource", "[[buffer(" + Twine(n) + ")]] beyond the 31-entry address table");
@@ -225,7 +231,7 @@ struct Ctx {
       Res r; r.kind = "table"; r.glob = table->getName().str(); r.set = set; r.binding = kTableBinding; res.push_back(r);
     }
     bufferMask |= 1u << n;
-    Value *a = ldc(B.getInt64Ty(), gep3(table, n));
+    Value *a = ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(n)));
     return B.CreateIntToPtr(a, ptrTy);
   }
   GlobalVariable *handleGlobal(std::map<unsigned, GlobalVariable *> &m, const std::string &kind, unsigned slot, const TexInfo *ti) {

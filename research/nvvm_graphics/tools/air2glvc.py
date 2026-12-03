@@ -35,7 +35,7 @@ def records(refl):
         elif k == 'ssbo':
             r.ssbo_words(g, set_=res['set'], binding=res['binding'], readonly=res.get('readonly', False))
         elif k == 'push':
-            r.push_words(g, n=res['bytes'] // 4)
+            r.push_struct(g, n=res['bytes'] // 4, used_mask=res['slot'] or None)
         elif k == 'texture':
             r.texture(g, res['dim'], res['comp'] or 'f', set_=res['set'], binding=res['binding'], depth=res['depth'])
         elif k == 'image':

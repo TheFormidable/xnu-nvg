@@ -140,6 +140,21 @@ class Records:
         e[2], e[12], e[21], e[35], e[22], e[23], e[34] = u | CLS_PUSH_MEMBER, 0, FF, 0, 4, 4, TY_U32
         self._add(e)
 
+    def push_struct(self, glob, n=12, used_mask=None, used=True):
+        """Push constants as a block of n uint members (MetalTest's metal2vulkan_dispatch_region), records as NVIDIA's
+        SPIR-V lowering writes them: the block, then one record per member (index, byte offset; "used" on the members
+        read). Word 29 of a member, the location the ICD assigns it, is left to the resolve step (glvc_resolve.py)."""
+        u = USED if used else 0
+        b = blank(self._next())
+        b[1], b[2], b[12], b[21], b[35], b[22], b[26] = 1, VAR | u | CLS_PUSH, 0, FF, 0, 4 * n, n
+        self._add(b, glob)
+        for i in range(n):
+            m = blank(self._next())
+            mu = USED if (used_mask is None or used_mask >> i & 1) else 0
+            m[2], m[10], m[13], m[19], m[21], m[22], m[23], m[26], m[34], m[35] = \
+                mu | CLS_PUSH_MEMBER, i, 4 * i, 4 * i, FF, 4, 4, 1, TY_U32, 0
+            self._add(m)
+
     def shared_array(self, glob, count, elem='u8', elem_size=1, stride=None, used=True):
         """Threadgroup memory as an array (air2nvvm describes every allocation as bytes)."""
         u = USED if used else 0
