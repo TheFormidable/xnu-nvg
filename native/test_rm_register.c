@@ -96,6 +96,10 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         assert(!((struct nvg_subdevice_params*)(uintptr_t)a->params)->subdevice);
         a->object=0x789a;a->status=0;return 0;
     }
+    if(a->cls==NVG_RM_CONF_COMPUTE){
+        assert(a->parent==a->root&&a->size==4&&a->params&&*(const uint32_t*)(uintptr_t)a->params==a->root);
+        a->object=0xbee0cc00u;a->status=0;return 0;
+    }
     if(a->cls==NVG_RM_BINAPI){assert(a->root==0x1235&&a->parent==0x789a&&!a->params&&!a->size);a->object=0xbee01010u;a->status=0;return 0;}
     if(a->cls==NVG_RM_HOPPER_USERMODE||a->cls==NVG_RM_RUSD||a->cls==NVG_RM_ZBC){
         assert((a->root==0x1235||a->root==0x1234)&&a->parent==0x789a&&!a->object);
@@ -144,6 +148,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
         else{assert(a->object==0x1235&&!a->parent);extra_freed++;}
         a->status=0;return 0;
     }
+    if(a->object==0xbee0cc00u){assert(a->parent==a->root);a->status=0;return 0;}
     assert(a->root==0x1234);
     if(a->object==0xbee07000u){assert(a->parent==0x6789);notifier_frees++;a->status=0;return 0;}
     if(a->object==0xbee04000u||a->object==0xbee04001u){
@@ -388,6 +393,21 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         assert(q->client==q->object&&q->size==16);
         struct nvg_gsync_ids *g=(void*)(uintptr_t)q->params;
         for(unsigned k=0;k<4;k++){assert(!g->ids[k]);g->ids[k]=UINT32_MAX;}
+        q->status=0;return 0;
+    }
+    if(q->cmd==0xcb330101u){assert(q->object==0xbee0cc00u&&q->size==6);uint8_t *c=(void*)(uintptr_t)q->params;for(int k=0;k<6;k++)assert(!c[k]);c[1]=0;c[3]=0;q->status=0;return 0;}
+    if(q->cmd==0xcb330104u){assert(q->object==0xbee0cc00u&&q->size==1);*(uint8_t*)(uintptr_t)q->params=1;q->status=0;return 0;}
+    if(q->cmd==NVG_CLIENT_INHERITED_SHARE){
+        assert(q->client==q->object&&q->size==12);
+        struct nvg_share_policy *p=(void*)(uintptr_t)q->params;
+        assert(p->type==4&&(p->access_mask==1||p->access_mask==4)&&(!p->action||p->action==4)&&p->target==q->client);q->status=0;return 0;
+    }
+    if(q->cmd==NVG_SYSTEM_BUILD_VERSION_V2){
+        assert(q->client==q->object&&q->size==1032);
+        struct nvg_build_version_v2 *v=(void*)(uintptr_t)q->params;
+        assert(!v->driver_version[0]&&!v->changelist);
+        strcpy(v->driver_version,"620.70.06");strcpy(v->version,"rel/gpu_drv/r620/fixture-620.70.06");
+        strcpy(v->branch,"r620");strcpy(v->title,"fixture title");v->changelist=7;v->official_changelist=9;
         q->status=0;return 0;
     }
     if(q->cmd==NVG_SYSTEM_CPU_INFO){
@@ -749,7 +769,51 @@ int main(void){
             struct nvg_cpu_info cpu={0};
             gsc.cmd=NVG_SYSTEM_CPU_INFO;gsc.params=(uintptr_t)&cpu;gsc.size=sizeof(cpu);
             assert(!nvg_guest_gpu_info(c,&gsc)&&!gsc.status&&cpu.logical==12&&cpu.physical==6&&cpu.cores==6);
-            puts("RM_WORKER_ROOT_PLATFORM_FIXTURE PASS: native GSYNC and CPU information, bounded root ownership");
+            {   /* deprecated GET_BUILD_VERSION: V2 from RM, RM's own converter rules, no guest pointer forwarded */
+                struct nvg_build_version bv={0};char d1[64],v1[64],t1[64];
+                struct nvg_rm_control bq={.client=a.object,.object=a.object,.cmd=NVG_SYSTEM_BUILD_VERSION,.params=(uintptr_t)&bv,.size=sizeof(bv)};
+                bq.size=32;assert(nvg_guest_gpu_info(c,&bq)==-1&&*e==95);bq.size=sizeof(bv);
+                bq.object=dc.object;assert(nvg_guest_gpu_info(c,&bq)==-1&&*e==22);bq.object=a.object;
+                assert(!nvg_guest_gpu_info(c,&bq)&&!bq.status&&bv.size_of_strings==35&&!bv.changelist);
+                memset(d1,0x55,sizeof(d1));memset(v1,0x55,sizeof(v1));memset(t1,0x55,sizeof(t1));
+                bv.driver_version=(uintptr_t)d1;bv.version=(uintptr_t)v1;bv.title=(uintptr_t)t1;bv.size_of_strings=34;
+                assert(!nvg_guest_gpu_info(c,&bq)&&bq.status==0x3a&&d1[0]==0x55);
+                bv.size_of_strings=64;
+                assert(!nvg_guest_gpu_info(c,&bq)&&!bq.status&&!strcmp(d1,"620.70.06")&&(unsigned char)d1[10]==0x55&&
+                       !strcmp(v1,"rel/gpu_drv/r620/fixture-620.70.06")&&!strcmp(t1,"fixture title")&&bv.changelist==7&&bv.official_changelist==9);
+            }
+            {   /* inherited share policy: only RM's own same-process DUP default */
+                struct nvg_share_policy sp={.target=a.object,.access_mask=1,.type=4};
+                struct nvg_rm_control sq={.client=a.object,.object=a.object,.cmd=NVG_CLIENT_INHERITED_SHARE,.params=(uintptr_t)&sp,.size=sizeof(sp)};
+                sp.type=1;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==95);sp.type=4;
+                sp.access_mask=3;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==95);sp.access_mask=1;
+                sp.action=1;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==95);sp.action=2;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==95);sp.action=0;
+                sp.access_mask=8;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==95);sp.access_mask=1;
+                sp.target=a.object+1;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==95);sp.target=a.object;
+                sq.object=dc.object;assert(nvg_guest_gpu_info(c,&sq)==-1&&*e==22);sq.object=a.object;
+                assert(!nvg_guest_gpu_info(c,&sq)&&!sq.status);
+                sp.access_mask=4;sp.action=4;assert(!nvg_guest_gpu_info(c,&sq)&&!sq.status);
+            }
+            {   /* NV_CONFIDENTIAL_COMPUTE query object directly under the owned root */
+                uint32_t who=a.object+1;
+                struct nvg_rm_alloc64 cc={.root=a.object,.parent=a.object,.object=0x5c000001,.cls=NVG_RM_CONF_COMPUTE,.params=(uintptr_t)&who};
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&cc)==-1&&*e==95);
+                who=a.object;cc.size=8;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&cc)==-1&&*e==95);cc.size=0;
+                cc.parent=dc.object;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&cc)==-1&&*e==22);cc.parent=a.object;
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&cc)&&!cc.status);
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&cc)==-1&&*e==22);
+                uint8_t caps[6];memset(caps,0x77,sizeof caps);uint8_t st=7;
+                struct nvg_rm_control ccq={.client=a.object,.object=0x5c000002,.cmd=0xcb330101u,.params=(uintptr_t)caps,.size=6};
+                assert(nvg_guest_gpu_info(c,&ccq)==-1&&*e==22);ccq.object=0x5c000001;
+                ccq.size=8;assert(nvg_guest_gpu_info(c,&ccq)==-1&&*e==95);ccq.size=6;
+                assert(!nvg_guest_gpu_info(c,&ccq)&&!ccq.status&&!caps[0]&&!caps[5]);
+                ccq.cmd=0xcb330105u;ccq.size=1;assert(nvg_guest_gpu_info(c,&ccq)==-1&&*e==95);   /* SET is privileged: refused */
+                ccq.cmd=0xcb330104u;ccq.params=(uintptr_t)&st;assert(!nvg_guest_gpu_info(c,&ccq)&&!ccq.status&&st==1);
+                struct nvg_rm_free cf={.root=a.object,.parent=dc.object,.object=0x5c000001};
+                assert(nvg_guest_root_free(c,&cf)==-1&&*e==22);
+                cf.parent=a.object;assert(!nvg_guest_root_free(c,&cf)&&!cf.status);
+            }
+            puts("RM_WORKER_ROOT_PLATFORM_FIXTURE PASS: native GSYNC, CPU, build version, same-process share policy and confidential-compute query object, bounded root ownership");
             struct nvg_gpu_uuid uuid={.gpu_id=0x100,.flags=2};
             struct nvg_rm_control uq={.client=a.object,.object=a.object,.cmd=NVG_GPU_UUID_FROM_ID,.params=(uintptr_t)&uuid,.size=sizeof(uuid)};
             uuid.flags=1;assert(nvg_guest_gpu_info(c,&uq)==-1&&*e==95);

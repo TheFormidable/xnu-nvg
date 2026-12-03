@@ -8,5 +8,6 @@ uint32_t nvg_inproc_icd_version(void);
 const char *nvg_inproc_error(void);
 void *nvg_inproc_abi_symbol(const char *name);
 int nvg_inproc_identity(char *out, size_t cap);
+int nvg_inproc_optional(char *out, size_t cap);
 int nvg_inproc_owner(const void *address, const char **module, uint64_t *offset);
 #endif

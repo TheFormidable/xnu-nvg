@@ -118,6 +118,21 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         if(!rc)arg->status=a.status;
         return rc;
     }
+    /* NV_CONFIDENTIAL_COMPUTE: NV_CONFIDENTIAL_COMPUTE_ALLOC_PARAMS {hClient}, size zero (class size) or 4. */
+    if(x.cls==NVG_RM_CONF_COMPUTE){
+        uint32_t client=0;
+        if(x.flags||x.rights||!x.root||!x.object||!x.params||(x.size&&x.size!=sizeof(client))){*nvg_errno_location()=95;return -1;}
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        if(mach_vm_read_overwrite(mach_task_self(),x.params,sizeof(client),(mach_vm_address_t)(uintptr_t)&client,&copied)!=KERN_SUCCESS||copied!=sizeof(client)){*nvg_errno_location()=14;return -1;}
+#else
+        memcpy(&client,(const void*)(uintptr_t)x.params,sizeof(client));
+#endif
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,.params=(uintptr_t)&client,.size=sizeof(client),.status=x.status};
+        int rc=nvg_guest_root_alloc(fd,&a);
+        if(!rc)arg->status=a.status;
+        return rc;
+    }
     /* NV01_EVENT_OS_EVENT: typed NV0005_ALLOC_PARAMETERS only. */
     if(x.cls==NVG_RM_OS_EVENT||x.cls==NVG_RM_EVENT){
         if(x.flags||x.rights||!x.root||!x.parent||!x.object||!x.params||(x.size&&x.size!=sizeof(struct nvg_rm_event_params))){*nvg_errno_location()=95;return -1;}
@@ -430,6 +445,16 @@ static int control_result(int fd,struct nvg_rm_control *arg){
         if(kr==KERN_SUCCESS&&copied==sizeof(words))
             fprintf(stderr,"NVG_EXPORT_FD_INPUT type=%u device=0x%x parent=0x%x object=0x%x fd=%d flags=0x%x\n",
                 words[0],words[1],words[2],words[3],(int32_t)words[4],words[5]);
+        fflush(stderr);errno=saved;
+    }
+#endif
+#ifdef __APPLE__
+    /* Fixed 12-byte RS_SHARE_POLICY of NV0000 SET_INHERITED_SHARE_POLICY (0xd04); diagnostics only. */
+    if(arg&&arg->cmd==0xd04u&&arg->size==12&&arg->params&&nvg_io_take()){
+        int saved=errno;uint32_t w[3]={0};mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(mach_vm_address_t)arg->params,sizeof(w),(mach_vm_address_t)(uintptr_t)w,&copied);
+        if(kr==KERN_SUCCESS&&copied==sizeof(w))
+            fprintf(stderr,"NVG_SHARE_POLICY_INPUT target=0x%x access_mask=0x%x type=%u action=0x%x tail=0x%x\n",w[0],w[1],w[2]&0xffffu,(w[2]>>16)&0xffu,w[2]>>24);
         fflush(stderr);errno=saved;
     }
 #endif
