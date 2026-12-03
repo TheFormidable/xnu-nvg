@@ -91,7 +91,13 @@ static locale_t native_c(void){
     return native;
 }
 static int is_c_name(const char *s){return !strcmp(s,"C")||!strcmp(s,"POSIX");}
+/* In-process host (Stage 145): the guest's empty locale name means C whatever the
+ * host application's LANG/LC_* say. The disposable worker gets LC_ALL=C from its
+ * parent instead and never calls this. Only C/POSIX exists either way. */
+static atomic_int pinned_c;
+int nvg_locale_pin_c(void){atomic_store(&pinned_c,1);return 0;}
 static int c_environment(void){
+    if(atomic_load(&pinned_c))return 1;
     const char *all=getenv("LC_ALL");
     if(all&&*all)return is_c_name(all);
     const char *lang=getenv("LANG");

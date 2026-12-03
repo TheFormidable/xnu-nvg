@@ -1,0 +1,45 @@
+/* Stage 145: libnvg_vulkan.dylib, the native ICD facade of the proprietary NVIDIA
+ * Vulkan driver for in-process hosts (the NVMTL Metal plugin in a test process).
+ *
+ * Exports the Vulkan ICD entry points a direct consumer resolves with dlsym, plus a
+ * provenance API. The vendor closure is loaded lazily, once, on the first call. A
+ * refused load stays refused for the life of the process: no retry, no other
+ * driver, no loader fallback. There is deliberately no vkGetInstanceProcAddr
+ * export, so a consumer that wants the Khronos loader cannot mistake this for it. */
+#include "nvg_inproc.h"
+#include <dlfcn.h>
+#include <stdio.h>
+#include <string.h>
+#define EXPORT __attribute__((visibility("default")))
+typedef void (*PFN_void)(void);
+typedef PFN_void (*PFN_gipa)(void *, const char *);
+
+EXPORT int32_t vk_icdNegotiateLoaderICDInterfaceVersion(uint32_t *version) {
+    if (!version) return -3;                    /* VK_ERROR_INITIALIZATION_FAILED */
+    if (nvg_inproc_load()) return -9;           /* VK_ERROR_INCOMPATIBLE_DRIVER */
+    uint32_t v = nvg_inproc_icd_version();
+    if (*version > v) *version = v;
+    return *version >= 1 ? 0 : -9;
+}
+EXPORT PFN_void vk_icdGetInstanceProcAddr(void *instance, const char *name) {
+    PFN_gipa g = (PFN_gipa)nvg_inproc_gipa();
+    return g ? g(instance, name) : NULL;
+}
+/* Provenance: JSON identity (driver, RM, PCI, module hashes, manifest), owner of a code
+ * address (which vendor module a Vulkan entry point or pipeline callback lives in). */
+EXPORT const char *nvg_backend_identity_v1(void) {
+    static char buf[4096]; static int done;
+    if (!done) { nvg_inproc_identity(buf, sizeof buf); done = nvg_inproc_load() == 0; }
+    return buf;
+}
+EXPORT int nvg_backend_owner_v1(const void *address, const char **module, uint64_t *offset) {
+    return nvg_inproc_owner(address, module, offset);
+}
+EXPORT const char *nvg_backend_error_v1(void) { return nvg_inproc_error(); }
+/* RM descriptor lifetime counters of the bridge (opened, closed, caps_ok, open_failed,
+ * close_failed, caps_failed, last_io_status). */
+EXPORT int nvg_backend_rm_stats_v1(uint64_t out[7]) {
+    if (nvg_inproc_load()) return -1;
+    int (*stats)(uint64_t *) = (int (*)(uint64_t *))nvg_inproc_abi_symbol("nvg_nvrm_stats");
+    return stats ? stats(out) : -1;
+}
