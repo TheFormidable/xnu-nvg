@@ -404,6 +404,7 @@ static int heap_diag(int fd,void *arg){
                 fprintf(stderr,"NVG_HEAP32_ALLOC_SIZE owner=0x%x memory=0x%x type=%u flags=0x%x attr=0x%x size=0x%llx alignment=0x%llx attr2=0x%x numa=%d\n",
                     heap_u32(&h,0),heap_u32(&h,4),heap_u32(&h,8),heap_u32(&h,12),heap_u32(&h,16),
                     (unsigned long long)heap_u64(&h,48),(unsigned long long)heap_u64(&h,56),heap_u32(&h,104),(int32_t)heap_u32(&h,112));
+            if(h.function==2)fprintf(stderr,"NVG_HEAP32_RANGE offset=0x%llx limit=0x%llx range_begin=0x%llx range_end=0x%llx address_present=%u\n",(unsigned long long)heap_u64(&h,64),(unsigned long long)heap_u64(&h,72),(unsigned long long)heap_u64(&h,88),(unsigned long long)heap_u64(&h,96),!!heap_u64(&h,80));
             else if(h.function==18)
                 fprintf(stderr,"NVG_HEAP32_ALIGNMENT type=%u attr=0x%x flags=0x%x size=0x%llx height=%u width=%u pitch=%u attr2=0x%x\n",
                     heap_u32(&h,0),heap_u32(&h,4),heap_u32(&h,8),(unsigned long long)heap_u64(&h,16),

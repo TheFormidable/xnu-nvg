@@ -92,6 +92,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
     if(a->object==0xbee02000u){assert(a->parent==0x6789);regmem_frees++;a->status=0;return 0;}
     if(a->object==0x9abd){assert(a->parent==0x6789);legacy_frees++;a->status=0;return 0;}
+    if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
     if(a->object==0x789a){assert(a->parent==0x6789);subs_freed++;a->status=0;return 0;}
@@ -132,6 +133,7 @@ static int legacy_local(void *p,uintptr_t c,struct nvg_linux_alloc_mem *a){
 }
 static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     (void)p;assert(c==17&&a->root==0x1234&&a->parent==0x6789&&a->function==2);
+    if(a->data.alloc.flags==0x80110){assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x1234&&a->data.alloc.size==65536&&a->data.alloc.alignment==65536&&!a->data.alloc.attr&&a->data.alloc.offset==0x4000000);a->data.alloc.memory=0x9abe;a->status=0;return 0;}
     assert(a->data.alloc.owner==0x1234&&a->data.alloc.flags==0x8000&&a->data.alloc.attr==0xa000000&&a->data.alloc.size==4096);
     heap_allocs++;a->data.alloc.memory=0x9abc;a->status=0;return 0;
 }
@@ -505,6 +507,14 @@ int main(void){
             lv.limit=0;
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&la)&&!la.status&&legacy_allocs==1&&lv.limit==UINT64_C(0x1ffffffffffffff)&&lv.vaspace==vc.object);
             assert(nvg_guest_root_free(c,&vf)==-1&&*e==16);
+            struct nvg_heap32 hv={.root=a.object,.parent=dc.object,.function=2,.vaspace=vc.object};
+            hv.data.alloc.owner=a.object;hv.data.alloc.flags=0x80110;hv.data.alloc.size=65536;hv.data.alloc.alignment=65536;hv.data.alloc.offset=0x4000000;
+            hv.vaspace=0xdead;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hv)==-1&&*e==95);
+            hv.vaspace=vc.object;hv.data.alloc.offset++;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hv)==-1&&*e==95);
+            hv.data.alloc.offset=0x4000000;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hv)&&!hv.status&&hv.data.alloc.memory==0x9abe);
+            struct nvg_rm_free hvf={.root=a.object,.parent=dc.object,.object=hv.data.alloc.memory};
+            assert(!nvg_guest_root_free(c,&hvf)&&!hvf.status);
+            puts("RM_WORKER_VIRTUAL_HEAP_FIXTURE PASS: exact fixed GPU VA reservation, owned VASPACE, alignment and native free");
             struct nvg_rm_free lf={.root=a.object,.parent=dc.object,.object=la.object};
             assert(!nvg_guest_root_free(c,&lf)&&!lf.status&&legacy_frees==1);
             puts("RM_WORKER_UUID_LEGACY_VIRTUAL_FIXTURE PASS: typed UUID and 24-byte virtual memory with native VA translation");
