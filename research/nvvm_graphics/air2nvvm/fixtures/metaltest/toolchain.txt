@@ -1,0 +1,9 @@
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+Apple metal version 32023.883 (metalfe-32023.883)
+Target: air64-apple-darwin25.6.0
+Thread model: posix
+InstalledDir: /Users/ike/Library/Developer/DVTDownloads/MetalToolchain/mounts/656653e63a393644d316d4c630af4cccd68d1d2f/Metal.xctoolchain/usr/metal/current/bin
+Xcode 26.5
+Build version 17F42

@@ -1,0 +1,4 @@
+== specialize.nvuc: ours 14 / driver 14 instructions; memory/barrier ops same; constant bank ours ['c[0x0][0x2c]', 'c[0x0][0xd0]', 'c[0x0][0xd8]'] driver ['c[0x0][0x2c]', 'c[0x0][0xd0]', 'c[0x0][0xd8]']
+   LDCU                         ours  2  driver  2
+   LDCU.64                      ours  1  driver  1
+   STG.E                        ours  1  driver  1
