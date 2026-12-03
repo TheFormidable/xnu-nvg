@@ -1222,6 +1222,32 @@ static int worker_addr_space(nvg_vfd fd,struct nvg_rm_control *arg){
     pthread_mutex_unlock(&lock);return rc;
 }
 /* Read-only ZBC range query on an owned class 0x9096 resource. */
+/* The ICD requests a documented, client-scoped two-second P-state
+ * boost. No indefinite boost, custom clock, voltage or power setting. */
+static int worker_perf_boost(nvg_vfd fd,struct nvg_rm_control *arg){
+    uint32_t in[2]={0};
+    if(arg->flags||arg->size!=sizeof(in))return 95;
+    int rc=caps_copyin(in,arg->params,sizeof(in));if(rc)return rc;
+    if(in[0]!=2||in[1]!=2)return 95;
+    uint32_t p[2]={2,2};
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->subdevice_native||arg->object!=r->subdevice_guest)rc=22;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=arg->cmd,.params=(uintptr_t)p,.size=sizeof(p),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=arg->cmd||q.flags||q.params!=(uintptr_t)p||q.size!=sizeof(p)||q.status==UINT32_MAX||p[0]!=2||p[1]!=2))rc=5;
+            if(!rc)arg->status=q.status;
+            fprintf(stderr,"NVG_PERF_BOOST_NATIVE rc=%d status=0x%x duration=2\n",rc,q.status);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int worker_zbc_range(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_zbc_table_size))return 95;
     struct nvg_zbc_table_size in={0};
@@ -1274,6 +1300,7 @@ static int worker_legacy_engines(nvg_vfd fd,struct nvg_rm_control *arg){
 }
 int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(!arg)return 14;
+    if(arg->cmd==0x2080200au)return worker_perf_boost(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_SIZE)return worker_zbc_range(fd,arg);
     if(arg->cmd==NVG_ENGINE_LIST_LEGACY)return worker_legacy_engines(fd,arg);
     if(arg->cmd==NVG_ADDR_SPACE_TYPE)return worker_addr_space(fd,arg);
@@ -2186,6 +2213,10 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(a->flags==0x400du&&a->owner==0x474c0000u&&a->memory&&a->attr2==8&&!a->alignment&&
        ((a->attr==0x42000000u&&(a->size==131072||a->size==262144))||(a->attr==0x22800000u&&a->size==4096)))return 1;
     if(a->flags==0x1400du&&a->owner==0x474c0000u&&a->memory&&!a->attr&&a->attr2==4&&a->size==524288&&!a->alignment)return 1;
+    /* Observed ICD arena: bounded GPU VA reservation, not a physical address. */
+    if(a->flags==0xa0000u&&!a->memory&&a->attr==0xaa800000u&&a->attr2==9&&
+       !a->alignment&&a->size==131072&&a->range_begin==UINT64_C(0x4000000)&&
+       a->range_end==UINT64_C(0xdfffffffff))return 2;
     if(a->flags==0xa0000u&&!a->memory&&a->attr2==9&&!a->alignment&&
        ((a->attr==0x4a800000u&&(a->size==131072||a->size==262144))||(a->attr==0x2a800000u&&a->size==4096)))return 2;
     if(a->flags==0xa0100u&&!a->memory&&a->attr==0x11000000u&&a->attr2==5&&a->size==524288&&a->alignment==512)return 2;
@@ -2217,7 +2248,10 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
             if(icd_heap_profile(in)&&((in->size==131072&&q.data.alloc.size==131072)||(in->size==8448&&q.data.alloc.size==12288)))
                 r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.map={.bytes=q.data.alloc.size,.request_flags=in->size==8448?0x8000u:0}};
             if(q.data.alloc.address||q.data.alloc.size<in->size||q.data.alloc.size>in->size+65536||
-                (virt&&(q.data.alloc.offset<r->va_base||q.data.alloc.offset>r->va_limit||r->va_limit-q.data.alloc.offset<q.data.alloc.size-1)))rc=5;
+                (virt&&(q.data.alloc.offset<r->va_base||q.data.alloc.offset>r->va_limit||r->va_limit-q.data.alloc.offset<q.data.alloc.size-1))||
+                (virt&&(in->range_begin||in->range_end)&&
+                 (q.data.alloc.offset<in->range_begin||q.data.alloc.offset>in->range_end||
+                  in->range_end-q.data.alloc.offset<q.data.alloc.size-1)))rc=5;
         }
     }
     if(rc)o->root_uncertain=1;
