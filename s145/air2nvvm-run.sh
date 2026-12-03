@@ -21,14 +21,13 @@ bash "$I/build_macos.sh" || exit 2
 H=$X/build/libair2nvvm_hook.dylib
 mkmap() { sed "s#@/#$I/payload/#" "$I/$1" > "$2"; }
 rc_all=0
-# AIR2NVVM_VARIANTS picks the runs (default all three); once a non-capture run raised the NVRM Xid count, later variants are skipped
-xid() { sysctl -n debug.nvrm_xid_count 2>/dev/null || echo 0; }
-xid0=""
+# AIR2NVVM_VARIANTS picks the runs (default all three). metaltest-run.sh exits 10 when a run changed WindowServer, raised
+# any NVRM fault counter or left a plugin fault report; every later variant is then skipped and this script exits 10.
+stop=""
 for v in ${AIR2NVVM_VARIANTS:-capture compute all}; do
   [ $v = capture ] || [ -f "$I/$v.map" ] || { echo "air2nvvm-run: no $I/$v.map"; exit 2; }
-  if [ $v != capture ] && [ -n "$xid0" ] && [ "$(xid)" != "$xid0" ]; then
-    echo "== $T-$v SKIPPED: Xid count moved $xid0 -> $(xid) during an earlier run" | tee -a "$X/s145/runs/$T-air2nvvm-summary.txt"; continue; fi
-  [ $v != capture ] && [ -z "$xid0" ] && xid0=$(xid)
+  if [ -n "$stop" ]; then
+    echo "== $T-$v SKIPPED: $stop" | tee -a "$X/s145/runs/$T-air2nvvm-summary.txt"; continue; fi
   D=$X/s145/runs/$T-$v
   mkdir -p "$X/s145/runs/.air2nvvm-$T-$v"; C=$X/s145/runs/.air2nvvm-$T-$v
   M=""
@@ -39,7 +38,8 @@ for v in ${AIR2NVVM_VARIANTS:-capture compute all}; do
   __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH=$C/glcache \
   NVG_LINK_INTERPOSE=$H NVG_AIR2NVVM_DIR=$C NVG_AIR2NVVM_MAP=$M NVG_INPROC_QUIET= \
     bash "$X/s145/metaltest-run.sh" "$T-$v" "$S" "$@"
-  rc=$?; [ $rc = 0 ] || rc_all=$rc
+  rc=$?; [ $rc = 0 ] || [ $rc_all = 10 ] || rc_all=$rc
+  [ $rc = 10 ] && stop="the guard failed in $T-$v (see $T-$v/env.txt)"
   [ -d "$D" ] && mv "$C" "$D/air2nvvm"
   { echo "run $T-$v rc=$rc"
     grep -h "AIR2NVVM \(SUBSTITUTE\|interposed\|map\)" "$D/run.log" 2>/dev/null
