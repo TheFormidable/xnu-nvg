@@ -217,6 +217,10 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         if(a->data.alloc.size==8448)a->data.alloc.size=12288;
         a->status=0;return 0;
     }
+    if(a->data.alloc.flags==0xc10d&&a->data.alloc.range_end==UINT64_MAX){
+        assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==2&&a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==4&&a->data.alloc.alignment==65536&&a->data.alloc.size==65536);
+        a->status=0;return 0;
+    }
     if(a->data.alloc.flags==0x400d){assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);a->status=0;return 0;}
     if(a->data.alloc.flags==0x40ac10d){
         assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac4&&a->data.alloc.attr==0x9000000u&&
@@ -749,6 +753,13 @@ int main(void){
                 struct nvg_heap32 small4=sys4;small4.data.alloc.attr=0xa2800000u;small4.data.alloc.size=16384;
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&small4)&&!small4.status);
                 assert(!nvg_guest_root_free(c,&sys4f)&&!sys4f.status);
+                struct nvg_heap32 al64=sys4;al64.data.alloc.flags=0xc10d;al64.data.alloc.size=65536;al64.data.alloc.alignment=65536;
+                struct nvg_heap32 al64bad=al64;al64bad.data.alloc.size=65536+4096;
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&al64bad)==-1&&*e==95);
+                al64bad=al64;al64bad.data.alloc.alignment=4096;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&al64bad)==-1&&*e==95);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&al64)&&!al64.status);
+                assert(!nvg_guest_root_free(c,&sys4f)&&!sys4f.status);
+                puts("RM_WORKER_ICD_ALIGNED_64K_FIXTURE PASS: map-not-required 0xc10d 64KiB-aligned profile, size and alignment refusal");
                 puts("RM_WORKER_ICD_SYSMEM_ATTR2_FIXTURE PASS: 0xa2000000/0xa2800000 attr2 4 profiles (1MiB, 16KiB), attr2 5 refused, owned free");
             }
             struct nvg_dma_map idm={.root=a.object,.device=dc.object,.dma=ih.data.alloc.memory,.memory=1,.length=131072,.flags=24};

@@ -799,6 +799,8 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
         int rc=request==NVG_IOCTL_DMA_MAP?nvg_guest_dma_map(fd,&p.m):nvg_guest_dma_unmap(fd,&p.u);
         if(rc<0&&request==NVG_IOCTL_DMA_MAP)
             fprintf(stderr,"NVG_DMA_MAP_REFUSED root=0x%x device=0x%x dma=0x%x memory=0x%x offset=0x%llx length=0x%llx flags=0x%x flags2=0x%x kind=0x%x dma_offset=0x%llx errno=%d\n",p.m.root,p.m.device,p.m.dma,p.m.memory,(unsigned long long)p.m.offset,(unsigned long long)p.m.length,p.m.flags,p.m.flags2,p.m.kind,(unsigned long long)p.m.dma_offset,*nvg_errno_location());
+        else if(rc<0)
+            fprintf(stderr,"NVG_DMA_UNMAP_REFUSED root=0x%x device=0x%x dma=0x%x memory=0x%x flags=0x%x dma_offset=0x%llx size=0x%llx errno=%d\n",p.u.root,p.u.device,p.u.dma,p.u.memory,p.u.flags,(unsigned long long)p.u.dma_offset,(unsigned long long)p.u.size,*nvg_errno_location());
         if(!rc){
 #ifdef __APPLE__
             if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)&p,size)!=KERN_SUCCESS){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}

@@ -2960,6 +2960,9 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
         return (!a->attr&&a->attr2==4)||(a->attr==0x42000000u&&a->attr2==8);
     if(a->flags==0xc00du&&!a->alignment&&a->attr2==4)
         return !a->attr||a->attr==0x800000u;
+    /* Map-not-required provided-name family with forced 64 KiB alignment. */
+    if(a->flags==0xc10du&&a->attr==0xa2000000u&&a->attr2==4&&a->alignment==65536)
+        return !(a->size&65535u);
     if(a->flags==0x1c10du&&a->attr==0x1000000u&&a->attr2==4&&a->alignment==65536)
         return !(a->size&65535u);
     return 0;
