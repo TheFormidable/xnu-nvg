@@ -58,6 +58,15 @@ _Static_assert(sizeof(struct nvg_gpu_uuid)==268,"GPU UUID ABI");
 #define NVG_RM_HOPPER_USERMODE 0xc661u
 #define NVG_RM_RUSD 0xdeu
 #define NVG_RM_ZBC 0x9096u
+#define NVG_RM_BINAPI 0x2081u
+#define NVG_ENGINE_PARTNERS 0x20800147u
+#define NVG_CE_CAPS_V2 0x20802a03u
+#define NVG_CE_PCE_MASK 0x20802a02u
+#define NVG_VIDMEM_PERSISTENCE 0x20803d07u
+struct nvg_engine_partners {uint32_t engine,cls,runqueue,count,ids[32];};
+struct nvg_ce_caps_v2 {uint32_t engine;uint8_t caps[2],pad[2];};
+struct nvg_ce_pce_mask {uint32_t engine,mask;};
+_Static_assert(sizeof(struct nvg_engine_partners)==144&&sizeof(struct nvg_ce_caps_v2)==8&&sizeof(struct nvg_ce_pce_mask)==8,"engine query ABI");
 #define NVG_ADDR_SPACE_TYPE 0xd01u
 #define NVG_DEVICE_ADVANCED_FLAGS 0x100cu
 #define NVG_DEVICE_ADVANCED_VA UINT64_C(0x10000000000)
