@@ -232,6 +232,10 @@ static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
 }
 static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     (void)p;assert(c==17&&a->root==0x1234&&a->parent==0x6789&&a->function==2);
+    if(a->data.alloc.flags==0x400d&&a->data.alloc.size==UINT64_C(0x4000000)){
+        assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==2&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);
+        a->status=0;return 0;
+    }
     if(a->data.alloc.flags==0x1400d){
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==3&&
                !a->data.alloc.attr&&a->data.alloc.attr2==4&&!a->data.alloc.range_begin&&
@@ -947,6 +951,19 @@ int main(void){
             puts("RM_WORKER_VIDEO_WATCHDOG_FIXTURE PASS: native decoder and encoder caps, bounded nested copy, watchdog pair");
             puts("RM_WORKER_PERF_BOOST_FIXTURE PASS: two seconds, owned subdevice, indefinite and foreign refusal");
             puts("RM_WORKER_ICD_HEAP_FIXTURE PASS: exact 128KiB/8448-byte/16KiB profiles, full range sentinel and free");
+            {
+                struct nvg_heap32 large={.root=a.object,.parent=dc.object,.function=2};
+                large.data.alloc.owner=0x474c0000u;large.data.alloc.memory=2;
+                large.data.alloc.flags=0x400du;large.data.alloc.attr=0x42000000u;large.data.alloc.attr2=8;
+                large.data.alloc.size=NVG_WORKER_HEAP_MAX+65536;
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&large)==-1&&*e==95);
+                large.data.alloc.size=UINT64_C(0x4000000);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&large)&&!large.status&&large.data.alloc.size==UINT64_C(0x4000000));
+                assert(nvg_worker_map_profile(large.data.alloc.size,0x8000)&&!nvg_worker_map_profile(NVG_WORKER_HEAP_MAX+4096,0));
+                struct nvg_rm_free large_f={.root=a.object,.parent=dc.object,.object=2};
+                assert(!nvg_guest_root_free(c,&large_f)&&!large_f.status);
+                puts("RM_WORKER_LARGE_HEAP_FIXTURE PASS: 64 MiB native callback and hard ceiling refusal");
+            }
             struct nvg_tsg_params tp={.vaspace=vc.object,.engine=1};
             struct nvg_rm_alloc64 ta={.root=a.object,.parent=dc.object,.object=0xcef80000,.cls=NVG_RM_TSG,.params=(uintptr_t)&tp};
             tp.vaspace=0x89ab;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)==-1&&*e==95&&!tsg_allocs);
