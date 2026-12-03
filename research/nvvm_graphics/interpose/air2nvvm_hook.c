@@ -1,0 +1,359 @@
+/* air2nvvm interposer for the stage-145 in-process loader (NVG_LINK_INTERPOSE).
+ *
+ * The loader calls nvg_interpose_v1(module, name, real, &replacement) for every export before it registers it.
+ * This hook replaces only libnvidia-glvkspirv's name lookup (__nvvm_p9Q27wN5qg), which the ICD asks for the GLV*
+ * entry points by name. Every function the lookup hands out is wrapped by a forwarder that calls the real one;
+ * two of them do more:
+ *
+ *   GLVLowerToNVVMIR(req, in, out)            records the entry name, execution model and SPIR-V of the shader
+ *   GLVCompileNVVMIRToUCode(req, creq, res)   capture: serializes the driver's own GLVC (GLVSerializeGLVC) and
+ *                                             saves it, the req/creq words and the NVuc it compiled;
+ *                                             substitute: if the shader is in the map, deserializes air2nvvm's
+ *                                             GLVC (GLVDeserializeGLVC) into a fresh request and compiles that
+ *                                             with the same compiler into the driver's own result
+ *
+ * The vendor image is never written: the replacement lookup is a host function, the real entry points are called
+ * as they are. Nothing is faked: a substitution that does not deserialize or compile returns NVIDIA's error code to
+ * the driver, so the pipeline fails visibly instead of falling back.
+ *
+ * Environment:
+ *   NVG_AIR2NVVM_DIR=dir      capture directory (each compile: N-<model>-<entry>.{spv,icd.glvc,state.txt,*.nvuc})
+ *   NVG_AIR2NVVM_MAP=file     substitution map, lines "<model> <entry> <glvc path>" (model 0 vertex, 4 fragment,
+ *                             5 compute, * any; entry as the SPIR-V names it, fnv:<16 hex> for the FNV-1a of the
+ *                             SPIR-V a capture logged, spv:<name> for a SPIR-V whose literal strings
+ *                             (OpEntryPoint, OpName) hold that name, or * any)
+ *   NVG_AIR2NVVM_SPLICE=list  what the substituted GLVC takes from the driver's own GLVC of the same shader:
+ *                             dp, cgopts, opt (glvOptLevel and glvDebugInfoLevel), local (localSizeX/Y/Z);
+ *                             default "dp,cgopts,opt,local"; "none" keeps air2nvvm's YAML as packed
+ *   NVG_AIR2NVVM_TRACE=1      one line per GLV* call
+ * Log lines go to stderr prefixed "AIR2NVVM".
+ */
+#include <pthread.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef void *(*lookup_fn)(const char *);
+typedef uintptr_t (*fwd_t)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t);
+
+static lookup_fn g_real_lookup;
+static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+static unsigned g_seq;
+
+static void logf_(const char *fmt, ...) {
+    char line[1024]; va_list ap; va_start(ap, fmt); vsnprintf(line, sizeof line, fmt, ap); va_end(ap);
+    fprintf(stderr, "AIR2NVVM %s\n", line);
+}
+static const char *env(const char *k) { const char *v = getenv(k); return v && *v ? v : NULL; }
+
+/* ---------- forwarders for every name the lookup returns ---------- */
+#define NFWD 40
+static struct { char name[64]; void *real; } g_fwd[NFWD];
+static unsigned g_nfwd;
+static uintptr_t forward(unsigned i, uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d, uintptr_t e, uintptr_t f) {
+    uintptr_t r = ((fwd_t)g_fwd[i].real)(a, b, c, d, e, f);
+    if (env("NVG_AIR2NVVM_TRACE")) logf_("call %s(%#lx, %#lx, %#lx) -> %#lx", g_fwd[i].name, (unsigned long)a, (unsigned long)b, (unsigned long)c, (unsigned long)r);
+    return r;
+}
+#define F(i) static uintptr_t fwd##i(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d, uintptr_t e, uintptr_t f) { return forward(i, a, b, c, d, e, f); }
+F(0) F(1) F(2) F(3) F(4) F(5) F(6) F(7) F(8) F(9) F(10) F(11) F(12) F(13) F(14) F(15) F(16) F(17) F(18) F(19)
+F(20) F(21) F(22) F(23) F(24) F(25) F(26) F(27) F(28) F(29) F(30) F(31) F(32) F(33) F(34) F(35) F(36) F(37) F(38) F(39)
+static const fwd_t g_thunk[NFWD] = { fwd0, fwd1, fwd2, fwd3, fwd4, fwd5, fwd6, fwd7, fwd8, fwd9, fwd10, fwd11, fwd12, fwd13,
+    fwd14, fwd15, fwd16, fwd17, fwd18, fwd19, fwd20, fwd21, fwd22, fwd23, fwd24, fwd25, fwd26, fwd27, fwd28, fwd29, fwd30,
+    fwd31, fwd32, fwd33, fwd34, fwd35, fwd36, fwd37, fwd38, fwd39 };
+
+/* ---------- the shader the current thread lowered last ---------- */
+struct shader { int valid; unsigned model; char entry[128]; uint64_t spv_hash; size_t spv_len; uintptr_t module; const char *sub; unsigned char *spv; };
+static __thread struct shader t_last;
+
+static uint64_t fnv1a(const unsigned char *p, size_t n) {
+    uint64_t h = 0xcbf29ce484222325ull;
+    for (size_t i = 0; i < n; i++) { h ^= p[i]; h *= 0x100000001b3ull; }
+    return h;
+}
+
+static const char *mapped(const struct shader *s, const unsigned char *spv);
+typedef int (*lower_fn)(void *, void *, void *);
+typedef int (*compile_fn)(void *, void *, void *);
+typedef void (*sglvc_fn)(void *, void *);
+typedef int (*dglvc_fn)(void *, void *, void *);
+
+static int w_lower(void *req, void *in, void *out) {
+    lower_fn real = (lower_fn)g_real_lookup("GLVLowerToNVVMIR");
+    int rc = real(req, in, out);
+    unsigned char *i = in;
+    struct shader s = {0};
+    s.valid = 1;
+    s.model = *(uint32_t *)(i + 0x78);
+    const char *e = *(const char **)(i + 0x70);
+    snprintf(s.entry, sizeof s.entry, "%s", e ? e : "");
+    const unsigned char *spv = *(const unsigned char **)(i + 0); s.spv_len = *(uint64_t *)(i + 8);
+    s.spv_hash = spv && s.spv_len < (64u << 20) ? fnv1a(spv, s.spv_len) : 0;
+    s.module = *(uintptr_t *)((unsigned char *)out + 0x20);
+    s.sub = s.spv_hash ? mapped(&s, spv) : NULL;
+    if (s.spv_hash && env("NVG_AIR2NVVM_DIR") && (s.spv = malloc(s.spv_len))) memcpy(s.spv, spv, s.spv_len);
+    free(t_last.spv);
+    t_last = s;
+    logf_("lower model=%u entry=%s spirv=%zu bytes fnv=%016llx rc=%d", s.model, s.entry, s.spv_len, (unsigned long long)s.spv_hash, rc);
+    return rc;
+}
+
+/* ---------- GLVC and YAML helpers ---------- */
+static void *host_alloc(void *ctx, size_t n) { (void)ctx; return malloc(n); }
+
+static unsigned char *read_file(const char *path, size_t *len) {
+    FILE *f = fopen(path, "rb"); if (!f) return NULL;
+    fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
+    unsigned char *b = n > 0 ? malloc((size_t)n) : NULL;
+    if (!b || fread(b, 1, (size_t)n, f) != (size_t)n) { free(b); fclose(f); return NULL; }
+    fclose(f); *len = (size_t)n; return b;
+}
+static void write_file(const char *path, const void *p, size_t n) {
+    FILE *f = fopen(path, "wb"); if (!f) { logf_("cannot write %s", path); return; }
+    fwrite(p, 1, n, f); fclose(f);
+}
+/* a GLVC v4 blob: 24-byte header, NUL-terminated YAML, tables, bitcode (header word 3 is its length) */
+struct glvc { const unsigned char *b; size_t n, yaml_end; };
+static int glvc_parse(const unsigned char *b, size_t n, struct glvc *g) {
+    if (n < 25 || *(const uint32_t *)b != 4) return -1;
+    const unsigned char *z = memchr(b + 24, 0, n - 24);
+    if (!z || *(const uint32_t *)(b + 12) > n) return -1;
+    g->b = b; g->n = n; g->yaml_end = (size_t)(z - b);
+    return 0;
+}
+/* [start, end) of the top-level YAML section "key:" in s, or -1 */
+static int section(const char *s, size_t n, const char *key, size_t *a, size_t *z) {
+    size_t k = strlen(key);
+    for (size_t i = 0; i < n;) {
+        const char *eol = memchr(s + i, '\n', n - i);
+        size_t next = eol ? (size_t)(eol - s) + 1 : n;
+        if (i + k + 1 <= n && !strncmp(s + i, key, k) && s[i + k] == ':') {
+            size_t j = i;
+            for (;;) {
+                const char *nl = memchr(s + j, '\n', n - j);
+                j = nl ? (size_t)(nl - s) + 1 : n;
+                if (j >= n || (s[j] != ' ' && s[j] != '\n')) break;
+            }
+            *a = i; *z = j; return 0;
+        }
+        i = next;
+    }
+    return -1;
+}
+/* the value of "  key:" (first match, any indentation) as the text after the colon up to the newline */
+static int field(const char *s, size_t n, const char *key, size_t *a, size_t *z) {
+    size_t k = strlen(key);
+    for (size_t i = 0; i + k + 1 < n; i++) {
+        if ((i == 0 || s[i - 1] == '\n' || s[i - 1] == ' ') && !strncmp(s + i, key, k) && s[i + k] == ':') {
+            size_t ls = i; while (ls > 0 && s[ls - 1] == ' ') ls--;
+            if (ls && s[ls - 1] != '\n') continue;
+            size_t v = i + k + 1;
+            const char *nl = memchr(s + v, '\n', n - v);
+            *a = v; *z = nl ? (size_t)(nl - s) : n; return 0;
+        }
+    }
+    return -1;
+}
+struct buf { char *p; size_t n, cap; };
+static void put(struct buf *b, const void *p, size_t n) {
+    if (b->n + n + 1 > b->cap) { b->cap = (b->n + n + 1) * 2; b->p = realloc(b->p, b->cap); }
+    memcpy(b->p + b->n, p, n); b->n += n; b->p[b->n] = 0;
+}
+/* replace [a, z) of *y with r */
+static void splice(struct buf *y, size_t a, size_t z, const char *r, size_t rn) {
+    struct buf o = {0};
+    put(&o, y->p, a); put(&o, r, rn); put(&o, y->p + z, y->n - z);
+    free(y->p); *y = o;
+}
+static int has(const char *list, const char *w) {
+    size_t k = strlen(w);
+    for (const char *p = list; (p = strstr(p, w)); p += k)
+        if ((p == list || p[-1] == ',') && (p[k] == 0 || p[k] == ',')) return 1;
+    return 0;
+}
+/* our GLVC with the chosen parts of the driver's YAML; returns a malloc'd blob */
+static unsigned char *splice_glvc(const struct glvc *ours, const struct glvc *icd, const char *what, size_t *len, char *note, size_t notecap) {
+    struct buf y = {0};
+    put(&y, ours->b + 24, ours->yaml_end - 24);
+    const char *t = (const char *)icd->b + 24; size_t tn = icd->yaml_end - 24;
+    size_t a, z, ta, tz; note[0] = 0;
+    static const char *secs[] = { "dp", "cgopts" };
+    for (unsigned k = 0; k < 2; k++)
+        if (has(what, secs[k]) && !section(y.p, y.n, secs[k], &a, &z) && !section(t, tn, secs[k], &ta, &tz)) {
+            splice(&y, a, z, t + ta, tz - ta);
+            snprintf(note + strlen(note), notecap - strlen(note), "%s ", secs[k]);
+        }
+    static const char *opt[] = { "glvOptLevel", "glvDebugInfoLevel" }, *local[] = { "localSizeX", "localSizeY", "localSizeZ" };
+    for (unsigned k = 0; k < 2 && has(what, "opt"); k++)
+        if (!field(y.p, y.n, opt[k], &a, &z) && !field(t, tn, opt[k], &ta, &tz)) {
+            splice(&y, a, z, t + ta, tz - ta); snprintf(note + strlen(note), notecap - strlen(note), "%s ", opt[k]);
+        }
+    for (unsigned k = 0; k < 3 && has(what, "local"); k++)
+        if (!field(y.p, y.n, local[k], &a, &z) && !field(t, tn, local[k], &ta, &tz)) {
+            splice(&y, a, z, t + ta, tz - ta); snprintf(note + strlen(note), notecap - strlen(note), "%s ", local[k]);
+        }
+    size_t rest = ours->n - ours->yaml_end;   /* NUL, tables, bitcode */
+    *len = 24 + y.n + rest;
+    unsigned char *out = malloc(*len);
+    memcpy(out, ours->b, 24); memcpy(out + 24, y.p, y.n); memcpy(out + 24 + y.n, ours->b + ours->yaml_end, rest);
+    free(y.p);
+    return out;
+}
+
+/* ---------- substitution map ---------- */
+struct mapent { char model[8]; char entry[128]; char path[1024]; };
+static struct mapent *g_map; static size_t g_nmap; static int g_map_loaded;
+static void load_map(void) {
+    const char *p = env("NVG_AIR2NVVM_MAP"); g_map_loaded = 1;
+    if (!p) return;
+    FILE *f = fopen(p, "r"); if (!f) { logf_("map %s: cannot open", p); return; }
+    char line[1400];
+    while (fgets(line, sizeof line, f)) {
+        struct mapent m;
+        if (line[0] == '#' || sscanf(line, "%7s %127s %1023s", m.model, m.entry, m.path) != 3) continue;
+        g_map = realloc(g_map, (g_nmap + 1) * sizeof *g_map); g_map[g_nmap++] = m;
+    }
+    fclose(f);
+    logf_("map %s: %zu entries", p, g_nmap);
+}
+/* a SPIR-V literal string (OpName, OpEntryPoint, OpString): the word-aligned, NUL-terminated name */
+static int spv_has_name(const unsigned char *spv, size_t n, const char *name) {
+    size_t k = strlen(name);
+    for (size_t i = 0; i + k < n; i += 4)
+        if (!memcmp(spv + i, name, k) && spv[i + k] == 0) return 1;
+    return 0;
+}
+static const char *mapped(const struct shader *s, const unsigned char *spv) {
+    pthread_mutex_lock(&g_lock); if (!g_map_loaded) load_map(); pthread_mutex_unlock(&g_lock);
+    char m[16], h[24]; snprintf(m, sizeof m, "%u", s->model); snprintf(h, sizeof h, "fnv:%016llx", (unsigned long long)s->spv_hash);
+    for (size_t i = 0; i < g_nmap; i++)
+        if ((!strcmp(g_map[i].model, "*") || !strcmp(g_map[i].model, m)) &&
+            (!strcmp(g_map[i].entry, "*") || !strcmp(g_map[i].entry, s->entry) || !strcmp(g_map[i].entry, h) ||
+             (!strncmp(g_map[i].entry, "spv:", 4) && spv && spv_has_name(spv, s->spv_len, g_map[i].entry + 4))))
+            return g_map[i].path;
+    return NULL;
+}
+
+static void save_nvuc(const char *base, const char *tag, void *res) {
+    const unsigned char *u = *(unsigned char **)res;
+    if (!u || memcmp(u, "NVuc", 4)) { logf_("%s: no NVuc in the result", base); return; }
+    uint32_t n = *(const uint32_t *)(u + 0x18);
+    char p[1200]; snprintf(p, sizeof p, "%s.%s.nvuc", base, tag); write_file(p, u, n);
+    logf_("saved %s (%u bytes)", p, n);
+}
+static void dump_words(FILE *f, const char *name, const unsigned char *p, size_t n) {
+    for (size_t i = 0; i < n; i += 8) {
+        uint64_t v; memcpy(&v, p + i, 8);
+        if (v) fprintf(f, "%s+0x%03zx = 0x%016llx\n", name, i, (unsigned long long)v);
+    }
+}
+
+static int w_compile(void *req, void *creq, void *res) {
+    compile_fn real = (compile_fn)g_real_lookup("GLVCompileNVVMIRToUCode");
+    sglvc_fn ser = (sglvc_fn)g_real_lookup("GLVSerializeGLVC");
+    dglvc_fn des = (dglvc_fn)g_real_lookup("GLVDeserializeGLVC");
+    struct shader s = t_last; t_last.valid = 0; t_last.spv = NULL;
+    unsigned n; pthread_mutex_lock(&g_lock); n = g_seq++; pthread_mutex_unlock(&g_lock);
+    const char *dir = env("NVG_AIR2NVVM_DIR");
+    const char *sub = s.valid ? s.sub : NULL;
+    char base[1100] = "";
+    if (dir) {
+        char safe[64]; size_t k = 0;
+        for (const char *c = s.valid ? s.entry : "unknown"; *c && k < sizeof safe - 1; c++) safe[k++] = (*c == '/' || *c == ' ') ? '_' : *c;
+        safe[k] = 0;
+        snprintf(base, sizeof base, "%s/%03u-%u-%s", dir, n, s.valid ? s.model : 99u, safe);
+    }
+    if (!s.valid) logf_("compile #%u without a recorded lowering", n);
+    else if (s.module != *(uintptr_t *)((unsigned char *)creq + 8))
+        logf_("compile #%u: creq+8 %#lx is not the module lowered last (%#lx); matching by thread", n,
+              (unsigned long)*(uintptr_t *)((unsigned char *)creq + 8), (unsigned long)s.module);
+
+    /* the driver's own GLVC of this shader: the capture, and the source of the splice */
+    unsigned char *icd = NULL; size_t icd_len = 0;
+    if (dir || sub) {
+        void *a0[4] = { req, 0, creq, (void *)host_alloc }, *a1[2] = { 0, 0 };
+        ser(a0, a1);
+        icd = a1[0]; icd_len = (size_t)(uintptr_t)a1[1];
+        if (!icd) logf_("compile #%u: GLVSerializeGLVC gave nothing", n);
+    }
+    if (dir) {
+        char p[1200];
+        if (icd) { snprintf(p, sizeof p, "%s.icd.glvc", base); write_file(p, icd, icd_len); }
+        if (s.spv) { snprintf(p, sizeof p, "%s.spv", base); write_file(p, s.spv, s.spv_len); }
+        snprintf(p, sizeof p, "%s.state.txt", base);
+        FILE *f = fopen(p, "w");
+        if (f) {
+            fprintf(f, "model %u\nentry %s\nspirv_bytes %zu\nspirv_fnv1a %016llx\n", s.model, s.entry, s.spv_len, (unsigned long long)s.spv_hash);
+            dump_words(f, "req", req, 0x300); dump_words(f, "creq", creq, 0x200);
+            fclose(f);
+        }
+    }
+    int rc;
+    if (sub) {
+        size_t len = 0; unsigned char *ours = read_file(sub, &len);
+        struct glvc go, gi;
+        if (!ours || glvc_parse(ours, len, &go)) {
+            logf_("SUBSTITUTE #%u %s: %s is not a GLVC v4 file; refusing the compile", n, s.entry, sub);
+            free(ours); free(icd); return 1;
+        }
+        const char *what = env("NVG_AIR2NVVM_SPLICE") ? env("NVG_AIR2NVVM_SPLICE") : "dp,cgopts,opt,local";
+        unsigned char *blob = ours; size_t blen = len; char note[256] = "nothing";
+        if (strcmp(what, "none") && icd && !glvc_parse(icd, icd_len, &gi)) {
+            blob = splice_glvc(&go, &gi, what, &blen, note, sizeof note);
+        }
+        if (dir) { char p[1200]; snprintf(p, sizeof p, "%s.air2nvvm.glvc", base); write_file(p, blob, blen); }
+        unsigned char *req2 = calloc(1, 0x2000), *creq2 = calloc(1, 0x2000);
+        void *spv_if = *(void **)((unsigned char *)req + 0x200);
+        *(void **)req2 = *(void **)req;   /* the driver's allocator callbacks */
+        void *a0[2] = { blob, (void *)(uintptr_t)blen }, *a1[2] = { req2, creq2 };
+        rc = des(a0, spv_if, a1);
+        if (rc) {
+            logf_("SUBSTITUTE #%u %s: GLVDeserializeGLVC rc=%d; refusing the compile", n, s.entry, rc);
+        } else {
+            *(void **)req2 = *(void **)req;
+            *(void **)(req2 + 0x200) = spv_if;
+            *(uint32_t *)(req2 + 0x208) = *(uint32_t *)((unsigned char *)req + 0x208);
+            rc = real(req2, creq2, res);
+            logf_("SUBSTITUTE #%u model=%u entry=%s glvc=%s spliced=[%s] compile rc=%d", n, s.model, s.entry, sub, note, rc);
+            if (dir && !rc) save_nvuc(base, "air2nvvm", res);
+        }
+        /* req2/creq2 stay alive: the result may point into what the compiler allocated for them */
+        if (blob != ours) free(blob);
+        free(ours);
+    } else {
+        rc = real(req, creq, res);
+        if (dir) { logf_("compile #%u model=%u entry=%s rc=%d", n, s.model, s.entry, rc); if (!rc) save_nvuc(base, "icd", res); }
+    }
+    free(icd); free(s.spv);
+    return rc;
+}
+
+/* ---------- the lookup ---------- */
+static void *w_lookup(const char *name) {
+    void *real = g_real_lookup(name);
+    if (!real || !name) return real;
+    if (!strcmp(name, "GLVLowerToNVVMIR")) return (void *)w_lower;
+    if (!strcmp(name, "GLVCompileNVVMIRToUCode")) return (void *)w_compile;
+    pthread_mutex_lock(&g_lock);
+    void *r = real;
+    unsigned i;
+    for (i = 0; i < g_nfwd; i++) if (!strcmp(g_fwd[i].name, name)) break;
+    if (i == g_nfwd && g_nfwd < NFWD) { snprintf(g_fwd[i].name, sizeof g_fwd[i].name, "%s", name); g_fwd[i].real = real; g_nfwd++; }
+    if (i < g_nfwd) r = (void *)g_thunk[i];
+    pthread_mutex_unlock(&g_lock);
+    logf_("lookup %s", name);
+    return r;
+}
+
+__attribute__((visibility("default")))
+int nvg_interpose_v1(const char *module, const char *name, uintptr_t real, uintptr_t *replacement) {
+    *replacement = 0;
+    if (!module || !name || strncmp(module, "libnvidia-glvkspirv.so", 22) || strcmp(name, "__nvvm_p9Q27wN5qg")) return 0;
+    g_real_lookup = (lookup_fn)real;
+    *replacement = (uintptr_t)w_lookup;
+    logf_("interposed %s %s (dir=%s map=%s splice=%s)", module, name, env("NVG_AIR2NVVM_DIR") ? env("NVG_AIR2NVVM_DIR") : "-",
+          env("NVG_AIR2NVVM_MAP") ? env("NVG_AIR2NVVM_MAP") : "-", env("NVG_AIR2NVVM_SPLICE") ? env("NVG_AIR2NVVM_SPLICE") : "default");
+    return 0;
+}
