@@ -174,6 +174,11 @@ _Static_assert(sizeof(struct nvg_build_version_v2)==1032,"build version V2 ABI")
 /* NV0000_CTRL_CMD_CLIENT_SET_INHERITED_SHARE_POLICY (deprecated alias of SHARE_OBJECT on the client).
  * Only same-process policies are admitted: RS_SHARE_TYPE_PID with DUP_OBJECT or DEBUG, plain or COMPOSE.
  * RM ignores the target for PID policies. */
+/* NV0000_CTRL_CMD_SYNC_GPU_BOOST_GROUP_INFO: read-only list of synchronized GPU-boost groups (cuInit asks it after the
+ * UVM handshake). On this single-GPU worker RM may only report groups made of this GPU; anything else is a fault. */
+#define NVG_SYNC_BOOST_GROUP_INFO 0xa04u
+struct nvg_sync_boost_info {uint32_t count;struct {uint32_t gpus,ids[32],group;uint8_t bridgeless,pad[3];} groups[16];};
+_Static_assert(sizeof(struct nvg_sync_boost_info)==2244,"NV0000_SYNC_GPU_BOOST_GROUP_INFO_PARAMS");
 #define NVG_CLIENT_INHERITED_SHARE 0xd04u
 struct nvg_share_policy {uint32_t target,access_mask;uint16_t type;uint8_t action,pad;};
 _Static_assert(sizeof(struct nvg_share_policy)==12,"RS_SHARE_POLICY ABI");

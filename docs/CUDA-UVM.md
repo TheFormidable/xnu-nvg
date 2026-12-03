@@ -48,8 +48,8 @@ open the device, and no CUDA or RM state is created for them.
 
 | Phase | What | State |
 |---|---|---|
-| U0 | NVRM `nvUvmOps` table and RM patch 621 (client owner) | built (NVRM, 0 warnings), not loaded: nvidia-macos-driver PR #38 |
-| U1 | NVGUVM.kext: `UVM_INITIALIZE`, `UVM_DEINITIALIZE`, `UVM_PAGEABLE_MEM_ACCESS` (false: no HMM/ATS), `UVM_MM_INITIALIZE` (`NV_WARN_NOTHING_TO_DO`: no MMU notifiers); xnu-nvg descriptor bridge | built, host-tested, not loaded |
+| U0 | NVRM `nvUvmOps` table and RM patch 621 (client owner) | built (NVRM, 0 warnings); loaded on the RTX 5050 in the separate test boot (2026-12-03) |
+| U1 | NVGUVM.kext: `UVM_INITIALIZE`, `UVM_DEINITIALIZE`, `UVM_PAGEABLE_MEM_ACCESS` (false: no HMM/ATS), `UVM_MM_INITIALIZE` (`NV_WARN_NOTHING_TO_DO`: no MMU notifiers); xnu-nvg descriptor bridge | **passed on the RTX 5050** in the separate test boot (2026-12-03) |
 | U2 | `UVM_REGISTER_GPU` / `UNREGISTER_GPU`: RM session and device, `get_gpu_info` with the caller's client checked, caps, FB and ECC info; faults left off | to port |
 | U3 | `UVM_REGISTER_GPU_VASPACE`, the page tree and channels: `uvm_channel`, `uvm_push`, `uvm_pushbuffer`, `uvm_tracker`, `uvm_mmu`, Blackwell/Hopper HAL from NVIDIA's MIT `kernel-open/nvidia-uvm` | to port |
 | U4 | `UVM_CREATE_EXTERNAL_RANGE`, `UVM_MAP_EXTERNAL_ALLOCATION`, `UVM_FREE`, `UVM_ALLOC_SEMAPHORE_POOL`, `UVM_REGISTER_CHANNEL` | to port |
@@ -57,6 +57,25 @@ open the device, and no CUDA or RM state is created for them.
 Each phase routes its ioctls only when they work end to end. Until then they are refused, so `cuInit` fails openly and
 never on a faked answer. Managed memory (`cudaMallocManaged`) needs replayable faults, so it stays outside version 1 of
 the table.
+
+## Physical test boot (2026-12-03)
+
+The test kexts are never installed. A separate OpenCore on a USB stick (nvidia-macos-driver `tools/uvm_exp_usb.sh`,
+branch `claude/nvrm-uvm-exp`) injects `NVRMUVMExp.kext` (the installed 3.0.53 NVRM source plus the table and patch 621,
+bundle `com.nullmoth.NVRM.uvmexp`, probe score 2000) and `NVGUVM.kext`. Starting without the stick is the normal boot,
+unchanged. `s148/uvm-exp-check.sh` records the boot and runs the Stage 146 guarded cuInit probe.
+
+- The test NVRM owned the card; the installed NVRMFB, NVAccel, NVRMAGDC and NMXAudio attached to it; WindowServer and
+  the desktop came up; NVGUVM published `NVGUVMABI=1` and `NVGUVMRm=620.70.06`.
+- cuInit opened `/dev/nvidia-uvm` twice and got real answers from the kext: `UVM_INITIALIZE` NV_OK,
+  `UVM_MM_INITIALIZE` `NV_WARN_NOTHING_TO_DO`, `UVM_PAGEABLE_MEM_ACCESS` NV_OK (false). It then asked
+  `NV0000_CTRL_CMD_SYNC_GPU_BOOST_GROUP_INFO` (0xa04), now an exact read-only root profile, which RM answered NV_OK.
+- The next step cuInit takes is outside UVM: `NV01_DEVICE_0` (0x80) on its own root client with
+  `vaMode=MULTIPLE_VASPACES` and no explicit params size. The RM profile refuses it (EOPNOTSUPP), so cuInit calls
+  `UVM_DEINITIALIZE` and stops. That device profile is the next work item; no UVM ioctl beyond U1 was asked yet.
+- Guard: WindowServer unchanged, all 30 NVRM/NVAccel fault counters unchanged (Xid 0) on every run.
+- One attempt panicked at 74 s on an NVMe flush timeout of the system SSD; the same panic happened on 2026-12-01 in a
+  normal boot, before any of this work, so it is not counted against the test build.
 
 ## Rules that hold
 
