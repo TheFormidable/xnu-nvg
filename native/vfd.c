@@ -2992,7 +2992,7 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
      * SPARSE|VIRTUAL|USE_BEGIN_END|MAP_NOT_REQUIRED|MEMORY_HANDLE_PROVIDED|
      * ALIGNMENT_FORCE|FORCE_ALIGN_HOST_PAGE|GROWS_DOWN|IGNORE_BANK, 64 KiB
      * aligned. It backs no memory, so its bound is separate from the heap. */
-    if(a->flags==0x40ac10du&&a->owner==0x474c0000u&&a->memory&&a->attr==0x9000000u&&a->attr2==4&&
+    if(a->flags==0x40ac10du&&a->owner==0x474c0000u&&a->memory&&(a->attr==0x9000000u||a->attr==0x1000000u)&&a->attr2==4&&
        a->alignment==65536&&a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX)return 3;
     if(a->memory||!a->size||a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
     /* The supplied range is validated against the owned VASPACE below. */

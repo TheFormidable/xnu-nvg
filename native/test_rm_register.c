@@ -141,7 +141,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
     if(a->object==0xbee02000u){assert(a->parent==0x6789);regmem_frees++;a->status=0;return 0;}
     if(a->object==0x9abd){assert(a->parent==0x6789);legacy_frees++;a->status=0;return 0;}
-    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4||a->object==0x9ac5){assert(a->parent==0x6789);a->status=0;return 0;}
+    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4||a->object==0x9ac5||a->object==0x9ac6){assert(a->parent==0x6789);a->status=0;return 0;}
     if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
@@ -236,6 +236,11 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x400d){assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);a->status=0;return 0;}
+    if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.attr==0x1000000u){
+        assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac6&&a->data.alloc.attr2==4&&
+               a->data.alloc.alignment==65536&&a->data.alloc.size==0x20000);
+        a->data.alloc.offset=0x12000000;a->status=0;return 0;
+    }
     if(a->data.alloc.flags==0x40ac10d){
         assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac4&&a->data.alloc.attr==0x9000000u&&
                a->data.alloc.attr2==4&&a->data.alloc.alignment==65536&&a->data.alloc.size==0x2000000&&
@@ -841,6 +846,11 @@ int main(void){
                 puts("RM_WORKER_ICD_SPARSE_UNMAP_FIXTURE PASS: 64KiB-granular in-range sparse invalidation, no memory, bounds and alignment refusal");
                 struct nvg_rm_free spf={.root=a.object,.parent=dc.object,.object=0x9ac4},sppf={.root=a.object,.parent=dc.object,.object=2};
                 assert(!nvg_guest_root_free(c,&spf)&&!spf.status&&sparse_unbinds==2&&!nvg_guest_root_free(c,&sppf)&&!sppf.status);
+                struct nvg_heap32 sp2=sp;sp2.data.alloc.memory=0x9ac6;sp2.data.alloc.offset=0;sp2.data.alloc.attr=0x1000000u;sp2.data.alloc.size=0x20000;
+                struct nvg_heap32 sp2bad=sp2;sp2bad.data.alloc.attr=0x11000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sp2bad)==-1);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sp2)&&!sp2.status&&sp2.data.alloc.offset==0x12000000);
+                struct nvg_rm_free sp2f={.root=a.object,.parent=dc.object,.object=0x9ac6};
+                assert(!nvg_guest_root_free(c,&sp2f)&&!sp2f.status);
                 puts("RM_WORKER_ICD_SPARSE_VA_FIXTURE PASS: provided-name 32MiB sparse VA in owned range, alignment/size/VASPACE/name refusal, DMA bind refused, free");
                 puts("RM_WORKER_ICD_VIRTUAL_ATTR2_FIXTURE PASS: owned-range 1MiB attr 0xaa800000/attr2 5 reservation and free");
             }
