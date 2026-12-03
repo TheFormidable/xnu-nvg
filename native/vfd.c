@@ -2983,6 +2983,8 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
     }
     if(a->flags==0xa0100u&&a->attr==0x11000000u&&a->attr2==5&&
        (a->alignment==512||a->alignment==65536)&&!(a->size&(a->alignment-1)))return 2;
+    /* Stage 142 fallback VA for a 64 KiB page after a sparse carve-out. */
+    if(a->flags==0xa0100u&&a->attr==0xaa800000u&&a->attr2==5&&a->alignment==65536&&!(a->size&65535u))return 2;
     return 0;
 }
 static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg,int kind){
@@ -3759,6 +3761,22 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||arg->device!=r->device_guest)return 22;
     struct discovery_heap_extra *virt=find_extra_heap(r,arg->dma);
+    if(virt&&virt->sparse){
+        /* NVOS47 on a sparse reservation with no memory: RM invalidates
+         * that 64 KiB-granular subrange of the owned reservation. Nothing
+         * was bound by us there, so no registry state changes. */
+        uint64_t rel=arg->dma_offset-virt->offset;
+        if(arg->memory||arg->flags||!arg->size||(arg->size&65535u)||(arg->dma_offset&65535u)||
+           arg->dma_offset<virt->offset||rel>=virt->size||arg->size>virt->size-rel)return 95;
+        struct nvg_dma_unmap q={.root=r->handle,.device=r->device_native,.dma=virt->handle,
+            .dma_offset=arg->dma_offset,.size=arg->size,.status=UINT32_MAX};
+        int rc=dma_unmap(context,o->cookie,&q);
+        if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=virt->handle||q.memory||
+            q.dma_offset!=arg->dma_offset||q.size!=arg->size||q.flags||q.status==UINT32_MAX))rc=5;
+        if(rc)o->root_uncertain=1;else arg->status=q.status;
+        fprintf(stderr,"NVG_WORKER_SPARSE_UNMAP_NATIVE rc=%d status=0x%x offset=0x%llx size=0x%llx\n",rc,q.status,(unsigned long long)arg->dma_offset,(unsigned long long)arg->size);
+        return rc;
+    }
     if(!virt||!virt->virt||!virt->bound_memory||(arg->memory&&virt->bound_memory!=arg->memory)||arg->dma_offset!=virt->bound_offset)return 22;
     if(arg->flags||(arg->size&&arg->size!=virt->bound_size))return 95;
     return unbind_extra_heap(o,r,virt,arg->size,&arg->status);
