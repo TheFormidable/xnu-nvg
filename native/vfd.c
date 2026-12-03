@@ -1241,6 +1241,54 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* GET_BUILD_VERSION (0x101) carries three guest string pointers. Never forward
+ * them: ask the real RM for the V2 form on this owned discovery root, then apply
+ * RM's own legacy converter rules: any NULL pointer only reports the largest
+ * string size; otherwise sizeOfStrings must cover it, each string is copied with
+ * its terminator and the changelist numbers follow. A failed copy is
+ * NV_ERR_INVALID_PARAM_STRUCT, as in RM. */
+static int root_build_version(nvg_vfd fd,struct nvg_rm_control *arg){
+    struct nvg_build_version in;
+    if(arg->flags||arg->size!=sizeof(in))return 95;
+    if(!arg->params)return 14;
+    int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
+    struct nvg_build_version_v2 v2;memset(&v2,0,sizeof(v2));
+    uint32_t status=UINT32_MAX;
+    pthread_mutex_lock(&lock);
+    int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *root=arg->client==arg->object?find_discovery_root(o,arg->client):NULL;
+        if(o->device)rc=25;
+        else if(!root_discovery)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!root)rc=22;
+        else{
+            struct nvg_rm_control q={.client=root->handle,.object=root->handle,.cmd=NVG_SYSTEM_BUILD_VERSION_V2,
+                .params=(uintptr_t)&v2,.size=sizeof(v2),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=root->handle||q.object!=root->handle||q.cmd!=NVG_SYSTEM_BUILD_VERSION_V2||q.flags||
+                     q.params!=(uintptr_t)&v2||q.size!=sizeof(v2)||q.status==UINT32_MAX))rc=5;
+            if(!rc)status=q.status;
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    if(rc)return rc;
+    if(status){arg->status=status;return 0;}
+    size_t a=strnlen(v2.driver_version,256),b=strnlen(v2.version,256),c=strnlen(v2.title,256);
+    if(a==256||b==256||c==256)return 5;   /* RM always terminates these strings */
+    a++;b++;c++;
+    uint32_t largest=(uint32_t)(a>b?(a>c?a:c):(b>c?b:c));
+    if(!in.driver_version||!in.version||!in.title){
+        in.size_of_strings=largest;
+        rc=caps_copyout(arg->params,&in,sizeof(in));if(!rc)arg->status=0;return rc;
+    }
+    if(in.size_of_strings<largest){arg->status=0x3au;return 0;}
+    if(caps_copyout(in.driver_version,v2.driver_version,a)||caps_copyout(in.version,v2.version,b)||
+       caps_copyout(in.title,v2.title,c)){arg->status=0x3au;return 0;}
+    in.changelist=v2.changelist;in.official_changelist=v2.official_changelist;
+    rc=caps_copyout(arg->params,&in,sizeof(in));if(!rc)arg->status=0;return rc;
+}
 /* NVIDIA 620.70.06 gpumgrGetGpuIdInfo delegates to V2 and copies
  * seven output fields, leaving the deprecated szName pointer untouched.
  * Never forward, dereference or overwrite that nested guest pointer. */
@@ -1568,6 +1616,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==NVG_ENGINE_LIST_LEGACY)return worker_legacy_engines(fd,arg);
     if(arg->cmd==NVG_ADDR_SPACE_TYPE)return worker_addr_space(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO_LEGACY)return legacy_gpu_info(fd,arg);
+    if(arg->cmd==NVG_SYSTEM_BUILD_VERSION)return root_build_version(fd,arg);
     if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_GPU_UUID_FROM_ID||arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS||arg->cmd==NVG_GPU_INIT_STATUS||arg->cmd==NVG_GPU_DEVICE_IDS)
         return discover_root(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO){
