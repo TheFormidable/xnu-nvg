@@ -8,13 +8,13 @@ int *nvg_errno_location(void);
 static int op(void *p,uintptr_t *c){(void)p;*c=17;return 0;}
 static int caps(void *p,uintptr_t c,uint64_t *v){(void)p;(void)c;*v=7;return 0;}
 static void cl(void *p,uintptr_t c){(void)p;assert(c==17);closes++;}
-static unsigned discoveries;
+static unsigned discoveries,multi;
 static int physical_card(void *p,uintptr_t c,struct nvg_rm_card *v){
     (void)p;assert(c==17);v->valid=1;v->pci.vendor_id=0x10de;
     v->pci.device_id=0x2d83;v->gpu_id=0x100;return 0;
 }
 static int discover(void *p,uintptr_t c,struct nvg_rm_control *q){
-    (void)p;assert(c==17&&q->client==0x12345678&&q->object==q->client&&!q->flags);
+    (void)p;assert(c==17&&(q->client==0x12345678||(multi&&q->client==0x12345679))&&q->object==q->client&&!q->flags);
     discoveries++;
     if(mode==2)return 5;
     q->status=mode==1?0x1f:0;
@@ -25,6 +25,11 @@ static int discover(void *p,uintptr_t c,struct nvg_rm_control *q){
     }else if(q->cmd==NVG_GPU_ATTACHED_IDS){
         struct nvg_gpu_attached_ids *x=(void*)(uintptr_t)q->params;assert(q->size==128);
         memset(x->ids,0xff,sizeof(x->ids));x->ids[0]=0x100;
+    }else if(q->cmd==NVG_GPU_ATTACH_IDS||q->cmd==NVG_GPU_DETACH_IDS){
+        uint32_t *ids=(void*)(uintptr_t)q->params;
+        assert(q->size==(q->cmd==NVG_GPU_ATTACH_IDS?132u:128u)&&ids[0]==0x100);
+        for(unsigned i=1;i<32;i++)assert(ids[i]==UINT32_MAX);
+        if(q->cmd==NVG_GPU_ATTACH_IDS)((struct nvg_gpu_attach_ids*)ids)->failed_id=UINT32_MAX;
     }else if(q->cmd==NVG_GPU_PCI_INFO){
         struct nvg_gpu_pci_info *x=(void*)(uintptr_t)q->params;assert(q->size==12&&x->gpu_id==0x100);
         x->bus=1;
@@ -39,10 +44,10 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *v){
     allocs++;
     if(mode==1){v->status=0x1f;return 0;}
     if(mode==2)return 5;
-    v->status=0;v->object=0x12345678;return 0;
+    v->status=0;v->object=0x12345678+(multi?allocs-1:0);return 0;
 }
 static int release(void *p,uintptr_t c,struct nvg_rm_free *v){
-    (void)p;assert(c==17&&v->root==0x12345678&&v->object==v->root&&!v->parent);
+    (void)p;assert(c==17&&(v->root==0x12345678||(multi&&v->root==0x12345679))&&v->object==v->root&&!v->parent);
     frees++;v->status=mode==3?0x1f:0;return 0;
 }
 int main(void){
@@ -138,4 +143,31 @@ int main(void){
     assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC,&child)==-1&&*e==95&&allocs==1);
     assert(!nvg_guest_worker_close_rm()&&frees==1&&closes==1&&nvg_guest_empty()&&!nvg_vfd_shutdown());
     puts("RM_ROOT_DISCOVERY_FIXTURE PASS: four typed real-callback queries, bounds, ownership, child refusal and terminal root free");
+    multi=1;mode=0;allocs=frees=closes=discoveries=0;
+    assert(!nvg_vfd_init_roots(&ops,NULL,NULL,physical_card,NULL,NULL,NULL,alloc,release));
+    assert(!nvg_vfd_enable_root_discovery(discover));
+    c=nvg_guest_open("/dev/nvidiactl",2,0);assert(c>=3&&!nvg_guest_card(c,&card,1));
+    b.a=(struct nvg_rm_alloc64){.cls=NVG_ROOT_LEGACY};
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)&&b.a.object==0x12345678);
+    struct nvg_rm_alloc64 second={.cls=NVG_ROOT_LEGACY};
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&second)&&second.object==0x12345679);
+    q=(struct nvg_rm_control){.client=b.a.object,.object=b.a.object,.cmd=NVG_GPU_PROBED_IDS,.params=(uintptr_t)&p.ids,.size=384};
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
+    q.client=q.object=second.object;
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
+    struct nvg_gpu_attach_ids at={0};memset(at.ids,0xff,sizeof(at.ids));at.ids[0]=NVG_GPU_ALL_IDS;
+    q.cmd=NVG_GPU_ATTACH_IDS;q.params=(uintptr_t)&at;q.size=132;
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status&&at.ids[0]==NVG_GPU_ALL_IDS);
+    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)==-1&&*e==16);
+    q.cmd=NVG_GPU_DETACH_IDS;q.size=128;q.client=q.object=b.a.object;
+    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)==-1&&*e==22);
+    q.client=q.object=second.object;
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
+    f=(struct nvg_rm_free){.root=second.object,.object=b.a.object};
+    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_FREE,&f)==-1&&*e==22&&!frees);
+    f.object=second.object;
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_FREE,&f)&&!f.status&&frees==1);
+    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)==-1&&*e==22);
+    assert(!nvg_guest_worker_close_rm()&&frees==2&&closes==1&&nvg_guest_empty()&&!nvg_vfd_shutdown());
+    puts("RM_MULTI_ROOT_FIXTURE PASS: distinct clients, owned GPU association, cross-client refusal and cleanup");
 }

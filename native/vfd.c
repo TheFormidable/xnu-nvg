@@ -5,7 +5,9 @@
 #include <pthread.h>
 #include <string.h>
 #define MAX 128
-struct object {uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+#define DISCOVERY_ROOT_MAX 8
+struct discovery_root {uint32_t handle;int probed,attached;};
+struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -413,9 +415,14 @@ static int validate_ids(const uint32_t *ids,uint32_t gpu,unsigned *count){
     for(unsigned i=n;i<NVG_GPU_IDS_MAX;i++)if(ids[i]!=NVG_GPU_INVALID_ID)return 5;
     *count=n;return 0;
 }
+static struct discovery_root *find_discovery_root(struct object *o,uint32_t handle){
+    if(handle)for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++)
+        if(o->roots[k].handle==handle)return &o->roots[k];
+    return NULL;
+}
 static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
     union {struct nvg_gpu_probed_ids probed;struct nvg_gpu_attached_ids attached;
-           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;} data;
+           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;struct nvg_gpu_attach_ids attach;} data;
     memset(&data,0,sizeof(data));
     size_t bytes;
     switch(arg->cmd){
@@ -423,6 +430,8 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
         case NVG_GPU_ATTACHED_IDS:bytes=sizeof(data.attached);break;
         case NVG_GPU_PCI_INFO:bytes=sizeof(data.pci);break;
         case NVG_GPU_ID_INFO:bytes=sizeof(data.info);break;
+        case NVG_GPU_ATTACH_IDS:bytes=sizeof(data.attach);break;
+        case NVG_GPU_DETACH_IDS:bytes=sizeof(data.attached);break;
         default:return 95;
     }
     if(arg->flags||arg->size!=bytes)return 95;
@@ -434,9 +443,26 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
         if(o->device)rc=25;
         else if(!root_discovery)rc=95;
         else if(o->root_uncertain)rc=16;
-        else if(!o->root||!o->card_known||arg->client!=o->root||arg->object!=o->root)rc=22;
+        else if(!o->card_known||arg->client!=arg->object||!find_discovery_root(o,arg->client))rc=22;
         else{
+            struct discovery_root *root=find_discovery_root(o,arg->client);
             rc=0;
+            if(arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS){
+                uint32_t ids[32];memcpy(ids,(const void*)(uintptr_t)arg->params,sizeof(ids));
+                /* Only one verified GPU. Never send a wildcard to RM.
+                 * A wildcard is expanded only after this client has seen
+                 * a successful real probe; detach only our own attachment. */
+                if(ids[0]!=o->gpu_id&&ids[0]!=NVG_GPU_ALL_IDS)rc=22;
+                for(unsigned k=1;k<32;k++)if(ids[k]!=NVG_GPU_INVALID_ID)rc=22;
+                if(!rc&&arg->cmd==NVG_GPU_ATTACH_IDS&&(!root->probed||root->attached))rc=16;
+                if(!rc&&arg->cmd==NVG_GPU_DETACH_IDS&&!root->attached)rc=22;
+                if(!rc){
+                    ids[0]=o->gpu_id;
+                    if(arg->cmd==NVG_GPU_ATTACH_IDS){
+                        memcpy(data.attach.ids,ids,sizeof(ids));data.attach.failed_id=NVG_GPU_INVALID_ID;
+                    }else memcpy(data.attached.ids,ids,sizeof(ids));
+                }
+            }
             if(arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ID_INFO){
                 uint32_t id;memcpy(&id,(const void*)(uintptr_t)arg->params,sizeof(id));
                 if(id!=o->gpu_id)rc=22;
@@ -444,25 +470,35 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                 else data.info.gpu_id=id;
             }
             if(!rc){
-                struct nvg_rm_control q={.client=o->root,.object=o->root,.cmd=arg->cmd,
+                struct nvg_rm_control q={.client=root->handle,.object=root->handle,.cmd=arg->cmd,
                     .params=(uintptr_t)&data,.size=(uint32_t)bytes,.status=UINT32_MAX};
                 rc=root_discovery(context,o->cookie,&q);
-                if(!rc&&(q.client!=o->root||q.object!=o->root||q.cmd!=arg->cmd||q.flags||
+                if(!rc&&(q.client!=root->handle||q.object!=root->handle||q.cmd!=arg->cmd||q.flags||
                          q.params!=(uintptr_t)&data||q.size!=bytes||q.status==UINT32_MAX))rc=5;
+                int transition=arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS;
+                if(rc&&transition)o->root_uncertain=1;
                 if(!rc&&!q.status){
                     unsigned n=0,m=0;
                     if(arg->cmd==NVG_GPU_PROBED_IDS){
                         rc=validate_ids(data.probed.ids,o->gpu_id,&n);
                         if(!rc)rc=validate_ids(data.probed.excluded,o->gpu_id,&m);
                         if(!rc&&n+m>1)rc=5;
+                        if(!rc)root->probed=n==1;
                     }else if(arg->cmd==NVG_GPU_ATTACHED_IDS)
                         rc=validate_ids(data.attached.ids,o->gpu_id,&n);
                     else if(arg->cmd==NVG_GPU_PCI_INFO&&
                             (data.pci.gpu_id!=o->gpu_id||data.pci.bus>255||data.pci.slot>31))rc=5;
                     else if(arg->cmd==NVG_GPU_ID_INFO&&data.info.gpu_id!=o->gpu_id)rc=5;
-                    if(!rc)memcpy((void*)(uintptr_t)arg->params,&data,bytes);
+                    if(!rc&&!transition)memcpy((void*)(uintptr_t)arg->params,&data,bytes);
+                    if(!rc&&transition)root->attached=arg->cmd==NVG_GPU_ATTACH_IDS;
                 }
-                if(!rc)arg->status=q.status;
+                if(!rc){
+                    if(arg->cmd==NVG_GPU_ATTACH_IDS){
+                        struct nvg_gpu_attach_ids *out=(void*)(uintptr_t)arg->params;
+                        out->failed_id=data.attach.failed_id;
+                    }
+                    arg->status=q.status;
+                }
             }
         }
     }
@@ -470,7 +506,7 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
 }
 int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(!arg)return 14;
-    if(arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO)
+    if(arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS)
         return discover_root(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO){
         pthread_mutex_lock(&lock);int discovery=root_discovery!=NULL;pthread_mutex_unlock(&lock);
@@ -711,6 +747,32 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
  * Only explicit NV01_ROOT_CLIENT, zero root/parent/object/params/size.
  * Preserve RM status separately from transport errno. Ambiguous
  * transport results poison the allocation state until final close. */
+/* Discovery-only clients share one physical control connection. Keep
+ * hierarchy probe's original single-root ownership rules unchanged. */
+static int alloc_discovery_root(struct object *o,struct nvg_rm_alloc *arg){
+    if(o->root_uncertain)return 16;
+    unsigned k=0;while(k<DISCOVERY_ROOT_MAX&&o->roots[k].handle)k++;
+    if(k==DISCOVERY_ROOT_MAX)return 24;
+    struct nvg_rm_alloc q={.cls=NVG_ROOT_CLIENT,.status=UINT32_MAX};
+    int rc=root_alloc(context,o->cookie,&q);
+    if(!rc&&(q.cls!=NVG_ROOT_CLIENT||q.parent||q.params||q.size||q.status==UINT32_MAX||
+        (!q.status&&(!q.object||(q.root&&q.root!=q.object)||find_discovery_root(o,q.object)))||
+        (q.status&&(q.root||q.object))))rc=5;
+    if(rc){o->root_uncertain=1;return rc;}
+    if(!q.status)o->roots[k]=(struct discovery_root){.handle=q.object};
+    *arg=q;return 0;
+}
+static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
+    if(o->root_uncertain)return 16;
+    struct discovery_root *root=find_discovery_root(o,arg->root);
+    if(!root||arg->object!=arg->root||arg->parent)return 22;
+    struct nvg_rm_free q={.root=root->handle,.object=root->handle,.status=UINT32_MAX};
+    int rc=root_free(context,o->cookie,&q);
+    if(!rc&&(q.root!=root->handle||q.object!=root->handle||q.parent||q.status==UINT32_MAX))rc=5;
+    if(rc){o->root_uncertain=1;return rc;}
+    if(!q.status)*root=(struct discovery_root){0};
+    *arg=q;return 0;
+}
 int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(!arg)return 14;
     if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE&&engine_slot(arg->cls)<0)return 95;
@@ -722,6 +784,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
         if(o->device)rc=25;
         else if(!root_alloc)rc=95;
         else if(arg->cls!=NVG_ROOT_CLIENT)rc=alloc_child(o,arg);
+        else if(root_discovery)rc=alloc_discovery_root(o,arg);
         else if(o->root||o->root_uncertain)rc=16;
         else{
             struct nvg_rm_alloc response={.cls=NVG_ROOT_CLIENT,.status=UINT32_MAX};
@@ -747,6 +810,7 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
         unsigned j=handles[i].object;struct object *o=&objects[j];
         if(o->device)rc=25;
         else if(!root_free)rc=95;
+        else if(root_discovery)rc=free_discovery_root(o,arg);
         else if(o->root_uncertain)rc=16;
         else if(!o->root||arg->root!=o->root||!arg->object)rc=22;
         else{
@@ -1137,7 +1201,15 @@ int nvg_vfd_worker_free_root(nvg_vfd fd){
     int i=find(fd),rc=9;struct nvg_rm_free f={0};
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
-        if(o->device||!o->root)rc=0;
+        if(o->device)rc=0;
+        else if(root_discovery){
+            rc=o->root_uncertain?16:0;
+            for(unsigned k=DISCOVERY_ROOT_MAX;!rc&&k>0;k--)if(o->roots[k-1].handle){
+                struct nvg_rm_free q={.root=o->roots[k-1].handle,.object=o->roots[k-1].handle};
+                rc=free_discovery_root(o,&q);if(!rc&&q.status)rc=5;
+            }
+        }
+        else if(!o->root)rc=0;
         else if(gpu_info||o->root_uncertain)rc=16;
         else if(!root_free)rc=95;
         else{f.root=f.object=o->root;rc=0;}

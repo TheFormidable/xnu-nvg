@@ -8,6 +8,11 @@
 #define NVG_GPU_PROBED_IDS 0x214u
 #define NVG_GPU_ATTACHED_IDS 0x201u
 #define NVG_GPU_PCI_INFO 0x21bu
+#define NVG_GPU_ATTACH_IDS 0x215u
+#define NVG_GPU_DETACH_IDS 0x216u
+#define NVG_GPU_ALL_IDS 0xffffu
+struct nvg_gpu_attach_ids {uint32_t ids[32],failed_id;};
+_Static_assert(sizeof(struct nvg_gpu_attach_ids)==132,"ATTACH_IDS");
 #define NVG_GPU_IDS_MAX 32u
 #define NVG_GPU_INVALID_ID UINT32_MAX
 struct nvg_gpu_probed_ids {uint32_t ids[32],excluded[32],flags[32];};

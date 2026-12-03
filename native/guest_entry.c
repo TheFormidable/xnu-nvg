@@ -77,6 +77,13 @@ static int control_result(int fd,struct nvg_rm_control *arg){
         int saved=errno;
         fprintf(stderr,"NVG_CONTROL client=0x%x object=0x%x cmd=0x%x flags=0x%x params_present=%d size=%u\n",
             arg->client,arg->object,arg->cmd,arg->flags,!!arg->params,arg->size);
+        if(arg->params&&((arg->cmd==NVG_GPU_ATTACH_IDS&&arg->size==132)||
+                          (arg->cmd==NVG_GPU_DETACH_IDS&&arg->size==128))){
+            /* Exact known fixed layout, only first ID and tail validity. */
+            const uint32_t *ids=(const void*)(uintptr_t)arg->params;unsigned tail=0;
+            for(unsigned k=1;k<32;k++)if(ids[k]!=UINT32_MAX)tail++;
+            fprintf(stderr,"NVG_GPU_ASSOC_REQUEST cmd=0x%x first=0x%x non_sentinel_tail=%u\n",arg->cmd,ids[0],tail);
+        }
         fflush(stderr);errno=saved;
     }
     int rc=nvg_guest_gpu_info(fd,arg);

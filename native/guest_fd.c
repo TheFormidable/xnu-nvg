@@ -243,7 +243,10 @@ int nvg_guest_close(int fd){
  * final close. No ordinary host descriptor is touched. */
 int nvg_guest_worker_close_rm(void){
 #ifdef __APPLE__
-    if(!pthread_main_np()||pthread_is_threaded_np())return 16;
+    if(!pthread_main_np()||pthread_is_threaded_np()){
+        fprintf(stderr,"NVG_RM_CLEANUP_REFUSED main=%d threaded_history=%d\n",pthread_main_np(),pthread_is_threaded_np());
+        return 16;
+    }
 #endif
     pthread_mutex_lock(&lock);
     int rc=0;
