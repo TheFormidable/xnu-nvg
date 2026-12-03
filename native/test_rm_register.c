@@ -263,6 +263,11 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     if(q->cmd==0x2080220bu||q->cmd==0x2080220cu){
         assert(q->object==0x789a&&!q->params&&!q->size);q->status=0;return 0;
     }
+    if(q->cmd==0x801707u){
+        uint32_t *p=(void*)(uintptr_t)q->params;
+        assert(q->client==0x1234&&q->object==0x6789&&q->size==12&&p[0]==8&&!p[1]&&!p[2]);
+        p[1]=4096;p[2]=0x50000;q->status=0;return 0;
+    }
     if(q->cmd==0x801b02u||q->cmd==0x801c02u){
         uint8_t *p=(void*)(uintptr_t)q->params;
         assert(q->object==0x6789&&q->size==12&&!p[0]);
@@ -750,6 +755,13 @@ int main(void){
             assert(!nvg_guest_gpu_info(c,&wd)&&!wd.status);
             wd.cmd=0x2080220cu;assert(!nvg_guest_gpu_info(c,&wd)&&!wd.status);
             wd.object=dc.object;assert(nvg_guest_gpu_info(c,&wd)==-1&&*e==22);
+            uint32_t ctxprop[3]={26,0xaaaa,0xbbbb};
+            struct nvg_rm_control ctxq={.client=a.object,.object=dc.object,.cmd=0x801707u,.params=(uintptr_t)ctxprop,.size=12};
+            assert(nvg_guest_gpu_info(c,&ctxq)==-1&&*e==95&&ctxprop[1]==0xaaaa);
+            ctxprop[0]=8;ctxq.object=sc.object;assert(nvg_guest_gpu_info(c,&ctxq)==-1&&*e==22);
+            ctxq.object=dc.object;ctxq.size=8;assert(nvg_guest_gpu_info(c,&ctxq)==-1&&*e==95);
+            ctxq.size=12;assert(!nvg_guest_gpu_info(c,&ctxq)&&!ctxq.status&&ctxprop[0]==8&&ctxprop[1]==4096&&ctxprop[2]==0x50000);
+            puts("RM_WORKER_CONTEXT_PROPERTIES_FIXTURE PASS: native context size/alignment, selector bounds and device ownership");
             uint32_t video[3]={0,0,0};
             struct nvg_rm_control vq={.client=a.object,.object=dc.object,.cmd=0x801c02u,.params=(uintptr_t)video,.size=12};
             assert(!nvg_guest_gpu_info(c,&vq)&&!vq.status&&(video[0]&255)==0x52);
