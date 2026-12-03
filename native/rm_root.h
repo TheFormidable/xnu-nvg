@@ -102,9 +102,12 @@ _Static_assert(sizeof(struct nvg_linux_update_map)==40&&sizeof(struct nvg_linux_
 #define NVG_WORKER_MAP_BYTES UINT64_C(65536)
 #define NVG_WORKER_RUSD_BYTES UINT64_C(0xc70)
 #define NVG_WORKER_RUSD_PAGE UINT64_C(4096)
+/* Worker resource limits, not an assertion that all such allocations exist.
+ * The registry must separately prove the exact object, length and mapping mode. */
+#define NVG_WORKER_HEAP_MAX UINT64_C(0x1000000)
 static inline int nvg_worker_map_profile(uint64_t length,uint32_t flags){
-    return (length==NVG_WORKER_MAP_BYTES&&flags==0)||(length==NVG_WORKER_RUSD_BYTES&&flags==1)||
-        ((length==UINT64_C(0x20000)||length==UINT64_C(0x40000))&&flags==0)||(length==UINT64_C(0x3000)&&flags==0x8000u);
+    return (length==NVG_WORKER_RUSD_BYTES&&flags==1)||
+        (length&&length<=NVG_WORKER_HEAP_MAX&&!(length&4095u)&&(flags==0||flags==0x8000u));
 }
 #define NVG_WORKER_MAP_OFFSET UINT64_C(65536)
 struct nvg_persistent_map {
