@@ -197,6 +197,21 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         assert(q->client==0x1234&&q->object==0x789a&&q->size==8&&v[0]==2&&v[1]==2);
         q->status=0;return 0;
     }
+    if(q->cmd==0x2080220bu||q->cmd==0x2080220cu){
+        assert(q->object==0x789a&&!q->params&&!q->size);q->status=0;return 0;
+    }
+    if(q->cmd==0x801b02u||q->cmd==0x801c02u){
+        uint8_t *p=(void*)(uintptr_t)q->params;
+        assert(q->object==0x6789&&q->size==12&&!p[0]);
+        p[0]=0x52;q->status=0;return 0;
+    }
+    if(q->cmd==0x90960101u||q->cmd==0x90960102u||q->cmd==0x90960105u){
+        uint32_t *p=(void*)(uintptr_t)q->params;
+        assert(q->client==0x1235&&q->object==0xbee01003u&&
+               q->size==(q->cmd==0x90960101u?40:12));
+        assert(p[q->cmd==0x90960101u?8:1]==1&&!p[q->cmd==0x90960101u?9:2]);
+        q->status=0;return 0;
+    }
     if(q->cmd==NVG_ZBC_TABLE_ENTRY){
         struct nvg_zbc_entry *z=(void*)(uintptr_t)q->params;
         assert(q->client==0x1235&&q->object==0xbee01003u&&q->size==56&&z->type==1&&z->index==3&&!z->valid&&!z->format&&!z->value[0]);
@@ -666,6 +681,19 @@ int main(void){
             boost[1]=2;boostq.object=0x789a;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==22);
             boostq.object=sc.object;assert(!nvg_guest_gpu_info(c,&boostq)&&!boostq.status);
             puts("RM_WORKER_ICD_VIRTUAL_ARENA_FIXTURE PASS: exact range, owned VA, native reservation, DMA bind and ordered free");
+            struct nvg_rm_control wd={.client=a.object,.object=sc.object,.cmd=0x2080220bu};
+            assert(!nvg_guest_gpu_info(c,&wd)&&!wd.status);
+            wd.cmd=0x2080220cu;assert(!nvg_guest_gpu_info(c,&wd)&&!wd.status);
+            wd.object=dc.object;assert(nvg_guest_gpu_info(c,&wd)==-1&&*e==22);
+            uint32_t video[3]={0,0,0};
+            struct nvg_rm_control vq={.client=a.object,.object=dc.object,.cmd=0x801c02u,.params=(uintptr_t)video,.size=12};
+            assert(!nvg_guest_gpu_info(c,&vq)&&!vq.status&&(video[0]&255)==0x52);
+            uint8_t enc[8]={0xaa,0,0,0,0,0,0,0xbb};
+            struct nvg_count_pointer ep={.count=6,.pointer=(uintptr_t)(enc+1)};
+            vq.cmd=0x801b01u;vq.params=(uintptr_t)&ep;vq.size=sizeof(ep);
+            assert(!nvg_guest_gpu_info(c,&vq)&&!vq.status&&enc[0]==0xaa&&enc[1]==0x52&&enc[7]==0xbb);
+            ep.count=7;assert(nvg_guest_gpu_info(c,&vq)==-1&&*e==95);
+            puts("RM_WORKER_VIDEO_WATCHDOG_FIXTURE PASS: native decoder and encoder caps, bounded nested copy, watchdog pair");
             puts("RM_WORKER_PERF_BOOST_FIXTURE PASS: two seconds, owned subdevice, indefinite and foreign refusal");
             puts("RM_WORKER_ICD_HEAP_FIXTURE PASS: exact 128KiB/8448-byte profiles, full range sentinel and free");
             struct nvg_tsg_params tp={.vaspace=vc.object,.engine=1};
@@ -827,6 +855,18 @@ int main(void){
             ze.index=16;assert(nvg_guest_gpu_info(c,&zquery)==-1&&*e==95&&ze.value[0]==0xffffffff);
             ze.index=3;assert(!nvg_guest_gpu_info(c,&zquery)&&!zquery.status&&ze.valid==1&&ze.value[0]==0x12345678);
             zquery.object=0xbeef1000;assert(nvg_guest_gpu_info(c,&zquery)==-1&&*e==22);
+            zquery.object=ua.object;
+            for(unsigned kind=1;kind<=3;kind++){
+                zrange.type=kind;zquery.cmd=NVG_ZBC_TABLE_SIZE;zquery.params=(uintptr_t)&zrange;zquery.size=sizeof(zrange);
+                assert(!nvg_guest_gpu_info(c,&zquery)&&!zquery.status);
+                uint32_t clear[10]={0};
+                clear[kind==1?8:1]=1;
+                zquery.cmd=kind==1?0x90960101u:kind==2?0x90960102u:0x90960105u;
+                zquery.params=(uintptr_t)clear;zquery.size=kind==1?40:12;
+                clear[kind==1?9:2]=1;assert(nvg_guest_gpu_info(c,&zquery)==-1&&*e==95);
+                clear[kind==1?9:2]=0;assert(!nvg_guest_gpu_info(c,&zquery)&&!zquery.status);
+            }
+            puts("RM_WORKER_ZBC_SET_FIXTURE PASS: color, depth, stencil registration and verification flag refusal");
             puts("RM_WORKER_ZBC_ENTRY_FIXTURE PASS: typed native read, known range, foreign object refusal");
             puts("RM_WORKER_ZBC_RANGE_FIXTURE PASS: owned class, range query and invalid type/object refusal");
             ua.object=0xbeef1004;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ua)==-1&&*e==28);
