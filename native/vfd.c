@@ -2065,7 +2065,9 @@ static int worker_alloc_notifier(struct object *o,struct nvg_rm_alloc *arg){
     if(arg->size!=sizeof(struct nvg_context_dma))return 95;
     struct nvg_context_dma in={0};
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
-    if(in.flags!=NVG_NOTIFIER_FLAGS||in.pad||in.limit<in.offset||
+    /* NVOS03 access, preallocate, GPU mappable, PTE kind, mapping,
+     * cache snoop and hash table. Reject reserved access/kind and fields. */
+    if((in.flags&~0x30138007u)||(in.flags&3u)==3||((in.flags>>16)&3u)==3||in.pad||in.limit<in.offset||
        (in.subdevice&&in.subdevice!=r->subdevice_guest))return 95;
     struct discovery_heap_extra *m=worker_heap(r,in.memory);
     if(!m||m->virt||!m->mapping.claimed||!m->mapping.map.io_live||in.limit>=m->size)return 22;
@@ -2081,6 +2083,28 @@ static int worker_alloc_notifier(struct object *o,struct nvg_rm_alloc *arg){
     if(rc)o->root_uncertain=1;
     else{if(!q.status)r->notifiers[k]=(struct discovery_notifier){.guest=arg->object,.native=q.object,.memory=in.memory};arg->status=q.status;}
     fprintf(stderr,"NVG_ICD_NOTIFIER_NATIVE rc=%d status=0x%x\n",rc,q.status);
+    return rc;
+}
+/* NVOS39's hObjectParent is the client, not the device.
+ * NVIDIA's deprecated entry point derives the parent from hMemory. */
+int nvg_vfd_context_dma39(nvg_vfd fd,struct nvg_context_dma39 *arg){
+    if(!arg)return 14;
+    if(arg->cls!=NVG_RM_CONTEXT_DMA||arg->selector||!arg->root||!arg->object)return 95;
+    pthread_mutex_lock(&lock);int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->root);
+        if(o->device)rc=25;
+        else if(!root_discovery||!root_alloc)rc=95;
+        else if(!r||!r->device_guest)rc=22;
+        else{
+            struct nvg_context_dma p={.subdevice=arg->subdevice,.flags=arg->flags,.memory=arg->memory,.offset=arg->offset,.limit=arg->limit};
+            struct nvg_rm_alloc q={.root=arg->root,.parent=r->device_guest,.object=arg->object,.cls=arg->cls,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+            rc=worker_alloc_notifier(o,&q);
+            if(!rc)arg->status=q.status;
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    fprintf(stderr,"NVG_CONTEXT_DMA39 root=0x%x object=0x%x memory=0x%x flags=0x%x offset=0x%llx limit=0x%llx rc=%d status=0x%x\n",arg->root,arg->object,arg->memory,arg->flags,(unsigned long long)arg->offset,(unsigned long long)arg->limit,rc,arg->status);
     return rc;
 }
 static int worker_free_notifier(struct object *o,struct discovery_root *r,struct discovery_notifier *n,uint32_t *status){
@@ -3533,11 +3557,13 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
     struct discovery_heap_extra *virt=find_extra_heap(r,arg->dma),*phys=find_extra_heap(r,arg->memory);
     if(!virt||!phys||!virt->virt||phys->virt)return 22;
     if(virt->bound_memory)return 16;
-    if(arg->offset||arg->dma_offset||arg->flags2||arg->kind||!arg->length||
+    /* NVOS46 ordinary owned mapping: access, cache, page size and
+     * shader access. No P2P, fixed address, encryption or kernel maps. */
+    if(arg->offset||arg->dma_offset||arg->flags2>2||arg->kind||!arg->length||
        arg->length!=virt->size||arg->length>phys->size||(arg->length&4095u)||
-       (arg->flags&~0x18u))return 95;
+       (arg->flags&~0x60fdbu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6||((arg->flags>>17)&3u)==3)return 95;
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=virt->handle,.memory=phys->handle,
-        .length=arg->length,.flags=arg->flags,.status=UINT32_MAX};
+        .length=arg->length,.flags=arg->flags,.flags2=arg->flags2,.status=UINT32_MAX};
     int rc=dma_map(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=virt->handle||q.memory!=phys->handle||
         q.offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
