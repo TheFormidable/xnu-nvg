@@ -1,0 +1,10 @@
+#!/bin/bash
+# Host test (Linux and macOS): RMT v1 allowlist, NVG Binding ABI v2 and NGI v1 headers. No GPU, no kernel.
+set -euo pipefail
+cd "$(dirname "$0")"
+out="${TMPDIR:-/tmp}/nvg_test_rmt_table.$$"
+trap 'rm -f "$out"' EXIT
+cc=(${CC:-cc})
+[[ $(uname -s) == Darwin ]] && cc=(xcrun clang)
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic rmt_table.c test_rmt_table.c -o "$out"
+"$out"
