@@ -55,6 +55,11 @@ _Static_assert(sizeof(struct nvg_export_fd)==24&&offsetof(struct nvg_export_fd,f
 #define NVG_GPU_UUID_FROM_ID 0x275u
 struct nvg_gpu_uuid {uint32_t gpu_id,flags;unsigned char uuid[256];uint32_t length;};
 _Static_assert(sizeof(struct nvg_gpu_uuid)==268,"GPU UUID ABI");
+#define NVG_RM_DISPLAY_COMMON 0x73u
+#define NVG_GPU_INFO_V2 0x20800102u
+#define NVG_GPU_INFO_V2_MAX 73u
+struct nvg_gpu_info_v2 {uint32_t count;struct {uint32_t index,data;} entries[NVG_GPU_INFO_V2_MAX];};
+_Static_assert(sizeof(struct nvg_gpu_info_v2)==588,"GPU_GET_INFO_V2 ABI");
 #define NVG_RM_LEGACY_VIRTUAL 0x70u
 struct nvg_legacy_virtual {uint64_t offset,limit;uint32_t vaspace,pad;};
 _Static_assert(sizeof(struct nvg_legacy_virtual)==24,"NV01_MEMORY_VIRTUAL ABI");

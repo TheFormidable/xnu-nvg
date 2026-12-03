@@ -138,6 +138,20 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         *nvg_errno_location()=95;return -1;
 #endif
     }
+    if(x.cls==NVG_RM_DISPLAY_COMMON&&!x.size&&!x.flags&&!x.rights&&!x.params&&
+       x.root&&x.parent&&x.parent!=x.root&&x.object){
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,.status=x.status};
+        int rc=nvg_guest_root_alloc(fd,&a);
+        if(!rc){
+            arg->status=a.status;
+            if(nvg_io_take()){
+                int saved=errno;
+                fprintf(stderr,"NVG_DISPLAY_COMMON_RESULT guest_object=0x%x status=0x%x source=native_rm\n",x.object,a.status);
+                fflush(stderr);errno=saved;
+            }
+        }
+        return rc;
+    }
     if(x.cls==NVG_RM_LEGACY_VIRTUAL&&!x.size&&!x.flags&&!x.rights&&x.root&&
        x.parent&&x.parent!=x.root&&x.object&&x.params){
         struct nvg_legacy_virtual p={0};
