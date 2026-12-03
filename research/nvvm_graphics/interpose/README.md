@@ -47,6 +47,20 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 5 (after n6: SASS checked with nvdisasm)
+
+n6 (6e33b3d) passed 12/12 with all seven kernels from air2nvvm, and no new Xid. NVIDIA's disassembler (nvdisasm,
+cloud only) then compared each NVuc with the driver's one for the same SPIR-V (`tools/sass.py`,
+`results/sass-n5/` on the research branch). Two kernels change:
+
+- **atomicOracle**: device atomics now carry `syncscope("device")`, which compiles to `REDG.E.ADD.STRONG.GPU`
+  like the driver. Before, they were `.STRONG.SYS`: still correct, but system scope.
+- **simdOracle**: over a full warp, `simd_sum` is now one `REDUX.SUM`, NVIDIA's own lowering. Before, it was a
+  loop with one shuffle per lane. The loop remains for partial warps.
+
+The other five GLVCs compile to byte-identical code. All sections still match the driver's NVuc. A first try of the
+REDUX path built a jump table in constant bank 1 (sections 16 and 0x1210), and build_payload refused it.
+
 ### Payload round 4 (after the n5 window: groupOracle)
 
 n5 (80213ab) had no new Xid. With `compute.map` (integerOracle, atomicOracle, specialize from air2nvvm) MetalTest
