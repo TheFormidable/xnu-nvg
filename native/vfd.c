@@ -1748,7 +1748,7 @@ static struct discovery_subres *find_subres(struct discovery_root *r,uint32_t gu
 }
 /* map_target is a pinned index, not a guest integer or raw IOKit index.
  * All callbacks run under the registry lock, only for the exact owned
- * USERMODE BAR1 aperture. No CPU reads/writes are made by the adapter. */
+ * nonprivileged USERMODE aperture (BAR1 or BAR0 selected by RM). No CPU reads/writes are made by the adapter. */
 static int release_subres_mapping(struct object *o,struct discovery_root *r,struct discovery_subres *s,int cpu_only,uint32_t *status){
     *status=0;
     if(!s->map_target)return 22;
@@ -1776,7 +1776,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
         else if(o->root_uncertain)rc=16;
         else if(!r||!root_access(r)||!r->numa_known||!o->card_known||
             !r->subdevice_native||arg->device!=r->subdevice_guest||!s)rc=22;
-        else if(s->cls!=NVG_RM_HOPPER_USERMODE||!s->bar1)rc=95;
+        else if(s->cls!=NVG_RM_HOPPER_USERMODE||s->bar1>1)rc=95;
         else if(s->map_target||d->parent_plus_one||d->registration_confirmed||d->attach_pinned||d->export_state)rc=16;
         else{
             unsigned target_id=handles[j].object+1;rc=0;
@@ -1794,7 +1794,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
                 if(p.rm_live||p.io_live){s->map=p;s->map_target=target_id;d->refs++;}
                 if(rc){if(!p.safe_failure||p.rm_live||p.io_live)o->root_uncertain=1;}
                 else{arg->status=status;if(!status){arg->linear=NVG_WORKER_MAP_OFFSET;arg->flags=p.reply_flags;}}
-                fprintf(stderr,"NVG_PERSISTENT_MAP_PREPARE rc=%d status=0x%x rm=%u io=%u bytes=%llu\n",rc,status,p.rm_live,p.io_live,(unsigned long long)arg->length);
+                fprintf(stderr,"NVG_PERSISTENT_MAP_PREPARE rc=%d status=0x%x rm=%u io=%u bytes=%llu bar1=%u\n",rc,status,p.rm_live,p.io_live,(unsigned long long)arg->length,s->bar1);
             }
         }
     }
