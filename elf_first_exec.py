@@ -261,7 +261,7 @@ def device_probe(resolve,instance,physical,mapped,fill=False):
         destroy(device,None)
         emit('destroy_device_return')
 
-def instance_probe(gipa,mapped,probe_device=False,fill=False,refresh_io=None):
+def instance_probe(gipa,mapped,probe_device=False,fill=False,refresh_io=None,extra=None):
     require(C.sizeof(VkApplicationInfo)==48 and C.sizeof(VkInstanceCreateInfo)==64,'Vulkan LP64 layout')
     call=C.CFUNCTYPE(C.c_void_p,C.c_void_p,C.c_char_p)(gipa)
     def resolve(instance,name):
@@ -297,6 +297,9 @@ def instance_probe(gipa,mapped,probe_device=False,fill=False,refresh_io=None):
             try:
                 if refresh_io:refresh_io('device')
                 gpu=device_probe(resolve,instance,devices[0],mapped,fill)
+                if extra is not None and gpu and not extra(resolve,instance,devices[0]):
+                    emit('stage144_not_passed')
+                    return False,count.value,gpu
             except (ValueError,OSError) as exc:
                 emit('device_probe_refused',reason=str(exc))
                 return False,count.value,False
@@ -435,7 +438,11 @@ def run_child(args):
         if args.mode==PROBE_MODE:
             try:
                 if args.trace_io:refresh_io('instance')
-                ok,physical_count,gpu_execution=instance_probe(gipa,mapped,args.device_probe,args.fill_probe,refresh_io if args.trace_io else None)
+                extra=None
+                if args.cycles or args.graphics_probe:
+                    from vk_graphics import run_stage144
+                    extra=lambda r,i,p:run_stage144(r,i,p,mapped,abi,emit,cycles=args.cycles,graphics=args.graphics_probe,out_dir=args.render_dir)
+                ok,physical_count,gpu_execution=instance_probe(gipa,mapped,args.device_probe,args.fill_probe,refresh_io if args.trace_io else None,extra)
             except (ValueError,OSError) as exc:
                 emit('instance_probe_refused',reason=str(exc));ok=False
             flush_import_trace()
@@ -478,6 +485,10 @@ def main():
     p.add_argument('--with-spirv',action='store_true',help='explicit five-module instance closure, strict imports and constructor gates')
     p.add_argument('--device-probe',action='store_true',help='create device, queue, buffer, allocate/bind/map coherent memory')
     p.add_argument('--fill-probe',action='store_true',help='explicitly submit one bounded 4KiB GPU fill after device probe; save work first')
+    p.add_argument('--cycles',type=int,default=0,help='Stage 144: N VkDevice create/transfer/destroy cycles after the fill probe')
+    p.add_argument('--graphics-probe',action='store_true',help='Stage 144: offscreen triangle render through the NVIDIA pipeline compiler')
+    p.add_argument('--render-dir',default='render-out')
+    p.add_argument('--timeout',type=int,default=0,help='worker timeout seconds (default 90 + 6 per cycle + 60 graphics)')
     p.add_argument('--icd-version',type=int,choices=(1,2,3,4,5,6,7),default=5)
     scope=p.add_mutually_exclusive_group()
     scope.add_argument('--full-diagnostic',action='store_true',help='legacy four-module diagnostic with reviewed pending guards')
@@ -490,6 +501,8 @@ def main():
     p.add_argument('--child',action='store_true')
     a=p.parse_args()
     if a.fill_probe and not a.device_probe:p.error('--fill-probe requires --device-probe')
+    if (a.cycles or a.graphics_probe) and not a.fill_probe:p.error('--cycles/--graphics-probe require --fill-probe (Stage 142 reference first)')
+    if not 0<=a.cycles<=1000:p.error('--cycles must be 0..1000')
     if a.device_probe and not (a.mode==PROBE_MODE and a.with_spirv and a.full_closure and a.rm_query and a.rm_roots):p.error('--device-probe requires strict five-module instance mode and RM roots')
     if a.extra_inventory is None:a.extra_inventory=['eglcore-report.json']
     if a.with_spirv:
@@ -526,9 +539,11 @@ def main():
         if a.with_spirv:cmd+=['--with-spirv']
         if a.device_probe:cmd+=['--device-probe']
         if a.fill_probe:cmd+=['--fill-probe']
+        if a.cycles:cmd+=['--cycles',str(a.cycles)]
+        if a.graphics_probe:cmd+=['--graphics-probe','--render-dir',str(Path(a.render_dir).resolve())]
         for extra in a.extra_inventory:cmd+=['--extra-inventory',extra]
         try:
-            proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=90,env=dict(os.environ,LC_ALL='C',LANG='C'))
+            proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=a.timeout or (90+6*a.cycles+(60 if a.graphics_probe else 0)),env=dict(os.environ,LC_ALL='C',LANG='C'))
             output=proc.stdout;rc=proc.returncode
         except subprocess.TimeoutExpired as exc:
             output=exc.stdout or b''
