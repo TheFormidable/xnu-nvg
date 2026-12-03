@@ -31,7 +31,7 @@ struct discovery_notifier {uint32_t guest,native,memory;uint64_t offset,limit;};
 #define NVG_RM_MEMORY_MAPPER 0xfeu
 struct nvg_memory_mapper_params {uint32_t semaphore,max_queue,notification,pad;uint64_t notification_offset;};
 _Static_assert(sizeof(struct nvg_memory_mapper_params)==24,"NV_MEMORY_MAPPER_ALLOCATION_PARAMS");
-#define NVG_MAPPER_QUEUE_MAX 4096u
+#define NVG_MAPPER_QUEUE_MAX 65536u
 struct discovery_mapper {uint32_t guest,native,semaphore,notification;};
 #define DISCOVERY_MAPPER_MAX 4
 #define NVG_SEM_BIND 0xda0002u

@@ -59,7 +59,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     }
     if(a->cls==0xfeu){
         const uint32_t *m=(const void*)(uintptr_t)a->params;
-        assert(a->root==0x1234&&a->parent==0x789a&&!a->object&&a->size==24&&m[0]==0xbee06000u&&m[1]==64&&m[2]==1&&!m[3]&&m[4]==0x100&&!m[5]);
+        assert(a->root==0x1234&&a->parent==0x789a&&!a->object&&a->size==24&&m[0]==0xbee06000u&&m[1]==8192&&m[2]==1&&!m[3]&&m[4]==0x100&&!m[5]);
         mapper_allocs++;a->object=0xbee09000u;a->status=0;return 0;
     }
     if(a->cls==0xdau){
@@ -1471,7 +1471,8 @@ int main(void){
             struct nvg_rm_alloc64 mapper_a={.root=oroot.object,.parent=osa.object,.object=0xfade1120,.cls=0xfe,.params=(uintptr_t)mapper_p};
             mapper_p[4]=0x102;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==95);
             mapper_p[4]=0x100;mapper_p[1]=0;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==95);
-            mapper_p[1]=64;mapper_p[0]=0xdead;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==22);
+            mapper_p[1]=65537;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==95);
+            mapper_p[1]=8192;mapper_p[0]=0xdead;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==22);
             mapper_p[0]=0xfade1102;mapper_p[4]=0x40000;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==22);
             mapper_p[4]=0x100;mapper_a.parent=oda.object;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==22&&!mapper_allocs);
             mapper_a.parent=osa.object;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)&&!mapper_a.status&&mapper_allocs==1);
