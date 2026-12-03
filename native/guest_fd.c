@@ -532,11 +532,34 @@ int nvg_guest_version(int fd,struct nvg_rm_version *arg){
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else if(!arg)rc=14;
-    else if(arg->cmd!=NVG_VERSION_QUERY)rc=95;
     else{
-        struct nvg_rm_version response={0};
-        rc=nvg_vfd_version(table[fd].token,&response);
-        if(!rc)memcpy(arg,&response,sizeof(response));
+        struct nvg_rm_version request=*arg,response={0};
+        nvg_io_log("version_request",request.version,sizeof(request.version),0,0,request.cmd);
+        if(request.cmd!=NVG_VERSION_QUERY&&request.cmd!=NVG_VERSION_STRICT)rc=95;
+        else if(request.cmd==NVG_VERSION_STRICT&&
+                !memchr(request.version,0,sizeof(request.version)))rc=22;
+        else{
+            /* Always obtain the actual version on this control connection.
+             * The reviewed kernel query is read-only. Never substitute the
+             * userspace version for its result. */
+            rc=nvg_vfd_version(table[fd].token,&response);
+            if(!rc){
+                if(request.cmd==NVG_VERSION_QUERY)*arg=response;
+                else{
+                    request.reply=response.reply;
+                    if(strcmp(request.version,response.version)){
+                        /* Recognized request, version mismatch. Report the
+                         * actual RM version and fail with EINVAL. */
+                        memset(request.version,0,sizeof(request.version));
+                        memcpy(request.version,response.version,strlen(response.version)+1);
+                        rc=22;
+                    }
+                    *arg=request;
+                }
+                nvg_io_log("version_response",response.version,sizeof(response.version),
+                    rc?-1:0,rc,request.cmd);
+            }
+        }
     }
     pthread_mutex_unlock(&lock);
     return rc?fail(rc):0;
