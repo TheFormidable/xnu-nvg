@@ -17,7 +17,7 @@
 #define DISCOVERY_MAP_MAX (DISCOVERY_SUBRES_MAX+DISCOVERY_HEAP_EXTRA_MAX)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
 struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
-struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt;uint64_t size,offset,bound_offset,bound_size;struct discovery_subres mapping;};
+struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt,sparse;uint64_t size,offset,bound_offset,bound_size;struct discovery_subres mapping;};
 #define DISCOVERY_CHANNEL_MAX 32
 #define DISCOVERY_ENGINE_MAX 16
 #define DISCOVERY_SEM_MAX 16
@@ -2966,6 +2966,12 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
 }
 static int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a))return 1;
+    /* Sparse GPU VA reservation with a client-provided name: NVOS32 flags
+     * SPARSE|VIRTUAL|USE_BEGIN_END|MAP_NOT_REQUIRED|MEMORY_HANDLE_PROVIDED|
+     * ALIGNMENT_FORCE|FORCE_ALIGN_HOST_PAGE|GROWS_DOWN|IGNORE_BANK, 64 KiB
+     * aligned. It backs no memory, so its bound is separate from the heap. */
+    if(a->flags==0x40ac10du&&a->owner==0x474c0000u&&a->memory&&a->attr==0x9000000u&&a->attr2==4&&
+       a->alignment==65536&&a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX)return 3;
     if(a->memory||!a->size||a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
     /* The supplied range is validated against the owned VASPACE below. */
     if(a->flags==0xa0000u&&!a->alignment&&!(a->size&4095u)){
@@ -2978,10 +2984,11 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
 }
 static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg,int kind){
     const struct nvg_heap_alloc *in=&arg->data.alloc;
-    int virt=kind==2;
+    int virt=kind>=2,sparse=kind==3;
     if(in->type||in->numa||in->format||in->compr||in->zcull||in->width||in->height||in->address||in->ctag||in->offset||in->limit)return 95;
+    if(sparse&&(!in->range_end||root_guest_used(r,in->memory)||root_native_used(r,in->memory)))return 22;
     if(virt){
-        if(in->owner!=r->handle||!r->va_native||!r->legacy_native||arg->vaspace!=r->va_guest)return 95;
+        if((!sparse&&in->owner!=r->handle)||!r->va_native||!r->legacy_native||arg->vaspace!=r->va_guest)return 95;
         if((in->range_begin||in->range_end)&&(in->range_begin<r->va_base||in->range_end>r->va_limit||in->range_end<in->range_begin||in->range_end-in->range_begin<in->size-1))return 95;
     }else if(arg->vaspace||in->range_begin||(in->range_end&&!icd_heap_profile(in))||root_guest_used(r,in->memory)||root_native_used(r,in->memory))return 22;
     unsigned k=0;for(;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(!r->heaps[k].handle)break;
@@ -2992,13 +2999,13 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     q.data.alloc.range_begin=in->range_begin;q.data.alloc.range_end=in->range_end;
     int rc=heap_query(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.function!=2||q.vaspace!=(virt?r->va_native:0)||q.ivc||
-        q.status==UINT32_MAX||(!q.status&&(!q.data.alloc.memory||(!virt&&q.data.alloc.memory!=in->memory)))||
+        q.status==UINT32_MAX||(!q.status&&(!q.data.alloc.memory||((!virt||sparse)&&q.data.alloc.memory!=in->memory)))||
         (q.status&&q.data.alloc.memory!=in->memory)))rc=5;
     if(!rc&&!q.status){
         uint32_t obj=q.data.alloc.memory;
         if(root_native_used(r,obj)||root_guest_used(r,obj))rc=5;
         else{
-            r->heaps[k]=(struct discovery_heap_extra){.handle=obj,.owner=in->owner,.virt=virt,.size=q.data.alloc.size,.offset=q.data.alloc.offset};
+            r->heaps[k]=(struct discovery_heap_extra){.handle=obj,.owner=in->owner,.virt=virt,.sparse=sparse,.size=q.data.alloc.size,.offset=q.data.alloc.offset};
             /* Linux reference event 179 maps the third (0x1400d) arena
              * and updates the address at event 180. Native RM/IOKit decide
              * whether an owned physical allocation is actually mappable.
@@ -3718,6 +3725,7 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->va_native||arg->device!=r->device_guest)return 22;
     struct discovery_heap_extra *virt=find_extra_heap(r,arg->dma),*phys=find_extra_heap(r,arg->memory);
     if(!virt||!phys||!virt->virt||phys->virt)return 22;
+    if(virt->sparse)return 95; /* partial sparse binding is not modelled */
     if(virt->bound_memory)return 16;
     /* NVOS46 ordinary owned mapping: access, cache, page size and
      * shader access. Kernel CPU mapping is delegated to native RM only

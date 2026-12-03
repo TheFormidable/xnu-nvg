@@ -141,7 +141,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
     if(a->object==0xbee02000u){assert(a->parent==0x6789);regmem_frees++;a->status=0;return 0;}
     if(a->object==0x9abd){assert(a->parent==0x6789);legacy_frees++;a->status=0;return 0;}
-    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3){assert(a->parent==0x6789);a->status=0;return 0;}
+    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4){assert(a->parent==0x6789);a->status=0;return 0;}
     if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
@@ -218,6 +218,12 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x400d){assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);a->status=0;return 0;}
+    if(a->data.alloc.flags==0x40ac10d){
+        assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac4&&a->data.alloc.attr==0x9000000u&&
+               a->data.alloc.attr2==4&&a->data.alloc.alignment==65536&&a->data.alloc.size==0x2000000&&
+               a->data.alloc.range_begin==UINT64_C(0x4000000)&&a->data.alloc.range_end==UINT64_C(0xdfffffffff));
+        a->data.alloc.offset=0x10000000;a->status=0;return 0;
+    }
     if(a->data.alloc.flags==0xa0000&&a->data.alloc.attr==0xaa800000u){
         assert(a->vaspace==0x89ab&&((a->data.alloc.attr2==9&&a->data.alloc.size==131072)||(a->data.alloc.attr2==5&&a->data.alloc.size==1048576))&&
                a->data.alloc.range_begin==UINT64_C(0x4000000)&&a->data.alloc.range_end==UINT64_C(0xdfffffffff));
@@ -762,6 +768,24 @@ int main(void){
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&v5)&&!v5.status&&v5.data.alloc.memory==0x9ac3);
                 struct nvg_rm_free v5f={.root=a.object,.parent=dc.object,.object=0x9ac3};
                 assert(!nvg_guest_root_free(c,&v5f)&&!v5f.status);
+                struct nvg_heap32 sp={.root=a.object,.parent=dc.object,.function=2,.vaspace=vc.object};
+                sp.data.alloc.owner=0x474c0000u;sp.data.alloc.memory=0x9ac4;sp.data.alloc.flags=0x40ac10d;sp.data.alloc.attr=0x9000000u;
+                sp.data.alloc.attr2=4;sp.data.alloc.size=0x2000000;sp.data.alloc.alignment=65536;
+                sp.data.alloc.range_begin=UINT64_C(0x4000000);sp.data.alloc.range_end=UINT64_C(0xdfffffffff);
+                struct nvg_heap32 spbad=sp;spbad.data.alloc.alignment=4096;
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&spbad)==-1);
+                spbad=sp;spbad.data.alloc.size=NVG_WORKER_SPARSE_VA_MAX+65536;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&spbad)==-1);
+                spbad=sp;spbad.vaspace=0x89ab;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&spbad)==-1&&*e==95);
+                spbad=sp;spbad.data.alloc.memory=dc.object;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&spbad)==-1&&*e==22);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sp)&&!sp.status&&sp.data.alloc.memory==0x9ac4&&sp.data.alloc.offset==0x10000000);
+                sp.data.alloc.offset=0;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sp)==-1&&*e==22);
+                struct nvg_heap32 spp=iph;spp.data.alloc.memory=2;spp.data.alloc.size=262144;
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&spp)&&!spp.status);
+                struct nvg_dma_map spm={.root=a.object,.device=dc.object,.dma=0x9ac4,.memory=2,.length=131072,.flags=24};
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&spm)==-1&&*e==95);
+                struct nvg_rm_free spf={.root=a.object,.parent=dc.object,.object=0x9ac4},sppf={.root=a.object,.parent=dc.object,.object=2};
+                assert(!nvg_guest_root_free(c,&spf)&&!spf.status&&!nvg_guest_root_free(c,&sppf)&&!sppf.status);
+                puts("RM_WORKER_ICD_SPARSE_VA_FIXTURE PASS: provided-name 32MiB sparse VA in owned range, alignment/size/VASPACE/name refusal, DMA bind refused, free");
                 puts("RM_WORKER_ICD_VIRTUAL_ATTR2_FIXTURE PASS: owned-range 1MiB attr 0xaa800000/attr2 5 reservation and free");
             }
             for(unsigned k=0;k<2;k++){
