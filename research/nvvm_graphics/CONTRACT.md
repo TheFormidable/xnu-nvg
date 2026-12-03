@@ -246,3 +246,19 @@ del storage buffer son idénticos byte a byte a los de NVIDIA para `layout(std43
 `tools/spv_layout.py` lee el layout del SPIR-V capturado y `tools/build_payload.py` rechaza todo GLVC cuyo
 binding no exista en él con el mismo tipo. Pendiente: heap bindless de set 2 y storage buffers en vertex shaders
 (las cargas nativas desde un SSBO en un vertex shader hacen fallar el backend de NVIDIA en CPU; con la tabla no).
+
+### 11d. Ventana n4 (b79f34b): Xid 13 con storage buffers, y lo que lo explica
+
+- La sustitución compiló (modo 3, sin SIGSEGV), pero el `integerOracle` de air2nvvm provocó Xid 13 y
+  `VK_ERROR_DEVICE_LOST` en el primer dispatch. El NVuc del Mac es idéntico (normalizado) al de la CPU.
+- Diferencia con el NVuc del driver: el nuestro trae la sección 59 y nombres `nvmtl.buf.0/1` en la sección 33,
+  que son reubicaciones de variables globales. Un load/store nativo a través de un puntero dentro de un storage
+  buffer hace que el compilador trate el bloque como una global en memoria, no como un descriptor. El ICD nunca
+  parchea esas reubicaciones, así que la dirección queda inválida.
+- La forma tipada de NVIDIA (`accesschain` + `nv.glv.load/store`, ahora `lowerSsboAccess`) no reubica, pero en
+  modo 3 fuera de la petición del ICD tampoco genera LDG/STG. Lo mismo pasa con el GLSL `ssbo2` de NVIDIA, por la
+  ruta directa y por la recarga, a cualquier nivel de optimización. Conclusión: en modo 3 el compilador no
+  resuelve storage buffers sin el estado de layout que el ICD solo pasa en modo 1.
+- La tabla de direcciones u64 (UBO 640) más `inttoptr` produce LDG/STG/RED sin reubicaciones (atomicOracle). Pero
+  solo existe en el pipeline layout de los shaders cuyo SPIR-V la declara.
+- `tools/build_payload.py` ahora rechaza todo NVuc cuyas secciones no coincidan con las del NVuc del driver.

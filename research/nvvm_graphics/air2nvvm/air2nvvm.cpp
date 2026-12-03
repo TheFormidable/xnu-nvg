@@ -32,6 +32,9 @@
 #include "llvm/Support/SourceMgr.h"
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/Analysis/ConstantFolding.h"
+#include "llvm/Analysis/Utils/Local.h"
+#include "llvm/IR/CFG.h"
+#include "llvm/ADT/PostOrderIterator.h"
 #include "llvm/Transforms/Utils/Cloning.h"
 #include <cmath>
 #include <map>
@@ -1162,6 +1165,155 @@ static void normalizeAddressSpaces(Ctx &X, Function *F) {
   }
 }
 
+// [[buffer(n)]] bound as a storage buffer: every access through a pointer derived from its base becomes NVIDIA's
+// typed form, nv.glv.accesschain(@buf, word index) + nv.glv.load/store on 32-bit words, with the pointer arithmetic
+// carried as an i32 byte offset. A native load or store through a pointer into the block makes NVIDIA's compiler
+// treat the block as a relocated global variable instead of a descriptor (NVuc section 59, which the ICD never
+// patches: Xid 13 on the RTX 5050 in window n4).
+static void lowerSsboAccess(Ctx &X, Function *F) {
+  if (X.ssboG.empty()) return;
+  const DataLayout &DL = F->getParent()->getDataLayout();
+  IRBuilder<> &B = X.B;
+  Type *i32 = B.getInt32Ty();
+  std::map<Value *, GlobalVariable *> buf;  // tracked pointer -> its storage buffer
+  std::vector<Value *> work;
+  for (auto &kv : X.ssboG)
+    for (User *u : kv.second->users())
+      if (auto *g = dyn_cast<GetElementPtrInst>(u); g && g->getFunction() == F) { buf[g] = kv.second; work.push_back(g); }
+  auto bad = [](Instruction *I, const Twine &why) {
+    std::string t; raw_string_ostream os(t); I->print(os);
+    fail("resource", "storage-buffer pointer " + why + ": " + StringRef(os.str()).trim().substr(0, 160));
+  };
+  while (!work.empty()) {
+    Value *p = work.back(); work.pop_back();
+    for (User *u : p->users()) {
+      auto *I = dyn_cast<Instruction>(u);
+      if (!I) fail("resource", "storage-buffer pointer used by a constant");
+      bool ptrResult = isa<GetElementPtrInst>(I) || isa<PHINode>(I) || isa<SelectInst>(I);
+      if (auto *sel = dyn_cast<SelectInst>(I); sel && sel->getCondition() == p) bad(I, "used as a condition");
+      if (auto *g = dyn_cast<GetElementPtrInst>(I); g && g->getPointerOperand() != p) bad(I, "used as a GEP index");
+      if (ptrResult) {
+        auto it = buf.find(I);
+        if (it != buf.end()) { if (it->second != buf[p]) bad(I, "mixes two buffers"); continue; }
+        buf[I] = buf[p]; work.push_back(I);
+      } else if (auto *ld = dyn_cast<LoadInst>(I)) {
+        if (ld->isAtomic()) bad(I, "with an atomic load");
+      } else if (auto *st = dyn_cast<StoreInst>(I)) {
+        if (st->getValueOperand() == p) bad(I, "stored to memory");
+        if (st->isAtomic()) bad(I, "with an atomic store");
+      } else bad(I, "used by an unsupported instruction");
+    }
+  }
+  // every incoming value of a tracked phi/select must itself be tracked (one buffer)
+  for (auto &kv : buf) {
+    if (auto *phi = dyn_cast<PHINode>(kv.first)) {
+      for (Value *v : phi->incoming_values()) if (!buf.count(v) || buf[v] != kv.second) bad(phi, "merged with another pointer");
+    } else if (auto *sel = dyn_cast<SelectInst>(kv.first)) {
+      for (Value *v : {sel->getTrueValue(), sel->getFalseValue()}) if (!buf.count(v) || buf[v] != kv.second) bad(sel, "selected with another pointer");
+    }
+  }
+  // byte offsets: phis first (empty), then GEPs/selects in reverse post-order, then the phis' incoming offsets
+  std::map<Value *, Value *> off;
+  for (auto &kv : buf)
+    if (auto *phi = dyn_cast<PHINode>(kv.first)) {
+      B.SetInsertPoint(phi);
+      off[phi] = B.CreatePHI(i32, phi->getNumIncomingValues(), phi->getName() + ".off");
+    }
+  ReversePostOrderTraversal<Function *> rpo(F);
+  for (BasicBlock *BB : rpo)
+    for (Instruction &I : *BB) {
+      if (!buf.count(&I) || isa<PHINode>(&I)) continue;
+      B.SetInsertPoint(&I);
+      if (auto *g = dyn_cast<GetElementPtrInst>(&I)) {
+        if (isa<GlobalVariable>(g->getPointerOperand())) { off[g] = B.getInt32(0); continue; }  // the block's base
+        Value *base = off.at(g->getPointerOperand());
+        Value *d = B.CreateTrunc(emitGEPOffset(&B, DL, g), i32);
+        off[g] = B.CreateAdd(base, d, g->getName() + ".off");
+      } else if (auto *sel = dyn_cast<SelectInst>(&I)) {
+        off[sel] = B.CreateSelect(sel->getCondition(), off.at(sel->getTrueValue()), off.at(sel->getFalseValue()), sel->getName() + ".off");
+      }
+    }
+  for (auto &kv : buf)
+    if (auto *phi = dyn_cast<PHINode>(kv.first))
+      for (unsigned i = 0; i < phi->getNumIncomingValues(); ++i)
+        cast<PHINode>(off[phi])->addIncoming(off.at(phi->getIncomingValue(i)), phi->getIncomingBlock(i));
+  // the typed accesses
+  auto word = [&](GlobalVariable *g, Value *idx) -> Value * {
+    auto *st = cast<StructType>(g->getValueType());
+    auto f = X.decl("nv.glv.accesschain._p1_i._p1." + st->getName().str() + ".3_i", g->getType(), {g->getType(), st, i32, i32, i32});
+    return B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), idx});
+  };
+  auto loadWord = [&](GlobalVariable *g, Value *idx) -> Value * {
+    Value *p = word(g, idx);
+    auto f = X.decl("nv.glv.load_i_p1_i", i32, {p->getType(), i32, i32, i32, i32, i32});
+    return B.CreateCall(f, {p, B.getInt32(0), B.getInt32(0x7fffffff), B.getInt32(0), B.getInt32(0), UndefValue::get(i32)});
+  };
+  auto storeWord = [&](GlobalVariable *g, Value *idx, Value *v) {
+    Value *p = word(g, idx);
+    auto f = X.decl("nv.glv.store_p1_i_i", B.getVoidTy(), {p->getType(), i32, i32, i32, i32, i32, i32});
+    B.CreateCall(f, {p, v, B.getInt32(0), B.getInt32(0x7fffffff), B.getInt32(0), B.getInt32(0), UndefValue::get(i32)});
+  };
+  auto wordsType = [&](Type *t, Instruction *I) -> unsigned {
+    if (t->isPointerTy() || t->isAggregateType() || (t->isVectorTy() && t->getScalarType()->isPointerTy())) bad(I, "loads or stores a pointer or aggregate");
+    uint64_t n = DL.getTypeStoreSize(t);
+    if (DL.getTypeSizeInBits(t) != n * 8) bad(I, "accesses a type with padding bits");
+    return (unsigned)n;
+  };
+  auto fromWords = [&](std::vector<Value *> &w, Type *t) -> Value * {
+    if (w.size() == 1) return t == i32 ? w[0] : B.CreateBitCast(w[0], t);
+    Value *v = UndefValue::get(FixedVectorType::get(i32, w.size()));
+    for (unsigned k = 0; k < w.size(); ++k) v = B.CreateInsertElement(v, w[k], k);
+    return B.CreateBitCast(v, t);
+  };
+  std::vector<Instruction *> mem;
+  for (auto &kv : buf)
+    for (User *u : kv.first->users())
+      if ((isa<LoadInst>(u) && cast<LoadInst>(u)->getPointerOperand() == kv.first) || isa<StoreInst>(u)) mem.push_back(cast<Instruction>(u));
+  for (Instruction *I : mem) {
+    B.SetInsertPoint(I);
+    if (auto *ld = dyn_cast<LoadInst>(I)) {
+      GlobalVariable *g = buf[ld->getPointerOperand()]; Value *o = off[ld->getPointerOperand()];
+      Type *t = ld->getType(); unsigned n = wordsType(t, I);
+      Value *idx = B.CreateLShr(o, 2), *r;
+      if (n < 4) {  // 1 or 2 bytes inside one word
+        Value *w = loadWord(g, idx), *sh = B.CreateShl(B.CreateAnd(o, 3), 3);
+        r = B.CreateTrunc(B.CreateLShr(w, sh), B.getIntNTy(n * 8));
+        if (r->getType() != t) r = B.CreateBitCast(r, t);
+      } else {
+        if (n % 4) bad(I, "loads a size that is not a whole number of words");
+        std::vector<Value *> w;
+        bool aligned = ld->getAlign().value() >= 4;
+        Value *sh = aligned ? nullptr : B.CreateShl(B.CreateAnd(o, 3), 3);
+        Value *prev = aligned ? nullptr : loadWord(g, idx);
+        for (unsigned k = 0; k < n / 4; ++k) {
+          Value *ik = B.CreateAdd(idx, B.getInt32(k));
+          if (aligned) { w.push_back(loadWord(g, ik)); continue; }
+          Value *next = loadWord(g, B.CreateAdd(ik, B.getInt32(1)));
+          w.push_back(B.CreateIntrinsic(Intrinsic::fshr, {i32}, {next, prev, sh}));  // bytes [o, o+4) of the pair
+          prev = next;
+        }
+        r = fromWords(w, t);
+      }
+      ld->replaceAllUsesWith(r); ld->eraseFromParent();
+    } else {
+      auto *st = cast<StoreInst>(I);
+      GlobalVariable *g = buf[st->getPointerOperand()]; Value *o = off[st->getPointerOperand()];
+      Value *v = st->getValueOperand(); unsigned n = wordsType(v->getType(), I);
+      if (n % 4 || st->getAlign().value() < 4) bad(I, "stores less than an aligned 32-bit word (needs 8/16-bit storage)");
+      Value *idx = B.CreateLShr(o, 2);
+      Value *wv = n == 4 ? (v->getType() == i32 ? v : B.CreateBitCast(v, i32)) : B.CreateBitCast(v, FixedVectorType::get(i32, n / 4));
+      for (unsigned k = 0; k < n / 4; ++k)
+        storeWord(g, B.CreateAdd(idx, B.getInt32(k)), n == 4 ? wv : B.CreateExtractElement(wv, k));
+      st->eraseFromParent();
+    }
+  }
+  // the pointer values are dead now
+  std::vector<Instruction *> dead;
+  for (auto &kv : buf) dead.push_back(cast<Instruction>(kv.first));
+  for (Instruction *I : dead) I->replaceAllUsesWith(PoisonValue::get(I->getType()));
+  for (Instruction *I : dead) I->eraseFromParent();
+}
+
 int main(int argc, char **argv) {
   std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false; int setOverride = -1;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
@@ -1636,6 +1788,7 @@ int main(int argc, char **argv) {
       p->eraseFromParent();
     }
     normalizeAddressSpaces(X, entry);
+    lowerSsboAccess(X, entry);
 
     // ---- drop AIR, set the NVVM target ----
     std::vector<Function *> dead;
