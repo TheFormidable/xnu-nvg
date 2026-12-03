@@ -47,6 +47,36 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 3 (after the n4 window: Xid 13)
+
+n4 compiled the substitution (mode 3, no fault) but integerOracle's kernel faulted the GPU (Xid 13). Its NVuc carried
+section 59, relocations of `nvmtl.buf.0/1`: native loads and stores through a storage-buffer pointer make NVIDIA's
+compiler treat the block as a relocated global, which the ICD never patches. The Mac's NVuc is identical to the
+CPU's, so this is now caught on the CPU. What fixes it, all checked against the n4 capture:
+
+- **Resolved record words.** The ICD's lowering writes, into each type record, where the pipeline layout put the
+  resource (words 3, 26-29, 38-44: descriptor kind, constant bank / heap location; per push member its location).
+  Without them the compiler cannot place a storage buffer or a push member: no LDG/STG at all (NVIDIA's own GLSL
+  included), or everything behind an access chain is deleted at glvOptLevel 2. The hook now copies them from the
+  driver's GLVC of the same shader (`records`, on by default; a resource the driver's GLVC does not have refuses
+  the compile), byte-identical to `tools/glvc_splice.py`.
+- **NVIDIA's access forms.** air2nvvm addresses push constants (a 12-member block, records byte-identical to the
+  driver's), the address table and storage buffers through `nv.glv.accesschain` + `nv.glv.load/store`, the latter
+  on 32-bit words with the pointer arithmetic carried as a byte offset (`lowerSsboAccess`).
+- **Section check.** `tools/build_payload.py` refuses any NVuc whose sections differ from the driver's NVuc.
+
+Result at the driver's real level (opt 2), CPU, n4 capture — memory instructions per kernel, ours vs driver:
+
+| shader | instr. (ours / driver) | LDG STG / other memory ops |
+|---|---|---|
+| integerOracle | 136 / 136 | 1 1 / 1 1 |
+| floatOracle | 56 / 48 | 1 1 / 1 1 |
+| groupOracle | 40 / 48 | 0 1, LDS 3, BAR 2 / 0 1, LDS 3, STS 2, BAR 2 |
+| atomicOracle | 32 / 32 | RED 2, REDUX 1 / same |
+| simdOracle | 40 / 64 | 0 1, SHFL 1 / 0 1, REDUX 1 |
+| textureWrite | 40 / 48 | (surface store) / same |
+| specialize | 24 / 24 | 0 1 / 0 1 |
+
 ### Payload round 2 (after the n2/n3 window)
 
 The n2 capture showed two things the first payload got wrong:
