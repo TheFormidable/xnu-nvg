@@ -43,11 +43,16 @@ struct nvg_heap_alloc {
     uint64_t size,alignment,offset,limit,address,range_begin,range_end;
     uint32_t attr2,ctag;int32_t numa;uint32_t pad2;
 };
+/* NVOS32_FUNCTION_ALLOC_OS_DESCRIPTOR (27), nvos.h AllocOsDesc: memory the caller already has (here only
+ * NVOS32_DESCRIPTOR_TYPE_VIRTUAL_ADDRESS, a page-aligned address of this process) made an RM memory object. */
+#define NVG_HEAP32_ALLOC_OS_DESCRIPTOR 27u
+struct nvg_heap_osdesc {uint32_t memory,type,flags,attr,attr2,pad;uint64_t descriptor,limit;uint32_t descriptor_type,pad2;};
+_Static_assert(sizeof(struct nvg_heap_osdesc)==48&&offsetof(struct nvg_heap_osdesc,descriptor)==24&&offsetof(struct nvg_heap_osdesc,descriptor_type)==40,"NVOS32 AllocOsDesc");
 struct nvg_heap32 {
     uint32_t root,parent,function,vaspace;
     int16_t ivc;uint16_t pad;uint32_t status;
     uint64_t total,free;
-    union {struct nvg_heap_alloc alloc;struct {uint32_t owner,memory,flags;} release;unsigned char raw[144];} data;
+    union {struct nvg_heap_alloc alloc;struct {uint32_t owner,memory,flags;} release;struct nvg_heap_osdesc osdesc;unsigned char raw[144];} data;
 };
 #define NVG_EXPORT_OBJECT_FD 0x3d05u
 struct nvg_export_fd {uint32_t type,device,parent,object;int32_t fd;uint32_t flags;};
