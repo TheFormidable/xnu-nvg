@@ -39,7 +39,14 @@ struct discovery_event {uint32_t guest,native,parent_guest,parent_native,index;u
 struct discovery_sem_binding {uint32_t surface;struct nvg_worker_sem_bind bind;};
 struct discovery_engine {uint32_t guest,native,cls;};
 struct discovery_channel {uint32_t guest,native,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine,error,ecc,zcull_virt;unsigned bound,scheduled,zcull_set;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
-struct discovery_tsg {uint32_t guest,native,ctx_guest,ctx_native,zcull_virt;unsigned zcull_set;};
+/* A TSG holds up to DISCOVERY_CTX_MAX FERMI_CONTEXT_SHARE subcontexts. */
+#define DISCOVERY_CTX_MAX 4
+struct discovery_tsg {uint32_t guest,native,ctx_guest[DISCOVERY_CTX_MAX],ctx_native[DISCOVERY_CTX_MAX],zcull_virt;unsigned zcull_set;};
+static int tsg_ctx(const struct discovery_tsg *t,uint32_t guest){
+    if(guest)for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(t->ctx_native[c]&&t->ctx_guest[c]==guest)return (int)c;
+    return -1;
+}
+static int tsg_has_ctx(const struct discovery_tsg *t){for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(t->ctx_native[c])return 1;return 0;}
 /* Owned physical memory mapped into a subrange of an owned sparse reservation. */
 struct discovery_sparse_bind {uint32_t sparse,memory;uint64_t offset,size;};
 struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];};
@@ -50,7 +57,7 @@ static int root_native_used(const struct discovery_root *r,uint32_t h){
     if(h)for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native==h)return 1;
     if(h)for(unsigned i=0;i<DISCOVERY_SEM_MAX;i++)if(r->sems[i].native==h)return 1;
     if(h)for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){if(r->channels[i].native==h)return 1;for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(r->channels[i].engines[k].native==h)return 1;}
-    if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native==h||r->tsg[k].ctx_native==h)return 1;
+    if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++){if(r->tsg[k].native==h)return 1;for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(r->tsg[k].ctx_native[c]==h)return 1;}
     if(h)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].native==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_EVENT_MAX;k++)if(r->events[k].native==h)return 1;
@@ -61,7 +68,7 @@ static int root_guest_used(const struct discovery_root *r,uint32_t h){
     if(h)for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].guest==h)return 1;
     if(h)for(unsigned i=0;i<DISCOVERY_SEM_MAX;i++)if(r->sems[i].guest==h)return 1;
     if(h)for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){if(r->channels[i].guest==h)return 1;for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(r->channels[i].engines[k].guest==h)return 1;}
-    if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].guest==h||r->tsg[k].ctx_guest==h)return 1;
+    if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++){if(r->tsg[k].guest==h)return 1;for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(r->tsg[k].ctx_native[c]&&r->tsg[k].ctx_guest[c]==h)return 1;}
     if(h)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].guest==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_EVENT_MAX;k++)if(r->events[k].guest==h)return 1;
@@ -2198,8 +2205,9 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if(arg->parent!=r->device_guest){
         struct discovery_tsg *t=NULL;
         for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==arg->parent)t=&r->tsg[k];
-        if(!t||!t->ctx_native||in.context!=t->ctx_guest)return 22;
-        parent=t->native;ctx=t->ctx_native;
+        int ci=t?tsg_ctx(t,in.context):-1;
+        if(ci<0)return 22;
+        parent=t->native;ctx=t->ctx_native[ci];
     }else if(in.context)return 95;
     if((in.vaspace&&in.vaspace!=r->va_guest)||(in.handle_vaspace&&in.handle_vaspace!=r->va_guest))return 22;
     uint64_t bytes=(uint64_t)in.fifo_entries*8;
@@ -2618,11 +2626,15 @@ static int alloc_discovery_ctx(struct object *o,struct nvg_rm_alloc *arg){
     for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)
         if(r->tsg[k].native&&r->tsg[k].guest==arg->parent)t=&r->tsg[k];
     if(!t)return 22;
-    if(t->ctx_native)return 16;
+    unsigned slot=0;while(slot<DISCOVERY_CTX_MAX&&t->ctx_native[slot])slot++;
+    if(slot==DISCOVERY_CTX_MAX)return 28;
     if(arg->size!=sizeof(struct nvg_ctxshare_params))return 95;
     struct nvg_ctxshare_params p={0};
     int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
-    if(p.vaspace!=r->va_guest||p.flags||p.subctx||p.reserved)return 95;
+    /* flags: SUBCONTEXT_SYNC (0) or ASYNC (1); RM picks the subcontext id. */
+    if(p.vaspace!=r->va_guest||p.flags>1||p.subctx||p.reserved){
+        fprintf(stderr,"NVG_CTXSHARE_REFUSED vaspace=0x%x flags=0x%x subctx=%u reserved=0x%x\n",p.vaspace,p.flags,p.subctx,p.reserved);return 95;
+    }
     p.vaspace=r->va_native;
     struct nvg_rm_alloc q={.root=r->handle,.parent=t->native,.cls=NVG_RM_CTXSHARE,
         .params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
@@ -2631,25 +2643,26 @@ static int alloc_discovery_ctx(struct object *o,struct nvg_rm_alloc *arg){
        q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
        (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc)o->root_uncertain=1;
-    else{if(!q.status){t->ctx_guest=arg->object;t->ctx_native=q.object;}arg->status=q.status;}
+    else{if(!q.status){t->ctx_guest[slot]=arg->object;t->ctx_native[slot]=q.object;}arg->status=q.status;}
     fprintf(stderr,"NVG_CTXSHARE_NATIVE rc=%d status=0x%x\n",rc,q.status);
     return rc;
 }
 static int free_discovery_ctx(struct object *o,struct discovery_root *r,struct discovery_tsg *t,struct nvg_rm_free *arg){
-    if(!t->ctx_native||arg->parent!=t->guest||arg->object!=t->ctx_guest)return 22;
-    if(worker_channel_dependency(r,t->ctx_guest))return 16;
-    struct nvg_rm_free q={.root=r->handle,.parent=t->native,.object=t->ctx_native,.status=UINT32_MAX};
+    int c=tsg_ctx(t,arg->object);
+    if(c<0||arg->parent!=t->guest)return 22;
+    if(worker_channel_dependency(r,t->ctx_guest[c]))return 16;
+    struct nvg_rm_free q={.root=r->handle,.parent=t->native,.object=t->ctx_native[c],.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
-    if(!rc&&(q.root!=r->handle||q.parent!=t->native||q.object!=t->ctx_native||q.status==UINT32_MAX))rc=5;
+    if(!rc&&(q.root!=r->handle||q.parent!=t->native||q.object!=t->ctx_native[c]||q.status==UINT32_MAX))rc=5;
     if(rc)o->root_uncertain=1;
-    else{if(!q.status)t->ctx_guest=t->ctx_native=0;arg->status=q.status;}
+    else{if(!q.status)t->ctx_guest[c]=t->ctx_native[c]=0;arg->status=q.status;}
     return rc;
 }
 static int free_discovery_tsg(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     if(arg->parent!=r->device_guest||!arg->object)return 22;
     unsigned k=0;for(;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==arg->object)break;
     if(k==DISCOVERY_TSG_MAX)return 22;
-    if(r->tsg[k].ctx_native||worker_channel_dependency(r,r->tsg[k].guest))return 16;
+    if(tsg_has_ctx(&r->tsg[k])||worker_channel_dependency(r,r->tsg[k].guest))return 16;
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=r->tsg[k].native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->tsg[k].native||q.status==UINT32_MAX))rc=5;
@@ -2664,8 +2677,8 @@ static int free_discovery_tsgs(struct object *o,struct discovery_root *r,uint32_
     for(unsigned k=DISCOVERY_SEM_MAX;k>0;k--)if(r->sems[k-1].native){int rc=worker_free_sem(o,r,&r->sems[k-1],status);if(rc||*status)return rc;}
     for(unsigned k=DISCOVERY_TSG_MAX;k>0;k--)if(r->tsg[k-1].native){
         struct discovery_tsg *t=&r->tsg[k-1];
-        if(t->ctx_native){
-            struct nvg_rm_free ctx={.root=r->handle,.parent=t->guest,.object=t->ctx_guest};
+        for(unsigned c=DISCOVERY_CTX_MAX;c>0;c--)if(t->ctx_native[c-1]){
+            struct nvg_rm_free ctx={.root=r->handle,.parent=t->guest,.object=t->ctx_guest[c-1]};
             int rc=free_discovery_ctx(o,r,t,&ctx);if(rc||ctx.status){*status=ctx.status;return rc;}
         }
         struct nvg_rm_free f={.root=r->handle,.parent=r->device_guest,.object=r->tsg[k-1].guest};
@@ -3421,7 +3434,7 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
         }
         for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(c->engines[k].native&&c->engines[k].guest==arg->object){if(arg->parent!=c->guest)return 22;return worker_free_engine(o,root,c,&c->engines[k],&arg->status);}
     }
-    for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(root->tsg[k].ctx_native&&root->tsg[k].ctx_guest==arg->object)return free_discovery_ctx(o,root,&root->tsg[k],arg);
+    for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(root->tsg[k].native&&tsg_ctx(&root->tsg[k],arg->object)>=0)return free_discovery_ctx(o,root,&root->tsg[k],arg);
     for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(root->tsg[k].native&&root->tsg[k].guest==arg->object)return free_discovery_tsg(o,root,arg);
     for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(root->subres[k].native&&root->subres[k].guest==arg->object)return free_discovery_subres(o,root,arg);
     if(root->fbmem_native&&arg->object==root->fbmem_guest)return free_discovery_fbmem(o,root,arg);

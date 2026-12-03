@@ -65,8 +65,8 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     if(a->cls==NVG_RM_CTXSHARE){
         const struct nvg_ctxshare_params *p=(const void*)(uintptr_t)a->params;
         assert(a->root==0x1234&&a->parent==0xbee03000u&&!a->object&&a->size==sizeof(*p));
-        assert(p->vaspace==0x89ab&&!p->flags&&!p->subctx&&!p->reserved);
-        a->object=0xbee03001u;a->status=0;return 0;
+        assert(p->vaspace==0x89ab&&p->flags<=1&&!p->subctx&&!p->reserved);
+        a->object=p->flags?0xbee03002u:0xbee03001u;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_TSG){
         const struct nvg_tsg_params *t=(const void*)(uintptr_t)a->params;
@@ -146,7 +146,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0xbee06000u){assert(a->parent==0x789a);sem_frees++;a->status=0;return 0;}
     if(a->object>=0xbee08000u&&a->object<0xbee08010u){assert(a->parent==0x789a||a->parent==0xbee19072u);rm_event_frees++;a->status=0;return 0;}
     if(a->object>=0xbee10000u&&a->object<=0xbee1ffffu){assert(a->parent==0xbee04000u);engine_frees++;a->status=0;return 0;}
-    if(a->object==0xbee03001u){assert(a->parent==0xbee03000u);a->status=0;return 0;}
+    if(a->object==0xbee03001u||a->object==0xbee03002u){assert(a->parent==0xbee03000u);a->status=0;return 0;}
     if(a->object==0xbee03000u){assert(a->parent==0x6789);tsg_frees++;a->status=0;return 0;}
     if(a->object>=0xbee01000u&&a->object<0xbee01004u){assert(a->parent==0x789a);subres_frees++;a->status=0;return 0;}
     if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
@@ -1434,6 +1434,16 @@ int main(void){
             struct nvg_ctxshare_params context_p={.vaspace=channel_va.object};
             struct nvg_rm_alloc64 context_a={.root=oroot.object,.parent=group_a.object,.object=0xfade1101,.cls=NVG_RM_CTXSHARE,.params=(uintptr_t)&context_p};
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&context_a)&&!context_a.status);
+            {
+                /* A second (async) subcontext in the same TSG; SPECIFIED is refused. */
+                struct nvg_ctxshare_params c2p={.vaspace=channel_va.object,.flags=2};
+                struct nvg_rm_alloc64 c2={.root=oroot.object,.parent=group_a.object,.object=0xfade1111,.cls=NVG_RM_CTXSHARE,.params=(uintptr_t)&c2p};
+                assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&c2)==-1&&*e==95);
+                c2p.flags=1;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&c2)&&!c2.status);
+                c2.object=context_a.object;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&c2)==-1&&*e==22);
+                struct nvg_rm_free c2f={.root=oroot.object,.parent=group_a.object,.object=0xfade1111};
+                assert(!nvg_guest_root_free(oc,&c2f)&&!c2f.status);
+            }
             struct {uint32_t memory,max_memory;uint64_t flags;} sem_p={.memory=1};
             struct nvg_rm_alloc64 sem_a={.root=oroot.object,.parent=osa.object,.object=0xfade1102,.cls=0xda,.params=(uintptr_t)&sem_p};
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&sem_a)&&!sem_a.status);
