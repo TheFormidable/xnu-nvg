@@ -55,6 +55,7 @@ int nvg_guest_register(int,const struct nvg_rm_register *);
 int nvg_guest_numa_info(int,struct nvg_numa_info *);
 int nvg_guest_root_alloc(int,struct nvg_rm_alloc *);
 int nvg_guest_root_free(int,struct nvg_rm_free *);
+int nvg_guest_heap(int,struct nvg_heap32 *);
 int nvg_guest_gpu_info(int,struct nvg_rm_control *);
 #include "rm_map.h"
 int nvg_guest_memory_roundtrip(int,uint32_t,struct nvg_map_result *);

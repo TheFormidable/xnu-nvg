@@ -29,6 +29,27 @@ _Static_assert(sizeof(struct nvg_rm_alloc64)==48 &&
 struct nvg_rm_free {uint32_t root,parent,object,status;};
 _Static_assert(sizeof(struct nvg_rm_alloc)==32&&offsetof(struct nvg_rm_alloc,params)==16&&offsetof(struct nvg_rm_alloc,status)==28,"NVOS21");
 _Static_assert(sizeof(struct nvg_rm_free)==16&&offsetof(struct nvg_rm_free,status)==12,"NVOS00");
+/* Public NVOS32/55 fixed outer ABI. Only the reviewed alloc/free variant is
+ * enabled; all unused union bytes are zeroed before entering RM. */
+#define NVG_IOCTL_HEAP32 UINT64_C(0xc0b8464a)
+#define NVG_ESC_HEAP32 0x4au
+#define NVG_IOCTL_DUP_OBJECT UINT64_C(0xc01c4634)
+struct nvg_heap_alloc {
+    uint32_t owner,memory,type,flags,attr,format,compr,zcull,stride,width,height,pad;
+    uint64_t size,alignment,offset,limit,address,range_begin,range_end;
+    uint32_t attr2,ctag;int32_t numa;uint32_t pad2;
+};
+struct nvg_heap32 {
+    uint32_t root,parent,function,vaspace;
+    int16_t ivc;uint16_t pad;uint32_t status;
+    uint64_t total,free;
+    union {struct nvg_heap_alloc alloc;struct {uint32_t owner,memory,flags;} release;unsigned char raw[144];} data;
+};
+struct nvg_dup55 {uint32_t client,parent,object,source_client,source_object,flags,status;};
+_Static_assert(sizeof(struct nvg_heap32)==184&&offsetof(struct nvg_heap32,data)==40,"NVOS32");
+_Static_assert(sizeof(struct nvg_heap_alloc)==120&&offsetof(struct nvg_heap_alloc,size)==48&&offsetof(struct nvg_heap_alloc,attr2)==104,"NVOS32 AllocSize");
+_Static_assert(sizeof(struct nvg_dup55)==28,"NVOS55");
+typedef int (*nvg_heap_fn)(void *,uintptr_t,struct nvg_heap32 *);
 typedef int (*nvg_root_alloc_fn)(void *,uintptr_t,struct nvg_rm_alloc *);
 typedef int (*nvg_root_free_fn)(void *,uintptr_t,struct nvg_rm_free *);
 #endif

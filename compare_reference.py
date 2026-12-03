@@ -21,7 +21,7 @@ def mac_events(run):
             pending=dict(kind="free",selector=-1);status=-1
         elif line.startswith("NVG_HEAP32_INPUT ") and "function" in f:
             pending=dict(kind="heap",selector=number(f.get("function")));status=-1
-        elif line.startswith(("NVG_ALLOC64_RESULT ","NVG_DEVICE_ALLOC64_RESULT ","NVG_SUBDEVICE_ALLOC64_RESULT ","NVG_VASPACE_ALLOC64_RESULT ","NVG_CONTROL_RESULT ","NVG_FREE_RESULT ")):
+        elif line.startswith(("NVG_ALLOC64_RESULT ","NVG_DEVICE_ALLOC64_RESULT ","NVG_SUBDEVICE_ALLOC64_RESULT ","NVG_VASPACE_ALLOC64_RESULT ","NVG_CONTROL_RESULT ","NVG_FREE_RESULT ","NVG_HEAP32_RESULT ")):
             status=number(f.get("status"))
         elif line.startswith("NVG_IOCTL "):
             req=number(f.get("request"))

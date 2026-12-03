@@ -88,6 +88,19 @@ static int alloc_root(void *ctx,uintptr_t cookie,struct nvg_rm_alloc *arg){
     }
     *arg=response;return 0;
 }
+static int native_heap(void *ctx,uintptr_t cookie,struct nvg_heap32 *arg){
+    (void)ctx;
+    const uint64_t command=NVG_ESC_HEAP32;
+    struct nvg_heap32 response={.status=UINT32_MAX};
+    size_t length=sizeof(response);
+    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
+        arg,sizeof(*arg),NULL,NULL,&response,&length);
+    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
+        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
+        pthread_mutex_unlock(&diagnostic);return 5;
+    }
+    *arg=response;return 0;
+}
 static int query_gpu_info(void *ctx,uintptr_t cookie,struct nvg_rm_control *arg){
     (void)ctx;
     const uint64_t command=NVG_ESC_RM_CONTROL;
@@ -594,7 +607,7 @@ static int start_backend(int registration,int roots){
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
         rc=nvg_vfd_init_dma(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL,roots>=2?query_gpu_info:NULL,roots>=3?memory_roundtrip:NULL,roots==4?bind_dma:NULL,roots==4?unbind_dma:NULL);
-        if(!rc&&roots==1){rc=nvg_vfd_enable_root_discovery(query_gpu_info);if(rc)(void)nvg_vfd_shutdown();}
+        if(!rc&&roots==1){rc=nvg_vfd_enable_root_discovery(query_gpu_info);if(!rc&&registration)rc=nvg_vfd_enable_heap(native_heap);if(rc)(void)nvg_vfd_shutdown();}
         if(!rc&&roots==4){rc=nvg_vfd_enable_zero_probe(zero_roundtrip);if(!rc)rc=nvg_vfd_enable_notifier_probe(read_notifier);if(!rc)rc=nvg_vfd_enable_userd_probe(read_userd);if(!rc)rc=nvg_vfd_enable_usermode_probe(map_usermode);if(!rc)rc=nvg_vfd_enable_packet_probe(stage_packet);if(!rc)rc=nvg_vfd_enable_submit_probe(submit_release);if(rc)(void)nvg_vfd_shutdown();}
         if(!rc){
             pthread_mutex_lock(&diagnostic);memset(&stats,0,sizeof(stats));

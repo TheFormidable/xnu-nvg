@@ -281,7 +281,7 @@ static uint64_t heap_u64(const struct nvg_heap_diag *h,unsigned off){
     uint64_t n;memcpy(&n,h->data+off,sizeof(n));return n;
 }
 #endif
-static int heap_diag(const void *arg){
+static int heap_diag(int fd,void *arg){
     if(!arg){*nvg_errno_location()=14;return -1;}
 #ifdef __APPLE__
     if(nvg_io_take()){
@@ -305,6 +305,48 @@ static int heap_diag(const void *arg){
                     heap_u32(&h,0),heap_u32(&h,4),heap_u32(&h,8),(unsigned long long)heap_u64(&h,16),
                     heap_u32(&h,24),heap_u32(&h,28),heap_u32(&h,32),heap_u32(&h,52));
         }else fprintf(stderr,"NVG_HEAP32_INPUT unavailable kr=%d bytes=%llu\n",(int)kr,(unsigned long long)copied);
+        fflush(stderr);errno=saved;
+    }
+#endif
+#ifdef __APPLE__
+    struct nvg_heap32 q={0};mach_vm_size_t copied=0;
+    kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(mach_vm_address_t)(uintptr_t)arg,
+        sizeof(q),(mach_vm_address_t)(uintptr_t)&q,&copied);
+    if(kr!=KERN_SUCCESS||copied!=sizeof(q)){*nvg_errno_location()=14;return -1;}
+    int rc=nvg_guest_heap(fd,&q);
+    if(!rc){
+        kr=mach_vm_write(mach_task_self(),(mach_vm_address_t)(uintptr_t)arg,
+            (vm_offset_t)(uintptr_t)&q,(mach_msg_type_number_t)sizeof(q));
+        if(kr!=KERN_SUCCESS){
+            if(q.function==2&&!q.status){
+                struct nvg_rm_free f={.root=q.root,.parent=q.parent,.object=q.data.alloc.memory};
+                (void)nvg_guest_root_free(fd,&f);
+            }
+            *nvg_errno_location()=14;return -1;
+        }
+        if(nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_HEAP32_RESULT function=%u status=0x%x memory=0x%x size=0x%llx source=native_rm\n",
+                q.function,q.status,q.function==2?q.data.alloc.memory:q.data.release.memory,
+                (unsigned long long)(q.function==2?q.data.alloc.size:0));
+            fflush(stderr);errno=saved;
+        }
+    }
+    return rc;
+#else
+    return nvg_guest_heap(fd,arg);
+#endif
+}
+static int dup_diag(const void *arg){
+    if(!arg){*nvg_errno_location()=14;return -1;}
+#ifdef __APPLE__
+    if(nvg_io_take()){
+        int saved=errno;struct nvg_dup55 d={0};mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(mach_vm_address_t)(uintptr_t)arg,
+            sizeof(d),(mach_vm_address_t)(uintptr_t)&d,&copied);
+        if(kr==KERN_SUCCESS&&copied==sizeof(d))
+            fprintf(stderr,"NVG_DUP55_INPUT client=0x%x parent=0x%x object=0x%x source_client=0x%x source_object=0x%x flags=0x%x status=0x%x\n",
+                d.client,d.parent,d.object,d.source_client,d.source_object,d.flags,d.status);
         fflush(stderr);errno=saved;
     }
 #endif
@@ -346,10 +388,15 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
         }
         return ioctl_result(fd,request,rc);
     }
-    if(request==UINT64_C(0xc0b8464a)){
+    if(request==NVG_IOCTL_HEAP32){
+        va_list ap;va_start(ap,request);
+        void *arg=va_arg(ap,void *);
+        va_end(ap);return ioctl_result(fd,request,heap_diag(fd,arg));
+    }
+    if(request==NVG_IOCTL_DUP_OBJECT){
         va_list ap;va_start(ap,request);
         const void *arg=va_arg(ap,const void *);
-        va_end(ap);return ioctl_result(fd,request,heap_diag(arg));
+        va_end(ap);return ioctl_result(fd,request,dup_diag(arg));
     }
     if(request==NVG_IOCTL_RM_ALLOC64){
         va_list ap;va_start(ap,request);
