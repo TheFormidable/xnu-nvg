@@ -371,3 +371,6 @@ redistribuye) y compara instrucción por instrucción con el NVuc del driver del
   según el binding o el slot; el layout de MetalTest no permite distinguirlo). El hook calcula estas palabras en
   tiempo de compilación con `NVG_AIR2NVVM_SPLICE=...,layout`. En ese modo, un registro sin regla rechaza la
   compilación.
+  Ventana n10: en modo comprobación, 54 sustituciones con 0 palabras distintas. Con todas las palabras del layout,
+  45 de 45 pruebas sin fallos y la escena a 339,7 FPS frente a 139,2 FPS del driver, con PSNR de 80,7 / 74,0 /
+  77,4 dB (igual que en n9).

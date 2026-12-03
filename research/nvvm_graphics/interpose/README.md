@@ -90,11 +90,23 @@ Window n10:
     NVG_AIR2NVVM_SPLICE=dp,cgopts,opt,local,layout AIR2NVVM_VARIANTS="capture n10l" s145/air2nvvm-run.sh n10l 900 --tests-only
     AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n10s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
     NVG_AIR2NVVM_SPLICE=dp,cgopts,opt,local,layout AIR2NVVM_VARIANTS=scene s145/air2nvvm-run.sh n10s 900 --scene-only \
-        --frames 600 --snapshot-frames 0,240,599 --reference s145/runs/n10s-capture/report.json
+        --frames 600 --snapshot-frames 0,240,599 --reference $PWD/s145/runs/n10s-capture/report.json
 
 Expected: 45/45 in both suites (the two texture tests keep the driver's shader in run 2). Run 1 should log
 `layout-check(0 words differ` for every substitution except textureWrite/texBufferWrite, which log the open rule
-and still compile with the driver's words. The scene's PSNR should be the same as in n9.
+and still compile with the driver's words. The scene's PSNR should be the same as in n9. `--reference` takes an
+absolute path (it is resolved from the run's own directory; the first n10 scene run failed on the relative one).
+
+Window n10 (8120490): guard clean (WindowServer 204 unchanged, Xid count 16 before and after, no NVRM counter rose).
+
+| run | splice | result |
+|---|---|---|
+| n10c-n9 | records + layout check | 45 of 45 without failures (4 unsupported); 54 substitutions with `layout-check(0 words differ)`, the 4 textureWrite/texBufferWrite ones log the open w28 and compile with the driver's words |
+| n10l-n10l | layout only | 45 of 45 without failures; all 54 substitutions with `layout(N words)`, compile rc=0 |
+| n10s2-scene | layout only | 339.71 FPS (p50 2.909 ms, GPU p50 2.561 ms) against the driver's 139.18 FPS (n10s-capture); PSNR against the driver 80.69 / 74.03 / 77.42 dB, the same as n9 |
+
+The suite and the scene now run on the RTX 5050 with no record word taken from the driver's GLVC. Still from it:
+dp, cgopts, glvOptLevel and localSize.
 
 ### Payload round 9 (after window n8: the two failures, the scene's other shaders)
 
@@ -145,7 +157,7 @@ Window n9:
     AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n9s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
     # 3. the scene with every shader air2nvvm translates, against run 2
     AIR2NVVM_VARIANTS=scene s145/air2nvvm-run.sh n9s 900 --scene-only --frames 600 --snapshot-frames 0,240,599 \
-        --reference s145/runs/n9s-capture/report.json
+        --reference $PWD/s145/runs/n9s-capture/report.json
 
 ### Payload round 8b (the opt-2 compiler crashes; not needed for window n8, which keeps 0abe958)
 
@@ -200,7 +212,7 @@ Window n8, in this order (every run keeps the WindowServer/NVRM guard of `metalt
     AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n8s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
     # 3. the scene with sceneFragment and fullscreen from air2nvvm, compared with run 2
     AIR2NVVM_VARIANTS=scene s145/air2nvvm-run.sh n8s 900 --scene-only --frames 600 --snapshot-frames 0,240,599 \
-        --reference s145/runs/n8s-capture/report.json
+        --reference $PWD/s145/runs/n8s-capture/report.json
     # 4. the ICD's capabilities for group E (read-only: no device, no submission)
     bash native/inproc/build_icd_caps.sh && build/icd_caps build/libnvg_vulkan.dylib > s145/runs/n8-icd-caps.json
 
