@@ -112,6 +112,7 @@ def splice(ours, drv, what=('dp', 'cgopts', 'opt', 'local', 'records')):
     y = o['yaml'].decode().rstrip('\0')
     t = d['yaml'].decode().rstrip('\0')
     solid = field(y, 'glvSOLIDVersion')
+    crd = field(y, 'canReplaceConstantDepth')
     for sec in ('dp', 'cgopts'):
         if sec in what:
             a, b = section(y, sec), section(t, sec)
@@ -120,6 +121,12 @@ def splice(ours, drv, what=('dp', 'cgopts', 'opt', 'local', 'records')):
     if 'dp' in what and solid:
         m = field(y, 'glvSOLIDVersion')
         y = y[:m.start(2)] + solid.group(2) + y[m.end(2):]
+    # canReplaceConstantDepth stays ours (false): with the driver's true the compiler drops a constant fragment
+    # depth from the NVuc and the substituted pipeline lost it (MetalTest discard_depth_export, window n8)
+    if 'dp' in what and crd:
+        m = field(y, 'canReplaceConstantDepth')
+        if m:
+            y = y[:m.start(2)] + crd.group(2) + y[m.end(2):]
     keys = (['glvOptLevel', 'glvDebugInfoLevel'] if 'opt' in what else []) + \
            (['localSizeX', 'localSizeY', 'localSizeZ'] if 'local' in what else [])
     for k in keys:

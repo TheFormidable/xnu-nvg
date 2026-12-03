@@ -96,7 +96,7 @@ static void *host_alloc(void *ctx, size_t n);
  * in+0x60, the layout at in+0x48: u32 nsets at +4, u32 count[i] at +8+4i, entry array pointer[i] at +0x88+8i,
  * entries of 0x90 bytes) and the GLVC as Lower left it */
 static void lower_dump(struct shader *s, void *req, void *in, void *out, int rc) {
-    size_t cap = 1 << 16, n = 0; char *t = malloc(cap); if (!t) return;
+    size_t cap = 4 << 20, n = 0; char *t = malloc(cap);  /* n8 cut set 0 at binding 186 with 64 KiB */ if (!t) return;
 #define P(...) do { if (n < cap) n += (size_t)snprintf(t + n, cap - n, __VA_ARGS__); } while (0)
     const unsigned char *i = in;
     for (unsigned o = 0; o < 0x88; o += 8) { uint64_t v; memcpy(&v, i + o, 8); if (v) P("in+0x%03x = 0x%016llx\n", o, (unsigned long long)v); }
@@ -301,13 +301,18 @@ static unsigned char *splice_glvc(const struct glvc *ours, const struct glvc *ic
             splice(&y, a, z, t + ta, tz - ta);
             snprintf(note + strlen(note), notecap - strlen(note), "%s ", secs[k]);
         }
-    /* the dialect stays air2nvvm's: the driver's dp says GLVSOLID_Partial for its own SPIR-V lowering */
+    /* dp fields that stay air2nvvm's: glvSOLIDVersion (the driver's dp says GLVSOLID_Partial for its own SPIR-V
+     * lowering); canReplaceConstantDepth (false in air2nvvm's GLVC: with the driver's true, the compiler drops a
+     * constant fragment depth from the NVuc and the substituted pipeline lost it, MetalTest discard_depth_export
+     * in window n8; with false the NVuc writes it, SPH depth bit and register) */
     {
+        static const char *keepk[] = { "glvSOLIDVersion", "canReplaceConstantDepth" };
         const char *o = (const char *)ours->b + 24; size_t on = ours->yaml_end - 24;
-        if (has(what, "dp") && !field(o, on, "glvSOLIDVersion", &ta, &tz) && !field(y.p, y.n, "glvSOLIDVersion", &a, &z)) {
-            char keep[96]; size_t kn = tz - ta < sizeof keep ? tz - ta : sizeof keep - 1;
-            memcpy(keep, o + ta, kn); splice(&y, a, z, keep, kn);
-        }
+        for (unsigned k = 0; k < 2; k++)
+            if (has(what, "dp") && !field(o, on, keepk[k], &ta, &tz) && !field(y.p, y.n, keepk[k], &a, &z)) {
+                char keep[96]; size_t kn = tz - ta < sizeof keep ? tz - ta : sizeof keep - 1;
+                memcpy(keep, o + ta, kn); splice(&y, a, z, keep, kn);
+            }
     }
     static const char *opt[] = { "glvOptLevel", "glvDebugInfoLevel" }, *local[] = { "localSizeX", "localSizeY", "localSizeZ" };
     for (unsigned k = 0; k < 2 && has(what, "opt"); k++)

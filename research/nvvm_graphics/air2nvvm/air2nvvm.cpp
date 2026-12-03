@@ -129,7 +129,7 @@ struct Ctx {
   Function *placeholder[8] = {};
   std::map<std::string, Value *> cache;
   uint32_t bufferMask = 0;
-  bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false;
+  bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false, usesInstance = false;
   unsigned sharedBytes = 0;
   std::vector<std::string> notes;
 
@@ -807,9 +807,21 @@ struct Lower {
     if (base == "trunc") return un(Intrinsic::trunc);
     if (base == "rint") return un(Intrinsic::rint);
     if (base == "round") return un(Intrinsic::round);
-    if (base == "sin") return un(Intrinsic::sin);
-    if (base == "cos") return un(Intrinsic::cos);
-    if (base == "tan") return B.CreateFDiv(un(Intrinsic::sin), un(Intrinsic::cos));
+    // vertex shaders: NVIDIA's compiler returns success without an NVuc for llvm.sin/llvm.cos there (MetalTest's
+    // geometry, reduced to one llvm.cos); in compute and fragment code it lowers them to MUFU.SIN/MUFU.COS, which is
+    // what llvm.nvvm.{sin,cos}.approx.f32 give, and the driver's own vertex bitcode uses those.
+    auto trig = [&](Intrinsic::ID id, const char *nv) -> Value * {
+      if (X.stage != "vertex") return un(id);
+      return map1([&](Value *s) -> Value * {
+        Type *st = s->getType();
+        Value *f = st->isFloatTy() ? s : B.CreateFPExt(s, B.getFloatTy());
+        Value *r = B.CreateCall(X.decl(nv, B.getFloatTy(), {B.getFloatTy()}, true), {f});
+        return st->isFloatTy() ? r : B.CreateFPTrunc(r, st);
+      });
+    };
+    if (base == "sin") return trig(Intrinsic::sin, "llvm.nvvm.sin.approx.f32");
+    if (base == "cos") return trig(Intrinsic::cos, "llvm.nvvm.cos.approx.f32");
+    if (base == "tan") return B.CreateFDiv(trig(Intrinsic::sin, "llvm.nvvm.sin.approx.f32"), trig(Intrinsic::cos, "llvm.nvvm.cos.approx.f32"));
     if (base == "exp2") return un(Intrinsic::exp2);
     if (base == "log2") return un(Intrinsic::log2);
     if (base == "exp") return expE(B, a(0));
@@ -1144,6 +1156,28 @@ static std::set<std::string> reachableAir(Function *root) {
         }
   }
   return out;
+}
+
+// float -> half: NVIDIA's NVVM optimizer folds fpext(fptrunc float to half) back to the float (MetalTest's
+// half_conversion_math got -299.852753 for half(-299.852753) on the RTX 5050, window n8). The driver's own bitcode for
+// the same SPIR-V converts with llvm.nvvm.cvt.f16.f32(i32 4, x) (n7g halfOracle), which keeps the rounding: use it.
+static void cvtHalf(Ctx &X, Function *F) {
+  for (Instruction &I : make_early_inc_range(instructions(F))) {
+    auto *t = dyn_cast<FPTruncInst>(&I);
+    if (!t || !t->getType()->getScalarType()->isHalfTy() || !t->getSrcTy()->getScalarType()->isFloatTy()) continue;
+    IRBuilder<> B(t);
+    auto f = X.decl("llvm.nvvm.cvt.f16.f32", B.getHalfTy(), {B.getInt32Ty(), B.getFloatTy()}, true);
+    Value *v = t->getOperand(0), *r;
+    if (auto *vt = dyn_cast<FixedVectorType>(v->getType())) {
+      r = UndefValue::get(t->getType());
+      for (unsigned i = 0; i < vt->getNumElements(); ++i)
+        r = B.CreateInsertElement(r, B.CreateCall(f, {B.getInt32(4), B.CreateExtractElement(v, i)}), i);
+    } else {
+      r = B.CreateCall(f, {B.getInt32(4), v});
+    }
+    t->replaceAllUsesWith(r);
+    t->eraseFromParent();
+  }
 }
 
 // llvm.vector.reduce.* (integer) -> a left-to-right chain of extractelement + the scalar operation. NVIDIA's NVVM reader
@@ -1703,7 +1737,13 @@ int main(int argc, char **argv) {
         v = X.readAttr(rt, 0, kUserSlotBase + loc);
         if (rt != ty) v = et->isFloatingPointTy() ? B.CreateFPTrunc(v, ty) : B.CreateTrunc(v, ty);
       } else if (vs && kind == "air.vertex_id") v = asTy(X.readAttr(X.i32(), 2, 1));
-      else if (vs && kind == "air.instance_id") v = asTy(X.readAttr(X.i32(), 0, 3));  // slot of gl_InstanceIndex in the corpus
+      else if (vs && kind == "air.instance_id") {
+        // Metal's instance_id includes the base instance, as Vulkan's InstanceIndex: NVIDIA's own Lower (n8 capture,
+        // 082/022 .lower.glvc) adds driver constant bank 0 offset 4 to the hardware instance attribute
+        Value *base = B.CreateCall(X.decl("llvm.nvvm.load.constant.i32.i32", X.i32(), {X.i32(), X.i32(), X.i32()}, true),
+                                   {B.getInt32(0), B.getInt32(0), B.getInt32(4)});
+        v = asTy(B.CreateAdd(X.readAttr(X.i32(), 0, 3), base)); X.usesInstance = true;
+      }
       else if (fs && kind == "air.position") v = X.readAttr(FixedVectorType::get(X.f32(), 4), 0, 0);
       else if (fs && kind == "air.front_facing") v = B.CreateTrunc(X.readAttr(X.i32(), 2, 17), ty);
       else if (fs && kind == "air.sample_id") v = asTy(X.sreg(2));
@@ -1949,6 +1989,10 @@ int main(int argc, char **argv) {
       }
     }
 
+    gepAggregateAllocas(entry);
+    scalarizeReductions(entry);
+    cvtHalf(X, entry);
+
     // ---- drop AIR, set the NVVM target ----
     std::vector<Function *> dead;
     for (Function &F : M) if (&F != entry && (F.use_empty() || F.getName().starts_with("air."))) dead.push_back(&F);
@@ -1962,8 +2006,6 @@ int main(int argc, char **argv) {
     for (Instruction &I : instructions(entry)) {  // AIR's tbaa/alias scopes/loop hints are left as they are; strip debug locs
       I.setDebugLoc(DebugLoc());
     }
-    gepAggregateAllocas(entry);
-    scalarizeReductions(entry);
     for (GlobalVariable &g : M.globals()) {
       unsigned as = g.getAddressSpace();
       if (as != 1 && as != 3 && as != 4) fail("legalization", "global " + g.getName() + " in address space " + Twine(as));
@@ -2000,7 +2042,8 @@ int main(int argc, char **argv) {
        << ",\"local_size\":[" << X.local[0] << "," << X.local[1] << "," << X.local[2] << "],\"buffer_mask\":" << X.bufferMask
        << ",\"shared_bytes\":" << X.sharedBytes << ",\"uses\":{\"barrier\":" << (X.usesBarrier ? "true" : "false")
        << ",\"shared\":" << (X.usesShared ? "true" : "false") << ",\"num_groups\":" << (X.usesNumGroups ? "true" : "false")
-       << ",\"subgroup\":" << (X.usesSubgroup ? "true" : "false") << ",\"discard\":" << (X.usesDiscard ? "true" : "false") << "},\"resources\":[";
+       << ",\"subgroup\":" << (X.usesSubgroup ? "true" : "false") << ",\"discard\":" << (X.usesDiscard ? "true" : "false")
+       << ",\"instance\":" << (X.usesInstance ? "true" : "false") << "},\"resources\":[";
     for (size_t i = 0; i < X.res.size(); ++i) {
       Res &r = X.res[i];
       js << (i ? "," : "") << "{\"kind\":\"" << r.kind << "\",\"global\":\"" << r.glob << "\",\"set\":" << r.set << ",\"binding\":" << r.binding
