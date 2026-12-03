@@ -16,7 +16,7 @@
 #define DISCOVERY_TSG_MAX 8
 #define DISCOVERY_MAP_MAX (DISCOVERY_SUBRES_MAX+DISCOVERY_HEAP_EXTRA_MAX)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
-struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated;struct nvg_persistent_map map;};
+struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
 struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt;uint64_t size,offset,bound_offset,bound_size;struct discovery_subres mapping;};
 struct discovery_tsg {uint32_t guest,native;};
 struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known;};
@@ -1258,9 +1258,9 @@ static int worker_zbc_range(nvg_vfd fd,struct nvg_rm_control *arg){
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
         struct discovery_root *r=find_discovery_root(o,arg->client);
-        uint32_t native=0;
+        uint32_t native=0;struct discovery_subres *z=NULL;
         if(r)for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)
-            if(r->subres[k].guest==arg->object&&r->subres[k].cls==NVG_RM_ZBC)native=r->subres[k].native;
+            if(r->subres[k].guest==arg->object&&r->subres[k].cls==NVG_RM_ZBC){z=&r->subres[k];native=z->native;}
         if(o->device)rc=25;
         else if(!root_discovery||!register_query)rc=95;
         else if(o->root_uncertain)rc=16;
@@ -1270,8 +1270,8 @@ static int worker_zbc_range(nvg_vfd fd,struct nvg_rm_control *arg){
             rc=root_discovery(context,o->cookie,&q);
             if(!rc&&(q.client!=r->handle||q.object!=native||q.cmd!=arg->cmd||q.flags||q.params!=(uintptr_t)&out||q.size!=sizeof(out)||q.status==UINT32_MAX))rc=5;
             if(!rc&&!q.status){
-                if(out.type!=in.type)rc=5;
-                else rc=caps_copyout(arg->params,&out,sizeof(out));
+                if(out.type!=in.type||out.end<out.start||out.end>4095)rc=5;
+                else{z->zbc_first[in.type-1]=out.start;z->zbc_last[in.type-1]=out.end;z->zbc_known|=1u<<(in.type-1);rc=caps_copyout(arg->params,&out,sizeof(out));}
             }
             if(!rc)arg->status=q.status;
             fprintf(stderr,"NVG_ZBC_RANGE_NATIVE type=%u rc=%d status=0x%x start=%u end=%u\n",in.type,rc,q.status,out.start,out.end);
@@ -1280,6 +1280,38 @@ static int worker_zbc_range(nvg_vfd fd,struct nvg_rm_control *arg){
     pthread_mutex_unlock(&lock);return rc;
 }
 /* Legacy nested engine-list pointer is never passed to RM: use V2. */
+static int worker_zbc_entry(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->flags||arg->size!=sizeof(struct nvg_zbc_entry))return 95;
+    struct nvg_zbc_entry in={0};
+    int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
+    if(in.type<1||in.type>3)return 95;
+    struct nvg_zbc_entry out={.index=in.index,.type=in.type};
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        struct discovery_subres *z=NULL;
+        if(r)for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)
+            if(r->subres[k].guest==arg->object&&r->subres[k].cls==NVG_RM_ZBC)z=&r->subres[k];
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!z||!z->native)rc=22;
+        else if(!(z->zbc_known&(1u<<(in.type-1)))||in.index<z->zbc_first[in.type-1]||in.index>z->zbc_last[in.type-1])rc=95;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=z->native,.cmd=arg->cmd,.params=(uintptr_t)&out,.size=sizeof(out),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=z->native||q.cmd!=arg->cmd||q.flags||q.params!=(uintptr_t)&out||q.size!=sizeof(out)||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status){
+                if(out.type!=in.type||out.index!=in.index||out.valid>1)rc=5;
+                else{memset(out.pad,0,sizeof(out.pad));rc=caps_copyout(arg->params,&out,sizeof(out));}
+            }
+            if(!rc)arg->status=q.status;
+            fprintf(stderr,"NVG_ZBC_ENTRY_NATIVE type=%u index=%u valid=%u rc=%d status=0x%x\n",in.type,in.index,out.valid,rc,q.status);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int worker_legacy_engines(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_count_pointer))return 95;
     struct nvg_count_pointer in={0};
@@ -1302,6 +1334,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(!arg)return 14;
     if(arg->cmd==0x2080200au)return worker_perf_boost(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_SIZE)return worker_zbc_range(fd,arg);
+    if(arg->cmd==NVG_ZBC_TABLE_ENTRY)return worker_zbc_entry(fd,arg);
     if(arg->cmd==NVG_ENGINE_LIST_LEGACY)return worker_legacy_engines(fd,arg);
     if(arg->cmd==NVG_ADDR_SPACE_TYPE)return worker_addr_space(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO_LEGACY)return legacy_gpu_info(fd,arg);
@@ -2005,7 +2038,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
 int nvg_vfd_map_claim(nvg_vfd target,size_t bytes,int prot,int flags,int64_t off,uint64_t *out){
     if(!out)return 14;
     if(flags!=1||(off!=0&&off!=(int64_t)NVG_WORKER_MAP_OFFSET))return 95;
-    if(!(((bytes==NVG_WORKER_MAP_BYTES||bytes==0x20000||bytes==0x3000)&&prot==3)||((bytes==NVG_WORKER_RUSD_BYTES||bytes==NVG_WORKER_RUSD_PAGE)&&prot==1)))return 95;
+    if(!(((bytes==NVG_WORKER_MAP_BYTES||bytes==0x20000||bytes==0x40000||bytes==0x3000)&&prot==3)||((bytes==NVG_WORKER_RUSD_BYTES||bytes==NVG_WORKER_RUSD_PAGE)&&prot==1)))return 95;
     pthread_mutex_lock(&lock);int j=find(target),rc=9;
     if(ready&&j>=0){
         unsigned id=handles[j].object+1;rc=95;
@@ -2203,10 +2236,10 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
  * Range flags apply only to virtual allocations in an explicitly owned VA. */
 /* Only the exact two observed full-range sentinel allocations. */
 static int icd_heap_profile(const struct nvg_heap_alloc *a){
-    return a->flags==0x400du&&a->owner==0x474c0000u&&a->memory==1&&!a->alignment&&
+    return a->flags==0x400du&&a->owner==0x474c0000u&&!a->alignment&&
        !a->range_begin&&a->range_end==UINT64_MAX&&
-       ((a->attr==0xa2000000u&&a->attr2==8&&a->size==131072)||
-        (a->attr==0x22800000u&&a->attr2==4&&a->size==8448));
+       ((a->attr==0xa2000000u&&a->attr2==8&&((a->memory==1&&a->size==131072)||(a->memory==2&&a->size==262144)))||
+        (a->memory==1&&a->attr==0x22800000u&&a->attr2==4&&a->size==8448));
 }
 static int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a))return 1;
@@ -2215,7 +2248,7 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(a->flags==0x1400du&&a->owner==0x474c0000u&&a->memory&&!a->attr&&a->attr2==4&&a->size==524288&&!a->alignment)return 1;
     /* Observed ICD arena: bounded GPU VA reservation, not a physical address. */
     if(a->flags==0xa0000u&&!a->memory&&a->attr==0xaa800000u&&a->attr2==9&&
-       !a->alignment&&a->size==131072&&a->range_begin==UINT64_C(0x4000000)&&
+       !a->alignment&&(a->size==131072||a->size==262144)&&a->range_begin==UINT64_C(0x4000000)&&
        a->range_end==UINT64_C(0xdfffffffff))return 2;
     if(a->flags==0xa0000u&&!a->memory&&a->attr2==9&&!a->alignment&&
        ((a->attr==0x4a800000u&&(a->size==131072||a->size==262144))||(a->attr==0x2a800000u&&a->size==4096)))return 2;
@@ -2245,7 +2278,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
         if(root_native_used(r,obj)||root_guest_used(r,obj))rc=5;
         else{
             r->heaps[k]=(struct discovery_heap_extra){.handle=obj,.owner=in->owner,.virt=virt,.size=q.data.alloc.size,.offset=q.data.alloc.offset};
-            if(icd_heap_profile(in)&&((in->size==131072&&q.data.alloc.size==131072)||(in->size==8448&&q.data.alloc.size==12288)))
+            if(icd_heap_profile(in)&&(((in->size==131072||in->size==262144)&&q.data.alloc.size==in->size)||(in->size==8448&&q.data.alloc.size==12288)))
                 r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.map={.bytes=q.data.alloc.size,.request_flags=in->size==8448?0x8000u:0}};
             if(q.data.alloc.address||q.data.alloc.size<in->size||q.data.alloc.size>in->size+65536||
                 (virt&&(q.data.alloc.offset<r->va_base||q.data.alloc.offset>r->va_limit||r->va_limit-q.data.alloc.offset<q.data.alloc.size-1))||
@@ -2955,7 +2988,7 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||arg->device!=r->device_guest)return 22;
     struct discovery_heap_extra *virt=find_extra_heap(r,arg->dma);
-    if(!virt||!virt->virt||!virt->bound_memory||virt->bound_memory!=arg->memory||arg->dma_offset!=virt->bound_offset)return 22;
+    if(!virt||!virt->virt||!virt->bound_memory||(arg->memory&&virt->bound_memory!=arg->memory)||arg->dma_offset!=virt->bound_offset)return 22;
     if(arg->flags||(arg->size&&arg->size!=virt->bound_size))return 95;
     return unbind_extra_heap(o,r,virt,arg->size,&arg->status);
 }
