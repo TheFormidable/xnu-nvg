@@ -1,6 +1,6 @@
 # Especificación de comportamiento del frontal de NVGMetal (censo SPI)
 
-**Versión:** 1 (2026-12-03), solo MetalTest. **Fuente:** `spi-census-MetalTest.json` en esta carpeta: mensajes que recibieron las clases del plugin mientras corría MetalTest `--tests-only --seed 7` con el plugin del fork en modo propietario (45 PASS). El análisis está en [../10-censo-spi-y-capacidades-mac.md](../10-censo-spi-y-capacidades-mac.md).
+**Versión:** 2 (2026-12-03): MetalTest `tests`, `extra` y la escena en ventana con CAMetalLayer. **Fuente:** `spi-census-MetalTest.json` en esta carpeta: mensajes que recibieron las clases del plugin mientras corría MetalTest `--tests-only --seed 7` con el plugin del fork en modo propietario (45 PASS). El análisis está en [../10-censo-spi-y-capacidades-mac.md](../10-censo-spi-y-capacidades-mac.md).
 
 **Cómo se usa:** cada selector de este documento es algo que Metal o una app pidió de verdad. NVGMetal lo implementa a partir de la semántica que se indica, no del código del fork. La columna "prueba" dice qué lo verifica. Un selector que llegue a NVGMetal y no esté aquí se registra siempre, y en `NVG_STRICT=1` es un fallo visible ([01](../01-contrato-metal.md) §2.2).
 
@@ -11,7 +11,7 @@
 | dispositivo | `MTLIOAccelDevice` (y por debajo `_MTLDevice`) | Metal lo crea con `initWithAcceleratorPort:` y le delega 241 selectores que ya implementa Apple (225 de `_MTLDevice` y 16 de `MTLIOAccelDevice`) |
 | todos los demás | `NSObject` + protocolo público (`MTLBuffer`, `MTLTexture`, `MTLCommandQueue`...) | el censo no muestra ningún método de Apple heredado fuera del dispositivo |
 
-Pendiente: confirmar con CAMetalLayer (drawables e IOSurface), MPS, Core Image y MetalFX en apps reales. Si alguno exige una base privada para texturas o buffers, se añade aquí con su prueba.
+**Confirmado en la versión 2.** La escena en ventana (CAMetalLayer, 600 frames, 64 FPS con el censo activo) y la suite `extra` (MetalFX temporal, Metal 4 y librerías dinámicas) tampoco piden ninguna base privada fuera del dispositivo. CAMetalLayer crea sus drawables con el método **público** `newTextureWithDescriptor:iosurface:plane:` (3 llamadas, una por drawable), lee `iosurface` de la textura en cada presentación y presenta con `presentDrawable:`. MPS y MetalFX espacial ya estaban cubiertos en `tests`. Queda Core Image, que MetalTest no prueba todavía (grupo D).
 
 ## 2. Selectores privados del dispositivo
 
@@ -31,6 +31,8 @@ Pendiente: confirmar con CAMetalLayer (drawables e IOSurface), MPS, Core Image y
 `lazyInitialize`, `supportLazyInitialization`, `updateGPUSelectionProperties`, `getBuiltInGPUProperties:transferRate:`, `initialKernelCommandShmemSize`, `initialSegmentListShmemSize`, `isBuiltIn`, `isHeadless`, `isLowPower`, `isRemovable`, `isSlotted`, `supportsVertexAmplification`.
 
 Consecuencia: estas respuestas dependen de las propiedades que publica el kext en IOKit, no del plugin. Entran en el contrato RMT/kernel ([04](../04-contrato-xnu-nvg-kernel.md)) como propiedades que el controlador XNU futuro tiene que publicar igual.
+
+**b2) Heredados de las bases de Apple que aparecen solo en la ventana o en `extra`:** `_registerInterestNotification`, `_setAcceleratorService:`, `initWorkarounds`, `isASTCPixelFormatsSupported`, `isMsaa32bSupported`, `isPlacementHeapSupported`, `samplerReductionModeSupport`. Los implementa Apple. Los tres `is*Supported` y `samplerReductionModeSupport` dependen de lo que declare el dispositivo, así que la prueba `limits_profile` tiene que registrar también sus respuestas.
 
 **c) Métodos públicos o semipúblicos que no detectó el filtro de cabeceras.** Están marcados con † en el §3. Son métodos de protocolos públicos cuya declaración ocupa varias líneas (`newComputePipelineStateWithFunction:options:reflection:error:`), propiedades públicas con getter `is`/`are`, o métodos del protocolo que Metal llama directamente (`setLabel:`, `isActive`). NVGMetal los implementa como API pública.
 
@@ -80,6 +82,46 @@ Lista completa de lo que recibieron las clases del plugin y que el plugin implem
 
 **NVMTLSamplerState** (1): `gpuResourceID`
 
+## 3b. Añadidos por `extra` y por la escena en ventana
+
+39 pares de contrato nuevos. Se excluyen `methodSignatureForSelector:` y `forwardingTargetForSelector:`, que son el mecanismo de reenvío del fork y no forman parte del contrato. Todo lo que queda es API pública de Metal, incluido Metal 4 (`MTL4CommandQueue`, allocator, residency sets), aunque el filtro de cabeceras no reconozca algunos métodos.
+
+**NVMTLDevice** (11): `newCommandAllocator`, `newCommandBuffer`, `newComputePipelineStateWithDescriptor:error:`, `newComputePipelineStateWithDescriptor:options:reflection:error:`, `newCounterSampleBufferWithDescriptor:error:`, `newDynamicLibrary:error:`, `newMTL4CommandQueue`, `newResidencySetWithDescriptor:error:`, `newTextureWithDescriptor:iosurface:plane:`, `sampleTimestamps:gpuTimestamp:`, `supportsRasterizationRateMapWithLayerCount:`
+
+**NVMTL4Queue** (4): `addResidencySet:`, `commit:count:`, `commit:count:options:`, `signalEvent:value:`
+
+**NVMTL4CommandBuffer** (3): `beginCommandBufferWithAllocator:`, `computeCommandEncoder`, `endCommandBuffer`
+
+**NVMTLComputeCommandEncoder** (3): `sampleCountersInBuffer:atSampleIndex:withBarrier:`, `setBytes:length:atIndex:`, `setThreadgroupMemoryLength:atIndex:`
+
+**NVMTLRenderCommandEncoder** (3): `drawPrimitives:vertexStart:vertexCount:instanceCount:`, `sampleCountersInBuffer:atSampleIndex:withBarrier:`, `setFragmentTexture:atIndex:`
+
+**NVMTLTexture** (3): `iosurface`, `setLabel:`, `usage`
+
+**NVMTL4ComputeEncoder** (2): `endEncoding`, `initWithCommandBuffer:`
+
+**NVMTLBlitCommandEncoder** (2): `copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:`, `sampleCountersInBuffer:atSampleIndex:withBarrier:`
+
+**NVMTLResidencySet** (2): `addAllocation:`, `commit`
+
+**NVMTLCommandBuffer** (1): `presentDrawable:`
+
+**NVMTLCommandQueue** (1): `setLabel:`
+
+**NVMTLCounterSampleBuffer** (1): `resolveCounterRange:`
+
+**NVMTLLibrary** (1): `type`
+
+**NVMTLResSet** (1): `count`
+
+**NVMTLSharedEvent** (1): `waitUntilSignaledValue:timeoutMS:`
+
+## 3c. Preguntas de familia que Apple se responde a sí mismo
+
+`_MTLDeviceFeatureQueries`, una clase de Apple, hizo **217 preguntas `familySupports*` distintas** entre las tres ejecuciones (ray tracing, Metal 4, YCbCr, compresión, tile shaders...). Apple las responde a partir de lo que declara el dispositivo, sin preguntar al plugin método a método. NVGMetal no puede cambiar esas respuestas directamente, solo lo que declara el dispositivo. El registro de libobjc no incluye los valores devueltos. **Pendiente:** ampliar la herramienta de censo para registrar las respuestas de `_MTLDeviceFeatureQueries`, y comparar con la tabla de capacidades que ninguna respuesta prometa algo que el driver no tiene (por ejemplo, ASTC o tile shaders).
+
 ## 4. Lo que el censo dice del rendimiento
 
 En los 60 segundos del censo, `NVMTLBuffer` recibió 28 798 mensajes, más que todas las demás clases juntas, y 28 707 de ellos fueron `contents`. Apps y frameworks llaman a `contents` por selector en cada escritura de datos, así que en NVGMetal tiene que ser una lectura de un campo ya resuelto al crear el buffer: sin bloqueo, sin mapeo perezoso y sin llamar a nvg-core. Un buffer `Private` devuelve `NULL`, como dice el contrato público.
+
+En la escena en ventana, los métodos más llamados son `setFragmentTexture:atIndex:` (3942), `sampleCountersInBuffer:atSampleIndex:withBarrier:` (7620 entre los tres encoders, por la medición por pase), `iosurface` (2622), `drawPrimitives:...` (1314) y `presentDrawable:` (1312). Los dos primeros tienen que ser registros de estado sin trabajo hasta el draw, e `iosurface` una lectura de campo.
