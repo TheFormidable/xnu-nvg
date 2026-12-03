@@ -39,4 +39,20 @@ class GraphicsHostTests(unittest.TestCase):
             n=struct.unpack('>I',data[33:37])[0];raw=zlib.decompress(data[41:41+n])
             self.assertEqual(raw,b'\0'+bytes([255,0,0,255,0,255,0,255]))
 
+class Stage144LaterTests(unittest.TestCase):
+    def test_pbr_shaders_validate(self):
+        for blob in (spirv_asm.vertex_pbr(),spirv_asm.fragment_pbr(),spirv_asm.compute_scale_add()):
+            self.assertTrue(spirv_asm.validate(blob))
+    def test_pbr_oracle(self):
+        e=vk_graphics.pbr_oracle(vk_graphics.perspective(0.9,1,0.5,20.),64,64)
+        self.assertEqual(e[(0,0)],(0,0,0,255))
+        lit=[v for v in e.values() if v!=(0,0,0,255)]
+        self.assertTrue(lit and all(0<=c<=255 for v in lit for c in v))
+        q=vk_graphics.pbr_quads()
+        self.assertEqual(len(q),6);self.assertEqual({x['metal'] for x in q},{0.,1.})
+        for x in q:self.assertAlmostEqual(sum(c*c for c in x['normal']),1.,places=9)
+    def test_vk13_layouts(self):
+        for t in (vk_graphics.TimelineSubmitInfo,vk_graphics.RenderingInfo,vk_graphics.RenderingAttachmentInfo):
+            self.assertIn(t,vk_graphics.LAYOUTS)
+
 if __name__=='__main__':unittest.main()

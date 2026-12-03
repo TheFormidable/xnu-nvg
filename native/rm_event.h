@@ -34,6 +34,10 @@ _Static_assert(sizeof(struct nvg_rm_event_params)==24,"NV0005_ALLOC_PARAMETERS")
 #define NVG_EVENT_SET_NOTIFICATION 0x20800301u
 struct nvg_event_set_notification {uint32_t event,action;uint8_t notify_state,pad[3];uint32_t info32;uint16_t info16,pad2;};
 _Static_assert(sizeof(struct nvg_event_set_notification)==20,"NV2080_CTRL_EVENT_SET_NOTIFICATION_PARAMS");
+/* NV2080_CTRL_CMD_EVENT_SET_TRIGGER_FIFO: notify the HOST non-stall event
+ * list. hEvent 0 would notify every client's HOST events on the GPU, so only
+ * an owned, named event is forwarded (translated to its native handle). */
+#define NVG_EVENT_SET_TRIGGER_FIFO 0x20800308u
 #define NVG_POLLIN 1
 #define NVG_POLLPRI 2
 #endif

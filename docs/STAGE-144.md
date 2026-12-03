@@ -64,6 +64,60 @@ depth test, and two `vkCmdDrawIndexedIndirect` calls (two instances each).
 53,402 pixels checked (tolerance 2/255), 0 mismatches, 8 distinct lit
 colors.
 
+## Compute, storage buffers, specialization and pipeline cache
+
+One SPIR-V compute module (`local_size_x=64`, `constant_id=0` K) over a
+device storage buffer, specialized with K=3 and K=5: 0 wrong values in
+either. Pipeline cache round trip: `vkGetPipelineCacheData` gives about
+6.9 KB with a valid header (size 32, version 1, vendor 0x10de, device
+0x2d83); a cache seeded from it cuts the compile from about 10 ms (cold) to
+0.013 ms (warm).
+
+## PBR materials (Cook-Torrance GGX)
+
+Six quads with distinct albedo, metallic (0/1) and roughness (0.3, 0.55,
+0.85), a point light and a per-pixel fragment shader with GGX distribution,
+Smith-Schlick geometry, Schlick Fresnel with `F0=mix(0.04,albedo,metallic)`,
+Lambert diffuse, ambient and Reinhard tone mapping (`GLSL.std.450`
+Normalize/FMax/FMix). The quads face the camera, so the world position of
+every pixel is an exact unprojection and the CPU oracle (`pbr_shade`)
+evaluates the same equations in double precision: 60,688 pixels checked,
+0 outside tolerance 3/255, maximum channel error 1/255, 821 distinct colors.
+
+## Vulkan 1.3: timeline semaphores and dynamic rendering
+
+The physical device reports Vulkan 1.4.357. A second instance with
+`apiVersion 1.3` is created only for these tests (the Stage 142 reference
+instance stays 1.0), and the device enables `timelineSemaphore` and
+`dynamicRendering` through their feature structs.
+
+- Timeline semaphores, one queue, submitted in order: A fills VRAM and
+  signals 1; B waits 1, copies to host memory and signals 2; the host waits
+  for 2 (all 16,384 words correct). C then waits for 3, which only the host
+  can signal: a zero-timeout wait for 4 returns `VK_TIMEOUT`, the counter
+  stays 2 and the target half of the buffer is untouched, proving the GPU
+  really blocked. After `vkSignalSemaphore(3)`, C completes, the counter
+  reads 4 and C's fill is verified.
+- Dynamic rendering: the interpolated triangle with `vkCmdBeginRendering`,
+  no `VkRenderPass`/`VkFramebuffer`, pipeline created with
+  `VkPipelineRenderingCreateInfo`, explicit layout barriers: 63,508 pixels,
+  0 mismatches.
+
+A first version of the timeline test submitted the waiter before its
+signaler on the same queue and timed out (`VK_TIMEOUT` after 5 s): a
+same-queue wait-before-signal cannot make progress. The worker followed the
+uncertain policy and exited without freeing anything; the desktop was
+unaffected. The test was corrected, not the validation.
+
+`vkSignalSemaphore` makes the ICD call `NV2080_CTRL_CMD_EVENT_SET_TRIGGER_FIFO`
+(0x20800308) to wake host waiters. It is now forwarded only when `hEvent` is
+one of the worker's own live `NV01_EVENT` objects under its subdevice,
+translated to the native handle. `hEvent 0` is refused because RM would then
+notify every client's HOST non-stall events on the GPU. RM matches events by
+handle value only, so a handle collision with another client could produce a
+spurious wake-up there; OS-event waiters re-check their semaphores, so this
+is benign, but it is noted.
+
 ## New exact RM profiles (native/vfd.c)
 
 Device-local `VkDeviceMemory` and optimal-tiling images required, decoded
@@ -97,7 +151,9 @@ host->VRAM copy, GPU fill of the last quarter in VRAM, VRAM->host copy,
 full byte verification, `vkDeviceWaitIdle`, reverse-order destruction,
 `vkDestroyDevice`. Sizes rotate 4 KiB, 64 KiB, 1 MiB, 8 MiB.
 
-- 100/100 verified (227 MiB moved), 19.9 s in one worker.
+- 100/100 verified (227 MiB moved), 19-20 s in one worker. Re-run after all
+  scenes above in the same worker: 100/100, census identical to baseline,
+  4999/4999 RM descriptors closed, cleanup rc 0.
 - `nvg_vfd_census` (new, read-only) counts every tracked RM object after
   each cycle: identical to the pre-cycle baseline in all 100 cycles (no
   growth of roots, heaps, channels, events, sparse binds, notifiers...).
