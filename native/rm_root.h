@@ -148,6 +148,10 @@ _Static_assert(sizeof(struct nvg_cpu_info)==108&&offsetof(struct nvg_cpu_info,co
 #define NVG_ECC_STATUS 0x2080012fu
 #define NVG_SUB_GR_INFO 0x20801201u
 #define NVG_ZCULL_INFO 0x20801206u
+/* NV2080_CTRL_CMD_GR_CTXSW_ZCULL_BIND / NV2080_CTRL_GR_CTXSW_ZCULL_BIND_PARAMS */
+#define NVG_GR_ZCULL_BIND 0x20801208u
+struct nvg_zcull_bind {uint32_t client,channel;uint64_t va;uint32_t mode,pad;};
+_Static_assert(sizeof(struct nvg_zcull_bind)==24,"NV2080_CTRL_GR_CTXSW_ZCULL_BIND_PARAMS");
 #define NVG_GLOBAL_SM_ORDER 0x2080121bu
 #define NVG_DISPLAY_CAPS 0x730101u
 #define NVG_TIMER_TIME 0x20800403u

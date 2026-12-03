@@ -32,9 +32,9 @@ _Static_assert(sizeof(struct nvg_worker_sem_params)==16&&sizeof(struct nvg_worke
 struct discovery_semaphore {uint32_t guest,native,memory,max_memory;};
 struct discovery_sem_binding {uint32_t surface;struct nvg_worker_sem_bind bind;};
 struct discovery_engine {uint32_t guest,native,cls;};
-struct discovery_channel {uint32_t guest,native,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine,error,ecc;unsigned bound,scheduled;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
-struct discovery_tsg {uint32_t guest,native,ctx_guest,ctx_native;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];};
+struct discovery_channel {uint32_t guest,native,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine,error,ecc,zcull_virt;unsigned bound,scheduled,zcull_set;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
+struct discovery_tsg {uint32_t guest,native,ctx_guest,ctx_native,zcull_virt;unsigned zcull_set;};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
@@ -880,6 +880,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
  * owned, delayed-scheduling graphics channel. No enable or doorbell path. */
 static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg);
+static int worker_zcull_bind(nvg_vfd fd,struct nvg_rm_control *arg);
 static int channel_control(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery)return worker_channel_command(fd,arg);
     if(arg->flags||arg->size!=sizeof(struct nvg_channel_control_word))return 95;
@@ -1445,6 +1446,9 @@ static int worker_context_properties(nvg_vfd fd,struct nvg_rm_control *arg){
             if(!rc&&!q.status){
                 if(p.engine!=engine)rc=5;
                 else rc=caps_copyout(arg->params,&p,sizeof(p));
+                /* Remember the native GRAPHICS_ZCULL requirement: a later
+                 * SEPARATE_BUFFER bind must point at an owned mapping this large. */
+                if(!rc&&engine==8){r->zcull_size=p.size;r->zcull_align=p.alignment;}
             }
             if(!rc)arg->status=q.status;
             fprintf(stderr,"NVG_CONTEXT_PROPERTIES_NATIVE engine=%u alignment=0x%x size=0x%x rc=%d status=0x%x\n",engine,p.alignment,p.size,rc,q.status);
@@ -1496,6 +1500,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==0x2080200au)return worker_perf_boost(fd,arg);
     if(arg->cmd==0x801b01u||arg->cmd==0x801b02u||arg->cmd==0x801c02u)return worker_video_caps(fd,arg);
     if(arg->cmd==0x801707u)return worker_context_properties(fd,arg);
+    if(root_discovery&&arg->cmd==NVG_GR_ZCULL_BIND)return worker_zcull_bind(fd,arg);
     if(arg->cmd==0x2080220bu||arg->cmd==0x2080220cu)return worker_watchdog(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_SIZE)return worker_zbc_range(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_ENTRY)return worker_zbc_entry(fd,arg);
@@ -2080,8 +2085,11 @@ static int worker_channel_dependency(struct discovery_root *r,uint32_t h){
     if(!h)return 0;
     for(unsigned k=0;k<DISCOVERY_CHANNEL_MAX;k++){
         struct discovery_channel *c=&r->channels[k];
-        if(c->native&&(h==c->ring||h==c->ring_phys||h==c->userd||h==c->ctx||h==c->parent_guest||h==c->error||h==c->ecc))return 1;
+        if(c->native&&(h==c->ring||h==c->ring_phys||h==c->userd||h==c->ctx||h==c->parent_guest||h==c->error||h==c->ecc||h==c->zcull_virt))return 1;
     }
+    /* A ZCULL context buffer bound by NV2080_CTRL_CMD_GR_CTXSW_ZCULL_BIND
+     * stays mapped for the lifetime of its channel or TSG. */
+    for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].zcull_virt&&r->tsg[k].zcull_virt==h)return 1;
     return 0;
 }
 /* NVOS03 Context DMA: only an owned physical memory object's range.
@@ -2400,6 +2408,49 @@ static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg){
             }
         }
     }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* NV2080_CTRL_CMD_GR_CTXSW_ZCULL_BIND on the owned subdevice. hClient must
+ * be the calling client; hChannel is an owned channel or TSG translated to
+ * its native name. GLOBAL and NO_CTXSW carry no buffer. SEPARATE_BUFFER
+ * must name the exact start of an owned, bound GPU VA mapping at least as
+ * large and aligned as the native GRAPHICS_ZCULL context properties; that
+ * mapping is pinned until the channel or TSG is freed. One bind per object. */
+static int worker_zcull_bind(nvg_vfd fd,struct nvg_rm_control *arg){
+    struct nvg_zcull_bind p={0};
+    if(arg->flags||arg->size!=sizeof(p))return 95;
+    int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
+    if(p.mode>2||p.pad||(p.mode!=2&&p.va))rc=95;
+    pthread_mutex_lock(&lock);int i=find(fd);if(!rc)rc=9;
+    if(rc==9&&ready&&i>=0){
+        struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
+        struct discovery_channel *c=worker_find_channel(r,p.channel);
+        struct discovery_tsg *t=NULL;
+        if(r&&!c)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==p.channel)t=&r->tsg[k];
+        struct discovery_heap_extra *virt=NULL;
+        if(r&&p.mode==2)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)
+            if(r->heaps[k].handle&&r->heaps[k].virt&&r->heaps[k].bound_memory&&r->heaps[k].bound_offset==p.va)virt=&r->heaps[k];
+        uint32_t *pin=c?&c->zcull_virt:t?&t->zcull_virt:NULL;
+        unsigned *set=c?&c->zcull_set:t?&t->zcull_set:NULL;
+        if(o->device)rc=25;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->subdevice_native||arg->object!=r->subdevice_guest||p.client!=arg->client||!pin)rc=22;
+        else if(*set)rc=16;
+        else if(p.mode==2&&(!virt||!r->zcull_size||virt->bound_size<r->zcull_size||(r->zcull_align&&(p.va%r->zcull_align))))rc=95;
+        else{
+            struct nvg_zcull_bind n={.client=r->handle,.channel=c?c->native:t->native,.va=p.va,.mode=p.mode};
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=NVG_GR_ZCULL_BIND,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=NVG_GR_ZCULL_BIND||q.flags||q.params!=(uintptr_t)&n||q.size!=sizeof(n)||q.status==UINT32_MAX))rc=5;
+            if(rc)o->root_uncertain=1;
+            else{
+                if(!q.status){*set=1;*pin=virt?virt->handle:0;}
+                arg->status=q.status;
+            }
+            fprintf(stderr,"NVG_ICD_ZCULL_BIND_NATIVE target=%s mode=%u buffer=0x%llx rc=%d status=0x%x\n",c?"channel":"tsg",p.mode,(unsigned long long)p.va,rc,q.status);
+        }
+    }
+    if(rc&&rc!=5)fprintf(stderr,"NVG_ICD_ZCULL_BIND_REFUSED channel=0x%x mode=%u buffer=0x%llx errno=%d\n",p.channel,p.mode,(unsigned long long)p.va,rc);
     pthread_mutex_unlock(&lock);return rc;
 }
 static int worker_free_sem(struct object *o,struct discovery_root *r,struct discovery_semaphore *sem,uint32_t *status){
