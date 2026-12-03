@@ -89,7 +89,7 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
             struct nvg_tsg_params t={0};mach_vm_size_t copied=0;
             kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),x.params,sizeof(t),(mach_vm_address_t)(uintptr_t)&t,&copied);
             if(kr==KERN_SUCCESS&&copied==sizeof(t))
-                fprintf(stderr,"NVG_TSG_ALLOC64_INPUT diagnostic_only=1 error=0x%x ecc=0x%x vaspace=0x%x engine=0x%x vgpu=%u reserved=0x%x reserved2=0x%x internal_flags=0x%x\n",
+                fprintf(stderr,"NVG_TSG_ALLOC64_INPUT diagnostic_only=0 error=0x%x ecc=0x%x vaspace=0x%x engine=0x%x vgpu=%u reserved=0x%x reserved2=0x%x internal_flags=0x%x\n",
                     t.error,t.ecc,t.vaspace,t.engine,t.vgpu,t.reserved,t.reserved2,t.internal_flags);
             else fprintf(stderr,"NVG_TSG_ALLOC64_INPUT unavailable kr=%d bytes=%llu\n",(int)kr,(unsigned long long)copied);
         }
@@ -150,6 +150,21 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
 #else
         *nvg_errno_location()=95;return -1;
 #endif
+    }
+    if(x.cls==NVG_RM_TSG&&!x.size&&!x.flags&&!x.rights&&x.root&&x.parent&&x.parent!=x.root&&x.object&&x.params){
+        struct nvg_tsg_params t={0};
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),x.params,sizeof(t),(mach_vm_address_t)(uintptr_t)&t,&copied);
+        if(kr!=KERN_SUCCESS||copied!=sizeof(t)){*nvg_errno_location()=14;return -1;}
+#else
+        memcpy(&t,(const void*)(uintptr_t)x.params,sizeof(t));
+#endif
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,
+            .params=(uintptr_t)&t,.size=sizeof(t),.status=x.status};
+        int rc=nvg_guest_root_alloc(fd,&a);
+        if(!rc)arg->status=a.status;
+        return rc;
     }
     if((x.cls==NVG_RM_HOPPER_USERMODE||x.cls==NVG_RM_RUSD||x.cls==NVG_RM_ZBC||x.cls==NVG_RM_BINAPI)&&
        !x.size&&!x.flags&&!x.rights&&x.root&&x.parent&&x.parent!=x.root&&x.object){
