@@ -3094,16 +3094,17 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
         if(!extra->virt)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].bound_memory==extra->handle){
             fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=dma dependency=0x%x\n",arg->object,r->heaps[k].handle);return 16;
         }
-        if(extra->mapping.map_target){uint32_t status=0;int rc=release_subres_mapping(o,r,&extra->mapping,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     }
     /* ICD frees backing allocations after destroying channels, without an
      * explicit NVOS00 for each legacy Context DMA. Release only orphaned
-     * notifiers after proving all other dependencies are gone. */
+     * notifiers after proving all other dependencies are gone, before
+     * retiring their backing CPU/RM mapping. */
     for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object){
         uint32_t status=0;int rc=worker_free_notifier(o,r,&r->notifiers[k],&status);
         if(rc)return rc;if(status){arg->status=status;return 0;}
         fprintf(stderr,"NVG_HEAP_ORPHAN_NOTIFIER_RELEASED memory=0x%x\n",arg->object);
     }
+    if(extra&&extra->mapping.map_target){uint32_t status=0;int rc=release_subres_mapping(o,r,&extra->mapping,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=*slot,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=*slot||q.status==UINT32_MAX))rc=5;
@@ -4404,6 +4405,16 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
         rc=event_wait(context,cookie,seen,(uint32_t)slice,&out);
         pthread_mutex_lock(&lock);release_object(pin);pthread_mutex_unlock(&lock);
         if(rc)return rc;
+        /* Fable selector 6: CAPPED (5) cannot sleep; ABORTED (6) is
+         * interruption; SPURIOUS (7) is not readiness. Back off on the
+         * former/latter instead of looping at full CPU speed. */
+        unsigned reason=(unsigned)((out>>32)&0xffu);
+        if(reason==6&&(uint32_t)out==seen)return 4;
+        if((reason==5||reason==7)&&(uint32_t)out==seen){
+            uint64_t pause=slice<50?slice:50;
+            struct timespec delay={.tv_sec=0,.tv_nsec=(long)(pause*1000)};
+            if(nanosleep(&delay,NULL))return 4;
+        }
     }
 }
 
