@@ -1,17 +1,9 @@
 # <model> <entry | spv:name | fnv:hex | *> <glvc>; @/ is this directory (air2nvvm-run.sh rewrites it)
-5 arrayMipOracle @/core.arrayMipOracle.glvc
-5 spv:arrayMipOracle @/core.arrayMipOracle.glvc
-5 atomicOracle @/core.atomicOracle.glvc
-5 spv:atomicOracle @/core.atomicOracle.glvc
-5 floatOracle @/core.floatOracle.glvc
-5 spv:floatOracle @/core.floatOracle.glvc
-5 groupOracle @/core.groupOracle.glvc
-5 spv:groupOracle @/core.groupOracle.glvc
-5 integerOracle @/core.integerOracle.glvc
-5 spv:integerOracle @/core.integerOracle.glvc
-5 makeIndirect @/core.makeIndirect.glvc
-5 spv:makeIndirect @/core.makeIndirect.glvc
-5 textureRead @/core.textureRead.glvc
-5 spv:textureRead @/core.textureRead.glvc
-5 textureWrite @/core.textureWrite.glvc
-5 spv:textureWrite @/core.textureWrite.glvc
+# strict: the exact SPIR-V of capture n2 (FNV-1a 64), built by tools/build_payload.py; payload/manifest.json lists what was left out and why
+5 fnv:bd210f5c2ea74714 @/integerOracle.glvc
+5 fnv:0f24282483cebd2c @/floatOracle.glvc
+5 fnv:7d9ce93ac3ed024f @/groupOracle.glvc
+5 fnv:3d7292f41bf0bb57 @/atomicOracle.glvc
+5 fnv:89923bf2d207bdc3 @/simdOracle.glvc
+5 fnv:e63685fa4d661bba @/textureWrite.glvc
+5 fnv:5ca8a5575c85e050 @/specialize.glvc
