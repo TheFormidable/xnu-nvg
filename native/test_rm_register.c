@@ -602,14 +602,14 @@ int main(void){
             struct nvg_rm_free bf={.root=b.object,.parent=b_sub.object,.object=bin.object};
             assert(!nvg_guest_root_free(c,&bf)&&!bf.status);
             struct nvg_engine_partners ep={.engine=1,.cls=0xca6f};
-            struct nvg_rm_control eq={.client=b.object,.object=b_sub.object,.cmd=NVG_ENGINE_PARTNERS,.params=(uintptr_t)&ep,.size=sizeof(ep)};
-            assert(!nvg_guest_gpu_info(c,&eq)&&!eq.status&&ep.count==1&&ep.ids[0]==2);
-            struct nvg_ce_caps_v2 cp2={.engine=2};eq.cmd=NVG_CE_CAPS_V2;eq.params=(uintptr_t)&cp2;eq.size=sizeof(cp2);
-            assert(!nvg_guest_gpu_info(c,&eq)&&!eq.status&&cp2.caps[0]==0x34);
-            struct nvg_ce_pce_mask cm={.engine=2};eq.cmd=NVG_CE_PCE_MASK;eq.params=(uintptr_t)&cm;eq.size=sizeof(cm);
-            assert(!nvg_guest_gpu_info(c,&eq)&&!eq.status&&cm.mask==3);
-            uint8_t persist=0;eq.cmd=NVG_VIDMEM_PERSISTENCE;eq.params=(uintptr_t)&persist;eq.size=1;
-            assert(!nvg_guest_gpu_info(c,&eq)&&!eq.status&&persist==1);
+            struct nvg_rm_control engine_query={.client=b.object,.object=b_sub.object,.cmd=NVG_ENGINE_PARTNERS,.params=(uintptr_t)&ep,.size=sizeof(ep)};
+            assert(!nvg_guest_gpu_info(c,&engine_query)&&!engine_query.status&&ep.count==1&&ep.ids[0]==2);
+            struct nvg_ce_caps_v2 cp2={.engine=2};engine_query.cmd=NVG_CE_CAPS_V2;engine_query.params=(uintptr_t)&cp2;engine_query.size=sizeof(cp2);
+            assert(!nvg_guest_gpu_info(c,&engine_query)&&!engine_query.status&&cp2.caps[0]==0x34);
+            struct nvg_ce_pce_mask cm={.engine=2};engine_query.cmd=NVG_CE_PCE_MASK;engine_query.params=(uintptr_t)&cm;engine_query.size=sizeof(cm);
+            assert(!nvg_guest_gpu_info(c,&engine_query)&&!engine_query.status&&cm.mask==3);
+            uint8_t persist=0;engine_query.cmd=NVG_VIDMEM_PERSISTENCE;engine_query.params=(uintptr_t)&persist;engine_query.size=1;
+            assert(!nvg_guest_gpu_info(c,&engine_query)&&!engine_query.status&&persist==1);
             puts("RM_WORKER_INIT_ENGINE_FIXTURE PASS: BINAPI allocation/free, engine partners, CE caps and mask, VRAM persistence");
             puts("RM_WORKER_IMPLICIT_VA_CAPS_FIXTURE PASS: native default VA query before explicit duplicate");
             struct nvg_dup55 duplicate={.client=b.object,.parent=b_dev.object,.object=0xbeef0300,
