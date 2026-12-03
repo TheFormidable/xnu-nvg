@@ -85,6 +85,18 @@ esac
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_uvm_fd.c -o ../build/test_uvm_fd
 ../build/test_uvm_fd
 
+# libgcc_s unwinder bridge against a real x86-64 ELF (needs ld.lld; macOS host unwinder).
+LLD=$(command -v ld.lld || ls /opt/local/bin/ld.lld-mp-* 2>/dev/null | head -1 || true)
+if [[ $(uname -s) == Darwin && -n "$LLD" ]]; then
+  xcrun clang -target x86_64-linux-gnu -O1 -fPIC -fno-omit-frame-pointer -fasynchronous-unwind-tables -ffreestanding -fno-stack-protector -c unwind_fixture_elf.c -o ../build/unwind_fixture_elf.o
+  "$LLD" -shared --eh-frame-hdr -e nvg_fixture_entry ../build/unwind_fixture_elf.o -o ../build/unwind_fixture.so
+  "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -c unwind_bridge.c -o ../build/unwind_bridge.o
+  xcrun clang++ -arch x86_64 -std=c++17 -Wall -Wextra -Werror -O1 test_unwind_bridge.cpp ../build/unwind_bridge.o -o ../build/test_unwind_bridge
+  ../build/test_unwind_bridge ../build/unwind_fixture.so
+else
+  echo "UNWIND_BRIDGE SKIP: needs macOS and ld.lld for the ELF fixture"
+fi
+
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_card.c -o ../build/test_rm_card
 ../build/test_rm_card
 
