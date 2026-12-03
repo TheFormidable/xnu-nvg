@@ -40,6 +40,14 @@ long nvg_worker_syscall(long nr,...){
         case 108:rc=getegid();break;
         case 110:rc=getppid();break;
         case 228:{int id=(int)ARG();void *p=(void*)ARG();rc=nvg_clock_gettime(id,p);break;}
+        case 319:{
+            /* memfd_create: do not dereference an unvalidated guest name
+             * or emulate sealing with an ordinary file. Capture flags. */
+            unsigned long name=ARG();unsigned long flags=ARG();int saved=errno;
+            fprintf(stderr,"NVG_MEMFD_INPUT diagnostic_only=1 name_present=%u flags=0x%lx\n",!!name,flags);errno=saved;
+            atomic_fetch_add_explicit(&unknown,1,memory_order_relaxed);
+            *nvg_errno_location()=38;break;
+        }
         default:{
             unsigned n=atomic_fetch_add_explicit(&unknown,1,memory_order_relaxed);
             if(n<32){int saved=errno;fprintf(stderr,"NVG_SYSCALL_UNSUPPORTED nr=%ld\n",nr);errno=saved;}
