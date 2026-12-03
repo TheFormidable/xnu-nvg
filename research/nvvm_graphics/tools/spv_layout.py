@@ -57,12 +57,20 @@ def layout(path):
     return {'entry': names.get(entry.group(1)) if entry else None, 'bindings': out, 'push': push}
 
 
-def buffer_abi(lay):
+def stage_set(model):
+    """The descriptor set MetalTest's translator gives a stage's own resources: 1 for fragment (model 4), 0 for the
+    others (n7g capture: every vertex and compute binding is in set 0, every fragment one in set 1; set 2 is the
+    bindless heap)."""
+    return 1 if model == 4 else 0
+
+
+def buffer_abi(lay, model=5):
     """air2nvvm flags for this layout, or (None, reason) when its resources need what air2nvvm does not emit yet."""
-    ssbo, table = [], None
+    ssbo, table, own = [], None, stage_set(model)
     for (s, b), r in sorted(lay['bindings'].items()):
-        if s != 0:
-            return None, f'set {s} binding {b} ({r["kind"]}): bindless descriptor heap'
+        if s != own:
+            return None, (f'set {s} binding {b} ({r["kind"]}): bindless descriptor heap' if s == 2 else
+                          f'set {s} binding {b} ({r["kind"]}): not the stage\'s own set {own}')
         if b < 32 and r['kind'] == 'ssbo':
             ssbo.append(b)
         elif b == TABLE_BINDING:
@@ -72,6 +80,8 @@ def buffer_abi(lay):
         elif b < 32:
             return None, f'buffer binding {b} is a {r["kind"]}'
     flags = ['--ssbo', ','.join(map(str, ssbo))] if ssbo else []
+    if own:
+        flags = ['--set', str(own)] + flags
     return flags, None
 
 

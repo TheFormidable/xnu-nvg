@@ -65,7 +65,7 @@ def main():
         raise SystemExit(__doc__)
     cap, fixtures, a2n, probe, lib, out = sys.argv[1:]
     os.makedirs(out, exist_ok=True)
-    manifest, maplines, namelines, seen = [], [], [], set()
+    manifest, maplines, namelines, seen = [], [], [], {}
     for spv in sorted(f for f in os.listdir(cap) if f.endswith('.spv')):
         base = spv[:-4]
         model = base.split('-')[1]
@@ -74,23 +74,36 @@ def main():
         rec = {'capture': base, 'entry': name, 'model': int(model),
                'spirv_fnv1a': '%016x' % fnv1a(open(os.path.join(cap, spv), 'rb').read())}
         manifest.append(rec)
-        if name in seen:
-            rec['status'] = 'duplicate'
-            first = next(m for m in manifest if m['entry'] == name)
-            if first.get('status') == 'ok' and rec['spirv_fnv1a'] != first['spirv_fnv1a']:
-                maplines.append(f"{model} fnv:{rec['spirv_fnv1a']} @/{name}.glvc")
-            continue
-        seen.add(name)
-        icd = os.path.join(cap, base + '.icd.glvc')
-        flags, why = spv_layout.buffer_abi(lay)
-        air = fixture_for(fixtures, name)
-        if why or not air or model != '5':
+        if not name:
             rec['status'] = 'skipped'
-            rec['reason'] = why or ('no AIR fixture' if not air else 'only compute kernels so far')
+            rec['reason'] = 'the SPIR-V does not name its entry function (no OpName to find the AIR function by)'
+            continue
+        icd = os.path.join(cap, base + '.icd.glvc')
+        flags, why = spv_layout.buffer_abi(lay, int(model))
+        air = fixture_for(fixtures, name)
+        if why or not air or model not in ('0', '4', '5'):
+            rec['status'] = 'skipped'
+            rec['reason'] = why or ('no AIR fixture' if not air else f'execution model {model}: vertex (0), fragment (4) '
+                                    'and compute (5) only so far')
             continue
         flags += spv_layout.fc_flags(os.path.join(cap, spv))
-        o = os.path.join(out, name)
-        cmd = [a2n, air, '--entry', name, '-o', o + '.bc', '--reflect', o + '.json', '--local-size', local_size(icd)] + flags
+        # the same function can reach the ICD as several SPIR-V modules (MetalTest's translator picks storage buffers
+        # or the address table per pipeline, function constants differ): one GLVC per distinct ABI
+        key = (model, name, tuple(flags))
+        if key in seen:
+            rec['status'] = 'duplicate'
+            first = seen[key]
+            if first.get('status') == 'ok' and rec['spirv_fnv1a'] != first['spirv_fnv1a']:
+                maplines.append(f"{model} fnv:{rec['spirv_fnv1a']} @/{first['glvc']}")
+                rec['glvc'] = first['glvc']
+            continue
+        variants = sum(1 for k in seen if k[:2] == key[:2])
+        seen[key] = rec
+        gname = name if not variants else f'{name}.{variants + 1}'
+        rec['glvc'] = gname + '.glvc'
+        o = os.path.join(out, gname)
+        cmd = [a2n, air, '--entry', name, '-o', o + '.bc', '--reflect', o + '.json'] + \
+            (['--local-size', local_size(icd)] if model == '5' else []) + flags
         rec['air2nvvm'] = ' '.join([os.path.basename(a2n), os.path.relpath(air, fixtures)] + cmd[2:])
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
@@ -141,8 +154,9 @@ def main():
             continue
         rec['status'] = 'ok'
         rec['layout'] = {f'{s}:{b}': v['kind'] for (s, b), v in sorted(lay['bindings'].items())}
-        maplines.append(f"{model} fnv:{rec['spirv_fnv1a']} @/{name}.glvc")
-        namelines.append(f'{model} spv:{name} @/{name}.glvc')
+        maplines.append(f"{model} fnv:{rec['spirv_fnv1a']} @/{rec['glvc']}")
+        if not variants:
+            namelines.append(f'{model} spv:{name} @/{rec["glvc"]}')
         for x in (o + '.bc', spliced):
             os.remove(x)
     for fn, lines in (('payload.map', maplines), ('payload-byname.map', namelines)):
