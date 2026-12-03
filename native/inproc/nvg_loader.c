@@ -295,6 +295,34 @@ static int relocate(struct module *m) {
     return 0;
 }
 
+/* ---------- optional export interposer (NVG_LINK_INTERPOSE, research only) ----------
+ * NVG_LINK_INTERPOSE=/path/hook.dylib names a host library exporting
+ *   int nvg_interpose_v1(const char *module, const char *name, uintptr_t real, uintptr_t *replacement);
+ * called for every vendor export before it is registered. A non-zero return refuses the load; a replacement
+ * registers that host address for the name instead of the vendor's (the vendor image is never written). Unset, the
+ * load is exactly as before. Refused as root and inside WindowServer. The hook's path and SHA-256 are part of
+ * nvg_inproc_identity, so a run through it is never mistaken for the reviewed path. */
+typedef int (*interpose_fn)(const char *, const char *, uintptr_t, uintptr_t *);
+static struct { interpose_fn fn; char path[PATH_MAX]; char sha[65]; unsigned replaced; } g_ip;
+static int interpose_open(void) {
+    const char *p = getenv("NVG_LINK_INTERPOSE");
+    if (!p || !*p) return 0;
+    if (getuid() == 0 || geteuid() == 0) REFUSE("NVG_LINK_INTERPOSE refused as root");
+    const char *prog = getprogname();
+    if (prog && !strcmp(prog, "WindowServer")) REFUSE("NVG_LINK_INTERPOSE refused in WindowServer");
+    if (p[0] != '/') REFUSE("NVG_LINK_INTERPOSE must be an absolute path");
+    unsigned char *raw; size_t len;
+    if (file_sha256(p, g_ip.sha, &raw, &len)) return -1;
+    munmap(raw, len);
+    void *h = dlopen(p, RTLD_NOW | RTLD_LOCAL);
+    if (!h) REFUSE("NVG_LINK_INTERPOSE %s: %s", p, dlerror());
+    g_ip.fn = (interpose_fn)dlsym(h, "nvg_interpose_v1");
+    if (!g_ip.fn) REFUSE("NVG_LINK_INTERPOSE %s: no nvg_interpose_v1", p);
+    snprintf(g_ip.path, sizeof g_ip.path, "%s", p);
+    note("interposer %s sha256=%.16s", g_ip.path, g_ip.sha);
+    return 0;
+}
+
 /* ---------- link registry (link_support.verify_registry + register_abi_providers) ---------- */
 struct nvg_phdr_in { uint32_t type, flags; uint64_t offset, vaddr, paddr, filesz, memsz, align; };
 static int link_registry(void) {
@@ -318,8 +346,14 @@ static int link_registry(void) {
         if (dyn(m->id, b + m->dyn)) REFUSE("link dynamic %s", m->name);
         for (size_t k = 0; k < m->nexp; k++) {
             struct expo *e = &m->exp[k];
-            if (exps(m->id, e->name, "", b + e->value, e->size)) REFUSE("link export %s", e->name);
-            if (rec(m->id, e->name, b + e->value, b + e->record)) REFUSE("link record %s", e->name);
+            uintptr_t addr = b + e->value;
+            if (g_ip.fn) {
+                uintptr_t r = 0;
+                if (g_ip.fn(m->name, e->name, addr, &r)) REFUSE("interposer refused %s %s", m->name, e->name);
+                if (r) { note("interposed %s %s", m->name, e->name); addr = r; g_ip.replaced++; }
+            }
+            if (exps(m->id, e->name, "", addr, e->size)) REFUSE("link export %s", e->name);
+            if (rec(m->id, e->name, addr, b + e->record)) REFUSE("link record %s", e->name);
         }
     }
     for (unsigned i = 0; i < M.nprov; i++) {
@@ -431,6 +465,7 @@ static int load(void) {
         if (treg(m->id, m->base + m->tls_va, m->tls_filesz, m->tls_memsz, m->tls_align)) REFUSE("TLS register %s", m->name);
     }
     if (tfreeze()) REFUSE("TLS freeze");
+    if (interpose_open()) return -1;
     if (link_registry()) return -1;
     for (unsigned i = 0; i < M.nmod; i++) {
         struct module *m = &M.mod[i];
@@ -486,6 +521,8 @@ int nvg_inproc_identity(char *out, size_t cap) {
         M.driver, g_rm_version, g_card.vendor, g_card.device, g_card.gpu_id, g_icd_version, M.sha);
     for (unsigned i = 0; i < M.nmod; i++)
         PUT("%s{\"name\":\"%s\",\"sha256\":\"%s\",\"base\":\"%p\",\"span\":%llu}", i ? "," : "", M.mod[i].name, M.mod[i].sha, (void *)M.mod[i].base, (unsigned long long)M.mod[i].span);
-    PUT("]}");
+    PUT("]");
+    if (g_ip.fn) PUT(",\"interpose\":{\"path\":\"%s\",\"sha256\":\"%s\",\"replaced\":%u}", g_ip.path, g_ip.sha, g_ip.replaced);
+    PUT("}");
     return (int)n;
 }
