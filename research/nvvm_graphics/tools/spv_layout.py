@@ -102,6 +102,71 @@ def fc_flags(path):
     return ['--fc', ','.join(vals)] if vals else []
 
 
+def varyings(path, model):
+    """The user varyings of a vertex (model 0: outputs) or fragment (model 4: inputs) SPIR-V: [(location, type)] with
+    type like 'float3', sorted by location; builtins are left out."""
+    if model not in (0, 4):
+        return []
+    text = disassemble(path)
+    loc = {v: int(n) for v, n in re.findall(r'OpDecorate (%\w+) Location (\d+)', text)}
+    scalar = {}
+    for t, w in re.findall(r'(%\w+) = OpTypeFloat (\d+)', text):
+        scalar[t] = 'float' if w == '32' else 'half' if w == '16' else f'f{w}'
+    for t, w, sg in re.findall(r'(%\w+) = OpTypeInt (\d+) (\d)', text):
+        scalar[t] = ('int' if sg == '1' else 'uint') if w == '32' else f'i{w}'
+    vec = {t: scalar.get(e, '?') + n for t, e, n in re.findall(r'(%\w+) = OpTypeVector (%\w+) (\d+)', text)}
+    types = dict(scalar, **vec)
+    ptr = dict(re.findall(r'(%\w+) = OpTypePointer (?:Input|Output) (%\w+)', text))
+    want = 'Output' if model == 0 else 'Input'
+    out = []
+    for var, p, cls in re.findall(r'(%\w+) = OpVariable (%\w+) (\w+)', text):
+        if cls == want and var in loc:
+            out.append((loc[var], types.get(ptr.get(p), '?')))
+    return sorted(out)
+
+
+def air_varyings(ll_text, entry, model):
+    """The varyings of an AIR function from its metadata: [(link key, type name)] in declaration order (vertex
+    outputs of the return struct, fragment inputs among the arguments)."""
+    md = dict(re.findall(r'^!(\d+) = (?:distinct )?!\{(.*)\}$', ll_text, re.M))
+    for k, v in md.items():
+        m = re.search(r'@%s, !(\d+), !(\d+)$' % re.escape(entry), v)
+        if m:
+            break
+    else:
+        return None
+    lst = md[m.group(1) if model == 0 else m.group(2)]
+    tag = 'air.vertex_output' if model == 0 else 'air.fragment_input'
+    out = []
+    for ref in re.findall(r'!(\d+)', lst):
+        e = md.get(ref, '')
+        if f'!"{tag}"' in e:
+            key = re.search(r'!"%s", !"([^"]+)"' % re.escape(tag), e).group(1)
+            ty = re.search(r'!"air.arg_type_name", !"([^"]+)"', e).group(1)
+            out.append((key, ty))
+    return out
+
+
+def link_flags(spv_path, ll_text, entry, model):
+    """air2nvvm --link for a vertex/fragment shader: each AIR varying gets the SPIR-V location of the one varying
+    of the same type. (None, reason) when the SPIR-V cannot tell (two varyings of one type: the translator's names
+    are not in the SPIR-V) or the two sides do not have the same varyings."""
+    if model not in (0, 4):
+        return [], None
+    sv, av = varyings(spv_path, model), air_varyings(ll_text, entry, model)
+    if av is None:
+        return None, f'no AIR metadata for {entry}'
+    if sorted(t for _, t in sv) != sorted(t for _, t in av):
+        return None, f'varyings differ: SPIR-V {sv} vs AIR {av}'
+    pairs = []
+    for key, ty in av:
+        locs = [n for n, t in sv if t == ty]
+        if len(locs) != 1:
+            return None, f'{len(locs)} SPIR-V varyings of type {ty}: the location of {key} is not determinable'
+        pairs.append(f'{key}={locs[0]}')
+    return (['--link', ','.join(pairs)] if pairs else []), None
+
+
 def check(lay, refl):
     """Every resource the GLVC binds must be one the SPIR-V (hence the pipeline layout) declares."""
     errs = []

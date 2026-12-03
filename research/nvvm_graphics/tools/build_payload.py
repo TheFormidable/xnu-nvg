@@ -11,7 +11,8 @@ For every shader the capture holds (NNN-<model>-<entry>.spv + .icd.glvc, written
      dp/cgopts/glvOptLevel/local size and the resolved record words from the .icd.glvc (CONTRACT.md §11e),
      GLVDeserializeGLVC + GLVCompileNVVMIRToUCode in mode 3 - the CPU compile is byte-identical to the Mac's (n4);
   4b. refuse it unless its NVuc has the same sections as the driver's own NVuc of that shader: an extra section
-     (59: global-variable relocations, 24: ...) is something the ICD does not set up (n4: Xid 13);
+     (59: global-variable relocations, 24: ...) is something the ICD does not set up (n4: Xid 13); only jump-table
+     and local-memory sections (OPTIONAL_SECTIONS) may be missing from ours, when our code has no BRX or LDL/STL;
   5. write <name>.glvc, <name>.json and the map lines: payload.map matches the exact SPIR-V the capture saw
      (`<model> fnv:<FNV-1a 64 of the SPIR-V> @/<name>.glvc`), payload-byname.map matches by entry name
      (`<model> spv:<name> ...`, for a MetalTest whose translator output changed since the capture).
@@ -33,7 +34,10 @@ import nvuc  # noqa: E402
 import spv_layout  # noqa: E402
 
 T = os.path.dirname(os.path.abspath(__file__))
-SPLICE = ('dp', 'cgopts', 'opt', 'local', 'records')  # the interposer's default (NVG_AIR2NVVM_SPLICE)
+SPLICE = ('dp', 'cgopts', 'opt', 'local', 'records')
+# sections the driver's NVuc may carry for code ours does not have: 16 and 0x1210 are BRX jump tables (c[0x1]),
+# 21 comes with local memory (LDL/STL). Ours without them sets up nothing for them; any other difference refuses.
+OPTIONAL_SECTIONS = {16, 21, 0x1210}  # the interposer's default (NVG_AIR2NVVM_SPLICE)
 
 
 def sections(b):
@@ -87,6 +91,12 @@ def main():
                                     'and compute (5) only so far')
             continue
         flags += spv_layout.fc_flags(os.path.join(cap, spv))
+        link, why = spv_layout.link_flags(os.path.join(cap, spv), open(air[:-4] + '.ll').read(), name, int(model))
+        if why:
+            rec['status'] = 'skipped'
+            rec['reason'] = why
+            continue
+        flags += link
         # the same function can reach the ICD as several SPIR-V modules (MetalTest's translator picks storage buffers
         # or the address table per pipeline, function constants differ): one GLVC per distinct ABI
         key = (model, name, tuple(flags))
@@ -147,11 +157,14 @@ def main():
         rec['driver_instructions'] = len(nvuc.code(rb)) // 16
         mine, theirs = sorted({k for k, _ in sections(ub)}), sorted({k for k, _ in sections(rb)})
         rec['nvuc_sections'] = mine
-        if mine != theirs:
+        extra, missing = sorted(set(mine) - set(theirs)), sorted(set(theirs) - set(mine))
+        if extra or set(missing) - OPTIONAL_SECTIONS:
             rec['status'] = 'nvuc sections differ'
             rec['reason'] = f'ours {mine} vs driver {theirs}'
             os.remove(o + '.glvc')
             continue
+        if missing:
+            rec['sections_not_needed'] = missing
         rec['status'] = 'ok'
         rec['layout'] = {f'{s}:{b}': v['kind'] for (s, b), v in sorted(lay['bindings'].items())}
         maplines.append(f"{model} fnv:{rec['spirv_fnv1a']} @/{rec['glvc']}")
