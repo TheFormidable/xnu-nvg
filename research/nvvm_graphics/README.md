@@ -1,4 +1,12 @@
-# Grupo F: AIR → NVVM gráfico (investigación, 620.70.06)
+# AIR → NVVM gráfico (620.70.06)
+
+**Fuente canónica (grupo G, 2026-12-03):** la rama `claude/air2nvvm` (que sale de `stage145-metal-proprietary`)
+es la única fuente de desarrollo de air2nvvm, `tools/`, el interposer (`interpose/`) y el runner
+`s145/air2nvvm-run.sh`. Las ramas anteriores quedan congeladas como snapshots reproducibles:
+`claude/air-nvvm-graphics-research` (etiqueta `air2nvvm-research-snapshot-2026-12-03`, 71a4d42) y
+`claude/air2nvvm-interpose` (etiqueta `air2nvvm-interpose-snapshot-2026-12-03`, 887693b). AIR → NVVM es el
+único frontend AIR de la arquitectura definitiva. La ruta AIR → SPIR-V de MetalTest queda como ruta provisional y
+oráculo.
 
 Estado: análisis estático, arnés de compilación en CPU y prototipo AIR → NVVM, todo sin GPU. Rama aparte; no cambia el backend
 Vulkan ni la ruta SPIR-V principal. Bibliotecas sin modificar, tomadas de
