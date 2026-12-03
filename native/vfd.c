@@ -1351,6 +1351,70 @@ static int worker_zbc_set(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* Public NVDEC/NVENC capability ABIs. Legacy encode uses the inline V2
+ * request, so the kernel never sees the nested guest pointer. */
+static int worker_video_caps(nvg_vfd fd,struct nvg_rm_control *arg){
+    int enc=arg->cmd!=0x801c02u,legacy=arg->cmd==0x801b01u;
+    struct nvg_count_pointer in={0};
+    struct {uint8_t caps[8];uint32_t instance;} p={0};
+    if(arg->flags||arg->size!=(legacy?sizeof(in):sizeof(p)))return 95;
+    int rc;
+    if(legacy){
+        rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
+        if(in.count!=6||!in.pointer||in.pointer>UINT64_MAX-6)return 95;
+        if(in.pointer<arg->params+sizeof(in)&&arg->params<in.pointer+6)return 22;
+    }else{
+        rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
+        if(p.instance>=32)return 95;
+        memset(p.caps,0,sizeof(p.caps));
+    }
+    uint32_t instance=p.instance,cmd=enc?0x801b02u:0x801c02u;
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->device_native||arg->object!=r->device_guest)rc=22;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=r->device_native,.cmd=cmd,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->device_native||q.cmd!=cmd||q.flags||q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status){
+                if(p.instance!=instance)rc=5;
+                else{
+                    if(enc)p.caps[6]=p.caps[7]=0;
+                    rc=legacy?caps_copyout(in.pointer,p.caps,6):caps_copyout(arg->params,&p,sizeof(p));
+                }
+            }
+            if(!rc)arg->status=q.status;
+            fprintf(stderr,"NVG_VIDEO_CAPS_NATIVE cmd=0x%x rc=%d status=0x%x\n",cmd,rc,q.status);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Enable or release this client's recovery watchdog request, never disable it. */
+static int worker_watchdog(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->flags||arg->params||arg->size)return 95;
+    pthread_mutex_lock(&lock);int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->subdevice_native||arg->object!=r->subdevice_guest)rc=22;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=arg->cmd,.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=arg->cmd||q.flags||q.params||q.size||q.status==UINT32_MAX))rc=5;
+            if(!rc)arg->status=q.status;
+            fprintf(stderr,"NVG_WATCHDOG_NATIVE cmd=0x%x rc=%d status=0x%x\n",arg->cmd,rc,q.status);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int worker_legacy_engines(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_count_pointer))return 95;
     struct nvg_count_pointer in={0};
@@ -1372,6 +1436,8 @@ static int worker_legacy_engines(nvg_vfd fd,struct nvg_rm_control *arg){
 int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(!arg)return 14;
     if(arg->cmd==0x2080200au)return worker_perf_boost(fd,arg);
+    if(arg->cmd==0x801b01u||arg->cmd==0x801b02u||arg->cmd==0x801c02u)return worker_video_caps(fd,arg);
+    if(arg->cmd==0x2080220bu||arg->cmd==0x2080220cu)return worker_watchdog(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_SIZE)return worker_zbc_range(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_ENTRY)return worker_zbc_entry(fd,arg);
     if(arg->cmd==0x90960101u||arg->cmd==0x90960102u||arg->cmd==0x90960105u)return worker_zbc_set(fd,arg);
