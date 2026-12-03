@@ -1,0 +1,279 @@
+/* Stage 146: ABI adapters needed only by the optional libcuda.so.1 module.
+ *
+ * The proprietary Vulkan driver dlopen()s libcuda.so.1 for acceleration
+ * structures, ray queries and VK_NVX_binary_import. libcuda imports 41
+ * glibc symbols that the reviewed five-module closure never needed. Each one
+ * is either implemented with Linux semantics on top of Darwin, or refused with
+ * a real Linux error (ENOSYS 38 for a facility this ABI does not provide,
+ * EOPNOTSUPP 95 for an unsupported mode). A refusal is never reported as
+ * success, and the first refusal of each name prints one NVG_OPTIONAL_REFUSED
+ * line so a run shows exactly which facility the driver reached for.
+ * Two calls have no error channel at all (__assert_fail, getopt_long): they
+ * print and terminate the way glibc's assert does, never guess a result.
+ *
+ * These symbols are bound only by the optional manifest (inproc_manifest.py
+ * --optional); the base closure's relocations and providers are unchanged. */
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1
+#else
+#define _GNU_SOURCE 1
+#endif
+#include <errno.h>
+#include <fcntl.h>
+#include <math.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <time.h>
+#include <unistd.h>
+#ifdef __APPLE__
+#include <libproc.h>
+#include <mach/mach.h>
+#include <sys/sysctl.h>
+#endif
+#include "guest_fd.h"
+
+int *nvg_errno_location(void);
+_Noreturn void nvg_worker_abort(void);
+void *nvg_realloc(void *, size_t);
+int nvg_getc(FILE *);
+int nvg_ferror(FILE *);
+
+static int fail(int e) { *nvg_errno_location() = e; return -1; }
+static int host_err(int e) {
+    switch (e) {
+    case EPERM: return 1; case ENOENT: return 2; case EINTR: return 4; case EIO: return 5;
+    case EBADF: return 9; case EAGAIN: return 11; case ENOMEM: return 12; case EACCES: return 13;
+    case EFAULT: return 14; case EBUSY: return 16; case EEXIST: return 17; case EINVAL: return 22;
+    case ENOSPC: return 28; case EROFS: return 30; case ENAMETOOLONG: return 36; case ENOSYS: return 38;
+    case ENOTSUP: return 95; default: return 5;
+    }
+}
+
+/* ---------- one line per refused facility ---------- */
+enum { R_EVENTFD, R_TIMERFD_CREATE, R_TIMERFD_SETTIME, R_SHM_OPEN, R_SHM_UNLINK, R_MREMAP, R_NFTW,
+       R_EXECLE, R_EXECVP, R_PTHREAD_KILL, R_DLMOPEN, R_SETENV, R_UNSETENV, R_COUNT };
+static const char *const refused_name[R_COUNT] = {
+    "eventfd", "timerfd_create", "timerfd_settime", "shm_open", "shm_unlink", "mremap", "nftw",
+    "execle", "execvp", "pthread_kill", "dlmopen", "setenv", "unsetenv" };
+static atomic_uint refused_mask;
+static atomic_ulong refused_calls[R_COUNT];
+static void note_once(unsigned id, const char *what, const char *detail) {
+    atomic_fetch_add(&refused_calls[id], 1);
+    unsigned bit = 1u << id;
+    if (atomic_fetch_or(&refused_mask, bit) & bit) return;
+    int saved = errno;
+    fprintf(stderr, "NVG_OPTIONAL_%s %s%s%s\n", what, refused_name[id], detail ? " " : "", detail ? detail : "");
+    fflush(stderr); errno = saved;
+}
+static int refuse(unsigned id, int linux_errno) { note_once(id, "REFUSED", NULL); return fail(linux_errno); }
+/* Diagnostics for the facade's identity: how often each refused facility was reached. */
+int nvg_optional_refusals(char *out, size_t cap) {
+    size_t n = 0;
+    for (unsigned i = 0; i < R_COUNT; i++) {
+        unsigned long c = atomic_load(&refused_calls[i]);
+        if (!c) continue;
+        int k = snprintf(out + n, n < cap ? cap - n : 0, "%s\"%s\":%lu", n ? "," : "", refused_name[i], c);
+        if (k > 0) n += (size_t)k;
+    }
+    if (cap) out[n < cap ? n : cap - 1] = 0;
+    return (int)n;
+}
+
+/* ---------- no error channel: print and terminate like glibc ---------- */
+_Noreturn void nvg___assert_fail(const char *assertion, const char *file, unsigned line, const char *function) {
+    fprintf(stderr, "NVG_GUEST_ASSERT %s:%u: %s: Assertion `%s' failed.\n", file ? file : "?", line, function ? function : "?",
+            assertion ? assertion : "?");
+    fflush(stderr);
+    nvg_worker_abort();
+}
+/* getopt_long parses a process command line; the in-process facade has none to give the guest
+ * (the Metal application's argv is not the driver's). Any answer would be invented. */
+char *nvg_optarg;
+int nvg_optind = 1;
+_Noreturn int nvg_getopt_long(int argc, char *const argv[], const char *optstring, const void *longopts, int *longindex) {
+    (void)argc; (void)argv; (void)optstring; (void)longopts; (void)longindex;
+    fputs("NVG_OPTIONAL_FATAL getopt_long has no guest command line in the in-process facade\n", stderr);
+    fflush(stderr);
+    nvg_worker_abort();
+}
+
+/* ---------- stdio ---------- */
+/* glibc __getdelim on a host FILE, growing the caller's buffer with the guest allocator. */
+int64_t nvg___getdelim(char **line, size_t *size, int delim, FILE *f) {
+    if (!line || !size || !f) return fail(22);
+    if (!*line) *size = 0;
+    size_t used = 0;
+    for (;;) {
+        int c = nvg_getc(f);
+        if (c == EOF) {
+            if (used == 0 || nvg_ferror(f)) return -1;   /* errno left as the stream set it */
+            break;
+        }
+        if (used + 2 > *size) {
+            size_t want = *size ? *size * 2 : 120;
+            if (want < used + 2 || want > (size_t)INT64_MAX) return fail(75);
+            char *p = nvg_realloc(*line, want);
+            if (!p) return fail(12);
+            *line = p; *size = want;
+        }
+        (*line)[used++] = (char)c;
+        if (c == (unsigned char)delim) break;
+    }
+    if (used + 1 > *size) {
+        char *p = nvg_realloc(*line, used + 1);
+        if (!p) return fail(12);
+        *line = p; *size = used + 1;
+    }
+    (*line)[used] = 0;
+    return (int64_t)used;
+}
+
+/* ---------- process / fork ---------- */
+int nvg_optional_execle(const char *path, const char *arg, ...) { (void)path; (void)arg; return refuse(R_EXECLE, 38); }
+int nvg_optional_execvp(const char *file, char *const argv[]) { (void)file; (void)argv; return refuse(R_EXECVP, 38); }
+
+/* Linux setenv/unsetenv change the process environment; in process that is the host's. */
+int nvg_setenv(const char *name, const char *value, int overwrite) {
+    if (!name || !*name || strchr(name, '=') || !value) return fail(22);
+    note_once(R_SETENV, "ENV", name);
+    int saved = errno, rc = setenv(name, value, overwrite), e = errno; errno = saved;
+    return rc ? fail(host_err(e)) : 0;
+}
+int nvg_unsetenv(const char *name) {
+    if (!name || !*name || strchr(name, '=')) return fail(22);
+    note_once(R_UNSETENV, "ENV", name);
+    int saved = errno, rc = unsetenv(name), e = errno; errno = saved;
+    return rc ? fail(host_err(e)) : 0;
+}
+
+/* ---------- descriptors ---------- */
+int nvg_guest_dup3(int oldfd, int newfd, int flags) {
+    if (oldfd == newfd || (flags & ~0x80000)) return fail(22);   /* only O_CLOEXEC */
+    int rc = nvg_guest_dup2(oldfd, newfd);
+    if (rc < 0 || !(flags & 0x80000)) return rc;
+    if (nvg_guest_setfd(rc, 1) < 0) { int e = *nvg_errno_location(); nvg_guest_close(rc); return fail(e); }
+    return rc;
+}
+int nvg_guest_fchmod(int fd, unsigned mode) {
+    int host = nvg_guest_pin_native(fd);
+    if (host < 0) return -1;
+    int saved = errno, rc = fchmod(host, (mode_t)(mode & 07777u)), e = errno;
+    close(host); errno = saved;
+    return rc ? fail(host_err(e)) : 0;
+}
+int nvg_optional_eventfd(unsigned initval, int flags) { (void)initval; (void)flags; return refuse(R_EVENTFD, 38); }
+int nvg_optional_timerfd_create(int clockid, int flags) { (void)clockid; (void)flags; return refuse(R_TIMERFD_CREATE, 38); }
+int nvg_optional_timerfd_settime(int fd, int flags, const void *nv, void *old) { (void)fd; (void)flags; (void)nv; (void)old; return refuse(R_TIMERFD_SETTIME, 38); }
+int nvg_optional_shm_open(const char *name, int oflag, unsigned mode) { (void)name; (void)oflag; (void)mode; return refuse(R_SHM_OPEN, 38); }
+int nvg_optional_shm_unlink(const char *name) { (void)name; return refuse(R_SHM_UNLINK, 38); }
+int nvg_optional_nftw(const char *dir, void *fn, int fds, int flags) { (void)dir; (void)fn; (void)fds; (void)flags; return refuse(R_NFTW, 38); }
+
+/* ---------- memory ---------- */
+void *nvg_optional_mremap(void *old, size_t oldsize, size_t newsize, int flags, ...) {
+    (void)old; (void)oldsize; (void)newsize; (void)flags;
+    refuse(R_MREMAP, 38); return (void *)-1;   /* MAP_FAILED */
+}
+int nvg_msync(void *addr, size_t len, int flags) {
+    /* Linux MS_ASYNC 1, MS_INVALIDATE 2, MS_SYNC 4; exactly one of ASYNC/SYNC may be set. */
+    if ((flags & ~7) || ((flags & 1) && (flags & 4)) || ((uintptr_t)addr & 4095)) return fail(22);
+    int native = (flags & 1 ? MS_ASYNC : 0) | (flags & 2 ? MS_INVALIDATE : 0) | (flags & 4 ? MS_SYNC : 0);
+    int saved = errno, rc = msync(addr, len, native), e = errno; errno = saved;
+    return rc ? fail(e == ENOMEM ? 12 : host_err(e)) : 0;
+}
+
+/* ---------- math ---------- */
+long nvg_lround(double x) { int saved = errno; long r = lround(x); errno = saved; return r; }
+
+/* ---------- threads ---------- */
+/* glibc pthread_spinlock_t is a 4-byte int; 0 unlocked. Process-shared needs no extra state. */
+int nvg_pthread_spin_init(void *lock, int pshared) {
+    if (!lock || (pshared != 0 && pshared != 1)) return 22;
+    atomic_store_explicit((_Atomic int *)lock, 0, memory_order_release); return 0;
+}
+int nvg_pthread_spin_destroy(void *lock) { return lock ? 0 : 22; }
+int nvg_pthread_spin_lock(void *lock) {
+    if (!lock) return 22;
+    _Atomic int *l = lock;
+    for (unsigned spins = 0;; spins++) {
+        if (!atomic_exchange_explicit(l, 1, memory_order_acquire)) return 0;
+        while (atomic_load_explicit(l, memory_order_relaxed)) { if (++spins % 1024 == 0) sched_yield(); else __builtin_ia32_pause(); }
+    }
+}
+int nvg_pthread_spin_trylock(void *lock) {
+    if (!lock) return 22;
+    return atomic_exchange_explicit((_Atomic int *)lock, 1, memory_order_acquire) ? 16 : 0;
+}
+int nvg_pthread_spin_unlock(void *lock) {
+    if (!lock) return 22;
+    atomic_store_explicit((_Atomic int *)lock, 0, memory_order_release); return 0;
+}
+/* glibc pthread_rwlockattr_t: { int lockkind; int pshared; } = 8 bytes; default all zero.
+ * nvg_pthread_rwlock_init accepts exactly that default (pthread_bridge.c). */
+int nvg_pthread_rwlockattr_init(void *a) { if (!a) return 22; memset(a, 0, 8); return 0; }
+int nvg_pthread_rwlockattr_destroy(void *a) { return a ? 0 : 22; }
+int nvg_pthread_rwlockattr_setpshared(void *a, int pshared) {
+    if (!a || (pshared != 0 && pshared != 1)) return 22;
+    return pshared ? 95 : 0;
+}
+int nvg_pthread_kill(uint64_t thread, int sig) {
+    if (!thread) return 3;
+    if (sig < 0 || sig > 64) return 22;
+    if (sig != 0) { note_once(R_PTHREAD_KILL, "REFUSED", NULL); return 95; }   /* no guest signal delivery */
+    pthread_t t; memcpy(&t, &thread, sizeof t);
+    int rc = pthread_kill(t, 0);
+    return rc == ESRCH ? 3 : rc ? 22 : 0;
+}
+
+/* ---------- dynamic linking ---------- */
+void nvg_link_set_error(const char *);
+void *nvg_dlmopen(long lmid, const char *name, int flags) {
+    (void)lmid; (void)name; (void)flags;
+    note_once(R_DLMOPEN, "REFUSED", name);
+    nvg_link_set_error("dlmopen: link-map namespaces are not provided");
+    return NULL;
+}
+
+/* ---------- sysinfo ---------- */
+struct nvg_sysinfo {
+    int64_t uptime; uint64_t loads[3]; uint64_t totalram, freeram, sharedram, bufferram, totalswap, freeswap;
+    uint16_t procs, pad; uint32_t pad2; uint64_t totalhigh, freehigh; uint32_t mem_unit; char f[4];
+};
+_Static_assert(sizeof(struct nvg_sysinfo) == 112, "Linux x86-64 struct sysinfo");
+int nvg_sysinfo(struct nvg_sysinfo *out) {
+    if (!out) return fail(14);
+#ifdef __APPLE__
+    struct nvg_sysinfo s; memset(&s, 0, sizeof s);
+    struct timeval boot; size_t n = sizeof boot; int mib[2] = { CTL_KERN, KERN_BOOTTIME };
+    if (sysctl(mib, 2, &boot, &n, NULL, 0)) return fail(5);
+    s.uptime = (int64_t)(time(NULL) - boot.tv_sec);
+    double l[3];
+    if (getloadavg(l, 3) != 3) return fail(5);
+    for (int i = 0; i < 3; i++) s.loads[i] = (uint64_t)(l[i] * 65536.0);
+    uint64_t mem; n = sizeof mem;
+    if (sysctlbyname("hw.memsize", &mem, &n, NULL, 0)) return fail(5);
+    s.totalram = mem;
+    vm_statistics64_data_t vm; mach_msg_type_number_t cnt = HOST_VM_INFO64_COUNT;
+    mach_port_t host = mach_host_self();
+    kern_return_t kr = host_statistics64(host, HOST_VM_INFO64, (host_info64_t)&vm, &cnt);
+    mach_port_deallocate(mach_task_self(), host);
+    if (kr != KERN_SUCCESS) return fail(5);
+    s.freeram = (uint64_t)vm.free_count * (uint64_t)vm_kernel_page_size;
+    /* Darwin has no Linux shared/buffer accounting: those stay 0, as Linux reports for an absent pool. */
+    struct xsw_usage sw; n = sizeof sw;
+    if (!sysctlbyname("vm.swapusage", &sw, &n, NULL, 0)) { s.totalswap = sw.xsu_total; s.freeswap = sw.xsu_avail; }
+    int np = proc_listallpids(NULL, 0);
+    s.procs = (uint16_t)(np > 0 ? (np > 65535 ? 65535 : np) : 0);
+    s.mem_unit = 1;
+    memcpy(out, &s, sizeof s);
+    return 0;
+#else
+    (void)out; return fail(38);
+#endif
+}

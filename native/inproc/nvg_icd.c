@@ -43,3 +43,9 @@ EXPORT int nvg_backend_rm_stats_v1(uint64_t out[7]) {
     int (*stats)(uint64_t *) = (int (*)(uint64_t *))nvg_inproc_abi_symbol("nvg_nvrm_stats");
     return stats ? stats(out) : -1;
 }
+/* Stage 146: state of the optional libcuda.so.1 module, fresh on every call (JSON). Loads the base closure
+ * if needed but never the optional module itself: only the vendor closure's own dlopen does that. */
+EXPORT int nvg_backend_optional_v1(char *out, size_t cap) {
+    if (!out || !cap || nvg_inproc_load()) return -1;
+    return nvg_inproc_optional(out, cap);
+}

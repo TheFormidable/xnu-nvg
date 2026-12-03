@@ -176,6 +176,11 @@ int nvg_sscanf(const char *p,const char *fmt,...){
 int nvg___isoc99_sscanf(const char *p,const char *fmt,...){
     va_list ap;va_start(ap,fmt);int v=scan(p,fmt,ap,1);va_end(ap);return v;
 }
+/* Stage 146: plain glibc fscanf; GNU %a allocation is refused by fmt_ok(iso=0). */
+int nvg_fscanf(FILE *f,const char *fmt,...){
+    if(!fmt_ok(fmt,1,0))return invalid();
+    va_list ap;va_start(ap,fmt);int old=begin(),v=vfscanf(f,fmt,ap);end(old);va_end(ap);return v;
+}
 int nvg___isoc99_fscanf(FILE *f,const char *fmt,...){
     if(!fmt_ok(fmt,1,1))return invalid();
     va_list ap;va_start(ap,fmt);int old=begin(),v=vfscanf(f,fmt,ap);end(old);va_end(ap);return v;
