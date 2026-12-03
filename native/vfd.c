@@ -2950,9 +2950,9 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
     /* Exact attribute combinations from the Mac and Linux reference,
      * size/handle are variable, allocation is performed by RM. */
     if(a->flags==0x400du&&!a->alignment)
-        return ((a->attr==0xa2000000u||a->attr==0xa2800000u)&&a->attr2==8)||
-               /* Stage 142 device-creation profile: 1 MiB, attr2 4. */
-               (a->attr==0xa2000000u&&a->attr2==4)||
+        /* Stage 142 device creation also uses the 0xa2 family with attr2 4
+         * (1 MiB and 16 KiB observed), as the 0x42/0x22 families already do. */
+        return ((a->attr==0xa2000000u||a->attr==0xa2800000u)&&(a->attr2==4||a->attr2==8))||
                ((a->attr==0x42000000u||a->attr==0x42800000u||a->attr==0x22800000u||a->attr==0x22000000u)&&
                 (a->attr2==4||a->attr2==8))||
                (a->attr==0x800000u&&a->attr2==4);

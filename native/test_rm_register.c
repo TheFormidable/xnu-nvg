@@ -212,7 +212,8 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         assert((a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==8&&a->data.alloc.size==(a->data.alloc.memory==1?131072:262144))||
                (a->data.alloc.attr==0x22800000u&&a->data.alloc.attr2==4&&a->data.alloc.size==8448)||
                (a->data.alloc.attr==0xa2800000u&&a->data.alloc.attr2==8&&a->data.alloc.size==16384)||
-               (a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==4&&a->data.alloc.size==1048576&&a->data.alloc.memory==2));
+               (a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==4&&a->data.alloc.size==1048576&&a->data.alloc.memory==2)||
+               (a->data.alloc.attr==0xa2800000u&&a->data.alloc.attr2==4&&a->data.alloc.size==16384&&a->data.alloc.memory==2));
         if(a->data.alloc.size==8448)a->data.alloc.size=12288;
         a->status=0;return 0;
     }
@@ -734,12 +735,15 @@ int main(void){
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&iph)&&!iph.status);
             {
                 struct nvg_heap32 sys4=iph;sys4.data.alloc.memory=2;sys4.data.alloc.attr2=4;sys4.data.alloc.size=1048576;
-                struct nvg_heap32 bad4=sys4;bad4.data.alloc.attr=0xa2800000u;
+                struct nvg_heap32 bad4=sys4;bad4.data.alloc.attr2=5;
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&bad4)==-1&&*e==95);
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sys4)&&!sys4.status);
                 struct nvg_rm_free sys4f={.root=a.object,.parent=dc.object,.object=2};
                 assert(!nvg_guest_root_free(c,&sys4f)&&!sys4f.status);
-                puts("RM_WORKER_ICD_SYSMEM_ATTR2_FIXTURE PASS: exact 1MiB attr 0xa2000000/attr2 4 profile, cached variant refused, owned free");
+                struct nvg_heap32 small4=sys4;small4.data.alloc.attr=0xa2800000u;small4.data.alloc.size=16384;
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&small4)&&!small4.status);
+                assert(!nvg_guest_root_free(c,&sys4f)&&!sys4f.status);
+                puts("RM_WORKER_ICD_SYSMEM_ATTR2_FIXTURE PASS: 0xa2000000/0xa2800000 attr2 4 profiles (1MiB, 16KiB), attr2 5 refused, owned free");
             }
             struct nvg_dma_map idm={.root=a.object,.device=dc.object,.dma=ih.data.alloc.memory,.memory=1,.length=131072,.flags=24};
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&idm)&&!idm.status&&idm.dma_offset==0x8000000&&worker_dma_binds==2);
