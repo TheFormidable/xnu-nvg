@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <pthread.h>
+#include <errno.h>
 int *nvg_errno_location(void);
 static unsigned opened,closed;
 static int op(void *p,uintptr_t *out){(void)p;*out=++opened;return 0;}
@@ -37,6 +38,12 @@ int main(void){
     int c=nvg_guest_open_control("/dev/nvidiactl",0x80002);
     assert(c>=3&&c!=a&&c!=b&&nvg_guest_getfd(c)==1);
     assert(nvg_guest_open_control("/dev/nvidia0",2)<0&&*err==19);
+    errno=EINTR;
+    assert(nvg_guest_isatty(a)==0&&*err==25&&errno==EINTR);
+    assert(nvg_guest_isatty(b)==0&&*err==25);
+    assert(nvg_guest_isatty(c)==0&&*err==25);
+    assert(nvg_guest_isatty(-1)==0&&*err==9);
+    assert(nvg_guest_isatty(1024)==0&&*err==9);
     assert(nvg_guest_write(b,"x",1)==1);
     char v=0;assert(nvg_guest_read(a,&v,1)==1&&v=='x');
     assert(nvg_guest_read(c,&v,1)<0&&*err==95);
@@ -48,6 +55,8 @@ int main(void){
     assert(nvg_guest_getfd(c)==1);
     assert(!nvg_guest_close(c)&&closed==0);
     assert(nvg_guest_caps(c,&capability)<0&&*err==9);
+    assert(nvg_guest_isatty(c)==0&&*err==9);
+    assert(nvg_guest_isatty(d)==0&&*err==25);
     pthread_t th[4];
     for(int i=0;i<4;i++)assert(!pthread_create(&th[i],NULL,worker,&d));
     for(int i=0;i<4;i++)assert(!pthread_join(th[i],NULL));
@@ -57,5 +66,6 @@ int main(void){
     assert(nvg_guest_import(dev,0)<0&&*err==95);assert(!close(dev));
     assert(nvg_guest_import(-1,0)<0&&*err==9);
     assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
+    puts("GUEST_ISATTY_FIXTURE PASS: pipe, virtual control, alias, invalid and closed fd, Linux errno");
     puts("GUEST_FD_FIXTURE PASS: isolated integer namespace, mixed descriptors, flags, 2000 concurrent aliases and final close");
 }
