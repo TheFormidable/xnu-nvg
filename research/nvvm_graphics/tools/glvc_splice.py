@@ -2,12 +2,19 @@
 """Offline twin of the interposer's splice (interpose/air2nvvm_hook.c splice_glvc): air2nvvm's GLVC with the
 device/driver parts of a GLVC the driver itself serialized (a capture's NNN-*.icd.glvc).
 
-usage: glvc_splice.py <ours.glvc> <driver.glvc> <out.glvc> [--what dp,cgopts,opt,local]
+usage: glvc_splice.py <ours.glvc> <driver.glvc> <out.glvc> [--what dp,cgopts,opt,local,records]
 
 dp and cgopts are copied whole, then glvSOLIDVersion is set back to ours (the driver's says GLVSOLID_Partial for
 its SPIR-V lowering; air2nvvm writes SOLID complete); opt copies glvOptLevel/glvDebugInfoLevel; local copies
-localSizeX/Y/Z. Everything else (epi flags, binding lists, records, bitcode) stays air2nvvm's.
+localSizeX/Y/Z. records copies, into each of our type records, the words in which the ICD's lowering wrote where the
+pipeline layout put that resource (RESOLVED below: descriptor kind, constant-bank/heap location, ...), from the
+driver's record of the same resource (class, set, binding, composite kind; push members by member index). Without
+them NVIDIA's compiler cannot place a storage buffer or a push member (no LDG/STG, or everything behind it is
+deleted at glvOptLevel 2); with them air2nvvm's integerOracle compiles at level 2 to the driver's 136 instructions.
+A bound record with no counterpart in the driver's GLVC is an error: the pipeline layout does not have it.
+Everything else (epi flags, binding lists, the other record words, bitcode) stays air2nvvm's.
 """
+import struct
 import re
 import sys
 import os
@@ -25,7 +32,56 @@ def field(y, key):
     return re.search(r'^(\s*%s:)(.*)$' % re.escape(key), y, re.M)
 
 
-def splice(ours, drv, what=('dp', 'cgopts', 'opt', 'local')):
+FF = 0xffffffff
+RESOLVED = (3, 26, 27, 28, 29, 38, 39, 40, 41, 42, 43, 44)
+CLS_PUSH, CLS_PUSH_MEMBER = 0x2010, 0x2200
+
+
+def _records(tables):
+    return [list(struct.unpack_from('<66I', tables, 1 + 264 * i)) for i in range((len(tables) - 1) // 264)]
+
+
+def _key(w):
+    cls = w[2] & 0xffff
+    if cls == CLS_PUSH_MEMBER:
+        return ('push', w[10])
+    if cls == CLS_PUSH:
+        return ('push-block',)
+    if w[12] == FF or w[21] == FF:
+        return None
+    return (cls & ~0x40, w[21], w[12], w[1])
+
+
+def resolve_records(ours_tables, n_type, drv_tables, n_drv):
+    """ours_tables/drv_tables: the blob after the YAML (NUL, type records, binding records)."""
+    ro, rd = _records(ours_tables)[:n_type], _records(drv_tables)[:n_drv]
+    dmap = {}
+    for w in rd:
+        k = _key(w)
+        if k is not None:
+            dmap.setdefault(k, w)
+    copied, missing = 0, []
+    for w in ro:
+        k = _key(w)
+        if k is None:
+            continue
+        d = dmap.get(k)
+        if d is None:
+            missing.append(k)
+            continue
+        for i in RESOLVED:
+            if i == 26 and w[1] in (1, 2):
+                continue  # member count / array length stay ours
+            if w[i] != d[i]:
+                w[i] = d[i]
+                copied += 1
+    if missing:
+        raise ValueError(f'records with no counterpart in the driver GLVC (not in the pipeline layout): {missing}')
+    out = b'\0' + b''.join(struct.pack('<66I', *w) for w in ro) + ours_tables[1 + 264 * len(ro):]
+    return out, copied
+
+
+def splice(ours, drv, what=('dp', 'cgopts', 'opt', 'local', 'records')):
     o, d = glvc.split(ours), glvc.split(drv)
     y = o['yaml'].decode().rstrip('\0')
     t = d['yaml'].decode().rstrip('\0')
@@ -44,12 +100,15 @@ def splice(ours, drv, what=('dp', 'cgopts', 'opt', 'local')):
         a, b = field(y, k), field(t, k)
         if a and b:
             y = y[:a.start(2)] + b.group(2) + y[a.end(2):]
-    return o['hdr'] + y.encode() + o['tables'] + o['bc']
+    tables = o['tables']
+    if 'records' in what:
+        tables, _ = resolve_records(o['tables'], o['info']['entry_points'], d['tables'], d['info']['entry_points'])
+    return o['hdr'] + y.encode() + tables + o['bc']
 
 
 if __name__ == '__main__':
     a = sys.argv[1:]
     if len(a) < 3:
         raise SystemExit(__doc__)
-    what = a[a.index('--what') + 1].split(',') if '--what' in a else ('dp', 'cgopts', 'opt', 'local')
+    what = a[a.index('--what') + 1].split(',') if '--what' in a else ('dp', 'cgopts', 'opt', 'local', 'records')
     open(a[2], 'wb').write(splice(open(a[0], 'rb').read(), open(a[1], 'rb').read(), what))

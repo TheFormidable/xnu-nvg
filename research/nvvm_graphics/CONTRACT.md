@@ -262,3 +262,19 @@ binding no exista en él con el mismo tipo. Pendiente: heap bindless de set 2 y 
 - La tabla de direcciones u64 (UBO 640) más `inttoptr` produce LDG/STG/RED sin reubicaciones (atomicOracle). Pero
   solo existe en el pipeline layout de los shaders cuyo SPIR-V la declara.
 - `tools/build_payload.py` ahora rechaza todo NVuc cuyas secciones no coincidan con las del NVuc del driver.
+
+### 11e. Palabras resueltas de los registros: lo que faltaba en modo 3
+
+El lowering del ICD escribe en cada registro de tipo dónde puso el pipeline layout ese recurso: palabras 3, 26-29
+y 38-44 (clase de descriptor, banco de constantes o ubicación en el heap; por miembro de push, su ubicación). Por
+ejemplo, en el SSBO de integerOracle w38=3, w39=0x100, w41=0x250, w29=w42=0xd0/0xe0 (binding 0/1); en la imagen
+480 w38=2, w29=w42=0x480; en la tabla 640 (UBO dinámico) w3=0x400 y w38=2, w41=0x280. Sin esas palabras, el
+compilador no ubica storage buffers ni miembros de push: no hay LDG/STG, o todo lo que cuelga de un accesschain
+se borra a nivel 2. Eso explicaba el colapso de §11b, que no era culpa del nivel de optimización.
+
+Copiándolas del GLVC del driver del mismo shader (`glvc_splice.py records`; el interposer hace lo mismo y rechaza
+el recurso que el driver no tenga), con las formas de NVIDIA (`accesschain` + `nv.glv.load/store`), a nivel 2:
+integerOracle da 136/136 instrucciones con la misma mezcla LDG/STG que el driver, atomicOracle 32/32 y
+specialize 24/24, y todas las secciones del NVuc son las del driver. Con GEP sobre push o tabla, el compilador
+emite LDG desde memoria en vez de leer el banco de constantes, así que las cargas de descriptores van siempre por
+`accesschain`.

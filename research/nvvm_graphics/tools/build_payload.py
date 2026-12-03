@@ -8,7 +8,7 @@ For every shader the capture holds (NNN-<model>-<entry>.spv + .icd.glvc, written
   2. translate the same function from the AIR fixture with air2nvvm, pack it (tools/air2glvc.py);
   3. refuse it unless every resource it binds is in the SPIR-V layout (same set, binding, kind, read-only);
   4. compile it on the CPU with NVIDIA's libraries exactly as the interposer will: spliced with the driver's
-     dp/cgopts/local size from the .icd.glvc (glvOptLevel stays NONE, see CONTRACT.md §11b),
+     dp/cgopts/glvOptLevel/local size and the resolved record words from the .icd.glvc (CONTRACT.md §11e),
      GLVDeserializeGLVC + GLVCompileNVVMIRToUCode in mode 3 - the CPU compile is byte-identical to the Mac's (n4);
   4b. refuse it unless its NVuc has the same sections as the driver's own NVuc of that shader: an extra section
      (59: global-variable relocations, 24: ...) is something the ICD does not set up (n4: Xid 13);
@@ -33,7 +33,7 @@ import nvuc  # noqa: E402
 import spv_layout  # noqa: E402
 
 T = os.path.dirname(os.path.abspath(__file__))
-SPLICE = ('dp', 'cgopts', 'local')  # the interposer's default (NVG_AIR2NVVM_SPLICE)
+SPLICE = ('dp', 'cgopts', 'opt', 'local', 'records')  # the interposer's default (NVG_AIR2NVVM_SPLICE)
 
 
 def sections(b):
@@ -97,8 +97,7 @@ def main():
             rec['status'] = 'air2nvvm failed'
             rec['reason'] = (r.stderr or r.stdout).strip()[-400:]
             continue
-        subprocess.run([sys.executable, '-I', os.path.join(T, 'air2glvc.py'), o + '.bc', o + '.json', o + '.glvc', '--opt', 'NONE'],
-                       check=True)
+        subprocess.run([sys.executable, '-I', os.path.join(T, 'air2glvc.py'), o + '.bc', o + '.json', o + '.glvc'], check=True)
         errs = spv_layout.check(lay, json.load(open(o + '.json')))
         if errs:
             rec['status'] = 'layout mismatch'
@@ -106,6 +105,13 @@ def main():
             os.remove(o + '.glvc')
             continue
         spliced = o + '.spliced.glvc'
+        try:
+            glvc_splice.splice(open(o + '.glvc', 'rb').read(), open(icd, 'rb').read(), SPLICE)
+        except ValueError as e:
+            rec['status'] = 'layout mismatch'
+            rec['reason'] = str(e)
+            os.remove(o + '.glvc')
+            continue
         open(spliced, 'wb').write(glvc_splice.splice(open(o + '.glvc', 'rb').read(), open(icd, 'rb').read(), SPLICE))
         uc = o + '.nvuc'
         if os.path.exists(uc):
