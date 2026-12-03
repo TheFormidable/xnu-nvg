@@ -41,8 +41,11 @@ w0=$(ws); c0=$(counters); g0=$(gauges); m0=$(vmfree)
 { echo "plugin $(shasum -a256 "$P" | cut -c1-64) $P"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64) $ICD"; echo "inst $INST"; echo "translator $(shasum -a256 "$B/MacOS/libnvmtl_translate.dylib" | cut -c1-64) ${NVMTL_TRANSLATE:-installed}"
   echo "metaltest $(shasum -a256 "$MT/MetalTest" | cut -c1-64)"; echo "args $*"; echo "windowserver before: $w0"; echo "counters before: $c0"; echo "gauges before: $g0"; echo "host free bytes before: $m0"; } > "$D/env.txt"
 cd "$D" || exit 2
+# NVG_MT_INSERT: a library for MetalTest alone (e.g. group E's SPI census). DYLD_* does not survive the SIP-protected
+# shells in between, so /usr/bin/env sets it at MetalTest's own exec; nothing else in the run sees it.
+pre=(); [ -n "${NVG_MT_INSERT:-}" ] && { pre=(/usr/bin/env "DYLD_INSERT_LIBRARIES=$NVG_MT_INSERT"); echo "insert $(shasum -a256 "$NVG_MT_INSERT" | cut -c1-64) $NVG_MT_INSERT" >> "$D/env.txt"; }
 TMPDIR="$D/tmp" NVMTL_AIRCACHE="$D/aircache" NVG_INPROC_QUIET=${NVG_INPROC_QUIET:-} \
-  "$X/s145/run_to.sh" "$S" "$MT/MetalTest" --libs "$MT" --output "$D/report.json" --nvmtl-plugin "$B/MacOS/NVMTLDriver" \
+  "$X/s145/run_to.sh" "$S" ${pre[@]+"${pre[@]}"} "$MT/MetalTest" --libs "$MT" --output "$D/report.json" --nvmtl-plugin "$B/MacOS/NVMTLDriver" \
   --require-nvidia-proprietary --icd "$ICD" "$@" > "$D/run.log" 2>&1
 rc=$?
 w1=$(ws); c1=$(counters); g1=$(gauges); m1=$(vmfree)
