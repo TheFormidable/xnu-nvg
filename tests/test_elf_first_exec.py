@@ -1,7 +1,8 @@
 import unittest
 from types import SimpleNamespace as S
 from pathlib import Path
-from elf_first_exec import closure,protections,execution_order,strict_bindings,GLSI,EGL,CORE,COMP
+from elf_first_exec import closure,protections,execution_order,strict_bindings,GLSI,EGL,CORE,COMP,VkApplicationInfo,VkInstanceCreateInfo,PROBE_MODE
+import ctypes as C
 from elf_plan import PAGE
 import mmap
 class FirstExecTests(unittest.TestCase):
@@ -20,6 +21,7 @@ class FirstExecTests(unittest.TestCase):
         core=S(path=Path(CORE),needed=[COMP,GLSI])
         images=[core,egl,comp,glsi]
         self.assertEqual(execution_order(images,'egl-negotiate',True),[GLSI,EGL,COMP,CORE])
+        self.assertEqual(execution_order(images,PROBE_MODE,True),[GLSI,EGL,COMP,CORE])
         self.assertEqual(execution_order(images,'egl-negotiate'),[GLSI,EGL])
         with self.assertRaises(ValueError):execution_order(images,'glsi-init',True)
         with self.assertRaises(ValueError):execution_order([egl,glsi,core],'egl-negotiate',True)
@@ -32,3 +34,10 @@ class FirstExecTests(unittest.TestCase):
         self.assertEqual(protections(m),[(0,PAGE,mmap.PROT_READ|mmap.PROT_EXEC),(PAGE,PAGE,0),(2*PAGE,PAGE,mmap.PROT_READ|mmap.PROT_WRITE)])
         m.loads.append((PAGE//2,PAGE,6,0,PAGE//2))
         with self.assertRaises(ValueError):protections(m)
+
+    def test_vulkan_instance_lp64_layout(self):
+        self.assertEqual(C.sizeof(VkApplicationInfo),48)
+        self.assertEqual(VkApplicationInfo.apiVersion.offset,44)
+        self.assertEqual(C.sizeof(VkInstanceCreateInfo),64)
+        self.assertEqual(VkInstanceCreateInfo.pApplicationInfo.offset,24)
+        self.assertEqual(VkInstanceCreateInfo.ppEnabledExtensionNames.offset,56)
