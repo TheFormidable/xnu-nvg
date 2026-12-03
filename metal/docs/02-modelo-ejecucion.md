@@ -37,7 +37,7 @@ Cambios frente al fork:
 
 1. **Sin sombra ni copias:** el heap bindless se escribe solo al crear o destruir un recurso. No hay kernel que copie tablas cada N submits.
 2. **Argument buffers tier 2:** un argument buffer es memoria de la app; contiene direcciones GPU (buffers) y `MTLResourceID` (índices del heap) que el shader AIR→NVVM lee directamente. El encoder de argumentos (`MTLArgumentEncoder`) solo escribe esos valores. No hay traducción de layout en el momento del draw.
-3. **Ruta preferida si el driver lo ofrece:** `VK_EXT_descriptor_buffer` **[P]** haría que el heap sea memoria normal escrita por CPU o GPU, lo que encaja aún mejor con argument buffers escritos por la GPU. Si no está, se usa descriptor indexing (ya presente **[DF]**).
+3. **Ruta preferida (actualizado con [09](09-capacidades-medidas.md)):** el driver anuncia `VK_EXT_descriptor_heap` y `VK_EXT_descriptor_buffer` **[DF, enumeración]**; la preferida pasa a ser `descriptor_heap`, con `descriptor_buffer` como alternativa. Texto original: `VK_EXT_descriptor_buffer` haría que el heap sea memoria normal escrita por CPU o GPU, lo que encaja aún mejor con argument buffers escritos por la GPU. Si no está, se usa descriptor indexing (ya presente **[DF]**).
 4. **Versionado:** el ABI lleva versión; el GLVC de air2nvvm y nvg-core la comprueban al crear el pipeline. Una discrepancia es un error de creación, no un fallo silencioso.
 
 ## 4. Colas y submission

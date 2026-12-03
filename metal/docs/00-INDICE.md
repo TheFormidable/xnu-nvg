@@ -47,6 +47,8 @@ Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el 
 | 06 | [Vídeo y audio](06-video-audio.md) | VideoToolbox sobre Vulkan Video; audio HDMI/DP |
 | 07 | [Inicialización, recuperación y telemetría](07-inicializacion-recuperacion-telemetria.md) | arranque por proceso, selección del plugin, niveles de recuperación, esquema de telemetría v2 |
 | 08 | [Migración componente por componente](08-migracion.md) | fases M0-M8, K y W, puertas de salida, dependencias con A-G, riesgos |
+| 09 | [Capacidades medidas del driver](09-capacidades-medidas.md) | qué anuncia de verdad el ICD 620.70.06 y qué decisiones cierra |
+| K0 | [Estudio del port del controlador XNU](K0/K0-estudio-port.md) | frontera RM↔SO de open-gpu-kernel-modules 620.70.06, decisiones D-K1..D-K11, fases K0a-K0d |
 
 ## Decisiones de Isaac (2026-12-03, 20:55 UTC)
 
@@ -62,7 +64,7 @@ Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el 
 
 ## Lo que falta medir antes de cerrar partes del diseño
 
-- **[P]** La lista completa de extensiones y features del ICD 620.70.06 a través de la fachada. De ella dependen descriptor buffer, shader object, pipeline binary, mesh shader, semáforos externos y Vulkan Video. No consta en ningún log ni documento del proyecto; intenté pedírsela al hilo de MetalTest, pero ese hilo no acepta mensajes de otros hilos. Es una lectura barata para la próxima ventana física agrupada.
+- **Medido [DF], 2026-12-03:** la lista de extensiones del ICD (293) ya existe y está analizada en [09-capacidades-medidas.md](09-capacidades-medidas.md). El driver anuncia `VK_EXT_descriptor_heap`, `descriptor_buffer`, `shader_object`, `pipeline_binary`, `mesh_shader`, `device_generated_commands`, `device_fault`, semáforos externos y Vulkan Video con AV1. Quedan por decodificar los bits de 10 structs de features.
 - **[P]** El layout (lineal o block-linear) con el que NVAccel asigna las IOSurfaces en VRAM.
 - **[P]** Si el ICD acepta un binario producido fuera de él por `VK_KHR_pipeline_binary` o `VK_EXT_shader_object`.
 
