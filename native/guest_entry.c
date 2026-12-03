@@ -83,6 +83,32 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         trace_device_alloc64(&x);
         fflush(stderr);errno=saved;
     }
+    /* Size zero is the observed legacy ALLOC64 convention. Stage 93
+     * supports just the verified class-specific layout, no rights or FINN. */
+    if(x.cls==NVG_RM_DEVICE&&!x.size&&!x.flags&&!x.rights&&x.root&&
+       x.parent==x.root&&x.object&&x.params){
+#ifdef __APPLE__
+        struct nvg_device_params d={0};
+        mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),
+            (mach_vm_address_t)x.params,sizeof(d),(mach_vm_address_t)(uintptr_t)&d,&copied);
+        if(kr!=KERN_SUCCESS||copied!=sizeof(d)){*nvg_errno_location()=14;return -1;}
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,
+            .cls=x.cls,.params=(uintptr_t)&d,.size=sizeof(d),.status=x.status};
+        int rc=nvg_guest_root_alloc(fd,&a);
+        if(!rc){
+            arg->status=a.status;
+            if(nvg_io_take()){
+                int saved=errno;
+                fprintf(stderr,"NVG_DEVICE_ALLOC64_RESULT guest_object=0x%x status=0x%x source=native_rm\n",x.object,a.status);
+                fflush(stderr);errno=saved;
+            }
+        }
+        return rc;
+#else
+        *nvg_errno_location()=95;return -1;
+#endif
+    }
     if((x.cls!=NVG_ROOT_CLIENT&&x.cls!=NVG_ROOT_LEGACY)||x.root||x.parent||x.object||x.params||x.rights||x.size||
        (x.flags&~NVG_ALLOC64_FINN_SERIALIZED)){
         *nvg_errno_location()=95;return -1;
@@ -198,7 +224,9 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
     if(request==NVG_IOCTL_RM_ALLOC){
         va_list ap;va_start(ap,request);
         struct nvg_rm_alloc *arg=va_arg(ap,struct nvg_rm_alloc *);
-        va_end(ap);return ioctl_result(fd,request,nvg_guest_root_alloc(fd,arg));
+        va_end(ap);
+        if(arg&&arg->cls==NVG_RM_DEVICE&&arg->object){*nvg_errno_location()=95;return ioctl_result(fd,request,-1);}
+        return ioctl_result(fd,request,nvg_guest_root_alloc(fd,arg));
     }
     if(request==NVG_IOCTL_RM_FREE){
         va_list ap;va_start(ap,request);
