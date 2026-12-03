@@ -89,14 +89,14 @@ static std::string jsonEsc(const std::string &s) {
 
 // ---- resources (the reflection; tools/air2glvc.py builds the GLVC records from it, in this order) ----
 struct Res {
-  std::string kind;   // table | push | texture | image | sampler | shared | input_attachment
+  std::string kind;   // table | ssbo | push | texture | image | sampler | shared | input_attachment
   std::string glob;   // the module global it binds
   unsigned set = 0, binding = 0, slot = 0, bytes = 0;
   std::string dim, comp;  // texture/image: 1d 2d 3d cube 1darray 2darray cubearray 2dms 2dmsarray buffer; f i u
-  bool depth = false;
+  bool depth = false, readonly = false;
   uint64_t words[2] = {0, 0};  // constexpr sampler state
   unsigned records() const {
-    return kind == "table" || kind == "push" ? 3 : kind == "shared" ? 2 : 1;
+    return kind == "table" || kind == "push" || kind == "ssbo" ? 3 : kind == "shared" ? 2 : 1;
   }
 };
 
@@ -115,6 +115,10 @@ struct Ctx {
   std::vector<Res> res;
   Function *entry = nullptr;
   GlobalVariable *table = nullptr, *push = nullptr;
+  // [[buffer(n)]] ABI: the NVMTL address table at binding 640 (default), or, as MetalTest's SPIR-V route binds a
+  // buffer it can address directly, a storage buffer at set S binding n (--buffers ssbo, or --ssbo n,..)
+  bool allSsbo = false; std::set<unsigned> ssboIdx;
+  std::map<unsigned, GlobalVariable *> ssboG;
   std::map<unsigned, GlobalVariable *> texG, imgG, smpG;
   std::map<int, TexInfo> resById;  // placeholder id -> texture / sampler
   Function *placeholder[8] = {};
@@ -160,27 +164,65 @@ struct Ctx {
     if (adjust) v = B.CreateCall(decl(adjust, v->getType(), {v->getType()}), {v});
     return cache[key] = v;
   }
+  // a load from a descriptor-backed addrspace(4) global (table, push words, texture/sampler handles) the way NVIDIA's
+  // lowering writes it: nv.glv.load_<ty>_p4_i(ptr, 0, INT_MAX, 0, 0, undef). A plain LLVM load of these
+  // `constant undef` globals is folded to undef by the optimizer at glvOptLevel 1-3 (the driver uses 2), which
+  // deletes everything that depends on it.
+  Value *ldc(Type *t, Value *p) {
+    std::string sfx = t->isIntegerTy(64) ? "i64" : t->isIntegerTy(32) ? "i" : "";
+    if (sfx.empty()) fail("legalization", "descriptor load of an unsupported type");
+    auto f = decl("nv.glv.load_" + sfx + "_p4_i", t, {p->getType(), i32(), i32(), i32(), i32(), i32()});
+    return B.CreateCall(f, {p, B.getInt32(0), B.getInt32(0x7fffffff), B.getInt32(0), B.getInt32(0), UndefValue::get(i32())});
+  }
+  // element i of a struct { [N x T] } descriptor global through NVIDIA's access chain, as its lowering addresses
+  // push constants and uniform blocks: nv.glv.accesschain._p4_<T>._p4.<Struct>.3_i(base, %Struct undef, 0, 0, i)
+  Value *chain(GlobalVariable *g, Type *elt, Value *i) {
+    auto *st = cast<StructType>(g->getValueType());
+    std::string n = "nv.glv.accesschain._p4_" + std::string(elt->isIntegerTy(64) ? "i64" : "i") + "._p4." + st->getName().str() + ".3_i";
+    auto f = decl(n, g->getType(), {g->getType(), st, i32(), i32(), i32()});
+    return B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), i});
+  }
+  // &g->member0[i] as a GEP instruction (never folded into a constant expression). NVIDIA's own accesschain
+  // pseudo-ops lose their target at glvOptLevel 1-3 when a GLVC is reloaded (everything behind them is deleted);
+  // a plain GEP on the bound global compiles the same at NONE and survives the optimizer.
+  Value *gep3(GlobalVariable *g, unsigned i) {
+    return B.Insert(GetElementPtrInst::CreateInBounds(g->getValueType(), g, {B.getInt32(0), B.getInt32(0), B.getInt32(i)}));
+  }
+  // [[buffer(n)]] as a storage buffer { uint v[]; } at set S binding n: its base address, as the argument's type
+  Value *ssboBase(unsigned n, Type *ptrTy, bool readonly) {
+    GlobalVariable *&g = ssboG[n];
+    if (!g) {
+      auto *ty = StructType::create(C, {ArrayType::get(i32(), 0)}, "NVMTLBuf" + std::to_string(n));
+      g = new GlobalVariable(M, ty, false, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.buf." + std::to_string(n),
+                             nullptr, GlobalValue::NotThreadLocal, 1);
+      Res r; r.kind = "ssbo"; r.glob = g->getName().str(); r.set = set; r.binding = n; r.slot = n; r.readonly = readonly; res.push_back(r);
+    } else if (!readonly) {
+      for (Res &r : res) if (r.glob == g->getName()) r.readonly = false;
+    }
+    bufferMask |= 1u << n;
+    Value *p = gep3(g, 0);
+    if (cast<PointerType>(ptrTy)->getAddressSpace() == 1) return p;
+    return B.CreateAddrSpaceCast(p, ptrTy);  // constant (2): retyped to addrspace(1) with everything else below
+  }
   Value *pushWord(unsigned i) {
     if (!push) {
-      auto *ty = StructType::create(C, {ArrayType::get(i32(), kPushWords)}, "nvmtl.Push");
+      auto *ty = StructType::create(C, {ArrayType::get(i32(), kPushWords)}, "NVMTLPush");
       push = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.push", nullptr,
                                 GlobalValue::NotThreadLocal, 4);
       Res r; r.kind = "push"; r.glob = push->getName().str(); r.bytes = 4 * kPushWords; res.push_back(r);
     }
-    Value *p = B.CreateInBoundsGEP(push->getValueType(), push, {B.getInt32(0), B.getInt32(0), B.getInt32(i)});
-    return B.CreateLoad(i32(), p);
+    return ldc(i32(), gep3(push, i));
   }
   Value *tableEntry(unsigned n, Type *ptrTy) {
     if (n >= kTableEntries) fail("resource", "[[buffer(" + Twine(n) + ")]] beyond the 31-entry address table");
     if (!table) {
-      auto *ty = StructType::create(C, {ArrayType::get(B.getInt64Ty(), kTableEntries)}, "nvmtl.Table");
+      auto *ty = StructType::create(C, {ArrayType::get(B.getInt64Ty(), kTableEntries)}, "NVMTLTable");
       table = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.table", nullptr,
                                  GlobalValue::NotThreadLocal, 4);
       Res r; r.kind = "table"; r.glob = table->getName().str(); r.set = set; r.binding = kTableBinding; res.push_back(r);
     }
     bufferMask |= 1u << n;
-    Value *p = B.CreateInBoundsGEP(table->getValueType(), table, {B.getInt32(0), B.getInt32(0), B.getInt32(n)});
-    Value *a = B.CreateLoad(B.getInt64Ty(), p);
+    Value *a = ldc(B.getInt64Ty(), gep3(table, n));
     return B.CreateIntToPtr(a, ptrTy);
   }
   GlobalVariable *handleGlobal(std::map<unsigned, GlobalVariable *> &m, const std::string &kind, unsigned slot, const TexInfo *ti) {
@@ -331,7 +373,7 @@ struct Lower {
   }
   Value *handle(TexInfo &t) {
     auto *g = cast<GlobalVariable>(t.handleGlobal);
-    return B.CreateLoad(X.i32(), g);
+    return X.ldc(X.i32(), g);
   }
   Value *texHandle(TexInfo &t, TexInfo *s) {
     Value *h = handle(t);
@@ -1092,6 +1134,11 @@ static void normalizeAddressSpaces(Ctx &X, Function *F) {
     if (auto *ci = dyn_cast<CallInst>(&I))
       if (Function *g = ci->getCalledFunction(); g && g->isIntrinsic()) fix.push_back(ci);
   }
+  // casts that the retyping made no-ops (a storage buffer's addrspace(1) base cast to the constant space)
+  std::vector<Instruction *> noop;
+  for (Instruction &I : instructions(F))
+    if (auto *ac = dyn_cast<AddrSpaceCastInst>(&I); ac && ac->getSrcTy() == ac->getDestTy()) noop.push_back(ac);
+  for (Instruction *I : noop) { I->replaceAllUsesWith(I->getOperand(0)); I->eraseFromParent(); }
   // overloaded intrinsics (memcpy/memset/lifetime ...) whose pointer operands changed space: re-declare
   for (Instruction *I : fix) {
     auto *ci = cast<CallInst>(I); Function *g = ci->getCalledFunction();
@@ -1122,7 +1169,7 @@ int main(int argc, char **argv) {
   Ctx *Xp = nullptr;
   std::string stageForJson;
   try {
-    std::string linkArg, localArg, tgArg, fcArg; unsigned amplification = 1;
+    std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg; unsigned amplification = 1;
     for (int i = 1; i < argc; ++i) {
       std::string a = argv[i];
       auto next = [&]() -> std::string { if (i + 1 >= argc) fail("stage", "missing value for " + a); return argv[++i]; };
@@ -1137,10 +1184,13 @@ int main(int argc, char **argv) {
       else if (a == "--classify") classify = true;
       else if (a == "--fc-default") fcDefault = true;
       else if (a == "--amplification") amplification = std::stoul(next());
+      else if (a == "--buffers") { std::string v = next(); if (v != "ssbo" && v != "table") fail("stage", "--buffers ssbo|table"); buffersArg = v; }
+      else if (a == "--ssbo") ssboArg = next();
       else in = a;
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
-                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify] [--fc-default] [--amplification n]");
+                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify] [--fc-default] [--amplification n] "
+                                  "[--buffers ssbo|table] [--ssbo n,..]");
     static LLVMContext C;
     std::unique_ptr<Module> Mp = loadModule(in, entryName, C);
     Module &M = *Mp;
@@ -1171,6 +1221,8 @@ int main(int argc, char **argv) {
     if (X.stage != "kernel" && X.stage != "vertex" && X.stage != "fragment")
       fail("stage", X.stage + " functions are not translated yet (mesh/object/intersection/visible)");
     X.set = setOverride >= 0 ? setOverride : X.stage == "fragment" ? 1 : 0;
+    X.allSsbo = buffersArg == "ssbo";
+    for (StringRef rest = ssboArg; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; if (!item.empty()) X.ssboIdx.insert(std::stoul(item.str())); }
     auto *air = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue());
     MDNode *outs = X.stage == "kernel" ? nullptr : cast<MDNode>(desc->getOperand(1));
     auto *ins = cast<MDNode>(desc->getOperand(2));
@@ -1298,7 +1350,8 @@ int main(int argc, char **argv) {
         int loc = after(n, "air.location_index");
         if (loc < 0) fail("metadata", "buffer without location_index");
         if (!ty->isPointerTy()) fail("resource", "a buffer argument passed by value");
-        v = X.tableEntry(loc, ty);
+        bool ro = cast<PointerType>(ty)->getAddressSpace() == 2 || has(n, "air.read");
+        v = (X.allSsbo || X.ssboIdx.count(loc)) ? X.ssboBase(loc, ty, ro) : X.tableEntry(loc, ty);
       } else if (kind == "air.texture") {
         TexInfo t = parseTexType(afterStr(n, "air.arg_type_name"));
         t.slot = after(n, "air.location_index");
@@ -1417,7 +1470,7 @@ int main(int argc, char **argv) {
           r.comp = et->isFloatingPointTy() ? "f" : "u";
           X.res.push_back(r);
         }
-        Value *h = B.CreateZExt(B.CreateLoad(X.i32(), g), B.getInt64Ty());
+        Value *h = B.CreateZExt(X.ldc(X.i32(), g), B.getInt64Ty());
         Value *pos = B.CreateFPToSI(X.readAttr(FixedVectorType::get(X.f32(), 4), 0, 0), FixedVectorType::get(X.i32(), 4));
         Value *layer = X.readAttr(X.i32(), 2, 4);
         Type *rt4 = FixedVectorType::get(et->isFloatingPointTy() ? X.f32() : X.i32(), 4);
@@ -1599,7 +1652,7 @@ int main(int argc, char **argv) {
     }
     for (GlobalVariable &g : M.globals()) {
       unsigned as = g.getAddressSpace();
-      if (as != 3 && as != 4) fail("legalization", "global " + g.getName() + " in address space " + Twine(as));
+      if (as != 1 && as != 3 && as != 4) fail("legalization", "global " + g.getName() + " in address space " + Twine(as));
     }
     M.setDataLayout(kDataLayout); M.setTargetTriple(kTriple); M.setSourceFileName("AIR");
 
@@ -1638,7 +1691,7 @@ int main(int argc, char **argv) {
       Res &r = X.res[i];
       js << (i ? "," : "") << "{\"kind\":\"" << r.kind << "\",\"global\":\"" << r.glob << "\",\"set\":" << r.set << ",\"binding\":" << r.binding
          << ",\"slot\":" << r.slot << ",\"bytes\":" << r.bytes << ",\"dim\":\"" << r.dim << "\",\"comp\":\"" << r.comp << "\",\"depth\":"
-         << (r.depth ? "true" : "false") << ",\"words\":[" << r.words[0] << "," << r.words[1] << "]}";
+         << (r.depth ? "true" : "false") << ",\"readonly\":" << (r.readonly ? "true" : "false") << ",\"words\":[" << r.words[0] << "," << r.words[1] << "]}";
     }
     js << "],\"air_intrinsics\":[";
     { size_t i = 0; for (auto &s : airNames) js << (i++ ? "," : "") << "\"" << s << "\""; }

@@ -194,3 +194,55 @@ Dependen de la versión y deben vivir en adaptadores, nunca asumirse: clave de `
 ({1,1}), orden de slots, offsets de `req/in/out/creq/res`, versión GLVC (4), versión NVuc (1),
 claves YAML, `archVariant`, UUID GLV `6e490429f86d5152c33183a2368dbb1d`, hashes de las libs.
 Ver `adapters/620.70.06.json`.
+
+## 11. Contrato real capturado en la RTX 5050 (n2, 2026-12-03, interposer en modo captura)
+
+Lo que el ICD propietario pasa al compilador para cada shader de MetalTest (14 compiles, `NNN-*.icd.glvc` y
+`state.txt`). Son valores leídos, no elegidos: el interposer los copia al GLVC de air2nvvm (`dp`, `cgopts`,
+`glvOptLevel`, `localSize`) y `tools/glvc_splice.py` hace lo mismo en CPU.
+
+- Petición: modo 1 en req+0x208 y +0x20c, cabecera GLVC modo 1, `glvSOLIDVersion: GLVSOLID_Partial`,
+  `glvOptLevel: NVVM_OPT_LEVEL_2`, `reconvergenceEnabled: true`, `glvSOLIDEnableRT: true`.
+- `dp`: bases de heap `vpcTextureDescriptorHeapBase 0x8`, `vpcSamplerDescriptorHeapBase 0x345`,
+  `vpcBindlessImageHeapBase 0x1AA`, sus pares `compute*` (0x2D, 0x2F, 0x2E), `bindlessImageDescriptorSize 0x50`,
+  `computeVpcConstGraphicsVpcPointer 0x33`, MSAA (`vpcImageMsAAMethodBase 0x10B`, 2X 0x10C, 4X 0x10E, 8X 0x122),
+  `vpcPixldOffset 0x32D`, `vpcPixldSampleInfo 0x32E`, `vpcVkBuiltins0 1` / `computeVpcVkBuiltins0 0x35`,
+  `warpsPerSM 0x30`, `firstAvailableUBOBank 2`, `numAvailableUBOBanks 8`, `descriptorPromotionFlags 243`,
+  `firstVPCBindingIndex 56`, `maxVPCBindingCount 64`, `emulateTextureBuffersUse2D`/`hopperTextureHeader`/
+  `enableTxqToLdgOptimization` true, `shaderCallScope Max`, `acqBulkMode BEFORE_APP_ACCESSES`,
+  `uniformBufferMask` bit 48.
+- `cgopts`: `OptimizerConstBank 1`, `localWindowStartAddress 0xFA0101000000`, `oglFastMathFlags 7`,
+  `WorkGroupOffsetConstantOffset 0x10`, `sMemPerCTA = sMemPerSM = 0xC000`, 24 `ctaRegTargets`
+  (255×4, 168, 168, 128, 128, 96, 96, 80, 80, 72, 72, 64, 64, 56, 56, 48, 48, 40×4), umbral de reconvergencia 0x14,
+  `enableScalarizer`/`enableConstantTracking`/`enableMatMulReassociation` true.
+
+### 11a. Modo de compilación de un GLVC sustituido
+
+El modo 1 del driver aplicado a una petición nueva (`GLVDeserializeGLVC`) falla dentro de glvkspirv: en la GPU
+(n2/n3) y en CPU, también con los GLVC del propio driver. Un GLVC de air2nvvm (SOLID complete) se compila en
+modo 3 con los `dp`/`cgopts`/nivel de optimización reales; el interposer lo hace así por defecto.
+
+### 11b. Nivel de optimización 2 al recargar un GLVC
+
+Con `glvOptLevel` 1-3, las pseudo-operaciones `nv.glv.accesschain.*` de un GLVC recargado pierden su destino y
+todo lo que depende de ellas se borra (los GLSL de NVIDIA, `ssbo2`/`ubo64`, quedan en 16 instrucciones: EXIT, BRA
+y NOPs; a NONE dan 32/64). Un GEP normal sobre la global enlazada a los registros compila igual a NONE y
+sobrevive al optimizador. air2nvvm direcciona así push constants, tabla y storage buffers (`gep3`) y carga los
+descriptores de 4 bytes/8 bytes con `nv.glv.load_<i|i64>_p4_i`. Resultado: el e2e de CPU compila 10/10 a NONE y
+a nivel 2, y `integerOracle` a nivel 2 da 136 instrucciones como el driver.
+
+### 11c. Layout de recursos de la ruta MetalTest (la que el ICD compila hoy)
+
+El pipeline layout lo construye MetalTest a partir del SPIR-V de su traductor provisional, que decide por shader:
+un `[[buffer(n)]]` direccionable directamente es un storage buffer `{ uint v[]; }` en set 0 binding n (con
+`NonWritable` si es de solo lectura); si el kernel necesita punteros de dispositivo usa la tabla de direcciones
+u64 en set 0 binding 640 como uniform block. Texturas de escritura en 480+n, samplers en 160+n, y en algunos
+shaders un heap bindless en set 2 (bindings 0 y 1). Push constants: `metal2vulkan_dispatch_region`, 12 u32 con
+el mismo significado que en NVMTL (palabra 3-5 thread_base). El tamaño de workgroup llega por spec constants
+(SpecId 0-2, más SpecId 3 para linealizar) y el driver lo resuelve antes de serializar: se copia `localSize`.
+
+air2nvvm emite cualquiera de las dos formas de buffer (`--ssbo n,..` / `--buffers ssbo|table`); los registros
+del storage buffer son idénticos byte a byte a los de NVIDIA para `layout(std430) [readonly] buffer { uint v[]; }`.
+`tools/spv_layout.py` lee el layout del SPIR-V capturado y `tools/build_payload.py` rechaza todo GLVC cuyo
+binding no exista en él con el mismo tipo. Pendiente: heap bindless de set 2 y storage buffers en vertex shaders
+(las cargas nativas desde un SSBO en un vertex shader hacen fallar el backend de NVIDIA en CPU; con la tabla no).

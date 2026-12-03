@@ -111,6 +111,22 @@ class Records:
         e[2], e[12], e[21], e[22], e[23], e[34] = u | ro | mcls, binding, set_, 8, 8, TY_I64
         self._add(e)
 
+    def ssbo_words(self, glob, set_=0, binding=0, readonly=False, used=True):
+        """A storage buffer { uint v[]; } (a runtime array, std430): MetalTest's SPIR-V route binds a Metal buffer it
+        addresses directly this way, at set 0 binding n. Byte-identical to NVIDIA's records for GLSL
+        `layout(binding=n, std430) [readonly] buffer B { uint v[]; }`."""
+        u = USED if used else 0
+        ro = READONLY if readonly else 0
+        b = blank(self._next())
+        b[1], b[2], b[12], b[21], b[22], b[26] = 1, VAR | u | ro | CLS_SSBO, binding, set_, 4, 1
+        self._add(b, glob)
+        m = blank(self._next())
+        m[1], m[2], m[12], m[21], m[22], m[26], m[30], m[19] = 2, u | ro | 0x40 | CLS_SSBO_MEMBER, binding, set_, 4, 1, 1, 0
+        self._add(m)
+        e = blank(self._next())
+        e[2], e[12], e[21], e[22], e[23], e[34] = u | ro | CLS_SSBO_MEMBER, binding, set_, 4, 4, TY_U32
+        self._add(e)
+
     def push_words(self, glob, n=12, used=True):
         """Push constants as uint w[n] (the NVMTL kernel grid is 12 words = 48 bytes)."""
         u = USED if used else 0
