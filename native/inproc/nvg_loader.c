@@ -628,7 +628,8 @@ static void io_trace_on(void) {
     const char *e = getenv("NVG_IO_TRACE");
     if (!e || e[0] != '1' || !M.abi) return;
     static const char *const names[] = { "nvg_fs_trace_enable", "nvg_path_trace_enable", "nvg_syscall_trace_enable",
-                                         "nvg_stdio_trace_enable", "nvg_device_trace_enable", "nvg_consumer_trace_enable" };
+                                         "nvg_stdio_trace_enable", "nvg_device_trace_enable", "nvg_consumer_trace_enable",
+                                         "nvg_system_trace_enable" };
     for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++) {
         void (*fn)(void) = (void (*)(void))dlsym(M.abi, names[i]);
         if (fn) fn();

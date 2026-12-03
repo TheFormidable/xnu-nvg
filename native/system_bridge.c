@@ -19,6 +19,8 @@
 #ifdef __APPLE__
 #include <sys/sysctl.h>
 #endif
+#include "io_trace.h"
+NVG_IO_ENABLE(nvg_system_trace_enable)
 int *nvg_errno_location(void);
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static int err(int e){
@@ -29,7 +31,15 @@ static int err(int e){
         case ENAMETOOLONG:return 36;case ENOSYS:return 38;case EOVERFLOW:return 75;
         case ENOTSUP:return 95;default:return 5;}
 }
+static long sysconf_impl(int name);
+/* NVG_IO_TRACE: each sysconf the guest asks, with its Linux name and the answer. The page size (30) is asked
+ * thousands of times and is constant, so it is not logged; it would spend the trace budget. */
 long nvg_sysconf(int name){
+    long v=sysconf_impl(name);
+    if(name!=30)nvg_io_log("sysconf",NULL,0,v,v<0?*nvg_errno_location():0,(unsigned long)(unsigned)name);
+    return v;
+}
+static long sysconf_impl(int name){
     int native;
     switch(name){
         case 0:native=_SC_ARG_MAX;break;
@@ -54,7 +64,7 @@ long nvg_sysconf(int name){
             int saved=errno,rc=sysctlbyname("hw.memsize",&bytes,&n,NULL,0),e=errno;errno=saved;
             if(rc)return fail(err(e));
             if(n!=sizeof(bytes))return fail(5);
-            long page=nvg_sysconf(30);if(page<=0)return -1;
+            long page=sysconf_impl(30);if(page<=0)return -1;
             if(bytes/(uint64_t)page>LONG_MAX)return fail(75);
             return (long)(bytes/(uint64_t)page);
         }
