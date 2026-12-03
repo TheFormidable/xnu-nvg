@@ -2197,13 +2197,16 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!arg->object||root_guest_used(r,arg->object))return 22;
     struct discovery_channel *c=worker_find_channel(r,arg->parent);
     int slot=worker_engine_slot(arg->cls);
-    if(!c||slot<0||!(r->engine_known&(1u<<slot))||!c->bound)return 22;
+    if(!c||slot<0||!(r->engine_known&(1u<<slot))||!c->bound){
+        fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x channel=%u class_known=%u bound=%u\n",arg->cls,arg->parent,!!c,slot>=0&&!!(r->engine_known&(1u<<slot)),c?c->bound:0);return 22;
+    }
     uint32_t p[4]={0},size=arg->size;
     if(arg->params){
         if(size!=(arg->cls==NVG_RM_COPY?8:arg->cls==0x9072u?12:16))return 95;
         int rc=caps_copyin(p,arg->params,size);if(rc)return rc;
         if(arg->cls==NVG_RM_COPY){if(p[0]!=1||!worker_engine_known(r,p[1]))return 95;}
         else if(arg->cls==0x9072u){
+            fprintf(stderr,"NVG_ICD_DISPLAY_SW_INPUT head=%u mask=0x%x caps=0x%x\n",p[0],p[1],p[2]);
             /* NV9072 allocation: logicalHeadId, displayMask, caps.
              * Native RM validates the actual head and active display mask.
              * Allocation only; no display modesetting controls. */
@@ -2795,12 +2798,18 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
     struct discovery_heap_extra *extra=NULL;
     if(arg->object)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==arg->object){extra=&r->heaps[k];slot=&extra->handle;break;}
     if(!*slot||arg->object!=*slot||arg->parent!=r->device_guest)return 22;
-    if(worker_channel_dependency(r,arg->object))return 16;
-    for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object)return 16;
-    for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)if(r->sems[k].native&&(r->sems[k].memory==arg->object||r->sems[k].max_memory==arg->object))return 16;
+    if(worker_channel_dependency(r,arg->object)){fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=channel\n",arg->object);return 16;}
+    for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object){
+        fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=notifier dependency=0x%x\n",arg->object,r->notifiers[k].guest);return 16;
+    }
+    for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)if(r->sems[k].native&&(r->sems[k].memory==arg->object||r->sems[k].max_memory==arg->object)){
+        fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=semaphore dependency=0x%x\n",arg->object,r->sems[k].guest);return 16;
+    }
     if(extra){
         if(extra->virt&&extra->bound_memory){uint32_t status=0;int rc=unbind_extra_heap(o,r,extra,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
-        if(!extra->virt)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].bound_memory==extra->handle)return 16;
+        if(!extra->virt)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].bound_memory==extra->handle){
+            fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=dma dependency=0x%x\n",arg->object,r->heaps[k].handle);return 16;
+        }
         if(extra->mapping.map_target){uint32_t status=0;int rc=release_subres_mapping(o,r,&extra->mapping,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     }
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=*slot,.status=UINT32_MAX};
