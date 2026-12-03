@@ -1312,6 +1312,45 @@ static int worker_zbc_entry(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* NVIDIA ctrl9096.h: client-owned ZBC clear values, no raw register writes.
+ * RM chooses the table entry, enforces capacity, and owns its lifetime. */
+static int worker_zbc_set(nvg_vfd fd,struct nvg_rm_control *arg){
+    const uint32_t color_formats[]={0,1,2,4,8,12,16,20,22,24,28,32,36,40,44,48,52,56,60,64};
+    unsigned type=arg->cmd==0x90960101u?1:arg->cmd==0x90960102u?2:3;
+    uint32_t size=type==1?40:12,fmt=type==1?8:1,skip=type==1?36:8;
+    if(arg->flags||arg->size!=size)return 95;
+    uint32_t p[10]={0};
+    int rc=caps_copyin(p,arg->params,size);if(rc)return rc;
+    /* bSkipL2Table is a verification-platform feature, not a client option. */
+    if(((uint8_t*)p)[skip])return 95;
+    memset((uint8_t*)p+skip,0,4);
+    int format_ok=0;
+    if(type==1){
+        for(unsigned k=0;k<sizeof(color_formats)/sizeof(color_formats[0]);k++)if(p[fmt]==color_formats[k])format_ok=1;
+    }else format_ok=p[fmt]==1;
+    if(!format_ok||(type==3&&p[0]>255))return 95;
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        struct discovery_subres *z=NULL;
+        if(r)for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)
+            if(r->subres[k].guest==arg->object&&r->subres[k].cls==NVG_RM_ZBC)z=&r->subres[k];
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!z||!z->native)rc=22;
+        else if(!(z->zbc_known&(1u<<(type-1))))rc=95;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=z->native,.cmd=arg->cmd,.params=(uintptr_t)p,.size=size,.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=z->native||q.cmd!=arg->cmd||q.flags||q.params!=(uintptr_t)p||q.size!=size||q.status==UINT32_MAX))rc=5;
+            if(!rc)arg->status=q.status;
+            fprintf(stderr,"NVG_ZBC_SET_NATIVE type=%u rc=%d status=0x%x\n",type,rc,q.status);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int worker_legacy_engines(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_count_pointer))return 95;
     struct nvg_count_pointer in={0};
@@ -1335,6 +1374,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==0x2080200au)return worker_perf_boost(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_SIZE)return worker_zbc_range(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_ENTRY)return worker_zbc_entry(fd,arg);
+    if(arg->cmd==0x90960101u||arg->cmd==0x90960102u||arg->cmd==0x90960105u)return worker_zbc_set(fd,arg);
     if(arg->cmd==NVG_ENGINE_LIST_LEGACY)return worker_legacy_engines(fd,arg);
     if(arg->cmd==NVG_ADDR_SPACE_TYPE)return worker_addr_space(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO_LEGACY)return legacy_gpu_info(fd,arg);
