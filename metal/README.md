@@ -20,6 +20,7 @@ research of an independent XNU kernel driver may start, but the operating kext i
 | `caps/features-620.70.06.txt` | the extensions and features the driver really announces (293 device extensions), analysed in `docs/09-capacidades-medidas.md` |
 | `caps/caps-620.70.06-decoded.json` | the same driver measured on the Mac with `nvg_caps_dump`, feature bits named by `native/inproc/decode_caps.py`, queue families and memory types |
 | `docs/spec/spi-census-MetalTest.json` | which Objective-C messages Apple's frameworks sent to the Metal plugin while MetalTest ran, classified by role (docs/10) |
+| `../native/inproc/nvg_ngi.c` | NGI v1 first slice: `nvg_runtime_open/close/error/vk/identity/caps` over the existing facade, without changing it (`native/build_ngi.sh [--run]`, Mac) |
 | `../native/inproc/nvg_caps_dump.c` | read-only dump of the proprietary driver's extensions and features (`native/build_caps_dump.sh --run`) |
 
 Host tests: `bash native/test_rmt_table.sh` and `python3 -I metal/caps/check_caps.py` (Linux and macOS). The behaviour specification of the frontal is `docs/spec/spi-census.md`.
