@@ -11,7 +11,7 @@
 #endif
 #define MAX 128
 #define DISCOVERY_ROOT_MAX 8
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,legacy_guest,legacy_native,display_guest,display_native,share_client;uint64_t va_base,va_limit;int probed,attached,numa_known;int32_t numa;};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,legacy_guest,legacy_native,display_guest,display_native,share_client;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
@@ -23,7 +23,10 @@ static int root_guest_used(const struct discovery_root *r,uint32_t h){
     return h&&(h==r->handle||h==r->device_guest||h==r->subdevice_guest||
         h==r->va_guest||h==r->heap_memory||h==r->legacy_guest||h==r->display_guest);
 }
-static int root_access(const struct discovery_root *r){return r->attached||(r->device_native&&r->share_client);}
+/* Native Device allocation is itself proof of access; observing the global
+ * attachment list alone is never proof of an owned Device or attach action. */
+static int root_access(const struct discovery_root *r){return r->attached||r->device_native;}
+static int root_registration_proof(const struct discovery_root *r){return r->attached||(r->attached_seen&&r->numa_known);}
 struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie,attach_cookie;int attach_pinned,export_state;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
@@ -200,7 +203,7 @@ int nvg_vfd_index(nvg_vfd fd,uint32_t *out){
 static int discovery_registration_allowed(const struct object *p){
     if(!p->card_known||p->root_uncertain)return 0;
     for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++)
-        if(p->roots[k].handle&&p->roots[k].attached)return 1;
+        if(p->roots[k].handle&&root_registration_proof(&p->roots[k]))return 1;
     return 0;
 }
 /* Linux NV_ESC_ATTACH_GPUS_TO_FD holds a device reference per nonzero
@@ -265,7 +268,10 @@ int nvg_vfd_register(nvg_vfd child,nvg_vfd parent){
         if(!c->device||p->device||ci==pi)rc=22;
         else if(c->parent_plus_one)rc=16;
         else if(!register_query)rc=95;
-        else if(root_discovery&&!discovery_registration_allowed(p))rc=22;
+        else if(root_discovery&&!discovery_registration_allowed(p)){
+            fprintf(stderr,"NVG_REGISTER_PROOF_REFUSED card=%d uncertain=%d\n",p->card_known,p->root_uncertain);
+            rc=22;
+        }
         else{
             uint32_t index=0;
             rc=index_query(context,p->cookie,&index);
@@ -301,7 +307,7 @@ int nvg_vfd_numa_info(nvg_vfd fd,struct nvg_numa_info *arg){
                 int known=0,conflict=0;
                 for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++){
                     const struct discovery_root *root=&p->roots[k];
-                    if(root->handle&&root->attached&&root->numa_known){
+                    if(root->handle&&root_registration_proof(root)&&root->numa_known){
                         if(root->numa==-1)known=1;else conflict=1;
                     }
                 }
@@ -995,8 +1001,15 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                             data.active.devices[0].compute_instance!=NVG_GPU_INVALID_ID))rc=5;
                         if(!rc)memset(data.active.devices+data.active.count,0,
                             (NVG_GPU_ACTIVE_MAX-data.active.count)*sizeof(data.active.devices[0]));
-                    }else if(arg->cmd==NVG_GPU_ATTACHED_IDS)
+                    }else if(arg->cmd==NVG_GPU_ATTACHED_IDS){
                         rc=validate_ids(data.attached.ids,o->gpu_id,&n);
+                        if(!rc){
+                            root->attached_seen=n==1;
+                            /* Require ID_INFO after this observation before
+                             * accepting a new observer-only registration. */
+                            if(!root->attached&&!root->device_native)root->numa_known=0;
+                        }
+                    }
                     else if(arg->cmd==NVG_GPU_PCI_INFO&&
                             (data.pci.gpu_id!=o->gpu_id||data.pci.bus>255||data.pci.slot>31))rc=5;
                     else if(arg->cmd==NVG_GPU_ID_INFO&&data.info.gpu_id!=o->gpu_id)rc=5;
@@ -1031,6 +1044,13 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                     }
                     if(!rc&&transition){
                         root->attached=arg->cmd==NVG_GPU_ATTACH_IDS;
+                        if(!root->attached){
+                            /* An explicit detach may change the global list.
+                             * Invalidate observations, not owned native Devices. */
+                            for(unsigned k=0;k<MAX;k++)if(objects[k].refs&&!objects[k].device&&
+                               objects[k].card_known&&objects[k].gpu_id==o->gpu_id)
+                                for(unsigned j=0;j<DISCOVERY_ROOT_MAX;j++)objects[k].roots[j].attached_seen=0;
+                        }
                         /* Require a fresh physical ID result after reattach. */
                         root->numa_known=0;
                     }
@@ -1351,7 +1371,7 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
        d.target_device||d.flags!=4u||d.va_size||d.va_start||d.va_limit||
        d.va_mode||d.pad||d.pad2)return 95;
     const uint32_t share=d.share;
-    if(share==r->handle){if(!r->attached)return 22;}
+    if(share==r->handle){if(!root_registration_proof(r))return 22;}
     else{
         /* The next reference client is on a distinct control connection.
          * Resolve only a unique live root in this worker's own registry.
@@ -1364,7 +1384,7 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
             if(candidate){s=candidate;source=&objects[k];matches++;}
         }
         if(matches!=1||!s||!source||source->root_uncertain||!source->card_known||
-           source->gpu_id!=o->gpu_id||!s->attached||!s->numa_known||!s->device_native||
+           source->gpu_id!=o->gpu_id||!root_access(s)||!s->numa_known||!s->device_native||
            s->device_instance!=r->device_instance||s->subdevice_instance!=r->subdevice_instance)return 22;
         if(source!=o)fprintf(stderr,"NVG_SHARED_DEVICE_CROSS_CONTROL client=0x%x share=0x%x\n",r->handle,share);
     }
@@ -1382,7 +1402,8 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
     }
     if(!q.status&&share!=r->handle)
         fprintf(stderr,"NVG_SHARED_DEVICE_NATIVE client=0x%x share=0x%x native_object=0x%x\n",r->handle,share,q.object);
-    if(!q.status){r->device_guest=arg->object;r->device_native=q.object;r->share_client=share==r->handle?0:share;}
+    if(!q.status){r->device_guest=arg->object;r->device_native=q.object;r->share_client=share==r->handle?0:share;
+        if(!r->attached)fprintf(stderr,"NVG_OBSERVED_DEVICE_NATIVE client=0x%x native_object=0x%x\n",r->handle,q.object);}
     arg->status=q.status;
     return 0;
 }

@@ -15,6 +15,7 @@ static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);cal
 static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries,heap_allocs,heap_frees;
 static unsigned dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees,display_allocs,display_frees,extra_sub_freed,info_v2_calls;
 static int32_t numa_node=-1;
+static int attached_present=1;
 static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
     (void)p;assert(c==17);out->valid=1;out->pci.vendor_id=0x10de;
     out->pci.device_id=0x2d83;out->gpu_id=0x100;return 0;
@@ -224,6 +225,10 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         struct nvg_gpu_probed_ids *a=(void*)(uintptr_t)q->params;
         assert(q->size==sizeof(*a));
         memset(a->ids,0xff,sizeof(a->ids));memset(a->excluded,0xff,sizeof(a->excluded));a->ids[0]=0x100;
+    }else if(q->cmd==NVG_GPU_ATTACHED_IDS){
+        struct nvg_gpu_attached_ids *a=(void*)(uintptr_t)q->params;
+        assert(q->size==sizeof(*a));memset(a->ids,0xff,sizeof(a->ids));
+        if(attached_present)a->ids[0]=0x100;
     }else if(q->cmd==NVG_GPU_ID_INFO){
         struct nvg_gpu_info *a=(void*)(uintptr_t)q->params;
         assert(q->size==32&&a->gpu_id==0x100);
@@ -597,6 +602,43 @@ int main(void){
         assert(!nvg_guest_worker_close_rm()&&freed==1&&closes==2&&order[0]==23&&order[1]==17);
         assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
     }
+    /* Independent control with no GPU_ATTACH_IDS call, exactly the
+     * ordering of the third ICD control in physical stage 110. */
+    mode=0;calls=closes=roots=freed=devices=devices_freed=0;
+    assert(!nvg_vfd_init_roots(&ops,NULL,NULL,card,dev,idx,reg,alloc,release));
+    assert(!nvg_vfd_enable_root_discovery(discovery));
+    int oc=nvg_guest_open("/dev/nvidiactl",2,0),od=nvg_guest_open("/dev/nvidia0",2,0);
+    assert(oc>=3&&od>=3);
+    struct nvg_rm_card pc={0};assert(!nvg_guest_card(oc,&pc,1));
+    struct nvg_rm_alloc64 oroot={.cls=NVG_ROOT_LEGACY};
+    assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&oroot)&&!oroot.status);
+    struct nvg_gpu_attached_ids seen={0};
+    struct nvg_gpu_info oi={.gpu_id=0x100};
+    struct nvg_rm_control oq={.client=oroot.object,.object=oroot.object,.cmd=NVG_GPU_ATTACHED_IDS,
+        .params=(uintptr_t)&seen,.size=sizeof(seen)};
+    struct nvg_rm_register ox={.ctl_fd=oc};
+    attached_present=0;
+    assert(!nvg_guest_gpu_info(oc,&oq)&&!oq.status&&seen.ids[0]==UINT32_MAX);
+    oq.cmd=NVG_GPU_ID_INFO;oq.params=(uintptr_t)&oi;oq.size=sizeof(oi);
+    assert(!nvg_guest_gpu_info(oc,&oq)&&!oq.status);
+    assert(nvg_guest_ioctl_abi(od,NVG_IOCTL_REGISTER_FD,&ox)==-1&&*e==22&&!calls);
+    attached_present=1;oq.cmd=NVG_GPU_ATTACHED_IDS;oq.params=(uintptr_t)&seen;oq.size=sizeof(seen);
+    assert(!nvg_guest_gpu_info(oc,&oq)&&!oq.status&&seen.ids[0]==0x100);
+    assert(nvg_guest_ioctl_abi(od,NVG_IOCTL_REGISTER_FD,&ox)==-1&&*e==22&&!calls);
+    oq.cmd=NVG_GPU_ID_INFO;oq.params=(uintptr_t)&oi;oq.size=sizeof(oi);
+    assert(!nvg_guest_gpu_info(oc,&oq)&&!oq.status);
+    assert(!nvg_guest_ioctl_abi(od,NVG_IOCTL_REGISTER_FD,&ox)&&calls==1);
+    struct nvg_numa_info on={0};
+    assert(!nvg_guest_ioctl_abi(od,NVG_IOCTL_NUMA_INFO,&on)&&on.nid==-1);
+    oq.cmd=NVG_GPU_DETACH_IDS;oq.params=(uintptr_t)&seen;oq.size=sizeof(seen);
+    assert(nvg_guest_gpu_info(oc,&oq)==-1&&*e==22);
+    struct nvg_device_params odp={.share=oroot.object,.flags=4};
+    struct nvg_rm_alloc oda={.root=oroot.object,.parent=oroot.object,.object=0xfade0001,
+        .cls=NVG_RM_DEVICE,.params=(uintptr_t)&odp,.size=sizeof(odp)};
+    assert(!nvg_guest_root_alloc(oc,&oda)&&!oda.status&&devices==1);
+    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==2);
+    assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
+    puts("RM_WORKER_OBSERVED_ATTACH_FIXTURE PASS: global attached GPU plus fresh identity, native registration, no synthetic attach or detach");
     puts("RM_WORKER_REGISTER_FIXTURE PASS: attached owned control, alias translation, bounded device allocation, terminal cleanup on success and uncertain failure");
     puts("RM_WORKER_DEVICE_FIXTURE PASS: exact flag4, real handle mapping, duplicate and foreign free refusal");
     puts("RM_WORKER_SUBDEVICE_FIXTURE PASS: verified instance, native parent mapping, duplicate and parent lifetime checks");
