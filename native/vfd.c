@@ -15,7 +15,7 @@
 #define DISCOVERY_SUBRES_MAX 5
 #define DISCOVERY_HEAP_EXTRA_MAX 256
 #define DISCOVERY_TSG_MAX 8
-#define DISCOVERY_SPARSE_BIND_MAX 32
+#define DISCOVERY_SPARSE_BIND_MAX 256
 #define DISCOVERY_MAP_MAX (DISCOVERY_SUBRES_MAX+DISCOVERY_HEAP_EXTRA_MAX)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
 struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
@@ -58,7 +58,7 @@ static int tsg_ctx(const struct discovery_tsg *t,uint32_t guest){
 static int tsg_has_ctx(const struct discovery_tsg *t){for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(t->ctx_native[c])return 1;return 0;}
 /* Owned physical memory mapped into a subrange of an owned sparse reservation. */
 struct discovery_sparse_bind {uint32_t sparse,memory;uint64_t offset,size;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];uint32_t released_notifiers[DISCOVERY_NOTIFIER_MAX];};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
@@ -2161,7 +2161,8 @@ static int worker_alloc_notifier(struct object *o,struct nvg_rm_alloc *arg){
        q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
        (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc)o->root_uncertain=1;
-    else{if(!q.status)r->notifiers[k]=(struct discovery_notifier){.guest=arg->object, .native=q.object,.memory=in.memory,.offset=in.offset,.limit=in.limit};arg->status=q.status;}
+    else{if(!q.status){r->notifiers[k]=(struct discovery_notifier){.guest=arg->object, .native=q.object,.memory=in.memory,.offset=in.offset,.limit=in.limit};
+        for(unsigned x=0;x<DISCOVERY_NOTIFIER_MAX;x++)if(r->released_notifiers[x]==arg->object)r->released_notifiers[x]=0;}arg->status=q.status;}
     fprintf(stderr,"NVG_ICD_NOTIFIER_NATIVE rc=%d status=0x%x\n",rc,q.status);
     return rc;
 }
@@ -3074,8 +3075,8 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
     if(arg->object)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==arg->object){extra=&r->heaps[k];slot=&extra->handle;break;}
     if(!*slot||arg->object!=*slot||arg->parent!=r->device_guest)return 22;
     if(worker_channel_dependency(r,arg->object)){fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=channel\n",arg->object);return 16;}
-    for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object){
-        fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=notifier dependency=0x%x\n",arg->object,r->notifiers[k].guest);return 16;
+    for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object&&worker_channel_dependency(r,r->notifiers[k].guest)){
+        fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=live_notifier dependency=0x%x\n",arg->object,r->notifiers[k].guest);return 16;
     }
     for(unsigned k=0;k<DISCOVERY_MAPPER_MAX;k++)if(r->mappers[k].native&&r->mappers[k].notification==arg->object){
         fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=memory_mapper dependency=0x%x\n",arg->object,r->mappers[k].guest);return 16;
@@ -3094,8 +3095,21 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
         if(!extra->virt)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].bound_memory==extra->handle){
             fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=dma dependency=0x%x\n",arg->object,r->heaps[k].handle);return 16;
         }
-        if(extra->mapping.map_target){uint32_t status=0;int rc=release_subres_mapping(o,r,&extra->mapping,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     }
+    /* ICD frees backing allocations after destroying channels and only
+     * then sends NVOS00 for the legacy Context DMA that used it (observed in
+     * Stage 143). Release orphaned notifiers after proving all other
+     * dependencies are gone, before retiring their backing CPU/RM mapping,
+     * and remember each guest handle so that the later NVOS00 is answered
+     * with the RM status of the free already performed. */
+    for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object){
+        uint32_t guest=r->notifiers[k].guest,status=0;int rc=worker_free_notifier(o,r,&r->notifiers[k],&status);
+        if(rc)return rc;if(status){arg->status=status;return 0;}
+        unsigned x=0;while(x<DISCOVERY_NOTIFIER_MAX&&r->released_notifiers[x]&&r->released_notifiers[x]!=guest)x++;
+        if(x<DISCOVERY_NOTIFIER_MAX)r->released_notifiers[x]=guest;
+        fprintf(stderr,"NVG_HEAP_ORPHAN_NOTIFIER_RELEASED memory=0x%x notifier=0x%x\n",arg->object,guest);
+    }
+    if(extra&&extra->mapping.map_target){uint32_t status=0;int rc=release_subres_mapping(o,r,&extra->mapping,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=*slot,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=*slot||q.status==UINT32_MAX))rc=5;
@@ -3516,6 +3530,13 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     if((root->heap_virtual&&arg->object==root->heap_virtual)||(root->heap_memory&&arg->object==root->heap_memory))return free_discovery_heap(o,root,arg);
     if(root->va_native&&arg->object==root->va_guest)return free_discovery_va(o,root,arg);
     if(root->subdevice_native&&arg->object==root->subdevice_guest)return free_discovery_subdevice(o,root,arg);
+    /* Deferred NVOS00 of a Context DMA already released with its backing
+     * heap: report the RM status of that free (zero) once, then forget it. */
+    if(arg->object&&arg->parent==root->device_guest)for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(root->released_notifiers[k]==arg->object){
+        root->released_notifiers[k]=0;arg->status=0;
+        fprintf(stderr,"NVG_ORPHAN_NOTIFIER_FREE_ACK object=0x%x\n",arg->object);
+        return 0;
+    }
     if(arg->object!=arg->root)return free_discovery_device(o,root,arg);
     if(root->device_native)return 16;
     if(arg->parent&&arg->parent!=arg->root)return 22;
@@ -3907,10 +3928,23 @@ int nvg_vfd_zero_memory(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){r
  * A fixed offset must lie in the reservation; RM's chosen offset is checked
  * against the reservation and the binding is recorded so the physical
  * memory cannot be freed while mapped. */
+/* Sparse binds into a reservation (NVOS46 with an NV01_MEMORY_VIRTUAL
+ * sparse handle). The reservation itself is admitted only 64 KiB-aligned and
+ * 64 KiB-granular, so every bind is checked at that granularity on input and
+ * on RM's reply. NVOS46_FLAGS_PAGE_SIZE (bits 11:8, nvos.h 620.70.06) picks
+ * the GPU page size: DEFAULT(0) lets RM use the reservation's big-page size,
+ * 4KB(1) and BOTH(3) would allow 4 KiB-granular PTEs that the 64 KiB bounds
+ * here cannot describe, so they are refused; BIG(2), HUGE(4), 512M(5) and
+ * 256G(6) imply alignment of at least 64 KiB, for which the 64 KiB check is a
+ * lower bound and RM enforces the rest with its own status. The ICD uses
+ * DEFAULT (flags 0x8 and 0x8008, Stage 143). On a malformed RM reply with
+ * success status the returned range is unmapped natively; the root becomes
+ * uncertain only when that rollback does not succeed. */
 static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,struct discovery_heap_extra *sp,struct discovery_heap_extra *phys,struct nvg_dma_map *arg){
     int fixed=(arg->flags&0x8000u)!=0;
+    unsigned page=(arg->flags>>8)&15u;
     if(arg->offset||arg->flags2||arg->kind||!arg->length||(arg->length&65535u)||arg->length>phys->size||
-       (arg->flags&~0x8f0bu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6)return 95;
+       (arg->flags&~0x8f0bu)||(arg->flags&3u)==3||page==1||page==3||page>6)return 95;
     if(fixed?((arg->dma_offset&65535u)||arg->dma_offset<sp->offset||arg->dma_offset-sp->offset>=sp->size||
               arg->length>sp->size-(arg->dma_offset-sp->offset)):arg->dma_offset!=0)return 95;
     for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
@@ -3927,8 +3961,25 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
         q.offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
     if(!rc&&!q.status){
         uint64_t rel=q.dma_offset-sp->offset;
-        if(q.dma_offset<sp->offset||rel>=sp->size||q.length>sp->size-rel||(fixed&&q.dma_offset!=arg->dma_offset))rc=5;
-        else r->sparse_binds[slot]=(struct discovery_sparse_bind){.sparse=sp->handle,.memory=phys->handle,.offset=q.dma_offset,.size=q.length};
+        if(q.dma_offset<sp->offset||rel>=sp->size||q.length>sp->size-rel||(q.dma_offset&65535u)||(fixed&&q.dma_offset!=arg->dma_offset))rc=5;
+        for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX&&!rc;k++){
+            const struct discovery_sparse_bind *b=&r->sparse_binds[k];
+            if(b->sparse==sp->handle&&q.dma_offset<b->offset+b->size&&b->offset<q.dma_offset+q.length)rc=5;
+        }
+        if(!rc)r->sparse_binds[slot]=(struct discovery_sparse_bind){.sparse=sp->handle,.memory=phys->handle,.offset=q.dma_offset,.size=q.length};
+        else if(q.root==r->handle&&q.device==r->device_native&&q.dma==sp->handle&&q.memory==phys->handle&&q.length==arg->length){
+            struct nvg_dma_unmap u={.root=r->handle,.device=r->device_native,.dma=sp->handle,.memory=phys->handle,
+                .dma_offset=q.dma_offset,.size=q.length,.status=UINT32_MAX};
+            int urc=dma_unmap(context,o->cookie,&u);
+            int undone=!urc&&!u.status&&u.root==r->handle&&u.device==r->device_native&&u.dma==sp->handle&&
+                u.memory==phys->handle&&u.dma_offset==q.dma_offset;
+            fprintf(stderr,"NVG_WORKER_SPARSE_MAP_ROLLBACK rc=%d status=0x%x offset=0x%llx bytes=0x%llx undone=%d\n",
+                urc,u.status,(unsigned long long)q.dma_offset,(unsigned long long)q.length,undone);
+            if(undone){
+                fprintf(stderr,"NVG_WORKER_SPARSE_MAP_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x offset=0x%llx\n",rc,q.status,(unsigned long long)arg->length,arg->flags,(unsigned long long)q.dma_offset);
+                return rc;
+            }
+        }
     }
     if(rc)o->root_uncertain=1;
     else{arg->status=q.status;arg->dma_offset=q.dma_offset;}
@@ -4339,6 +4390,7 @@ int nvg_vfd_os_event(nvg_vfd fd,int guest_fd,int release,struct nvg_os_event *ar
  * must be a registered event file. Sleeps happen in Fable's selector 6
  * without the registry lock, with the object pinned. Nothing is synthesized:
  * readiness comes only from the kernel count. */
+#define NVG_EVENT_BACKOFF_US 2000u
 static int64_t event_now_us(void){
     struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return -1;
     return (int64_t)t.tv_sec*1000000+t.tv_nsec/1000;
@@ -4352,32 +4404,64 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
     for(;;){
         pthread_mutex_lock(&lock);
         int rc=0,ready_count=0;unsigned pin=MAX;uintptr_t cookie=0;uint32_t seen=0;
+        uint32_t snapshot[MAX]={0};unsigned char sampled[MAX]={0},consume[MAX]={0};
+        for(unsigned k=0;k<n;k++){revents[k]=0;}
         for(unsigned k=0;k<n&&!rc;k++){
             revents[k]=0;
             int i=find(fds[k]);
-            if(!ready||i<0){rc=9;break;}
-            struct object *d=&objects[handles[i].object];
+            if(!ready||i<0){revents[k]=32;ready_count++;continue;}
+            unsigned j=handles[i].object;
+            struct object *d=&objects[j];
             if(!d->device||!d->event_registered||!event_wait){rc=95;break;}
-            uint64_t now=0;
-            rc=event_wait(context,d->cookie,d->event_seen,0,&now);
-            if(rc)break;
-            if((uint32_t)now!=d->event_seen&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){
-                revents[k]=events[k]&(NVG_POLLIN|NVG_POLLPRI);d->event_seen=(uint32_t)now;ready_count++;
+            if(!sampled[j]){
+                uint64_t now=0;rc=event_wait(context,d->cookie,d->event_seen,0,&now);
+                if(rc)break;
+                snapshot[j]=(uint32_t)now;sampled[j]=1;
             }
-            if(pin==MAX){pin=handles[i].object;cookie=d->cookie;seen=d->event_seen;}
+            if(snapshot[j]!=d->event_seen&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){
+                revents[k]=events[k]&(NVG_POLLIN|NVG_POLLPRI);consume[j]=1;ready_count++;
+            }
+            if(pin==MAX&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){pin=j;cookie=d->cookie;seen=d->event_seen;}
         }
+        /* Commit observations only after the entire set has been validated.
+         * Duplicate descriptors and aliases see the same count transition. */
+        if(!rc)for(unsigned j=0;j<MAX;j++)if(consume[j])objects[j].event_seen=snapshot[j];
         if(rc||ready_count||!timeout_ms){pthread_mutex_unlock(&lock);if(!rc)*count=ready_count;return rc;}
         int64_t now_us=event_now_us();
         if(now_us<0){pthread_mutex_unlock(&lock);return 5;}
         if(deadline>=0&&now_us>=deadline){pthread_mutex_unlock(&lock);return 0;}
         uint64_t slice=n==1?NVG_EVENT_WAIT_MAX_US:2000u;
         if(deadline>=0&&(uint64_t)(deadline-now_us)<slice)slice=(uint64_t)(deadline-now_us);
+        if(pin==MAX){
+            pthread_mutex_unlock(&lock);
+            struct timespec delay={.tv_sec=(time_t)(slice/1000000),.tv_nsec=(long)((slice%1000000)*1000)};
+            if(nanosleep(&delay,NULL))return 4;
+            continue;
+        }
         objects[pin].refs++;
         pthread_mutex_unlock(&lock);
         uint64_t out=0;
         rc=event_wait(context,cookie,seen,(uint32_t)slice,&out);
         pthread_mutex_lock(&lock);release_object(pin);pthread_mutex_unlock(&lock);
         if(rc)return rc;
+        /* Fable selector 6: CAPPED (5) cannot sleep; ABORTED (6) is
+         * interruption; SPURIOUS (7) is not readiness. Back off on the
+         * former/latter instead of looping at full CPU speed: a real pause of
+         * NVG_EVENT_BACKOFF_US (milliseconds scale), never longer than the
+         * slice nor past the caller's deadline. All values are in us. */
+        unsigned reason=(unsigned)((out>>32)&0xffu);
+        if(reason==6&&(uint32_t)out==seen)return 4;
+        if((reason==5||reason==7)&&(uint32_t)out==seen){
+            uint64_t pause=slice<NVG_EVENT_BACKOFF_US?slice:NVG_EVENT_BACKOFF_US;
+            if(deadline>=0){
+                int64_t t=event_now_us();
+                if(t<0)return 5;
+                if(t>=deadline)continue;
+                if((uint64_t)(deadline-t)<pause)pause=(uint64_t)(deadline-t);
+            }
+            struct timespec delay={.tv_sec=(time_t)(pause/1000000),.tv_nsec=(long)((pause%1000000)*1000)};
+            if(nanosleep(&delay,NULL))return 4;
+        }
     }
 }
 

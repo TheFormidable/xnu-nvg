@@ -111,39 +111,57 @@ static int16_t poll_out(short v){
     if(v&POLLNVAL)f|=32;
     return f;
 }
+/* Host descriptors are pinned once. RM descriptors have no host fd, so
+ * mixed sets use bounded host waits interleaved with real RM snapshots.
+ * No synthetic GPU readiness. Preserve the single-source fast paths. */
+static int64_t poll_clock_ms(void){
+    struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return -1;
+    return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
+}
 int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
     if(n>LIMIT)return fail(22);
     if(n&&!g)return fail(14);
-    /* RM OS-event files have no host descriptor: a poll set made only of
-     * guest device files is answered from their kernel event counts. */
-    size_t devices=0,active=0;
-    for(size_t i=0;i<n;i++)if(g[i].fd>=0){active++;if(nvg_guest_device_role(g[i].fd)==2)devices++;}
-    if(devices){
-        if(devices!=active||active>64)return fail(95);
-        int fds[64];int16_t ev[64],rev[64];size_t map[64],m=0;
-        for(size_t i=0;i<n;i++){g[i].revents=0;if(g[i].fd>=0){map[m]=i;fds[m]=g[i].fd;ev[m]=g[i].events;m++;}}
-        int count=nvg_guest_event_poll(fds,ev,rev,m,timeout);
-        if(count<0)return -1;
-        for(size_t k=0;k<m;k++)g[map[k]].revents=rev[k];
-        return count;
-    }
     struct pollfd p[LIMIT];int16_t result[LIMIT]={0};int ge=*nvg_errno_location(),invalid=0,error=0;
+    int fds[128];int16_t ev[128],rev[128];size_t map[128],m=0,hosts=0;
     for(size_t i=0;i<n;i++){p[i].fd=-1;p[i].events=0;p[i].revents=0;}
     for(size_t i=0;i<n;i++){
         if(g[i].fd<0)continue;
         if((uint16_t)g[i].events&~(1|2|4|8|16|32)){error=95;break;}
+        if(nvg_guest_device_role(g[i].fd)==2){
+            if(m==128){error=22;break;}
+            map[m]=i;fds[m]=g[i].fd;ev[m]=g[i].events;m++;continue;
+        }
         int fd=nvg_guest_pin_native(g[i].fd);
         if(fd<0){
             int e=*nvg_errno_location();
             if(e==9){result[i]=32;invalid++;continue;}
             error=e;break;
         }
-        p[i].fd=fd;p[i].events=poll_in((uint16_t)g[i].events);
+        p[i].fd=fd;p[i].events=poll_in((uint16_t)g[i].events);hosts++;
     }
     int rc=-1;
-    if(!error){
+    if(!error&&!m){
         int old=errno;rc=poll(p,(nfds_t)n,invalid?0:timeout);int e=errno;errno=old;
         if(rc<0)error=err(e);
+    }else if(!error&&!hosts){
+        rc=nvg_guest_event_poll(fds,ev,rev,m,invalid?0:timeout);
+        if(rc<0)error=*nvg_errno_location();
+        else for(size_t k=0;k<m;k++)result[map[k]]=rev[k];
+    }else if(!error){
+        int64_t start=poll_clock_ms(),deadline=timeout<0?-1:start+timeout;
+        if(start<0)error=5;
+        for(int slice=0;!error;){
+            int old=errno;rc=poll(p,(nfds_t)n,slice);int e=errno;errno=old;
+            if(rc<0){error=err(e);break;}
+            int count=nvg_guest_event_poll(fds,ev,rev,m,0);
+            if(count<0){error=*nvg_errno_location();break;}
+            for(size_t k=0;k<m;k++)result[map[k]]=rev[k];
+            if(rc||count||invalid||!timeout)break;
+            int64_t now=poll_clock_ms();
+            if(now<0){error=5;break;}
+            if(deadline>=0&&now>=deadline)break;
+            slice=deadline<0||deadline-now>2?2:(int)(deadline-now);
+        }
     }
     for(size_t i=0;i<n;i++)drop(p[i].fd);
     if(error)return fail(error);
