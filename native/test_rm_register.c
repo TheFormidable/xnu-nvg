@@ -1313,7 +1313,20 @@ int main(void){
         pf.events=3;assert(nvg_guest_poll(&pf,1,0)==-1&&*e==95);
         assert(nvg_guest_ioctl_abi(ef,NVG_IOCTL_FREE_OS_EVENT,&fe)==-1&&*e==22);
         assert(!nvg_guest_close(ef));
-        puts("RM_WORKER_OS_EVENT_FIXTURE PASS: self-named event file, owned client/device, Fable identity, single registration, dataless kernel-count readiness, mixed poll refusal and free");
+        /* Linux order: open, REGISTER_FD to the owning control, then ALLOC. */
+        int rf=nvg_guest_open("/dev/nvidia0",2,0);assert(rf>=3);
+        struct nvg_rm_register rx={.ctl_fd=oc};
+        int rr_rc=nvg_guest_ioctl_abi(rf,NVG_IOCTL_REGISTER_FD,&rx);
+        printf("RM_WORKER_OS_EVENT_REGISTERED register_rc=%d\n",rr_rc);
+        assert(!rr_rc);{
+            struct nvg_os_event rv={.client=oroot.object,.device=oda.object,.fd=(uint32_t)rf};
+            unsigned calls0=os_event_calls;
+            assert(!nvg_guest_ioctl_abi(rf,NVG_IOCTL_ALLOC_OS_EVENT,&rv)&&!rv.status&&os_event_calls==calls0+1);
+            struct nvg_pollfd rpf={.fd=rf,.events=3};assert(nvg_guest_poll(&rpf,1,0)==0);
+            assert(!nvg_guest_ioctl_abi(rf,NVG_IOCTL_FREE_OS_EVENT,&rv)&&!rv.status&&os_event_calls==calls0+2);
+        }
+        assert(!nvg_guest_close(rf));
+        puts("RM_WORKER_OS_EVENT_FIXTURE PASS: self-named event file (unregistered or registered to the owning control), owned client/device, Fable identity, single registration, dataless kernel-count readiness, mixed poll refusal and free");
     }
     /* Prepare the real worker hierarchy for a multi-channel fixture. */
     struct nvg_class_list channel_classes={0};
@@ -1497,7 +1510,7 @@ int main(void){
     assert(!nvg_guest_root_free(oc,&local_free)&&!local_free.status);
     puts("RM_WORKER_ICD_LOCAL_MAP_FIXTURE PASS: 512KiB arena, native mapping, update and two-phase release");
     puts("RM_WORKER_ICD_HEAP_MAP_FIXTURE PASS: control sink, exact owned allocation, claim and two-phase release");
-    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==10&&regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==7&&map_rm_ends==7);
+    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==11&&regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==7&&map_rm_ends==7);
     puts("RM_WORKER_RUSD_MAPPING_FIXTURE PASS: exact read-only RUSD bytes, rounded guest page, separate control sink and terminal release");
     puts("RM_WORKER_DUAL_USERMODE_FIXTURE PASS: concurrent BAR1 and BAR0 USERMODE objects, recycled guest fd, distinct addresses, cross-address refusal and terminal release");
     assert(nvg_guest_empty()&&!nvg_vfd_shutdown());

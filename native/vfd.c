@@ -4019,7 +4019,8 @@ int nvg_vfd_shutdown(void){
 }
 
 /* Linux OS events. ALLOC/FREE_OS_EVENT arrive on the event file itself
- * (an unregistered /dev/nvidia0 description) and name an owned RM client
+ * (a /dev/nvidia0 description, unregistered or registered to the control
+ * that owns the client) and name an owned RM client
  * and its device. The escape is sent on that file's own Fable connection,
  * so RM records that connection as the event's file and nv_post_event bumps
  * its count; the fd field becomes the connection identity RM looks up. */
@@ -4053,10 +4054,22 @@ int nvg_vfd_os_event(nvg_vfd fd,int guest_fd,int release,struct nvg_os_event *ar
         struct discovery_root *r=event_root(arg->client,&o);
         if(!d->device)rc=25;
         else if(!os_event||!event_wait||!index_query)rc=95;
-        else if(d->registration_confirmed||d->parent_plus_one)rc=22;   /* a registered device file is not an event file */
         else if(release?!d->event_registered:d->event_registered)rc=release?22:16;
         else if(release&&(arg->client!=d->event_client||arg->device!=d->event_device))rc=22;
-        else if(!r||o->root_uncertain||!root_access(r)||!r->device_native||arg->device!=r->device_guest)rc=22;
+        else if(!r||o->root_uncertain||!root_access(r)||!r->device_native||arg->device!=r->device_guest){
+            fprintf(stderr,"NVG_OS_EVENT_ROOT_REFUSED client=0x%x device=0x%x root=%d uncertain=%d access=%d device_native=0x%x device_guest=0x%x\n",
+                    arg->client,arg->device,!!r,r?o->root_uncertain:-1,r?root_access(r):-1,r?r->device_native:0,r?r->device_guest:0);
+            rc=22;
+        }
+        /* Linux ICDs register the event file to their control file before
+         * ALLOC_OS_EVENT. It must then be registered to the control that
+         * owns the client; an unregistered file is its own event file. */
+        else if((d->parent_plus_one||d->registration_confirmed)&&
+                (!d->registration_confirmed||d->parent_plus_one!=(unsigned)(o-objects)+1)){
+            fprintf(stderr,"NVG_OS_EVENT_FILE_REFUSED registered=%d parent=%u owner=%u\n",
+                    d->registration_confirmed,d->parent_plus_one,(unsigned)(o-objects)+1);
+            rc=22;
+        }
         else{
             uint32_t index=0;
             rc=index_query(context,d->cookie,&index);
