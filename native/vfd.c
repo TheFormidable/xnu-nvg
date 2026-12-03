@@ -3134,7 +3134,12 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
         return ((a->attr==0xa2000000u||a->attr==0xa2800000u)&&(a->attr2==4||a->attr2==8))||
                ((a->attr==0x42000000u||a->attr==0x42800000u||a->attr==0x22800000u||a->attr==0x22000000u)&&
                 (a->attr2==4||a->attr2==8))||
-               (a->attr==0x800000u&&a->attr2==4);
+               (a->attr==0x800000u&&a->attr2==4)||
+               /* Stage 144: CPU-mappable VIDMEM with default page size
+                * (attr 0: VIDMEM, UNCACHED, default physicality), tried by
+                * the ICD for its descriptor/constant upload pool before it
+                * falls back to sysmem. RM/BAR1 decide mappability. */
+               (!a->attr&&a->attr2==4);
     if(a->flags==0x1400du&&!a->alignment)
         return (!a->attr&&a->attr2==4)||(a->attr==0x42000000u&&a->attr2==8);
     if(a->flags==0xc00du&&!a->alignment&&a->attr2==4)
@@ -3152,6 +3157,21 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
         return !(a->size&65535u);
     return 0;
 }
+/* Field-decoded NVOS32 attr (nvos.h 620.70.06) for typed image VA
+ * reservations: TEXTURE (color) or DEPTH, single-sample, block-linear,
+ * 64 KiB pages in VIDMEM, default physicality/coherency, compression NONE
+ * or ANY, no ZCULL, snoop, coverage or reserved-heap bits. Z type and
+ * ZS packing are only meaningful (and only accepted) for DEPTH. Observed:
+ * TEXTURE 0x1022004 (RGBA8), DEPTH 0x1160004 (D32 float, ZS_PACKING Z32). */
+static int typed_sparse_attr(uint32_t type,uint32_t attr){
+    uint32_t compr=(attr>>12)&3u,format=(attr>>16)&3u,ztype=(attr>>18)&1u,zs=(attr>>19)&7u;
+    if(type!=1&&type!=2)return 0;
+    if(attr&((1u<<3)|(15u<<4)|(3u<<8)|(3u<<10)|(1u<<14)|(1u<<22)))return 0;
+    if((compr!=0&&compr!=2)||format!=2)return 0;
+    if(type==2&&(ztype||zs))return 0;
+    if(((attr>>23)&3u)!=2||((attr>>25)&3u)||((attr>>27)&3u)||((attr>>29)&7u))return 0;
+    return 1;
+}
 static int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a))return 1;
     /* Sparse GPU VA reservation with a client-provided name: NVOS32 flags
@@ -3163,12 +3183,16 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
     /* Stage 144: the same sparse reservation for compressible device-local
      * memory, NVOS32_TYPE_TEXTURE (2) with attr DEPTH_32|COMPR_ANY|
      * FORMAT_BLOCK_LINEAR|PAGE_SIZE_BIG. Still a VA reservation only. */
-    if(a->flags==0x40ac10du&&a->owner==0x474c0000u&&a->memory&&a->type==2&&a->attr==0x1022004u&&a->attr2==4&&
+    if(a->flags==0x40ac10du&&a->owner==0x474c0000u&&a->memory&&typed_sparse_attr(a->type,a->attr)&&a->attr2==4&&
        a->alignment==65536&&a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX)return 4;
     if(a->memory||!a->size||a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
     /* The supplied range is validated against the owned VASPACE below. */
     if(a->flags==0xa0000u&&!a->alignment&&!(a->size&4095u)){
         if(a->attr2==9&&(a->attr==0xaa800000u||a->attr==0x4a800000u||a->attr==0x2a800000u))return 2;
+        /* Stage 144: VA for the 2 MiB VIDMEM pool with huge pages: attr
+         * PAGE_SIZE_HUGE|PHYSICALITY_CONTIGUOUS, attr2 PAGE_SIZE_HUGE_2MB|
+         * GPU_CACHEABLE|PREFER_NO_ZBC, whole 2 MiB pages only. */
+        if(a->attr2==0x100005u&&a->attr==0x11800000u&&!(a->size&0x1fffffu))return 2;
         if(a->attr2==5&&(a->attr==0x10800000u||a->attr==0x11000000u||a->attr==0x4a800000u||a->attr==0x2a800000u||a->attr==0xaa800000u))return 2;
     }
     /* attr2 5 = ZBC PREFER_NO_ZBC|GPU_CACHEABLE; Stage 144 device-local
@@ -3182,7 +3206,11 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
 static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg,int kind){
     const struct nvg_heap_alloc *in=&arg->data.alloc;
     int virt=kind>=2,sparse=kind>=3;
-    if((kind==4?in->type!=2:in->type!=0)||in->numa||in->format||in->compr||in->zcull||in->width||in->height||in->address||in->ctag||in->offset||in->limit)return 95;
+    /* DEPTH reservations carry the surface extent (RM sizes ZCULL from
+     * it); both or neither, bounded by the Vulkan 2D image limit. */
+    int dims=kind==4&&in->type==1&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
+    if((kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0)||in->numa||in->format||in->compr||in->zcull||
+       ((in->width||in->height)&&!dims)||in->address||in->ctag||in->offset||in->limit)return 95;
     if(sparse&&(!in->range_end||root_guest_used(r,in->memory)||root_native_used(r,in->memory)))return 22;
     if(virt){
         if((!sparse&&in->owner!=r->handle)||!r->va_native||!r->legacy_native||arg->vaspace!=r->va_guest)return 95;
@@ -3194,6 +3222,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     q.data.alloc.owner=in->owner;q.data.alloc.memory=in->memory;q.data.alloc.type=in->type;q.data.alloc.flags=in->flags;q.data.alloc.attr=in->attr;
     q.data.alloc.attr2=in->attr2;q.data.alloc.size=in->size;q.data.alloc.alignment=in->alignment;
     q.data.alloc.range_begin=in->range_begin;q.data.alloc.range_end=in->range_end;
+    if(dims){q.data.alloc.width=in->width;q.data.alloc.height=in->height;}
     int rc=heap_query(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.function!=2||q.vaspace!=(virt?r->va_native:0)||q.ivc||
         q.status==UINT32_MAX||(!q.status&&(!q.data.alloc.memory||((!virt||sparse)&&q.data.alloc.memory!=in->memory)))||
@@ -3315,10 +3344,10 @@ int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
     }
     if(rc&&arg->function==2){
         const struct nvg_heap_alloc *p=&arg->data.alloc;
-        fprintf(stderr,"NVG_HEAP_REFUSED rc=%d root=0x%x parent=0x%x va=0x%x owner=0x%x memory=0x%x type=%u flags=0x%x attr=0x%x attr2=0x%x size=0x%llx alignment=0x%llx offset=0x%llx limit=0x%llx begin=0x%llx end=0x%llx address_present=%u numa=%u\n",
+        fprintf(stderr,"NVG_HEAP_REFUSED rc=%d root=0x%x parent=0x%x va=0x%x owner=0x%x memory=0x%x type=%u flags=0x%x attr=0x%x attr2=0x%x size=0x%llx alignment=0x%llx offset=0x%llx limit=0x%llx begin=0x%llx end=0x%llx address_present=%u numa=%u format=0x%x compr=0x%x zcull=0x%x stride=0x%x width=%u height=%u ctag=0x%x\n",
             rc,arg->root,arg->parent,arg->vaspace,p->owner,p->memory,p->type,p->flags,p->attr,p->attr2,
             (unsigned long long)p->size,(unsigned long long)p->alignment,(unsigned long long)p->offset,(unsigned long long)p->limit,
-            (unsigned long long)p->range_begin,(unsigned long long)p->range_end,!!p->address,p->numa);
+            (unsigned long long)p->range_begin,(unsigned long long)p->range_end,!!p->address,p->numa,p->format,p->compr,p->zcull,p->stride,p->width,p->height,p->ctag);
     }
     pthread_mutex_unlock(&lock);return rc;
 }

@@ -427,6 +427,8 @@ def run_graphics(ctx,emit,out_dir):
     results.append(render_triangle(ctx,emit,'triangle_solid',TRI,[(1.,0.,0.,1.)]*3,out_dir))
     if results[-1]['passed']:
         results.append(render_triangle(ctx,emit,'triangle_interpolated',TRI,[(1.,0.,0.,1.),(0.,1.,0.,1.),(0.,0.,1.,1.)],out_dir,clear=(0.,0.,0.,1.),tolerance=2))
+    if all(r['passed'] for r in results):
+        results.append(render_cube(ctx,emit,'cube_depth',out_dir))
     emit('graphics_summary',passed=[r['name'] for r in results if r['passed']],failed=[r['name'] for r in results if not r['passed']])
     return all(r['passed'] for r in results)
 
@@ -458,3 +460,196 @@ def run_stage144(resolve,instance,physical,mapped,abi,emit,cycles=0,graphics=Fal
         return False
     emit('stage144_vk_results',vk_results=ctx['results'])
     return ok
+
+# Stage 144b: indexed cube with vertex input, UBO descriptor set, push
+# constants and a D32 depth attachment.
+VertexBinding=S('VertexBinding',[('binding',U),('stride',U),('inputRate',U)])
+VertexAttribute=S('VertexAttribute',[('location',U),('binding',U),('format',U),('offset',U)])
+DescriptorSetLayoutBinding=S('DescriptorSetLayoutBinding',[('binding',U),('descriptorType',U),('descriptorCount',U),('stageFlags',U),('pImmutableSamplers',P)])
+DescriptorSetLayoutCreateInfo=S('DescriptorSetLayoutCreateInfo',[('sType',U),('pNext',P),('flags',U),('bindingCount',U),('pBindings',C.POINTER(DescriptorSetLayoutBinding))])
+PushConstantRange=S('PushConstantRange',[('stageFlags',U),('offset',U),('size',U)])
+DescriptorPoolSize=S('DescriptorPoolSize',[('type',U),('descriptorCount',U)])
+DescriptorPoolCreateInfo=S('DescriptorPoolCreateInfo',[('sType',U),('pNext',P),('flags',U),('maxSets',U),('poolSizeCount',U),('pPoolSizes',C.POINTER(DescriptorPoolSize))])
+DescriptorSetAllocateInfo=S('DescriptorSetAllocateInfo',[('sType',U),('pNext',P),('descriptorPool',Q),('descriptorSetCount',U),('pSetLayouts',C.POINTER(Q))])
+DescriptorBufferInfo=S('DescriptorBufferInfo',[('buffer',Q),('offset',Q),('range',Q)])
+WriteDescriptorSet=S('WriteDescriptorSet',[('sType',U),('pNext',P),('dstSet',Q),('dstBinding',U),('dstArrayElement',U),('descriptorCount',U),('descriptorType',U),('pImageInfo',P),('pBufferInfo',C.POINTER(DescriptorBufferInfo)),('pTexelBufferView',P)])
+StencilOpState=S('StencilOpState',[(n,U) for n in ('failOp','passOp','depthFailOp','compareOp','compareMask','writeMask','reference')])
+DepthStencilStateCreateInfo=S('DepthStencilStateCreateInfo',[('sType',U),('pNext',P),('flags',U),('depthTestEnable',U),('depthWriteEnable',U),('depthCompareOp',U),('depthBoundsTestEnable',U),('stencilTestEnable',U),('front',StencilOpState),('back',StencilOpState),('minDepthBounds',F),('maxDepthBounds',F)])
+LAYOUTS.update({VertexBinding:12,VertexAttribute:16,DescriptorSetLayoutBinding:24,DescriptorSetLayoutCreateInfo:32,PushConstantRange:12,
+    DescriptorPoolSize:8,DescriptorPoolCreateInfo:40,DescriptorSetAllocateInfo:40,DescriptorBufferInfo:24,WriteDescriptorSet:64,
+    StencilOpState:28,DepthStencilStateCreateInfo:104})
+
+def mat_mul(a,b):return [[sum(a[i][k]*b[k][j] for k in range(4)) for j in range(4)] for i in range(4)]
+def perspective(fovy,aspect,near,far):
+    import math;f=1/math.tan(fovy/2)
+    # Vulkan clip: y down, depth 0..1.
+    return [[f/aspect,0,0,0],[0,-f,0,0],[0,0,far/(near-far),near*far/(near-far)],[0,0,-1,0]]
+def rot_y(a):
+    import math;c,s=math.cos(a),math.sin(a);return [[c,0,s,0],[0,1,0,0],[-s,0,c,0],[0,0,0,1]]
+def rot_x(a):
+    import math;c,s=math.cos(a),math.sin(a);return [[1,0,0,0],[0,c,-s,0],[0,s,c,0],[0,0,0,1]]
+def translate(x,y,z):return [[1,0,0,x],[0,1,0,y],[0,0,1,z],[0,0,0,1]]
+FACES=[((0,0,1),(1.,0.,0.)),((0,0,-1),(0.,1.,0.)),((1,0,0),(0.,0.,1.)),((-1,0,0),(1.,1.,0.)),((0,1,0),(1.,0.,1.)),((0,-1,0),(0.,1.,1.))]
+def cube_mesh():
+    verts=[];idx=[]
+    for n,col in FACES:
+        n=list(n);a=[i for i in range(3) if n[i]==0]
+        quad=[]
+        for su,sv in ((-1,-1),(1,-1),(1,1),(-1,1)):
+            p=[0.,0.,0.]
+            for i in range(3):p[i]=float(n[i])
+            p[a[0]]=float(su);p[a[1]]=float(sv)
+            quad.append(p)
+        base=len(verts)
+        for p in quad:verts.append((p,col))
+        idx+=[base,base+1,base+2,base,base+2,base+3]
+    return verts,idx
+def project(mvp,p,w,h):
+    v=[sum(mvp[i][k]*(p[k] if k<3 else 1.) for k in range(4)) for i in range(4)]
+    x,y,z=v[0]/v[3],v[1]/v[3],v[2]/v[3]
+    return ((x+1)*w/2,(y+1)*h/2,z)
+def cube_oracle(mvp,tint,width,height,clear=(0.,0.,0.,1.),margin=1.5):
+    import math
+    verts,idx=cube_mesh();tris=[]
+    for t in range(0,len(idx),3):
+        pts=[project(mvp,verts[idx[t+k]][0],width,height) for k in range(3)]
+        tris.append((pts,verts[idx[t]][1]))
+    out={}
+    for y in range(height):
+        for x in range(width):
+            px,py=x+.5,y+.5;best=None;near_edge=False
+            for pts,col in tris:
+                (x0,y0,z0),(x1,y1,z1),(x2,y2,z2)=pts
+                den=(y1-y2)*(x0-x2)+(x2-x1)*(y0-y2)
+                if abs(den)<1e-9:continue
+                a=((y1-y2)*(px-x2)+(x2-x1)*(py-y2))/den;b=((y2-y0)*(px-x2)+(x0-x2)*(py-y2))/den;c=1-a-b
+                for (ax,ay,_),(bx,by,_) in ((pts[0],pts[1]),(pts[1],pts[2]),(pts[2],pts[0])):
+                    L=math.hypot(bx-ax,by-ay)
+                    if L and abs((bx-ax)*(ay-py)-(ax-px)*(by-ay))/L<margin and min(a,b,c)>-0.2:near_edge=True
+                if min(a,b,c)<0:continue
+                z=a*z0+b*z1+c*z2
+                if 0<=z<=1 and (best is None or z<best[0]):best=(z,col)
+            if near_edge:continue
+            if best is None:out[(x,y)]=tuple(round(255*v) for v in clear)
+            else:out[(x,y)]=tuple(round(255*best[1][k]*tint[k]) for k in range(3))+(round(255*tint[3]),)
+    return out
+
+def render_cube(ctx,emit,name,out_dir,width=256,height=256,tint=(1.,.6,1.,1.),angle=(0.6,0.75)):
+    layout_gate()
+    d=Device(ctx,emit,name);result=dict(name=name,width=width,height=height)
+    try:
+        def image(fmt,usage,aspect,label):
+            ci=d.fn('vkCreateImage',I,P,C.POINTER(ImageCreateInfo),P,C.POINTER(Q));di=d.fn('vkDestroyImage',None,P,Q,P)
+            img=Q();ii=ImageCreateInfo(sType=14,imageType=1,format=fmt,extent=Extent3D(width,height,1),mipLevels=1,arrayLayers=1,samples=1,tiling=0,usage=usage,initialLayout=0)
+            d.check('vkCreateImage',ci(d.handle,C.byref(ii),None,C.byref(img)));require(img.value,'null image')
+            d.own('image',img,lambda:di(d.handle,img,None));pos=len(d.objects)-1
+            req=MemoryRequirements();d.fn('vkGetImageMemoryRequirements',None,P,Q,C.POINTER(MemoryRequirements))(d.handle,img,C.byref(req))
+            emit('image_requirements',name=name,image=label,size=req.size,alignment=req.alignment,memory_type_bits=hex(req.memoryTypeBits))
+            mem,_,_=d.memory(req,False,pos)
+            d.check('vkBindImageMemory',d.fn('vkBindImageMemory',I,P,Q,Q,Q)(d.handle,img,mem,0))
+            view=Q();vi=ImageViewCreateInfo(sType=15,image=img.value,viewType=1,format=fmt,subresourceRange=SubresourceRange(aspect,0,1,0,1))
+            d.check('vkCreateImageView',d.fn('vkCreateImageView',I,P,C.POINTER(ImageViewCreateInfo),P,C.POINTER(Q))(d.handle,C.byref(vi),None,C.byref(view)))
+            dv=d.fn('vkDestroyImageView',None,P,Q,P);d.own('image_view',view,lambda:dv(d.handle,view,None))
+            return img,view
+        color,cview=image(37,0x10|0x1,1,'color')
+        depth,dview=image(126,0x20,2,'depth')
+        atts=(AttachmentDescription*2)(AttachmentDescription(format=37,samples=1,loadOp=1,storeOp=0,stencilLoadOp=2,stencilStoreOp=1,initialLayout=0,finalLayout=6),
+                                        AttachmentDescription(format=126,samples=1,loadOp=1,storeOp=1,stencilLoadOp=2,stencilStoreOp=1,initialLayout=0,finalLayout=3))
+        cref=AttachmentReference(0,2);dref=AttachmentReference(1,3)
+        sub=SubpassDescription(pipelineBindPoint=0,colorAttachmentCount=1,pColorAttachments=C.pointer(cref),pDepthStencilAttachment=C.cast(C.pointer(dref),P))
+        deps=(SubpassDependency*2)(SubpassDependency(0xffffffff,0,0x400|0x100,0x400|0x100,0,0x100|0x400,0),SubpassDependency(0,0xffffffff,0x400,0x1000,0x100,0x800,0))
+        rp=Q();ri=RenderPassCreateInfo(sType=38,attachmentCount=2,pAttachments=atts,subpassCount=1,pSubpasses=C.pointer(sub),dependencyCount=2,pDependencies=deps)
+        d.check('vkCreateRenderPass',d.fn('vkCreateRenderPass',I,P,C.POINTER(RenderPassCreateInfo),P,C.POINTER(Q))(d.handle,C.byref(ri),None,C.byref(rp)))
+        drp=d.fn('vkDestroyRenderPass',None,P,Q,P);d.own('render_pass',rp,lambda:drp(d.handle,rp,None))
+        fb=Q();views=(Q*2)(cview.value,dview.value);fi=FramebufferCreateInfo(sType=37,renderPass=rp.value,attachmentCount=2,pAttachments=views,width=width,height=height,layers=1)
+        d.check('vkCreateFramebuffer',d.fn('vkCreateFramebuffer',I,P,C.POINTER(FramebufferCreateInfo),P,C.POINTER(Q))(d.handle,C.byref(fi),None,C.byref(fb)))
+        dfb=d.fn('vkDestroyFramebuffer',None,P,Q,P);d.own('framebuffer',fb,lambda:dfb(d.handle,fb,None))
+        # Geometry, uniform buffer (std140 column-major mat4) and push constants.
+        verts,idx=cube_mesh()
+        vdata=b''.join(struct.pack('<6f',*p,*c) for p,c in verts);idata=struct.pack('<%dH'%len(idx),*idx)
+        vb,_,vptr,_=d.buffer(len(vdata),0x80,True);C.memmove(vptr,vdata,len(vdata))
+        ib,_,iptr,_=d.buffer(len(idata),0x40,True);C.memmove(iptr,idata,len(idata))
+        mvp=mat_mul(perspective(0.9,width/height,0.5,10.),mat_mul(translate(0,0,-4.),mat_mul(rot_x(angle[0]),rot_y(angle[1]))))
+        ubo=struct.pack('<16f',*[mvp[r][c] for c in range(4) for r in range(4)])
+        ub,_,uptr,_=d.buffer(256,0x10,True);C.memmove(uptr,ubo,len(ubo))
+        binding=DescriptorSetLayoutBinding(0,6,1,1,None)
+        dsl=Q();li=DescriptorSetLayoutCreateInfo(sType=32,bindingCount=1,pBindings=C.pointer(binding))
+        d.check('vkCreateDescriptorSetLayout',d.fn('vkCreateDescriptorSetLayout',I,P,C.POINTER(DescriptorSetLayoutCreateInfo),P,C.POINTER(Q))(d.handle,C.byref(li),None,C.byref(dsl)))
+        ddsl=d.fn('vkDestroyDescriptorSetLayout',None,P,Q,P);d.own('set_layout',dsl,lambda:ddsl(d.handle,dsl,None))
+        ps=DescriptorPoolSize(6,1);pool=Q();pi=DescriptorPoolCreateInfo(sType=33,maxSets=1,poolSizeCount=1,pPoolSizes=C.pointer(ps))
+        d.check('vkCreateDescriptorPool',d.fn('vkCreateDescriptorPool',I,P,C.POINTER(DescriptorPoolCreateInfo),P,C.POINTER(Q))(d.handle,C.byref(pi),None,C.byref(pool)))
+        ddp=d.fn('vkDestroyDescriptorPool',None,P,Q,P);d.own('descriptor_pool',pool,lambda:ddp(d.handle,pool,None))
+        layouts=(Q*1)(dsl.value);dset=Q();ai=DescriptorSetAllocateInfo(sType=34,descriptorPool=pool.value,descriptorSetCount=1,pSetLayouts=layouts)
+        d.check('vkAllocateDescriptorSets',d.fn('vkAllocateDescriptorSets',I,P,C.POINTER(DescriptorSetAllocateInfo),C.POINTER(Q))(d.handle,C.byref(ai),C.byref(dset)))
+        bi=DescriptorBufferInfo(ub.value,0,64)
+        wr=WriteDescriptorSet(sType=35,dstSet=dset.value,dstBinding=0,descriptorCount=1,descriptorType=6,pBufferInfo=C.pointer(bi))
+        d.fn('vkUpdateDescriptorSets',None,P,U,C.POINTER(WriteDescriptorSet),U,P)(d.handle,1,C.byref(wr),0,None)
+        pcr=PushConstantRange(1,0,16)
+        layout=Q();pli=PipelineLayoutCreateInfo(sType=30,setLayoutCount=1,pSetLayouts=C.cast(layouts,P),pushConstantRangeCount=1,pPushConstantRanges=C.cast(C.pointer(pcr),P))
+        d.check('vkCreatePipelineLayout',d.fn('vkCreatePipelineLayout',I,P,C.POINTER(PipelineLayoutCreateInfo),P,C.POINTER(Q))(d.handle,C.byref(pli),None,C.byref(layout)))
+        dpl=d.fn('vkDestroyPipelineLayout',None,P,Q,P);d.own('pipeline_layout',layout,lambda:dpl(d.handle,layout,None))
+        modules=[];dsm=d.fn('vkDestroyShaderModule',None,P,Q,P)
+        for stage,code in (('vertex',spirv_asm.vertex_mvp_tint()),('fragment',spirv_asm.fragment_passthrough())):
+            buf=C.create_string_buffer(code,len(code));sm=Q()
+            si=ShaderModuleCreateInfo(sType=16,codeSize=len(code),pCode=C.cast(buf,P))
+            d.check('vkCreateShaderModule',d.fn('vkCreateShaderModule',I,P,C.POINTER(ShaderModuleCreateInfo),P,C.POINTER(Q))(d.handle,C.byref(si),None,C.byref(sm)))
+            d.own('shader_module',sm,(lambda h:lambda:dsm(d.handle,h,None))(sm));modules.append(sm)
+        stages=(ShaderStageCreateInfo*2)(ShaderStageCreateInfo(sType=18,stage=1,module=modules[0].value,pName=b'main'),ShaderStageCreateInfo(sType=18,stage=0x10,module=modules[1].value,pName=b'main'))
+        vbd=VertexBinding(0,24,0);vad=(VertexAttribute*2)(VertexAttribute(0,0,106,0),VertexAttribute(1,0,106,12))
+        vin=VertexInputStateCreateInfo(sType=19,vertexBindingDescriptionCount=1,pVertexBindingDescriptions=C.cast(C.pointer(vbd),P),vertexAttributeDescriptionCount=2,pVertexAttributeDescriptions=C.cast(vad,P))
+        ia=InputAssemblyStateCreateInfo(sType=20,topology=3)
+        vp=Viewport(0,0,width,height,0,1);sc=Rect2D(0,0,width,height)
+        vps=ViewportStateCreateInfo(sType=22,viewportCount=1,pViewports=C.pointer(vp),scissorCount=1,pScissors=C.pointer(sc))
+        rs=RasterizationStateCreateInfo(sType=23,polygonMode=0,cullMode=0,frontFace=0,lineWidth=1.0)
+        ms=MultisampleStateCreateInfo(sType=24,rasterizationSamples=1)
+        ds=DepthStencilStateCreateInfo(sType=25,depthTestEnable=1,depthWriteEnable=1,depthCompareOp=1,maxDepthBounds=1.0)
+        cba=ColorBlendAttachmentState(colorWriteMask=0xf);cb=ColorBlendStateCreateInfo(sType=26,attachmentCount=1,pAttachments=C.pointer(cba))
+        gp=GraphicsPipelineCreateInfo(sType=28,stageCount=2,pStages=stages,pVertexInputState=C.pointer(vin),pInputAssemblyState=C.pointer(ia),pViewportState=C.pointer(vps),pRasterizationState=C.pointer(rs),pMultisampleState=C.pointer(ms),pDepthStencilState=C.cast(C.pointer(ds),P),pColorBlendState=C.pointer(cb),layout=layout.value,renderPass=rp.value,subpass=0,basePipelineIndex=-1)
+        pipe=Q();t0=time.monotonic()
+        rc=d.fn('vkCreateGraphicsPipelines',I,P,Q,U,C.POINTER(GraphicsPipelineCreateInfo),P,C.POINTER(Q))(d.handle,0,1,C.byref(gp),None,C.byref(pipe))
+        result['pipeline_ms']=round((time.monotonic()-t0)*1e3,2)
+        d.check('vkCreateGraphicsPipelines',rc,pipeline_present=bool(pipe.value),compile_ms=result['pipeline_ms'])
+        dp=d.fn('vkDestroyPipeline',None,P,Q,P);d.own('pipeline',pipe,lambda:dp(d.handle,pipe,None))
+        size=width*height*4
+        rb,_,rptr,_=d.buffer(size,0x2,True);C.memset(rptr,0x5a,size)
+        cmd,fence=d.commands();d.begin(cmd)
+        clr=(ClearValue*2)(ClearValue((F*4)(0.,0.,0.,1.)),ClearValue((F*4)(1.,0.,0.,0.)))
+        rbi=RenderPassBeginInfo(sType=43,renderPass=rp.value,framebuffer=fb.value,renderArea=Rect2D(0,0,width,height),clearValueCount=2,pClearValues=clr)
+        d.fn('vkCmdBeginRenderPass',None,P,C.POINTER(RenderPassBeginInfo),U)(cmd,C.byref(rbi),0)
+        d.fn('vkCmdBindPipeline',None,P,U,Q)(cmd,0,pipe)
+        sets=(Q*1)(dset.value)
+        d.fn('vkCmdBindDescriptorSets',None,P,U,Q,U,U,C.POINTER(Q),U,P)(cmd,0,layout,0,1,sets,0,None)
+        tint_data=(F*4)(*tint)
+        d.fn('vkCmdPushConstants',None,P,Q,U,U,U,P)(cmd,layout,1,0,16,C.cast(tint_data,P))
+        vbs=(Q*1)(vb.value);offs=(Q*1)(0)
+        d.fn('vkCmdBindVertexBuffers',None,P,U,U,C.POINTER(Q),C.POINTER(Q))(cmd,0,1,vbs,offs)
+        d.fn('vkCmdBindIndexBuffer',None,P,Q,Q,U)(cmd,ib,0,0)
+        d.fn('vkCmdDrawIndexed',None,P,U,U,U,I,U)(cmd,len(idx),1,0,0,0)
+        d.fn('vkCmdEndRenderPass',None,P)(cmd)
+        region=BufferImageCopy(0,0,0,SubresourceLayers(1,0,0,1),Offset3D(0,0,0),Extent3D(width,height,1))
+        d.fn('vkCmdCopyImageToBuffer',None,P,Q,U,Q,U,C.POINTER(BufferImageCopy))(cmd,color,6,rb,1,C.byref(region))
+        d.barrier(cmd,0x1000,0x4000,0x1000,0x2000)
+        emit('draw_submit_enter',name=name,width=width,height=height,indices=len(idx))
+        result['gpu_ms']=round(d.submit(cmd,fence)*1e3,3)
+        pixels=C.string_at(rptr,size)
+        exp=cube_oracle(mvp,tint,width,height)
+        checked=bad=0;first=None;faces=set()
+        for (x,y),want in exp.items():
+            o=(y*width+x)*4;got=pixels[o:o+4];checked+=1
+            if want!=(0,0,0,255):faces.add(want)
+            if not all(abs(got[c]-want[c])<=1 for c in range(4)):
+                bad+=1
+                if first is None:first=dict(x=x,y=y,got=list(got),want=list(want))
+        png=Path(out_dir)/(name+'.png');write_png(png,width,height,pixels)
+        result.update(checked=checked,bad=bad,first_mismatch=first,visible_faces=len(faces),sentinel_pixels=pixels.count(b'\x5a\x5a\x5a\x5a'),png=str(png))
+        result['passed']=bad==0 and len(faces)==3 and result['sentinel_pixels']==0
+        result['destroy_order']=d.close()
+    except Uncertain:raise
+    except Exception:
+        if d.handle.value:
+            try:d.close()
+            except Uncertain:raise
+            except Exception as exc:emit('render_cleanup_error',name=name,reason=str(exc))
+        raise
+    emit('render_result',**result)
+    return result
