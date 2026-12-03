@@ -108,6 +108,9 @@ _Static_assert(sizeof(struct nvg_linux_update_map)==40&&sizeof(struct nvg_linux_
 /* Worker resource limits, not an assertion that all such allocations exist.
  * The registry must separately prove the exact object, length and mapping mode. */
 #define NVG_WORKER_HEAP_MAX UINT64_C(0x1000000)
+/* Sparse GPU VA reservations back no memory; they are bounded separately.
+ * vkCreateDevice reserves 0x7f5c0000 bytes (just under 2 GiB); allow 4 GiB. */
+#define NVG_WORKER_SPARSE_VA_MAX UINT64_C(0x100000000)
 static inline int nvg_worker_map_profile(uint64_t length,uint32_t flags){
     return (length==NVG_WORKER_RUSD_BYTES&&flags==1)||
         (length&&length<=NVG_WORKER_HEAP_MAX&&(!(length&4095u)||length==512)&&(flags==0||flags==0x8000u));
@@ -148,6 +151,18 @@ _Static_assert(sizeof(struct nvg_cpu_info)==108&&offsetof(struct nvg_cpu_info,co
 #define NVG_ECC_STATUS 0x2080012fu
 #define NVG_SUB_GR_INFO 0x20801201u
 #define NVG_ZCULL_INFO 0x20801206u
+/* NV2080_CTRL_CMD_GR_CTXSW_ZCULL_BIND / NV2080_CTRL_GR_CTXSW_ZCULL_BIND_PARAMS */
+#define NVG_GR_ZCULL_BIND 0x20801208u
+/* NV0090_CTRL_CMD_SET_LG_SECTOR_PROMOTION on a channel's graphics context:
+ * one NV0090_CTRL_SET_LG_SECTOR_PROMOTION_TYPE word (NONE, 64B, 128B). */
+#define NVG_GR_LG_SECTOR_PROMOTION 0x90010bu
+/* NV2080_CTRL_CMD_GR_SET_CTXSW_PREEMPTION_MODE: flags (CILP bit0, GFXP bit1),
+ * hChannel, graphics and compute modes, NV2080_CTRL_GR_ROUTE_INFO. */
+#define NVG_GR_PREEMPTION_MODE 0x20801210u
+struct nvg_gr_preemption_mode {uint32_t flags,channel,gfxp,cilp,route_flags,route_pad;uint64_t route;};
+_Static_assert(sizeof(struct nvg_gr_preemption_mode)==32,"NV2080_CTRL_GR_SET_CTXSW_PREEMPTION_MODE_PARAMS");
+struct nvg_zcull_bind {uint32_t client,channel;uint64_t va;uint32_t mode,pad;};
+_Static_assert(sizeof(struct nvg_zcull_bind)==24,"NV2080_CTRL_GR_CTXSW_ZCULL_BIND_PARAMS");
 #define NVG_GLOBAL_SM_ORDER 0x2080121bu
 #define NVG_DISPLAY_CAPS 0x730101u
 #define NVG_TIMER_TIME 0x20800403u

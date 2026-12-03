@@ -103,6 +103,40 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
 #endif
         fflush(stderr);errno=saved;
     }
+    /* NV_MEMORY_MAPPER: typed 24-byte allocation parameters, size zero or exact. */
+    if(x.cls==0xfeu){
+        uint32_t p[6]={0};
+        if(x.flags||x.rights||!x.root||!x.parent||!x.object||!x.params||(x.size&&x.size!=sizeof(p))){*nvg_errno_location()=95;return -1;}
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        if(mach_vm_read_overwrite(mach_task_self(),x.params,sizeof(p),(mach_vm_address_t)(uintptr_t)&p,&copied)!=KERN_SUCCESS||copied!=sizeof(p)){*nvg_errno_location()=14;return -1;}
+#else
+        memcpy(p,(const void*)(uintptr_t)x.params,sizeof(p));
+#endif
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,.params=(uintptr_t)p,.size=sizeof(p),.status=x.status};
+        int rc=nvg_guest_root_alloc(fd,&a);
+        if(!rc)arg->status=a.status;
+        return rc;
+    }
+    /* NV01_EVENT_OS_EVENT: typed NV0005_ALLOC_PARAMETERS only. */
+    if(x.cls==NVG_RM_OS_EVENT||x.cls==NVG_RM_EVENT){
+        if(x.flags||x.rights||!x.root||!x.parent||!x.object||!x.params||(x.size&&x.size!=sizeof(struct nvg_rm_event_params))){*nvg_errno_location()=95;return -1;}
+        struct nvg_rm_event_params p={0};
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        if(mach_vm_read_overwrite(mach_task_self(),x.params,sizeof(p),(mach_vm_address_t)(uintptr_t)&p,&copied)!=KERN_SUCCESS||copied!=sizeof(p)){*nvg_errno_location()=14;return -1;}
+#else
+        memcpy(&p,(const void*)(uintptr_t)x.params,sizeof(p));
+#endif
+        {int saved=errno;
+        fprintf(stderr,"NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x%x parent=0x%x object=0x%x event_client=0x%x resource=0x%x class=0x%x index=0x%x data=%llu\n",
+                x.root,x.parent,x.object,p.client,p.resource,p.cls,p.index,(unsigned long long)p.data);
+        errno=saved;}
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,.params=(uintptr_t)&p,.size=sizeof(p),.status=x.status};
+        int rc=nvg_guest_alloc_event(fd,&a,p.data);
+        if(!rc)arg->status=a.status;
+        return rc;
+    }
     /* Size zero is the observed legacy ALLOC64 convention. Stage 93
      * supports just the verified class-specific layout, no rights or FINN. */
     if(x.cls==NVG_RM_DEVICE&&!x.size&&!x.flags&&!x.rights&&x.root&&
@@ -759,20 +793,33 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
         struct nvg_rm_free *arg=va_arg(ap,struct nvg_rm_free *);
         va_end(ap);return ioctl_result(fd,request,free_result(fd,arg));
     }
-    /* Linux OS event registration is not a generic RM escape. Fable's
-     * selector 6 delivers a wake sequence, not a Linux event-data queue.
-     * Do not claim successful registration before the event bridge exists. */
-    if(request==UINT64_C(0xc01046ce)||request==UINT64_C(0xc01046cf)){
+    /* Linux OS event registration: typed nv_ioctl_alloc/free_os_event_t on
+     * the event file itself. The registry sends it on that file's own Fable
+     * connection with the connection identity as fd; readiness later comes
+     * from Fable's selector 6 event count (poll), never synthesized. */
+    if(request==NVG_IOCTL_ALLOC_OS_EVENT||request==NVG_IOCTL_FREE_OS_EVENT){
         va_list ap;va_start(ap,request);void *arg=va_arg(ap,void*);va_end(ap);
         if(!arg){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+        struct nvg_os_event p={0};
 #ifdef __APPLE__
-        struct {uint32_t client,device,fd,status;} p={0};mach_vm_size_t copied=0;
+        mach_vm_size_t copied=0;
         if(mach_vm_read_overwrite(mach_task_self(),(uintptr_t)arg,sizeof(p),(mach_vm_address_t)(uintptr_t)&p,&copied)!=KERN_SUCCESS||copied!=sizeof(p)){
             *nvg_errno_location()=14;return ioctl_result(fd,request,-1);
         }
-        fprintf(stderr,"NVG_OS_EVENT_INPUT diagnostic_only=1 op=%s ioctl_fd=%d client=0x%x device=0x%x event_fd=%u status=0x%x\n",request==UINT64_C(0xc01046ce)?"alloc":"free",fd,p.client,p.device,p.fd,p.status);
+#else
+        memcpy(&p,arg,sizeof(p));
 #endif
-        *nvg_errno_location()=95;return ioctl_result(fd,request,-1);
+        fprintf(stderr,"NVG_OS_EVENT_INPUT diagnostic_only=0 op=%s ioctl_fd=%d client=0x%x device=0x%x event_fd=%u status=0x%x\n",request==NVG_IOCTL_ALLOC_OS_EVENT?"alloc":"free",fd,p.client,p.device,p.fd,p.status);
+        int rc=nvg_guest_os_event(fd,request==NVG_IOCTL_FREE_OS_EVENT,&p);
+        if(rc<0)fprintf(stderr,"NVG_OS_EVENT_REFUSED op=%s fd=%d errno=%d\n",request==NVG_IOCTL_ALLOC_OS_EVENT?"alloc":"free",fd,*nvg_errno_location());
+        else{
+#ifdef __APPLE__
+            if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)&p,sizeof(p))!=KERN_SUCCESS){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+#else
+            memcpy(arg,&p,sizeof(p));
+#endif
+        }
+        return ioctl_result(fd,request,rc);
     }
     if(request==NVG_IOCTL_RM_CONTROL){
         va_list ap;va_start(ap,request);
@@ -799,6 +846,8 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
         int rc=request==NVG_IOCTL_DMA_MAP?nvg_guest_dma_map(fd,&p.m):nvg_guest_dma_unmap(fd,&p.u);
         if(rc<0&&request==NVG_IOCTL_DMA_MAP)
             fprintf(stderr,"NVG_DMA_MAP_REFUSED root=0x%x device=0x%x dma=0x%x memory=0x%x offset=0x%llx length=0x%llx flags=0x%x flags2=0x%x kind=0x%x dma_offset=0x%llx errno=%d\n",p.m.root,p.m.device,p.m.dma,p.m.memory,(unsigned long long)p.m.offset,(unsigned long long)p.m.length,p.m.flags,p.m.flags2,p.m.kind,(unsigned long long)p.m.dma_offset,*nvg_errno_location());
+        else if(rc<0)
+            fprintf(stderr,"NVG_DMA_UNMAP_REFUSED root=0x%x device=0x%x dma=0x%x memory=0x%x flags=0x%x dma_offset=0x%llx size=0x%llx errno=%d\n",p.u.root,p.u.device,p.u.dma,p.u.memory,p.u.flags,(unsigned long long)p.u.dma_offset,(unsigned long long)p.u.size,*nvg_errno_location());
         if(!rc){
 #ifdef __APPLE__
             if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)&p,size)!=KERN_SUCCESS){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
