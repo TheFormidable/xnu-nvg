@@ -56,6 +56,7 @@ int nvg_guest_nvrm_index(int,uint32_t *);
 int nvg_guest_register(int,const struct nvg_rm_register *);
 int nvg_guest_numa_info(int,struct nvg_numa_info *);
 int nvg_guest_root_alloc(int,struct nvg_rm_alloc *);
+int nvg_guest_context_dma39(int,struct nvg_context_dma39 *);
 int nvg_guest_root_free(int,struct nvg_rm_free *);
 int nvg_guest_heap(int,struct nvg_heap32 *);
 int nvg_guest_alloc_register_memory(int,struct nvg_linux_alloc_mem *);
