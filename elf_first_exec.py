@@ -11,6 +11,7 @@ VERSION='620.70.06'
 GLSI='libnvidia-glsi.so.'+VERSION
 EGL='libEGL_nvidia.so.'+VERSION
 MODES=('glsi-init','egl-init','egl-negotiate','egl-gipa','egl-enumerate-version')
+PROBE_MODE='egl-instance'
 def closure(images,target):
     by={m.path.name:m for m in images}
     order=[];active=set();done=set()
@@ -28,7 +29,7 @@ def execution_order(images,mode,full=False):
     target=GLSI if mode=='glsi-init' else EGL
     order=closure(images,target)
     if full:
-        require(mode in MODES[2:],'full closure is ICD-only')
+        require(mode in (*MODES[2:],PROBE_MODE),'full closure is ICD-only')
         # EGLCORE is a reviewed extra root from the observed dlopen.
         for name in closure(images,CORE):
             if name not in order:order.append(name)
@@ -57,6 +58,48 @@ def protections(m):
     return result
 def emit(event,**data):
     print('NVG_EXEC '+json.dumps(dict(event=event,**data),sort_keys=True),flush=True)
+class VkApplicationInfo(C.Structure):
+    _fields_=[('sType',C.c_uint32),('pNext',C.c_void_p),('pApplicationName',C.c_char_p),
+              ('applicationVersion',C.c_uint32),('pEngineName',C.c_char_p),
+              ('engineVersion',C.c_uint32),('apiVersion',C.c_uint32)]
+class VkInstanceCreateInfo(C.Structure):
+    _fields_=[('sType',C.c_uint32),('pNext',C.c_void_p),('flags',C.c_uint32),
+              ('pApplicationInfo',C.POINTER(VkApplicationInfo)),('enabledLayerCount',C.c_uint32),
+              ('ppEnabledLayerNames',C.c_void_p),('enabledExtensionCount',C.c_uint32),
+              ('ppEnabledExtensionNames',C.c_void_p)]
+def instance_probe(gipa,mapped):
+    require(C.sizeof(VkApplicationInfo)==48 and C.sizeof(VkInstanceCreateInfo)==64,'Vulkan LP64 layout')
+    call=C.CFUNCTYPE(C.c_void_p,C.c_void_p,C.c_char_p)(gipa)
+    def resolve(instance,name):
+        address=call(instance,name.encode())
+        owner=next((m for m in mapped if address and m.contains(address-m.base,1,1)),None)
+        emit('instance_proc',name=name,module=owner.path.name if owner else None,
+             offset=hex(address-owner.base) if owner else None)
+        require(owner is not None,'unresolved executable Vulkan entry '+name)
+        return address
+    create=C.CFUNCTYPE(C.c_int32,C.POINTER(VkInstanceCreateInfo),C.c_void_p,C.POINTER(C.c_void_p))(resolve(None,'vkCreateInstance'))
+    app=VkApplicationInfo(sType=0,pApplicationName=b'xnu-nvg-instance',apiVersion=1<<22)
+    info=VkInstanceCreateInfo(sType=1,pApplicationInfo=C.pointer(app))
+    instance=C.c_void_p()
+    emit('create_instance_enter',api_version=app.apiVersion)
+    rc=create(C.byref(info),None,C.byref(instance))
+    emit('create_instance_return',vk_result=rc,instance_present=bool(instance.value))
+    if rc or not instance.value:return False,0
+    destroy=C.CFUNCTYPE(None,C.c_void_p,C.c_void_p)(resolve(instance,'vkDestroyInstance'))
+    try:
+        enum=C.CFUNCTYPE(C.c_int32,C.c_void_p,C.POINTER(C.c_uint32),C.POINTER(C.c_void_p))(resolve(instance,'vkEnumeratePhysicalDevices'))
+        count=C.c_uint32()
+        rc=enum(instance,C.byref(count),None)
+        emit('physical_count_return',vk_result=rc,count=count.value)
+        if rc or not 1<=count.value<=8:return False,0
+        capacity=count.value;devices=(C.c_void_p*capacity)()
+        rc=enum(instance,C.byref(count),devices)
+        valid=rc==0 and 1<=count.value<=capacity and all(devices[i] for i in range(min(count.value,capacity)))
+        emit('physical_devices_return',vk_result=rc,count=count.value,handles_valid=bool(valid))
+        return bool(valid),count.value if valid else 0
+    finally:
+        destroy(instance,None)
+        emit('destroy_instance_return')
 def run_child(args):
     require(sys.platform=='darwin' and platform.machine()=='x86_64','Intel macOS worker only')
     require(os.getuid()!=0 and os.geteuid()!=0,'refuse privileged worker')
@@ -67,6 +110,7 @@ def run_child(args):
     require(not args.trace_io or args.full_closure,'IO trace requires strict full closure')
     require(not args.rm_query or args.full_closure,'RM query backend requires strict full closure')
     require(not args.rm_roots or args.rm_query,'RM root profile requires --rm-query')
+    require(args.mode!=PROBE_MODE or (args.full_closure and args.rm_roots),'instance probe requires strict closure and RM roots')
     root=Path(args.driver_dir).resolve(strict=True)
     inv=combine_inventories(json.loads(Path(args.inventory).read_text()),[json.loads(Path(x).read_text()) for x in args.extra_inventory])
     images=[];rows={}
@@ -119,7 +163,7 @@ def run_child(args):
         negotiation=None;gipa=None
         if args.mode=='egl-negotiate':
             symbol='vk_icdNegotiateLoaderICDInterfaceVersion'
-        elif args.mode in ('egl-gipa','egl-enumerate-version'):
+        elif args.mode in ('egl-gipa','egl-enumerate-version',PROBE_MODE):
             symbol='vk_icdGetInstanceProcAddr'
         else:symbol=None
         if symbol:
@@ -129,6 +173,10 @@ def run_child(args):
             emit('entrypoint',module=m.path.name,symbol=symbol,offset=hex(v),bytes=m.image[v:v+48].hex())
             if args.mode=='egl-negotiate':negotiation=m.base+v
             else:gipa=m.base+v
+            if args.mode==PROBE_MODE:
+                entries=m.exports.get('vk_icdNegotiateLoaderICDInterfaceVersion',[])
+                require(len(entries)==1 and entries[0][1]==1,'ICD negotiation export absent')
+                n=entries[0][0];m.check(n,1,1);negotiation=m.base+n
         install=abi.lib.nvg_worker_fault_install
         install.argtypes=[];install.restype=C.c_int
         require(install()==0,'native fault handler install refused')
@@ -167,13 +215,22 @@ def run_child(args):
             emit('negotiate_enter',requested=v.value)
             rc=C.CFUNCTYPE(C.c_int32,C.POINTER(C.c_uint32))(negotiation)(C.byref(v))
             emit('negotiate_return',vk_result=rc,version=v.value)
-            flush_import_trace()
+            if args.mode!=PROBE_MODE or rc!=0 or not 1<=v.value<=args.icd_version:flush_import_trace()
             if rc!=0 or not 1<=v.value<=args.icd_version:
                 emit('result',status='NEGOTIATION_REFUSED',constructors_returned=completed,driver_execution=bool(completed),gpu_execution=False)
                 os._exit(2)
             version=v.value
         api_version=None
-        if gipa is not None:
+        physical_count=0
+        if args.mode==PROBE_MODE:
+            try:
+                ok,physical_count=instance_probe(gipa,mapped)
+            except (ValueError,OSError) as exc:
+                emit('instance_probe_refused',reason=str(exc));ok=False
+            flush_import_trace()
+            if not ok:
+                emit('result',status='INSTANCE_OR_PHYSICAL_REFUSED',constructors_returned=completed,driver_execution=True,gpu_execution=False,icd_version=version,physical_count=0);os._exit(2)
+        elif gipa is not None:
             call=C.CFUNCTYPE(C.c_void_p,C.c_void_p,C.c_char_p)(gipa)
             name=b'vkEnumerateInstanceVersion' if args.mode=='egl-enumerate-version' else b'vkCreateInstance'
             emit('gipa_enter',name=name.decode())
@@ -194,7 +251,7 @@ def run_child(args):
                 api_version=v.value
         # No dlclose/reset/unmap/destructor guesses after proprietary code.
         # Process exit reclaims mappings and any worker-owned resources.
-        emit('result',status='PASS',constructors_returned=completed,driver_execution=bool(completed or negotiation is not None),gpu_execution=False,icd_version=version,api_version=api_version)
+        emit('result',status='PASS',constructors_returned=completed,driver_execution=bool(completed or negotiation is not None),gpu_execution=False,icd_version=version,api_version=api_version,physical_count=physical_count)
         os._exit(0)
     native_bind(root,chosen,tls_runtime=Path(args.tls_runtime),abi_runtime=Path(args.abi_runtime),guest_fd=True,worker_rw=True,on_ready=execute)
     raise ValueError('execution callback unexpectedly returned')
@@ -206,7 +263,7 @@ def main():
     p.add_argument('--tls-runtime',default='build/libnvg_tls.dylib')
     p.add_argument('--abi-runtime',default='build/libnvg_abi.dylib')
     p.add_argument('--output',default='elf-first-exec.json')
-    p.add_argument('--mode',choices=MODES)
+    p.add_argument('--mode',choices=(*MODES,PROBE_MODE))
     p.add_argument('--icd-version',type=int,choices=(1,2,3,4,5,6,7),default=5)
     scope=p.add_mutually_exclusive_group()
     scope.add_argument('--full-diagnostic',action='store_true',help='legacy four-module diagnostic with reviewed pending guards')
