@@ -61,6 +61,8 @@ Para `RM_CONTROL` (0x2a) la lista blanca es de **comandos de control** (`cmd`), 
 ### 4.2 Mapeos (R5)
 Tipo de caché por objeto (WC para VRAM por BAR1, cacheada para sysmem coherente). El fork corrige la PAT para WC en máquinas AMD con el parche "Fix PAT" de AMD_Vanilla **[DF, HOW-IT-WORKS]**: un controlador propio debe cumplir el mismo requisito o el rendimiento de escritura en BAR1 cae.
 
+Desde RMT 1.1, `map()` recibe flags: `RMT_MAP_READ_ONLY` (mapeo de solo lectura) y `RMT_MAP_PAGE_ROUNDED` (acepta también el tamaño redondeado a 4 KiB). Sin ese flag, el tamaño del mapeo tiene que ser exactamente el pedido. Un mapeo de cualquier otro tamaño se deshace (unmap y olvido del token) antes de volver, y la llamada falla. Un flag desconocido o un tamaño 0 se rechazan sin llegar al kernel. vfd usa `fable-v0` para todos los mapeos por token y para el selector 7 (`rmt_fable_caps_word`, la palabra cruda que vfd expone a sus clientes).
+
 ### 4.3 Eventos (R7)
 Hoy es una cuenta por conexión que xnu-nvg convierte en `poll` para el ICD **[DF, Stage 142]**. Requisito para colas múltiples y async compute: eventos por objeto (al menos por canal o por timeline), para no despertar todos los hilos con cada evento. Es un cambio de contrato (v2) que hay que diseñar con medición; no bloquea v1.
 
