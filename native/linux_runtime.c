@@ -104,9 +104,11 @@ void *nvg_realloc(void *p,size_t n) {
     if(p && !n){untrack(p);free(p);return NULL;}
     if(n>PTRDIFF_MAX){linux_errno=12;return NULL;}
     size_t old=p?block_size(p):0;
+    uintptr_t was=(uintptr_t)p;   /* the old block's address, only as the site table's key (never dereferenced) */
+    __asm__("" : "+r"(was));       /* an opaque integer to GCC's -Wuse-after-free, which follows p into site_del */
     void *q=realloc(p,n?n:1);if(!q){linux_errno=12;return NULL;}
-    if(!p)return track(q);
-    if(q!=p){site_del(p);site_add(q,(uintptr_t)__builtin_return_address(0));}
+    if(!was)return track(q);
+    if((uintptr_t)q!=was){site_del((void *)was);site_add(q,(uintptr_t)__builtin_return_address(0));}
     __atomic_add_fetch(&guest_live_bytes,block_size(q),__ATOMIC_RELAXED);
     __atomic_sub_fetch(&guest_live_bytes,old,__ATOMIC_RELAXED);
     return q;
