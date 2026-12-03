@@ -340,3 +340,25 @@ redistribuye) y compara instrucción por instrucción con el NVuc del driver del
   frente a 2578, sin BRX ni pila local, la mitad de saltos y FFMA 86 frente a 289. El SPIR-V no prohíbe la
   contracción, así que el driver fusiona FMUL+FADD. AIR solo la permite en `llvm.fmuladd`, porque MetalTest compila
   con `-fno-fast-math`. Sin ejecutar. Listados en `/mnt/project-files/nvvm-grafico/grupoB/`.
+
+### 11i. Ventanas n8 y n9: quién escribe las palabras resueltas y cómo salen del layout (2026-12-03)
+
+- n9 (33d9188): 45/45 en vf, compute2 y n9 (half_conversion_math y discard_depth_export arreglados), sin Xid y con
+  WindowServer intacto. Escena con sceneFragment, fullscreen, geometry, geometryFrag y animate de air2nvvm: 340,6 FPS
+  frente a 134,5 con los shaders del driver; PSNR frente al driver 80,7 / 74,0 / 77,4 dB.
+- GLVLowerToNVVMIR no escribe las palabras resueltas. En 89 de 99 compilaciones, el GLVC justo después de Lower
+  (`.lower.glvc`) carece de palabras que sí tiene la petición de compilación del ICD. El ICD las rellena entre Lower
+  y la compilación, a partir del layout de descriptores (entradas de 36 u32 por binding, `in+0x48`).
+- `tools/derive_resolved.py` deduce, por contexto de registro (clase, modelo, tipo de set, banderas, w1) y palabra,
+  la regla que explica todas las observaciones. Con el volcado completo de n9 y la captura n7g, 894 de 903 pares
+  tienen regla (`results/620.70.06-sm120/resolved-rules-n9.{txt,json}`):
+  - Direcciones de SSBO e imágenes: w29 y w42 son la palabra 20 de la entrada del binding, es decir, el hueco del
+    banco de constantes donde el ICD pone la dirección.
+  - El resto (w27 y w39 = 0x100, w38, w41, w3 = 0x400 de la tabla, el banco w28 de la tabla: 2 en compute y vertex,
+    4 en fragment) son constantes por clase y etapa.
+  - Quedan abiertos 9 pares: el offset w29 de los miembros de push (0x20 + offset, sin una palabra del registro que
+    lo explique sola), w28 y w3 de algunas imágenes, y los registros del sampler o heap del set 2.
+  - Límite: todo sale de un único layout de pipeline (el de MetalTest). Una regla "const" puede depender de ese
+    layout; para confirmarlas hace falta una captura con layouts distintos (otros sets, más bindings, push mayor).
+  Es la base para que la ruta sin SPIR-V calcule los registros desde el layout de NVGMetal en vez de copiarlos del
+  GLVC del driver.
