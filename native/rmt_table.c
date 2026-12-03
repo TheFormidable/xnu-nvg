@@ -5,7 +5,9 @@
  * ABI headers (rm_*.h) so the table cannot drift from what vfd really does.
  *
  * RM_CONTROL (0x2a) is one row here, but the controls it carries need their own allowlist by command. That list comes
- * from NVG_CONTROL traces of real runs (linux_ioctl_trace.c) and is not fixed yet: see metal/docs/04 §3.1. */
+ * from NVG_CONTROL traces of real runs (linux_ioctl_trace.c) and is not fixed yet: see metal/docs/04 §3.1. Controls whose
+ * parameters embed user pointers (first one seen: NV0000 0x101 GET_BUILD_VERSION, from cuInit in group F's window P1)
+ * need a typed entry that copies the pointed buffers with bounded sizes; they are never forwarded as raw pointers. */
 #include "../include/rmt_abi.h"
 
 #define R(req, size, kind, name) { UINT64_C(req), (uint32_t)((UINT64_C(req)) & 0xffu), size, kind, name }

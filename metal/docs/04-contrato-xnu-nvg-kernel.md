@@ -51,7 +51,7 @@ R1-R7 están en uso y demostradas **[DF]**. R8-R11 existen en el fork para NVK/N
 
 Hoy **[DF]**: 0x27, 0x29, 0x2a, 0x2b, 0x4a, 0x4e, 0x4f, 0x57, 0x58, 0xce, 0xcf, 200, 201, 210. Más las que el ICD emita por caminos aún no trazados (duplicación de objetos, export/import de memoria para `VK_KHR_external_memory_fd`, attach de GPUs a fd: `nvg_vfd_export_fd`, `nvg_vfd_attach_gpus_fd`). El inventario exacto se saca de las trazas `NVG_REF` de `linux_ioctl_trace.c` sobre MetalTest y se fija como tabla en `include/rmt_abi.h`.
 
-Para `RM_CONTROL` (0x2a) la lista blanca es de **comandos de control** (`cmd`), no solo de la escape. Los controles que xnu-nvg ya conoce como pendientes (0x20808159, 0x20810107 **[P, STAGE-144]**) entran solo con prueba.
+Para `RM_CONTROL` (0x2a) la lista blanca es de **comandos de control** (`cmd`), no solo de la escape. Primer caso conocido (ventana P1 del grupo F, 2026-12-03): `cuInit` llega a RM pero vfd rechaza `NV0000_CTRL_CMD_SYSTEM_GET_BUILD_VERSION` (0x101), que lleva punteros embebidos en sus parámetros. RMT no puede pasar punteros de usuario anidados al kernel tal cual: cada control con punteros embebidos necesita una entrada tipada que copie los búferes apuntados con tamaños acotados (como ya hace vfd con sus controles de solo lectura), o queda rechazado con motivo. El `shm_open` que también falla en esa ventana no es de RMT: es del shim de glibc del runtime ELF compartido. Los controles que xnu-nvg ya conoce como pendientes (0x20808159, 0x20810107 **[P, STAGE-144]**) entran solo con prueba.
 
 ## 4. Cuestiones que el contrato debe cerrar
 
