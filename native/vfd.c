@@ -915,6 +915,7 @@ static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg);
 static const char *handle_kind(struct discovery_root *r,uint32_t h);
 static struct discovery_heap_extra *worker_heap(struct discovery_root *r,uint32_t h);
 static int worker_event_notification(nvg_vfd fd,struct nvg_rm_control *arg);
+static int worker_event_trigger_fifo(nvg_vfd fd,struct nvg_rm_control *arg);
 static int channel_control(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery)return worker_channel_command(fd,arg);
     if(arg->flags||arg->size!=sizeof(struct nvg_channel_control_word))return 95;
@@ -1538,6 +1539,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery&&arg->cmd==NVG_GR_LG_SECTOR_PROMOTION)return worker_channel_command(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_PREEMPTION_MODE)return worker_preemption_mode(fd,arg);
     if(root_discovery&&arg->cmd==NVG_EVENT_SET_NOTIFICATION)return worker_event_notification(fd,arg);
+    if(root_discovery&&arg->cmd==NVG_EVENT_SET_TRIGGER_FIFO)return worker_event_trigger_fifo(fd,arg);
     if(arg->cmd==0x2080220bu||arg->cmd==0x2080220cu)return worker_watchdog(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_SIZE)return worker_zbc_range(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_ENTRY)return worker_zbc_entry(fd,arg);
@@ -2554,6 +2556,34 @@ static int worker_event_notification(nvg_vfd fd,struct nvg_rm_control *arg){
         }
     }
     if(rc&&rc!=5)fprintf(stderr,"NVG_EVENT_NOTIFICATION_REFUSED event=%u action=%u state=%u info32=0x%x info16=0x%x errno=%d\n",p.event,p.action,p.notify_state,p.info32,p.info16,rc);
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Used by vkSignalSemaphore to wake host waiters. The event must be one of
+ * this root's live NV01_EVENT objects under the owned subdevice; hEvent 0
+ * (broadcast to every client's HOST non-stall events) is refused. */
+static int worker_event_trigger_fifo(nvg_vfd fd,struct nvg_rm_control *arg){
+    uint32_t h=0;
+    if(arg->flags||arg->size!=sizeof(h))return 95;
+    int rc=caps_copyin(&h,arg->params,sizeof(h));if(rc)return rc;
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;uint32_t native=0;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(r&&h)for(unsigned k=0;k<DISCOVERY_EVENT_MAX;k++)
+            if(r->events[k].native&&r->events[k].guest==h&&r->events[k].parent_native==r->subdevice_native)native=r->events[k].native;
+        if(o->device)rc=25;
+        else if(o->root_uncertain)rc=16;
+        else if(!h)rc=95;
+        else if(!r||!root_access(r)||!r->subdevice_native||arg->object!=r->subdevice_guest||!native)rc=22;
+        else{
+            uint32_t n=native;
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=NVG_EVENT_SET_TRIGGER_FIFO,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=NVG_EVENT_SET_TRIGGER_FIFO||q.flags||q.params!=(uintptr_t)&n||q.size!=sizeof(n)||q.status==UINT32_MAX))rc=5;
+            if(rc)o->root_uncertain=1;else arg->status=q.status;
+            fprintf(stderr,"NVG_EVENT_TRIGGER_FIFO_NATIVE rc=%d status=0x%x\n",rc,q.status);
+        }
+    }
+    if(rc&&rc!=5)fprintf(stderr,"NVG_EVENT_TRIGGER_FIFO_REFUSED guest=0x%x owned=%d errno=%d\n",h,native!=0,rc);
     pthread_mutex_unlock(&lock);return rc;
 }
 /* NV_MEMORY_MAPPER under the owned subdevice: the semaphore surface is an

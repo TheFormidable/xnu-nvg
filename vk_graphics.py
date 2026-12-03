@@ -120,7 +120,7 @@ class Device:
         self.destroy_device=C.CFUNCTYPE(None,P,P)(r(inst,'vkDestroyDevice'))
         prio=F(1.0)
         q=DeviceQueueCreateInfo(sType=2,queueFamilyIndex=ctx['family'],queueCount=1,pQueuePriorities=C.pointer(prio))
-        info=DeviceCreateInfo(sType=3,queueCreateInfoCount=1,pQueueCreateInfos=C.pointer(q))
+        info=DeviceCreateInfo(sType=3,pNext=ctx.get('device_pnext'),queueCreateInfoCount=1,pQueueCreateInfos=C.pointer(q))
         self.check('vkCreateDevice',create(ctx['physical'],C.byref(info),None,C.byref(self.handle)))
         require(self.handle.value,'null VkDevice')
         self.queue=P();self.fn('vkGetDeviceQueue',None,P,U,U,C.POINTER(P))(self.handle,ctx['family'],0,C.byref(self.queue))
@@ -433,6 +433,12 @@ def run_graphics(ctx,emit,out_dir):
         results.append(textured_quad(ctx,emit,out_dir))
     if all(r['passed'] for r in results):
         results.append(instanced_lit_indirect(ctx,emit,out_dir))
+    results.append(compute_spec_cache(ctx,emit,out_dir))
+    results.append(pbr_materials(ctx,emit,out_dir))
+    try:
+        results+=with_vulkan13(ctx,emit,lambda c13:[timeline_semaphores(c13,emit,out_dir),dynamic_rendering_triangle(c13,emit,out_dir)])
+    except ValueError as exc:
+        emit('vk13_refused',reason=str(exc));results.append(dict(name='vulkan13',passed=False,reason=str(exc)))
     emit('graphics_summary',passed=[r['name'] for r in results if r['passed']],failed=[r['name'] for r in results if not r['passed']])
     return all(r['passed'] for r in results)
 
@@ -461,6 +467,10 @@ def run_stage144(resolve,instance,physical,mapped,abi,emit,cycles=0,graphics=Fal
         os._exit(3)
     except (ValueError,OSError) as exc:
         emit('stage144_refused',reason=str(exc),vk_results=ctx['results'])
+        return False
+    except Exception as exc:
+        import traceback
+        emit('stage144_error',reason=repr(exc),trace=traceback.format_exc()[-2000:],vk_results=ctx['results'])
         return False
     emit('stage144_vk_results',vk_results=ctx['results'])
     return ok
@@ -908,3 +918,289 @@ def instanced_lit_indirect(ctx,emit,out_dir):
         s.result['distinct_lit_colors']=len(colors)
         s.verify(px,exp,tolerance=2,extra_ok=len(colors)>=8)
     s=Scene(ctx,emit,'instanced_lit_indirect',depth=True);return s.run(body,out_dir)
+
+# Stage 144d: compute pipeline, storage buffer, specialization, pipeline cache.
+SpecializationMapEntry=S('SpecializationMapEntry',[('constantID',U),('offset',U),('size',Z)])
+SpecializationInfo=S('SpecializationInfo',[('mapEntryCount',U),('pMapEntries',C.POINTER(SpecializationMapEntry)),('dataSize',Z),('pData',P)])
+ComputePipelineCreateInfo=S('ComputePipelineCreateInfo',[('sType',U),('pNext',P),('flags',U),('stage',ShaderStageCreateInfo),('layout',Q),('basePipelineHandle',Q),('basePipelineIndex',I)])
+PipelineCacheCreateInfo=S('PipelineCacheCreateInfo',[('sType',U),('pNext',P),('flags',U),('initialDataSize',Z),('pInitialData',P)])
+LAYOUTS.update({SpecializationMapEntry:16,SpecializationInfo:32,ComputePipelineCreateInfo:96,PipelineCacheCreateInfo:40})
+
+def compute_spec_cache(ctx,emit,out_dir,n=4096):
+    """Two specializations (K=3, K=5) of one SPIR-V compute module over a
+    device storage buffer; pipeline cache round trip with header check."""
+    def body(s):
+        d=s.d;code=spirv_asm.compute_scale_add()
+        lay=s.set_layout([(7,0x20)]);ds=s.descriptor_set(lay,[(7,0x20)])
+        L=(Q*1)(lay.value);pli=PipelineLayoutCreateInfo(sType=30,setLayoutCount=1,pSetLayouts=C.cast(L,P))
+        layout=s.create('pipeline_layout','vkCreatePipelineLayout',PipelineLayoutCreateInfo,pli,'vkDestroyPipelineLayout')
+        mod=s.shader(code)
+        create=d.fn('vkCreateComputePipelines',I,P,Q,U,C.POINTER(ComputePipelineCreateInfo),P,C.POINTER(Q))
+        dp=d.fn('vkDestroyPipeline',None,P,Q,P)
+        def pipeline(k,cache):
+            entry=SpecializationMapEntry(0,0,4);data=U(k)
+            spec=SpecializationInfo(1,C.pointer(entry),4,C.cast(C.pointer(data),P))
+            st=ShaderStageCreateInfo(sType=18,stage=0x20,module=mod.value,pName=b'main',pSpecializationInfo=C.cast(C.pointer(spec),P))
+            ci=ComputePipelineCreateInfo(sType=29,stage=st,layout=layout.value,basePipelineIndex=-1)
+            p=Q();t0=time.monotonic();rc=create(d.handle,cache,1,C.byref(ci),None,C.byref(p))
+            ms=round((time.monotonic()-t0)*1e3,3);d.check('vkCreateComputePipelines',rc,specialization=k,compile_ms=ms)
+            d.own('pipeline',p,(lambda h:lambda:dp(d.handle,h,None))(p));return p,ms
+        # Pipeline cache: populate, read back, re-seed a fresh cache.
+        cache1=s.create('pipeline_cache','vkCreatePipelineCache',PipelineCacheCreateInfo,PipelineCacheCreateInfo(sType=17),'vkDestroyPipelineCache')
+        p3,ms_cold=pipeline(3,cache1)
+        getdata=d.fn('vkGetPipelineCacheData',I,P,Q,C.POINTER(Z),P)
+        size=Z();d.check('vkGetPipelineCacheData',getdata(d.handle,cache1,C.byref(size),None))
+        blob=C.create_string_buffer(size.value);got=Z(size.value)
+        d.check('vkGetPipelineCacheData',getdata(d.handle,cache1,C.byref(got),blob))
+        hdr=struct.unpack_from('<4I',blob.raw) if got.value>=16 else (0,0,0,0)
+        cache2=s.create('pipeline_cache','vkCreatePipelineCache',PipelineCacheCreateInfo,PipelineCacheCreateInfo(sType=17,initialDataSize=got.value,pInitialData=C.cast(blob,P)),'vkDestroyPipelineCache')
+        p3b,ms_warm=pipeline(3,cache2)
+        p5,_=pipeline(5,0)
+        s.result.update(cache_bytes=got.value,cache_header=dict(size=hdr[0],version=hdr[1],vendor=hex(hdr[2]),device=hex(hdr[3])),cold_ms=ms_cold,warm_ms=ms_warm)
+        bufs=[]
+        for k in (3,5):
+            b,_,ptr,_=d.buffer(n*4,0x20,True);C.memmove(ptr,struct.pack('<%dI'%n,*[i*7 for i in range(n)]),n*4);bufs.append((k,b,ptr))
+        cmd,fence=d.commands();d.begin(cmd)
+        bind=d.fn('vkCmdBindPipeline',None,P,U,Q);bset=d.fn('vkCmdBindDescriptorSets',None,P,U,Q,U,U,C.POINTER(Q),U,P)
+        disp=d.fn('vkCmdDispatch',None,P,U,U,U)
+        # One descriptor set, rewritten between submissions is not allowed
+        # while in use: record K=3 (warm-cache pipeline) first, submit, then K=5.
+        results={}
+        for k,b,ptr in bufs:
+            if k==5:cmd,fence=d.commands();d.begin(cmd)
+            s.write_buffer(ds,0,7,b,n*4)
+            bind(cmd,1,p3b if k==3 else p5);sets=(Q*1)(ds.value);bset(cmd,1,layout,0,1,sets,0,None)
+            disp(cmd,n//64,1,1)
+            d.barrier(cmd,0x800,0x4000,0x40,0x2000)
+            ms=d.submit(cmd,fence)
+            out=struct.unpack('<%dI'%n,C.string_at(ptr,n*4))
+            bad=sum(out[i]!=((i*7*k+i)&0xffffffff) for i in range(n))
+            results[k]=dict(bad=bad,gpu_ms=round(ms*1e3,3),sample=list(out[:4]))
+        s.result['specializations']=results
+        s.result['passed']=all(r['bad']==0 for r in results.values()) and got.value>=16 and hdr[2]==0x10de and hdr[3]==0x2d83
+    s=Scene(ctx,emit,'compute_spec_cache');return s.run(body,out_dir)
+
+
+# Stage 144e: Vulkan 1.3 instance for timeline semaphores and dynamic
+# rendering (core in 1.2/1.3; the physical device reports 1.4).
+TimelineFeatures=S('TimelineFeatures',[('sType',U),('pNext',P),('timelineSemaphore',U)])
+DynamicRenderingFeatures=S('DynamicRenderingFeatures',[('sType',U),('pNext',P),('dynamicRendering',U)])
+SemaphoreTypeCreateInfo=S('SemaphoreTypeCreateInfo',[('sType',U),('pNext',P),('semaphoreType',U),('initialValue',Q)])
+SemaphoreCreateInfo=S('SemaphoreCreateInfo',[('sType',U),('pNext',P),('flags',U)])
+TimelineSubmitInfo=S('TimelineSubmitInfo',[('sType',U),('pNext',P),('waitSemaphoreValueCount',U),('pWaitSemaphoreValues',C.POINTER(Q)),('signalSemaphoreValueCount',U),('pSignalSemaphoreValues',C.POINTER(Q))])
+SemaphoreWaitInfo=S('SemaphoreWaitInfo',[('sType',U),('pNext',P),('flags',U),('semaphoreCount',U),('pSemaphores',C.POINTER(Q)),('pValues',C.POINTER(Q))])
+SemaphoreSignalInfo=S('SemaphoreSignalInfo',[('sType',U),('pNext',P),('semaphore',Q),('value',Q)])
+RenderingAttachmentInfo=S('RenderingAttachmentInfo',[('sType',U),('pNext',P),('imageView',Q),('imageLayout',U),('resolveMode',U),('resolveImageView',Q),('resolveImageLayout',U),('loadOp',U),('storeOp',U),('clearValue',F*4)])
+RenderingInfo=S('RenderingInfo',[('sType',U),('pNext',P),('flags',U),('renderArea',Rect2D),('layerCount',U),('viewMask',U),('colorAttachmentCount',U),('pColorAttachments',C.POINTER(RenderingAttachmentInfo)),('pDepthAttachment',P),('pStencilAttachment',P)])
+PipelineRenderingCreateInfo=S('PipelineRenderingCreateInfo',[('sType',U),('pNext',P),('viewMask',U),('colorAttachmentFormatCount',U),('pColorAttachmentFormats',C.POINTER(U)),('depthAttachmentFormat',U),('stencilAttachmentFormat',U)])
+LAYOUTS.update({TimelineFeatures:24,DynamicRenderingFeatures:24,SemaphoreTypeCreateInfo:32,SemaphoreCreateInfo:24,TimelineSubmitInfo:48,
+    SemaphoreWaitInfo:40,SemaphoreSignalInfo:32,RenderingAttachmentInfo:72,RenderingInfo:72,PipelineRenderingCreateInfo:40})
+
+def with_vulkan13(ctx,emit,fn):
+    """Create a separate apiVersion 1.3 instance, run fn(ctx13), destroy it.
+    The Stage 142 reference instance stays Vulkan 1.0."""
+    from elf_first_exec import VkApplicationInfo,VkInstanceCreateInfo
+    r=ctx['resolve']
+    create=C.CFUNCTYPE(I,C.POINTER(VkInstanceCreateInfo),P,C.POINTER(P))(r(None,'vkCreateInstance'))
+    app=VkApplicationInfo(sType=0,pApplicationName=b'xnu-nvg-stage144-1.3',apiVersion=(1<<22)|(3<<12))
+    info=VkInstanceCreateInfo(sType=1,pApplicationInfo=C.pointer(app));inst=P()
+    rc=create(C.byref(info),None,C.byref(inst));emit('vk13_instance',vk_result=rc,present=bool(inst.value))
+    require(rc==0 and inst.value,'Vulkan 1.3 instance refused: %d'%rc)
+    destroy=C.CFUNCTYPE(None,P,P)(r(inst,'vkDestroyInstance'))
+    try:
+        enum=C.CFUNCTYPE(I,P,C.POINTER(U),C.POINTER(P))(r(inst,'vkEnumeratePhysicalDevices'))
+        n=U(1);dev=(P*1)();rc=enum(inst,C.byref(n),dev);require(rc in (0,5) and n.value==1 and dev[0],'1.3 physical device')
+        ctx13=make_ctx(r,inst,dev[0],ctx['mapped'],ctx['abi']);ctx13['results']=ctx['results']
+        tl=TimelineFeatures(sType=1000207000,timelineSemaphore=1)
+        dr=DynamicRenderingFeatures(sType=1000044003,pNext=C.cast(C.pointer(tl),P),dynamicRendering=1)
+        ctx13['device_pnext']=C.cast(C.pointer(dr),P);ctx13['_keep']=(tl,dr)
+        out=fn(ctx13)
+    except Uncertain:
+        raise  # never destroy an instance whose device may still be in flight
+    except BaseException:
+        destroy(inst,None);emit('vk13_instance_destroyed');raise
+    destroy(inst,None);emit('vk13_instance_destroyed')
+    return out
+
+def timeline_semaphores(ctx,emit,out_dir,n=65536):
+    """Timeline ordering on one queue, submitted in order: A (fill VRAM,
+    signal 1), B (wait 1, copy to host memory, signal 2); host waits for 2.
+    Then C waits for 3, which only the host signals: C must not run before
+    vkSignalSemaphore(3), and must complete (signal 4) after it."""
+    def body(s):
+        d=s.d
+        sti=SemaphoreTypeCreateInfo(sType=1000207002,semaphoreType=1,initialValue=0)
+        sem=s.create('semaphore','vkCreateSemaphore',SemaphoreCreateInfo,SemaphoreCreateInfo(sType=9,pNext=C.cast(C.pointer(sti),P)),'vkDestroySemaphore')
+        local,_,_,_=d.buffer(n,3,False);down,_,dptr,_=d.buffer(n,3,True);C.memset(dptr,0,n)
+        submit=d.fn('vkQueueSubmit',I,P,U,C.POINTER(SubmitInfo),Q)
+        wait=d.fn('vkWaitSemaphores',I,P,C.POINTER(SemaphoreWaitInfo),Q)
+        counter=d.fn('vkGetSemaphoreCounterValue',I,P,Q,C.POINTER(Q))
+        cmds=[]
+        for k in range(3):
+            pool=s.create('command_pool','vkCreateCommandPool',CommandPoolCreateInfo,CommandPoolCreateInfo(sType=39,queueFamilyIndex=ctx['family']),'vkDestroyCommandPool')
+            c=P();ai=CommandBufferAllocateInfo(sType=40,commandPool=pool.value,level=0,commandBufferCount=1)
+            d.check('vkAllocateCommandBuffers',d.fn('vkAllocateCommandBuffers',I,P,C.POINTER(CommandBufferAllocateInfo),C.POINTER(P))(d.handle,C.byref(ai),C.byref(c)));cmds.append(c)
+        end=d.fn('vkEndCommandBuffer',I,P);fill=d.fn('vkCmdFillBuffer',None,P,Q,Q,Q,U)
+        d.begin(cmds[0]);fill(cmds[0],local,0,n,0x7e57ab1e);d.check('vkEndCommandBuffer',end(cmds[0]))
+        d.begin(cmds[1]);region=BufferCopy(0,0,n);d.fn('vkCmdCopyBuffer',None,P,Q,Q,U,C.POINTER(BufferCopy))(cmds[1],local,down,1,C.byref(region))
+        d.barrier(cmds[1],0x1000,0x4000,0x1000,0x2000);d.check('vkEndCommandBuffer',end(cmds[1]))
+        d.begin(cmds[2]);fill(cmds[2],down,n//2,n//2,0x0dd0c0de);d.barrier(cmds[2],0x1000,0x4000,0x1000,0x2000);d.check('vkEndCommandBuffer',end(cmds[2]))
+        sems=(Q*1)(sem.value);stage=(U*1)(0x1000);keep=[]
+        def info(cmd,wv,sv):
+            t=TimelineSubmitInfo(sType=1000207003,waitSemaphoreValueCount=1 if wv else 0,pWaitSemaphoreValues=(Q*1)(wv) if wv else None,signalSemaphoreValueCount=1,pSignalSemaphoreValues=(Q*1)(sv))
+            cb=(P*1)(cmd.value)
+            si=SubmitInfo(sType=4,pNext=C.cast(C.pointer(t),P),waitSemaphoreCount=1 if wv else 0,pWaitSemaphores=C.cast(sems,P) if wv else None,pWaitDstStageMask=C.cast(stage,P) if wv else None,
+                          commandBufferCount=1,pCommandBuffers=cb,signalSemaphoreCount=1,pSignalSemaphores=C.cast(sems,P))
+            keep.append((t,cb,si));return si
+        def go(si,label):
+            rc=submit(d.queue,1,C.byref(si),0)
+            if rc:emit('submission_uncertain',call='vkQueueSubmit',vk_result=rc,label=label);raise Uncertain(label)
+        def wait_for(v,timeout,label):
+            vals=(Q*1)(v);wi=SemaphoreWaitInfo(sType=1000207004,semaphoreCount=1,pSemaphores=sems,pValues=vals)
+            t=time.monotonic();rc=wait(d.handle,C.byref(wi),timeout);return rc,round((time.monotonic()-t)*1e3,3)
+        def value():
+            v=Q();d.check('vkGetSemaphoreCounterValue',counter(d.handle,sem,C.byref(v)));return v.value
+        go(info(cmds[0],0,1),'timeline A');go(info(cmds[1],1,2),'timeline B')
+        rc,ms=wait_for(2,5_000_000_000,'wait 2')
+        if rc:emit('submission_uncertain',call='vkWaitSemaphores',vk_result=rc,label='wait 2');raise Uncertain('timeline wait 2')
+        v2=value();words=struct.unpack('<%dI'%(n//4),C.string_at(dptr,n))
+        copy_ok=sum(w==0x7e57ab1e for w in words)
+        go(info(cmds[2],3,4),'timeline C')
+        time.sleep(0.05)
+        rc_early,_=wait_for(4,0,'poll 4')  # must be VK_TIMEOUT: C is blocked on the host
+        v_blocked=value();half=struct.unpack('<%dI'%(n//8),C.string_at(dptr+n//2,n//2))
+        untouched=all(w==0x7e57ab1e for w in half)
+        sig=SemaphoreSignalInfo(sType=1000207005,semaphore=sem.value,value=3)
+        d.check('vkSignalSemaphore',d.fn('vkSignalSemaphore',I,P,C.POINTER(SemaphoreSignalInfo))(d.handle,C.byref(sig)))
+        rc,ms4=wait_for(4,5_000_000_000,'wait 4')
+        if rc:emit('submission_uncertain',call='vkWaitSemaphores',vk_result=rc,label='wait 4');raise Uncertain('timeline wait 4')
+        v4=value();words=struct.unpack('<%dI'%(n//4),C.string_at(dptr,n))
+        final_ok=all(w==0x7e57ab1e for w in words[:n//8]) and all(w==0x0dd0c0de for w in words[n//8:])
+        s.result.update(counter_after_ab=v2,copy_words_ok=copy_ok,words=n//4,wait2_ms=ms,blocked_poll_vk_result=rc_early,counter_while_blocked=v_blocked,
+                        gpu_did_not_run_early=untouched,counter_after_host_signal=v4,wait4_ms=ms4,final_ok=final_ok,
+                        passed=v2==2 and copy_ok==n//4 and rc_early==2 and v_blocked==2 and untouched and v4==4 and final_ok)
+    s=Scene(ctx,emit,'timeline_semaphores');return s.run(body,out_dir)
+
+def dynamic_rendering_triangle(ctx,emit,out_dir):
+    """The interpolated triangle without VkRenderPass/VkFramebuffer:
+    vkCmdBeginRendering with explicit layout barriers."""
+    colors=[(1.,0.,0.,1.),(0.,1.,0.,1.),(0.,0.,1.,1.)]
+    def body(s):
+        d=s.d;img,view=s.image(37,0x10|0x1,1,label='color')
+        fmt=(U*1)(37);prc=PipelineRenderingCreateInfo(sType=1000044002,colorAttachmentFormatCount=1,pColorAttachmentFormats=fmt)
+        pli=PipelineLayoutCreateInfo(sType=30)
+        layout=s.create('pipeline_layout','vkCreatePipelineLayout',PipelineLayoutCreateInfo,pli,'vkDestroyPipelineLayout')
+        mv,mf=s.shader(spirv_asm.vertex_triangle(TRI,colors)),s.shader(spirv_asm.fragment_passthrough())
+        stages=(ShaderStageCreateInfo*2)(ShaderStageCreateInfo(sType=18,stage=1,module=mv.value,pName=b'main'),ShaderStageCreateInfo(sType=18,stage=0x10,module=mf.value,pName=b'main'))
+        vin=VertexInputStateCreateInfo(sType=19);ia=InputAssemblyStateCreateInfo(sType=20,topology=3)
+        vp=Viewport(0,0,s.w,s.h,0,1);sc=Rect2D(0,0,s.w,s.h)
+        vps=ViewportStateCreateInfo(sType=22,viewportCount=1,pViewports=C.pointer(vp),scissorCount=1,pScissors=C.pointer(sc))
+        rs=RasterizationStateCreateInfo(sType=23,lineWidth=1.0);ms=MultisampleStateCreateInfo(sType=24,rasterizationSamples=1)
+        cba=ColorBlendAttachmentState(colorWriteMask=0xf);cb=ColorBlendStateCreateInfo(sType=26,attachmentCount=1,pAttachments=C.pointer(cba))
+        gp=GraphicsPipelineCreateInfo(sType=28,pNext=C.cast(C.pointer(prc),P),stageCount=2,pStages=stages,pVertexInputState=C.pointer(vin),pInputAssemblyState=C.pointer(ia),
+            pViewportState=C.pointer(vps),pRasterizationState=C.pointer(rs),pMultisampleState=C.pointer(ms),pColorBlendState=C.pointer(cb),layout=layout.value,renderPass=0,basePipelineIndex=-1)
+        pipe=Q();rc=d.fn('vkCreateGraphicsPipelines',I,P,Q,U,C.POINTER(GraphicsPipelineCreateInfo),P,C.POINTER(Q))(d.handle,0,1,C.byref(gp),None,C.byref(pipe))
+        d.check('vkCreateGraphicsPipelines',rc,dynamic_rendering=True)
+        dp=d.fn('vkDestroyPipeline',None,P,Q,P);d.own('pipeline',pipe,lambda:dp(d.handle,pipe,None))
+        size=s.w*s.h*4;rb,_,rptr,_=d.buffer(size,0x2,True);C.memset(rptr,0x5a,size)
+        cmd,fence=d.commands();d.begin(cmd)
+        s.image_barrier(cmd,img,0,2,0,0x100,0x1,0x400)
+        att=RenderingAttachmentInfo(sType=1000044001,imageView=view.value,imageLayout=2,loadOp=1,storeOp=0,clearValue=(F*4)(0.,0.,0.,1.))
+        ri=RenderingInfo(sType=1000044000,renderArea=Rect2D(0,0,s.w,s.h),layerCount=1,colorAttachmentCount=1,pColorAttachments=C.pointer(att))
+        d.fn('vkCmdBeginRendering',None,P,C.POINTER(RenderingInfo))(cmd,C.byref(ri))
+        d.fn('vkCmdBindPipeline',None,P,U,Q)(cmd,0,pipe);d.fn('vkCmdDraw',None,P,U,U,U,U)(cmd,3,1,0,0)
+        d.fn('vkCmdEndRendering',None,P)(cmd)
+        s.image_barrier(cmd,img,2,6,0x100,0x800,0x400,0x1000)
+        region=BufferImageCopy(0,0,0,SubresourceLayers(1,0,0,1),Offset3D(0,0,0),Extent3D(s.w,s.h,1))
+        d.fn('vkCmdCopyImageToBuffer',None,P,Q,U,Q,U,C.POINTER(BufferImageCopy))(cmd,img,6,rb,1,C.byref(region))
+        d.barrier(cmd,0x1000,0x4000,0x1000,0x2000)
+        s.result['gpu_ms']=round(d.submit(cmd,fence)*1e3,3)
+        px=C.string_at(rptr,size)
+        s.verify(px,expected_pixels(s.w,s.h,TRI,colors,(0.,0.,0.,1.)),tolerance=2)
+    s=Scene(ctx,emit,'dynamic_rendering_triangle');return s.run(body,out_dir)
+
+
+# Stage 144f: PBR materials (Cook-Torrance GGX), six quads at z=0 facing the
+# camera, each with its own tilted shading normal, albedo, metallic and
+# roughness. The quads are parallel to the image plane, so the world position
+# of every pixel is an exact unprojection and the CPU oracle is per pixel.
+PBR_CAM=(0.,0.,3.);PBR_LIGHT=(1.2,1.4,2.0);PBR_LIGHT_COLOR=(6.,6.,6.)
+PBR_ALBEDO=[(0.9,0.2,0.2),(0.2,0.8,0.3),(0.2,0.4,0.9),(1.0,0.78,0.34),(0.91,0.92,0.92),(0.95,0.64,0.54)]
+PBR_ROUGH=(0.3,0.55,0.85)
+def pbr_quads():
+    import math
+    quads=[]
+    for row,(cy,metal) in enumerate(((0.48,0.),(-0.48,1.))):
+        for col,cx in enumerate((-0.9,0.,0.9)):
+            # Shading normal: the half vector at a point near the quad
+            # center, so each quad shows its specular lobe.
+            hx,hy=cx+0.12,cy-0.1
+            def nz(a):l=math.sqrt(sum(c*c for c in a));return [c/l for c in a]
+            V=nz([PBR_CAM[0]-hx,PBR_CAM[1]-hy,PBR_CAM[2]]);L=nz([PBR_LIGHT[0]-hx,PBR_LIGHT[1]-hy,PBR_LIGHT[2]])
+            t=[V[i]+L[i] for i in range(3)];n=math.sqrt(sum(c*c for c in t))
+            quads.append(dict(center=(cx,cy),half=0.38,normal=tuple(c/n for c in t),albedo=PBR_ALBEDO[3*row+col],metal=metal,rough=PBR_ROUGH[col]))
+    return quads
+def pbr_shade(wp,q):
+    import math
+    def sub(a,b):return [a[i]-b[i] for i in range(3)]
+    def dot(a,b):return sum(a[i]*b[i] for i in range(3))
+    def nz(a):l=math.sqrt(dot(a,a));return [c/l for c in a]
+    N=list(q['normal']);V=nz(sub(PBR_CAM,wp));L=nz(sub(PBR_LIGHT,wp));H=nz([V[i]+L[i] for i in range(3)])
+    NdL=max(dot(N,L),0.);NdV=max(dot(N,V),1e-4);NdH=max(dot(N,H),0.);VdH=max(dot(V,H),0.)
+    r=q['rough'];m=q['metal'];alb=q['albedo']
+    a2=(r*r)**2;d=NdH*NdH*(a2-1)+1;D=a2/(math.pi*d*d)
+    k=(r+1)**2/8;G=NdV/(NdV*(1-k)+k)*NdL/(NdL*(1-k)+k)
+    F0=[0.04*(1-m)+alb[i]*m for i in range(3)];p5=(1-VdH)**5;F=[F0[i]+(1-F0[i])*p5 for i in range(3)]
+    s=D*G/(4*NdV*NdL+1e-4)
+    out=[]
+    for i in range(3):
+        c=((1-F[i])*(1-m)*alb[i]/math.pi+F[i]*s)*PBR_LIGHT_COLOR[i]*NdL+0.03*alb[i]
+        out.append(round(255*c/(c+1)))
+    return tuple(out)+(255,)
+def pbr_oracle(proj,w,h,margin=1.5):
+    f=proj[0][0];g=-proj[1][1];dist=PBR_CAM[2];out={};quads=pbr_quads()
+    for y in range(h):
+        for x in range(w):
+            X=((x+.5)/w*2-1)*dist/f;Y=-((y+.5)/h*2-1)*dist/g
+            px_x=w/2*f/dist;px_y=h/2*g/dist  # pixels per world unit
+            hit=None;near=False
+            for q in quads:
+                cx,cy=q['center'];e=q['half']
+                dx=(abs(X-cx)-e)*px_x;dy=(abs(Y-cy)-e)*px_y
+                if max(dx,dy)>-margin and max(dx,dy)<margin:near=True
+                if dx<0 and dy<0:hit=q
+            if near:continue
+            out[(x,y)]=pbr_shade((X,Y,0.),hit) if hit else (0,0,0,255)
+    return out
+def pbr_materials(ctx,emit,out_dir):
+    def body(s):
+        d=s.d;s.target();quads=pbr_quads()
+        verts=b'';idx=[]
+        for k,q in enumerate(quads):
+            cx,cy=q['center'];e=q['half']
+            for sx,sy in ((-1,-1),(1,-1),(1,1),(-1,1)):
+                verts+=struct.pack('<12f',cx+sx*e,cy+sy*e,0.,*q['normal'],*q['albedo'],q['metal'],q['rough'],0.)
+            idx+=[4*k,4*k+1,4*k+2,4*k,4*k+2,4*k+3]
+        idata=struct.pack('<%dH'%len(idx),*idx)
+        vb,_,vptr,_=d.buffer(len(verts),0x80,True);C.memmove(vptr,verts,len(verts))
+        ib,_,iptr,_=d.buffer(len(idata),0x40,True);C.memmove(iptr,idata,len(idata))
+        proj=perspective(0.9,s.w/s.h,0.5,20.);vp=mat_mul(proj,translate(-PBR_CAM[0],-PBR_CAM[1],-PBR_CAM[2]))
+        ubo=struct.pack('<16f',*[vp[r][c] for c in range(4) for r in range(4)])+struct.pack('<12f',*PBR_CAM,1.,*PBR_LIGHT,1.,*PBR_LIGHT_COLOR,0.)
+        ub,_,uptr,_=d.buffer(256,0x10,True);C.memmove(uptr,ubo,len(ubo))
+        lay=s.set_layout([(6,0x11)]);ds=s.descriptor_set(lay,[(6,0x11)]);s.write_buffer(ds,0,6,ub,len(ubo))
+        pipe=s.pipeline(spirv_asm.vertex_pbr(),spirv_asm.fragment_pbr(),set_layouts=[lay],vertex=[(48,0,[(106,0),(106,12),(106,24),(106,36)])])
+        cmd,fence=d.commands();d.begin(cmd);s.begin_pass(cmd)
+        d.fn('vkCmdBindPipeline',None,P,U,Q)(cmd,0,pipe)
+        sets=(Q*1)(ds.value);d.fn('vkCmdBindDescriptorSets',None,P,U,Q,U,U,C.POINTER(Q),U,P)(cmd,0,s.layout,0,1,sets,0,None)
+        bufs=(Q*1)(vb.value);offs=(Q*1)(0)
+        d.fn('vkCmdBindVertexBuffers',None,P,U,U,C.POINTER(Q),C.POINTER(Q))(cmd,0,1,bufs,offs)
+        d.fn('vkCmdBindIndexBuffer',None,P,Q,Q,U)(cmd,ib,0,0)
+        d.fn('vkCmdDrawIndexed',None,P,U,U,U,I,U)(cmd,len(idx),1,0,0,0)
+        px=s.end_and_read(cmd,fence)
+        exp=pbr_oracle(proj,s.w,s.h)
+        worst=0
+        for (x,y),want in exp.items():
+            o=(y*s.w+x)*4;worst=max(worst,max(abs(px[o+c]-want[c]) for c in range(4)))
+        s.result.update(max_channel_error=worst,distinct_colors=len(set(exp.values())))
+        s.verify(px,exp,tolerance=3,extra_ok=len(set(exp.values()))>500)
+    s=Scene(ctx,emit,'pbr_materials');return s.run(body,out_dir)
