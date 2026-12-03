@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
  * RMT adapter fable-v0 (design 04, migration 08 M1): the RMT operations over the fork's NVRM.kext, as one function
- * table (struct rmt_adapter in include/rmt_abi.h). It speaks the same user-client protocol native/nvrm_backend.c
- * uses today, without changing nvrm_backend.c or vfd: this file is the adapter vfd will call once the switch is
- * proven equivalent on the Mac (test_rmt_fable.c is the first conformance run).
+ * table (struct rmt_adapter in include/rmt_abi.h). vfd (native/nvrm_backend.c) reaches the kext only through this
+ * file, except for SURF_VRAM/SURF_DIRTY (RMT R9, outside the RM allowlist). test_rmt_fable.c is the conformance run.
  *
  * NVRM user client (IOService "NVRM"):
  *   open type 0 control, type 1 device       selector 1  RM escape: scalar in = escape number, struct in/out = argument
@@ -99,10 +98,11 @@ static int fable_client_index(void *ctx, uintptr_t conn, uint32_t *out) {
     return 0;
 }
 
-static int fable_caps_word(uintptr_t conn, uint64_t *word) {
+int rmt_fable_caps_word(void *ctx, uintptr_t conn, uint64_t *word) {
     uint32_t count = 1;
+    if (!conn || !word) return EINVAL;
     kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, FABLE_SEL_CAPS, NULL, 0, word, &count);
-    return kr == KERN_SUCCESS && count == 1 ? 0 : EIO;
+    return kr == KERN_SUCCESS && count == 1 ? 0 : note(ctx, kr, EIO);
 }
 
 /* R2: transport version and bits from selector 7; RM version and the GPU from escapes that are on the allowlist. */
@@ -110,7 +110,7 @@ static int fable_caps(void *ctx, uintptr_t conn, struct rmt_caps *out) {
     if (!out) return EINVAL;
     memset(out, 0, sizeof *out);
     uint64_t word = 0;
-    int rc = fable_caps_word(conn, &word);
+    int rc = rmt_fable_caps_word(ctx, conn, &word);
     if (rc) return rc;
     out->version_major = RMT_VERSION_MAJOR;
     out->version_minor = RMT_VERSION_MINOR;
@@ -132,19 +132,35 @@ static int fable_caps(void *ctx, uintptr_t conn, struct rmt_caps *out) {
     return 0;
 }
 
-static int fable_map(void *ctx, uintptr_t conn, uint32_t token, uint64_t length, uint64_t *address) {
-    (void)ctx;
+/* Undo a mapping: unmap, then tell the kext to forget the token (only once the unmap succeeded). */
+static int fable_unmap_token(void *ctx, uintptr_t conn, uint32_t token, uint64_t address) {
+    int rc = 0;
+    if (address) {
+        kern_return_t kr = IOConnectUnmapMemory64((io_connect_t)conn, token, mach_task_self(), address);
+        if (kr != KERN_SUCCESS) rc = note(ctx, kr, EIO);
+    }
+    if (rc) return rc;                    /* the token stays known while its mapping may still be live */
+    uint64_t t = token;
+    kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, FABLE_SEL_FORGET, &t, 1, NULL, NULL);
+    return kr == KERN_SUCCESS ? 0 : note(ctx, kr, EIO);
+}
+
+static int fable_map(void *ctx, uintptr_t conn, uint32_t token, uint64_t length, uint32_t flags, uint64_t *address) {
     uint64_t word = 0;
-    if (!address || !length) return EINVAL;
-    if (fable_caps_word(conn, &word) || !(word & FABLE_CAP_TOKEN_MAP)) return EOPNOTSUPP;
+    if (!conn || !address || !length || (flags & ~RMT_MAP_FLAGS) || length > UINT64_MAX - 4095u) return EINVAL;
+    int rc = rmt_fable_caps_word(ctx, conn, &word);
+    if (rc) return rc;
+    if (!(word & FABLE_CAP_TOKEN_MAP)) return EOPNOTSUPP;
     mach_vm_address_t addr = 0;
     mach_vm_size_t len = 0;
-    kern_return_t kr = IOConnectMapMemory64((io_connect_t)conn, token, mach_task_self(), &addr, &len, kIOMapAnywhere);
-    if (kr != KERN_SUCCESS) return EIO;
-    if (!addr || len != length) {                               /* never hand out a mapping of another size */
-        IOConnectUnmapMemory64((io_connect_t)conn, token, mach_task_self(), addr);
-        uint64_t t = token;
-        IOConnectCallScalarMethod((io_connect_t)conn, FABLE_SEL_FORGET, &t, 1, NULL, NULL);
+    IOOptionBits options = kIOMapAnywhere | ((flags & RMT_MAP_READ_ONLY) ? kIOMapReadOnly : 0);
+    kern_return_t kr = IOConnectMapMemory64((io_connect_t)conn, token, mach_task_self(), &addr, &len, options);
+    if (kr != KERN_SUCCESS) return note(ctx, kr, EIO);
+    const uint64_t rounded = (length + 4095u) & ~UINT64_C(4095);
+    const int size_ok = len == length || ((flags & RMT_MAP_PAGE_ROUNDED) && len == rounded);
+    if (!addr || !size_ok || addr > UINTPTR_MAX - rounded) {   /* never hand out a mapping of another size */
+        /* IOKit succeeded and the size was wrong: status stays 0 unless undoing the mapping fails too. */
+        if (!fable_unmap_token(ctx, conn, token, addr) && ctx) ((struct rmt_fable_ctx *)ctx)->status = 0;
         return EIO;
     }
     *address = addr;
@@ -152,10 +168,9 @@ static int fable_map(void *ctx, uintptr_t conn, uint32_t token, uint64_t length,
 }
 
 static int fable_unmap(void *ctx, uintptr_t conn, uint32_t token, uint64_t address, uint64_t length) {
-    (void)ctx; (void)length;
-    if (IOConnectUnmapMemory64((io_connect_t)conn, token, mach_task_self(), address) != KERN_SUCCESS) return EIO;
-    uint64_t t = token;
-    return IOConnectCallScalarMethod((io_connect_t)conn, FABLE_SEL_FORGET, &t, 1, NULL, NULL) == KERN_SUCCESS ? 0 : EIO;
+    (void)length;
+    if (!conn || !address) return EINVAL;
+    return fable_unmap_token(ctx, conn, token, address);
 }
 
 static int fable_event_wait(void *ctx, uintptr_t conn, uint32_t seen, uint32_t timeout_us, uint32_t *count, uint32_t *reason) {
