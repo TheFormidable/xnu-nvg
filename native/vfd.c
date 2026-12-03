@@ -3431,7 +3431,7 @@ static int osdesc_range_ok(uint64_t va,uint64_t bytes,int writable){
     }
     return 1;
 }
-static uint64_t host_page_size(void){return vm_page_size;}
+static uint64_t osdesc_page_size(void){return vm_page_size;}
 #else
 /* the same check from /proc/self/maps: every byte mapped, readable, and writable when asked */
 static int osdesc_range_ok(uint64_t va,uint64_t bytes,int writable){
@@ -3448,7 +3448,7 @@ static int osdesc_range_ok(uint64_t va,uint64_t bytes,int writable){
     fclose(f);
     return at>=end;
 }
-static uint64_t host_page_size(void){long p=sysconf(_SC_PAGESIZE);return p>0?(uint64_t)p:4096u;}
+static uint64_t osdesc_page_size(void){long p=sysconf(_SC_PAGESIZE);return p>0?(uint64_t)p:4096u;}
 #endif
 static int osdesc_overlaps_facade(uint64_t va,uint64_t bytes){
     for(unsigned a=0;a<OBJECT_MAX;a++)for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++){
@@ -3463,7 +3463,7 @@ static int osdesc_overlaps_facade(uint64_t va,uint64_t bytes){
 }
 static int alloc_os_descriptor(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg){
     const struct nvg_heap_osdesc in=arg->data.osdesc;
-    const uint64_t bytes=in.limit+1,page=host_page_size();
+    const uint64_t bytes=in.limit+1,page=osdesc_page_size();
     const int writable=!((in.attr2>>22)&1u);
     static _Atomic unsigned seen;
     if(atomic_fetch_add(&seen,1)<64)
