@@ -8,3 +8,7 @@ cc=(${CC:-cc})
 [[ $(uname -s) == Darwin ]] && cc=(xcrun clang)
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic rmt_table.c test_rmt_table.c -o "$out"
 "$out"
+# fable-v0 adapter: the escape check every RM call goes through (the IOKit half builds and runs on macOS only)
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic -I../include rmt_table.c rmt_fable.c test_rmt_fable.c \
+  $([[ $(uname -s) == Darwin ]] && echo "-framework IOKit -framework CoreFoundation") -o "$out"
+"$out"
