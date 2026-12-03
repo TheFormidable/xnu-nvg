@@ -36,12 +36,22 @@ static int discover(void *p,uintptr_t c,struct nvg_rm_control *q){
         assert(q->size==(q->cmd==NVG_GPU_ATTACH_IDS?132u:128u)&&ids[0]==0x100);
         for(unsigned i=1;i<32;i++)assert(ids[i]==UINT32_MAX);
         if(q->cmd==NVG_GPU_ATTACH_IDS)((struct nvg_gpu_attach_ids*)ids)->failed_id=UINT32_MAX;
+    }else if(q->cmd==NVG_GPU_INIT_STATUS){
+        struct nvg_gpu_init_status *x=(void*)(uintptr_t)q->params;
+        assert(q->size==8&&x->gpu_id==0x100);
+        x->status=0x123;
+        if(mode==3)x->gpu_id=0x101;
+    }else if(q->cmd==NVG_GPU_DEVICE_IDS){
+        struct nvg_gpu_device_ids *x=(void*)(uintptr_t)q->params;
+        assert(q->size==4);
+        x->mask=mode==3?3u:32u;
     }else if(q->cmd==NVG_GPU_PCI_INFO){
         struct nvg_gpu_pci_info *x=(void*)(uintptr_t)q->params;assert(q->size==12&&x->gpu_id==0x100);
         x->bus=1;
     }else{
         struct nvg_gpu_info *x=(void*)(uintptr_t)q->params;assert(q->cmd==NVG_GPU_ID_INFO&&q->size==32&&x->gpu_id==0x100);
-        x->device=5;
+        x->device=5;x->flags=0x10;x->subdevice=1;x->sli=2;x->board=0x100;x->instance=3;x->numa=-1;
+        if(mode==3)x->gpu_id=0x101;
     }
     return 0;
 }
@@ -186,4 +196,34 @@ int main(void){
     assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)==-1&&*e==22);
     assert(!nvg_guest_worker_close_rm()&&frees==2&&closes==1&&nvg_guest_empty()&&!nvg_vfd_shutdown());
     puts("RM_MULTI_ROOT_FIXTURE PASS: distinct clients, active device query, terminated GPU list, self-parent root free and cleanup");
+    multi=0;mode=0;allocs=frees=closes=discoveries=0;
+    assert(!nvg_vfd_init_roots(&ops,NULL,NULL,physical_card,NULL,NULL,NULL,alloc,release));
+    assert(!nvg_vfd_enable_root_discovery(discover));
+    c=nvg_guest_open("/dev/nvidiactl",2,0);assert(c>=3&&!nvg_guest_card(c,&card,1));
+    b.a=(struct nvg_rm_alloc64){.cls=NVG_ROOT_LEGACY};
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)&&!b.a.status);
+    struct {uint64_t pre;struct nvg_gpu_info_legacy data;uint64_t post;} legacy={
+        .pre=123,.data={.gpu_id=0x100,.name=1,.flags=0xdead},.post=456};
+    struct nvg_gpu_info_legacy orig=legacy.data;
+    q=(struct nvg_rm_control){.client=b.a.object,.object=b.a.object,.cmd=NVG_GPU_ID_INFO_LEGACY,
+        .params=(uintptr_t)&legacy.data,.size=40,.status=0xbeef};
+    q.size=39;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)==-1&&*e==95&&!discoveries);q.size=40;
+    mode=2;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)==-1&&*e==5&&q.status==0xbeef&&!memcmp(&orig,&legacy.data,40));
+    mode=3;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)==-1&&*e==5&&!memcmp(&orig,&legacy.data,40));
+    mode=1;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&q.status==0x1f&&!memcmp(&orig,&legacy.data,40));
+    mode=0;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
+    assert(q.cmd==NVG_GPU_ID_INFO_LEGACY&&q.size==40&&q.params==(uintptr_t)&legacy.data);
+    assert(legacy.data.gpu_id==0x100&&legacy.data.flags==0x10&&legacy.data.device==5&&legacy.data.subdevice==1&&
+           legacy.data.name==1&&legacy.data.sli==2&&legacy.data.board==0x100&&legacy.data.instance==3&&legacy.data.numa==-1&&
+           legacy.pre==123&&legacy.post==456);
+    struct nvg_gpu_init_status init={.gpu_id=0x100};
+    q.cmd=NVG_GPU_INIT_STATUS;q.params=(uintptr_t)&init;q.size=8;
+    mode=3;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)==-1&&*e==5&&init.gpu_id==0x100&&!init.status);
+    mode=0;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status&&init.status==0x123);
+    struct nvg_gpu_device_ids mask={0};
+    q.cmd=NVG_GPU_DEVICE_IDS;q.params=(uintptr_t)&mask;q.size=4;
+    mode=3;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)==-1&&*e==5&&!mask.mask);
+    mode=0;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status&&mask.mask==32);
+    assert(!nvg_guest_worker_close_rm()&&frees==1&&closes==1&&nvg_guest_empty()&&!nvg_vfd_shutdown());
+    puts("RM_LEGACY_ID_FIXTURE PASS: exact V2 translation, untouched nested name pointer, init status and device mask");
 }

@@ -95,6 +95,11 @@ static int control_result(int fd,struct nvg_rm_control *arg){
     if(!rc&&arg&&nvg_io_take()){
         int saved=errno;
         fprintf(stderr,"NVG_CONTROL_RESULT cmd=0x%x status=0x%x\n",arg->cmd,arg->status);
+        if(!arg->status&&arg->cmd==NVG_GPU_ID_INFO_LEGACY&&arg->size==40&&arg->params){
+            struct nvg_gpu_info_legacy info;memcpy(&info,(const void*)(uintptr_t)arg->params,sizeof(info));
+            fprintf(stderr,"NVG_GPU_LEGACY_ID gpu=0x%x device=%u subdevice=%u flags=0x%x numa=%d name_present=%d\n",
+                info.gpu_id,info.device,info.subdevice,info.flags,info.numa,!!info.name);
+        }
         if(!arg->status&&arg->cmd==NVG_GPU_ACTIVE_IDS&&arg->size==sizeof(struct nvg_gpu_active_ids)&&arg->params){
             struct nvg_gpu_active_ids data;memcpy(&data,(const void*)(uintptr_t)arg->params,sizeof(data));
             fprintf(stderr,"NVG_GPU_ACTIVE count=%u first=0x%x gpu_instance=0x%x compute_instance=0x%x\n",

@@ -5,6 +5,19 @@
 #define NVG_ESC_RM_CONTROL 0x2au
 #define NVG_IOCTL_RM_CONTROL UINT64_C(0xc020462a)
 #define NVG_GPU_ID_INFO 0x205u
+#define NVG_GPU_ID_INFO_LEGACY 0x202u
+#define NVG_GPU_INIT_STATUS 0x203u
+#define NVG_GPU_DEVICE_IDS 0x204u
+struct nvg_gpu_info_legacy {
+    uint32_t gpu_id,flags,device,subdevice;
+    uint64_t name;
+    uint32_t sli,board,instance;int32_t numa;
+};
+struct nvg_gpu_init_status {uint32_t gpu_id,status;};
+struct nvg_gpu_device_ids {uint32_t mask;};
+_Static_assert(sizeof(struct nvg_gpu_info_legacy)==40&&offsetof(struct nvg_gpu_info_legacy,name)==16&&offsetof(struct nvg_gpu_info_legacy,sli)==24,"GPU_GET_ID_INFO");
+_Static_assert(sizeof(struct nvg_gpu_init_status)==8,"GPU_GET_INIT_STATUS");
+_Static_assert(sizeof(struct nvg_gpu_device_ids)==4,"GPU_GET_DEVICE_IDS");
 #define NVG_GPU_PROBED_IDS 0x214u
 #define NVG_GPU_ATTACHED_IDS 0x201u
 #define NVG_GPU_PCI_INFO 0x21bu

@@ -422,7 +422,7 @@ static struct discovery_root *find_discovery_root(struct object *o,uint32_t hand
 }
 static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
     union {struct nvg_gpu_probed_ids probed;struct nvg_gpu_attached_ids attached;
-           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;struct nvg_gpu_attach_ids attach;struct nvg_gpu_active_ids active;} data;
+           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;struct nvg_gpu_attach_ids attach;struct nvg_gpu_active_ids active;struct nvg_gpu_init_status init;struct nvg_gpu_device_ids devices;} data;
     memset(&data,0,sizeof(data));
     size_t bytes;
     switch(arg->cmd){
@@ -433,6 +433,8 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
         case NVG_GPU_ATTACH_IDS:bytes=sizeof(data.attach);break;
         case NVG_GPU_DETACH_IDS:bytes=sizeof(data.attached);break;
         case NVG_GPU_ACTIVE_IDS:bytes=sizeof(data.active);break;
+        case NVG_GPU_INIT_STATUS:bytes=sizeof(data.init);break;
+        case NVG_GPU_DEVICE_IDS:bytes=sizeof(data.devices);break;
         default:return 95;
     }
     if(arg->flags||arg->size!=bytes)return 95;
@@ -468,10 +470,11 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                     }else memcpy(data.attached.ids,ids,sizeof(ids));
                 }
             }
-            if(arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ID_INFO){
+            if(arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ID_INFO||arg->cmd==NVG_GPU_INIT_STATUS){
                 uint32_t id;memcpy(&id,(const void*)(uintptr_t)arg->params,sizeof(id));
                 if(id!=o->gpu_id)rc=22;
                 else if(arg->cmd==NVG_GPU_PCI_INFO)data.pci.gpu_id=id;
+                else if(arg->cmd==NVG_GPU_INIT_STATUS)data.init.gpu_id=id;
                 else data.info.gpu_id=id;
             }
             if(!rc){
@@ -504,6 +507,8 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                     else if(arg->cmd==NVG_GPU_PCI_INFO&&
                             (data.pci.gpu_id!=o->gpu_id||data.pci.bus>255||data.pci.slot>31))rc=5;
                     else if(arg->cmd==NVG_GPU_ID_INFO&&data.info.gpu_id!=o->gpu_id)rc=5;
+                    else if(arg->cmd==NVG_GPU_INIT_STATUS&&data.init.gpu_id!=o->gpu_id)rc=5;
+                    else if(arg->cmd==NVG_GPU_DEVICE_IDS&&(data.devices.mask&(data.devices.mask-1u)))rc=5;
                     if(!rc&&!transition)memcpy((void*)(uintptr_t)arg->params,&data,bytes);
                     if(!rc&&transition)root->attached=arg->cmd==NVG_GPU_ATTACH_IDS;
                 }
@@ -519,9 +524,30 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* NVIDIA 620.70.06 gpumgrGetGpuIdInfo delegates to V2 and copies
+ * seven output fields, leaving the deprecated szName pointer untouched.
+ * Never forward, dereference or overwrite that nested guest pointer. */
+static int legacy_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->flags||arg->size!=sizeof(struct nvg_gpu_info_legacy))return 95;
+    if(!arg->params)return 14;
+    struct nvg_gpu_info_legacy old;
+    memcpy(&old,(const void*)(uintptr_t)arg->params,sizeof(old));
+    struct nvg_gpu_info data={.gpu_id=old.gpu_id};
+    struct nvg_rm_control q=*arg;
+    q.cmd=NVG_GPU_ID_INFO;q.params=(uintptr_t)&data;q.size=sizeof(data);
+    int rc=discover_root(fd,&q);
+    if(rc)return rc;
+    if(!q.status){
+        old.flags=data.flags;old.device=data.device;old.subdevice=data.subdevice;
+        old.sli=data.sli;old.board=data.board;old.instance=data.instance;old.numa=data.numa;
+        memcpy((void*)(uintptr_t)arg->params,&old,sizeof(old));
+    }
+    arg->status=q.status;return 0;
+}
 int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(!arg)return 14;
-    if(arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS)
+    if(arg->cmd==NVG_GPU_ID_INFO_LEGACY)return legacy_gpu_info(fd,arg);
+    if(arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS||arg->cmd==NVG_GPU_INIT_STATUS||arg->cmd==NVG_GPU_DEVICE_IDS)
         return discover_root(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO){
         pthread_mutex_lock(&lock);int discovery=root_discovery!=NULL;pthread_mutex_unlock(&lock);
