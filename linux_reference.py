@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Capture a real Linux NVIDIA reference. Requires Linux x86_64, no sudo.
 No binaries copied, no driver installation. Raw strace remains a separate file."""
-import argparse, ctypes, json, os, platform, shutil, subprocess, sys
+import argparse, ctypes, json, os, platform, shutil, signal, subprocess, sys
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent
@@ -39,11 +39,17 @@ def capture(name,cmd,env,out,timeout,use_strace):
     trace=out/(name+".strace")
     actual=["strace","-f","-qq","-yy","-e","trace=ioctl,openat,close,mmap,munmap",
             "-e","raw=ioctl","-o",str(trace),"--",*cmd] if use_strace else cmd
-    try:
-        p=subprocess.run(actual,env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=timeout)
-        rc=p.returncode;stdout=p.stdout;stderr=p.stderr;timed=False
-    except subprocess.TimeoutExpired as e:
-        rc=124;stdout=e.stdout or b"";stderr=e.stderr or b"";timed=True
+    # strace can have a live traced child on timeout: isolate and kill the
+    # whole reference process group, never leave a test workload behind.
+    with subprocess.Popen(actual,env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True) as proc:
+        try:
+            stdout,stderr=proc.communicate(timeout=timeout)
+            rc=proc.returncode;timed=False
+        except subprocess.TimeoutExpired:
+            try:os.killpg(proc.pid,signal.SIGKILL)
+            except ProcessLookupError:pass
+            stdout,stderr=proc.communicate()
+            rc=124;timed=True
     output=stderr.decode("utf-8","replace")
     (out/(name+".stdout")).write_bytes(stdout)
     (out/(name+".stderr")).write_bytes(stderr)
