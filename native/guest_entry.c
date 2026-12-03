@@ -355,12 +355,12 @@ static int control_result(int fd,struct nvg_rm_control *arg){
     }
 #endif
 #ifdef __APPLE__
-    /* PERF_BOOST mutates policy, so log only the exact scalar input. */
+    /* Trace the scalar request; the registry admits only the two-second profile. */
     if(arg&&arg->cmd==0x2080200au&&arg->size==8&&arg->params&&nvg_io_take()){
         int saved=errno;uint32_t v[2]={0};mach_vm_size_t copied=0;
         kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),arg->params,sizeof(v),(mach_vm_address_t)(uintptr_t)v,&copied);
         if(kr==KERN_SUCCESS&&copied==sizeof(v))
-            fprintf(stderr,"NVG_PERF_BOOST_INPUT diagnostic_only=1 flags=0x%x duration=%u\n",v[0],v[1]);
+            fprintf(stderr,"NVG_PERF_BOOST_INPUT diagnostic_only=0 flags=0x%x duration=%u\n",v[0],v[1]);
         fflush(stderr);errno=saved;
     }
 #endif
