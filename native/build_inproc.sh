@@ -12,6 +12,8 @@ done
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-deprecated-declarations -fvisibility=hidden -dynamiclib \
   -install_name @loader_path/libnvg_vulkan.dylib inproc/nvg_loader.c inproc/nvg_icd.c -o ../build/libnvg_vulkan.dylib
 (cd .. && python3 inproc_manifest.py --output build/nvg-closure-620.70.06.manifest)
+# Stage 146: optional libcuda.so.1, mapped only when the vendor closure dlopen()s it.
+(cd .. && python3 inproc_manifest.py --optional libcuda.so.620.70.06 --output build/nvg-optional-libcuda.manifest)
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" inproc/test_inproc_icd.c -o ../build/test_inproc_icd
 nm -gU ../build/libnvg_vulkan.dylib | grep -E 'vk_icd|nvg_backend' 
 echo "INPROC_BUILD PASS $(cd ../build && pwd)/libnvg_vulkan.dylib"
