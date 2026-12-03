@@ -84,15 +84,23 @@ _Static_assert(sizeof(struct nvg_linux_update_map)==40&&sizeof(struct nvg_linux_
 /* One nonprivileged USERMODE mapping per destination open-file description.
  * The guest sees an opaque page-aligned offset, never a physical address. */
 #define NVG_WORKER_MAP_BYTES UINT64_C(65536)
+#define NVG_WORKER_RUSD_BYTES UINT64_C(0xc70)
+#define NVG_WORKER_RUSD_PAGE UINT64_C(4096)
+static inline int nvg_worker_map_profile(uint64_t length,uint32_t flags){
+    return (length==NVG_WORKER_MAP_BYTES&&flags==0)||(length==NVG_WORKER_RUSD_BYTES&&flags==1);
+}
 #define NVG_WORKER_MAP_OFFSET UINT64_C(65536)
 struct nvg_persistent_map {
-    uint64_t linear,address;
-    uint32_t rm_live,io_live,reply_flags,safe_failure;
+    uint64_t linear,address,bytes;
+    uint32_t rm_live,io_live,reply_flags,safe_failure,request_flags;
 };
 /* NVIDIA NVOS33_FLAGS_MAPPING is an IN/OUT two-bit field (16:15).
  * Input policy stays flags=0; accept only the documented output modes. */
 static inline int nvg_map_reply_flags_valid(uint32_t flags){
     return flags==0||flags==0x8000u||flags==0x10000u;
+}
+static inline int nvg_map_reply_profile_valid(uint32_t flags,uint32_t requested){
+    return requested<=1&&(flags&3u)==requested&&nvg_map_reply_flags_valid(flags&~3u);
 }
 typedef int (*nvg_pmap_start_fn)(void *,uintptr_t,uintptr_t,uint32_t,uint32_t,uint32_t,struct nvg_persistent_map *,uint32_t *);
 typedef int (*nvg_pmap_update_fn)(void *,uintptr_t,uint32_t,uint32_t,uint32_t,struct nvg_persistent_map *,uint32_t *);

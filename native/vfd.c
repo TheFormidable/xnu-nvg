@@ -31,7 +31,7 @@ static int root_guest_used(const struct discovery_root *r,uint32_t h){
  * attachment list alone is never proof of an owned Device or attach action. */
 static int root_access(const struct discovery_root *r){return r->attached||r->device_native;}
 static int root_registration_proof(const struct discovery_root *r){return r->attached||(r->attached_seen&&r->numa_known);}
-struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie,attach_cookie;int attach_pinned,export_state;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie,attach_cookie;int attach_pinned,export_state,map_sink;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -1758,40 +1758,42 @@ static int release_subres_mapping(struct object *o,struct discovery_root *r,stru
     if(rc)o->root_uncertain=1;
     if(!rc&&!*status&&!s->map.io_live&&!s->map.rm_live){
         s->map_target=s->claimed=s->updated=0;s->map=(struct nvg_persistent_map){0};
-        release_object(j);
+        objects[j].map_sink=0;release_object(j);
     }
     return rc;
 }
 int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem *arg){
     if(!arg)return 14;
-    if(arg->offset||arg->length!=NVG_WORKER_MAP_BYTES||arg->flags||arg->linear)return 95;
+    if(arg->offset||!nvg_worker_map_profile(arg->length,arg->flags)||arg->linear)return 95;
     pthread_mutex_lock(&lock);
     int i=find(control),j=find(target),rc=9;
     if(ready&&i>=0&&j>=0){
         struct object *o=&objects[handles[i].object],*d=&objects[handles[j].object];
         struct discovery_root *r=find_discovery_root(o,arg->root);
         struct discovery_subres *s=find_subres(r,arg->memory);
-        if(o->device||!d->device)rc=25;
+        if(o->device||o==d)rc=25;
         else if(!pmap_start||!root_discovery)rc=95;
         else if(o->root_uncertain)rc=16;
         else if(!r||!root_access(r)||!r->numa_known||!o->card_known||
             !r->subdevice_native||arg->device!=r->subdevice_guest||!s)rc=22;
-        else if(s->cls!=NVG_RM_HOPPER_USERMODE||s->bar1>1)rc=95;
-        else if(s->map_target||d->parent_plus_one||d->registration_confirmed||d->attach_pinned||d->export_state)rc=16;
+        else if(!((s->cls==NVG_RM_HOPPER_USERMODE&&s->bar1<=1&&d->device&&arg->length==NVG_WORKER_MAP_BYTES&&arg->flags==0)||
+                  (s->cls==NVG_RM_RUSD&&!d->device&&arg->length==NVG_WORKER_RUSD_BYTES&&arg->flags==1)))rc=95;
+        else if(s->map_target||d->map_sink||d->root||d->card_known||d->root_uncertain||d->parent_plus_one||d->registration_confirmed||d->attach_pinned||d->export_state)rc=16;
         else{
             unsigned target_id=handles[j].object+1;rc=0;
+            for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)if(d->roots[b].handle)rc=16;
             for(unsigned a=0;a<MAX;a++)if(objects[a].refs&&!objects[a].device)
                 for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)
                     for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)
                         if(objects[a].roots[b].subres[k].map_target==target_id)rc=16;
             if(!rc){
-                uint32_t status=UINT32_MAX;struct nvg_persistent_map p={0};
+                uint32_t status=UINT32_MAX;struct nvg_persistent_map p={.bytes=arg->length,.request_flags=arg->flags};
                 rc=pmap_start(context,o->cookie,d->cookie,r->handle,r->subdevice_native,s->native,&p,&status);
                 if(!rc&&(status==UINT32_MAX||(!status&&(!p.rm_live||!p.io_live||!p.address||
-                    (p.address&4095u)||p.address>UINTPTR_MAX-NVG_WORKER_MAP_BYTES||
-                    !nvg_map_reply_flags_valid(p.reply_flags)))||
+                    (p.address&4095u)||p.address>UINTPTR_MAX-((arg->length+4095u)&~UINT64_C(4095))||
+                    p.bytes!=arg->length||p.request_flags!=arg->flags||!nvg_map_reply_profile_valid(p.reply_flags,arg->flags)))||
                     (status&&(p.rm_live||p.io_live))))rc=5;
-                if(p.rm_live||p.io_live){s->map=p;s->map_target=target_id;d->refs++;}
+                if(p.rm_live||p.io_live){s->map=p;s->map_target=target_id;d->map_sink=1;d->refs++;}
                 if(rc){if(!p.safe_failure||p.rm_live||p.io_live)o->root_uncertain=1;}
                 else{arg->status=status;if(!status){arg->linear=NVG_WORKER_MAP_OFFSET;arg->flags=p.reply_flags;}}
                 fprintf(stderr,"NVG_PERSISTENT_MAP_PREPARE rc=%d status=0x%x rm=%u io=%u bytes=%llu bar1=%u\n",rc,status,p.rm_live,p.io_live,(unsigned long long)arg->length,s->bar1);
@@ -1802,7 +1804,8 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
 }
 int nvg_vfd_map_claim(nvg_vfd target,size_t bytes,int prot,int flags,int64_t off,uint64_t *out){
     if(!out)return 14;
-    if(bytes!=NVG_WORKER_MAP_BYTES||prot!=3||flags!=1||(off!=0&&off!=(int64_t)NVG_WORKER_MAP_OFFSET))return 95;
+    if(flags!=1||(off!=0&&off!=(int64_t)NVG_WORKER_MAP_OFFSET))return 95;
+    if(!((bytes==NVG_WORKER_MAP_BYTES&&prot==3)||((bytes==NVG_WORKER_RUSD_BYTES||bytes==NVG_WORKER_RUSD_PAGE)&&prot==1)))return 95;
     pthread_mutex_lock(&lock);int j=find(target),rc=9;
     if(ready&&j>=0){
         unsigned id=handles[j].object+1;rc=95;
@@ -1812,6 +1815,8 @@ int nvg_vfd_map_claim(nvg_vfd target,size_t bytes,int prot,int flags,int64_t off
                     struct discovery_subres *s=&objects[a].roots[b].subres[k];
                     if(s->map_target==id){
                         if(objects[a].root_uncertain||!s->map.io_live||!s->map.rm_live||s->claimed)rc=16;
+                        else if(prot!=(s->map.request_flags==1?1:3)||
+                            (bytes!=s->map.bytes&&bytes!=((s->map.bytes+4095u)&~UINT64_C(4095))))rc=95;
                         else{s->claimed=1;*out=s->map.address;rc=0;}
                     }
                 }
@@ -1861,7 +1866,7 @@ int nvg_vfd_map_munmap(uint64_t address,size_t bytes){
             for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++){
                 struct discovery_root *r=&objects[a].roots[b];struct discovery_subres *s=&r->subres[k];
                 if(s->map_target&&s->claimed&&s->map.address==address){
-                    if(bytes!=NVG_WORKER_MAP_BYTES||!s->map.io_live)rc=22;
+                    if((bytes!=s->map.bytes&&bytes!=((s->map.bytes+4095u)&~UINT64_C(4095)))||!s->map.io_live)rc=22;
                     else{uint32_t status=0;rc=release_subres_mapping(&objects[a],r,s,1,&status);if(!rc&&status)rc=5;}
                     goto done;
                 }
@@ -2236,6 +2241,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
         if(o->device)rc=25;
+        else if(o->map_sink)rc=16;
         else if(!root_alloc)rc=95;
         else if(root_discovery&&arg->cls==NVG_RM_DEVICE&&arg->object)rc=alloc_discovery_device(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_SUBDEVICE&&arg->object)rc=alloc_discovery_subdevice(o,arg);

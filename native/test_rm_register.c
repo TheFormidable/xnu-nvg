@@ -16,7 +16,7 @@ static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,
 static unsigned dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees,display_allocs,display_frees,extra_sub_freed,info_v2_calls;
 static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees,fb_allocs,fb_frees,fb_refuse;
 static unsigned map_starts,map_updates,map_cpu_ends,map_rm_ends,map_fail_clean;
-static _Alignas(4096) unsigned char map_fixture[65536],map_fixture2[65536];
+static _Alignas(4096) unsigned char map_fixture[65536],map_fixture2[65536],map_rusd[4096];
 static int32_t numa_node=-1;
 static int attached_present=1;
 static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
@@ -46,7 +46,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         if(a->cls==NVG_RM_HOPPER_USERMODE){
             assert(a->size==2);const struct nvg_usermode_params *u=(const void*)(uintptr_t)a->params;assert(u->bar1<=1&&!u->priv);
         }else if(a->cls==NVG_RM_RUSD){
-            assert(a->size==8&&((struct nvg_rusd_params*)(uintptr_t)a->params)->mask==4);
+            assert(a->size==8&&((struct nvg_rusd_params*)(uintptr_t)a->params)->mask==(a->root==0x1234?2u:4u));
         }else assert(!a->params&&!a->size);
         a->object=0xbee01000u+subres_allocs++;a->status=0;return 0;
     }
@@ -100,9 +100,13 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     freed++;a->status=0;return 0;
 }
 static int fixture_map_start(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,uint32_t *status){
-    (void)p;assert(c==17&&d==23&&root==0x1234&&sub==0x789a&&(memory==0xbee01000u||memory==0xbee01001u));
+    (void)p;assert(c==17&&root==0x1234&&sub==0x789a);
+    if(memory==0xbee01002u){assert(d==17&&out->bytes==NVG_WORKER_RUSD_BYTES&&out->request_flags==1);}
+    else assert(d==23&&(memory==0xbee01000u||memory==0xbee01001u)&&out->bytes==65536&&!out->request_flags);
     if(map_fail_clean){out->safe_failure=1;*status=0;return 5;}
-    *out=(struct nvg_persistent_map){.linear=memory==0xbee01000u?0x123000:0x234000,.address=(uintptr_t)(memory==0xbee01000u?map_fixture:map_fixture2),.rm_live=1,.io_live=1,.reply_flags=0x10000};
+    out->linear=memory==0xbee01000u?0x123000:memory==0xbee01001u?0x234000:0x345000;
+    out->address=(uintptr_t)(memory==0xbee01000u?map_fixture:memory==0xbee01001u?map_fixture2:map_rusd);
+    out->rm_live=out->io_live=1;out->reply_flags=0x10000|out->request_flags;
     *status=0;map_starts++;return 0;
 }
 static int fixture_map_update(void *p,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,uint32_t *status){
@@ -111,8 +115,9 @@ static int fixture_map_update(void *p,uintptr_t c,uint32_t root,uint32_t sub,uin
     out->linear=out->address;*status=0;map_updates++;return 0;
 }
 static int fixture_map_end(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,int cpu_only,uint32_t *status){
-    (void)p;assert(c==17&&d==23&&root==0x1234&&sub==0x789a&&(memory==0xbee01000u||memory==0xbee01001u));
-    assert(out->address==(uintptr_t)(memory==0xbee01000u?map_fixture:map_fixture2));
+    (void)p;assert(c==17&&root==0x1234&&sub==0x789a);
+    if(memory==0xbee01002u)assert(d==17&&out->address==(uintptr_t)map_rusd);
+    else assert(d==23&&(memory==0xbee01000u||memory==0xbee01001u)&&out->address==(uintptr_t)(memory==0xbee01000u?map_fixture:map_fixture2));
     if(out->io_live){out->io_live=0;map_cpu_ends++;}
     if(!cpu_only&&out->rm_live){out->rm_live=0;map_rm_ends++;}
     *status=0;return 0;
@@ -781,7 +786,21 @@ int main(void){
     struct nvg_linux_unmap_mem mn={.root=oroot.object,.device=osa.object,.memory=ma.object,.linear=address};
     assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_UNMAP_MEMORY,&mn)&&!mn.status&&map_rm_ends==1&&closes==1);
     puts("RM_WORKER_PERSISTENT_USERMODE_FIXTURE PASS: native callbacks, exact range, opaque offset, fd close pin, update and two-phase release");
-    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==4&&regmem_frees==2&&fb_frees==1&&subres_frees==2&&map_cpu_ends==2&&map_rm_ends==2);
+    struct nvg_rusd_params rp={.mask=2};
+    struct nvg_rm_alloc64 rr={.root=oroot.object,.parent=osa.object,.object=0xbeef00de,.cls=NVG_RM_RUSD,.params=(uintptr_t)&rp};
+    assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&rr)&&!rr.status);
+    int rf_fd=nvg_guest_open("/dev/nvidiactl",2,0);assert(rf_fd>=3);
+    struct nvg_linux_map_mem rm3={.root=oroot.object,.device=osa.object,.memory=rr.object,.length=NVG_WORKER_RUSD_BYTES,.flags=1,.fd=oc};
+    assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&rm3)==-1&&*e==25&&map_starts==2);
+    rm3.fd=rf_fd;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&rm3)&&!rm3.status&&rm3.flags==0x10001&&map_starts==3);
+    struct nvg_rm_alloc sink_root={.cls=NVG_ROOT_CLIENT};
+    assert(nvg_guest_root_alloc(rf_fd,&sink_root)==-1&&*e==16);
+    uint64_t rusd_address=0;
+    assert(nvg_guest_map_claim(rf_fd,4096,3,1,0,&rusd_address)==-1&&*e==95&&!rusd_address);
+    assert(!nvg_guest_map_claim(rf_fd,4096,1,1,0,&rusd_address)&&rusd_address==(uintptr_t)map_rusd);
+    assert(!nvg_guest_close(rf_fd)&&closes==1);
+    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==5&&regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==3&&map_rm_ends==3);
+    puts("RM_WORKER_RUSD_MAPPING_FIXTURE PASS: exact read-only RUSD bytes, rounded guest page, separate control sink and terminal release");
     puts("RM_WORKER_DUAL_USERMODE_FIXTURE PASS: concurrent BAR1 and BAR0 USERMODE objects, recycled guest fd, distinct addresses, cross-address refusal and terminal release");
     assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
     puts("RM_WORKER_OBSERVED_ATTACH_FIXTURE PASS: global attached GPU plus fresh identity, native registration, no synthetic attach or detach");

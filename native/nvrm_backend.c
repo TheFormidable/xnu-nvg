@@ -239,7 +239,8 @@ static int persistent_start(void *ctx,uintptr_t control,uintptr_t target,uint32_
     if(!rc)rc=query_caps(NULL,target,&caps);
     if(rc){p->safe_failure=1;return rc;}
     if(index>INT32_MAX||!(caps&1)){p->safe_failure=1;return 95;}
-    struct nvg_map_request q={.root=root,.device=sub,.memory=memory,.length=NVG_WORKER_MAP_BYTES,.status=UINT32_MAX,.fd=(int32_t)index},reply={.status=UINT32_MAX};
+    if(!nvg_worker_map_profile(p->bytes,p->request_flags)){p->safe_failure=1;return 95;}
+    struct nvg_map_request q={.root=root,.device=sub,.memory=memory,.length=p->bytes,.flags=p->request_flags,.status=UINT32_MAX,.fd=(int32_t)index},reply={.status=UINT32_MAX};
     rc=map_escape((io_connect_t)control,NVG_ESC_MAP,&q,&reply,sizeof(reply));
     if(rc)return rc;
     *status=reply.status;
@@ -253,7 +254,7 @@ static int persistent_start(void *ctx,uintptr_t control,uintptr_t target,uint32_
     p->linear=reply.linear;p->rm_live=1;p->reply_flags=reply.flags;
     /* RM mapping_cpu.c updates MAPPING to DIRECT or REFLECTED.
      * This is output metadata, not permission to accept new input flags. */
-    if(!nvg_map_reply_flags_valid(reply.flags)){
+    if(!nvg_map_reply_profile_valid(reply.flags,p->request_flags)){
         uint32_t cleanup_status=0;
         int cr=persistent_end(NULL,control,target,root,sub,memory,p,0,&cleanup_status);
         if(!cr&&!cleanup_status&&!p->rm_live&&!p->io_live)p->safe_failure=1;
@@ -261,10 +262,12 @@ static int persistent_start(void *ctx,uintptr_t control,uintptr_t target,uint32_
         return 5;
     }
     mach_vm_address_t addr=0;mach_vm_size_t len=0;
-    kern_return_t kr=IOConnectMapMemory64((io_connect_t)target,0x80000001u,mach_task_self(),&addr,&len,kIOMapAnywhere);
+    IOOptionBits options=kIOMapAnywhere|(p->request_flags==1?kIOMapReadOnly:0);
+    kern_return_t kr=IOConnectMapMemory64((io_connect_t)target,0x80000001u,mach_task_self(),&addr,&len,options);
     fprintf(stderr,"NVG_MAP_IOKIT_REPLY kr=0x%x bytes=%llu address_present=%u\n",(unsigned)kr,(unsigned long long)len,!!addr);
     if(kr!=KERN_SUCCESS){map_error(kr);rc=5;}
-    else{p->address=addr;p->io_live=1;if(!addr||len!=NVG_WORKER_MAP_BYTES||addr>UINTPTR_MAX-NVG_WORKER_MAP_BYTES)rc=5;}
+    else{p->address=addr;p->io_live=1;uint64_t rounded=(p->bytes+4095u)&~UINT64_C(4095);
+        if(!addr||(len!=p->bytes&&len!=rounded)||addr>UINTPTR_MAX-rounded)rc=5;}
     if(rc){
         uint32_t cleanup_status=0;
         int cr=persistent_end(NULL,control,target,root,sub,memory,p,0,&cleanup_status);
