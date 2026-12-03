@@ -1422,6 +1422,36 @@ static int worker_video_caps(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* NV0080_CTRL_FIFO_GET_ENGINE_CONTEXT_PROPERTIES: typed read-only
+ * request on this client's device. The selector is not an NV2080 engine ID. */
+static int worker_context_properties(nvg_vfd fd,struct nvg_rm_control *arg){
+    struct {uint32_t engine,alignment,size;} p={0};
+    if(arg->flags||arg->size!=sizeof(p))return 95;
+    int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
+    if(p.engine>=0x1au)return 95;
+    uint32_t engine=p.engine;p.alignment=p.size=0;
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->device_native||arg->object!=r->device_guest)rc=22;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=r->device_native,.cmd=arg->cmd,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->device_native||q.cmd!=arg->cmd||q.flags||q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status){
+                if(p.engine!=engine)rc=5;
+                else rc=caps_copyout(arg->params,&p,sizeof(p));
+            }
+            if(!rc)arg->status=q.status;
+            fprintf(stderr,"NVG_CONTEXT_PROPERTIES_NATIVE engine=%u alignment=0x%x size=0x%x rc=%d status=0x%x\n",engine,p.alignment,p.size,rc,q.status);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 /* Enable or release this client's recovery watchdog request, never disable it. */
 static int worker_watchdog(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->params||arg->size)return 95;
@@ -1465,6 +1495,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(!arg)return 14;
     if(arg->cmd==0x2080200au)return worker_perf_boost(fd,arg);
     if(arg->cmd==0x801b01u||arg->cmd==0x801b02u||arg->cmd==0x801c02u)return worker_video_caps(fd,arg);
+    if(arg->cmd==0x801707u)return worker_context_properties(fd,arg);
     if(arg->cmd==0x2080220bu||arg->cmd==0x2080220cu)return worker_watchdog(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_SIZE)return worker_zbc_range(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_ENTRY)return worker_zbc_entry(fd,arg);
