@@ -17,6 +17,16 @@ typedef int (*nvg_os_event_fn)(void *,uintptr_t,uint32_t,struct nvg_os_event *);
  * out bits 0..31 the connection's event count, 32..39 the reason. */
 typedef int (*nvg_event_wait_fn)(void *,uintptr_t,uint32_t,uint32_t,uint64_t *);
 #define NVG_EVENT_WAIT_MAX_US 100000u
+/* NV01_EVENT_OS_EVENT with NV0005_ALLOC_PARAMETERS: parent client, source
+ * resource (the parent), class 0x79, notify index with NV01_EVENT_* flags and
+ * data, which on Linux is the fd of an event file that holds an OS event for
+ * the same client. On Darwin data is that file's Fable connection identity. */
+#define NVG_RM_OS_EVENT 0x79u
+struct nvg_rm_event_params {uint32_t client,resource,cls,index;uint64_t data;};
+_Static_assert(sizeof(struct nvg_rm_event_params)==24,"NV0005_ALLOC_PARAMETERS");
+/* SUBDEVICE_SPECIFIC | WITHOUT_EVENT_DATA | NONSTALL_INTR (nvos.h). */
+#define NVG_RM_EVENT_FLAGS 0x38000000u
+#define NVG_RM_EVENT_INDEX_MAX 0x400u
 #define NVG_POLLIN 1
 #define NVG_POLLPRI 2
 #endif

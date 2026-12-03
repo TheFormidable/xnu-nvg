@@ -103,6 +103,25 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
 #endif
         fflush(stderr);errno=saved;
     }
+    /* NV01_EVENT_OS_EVENT: typed NV0005_ALLOC_PARAMETERS only. */
+    if(x.cls==NVG_RM_OS_EVENT){
+        if(x.flags||x.rights||!x.root||!x.parent||!x.object||!x.params||(x.size&&x.size!=sizeof(struct nvg_rm_event_params))){*nvg_errno_location()=95;return -1;}
+        struct nvg_rm_event_params p={0};
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        if(mach_vm_read_overwrite(mach_task_self(),x.params,sizeof(p),(mach_vm_address_t)(uintptr_t)&p,&copied)!=KERN_SUCCESS||copied!=sizeof(p)){*nvg_errno_location()=14;return -1;}
+#else
+        memcpy(&p,(const void*)(uintptr_t)x.params,sizeof(p));
+#endif
+        {int saved=errno;
+        fprintf(stderr,"NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x%x parent=0x%x object=0x%x event_client=0x%x resource=0x%x class=0x%x index=0x%x data=%llu\n",
+                x.root,x.parent,x.object,p.client,p.resource,p.cls,p.index,(unsigned long long)p.data);
+        errno=saved;}
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,.params=(uintptr_t)&p,.size=sizeof(p),.status=x.status};
+        int rc=nvg_guest_alloc_event(fd,&a,p.data);
+        if(!rc)arg->status=a.status;
+        return rc;
+    }
     /* Size zero is the observed legacy ALLOC64 convention. Stage 93
      * supports just the verified class-specific layout, no rights or FINN. */
     if(x.cls==NVG_RM_DEVICE&&!x.size&&!x.flags&&!x.rights&&x.root&&

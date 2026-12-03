@@ -672,6 +672,18 @@ int nvg_guest_os_event(int fd,int release,struct nvg_os_event *arg){
     else rc=nvg_vfd_os_event(table[fd].token,fd,release,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
+/* NV01_EVENT_OS_EVENT: the control names the RM client; data is the guest
+ * fd of the event file, resolved here to its registry token. */
+int nvg_guest_alloc_event(int fd,struct nvg_rm_alloc *arg,uint64_t data){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL)rc=25;
+    else if(!arg)rc=14;
+    else if(data>INT32_MAX||!live((int)data))rc=9;
+    else if(table[data].kind!=DEVICE)rc=25;
+    else rc=nvg_vfd_alloc_event(table[fd].token,table[data].token,arg,data);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
 /* Snapshot the registry tokens of guest device files without holding this
  * table's lock across the wait; the registry validates them again (a file
  * closed meanwhile yields EBADF there). Returns the ready count. */

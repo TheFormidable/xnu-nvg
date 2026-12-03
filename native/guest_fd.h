@@ -57,6 +57,7 @@ int nvg_guest_nvrm_index(int,uint32_t *);
 int nvg_guest_register(int,const struct nvg_rm_register *);
 int nvg_guest_numa_info(int,struct nvg_numa_info *);
 int nvg_guest_os_event(int,int,struct nvg_os_event *);
+int nvg_guest_alloc_event(int,struct nvg_rm_alloc *,uint64_t);
 int nvg_guest_event_poll(const int *,const int16_t *,int16_t *,size_t,int);
 int nvg_guest_root_alloc(int,struct nvg_rm_alloc *);
 int nvg_guest_context_dma39(int,struct nvg_context_dma39 *);

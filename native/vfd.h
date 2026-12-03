@@ -76,6 +76,7 @@ int nvg_vfd_submit_probe(nvg_vfd,unsigned,struct nvg_submit_result *);
  * count. Only dataless readiness (POLLIN|POLLPRI) is modelled. */
 int nvg_vfd_enable_os_events(nvg_os_event_fn,nvg_event_wait_fn);
 int nvg_vfd_os_event(nvg_vfd,int,int,struct nvg_os_event *);
+int nvg_vfd_alloc_event(nvg_vfd,nvg_vfd,struct nvg_rm_alloc *,uint64_t);
 int nvg_vfd_event_poll(const nvg_vfd *,const int16_t *,int16_t *,unsigned,int,int *);
 int nvg_vfd_init_dma(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn,nvg_device_open_fn,nvg_index_fn,nvg_register_fn,nvg_root_alloc_fn,nvg_root_free_fn,nvg_gpu_info_fn,nvg_roundtrip_fn,nvg_dma_map_fn,nvg_dma_unmap_fn);
 int nvg_vfd_enable_worker_dma(nvg_dma_map_fn,nvg_dma_unmap_fn);

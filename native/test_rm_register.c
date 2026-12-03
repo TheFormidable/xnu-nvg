@@ -26,8 +26,15 @@ static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
     (void)p;assert(c==17);out->valid=1;out->pci.vendor_id=0x10de;
     out->pci.device_id=0x2d83;out->gpu_id=0x100;return 0;
 }
+static uint32_t last_event_identity;static unsigned rm_event_allocs,rm_event_frees;
 static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     (void)p;assert(c==17);
+    if(a->cls==NVG_RM_OS_EVENT){
+        const struct nvg_rm_event_params *e=(const void*)(uintptr_t)a->params;
+        assert(a->root==0x1234&&a->parent==0x789a&&!a->object&&a->size==24);
+        assert(e->client==0x1234&&e->resource==0x789a&&e->cls==0x79&&e->index==0x10000005u&&e->data==last_event_identity);
+        a->object=0xbee08000u+rm_event_allocs++;a->status=0;return 0;
+    }
     if(a->cls==NVG_RM_CONTEXT_DMA){
         const struct nvg_context_dma *p=(void*)(uintptr_t)a->params;
         assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==sizeof(*p));
@@ -135,6 +142,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
         assert(a->parent==(a->object==0xbee04000u?0xbee03000u:0x6789u));channel_frees++;a->status=0;return 0;
     }
     if(a->object==0xbee06000u){assert(a->parent==0x789a);sem_frees++;a->status=0;return 0;}
+    if(a->object>=0xbee08000u&&a->object<0xbee08010u){assert(a->parent==0x789a);rm_event_frees++;a->status=0;return 0;}
     if(a->object>=0xbee10000u&&a->object<=0xbee1ffffu){assert(a->parent==0xbee04000u);engine_frees++;a->status=0;return 0;}
     if(a->object==0xbee03001u){assert(a->parent==0xbee03000u);a->status=0;return 0;}
     if(a->object==0xbee03000u){assert(a->parent==0x6789);tsg_frees++;a->status=0;return 0;}
@@ -505,6 +513,7 @@ static unsigned os_event_calls,event_waits;static uint32_t event_count;
 static int fake_os_event(void *p,uintptr_t c,uint32_t cmd,struct nvg_os_event *a){
     (void)p;
     assert((cmd==0xceu||cmd==0xcfu)&&a->client==0x1234&&a->device==0x6789&&a->fd==(uint32_t)c+100&&a->status==UINT32_MAX);
+    if(cmd==0xceu)last_event_identity=a->fd;
     os_event_calls++;a->status=0;return 0;
 }
 /* Stand-in for selector 6: one RM event arrives during each bounded sleep. */
@@ -1298,6 +1307,25 @@ int main(void){
         assert(nvg_guest_poll(&pf,1,0)==-1&&*e==95);
         assert(!nvg_guest_ioctl_abi(ef,NVG_IOCTL_ALLOC_OS_EVENT,&ev)&&!ev.status&&ev.fd==(uint32_t)ef&&os_event_calls==1);
         assert(nvg_guest_ioctl_abi(ef,NVG_IOCTL_ALLOC_OS_EVENT,&ev)==-1&&*e==16&&os_event_calls==1);
+        {
+            /* NV01_EVENT_OS_EVENT under the subdevice, data = the event file. */
+            struct nvg_rm_event_params ep={.client=oroot.object,.resource=osa.object,.cls=0x79,.index=0x10000005u,.data=(uint64_t)ef};
+            struct nvg_rm_alloc64 ea={.root=oroot.object,.parent=osa.object,.object=0xbeef0404,.cls=0x79,.params=(uintptr_t)&ep};
+            ep.data=(uint64_t)oc;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==25);
+            ep.data=(uint64_t)od;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==22);
+            ep.data=(uint64_t)ef;ep.index=0x80000005u;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==95);
+            ep.index=0x10000005u;ep.resource=oda.object;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==95);
+            ep.resource=0xdead;ea.parent=0xdead;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==22);
+            ep.resource=ea.parent=osa.object;ea.size=16;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==95);
+            ea.size=0;assert(nvg_guest_ioctl_abi(ef,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==25&&!rm_event_allocs);
+            assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)&&!ea.status&&rm_event_allocs==1);
+            assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==22&&rm_event_allocs==1);
+            struct nvg_os_event busy=ev;busy.status=0;
+            assert(nvg_guest_ioctl_abi(ef,NVG_IOCTL_FREE_OS_EVENT,&busy)==-1&&*e==16&&os_event_calls==1);
+            struct nvg_rm_free ef1={.root=oroot.object,.parent=oda.object,.object=0xbeef0404};
+            assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_FREE,&ef1)==-1&&*e==22&&!rm_event_frees);
+            ef1.parent=osa.object;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_FREE,&ef1)&&!ef1.status&&rm_event_frees==1);
+        }
         assert(nvg_guest_poll(&pf,1,0)==0&&!pf.revents);
         unsigned before=event_waits;
         assert(nvg_guest_poll(&pf,1,50)==1&&pf.revents==3&&event_waits>before);
@@ -1323,10 +1351,16 @@ int main(void){
             unsigned calls0=os_event_calls;
             assert(!nvg_guest_ioctl_abi(rf,NVG_IOCTL_ALLOC_OS_EVENT,&rv)&&!rv.status&&os_event_calls==calls0+1);
             struct nvg_pollfd rpf={.fd=rf,.events=3};assert(nvg_guest_poll(&rpf,1,0)==0);
-            assert(!nvg_guest_ioctl_abi(rf,NVG_IOCTL_FREE_OS_EVENT,&rv)&&!rv.status&&os_event_calls==calls0+2);
+            /* The RM event object pins the file past its last guest close. */
+            struct nvg_rm_event_params ep={.client=oroot.object,.resource=osa.object,.cls=0x79,.index=0x10000005u,.data=(uint64_t)rf};
+            struct nvg_rm_alloc64 ea={.root=oroot.object,.parent=osa.object,.object=0xbeef0405,.cls=0x79,.params=(uintptr_t)&ep,.size=24};
+            assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)&&!ea.status&&rm_event_allocs==2);
+            unsigned closes0=closes;
+            assert(!nvg_guest_close(rf)&&closes==closes0);
+            struct nvg_rm_free ef2={.root=oroot.object,.parent=osa.object,.object=0xbeef0405};
+            assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_FREE,&ef2)&&!ef2.status&&rm_event_frees==2&&closes==closes0+1);
         }
-        assert(!nvg_guest_close(rf));
-        puts("RM_WORKER_OS_EVENT_FIXTURE PASS: self-named event file (unregistered or registered to the owning control), owned client/device, Fable identity, single registration, dataless kernel-count readiness, mixed poll refusal and free");
+        puts("RM_WORKER_OS_EVENT_FIXTURE PASS: self-named event file (unregistered or registered to the owning control), typed NV01_EVENT_OS_EVENT with file identity and pin, owned client/device, Fable identity, single registration, dataless kernel-count readiness, mixed poll refusal and free");
     }
     /* Prepare the real worker hierarchy for a multi-channel fixture. */
     struct nvg_class_list channel_classes={0};
