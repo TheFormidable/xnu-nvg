@@ -671,6 +671,13 @@ int nvg_guest_numa_info(int fd,struct nvg_numa_info *arg){
     else rc=nvg_vfd_numa_info(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
+int nvg_guest_context_dma39(int fd,struct nvg_context_dma39 *arg){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL)rc=25;
+    else rc=nvg_vfd_context_dma39(table[fd].token,arg);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
 int nvg_guest_root_alloc(int fd,struct nvg_rm_alloc *arg){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;
