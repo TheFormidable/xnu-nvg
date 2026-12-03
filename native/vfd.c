@@ -34,7 +34,7 @@ _Static_assert(sizeof(struct nvg_worker_sem_params)==16&&sizeof(struct nvg_worke
 struct discovery_semaphore {uint32_t guest,native,memory,max_memory;};
 /* NV01_EVENT_OS_EVENT under the subdevice or an owned channel; file is the
  * pinned event file object + 1. */
-struct discovery_event {uint32_t guest,native,parent_guest,parent_native;unsigned file;};
+struct discovery_event {uint32_t guest,native,parent_guest,parent_native,index;unsigned file;};
 #define DISCOVERY_EVENT_MAX 32
 struct discovery_sem_binding {uint32_t surface;struct nvg_worker_sem_bind bind;};
 struct discovery_engine {uint32_t guest,native,cls;};
@@ -894,6 +894,7 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_zcull_bind(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg);
+static int worker_event_notification(nvg_vfd fd,struct nvg_rm_control *arg);
 static int channel_control(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery)return worker_channel_command(fd,arg);
     if(arg->flags||arg->size!=sizeof(struct nvg_channel_control_word))return 95;
@@ -1516,6 +1517,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery&&arg->cmd==NVG_GR_ZCULL_BIND)return worker_zcull_bind(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_LG_SECTOR_PROMOTION)return worker_channel_command(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_PREEMPTION_MODE)return worker_preemption_mode(fd,arg);
+    if(root_discovery&&arg->cmd==NVG_EVENT_SET_NOTIFICATION)return worker_event_notification(fd,arg);
     if(arg->cmd==0x2080220bu||arg->cmd==0x2080220cu)return worker_watchdog(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_SIZE)return worker_zbc_range(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_ENTRY)return worker_zbc_entry(fd,arg);
@@ -2500,6 +2502,34 @@ static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg){
         }
     }
     if(rc&&rc!=5)fprintf(stderr,"NVG_ICD_PREEMPTION_MODE_REFUSED channel=0x%x flags=0x%x gfxp=%u cilp=%u route=0x%x/0x%llx errno=%d\n",p.channel,p.flags,p.gfxp,p.cilp,p.route_flags,(unsigned long long)p.route,rc);
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* NV2080_CTRL_CMD_EVENT_SET_NOTIFICATION on the owned subdevice, only for a
+ * notify index that an owned event object under that subdevice names.
+ * Actions disable/single/repeat; info fields zero. */
+static int worker_event_notification(nvg_vfd fd,struct nvg_rm_control *arg){
+    struct nvg_event_set_notification p={0};
+    if(arg->flags||arg->size!=sizeof(p))return 95;
+    int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
+    if(p.action>2||p.notify_state>1||p.pad[0]||p.pad[1]||p.pad[2]||p.info32||p.info16||p.pad2||p.event>=NVG_RM_EVENT_INDEX_MAX)rc=95;
+    pthread_mutex_lock(&lock);int i=find(fd);if(!rc)rc=9;
+    if(rc==9&&ready&&i>=0){
+        struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
+        int named=0;
+        if(r)for(unsigned k=0;k<DISCOVERY_EVENT_MAX;k++)if(r->events[k].native&&r->events[k].parent_native==r->subdevice_native&&r->events[k].index==p.event)named=1;
+        if(o->device)rc=25;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->subdevice_native||arg->object!=r->subdevice_guest||!named)rc=22;
+        else{
+            struct nvg_event_set_notification n=p;
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=NVG_EVENT_SET_NOTIFICATION,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=NVG_EVENT_SET_NOTIFICATION||q.flags||q.params!=(uintptr_t)&n||q.size!=sizeof(n)||q.status==UINT32_MAX))rc=5;
+            if(rc)o->root_uncertain=1;else arg->status=q.status;
+            fprintf(stderr,"NVG_EVENT_NOTIFICATION_NATIVE event=%u action=%u rc=%d status=0x%x\n",p.event,p.action,rc,q.status);
+        }
+    }
+    if(rc&&rc!=5)fprintf(stderr,"NVG_EVENT_NOTIFICATION_REFUSED event=%u action=%u state=%u info32=0x%x info16=0x%x errno=%d\n",p.event,p.action,p.notify_state,p.info32,p.info16,rc);
     pthread_mutex_unlock(&lock);return rc;
 }
 static int worker_free_sem(struct object *o,struct discovery_root *r,struct discovery_semaphore *sem,uint32_t *status){
@@ -4237,7 +4267,7 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
                 arg->status=q.status;
                 if(!q.status){
                     unsigned j=handles[f].object;
-                    r->events[k]=(struct discovery_event){.guest=arg->object,.native=q.object,.parent_guest=arg->parent,.parent_native=parent_native,.file=j+1};
+                    r->events[k]=(struct discovery_event){.guest=arg->object,.native=q.object,.parent_guest=arg->parent,.parent_native=parent_native,.index=p.index&(NVG_RM_EVENT_INDEX_MAX-1),.file=j+1};
                     objects[j].refs++;objects[j].event_objects++;
                 }
             }

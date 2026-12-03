@@ -29,6 +29,11 @@ _Static_assert(sizeof(struct nvg_rm_event_params)==24,"NV0005_ALLOC_PARAMETERS")
 /* SUBDEVICE_SPECIFIC | WITHOUT_EVENT_DATA | NONSTALL_INTR (nvos.h). */
 #define NVG_RM_EVENT_FLAGS 0x38000000u
 #define NVG_RM_EVENT_INDEX_MAX 0x400u
+/* NV2080_CTRL_CMD_EVENT_SET_NOTIFICATION: event (notify index), action
+ * (0 disable, 1 single, 2 repeat), bNotifyState, info32, info16. */
+#define NVG_EVENT_SET_NOTIFICATION 0x20800301u
+struct nvg_event_set_notification {uint32_t event,action;uint8_t notify_state,pad[3];uint32_t info32;uint16_t info16,pad2;};
+_Static_assert(sizeof(struct nvg_event_set_notification)==20,"NV2080_CTRL_EVENT_SET_NOTIFICATION_PARAMS");
 #define NVG_POLLIN 1
 #define NVG_POLLPRI 2
 #endif

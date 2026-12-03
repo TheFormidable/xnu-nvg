@@ -26,7 +26,7 @@ static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
     (void)p;assert(c==17);out->valid=1;out->pci.vendor_id=0x10de;
     out->pci.device_id=0x2d83;out->gpu_id=0x100;return 0;
 }
-static uint32_t last_event_identity;static unsigned rm_event_allocs,rm_event_frees,vblank_frees_before,vblank_closes_before;
+static unsigned set_notifications;static uint32_t last_event_identity;static unsigned rm_event_allocs,rm_event_frees,vblank_frees_before,vblank_closes_before;
 static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     (void)p;assert(c==17);
     if(a->cls==NVG_RM_OS_EVENT||a->cls==NVG_RM_EVENT){
@@ -309,6 +309,11 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         uint32_t *p=(void*)(uintptr_t)q->params;
         assert(q->client==0x1234&&q->object==0x6789&&q->size==12&&p[0]==8&&!p[1]&&!p[2]);
         p[1]=4096;p[2]=ctxprop_calls++?0x20000:0x50000;q->status=0;return 0;
+    }
+    if(q->cmd==NVG_EVENT_SET_NOTIFICATION){
+        const struct nvg_event_set_notification *n=(const void*)(uintptr_t)q->params;
+        assert(q->client==0x1234&&q->object==0x789a&&q->size==20&&n->event==5&&n->action==2&&!n->info32);
+        set_notifications++;q->status=0;return 0;
     }
     if(q->cmd==NVG_GR_PREEMPTION_MODE){
         const struct nvg_gr_preemption_mode *m=(const void*)(uintptr_t)q->params;
@@ -1324,6 +1329,16 @@ int main(void){
             ep.cls=0x79;   /* NV01_EVENT carrying an OS event, as the ICD's semaphore events */
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)&&!ea.status&&rm_event_allocs==1);
             assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)==-1&&*e==22&&rm_event_allocs==1);
+            {
+                /* SET_NOTIFICATION only for an index an owned subdevice event names. */
+                struct nvg_event_set_notification sn={.event=6,.action=2};
+                struct nvg_rm_control sq={.client=oroot.object,.object=osa.object,.cmd=NVG_EVENT_SET_NOTIFICATION,.params=(uintptr_t)&sn,.size=sizeof(sn)};
+                assert(nvg_guest_gpu_info(oc,&sq)==-1&&*e==22&&!set_notifications);
+                sn.event=5;sn.action=3;assert(nvg_guest_gpu_info(oc,&sq)==-1&&*e==95);
+                sn.action=2;sn.info32=1;assert(nvg_guest_gpu_info(oc,&sq)==-1&&*e==95);
+                sn.info32=0;sq.object=oda.object;assert(nvg_guest_gpu_info(oc,&sq)==-1&&*e==22);
+                sq.object=osa.object;assert(!nvg_guest_gpu_info(oc,&sq)&&!sq.status&&set_notifications==1);
+            }
             struct nvg_os_event busy=ev;busy.status=0;
             assert(nvg_guest_ioctl_abi(ef,NVG_IOCTL_FREE_OS_EVENT,&busy)==-1&&*e==16&&os_event_calls==1);
             struct nvg_rm_free ef1={.root=oroot.object,.parent=oda.object,.object=0xbeef0404};
