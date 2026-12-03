@@ -1,7 +1,8 @@
 #!/bin/bash
 # Build the NGI v1 first slice (native/inproc/nvg_ngi.c) as libnvg_ngi.dylib next to libnvg_vulkan.dylib, and its test.
 #   bash native/build_ngi.sh          build build/libnvg_ngi.dylib and build/test_nvg_ngi; run the refusal checks
-#   bash native/build_ngi.sh --run    also open the real facade (build/libnvg_vulkan.dylib): one VkInstance, no VkDevice
+#   bash native/build_ngi.sh --run [FACADE]   also open the real facade: FACADE, else $NVG_RUNTIME_LIB, else
+#                                            build/libnvg_vulkan.dylib of this checkout. One VkInstance, no VkDevice.
 # Run it like any other physical probe: as the logged-in user (never root), WindowServer PID and NVRM counters recorded.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -15,7 +16,9 @@ xcrun --sdk macosx clang "${cflags[@]}" inproc/test_nvg_ngi.c -L../build -lnvg_n
 echo "NGI_BUILD PASS $(cd ../build && pwd)/libnvg_ngi.dylib"
 if [[ "${1:-}" == "--run" ]]; then
   [[ $(id -u) != 0 ]] || { echo "refusing to run as root" >&2; exit 2; }
-  NVG_RUNTIME_LIB="$(cd ../build && pwd)/libnvg_vulkan.dylib" ../build/test_nvg_ngi
+  facade="${2:-${NVG_RUNTIME_LIB:-$(cd ../build && pwd)/libnvg_vulkan.dylib}}"
+  [[ -f "$facade" ]] || { echo "facade not found: $facade (pass its path or set NVG_RUNTIME_LIB)" >&2; exit 2; }
+  NVG_RUNTIME_LIB="$facade" ../build/test_nvg_ngi
 else
   ../build/test_nvg_ngi
 fi
