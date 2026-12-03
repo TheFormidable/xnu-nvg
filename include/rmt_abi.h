@@ -11,7 +11,7 @@
  *
  * This header holds the parts that are pure data and can be checked on any host: operation numbers, capability bits
  * and the allowlist of Linux RM ioctls the in-process guest ABI accepts today (native/guest_entry.c). The adapter
- * function table is declared for the refactor of nvrm_backend.c, which is Apple-only and is done on a Mac. */
+ * function table is implemented by native/rmt_fable.c (fable-v0), next to nvrm_backend.c until vfd switches to it. */
 #ifndef RMT_ABI_H
 #define RMT_ABI_H
 #include <stddef.h>
@@ -70,8 +70,8 @@ extern const size_t rmt_ioctl_count;
 int rmt_ioctl_allowed(uint64_t request);
 const struct rmt_ioctl *rmt_ioctl_find(uint64_t request);
 
-/* Adapter function table (fable-v0 and nvg-kernel implement it; vfd calls only this). Errors are positive Linux errno,
- * as everywhere in vfd. Declared now, implemented when nvrm_backend.c is split on a Mac. */
+/* Adapter function table (fable-v0 and nvg-kernel implement it; vfd will call only this). Errors are positive Linux
+ * errno, as everywhere in vfd. */
 struct rmt_caps { uint32_t version_major, version_minor, bits, gpu_count, pci_vendor, pci_device; char rm_version[64]; };
 struct rmt_adapter {
     const char *name;                                                       /* "fable-v0" */
@@ -88,4 +88,10 @@ struct rmt_adapter {
     int (*surface_fence)(void *ctx, uintptr_t conn, void *req, size_t size);   /* NULL until RMT_CAP_SURFACE_FENCE */
     int (*telemetry)(void *ctx, uintptr_t conn, void *out, size_t size);       /* NULL until RMT_CAP_TELEMETRY */
 };
+/* fable-v0 (native/rmt_fable.c). rmt_fable_escape_entry is the allowlist check the adapter applies to every escape
+ * (pure data, any host); rmt_fable_v0 exists on macOS only. */
+const struct rmt_ioctl *rmt_fable_escape_entry(uint32_t escape, size_t size);
+#ifdef __APPLE__
+extern const struct rmt_adapter rmt_fable_v0;
+#endif
 #endif
