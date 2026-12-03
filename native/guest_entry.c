@@ -118,6 +118,21 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         if(!rc)arg->status=a.status;
         return rc;
     }
+    /* NV_CONFIDENTIAL_COMPUTE: NV_CONFIDENTIAL_COMPUTE_ALLOC_PARAMS {hClient}, size zero (class size) or 4. */
+    if(x.cls==NVG_RM_CONF_COMPUTE){
+        uint32_t client=0;
+        if(x.flags||x.rights||!x.root||!x.object||!x.params||(x.size&&x.size!=sizeof(client))){*nvg_errno_location()=95;return -1;}
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        if(mach_vm_read_overwrite(mach_task_self(),x.params,sizeof(client),(mach_vm_address_t)(uintptr_t)&client,&copied)!=KERN_SUCCESS||copied!=sizeof(client)){*nvg_errno_location()=14;return -1;}
+#else
+        memcpy(&client,(const void*)(uintptr_t)x.params,sizeof(client));
+#endif
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,.params=(uintptr_t)&client,.size=sizeof(client),.status=x.status};
+        int rc=nvg_guest_root_alloc(fd,&a);
+        if(!rc)arg->status=a.status;
+        return rc;
+    }
     /* NV01_EVENT_OS_EVENT: typed NV0005_ALLOC_PARAMETERS only. */
     if(x.cls==NVG_RM_OS_EVENT||x.cls==NVG_RM_EVENT){
         if(x.flags||x.rights||!x.root||!x.parent||!x.object||!x.params||(x.size&&x.size!=sizeof(struct nvg_rm_event_params))){*nvg_errno_location()=95;return -1;}
