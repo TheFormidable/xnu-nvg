@@ -1,9 +1,9 @@
 # <model> <entry | spv:name | fnv:hex | *> <glvc>; @/ is this directory (air2nvvm-run.sh rewrites it)
-# by entry name: the same GLVCs, for a MetalTest whose translator output changed since capture n4; vertex/fragment stay with the driver
-5 spv:integerOracle @/integerOracle.glvc
-5 spv:floatOracle @/floatOracle.glvc
-5 spv:groupOracle @/groupOracle.glvc
-5 spv:atomicOracle @/atomicOracle.glvc
-5 spv:simdOracle @/simdOracle.glvc
-5 spv:textureWrite @/textureWrite.glvc
-5 spv:specialize @/specialize.glvc
+# all seven kernels built from capture n4 (exact SPIR-V by FNV-1a); payload/manifest.json lists what was left out and why
+5 fnv:bd210f5c2ea74714 @/integerOracle.glvc
+5 fnv:0f24282483cebd2c @/floatOracle.glvc
+5 fnv:7d9ce93ac3ed024f @/groupOracle.glvc
+5 fnv:3d7292f41bf0bb57 @/atomicOracle.glvc
+5 fnv:89923bf2d207bdc3 @/simdOracle.glvc
+5 fnv:e63685fa4d661bba @/textureWrite.glvc
+5 fnv:5ca8a5575c85e050 @/specialize.glvc
