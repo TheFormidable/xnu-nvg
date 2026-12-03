@@ -18,20 +18,20 @@
 #define NVG_HEAP_MAP_KIND 0xffffffffu
 struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
 struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt;uint64_t size,offset,bound_offset,bound_size;struct discovery_subres mapping;};
-struct discovery_tsg {uint32_t guest,native;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known;};
+struct discovery_tsg {uint32_t guest,native,ctx_guest,ctx_native;};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known;};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
 static int root_native_used(const struct discovery_root *r,uint32_t h){
-    if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native==h)return 1;
+    if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native==h||r->tsg[k].ctx_native==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].native==h)return 1;
     return h&&(h==r->handle||h==r->device_native||h==r->subdevice_native||
         h==r->fbmem_native||h==r->regmem_native||h==r->va_native||h==r->heap_memory||h==r->heap_virtual||h==r->legacy_native||h==r->display_native);
 }
 static int root_guest_used(const struct discovery_root *r,uint32_t h){
-    if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].guest==h)return 1;
+    if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].guest==h||r->tsg[k].ctx_guest==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].guest==h)return 1;
     return h&&(h==r->handle||h==r->device_guest||h==r->subdevice_guest||
@@ -829,7 +829,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                                 if(local.classes.ids[j]==NVG_RM_3D)engine_mask|=4u;
                                 if(local.classes.ids[j]==NVG_RM_COMPUTE)engine_mask|=8u;
                             }
-                            if(worker)r->tsg_known=tsg;
+                            if(worker){r->tsg_known=tsg;r->ctx_known=ctx;}
                             if(!worker){o->tsg_known=tsg;o->ctx_known=ctx;o->channel_known=channel;o->usermode_known=usermode;o->engine_known=engine_mask;}
                             memset(local.classes.ids+local.classes.count,0,(NVG_CLASS_MAX-local.classes.count)*sizeof(uint32_t));
                         }
@@ -1998,10 +1998,48 @@ static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
     fprintf(stderr,"NVG_TSG_NATIVE rc=%d status=0x%x\n",rc,q.status);
     return rc;
 }
+/* Reference events 223+: context share under a live owned TSG.
+ * Reuse the existing native context-share allocation ABI. */
+static int alloc_discovery_ctx(struct object *o,struct nvg_rm_alloc *arg){
+    if(o->root_uncertain)return 16;
+    struct discovery_root *r=find_discovery_root(o,arg->root);
+    if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->va_native||
+       !r->ctx_known||!arg->object||root_guest_used(r,arg->object))return 22;
+    struct discovery_tsg *t=NULL;
+    for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)
+        if(r->tsg[k].native&&r->tsg[k].guest==arg->parent)t=&r->tsg[k];
+    if(!t)return 22;
+    if(t->ctx_native)return 16;
+    if(arg->size!=sizeof(struct nvg_ctxshare_params))return 95;
+    struct nvg_ctxshare_params p={0};
+    int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
+    if(p.vaspace!=r->va_guest||p.flags||p.subctx||p.reserved)return 95;
+    p.vaspace=r->va_native;
+    struct nvg_rm_alloc q={.root=r->handle,.parent=t->native,.cls=NVG_RM_CTXSHARE,
+        .params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+    rc=root_alloc(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=t->native||q.cls!=NVG_RM_CTXSHARE||
+       q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
+       (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
+    if(rc)o->root_uncertain=1;
+    else{if(!q.status){t->ctx_guest=arg->object;t->ctx_native=q.object;}arg->status=q.status;}
+    fprintf(stderr,"NVG_CTXSHARE_NATIVE rc=%d status=0x%x\n",rc,q.status);
+    return rc;
+}
+static int free_discovery_ctx(struct object *o,struct discovery_root *r,struct discovery_tsg *t,struct nvg_rm_free *arg){
+    if(!t->ctx_native||arg->parent!=t->guest||arg->object!=t->ctx_guest)return 22;
+    struct nvg_rm_free q={.root=r->handle,.parent=t->native,.object=t->ctx_native,.status=UINT32_MAX};
+    int rc=root_free(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=t->native||q.object!=t->ctx_native||q.status==UINT32_MAX))rc=5;
+    if(rc)o->root_uncertain=1;
+    else{if(!q.status)t->ctx_guest=t->ctx_native=0;arg->status=q.status;}
+    return rc;
+}
 static int free_discovery_tsg(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     if(arg->parent!=r->device_guest||!arg->object)return 22;
     unsigned k=0;for(;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==arg->object)break;
     if(k==DISCOVERY_TSG_MAX)return 22;
+    if(r->tsg[k].ctx_native)return 16;
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=r->tsg[k].native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->tsg[k].native||q.status==UINT32_MAX))rc=5;
@@ -2012,6 +2050,11 @@ static int free_discovery_tsg(struct object *o,struct discovery_root *r,struct n
 static int free_discovery_tsgs(struct object *o,struct discovery_root *r,uint32_t *status){
     *status=0;
     for(unsigned k=DISCOVERY_TSG_MAX;k>0;k--)if(r->tsg[k-1].native){
+        struct discovery_tsg *t=&r->tsg[k-1];
+        if(t->ctx_native){
+            struct nvg_rm_free ctx={.root=r->handle,.parent=t->guest,.object=t->ctx_guest};
+            int rc=free_discovery_ctx(o,r,t,&ctx);if(rc||ctx.status){*status=ctx.status;return rc;}
+        }
         struct nvg_rm_free f={.root=r->handle,.parent=r->device_guest,.object=r->tsg[k-1].guest};
         int rc=free_discovery_tsg(o,r,&f);if(rc||f.status){*status=f.status;return rc;}
     }
@@ -2690,6 +2733,7 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     if(o->root_uncertain)return 16;
     struct discovery_root *root=find_discovery_root(o,arg->root);
     if(!root)return 22;
+    for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(root->tsg[k].ctx_native&&root->tsg[k].ctx_guest==arg->object)return free_discovery_ctx(o,root,&root->tsg[k],arg);
     for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(root->tsg[k].native&&root->tsg[k].guest==arg->object)return free_discovery_tsg(o,root,arg);
     for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(root->subres[k].native&&root->subres[k].guest==arg->object)return free_discovery_subres(o,root,arg);
     if(root->fbmem_native&&arg->object==root->fbmem_guest)return free_discovery_fbmem(o,root,arg);
@@ -2727,6 +2771,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
         else if(root_discovery&&arg->cls==NVG_RM_VASPACE&&arg->object)rc=alloc_discovery_va(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_LEGACY_VIRTUAL&&arg->object)rc=alloc_discovery_legacy(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_TSG&&arg->object)rc=alloc_discovery_tsg(o,arg);
+        else if(root_discovery&&arg->cls==NVG_RM_CTXSHARE&&arg->object)rc=alloc_discovery_ctx(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_DISPLAY_COMMON&&arg->object)rc=alloc_discovery_display(o,arg);
         else if(root_discovery&&discovery_subres_class(arg->cls)&&arg->object)rc=alloc_discovery_subres(o,arg);
         else if(arg->cls!=NVG_ROOT_CLIENT)rc=alloc_child(o,arg);
