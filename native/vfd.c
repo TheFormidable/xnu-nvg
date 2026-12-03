@@ -22,7 +22,7 @@ struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt;uint64_
 #define DISCOVERY_ENGINE_MAX 16
 #define DISCOVERY_SEM_MAX 16
 #define DISCOVERY_NOTIFIER_MAX 64
-struct discovery_notifier {uint32_t guest,native,memory;};
+struct discovery_notifier {uint32_t guest,native,memory;uint64_t offset,limit;};
 #define NVG_RM_SEMAPHORE 0xdau
 #define NVG_SEM_BIND 0xda0002u
 #define NVG_SEM_UNBIND 0xda0006u
@@ -2081,7 +2081,7 @@ static int worker_alloc_notifier(struct object *o,struct nvg_rm_alloc *arg){
        q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
        (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc)o->root_uncertain=1;
-    else{if(!q.status)r->notifiers[k]=(struct discovery_notifier){.guest=arg->object,.native=q.object,.memory=in.memory};arg->status=q.status;}
+    else{if(!q.status)r->notifiers[k]=(struct discovery_notifier){.guest=arg->object, .native=q.object,.memory=in.memory,.offset=in.offset,.limit=in.limit};arg->status=q.status;}
     fprintf(stderr,"NVG_ICD_NOTIFIER_NATIVE rc=%d status=0x%x\n",rc,q.status);
     return rc;
 }
@@ -2236,9 +2236,15 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
             case NVG_CHANNEL_SCHEDULE:
                 if(!c->bound||p.sched.enable>1||p.sched.skip_enable||p.sched.skip_submit)rc=95;
                 break;
-            case NVG_CHANNEL_TOKEN_INDEX:
-                if(!c->bound||p.w.value>NVG_CHANNEL_DEFAULT_TOKEN_INDEX)rc=95;
+            case NVG_CHANNEL_TOKEN_INDEX:{
+                /* NvNotification is 16 bytes; slot zero is the RC error slot.
+                 * The bound error Context DMA determines the legal range. */
+                struct discovery_notifier *n=worker_find_notifier(r,c->error);
+                if(!c->bound||!n||!p.w.value||n->limit<n->offset||
+                   ((uint64_t)p.w.value+1)*16>n->limit-n->offset+1)rc=95;
+                if(rc)fprintf(stderr,"NVG_ICD_TOKEN_INDEX_REFUSED index=%u notifier=0x%x\n",p.w.value,c->error);
                 break;
+            }
             case NVG_CHANNEL_TOKEN:
                 if(!c->bound)rc=22;else p.w.value=0;
                 break;
@@ -3155,7 +3161,13 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     if(sem){if(arg->parent!=root->subdevice_guest)return 22;return worker_free_sem(o,root,sem,&arg->status);}
     for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){
         struct discovery_channel *c=&root->channels[i];if(!c->native)continue;
-        if(c->guest==arg->object){if(arg->parent!=c->parent_guest)return 22;return worker_free_channel(o,root,c,&arg->status);}
+        if(c->guest==arg->object){
+            /* Linux ICD frees a TSG child using its owning Device. Resolve
+             * only the same client's registered channel; native free uses
+             * the exact parent saved at allocation. */
+            if(arg->parent!=c->parent_guest&&arg->parent!=root->device_guest)return 22;
+            return worker_free_channel(o,root,c,&arg->status);
+        }
         for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(c->engines[k].native&&c->engines[k].guest==arg->object){if(arg->parent!=c->guest)return 22;return worker_free_engine(o,root,c,&c->engines[k],&arg->status);}
     }
     for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(root->tsg[k].ctx_native&&root->tsg[k].ctx_guest==arg->object)return free_discovery_ctx(o,root,&root->tsg[k],arg);
