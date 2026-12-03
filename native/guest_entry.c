@@ -161,7 +161,16 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
             if(!a.status){
                 kr=mach_vm_write(mach_task_self(),(mach_vm_address_t)x.params,
                     (vm_offset_t)(uintptr_t)&va,(mach_msg_type_number_t)sizeof(va));
-                if(kr!=KERN_SUCCESS){*nvg_errno_location()=14;return -1;}
+                if(kr!=KERN_SUCCESS){
+                    struct nvg_rm_free f={.root=x.root,.parent=x.parent,.object=x.object};
+                    int fr=nvg_guest_root_free(fd,&f);
+                    if(nvg_io_take()){
+                        int saved=errno;
+                        fprintf(stderr,"NVG_VASPACE_COPYBACK_FAILED kr=%d rollback_rc=%d status=0x%x\n",(int)kr,fr,f.status);
+                        fflush(stderr);errno=saved;
+                    }
+                    *nvg_errno_location()=14;return -1;
+                }
             }
             arg->status=a.status;
             if(nvg_io_take()){

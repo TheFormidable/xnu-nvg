@@ -948,7 +948,7 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
     struct nvg_va_params input,va={0};
     memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
     if(input.index||input.flags!=NVG_VA_RETRY_SYS||input.size||input.start_internal||
-       input.limit_internal||input.big_page||input.base!=NVG_VA_BASE||input.pasid)return 95;
+       input.limit_internal||input.big_page||(input.base!=0&&input.base!=NVG_VA_BASE)||input.pasid)return 95;
     va.flags=input.flags;va.base=input.base;
     struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_VASPACE,
         .params=(uintptr_t)&va,.size=sizeof(va),.status=UINT32_MAX};
@@ -963,7 +963,12 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
     if(rc){o->root_uncertain=1;return rc;}
     if(!q.status){
         r->va_guest=arg->object;r->va_native=q.object;
-        if(va.base<NVG_VA_BASE||va.size<=va.base){o->root_uncertain=1;return 5;}
+        /* NVIDIA NV_VASPACE_ALLOCATION_PARAMETERS: base=0 requests RM's
+         * default, NOT a mapping at zero (ALLOW_ZERO_ADDRESS is not set). */
+        if(!va.base||va.base<input.base||va.size<=va.base||
+           (va.base&4095u)||(va.size&4095u)){
+            o->root_uncertain=1;return 5;
+        }
         va.pad=va.pad2=0;
         memcpy((void*)(uintptr_t)arg->params,&va,sizeof(va));
     }
