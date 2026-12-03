@@ -97,3 +97,26 @@ Hay colas de sobra para el reparto de [02](02-modelo-ejecucion.md) §4.1. Las co
 - Censo en el resto del corpus (SwiftUI con CAMetalLayer, juego, MPS/MetalFX, Vista Previa). Necesita otra ventana del mismo tipo.
 - El origen del heap de host de 1,5 GiB.
 - Escribir `metal/docs/spec/spi-census.md` (selector, semántica observada y prueba), empezando por los 18 selectores privados del dispositivo.
+
+## 4. Segunda ventana (2026-12-03, 22:05 UTC): fable-v0 y censo de `extra` y de la ventana
+
+Datos en la carpeta del proyecto `independencia-nullmoth/mac2/`. Guarda limpia: WindowServer siguió en el PID 204 y `nvrm_xid_count` en 16.
+
+**RMT fable-v0 contra NVRM.kext: PASS 17/17.**
+- RM 620.70.06, PCI 10de:2d83.
+- Bits `TOKEN_MAP | EVENT_REASON` (0x3).
+- Índice de cliente 409.
+- Evento con timeout 0: razón 1 ("solo se leyó la cuenta").
+- El adaptador rechazó el escape prohibido y el CHECK_VERSION de tamaño incorrecto sin que llegaran al kernel.
+
+Con esto, `fable-v0` (PR #9, ya integrado) cumple las operaciones de solo lectura del contrato RMT. El siguiente paso es que vfd lo use, con MetalTest completo como prueba de que el comportamiento no cambia.
+
+**Censo SPI:**
+- `extra`: PASS 3 y UNSUPPORTED 3 (ASTC, sparse y tile shaders, por familia Apple). Cubre MetalFX temporal, Metal 4 y librerías dinámicas.
+- Escena en ventana: PASS a 64 FPS con el censo activo. Imagen determinista e igual a la referencia de CPU.
+
+Resultados:
+- **CAMetalLayer no exige ninguna base privada:** fuera del dispositivo, todo sigue siendo `NSObject`. Los drawables se crean con el método público `newTextureWithDescriptor:iosurface:plane:`, y CoreAnimation lee `iosurface` en cada presentación. La decisión del §1 queda confirmada para el camino de presentación.
+- **39 selectores de contrato nuevos**, todos de API pública, incluido Metal 4. Están en [spec/spi-census.md](spec/spi-census.md) §3b.
+- **7 privados heredados nuevos** en el dispositivo, que implementa Apple (`isASTCPixelFormatsSupported`, `isPlacementHeapSupported`, ...).
+- **217 preguntas `familySupports*`** que Apple se responde a sí mismo a partir de lo que declara el dispositivo. Falta registrar las respuestas para comprobar que ninguna promete algo que el driver no tiene.
