@@ -1367,7 +1367,21 @@ int main(void){
         pf.events=4;assert(nvg_guest_poll(&pf,1,0)==0&&!pf.revents);
         int pp[2];assert(!nvg_guest_pipe2(pp,0));
         struct nvg_pollfd mixed[2]={{.fd=ef,.events=3},{.fd=pp[0],.events=1}};
-        assert(nvg_guest_poll(mixed,2,0)==-1&&*e==95);
+        assert(nvg_guest_poll(mixed,2,0)==0&&!mixed[0].revents&&!mixed[1].revents);
+        char byte='x';assert(nvg_guest_write(pp[1],&byte,1)==1);
+        event_count++;
+        assert(nvg_guest_poll(mixed,2,0)==2&&mixed[0].revents==3&&mixed[1].revents==1);
+        assert(nvg_guest_poll(mixed,2,0)==1&&!mixed[0].revents&&mixed[1].revents==1);
+        int alias=nvg_guest_dup(ef,3,0);assert(alias>=3);
+        struct nvg_pollfd repeated[3]={{.fd=ef,.events=1},{.fd=alias,.events=2},{.fd=ef,.events=3}};
+        event_count++;
+        assert(nvg_guest_poll(repeated,3,0)==3&&repeated[0].revents==1&&repeated[1].revents==2&&repeated[2].revents==3);
+        assert(nvg_guest_poll(repeated,3,0)==0);
+        event_count++;
+        struct nvg_pollfd invalid_set[2]={{.fd=ef,.events=1},{.fd=od,.events=1}};
+        assert(nvg_guest_poll(invalid_set,2,0)==-1&&*e==95);
+        assert(nvg_guest_poll(repeated,3,0)==3);
+        assert(!nvg_guest_close(alias));
         assert(!nvg_guest_close(pp[0])&&!nvg_guest_close(pp[1]));
         struct nvg_os_event fe=ev;fe.status=0;fe.client=0xdead;
         assert(nvg_guest_ioctl_abi(ef,NVG_IOCTL_FREE_OS_EVENT,&fe)==-1&&*e==22&&os_event_calls==1);
@@ -1396,7 +1410,7 @@ int main(void){
             struct nvg_rm_free ef2={.root=oroot.object,.parent=osa.object,.object=0xbeef0405};
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_FREE,&ef2)&&!ef2.status&&rm_event_frees==2&&closes==closes0+1);
         }
-        puts("RM_WORKER_OS_EVENT_FIXTURE PASS: self-named event file (unregistered or registered to the owning control), typed NV01_EVENT_OS_EVENT with file identity and pin, owned client/device, Fable identity, single registration, dataless kernel-count readiness, mixed poll refusal and free");
+        puts("RM_WORKER_OS_EVENT_FIXTURE PASS: self-named event file (unregistered or registered to the owning control), typed NV01_EVENT_OS_EVENT with file identity and pin, owned client/device, Fable identity, single registration, dataless kernel-count readiness, mixed host/RM poll, aliases and failure atomicity");
     }
     /* Prepare the real worker hierarchy for a multi-channel fixture. */
     struct nvg_class_list channel_classes={0};
@@ -1601,8 +1615,7 @@ int main(void){
             }
             assert(channel_allocs==2&&channel_frees==2&&engine_allocs==6&&engine_frees==6&&channel_schedules==4&&sem_unbinds==1);
             assert(rm_event_frees==vblank_frees_before+1&&closes==vblank_closes_before+1&&engine_unmaps==2);
-            struct nvg_rm_free notifier_f={.root=oroot.object,.parent=oda.object,.object=notifier_a.object};
-            assert(!nvg_guest_root_free(oc,&notifier_f)&&!notifier_f.status&&notifier_frees==1);
+            assert(!notifier_frees); /* backing heap free retires orphan notifier */
             puts("RM_WORKER_ICD_NOTIFIER_FIXTURE PASS: owned range, native error Context DMA and lifetime, typed GR capability copyback");
             struct nvg_rm_free sf={.root=oroot.object,.parent=osa.object,.object=sem_a.object};
             assert(nvg_guest_root_free(oc,&sf)==-1&&*e==16&&!sem_frees);   /* pinned by the memory mapper */
@@ -1621,7 +1634,8 @@ int main(void){
         assert(!nvg_guest_close(mf));
         assert(!nvg_guest_map_munmap(mapped,hm.length));
         struct nvg_rm_free hf={.root=oroot.object,.parent=oda.object,.object=hp.data.alloc.memory};
-        assert(!nvg_guest_root_free(oc,&hf)&&!hf.status);
+        assert(!nvg_guest_root_free(oc,&hf)&&!hf.status&&notifier_frees==1);
+        puts("RM_WORKER_ORPHAN_NOTIFIER_FIXTURE PASS: backing memory free retires unused native notifier after channels and other dependents");
     }
     struct nvg_heap32 lp={.root=oroot.object,.parent=oda.object,.function=2};
     lp.data.alloc.owner=0x474c0000u;lp.data.alloc.memory=3;lp.data.alloc.flags=0x1400d;
