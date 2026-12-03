@@ -58,6 +58,10 @@ _Static_assert(sizeof(struct nvg_gpu_uuid)==268,"GPU UUID ABI");
 #define NVG_RM_HOPPER_USERMODE 0xc661u
 #define NVG_RM_RUSD 0xdeu
 #define NVG_RM_ZBC 0x9096u
+#define NVG_ZBC_TABLE_SIZE 0x90960106u
+struct nvg_zbc_table_size {uint32_t start,end,type;};
+_Static_assert(sizeof(struct nvg_zbc_table_size)==12,"ZBC range ABI");
+#define NVG_ENGINE_LIST_LEGACY 0x20800123u
 #define NVG_RM_BINAPI 0x2081u
 #define NVG_ENGINE_PARTNERS 0x20800147u
 #define NVG_CE_CAPS_V2 0x20802a03u
