@@ -2126,11 +2126,11 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
     fprintf(stderr,"NVG_ICD_CHANNEL_INPUT engine=%u flags=0x%x entries=%u fifo=0x%llx ctx=0x%x va=0x%x handle_va=0x%x userd=0x%x userd_offset=0x%llx error=0x%x ecc=0x%x\n",
         in.engine,in.flags,in.fifo_entries,(unsigned long long)in.fifo_offset,in.context,in.vaspace,in.handle_vaspace,in.userd[0],(unsigned long long)in.userd_offset[0],in.error,in.ecc);
-    /* Only delayed, nonprivileged channels with no supplied physical
-     * descriptors or context-buffer bypass. Ordinary runqueue and
-     * client-map flags are allowed; RM validates its own engine policy. */
+    /* NVOS04 default (immediate eligibility) and delayed scheduling are
+     * both valid. Native RM determines when a group actually runs.
+     * No privileged channels or supplied physical descriptors. */
     const uint32_t allowed=0x794000d0u;
-    if(!(in.flags&NVG_CHANNEL_DELAY_SCHEDULE)||(in.flags&~allowed)||
+    if((in.flags&~allowed)||
        !worker_engine_known(r,in.engine)||in.buffer||
        !in.fifo_entries||in.fifo_entries>32768||(in.fifo_entries&(in.fifo_entries-1))||
        (in.fifo_offset&7u))return 95;
@@ -2151,7 +2151,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
         if(v->virt&&v->bound_memory&&in.fifo_offset>=v->offset&&
            in.fifo_offset-v->offset<=v->bound_size&&bytes<=v->bound_size-(in.fifo_offset-v->offset)){ring=v;break;}
     }
-    if(!ring)return 22;
+    if(!ring){fprintf(stderr,"NVG_ICD_CHANNEL_REFUSED reason=unowned_fifo_span bytes=0x%llx\n",(unsigned long long)bytes);return 22;}
     struct discovery_heap_extra *phys=worker_heap(r,ring->bound_memory);
     if(!phys||phys->virt||!phys->mapping.claimed||!phys->mapping.map.io_live)return 22;
     if(in.userd[0]){
@@ -2162,7 +2162,11 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     p.fifo_offset=in.fifo_offset;p.fifo_entries=in.fifo_entries;p.flags=in.flags;
     p.engine=in.engine;p.context=in.context;p.vaspace=in.vaspace;p.handle_vaspace=in.handle_vaspace;
     p.userd[0]=in.userd[0];p.userd_offset[0]=in.userd_offset[0];p.error=in.error;p.ecc=in.ecc;
-    if(memcmp(&p,&in,sizeof(p)))return 95;
+    if(memcmp(&p,&in,sizeof(p))){
+        const unsigned char *a=(const unsigned char*)&p,*b=(const unsigned char*)&in;
+        size_t k=0;while(k<sizeof(p)&&a[k]==b[k])k++;
+        fprintf(stderr,"NVG_ICD_CHANNEL_REFUSED reason=unreviewed_parameter byte=%zu\n",k);return 95;
+    }
     p.context=ctx;p.vaspace=in.vaspace?r->va_native:0;p.handle_vaspace=in.handle_vaspace?r->va_native:0;
     p.error=error?error->native:0;p.ecc=ecc?ecc->native:0;
     unsigned k=0;while(k<DISCOVERY_CHANNEL_MAX&&r->channels[k].native)k++;
@@ -2174,7 +2178,8 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if(rc)o->root_uncertain=1;
     else{
         if(!q.status)r->channels[k]=(struct discovery_channel){.guest=arg->object,.native=q.object,.parent_guest=arg->parent,.parent_native=parent,
-            .ctx=in.context,.ring=ring->handle,.ring_phys=phys->handle,.userd=in.userd[0],.engine=in.engine,.error=in.error,.ecc=in.ecc};
+            .ctx=in.context,.ring=ring->handle,.ring_phys=phys->handle,.userd=in.userd[0],.engine=in.engine,.error=in.error,.ecc=in.ecc,
+            .scheduled=!(in.flags&NVG_CHANNEL_DELAY_SCHEDULE)};
         arg->status=q.status;
         /* cid/subdevice_id are public output identifiers, not native handles
          * or descriptor addresses. Preserve the guest input namespace. */
