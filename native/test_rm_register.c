@@ -569,6 +569,9 @@ int main(void){
             struct nvg_gpu_info b_info={.gpu_id=0x100};
             bq.cmd=NVG_GPU_ID_INFO;bq.params=(uintptr_t)&b_info;bq.size=sizeof(b_info);
             assert(!nvg_guest_gpu_info(c,&bq)&&!bq.status);
+            struct nvg_gpu_uuid shared_uuid={.gpu_id=0x100,.flags=2};
+            struct nvg_rm_control shared_uq={.client=b.object,.object=b.object,.cmd=NVG_GPU_UUID_FROM_ID,.params=(uintptr_t)&shared_uuid,.size=sizeof(shared_uuid)};
+            assert(nvg_guest_gpu_info(c,&shared_uq)==-1&&*e==22&&!shared_uuid.length);
             struct nvg_device_params b_dp={.share=a.object,.flags=4};
             struct nvg_rm_alloc b_dev={.root=b.object,.parent=b.object,.object=0xbeef0003,
                 .cls=NVG_RM_DEVICE,.params=(uintptr_t)&b_dp,.size=sizeof(b_dp)};
@@ -576,6 +579,11 @@ int main(void){
             b_dp.share=0xdead;assert(nvg_guest_root_alloc(c,&b_dev)==-1&&*e==22);
             b_dp.share=a.object;assert(!nvg_guest_root_alloc(c,&b_dev)&&!b_dev.status);
             puts("RM_WORKER_SHARED_DEVICE_FIXTURE PASS: identical native device handles in distinct RM clients");
+            shared_uuid.gpu_id=0x101;assert(nvg_guest_gpu_info(c,&shared_uq)==-1&&*e==22&&!shared_uuid.length);
+            shared_uuid.gpu_id=0x100;shared_uuid.flags=1;assert(nvg_guest_gpu_info(c,&shared_uq)==-1&&*e==95&&!shared_uuid.length);
+            shared_uuid.flags=2;
+            assert(!nvg_guest_gpu_info(c,&shared_uq)&&!shared_uq.status&&shared_uuid.length==16&&shared_uuid.uuid[0]==0x5a&&!shared_uuid.uuid[16]);
+            puts("RM_WORKER_SHARED_UUID_FIXTURE PASS: native UUID on owned shared device without own attach, foreign GPU and flag refusal");
             struct nvg_subdevice_params bs={0};
             struct nvg_rm_alloc b_sub={.root=b.object,.parent=b_dev.object,.object=0xbeef0004,
                 .cls=NVG_RM_SUBDEVICE,.params=(uintptr_t)&bs,.size=sizeof(bs)};
@@ -690,6 +698,8 @@ int main(void){
             puts("RM_WORKER_EXTENDED_CAPS_FIXTURE PASS: eight reviewed controls, clear-index refusal, nested copy and native status");
             struct nvg_rm_free b_free={.root=b.object,.parent=b.object,.object=b_dev.object};
             assert(!nvg_guest_root_free(c,&b_free)&&!b_free.status&&dup_freed==1&&extra_device_freed==1&&display_frees==1&&extra_sub_freed==1&&subres_frees==4);
+            shared_uuid.length=0;
+            assert(nvg_guest_gpu_info(c,&shared_uq)==-1&&*e==22&&!shared_uuid.length);
             b_free.parent=0;b_free.object=b.object;
             assert(!nvg_guest_root_free(c,&b_free)&&!b_free.status&&extra_freed==1);
             struct nvg_heap32 hp={.root=a.object,.parent=dc.object,.function=2};
