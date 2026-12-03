@@ -759,20 +759,33 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
         struct nvg_rm_free *arg=va_arg(ap,struct nvg_rm_free *);
         va_end(ap);return ioctl_result(fd,request,free_result(fd,arg));
     }
-    /* Linux OS event registration is not a generic RM escape. Fable's
-     * selector 6 delivers a wake sequence, not a Linux event-data queue.
-     * Do not claim successful registration before the event bridge exists. */
-    if(request==UINT64_C(0xc01046ce)||request==UINT64_C(0xc01046cf)){
+    /* Linux OS event registration: typed nv_ioctl_alloc/free_os_event_t on
+     * the event file itself. The registry sends it on that file's own Fable
+     * connection with the connection identity as fd; readiness later comes
+     * from Fable's selector 6 event count (poll), never synthesized. */
+    if(request==NVG_IOCTL_ALLOC_OS_EVENT||request==NVG_IOCTL_FREE_OS_EVENT){
         va_list ap;va_start(ap,request);void *arg=va_arg(ap,void*);va_end(ap);
         if(!arg){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+        struct nvg_os_event p={0};
 #ifdef __APPLE__
-        struct {uint32_t client,device,fd,status;} p={0};mach_vm_size_t copied=0;
+        mach_vm_size_t copied=0;
         if(mach_vm_read_overwrite(mach_task_self(),(uintptr_t)arg,sizeof(p),(mach_vm_address_t)(uintptr_t)&p,&copied)!=KERN_SUCCESS||copied!=sizeof(p)){
             *nvg_errno_location()=14;return ioctl_result(fd,request,-1);
         }
-        fprintf(stderr,"NVG_OS_EVENT_INPUT diagnostic_only=1 op=%s ioctl_fd=%d client=0x%x device=0x%x event_fd=%u status=0x%x\n",request==UINT64_C(0xc01046ce)?"alloc":"free",fd,p.client,p.device,p.fd,p.status);
+#else
+        memcpy(&p,arg,sizeof(p));
 #endif
-        *nvg_errno_location()=95;return ioctl_result(fd,request,-1);
+        fprintf(stderr,"NVG_OS_EVENT_INPUT diagnostic_only=0 op=%s ioctl_fd=%d client=0x%x device=0x%x event_fd=%u status=0x%x\n",request==NVG_IOCTL_ALLOC_OS_EVENT?"alloc":"free",fd,p.client,p.device,p.fd,p.status);
+        int rc=nvg_guest_os_event(fd,request==NVG_IOCTL_FREE_OS_EVENT,&p);
+        if(rc<0)fprintf(stderr,"NVG_OS_EVENT_REFUSED op=%s fd=%d errno=%d\n",request==NVG_IOCTL_ALLOC_OS_EVENT?"alloc":"free",fd,*nvg_errno_location());
+        else{
+#ifdef __APPLE__
+            if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)&p,sizeof(p))!=KERN_SUCCESS){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+#else
+            memcpy(arg,&p,sizeof(p));
+#endif
+        }
+        return ioctl_result(fd,request,rc);
     }
     if(request==NVG_IOCTL_RM_CONTROL){
         va_list ap;va_start(ap,request);

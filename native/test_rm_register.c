@@ -1,3 +1,4 @@
+#include "guest_events.h"
 #include "guest_fd.h"
 #include "vfd.h"
 #include <assert.h>
@@ -499,6 +500,18 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         assert(a->ids[0]==0x100&&a->ids[1]==UINT32_MAX);a->failed_id=UINT32_MAX;
     }
     q->status=0;return 0;
+}
+static unsigned os_event_calls,event_waits;static uint32_t event_count;
+static int fake_os_event(void *p,uintptr_t c,uint32_t cmd,struct nvg_os_event *a){
+    (void)p;
+    assert((cmd==0xceu||cmd==0xcfu)&&a->client==0x1234&&a->device==0x6789&&a->fd==(uint32_t)c+100&&a->status==UINT32_MAX);
+    os_event_calls++;a->status=0;return 0;
+}
+/* Stand-in for selector 6: one RM event arrives during each bounded sleep. */
+static int fake_event_wait(void *p,uintptr_t c,uint32_t seen,uint32_t us,uint64_t *out){
+    (void)p;(void)c;assert(us<=100000);
+    event_waits++;if(us&&seen==event_count)event_count++;
+    *out=event_count|((uint64_t)(us?3:1)<<32);return 0;
 }
 int main(void){
     struct nvg_vfd_ops ops={ctl,caps,cl};
@@ -1161,6 +1174,7 @@ int main(void){
     assert(!nvg_vfd_enable_heap(heap));
     assert(!nvg_vfd_enable_persistent_map(fixture_map_start,fixture_map_update,fixture_map_end));
     assert(!nvg_vfd_enable_worker_dma(worker_bind,worker_unbind));
+    assert(!nvg_vfd_enable_os_events(fake_os_event,fake_event_wait));
     int oc=nvg_guest_open("/dev/nvidiactl",2,0),od=nvg_guest_open("/dev/nvidia0",2,0);
     assert(oc>=3&&od>=3);
     struct nvg_rm_card pc={0};assert(!nvg_guest_card(oc,&pc,1));
@@ -1273,6 +1287,34 @@ int main(void){
     assert(nvg_guest_map_claim(rf_fd,4096,3,1,0,&rusd_address)==-1&&*e==95&&!rusd_address);
     assert(!nvg_guest_map_claim(rf_fd,4096,1,1,0,&rusd_address)&&rusd_address==(uintptr_t)map_rusd);
     assert(!nvg_guest_close(rf_fd)&&closes==1);
+    {
+        int ef=nvg_guest_open("/dev/nvidia0",2,0);assert(ef>=3);
+        struct nvg_os_event ev={.client=oroot.object,.device=oda.object,.fd=(uint32_t)od};
+        assert(nvg_guest_ioctl_abi(ef,NVG_IOCTL_ALLOC_OS_EVENT,&ev)==-1&&*e==22&&!os_event_calls);
+        ev.fd=(uint32_t)ef;ev.client=0xdead;assert(nvg_guest_ioctl_abi(ef,NVG_IOCTL_ALLOC_OS_EVENT,&ev)==-1&&*e==22);
+        ev.client=oroot.object;ev.device=0xdead;assert(nvg_guest_ioctl_abi(ef,NVG_IOCTL_ALLOC_OS_EVENT,&ev)==-1&&*e==22);
+        ev.device=oda.object;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_ALLOC_OS_EVENT,&ev)==-1&&*e==25&&!os_event_calls);
+        struct nvg_pollfd pf={.fd=ef,.events=3};
+        assert(nvg_guest_poll(&pf,1,0)==-1&&*e==95);
+        assert(!nvg_guest_ioctl_abi(ef,NVG_IOCTL_ALLOC_OS_EVENT,&ev)&&!ev.status&&ev.fd==(uint32_t)ef&&os_event_calls==1);
+        assert(nvg_guest_ioctl_abi(ef,NVG_IOCTL_ALLOC_OS_EVENT,&ev)==-1&&*e==16&&os_event_calls==1);
+        assert(nvg_guest_poll(&pf,1,0)==0&&!pf.revents);
+        unsigned before=event_waits;
+        assert(nvg_guest_poll(&pf,1,50)==1&&pf.revents==3&&event_waits>before);
+        assert(nvg_guest_poll(&pf,1,0)==0&&!pf.revents);
+        pf.events=4;assert(nvg_guest_poll(&pf,1,0)==0&&!pf.revents);
+        int pp[2];assert(!nvg_guest_pipe2(pp,0));
+        struct nvg_pollfd mixed[2]={{.fd=ef,.events=3},{.fd=pp[0],.events=1}};
+        assert(nvg_guest_poll(mixed,2,0)==-1&&*e==95);
+        assert(!nvg_guest_close(pp[0])&&!nvg_guest_close(pp[1]));
+        struct nvg_os_event fe=ev;fe.status=0;fe.client=0xdead;
+        assert(nvg_guest_ioctl_abi(ef,NVG_IOCTL_FREE_OS_EVENT,&fe)==-1&&*e==22&&os_event_calls==1);
+        fe.client=oroot.object;assert(!nvg_guest_ioctl_abi(ef,NVG_IOCTL_FREE_OS_EVENT,&fe)&&!fe.status&&os_event_calls==2);
+        pf.events=3;assert(nvg_guest_poll(&pf,1,0)==-1&&*e==95);
+        assert(nvg_guest_ioctl_abi(ef,NVG_IOCTL_FREE_OS_EVENT,&fe)==-1&&*e==22);
+        assert(!nvg_guest_close(ef));
+        puts("RM_WORKER_OS_EVENT_FIXTURE PASS: self-named event file, owned client/device, Fable identity, single registration, dataless kernel-count readiness, mixed poll refusal and free");
+    }
     /* Prepare the real worker hierarchy for a multi-channel fixture. */
     struct nvg_class_list channel_classes={0};
     struct nvg_engine_list channel_engines={0};
@@ -1455,7 +1497,7 @@ int main(void){
     assert(!nvg_guest_root_free(oc,&local_free)&&!local_free.status);
     puts("RM_WORKER_ICD_LOCAL_MAP_FIXTURE PASS: 512KiB arena, native mapping, update and two-phase release");
     puts("RM_WORKER_ICD_HEAP_MAP_FIXTURE PASS: control sink, exact owned allocation, claim and two-phase release");
-    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==9&&regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==7&&map_rm_ends==7);
+    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==10&&regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==7&&map_rm_ends==7);
     puts("RM_WORKER_RUSD_MAPPING_FIXTURE PASS: exact read-only RUSD bytes, rounded guest page, separate control sink and terminal release");
     puts("RM_WORKER_DUAL_USERMODE_FIXTURE PASS: concurrent BAR1 and BAR0 USERMODE objects, recycled guest fd, distinct addresses, cross-address refusal and terminal release");
     assert(nvg_guest_empty()&&!nvg_vfd_shutdown());

@@ -8,6 +8,7 @@
 #include "rm_register.h"
 #include "rm_root.h"
 #include "rm_hierarchy.h"
+#include "rm_event.h"
 /* Separate guest integer namespace. Never use a returned integer in host libc.
  * Integer operations return -1 and set Linux errno on failure. */
 int nvg_guest_import(int host_fd,int cloexec);
@@ -55,6 +56,8 @@ int nvg_guest_card(int,struct nvg_rm_card *,size_t);
 int nvg_guest_nvrm_index(int,uint32_t *);
 int nvg_guest_register(int,const struct nvg_rm_register *);
 int nvg_guest_numa_info(int,struct nvg_numa_info *);
+int nvg_guest_os_event(int,int,struct nvg_os_event *);
+int nvg_guest_event_poll(const int *,const int16_t *,int16_t *,size_t,int);
 int nvg_guest_root_alloc(int,struct nvg_rm_alloc *);
 int nvg_guest_context_dma39(int,struct nvg_context_dma39 *);
 int nvg_guest_root_free(int,struct nvg_rm_free *);

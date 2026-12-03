@@ -5,6 +5,7 @@
 #include <pthread.h>
 #include <string.h>
 #include <stdio.h>
+#include <time.h>
 #ifdef __APPLE__
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
@@ -65,7 +66,7 @@ static int root_guest_used(const struct discovery_root *r,uint32_t h){
  * attachment list alone is never proof of an owned Device or attach action. */
 static int root_access(const struct discovery_root *r){return r->attached||r->device_native;}
 static int root_registration_proof(const struct discovery_root *r){return r->attached||(r->attached_seen&&r->numa_known);}
-struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie,attach_cookie;int attach_pinned,export_state,map_sink;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie,attach_cookie;int attach_pinned,export_state,map_sink;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;int event_registered;uint32_t event_client,event_device,event_index,event_seen;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -93,6 +94,8 @@ static nvg_packet_fn packet_stage;
 static nvg_submit_fn submit_one;
 static nvg_dma_map_fn dma_map;
 static nvg_dma_unmap_fn dma_unmap;
+static nvg_os_event_fn os_event;
+static nvg_event_wait_fn event_wait;
 static int ready,ever_ready;
 static void release_object(unsigned);
 static int release_subres_mapping(struct object *,struct discovery_root *,struct discovery_subres *,int,uint32_t *);
@@ -4011,6 +4014,118 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;legacy_local_query=NULL;pmap_start=NULL;pmap_update=NULL;pmap_end=NULL;va_dup=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;legacy_local_query=NULL;pmap_start=NULL;pmap_update=NULL;pmap_end=NULL;va_dup=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;os_event=NULL;event_wait=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
+}
+
+/* Linux OS events. ALLOC/FREE_OS_EVENT arrive on the event file itself
+ * (an unregistered /dev/nvidia0 description) and name an owned RM client
+ * and its device. The escape is sent on that file's own Fable connection,
+ * so RM records that connection as the event's file and nv_post_event bumps
+ * its count; the fd field becomes the connection identity RM looks up. */
+int nvg_vfd_enable_os_events(nvg_os_event_fn fn,nvg_event_wait_fn wait){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!root_discovery||!register_query||!index_query||!fn||!wait)?22:0;
+    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    if(!rc&&(os_event||event_wait))rc=16;
+    if(!rc){os_event=fn;event_wait=wait;}
+    pthread_mutex_unlock(&lock);return rc;
+}
+static struct discovery_root *event_root(uint32_t client,struct object **owner){
+    for(unsigned j=0;j<MAX;j++){
+        struct object *o=&objects[j];
+        if(!o->refs||o->device)continue;
+        struct discovery_root *r=find_discovery_root(o,client);
+        if(r){*owner=o;return r;}
+    }
+    return NULL;
+}
+int nvg_vfd_os_event(nvg_vfd fd,int guest_fd,int release,struct nvg_os_event *arg){
+    if(!arg)return 14;
+    /* The event file registers itself: Linux ICDs pass the fd of the file the
+     * ioctl is issued on. Any other descriptor is refused. */
+    if(guest_fd<0||(uint32_t)guest_fd!=arg->fd)return 22;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        unsigned j=handles[i].object;
+        struct object *d=&objects[j],*o=NULL;
+        struct discovery_root *r=event_root(arg->client,&o);
+        if(!d->device)rc=25;
+        else if(!os_event||!event_wait||!index_query)rc=95;
+        else if(d->registration_confirmed||d->parent_plus_one)rc=22;   /* a registered device file is not an event file */
+        else if(release?!d->event_registered:d->event_registered)rc=release?22:16;
+        else if(release&&(arg->client!=d->event_client||arg->device!=d->event_device))rc=22;
+        else if(!r||o->root_uncertain||!root_access(r)||!r->device_native||arg->device!=r->device_guest)rc=22;
+        else{
+            uint32_t index=0;
+            rc=index_query(context,d->cookie,&index);
+            if(!rc&&index>INT32_MAX)rc=5;
+            uint64_t now=0;
+            if(!rc&&!release)rc=event_wait(context,d->cookie,0,0,&now);
+            if(!rc){
+                uint32_t cmd=release?NVG_ESC_FREE_OS_EVENT:NVG_ESC_ALLOC_OS_EVENT;
+                struct nvg_os_event q={.client=r->handle,.device=r->device_native,.fd=index,.status=UINT32_MAX};
+                rc=os_event(context,d->cookie,cmd,&q);
+                if(!rc&&(q.client!=r->handle||q.device!=r->device_native||q.fd!=index||q.status==UINT32_MAX))rc=5;
+                if(rc)o->root_uncertain=1;
+                else{
+                    arg->status=q.status;
+                    if(!q.status){
+                        if(release){d->event_registered=0;d->event_client=d->event_device=d->event_index=d->event_seen=0;}
+                        else{d->event_registered=1;d->event_client=arg->client;d->event_device=arg->device;d->event_index=index;d->event_seen=(uint32_t)now;}
+                    }
+                }
+                fprintf(stderr,"NVG_OS_EVENT_NATIVE op=%s rc=%d status=0x%x index=%u\n",release?"free":"alloc",rc,q.status,index);
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Linux dataless OS-event readiness: a device file is readable once its
+ * connection's RM event count moved past what this file last reported;
+ * reporting consumes it (nvfp->dataless_event_pending). Every polled file
+ * must be a registered event file. Sleeps happen in Fable's selector 6
+ * without the registry lock, with the object pinned. Nothing is synthesized:
+ * readiness comes only from the kernel count. */
+static int64_t event_now_us(void){
+    struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return -1;
+    return (int64_t)t.tv_sec*1000000+t.tv_nsec/1000;
+}
+int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents,unsigned n,int timeout_ms,int *count){
+    if(!n||n>MAX||!fds||!events||!revents||!count)return 22;
+    *count=0;
+    int64_t start=event_now_us(),deadline=-1;
+    if(start<0)return 5;
+    if(timeout_ms>0)deadline=start+(int64_t)timeout_ms*1000;
+    for(;;){
+        pthread_mutex_lock(&lock);
+        int rc=0,ready_count=0;unsigned pin=MAX;uintptr_t cookie=0;uint32_t seen=0;
+        for(unsigned k=0;k<n&&!rc;k++){
+            revents[k]=0;
+            int i=find(fds[k]);
+            if(!ready||i<0){rc=9;break;}
+            struct object *d=&objects[handles[i].object];
+            if(!d->device||!d->event_registered||!event_wait){rc=95;break;}
+            uint64_t now=0;
+            rc=event_wait(context,d->cookie,d->event_seen,0,&now);
+            if(rc)break;
+            if((uint32_t)now!=d->event_seen&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){
+                revents[k]=events[k]&(NVG_POLLIN|NVG_POLLPRI);d->event_seen=(uint32_t)now;ready_count++;
+            }
+            if(pin==MAX){pin=handles[i].object;cookie=d->cookie;seen=d->event_seen;}
+        }
+        if(rc||ready_count||!timeout_ms){pthread_mutex_unlock(&lock);if(!rc)*count=ready_count;return rc;}
+        int64_t now_us=event_now_us();
+        if(now_us<0){pthread_mutex_unlock(&lock);return 5;}
+        if(deadline>=0&&now_us>=deadline){pthread_mutex_unlock(&lock);return 0;}
+        uint64_t slice=n==1?NVG_EVENT_WAIT_MAX_US:2000u;
+        if(deadline>=0&&(uint64_t)(deadline-now_us)<slice)slice=(uint64_t)(deadline-now_us);
+        objects[pin].refs++;
+        pthread_mutex_unlock(&lock);
+        uint64_t out=0;
+        rc=event_wait(context,cookie,seen,(uint32_t)slice,&out);
+        pthread_mutex_lock(&lock);release_object(pin);pthread_mutex_unlock(&lock);
+        if(rc)return rc;
+    }
 }

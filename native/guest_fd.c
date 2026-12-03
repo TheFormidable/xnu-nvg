@@ -664,6 +664,32 @@ int nvg_guest_register(int fd,const struct nvg_rm_register *arg){
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 
+int nvg_guest_os_event(int fd,int release,struct nvg_os_event *arg){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=DEVICE)rc=25;
+    else if(!arg)rc=14;
+    else rc=nvg_vfd_os_event(table[fd].token,fd,release,arg);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
+/* Snapshot the registry tokens of guest device files without holding this
+ * table's lock across the wait; the registry validates them again (a file
+ * closed meanwhile yields EBADF there). Returns the ready count. */
+int nvg_guest_event_poll(const int *fds,const int16_t *events,int16_t *revents,size_t n,int timeout){
+    nvg_vfd tokens[64];
+    if(!n||n>64)return fail(22);
+    pthread_mutex_lock(&lock);int rc=0;
+    for(size_t i=0;i<n&&!rc;i++){
+        if(!live(fds[i]))rc=9;
+        else if(table[fds[i]].kind!=DEVICE)rc=95;
+        else tokens[i]=table[fds[i]].token;
+    }
+    pthread_mutex_unlock(&lock);
+    if(rc)return fail(rc);
+    int count=0;
+    rc=nvg_vfd_event_poll(tokens,events,revents,(unsigned)n,timeout,&count);
+    return rc?fail(rc):count;
+}
 int nvg_guest_numa_info(int fd,struct nvg_numa_info *arg){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;
