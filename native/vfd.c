@@ -96,7 +96,7 @@ static int root_guest_used(const struct discovery_root *r,uint32_t h){
  * attachment list alone is never proof of an owned Device or attach action. */
 static int root_access(const struct discovery_root *r){return r->attached||r->device_native;}
 static int root_registration_proof(const struct discovery_root *r){return r->attached||(r->attached_seen&&r->numa_known);}
-struct object {struct discovery_root *roots;   /* empty_roots until the object makes its first root */uintptr_t cookie,attach_cookie;int attach_pinned,export_state,map_sink;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;int event_registered;uint32_t event_client,event_device,event_index,event_seen;unsigned event_objects;};
+struct object {struct discovery_root *roots;   /* empty_roots until the object makes its first root */uintptr_t cookie,attach_cookie;int attach_pinned,export_state,map_sink;uint32_t export_gpu;uint64_t export_size;int surf_token;uint32_t surf_id,surf_plane;uint64_t surf_size;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;int event_registered;uint32_t event_client,event_device,event_index,event_seen;unsigned event_objects;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct discovery_root empty_roots[DISCOVERY_ROOT_MAX];   /* stays all-zero: read by objects that have no roots */
 static struct object objects[OBJECT_MAX]={[0 ... OBJECT_MAX-1]={.roots=empty_roots}};
@@ -117,6 +117,7 @@ static nvg_pmap_start_fn pmap_start;
 static nvg_pmap_update_fn pmap_update;
 static nvg_pmap_end_fn pmap_end;
 static nvg_dup_fn va_dup;
+static nvg_surf_share_fn surface_share;
 static nvg_roundtrip_fn roundtrip,zero_memory;
 static nvg_notifier_fn notifier_read;
 static nvg_userd_fn userd_read;
@@ -3079,6 +3080,17 @@ static int free_discovery_subdevice(struct object *o,struct discovery_root *r,st
  * Only the observed owned heap object and single-object export are enabled.
  * The export's lifetime is the destination open-file description, not
  * the original handle or descriptor number. */
+/* What may be exported: the root's primary heap (Stage 13x reference) and, Stage 145 (zero-copy), an owned physical
+ * VkDeviceMemory heap. vkGetMemoryFdKHR(OPAQUE_FD) exports the physical NVOS32 allocation the ICD made with
+ * VkExportMemoryAllocateInfo (native/inproc/test_import_fd). Never a VA reservation, a sparse range or pinned host
+ * pages (ALLOC_OS_DESCRIPTOR): those have no evidence. */
+static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uint32_t h);
+static int export_source(struct discovery_root *r,uint32_t object){
+    if(object==r->heap_memory)return 1;
+    struct discovery_heap_extra *x=find_extra_heap(r,object);
+    return x&&!x->virt&&!x->sparse&&!x->osdesc&&x->size;
+}
+static const char *handle_kind(struct discovery_root *r,uint32_t h);
 int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const struct nvg_export_fd *input){
     if(!arg||!input)return 14;
     if(arg->cmd!=NVG_EXPORT_OBJECT_FD||arg->flags||arg->size!=sizeof(*input)||
@@ -3094,9 +3106,14 @@ int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const s
         else if(s->root_uncertain||d->root_uncertain||d->export_state)rc=16;
         else if(!r||arg->object!=r->handle||!root_access(r)||!r->numa_known||
                 !s->card_known||!d->card_known||s->gpu_id!=d->gpu_id||
-                !d->attach_pinned||!r->device_native||!r->heap_memory||
-                input->device!=r->device_guest||input->parent!=r->device_guest||
-                input->object!=r->heap_memory)rc=22;
+                !d->attach_pinned||!r->device_native||!input->object||
+                input->device!=r->device_guest||(input->parent&&input->parent!=r->device_guest)||
+                !export_source(r,input->object)){
+            rc=22;
+            fprintf(stderr,"NVG_EXPORT_FD_REFUSED root=%d attach_pinned=%d card=%d/%d same_gpu=%d device=0x%x parent=0x%x object=0x%x source=%s\n",
+                r!=NULL,d->attach_pinned,s->card_known,d->card_known,s->gpu_id==d->gpu_id,input->device,input->parent,input->object,
+                r?handle_kind(r,input->object):"no_root");
+        }
         else{
             rc=0;
             for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++)if(d->roots[k].handle)rc=22;
@@ -3104,8 +3121,10 @@ int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const s
             if(!rc)rc=index_query(context,d->cookie,&idx);
             if(!rc&&idx>INT32_MAX)rc=5;
             if(!rc){
+                /* RM (os.c cliresCtrlCmdOsUnixExportObjectToFd_IMPL) reads only hObject and hDevice; hParent is
+                 * passed through as the ICD gave it (0 for vkGetMemoryFdKHR, the device for the primary heap). */
                 struct nvg_export_fd data={.type=1,.device=r->device_native,
-                    .parent=r->device_native,.object=r->heap_memory,.fd=(int32_t)idx};
+                    .parent=input->parent?r->device_native:0,.object=input->object,.fd=(int32_t)idx};
                 const struct nvg_export_fd before=data;
                 struct nvg_rm_control q={.client=r->handle,.object=r->handle,
                     .cmd=NVG_EXPORT_OBJECT_FD,.params=(uintptr_t)&data,
@@ -3119,8 +3138,168 @@ int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const s
                  * Refuse retries on that destination until native close. */
                 if(rc)d->export_state=2;
                 else{
-                    if(!q.status)d->export_state=1;
+                    if(!q.status){d->export_state=1;d->export_gpu=s->gpu_id;
+                        struct discovery_heap_extra *x=find_extra_heap(r,input->object);
+                        d->export_size=x?x->size:0;}
                     arg->status=q.status;
+                }
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Stage 145 (zero-copy presentation): an IOSurface's own video memory as Vulkan memory of the proprietary ICD.
+ * The plugin asks the facade for a surface token (nvg_surface_vram_fd_v1): a control descriptor of its own that names
+ * the surface, plane and bytes and holds no RM object. It hands the token to vkAllocateMemory as an OPAQUE_FD import;
+ * the ICD's IMPORT_OBJECT_FROM_FD on it lands here. Instead of RM's import, NVRM's SURF_VRAM escape grants the
+ * importing root the surface's video memory, and RM_DUP_OBJECT names it in that root under its device with the ICD's
+ * handle, as NVK's nvkmd_nvrm_import_dma_buf does. The kernel checks that this task holds the surface. One import per
+ * token. The dup is registered as a physical heap of the granted size, so VA and NVOS46 checks bound it. */
+static int import_surface(struct object *s,struct object *e,struct nvg_rm_control *arg,const struct nvg_import_fd *input){
+    struct discovery_root *r=find_discovery_root(s,arg->client);
+    if(!surface_share||!va_dup)return 95;
+    if(s->root_uncertain)return 16;
+    if(e->surf_token!=1)return 16;
+    if(!r||arg->object!=r->handle||!root_access(r)||!s->card_known||!r->device_native||!r->numa_known||
+       input->device!=r->device_guest||input->parent!=r->device_guest||!input->object||
+       root_guest_used(r,input->object)||root_native_used(r,input->object))return 22;
+    unsigned k=0;
+    if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))return 12;
+    for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
+    if(k>=DISCOVERY_HEAP_EXTRA_MAX)return 28;
+    e->surf_token=2;   /* spent, whatever follows */
+    struct nvg_surf_share g={.version=NVG_SURF_SHARE_VERSION,.surface=e->surf_id,.plane=e->surf_plane,.client=r->handle,
+        .size=e->surf_size,.status=UINT32_MAX};
+    int rc=surface_share(context,s->cookie,NVG_ESC_SURF_VRAM,&g);
+    if(!rc&&(g.version!=NVG_SURF_SHARE_VERSION||g.surface!=e->surf_id||g.client!=r->handle||g.status==UINT32_MAX))rc=5;
+    fprintf(stderr,"NVG_SURFACE_GRANT rc=%d status=0x%x surface=%u plane=0x%x size=0x%llx granted=0x%llx block=0x%x\n",
+        rc,g.status,e->surf_id,e->surf_plane,(unsigned long long)e->surf_size,(unsigned long long)g.size,g.block);
+    if(rc)return rc;
+    /* refused by the kernel, or not usable here: the ICD sees a failed import and the plugin keeps its copy path */
+    /* a ranged plane grant (plane bit 0x20000000) carries offset << 32 | bytes in its size word */
+    const uint64_t need=(e->surf_plane&0x20000000u)?(e->surf_size&0xffffffffu):e->surf_size;
+    if(g.status||!g.source_client||!g.source_memory||!g.size||(g.size&65535u)||g.size<need||
+       g.source_client==r->handle)return 22;
+    struct nvg_dup55 q={.client=r->handle,.parent=r->device_native,.object=input->object,.source_client=g.source_client,
+        .source_object=g.source_memory,.status=UINT32_MAX};
+    rc=va_dup(context,s->cookie,&q);
+    if(!rc&&(q.client!=r->handle||q.parent!=r->device_native||q.object!=input->object||q.source_client!=g.source_client||
+       q.source_object!=g.source_memory||q.flags||q.status==UINT32_MAX))rc=5;
+    fprintf(stderr,"NVG_SURFACE_DUP rc=%d status=0x%x\n",rc,q.status);
+    if(rc){s->root_uncertain=1;return rc;}
+    if(!q.status){
+        r->heaps[k]=(struct discovery_heap_extra){.handle=input->object,.owner=r->handle,.size=g.size};
+        if(k>=r->heaps_hw)r->heaps_hw=k+1;
+    }
+    arg->status=q.status;return 0;
+}
+int nvg_vfd_enable_surface_share(nvg_surf_share_fn fn){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!root_discovery||!register_query||!va_dup||!fn)?22:0;
+    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    if(!rc&&surface_share)rc=16;
+    if(!rc)surface_share=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Mark a freshly opened control descriptor as a surface token. It must hold nothing yet. */
+int nvg_vfd_surface_token(nvg_vfd fd,uint32_t surface,uint32_t plane,uint64_t size){
+    if(!surface||!size)return 22;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        rc=0;
+        if(!surface_share)rc=95;
+        else if(o->device)rc=25;
+        else if(o->surf_token||o->export_state||o->root||o->attach_pinned||o->map_sink||o->refs!=1)rc=16;
+        else for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++)if(o->roots[k].handle)rc=16;
+        if(!rc){o->surf_token=1;o->surf_id=surface;o->surf_plane=plane;o->surf_size=size;}
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* SURF_DIRTY on the connection of a root that can reach the GPU (the first attached one; the kernel checks the task
+ * holds the surface). */
+int nvg_vfd_surface_dirty(uint32_t surface,uint32_t plane,uint32_t block,uint32_t *status){
+    if(!status)return 14;
+    pthread_mutex_lock(&lock);
+    int rc=95;
+    if(ready&&surface_share){
+        rc=19;
+        for(unsigned j=0;rc==19&&j<OBJECT_MAX;j++){
+            struct object *o=&objects[j];
+            if(!o->refs||o->device||o->root_uncertain||!o->card_known)continue;
+            for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++){
+                struct discovery_root *r=&o->roots[k];
+                if(!r->handle||!root_access(r)||!r->device_native)continue;
+                struct nvg_surf_share g={.version=NVG_SURF_SHARE_VERSION,.surface=surface,.plane=plane,.client=r->handle,
+                    .block=block,.status=UINT32_MAX};
+                rc=surface_share(context,o->cookie,NVG_ESC_SURF_DIRTY,&g);
+                if(!rc&&(g.version!=NVG_SURF_SHARE_VERSION||g.status==UINT32_MAX))rc=5;
+                if(!rc)*status=g.status;
+                break;
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD (620.70.06 os.c cliresCtrlCmdOsUnixImportObjectFromFd_IMPL):
+ * RM takes the object an earlier export left on the open file `fd` names and dups it into the calling client under
+ * hParent with the new name hObject. Stage 145 (zero-copy): vkAllocateMemory with VkImportMemoryFdInfoKHR(OPAQUE_FD).
+ * Only an export this process made (export_state 1, a physical heap of known size, same GPU) is imported, into the
+ * calling root under its device, with a name the root does not use yet; the import is registered as a physical heap
+ * of the exported size so that the VA and NVOS46 checks bound it like any other. The source file's native client
+ * index is sent, never the Linux guest descriptor. */
+int nvg_vfd_import_fd(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg,const struct nvg_import_fd *input){
+    if(!arg||!input)return 14;
+    if(arg->cmd!=NVG_IMPORT_OBJECT_FD||arg->flags||arg->size!=sizeof(*input)||input->type!=1)return 95;
+    pthread_mutex_lock(&lock);
+    int i=find(self),j=find(from),rc=9;
+    if(ready&&i>=0&&j>=0){
+        struct object *s=&objects[handles[i].object],*e=&objects[handles[j].object];
+        struct discovery_root *r=find_discovery_root(s,arg->client);
+        unsigned k=0;
+        if(s->device||e->device)rc=25;
+        else if(s==e)rc=22;
+        else if(e->surf_token)rc=import_surface(s,e,arg,input);
+        else if(!root_discovery||!index_query)rc=95;
+        else if(s->root_uncertain)rc=16;
+        else if(e->export_state!=1||!e->export_size||!r||arg->object!=r->handle||!root_access(r)||!s->card_known||
+                s->gpu_id!=e->export_gpu||!r->device_native||input->device!=r->device_guest||
+                input->parent!=r->device_guest||!input->object||root_guest_used(r,input->object)||root_native_used(r,input->object)){
+            rc=22;
+            fprintf(stderr,"NVG_IMPORT_FD_REFUSED export_state=%d export_size=0x%llx root=%d same_gpu=%d device=0x%x parent=0x%x object=0x%x kind=%s\n",
+                e->export_state,(unsigned long long)e->export_size,r!=NULL,s->gpu_id==e->export_gpu,input->device,input->parent,
+                input->object,r?handle_kind(r,input->object):"no_root");
+        }
+        else{
+            rc=0;
+            if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))rc=12;
+            else for(k=0;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
+            if(!rc&&k>=DISCOVERY_HEAP_EXTRA_MAX)rc=28;
+            if(!rc){
+                uint32_t idx=0;
+                rc=index_query(context,e->cookie,&idx);
+                if(!rc&&idx>INT32_MAX)rc=5;
+                if(!rc){
+                    struct nvg_import_fd data={.fd=(int32_t)idx,.type=1,.device=r->device_native,.parent=r->device_native,
+                        .object=input->object};
+                    const struct nvg_import_fd before=data;
+                    struct nvg_rm_control q={.client=r->handle,.object=r->handle,.cmd=NVG_IMPORT_OBJECT_FD,
+                        .params=(uintptr_t)&data,.size=sizeof(data),.status=UINT32_MAX};
+                    rc=root_discovery(context,s->cookie,&q);
+                    if(!rc&&(q.client!=r->handle||q.object!=r->handle||q.cmd!=NVG_IMPORT_OBJECT_FD||q.flags||
+                       q.params!=(uintptr_t)&data||q.size!=sizeof(data)||q.status==UINT32_MAX||
+                       memcmp(&data,&before,sizeof(data))))rc=5;
+                    /* a transport failure may have committed the dup: the root's names are no longer known */
+                    if(rc)s->root_uncertain=1;
+                    else{
+                        if(!q.status){
+                            r->heaps[k]=(struct discovery_heap_extra){.handle=input->object,.owner=r->handle,.size=e->export_size};
+                            if(k>=r->heaps_hw)r->heaps_hw=k+1;
+                        }
+                        arg->status=q.status;
+                    }
+                    fprintf(stderr,"NVG_IMPORT_FD_NATIVE rc=%d status=0x%x size=0x%llx\n",rc,q.status,(unsigned long long)e->export_size);
                 }
             }
         }
@@ -3298,6 +3477,14 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
      * (compressible) VkDeviceMemory maps with 6 = PREFER_ZBC|GPU_CACHEABLE. */
     if(a->flags==0xa0100u&&a->attr==0x11000000u&&(a->attr2==5||(a->attr2==6&&a->alignment==65536))&&
        (a->alignment==512||a->alignment==65536)&&!(a->size&(a->alignment-1)))return 2;
+    /* Stage 145 (zero-copy): the VA of exportable device-local memory (VkExportMemoryAllocateInfo, OPAQUE_FD) maps with
+     * COMPR = REQUIRED (bits 13:12 = 1, nvos.h 620.70.06), the same family otherwise (0x11001000, attr2 6, 64 KiB;
+     * 4 MiB observed by native/inproc/test_import_fd). RM refuses it when the physical memory carries no comptags. */
+    if(a->flags==0xa0100u&&a->attr==0x11001000u&&a->attr2==6&&a->alignment==65536&&!(a->size&65535u))return 2;
+    /* Stage 145 (zero-copy): the VA the ICD reserves for imported memory (VkImportMemoryFdInfoKHR, OPAQUE_FD), whose
+     * physicality and compression it does not know: PAGE_SIZE_BIG, default physicality, COMPR = ANY, attr2 4
+     * (GPU_CACHEABLE, default ZBC), 64 KiB aligned (4 MiB observed by native/inproc/test_import_fd). */
+    if(a->flags==0xa0100u&&a->attr==0x1002000u&&a->attr2==4&&a->alignment==65536&&!(a->size&65535u))return 2;
     /* Stage 145: the VA of device-local memory RM placed noncontiguous (attr PAGE_SIZE_BIG|PHYSICALITY_NONCONTIGUOUS,
      * the 0xc10d 0x9000000/0x9002000 allocations above; 17 MiB 1080p RGBA16F observed), 64 KiB pages. */
     if(a->flags==0xa0100u&&a->attr==0x9000000u&&(a->attr2==5||a->attr2==6)&&a->alignment==65536&&!(a->size&65535u))return 2;
@@ -4300,9 +4487,12 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
      * No P2P, fixed address or encryption overrides. */
     if(arg->offset||arg->dma_offset||arg->flags2>2||arg->kind||!arg->length||
        arg->length!=virt->size||arg->length>phys->size||(arg->length&4095u)||
-       (arg->flags&~0x40060ffbu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6||((arg->flags>>17)&3u)==3||
-       /* ENABLE_FORCE_COMPRESSED_MAP only with PAGE_KIND_VIRTUAL (nvos.h). */
-       ((arg->flags&0x40000000u)&&!(arg->flags&8u))){
+       (arg->flags&~0x40060ffbu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6||((arg->flags>>17)&3u)==3){
+        /* ENABLE_FORCE_COMPRESSED_MAP (bit 30) is accepted with either PAGE_KIND. RM 620.70.06 virtual_mem.c
+         * (dmaAllocMapping) only marks the source memdesc when its kind is already compressible, and the mark only
+         * changes the PTE kind of a PAGE_KIND_VIRTUAL mapping to the compressed form of that same kind; with
+         * PAGE_KIND_PHYSICAL the physical kind is used unchanged. Stage 145: exportable device-local memory maps
+         * with flags 0x40000200 (PHYSICAL, 64 KiB pages; native/inproc/test_import_fd). */
         fprintf(stderr,"NVG_WORKER_DMA_PROFILE_REFUSED flags=0x%x flags2=0x%x kind=0x%x length=0x%llx virt=0x%llx phys=0x%llx\n",
             arg->flags,arg->flags2,arg->kind,(unsigned long long)arg->length,(unsigned long long)virt->size,(unsigned long long)phys->size);
         return 95;
@@ -4536,7 +4726,7 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;legacy_local_query=NULL;pmap_start=NULL;pmap_update=NULL;pmap_end=NULL;va_dup=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;os_event=NULL;event_wait=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;legacy_local_query=NULL;pmap_start=NULL;pmap_update=NULL;pmap_end=NULL;va_dup=NULL;surface_share=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;os_event=NULL;event_wait=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }
 

@@ -88,4 +88,6 @@ int nvg_guest_submit_vram(int,struct nvg_submit_result *);
 #include "rm_dma.h"
 int nvg_guest_dma_map(int,struct nvg_dma_map *);
 int nvg_guest_dma_unmap(int,struct nvg_dma_unmap *);
+int nvg_guest_surface_token(uint32_t,uint32_t,uint64_t);
+int nvg_guest_surface_dirty(uint32_t,uint32_t,uint32_t,uint32_t *);
 #endif

@@ -57,6 +57,11 @@ struct nvg_heap32 {
 #define NVG_EXPORT_OBJECT_FD 0x3d05u
 struct nvg_export_fd {uint32_t type,device,parent,object;int32_t fd;uint32_t flags;};
 _Static_assert(sizeof(struct nvg_export_fd)==24&&offsetof(struct nvg_export_fd,fd)==16,"RM export fd ABI");
+/* NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD (ctrl0000unix.h 620.70.06): NvS32 fd, then the export object
+ * {type, hDevice, hParent, hObject}; hObject is the new name in the calling client. */
+#define NVG_IMPORT_OBJECT_FD 0x3d06u
+struct nvg_import_fd {int32_t fd;uint32_t type,device,parent,object;};
+_Static_assert(sizeof(struct nvg_import_fd)==20&&offsetof(struct nvg_import_fd,object)==16,"RM import fd ABI");
 #define NVG_GPU_UUID_FROM_ID 0x275u
 struct nvg_gpu_uuid {uint32_t gpu_id,flags;unsigned char uuid[256];uint32_t length;};
 _Static_assert(sizeof(struct nvg_gpu_uuid)==268,"GPU UUID ABI");
@@ -216,6 +221,16 @@ _Static_assert(sizeof(struct nvg_heap32)==184&&offsetof(struct nvg_heap32,data)=
 _Static_assert(sizeof(struct nvg_heap_alloc)==120&&offsetof(struct nvg_heap_alloc,size)==48&&offsetof(struct nvg_heap_alloc,attr2)==104,"NVOS32 AllocSize");
 _Static_assert(sizeof(struct nvg_dup55)==28,"NVOS55");
 typedef int (*nvg_dup_fn)(void *,uintptr_t,struct nvg_dup55 *);
+/* NVRM's surface share escapes (cardsrc kexts/NVRM/nvrm_surfshare_abi.h, version 2), sent on an RM control connection:
+ * 0xE2 SURF_VRAM gives the RM client hClient DUP access to the video memory of an IOSurface the calling task holds
+ * (out: hSrcClient, hSrcMemory, size, pad = the block); 0xE3 SURF_DIRTY says the caller's completed GPU writes made that
+ * video memory the newest copy of the surface (pad: 0, or the block the caller imported). Status 0 or 0x8000000N. */
+#define NVG_ESC_SURF_VRAM 0xe2u
+#define NVG_ESC_SURF_DIRTY 0xe3u
+#define NVG_SURF_SHARE_VERSION 2u
+struct nvg_surf_share {uint32_t version,surface,plane,client,source_client,source_memory,status,block;uint64_t size;};
+_Static_assert(sizeof(struct nvg_surf_share)==40&&offsetof(struct nvg_surf_share,size)==32,"NVRMSurfShareEsc v2");
+typedef int (*nvg_surf_share_fn)(void *,uintptr_t,uint32_t,struct nvg_surf_share *);
 typedef int (*nvg_heap_fn)(void *,uintptr_t,struct nvg_heap32 *);
 typedef int (*nvg_root_alloc_fn)(void *,uintptr_t,struct nvg_rm_alloc *);
 typedef int (*nvg_root_free_fn)(void *,uintptr_t,struct nvg_rm_free *);
