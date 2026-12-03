@@ -1,0 +1,64 @@
+== textureWrite.nvuc: ours 25 / driver 35 instructions; memory/barrier ops DIFFERENT; constant bank ours ['c[0x0][0x2c]', 'c[0x0][0x30]', 'c[0x2][0x480]'] driver ['c[0x0][0x2c]', 'c[0x0][0x2d0]', 'c[0x0][0x30]', 'c[0x2][0x480]']
+   LDCU                         ours  3  driver  3
+   LDCU.128                     ours  0  driver  1
+   LDCU.64                      ours  0  driver  1
+   LDCU.TEXUNPACK               ours  1  driver  0
+   SUST.P.2D.IGN                ours  1  driver  1
+   TXQ                          ours  1  driver  0
+   --- driver
+   +++ ours
+   @@ -1,35 +1,25 @@
+    ACQBULK
+   -LDCU UR8, c[0x2][0x480]
+   -S2R R2, SR_CTAID.Y
+   -LDCU.64 UR4, c[0x0][0x2d0]
+   -S2R R1, SR_CTAID.X
+   -LDCU UR9, c[0x0][0x2c]
+   -S2R R4, SR_TID.X
+   -UISETP.EQ.U32.AND UP0, UPT, UR8, -0x1, UPT
+   -USHF.L.U32 UR6, UR8, 0x5, URZ
+   -USEL UR6, URZ, UR6, UP0
+   -PLOP3.LUT P0, PT, PT, PT, UP0, 0x80, 0x0
+   -UIADD3 UR4, UP1, UPT, UR4, UR6, URZ
+   -UIADD3.X UR5, UPT, UPT, UR5, URZ, URZ, UP1, !UPT
+   -IMAD.SHL.U32 R1, R1, 0x40, RZ
+   -LDCU.128 UR4, [UR4+0x10], !UPT
+   +LDCU.TEXUNPACK UR4, c[0x2][0x480]
+   +MOV R1, 0x0
+   +TXQ RZ, R2, R1, TEX_HEADER_DIMENSION, UR4, 0x0, 0x3
+   +S2R R4, SR_CTAID.X
+    LDCU UR6, c[0x0][0x30]
+   -ULOP3.LUT UR10, UR5, 0x1ffff, URZ, 0xc0, !UPT
+   -ULOP3.LUT UR7, UR7, 0xf, URZ, 0xc0, !UPT
+   -ULOP3.LUT UR11, UR4, 0x1ffff, URZ, 0xc0, !UPT
+   -UIADD3 UR10, UPT, UPT, UR10, 0x1, URZ
+   -UIADD3 UR11, UPT, UPT, UR11, 0x1, URZ
+   -USHF.R.U32.HI UR10, URZ, UR7, UR10
+   -USHF.R.U32.HI UR7, URZ, UR7, UR11
+   -UVIMNMX.U32 UR7, UR7, 0x1, !UPT
+   -IADD3 R3, PT, PT, R2, UR6, RZ
+   -UVIMNMX.U32 UR6, UR10, 0x1, !UPT
+   -IADD3 R2, PT, PT, R1, UR9, R4
+   -ISETP.GE.U32.OR P0, PT, R3, UR6, P0
+   -ISETP.GE.U32.OR P0, PT, R2, UR7, P0
+   +S2R R5, SR_CTAID.Y
+   +LDCU UR7, c[0x0][0x2c]
+   +S2R R6, SR_TID.X
+   +IMAD.SHL.U32 R4, R4, 0x40, RZ
+   +IADD3 R9, PT, PT, R5, UR6, RZ
+   +LDCU UR6, c[0x2][0x480]
+   +IADD3 R8, PT, PT, R4, UR7, R6
+   +ISETP.LE.U32.AND P0, PT, R3, R9, PT
+   +ISETP.LE.U32.AND P1, PT, R2, R8, PT
+   +SEL R1, RZ, 0x1, !P0
+   +SEL R2, RZ, 0x1, !P1
+   +IMAD.SHL.U32 R1, R1, 0x2, RZ
+   +LOP3.LUT P0, RZ, R2, R1, RZ, 0xfc, !PT
+    @!P0 MOV R5, 0x0
+   -@!P0 IMAD R4, R3, 0x11, R2
+   +@!P0 IMAD R4, R9, 0x11, R8
+    MOV R6, R5.reuse
+    MOV R7, R5
+   -@!P0 SUST.P.2D.IGN [R2], R4, UR8
+   +@!P0 SUST.P.2D.IGN [R8], R4, UR6
+    EXIT

@@ -1,0 +1,3 @@
+define void @main_4() #0 {
+call void @llvm.nvvm.barrier0()
+call void @llvm.nvvm.membar(i32 0)
