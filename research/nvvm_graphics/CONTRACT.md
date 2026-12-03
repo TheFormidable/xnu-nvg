@@ -362,3 +362,12 @@ redistribuye) y compara instrucción por instrucción con el NVuc del driver del
     layout; para confirmarlas hace falta una captura con layouts distintos (otros sets, más bindings, push mayor).
   Es la base para que la ruta sin SPIR-V calcule los registros desde el layout de NVGMetal en vez de copiarlos del
   GLVC del driver.
+
+- Ronda 10 (sin el GLVC del driver para los registros): `derive_resolved.py --no-lower` da reglas que no dependen
+  de Lower. El contexto incluye el tipo de descriptor de la entrada del layout (palabra 1). Explican 998 de 1001
+  pares. Los miembros de push usan `w29 = w13 + 0x20`, donde w13 es el offset del miembro.
+  `resolve_layout.py` y su gemelo en C, `interpose/layout_resolve.h`, dan registros idénticos a los del splice en 37
+  de 39 shaders del payload, incluida la escena. Los dos restantes son las texturas en el banco (w28 abierto: 2 o 3
+  según el binding o el slot; el layout de MetalTest no permite distinguirlo). El hook calcula estas palabras en
+  tiempo de compilación con `NVG_AIR2NVVM_SPLICE=...,layout`. En ese modo, un registro sin regla rechaza la
+  compilación.

@@ -49,6 +49,53 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 10 (record words from the pipeline layout, without the driver's GLVC)
+
+The step towards a GLVC contract without SPIR-V: the resolved words of each type record (descriptor kind,
+constant-bank or heap slot, push offsets, threadgroup element size) are now computed from the descriptor layout
+that Lower is given (`in+0x48`), instead of being copied from the driver's own GLVC of the same shader.
+
+- `tools/derive_resolved.py --no-lower` derives the rules for a GLVC that never went through Lower. The context of
+  a record now includes the binding's descriptor kind (word 1 of its layout entry: 1 inline in the constant bank,
+  0x31/0x32 behind the per-set table, 0x30 and 4 in the set-2 heap). Push member offsets are `w29 = w13 + 0x20` in
+  compute (w13 is the member's byte offset; `+0` in model 1). From the n9 dump plus capture n7g: 998 of 1001 pairs
+  explained (`results/620.70.06-sm120/resolved-rules-n9-nolower.{txt,json}`). Two of the three open pairs are
+  composite member counts, which stay air2nvvm's anyway. The third is w28 of a texture inline in the constant bank
+  (2 at bindings 0x20 and 0x1e0, 3 at 0x1e1). It could be `2 + (binding & 1)` or `2 + (slot >> 2 & 1)`, and
+  MetalTest's layout cannot tell them apart, so it stays open and nothing is guessed. The Lower-relative rules
+  (`resolved-rules-n9.txt`) now explain 1008 of 1008, but their w28 rule (`binding - 0x1de`) is fitted to these two
+  bindings and is not used.
+- `tools/resolve_layout.py` applies them to air2nvvm's GLVC. `--check` compares with what the splice copies from
+  the driver. 37 of 39 payload shaders are identical, including the five scene shaders (`results/.../resolve-layout-check-n9.txt`).
+  textureWrite and texBufferWrite are refused (open w28).
+- `interpose/layout_resolve.h` is the same in C, shared by the hook and `test_layout_resolve.c`. On all 34 cases
+  with a dumped layout, Python and C write identical GLVCs and refuse the same two shaders. Rules for C are in
+  `interpose/rules-n9.txt` (`derive_resolved.py --no-lower --c-rules`).
+- The hook keeps a copy of the layout of each lowered shader that is in the map. `NVG_AIR2NVVM_SPLICE` gains
+  `layout`: the record words come from that layout and `NVG_AIR2NVVM_RULES`, and a record without a rule refuses
+  the compile. With `records` as well, the driver's words are used and the layout's are only compared with them
+  (log `layout-check(N words differ from the driver's)`). `s145/air2nvvm-run.sh` passes both variables through, and
+  the rules default to `rules-n9.txt`.
+- `n10l.map`: `n9.map` without textureWrite and texBufferWrite.
+
+Still from the driver's GLVC in this round: dp, cgopts, glvOptLevel and localSize. Limit: a single MetalTest
+pipeline layout per pipeline kind (one graphics, one compute). Constant rules may depend on that layout until a
+capture with other layouts confirms them.
+
+Window n10:
+
+    # 1. the whole suite and the scene as n9 (driver words), the layout's only compared: layout-check in the log
+    NVG_AIR2NVVM_SPLICE=dp,cgopts,opt,local,records,layout AIR2NVVM_VARIANTS="n9" s145/air2nvvm-run.sh n10c 900 --tests-only
+    # 2. every record word from the layout (no driver records), suite and scene
+    NVG_AIR2NVVM_SPLICE=dp,cgopts,opt,local,layout AIR2NVVM_VARIANTS="capture n10l" s145/air2nvvm-run.sh n10l 900 --tests-only
+    AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n10s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
+    NVG_AIR2NVVM_SPLICE=dp,cgopts,opt,local,layout AIR2NVVM_VARIANTS=scene s145/air2nvvm-run.sh n10s 900 --scene-only \
+        --frames 600 --snapshot-frames 0,240,599 --reference s145/runs/n10s-capture/report.json
+
+Expected: 45/45 in both suites (the two texture tests keep the driver's shader in run 2). Run 1 should log
+`layout-check(0 words differ` for every substitution except textureWrite/texBufferWrite, which log the open rule
+and still compile with the driver's words. The scene's PSNR should be the same as in n9.
+
 ### Payload round 9 (after window n8: the two failures, the scene's other shaders)
 
 Window n8 (0abe958 + 37ebff8): no Xid, WindowServer intact. 43 of 45 tests passed with air2nvvm's shaders; the scene

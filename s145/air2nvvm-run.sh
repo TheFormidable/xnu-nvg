@@ -9,7 +9,8 @@
 #                matched by the exact SPIR-V (research/nvvm_graphics/interpose/compute.map); the strict oracles decide
 #   TAG-all      all seven kernels of the payload (all.map)
 # AIR2NVVM_VARIANTS picks the runs (default "capture compute all"); any other name runs with interpose/<name>.map,
-# e.g. AIR2NVVM_VARIANTS="group all" (group.map: groupOracle alone).
+# e.g. AIR2NVVM_VARIANTS="group all" (group.map: groupOracle alone). NVG_AIR2NVVM_SPLICE and NVG_AIR2NVVM_RULES pass
+# through to the hook (interpose/air2nvvm_hook.c); the rules default to interpose/rules-n9.txt.
 # The hook never writes the vendor image and never falls back: a GLVC that does not deserialize or compile is a
 # failed pipeline. MetalTest's identity carries "interpose":{path, sha256}, so these runs are marked experimental.
 # Results: s145/runs/TAG-*/ (as metaltest-run.sh) plus air2nvvm/ (capture) and air2nvvm-summary.txt.
@@ -19,6 +20,8 @@ T=${1:?tag}; S=${2:?seconds}; shift 2
 I=$X/research/nvvm_graphics/interpose
 bash "$I/build_macos.sh" || exit 2
 H=$X/build/libair2nvvm_hook.dylib
+# rules for NVG_AIR2NVVM_SPLICE=...,layout (record words from the pipeline layout instead of the driver's GLVC)
+export NVG_AIR2NVVM_RULES=${NVG_AIR2NVVM_RULES:-$I/rules-n9.txt}
 mkmap() { sed "s#@/#$I/payload/#" "$I/$1" > "$2"; }
 rc_all=0
 # AIR2NVVM_VARIANTS picks the runs (default all three). metaltest-run.sh exits 10 when a run changed WindowServer, raised
