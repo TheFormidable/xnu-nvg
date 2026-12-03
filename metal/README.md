@@ -22,7 +22,7 @@ research of an independent XNU kernel driver may start, but the operating kext i
 | `docs/spec/spi-census-MetalTest.json` | which Objective-C messages Apple's frameworks sent to the Metal plugin while MetalTest ran, classified by role (docs/10) |
 | `../native/inproc/nvg_caps_dump.c` | read-only dump of the proprietary driver's extensions and features (`native/build_caps_dump.sh --run`) |
 
-Host test: `bash native/test_rmt_table.sh` (Linux and macOS).
+Host tests: `bash native/test_rmt_table.sh` and `python3 -I metal/caps/check_caps.py` (Linux and macOS). The behaviour specification of the frontal is `docs/spec/spi-census.md`.
 
 New code here is Apache-2.0. Code from the fork's `plugin/` is not copied; the fork is a behaviour reference and the
 recovery path while NVGMetal is built.
