@@ -3928,10 +3928,23 @@ int nvg_vfd_zero_memory(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){r
  * A fixed offset must lie in the reservation; RM's chosen offset is checked
  * against the reservation and the binding is recorded so the physical
  * memory cannot be freed while mapped. */
+/* Sparse binds into a reservation (NVOS46 with an NV01_MEMORY_VIRTUAL
+ * sparse handle). The reservation itself is admitted only 64 KiB-aligned and
+ * 64 KiB-granular, so every bind is checked at that granularity on input and
+ * on RM's reply. NVOS46_FLAGS_PAGE_SIZE (bits 11:8, nvos.h 620.70.06) picks
+ * the GPU page size: DEFAULT(0) lets RM use the reservation's big-page size,
+ * 4KB(1) and BOTH(3) would allow 4 KiB-granular PTEs that the 64 KiB bounds
+ * here cannot describe, so they are refused; BIG(2), HUGE(4), 512M(5) and
+ * 256G(6) imply alignment of at least 64 KiB, for which the 64 KiB check is a
+ * lower bound and RM enforces the rest with its own status. The ICD uses
+ * DEFAULT (flags 0x8 and 0x8008, Stage 143). On a malformed RM reply with
+ * success status the returned range is unmapped natively; the root becomes
+ * uncertain only when that rollback does not succeed. */
 static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,struct discovery_heap_extra *sp,struct discovery_heap_extra *phys,struct nvg_dma_map *arg){
     int fixed=(arg->flags&0x8000u)!=0;
+    unsigned page=(arg->flags>>8)&15u;
     if(arg->offset||arg->flags2||arg->kind||!arg->length||(arg->length&65535u)||arg->length>phys->size||
-       (arg->flags&~0x8f0bu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6)return 95;
+       (arg->flags&~0x8f0bu)||(arg->flags&3u)==3||page==1||page==3||page>6)return 95;
     if(fixed?((arg->dma_offset&65535u)||arg->dma_offset<sp->offset||arg->dma_offset-sp->offset>=sp->size||
               arg->length>sp->size-(arg->dma_offset-sp->offset)):arg->dma_offset!=0)return 95;
     for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
@@ -3954,6 +3967,19 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
             if(b->sparse==sp->handle&&q.dma_offset<b->offset+b->size&&b->offset<q.dma_offset+q.length)rc=5;
         }
         if(!rc)r->sparse_binds[slot]=(struct discovery_sparse_bind){.sparse=sp->handle,.memory=phys->handle,.offset=q.dma_offset,.size=q.length};
+        else if(q.root==r->handle&&q.device==r->device_native&&q.dma==sp->handle&&q.memory==phys->handle&&q.length==arg->length){
+            struct nvg_dma_unmap u={.root=r->handle,.device=r->device_native,.dma=sp->handle,.memory=phys->handle,
+                .dma_offset=q.dma_offset,.size=q.length,.status=UINT32_MAX};
+            int urc=dma_unmap(context,o->cookie,&u);
+            int undone=!urc&&!u.status&&u.root==r->handle&&u.device==r->device_native&&u.dma==sp->handle&&
+                u.memory==phys->handle&&u.dma_offset==q.dma_offset;
+            fprintf(stderr,"NVG_WORKER_SPARSE_MAP_ROLLBACK rc=%d status=0x%x offset=0x%llx bytes=0x%llx undone=%d\n",
+                urc,u.status,(unsigned long long)q.dma_offset,(unsigned long long)q.length,undone);
+            if(undone){
+                fprintf(stderr,"NVG_WORKER_SPARSE_MAP_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x offset=0x%llx\n",rc,q.status,(unsigned long long)arg->length,arg->flags,(unsigned long long)q.dma_offset);
+                return rc;
+            }
+        }
     }
     if(rc)o->root_uncertain=1;
     else{arg->status=q.status;arg->dma_offset=q.dma_offset;}
