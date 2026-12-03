@@ -6,7 +6,7 @@
  *   CHECK_VERSION, CARD_INFO), client index, one event read with timeout 0, and the adapter refusing a forbidden escape
  *   before the kernel sees it. Allocates no RM object, maps nothing, submits nothing.
  * Output: RMT_FABLE PASS checks=N failures=0. */
-#include "rmt_abi.h"
+#include "../include/rmt_abi.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -50,9 +50,9 @@ int main(int argc, char **argv) {
                 CHECK(a->event_wait(NULL, dev, 0, 0, &count, &reason) == 0, "event read with timeout 0");
                 CHECK(a->event_wait(NULL, dev, 0, 200000, &count, &reason) == EINVAL, "timeout above 100 ms accepted");
                 printf("RMT_FABLE_DEVICE index=%u events=%u reason=%u\n", index, count, reason);
-                a->close(NULL, dev);
+                CHECK(a->close(NULL, dev) == 0, "close device");
             }
-            a->close(NULL, ctl);
+            CHECK(a->close(NULL, ctl) == 0, "close control");
         }
     }
 #endif
