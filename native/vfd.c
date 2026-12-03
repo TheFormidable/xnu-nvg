@@ -4390,6 +4390,7 @@ int nvg_vfd_os_event(nvg_vfd fd,int guest_fd,int release,struct nvg_os_event *ar
  * must be a registered event file. Sleeps happen in Fable's selector 6
  * without the registry lock, with the object pinned. Nothing is synthesized:
  * readiness comes only from the kernel count. */
+#define NVG_EVENT_BACKOFF_US 2000u
 static int64_t event_now_us(void){
     struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return -1;
     return (int64_t)t.tv_sec*1000000+t.tv_nsec/1000;
@@ -4445,12 +4446,20 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
         if(rc)return rc;
         /* Fable selector 6: CAPPED (5) cannot sleep; ABORTED (6) is
          * interruption; SPURIOUS (7) is not readiness. Back off on the
-         * former/latter instead of looping at full CPU speed. */
+         * former/latter instead of looping at full CPU speed: a real pause of
+         * NVG_EVENT_BACKOFF_US (milliseconds scale), never longer than the
+         * slice nor past the caller's deadline. All values are in us. */
         unsigned reason=(unsigned)((out>>32)&0xffu);
         if(reason==6&&(uint32_t)out==seen)return 4;
         if((reason==5||reason==7)&&(uint32_t)out==seen){
-            uint64_t pause=slice<50?slice:50;
-            struct timespec delay={.tv_sec=0,.tv_nsec=(long)(pause*1000)};
+            uint64_t pause=slice<NVG_EVENT_BACKOFF_US?slice:NVG_EVENT_BACKOFF_US;
+            if(deadline>=0){
+                int64_t t=event_now_us();
+                if(t<0)return 5;
+                if(t>=deadline)continue;
+                if((uint64_t)(deadline-t)<pause)pause=(uint64_t)(deadline-t);
+            }
+            struct timespec delay={.tv_sec=(time_t)(pause/1000000),.tv_nsec=(long)((pause%1000000)*1000)};
             if(nanosleep(&delay,NULL))return 4;
         }
     }

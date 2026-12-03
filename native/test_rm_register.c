@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 static unsigned calls,closes,mode;
 static uintptr_t order[32];
 int *nvg_errno_location(void);
@@ -544,11 +545,17 @@ static int fake_os_event(void *p,uintptr_t c,uint32_t cmd,struct nvg_os_event *a
     os_event_calls++;a->status=0;return 0;
 }
 /* Stand-in for selector 6: one RM event arrives during each bounded sleep. */
+/* fake_event_reason 5 (CAPPED) or 7 (SPURIOUS): the bounded wait returns at
+ * once with no count change, as Fable does when it cannot sleep. */
+static unsigned fake_event_reason;
 static int fake_event_wait(void *p,uintptr_t c,uint32_t seen,uint32_t us,uint64_t *out){
     (void)p;(void)c;assert(us<=100000);
-    event_waits++;if(us&&seen==event_count)event_count++;
+    event_waits++;
+    if(us&&fake_event_reason){*out=event_count|((uint64_t)fake_event_reason<<32);return 0;}
+    if(us&&seen==event_count)event_count++;
     *out=event_count|((uint64_t)(us?3:1)<<32);return 0;
 }
+static int64_t fixture_now_us(void){struct timespec t;assert(!clock_gettime(CLOCK_MONOTONIC,&t));return (int64_t)t.tv_sec*1000000+t.tv_nsec/1000;}
 int main(void){
     struct nvg_vfd_ops ops={ctl,caps,cl};
     int *e=nvg_errno_location();
@@ -1393,6 +1400,16 @@ int main(void){
         assert(nvg_guest_poll(&pf,1,50)==1&&pf.revents==3&&event_waits>before);
         assert(nvg_guest_poll(&pf,1,0)==0&&!pf.revents);
         pf.events=4;assert(nvg_guest_poll(&pf,1,0)==0&&!pf.revents);
+        /* CAPPED/SPURIOUS back-off: a 20 ms poll sleeps in ms-scale pauses
+         * (not a 50 us spin), honours its deadline and reports no readiness. */
+        for(unsigned reason=5;reason<=7;reason+=2){
+            pf.events=3;fake_event_reason=reason;unsigned w0=event_waits;int64_t t0=fixture_now_us();
+            assert(nvg_guest_poll(&pf,1,20)==0&&!pf.revents);
+            int64_t dt=fixture_now_us()-t0;unsigned waits=event_waits-w0;
+            assert(dt>=20000&&dt<200000&&waits>=2&&waits<=30);
+            printf("RM_EVENT_BACKOFF reason=%u waits=%u elapsed_us=%lld\n",reason,waits,(long long)dt);
+        }
+        fake_event_reason=0;
         int pp[2];assert(!nvg_guest_pipe2(pp,0));
         struct nvg_pollfd mixed[2]={{.fd=ef,.events=3},{.fd=pp[0],.events=1}};
         assert(nvg_guest_poll(mixed,2,0)==0&&!mixed[0].revents&&!mixed[1].revents);
@@ -1438,7 +1455,7 @@ int main(void){
             struct nvg_rm_free ef2={.root=oroot.object,.parent=osa.object,.object=0xbeef0405};
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_FREE,&ef2)&&!ef2.status&&rm_event_frees==2&&closes==closes0+1);
         }
-        puts("RM_WORKER_OS_EVENT_FIXTURE PASS: self-named event file (unregistered or registered to the owning control), typed NV01_EVENT_OS_EVENT with file identity and pin, owned client/device, Fable identity, single registration, dataless kernel-count readiness, mixed host/RM poll, aliases and failure atomicity");
+        puts("RM_WORKER_OS_EVENT_FIXTURE PASS: self-named event file (unregistered or registered to the owning control), typed NV01_EVENT_OS_EVENT with file identity and pin, owned client/device, Fable identity, single registration, dataless kernel-count readiness, mixed host/RM poll, aliases and failure atomicity, ms-scale bounded CAPPED/SPURIOUS back-off");
     }
     /* Prepare the real worker hierarchy for a multi-channel fixture. */
     struct nvg_class_list channel_classes={0};
