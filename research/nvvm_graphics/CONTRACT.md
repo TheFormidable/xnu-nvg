@@ -374,3 +374,12 @@ redistribuye) y compara instrucción por instrucción con el NVuc del driver del
   Ventana n10: en modo comprobación, 54 sustituciones con 0 palabras distintas. Con todas las palabras del layout,
   45 de 45 pruebas sin fallos y la escena a 339,7 FPS frente a 139,2 FPS del driver, con PSNR de 80,7 / 74,0 /
   77,4 dB (igual que en n9).
+- Ronda 11 (dp y cgopts propios): `tools/dp_template.py` clasifica cada clave del driver en tres tipos:
+  - dispositivo: constante por modelo, guardada en la plantilla `interpose/dp-templates/`;
+  - estado de pipeline: blend, formatos, máscaras de salida, modo de vértice y tamaño de grupo;
+  - shader: hashes propios, versión SOLID, profundidad constante, memoria compartida y los objetivos de registros
+    por CTA, que salen de una fórmula comprobada en 83 de 83 compilaciones.
+
+  En los 68 compiles capturados, nuestras secciones son iguales a las del driver salvo los hashes. El código NVuc es
+  idéntico en CPU en los 39 shaders. Con el hook en modo `state,local,layout`, del driver solo sale el estado de
+  pipeline.
