@@ -36,7 +36,7 @@ static int map_error(int e){
         case EEXIST:return 17;case ENOTDIR:return 20;case EISDIR:return 21;
         case ELOOP:return 40;case ENAMETOOLONG:return 36;case ESPIPE:return 29;
         case EROFS:return 30;case EFBIG:return 27;case EOVERFLOW:return 75;
-        case EBADF:return 9;case EAGAIN:return 11;case ENOMEM:return 12;
+        case EBADF:return 9;case ENOTTY:return 25;case EAGAIN:return 11;case ENOMEM:return 12;
         case EACCES:return 13;case EFAULT:return 14;case EINVAL:return 22;
         case ENFILE:return 23;case EMFILE:return 24;case ENOSPC:return 28;
         case EPIPE:return 32;case ENOTSUP:return 95;default:return 5;
@@ -309,6 +309,24 @@ int nvg_guest_spawn_snapshot(struct nvg_spawn_fd *out,int highest){
     pthread_mutex_unlock(&lock);
     if(rc)for(int i=0;i<LIMIT;i++)if(out[i].native>=0){close_native(out[i].native);out[i].native=-1;}
     return rc;
+}
+/* isatty returns 0 on failure, unlike other fd operations.
+ * Hold the namespace lock for the short host query; never use the guest
+ * integer as a native fd, allocate an extra fd, or access a GPU connection. */
+int nvg_guest_isatty(int fd){
+    int saved=errno,rc=0,result=0;
+    pthread_mutex_lock(&lock);
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=HOST)rc=25;
+    else{
+        errno=0;
+        result=isatty(table[fd].host);
+        if(!result)rc=errno?map_error(errno):25;
+    }
+    pthread_mutex_unlock(&lock);
+    errno=saved;
+    if(rc)*nvg_errno_location()=rc;
+    return result?1:0;
 }
 ssize_t nvg_guest_read(int fd,void *buf,size_t n){
     int native=nvg_guest_pin_native(fd);if(native<0)return -1;
