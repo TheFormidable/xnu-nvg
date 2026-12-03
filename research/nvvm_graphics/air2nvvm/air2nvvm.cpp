@@ -23,6 +23,7 @@
 #include "llvm/IR/Constants.h"
 #include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/InstIterator.h"
+#include "llvm/IR/IntrinsicInst.h"
 #include "llvm/IR/Intrinsics.h"
 #include "llvm/IR/LLVMContext.h"
 #include "llvm/IR/Module.h"
@@ -1145,6 +1146,74 @@ static std::set<std::string> reachableAir(Function *root) {
   return out;
 }
 
+// llvm.vector.reduce.* (integer) -> a left-to-right chain of extractelement + the scalar operation. NVIDIA's NVVM reader
+// accepts the intrinsic, but its optimizer crashed (gpucomp+0x376ebf3 in r620) on MetalTest's geometry vertex shader,
+// whose any() over a float3 test became llvm.vector.reduce.or.v3i1; with the same reduction written as scalar ors the
+// shader compiles. NVIDIA's own SPIR-V path never hands it the intrinsic (OpAny/OpAll arrive as scalar code).
+static void scalarizeReductions(Function *F) {
+  for (Instruction &I : make_early_inc_range(instructions(F))) {
+    auto *ii = dyn_cast<IntrinsicInst>(&I);
+    if (!ii) continue;
+    Instruction::BinaryOps op; int cmp = -1;
+    switch (ii->getIntrinsicID()) {
+    case Intrinsic::vector_reduce_or: op = Instruction::Or; break;
+    case Intrinsic::vector_reduce_and: op = Instruction::And; break;
+    case Intrinsic::vector_reduce_xor: op = Instruction::Xor; break;
+    case Intrinsic::vector_reduce_add: op = Instruction::Add; break;
+    case Intrinsic::vector_reduce_mul: op = Instruction::Mul; break;
+    case Intrinsic::vector_reduce_smax: op = Instruction::Or; cmp = CmpInst::ICMP_SGT; break;
+    case Intrinsic::vector_reduce_smin: op = Instruction::Or; cmp = CmpInst::ICMP_SLT; break;
+    case Intrinsic::vector_reduce_umax: op = Instruction::Or; cmp = CmpInst::ICMP_UGT; break;
+    case Intrinsic::vector_reduce_umin: op = Instruction::Or; cmp = CmpInst::ICMP_ULT; break;
+    default: continue;
+    }
+    Value *v = ii->getArgOperand(0);
+    auto *vt = dyn_cast<FixedVectorType>(v->getType());
+    if (!vt) fail("intrinsic", "a vector reduction over a scalable vector");
+    IRBuilder<> B(ii);
+    Value *acc = B.CreateExtractElement(v, B.getInt64(0));
+    for (unsigned k = 1; k < vt->getNumElements(); ++k) {
+      Value *e = B.CreateExtractElement(v, B.getInt64(k));
+      acc = cmp < 0 ? B.CreateBinOp(op, acc, e) : B.CreateSelect(B.CreateICmp((CmpInst::Predicate)cmp, acc, e), acc, e);
+    }
+    ii->replaceAllUsesWith(acc);
+    ii->eraseFromParent();
+  }
+}
+
+// NVIDIA's NVVM optimizer (opt level >= 1, gpucomp+0x1765059 in r620) dereferences a null use list when a scalar load or
+// store addresses an aggregate alloca directly: with opaque pointers LLVM folds the zero GEP that typed-pointer IR always
+// had (`getelementptr [4 x float], ptr %a, 0, 0`). Measured on the corpus (agg_ops, nvconv{3,4,5}_{s,t,k}) and reduced to
+// `%a = alloca [4 x float]` + `store float 0.0, ptr %a`; the same store through a GEP compiles. So every scalar access to
+// the start of an aggregate alloca goes through an explicit inbounds GEP down to the first scalar member (same address).
+static void gepAggregateAllocas(Function *F) {
+  for (Instruction &I : make_early_inc_range(instructions(F))) {
+    auto *A = dyn_cast<AllocaInst>(&I);
+    if (!A || !A->getAllocatedType()->isAggregateType()) continue;
+    Value *leaf = nullptr;
+    for (Use &U : make_early_inc_range(A->uses())) {
+      auto *ld = dyn_cast<LoadInst>(U.getUser());
+      auto *st = dyn_cast<StoreInst>(U.getUser());
+      auto *rmw = dyn_cast<AtomicRMWInst>(U.getUser());
+      auto *cx = dyn_cast<AtomicCmpXchgInst>(U.getUser());
+      Type *acc = ld ? ld->getType() : st && U.getOperandNo() == StoreInst::getPointerOperandIndex() ? st->getValueOperand()->getType()
+                : rmw ? rmw->getValOperand()->getType() : cx ? cx->getNewValOperand()->getType() : nullptr;
+      if (!acc || acc->isAggregateType()) continue;
+      if (!leaf) {
+        IRBuilder<> B(A->getNextNode());
+        std::vector<Value *> idx{B.getInt32(0)};
+        for (Type *t = A->getAllocatedType(); t->isAggregateType();) {
+          idx.push_back(B.getInt32(0));
+          t = isa<StructType>(t) ? cast<StructType>(t)->getElementType(0) : t->isArrayTy() ? t->getArrayElementType() : nullptr;
+          if (!t) break;
+        }
+        leaf = B.CreateInBoundsGEP(A->getAllocatedType(), A, idx, A->getName() + ".first");
+      }
+      U.set(leaf);
+    }
+  }
+}
+
 // move the uses of an as2 pointer to a private (as0) one, retyping the pointer arithmetic that follows it
 static void retarget(Value *old, Value *nw) {
   auto *p0 = nw->getType();
@@ -1893,6 +1962,8 @@ int main(int argc, char **argv) {
     for (Instruction &I : instructions(entry)) {  // AIR's tbaa/alias scopes/loop hints are left as they are; strip debug locs
       I.setDebugLoc(DebugLoc());
     }
+    gepAggregateAllocas(entry);
+    scalarizeReductions(entry);
     for (GlobalVariable &g : M.globals()) {
       unsigned as = g.getAddressSpace();
       if (as != 1 && as != 3 && as != 4) fail("legalization", "global " + g.getName() + " in address space " + Twine(as));
