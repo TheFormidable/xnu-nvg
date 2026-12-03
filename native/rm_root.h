@@ -59,6 +59,9 @@ _Static_assert(sizeof(struct nvg_gpu_uuid)==268,"GPU UUID ABI");
 #define NVG_RM_RUSD 0xdeu
 #define NVG_RM_ZBC 0x9096u
 #define NVG_ZBC_TABLE_SIZE 0x90960106u
+#define NVG_ZBC_TABLE_ENTRY 0x90960107u
+struct nvg_zbc_entry {uint32_t value[10],format,index;uint8_t valid,pad[3];uint32_t type;};
+_Static_assert(sizeof(struct nvg_zbc_entry)==56&&offsetof(struct nvg_zbc_entry,type)==52,"ZBC entry ABI");
 struct nvg_zbc_table_size {uint32_t start,end,type;};
 _Static_assert(sizeof(struct nvg_zbc_table_size)==12,"ZBC range ABI");
 #define NVG_ENGINE_LIST_LEGACY 0x20800123u
@@ -101,7 +104,7 @@ _Static_assert(sizeof(struct nvg_linux_update_map)==40&&sizeof(struct nvg_linux_
 #define NVG_WORKER_RUSD_PAGE UINT64_C(4096)
 static inline int nvg_worker_map_profile(uint64_t length,uint32_t flags){
     return (length==NVG_WORKER_MAP_BYTES&&flags==0)||(length==NVG_WORKER_RUSD_BYTES&&flags==1)||
-        (length==UINT64_C(0x20000)&&flags==0)||(length==UINT64_C(0x3000)&&flags==0x8000u);
+        ((length==UINT64_C(0x20000)||length==UINT64_C(0x40000))&&flags==0)||(length==UINT64_C(0x3000)&&flags==0x8000u);
 }
 #define NVG_WORKER_MAP_OFFSET UINT64_C(65536)
 struct nvg_persistent_map {
