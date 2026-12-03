@@ -1,0 +1,2 @@
+define void @main_4() #0 {
+%17 = call { i32, i1 } @llvm.nvvm.vote(i32 0, i1 %16)

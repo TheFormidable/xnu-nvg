@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Pack air2nvvm's NVVM module and reflection into a GLVC v4 container NVIDIA's GLVDeserializeGLVC accepts.
+
+usage: air2glvc.py <nvvm.bc> <reflect.json> <out.glvc> [--templates DIR] [--opt NONE|1|2|3]
+
+The YAML starts from a stage template lowered by NVIDIA's own compiler (air2nvvm/templates/{vert,frag,comp}),
+with the epi/glvlo fields the module needs set from the reflection; the type records come from
+glvc_records.py in the order air2nvvm wrote !glvc.bindings.
+"""
+import json
+import os
+import re
+import struct
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import glvc_records as G  # noqa: E402
+
+STAGE_TEMPLATE = {'vertex': 'vert', 'fragment': 'frag', 'kernel': 'comp'}
+
+
+def set_field(y, key, value):
+    pat = re.compile(r'^(\s*%s:\s*).*$' % re.escape(key), re.M)
+    if not pat.search(y):
+        raise SystemExit(f'air2glvc: template has no {key}')
+    return pat.sub(lambda m: m.group(1) + str(value), y, count=1)
+
+
+def records(refl):
+    r = G.Records()
+    for res in refl['resources']:
+        k, g = res['kind'], res['global']
+        if k == 'table':
+            r.u64_table(g, set_=res['set'], binding=res['binding'])
+        elif k == 'ssbo':
+            r.ssbo_words(g, set_=res['set'], binding=res['binding'], readonly=res.get('readonly', False))
+        elif k == 'push':
+            r.push_struct(g, n=res['bytes'] // 4, used_mask=res['slot'] or None)
+        elif k == 'texture':
+            r.texture(g, res['dim'], res['comp'] or 'f', set_=res['set'], binding=res['binding'], depth=res['depth'])
+        elif k == 'image':
+            r.image(g, res['dim'], res['comp'] or 'f', set_=res['set'], binding=res['binding'])
+        elif k == 'sampler':
+            r.sampler(g, set_=res['set'], binding=res['binding'])
+        elif k == 'input_attachment':  # subpassInput: a handle record without a type id (as NVIDIA writes it)
+            r.handle(g, 0, set_=res['set'], binding=res['binding'])
+        elif k == 'shared':
+            if res['bytes'] % 4:
+                raise SystemExit(f'air2glvc: threadgroup block {g} of {res["bytes"]} bytes is not whole 32-bit words')
+            r.shared_array(g, res['bytes'] // 4)
+        else:
+            raise SystemExit(f'air2glvc: resource kind {k}')
+    return r
+
+
+def pack(bc, refl, templates, opt=None):
+    t = os.path.join(templates, STAGE_TEMPLATE[refl['stage']])
+    hdr = bytearray(open(t + '.hdr', 'rb').read())
+    y = open(t + '.yaml', 'rb').read().decode().rstrip('\0')
+    u = refl['uses']
+    if refl['stage'] == 'kernel':
+        for k, v in zip(('localSizeX', 'localSizeY', 'localSizeZ'), refl['local_size']):
+            y = set_field(y, k, v)
+        y = set_field(y, 'usesControlBarrier', 'true' if u['barrier'] else 'false')
+        y = set_field(y, 'usesWorkgroupScopedMemory', 'true' if u['shared'] else 'false')
+        y = set_field(y, 'usesNumWorkgroups', 'true' if u['num_groups'] else 'false')
+    y = set_field(y, 'usesSubgroupInsts', 'true' if u['subgroup'] else 'false')
+    y = set_field(y, 'usesFragmentDiscard', 'true' if u['discard'] else 'false')
+    if opt:
+        y = set_field(y, 'glvOptLevel', 'NVVM_OPT_LEVEL_' + opt)
+    r = records(refl)
+    y = G.with_yaml_lists(y, r)  # its NUL terminator is the first byte of r.tables()
+    struct.pack_into('<I', hdr, 4, len(r.recs))
+    struct.pack_into('<I', hdr, 8, 2)
+    struct.pack_into('<I', hdr, 12, len(bc))
+    return bytes(hdr) + y.encode() + r.tables() + bc
+
+
+def main():
+    a = sys.argv[1:]
+    if len(a) < 3:
+        raise SystemExit(__doc__)
+    templates = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'air2nvvm', 'templates')
+    opt = None
+    if '--templates' in a:
+        templates = a[a.index('--templates') + 1]
+    if '--opt' in a:
+        opt = a[a.index('--opt') + 1]
+    bc = open(a[0], 'rb').read()
+    refl = json.load(open(a[1]))
+    open(a[2], 'wb').write(pack(bc, refl, templates, opt))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,9 @@
+define void @main_4() #0 {
+%2 = call <4 x i32> @llvm.nvvm.read.attribute.v4i32(i32 0, i32 21, i32 0, i32 undef, i32 undef)
+%5 = call <4 x i32> @llvm.nvvm.read.attribute.v4i32(i32 0, i32 21, i32 0, i32 undef, i32 undef)
+%7 = call i32 @llvm.nvvm.mul.hi.u.i32(i32 %3, i32 %6)
+%8 = call i32 @llvm.nvvm.mad.lo.i32(i32 %3, i32 %6, i32 0)
+%14 = call <4 x i32> @llvm.nvvm.read.attribute.v4i32(i32 0, i32 20, i32 0, i32 undef, i32 undef)
+%17 = call <4 x i32> @llvm.nvvm.read.attribute.v4i32(i32 0, i32 20, i32 0, i32 undef, i32 undef)
+%19 = call i32 @llvm.nvvm.mul.hi.s.i32(i32 %15, i32 %18)
+%20 = call i32 @llvm.nvvm.mad.lo.i32(i32 %15, i32 %18, i32 0)
