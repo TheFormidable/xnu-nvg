@@ -1,0 +1,167 @@
+# Contrato gráfico NVVM SOLID (620.70.06, Blackwell sm_120): lo medido en CPU
+
+Todo lo de este documento sale de ejecutar las bibliotecas 620.70.06 **sin modificar** en
+Linux x86-64 sin GPU (arnés `harness/`), o de leer su código. Lo que no se pudo medir se
+marca como hipótesis. Ninguna prueba toca GPU, RM, ICD ni WindowServer.
+
+## 1. Qué IR existe y quién lo produce
+
+| IR | Dónde | Versión LLVM | Uso para nosotros |
+|---|---|---|---|
+| NVVM SOLID gráfico | `libnvidia-gpucomp` (frontend propio SPIR-V + pases GLV + backend NVVMCOMP) | productor `LLVM23.0.0` | **Objetivo**. Triple `nvsass-nvidia-spirv`. |
+| NVVM70 gráfico (legado) | `libnvidia-glvkspirv` | LLVM 7.0.1 | Solo comparación. `GLVCompileNVVMBitcodeToUCode` pertenece a este camino. |
+| NVVM público de CUDA | `libnvidia-nvvm{,70}` (libNVVM 2.0) | — | No sirve: cómputo CUDA, triple `nvptx64`, sin E/S de etapa. |
+| LLVM IR genérico | — | — | gpucomp lee bitcode escrito por LLVM 18 (probado), pero solo acepta el dialecto de abajo. |
+
+Modo de la petición `req+0x208`: con valor 3, todas las funciones GLV de glvkspirv delegan en la
+interfaz `GLSPIRVC` de gpucomp (SOLID completo). El YAML que el propio compilador serializa en
+este modo dice `glvSOLIDVersion: GLVSOLID_Complete`. Qué modo usa glcore en la RTX 5050 está
+pendiente de captura física (ver §9).
+
+## 2. Puntos de entrada (glvkspirv → gpucomp `GLSPIRVC`, clave {1,1})
+
+| GLV | slot GLSPIRVC | firma observada |
+|---|---|---|
+| CreateGLVCompilerInstance | 0 | `inst = f(req)` → `req+0x20` |
+| LowerToNVVMIR | 2 | `rc = f(req, in, out)`; `in+0` SPIR-V, `+8` tamaño, `+0x70` nombre de entrada, `+0x78` ExecutionModel |
+| CompileNVVMIRToUCode | 7 | `rc = f(req, creq, res)`; `creq+0` = out, `creq+8` = `out+0x20` (info de etapa), `creq+0x10` = SM×10 (1200) |
+| SerializeModule | 11 | `bc = f(req, creq, &len)` → bitcode del módulo |
+| **SerializeGLVC** | 9 | `f({req, tag, creq, alloc(ctx,n)}, {&blob, &len})` |
+| **DeserializeGLVC** | 10 | `rc = f({blob, len}, GLSPIRVC, {req_out, creq_out})` (glvkspirv recibe la interfaz como 2º argumento) |
+
+`req+0` es una tabla de callbacks de **0x80 bytes** (`alloc(ctx,n)`, `free(ctx,p)`, resto NULL);
+el backend copia los 0x80 bytes, por eso una tabla de 2 entradas fallaba.
+
+**La vía para entregar IR propio sin SPIR-V es `DeserializeGLVC` → `CompileNVVMIRToUCode`.**
+Reconstruye `req` y `creq` completos desde el blob, crea su propio compilador y su propio
+LLVMContext. Probado en un proceso nuevo, sin haber visto nunca SPIR-V.
+
+## 3. Contenedor GLVC (v4) = contrato de compilación completo
+
+```
+u32 4 | u32 nTypeRecords | u32 nBindingRecords | u32 bitcodeLen | u32 mode(3) | u32 tag
+YAML (terminado en NUL)
+nTypeRecords   × 264 bytes   (una por global de !glvc.bindings, en el mismo orden)
+nBindingRecords× 264 bytes   (siempre 2 en el corpus)
+bitcode LLVM (bitcodeLen bytes, al final)
+```
+
+El YAML es texto legible con todo lo que el driver decide (ejemplo completo en
+`results/620.70.06-sm120/glvc-yaml/`):
+
+- `dp:` parámetros del driver: heaps de descriptores (`vpc*HeapBase`), `pushDataHwBank/Offset`,
+  `convertPushDataToHandleMode`, `firstAvailableUBOBank`, `numAvailableUBOBanks`,
+  `useDescriptorHeap`, `useEmbeddedSamplerTable`, `promoteSSBO*`, `glvSOLIDVersion`,
+  `glvSOLIDEnableRT`, multiview, blend opt, `warpsPerSM`, mesh/task, `packedUBODescriptorFormat`…
+- `glvlo:` resumen del lowering: `usesSubgroupInsts`, `usesFragmentDiscard`, `glvOptLevel`
+  (en el arnés `NVVM_OPT_LEVEL_NONE`; el valor real lo pone el driver), `uniformBufferMask`…
+- `cgopts:` codegen: `archVariant: NVVM_ARCH_BLACKWELL_12_0`, `maxRRegsAllowed`,
+  `schedRegTarget`, desenrollado, `sMemPerCTA`, knobs OCG/NVVM/Finalizer, PGO.
+- `epi:` etapa: `execModel`, `localSize*`, modos de teselación, `earlyFragmentTests`,
+  `depthReplacing`, modos FP (denormales, redondeo), `usesDrawParams`, `usesInstanceIndex`…
+- `valueBindings`, `TypeIdBindings`, `TypeIdBindingsTIDs`: índices a los registros de tipo.
+
+Registros de tipo de 264 bytes: palabra 12 = **binding**, palabra 21 = **set** (medido variando
+`set/binding` de un UBO: solo cambian esos bytes). El IR no lleva set/binding.
+
+Cambiar `set/binding` **no cambia el ucode** (idéntico byte a byte): la traducción de
+binding lógico a ranura de hardware la hace el driver con `dp` al crear el pipeline. El
+compilador respeta el `VkPipelineLayout` que el driver le describe; no impone uno.
+
+Bitcode: `!glvc.epi = !{ptr @entry}`, `!glvc.bindings = !{!{globals…}}`,
+`!glvc.interfaces = !{!{globals…}}`. El número de globals debe coincidir con `nTypeRecords`
+(si no, `DeserializeGLVC` devuelve 2). Con cero registros vale `!{!{}}` y listas YAML vacías.
+
+## 4. Dialecto NVVM SOLID gráfico
+
+Datalayout fijo:
+`e-p:64:64:64-p1:64:64:64-p3:32:32:32-p4:32:32:32-p5:32:32:32-i1:8:8-i8:8:8-i16:16:16-i32:32:32-i64:64:64-f32:32:32-f64:64:64-v16:16:16-v32:32:32-v64:64:64-v128:128:128-n32-a:8:8`,
+punteros opacos.
+
+Espacios de direcciones: 0 genérico/privado tras cast, 1 interfaz de etapa y SSBO (globals de
+E/S), 3 shared (workgroup), 4 constante (UBO, push constants, handles de textura/sampler),
+5 sombra privada de variables de salida.
+
+Hay dos formas válidas del mismo dialecto:
+
+**a) Forma pre-lowering (la que emite NVIDIA desde SPIR-V).** Pseudo-operaciones `nv.glv.*`
+que resuelven los pases "GLV Run Post-Lower Passes": `accesschain.*`, `load_<ty>_p<as>_i`,
+`store_p<as>_<ty>_i`, `atomic_p1_i`, `matrixtimesvector_*`, `dot_*`, `normalize_*`,
+`globalvaraddrspacecast*`, `adjust_workgroup_{id,size}`, `adjust_local_id`,
+`work.group.offset`, `kill`, `rt.trace.*`, `nv_rq_*` (ray query). Necesita registros de tipo
+en el GLVC por cada global.
+
+**b) Forma directa con intrínsecos (probada con módulo escrito a mano).** Sin globals de
+interfaz ni pseudo-ops, cero registros de tipo:
+
+| Concepto | Intrínseco / metadato |
+|---|---|
+| Entrada de etapa, location N | `llvm.nvvm.read.attribute.<ty>(i32 0, i32 19+N, i32 0, undef, undef)` |
+| Salida de etapa, location N | `llvm.nvvm.write.attribute.<ty>(i32 0, i32 19+N, i32 0, undef, undef, val)` |
+| Position (VS out / FS FragCoord) | kind 0, slot 0 |
+| VertexIndex | kind 2, slot 1 |
+| Render target N, componente c | `llvm.nvvm.write.render.target.comp.f32(i32 N, i8 c, float)` |
+| Interpolación de entradas FS | `!nvvm.annotations = !{ptr @f, !"attribute_properties", !{!{i32 slot, i32 comps, i32 modo…}}}` |
+| Textura | `llvm.nvvm.tex.fetch.v4f32(i32 67, i64 handle, i64 0, float u, float v, …)` |
+| discard | `llvm.nvvm.discard.fragment` / `llvm.nvvm.exit` |
+| Registros especiales | `llvm.nvvm.read.sreg.*` |
+| Constantes | `llvm.nvvm.load.constant.i32` |
+| Mesh | `llvm.nvvm.write.mesh.index` |
+| RT | `nv.rt.read.launch.{idx,dim}.{x,y,z}` |
+
+Resultado medido: un FS directo que lee location 0 y escribe RT0 compila a IPA + MUFU.RCP +
+FMUL + EXIT, el mismo patrón que el FS equivalente que viene de SPIR-V. **Esta forma (b) es
+el objetivo natural de AIR → NVVM**: no hay que imitar la estructura de SPIR-V.
+
+## 5. Ucode: contenedor NVuc
+
+`res+0` (y `res+0x38[0]`) apunta a un blob `NVuc` v1: cabecera de 0x20 bytes, tabla de
+secciones de 32 bytes `{kind, size, ptr, aux0, aux1}` y datos. `kind 1` es el código máquina
+(instrucciones de 128 bits de Blackwell; p. ej. `MOV` inmediato `0x7802`, `EXIT 0x794d`,
+`BRA 0x7947`, relleno `NOP 0x7918`). Otros kinds (3, 53, 69, 21, 44, 45, 33, 57) son cabeceras,
+tablas y nombres (`main_4`). Los `ptr` son direcciones absolutas del proceso;
+`tools/nvuc.py norm` los pasa a offsets para comparar entre procesos. glcore conoce la cadena
+`NVuc`. Desensamblado semántico completo: pendiente (no hay `nvdisasm` para sm_120 aquí).
+
+## 6. Reproducibilidad (corpus de 31 shaders, `results/620.70.06-sm120/results.json`)
+
+- 29/31 compilan a NVuc: VS, FS, CS, TCS, TES, GS, mesh, task, subgroup, atómicas, shared,
+  derivadas, FP16, discard, control divergente, UBO, push constants, texturas, ray query y los
+  9 shaders de Stage 144.
+- **29/29** dan ucode idéntico (hash normalizado) al recompilar desde el GLVC en un proceso nuevo.
+- Fallan: `raygen.rgen` (segfault en compile: necesita configuración RT, `glvSOLIDEnableRT`) y
+  `ssbo_texel.frag` (segfault en lower: descriptor indexing / arrays sin tamaño; falta algún
+  campo de `in`). Ambos se investigan en la siguiente ronda.
+- Bitcode modificado (constantes cambiadas) recompila y el ucode cambia exactamente en los
+  inmediatos esperados. Bitcode escrito con LLVM 18 se acepta.
+
+## 7. Lo que el compilador no decide y debe venir del driver/ICD
+
+Layout de descriptores y push constants (`dp`), bancos de UBO, base de heaps, multiview,
+blend opt, nivel de optimización, registros máximos. El arnés deja todo en 0: el ucode del
+arnés es válido para estudiar el contrato, **no** para ejecutarse. El ucode ejecutable tiene
+que salir con los `dp` que pone el driver propietario para ese `VkPipelineLayout`.
+
+## 8. Integración con el ICD propietario (propuesta, sin hooks)
+
+glcore expone `VK_EXT_shader_object` (`vkCreateShadersEXT` con
+`VK_SHADER_CODE_TYPE_BINARY_EXT`, `vkGetShaderBinaryDataEXT`) y `VK_KHR_pipeline_binary`
+(`vkCreatePipelineBinariesKHR`, `vkGetPipelineBinaryDataKHR`), además de `VkPipelineCache`.
+Si esos blobs contienen GLVC (IR + contrato) o NVuc más metadatos, el camino de producción es:
+AIR → NVVM (forma b) → GLVC con los `dp` del driver → binario de shader/pipeline aceptado por
+la API pública del mismo VkDevice. Todo el resto (descriptores, memoria, sincronización,
+presentación) sigue en manos del driver NVIDIA. Pendiente de la captura física de §9.
+
+## 9. Captura física pedida (vía coordinador, dentro de la batería del hilo MetalTest/NVMTL)
+
+Para 2 o 3 shaders ya creados con SPIR-V: `vkGetShaderBinaryDataEXT`,
+`vkGetPipelineBinaryDataKHR`, `vkGetPipelineCacheData`, `shaderBinaryUUID`,
+`pipelineBinaryUUID` y UUIDs de `VkPhysicalDeviceProperties`. Solo lecturas de API.
+Con eso: modo SOLID real de Blackwell (YAML), `dp` reales, y si el blob es reinyectable.
+
+## 10. Diferencias por versión (para la capa de adaptadores)
+
+Dependen de la versión y deben vivir en adaptadores, nunca asumirse: clave de `GLSPIRVC`
+({1,1}), orden de slots, offsets de `req/in/out/creq/res`, versión GLVC (4), versión NVuc (1),
+claves YAML, `archVariant`, UUID GLV `6e490429f86d5152c33183a2368dbb1d`, hashes de las libs.
+Ver `adapters/620.70.06.json`.
