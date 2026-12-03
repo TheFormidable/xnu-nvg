@@ -626,7 +626,30 @@ struct Lower {
     Instruction *ip = &*B.GetInsertPoint();
     done->splice(done->end(), pre, ip->getIterator(), pre->end());
     for (BasicBlock *succ : successors(done)) for (PHINode &phi : succ->phis()) phi.replaceIncomingBlockWith(pre, done);
-    B.SetInsertPoint(pre); B.CreateBr(loop);
+    // a whole-warp reduction of a 32-bit integer is one REDUX, as NVIDIA's own lowering does it (vote.ballot == all
+    // lanes -> syncwarp + llvm.nvvm.redux(op)); opcodes checked with nvdisasm: 0 SUM, 1 SUM.S32, 2 MIN, 3 MIN.S32,
+    // 4 MAX, 5 MAX.S32, 8 OR, 10 XOR (6/7 print as a bare REDUX and are left to the loop until confirmed)
+    int rop = -1;
+    if (scan == 0 && width == 32 && x->getType()->isIntegerTy(32)) {
+      if (op == "sum") rop = 0; else if (op == "min") rop = sgn ? 3 : 2; else if (op == "max") rop = sgn ? 5 : 4;
+      else if (op == "or") rop = 8; else if (op == "xor") rop = 10;
+    }
+    BasicBlock *fast = nullptr; Value *rfast = nullptr;
+    B.SetInsertPoint(pre);
+    if (rop >= 0) {
+      fast = BasicBlock::Create(X.C, "simd.redux", F);
+      // its own ballot: compared with the loop's mask, the two tests on one value become a switch, which NVIDIA's
+      // compiler lowers to a BRX through a constant-bank jump table (NVuc sections 16 and 0x1210) the ICD never sets up
+      B.CreateCondBr(B.CreateICmpEQ(ballot(B.getTrue()), B.getInt32(-1)), fast, loop);
+      B.SetInsertPoint(fast);
+      auto sw = X.decl("llvm.nvvm.syncwarp", B.getVoidTy(), {X.i32(), X.i32()});
+      cast<Function>(sw.getCallee())->addFnAttr(Attribute::Convergent);
+      B.CreateCall(sw, {B.getInt32(0), mask});
+      rfast = B.CreateCall(X.decl("llvm.nvvm.redux", X.i32(), {X.i32(), X.i32()}), {B.getInt32(rop), x});
+      B.CreateBr(done);
+    } else {
+      B.CreateBr(loop);
+    }
     B.SetInsertPoint(loop);
     PHINode *m = B.CreatePHI(X.i32(), 2), *acc = B.CreatePHI(x->getType(), 2), *have = B.CreatePHI(B.getInt1Ty(), 2);
     m->addIncoming(mask, pre); acc->addIncoming(UndefValue::get(x->getType()), pre); have->addIncoming(B.getFalse(), pre);
@@ -642,6 +665,11 @@ struct Lower {
     B.CreateBr(loop);
     B.SetInsertPoint(done, done->begin());
     Value *r = acc;
+    if (fast) {
+      PHINode *j = B.CreatePHI(x->getType(), 2);
+      j->addIncoming(rfast, fast); j->addIncoming(acc, loop);
+      r = j;
+    }
     if (scan == 2) {  // the first lane's exclusive scan is the identity
       bool fp = x->getType()->getScalarType()->isFloatingPointTy();
       Constant *id = op == "sum" || op == "or" || op == "xor" ? Constant::getNullValue(x->getType())
@@ -695,20 +723,26 @@ struct Lower {
     StringRef op = p[3];
     bool sgn = p.size() > 5 && p[4] == "s";
     Value *ptr = ci->getArgOperand(0);
+    // Metal's memory scope (second-to-last argument): device (2, what MetalTest's kernels use) is NVVM's "device"
+    // (RED/ATOM .STRONG.GPU, as the driver's own lowering; checked with nvdisasm). Any other value keeps LLVM's
+    // default system scope, which is stronger and still correct.
+    SyncScope::ID ss = SyncScope::System;
+    if (auto *sc = dyn_cast<ConstantInt>(ci->getArgOperand(ci->arg_size() - 2)); sc && sc->getZExtValue() == 2)
+      ss = X.C.getOrInsertSyncScopeID("device");
     if (op == "load") {
-      auto *li = B.CreateLoad(ci->getType(), ptr); li->setAtomic(AtomicOrdering::Monotonic); li->setAlignment(Align(ci->getType()->getPrimitiveSizeInBits() / 8));
+      auto *li = B.CreateLoad(ci->getType(), ptr); li->setAtomic(AtomicOrdering::Monotonic, ss); li->setAlignment(Align(ci->getType()->getPrimitiveSizeInBits() / 8));
       return li;
     }
     if (op == "store") {
       Value *v = ci->getArgOperand(1);
-      auto *si = B.CreateStore(v, ptr); si->setAtomic(AtomicOrdering::Monotonic); si->setAlignment(Align(v->getType()->getPrimitiveSizeInBits() / 8));
+      auto *si = B.CreateStore(v, ptr); si->setAtomic(AtomicOrdering::Monotonic, ss); si->setAlignment(Align(v->getType()->getPrimitiveSizeInBits() / 8));
       return nullptr;
     }
     if (op == "cmpxchg") {
       // (ptr, ptr expected, desired, success order, failure order, scope, volatile) -> i1, *expected updated
       Value *expP = ci->getArgOperand(1), *des = ci->getArgOperand(2);
       Value *exp = B.CreateLoad(des->getType(), expP);
-      auto *cx = B.CreateAtomicCmpXchg(ptr, exp, des, MaybeAlign(), AtomicOrdering::Monotonic, AtomicOrdering::Monotonic);
+      auto *cx = B.CreateAtomicCmpXchg(ptr, exp, des, MaybeAlign(), AtomicOrdering::Monotonic, AtomicOrdering::Monotonic, ss);
       cx->setWeak(name.contains(".weak"));
       B.CreateStore(B.CreateExtractValue(cx, 0), expP);
       return B.CreateExtractValue(cx, 1);
@@ -724,7 +758,7 @@ struct Lower {
     else if (op == "min") bo = fp ? AtomicRMWInst::FMin : sgn ? AtomicRMWInst::Min : AtomicRMWInst::UMin;
     else if (op == "max") bo = fp ? AtomicRMWInst::FMax : sgn ? AtomicRMWInst::Max : AtomicRMWInst::UMax;
     else fail("intrinsic", name);
-    return B.CreateAtomicRMW(bo, ptr, ci->getArgOperand(1), MaybeAlign(), AtomicOrdering::Monotonic);
+    return B.CreateAtomicRMW(bo, ptr, ci->getArgOperand(1), MaybeAlign(), AtomicOrdering::Monotonic, ss);
   }
 
   Value *convert(CallInst *ci, StringRef name) {
