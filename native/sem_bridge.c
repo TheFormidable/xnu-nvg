@@ -86,6 +86,7 @@ static void canceled(void *p){
     if(e->count&&e->waiters)pthread_cond_signal(&e->cond);
     pthread_mutex_unlock(&lock);
 }
+static int block_on(struct entry *e,int mode,const struct timespec *deadline);
 static int wait_common(void *p,int mode,const struct nvg_sem_timespec *deadline){
     if(mode!=1)pthread_testcancel();
     pthread_mutex_lock(&lock);struct entry *e=find(p);
@@ -100,6 +101,12 @@ static int wait_common(void *p,int mode,const struct nvg_sem_timespec *deadline)
         if(deadline->sec<0){pthread_mutex_unlock(&lock);return fail(110);}
         native.tv_sec=(time_t)deadline->sec;native.tv_nsec=(long)deadline->nsec;
     }
+    return block_on(e,mode,&native);
+}
+/* the blocking part, apart from wait_common: pthread_cleanup_push may be a setjmp, and keeping the caller's
+ * arguments out of this frame keeps them out of -Wclobbered's reach */
+static int block_on(struct entry *e,int mode,const struct timespec *deadline){
+    struct timespec native=*deadline;
     volatile int rc=0;
     e->waiters++;
     pthread_cleanup_push(canceled,e);

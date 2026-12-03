@@ -1,0 +1,178 @@
+{
+ "schema": 1,
+ "rules": [
+  "A claim is 'on' only when its test passes with NVGMetal on the RTX 5050 and 'evidence' names that run.",
+  "'requires' lists driver capabilities as nvg_caps_dump reports them (extension or core feature) and optional modules (module:cuda, module:video).",
+  "No MTLGPUFamilyApple* family is ever claimed; functions Apple ties to those families are claimed only through a capability query.",
+  "'reference' is what the fork's proprietary route showed (informe consolidado, MetalTest p29): a behaviour reference, not evidence for NVGMetal."
+ ],
+ "claims": [
+  {
+   "metal": "supportsFamily:MTLGPUFamilyMac2",
+   "requires": [
+    "core:1.3"
+   ],
+   "test": "metaltest:tests",
+   "state": "pending",
+   "reference": "fork proprietary: claimed, 45 PASS"
+  },
+  {
+   "metal": "supportsFamily:MTLGPUFamilyMetal3",
+   "requires": [
+    "core:1.3",
+    "VK_EXT_mesh_shader"
+   ],
+   "test": "metaltest:mesh",
+   "state": "pending",
+   "reference": "fork lowers mesh shaders to compute (NVK legacy); NVGMetal uses the driver's mesh shaders or does not claim them; VK_EXT_mesh_shader is announced (features-620.70.06.txt)"
+  },
+  {
+   "metal": "argumentBuffersSupport=Tier2",
+   "requires": [
+    "descriptorIndexing",
+    "bufferDeviceAddress"
+   ],
+   "test": "metaltest:argument_buffer_texture_sampler",
+   "state": "pending",
+   "reference": "fork proprietary: PASS"
+  },
+  {
+   "metal": "supportsShaderBarycentricCoordinates",
+   "requires": [
+    "VK_KHR_fragment_shader_barycentric"
+   ],
+   "test": "metaltest:barycentrics",
+   "state": "pending",
+   "reference": "fork proprietary: present"
+  },
+  {
+   "metal": "areRasterOrderGroupsSupported",
+   "requires": [
+    "VK_EXT_fragment_shader_interlock"
+   ],
+   "test": "metaltest:rog",
+   "state": "pending",
+   "reference": "VK_EXT_fragment_shader_interlock announced; needs air2nvvm translation"
+  },
+  {
+   "metal": "supportsRaytracing",
+   "requires": [
+    "VK_KHR_acceleration_structure",
+    "VK_KHR_ray_query",
+    "module:cuda"
+   ],
+   "test": "metaltest:hardware_ray_intersection",
+   "state": "off",
+   "reference": "fork proprietary: UNSUPPORTED (libcuda.so.1 outside the closure)"
+  },
+  {
+   "metal": "supportsFunctionPointers",
+   "requires": [
+    "air2nvvm:visible_functions"
+   ],
+   "test": "metaltest:visible_functions",
+   "state": "pending",
+   "reference": "air2nvvm: not translated yet"
+  },
+  {
+   "metal": "sparseTileSizeWithTextureType",
+   "requires": [
+    "sparseBinding",
+    "sparseResidencyImage2D"
+   ],
+   "test": "metaltest:extra:sparse",
+   "state": "pending",
+   "reference": "MetalTest gates it by Apple family today (deficiency 7)"
+  },
+  {
+   "metal": "supportsTextureSampleCount:8",
+   "requires": [
+    "framebufferColorSampleCounts>=8"
+   ],
+   "test": "metaltest:msaa",
+   "state": "pending",
+   "reference": "not measured"
+  },
+  {
+   "metal": "MTLPixelFormatASTC*",
+   "requires": [
+    "textureCompressionASTC_LDR"
+   ],
+   "test": "metaltest:extra:astc",
+   "state": "off",
+   "reference": "measured 2026-12-03: textureCompressionASTC_LDR off (features-620.70.06.txt)"
+  },
+  {
+   "metal": "MTLPixelFormatBC*",
+   "requires": [
+    "textureCompressionBC"
+   ],
+   "test": "metaltest:formats",
+   "state": "pending",
+   "reference": "fork proprietary: 15 formats PASS"
+  },
+  {
+   "metal": "MTLSharedEvent (in process)",
+   "requires": [
+    "timelineSemaphore"
+   ],
+   "test": "metaltest:shared_event",
+   "state": "pending",
+   "reference": "fork proprietary: PASS"
+  },
+  {
+   "metal": "newSharedEventHandle (cross process)",
+   "requires": [
+    "VK_KHR_external_semaphore_fd",
+    "rmt:object_share"
+   ],
+   "test": "pending",
+   "state": "off",
+   "reference": "VK_KHR_external_semaphore_fd announced; RMT has no cross-process share yet (docs/04 §4.5)"
+  },
+  {
+   "metal": "MTLFXSpatialScaler",
+   "requires": [],
+   "test": "metaltest:metalfx_spatial + image reference",
+   "state": "pending",
+   "reference": "fork proprietary: PASS on a constant colour only"
+  },
+  {
+   "metal": "MTLFXTemporalScaler",
+   "requires": [],
+   "test": "metaltest:extra:metalfx_temporal + image reference",
+   "state": "pending",
+   "reference": "fork proprietary: PASS"
+  },
+  {
+   "metal": "MTLFXTemporalScaler via DLSS",
+   "requires": [
+    "VK_NVX_binary_import",
+    "module:cuda"
+   ],
+   "test": "pending (group F)",
+   "state": "off",
+   "reference": "needs libcuda.so.1"
+  },
+  {
+   "metal": "simdgroup_matrix on tensor cores",
+   "requires": [
+    "VK_KHR_cooperative_matrix",
+    "air2nvvm:simdgroup_matrix"
+   ],
+   "test": "metaltest:mps_matrix_multiply",
+   "state": "pending",
+   "reference": "driver announces cooperative matrix; air2nvvm does not translate it yet"
+  },
+  {
+   "metal": "recommendedMaxWorkingSetSize",
+   "requires": [
+    "VK_EXT_memory_budget"
+   ],
+   "test": "metaltest:report",
+   "state": "pending",
+   "reference": "fork proprietary: 5416 MB measured"
+  }
+ ],
+ "driver_capabilities": "features-620.70.06.txt (293 device extensions, enumerated through the facade, group F window P1)"
+}

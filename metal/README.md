@@ -1,0 +1,29 @@
+# metal/: NVGMetal
+
+NVGMetal is the Metal implementation of xnu-nvg for NVIDIA's proprietary driver, meant to replace the Metal plugin
+derived from NullMoth (the fork `TheFormidable/nvidia-macos-driver`) with one written from behaviour specifications and
+our own tests. Nothing of it runs yet; this folder holds the design and the first contracts (phase M1).
+
+Decisions of 2026-12-03 (Isaac): NVGMetal lives here, in one canonical repository for the whole driver infrastructure
+(MetalTest stays separate); one ELF runtime per process shared by graphics, CUDA, NGX/DLSS and video; the only shader
+frontend is AIR -> NVVM graphics, and the SPIR-V carrier of phase S1 is provisional only; the fork's plugin may act as
+a per-app selector in M6, never as a permanent dependency; transparent device rebuild is postponed; design and
+research of an independent XNU kernel driver may start, but the operating kext is not replaced.
+
+| path | what |
+|---|---|
+| `docs/` | the design (00-INDICE.md first): Metal contract, execution model, NGI, RMT, IOSurface/presentation, video/audio, init/recovery/telemetry, migration |
+| `caps/nvgmetal-caps.json` | the single capability table: what NVGMetal may claim, what each claim requires and which test proves it |
+| `../include/nvg_api.h` | NGI v1 (draft): the contract between NVGMetal and xnu-nvg |
+| `../include/nvg_binding_abi.h` | NVG Binding ABI v2: the resource layout shared by nvg-core and air2nvvm |
+| `../include/rmt_abi.h`, `../native/rmt_table.c` | RMT v1 (draft): what xnu-nvg needs from a kernel driver, and the allowlist of Linux RM ioctls the guest ABI takes today |
+| `caps/features-620.70.06.txt` | the extensions and features the driver really announces (293 device extensions), analysed in `docs/09-capacidades-medidas.md` |
+| `caps/caps-620.70.06-decoded.json` | the same driver measured on the Mac with `nvg_caps_dump`, feature bits named by `native/inproc/decode_caps.py`, queue families and memory types |
+| `docs/spec/spi-census-MetalTest.json` | which Objective-C messages Apple's frameworks sent to the Metal plugin while MetalTest ran, classified by role (docs/10) |
+| `../native/inproc/nvg_ngi.c` | NGI v1 first slice: `nvg_runtime_open/close/error/vk/identity/caps` over the existing facade, without changing it (`native/build_ngi.sh [--run]`, Mac) |
+| `../native/inproc/nvg_caps_dump.c` | read-only dump of the proprietary driver's extensions and features (`native/build_caps_dump.sh --run`) |
+
+Host tests: `bash native/test_rmt_table.sh` and `python3 -I metal/caps/check_caps.py` (Linux and macOS). The behaviour specification of the frontal is `docs/spec/spi-census.md`.
+
+New code here is Apache-2.0. Code from the fork's `plugin/` is not copied; the fork is a behaviour reference and the
+recovery path while NVGMetal is built.

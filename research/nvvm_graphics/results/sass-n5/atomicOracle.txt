@@ -1,0 +1,35 @@
+== atomicOracle.nvuc: ours 21 / driver 20 instructions; memory/barrier ops DIFFERENT; constant bank ours ['c[0x0][0x2c]'] driver ['c[0x0][0x2c]']
+   LDCU                         ours  1  driver  1
+   LDCU.64                      ours  1  driver  1
+   MATCH.ALL                    ours  0  driver  1
+   MATCH.ALL.U64                ours  1  driver  0
+   REDG.E.ADD.STRONG.GPU        ours  2  driver  2
+   REDUX.SUM                    ours  1  driver  1
+   --- driver
+   +++ ours
+   @@ -7,14 +7,15 @@
+    LDCU.64 UR4, c[0x2][URZ]
+   -IMAD.SHL.U32 R2, R1.reuse, 0x4, RZ
+   -IMAD.HI.U32 R3, R1, -0xf0f0f0f, RZ
+   -LOP3.LUT R2, R2, 0x1c, RZ, 0xc0, !PT
+   -SHF.R.U32.HI R3, RZ, 0x4, R3
+   -MATCH.ALL P0, RZ, R2
+   -IMAD R3, R3, -0x11, RZ
+   -IADD3 R1, PT, PT, R1, 0x1, R3
+   +LOP3.LUT R3, R1.reuse, 0x7, RZ, 0xc0, !PT
+   +IMAD.HI.U32 R4, R1, -0xf0f0f0f, RZ
+   +IMAD.SHL.U32 R2, R3.reuse, 0x4, RZ
+   +SHF.L.W.U32.HI R3, R3, 0x2, RZ
+   +SHF.R.U32.HI R4, RZ, 0x4, R4
+   +MATCH.ALL.U64 P0, RZ, R2
+   +IMAD R4, R4, -0x11, RZ
+   +IADD3 R1, PT, PT, R1, 0x1, R4
+    @P0 REDUX.SUM UR6, R1
+    ELECT P1, URZ, P0
+   -@!P0 REDG.E.ADD.STRONG.GPU [R2.U32+UR4], R1
+   -@P1 MOV R3, UR6
+   -@P1 REDG.E.ADD.STRONG.GPU [R2.U32+UR4], R3
+   +@!P0 REDG.E.ADD.STRONG.GPU [R2.64+UR4], R1
+   +@P1 MOV R4, UR6
+   +@P1 REDG.E.ADD.STRONG.GPU [R2.64+UR4], R4
+    EXIT

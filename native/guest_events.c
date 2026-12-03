@@ -295,6 +295,27 @@ int nvg_guest_setsockopt(int fd,int level,int option,const void *p,uint32_t n){
     int old=errno,rc=setsockopt(host,SOL_SOCKET,native,&value,sizeof(value)),e=errno;errno=old;drop(host);
     return rc<0?fail(err(e)):rc;
 }
+/* Stage 146: the same explicit integer SOL_SOCKET options, read back; plus SO_ERROR. */
+int nvg_guest_getsockopt(int fd,int level,int option,void *p,uint32_t *n){
+    if(level!=1)return fail(92);
+    if(!p||!n)return fail(14);
+    if(*n<4)return fail(22);
+    int native;
+    switch(option){
+        case 2:native=SO_REUSEADDR;break;
+        case 4:native=SO_ERROR;break;
+        case 7:native=SO_SNDBUF;break;
+        case 8:native=SO_RCVBUF;break;
+        case 9:native=SO_KEEPALIVE;break;
+        default:return fail(92);
+    }
+    int value=0;socklen_t len=sizeof(value);
+    int host=nvg_guest_pin_native(fd);if(host<0)return -1;
+    int old=errno,rc=getsockopt(host,SOL_SOCKET,native,&value,&len),e=errno;errno=old;drop(host);
+    if(rc<0)return fail(err(e));
+    if(option==4)value=value?err(value):0;   /* pending error as a Linux errno */
+    int32_t out=value;memcpy(p,&out,4);*n=4;return 0;
+}
 #define IOV_LIMIT 64
 #define RIGHTS_LIMIT 16
 #define CONTROL_SIZE CMSG_SPACE(RIGHTS_LIMIT*sizeof(int))

@@ -1,0 +1,4 @@
+define void @main_4() #0 {
+%1 = call <4 x float> @llvm.nvvm.read.attribute.v4f32(i32 0, i32 19, i32 0, i32 undef, i32 undef)
+%6 = call <4 x float> @llvm.nvvm.read.attribute.v4f32(i32 0, i32 19, i32 0, i32 undef, i32 undef)
+call void @llvm.nvvm.surface.store.v4f32(i64 3392, i64 %7, i32 %5, i32 undef, i32 undef, i32 undef, <4 x float> %6)
