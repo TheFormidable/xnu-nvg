@@ -114,6 +114,19 @@ static int16_t poll_out(short v){
 int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
     if(n>LIMIT)return fail(22);
     if(n&&!g)return fail(14);
+    /* RM OS-event files have no host descriptor: a poll set made only of
+     * guest device files is answered from their kernel event counts. */
+    size_t devices=0,active=0;
+    for(size_t i=0;i<n;i++)if(g[i].fd>=0){active++;if(nvg_guest_device_role(g[i].fd)==2)devices++;}
+    if(devices){
+        if(devices!=active||active>64)return fail(95);
+        int fds[64];int16_t ev[64],rev[64];size_t map[64],m=0;
+        for(size_t i=0;i<n;i++){g[i].revents=0;if(g[i].fd>=0){map[m]=i;fds[m]=g[i].fd;ev[m]=g[i].events;m++;}}
+        int count=nvg_guest_event_poll(fds,ev,rev,m,timeout);
+        if(count<0)return -1;
+        for(size_t k=0;k<m;k++)g[map[k]].revents=rev[k];
+        return count;
+    }
     struct pollfd p[LIMIT];int16_t result[LIMIT]={0};int ge=*nvg_errno_location(),invalid=0,error=0;
     for(size_t i=0;i<n;i++){p[i].fd=-1;p[i].events=0;p[i].revents=0;}
     for(size_t i=0;i<n;i++){

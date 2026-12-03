@@ -705,6 +705,29 @@ static int unbind_dma(void *ctx,uintptr_t cookie,struct nvg_dma_unmap *arg){
     if(!rc)*arg=out;
     return rc;
 }
+/* Linux OS-event escapes 0xce/0xcf on the event file's own connection;
+ * exact 16-byte nv_ioctl_alloc_os_event_t in and out. */
+static int native_os_event(void *ctx,uintptr_t cookie,uint32_t cmd,struct nvg_os_event *arg){
+    (void)ctx;
+    if(cmd!=NVG_ESC_ALLOC_OS_EVENT&&cmd!=NVG_ESC_FREE_OS_EVENT)return 22;
+    struct nvg_os_event out={.status=UINT32_MAX};
+    int rc=map_escape((io_connect_t)cookie,cmd,arg,&out,sizeof(out));
+    if(!rc)*arg=out;
+    return rc;
+}
+/* Fable selector 6 (nvrm_evwait.h): two scalars in (seen count, sleep us),
+ * one out (count, reason). The kernel bounds the sleep at 100 ms. */
+static int native_event_wait(void *ctx,uintptr_t cookie,uint32_t seen,uint32_t us,uint64_t *out){
+    (void)ctx;
+    if(us>NVG_EVENT_WAIT_MAX_US)return 22;
+    uint64_t in[2]={seen,us},value=0;uint32_t count=1;
+    kern_return_t kr=IOConnectCallScalarMethod((io_connect_t)cookie,6,in,2,&value,&count);
+    if(kr!=KERN_SUCCESS||count!=1){
+        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
+        pthread_mutex_unlock(&diagnostic);return 5;
+    }
+    *out=value;return 0;
+}
 static int start_backend(int registration,int roots){
     if(geteuid()==0)return 13;
     pthread_mutex_lock(&lifecycle);
@@ -713,7 +736,7 @@ static int start_backend(int registration,int roots){
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
         rc=nvg_vfd_init_dma(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL,roots>=2?query_gpu_info:NULL,roots>=3?memory_roundtrip:NULL,roots==4?bind_dma:NULL,roots==4?unbind_dma:NULL);
-        if(!rc&&roots==1){rc=nvg_vfd_enable_root_discovery(query_gpu_info);if(!rc&&registration)rc=nvg_vfd_enable_heap(native_heap);if(!rc&&registration)rc=nvg_vfd_enable_va_dup(native_va_dup);if(!rc&&registration)rc=nvg_vfd_enable_legacy_local(native_legacy_local);if(!rc&&registration)rc=nvg_vfd_enable_persistent_map(persistent_start,persistent_update,persistent_end);if(!rc&&registration)rc=nvg_vfd_enable_worker_dma(bind_dma,unbind_dma);if(rc)(void)nvg_vfd_shutdown();}
+        if(!rc&&roots==1){rc=nvg_vfd_enable_root_discovery(query_gpu_info);if(!rc&&registration)rc=nvg_vfd_enable_heap(native_heap);if(!rc&&registration)rc=nvg_vfd_enable_va_dup(native_va_dup);if(!rc&&registration)rc=nvg_vfd_enable_legacy_local(native_legacy_local);if(!rc&&registration)rc=nvg_vfd_enable_persistent_map(persistent_start,persistent_update,persistent_end);if(!rc&&registration)rc=nvg_vfd_enable_worker_dma(bind_dma,unbind_dma);if(!rc&&registration)rc=nvg_vfd_enable_os_events(native_os_event,native_event_wait);if(rc)(void)nvg_vfd_shutdown();}
         if(!rc&&roots==4){rc=nvg_vfd_enable_zero_probe(zero_roundtrip);if(!rc)rc=nvg_vfd_enable_notifier_probe(read_notifier);if(!rc)rc=nvg_vfd_enable_userd_probe(read_userd);if(!rc)rc=nvg_vfd_enable_usermode_probe(map_usermode);if(!rc)rc=nvg_vfd_enable_packet_probe(stage_packet);if(!rc)rc=nvg_vfd_enable_submit_probe(submit_release);if(rc)(void)nvg_vfd_shutdown();}
         if(!rc){
             pthread_mutex_lock(&diagnostic);memset(&stats,0,sizeof(stats));
