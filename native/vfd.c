@@ -22,6 +22,7 @@ static nvg_root_alloc_fn root_alloc;
 static nvg_root_free_fn root_free;
 static nvg_gpu_info_fn gpu_info,root_discovery;
 static nvg_heap_fn heap_query;
+static nvg_dup_fn va_dup;
 static nvg_roundtrip_fn roundtrip,zero_memory;
 static nvg_notifier_fn notifier_read;
 static nvg_userd_fn userd_read;
@@ -526,6 +527,14 @@ int nvg_vfd_enable_heap(nvg_heap_fn fn){
     for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
     if(!rc&&heap_query)rc=16;
     if(!rc)heap_query=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_enable_va_dup(nvg_dup_fn fn){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!root_discovery||!register_query||!fn)?22:0;
+    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    if(!rc&&va_dup)rc=16;
+    if(!rc)va_dup=fn;
     pthread_mutex_unlock(&lock);return rc;
 }
 static int validate_ids(const uint32_t *ids,uint32_t gpu,unsigned *count){
@@ -1052,6 +1061,58 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
         memcpy((void*)(uintptr_t)arg->params,&va,sizeof(va));
     }
     arg->status=q.status;return 0;
+}
+/* NVOS55: Linux reference 101 has cross-client VASPACE aliases, including
+ * another control connection. RM, not the guest registry, owns the shared
+ * address-space reference count. Only duplicate a live, owned VASPACE;
+ * never accept a raw foreign native handle or a guest-selected class. */
+int nvg_vfd_va_dup(nvg_vfd fd,struct nvg_dup55 *arg){
+    if(!arg)return 14;
+    if(arg->flags)return 95;
+    if(!arg->client||!arg->parent||!arg->object||!arg->source_client||
+       !arg->source_object||arg->client==arg->source_client)return 22;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *dst=find_discovery_root(o,arg->client),*src=NULL;
+        struct object *source=NULL;
+        unsigned matches=0;
+        for(unsigned k=0;k<MAX;k++)if(objects[k].refs&&!objects[k].device){
+            struct discovery_root *candidate=find_discovery_root(&objects[k],arg->source_client);
+            if(candidate){src=candidate;source=&objects[k];matches++;}
+        }
+        if(o->device)rc=25;
+        else if(!va_dup||!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain||(source&&source->root_uncertain))rc=16;
+        else if(matches!=1||!src||!dst||!source->card_known||!o->card_known||
+            source->gpu_id!=o->gpu_id||!src->attached||!dst->attached||
+            !src->numa_known||!dst->numa_known||!src->device_native||!dst->device_native||
+            src->device_instance!=dst->device_instance||
+            !src->va_native||arg->source_object!=src->va_guest||
+            arg->parent!=dst->device_guest||
+            arg->object==dst->handle||arg->object==dst->device_guest||
+            arg->object==dst->subdevice_guest||arg->object==dst->heap_memory||
+            arg->object==dst->device_native||arg->object==dst->subdevice_native)rc=22;
+        else if(dst->va_native)rc=16;
+        else{
+            /* Preserve the requested handle in the destination client;
+             * source and parent are translated through tracked ownership. */
+            struct nvg_dup55 q={.client=dst->handle,.parent=dst->device_native,
+                .object=arg->object,.source_client=src->handle,.source_object=src->va_native,
+                .status=UINT32_MAX};
+            rc=va_dup(context,o->cookie,&q);
+            if(!rc&&(q.client!=dst->handle||q.parent!=dst->device_native||
+                     q.object!=arg->object||q.source_client!=src->handle||
+                     q.source_object!=src->va_native||q.flags||q.status==UINT32_MAX))rc=5;
+            if(rc)o->root_uncertain=1;
+            else{
+                if(!q.status){dst->va_guest=arg->object;dst->va_native=q.object;}
+                arg->status=q.status;
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
 }
 static int free_discovery_va(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     if(!r->va_native||arg->object!=r->va_guest||arg->parent!=r->device_guest)return 22;
@@ -1691,6 +1752,6 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;va_dup=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }

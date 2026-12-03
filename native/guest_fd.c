@@ -659,6 +659,13 @@ int nvg_guest_root_alloc(int fd,struct nvg_rm_alloc *arg){
     else rc=nvg_vfd_root_alloc(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
+int nvg_guest_va_dup(int fd,struct nvg_dup55 *arg){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL)rc=25;
+    else rc=nvg_vfd_va_dup(table[fd].token,arg);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
 int nvg_guest_heap(int fd,struct nvg_heap32 *arg){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;

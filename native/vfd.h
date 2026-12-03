@@ -38,6 +38,8 @@ int nvg_vfd_root_alloc(nvg_vfd,struct nvg_rm_alloc *);
 int nvg_vfd_root_free(nvg_vfd,struct nvg_rm_free *);
 int nvg_vfd_enable_root_discovery(nvg_gpu_info_fn);
 int nvg_vfd_enable_heap(nvg_heap_fn);
+int nvg_vfd_enable_va_dup(nvg_dup_fn);
+int nvg_vfd_va_dup(nvg_vfd,struct nvg_dup55 *);
 int nvg_vfd_heap(nvg_vfd,struct nvg_heap32 *);
 int nvg_vfd_worker_free_root(nvg_vfd);
 int nvg_vfd_init_hierarchy(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn,nvg_device_open_fn,nvg_index_fn,nvg_register_fn,nvg_root_alloc_fn,nvg_root_free_fn,nvg_gpu_info_fn);

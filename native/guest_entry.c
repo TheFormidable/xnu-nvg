@@ -348,7 +348,7 @@ static int heap_diag(int fd,void *arg){
     return nvg_guest_heap(fd,arg);
 #endif
 }
-static int dup_diag(const void *arg){
+static int dup_diag(int fd,void *arg){
     if(!arg){*nvg_errno_location()=14;return -1;}
 #ifdef __APPLE__
     if(nvg_io_take()){
@@ -361,7 +361,29 @@ static int dup_diag(const void *arg){
         fflush(stderr);errno=saved;
     }
 #endif
-    *nvg_errno_location()=25;return -1;
+#ifdef __APPLE__
+    struct nvg_dup55 q={0};mach_vm_size_t copied=0;
+    kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(mach_vm_address_t)(uintptr_t)arg,
+        sizeof(q),(mach_vm_address_t)(uintptr_t)&q,&copied);
+    if(kr!=KERN_SUCCESS||copied!=sizeof(q)){*nvg_errno_location()=14;return -1;}
+    int rc=nvg_guest_va_dup(fd,&q);
+    if(!rc){
+        kr=mach_vm_write(mach_task_self(),(mach_vm_address_t)(uintptr_t)arg,
+            (vm_offset_t)(uintptr_t)&q,(mach_msg_type_number_t)sizeof(q));
+        if(kr!=KERN_SUCCESS){
+            if(!q.status){struct nvg_rm_free f={.root=q.client,.parent=q.parent,.object=q.object};(void)nvg_guest_root_free(fd,&f);}
+            *nvg_errno_location()=14;return -1;
+        }
+        if(nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_DUP55_RESULT object=0x%x status=0x%x source=native_rm\n",q.object,q.status);
+            fflush(stderr);errno=saved;
+        }
+    }
+    return rc;
+#else
+    return nvg_guest_va_dup(fd,arg);
+#endif
 }
 /* Unknown words are refused before reading a variadic argument. */
 int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
@@ -406,8 +428,8 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
     }
     if(request==NVG_IOCTL_DUP_OBJECT){
         va_list ap;va_start(ap,request);
-        const void *arg=va_arg(ap,const void *);
-        va_end(ap);return ioctl_result(fd,request,dup_diag(arg));
+        void *arg=va_arg(ap,void *);
+        va_end(ap);return ioctl_result(fd,request,dup_diag(fd,arg));
     }
     if(request==NVG_IOCTL_RM_ALLOC64){
         va_list ap;va_start(ap,request);

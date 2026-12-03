@@ -49,6 +49,7 @@ struct nvg_dup55 {uint32_t client,parent,object,source_client,source_object,flag
 _Static_assert(sizeof(struct nvg_heap32)==184&&offsetof(struct nvg_heap32,data)==40,"NVOS32");
 _Static_assert(sizeof(struct nvg_heap_alloc)==120&&offsetof(struct nvg_heap_alloc,size)==48&&offsetof(struct nvg_heap_alloc,attr2)==104,"NVOS32 AllocSize");
 _Static_assert(sizeof(struct nvg_dup55)==28,"NVOS55");
+typedef int (*nvg_dup_fn)(void *,uintptr_t,struct nvg_dup55 *);
 typedef int (*nvg_heap_fn)(void *,uintptr_t,struct nvg_heap32 *);
 typedef int (*nvg_root_alloc_fn)(void *,uintptr_t,struct nvg_rm_alloc *);
 typedef int (*nvg_root_free_fn)(void *,uintptr_t,struct nvg_rm_free *);
