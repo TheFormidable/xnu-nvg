@@ -12,6 +12,7 @@ GLSI='libnvidia-glsi.so.'+VERSION
 EGL='libEGL_nvidia.so.'+VERSION
 MODES=('glsi-init','egl-init','egl-negotiate','egl-gipa','egl-enumerate-version')
 PROBE_MODE='egl-instance'
+SPIRV='libnvidia-glvkspirv.so.'+VERSION
 def closure(images,target):
     by={m.path.name:m for m in images}
     order=[];active=set();done=set()
@@ -25,7 +26,8 @@ def closure(images,target):
         active.remove(name);done.add(name);order.append(name)
     visit(target)
     return order
-def execution_order(images,mode,full=False):
+def execution_order(images,mode,full=False,with_spirv=False):
+    require(not with_spirv or (full and mode==PROBE_MODE),'SPIR-V closure requires strict instance mode')
     target=GLSI if mode=='glsi-init' else EGL
     order=closure(images,target)
     if full:
@@ -33,7 +35,12 @@ def execution_order(images,mode,full=False):
         # EGLCORE is a reviewed extra root from the observed dlopen.
         for name in closure(images,CORE):
             if name not in order:order.append(name)
-        require(set(order)=={GLSI,EGL,CORE,COMP},'unexpected full closure: '+str(order))
+        expected={GLSI,EGL,CORE,COMP}
+        if with_spirv:
+            for name in closure(images,SPIRV):
+                if name not in order:order.append(name)
+            expected.add(SPIRV)
+        require(set(order)==expected,'unexpected full closure: '+str(order))
     else:
         require(set(order)<={GLSI,EGL},'closure exceeds first-stage allowlist: '+str(order))
     return order
@@ -120,7 +127,12 @@ def run_child(args):
         m=Image(path,0);require(m.sha256==row['sha256'],'hash mismatch '+path.name)
         require(m.path.name not in rows,'duplicate basename')
         images.append(m);rows[m.path.name]=row
-    order=execution_order(images,args.mode,args.full_diagnostic or args.full_closure)
+    require(not args.with_spirv or (args.full_closure and args.rm_roots and args.mode==PROBE_MODE),'SPIR-V requires strict instance and RM roots')
+    order=execution_order(images,args.mode,args.full_diagnostic or args.full_closure,args.with_spirv)
+    if args.with_spirv:
+        compiler=next(m for m in images if m.path.name==SPIRV)
+        require(compiler.string(compiler.tag(14))==SPIRV,'SPIR-V SONAME mismatch')
+        emit('spirv_closure',module=SPIRV,sha256=compiler.sha256,span=compiler.span,needed=compiler.needed,init=hex(compiler.tag(12,0)),init_array_bytes=compiler.tag(27,0))
     chosen=dict(inv);chosen['elf']=dict(inv['elf'],libraries=[rows[x] for x in order])
     emit('closure',mode=args.mode,modules=order,diagnostic_only=args.full_diagnostic,strict_full_closure=args.full_closure)
     from pthread_inventory import candidates
@@ -264,6 +276,7 @@ def main():
     p.add_argument('--abi-runtime',default='build/libnvg_abi.dylib')
     p.add_argument('--output',default='elf-first-exec.json')
     p.add_argument('--mode',choices=(*MODES,PROBE_MODE))
+    p.add_argument('--with-spirv',action='store_true',help='explicit five-module instance closure, strict imports and constructor gates')
     p.add_argument('--icd-version',type=int,choices=(1,2,3,4,5,6,7),default=5)
     scope=p.add_mutually_exclusive_group()
     scope.add_argument('--full-diagnostic',action='store_true',help='legacy four-module diagnostic with reviewed pending guards')
@@ -276,6 +289,9 @@ def main():
     p.add_argument('--child',action='store_true')
     a=p.parse_args()
     if a.extra_inventory is None:a.extra_inventory=['eglcore-report.json']
+    if a.with_spirv:
+        if not (a.mode==PROBE_MODE and a.full_closure and a.rm_roots and a.rm_query):p.error('--with-spirv requires --mode egl-instance --full-closure --rm-query --rm-roots')
+        if 'glvkspirv-report.json' not in a.extra_inventory:a.extra_inventory.append('glvkspirv-report.json')
     if a.child:
         try:
             require(a.mode is not None,'child requires mode')
@@ -304,6 +320,7 @@ def main():
         if a.trace_io:cmd+=['--trace-io']
         if a.rm_query:cmd+=['--rm-query']
         if a.rm_roots:cmd+=['--rm-roots']
+        if a.with_spirv:cmd+=['--with-spirv']
         for extra in a.extra_inventory:cmd+=['--extra-inventory',extra]
         try:
             proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=90,env=dict(os.environ,LC_ALL='C',LANG='C'))
