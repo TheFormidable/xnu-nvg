@@ -1,0 +1,962 @@
+{
+ "compute_ssbo_atomic.comp": {
+  "bitcode_bytes": 4436,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 4628,
+   "entry_points": 9,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 1088,
+   "instructions": 40,
+   "sections": [
+    3,
+    69,
+    21,
+    24,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "3df27ba97d476b42965c15f9d7859972ddc1426acec7ca651c88d6db565a0841"
+  },
+  "stage": "comp"
+ },
+ "const.frag": {
+  "bitcode_bytes": 2536,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 2700,
+   "entry_points": 1,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 1072,
+   "instructions": 24,
+   "sections": [
+    3,
+    53,
+    69,
+    21,
+    44,
+    45,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "d561ebe498fc8bed937ba9c7e704e0d381b2c06120ba7370698736f6dd74bb9f"
+  },
+  "stage": "frag"
+ },
+ "deriv_fp16.frag": {
+  "bitcode_bytes": 3700,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 3820,
+   "entry_points": 2,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 1968,
+   "instructions": 80,
+   "sections": [
+    3,
+    53,
+    69,
+    21,
+    44,
+    45,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "e7b3804e103f90f221f6e8c3aa8f9e6b36c5e9b2d6ee2bec93d72ed11a31e45a"
+  },
+  "stage": "frag"
+ },
+ "discard.frag": {
+  "bitcode_bytes": 3156,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 3280,
+   "entry_points": 2,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 1328,
+   "instructions": 40,
+   "sections": [
+    3,
+    53,
+    69,
+    21,
+    44,
+    45,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "f59eec6bc366ca6ae3b6b33e72ed57fea9d6b5b10713075f239c2b7f0d138062"
+  },
+  "stage": "frag"
+ },
+ "divergent.frag": {
+  "bitcode_bytes": 3992,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 4116,
+   "entry_points": 3,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 3120,
+   "instructions": 152,
+   "sections": [
+    3,
+    53,
+    69,
+    21,
+    44,
+    45,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "0d6f817344f3f66345124d6b89f6d6b02a48a4b39af826a56f0cf9465a535c72"
+  },
+  "stage": "frag"
+ },
+ "geom.geom": {
+  "bitcode_bytes": 4908,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 5088,
+   "entry_points": 20,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 4192,
+   "instructions": 200,
+   "sections": [
+    3,
+    53,
+    54,
+    45,
+    1,
+    69,
+    21,
+    23,
+    55,
+    83,
+    58,
+    57,
+    33
+   ],
+   "sha256_norm": "9c856636c152b698b35ec7f6b9801721cc79889bbb513f3faf17927dfdf65afa"
+  },
+  "stage": "geom"
+ },
+ "instanced_indirect.vert": {
+  "bitcode_bytes": 6164,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 6368,
+   "entry_points": 20,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 4928,
+   "instructions": 256,
+   "sections": [
+    3,
+    53,
+    54,
+    45,
+    1,
+    69,
+    21,
+    55,
+    83,
+    58,
+    57,
+    33
+   ],
+   "sha256_norm": "b24ae90104d06a1b5d231ce2cd6b4a887627cfd7a3b9e5c4896e8736810aa8c8"
+  },
+  "stage": "vert"
+ },
+ "math.frag": {
+  "bitcode_bytes": 4956,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 5088,
+   "entry_points": 5,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 4400,
+   "instructions": 232,
+   "sections": [
+    3,
+    53,
+    69,
+    21,
+    44,
+    45,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "a4d7764de736aac39487b6233ca5c935ade366e4c52f1ac51de1fa7127dd0510"
+  },
+  "stage": "frag"
+ },
+ "mesh.mesh": {
+  "bitcode_bytes": 4536,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 4696,
+   "entry_points": 13,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 3840,
+   "instructions": 184,
+   "sections": [
+    196683,
+    3,
+    53,
+    54,
+    45,
+    1,
+    69,
+    21,
+    23,
+    55,
+    83,
+    58,
+    57,
+    33
+   ],
+   "sha256_norm": "73c6c77efbfefd63ca6341f4b8bff52ae29c9e78dead169e9d338cf0b623067d"
+  },
+  "stage": "mesh"
+ },
+ "push.frag": {
+  "bitcode_bytes": 2764,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 2932,
+   "entry_points": 3,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 944,
+   "instructions": 16,
+   "sections": [
+    3,
+    53,
+    69,
+    21,
+    44,
+    45,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "087e3208c400f5bfab189fd5e5bb6ef230a3afe2dfa1992b51cd64f5ebd59d21"
+  },
+  "stage": "frag"
+ },
+ "raygen.rgen": {
+  "bitcode_bytes": 3776,
+  "compile_rc": null,
+  "exit": -11,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 3960,
+   "entry_points": 5,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "lower_rc": 0,
+  "stage": "rgen"
+ },
+ "rayquery.frag": {
+  "bitcode_bytes": 3516,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 3644,
+   "entry_points": 3,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 22832,
+   "instructions": 1384,
+   "sections": [
+    3,
+    53,
+    69,
+    21,
+    44,
+    45,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "a9db0386ed48e226ca9a21fb07b458a7395c6356b8ace8fbdae6bf477e910a29"
+  },
+  "stage": "frag"
+ },
+ "s144_instanced_lit.vert": {
+  "bitcode_bytes": 5080,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 5252,
+   "entry_points": 11,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 3008,
+   "instructions": 136,
+   "sections": [
+    3,
+    53,
+    54,
+    45,
+    1,
+    69,
+    21,
+    55,
+    83,
+    58,
+    57,
+    33
+   ],
+   "sha256_norm": "6c2eefc95269dea7a3f92813e6800f67a60a0a61a0776d57416ede826f315b97"
+  },
+  "stage": "vert"
+ },
+ "s144_mvp_tint.vert": {
+  "bitcode_bytes": 4700,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 4868,
+   "entry_points": 10,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 2496,
+   "instructions": 104,
+   "sections": [
+    3,
+    53,
+    54,
+    45,
+    1,
+    69,
+    21,
+    55,
+    83,
+    58,
+    57,
+    33
+   ],
+   "sha256_norm": "a280ac9a05a265c2695a9efdad3e340c8ea6a0ae6e48eeec6cc4a88331daa3cf"
+  },
+  "stage": "vert"
+ },
+ "s144_passthrough.frag": {
+  "bitcode_bytes": 2832,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 2952,
+   "entry_points": 2,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 1200,
+   "instructions": 32,
+   "sections": [
+    3,
+    53,
+    69,
+    21,
+    44,
+    45,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "a7c89b3dfa9f4451594571fa38589a5b77bc76aaab17b718ffb479d10c6cc3b6"
+  },
+  "stage": "frag"
+ },
+ "s144_pbr.frag": {
+  "bitcode_bytes": 4316,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 4460,
+   "entry_points": 11,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 5808,
+   "instructions": 320,
+   "sections": [
+    3,
+    53,
+    69,
+    21,
+    44,
+    45,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "e0281615205fe4663ab8c88b5d254c276243e2ec5439494d5069e5d2d8df232b"
+  },
+  "stage": "frag"
+ },
+ "s144_pbr.vert": {
+  "bitcode_bytes": 5400,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 5600,
+   "entry_points": 16,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 3136,
+   "instructions": 144,
+   "sections": [
+    3,
+    53,
+    54,
+    45,
+    1,
+    69,
+    21,
+    55,
+    83,
+    58,
+    57,
+    33
+   ],
+   "sha256_norm": "07a06ff3a3431e2f226adc94f4d05faa562df0b4e632f8b65151ee1f77c391f2"
+  },
+  "stage": "vert"
+ },
+ "s144_quad_uv.vert": {
+  "bitcode_bytes": 4236,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 4380,
+   "entry_points": 4,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 4288,
+   "instructions": 216,
+   "sections": [
+    3,
+    53,
+    54,
+    45,
+    1,
+    69,
+    21,
+    55,
+    83,
+    58,
+    57,
+    33
+   ],
+   "sha256_norm": "c9c5f607ee84d60cf76c285dc52c8e2a1af4e32835afc169546e2678daace5df"
+  },
+  "stage": "vert"
+ },
+ "s144_scale_add.comp": {
+  "bitcode_bytes": 3184,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 3368,
+   "entry_points": 4,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 752,
+   "instructions": 24,
+   "sections": [
+    3,
+    69,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "b44f1ff75016ec5836f38534111f56923a1aebb97e1f77527c5a9ccee2d1b29f"
+  },
+  "stage": "comp"
+ },
+ "s144_texture.frag": {
+  "bitcode_bytes": 3120,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 3248,
+   "entry_points": 3,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 1200,
+   "instructions": 32,
+   "sections": [
+    3,
+    53,
+    69,
+    21,
+    44,
+    45,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "8b28c14ac9ac7c5020fa2db96dc2baf10e701a064dce6654a38592c4ac1f4b34"
+  },
+  "stage": "frag"
+ },
+ "s144_triangle.vert": {
+  "bitcode_bytes": 4036,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 4184,
+   "entry_points": 4,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 3904,
+   "instructions": 192,
+   "sections": [
+    3,
+    53,
+    54,
+    45,
+    1,
+    69,
+    21,
+    55,
+    83,
+    58,
+    57,
+    33
+   ],
+   "sha256_norm": "580932872d009f0eb8eb9303d68aee17f17f2de80236f0d0225aea61d7189a00"
+  },
+  "stage": "vert"
+ },
+ "ssbo_texel.frag": {
+  "compile_rc": null,
+  "exit": -11,
+  "lower_rc": null,
+  "stage": "frag"
+ },
+ "subgroup.comp": {
+  "bitcode_bytes": 4676,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 4860,
+   "entry_points": 6,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 6784,
+   "instructions": 376,
+   "sections": [
+    3,
+    1,
+    69,
+    21,
+    23,
+    55,
+    83,
+    58,
+    4612,
+    57,
+    33
+   ],
+   "sha256_norm": "c43ad5adf30a9dc5501fb68c635b8b4c8eca88520d71522daeacc52ccf5bd5dd"
+  },
+  "stage": "comp"
+ },
+ "task.task": {
+  "bitcode_bytes": 4204,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 4340,
+   "entry_points": 2,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 1984,
+   "instructions": 72,
+   "sections": [
+    65612,
+    3,
+    53,
+    54,
+    45,
+    1,
+    69,
+    21,
+    23,
+    55,
+    83,
+    58,
+    57,
+    33
+   ],
+   "sha256_norm": "eff6dacf0fd02903b5d857a4790e7ed03927e1844777600b46dab9735622dc14"
+  },
+  "stage": "task"
+ },
+ "tess.tesc": {
+  "bitcode_bytes": 5040,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 5232,
+   "entry_points": 25,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 2624,
+   "instructions": 112,
+   "sections": [
+    3,
+    53,
+    54,
+    45,
+    1,
+    69,
+    23,
+    55,
+    83,
+    58,
+    57,
+    33
+   ],
+   "sha256_norm": "efda212a77d4aaf73e2f627351ffe1c0c388d47552af21847a0d969588eda9c4"
+  },
+  "stage": "tesc"
+ },
+ "tess.tese": {
+  "bitcode_bytes": 5284,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 5464,
+   "entry_points": 19,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 7360,
+   "instructions": 408,
+   "sections": [
+    3,
+    53,
+    54,
+    45,
+    1,
+    69,
+    21,
+    55,
+    83,
+    58,
+    57,
+    33
+   ],
+   "sha256_norm": "e9562c9b84dc314f82cc9b5f539c1a5b83dfe1da81f6f6af6f5f17b237b4dc4d"
+  },
+  "stage": "tese"
+ },
+ "tex.frag": {
+  "bitcode_bytes": 3128,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 3252,
+   "entry_points": 3,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 1328,
+   "instructions": 40,
+   "sections": [
+    3,
+    53,
+    69,
+    21,
+    44,
+    45,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "d5747020028fba7a557ada5612d1422d02486c8a96383da213c4c0d657602d1d"
+  },
+  "stage": "frag"
+ },
+ "tri.vert": {
+  "bitcode_bytes": 3696,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 3836,
+   "entry_points": 8,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 1984,
+   "instructions": 72,
+   "sections": [
+    3,
+    53,
+    54,
+    45,
+    1,
+    69,
+    21,
+    55,
+    83,
+    58,
+    57,
+    33
+   ],
+   "sha256_norm": "af70b4b6d0ae97c3647c13606639b2d8e92c7ba461f6d51570cf63758c2b2e83"
+  },
+  "stage": "vert"
+ },
+ "ubo.frag": {
+  "bitcode_bytes": 2796,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 2964,
+   "entry_points": 4,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 1072,
+   "instructions": 24,
+   "sections": [
+    3,
+    53,
+    69,
+    21,
+    44,
+    45,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "63b4c2e85ba4e6dbd7ccbf1a11b48d4647293e999b8225d845be7b41084a5c82"
+  },
+  "stage": "frag"
+ },
+ "varying.frag": {
+  "bitcode_bytes": 3004,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 3128,
+   "entry_points": 3,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 1328,
+   "instructions": 40,
+   "sections": [
+    3,
+    53,
+    69,
+    21,
+    44,
+    45,
+    1,
+    33,
+    57
+   ],
+   "sha256_norm": "7427b3e818eef45ad0d589d109773cd8f1018bd60400554d0f88ae51b79ad96f"
+  },
+  "stage": "frag"
+ },
+ "varying.vert": {
+  "bitcode_bytes": 4104,
+  "compile_rc": 0,
+  "glvc": {
+   "binding_records": 2,
+   "bitcode_len": 4252,
+   "entry_points": 9,
+   "mode": 3,
+   "tag": 0,
+   "version": 4
+  },
+  "glvc_reload_identical": true,
+  "lower_rc": 0,
+  "nvuc": {
+   "bytes": 2624,
+   "instructions": 112,
+   "sections": [
+    3,
+    53,
+    54,
+    45,
+    1,
+    69,
+    21,
+    55,
+    83,
+    58,
+    57,
+    33
+   ],
+   "sha256_norm": "86c689500ec790075f8379f4a746927bfb0b396c2262ef7ec7c86050961a6943"
+  },
+  "stage": "vert"
+ }
+}
