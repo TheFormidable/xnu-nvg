@@ -12,7 +12,7 @@
 #define MAX 128
 #define DISCOVERY_ROOT_MAX 8
 #define DISCOVERY_SUBRES_MAX 5
-#define DISCOVERY_HEAP_EXTRA_MAX 32
+#define DISCOVERY_HEAP_EXTRA_MAX 256
 #define DISCOVERY_TSG_MAX 8
 #define DISCOVERY_MAP_MAX (DISCOVERY_SUBRES_MAX+DISCOVERY_HEAP_EXTRA_MAX)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
@@ -2116,7 +2116,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
             !r->subdevice_native||arg->device!=r->subdevice_guest||!s)rc=22;
         else if(!((s->cls==NVG_RM_HOPPER_USERMODE&&s->bar1<=1&&d->device&&arg->length==NVG_WORKER_MAP_BYTES&&arg->flags==0)||
                   (s->cls==NVG_RM_RUSD&&!d->device&&arg->length==NVG_WORKER_RUSD_BYTES&&arg->flags==1)||
-                  (s->cls==NVG_HEAP_MAP_KIND&&!d->device&&arg->length==s->map.bytes&&arg->flags==s->map.request_flags)))rc=95;
+                  (s->cls==NVG_HEAP_MAP_KIND&&arg->length==s->map.bytes&&(arg->flags==0||arg->flags==0x8000u))))rc=95;
         else if(s->map_target||d->map_sink||d->root||d->card_known||d->root_uncertain||d->parent_plus_one||d->registration_confirmed||d->attach_pinned||d->export_state)rc=16;
         else{
             unsigned target_id=handles[j].object+1;rc=0;
@@ -2144,7 +2144,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
 int nvg_vfd_map_claim(nvg_vfd target,size_t bytes,int prot,int flags,int64_t off,uint64_t *out){
     if(!out)return 14;
     if(flags!=1||(off!=0&&off!=(int64_t)NVG_WORKER_MAP_OFFSET))return 95;
-    if(!((bytes&&bytes<=NVG_WORKER_HEAP_MAX&&!(bytes&4095u)&&prot==3)||((bytes==NVG_WORKER_RUSD_BYTES||bytes==NVG_WORKER_RUSD_PAGE)&&prot==1)))return 95;
+    if(!((bytes&&bytes<=NVG_WORKER_HEAP_MAX&&(!(bytes&4095u)||bytes==512)&&prot==3)||((bytes==NVG_WORKER_RUSD_BYTES||bytes==NVG_WORKER_RUSD_PAGE)&&prot==1)))return 95;
     pthread_mutex_lock(&lock);int j=find(target),rc=9;
     if(ready&&j>=0){
         unsigned id=handles[j].object+1;rc=95;
@@ -2344,24 +2344,33 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
  * reviewed allocation families, not a hardcoded sequence of handles/sizes.
  * RM retains allocation and cache policy; the registry checks ownership. */
 static int icd_heap_profile(const struct nvg_heap_alloc *a){
-    if(a->owner!=0x474c0000u||!a->memory||a->alignment||a->range_begin||
-       a->range_end!=UINT64_MAX||!a->size||a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
-    return (a->flags==0x400du&&
-            ((a->attr==0xa2000000u&&a->attr2==8&&!(a->size&4095u))||
-             (a->attr==0x22800000u&&a->attr2==4)))||
-           (a->flags==0x1400du&&!a->attr&&a->attr2==4);
+    if(a->owner!=0x474c0000u||!a->memory||a->range_begin||
+       (a->range_end&&a->range_end!=UINT64_MAX)||!a->size||a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
+    /* Exact attribute combinations from the Mac and Linux reference,
+     * size/handle are variable, allocation is performed by RM. */
+    if(a->flags==0x400du&&!a->alignment)
+        return (a->attr==0xa2000000u&&a->attr2==8)||
+               ((a->attr==0x42000000u||a->attr==0x42800000u||a->attr==0x22800000u||a->attr==0x22000000u)&&
+                (a->attr2==4||a->attr2==8))||
+               (a->attr==0x800000u&&a->attr2==4);
+    if(a->flags==0x1400du&&!a->alignment)
+        return (!a->attr&&a->attr2==4)||(a->attr==0x42000000u&&a->attr2==8);
+    if(a->flags==0xc00du&&!a->alignment&&a->attr2==4)
+        return !a->attr||a->attr==0x800000u;
+    if(a->flags==0x1c10du&&a->attr==0x1000000u&&a->attr2==4&&a->alignment==65536)
+        return !(a->size&65535u);
+    return 0;
 }
 static int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a))return 1;
-    if(a->flags==0x400du&&a->owner==0x474c0000u&&a->memory&&a->attr2==8&&!a->alignment&&
-       ((a->attr==0x42000000u&&(a->size==131072||a->size==262144))||(a->attr==0x22800000u&&a->size==4096)))return 1;
-    if(a->flags==0x1400du&&a->owner==0x474c0000u&&a->memory&&!a->attr&&a->attr2==4&&a->size==524288&&!a->alignment)return 1;
-    /* Observed ICD arena: bounded GPU VA reservation, not a physical address. */
-    if(a->flags==0xa0000u&&!a->memory&&a->attr==0xaa800000u&&a->attr2==9&&
-       !a->alignment&&a->size&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!(a->size&4095u)&&a->range_begin&&a->range_end>=a->range_begin)return 2;
-    if(a->flags==0xa0000u&&!a->memory&&a->attr2==9&&!a->alignment&&
-       ((a->attr==0x4a800000u&&(a->size==131072||a->size==262144))||(a->attr==0x2a800000u&&a->size==4096)))return 2;
-    if(a->flags==0xa0100u&&!a->memory&&a->attr==0x11000000u&&a->attr2==5&&a->size&&a->size<=NVG_WORKER_HEAP_MAX-65536&&a->alignment==512&&!(a->size&511u))return 2;
+    if(a->memory||!a->size||a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
+    /* The supplied range is validated against the owned VASPACE below. */
+    if(a->flags==0xa0000u&&!a->alignment&&!(a->size&4095u)){
+        if(a->attr2==9&&(a->attr==0xaa800000u||a->attr==0x4a800000u||a->attr==0x2a800000u))return 2;
+        if(a->attr2==5&&(a->attr==0x10800000u||a->attr==0x11000000u||a->attr==0x4a800000u||a->attr==0x2a800000u))return 2;
+    }
+    if(a->flags==0xa0100u&&a->attr==0x11000000u&&a->attr2==5&&
+       (a->alignment==512||a->alignment==65536)&&!(a->size&(a->alignment-1)))return 2;
     return 0;
 }
 static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg,int kind){
@@ -2387,11 +2396,14 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
         if(root_native_used(r,obj)||root_guest_used(r,obj))rc=5;
         else{
             r->heaps[k]=(struct discovery_heap_extra){.handle=obj,.owner=in->owner,.virt=virt,.size=q.data.alloc.size,.offset=q.data.alloc.offset};
-            /* Only CPU-mappable, reviewed system-memory families are exposed.
-             * The 0x1400d arena is not assumed CPU-mappable. */
-            if(icd_heap_profile(in)&&in->flags==0x400du&&
-               q.data.alloc.size>=in->size&&q.data.alloc.size<=NVG_WORKER_HEAP_MAX&&!(q.data.alloc.size&4095u))
-                r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.map={.bytes=q.data.alloc.size,.request_flags=in->attr==0x22800000u?0x8000u:0}};
+            /* Linux reference event 179 maps the third (0x1400d) arena
+             * and updates the address at event 180. Native RM/IOKit decide
+             * whether an owned physical allocation is actually mappable.
+             * No map-not-required families or guest-supplied addresses. */
+            if(!virt&&(in->flags==0x400du||in->flags==0x1400du)&&
+               q.data.alloc.size>=in->size&&q.data.alloc.size<=NVG_WORKER_HEAP_MAX&&
+               (!(q.data.alloc.size&4095u)||q.data.alloc.size==512))
+                r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.map={.bytes=q.data.alloc.size}};
             if(q.data.alloc.address||q.data.alloc.size<in->size||q.data.alloc.size>in->size+65536||
                 (virt&&(q.data.alloc.offset<r->va_base||q.data.alloc.offset>r->va_limit||r->va_limit-q.data.alloc.offset<q.data.alloc.size-1))||
                 (virt&&(in->range_begin||in->range_end)&&
