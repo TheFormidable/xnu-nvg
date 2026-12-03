@@ -1521,7 +1521,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
 /* Only one device and one subdevice under this generated root. No shared
  * clients, arbitrary VA settings, caller-selected handles or nested pointers. */
 static int engine_slot(uint32_t cls){
-    switch(cls){case NVG_RM_COPY:return 0;case NVG_RM_2D:return 1;case NVG_RM_3D:return 2;case NVG_RM_COMPUTE:return 3;case 0x9072u:return 4;case 0xcd40u:return 5;default:return -1;}
+    switch(cls){case NVG_RM_COPY:return 0;case NVG_RM_2D:return 1;case NVG_RM_3D:return 2;case NVG_RM_COMPUTE:return 3;default:return -1;}
 }
 static int has_engine_objects(const struct object *o){
     return o->engine_objs[0]||o->engine_objs[1]||o->engine_objs[2]||o->engine_objs[3];
@@ -2190,12 +2190,13 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     fprintf(stderr,"NVG_ICD_GPFIFO_NATIVE rc=%d status=0x%x engine=%u\n",rc,q.status,in.engine);
     return rc;
 }
+static int worker_engine_slot(uint32_t cls){return cls==0x9072u?4:cls==0xcd40u?5:engine_slot(cls);}
 static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(o->root_uncertain)return 16;
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!arg->object||root_guest_used(r,arg->object))return 22;
     struct discovery_channel *c=worker_find_channel(r,arg->parent);
-    int slot=engine_slot(arg->cls);
+    int slot=worker_engine_slot(arg->cls);
     if(!c||slot<0||!(r->engine_known&(1u<<slot))||!c->bound)return 22;
     uint32_t p[4]={0},size=arg->size;
     if(arg->params){
@@ -3208,7 +3209,7 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
 }
 int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(!arg)return 14;
-    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_LEGACY_VIRTUAL&&arg->cls!=NVG_RM_DISPLAY_COMMON&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE&&arg->cls!=NVG_RM_SEMAPHORE&&!discovery_subres_class(arg->cls)&&engine_slot(arg->cls)<0)return 95;
+    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_LEGACY_VIRTUAL&&arg->cls!=NVG_RM_DISPLAY_COMMON&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE&&arg->cls!=NVG_RM_SEMAPHORE&&!discovery_subres_class(arg->cls)&&worker_engine_slot(arg->cls)<0)return 95;
     if(arg->cls==NVG_ROOT_CLIENT&&(arg->root||arg->parent||arg->object||arg->params||arg->size))return 95;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
@@ -3226,7 +3227,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
         else if(root_discovery&&arg->cls==NVG_RM_CONTEXT_DMA&&arg->object)rc=worker_alloc_notifier(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_GPFIFO&&arg->object)rc=worker_alloc_channel(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_SEMAPHORE&&arg->object)rc=worker_alloc_sem(o,arg);
-        else if(root_discovery&&engine_slot(arg->cls)>=0&&arg->object)rc=worker_alloc_engine(o,arg);
+        else if(root_discovery&&worker_engine_slot(arg->cls)>=0&&arg->object)rc=worker_alloc_engine(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_DISPLAY_COMMON&&arg->object)rc=alloc_discovery_display(o,arg);
         else if(root_discovery&&discovery_subres_class(arg->cls)&&arg->object)rc=alloc_discovery_subres(o,arg);
         else if(arg->cls!=NVG_ROOT_CLIENT)rc=alloc_child(o,arg);
