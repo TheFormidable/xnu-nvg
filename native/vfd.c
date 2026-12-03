@@ -4192,12 +4192,16 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
     if(!arg)return 14;
     if(arg->cls!=NVG_RM_OS_EVENT||arg->size!=sizeof(struct nvg_rm_event_params)||!arg->params)return 95;
     struct nvg_rm_event_params p;memcpy(&p,(const void*)(uintptr_t)arg->params,sizeof(p));
-    if(p.client!=arg->root||p.resource!=arg->parent||p.cls!=NVG_RM_OS_EVENT||p.data!=data||
+    if(p.client!=arg->root||(p.resource&&p.resource!=arg->parent)||p.cls!=NVG_RM_OS_EVENT||p.data!=data||
        (p.index&~(NVG_RM_EVENT_FLAGS|(NVG_RM_EVENT_INDEX_MAX-1))))return 95;
     pthread_mutex_lock(&lock);
     int i=find(ctl),f=find(file),rc=9;
     if(ready&&i>=0&&f>=0){
         struct object *o=&objects[handles[i].object],*d=&objects[handles[f].object];
+        /* Linux ICDs issue it on a device file registered to the control
+         * that owns the client (often the event file itself). */
+        int via_device=o->device&&o->registration_confirmed&&o->parent_plus_one;
+        if(via_device)o=&objects[o->parent_plus_one-1];
         struct discovery_root *r=find_discovery_root(o,arg->root);
         uint32_t parent_native=0;
         if(r&&r->subdevice_native&&arg->parent==r->subdevice_guest)parent_native=r->subdevice_native;
@@ -4212,7 +4216,7 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
         }
         else if(k==DISCOVERY_EVENT_MAX)rc=28;
         else{
-            struct nvg_rm_event_params n={.client=r->handle,.resource=parent_native,.cls=NVG_RM_OS_EVENT,.index=p.index,.data=d->event_index};
+            struct nvg_rm_event_params n={.client=r->handle,.resource=p.resource?parent_native:0,.cls=NVG_RM_OS_EVENT,.index=p.index,.data=d->event_index};
             struct nvg_rm_alloc q={.root=r->handle,.parent=parent_native,.cls=NVG_RM_OS_EVENT,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
             rc=root_alloc(context,o->cookie,&q);
             if(!rc&&(q.root!=r->handle||q.parent!=parent_native||q.cls!=NVG_RM_OS_EVENT||q.params!=(uintptr_t)&n||
@@ -4226,8 +4230,8 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
                     objects[j].refs++;objects[j].event_objects++;
                 }
             }
-            fprintf(stderr,"NVG_RM_EVENT_NATIVE rc=%d status=0x%x index=0x%x parent=%s file_index=%u\n",
-                    rc,q.status,p.index,parent_native==r->subdevice_native?"subdevice":"channel",d->event_index);
+            fprintf(stderr,"NVG_RM_EVENT_NATIVE rc=%d status=0x%x index=0x%x parent=%s via=%s file_index=%u\n",
+                    rc,q.status,p.index,parent_native==r->subdevice_native?"subdevice":"channel",via_device?"device":"control",d->event_index);
         }
     }
     pthread_mutex_unlock(&lock);return rc;

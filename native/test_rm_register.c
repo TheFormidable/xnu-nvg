@@ -32,7 +32,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     if(a->cls==NVG_RM_OS_EVENT){
         const struct nvg_rm_event_params *e=(const void*)(uintptr_t)a->params;
         assert(a->root==0x1234&&a->parent==0x789a&&!a->object&&a->size==24);
-        assert(e->client==0x1234&&e->resource==0x789a&&e->cls==0x79&&e->index==0x10000005u&&e->data==last_event_identity);
+        assert(e->client==0x1234&&(e->resource==0x789a||!e->resource)&&e->cls==0x79&&(e->index==0x10000005u||e->index==0x3800000cu)&&e->data==last_event_identity);
         a->object=0xbee08000u+rm_event_allocs++;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_CONTEXT_DMA){
@@ -1352,9 +1352,11 @@ int main(void){
             assert(!nvg_guest_ioctl_abi(rf,NVG_IOCTL_ALLOC_OS_EVENT,&rv)&&!rv.status&&os_event_calls==calls0+1);
             struct nvg_pollfd rpf={.fd=rf,.events=3};assert(nvg_guest_poll(&rpf,1,0)==0);
             /* The RM event object pins the file past its last guest close. */
-            struct nvg_rm_event_params ep={.client=oroot.object,.resource=osa.object,.cls=0x79,.index=0x10000005u,.data=(uint64_t)rf};
+            /* Observed ICD form: on the registered event file itself, source
+             * resource zero, all three permitted flags. */
+            struct nvg_rm_event_params ep={.client=oroot.object,.resource=0,.cls=0x79,.index=0x3800000cu,.data=(uint64_t)rf};
             struct nvg_rm_alloc64 ea={.root=oroot.object,.parent=osa.object,.object=0xbeef0405,.cls=0x79,.params=(uintptr_t)&ep,.size=24};
-            assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ea)&&!ea.status&&rm_event_allocs==2);
+            assert(!nvg_guest_ioctl_abi(rf,NVG_IOCTL_RM_ALLOC64,&ea)&&!ea.status&&rm_event_allocs==2);
             unsigned closes0=closes;
             assert(!nvg_guest_close(rf)&&closes==closes0);
             struct nvg_rm_free ef2={.root=oroot.object,.parent=osa.object,.object=0xbeef0405};

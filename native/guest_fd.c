@@ -677,7 +677,7 @@ int nvg_guest_os_event(int fd,int release,struct nvg_os_event *arg){
 int nvg_guest_alloc_event(int fd,struct nvg_rm_alloc *arg,uint64_t data){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;
-    else if(table[fd].kind!=CONTROL)rc=25;
+    else if(table[fd].kind!=CONTROL&&table[fd].kind!=DEVICE)rc=25;   /* a device file must be registered (registry) */
     else if(!arg)rc=14;
     else if(data>INT32_MAX||!live((int)data))rc=9;
     else if(table[data].kind!=DEVICE)rc=25;

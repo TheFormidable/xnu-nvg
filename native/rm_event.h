@@ -18,7 +18,7 @@ typedef int (*nvg_os_event_fn)(void *,uintptr_t,uint32_t,struct nvg_os_event *);
 typedef int (*nvg_event_wait_fn)(void *,uintptr_t,uint32_t,uint32_t,uint64_t *);
 #define NVG_EVENT_WAIT_MAX_US 100000u
 /* NV01_EVENT_OS_EVENT with NV0005_ALLOC_PARAMETERS: parent client, source
- * resource (the parent), class 0x79, notify index with NV01_EVENT_* flags and
+ * resource (zero or the parent), class 0x79, notify index with NV01_EVENT_* flags and
  * data, which on Linux is the fd of an event file that holds an OS event for
  * the same client. On Darwin data is that file's Fable connection identity. */
 #define NVG_RM_OS_EVENT 0x79u
