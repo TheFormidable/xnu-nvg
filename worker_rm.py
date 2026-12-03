@@ -22,9 +22,10 @@ def snapshot(lib):
     rc=fn(lib,'nvg_nvrm_stats',[C.POINTER(Stats)])(C.byref(s))
     require(rc==0,'RM stats refused: '+str(rc))
     return {name:getattr(s,name) for name,_ in s._fields_}
-def start(abi,version,emit):
+def start(abi,version,emit,roots=False):
     lib=abi.lib
-    init=fn(lib,'nvg_nvrm_start',[])
+    profile='root_only' if roots else 'query_only'
+    init=fn(lib,'nvg_nvrm_start_root_probe' if roots else 'nvg_nvrm_start',[])
     rc=init()
     require(rc==0,'RM backend start refused: '+str(rc))
     opened=[]
@@ -61,6 +62,6 @@ def start(abi,version,emit):
     require(stats['opened']==stats['closed']==2 and stats['close_failed']==0,'RM preflight lifetime mismatch')
     rc=fn(lib,'nvg_worker_device_namespace_enable',[C.POINTER(Card)])(C.byref(card))
     require(rc==0,'virtual device namespace refused: '+str(rc))
-    emit('rm_preflight',profile='query_only',version=actual,pci_vendor=hex(card.pci.vendor),
+    emit('rm_preflight',profile=profile,version=actual,pci_vendor=hex(card.pci.vendor),
          pci_device=hex(card.pci.device),gpu_id=card.gpu_id,minor=card.minor,caps=hex(caps.value),
          device_index=index.value,virtual_nodes=['/dev/nvidiactl','/dev/nvidia0'],**stats)

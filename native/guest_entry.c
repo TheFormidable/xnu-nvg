@@ -39,6 +39,34 @@ int nvg_guest_fcntl_abi(int fd,int cmd,...){
     return nvg_guest_fcntl(fd,cmd,arg);
 }
 
+/* Translate only the already reviewed unprivileged zero-parameter
+ * root allocation. FINN_SERIALIZED is equivalent here only because
+ * there is no payload to deserialize; do not drop actual rights. */
+static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
+    if(!arg){*nvg_errno_location()=14;return -1;}
+    struct nvg_rm_alloc64 x=*arg;
+    if(nvg_io_take()){
+        int saved=errno;
+        fprintf(stderr,"NVG_ALLOC64 root=0x%x parent=0x%x object=0x%x class=0x%x params_present=%d rights_present=%d size=%u flags=0x%x status=0x%x\n",
+            x.root,x.parent,x.object,x.cls,!!x.params,!!x.rights,x.size,x.flags,x.status);
+        fflush(stderr);errno=saved;
+    }
+    if(x.cls!=NVG_ROOT_CLIENT||x.root||x.parent||x.object||x.params||x.rights||x.size||
+       (x.flags&~NVG_ALLOC64_FINN_SERIALIZED)){
+        *nvg_errno_location()=95;return -1;
+    }
+    struct nvg_rm_alloc a={.cls=x.cls,.status=x.status};
+    int rc=nvg_guest_root_alloc(fd,&a);
+    if(!rc){
+        arg->root=a.root;arg->object=a.object;arg->status=a.status;
+        if(nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_ALLOC64_RESULT root=0x%x object=0x%x status=0x%x\n",a.root,a.object,a.status);
+            fflush(stderr);errno=saved;
+        }
+    }
+    return rc;
+}
 /* Unknown words are refused before reading a variadic argument. */
 int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
     if(request==NVG_IOCTL_CHECK_VERSION){
@@ -50,6 +78,11 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
         va_list ap;va_start(ap,request);
         const struct nvg_rm_register *arg=va_arg(ap,const struct nvg_rm_register *);
         va_end(ap);return ioctl_result(fd,request,nvg_guest_register(fd,arg));
+    }
+    if(request==NVG_IOCTL_RM_ALLOC64){
+        va_list ap;va_start(ap,request);
+        struct nvg_rm_alloc64 *arg=va_arg(ap,struct nvg_rm_alloc64 *);
+        va_end(ap);return ioctl_result(fd,request,alloc64(fd,arg));
     }
     if(request==NVG_IOCTL_RM_ALLOC){
         va_list ap;va_start(ap,request);

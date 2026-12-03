@@ -43,4 +43,30 @@ int main(void){
     assert(nvg_guest_ioctl_abi(a,NVG_IOCTL_RM_ALLOC,&y)==-1&&*e==16&&allocs==3);
     assert(!nvg_guest_close(a)&&closes==1&&nvg_guest_empty()&&!nvg_vfd_shutdown());
     puts("RM_ROOT_FIXTURE PASS: exact root class, real status separation, owned handle, aliases, free and ambiguous failure");
+    mode=0;allocs=frees=closes=0;
+    assert(!nvg_vfd_init_roots(&ops,NULL,NULL,NULL,NULL,NULL,NULL,alloc,release));
+    c=nvg_guest_open("/dev/nvidiactl",2,0);assert(c>=3);
+    struct {uint64_t pre;struct nvg_rm_alloc64 a;uint64_t post;} b={
+        .pre=123,.a={.cls=NVG_ROOT_CLIENT,.pad=0xa5a5a5a5},.post=456};
+    struct nvg_rm_alloc64 old=b.a;
+    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,(struct nvg_rm_alloc64*)NULL)==-1&&*e==14&&!allocs);
+    b.a.rights=1;old=b.a;
+    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)==-1&&*e==95&&!allocs&&!memcmp(&old,&b.a,sizeof(old)));
+    b.a.rights=0;b.a.flags=2;old=b.a;
+    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)==-1&&*e==95&&!allocs&&!memcmp(&old,&b.a,sizeof(old)));
+    b.a.flags=NVG_ALLOC64_FINN_SERIALIZED;b.a.params=1;b.a.size=4;old=b.a;
+    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)==-1&&*e==95&&!allocs&&!memcmp(&old,&b.a,sizeof(old)));
+    b.a.params=0;b.a.size=0;b.a.cls=0;old=b.a;
+    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)==-1&&*e==95&&!allocs&&!memcmp(&old,&b.a,sizeof(old)));
+    b.a.cls=NVG_ROOT_CLIENT;mode=1;
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)&&b.a.status==0x1f&&!b.a.object&&allocs==1);
+    mode=0;
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)&&!b.a.status&&b.a.object==0x12345678&&allocs==2);
+    assert(b.a.flags==NVG_ALLOC64_FINN_SERIALIZED&&b.a.pad==0xa5a5a5a5&&b.pre==123&&b.post==456);
+    f=(struct nvg_rm_free){.root=b.a.object,.object=b.a.object};
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_FREE,&f)&&!f.status&&frees==1);
+    b.a=(struct nvg_rm_alloc64){.cls=NVG_ROOT_CLIENT};old=b.a;mode=2;
+    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b.a)==-1&&*e==5&&!memcmp(&old,&b.a,sizeof(old)));
+    assert(!nvg_guest_close(c)&&closes==1&&nvg_guest_empty()&&!nvg_vfd_shutdown());
+    puts("RM_ALLOC64_ROOT_FIXTURE PASS: 48-byte layout, exact root translation, rights/flags refusal, status and canaries");
 }
