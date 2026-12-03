@@ -8,6 +8,10 @@
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
+#ifndef __APPLE__
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
 #ifdef __APPLE__
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
@@ -2877,20 +2881,47 @@ static struct discovery_subres *find_subres(struct discovery_root *r,uint32_t gu
  * clobbering) until that munmap, which then succeeds as on Linux and can never hit a later mapping at the same address. */
 #define RETIRED_MAX 1024
 static struct {uint64_t address,bytes;} retired[RETIRED_MAX];
+/* the reservation itself, per host: an inaccessible fixed range allocated only where nothing is mapped (never
+ * clobbering), and its release */
+#ifdef __APPLE__
+static int reserve_unmapped_fixed(uint64_t address,uint64_t bytes){
+    mach_vm_address_t a=address;
+    if(mach_vm_allocate(mach_task_self(),&a,bytes,VM_FLAGS_FIXED)!=KERN_SUCCESS)return -1;
+    if(a!=address){(void)mach_vm_deallocate(mach_task_self(),a,bytes);return -1;}
+    (void)mach_vm_protect(mach_task_self(),a,bytes,0,VM_PROT_NONE);
+    return 0;
+}
+static int release_reserved(uint64_t address,uint64_t bytes){
+    return mach_vm_deallocate(mach_task_self(),address,bytes)==KERN_SUCCESS?0:-1;
+}
+#else
+static int reserve_unmapped_fixed(uint64_t address,uint64_t bytes){
+#ifdef MAP_FIXED_NOREPLACE
+    const int fixed=MAP_FIXED_NOREPLACE;
+#else
+    const int fixed=0;   /* a hint: a kernel without NOREPLACE places it elsewhere when the range is taken */
+#endif
+    void *p=mmap((void *)(uintptr_t)address,(size_t)bytes,PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE|fixed,-1,0);
+    if(p==MAP_FAILED)return -1;
+    if((uint64_t)(uintptr_t)p!=address){(void)munmap(p,(size_t)bytes);return -1;}
+    return 0;
+}
+static int release_reserved(uint64_t address,uint64_t bytes){
+    return munmap((void *)(uintptr_t)address,(size_t)bytes)==0?0:-1;
+}
+#endif
 static void retire_claimed(uint64_t address,uint64_t bytes){
     unsigned k=0;while(k<RETIRED_MAX&&retired[k].address)k++;
-    mach_vm_address_t a=address;
-    if(k==RETIRED_MAX||mach_vm_allocate(mach_task_self(),&a,bytes,VM_FLAGS_FIXED)!=KERN_SUCCESS||a!=address){
+    if(k==RETIRED_MAX||reserve_unmapped_fixed(address,bytes)){
         fprintf(stderr,"NVG_MAP_RETIRE_UNHELD address=0x%llx bytes=0x%llx table_full=%d\n",(unsigned long long)address,(unsigned long long)bytes,k==RETIRED_MAX);return;
     }
-    (void)mach_vm_protect(mach_task_self(),a,bytes,0,VM_PROT_NONE);
     retired[k].address=address;retired[k].bytes=bytes;
 }
 static int munmap_retired(uint64_t address,size_t bytes){
     uint64_t n=((uint64_t)bytes+4095u)&~UINT64_C(4095);
     for(unsigned k=0;k<RETIRED_MAX;k++)if(retired[k].address==address&&address){
         if(retired[k].bytes!=n)return 22;
-        if(mach_vm_deallocate(mach_task_self(),address,n)!=KERN_SUCCESS)return 5;
+        if(release_reserved(address,n))return 5;
         retired[k].address=retired[k].bytes=0;return 0;
     }
     return 2;
@@ -2996,7 +3027,8 @@ int nvg_vfd_map_update(nvg_vfd fd,struct nvg_linux_update_map *arg){
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_map_unmap(nvg_vfd fd,struct nvg_linux_unmap_mem *arg){
-    if(!arg)return 14;if(arg->flags)return 95;
+    if(!arg)return 14;
+    if(arg->flags)return 95;
     pthread_mutex_lock(&lock);int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->root);
@@ -3189,7 +3221,8 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
      * with the RM status of the free already performed. */
     for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object){
         uint32_t guest=r->notifiers[k].guest,status=0;int rc=worker_free_notifier(o,r,&r->notifiers[k],&status);
-        if(rc)return rc;if(status){arg->status=status;return 0;}
+        if(rc)return rc;
+        if(status){arg->status=status;return 0;}
         unsigned x=0;while(x<DISCOVERY_NOTIFIER_MAX&&r->released_notifiers[x]&&r->released_notifiers[x]!=guest)x++;
         if(x<DISCOVERY_NOTIFIER_MAX)r->released_notifiers[x]=guest;
         fprintf(stderr,"NVG_HEAP_ORPHAN_NOTIFIER_RELEASED memory=0x%x notifier=0x%x\n",arg->object,guest);
@@ -3384,6 +3417,7 @@ static int free_extra_heaps(struct object *o,struct discovery_root *r,uint32_t *
  * that this task really has mapped with the access asked for, and that is none of the GPU/RM mappings the facade made
  * itself (RM would be pinning its own aperture). No page arrays, IO memory, dma-bufs or kernel addresses. */
 #define NVG_OSDESC_MAX (UINT64_C(1)<<30)
+#ifdef __APPLE__
 static int osdesc_range_ok(uint64_t va,uint64_t bytes,int writable){
     mach_vm_address_t at=va;const mach_vm_address_t end=va+bytes;
     while(at<end){
@@ -3397,6 +3431,25 @@ static int osdesc_range_ok(uint64_t va,uint64_t bytes,int writable){
     }
     return 1;
 }
+static uint64_t host_page_size(void){return vm_page_size;}
+#else
+/* the same check from /proc/self/maps: every byte mapped, readable, and writable when asked */
+static int osdesc_range_ok(uint64_t va,uint64_t bytes,int writable){
+    FILE *f=fopen("/proc/self/maps","r");if(!f)return 0;
+    uint64_t at=va;const uint64_t end=va+bytes;char line[512];
+    while(at<end&&fgets(line,sizeof line,f)){
+        unsigned long long lo,hi;char perm[8];
+        if(sscanf(line,"%llx-%llx %7s",&lo,&hi,perm)!=3)continue;
+        if(hi<=at)continue;
+        if(lo>at)break;                                     /* a hole */
+        if(perm[0]!='r'||(writable&&perm[1]!='w'))break;
+        at=hi;
+    }
+    fclose(f);
+    return at>=end;
+}
+static uint64_t host_page_size(void){long p=sysconf(_SC_PAGESIZE);return p>0?(uint64_t)p:4096u;}
+#endif
 static int osdesc_overlaps_facade(uint64_t va,uint64_t bytes){
     for(unsigned a=0;a<OBJECT_MAX;a++)for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++){
         struct discovery_root *r=&objects[a].roots[b];
@@ -3410,7 +3463,7 @@ static int osdesc_overlaps_facade(uint64_t va,uint64_t bytes){
 }
 static int alloc_os_descriptor(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg){
     const struct nvg_heap_osdesc in=arg->data.osdesc;
-    const uint64_t bytes=in.limit+1,page=vm_page_size;
+    const uint64_t bytes=in.limit+1,page=host_page_size();
     const int writable=!((in.attr2>>22)&1u);
     static _Atomic unsigned seen;
     if(atomic_fetch_add(&seen,1)<64)
@@ -4221,7 +4274,8 @@ static struct discovery_engine *engine_by_guest(struct discovery_root *r,uint32_
     if(h)for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){
         if(!r->channels[i].native)continue;
         for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(r->channels[i].engines[k].native&&r->channels[i].engines[k].guest==h){
-            if(owner)*owner=&r->channels[i];return &r->channels[i].engines[k];
+            if(owner)*owner=&r->channels[i];
+            return &r->channels[i].engines[k];
         }
     }
     return NULL;
