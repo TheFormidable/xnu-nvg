@@ -7,6 +7,7 @@
 #include <vulkan/vulkan.h>
 #include <dlfcn.h>
 #include <stdio.h>
+#include <time.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -123,13 +124,22 @@ int main(int argc, char **argv) {
         if ((r = vkWaitForFences(dev, 1, &fence, VK_TRUE, 5000000000ull))) { printf("INPROC_SMOKE UNCERTAIN fence %d\n", r); fflush(stdout); _exit(3); }
         if (getenv("NVG_TEST_FENCES")) {   /* fence churn: create, submit empty, wait, destroy (resource-leak probe) */
             int nf = atoi(getenv("NVG_TEST_FENCES"));
+            double lat[4096]; int nl = 0;
             for (int k = 0; k < nf; k++) {
+                struct timespec t0, t1;
                 VkFence f2 = VK_NULL_HANDLE; VkResult fr = vkCreateFence(dev, &fci, NULL, &f2);
                 if (fr) { printf("FENCE_CHURN FAIL create %d at %d\n", fr, k); fflush(stdout); break; }
+                clock_gettime(CLOCK_MONOTONIC, &t0);
                 if ((fr = vkQueueSubmit(q, 0, NULL, f2)) || (fr = vkWaitForFences(dev, 1, &f2, VK_TRUE, 5000000000ull))) {
                     printf("FENCE_CHURN FAIL submit/wait %d at %d\n", fr, k); fflush(stdout); _exit(3); }
+                clock_gettime(CLOCK_MONOTONIC, &t1);
+                if (nl < 4096) lat[nl++] = (t1.tv_sec - t0.tv_sec) * 1e6 + (t1.tv_nsec - t0.tv_nsec) / 1e3;
                 vkDestroyFence(dev, f2, NULL);
-                if (k + 1 == nf) printf("FENCE_CHURN PASS %d fences\n", nf);
+                if (k + 1 == nf) {
+                    for (int a = 1; a < nl; a++) for (int b = a; b > 0 && lat[b - 1] > lat[b]; b--) { double t = lat[b]; lat[b] = lat[b - 1]; lat[b - 1] = t; }
+                    printf("FENCE_CHURN PASS %d fences; empty submit -> fence wait returned: p50 %.1f us p90 %.1f us p99 %.1f us\n",
+                           nf, lat[nl / 2], lat[nl * 9 / 10], lat[nl * 99 / 100]);
+                }
             }
         }
         size_t ok = 0; for (size_t i = 0; i < size / 4; i++) ok += ptr[i] == pattern;

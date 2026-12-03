@@ -3,6 +3,7 @@
 #include "vfd.h"
 #include "blackwell_packet.h"
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -24,7 +25,7 @@
 #define DISCOVERY_MAP_N(r) (DISCOVERY_SUBRES_MAX+(r)->heaps_hw)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
 struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
-struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt,sparse;uint64_t size,offset,bound_offset,bound_size;struct discovery_subres mapping;};
+struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt,sparse,osdesc;uint64_t size,offset,bound_offset,bound_size,osdesc_va;struct discovery_subres mapping;};
 #define DISCOVERY_CHANNEL_MAX 32
 #define DISCOVERY_ENGINE_MAX 16
 #define DISCOVERY_SEM_MAX 16
@@ -3284,6 +3285,9 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
     /* The supplied range is validated against the owned VASPACE below. */
     if(a->flags==0xa0000u&&!a->alignment&&!(a->size&4095u)){
         if(a->attr2==9&&(a->attr==0xaa800000u||a->attr==0x4a800000u||a->attr==0x2a800000u))return 2;
+        /* Stage 145: the VA of an imported host pointer (ALLOC_OS_DESCRIPTOR, system memory): attr PAGE_SIZE_4KB|
+         * LOCATION_PCI|NONCONTIGUOUS|WRITE_BACK, attr2 GPU_CACHEABLE_YES, whole 4 KiB pages (1080p BGRA8: 0x7e9000). */
+        if(a->attr2==4&&a->attr==0xaa800000u)return 2;
         /* Stage 144: VA for the 2 MiB VIDMEM pool with huge pages: attr
          * PAGE_SIZE_HUGE|PHYSICALITY_CONTIGUOUS, attr2 PAGE_SIZE_HUGE_2MB|
          * GPU_CACHEABLE|PREFER_NO_ZBC, whole 2 MiB pages only. */
@@ -3372,9 +3376,74 @@ static int free_extra_heaps(struct object *o,struct discovery_root *r,uint32_t *
     }
     return 0;
 }
+/* Stage 145: NVOS32_FUNCTION_ALLOC_OS_DESCRIPTOR. NVIDIA's driver makes VK_EXT_external_memory_host imports (and
+ * some host-visible system memory of its own) an RM memory object over pages this process already has. The facade runs
+ * in this process, so the guest's address is this task's own address: native RM pins exactly those pages for the task
+ * that calls it (os_lock_user_pages in the kext, IOMemoryDescriptor::prepare on current_task) and unpins them when the
+ * object is freed. Only a page-aligned VIRTUAL_ADDRESS descriptor of PCI (system) memory with a caller-chosen handle,
+ * that this task really has mapped with the access asked for, and that is none of the GPU/RM mappings the facade made
+ * itself (RM would be pinning its own aperture). No page arrays, IO memory, dma-bufs or kernel addresses. */
+#define NVG_OSDESC_MAX (UINT64_C(1)<<30)
+static int osdesc_range_ok(uint64_t va,uint64_t bytes,int writable){
+    mach_vm_address_t at=va;const mach_vm_address_t end=va+bytes;
+    while(at<end){
+        mach_vm_address_t a=at;mach_vm_size_t sz=0;natural_t depth=64;
+        vm_region_submap_info_data_64_t info;mach_msg_type_number_t n=VM_REGION_SUBMAP_INFO_COUNT_64;
+        if(mach_vm_region_recurse(mach_task_self(),&a,&sz,&depth,(vm_region_recurse_info_t)&info,&n)!=KERN_SUCCESS)return 0;
+        if(a>at)return 0;                                   /* a hole */
+        if(!(info.protection&VM_PROT_READ)||(writable&&!(info.protection&VM_PROT_WRITE)))return 0;
+        if(a+sz<=at)return 0;
+        at=a+sz;
+    }
+    return 1;
+}
+static int osdesc_overlaps_facade(uint64_t va,uint64_t bytes){
+    for(unsigned a=0;a<OBJECT_MAX;a++)for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++){
+        struct discovery_root *r=&objects[a].roots[b];
+        if(!r->handle)continue;
+        for(unsigned k=0;k<DISCOVERY_MAP_N(r);k++){
+            const struct discovery_subres *m=mapping_at(r,k);
+            if(m->map_target&&m->map.address&&m->map.bytes&&va<m->map.address+m->map.bytes&&m->map.address<va+bytes)return 1;
+        }
+    }
+    return 0;
+}
+static int alloc_os_descriptor(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg){
+    const struct nvg_heap_osdesc in=arg->data.osdesc;
+    const uint64_t bytes=in.limit+1,page=vm_page_size;
+    const int writable=!((in.attr2>>22)&1u);
+    static _Atomic unsigned seen;
+    if(atomic_fetch_add(&seen,1)<64)
+        fprintf(stderr,"NVG_OSDESC_INPUT memory=0x%x type=%u flags=0x%x attr=0x%x attr2=0x%x va=0x%llx bytes=0x%llx descriptor_type=%u vaspace=0x%x\n",
+            in.memory,in.type,in.flags,in.attr,in.attr2,(unsigned long long)in.descriptor,(unsigned long long)bytes,in.descriptor_type,arg->vaspace);
+    /* NVIDIA reuses its NVOS32 block: bytes past AllocOsDesc are left from earlier calls. RM reads only AllocOsDesc;
+     * the request below is built from it alone, so nothing else reaches RM. */
+    if(arg->vaspace||in.descriptor_type!=0||!in.descriptor||(in.descriptor&(page-1))||!bytes||bytes>NVG_OSDESC_MAX||
+       in.descriptor+bytes<in.descriptor||in.type>=32||
+       !(in.flags&0x4000u)||(in.flags&~0x2c00d10fu)||((in.attr>>25)&3u)!=1u){fprintf(stderr,"NVG_OSDESC_REFUSED reason=profile\n");return 95;}
+    if(!in.memory||root_guest_used(r,in.memory)||root_native_used(r,in.memory))return 22;
+    const uint64_t span=(bytes+page-1)&~(page-1);
+    if(!osdesc_range_ok(in.descriptor,span,writable)){fprintf(stderr,"NVG_OSDESC_REFUSED reason=not_mapped va=0x%llx bytes=0x%llx\n",(unsigned long long)in.descriptor,(unsigned long long)bytes);return 14;}
+    if(osdesc_overlaps_facade(in.descriptor,span)){fprintf(stderr,"NVG_OSDESC_REFUSED reason=facade_mapping va=0x%llx\n",(unsigned long long)in.descriptor);return 22;}
+    if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))return 12;
+    unsigned k=0;for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
+    if(k==DISCOVERY_HEAP_EXTRA_MAX)return 28;
+    struct nvg_heap32 q={.root=r->handle,.parent=r->device_native,.function=NVG_HEAP32_ALLOC_OS_DESCRIPTOR,.status=UINT32_MAX};
+    q.data.osdesc=in;q.data.osdesc.pad=q.data.osdesc.pad2=0;
+    int rc=heap_query(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.function!=NVG_HEAP32_ALLOC_OS_DESCRIPTOR||q.vaspace||q.ivc||
+        q.status==UINT32_MAX||(!q.status&&q.data.osdesc.memory!=in.memory)))rc=5;
+    if(!rc&&!q.status)
+        r->heaps[k]=(struct discovery_heap_extra){.handle=in.memory,.owner=r->handle,.osdesc=1,.size=bytes,.osdesc_va=in.descriptor};
+    if(!rc&&!q.status&&k>=r->heaps_hw)r->heaps_hw=k+1;
+    if(rc)o->root_uncertain=1;
+    else{arg->status=q.status;arg->data.osdesc.memory=q.status?in.memory:q.data.osdesc.memory;}
+    fprintf(stderr,"NVG_OSDESC_NATIVE rc=%d status=0x%x memory=0x%x bytes=0x%llx %s\n",rc,q.status,in.memory,(unsigned long long)bytes,writable?"rw":"ro");
+    return rc;
+}
 int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
     if(!arg)return 14;
-    if(arg->function!=2&&arg->function!=3)return 95;
+    if(arg->function!=2&&arg->function!=3&&arg->function!=NVG_HEAP32_ALLOC_OS_DESCRIPTOR)return 95;
     if(arg->ivc)return 95;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
@@ -3396,7 +3465,8 @@ int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
                 rc=free_discovery_heap(o,r,&f);
                 if(!rc)arg->status=f.status;
             }
-        }else if(heap_extra_profile(&arg->data.alloc))rc=alloc_extra_heap(o,r,arg,heap_extra_profile(&arg->data.alloc));
+        }else if(arg->function==NVG_HEAP32_ALLOC_OS_DESCRIPTOR)rc=alloc_os_descriptor(o,r,arg);
+        else if(heap_extra_profile(&arg->data.alloc))rc=alloc_extra_heap(o,r,arg,heap_extra_profile(&arg->data.alloc));
         else{
             const struct nvg_heap_alloc *in=&arg->data.alloc;
             int virt=in->flags==0x80110u;
