@@ -19,7 +19,12 @@ bash "$I/build_macos.sh" || exit 2
 H=$X/build/libair2nvvm_hook.dylib
 mkmap() { sed "s#@/#$I/payload/#" "$I/$1" > "$2"; }
 rc_all=0
-for v in capture compute all; do
+# AIR2NVVM_VARIANTS picks the runs (default all three); a later variant is skipped once a run raised the NVRM Xid count
+xid() { sysctl -n debug.nvrm_xid_count 2>/dev/null || echo 0; }
+for v in ${AIR2NVVM_VARIANTS:-capture compute all}; do
+  if [ $v = all ] && [ -n "${xid0:-}" ] && [ "$(xid)" != "$xid0" ]; then
+    echo "== $T-all SKIPPED: Xid count moved $xid0 -> $(xid) during an earlier run" | tee -a "$X/s145/runs/$T-air2nvvm-summary.txt"; continue; fi
+  [ $v = compute ] && xid0=$(xid)
   D=$X/s145/runs/$T-$v
   mkdir -p "$X/s145/runs/.air2nvvm-$T-$v"; C=$X/s145/runs/.air2nvvm-$T-$v
   M=""
