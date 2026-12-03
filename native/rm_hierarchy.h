@@ -11,6 +11,11 @@
 #define NVG_GPU_ATTACH_IDS 0x215u
 #define NVG_GPU_DETACH_IDS 0x216u
 #define NVG_GPU_ALL_IDS 0xffffu
+#define NVG_GPU_ACTIVE_IDS 0x288u
+#define NVG_GPU_ACTIVE_MAX 256u
+struct nvg_gpu_active_device {uint32_t gpu_id,gpu_instance,compute_instance;};
+struct nvg_gpu_active_ids {uint32_t count;struct nvg_gpu_active_device devices[NVG_GPU_ACTIVE_MAX];};
+_Static_assert(sizeof(struct nvg_gpu_active_ids)==3076&&offsetof(struct nvg_gpu_active_ids,devices)==4,"GET_ACTIVE_DEVICE_IDS");
 struct nvg_gpu_attach_ids {uint32_t ids[32],failed_id;};
 _Static_assert(sizeof(struct nvg_gpu_attach_ids)==132,"ATTACH_IDS");
 #define NVG_GPU_IDS_MAX 32u

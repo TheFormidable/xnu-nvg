@@ -422,7 +422,7 @@ static struct discovery_root *find_discovery_root(struct object *o,uint32_t hand
 }
 static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
     union {struct nvg_gpu_probed_ids probed;struct nvg_gpu_attached_ids attached;
-           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;struct nvg_gpu_attach_ids attach;} data;
+           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;struct nvg_gpu_attach_ids attach;struct nvg_gpu_active_ids active;} data;
     memset(&data,0,sizeof(data));
     size_t bytes;
     switch(arg->cmd){
@@ -432,6 +432,7 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
         case NVG_GPU_ID_INFO:bytes=sizeof(data.info);break;
         case NVG_GPU_ATTACH_IDS:bytes=sizeof(data.attach);break;
         case NVG_GPU_DETACH_IDS:bytes=sizeof(data.attached);break;
+        case NVG_GPU_ACTIVE_IDS:bytes=sizeof(data.active);break;
         default:return 95;
     }
     if(arg->flags||arg->size!=bytes)return 95;
@@ -453,11 +454,15 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                  * A wildcard is expanded only after this client has seen
                  * a successful real probe; detach only our own attachment. */
                 if(ids[0]!=o->gpu_id&&ids[0]!=NVG_GPU_ALL_IDS)rc=22;
-                for(unsigned k=1;k<32;k++)if(ids[k]!=NVG_GPU_INVALID_ID)rc=22;
+                /* NVIDIA defines the first INVALID_ID as the terminator.
+                 * Ignore unused tail after it, not additional live IDs.
+                 * Canonicalize all unused entries before RM sees them. */
+                if(ids[1]!=NVG_GPU_INVALID_ID)rc=22;
                 if(!rc&&arg->cmd==NVG_GPU_ATTACH_IDS&&(!root->probed||root->attached))rc=16;
                 if(!rc&&arg->cmd==NVG_GPU_DETACH_IDS&&!root->attached)rc=22;
                 if(!rc){
                     ids[0]=o->gpu_id;
+                    for(unsigned k=1;k<32;k++)ids[k]=NVG_GPU_INVALID_ID;
                     if(arg->cmd==NVG_GPU_ATTACH_IDS){
                         memcpy(data.attach.ids,ids,sizeof(ids));data.attach.failed_id=NVG_GPU_INVALID_ID;
                     }else memcpy(data.attached.ids,ids,sizeof(ids));
@@ -484,6 +489,16 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                         if(!rc)rc=validate_ids(data.probed.excluded,o->gpu_id,&m);
                         if(!rc&&n+m>1)rc=5;
                         if(!rc)root->probed=n==1;
+                    }else if(arg->cmd==NVG_GPU_ACTIVE_IDS){
+                        /* Current worker is a single plain GPU, not MIG.
+                         * Do not synthesize an active device from PCI data. */
+                        if(data.active.count>1)rc=5;
+                        else if(data.active.count==1&&
+                           (data.active.devices[0].gpu_id!=o->gpu_id||
+                            data.active.devices[0].gpu_instance!=NVG_GPU_INVALID_ID||
+                            data.active.devices[0].compute_instance!=NVG_GPU_INVALID_ID))rc=5;
+                        if(!rc)memset(data.active.devices+data.active.count,0,
+                            (NVG_GPU_ACTIVE_MAX-data.active.count)*sizeof(data.active.devices[0]));
                     }else if(arg->cmd==NVG_GPU_ATTACHED_IDS)
                         rc=validate_ids(data.attached.ids,o->gpu_id,&n);
                     else if(arg->cmd==NVG_GPU_PCI_INFO&&
@@ -506,7 +521,7 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
 }
 int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(!arg)return 14;
-    if(arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS)
+    if(arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS)
         return discover_root(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO){
         pthread_mutex_lock(&lock);int discovery=root_discovery!=NULL;pthread_mutex_unlock(&lock);
@@ -765,13 +780,14 @@ static int alloc_discovery_root(struct object *o,struct nvg_rm_alloc *arg){
 static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     if(o->root_uncertain)return 16;
     struct discovery_root *root=find_discovery_root(o,arg->root);
-    if(!root||arg->object!=arg->root||arg->parent)return 22;
+    if(!root||arg->object!=arg->root||(arg->parent&&arg->parent!=arg->root))return 22;
+    uint32_t guest_parent=arg->parent;
     struct nvg_rm_free q={.root=root->handle,.object=root->handle,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=root->handle||q.object!=root->handle||q.parent||q.status==UINT32_MAX))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
     if(!q.status)*root=(struct discovery_root){0};
-    *arg=q;return 0;
+    q.parent=guest_parent;*arg=q;return 0;
 }
 int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(!arg)return 14;

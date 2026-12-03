@@ -8,6 +8,9 @@
 #include "guest_fd.h"
 #include "vfd.h"
 #include <pthread.h>
+#ifdef __APPLE__
+#include <mach/mach.h>
+#endif
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -243,8 +246,18 @@ int nvg_guest_close(int fd){
  * final close. No ordinary host descriptor is touched. */
 int nvg_guest_worker_close_rm(void){
 #ifdef __APPLE__
-    if(!pthread_main_np()||pthread_is_threaded_np()){
-        fprintf(stderr,"NVG_RM_CLEANUP_REFUSED main=%d threaded_history=%d\n",pthread_main_np(),pthread_is_threaded_np());
+    /* Unlike fork, terminal cleanup needs current quiescence rather than
+     * never-threaded history. Only permit one live Mach thread; do not
+     * suspend other threads or infer quiescence from import traces. */
+    thread_act_array_t threads=NULL;mach_msg_type_number_t count=0;
+    kern_return_t kr=task_threads(mach_task_self(),&threads,&count);
+    if(kr==KERN_SUCCESS){
+        for(mach_msg_type_number_t i=0;i<count;i++)mach_port_deallocate(mach_task_self(),threads[i]);
+        if(threads)vm_deallocate(mach_task_self(),(vm_address_t)threads,(vm_size_t)count*sizeof(*threads));
+    }
+    if(kr!=KERN_SUCCESS||!pthread_main_np()||count!=1){
+        fprintf(stderr,"NVG_RM_CLEANUP_REFUSED main=%d threaded_history=%d live_threads=%u mach_status=0x%x\n",
+            pthread_main_np(),pthread_is_threaded_np(),(unsigned)count,(unsigned)kr);
         return 16;
     }
 #endif

@@ -3,6 +3,7 @@
 #include "guest_fd.h"
 #include <stdarg.h>
 #include <stdint.h>
+#include <string.h>
 #include "io_trace.h"
 NVG_IO_ENABLE(nvg_ioctl_trace_enable)
 int *nvg_errno_location(void);
@@ -80,9 +81,13 @@ static int control_result(int fd,struct nvg_rm_control *arg){
         if(arg->params&&((arg->cmd==NVG_GPU_ATTACH_IDS&&arg->size==132)||
                           (arg->cmd==NVG_GPU_DETACH_IDS&&arg->size==128))){
             /* Exact known fixed layout, only first ID and tail validity. */
-            const uint32_t *ids=(const void*)(uintptr_t)arg->params;unsigned tail=0;
-            for(unsigned k=1;k<32;k++)if(ids[k]!=UINT32_MAX)tail++;
-            fprintf(stderr,"NVG_GPU_ASSOC_REQUEST cmd=0x%x first=0x%x non_sentinel_tail=%u\n",arg->cmd,ids[0],tail);
+            uint32_t ids[32];memcpy(ids,(const void*)(uintptr_t)arg->params,sizeof(ids));
+            unsigned tail=0,first_end=32;
+            for(unsigned k=0;k<32;k++){
+                if(ids[k]==UINT32_MAX&&first_end==32)first_end=k;
+                if(k&&ids[k]!=UINT32_MAX)tail++;
+            }
+            fprintf(stderr,"NVG_GPU_ASSOC_REQUEST cmd=0x%x first=0x%x second=0x%x terminator=%u non_sentinel_tail=%u\n",arg->cmd,ids[0],ids[1],first_end,tail);
         }
         fflush(stderr);errno=saved;
     }
@@ -90,6 +95,11 @@ static int control_result(int fd,struct nvg_rm_control *arg){
     if(!rc&&arg&&nvg_io_take()){
         int saved=errno;
         fprintf(stderr,"NVG_CONTROL_RESULT cmd=0x%x status=0x%x\n",arg->cmd,arg->status);
+        if(!arg->status&&arg->cmd==NVG_GPU_ACTIVE_IDS&&arg->size==sizeof(struct nvg_gpu_active_ids)&&arg->params){
+            struct nvg_gpu_active_ids data;memcpy(&data,(const void*)(uintptr_t)arg->params,sizeof(data));
+            fprintf(stderr,"NVG_GPU_ACTIVE count=%u first=0x%x gpu_instance=0x%x compute_instance=0x%x\n",
+                data.count,data.devices[0].gpu_id,data.devices[0].gpu_instance,data.devices[0].compute_instance);
+        }
         fflush(stderr);errno=saved;
     }
     return rc;
