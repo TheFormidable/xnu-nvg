@@ -5,6 +5,7 @@
 #include "blackwell_packet.h"
 #include <pthread.h>
 #include <string.h>
+#include <stdio.h>
 #ifdef __APPLE__
 #include <IOKit/IOKitLib.h>
 #include <mach/mach.h>
@@ -210,6 +211,59 @@ static int map_escape(io_connect_t conn,uint64_t command,const void *in,void *ou
 }
 static void map_error(kern_return_t kr){
     pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;pthread_mutex_unlock(&diagnostic);
+}
+/* The same Fable token mapping protocol used by the verified map-only
+ * probe, retained across Linux ioctl/mmap/update/unmap. One token per
+ * independently opened destination device. No direct MMIO access here. */
+static int persistent_end(void *ctx,uintptr_t control,uintptr_t target,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *p,int cpu_only,uint32_t *status){
+    (void)ctx;const uint32_t token=0x80000001u;uint64_t token_arg=token;*status=0;
+    if(p->io_live){
+        kern_return_t kr=IOConnectUnmapMemory64((io_connect_t)target,token,mach_task_self(),p->address);
+        if(kr!=KERN_SUCCESS){map_error(kr);return 5;}
+        p->io_live=0;
+        kr=IOConnectCallScalarMethod((io_connect_t)target,8,&token_arg,1,NULL,NULL);
+        if(kr!=KERN_SUCCESS){map_error(kr);return 5;}
+    }
+    if(!cpu_only&&p->rm_live){
+        struct nvg_unmap_request q={.root=root,.device=sub,.memory=memory,.linear=p->linear,.status=UINT32_MAX},reply={.status=UINT32_MAX};
+        int rc=map_escape((io_connect_t)control,NVG_ESC_UNMAP,&q,&reply,sizeof(reply));
+        if(rc)return rc;
+        if(reply.root!=root||reply.device!=sub||reply.memory!=memory||reply.linear!=q.linear||reply.status==UINT32_MAX)return 5;
+        *status=reply.status;if(!reply.status)p->rm_live=0;
+    }
+    return 0;
+}
+static int persistent_start(void *ctx,uintptr_t control,uintptr_t target,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *p,uint32_t *status){
+    (void)ctx;
+    uint32_t index=0;uint64_t caps=0;int rc=query_index(NULL,target,&index);
+    if(!rc)rc=query_caps(NULL,target,&caps);
+    if(rc)return rc;
+    if(index>INT32_MAX||!(caps&1))return 95;
+    struct nvg_map_request q={.root=root,.device=sub,.memory=memory,.length=NVG_WORKER_MAP_BYTES,.status=UINT32_MAX,.fd=(int32_t)index},reply={.status=UINT32_MAX};
+    rc=map_escape((io_connect_t)control,NVG_ESC_MAP,&q,&reply,sizeof(reply));
+    if(rc)return rc;
+    *status=reply.status;
+    if(!reply.status){p->linear=reply.linear;p->rm_live=1;}
+    if(reply.root!=root||reply.device!=sub||reply.memory!=memory||reply.offset||
+       reply.length!=q.length||reply.fd!=q.fd||reply.flags||reply.status==UINT32_MAX)return 5;
+    if(reply.status)return 0;
+    mach_vm_address_t addr=0;mach_vm_size_t len=0;
+    kern_return_t kr=IOConnectMapMemory64((io_connect_t)target,0x80000001u,mach_task_self(),&addr,&len,kIOMapAnywhere);
+    if(kr!=KERN_SUCCESS){map_error(kr);rc=5;}
+    else{p->address=addr;p->io_live=1;if(!addr||len!=NVG_WORKER_MAP_BYTES||addr>UINTPTR_MAX-NVG_WORKER_MAP_BYTES)rc=5;}
+    if(rc){uint32_t cleanup_status=0;(void)persistent_end(NULL,control,target,root,sub,memory,p,0,&cleanup_status);}
+    return rc;
+}
+static int persistent_update(void *ctx,uintptr_t control,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *p,uint32_t *status){
+    (void)ctx;
+    if(!p->io_live||!p->rm_live||!p->address)return 22;
+    struct nvg_linux_update_map q={.root=root,.device=sub,.memory=memory,.old_address=p->linear,.new_address=p->address,.status=UINT32_MAX},reply={.status=UINT32_MAX};
+    int rc=map_escape((io_connect_t)control,0x5e,&q,&reply,sizeof(reply));
+    if(rc)return rc;
+    if(reply.root!=root||reply.device!=sub||reply.memory!=memory||reply.old_address!=q.old_address||
+        reply.new_address!=q.new_address||reply.status==UINT32_MAX)return 5;
+    *status=reply.status;if(!reply.status)p->linear=p->address;
+    return 0;
 }
 static uint8_t pattern(uint64_t i){return (uint8_t)((i*131u)^(i>>8)^0xa5u);}
 typedef int (*mapped_action)(volatile uint8_t*,void*);
@@ -637,7 +691,7 @@ static int start_backend(int registration,int roots){
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
         rc=nvg_vfd_init_dma(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL,roots>=2?query_gpu_info:NULL,roots>=3?memory_roundtrip:NULL,roots==4?bind_dma:NULL,roots==4?unbind_dma:NULL);
-        if(!rc&&roots==1){rc=nvg_vfd_enable_root_discovery(query_gpu_info);if(!rc&&registration)rc=nvg_vfd_enable_heap(native_heap);if(!rc&&registration)rc=nvg_vfd_enable_va_dup(native_va_dup);if(!rc&&registration)rc=nvg_vfd_enable_legacy_local(native_legacy_local);if(rc)(void)nvg_vfd_shutdown();}
+        if(!rc&&roots==1){rc=nvg_vfd_enable_root_discovery(query_gpu_info);if(!rc&&registration)rc=nvg_vfd_enable_heap(native_heap);if(!rc&&registration)rc=nvg_vfd_enable_va_dup(native_va_dup);if(!rc&&registration)rc=nvg_vfd_enable_legacy_local(native_legacy_local);if(!rc&&registration)rc=nvg_vfd_enable_persistent_map(persistent_start,persistent_update,persistent_end);if(rc)(void)nvg_vfd_shutdown();}
         if(!rc&&roots==4){rc=nvg_vfd_enable_zero_probe(zero_roundtrip);if(!rc)rc=nvg_vfd_enable_notifier_probe(read_notifier);if(!rc)rc=nvg_vfd_enable_userd_probe(read_userd);if(!rc)rc=nvg_vfd_enable_usermode_probe(map_usermode);if(!rc)rc=nvg_vfd_enable_packet_probe(stage_packet);if(!rc)rc=nvg_vfd_enable_submit_probe(submit_release);if(rc)(void)nvg_vfd_shutdown();}
         if(!rc){
             pthread_mutex_lock(&diagnostic);memset(&stats,0,sizeof(stats));

@@ -51,7 +51,7 @@ DIRECT_ABI=set('getpid getuid geteuid getgid getegid getpagesize stpcpy strncat 
 # All previously bound descriptor producers/consumers switch as a single profile.
 # No fallback to native descriptor entry points for migrated names.
 _GUEST_NAMES={
-    **{n:'nvg_guest_'+n for n in 'read write close lseek ftruncate mmap fopen fdopen fclose fileno opendir closedir dirfd socket socketpair send recv shutdown poll select bind connect listen accept setsockopt sendmsg recvmsg dup2 pipe2 printf puts putchar fflush writev flock mkstemp faccessat'.split()},
+    **{n:'nvg_guest_'+n for n in 'read write close lseek ftruncate mmap munmap fopen fdopen fclose fileno opendir closedir dirfd socket socketpair send recv shutdown poll select bind connect listen accept setsockopt sendmsg recvmsg dup2 pipe2 printf puts putchar fflush writev flock mkstemp faccessat'.split()},
     **{n:'nvg_guest_'+target for n,target in {
         'open':'open_abi','open64':'open_abi','openat':'openat_abi','openat64':'openat_abi',
         'dup':'dup_abi','pipe':'pipe_abi','fcntl':'fcntl_abi','fcntl64':'fcntl_abi',

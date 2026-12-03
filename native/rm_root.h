@@ -81,6 +81,17 @@ struct nvg_linux_unmap_mem {uint32_t root,device,memory,pad;uint64_t linear;uint
 _Static_assert(sizeof(struct nvg_linux_alloc_mem)==56&&offsetof(struct nvg_linux_alloc_mem,fd)==48,"NVOS02 fd ABI");
 _Static_assert(sizeof(struct nvg_linux_map_mem)==56&&offsetof(struct nvg_linux_map_mem,fd)==48,"NVOS33 fd ABI");
 _Static_assert(sizeof(struct nvg_linux_update_map)==40&&sizeof(struct nvg_linux_unmap_mem)==32,"NVOS56/34 ABI");
+/* One nonprivileged USERMODE mapping per destination open-file description.
+ * The guest sees an opaque page-aligned offset, never a physical address. */
+#define NVG_WORKER_MAP_BYTES UINT64_C(65536)
+#define NVG_WORKER_MAP_OFFSET UINT64_C(65536)
+struct nvg_persistent_map {
+    uint64_t linear,address;
+    uint32_t rm_live,io_live;
+};
+typedef int (*nvg_pmap_start_fn)(void *,uintptr_t,uintptr_t,uint32_t,uint32_t,uint32_t,struct nvg_persistent_map *,uint32_t *);
+typedef int (*nvg_pmap_update_fn)(void *,uintptr_t,uint32_t,uint32_t,uint32_t,struct nvg_persistent_map *,uint32_t *);
+typedef int (*nvg_pmap_end_fn)(void *,uintptr_t,uintptr_t,uint32_t,uint32_t,uint32_t,struct nvg_persistent_map *,int,uint32_t *);
 #define NVG_GSYNC_ATTACHED_IDS 0x301u
 #define NVG_SYSTEM_CPU_INFO 0x102u
 struct nvg_gsync_ids {uint32_t ids[4];};

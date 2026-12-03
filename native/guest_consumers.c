@@ -19,6 +19,7 @@ int *nvg_errno_location(void);
 FILE *nvg_fdopen(int,const char *);
 int nvg_fclose(FILE *);
 void *nvg_mmap(void *,size_t,int,int,int,int64_t);
+int nvg_munmap(void *,size_t);
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static void close_native(int fd){int e=errno;(void)close(fd);errno=e;}
 int nvg_guest_fxstat(int ver,int fd,struct nvg_stat *out){
@@ -34,8 +35,22 @@ int nvg_guest_fxstat(int ver,int fd,struct nvg_stat *out){
 }
 void *nvg_guest_mmap(void *p,size_t n,int prot,int flags,int fd,int64_t off){
     if(flags&0x20)return nvg_mmap(p,n,prot,flags,fd,off);
+    if(nvg_guest_device_role(fd)){
+        if(p){fail(95);return MAP_FAILED;}
+        uint64_t address=0;int rc=nvg_guest_map_claim(fd,n,prot,flags,off,&address);
+        if(nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_GPU_MMAP fd=%d bytes=%zu prot=0x%x flags=0x%x offset=0x%llx rc=%d\n",fd,n,prot,flags,(unsigned long long)off,rc);
+            fflush(stderr);errno=saved;
+        }
+        return rc?MAP_FAILED:(void*)(uintptr_t)address;
+    }
     int pin=nvg_guest_pin_native(fd);if(pin<0)return MAP_FAILED;
     void *v=nvg_mmap(p,n,prot,flags,pin,off);close_native(pin);return v;
+}
+int nvg_guest_munmap(void *p,size_t n){
+    int rc=nvg_guest_map_munmap((uintptr_t)p,n);
+    return rc==2?nvg_munmap(p,n):rc?fail(rc):0;
 }
 #define LIMIT 1024
 struct owner {void *stream;int kind,fd;};

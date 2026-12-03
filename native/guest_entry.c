@@ -524,6 +524,18 @@ static int next_memory_diag(int fd,unsigned long request,void *arg){
         }
         return rc;
     }
+    if(request==NVG_IOCTL_MAP_MEMORY_FD||request==NVG_IOCTL_UPDATE_MAPPING||request==NVG_IOCTL_UNMAP_MEMORY){
+        int rc=request==NVG_IOCTL_MAP_MEMORY_FD?nvg_guest_map_prepare(fd,&p.m):
+            request==NVG_IOCTL_UPDATE_MAPPING?nvg_guest_map_update(fd,&p.u):nvg_guest_map_unmap(fd,&p.f);
+        if(!rc){
+#ifdef __APPLE__
+            if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)&p,size)!=KERN_SUCCESS){*nvg_errno_location()=14;return -1;}
+#else
+            memcpy(arg,&p,size);
+#endif
+        }
+        return rc;
+    }
     *nvg_errno_location()=95;return -1;
 }
 int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
