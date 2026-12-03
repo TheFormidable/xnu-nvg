@@ -915,6 +915,7 @@ static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg);
 static const char *handle_kind(struct discovery_root *r,uint32_t h);
 static struct discovery_heap_extra *worker_heap(struct discovery_root *r,uint32_t h);
 static int worker_event_notification(nvg_vfd fd,struct nvg_rm_control *arg);
+static int worker_event_trigger_fifo(nvg_vfd fd,struct nvg_rm_control *arg);
 static int channel_control(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery)return worker_channel_command(fd,arg);
     if(arg->flags||arg->size!=sizeof(struct nvg_channel_control_word))return 95;
@@ -1538,6 +1539,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery&&arg->cmd==NVG_GR_LG_SECTOR_PROMOTION)return worker_channel_command(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_PREEMPTION_MODE)return worker_preemption_mode(fd,arg);
     if(root_discovery&&arg->cmd==NVG_EVENT_SET_NOTIFICATION)return worker_event_notification(fd,arg);
+    if(root_discovery&&arg->cmd==NVG_EVENT_SET_TRIGGER_FIFO)return worker_event_trigger_fifo(fd,arg);
     if(arg->cmd==0x2080220bu||arg->cmd==0x2080220cu)return worker_watchdog(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_SIZE)return worker_zbc_range(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_ENTRY)return worker_zbc_entry(fd,arg);
@@ -2556,6 +2558,34 @@ static int worker_event_notification(nvg_vfd fd,struct nvg_rm_control *arg){
     if(rc&&rc!=5)fprintf(stderr,"NVG_EVENT_NOTIFICATION_REFUSED event=%u action=%u state=%u info32=0x%x info16=0x%x errno=%d\n",p.event,p.action,p.notify_state,p.info32,p.info16,rc);
     pthread_mutex_unlock(&lock);return rc;
 }
+/* Used by vkSignalSemaphore to wake host waiters. The event must be one of
+ * this root's live NV01_EVENT objects under the owned subdevice; hEvent 0
+ * (broadcast to every client's HOST non-stall events) is refused. */
+static int worker_event_trigger_fifo(nvg_vfd fd,struct nvg_rm_control *arg){
+    uint32_t h=0;
+    if(arg->flags||arg->size!=sizeof(h))return 95;
+    int rc=caps_copyin(&h,arg->params,sizeof(h));if(rc)return rc;
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;uint32_t native=0;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(r&&h)for(unsigned k=0;k<DISCOVERY_EVENT_MAX;k++)
+            if(r->events[k].native&&r->events[k].guest==h&&r->events[k].parent_native==r->subdevice_native)native=r->events[k].native;
+        if(o->device)rc=25;
+        else if(o->root_uncertain)rc=16;
+        else if(!h)rc=95;
+        else if(!r||!root_access(r)||!r->subdevice_native||arg->object!=r->subdevice_guest||!native)rc=22;
+        else{
+            uint32_t n=native;
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=NVG_EVENT_SET_TRIGGER_FIFO,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=NVG_EVENT_SET_TRIGGER_FIFO||q.flags||q.params!=(uintptr_t)&n||q.size!=sizeof(n)||q.status==UINT32_MAX))rc=5;
+            if(rc)o->root_uncertain=1;else arg->status=q.status;
+            fprintf(stderr,"NVG_EVENT_TRIGGER_FIFO_NATIVE rc=%d status=0x%x\n",rc,q.status);
+        }
+    }
+    if(rc&&rc!=5)fprintf(stderr,"NVG_EVENT_TRIGGER_FIFO_REFUSED guest=0x%x owned=%d errno=%d\n",h,native!=0,rc);
+    pthread_mutex_unlock(&lock);return rc;
+}
 /* NV_MEMORY_MAPPER under the owned subdevice: the semaphore surface is an
  * owned 0xda object and the notification is a 4-byte-aligned status word
  * inside an owned physical heap allocation. Both stay pinned while the
@@ -3134,7 +3164,12 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
         return ((a->attr==0xa2000000u||a->attr==0xa2800000u)&&(a->attr2==4||a->attr2==8))||
                ((a->attr==0x42000000u||a->attr==0x42800000u||a->attr==0x22800000u||a->attr==0x22000000u)&&
                 (a->attr2==4||a->attr2==8))||
-               (a->attr==0x800000u&&a->attr2==4);
+               (a->attr==0x800000u&&a->attr2==4)||
+               /* Stage 144: CPU-mappable VIDMEM with default page size
+                * (attr 0: VIDMEM, UNCACHED, default physicality), tried by
+                * the ICD for its descriptor/constant upload pool before it
+                * falls back to sysmem. RM/BAR1 decide mappability. */
+               (!a->attr&&a->attr2==4);
     if(a->flags==0x1400du&&!a->alignment)
         return (!a->attr&&a->attr2==4)||(a->attr==0x42000000u&&a->attr2==8);
     if(a->flags==0xc00du&&!a->alignment&&a->attr2==4)
@@ -3144,7 +3179,28 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
         return !(a->size&65535u);
     if(a->flags==0x1c10du&&a->attr==0x1000000u&&a->attr2==4&&a->alignment==65536)
         return !(a->size&65535u);
+    /* Stage 144: device-local VkDeviceMemory (memory type 0). Same
+     * provided-name, map-not-required flags; NVOS32 attr PAGE_SIZE=BIG,
+     * LOCATION=VIDMEM, COHERENCY=UNCACHED and COMPR=NONE or ANY (RM decides
+     * whether compression tags are actually attached); attr2 GPU_CACHEABLE. */
+    if(a->flags==0xc10du&&(a->attr==0x1000000u||a->attr==0x1002000u)&&a->attr2==4&&a->alignment==65536)
+        return !(a->size&65535u);
     return 0;
+}
+/* Field-decoded NVOS32 attr (nvos.h 620.70.06) for typed image VA
+ * reservations: TEXTURE (color) or DEPTH, single-sample, block-linear,
+ * 64 KiB pages in VIDMEM, default physicality/coherency, compression NONE
+ * or ANY, no ZCULL, snoop, coverage or reserved-heap bits. Z type and
+ * ZS packing are only meaningful (and only accepted) for DEPTH. Observed:
+ * TEXTURE 0x1022004 (RGBA8), DEPTH 0x1160004 (D32 float, ZS_PACKING Z32). */
+static int typed_sparse_attr(uint32_t type,uint32_t attr){
+    uint32_t compr=(attr>>12)&3u,format=(attr>>16)&3u,ztype=(attr>>18)&1u,zs=(attr>>19)&7u;
+    if(type!=1&&type!=2)return 0;
+    if(attr&((1u<<3)|(15u<<4)|(3u<<8)|(3u<<10)|(1u<<14)|(1u<<22)))return 0;
+    if((compr!=0&&compr!=2)||format!=2)return 0;
+    if(type==2&&(ztype||zs))return 0;
+    if(((attr>>23)&3u)!=2||((attr>>25)&3u)||((attr>>27)&3u)||((attr>>29)&7u))return 0;
+    return 1;
 }
 static int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a))return 1;
@@ -3153,14 +3209,25 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
      * ALIGNMENT_FORCE|FORCE_ALIGN_HOST_PAGE|GROWS_DOWN|IGNORE_BANK, 64 KiB
      * aligned. It backs no memory, so its bound is separate from the heap. */
     if(a->flags==0x40ac10du&&a->owner==0x474c0000u&&a->memory&&(a->attr==0x9000000u||a->attr==0x1000000u)&&a->attr2==4&&
-       a->alignment==65536&&a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX)return 3;
+       a->alignment==65536&&a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX&&!a->type)return 3;
+    /* Stage 144: the same sparse reservation for compressible device-local
+     * memory, NVOS32_TYPE_TEXTURE (2) with attr DEPTH_32|COMPR_ANY|
+     * FORMAT_BLOCK_LINEAR|PAGE_SIZE_BIG. Still a VA reservation only. */
+    if(a->flags==0x40ac10du&&a->owner==0x474c0000u&&a->memory&&typed_sparse_attr(a->type,a->attr)&&a->attr2==4&&
+       a->alignment==65536&&a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX)return 4;
     if(a->memory||!a->size||a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
     /* The supplied range is validated against the owned VASPACE below. */
     if(a->flags==0xa0000u&&!a->alignment&&!(a->size&4095u)){
         if(a->attr2==9&&(a->attr==0xaa800000u||a->attr==0x4a800000u||a->attr==0x2a800000u))return 2;
+        /* Stage 144: VA for the 2 MiB VIDMEM pool with huge pages: attr
+         * PAGE_SIZE_HUGE|PHYSICALITY_CONTIGUOUS, attr2 PAGE_SIZE_HUGE_2MB|
+         * GPU_CACHEABLE|PREFER_NO_ZBC, whole 2 MiB pages only. */
+        if(a->attr2==0x100005u&&a->attr==0x11800000u&&!(a->size&0x1fffffu))return 2;
         if(a->attr2==5&&(a->attr==0x10800000u||a->attr==0x11000000u||a->attr==0x4a800000u||a->attr==0x2a800000u||a->attr==0xaa800000u))return 2;
     }
-    if(a->flags==0xa0100u&&a->attr==0x11000000u&&a->attr2==5&&
+    /* attr2 5 = ZBC PREFER_NO_ZBC|GPU_CACHEABLE; Stage 144 device-local
+     * (compressible) VkDeviceMemory maps with 6 = PREFER_ZBC|GPU_CACHEABLE. */
+    if(a->flags==0xa0100u&&a->attr==0x11000000u&&(a->attr2==5||(a->attr2==6&&a->alignment==65536))&&
        (a->alignment==512||a->alignment==65536)&&!(a->size&(a->alignment-1)))return 2;
     /* Stage 142 fallback VA for a 64 KiB page after a sparse carve-out. */
     if(a->flags==0xa0100u&&a->attr==0xaa800000u&&a->attr2==5&&a->alignment==65536&&!(a->size&65535u))return 2;
@@ -3168,8 +3235,12 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
 }
 static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg,int kind){
     const struct nvg_heap_alloc *in=&arg->data.alloc;
-    int virt=kind>=2,sparse=kind==3;
-    if(in->type||in->numa||in->format||in->compr||in->zcull||in->width||in->height||in->address||in->ctag||in->offset||in->limit)return 95;
+    int virt=kind>=2,sparse=kind>=3;
+    /* DEPTH reservations carry the surface extent (RM sizes ZCULL from
+     * it); both or neither, bounded by the Vulkan 2D image limit. */
+    int dims=kind==4&&in->type==1&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
+    if((kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0)||in->numa||in->format||in->compr||in->zcull||
+       ((in->width||in->height)&&!dims)||in->address||in->ctag||in->offset||in->limit)return 95;
     if(sparse&&(!in->range_end||root_guest_used(r,in->memory)||root_native_used(r,in->memory)))return 22;
     if(virt){
         if((!sparse&&in->owner!=r->handle)||!r->va_native||!r->legacy_native||arg->vaspace!=r->va_guest)return 95;
@@ -3178,9 +3249,10 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     unsigned k=0;for(;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(!r->heaps[k].handle)break;
     if(k==DISCOVERY_HEAP_EXTRA_MAX)return 28;
     struct nvg_heap32 q={.root=r->handle,.parent=r->device_native,.function=2,.vaspace=virt?r->va_native:0,.status=UINT32_MAX};
-    q.data.alloc.owner=in->owner;q.data.alloc.memory=in->memory;q.data.alloc.flags=in->flags;q.data.alloc.attr=in->attr;
+    q.data.alloc.owner=in->owner;q.data.alloc.memory=in->memory;q.data.alloc.type=in->type;q.data.alloc.flags=in->flags;q.data.alloc.attr=in->attr;
     q.data.alloc.attr2=in->attr2;q.data.alloc.size=in->size;q.data.alloc.alignment=in->alignment;
     q.data.alloc.range_begin=in->range_begin;q.data.alloc.range_end=in->range_end;
+    if(dims){q.data.alloc.width=in->width;q.data.alloc.height=in->height;}
     int rc=heap_query(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.function!=2||q.vaspace!=(virt?r->va_native:0)||q.ivc||
         q.status==UINT32_MAX||(!q.status&&(!q.data.alloc.memory||((!virt||sparse)&&q.data.alloc.memory!=in->memory)))||
@@ -3302,10 +3374,10 @@ int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
     }
     if(rc&&arg->function==2){
         const struct nvg_heap_alloc *p=&arg->data.alloc;
-        fprintf(stderr,"NVG_HEAP_REFUSED rc=%d root=0x%x parent=0x%x va=0x%x owner=0x%x memory=0x%x type=%u flags=0x%x attr=0x%x attr2=0x%x size=0x%llx alignment=0x%llx offset=0x%llx limit=0x%llx begin=0x%llx end=0x%llx address_present=%u numa=%u\n",
+        fprintf(stderr,"NVG_HEAP_REFUSED rc=%d root=0x%x parent=0x%x va=0x%x owner=0x%x memory=0x%x type=%u flags=0x%x attr=0x%x attr2=0x%x size=0x%llx alignment=0x%llx offset=0x%llx limit=0x%llx begin=0x%llx end=0x%llx address_present=%u numa=%u format=0x%x compr=0x%x zcull=0x%x stride=0x%x width=%u height=%u ctag=0x%x\n",
             rc,arg->root,arg->parent,arg->vaspace,p->owner,p->memory,p->type,p->flags,p->attr,p->attr2,
             (unsigned long long)p->size,(unsigned long long)p->alignment,(unsigned long long)p->offset,(unsigned long long)p->limit,
-            (unsigned long long)p->range_begin,(unsigned long long)p->range_end,!!p->address,p->numa);
+            (unsigned long long)p->range_begin,(unsigned long long)p->range_end,!!p->address,p->numa,p->format,p->compr,p->zcull,p->stride,p->width,p->height,p->ctag);
     }
     pthread_mutex_unlock(&lock);return rc;
 }
@@ -3944,7 +4016,11 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
     int fixed=(arg->flags&0x8000u)!=0;
     unsigned page=(arg->flags>>8)&15u;
     if(arg->offset||arg->flags2||arg->kind||!arg->length||(arg->length&65535u)||arg->length>phys->size||
-       (arg->flags&~0x8f0bu)||(arg->flags&3u)==3||page==1||page==3||page>6)return 95;
+       (arg->flags&~0x40008f0bu)||(arg->flags&3u)==3||page==1||page==3||page>6||
+       /* nvos.h: ENABLE_FORCE_COMPRESSED_MAP (bit 30) only affects
+        * PAGE_KIND_VIRTUAL mappings of compressed physical memory; RM
+        * decides. Stage 144 optimal-tiling color images use it. */
+       ((arg->flags&0x40000000u)&&!(arg->flags&8u)))return 95;
     if(fixed?((arg->dma_offset&65535u)||arg->dma_offset<sp->offset||arg->dma_offset-sp->offset>=sp->size||
               arg->length>sp->size-(arg->dma_offset-sp->offset)):arg->dma_offset!=0)return 95;
     for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
@@ -4074,7 +4150,13 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
      * No P2P, fixed address or encryption overrides. */
     if(arg->offset||arg->dma_offset||arg->flags2>2||arg->kind||!arg->length||
        arg->length!=virt->size||arg->length>phys->size||(arg->length&4095u)||
-       (arg->flags&~0x60ffbu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6||((arg->flags>>17)&3u)==3)return 95;
+       (arg->flags&~0x40060ffbu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6||((arg->flags>>17)&3u)==3||
+       /* ENABLE_FORCE_COMPRESSED_MAP only with PAGE_KIND_VIRTUAL (nvos.h). */
+       ((arg->flags&0x40000000u)&&!(arg->flags&8u))){
+        fprintf(stderr,"NVG_WORKER_DMA_PROFILE_REFUSED flags=0x%x flags2=0x%x kind=0x%x length=0x%llx virt=0x%llx phys=0x%llx\n",
+            arg->flags,arg->flags2,arg->kind,(unsigned long long)arg->length,(unsigned long long)virt->size,(unsigned long long)phys->size);
+        return 95;
+    }
     if((arg->flags&0x20u)&&(((arg->flags>>8)&15u)>1||!phys->mapping.claimed||!phys->mapping.map.io_live||!phys->mapping.map.rm_live))return 95;
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=virt->handle,.memory=phys->handle,
         .length=arg->length,.flags=arg->flags,.flags2=arg->flags2,.status=UINT32_MAX};
@@ -4527,4 +4609,40 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
         }
     }
     pthread_mutex_unlock(&lock);return rc;
+}
+
+/* Stage 144: read-only census of every live tracked object, for the
+ * repeated VkDevice create/destroy gate. It only counts registry entries;
+ * it never frees, forwards or invents RM state. */
+int nvg_vfd_census(struct nvg_vfd_census *out){
+    if(!out)return 22;
+    memset(out,0,sizeof(*out));
+    pthread_mutex_lock(&lock);
+    for(int i=0;i<MAX;i++)if(handles[i].token)out->handles++;
+    for(unsigned j=0;j<MAX;j++){
+        const struct object *o=&objects[j];
+        if(!o->refs)continue;
+        out->objects++;
+        if(o->root_uncertain)out->uncertain++;
+        for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++){
+            const struct discovery_root *r=&o->roots[b];
+            if(!r->handle)continue;
+            out->roots++;
+            if(r->device_native)out->devices++;
+            if(r->subdevice_native)out->subdevices++;
+            if(r->va_native)out->vaspaces++;
+            if(r->legacy_native||r->display_native||r->regmem_native||r->fbmem_native||r->heap_memory||r->heap_virtual)out->fixed++;
+            for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].native)out->subres++;
+            for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle)out->heaps++;
+            for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++)if(r->sparse_binds[k].sparse)out->sparse_binds++;
+            for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native){out->tsgs++;for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(r->tsg[k].ctx_native[c])out->contexts++;}
+            for(unsigned k=0;k<DISCOVERY_CHANNEL_MAX;k++)if(r->channels[k].native){out->channels++;for(unsigned e=0;e<DISCOVERY_ENGINE_MAX;e++)if(r->channels[k].engines[e].native)out->engines++;}
+            for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)if(r->sems[k].native)out->semaphores++;
+            for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++){if(r->notifiers[k].native)out->notifiers++;if(r->released_notifiers[k])out->released_notifiers++;}
+            for(unsigned k=0;k<DISCOVERY_EVENT_MAX;k++)if(r->events[k].native)out->events++;
+            for(unsigned k=0;k<DISCOVERY_MAPPER_MAX;k++)if(r->mappers[k].native)out->mappers++;
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    return 0;
 }
