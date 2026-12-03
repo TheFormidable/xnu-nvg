@@ -71,6 +71,9 @@ struct nvg_zbc_table_size {uint32_t start,end,type;};
 _Static_assert(sizeof(struct nvg_zbc_table_size)==12,"ZBC range ABI");
 #define NVG_ENGINE_LIST_LEGACY 0x20800123u
 #define NVG_RM_BINAPI 0x2081u
+/* NV_CONFIDENTIAL_COMPUTE (clcb33.h): client-level query object, NV_CONFIDENTIAL_COMPUTE_ALLOC_PARAMS
+ * {NvHandle hClient}. libcuda's cuInit allocates one under its root client. */
+#define NVG_RM_CONF_COMPUTE 0xcb33u
 #define NVG_ENGINE_PARTNERS 0x20800147u
 #define NVG_CE_CAPS_V2 0x20802a03u
 #define NVG_CE_PCE_MASK 0x20802a02u
