@@ -1045,7 +1045,9 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
             }
             if(arg->cmd==NVG_GPU_UUID_FROM_ID){
                 uint32_t in[2];memcpy(in,(const void*)(uintptr_t)arg->params,sizeof(in));
-                if(!root->attached||in[0]!=o->gpu_id)rc=22;
+                /* UUID lookup is read-only: an actual owned native Device also
+                 * proves access, without a second explicit attach. */
+                if(!root_access(root)||in[0]!=o->gpu_id)rc=22;
                 else if(in[1]!=0&&in[1]!=2&&in[1]!=4&&in[1]!=6)rc=95;
                 else{data.uuid.gpu_id=in[0];data.uuid.flags=in[1];}
             }
