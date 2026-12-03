@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <string.h>
+#include <stdlib.h>
 #include <stdarg.h>
 #include "io_trace.h"
 NVG_IO_ENABLE(nvg_consumer_trace_enable)
@@ -20,6 +21,7 @@ FILE *nvg_fdopen(int,const char *);
 int nvg_fclose(FILE *);
 void *nvg_mmap(void *,size_t,int,int,int,int64_t);
 int nvg_munmap(void *,size_t);
+void *nvg_guest_mmap_impl(void *,size_t,int,int,int,int64_t);
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static void close_native(int fd){int e=errno;(void)close(fd);errno=e;}
 int nvg_guest_fxstat(int ver,int fd,struct nvg_stat *out){
@@ -33,7 +35,15 @@ int nvg_guest_fxstat(int ver,int fd,struct nvg_stat *out){
     int pin=nvg_guest_pin_native(fd);if(pin<0)return -1;
     int rc=nvg___fxstat(ver,pin,out);close_native(pin);return rc;
 }
+static int vm_trace(void){static int on=-1;if(on<0){const char *e=getenv("NVG_VM_TRACE");on=e&&e[0]=='1';}return on;}
 void *nvg_guest_mmap(void *p,size_t n,int prot,int flags,int fd,int64_t off){
+    if(vm_trace()&&!(flags&0x20)&&nvg_guest_device_role(fd)){
+        void *v=nvg_guest_mmap_impl(p,n,prot,flags,fd,off);int e=*nvg_errno_location();
+        fprintf(stderr,"NVG_VM_TRACE mmap fd=%d bytes=0x%zx -> %p\n",fd,n,v);fflush(stderr);*nvg_errno_location()=e;return v;
+    }
+    return nvg_guest_mmap_impl(p,n,prot,flags,fd,off);
+}
+void *nvg_guest_mmap_impl(void *p,size_t n,int prot,int flags,int fd,int64_t off){
     if(flags&0x20)return nvg_mmap(p,n,prot,flags,fd,off);
     if(nvg_guest_device_role(fd)){
         if(p){fail(95);return MAP_FAILED;}
@@ -50,6 +60,7 @@ void *nvg_guest_mmap(void *p,size_t n,int prot,int flags,int fd,int64_t off){
 }
 int nvg_guest_munmap(void *p,size_t n){
     int rc=nvg_guest_map_munmap((uintptr_t)p,n);
+    if(vm_trace()&&rc!=2){fprintf(stderr,"NVG_VM_TRACE munmap gpu %p bytes=0x%zx rc=%d\n",p,n,rc);fflush(stderr);}
     return rc==2?nvg_munmap(p,n):rc?fail(rc):0;
 }
 #define LIMIT 1024
