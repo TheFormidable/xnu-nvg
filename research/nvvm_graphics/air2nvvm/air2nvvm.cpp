@@ -1719,7 +1719,11 @@ int main(int argc, char **argv) {
         if (kind == "air.position" && vs) { X.writeAttr(field(i), 0, 0); X.prop({0, 3, 2}); }
         else if (kind == "air.vertex_output") { unsigned s = X.slotFor(mdstr(n->getOperand(1))); X.writeAttr(to32(field(i)), 0, s); X.prop({(int)s, 3, 2}); }
         else if (kind == "air.render_target") {
-          Value *v = to32(field(i)); unsigned rt = mdint(n->getOperand(1));
+          Value *v = to32(field(i)); unsigned rt = mdint(n->getOperand(1)), index = mdint(n->getOperand(2));
+          // dual-source blending: [[color(0), index(1)]] is the second source, which NVIDIA's SPH takes as render
+          // target 1 (the driver's own NVuc of MetalTest's dualFrag writes RT0 and RT1, output mask 0xff)
+          if (index > 1 || (index == 1 && rt != 0)) fail("metadata", "render target " + std::to_string(rt) + " index " + std::to_string(index) + ": only color(0) index(1) exists");
+          rt += index;
           // NVIDIA's per-component render-target write: comp.f32 for float targets, comp.i32 for integer ones
           bool fl = v->getType()->getScalarType()->isFloatTy();
           auto f = X.decl(fl ? "llvm.nvvm.write.render.target.comp.f32" : "llvm.nvvm.write.render.target.comp.i32", B.getVoidTy(),
