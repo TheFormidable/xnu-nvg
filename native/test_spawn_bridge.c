@@ -67,21 +67,21 @@ static void exec_fixture(const char *self,int use_env){
     assert(!close(pipefd[0]));
 }
 #endif
-int main(int argc,char **argv){
+int main(int argc,char **main_argv){
 #ifdef __APPLE__
-    if(argc==3&&!strcmp(argv[1],"--exec-target")){
-        assert(getpid()==(pid_t)strtol(argv[2],NULL,10));
+    if(argc==3&&!strcmp(main_argv[1],"--exec-target")){
+        assert(getpid()==(pid_t)strtol(main_argv[2],NULL,10));
         char data[4]={0};assert(read(50,data,3)==3&&!strcmp(data,"xyz"));
         assert(fcntl(51,F_GETFD)==-1&&errno==EBADF);
         assert(fcntl(60,F_GETFD)==-1&&errno==EBADF);
         const char *env=getenv("NVG_EXEC_TEST");assert(env);
         puts(env);return 0;
     }
-    char *self=realpath(argv[0],NULL);assert(self);
+    char *self=realpath(main_argv[0],NULL);assert(self);
     exec_fixture(self,0);exec_fixture(self,1);free(self);
-    puts("WORKER_EXEC_NATIVE_FIXTURE PASS: same PID, argv, environment, guest fd inheritance and failure preservation");
+    puts("WORKER_EXEC_NATIVE_FIXTURE PASS: same PID, main_argv, environment, guest fd inheritance and failure preservation");
 #else
-    (void)argc;(void)argv;
+    (void)argc;(void)main_argv;
 #endif
     struct {uint64_t before;_Alignas(8) unsigned char bytes[80];uint64_t after;} actions={.before=11,.after=22};
     void *a=actions.bytes;
