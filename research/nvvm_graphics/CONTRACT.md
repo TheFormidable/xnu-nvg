@@ -113,6 +113,35 @@ Resultado medido: un FS directo que lee location 0 y escribe RT0 compila a IPA +
 FMUL + EXIT, el mismo patrón que el FS equivalente que viene de SPIR-V. **Esta forma (b) es
 el objetivo natural de AIR → NVVM**: no hay que imitar la estructura de SPIR-V.
 
+### 4c. Recursos y formas medidas en la ronda 3 (las que usa air2nvvm v1)
+
+Todas medidas compilando con NVIDIA en CPU; catálogo completo de llamadas en
+`results/620.70.06-sm120/dialect/*.calls.txt`.
+
+| Concepto | Forma |
+|---|---|
+| Tabla de buffers Metal | global `addrspace(4) {[31 x i64]}` con registros UBO (o SSBO) set S binding 640; `load i64` nativo (GEP normal o constante) → `LDC`, offset = 8·n |
+| Buffer Metal (device/constant) | `inttoptr i64 → ptr addrspace(1)`; load/store/`atomicrmw`/`cmpxchg` nativos → LDG/STG/ATOMG/RED |
+| Push constants (grid del kernel) | global `addrspace(4) {[12 x i32]}` con registros de push; `load i32` nativo |
+| Threadgroup | global `addrspace(3)`; load/store/atomicrmw nativos → LDS/STS/ATOMS; registros opcionales |
+| Datos constantes inicializados | **no** como global addrspace(4) (el compilador aborta sin registro); copia privada `alloca` + `store` del inicializador, como hace NVIDIA |
+| Ids de kernel | `read.sreg.i32` 38–40 tid, 41–43 ntid, 44–46 ctaid, 47–49 nctaid, 12 laneid; `nv.glv.adjust_local_id/_workgroup_id/_workgroup_size` |
+| Barreras | `llvm.nvvm.barrier0` + `llvm.nvvm.membar(i32 m)`: m = 17 memoria compartida, 3 grupo, 0 dispositivo |
+| SIMD-group | `llvm.nvvm.shfl.{idx,bfly,up,down}.i32p(v, lane, c)` (c = 31; quad 0x1c1f; up 0); `llvm.nvvm.vote(i32 0 all / 1 any / 3 ballot, i1)` |
+| Handle de textura / sampler / imagen | `load i32` de un global `addrspace(4) i32` con registro (tipo w34); muestreo: `zext(tex | sampler)` |
+| Modo de textura (arg 0) | dimensión d: 1D 0, 1DArray 1, buffer 2, 2D 3, 2DArray 4, 3D 5, Cube 7, CubeArray 8; `tex.fetch` 64+d (+16 bias, +32 lod); `tex.load` 32+d (MS 256+d, buffer d); `tex.gather` 64+d; `tex.query.composite(0, h, lod)` tamaño; `tex.query(48+d)` niveles, `(64+d)` muestras |
+| Superficies | `surface.load.v4{f32,i32}(i64 0x540+d, …)`, `surface.store.v4…(i64 0xd40+d, …)`; atómicos `surface.atomic.rmw/cas` con el formato codificado en el modo |
+| Fragmento | front_facing `read.attribute.i32(2,17)`, sample_id `read.sreg(2)`, point_coord `read.attribute.v2f32(4,7)`, `write.frag.depth`, `write.coverage`, `dfdx/dfdy.{fine,coarse}.f32` |
+| Interpolación | `attribute_properties` {slot, clave, valor…}: clave 1 modo (1 flat, 3 noperspective), clave 2 ubicación (2 centroid, 3 sample), clave 4 = 1 usado; centroid se lee con kind 4 |
+
+Registros GLVC (`tools/glvc_records.py`, 86/86 idénticos a NVIDIA): palabra 1 = tipo compuesto
+(1 struct, 2 array), palabra 2 = clase | 0x100000 variable | 0x400000 usado | 0x2000000 solo
+lectura, palabra 34 = id de tipo (escalares: bool 1, i8 5, u8 9, i16 0xd, u16 0x11, i32 0x15,
+u32 0x19, i64 0x1d, u64 0x21, f16 0x25, f32 0x29, f64 0x2d, +N−1 por vector; texturas
+0xad/0xb8/0xc3 + d' float/int/uint; imágenes 0x8c/0x97/0xa2 + d'; depth 0x6e…; sampler 0x8b,
+con d' en el orden 1D, 2D, 3D, Cube, Rect, 2DMS, Buffer, 1DArray, 2DArray, CubeArray,
+2DMSArray). `!glvc.bindings` tiene una entrada por registro y `valueBindings` los índices no nulos.
+
 ## 5. Ucode: contenedor NVuc
 
 `res+0` (y `res+0x38[0]`) apunta a un blob `NVuc` v1: cabecera de 0x20 bytes, tabla de
