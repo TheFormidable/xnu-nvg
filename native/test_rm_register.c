@@ -26,6 +26,12 @@ static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
 }
 static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     (void)p;assert(c==17);
+    if(a->cls==NVG_RM_CTXSHARE){
+        const struct nvg_ctxshare_params *p=(const void*)(uintptr_t)a->params;
+        assert(a->root==0x1234&&a->parent==0xbee03000u&&!a->object&&a->size==sizeof(*p));
+        assert(p->vaspace==0x89ab&&!p->flags&&!p->subctx&&!p->reserved);
+        a->object=0xbee03001u;a->status=0;return 0;
+    }
     if(a->cls==NVG_RM_TSG){
         const struct nvg_tsg_params *t=(const void*)(uintptr_t)a->params;
         assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==sizeof(*t));
@@ -97,6 +103,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
         a->status=0;return 0;
     }
     assert(a->root==0x1234);
+    if(a->object==0xbee03001u){assert(a->parent==0xbee03000u);a->status=0;return 0;}
     if(a->object==0xbee03000u){assert(a->parent==0x6789);tsg_frees++;a->status=0;return 0;}
     if(a->object>=0xbee01000u&&a->object<0xbee01004u){assert(a->parent==0x789a);subres_frees++;a->status=0;return 0;}
     if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
@@ -359,7 +366,7 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     if(q->cmd==NVG_CLASS_LIST){
         assert(q->object==0x6789&&q->size==sizeof(struct nvg_class_list));
         struct nvg_class_list *x=(void*)(uintptr_t)q->params;
-        x->count=2;x->ids[0]=NVG_RM_SUBDEVICE;x->ids[1]=NVG_RM_TSG;queries++;q->status=0;return 0;
+        x->count=3;x->ids[0]=NVG_RM_SUBDEVICE;x->ids[1]=NVG_RM_TSG;x->ids[2]=NVG_RM_CTXSHARE;queries++;q->status=0;return 0;
     }
     assert(q->object==q->client);
     if(q->cmd==NVG_GPU_PROBED_IDS){
@@ -516,7 +523,7 @@ int main(void){
             cq.cmd=NVG_CLASS_LIST;cq.params=(uintptr_t)&classes;cq.size=sizeof(classes);
             assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22&&queries==4);
             cq.object=dc.object;
-            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&classes.count==2&&queries==5);
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&classes.count==3&&queries==5);
             const uint32_t cmds[]={0x00800280u,0x00800289u,0x20800142u,0x20800119u,0x20801801u,0x20801315u,0x20801352u};
             const uint32_t sizes[]={4,8,4,4,16,16,32};
             uint64_t payload[4];
@@ -703,7 +710,15 @@ int main(void){
             tp.vaspace=vc.object;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)&&!ta.status&&tsg_allocs==1);
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)==-1&&*e==22&&tsg_allocs==1);
             struct nvg_rm_free tf={.root=a.object,.parent=dc.object,.object=ta.object};
+            struct nvg_ctxshare_params cp={.vaspace=vc.object};
+            struct nvg_rm_alloc64 ca={.root=a.object,.parent=ta.object,.object=0xcef90000,.cls=NVG_RM_CTXSHARE,.params=(uintptr_t)&cp};
+            cp.vaspace=0x89ab;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ca)==-1&&*e==95);
+            cp.vaspace=vc.object;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ca)&&!ca.status);
+            assert(nvg_guest_root_free(c,&tf)==-1&&*e==16&&!tsg_frees);
+            struct nvg_rm_free cf={.root=a.object,.parent=ta.object,.object=ca.object};
+            assert(!nvg_guest_root_free(c,&cf)&&!cf.status);
             assert(!nvg_guest_root_free(c,&tf)&&!tf.status&&tsg_frees==1);
+            puts("RM_WORKER_ICD_CTXSHARE_FIXTURE PASS: TSG and VA ownership, native context creation, child-first free");
             puts("RM_WORKER_ICD_TSG_FIXTURE PASS: owned class and VA translation, duplicate refusal and free");
             puts("RM_WORKER_MULTI_HEAP_FIXTURE PASS: two physical and two virtual allocations coexist, collision refused and owned free");
             puts("RM_WORKER_VIRTUAL_HEAP_FIXTURE PASS: exact fixed GPU VA reservation, owned VASPACE, alignment and native free");
