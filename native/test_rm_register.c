@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 static unsigned calls,closes,mode;
-static uintptr_t order[8];
+static uintptr_t order[32];
 int *nvg_errno_location(void);
 static int ctl(void *p,uintptr_t *c){(void)p;*c=17;return 0;}
 static int dev(void *p,uintptr_t *c){(void)p;*c=23;return 0;}
@@ -16,7 +16,7 @@ static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,
 static unsigned dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees,display_allocs,display_frees,extra_sub_freed,info_v2_calls;
 static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees,fb_allocs,fb_frees,fb_refuse;
 static unsigned map_starts,map_updates,map_cpu_ends,map_rm_ends,map_fail_clean,tsg_allocs,tsg_frees;
-static _Alignas(4096) unsigned char heap_map_fixture[262144];
+static _Alignas(4096) unsigned char heap_map_fixture[524288];
 static _Alignas(4096) unsigned char map_fixture[65536],map_fixture2[65536],map_rusd[4096];
 static int32_t numa_node=-1;
 static int attached_present=1;
@@ -113,24 +113,25 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
 }
 static int fixture_map_start(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,uint32_t *status){
     (void)p;assert(c==17&&root==0x1234&&sub==0x789a);
-    if(memory==2){assert(d==17&&out->bytes==262144&&!out->request_flags);}
+    if(memory==3){assert(d==17&&out->bytes==524288&&out->request_flags==0x8000);}
+    else if(memory==2){assert(d==17&&out->bytes==262144&&!out->request_flags);}
     else if(memory==1){assert(d==17&&((out->bytes==131072&&!out->request_flags)||(out->bytes==12288&&out->request_flags==0x8000)));}
     else if(memory==0xbee01002u){assert(d==17&&out->bytes==NVG_WORKER_RUSD_BYTES&&out->request_flags==1);}
     else assert(d==23&&(memory==0xbee01000u||memory==0xbee01001u)&&out->bytes==65536&&!out->request_flags);
     if(map_fail_clean){out->safe_failure=1;*status=0;return 5;}
-    out->linear=(memory==1||memory==2)?0x456000:memory==0xbee01000u?0x123000:memory==0xbee01001u?0x234000:0x345000;
-    out->address=(uintptr_t)((memory==1||memory==2)?heap_map_fixture:memory==0xbee01000u?map_fixture:memory==0xbee01001u?map_fixture2:map_rusd);
+    out->linear=(memory==1||memory==2||memory==3)?0x456000:memory==0xbee01000u?0x123000:memory==0xbee01001u?0x234000:0x345000;
+    out->address=(uintptr_t)((memory==1||memory==2||memory==3)?heap_map_fixture:memory==0xbee01000u?map_fixture:memory==0xbee01001u?map_fixture2:map_rusd);
     out->rm_live=out->io_live=1;out->reply_flags=0x10000|(out->request_flags&1);
     *status=0;map_starts++;return 0;
 }
 static int fixture_map_update(void *p,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,uint32_t *status){
-    (void)p;assert(c==17&&root==0x1234&&sub==0x789a&&(memory==0xbee01000u||memory==0xbee01001u));
-    assert(out->linear==(memory==0xbee01000u?0x123000:0x234000)&&out->address==(uintptr_t)(memory==0xbee01000u?map_fixture:map_fixture2));
+    (void)p;assert(c==17&&root==0x1234&&sub==0x789a&&(memory==3||memory==0xbee01000u||memory==0xbee01001u));
+    assert(out->linear==(memory==3?0x456000:memory==0xbee01000u?0x123000:0x234000)&&out->address==(uintptr_t)(memory==3?heap_map_fixture:memory==0xbee01000u?map_fixture:map_fixture2));
     out->linear=out->address;*status=0;map_updates++;return 0;
 }
 static int fixture_map_end(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,int cpu_only,uint32_t *status){
     (void)p;assert(c==17&&root==0x1234&&sub==0x789a);
-    if(memory==1||memory==2)assert(d==17&&out->address==(uintptr_t)heap_map_fixture);
+    if(memory==1||memory==2||memory==3)assert(d==17&&out->address==(uintptr_t)heap_map_fixture);
     else if(memory==0xbee01002u)assert(d==17&&out->address==(uintptr_t)map_rusd);
     else assert(d==23&&(memory==0xbee01000u||memory==0xbee01001u)&&out->address==(uintptr_t)(memory==0xbee01000u?map_fixture:map_fixture2));
     if(out->io_live){out->io_live=0;map_cpu_ends++;}
@@ -1076,8 +1077,24 @@ int main(void){
         struct nvg_rm_free hf={.root=oroot.object,.parent=oda.object,.object=hp.data.alloc.memory};
         assert(!nvg_guest_root_free(oc,&hf)&&!hf.status);
     }
+    struct nvg_heap32 lp={.root=oroot.object,.parent=oda.object,.function=2};
+    lp.data.alloc.owner=0x474c0000u;lp.data.alloc.memory=3;lp.data.alloc.flags=0x1400d;
+    lp.data.alloc.attr2=4;lp.data.alloc.size=524288;lp.data.alloc.range_end=UINT64_MAX;
+    assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_HEAP32,&lp)&&!lp.status);
+    int lf=nvg_guest_open("/dev/nvidiactl",2,0);assert(lf>=3);
+    struct nvg_linux_map_mem lm={.root=oroot.object,.device=osa.object,.memory=3,.length=524288,.flags=0x8000,.fd=lf};
+    assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&lm)&&!lm.status);
+    uint64_t local_address=0;
+    assert(!nvg_guest_map_claim(lf,524288,3,1,0,&local_address)&&local_address==(uintptr_t)heap_map_fixture);
+    struct nvg_linux_update_map lu={.root=oroot.object,.device=osa.object,.memory=3,.old_address=lm.linear,.new_address=local_address};
+    assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_UPDATE_MAPPING,&lu)&&!lu.status&&map_updates==3);
+    assert(!nvg_guest_close(lf));
+    assert(!nvg_guest_map_munmap(local_address,524288));
+    struct nvg_rm_free local_free={.root=oroot.object,.parent=oda.object,.object=3};
+    assert(!nvg_guest_root_free(oc,&local_free)&&!local_free.status);
+    puts("RM_WORKER_ICD_LOCAL_MAP_FIXTURE PASS: 512KiB arena, native mapping, update and two-phase release");
     puts("RM_WORKER_ICD_HEAP_MAP_FIXTURE PASS: control sink, exact owned allocation, claim and two-phase release");
-    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==8&&regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==6&&map_rm_ends==6);
+    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==9&&regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==7&&map_rm_ends==7);
     puts("RM_WORKER_RUSD_MAPPING_FIXTURE PASS: exact read-only RUSD bytes, rounded guest page, separate control sink and terminal release");
     puts("RM_WORKER_DUAL_USERMODE_FIXTURE PASS: concurrent BAR1 and BAR0 USERMODE objects, recycled guest fd, distinct addresses, cross-address refusal and terminal release");
     assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
