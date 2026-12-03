@@ -688,11 +688,11 @@ int nvg_guest_alloc_event(int fd,struct nvg_rm_alloc *arg,uint64_t data){
  * table's lock across the wait; the registry validates them again (a file
  * closed meanwhile yields EBADF there). Returns the ready count. */
 int nvg_guest_event_poll(const int *fds,const int16_t *events,int16_t *revents,size_t n,int timeout){
-    nvg_vfd tokens[64];
-    if(!n||n>64)return fail(22);
+    nvg_vfd tokens[128];
+    if(!n||n>128)return fail(22);
     pthread_mutex_lock(&lock);int rc=0;
     for(size_t i=0;i<n&&!rc;i++){
-        if(!live(fds[i]))rc=9;
+        if(!live(fds[i]))tokens[i]=0; /* registry reports POLLNVAL */
         else if(table[fds[i]].kind!=DEVICE)rc=95;
         else tokens[i]=table[fds[i]].token;
     }
