@@ -30,6 +30,9 @@
  *                             rules in NVG_AIR2NVVM_RULES, layout_resolve.h: the path without the driver's GLVC;
  *                             with records too, only compared with the driver's and logged as layout-check);
  *                             default "dp,cgopts,opt,local,records"; "none" keeps air2nvvm's GLVC as packed
+ *                             state (only the pipeline-state keys of dp and cgopts, for a GLVC that carries
+ *                             its own dp/cgopts from tools/dp_template.py; the register targets per CTA count are
+ *                             recomputed from the workgroup size)
  *   NVG_AIR2NVVM_RULES=file   rules for "layout" (tools/derive_resolved.py --no-lower --c-rules)
  *   NVG_AIR2NVVM_MODE=n       the compile mode of a substituted GLVC (req+0x208), default 3 (SOLID complete, the
  *                             dialect air2nvvm writes); the driver's own compiles use 1 (SOLID partial)
@@ -260,6 +263,36 @@ static int has(const char *list, const char *w) {
         if ((p == list || p[-1] == ',') && (p[k] == 0 || p[k] == ',')) return 1;
     return 0;
 }
+/* [start, end) of the block of top-level key "  key:" inside section sec (its line and the deeper lines after it) */
+static int key_block(const char *s, size_t n, const char *sec, const char *key, size_t *a, size_t *z) {
+    size_t sa, sz, k = strlen(key);
+    if (section(s, n, sec, &sa, &sz)) return -1;
+    for (size_t i = sa; i < sz;) {
+        const char *eol = memchr(s + i, '\n', sz - i);
+        size_t next = eol ? (size_t)(eol - s) + 1 : sz;
+        if (i + 2 + k + 1 <= sz && s[i] == ' ' && s[i + 1] == ' ' && !strncmp(s + i + 2, key, k) && s[i + 2 + k] == ':') {
+            size_t j = next;
+            while (j < sz && s[j] == ' ' && j + 2 < sz && s[j + 1] == ' ' && s[j + 2] == ' ') {
+                const char *nl = memchr(s + j, '\n', sz - j);
+                j = nl ? (size_t)(nl - s) + 1 : sz;
+            }
+            *a = i; *z = j; return 0;
+        }
+        i = next;
+    }
+    return -1;
+}
+/* the register limit per thread for 1..n resident CTAs as the driver writes it for sm_120 (tools/dp_template.py
+ * cta_reg_targets: 4 partitions of 16K registers, at most 48 warps and 24 CTAs per SM, rounded down to 8, cap 255) */
+static size_t cta_reg_targets(uint32_t threads, char *out, size_t cap) {
+    uint32_t warps = threads ? (threads + 31) / 32 : 1, n = 48 / warps < 24 ? 48 / warps : 24;
+    size_t k = (size_t)snprintf(out, cap, "  numCtaRegTargets: 0x%08X\n  ctaRegTargets:\n", n);
+    for (uint32_t c = 1; c <= n && k < cap; c++) {
+        uint32_t part = (warps * c + 3) / 4, r = 16384 / (32 * part) / 8 * 8;
+        k += (size_t)snprintf(out + k, cap - k, "    - %u\n", r > 255 ? 255 : r);
+    }
+    return k < cap ? k : cap - 1;
+}
 /* our GLVC with the chosen parts of the driver's YAML; returns a malloc'd blob */
 /* The words of a 264-byte type record in which the ICD's SPIR-V lowering writes where the pipeline layout put the
  * resource (descriptor kind, constant bank / heap location; words 26 of composites are the member count and stay
@@ -383,6 +416,29 @@ static unsigned char *splice_glvc(const struct glvc *ours, const struct glvc *ic
         if (!field(y.p, y.n, local[k], &a, &z) && !field(t, tn, local[k], &ta, &tz)) {
             splice(&y, a, z, t + ta, tz - ta); snprintf(note + strlen(note), notecap - strlen(note), "%s ", local[k]);
         }
+    /* "state": only the pipeline-state keys of the driver's dp and cgopts (render targets and blend, fragment
+     * output mask, outputs the next stage reads, vertex mode); everything else in ours stays: the device template
+     * and our shader's keys (tools/dp_template.py). The register targets follow the pipeline's workgroup size. */
+    if (has(what, "state")) {
+        static const char *const st[][2] = { {"dp", "fragmentOutputMask"}, {"dp", "numDeadOutputMask"}, {"dp", "deadOutputMask"},
+            {"dp", "blendOptMode"}, {"dp", "blendOptNumParams"}, {"dp", "blendOptParams"}, {"dp", "blendOptHasDepthStencilWrites"},
+            {"cgopts", "vertexMode"} };
+        unsigned nst = 0;
+        for (unsigned k = 0; k < sizeof st / sizeof *st; k++)
+            if (!key_block(y.p, y.n, st[k][0], st[k][1], &a, &z) && !key_block(t, tn, st[k][0], st[k][1], &ta, &tz)) {
+                char *v = malloc(tz - ta); if (!v) continue;
+                memcpy(v, t + ta, tz - ta); splice(&y, a, z, v, tz - ta); free(v); nst++;
+            }
+        size_t ca, cz;
+        if (!key_block(y.p, y.n, "cgopts", "numCtaRegTargets", &a, &z) && !key_block(y.p, y.n, "cgopts", "ctaRegTargets", &ca, &cz) && cz > a && ca >= z) {
+            uint32_t ls[3] = {1, 1, 1}; char num[32];
+            for (unsigned k = 0; k < 3; k++)
+                if (!field(y.p, y.n, local[k], &ta, &tz) && tz - ta < sizeof num) { memcpy(num, y.p + ta, tz - ta); num[tz - ta] = 0; ls[k] = (uint32_t)strtoul(num, NULL, 0); }
+            char regs[512]; size_t rn = cta_reg_targets(ls[0] * ls[1] * ls[2], regs, sizeof regs);
+            splice(&y, a, cz, regs, rn);
+        }
+        snprintf(note + strlen(note), notecap - strlen(note), "state(%u keys) ", nst);
+    }
     size_t rest = ours->n - ours->yaml_end;   /* NUL, tables, bitcode */
     *len = 24 + y.n + rest;
     unsigned char *out = malloc(*len);

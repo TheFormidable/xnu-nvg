@@ -49,6 +49,49 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 11 (air2nvvm's own dp and cgopts)
+
+After round 10, the driver's GLVC still supplied the whole dp and cgopts sections and glvOptLevel. Each key of
+those sections is now classed, in `tools/dp_template.py`, as one of three kinds:
+
+- device: the same in every compile of an execution model in captures n7g, n8 and n8s (VPC offsets, banks,
+  feature flags of this driver and GPU). They form a per-model template in `interpose/dp-templates/model-<m>.yaml`.
+  `derive` checks that no undeclared key varies: 0 do.
+- state: what the ICD knows from the pipeline, not from the shader. These are the render-target blend and formats,
+  the fragment output mask, the outputs the next stage reads, the vertex mode, and the workgroup size, which Metal
+  sets at dispatch.
+- shader: air2nvvm's own values. The shader and app hashes become our identity (SHA-256 of our bitcode). The SOLID
+  version and canReplaceConstantDepth stay ours. The shared memory comes from our threadgroup arrays. The register
+  targets per CTA count follow from the workgroup size, with a formula checked against all 83 compute compiles
+  captured: 4 partitions of 16K registers, at most 48 warps and 24 CTAs per SM, rounded down to 8 and capped at
+  255.
+
+`dp_template.py check`: on all 68 captured compiles of the 39 mapped shaders, our dp/cgopts plus the pipeline's state
+keys equal the driver's, apart from the hashes and the two keys we keep. Compiled on the CPU with NVIDIA's libraries
+(`harness/probe_stages`, mode 3), the NVuc code of all 39 is identical to that of the n10 splice. Only the NVuc
+header bytes that carry the hashes differ.
+
+- `interpose/payload/own/`: every mapped GLVC with its own dp/cgopts and glvOptLevel 2 (`dp_template.py payload`).
+- The hook's `NVG_AIR2NVVM_SPLICE` gains `state`: only the pipeline-state keys of the driver's dp/cgopts, with the
+  register targets recomputed from the pipeline's workgroup size. `test_splice_cpu.c` runs the hook's own splice
+  on files: on the 68 compiles, `state,local,records` gives byte-identical GLVCs to the Python twin.
+- `n11.map` is `n9.map` with `payload/own`. `n11l.map` is the same without textureWrite and texBufferWrite.
+
+With `NVG_AIR2NVVM_SPLICE=state,local,layout`, what still comes from the driver is only pipeline state (blend,
+formats, output masks, vertex mode, workgroup size). NVGMetal knows all of it from the Metal pipeline descriptor.
+
+Window n11:
+
+    # 1. suite: dp/cgopts and record words ours, only pipeline state from the driver
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS="capture n11l" s145/air2nvvm-run.sh n11 900 --tests-only
+    # 2. scene, against a driver reference of this window
+    AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n11s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n11l s145/air2nvvm-run.sh n11s 900 --scene-only \
+        --frames 600 --snapshot-frames 0,240,599 --reference $PWD/s145/runs/n11s-capture/report.json
+
+Expected: 45 of 45 and the scene with n10's PSNR, since the code is the same. Each substitution should log
+`state(N keys) layout(N words)`.
+
 ### Payload round 10 (record words from the pipeline layout, without the driver's GLVC)
 
 The step towards a GLVC contract without SPIR-V: the resolved words of each type record (descriptor kind,
