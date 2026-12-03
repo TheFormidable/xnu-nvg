@@ -67,11 +67,14 @@ struct nvg_addr_space {uint32_t object,map_flags,type;};
 _Static_assert(sizeof(struct nvg_usermode_params)==2&&sizeof(struct nvg_rusd_params)==8&&sizeof(struct nvg_addr_space)==12,"discovery resource ABI");
 /* Diagnostic-only Linux wrapper layouts, never forwarded as raw ioctls. */
 #define NVG_RM_REGISTER_MEMORY 0x3fu
+#define NVG_RM_LEGACY_LOCAL_USER 0x40u
+#define NVG_ESC_ALLOC_MEMORY_FD 0x27u
 #define NVG_IOCTL_ALLOC_MEMORY_FD UINT64_C(0xc0384627)
 #define NVG_IOCTL_MAP_MEMORY_FD UINT64_C(0xc038464e)
 #define NVG_IOCTL_UPDATE_MAPPING UINT64_C(0xc028465e)
 #define NVG_IOCTL_UNMAP_MEMORY UINT64_C(0xc020464f)
 struct nvg_linux_alloc_mem {uint32_t root,parent,object,cls,flags,pad;uint64_t memory,limit;uint32_t status,pad2;int32_t fd;uint32_t pad3;};
+typedef int (*nvg_legacy_local_fn)(void *,uintptr_t,struct nvg_linux_alloc_mem *);
 struct nvg_linux_map_mem {uint32_t root,device,memory,pad;uint64_t offset,length,linear;uint32_t status,flags;int32_t fd;uint32_t pad2;};
 struct nvg_linux_update_map {uint32_t root,device,memory,pad;uint64_t old_address,new_address;uint32_t status,pad2;};
 struct nvg_linux_unmap_mem {uint32_t root,device,memory,pad;uint64_t linear;uint32_t status,flags;};

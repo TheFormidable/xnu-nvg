@@ -506,7 +506,7 @@ static int next_memory_diag(int fd,unsigned long request,void *arg){
         else fprintf(stderr,"NVG_UNMAP_MEMORY_INPUT root=0x%x device=0x%x object=0x%x linear_present=%d flags=0x%x status=0x%x\n",p.f.root,p.f.device,p.f.memory,!!p.f.linear,p.f.flags,p.f.status);
         fflush(stderr);errno=saved;
     }
-    if(request==NVG_IOCTL_ALLOC_MEMORY_FD&&p.a.cls==NVG_RM_REGISTER_MEMORY){
+    if(request==NVG_IOCTL_ALLOC_MEMORY_FD&&(p.a.cls==NVG_RM_REGISTER_MEMORY||p.a.cls==NVG_RM_LEGACY_LOCAL_USER)){
         int rc=nvg_guest_alloc_register_memory(fd,&p.a);
         if(!rc){
 #ifdef __APPLE__
@@ -518,7 +518,7 @@ static int next_memory_diag(int fd,unsigned long request,void *arg){
 #endif
             if(nvg_io_take()){
                 int saved=errno;
-                fprintf(stderr,"NVG_REGISTER_MEMORY_RESULT object=0x%x limit=0x%llx status=0x%x source=native_rm\n",
+                fprintf(stderr,p.a.cls==NVG_RM_REGISTER_MEMORY?"NVG_REGISTER_MEMORY_RESULT object=0x%x limit=0x%llx status=0x%x source=native_rm\n":"NVG_LEGACY_FB_RESULT object=0x%x limit=0x%llx status=0x%x source=native_rm\n",
                     p.a.object,(unsigned long long)p.a.limit,p.a.status);fflush(stderr);errno=saved;
             }
         }

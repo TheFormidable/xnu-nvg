@@ -14,7 +14,7 @@ static int idx(void *p,uintptr_t c,uint32_t *o){(void)p;*o=(uint32_t)c+100;retur
 static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);calls++;return mode?5:0;}
 static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries,heap_allocs,heap_frees;
 static unsigned dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees,display_allocs,display_frees,extra_sub_freed,info_v2_calls;
-static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees;
+static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees,fb_allocs,fb_frees,fb_refuse;
 static int32_t numa_node=-1;
 static int attached_present=1;
 static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
@@ -86,6 +86,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
         a->status=0;return 0;
     }
     assert(a->root==0x1234);
+    if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
     if(a->object==0xbee02000u){assert(a->parent==0x6789);regmem_frees++;a->status=0;return 0;}
     if(a->object==0x9abd){assert(a->parent==0x6789);legacy_frees++;a->status=0;return 0;}
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
@@ -94,6 +95,14 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0x6789){assert(a->parent==a->root);devices_freed++;a->status=0;return 0;}
     assert(a->object==a->root&&!a->parent);
     freed++;a->status=0;return 0;
+}
+static int legacy_local(void *p,uintptr_t c,struct nvg_linux_alloc_mem *a){
+    (void)p;assert(c==23&&a->root==0x1234&&a->parent==0x6789&&
+        a->object==0xbeef0013&&a->cls==NVG_RM_LEGACY_LOCAL_USER&&a->flags==0x10000&&
+        a->limit==UINT64_C(0xffffffff)&&!a->memory&&a->fd==-1&&a->status==UINT32_MAX);
+    fb_allocs++;
+    if(fb_refuse){a->status=0x56;return 0;}
+    a->limit=UINT64_C(0x1dfffffff);a->status=0;return 0;
 }
 static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     (void)p;assert(c==17&&a->root==0x1234&&a->parent==0x6789&&a->function==2);
@@ -650,6 +659,7 @@ int main(void){
     mode=0;calls=closes=roots=freed=devices=devices_freed=0;
     assert(!nvg_vfd_init_roots(&ops,NULL,NULL,card,dev,idx,reg,alloc,release));
     assert(!nvg_vfd_enable_root_discovery(discovery));
+    assert(!nvg_vfd_enable_legacy_local(legacy_local));
     int oc=nvg_guest_open("/dev/nvidiactl",2,0),od=nvg_guest_open("/dev/nvidia0",2,0);
     assert(oc>=3&&od>=3);
     struct nvg_rm_card pc={0};assert(!nvg_guest_card(oc,&pc,1));
@@ -694,8 +704,16 @@ int main(void){
     struct nvg_rm_free rf={.root=oroot.object,.parent=oda.object,.object=rm.object};
     assert(!nvg_guest_root_free(oc,&rf)&&!rf.status&&regmem_frees==1);
     rm.limit=0;assert(!nvg_guest_ioctl_abi(od,NVG_IOCTL_ALLOC_MEMORY_FD,&rm)&&!rm.status&&regmem_allocs==2);
+    struct nvg_linux_alloc_mem fm={.root=oroot.object,.parent=oda.object,.object=0xbeef0013,
+        .cls=NVG_RM_LEGACY_LOCAL_USER,.flags=0x10000,.limit=UINT64_C(0xffffffff),.fd=-1};
+    fb_allocs=fb_frees=0;fb_refuse=1;
+    fm.fd=od;assert(nvg_guest_ioctl_abi(od,NVG_IOCTL_ALLOC_MEMORY_FD,&fm)==-1&&*e==95&&!fb_allocs);
+    fm.fd=-1;assert(!nvg_guest_ioctl_abi(od,NVG_IOCTL_ALLOC_MEMORY_FD,&fm)&&fm.status==0x56&&fb_allocs==1&&fm.limit==UINT64_C(0xffffffff));
+    fb_refuse=0;assert(!nvg_guest_ioctl_abi(od,NVG_IOCTL_ALLOC_MEMORY_FD,&fm)&&!fm.status&&fm.limit==UINT64_C(0x1dfffffff)&&fb_allocs==2);
+    fm.limit=UINT64_C(0xffffffff);assert(nvg_guest_ioctl_abi(od,NVG_IOCTL_ALLOC_MEMORY_FD,&fm)==-1&&*e==16&&fb_allocs==2);
+    puts("RM_WORKER_LEGACY_FB_FIXTURE PASS: native device callback, unmodified native refusal, legacy heap limit, no mapping and terminal free");
     puts("RM_WORKER_REGISTER_MEMORY_FIXTURE PASS: registered device route, exact NVOS02 profile, native alloc/free, address query and terminal ownership");
-    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==2&&regmem_frees==2);
+    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==2&&regmem_frees==2&&fb_frees==1);
     assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
     puts("RM_WORKER_OBSERVED_ATTACH_FIXTURE PASS: global attached GPU plus fresh identity, native registration, no synthetic attach or detach");
     puts("RM_WORKER_REGISTER_FIXTURE PASS: attached owned control, alias translation, bounded device allocation, terminal cleanup on success and uncertain failure");

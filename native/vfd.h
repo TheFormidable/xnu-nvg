@@ -44,6 +44,7 @@ int nvg_vfd_enable_va_dup(nvg_dup_fn);
 int nvg_vfd_va_dup(nvg_vfd,struct nvg_dup55 *);
 int nvg_vfd_heap(nvg_vfd,struct nvg_heap32 *);
 int nvg_vfd_alloc_register_memory(nvg_vfd,struct nvg_linux_alloc_mem *);
+int nvg_vfd_enable_legacy_local(nvg_legacy_local_fn);
 int nvg_vfd_worker_free_root(nvg_vfd);
 int nvg_vfd_init_hierarchy(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn,nvg_device_open_fn,nvg_index_fn,nvg_register_fn,nvg_root_alloc_fn,nvg_root_free_fn,nvg_gpu_info_fn);
 int nvg_vfd_gpu_info(nvg_vfd,struct nvg_rm_control *);
