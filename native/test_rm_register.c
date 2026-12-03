@@ -163,6 +163,11 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x400d){assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);a->status=0;return 0;}
+    if(a->data.alloc.flags==0xa0000&&a->data.alloc.attr==0xaa800000u){
+        assert(a->vaspace==0x89ab&&a->data.alloc.attr2==9&&a->data.alloc.size==131072&&
+               a->data.alloc.range_begin==UINT64_C(0x4000000)&&a->data.alloc.range_end==UINT64_C(0xdfffffffff));
+        a->data.alloc.memory=0x9ac0;a->data.alloc.offset=0x8000000;a->status=0;return 0;
+    }
     if(a->data.alloc.flags==0xa0000){assert(a->vaspace==0x89ab&&a->data.alloc.attr==0x4a800000u&&a->data.alloc.attr2==9);a->data.alloc.memory=a->data.alloc.size==131072?0x9ac0:0x9ac1;a->data.alloc.offset=a->data.alloc.size==131072?0x8000000:0x9000000;a->status=0;return 0;}
     if(a->data.alloc.flags==0x80110){assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x1234&&a->data.alloc.size==65536&&a->data.alloc.alignment==65536&&!a->data.alloc.attr&&a->data.alloc.offset==0x4000000);a->data.alloc.memory=0x9abe;a->status=0;return 0;}
     assert(a->data.alloc.owner==0x1234&&a->data.alloc.flags==0x8000&&a->data.alloc.attr==0xa000000&&a->data.alloc.size==4096);
@@ -175,6 +180,11 @@ static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
 }
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&(q->client==0x1234||q->client==0x1235));
+    if(q->cmd==0x2080200au){
+        const uint32_t *v=(const void*)(uintptr_t)q->params;
+        assert(q->client==0x1234&&q->object==0x789a&&q->size==8&&v[0]==2&&v[1]==2);
+        q->status=0;return 0;
+    }
     if(q->cmd==NVG_ZBC_TABLE_SIZE){
         struct nvg_zbc_table_size *z=(void*)(uintptr_t)q->params;
         assert(q->client==0x1235&&q->object==0xbee01003u&&q->size==12&&z->type>=1&&z->type<=3&&!z->start&&!z->end);
@@ -588,6 +598,24 @@ int main(void){
                 struct nvg_rm_free hf={.root=a.object,.parent=dc.object,.object=1};
                 assert(!nvg_guest_root_free(c,&hf)&&!hf.status);
             }
+            struct nvg_heap32 ih={.root=a.object,.parent=dc.object,.function=2,.vaspace=vc.object};
+            ih.data.alloc.owner=a.object;ih.data.alloc.flags=0xa0000;ih.data.alloc.attr=0xaa800000u;
+            ih.data.alloc.attr2=9;ih.data.alloc.size=131072;
+            ih.data.alloc.range_begin=UINT64_C(0x4000000);ih.data.alloc.range_end=UINT64_C(0xdfffffffff);
+            struct nvg_heap32 invalid_ih=ih;invalid_ih.data.alloc.range_end++;
+            assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&invalid_ih)==-1&&*e==95);
+            invalid_ih=ih;invalid_ih.vaspace=0x89ab;
+            assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&invalid_ih)==-1&&*e==95);
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&ih)&&!ih.status&&ih.data.alloc.memory==0x9ac0&&ih.data.alloc.offset==0x8000000);
+            struct nvg_rm_free ihf={.root=a.object,.parent=dc.object,.object=ih.data.alloc.memory};
+            assert(!nvg_guest_root_free(c,&ihf)&&!ihf.status);
+            uint32_t boost[2]={2,2};
+            struct nvg_rm_control boostq={.client=a.object,.object=sc.object,.cmd=0x2080200au,.params=(uintptr_t)boost,.size=8};
+            boost[1]=UINT32_MAX;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==95);
+            boost[1]=2;boostq.object=0x789a;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==22);
+            boostq.object=sc.object;assert(!nvg_guest_gpu_info(c,&boostq)&&!boostq.status);
+            puts("RM_WORKER_ICD_VIRTUAL_ARENA_FIXTURE PASS: exact range, owned VA, native reservation and free");
+            puts("RM_WORKER_PERF_BOOST_FIXTURE PASS: two seconds, owned subdevice, indefinite and foreign refusal");
             puts("RM_WORKER_ICD_HEAP_FIXTURE PASS: exact 128KiB/8448-byte profiles, full range sentinel and free");
             struct nvg_tsg_params tp={.vaspace=vc.object,.engine=1};
             struct nvg_rm_alloc64 ta={.root=a.object,.parent=dc.object,.object=0xcef80000,.cls=NVG_RM_TSG,.params=(uintptr_t)&tp};
