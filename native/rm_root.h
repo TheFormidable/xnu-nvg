@@ -33,6 +33,10 @@ _Static_assert(sizeof(struct nvg_rm_free)==16&&offsetof(struct nvg_rm_free,statu
  * enabled; all unused union bytes are zeroed before entering RM. */
 #define NVG_IOCTL_HEAP32 UINT64_C(0xc0b8464a)
 #define NVG_ESC_HEAP32 0x4au
+#define NVG_IOCTL_ATTACH_GPUS_FD UINT64_C(0xc08046d4)
+#define NVG_ATTACH_FD_MAX 32u
+struct nvg_attach_fd {uint32_t ids[NVG_ATTACH_FD_MAX];};
+_Static_assert(sizeof(struct nvg_attach_fd)==128,"attach GPU fd ABI");
 #define NVG_IOCTL_DUP_OBJECT UINT64_C(0xc01c4634)
 struct nvg_heap_alloc {
     uint32_t owner,memory,type,flags,attr,format,compr,zcull,stride,width,height,pad;

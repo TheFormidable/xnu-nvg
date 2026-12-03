@@ -50,6 +50,7 @@ int ioctl(int fd,unsigned long req,...){
     else if(req==0xc0104629UL){kind="free";bytes=16;status_off=12;}
     else if(req==0xc0b8464aUL){kind="heap";bytes=184;status_off=20;}
     else if(req==0xc01c4634UL){kind="dup";bytes=28;status_off=24;}
+    else if(req==0xc08046d4UL){kind="attach_fd";bytes=128;}
     int trace=nvidia_fd(fd);
     unsigned long long id=trace?atomic_fetch_add(&seq,1):0;
     int have=trace&&bytes&&arg&&copy_local(in,arg,bytes);
@@ -82,6 +83,13 @@ int ioctl(int fd,unsigned long req,...){
             else if(selector==18)snprintf(extra,sizeof(extra),
                 ",\"type\":%u,\"attr\":%u,\"align_flags\":%u,\"align_size\":%llu",
                 u32(in,40),u32(in,44),u32(in,48),(unsigned long long)u64(in,56));
+        }
+        if(have&&!strcmp(kind,"attach_fd")){
+            unsigned count=0,first_slot=0;uint32_t first=0;
+            for(unsigned k=0;k<32;k++)if(u32(in,k*4)){
+                if(!count){first=u32(in,k*4);first_slot=k;}count++;
+            }
+            snprintf(extra,sizeof(extra),",\"gpu\":%u,\"nonzero\":%u,\"first_slot\":%u",first,count,first_slot);
         }
         size_t used=strlen(extra);
         if(have&&(!strcmp(kind,"alloc")||!strcmp(kind,"free")||!strcmp(kind,"dup")||!strcmp(kind,"heap")||!strcmp(kind,"control"))){

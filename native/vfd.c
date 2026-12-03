@@ -7,7 +7,7 @@
 #define MAX 128
 #define DISCOVERY_ROOT_MAX 8
 struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory;int probed,attached,numa_known;int32_t numa;};
-struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
+struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie,attach_cookie;int attach_pinned;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;};
 struct handle {nvg_vfd token;unsigned object;};
 static struct object objects[MAX];
 static struct handle handles[MAX];
@@ -185,6 +185,59 @@ static int discovery_registration_allowed(const struct object *p){
     for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++)
         if(p->roots[k].handle&&p->roots[k].attached)return 1;
     return 0;
+}
+/* Linux NV_ESC_ATTACH_GPUS_TO_FD holds a device reference per nonzero
+ * GPU ID until the control file description is destroyed. Darwin has no
+ * Linux nvidia_dev_get; retain a real registered device user client
+ * against the target control connection instead. No export/mapping implied.
+ * Current worker supports exactly one physical GPU and a 32-word request. */
+int nvg_vfd_attach_gpus_fd(nvg_vfd fd,const struct nvg_attach_fd *arg){
+    if(!arg)return 14;
+    uint32_t gpu=0;
+    for(unsigned k=0;k<NVG_ATTACH_FD_MAX;k++)if(arg->ids[k]){
+        if(gpu)return 22;
+        gpu=arg->ids[k];
+    }
+    if(!gpu)return 22;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        if(o->device)rc=25;
+        else if(!heap_query||!root_discovery||!register_query||!device_open||!card_query||!index_query)rc=95;
+        else if(o->attach_pinned||o->root_uncertain)rc=16;
+        else{
+            int known=0;
+            for(unsigned j=0;j<MAX;j++)if(objects[j].refs&&!objects[j].device&&
+                objects[j].card_known&&objects[j].gpu_id==gpu&&discovery_registration_allowed(&objects[j])){
+                for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++){
+                    const struct discovery_root *r=&objects[j].roots[k];
+                    if(r->handle&&r->attached&&r->numa_known&&r->device_native)known=1;
+                }
+            }
+            rc=known?0:22;
+            struct nvg_rm_card card={0};
+            if(!rc)rc=card_query(context,o->cookie,&card);
+            if(!rc&&(card.valid!=1||card.pci.vendor_id!=0x10de||!card.pci.device_id||
+                       card.minor_number||card.gpu_id!=gpu||card.pci.slot>31||card.pci.function>7))rc=5;
+            uint32_t index=0;
+            if(!rc)rc=index_query(context,o->cookie,&index);
+            if(!rc&&index>INT32_MAX)rc=5;
+            uintptr_t cookie=0;
+            if(!rc){
+                rc=device_open(context,&cookie);
+                if(!rc){
+                    rc=register_query(context,cookie,index);
+                    if(rc)ops.close(context,cookie);
+                    else{
+                        o->attach_cookie=cookie;o->attach_pinned=1;
+                        o->card_known=1;o->gpu_id=gpu;
+                    }
+                }
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_register(nvg_vfd child,nvg_vfd parent){
     pthread_mutex_lock(&lock);
@@ -1732,6 +1785,7 @@ static void release_object(unsigned j){
     struct object *o=&objects[j];
     if(!--o->refs){
         unsigned parent=o->parent_plus_one;
+        if(o->attach_pinned)ops.close(context,o->attach_cookie);
         ops.close(context,o->cookie);
         memset(o,0,sizeof(*o));
         if(parent)release_object(parent-1);

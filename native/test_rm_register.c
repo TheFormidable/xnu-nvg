@@ -298,6 +298,24 @@ int main(void){
             assert(!nvg_guest_root_alloc(c,&vc)&&!vc.status);
 #endif
             assert(vas==2&&vp.base==UINT64_C(0x10000)&&vp.size==UINT64_C(0x10000000000));
+            int export_fd=nvg_guest_open("/dev/nvidiactl",2,0);
+            assert(export_fd>=3);
+            struct nvg_attach_fd attach={0};
+            assert(nvg_guest_ioctl_abi(export_fd,NVG_IOCTL_ATTACH_GPUS_FD,&attach)==-1&&*e==22&&calls==1);
+            attach.ids[0]=0x101;
+            assert(nvg_guest_ioctl_abi(export_fd,NVG_IOCTL_ATTACH_GPUS_FD,&attach)==-1&&*e==22&&calls==1);
+            attach.ids[0]=0x100;attach.ids[1]=0x100;
+            assert(nvg_guest_ioctl_abi(export_fd,NVG_IOCTL_ATTACH_GPUS_FD,&attach)==-1&&*e==22&&calls==1);
+            attach.ids[1]=0;
+            assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_ATTACH_GPUS_FD,&attach)==-1&&*e==25&&calls==1);
+            assert(!nvg_guest_ioctl_abi(export_fd,NVG_IOCTL_ATTACH_GPUS_FD,&attach)&&calls==2);
+            int export_alias=nvg_guest_dup(export_fd,3,0);
+            assert(export_alias>=3);
+            assert(nvg_guest_ioctl_abi(export_alias,NVG_IOCTL_ATTACH_GPUS_FD,&attach)==-1&&*e==16&&calls==2);
+            assert(!nvg_guest_close(export_fd)&&!closes);
+            assert(!nvg_guest_close(export_alias)&&closes==2&&order[0]==23&&order[1]==17);
+            calls=1;closes=0;
+            puts("RM_WORKER_ATTACH_FD_FIXTURE PASS: native device pin, exact GPU, alias lifetime, final close");
             struct nvg_rm_alloc64 b={.cls=NVG_ROOT_LEGACY};
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&b)&&!b.status&&b.object==0x1235);
             struct nvg_gpu_probed_ids b_ids={0};

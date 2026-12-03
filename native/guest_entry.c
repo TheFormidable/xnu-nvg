@@ -302,7 +302,7 @@ static int heap_diag(int fd,void *arg){
             (mach_vm_address_t)(uintptr_t)arg,sizeof(h),
             (mach_vm_address_t)(uintptr_t)&h,&copied);
         if(kr==KERN_SUCCESS&&copied==sizeof(h)){
-            fprintf(stderr,"NVG_HEAP32_INPUT diagnostic_only=1 root=0x%x parent=0x%x function=%u vaspace=0x%x ivc=%d status=0x%x total=0x%llx free=0x%llx\n",
+            fprintf(stderr,"NVG_HEAP32_INPUT diagnostic_only=0 root=0x%x parent=0x%x function=%u vaspace=0x%x ivc=%d status=0x%x total=0x%llx free=0x%llx\n",
                 h.root,h.parent,h.function,h.vaspace,(int)h.ivc,h.status,
                 (unsigned long long)h.total,(unsigned long long)h.free);
             if(h.function==5)
@@ -417,6 +417,37 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
             int saved=errno;
             fprintf(stderr,"NVG_NUMA_RESULT source=guest_disabled_topology nid=%d status=%d mem_size=%llu offline_count=%u\n",
                 arg->nid,arg->status,(unsigned long long)arg->mem_size,arg->count);
+            fflush(stderr);errno=saved;
+        }
+        return ioctl_result(fd,request,rc);
+    }
+    if(request==NVG_IOCTL_ATTACH_GPUS_FD){
+        va_list ap;va_start(ap,request);
+        const struct nvg_attach_fd *arg=va_arg(ap,const struct nvg_attach_fd *);
+        va_end(ap);
+        if(!arg){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+        struct nvg_attach_fd input={0};
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(mach_vm_address_t)(uintptr_t)arg,
+            sizeof(input),(mach_vm_address_t)(uintptr_t)&input,&copied);
+        if(kr!=KERN_SUCCESS||copied!=sizeof(input)){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}
+#else
+        memcpy(&input,arg,sizeof(input));
+#endif
+        unsigned count=0,first_slot=0;uint32_t first=0;
+        for(unsigned k=0;k<NVG_ATTACH_FD_MAX;k++)if(input.ids[k]){
+            if(!count){first=input.ids[k];first_slot=k;}count++;
+        }
+        if(nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_ATTACH_FD_INPUT fd=%d gpu=0x%x nonzero=%u first_slot=%u\n",fd,first,count,first_slot);
+            fflush(stderr);errno=saved;
+        }
+        int rc=nvg_guest_attach_gpus_fd(fd,&input);
+        if(!rc&&nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_ATTACH_FD_RESULT fd=%d gpu=0x%x source=registered_native_device\n",fd,first);
             fflush(stderr);errno=saved;
         }
         return ioctl_result(fd,request,rc);

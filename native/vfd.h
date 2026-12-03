@@ -32,6 +32,7 @@ int nvg_vfd_init_devices(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,
 int nvg_vfd_index(nvg_vfd,uint32_t *);
 int nvg_vfd_init_registration(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn,nvg_device_open_fn,nvg_index_fn,nvg_register_fn);
 int nvg_vfd_register(nvg_vfd,nvg_vfd);
+int nvg_vfd_attach_gpus_fd(nvg_vfd,const struct nvg_attach_fd *);
 int nvg_vfd_numa_info(nvg_vfd,struct nvg_numa_info *);
 int nvg_vfd_init_roots(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn,nvg_device_open_fn,nvg_index_fn,nvg_register_fn,nvg_root_alloc_fn,nvg_root_free_fn);
 int nvg_vfd_root_alloc(nvg_vfd,struct nvg_rm_alloc *);
