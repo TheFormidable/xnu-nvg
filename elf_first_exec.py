@@ -103,7 +103,7 @@ def run_child(args):
         def flush_import_trace():
             if args.rm_query:
                 from worker_rm import snapshot
-                emit('rm_observed',profile='root_only' if args.rm_roots else 'query_only',**snapshot(abi.lib))
+                emit('rm_observed',profile='root_registration' if args.rm_roots else 'query_only',**snapshot(abi.lib))
             if trace_state is not None:
                 from import_trace import report
                 report(trace_state,mapped,emit)
@@ -215,7 +215,7 @@ def main():
     p.add_argument('--trace-imports',action='store_true',help='record bound JUMP_SLOT entries in the disposable diagnostic worker')
     p.add_argument('--trace-io',action='store_true',help='bounded path, syscall and explicit vsnprintf diagnostics after constructors')
     p.add_argument('--rm-query',action='store_true',help='enable real query-only NVRM backend after physical version/card validation')
-    p.add_argument('--rm-roots',action='store_true',help='opt-in root-only allocation/free in addition to --rm-query; no child objects or GPU submission')
+    p.add_argument('--rm-roots',action='store_true',help='opt-in root allocation/free and owned device registration in addition to --rm-query; no child objects or GPU submission')
     p.add_argument('--child',action='store_true')
     a=p.parse_args()
     if a.extra_inventory is None:a.extra_inventory=['eglcore-report.json']

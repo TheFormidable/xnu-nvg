@@ -24,8 +24,8 @@ def snapshot(lib):
     return {name:getattr(s,name) for name,_ in s._fields_}
 def start(abi,version,emit,roots=False):
     lib=abi.lib
-    profile='root_only' if roots else 'query_only'
-    init=fn(lib,'nvg_nvrm_start_root_probe' if roots else 'nvg_nvrm_start',[])
+    profile='root_registration' if roots else 'query_only'
+    init=fn(lib,'nvg_nvrm_start_worker_roots' if roots else 'nvg_nvrm_start',[])
     rc=init()
     require(rc==0,'RM backend start refused: '+str(rc))
     opened=[]

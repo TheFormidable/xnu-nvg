@@ -133,7 +133,13 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
     if(request==NVG_IOCTL_REGISTER_FD){
         va_list ap;va_start(ap,request);
         const struct nvg_rm_register *arg=va_arg(ap,const struct nvg_rm_register *);
-        va_end(ap);return ioctl_result(fd,request,nvg_guest_register(fd,arg));
+        va_end(ap);
+        if(arg&&nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_REGISTER_FD device_fd=%d control_fd=%d\n",fd,arg->ctl_fd);
+            fflush(stderr);errno=saved;
+        }
+        return ioctl_result(fd,request,nvg_guest_register(fd,arg));
     }
     if(request==NVG_IOCTL_RM_ALLOC64){
         va_list ap;va_start(ap,request);

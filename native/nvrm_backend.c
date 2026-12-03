@@ -606,6 +606,8 @@ static int start_backend(int registration,int roots){
 int nvg_nvrm_start(void){return start_backend(0,0);}
 int nvg_nvrm_start_registration_probe(void){return start_backend(1,0);}
 int nvg_nvrm_start_root_probe(void){return start_backend(0,1);}
+/* Combined registration and discovery; never bind selector 3 or enable child allocation. */
+int nvg_nvrm_start_worker_roots(void){return start_backend(1,1);}
 int nvg_nvrm_start_hierarchy_probe(void){return start_backend(0,2);}
 int nvg_nvrm_start_mapping_probe(void){return start_backend(0,3);}
 int nvg_nvrm_start_dma_probe(void){return start_backend(0,4);}
@@ -630,6 +632,7 @@ int nvg_nvrm_stats(struct nvg_nvrm_stats *out){
 int nvg_nvrm_start(void){return 95;}
 int nvg_nvrm_start_registration_probe(void){return 95;}
 int nvg_nvrm_start_root_probe(void){return 95;}
+int nvg_nvrm_start_worker_roots(void){return 95;}
 int nvg_nvrm_start_hierarchy_probe(void){return 95;}
 int nvg_nvrm_start_mapping_probe(void){return 95;}
 int nvg_nvrm_start_dma_probe(void){return 95;}

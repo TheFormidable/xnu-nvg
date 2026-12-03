@@ -2,6 +2,7 @@
 #include "vfd.h"
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 static unsigned calls,closes,mode;
 static uintptr_t order[8];
 int *nvg_errno_location(void);
@@ -11,6 +12,32 @@ static int caps(void *p,uintptr_t c,uint64_t *o){(void)p;assert(c==17);*o=7;retu
 static void cl(void *p,uintptr_t c){(void)p;order[closes++]=c;}
 static int idx(void *p,uintptr_t c,uint32_t *o){(void)p;*o=(uint32_t)c+100;return 0;}
 static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);calls++;return mode?5:0;}
+static unsigned roots,freed;
+static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
+    (void)p;assert(c==17);out->valid=1;out->pci.vendor_id=0x10de;
+    out->pci.device_id=0x2d83;out->gpu_id=0x100;return 0;
+}
+static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
+    (void)p;assert(c==17&&a->cls==NVG_ROOT_CLIENT&&!a->root&&!a->parent&&!a->object);
+    roots++;a->object=0x1234;a->status=0;return 0;
+}
+static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
+    (void)p;assert(c==17&&a->root==0x1234&&a->object==a->root&&!a->parent);
+    freed++;a->status=0;return 0;
+}
+static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
+    (void)p;assert(c==17&&q->client==0x1234&&q->object==q->client);
+    if(q->cmd==NVG_GPU_PROBED_IDS){
+        struct nvg_gpu_probed_ids *a=(void*)(uintptr_t)q->params;
+        assert(q->size==sizeof(*a));
+        memset(a->ids,0xff,sizeof(a->ids));memset(a->excluded,0xff,sizeof(a->excluded));a->ids[0]=0x100;
+    }else{
+        assert(q->cmd==NVG_GPU_ATTACH_IDS&&q->size==132);
+        struct nvg_gpu_attach_ids *a=(void*)(uintptr_t)q->params;
+        assert(a->ids[0]==0x100&&a->ids[1]==UINT32_MAX);a->failed_id=UINT32_MAX;
+    }
+    q->status=0;return 0;
+}
 int main(void){
     struct nvg_vfd_ops ops={ctl,caps,cl};
     int *e=nvg_errno_location();
@@ -38,4 +65,34 @@ int main(void){
         assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
     }
     puts("RM_REGISTER_FIXTURE PASS: typed fd translation, duplicate refusal, retained control, alias cleanup and ambiguous error lifetime");
+    for(mode=0;mode<2;mode++){
+        calls=closes=roots=freed=0;
+        assert(!nvg_vfd_init_roots(&ops,NULL,NULL,card,dev,idx,reg,alloc,release));
+        assert(!nvg_vfd_enable_root_discovery(discovery));
+        int c=nvg_guest_open("/dev/nvidiactl",2,0),d=nvg_guest_open("/dev/nvidia0",2,0);
+        assert(c>=3&&d>=3);
+        struct nvg_rm_register x={.ctl_fd=c};
+        assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_REGISTER_FD,&x)==-1&&*e==22&&!calls);
+        struct nvg_rm_card physical={0};assert(!nvg_guest_card(c,&physical,1));
+        struct nvg_rm_alloc64 a={.cls=NVG_ROOT_LEGACY};
+        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&a)&&!a.status&&a.object==0x1234&&roots==1);
+        assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_REGISTER_FD,&x)==-1&&*e==22&&!calls);
+        struct nvg_gpu_probed_ids ids={0};
+        struct nvg_rm_control q={.client=a.object,.object=a.object,.cmd=NVG_GPU_PROBED_IDS,.params=(uintptr_t)&ids,.size=sizeof(ids)};
+        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
+        struct nvg_gpu_attach_ids at={0};at.ids[0]=0x100;at.ids[1]=UINT32_MAX;
+        q.cmd=NVG_GPU_ATTACH_IDS;q.params=(uintptr_t)&at;q.size=sizeof(at);
+        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
+        int alias=nvg_guest_dup(c,3,0);assert(alias>=3);
+        x.ctl_fd=alias;
+        assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_REGISTER_FD,&x)==(mode?-1:0)&&calls==1&&x.ctl_fd==alias);
+        if(mode)assert(*e==5);
+        assert(nvg_guest_ioctl_abi(d,NVG_IOCTL_REGISTER_FD,&x)==-1&&*e==16&&calls==1);
+        struct nvg_rm_alloc child={.root=a.object,.parent=a.object,.cls=NVG_RM_DEVICE};
+        assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC,&child)==-1&&*e==95&&roots==1);
+        assert(!nvg_guest_close(alias)&&!closes);
+        assert(!nvg_guest_worker_close_rm()&&freed==1&&closes==2&&order[0]==23&&order[1]==17);
+        assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
+    }
+    puts("RM_WORKER_REGISTER_FIXTURE PASS: attached owned control, alias translation, no child allocation, terminal cleanup on success and uncertain failure");
 }

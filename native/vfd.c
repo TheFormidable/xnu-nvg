@@ -178,6 +178,12 @@ int nvg_vfd_index(nvg_vfd fd,uint32_t *out){
 /* One directed edge device -> control, never guest fd numbers in RM.
  * Pin parent even on transport failure: RM may have committed before a
  * malformed reply. Retrying on that device is refused; close to recover. */
+static int discovery_registration_allowed(const struct object *p){
+    if(!p->card_known||p->root_uncertain)return 0;
+    for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++)
+        if(p->roots[k].handle&&p->roots[k].attached)return 1;
+    return 0;
+}
 int nvg_vfd_register(nvg_vfd child,nvg_vfd parent){
     pthread_mutex_lock(&lock);
     int i=find(child),j=find(parent),rc=9;
@@ -187,6 +193,7 @@ int nvg_vfd_register(nvg_vfd child,nvg_vfd parent){
         if(!c->device||p->device||ci==pi)rc=22;
         else if(c->parent_plus_one)rc=16;
         else if(!register_query)rc=95;
+        else if(root_discovery&&!discovery_registration_allowed(p))rc=22;
         else{
             uint32_t index=0;
             rc=index_query(context,p->cookie,&index);
