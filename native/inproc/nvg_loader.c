@@ -495,7 +495,21 @@ static int load(void) {
     note("icd negotiated version=%u manifest=%.16s", v, M.sha);
     return 0;
 }
-static void once(void) { g_state = load() ? -1 : 1; if (g_state < 0) note("REFUSED %s", g_error); }
+/* NVG_IO_TRACE=1: the ABI runtime's file, path, syscall and stdio bridges print their first 512 operations each
+   (NVG_IO lines on stderr: operation, result, guest errno, path). For finding what a vendor library asks of the
+   host and does not get, e.g. why NVIDIA's on-disk shader cache stays empty. */
+static void io_trace_on(void) {
+    const char *e = getenv("NVG_IO_TRACE");
+    if (!e || e[0] != '1' || !M.abi) return;
+    static const char *const names[] = { "nvg_fs_trace_enable", "nvg_path_trace_enable", "nvg_syscall_trace_enable",
+                                         "nvg_stdio_trace_enable", "nvg_device_trace_enable", "nvg_consumer_trace_enable" };
+    for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++) {
+        void (*fn)(void) = (void (*)(void))dlsym(M.abi, names[i]);
+        if (fn) fn();
+        note("io trace %s %s", names[i], fn ? "on" : "absent");
+    }
+}
+static void once(void) { g_state = load() ? -1 : 1; if (g_state < 0) note("REFUSED %s", g_error); else io_trace_on(); }
 int nvg_inproc_load(void) { pthread_once(&g_once, once); return g_state > 0 ? 0 : -1; }
 void *nvg_inproc_gipa(void) { return nvg_inproc_load() ? NULL : (void *)g_gipa; }
 uint32_t nvg_inproc_icd_version(void) { return g_icd_version; }
