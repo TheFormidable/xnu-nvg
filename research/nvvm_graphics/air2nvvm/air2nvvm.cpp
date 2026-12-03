@@ -34,6 +34,7 @@
 #include "llvm/Analysis/ConstantFolding.h"
 #include "llvm/Analysis/Utils/Local.h"
 #include "llvm/IR/CFG.h"
+#include "llvm/IR/ReplaceConstant.h"
 #include "llvm/ADT/PostOrderIterator.h"
 #include "llvm/Transforms/Utils/Cloning.h"
 #include <cmath>
@@ -185,7 +186,7 @@ struct Ctx {
     auto f = decl(n, g->getType(), {g->getType(), st, i32(), i32(), i32()});
     return B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), i});
   }
-  // &g->member0[i] as a GEP instruction: only the storage-buffer base (lowerSsboAccess turns every access through
+  // &g->member0[i] as a GEP instruction: only the storage-buffer base (lowerWordAccess turns every access through
   // it into NVIDIA's accesschain form). Descriptors themselves are always addressed with nv.glv.accesschain: with the
   // record words the ICD resolves (glvc_splice.py records) it compiles to the driver's own constant-bank reads, where
   // a GEP became a global load (CONTRACT.md §11e).
@@ -1171,36 +1172,46 @@ static void normalizeAddressSpaces(Ctx &X, Function *F) {
   }
 }
 
-// [[buffer(n)]] bound as a storage buffer: every access through a pointer derived from its base becomes NVIDIA's
-// typed form, nv.glv.accesschain(@buf, word index) + nv.glv.load/store on 32-bit words, with the pointer arithmetic
-// carried as an i32 byte offset. A native load or store through a pointer into the block makes NVIDIA's compiler
-// treat the block as a relocated global variable instead of a descriptor (NVuc section 59, which the ICD never
-// patches: Xid 13 on the RTX 5050 in window n4).
-static void lowerSsboAccess(Ctx &X, Function *F) {
-  if (X.ssboG.empty()) return;
+// Memory NVIDIA's compiler only addresses through its typed access forms: every access through a pointer derived from
+// one of these blocks becomes nv.glv.accesschain(block, word index) + nv.glv.load/store on 32-bit words, with the
+// pointer arithmetic carried as an i32 byte offset.
+//  - [[buffer(n)]] bound as a storage buffer (struct { [0 x i32] } in addrspace(1)): a native load or store through a
+//    pointer into the block makes the compiler treat it as a relocated global variable instead of a descriptor (NVuc
+//    section 59, which the ICD never patches: Xid 13 on the RTX 5050 in window n4).
+//  - threadgroup memory (addrspace(3) globals, retyped to [N x i32]): native accesses compile, but the compiler places
+//    the variable at shared offset 0x100, outside the block the ICD sizes; the threadgroup barrier test then reads 0
+//    (window n5). The accesschain form compiles to the driver's own STS/LDS [R.X4] (CONTRACT.md §11f).
+struct WordBlock {
+  GlobalVariable *g;   // the typed global the access chain starts at
+  unsigned as;         // 1 storage buffer, 3 threadgroup
+};
+// roots: pointer values that point at byte 0 of a block (the storage-buffer base GEPs, the original threadgroup
+// globals); every pointer derived from them through GEP/phi/select is tracked
+static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlock> &roots) {
+  if (roots.empty()) return;
   const DataLayout &DL = F->getParent()->getDataLayout();
   IRBuilder<> &B = X.B;
   Type *i32 = B.getInt32Ty();
-  std::map<Value *, GlobalVariable *> buf;  // tracked pointer -> its storage buffer
+  std::map<Value *, const WordBlock *> buf;  // tracked pointer -> its block
+  std::map<Value *, Value *> off;            // tracked pointer -> i32 byte offset into its block
   std::vector<Value *> work;
-  for (auto &kv : X.ssboG)
-    for (User *u : kv.second->users())
-      if (auto *g = dyn_cast<GetElementPtrInst>(u); g && g->getFunction() == F) { buf[g] = kv.second; work.push_back(g); }
+  for (auto &kv : roots) { buf[kv.first] = &kv.second; off[kv.first] = B.getInt32(0); work.push_back(kv.first); }
   auto bad = [](Instruction *I, const Twine &why) {
     std::string t; raw_string_ostream os(t); I->print(os);
-    fail("resource", "storage-buffer pointer " + why + ": " + StringRef(os.str()).trim().substr(0, 160));
+    fail("resource", "storage-buffer or threadgroup pointer " + why + ": " + StringRef(os.str()).trim().substr(0, 160));
   };
   while (!work.empty()) {
     Value *p = work.back(); work.pop_back();
     for (User *u : p->users()) {
       auto *I = dyn_cast<Instruction>(u);
-      if (!I) fail("resource", "storage-buffer pointer used by a constant");
+      if (!I) fail("resource", "storage-buffer or threadgroup pointer used by a constant");
+      if (I->getFunction() != F) bad(I, "used outside the entry point");
       bool ptrResult = isa<GetElementPtrInst>(I) || isa<PHINode>(I) || isa<SelectInst>(I);
       if (auto *sel = dyn_cast<SelectInst>(I); sel && sel->getCondition() == p) bad(I, "used as a condition");
       if (auto *g = dyn_cast<GetElementPtrInst>(I); g && g->getPointerOperand() != p) bad(I, "used as a GEP index");
       if (ptrResult) {
         auto it = buf.find(I);
-        if (it != buf.end()) { if (it->second != buf[p]) bad(I, "mixes two buffers"); continue; }
+        if (it != buf.end()) { if (it->second != buf[p]) bad(I, "mixes two blocks"); continue; }
         buf[I] = buf[p]; work.push_back(I);
       } else if (auto *ld = dyn_cast<LoadInst>(I)) {
         if (ld->isAtomic()) bad(I, "with an atomic load");
@@ -1219,7 +1230,6 @@ static void lowerSsboAccess(Ctx &X, Function *F) {
     }
   }
   // byte offsets: phis first (empty), then GEPs/selects in reverse post-order, then the phis' incoming offsets
-  std::map<Value *, Value *> off;
   for (auto &kv : buf)
     if (auto *phi = dyn_cast<PHINode>(kv.first)) {
       B.SetInsertPoint(phi);
@@ -1228,10 +1238,9 @@ static void lowerSsboAccess(Ctx &X, Function *F) {
   ReversePostOrderTraversal<Function *> rpo(F);
   for (BasicBlock *BB : rpo)
     for (Instruction &I : *BB) {
-      if (!buf.count(&I) || isa<PHINode>(&I)) continue;
+      if (!buf.count(&I) || isa<PHINode>(&I) || roots.count(&I)) continue;
       B.SetInsertPoint(&I);
       if (auto *g = dyn_cast<GetElementPtrInst>(&I)) {
-        if (isa<GlobalVariable>(g->getPointerOperand())) { off[g] = B.getInt32(0); continue; }  // the block's base
         Value *base = off.at(g->getPointerOperand());
         Value *d = B.CreateTrunc(emitGEPOffset(&B, DL, g), i32);
         off[g] = B.CreateAdd(base, d, g->getName() + ".off");
@@ -1243,20 +1252,28 @@ static void lowerSsboAccess(Ctx &X, Function *F) {
     if (auto *phi = dyn_cast<PHINode>(kv.first))
       for (unsigned i = 0; i < phi->getNumIncomingValues(); ++i)
         cast<PHINode>(off[phi])->addIncoming(off.at(phi->getIncomingValue(i)), phi->getIncomingBlock(i));
-  // the typed accesses
-  auto word = [&](GlobalVariable *g, Value *idx) -> Value * {
-    auto *st = cast<StructType>(g->getValueType());
-    auto f = X.decl("nv.glv.accesschain._p1_i._p1." + st->getName().str() + ".3_i", g->getType(), {g->getType(), st, i32, i32, i32});
-    return B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), idx});
+  // the typed accesses, in the forms NVIDIA's own lowering emits (seen in its GLSL/SPIR-V GLVCs):
+  //   storage buffer: accesschain._p1_i._p1.<S>.3_i(@b, %S undef, 0, 0, i), load_i_p1_i, store_p1_i_i
+  //   threadgroup:    accesschain._p3_i._p3._a<N>_i.2_i(@g, [N x i32] undef, 0, i), load_i_p3_i, store_p3_i_i
+  auto word = [&](const WordBlock *w, Value *idx) -> Value * {
+    GlobalVariable *g = w->g; Type *T = g->getValueType();
+    if (w->as == 1) {
+      auto *st = cast<StructType>(T);
+      auto f = X.decl("nv.glv.accesschain._p1_i._p1." + st->getName().str() + ".3_i", g->getType(), {g->getType(), st, i32, i32, i32});
+      return B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), idx});
+    }
+    std::string n = "nv.glv.accesschain._p3_i._p3._a" + std::to_string(cast<ArrayType>(T)->getNumElements()) + "_i.2_i";
+    auto f = X.decl(n, g->getType(), {g->getType(), T, i32, i32});
+    return B.CreateCall(f, {g, UndefValue::get(T), B.getInt32(0), idx});
   };
-  auto loadWord = [&](GlobalVariable *g, Value *idx) -> Value * {
-    Value *p = word(g, idx);
-    auto f = X.decl("nv.glv.load_i_p1_i", i32, {p->getType(), i32, i32, i32, i32, i32});
+  auto loadWord = [&](const WordBlock *w, Value *idx) -> Value * {
+    Value *p = word(w, idx);
+    auto f = X.decl("nv.glv.load_i_p" + std::to_string(w->as) + "_i", i32, {p->getType(), i32, i32, i32, i32, i32});
     return B.CreateCall(f, {p, B.getInt32(0), B.getInt32(0x7fffffff), B.getInt32(0), B.getInt32(0), UndefValue::get(i32)});
   };
-  auto storeWord = [&](GlobalVariable *g, Value *idx, Value *v) {
-    Value *p = word(g, idx);
-    auto f = X.decl("nv.glv.store_p1_i_i", B.getVoidTy(), {p->getType(), i32, i32, i32, i32, i32, i32});
+  auto storeWord = [&](const WordBlock *w, Value *idx, Value *v) {
+    Value *p = word(w, idx);
+    auto f = X.decl("nv.glv.store_p" + std::to_string(w->as) + "_i_i", B.getVoidTy(), {p->getType(), i32, i32, i32, i32, i32, i32});
     B.CreateCall(f, {p, v, B.getInt32(0), B.getInt32(0x7fffffff), B.getInt32(0), B.getInt32(0), UndefValue::get(i32)});
   };
   auto wordsType = [&](Type *t, Instruction *I) -> unsigned {
@@ -1278,7 +1295,7 @@ static void lowerSsboAccess(Ctx &X, Function *F) {
   for (Instruction *I : mem) {
     B.SetInsertPoint(I);
     if (auto *ld = dyn_cast<LoadInst>(I)) {
-      GlobalVariable *g = buf[ld->getPointerOperand()]; Value *o = off[ld->getPointerOperand()];
+      const WordBlock *g = buf[ld->getPointerOperand()]; Value *o = off[ld->getPointerOperand()];
       Type *t = ld->getType(); unsigned n = wordsType(t, I);
       Value *idx = B.CreateLShr(o, 2), *r;
       if (n < 4) {  // 1 or 2 bytes inside one word
@@ -1303,7 +1320,7 @@ static void lowerSsboAccess(Ctx &X, Function *F) {
       ld->replaceAllUsesWith(r); ld->eraseFromParent();
     } else {
       auto *st = cast<StoreInst>(I);
-      GlobalVariable *g = buf[st->getPointerOperand()]; Value *o = off[st->getPointerOperand()];
+      const WordBlock *g = buf[st->getPointerOperand()]; Value *o = off[st->getPointerOperand()];
       Value *v = st->getValueOperand(); unsigned n = wordsType(v->getType(), I);
       if (n % 4 || st->getAlign().value() < 4) bad(I, "stores less than an aligned 32-bit word (needs 8/16-bit storage)");
       Value *idx = B.CreateLShr(o, 2);
@@ -1313,9 +1330,9 @@ static void lowerSsboAccess(Ctx &X, Function *F) {
       st->eraseFromParent();
     }
   }
-  // the pointer values are dead now
+  // the pointer values are dead now (the roots that are globals are erased by the caller)
   std::vector<Instruction *> dead;
-  for (auto &kv : buf) dead.push_back(cast<Instruction>(kv.first));
+  for (auto &kv : buf) if (auto *I = dyn_cast<Instruction>(kv.first)) dead.push_back(I);
   for (Instruction *I : dead) I->replaceAllUsesWith(PoisonValue::get(I->getType()));
   for (Instruction *I : dead) I->eraseFromParent();
 }
@@ -1794,7 +1811,35 @@ int main(int argc, char **argv) {
       p->eraseFromParent();
     }
     normalizeAddressSpaces(X, entry);
-    lowerSsboAccess(X, entry);
+    {
+      // storage-buffer bases and threadgroup globals -> NVIDIA's typed word accesses (lowerWordAccess)
+      std::map<Value *, WordBlock> roots;
+      for (auto &kv : X.ssboG)
+        for (User *u : kv.second->users())
+          if (auto *g = dyn_cast<GetElementPtrInst>(u); g && g->getFunction() == entry) roots[g] = {kv.second, 1};
+      std::vector<std::pair<GlobalVariable *, GlobalVariable *>> tg;  // original -> [N x i32] retyped
+      std::vector<GlobalVariable *> shared;
+      for (GlobalVariable &g : M.globals()) if (g.getAddressSpace() == 3 && !g.use_empty()) shared.push_back(&g);
+      for (GlobalVariable *g : shared) {
+        convertUsersOfConstantsToInstructions({g});
+        uint64_t bytes = M.getDataLayout().getTypeAllocSize(g->getValueType());
+        auto *at = ArrayType::get(B.getInt32Ty(), (bytes + 3) / 4);
+        auto *w = new GlobalVariable(M, at, false, GlobalValue::InternalLinkage, UndefValue::get(at), g->getName() + ".words",
+                                     nullptr, GlobalValue::NotThreadLocal, 3);
+        w->setAlignment(std::max(Align(4), g->getAlign().valueOrOne()));
+        roots[g] = {w, 3}; tg.push_back({g, w});
+      }
+      lowerWordAccess(X, entry, roots);
+      X.sharedBytes = 0;
+      for (auto &[g, w] : tg) {
+        if (!g->use_empty()) fail("resource", "threadgroup global " + g->getName() + " still used after lowering");
+        std::string n = g->getName().str();
+        g->eraseFromParent(); w->setName(n);
+        uint64_t bytes = 4 * cast<ArrayType>(w->getValueType())->getNumElements();
+        X.sharedBytes += bytes;
+        for (Res &r : X.res) if (r.kind == "shared" && r.glob == n) r.bytes = bytes;
+      }
+    }
 
     // ---- drop AIR, set the NVVM target ----
     std::vector<Function *> dead;

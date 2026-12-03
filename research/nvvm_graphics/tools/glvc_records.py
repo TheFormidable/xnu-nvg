@@ -155,8 +155,10 @@ class Records:
                 mu | CLS_PUSH_MEMBER, i, 4 * i, 4 * i, FF, 4, 4, 1, TY_U32, 0
             self._add(m)
 
-    def shared_array(self, glob, count, elem='u8', elem_size=1, stride=None, used=True):
-        """Threadgroup memory as an array (air2nvvm describes every allocation as bytes)."""
+    def shared_array(self, glob, count, elem='u32', elem_size=4, stride=None, used=True):
+        """Threadgroup memory as an array: air2nvvm retypes every threadgroup allocation to [count x u32] and reaches it
+        through NVIDIA's access chain on 32-bit words. Array word 31 and element word 26 are left 0: the ICD writes
+        them when it lowers its own SPIR-V (glvc_splice.py copies them from the driver's GLVC of the same shader)."""
         u = USED if used else 0
         stride = stride or elem_size
         a = blank(self._next())

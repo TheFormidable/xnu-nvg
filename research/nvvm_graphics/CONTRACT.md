@@ -278,3 +278,28 @@ integerOracle da 136/136 instrucciones con la misma mezcla LDG/STG que el driver
 specialize 24/24, y todas las secciones del NVuc son las del driver. Con GEP sobre push o tabla, el compilador
 emite LDG desde memoria en vez de leer el banco de constantes, así que las cargas de descriptores van siempre por
 `accesschain`.
+
+### 11f. Memoria threadgroup (ventana n5: groupOracle devolvía 0)
+
+En n5 (80213ab) integerOracle, atomicOracle y specialize sustituidos dieron 12/12 en la RTX 5050; con los siete
+kernels, 11/12: `threadgroup_memory_barriers` leyó 0 donde esperaba 2016. Los loads/stores nativos sobre la global
+`addrspace(3)` compilan, pero el compilador coloca la variable en el offset compartido 0x100 (`UMOV UR4, 0x100`
+como base de todos los STS/LDS), fuera del bloque que dimensiona el ICD. El driver usa la forma tipada:
+
+    accesschain._p3_i._p3._a<N>_i.2_i(@g, [N x i32] undef, 0, i)  +  load_i_p3_i / store_p3_i_i (0, INT_MAX, 0, 0, undef)
+
+(la forma que la librería de 620.70.06 acepta: con el operando de tipo, como push/SSBO; la variante sin él que se
+ve en el bitcode del ICD pierde el índice al recargarse). air2nvvm reescribe ahora cada global threadgroup a
+`[N x i32]` y lleva todo acceso por esa forma (la misma bajada por palabras de 32 bits que los SSBO:
+`lowerWordAccess`; las escrituras de 8/16 bits y los atómicos sobre threadgroup se rechazan, todavía no hay forma
+tipada para ellos). Los registros también necesitan las palabras que resuelve el ICD: w31 del array y w26 del
+elemento (4 y 4 en groupOracle). Sin ellas los accesos se borran; sin el operando de tipo, el índice desaparece y
+todo va a la dirección 0. `glvc_splice.py records` y el interposer copian esas dos palabras del n-ésimo array
+threadgroup del driver (mismo tamaño, elementos escalares de 4 bytes) y rechazan si el driver no las trae
+resueltas. Resultado en CPU, desde la captura n5: groupOracle compila a `STS [R2.X4]`, `LDS [R2.X4]`,
+`LDS [R3.X4]`, `STS [R2.X4]`, `LDS [0]`, la misma secuencia de memoria que el NVuc del driver (40 instrucciones
+frente a 48; la diferencia está en el bucle), con las mismas secciones. Los otros seis kernels no cambian ni un
+byte de código.
+
+simdOracle y textureWrite se sustituyeron dos veces en n5 porque MetalTest crea dos pipelines con el mismo SPIR-V
+(004/005 y 006/008 tienen el mismo FNV-1a): es el mismo kernel, no otro con el mismo nombre.
