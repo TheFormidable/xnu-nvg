@@ -1125,12 +1125,13 @@ int main(void){
     assert(!nvg_guest_gpu_info(oc,&channel_query)&&!channel_query.status);
     channel_query.object=osa.object;channel_query.cmd=NVG_ENGINE_LIST;channel_query.params=(uintptr_t)&channel_engines;channel_query.size=sizeof(channel_engines);
     assert(!nvg_guest_gpu_info(oc,&channel_query)&&!channel_query.status);
-    struct nvg_va_params channel_vp={.flags=NVG_VA_RETRY_SYS,.base=NVG_VA_BASE};
+    struct nvg_va_params channel_vp={.flags=NVG_VA_RETRY_SYS,.base=0};
     struct nvg_rm_alloc channel_va={.root=oroot.object,.parent=oda.object,.object=0xfade1003,.cls=NVG_RM_VASPACE,.params=(uintptr_t)&channel_vp,.size=sizeof(channel_vp)};
     assert(!nvg_guest_root_alloc(oc,&channel_va)&&!channel_va.status);
     struct nvg_legacy_virtual channel_lv={.vaspace=channel_va.object};
     struct nvg_rm_alloc64 channel_la={.root=oroot.object,.parent=oda.object,.object=0xfade1004,.cls=NVG_RM_LEGACY_VIRTUAL,.params=(uintptr_t)&channel_lv};
     assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_la)&&!channel_la.status);
+    assert(channel_vp.base&&channel_vp.size&&channel_lv.limit==channel_vp.base+channel_vp.size-1);
     for(unsigned k=0;k<3;k++){
         struct nvg_heap32 hp={.root=oroot.object,.parent=oda.object,.function=2};
         hp.data.alloc.owner=0x474c0000u;hp.data.alloc.memory=k==2?2:1;hp.data.alloc.flags=0x400d;
