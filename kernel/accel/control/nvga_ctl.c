@@ -7,8 +7,10 @@
  *
  * selftest, in order (every result is the RM's or NVGA's own status; nothing is assumed):
  *   1. CAPS of NVGAControl.
- *   2. An RM client of this process through its own XnuNvgRMT control connection, as libnvidia does on Linux:
- *      ATTACH_GPUS_TO_FD (the GPU NVGA opened), NV01_ROOT_CLIENT, NV01_DEVICE_0.
+ *   2. An RM client of this process through its own XnuNvgRMT connections, as libnvidia does on Linux: the GPU
+ *      connection (/dev/nvidia0: the RM allocates a device only for a process that has the GPU open,
+ *      nv_is_gpu_accessible; K1 found the same, 731f526), then on the control connection ATTACH_GPUS_TO_FD,
+ *      NV01_ROOT_CLIENT, NV01_DEVICE_0.
  *   3. SELFTEST: NVGA's video memory, page-on/off through BAR1 and the compare, then the grant of a plane to this
  *      process's client (ownership checked through NVGRM) and the refusal of a grant to a client that is not ours.
  *   4. DUP of NVGA's memory into this process's device (NV04_DUP_OBJECT): the zero-copy import WindowServer and Metal
@@ -33,6 +35,7 @@
 #include "nvga_selftest.h"
 
 #define RMT_KIND_CONTROL 0u   /* XnuNvgRMT types (kernel/xnu/kpi/nvxnu_userclient.cpp) */
+#define RMT_KIND_DEVICE  1u
 #define RMT_SEL_RM 1u
 #define H_DEVICE 0x4e474301u  /* this tool's handles */
 #define H_DUP    0x4e474302u
@@ -152,6 +155,10 @@ int main(int argc, char **argv)
     printf("      cliente NVGA 0x%x, device instance %u\n", t.h_client, t.device_instance);
     uint32_t gpu_id = t.gpu_id, inst = t.device_instance;
 
+    io_connect_t gc = open_service("XnuNvgRM", RMT_KIND_DEVICE);   /* kept open until the end */
+    step("conexión RMT de la GPU", gc != 0, "%s", "");
+    if (!gc)
+        return 1;
     io_connect_t rc = open_service("XnuNvgRM", RMT_KIND_CONTROL);
     step("conexión RMT de control", rc != 0, "%s", "");
     if (!rc)
@@ -203,6 +210,7 @@ int main(int argc, char **argv)
     }
     rm_free(rc, client, client, client);
     IOServiceClose(rc);
+    IOServiceClose(gc);
     IOServiceClose(ctl);
     printf("%s: %d pasos fallidos\n", failed ? "FAIL" : "PASS", failed);
     return failed ? 1 : 0;
