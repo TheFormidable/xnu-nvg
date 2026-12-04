@@ -75,11 +75,12 @@ def pack(bc, refl, templates, opt=None, tess=None):
     if refl['stage'] == 'vertex':  # the driver sets it exactly when the SPIR-V reads InstanceIndex (n7g: geometry)
         y = set_field(y, 'usesInstanceIndex', 'true' if u.get('instance') else 'false')
     if refl.get('patch'):
-        # a post-tessellation vertex function: the tessellation evaluation template (epi mode 7 is a quad patch, the
-        # only kind air2nvvm translates). Spacing and vertex order are pipeline state (Metal's partition mode and
+        # a post-tessellation vertex function: the tessellation evaluation template. Spacing and vertex order are pipeline state (Metal's partition mode and
         # winding), not in the AIR: --tess gives them, else the template's (NVTessSpacingEqual, NVVertexOrderCCW)
-        if refl['patch'] != 'quad':
+        modes = {'quad': 7, 'triangle': 4}  # epi mode of NVIDIA's lowering: Quads 7 (n7 080), Triangles 4 (CPU)
+        if refl['patch'] not in modes:
             raise SystemExit(f'air2glvc: {refl["patch"]} patch')
+        y = set_field(y, 'mode', modes[refl['patch']])
         if tess:
             y = set_field(y, 'tessSpacing', tess[0])
             y = set_field(y, 'vertexOrder', tess[1])

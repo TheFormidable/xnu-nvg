@@ -65,7 +65,10 @@ shaderType 7, execModel TessellationEvaluation, mode 7 and the spacing and order
 are pipeline state (Metal's partition mode and winding), not in the AIR: `air2glvc.py --tess <spacing>,<order>` sets
 them, and build_payload takes them from the SPIR-V's execution modes, refusing any value not yet seen (only
 SpacingEqual and VertexOrderCcw are mapped) and checking that the SPIR-V's control-point inputs are at the AIR fields'
-locations. Triangle patches and `[[patch_id]]` are refused for now. On the CPU ours is the driver's SASS instruction
+locations. Triangle patches (`position_in_patch` float3: attribute 16 xy and z = 1 - x - y, epi mode 4) and
+`[[patch_id]]` (attribute 2, 2) follow NVIDIA's own lowering of a GLSL evaluation shader on the CPU
+(`air2nvvm/fixtures/oracle-tese`: same SASS as a hand-written AIR equivalent), which also named the other spacings
+and the clockwise order; MetalTest has no triangle-patch test yet. On the CPU ours is the driver's SASS instruction
 for instruction (64), with the same NVuc sections, and so is the hook's own path (`dp_template.py check`: model 2
 template same as the driver). The interpolation is an fma where the driver's is fmul + fadd fast (both from air.mix).
 

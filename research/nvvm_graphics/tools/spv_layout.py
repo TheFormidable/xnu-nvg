@@ -171,20 +171,24 @@ def air_varyings(ll_text, entry, model):
 ORDER_CONFIRMED = {'geometry', 'geometryFrag'}
 
 
-# a tessellation evaluation stage's pipeline state, as MetalTest's SPIR-V declares it (execution modes) and the
-# driver's GLVC epi carries it (n7 capture 080: Quads, SpacingEqual, VertexOrderCcw -> mode 7, NVTessSpacingEqual,
-# NVVertexOrderCCW). Only these values have been seen; any other is refused rather than named by guess.
-TESS_SPACING = {'SpacingEqual': 'NVTessSpacingEqual'}
-TESS_ORDER = {'VertexOrderCcw': 'NVVertexOrderCCW'}
+# a tessellation evaluation stage's pipeline state, as the SPIR-V declares it (execution modes) and the driver's GLVC
+# epi carries it: n7 capture 080 (Quads, SpacingEqual, VertexOrderCcw), and NVIDIA's lowering on the CPU of GLSL
+# evaluation shaders with the other spacings, the other order and triangles. A value not in these maps is refused.
+TESS_SPACING = {'SpacingEqual': 'NVTessSpacingEqual', 'SpacingFractionalOdd': 'NVTessSpacingFractionalOdd',
+                'SpacingFractionalEven': 'NVTessSpacingFractionalEven'}
+TESS_ORDER = {'VertexOrderCcw': 'NVVertexOrderCCW', 'VertexOrderCw': 'NVVertexOrderCW'}
+TESS_PATCH = {'Quads': 'quad', 'Triangles': 'triangle'}
 
 
 def tess_flags(spv_path, ll_text, entry):
-    """air2glvc --tess for a tessellation evaluation SPIR-V, after checking it against the AIR function: quad patch
-    on both sides, and the control-point inputs at the AIR fields' locations. (None, reason) otherwise."""
+    """air2glvc --tess for a tessellation evaluation SPIR-V, after checking it against the AIR function: the same
+    patch kind on both sides, and the control-point inputs at the AIR fields' locations. (None, reason) otherwise."""
     text = disassemble(spv_path)
     modes = set(re.findall(r'OpExecutionMode %\w+ (\w+)', text))
-    if 'Quads' not in modes:
-        return None, f'tessellation evaluation without Quads: {sorted(modes)}'
+    kind = [TESS_PATCH[m] for m in modes if m in TESS_PATCH]
+    air_kind = re.search(r'!"air.patch", !"(\w+)"', ll_text)  # the entry's [[patch]] node (a module has one)
+    if len(kind) != 1 or not air_kind or air_kind.group(1) != kind[0]:
+        return None, f'patch kind: SPIR-V {sorted(modes)}, AIR {air_kind.group(1) if air_kind else None}'
     sp = [TESS_SPACING[m] for m in modes if m in TESS_SPACING]
     od = [TESS_ORDER[m] for m in modes if m in TESS_ORDER]
     if len(sp) != 1 or len(od) != 1:
