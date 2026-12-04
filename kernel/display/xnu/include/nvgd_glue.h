@@ -34,6 +34,12 @@ const char *nvgd_kapi_version(void);
 int nvgd_console_start(unsigned int gpu_id);
 int nvgd_console_state(unsigned int gpu_id);
 
+/* D-D15: every line the layer logs is also kept in a 32 KiB ring, for the nub's nvg-log property. init and fini at
+ * kext start and stop; copy gives the newest bytes, NUL-terminated, and returns their count. */
+void         nvgd_log_init(void);
+void         nvgd_log_fini(void);
+unsigned int nvgd_log_copy(char *buf, unsigned int size);
+
 /* Counters for K1/D2 diagnostics. */
 struct nvgd_stats {
     unsigned long long timers_queued;      /* items run on the NVKMS worker for timers */

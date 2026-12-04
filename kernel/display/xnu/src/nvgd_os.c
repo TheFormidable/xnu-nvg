@@ -296,6 +296,71 @@ int nvkms_snprintf(char *str, size_t size, const char *format, ...)
     return ret;
 }
 
+/* D-D15: the layer's own copy of every line it logs, readable with ioreg (the nub's nvg-log property). The second
+ * K1 boot showed none of these lines in the unified log (early boot, kextlog=0x7E flooding the kernel's buffers), so
+ * the boot can be read back without depending on it. A circular buffer under a spin lock: valid in any context. */
+#define NVGD_LOG_RING 32768u
+static struct {
+    void         *lock;
+    unsigned int  start, len;
+    char          buf[NVGD_LOG_RING];
+} log_ring;
+
+void nvgd_log_init(void)
+{
+    if (log_ring.lock == NULL)
+        log_ring.lock = nvxnu_kpi_spin_alloc();
+    log_ring.start = log_ring.len = 0;
+}
+
+void nvgd_log_fini(void)
+{
+    if (log_ring.lock != NULL)
+        nvxnu_kpi_spin_free(log_ring.lock);
+    log_ring.lock = NULL;
+}
+
+static void log_ring_put(const char *line)
+{
+    unsigned int n = (unsigned int)nvkms_strlen(line), i;
+
+    if (log_ring.lock == NULL || n == 0)
+        return;
+    if (n > NVGD_LOG_RING) {
+        line += n - NVGD_LOG_RING;
+        n = NVGD_LOG_RING;
+    }
+    nvxnu_kpi_spin_lock(log_ring.lock);
+    for (i = 0; i < n; i++) {
+        if (log_ring.len == NVGD_LOG_RING) {   /* full: drop the oldest byte */
+            log_ring.start = (log_ring.start + 1) % NVGD_LOG_RING;
+            log_ring.len--;
+        }
+        log_ring.buf[(log_ring.start + log_ring.len) % NVGD_LOG_RING] = line[i];
+        log_ring.len++;
+    }
+    nvxnu_kpi_spin_unlock(log_ring.lock);
+}
+
+unsigned int nvgd_log_copy(char *buf, unsigned int size)
+{
+    unsigned int n, skip, i;
+
+    if (buf == NULL || size == 0)
+        return 0;
+    buf[0] = 0;
+    if (log_ring.lock == NULL)
+        return 0;
+    nvxnu_kpi_spin_lock(log_ring.lock);
+    n = log_ring.len < size - 1 ? log_ring.len : size - 1;   /* the newest n bytes */
+    skip = log_ring.len - n;
+    for (i = 0; i < n; i++)
+        buf[i] = log_ring.buf[(log_ring.start + skip + i) % NVGD_LOG_RING];
+    nvxnu_kpi_spin_unlock(log_ring.lock);
+    buf[n] = 0;
+    return n;
+}
+
 void nvkms_log(const int level, const char *gpuPrefix, const char *msg)
 {
     const char *levelPrefix;
@@ -315,6 +380,7 @@ void nvkms_log(const int level, const char *gpuPrefix, const char *msg)
     (void)nvkms_snprintf(line, sizeof(line), "%s%s%s%s\n", NVGD_LOG_PREFIX, levelPrefix,
                          gpuPrefix != NULL ? gpuPrefix : "", msg != NULL ? msg : "");
     nvxnu_kpi_log(line);
+    log_ring_put(line);
 }
 
 /* --- locks --------------------------------------------------------------------------------------------------
