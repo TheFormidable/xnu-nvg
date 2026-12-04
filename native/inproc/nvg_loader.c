@@ -443,10 +443,15 @@ static int optional_load(unsigned id) {
          * which Darwin's AF_UNIX cannot do. Lost: another process fetching this process's UVM fd (debugger tools).
          * In-process CUDA, IPC, MPS, ptrace and every validation are unchanged. A host value always wins; the host
          * environ is never written. */
-        int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
-        int er = envdef ? envdef("SANDBOX_RUNTIME", "1") : -1;
-        const char *host = getenv("SANDBOX_RUNTIME");
-        note("guest SANDBOX_RUNTIME %s", host ? "kept from the host environment" : er == 0 || er == 17 ? "=1 for the CUDA guest only (no cuda-uvmfd server)" : "default refused");
+        /* NVG_SANDBOX_RUNTIME_DEFAULT=0 (validation of the framed SEQPACKET, guest_events.c) leaves it unset, so libcuda
+         * mounts its cuda-uvmfd server on the emulated SOCK_SEQPACKET and abstract name. */
+        const char *dflt = getenv("NVG_SANDBOX_RUNTIME_DEFAULT"), *host = getenv("SANDBOX_RUNTIME");
+        if (dflt && !strcmp(dflt, "0")) note("guest SANDBOX_RUNTIME %s", host ? "kept from the host environment" : "not set (NVG_SANDBOX_RUNTIME_DEFAULT=0): cuda-uvmfd server on the framed SEQPACKET");
+        else {
+            int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
+            int er = envdef ? envdef("SANDBOX_RUNTIME", "1") : -1;
+            note("guest SANDBOX_RUNTIME %s", host ? "kept from the host environment" : er == 0 || er == 17 ? "=1 for the CUDA guest only (no cuda-uvmfd server)" : "default refused");
+        }
     }
     if (OSPEC[k].id == 35u) {
         /* __NGX_DISABLE_UPDATER=1, guest-only: NGX core would otherwise fork/execvp nvidia-ngx-updater (an OTA download
