@@ -146,3 +146,10 @@ key for the second) and z1+w2 (both tail-less, one key) PASS. The crash needs a 
 then a tail-less binary under the same key in one process. NVGMetal's binaries are all tail-less; pb15 checks that
 two of ours with different kernels can share a key: `pb-blob-run.sh pb15 60 k1+w2:0+200000:s1+inj
 w2+k1:200000+0:inj+s1` (k1: s1's NVuc under x1's key; w2: z1's NVuc under x1's key).
+
+pb15 (2026-12-04 04:17Z, guard clean): both crashed on w2, k1+w2 after k1 ran 4096/4096 and w2+k1 with w2 first in
+its process (a general-protection fault this time). w2 alone has passed in most windows, so the crash is not about a
+shared key or about x6: a tail-less raw-block blob sometimes crashes pipeline creation, more often after another
+binary. pb16 (`make_r.py`) measures it: ten processes each of w2 as is (r), z1 compressed without tail (c) and z1's
+NVuc in raw blocks with x1's state and GLVC tail (t), interleaved:
+`pb-blob-run.sh pb16 60 r0:200000 c0:200000 t0:200000 r1:200000 c1:200000 t1:200000 r2:200000 c2:200000 t2:200000 r3:200000 c3:200000 t3:200000 r4:200000 c4:200000 t4:200000 r5:200000 c5:200000 t5:200000 r6:200000 c6:200000 t6:200000 r7:200000 c7:200000 t7:200000 r8:200000 c8:200000 t8:200000 r9:200000 c9:200000 t9:200000 `
