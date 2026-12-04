@@ -44,6 +44,28 @@ The script writes `ulp/runs/u1/{env.txt,gpu.log,gpu.jsonl,table.txt}`. `gpu.log`
 kernel: a cost comparison between `u_<fn>_<ty>_<mode>` (Metal precision) and `..._a` (bare MUFU). Exit 10 means the
 guard saw a fault-counter or WindowServer change.
 
+## u1 (RTX 5050, 2026-12-04, guard clean)
+
+130 of 145 kernels ran; 15 crashed creating the pipeline (rc=139, eglcore +0xc930a1, the stack-overrun crash of
+pb7/pb13-pb17 that a tail-less blob without trailing bytes hits in about one process in ten). They were the blobs
+`make_blobs.sh` wrote without NVG_S3_PAD; it now adds the 4096 zero bytes, and only the 15 need to run again:
+
+    research/nvvm_graphics/ulp/ulp-gpu-run.sh u1b 60 '^u_(tan_f32_p_a|tan_f16_p_a|log_f32_p_a|pow_f32_f_a|powr_f32_p_a|rsqrt_f32_p|rsqrt_f32_p_a|div_f32_f|div_f32_f_a|recip_f32_f_a|fma_f32_p_a|fma_f32_f|acos_f16_p|atan_f32_f|fract_f32_p_a) '
+
+Every Metal-precision kernel that ran (`u_<fn>_<ty>_p`, and the fast-mode ones going through the library) is within
+Metal's bound on every input, the same as on the CPU: sin/cos f32 at most 1.54 ulp up to 2^60, log/log2 under 1 ulp,
+every half function under 1 ulp. The only failures outside `_a` are fast-mode log2 f32 (5 of 524288 inputs over
+2 ulp outside [0.5,2]), the bare MUFU.LG2 that the `_a` kernel and the driver have too. The `_a` kernels (the bare
+MUFU lowering, as before) fail the precise bounds by up to millions of ulp: MUFU.SIN/COS lose all relative accuracy
+near 0 and outside [-pi,pi], and lg2 near 1. `gpu.jsonl` now also keeps the input furthest over its bound
+(`worst_fail`).
+
+Time per dispatch (1M inputs; the f16 kernels run 64K) is the memory traffic for almost every function: Metal
+precision costs the same as the bare MUFU to within 7%. The exceptions are the functions with a loop or a slow path
+on this probe's wide input ranges: div f32 13.5 ms against 1.28 (operands outside [2^-50, 2^50] take the normalized
+path), fmod 18.5 against 1.27 (integer long division over the exponent difference), and half fma 1.15 against 0.11
+(round-to-odd emulation).
+
 ## air2nvvm switch
 
 `--math metal` (default) sends precise `air.*` math, plain `fdiv` and half `fma`/`rsqrt` through the library.
