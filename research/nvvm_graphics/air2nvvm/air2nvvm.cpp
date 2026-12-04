@@ -8,7 +8,9 @@
 //         native LLVM loads/stores/atomics for Metal buffers and threadgroup memory. The shader body
 //         keeps its LLVM instructions; only air.* calls, arguments and address spaces are rewritten.
 //         --reflect writes the resource layout as JSON; tools/air2glvc.py turns both into a GLVC that
-//         NVIDIA's GLVDeserializeGLVC + GLVCompileNVVMIRToUCode compile.
+//         NVIDIA's GLVDeserializeGLVC + GLVCompileNVVMIRToUCode compile. --glvc out.glvc --templates DIR
+//         --dp-templates DIR [--opt N] [--tess spacing,order] writes that GLVC itself, with the device template's
+//         dp/cgopts (what air2glvc.py + dp_template.py apply write, byte for byte: tools/check_glvc_writer.sh).
 //
 // Resource ABI (the NVMTL plugin's, PR #36 nvmtl_air_nir_abi.h): set S binding 640 holds the
 // buffer-address table (31 x u64, stride 8), [[buffer(n)]] is entry n; textures 32+n (sampled or
@@ -30,6 +32,7 @@
 #include "llvm/IR/Verifier.h"
 #include "llvm/IRReader/IRReader.h"
 #include "llvm/Support/MemoryBuffer.h"
+#include "llvm/Support/SHA256.h"
 #include "llvm/Support/SourceMgr.h"
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/Analysis/ConstantFolding.h"
@@ -39,7 +42,9 @@
 #include "llvm/ADT/PostOrderIterator.h"
 #include "llvm/Transforms/Utils/Cloning.h"
 #include "llvm/Passes/PassBuilder.h"
+#include <array>
 #include <cmath>
+#include <cstring>
 #include <map>
 #include <set>
 #include <string>
@@ -1818,6 +1823,277 @@ static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsig
   return js.str();
 }
 
+// ---- GLVC writer (--glvc): the container NVIDIA's GLVDeserializeGLVC takes, written here instead of by
+// tools/air2glvc.py + tools/dp_template.py apply, byte for byte what those two write (tools/check_glvc_writer.sh):
+// the stage template lowered by NVIDIA's own compiler (templates/), the epi/glvlo fields of this module, the type
+// records of its resources (tools/glvc_records.py), and dp/cgopts from the execution model's device template
+// (interpose/dp-templates/model-<m>.yaml) with this shader's keys. The pipeline-state keys stay the template's: the
+// pipeline puts its own in (metal/core nvg_glvc_with_state). No Python and no driver GLVC: what NVGMetal links.
+namespace glvcw {
+static const uint32_t FF = 0xffffffffu;
+static const uint32_t USED = 0x400000, VAR = 0x100000, READONLY = 0x2000000;
+static const uint32_t CLS_HANDLE = 0x1, CLS_UBO = 0x11, CLS_UBO_MEMBER = 0x201, CLS_SSBO = 0x18, CLS_SSBO_MEMBER = 0x208,
+                      CLS_PUSH = 0x2010, CLS_PUSH_MEMBER = 0x2200, CLS_SHARED = 0x20000;
+static const uint32_t TY_U32 = 0x19, TY_I64 = 0x21 /* u64, as glvc_records.TY_I64 */, TY_F16 = 0x25, TY_SAMPLER = 0x8b;
+static const char *const kDims[] = {"1d", "2d", "3d", "cube", "rect", "2dms", "buffer", "1darray", "2darray", "cubearray", "2dmsarray"};
+static const char *const kDepthDims[] = {"1d", "2d", "cube", "rect", "1darray", "2darray", "cubearray"};
+typedef std::array<uint32_t, 66> Rec;
+
+static uint32_t dimIndex(const std::string &d, const char *const *t, size_t n) {
+  for (size_t i = 0; i < n; ++i) if (d == t[i]) return (uint32_t)i;
+  fail("resource", "GLVC record: dimension " + d);
+}
+static uint32_t compBase(const std::string &c, uint32_t f, uint32_t i, uint32_t u) {
+  if (c.empty() || c == "f") return f;
+  if (c == "i") return i;
+  if (c == "u") return u;
+  fail("resource", "GLVC record: component type " + c);
+}
+static uint32_t textureType(const std::string &d, const std::string &c) { return compBase(c, 0xad, 0xb8, 0xc3) + dimIndex(d, kDims, 11); }
+static uint32_t imageType(const std::string &d, const std::string &c) { return compBase(c, 0x8c, 0x97, 0xa2) + dimIndex(d, kDims, 11); }
+static uint32_t depthType(const std::string &d) { return 0x6e + dimIndex(d, kDepthDims, 7); }
+
+struct Records {
+  std::vector<Rec> recs; std::vector<bool> bound;
+  Rec blank() const {
+    Rec w{}; for (int i : {14, 15, 17, 18, 19, 20, 24, 35, 36, 45, 51}) w[i] = FF;
+    w[0] = (uint32_t)recs.size(); return w;
+  }
+  void add(const Rec &w, bool b) { recs.push_back(w); bound.push_back(b); }
+  void u64Table(uint32_t set, uint32_t binding, uint32_t n) {
+    Rec b = blank(); b[1] = 1; b[2] = VAR | USED | CLS_UBO; b[12] = binding; b[21] = set; b[22] = 8 * n; b[26] = 1; add(b, true);
+    Rec m = blank(); m[1] = 2; m[2] = USED | CLS_UBO_MEMBER; m[12] = binding; m[21] = set; m[22] = 8 * n; m[26] = n; m[30] = n; m[19] = 0; add(m, false);
+    Rec e = blank(); e[2] = USED | CLS_UBO_MEMBER; e[12] = binding; e[21] = set; e[22] = 8; e[23] = 8; e[34] = TY_I64; add(e, false);
+  }
+  void ssboWords(uint32_t set, uint32_t binding, bool readonly, bool half) {
+    uint32_t ro = readonly ? READONLY : 0, size = half ? 2 : 4, ty = half ? TY_F16 : TY_U32;
+    Rec b = blank(); b[1] = 1; b[2] = VAR | USED | ro | CLS_SSBO; b[12] = binding; b[21] = set; b[22] = size; b[26] = 1; add(b, true);
+    Rec m = blank(); m[1] = 2; m[2] = USED | ro | 0x40 | CLS_SSBO_MEMBER; m[12] = binding; m[21] = set; m[22] = size; m[26] = 1; m[30] = 1; m[19] = 0; add(m, false);
+    Rec e = blank(); e[2] = USED | ro | CLS_SSBO_MEMBER; e[12] = binding; e[21] = set; e[22] = size; e[23] = size; e[34] = ty; add(e, false);
+  }
+  void pushStruct(uint32_t n, uint32_t usedMask) {
+    Rec b = blank(); b[1] = 1; b[2] = VAR | USED | CLS_PUSH; b[12] = 0; b[21] = FF; b[35] = 0; b[22] = 4 * n; b[26] = n; add(b, true);
+    for (uint32_t i = 0; i < n; ++i) {
+      Rec m = blank(); uint32_t mu = (!usedMask || (i < 32 && (usedMask >> i & 1))) ? USED : 0;
+      m[2] = mu | CLS_PUSH_MEMBER; m[10] = i; m[13] = 4 * i; m[19] = 4 * i; m[21] = FF; m[22] = 4; m[23] = 4; m[26] = 1; m[34] = TY_U32; m[35] = 0;
+      add(m, false);
+    }
+  }
+  void sharedArray(uint32_t count, uint32_t elemTy, uint32_t elemSize) {
+    Rec a = blank(); a[1] = 2; a[2] = VAR | USED | CLS_SHARED; a[12] = FF; a[21] = FF; a[22] = elemSize * count; a[26] = count; a[30] = count; add(a, true);
+    Rec e = blank(); e[2] = USED | CLS_SHARED; e[12] = FF; e[21] = FF; e[22] = elemSize; e[23] = elemSize; e[34] = elemTy; add(e, false);
+  }
+  void handle(uint32_t ty, uint32_t set, uint32_t binding) {
+    Rec w = blank(); w[2] = VAR | USED | CLS_HANDLE; w[12] = binding; w[21] = set; w[22] = 4; w[23] = 4; w[34] = ty; add(w, true);
+  }
+  void heap(uint32_t ty, uint32_t set, uint32_t binding, bool image, bool compute) {
+    Rec a = blank(); a[1] = 2; a[2] = VAR | USED | 0x40 | CLS_HANDLE; a[12] = binding; a[21] = set; a[22] = 4; a[26] = 1; a[30] = 1; add(a, true);
+    Rec e = blank(); e[2] = USED | CLS_HANDLE; e[12] = binding; e[21] = set; e[22] = 4; e[23] = 4; e[34] = ty;
+    if (image) { e[30] = 0x2000; e[32] = compute ? 1 : 0; }
+    e[37] = 0x100; add(e, false);
+  }
+  std::string tables() const {
+    std::vector<Rec> all = recs;
+    Rec a = blank(), b = blank();
+    for (Rec *w : {&a, &b}) { (*w)[0] = 0; (*w)[10] = FF; (*w)[12] = FF; (*w)[13] = FF; (*w)[16] = 0; (*w)[21] = FF; }
+    a[1] = 2; a[2] = 0x40; a[26] = 1; b[22] = 1;
+    all.push_back(a); all.push_back(b);
+    std::string out(1, '\0');
+    for (const Rec &w : all) for (uint32_t v : w) for (int k = 0; k < 4; ++k) out.push_back((char)(v >> (8 * k) & 0xff));
+    return out;
+  }
+};
+
+static Records records(const std::vector<Res> &res, const std::string &stage) {
+  Records r;
+  for (const Res &x : res) {
+    const std::string &k = x.kind;
+    if (k == "table") r.u64Table(x.set, x.binding, x.bytes / 8 ? x.bytes / 8 : 31);
+    else if (k == "texheap") r.heap(x.depth ? depthType(x.dim) : textureType(x.dim, x.comp), x.set, x.binding, true, stage == "kernel");
+    else if (k == "smpheap") r.heap(TY_SAMPLER, x.set, x.binding, false, false);
+    else if (k == "ssbo") r.ssboWords(x.set, x.binding, x.readonly, x.comp == "f16");
+    else if (k == "push") r.pushStruct(x.bytes / 4, x.slot);
+    else if (k == "texture") r.handle(x.depth ? depthType(x.dim) : textureType(x.dim, x.comp), x.set, x.binding);
+    else if (k == "image") r.handle(imageType(x.dim, x.comp), x.set, x.binding);
+    else if (k == "sampler") r.handle(TY_SAMPLER, x.set, x.binding);
+    else if (k == "input_attachment") r.handle(0, x.set, x.binding);
+    else if (k == "shared") {
+      uint32_t unit = x.comp == "u8" ? 1 : x.comp == "u16" ? 2 : 4;
+      if (x.bytes % unit) fail("resource", "GLVC record: threadgroup block " + x.glob + " is not whole units");
+      r.sharedArray(x.bytes / unit, unit == 1 ? 0x09 : unit == 2 ? 0x11 : TY_U32, unit);
+    } else fail("resource", "GLVC record: resource kind " + k);
+  }
+  return r;
+}
+
+static std::string readFile(const std::string &p) {
+  auto b = MemoryBuffer::getFile(p, /*IsText=*/false, /*RequiresNullTerminator=*/false);
+  if (!b) fail("stage", "cannot read " + p);
+  return (*b)->getBuffer().str();
+}
+
+// Python's str.splitlines() for text with only \n line ends, and its join
+static std::vector<std::string> lines(const std::string &s) {
+  std::vector<std::string> v; size_t i = 0;
+  while (i < s.size()) { size_t e = s.find('\n', i); if (e == std::string::npos) { v.push_back(s.substr(i)); break; } v.push_back(s.substr(i, e - i)); i = e + 1; }
+  return v;
+}
+static bool lineStart(const std::string &y, size_t p) { return p == 0 || y[p - 1] == '\n'; }
+// re.search(r'^(\s*KEY:\s*).*$', y, re.M) -> [value start, line end)
+static bool fieldAt(const std::string &y, const std::string &key, size_t &vs, size_t &ve, size_t &colon) {
+  for (size_t p = 0; p < y.size(); p = y.find('\n', p) == std::string::npos ? y.size() : y.find('\n', p) + 1) {
+    size_t q = p;
+    while (q < y.size() && isspace((unsigned char)y[q])) ++q;   // \s* may run over blank lines, as in Python
+    if (y.compare(q, key.size(), key) || q + key.size() >= y.size() || y[q + key.size()] != ':') continue;
+    colon = q + key.size();
+    size_t v = colon + 1;
+    while (v < y.size() && isspace((unsigned char)y[v])) ++v;
+    size_t e = y.find('\n', v); if (e == std::string::npos) e = y.size();   // `.*$`: the rest of the line \s* ended on
+    vs = v; ve = e; return true;
+  }
+  return false;
+}
+static void setField(std::string &y, const std::string &key, const std::string &val) {
+  size_t vs, ve, c;
+  if (!fieldAt(y, key, vs, ve, c)) fail("stage", "GLVC template has no " + key);
+  y.replace(vs, ve - vs, val);
+}
+// glvc_splice.section: ^KEY:.*\n then lines that are empty or start with a space, each with its \n
+static bool section(const std::string &y, const std::string &key, size_t &a, size_t &z) {
+  for (size_t p = 0; p < y.size();) {
+    if (lineStart(y, p) && !y.compare(p, key.size() + 1, key + ":")) {
+      size_t e = y.find('\n', p); if (e == std::string::npos) return false;
+      size_t q = e + 1;
+      for (;;) {
+        if (q < y.size() && y[q] == '\n') { q += 1; continue; }
+        if (q < y.size() && y[q] == ' ') { size_t n = y.find('\n', q); if (n == std::string::npos) break; q = n + 1; continue; }
+        break;
+      }
+      a = p; z = q; return true;
+    }
+    size_t n = y.find('\n', p); if (n == std::string::npos) break; p = n + 1;
+  }
+  return false;
+}
+// dp_template.blocks: the section's top-level keys in order, each with its continuation lines, joined by \n
+static std::vector<std::pair<std::string, std::string>> blocks(const std::string &sec) {
+  std::vector<std::pair<std::string, std::string>> out;
+  std::vector<std::string> ls = lines(sec);
+  for (size_t i = 1; i < ls.size(); ++i) {
+    const std::string &l = ls[i];
+    size_t j = 2;
+    bool key = l.size() > 3 && l[0] == ' ' && l[1] == ' ' && (isalpha((unsigned char)l[2]) || l[2] == '_');
+    if (key) { while (j < l.size() && (isalnum((unsigned char)l[j]) || l[j] == '_')) ++j; key = j < l.size() && l[j] == ':'; }
+    if (key) out.push_back({l.substr(2, j - 2), l});
+    else if (!out.empty()) out.back().second += "\n" + l;
+  }
+  return out;
+}
+static std::string hex(uint64_t v, int w) { char b[32]; snprintf(b, sizeof b, "0x%0*llX", w, (unsigned long long)v); return b; }
+
+// dp_template.cta_reg_targets
+static std::vector<unsigned> ctaRegTargets(unsigned threads) {
+  unsigned warps = threads ? (threads + 31) / 32 : 1; if (!warps) warps = 1;
+  unsigned n = std::min(24u, 48 / warps);
+  std::vector<unsigned> r;
+  for (unsigned k = 1; k <= n; ++k) { unsigned part = (warps * k + 3) / 4; r.push_back(std::min(255u, (16384 / (32 * part)) / 8 * 8)); }
+  return r;
+}
+
+struct Opts { std::string templates, dpTemplates, opt, tess; };
+
+static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
+  static const std::map<std::string, std::pair<const char *, int>> stage = {
+      {"vertex", {"vert", 0}}, {"fragment", {"frag", 4}}, {"kernel", {"comp", 5}}, {"mesh", {"mesh", 5268}}};
+  auto st = stage.find(X.stage);
+  if (st == stage.end()) fail("stage", "GLVC writer: stage " + X.stage);
+  std::string tname = X.patch.empty() ? st->second.first : "tese";
+  int model = X.patch.empty() ? st->second.second : 2;
+  std::string t = o.templates + "/" + tname;
+  std::string hdr = readFile(t + ".hdr"), y = readFile(t + ".yaml");
+  while (!y.empty() && y.back() == '\0') y.pop_back();
+  if (hdr.size() != 24) fail("stage", "GLVC template header " + t + ".hdr");
+  auto tf = [](bool b) { return std::string(b ? "true" : "false"); };
+  if (X.stage == "kernel" || X.stage == "mesh") {
+    setField(y, "localSizeX", std::to_string(X.local[0])); setField(y, "localSizeY", std::to_string(X.local[1]));
+    setField(y, "localSizeZ", std::to_string(X.local[2]));
+    setField(y, "usesControlBarrier", tf(X.usesBarrier)); setField(y, "usesWorkgroupScopedMemory", tf(X.usesShared));
+    setField(y, "usesNumWorkgroups", tf(X.usesNumGroups));
+  }
+  if (X.stage == "mesh") {
+    static const std::map<std::string, int> mode = {{"point", 0}, {"line", 1}, {"triangle", 4}};
+    auto m = mode.find(X.meshTopo); if (m == mode.end()) fail("stage", "GLVC writer: mesh topology " + X.meshTopo);
+    setField(y, "outputVertices", std::to_string(X.meshNV)); setField(y, "outputPrimitives", std::to_string(X.meshNP));
+    setField(y, "mode", std::to_string(m->second));
+  }
+  setField(y, "usesSubgroupInsts", tf(X.usesSubgroup)); setField(y, "usesFragmentDiscard", tf(X.usesDiscard));
+  if (X.stage == "vertex") setField(y, "usesInstanceIndex", tf(X.usesInstance));
+  if (!X.patch.empty()) {
+    if (X.patch != "quad" && X.patch != "triangle") fail("stage", "GLVC writer: " + X.patch + " patch");
+    setField(y, "mode", X.patch == "quad" ? "7" : "4");
+    if (!o.tess.empty()) {
+      size_t c = o.tess.find(','); if (c == std::string::npos) fail("stage", "--tess spacing,order");
+      setField(y, "tessSpacing", o.tess.substr(0, c)); setField(y, "vertexOrder", o.tess.substr(c + 1));
+    }
+  }
+  if (!o.opt.empty()) setField(y, "glvOptLevel", "NVVM_OPT_LEVEL_" + o.opt);
+  Records r = records(X.res, X.stage);
+  {  // glvc_records.with_yaml_lists
+    std::vector<std::string> ls, all = lines(y);
+    if (!y.empty() && y.back() == '\n') all.push_back("");   // Python's split('\n') keeps the last empty piece
+    for (auto &l : all) if (l.compare(0, 13, "valueBindings") && l.compare(0, 14, "TypeIdBindings")) ls.push_back(l);
+    size_t dots = 0; while (dots < ls.size() && ls[dots] != "...") ++dots;
+    if (dots == ls.size()) fail("stage", "GLVC template YAML has no document end");
+    std::string vb;
+    for (size_t i = 0; i < r.bound.size(); ++i) if (r.bound[i]) vb += (vb.empty() ? "" : ", ") + std::to_string(i);
+    std::string ny;
+    for (size_t i = 0; i < dots; ++i) ny += (i ? "\n" : "") + ls[i];
+    ny += "\nvalueBindings:   [ " + vb + " ]\nTypeIdBindings:  [ ]\nTypeIdBindingsTIDs: [ ]\n";
+    for (size_t i = dots; i < ls.size(); ++i) ny += (i > dots ? "\n" : "") + ls[i];
+    y = ny;
+  }
+  // dp_template.own: dp and cgopts from the device template, with our shader keys
+  std::string dt = readFile(o.dpTemplates + "/model-" + std::to_string(model) + ".yaml");
+  SHA256 h; h.update(ArrayRef<uint8_t>((const uint8_t *)bc.data(), bc.size()));
+  std::array<uint8_t, 32> d = h.final();
+  uint64_t h0 = 0, h1 = 0; for (int i = 0; i < 8; ++i) { h0 = h0 << 8 | d[i]; h1 = h1 << 8 | d[8 + i]; }
+  uint32_t shared = 0;
+  for (const Rec &w : r.recs) if ((w[2] & 0xffff) == 0 && (w[2] & CLS_SHARED) && (w[2] & VAR) && w[1] == 2) shared += w[22];
+  for (const char *s : {"dp", "cgopts"}) {
+    size_t ta, tz, oa, oz;
+    if (!section(dt, s, ta, tz)) fail("stage", std::string("device template has no ") + s);
+    std::map<std::string, std::string> ob;
+    if (section(y, s, oa, oz)) for (auto &b : blocks(y.substr(oa, oz - oa))) ob.insert(b);
+    std::string text = s; text += ":";
+    for (auto &b : blocks(dt.substr(ta, tz - ta))) {
+      std::string v = b.second; const std::string &k = b.first;
+      if ((k == "glvSOLIDVersion" || k == "canReplaceConstantDepth") && ob.count(k)) v = ob[k];
+      else if (!strcmp(s, "dp") && (k == "shaderModuleHash" || k == "appHash")) v = "  " + k + ": " + hex(k == "shaderModuleHash" ? h0 : h1, 16);
+      else if (!strcmp(s, "cgopts") && k == "totalSharedMemory") v = "  totalSharedMemory: " + hex(shared, 8);
+      else if (!strcmp(s, "cgopts") && (k == "numCtaRegTargets" || k == "ctaRegTargets") && model == 5) {
+        size_t vs, ve, c; unsigned ls[3] = {1, 1, 1}; const char *names[3] = {"localSizeX", "localSizeY", "localSizeZ"};
+        for (int i = 0; i < 3; ++i) { if (!fieldAt(y, names[i], vs, ve, c)) fail("stage", "no localSize"); ls[i] = (unsigned)std::stoul(y.substr(c + 1, ve - c - 1), nullptr, 0); }
+        std::vector<unsigned> regs = ctaRegTargets(ls[0] * ls[1] * ls[2]);
+        if (k == "numCtaRegTargets") v = "  numCtaRegTargets: " + hex(regs.size(), 8);
+        else { v = "  ctaRegTargets:"; for (unsigned x : regs) v += "\n    - " + std::to_string(x); }
+      }
+      text += "\n" + v;
+    }
+    text += "\n";
+    size_t a, z;
+    if (section(y, s, a, z)) y.replace(a, z - a, text); else y += text;
+  }
+  for (auto kv : {std::make_pair("glvOptLevel", "NVVM_OPT_LEVEL_2"), std::make_pair("glvDebugInfoLevel", "NVVM_DEBUG_INFO_NONE")}) {
+    size_t vs, ve, c;
+    if (fieldAt(y, kv.first, vs, ve, c)) y.replace(c + 1, ve - c - 1, std::string(" ") + kv.second);
+  }
+  std::string tb = r.tables();
+  auto put32 = [&](size_t off, uint32_t v) { for (int k = 0; k < 4; ++k) hdr[off + k] = (char)(v >> (8 * k) & 0xff); };
+  put32(4, (uint32_t)r.recs.size()); put32(8, 2); put32(12, (uint32_t)bc.size());
+  return hdr + y + tb + bc;
+}
+}  // namespace glvcw
+
 int main(int argc, char **argv) {
   std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
@@ -1826,6 +2102,7 @@ int main(int argc, char **argv) {
   std::string stageForJson;
   try {
     std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg; unsigned amplification = 1;
+    std::string glvcPath; glvcw::Opts glvcOpts;
     uint32_t outputMask = 0xffffffffu;  // --output-mask: the pipeline's fragmentOutputMask, for the fragment twin
     for (int i = 1; i < argc; ++i) {
       std::string a = argv[i];
@@ -1837,6 +2114,11 @@ int main(int argc, char **argv) {
       else if (a == "--tg-len") tgArg = next();
       else if (a == "--fc") fcArg = next();
       else if (a == "--reflect") reflectPath = next();
+      else if (a == "--glvc") glvcPath = next();
+      else if (a == "--templates") glvcOpts.templates = next();
+      else if (a == "--dp-templates") glvcOpts.dpTemplates = next();
+      else if (a == "--opt") glvcOpts.opt = next();
+      else if (a == "--tess") glvcOpts.tess = next();
       else if (a == "--set") setOverride = std::stoi(next());
       else if (a == "--classify") classify = true;
       else if (a == "--fc-default") fcDefault = true;
@@ -1851,7 +2133,8 @@ int main(int argc, char **argv) {
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
                                   "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify] [--fc-default] [--amplification n] [--output-mask m] "
-                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] [--visible f,..]");
+                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] [--visible f,..] "
+                                  "[--glvc out.glvc --templates dir --dp-templates dir [--opt n] [--tess spacing,order]]");
     static LLVMContext C;
     std::unique_ptr<Module> Mp = loadModule(in, entryName, C);
     Module &M = *Mp;
@@ -2601,6 +2884,14 @@ int main(int argc, char **argv) {
       std::error_code ec; raw_fd_ostream os(out, ec);
       if (ec) fail("stage", "cannot write " + out);
       if (StringRef(out).ends_with(".ll")) M.print(os, nullptr); else WriteBitcodeToFile(M, os);
+    }
+    if (!glvcPath.empty()) {
+      if (glvcOpts.templates.empty() || glvcOpts.dpTemplates.empty()) fail("stage", "--glvc needs --templates and --dp-templates");
+      SmallVector<char, 0> bcv; { raw_svector_ostream bs(bcv); WriteBitcodeToFile(M, bs); }
+      std::string g = glvcw::build(X, std::string(bcv.data(), bcv.size()), glvcOpts);
+      std::error_code ec; raw_fd_ostream os(glvcPath, ec);
+      if (ec) fail("stage", "cannot write " + glvcPath);
+      os << g;
     }
     // ---- reflection ----
     std::string j;
