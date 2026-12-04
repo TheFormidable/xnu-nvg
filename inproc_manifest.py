@@ -37,7 +37,7 @@ def resolve_name(name,provider,version,binding,optional=False):
     if optional and binding==2 and provider is None and version is None and name in OPTIONAL_WEAK_UNVERSIONED:
         return ('N',OPTIONAL_WEAK_UNVERSIONED[name])
     if binding!=1 and not (binding==2 and version==BASE and ((provider=='libpthread.so.0' and name in WEAK_REVIEWED) or (provider=='libc.so.6' and name=='__cxa_finalize'))) \
-       and not (optional and binding==2 and version==BASE and provider in ('libpthread.so.0','libc.so.6') and name in OPTIONAL_WEAK):
+       and not (optional and binding==2 and provider in ('libpthread.so.0','libc.so.6') and name in OPTIONAL_WEAK):
         return None
     t=WRAPPED.get((provider,version,name))
     if t is None and optional:t=OPTIONAL_WRAPPED.get((provider,version,name))
@@ -89,6 +89,10 @@ def module_lines(m,images,summary,sym_ref,optional=False):
     for dst,(typ,si,add) in sorted(metadata.items()):
         name,bind,st,vis,ndx,val,size,vi=m.symbol(si)
         provider,version=version_map.get(vi,(None,None))
+        # glibc's stack protector reads its guard from the thread control block at %fs:0x28. Darwin x86-64
+        # gives user code no FS base (no FSGSBASE, no arch_prctl; the 4 GiB __PAGEZERO rules out an LDT
+        # segment), so such code faults at its first protected prologue (NVML 620.70.06, round nvml1a).
+        require(not (optional and name=='__stack_chk_fail'),'stack protector reads %fs:0x28, which Darwin x86-64 cannot provide: '+m.path.name)
         if dst in tls_values:
             kind=('D' if typ==16 else 'O');ref=(tls_values[dst],0)
         elif dst not in pending:
@@ -113,6 +117,15 @@ def module_lines(m,images,summary,sym_ref,optional=False):
             if ref is None and name=='__tls_get_addr' and typ in (6,7) and not ndx and bind==1 and st in (0,2) \
                and (provider,version)==('ld-linux-x86-64.so.2','GLIBC_2.3'):
                 kind='T';ref=(0,)
+            # Optional module only: a defined, global, default-visibility symbol the module references through
+            # its own GOT/data (NVML's nvmlDeviceGetGpuOperationMode...). ELF lets an earlier module of the
+            # global scope interpose it; here none can: no other module of the namespace exports the name and
+            # no bridge provides it, so the reference binds to the module's own definition.
+            if ref is None and optional and si and ndx and ndx<0xff00 and bind==1 and vis==0 and st in (1,2) and typ in (1,6,7) \
+               and m.contains(val,1) and (typ==1 or add==0) \
+               and not any(name in x.exports for x in images if x is not m) \
+               and not any(n==name for _,_,n in WRAPPED) and not any(n==name for _,_,n in OPTIONAL_WRAPPED):
+                kind='I';ref=(m.module_id,val+(add if typ==1 else 0))
             require(ref is not None,'unresolved import %s %s %s in %s'%(name,provider,version,m.path.name))
         stats[kind]+=1
         symname=name if si else '-'

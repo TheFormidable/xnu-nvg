@@ -45,6 +45,31 @@ float nvg_fminf(float,float),nvg_roundf(float);
 void *nvg___newlocale(int,const char *,void *),*nvg___uselocale(void *);
 static int sw(wchar_t *o,size_t n,const wchar_t *f,...){va_list ap;va_start(ap,f);int v=nvg_vswprintf(o,n,f,ap);va_end(ap);return v;}
 static int ss(const char *in,const char *f,...){va_list ap;va_start(ap,f);int v=nvg_vsscanf(in,f,ap);va_end(ap);return v;}
+int nvg_optional_vfork(void),nvg_optional_iopl(int),nvg_optional_sched_getcpu(void),nvg_optional_pthread_setaffinity_np(uint64_t,size_t,const void *);
+int nvg_optional_pthread_getaffinity_np(uint64_t,size_t,unsigned char *);void *nvg_optional_setmntent(const char *,const char *);
+void *nvg___sched_cpualloc(size_t);void nvg___sched_cpufree(void *);char *nvg___strtok_r(char *,const char *,char **);
+double nvg_atof(const char *);uint32_t nvg_htonl(uint32_t);float nvg_modff(float,float *);unsigned nvg_sleep(unsigned);
+long nvg_pread(int,void *,size_t,int64_t),nvg_pwrite(int,const void *,size_t,int64_t);int nvg_asprintf(char **,const char *,...);
+int64_t nvg_timegm(struct gtm *);int nvg_guest_open(const char *,int,unsigned);
+extern char *nvg_program_invocation_name;
+static void nvml_bridges(void){
+    int *e=nvg_errno_location();
+    assert(nvg_optional_vfork()==-1&&*e==38&&nvg_optional_iopl(3)==-1&&*e==38&&nvg_optional_sched_getcpu()==-1&&*e==38);
+    assert(nvg_optional_pthread_setaffinity_np(0,8,NULL)==38&&!nvg_optional_setmntent("/proc/mounts","r")&&*e==38);
+    unsigned char set[128];assert(!nvg_optional_pthread_getaffinity_np(0,sizeof set,set)&&(set[0]&1)&&nvg_optional_pthread_getaffinity_np(0,0,set)==22);
+    unsigned long *c=nvg___sched_cpualloc(130);assert(c);c[2]=1;nvg___sched_cpufree(c);
+    char text[]="a,b",*save=NULL;assert(!strcmp(nvg___strtok_r(text,",",&save),"a")&&!strcmp(nvg___strtok_r(NULL,",",&save),"b"));
+    assert(nvg_atof("2.5")==2.5&&nvg_htonl(1)==0x01000000u);float ip;assert(nvg_modff(3.25f,&ip)==0.25f&&ip==3.0f);
+    assert(nvg_sleep(0)==0);
+    char *msg=NULL;assert(nvg_asprintf(&msg,"%s-%d","nvml",7)==6&&!strcmp(msg,"nvml-7"));nvg_free(msg);
+    char tmp[]="/tmp/nvg_pread_XXXXXX";int h=mkstemp(tmp);assert(h>=0&&write(h,"0123456789",10)==10);close(h);
+    int g=nvg_guest_open(tmp,2,0);assert(g>=0);char b[4]={0};
+    assert(nvg_pread(g,b,3,4)==3&&!memcmp(b,"456",3)&&nvg_pwrite(g,"xy",2,8)==2&&nvg_pread(g,b,2,8)==2&&!memcmp(b,"xy",2));
+    assert(!nvg_guest_close(g)&&!unlink(tmp));
+    struct gtm t={0};t.year=70;t.mday=32;   /* 1970-01-32 normalizes to February 1 */
+    assert(nvg_timegm(&t)==31*86400&&t.mon==1&&t.mday==1&&!strcmp(t.zone,"GMT"));
+    assert(nvg_program_invocation_name&&strstr(nvg_program_invocation_name,"test_optional_bridge"));
+}
 static void stage149(void){
     int *e=nvg_errno_location();
     /* honest refusals */
@@ -135,6 +160,6 @@ int main(void){
     struct si s;assert(!nvg_sysinfo(&s)&&s.total>(1ull<<30)&&s.unit==1&&s.up>0&&s.procs>0);
     /* atfork: registered handlers block every later fork */
     assert(!nvg_atfork_registered()&&!nvg___register_atfork(nop,nop,nop,NULL)&&nvg_atfork_registered());
-    stage149();
+    stage149();nvml_bridges();
     printf("OPTIONAL_BRIDGE PASS refusals={%s} ram=%llu MiB procs=%u\n",r,(unsigned long long)(s.total>>20),s.procs);return 0;
 }

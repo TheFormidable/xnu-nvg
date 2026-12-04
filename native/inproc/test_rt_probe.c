@@ -15,7 +15,9 @@
  *   P6  a device with VK_KHR_ray_tracing_pipeline: the same BLAS/TLAS and the same 256 rays, cast by a raygen
  *       shader through a shader binding table (miss and closest-hit write the payload); checked the same way.
  *       Its SPIR-V is read from NVG_PROBE_RTPIPE=dir (rgen.spv, rmiss.spv, rchit.spv); without it P6 is skipped.
- * NVG_PROBE_PHASES=0123 (default all) limits the phases: 3 covers P3+P4, 4 covers P5, 5 covers P6. */
+ *   P7  NVML 620.70.06 as the guest's libnvidia-ml.so.1, the exact calls NGX core makes before it accepts a GPU
+ *       (nvmlInitWithFlags, the export table 6c3efec4..., count, handle, architecture, entry +0x808 chip id).
+ * NVG_PROBE_PHASES=0123 (default all) limits the phases: 3 covers P3+P4, 4 covers P5, 5 covers P6, 6 covers P7. */
 #define VK_NO_PROTOTYPES
 #define VK_ENABLE_BETA_EXTENSIONS
 #include <vulkan/vulkan.h>
@@ -33,7 +35,7 @@ static PFN_icd_gipa gipa;
 static int (*optional_state)(char *, size_t);
 static VkInstance inst;
 static PFN_vkGetDeviceProcAddr gdpa;
-static const char *phases = "012345";
+static const char *phases = "0123456";
 static int want(char p) { return strchr(phases, p) != NULL; }
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static void show_optional(const char *when) {
@@ -393,6 +395,51 @@ static int binary_import(void) {
     return good == want ? 0 : 1;
 }
 
+/* ---------------- P7: NVML through the guest's own dlopen (what NGX core does) ---------------- */
+static void *(*g_dlopen)(const char *); static void *(*g_dlsym)(void *, const char *); static const char *(*g_dlerror)(void);
+static unsigned ngx_arch(unsigned a, unsigned chip) {   /* libnvidia-ngx nvmlArchToNGX, per the cloud's disassembly */
+    switch (a) { case 5: return 0x140; case 6: return 0x160; case 7: return 0x170; case 8: return 0x190; case 9: return 0x180;
+    case 10: if (chip <= 0x53) return chip < 0x51 ? 0x1a0 : 0x1b0; return chip - 0x5e < 2 ? 0x1a0 : 0x1b0;
+    default: return a > 6 ? 0x7ffffff : 0; }
+}
+static int nvml_check(void) {
+    if (!g_dlopen || !g_dlsym) { printf("RT_PROBE FAIL facade without guest dlopen (Stage 149 build?)\n"); return 2; }
+    double t0 = now_ms();
+    void *h = g_dlopen("libnvidia-ml.so.1");
+    show_optional("after_nvml_dlopen");
+    if (!h) { printf("RT_PROBE NVML_REFUSED dlopen %s\n", g_dlerror ? g_dlerror() : "?"); return 4; }
+    printf("nvml dlopen in %.1f ms\n", now_ms() - t0);
+    typedef int (*f_u)(unsigned); typedef int (*f_v)(void); typedef int (*f_pu)(unsigned *); typedef int (*f_h)(unsigned, void **);
+    typedef int (*f_da)(void *, unsigned *); typedef int (*f_et)(void **, const unsigned char *); typedef const char *(*f_es)(int);
+#define G(T, n) T n = (T)g_dlsym(h, #n); if (!n) { printf("RT_PROBE NVML_FAIL missing %s\n", #n); return 2; }
+    G(f_u, nvmlInitWithFlags) G(f_v, nvmlShutdown) G(f_pu, nvmlDeviceGetCount_v2) G(f_h, nvmlDeviceGetHandleByIndex_v2)
+    G(f_da, nvmlDeviceGetArchitecture) G(f_et, nvmlInternalGetExportTable) G(f_es, nvmlErrorString)
+#undef G
+    static const unsigned char etbl_id[16] = { 0xc4,0xfe,0x3e,0x6c,0xc9,0x8f,0x6c,0x4e,0xa3,0x27,0xee,0x69,0x6e,0x12,0xf7,0xc4 };
+    t0 = now_ms();
+    int r = nvmlInitWithFlags(0);
+    printf("nvmlInitWithFlags(0) = %d (%s) in %.1f ms\n", r, nvmlErrorString(r), now_ms() - t0); fflush(stdout);
+    if (r) { printf("RT_PROBE NVML_INIT_REFUSED %d\n", r); return 4; }
+    void *etbl = NULL; r = nvmlInternalGetExportTable(&etbl, etbl_id);
+    printf("nvmlInternalGetExportTable(6c3efec4-...) = %d size=0x%llx\n", r, etbl ? (unsigned long long)*(uint64_t *)etbl : 0ull);
+    f_da chiparch = (!r && etbl && *(uint64_t *)etbl > 0x808) ? *(f_da *)((char *)etbl + 0x808) : NULL;
+    unsigned n = 0; r = nvmlDeviceGetCount_v2(&n);
+    printf("nvmlDeviceGetCount_v2 = %d (%s) n=%u\n", r, nvmlErrorString(r), n);
+    unsigned best = 0;
+    for (unsigned i = 0; !r && i < n; i++) {
+        void *d = NULL; unsigned a = 0, chip = 0xffffffffu;
+        int q = nvmlDeviceGetHandleByIndex_v2(i, &d);
+        if (!q) q = nvmlDeviceGetArchitecture(d, &a);
+        if (!q && chiparch) q = chiparch(d, &chip);
+        printf("NVML device %u: rc=%d (%s) arch=%u chip=0x%x ngx_arch=0x%x\n", i, q, nvmlErrorString(q), a, chip, q ? 0 : ngx_arch(a, chip));
+        if (!q && a >= 6 && ngx_arch(a, chip) > best) best = ngx_arch(a, chip);
+    }
+    int s2 = nvmlShutdown();
+    printf("nvmlShutdown = %d\n", s2);
+    printf("RT_PROBE NVML %s ngx_arch=0x%x\n", best == 0x1b0 && chiparch ? "PASS" : "FAIL", best);
+    return best == 0x1b0 && chiparch && !s2 ? 0 : 1;
+}
+
 int main(int argc, char **argv) {
     const char *lib = argc > 1 ? argv[1] : "build/libnvg_vulkan.dylib";
     if (getenv("NVG_PROBE_PHASES")) phases = getenv("NVG_PROBE_PHASES");
@@ -403,6 +450,9 @@ int main(int argc, char **argv) {
     optional_state = (int (*)(char *, size_t))dlsym(h, "nvg_backend_optional_v1");
     const char *(*identity)(void) = (const char *(*)(void))dlsym(h, "nvg_backend_identity_v1");
     int (*rmstats)(uint64_t *) = (int (*)(uint64_t *))dlsym(h, "nvg_backend_rm_stats_v1");
+    g_dlopen = (void *(*)(const char *))dlsym(h, "nvg_backend_guest_dlopen_v1");
+    g_dlsym = (void *(*)(void *, const char *))dlsym(h, "nvg_backend_guest_dlsym_v1");
+    g_dlerror = (const char *(*)(void))dlsym(h, "nvg_backend_guest_dlerror_v1");
     if (!neg || !gipa || !optional_state || !identity) { printf("RT_PROBE FAIL facade exports (Stage 146 build?)\n"); return 2; }
     uint32_t v = 5; VkResult r = neg(&v);
     if (r) { const char *(*err)(void) = (const char *(*)(void))dlsym(h, "nvg_backend_error_v1"); printf("RT_PROBE FAIL load: %s\n", err ? err() : "?"); return 2; }
@@ -481,6 +531,7 @@ int main(int argc, char **argv) {
     if (want('3')) { int k = ray_tracing(0); if (k > rc) rc = k; }
     if (want('4')) { int k = binary_import(); if (k > rc) rc = k; }
     if (want('5')) { int k = ray_tracing(1); if (k > rc) rc = k; }
+    if (want('6')) { int k = nvml_check(); if (k > rc) rc = k; }
     show_optional("final");
     vkDestroyInstance(inst, NULL);
     uint64_t st[7] = { 0 };
