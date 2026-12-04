@@ -5,6 +5,7 @@
 # /dev/nvidia-uvm gets ENODEV (native/uvm_fd.c: XnuNvgRM is registered, XnuNvgUVM is not). What this run checks:
 #   - libcuda's RM traffic reaches NVGRM through xnvg-v1 and fails cleanly, never with a faked /dev/nvidia-uvm;
 #   - no Xid, no RM assert, WindowServer unchanged, and the process's RM clients released (RES lines, rm_live 0).
+# NVG_PROBE_PHASES (default 4, cuInit only) selects more of rt_probe once cuInit passes, e.g. 3479 for RT, NVX and NGX.
 # Needs build/ from this checkout's stage149-nvgrm (bash native/build_inproc.sh). The probe has 100 s.
 # Results: s148/runs/TAG/{boot.txt,kernel-before.log,kernel-after.log,run.txt,summary.txt}.
 set -u
@@ -31,7 +32,7 @@ cat "$D/boot.txt"
 [ "$uvm_svc" = 0 ] || echo "NOTE: an XnuNvgUVM service exists: /dev/nvidia-uvm is served by NVGRM in this boot"
 
 klog "$D/kernel-before.log"; x0=$(xids "$D/kernel-before.log")
-NVG_PROBE_PHASES=4 NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" 100 > "$D/run.txt" 2>&1
+NVG_PROBE_PHASES=${NVG_PROBE_PHASES:-4} NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" 100 > "$D/run.txt" 2>&1
 rc=$?
 klog "$D/kernel-after.log"; x1=$(xids "$D/kernel-after.log")
 P=$X/s146/runs/s148-$T/probe.log
