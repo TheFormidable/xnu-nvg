@@ -26,6 +26,7 @@ extern unsigned char nvxnu_host_bridge_cfg[4096];
 extern unsigned long long nvxnu_host_used_base[4], nvxnu_host_used_size[4];
 extern int nvxnu_host_pci_present, nvxnu_host_notebook;
 extern unsigned long long nvxnu_host_console_phys;
+extern unsigned long long nvxnu_host_range_phys[6], nvxnu_host_range_size[6];
 extern const char *nvxnu_host_fw_dir;
 extern int nvxnu_host_files_live;
 extern char nvxnu_host_last_crumb[96];
@@ -537,6 +538,9 @@ int main(void)
             CHECK((G32(gpu, 0x04) & 0xffffu) == 0x0007u, "command register as it was");
             CHECK(bi.bar[1].phys == 0x7c00000000ull && bi.bar[1].size == (8ull << 30) && bi.bar[3].phys == 0x7e00000000ull,
                   "probe sees the new BARs");
+            CHECK(nvxnu_host_range_phys[1] == 0x7c00000000ull && nvxnu_host_range_size[1] == (8ull << 30) &&
+                  nvxnu_host_range_phys[3] == 0x7e00000000ull && nvxnu_host_range_size[3] == (32ull << 20) &&
+                  nvxnu_host_range_size[0] == 0, "IODeviceMemory follows the moved BARs, BAR0 untouched (D-K35)");
             CHECK(nvxnu_pci_bar1_translate(gpu, 0x840000000ull) == 0x7c00000000ull &&
                   nvxnu_pci_bar1_translate(gpu, 0x840001000ull) == 0x7c00001000ull &&
                   nvxnu_pci_bar1_translate(gpu, 0x844000000ull) == 0x844000000ull &&

@@ -694,6 +694,50 @@ extern "C" int nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base
     return n;
 }
 
+/* D-K35: IOPCIFamily tags each IODeviceMemory with its BAR register (getDeviceMemoryWithRegister matches tag & 0xff);
+ * the list is the device's IODeviceMemory property, replaced whole with setDeviceMemory. */
+extern "C" int nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, unsigned long long phys,
+                                           unsigned long long size)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+    OSArray *old, *arr;
+    IODeviceMemory *m;
+    IOOptionBits tag = reg;
+    unsigned int i, n;
+    int found = 0;
+
+    if (d == NULL || size == 0)
+        return -1;
+    old = d->getDeviceMemory();
+    n = (old != NULL) ? old->getCount() : 0;
+    arr = OSArray::withCapacity(n + 1);
+    if (arr == NULL)
+        return -1;
+    for (i = 0; i < n; i++) {
+        OSObject *o = old->getObject(i);
+        IODeviceMemory *e = OSDynamicCast(IODeviceMemory, o);
+
+        if (e != NULL && !found && (e->getTag() & 0xffu) == reg) {
+            tag = e->getTag();
+            found = 1;
+            continue;
+        }
+        if (o != NULL)
+            arr->setObject(o);
+    }
+    m = IODeviceMemory::withRange((IOPhysicalAddress)phys, (IOPhysicalLength)size);
+    if (m == NULL) {
+        arr->release();
+        return -1;
+    }
+    m->setTag(tag);
+    arr->setObject(m);
+    m->release();
+    d->setDeviceMemory(arr);
+    arr->release();
+    return found;
+}
+
 /* D-K13: each interrupt gets a work loop of its own, and its handler runs there, a kernel thread, with the source
  * masked while it runs (IOInterruptEventSource). */
 struct nvxnu_irq {
