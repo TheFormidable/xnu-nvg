@@ -140,6 +140,7 @@ struct Ctx {
   // Metal precision (MSL 4.1, 8.4): precise air.* math and plain fdiv go through mathlib/metal_math.c (correctly
   // rounded div/sqrt/rsqrt, <= 4-6 ulp transcendentals, <= 1 ulp half); --math approx keeps the bare MUFU lowering
   bool metalMath = true;
+  std::set<std::string> mathKeep;  // --math-keep fn,..: these keep the MUFU lowering (div = the shader's fdiv)
   // binding of constexpr sampler k: 176+k in NVMTL; MetalTest's translator puts them elsewhere (n7g: 160 in a shader
   // without sampler arguments), so build_payload.py passes the binding its SPIR-V declares (--static-sampler-base)
   unsigned staticSmpBase = kStaticSmpBase;
@@ -964,8 +965,8 @@ struct Lower {
       static const std::set<std::string> fastLib = {"asin", "acos", "atan", "atan2"};  // 382-573 ulp formulas vs 5 ulp
       // fmod (0 ulp): frem becomes |x| - floor(|x| * MUFU.RCP(|y|)) * |y| in NVIDIA's lowering; the library divides exactly
       std::string b = base.str();
-      bool lib = !fast || half || fastLib.count(b);
-      if (b == "rsqrt") { if (Value *r = mmCall(X, B, half ? "rsqrt_h" : fast ? "rsqrt_f" : "rsqrt_p", {a(0)})) return r; }
+      bool lib = (!fast || half || fastLib.count(b)) && !X.mathKeep.count(b);
+      if (b == "rsqrt" && !X.mathKeep.count(b)) { if (Value *r = mmCall(X, B, half ? "rsqrt_h" : fast ? "rsqrt_f" : "rsqrt_p", {a(0)})) return r; }
       else if (lib && precise1.count(b)) { if (Value *r = mmCall(X, B, b + "_p", {a(0)})) return r; }
       else if (lib && (b == "pow" || b == "powr" || b == "atan2" || b == "fmod")) { if (Value *r = mmCall(X, B, b + "_p", {a(0), a(1)})) return r; }
       else if (half && (b == "fma" || b == "mad")) { if (Value *r = mmCall(X, B, "fma_h", {a(0), a(1), a(2)})) return r; }
@@ -1806,7 +1807,7 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
 }
 
 int main(int argc, char **argv) {
-  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false, metalMath = true; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
+  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false, metalMath = true; std::set<std::string> mathKeep; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
   std::map<std::string, std::string> opt;
   Ctx *Xp = nullptr;
@@ -1830,6 +1831,7 @@ int main(int argc, char **argv) {
       else if (a == "--buffers") { std::string v = next(); if (v != "ssbo" && v != "table") fail("stage", "--buffers ssbo|table"); buffersArg = v; }
       else if (a == "--ssbo") ssboArg = next();
       else if (a == "--tex-heap") texHeap = true;
+      else if (a == "--math-keep") { std::string v = next(); for (size_t p = 0; p <= v.size();) { size_t q = v.find(',', p); if (q == std::string::npos) q = v.size(); if (q > p) mathKeep.insert(v.substr(p, q - p)); p = q + 1; } }
       else if (a == "--math") { std::string v = next(); if (v != "metal" && v != "approx") fail("stage", "--math metal|approx"); metalMath = v == "metal"; }
       else if (a == "--static-sampler-base") staticSmpBase = std::stoul(next());
       else in = a;
@@ -1872,7 +1874,7 @@ int main(int argc, char **argv) {
     auto *air = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue());
     MDNode *outs = X.stage == "kernel" ? nullptr : cast<MDNode>(desc->getOperand(1));
     auto *ins = cast<MDNode>(desc->getOperand(2));
-    X.texHeap = texHeap; X.staticSmpBase = staticSmpBase; X.metalMath = metalMath;
+    X.texHeap = texHeap; X.staticSmpBase = staticSmpBase; X.metalMath = metalMath; X.mathKeep = mathKeep;
     if (texHeap)  // the address table must cover entry 64+n of every sampled texture
       for (const MDOperand &op : ins->operands()) {
         auto *n = cast<MDNode>(op);
@@ -2278,7 +2280,7 @@ int main(int argc, char **argv) {
 
     // ---- lower air.* calls; refuse everything else that is not NVVM ----
     std::set<std::string> airNames = reachableAir(entry);
-    if (X.metalMath) preciseDiv(X, entry);
+    if (X.metalMath && !X.mathKeep.count("div")) preciseDiv(X, entry);
     {
       Lower L(X);
       std::vector<CallInst *> calls;
