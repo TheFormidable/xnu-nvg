@@ -159,6 +159,7 @@ public:
     UInt64 getPixelFormatsForDisplayMode(IODisplayModeID, IOIndex) override { return 0; }
     IOReturn getPixelInformation(IODisplayModeID mode, IOIndex depth, IOPixelAperture ap, IOPixelInformation *pi) override;
     IOReturn getCurrentDisplayMode(IODisplayModeID *mode, IOIndex *depth) override;
+    IOReturn getStartupDisplayMode(IODisplayModeID *mode, IOIndex *depth) override;
     IOReturn setDisplayMode(IODisplayModeID mode, IOIndex depth) override;
     IOReturn getTimingInfoForDisplayMode(IODisplayModeID mode, IOTimingInformation *info) override;
     IODeviceMemory *getApertureRange(IOPixelAperture ap) override;
@@ -863,7 +864,8 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
     info->nominalHeight = m->height;
     info->refreshRate = (IOFixed1616)(((UInt64)m->refresh_mhz << 16) / 1000u);
     info->maxDepthIndex = 0;
-    info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag | (m->native ? kDisplayModeDefaultFlag : 0);
+    info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag |
+                  (m->native ? (kDisplayModeDefaultFlag | kDisplayModeNativeFlag) : 0);   /* native = EDID preferred */
     info->imageWidth = (UInt16)(m->kmode.timings.widthMM > 0xffff ? 0xffff : m->kmode.timings.widthMM);
     info->imageHeight = (UInt16)(m->kmode.timings.heightMM > 0xffff ? 0xffff : m->kmode.timings.heightMM);
     return kIOReturnSuccess;
@@ -895,6 +897,16 @@ IOReturn NVGFramebuffer::getCurrentDisplayMode(IODisplayModeID *mode, IOIndex *d
     const struct nvgfb_display *p = activeDisplay();
     if (!p || fD->mode == NVGFB_NO_INDEX || fD->mode >= p->nmodes) return kIOReturnNotReady;
     if (mode) *mode = (IODisplayModeID)(fD->mode + 1);
+    if (depth) *depth = 0;
+    return kIOReturnSuccess;
+}
+
+/* The mode IOFramebuffer starts in: the EDID-preferred timing (K1 boot 12 came up at 1920x1080 @ 84.9 Hz) */
+IOReturn NVGFramebuffer::getStartupDisplayMode(IODisplayModeID *mode, IOIndex *depth)
+{
+    const struct nvgfb_display *p = activeDisplay();
+    if (!p || p->native == NVGFB_NO_INDEX) return kIOReturnUnsupported;
+    if (mode) *mode = (IODisplayModeID)(p->native + 1);
     if (depth) *depth = 0;
     return kIOReturnSuccess;
 }

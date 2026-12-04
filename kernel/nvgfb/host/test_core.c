@@ -261,6 +261,8 @@ int main(void)
     {
         NvU32 di = 0, mi = D.disp[0].native;
         int applies0 = F.applies;
+        CHECK(mi == 0 || D.disp[0].modes[mi - 1].width != D.disp[0].modes[mi].width ||
+              D.disp[0].modes[mi - 1].height != D.disp[0].modes[mi].height);   /* preferred first among its size */
         CHECK(nvgfb_light_reallocates(&D, di, mi) == 1);          /* no buffer yet */
         CHECK(nvgfb_light_reallocates(&D, di, 999) == 1 && nvgfb_light_reallocates(&D, 99, mi) == 1);
         s = nvgfb_light(&D, di, mi);
