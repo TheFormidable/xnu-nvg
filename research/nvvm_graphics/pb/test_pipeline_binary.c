@@ -24,6 +24,9 @@
  *       pipeline runs air2nvvm's code and the exported binary carries it
  *   P8  (NVG_PB_INJ_IN=<prefix>, alone after P0) a pipeline from that inj binary with no SPIR-V module; dispatch,
  *       check against g*3 + 1 + NVG_PB_INJ_BIAS: air2nvvm's NVuc through the public API, no compiler, no hook
+ *   P9  (NVG_PB_P9=1, alone after P0) P7 for s1-s4.comp (threadgroup memory of 256 B and 16 KiB with a barrier, a
+ *       subgroup broadcast, local size 8x4x2): from SPIR-V with CAPTURE_DATA, dispatch, check, export <name>-0.{key,bin}:
+ *       the driver's state block for kernels pb2-pb7 never had (pb8), which nvg_s3_state_compute must reproduce
  *   P5  (NVG_PB_IN=<prefix>, reading <prefix>.key and <prefix>.bin) a pipeline from that binary alone (stage module
  *       VK_NULL_HANDLE when NVG_PB_NOSPIRV=1); dispatch mul 3, add 1, expecting g*3 + 1 + NVG_PB_BIAS
  *
@@ -233,13 +236,22 @@ static int p6(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevic
     return bad;
 }
 
-/* P7 (in == NULL: from SPIR-V, export) and P8 (in: from <in>.key/.bin alone) with inj.comp's layout */
+/* P7 (in == NULL: from SPIR-V, export) and P8 (in: from <in>.key/.bin alone) with inj.comp's layout; P9 the same
+ * as P7 for the kernels of pb8 (s1-s4.comp), which share that layout: each one's expected word and export name */
+struct kern { const char *name; const uint32_t *spv; size_t size; uint32_t (*want)(uint32_t g); };
+static uint32_t want_inj(uint32_t g) { return g * 3 + 1; }
+static uint32_t want_s1(uint32_t g) { return ((g & ~63u) + 63 - (g & 63)) * 3 + 1; }
+static uint32_t want_s2(uint32_t g) { return ((g & ~63u) + 63 - (g & 63) + 1) * 3 + 1; }
+static uint32_t want_s3(uint32_t g) { return (g & ~31u) * 3 + 1; }
+static const struct kern k_inj = { "inj", inj_spv, sizeof inj_spv, want_inj };
+static const struct kern k_p9[] = { { "s1", s1_spv, sizeof s1_spv, want_s1 }, { "s2", s2_spv, sizeof s2_spv, want_s2 },
+                                    { "s3", s3_spv, sizeof s3_spv, want_s3 }, { "s4", s4_spv, sizeof s4_spv, want_inj } };
 struct pbfns { PFN_vkCreatePipelineBinariesKHR create; PFN_vkGetPipelineBinaryDataKHR data;
                PFN_vkReleaseCapturedPipelineDataKHR release; PFN_vkDestroyPipelineBinaryKHR destroy; };
 static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDeviceMemoryProperties *mp, const struct pbfns *pb,
-              const char *in, uint32_t bias) {
+              const char *in, uint32_t bias, const struct kern *k) {
     VkDevice dev = c->dev; VkResult r;
-    const char *ph = in ? "P8" : "P7";
+    const char *ph = in ? "P8" : k != &k_inj ? "P9" : "P7";
     E(CreateBuffer) E(GetBufferMemoryRequirements) E(AllocateMemory) E(BindBufferMemory) E(MapMemory)
     E(CreateDescriptorSetLayout) E(CreatePipelineLayout) E(CreateDescriptorPool) E(AllocateDescriptorSets)
     E(UpdateDescriptorSets) E(CreateShaderModule) E(CreateComputePipelines) E(DestroyPipeline)
@@ -277,15 +289,15 @@ static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevic
     VkPipelineBinaryKHR bin = VK_NULL_HANDLE;
     void *kb = NULL, *db = NULL;
     if (!in) {
-        VkShaderModuleCreateInfo smci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof inj_spv, inj_spv };
-        if (CreateShaderModule(dev, &smci, NULL, &sm)) FAIL("P7 shader module");
+        VkShaderModuleCreateInfo smci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, k->size, k->spv };
+        if (CreateShaderModule(dev, &smci, NULL, &sm)) FAIL("%s %s shader module", ph, k->name);
         VkPipelineCreateFlags2CreateInfoKHR fl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, NULL,
                                                    VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR };
         VkComputePipelineCreateInfo cpci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, pb ? &fl : NULL, 0,
             { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, sm, "main", NULL }, pl, VK_NULL_HANDLE, -1 };
         t0 = now_ms();
-        if ((r = CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cpci, NULL, &pipe))) FAIL("P7 pipeline from SPIR-V %d", r);
-        printf("P7 pipeline from SPIR-V created in %.3f ms\n", now_ms() - t0);
+        if ((r = CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cpci, NULL, &pipe))) FAIL("%s %s pipeline from SPIR-V %d", ph, k->name, r);
+        printf("%s %s pipeline from SPIR-V created in %.3f ms\n", ph, k->name, now_ms() - t0);
     } else {
         char path[512]; size_t kn = 0, dn = 0;
         snprintf(path, sizeof path, "%s.key", in); kb = load(path, &kn);
@@ -327,8 +339,8 @@ static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevic
     if ((r = c->WaitForFences(dev, 1, &fence, VK_TRUE, 5000000000ull))) UNCERTAIN("%s fence %d", ph, r);
     c->DestroyFence(dev, fence, NULL); c->FreeCommandBuffers(dev, c->pool, 1, &cmd);
     uint32_t ok = 0, first_bad = UINT32_MAX;
-    for (uint32_t i = 0; i < N; i++) { if (ptr[i] == i * 3 + 1 + bias) ok++; else if (first_bad == UINT32_MAX) first_bad = i; }
-    printf("%s dispatch (expected g*3 + 1 + %u): %u/%u words", ph, bias, ok, N);
+    for (uint32_t i = 0; i < N; i++) { if (ptr[i] == k->want(i) + bias) ok++; else if (first_bad == UINT32_MAX) first_bad = i; }
+    printf("%s %s dispatch (expected %s + %u): %u/%u words", ph, k->name, k == &k_inj ? "g*3 + 1" : "its own word", bias, ok, N);
     if (first_bad != UINT32_MAX) printf(" (first wrong word %u = %u)", first_bad, ptr[first_bad]);
     printf("\n");
     if (!in && pb) {   /* export what ran */
@@ -336,17 +348,19 @@ static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevic
         VkPipelineBinaryCreateInfoKHR bci = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR, NULL, NULL, pipe, NULL };
         uint32_t nb = 0;
         hi.pPipelineBinaries = NULL;
-        if ((r = pb->create(dev, &bci, NULL, &hi)) || (nb = hi.pipelineBinaryCount) != 1) FAIL("P7 binaries rc=%d count %u", r, nb);
+        if ((r = pb->create(dev, &bci, NULL, &hi)) || (nb = hi.pipelineBinaryCount) != 1) FAIL("%s binaries rc=%d count %u", ph, r, nb);
         hi.pPipelineBinaries = &bin;
-        if ((r = pb->create(dev, &bci, NULL, &hi))) FAIL("P7 create binary %d", r);
+        if ((r = pb->create(dev, &bci, NULL, &hi))) FAIL("%s create binary %d", ph, r);
         VkPipelineBinaryDataInfoKHR di = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_DATA_INFO_KHR, NULL, bin };
         VkPipelineBinaryKeyKHR key = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
         size_t sz = 0; void *data = NULL;
         if ((r = pb->data(dev, &di, &key, &sz, NULL)) || !(data = malloc(sz)) || (r = pb->data(dev, &di, &key, &sz, data)))
-            FAIL("P7 binary data %d", r);
-        hex("P7 binary key", key.key, key.keySize);
-        scan("P7 binary", data, sz);
-        if (save("inj-0.key", key.key, key.keySize) || save("inj-0.bin", data, sz)) FAIL("write inj-0");
+            FAIL("%s binary data %d", ph, r);
+        char kn[64], bn[64];
+        snprintf(kn, sizeof kn, "%s-0.key", k->name); snprintf(bn, sizeof bn, "%s-0.bin", k->name);
+        printf("%s %s ", ph, k->name); hex("binary key", key.key, key.keySize);
+        scan(ph, data, sz);
+        if (save(kn, key.key, key.keySize) || save(bn, data, sz)) FAIL("write %s", bn);
         free(data);
         VkReleaseCapturedPipelineDataInfoKHR rel = { VK_STRUCTURE_TYPE_RELEASE_CAPTURED_PIPELINE_DATA_INFO_KHR, NULL, pipe };
         pb->release(dev, &rel, NULL);
@@ -489,8 +503,14 @@ int main(int argc, char **argv) {
         if (!r) hex("P1 global key", gkey.key, gkey.keySize);
     } else if (in || injin) FAIL("NVG_PB_IN and NVG_PB_INJ_IN need pipeline binaries");
     struct pbfns pbfn = { CreatePipelineBinariesKHR, GetPipelineBinaryDataKHR, ReleaseCapturedPipelineDataKHR, DestroyPipelineBinaryKHR };
+    if (getenv("NVG_PB_P9") && atoi(getenv("NVG_PB_P9"))) {   /* pb8: export only the P9 kernels */
+        for (size_t i = 0; i < sizeof k_p9 / sizeof k_p9[0]; i++) bad |= p7(&c, GetDeviceProcAddr, &mp, &pbfn, NULL, 0, &k_p9[i]);
+        DestroyDevice(dev, NULL);
+        printf("PB %s\n", bad ? "FAIL" : "PASS");
+        return bad ? 1 : 0;
+    }
     if (injin) {
-        bad = p7(&c, GetDeviceProcAddr, &mp, &pbfn, injin, injbias);
+        bad = p7(&c, GetDeviceProcAddr, &mp, &pbfn, injin, injbias, &k_inj);
         DestroyDevice(dev, NULL);
         printf("PB %s\n", bad ? "FAIL" : "PASS");
         return bad ? 1 : 0;
@@ -607,7 +627,7 @@ int main(int argc, char **argv) {
             }
         } else printf("P4 skipped: shaderObject not supported\n");
         bad |= p6(&c, GetDeviceProcAddr, &mp);
-        bad |= p7(&c, GetDeviceProcAddr, &mp, pbok ? &pbfn : NULL, NULL, injbias);
+        bad |= p7(&c, GetDeviceProcAddr, &mp, pbok ? &pbfn : NULL, NULL, injbias, &k_inj);
     } else {
         /* P5: a binary from files, which this process did not export */
         char path[512]; size_t kn = 0, dn = 0;
