@@ -4,6 +4,7 @@
 #include "uvm_fd.h"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 static uint32_t bar_info_bars=2;
@@ -20,7 +21,7 @@ static int caps(void *p,uintptr_t c,uint64_t *o){(void)p;assert(c==17);*o=7;retu
 static void cl(void *p,uintptr_t c){(void)p;order[closes++]=c;}
 static int idx(void *p,uintptr_t c,uint32_t *o){(void)p;*o=(uint32_t)c+100;return 0;}
 static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);calls++;return mode?5:0;}
-static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries,heap_allocs,heap_frees,xvas,xvas_freed,reserves,reserves_freed,reserve_bad;
+static unsigned cuda_boosts,boost_clears,roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries,heap_allocs,heap_frees,xvas,xvas_freed,reserves,reserves_freed,reserve_bad;
 /* /dev/nvidia-uvm stand-in: UVM_INITIALIZE answers NV_OK; the translated RM handles nvidia-uvm would receive are kept */
 static unsigned uvm_calls;static uint32_t uvm_seen_client,uvm_seen_object,uvm_seen_cmd;
 static int uvm_open_fake(void *c,uintptr_t *k){(void)c;*k=1;return 0;}
@@ -414,7 +415,10 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     }
     if(q->cmd==0x2080200au){
         const uint32_t *v=(const void*)(uintptr_t)q->params;
-        assert(q->client==0x1234&&q->object==0x789a&&q->size==8&&v[0]==2&&v[1]==2);
+        assert(q->client==0x1234&&q->object==0x789a&&q->size==8);
+        if(v[0]==0x12u){assert(v[1]==UINT32_MAX);cuda_boosts++;}
+        else if(v[0]==0x10u||v[0]==0){assert(!v[1]);boost_clears++;}
+        else assert(v[0]==2&&v[1]==2);
         q->status=0;return 0;
     }
     if(q->cmd==0x2080220bu||q->cmd==0x2080220cu||q->cmd==0x20802210u){
@@ -1399,6 +1403,18 @@ int main(void){
             boost[1]=UINT32_MAX;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==95);
             boost[1]=2;boostq.object=0x789a;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==22);
             boostq.object=sc.object;assert(!nvg_guest_gpu_info(c,&boostq)&&!boostq.status);
+            boost[0]=0x12;boost[1]=UINT32_MAX;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==95&&!cuda_boosts);   /* CUDA boost: off by default */
+            setenv("NVG_CUDA_PERF_BOOST","1",1);
+            assert(!nvg_guest_gpu_info(c,&boostq)&&!boostq.status&&cuda_boosts==1);
+            boost[1]=3600;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==95);          /* only the until-cleared form libcuda sends */
+            boost[0]=0x32;boost[1]=UINT32_MAX;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==95);   /* no ASYNC/PRIORITY/other bits */
+            boost[0]=2;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==95);             /* the ICD form stays two seconds */
+            boost[0]=0x10;boost[1]=5;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==95);   /* a CLEAR carries no duration */
+            boostq.object=0x789a;boost[1]=0;assert(nvg_guest_gpu_info(c,&boostq)==-1&&*e==22);   /* foreign subdevice */
+            boostq.object=sc.object;assert(!nvg_guest_gpu_info(c,&boostq)&&!boostq.status&&boost_clears==1);
+            boost[0]=0x12;boost[1]=UINT32_MAX;assert(!nvg_guest_gpu_info(c,&boostq)&&!boostq.status&&cuda_boosts==2);   /* held until the subdevice goes */
+            unsetenv("NVG_CUDA_PERF_BOOST");
+            boost[0]=2;boost[1]=2;
             puts("RM_WORKER_ICD_VIRTUAL_ARENA_FIXTURE PASS: exact range, owned VA, native reservation, DMA bind and ordered free");
             struct nvg_rm_control wd={.client=a.object,.object=sc.object,.cmd=0x2080220bu};
             assert(!nvg_guest_gpu_info(c,&wd)&&!wd.status);
@@ -1423,7 +1439,7 @@ int main(void){
             assert(!nvg_guest_gpu_info(c,&vq)&&!vq.status&&enc[0]==0xaa&&enc[1]==0x52&&enc[7]==0xbb);
             enc_caps.count=7;assert(nvg_guest_gpu_info(c,&vq)==-1&&*e==95);
             puts("RM_WORKER_VIDEO_WATCHDOG_FIXTURE PASS: native decoder and encoder caps, bounded nested copy, watchdog pair");
-            puts("RM_WORKER_PERF_BOOST_FIXTURE PASS: two seconds, owned subdevice, indefinite and foreign refusal");
+            puts("RM_WORKER_PERF_BOOST_FIXTURE PASS: two seconds, owned subdevice, indefinite and foreign refusal; gated CUDA until-clear boost, CLEAR, and CLEAR before subdevice free");
             puts("RM_WORKER_ICD_HEAP_FIXTURE PASS: exact 128KiB/8448-byte/16KiB profiles, full range sentinel and free");
             {
                 struct nvg_heap32 large={.root=a.object,.parent=dc.object,.function=2};
@@ -1753,6 +1769,7 @@ int main(void){
             assert(!nvg_guest_root_alloc(c,&vc)&&!vc.status&&vas==3+uvm_va);
             df.object=dc.object;
             assert(!nvg_guest_root_free(c,&df)&&!df.status&&df.object==dc.object&&devices_freed==1&&subs_freed==1&&vas_freed==3+uvm_va&&xvas_freed==xvas&&reserves_freed==reserves);
+            assert(boost_clears==2);   /* the CUDA boost still held was CLEARed before its subdevice was freed */
             struct nvg_rm_free sf={.root=a.object,.parent=dc.object,.object=sc.object};
             assert(nvg_guest_root_free(c,&sf)==-1&&*e==22&&subs_freed==1);
             assert(nvg_guest_root_free(c,&vf)==-1&&*e==22&&vas_freed==3+uvm_va);

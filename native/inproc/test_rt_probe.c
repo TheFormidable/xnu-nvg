@@ -530,6 +530,10 @@ static int nvml_check(void) {
     G(f_da, nvmlDeviceGetArchitecture) G(f_et, nvmlInternalGetExportTable) G(f_es, nvmlErrorString)
 #undef G
     int (*uuidf)(void *, char *, unsigned) = (int (*)(void *, char *, unsigned))g_dlsym(h, "nvmlDeviceGetUUID");
+    /* read-only P-state and graphics clock (s148/cuda-perf-boost.md): shows whether a CUDA boost outlived its process.
+     * Optional: a refused or missing query is printed with its error and never changes the NVML verdict. */
+    int (*pstatef)(void *, int *) = (int (*)(void *, int *))g_dlsym(h, "nvmlDeviceGetPerformanceState");
+    int (*clockf)(void *, int, unsigned *) = (int (*)(void *, int, unsigned *))g_dlsym(h, "nvmlDeviceGetClockInfo");
     static const unsigned char etbl_id[16] = { 0xc4,0xfe,0x3e,0x6c,0xc9,0x8f,0x6c,0x4e,0xa3,0x27,0xee,0x69,0x6e,0x12,0xf7,0xc4 };
     t0 = now_ms();
     int r = nvmlInitWithFlags(0);
@@ -548,6 +552,11 @@ static int nvml_check(void) {
         if (!q && chiparch) q = chiparch(d, &chip);
         char uuid[96] = ""; int qu = uuidf ? uuidf(d, uuid, sizeof uuid) : -1;   /* the DLSS snippet's own path */
         printf("NVML device %u: rc=%d (%s) arch=%u chip=0x%x ngx_arch=0x%x uuid_rc=%d uuid=%s\n", i, q, nvmlErrorString(q), a, chip, q ? 0 : ngx_arch(a, chip), qu, qu ? "" : uuid);
+        if (!q) {
+            int ps = -1; unsigned gr = 0, mem = 0;
+            int qp = pstatef ? pstatef(d, &ps) : -1, qg = clockf ? clockf(d, 0, &gr) : -1, qm = clockf ? clockf(d, 2, &mem) : -1;   /* NVML_CLOCK_GRAPHICS, NVML_CLOCK_MEM */
+            printf("NVML_PSTATE device %u: pstate_rc=%d pstate=P%d graphics_rc=%d graphics_mhz=%u mem_rc=%d mem_mhz=%u\n", i, qp, ps, qg, gr, qm, mem);
+        }
         if (!q && a >= 6 && ngx_arch(a, chip) > best) best = ngx_arch(a, chip);
     }
     show_optional("nvml_initialised");
