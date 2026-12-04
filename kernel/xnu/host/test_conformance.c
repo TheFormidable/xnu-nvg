@@ -796,7 +796,13 @@ int main(void)
         EXPECT(os_lookup_user_io_memory(userbuf, 1, (NvU64 **)&kp), NV_ERR_INVALID_ADDRESS);
 
         /* kernel space mappings */
-        CHECK(os_map_kernel_space(0, 4096, NV_MEMORY_CACHED) == NULL, "no direct map for address 0");
+        CHECK(os_map_kernel_space(0, 4096, NV_MEMORY_UNCACHED) == NULL &&
+              os_map_kernel_space(0, 4096, NV_MEMORY_WRITECOMBINED) == NULL && nvxnu_host_maps_live == 0,
+              "address 0: never uncached or write-combined");
+        k = os_map_kernel_space(0, 0x600, NV_MEMORY_CACHED);   /* x86emu's BIOS data area, as Linux's direct map */
+        CHECK(k != NULL && nvxnu_host_maps_live == 1, "address 0 cached: mapped");
+        os_unmap_kernel_space(k, 0x600);
+        CHECK(nvxnu_host_maps_live == 0, "address 0: unmapped");
         k = os_map_kernel_space((NvU64)(NvUPtr)userbuf, 4096, NV_MEMORY_WRITECOMBINED);
         CHECK(k == userbuf && nvxnu_host_maps_live == 1, "mapped");
         CHECK(os_map_kernel_space(0x1000, 4096, 9) == NULL, "unknown mode");
