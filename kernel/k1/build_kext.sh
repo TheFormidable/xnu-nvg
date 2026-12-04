@@ -12,8 +12,9 @@
 #      libcc_kext, as Xcode links a kext.
 #   4. The bundle: Info.plist from kernel/xnu/kext/Info.plist.in, plutil -lint, ad-hoc signature, SHA256SUMS.
 #   5. Checks, none of which loads anything: every undefined symbol resolves in the libraries OSBundleLibraries names
-#      (kextlibs), kmod_info is present, no x87/SSE/AVX instruction in the executable (XNU does not save the FPU state
-#      for kernel code), the largest stack frames (XNU kernel stacks are 16 KiB), and kextutil -n -t when present.
+#      (kmutil libraries; kextlibs before macOS 11), kmod_info is present, no x87/SSE/AVX instruction in the linked
+#      objects (XNU does not save the FPU state for kernel code), the largest stack frames (XNU kernel stacks are
+#      16 KiB), and kmutil print-diagnostics (kextutil -n -t before macOS 11).
 # Nothing is installed, nothing is copied to /Library/Extensions or to any EFI partition, nothing is loaded.
 set -uo pipefail
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
@@ -41,7 +42,7 @@ else
   say "k0c: $(ls "$O/k0c/obj" | wc -l | tr -d ' ') RM objects"
 fi
 rm -rf "$O/layer"
-bash "$X/build_layer.sh" "$T" "$O/k0c" "$O/layer" >> "$LOG" 2>&1
+bash "$X/build_layer.sh" "$T" "$O/k0c" "$O/layer" >> "$LOG" 2>&1 || die "layer script failed (build.log)"
 [ ! -s "$O/layer/failed.txt" ] || die "layer: $(cat "$O/layer/failed.txt" | tr '\n' ' ') (layer/errors.log)"
 say "layer: $(ls "$O/layer/obj" | wc -l | tr -d ' ') objects"
 
@@ -77,39 +78,69 @@ say "bundle: $B ($ID $VER)"
 
 # 5 -------------------------------------------------------------------------------------------------------------------
 fail=0
-xcrun nm -m "$B/Contents/MacOS/XnuNvgRM" | grep -q '_kmod_info$' && say "check kmod_info: present" \
-  || { say "check kmod_info: MISSING"; fail=1; }
-if command -v kextlibs >/dev/null; then
+E=$B/Contents/MacOS/XnuNvgRM
+xcrun nm -m "$E" > "$O/nm-m.txt"  # to a file: "nm | grep -q" fails under pipefail when grep stops reading early
+grep -q ' external _kmod_info$' "$O/nm-m.txt" && say "check kmod_info: present" || { say "check kmod_info: MISSING"; fail=1; }
+# Libraries. Since macOS 11 the library kexts have no executable on disk (their symbols live in the boot kernel
+# collection), so kextlibs finds nothing there and reports every symbol as unresolved: ask kmutil, which reads the
+# collection. kextlibs is the fallback on older systems.
+if command -v kmutil >/dev/null && kmutil libraries -p "$B" -a x86_64 --undef-symbols > "$O/libraries.txt" 2>&1 \
+     && kmutil libraries -p "$B" -a x86_64 --xml > "$O/libraries.xml" 2>&1; then
+  # every symbol line names the collection and library that define it; a line without " in " found no library
+  grep -E $'^\t+_' "$O/libraries.txt" | grep -v ' in ' | sed -E 's/^[[:space:]]+//' > "$O/unresolved.txt"
+  found=$(grep -cE $'^\t+_.* in ' "$O/libraries.txt" || true)
+  undef=$(wc -l < "$O/unresolved.txt" | tr -d ' ')
+  say "check libraries (kmutil): $found symbols resolved, $undef unresolved (libraries.txt, unresolved.txt)"
+  [ "$undef" = 0 ] && [ "${found:-0}" != 0 ] || fail=1
+  libs=$(sed -n 's|.*<key>\(com\.apple\.[^<]*\)</key>.*|\1|p' "$O/libraries.xml" | sort -u)
+elif command -v kextlibs >/dev/null; then
   kextlibs -xml -undef-symbols "$B" > "$O/kextlibs.txt" 2>&1; rc=$?
-  undef=$(grep -c '^\s*_' "$O/kextlibs.txt" 2>/dev/null || true)
-  say "check kextlibs: rc $rc, unresolved symbols ${undef:-0} (kextlibs.txt)"
-  [ "$rc" = 0 ] && [ "${undef:-0}" = 0 ] || fail=1
-  # the libraries kextlibs says are needed must all be in OSBundleLibraries
-  for lib in $(sed -n 's|.*<key>\(com\.apple\.[^<]*\)</key>.*|\1|p' "$O/kextlibs.txt" | sort -u); do
-    /usr/libexec/PlistBuddy -c "Print :OSBundleLibraries:$lib" "$B/Contents/Info.plist" >/dev/null 2>&1 \
-      || { say "check OSBundleLibraries: $lib needed and not declared"; fail=1; }
-  done
-else say "check kextlibs: not installed"; fi
-xcrun otool -tvV "$B/Contents/MacOS/XnuNvgRM" > "$O/disasm.txt" 2>/dev/null
-fp=$(grep -cE '%[xyz]mm[0-9]|\bf(ld|st|stp|add|mul|div|sub|ild|istp|xch|chs)[lsqt]?\b' "$O/disasm.txt" || true)
-say "check FPU/SSE instructions: ${fp:-0}"
+  grep -E '^\s*_' "$O/kextlibs.txt" | sed -E 's/^[[:space:]]+//' > "$O/unresolved.txt"
+  undef=$(wc -l < "$O/unresolved.txt" | tr -d ' ')
+  say "check kextlibs: rc $rc, unresolved symbols $undef (kextlibs.txt, unresolved.txt)"
+  [ "$rc" = 0 ] && [ "$undef" = 0 ] || fail=1
+  libs=$(sed -n 's|.*<key>\(com\.apple\.[^<]*\)</key>.*|\1|p' "$O/kextlibs.txt" | sort -u)
+else say "check libraries: neither kmutil nor kextlibs"; libs=; fi
+# the libraries the symbols come from must all be in OSBundleLibraries
+for lib in $libs; do
+  /usr/libexec/PlistBuddy -c "Print :OSBundleLibraries:$lib" "$B/Contents/Info.plist" >/dev/null 2>&1 \
+    || { say "check OSBundleLibraries: $lib needed and not declared"; fail=1; }
+done
+[ -z "$libs" ] || say "check OSBundleLibraries: $(echo $libs | wc -w | tr -d ' ') libraries needed, all declared unless listed above"
+# FPU: disassemble the linked objects, not the executable. ld -kext drops LC_DATA_IN_CODE, so in the executable the
+# jump tables clang leaves in __text decode as junk (x87 fdiv among it); the objects still mark them as data.
+xcrun llvm-objdump --macho -d --no-show-raw-insn "$O/kmod_info.o" "$O"/k0c/obj/*.o "$O"/layer/obj/*.o \
+  > "$O/disasm-objects.txt" 2>/dev/null
+FPRE='%[xyz]mm[0-9]|\bf(ld|st|stp|add|mul|div|sub|ild|istp|xch|chs|divr|subr|comp?|ucomp?)[lsqt]?\b'
+# match the instruction, not the address column before it (address 0xfadd prints as "fadd:")
+fp=$(grep -v '@ KIND_' "$O/disasm-objects.txt" | sed -E 's/^[[:space:]]*[0-9a-f]+:[[:space:]]*//' | grep -cE "$FPRE" || true)
+say "check FPU/SSE instructions (objects, jump tables excluded): ${fp:-0}"
+: > "$O/fpu-functions.txt"
 if [ "${fp:-0}" != 0 ]; then
-  perl -ne 'if (/^(_\w+):$/) { $f = $1 } elsif (/%[xyz]mm\d/) { $c{$f}++ } END { print "$c{$_} $_\n" for keys %c }' \
-    "$O/disasm.txt" | sort -rn | head -20 > "$O/fpu-functions.txt"
-  say "  functions with SSE (fpu-functions.txt): $(head -5 "$O/fpu-functions.txt" | tr '\n' ' ')"
+  FPRE="$FPRE" perl -ne 'if (/^(_\w+):$/) { $f = $1 } elsif (!/\@ KIND_/ && s/^\s*[0-9a-f]+:\s*// && /$ENV{FPRE}/) { $c{$f}++ }
+    END { print "$c{$_} $_\n" for keys %c }' "$O/disasm-objects.txt" | sort -rn | head -20 > "$O/fpu-functions.txt"
+  say "  functions with FPU/SSE (fpu-functions.txt): $(head -5 "$O/fpu-functions.txt" | tr '\n' ' ')"
   fail=1
 fi
 # frames: the immediate of "subq $N, %rsp" in each function's prologue
+xcrun otool -tvV "$E" > "$O/disasm.txt" 2>/dev/null
 perl -ne 'if (/^(_\w+):$/) { $f = $1 } elsif (/subq\s+\$0x([0-9a-f]+), %rsp/) { $v = hex $1; $m{$f} = $v if $v > ($m{$f} // 0) }
   END { print "$m{$_} $_\n" for keys %m }' "$O/disasm.txt" 2>/dev/null | sort -rn | head -25 > "$O/frames.txt"
 say "check largest stack frames (bytes, frames.txt): $(head -5 "$O/frames.txt" | tr '\n' ' ')"
 big=$(awk '$1>4096' "$O/frames.txt" | wc -l | tr -d ' ')
 [ "$big" = 0 ] || say "  warning: $big functions use more than 4 KiB of stack in one frame"
-if command -v kextutil >/dev/null; then
+# kextutil is a kmutil shim since macOS 11 and has no -n; kmutil print-diagnostics checks without staging or loading
+# (unprivileged it reports the bundle's ownership and ad-hoc signature, which OpenCore injection does not need)
+if command -v kmutil >/dev/null; then
+  kmutil print-diagnostics -p "$B" -a x86_64 > "$O/diagnostics.txt" 2>&1; rc=$?
+  say "check kmutil print-diagnostics: rc $rc, $(grep -m1 '^Dependencies:' "$O/diagnostics.txt" || echo 'Dependencies: ?') (diagnostics.txt, no staging, no load)"
+  grep -q '^Dependencies: OK' "$O/diagnostics.txt" || fail=1
+elif command -v kextutil >/dev/null; then
   kextutil -n -t -print-diagnostics "$B" > "$O/kextutil.txt" 2>&1; say "check kextutil -n -t: rc $? (kextutil.txt, no load)"
 fi
+xcrun nm -gU "$E" > "$O/nm-gU.txt"
 for s in nvidia_get_rm_ops; do
-  xcrun nm -gU "$B/Contents/MacOS/XnuNvgRM" | grep -q " _$s$" && say "export $s: yes" || say "export $s: not yet (NVGDisplay)"
+  grep -q " _$s$" "$O/nm-gU.txt" && say "export $s: yes" || say "export $s: not yet (NVGDisplay)"
 done
 [ "$fail" = 0 ] && say "K1 BUILD PASS" || say "K1 BUILD FAIL"
 exit $fail
