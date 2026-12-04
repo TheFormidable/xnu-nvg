@@ -817,3 +817,25 @@ int nvgfb_edid_equal(const struct nvgfb_display *a, const struct nvgfb_display *
 {
     return a->edid_len == b->edid_len && same(a->edid, b->edid, a->edid_len);
 }
+
+/* ---- diagnostic test pattern ---------------------------------------------------------------------------------- */
+
+NvU32 nvgfb_pattern_pixel(NvU32 x, NvU32 y, NvU32 w, NvU32 h)
+{
+    static const NvU32 bars[8] = { 0xffffff, 0xffff00, 0x00ffff, 0x00ff00, 0xff00ff, 0xff0000, 0x0000ff, 0x000000 };
+    NvU32 g;
+    if (x < 4 || y < 4 || x + 4 >= w || y + 4 >= h) return 0xffffffffu;
+    if (y < (NvU32)(((NvU64)h * 2u) / 3u)) return 0xff000000u | bars[(NvU32)(((NvU64)x * 8u) / w)];
+    g = (NvU32)(((NvU64)x * 255u) / (w > 1 ? w - 1 : 1));
+    return 0xff000000u | (g << 16) | (g << 8) | g;
+}
+
+void nvgfb_pattern(void *dst, NvU32 pitch, NvU32 w, NvU32 h)
+{
+    NvU32 x, y;
+    if (!dst || pitch < w * 4u) return;
+    for (y = 0; y < h; y++) {
+        NvU32 *row = (NvU32 *)(void *)((NvU8 *)dst + (NvU64)y * pitch);
+        for (x = 0; x < w; x++) row[x] = nvgfb_pattern_pixel(x, y, w, h);
+    }
+}

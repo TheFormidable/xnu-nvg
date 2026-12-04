@@ -472,7 +472,14 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
 void NVGFramebuffer::clearFront()
 {
     struct nvgfb_buffer *b = &fD->buf[fD->flip.front];
-    if (b->kva) bzero(b->kva, (size_t)b->pitch * b->height);
+    if (!b->kva) return;
+    int pattern = 0;
+    if (PE_parse_boot_argn("nvgfbpattern", &pattern, sizeof pattern) && pattern == 1) {
+        nvgfb_pattern(b->kva, b->pitch, b->width, b->height);
+        FBLOG("test pattern drawn on the scanout (nvgfbpattern=1)");
+    } else {
+        bzero(b->kva, (size_t)b->pitch * b->height);
+    }
 }
 
 bool NVGFramebuffer::publishAperture()
