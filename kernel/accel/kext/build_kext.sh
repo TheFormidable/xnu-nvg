@@ -23,6 +23,10 @@ xcrun clang++ -arch x86_64 -mmacosx-version-min=13.0 -nostdlib -Xlinker -kext -l
 sed -e "s/@BUNDLE_ID@/$ID/" -e "s/@VERSION@/$VERSION/" "$X/Info.plist.in" > "$B/Info.plist"
 plutil -lint "$B/Info.plist"
 xcrun nm -u "$B/MacOS/NVGAccelerator" | sort > "$O/undefined.txt"
+# D-K23 (K1): a kext must never define a name the kernel defines (memset, memcpy, strlen, printf...): the kernel's own
+# calls would loop into it. NVGA defines only its C++ classes and the kmod glue.
+BAD=$(xcrun nm -gU "$B/MacOS/NVGAccelerator" | awk '{print $3}' | grep -v -E '^__Z|^_kmod_|^__realmain$|^__antimain$|^__kext_apple_cc$' || true)
+[ -z "$BAD" ] || { echo "NVGA defines non-C++ globals the kernel may also define:"; echo "$BAD"; exit 1; }
 kextlibs -xml -undef-symbols "$O/NVGAccelerator.kext" > "$O/kextlibs.txt" 2>&1 || true
 CLASSES=$(sed -n '/#define NVGA_KEXT_CLASSES/,/^$/p' "$X/NVGAccelerator.h" | grep -o '[A-Za-z0-9]*=[A-Za-z0-9]*')
 ARGS=(); for c in $CLASSES; do ARGS+=(--class "$c"); done
