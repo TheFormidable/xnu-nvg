@@ -147,6 +147,8 @@ class ABI:
 # is native/optional_bridge.c (or a sibling bridge) with Linux semantics or a real Linux error.
 OPTIONAL_WRAPPED={
     ('libc.so.6',BASE,'__assert_fail'):'nvg___assert_fail',
+    # Stage 149 NGX probe (static libstdc++): secure_getenv is getenv unless the process is set-id
+    ('libc.so.6','GLIBC_2.17','secure_getenv'):'nvg_secure_getenv',
     ('libc.so.6',BASE,'__getdelim'):'nvg___getdelim',
     ('libc.so.6','GLIBC_2.3.2','__register_atfork'):'nvg___register_atfork',
     ('libc.so.6','GLIBC_2.9','dup3'):'nvg_guest_dup3',
@@ -249,7 +251,7 @@ OPTIONAL_WRAPPED.update({('libgcc_s.so.1',v,n):'nvg_'+n for v,names in {
               '_Unwind_GetTextRelBase _Unwind_RaiseException _Unwind_Resume _Unwind_SetGR _Unwind_SetIP',
     'GCC_3.3':'_Unwind_Resume_or_Rethrow','GCC_3.4':'__popcountdi2','GCC_4.2.0':'_Unwind_GetIPInfo'}.items() for n in names.split()})
 # Weak imports an optional module may bind to the reviewed strong wrapper (rtcore: weak pthread_self).
-OPTIONAL_WEAK=set('pthread_self pthread_mutex_lock pthread_mutex_unlock pthread_setaffinity_np pthread_getaffinity_np'.split())
+OPTIONAL_WEAK=set('pthread_self pthread_mutex_lock pthread_mutex_unlock pthread_setaffinity_np pthread_getaffinity_np pthread_cond_wait pthread_cond_broadcast'.split())
 # Unversioned weak references from a static libstdc++ (NGX core): __gthread_active_p() tests
 # __pthread_key_create, so binding it to NULL would silently turn every C++ mutex into a no-op.
 # They bind to the same reviewed bridges as the versioned names.

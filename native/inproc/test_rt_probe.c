@@ -443,6 +443,72 @@ static int nvml_check(void) {
     return best == 0x1b0 && chiparch && !s2 ? 0 : 1;
 }
 
+/* ---------------- P7: NGX core Init and DLSS SR capabilities through the guest NGX probe ---------------- */
+/* libnvg_ngx_probe.so (s148/ngx, DLSS SDK 310.9.16's libnvsdk_ngx.a) is a guest ELF module: it is dlopen()ed in the
+ * guest namespace like any vendor module, and it reaches libnvidia-ngx.so.1, NVML and the DLSS snippet by itself. */
+static int ngx_check(void) {
+    if (!g_dlopen || !g_dlsym) { printf("RT_PROBE FAIL facade without guest dlopen\n"); return 2; }
+    double t0 = now_ms();
+    void *h = g_dlopen("libnvg_ngx_probe.so");
+    show_optional("after_ngxprobe_dlopen");
+    if (!h) { printf("RT_PROBE NGX_REFUSED probe dlopen %s\n", g_dlerror ? g_dlerror() : "?"); return 4; }
+    printf("ngx probe dlopen in %.1f ms\n", now_ms() - t0);
+#define G(T, n) T n = (T)g_dlsym(h, #n); if (!n) { printf("RT_PROBE NGX_FAIL missing %s\n", #n); return 2; }
+    typedef int (*f_ext)(unsigned *, const char ***, unsigned *, const char ***);
+    typedef int (*f_init)(VkInstance, VkPhysicalDevice, VkDevice, PFN_vkGetInstanceProcAddr, PFN_vkGetDeviceProcAddr, const char *, const char *);
+    typedef int (*f_caps)(int *, int *, unsigned *); typedef int (*f_v)(void); typedef const char *(*f_s)(void);
+    G(f_ext, nvg_ngx_probe_required_extensions) G(f_init, nvg_ngx_probe_init) G(f_caps, nvg_ngx_probe_dlss_caps)
+    G(f_v, nvg_ngx_probe_shutdown) G(f_s, nvg_ngx_probe_sdk_version)
+#undef G
+    printf("NGX SDK %s\n", nvg_ngx_probe_sdk_version());
+    unsigned ni = 0, nd = 0; const char **ie = NULL, **de = NULL;
+    int er = nvg_ngx_probe_required_extensions(&ni, &ie, &nd, &de);
+    printf("NGX required extensions rc=0x%x instance=%u device=%u\n", er, ni, nd);
+    for (unsigned i = 0; i < ni; i++) printf("NGX_INSTANCE_EXTENSION %s\n", ie[i]);
+    for (unsigned i = 0; i < nd; i++) printf("NGX_DEVICE_EXTENSION %s\n", de[i]);
+    if (er != 1) { printf("RT_PROBE NGX_FAIL required extensions 0x%x\n", er); return 1; }
+    /* NGX's own instance and device, with exactly the extensions it asks for */
+    PFN_vkCreateInstance ci = (PFN_vkCreateInstance)gipa(NULL, "vkCreateInstance");
+    VkApplicationInfo ai = { VK_STRUCTURE_TYPE_APPLICATION_INFO, NULL, "xnu-nvg-ngx-probe", 1, "xnu-nvg", 1, VK_API_VERSION_1_3 };
+    VkInstanceCreateInfo ici = { VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, NULL, 0, &ai, 0, NULL, ni, ie };
+    VkInstance ni_inst; VkResult r = ci(&ici, NULL, &ni_inst);
+    printf("vkCreateInstance(NGX %u extensions) -> %d\n", ni, r);
+    if (r) { printf("RT_PROBE NGX_REFUSED vkCreateInstance %d\n", r); return 4; }
+    PFN_vkEnumeratePhysicalDevices epd = (PFN_vkEnumeratePhysicalDevices)gipa(ni_inst, "vkEnumeratePhysicalDevices");
+    VkPhysicalDevice npd; uint32_t n = 1;
+    if (epd(ni_inst, &n, &npd) || n != 1) { printf("RT_PROBE NGX_FAIL physical device\n"); return 2; }
+    VkInstance saved_inst = inst; VkPhysicalDevice saved_pd = pd; inst = ni_inst; pd = npd;
+    VkPhysicalDeviceVulkan12Features v12 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES };
+    v12.bufferDeviceAddress = VK_TRUE;
+    VkPhysicalDeviceFeatures2 f2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &v12 };
+    VkDevice dev; int ok = create_device(de, nd, &f2, &dev, &r);
+    show_optional("after_ngx_device");
+    int rc = 0;
+    if (!ok) { printf("RT_PROBE NGX_REFUSED vkCreateDevice %d\n", r); rc = 4; goto out; }
+    PFN_vkGetDeviceProcAddr ngdpa = (PFN_vkGetDeviceProcAddr)gipa(ni_inst, "vkGetDeviceProcAddr");
+    const char *app = getenv("NVG_NGX_APP_DIR"), *snip = getenv("NVG_NGX_SNIPPET_DIR");
+    if (!app || !snip) { printf("RT_PROBE NGX_FAIL NVG_NGX_APP_DIR/NVG_NGX_SNIPPET_DIR unset\n"); rc = 2; goto dev_out; }
+    t0 = now_ms();
+    int ir = nvg_ngx_probe_init(ni_inst, npd, dev, (PFN_vkGetInstanceProcAddr)gipa, ngdpa, app, snip);
+    printf("NVSDK_NGX_VULKAN_Init -> 0x%x in %.1f ms\n", ir, now_ms() - t0); fflush(stdout);
+    show_optional("after_ngx_init");
+    if (ir != 1) { printf("RT_PROBE NGX_INIT_FAIL 0x%x\n", ir); rc = 1; goto dev_out; }
+    int avail = -1, upd = -1; unsigned mind = 0;
+    int cr = nvg_ngx_probe_dlss_caps(&avail, &upd, &mind);
+    printf("DLSS SR caps rc=0x%x available=%d needs_update=%d min_driver=%u.%u\n", cr, avail, upd, mind >> 16, mind & 0xffff);
+    printf("RT_PROBE NGX_INIT PASS\n");
+    printf("RT_PROBE DLSS_SR_AVAILABLE %s\n", cr == 1 && avail == 1 ? "YES" : "NO");
+    if (cr != 1 || avail != 1) rc = 1;
+    int sr = nvg_ngx_probe_shutdown();
+    printf("NVSDK_NGX_VULKAN_Shutdown1 -> 0x%x\n", sr);
+dev_out:
+    { PFN_vkDestroyDevice dd = (PFN_vkDestroyDevice)gipa(ni_inst, "vkDestroyDevice"); dd(dev, NULL); }
+out:
+    { PFN_vkDestroyInstance di = (PFN_vkDestroyInstance)gipa(ni_inst, "vkDestroyInstance"); di(ni_inst, NULL); }
+    inst = saved_inst; pd = saved_pd;
+    return rc;
+}
+
 int main(int argc, char **argv) {
     const char *lib = argc > 1 ? argv[1] : "build/libnvg_vulkan.dylib";
     if (getenv("NVG_PROBE_PHASES")) phases = getenv("NVG_PROBE_PHASES");
@@ -535,6 +601,7 @@ int main(int argc, char **argv) {
     if (want('4')) { int k = binary_import(); if (k > rc) rc = k; }
     if (want('5')) { int k = ray_tracing(1); if (k > rc) rc = k; }
     if (want('6')) { int k = nvml_check(); if (k > rc) rc = k; }
+    if (want('7')) { int k = ngx_check(); if (k > rc) rc = k; }
     show_optional("final");
     vkDestroyInstance(inst, NULL);
     uint64_t st[7] = { 0 };

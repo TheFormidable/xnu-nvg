@@ -40,6 +40,7 @@ struct prov_entry { char name[64]; char version[24]; char kind; char target[64];
 struct module {
     unsigned id; char name[64], soname[64], sha[65];
     uint64_t span, init, dyn, phnum, tls_va, tls_filesz, tls_memsz, tls_align;
+    uint64_t init_array, init_count;   /* Stage 149: DT_INIT_ARRAY of an optional module (manifest line Y) */
     unsigned char phdr[56 * 32];
     unsigned nload; struct { uint64_t va, memsz, off, filesz; unsigned flags; } load[MAXLOAD];
     unsigned nprot; struct { uint64_t off, size; unsigned prot; } prot[MAXPROT];
@@ -64,9 +65,9 @@ static struct {
  * bound to the base manifest's SHA-256, registered with the link bridge as deferred before the
  * namespace freezes and mapped only when the vendor closure dlopen()s it. Ids are fixed: they are the
  * link ids and the TLS ids. */
-#define NOPT 5u
+#define NOPT 6u
 static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" }, { 34u, "ptxjit" },
-                                                                        { 35u, "ngx" }, { 36u, "dlss" } };
+                                                                        { 35u, "ngx" }, { 36u, "dlss" }, { 38u, "ngxprobe" } };
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 /* Stage 149: xnu-nvg's own NVML (native/nvml/libnvg_nvml.dylib), a host module with no ELF image. The guest sees it as
@@ -128,7 +129,7 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
                 if (lineno != 1 || sscanf(line, "NVGO %u %31s %79s %u", &fmt, drv, base, &nm) != 4 || fmt != 1 || nm != want || strcmp(drv, M.driver) || strcmp(base, M.sha)) goto bad;
                 continue;
             }
-            if (lineno == 1 || !strchr("MPLXRCEV", t[0]) || t[1] || sscanf(line + 2, "%u", &id) != 1 || id != want) goto bad;
+            if (lineno == 1 || !strchr("MPLXRCEVY", t[0]) || t[1] || sscanf(line + 2, "%u", &id) != 1 || id != want) goto bad;
             if (t[0] == 'M') {
                 m = &OPTM[slot]; if (m->id) goto bad;
                 if (sscanf(line, "M %u %63s %63s %64s %llu %llu %llu %llu %llu %llu %llu %llu", &m->id, m->name, m->soname, m->sha,
@@ -140,6 +141,11 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
                 continue;
             }
             if (OPTM[slot].id != want) goto bad;
+            if (t[0] == 'Y') {   /* Y id va count: DT_INIT_ARRAY, each slot a RELATIVE relocation into the module's code */
+                m = &OPTM[slot]; unsigned long long va, n;
+                if (m->init_count || sscanf(line, "Y %u %llu %llu", &id, &va, &n) != 3 || !n || n > 64 || va % 8 || va + 8 * n > m->span) goto bad;
+                m->init_array = va; m->init_count = n; continue;
+            }
             if (t[0] == 'V') {   /* V id name version N target: a reviewed bridge the module finds with dlvsym(RTLD_DEFAULT) */
                 m = &OPTM[slot]; struct prov_entry e = {0}; char kind[4];
                 if (m->nvexp >= sizeof m->vexp / sizeof m->vexp[0] ||
@@ -442,6 +448,13 @@ static int optional_load(unsigned id) {
         const char *host = getenv("SANDBOX_RUNTIME");
         note("guest SANDBOX_RUNTIME %s", host ? "kept from the host environment" : er == 0 || er == 17 ? "=1 for the CUDA guest only (no cuda-uvmfd server)" : "default refused");
     }
+    if (OSPEC[k].id == 35u) {
+        /* __NGX_DISABLE_UPDATER=1, guest-only: NGX core would otherwise fork/execvp nvidia-ngx-updater (an OTA download
+         * of model snippets), which this driver does not ship. Snippets come only from the pinned files in the driver root. */
+        int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
+        int er = envdef ? envdef("__NGX_DISABLE_UPDATER", "1") : -1;
+        note("guest __NGX_DISABLE_UPDATER %s", getenv("__NGX_DISABLE_UPDATER") ? "kept from the host environment" : er == 0 || er == 17 ? "=1 for the NGX guest only" : "default refused");
+    }
     if (map_module(m, g_dir) || relocate(m)) return optional_fail(k);
     if (m->tls_memsz) {   /* dynamic TLS only (checked by the manifest builder): a late template, blocks made on first use */
         int (*late)(unsigned, const void *, size_t, size_t, size_t) = dlsym(M.tls, "nvg_tls_register_late");
@@ -487,6 +500,16 @@ static int optional_load(unsigned id) {
         init(1, argv, envp);
         note("init %s returned", m->name);
     }
+    for (uint64_t j = 0; j < m->init_count; j++) {   /* after DT_INIT, in array order, as glibc's call_init */
+        char *argv[2] = { "xnu-nvg-first-exec", NULL }; char *envp[1] = { NULL };
+        uint64_t fn; memcpy(&fn, m->base + m->init_array + 8 * j, 8);
+        int code = 0;
+        for (unsigned l = 0; l < m->nload; l++)
+            if ((m->load[l].flags & 1) && fn >= (uint64_t)(uintptr_t)m->base + m->load[l].va && fn < (uint64_t)(uintptr_t)m->base + m->load[l].va + m->load[l].memsz) code = 1;
+        if (!code) { set_error("%s init_array[%llu] outside its code", m->name, (unsigned long long)j); return optional_fail(k); }
+        ((void (*)(int, char **, char **))(uintptr_t)fn)(1, argv, envp);
+    }
+    if (m->init_count) note("init_array %s: %llu constructors returned", m->name, (unsigned long long)m->init_count);
     OS[k].load_ms = now_ms() - t0; OS[k].state = 2;
     note("optional %s loaded in %.1f ms", m->name, OS[k].load_ms);
     return 0;
