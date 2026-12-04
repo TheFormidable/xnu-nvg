@@ -440,6 +440,39 @@ extern "C" void *nvxnu_kpi_map_user(void *task, const unsigned long long *pairs,
     return k;
 }
 
+/* The allocation's own buffer (wired, prepared at creation) mapped into the task. A physical descriptor goes through
+ * a device pager that IOKit fills one page at a time when it maps (populateDevicePager), and that the task then faults
+ * a page at a time: K1 boot 12 measured ~2.8 us per 4 KiB page, ~11 ms for a 16 MiB host-visible buffer. Mapping the
+ * buffer maps its VM object, and kIOMapPrefault enters its pages from the buffer's page list in one pass. Linux maps
+ * the same pages (nvidia_mmap_sysmem, vm_insert_page). The mapping holds the buffer until it is unmapped. */
+extern "C" void *nvxnu_kpi_map_user_mem(void *task, void *mem, unsigned long long offset, unsigned long long length,
+                                        int cache, int read_only, unsigned long long *uaddr)
+{
+    IOBufferMemoryDescriptor *bmd = (IOBufferMemoryDescriptor *)mem;
+    struct nvxnu_kmap *k;
+
+    if (task == NULL || bmd == NULL || length == 0 || (offset & PAGE_MASK) != 0 || (length & PAGE_MASK) != 0 ||
+        offset > bmd->getLength() || length > bmd->getLength() - offset)
+        return NULL;
+    k = (struct nvxnu_kmap *)IOMalloc(sizeof(*k));
+    if (k == NULL)
+        return NULL;
+    bzero(k, sizeof(*k));
+    bmd->retain();
+    k->md = bmd;
+    k->map = bmd->createMappingInTask((task_t)task, 0,
+                                      kIOMapAnywhere | kIOMapPrefault | nvxnu_map_cache(cache) |
+                                          (read_only ? kIOMapReadOnly : 0),
+                                      offset, length);
+    if (k->map == NULL) {
+        bmd->release();
+        IOFree(k, sizeof(*k));
+        return NULL;
+    }
+    *uaddr = k->map->getAddress();
+    return k;
+}
+
 extern "C" void nvxnu_kpi_unmap_user(void *umap)
 {
     struct nvxnu_kmap *k = (struct nvxnu_kmap *)umap;

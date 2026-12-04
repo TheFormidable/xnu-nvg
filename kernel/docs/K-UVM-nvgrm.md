@@ -273,11 +273,72 @@ ukc y el glue en lugar de `nvxnu_uvm_absent.o`. Deja fuera el `nvstatus.o` de `n
 
 Cargar ese kext es U4: necesita una ventana de GPU autorizada por Isaac.
 
-**Resultado (12.º K1, kext k1uvm-u4 en db7e3d4):** U1–U5 ret 0 y rmStatus 0x0; `REGISTER_GPU` de la RTX 5050 en
-150 ms y `UNREGISTER_GPU` correctos; escalera L1–R8 PASS; 0 Xid. Detalle en `kernel/docs/K1-primer-arranque.md` §19.
-U6 (ciclos de registro y limpieza al morir el proceso) y el anillo `xnvg-log` siguen en `claude/nvgrm-uvm-u4`.
+## 10. U4 y U5 en la RTX 5050, y el registro del kernel
 
-## 10. Medida en la 5050: k1cu1 (11.º arranque K1, 2026-12-04, rama 73add3d, sin sudo)
+**Resultado físico (duodécimo arranque K1 desde el stick, kext `k1uvm-u4` en db7e3d4, autorizado por Isaac).**
+`kernel/uvm/u4/uvmprobe` pasó U1–U5 después de la escalera L1–R8, sin ningún Xid:
+
+- `xnvg-uvm = ready`, `XnuNvgUVMABI = 1`;
+- `SET_FD` correcto y el segundo da `kIOReturnBusy`;
+- `UVM_INITIALIZE` y `UVM_PAGEABLE_MEM_ACCESS` correctos (sin ATS);
+- U5: `REGISTER_GPU` de la 5050 da ret 0 y rmStatus 0x0 en 150 ms; `UNREGISTER_GPU` también.
+
+**El registro no salía.** En ese arranque ninguna línea de XnuNvgRM, ukc ni nvidia-uvm apareció en el log unificado,
+ni con `sender == "XnuNvgRM"` ni con `process == "kernel"`. Es lo mismo que le pasó a NVGDisplay en el segundo
+arranque K1 (D-D15). Además `nvguvm.uvm_debug_prints=1` no podía hacer nada: los `module_param` de ukc no leían nada.
+Dos cambios:
+
+- **Anillo propio (`xnvg-log`).** `nvxnu_kpi_log` es la única salida de los mensajes del RM (`nv_printf`), de ukc y
+  de nvidia-uvm (`printk`). Ahora, además de `IOLog`, guarda cada mensaje en un anillo de 64 KiB
+  (`src/nvxnu_log.c`, `nvxnu_log_ring_put`/`copy`), protegido por un *spin lock* con las interrupciones apagadas, así
+  que vale en cualquier contexto. Antes de `nvxnu_log_init`, en el arranque del módulo, escribe sin cerrojo porque
+  ahí hay un solo hilo. `XnuNvgRM` lo publica como la propiedad `xnvg-log` y la refresca en cada lectura
+  (`serializeProperties`). `kernel/uvm/u4/uvmlog.sh DIR` la extrae a `DIR/xnvg-log.txt`. Solo hace una lectura de
+  ioreg, como usuario.
+- **Parámetros de nvidia-uvm desde boot-args.** Se escriben como en la línea de comandos de Linux:
+  `nvidia_uvm.<nombre>=<valor>`, por ejemplo `nvidia_uvm.uvm_debug_prints=1`. Así funciona:
+  - `module_param` deja un registro global `ukc_param__<nombre>`. La comprobación de tipo es la de Linux, así que un
+    `int` declarado como `uint` pasa; en 620.70.06 hay dos.
+  - `build_uvm_ukc.sh` saca de los objetos la tabla de esos registros (`gen/ukc_params_table.c`; en 620.70.06 son 55).
+  - `module_init` la aplica (`src/ukc_params.c`) antes de `uvm_init`.
+  - Valores, con las reglas de `kernel/params.c`:
+    - `int`, `uint` y `ulong` con `kstrto*` en base 0;
+    - `bool` con 1/y/Y/on y 0/n/N/off;
+    - `charp` como texto.
+  - Un valor que no se entiende deja el valor por defecto y lo dice con el mensaje de Linux ("invalid for
+    parameter"). Cada parámetro aplicado deja una línea `nvidia_uvm: parameter X=V from boot-args`.
+  - En XNU, `ukc_kpi_boot_arg` es `PE_parse_boot_arg_str` (exportada en `IOKit.exports`), que devuelve el valor como
+    texto aunque parezca un número. Con `PE_parse_boot_argn`, un número se guardaría como `int` en el búfer.
+
+**Pruebas en la nube.**
+
+- Conformidad: 532/0, con seis comprobaciones nuevas del anillo (orden, copia corta, desbordamiento de 64 KiB y
+  argumentos).
+- Pruebas de ukc en el host: PASS, con `params`. Cubre:
+  - los cinco tipos y `module_param_named`;
+  - un valor inválido;
+  - un nombre que solo es prefijo de otro;
+  - un `charp` numérico;
+  - un nombre sin prefijo.
+- Puerta U1: 118/118, 55 parámetros; enlace 149, todos en `u2-symbols.txt`; D-K23 0.
+- `check_u2_link`: 0 duplicados y 0 nombres sin resolver.
+
+Falta compilar en el Mac `nvxnu_kpi_xnu.c` y `nvxnu_service.cpp`, que solo compilan contra Kernel.framework, y leer
+`xnvg-log` en el próximo arranque K1.
+
+**U6, solo lado de usuario (sirve el kext de U4).** `uvmprobe --upto U6` añade, después de U5:
+
+- `PAGEABLE_MEM_ACCESS_ON_GPU`, que debe dar falso.
+- Un segundo `REGISTER_GPU` en el mismo va_space. nvidia-uvm responde `NV_ERR_INVALID_DEVICE`.
+- 20 ciclos completos de open, `SET_FD`, `INITIALIZE`, `REGISTER`, `UNREGISTER` y close. En cada ciclo nvidia-uvm crea
+  y destruye los canales de la GPU, porque ningún otro va_space la retiene.
+- Un proceso hijo que registra la GPU y sale sin cerrar nada. Así la liberación corre desde la salida del proceso
+  (`clientDied`) y no desde un close. Después, la GPU debe registrarse otra vez.
+
+`MM_INITIALIZE` da `NV_WARN_NOTHING_TO_DO` (0x10006), y es lo esperado. ukc no define `CONFIG_MMU_NOTIFIER`, así que
+`uvm_va_space_mm_enabled()` es falso, igual que en un Linux sin notificadores MMU. libcuda lo acepta.
+
+## 11. Medida en la 5050: k1cu1 (11.º arranque K1, 2026-12-04, rama 73add3d, sin sudo)
 
 `s148/k1-cuinit.sh k1cu1`, lanzado por el hilo del arranque con la autorización escrita de Isaac. Ficheros:
 `~/nullmoth-claude/k1/cuda-gate/s148/runs/k1cu1/` y `s146/runs/s148-k1cu1/probe.log`.
@@ -299,7 +360,7 @@ Conclusión: sobre NVGRM, la ruta de CUDA llega exactamente hasta `/dev/nvidia-u
 dentro del kext); el lado de usuario y el user client (U3) ya están. La repetición de cuInit con UVM (U4) necesita
 antes que U2 compile y enlace.
 
-## 11. Medida en la 5050: k1cu2 y k1rt1 (12.º arranque K1, 2026-12-04, rama 5c8e05b, sin sudo)
+## 12. Medida en la 5050: k1cu2 y k1rt1 (12.º arranque K1, 2026-12-04, rama 5c8e05b, sin sudo)
 
 Lanzados por el hilo del arranque con la autorización escrita de Isaac, sobre NVGRM con `nvidia-uvm` dentro
 (`claude/nvgrm-uvm-u4`, U0–U2 y U4 del hilo de la nube sobre el U3 de este documento). Ficheros:
@@ -329,7 +390,7 @@ con su propio `/dev/nvidia-uvm`, sin el RM ni el UVM de NullMoth.** Es una valid
 referencia); no mide FPS. DLSS y FG se medirán aparte en juegos. Pendiente: concurrencia (`s148/par.sh`) y varios
 ciclos NGX sobre NVGRM, y retirar `SANDBOX_RUNTIME` (sbx2a) también aquí.
 
-## 12. Ciclos, concurrencia y SANDBOX_RUNTIME sobre NVGRM (12.º K1, rama 646f44c)
+## 13. Ciclos, concurrencia y SANDBOX_RUNTIME sobre NVGRM (12.º K1, rama 646f44c)
 
 | Ronda | Qué | rc | Notas |
 |---|---|---|---|
@@ -373,7 +434,7 @@ fuerza cualquiera de los dos (`k1-cuinit.sh ... sbx=1` para volver atrás).
 sin `sbx`: rc 0, 0 Xid, WindowServer igual. El loader escribe «not set (NVGRM default)» en cada proceso y todo lo demás
 coincide con k1sbx1 y k1sbx3. `SANDBOX_RUNTIME` queda fuera de la ruta normal sobre NVGRM.
 
-## 13. Vulkan sin CUDA y pipeline de ray tracing sobre NVGRM (12.º K1, rama 2a2a3fc)
+## 14. Vulkan sin CUDA y pipeline de ray tracing sobre NVGRM (12.º K1, rama 2a2a3fc)
 
 - **k1p2 (P0–P2): rc 0.** Un device Vulkan sin RT ni NVX deja libcuda en «deferred» (`NO_RT_NO_CUDA PASS`), sin
   cargarla. Las apps sin RT no inicializan CUDA sobre NVGRM. RES: sockets 0, rm_live 39.

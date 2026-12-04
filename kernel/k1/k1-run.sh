@@ -46,7 +46,12 @@ if [ "$MODE" = prepare ]; then
     -I "$OGKM/src/nvidia/arch/nvalloc/unix/include" -I "$X/include" \
     "$K/k1perf.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_fable.c" "$X/native/rmt_table.c" \
     -framework IOKit -framework CoreFoundation -o "$X/build/k1perf" || { echo "prepare: k1perf FAILED"; exit 1; }
-  shasum -a 256 "$X/build/k1ladder" "$X/build/k1perf" "$X/build/libnvg_abi.dylib" "$X/build/libnvg_tls.dylib"
+  xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror \
+    -I "$OGKM/src/common/sdk/nvidia/inc" -I "$OGKM/kernel-open/common/inc" \
+    -I "$OGKM/src/nvidia/arch/nvalloc/unix/include" -I "$X/include" \
+    "$K/k1alloc.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_fable.c" "$X/native/rmt_table.c" \
+    -framework IOKit -framework CoreFoundation -o "$X/build/k1alloc" || { echo "prepare: k1alloc FAILED"; exit 1; }
+  shasum -a 256 "$X/build/k1ladder" "$X/build/k1perf" "$X/build/k1alloc" "$X/build/libnvg_abi.dylib" "$X/build/libnvg_tls.dylib"
   ls -l "$FW" 2>/dev/null || echo "prepare: WARNING firmware not installed yet (sudo kernel/k1/install_firmware.sh ...)"
   echo "K1 PREPARE PASS"
   exit 0

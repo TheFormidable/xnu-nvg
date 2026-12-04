@@ -54,7 +54,7 @@ Arreglos hechos al integrar (commit f427518 y las fusiones):
 | documento | qué cuenta |
 |---|---|
 | `kernel/docs/K1-primer-arranque.md` | arranques K1 1.º–12.º, escalera, switches (§19: 12.º arranque, UVM y CUDA) |
-| `kernel/docs/K-UVM-nvgrm.md` | UVM en NVGRM (U0–U2) y CUDA sobre NVGRM (§10–§13) |
+| `kernel/docs/K-UVM-nvgrm.md` | UVM en NVGRM (U0–U2, U4–U6 y el registro del kernel en §10) y CUDA sobre NVGRM (§11–§14) |
 | `docs/CUDA-UVM.md` | puente CUDA/UVM del runtime |
 | `s148/fence-latency.md` | latencia submit → fence y su arreglo (§4) |
 | `s148/ngx/known-issues.md`, `s148/ngx/juegos-medicion.md`, `s148/ngx/launch-ngx-updater.md` | NGX: problemas conocidos, protocolo de medida en juegos, fuga del actualizador |
