@@ -212,7 +212,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
     /* the imported surface memory is released with its root, under the device it was dupped into */
     if(a->object==0x7777){assert(a->parent==0x6789&&surf_dups==1);surf_dups=2;a->status=0;return 0;}
-    if(a->object==0x5c0c){assert(a->parent==0x6789);memlocal_frees++;a->status=0;return 0;}
+    if(a->object==0x5c0c||a->object==0x5c0d){assert(a->parent==0x6789);memlocal_frees++;a->status=0;return 0;}
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
     if(a->object==0x89ac){assert(a->parent==0x6789&&!(reserves-reserves_freed));xvas_freed++;a->status=0;return 0;}
@@ -326,6 +326,11 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     if(a->data.alloc.flags==0xc10d&&a->data.alloc.range_end==UINT64_MAX){
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==2&&a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==4&&a->data.alloc.alignment==65536&&a->data.alloc.size==65536);
         a->status=0;return 0;
+    }
+    if(a->data.alloc.flags==0x1c101&&a->data.alloc.memory==0x5c0d){   /* libcuda's 2 MiB VIDMEM, class 0x40 */
+        assert(!a->vaspace&&a->data.alloc.owner==0x1234&&a->data.alloc.attr==0x18000000u&&!a->data.alloc.attr2&&a->data.alloc.size==0x200000&&
+               a->data.alloc.alignment==0x200000&&!a->data.alloc.range_begin&&!a->data.alloc.range_end);
+        a->data.alloc.offset=0x40000000;a->data.alloc.attr=0x19000000u;a->data.alloc.limit=0x1fffff;memlocal_allocs++;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x400d&&a->data.alloc.memory==0x5c0c){   /* class 0x40 sent as RM's own ALLOC_SIZE */
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&!a->data.alloc.attr&&a->data.alloc.attr2==4&&a->data.alloc.size==0x200000&&
@@ -1483,8 +1488,19 @@ int main(void){
                 struct nvg_rm_free mf={.root=a.object,.parent=dc.object,.object=0x5c0c};
                 assert(!nvg_guest_root_free(c,&mf)&&!mf.status&&memlocal_frees==1);
                 assert(nvg_guest_root_free(c,&mf)==-1&&memlocal_frees==1);
+                /* libcuda's own form (k1cuctx3): client-owned 2 MiB VIDMEM, 2 MiB aligned, map not required */
+                #define MP_CUDA() (memset(&mp,0,sizeof mp),mp.owner=a.object,mp.flags=0x1c101,mp.attr=0x18000000u,mp.size=0x200000,mp.alignment=0x200000)
+                ma.object=0x5c0d;ma.size=0;
+                MP_CUDA();mp.owner=0x474c0000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95&&memlocal_allocs==1);   /* not its own client */
+                MP_CUDA();mp.size=0x100000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==1);    /* not whole 2 MiB */
+                MP_CUDA();mp.alignment=0x10000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==1);
+                MP_CUDA();mp.attr2=4;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==1);
+                MP_CUDA();mp.flags=0x1c100;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==1);
+                MP_CUDA();assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)&&!ma.status&&memlocal_allocs==2&&mp.offset==0x40000000&&mp.attr==0x19000000u);
+                mf.object=0x5c0d;assert(!nvg_guest_root_free(c,&mf)&&!mf.status&&memlocal_frees==2);
+                #undef MP_CUDA
                 #undef MP_RESET
-                puts("RM_WORKER_MEMORY_LOCAL_USER_FIXTURE PASS: class 0x40 as RM's ALLOC_SIZE, uncarried fields, PCI/VIRTUAL, size, owner and profile refusal, outputs and free");
+                puts("RM_WORKER_MEMORY_LOCAL_USER_FIXTURE PASS: class 0x40 as RM's ALLOC_SIZE, libcuda's 2 MiB client-owned VIDMEM, uncarried fields, PCI/VIRTUAL, size, owner and profile refusal, outputs and free");
             }
             struct nvg_tsg_params tp={.vaspace=vc.object,.engine=1};
             struct nvg_rm_alloc64 ta={.root=a.object,.parent=dc.object,.object=0xcef80000,.cls=NVG_RM_TSG,.params=(uintptr_t)&tp};

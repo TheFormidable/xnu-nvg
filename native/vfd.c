@@ -4192,8 +4192,18 @@ static int typed_sparse_attr(uint32_t type,uint32_t attr){
     if(((attr>>23)&3u)!=2||((attr>>25)&3u)||((attr>>27)&3u)>1||((attr>>29)&7u))return 0;
     return 1;
 }
+/* libcuda at cuDevicePrimaryCtxRetain (k1cuctx3, 2026-12-04), as NV01_MEMORY_LOCAL_USER by RM_ALLOC64: 2 MiB of VIDMEM
+ * owned by its own client, flags IGNORE_BANK_PLACEMENT|ALIGNMENT_FORCE|MEMORY_HANDLE_PROVIDED|MAP_NOT_REQUIRED|
+ * PERSISTENT_VIDMEM (0x1c101), attr PHYSICALITY_ALLOW_NONCONTIGUOUS with default page size, VIDMEM, no compression
+ * (0x18000000), attr2 default, forced 2 MiB alignment. Whole 2 MiB units only; the owner is checked against the root
+ * in alloc_extra_heap; RM places it and it is never mapped here (MAP_NOT_REQUIRED). */
+static int cuda_vidmem_profile(const struct nvg_heap_alloc *a){
+    return a->flags==0x1c101u&&a->attr==0x18000000u&&!a->attr2&&a->alignment==0x200000u&&a->memory&&
+           a->size&&!(a->size&0x1fffffu)&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!a->range_begin&&!a->range_end;
+}
 static int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a))return 1;
+    if(cuda_vidmem_profile(a))return 1;
     /* Sparse GPU VA reservation with a client-provided name: NVOS32 flags
      * SPARSE|VIRTUAL|USE_BEGIN_END|MAP_NOT_REQUIRED|MEMORY_HANDLE_PROVIDED|
      * ALIGNMENT_FORCE|FORCE_ALIGN_HOST_PAGE|GROWS_DOWN|IGNORE_BANK, 64 KiB
@@ -4262,6 +4272,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
         if((!sparse&&in->owner!=r->handle)||!r->va_native||!r->legacy_native||arg->vaspace!=r->va_guest)return 95;
         if((in->range_begin||in->range_end)&&(in->range_begin<r->va_base||in->range_end>r->va_limit||in->range_end<in->range_begin||in->range_end-in->range_begin<in->size-1))return 95;
     }else if(arg->vaspace||in->range_begin||(in->range_end&&!icd_heap_profile(in))||root_guest_used(r,in->memory)||root_native_used(r,in->memory))return 22;
+    if(!virt&&cuda_vidmem_profile(in)&&in->owner!=r->handle)return 95;   /* that profile only for the client's own memory */
     if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))return 12;
     unsigned k=0;for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
     if(k==DISCOVERY_HEAP_EXTRA_MAX)return 28;
