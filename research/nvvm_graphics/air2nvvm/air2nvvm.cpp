@@ -124,6 +124,9 @@ struct Ctx {
   unsigned amplification = 1;  // --amplification: the pipeline's vertex amplification count
   std::map<std::string, unsigned> link;
   std::vector<Metadata *> attrProps;
+  // a post-tessellation vertex function ([[patch(quad, n)]]): NVIDIA's tessellation evaluation stage
+  std::string patch; unsigned patchCP = 0;
+  std::vector<unsigned> patchInSlots;  // the control-point attribute slots it reads
   std::vector<Res> res;
   Function *entry = nullptr;
   GlobalVariable *table = nullptr, *push = nullptr;
@@ -174,6 +177,13 @@ struct Ctx {
     auto f = decl("llvm.nvvm.read.attribute." + suffix(ty), ty, {i32(), i32(), i32(), i32(), i32()});
     cast<Function>(f.getCallee())->setOnlyReadsMemory();
     return B.CreateCall(f, {B.getInt32(kind), B.getInt32(slot), B.getInt32(0), UndefValue::get(i32()), UndefValue::get(i32())});
+  }
+  // a per-control-point input of a tessellation evaluation stage, as NVIDIA's lowering reads it (n7 capture 080):
+  // llvm.nvvm.read.attribute.<ty>(i32 kind, i32 slot, i32 0, i32 vertex, i32 undef)
+  Value *readAttrAt(Type *ty, unsigned kind, unsigned slot, Value *vertex) {
+    auto f = decl("llvm.nvvm.read.attribute." + suffix(ty), ty, {i32(), i32(), i32(), i32(), i32()});
+    cast<Function>(f.getCallee())->setOnlyReadsMemory();
+    return B.CreateCall(f, {B.getInt32(kind), B.getInt32(slot), B.getInt32(0), vertex, UndefValue::get(i32())});
   }
   void writeAttr(Value *v, unsigned kind, unsigned slot) {
     auto f = decl("llvm.nvvm.write.attribute." + suffix(v->getType()), B.getVoidTy(), {i32(), i32(), i32(), i32(), i32(), v->getType()});
@@ -1651,8 +1661,9 @@ static void normalizeAddressSpaces(Ctx &X, Function *F) {
 //    the variable at shared offset 0x100, outside the block the ICD sizes; the threadgroup barrier test then reads 0
 //    (window n5). The accesschain form compiles to the driver's own STS/LDS [R.X4] (CONTRACT.md §11f).
 struct WordBlock {
-  GlobalVariable *g;   // the typed global the access chain starts at
-  unsigned as;         // 1 storage buffer, 3 threadgroup
+  mutable GlobalVariable *g;   // the typed global the access chain starts at
+  unsigned as;                 // 1 storage buffer, 3 threadgroup
+  mutable bool half = false;   // storage buffer retyped { [0 x half] } for halfword stores (lowerWordAccess)
 };
 // roots: pointer values that point at byte 0 of a block (the storage-buffer base GEPs, the original threadgroup
 // globals); every pointer derived from them through GEP/phi/select is tracked
@@ -1729,7 +1740,7 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
     if (w->as == 1) {
       auto *st = cast<StructType>(T);
       auto f = X.decl("nv.glv.accesschain._p1_i._p1." + st->getName().str() + ".3_i", g->getType(), {g->getType(), st, i32, i32, i32});
-      return B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), idx});
+      return B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), w->half ? B.CreateShl(idx, 1) : idx});
     }
     std::string n = "nv.glv.accesschain._p3_i._p3._a" + std::to_string(cast<ArrayType>(T)->getNumElements()) + "_i.2_i";
     auto f = X.decl(n, g->getType(), {g->getType(), T, i32, i32});
@@ -1745,6 +1756,20 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
     auto f = X.decl("nv.glv.store_p" + std::to_string(w->as) + "_i_i", B.getVoidTy(), {p->getType(), i32, i32, i32, i32, i32, i32});
     B.CreateCall(f, {p, v, B.getInt32(0), B.getInt32(0x7fffffff), B.getInt32(0), B.getInt32(0), UndefValue::get(i32)});
   };
+  // an aligned halfword store (MetalTest's tessFactors: half tessellation factors) in the form NVIDIA's own lowering
+  // gives 16-bit storage (n7 capture 078, the same shader through SPIR-V): an access chain to a half element, then
+  //   store_p1_h_h_i(ptr, half v, 2, INT_MAX, 2, 0, undef)
+  // The compiler places an element by the stride of the global's own type, not by the type operand of the chain (a
+  // { [0 x half] } operand on the { [0 x i32] } block stored at 4 bytes per index), so a block with a halfword store
+  // is retyped { [0 x half] } below and its word chains index 2 * word: same bytes, same 32-bit accesses.
+  auto storeHalf = [&](const WordBlock *w, Value *hidx, Value *v) {
+    GlobalVariable *g = w->g; auto *st = cast<StructType>(g->getValueType()); Type *h = B.getHalfTy();
+    auto f = X.decl("nv.glv.accesschain._p1_h._p1." + st->getName().str() + ".3_i", g->getType(), {g->getType(), st, i32, i32, i32});
+    Value *p = B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), hidx});
+    Value *hv = v->getType()->isHalfTy() ? v : B.CreateBitCast(v->getType()->isIntegerTy(16) ? v : B.CreateBitCast(v, B.getInt16Ty()), h);
+    auto fs = X.decl("nv.glv.store_p1_h_h_i", B.getVoidTy(), {p->getType(), h, i32, i32, i32, i32, i32});
+    B.CreateCall(fs, {p, hv, B.getInt32(2), B.getInt32(0x7fffffff), B.getInt32(2), B.getInt32(0), UndefValue::get(i32)});
+  };
   auto wordsType = [&](Type *t, Instruction *I) -> unsigned {
     if (t->isPointerTy() || t->isAggregateType() || (t->isVectorTy() && t->getScalarType()->isPointerTy())) bad(I, "loads or stores a pointer or aggregate");
     uint64_t n = DL.getTypeStoreSize(t);
@@ -1757,10 +1782,29 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
     for (unsigned k = 0; k < w.size(); ++k) v = B.CreateInsertElement(v, w[k], k);
     return B.CreateBitCast(v, t);
   };
+  // in program order (not the pointer-keyed map's), so that the output is the same on every run
   std::vector<Instruction *> mem;
-  for (auto &kv : buf)
-    for (User *u : kv.first->users())
-      if ((isa<LoadInst>(u) && cast<LoadInst>(u)->getPointerOperand() == kv.first) || isa<StoreInst>(u)) mem.push_back(cast<Instruction>(u));
+  for (Instruction &I : instructions(F))
+    if ((isa<LoadInst>(&I) && buf.count(cast<LoadInst>(&I)->getPointerOperand())) ||
+        (isa<StoreInst>(&I) && buf.count(cast<StoreInst>(&I)->getPointerOperand())))
+      mem.push_back(&I);
+  // storage buffers with a halfword store: retype the block { [0 x half] } (see storeHalf)
+  for (Instruction *I : mem) {
+    auto *st = dyn_cast<StoreInst>(I);
+    if (!st) continue;
+    const WordBlock *w = buf[st->getPointerOperand()];
+    if (DL.getTypeStoreSize(st->getValueOperand()->getType()) != 2 || st->getAlign().value() < 2 || w->half) continue;
+    if (w->as != 1) bad(I, "stores a halfword to threadgroup memory (16-bit threadgroup storage is not translated yet)");
+    GlobalVariable *old = w->g;
+    auto *ht = StructType::create(X.C, {ArrayType::get(B.getHalfTy(), 0)}, cast<StructType>(old->getValueType())->getName().str() + "H");
+    auto *ng = new GlobalVariable(*F->getParent(), ht, false, old->getLinkage(), UndefValue::get(ht), "", old, GlobalValue::NotThreadLocal, 1);
+    ng->takeName(old); ng->setAlignment(old->getAlign());
+    old->replaceAllUsesWith(ng);
+    for (auto &kv : X.ssboG) if (kv.second == old) kv.second = ng;
+    for (Res &r : X.res) if (r.glob == ng->getName()) r.comp = "f16";  // records: half elements, stride 2
+    old->eraseFromParent();
+    for (auto &kv : buf) if (kv.second->g == old) { kv.second->g = ng; kv.second->half = true; }
+  }
   for (Instruction *I : mem) {
     B.SetInsertPoint(I);
     if (auto *ld = dyn_cast<LoadInst>(I)) {
@@ -1791,7 +1835,12 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
       auto *st = cast<StoreInst>(I);
       const WordBlock *g = buf[st->getPointerOperand()]; Value *o = off[st->getPointerOperand()];
       Value *v = st->getValueOperand(); unsigned n = wordsType(v->getType(), I);
-      if (n % 4 || st->getAlign().value() < 4) bad(I, "stores less than an aligned 32-bit word (needs 8/16-bit storage)");
+      if (n == 2 && st->getAlign().value() >= 2) {  // one aligned halfword: the driver's 16-bit storage form
+        storeHalf(g, B.CreateLShr(o, 1), v);
+        st->eraseFromParent();
+        continue;
+      }
+      if (n % 4 || st->getAlign().value() < 4) bad(I, "stores less than an aligned 32-bit word or halfword (needs 8-bit storage)");
       Value *idx = B.CreateLShr(o, 2);
       Value *wv = n == 4 ? (v->getType() == i32 ? v : B.CreateBitCast(v, i32)) : B.CreateBitCast(v, FixedVectorType::get(i32, n / 4));
       for (unsigned k = 0; k < n / 4; ++k)
@@ -1868,6 +1917,11 @@ int main(int argc, char **argv) {
     stageForJson = X.stage; entryName = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue())->getName().str();
     if (X.stage != "kernel" && X.stage != "vertex" && X.stage != "fragment")
       fail("stage", X.stage + " functions are not translated yet (mesh/object/intersection/visible)");
+    if (X.stage == "vertex" && desc->getNumOperands() > 3)  // !{"air.patch", !"quad", !"air.patch_control_point", i32 4}
+      if (auto *pn = dyn_cast<MDNode>(desc->getOperand(3)); pn && has(pn, "air.patch")) {
+        X.patch = afterStr(pn, "air.patch"); X.patchCP = (unsigned)after(pn, "air.patch_control_point", 0);
+        if (X.patch != "quad" && X.patch != "triangle") fail("metadata", "a [[patch(" + X.patch + ")]] post-tessellation vertex function");
+      }
     X.set = setOverride >= 0 ? setOverride : X.stage == "fragment" ? 1 : 0;
     X.allSsbo = buffersArg == "ssbo";
     for (StringRef rest = ssboArg; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; if (!item.empty()) X.ssboIdx.insert(std::stoul(item.str())); }
@@ -2153,6 +2207,49 @@ int main(int argc, char **argv) {
         }
         if (et->isHalfTy()) t = B.CreateFPTrunc(t, ty);
         v = t;
+      } else if (vs && !X.patch.empty() && kind == "air.position_in_patch") {
+        // [[position_in_patch]]: the tessellation coordinate u, v (NVIDIA's lowering: attribute 16, two components);
+        // a triangle patch's third barycentric is 1 - u - v, computed as NVIDIA's lowering of gl_TessCoord.z does
+        unsigned k = X.patch == "quad" ? 2 : 3;
+        if (!ty->isVectorTy() || cast<FixedVectorType>(ty)->getNumElements() != k)
+          fail("metadata", "position_in_patch of a " + X.patch + " patch that is not a " + std::to_string(k) + "-vector");
+        Value *uv = X.readAttrAt(FixedVectorType::get(X.f32(), 2), 0, 16, B.getInt32(0));
+        if (k == 3) {
+          Value *u = B.CreateExtractElement(uv, uint64_t(0)), *w = B.CreateExtractElement(uv, 1);
+          Value *z = B.CreateFSub(B.CreateFSub(ConstantFP::get(X.f32(), 1.0), u), w);
+          uv = B.CreateInsertElement(B.CreateInsertElement(B.CreateInsertElement(UndefValue::get(FixedVectorType::get(X.f32(), 3)), u, uint64_t(0)), w, 1), z, 2);
+        }
+        v = uv->getType() == ty ? uv : B.CreateFPTrunc(uv, ty);
+      } else if (vs && !X.patch.empty() && kind == "air.patch_id") {
+        v = asTy(X.readAttrAt(X.i32(), 2, 2, B.getInt32(0)));  // gl_PrimitiveID of the stage: attribute (2, 2)
+      } else if (vs && !X.patch.empty() && kind == "air.patch_control_point_input") {
+        // patch_control_point<T>: the AIR function reads control point i through an externally defined function
+        // (i32 i, ptr) -> { fields }; give it a body that reads each field's attribute of vertex i
+        auto *fn_md = dyn_cast<MDNode>(n->getOperand(2));
+        if (!fn_md || mdstr(fn_md->getOperand(0)) != "air.patch_control_point_function") fail("metadata", "patch_control_point_input without its function");
+        auto *cpf = dyn_cast_or_null<Function>(cast<ValueAsMetadata>(fn_md->getOperand(1))->getValue()->stripPointerCasts());
+        if (!cpf || !cpf->isDeclaration()) fail("metadata", "patch control point function not an external declaration");
+        auto *st = dyn_cast<StructType>(cpf->getReturnType());
+        if (!st || st->getNumElements() != n->getNumOperands() - 3) fail("metadata", "patch control point fields do not match their metadata");
+        IRBuilder<>::InsertPointGuard guard(B);
+        B.SetInsertPoint(BasicBlock::Create(C, "entry", cpf));
+        Value *r = UndefValue::get(st);
+        for (unsigned j = 0; j < st->getNumElements(); ++j) {
+          auto *fm = cast<MDNode>(n->getOperand(3 + j));
+          int loc = after(fm, "air.location_index");
+          if (loc < 0) fail("metadata", "patch control point field without location_index");
+          Type *ft = st->getElementType(j), *et = ft->getScalarType();
+          unsigned k = ft->isVectorTy() ? cast<FixedVectorType>(ft)->getNumElements() : 1;
+          Type *rt = et->isFloatingPointTy() ? X.f32() : X.i32();
+          if (k > 1) rt = FixedVectorType::get(rt, k);
+          Value *f = X.readAttrAt(rt, 0, kUserSlotBase + loc, cpf->getArg(0));
+          if (rt != ft) f = et->isFloatingPointTy() ? B.CreateFPTrunc(f, ft) : B.CreateTrunc(f, ft);
+          r = B.CreateInsertValue(r, f, j);
+          X.patchInSlots.push_back(kUserSlotBase + loc);
+        }
+        B.CreateRet(r);
+        cpf->setLinkage(GlobalValue::InternalLinkage); cpf->setSection("");
+        v = Constant::getNullValue(ty);
       } else if (kind == "air.stage_in" || kind == "air.patch_input")
         fail("metadata", "stage_in of a kernel or patch input");
       else fail("metadata", "argument kind not translated yet: " + kind);
@@ -2379,6 +2476,19 @@ int main(int argc, char **argv) {
     M.getOrInsertNamedMetadata("glvc.epi")->addOperand(MDNode::get(C, {ValueAsMetadata::get(entry)}));
     M.getOrInsertNamedMetadata("glvc.bindings")->addOperand(MDNode::get(C, binds));
     M.getOrInsertNamedMetadata("glvc.interfaces")->addOperand(MDNode::get(C, ifaces));
+    // a tessellation evaluation stage's control-point inputs: NVIDIA's props for such a slot add 4,1 and 5,1 to the
+    // slot's own (n7 capture 080: {19, 3, 2, 4, 1, 5, 1} for location 0, read per vertex and written as color)
+    for (unsigned s : X.patchInSlots) {
+      bool merged = false;
+      for (Metadata *&m : X.attrProps) {
+        auto *pn = cast<MDNode>(m);
+        if (mdint(pn->getOperand(0)) != (int64_t)s) continue;
+        SmallVector<Metadata *, 8> ops(pn->op_begin(), pn->op_end());
+        for (int x : {4, 1, 5, 1}) ops.push_back(ConstantAsMetadata::get(B.getInt32(x)));
+        m = MDNode::get(C, ops); merged = true;
+      }
+      if (!merged) X.prop({(int)s, 4, 1, 5, 1});
+    }
     if (!X.attrProps.empty())
       M.getOrInsertNamedMetadata("nvvm.annotations")->addOperand(MDNode::get(C,
           {ValueAsMetadata::get(entry), MDString::get(C, "attribute_properties"), MDNode::get(C, X.attrProps)}));
@@ -2399,7 +2509,9 @@ int main(int argc, char **argv) {
        << ",\"shared_bytes\":" << X.sharedBytes << ",\"uses\":{\"barrier\":" << (X.usesBarrier ? "true" : "false")
        << ",\"shared\":" << (X.usesShared ? "true" : "false") << ",\"num_groups\":" << (X.usesNumGroups ? "true" : "false")
        << ",\"subgroup\":" << (X.usesSubgroup ? "true" : "false") << ",\"discard\":" << (X.usesDiscard ? "true" : "false")
-       << ",\"instance\":" << (X.usesInstance ? "true" : "false") << "},\"resources\":[";
+       << ",\"instance\":" << (X.usesInstance ? "true" : "false") << "}";
+    if (!X.patch.empty()) js << ",\"patch\":\"" << X.patch << "\",\"control_points\":" << X.patchCP;
+    js << ",\"resources\":[";
     for (size_t i = 0; i < X.res.size(); ++i) {
       Res &r = X.res[i];
       js << (i ? "," : "") << "{\"kind\":\"" << r.kind << "\",\"global\":\"" << r.glob << "\",\"set\":" << r.set << ",\"binding\":" << r.binding

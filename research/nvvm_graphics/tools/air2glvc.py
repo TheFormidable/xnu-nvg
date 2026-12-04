@@ -38,7 +38,8 @@ def records(refl):
         elif k == 'smpheap':
             r.smp_heap(g, set_=res['set'], binding=res['binding'])
         elif k == 'ssbo':
-            r.ssbo_words(g, set_=res['set'], binding=res['binding'], readonly=res.get('readonly', False))
+            r.ssbo_words(g, set_=res['set'], binding=res['binding'], readonly=res.get('readonly', False),
+                         half=res.get('comp') == 'f16')
         elif k == 'push':
             r.push_struct(g, n=res['bytes'] // 4, used_mask=res['slot'] or None)
         elif k == 'texture':
@@ -58,8 +59,8 @@ def records(refl):
     return r
 
 
-def pack(bc, refl, templates, opt=None):
-    t = os.path.join(templates, STAGE_TEMPLATE[refl['stage']])
+def pack(bc, refl, templates, opt=None, tess=None):
+    t = os.path.join(templates, 'tese' if refl.get('patch') else STAGE_TEMPLATE[refl['stage']])
     hdr = bytearray(open(t + '.hdr', 'rb').read())
     y = open(t + '.yaml', 'rb').read().decode().rstrip('\0')
     u = refl['uses']
@@ -73,6 +74,16 @@ def pack(bc, refl, templates, opt=None):
     y = set_field(y, 'usesFragmentDiscard', 'true' if u['discard'] else 'false')
     if refl['stage'] == 'vertex':  # the driver sets it exactly when the SPIR-V reads InstanceIndex (n7g: geometry)
         y = set_field(y, 'usesInstanceIndex', 'true' if u.get('instance') else 'false')
+    if refl.get('patch'):
+        # a post-tessellation vertex function: the tessellation evaluation template. Spacing and vertex order are pipeline state (Metal's partition mode and
+        # winding), not in the AIR: --tess gives them, else the template's (NVTessSpacingEqual, NVVertexOrderCCW)
+        modes = {'quad': 7, 'triangle': 4}  # epi mode of NVIDIA's lowering: Quads 7 (n7 080), Triangles 4 (CPU)
+        if refl['patch'] not in modes:
+            raise SystemExit(f'air2glvc: {refl["patch"]} patch')
+        y = set_field(y, 'mode', modes[refl['patch']])
+        if tess:
+            y = set_field(y, 'tessSpacing', tess[0])
+            y = set_field(y, 'vertexOrder', tess[1])
     if opt:
         y = set_field(y, 'glvOptLevel', 'NVVM_OPT_LEVEL_' + opt)
     r = records(refl)
@@ -93,9 +104,10 @@ def main():
         templates = a[a.index('--templates') + 1]
     if '--opt' in a:
         opt = a[a.index('--opt') + 1]
+    tess = a[a.index('--tess') + 1].split(',') if '--tess' in a else None
     bc = open(a[0], 'rb').read()
     refl = json.load(open(a[1]))
-    open(a[2], 'wb').write(pack(bc, refl, templates, opt))
+    open(a[2], 'wb').write(pack(bc, refl, templates, opt, tess))
 
 
 if __name__ == '__main__':
