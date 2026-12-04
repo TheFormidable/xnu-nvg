@@ -198,7 +198,8 @@ void *nvxnu_kpi_timer_alloc(void (*fn)(void *arg), void *arg)
     t->fn = fn;
     t->arg = arg;
     t->lock = IOLockAlloc();
-    t->call = thread_call_allocate_with_priority(nvxnu_timer_trampoline, t, THREAD_CALL_PRIORITY_HIGH);
+    /* thread_call_allocate gives high priority; the _with_priority form is Apple-private (checked on the Mac). */
+    t->call = thread_call_allocate(nvxnu_timer_trampoline, t);
     if (t->call == NULL || t->lock == NULL) {
         if (t->call != NULL)
             thread_call_free(t->call);
@@ -329,7 +330,8 @@ void nvxnu_kpi_panic(const char *why)      { panic("%s", why); }
 
 /* --- process and security --------------------------------------------------------------------------------- */
 
-int nvxnu_kpi_is_superuser(void)         { return kauth_cred_issuser(kauth_cred_get()) ? 1 : 0; }
+/* uid 0: kauth_cred_issuser is only in the private and unsupported KPIs. */
+int nvxnu_kpi_is_superuser(void)         { return kauth_cred_getuid(kauth_cred_get()) == 0 ? 1 : 0; }
 unsigned int nvxnu_kpi_current_pid(void) { return (unsigned int)proc_selfpid(); }
 
 int nvxnu_kpi_random(void *buf, unsigned int size)

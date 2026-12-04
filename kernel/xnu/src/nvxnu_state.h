@@ -11,6 +11,15 @@
 
 #define NVXNU_MINOR_CONTROL 255u  /* Linux's NV_MINOR_DEVICE_NUMBER_CONTROL_DEVICE */
 
+/* Linux keeps this in nv-linux.h; it is the OS's own: the GPU's DMA window and its device. */
+struct nv_dma_device {
+    struct {
+        NvU64 start;
+        NvU64 limit;
+    } addressable_range;
+    void *os_device;
+};
+
 typedef struct nvxnu_gpu {
     nv_state_t nv;              /* first: nv_state_t * and nvxnu_gpu_t * convert both ways */
     void      *os_device;       /* the XNU side's device (IOPCIDevice), opaque here */
@@ -23,6 +32,7 @@ typedef struct nvxnu_gpu {
 
     void      *rc_timer;        /* kpi timer: rm_run_rc_callback once a second while enabled */
     struct nvxnu_gpu *next;     /* device list (nv_get_adapter_state), GPUs only */
+    nv_dma_device_t dma_dev;    /* nv.dma_dev points here */
 } nvxnu_gpu_t;
 
 typedef struct nvxnu_event_node {

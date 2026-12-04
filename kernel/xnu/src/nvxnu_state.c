@@ -136,6 +136,10 @@ NV_STATUS nvxnu_gpu_init(nvxnu_gpu_t *gpu, void *os_device, NvU32 minor)
 {
     gpu->os_device = os_device;
     gpu->minor = minor;
+    gpu->dma_dev.addressable_range.start = 0;
+    gpu->dma_dev.addressable_range.limit = 0xffffffffull;  /* PCI's default 32-bit mask until the RM sets its width */
+    gpu->dma_dev.os_device = os_device;
+    gpu->nv.dma_dev = &gpu->dma_dev;
     gpu->safe_to_mmap = NV_TRUE;
     gpu->all_mappings_revoked = NV_TRUE;
     gpu->mmap_lock = os_alloc_semaphore(1);
