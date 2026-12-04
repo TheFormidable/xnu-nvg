@@ -64,8 +64,8 @@ static struct {
  * bound to the base manifest's SHA-256, registered with the link bridge as deferred before the
  * namespace freezes and mapped only when the vendor closure dlopen()s it. Ids are fixed: they are the
  * link ids and the TLS ids. */
-#define NOPT 2u
-static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" } };
+#define NOPT 3u
+static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" }, { 34u, "ptxjit" } };
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 static char g_error[512];

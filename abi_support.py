@@ -175,6 +175,15 @@ OPTIONAL_WRAPPED={
     ('libpthread.so.0',BASE,'pthread_kill'):'nvg_pthread_kill',
     **{('libpthread.so.0',BASE,n):'nvg_'+n for n in
        'pthread_rwlockattr_init pthread_rwlockattr_destroy pthread_rwlockattr_setpshared pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock'.split()},
+    # libnvidia-ptxjitcompiler (id 34) links pthread and setjmp names against libc.so.6 (glibc >= 2.34 layout):
+    # the same reviewed bridges as their libpthread.so.0 twins.
+    **{('libc.so.6',BASE,n):'nvg_'+n for n in 'pthread_mutex_init pthread_mutex_destroy pthread_mutex_lock pthread_mutex_unlock'.split()},
+    **{('libc.so.6','GLIBC_2.3.2',n):'nvg_'+n for n in 'pthread_cond_init pthread_cond_destroy pthread_cond_wait pthread_cond_signal pthread_cond_broadcast'.split()},
+    ('libc.so.6',BASE,'longjmp'):'nvg_worker_longjmp',
+    ('libc.so.6',BASE,'fgetc'):'nvg_getc',
+    ('libc.so.6',BASE,'rand_r'):'nvg_rand_r',
+    ('libm.so.6',BASE,'fegetenv'):'nvg_fegetenv',
+    ('libm.so.6',BASE,'fesetenv'):'nvg_fesetenv',
     ('librt.so.1',BASE,'shm_open'):'nvg_optional_shm_open',
     ('librt.so.1',BASE,'shm_unlink'):'nvg_optional_shm_unlink',
 }
