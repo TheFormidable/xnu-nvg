@@ -21,7 +21,7 @@ static int caps(void *p,uintptr_t c,uint64_t *o){(void)p;assert(c==17);*o=7;retu
 static void cl(void *p,uintptr_t c){(void)p;order[closes++]=c;}
 static int idx(void *p,uintptr_t c,uint32_t *o){(void)p;*o=(uint32_t)c+100;return 0;}
 static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);calls++;return mode?5:0;}
-static unsigned cuda_boosts,boost_clears,roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries,heap_allocs,heap_frees,xvas,xvas_freed,reserves,reserves_freed,reserve_bad;
+static unsigned memlocal_allocs,memlocal_frees,cuda_boosts,boost_clears,roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries,heap_allocs,heap_frees,xvas,xvas_freed,reserves,reserves_freed,reserve_bad;
 /* /dev/nvidia-uvm stand-in: UVM_INITIALIZE answers NV_OK; the translated RM handles nvidia-uvm would receive are kept */
 static unsigned uvm_calls;static uint32_t uvm_seen_client,uvm_seen_object,uvm_seen_cmd;
 static int uvm_open_fake(void *c,uintptr_t *k){(void)c;*k=1;return 0;}
@@ -212,6 +212,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
     /* the imported surface memory is released with its root, under the device it was dupped into */
     if(a->object==0x7777){assert(a->parent==0x6789&&surf_dups==1);surf_dups=2;a->status=0;return 0;}
+    if(a->object==0x5c0c){assert(a->parent==0x6789);memlocal_frees++;a->status=0;return 0;}
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
     if(a->object==0x89ac){assert(a->parent==0x6789&&!(reserves-reserves_freed));xvas_freed++;a->status=0;return 0;}
@@ -325,6 +326,11 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     if(a->data.alloc.flags==0xc10d&&a->data.alloc.range_end==UINT64_MAX){
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==2&&a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==4&&a->data.alloc.alignment==65536&&a->data.alloc.size==65536);
         a->status=0;return 0;
+    }
+    if(a->data.alloc.flags==0x400d&&a->data.alloc.memory==0x5c0c){   /* class 0x40 sent as RM's own ALLOC_SIZE */
+        assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&!a->data.alloc.attr&&a->data.alloc.attr2==4&&a->data.alloc.size==0x200000&&
+               !a->data.alloc.range_begin&&!a->data.alloc.range_end&&!a->data.alloc.alignment);
+        a->data.alloc.offset=0x30000000;a->data.alloc.attr=0x800000u;a->data.alloc.limit=0x1fffff;memlocal_allocs++;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x400d){assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);a->status=0;return 0;}
     if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.type==2){   /* typed sparse residency color image */
@@ -1453,6 +1459,32 @@ int main(void){
                 struct nvg_rm_free large_f={.root=a.object,.parent=dc.object,.object=2};
                 assert(!nvg_guest_root_free(c,&large_f)&&!large_f.status);
                 puts("RM_WORKER_LARGE_HEAP_FIXTURE PASS: 64 MiB native callback and hard ceiling refusal");
+            }
+            {   /* NV01_MEMORY_LOCAL_USER by RM_ALLOC64: the same allocation as NVOS32 ALLOC_SIZE, through the heap checks */
+                struct {uint32_t owner,type,flags,width,height;int32_t pitch;uint32_t attr,attr2,format,compr,zcull,pad;
+                    uint64_t range_lo,range_hi,size,alignment,offset,limit,address;uint32_t ctag,vaspace,internal,tag;int32_t numa;uint32_t pad2;} mp;
+                _Static_assert(sizeof(mp)==128,"NV_MEMORY_ALLOCATION_PARAMS");
+                #define MP_RESET() (memset(&mp,0,sizeof mp),mp.owner=0x474c0000u,mp.flags=0xd,mp.attr2=4,mp.size=0x200000)
+                struct nvg_rm_alloc64 ma={.root=a.object,.parent=dc.object,.object=0x5c0c,.cls=0x40,.params=(uintptr_t)&mp};
+                MP_RESET();mp.pitch=64;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);       /* ALLOC_SIZE has no pitch */
+                MP_RESET();mp.tag=1;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);
+                MP_RESET();mp.internal=1;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);
+                MP_RESET();mp.attr=0x2000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);   /* PCI: class 0x3e */
+                MP_RESET();mp.flags|=0x80000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);   /* VIRTUAL: 0x3e */
+                MP_RESET();mp.range_hi=0x1000000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);   /* range without USE_BEGIN_END */
+                MP_RESET();mp.attr2=8;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&!memlocal_allocs);   /* not a known profile */
+                MP_RESET();ma.size=64;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);ma.size=0;
+                ma.flags=1;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);ma.flags=0;
+                ma.parent=sc.object;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&!memlocal_allocs);ma.parent=dc.object;   /* not the device */
+                assert(!memlocal_allocs);
+                ma.size=128;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)&&!ma.status&&memlocal_allocs==1);
+                assert(mp.offset==0x30000000&&mp.attr==0x800000u&&mp.limit==0x1fffff&&mp.size==0x200000&&mp.flags==0xd);   /* RM's outputs back */
+                MP_RESET();assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==1);   /* the name is taken */
+                struct nvg_rm_free mf={.root=a.object,.parent=dc.object,.object=0x5c0c};
+                assert(!nvg_guest_root_free(c,&mf)&&!mf.status&&memlocal_frees==1);
+                assert(nvg_guest_root_free(c,&mf)==-1&&memlocal_frees==1);
+                #undef MP_RESET
+                puts("RM_WORKER_MEMORY_LOCAL_USER_FIXTURE PASS: class 0x40 as RM's ALLOC_SIZE, uncarried fields, PCI/VIRTUAL, size, owner and profile refusal, outputs and free");
             }
             struct nvg_tsg_params tp={.vaspace=vc.object,.engine=1};
             struct nvg_rm_alloc64 ta={.root=a.object,.parent=dc.object,.object=0xcef80000,.cls=NVG_RM_TSG,.params=(uintptr_t)&tp};
