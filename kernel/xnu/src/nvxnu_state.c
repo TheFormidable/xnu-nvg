@@ -4,6 +4,7 @@
  */
 #include "os-interface.h"
 #include "nvxnu_state.h"
+#include "nvxnu_glue.h"
 #include "events/gpu/gpu_event_defs.h"  /* nv_gpu_op_event_t and its log levels */
 
 NV_STATUS NV_API_CALL rm_run_rc_callback(nvidia_stack_t *, nv_state_t *);
@@ -452,6 +453,101 @@ static void file_unref(nvxnu_file_t *f)
 void nvxnu_file_close(nvxnu_file_t *file)
 {
     file_unref(file);
+}
+
+/* --- ownership, for NVGAccelerator (include/nvg_rm_ptrs.h) ------------------------------------------------------ */
+
+void nvxnu_file_set_owner(nvxnu_file_t *file, void *task)
+{
+    NvU64 s = files_take();
+
+    file->owner_task = task;
+    files_drop(s);
+}
+
+/* The RM's client handles are unique while allocated, so a handle is on at most one connection. Past the table's
+ * size the connection is marked: its owner queries then answer -E2BIG rather than a wrong "not found". */
+void nvxnu_file_client_add(nvxnu_file_t *file, NvU32 hClient)
+{
+    NvU64 s = files_take();
+
+    if (file->nclients < sizeof(file->clients) / sizeof(file->clients[0]))
+        file->clients[file->nclients++] = hClient;
+    else
+        file->clients_overflow = NV_TRUE;
+    files_drop(s);
+}
+
+void nvxnu_file_client_remove(nvxnu_file_t *file, NvU32 hClient)
+{
+    NvU32 i;
+    NvU64 s = files_take();
+
+    for (i = 0; i < file->nclients; i++) {
+        if (file->clients[i] == hClient) {
+            file->clients[i] = file->clients[--file->nclients];
+            break;
+        }
+    }
+    files_drop(s);
+}
+
+NvU32 nvxnu_file_clients(nvxnu_file_t *file, NvU32 *out, NvU32 max)
+{
+    NvU32 i, n;
+    NvU64 s = files_take();
+
+    n = file->nclients < max ? file->nclients : max;
+    for (i = 0; i < n; i++)
+        out[i] = file->clients[i];
+    files_drop(s);
+    return n;
+}
+
+int nvxnu_file_client_owner(NvU32 hClient, NvS32 *id, void **task, unsigned int *pid)
+{
+    nvxnu_file_t *f;
+    int rc = -NVXNU_ENOENT, overflow = 0;
+    NvU64 s;
+    NvU32 i;
+
+    if (files_lock == NULL || hClient == 0)
+        return -NVXNU_ENOENT;
+    s = files_take();
+    for (f = files; f != NULL && rc != 0; f = f->next) {
+        if (f->clients_overflow)
+            overflow = 1;
+        for (i = 0; i < f->nclients; i++) {
+            if (f->clients[i] == hClient) {
+                *id = f->id;
+                *task = f->owner_task;
+                *pid = f->pid;
+                rc = 0;
+                break;
+            }
+        }
+    }
+    files_drop(s);
+    return (rc != 0 && overflow) ? -NVXNU_E2BIG : rc;
+}
+
+int nvxnu_file_conn_owner(NvS32 id, void **task, unsigned int *pid)
+{
+    nvxnu_file_t *f;
+    NvU64 s;
+
+    if (files_lock == NULL)
+        return -NVXNU_ENOENT;
+    s = files_take();
+    for (f = files; f != NULL; f = f->next) {
+        if (f->id == id) {
+            *task = f->owner_task;
+            *pid = f->pid;
+            break;
+        }
+    }
+    files_drop(s);
+    return f != NULL ? 0 : -NVXNU_ENOENT;
 }
 
 /* Linux resolves an fd of an NVIDIA device file and holds the file; here the "fd" is the RMT connection index, and

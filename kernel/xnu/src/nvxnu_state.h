@@ -66,6 +66,13 @@ typedef struct nvxnu_file {
 
     NvU32              *attached_gpus;  /* NV_ESC_ATTACH_GPUS_TO_FD on a control connection (K0f) */
     NvU32               num_attached_gpus;
+
+    /* NVGAccelerator's ownership queries (nvg_rm_ptrs.h): the task that opened the connection, and the RM clients
+     * (NV01_ROOT handles) allocated through it and not freed. Under the connection table's lock. */
+    void               *owner_task;
+    NvU32               nclients;
+    NvBool              clients_overflow;
+    NvU32               clients[32];   /* NVG_RM_MAX_TRACKED_CLIENTS */
 } nvxnu_file_t;
 
 static inline nvxnu_gpu_t *nvxnu_gpu_of(nv_state_t *nv) { return (nvxnu_gpu_t *)nv; }
@@ -82,6 +89,13 @@ void      nvxnu_gpu_unpublish(nvxnu_gpu_t *gpu);
 nvxnu_gpu_t *nvxnu_ctl_gpu(void);  /* the control device's state, for its nvxnu_gpu_init at kext start */
 nvxnu_file_t *nvxnu_file_open(nvxnu_gpu_t *gpu, NvS32 id);
 void      nvxnu_file_close(nvxnu_file_t *file);  /* drops the connection's reference */
+/* Ownership (nvg_rm_ptrs.h). Thread or interrupt context; never block. 0 or a negative NVXNU_E* value. */
+void      nvxnu_file_set_owner(nvxnu_file_t *file, void *task);
+void      nvxnu_file_client_add(nvxnu_file_t *file, NvU32 hClient);
+void      nvxnu_file_client_remove(nvxnu_file_t *file, NvU32 hClient);
+NvU32     nvxnu_file_clients(nvxnu_file_t *file, NvU32 *out, NvU32 max);  /* a copy; the count copied */
+int       nvxnu_file_client_owner(NvU32 hClient, NvS32 *id, void **task, unsigned int *pid);
+int       nvxnu_file_conn_owner(NvS32 id, void **task, unsigned int *pid);
 /* K0f: the published GPUs, for the control device's escapes. Thread context. */
 nvxnu_gpu_t *nvxnu_gpu_by_id(NvU32 gpu_id);           /* NULL when no listed GPU has it */
 int       nvxnu_gpus_card_info(nv_ioctl_card_info_t *ci, NvU32 n);  /* entries filled, -1 when n is too small */

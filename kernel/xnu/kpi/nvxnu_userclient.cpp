@@ -63,6 +63,7 @@ bool XnuNvgRMT::start(IOService *provider)
         IOUserClient::stop(provider);
         return false;
     }
+    nvxnu_rmt_set_owner(conn, task);  /* NVGAccelerator's ownership queries (nvg_rm_ptrs.h) */
     return true;
 }
 

@@ -21,6 +21,7 @@
 extern "C" {
 #include "nvxnu_kpi.h"
 #include "nvxnu_glue.h"
+#include "nvg_rm_ptrs.h"
 }
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"  /* IOPCIDevice, as in nvxnu_kpi_iokit.cpp */
@@ -208,6 +209,29 @@ void XnuNvgRM::stop(IOService *provider)
         workerDone = nullptr;
     }
     IOService::stop(provider);
+}
+
+/* NVGAccelerator lives in the auxiliary collection and cannot link against this kext: it asks the service for the
+ * RM's entry points (include/nvg_rm_ptrs.h), as NVGFramebuffer asks NVGDisplay's nub (D-D12). Only while the GPU is
+ * probed and not stopping. */
+IOReturn XnuNvgRM::callPlatformFunction(const OSSymbol *functionName, bool waitForFunction, void *param1,
+                                        void *param2, void *param3, void *param4)
+{
+    if (functionName != nullptr && functionName->isEqualTo(NVG_RM_PTRS_FUNCTION)) {
+        int rc;
+
+        if (param1 == nullptr)
+            return kIOReturnBadArgument;
+        if (device == nullptr || stopping)
+            return kIOReturnNotReady;
+        rc = nvxnu_rmt_ptrs_fill((struct nvg_rm_ptrs *)param1);
+        if (rc == -NVXNU_EINVAL)
+            return kIOReturnUnsupported;
+        if (rc == -NVXNU_ERANGE)
+            return kIOReturnBadArgument;
+        return rc == 0 ? kIOReturnSuccess : kIOReturnNoMemory;
+    }
+    return IOService::callPlatformFunction(functionName, waitForFunction, param1, param2, param3, param4);
 }
 
 /* The kext's start and stop routines (OSBundleExecutable's kmod_info, set by the bundle build in K1). */
