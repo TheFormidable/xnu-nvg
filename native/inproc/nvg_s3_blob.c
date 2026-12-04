@@ -97,13 +97,13 @@ int nvg_s3_state_from_blob(const uint8_t *blob, size_t len, uint8_t state[NVG_S3
     return NVG_S3_OK;
 }
 
-int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, uint32_t x, uint32_t y, uint32_t z,
-                      uint8_t *out, size_t *out_size) {
+int nvg_s3_blob_pack(const uint8_t *uc, size_t uc_len, const uint8_t st[NVG_S3_STATE_SIZE], unsigned flags,
+                     uint8_t *out, size_t *out_size) {
     uint32_t n, total; uint64_t base;
     int rc = uc_check(uc, uc_len, &n, &total, &base);
     if (rc) return rc;
     if (rd16(uc + 0x12) != UC_TYPE_COMPUTE) return NVG_S3_UNSUPPORTED;
-    for (uint32_t i = 0; i < n; i++)
+    for (uint32_t i = 0; i < n && !(flags & NVG_S3_ANY_KIND); i++)
         if (!kind_known(rd32(uc + UC_SECTIONS + UC_REC * i))) return NVG_S3_UNSUPPORTED;
     size_t inner = 8 + (size_t)total + NVG_S3_STATE_SIZE, need = 4 + frame_size(inner);
     if (!out || *out_size < need) { *out_size = need; return NVG_S3_NO_SPACE; }
@@ -112,13 +112,8 @@ int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, ui
     wr32(out + 4, ZMAGIC);
     out[8] = 0xa0;                     /* FCS field 4 bytes, single segment */
     wr32(out + 9, (uint32_t)inner);
-    /* inner bytes, written once at their place after room for the first block header, then split into blocks */
-    uint8_t st[NVG_S3_STATE_SIZE];
-    if (state) memcpy(st, state, NVG_S3_STATE_SIZE); else nvg_s3_state_compute(st, x, y, z);
-    wr32(st + NVG_S3_STATE_LOCAL, x); wr32(st + NVG_S3_STATE_LOCAL + 4, y); wr32(st + NVG_S3_STATE_LOCAL + 8, z);
-    wr32(st + 0x2d0, 0); wr32(st + 0x2d8, 0); wr32(st + 0x2e0, 0);
     size_t at = 13, done = 0;
-    while (done < inner || !done) {
+    while (done < inner) {
         size_t sz = inner - done < ZBLOCK ? inner - done : ZBLOCK;
         int last = done + sz == inner;
         uint32_t h = (uint32_t)sz << 3 | (last ? 1u : 0u);
@@ -142,10 +137,18 @@ int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, ui
             out[at + k] = v;
         }
         at += sz; done += sz;
-        if (last) break;
     }
     *out_size = at;
     return NVG_S3_OK;
+}
+
+int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, uint32_t x, uint32_t y, uint32_t z,
+                      uint8_t *out, size_t *out_size) {
+    uint8_t st[NVG_S3_STATE_SIZE];
+    if (state) memcpy(st, state, NVG_S3_STATE_SIZE); else nvg_s3_state_compute(st, x, y, z);
+    wr32(st + NVG_S3_STATE_LOCAL, x); wr32(st + NVG_S3_STATE_LOCAL + 4, y); wr32(st + NVG_S3_STATE_LOCAL + 8, z);
+    wr32(st + 0x2d0, 0); wr32(st + 0x2d8, 0); wr32(st + 0x2e0, 0);
+    return nvg_s3_blob_pack(uc, uc_len, st, 0, out, out_size);
 }
 
 void nvg_s3_key(const uint8_t identity[32], uint8_t key[NVG_S3_KEY_SIZE]) {

@@ -247,7 +247,8 @@ static const struct kern k_inj = { "inj", inj_spv, sizeof inj_spv, want_inj };
 static const struct kern k_p9[] = { { "s1", s1_spv, sizeof s1_spv, want_s1 }, { "s2", s2_spv, sizeof s2_spv, want_s2 },
                                     { "s3", s3_spv, sizeof s3_spv, want_s3 }, { "s4", s4_spv, sizeof s4_spv, want_inj } };
 struct pbfns { PFN_vkCreatePipelineBinariesKHR create; PFN_vkGetPipelineBinaryDataKHR data;
-               PFN_vkReleaseCapturedPipelineDataKHR release; PFN_vkDestroyPipelineBinaryKHR destroy; };
+               PFN_vkReleaseCapturedPipelineDataKHR release; PFN_vkDestroyPipelineBinaryKHR destroy;
+               PFN_vkGetPipelineKeyKHR key; };
 static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDeviceMemoryProperties *mp, const struct pbfns *pb,
               const char *in, uint32_t bias, const struct kern *k) {
     VkDevice dev = c->dev; VkResult r;
@@ -310,11 +311,48 @@ static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevic
         VkPipelineBinaryKeysAndDataKHR kd = { 1, &k, &dd };
         VkPipelineBinaryHandlesInfoKHR h = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_HANDLES_INFO_KHR, NULL, 1, &bin };
         VkPipelineBinaryCreateInfoKHR bc = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR, NULL, &kd, VK_NULL_HANDLE, NULL };
-        if ((r = pb->create(dev, &bc, NULL, &h))) { printf("P8 binary from %s rc=%d\n", in, r); return 1; }
         VkPipelineBinaryInfoKHR pbi = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_INFO_KHR, NULL, 1, &bin };
         VkComputePipelineCreateInfo cpci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, &pbi, 0,
             { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, VK_NULL_HANDLE, "main", NULL },
             pl, VK_NULL_HANDLE, -1 };
+        if (getenv("NVG_PB_KEYTEST") && atoi(getenv("NVG_PB_KEYTEST"))) {
+            /* P10 (pb9): which key the driver takes for this binary. The key vkGetPipelineKeyKHR gives for this create
+             * info (no module; with and without the binary info chained), then the file's key with one byte changed at
+             * a time: each is a binary and a pipeline created and destroyed, never dispatched */
+            VkComputePipelineCreateInfo bare = cpci; bare.pNext = NULL;
+            VkPipelineCreateInfoKHR pci = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_INFO_KHR, &bare };
+            VkPipelineBinaryKeyKHR ck = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
+            r = pb->key ? pb->key(dev, &pci, &ck) : VK_ERROR_EXTENSION_NOT_PRESENT;
+            printf("P10 create-info key (no module) rc=%d ", r); hex("key", ck.key, ck.keySize);
+            pci.pNext = &cpci; ck = (VkPipelineBinaryKeyKHR){ VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
+            r = pb->key ? pb->key(dev, &pci, &ck) : VK_ERROR_EXTENSION_NOT_PRESENT;
+            printf("P10 create-info key (no module, binary info) rc=%d ", r); hex("key", ck.key, ck.keySize);
+            VkPipelineBinaryKeyKHR cand[8]; const char *what[8]; int nc = 0;
+            if (!r) { cand[nc] = ck; what[nc++] = "create-info"; }
+            static const int flip[] = { 0, 7, 8, 15, 16, 19 };
+            for (size_t f = 0; f < sizeof flip / sizeof flip[0] && nc < 8; f++)
+                if ((uint32_t)flip[f] < k.keySize) { cand[nc] = k; cand[nc].key[flip[f]] ^= 0x01; what[nc++] = "flip"; }
+            for (int i = 0; i < nc; i++) {
+                VkPipelineBinaryDataKHR d2 = { dn, db };
+                VkPipelineBinaryKeysAndDataKHR kd2 = { 1, &cand[i], &d2 };
+                VkPipelineBinaryKHR b2 = VK_NULL_HANDLE;
+                VkPipelineBinaryHandlesInfoKHR h2 = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_HANDLES_INFO_KHR, NULL, 1, &b2 };
+                VkPipelineBinaryCreateInfoKHR bc2 = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR, NULL, &kd2, VK_NULL_HANDLE, NULL };
+                VkResult rb = pb->create(dev, &bc2, NULL, &h2), rp = VK_ERROR_UNKNOWN;
+                if (!rb) {
+                    VkPipelineBinaryInfoKHR pbi2 = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_INFO_KHR, NULL, 1, &b2 };
+                    VkComputePipelineCreateInfo c2 = cpci; c2.pNext = &pbi2;
+                    VkPipeline p2 = VK_NULL_HANDLE;
+                    rp = CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &c2, NULL, &p2);
+                    if (!rp) DestroyPipeline(dev, p2, NULL);
+                    pb->destroy(dev, b2, NULL);
+                }
+                printf("P10 key %d (%s) binary rc=%d pipeline rc=%d ", i, what[i], rb, rp);
+                hex("key", cand[i].key, cand[i].keySize);
+            }
+            fflush(stdout);
+        }
+        if ((r = pb->create(dev, &bc, NULL, &h))) { printf("P8 binary from %s rc=%d\n", in, r); return 1; }
         t0 = now_ms();
         r = CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cpci, NULL, &pipe);
         printf("P8 pipeline from %s (no SPIR-V module) rc=%d in %.3f ms\n", in, r, now_ms() - t0);
@@ -502,7 +540,8 @@ int main(int argc, char **argv) {
         printf("P1 global key rc=%d size=%u\n", r, gkey.keySize);
         if (!r) hex("P1 global key", gkey.key, gkey.keySize);
     } else if (in || injin) FAIL("NVG_PB_IN and NVG_PB_INJ_IN need pipeline binaries");
-    struct pbfns pbfn = { CreatePipelineBinariesKHR, GetPipelineBinaryDataKHR, ReleaseCapturedPipelineDataKHR, DestroyPipelineBinaryKHR };
+    struct pbfns pbfn = { CreatePipelineBinariesKHR, GetPipelineBinaryDataKHR, ReleaseCapturedPipelineDataKHR, DestroyPipelineBinaryKHR,
+                          GetPipelineKeyKHR };
     if (getenv("NVG_PB_P9") && atoi(getenv("NVG_PB_P9"))) {   /* pb8: export only the P9 kernels */
         for (size_t i = 0; i < sizeof k_p9 / sizeof k_p9[0]; i++) bad |= p7(&c, GetDeviceProcAddr, &mp, &pbfn, NULL, 0, &k_p9[i]);
         DestroyDevice(dev, NULL);
@@ -510,7 +549,10 @@ int main(int argc, char **argv) {
         return bad ? 1 : 0;
     }
     if (injin) {
-        bad = p7(&c, GetDeviceProcAddr, &mp, &pbfn, injin, injbias, &k_inj);
+        const struct kern *kk = &k_inj;   /* NVG_PB_INJ_KERN=s1..s4: the expected words of that P9 kernel */
+        for (size_t i = 0; getenv("NVG_PB_INJ_KERN") && i < sizeof k_p9 / sizeof k_p9[0]; i++)
+            if (!strcmp(getenv("NVG_PB_INJ_KERN"), k_p9[i].name)) kk = &k_p9[i];
+        bad = p7(&c, GetDeviceProcAddr, &mp, &pbfn, injin, injbias, kk);
         DestroyDevice(dev, NULL);
         printf("PB %s\n", bad ? "FAIL" : "PASS");
         return bad ? 1 : 0;

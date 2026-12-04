@@ -53,3 +53,22 @@ path cannot take from a driver export, one per blob, all of z1's kernel (expect 
 
 `pb-blob-run.sh pb7 60 w1:200000 w2:200000 w3:200000`. A refusal at creation is an answer; w2 and w3 only mean
 something if w1 passes.
+
+pb7 (2026-12-04 03:37Z, guard clean): w2 PASS 4096/4096 (+200000, 0.110 ms): a raw-block zstd frame and a state
+built from nothing (nvg_s3_state_compute) are accepted. w3 FAIL: the binary is created, but the pipeline returns
+VK_PIPELINE_COMPILE_REQUIRED with our own key, so the driver checks the key. w1 crashed the probe (SIGSEGV inside
+vkCreatePipelineBinariesKHR's caller path, after "P8 input"): w1 differs from w2 only in the 10 non-zero hash bytes at
+state +0x2a8 (x1's), so a non-zero hash with raw blocks crashes where pb6's compressed z1 with the same hash ran.
+
+pb8 (2026-12-04 03:37Z, guard clean): s1-s4 4096/4096 and exported (s1.bin, s2.bin here). State words beyond x1's:
+0x38..0x40 the local size (s4: 8, 4, 2); 0x44 the threadgroup bytes (s1 0x100, s2 0x4000); 0x54 = 0x1000000 and
+0x58 = 0x100 with threadgroup memory; 0x50 = 0x100 (s3, the subgroup kernel: 0x1000100); 0x64 = 2 and 0x68 = 7 in
+every SPIR-V compile (x1, compiled from air2nvvm's GLVC, has 0 there; pb5 y4 showed they do not matter for it).
+The NVuc of s1/s2 carry section kind 24 (4 bytes: 0x110 and 0x640, not the threadgroup size).
+
+pb9 (`make_u.sh`; s3_blob_tool pack): u3 is s1's NVuc with the built-in state plus the six words, byte for byte s1's
+export state with hash and tail zeroed; u5 the same for s2 with 0x44 = 0x4000; u2 s1 with only 0x44 (are the other
+words needed?); v1 w2 with a non-zero hash (is pb7 w1's crash the hash?). w2 with keytest runs P10: the key
+vkGetPipelineKeyKHR gives for the create info with no module, and x1's key with one byte flipped at 0, 7, 8, 15, 16
+and 19, each a binary and a pipeline created and destroyed, never dispatched: which bytes the driver checks.
+`pb-blob-run.sh pb9 60 w2:200000::1 w1:200000 v1:200000 u3:0:s1 u5:0:s2 u2:0:s1` (u2 last: it may fault).
