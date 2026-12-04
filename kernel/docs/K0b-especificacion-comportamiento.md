@@ -70,8 +70,29 @@ Pasar a `IOFilterInterruptEventSource` solo se justifica si esa latencia es un p
 - **D-K13** (refina D-K6): en la primera fase, `rm_isr` va en el workloop y no en el filtro, porque el RM puede asignar memoria en la ISR.
 - **D-K14** (nuevo): la capa devuelve los mismos `NV_STATUS` que Linux para cada función y contexto. La conformidad se prueba en el host (Linux, en CI) con un arnés que llama a cada función de la capa XNU en hilo y en contexto atómico simulado, y compara los códigos con la columna `nv_status` del CSV. El arnés solo comprueba códigos de retorno: no simula ni la GPU ni el RM.
 
-## 5. Siguiente
+## 5. K0d: lo que el kext del fork deja sin implementar en uso real (Mac, 2026-12-04, solo lectura de logs)
+
+El kext instalado (`com.nullmoth.NVRM` 0.1, `/Library/Extensions/NVRM.kext`) registra cada llamada a una función no implementada como `NVRM-xnu: STUB <función>`, no como `NV_XNU_STUB_HIT`. En 3 días de logs solo aparecen **6 funciones**, una vez por arranque, y siempre en los primeros 5 s tras el probe de 10de:2d83:
+
+| stub | categoría | consecuencia para el controlador propio |
+|---|---|---|
+| `nv_acpi_ddc_method` | ACPI | EDID por ACPI; solo afecta a portátiles. Se puede devolver `NV_ERR_NOT_SUPPORTED` |
+| `nv_audio_dynamic_power` | energía | energía del audio HDMI. Hay que implementarlo con la fase de audio |
+| `nv_get_device_memory_config` | memoria | NUMA/coherente en Grace. Basta con `NV_ERR_NOT_SUPPORTED` |
+| `os_get_acpi_rsdp_from_uefi` | ACPI/plataforma | el RM busca la RSDP por UEFI y luego usa otra vía; hay que comprobar que el valor que se devuelve no cambie lo que encuentra |
+| `os_is_init_ns` | procesos | espacio de nombres inicial de Linux: en XNU siempre es `NV_TRUE` |
+| `os_lookup_user_io_memory` | memoria de usuario | registrar memoria MMIO de un proceso. Hay que ver con K0c quién lo pide |
+
+Durante la ejecución (MetalTest, la fachada, las ventanas de esta semana) **no se registró ninguna llamada a un stub**. La superficie que la RTX 5050 ejercita de verdad es la que el fork ya implementa, y las 6 de arranque son de bajo riesgo. Los datos están en el Mac, en `~/nullmoth-claude/grupoE-k0/`.
+
+**K0c, requisitos comprobados en el Mac:**
+- No hay KDK instalado.
+- El SDK es macOS 26.5 (Xcode 26.5) y trae las cabeceras de `Kernel.framework`.
+- Apple clang 21.
+
+Para compilar, y obtener así la lista de símbolos, basta con el SDK. El KDK de 25G342 solo hace falta para depurar o simbolizar un pánico (K1).
+
+## 6. Siguiente
 
 - **K0c** (Mac, solo compilación): `src/nvidia` + `src/common` + una capa XNU vacía con el SDK y el KDK de macOS 26. La lista de símbolos sin resolver sustituye a la clasificación por nombre. Además hay que confirmar las KPI de D-K12.
-- **K0d** (Mac, solo lectura de logs): qué stubs del kext del fork se disparan en uso real. Está a medias: el Mac se desconectó durante la recogida.
 - Revisión manual de las 11 funciones sin definición localizada y de las de "otras".
