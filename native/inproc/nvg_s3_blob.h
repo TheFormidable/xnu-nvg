@@ -6,6 +6,7 @@
  *
  *   blob  = u32 inflated size | one zstd frame of:
  *   inner = "NVDANVVM" | NVuc (section pointers as offsets, total size at +0x18) | 748-byte state block [| GLVC tail]
+ *           (this library: | NVG_S3_PAD zero bytes, no tail)
  *
  * The driver runs the NVuc it is given, takes the launch size from the state (+0x38), does not check the hash at
  * state +0x2a8 and needs no GLVC tail (pb5 y2). This library writes no tail.
@@ -38,6 +39,10 @@
 #define NVG_S3_STATE_LOCAL 0x38u                 /* u32 x, y, z */
 #define NVG_S3_STATE_THREADGROUP 0x44u           /* u32 threadgroup memory bytes (pb8; pb9 u2: the only word it needs) */
 #define NVG_S3_STATE_HASH 0x2a8u                 /* 12 bytes the driver does not check (pb4) */
+/* zero bytes after the state block. Without them a tail-less raw-block blob crashed pipeline creation in 3 of 30
+ * processes (pb16 r2/r8, pb17 r26: a count read past the state ran past a stack buffer, eglcore +0xc930xx); with 4096
+ * of them, 0 of 20 (pb17 q), as compressed and tailed blobs (0 of 20, pb16) */
+#define NVG_S3_PAD 4096u
 #define NVG_S3_KEY_SIZE 20u                      /* the driver's own keys: 16 bytes + u32 stage slot */
 
 /* NVuc stage word (u16 at +0x10) */
