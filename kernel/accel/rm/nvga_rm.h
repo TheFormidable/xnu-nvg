@@ -6,8 +6,9 @@
  * DUP that memory (the zero-copy grant, NVRMSurfShareEsc v2 path); ownership checks through NVGRM's connection
  * table; page-on/off through short-lived BAR1 kernel mappings, in chunks (the RTX 5050 here has a 64 MiB BAR1).
  *
- * Not yet: export to a descriptor (NVGRM point 2), write holds on semaphore surfaces (A4), flips (A5): those backend
- * entries return NV_ERR_NOT_SUPPORTED and the caps say so. Plain C; no Apple header (the kext supplies the
+ * Semaphore surfaces (A4 groundwork): a writer's entry is read the way nvidia-drm reads it (64-bit, or 32-bit with
+ * the max-submitted word); waking on it without polling (REGISTER_WAITER) is A4. Not yet: export to a descriptor
+ * (NVGRM point 2) and flips (A5): those entries return NV_ERR_NOT_SUPPORTED and the caps say so. Plain C; no Apple header (the kext supplies the
  * system-memory side through struct nvga_rm_sys).
  */
 #ifndef NVGA_RM_H
@@ -23,6 +24,7 @@ extern "C" {
 
 #define NVGA_RM_CHUNK (16ull << 20)      /* largest BAR1 window one page-on/off step maps */
 #define NVGA_RM_MAX_MEM 1024u            /* video-memory objects NVGA tracks at once      */
+#define NVGA_RM_MAX_SEM 256u             /* semaphore-surface entries referenced at once  */
 
 /* What the kext provides: the IOSurface's system-memory side, and its log. */
 struct nvga_rm_sys {
@@ -39,6 +41,16 @@ struct nvga_rm_mem {
     uint64_t bytes;
 };
 
+/* One writer's semaphore-surface entry, as NVKMS KAPI imports it (nvKmsKapiImportSemaphoreSurface): the surface
+ * duplicated into NVGA's client, its memory referenced (NV_SEMAPHORE_SURFACE_CTRL_CMD_REF_MEMORY), and the page of the
+ * entry mapped into the kernel. */
+struct nvga_rm_sem {
+    uint32_t h_surface;             /* 0: free slot                                                          */
+    uint32_t h_mem, h_max;          /* the semaphore memory, and the max-submitted memory (32-bit semaphores) */
+    uint64_t map, max_map;          /* kernel mappings of the entry's page (pLinearAddress as returned)       */
+    uint32_t off, max_off;          /* the entry's byte offset inside those mappings                          */
+};
+
 struct nvga_rm {
     struct nvg_rm_ptrs ptrs;
     uint64_t rm_ops[16];            /* nvidia_modeset_rm_ops_t, opaque here (static_assert in nvga_rm.c) */
@@ -49,6 +61,8 @@ struct nvga_rm {
     int gpu_open;
     struct nvga_rm_sys sys;
     struct nvga_rm_mem mem[NVGA_RM_MAX_MEM];
+    uint32_t sem_stride, sem_max_off; /* NV2080_CTRL_CMD_FB_GET_SEMAPHORE_SURFACE_LAYOUT; stride 0: no support */
+    struct nvga_rm_sem sem[NVGA_RM_MAX_SEM];
     uint32_t last_status;           /* last RM status, for the log and the caps of the user client */
 };
 

@@ -14,7 +14,10 @@
 #include "class/cl0040.h"
 #include "class/cl0080.h"
 #include "class/cl2080.h"
+#include "class/cl00da.h"
 #include "ctrl/ctrl0000/ctrl0000gpu.h"
+#include "ctrl/ctrl00da.h"
+#include "ctrl/ctrl2080/ctrl2080fb.h"
 #include "nv-kernel-rmapi-ops.h"
 #include "nv-modeset-interface.h"
 
@@ -240,17 +243,134 @@ static uint32_t be_copy(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint
     return NV_OK;
 }
 
+/* Kernel mapping of the page that holds byte `at` of memory h (allocated under the device), as KAPI maps semaphore
+ * memory (nvRmApiMapMemory on the device, flags 0). */
+static uint32_t map_page(struct nvga_rm *rm, uint32_t h, uint64_t at, uint64_t *map, uint32_t *off)
+{
+    nvidia_kernel_rmapi_ops_t o;
+    zero(&o, sizeof o);
+    o.op = NV04_MAP_MEMORY;
+    o.params.mapMemory.hClient = rm->h_client;
+    o.params.mapMemory.hDevice = rm->h_device;
+    o.params.mapMemory.hMemory = h;
+    o.params.mapMemory.offset = at & ~0xfffull;
+    o.params.mapMemory.length = 0x1000;
+    call(rm, &o);
+    if (o.params.mapMemory.status != NV_OK)
+        return o.params.mapMemory.status;
+    *map = (uint64_t) (uintptr_t) NvP64_VALUE(o.params.mapMemory.pLinearAddress);
+    *off = (uint32_t) (at & 0xfffull);
+    return NV_OK;
+}
+
+static void unmap_page(struct nvga_rm *rm, uint32_t h, uint64_t map)
+{
+    nvidia_kernel_rmapi_ops_t u;
+    zero(&u, sizeof u);
+    u.op = NV04_UNMAP_MEMORY;
+    u.params.unmapMemory.hClient = rm->h_client;
+    u.params.unmapMemory.hDevice = rm->h_device;
+    u.params.unmapMemory.hMemory = h;
+    u.params.unmapMemory.pLinearAddress = NV_PTR_TO_NvP64((void *) (uintptr_t) map);
+    call(rm, &u);
+    if (u.params.unmapMemory.status != NV_OK)
+        lg(rm, "semaphore unmap failed", h, u.params.unmapMemory.status);
+}
+
+static void sem_release(struct nvga_rm *rm, struct nvga_rm_sem *e)
+{
+    if (e->max_map)
+        unmap_page(rm, e->h_max, e->max_map);
+    if (e->map)
+        unmap_page(rm, e->h_mem, e->map);
+    /* REF_MEMORY duplicated the memories under the device (nvKmsKapiFreeSemaphoreSurface frees them there) */
+    if (e->h_max && e->h_max != e->h_mem)
+        rm_free(rm, rm->h_device, e->h_max);
+    if (e->h_mem)
+        rm_free(rm, rm->h_device, e->h_mem);
+    if (e->h_surface)
+        rm_free(rm, rm->h_subdevice, e->h_surface);
+    zero(e, sizeof *e);
+}
+
 static uint32_t be_sem_ref(void *ctx, uint32_t client, uint32_t object, uint32_t index, uint32_t *sem_ref)
 {
-    (void) ctx; (void) client; (void) object; (void) index; (void) sem_ref;
-    return NV_ERR_NOT_SUPPORTED;                     /* A4 */
+    struct nvga_rm *rm = ctx;
+    if (!rm->sem_stride)
+        return NV_ERR_NOT_SUPPORTED;                 /* the RM reported no semaphore-surface layout */
+    struct nvga_rm_sem *e = 0;
+    uint32_t slot = 0;
+    for (uint32_t i = 0; !e && i < NVGA_RM_MAX_SEM; i++)
+        if (!rm->sem[i].h_surface)
+            e = &rm->sem[i], slot = i;
+    if (!e)
+        return NV_ERR_INSUFFICIENT_RESOURCES;
+
+    nvidia_kernel_rmapi_ops_t d;                     /* a kernel client may DUP any client's object (rs_client.c) */
+    zero(&d, sizeof d);
+    d.op = NV04_DUP_OBJECT;
+    d.params.dupObject.hClient = rm->h_client;
+    d.params.dupObject.hParent = rm->h_subdevice;
+    d.params.dupObject.hObject = new_handle(rm);
+    d.params.dupObject.hClientSrc = client;
+    d.params.dupObject.hObjectSrc = object;
+    call(rm, &d);
+    uint32_t st = d.params.dupObject.status;
+    if (st != NV_OK) {
+        rm->last_status = st;
+        lg(rm, "semaphore surface dup failed", ((uint64_t) client << 32) | object, st);
+        return st;
+    }
+    e->h_surface = d.params.dupObject.hObject;
+    NV_SEMAPHORE_SURFACE_CTRL_REF_MEMORY_PARAMS ref;
+    zero(&ref, sizeof ref);
+    st = rm_control(rm, e->h_surface, NV_SEMAPHORE_SURFACE_CTRL_CMD_REF_MEMORY, &ref, sizeof ref);
+    if (st == NV_OK) {
+        e->h_mem = ref.hSemaphoreMem;
+        e->h_max = ref.hMaxSubmittedMem;
+        uint64_t at = (uint64_t) index * rm->sem_stride;
+        st = map_page(rm, e->h_mem, at, &e->map, &e->off);
+        if (st == NV_OK && e->h_max)
+            st = map_page(rm, e->h_max, at + rm->sem_max_off, &e->max_map, &e->max_off);
+    }
+    if (st != NV_OK) {
+        rm->last_status = st;
+        lg(rm, "semaphore surface ref/map failed", e->h_surface, st);
+        sem_release(rm, e);
+        return st;
+    }
+    *sem_ref = slot + 1;
+    return NV_OK;
 }
+
 static uint32_t be_sem_read(void *ctx, uint32_t sem_ref, uint64_t *value)
 {
-    (void) ctx; (void) sem_ref; (void) value;
-    return NV_ERR_NOT_SUPPORTED;
+    struct nvga_rm *rm = ctx;
+    if (sem_ref == 0 || sem_ref > NVGA_RM_MAX_SEM || !rm->sem[sem_ref - 1].h_surface)
+        return NV_ERR_INVALID_ARGUMENT;
+    struct nvga_rm_sem *e = &rm->sem[sem_ref - 1];
+    if (e->max_map) {
+        /* 32-bit GPU semaphores: max submitted first, then the value (nvidia-drm __nv_drm_get_semsurf_ctx_seqno) */
+        uint64_t max = *(volatile uint64_t *) (uintptr_t) (e->max_map + e->max_off);
+        __asm__ __volatile__("" ::: "memory");
+        uint64_t v = *(volatile uint32_t *) (uintptr_t) (e->map + e->off);
+        if ((max & 0xffffffffull) < v)
+            max -= 0x100000000ull;
+        *value = v | (max & 0xffffffff00000000ull);
+    } else {
+        *value = *(volatile uint64_t *) (uintptr_t) (e->map + e->off);
+    }
+    return NV_OK;
 }
-static void be_sem_unref(void *ctx, uint32_t sem_ref) { (void) ctx; (void) sem_ref; }
+
+static void be_sem_unref(void *ctx, uint32_t sem_ref)
+{
+    struct nvga_rm *rm = ctx;
+    if (sem_ref == 0 || sem_ref > NVGA_RM_MAX_SEM || !rm->sem[sem_ref - 1].h_surface)
+        return;
+    sem_release(rm, &rm->sem[sem_ref - 1]);
+}
+
 static uint32_t be_flip(void *ctx, uint32_t head, uint32_t rm_memory, const struct nvga_plane_desc *d)
 {
     (void) ctx; (void) head; (void) rm_memory; (void) d;
@@ -349,6 +469,16 @@ uint32_t nvga_rm_open(struct nvga_rm *rm, const struct nvg_rm_ptrs *ptrs, uint32
             rm->h_subdevice = 0;
     }
     rm->last_status = st;
+    if (st == NV_OK) {
+        /* semaphore-surface layout, as NVKMS KAPI asks it (nvkms-kapi.c); failing is not fatal: no holds then */
+        NV2080_CTRL_FB_GET_SEMAPHORE_SURFACE_LAYOUT_PARAMS lay;
+        zero(&lay, sizeof lay);
+        if (rm_control(rm, rm->h_subdevice, NV2080_CTRL_CMD_FB_GET_SEMAPHORE_SURFACE_LAYOUT, &lay, sizeof lay) == NV_OK
+            && lay.size)
+            rm->sem_stride = (uint32_t) lay.size, rm->sem_max_off = (uint32_t) lay.maxSubmittedSemaphoreValueOffset;
+        else
+            lg(rm, "no semaphore-surface layout", rm->gpu_id, 0);
+    }
     if (st != NV_OK) {
         lg(rm, "device/subdevice failed", rm->gpu_id, st);
         nvga_rm_close(rm);
@@ -361,6 +491,9 @@ uint32_t nvga_rm_open(struct nvga_rm *rm, const struct nvg_rm_ptrs *ptrs, uint32
 void nvga_rm_close(struct nvga_rm *rm)
 {
     nvidia_modeset_rm_ops_t *o = ops_of(rm);
+    for (uint32_t i = 0; i < NVGA_RM_MAX_SEM; i++)
+        if (rm->sem[i].h_surface)
+            sem_release(rm, &rm->sem[i]);
     for (uint32_t i = 0; i < NVGA_RM_MAX_MEM; i++)
         if (rm->mem[i].handle)
             be_vram_free(rm, rm->mem[i].handle);

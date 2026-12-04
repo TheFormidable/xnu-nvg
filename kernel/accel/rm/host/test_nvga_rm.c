@@ -18,6 +18,8 @@
 #include "class/cl0080.h"
 #include "class/cl2080.h"
 #include "ctrl/ctrl0000/ctrl0000gpu.h"
+#include "ctrl/ctrl00da.h"
+#include "ctrl/ctrl2080/ctrl2080fb.h"
 #include "nv-kernel-rmapi-ops.h"
 #include "nv-modeset-interface.h"
 
@@ -36,7 +38,14 @@ static struct {
     NV_MEMORY_ALLOCATION_PARAMS last_mem;
     uint32_t last_mem_parent;
     unsigned char vram[64 << 20];          /* what BAR1 maps */
+    /* semaphore surfaces */
+    uint32_t sem_layout_size, sem_layout_max, sem_has_max, fail_dup;
+    uint32_t dups, dup_parent, dup_src_client, dup_src_obj, dup_new;
+    uint32_t sem_maps, sem_unmaps, freed[16], nfreed;
+    _Alignas(8) unsigned char semmem[2][8192];   /* [0] semaphore memory, [1] max-submitted memory */
 } R;
+#define SEM_MEM 0x5e000001u
+#define MAX_MEM 0x5e000002u
 
 /* NV01_ROOT is class 0: "no failure" has to be a class that does not exist */
 static void reset(void) { memset(&R, 0, sizeof R); R.fail_map_at = ~0u; R.fail_alloc_class = ~0u; }
@@ -69,6 +78,7 @@ static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
         R.objects++; a->status = NV_OK; return;
     }
     case NV01_FREE:
+        if (R.nfreed < 16) R.freed[R.nfreed++] = o->params.free.hObjectOld;
         if (o->params.free.hObjectOld == KCLIENT) { R.client_freed++; R.objects = 0; }
         else R.objects--;
         o->params.free.status = NV_OK; return;
@@ -76,16 +86,41 @@ static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
         if (o->params.control.cmd == NV0000_CTRL_CMD_GPU_GET_ID_INFO_V2) {
             NV0000_CTRL_GPU_GET_ID_INFO_V2_PARAMS *p = NvP64_VALUE(o->params.control.params);
             p->deviceInstance = (p->gpuId == GPU_ID) ? 0 : 7;
+        } else if (o->params.control.cmd == NV2080_CTRL_CMD_FB_GET_SEMAPHORE_SURFACE_LAYOUT) {
+            NV2080_CTRL_FB_GET_SEMAPHORE_SURFACE_LAYOUT_PARAMS *p = NvP64_VALUE(o->params.control.params);
+            if (!R.sem_layout_size) { o->params.control.status = NV_ERR_NOT_SUPPORTED; return; }
+            p->size = R.sem_layout_size; p->maxSubmittedSemaphoreValueOffset = R.sem_layout_max;
+        } else if (o->params.control.cmd == NV_SEMAPHORE_SURFACE_CTRL_CMD_REF_MEMORY) {
+            NV_SEMAPHORE_SURFACE_CTRL_REF_MEMORY_PARAMS *p = NvP64_VALUE(o->params.control.params);
+            if (o->params.control.hObject != R.dup_new) { o->params.control.status = NV_ERR_INVALID_OBJECT; return; }
+            p->hSemaphoreMem = SEM_MEM; p->hMaxSubmittedMem = R.sem_has_max ? MAX_MEM : 0;
+            R.objects += R.sem_has_max ? 2 : 1;
         }
         o->params.control.status = NV_OK; return;
+    case NV04_DUP_OBJECT: {
+        NVOS55_PARAMETERS *d = &o->params.dupObject;
+        R.dups++;
+        if (R.fail_dup) { d->status = NV_ERR_INSUFFICIENT_PERMISSIONS; return; }
+        R.dup_parent = d->hParent; R.dup_src_client = d->hClientSrc; R.dup_src_obj = d->hObjectSrc; R.dup_new = d->hObject;
+        R.objects++; d->status = NV_OK; return;
+    }
     case NV04_SHARE: R.last_share = o->params.share; o->params.share.status = NV_OK; return;
     case NV04_MAP_MEMORY:
+        if (o->params.mapMemory.hMemory == SEM_MEM || o->params.mapMemory.hMemory == MAX_MEM) {
+            NvU64 off = o->params.mapMemory.offset;
+            if ((off & 0xfff) || o->params.mapMemory.length != 0x1000 || off + 0x1000 > 8192) { o->params.mapMemory.status = NV_ERR_INVALID_LIMIT; return; }
+            R.sem_maps++;
+            o->params.mapMemory.pLinearAddress = NV_PTR_TO_NvP64(R.semmem[o->params.mapMemory.hMemory == MAX_MEM] + off);
+            o->params.mapMemory.status = NV_OK; return;
+        }
         if (R.maps == R.fail_map_at) { R.maps++; o->params.mapMemory.status = NV_ERR_NO_MEMORY; return; }
         R.map_off[R.maps] = o->params.mapMemory.offset; R.map_len[R.maps] = o->params.mapMemory.length; R.maps++;
         if (o->params.mapMemory.length > (16u << 20)) { o->params.mapMemory.status = NV_ERR_INVALID_LIMIT; return; }
         o->params.mapMemory.pLinearAddress = NV_PTR_TO_NvP64(R.vram + (o->params.mapMemory.offset % (32u << 20)));
         o->params.mapMemory.status = NV_OK; return;
-    case NV04_UNMAP_MEMORY: R.unmaps++; o->params.unmapMemory.status = NV_OK; return;
+    case NV04_UNMAP_MEMORY:
+        if (o->params.unmapMemory.hMemory == SEM_MEM || o->params.unmapMemory.hMemory == MAX_MEM) { R.sem_unmaps++; o->params.unmapMemory.status = NV_OK; return; }
+        R.unmaps++; o->params.unmapMemory.status = NV_OK; return;
     }
 }
 static unsigned d_get_rm_ops(void *p)
@@ -217,11 +252,65 @@ static void test_core_grant(void)
     CHECK(R.stacks == 0 && R.client_freed == 1);
 }
 
+static void test_semaphores(void)
+{
+    /* no layout from the RM: holds cannot reference anything */
+    reset();
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSI) == NV_OK);
+    struct nvga_backend be; nvga_rm_backend(&RM, &be);
+    uint32_t ref = 0; uint64_t v = 0;
+    CHECK(RM.sem_stride == 0 && be.sem_ref(be.ctx, 0xc1d0aaaa, 0x77, 0, &ref) == NV_ERR_NOT_SUPPORTED && R.dups == 0);
+    nvga_rm_close(&RM);
+
+    /* 64-bit semaphores: entry 300 of a 16-byte stride sits on the second page, at 0x2c0 */
+    reset(); R.sem_layout_size = 16;
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSI) == NV_OK);
+    nvga_rm_backend(&RM, &be);
+    CHECK(RM.sem_stride == 16);
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x77, 300, &ref) == NV_OK && ref);
+    CHECK(R.dup_parent == RM.h_subdevice && R.dup_src_client == 0xc1d0aaaa && R.dup_src_obj == 0x77 && R.sem_maps == 1);
+    *(uint64_t *) (R.semmem[0] + 300 * 16) = 0x0000123400000005ull;
+    CHECK(be.sem_read(be.ctx, ref, &v) == NV_OK && v == 0x0000123400000005ull);
+    *(uint64_t *) (R.semmem[0] + 300 * 16) = 0x0000123400000009ull;
+    CHECK(be.sem_read(be.ctx, ref, &v) == NV_OK && v == 0x0000123400000009ull);
+    R.nfreed = 0;
+    be.sem_unref(be.ctx, ref);
+    CHECK(R.sem_unmaps == 1 && R.nfreed == 2 && R.freed[0] == SEM_MEM && R.freed[1] == R.dup_new);
+    CHECK(be.sem_read(be.ctx, ref, &v) == NV_ERR_INVALID_ARGUMENT);
+    be.sem_unref(be.ctx, ref);                      /* twice: nothing */
+    CHECK(R.nfreed == 2);
+
+    /* 32-bit semaphores: the max-submitted word extends the value; wrap handled as nvidia-drm does */
+    R.sem_has_max = 1; RM.sem_max_off = 8;
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x78, 2, &ref) == NV_OK && R.sem_maps == 3);
+    *(uint32_t *) (R.semmem[0] + 2 * 16) = 5;
+    *(uint64_t *) (R.semmem[1] + 2 * 16 + 8) = 0x0000000200000003ull;   /* max low 3 < 5: the value is a previous epoch */
+    CHECK(be.sem_read(be.ctx, ref, &v) == NV_OK && v == 0x0000000100000005ull);
+    *(uint64_t *) (R.semmem[1] + 2 * 16 + 8) = 0x0000000200000007ull;
+    CHECK(be.sem_read(be.ctx, ref, &v) == NV_OK && v == 0x0000000200000005ull);
+
+    /* a DUP the RM refuses (the writer's object is not a semaphore surface, or the client is gone) */
+    uint32_t ref2 = 0, dups = R.dups;
+    R.fail_dup = 1;
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x79, 0, &ref2) == NV_ERR_INSUFFICIENT_PERMISSIONS && ref2 == 0 && R.dups == dups + 1);
+    R.fail_dup = 0;
+    /* a map that fails: everything referenced so far is released */
+    R.nfreed = 0; unsigned um = R.sem_unmaps;
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x7a, 1000, &ref2) == NV_ERR_INVALID_LIMIT);   /* 16000: past the double's 8 KiB */
+    CHECK(R.nfreed == 3 && R.sem_unmaps == um);
+    /* close releases the 32-bit entry still referenced: two unmaps, max, mem, surface */
+    R.nfreed = 0; um = R.sem_unmaps;
+    nvga_rm_close(&RM);
+    CHECK(R.sem_unmaps == um + 2 && R.nfreed >= 4 && R.freed[0] == MAX_MEM && R.freed[1] == SEM_MEM);
+    CHECK(R.client_freed == 1 && R.stacks == 0);
+}
+
 int main(void)
 {
     test_open_close();
     test_memory();
     test_core_grant();
+    test_semaphores();
     printf("nvga rm: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

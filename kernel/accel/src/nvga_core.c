@@ -65,7 +65,7 @@ static void vram_release(struct nvga *g, struct nvga_plane *p)
     g->be->vram_free(g->be->ctx, p->rm_memory);
     g->vram_used -= p->vram_bytes;
     p->rm_memory = 0; p->vram_bytes = 0; p->block = 0;
-    p->valid &= ~NVGA_VALID_VRAM;
+    p->valid &= ~(uint32_t) NVGA_VALID_VRAM;
 }
 
 static void present_forget(struct nvga *g, const struct nvga_plane *p);
