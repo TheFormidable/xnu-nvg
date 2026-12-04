@@ -49,6 +49,22 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 15 (simdOps)
+
+simdOps (simd2.metal: exclusive and inclusive prefix sums, shuffle xor/up/down, broadcast, max/min/and/or/xor
+reductions, ballot, all/any, quad_sum, quad_shuffle) compiled on the CPU since round 12 but was refused by
+build_payload's section check: the driver's NVuc has sections 23, 55, 58 and 83 that ours lacks. They describe
+subroutines: in the driver's simdOps, 58 lists two code ranges (offset, size) that its CALL.REL targets, 55 has one
+record per function (aux 3: the entry and the two), and 83 and 23 come with them. Ours is a single function with no
+CALL (224 instructions against the driver's 392; its reductions use REDUX when every lane is active and a loop over
+the active lanes otherwise), so `build_payload.py` now lets those four be missing when ours has no section 58. Nothing
+else changed (n7g: 54 shaders ok, every other GLVC byte-identical). The hook's own path gives the same SASS
+(`payload/own/simdOps.glvc`, 19 record words from the layout). `n15l.map` is `n14l.map` plus simdOps.
+
+Window n15:
+
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n15l s145/air2nvvm-run.sh n15 900 --tests-only
+
 ### Payload round 14 (argument buffers: textures and samplers they hold)
 
 argumentOracle reads a texture and a sampler from an argument buffer (`constant Args&`, MetalTest's argument.metal).
