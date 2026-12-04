@@ -120,3 +120,10 @@ tw3 on the g3 pair, t3/t4 twg on hp, t5 tw3 on hp (the wrong twin, which must be
 pb24 (2026-12-04 05:17Z, guard clean): the generated twins give, byte for byte, the keys of the hand-written ones
 (t1 = pb23's dv+tf2, t3 = pb21's dv+gf), both pairs draw 4096/4096 with keys made only from the donor vertex and the
 twin (t1-t4), and the wrong twin is refused (t5). Graphics keys can be donated from an interface alone.
+
+pb25 (`pb-gkey-run.sh --a3 pb25 60`, `payload/blobs/make_a.sh`): S3 graphics end to end. payload/a3.ll is a Metal
+vertex/fragment pair written as AIR (g3's interface); air2nvvm, air2glvc and NVIDIA's compiler on the CPU make its
+NVuc (splice of dp, cgopts, local and records from the CPU lowering of g3.vert/g3.frag; not opt, which the CPU
+lowering leaves at NONE: with it the vertex NVuc grew a section kind 67 nvg_s3_blob refuses), nvg_s3_blob wraps them;
+air2nvvm's reflection gives the twin (a3.twin = tw3's spec). a0 must be refused (placeholder keys), a1 (twin from the
+reflection) and a2 (tw3) must draw 4096/4096.
