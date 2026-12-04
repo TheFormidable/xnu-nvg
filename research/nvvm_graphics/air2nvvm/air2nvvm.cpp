@@ -1757,8 +1757,20 @@ static unsigned usedComponents(Value *v, unsigned n, int depth = 0) {
   }
   return m & all;
 }
-static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsigned, Ctx::FragIn> &fragIn) {
+// outputMask: the pipeline's fragmentOutputMask (4 bits per render target, component c of target t at bit 4t + c; pb32:
+// the color write mask of each attachment within its format's components). NVIDIA's compiler drops the writes it
+// excludes and then whatever only fed them, and the vertex stage's dead outputs follow the inputs still read (pb32 c002:
+// a red-green mask leaves the z and w of every varying dead), so the twin is computed the same way
+static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsigned, Ctx::FragIn> &fragIn, uint32_t outputMask) {
   std::unique_ptr<Module> c = CloneModule(M);
+  for (Function &f : *c) {
+    if (!f.getName().starts_with("llvm.nvvm.write.render.target.comp.")) continue;
+    for (User *u : make_early_inc_range(f.users())) {
+      auto *call = dyn_cast<CallInst>(u);
+      auto *rt = call ? dyn_cast<ConstantInt>(call->getArgOperand(0)) : nullptr, *cp = call ? dyn_cast<ConstantInt>(call->getArgOperand(1)) : nullptr;
+      if (rt && cp && rt->getZExtValue() < 8 && !(outputMask >> (4 * rt->getZExtValue() + cp->getZExtValue()) & 1)) call->eraseFromParent();
+    }
+  }
   {
     LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
     PassBuilder pb;
@@ -1814,6 +1826,7 @@ int main(int argc, char **argv) {
   std::string stageForJson;
   try {
     std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg; unsigned amplification = 1;
+    uint32_t outputMask = 0xffffffffu;  // --output-mask: the pipeline's fragmentOutputMask, for the fragment twin
     for (int i = 1; i < argc; ++i) {
       std::string a = argv[i];
       auto next = [&]() -> std::string { if (i + 1 >= argc) fail("stage", "missing value for " + a); return argv[++i]; };
@@ -1828,6 +1841,7 @@ int main(int argc, char **argv) {
       else if (a == "--classify") classify = true;
       else if (a == "--fc-default") fcDefault = true;
       else if (a == "--amplification") amplification = std::stoul(next());
+      else if (a == "--output-mask") outputMask = (uint32_t)std::stoul(next(), nullptr, 0);
       else if (a == "--buffers") { std::string v = next(); if (v != "ssbo" && v != "table") fail("stage", "--buffers ssbo|table"); buffersArg = v; }
       else if (a == "--ssbo") ssboArg = next();
       else if (a == "--tex-heap") texHeap = true;
@@ -1836,7 +1850,7 @@ int main(int argc, char **argv) {
       else in = a;
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
-                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify] [--fc-default] [--amplification n] "
+                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify] [--fc-default] [--amplification n] [--output-mask m] "
                                   "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] [--visible f,..]");
     static LLVMContext C;
     std::unique_ptr<Module> Mp = loadModule(in, entryName, C);
@@ -2606,7 +2620,7 @@ int main(int argc, char **argv) {
     js << "],\"air_intrinsics\":[";
     { size_t i = 0; for (auto &s : airNames) js << (i++ ? "," : "") << "\"" << s << "\""; }
     js << "]";
-    if (X.stage == "fragment") js << ",\"fragment_twin\":" << fragmentTwin(M, entry, X.fragIn);
+    if (X.stage == "fragment") js << ",\"fragment_twin\":" << fragmentTwin(M, entry, X.fragIn, outputMask);
     js << ",\"notes\":[";
     for (size_t i = 0; i < X.notes.size(); ++i) js << (i ? "," : "") << "\"" << jsonEsc(X.notes[i]) << "\"";
     js << "]}";
