@@ -116,7 +116,9 @@ INL float div_cr(float a, float b) {
   float aa = FABS(a), ab = FABS(b);
   /* common case, no normalization: |a| (or 0) and |b| in [2^-50, 2^50] keep q, ulp(q) and the remainder bound
    * normal; the remainder test is the one below (scale invariant), on |a| / |b| */
-  if ((aa == 0.0f || (aa >= 0x1p-50f && aa <= 0x1p50f)) && ab >= 0x1p-50f && ab <= 0x1p50f) {
+  /* the range test on the bits, without short-circuits (one branch): u - bits(2^-50) <= bits(2^50) - bits(2^-50) */
+  uint32_t ua = bits(aa), ub = bits(ab);
+  if ((((ua - 0x26800000u) <= 0x32000000u) | (ua == 0u)) & ((ub - 0x26800000u) <= 0x32000000u)) {
     float r = mm_rcp(ab);
     r = FMA(FMA(-ab, r, 1.0f), r, r);
     float q = aa * r;
@@ -130,7 +132,7 @@ INL float div_cr(float a, float b) {
     float qn = fbits(bits(q) + (rem > 0.0f ? 1u : (uint32_t)-1));
     float remn = FMA(-ab, qn, aa);
     q = FABS(remn) < FABS(rem) ? qn : q;
-    return copysignf_(q, fbits(bits(a) ^ bits(b)));
+    return fbits(bits(q) | ((bits(a) ^ bits(b)) & 0x80000000u));   /* q >= 0 */
   }
   int okb = ab >= 0x1p-126f && ab < INF, oka = aa >= 0x1p-126f && aa < INF;
   if (!(oka && okb)) return a * mm_rcp(b);
@@ -177,10 +179,10 @@ INL float sqrt_cr(float x) {
   s = FMA(FMA(-s, s, m), h, s);
   float r = FMA(-s, s, m);
   uint32_t sb = bits(s);
-  float u = fbits(sb & 0x7f800000u) * 0x1p-23f;               /* ulp of s */
-  int p2 = (sb & 0x7fffffu) == 0;
-  float t = s * u;
-  s = r > t ? s + u : (r <= -(p2 ? 0.5f * t : t) ? s - (p2 ? 0.5f * u : u) : s);
+  float t = s * (fbits(sb & 0x7f800000u) * 0x1p-23f);         /* s * ulp(s) */
+  float tn = (sb & 0x7fffffu) == 0 ? 0.5f * t : t;
+  /* branchless: the neighbours are the integer +-1 of the bits (s - ulp/2 below a power of two included) */
+  s = fbits(sb + (uint32_t)(r > t) - (uint32_t)(r <= -tn));
   return small ? s * 0x1p-32f : s;
 }
 
@@ -445,8 +447,11 @@ INL float atan2_p(float y, float x) {
   float mx = ay > ax ? ay : ax, mn = ay > ax ? ax : ay;
   if (mx == INF) { mx = 1.0f; mn = mn == INF ? 1.0f : 0.0f; }
   if (!(mx >= 0x1p-126f)) { mx = 1.0f; mn = 0.0f; }               /* both zero (or flushed denormals) */
-  int e; float mm = mant(mx, &e);
-  float ms = scale2(mn, -e);
+  /* both scaled by one exact power of two, 2^-e (e = exponent of mx, at most 126 so that 2^-e stays normal): mm in
+   * [1, 2) ([2, 4) for e = 127), and a min that underflows has atan below the flush threshold */
+  uint32_t eb = bits(mx) & 0x7f800000u;
+  float sc = fbits(0x7f000000u - (eb < 0x7e800000u ? eb : 0x7e800000u));
+  float mm = mx * sc, ms = mn * sc;
   int hi = ms > 0.41421356f * mm;
   float t = div_acc(hi ? ms - mm : ms, hi ? ms + mm : mm);
   r = hi ? PIO4_HI + (PIO4_LO + atan_red(t)) : atan_red(t);
@@ -454,25 +459,29 @@ INL float atan2_p(float y, float x) {
   if (x < 0.0f || (x == 0.0f && (bits(x) >> 31))) r = PI_HI + (PI_LO - r);
   return copysignf_(r, y);
 }
-INL float asin_small(float x) { float z = x * x; return FMA(x * z, POLY(ASIN_P, 5, z), x); }  /* |x| <= 0.5 */
-INL float asin_big(float a) {                                  /* a in (0.5, 1]: asin(sqrt((1-a)/2)) */
-  float z = 0.5f * (1.0f - a);                                /* exact */
-  float s = sqrt_acc(z);
+/* asin and acos share one polynomial: |x| <= 1/2 takes asin(a) = a + a^3 P(a^2), |x| > 1/2 takes
+ * asin(a) = pi/2 - 2 asin(s), s = sqrt((1-a)/2) (exact z, sqrt within ~1 ulp). Both reductions are evaluated with
+ * selects (no divergent branch); sqrt_acc runs on every lane. */
+INL float asin_core(float a, int *big) {                       /* a = |x| in [0, 1] -> w = asin(a or s) */
+  *big = a > 0.5f;
+  float z = *big ? 0.5f * (1.0f - a) : a * a;                 /* exact */
+  float s = *big ? sqrt_acc(z) : a;
   return FMA(s * z, POLY(ASIN_P, 5, z), s);
 }
 INL float asin_p(float x) {
   float a = FABS(x);
   if (!(a <= 1.0f)) return QNAN;
-  if (a <= 0.5f) return asin_small(x);
-  float w = asin_big(a);
-  return copysignf_(PIO2_HI + (PIO2_LO - 2.0f * w), x);       /* pi/2 - 2w */
+  int big; float w = asin_core(a, &big);
+  return copysignf_(big ? PIO2_HI + (PIO2_LO - 2.0f * w) : w, x);   /* pi/2 - 2w */
 }
 INL float acos_p(float x) {
   float a = FABS(x);
   if (!(a <= 1.0f)) return QNAN;
-  if (a <= 0.5f) return PIO2_HI + (PIO2_LO - asin_small(x));
-  float w = asin_big(a);
-  return x > 0.0f ? 2.0f * w : PI_HI + (PI_LO - 2.0f * w);
+  int big; float w = asin_core(a, &big);
+  float ws = copysignf_(w, x);
+  float sm = PIO2_HI + (PIO2_LO - ws);                        /* pi/2 - asin(x) */
+  float bg = x > 0.0f ? 2.0f * w : PI_HI + (PI_LO - 2.0f * w);
+  return big ? bg : sm;
 }
 
 /* ================= sinh, cosh, tanh ================= */
