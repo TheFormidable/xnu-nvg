@@ -15,12 +15,13 @@
 #   4. The bundle: Info.plist from xnu/kext/Info.plist.in (OSBundleLibraries: NVGRM 620.70.06 and the KPIs), plutil
 #      -lint, ad-hoc signature, SHA256SUMS.
 #   5. Checks: kmod_info present; the exports NVGFramebuffer links (nvKmsKapiGetFunctionsTable, nvg_display_mem_bar1,
-#      nvg_display_mem_bar1_put); every undefined symbol resolves either in Apple's KPI libraries (kextlibs) or in
-#      XnuNvgRM's exports; no x87/SSE/AVX instruction; the largest stack frames; kextutil -n -t with NVGRM as a
-#      dependency when present.
+#      nvg_display_mem_bar1_put); every undefined symbol resolves either in Apple's KPI libraries (kmutil libraries;
+#      kextlibs before macOS 11) or in XnuNvgRM's exports; no x87/SSE/AVX instruction in the linked objects; the
+#      largest stack frames; kmutil print-diagnostics (kextutil -n -t before macOS 11). As kernel/k1/build_kext.sh.
 # Nothing is installed, copied to /Library/Extensions or to an EFI partition, and nothing is loaded.
 set -uo pipefail
-PATH=/usr/bin:/bin:/usr/sbin:/sbin
+# xz (the shader blobs, as NVIDIA's Makefile) is not part of macOS: MacPorts or Homebrew, after the system paths
+PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin:/opt/local/bin
 [ "$(uname -s)" = Darwin ] || { echo "build_kext.sh: the kext links only on the Mac (Kernel.framework)"; exit 2; }
 T=$(cd "${1:?OGKM_TREE}" && pwd) || exit 2
 G=$(cd "${2:?NVGRM_OUT}" && pwd) || exit 2
@@ -37,6 +38,7 @@ LOG=$O/build.log; SUM=$O/d2-build.txt
 say() { echo "$*" | tee -a "$SUM"; }
 die() { say "STOP: $*"; exit 1; }
 [ "$VER" = 620.70.06 ] || die "the NVIDIA tree is $VER, not 620.70.06"
+command -v xz >/dev/null || die "xz not found (MacPorts or Homebrew): NVKMS's shader blobs are xz streams"
 [ -f "$RMX" ] || die "no XnuNvgRM.kext in $G (kernel/k1/build_kext.sh first)"
 rmid=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$RMK/Contents/Info.plist" 2>/dev/null)
 [ "$rmid" = "$RMID" ] || die "$RMK is $rmid, not $RMID"
@@ -45,12 +47,17 @@ say "sdk $(xcrun --show-sdk-version) $(xcrun clang --version | head -1)"
 say "NVGRM $RMK sha256 $(shasum -a 256 "$RMX" | cut -c1-16)"
 
 # 1-2 -----------------------------------------------------------------------------------------------------------------
-if [ -f "$O/d0/undefined.txt" ] && [ ! -s "$O/d0/failed.txt" ] && [ -n "$(ls "$O/d0/obj" 2>/dev/null)" ]; then
+d0_complete() {
+  [ -s "$O/d0/undefined.txt" ] && [ ! -s "$O/d0/failed.txt" ] && [ -n "$(ls "$O/d0/obj" 2>/dev/null)" ] || return 1
+  for a in turing ampere hopper blackwell gb20x; do [ -s "$O/d0/${a}_shaders.xz" ] || return 1; done
+}
+if d0_complete; then
   say "d0: reused $O/d0"
 else
   rm -rf "$O/d0"
   bash "$X/d0/build_nvkms_macho.sh" "$T" "$O/d0" >> "$LOG" 2>&1 || die "D0 failed (build.log)"
   [ ! -s "$O/d0/failed.txt" ] || die "D0: $(wc -l < "$O/d0/failed.txt") NVKMS units failed (d0/errors.log)"
+  d0_complete || die "D0 incomplete (an empty shader blob or no undefined.txt; build.log)"
   say "d0: $(ls "$O/d0/obj" | wc -l | tr -d ' ') NVKMS objects"
 fi
 rm -rf "$O/layer"
@@ -106,32 +113,63 @@ say "from NVGRM: $(wc -l < "$O/from-nvgrm.txt" | tr -d ' ') symbols (from-nvgrm.
 for s in _nvidia_get_rm_ops _nvxnu_kpi_alloc; do
   grep -qx "$s" "$O/nvgrm-exports.txt" || { say "check NVGRM exports $s: NO (NVGRM built without nvxnu_modeset.c?)"; fail=1; }
 done
-if command -v kextlibs >/dev/null; then
-  kextlibs -xml -undef-symbols "$B" > "$O/kextlibs.txt" 2>&1; rc=$?
-  grep -oE '^[[:space:]]*_[A-Za-z0-9_$.]+' "$O/kextlibs.txt" | tr -d ' \t' | sort -u > "$O/kextlibs-unresolved.txt"
-  comm -23 "$O/kextlibs-unresolved.txt" "$O/nvgrm-exports.txt" > "$O/unresolved.txt"
-  say "check kextlibs: rc $rc; not in Apple's KPIs $(wc -l < "$O/kextlibs-unresolved.txt" | tr -d ' '), of which not exported by NVGRM $(wc -l < "$O/unresolved.txt" | tr -d ' ') (unresolved.txt)"
+# Apple's KPIs: on macOS 11+ the library kexts live only in the kernel collection, so kextlibs reports every symbol
+# unresolved; kmutil reads the collection. NVGRM is not in any collection: what kmutil cannot place must be one of
+# XnuNvgRM's exports.
+libs=
+# kmutil may exit non-zero while NVGRM's symbols are unplaced: its listing is used whenever it lists symbols
+if command -v kmutil >/dev/null; then
+  kmutil libraries -p "$B" -a x86_64 --undef-symbols > "$O/libraries.txt" 2>&1
+  kmutil libraries -p "$B" -a x86_64 --xml > "$O/libraries.xml" 2>&1
+fi
+if [ -s "$O/libraries.txt" ] && grep -qE $'^\t+_' "$O/libraries.txt"; then
+  grep -E $'^\t+_' "$O/libraries.txt" | grep -v ' in ' | sed -E 's/^[[:space:]]+//; s/[[:space:]].*//' | sort -u \
+    > "$O/not-in-kpis.txt"
+  found=$(grep -cE $'^\t+_.* in ' "$O/libraries.txt" || true)
+  libs=$(sed -n 's|.*<key>\(com\.apple\.[^<]*\)</key>.*|\1|p' "$O/libraries.xml" | sort -u)
+  tool=kmutil
+elif command -v kextlibs >/dev/null; then
+  kextlibs -xml -undef-symbols "$B" > "$O/kextlibs.txt" 2>&1
+  grep -E '^[[:space:]]*_' "$O/kextlibs.txt" | sed -E 's/^[[:space:]]+//; s/[[:space:]].*//' | sort -u > "$O/not-in-kpis.txt"
+  found=?
+  libs=$(sed -n 's|.*<key>\(com\.apple\.[^<]*\)</key>.*|\1|p' "$O/kextlibs.txt" | sort -u)
+  tool=kextlibs
+else tool=; fi
+if [ -n "$tool" ]; then
+  comm -23 "$O/not-in-kpis.txt" "$O/nvgrm-exports.txt" > "$O/unresolved.txt"
+  say "check libraries ($tool): ${found} resolved in Apple's KPIs, $(wc -l < "$O/not-in-kpis.txt" | tr -d ' ') not, of which not exported by NVGRM $(wc -l < "$O/unresolved.txt" | tr -d ' ') (unresolved.txt)"
   [ -s "$O/unresolved.txt" ] && { say "  unresolved: $(head -20 "$O/unresolved.txt" | tr '\n' ' ')"; fail=1; }
-  for lib in $(sed -n 's|.*<key>\(com\.apple\.[^<]*\)</key>.*|\1|p' "$O/kextlibs.txt" | sort -u); do
-    /usr/libexec/PlistBuddy -c "Print :OSBundleLibraries:$lib" "$B/Contents/Info.plist" >/dev/null 2>&1 \
-      || { say "check OSBundleLibraries: $lib needed and not declared"; fail=1; }
-  done
-else say "check kextlibs: not installed"; fi
-xcrun otool -tvV "$E" > "$O/disasm.txt" 2>/dev/null
-fp=$(grep -cE '%[xyz]mm[0-9]|\bf(ld|st|stp|add|mul|div|sub|ild|istp|xch|chs)[lsqt]?\b' "$O/disasm.txt" || true)
-say "check FPU/SSE instructions: ${fp:-0}"
+else say "check libraries: neither kmutil nor kextlibs"; fi
+for lib in $libs; do
+  /usr/libexec/PlistBuddy -c "Print :OSBundleLibraries:$lib" "$B/Contents/Info.plist" >/dev/null 2>&1 \
+    || { say "check OSBundleLibraries: $lib needed and not declared"; fail=1; }
+done
+# FPU: the linked objects, not the executable (ld -kext drops LC_DATA_IN_CODE, so jump tables decode as junk there).
+# The shader blobs are in __TEXT,__const and are not disassembled.
+xcrun llvm-objdump --macho -d --no-show-raw-insn "$O/kmod_info.o" "$O"/d0/obj/*.o "$O"/layer/obj/*.o \
+  > "$O/disasm-objects.txt" 2>/dev/null
+FPRE='%[xyz]mm[0-9]|\bf(ld|st|stp|add|mul|div|sub|ild|istp|xch|chs|divr|subr|comp?|ucomp?)[lsqt]?\b'
+fp=$(grep -v '@ KIND_' "$O/disasm-objects.txt" | sed -E 's/^[[:space:]]*[0-9a-f]+:[[:space:]]*//' | grep -cE "$FPRE" || true)
+say "check FPU/SSE instructions (objects, jump tables excluded): ${fp:-0}"
+: > "$O/fpu-functions.txt"
 if [ "${fp:-0}" != 0 ]; then
-  perl -ne 'if (/^(_\w+):$/) { $f = $1 } elsif (/%[xyz]mm\d/) { $c{$f}++ } END { print "$c{$_} $_\n" for keys %c }' \
-    "$O/disasm.txt" | sort -rn | head -20 > "$O/fpu-functions.txt"
-  say "  functions with SSE (fpu-functions.txt): $(head -5 "$O/fpu-functions.txt" | tr '\n' ' ')"
+  FPRE="$FPRE" perl -ne 'if (/^(_\w+):$/) { $f = $1 } elsif (!/\@ KIND_/ && s/^\s*[0-9a-f]+:\s*// && /$ENV{FPRE}/) { $c{$f}++ }
+    END { print "$c{$_} $_\n" for keys %c }' "$O/disasm-objects.txt" | sort -rn | head -20 > "$O/fpu-functions.txt"
+  say "  functions with FPU/SSE (fpu-functions.txt): $(head -5 "$O/fpu-functions.txt" | tr '\n' ' ')"
   fail=1
 fi
+xcrun otool -tvV "$E" > "$O/disasm.txt" 2>/dev/null
 perl -ne 'if (/^(_\w+):$/) { $f = $1 } elsif (/subq\s+\$0x([0-9a-f]+), %rsp/) { $v = hex $1; $m{$f} = $v if $v > ($m{$f} // 0) }
   END { print "$m{$_} $_\n" for keys %m }' "$O/disasm.txt" 2>/dev/null | sort -rn | head -25 > "$O/frames.txt"
 say "check largest stack frames (bytes, frames.txt): $(head -5 "$O/frames.txt" | tr '\n' ' ')"
 big=$(awk '$1>4096' "$O/frames.txt" | wc -l | tr -d ' ')
 [ "$big" = 0 ] || say "  warning: $big functions use more than 4 KiB of stack in one frame"
-if command -v kextutil >/dev/null; then
+# kmutil print-diagnostics checks without staging or loading; NVGRM is not installed, so it is offered as a
+# repository; a missing NVGRM dependency alone is reported, not counted as a failure (OpenCore injects both)
+if command -v kmutil >/dev/null; then
+  kmutil print-diagnostics -p "$B" -r "$G" -a x86_64 > "$O/diagnostics.txt" 2>&1; rc=$?
+  say "check kmutil print-diagnostics (NVGRM from $G): rc $rc, $(grep -m1 '^Dependencies:' "$O/diagnostics.txt" || echo 'Dependencies: ?') (diagnostics.txt, no staging, no load)"
+elif command -v kextutil >/dev/null; then
   kextutil -n -t -print-diagnostics -d "$RMK" "$B" > "$O/kextutil.txt" 2>&1
   say "check kextutil -n -t (NVGRM as dependency): rc $? (kextutil.txt, no load)"
 fi
