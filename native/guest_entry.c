@@ -2,6 +2,7 @@
  * The fixed-argument internal helpers are not direct substitutes for open/fcntl. */
 #include "guest_fd.h"
 #include "uvm_fd.h"
+#include "vfd.h"
 #include <stdarg.h>
 #include <stdint.h>
 #include <string.h>
@@ -700,48 +701,89 @@ static int next_memory_diag(int fd,unsigned long request,void *arg){
 }
 /* An ioctl on /dev/nvidia-uvm: passed through to nvidia-uvm in NVGUVM.kext
  * with the address of its parameters, which are in this process (nvidia-uvm
- * copies them in and out itself, and answers a bad address with EFAULT). The
- * one translation is of descriptor numbers: a uvmFd (UVM_MM_INITIALIZE, the
- * tools' event trackers) names a guest descriptor, which is rewritten in a
- * copy to the kext's number for that descriptor's connection; one that is not
- * an open of /dev/nvidia-uvm becomes -1, which nvidia-uvm itself refuses
- * (NV_ERR_INVALID_ARGUMENT). The guest's own uvmFd is left as it was. */
+ * copies them in and out itself, and answers a bad address with EFAULT).
+ * What is translated is only what names something of this process by the
+ * guest's own numbers, in a copy, with the guest's values given back:
+ *   - a uvmFd (UVM_MM_INITIALIZE, the tools' event trackers) becomes the kext
+ *     number of that descriptor's connection, or -1 when it is not a UVM
+ *     descriptor, which nvidia-uvm itself refuses (NV_ERR_INVALID_ARGUMENT);
+ *   - an RM client must be a live root of this process with its device, and
+ *     an RM object (VA space, channel, memory) is translated through vfd.c's
+ *     tracked ownership; anything else is refused here with EINVAL and
+ *     NVG_UVM_HANDLE_REFUSED, never sent;
+ *   - hSmcPartRef must be 0: there is no MIG partition on this GPU.
+ * Observed, never invented: UVM_INITIALIZE and UVM_REGISTER_GPU_VASPACE that
+ * returned 0 with rmStatus NV_OK (they gate the UVM-owned VA space in vfd.c),
+ * and UVM_UNREGISTER_GPU_VASPACE. */
 static int uvm_trace(void){
     static int v=-1;
     if(v<0){const char *e=getenv("NVG_OPTIONAL_TRACE");v=e&&*e&&strcmp(e,"0");}
     return v;
 }
+static int uvm_copy(void *dst,const void *src,size_t size,int in){
+#ifdef __APPLE__
+    if(in){
+        mach_vm_size_t copied=0;
+        return mach_vm_read_overwrite(mach_task_self(),(uintptr_t)src,(mach_vm_size_t)size,(mach_vm_address_t)(uintptr_t)dst,&copied)==KERN_SUCCESS&&copied==(mach_vm_size_t)size?0:14;
+    }
+    return mach_vm_write(mach_task_self(),(uintptr_t)dst,(vm_offset_t)(uintptr_t)src,(mach_msg_type_number_t)size)==KERN_SUCCESS?0:14;
+#else
+    (void)in;memcpy(dst,src,size);return 0;
+#endif
+}
+static uint32_t u32_at(const unsigned char *p,int32_t off){uint32_t v;memcpy(&v,p+off,4);return v;}
+static void u32_put(unsigned char *p,int32_t off,uint32_t v){memcpy(p+off,&v,4);}
+static int uvm_translated(uint32_t token,uint32_t cmd,void *arg,const struct nvg_uvm_xlat *x){
+    if(!arg)return 14;
+    unsigned char small[64],*p=x->size<=sizeof(small)?small:malloc(x->size);
+    if(!p)return 12;
+    int rc=uvm_copy(p,arg,x->size,1);
+    uint32_t guest_fd=0,guest_object=0,client=0;
+    if(!rc&&x->fd>=0){
+        int32_t kernel_fd=-1;uint32_t target=0;guest_fd=u32_at(p,x->fd);
+        if(!nvg_guest_uvm_token((int32_t)guest_fd,&target)&&nvg_uvm_kernel_fd(target,&kernel_fd))kernel_fd=-1;
+        u32_put(p,x->fd,(uint32_t)kernel_fd);
+    }
+    if(!rc&&x->client>=0){
+        client=u32_at(p,x->client);
+        if(nvg_vfd_uvm_client(client)){fprintf(stderr,"NVG_UVM_HANDLE_REFUSED cmd=%u client=0x%x reason=client\n",cmd,client);rc=22;}
+    }
+    if(!rc&&x->object>=0){
+        uint32_t native=0;guest_object=u32_at(p,x->object);
+        if(nvg_vfd_uvm_object(client,x->object_kind,guest_object,&native)){
+            fprintf(stderr,"NVG_UVM_HANDLE_REFUSED cmd=%u client=0x%x object=0x%x kind=%d\n",cmd,client,guest_object,x->object_kind);rc=22;
+        }else u32_put(p,x->object,native);
+    }
+    if(!rc&&x->zero>=0&&u32_at(p,x->zero)){
+        fprintf(stderr,"NVG_UVM_HANDLE_REFUSED cmd=%u client=0x%x smc_partition=0x%x\n",cmd,client,u32_at(p,x->zero));rc=22;
+    }
+    if(!rc){
+        rc=nvg_uvm_call(token,cmd,p);
+        if(x->fd>=0)u32_put(p,x->fd,guest_fd);
+        if(x->object>=0)u32_put(p,x->object,guest_object);
+        const uint32_t status=u32_at(p,x->status);
+        if(!rc&&!status){
+            uint64_t serial=0;
+            if(cmd==NVG_UVM_INITIALIZE)nvg_uvm_note_initialized(token);
+            else if(cmd==NVG_UVM_REGISTER_GPU_VASPACE&&!nvg_uvm_serial(token,&serial))nvg_vfd_uvm_va_registered(client,guest_object,serial);
+            else if(cmd==NVG_UVM_UNREGISTER_GPU_VASPACE&&!nvg_uvm_serial(token,&serial))nvg_vfd_uvm_va_unregistered(serial);
+        }
+        if(uvm_trace()){fprintf(stderr,"NVG_UVM request=0x%x rc=%d rmStatus=0x%x\n",cmd,rc,rc?0u:status);fflush(stderr);}
+        if(!rc)rc=uvm_copy(arg,p,x->size,0);
+    }
+    if(p!=small)free(p);
+    return rc;
+}
 static int uvm_ioctl(uint32_t token,unsigned long request,void *arg){
     const uint32_t cmd=(uint32_t)request;   /* Linux's ioctl command is an unsigned int */
-    size_t size=0,off=0;int rc;
-    if(!nvg_uvm_fd_param(cmd,&size,&off)){
-        unsigned char p[56];
-        if(!arg){*nvg_errno_location()=14;return -1;}
-#ifdef __APPLE__
-        mach_vm_size_t copied=0;
-        if(mach_vm_read_overwrite(mach_task_self(),(uintptr_t)arg,(mach_vm_size_t)size,(mach_vm_address_t)(uintptr_t)p,&copied)!=KERN_SUCCESS||copied!=(mach_vm_size_t)size){*nvg_errno_location()=14;return -1;}
-#else
-        memcpy(p,arg,size);
-#endif
-        int32_t guest_fd,kernel_fd=-1;uint32_t target=0;
-        memcpy(&guest_fd,p+off,sizeof(guest_fd));
-        if(!nvg_guest_uvm_token(guest_fd,&target)&&nvg_uvm_kernel_fd(target,&kernel_fd))kernel_fd=-1;
-        memcpy(p+off,&kernel_fd,sizeof(kernel_fd));
-        rc=nvg_uvm_call(token,cmd,p);
-        memcpy(p+off,&guest_fd,sizeof(guest_fd));
-        if(!rc){
-#ifdef __APPLE__
-            if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)p,(mach_msg_type_number_t)size)!=KERN_SUCCESS){*nvg_errno_location()=14;return -1;}
-#else
-            memcpy(arg,p,size);
-#endif
-        }
-    }else rc=nvg_uvm_call(token,cmd,arg);
-    if(uvm_trace()){
-        int saved=errno;
-        fprintf(stderr,"NVG_UVM request=0x%x rc=%d\n",cmd,rc);
-        fflush(stderr);errno=saved;
+    struct nvg_uvm_xlat x;int rc;
+    int saved=errno;
+    if(!nvg_uvm_xlat(cmd,&x))rc=uvm_translated(token,cmd,arg,&x);
+    else{
+        rc=nvg_uvm_call(token,cmd,arg);
+        if(uvm_trace()){fprintf(stderr,"NVG_UVM request=0x%x rc=%d\n",cmd,rc);fflush(stderr);}
     }
+    errno=saved;
     if(rc){*nvg_errno_location()=rc;return -1;}
     return 0;
 }

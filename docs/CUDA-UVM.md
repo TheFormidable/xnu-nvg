@@ -49,6 +49,16 @@ libcuda.so (guest)  ── ioctl(/dev/nvidia-uvm) ──▶ guest_entry.c ─▶
   - The one translation is of descriptor numbers: a `uvmFd` (`UVM_MM_INITIALIZE`, the tools' event trackers) is
     rewritten in a copy to the kext number of that descriptor's connection, and to -1 when it is not a UVM descriptor,
     which nvidia-uvm itself refuses. The ioctl goes on the caller's own connection, as on Linux.
+  - RM handles in UVM ioctls (`UVM_REGISTER_GPU`, `REGISTER_GPU_VASPACE`, `REGISTER_CHANNEL`, `UNREGISTER_CHANNEL`,
+    `MAP_EXTERNAL_ALLOCATION`, `ALLOC_DEVICE_P2P`) are the guest's names. The client must be a live root of this process
+    with its device and subdevice; a VA space, channel or physical memory object is translated through `vfd.c`'s tracked
+    ownership only; `hSmcPartRef` must be 0 (no MIG). Anything else is refused here with EINVAL and
+    `NVG_UVM_HANDLE_REFUSED`, never sent, and the guest's own handle is given back in its structure.
+  - The VA space nvidia-uvm owns (`FERMI_VASPACE_A` with `IS_EXTERNALLY_OWNED | ENABLE_PAGE_FAULTING`, 0x48, base
+    0x1000, exactly libcuda's request) is allocated only while this process has a UVM connection on which
+    `UVM_INITIALIZE` returned `NV_OK`. A TSG, channel or subcontext on it is refused (`NVG_UVM_VA_NOT_REGISTERED`)
+    until `UVM_REGISTER_GPU_VASPACE` succeeded for it on a connection that is still open, so no work can run on it
+    before nvidia-uvm services its faults.
 
 **Without NVGUVM.kext nothing changes.** The open still fails with ENODEV, Metal, Vulkan and OpenGL processes never
 open the device, and no CUDA or RM state is created for them.
