@@ -465,6 +465,7 @@ static const struct {uint32_t cmd,size,device;} worker_readonly[]={
     {0x20801803u,200,0}, /* BUS_GET_PCI_BAR_INFO (libcuda's cuInit, RTX 5050, 2026-12-03): 1..8 BARs, output only */
     {0x20802a0au,136,0}, /* CE_GET_ALL_CAPS (cuInit): 64 x 2-byte CE caps and the u64 present mask, output only */
     {0x20803601u,72,0},  /* GSP_GET_FEATURES (cuInit): feature mask, two bools, firmware version string, output only */
+    {0x20800131u,4,0},   /* GPU_QUERY_COMPUTE_MODE_RULES (cuInit, 2026-12-04): u32 rules 0..3, output only */
     {0x20800111u,64,0},  /* GPU_GET_SHORT_NAME_STRING (cuInit, 2026-12-04): NUL-terminated ASCII short name, output only */
 };
 static int worker_readonly_slot(uint32_t cmd){
@@ -506,6 +507,8 @@ static int worker_readonly_query(nvg_vfd fd,struct nvg_rm_control *arg,int slot)
                     /* NV2080_CTRL_GSP_GET_FEATURES_PARAMS: u32 features, bValid, bDefaultGspRmGpu, char[64], 2 pad bytes */
                     if(local.bytes[4]>1||local.bytes[5]>1||(local.bytes[6]&&!memchr(local.bytes+6,0,64)))rc=5;
                     else local.bytes[70]=local.bytes[71]=0;
+                }else if(arg->cmd==0x20800131u){
+                    if(local.words[0]>3)rc=5;   /* NV2080_CTRL_GPU_COMPUTE_MODE_RULES_NONE..EXCLUSIVE_COMPUTE_PROCESS */
                 }else if(arg->cmd==0x20800111u){
                     /* NV2080_CTRL_GPU_GET_SHORT_NAME_STRING_PARAMS: NvU8 gpuShortNameString[64] */
                     unsigned char *z=memchr(local.bytes,0,64);
