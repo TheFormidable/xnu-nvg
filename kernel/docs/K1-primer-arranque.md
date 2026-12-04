@@ -192,3 +192,22 @@ Corrección: `build_kext.sh` no enlaza `gcc_helper.o` (libkern exporta memset y 
 defined by the kernel": falla si el kext define algún global que también define el kernel (lista fija del runtime C más
 `/System/Library/Kernels/kernel` o `KERNEL_BIN` cuando existen), salvo `_kmod_info`. Con -export_dynamic NVGDisplay
 también se enlazaba contra esos memset/memcpy, así que se recompila contra el XnuNvgRM nuevo.
+
+### D-K24. Tabla nvgRmPointers para NVGAccelerator (A3, puntos 0, 1 y 3)
+
+NVGAccelerator vive en el auxKC y no puede enlazar contra XnuNvgRM. Pide la tabla `include/nvg_rm_ptrs.h` con
+`callPlatformFunction("nvgRmPointers", false, &tabla, 0, 0, 0)` al servicio XnuNvgRM, igual que NVGFramebuffer pide
+`nvgDisplayPointers` al nub de NVGDisplay (D-D12). ABI 1, con versión y tamaño: otra ABI da kIOReturnUnsupported, una
+tabla menor kIOReturnBadArgument y, sin GPU sondeada, kIOReturnNotReady.
+
+- `get_rm_ops`: las mismas rm ops que recibe NVKMS (`nvidia_get_rm_ops`); su `op` es `rm_kernel_rmapi_op`, la RMAPI de
+  kernel del RM (alloc, free, control, dup, map y unmap sobre clientes de kernel, en el hilo del llamante).
+- `client_owner(hClient)` y `conn_owner(conn)`: la conexión RMT, el task (solo como identidad) y el pid. La capa anota
+  los clientes raíz (NV01_ROOT, NV01_ROOT_NON_PRIV, NV01_ROOT_CLIENT) que cada conexión crea con NV_ESC_RM_ALLOC con
+  éxito y los olvida con el NV_ESC_RM_FREE del propio cliente. Hasta 32 por conexión; pasado eso la respuesta es
+  -E2BIG, nunca un "no encontrado" falso.
+- `set_close_hook`: un único gancho, llamado en el hilo que cierra la conexión (cierre o muerte del proceso) antes de que
+  el RM limpie sus clientes; solo debe encolar. Quitarlo espera a una llamada en curso.
+
+Arnés host (ASan/UBSan): conformidad 462/462 (25 comprobaciones nuevas en test_rmt.c). Los puntos 2 (export/import con
+token opaco) y 4 (open_rmt_for_task) quedan para después de validar K1 y K1+NVGDisplay.

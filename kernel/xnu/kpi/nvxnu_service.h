@@ -22,6 +22,9 @@ public:
     IOService *probe(IOService *provider, SInt32 *score) override;
     bool start(IOService *provider) override;
     void stop(IOService *provider) override;
+    /* "nvgRmPointers" (include/nvg_rm_ptrs.h): NVGAccelerator's table, for kexts that cannot link against this one */
+    IOReturn callPlatformFunction(const OSSymbol *functionName, bool waitForFunction, void *param1, void *param2,
+                                  void *param3, void *param4) override;
     void *rmDevice() const { return device; }  /* nvxnu_device_probe's handle, NULL once stopped */
 
 private:

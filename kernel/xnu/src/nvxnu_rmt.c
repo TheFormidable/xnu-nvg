@@ -19,9 +19,14 @@
 #include "nv-ioctl.h"
 #include "nv-ioctl-numbers.h"
 #include "nv-ioctl-numa.h"
+#include "nv_escape.h"
+#include "nvos.h"
+#include "nvUnixVersion.h"
+#include "kernel-open/common/inc/nv-modeset-interface.h"
 #include "nvxnu_internal.h"
 #include "nvxnu_state.h"
 #include "nvxnu_glue.h"
+#include "nvg_rm_ptrs.h"
 
 static void  *ids_lock;           /* semaphore: the connection index allocator */
 static NvS32  next_id = 1;
@@ -115,6 +120,108 @@ static void put_attached(nvxnu_file_t *f)
     f->num_attached_gpus = 0;
 }
 
+/* --- NVGAccelerator: ownership and the close hook (include/nvg_rm_ptrs.h) ------------------------------------- */
+
+static void *hook_lock;   /* semaphore: a hook call in flight holds it, so clearing the hook waits for it */
+static void (*hook_fn)(void *ctx, const struct nvg_rm_conn_closed *ev);
+static void *hook_ctx;
+
+static int hook_lock_ready(void)
+{
+    if (hook_lock == NULL)
+        hook_lock = os_alloc_semaphore(1);
+    return hook_lock != NULL;
+}
+
+static void close_hook_call(nvxnu_file_t *f)
+{
+    NvU32 clients[NVG_RM_MAX_TRACKED_CLIENTS];
+    struct nvg_rm_conn_closed ev;
+    void *task;
+    unsigned int pid;
+
+    if (hook_lock == NULL || hook_fn == NULL)
+        return;
+    (void)os_acquire_semaphore(hook_lock);
+    if (hook_fn != NULL && nvxnu_file_conn_owner(f->id, &task, &pid) == 0) {
+        ev.conn = f->id;
+        ev.pid = pid;
+        ev.task = task;
+        ev.nclients = nvxnu_file_clients(f, clients, NVG_RM_MAX_TRACKED_CLIENTS);
+        ev.clients = clients;
+        hook_fn(hook_ctx, &ev);
+    }
+    (void)os_release_semaphore(hook_lock);
+}
+
+static int set_close_hook(void (*fn)(void *ctx, const struct nvg_rm_conn_closed *ev), void *ctx)
+{
+    int rc = 0;
+
+    if (!hook_lock_ready())
+        return -NVXNU_ENOMEM;
+    (void)os_acquire_semaphore(hook_lock);  /* waits for a call in flight */
+    if (fn != NULL && hook_fn != NULL)
+        rc = -NVXNU_EBUSY;
+    else {
+        hook_fn = fn;
+        hook_ctx = fn != NULL ? ctx : NULL;
+    }
+    (void)os_release_semaphore(hook_lock);
+    return rc;
+}
+
+static int client_owner(unsigned int hClient, int *conn, void **task, unsigned int *pid)
+{
+    NvS32 id;
+    int rc = nvxnu_file_client_owner(hClient, &id, task, pid);
+
+    if (rc == 0)
+        *conn = id;
+    return rc;
+}
+
+static int conn_owner(int conn, void **task, unsigned int *pid)
+{
+    return nvxnu_file_conn_owner(conn, task, pid);
+}
+
+static unsigned int get_rm_ops(void *rm_ops)
+{
+    return nvidia_get_rm_ops(rm_ops);
+}
+
+void nvxnu_rmt_set_owner(void *conn, void *task)
+{
+    if (conn != NULL)
+        nvxnu_file_set_owner(conn, task);
+}
+
+int nvxnu_rmt_ptrs_fill(struct nvg_rm_ptrs *p)
+{
+    struct nvg_rm_ptrs mine;
+    NvU32 n, i;
+
+    if (p->abi != NVG_RM_PTRS_ABI)
+        return -NVXNU_EINVAL;
+    if (p->size < sizeof(mine))  /* ABI 1's table is the whole of this struct */
+        return -NVXNU_ERANGE;
+    if (!hook_lock_ready())
+        return -NVXNU_ENOMEM;
+    os_mem_set(&mine, 0, sizeof(mine));
+    mine.abi = NVG_RM_PTRS_ABI;
+    mine.size = sizeof(mine);
+    mine.version = NV_VERSION_STRING;
+    mine.get_rm_ops = get_rm_ops;
+    mine.client_owner = client_owner;
+    mine.conn_owner = conn_owner;
+    mine.set_close_hook = set_close_hook;
+    n = sizeof(mine);
+    for (i = 0; i < n; i++)  /* the caller's table may be larger (a later ABI): its tail is left as it was */
+        ((NvU8 *)p)[i] = ((const NvU8 *)&mine)[i];
+    return 0;
+}
+
 void nvxnu_rmt_close(void *conn)
 {
     nvxnu_file_t *f = conn;
@@ -123,6 +230,7 @@ void nvxnu_rmt_close(void *conn)
 
     if (f == NULL)
         return;
+    close_hook_call(f);  /* before the RM cleans up the connection's clients */
     g = f->gpu;
     nv = &g->nv;
     if (g == nvxnu_ctl_gpu()) {  /* nvidia_ctl_close */
@@ -218,6 +326,25 @@ static int attach_gpus(nvxnu_file_t *f, const NvU32 *ids, NvU32 n)
         }
     }
     return 0;
+}
+
+/* The RM clients a connection allocates, for NVGAccelerator's ownership queries: a root allocation that succeeded
+ * names the new client in hObjectNew (escape.c), and freeing a client is freeing hRoot itself. */
+static void track_clients(nvxnu_file_t *f, NvU32 cmd, void *arg, NvU32 size)
+{
+    if (cmd == NV_ESC_RM_ALLOC && (size == sizeof(NVOS21_PARAMETERS) || size == sizeof(NVOS64_PARAMETERS))) {
+        NVOS21_PARAMETERS *p = arg;   /* NVOS64_PARAMETERS starts the same way; status differs in place */
+        NvV32 status = size == sizeof(NVOS64_PARAMETERS) ? ((NVOS64_PARAMETERS *)arg)->status : p->status;
+
+        if (status == NV_OK && p->hObjectNew != 0 &&
+            (p->hClass == NV01_ROOT || p->hClass == NV01_ROOT_NON_PRIV || p->hClass == NV01_ROOT_CLIENT))
+            nvxnu_file_client_add(f, p->hObjectNew);
+    } else if (cmd == NV_ESC_RM_FREE && size == sizeof(NVOS00_PARAMETERS)) {
+        NVOS00_PARAMETERS *p = arg;
+
+        if (p->status == NV_OK && p->hObjectOld == p->hRoot)
+            nvxnu_file_client_remove(f, p->hRoot);
+    }
 }
 
 int nvxnu_rmt_ioctl(void *conn, unsigned int cmd, void *arg, unsigned int size)
@@ -328,7 +455,10 @@ int nvxnu_rmt_ioctl(void *conn, unsigned int cmd, void *arg, unsigned int size)
         return 0;
     }
     default:
-        return rm_ioctl(NULL, nv, &f->nvfp, cmd, arg, size) == NV_OK ? 0 : -NVXNU_EINVAL;
+        if (rm_ioctl(NULL, nv, &f->nvfp, cmd, arg, size) != NV_OK)
+            return -NVXNU_EINVAL;
+        track_clients(f, cmd, arg, size);
+        return 0;
     }
 }
 
