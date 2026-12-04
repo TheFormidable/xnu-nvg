@@ -49,6 +49,31 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 14 (argument buffers: textures and samplers they hold)
+
+argumentOracle reads a texture and a sampler from an argument buffer (`constant Args&`, MetalTest's argument.metal).
+MetalTest's translator stores each handle as a 64-bit value whose low word is a heap index: the texture's low 17 bits
+(0 selects 1) in the image heap at set 2 binding 0, the sampler's low 11 bits in a sampler heap at set 2 binding 1.
+
+- air2nvvm: a texture or sampler argument of a sample/gather that is a load from memory is such a handle. The image
+  type comes from the AIR function name (`air.sample_texture_2d.v4f32`); the index is a 32-bit load from the
+  handle's own address, and the descriptor is the heap element through the typed chain of round 13. The sampler heap
+  is a new global, `nvmtl.smpheap` (reflection kind `smpheap`). A handle used other than to sample is refused.
+- `glvc_records.smp_heap`: the driver's records for `sampler[]`, the image heap's array record and a sampler element
+  with word 37 = 0x100 (no 30/32). `spv_layout.py` accepts set 2 binding 1 `sampler[]`.
+- On the CPU (n7g rebuilt, 53 shaders, 52 before): argumentOracle's SASS reads the texture handle at +0x10 and the
+  sampler at +0x18 of the argument buffer, the texture descriptor at heap base + 4*(idx + 0x800) and the sampler from
+  `c[3][idx*4]`, ORs them and samples, all as the driver's NVuc does. The difference is the translator's null check of
+  `input` (the driver's skips the load when the pointer is 0; Metal does not). The other 52 GLVCs are unchanged
+  (sampleCompare and samplerModes only reorder two declarations; same SASS).
+- The hook's own path gives the same SASS: `payload/own/argumentOracle.glvc` (dp_template), its 37 record words from
+  `resolve_layout.py` with the no-lower rules (identical to the splice), and the local size.
+- `n14l.map` is `n13l.map` plus argumentOracle.
+
+Window n14:
+
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n14l s145/air2nvvm-run.sh n14 900 --tests-only
+
 ### Payload round 13 (the heap index fixed)
 
 The heap index was dropped because the chain had no type operand. Every accesschain air2nvvm emits in mode 3 takes the

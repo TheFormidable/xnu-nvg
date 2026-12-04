@@ -198,6 +198,19 @@ class Records:
         e[30], e[32], e[37] = 0x2000, 1 if compute else 0, 0x100
         self._add(e)
 
+    def smp_heap(self, glob, set_=2, binding=1, used=True):
+        """MetalTest's sampler heap: `sampler[]` at set 2 binding 1, which argument buffers index (n7g argumentOracle).
+        The array record is tex_heap's; the element is a sampler handle with word 37 = 0x100 as the driver's record has
+        it (no 30/32, unlike the image heap); 26-29 and 38-44 are left to the resolve step."""
+        u = USED if used else 0
+        a = blank(self._next())
+        a[1], a[2], a[12], a[21], a[22], a[26], a[30] = 2, VAR | u | 0x40 | CLS_HANDLE, binding, set_, 4, 1, 1
+        self._add(a, glob)
+        e = blank(self._next())
+        e[2], e[12], e[21], e[22], e[23], e[34] = u | CLS_HANDLE, binding, set_, 4, 4, TY_SAMPLER
+        e[37] = 0x100
+        self._add(e)
+
     def output_vec4(self, glob, used=True):
         """A stage output variable as the SPIR-V lowering emits it (air2nvvm writes outputs with intrinsics
         instead and needs none of these)."""

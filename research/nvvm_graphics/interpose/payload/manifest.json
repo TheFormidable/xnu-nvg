@@ -198,8 +198,24 @@
   "entry": "argumentOracle",
   "model": 5,
   "spirv_fnv1a": "5234097e3876f79e",
-  "status": "skipped",
-  "reason": "set 2 binding 1 (sampler[]): bindless descriptor heap"
+  "glvc": "argumentOracle.glvc",
+  "air2nvvm": "a2n argument.air --entry argumentOracle -o /tmp/claude-0/p13/argumentOracle.bc --reflect /tmp/claude-0/p13/argumentOracle.json --local-size 64,1,1 --tex-heap",
+  "instructions": 56,
+  "driver_instructions": 64,
+  "nvuc_sections": [
+   1,
+   3,
+   33,
+   57,
+   69
+  ],
+  "status": "ok",
+  "layout": {
+   "0:160": "sampler",
+   "0:640": "ubo",
+   "2:0": "image[]",
+   "2:1": "sampler[]"
+  }
  },
  {
   "capture": "012-4-main",

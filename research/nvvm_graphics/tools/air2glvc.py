@@ -35,6 +35,8 @@ def records(refl):
         elif k == 'texheap':
             r.tex_heap(g, G.depth_type(res['dim']) if res['depth'] else G.texture_type(res['dim'], res['comp'] or 'f'),
                        set_=res['set'], binding=res['binding'], compute=refl['stage'] == 'kernel')
+        elif k == 'smpheap':
+            r.smp_heap(g, set_=res['set'], binding=res['binding'])
         elif k == 'ssbo':
             r.ssbo_words(g, set_=res['set'], binding=res['binding'], readonly=res.get('readonly', False))
         elif k == 'push':

@@ -79,6 +79,8 @@ def buffer_abi(lay, model=5):
         if (s, b) == (2, 0) and r['kind'] == 'image[]':
             heap = True  # sampled textures in the bindless heap (air2nvvm --tex-heap)
             continue
+        if (s, b) == (2, 1) and r['kind'] == 'sampler[]':
+            continue  # samplers an argument buffer selects (air2nvvm makes nvmtl.smpheap when it needs it)
         if s != own:
             return None, (f'set {s} binding {b} ({r["kind"]}): bindless descriptor heap' if s == 2 else
                           f'set {s} binding {b} ({r["kind"]}): not the stage\'s own set {own}')
@@ -195,7 +197,7 @@ def link_flags(spv_path, ll_text, entry, model):
 def check(lay, refl):
     """Every resource the GLVC binds must be one the SPIR-V (hence the pipeline layout) declares."""
     errs = []
-    want = {'ssbo': 'ssbo', 'table': 'ubo', 'image': 'image', 'texture': 'handle', 'sampler': 'sampler', 'texheap': 'image[]'}
+    want = {'ssbo': 'ssbo', 'table': 'ubo', 'image': 'image', 'texture': 'handle', 'sampler': 'sampler', 'texheap': 'image[]', 'smpheap': 'sampler[]'}
     for r in refl['resources']:
         k = r['kind']
         if k in ('push', 'shared'):
