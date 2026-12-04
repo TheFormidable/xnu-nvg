@@ -104,6 +104,18 @@ air2nvvm records them in the manifest notes as not Metal-conformant.
   rebuilt with this library. Mac: `ulp-gpu-run.sh u6 60` and
   `s145/air2nvvm-run.sh u7 900 --variants ulp-metal3 --splice state,local,layout`.
 
+## Round 3 on the GPU, round 4
+
+u6 (fee54f3): the 75 Metal-precision kernels 0 fails, 145 rc=0. u7: ulp-metal3 150.45 FPS (p50 6.603 ms, p99 8.504,
+1% low 110.4, fractal_mrt 6.026 ms, PSNR 47.26 dB, 88 substitutions, 0 FAIL): +4.0 % over metal2.
+
+Round 4: the SASS of the hot functions is close to its minimum (atan2 ~45 instructions on the path, sin ~30). sin/cos/
+tan/sincos take inf/NaN inside the large-argument path and log/log2/log10 select their special cases at the end, so
+neither branches on the common path. `test_math edge` (new) checks IEEE / C99 Annex F special values and found
+sin(-0), tan(-0) and sincos' sin(-0) giving +0, pow(-0, odd) giving +0 and pow(-inf, non-integer) giving NaN: fixed.
+sceneFragment 8104 -> 8016. `interpose/payload/ulp-metal4/` + `ulp-metal4.map`; `blobs.tgz` rebuilt. Mac:
+`ulp-gpu-run.sh u8 60` and `s145/air2nvvm-run.sh u9 900 --variants ulp-metal4 --splice state,local,layout`.
+
 ## air2nvvm switch
 
 `--math metal` (default) sends precise `air.*` math, plain `fdiv` and half `fma`/`rsqrt` through the library.
