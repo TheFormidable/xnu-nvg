@@ -82,6 +82,10 @@ Window n18:
 
     NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n18l s145/air2nvvm-run.sh n18 900 --tests-only
 
+Window n18 (2026-12-04 04:43Z, 042afba): guard clean (WS 204, Xid 0), suite without FAIL, 79 substitutions, all
+rc=0, no .ips. tessellation_quad PASS with all three of its functions from air2nvvm: tessFactors (#78, #83),
+tessFrag (#79) and tessVert, the first tessellation evaluation stage (#80, model 2).
+
 Window n17 (2026-12-04 04:37Z, 684088a): guard clean (WS 204, Xid 0), suite without FAIL, 78 substitutions, all
 rc=0, no .ips. tessellation_quad PASS with our tessFactors (#78, #83) and tessFrag (#79).
 
