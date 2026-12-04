@@ -49,6 +49,13 @@ int nvg_ngx_probe_required_extensions(unsigned *n_inst, const char ***inst_exts,
 /* Devuelve NVG_NGX_PROBE_API_VERSION (2). No es un NVSDK_NGX_Result. */
 int nvg_ngx_probe_api_version(void);
 
+/* Reuso de recursos entre evals (modo sustain de rt_probe). Con on=1, un eval sin reset de SR, RR o FG cuyo eval
+ * anterior del mismo feature se grabo bien reutiliza sus imagenes, su memoria y sus entradas: solo graba el evaluate y
+ * el readback (FG ademas copia el backbuffer desde un staging ya subido para cur modulo 64). Con on=0 (por defecto)
+ * cada eval lo crea todo de nuevo, como antes. Devuelve el valor anterior. Opcional: una sonda antigua no lo exporta.
+ * NVG_NGX_PROFILE=1 (entorno) imprime una linea "PROFILE" por eval con los microsegundos de CPU de cada paso. */
+int nvg_ngx_probe_set_reuse(int on);
+
 /* Ids de feature NGX (NVSDK_NGX_Feature) que aceptan las funciones genéricas. */
 #define NVG_NGX_FEATURE_SUPER_SAMPLING      1   /* DLSS SR / DLAA          (snippet dlss)  */
 #define NVG_NGX_FEATURE_FRAME_GENERATION    11  /* DLSS FG / MFG           (snippet dlssg) */

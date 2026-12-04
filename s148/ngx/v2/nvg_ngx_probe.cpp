@@ -6,6 +6,11 @@
 // DLSS SR con patrón no uniforme y estadísticas frente a una bilineal en CPU, create2 (DLAA y modos),
 // ajustes óptimos, Ray Reconstruction (DLSS-D) y Frame Generation / MFG (DLSS-G), con timestamps de GPU.
 // NVG_NGX_LOG=0/1/2 fija el nivel de log de NGX (por defecto 1). Todos los mensajes son ASCII.
+// NVG_NGX_PROFILE=1: una linea "PROFILE" por eval con los microsegundos de CPU de cada paso (liberar, crear imagenes y
+// memoria, patron, subida, grabar NGX y readback) y el total de vkAllocateMemory/vkFreeMemory/map/unmap.
+// nvg_ngx_probe_set_reuse(1): los evals sin reset de SR, RR y FG reutilizan las imagenes, la memoria y las entradas
+// del eval anterior y solo graban el evaluate y el readback (modo sustain de rt_probe; K1 arranque 12: recrearlo todo
+// en cada eval dejaba la GPU al ~25 % y el DVFS en P5).
 
 #define VK_NO_PROTOTYPES 1
 #include <vulkan/vulkan.h>
@@ -14,6 +19,9 @@
 #include <string.h>
 #include <stdint.h>
 #include <wchar.h>
+#include <time.h>
+#include <unistd.h>
+#include <sys/syscall.h>
 #include <string>
 #include <vector>
 
@@ -59,6 +67,8 @@ struct Run {
     // timestamps
     VkQueryPool qp = VK_NULL_HANDLE; bool ts = false;
     uint64_t fgFrameId = 0;
+    // reuse (FG): backbuffers ya subidos, por desplazamiento modulo 64 (el patron de FG es periodico de 64 px)
+    struct FgStage { bool ok = false; int key = 0; Buf b; } fgStage[4];
 };
 
 struct ProbeState {
@@ -75,6 +85,11 @@ struct ProbeState {
     uint32_t queueFamily = 0;
     float tsPeriod = 0.f; uint32_t tsBits = 0; bool tsQueried = false;
     Run run[K_COUNT];
+    bool reuse = false;   // nvg_ngx_probe_set_reuse
+    int profile = -1;     // NVG_NGX_PROFILE, leido una vez
+    // NVG_NGX_PROFILE: llamadas y microsegundos de memoria Vulkan del eval en curso
+    unsigned pAllocN = 0, pFreeN = 0, pMapN = 0, pUnmapN = 0;
+    uint64_t pAllocUs = 0, pFreeUs = 0, pMapUs = 0, pUnmapUs = 0, pCopyUs = 0;
 
     PFN_vkGetPhysicalDeviceMemoryProperties GetPhysicalDeviceMemoryProperties = nullptr;
     PFN_vkGetPhysicalDeviceProperties GetPhysicalDeviceProperties = nullptr;
@@ -105,6 +120,77 @@ struct ProbeState {
 };
 
 ProbeState g;
+
+// ---- NVG_NGX_PROFILE ----
+bool profileOn() {
+    if (g.profile < 0) { const char *e = getenv("NVG_NGX_PROFILE"); g.profile = e && e[0] == '1' && !e[1] ? 1 : 0; }
+    return g.profile == 1;
+}
+
+// Reloj monotono por syscall (ya importada): sin imports nuevos de glibc.
+uint64_t nowUs() {
+    struct timespec ts = {0, 0};
+    if (syscall(SYS_clock_gettime, CLOCK_MONOTONIC, &ts)) return 0;
+    return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)ts.tv_nsec / 1000u;
+}
+
+// Un eval: marcas de paso (us desde la marca anterior) y, al final, los totales de memoria Vulkan del eval.
+struct Prof {
+    bool on; uint64_t t0 = 0, last = 0; std::string s;
+    Prof() : on(profileOn()) {
+        if (!on) return;
+        t0 = last = nowUs();
+        g.pAllocN = g.pFreeN = g.pMapN = g.pUnmapN = 0;
+        g.pAllocUs = g.pFreeUs = g.pMapUs = g.pUnmapUs = g.pCopyUs = 0;
+    }
+    void mark(const char *step) {
+        if (!on) return;
+        uint64_t t = nowUs();
+        char b[64]; sprintf(b, " %.24s=%llu", step, (unsigned long long)(t - last));   // sprintf: ya importada
+        s += b; last = t;
+    }
+    void done(const char *kind, bool reused) {
+        if (!on) return;
+        fprintf(stderr, "[nvg_ngx_probe] PROFILE %s reuse=%d%s total=%llu alloc=%u/%llu free=%u/%llu map=%u/%llu "
+                "unmap=%u/%llu copy=%llu us\n", kind, reused ? 1 : 0, s.c_str(), (unsigned long long)(nowUs() - t0),
+                g.pAllocN, (unsigned long long)g.pAllocUs, g.pFreeN, (unsigned long long)g.pFreeUs, g.pMapN,
+                (unsigned long long)g.pMapUs, g.pUnmapN, (unsigned long long)g.pUnmapUs, (unsigned long long)g.pCopyUs);
+    }
+};
+
+// vkAllocateMemory/vkFreeMemory/vkMapMemory/vkUnmapMemory contados y medidos con NVG_NGX_PROFILE=1.
+VkResult allocMem(const VkMemoryAllocateInfo *ai, VkDeviceMemory *mem) {
+    if (!profileOn()) return g.AllocateMemory(g.dev, ai, nullptr, mem);
+    uint64_t t = nowUs();
+    VkResult r = g.AllocateMemory(g.dev, ai, nullptr, mem);
+    g.pAllocUs += nowUs() - t; ++g.pAllocN;
+    return r;
+}
+void freeMem(VkDeviceMemory mem) {
+    if (!profileOn()) { g.FreeMemory(g.dev, mem, nullptr); return; }
+    uint64_t t = nowUs();
+    g.FreeMemory(g.dev, mem, nullptr);
+    g.pFreeUs += nowUs() - t; ++g.pFreeN;
+}
+VkResult mapMem(VkDeviceMemory mem, VkDeviceSize size, void **p) {
+    if (!profileOn()) return g.MapMemory(g.dev, mem, 0, size, 0, p);
+    uint64_t t = nowUs();
+    VkResult r = g.MapMemory(g.dev, mem, 0, size, 0, p);
+    g.pMapUs += nowUs() - t; ++g.pMapN;
+    return r;
+}
+void unmapMem(VkDeviceMemory mem) {
+    if (!profileOn()) { g.UnmapMemory(g.dev, mem); return; }
+    uint64_t t = nowUs();
+    g.UnmapMemory(g.dev, mem);
+    g.pUnmapUs += nowUs() - t; ++g.pUnmapN;
+}
+void copyToMapped(void *dst, const void *src, size_t n) {
+    if (!profileOn()) { memcpy(dst, src, n); return; }
+    uint64_t t = nowUs();
+    memcpy(dst, src, n);
+    g.pCopyUs += nowUs() - t;
+}
 
 int logLevelFromEnv() {
     const char *e = getenv("NVG_NGX_LOG");
@@ -188,7 +274,7 @@ VkResult makeImage(Img &im, VkFormat fmt, uint32_t w, uint32_t h) {
     VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
     ai.allocationSize = mr.size;
     ai.memoryTypeIndex = (uint32_t)mt;
-    r = g.AllocateMemory(g.dev, &ai, nullptr, &im.mem);
+    r = allocMem(&ai, &im.mem);
     if (r != VK_SUCCESS) return r;
     r = g.BindImageMemory(g.dev, im.img, im.mem, 0);
     if (r != VK_SUCCESS) return r;
@@ -215,7 +301,7 @@ VkResult makeHostBuffer(Buf &b, VkDeviceSize size, VkBufferUsageFlags usage) {
     VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
     ai.allocationSize = mr.size;
     ai.memoryTypeIndex = (uint32_t)mt;
-    r = g.AllocateMemory(g.dev, &ai, nullptr, &b.mem);
+    r = allocMem(&ai, &b.mem);
     if (r != VK_SUCCESS) return r;
     return g.BindBufferMemory(g.dev, b.buf, b.mem, 0);
 }
@@ -223,13 +309,13 @@ VkResult makeHostBuffer(Buf &b, VkDeviceSize size, VkBufferUsageFlags usage) {
 void freeImage(Img &im) {
     if (im.view) g.DestroyImageView(g.dev, im.view, nullptr);
     if (im.img) g.DestroyImage(g.dev, im.img, nullptr);
-    if (im.mem) g.FreeMemory(g.dev, im.mem, nullptr);
+    if (im.mem) freeMem(im.mem);
     im = Img();
 }
 
 void freeBuf(Buf &b) {
     if (b.buf) g.DestroyBuffer(g.dev, b.buf, nullptr);
-    if (b.mem) g.FreeMemory(g.dev, b.mem, nullptr);
+    if (b.mem) freeMem(b.mem);
     b = Buf();
 }
 
@@ -241,7 +327,19 @@ void freeRunResources(Run &r) {
     r.staging.clear();
     freeImage(r.out);
     freeBuf(r.rb);
+    for (auto &fs : r.fgStage) { freeBuf(fs.b); fs.ok = false; }
     r.recorded = false;
+}
+
+// Reuso: el eval anterior de este feature ya se envio y se espero; esto solo ordena su readback y las escrituras de NGX
+// antes del siguiente evaluate sobre las mismas imagenes.
+void recordReuseBarrier(VkCommandBuffer cmd) {
+    VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    mb.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT |
+                       VK_ACCESS_SHADER_WRITE_BIT;
+    mb.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+    g.CmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &mb, 0, nullptr,
+                         0, nullptr);
 }
 
 VkImageMemoryBarrier barrier(VkImage img, VkImageLayout from, VkImageLayout to, VkAccessFlags src, VkAccessFlags dst) {
@@ -406,9 +504,9 @@ bool recordInputs(VkCommandBuffer cmd, Run &r, std::vector<InputSpec> &specs) {
             Buf b;
             if (makeHostBuffer(b, s.data->size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT) != VK_SUCCESS) { freeBuf(b); return false; }
             void *p = nullptr;
-            if (g.MapMemory(g.dev, b.mem, 0, b.size, 0, &p) != VK_SUCCESS || !p) { freeBuf(b); return false; }
-            memcpy(p, s.data->data(), s.data->size());
-            g.UnmapMemory(g.dev, b.mem);
+            if (mapMem(b.mem, b.size, &p) != VK_SUCCESS || !p) { freeBuf(b); return false; }
+            copyToMapped(p, s.data->data(), s.data->size());
+            unmapMem(b.mem);
             r.staging.push_back(b);
             VkBufferImageCopy bic; memset(&bic, 0, sizeof(bic));
             bic.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
@@ -677,28 +775,41 @@ static int srEval(VkCommandBuffer cmd, unsigned pattern, int reset) {
     if (!r.h) return (int)NVSDK_NGX_Result_FAIL_FeatureNotFound;
     if (!ensureVk()) return (int)NVSDK_NGX_Result_FAIL_PlatformError;
     if (pattern > NVG_NGX_PATTERN_GRADIENT_CHECKER) return (int)NVSDK_NGX_Result_FAIL_InvalidParameter;
-    freeRunResources(r);
-    r.pattern = pattern;
+    Prof pf;
+    const bool reuse = g.reuse && !reset && r.recorded && r.imgs.size() == 3 && r.pattern == pattern;
+    if (reuse) {
+        recordReuseBarrier(cmd);
+        pf.mark("barrier");
+    } else {
+        freeRunResources(r);
+        pf.mark("free");
+        r.pattern = pattern;
+        r.imgs.resize(3);
+    }
     bool mvLow = (r.flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) != 0;
     uint32_t mvW = mvLow ? r.inW : r.outW, mvH = mvLow ? r.inH : r.outH;
-    r.imgs.resize(3);
     Img &color = r.imgs[0], &mv = r.imgs[1], &depth = r.imgs[2];
-    VkResult vr;
-    if ((vr = makeImage(color, VK_FORMAT_R16G16B16A16_SFLOAT, r.inW, r.inH)) != VK_SUCCESS ||
-        (vr = makeImage(mv, VK_FORMAT_R16G16_SFLOAT, mvW, mvH)) != VK_SUCCESS ||
-        (vr = makeImage(depth, VK_FORMAT_R32_SFLOAT, r.inW, r.inH)) != VK_SUCCESS ||
-        (vr = makeImage(r.out, VK_FORMAT_R16G16B16A16_SFLOAT, r.outW, r.outH)) != VK_SUCCESS || !makeReadback(r)) {
-        fprintf(stderr, "[nvg_ngx_probe] SR image creation -> VkResult %d\n", (int)vr);
-        freeRunResources(r);
-        return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory;
+    if (!reuse) {
+        VkResult vr;
+        if ((vr = makeImage(color, VK_FORMAT_R16G16B16A16_SFLOAT, r.inW, r.inH)) != VK_SUCCESS ||
+            (vr = makeImage(mv, VK_FORMAT_R16G16_SFLOAT, mvW, mvH)) != VK_SUCCESS ||
+            (vr = makeImage(depth, VK_FORMAT_R32_SFLOAT, r.inW, r.inH)) != VK_SUCCESS ||
+            (vr = makeImage(r.out, VK_FORMAT_R16G16B16A16_SFLOAT, r.outW, r.outH)) != VK_SUCCESS || !makeReadback(r)) {
+            fprintf(stderr, "[nvg_ngx_probe] SR image creation -> VkResult %d\n", (int)vr);
+            freeRunResources(r);
+            return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory;
+        }
+        pf.mark("images");
+        std::vector<uint8_t> colorBytes;
+        buildPattern(r, pattern, color, colorBytes);
+        pf.mark("pattern");
+        std::vector<InputSpec> specs = {
+            {&color, pattern == NVG_NGX_PATTERN_FLAT ? nullptr : &colorBytes, {0.25f, 0.5f, 0.75f, 1.f}},
+            {&mv, nullptr, {0.f, 0.f, 0.f, 0.f}},
+            {&depth, nullptr, {0.5f, 0.f, 0.f, 0.f}}};
+        if (!recordInputs(cmd, r, specs)) { freeRunResources(r); return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory; }
+        pf.mark("inputs");
     }
-    std::vector<uint8_t> colorBytes;
-    buildPattern(r, pattern, color, colorBytes);
-    std::vector<InputSpec> specs = {
-        {&color, pattern == NVG_NGX_PATTERN_FLAT ? nullptr : &colorBytes, {0.25f, 0.5f, 0.75f, 1.f}},
-        {&mv, nullptr, {0.f, 0.f, 0.f, 0.f}},
-        {&depth, nullptr, {0.5f, 0.f, 0.f, 0.f}}};
-    if (!recordInputs(cmd, r, specs)) { freeRunResources(r); return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory; }
     VkImageSubresourceRange rng = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     NVSDK_NGX_Resource_VK rColor = NVSDK_NGX_Create_ImageView_Resource_VK(color.view, color.img, rng, color.fmt, color.w, color.h, false);
     NVSDK_NGX_Resource_VK rMv = NVSDK_NGX_Create_ImageView_Resource_VK(mv.view, mv.img, rng, mv.fmt, mv.w, mv.h, false);
@@ -720,9 +831,12 @@ static int srEval(VkCommandBuffer cmd, unsigned pattern, int reset) {
     tsBegin(r, cmd);
     NVSDK_NGX_Result res = NGX_VULKAN_EVALUATE_DLSS_EXT(cmd, r.h, r.params, &ep);
     tsEnd(r, cmd);
+    pf.mark("ngx");
     fprintf(stderr, "[nvg_ngx_probe] EvaluateFeature(DLSS) pattern %u reset %d -> 0x%08x\n", pattern, reset, (unsigned)res);
-    if (NVSDK_NGX_FAILED(res)) return (int)res;
+    if (NVSDK_NGX_FAILED(res)) { r.recorded = false; return (int)res; }
     recordReadback(cmd, r);
+    pf.mark("readback");
+    pf.done("SR", reuse);
     return (int)res;
 }
 
@@ -792,6 +906,13 @@ API int nvg_ngx_probe_required_extensions(unsigned *n_inst, const char ***inst_e
 // =========================================================================================== v2
 
 API int nvg_ngx_probe_api_version(void) { return NVG_NGX_PROBE_API_VERSION; }
+
+API int nvg_ngx_probe_set_reuse(int on) {
+    int prev = g.reuse ? 1 : 0;
+    g.reuse = on != 0;
+    fprintf(stderr, "[nvg_ngx_probe] reuse %d (was %d)\n", g.reuse ? 1 : 0, prev);
+    return prev;
+}
 
 API int nvg_ngx_probe_set_queue_family(uint32_t family) {
     g.queueFamily = family;
@@ -926,36 +1047,49 @@ API int nvg_ngx_probe_rr_eval(VkCommandBuffer cmd, unsigned pattern, int reset) 
     if (!r.h) return (int)NVSDK_NGX_Result_FAIL_FeatureNotFound;
     if (!ensureVk()) return (int)NVSDK_NGX_Result_FAIL_PlatformError;
     if (pattern > NVG_NGX_PATTERN_GRADIENT_CHECKER) return (int)NVSDK_NGX_Result_FAIL_InvalidParameter;
-    freeRunResources(r);
-    r.pattern = pattern;
+    enum { COLOR, DIFF, SPEC, NORM, ROUGH, DEPTH, MV, SPECHIT, N };
+    Prof pf;
+    const bool reuse = g.reuse && !reset && r.recorded && r.imgs.size() == N && r.pattern == pattern;
+    if (reuse) {
+        recordReuseBarrier(cmd);
+        pf.mark("barrier");
+    } else {
+        freeRunResources(r);
+        pf.mark("free");
+        r.pattern = pattern;
+        r.imgs.resize(N);
+    }
     bool mvLow = (r.flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) != 0;
     uint32_t mvW = mvLow ? r.inW : r.outW, mvH = mvLow ? r.inH : r.outH;
-    enum { COLOR, DIFF, SPEC, NORM, ROUGH, DEPTH, MV, SPECHIT, N };
-    r.imgs.resize(N);
-    const VkFormat fmts[N] = {VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R16G16B16A16_SFLOAT,
-                              VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R16_SFLOAT, VK_FORMAT_R32_SFLOAT,
-                              VK_FORMAT_R16G16_SFLOAT, VK_FORMAT_R16_SFLOAT};
-    VkResult vr = VK_SUCCESS;
-    for (int i = 0; i < N && vr == VK_SUCCESS; ++i)
-        vr = makeImage(r.imgs[i], fmts[i], i == MV ? mvW : r.inW, i == MV ? mvH : r.inH);
-    if (vr == VK_SUCCESS) vr = makeImage(r.out, VK_FORMAT_R16G16B16A16_SFLOAT, r.outW, r.outH);
-    if (vr != VK_SUCCESS || !makeReadback(r)) {
-        fprintf(stderr, "[nvg_ngx_probe] RR image creation -> VkResult %d\n", (int)vr);
-        freeRunResources(r);
-        return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory;
+    if (!reuse) {
+        const VkFormat fmts[N] = {VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R16G16B16A16_SFLOAT,
+                                  VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R16_SFLOAT, VK_FORMAT_R32_SFLOAT,
+                                  VK_FORMAT_R16G16_SFLOAT, VK_FORMAT_R16_SFLOAT};
+        VkResult vr = VK_SUCCESS;
+        for (int i = 0; i < N && vr == VK_SUCCESS; ++i)
+            vr = makeImage(r.imgs[i], fmts[i], i == MV ? mvW : r.inW, i == MV ? mvH : r.inH);
+        if (vr == VK_SUCCESS) vr = makeImage(r.out, VK_FORMAT_R16G16B16A16_SFLOAT, r.outW, r.outH);
+        if (vr != VK_SUCCESS || !makeReadback(r)) {
+            fprintf(stderr, "[nvg_ngx_probe] RR image creation -> VkResult %d\n", (int)vr);
+            freeRunResources(r);
+            return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory;
+        }
+        pf.mark("images");
+        std::vector<uint8_t> colorBytes;
+        buildPattern(r, pattern, r.imgs[COLOR], colorBytes);
+        pf.mark("pattern");
+        std::vector<InputSpec> specs = {
+            {&r.imgs[COLOR], pattern == NVG_NGX_PATTERN_FLAT ? nullptr : &colorBytes, {0.25f, 0.5f, 0.75f, 1.f}},
+            {&r.imgs[DIFF], nullptr, {0.5f, 0.5f, 0.5f, 1.f}},
+            {&r.imgs[SPEC], nullptr, {0.04f, 0.04f, 0.04f, 1.f}},
+            {&r.imgs[NORM], nullptr, {0.f, 0.f, -1.f, 0.f}},
+            {&r.imgs[ROUGH], nullptr, {0.5f, 0.f, 0.f, 0.f}},
+            {&r.imgs[DEPTH], nullptr, {10.f, 0.f, 0.f, 0.f}},
+            {&r.imgs[MV], nullptr, {0.f, 0.f, 0.f, 0.f}},
+            {&r.imgs[SPECHIT], nullptr, {10.f, 0.f, 0.f, 0.f}}};
+        if (!recordInputs(cmd, r, specs)) { freeRunResources(r); return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory; }
+        pf.mark("inputs");
     }
-    std::vector<uint8_t> colorBytes;
-    buildPattern(r, pattern, r.imgs[COLOR], colorBytes);
-    std::vector<InputSpec> specs = {
-        {&r.imgs[COLOR], pattern == NVG_NGX_PATTERN_FLAT ? nullptr : &colorBytes, {0.25f, 0.5f, 0.75f, 1.f}},
-        {&r.imgs[DIFF], nullptr, {0.5f, 0.5f, 0.5f, 1.f}},
-        {&r.imgs[SPEC], nullptr, {0.04f, 0.04f, 0.04f, 1.f}},
-        {&r.imgs[NORM], nullptr, {0.f, 0.f, -1.f, 0.f}},
-        {&r.imgs[ROUGH], nullptr, {0.5f, 0.f, 0.f, 0.f}},
-        {&r.imgs[DEPTH], nullptr, {10.f, 0.f, 0.f, 0.f}},
-        {&r.imgs[MV], nullptr, {0.f, 0.f, 0.f, 0.f}},
-        {&r.imgs[SPECHIT], nullptr, {10.f, 0.f, 0.f, 0.f}}};
-    if (!recordInputs(cmd, r, specs)) { freeRunResources(r); return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory; }
     VkImageSubresourceRange rng = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     NVSDK_NGX_Resource_VK res[N];
     for (int i = 0; i < N; ++i)
@@ -988,9 +1122,12 @@ API int nvg_ngx_probe_rr_eval(VkCommandBuffer cmd, unsigned pattern, int reset) 
     tsBegin(r, cmd);
     NVSDK_NGX_Result er = NGX_VULKAN_EVALUATE_DLSSD_EXT(cmd, r.h, r.params, &ep);
     tsEnd(r, cmd);
+    pf.mark("ngx");
     fprintf(stderr, "[nvg_ngx_probe] EvaluateFeature(DLSS RR) pattern %u reset %d -> 0x%08x\n", pattern, reset, (unsigned)er);
-    if (NVSDK_NGX_FAILED(er)) return (int)er;
+    if (NVSDK_NGX_FAILED(er)) { r.recorded = false; return (int)er; }
     recordReadback(cmd, r);
+    pf.mark("readback");
+    pf.done("RR", reuse);
     return (int)er;
 }
 
@@ -1057,34 +1194,86 @@ API int nvg_ngx_probe_fg_eval(VkCommandBuffer cmd, int prev_shift_px, int cur_sh
     if (!ensureVk()) return (int)NVSDK_NGX_Result_FAIL_PlatformError;
     if (multi_frame_count < 1 || multi_frame_index < 1 || multi_frame_index > multi_frame_count)
         return (int)NVSDK_NGX_Result_FAIL_InvalidParameter;
-    freeRunResources(r);
-    r.prevShift = prev_shift_px; r.curShift = cur_shift_px; r.mfc = multi_frame_count; r.mfi = multi_frame_index;
     enum { BB, DEPTH, MV, N };
-    r.imgs.resize(N);
-    VkResult vr;
-    if ((vr = makeImage(r.imgs[BB], r.outFmt, r.outW, r.outH)) != VK_SUCCESS ||
-        (vr = makeImage(r.imgs[DEPTH], VK_FORMAT_R32_SFLOAT, r.outW, r.outH)) != VK_SUCCESS ||
-        (vr = makeImage(r.imgs[MV], VK_FORMAT_R16G16_SFLOAT, r.outW, r.outH)) != VK_SUCCESS ||
-        (vr = makeImage(r.out, r.outFmt, r.outW, r.outH)) != VK_SUCCESS || !makeReadback(r)) {
-        fprintf(stderr, "[nvg_ngx_probe] FG image creation -> VkResult %d\n", (int)vr);
+    Prof pf;
+    // Reuso: mismas imagenes; MV y depth no cambian si el movimiento (prev - cur) es el mismo, y el backbuffer solo
+    // depende de cur modulo 64, asi que se copia de un staging ya subido para ese desplazamiento.
+    bool reuse = g.reuse && !reset && r.recorded && r.imgs.size() == N &&
+                 prev_shift_px - cur_shift_px == r.prevShift - r.curShift && multi_frame_count == r.mfc;
+    Run::FgStage *stage = nullptr;
+    if (reuse) {
+        const int key = ((cur_shift_px % 64) + 64) % 64;
+        for (auto &fs : r.fgStage) if (fs.ok && fs.key == key) { stage = &fs; break; }
+        if (!stage)
+            for (auto &fs : r.fgStage)
+                if (!fs.ok) {
+                    const Img &bb = r.imgs[BB];
+                    uint32_t bpp = fmtBytes(bb.fmt);
+                    std::vector<uint8_t> bytes((size_t)bb.w * bb.h * bpp);
+                    for (uint32_t y = 0; y < bb.h; ++y)
+                        for (uint32_t x = 0; x < bb.w; ++x) {
+                            float v[4];
+                            patPeriodic((float)x - (float)cur_shift_px, y, bb.h, v);
+                            packPixel(bb.fmt, v, &bytes[((size_t)y * bb.w + x) * bpp]);
+                        }
+                    void *p = nullptr;
+                    if (makeHostBuffer(fs.b, bytes.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT) != VK_SUCCESS ||
+                        mapMem(fs.b.mem, fs.b.size, &p) != VK_SUCCESS || !p) { freeBuf(fs.b); break; }
+                    copyToMapped(p, bytes.data(), bytes.size());
+                    unmapMem(fs.b.mem);
+                    fs.ok = true; fs.key = key; stage = &fs;
+                    pf.mark("stage");
+                    break;
+                }
+        reuse = stage != nullptr;   // sin hueco en la cache: eval completo
+    }
+    if (reuse) {
+        recordReuseBarrier(cmd);
+        VkBufferImageCopy bic; memset(&bic, 0, sizeof(bic));
+        bic.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        bic.imageExtent = {r.imgs[BB].w, r.imgs[BB].h, 1};
+        g.CmdCopyBufferToImage(cmd, stage->b.buf, r.imgs[BB].img, VK_IMAGE_LAYOUT_GENERAL, 1, &bic);
+        VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+        mb.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+        g.CmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr,
+                             0, nullptr);
+        r.prevShift = prev_shift_px; r.curShift = cur_shift_px; r.mfi = multi_frame_index;
+        pf.mark("inputs");
+    } else {
         freeRunResources(r);
-        return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory;
+        pf.mark("free");
+        r.prevShift = prev_shift_px; r.curShift = cur_shift_px; r.mfc = multi_frame_count; r.mfi = multi_frame_index;
+        r.imgs.resize(N);
+        VkResult vr;
+        if ((vr = makeImage(r.imgs[BB], r.outFmt, r.outW, r.outH)) != VK_SUCCESS ||
+            (vr = makeImage(r.imgs[DEPTH], VK_FORMAT_R32_SFLOAT, r.outW, r.outH)) != VK_SUCCESS ||
+            (vr = makeImage(r.imgs[MV], VK_FORMAT_R16G16_SFLOAT, r.outW, r.outH)) != VK_SUCCESS ||
+            (vr = makeImage(r.out, r.outFmt, r.outW, r.outH)) != VK_SUCCESS || !makeReadback(r)) {
+            fprintf(stderr, "[nvg_ngx_probe] FG image creation -> VkResult %d\n", (int)vr);
+            freeRunResources(r);
+            return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory;
+        }
+        pf.mark("images");
+        const Img &bb = r.imgs[BB];
+        uint32_t bpp = fmtBytes(bb.fmt);
+        std::vector<uint8_t> bbBytes((size_t)bb.w * bb.h * bpp);
+        for (uint32_t y = 0; y < bb.h; ++y)
+            for (uint32_t x = 0; x < bb.w; ++x) {
+                float v[4];
+                patPeriodic((float)x - (float)cur_shift_px, y, bb.h, v);
+                packPixel(bb.fmt, v, &bbBytes[((size_t)y * bb.w + x) * bpp]);
+            }
+        pf.mark("pattern");
+        float mvx = (float)(prev_shift_px - cur_shift_px);
+        std::vector<InputSpec> specs = {
+            {&r.imgs[BB], &bbBytes, {0.f, 0.f, 0.f, 0.f}},
+            {&r.imgs[DEPTH], nullptr, {0.5f, 0.f, 0.f, 0.f}},
+            {&r.imgs[MV], nullptr, {mvx, 0.f, 0.f, 0.f}}};
+        if (!recordInputs(cmd, r, specs)) { freeRunResources(r); return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory; }
+        pf.mark("inputs");
     }
     const Img &bb = r.imgs[BB];
-    uint32_t bpp = fmtBytes(bb.fmt);
-    std::vector<uint8_t> bbBytes((size_t)bb.w * bb.h * bpp);
-    for (uint32_t y = 0; y < bb.h; ++y)
-        for (uint32_t x = 0; x < bb.w; ++x) {
-            float v[4];
-            patPeriodic((float)x - (float)cur_shift_px, y, bb.h, v);
-            packPixel(bb.fmt, v, &bbBytes[((size_t)y * bb.w + x) * bpp]);
-        }
-    float mvx = (float)(prev_shift_px - cur_shift_px);
-    std::vector<InputSpec> specs = {
-        {&r.imgs[BB], &bbBytes, {0.f, 0.f, 0.f, 0.f}},
-        {&r.imgs[DEPTH], nullptr, {0.5f, 0.f, 0.f, 0.f}},
-        {&r.imgs[MV], nullptr, {mvx, 0.f, 0.f, 0.f}}};
-    if (!recordInputs(cmd, r, specs)) { freeRunResources(r); return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory; }
     VkImageSubresourceRange rng = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     NVSDK_NGX_Resource_VK rBB = NVSDK_NGX_Create_ImageView_Resource_VK(bb.view, bb.img, rng, bb.fmt, bb.w, bb.h, false);
     NVSDK_NGX_Resource_VK rDepth = NVSDK_NGX_Create_ImageView_Resource_VK(r.imgs[DEPTH].view, r.imgs[DEPTH].img, rng,
@@ -1149,10 +1338,13 @@ API int nvg_ngx_probe_fg_eval(VkCommandBuffer cmd, int prev_shift_px, int cur_sh
     tsBegin(r, cmd);
     NVSDK_NGX_Result er = NVSDK_NGX_VULKAN_EvaluateFeature_C(cmd, r.h, p, nullptr);
     tsEnd(r, cmd);
+    pf.mark("ngx");
     fprintf(stderr, "[nvg_ngx_probe] EvaluateFeature(DLSS FG) shift %d->%d frame %u/%u reset %d -> 0x%08x\n",
             prev_shift_px, cur_shift_px, multi_frame_index, multi_frame_count, reset, (unsigned)er);
-    if (NVSDK_NGX_FAILED(er)) return (int)er;
+    if (NVSDK_NGX_FAILED(er)) { r.recorded = false; return (int)er; }
     recordReadback(cmd, r);
+    pf.mark("readback");
+    pf.done("FG", reuse);
     return (int)er;
 }
 
