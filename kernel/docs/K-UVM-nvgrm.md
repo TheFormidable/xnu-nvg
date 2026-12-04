@@ -236,7 +236,7 @@ leído del 620.70.06 y escrito de nuevo:
 
 | Función | Implementación |
 |---|---|
-| `signal_pending` | `vfs_context_issignal` del contexto actual, con todas las señales o solo SIGKILL |
+| `signal_pending` | `proc_issignal(proc_selfpid(), …)`, con todas las señales o solo SIGKILL |
 | `on_each_cpu` | `mp_rendezvous_no_intrs` (`Unsupported.x86_64.exports`) |
 | `yield` | `thread_block(THREAD_CONTINUE_NULL)` |
 | ranura de `preempt_disable` | una por CPU, indexada por `cpu_number()` |
