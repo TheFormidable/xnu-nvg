@@ -101,11 +101,14 @@ struct Res {
   bool depth = false, readonly = false;
   uint64_t words[2] = {0, 0};  // constexpr sampler state
   unsigned records() const {
-    return kind == "push" ? 1 + 12 : kind == "table" || kind == "ssbo" ? 3 : kind == "shared" || kind == "texheap" ? 2 : 1;
+    return kind == "push" ? 1 + 12 : kind == "table" || kind == "ssbo" ? 3 : kind == "shared" || kind == "texheap" || kind == "smpheap" ? 2 : 1;
   }
 };
 
-struct TexInfo { std::string dim, comp; bool depth = false, storage = false, heap = false; unsigned slot = 0; Value *handleGlobal = nullptr; };
+// dyn: a texture or sampler handle loaded from memory (an argument buffer): its heap index is read at run time from
+// the low word the handle was loaded from (MetalTest's argument-buffer ABI, n7g argumentOracle)
+struct TexInfo { std::string dim, comp; bool depth = false, storage = false, heap = false; unsigned slot = 0; Value *handleGlobal = nullptr;
+                 LoadInst *dyn = nullptr; };
 
 struct Ctx {
   Module &M; LLVMContext &C; IRBuilder<> B;
@@ -134,6 +137,7 @@ struct Ctx {
   // without sampler arguments), so build_payload.py passes the binding its SPIR-V declares (--static-sampler-base)
   unsigned staticSmpBase = kStaticSmpBase;
   std::map<std::string, GlobalVariable *> heapG; std::map<unsigned, Value *> heapH;
+  GlobalVariable *smpHeap = nullptr;  // sampler[] at set 2 binding 1: samplers an argument buffer selects
   std::map<int, TexInfo> resById;  // placeholder id -> texture / sampler
   Function *placeholder[8] = {};
   std::map<std::string, Value *> cache;
@@ -241,10 +245,7 @@ struct Ctx {
     Res r; r.kind = "table"; r.glob = table->getName().str(); r.set = set; r.binding = kTableBinding; r.bytes = 8 * tableN;
     res.push_back(r);
   }
-  // the heap descriptor of a sampled texture (--tex-heap), read once at the top of the entry
-  Value *heapHandle(const TexInfo &t) {
-    auto it = heapH.find(t.slot);
-    if (it != heapH.end()) return it->second;
+  GlobalVariable *heapGlobal(const TexInfo &t) {
     std::string key = t.dim + t.comp + (t.depth ? "d" : "");
     GlobalVariable *&g = heapG[key];
     if (!g) {
@@ -254,16 +255,46 @@ struct Ctx {
       Res r; r.kind = "texheap"; r.glob = g->getName().str(); r.set = 2; r.binding = 0; r.slot = t.slot;
       r.dim = t.dim; r.comp = t.comp; r.depth = t.depth; res.push_back(r);
     }
+    return g;
+  }
+  // element idx of a heap ([0 x i32] descriptor array). The chain takes the pointee type as its second operand, as
+  // every chain of mode 3 does: without it gpucomp drops the array index (stride 0) and every texture reads heap
+  // entry 0 (round 12's n12; SASS now equals the driver's)
+  Value *heapAt(GlobalVariable *g, Value *idx) {
+    auto *aty = g->getValueType();
+    auto f = decl("nv.glv.accesschain._p4_i._p4_a0_i.3_i", g->getType(), {g->getType(), aty, i32(), i32()});
+    return ldc(i32(), B.CreateCall(f, {g, UndefValue::get(aty), B.getInt32(0), idx}));
+  }
+  // the heap descriptor of a sampled texture (--tex-heap), read once at the top of the entry
+  Value *heapHandle(const TexInfo &t) {
+    auto it = heapH.find(t.slot);
+    if (it != heapH.end()) return it->second;
+    GlobalVariable *g = heapGlobal(t);
     ensureTable();
     IRBuilder<>::InsertPointGuard guard(B); B.SetInsertPoint(&*entry->getEntryBlock().getFirstInsertionPt());
     Value *w = B.CreateTrunc(ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(64 + t.slot))), i32());
     Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
     idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
-    // the chain takes the pointee type as its second operand, as every chain of mode 3 does: without it gpucomp
-    // drops the array index (stride 0) and every texture reads heap entry 0 (round 12's n12; SASS now equals the driver's)
-    auto *aty = g->getValueType();
-    auto f = decl("nv.glv.accesschain._p4_i._p4_a0_i.3_i", g->getType(), {g->getType(), aty, i32(), i32()});
-    return heapH[t.slot] = ldc(i32(), B.CreateCall(f, {g, UndefValue::get(aty), B.getInt32(0), idx}));
+    return heapH[t.slot] = heapAt(g, idx);
+  }
+  // a handle an argument buffer holds (TexInfo::dyn), at the current insertion point: the low word of the 64-bit
+  // value it was loaded from is the heap index, as MetalTest's SPIR-V translator reads it (n7g argumentOracle): a
+  // texture's low 17 bits (0 selects 1) in the image heap at set 2 binding 0, a sampler's low 11 bits in the sampler
+  // heap at set 2 binding 1. The driver's SASS reads the latter from constant bank 3 (record word 28 = 3).
+  Value *dynHandle(const TexInfo &t) {
+    Value *w = B.CreateLoad(i32(), t.dyn->getPointerOperand());
+    if (t.dim == "sampler") {
+      if (!smpHeap) {
+        auto *ty = ArrayType::get(i32(), 0);
+        smpHeap = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.smpheap", nullptr,
+                                     GlobalValue::NotThreadLocal, 4);
+        Res r; r.kind = "smpheap"; r.glob = smpHeap->getName().str(); r.set = 2; r.binding = 1; r.dim = "sampler"; res.push_back(r);
+      }
+      return heapAt(smpHeap, B.CreateAnd(w, B.getInt32(0x7ff)));
+    }
+    Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
+    idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
+    return heapAt(heapGlobal(t), idx);
   }
   Value *tableEntry(unsigned n, Type *ptrTy) {
     if (n >= kTableEntries) fail("resource", "[[buffer(" + Twine(n) + ")]] beyond the 31-entry address table");
@@ -410,15 +441,39 @@ struct Lower {
   Ctx &X; IRBuilder<> &B;
   explicit Lower(Ctx &x) : X(x), B(x.B) {}
 
-  TexInfo &texOf(Value *v, const char *what) {
+  std::map<Value *, TexInfo> dyn;      // handles loaded from an argument buffer
+  std::vector<LoadInst *> dynLoads;    // erased once the calls that used them are lowered
+  // texture: the AIR function's name for a handle loaded from memory (air.sample_texture_2d.v4f32 ...): it gives the
+  // image type an argument-buffer member has (the load itself is an opaque ptr); sampler: no name
+  TexInfo &texOf(Value *v, const char *what, StringRef fn = "", bool sampler = false) {
     v = v->stripPointerCasts();
     if (auto *ci = dyn_cast<CallInst>(v))
       if (ci->getCalledFunction() && ci->getCalledFunction()->getName().starts_with("air2nvvm.res."))
         return X.resById.at((int)cast<ConstantInt>(ci->getArgOperand(0))->getZExtValue());
+    if (auto *ld = dyn_cast<LoadInst>(v); ld && (sampler || !fn.empty()) && X.texHeap) {
+      auto it = dyn.find(ld);
+      if (it != dyn.end()) return it->second;
+      TexInfo t; t.dyn = ld; t.heap = !sampler;
+      if (sampler) t.dim = "sampler";
+      else {
+        // air.<op>_<texture_2d|depth_2d|texture_cube_array...>.<v4f32|v4i32|v4u32|f32>
+        StringRef n = fn.drop_front(4);
+        n = n.substr(n.find('_') + 1);
+        StringRef ty = n.take_until([](char c) { return c == '.'; }), sfx = n.drop_front(ty.size() + 1);
+        std::string base = ty.str();
+        base.erase(std::remove(base.begin(), base.begin() + std::min<size_t>(base.size(), ty.starts_with("depth") ? 6 : 8), '_'),
+                   base.begin() + std::min<size_t>(base.size(), ty.starts_with("depth") ? 6 : 8));
+        TexInfo p = parseTexType(base + (sfx.contains("u32") ? "<uint>" : sfx.contains("i32") ? "<int>" : "<float>"));
+        t.dim = p.dim; t.comp = p.comp; t.depth = p.depth;
+      }
+      dynLoads.push_back(ld);
+      return dyn[ld] = t;
+    }
     fail("resource", Twine(what) + " not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument "
                      "buffers and dynamic selection of textures need the heap path)");
   }
   Value *handle(TexInfo &t) {
+    if (t.dyn) return X.dynHandle(t);
     if (t.heap) return X.heapHandle(t);
     auto *g = cast<GlobalVariable>(t.handleGlobal);
     return X.ldc(X.i32(), g);
@@ -529,7 +584,7 @@ struct Lower {
     bool compare = name.starts_with("air.sample_compare_"), gather = name.starts_with("air.gather_");
     if (name.starts_with("air.sample_texture_") || name.starts_with("air.sample_depth_") || compare ||
         name.starts_with("air.gather_texture_") || name.starts_with("air.gather_depth_")) {
-      TexInfo &t = texOf(arg(0), "sample"); TexInfo &s = texOf(arg(1), "sampler");
+      TexInfo &t = texOf(arg(0), "sample", name); TexInfo &s = texOf(arg(1), "sampler", "", true);
       unsigned at = 2;
       if ((compare || name.starts_with("air.sample_depth_") || name.starts_with("air.gather_depth_")) &&
           arg(at)->getType()->isIntegerTy(32)) at++;  // the depth functions' leading i32
@@ -1991,6 +2046,10 @@ int main(int argc, char **argv) {
       std::vector<std::string> pending;
       for (CallInst *ci : calls) {
         try { L.call(ci); } catch (Fail &f) { if (f.cat != "intrinsic") throw; pending.push_back(f.msg); }
+      }
+      for (LoadInst *ld : L.dynLoads) {
+        if (!ld->use_empty()) fail("resource", "a texture or sampler handle from an argument buffer used other than to sample");
+        ld->eraseFromParent();
       }
       if (!pending.empty()) {
         std::set<std::string> u(pending.begin(), pending.end()); std::string all;
