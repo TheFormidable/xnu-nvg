@@ -8,7 +8,7 @@
  * read component folded into one xor so none can be optimized away, written to one output. It never runs: it is only
  * compiled once with the donor vertex shader to get the vertex key.
  *
- * Pending Isaac's decision (card of 2026-12-04 05:15Z): generated twins vs graphics staying on S2. */
+ * Isaac's decision (2026-12-04 05:22Z): graphics S3 uses twins generated per interface (metal/docs/03). */
 #ifndef NVG_S3_TWIN_H
 #define NVG_S3_TWIN_H
 #include <stddef.h>
