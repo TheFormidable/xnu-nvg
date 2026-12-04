@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  * nvg_s3_blob.c from the command line (host tests, and blobs for a GPU window built by the same code NVGMetal runs):
- *   s3_blob_tool build <ucode.nvuc> <x,y,z> <out.bin> [<748-byte state>]   (no state: nvg_s3_state_compute)
+ *   s3_blob_tool build <ucode.nvuc> <x,y,z> <out.bin> [<748-byte state> | tg=<threadgroup bytes>]   (no state: nvg_s3_state_compute)
  *   s3_blob_tool pack <ucode.nvuc> <x,y,z> <out.bin> [state=<file>] [w=<off>:<value> ...] [any]
  *       research (pb9): nvg_s3_state_compute or the state file, then each u32 word set as given, nothing else
  *       changed (tail words and hash included); any = NVG_S3_ANY_KIND
@@ -25,14 +25,15 @@ static int save(const char *p, const void *b, size_t n) {
 
 int main(int argc, char **argv) {
     if (argc >= 5 && !strcmp(argv[1], "build")) {
-        size_t n, sn = 0; uint8_t *uc = load(argv[2], &n), *st = argc > 5 ? load(argv[5], &sn) : NULL;
-        unsigned x, y, z;
-        if (!uc || sscanf(argv[3], "%u,%u,%u", &x, &y, &z) != 3 || (argc > 5 && sn != NVG_S3_STATE_SIZE)) return 2;
+        unsigned x, y, z, tg = 0;
+        int has_tg = argc > 5 && sscanf(argv[5], "tg=%u", &tg) == 1;
+        size_t n, sn = NVG_S3_STATE_SIZE; uint8_t *uc = load(argv[2], &n), *st = argc > 5 && !has_tg ? load(argv[5], &sn) : NULL;
+        if (!uc || sscanf(argv[3], "%u,%u,%u", &x, &y, &z) != 3 || sn != NVG_S3_STATE_SIZE || (argc > 5 && !has_tg && !st)) return 2;
         size_t need = 0;
-        int rc = nvg_s3_blob_build(uc, n, st, x, y, z, NULL, &need);
+        int rc = nvg_s3_blob_build(uc, n, st, x, y, z, tg, NULL, &need);
         if (rc != NVG_S3_NO_SPACE) { fprintf(stderr, "s3 build: %d\n", rc); return 1; }
         uint8_t *out = malloc(need);
-        if (!out || (rc = nvg_s3_blob_build(uc, n, st, x, y, z, out, &need))) { fprintf(stderr, "s3 build: %d\n", rc); return 1; }
+        if (!out || (rc = nvg_s3_blob_build(uc, n, st, x, y, z, tg, out, &need))) { fprintf(stderr, "s3 build: %d\n", rc); return 1; }
         return save(argv[4], out, need);
     }
     if (argc >= 5 && !strcmp(argv[1], "pack")) {

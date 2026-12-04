@@ -13,8 +13,9 @@ static void wr64(uint8_t *p, uint64_t v) { wr32(p, (uint32_t)v); wr32(p + 4, (ui
 #define UC_REC 0x20u
 #define UC_TYPE_COMPUTE 4u
 
-/* section kinds the compute exports of pb2-pb4 carried (pb.comp, inj.comp and air2nvvm's inj): 3, 69, 1, 33, 57 */
-static int kind_known(uint32_t k) { return k == 1 || k == 3 || k == 33 || k == 57 || k == 69; }
+/* section kinds the compute exports of pb2-pb8 carried (pb.comp, inj.comp, air2nvvm's inj, s1-s4): 3, 69, 1, 33, 57 */
+/* + 24, which comes with threadgroup memory (pb8 s1/s2; pb9 u3/u5/u2 ran with it) */
+static int kind_known(uint32_t k) { return k == 1 || k == 3 || k == 24 || k == 33 || k == 57 || k == 69; }
 
 static int uc_check(const uint8_t *uc, size_t len, uint32_t *n, uint32_t *total, uint64_t *base) {
     if (len < UC_SECTIONS || memcmp(uc, "NVuc", 4) || rd32(uc + 4) != 1) return NVG_S3_BAD_NVUC;
@@ -143,9 +144,10 @@ int nvg_s3_blob_pack(const uint8_t *uc, size_t uc_len, const uint8_t st[NVG_S3_S
 }
 
 int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, uint32_t x, uint32_t y, uint32_t z,
-                      uint8_t *out, size_t *out_size) {
+                      uint32_t threadgroup_bytes, uint8_t *out, size_t *out_size) {
     uint8_t st[NVG_S3_STATE_SIZE];
     if (state) memcpy(st, state, NVG_S3_STATE_SIZE); else nvg_s3_state_compute(st, x, y, z);
+    if (!state) wr32(st + NVG_S3_STATE_THREADGROUP, threadgroup_bytes);
     wr32(st + NVG_S3_STATE_LOCAL, x); wr32(st + NVG_S3_STATE_LOCAL + 4, y); wr32(st + NVG_S3_STATE_LOCAL + 8, z);
     wr32(st + 0x2d0, 0); wr32(st + 0x2d8, 0); wr32(st + 0x2e0, 0);
     return nvg_s3_blob_pack(uc, uc_len, st, 0, out, out_size);

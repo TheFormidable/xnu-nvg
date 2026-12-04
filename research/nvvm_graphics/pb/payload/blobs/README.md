@@ -72,3 +72,16 @@ words needed?); v1 w2 with a non-zero hash (is pb7 w1's crash the hash?). w2 wit
 vkGetPipelineKeyKHR gives for the create info with no module, and x1's key with one byte flipped at 0, 7, 8, 15, 16
 and 19, each a binary and a pipeline created and destroyed, never dispatched: which bytes the driver checks.
 `pb-blob-run.sh pb9 60 w2:200000::1 w1:200000 v1:200000 u3:0:s1 u5:0:s2 u2:0:s1` (u2 last: it may fault).
+
+pb9 (2026-12-04 03:48Z, guard clean): w1 PASS 4096/4096 this time, v1 (a non-zero hash of our own) PASS: the hash is
+not what crashed pb7's w1. The crash moved: this time the first process (w2 with P10) died the same way, right after
+"P8 input" and before P10's first line (stdout is unbuffered), so inside vkGetPipelineKeyKHR, where pb7's w1 died in
+vkCreatePipelineBinariesKHR or vkCreateComputePipelines. In both windows the crash was the first probe process. u3 and u5 (state built from nothing, threadgroup 256 B and 16 KiB) and
+u2 (only 0x44 = threadgroup bytes, none of 0x50-0x68) PASS 4096/4096: the threadgroup size at 0x44 is the only state
+word a threadgroup kernel needs. `nvg_s3_blob_build` now takes it (u2 = `s3_blob_tool build s1.nvuc 64,1,1 u2.bin
+tg=256`, host test) and accepts section kind 24.
+
+pb10: the crash and the key. `pb-blob-run.sh pb10 60 w2:200000 w2:200000::1 w2:200000 w3:200000::1` cannot repeat a
+name, so p1-p4 are copies: p1 = w2, p2 = w2 with P10, p3 = w2, p4 = w3 (our own key) with P10. If p1 crashes again
+and the rest pass, it is the first process of a window; the macOS crash report (~/Library/Logs/DiagnosticReports/
+test_pipeline_binary-*.ips) gives the frame.
