@@ -42,6 +42,16 @@ int nvg___register_atfork(void (*prepare)(void), void (*parent)(void), void (*ch
     pthread_mutex_unlock(&atfork_lock);
     return rc;
 }
+/* fork_exec_bridge.c: the parent's side of glibc's fork for a fork that only execs. phase 0 runs the prepare
+ * handlers in reverse registration order, phase 1 the parent handlers in registration order (glibc
+ * __run_fork_handlers). Child handlers are never run here: the child is a fresh process image that has no guest. */
+void nvg_atfork_run_parent_side(int phase){
+    void (*h[ATFORK])(void);unsigned n;
+    pthread_mutex_lock(&atfork_lock);n=natfork;
+    for(unsigned i=0;i<n;i++)h[i]=phase?atfork[i].parent:atfork[n-1-i].prepare;
+    pthread_mutex_unlock(&atfork_lock);
+    for(unsigned i=0;i<n;i++)if(h[i])h[i]();
+}
 int nvg_worker_fork(void){
 #ifdef __APPLE__
     /* Sticky pthread history, deliberately stricter than current thread
