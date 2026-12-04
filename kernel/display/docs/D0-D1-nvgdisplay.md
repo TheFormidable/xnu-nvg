@@ -64,8 +64,13 @@ Con el **núcleo NVKMS real** enlazado, no con un sustituto:
 
 ## Pendiente
 
-- **D1, tramo 2: hecho (D-D11).** Falta que NVGFramebuffer llame a `nvg_display_mem_bar1_put` antes de `freeMemory` y cambie su declaración por `nvgd_display.h`. La dirección real solo se verá en D2.
-- **D2 (física, dentro de la ventana K1, USB):** cargar NVGDisplay después de NVGRM; comprobar en el log que NVKMS carga, `enumerateGpus` ve la 5050, conectores (comparar con el oráculo DCB: 3 DP + 1 HDMI, issue #189 de nvdriver), EDID, *modeset* a la resolución nativa con una superficie en VRAM, vblank, y `nvg_display_mem_bar1` de la superficie de *scanout* (dirección dentro de BAR1 de la 5050, según `lspci`/ioreg). Recuperación: arranque normal intacto.
+- **D1, tramo 2: hecho (D-D11).** NVGFramebuffer ya hace el `put` antes de `freeMemory` (PR #29, 3fbc7a5). La dirección real solo se verá en D2.
+- **D2 (física, dentro de la ventana K1, USB).** Preparado; nada se ha cargado todavía.
+  - **Construcción en el Mac:** `kernel/display/build_kext.sh OGKM_TREE NVGRM_OUT OUT`. Enlaza `NVGDisplay.kext` (núcleo D0 + capa D1 + `kmod_info`), igual que K1 con `XnuNvgRM.kext`. Comprueba sin cargar nada: los tres exports que enlaza NVGFramebuffer; que cada símbolo indefinido lo resuelvan los KPI de Apple o los exports de `XnuNvgRM`; que no haya instrucciones FPU/SSE; los marcos de pila; y `kextutil -n -t` con NVGRM como dependencia. NVGRM tiene que estar construido desde un árbol con `nvxnu_modeset.c` (este PR) para exportar `nvidia_get_rm_ops`.
+  - **Memoria USB:** el perfil K1 de `kernel/k1/k1_usb.sh` añade `NVGDisplay.kext` en *Kernel > Add* después de `XnuNvgRM.kext` (lo hace el hilo K1). Con NVGFramebuffer nativo detrás, cuando el hilo F lo tenga.
+  - **Escalera, en el menor número de arranques:** (a) K1 solo (NVGRM, pantalla GOP); (b) K1 + NVGDisplay: NVKMS carga y aparece el nub; (c) + NVGFramebuffer nativo: pantallas y conectores (comparar con el oráculo DCB: 3 DP + 1 HDMI, issue #189 de nvdriver), EDID, *modeset* a la resolución nativa con superficie en VRAM, `nvg_display_mem_bar1` dentro de la BAR1 de la 5050, y vblank. Si (a) pasa en la misma ventana, (b) y (c) pueden ir en un solo arranque: el log separa cada capa.
+  - **Lectura:** `kernel/display/d2-check.sh TAG`, como usuario y en solo lectura. Recoge kexts, ioreg de los nubs, todas las líneas `nvidia-modeset:`/`NVGDisplay`/`NVGFB:` del arranque y un resumen D2.0–D2.5. Se repite en el arranque normal posterior para comprobar la recuperación. Si el resultado es una imagen, solo cuenta con una foto de la pantalla.
+  - **Recuperación:** arrancar sin la memoria USB; el disco interno no se toca.
 
 ## Riesgos conocidos
 
