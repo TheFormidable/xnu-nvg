@@ -69,6 +69,15 @@ ssize_t nvg_readlink(const char *p,char *buf,size_t n){
     int old=errno;ssize_t rc=readlink(p,buf,n);int e=errno;errno=old;
     return rc<0?fail(err(e)):rc;
 }
+/* Stage 149 (NVML bridges): readlinkat on a guest directory descriptor, pinned to its host fd for the call. */
+ssize_t nvg_readlinkat(int dirfd,const char *p,char *buf,size_t n){
+    if(!p||!buf)return fail(14);
+    if(dirfd==-100||p[0]=='/')return nvg_readlink(p,buf,n);
+    if(!n||n>(size_t)SSIZE_MAX)return fail(22);
+    int pin=nvg_guest_pin_native(dirfd);if(pin<0)return -1;
+    int old=errno;ssize_t rc=readlinkat(pin,p,buf,n);int e=errno;(void)close(pin);errno=old;
+    return rc<0?fail(err(e)):rc;
+}
 char *nvg_getcwd(char *buf,size_t size){
     if(buf&&!size){fail(22);return NULL;}
     int old=errno;char *p=getcwd(buf,size);int e=errno;errno=old;
