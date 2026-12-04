@@ -19,7 +19,7 @@ static int caps(void *p,uintptr_t c,uint64_t *o){(void)p;assert(c==17);*o=7;retu
 static void cl(void *p,uintptr_t c){(void)p;order[closes++]=c;}
 static int idx(void *p,uintptr_t c,uint32_t *o){(void)p;*o=(uint32_t)c+100;return 0;}
 static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);calls++;return mode?5:0;}
-static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries,heap_allocs,heap_frees;
+static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries,heap_allocs,heap_frees,xvas,xvas_freed;
 /* /dev/nvidia-uvm stand-in: UVM_INITIALIZE answers NV_OK; the translated RM handles nvidia-uvm would receive are kept */
 static unsigned uvm_calls;static uint32_t uvm_seen_client,uvm_seen_object,uvm_seen_cmd;
 static int uvm_open_fake(void *c,uintptr_t *k){(void)c;*k=1;return 0;}
@@ -148,7 +148,9 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==56);
         struct nvg_va_params *va=(void*)(uintptr_t)a->params;
         assert(((va->flags==NVG_VA_RETRY_SYS&&(va->base==NVG_VA_BASE||!va->base))||
-                (va->flags==NVG_VA_UVM_OWNED&&va->base==NVG_VA_UVM_BASE))&&!va->size&&!va->index&&!va->pasid);
+                (va->flags==NVG_VA_UVM_OWNED&&va->base==NVG_VA_UVM_BASE)||
+                (va->flags==NVG_VA_CUDA_FLAGS&&va->base==NVG_VA_CUDA_BASE))&&!va->size&&!va->index&&!va->pasid);
+        if(va->flags==NVG_VA_CUDA_FLAGS&&va->base==NVG_VA_CUDA_BASE){va->size=UINT64_C(0x1fffb000000);xvas++;a->object=0x89ac;a->status=0;return 0;}
         if(va->flags==NVG_VA_UVM_OWNED)va->size=UINT64_C(0x1fffffff000);
         else if(!va->base){va->base=UINT64_C(0x100000);va->size=UINT64_C(0x1fffffffff00000);}
         else va->size=UINT64_C(0x10000000000);
@@ -191,6 +193,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0x7777){assert(a->parent==0x6789&&surf_dups==1);surf_dups=2;a->status=0;return 0;}
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
+    if(a->object==0x89ac){assert(a->parent==0x6789);xvas_freed++;a->status=0;return 0;}
     if(a->object==0x789a){assert(a->parent==0x6789);subs_freed++;a->status=0;return 0;}
     if(a->object==0x6789){assert(a->parent==a->root);devices_freed++;a->status=0;return 0;}
     assert(a->object==a->root&&!a->parent);
@@ -718,7 +721,7 @@ int main(void){
     }
     puts("RM_REGISTER_FIXTURE PASS: typed fd translation, duplicate refusal, retained control, alias cleanup and ambiguous error lifetime");
     for(mode=0;mode<2;mode++){
-        calls=closes=roots=freed=devices=devices_freed=subs=subs_freed=vas=vas_freed=queries=heap_allocs=heap_frees=0;
+        calls=closes=roots=freed=devices=devices_freed=subs=subs_freed=vas=vas_freed=queries=heap_allocs=heap_frees=xvas=xvas_freed=0;
         assert(!nvg_vfd_init_roots(&ops,NULL,NULL,card,dev,idx,reg,alloc,release));
         assert(!nvg_vfd_enable_root_discovery(discovery));
         assert(!nvg_vfd_enable_heap(heap));
@@ -912,6 +915,23 @@ int main(void){
                 assert(nvg_vfd_uvm_object(a.object,NVG_UVM_OBJ_VASPACE,0x89ab,&native)==22);   /* a native name */
                 assert(nvg_vfd_uvm_object(a.object+77,NVG_UVM_OBJ_VASPACE,vc.object,&native)==22);
                 assert(nvg_vfd_uvm_object(a.object,NVG_UVM_OBJ_CHANNEL,vc.object,&native)==22);
+                {   /* libcuda's second VA space beside the nvidia-uvm one: flags 0, base 0x5000000 exactly */
+                    struct nvg_va_params xp={.flags=NVG_VA_CUDA_FLAGS,.base=NVG_VA_CUDA_BASE};
+                    struct nvg_rm_alloc xc={.root=a.object,.parent=dc.object,.object=0xfade0033,.cls=NVG_RM_VASPACE,
+                        .params=(uintptr_t)&xp,.size=sizeof(xp)};
+                    xp.base=0x6000000;assert(nvg_guest_root_alloc(c,&xc)==-1&&*e==16&&!xvas);
+                    xp.base=NVG_VA_CUDA_BASE;xp.flags=NVG_VA_RETRY_SYS;assert(nvg_guest_root_alloc(c,&xc)==-1&&*e==16&&!xvas);
+                    xp.flags=0;xp.big_page=1;assert(nvg_guest_root_alloc(c,&xc)==-1&&*e==16&&!xvas);
+                    xp.big_page=0;xc.object=vc.object;assert(nvg_guest_root_alloc(c,&xc)==-1&&*e==22&&!xvas);   /* a used name */
+                    xc.object=0xfade0033;
+                    assert(!nvg_guest_root_alloc(c,&xc)&&!xc.status&&xvas==1&&xp.base==NVG_VA_CUDA_BASE&&xp.size==UINT64_C(0x1fffb000000));
+                    assert(nvg_vfd_uvm_object(a.object,NVG_UVM_OBJ_VASPACE,xc.object,&native)==22);   /* not nvidia-uvm's */
+                    struct nvg_rm_free xf={.root=a.object,.parent=dc.object,.object=xc.object};
+                    assert(!nvg_guest_root_free(c,&xf)&&!xf.status&&xvas_freed==1);
+                    assert(nvg_guest_root_free(c,&xf)==-1&&*e==22&&xvas_freed==1);
+                    xp=(struct nvg_va_params){.flags=NVG_VA_CUDA_FLAGS,.base=NVG_VA_CUDA_BASE};
+                    assert(!nvg_guest_root_alloc(c,&xc)&&!xc.status&&xvas==2);   /* left for the Device free below */
+                }
                 /* UVM_REGISTER_GPU_VASPACE reaches nvidia-uvm with the RM's VA handle; the guest keeps its own */
                 unsigned char rg[32]={0};uint32_t v=a.object;memcpy(rg+20,&v,4);v=vc.object;memcpy(rg+24,&v,4);memset(rg+28,0xff,4);
                 unsigned before=uvm_calls;
@@ -1565,7 +1585,7 @@ int main(void){
             vp=(struct nvg_va_params){.flags=NVG_VA_RETRY_SYS,.base=0};
             assert(!nvg_guest_root_alloc(c,&vc)&&!vc.status&&vas==3+uvm_va);
             df.object=dc.object;
-            assert(!nvg_guest_root_free(c,&df)&&!df.status&&df.object==dc.object&&devices_freed==1&&subs_freed==1&&vas_freed==3+uvm_va);
+            assert(!nvg_guest_root_free(c,&df)&&!df.status&&df.object==dc.object&&devices_freed==1&&subs_freed==1&&vas_freed==3+uvm_va&&xvas_freed==xvas);
             struct nvg_rm_free sf={.root=a.object,.parent=dc.object,.object=sc.object};
             assert(nvg_guest_root_free(c,&sf)==-1&&*e==22&&subs_freed==1);
             assert(nvg_guest_root_free(c,&vf)==-1&&*e==22&&vas_freed==3+uvm_va);

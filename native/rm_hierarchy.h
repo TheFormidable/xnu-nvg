@@ -71,6 +71,8 @@ _Static_assert(sizeof(struct nvg_fb_info)==1028&&offsetof(struct nvg_fb_info,ent
 /* NV_VASPACE_ALLOCATION_FLAGS_IS_EXTERNALLY_OWNED (BIT(3)) | ENABLE_PAGE_FAULTING (BIT(6)): the VA space nvidia-uvm owns */
 #define NVG_VA_UVM_OWNED 0x48u
 #define NVG_VA_UVM_BASE UINT64_C(0x1000)
+#define NVG_VA_CUDA_FLAGS 0u
+#define NVG_VA_CUDA_BASE UINT64_C(0x5000000)
 #define NVG_MEM_MAX UINT64_C(1048576)
 #define NVG_MEM_SYSTEM_ATTR UINT32_C(0x22800000)
 #define NVG_MEM_LOCAL_ATTR UINT32_C(0x18800000)
