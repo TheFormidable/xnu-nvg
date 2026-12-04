@@ -129,3 +129,14 @@ their NVuc rebuilt by `nvg_s3_blob_build_graphics` (raw blocks, built-in graphic
 keys. `pb-blob-run.sh pb13 60 k1:0:s1 k2:200000 w2+x6:200000+0 x6+w2:0+200000`: k1/k2 are binaries with a driver key
 of another shader (is the key tied to the data?); w2+x6 and x6+w2 run two binaries that share x1's key one after the
 other in one process (does the second run its own NVuc, or what the first left in the driver's cache by that key?).
+
+pb13 (2026-12-04 04:03Z, guard clean): `gfx` and `h` PASS 4096/4096 (0.59 and 0.74 ms): the vertex and fragment
+NVuc rebuilt by nvg_s3_blob_build_graphics, with no tail and the built-in graphics state, draw as the driver's exports
+do. k1 (u3's s1 NVuc with x1's key) and k2 (w2's z1 NVuc with s1's key) PASS: a key the driver made for another shader
+is taken with any content, so the key is not tied to the binary's data. w2+x6 PASS: two binaries with the same key,
+one after the other in one process, each ran its own NVuc. x6+w2 crashed creating w2 after x6 (eglcore +0xc930a1, the
+crash pb7's w1 had once): a count read during pipeline creation from binaries ran past a stack buffer.
+
+pb14: is that crash the shared key, the order, or chance? `pb-blob-run.sh pb14 60 x6+w2:0+200000 x6+k2:0+200000
+z1+w2:200000+200000`: x6+w2 again; x6 then z1's kernel under another driver key (k2 = w2 with s1's key); z1
+(compressed, no tail) then w2 (raw, no tail) under one key.
