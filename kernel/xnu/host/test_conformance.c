@@ -8,6 +8,7 @@
 #include "nv.h"
 #include "nvxnu_internal.h"
 #include "nvxnu_state.h"
+#include "nvxnu_glue.h"
 #include "events/gpu/gpu_event_defs.h"
 #include "nv-caps.h"
 #include <pthread.h>
@@ -26,6 +27,8 @@ extern unsigned char nvxnu_host_bridge_cfg[4096];
 extern unsigned long long nvxnu_host_used_base[4], nvxnu_host_used_size[4];
 extern int nvxnu_host_pci_present, nvxnu_host_notebook;
 extern unsigned long long nvxnu_host_console_phys;
+extern unsigned long long nvxnu_host_range_phys[6], nvxnu_host_range_size[6];
+extern int nvxnu_host_console_mode, nvxnu_host_console_silenced, nvxnu_host_rmcons;
 extern const char *nvxnu_host_fw_dir;
 extern int nvxnu_host_files_live;
 extern char nvxnu_host_last_crumb[96];
@@ -273,6 +276,30 @@ int main(void)
     nv_printf(NV_DBG_INFO, "NVRM: info\n");
     nv_printf(NV_DBG_ERRORS, "NVRM: error %d\n", 7);
     CHECK(strcmp(nvxnu_host_log, "NVRM: error 7\n") == 0, "nv_printf filters by level");
+
+    /* K-UVM §14: the log ring behind the service's xnvg-log (nvxnu_kpi_log feeds it on XNU) */
+    {
+        static char big[NVXNU_LOG_RING + 1], line[64];
+        unsigned int i, n;
+
+        CHECK(nvxnu_log_ring_copy(buf, sizeof(buf)) == 0 && buf[0] == '\0', "log ring starts empty");
+        nvxnu_log_ring_put("NVRM: one\n");
+        nvxnu_log_ring_put("");
+        nvxnu_log_ring_put(NULL);
+        nvxnu_log_ring_put("<6>nvidia-uvm: two\n");
+        n = nvxnu_log_ring_copy(big, sizeof(big));
+        CHECK(n == 29 && strcmp(big, "NVRM: one\n<6>nvidia-uvm: two\n") == 0, "log ring keeps lines in order");
+        CHECK(nvxnu_log_ring_copy(buf, 5) == 4 && strcmp(buf, "wo\n") != 0 && strcmp(buf, "two\n") == 0,
+              "a short copy gives the newest bytes");
+        for (i = 0; i < 4000; i++) {   /* 4000 lines of 22 bytes: past 64 KiB, the oldest go */
+            snprintf(line, sizeof(line), "line %08u padding\n", i);
+            nvxnu_log_ring_put(line);
+        }
+        n = nvxnu_log_ring_copy(big, sizeof(big));
+        CHECK(n == NVXNU_LOG_RING && strstr(big, "NVRM: one") == NULL, "a full ring drops the oldest bytes");
+        CHECK(strcmp(big + n - 22, "line 00003999 padding\n") == 0, "a full ring keeps the newest line");
+        CHECK(nvxnu_log_ring_copy(NULL, 10) == 0 && nvxnu_log_ring_copy(buf, 0) == 0, "log ring copy argument checks");
+    }
 
     /* administrator, random */
     nvxnu_host_superuser = 1;
@@ -537,6 +564,30 @@ int main(void)
             CHECK((G32(gpu, 0x04) & 0xffffu) == 0x0007u, "command register as it was");
             CHECK(bi.bar[1].phys == 0x7c00000000ull && bi.bar[1].size == (8ull << 30) && bi.bar[3].phys == 0x7e00000000ull,
                   "probe sees the new BARs");
+            CHECK(nvxnu_host_range_phys[1] == 0x7c00000000ull && nvxnu_host_range_size[1] == (8ull << 30) &&
+                  nvxnu_host_range_phys[3] == 0x7e00000000ull && nvxnu_host_range_size[3] == (32ull << 20) &&
+                  nvxnu_host_range_size[0] == 0, "IODeviceMemory follows the moved BARs, BAR0 untouched (D-K35)");
+            CHECK(nvxnu_pci_bar1_translate(gpu, 0x840000000ull) == 0x7c00000000ull &&
+                  nvxnu_pci_bar1_translate(gpu, 0x840001000ull) == 0x7c00001000ull &&
+                  nvxnu_pci_bar1_translate(gpu, 0x844000000ull) == 0x844000000ull &&
+                  nvxnu_pci_bar1_translate(NULL, 0x840000000ull) == 0x840000000ull, "console follows the moved BAR1");
+            nvxnu_host_console_phys = 0x840000001ull;
+            CHECK(nvxnu_pci_bar1_console_follow(NULL) == 0 && nvxnu_host_console_phys == 0x840000001ull,
+                  "console stays when this device moved nothing");
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 2 && nvxnu_host_console_silenced == 1 &&
+                  nvxnu_host_console_phys == 0x840000001ull, "console silenced by default, address kept (D-K36)");
+            nvxnu_host_console_mode = 2;
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 1 && nvxnu_host_console_phys == 0x7c00000001ull,
+                  "xnvgcons=2: platform console moved with BAR1, flag bit kept (D-K34)");
+            nvxnu_host_console_mode = 0;
+            nvxnu_host_console_phys = 0x840000001ull;
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 0 && nvxnu_host_console_phys == 0x840000001ull &&
+                  nvxnu_host_console_silenced == 1, "xnvgcons=0: console left alone");
+            nvxnu_host_console_mode = 1;
+            nvxnu_host_console_phys = 0xd0000001ull;
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 0 && nvxnu_host_console_phys == 0xd0000001ull,
+                  "console elsewhere left alone");
+            nvxnu_host_console_phys = 0;
             CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 48) == 0, "already 8 GiB: nothing to do");
 #undef G32
 #undef P32
@@ -580,6 +631,8 @@ int main(void)
         nvxnu_kpi_isr_enter();
         EXPECT(os_get_current_thread(&tid), NV_OK);
         CHECK(tid == 0 && os_is_isr() == NV_TRUE, "0 inside the ISR");
+        CHECK(os_get_cpu_number() == 0 && os_get_cpu_number() == 0,
+              "inside rm_isr the CPU number is the ISR slot, stable across migrations (D-K38)");
         nvxnu_kpi_isr_exit();
         CHECK(os_is_isr() == NV_FALSE, "not in the ISR");
         EXPECT(os_schedule(), NV_OK);
@@ -745,6 +798,13 @@ int main(void)
         nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
         CHECK(pa == 0xc0000000ull && w == 1920 && h == 1080 && d == 32 && pitch == 7680 && sz == 1080ull * 7680,
               "GOP console in BAR1");
+        nvxnu_host_console_phys = 0xc0000001ull;  /* x86 PE_Video: bit 0 flags a physical address (D-K34) */
+        nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
+        CHECK(pa == 0xc0000000ull && sz == 1080ull * 7680, "console flag bits masked: the RM sees its BAR1 base");
+        nvxnu_host_rmcons = 0;
+        nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
+        CHECK(pa == 0 && sz == 0, "xnvgrmcons=0: no console for the RM (D-K37)");
+        nvxnu_host_rmcons = -1;
         nvxnu_host_console_phys = 0;
     }
 

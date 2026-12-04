@@ -244,6 +244,14 @@ static void place_bar1(void *os_device, struct nvxnu_pci_info *pi)
         return;
     rc = nvxnu_pci_place_bar1(os_device, nvxnu_kpi_pci_upstream_bridge(os_device), pi, base, nvxnu_kpi_cpu_phys_bits());
     nvxnu_kpi_crumb(rc == 1 ? "bar1-placed" : "bar1-left", rc);
+    if (rc != 1)
+        return;
+    rc = nvxnu_pci_bar1_console_follow(os_device);  /* D-K34/D-K36 */
+    nv_printf(NV_DBG_ERRORS, "NVRM: boot console %s\n",
+              rc == 2 ? "silenced until a framebuffer takes over (it sat in the old BAR1)" :
+              rc == 1 ? "moved with BAR1 (xnvgcons=2)" :
+              rc == 0 ? "not in the old BAR1 (or xnvgcons=0): left where it was" : "change refused by the platform");
+    nvxnu_kpi_crumb("console-follow", rc);
 }
 
 /* K1 (D-K31): BAR1's size and what Resizable BAR offers, once per probe, read only (see nvxnu_pci_rebar). */

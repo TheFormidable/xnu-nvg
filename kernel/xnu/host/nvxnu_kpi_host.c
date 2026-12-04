@@ -32,6 +32,7 @@ int  nvxnu_kpi_set_interrupts(int enable) { int prev = !t_irq_off; t_irq_off = !
 int  nvxnu_kpi_thread_in_isr(void)        { return t_in_isr; }
 void nvxnu_kpi_isr_enter(void)            { t_in_isr++; }
 void nvxnu_kpi_isr_exit(void)             { t_in_isr--; }
+int  nvxnu_kpi_isr_slot(void)             { return t_in_isr > 0 ? 0 : -1; }
 int  nvxnu_kpi_thread_in_atomic(void)     { return t_in_atomic; }
 void nvxnu_kpi_atomic_enter(void)         { t_in_atomic++; }
 void nvxnu_kpi_atomic_exit(void)          { t_in_atomic--; }
@@ -163,6 +164,14 @@ unsigned int nvxnu_kpi_proc_pid(void *proc)   { return *(unsigned int *)proc; }
 int nvxnu_kpi_copyin(const void *u, void *k, unsigned long long n)  { if (!u) return -1; memcpy(k, u, n); return 0; }
 int nvxnu_kpi_copyout(const void *k, void *u, unsigned long long n) { if (!u) return -1; memcpy(u, k, n); return 0; }
 unsigned long long nvxnu_kpi_max_user_va(void) { return 0x00007FFFFFE00000ull; }
+
+int nvxnu_host_rmcons = -1;  /* xnvgrmcons as the host test sets it; -1: absent */
+int nvxnu_kpi_boot_int(const char *name, int dflt)
+{
+    if (strcmp(name, "xnvgrmcons") == 0 && nvxnu_host_rmcons >= 0)
+        return nvxnu_host_rmcons;
+    return dflt;
+}
 
 int nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size)
 {
@@ -426,6 +435,22 @@ int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsign
     return 1;
 }
 
+int nvxnu_host_console_moves, nvxnu_host_console_mode = 1, nvxnu_host_console_silenced;
+int nvxnu_kpi_console_rebase(unsigned long long old_base, unsigned long long old_size, unsigned long long new_base)
+{
+    unsigned long long phys = nvxnu_host_console_phys & ~3ull;
+    if (nvxnu_host_console_phys == 0 || phys < old_base || phys - old_base >= old_size ||
+        (nvxnu_host_console_mode != 1 && nvxnu_host_console_mode != 2))
+        return 0;
+    if (nvxnu_host_console_mode == 1) {
+        nvxnu_host_console_silenced++;
+        return 2;
+    }
+    nvxnu_host_console_phys = (new_base + (phys - old_base)) | (nvxnu_host_console_phys & 3ull);
+    nvxnu_host_console_moves++;
+    return 1;
+}
+
 int nvxnu_host_fw_stat_calls, nvxnu_host_booting_left;
 int nvxnu_kpi_booting(void) { return nvxnu_host_booting_left > 0 ? nvxnu_host_booting_left-- : 0; }
 int nvxnu_kpi_file_stat(const char *path, unsigned int *size)
@@ -544,6 +569,17 @@ int nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base, unsigned 
     return n;
 }
 unsigned long long nvxnu_kpi_k1_bar1_base(void) { return nvxnu_host_bar1_base; }
+unsigned long long nvxnu_host_range_phys[6], nvxnu_host_range_size[6];
+int nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, unsigned long long phys, unsigned long long size)
+{
+    unsigned int i = (reg - 0x10u) / 4u;
+    (void)os_device;
+    if (reg < 0x10u || i >= 6 || size == 0)
+        return -1;
+    nvxnu_host_range_phys[i] = phys;
+    nvxnu_host_range_size[i] = size;
+    return 1;
+}
 unsigned int nvxnu_kpi_cpu_phys_bits(void) { return 48; }
 int nvxnu_host_k1_flr;
 int nvxnu_kpi_k1_flr_on_failure(void) { return nvxnu_host_k1_level >= 1 && nvxnu_host_k1_flr == 1; }

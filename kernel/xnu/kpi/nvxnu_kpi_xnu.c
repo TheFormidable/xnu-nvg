@@ -31,6 +31,7 @@
 #include <libkern/crypto/sha1.h>
 #include <stdarg.h>
 #include "nvxnu_kpi.h"
+#include "nvxnu_glue.h"
 
 /* com.apple.kpi.libkern exports these (checked on the Mac in K0c); declared here in case no SDK header does. */
 extern boolean_t ml_at_interrupt_context(void);
@@ -70,6 +71,17 @@ int nvxnu_kpi_thread_in_isr(void)
         if (isr_thread[i] == self)
             return 1;
     return 0;
+}
+
+/* D-K38: the slot of the calling thread while it is inside rm_isr, -1 otherwise. */
+int nvxnu_kpi_isr_slot(void)
+{
+    thread_t self = current_thread();
+    int i;
+    for (i = 0; i < NVXNU_ISR_SLOTS; i++)
+        if (isr_thread[i] == self)
+            return i;
+    return -1;
 }
 
 void nvxnu_kpi_isr_enter(void)
@@ -355,7 +367,12 @@ int nvxnu_kpi_vsnprintf(char *buf, unsigned long size, const char *fmt, __builti
     return vsnprintf(buf, (size_t)size, fmt, ap);
 }
 
-void nvxnu_kpi_log(const char *text)       { IOLog("%s", text); }
+/* K-UVM §14: the layer's ring keeps a copy for ioreg (the GPU service's xnvg-log), whatever the unified log shows. */
+void nvxnu_kpi_log(const char *text)
+{
+    nvxnu_log_ring_put(text);
+    IOLog("%s", text);
+}
 void nvxnu_kpi_backtrace(const char *why)  { OSReportWithBacktrace("%s", why); }
 void nvxnu_kpi_panic(const char *why)      { panic("%s", why); }
 
@@ -428,6 +445,13 @@ int nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size)
         return 0;
     buf[0] = '\0';
     return PE_parse_boot_argn(name, buf, (int)size) ? 1 : 0;
+}
+
+int nvxnu_kpi_boot_int(const char *name, int dflt)
+{
+    int v = dflt;
+
+    return PE_parse_boot_argn(name, &v, sizeof(v)) ? v : dflt;
 }
 
 /* --- kernel threads: a kernel_thread_start thread that terminates itself when fn returns ---------------------- */
@@ -769,6 +793,18 @@ void ukc_kpi_yield(void)
 /* preempt_disable nesting: called with interrupts already off, so the thread stays on this CPU until they are back on
  * and the CPU's slot is the execution context's. Same layout as ukc's struct. */
 struct ukc_preempt_slot { int depth; int saved_irq; };
+/* IOKit.exports (com.apple.kpi.iokit); pexpert.h declares it only for the kernel itself. The text of the value
+ * whatever it looks like, where PE_parse_boot_argn would store a number as an int. */
+extern boolean_t PE_parse_boot_arg_str(const char *arg_string, char *arg_ptr, int strlen);
+
+int ukc_kpi_boot_arg(const char *name, char *buf, unsigned int size)
+{
+    if (size == 0 || size > 4096)
+        return 0;
+    buf[0] = '\0';
+    return PE_parse_boot_arg_str(name, buf, (int)size) ? 1 : 0;
+}
+
 #define UKC_KPI_MAX_CPUS 256
 static struct ukc_preempt_slot ukc_preempt_slots[UKC_KPI_MAX_CPUS];
 

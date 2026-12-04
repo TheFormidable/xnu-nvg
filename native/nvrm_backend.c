@@ -318,12 +318,24 @@ static int memory_pass(uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memo
         *sample=second;
         goto done;
     }
+    /* K1 boot 10 (R7): the second pass of a 1 MiB VRAM roundtrip read back something else once channels existed.
+     * The RM's reply.linear is the CPU (BAR1) address of this mapping: both passes are logged with it, and a
+     * mismatch with what was read, so a static BAR1 address (BAR1 base + FB offset) can be told from a dynamic one. */
+    fprintf(stderr,"NVG_MAP_PASS %s local=%d bytes=%llu memory=0x%x linear=0x%llx\n",write?"write":"read",local,
+            (unsigned long long)bytes,memory,(unsigned long long)reply.linear);
     if(write){
         for(uint64_t i=0;i<bytes;i++)p[i]=zero?0:pattern(i);
         atomic_thread_fence(memory_order_seq_cst);
     }
     for(uint64_t i=0;i<bytes;i++){
-        if(p[i]!=(zero?0:pattern(i))){rc=5;break;}
+        if(p[i]!=(zero?0:pattern(i))){
+            uint8_t got[16];uint64_t n=bytes-i<16?bytes-i:16;
+            for(uint64_t k=0;k<n;k++)got[k]=p[i+k];
+            fprintf(stderr,"NVG_MAP_MISMATCH offset=0x%llx want=0x%02x got",(unsigned long long)i,zero?0:pattern(i));
+            for(uint64_t k=0;k<n;k++)fprintf(stderr," %02x",got[k]);
+            fprintf(stderr,"\n");
+            rc=5;break;
+        }
         out->verified++;
     }
 done:
@@ -336,6 +348,8 @@ done:
         }
     }
     close_control(NULL,map_cookie);
+    if(rc&&action)fprintf(stderr,"NVG_MAP_ACTION_FAIL rc=%d phase=%u local=%d bytes=%llu memory=0x%x status=0x%x\n",
+                         rc,out->phase,local,(unsigned long long)bytes,memory,out->status);
     if(!rc)out->phase=write?5:8;
     return rc;
 }

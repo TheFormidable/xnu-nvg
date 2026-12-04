@@ -390,6 +390,7 @@ NvBool nvxnu_pci_rebar(void *h, NvU32 bar, NvU32 *sizes, NvU32 *current_log2_mb)
 
 static struct {
     void  *dev;
+    NvU64  old_phys, old_size, new_phys;
     NvU32  ctrl_off, ctrl;
     NvU32  regs[6], regs_hi[6];  /* BAR register values after the placement */
     NvBool moved[6];
@@ -526,6 +527,7 @@ int nvxnu_pci_place_bar1(void *dev, void *bridge, struct nvxnu_pci_info *pi, NvU
     bar1_placed.dev = dev;
     bar1_placed.ctrl_off = ctrl_off;
     bar1_placed.ctrl = cfg32(dev, ctrl_off);
+    bar1_placed.old_phys = pi->bar[1].phys;
     for (i = 0; i < 6; i++) {
         bar1_placed.moved[i] = move[i];
         if (move[i]) {
@@ -534,7 +536,15 @@ int nvxnu_pci_place_bar1(void *dev, void *bridge, struct nvxnu_pci_info *pi, NvU
             pi->bar[i].phys = plan[i];
         }
     }
+    bar1_placed.old_size = pi->bar[1].size;
+    bar1_placed.new_phys = base;
+    pi->bar[1].phys = base;
     pi->bar[1].size = size;
+    /* D-K35: the device's IODeviceMemory list is what IOKit readers (framebuffers, nvxnu_kpi_pci_info itself) take as
+     * its BARs; the sixth K1 boot showed it still at the old 64 MiB BAR1 after the move. */
+    for (i = 0; i < 6; i++)
+        if (move[i] && nvxnu_kpi_pci_bar_range_set(dev, 0x10u + 4u * i, pi->bar[i].phys, pi->bar[i].size) < 0)
+            nv_printf(NV_DBG_ERRORS, "NVRM: BAR%u moved, but its IODeviceMemory entry could not be updated\n", i);
     nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 placed: %llu MiB at 0x%llx\n", size >> 20, base);
     return 1;
 }
@@ -556,4 +566,26 @@ static void bar1_reapply(void *h)
             put32(h, 0x14u + 4u * i, bar1_placed.regs_hi[i]);
         }
     (void)nvxnu_kpi_pci_cfg_write(h, 0x04, 2, cmd);
+}
+
+/* D-K34: after the move, tell the platform its console's new physical address, as IOPCIFamily does when it relocates
+ * the console's device (IOPlatformExpert::setConsoleInfo, kPEBaseAddressChange): the kernel's video console then
+ * writes through the new BAR1 into the same video memory, and every later reader of the console information
+ * (the RM through nv_get_screen_info, the framebuffers) gets an address the card decodes. 1 moved, 0 nothing to do
+ * (no move, no console, console elsewhere), -1 the platform refused. */
+int nvxnu_pci_bar1_console_follow(void *h)
+{
+    if (bar1_placed.dev == NULL || bar1_placed.dev != h)
+        return 0;
+    return nvxnu_kpi_console_rebase(bar1_placed.old_phys, bar1_placed.old_size, bar1_placed.new_phys);
+}
+
+/* D-K32: the firmware console sat in BAR1 before the move; its video memory did not move with the window, so the
+ * same offset in the new BAR1 shows it. Returns the address to report for a console found at phys. */
+NvU64 nvxnu_pci_bar1_translate(void *h, NvU64 phys)
+{
+    if (bar1_placed.dev == NULL || bar1_placed.dev != h || phys < bar1_placed.old_phys ||
+        phys - bar1_placed.old_phys >= bar1_placed.old_size)
+        return phys;
+    return bar1_placed.new_phys + (phys - bar1_placed.old_phys);
 }

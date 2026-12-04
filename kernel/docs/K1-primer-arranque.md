@@ -362,3 +362,123 @@ especificación PCIe:
 - La consola GOP queda fuera de BAR1 (como en NullMoth): lo que macOS siga escribiendo en 0x840000000 ya no llega a la
   tarjeta. D-K30 lo registrará como "not this GPU's console".
 - Migas `bar1-placed` / `bar1-left` y líneas `NVRM: BAR1 placement…` en el log.
+- La consola GOP no se mueve con la ventana: su memoria de vídeo sigue en el mismo desplazamiento. `nv_get_screen_info`
+  traduce la dirección de la consola (antigua BAR1 + d) a la nueva BAR1 + d, así el RM la reconoce como suya
+  (NV_IS_CONSOLE_MAPPED), conserva su mapeo al principio de BAR1 y NVKMS tiene superficie de consola (vtFb) para
+  RestoreConsole. Sin esto, mover BAR1 dejaría a NVGDisplay sin consola que devolver.
+
+## 14. Sexto arranque K1 (2026-12-04 17:40Z, build12 + display-out12 + NVGAControl, xnvgbar1=0x7c00000000)
+
+Datos: autodump `20261204T174054Z` (t45, t120), log hasta 12:44:18 hora local y el informe de pánico, en el Mac en
+`~/nullmoth-claude/k1/runs/k1-boot6-dump/`.
+
+- D-K32 funcionó: `BAR1 placement: 64 MiB at 0x840000000 -> 8192 MiB at 0x7c00000000; bridge window
+  0x840000000-0x845ffffff -> 0x7c00000000-0x7e01ffffff`, `Resizable BAR set to 8192 MiB`. El RM terminó
+  (`15 gpu-init-ok`, estado `ready`) y NVKMS abrió el dispositivo **sin** "Failed to initialize DMA". Detectó el
+  monitor (display 0x100 en el conector 0x1, EDID de 256 B, 1920x1080 a 60 Hz).
+- La consola de texto se congeló a los 2 ms de cargar NVGRM, justo al mover BAR1 (lo esperado: el kernel seguía
+  escribiendo en 0x840000000).
+- La pantalla siguió negra porque `getConsoleInfo` da `v_baseAddr = 0x840000001`: en x86 los dos bits bajos son
+  indicadores (bit 0: dirección física). D-K32 la tradujo a 0x7c00000001, que no es la base de BAR1, así que el RM
+  no reservó la consola y NVKMS informó `vtFb base 0x0 size 0`.
+- A los 278 s WindowServer provocó un pánico en `IOFramebuffer::open + 0x56b`: `getProvider()` devolvió NULL y open
+  lo usa para `setProperty("AAPL,gray-value", …)`. Es un IOFramebuffer publicado sin proveedor o ya desconectado. En
+  ese arranque cargaron del auxKC del disco el NVRMFB de NullMoth ("driver off - firmware framebuffer … in BAR1 lights
+  the screen", sobre la dirección vieja) y NVGFramebuffer ("holding VGA's framebuffer category"); el log se corta
+  antes del pánico y no dice cuál fue.
+- El texto "Boot args:" del informe de pánico se corta en 255 bytes; `kern.bootargs` del autodump tiene los
+  boot-args completos. No es un límite del kernel.
+
+### D-K34. La consola sigue a BAR1
+
+- `nv_get_screen_info` quita los dos bits indicadores (`& ~3`, como `initialize_screen`) antes de comparar con BAR1.
+- Tras mover BAR1, la capa avisa a la plataforma de la nueva dirección de la consola con
+  `IOPlatformExpert::setConsoleInfo(…, kPEBaseAddressChange)`, como hace IOPCIFamily cuando reubica el dispositivo
+  de la consola: la consola del kernel vuelve a escribir en la misma memoria de vídeo a través de la BAR1 nueva, y
+  quien lea después la información de consola (el RM, los framebuffers) recibe una dirección que la tarjeta
+  decodifica. Línea `NVRM: boot console moved with BAR1` y miga `console-follow`. `xnvgcons=0` lo desactiva.
+- La traducción de D-K32 se queda como respaldo si la plataforma lo rechaza.
+
+### D-K35. IODeviceMemory sigue a los BAR movidos
+
+En el sexto arranque, el probe del NVRMBootFB de NullMoth encontró la consola "in BAR1" en 0x840000000 después del
+traslado: la lista IODeviceMemory del IOPCIDevice seguía con el BAR1 viejo de 64 MiB. Es lo que leen los
+framebuffers y la propia `nvxnu_kpi_pci_info`. Tras colocar BAR1, la capa sustituye la entrada de cada BAR movido
+(etiqueta = registro del BAR, como IOPCIFamily) por el rango nuevo y reemplaza la lista con `setDeviceMemory`, como
+hace el NVRM de NullMoth en el arranque normal (`IODeviceMemory` BAR1 0x7c00000000, 8 GiB).
+
+## 15. Séptimo arranque K1 (2026-12-04 ~18:08Z, build13: D-K34 + D-K35)
+
+Dos intentos. El texto verboso se detuvo en la carga de IONVMeFamily (el momento en que carga NVGRM y mueve BAR1),
+con una línea repetida a medias al pie de la pantalla; luego pantalla negra y el equipo se reinició solo (arrancó
+Windows, la opción por defecto del firmware). No hubo pantalla de pánico (debug=0x100). Lo nuevo frente al sexto,
+que pasó de ese punto, es D-K34 (la consola del kernel pasa a la BAR1 nueva con `kPEBaseAddressChange`) y D-K35
+(IODeviceMemory). Interruptores para aislarlo sin recompilar: `xnvgcons=0` (D-K34) y `xnvgdevmem=0` (D-K35); la
+máscara de los bits indicadores y la traducción de D-K32 siguen activas con ambos.
+
+### D-K36. Consola silenciada tras mover BAR1 (por defecto)
+
+Sin rastro en disco (ni pánico en NVRAM, ni log, ni autodump): reinicio duro. En AMD, una transacción PCIe fallida
+hacia la GPU puede acabar en un reinicio inmediato de la plataforma, y D-K34 hacía que la consola verbosa leyera y
+escribiera en la BAR1 nueva mientras el RM y la GSP ponen en marcha la tarjeta. NullMoth hace lo contrario en este
+mismo Mac: tras colocar BAR1 silencia la consola (`setConsoleInfo(NULL, kPEDisableScreen)`) hasta que el framebuffer
+toma la pantalla. `xnvgcons` elige ahora: 1 (por defecto) silenciarla como NullMoth; 2 moverla a la BAR1 nueva
+(D-K34, el séptimo arranque); 0 dejarla escribir en la dirección vieja, que nadie decodifica (el sexto). En 0 y 1 la
+información de consola de la plataforma conserva la dirección vieja y `nv_get_screen_info` la traduce (D-K32).
+
+## 16. Octavo arranque K1 (2026-12-04 13:17 hora local, build13 con xnvgcons=0)
+
+Igual que el séptimo: OpenCore entregó el control al kernel (EXITBS:START 13:17:33) y no quedó nada del arranque en
+el log, ni pánico, ni migas, ni autodump. Reinicio duro. Mover la consola (D-K34) no era la causa, o no la única.
+Frente al sexto (build12, sin reinicio) quedan dos cambios de build13: D-K35 (IODeviceMemory) y la máscara de los
+bits de la consola, con la que el RM ahora sí reconoce la consola en la base de BAR1 y toma el camino que conserva
+su mapeo BAR1 (`bPreserveBar1ConsoleEnabled`), que en el sexto no se activó.
+
+### D-K37. Interruptor para la consola del RM
+
+`xnvgrmcons=0` hace que `nv_get_screen_info` no dé consola al RM (como en el sexto en la práctica). Con
+`xnvgdevmem=0` (D-K35) y `xnvgcons=0` (consola del kernel sin tocar), un arranque con los tres reproduce el sexto;
+quitando uno cada vez se aísla la causa.
+
+## 17. Noveno y décimo arranque K1 (build12, 13:26, 13:35 y 13:50 hora local)
+
+- 9a/9b (`nvgfb=7`): arranque completo, BAR1 8 GiB, RM `ready`, NVKMS, NVGFramebuffer publicado con proveedor. Pantalla
+  negra por `nvgfbwait`: WindowServer no pudo mapear el framebuffer (0xe00002c2) y CoreDisplay abortó en bucle. logd
+  cayó por su vigilante: el hilo de matching de la GPU pasaba segundos escribiendo en la consola verbosa, que apuntaba
+  a la dirección vieja de BAR1 (cada acceso a una dirección que nadie decodifica es lentísimo). D-K36 lo evita.
+- 10 (`nvgfb=5`, sin kextlog): **primer arranque K1 hasta el escritorio con el driver propio**. NVGFB encendió la
+  cabeza 0 a 1920x1080 con el patrón, WindowServer abrió el framebuffer (cambió a 800x600) y la sesión de usuario
+  arrancó; la sesión remota funcionó dentro. El monitor siguió negro (en estudio con el hilo de NVGFramebuffer:
+  apertura que cambia de base con el modo, energía no registrada, modo 0 inicial, EDID no publicado).
+
+### D-K38. Número de CPU estable dentro de rm_isr
+
+El décimo arranque registró nueve veces `pThreadNode->cpuNum == osGetCurrentProcessorNumber()` (thread_state.c:962):
+el RM guarda el estado de hilo de su ISR sin cerrojo por número de CPU, y Linux llama a `rm_isr` en IRQ dura, fijo a
+una CPU. Aquí `rm_isr` corre en el hilo del work loop de la GPU (D-K13), que XNU puede migrar entre la entrada y la
+salida, y el estado guardado en una CPU se buscaba luego en otra. Dentro de `rm_isr`, `os_get_cpu_number` devuelve
+ahora la ranura ISR del hilo: estable durante toda la llamada y única entre los hilos que están dentro de `rm_isr` a
+la vez, como lo es una CPU en Linux.
+
+## 18. Décimo (continuación) y undécimo arranque K1: primera imagen y escalera completa
+
+- 10, monitor: el menú del monitor decía 800x600 a 60 Hz por HDMI con retroiluminación. El modo, la SOR y el enlace
+  HDMI funcionaban con nuestro RM y lo escaneado era negro, patrón incluido. Causa (hilo NVGFramebuffer, 19a6499):
+  NVGFB mandaba `olutFpNormScale = 0` en cada modeset, la KAPI lo pasa siempre y `HEAD_SET_OLUT_FP_NORM_SCALE`
+  multiplicaba cada píxel por cero.
+- 10, escalera (`k1-boot10-ladder`): L1–L5 y R6 PASS. R7 falló en la segunda pasada de una ida y vuelta de 1 MiB
+  de VRAM ya creados los canales; R6 pasa la misma secuencia. En el undécimo no se reprodujo: las dos pasadas usan
+  la misma dirección BAR1 (0x7c00a00000 = BAR1 + 10 MiB, ec0bc40 la registra). Queda como intermitente.
+- 11 (14:18 hora local, build12 + display-out13 + NVGFramebuffer 19a6499 en el auxKC, `nvgfb=5`): **primera imagen
+  con la pila propia** (NVGRM + NVKMS en NVGDisplay + NVGFramebuffer). La sonda de escaneo relee por un mapeo nuevo
+  de la apertura BAR1 lo que dibujó (got == want) y cuenta 30 vblanks en 500 ms. WindowServer eligió 800x600 porque
+  IODisplay no leía el EDID (arreglado en 7f90fd8, pendiente de instalar).
+- 11, escalera: **`K1 RUN PASS up to R8`** (`k1-boot11-r8b`), 0 Xid, el escritorio siguió en pantalla.
+  - R7: un release de semáforo (39 µs), dos copias en memoria del sistema (16 KiB) y cuatro copias a VRAM (32 KiB),
+    ejecutadas por la GPU y verificadas.
+  - R8: el ICD Vulkan 620.70.06 (cinco módulos) crea el dispositivo en la RTX 5050 (Vulkan 1.4.357, heap de VRAM de
+    8546942976 bytes), asigna memoria HOST_VISIBLE | HOST_COHERENT y la GPU rellena 4 KiB: 1024/1024 palabras.
+  - Dos fallos nuestros por el camino: `nvg_vfd_submit_probe` dejaba rc en el EBADF de `find()` y nunca llamaba a
+    `submit_one` en un envío sin copia (42f80e2), y a R8 le faltaban `--full-closure --rm-query --rm-roots`
+    (7e3bf38). R8 necesita entradas locales que no están en git (vendor-local/, los inventarios .json, el runtime
+    TLS); k1-run.sh las comprueba antes y `prepare` compila el runtime TLS.
