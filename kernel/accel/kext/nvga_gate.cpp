@@ -3,7 +3,8 @@
 //
 // NVGA matches the NVIDIA display function in the IOAccelerator match category (Info.plist), and probe() accepts it
 // only if all of these hold, so that on the normal boot and on any boot without NVGRM it never attaches:
-//   1. boot-arg nvga=1 (opt-in; the K1 USB entry adds it, the internal disk never does);
+//   1. boot-arg nvga=1 (opt-in; the K1 USB entry adds it, the internal disk never does). The kext itself sits in the
+//      auxiliary KC, which every boot sees (Info.plist.in), so this gate is what keeps the normal boot unaffected;
 //   2. the running build is the one the family layer was generated for (kern.osversion == NVGA_IOFAM_BUILD): the
 //      vtable table is per build, and a different build must regenerate it (tools/iofam_contract.py) first;
 //   3. XnuNvgRM (NVGRM, K1) is attached to the same PCI function.
