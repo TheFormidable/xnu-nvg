@@ -49,3 +49,17 @@ guard saw a fault-counter or WindowServer change.
 `--math metal` (default) sends precise `air.*` math, plain `fdiv` and half `fma`/`rsqrt` through the library.
 `--math approx` keeps the earlier lowering. `tools/build_payload.py` takes `A2N_ARGS="--math approx"`, which
 reproduces the earlier payload exactly; the 51 MetalTest shaders of capture n7 give the same NVuc sizes and status.
+
+## FPS A/B payloads
+
+`interpose/payload/ulp-metal/` and `interpose/payload/ulp-approx/` hold the same 54 GLVCs as `n18l.map`, rebuilt from
+capture n7 by `tools/build_payload.py` (57 shaders ok in both modes, no local-memory section) with air2nvvm's default
+`--math metal` and with `A2N_ARGS="--math approx"`, then given their own dp/cgopts by `tools/dp_template.py payload`
+(the same step that makes `payload/own`; run on `payload/` it reproduces `payload/own` byte for byte).
+`dp_template.py check` on capture n7: 88/88 compiles with the driver's dp and cgopts in both sets. `ulp-approx` equals
+`payload/own` except for six GLVCs whose declarations are in a different order (halfOracle, hazardRead, incr,
+mathOracle, sampleCompare, samplerModes; same size). Mac:
+
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS="ulp-metal ulp-approx" s145/air2nvvm-run.sh u2 900 --tests-only
+
+(without `--tests-only` for the n11 scene's FPS).
