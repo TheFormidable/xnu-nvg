@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Host test of nvg_s3_twin (native/test_s3_blob.sh): the twins of pb24 build, refuse bad specs, and (when spirv-val is
+ * on PATH, which CI does not require) validate as Vulkan 1.0 SPIR-V. */
+#include "nvg_s3_twin.h"
+#include <stdio.h>
+#include <stdlib.h>
+static int check(const char *name, const struct nvg_s3_twin_spec *s, int want_ok, const char *dir) {
+    uint32_t w[2048]; size_t n = nvg_s3_twin_spirv(s, w, 2048);
+    if (!want_ok) { if (n) { printf("FAIL %s: accepted\n", name); return 1; } return 0; }
+    if (!n || n > 2048 || w[0] != 0x07230203u) { printf("FAIL %s: %zu words\n", name, n); return 1; }
+    if (nvg_s3_twin_spirv(s, w, 4) != n) { printf("FAIL %s: size query\n", name); return 1; }
+    nvg_s3_twin_spirv(s, w, 2048);
+    char path[512]; snprintf(path, sizeof path, "%s/%s.spv", dir, name);
+    FILE *f = fopen(path, "wb"); if (!f || fwrite(w, 4, n, f) != n || fclose(f)) { printf("FAIL write %s\n", path); return 1; }
+    printf("%s %zu words\n", name, n);
+    return 0;
+}
+int main(int argc, char **argv) {
+    const char *dir = argc > 1 ? argv[1] : ".";
+    int bad = 0;
+    struct nvg_s3_twin_spec g = { 0 }; g.frag_coord = 3; g.out_type = NVG_S3_TWIN_U32; g.out_size = 1;
+    bad |= check("twg", &g, 1, dir);
+    struct nvg_s3_twin_spec g3 = g; g3.n_inputs = 2;
+    g3.in[0] = (struct nvg_s3_twin_input){ 0, 2, 1, NVG_S3_TWIN_F32, NVG_S3_TWIN_SMOOTH, 0 };
+    g3.in[1] = (struct nvg_s3_twin_input){ 1, 1, 1, NVG_S3_TWIN_U32, NVG_S3_TWIN_FLAT, 0 };
+    bad |= check("tw3", &g3, 1, dir);
+    struct nvg_s3_twin_spec all = g3; all.n_inputs = 3; all.in[0].read = 3; all.in[0].aux = NVG_S3_TWIN_SAMPLE;
+    all.in[2] = (struct nvg_s3_twin_input){ 5, 4, 10, NVG_S3_TWIN_I32, NVG_S3_TWIN_FLAT, 0 };
+    all.frag_coord = 15; all.point_coord = 3; all.builtins = 31; all.out_type = NVG_S3_TWIN_F32; all.out_size = 4;
+    bad |= check("twall", &all, 1, dir);
+    struct nvg_s3_twin_spec b = g3; b.in[1].interp = NVG_S3_TWIN_SMOOTH; bad |= check("int-not-flat", &b, 0, dir);
+    b = g3; b.in[1].location = 0; bad |= check("same-location", &b, 0, dir);
+    b = g3; b.in[0].read = 4; bad |= check("read-past-size", &b, 0, dir);
+    b = g3; b.in[0].read = 0; bad |= check("read-nothing", &b, 0, dir);
+    printf("TWIN %s\n", bad ? "FAIL" : "PASS");
+    return bad;
+}

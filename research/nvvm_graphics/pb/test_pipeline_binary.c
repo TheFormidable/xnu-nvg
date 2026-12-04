@@ -52,6 +52,7 @@
 #include "pb_spv.h"
 #include "nvg_s3_keys.h"
 #include "nvg_s3_donor_spv.h"
+#include "nvg_s3_twin.h"
 
 #ifndef VK_KHR_pipeline_binary
 #error "these Vulkan headers have no VK_KHR_pipeline_binary (set NVG_VULKAN_INCLUDE to newer headers)"
@@ -401,13 +402,24 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
         NULL, &cb, NULL, g.pl, g.rp, 0, VK_NULL_HANDLE, -1 };
     int bad = 0; uint32_t nb = 0; double t0;
     if (mode == 4) {
-        /* P14 (pb21, NVG_PB_GFX=4 NVG_PB_GKEY=<v>,<f> with v in gv, gv2, g3v, tv, dv and f in gf, gf2, g3f, tf, tf2, tf3, df): the keys of a pipeline of
+        /* P14 (pb21, NVG_PB_GFX=4 NVG_PB_GKEY=<v>,<f> with v in gv, gv2, g3v, tv, dv and f in gf, gf2, g3f, tf, tf2, tf3, twg, tw3, df): the keys of a pipeline of
          * P11's create info with those shaders (dv/df: nvg_s3_keys' donors), never run; then P12 as mode 2 with them */
         const char *gk = getenv("NVG_PB_GKEY") ? getenv("NVG_PB_GKEY") : "dv,df";
-        static const struct { const char *n; const uint32_t *p; size_t sz; } sh[] = {
+        /* pb24: twg / tw3, the twins nvg_s3_twin generates from g.frag's and g3.frag's interfaces (what each reads live:
+         * gl_FragCoord.xy; and uv.x smooth at location 0, k flat uint at location 1) */
+        static uint32_t tw[2][1024]; size_t twn[2];
+        struct nvg_s3_twin_spec ts = { 0 }; ts.frag_coord = 3; ts.out_type = NVG_S3_TWIN_U32; ts.out_size = 1;
+        twn[0] = nvg_s3_twin_spirv(&ts, tw[0], 1024);
+        ts.n_inputs = 2;
+        ts.in[0] = (struct nvg_s3_twin_input){ 0, 2, 1, NVG_S3_TWIN_F32, NVG_S3_TWIN_SMOOTH, 0 };
+        ts.in[1] = (struct nvg_s3_twin_input){ 1, 1, 1, NVG_S3_TWIN_U32, NVG_S3_TWIN_FLAT, 0 };
+        twn[1] = nvg_s3_twin_spirv(&ts, tw[1], 1024);
+        if (!twn[0] || twn[0] > 1024 || !twn[1] || twn[1] > 1024) FAIL("P14 twin");
+        const struct { const char *n; const uint32_t *p; size_t sz; } sh[] = {
             { "gv", gv_spv, sizeof gv_spv }, { "gv2", gv2_spv, sizeof gv2_spv }, { "g3v", g3v_spv, sizeof g3v_spv },
             { "tv", tvv_spv, sizeof tvv_spv }, { "dv", nvg_s3_donor_v, sizeof nvg_s3_donor_v },
             { "gf", gf_spv, sizeof gf_spv }, { "gf2", gf2_spv, sizeof gf2_spv }, { "g3f", g3f_spv, sizeof g3f_spv },
+            { "twg", tw[0], twn[0] * 4 }, { "tw3", tw[1], twn[1] * 4 },
             { "tf", tff_spv, sizeof tff_spv }, { "tf2", tf2f_spv, sizeof tf2f_spv }, { "tf3", tf3f_spv, sizeof tf3f_spv }, { "df", nvg_s3_donor_f, sizeof nvg_s3_donor_f } };
         const uint32_t *v = nvg_s3_donor_v, *f = nvg_s3_donor_f; size_t vn = sizeof nvg_s3_donor_v, fn = sizeof nvg_s3_donor_f;
         const char *fs_ = strchr(gk, ',') ? strchr(gk, ',') + 1 : "df";
