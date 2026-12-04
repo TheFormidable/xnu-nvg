@@ -84,11 +84,15 @@
     NVGMTLLog("argument encoders are not supported yet (buffer %lu of %s)", (unsigned long)i, _name.UTF8String);
     return nil;
 }
+/* MTLFunction still declares this method with the deprecated MTLArgument type */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 - (id<MTLArgumentEncoder>)newArgumentEncoderWithBufferIndex:(NSUInteger)i reflection:(MTLAutoreleasedArgument *)r
 {
     if (r) *r = nil;
     return [self newArgumentEncoderWithBufferIndex:i];
 }
+#pragma clang diagnostic pop
 @end
 
 /* ==== libraries ===================================================================================================== */
