@@ -177,7 +177,7 @@ attributes #6 = { nounwind willreturn memory(none) }
 !llvm.module.flags = !{!0, !1, !2, !3, !4, !5, !6, !7, !8}
 !air.object = !{!9}
 !air.mesh = !{!17, !25, !32}
-!air.fragment = !{!39}
+!air.fragment = !{!39, !900}
 !air.compile_options = !{!46, !47, !48}
 !llvm.ident = !{!49}
 !air.version = !{!50}
@@ -243,3 +243,17 @@ attributes #6 = { nounwind willreturn memory(none) }
 !56 = !{!"omnipotent char", !57, i64 0}
 !57 = !{!"Simple C++ TBAA"}
 !58 = !{!54, !55, i64 4}
+!900 = !{ptr @fragPos, !40, !901}
+!901 = !{!43}
+
+define i32 @fragPos(<4 x float> %0) local_unnamed_addr #3 {
+  %2 = shufflevector <4 x float> %0, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %3 = tail call <2 x i32> @air.convert.u.v2i32.f.v2f32(<2 x float> %2) #6
+  %4 = extractelement <2 x i32> %3, i64 0
+  %5 = extractelement <2 x i32> %3, i64 1
+  %6 = shl i32 %5, 6
+  %7 = add i32 %6, %4
+  %8 = mul i32 %7, 3
+  %9 = add i32 %8, 1
+  ret i32 %9
+}
