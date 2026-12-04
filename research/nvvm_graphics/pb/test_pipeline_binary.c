@@ -387,9 +387,10 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     E(CmdEndRenderPass) E(CmdDraw) E(CmdCopyImageToBuffer)
     struct gfx g = { 0 };
     g.begin = CmdBeginRenderPass; g.end = CmdEndRenderPass; g.draw = CmdDraw; g.copy = CmdCopyImageToBuffer;
-    /* P16 (pb30, NVG_PB_GFX=6): P11/P12 with g.mesh in place of g.vert (VK_EXT_mesh_shader), binaries as mesh-<i> */
-    int meshm = mode == 6;
-    if (meshm) { mode = 1; if (!(g.mesh = (PFN_vkCmdDrawMeshTasksEXT)gdpa(dev, "vkCmdDrawMeshTasksEXT"))) FAIL("missing vkCmdDrawMeshTasksEXT"); }
+    /* P16 (pb30, NVG_PB_GFX=6): P11/P12 with g.mesh in place of g.vert (VK_EXT_mesh_shader), binaries as mesh-<i>;
+     * NVG_PB_GFX=7 (pb31): P12 alone from the mesh-<i> files (or NVG_PB_GFX_IN's) of an earlier process */
+    int meshm = mode == 6 || mode == 7;
+    if (meshm) { mode = mode == 7 ? 2 : 1; if (!(g.mesh = (PFN_vkCmdDrawMeshTasksEXT)gdpa(dev, "vkCmdDrawMeshTasksEXT"))) FAIL("missing vkCmdDrawMeshTasksEXT"); }
     VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, N * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 0, 0, NULL };
     if (CreateBuffer(dev, &bi, NULL, &g.buf)) FAIL("P11 buffer");
     VkMemoryRequirements req; GetBufferMemoryRequirements(dev, g.buf, &req);
@@ -531,7 +532,7 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
         hex("P14 fragment key", donor_keys.key[NVG_S3_KEY_FRAGMENT], NVG_S3_KEY_SIZE);
         have_donor = 1; mode = 2;
     }
-    const char *gin = meshm ? "mesh" : mode == 2 && getenv("NVG_PB_GFX_IN") ? getenv("NVG_PB_GFX_IN") : "gfx";   /* pb13: <prefix>-<i> */
+    const char *gin = meshm && !(mode == 2 && getenv("NVG_PB_GFX_IN")) ? "mesh" : mode == 2 && getenv("NVG_PB_GFX_IN") ? getenv("NVG_PB_GFX_IN") : "gfx";   /* pb13: <prefix>-<i> */
     if (donate_like(dev, gdpa, "P12", NULL, &gpci)) FAIL("P12 donate_like");
     if (mode == 2) {   /* P12 alone, in a process that never compiled the shaders: the files of an earlier process */
         char path[600];
@@ -862,9 +863,9 @@ int main(int argc, char **argv) {
     float prio = 1; VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, fam, 1, &prio };
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, m5.maintenance5 ? (void *)&m5_on : NULL, 0, 1, &qci, 0, NULL,
                                nexts, exts, NULL };
-    /* P16 (NVG_PB_GFX=6) only: VK_EXT_mesh_shader with meshShader, nothing else changes for the other phases */
+    /* P16 (NVG_PB_GFX=6, 7) only: VK_EXT_mesh_shader with meshShader, nothing else changes for the other phases */
     VkPhysicalDeviceMeshShaderFeaturesEXT msf_on = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT, NULL, VK_FALSE, VK_TRUE };
-    if (getenv("NVG_PB_GFX") && atoi(getenv("NVG_PB_GFX")) == 6) {
+    if (getenv("NVG_PB_GFX") && (atoi(getenv("NVG_PB_GFX")) == 6 || atoi(getenv("NVG_PB_GFX")) == 7)) {
         msf_on.pNext = (void *)dci.pNext; dci.pNext = &msf_on;
         exts[nexts++] = "VK_EXT_mesh_shader"; dci.enabledExtensionCount = nexts;
     }
