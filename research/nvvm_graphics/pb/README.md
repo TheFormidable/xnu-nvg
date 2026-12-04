@@ -196,3 +196,5 @@ pb31 (`pb-gkey-run.sh --meshinj pb31 60`): air2nvvm's own mesh stage (payload/me
 and the hand-written per-thread mt2, no SPIR-V, dp/cgopts from interpose/dp-templates/model-5268) substituted for g.mesh
 under the hook with only the pipeline-state keys of the driver, drawn; then from its exported binaries alone, no hook.
 
+pb31 result: PASS (dmt, emt, dmt2, emt2: 4096/4096; SUBSTITUTE model=5268 compile rc=0 with state(7 keys)). The exported
+mesh-1 binaries hold air2nvvm's NVuc (found in the inflated blob), and emt/emt2 drew from them with no hook and no SPIR-V.
