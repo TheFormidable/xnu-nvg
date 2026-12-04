@@ -1623,7 +1623,7 @@ int main(int argc, char **argv) {
   Ctx *Xp = nullptr;
   std::string stageForJson;
   try {
-    std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg; unsigned amplification = 1;
+    std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg; unsigned amplification = 1;
     for (int i = 1; i < argc; ++i) {
       std::string a = argv[i];
       auto next = [&]() -> std::string { if (i + 1 >= argc) fail("stage", "missing value for " + a); return argv[++i]; };
@@ -1642,11 +1642,12 @@ int main(int argc, char **argv) {
       else if (a == "--ssbo") ssboArg = next();
       else if (a == "--tex-heap") texHeap = true;
       else if (a == "--static-sampler-base") staticSmpBase = std::stoul(next());
+      else if (a == "--visible") visibleArg = next();
       else in = a;
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
                                   "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify] [--fc-default] [--amplification n] "
-                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b]");
+                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] [--visible f,..]");
     static LLVMContext C;
     std::unique_ptr<Module> Mp = loadModule(in, entryName, C);
     Module &M = *Mp;
@@ -1773,6 +1774,76 @@ int main(int argc, char **argv) {
       for (Function *f : ctorFns) { f->removeDeadConstantUsers(); if (f->use_empty()) f->eraseFromParent(); }
     }
 
+    // ---- visible function tables ----
+    // air.get_function_pointer_visible_function_table(table, i) gives a pointer the caller calls indirectly. NVIDIA's
+    // compiler gets one function with no function pointers, so (as MetalTest's SPIR-V translator does, n7 capture
+    // 099) the table is a buffer of 64-bit entries holding a function's id, 1 + its position among the visible
+    // functions linked into the pipeline (--visible f,g,..; by default every !air.visible function in module order),
+    // and each indirect call becomes a switch over those ids with a direct call per case, inlined later. An id that
+    // names no linked function (an empty or foreign entry: undefined in Metal) gives the zero value, as there.
+    if (Function *gfp = M.getFunction("air.get_function_pointer_visible_function_table")) {
+      std::vector<Function *> vis;
+      if (!visibleArg.empty()) {
+        for (StringRef rest = visibleArg; !rest.empty();) {
+          auto [item, tail] = rest.split(','); rest = tail;
+          Function *f = M.getFunction(item);
+          if (!f || f->isDeclaration()) fail("metadata", "--visible names no function defined here: " + item.str());
+          vis.push_back(f);
+        }
+      } else if (NamedMDNode *nm = M.getNamedMetadata("air.visible")) {
+        for (MDNode *n : nm->operands())
+          if (auto *f = dyn_cast_or_null<Function>(cast<ValueAsMetadata>(n->getOperand(0))->getValue()->stripPointerCasts())) vis.push_back(f);
+      }
+      IRBuilder<> VB(C);
+      for (User *u : make_early_inc_range(gfp->users())) {
+        auto *ci = dyn_cast<CallInst>(u);
+        if (!ci) fail("metadata", "visible function table accessor used other than by a call");
+        VB.SetInsertPoint(ci);
+        Value *tbl = ci->getArgOperand(0), *idx = VB.CreateZExtOrTrunc(ci->getArgOperand(1), VB.getInt64Ty());
+        Value *ent = VB.CreateInBoundsGEP(VB.getInt64Ty(), tbl, idx);
+        Value *id = VB.CreateTrunc(VB.CreateAlignedLoad(VB.getInt64Ty(), ent, Align(8)), VB.getInt32Ty(), "visible.id");
+        std::vector<Value *> work(ci->user_begin(), ci->user_end());  // the pointer's casts and calls (calls: nulled)
+        std::vector<CallInst *> calls;
+        for (size_t w = 0; w < work.size(); ++w) {
+          Value *x = work[w];
+          if (auto *c = dyn_cast<CallInst>(x); c && c->isIndirectCall() && std::find(work.begin(), work.end(), c->getCalledOperand()) != work.end()) { calls.push_back(c); work[w] = nullptr; continue; }
+          if (isa<BitCastInst>(x) || isa<AddrSpaceCastInst>(x)) { for (User *uu : x->users()) work.push_back(uu); continue; }
+          if (x != ci) fail("metadata", "a visible function pointer used other than to call it");
+        }
+        work.insert(work.begin(), ci);
+        for (CallInst *c : calls) {
+          // split at the call: a switch over the ids, a block per linked function of this signature, a phi
+          BasicBlock *bb = c->getParent();
+          BasicBlock *after = bb->splitBasicBlock(c, "visible.after");
+          bb->getTerminator()->eraseFromParent();
+          VB.SetInsertPoint(bb);
+          BasicBlock *def = BasicBlock::Create(C, "visible.none", bb->getParent(), after);
+          SwitchInst *sw = VB.CreateSwitch(id, def);
+          Type *rt = c->getType();
+          PHINode *phi = nullptr;
+          if (!rt->isVoidTy()) { VB.SetInsertPoint(&*after->begin()); phi = VB.CreatePHI(rt, vis.size() + 1, "visible.ret"); }
+          VB.SetInsertPoint(def); VB.CreateBr(after);
+          if (phi) phi->addIncoming(Constant::getNullValue(rt), def);
+          std::vector<Value *> args(c->arg_begin(), c->arg_end());
+          for (size_t k = 0; k < vis.size(); ++k) {
+            if (vis[k]->getFunctionType() != c->getFunctionType()) continue;  // another signature: never this call's target
+            BasicBlock *cb = BasicBlock::Create(C, "visible." + vis[k]->getName(), bb->getParent(), after);
+            VB.SetInsertPoint(cb);
+            CallInst *dc = VB.CreateCall(vis[k], args);
+            VB.CreateBr(after);
+            sw->addCase(VB.getInt32(k + 1), cb);
+            if (phi) phi->addIncoming(dc, cb);
+          }
+          if (phi) c->replaceAllUsesWith(phi);
+          c->eraseFromParent();
+        }
+        for (auto it = work.rbegin(); it != work.rend(); ++it)
+          if (auto *I = dyn_cast_or_null<Instruction>(*it); I && I->use_empty()) I->eraseFromParent();
+      }
+      if (!gfp->use_empty()) fail("metadata", "visible function table accessor still used");
+      gfp->eraseFromParent();
+    }
+
     // ---- main_4 ----
     Function *entry = Function::Create(FunctionType::get(Type::getVoidTy(C), false), GlobalValue::ExternalLinkage, "main_4", M);
     entry->addFnAttr(Attribute::NoInline);
@@ -1821,7 +1892,7 @@ int main(int argc, char **argv) {
         Value *s = B.CreateShuffleVector(x, m);
         return et->isIntegerTy(32) ? s : B.CreateZExtOrTrunc(s, ty);
       };
-      if (kind == "air.buffer" || kind == "air.indirect_buffer") {
+      if (kind == "air.buffer" || kind == "air.indirect_buffer" || kind == "air.visible_function_table") {
         int loc = after(n, "air.location_index");
         if (loc < 0) fail("metadata", "buffer without location_index");
         if (!ty->isPointerTy()) fail("resource", "a buffer argument passed by value");

@@ -49,6 +49,24 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 19 (visibleCaller: visible function tables)
+
+visibleCaller calls one of two `[[visible]]` functions through a `visible_function_table`
+(`air.get_function_pointer_visible_function_table(table, i)`, then an indirect call). NVIDIA's compiler gets one
+function without function pointers, so air2nvvm does what MetalTest's SPIR-V translator does (n7 capture 099): the
+table is a buffer argument of 64-bit entries holding a function id, 1 + the function's position among the visible
+functions linked into the pipeline (`--visible f,g,..`; by default every `!air.visible` function in module order,
+which is MetalTest's), and each indirect call becomes a switch over those ids with a direct call per function of the
+call's signature, inlined afterwards. An id that names no linked function gives the zero value, as in the
+translator's SPIR-V (calling such an entry is undefined in Metal). On the CPU ours is the driver's SASS instruction for
+instruction (48, with the jump-table sections 16 and 0x1210 the driver's has), and so is the hook's own path (33
+record words from the layout). n7g: 58 shaders ok, the other GLVCs byte-identical. `n19l.map` is `n18l.map` plus
+visibleCaller (MetalTest's visible_function_table test).
+
+Window n19:
+
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n19l s145/air2nvvm-run.sh n19 900 --tests-only
+
 ### Payload round 18 (tessVert: tessellation evaluation)
 
 tessVert is a post-tessellation vertex function (`[[patch(quad, 4)]]`), which MetalTest's SPIR-V gives the ICD as a
