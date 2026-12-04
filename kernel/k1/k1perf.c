@@ -4,7 +4,7 @@
  * it asks the RM, which asks the GSP, and prints what came back. It sets nothing (no PERF_BOOST, no clock or P-state
  * request), so it can run beside a workload from another process to see whether the clocks rise under load.
  *
- *   k1perf RUN_DIR [--seconds N] [--interval-ms M]       (defaults 30 s, 100 ms)
+ *   k1perf RUN_DIR [--seconds N] [--interval-ms M]       (defaults 30 s, 100 ms; RUN_DIR is created if missing)
  *
  * Each interval: NV2080_CTRL_CMD_PERF_GET_CURRENT_PSTATE and the PMU's clock-domain samples published since the last
  * call (NV2080_CTRL_CMD_CLK_PMUMON_CLK_DOMAINS_GET_SAMPLES: programmed GPC, DRAM and NVD clocks and the active GPC
@@ -25,6 +25,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/stat.h>
 
 #include "nvtypes.h"
 #include "nvos.h"
@@ -167,6 +168,10 @@ int main(int argc, char **argv) {
     if (geteuid() == 0) { fprintf(stderr, "k1perf: not as root\n"); return 2; }
     char path[1024];
     snprintf(path, sizeof path, "%s/perf.log", dir);
+    if (mkdir(dir, 0755) && errno != EEXIST) {   /* RUN_DIR itself only; its parent must exist */
+        fprintf(stderr, "k1perf: %s: %s\n", dir, strerror(errno));
+        return 2;
+    }
     journal = open(path, O_WRONLY | O_CREAT | O_EXCL, 0644);
     if (journal < 0) { fprintf(stderr, "k1perf: %s: %s (use a new RUN_DIR)\n", path, strerror(errno)); return 2; }
     /* NVGRM in the K1 boot; NullMoth's NVRM (fable-v0) otherwise, to compare the same readings on both kernels. */
