@@ -2354,6 +2354,17 @@ int main(void){
                 assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)==-1&&*e==22&&!channel_a.status);
                 channel_a.cls=NVG_RM_GPFIFO;
                 assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)&&!channel_a.status&&channel_p.cid==7&&channel_p.error==notifier_a.object);
+                {   /* an engine object before BIND: on a TSG channel (n 0) as RM allows, never on a Device channel (n 1) */
+                    struct nvg_rm_alloc64 early={.root=oroot.object,.parent=channel_a.object,.object=0xfade12f0,.cls=NVG_RM_COMPUTE};
+                    if(n){assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&early)==-1&&*e==22);}
+                    else{
+                        const unsigned ea=engine_allocs,ef=engine_frees;
+                        assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&early)&&!early.status&&engine_allocs==ea+1);
+                        struct nvg_rm_free ef1={.root=oroot.object,.parent=channel_a.object,.object=early.object};
+                        assert(!nvg_guest_root_free(oc,&ef1)&&!ef1.status&&engine_frees==ef+1);
+                        engine_allocs=ea;engine_frees=ef;   /* the counts below are the bound channel's */
+                    }
+                }
                 {   /* NV0080_CTRL_CMD_FIFO_GET_CHANNELLIST: the ChID of this root's channel; an unknown handle goes as 0 */
                     uint32_t lh[2]={channel_a.object,0xdead},lc[2]={0,0};
                     struct {uint32_t count,pad;uint64_t handles,list;} gl={2,0,(uintptr_t)lh,(uintptr_t)lc};
