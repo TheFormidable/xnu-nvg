@@ -65,9 +65,10 @@ static struct {
  * bound to the base manifest's SHA-256, registered with the link bridge as deferred before the
  * namespace freezes and mapped only when the vendor closure dlopen()s it. Ids are fixed: they are the
  * link ids and the TLS ids. */
-#define NOPT 6u
+#define NOPT 9u
 static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" }, { 34u, "ptxjit" },
-                                                                        { 35u, "ngx" }, { 36u, "dlss" }, { 38u, "ngxprobe" } };
+                                                                        { 35u, "ngx" }, { 36u, "dlss" }, { 38u, "ngxprobe" },
+                                                                        { 39u, "dlssd" }, { 40u, "dlssg" }, { 41u, "builtindlssd" } };
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 /* Stage 149: xnu-nvg's own NVML (native/nvml/libnvg_nvml.dylib), a host module with no ELF image. The guest sees it as
@@ -873,7 +874,7 @@ int nvg_inproc_identity(char *out, size_t cap) {
     for (unsigned i = 0; i < M.nmod; i++)
         PUT("%s{\"name\":\"%s\",\"sha256\":\"%s\",\"base\":\"%p\",\"span\":%llu}", i ? "," : "", M.mod[i].name, M.mod[i].sha, (void *)M.mod[i].base, (unsigned long long)M.mod[i].span);
     PUT("]");
-    { char opt[12288]; nvg_inproc_optional(opt, sizeof opt); PUT(",\"optional\":[%s]", opt); }
+    { char opt[24576]; nvg_inproc_optional(opt, sizeof opt); PUT(",\"optional\":[%s]", opt); }
     if (g_ip.fn) PUT(",\"interpose\":{\"path\":\"%s\",\"sha256\":\"%s\",\"replaced\":%u}", g_ip.path, g_ip.sha, g_ip.replaced);
     PUT("}");
     return (int)n;

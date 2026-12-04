@@ -39,11 +39,11 @@ static const char *phases = "0123456";
 static int want(char p) { return strchr(phases, p) != NULL; }
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static void show_optional(const char *when) {
-    char s[12288] = "?"; optional_state(s, sizeof s);
+    char s[24576] = "?"; optional_state(s, sizeof s);
     printf("OPTIONAL %s %s\n", when, s); fflush(stdout);
 }
 static int optional_is(const char *state) {
-    char s[12288] = "", want_s[64]; optional_state(s, sizeof s);
+    char s[24576] = "", want_s[64]; optional_state(s, sizeof s);
     snprintf(want_s, sizeof want_s, "\"state\":\"%s\"", state);
     char *o = strstr(s, "\"slot\":\"libcuda\""), *end = o ? strchr(o, '}') : NULL;   /* libcuda's own object */
     if (!o || !end) return 0;
@@ -495,6 +495,145 @@ out:
     return rc;
 }
 
+/* Stage 149: NGX probe v2 sequence (s148/ngx/v2/ngx-analisis.md section 5): DLSS SR on a gradient+checker pattern
+ * against a CPU bilinear reference, DLAA (in == out), the other quality modes, Ray Reconstruction (DLSS-D) and Frame
+ * Generation / Multi Frame Generation (DLSS-G) against a shifted-pattern reference. Thresholds are provisional; every
+ * number is printed. gpu_ms is the GPU time of one EvaluateFeature (timestamps), never a frame rate, and generated
+ * frames are never counted as rendered frames. */
+typedef struct { uint32_t width, height, compared_pixels, written_pixels, nonfinite_pixels; float mean_abs_err, max_abs_err;
+                 uint32_t max_err_x, max_err_y; float mean_abs_err_rgb[3], out_mean[3], ref_mean[3];
+                 uint32_t sample_x[5], sample_y[5]; float sample_out[5][4], sample_ref[5][4]; float gpu_ms, ref_shift_px; } ngx_stats;
+static int ngx_stats_ok(const char *what, const ngx_stats *st, float mae_max) {
+    printf("%s: %ux%u written=%u compared=%u nonfinite=%u mae=%.4f (rgb %.4f %.4f %.4f) max=%.4f@(%u,%u) out_mean=(%.4f,%.4f,%.4f) ref_mean=(%.4f,%.4f,%.4f) gpu_ms=%.3f shift=%.1f centre out=(%.4f,%.4f,%.4f) ref=(%.4f,%.4f,%.4f)\n",
+           what, st->width, st->height, st->written_pixels, st->compared_pixels, st->nonfinite_pixels, st->mean_abs_err,
+           st->mean_abs_err_rgb[0], st->mean_abs_err_rgb[1], st->mean_abs_err_rgb[2], st->max_abs_err, st->max_err_x, st->max_err_y,
+           st->out_mean[0], st->out_mean[1], st->out_mean[2], st->ref_mean[0], st->ref_mean[1], st->ref_mean[2], st->gpu_ms, st->ref_shift_px,
+           st->sample_out[0][0], st->sample_out[0][1], st->sample_out[0][2], st->sample_ref[0][0], st->sample_ref[0][1], st->sample_ref[0][2]);
+    int ok = st->nonfinite_pixels == 0 && st->written_pixels == st->width * st->height && st->mean_abs_err <= mae_max;
+    for (int c = 0; c < 3; c++) if (fabsf(st->out_mean[c] - st->ref_mean[c]) > 0.02f) ok = 0;
+    return ok;
+}
+static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
+#define G(T, n) T n = (T)g_dlsym(h, #n); if (!n) { printf("RT_PROBE NGX_FAIL missing %s\n", #n); return 2; }
+    typedef int (*f_v)(void); typedef int (*f_u)(uint32_t);
+    typedef int (*f_create2)(VkCommandBuffer, unsigned, unsigned, unsigned, unsigned, int, int);
+    typedef int (*f_eval2)(VkCommandBuffer, unsigned, int); typedef int (*f_stats)(ngx_stats *);
+    typedef int (*f_opt)(unsigned, unsigned, int, unsigned *, unsigned *, unsigned *, unsigned *, unsigned *, unsigned *);
+    typedef int (*f_rrcaps)(int *, int *, unsigned *, int *); typedef int (*f_fgcaps)(int *, int *, unsigned *, int *, unsigned *);
+    typedef int (*f_fgcreate)(VkCommandBuffer, unsigned, unsigned, VkFormat); typedef int (*f_fgeval)(VkCommandBuffer, int, int, unsigned, unsigned, int);
+    G(f_v, nvg_ngx_probe_api_version) G(f_u, nvg_ngx_probe_set_queue_family) G(f_opt, nvg_ngx_probe_dlss_optimal)
+    G(f_create2, nvg_ngx_probe_dlss_create2) G(f_eval2, nvg_ngx_probe_dlss_eval2) G(f_stats, nvg_ngx_probe_dlss_stats) G(f_v, nvg_ngx_probe_dlss_release)
+    G(f_rrcaps, nvg_ngx_probe_rr_caps) G(f_create2, nvg_ngx_probe_rr_create) G(f_eval2, nvg_ngx_probe_rr_eval) G(f_stats, nvg_ngx_probe_rr_stats) G(f_v, nvg_ngx_probe_rr_release)
+    G(f_fgcaps, nvg_ngx_probe_fg_caps) G(f_fgcreate, nvg_ngx_probe_fg_create) G(f_fgeval, nvg_ngx_probe_fg_eval) G(f_stats, nvg_ngx_probe_fg_stats) G(f_v, nvg_ngx_probe_fg_release)
+#undef G
+    printf("NGX probe api_version=%d\n", nvg_ngx_probe_api_version());
+    nvg_ngx_probe_set_queue_family(fam);
+    PFN_vkGetDeviceProcAddr saved = gdpa; gdpa = ngdpa;
+    D(vkGetDeviceQueue) D(vkCreateCommandPool) D(vkAllocateCommandBuffers) D(vkBeginCommandBuffer) D(vkEndCommandBuffer)
+    D(vkResetCommandPool) D(vkDestroyCommandPool)
+    VkQueue q; vkGetDeviceQueue(dev, fam, 0, &q);
+    VkCommandPoolCreateInfo cpci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, 0, fam };
+    VkCommandPool pool; if (vkCreateCommandPool(dev, &cpci, NULL, &pool)) { gdpa = saved; printf("RT_PROBE NGX_FAIL command pool\n"); return 2; }
+    VkCommandBufferAllocateInfo cai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, pool, 0, 1 };
+    VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL };
+    VkCommandBuffer cmd; int rc = 0, r; ngx_stats st;
+    /* one recorded call, submitted and waited; r is the call's NVSDK_NGX_Result */
+#define RUN(label, call) do { vkResetCommandPool(dev, pool, 0); vkAllocateCommandBuffers(dev, &cai, &cmd); vkBeginCommandBuffer(cmd, &cbi); \
+        r = (call); vkEndCommandBuffer(cmd); printf("%s -> 0x%x\n", label, r); fflush(stdout); if (r == 1) submit_wait(dev, q, cmd, label); } while (0)
+    /* 1. DLSS SR Quality 960x540 -> 1920x1080 on the pattern */
+    int sr_ok = 1;
+    RUN("DLSS SR create2 960x540->1920x1080 Quality", nvg_ngx_probe_dlss_create2(cmd, 960, 540, 1920, 1080, 2, (1 << 1) | (1 << 6)));
+    if (r != 1) sr_ok = 0;
+    for (int i = 0; sr_ok && i < 4; i++) {
+        char l[64]; snprintf(l, sizeof l, "DLSS SR eval2 pattern #%d", i);
+        RUN(l, nvg_ngx_probe_dlss_eval2(cmd, 1, i == 0));
+        if (r != 1 || nvg_ngx_probe_dlss_stats(&st)) { sr_ok = 0; break; }
+        if (!ngx_stats_ok(l, &st, 0.05f) && i == 3) sr_ok = 0;
+    }
+    printf("RT_PROBE DLSS_SR_PATTERN %s\n", sr_ok ? "PASS" : "MISMATCH");
+    nvg_ngx_probe_dlss_release();
+    /* 2. DLAA 1920x1080 -> 1920x1080 */
+    unsigned iw = 0, ih = 0, mnw = 0, mnh = 0, mxw = 0, mxh = 0;
+    r = nvg_ngx_probe_dlss_optimal(1920, 1080, 5, &iw, &ih, &mnw, &mnh, &mxw, &mxh);
+    printf("DLSS optimal DLAA 1920x1080 -> 0x%x in=%ux%u min=%ux%u max=%ux%u\n", r, iw, ih, mnw, mnh, mxw, mxh);
+    int dlaa_ok = r == 1 && iw == 1920 && ih == 1080;
+    if (dlaa_ok) {
+        RUN("DLAA create2 1920x1080", nvg_ngx_probe_dlss_create2(cmd, 1920, 1080, 1920, 1080, 5, 1 << 6));
+        if (r != 1) dlaa_ok = 0;
+        for (int i = 0; dlaa_ok && i < 3; i++) {
+            char l[64]; snprintf(l, sizeof l, "DLAA eval2 pattern #%d", i);
+            RUN(l, nvg_ngx_probe_dlss_eval2(cmd, 1, i == 0));
+            if (r != 1 || nvg_ngx_probe_dlss_stats(&st)) { dlaa_ok = 0; break; }
+            if (!ngx_stats_ok(l, &st, 0.05f) && i == 2) dlaa_ok = 0;
+        }
+        nvg_ngx_probe_dlss_release();
+    }
+    printf("RT_PROBE DLAA %s\n", dlaa_ok ? "PASS" : "MISMATCH");
+    /* 3. the other quality modes, input size from the snippet */
+    static const struct { int pq; const char *name; } modes[] = { { 3, "UltraPerformance" }, { 0, "Performance" }, { 1, "Balanced" }, { 4, "UltraQuality" } };
+    for (unsigned k = 0; k < 4; k++) {
+        iw = ih = 0; r = nvg_ngx_probe_dlss_optimal(1920, 1080, modes[k].pq, &iw, &ih, NULL, NULL, NULL, NULL);
+        printf("DLSS optimal %s -> 0x%x in=%ux%u\n", modes[k].name, r, iw, ih);
+        if (r != 1 || !iw || !ih) { printf("RT_PROBE DLSS_MODE %s UNAVAILABLE\n", modes[k].name); continue; }
+        int ok = 1; char l[96];
+        snprintf(l, sizeof l, "DLSS %s create2 %ux%u->1920x1080", modes[k].name, iw, ih);
+        RUN(l, nvg_ngx_probe_dlss_create2(cmd, iw, ih, 1920, 1080, modes[k].pq, (1 << 1) | (1 << 6)));
+        if (r != 1) ok = 0;
+        for (int i = 0; ok && i < 2; i++) {
+            snprintf(l, sizeof l, "DLSS %s eval2 pattern #%d", modes[k].name, i);
+            RUN(l, nvg_ngx_probe_dlss_eval2(cmd, 1, i == 0));
+            if (r != 1 || nvg_ngx_probe_dlss_stats(&st)) { ok = 0; break; }
+            if (!ngx_stats_ok(l, &st, 0.05f) && i == 1) ok = 0;
+        }
+        nvg_ngx_probe_dlss_release();
+        printf("RT_PROBE DLSS_MODE %s %s\n", modes[k].name, ok ? "PASS" : "MISMATCH");
+    }
+    /* 4. Ray Reconstruction */
+    int ra = -1, ru = -1, rinit = 0; unsigned rmin = 0;
+    r = nvg_ngx_probe_rr_caps(&ra, &ru, &rmin, &rinit);
+    printf("DLSS RR caps -> 0x%x available=%d needs_update=%d min_driver=%u.%u init_result=0x%x\n", r, ra, ru, rmin >> 16, rmin & 0xffff, (unsigned)rinit);
+    int rr_ok = r == 1 && ra == 1;
+    if (rr_ok) {
+        RUN("DLSS RR create 960x540->1920x1080 Quality", nvg_ngx_probe_rr_create(cmd, 960, 540, 1920, 1080, 2, (1 << 1) | (1 << 6)));
+        if (r != 1) rr_ok = 0;
+        for (int i = 0; rr_ok && i < 4; i++) {
+            char l[64]; snprintf(l, sizeof l, "DLSS RR eval pattern #%d", i);
+            RUN(l, nvg_ngx_probe_rr_eval(cmd, 1, i == 0));
+            if (r != 1 || nvg_ngx_probe_rr_stats(&st)) { rr_ok = 0; break; }
+            if (!ngx_stats_ok(l, &st, 0.10f) && i == 3) rr_ok = 0;
+        }
+        nvg_ngx_probe_rr_release();
+    }
+    printf("RT_PROBE DLSS_RR %s\n", rr_ok ? "PASS" : ra == 1 ? "MISMATCH" : "UNAVAILABLE");
+    /* 5. Frame Generation and Multi Frame Generation (generated frames, measured on their own) */
+    int fa = -1, fu = -1, finit = 0; unsigned fmin = 0, fmax = 0;
+    r = nvg_ngx_probe_fg_caps(&fa, &fu, &fmin, &finit, &fmax);
+    printf("DLSS FG caps -> 0x%x available=%d needs_update=%d min_driver=%u.%u init_result=0x%x multi_frame_count_max=%u\n", r, fa, fu, fmin >> 16, fmin & 0xffff, (unsigned)finit, fmax);
+    int fg_ok = r == 1 && fa == 1, mfg_ok = fg_ok && fmax >= 3;
+    if (fg_ok) {
+        RUN("DLSS FG create 1920x1080 RGBA8", nvg_ngx_probe_fg_create(cmd, 1920, 1080, VK_FORMAT_R8G8B8A8_UNORM));
+        if (r != 1) fg_ok = mfg_ok = 0;
+        if (fg_ok) { RUN("DLSS FG eval reset (0->0)", nvg_ngx_probe_fg_eval(cmd, 0, 0, 1, 1, 1)); if (r != 1 || nvg_ngx_probe_fg_stats(&st)) fg_ok = mfg_ok = 0; else ngx_stats_ok("DLSS FG reset frame", &st, 1.0f); }
+        if (fg_ok) {
+            RUN("DLSS FG eval 0->16 (2x)", nvg_ngx_probe_fg_eval(cmd, 0, 16, 1, 1, 0));
+            if (r != 1 || nvg_ngx_probe_fg_stats(&st) || !ngx_stats_ok("DLSS FG generated frame 1/1", &st, 0.05f)) fg_ok = 0;
+        }
+        for (unsigned i = 1; mfg_ok && i <= 3; i++) {
+            char l[64]; snprintf(l, sizeof l, "DLSS MFG eval 16->32 (4x) frame %u/3", i);
+            RUN(l, nvg_ngx_probe_fg_eval(cmd, 16, 32, 3, i, 0));
+            if (r != 1 || nvg_ngx_probe_fg_stats(&st) || !ngx_stats_ok(l, &st, 0.05f)) mfg_ok = 0;
+        }
+        nvg_ngx_probe_fg_release();
+    }
+    printf("RT_PROBE DLSS_FG %s\n", fg_ok ? "PASS" : fa == 1 ? "MISMATCH" : "UNAVAILABLE");
+    printf("RT_PROBE DLSS_MFG %s\n", mfg_ok ? "PASS" : fa == 1 && fmax >= 3 ? "MISMATCH" : "UNAVAILABLE");
+#undef RUN
+    vkDestroyCommandPool(dev, pool, NULL);
+    gdpa = saved;
+    if (!sr_ok || !dlaa_ok) rc = 1;
+    return rc;
+}
+
 static int ngx_check(void) {
     if (!g_dlopen || !g_dlsym) { printf("RT_PROBE FAIL facade without guest dlopen\n"); return 2; }
     double t0 = now_ms();
@@ -549,6 +688,7 @@ static int ngx_check(void) {
     printf("RT_PROBE DLSS_SR_AVAILABLE %s\n", cr == 1 && avail == 1 ? "YES" : "NO");
     if (cr != 1 || avail != 1) rc = 1;
     else if (want('8')) { int k = dlss_sr_run(h, dev, ngdpa); if (k > rc) rc = k; }
+    if (cr == 1 && avail == 1 && want('9')) { int k = ngx_v2_run(h, dev, ngdpa); if (k > rc) rc = k; }
     int sr = nvg_ngx_probe_shutdown();
     printf("NVSDK_NGX_VULKAN_Shutdown1 -> 0x%x\n", sr);
 dev_out:

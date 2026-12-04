@@ -36,6 +36,14 @@ fi
 if [[ -f ../vendor-local/620.70.06/libnvg_ngx_probe.so ]]; then
   (cd .. && python3 inproc_manifest.py --optional libnvg_ngx_probe.so --output build/nvg-optional-ngxprobe.manifest)
 else rm -f ../build/nvg-optional-ngxprobe.manifest; fi
+# Stage 149: DLSS SDK 310.9.16 Ray Reconstruction (39) and Frame Generation (40) snippets, and the driver's builtin
+# Ray Reconstruction snippet (41), each only when present in the driver root.
+for pair in dlssd:libnvidia-ngx-dlssd.so.310.9.16 dlssg:libnvidia-ngx-dlssg.so.310.9.16 builtindlssd:libnvidia-ngx-builtin-dlssd.so.310.9.0; do
+  stem=${pair%%:*}; file=${pair#*:}
+  if [[ -f ../vendor-local/620.70.06/$file ]]; then
+    (cd .. && python3 inproc_manifest.py --optional "$file" --output "build/nvg-optional-$stem.manifest")
+  else rm -f "../build/nvg-optional-$stem.manifest"; fi
+done
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" inproc/test_inproc_icd.c -o ../build/test_inproc_icd
 # Stage 146 physical probe of the optional module (ray queries, VK_NVX_binary_import, capability dump).
 python3 inproc/gen_rt_probe_spv.py >/dev/null

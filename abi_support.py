@@ -253,7 +253,10 @@ OPTIONAL_WRAPPED.update({('libgcc_s.so.1',v,n):'nvg_'+n for v,names in {
               '_Unwind_GetTextRelBase _Unwind_RaiseException _Unwind_Resume _Unwind_SetGR _Unwind_SetIP',
     'GCC_3.3':'_Unwind_Resume_or_Rethrow','GCC_3.4':'__popcountdi2','GCC_4.2.0':'_Unwind_GetIPInfo'}.items() for n in names.split()})
 # Weak imports an optional module may bind to the reviewed strong wrapper (rtcore: weak pthread_self).
-OPTIONAL_WEAK=set('pthread_self pthread_mutex_lock pthread_mutex_unlock pthread_setaffinity_np pthread_getaffinity_np pthread_cond_wait pthread_cond_broadcast'.split())
+OPTIONAL_WEAK=set('pthread_self pthread_mutex_lock pthread_mutex_unlock pthread_setaffinity_np pthread_getaffinity_np pthread_cond_wait pthread_cond_broadcast pthread_join'.split())
+# Stage 149 (DLSS-D snippets): quick_exit runs only at_quick_exit handlers, which no guest can register here (at_quick_exit
+# is not offered), then _exit without flushing stdio: exactly nvg_worker__exit.
+OPTIONAL_WRAPPED[('libc.so.6','GLIBC_2.10','quick_exit')]='nvg_worker__exit'
 # Unversioned weak references from a static libstdc++ (NGX core): __gthread_active_p() tests
 # __pthread_key_create, so binding it to NULL would silently turn every C++ mutex into a no-op.
 # They bind to the same reviewed bridges as the versioned names.
