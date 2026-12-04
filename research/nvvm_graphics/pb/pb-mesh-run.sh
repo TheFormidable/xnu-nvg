@@ -18,7 +18,8 @@
 #   task  g.task + gmt.mesh: an object stage writing a payload the mesh reads (Metal's object functions)
 #   clip  gmc.mesh: two clip distances per vertex (Metal's clip_distance)
 #   prim  gmp.mesh + gp.frag: the primitive id and a per-primitive output read by the fragment (primitive_id)
-# each must draw 4096/4096; the driver's GLVCs, NVuc and lowering dumps of every stage land in hook-c<set>/.
+# each must draw 4096/4096; the driver's GLVCs, NVuc and lowering dumps of every stage land in hook-c<set>/, and the
+# c runs trace every GLV* call (NVG_AIR2NVVM_TRACE: which GLVDestroy* the ICD calls on what, for nvg_s3_compile).
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, m0/ m1/ probe.log and binaries, hook-m0/}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -47,7 +48,7 @@ one() {   # name, then the probe's environment
 }
 if [ $SETS = 1 ]; then
   for m in task clip prim; do
-    one c$m NVG_PB_MESH_SET=$m NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-c$m" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
+    one c$m NVG_PB_MESH_SET=$m NVG_AIR2NVVM_TRACE=1 NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-c$m" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
     r=$?; [ $r = 3 ] && break
     one n$m NVG_PB_MESH_SET=$m; r=$?; [ $r = 3 ] && break
     ls "$D/hook-c$m" | grep -v glcache | head -12
