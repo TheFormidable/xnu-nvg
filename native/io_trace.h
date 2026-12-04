@@ -5,8 +5,10 @@
 #include <errno.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <stdlib.h>
 static atomic_uint nvg_io_budget;
-#define NVG_IO_ENABLE(name) void name(void){atomic_store(&nvg_io_budget,512);}
+/* NVG_VM_TRACE=1 (diagnostic runs) lifts the budget so late events stay visible */
+#define NVG_IO_ENABLE(name) void name(void){const char *e=getenv("NVG_VM_TRACE");atomic_store(&nvg_io_budget,e&&e[0]=='1'?65536u:512u);}
 static inline int nvg_io_take(void){
     unsigned n=atomic_load(&nvg_io_budget);
     while(n&&!atomic_compare_exchange_weak(&nvg_io_budget,&n,n-1)){}

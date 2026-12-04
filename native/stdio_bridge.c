@@ -185,3 +185,29 @@ int nvg___isoc99_fscanf(FILE *f,const char *fmt,...){
     if(!fmt_ok(fmt,1,1))return invalid();
     va_list ap;va_start(ap,fmt);int old=begin(),v=vfscanf(f,fmt,ap);end(old);va_end(ap);return v;
 }
+
+/* ---------- Stage 149 (NGX core, DLSS snippet) ---------- */
+/* plain glibc vsscanf: same checks as sscanf (GNU %a allocation refused) */
+int nvg_vsscanf(const char *p,const char *fmt,va_list ap){return scan(p,fmt,ap,0);}
+/* glibc vswprintf, rendered by the host's in the C locale. The format must be ASCII so the narrow
+ * conversion checker sees exactly what the host will parse; a longer result is -1 like glibc. */
+#ifdef __APPLE__
+#include <xlocale.h>
+#endif
+#include <locale.h>
+static pthread_once_t wide_once=PTHREAD_ONCE_INIT;
+static locale_t wide_c;
+static void wide_init(void){wide_c=newlocale(LC_ALL_MASK,"C",NULL);}
+int nvg_vswprintf(wchar_t *out,size_t n,const wchar_t *fmt,va_list ap){
+    if(!fmt)return invalid();
+    char narrow[1024];size_t i=0;
+    for(;fmt[i];i++){
+        if(i+1>=sizeof narrow||(uint32_t)fmt[i]>127){*nvg_errno_location()=95;return -1;}
+        narrow[i]=(char)fmt[i];
+    }
+    narrow[i]=0;
+    if(!fmt_ok(narrow,0,0))return invalid();
+    int saved=errno;pthread_once(&wide_once,wide_init);errno=saved;
+    if(!wide_c){*nvg_errno_location()=12;return -1;}
+    int old=begin(),v=vswprintf_l(out,n,wide_c,fmt,ap);end(old);return v;
+}

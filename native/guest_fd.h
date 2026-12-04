@@ -32,6 +32,10 @@ int nvg_guest_empty(void);
 int nvg_guest_fork_allowed(void);
 /* Host-only pin: caller closes returned native duplicate, never exposes it to guest. */
 int nvg_guest_pin_native(int fd);
+/* Host-only, poll/select: readiness pin (HOST and eventfd); see guest_fd.c. */
+int nvg_guest_pin_ready(int fd,int *write_full);
+/* Linux eventfd(2) with its own counter (guest_fd.c EVENT). */
+int nvg_guest_eventfd(unsigned initval,int flags);
 /* Internal worker snapshot. Native copies are CLOEXEC and above every
  * guest fd/action target. Caller closes every nonnegative pin. */
 #define NVG_SPAWN_FD_LIMIT 1024
@@ -51,6 +55,14 @@ int nvg_guest_claim_native(int);
 int nvg_guest_release_claim(int,int);
 /* Internal import restricted to native socket descriptors. */
 int nvg_guest_import_socket(int,int);
+/* Stage 149: socket extras (guest_fd.c). */
+#define NVG_SOCK_SEQPACKET 1u
+int nvg_guest_import_socket_flags(int,int,unsigned);
+int nvg_guest_sock_acquire(int,unsigned *);
+void nvg_guest_sock_release(int);
+void nvg_guest_sock_lock(int,int,int);
+int nvg_guest_sock_bound(int,const char *,int);
+void nvg_guest_seq_io_hook(ssize_t (*)(int,void*,size_t,int));
 int nvg_guest_install_stdio_fd(int,int);
 int nvg_guest_version(int,struct nvg_rm_version *);
 int nvg_guest_ioctl_abi(int,unsigned long,...);

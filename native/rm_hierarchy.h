@@ -68,6 +68,19 @@ _Static_assert(sizeof(struct nvg_fb_info)==1028&&offsetof(struct nvg_fb_info,ent
 #define NVG_RM_LOCAL_MEMORY 0x40u
 #define NVG_VA_RETRY_SYS 2u
 #define NVG_VA_BASE UINT64_C(0x200000000)
+/* NV_VASPACE_ALLOCATION_FLAGS_IS_EXTERNALLY_OWNED (BIT(3)) | ENABLE_PAGE_FAULTING (BIT(6)): the VA space nvidia-uvm owns */
+#define NVG_VA_UVM_OWNED 0x48u
+#define NVG_VA_UVM_BASE UINT64_C(0x1000)
+#define NVG_VA_CUDA_FLAGS 0u
+#define NVG_VA_CUDA_BASE UINT64_C(0x5000000)
+/* nvos.h NV_MEMORY_ALLOCATION_PARAMS, NV50_MEMORY_VIRTUAL's required allocation parameters (128 bytes). */
+struct nvg_mem_alloc_params {uint32_t owner,type,flags,width,height;int32_t pitch;uint32_t attr,attr2,format,compr,zcull,pad;
+    uint64_t range_lo,range_hi,size,alignment,offset,limit,address;uint32_t ctag,vaspace,internal,tag;int32_t numa;uint32_t pad2;};
+_Static_assert(sizeof(struct nvg_mem_alloc_params)==128,"NV_MEMORY_ALLOCATION_PARAMS is 128 bytes");
+/* libcuda's reservation of [0x5000000, 4 GiB) in its second VA space: VIRTUAL | LAZY | FIXED_ADDRESS_ALLOCATE |
+ * MAP_NOT_REQUIRED | MEMORY_HANDLE_PROVIDED | FORCE_MEM_GROWS_DOWN | IGNORE_BANK_PLACEMENT, nothing else. */
+#define NVG_CUDA_RESERVE_FLAGS 0x8c415u
+#define NVG_CUDA_RESERVE_END UINT64_C(0x100000000)
 #define NVG_MEM_MAX UINT64_C(1048576)
 #define NVG_MEM_SYSTEM_ATTR UINT32_C(0x22800000)
 #define NVG_MEM_LOCAL_ATTR UINT32_C(0x18800000)

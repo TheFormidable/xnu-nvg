@@ -12,10 +12,38 @@ done
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-deprecated-declarations -fvisibility=hidden -dynamiclib \
   -install_name @loader_path/libnvg_vulkan.dylib inproc/nvg_loader.c inproc/nvg_icd.c -o ../build/libnvg_vulkan.dylib
 (cd .. && python3 inproc_manifest.py --output build/nvg-closure-620.70.06.manifest)
+# Stage 149: xnu-nvg's own NVML (libnvidia-ml.so.1 for the guest, link id 37), a host module loaded on the guest's first
+# dlopen of that name. nvml_tables.h is generated from the pinned NVIDIA NVML (gen_nvml_tables.py checks its sha256).
+if [[ -f ../vendor-local/620.70.06/libnvidia-ml.so.620.70.06 ]]; then
+  python3 nvml/gen_nvml_tables.py ../vendor-local/620.70.06/libnvidia-ml.so.620.70.06 nvml/nvml_tables.h >/dev/null
+fi
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -fvisibility=hidden -dynamiclib \
+  -install_name @loader_path/libnvg_nvml.dylib nvml/nvg_nvml.c nvml/nvml_rm_backend.c -o ../build/libnvg_nvml.dylib
+"${cc[@]}" -std=c11 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined \
+  nvml/nvg_nvml.c nvml/nvml_rm_backend.c nvml/test_nvml.c -o ../build/test_nvml
+../build/test_nvml 2>/dev/null | tail -1
 # Stage 146: optional libcuda.so.1, mapped only when the vendor closure dlopen()s it.
 (cd .. && python3 inproc_manifest.py --optional libcuda.so.620.70.06 --output build/nvg-optional-libcuda.manifest)
 # libnvidia-rtcore (id 33), dlopen()ed by libcuda on RT devices; its libgcc_s unwinder imports go to unwind_bridge.c.
 (cd .. && python3 inproc_manifest.py --optional libnvidia-rtcore.so.620.70.06 --output build/nvg-optional-rtcore.manifest)
+# libnvidia-ptxjitcompiler (id 34), dlopen()ed by libcuda to compile PTX (cuModuleLoadData, vkCreateCuModuleNVX).
+(cd .. && python3 inproc_manifest.py --optional libnvidia-ptxjitcompiler.so.620.70.06 --output build/nvg-optional-ptxjit.manifest)
+# Stage 149: NGX core and the DLSS 310.9.16 snippet (the snippet is copied into the driver root from the
+# installer's pinned download, /Library/NullMoth/dlss/snippets, sha256 30982c93...).
+(cd .. && python3 inproc_manifest.py --optional libnvidia-ngx.so.620.70.06 --output build/nvg-optional-ngx.manifest)
+(cd .. && python3 inproc_manifest.py --optional libnvidia-ngx-dlss.so.310.9.16 --output build/nvg-optional-dlss.manifest)
+# Stage 149 NGX test probe (id 38), only when it was copied into the driver root for an NGX round.
+if [[ -f ../vendor-local/620.70.06/libnvg_ngx_probe.so ]]; then
+  (cd .. && python3 inproc_manifest.py --optional libnvg_ngx_probe.so --output build/nvg-optional-ngxprobe.manifest)
+else rm -f ../build/nvg-optional-ngxprobe.manifest; fi
+# Stage 149: DLSS SDK 310.9.16 Ray Reconstruction (39) and Frame Generation (40) snippets, and the driver's builtin
+# Ray Reconstruction snippet (41), each only when present in the driver root.
+for pair in dlssd:libnvidia-ngx-dlssd.so.310.9.16 dlssg:libnvidia-ngx-dlssg.so.310.9.16 builtindlssd:libnvidia-ngx-builtin-dlssd.so.310.9.0; do
+  stem=${pair%%:*}; file=${pair#*:}
+  if [[ -f ../vendor-local/620.70.06/$file ]]; then
+    (cd .. && python3 inproc_manifest.py --optional "$file" --output "build/nvg-optional-$stem.manifest")
+  else rm -f "../build/nvg-optional-$stem.manifest"; fi
+done
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" inproc/test_inproc_icd.c -o ../build/test_inproc_icd
 # Stage 146 physical probe of the optional module (ray queries, VK_NVX_binary_import, capability dump).
 python3 inproc/gen_rt_probe_spv.py >/dev/null

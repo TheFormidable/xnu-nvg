@@ -131,6 +131,33 @@ int nvg_fetestexcept(int f){
     if(h&FE_INEXACT)g|=32;
     return g;
 }
+/* fegetenv/fesetenv on glibc's x86-64 fenv_t: the 28-byte x87 environment (fnstenv layout) and MXCSR at
+ * byte 28, 32 bytes in all; Darwin's fenv_t is a different 16-byte struct, so the x87/SSE state is moved
+ * directly. FE_DFL_ENV is (const fenv_t *)-1 and FE_NOMASK_ENV (const fenv_t *)-2, as in glibc. */
+#if defined(__x86_64__)
+int nvg_fegetenv(void *env){
+    unsigned char *e=env;
+    __asm__ volatile("fnstenv %0\n\tfldenv %0":"+m"(*(unsigned char(*)[28])e));   /* fnstenv masks; reload */
+    uint32_t mx;__asm__ volatile("stmxcsr %0":"=m"(mx));memcpy(e+28,&mx,4);
+    return 0;
+}
+int nvg_fesetenv(const void *env){
+    unsigned char t[28];uint16_t cw,sw;uint32_t mx;
+    __asm__ volatile("fnstenv %0":"=m"(t));
+    memcpy(&cw,t,2);memcpy(&sw,t+4,2);
+    if(env==(const void*)-1||env==(const void*)-2){
+        cw=(uint16_t)((cw|0x3d)&~0xc00)|0x300;sw&=(uint16_t)~0x3d;memset(t+12,0,16);mx=0x1f80;
+        if(env==(const void*)-2){cw&=(uint16_t)~0x3d;mx=0;}
+    }else{
+        const unsigned char *e=env;uint16_t ecw,esw;memcpy(&ecw,e,2);memcpy(&esw,e+4,2);
+        cw=(uint16_t)((cw&~0xf3f)|(ecw&0xf3f));sw=(uint16_t)((sw&~0x3f)|(esw&0x3f));
+        memcpy(t+12,e+12,16);memcpy(&mx,e+28,4);
+    }
+    memcpy(t,&cw,2);memcpy(t+4,&sw,2);
+    __asm__ volatile("fldenv %0\n\tldmxcsr %1"::"m"(t),"m"(mx));
+    return 0;
+}
+#endif
 static void convert_error(int e){
     if(e==ERANGE)*nvg_errno_location()=34;
     else if(e==EINVAL)*nvg_errno_location()=22;
@@ -158,3 +185,7 @@ int64_t nvg_time(int64_t *out){
     if(out)*out=(int64_t)v;
     return (int64_t)v;
 }
+
+/* Stage 149 (DLSS snippet): libm fminf/roundf, exact IEEE operations with no errno or rounding-mode dependence */
+float nvg_fminf(float a,float b){return fminf(a,b);}
+float nvg_roundf(float a){return roundf(a);}

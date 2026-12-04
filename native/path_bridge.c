@@ -5,6 +5,9 @@
 #else
 #define _GNU_SOURCE 1
 #endif
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #include "guest_fd.h"
 #include <unistd.h>
 #include <fcntl.h>
@@ -63,10 +66,35 @@ int nvg_access(const char *p,int mode){
     }
     nvg_io_log("access",p,512,rc,*nvg_errno_location(),(unsigned long)mode);return rc;
 }
+/* /proc/self/exe (and /proc/<own pid>/exe): the process's executable, as Linux's procfs link gives it: the canonical
+ * absolute path, not NUL-terminated, truncated to n. NGX reads it to name the application (NGXGetLibraryFromAddress). */
+static int proc_exe(const char *p){
+    if(!strcmp(p,"/proc/self/exe")||!strcmp(p,"/proc/thread-self/exe"))return 1;
+    char own[48];snprintf(own,sizeof own,"/proc/%d/exe",(int)getpid());
+    return !strcmp(p,own);
+}
 ssize_t nvg_readlink(const char *p,char *buf,size_t n){
     if(!p||!buf)return fail(14);
     if(!n||n>(size_t)SSIZE_MAX)return fail(22);
+#ifdef __APPLE__
+    if(proc_exe(p)){
+        char raw[PATH_MAX],real[PATH_MAX];uint32_t size=sizeof raw;
+        int old=errno;
+        if(_NSGetExecutablePath(raw,&size)||!realpath(raw,real)){errno=old;return fail(2);}
+        errno=old;size_t len=strlen(real);if(len>n)len=n;
+        memcpy(buf,real,len);nvg_io_log("readlink",p,512,(int)len,0,0);return (ssize_t)len;
+    }
+#endif
     int old=errno;ssize_t rc=readlink(p,buf,n);int e=errno;errno=old;
+    return rc<0?fail(err(e)):rc;
+}
+/* Stage 149 (NVML bridges): readlinkat on a guest directory descriptor, pinned to its host fd for the call. */
+ssize_t nvg_readlinkat(int dirfd,const char *p,char *buf,size_t n){
+    if(!p||!buf)return fail(14);
+    if(dirfd==-100||p[0]=='/')return nvg_readlink(p,buf,n);
+    if(!n||n>(size_t)SSIZE_MAX)return fail(22);
+    int pin=nvg_guest_pin_native(dirfd);if(pin<0)return -1;
+    int old=errno;ssize_t rc=readlinkat(pin,p,buf,n);int e=errno;(void)close(pin);errno=old;
     return rc<0?fail(err(e)):rc;
 }
 char *nvg_getcwd(char *buf,size_t size){

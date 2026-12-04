@@ -29,6 +29,8 @@ int nvg_guest_bind(int,const void *,uint32_t);
 int nvg_guest_connect(int,const void *,uint32_t);
 int nvg_guest_listen(int,int);
 int nvg_guest_accept(int,void *,uint32_t *);
+int nvg_guest_accept4(int,void *,uint32_t *,int);
+int nvg_guest_getsockopt(int,int,int,void *,uint32_t *);
 int nvg_guest_setsockopt(int,int,int,const void *,uint32_t);
 ssize_t nvg_guest_sendmsg(int,const struct nvg_msghdr *,int);
 ssize_t nvg_guest_recvmsg(int,struct nvg_msghdr *,int);

@@ -23,7 +23,7 @@ from elf_exec_preflight import page_permissions
 from native_bind import versions,DIRECT,weak_null_allowed
 import abi_support
 from abi_support import BASE,DIRECT_ABI,GUEST_WRAPPED,WORKER_WRAPPED,WEAK_REVIEWED
-from abi_support import OPTIONAL_WRAPPED,OPTIONAL_DATA,OPTIONAL_DIRECT,OPTIONAL_WEAK
+from abi_support import OPTIONAL_WRAPPED,OPTIONAL_DATA,OPTIONAL_DIRECT,OPTIONAL_WEAK,OPTIONAL_RUNTIME_LOOKUP,OPTIONAL_WEAK_UNVERSIONED
 
 VERSION='620.70.06'
 FORMAT=1
@@ -31,16 +31,21 @@ SHIFT=40
 PROVIDERS=('libpthread.so.0','libc.so.6','libdl.so.2','libm.so.6','librt.so.1')
 WRAPPED={**GUEST_WRAPPED,**WORKER_WRAPPED}
 
+OPTIONAL_WEAK_NULL=set('_ITM_RU1 _ITM_RU8 _ITM_addUserCommitAction _ITM_memcpyRnWt _ITM_memcpyRtWn _ZGTtnam _ZGTtdlPv __cxa_pure_virtual'.split())
 def resolve_name(name,provider,version,binding,optional=False):
     """Symbolic twin of abi_support.ABI.resolve (guest_fd + isolated_worker).
     optional=True adds the Stage 146 tables used only by an optional module."""
+    if optional and binding==2 and provider is None and version is None and name in OPTIONAL_WEAK_UNVERSIONED:
+        return ('N',OPTIONAL_WEAK_UNVERSIONED[name])
     if binding!=1 and not (binding==2 and version==BASE and ((provider=='libpthread.so.0' and name in WEAK_REVIEWED) or (provider=='libc.so.6' and name=='__cxa_finalize'))) \
-       and not (optional and binding==2 and version==BASE and provider=='libpthread.so.0' and name in OPTIONAL_WEAK):
+       and not (optional and binding==2 and provider in ('libpthread.so.0','libc.so.6') and name in OPTIONAL_WEAK):
         return None
     t=WRAPPED.get((provider,version,name))
     if t is None and optional:t=OPTIONAL_WRAPPED.get((provider,version,name))
     if t is not None:return ('N',t)
     if provider=='libc.so.6' and version==BASE and (name in DIRECT_ABI or (optional and name in OPTIONAL_DIRECT)):return ('H',name)
+    # memcpy@GLIBC_2.14 is plain ISO memcpy (2.2.5's was overlap tolerant); the host's is the same contract
+    if optional and binding==1 and (provider,version,name)==('libc.so.6','GLIBC_2.14','memcpy'):return ('H',name)
     return None
 
 def resolve_data(name,provider,version,size,binding,optional=False):
@@ -52,15 +57,31 @@ def resolve_data(name,provider,version,size,binding,optional=False):
 def module_lines(m,images,summary,sym_ref,optional=False):
     """Every manifest line of one module: M/P/L/X/R/C/E (shared by base and optional manifests)."""
     lines=[]
-    require(not m.tag(27,0),'init arrays require later review: '+m.path.name)
     init=m.tag(12,0)
     if init:m.check(init,1,1)
+    # DT_INIT_ARRAY: optional modules only (Stage 149, the NGX probe's C++ constructors). Every slot must hold an
+    # R_X86_64_RELATIVE relocation to code of the module itself; the loader runs DT_INIT, then the slots in order,
+    # as glibc does. No DT_PREINIT_ARRAY, no slot left to another relocation kind.
+    initarr=m.tag(25,0);initsz=m.tag(27,0)
+    require(not initsz or optional,'init arrays require later review: '+m.path.name)
+    require(not m.tag(32,0) and not m.tag(33,0),'preinit arrays: '+m.path.name)
+    init_slots=[]
+    if initsz:
+        require(initsz%8==0 and 0<initsz//8<=64 and initarr%8==0,'init array size/alignment: '+m.path.name)
+        m.check(initarr,initsz)
+        rel8={dst:add for dst,typ,si,add in m.relocations() if typ==8}
+        other={dst for dst,typ,si,add in m.relocations() if typ!=8}
+        for k in range(initsz//8):
+            d=initarr+8*k
+            require(d in rel8 and d not in other,'init array slot %d without a RELATIVE relocation: %s'%(k,m.path.name))
+            m.check(rel8[d],1,1);init_slots.append(rel8[d])
     soname=m.string(m.tag(14)) if 14 in m.tags else m.path.name
     dyn=[struct.unpack_from('<IIQQQQQQ',m.phdr_bytes,i*56)[3] for i in range(m.phnum) if struct.unpack_from('<I',m.phdr_bytes,i*56)[0]==2]
     require(len(dyn)==1,'dynamic segment')
     t=m.tls or dict(vaddr=0,filesz=0,memsz=0,alignment=0)
     lines.append('M %d %s %s %s %d %d %d %d %d %d %d %d'%(m.module_id,m.path.name,soname,m.sha256,m.span,init,dyn[0],m.phnum,
                  t['vaddr'],t['filesz'],t['memsz'],t['alignment']))
+    if init_slots:lines.append('Y %d %d %d'%(m.module_id,initarr,len(init_slots)))
     lines.append('P %d %s'%(m.module_id,m.phdr_bytes.hex()))
     for va,end,fl,off,fs in m.loads:lines.append('L %d %d %d %d %d %d'%(m.module_id,va,end-va,off,fs,fl))
     flags,conflicts,_,_,_,_=page_permissions(m)
@@ -87,6 +108,10 @@ def module_lines(m,images,summary,sym_ref,optional=False):
     for dst,(typ,si,add) in sorted(metadata.items()):
         name,bind,st,vis,ndx,val,size,vi=m.symbol(si)
         provider,version=version_map.get(vi,(None,None))
+        # glibc's stack protector reads its guard from the thread control block at %fs:0x28. Darwin x86-64
+        # gives user code no FS base (no FSGSBASE, no arch_prctl; the 4 GiB __PAGEZERO rules out an LDT
+        # segment), so such code faults at its first protected prologue (NVML 620.70.06, round nvml1a).
+        require(not (optional and name=='__stack_chk_fail'),'stack protector reads %fs:0x28, which Darwin x86-64 cannot provide: '+m.path.name)
         if dst in tls_values:
             kind=('D' if typ==16 else 'O');ref=(tls_values[dst],0)
         elif dst not in pending:
@@ -104,6 +129,13 @@ def module_lines(m,images,summary,sym_ref,optional=False):
                 if r:kind,ref=r[0],(r[1],)
             if ref is None and weak_null_allowed(name,bind,st,ndx,provider,version,typ,add):
                 kind='Z';ref=(0,)
+            # Optional module only: the weak hooks a statically linked libstdc++ leaves undefined (libitm's
+            # transactional-memory entry points, __cxa_pure_virtual). glibc's ld.so binds them to 0 when no loaded
+            # object defines them, and none does here (no libitm, no libstdc++.so in the namespace).
+            if ref is None and optional and name in OPTIONAL_WEAK_NULL and bind==2 and st in (0,2) and not ndx \
+               and provider is None and version is None and typ in (1,6,7) and add==0 \
+               and not any(name in x.exports for x in images if x is not m):
+                kind='Z';ref=(0,)
             if ref is None and m.path.name=='libnvidia-gpucomp.so.'+VERSION and name=='__morestack' and bind==2 and st==0 and not ndx \
                and provider is None and version is None and typ==6 and add==0 and not any(name in x.exports for x in images) \
                and not any(n==name for _,_,n in WRAPPED):
@@ -111,6 +143,15 @@ def module_lines(m,images,summary,sym_ref,optional=False):
             if ref is None and name=='__tls_get_addr' and typ in (6,7) and not ndx and bind==1 and st in (0,2) \
                and (provider,version)==('ld-linux-x86-64.so.2','GLIBC_2.3'):
                 kind='T';ref=(0,)
+            # Optional module only: a defined, global, default-visibility symbol the module references through
+            # its own GOT/data (NVML's nvmlDeviceGetGpuOperationMode...). ELF lets an earlier module of the
+            # global scope interpose it; here none can: no other module of the namespace exports the name and
+            # no bridge provides it, so the reference binds to the module's own definition.
+            if ref is None and optional and si and ndx and ndx<0xff00 and bind==1 and vis==0 and st in (1,2) and typ in (1,6,7) \
+               and m.contains(val,1) and (typ==1 or add==0) \
+               and not any(name in x.exports for x in images if x is not m) \
+               and not any(n==name for _,_,n in WRAPPED) and not any(n==name for _,_,n in OPTIONAL_WRAPPED):
+                kind='I';ref=(m.module_id,val+(add if typ==1 else 0))
             require(ref is not None,'unresolved import %s %s %s in %s'%(name,provider,version,m.path.name))
         stats[kind]+=1
         symname=name if si else '-'
@@ -192,7 +233,15 @@ def build(root,inventory,order):
 
 # Reviewed optional modules and their fixed ids, above the base modules (1..5) and their ABI
 # provider slots (6..10). Ids are stable: they are the modules' TLS ids as well.
-OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33}
+OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'libnvidia-ptxjitcompiler.so.'+VERSION:34,
+                  'libnvidia-ngx.so.'+VERSION:35,'libnvidia-ngx-dlss.so.310.9.16':36,
+                  # Stage 149 test probe (s148/ngx, cloud build: DLSS SDK 310.9.16 libnvsdk_ngx.a + static libstdc++),
+                  # copied into the driver root only for NGX rounds; id 37 is our own NVML.
+                  'libnvg_ngx_probe.so':38,
+                  # Stage 149: DLSS SDK 310.9.16 snippets for Ray Reconstruction (dlssd) and Frame Generation (dlssg),
+                  # and the driver's own builtin Ray Reconstruction snippet.
+                  'libnvidia-ngx-dlssd.so.310.9.16':39,'libnvidia-ngx-dlssg.so.310.9.16':40,
+                  'libnvidia-ngx-builtin-dlssd.so.310.9.0':41}
 
 def build_optional(root,base_manifest,name):
     """Stage 146: manifest of one optional module, loaded only when the vendor closure dlopen()s it.
@@ -222,6 +271,13 @@ def build_optional(root,base_manifest,name):
         return mod,off
     summary=dict(format=FORMAT,driver=VERSION,base_manifest_sha256=digest,modules=[],totals=defaultdict(int))
     lines=['NVGO %d %s %s %d'%(FORMAT,VERSION,digest,oid)]+module_lines(opt,images+[opt],summary,sym_ref,optional=True)
+    # run-time dlvsym names (abi_support.OPTIONAL_RUNTIME_LOOKUP): each must appear in the image with its version
+    raw=path.read_bytes()
+    for provider,version,sym in OPTIONAL_RUNTIME_LOOKUP.get(name.split('.so')[0],[]):
+        require(b'\0'+sym.encode()+b'\0' in raw and b'\0'+version.encode()+b'\0' in raw,'runtime lookup not in image: '+sym)
+        target=OPTIONAL_WRAPPED.get((provider,version,sym));require(target,'runtime lookup without bridge: '+sym)
+        lines.append('V %d %s %s N %s'%(oid,sym,version,target))
+    summary['runtime_lookups']=len(OPTIONAL_RUNTIME_LOOKUP.get(name.split('.so')[0],[]))
     out='\n'.join(lines)+'\n'
     sha=hashlib.sha256(out.encode()).hexdigest()
     summary['totals']=dict(summary['totals']);summary['manifest_sha256']=sha

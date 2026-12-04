@@ -29,7 +29,7 @@ w0=$(ws); c0=$(counters); g0=$(gauges)
   env | grep -E '^NVG_' | sed 's/^/env /'
   echo "windowserver before: $w0"; echo "counters before: $c0"; echo "gauges before: $g0"; } > "$D/env.txt"
 cd "$D" || exit 2
-"$X/s145/run_to.sh" "$S" "$P" "$ICD" > "$D/probe.log" 2>&1
+"$X/s145/run_to.sh" "$S" ${NVG_RT_PROBE_WRAP:+"$NVG_RT_PROBE_WRAP"} "$P" "$ICD" > "$D/probe.log" 2>&1
 rc=$?
 w1=$(ws); c1=$(counters); g1=$(gauges)
 { echo "rc $rc"; echo "windowserver after: $w1"; echo "counters after: $c1"; echo "gauges after: $g1"; } >> "$D/env.txt"
