@@ -249,3 +249,10 @@ cambio de valor por defecto.
 **Falta para quitar `SANDBOX_RUNTIME` de la ruta normal:** concurrencia sin sandbox (`k1sbx3 3479 sbx=0,par=2`). Si
 da rc 0 y 0 Xid, el valor por defecto del loader pasa a no ponerlo. `NVG_SANDBOX_RUNTIME_DEFAULT=1` queda como vuelta
 atrás.
+
+**k1sbx3 (3479, sin `SANDBOX_RUNTIME`, 2 procesos): rc 0**, 0 Xid, WindowServer igual. Las dos copias pasan todo, las
+6 ioctls UVM dan rc 0 en cada una y sockets se queda en 5. Con eso pasa la regresión que pedía Isaac. El loader
+(`native/inproc/nvg_loader.c`) ya no pone `SANDBOX_RUNTIME` cuando `XnuNvgRM` está registrado. Sobre el NVRM del fork
+y NVGUVM (el stick) sigue poniéndolo, porque allí no hay ninguna ejecución sin él. `NVG_SANDBOX_RUNTIME_DEFAULT=1`/`=0`
+fuerza cualquiera de los dos (`k1-cuinit.sh ... sbx=1` para volver atrás). Este cambio todavía no está compilado ni
+medido.

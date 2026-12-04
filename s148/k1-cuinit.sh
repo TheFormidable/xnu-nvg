@@ -15,13 +15,13 @@ T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/s148/runs/$T
 # OPTS (third argument, comma-separated, no environment needed in front of the command):
 #   cycles=N  NGX init/shutdown N times in one process (NVG_NGX_CYCLES, 1..20): RES/RES_FD lines compare the cycles
 #   par=N     N probe processes at once (s148/par.sh, 2..4)
-#   sbx=0     no SANDBOX_RUNTIME in the CUDA environment (the sbx2a question; needs Isaac's approval)
+#   sbx=0|1   force SANDBOX_RUNTIME off or on for libcuda (the loader's default: off over NVGRM, on over the stick)
 #   fdtrace   NVG_FD_TRACE=1
 for o in $(echo "${3:-}" | tr ',' ' '); do
   case $o in
     cycles=[0-9]*) export NVG_NGX_CYCLES=${o#cycles=} ;;
     par=[2-4]) export NVG_RT_PROBE_WRAP="$X/s148/par.sh" NVG_PAR=${o#par=} ;;
-    sbx=0) export NVG_SANDBOX_RUNTIME_DEFAULT=0 ;;
+    sbx=[01]) export NVG_SANDBOX_RUNTIME_DEFAULT=${o#sbx=} ;;
     fdtrace) export NVG_FD_TRACE=1 ;;
     *) echo "k1-cuinit.sh: unknown option $o"; exit 2 ;;
   esac

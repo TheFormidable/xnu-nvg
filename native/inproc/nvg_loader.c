@@ -444,14 +444,22 @@ static int optional_load(unsigned id) {
          * which Darwin's AF_UNIX cannot do. Lost: another process fetching this process's UVM fd (debugger tools).
          * In-process CUDA, IPC, MPS, ptrace and every validation are unchanged. A host value always wins; the host
          * environ is never written. */
-        /* NVG_SANDBOX_RUNTIME_DEFAULT=0 (validation of the framed SEQPACKET, guest_events.c) leaves it unset, so libcuda
-         * mounts its cuda-uvmfd server on the emulated SOCK_SEQPACKET and abstract name. */
+        /* Over NVGRM (XnuNvgRM registered, the K1 boot) the default is not to set it (Isaac, 2026-12-04, after the
+         * regression in kernel/docs/K-UVM-nvgrm.md §10: k1cu2/k1rt1 with it, k1sbx1/k1sbx2/k1sbx3 without, identical).
+         * There nvidia-uvm has no mmu_notifier, answers UVM_MM_INITIALIZE with NV_WARN_NOTHING_TO_DO ("the MM FD is not
+         * required"), and libcuda mounts no cuda-uvmfd server either way, so SANDBOX_RUNTIME changes nothing. Over the
+         * fork's NVRM and NVGUVM (the stick) it stays =1: no run without it there. NVG_SANDBOX_RUNTIME_DEFAULT=1 or =0
+         * overrides the choice; a host value always wins. */
         const char *dflt = getenv("NVG_SANDBOX_RUNTIME_DEFAULT"), *host = getenv("SANDBOX_RUNTIME");
-        if (dflt && !strcmp(dflt, "0")) note("guest SANDBOX_RUNTIME %s", host ? "kept from the host environment" : "not set (NVG_SANDBOX_RUNTIME_DEFAULT=0): cuda-uvmfd server on the framed SEQPACKET");
+        int (*xnvg)(void) = dlsym(M.abi, "rmt_xnvg_present");
+        int set = dflt && !strcmp(dflt, "0") ? 0 : dflt && !strcmp(dflt, "1") ? 1 : !(xnvg && xnvg());
+        if (host) note("guest SANDBOX_RUNTIME kept from the host environment");
+        else if (!set) note("guest SANDBOX_RUNTIME not set (%s): libcuda's own choice of a cuda-uvmfd server",
+                            dflt ? "NVG_SANDBOX_RUNTIME_DEFAULT=0" : "NVGRM default");
         else {
             int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
             int er = envdef ? envdef("SANDBOX_RUNTIME", "1") : -1;
-            note("guest SANDBOX_RUNTIME %s", host ? "kept from the host environment" : er == 0 || er == 17 ? "=1 for the CUDA guest only (no cuda-uvmfd server)" : "default refused");
+            note("guest SANDBOX_RUNTIME %s", er == 0 || er == 17 ? "=1 for the CUDA guest only (no cuda-uvmfd server)" : "default refused");
         }
     }
     if (OSPEC[k].id == 35u) {
