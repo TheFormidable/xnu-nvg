@@ -18,3 +18,20 @@ GPU through the public API, with no SPIR-V lowering and no interposer at pipelin
 Cloud self-test against lavapipe (no pipeline binaries there; P1, P4 and P6 only):
 `NVG_PB_ANY_DEVICE=1 ./test_pipeline_binary /opt/lavapipe/libvulkan_lvp.so` → P1 4096/4096, P4 SPIR-V and binary
 4096/4096, P6 four outputs 4096/4096, PB PASS.
+
+## pb2 (2026-12-04, RTX 5050, guard clean)
+
+- `CompressedData=1`, one binary per compute pipeline, key 20 bytes. Blob = u32 uncompressed size + a zstd frame.
+  Inflated (15960 bytes): `NVDANVVM`, the NVuc in its normalized form (section pointers as offsets, identical to the
+  hook's capture after `nvuc.py norm`), a 640-byte state block, the GLVC's YAML with every key replaced by a 64-bit
+  hash, the GLVC's record tables (byte-identical), bitcode and a string table. Two exports of the same pipeline in
+  different processes differ in 2 bytes (at 0x5a8, apparently the compile time).
+- Re-import works in the same process with and without the SPIR-V module (P2, P3) and from a new process with no
+  SPIR-V module (P5): 4096/4096, pipeline creation 0.04-0.15 ms against 110-170 ms from SPIR-V, and the hook saw 0
+  SPIR-V lowerings in that process. Shader objects export 6812 bytes (UUID, version, the same 8-byte key prefix) and
+  re-import as well (P4).
+- Next (pb3, `pb-inject-run.sh`): air2nvvm's own NVuc in such a binary. `payload/inj.ll` is a hand-written AIR
+  kernel (`d[g] = g*q[0] + q[1] + 100000`), `build_inj_glvc.sh` turns it into `payload/inj.glvc` through air2nvvm
+  (16 instructions on the CPU), `inj.comp` is the same kernel in MetalTest's SPIR-V ABI without the + 100000. The
+  hook substitutes our GLVC once (process d), the binary exported from that pipeline is then created again with no
+  SPIR-V, no compiler and no hook (process e): g*3 + 100001 proves that our code ran.
