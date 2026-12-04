@@ -116,3 +116,7 @@ component more (tf3, uv.y) and it is refused (s2). The fragment key never matter
 pb24 (`pb-gkey-run.sh --twin pb24 60`): twins generated from the interface alone by `native/inproc/nvg_s3_twin.c`
 (SPIR-V 1.0, every read component xored into one output; host test in native/test_s3_blob.sh, spirv-val clean): t1/t2
 tw3 on the g3 pair, t3/t4 twg on hp, t5 tw3 on hp (the wrong twin, which must be refused).
+
+pb24 (2026-12-04 05:17Z, guard clean): the generated twins give, byte for byte, the keys of the hand-written ones
+(t1 = pb23's dv+tf2, t3 = pb21's dv+gf), both pairs draw 4096/4096 with keys made only from the donor vertex and the
+twin (t1-t4), and the wrong twin is refused (t5). Graphics keys can be donated from an interface alone.
