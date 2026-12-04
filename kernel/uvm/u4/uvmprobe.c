@@ -5,7 +5,7 @@
  * XnuNvgUVM contract (§6, as native/uvm_fd.c does) with NVIDIA's own 620.70.06 ioctl structures. Nothing is simulated:
  * every value printed is what nvidia-uvm answered.
  *
- *   uvmprobe RUN_DIR [--upto U1|U2|U3|U4|U5]
+ *   uvmprobe RUN_DIR [--upto U1|U2|U3|U4|U5|U6]
  *
  *   U1 service   XnuNvgRM present, its "xnvg-uvm" property, the XnuNvgUVM service and its XnuNvgUVMABI
  *   U2 open      open a connection (uvm_open), SET_FD with a descriptor this process really holds
@@ -15,6 +15,11 @@
  *                UVM_REGISTER_GPU with rmCtrlFd -1 and UVM_UNREGISTER_GPU. Registration makes nvidia-uvm open the GPU
  *                through nvidia_dev_get_uuid, take its PCI device and DMA window, create its channels and map their
  *                pushbuffer and semaphores in video memory through BAR1. Only with --upto U5 (default U4).
+ *   U6 lifecycle with the GPU registered, all on the kext of U4 (user side only): PAGEABLE_MEM_ACCESS_ON_GPU, a second
+ *                REGISTER_GPU (nvidia-uvm answers NV_ERR_INVALID_DEVICE), 20 full cycles of open, SET_FD, INITIALIZE,
+ *                REGISTER, UNREGISTER and close (each one creates and destroys the GPU's UVM channels, since no other
+ *                va_space holds it), and a child process that registers the GPU and exits without closing (the
+ *                release then runs from the process's exit); after it the GPU registers again. Only with --upto U6.
  *
  * Every step writes "BEGIN <step>" to RUN_DIR/uvmprobe.log and fsyncs it before it runs, and "END <step> rc" after,
  * so a hang or a panic leaves the last step on disk. */
@@ -30,6 +35,11 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <spawn.h>
+#include <mach-o/dyld.h>
+#include <sys/wait.h>
+
+extern char **environ;
 
 #include "nvtypes.h"
 #include "nvstatus.h"
@@ -74,12 +84,73 @@ static int end(const char *step, int rc) { LOG("END %s rc=%d t=%.3f\n", step, rc
 
 /* One nvidia-uvm ioctl through the user client: the transport's kern_return_t, then uvm_unlocked_ioctl's return
  * value (0 or a negative Linux errno) in *ret. The structure's rmStatus is the RM/UVM status. */
-static kern_return_t uvm_ioctl(unsigned int cmd, void *params, long long *ret) {
+static kern_return_t uvm_ioctl_on(io_connect_t c, unsigned int cmd, void *params, long long *ret) {
     uint64_t in = (uint64_t)(uintptr_t)params, out = 0;
     uint32_t n = 1;
-    kern_return_t kr = IOConnectCallScalarMethod(uvm_conn, cmd, &in, 1, &out, &n);
+    kern_return_t kr = IOConnectCallScalarMethod(c, cmd, &in, 1, &out, &n);
     *ret = (long long)out;
     return kr;
+}
+static kern_return_t uvm_ioctl(unsigned int cmd, void *params, long long *ret) { return uvm_ioctl_on(uvm_conn, cmd, params, ret); }
+
+/* U6: a whole connection, as a CUDA process makes one: open, SET_FD, INITIALIZE, REGISTER_GPU. 0, or the first step
+ * that failed (1 open, 2 SET_FD, 3 INITIALIZE, 4 REGISTER_GPU). The connection and fd are left to the caller. */
+static int uvm_session(const NvU8 *uuid, io_connect_t *c, int *fd, int quiet) {
+    io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("XnuNvgUVM"));
+    long long ret = 0;
+    kern_return_t kr;
+    *c = IO_OBJECT_NULL;
+    *fd = -1;
+    if (svc == IO_OBJECT_NULL) return 1;
+    kr = IOServiceOpen(svc, mach_task_self(), 0, c);
+    IOObjectRelease(svc);
+    if (kr != KERN_SUCCESS) { LOG("  open 0x%x\n", kr); return 1; }
+    *fd = open("/dev/null", O_RDONLY);
+    uint64_t in = (uint64_t)*fd;
+    kr = IOConnectCallScalarMethod(*c, SELECTOR_SET_FD, &in, 1, NULL, NULL);
+    if (*fd < 0 || kr != KERN_SUCCESS) { LOG("  SET_FD 0x%x\n", kr); return 2; }
+    UVM_INITIALIZE_PARAMS ip;
+    memset(&ip, 0, sizeof ip);
+    kr = uvm_ioctl_on(*c, UVM_INITIALIZE, &ip, &ret);
+    if (kr != KERN_SUCCESS || ret != 0 || ip.rmStatus != NV_OK) {
+        LOG("  INITIALIZE 0x%x %lld 0x%x\n", kr, ret, ip.rmStatus); return 3;
+    }
+    UVM_REGISTER_GPU_PARAMS rp;
+    memset(&rp, 0, sizeof rp);
+    memcpy(rp.gpu_uuid.uuid, uuid, sizeof rp.gpu_uuid.uuid);
+    rp.rmCtrlFd = -1;
+    kr = uvm_ioctl_on(*c, UVM_REGISTER_GPU, &rp, &ret);
+    if (!quiet || kr != KERN_SUCCESS || ret != 0 || rp.rmStatus != NV_OK)
+        LOG("  REGISTER_GPU 0x%x %lld 0x%x\n", kr, ret, rp.rmStatus);
+    return (kr != KERN_SUCCESS || ret != 0 || rp.rmStatus != NV_OK) ? 4 : 0;
+}
+static int uvm_unregister_on(io_connect_t c, const NvU8 *uuid) {
+    UVM_UNREGISTER_GPU_PARAMS urp;
+    long long ret = 0;
+    memset(&urp, 0, sizeof urp);
+    memcpy(urp.gpu_uuid.uuid, uuid, sizeof urp.gpu_uuid.uuid);
+    kern_return_t kr = uvm_ioctl_on(c, UVM_UNREGISTER_GPU, &urp, &ret);
+    if (kr != KERN_SUCCESS || ret != 0 || urp.rmStatus != NV_OK) {
+        LOG("  UNREGISTER_GPU 0x%x %lld 0x%x\n", kr, ret, urp.rmStatus); return 5;
+    }
+    return 0;
+}
+static int hexval(char ch) { return ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : -1; }
+
+/* U6's child (uvmprobe --child-exit UUIDHEX): registers the GPU in its own va_space and exits holding it, so the
+ * user client's release runs from process exit (clientDied), not from a close. Exit 0 when it got that far. */
+static int child_exit(const char *hex) {
+    NvU8 uuid[16];
+    io_connect_t c;
+    int fd;
+    if (strlen(hex) != 32) return 20;
+    for (int i = 0; i < 16; i++) {
+        int a = hexval(hex[2 * i]), b = hexval(hex[2 * i + 1]);
+        if (a < 0 || b < 0) return 21;
+        uuid[i] = (NvU8)(a << 4 | b);
+    }
+    int rc = uvm_session(uuid, &c, &fd, 1);
+    _exit(rc == 0 ? 0 : 10 + rc);   /* no unregister, no IOServiceClose, no close(fd) */
 }
 
 static void print_prop(io_service_t s, const char *key) {
@@ -124,17 +195,18 @@ static int rm_ctrl(uintptr_t c, NvHandle client, NvHandle obj, NvU32 cmd, void *
     return 0;
 }
 
-static int level_of(const char *s) { return (s[0] == 'U' && s[1] >= '1' && s[1] <= '5' && !s[2]) ? s[1] - '0' : -1; }
+static int level_of(const char *s) { return (s[0] == 'U' && s[1] >= '1' && s[1] <= '6' && !s[2]) ? s[1] - '0' : -1; }
 
 int main(int argc, char **argv) {
     const char *dir = NULL;
     int upto = 4;
+    if (argc == 3 && !strcmp(argv[1], "--child-exit")) return child_exit(argv[2]);
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--upto") && i + 1 < argc) upto = level_of(argv[++i]);
         else if (!dir) dir = argv[i];
         else upto = -1;
     }
-    if (!dir || upto < 1) { fprintf(stderr, "usage: uvmprobe RUN_DIR [--upto U1..U5]\n"); return 2; }
+    if (!dir || upto < 1) { fprintf(stderr, "usage: uvmprobe RUN_DIR [--upto U1..U6]\n"); return 2; }
     if (geteuid() == 0) { fprintf(stderr, "uvmprobe: not as root\n"); return 2; }
     char path[1024];
     snprintf(path, sizeof path, "%s/uvmprobe.log", dir);
@@ -230,6 +302,88 @@ int main(int argc, char **argv) {
     kr = uvm_ioctl(UVM_UNREGISTER_GPU, &urp, &ret);
     LOG("  UVM_UNREGISTER_GPU: transport 0x%x ret %lld rmStatus 0x%x\n", kr, ret, urp.rmStatus);
     failed |= end("U5.unregister-gpu", kr != KERN_SUCCESS || ret != 0 || urp.rmStatus != NV_OK) != 0;
+    if (upto < 6 || failed) goto close_rm;
+
+    /* ---------------------------------------------------------------- U6 lifecycle */
+    begin("U6.on-gpu-and-second-register");
+    {
+        io_connect_t c = IO_OBJECT_NULL;
+        int sfd = -1, bad = 0;
+        rc = uvm_session(up.gpuUuid, &c, &sfd, 0);
+        if (rc) bad = 1;
+        UVM_PAGEABLE_MEM_ACCESS_ON_GPU_PARAMS og;
+        memset(&og, 0, sizeof og);
+        memcpy(og.gpu_uuid.uuid, up.gpuUuid, sizeof og.gpu_uuid.uuid);
+        kr = uvm_ioctl_on(c, UVM_PAGEABLE_MEM_ACCESS_ON_GPU, &og, &ret);
+        LOG("  PAGEABLE_MEM_ACCESS_ON_GPU: transport 0x%x ret %lld rmStatus 0x%x pageableMemAccess %u\n", kr, ret,
+            og.rmStatus, og.pageableMemAccess);
+        bad |= kr != KERN_SUCCESS || ret != 0 || og.rmStatus != NV_OK;
+        UVM_REGISTER_GPU_PARAMS r2;
+        memset(&r2, 0, sizeof r2);
+        memcpy(r2.gpu_uuid.uuid, up.gpuUuid, sizeof r2.gpu_uuid.uuid);
+        r2.rmCtrlFd = -1;
+        kr = uvm_ioctl_on(c, UVM_REGISTER_GPU, &r2, &ret);
+        LOG("  second REGISTER_GPU: transport 0x%x ret %lld rmStatus 0x%x (NV_ERR_INVALID_DEVICE 0x%x expected)\n", kr, ret,
+            r2.rmStatus, NV_ERR_INVALID_DEVICE);
+        bad |= kr != KERN_SUCCESS || r2.rmStatus != NV_ERR_INVALID_DEVICE;
+        if (!rc) bad |= uvm_unregister_on(c, up.gpuUuid) != 0;
+        if (c) IOServiceClose(c);
+        if (sfd >= 0) close(sfd);
+        failed |= end("U6.on-gpu-and-second-register", bad) != 0;
+    }
+    begin("U6.cycles (20 x open, SET_FD, INITIALIZE, REGISTER, UNREGISTER, close)");
+    {
+        int bad = 0;
+        double t0 = now_s(), worst = 0;
+        for (int i = 0; i < 20 && !bad; i++) {
+            io_connect_t c = IO_OBJECT_NULL;
+            int sfd = -1;
+            double t = now_s();
+            rc = uvm_session(up.gpuUuid, &c, &sfd, 1);
+            if (rc) { LOG("  cycle %d: step %d failed\n", i, rc); bad = 1; }
+            else if (uvm_unregister_on(c, up.gpuUuid)) { LOG("  cycle %d: unregister failed\n", i); bad = 1; }
+            if (c) IOServiceClose(c);
+            if (sfd >= 0) close(sfd);
+            if (now_s() - t > worst) worst = now_s() - t;
+        }
+        LOG("  20 cycles in %.3f s, slowest %.3f s\n", now_s() - t0, worst);
+        failed |= end("U6.cycles", bad) != 0;
+    }
+    begin("U6.child-exits-registered (release from process exit)");
+    {
+        char hex[33], self[1024];
+        uint32_t sz = sizeof self;
+        pid_t pid = 0;
+        int st = -1, bad = 0;
+        for (int i = 0; i < 16; i++) snprintf(hex + 2 * i, 3, "%02x", up.gpuUuid[i]);
+        if (_NSGetExecutablePath(self, &sz) != 0) bad = 1;
+        char *cargv[] = { self, "--child-exit", hex, NULL };
+        if (!bad && posix_spawn(&pid, self, NULL, NULL, cargv, environ) != 0) bad = 1;
+        if (!bad && waitpid(pid, &st, 0) != pid) bad = 1;
+        LOG("  child %d exit status %d (0: registered, then exited without closing)\n", (int)pid,
+            WIFEXITED(st) ? WEXITSTATUS(st) : -1);
+        bad |= !WIFEXITED(st) || WEXITSTATUS(st) != 0;
+        io_connect_t c = IO_OBJECT_NULL;
+        int sfd = -1;
+        double t = now_s();
+        rc = -1;
+        for (int i = 0; i < 50 && !bad; i++) {   /* the exit's release may still be running: up to 5 s */
+            rc = uvm_session(up.gpuUuid, &c, &sfd, 1);
+            if (!rc) break;
+            if (c) IOServiceClose(c);
+            if (sfd >= 0) close(sfd);
+            c = IO_OBJECT_NULL; sfd = -1;
+            usleep(100000);
+        }
+        LOG("  register after the child: %s in %.3f s\n", rc ? "FAILED" : "ok", now_s() - t);
+        bad |= rc != 0;
+        if (!bad) bad |= uvm_unregister_on(c, up.gpuUuid) != 0;
+        if (!rc && c) IOServiceClose(c);
+        if (!rc && sfd >= 0) close(sfd);
+        failed |= end("U6.child-exits-registered", bad) != 0;
+    }
+
+close_rm:
     if (gpu) A->close(&F, gpu);
     if (ctl) A->close(&F, ctl);
 
