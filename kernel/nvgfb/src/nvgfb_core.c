@@ -52,6 +52,8 @@ const char *nvgfb_status_name(enum nvgfb_status s)
     case NVGFB_ERR_VALIDATE: return "mode set refused at validation";
     case NVGFB_ERR_COMMIT: return "mode set refused at commit";
     case NVGFB_ERR_FLIP_BUSY: return "flip pending";
+    case NVGFB_ERR_SEMAPHORE: return "display semaphore unavailable";
+    case NVGFB_ERR_SURFACE_BUSY: return "surface on screen or pending";
     }
     return "?";
 }
@@ -109,6 +111,7 @@ enum nvgfb_status nvgfb_open(struct nvgfb_dev *d, const struct NvKmsKapiFunction
     d->caps.vtfb_base = ri->vtFbBaseAddress; d->caps.vtfb_size = ri->vtFbSize;
     d->caps.generic_page_kind = ri->caps.genericPageKind;
     d->caps.contiguous_mappings = ri->caps.contiguousPhysicalMappings;
+    d->num_disp_sems = ri->caps.numDisplaySemaphores;
     z(ri, sizeof *ri);
     if (d->caps.num_heads == 0 || d->caps.num_heads > NVKMS_KAPI_MAX_HEADS) {
         nvgfb_close(d); return fail(d, NVGFB_ERR_RESOURCES, "numHeads");
@@ -124,10 +127,18 @@ enum nvgfb_status nvgfb_open(struct nvgfb_dev *d, const struct NvKmsKapiFunction
     return NVGFB_OK;
 }
 
+static void ext_abandon(struct nvgfb_dev *d, int status);
+
 void nvgfb_close(struct nvgfb_dev *d)
 {
     unsigned i;
     if (!d || !d->k) return;
+    if (d->flip.queued == NVGFB_EXT_BUF) { ext_abandon(d, -1); d->flip.queued = NVGFB_NO_INDEX; }
+    for (i = 0; i < NVGFB_SURF_CACHE; i++) {
+        if (d->scache[i].surf) d->k->destroySurface(d->dev, d->scache[i].surf);
+        z(&d->scache[i], sizeof d->scache[i]);
+    }
+    d->ext_front = 0;
     for (i = 0; i < NVGFB_NUM_BUFFERS; i++) nvgfb_buffer_free(d, &d->buf[i]);
     if (d->dev) {
         if (d->owner) d->k->releaseOwnership(d->dev);
@@ -539,7 +550,7 @@ enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
     s = nvgfb_apply(d, cfg, 0);
     if (s != NVGFB_OK) return s;
     d->active_disp = di; d->head = head; d->mode = mi; d->head_on = 1;
-    d->flip.front = 0; d->flip.queued = NVGFB_NO_INDEX;
+    d->flip.front = 0; d->flip.queued = NVGFB_NO_INDEX; d->ext_front = 0;
     return NVGFB_OK;
 }
 
@@ -560,13 +571,23 @@ enum nvgfb_status nvgfb_flip_to(struct nvgfb_dev *d, NvU32 bi, NvBool tearing)
     return NVGFB_OK;
 }
 
-int nvgfb_flip_occurred(struct nvgfb_dev *d, NvU32 head, NvU32 layer)
+int nvgfb_flip_occurred(struct nvgfb_dev *d, NvU32 head, NvU32 layer, NvU64 vblank_ns)
 {
     if (!d || head != d->head || layer != NVKMS_KAPI_LAYER_PRIMARY_IDX) return 0;
     d->flip.completed++;
     if (d->flip.queued == NVGFB_NO_INDEX) return 0;
     d->flip.front = d->flip.queued;
     d->flip.queued = NVGFB_NO_INDEX;
+    if (d->flip.front == NVGFB_EXT_BUF) {
+        nvgfb_flip_done_fn done = d->ext.done;
+        void *ctx = d->ext.ctx;
+        d->ext_front = d->ext.surf;
+        d->ext.cbh = 0;                  /* the producer callback fired before the plane could latch */
+        d->ext.done = 0;
+        if (done) done(ctx, head, vblank_ns, 0);
+    } else {
+        d->ext_front = 0;
+    }
     return 1;
 }
 
@@ -578,12 +599,172 @@ enum nvgfb_status nvgfb_head_power(struct nvgfb_dev *d, NvBool on)
     struct nvgfb_buffer *b;
     enum nvgfb_status s;
     if (!d || d->active_disp == NVGFB_NO_INDEX || d->mode == NVGFB_NO_INDEX) return NVGFB_ERR_ARGS;
-    p = &d->disp[d->active_disp]; m = &p->modes[d->mode]; b = &d->buf[d->flip.front];
+    p = &d->disp[d->active_disp]; m = &p->modes[d->mode];
+    if (on && d->flip.front == NVGFB_EXT_BUF) {   /* screen shows NVGAccelerator's surface: relight on buffer 0 */
+        b = &d->buf[0];
+        d->flip.front = 0; d->ext_front = 0;
+    } else {
+        b = &d->buf[d->flip.front];
+    }
     if (on) nvgfb_build_modeset(cfg, d->head, p->handle, &m->kmode, b->surf, b->width, b->height, NV_TRUE);
     else nvgfb_build_head_off(cfg, d->head, p->handle, &m->kmode);
     s = nvgfb_apply(d, cfg, 0);
     if (s == NVGFB_OK) d->head_on = on ? 1 : 0;
     return s;
+}
+
+/* ---- F3: external surfaces --------------------------------------------------------------------------------- */
+
+static struct NvKmsKapiSurface *scache_get(struct nvgfb_dev *d, struct NvKmsKapiMemory *mem, NvU32 w, NvU32 h,
+                                           NvU32 pitch, enum NvKmsSurfaceMemoryFormat fmt)
+{
+    struct NvKmsKapiCreateSurfaceParams sp;
+    NvU32 i, victim = NVGFB_NO_INDEX;
+    struct nvgfb_scache *e;
+    for (i = 0; i < NVGFB_SURF_CACHE; i++) {
+        e = &d->scache[i];
+        if (e->surf && e->mem == mem && e->w == w && e->h == h && e->pitch == pitch && e->fmt == fmt) {
+            e->tick = ++d->stick;
+            return e->surf;
+        }
+    }
+    for (i = 0; i < NVGFB_SURF_CACHE; i++) {     /* a free slot, else the least recently used one not in use */
+        e = &d->scache[i];
+        if (!e->surf) { victim = i; break; }
+        if (e->surf == d->ext_front || (d->flip.queued == NVGFB_EXT_BUF && e->surf == d->ext.surf)) continue;
+        if (victim == NVGFB_NO_INDEX || e->tick < d->scache[victim].tick) victim = i;
+    }
+    if (victim == NVGFB_NO_INDEX) return 0;
+    e = &d->scache[victim];
+    if (e->surf) d->k->destroySurface(d->dev, e->surf);
+    z(e, sizeof *e);
+    z(&sp, sizeof sp);
+    sp.planes[0].memory = mem; sp.planes[0].offset = 0; sp.planes[0].pitch = pitch;
+    sp.width = w; sp.height = h; sp.format = fmt;
+    sp.explicit_layout = NV_TRUE; sp.layout = NvKmsSurfaceMemoryLayoutPitch;
+    e->surf = d->k->createSurface(d->dev, &sp);
+    if (!e->surf) return 0;
+    e->mem = mem; e->w = w; e->h = h; e->pitch = pitch; e->fmt = fmt; e->tick = ++d->stick;
+    return e->surf;
+}
+
+static void ext_sem_cb(void *p)
+{
+    struct nvgfb_dev *d = (struct nvgfb_dev *)p;
+    if (d->defer) d->defer(d->defer_ctx, d->ext.sem_index);
+    else nvgfb_sem_signal(d, d->ext.sem_index);
+}
+
+void nvgfb_sem_signal(struct nvgfb_dev *d, NvU32 sem_index)
+{
+    if (d && d->k && d->k->signalDisplaySemaphore) d->k->signalDisplaySemaphore(d->dev, sem_index);
+}
+
+/* An external flip that will not complete (commit refused, device closing): undo the waits, tell the producer. */
+static void ext_abandon(struct nvgfb_dev *d, int status)
+{
+    nvgfb_flip_done_fn done = d->ext.done;
+    void *ctx = d->ext.ctx;
+    if (d->ext.cbh && d->k->unregisterSemaphoreSurfaceCallback)
+        d->k->unregisterSemaphoreSurfaceCallback(d->dev, d->ext.ss, d->ext.ss_index, d->ext.wait_value, d->ext.cbh);
+    if (d->ext.sem_used && d->k->cancelDisplaySemaphore) d->k->cancelDisplaySemaphore(d->dev, d->ext.sem_index);
+    z(&d->ext, sizeof d->ext);
+    if (done) done(ctx, d->head, 0, status);
+}
+
+enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *mem, NvU32 w, NvU32 h, NvU32 pitch,
+                                 enum NvKmsSurfaceMemoryFormat fmt, enum NvKmsSurfaceMemoryLayout layout,
+                                 struct NvKmsKapiSemaphoreSurface *ss, NvU64 ss_index, NvU64 wait_value,
+                                 nvgfb_flip_done_fn done, void *ctx, NvBool tearing)
+{
+    struct NvKmsKapiRequestedModeSetConfig *cfg;
+    struct NvKmsKapiLayerConfig *l;
+    struct NvKmsKapiSurface *surf;
+    NvU32 bpp = nvgfb_bytes_per_pixel(fmt), i;
+    enum nvgfb_status s;
+
+    if (!d || !d->dev || !mem || d->active_disp == NVGFB_NO_INDEX || d->mode == NVGFB_NO_INDEX) return NVGFB_ERR_ARGS;
+    if (layout != NvKmsSurfaceMemoryLayoutPitch) return fail(d, NVGFB_ERR_FORMAT, "flip_ext: layout (pitch only)");
+    if (!bpp || !(d->caps.primary_formats & (1ull << fmt))) return fail(d, NVGFB_ERR_FORMAT, "flip_ext: format");
+    if (!w || !h || (NvU64)pitch < (NvU64)w * bpp || (d->caps.pitch_align && pitch % d->caps.pitch_align))
+        return fail(d, NVGFB_ERR_SIZE, "flip_ext: size/pitch");
+    {   /* 1:1 on the primary layer: the surface must be the mode's size */
+        const struct nvgfb_mode *m = &d->disp[d->active_disp].modes[d->mode];
+        if (w != m->width || h != m->height) return fail(d, NVGFB_ERR_SIZE, "flip_ext: not the mode's size");
+    }
+    if (nvgfb_flip_pending(d)) return fail(d, NVGFB_ERR_FLIP_BUSY, "flip_ext: pending");
+    if (ss && (!d->k->tryInitDisplaySemaphore || !d->k->signalDisplaySemaphore || !d->k->cancelDisplaySemaphore ||
+               !d->k->registerSemaphoreSurfaceCallback || !d->k->unregisterSemaphoreSurfaceCallback || !d->num_disp_sems))
+        return fail(d, NVGFB_ERR_SEMAPHORE, "flip_ext: KAPI lacks display semaphores");
+
+    surf = scache_get(d, mem, w, h, pitch, fmt);
+    if (!surf) return fail(d, NVGFB_ERR_SURFACE, "flip_ext: createSurface");
+
+    z(&d->ext, sizeof d->ext);
+    d->ext.surf = surf; d->ext.done = done; d->ext.ctx = ctx;
+    cfg = &d->cfg;
+    nvgfb_build_flip(cfg, d->head, surf, w, h, tearing);
+    l = &cfg->headRequestedConfig[d->head].layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX].config;
+
+    if (ss) {
+        for (i = 0; i < d->num_disp_sems; i++) {
+            NvU32 idx = d->next_sem++ % d->num_disp_sems;
+            if (d->k->tryInitDisplaySemaphore(d->dev, idx)) { d->ext.sem_index = idx; d->ext.sem_used = 1; break; }
+        }
+        if (!d->ext.sem_used) { z(&d->ext, sizeof d->ext); return fail(d, NVGFB_ERR_SEMAPHORE, "flip_ext: pool exhausted"); }
+        l->syncParams.semaphoreSpecified = NV_TRUE;
+        l->syncParams.u.semaphore.index = d->ext.sem_index;
+        d->ext.ss = ss; d->ext.ss_index = ss_index; d->ext.wait_value = wait_value;
+        switch (d->k->registerSemaphoreSurfaceCallback(d->dev, ss, ext_sem_cb, d, ss_index, wait_value, 0, &d->ext.cbh)) {
+        case NVKMS_KAPI_REG_WAITER_SUCCESS:
+            break;
+        case NVKMS_KAPI_REG_WAITER_ALREADY_SIGNALLED:
+            d->ext.cbh = 0;
+            nvgfb_sem_signal(d, d->ext.sem_index);   /* producer already done: release before the commit */
+            break;
+        default:
+            d->ext.cbh = 0; d->ext.done = 0;
+            ext_abandon(d, -1);
+            return fail(d, NVGFB_ERR_SEMAPHORE, "flip_ext: registerSemaphoreSurfaceCallback");
+        }
+    }
+
+    d->flip.queued = NVGFB_EXT_BUF;              /* before commit: FLIP_OCCURRED may beat the return */
+    s = nvgfb_apply(d, cfg, 0);
+    if (s != NVGFB_OK) {
+        d->flip.queued = NVGFB_NO_INDEX;
+        d->ext.done = 0;                         /* the caller learns it from the return value, not from done() */
+        ext_abandon(d, -1);
+        return s;
+    }
+    d->flip.submitted++;
+    return NVGFB_OK;
+}
+
+void nvgfb_flip_abandon(struct nvgfb_dev *d)
+{
+    if (!d || d->flip.queued == NVGFB_NO_INDEX) return;
+    if (d->flip.queued == NVGFB_EXT_BUF) ext_abandon(d, -1);
+    d->flip.queued = NVGFB_NO_INDEX;
+}
+
+enum nvgfb_status nvgfb_forget_memory(struct nvgfb_dev *d, struct NvKmsKapiMemory *mem)
+{
+    NvU32 i;
+    if (!d || !mem) return NVGFB_ERR_ARGS;
+    for (i = 0; i < NVGFB_SURF_CACHE; i++) {
+        struct nvgfb_scache *e = &d->scache[i];
+        if (e->mem != mem || !e->surf) continue;
+        if (e->surf == d->ext_front || (d->flip.queued == NVGFB_EXT_BUF && e->surf == d->ext.surf))
+            return NVGFB_ERR_SURFACE_BUSY;
+    }
+    for (i = 0; i < NVGFB_SURF_CACHE; i++) {
+        struct nvgfb_scache *e = &d->scache[i];
+        if (e->mem != mem || !e->surf) continue;
+        d->k->destroySurface(d->dev, e->surf);
+        z(e, sizeof *e);
+    }
+    return NVGFB_OK;
 }
 
 /* ---- IOKit detailed timing --------------------------------------------------------------------------------- */

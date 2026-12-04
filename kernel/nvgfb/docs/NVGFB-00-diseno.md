@@ -136,3 +136,20 @@ No se simula nada: sin vblank por temporizador, sin gamma fingida, sin modos inv
 por válidos). No se parchea NVKMS ni librerías NVIDIA. No se toca WindowServer. Nada se declara operativo sin la
 prueba física correspondiente. Las pruebas de host usan un doble de prueba de KAPI y solo demuestran el uso correcto
 de la interfaz.
+
+## 9. F3: interfaz con NVGAccelerator (acordada el 2026-12-04, `include/nvgfb_export.h`)
+
+- **Un solo `NvKmsKapiDevice` por GPU, el de NVGFramebuffer** (`nvgfb_kapi_device`, `nvgfb_kapi_table`).
+  NVGAccelerator asigna con `allocateMemory` sobre ese device la VRAM de las IOSurfaces y pasa la
+  `NvKmsKapiMemory` (sin `dupMemory`). `nvgfb_set_invalidate` le avisa antes de cerrar el device.
+- **`nvgfb_flip(head, mem, w, h, pitch, formato, layout, sem, índice, valor, done, ctx)`**: plano primario 1:1,
+  solo pitch-linear en v1 (decisión D-A6 de NVGAccelerator), un flip en vuelo por cabezal; la cola (FIFO con
+  vsync, buzón sin vsync) la lleva NVGAccelerator. Las superficies KAPI se cachean por memoria y geometría (8).
+- **Espera sin CPU**, como `nvidia-drm` (`nvidia-drm-modeset.c`): `tryInitDisplaySemaphore` de un índice del pool
+  de NVKMS → `syncParams.semaphoreSpecified` en la capa → `registerSemaphoreSurfaceCallback` sobre la semaphore
+  surface 0x00da del productor (índice, valor) → en el callback (diferido al work loop) `signalDisplaySemaphore`.
+  El motor de pantalla espera en hardware. Si el productor ya llegó, se señala antes del commit.
+- **Completado:** `done(ctx, head, vblank_ns, 0)` desde el work loop al llegar `FLIP_OCCURRED`; `status < 0` si se
+  abandona (desconexión del monitor, cierre del device). Si NVKMS rechaza el flip, se deshacen las esperas y el
+  error vuelve por el valor de retorno, sin `done`.
+- Pruebas de host: 106/106 con cada cabecera (doble de KAPI). Sin validar físicamente: necesita NVGAccelerator.
