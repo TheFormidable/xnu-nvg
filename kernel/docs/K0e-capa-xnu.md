@@ -15,10 +15,12 @@ K0c dejó el RM compilado como Mach-O de kernel, pidiendo 426 símbolos al siste
 | proceso, derechos, memoria de usuario, ficheros, consola, registro (`nv_parms`, `os_registry_init`) | 21 | hecho, probado en el host |
 | estado por GPU y por conexión: temporizadores, eventos, búsqueda de conexiones, locks de mmap, informes | 22 | hecho, probado en el host |
 | dispositivo, primera parte: espacio de configuración PCI, DVSEC de NVIDIA, puertos de E/S, plataforma, colas de trabajo, hilos, búsqueda de dispositivos | 41 | hecho, probado en el host (salvo los puertos de E/S) |
-| lado XNU (`kpi/nvxnu_kpi_xnu.c`, `kpi/nvxnu_kpi_iokit.cpp`) | las 66 funciones de `nvxnu_kpi.h` | escrito, falta compilarlo en el Mac |
-| dispositivo, resto: DMA y páginas, mapeos, ACPI, energía, pantalla, I2C, firmware, capacidades, páginas de usuario | 82 | pendiente |
+| firmware GSP, capacidades, ACPI, energía, I2C, consola de arranque | 34 | hecho, probado en el host |
+| lo que macOS no tiene: dma-buf, DRM, memoria NUMA de la GPU, SVA, retirada de páginas | 19 | hecho, probado en el host |
+| núcleo de memoria: páginas para la GPU, mapeos del kernel, DMA, páginas de usuario | 31 | hecho, probado en el host |
+| lado XNU (`kpi/nvxnu_kpi_xnu.c`, `kpi/nvxnu_kpi_iokit.cpp`) | las 76 funciones de `nvxnu_kpi.h` | compila en el Mac; solo KPI enlazables (D-K18) |
 
-Medido con `kernel/xnu/build_layer.sh`: de los 426, la capa ya define 343 y faltan 83 (uno es `__bzero`, que da XNU). Fuera de sí misma, el lado NVIDIA solo necesita 62 funciones de `nvxnu_kpi.h` y `memcmp`, que exporta libkern. Ningún símbolo de la capa choca con uno del RM. `memcpy` y `memset` los define el propio RM.
+Medido con `kernel/xnu/build_layer.sh`: **de los 426, la capa define 425.** El que falta es `__bzero`, que da XNU. Fuera de sí misma, el lado NVIDIA solo necesita las 76 funciones de `nvxnu_kpi.h` y `memcmp`, que exporta libkern. Ningún símbolo de la capa choca con uno del RM. `memcpy` y `memset` los define el propio RM.
 
 ## Declaraciones exactas
 
@@ -142,6 +144,36 @@ Las cabeceras de NVIDIA y las de `Kernel.framework` no conviven en la misma unid
   - Una GPU es accesible si el proceso que llama tiene abierta una conexión RMT con ella. Linux pregunta lo mismo con ficheros abiertos.
   - La información de SO de un cliente es su conexión, y solo coincide con la GPU de esa conexión mientras siga abierta.
 
+## Firmware, capacidades y lo que macOS no tiene (sexto tramo)
+
+- **Firmware GSP.** Los nombres salen de `nv-firmware.h` de NVIDIA (por ejemplo `gsp_ga10x.bin` para Blackwell). El kext los llevará en `Contents/Resources` y los pide con `OSKextRequestResource`, con un límite de 60 s porque la petición pasa por el demonio de gestión de kexts. El firmware es de NVIDIA, del paquete del driver 620.70.06; el repositorio no lo incluye. **Riesgo para K1:** el GSP pesa decenas de MB y hay que comprobar que esa vía los admite. Si no, irían en un kext de firmware aparte.
+- **Capacidades.** El árbol que monta el RM (MIG, IMEX, perfilador) existe en memoria, pero ningún descriptor puede demostrar una capacidad: macOS no tiene procfs. El RM responde `INSUFFICIENT_PERMISSIONS` y solo quedan sus caminos de administrador. Cómo llegan a espacio de usuario (un selector RMT) es trabajo de K1.
+- **ACPI, energía en tiempo de ejecución, I2C.** Responden como Linux compilado sin ellos, y el RM tiene un camino para eso. Cada llamada ACPI deja su aviso de stub la primera vez, para ver en K1 cuáles pide el RM en esta máquina. Los caminos reales de macOS son K1: `IOACPIPlatformDevice::evaluateObject` en el nodo ACPI de la GPU, energía de IOKit e IOI2C.
+- **Notificadores de suspensión: no.** La capa no registra interés de reposo de IOKit, así que no puede decir que sí.
+- **Consola de arranque.** `IOPlatformExpert::getConsoleInfo` da el framebuffer GOP, y solo se informa si está en la BAR1 de esta GPU, como `NV_IS_CONSOLE_MAPPED`. Queda por confirmar en el Mac que la dirección es física.
+- **Sin equivalente en macOS:**
+  - dma-buf y objetos GEM de DRM;
+  - memoria de la GPU como nodo NUMA y sus operaciones de `struct page`;
+  - retirada de páginas por fallo de memoria;
+  - SVA/PASID del IOMMU;
+  - pagemaps coherentes y la ventana de memoria de sistema para fabric.
+
+  Todos responden como Linux sin esa función.
+
+## Núcleo de memoria (séptimo tramo)
+
+- **Asignaciones.** La asignación que el RM ve como opaca es `nvxnu_alloc_t`: una entrada por página de 4 KiB con su dirección física y, si la capa la mapeó, su dirección de kernel. La memoria viene del lado XNU (`IOBufferMemoryDescriptor`): cableada, por debajo de la máscara DMA de la GPU y mapeada en el kernel con el tipo de caché que pide el RM (WB, UC o WC).
+  - Contigua: un solo trozo alineado a la potencia de dos de su tamaño, como el buddy de Linux (máximo 4 MiB).
+  - Páginas de 4 KiB: un trozo discontiguo.
+  - Páginas mayores: un trozo contiguo por página.
+  - Solo hay un nodo NUMA (el 0). En contexto atómico falla como lo haría `GFP_ATOMIC`.
+- **Liberar.** Con referencias vivas (mapeos), liberar devuelve éxito y la memoria se suelta con la última, como Linux.
+- **DMA.** Los arrays de páginas llevan direcciones físicas de CPU y `nv_requires_dma_remap` es verdadero, así que el RM pide las direcciones de bus a `nv_dma_map_alloc`. Esta usa `IODMACommand` con el mapper del sistema (si no hay IOMMU en uso, bus = físico) y comprueba la ventana de la GPU con los mismos códigos que Linux.
+- **Mapeos del kernel.** Si la capa ya tiene las páginas mapeadas y contiguas, se reutiliza ese mapeo. Si no, se mapean las páginas físicas con un descriptor físico. La RAM de usuario se mapea siempre write-back: x86 no admite ver la misma página de RAM con dos tipos de memoria, y el proceso ya la tiene write-back.
+- **Páginas de usuario.** Se cablean con un `IOMemoryDescriptor` del proceso, preparado hasta que se desbloquean. Al terminar se marcan sucias si el dispositivo pudo escribirlas.
+- **Mapeos de usuario.** El RM solo recibe el desplazamiento que el proceso mapeará, igual que en Linux. El mapeo lo hará la conexión RMT (K1). Hasta entonces no existe ninguno, y revocarlos no tiene nada que hacer.
+- **`os_map_kernel_space`.** Lleva un registro dirección → mapeo para poder deshacerlo. La dirección 0 no se mapea: macOS no tiene un mapa directo que un kext pueda usar.
+
 ## D-K18. Solo KPI que un kext de terceros puede enlazar
 
 El lado XNU ya compila en el Mac (SDK 26.5, kernel 25G342). Cada símbolo que pide se comprobó contra los symbol sets del kernel (`__LINKINFO,__symbolsets`):
@@ -171,6 +203,8 @@ Las pruebas cambian el contexto como lo vería la capa: interrupciones desactiva
 - los temporizadores (disparo, cancelación, contexto atómico del callback), los eventos con y sin datos, la búsqueda de conexiones y los locks de mmap;
 - el espacio de configuración PCI (anchos, límites, fallos), el recorrido del DVSEC de NVIDIA con sus siete casos de error, y las respuestas de plataforma;
 - las colas de trabajo (orden, encolado atómico, vaciado por descarga, vaciado desde la propia cola, cola por GPU), los identificadores de hilo y la búsqueda de dispositivos;
+- el firmware por su nombre de NVIDIA, las capacidades, la consola de arranque y las respuestas de ACPI, energía e I2C;
+- la memoria: asignaciones contiguas, discontiguas y de páginas grandes, cero cuando se pide, referencias y liberación diferida, fallo a mitad sin fugas, alias y páginas físicas registradas, páginas de usuario de punta a punta, DMA con la ventana de la GPU y mapeos del kernel;
 - un stub que registra su primera llamada una sola vez.
 
 El espacio de configuración del arnés es un arreglo de 4 KiB que el propio test rellena. Sirve para probar el código que lo recorre; no es una GPU.
