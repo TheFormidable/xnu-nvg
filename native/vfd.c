@@ -4303,9 +4303,18 @@ static int cuda_vidmem_profile(const struct nvg_heap_alloc *a){
     return a->flags==0x1c101u&&a->attr==0x18000000u&&!a->attr2&&a->alignment==0x200000u&&a->memory&&
            a->size&&!(a->size&0x1fffffu)&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!a->range_begin&&!a->range_end;
 }
+/* libcuda right after its UVM 0x49/0x21 (k1cuctx9, 2026-12-04), as NV01_MEMORY_SYSTEM by RM_ALLOC64: 41 MiB of system
+ * memory owned by its own client, flags IGNORE_BANK_PLACEMENT|MEMORY_HANDLE_PROVIDED|MAP_NOT_REQUIRED (0xc001), attr
+ * COHERENCY_WRITE_COMBINE|PHYSICALITY_ALLOW_NONCONTIGUOUS|LOCATION_PCI with default page size (0x5a000000), attr2
+ * default, no alignment asked. Whole 4 KiB pages; the owner is checked against the root in alloc_extra_heap; RM places
+ * it and it is never mapped here (MAP_NOT_REQUIRED). */
+static int cuda_sysmem_profile(const struct nvg_heap_alloc *a){
+    return a->flags==0xc001u&&a->attr==0x5a000000u&&!a->attr2&&!a->alignment&&a->memory&&
+           a->size&&!(a->size&4095u)&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!a->range_begin&&!a->range_end;
+}
 static int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a))return 1;
-    if(cuda_vidmem_profile(a))return 1;
+    if(cuda_vidmem_profile(a)||cuda_sysmem_profile(a))return 1;
     /* Sparse GPU VA reservation with a client-provided name: NVOS32 flags
      * SPARSE|VIRTUAL|USE_BEGIN_END|MAP_NOT_REQUIRED|MEMORY_HANDLE_PROVIDED|
      * ALIGNMENT_FORCE|FORCE_ALIGN_HOST_PAGE|GROWS_DOWN|IGNORE_BANK, 64 KiB
@@ -4374,7 +4383,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
         if((!sparse&&in->owner!=r->handle)||!r->va_native||!r->legacy_native||arg->vaspace!=r->va_guest)return 95;
         if((in->range_begin||in->range_end)&&(in->range_begin<r->va_base||in->range_end>r->va_limit||in->range_end<in->range_begin||in->range_end-in->range_begin<in->size-1))return 95;
     }else if(arg->vaspace||in->range_begin||(in->range_end&&!icd_heap_profile(in))||root_guest_used(r,in->memory)||root_native_used(r,in->memory))return 22;
-    if(!virt&&cuda_vidmem_profile(in)&&in->owner!=r->handle)return 95;   /* that profile only for the client's own memory */
+    if(!virt&&(cuda_vidmem_profile(in)||cuda_sysmem_profile(in))&&in->owner!=r->handle)return 95;   /* those profiles only for the client's own memory */
     if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))return 12;
     unsigned k=0;for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
     if(k==DISCOVERY_HEAP_EXTRA_MAX)return 28;
