@@ -31,6 +31,7 @@ SHIFT=40
 PROVIDERS=('libpthread.so.0','libc.so.6','libdl.so.2','libm.so.6','librt.so.1')
 WRAPPED={**GUEST_WRAPPED,**WORKER_WRAPPED}
 
+OPTIONAL_WEAK_NULL=set('_ITM_RU1 _ITM_RU8 _ITM_addUserCommitAction _ITM_memcpyRnWt _ITM_memcpyRtWn _ZGTtnam _ZGTtdlPv __cxa_pure_virtual'.split())
 def resolve_name(name,provider,version,binding,optional=False):
     """Symbolic twin of abi_support.ABI.resolve (guest_fd + isolated_worker).
     optional=True adds the Stage 146 tables used only by an optional module."""
@@ -43,6 +44,8 @@ def resolve_name(name,provider,version,binding,optional=False):
     if t is None and optional:t=OPTIONAL_WRAPPED.get((provider,version,name))
     if t is not None:return ('N',t)
     if provider=='libc.so.6' and version==BASE and (name in DIRECT_ABI or (optional and name in OPTIONAL_DIRECT)):return ('H',name)
+    # memcpy@GLIBC_2.14 is plain ISO memcpy (2.2.5's was overlap tolerant); the host's is the same contract
+    if optional and binding==1 and (provider,version,name)==('libc.so.6','GLIBC_2.14','memcpy'):return ('H',name)
     return None
 
 def resolve_data(name,provider,version,size,binding,optional=False):
@@ -54,15 +57,31 @@ def resolve_data(name,provider,version,size,binding,optional=False):
 def module_lines(m,images,summary,sym_ref,optional=False):
     """Every manifest line of one module: M/P/L/X/R/C/E (shared by base and optional manifests)."""
     lines=[]
-    require(not m.tag(27,0),'init arrays require later review: '+m.path.name)
     init=m.tag(12,0)
     if init:m.check(init,1,1)
+    # DT_INIT_ARRAY: optional modules only (Stage 149, the NGX probe's C++ constructors). Every slot must hold an
+    # R_X86_64_RELATIVE relocation to code of the module itself; the loader runs DT_INIT, then the slots in order,
+    # as glibc does. No DT_PREINIT_ARRAY, no slot left to another relocation kind.
+    initarr=m.tag(25,0);initsz=m.tag(27,0)
+    require(not initsz or optional,'init arrays require later review: '+m.path.name)
+    require(not m.tag(32,0) and not m.tag(33,0),'preinit arrays: '+m.path.name)
+    init_slots=[]
+    if initsz:
+        require(initsz%8==0 and 0<initsz//8<=64 and initarr%8==0,'init array size/alignment: '+m.path.name)
+        m.check(initarr,initsz)
+        rel8={dst:add for dst,typ,si,add in m.relocations() if typ==8}
+        other={dst for dst,typ,si,add in m.relocations() if typ!=8}
+        for k in range(initsz//8):
+            d=initarr+8*k
+            require(d in rel8 and d not in other,'init array slot %d without a RELATIVE relocation: %s'%(k,m.path.name))
+            m.check(rel8[d],1,1);init_slots.append(rel8[d])
     soname=m.string(m.tag(14)) if 14 in m.tags else m.path.name
     dyn=[struct.unpack_from('<IIQQQQQQ',m.phdr_bytes,i*56)[3] for i in range(m.phnum) if struct.unpack_from('<I',m.phdr_bytes,i*56)[0]==2]
     require(len(dyn)==1,'dynamic segment')
     t=m.tls or dict(vaddr=0,filesz=0,memsz=0,alignment=0)
     lines.append('M %d %s %s %s %d %d %d %d %d %d %d %d'%(m.module_id,m.path.name,soname,m.sha256,m.span,init,dyn[0],m.phnum,
                  t['vaddr'],t['filesz'],t['memsz'],t['alignment']))
+    if init_slots:lines.append('Y %d %d %d'%(m.module_id,initarr,len(init_slots)))
     lines.append('P %d %s'%(m.module_id,m.phdr_bytes.hex()))
     for va,end,fl,off,fs in m.loads:lines.append('L %d %d %d %d %d %d'%(m.module_id,va,end-va,off,fs,fl))
     flags,conflicts,_,_,_,_=page_permissions(m)
@@ -109,6 +128,13 @@ def module_lines(m,images,summary,sym_ref,optional=False):
                 r=resolve_data(name,provider,version,size,bind,optional)
                 if r:kind,ref=r[0],(r[1],)
             if ref is None and weak_null_allowed(name,bind,st,ndx,provider,version,typ,add):
+                kind='Z';ref=(0,)
+            # Optional module only: the weak hooks a statically linked libstdc++ leaves undefined (libitm's
+            # transactional-memory entry points, __cxa_pure_virtual). glibc's ld.so binds them to 0 when no loaded
+            # object defines them, and none does here (no libitm, no libstdc++.so in the namespace).
+            if ref is None and optional and name in OPTIONAL_WEAK_NULL and bind==2 and st in (0,2) and not ndx \
+               and provider is None and version is None and typ in (1,6,7) and add==0 \
+               and not any(name in x.exports for x in images if x is not m):
                 kind='Z';ref=(0,)
             if ref is None and m.path.name=='libnvidia-gpucomp.so.'+VERSION and name=='__morestack' and bind==2 and st==0 and not ndx \
                and provider is None and version is None and typ==6 and add==0 and not any(name in x.exports for x in images) \
@@ -208,7 +234,10 @@ def build(root,inventory,order):
 # Reviewed optional modules and their fixed ids, above the base modules (1..5) and their ABI
 # provider slots (6..10). Ids are stable: they are the modules' TLS ids as well.
 OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'libnvidia-ptxjitcompiler.so.'+VERSION:34,
-                  'libnvidia-ngx.so.'+VERSION:35,'libnvidia-ngx-dlss.so.310.9.16':36}
+                  'libnvidia-ngx.so.'+VERSION:35,'libnvidia-ngx-dlss.so.310.9.16':36,
+                  # Stage 149 test probe (s148/ngx, cloud build: DLSS SDK 310.9.16 libnvsdk_ngx.a + static libstdc++),
+                  # copied into the driver root only for NGX rounds; id 37 is our own NVML.
+                  'libnvg_ngx_probe.so':38}
 
 def build_optional(root,base_manifest,name):
     """Stage 146: manifest of one optional module, loaded only when the vendor closure dlopen()s it.

@@ -113,6 +113,11 @@ char *nvg_getenv(const char *name){
     for(unsigned k=0;k<n;k++)if(!strcmp(env_defaults[k].name,name))return env_defaults[k].value;
     return NULL;
 }
+/* glibc secure_getenv: NULL in a set-id process (AT_SECURE), getenv otherwise. */
+char *nvg_secure_getenv(const char *name){
+    if(issetugid())return NULL;
+    return nvg_getenv(name);
+}
 static void copy_field(char out[65],const char *in){
     size_t n=strnlen(in,64);memcpy(out,in,n);out[n]=0;
 }
