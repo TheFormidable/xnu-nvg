@@ -17,12 +17,14 @@ T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/s148/runs/$T
 #   par=N     N probe processes at once (s148/par.sh, 2..4)
 #   sbx=0|1   force SANDBOX_RUNTIME off or on for libcuda (the loader's default: off over NVGRM, on over the stick)
 #   fdtrace   NVG_FD_TRACE=1
+#   rtpipe    phase 5 (VK_KHR_ray_tracing_pipeline) with the SPIR-V in s148/rtpipe (NVG_PROBE_RTPIPE)
 for o in $(echo "${3:-}" | tr ',' ' '); do
   case $o in
     cycles=[0-9]*) export NVG_NGX_CYCLES=${o#cycles=} ;;
     par=[2-4]) export NVG_RT_PROBE_WRAP="$X/s148/par.sh" NVG_PAR=${o#par=} ;;
     sbx=[01]) export NVG_SANDBOX_RUNTIME_DEFAULT=${o#sbx=} ;;
     fdtrace) export NVG_FD_TRACE=1 ;;
+    rtpipe) export NVG_PROBE_RTPIPE="$X/s148/rtpipe" ;;
     *) echo "k1-cuinit.sh: unknown option $o"; exit 2 ;;
   esac
 done
