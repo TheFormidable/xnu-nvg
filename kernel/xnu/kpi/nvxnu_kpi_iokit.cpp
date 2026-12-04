@@ -7,6 +7,9 @@
 #include <IOKit/IOLocks.h>
 #include <IOKit/IOService.h>
 #include <IOKit/IOPlatformExpert.h>
+#include <IOKit/IOBufferMemoryDescriptor.h>
+#include <IOKit/IOMemoryDescriptor.h>
+#include <IOKit/IODMACommand.h>
 #include <IOKit/pci/IOPCIDevice.h>
 #include <libkern/c++/OSData.h>
 #include <libkern/c++/OSIterator.h>
@@ -178,4 +181,234 @@ extern "C" int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *wi
     *depth = (unsigned int)v.v_depth;
     *pitch = (unsigned int)v.v_rowBytes;
     return 1;
+}
+
+/* --- memory for the GPU ------------------------------------------------------------------------------------- */
+
+static IOOptionBits nvxnu_map_cache(int cache)
+{
+    switch (cache) {
+    case NVXNU_CACHE_UC: return kIOMapInhibitCache;
+    case NVXNU_CACHE_WC: return kIOMapWriteCombineCache;
+    default:             return kIOMapDefaultCache;
+    }
+}
+
+/* IOBufferMemoryDescriptor: wired, mapped in the kernel with the cache mode in its options. The physical mask also
+ * carries the alignment: its low clear bits. */
+extern "C" void *nvxnu_kpi_mem_alloc(unsigned long long size, unsigned long long align, int contiguous,
+                                     unsigned long long phys_mask, int cache, void **kva)
+{
+    IOOptionBits opts = kIODirectionInOut | nvxnu_map_cache(cache);
+    IOBufferMemoryDescriptor *bmd;
+    mach_vm_address_t mask;
+
+    if (align < PAGE_SIZE)
+        align = PAGE_SIZE;
+    if ((align & (align - 1)) != 0)
+        return NULL;
+    mask = (mach_vm_address_t)(phys_mask & ~(align - 1));
+    if (contiguous)
+        opts |= kIOMemoryPhysicallyContiguous;
+    bmd = IOBufferMemoryDescriptor::inTaskWithPhysicalMask(kernel_task, opts, size, mask);
+    if (bmd == NULL)
+        return NULL;
+    *kva = bmd->getBytesNoCopy();
+    if (*kva == NULL) {
+        bmd->release();
+        return NULL;
+    }
+    return bmd;
+}
+
+extern "C" void nvxnu_kpi_mem_free(void *mem)
+{
+    ((IOBufferMemoryDescriptor *)mem)->release();
+}
+
+extern "C" int nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long long *phys)
+{
+    IOBufferMemoryDescriptor *bmd = (IOBufferMemoryDescriptor *)mem;
+    addr64_t pa;
+
+    if (offset >= bmd->getLength())
+        return -1;
+    pa = bmd->getPhysicalSegment(offset, NULL, kIOMemoryMapperNone);
+    if (pa == 0)
+        return -1;
+    *phys = pa;
+    return 0;
+}
+
+/* --- kernel mappings of physical pages ----------------------------------------------------------------------- */
+
+struct nvxnu_kmap {
+    IOMemoryDescriptor *md;
+    IOMemoryMap        *map;
+};
+
+static IOMemoryDescriptor *nvxnu_phys_descriptor(const unsigned long long *phys, unsigned long long count,
+                                                 int contiguous_hint)
+{
+    IOAddressRange *r;
+    IOMemoryDescriptor *md;
+    unsigned long long i, n = 0;
+
+    if (count == 0)
+        return NULL;
+    r = (IOAddressRange *)IOMalloc(count * sizeof(*r));
+    if (r == NULL)
+        return NULL;
+    for (i = 0; i < count; i++) {
+        unsigned long long pa = contiguous_hint ? phys[0] + i * PAGE_SIZE : phys[i];
+        if (n != 0 && r[n - 1].address + r[n - 1].length == pa)
+            r[n - 1].length += PAGE_SIZE;  /* coalesce physically consecutive pages */
+        else {
+            r[n].address = pa;
+            r[n].length = PAGE_SIZE;
+            n++;
+        }
+    }
+    md = IOMemoryDescriptor::withAddressRanges(r, (UInt32)n, kIODirectionInOut | kIOMemoryTypePhysical64, TASK_NULL);
+    IOFree(r, count * sizeof(*r));
+    return md;
+}
+
+static void *nvxnu_map_descriptor(IOMemoryDescriptor *md, int cache, void **map)
+{
+    struct nvxnu_kmap *k;
+
+    if (md == NULL)
+        return NULL;
+    k = (struct nvxnu_kmap *)IOMalloc(sizeof(*k));
+    if (k == NULL) {
+        md->release();
+        return NULL;
+    }
+    k->md = md;
+    k->map = md->createMappingInTask(kernel_task, 0, kIOMapAnywhere | nvxnu_map_cache(cache));
+    if (k->map == NULL) {
+        md->release();
+        IOFree(k, sizeof(*k));
+        return NULL;
+    }
+    *map = k;
+    return (void *)k->map->getVirtualAddress();
+}
+
+extern "C" void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned int count, int cache, void **map)
+{
+    return nvxnu_map_descriptor(nvxnu_phys_descriptor(phys, count, 0), cache, map);
+}
+
+extern "C" void *nvxnu_kpi_map_range(unsigned long long phys, unsigned long long size, int cache, void **map)
+{
+    IOMemoryDescriptor *md = IOMemoryDescriptor::withAddressRange(phys, size,
+                                                                  kIODirectionInOut | kIOMemoryTypePhysical64,
+                                                                  TASK_NULL);
+    return nvxnu_map_descriptor(md, cache, map);
+}
+
+extern "C" void nvxnu_kpi_unmap(void *map)
+{
+    struct nvxnu_kmap *k = (struct nvxnu_kmap *)map;
+
+    k->map->release();
+    k->md->release();
+    IOFree(k, sizeof(*k));
+}
+
+/* --- user pages: a descriptor over the calling task's range, prepared (wired) until unwired ----------------- */
+
+extern "C" void *nvxnu_kpi_user_wire(unsigned long long uaddr, unsigned long long size, int write)
+{
+    IODirection dir = write ? kIODirectionInOut : kIODirectionOut;  /* Out: the device only reads the pages */
+    unsigned long long start = uaddr & ~(unsigned long long)PAGE_MASK;
+    unsigned long long len = ((uaddr + size + PAGE_MASK) & ~(unsigned long long)PAGE_MASK) - start;
+    IOMemoryDescriptor *md = IOMemoryDescriptor::withAddressRange(start, len, dir, current_task());
+
+    if (md == NULL)
+        return NULL;
+    if (md->prepare(dir) != kIOReturnSuccess) {  /* a page that is not mapped, or not writable when asked */
+        md->release();
+        return NULL;
+    }
+    return md;
+}
+
+extern "C" int nvxnu_kpi_user_page_phys(void *wired, unsigned long long index, unsigned long long *phys)
+{
+    IOMemoryDescriptor *md = (IOMemoryDescriptor *)wired;
+    addr64_t pa;
+
+    if (index * PAGE_SIZE >= md->getLength())
+        return -1;
+    pa = md->getPhysicalSegment(index * PAGE_SIZE, NULL, kIOMemoryMapperNone);
+    if (pa == 0)
+        return -1;
+    *phys = pa;
+    return 0;
+}
+
+extern "C" void nvxnu_kpi_user_unwire(void *wired)
+{
+    IOMemoryDescriptor *md = (IOMemoryDescriptor *)wired;
+
+    md->complete(md->getDirection());  /* marks the pages dirty when the device could write them */
+    md->release();
+}
+
+/* --- device DMA: IODMACommand with the system mapper (none on a machine without an IOMMU in use, where bus
+ * addresses are CPU physical). One command per mapping, prepared until unmapped. ---------------------------- */
+
+struct nvxnu_dma {
+    IODMACommand       *cmd;
+    IOMemoryDescriptor *md;
+};
+
+extern "C" void *nvxnu_kpi_dma_map(void *os_device, const unsigned long long *phys, unsigned long long count,
+                                   int contiguous, int read_only, unsigned long long *bus)
+{
+    struct nvxnu_dma *d;
+    unsigned long long i, n = contiguous ? 1 : count;
+
+    (void)os_device;  /* the system mapper serves every device on macOS x86 */
+    (void)read_only;
+    d = (struct nvxnu_dma *)IOMalloc(sizeof(*d));
+    if (d == NULL)
+        return NULL;
+    d->md = nvxnu_phys_descriptor(phys, count, contiguous);
+    d->cmd = IODMACommand::withSpecification(IODMACommand::OutputHost64, 64, 0, IODMACommand::kMapped, 0, 1);
+    if (d->md == NULL || d->cmd == NULL || d->cmd->setMemoryDescriptor(d->md, true) != kIOReturnSuccess)
+        goto fail;
+    for (i = 0; i < n; i++) {
+        UInt64 offset = i * PAGE_SIZE;
+        UInt32 nseg = 1;
+        IODMACommand::Segment64 seg;
+        if (d->cmd->gen64IOVMSegments(&offset, &seg, &nseg) != kIOReturnSuccess || nseg != 1)
+            goto fail;
+        if (contiguous && seg.fLength < count * PAGE_SIZE)
+            goto fail;  /* the mapper split a run the device needs contiguous */
+        bus[i] = seg.fIOVMAddr;
+    }
+    return d;
+fail:
+    if (d->cmd != NULL) {
+        d->cmd->clearMemoryDescriptor();
+        d->cmd->release();
+    }
+    if (d->md != NULL)
+        d->md->release();
+    IOFree(d, sizeof(*d));
+    return NULL;
+}
+
+extern "C" void nvxnu_kpi_dma_unmap(void *dma)
+{
+    struct nvxnu_dma *d = (struct nvxnu_dma *)dma;
+
+    d->cmd->clearMemoryDescriptor();
+    d->cmd->release();
+    d->md->release();
+    IOFree(d, sizeof(*d));
 }

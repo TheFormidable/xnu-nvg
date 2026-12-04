@@ -24,6 +24,10 @@ extern int nvxnu_host_pci_present, nvxnu_host_notebook;
 extern unsigned long long nvxnu_host_console_phys;
 extern const char *nvxnu_host_firmware_name;
 extern int nvxnu_host_firmware_loaded;
+extern int nvxnu_host_mem_live, nvxnu_host_maps_live, nvxnu_host_wired_live, nvxnu_host_dma_live;
+extern int nvxnu_host_mem_last_contig, nvxnu_host_mem_last_cache, nvxnu_host_mem_fail_after;
+extern unsigned long long nvxnu_host_mem_last_mask, nvxnu_host_mem_last_align, nvxnu_host_dma_offset;
+NvBool NV_API_CALL rm_disable_iomap_wc(void) { return NV_FALSE; }  /* test-only: the RM's answer (osapi.c) */
 
 /* Test-only: the registry read os_dbg_init makes. The real one is the RM's (osapi.c). */
 NV_STATUS NV_API_CALL rm_read_registry_dword(nvidia_stack_t *sp, nv_state_t *nv, const char *k, NvU32 *d)
@@ -612,6 +616,159 @@ int main(void)
         CHECK(nv_i2c_add_adapter(NULL, 0) == NULL, "no OS I2C adapter");
         EXPECT(nv_i2c_transfer(NULL, 0, 0x50, NULL, 0), NV_OK);
         EXPECT(nv_i2c_bus_status(NULL, 0, &scl, &sda), NV_ERR_GENERIC);
+    }
+
+    /* system memory, kernel and DMA mappings, user pages: nv.c, nv-vm.c, nv-dma.c, os-mlock.c */
+    {
+        static nvxnu_gpu_t mg;
+        NvU64 pte[64], va[64], ua = 0;
+        void *at = NULL, *at2 = NULL, *kp = NULL, *dpriv, *ul = NULL, *uat;
+        NvU8 *k, *k2;
+        NvU32 n = 0, i;
+        static NvU8 userbuf[4 * 4096] __attribute__((aligned(4096)));
+
+        EXPECT(nvxnu_gpu_init(&mg, (void *)0x3, 2), NV_OK);
+        /* contiguous, zeroed, write-combined, 32-bit device: one aligned chunk below 4 GiB */
+        EXPECT(nv_alloc_pages(&mg.nv, 3, 4096, NV_TRUE, NV_MEMORY_WRITECOMBINED, NV_TRUE, NV_FALSE, -1, pte, &at), NV_OK);
+        CHECK(nvxnu_host_mem_live == 1 && nvxnu_host_mem_last_contig == 1 && nvxnu_host_mem_last_cache == NVXNU_CACHE_WC &&
+              nvxnu_host_mem_last_mask == 0xffffffffull && nvxnu_host_mem_last_align == 16384, "contiguous chunk");
+        k = nv_alloc_kernel_mapping(&mg.nv, at, 0, 16, 3 * 4096 - 16, &kp);
+        CHECK(k != NULL && kp == NULL && (NvU64)(NvUPtr)k == pte[0] + 16, "the layer's own mapping is reused");
+        CHECK(k[0] == 0 && k[3 * 4096 - 17] == 0, "zeroed when asked");
+        CHECK(nv_alloc_kernel_mapping(&mg.nv, at, 2, 0, 8192, &kp) == NULL, "past the end");
+        EXPECT(nv_get_num_phys_pages(at, &n), NV_OK);
+        CHECK(n == 3, "page count");
+        EXPECT(nv_alloc_user_mapping(&mg.nv, at, 1, 8, 16, 3, &ua, &kp), NV_OK);
+        CHECK(ua == pte[0] + 4096 + 8, "user mapping offset of a contiguous allocation");
+        nv_inc_alloc_refcount(at);
+        EXPECT(nv_free_pages(&mg.nv, 3, NV_TRUE, NV_MEMORY_WRITECOMBINED, at), NV_OK);
+        CHECK(nvxnu_host_mem_live == 1, "still referenced: free deferred");
+        nv_dec_alloc_refcount(&mg.nv, at);
+        nv_inc_alloc_refcount(at);
+        EXPECT(nv_free_pages(&mg.nv, 3, NV_TRUE, NV_MEMORY_WRITECOMBINED, at), NV_OK);
+        CHECK(nvxnu_host_mem_live == 0, "last reference frees");
+
+        /* discontiguous 4 KiB pages: one chunk, per-page addresses; wider device: no mask */
+        nv_set_dma_address_size(&mg.nv, 47);
+        CHECK(mg.dma_dev.addressable_range.limit == 0x7fffffffffffull, "DMA window from the RM's width");
+        EXPECT(nv_alloc_pages(&mg.nv, 4, 4096, NV_FALSE, NV_MEMORY_CACHED, NV_FALSE, NV_FALSE, 0, pte, &at), NV_OK);
+        CHECK(nvxnu_host_mem_live == 1 && nvxnu_host_mem_last_contig == 0 && nvxnu_host_mem_last_mask == ~0ull,
+              "one discontiguous chunk, any address");
+        CHECK(pte[3] == pte[0] + 3 * 4096, "per-page physical addresses");
+        /* 64 KiB pages: one contiguous chunk per page */
+        EXPECT(nv_alloc_pages(&mg.nv, 40, 65536, NV_FALSE, NV_MEMORY_UNCACHED, NV_FALSE, NV_FALSE, -1, va, &at2) == NV_OK
+               ? NV_OK : NV_ERR_GENERIC, NV_OK);
+        CHECK(nvxnu_host_mem_live == 1 + 3 && nvxnu_host_mem_last_contig == 1 && nvxnu_host_mem_last_align == 65536,
+              "64 KiB pages: three contiguous chunks (16 + 16 + 8)");
+        k = nv_alloc_kernel_mapping(&mg.nv, at2, 15, 0, 8192, &kp);
+        CHECK(k == NULL || kp != NULL, "a range across chunks needs its own mapping");
+        if (kp != NULL) nv_free_kernel_mapping(&mg.nv, at2, k, kp);
+        EXPECT(nv_free_pages(&mg.nv, 40, NV_FALSE, NV_MEMORY_UNCACHED, at2), NV_OK);
+        CHECK(nvxnu_host_mem_live == 1, "chunks freed");
+
+        /* DMA mapping: CPU physical in, bus out, checked against the window */
+        for (i = 0; i < 4; i++) va[i] = pte[i];
+        dpriv = at;
+        EXPECT(nv_dma_map_alloc(mg.nv.dma_dev, 4, va, NV_FALSE, NV_FALSE, &dpriv), NV_OK);
+        CHECK(dpriv != at && va[2] == pte[2] && nvxnu_host_dma_live == 1, "bus addresses (identity here)");
+        EXPECT(nv_dma_unmap_alloc(mg.nv.dma_dev, 4, va, &dpriv), NV_OK);
+        CHECK(nvxnu_host_dma_live == 0, "unmapped");
+        EXPECT(nv_dma_unmap_alloc(mg.nv.dma_dev, 4, va, NULL), NV_ERR_NOT_SUPPORTED);
+        nv_set_dma_address_size(&mg.nv, 12);           /* a window too small for these pages */
+        for (i = 0; i < 4; i++) va[i] = pte[i];
+        dpriv = at;
+        EXPECT(nv_dma_map_alloc(mg.nv.dma_dev, 4, va, NV_FALSE, NV_FALSE, &dpriv), NV_ERR_INVALID_ADDRESS);
+        CHECK(dpriv == at && nvxnu_host_dma_live == 0, "refused and undone");
+        nv_set_dma_address_size(&mg.nv, 64);
+        EXPECT(nv_free_pages(&mg.nv, 4, NV_FALSE, NV_MEMORY_CACHED, at), NV_OK);
+        CHECK(nvxnu_host_mem_live == 0, "freed");
+
+        /* argument and context checks */
+        EXPECT(nv_alloc_pages(&mg.nv, 1, 0, NV_FALSE, NV_MEMORY_CACHED, NV_FALSE, NV_FALSE, -1, pte, &at), NV_ERR_INVALID_ARGUMENT);
+        EXPECT(nv_alloc_pages(&mg.nv, 1, 4096, NV_FALSE, NV_MEMORY_CACHED, NV_FALSE, NV_FALSE, 1, pte, &at), NV_ERR_INVALID_ARGUMENT);
+        EXPECT(nv_alloc_pages(&mg.nv, 1, 4096, NV_FALSE, 7, NV_FALSE, NV_FALSE, -1, pte, &at), NV_ERR_INVALID_ARGUMENT);
+        nvxnu_kpi_set_interrupts(0);
+        EXPECT(nv_alloc_pages(&mg.nv, 1, 4096, NV_FALSE, NV_MEMORY_CACHED, NV_FALSE, NV_FALSE, -1, pte, &at), NV_ERR_NO_MEMORY);
+        nvxnu_kpi_set_interrupts(1);
+        nvxnu_host_mem_fail_after = 1;                 /* the second chunk fails: nothing leaks */
+        EXPECT(nv_alloc_pages(&mg.nv, 32, 65536, NV_FALSE, NV_MEMORY_CACHED, NV_FALSE, NV_FALSE, -1, va, &at), NV_ERR_NO_MEMORY);
+        CHECK(nvxnu_host_mem_live == 0, "partial allocation undone");
+
+        /* aliased and registered physical pages: mapped on demand */
+        pte[0] = (NvU64)(NvUPtr)userbuf;
+        EXPECT(nv_alias_pages(&mg.nv, 2, 4096, 1, NV_MEMORY_UNCACHED, 0, pte, NV_FALSE, &at), NV_OK);
+        k = nv_alloc_kernel_mapping(&mg.nv, at, 0, 4, 100, &kp);
+        CHECK(k == userbuf + 4 && kp != NULL && nvxnu_host_maps_live == 1, "aliased pages mapped on demand");
+        nv_free_kernel_mapping(&mg.nv, at, k, kp);
+        CHECK(nvxnu_host_maps_live == 0, "kernel mapping released");
+        EXPECT(nv_free_pages(&mg.nv, 2, NV_TRUE, NV_MEMORY_UNCACHED, at), NV_OK);
+        va[0] = (NvU64)(NvUPtr)userbuf; va[1] = va[0] + 4096;
+        EXPECT(nv_register_phys_pages(&mg.nv, va, 2, NV_MEMORY_CACHED, &at), NV_OK);
+        k = nv_alloc_kernel_mapping(&mg.nv, at, 1, 0, 10, &kp);
+        CHECK(k == userbuf + 4096 && kp != NULL, "registered physical pages mapped on demand");
+        nv_free_kernel_mapping(&mg.nv, at, k, kp);
+        nv_unregister_phys_pages(&mg.nv, at);
+
+        /* user pages: lock, register, DMA-map from the user pages, unregister, unlock */
+        EXPECT(os_lock_user_pages(NULL, 2, &ul, 1), NV_ERR_INVALID_ADDRESS);
+        nvxnu_kpi_set_interrupts(0);
+        EXPECT(os_lock_user_pages(userbuf, 2, &ul, 1), NV_ERR_NOT_SUPPORTED);
+        nvxnu_kpi_set_interrupts(1);
+        EXPECT(os_lock_user_pages(userbuf, 4, &ul, 1), NV_OK);
+        CHECK(nvxnu_host_wired_live == 1, "user range wired");
+        uat = ul;
+        EXPECT(nv_register_user_pages(&mg.nv, 4, va, NULL, &uat, NV_FALSE), NV_OK);
+        CHECK(va[1] == (NvU64)(NvUPtr)userbuf + 4096, "physical addresses of the user pages");
+        k2 = nv_alloc_kernel_mapping(&mg.nv, uat, 0, 0, 3 * 4096, &kp);
+        CHECK(k2 == userbuf && kp != NULL, "user pages mapped in the kernel");
+        nv_free_kernel_mapping(&mg.nv, uat, k2, kp);
+        dpriv = uat;
+        for (i = 0; i < 4; i++) pte[i] = 0;            /* the user pages' addresses come from the allocation */
+        EXPECT(nv_dma_map_alloc(mg.nv.dma_dev, 4, pte, NV_FALSE, NV_TRUE, &dpriv), NV_OK);
+        CHECK(pte[3] == va[3], "DMA of user pages uses their physical addresses");
+        EXPECT(nv_dma_unmap_alloc(mg.nv.dma_dev, 4, pte, &dpriv), NV_OK);
+        nv_unregister_user_pages(&mg.nv, 4, NULL, &uat);
+        CHECK(uat == ul, "lock handed back for unlocking");
+        EXPECT(os_unlock_user_pages(4, ul, 1), NV_OK);
+        CHECK(nvxnu_host_wired_live == 0, "unwired");
+        EXPECT(os_lookup_user_io_memory(userbuf, 1, (NvU64 **)&kp), NV_ERR_INVALID_ADDRESS);
+
+        /* kernel space mappings */
+        CHECK(os_map_kernel_space(0, 4096, NV_MEMORY_CACHED) == NULL, "no direct map for address 0");
+        k = os_map_kernel_space((NvU64)(NvUPtr)userbuf, 4096, NV_MEMORY_WRITECOMBINED);
+        CHECK(k == userbuf && nvxnu_host_maps_live == 1, "mapped");
+        CHECK(os_map_kernel_space(0x1000, 4096, 9) == NULL, "unknown mode");
+        os_unmap_kernel_space(k, 4096);
+        CHECK(nvxnu_host_maps_live == 0, "unmapped through the registry");
+        CHECK(os_map_device_paddr_range_protected(0x1000, 4096) == NULL, "no protected device mappings");
+
+        /* the rest of the DMA and mapping answers */
+        CHECK(nv_requires_dma_remap(&mg.nv) == NV_TRUE, "page arrays are CPU physical");
+        CHECK(nv_dma_is_map_resource_usable(mg.nv.dma_dev) == NV_FALSE, "no dma_map_resource");
+        ua = 0x1000;
+        EXPECT(nv_dma_map_mmio(mg.nv.dma_dev, 1, &ua), NV_OK);
+        CHECK(ua == 0x1000, "peer MMIO passes through");
+        EXPECT(nv_revoke_gpu_mappings(&mg.nv), NV_OK);
+        EXPECT(nv_revoke_gpu_mappings(&nvxnu_ctl_gpu()->nv), NV_ERR_NOT_SUPPORTED);
+        EXPECT(nv_get_phys_pages(at, NULL, &n), NV_ERR_INVALID_ARGUMENT);
+        nvxnu_gpu_fini(&mg);
+    }
+
+    /* Linux features macOS lacks: dma-buf, NUMA pages, SVA, page offlining */
+    {
+        void *h = (void *)1;
+        NvU32 pasid = 7;
+        NvU64 a = 0, b = 0;
+        NvBool id = NV_FALSE;
+        EXPECT(nv_dma_import_from_fd(NULL, 3, NV_FALSE, NULL, NULL, NULL), NV_ERR_NOT_SUPPORTED);
+        EXPECT(os_alloc_pages_node(0, 4096, 0, &a), NV_ERR_NOT_SUPPORTED);
+        EXPECT(os_iommu_sva_bind(NULL, NULL, &pasid), NV_ERR_INVALID_ARGUMENT);
+        EXPECT(os_iommu_sva_bind(NULL, &h, &pasid), NV_ERR_INVALID_STATE);
+        CHECK(h == NULL && pasid == 0, "SVA outputs cleared");
+        EXPECT(os_offline_page_at_address(0x1000), NV_ERR_NOT_SUPPORTED);
+        EXPECT(nv_dma_init_sysmem_window_for_fabric_access(NULL, 0, &a, &b, &id), NV_ERR_INVALID_ARGUMENT);
+        EXPECT(nv_dma_init_sysmem_window_for_fabric_access(NULL, 4096, &a, &b, &id), NV_ERR_NOT_SUPPORTED);
+        CHECK(nv_dma_get_dev_pagemap(0x1000) == NULL, "no coherent device pagemap");
     }
 
     /* generated stubs: honest answer and one log line each */

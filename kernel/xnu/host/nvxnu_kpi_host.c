@@ -366,3 +366,90 @@ int nvxnu_kpi_firmware_load(const char *name, const void **data, unsigned int *s
 }
 
 void nvxnu_kpi_firmware_release(void *handle) { if (handle == host_fw_bytes) nvxnu_host_firmware_loaded--; }
+
+/* --- memory: host stand-ins. "Physical" is the host address (a fixture for the layer's bookkeeping, not RAM a device
+ * could see); a mapping of pages is only possible when they are consecutive, which is what the tests use. ------- */
+struct host_mem { void *p; unsigned long long size; };
+int nvxnu_host_mem_live, nvxnu_host_maps_live, nvxnu_host_wired_live, nvxnu_host_dma_live;
+int nvxnu_host_mem_last_contig, nvxnu_host_mem_last_cache;
+unsigned long long nvxnu_host_mem_last_mask, nvxnu_host_mem_last_align;
+int nvxnu_host_mem_fail_after = -1;  /* fail the Nth next allocation (0 = the next one) */
+
+void *nvxnu_kpi_mem_alloc(unsigned long long size, unsigned long long align, int contiguous,
+                          unsigned long long phys_mask, int cache, void **kva)
+{
+    struct host_mem *m;
+    if (nvxnu_host_mem_fail_after == 0) { nvxnu_host_mem_fail_after = -1; return NULL; }
+    if (nvxnu_host_mem_fail_after > 0) nvxnu_host_mem_fail_after--;
+    m = malloc(sizeof(*m));
+    if (m == NULL) return NULL;
+    if (align < 4096) align = 4096;
+    if (posix_memalign(&m->p, align, size) != 0) { free(m); return NULL; }
+    memset(m->p, 0x5a, size);  /* not zeroed: the layer must zero when asked */
+    m->size = size;
+    nvxnu_host_mem_last_contig = contiguous; nvxnu_host_mem_last_cache = cache;
+    nvxnu_host_mem_last_mask = phys_mask; nvxnu_host_mem_last_align = align;
+    nvxnu_host_mem_live++;
+    *kva = m->p;
+    return m;
+}
+void nvxnu_kpi_mem_free(void *mem) { struct host_mem *m = mem; free(m->p); free(m); nvxnu_host_mem_live--; }
+int nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long long *phys)
+{
+    struct host_mem *m = mem;
+    if (offset >= m->size) return -1;
+    *phys = (unsigned long long)(unsigned char *)m->p + offset;
+    return 0;
+}
+
+void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned int count, int cache, void **map)
+{
+    unsigned int i;
+    (void)cache;
+    for (i = 1; i < count; i++)
+        if (phys[i] != phys[0] + (unsigned long long)i * 4096) return NULL;
+    *map = (void *)(phys[0] | 1);  /* any non-NULL handle */
+    nvxnu_host_maps_live++;
+    return (void *)phys[0];
+}
+void *nvxnu_kpi_map_range(unsigned long long phys, unsigned long long size, int cache, void **map)
+{
+    (void)size; (void)cache;
+    *map = (void *)(phys | 1);
+    nvxnu_host_maps_live++;
+    return (void *)phys;
+}
+void nvxnu_kpi_unmap(void *map) { if (map) nvxnu_host_maps_live--; }
+
+struct host_wired { unsigned long long uaddr, size; };
+void *nvxnu_kpi_user_wire(unsigned long long uaddr, unsigned long long size, int write)
+{
+    struct host_wired *w;
+    (void)write;
+    if (uaddr == 0) return NULL;  /* NULL stands for an unmapped user address */
+    w = malloc(sizeof(*w));
+    if (w == NULL) return NULL;
+    w->uaddr = uaddr; w->size = size;
+    nvxnu_host_wired_live++;
+    return w;
+}
+int nvxnu_kpi_user_page_phys(void *wired, unsigned long long index, unsigned long long *phys)
+{
+    struct host_wired *w = wired;
+    if (index * 4096 >= w->size) return -1;
+    *phys = (w->uaddr & ~4095ull) + index * 4096;
+    return 0;
+}
+void nvxnu_kpi_user_unwire(void *wired) { free(wired); nvxnu_host_wired_live--; }
+
+unsigned long long nvxnu_host_dma_offset;  /* bus = phys + offset: lets a test put pages outside the window */
+void *nvxnu_kpi_dma_map(void *os_device, const unsigned long long *phys, unsigned long long count, int contiguous,
+                        int read_only, unsigned long long *bus)
+{
+    unsigned long long i, n = contiguous ? 1 : count;
+    (void)os_device; (void)read_only;
+    for (i = 0; i < n; i++) bus[i] = phys[i] + nvxnu_host_dma_offset;
+    nvxnu_host_dma_live++;
+    return (void *)1;
+}
+void nvxnu_kpi_dma_unmap(void *dma) { if (dma) nvxnu_host_dma_live--; }
