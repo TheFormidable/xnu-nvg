@@ -424,7 +424,7 @@ extern "C" void nvxnu_kpi_dma_unmap(void *dma)
 extern "C" int nvxnu_kpi_pci_info(void *os_device, struct nvxnu_pci_info *info)
 {
     IOPCIDevice *d = (IOPCIDevice *)os_device;
-    UInt32 cap_offset = 0;
+    UInt8 cap_offset = 0;  /* this SDK's findPCICapability takes a UInt8 offset */
     unsigned int i, line;
     int upper_half = 0;
 
@@ -512,6 +512,14 @@ static void irq_action(OSObject *owner, IOInterruptEventSource *sender, int coun
         q->handler(q->arg);
 }
 
+/* An empty action: IOWorkLoop::runAction holds the gate while it runs, and handlers run under the same gate
+ * (closeGate/openGate are protected in this SDK). */
+static IOReturn irq_sync(OSObject *target, void *a0, void *a1, void *a2, void *a3)
+{
+    (void)target; (void)a0; (void)a1; (void)a2; (void)a3;
+    return kIOReturnSuccess;
+}
+
 /* The provider's interrupt specifiers: the first MSI one when wanted, else the first line interrupt. */
 static int irq_index(IOPCIDevice *d, int want_msi, int *is_msi)
 {
@@ -584,8 +592,7 @@ extern "C" void nvxnu_kpi_irq_disable(void *irq)
     if (q == NULL)
         return;
     q->src->disable();
-    q->wl->closeGate();  /* actions run with the gate held: once it is ours, no handler is running */
-    q->wl->openGate();
+    (void)q->wl->runAction(irq_sync, q->src);  /* runs with the work loop's gate: no handler is running then */
 }
 
 extern "C" void nvxnu_kpi_irq_detach(void *irq)

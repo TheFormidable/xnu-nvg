@@ -9,8 +9,8 @@ K0e dio al RM los 425 símbolos que pide al sistema. Faltaba quien llame al RM: 
 | tramo | contenido | estado |
 |---|---|---|
 | 1. vida del módulo y de la GPU (`src/nvxnu_device.c`) | arranque y parada del módulo, probe y remove, apertura y cierre, interrupciones, exclusión de GPUs | hecho, probado en el host |
-| 1. lado XNU (`kpi/nvxnu_kpi_iokit.cpp`) | recursos del `IOPCIDevice`, bus master, interrupciones en un workloop propio | escrito; falta compilarlo en el Mac |
-| 2. el servicio IOKit | la clase `IOService` que hace match con la GPU y llama a `nvxnu_device_probe` | siguiente |
+| 1. lado XNU (`kpi/nvxnu_kpi_iokit.cpp`) | recursos del `IOPCIDevice`, bus master, interrupciones en un workloop propio | primera pasada en el Mac: 4 errores del SDK 26.5 corregidos (ver abajo); falta la segunda |
+| 2. el servicio IOKit (`kpi/nvxnu_service.cpp`, `kext/Info.plist.in`) | rutinas de arranque y parada del kext; la clase `XnuNvgRM` que hace match con la función de pantalla de NVIDIA, la abre en exclusiva y llama a `nvxnu_device_probe`/`remove` | escrito; falta compilarlo en el Mac. La plantilla del plist no se convierte en bundle (K1) |
 | 3. RMT | el `IOUserClient` que despacha `rm_ioctl`, eventos y mmap | después |
 
 ## D-K19: la interfaz en el otro sentido
@@ -45,7 +45,13 @@ El código sigue `nvidia_init_module`, `nv_pci_probe_body`, `nv_start_device`, `
 
 - `nvxnu_kpi_pci_info` lee identificadores, clase, línea de interrupción, MSI y MSI-X del espacio de configuración. Los BAR salen de `getDeviceMemoryWithRegister`, y la mitad alta de un BAR de 64 bits queda vacía, como `pci_resource` en Linux.
 - `nvxnu_kpi_pci_enable` habilita la memoria y `nvxnu_kpi_pci_set_master` el bus master. Al quitar la GPU solo se apaga el bus master: `NV_PCI_DISABLE_DEVICE` también deja la memoria encendida.
-- Cada interrupción tiene su `IOWorkLoop` y un `IOInterruptEventSource`. Se elige el primer índice MSI (`kIOInterruptTypePCIMessaged`) si se pide, y si no la línea. `disable` toma la puerta del workloop para saber que ningún handler sigue en marcha.
+- Cada interrupción tiene su `IOWorkLoop` y un `IOInterruptEventSource`. Se elige el primer índice MSI (`kIOInterruptTypePCIMessaged`) si se pide, y si no la línea. `disable` ejecuta una acción vacía con `IOWorkLoop::runAction`, que toma la puerta del workloop: al volver, ningún handler sigue en marcha (`closeGate` es protegido en el SDK 26.5).
+
+### Primera pasada en el Mac (SDK 26.5)
+
+El lado NVIDIA y `nvxnu_kpi_xnu.c` compilan, y RM + capa enlazan con `ld -r` sin duplicados. `nvxnu_kpi_iokit.cpp` tenía 4 errores, ya corregidos en la rama:
+- `findPCICapability` recibe el offset como `UInt8 *`, no `UInt32 *`;
+- `IOWorkLoop::closeGate`/`openGate` son protegidos: la espera al handler usa `runAction` con una acción vacía.
 
 ## Arnés del host (D-K14)
 
