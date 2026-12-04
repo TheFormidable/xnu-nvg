@@ -49,6 +49,39 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 18 (tessVert: tessellation evaluation)
+
+tessVert is a post-tessellation vertex function (`[[patch(quad, 4)]]`), which MetalTest's SPIR-V gives the ICD as a
+TessellationEvaluation entry (execution model 2: Quads, SpacingEqual, VertexOrderCcw). air2nvvm translates it as
+NVIDIA's own lowering of that SPIR-V does (n7 capture 080):
+- `[[position_in_patch]]` (float2) is `read.attribute.v2f32(0, 16, 0, 0, undef)`, the tessellation coordinate;
+- `patch_control_point<T>` is read through an externally defined AIR function `(i32 i, ptr) -> { fields }`: air2nvvm
+  gives it a body that reads each field at its location for vertex i, `read.attribute.<ty>(0, 19 + loc, 0, i, undef)`,
+  and the inliner puts it in place;
+- the attribute properties of a control-point slot add `4, 1, 5, 1` to the slot's own (`{19, 3, 2, 4, 1, 5, 1}` for
+  location 0, read per vertex and written as the color output); outputs are a vertex function's.
+air2glvc packs it with a tessellation evaluation template (`air2nvvm/templates/tese.*`: the vertex template with epi
+shaderType 7, execModel TessellationEvaluation, mode 7 and the spacing and order declared). Spacing and vertex order
+are pipeline state (Metal's partition mode and winding), not in the AIR: `air2glvc.py --tess <spacing>,<order>` sets
+them, and build_payload takes them from the SPIR-V's execution modes, refusing any value not yet seen (only
+SpacingEqual and VertexOrderCcw are mapped) and checking that the SPIR-V's control-point inputs are at the AIR fields'
+locations. Triangle patches and `[[patch_id]]` are refused for now. On the CPU ours is the driver's SASS instruction
+for instruction (64), with the same NVuc sections, and so is the hook's own path (`dp_template.py check`: model 2
+template same as the driver). The interpolation is an fma where the driver's is fmul + fadd fast (both from air.mix).
+
+Also in this round: lowerWordAccess now rewrites loads and stores in program order instead of the order of a
+pointer-keyed map, so air2nvvm's output no longer varies between runs (only the order of declarations changed:
+hazardRead, halfOracle, incr and mathOracle; payload/ keeps the previous GLVCs, same bitcode otherwise).
+n7g: 57 shaders ok. `n18l.map` is `n17l.map` plus tessVert (model 2), so tessellation_quad runs all three of its
+functions from air2nvvm.
+
+Window n18:
+
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n18l s145/air2nvvm-run.sh n18 900 --tests-only
+
+Window n17 (2026-12-04 04:37Z, 684088a): guard clean (WS 204, Xid 0), suite without FAIL, 78 substitutions, all
+rc=0, no .ips. tessellation_quad PASS with our tessFactors (#78, #83) and tessFrag (#79).
+
 ### Payload round 17 (tessFactors: 16-bit storage)
 
 tessFactors (tess.metal) writes the half tessellation factors of a quad patch: six `store half` to a storage buffer,

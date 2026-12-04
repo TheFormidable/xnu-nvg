@@ -1223,8 +1223,25 @@
   "entry": "tessVert",
   "model": 2,
   "spirv_fnv1a": "80181e301c901cd5",
-  "status": "skipped",
-  "reason": "execution model 2: vertex (0), fragment (4) and compute (5) only so far"
+  "glvc": "tessVert.glvc",
+  "air2nvvm": "a2n tess.air --entry tessVert -o /tmp/claude-0/p13/tessVert.bc --reflect /tmp/claude-0/p13/tessVert.json --link generated(5colorDv4_f)=0",
+  "instructions": 64,
+  "driver_instructions": 64,
+  "nvuc_sections": [
+   1,
+   3,
+   33,
+   45,
+   53,
+   54,
+   55,
+   57,
+   58,
+   69,
+   83
+  ],
+  "status": "ok",
+  "layout": {}
  },
  {
   "capture": "081-1-main",
