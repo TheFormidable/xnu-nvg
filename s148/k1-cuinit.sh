@@ -79,7 +79,7 @@ P=$X/s146/runs/s148-$T/probe.log
   echo "--- resources"; grep -E '^(\[[0-9]\] )?RES' "$P" 2>/dev/null | cut -c1-300
   echo "--- fork-for-exec (NGX updater)"; grep -E "NVG_FORK_EXEC|fork-for-exec" "$P" 2>/dev/null | cut -c1-300
   echo "--- CUDA (phase c)"; grep -E 'RT_PROBE CUDA|cuInit\(0\) in' "$P" 2>/dev/null | cut -c1-300
-  echo "--- PERF_BOOST and P-state"; grep -E 'NVG_PERF_BOOST|NVML_PSTATE' "$P" 2>/dev/null | cut -c1-300
+  echo "--- PERF_BOOST and P-state"; grep -E 'NVG_PERF_BOOST|NVML_PSTATE|NVG_MEMLOCAL|NVG_ALLOC64_REFUSED|NVG_CONTROL_REFUSED' "$P" 2>/dev/null | cut -c1-300
   echo "--- submit -> fence (s148/fence_latency.py)"; python3 -I "$X/s148/fence_latency.py" "$P" 2>&1
   echo "--- new kernel lines"; diff <(cut -c1-400 "$D/kernel-before.log") <(cut -c1-400 "$D/kernel-after.log") | grep '^>' | tail -40
 } > "$D/summary.txt"
