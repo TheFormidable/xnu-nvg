@@ -103,3 +103,9 @@ needs a fragment shader with the consumer's interface.
 pb22 (`pb-gkey-run.sh --varyings pb22 60`): the same with varyings (g3.vert/g3.frag: a vec2 and a flat uint, plus
 gl_FragCoord) and interface twins (tv.vert, tf.frag: the same declarations, trivial code): does a donor vertex with
 tf give a key the pair takes, and does the fragment key follow the vertex outputs?
+
+pb22 (2026-12-04 05:11Z, guard clean): the g3 pair draws 4096/4096 from SPIR-V and from its binaries (r0, r1). Any
+fragment key works (r4, r5, r6), but no donated vertex key does: dv+tf gives the very key dv+df gives (r2 = r3), since
+tf's reads (k*0, uv.x*0, gl_FragCoord.x*0) fold away; tv+tf (r7) and dv+tf (r8) fail too. So the vertex key follows
+what the fragment shader really reads after optimization, not its declarations.
+pb23 (`pb-gkey-run.sh --live pb23 60`): tf2 reads exactly g3.frag's components live, tf3 one more (uv.y).

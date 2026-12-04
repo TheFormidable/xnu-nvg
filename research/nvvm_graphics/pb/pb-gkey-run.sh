@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
+# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
 # compute binary takes a key donated with its own layout, but hp (the graphics pair) refuses the donor keys even with
 # its own create info (COMPILE_REQUIRED), while the stage keys come out the same. One process each (P14, NVG_PB_GFX=4):
 # the keys of P11's create info with the shaders named (gv/gf: hp's own g.vert/g.frag; gv2/gf2: same interface, other
@@ -11,11 +11,15 @@
 # (P12); then that pair's binaries with the keys of: r1 g3v,g3f (control)  r2 dv,tf vertex only (tf: g3.frag's
 # interface, trivial code)  r3 dv,df vertex only  r4 dv,df fragment only  r5 tv,df fragment only (tv: g3.vert's
 # interface)  r6 dv,tf fragment only  r7 tv,tf both  r8 dv,tf both
+# --live (pb23; pb22: tf's reads were folded away, k*0 and uv.x*0, and its key came out as the donor's): r0 again, then
+# tf2 (reads exactly g3.frag's components, live) and tf3 (one more, uv.y): s1 dv,tf2 vertex only  s2 dv,tf3 vertex
+# only  s3 tv,tf2 both  s4 dv,tf2 both  s5 g3v,tf2 vertex only
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, hN/probe.log}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb
 VAR=0; [ "${1:-}" = --varyings ] && { VAR=1; shift; }
+[ "${1:-}" = --live ] && { VAR=2; shift; }
 T=${1:?tag}; S=${2:-60}
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-gkey-run.sh: $D exists"; exit 2; }
@@ -29,13 +33,14 @@ mkdir -p "$D" || exit 2
 guard_begin "$D/env.txt"
 rc=0
 SPECS="h0:gv,gf:3 h1:gv,gf2:3 h2:gv2,gf:3 h3:gv,df:3 h4:dv,gf:3 h5:dv,df:1 h6:dv,df:2"; IN=$BL/hp; SET=0
-if [ $VAR = 1 ]; then
+if [ $VAR != 0 ]; then
   SET=3; IN=$D/r0/gfx; mkdir -p "$D/r0"
   ( cd "$D/r0" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_GFX=1 NVG_PB_GFX_SET=3 "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/r0/probe.log" 2>&1 )
   r=$?; echo "== r0 g3 pair from SPIR-V rc=$r"; grep -E '^(P1[12] (pipeline|draw|binary [0-9] key)|PB )' "$D/r0/probe.log" | cut -c1-200
   [ $r = 0 ] || rc=$r
   [ -f "$D/r0/gfx-0.bin" ] || { guard_end "$D/env.txt"; g=$?; echo "rc $rc" >> "$D/env.txt"; [ $g = 10 ] && exit 10; exit ${rc/#0/2}; }
   SPECS="r1:g3v,g3f:3 r2:dv,tf:1 r3:dv,df:1 r4:dv,df:2 r5:tv,df:2 r6:dv,tf:2 r7:tv,tf:3 r8:dv,tf:3"
+  [ $VAR = 2 ] && SPECS="s1:dv,tf2:1 s2:dv,tf3:1 s3:tv,tf2:3 s4:dv,tf2:3 s5:g3v,tf2:1"
 fi
 for spec in $SPECS; do
   n=${spec%%:*}; rest=${spec#*:}; gk=${rest%%:*}; sl=${rest#*:}
