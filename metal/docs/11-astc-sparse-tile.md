@@ -210,10 +210,10 @@ El trabajo cabe en cuatro fases. Tres son casi todo nube. La quinta solo existe 
 
 | fase | contenido | dónde | coste (estimación) | puerta para cerrarla |
 | --- | --- | --- | --- | --- |
-| F0 | rechazo limpio de ASTC y tile: diagnóstico de `air.imageblock` y de las funciones de tile en air2nvvm, validación en NVGMetal, regresión en `check_caps`, MetalTest por capacidad | nube y una pasada de MetalTest `extra` | 3 a 5 días | `extra` da UNSUPPORTED por capacidad con motivo, y la guarda queda limpia |
+| F0 | rechazo limpio de ASTC y tile: diagnóstico de `air.imageblock` y de las funciones de tile en air2nvvm (hecho), validación en NVGMetal (hecho: `metal/core/nvg_rules.c`), regresión en `check_caps` (hecho), MetalTest por capacidad | nube y una pasada de MetalTest `extra` | 3 a 5 días | `extra` da UNSUPPORTED por capacidad con motivo, y la guarda queda limpia |
 | F1 | sondas sparse P1 a P4 | ventana de unos 10 minutos | hecho: tres ventanas, P1 a P4 pasan | tablas P1 y P2 guardadas y resultado de P3 y P4 |
 | F2 | vfd: binds sparse por el memory mapper del ICD (hecho en el PR #19), límite de la reserva; pruebas host en `test_rm_register.c` | nube y una ventana | 3 a 5 días | P3 y P4 pasan, guarda limpia |
-| F3 | NVGMetal sparse tier 1: heap, textura, encoder de estado con corte de envíos, cola de mipmaps, consultas de tamaño, `sparse_sample` en air2nvvm, sonda de familia en el Mac, prueba de MetalTest | nube y dos ventanas | 1 a 2 semanas | prueba sparse de MetalTest pasa, las dos tablas coinciden y el claim pasa a `on` |
+| F3 | NVGMetal sparse tier 1: heap, textura, encoder de estado con corte de envíos, cola de mipmaps, consultas de tamaño, `sparse_sample` en air2nvvm, sonda de familia en el Mac, prueba de MetalTest. Primera parte hecha en `metal/core/` (`nvg_sparse.c`: regiones de tiles, mip tail, páginas del heap y binds; 872 comprobaciones host contra las ventanas 1 a 3) y fase P5 de la sonda, que hace los binds con ese código en la GPU | nube y dos ventanas | 1 a 2 semanas | prueba sparse de MetalTest pasa, las dos tablas coinciden y el claim pasa a `on` |
 | F4 | aplazada (Isaac, 2026-12-04), solo si un juego la necesita: emulación ASTC opcional por app | nube y una ventana | 2 a 3 semanas | conformidad bit a bit con astcenc y memoria medida |
 
 No se hará: sparse tier 2 (contadores), la página sparse de 16 KiB, tile shaders, imageblocks, memoryless, threadgroup memory en render, programmable blending, lossy compression ni ninguna familia Apple.
