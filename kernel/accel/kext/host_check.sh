@@ -11,6 +11,14 @@ python3 "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-25G342.json" "$A/kext/
 clang++ -target x86_64-apple-macos13 -fapple-kext -mkernel -fno-rtti -fno-exceptions -std=gnu++17 -O2 \
     -DNVGA_HOST_STUBS=1 -Wall -Werror -Wno-inconsistent-missing-override -Wno-overloaded-virtual -Wno-unused-parameter \
     -I "$A/kext" -c "$A/kext/NVGAccelerator.cpp" -o "$T/NVGAccelerator.o"
+# D-K23: only C++ symbols may be defined (no memset/memcpy/strlen/printf... that the kernel also defines)
+BAD=$(python3 -c "
+import importlib.util, sys
+s = importlib.util.spec_from_file_location('c', sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+o = m.MachO(sys.argv[2])
+print('\\n'.join(x['name'] for x in o.syms if x['type'] & 0x0f == 0x0f and not x['name'].startswith('__Z')))
+" "$A/tools/check_vtable_obj.py" "$T/NVGAccelerator.o")
+[ -z "$BAD" ] || { echo "NVGAccelerator.o defines non-C++ globals:"; echo "$BAD"; exit 1; }
 CLASSES=$(sed -n '/#define NVGA_KEXT_CLASSES/,/^$/p' "$A/kext/NVGAccelerator.h" | grep -o '[A-Za-z0-9]*=[A-Za-z0-9]*')
 set --
 for c in $CLASSES; do set -- "$@" --class "$c"; done
