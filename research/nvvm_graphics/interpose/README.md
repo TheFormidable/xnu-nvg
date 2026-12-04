@@ -49,6 +49,20 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 16 (texBufferRead)
+
+texBufferRead reads a `texture_buffer<float, access::read>`, which MetalTest's SPIR-V declares as a uniform texel
+buffer (OpTypeImage Buffer, Sampled=1) at set 0 binding 32. `spv_layout.check` expected a combined image for a
+texture and refused it; the driver's record for that binding is the texture record ours already writes (type 0xb3,
+`texture_type('buffer')`), so the check now accepts a sampled Buffer image for a texture. On the CPU ours fetches
+from the same descriptor (`c[2][0x280]`, TLD 1D) and adds 0.5; it stores the four words with a bounds check each
+where the driver's stores one 128-bit word. The hook's own path gives the same SASS (27 record words from the layout).
+n7g: 55 shaders ok, every other GLVC byte-identical. `n16l.map` is `n15l.map` plus texBufferRead.
+
+Window n16:
+
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n16l s145/air2nvvm-run.sh n16 900 --tests-only
+
 ### Payload round 15 (simdOps)
 
 simdOps (simd2.metal: exclusive and inclusive prefix sums, shuffle xor/up/down, broadcast, max/min/and/or/xor

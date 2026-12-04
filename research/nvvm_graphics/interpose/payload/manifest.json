@@ -859,8 +859,20 @@
   "spirv_fnv1a": "6af93bd604804195",
   "glvc": "texBufferRead.glvc",
   "air2nvvm": "a2n compute2.air --entry texBufferRead -o /tmp/claude-0/p13/texBufferRead.bc --reflect /tmp/claude-0/p13/texBufferRead.json --local-size 64,1,1 --ssbo 0",
-  "status": "layout mismatch",
-  "reason": "texture at set 0 binding 32: the SPIR-V has a image"
+  "instructions": 40,
+  "driver_instructions": 32,
+  "nvuc_sections": [
+   1,
+   3,
+   33,
+   57,
+   69
+  ],
+  "status": "ok",
+  "layout": {
+   "0:0": "ssbo",
+   "0:32": "image"
+  }
  },
  {
   "capture": "063-5-main",
