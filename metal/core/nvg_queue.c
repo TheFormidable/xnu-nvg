@@ -59,7 +59,7 @@ struct nvg_pq {
     struct nvg_cb *sub_head, *sub_tail;      /* committed, waiting for the submit thread */
     struct nvg_cb *fly_head, *fly_tail;      /* submitted, waiting for the GPU */
     uint64_t submitted, completed;
-    int lost, stop;
+    int lost, stop, exportable;
     pthread_mutex_t hz_mu;
     struct nvg_hz *hz;
     nvg_image_lookup_fn image_lookup;
@@ -93,9 +93,12 @@ static void run(struct handler *h, uint32_t n, struct nvg_cb *cb)
     for (uint32_t i = 0; i < n; i++) h[i].fn(h[i].ctx, cb);
 }
 
-static VkSemaphore timeline_create(VkDevice dev, const struct nvg_vk_fns *vk, VkResult *vr)
+static VkSemaphore timeline_create(VkDevice dev, const struct nvg_vk_fns *vk, int exportable, VkResult *vr)
 {
-    VkSemaphoreTypeCreateInfo t = { VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, NULL, VK_SEMAPHORE_TYPE_TIMELINE, 0 };
+    VkExportSemaphoreCreateInfo ex = { VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO, NULL,
+                                       VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT };
+    VkSemaphoreTypeCreateInfo t = { VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, exportable ? &ex : NULL,
+                                    VK_SEMAPHORE_TYPE_TIMELINE, 0 };
     VkSemaphoreCreateInfo ci = { VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, &t, 0 };
     VkSemaphore s = VK_NULL_HANDLE;
     *vr = vk->CreateSemaphore(dev, &ci, NULL, &s);
@@ -319,13 +322,15 @@ static void *submit_main(void *arg)
 }
 
 /* ---- physical queue ------------------------------------------------------------------------------------------ */
-struct nvg_pq *nvg_pq_create(VkDevice dev, const struct nvg_vk_fns *vk, VkQueue queue, uint32_t family, VkResult *vr)
+struct nvg_pq *nvg_pq_create(VkDevice dev, const struct nvg_vk_fns *vk, VkQueue queue, uint32_t family, uint32_t flags,
+                             VkResult *vr)
 {
     struct nvg_pq *pq = calloc(1, sizeof *pq);
     *vr = VK_ERROR_OUT_OF_HOST_MEMORY;
     if (!pq) return NULL;
     pq->dev = dev; pq->vk = *vk; pq->queue = queue; pq->family = family;
-    pq->timeline = timeline_create(dev, vk, vr);
+    pq->exportable = (flags & NVG_PQ_EXPORTABLE) != 0;
+    pq->timeline = timeline_create(dev, vk, pq->exportable, vr);
     if (!pq->timeline) { free(pq); return NULL; }
     pthread_mutex_init(&pq->mu, NULL);
     pthread_cond_init(&pq->work, NULL);
@@ -370,6 +375,23 @@ void nvg_pq_destroy(struct nvg_pq *pq)
     free(pq);
 }
 
+VkResult nvg_pq_export_timeline(struct nvg_pq *pq, PFN_vkGetSemaphoreFdKHR get_fd, int *fd)
+{
+    if (!pq->exportable || !get_fd) return VK_ERROR_FEATURE_NOT_PRESENT;
+    VkSemaphoreGetFdInfoKHR gi = { VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR, NULL, pq->timeline,
+                                   VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT };
+    return get_fd(pq->dev, &gi, fd);
+}
+
+uint64_t nvg_cb_physical_value(struct nvg_cb *cb)
+{
+    struct nvg_pq *pq = cb->cq->pq;
+    pthread_mutex_lock(&pq->mu);
+    uint64_t v = atomic_load(&cb->status) >= NVG_CB_SCHEDULED ? cb->pvalue : 0;
+    pthread_mutex_unlock(&pq->mu);
+    return v;
+}
+
 void nvg_pq_set_image_lookup(struct nvg_pq *pq, nvg_image_lookup_fn fn, void *ctx)
 {
     pthread_mutex_lock(&pq->hz_mu); pq->image_lookup = fn; pq->image_ctx = ctx; pthread_mutex_unlock(&pq->hz_mu);
@@ -407,7 +429,7 @@ struct nvg_cq *nvg_cq_create(struct nvg_pq *pq, uint32_t max_in_flight, VkResult
     if (!cq) return NULL;
     cq->pq = pq;
     cq->max_alive = max_in_flight ? max_in_flight : 64;
-    cq->timeline = timeline_create(pq->dev, &pq->vk, vr);
+    cq->timeline = timeline_create(pq->dev, &pq->vk, 0, vr);
     if (!cq->timeline) { free(cq); return NULL; }
     pthread_mutex_init(&cq->mu, NULL);
     pthread_cond_init(&cq->room, NULL);

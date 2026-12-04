@@ -46,8 +46,16 @@ struct nvg_cq;
 struct nvg_cb;
 typedef void (*nvg_cb_handler)(void *ctx, struct nvg_cb *cb);
 
-/* Physical queue. Returns NULL with *vr set to the driver's error. */
-struct nvg_pq *nvg_pq_create(VkDevice dev, const struct nvg_vk_fns *vk, VkQueue queue, uint32_t family, VkResult *vr);
+/* Physical queue. Returns NULL with *vr set to the driver's error. NVG_PQ_EXPORTABLE creates the physical timeline
+ * exportable as VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT (the device must have VK_KHR_external_semaphore_fd):
+ * NVGAccelerator arms IOSurface write holds with it (NVGA_HOLD_ARM_FD + the command buffer's physical value). */
+#define NVG_PQ_EXPORTABLE 0x1u
+struct nvg_pq *nvg_pq_create(VkDevice dev, const struct nvg_vk_fns *vk, VkQueue queue, uint32_t family, uint32_t flags,
+                             VkResult *vr);
+/* One fd for the physical timeline (the caller owns it). VK_ERROR_FEATURE_NOT_PRESENT without NVG_PQ_EXPORTABLE. */
+VkResult nvg_pq_export_timeline(struct nvg_pq *pq, PFN_vkGetSemaphoreFdKHR get_fd, int *fd);
+/* The physical timeline value a submitted command buffer signals (0 before it is scheduled). */
+uint64_t nvg_cb_physical_value(struct nvg_cb *cb);
 /* Waits for everything submitted, then stops both threads. Command buffers must be released first. */
 void nvg_pq_destroy(struct nvg_pq *pq);
 /* The physical timeline: value of the last submission the GPU finished (for nvg_rid_retire), and of the last one

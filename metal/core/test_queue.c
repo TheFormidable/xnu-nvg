@@ -141,7 +141,7 @@ int main(void)
     VkResult vr;
     VkDevice dev = (VkDevice)(uintptr_t)1;
     VkQueue q = (VkQueue)(uintptr_t)2;
-    struct nvg_pq *pq = nvg_pq_create(dev, &fns, q, 0, &vr);
+    struct nvg_pq *pq = nvg_pq_create(dev, &fns, q, 0, 0, &vr);
     CHECK(pq && vr == VK_SUCCESS, "pq");
     struct nvg_cq *cq = nvg_cq_create(pq, 4, &vr);
     CHECK(cq && vr == VK_SUCCESS && nvg_cq_timeline(cq) == (VkSemaphore)(uintptr_t)2, "cq");
@@ -159,6 +159,9 @@ int main(void)
     reach(1);
     nvg_cb_wait_completed(a);
     CHECK(nvg_cb_status(a) == NVG_CB_COMPLETED && nvg_cb_error(a) == VK_SUCCESS, "completed");
+    CHECK(nvg_cb_physical_value(a) == 1, "physical value for the hold");
+    int fd = -1;
+    CHECK(nvg_pq_export_timeline(pq, NULL, &fd) == VK_ERROR_FEATURE_NOT_PRESENT && fd == -1, "not exportable");
     CHECK(nvg_pq_completed(pq) == 1 && nvg_pq_submitted(pq) == 1, "physical timeline");
     nvg_cb_release(a);
 
@@ -281,7 +284,7 @@ int main(void)
 
     /* 7. device lost at submit: the batch completes with the error without reaching the GPU */
     wait_result = VK_SUCCESS; submit_result = VK_ERROR_DEVICE_LOST; nsubs = 0;
-    pq = nvg_pq_create(dev, &fns, q, 0, &vr);
+    pq = nvg_pq_create(dev, &fns, q, 0, 0, &vr);
     cq = nvg_cq_create(pq, 0, &vr);
     struct nvg_cb *s = nvg_cb_create(cq);
     nvg_cb_commit(s);
