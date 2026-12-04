@@ -23,7 +23,7 @@ from elf_exec_preflight import page_permissions
 from native_bind import versions,DIRECT,weak_null_allowed
 import abi_support
 from abi_support import BASE,DIRECT_ABI,GUEST_WRAPPED,WORKER_WRAPPED,WEAK_REVIEWED
-from abi_support import OPTIONAL_WRAPPED,OPTIONAL_DATA,OPTIONAL_DIRECT,OPTIONAL_WEAK,OPTIONAL_RUNTIME_LOOKUP
+from abi_support import OPTIONAL_WRAPPED,OPTIONAL_DATA,OPTIONAL_DIRECT,OPTIONAL_WEAK,OPTIONAL_RUNTIME_LOOKUP,OPTIONAL_WEAK_UNVERSIONED
 
 VERSION='620.70.06'
 FORMAT=1
@@ -34,8 +34,10 @@ WRAPPED={**GUEST_WRAPPED,**WORKER_WRAPPED}
 def resolve_name(name,provider,version,binding,optional=False):
     """Symbolic twin of abi_support.ABI.resolve (guest_fd + isolated_worker).
     optional=True adds the Stage 146 tables used only by an optional module."""
+    if optional and binding==2 and provider is None and version is None and name in OPTIONAL_WEAK_UNVERSIONED:
+        return ('N',OPTIONAL_WEAK_UNVERSIONED[name])
     if binding!=1 and not (binding==2 and version==BASE and ((provider=='libpthread.so.0' and name in WEAK_REVIEWED) or (provider=='libc.so.6' and name=='__cxa_finalize'))) \
-       and not (optional and binding==2 and version==BASE and provider=='libpthread.so.0' and name in OPTIONAL_WEAK):
+       and not (optional and binding==2 and version==BASE and provider in ('libpthread.so.0','libc.so.6') and name in OPTIONAL_WEAK):
         return None
     t=WRAPPED.get((provider,version,name))
     if t is None and optional:t=OPTIONAL_WRAPPED.get((provider,version,name))
@@ -192,7 +194,8 @@ def build(root,inventory,order):
 
 # Reviewed optional modules and their fixed ids, above the base modules (1..5) and their ABI
 # provider slots (6..10). Ids are stable: they are the modules' TLS ids as well.
-OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'libnvidia-ptxjitcompiler.so.'+VERSION:34}
+OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'libnvidia-ptxjitcompiler.so.'+VERSION:34,
+                  'libnvidia-ngx.so.'+VERSION:35,'libnvidia-ngx-dlss.so.310.9.16':36}
 
 def build_optional(root,base_manifest,name):
     """Stage 146: manifest of one optional module, loaded only when the vendor closure dlopen()s it.

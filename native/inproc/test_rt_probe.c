@@ -37,11 +37,11 @@ static const char *phases = "012345";
 static int want(char p) { return strchr(phases, p) != NULL; }
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static void show_optional(const char *when) {
-    char s[2048] = "?"; optional_state(s, sizeof s);
+    char s[4096] = "?"; optional_state(s, sizeof s);
     printf("OPTIONAL %s %s\n", when, s); fflush(stdout);
 }
 static int optional_is(const char *state) {
-    char s[2048] = "", want_s[64]; optional_state(s, sizeof s);
+    char s[4096] = "", want_s[64]; optional_state(s, sizeof s);
     snprintf(want_s, sizeof want_s, "\"state\":\"%s\"", state);
     char *o = strstr(s, "\"slot\":\"libcuda\""), *end = o ? strchr(o, '}') : NULL;   /* libcuda's own object */
     if (!o || !end) return 0;
