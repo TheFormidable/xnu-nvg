@@ -215,3 +215,37 @@ Conclusión: **CUDA, ray query, PTX por NVX y NGX/DLSS (SR, DLAA, RR, FG, MFG) f
 con su propio `/dev/nvidia-uvm`, sin el RM ni el UVM de NullMoth.** Es una validación de la sonda (corrección contra
 referencia); no mide FPS. DLSS y FG se medirán aparte en juegos. Pendiente: concurrencia (`s148/par.sh`) y varios
 ciclos NGX sobre NVGRM, y retirar `SANDBOX_RUNTIME` (sbx2a) también aquí.
+
+## 10. Ciclos, concurrencia y SANDBOX_RUNTIME sobre NVGRM (12.º K1, rama 646f44c)
+
+| Ronda | Qué | rc | Notas |
+|---|---|---|---|
+| k1cyc1 | 3479, 3 ciclos NGX | 1 | Solo `NGX_CYCLES LEAK`: el par de pipe del actualizador de NGX (problema conocido 1). Todo PASS en los 3 ciclos |
+| k1par1 | 3479, 2 procesos | 0 | Las dos copias PASS en todo, `RES done` igual en ambas (fds 28, rm_live 58) |
+| k1sbx1 | 4, sin `SANDBOX_RUNTIME` | 0 | Las 6 ioctls UVM rc 0, PTX PASS |
+| k1sbx2 | 3479, sin `SANDBOX_RUNTIME`, 3 ciclos | 1 | Solo la misma fuga conocida; todo PASS en los 3 ciclos |
+
+0 Xid y WindowServer igual en todo el arranque.
+
+**Qué cambia sin `SANDBOX_RUNTIME`: nada observable sobre NVGRM.** Comparé k1cu2 (con) y k1sbx1 (sin) quitando
+direcciones, pids, índices y tiempos: solo difiere la línea del loader y la numeración de eventos. Ni un socket nuevo
+(5 en ambas), ningún `socket`/`bind`/`connect`, y los mismos rechazos del runtime (siete controles con errno 95, un
+`FREE` de 0x5c000002 con EINVAL, `shm_open` y `timerfd_create`), que tampoco dependen del sandbox.
+
+**Por qué.** `UVM_MM_INITIALIZE` responde `NV_WARN_NOTHING_TO_DO` (0x10006) en los dos casos. Es la respuesta del
+propio `nvidia-uvm` (`uvm.c`, `uvm_api_mm_initialize`) cuando `uvm_va_space_mm_enabled` es falso, y su comentario
+dice que el fd de MM «no hace falta y puede liberarse sin perder funcionalidad». En nuestra compilación es falso porque
+`UVM_CAN_USE_MMU_NOTIFIERS()` lo es: XNU no tiene `mmu_notifier` y ukc no lo finge. El servidor `cuda-uvmfd` de libcuda
+existe para mantener ese fd de MM, así que libcuda no lo monta, haya sandbox o no. `SANDBOX_RUNTIME=1` solo quitaba
+algo que, sobre NVGRM, no se usa.
+
+**Consecuencia para sbx2a.** El código SEQPACKET propio (`guest_events.c`) no se ejercita con libcuda en esta
+configuración. Está probado en el host (`test_guest_seqpacket`), no en la 5050. Si algún día se activan los
+`mmu_notifier` en ukc, `MM_INITIALIZE` daría NV_OK, libcuda montaría `cuda-uvmfd` y habría que medirlo entonces.
+
+El mensaje del loader «cuda-uvmfd server on the framed SEQPACKET» promete más de lo que pasa. Se corrige junto con el
+cambio de valor por defecto.
+
+**Falta para quitar `SANDBOX_RUNTIME` de la ruta normal:** concurrencia sin sandbox (`k1sbx3 3479 sbx=0,par=2`). Si
+da rc 0 y 0 Xid, el valor por defecto del loader pasa a no ponerlo. `NVG_SANDBOX_RUNTIME_DEFAULT=1` queda como vuelta
+atrás.
