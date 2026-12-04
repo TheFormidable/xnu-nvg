@@ -70,6 +70,13 @@ int nvg_vfd_enable_persistent_map(nvg_pmap_start_fn,nvg_pmap_update_fn,nvg_pmap_
 int nvg_vfd_map_prepare(nvg_vfd,nvg_vfd,struct nvg_linux_map_mem *);
 int nvg_vfd_map_claim(nvg_vfd,size_t,int,int,int64_t,uint64_t *);
 int nvg_vfd_map_claim_fixed(nvg_vfd,size_t,int,uint64_t,int64_t);
+/* what nvidia-uvm reported NV_OK for, per UVM connection serial (vfd.c uvm_heap_at) */
+void nvg_vfd_uvm_range_created(uint64_t serial,uint64_t base,uint64_t length);
+void nvg_vfd_uvm_mapped(uint64_t serial,uint32_t client,uint32_t memory,uint64_t base,uint64_t length,uint64_t offset);
+void nvg_vfd_uvm_freed(uint64_t serial,uint64_t base);
+void nvg_vfd_uvm_unmapped(uint64_t serial,uint64_t base,uint64_t length);
+/* the root's physical heap that nvidia-uvm shows at [va, va+bytes) in its registered VA space, and va's offset in it */
+int nvg_vfd_uvm_heap_at(uint32_t client,uint64_t va,uint64_t bytes,uint32_t *memory,uint64_t *offset);
 int nvg_vfd_map_update(nvg_vfd,struct nvg_linux_update_map *);
 int nvg_vfd_map_unmap(nvg_vfd,struct nvg_linux_unmap_mem *);
 int nvg_vfd_map_munmap(uint64_t,size_t);

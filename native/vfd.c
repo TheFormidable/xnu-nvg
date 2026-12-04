@@ -2643,6 +2643,58 @@ static struct discovery_channel *worker_find_channel(struct discovery_root *r,ui
         if(r->channels[i].guest==h&&r->channels[i].native)return &r->channels[i];
     return NULL;
 }
+/* nvidia-uvm external ranges and the RM memory mapped into them (UVM_CREATE_EXTERNAL_RANGE 0x49,
+ * UVM_MAP_EXTERNAL_ALLOCATION 0x21, UVM_FREE 0x22), recorded only after nvidia-uvm returned NV_OK for them, per UVM
+ * connection (its serial). libcuda puts its channel's GPFIFO there (k1cuctx14): the GPU VA is the CPU address of
+ * its MAP_FIXED view. Observation of what UVM did, never a mapping of our own. */
+#define UVM_RECORD_MAX 64
+static struct {uint64_t serial,base,length;} uvm_ranges[UVM_RECORD_MAX];
+static struct {uint64_t serial,base,length,offset;uint32_t client,memory;} uvm_maps[UVM_RECORD_MAX];
+void nvg_vfd_uvm_range_created(uint64_t serial,uint64_t base,uint64_t length){
+    pthread_mutex_lock(&lock);unsigned k=0;
+    while(k<UVM_RECORD_MAX&&uvm_ranges[k].serial)k++;
+    if(k<UVM_RECORD_MAX&&serial&&length&&base<=UINT64_MAX-length){uvm_ranges[k].serial=serial;uvm_ranges[k].base=base;uvm_ranges[k].length=length;}
+    else fprintf(stderr,"NVG_UVM_RANGE_UNRECORDED base=0x%llx length=0x%llx\n",(unsigned long long)base,(unsigned long long)length);
+    pthread_mutex_unlock(&lock);
+}
+void nvg_vfd_uvm_mapped(uint64_t serial,uint32_t client,uint32_t memory,uint64_t base,uint64_t length,uint64_t offset){
+    pthread_mutex_lock(&lock);unsigned k=0,inside=0;
+    for(unsigned j=0;j<UVM_RECORD_MAX;j++)if(uvm_ranges[j].serial==serial&&base>=uvm_ranges[j].base&&length&&
+        base-uvm_ranges[j].base<=uvm_ranges[j].length&&length<=uvm_ranges[j].length-(base-uvm_ranges[j].base))inside=1;
+    while(k<UVM_RECORD_MAX&&uvm_maps[k].serial)k++;
+    if(inside&&k<UVM_RECORD_MAX){uvm_maps[k].serial=serial;uvm_maps[k].base=base;uvm_maps[k].length=length;uvm_maps[k].offset=offset;uvm_maps[k].client=client;uvm_maps[k].memory=memory;}
+    fprintf(stderr,"NVG_UVM_MAP_RECORD client=0x%x memory=0x%x base=0x%llx length=0x%llx offset=0x%llx recorded=%u\n",client,memory,
+        (unsigned long long)base,(unsigned long long)length,(unsigned long long)offset,inside&&k<UVM_RECORD_MAX);
+    pthread_mutex_unlock(&lock);
+}
+void nvg_vfd_uvm_unmapped(uint64_t serial,uint64_t base,uint64_t length){
+    pthread_mutex_lock(&lock);
+    for(unsigned k=0;k<UVM_RECORD_MAX;k++)if(uvm_maps[k].serial==serial&&uvm_maps[k].base<base+length&&base<uvm_maps[k].base+uvm_maps[k].length)uvm_maps[k].serial=0;
+    pthread_mutex_unlock(&lock);
+}
+void nvg_vfd_uvm_freed(uint64_t serial,uint64_t base){
+    pthread_mutex_lock(&lock);
+    for(unsigned j=0;j<UVM_RECORD_MAX;j++)if(uvm_ranges[j].serial==serial&&uvm_ranges[j].base==base){
+        for(unsigned k=0;k<UVM_RECORD_MAX;k++)if(uvm_maps[k].serial==serial&&uvm_maps[k].base>=base&&uvm_maps[k].base-base<uvm_ranges[j].length)uvm_maps[k].serial=0;
+        uvm_ranges[j].serial=0;
+    }
+    for(unsigned k=0;k<UVM_RECORD_MAX;k++)if(uvm_maps[k].serial==serial&&uvm_maps[k].base==base)uvm_maps[k].serial=0;
+    pthread_mutex_unlock(&lock);
+}
+/* the heap that UVM shows at [va, va+bytes) in this root's registered VA space, with the offset of va in it */
+static struct discovery_heap_extra *worker_heap(struct discovery_root *r,uint32_t h);
+static struct discovery_heap_extra *uvm_heap_at(struct discovery_root *r,uint64_t va,uint64_t bytes,uint64_t *off){
+    if(!r->va_uvm||!r->va_uvm_serial||!nvg_uvm_serial_live(r->va_uvm_serial)||!bytes)return NULL;
+    for(unsigned k=0;k<UVM_RECORD_MAX;k++){
+        if(uvm_maps[k].serial!=r->va_uvm_serial||uvm_maps[k].client!=r->handle||va<uvm_maps[k].base||
+           va-uvm_maps[k].base>uvm_maps[k].length||bytes>uvm_maps[k].length-(va-uvm_maps[k].base))continue;
+        struct discovery_heap_extra *h=worker_heap(r,uvm_maps[k].memory);
+        uint64_t o=uvm_maps[k].offset+(va-uvm_maps[k].base);
+        if(!h||h->virt||h->sparse||o<uvm_maps[k].offset||o>h->size||bytes>h->size-o)return NULL;
+        *off=o;return h;
+    }
+    return NULL;
+}
 static struct discovery_heap_extra *worker_heap(struct discovery_root *r,uint32_t h){
     if(h)for(unsigned i=0;i<r->heaps_hw;i++)if(r->heaps[i].handle==h)return &r->heaps[i];
     return NULL;
@@ -2749,11 +2801,18 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
      * No privileged channels or supplied physical descriptors. */
     const uint32_t allowed=0x794000d0u;
     if(in.flags&~allowed)CHANNEL_REFUSE(95,"flags");
-    if(!worker_engine_known(r,in.engine))CHANNEL_REFUSE(95,"engine");
+    /* engine 0 (NULL) inside a TSG: RM gives the channel the TSG's engine (kernel_channel.c, per-runlist CHRAM), and our
+     * TSGs are all GRAPHICS; libcuda's form (k1cuctx14). On the Device it stays refused. */
+    const int inherit=!in.engine&&arg->parent!=r->device_guest;
+    if(!worker_engine_known(r,inherit?NVG_ENGINE_GRAPHICS:in.engine))CHANNEL_REFUSE(95,"engine");
     if(in.buffer)CHANNEL_REFUSE(95,"push_buffer_handle");
     if(!in.fifo_entries||in.fifo_entries>32768||(in.fifo_entries&(in.fifo_entries-1))||(in.fifo_offset&7u))CHANNEL_REFUSE(95,"fifo_entries_or_offset");
     struct discovery_notifier *error=worker_find_notifier(r,in.error),*ecc=worker_find_notifier(r,in.ecc);
-    if((in.error&&!error)||(in.ecc&&!ecc))CHANNEL_REFUSE(22,"error_or_ecc_not_a_context_dma");
+    /* or, for the error notifier, physical memory of this root at least one NvNotification long (libcuda's type 13
+     * page): RM fills a Context DMA's chid at creation and only keeps any other handle (_kchannelNotifyOfChid) */
+    struct discovery_heap_extra *error_mem=!error&&in.error?worker_heap(r,in.error):NULL;
+    if(error_mem&&(error_mem->virt||error_mem->sparse||error_mem->size<16))error_mem=NULL;
+    if((in.error&&!error&&!error_mem)||(in.ecc&&!ecc))CHANNEL_REFUSE(22,"error_or_ecc_not_a_context_dma_or_memory");
     uint32_t parent=r->device_native,ctx=0;
     if(arg->parent!=r->device_guest){
         struct discovery_tsg *t=NULL;
@@ -2770,8 +2829,11 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
         if(v->virt&&v->bound_memory&&in.fifo_offset>=v->offset&&
            in.fifo_offset-v->offset<=v->bound_size&&bytes<=v->bound_size-(in.fifo_offset-v->offset)){ring=v;break;}
     }
+    /* or a span that nvidia-uvm maps in this root's registered VA space (libcuda, k1cuctx14) */
+    uint64_t uvm_off=0;struct discovery_heap_extra *uvm_ring=ring?NULL:uvm_heap_at(r,in.fifo_offset,bytes,&uvm_off);
+    if(uvm_ring)ring=uvm_ring;
     if(!ring){fprintf(stderr,"NVG_ICD_CHANNEL_REFUSED reason=unowned_fifo_span bytes=0x%llx\n",(unsigned long long)bytes);CHANNEL_REFUSE(22,"unowned_fifo_span");}
-    struct discovery_heap_extra *phys=worker_heap(r,ring->bound_memory);
+    struct discovery_heap_extra *phys=uvm_ring?uvm_ring:worker_heap(r,ring->bound_memory);
     if(!phys||phys->virt||!phys->mapping.claimed||!phys->mapping.map.io_live)CHANNEL_REFUSE(22,"fifo_backing_not_cpu_mapped");
     if(in.userd[0]){
         struct discovery_heap_extra *u=worker_heap(r,in.userd[0]);
@@ -2787,7 +2849,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
         fprintf(stderr,"NVG_ICD_CHANNEL_REFUSED reason=unreviewed_parameter byte=%zu\n",k);CHANNEL_REFUSE(95,"unreviewed_parameter");
     }
     p.context=ctx;p.vaspace=in.vaspace?r->va_native:0;p.handle_vaspace=in.handle_vaspace?r->va_native:0;
-    p.error=error?error->native:0;p.ecc=ecc?ecc->native:0;
+    p.error=error?error->native:error_mem?error_mem->handle:0;p.ecc=ecc?ecc->native:0;   /* heap handles are RM's own */
     unsigned k=0;while(k<DISCOVERY_CHANNEL_MAX&&r->channels[k].native)k++;
     if(k==DISCOVERY_CHANNEL_MAX)CHANNEL_REFUSE(28,"channel_table_full");
     struct nvg_rm_alloc q={.root=r->handle,.parent=parent,.cls=arg->cls,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
@@ -2797,14 +2859,15 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if(rc)o->root_uncertain=1;
     else{
         if(!q.status)r->channels[k]=(struct discovery_channel){.guest=arg->object,.native=q.object,.cls=arg->cls,.parent_guest=arg->parent,.parent_native=parent,
-            .ctx=in.context,.ring=ring->handle,.ring_phys=phys->handle,.userd=in.userd[0],.engine=in.engine,.error=in.error,.ecc=in.ecc,
+            .ctx=in.context,.ring=ring->handle,.ring_phys=phys->handle,.userd=in.userd[0],.engine=inherit?NVG_ENGINE_GRAPHICS:in.engine,.error=in.error,.ecc=in.ecc,
             .scheduled=!(in.flags&NVG_CHANNEL_DELAY_SCHEDULE)};
         arg->status=q.status;
         /* cid/subdevice_id are public output identifiers, not native handles
          * or descriptor addresses. Preserve the guest input namespace. */
         if(!q.status){in.cid=p.cid;in.subdevice_id=p.subdevice_id;rc=caps_copyout(arg->params,&in,sizeof(in));}
     }
-    fprintf(stderr,"NVG_ICD_GPFIFO_NATIVE class=0x%x rc=%d status=0x%x engine=%u\n",arg->cls,rc,q.status,in.engine);
+    fprintf(stderr,"NVG_ICD_GPFIFO_NATIVE class=0x%x rc=%d status=0x%x engine=%u%s fifo=%s error=%s\n",arg->cls,rc,q.status,in.engine,
+        inherit?" (TSG's)":"",uvm_ring?"uvm":"own_va",error_mem?"memory":error?"context_dma":"none");
     return rc;
 }
 #undef CHANNEL_REFUSE
@@ -4228,7 +4291,11 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=*slot||q.status==UINT32_MAX))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
-    if(!q.status){if(extra)*extra=(struct discovery_heap_extra){0};else *slot=0;}
+    if(!q.status){
+        /* a later heap may get the same handle: no UVM record keeps naming this one */
+        if(extra)for(unsigned k=0;k<UVM_RECORD_MAX;k++)if(uvm_maps[k].serial&&uvm_maps[k].client==r->handle&&uvm_maps[k].memory==extra->handle)uvm_maps[k].serial=0;
+        if(extra)*extra=(struct discovery_heap_extra){0};else *slot=0;
+    }
     arg->status=q.status;return 0;
 }
 /* Exact allocation combinations present in the successful Linux reference.
@@ -6028,6 +6095,12 @@ int nvg_vfd_uvm_object(uint32_t client,int kind,uint32_t guest,uint32_t *native)
         default:break;
     }
     pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_uvm_heap_at(uint32_t client,uint64_t va,uint64_t bytes,uint32_t *memory,uint64_t *offset){
+    pthread_mutex_lock(&lock);
+    struct discovery_root *r=uvm_root(client);struct discovery_heap_extra *h=r?uvm_heap_at(r,va,bytes,offset):NULL;
+    if(h)*memory=h->handle;
+    pthread_mutex_unlock(&lock);return h?0:22;
 }
 void nvg_vfd_uvm_va_registered(uint32_t client,uint32_t guest,uint64_t serial){
     pthread_mutex_lock(&lock);

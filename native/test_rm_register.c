@@ -1125,6 +1125,42 @@ int main(void){
                 memcpy(&v,gr+28,4);assert(!v);
                 v=5;memcpy(gr+32,&v,4);assert(nvg_guest_ioctl_abi(u,NVG_UVM_REGISTER_GPU,gr)==-1&&*e==22&&uvm_calls==before+3);
                 memset(gr+32,0,4);v=0xc1d0ffff;memcpy(gr+28,&v,4);assert(nvg_guest_ioctl_abi(u,NVG_UVM_REGISTER_GPU,gr)==-1&&*e==22&&uvm_calls==before+3);
+                {   /* what nvidia-uvm maps in that VA space (k1cuctx14: libcuda's GPFIFO is there): only what it said NV_OK for */
+                    struct nvg_heap32 uh={.root=a.object,.parent=dc.object,.function=2};
+                    uh.data.alloc.owner=0x474c0000u;uh.data.alloc.memory=2;uh.data.alloc.flags=0x400du;uh.data.alloc.attr=0x42000000u;uh.data.alloc.attr2=8;
+                    uh.data.alloc.size=UINT64_C(0x4000000);
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&uh)&&!uh.status);
+                    uint32_t mem=0;uint64_t off=0;
+                    static unsigned char mx[9264];uint64_t q64;
+                    #define MX(b,l,o) (memset(mx,0,sizeof mx),q64=(b),memcpy(mx,&q64,8),q64=(l),memcpy(mx+8,&q64,8),q64=(o),memcpy(mx+16,&q64,8),\
+                        v=a.object,memcpy(mx+9252,&v,4),v=2,memcpy(mx+9256,&v,4))
+                    MX(0x400000000,0x200000,0x1000);assert(!nvg_guest_ioctl_abi(u,NVG_UVM_MAP_EXTERNAL_ALLOCATION,mx));
+                    assert(nvg_vfd_uvm_heap_at(a.object,0x400000100,0x2000,&mem,&off)==22);   /* no external range: not recorded */
+                    unsigned char cr[24]={0};q64=0x400000000;memcpy(cr,&q64,8);q64=0x4000000;memcpy(cr+8,&q64,8);
+                    assert(!nvg_guest_ioctl_abi(u,0x49,cr));
+                    MX(0x400000000,0x200000,0x1000);assert(!nvg_guest_ioctl_abi(u,NVG_UVM_MAP_EXTERNAL_ALLOCATION,mx));
+                    assert(!nvg_vfd_uvm_heap_at(a.object,0x400000100,0x2000,&mem,&off)&&mem==2&&off==0x1100);
+                    assert(nvg_vfd_uvm_heap_at(a.object,0x4001ff000,0x2000,&mem,&off)==22);   /* past the mapping */
+                    assert(nvg_vfd_uvm_heap_at(a.object,0x400200000,0x1000,&mem,&off)==22);
+                    assert(nvg_vfd_uvm_heap_at(a.object+77,0x400000100,0x2000,&mem,&off)==22);   /* another client */
+                    unsigned char um[40]={0};q64=0x400000000;memcpy(um,&q64,8);q64=0x200000;memcpy(um+8,&q64,8);
+                    assert(!nvg_guest_ioctl_abi(u,0x42,um));   /* UVM_UNMAP_EXTERNAL */
+                    assert(nvg_vfd_uvm_heap_at(a.object,0x400000100,0x2000,&mem,&off)==22);
+                    MX(0x400000000,0x200000,0);assert(!nvg_guest_ioctl_abi(u,NVG_UVM_MAP_EXTERNAL_ALLOCATION,mx));
+                    assert(!nvg_vfd_uvm_heap_at(a.object,0x400000000,0x2000,&mem,&off)&&mem==2&&!off);
+                    unsigned char fr[16]={0};q64=0x400000000;memcpy(fr,&q64,8);
+                    assert(!nvg_guest_ioctl_abi(u,0x22,fr));   /* UVM_FREE of the range drops what was in it */
+                    assert(nvg_vfd_uvm_heap_at(a.object,0x400000000,0x2000,&mem,&off)==22);
+                    assert(!nvg_guest_ioctl_abi(u,0x49,cr));
+                    MX(0x400000000,0x200000,0);assert(!nvg_guest_ioctl_abi(u,NVG_UVM_MAP_EXTERNAL_ALLOCATION,mx));
+                    assert(!nvg_vfd_uvm_heap_at(a.object,0x400000000,0x2000,&mem,&off));
+                    struct nvg_rm_free uf={.root=a.object,.parent=dc.object,.object=2};
+                    assert(!nvg_guest_root_free(c,&uf)&&!uf.status);   /* the heap gone: no record names it */
+                    assert(nvg_vfd_uvm_heap_at(a.object,0x400000000,0x2000,&mem,&off)==22);
+                    assert(!nvg_guest_ioctl_abi(u,0x22,fr));
+                    #undef MX
+                    puts("RM_UVM_EXTERNAL_RECORD_FIXTURE PASS: UVM external range and map recorded only inside a range, per client, unmap/free/heap free drop them");
+                }
                 assert(!nvg_guest_close(u)&&!nvg_uvm_any_initialized());
                 assert(!nvg_guest_root_free(c,&vf)&&!vf.status&&vas_freed==freed0+2);
                 assert(nvg_vfd_uvm_object(a.object,NVG_UVM_OBJ_VASPACE,vc.object,&native)==22);
