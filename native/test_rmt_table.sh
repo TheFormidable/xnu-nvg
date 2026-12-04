@@ -16,3 +16,7 @@ cc=(${CC:-cc})
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic -I../include rmt_table.c rmt_fable.c test_rmt_backend_escapes.c \
   $([[ $(uname -s) == Darwin ]] && echo "-framework IOKit -framework CoreFoundation") -o "$out"
 "$out"
+# xnvg-v1 event count: an event the kernel hands to a sleeping wait is reported by the next sample (K1 boot 12)
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic -pthread -I../include rmt_table.c rmt_fable.c rmt_xnvg.c \
+  test_rmt_xnvg_count.c $([[ $(uname -s) == Darwin ]] && echo "-framework IOKit -framework CoreFoundation") -o "$out"
+"$out"
