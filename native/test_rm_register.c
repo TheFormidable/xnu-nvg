@@ -2341,6 +2341,8 @@ int main(void){
                 channel_p.flags=n?NVG_CHANNEL_DELAY_SCHEDULE:0;channel_p.fifo_offset=0x4000000;
                 assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)==-1&&*e==22);
                 channel_p.fifo_offset=0x8000000;
+                channel_p.buffer=0xdead;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)==-1&&*e==95);   /* not this root's memory */
+                channel_p.buffer=0;
                 channel_a.cls=NVG_RM_GPFIFO_A;   /* GPFIFO_A only when this root's class list names it (this one does not) */
                 assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)==-1&&*e==22&&!channel_a.status);
                 channel_a.cls=NVG_RM_GPFIFO;

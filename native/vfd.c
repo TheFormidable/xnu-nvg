@@ -2794,8 +2794,8 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if(arg->size!=sizeof(struct nvg_channel_params))CHANNEL_REFUSE(95,"params_size");
     struct nvg_channel_params in={0},p={0};
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
-    fprintf(stderr,"NVG_ICD_CHANNEL_INPUT class=0x%x parent=0x%x engine=%u flags=0x%x entries=%u fifo=0x%llx ctx=0x%x va=0x%x handle_va=0x%x userd=0x%x userd_offset=0x%llx error=0x%x ecc=0x%x\n",
-        arg->cls,arg->parent,in.engine,in.flags,in.fifo_entries,(unsigned long long)in.fifo_offset,in.context,in.vaspace,in.handle_vaspace,in.userd[0],(unsigned long long)in.userd_offset[0],in.error,in.ecc);
+    fprintf(stderr,"NVG_ICD_CHANNEL_INPUT class=0x%x parent=0x%x engine=%u flags=0x%x entries=%u fifo=0x%llx ctx=0x%x va=0x%x handle_va=0x%x userd=0x%x userd_offset=0x%llx error=0x%x ecc=0x%x buffer=0x%x\n",
+        arg->cls,arg->parent,in.engine,in.flags,in.fifo_entries,(unsigned long long)in.fifo_offset,in.context,in.vaspace,in.handle_vaspace,in.userd[0],(unsigned long long)in.userd_offset[0],in.error,in.ecc,in.buffer);
     /* NVOS04 default (immediate eligibility) and delayed scheduling are
      * both valid. Native RM determines when a group actually runs.
      * No privileged channels or supplied physical descriptors. */
@@ -2805,7 +2805,10 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
      * TSGs are all GRAPHICS; libcuda's form (k1cuctx14). On the Device it stays refused. */
     const int inherit=!in.engine&&arg->parent!=r->device_guest;
     if(!worker_engine_known(r,inherit?NVG_ENGINE_GRAPHICS:in.engine))CHANNEL_REFUSE(95,"engine");
-    if(in.buffer)CHANNEL_REFUSE(95,"push_buffer_handle");
+    /* hObjectBuffer: RM's GPFIFO channel never reads it (kernel_channel.c sends GSP 0 in its place); libcuda names its own
+     * physical memory there (k1cuctx15). Only that: physical memory of this root, sent as its RM handle. */
+    struct discovery_heap_extra *pushbuf=in.buffer?worker_heap(r,in.buffer):NULL;
+    if(in.buffer&&(!pushbuf||pushbuf->virt||pushbuf->sparse))CHANNEL_REFUSE(95,"push_buffer_handle_not_root_memory");
     if(!in.fifo_entries||in.fifo_entries>32768||(in.fifo_entries&(in.fifo_entries-1))||(in.fifo_offset&7u))CHANNEL_REFUSE(95,"fifo_entries_or_offset");
     struct discovery_notifier *error=worker_find_notifier(r,in.error),*ecc=worker_find_notifier(r,in.ecc);
     /* or, for the error notifier, physical memory of this root at least one NvNotification long (libcuda's type 13
@@ -2840,7 +2843,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
         if(!u||u->virt||(in.userd_offset[0]&511u)||in.userd_offset[0]>u->size||u->size-in.userd_offset[0]<512)CHANNEL_REFUSE(22,"userd");
     }else if(in.userd_offset[0])CHANNEL_REFUSE(95,"userd_offset_without_userd");
     /* Reconstruct, rather than pass arbitrary descriptors/reserved fields. */
-    p.fifo_offset=in.fifo_offset;p.fifo_entries=in.fifo_entries;p.flags=in.flags;
+    p.fifo_offset=in.fifo_offset;p.fifo_entries=in.fifo_entries;p.flags=in.flags;p.buffer=in.buffer;   /* heap handles are RM's own */
     p.engine=in.engine;p.context=in.context;p.vaspace=in.vaspace;p.handle_vaspace=in.handle_vaspace;
     p.userd[0]=in.userd[0];p.userd_offset[0]=in.userd_offset[0];p.error=in.error;p.ecc=in.ecc;
     if(memcmp(&p,&in,sizeof(p))){
