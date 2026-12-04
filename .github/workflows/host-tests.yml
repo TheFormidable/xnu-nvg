@@ -11,6 +11,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libvulkan-dev
       - run: sh metal/core/test_core.sh
       - run: sh kernel/accel/host/run_host.sh
+      - run: sh kernel/accel/kext/host_check.sh
       - run: python3 nvprovk.py --host-only --output /tmp/host.json
       - run: bash -n native/build.sh
 
