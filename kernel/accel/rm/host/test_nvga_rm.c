@@ -18,6 +18,7 @@
 #include "class/cl0080.h"
 #include "class/cl2080.h"
 #include "ctrl/ctrl0000/ctrl0000gpu.h"
+#include "ctrl/ctrl0000/ctrl0000unix.h"
 #include "ctrl/ctrl00da.h"
 #include "ctrl/ctrl2080/ctrl2080fb.h"
 #include "nv-kernel-rmapi-ops.h"
@@ -42,6 +43,9 @@ static struct {
     uint32_t sem_layout_size, sem_layout_max, sem_has_max, fail_dup;
     uint32_t dups, dup_parent, dup_src_client, dup_src_obj, dup_new;
     uint32_t sem_maps, sem_unmaps, freed[16], nfreed;
+    /* export to fd: the last request, and the client and object it was sent on */
+    NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TO_FD_PARAMS last_export;
+    uint32_t exports, export_client, export_object, fail_export;
     _Alignas(8) unsigned char semmem[2][8192];   /* [0] semaphore memory, [1] max-submitted memory */
 } R;
 #define SEM_MEM 0x5e000001u
@@ -90,6 +94,11 @@ static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
             NV2080_CTRL_FB_GET_SEMAPHORE_SURFACE_LAYOUT_PARAMS *p = NvP64_VALUE(o->params.control.params);
             if (!R.sem_layout_size) { o->params.control.status = NV_ERR_NOT_SUPPORTED; return; }
             p->size = R.sem_layout_size; p->maxSubmittedSemaphoreValueOffset = R.sem_layout_max;
+        } else if (o->params.control.cmd == NV0000_CTRL_CMD_OS_UNIX_EXPORT_OBJECT_TO_FD) {
+            R.exports++; R.export_client = o->params.control.hClient; R.export_object = o->params.control.hObject;
+            R.last_export = *(NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TO_FD_PARAMS *) NvP64_VALUE(o->params.control.params);
+            if (o->params.control.paramsSize != sizeof R.last_export) { o->params.control.status = NV_ERR_INVALID_PARAM_STRUCT; return; }
+            if (R.fail_export) { o->params.control.status = R.fail_export; return; }
         } else if (o->params.control.cmd == NV_SEMAPHORE_SURFACE_CTRL_CMD_REF_MEMORY) {
             NV_SEMAPHORE_SURFACE_CTRL_REF_MEMORY_PARAMS *p = NvP64_VALUE(o->params.control.params);
             if (o->params.control.hObject != R.dup_new) { o->params.control.status = NV_ERR_INVALID_OBJECT; return; }
@@ -202,7 +211,18 @@ static void test_memory(void)
     CHECK(be.client_of_task(be.ctx, 0xc1d0aaaa, (uint64_t) (uintptr_t) TASK_B) == 0);
     CHECK(be.client_of_task(be.ctx, 0xc1d0eeee, (uint64_t) (uintptr_t) TASK_A) == 0);   /* E2BIG: not proven */
     CHECK(be.fd_of_task(be.ctx, 3, (uint64_t) (uintptr_t) TASK_A) == 1 && be.fd_of_task(be.ctx, 4, (uint64_t) (uintptr_t) TASK_A) == 0);
-    CHECK(be.export_fd(be.ctx, h, 5) == NV_ERR_NOT_SUPPORTED);
+    /* export to fd (as NVKMS KAPI's ExportMemory): NV0000 OS_UNIX_EXPORT_OBJECT_TO_FD on NVGA's client, the memory
+       under its device; unknown memory and a negative fd never reach the RM, and the RM's refusal comes back */
+    CHECK(be.export_fd(be.ctx, h, 5) == NV_OK && R.exports == 1);
+    CHECK(R.export_client == KCLIENT && R.export_object == KCLIENT);
+    CHECK(R.last_export.fd == 5 && R.last_export.flags == 0 && R.last_export.object.type == NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TYPE_RM);
+    CHECK(R.last_export.object.data.rmObject.hDevice == RM.h_device && R.last_export.object.data.rmObject.hParent == RM.h_device);
+    CHECK(R.last_export.object.data.rmObject.hObject == h);
+    CHECK(be.export_fd(be.ctx, 0x1234, 5) == NV_ERR_INVALID_ARGUMENT && be.export_fd(be.ctx, h, -1) == NV_ERR_INVALID_ARGUMENT);
+    CHECK(R.exports == 1);
+    R.fail_export = NV_ERR_INVALID_ARGUMENT;
+    CHECK(be.export_fd(be.ctx, h, 6) == NV_ERR_INVALID_ARGUMENT && R.exports == 2 && RM.last_status == NV_ERR_INVALID_ARGUMENT);
+    R.fail_export = 0;
 
     /* page-on and page-off of 40 MiB: three BAR1 windows (16+16+8), each unmapped, data round-trips */
     uint32_t big = 0;
