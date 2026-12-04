@@ -137,7 +137,7 @@ static void put(struct w *w, const char *fmt, ...)
 static void key(struct w *w, int indent, const char *k)
 {
     size_t len = strlen(k);
-    put(w, "%*s%s:%s", indent, "", k, len < 16 ? "                " + len : " ");
+    put(w, "%*s%s:%*s", indent, "", k, len < 16 ? (int)(16 - len) : 1, "");   /* padded to column 16 */
 }
 
 static const char *const mode_name[] = { "NVBlendOptUnused", "NVBlendOptNone", "NVBlendOptAlphaZero", "NVBlendOptAlphaAndColorZero" };
