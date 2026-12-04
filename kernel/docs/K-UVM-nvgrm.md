@@ -270,3 +270,6 @@ coincide con k1sbx1 y k1sbx3. `SANDBOX_RUNTIME` queda fuera de la ruta normal so
 - **k1all1 (01234567):** pasan NO_RT_NO_CUDA, RAY_QUERY, NVX PTX, RT_PIPELINE y NVML (`ngx_arch` 0x1b0). NGX no
   arrancó por un fallo del script (los directorios solo se preparaban para la fase 9), ya corregido (17d471c).
 - Rechazo del runtime en las tres: solo el control 0x20810107, el conocido de antes. 0 Xid y WindowServer igual.
+- **k1all2 (012345679 + rtpipe, un solo proceso): rc 0**, 0 Xid. Toda la regresión pasa seguida sobre NVGRM:
+  NO_RT_NO_CUDA, RAY_QUERY, NVX PTX, RT_PIPELINE, NVML, NGX_INIT, DLSS SR (patrón), DLAA, UltraPerformance, Performance,
+  Balanced, RR, FG y MFG. UltraQuality no está disponible, como siempre. RES done: fds 28, rm_live 58.
