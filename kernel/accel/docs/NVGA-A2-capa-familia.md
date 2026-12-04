@@ -1,7 +1,7 @@
 # NVGA fase A2: la capa C++ de IOAcceleratorFamily2
 
-Estado: generada y comprobada en la nube. Falta compilarla en el Mac con el SDK 26.5 (lote A2, solo compilar, sin
-cargar nada). Nada de esta fase funciona todavía: el kext rechaza todo hasta A3.
+Estado: generada y comprobada en la nube, y compilada y enlazada en el Mac (§9). Nada de esta fase funciona todavía: el
+kext rechaza todo hasta A3.
 
 ## 1. Qué resuelve
 
@@ -124,3 +124,21 @@ así que nunca tiene que enlazar con nada de la familia.
 5. Lote A2 en el Mac.
 
 El kext solo hace probe en la build cuya tabla compiló.
+
+## 9. Lote del Mac (2026-12-04, commit 24c50f4, SDK 26.5, clang 21)
+
+- **Primer intento (cc9a497).** Falló porque la rama del SDK no declaraba IOPCIDevice, IOFramebuffer, IORangeAllocator
+  ni IOSurface. Ahora se declaran como `class` en los dos modos.
+- **Compilación y enlace.** 0 errores y 0 avisos con `-Wall -Werror`. El binario del kext tiene sha 1ee46eb0….
+- **Comprobaciones con las cabeceras reales del SDK.** La sonda de las 14 bases y el objeto del kext dan **PASS con 0
+  errores**, con los mismos recuentos que en la nube. Por ejemplo, NVGASurface tiene 334 ranuras: 322 iguales, 7
+  implementadas, 2 reenviadas, 2 de destructor y 1 de `getMetaClass`.
+- **Símbolos indefinidos.** El binario deja 753. Contrastados con las tablas de símbolos de los KC de 25G342, **los 753
+  están definidos y exportados**:
+  - 331 por el kernel;
+  - 422 por IOAcceleratorFamily2;
+  - ninguno es privado y ninguno falta.
+
+  `kextlibs` no sirve en macOS 26 porque los binarios viven en los KC. Que cada símbolo del kernel pertenezca a los kpi
+  declarados en `OSBundleLibraries` solo se confirma al cargar el kext, en A3.
+- La puerta de A2 (§8 del diseño: 0 indefinidos privados) **se cumple**. Datos en `nvga-a2-mac2.tgz` (proyecto).
