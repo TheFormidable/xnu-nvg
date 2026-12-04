@@ -47,6 +47,8 @@ enum nvgfb_status {
     NVGFB_ERR_VALIDATE,         /* applyModeSetConfig(commit = FALSE) refused */
     NVGFB_ERR_COMMIT,           /* applyModeSetConfig(commit = TRUE) refused */
     NVGFB_ERR_FLIP_BUSY,        /* a flip is still pending on the head */
+    NVGFB_ERR_SEMAPHORE,        /* no display semaphore free, or the producer's semaphore could not be watched */
+    NVGFB_ERR_SURFACE_BUSY,     /* the memory is on screen or in the pending flip */
 };
 
 const char *nvgfb_status_name(enum nvgfb_status s);
@@ -98,6 +100,34 @@ struct nvgfb_caps {
     NvBool contiguous_mappings;
 };
 
+#define NVGFB_EXT_BUF        0xfffffffeu  /* buffer index meaning "an external (NVGAccelerator) surface" */
+#define NVGFB_SURF_CACHE     8
+
+/* F3: called on the work loop when an external flip is on screen (status 0) or abandoned (status < 0). */
+typedef void (*nvgfb_flip_done_fn)(void *ctx, NvU32 head, NvU64 vblank_ns, int status);
+/* Moves signalDisplaySemaphore out of the semaphore-surface callback's context (the IOKit side schedules it on
+ * the work loop, which then calls nvgfb_sem_signal). NULL signals in place (host tests). */
+typedef void (*nvgfb_defer_fn)(void *defer_ctx, NvU32 sem_index);
+
+struct nvgfb_scache {                     /* KAPI surfaces made for external memory, reused across flips */
+    struct NvKmsKapiMemory  *mem;
+    struct NvKmsKapiSurface *surf;
+    NvU32  w, h, pitch;
+    enum NvKmsSurfaceMemoryFormat fmt;
+    NvU64  tick;
+};
+
+struct nvgfb_ext {                        /* the external flip in flight (one per head) */
+    NvU8   sem_used;
+    NvU32  sem_index;                     /* NVKMS display semaphore the plane waits on */
+    struct NvKmsKapiSemaphoreSurface *ss; /* producer's semaphore surface (0x00da) */
+    NvU64  ss_index, wait_value;
+    struct NvKmsKapiSemaphoreSurfaceCallback *cbh;
+    struct NvKmsKapiSurface *surf;
+    nvgfb_flip_done_fn done;
+    void  *ctx;
+};
+
 /* Flip bookkeeping for one head and its primary layer. Pure state, driven by the IOKit side. */
 struct nvgfb_flip {
     NvU64 submitted;             /* flips NVKMS accepted */
@@ -121,6 +151,14 @@ struct nvgfb_dev {
     NvU8   head_on;
     struct nvgfb_buffer buf[NVGFB_NUM_BUFFERS];
     struct nvgfb_flip flip;
+    /* F3 */
+    struct nvgfb_scache scache[NVGFB_SURF_CACHE];
+    NvU64  stick;
+    struct nvgfb_ext ext;                 /* pending external flip (flip.queued == NVGFB_EXT_BUF) */
+    struct NvKmsKapiSurface *ext_front;   /* external surface on screen (flip.front == NVGFB_EXT_BUF) */
+    NvU32  num_disp_sems, next_sem;
+    nvgfb_defer_fn defer;
+    void  *defer_ctx;
     enum nvgfb_status last;
     const char *last_step;
     /* KAPI request/answer buffers (tens of KB): never on a kernel stack. One set per device; the work loop
@@ -194,8 +232,9 @@ enum nvgfb_status nvgfb_apply(struct nvgfb_dev *d, const struct NvKmsKapiRequest
 enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi);
 /* Flip the primary layer to buffer bi. NVGFB_ERR_FLIP_BUSY if a flip is pending. */
 enum nvgfb_status nvgfb_flip_to(struct nvgfb_dev *d, NvU32 bi, NvBool tearing);
-/* FLIP_OCCURRED for (head, layer). Returns 1 if it completed this core's pending flip. */
-int  nvgfb_flip_occurred(struct nvgfb_dev *d, NvU32 head, NvU32 layer);
+/* FLIP_OCCURRED for (head, layer). Returns 1 if it completed this core's pending flip (and, for an external
+ * flip, has called its done callback with vblank_ns). */
+int  nvgfb_flip_occurred(struct nvgfb_dev *d, NvU32 head, NvU32 layer, NvU64 vblank_ns);
 static inline int nvgfb_flip_pending(const struct nvgfb_dev *d) { return d->flip.queued != NVGFB_NO_INDEX; }
 enum nvgfb_status nvgfb_head_power(struct nvgfb_dev *d, NvBool on);
 
@@ -211,6 +250,23 @@ void nvgfb_dt_from_kapi(const struct NvKmsKapiDisplayModeTimings *t, struct nvgf
 /* Inverse, for timings macOS proposes (setDetailedTimings). Returns 0 if they cannot be a KAPI timing. NVKMS
  * still validates the result (validateDisplayMode) before it is ever used. */
 int  nvgfb_dt_to_kapi(const struct nvgfb_dt *i, struct NvKmsKapiDisplayModeTimings *t);
+
+/* ---- F3: external surfaces (NVGAccelerator) ---------------------------------------------------------------- */
+
+/* Flips the primary layer to memory NVGAccelerator allocated on this device. Pitch-linear only (NVGA D-A6).
+ * With ss != NULL the display engine waits in hardware on an NVKMS display semaphore, released when the
+ * producer's semaphore surface reaches wait_value at ss_index (the nvidia-drm scheme, without CPU waits).
+ * One flip in flight per head. */
+enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *mem, NvU32 w, NvU32 h, NvU32 pitch,
+                                 enum NvKmsSurfaceMemoryFormat fmt, enum NvKmsSurfaceMemoryLayout layout,
+                                 struct NvKmsKapiSemaphoreSurface *ss, NvU64 ss_index, NvU64 wait_value,
+                                 nvgfb_flip_done_fn done, void *ctx, NvBool tearing);
+/* The work-loop half of the producer callback: releases the display semaphore. */
+void nvgfb_sem_signal(struct nvgfb_dev *d, NvU32 sem_index);
+/* The driven display went away: a pending flip will never latch. Abandons it (external: done(status -1)). */
+void nvgfb_flip_abandon(struct nvgfb_dev *d);
+/* NVGAccelerator frees memory: drop its cached surfaces. NVGFB_ERR_SURFACE_BUSY if it is on screen or pending. */
+enum nvgfb_status nvgfb_forget_memory(struct nvgfb_dev *d, struct NvKmsKapiMemory *mem);
 
 /* ---- EDID for IODisplay (getDDCBlock) ---------------------------------------------------------------------- */
 

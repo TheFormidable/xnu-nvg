@@ -49,6 +49,7 @@ static NvBool f_res(struct NvKmsKapiDevice *d, struct NvKmsKapiDeviceResourcesIn
         (1ull << NvKmsSurfaceMemoryFormatX8R8G8B8) | (1ull << NvKmsSurfaceMemoryFormatA8R8G8B8);
     ri->caps.layer[0].validCompositionModes = 1u << NVKMS_COMPOSITION_BLENDING_MODE_OPAQUE;
     ri->vtFbBaseAddress = 0xe0000000ull; ri->vtFbSize = 8u << 20;
+    ri->caps.numDisplaySemaphores = 4;
     return NV_TRUE;
 }
 /* displays: 0x100 DP (physical 1), 0x200 HDMI (physical 3), 0x400 DP (physical 0) */
@@ -112,6 +113,28 @@ static NvBool f_apply(struct NvKmsKapiDevice *d, const struct NvKmsKapiRequested
     return NV_TRUE;
 }
 
+static struct {
+    int init_ok[4], inited[4], signalled[4], cancelled[4];
+    NvKmsKapiRegisterWaiterResult reg_result;
+    NvKmsSemaphoreSurfaceCallbackProc *cb; void *cb_data; NvU64 cb_index, cb_wait, cb_new; int unregistered;
+} S;
+static int sem_cb_token;
+static NvBool f_tryinit(struct NvKmsKapiDevice *d, NvU32 i) { (void)d; if (i >= 4 || !S.init_ok[i]) return NV_FALSE; S.inited[i]++; return NV_TRUE; }
+static void f_signal(struct NvKmsKapiDevice *d, NvU32 i) { (void)d; if (i < 4) S.signalled[i]++; }
+static void f_cancel(struct NvKmsKapiDevice *d, NvU32 i) { (void)d; if (i < 4) S.cancelled[i]++; }
+static NvKmsKapiRegisterWaiterResult f_reg(struct NvKmsKapiDevice *d, struct NvKmsKapiSemaphoreSurface *ss,
+    NvKmsSemaphoreSurfaceCallbackProc *cb, void *data, NvU64 index, NvU64 wait, NvU64 nv,
+    struct NvKmsKapiSemaphoreSurfaceCallback **h)
+{
+    (void)d; (void)ss;
+    S.cb = cb; S.cb_data = data; S.cb_index = index; S.cb_wait = wait; S.cb_new = nv;
+    *h = S.reg_result == NVKMS_KAPI_REG_WAITER_SUCCESS ? (struct NvKmsKapiSemaphoreSurfaceCallback *)&sem_cb_token : NULL;
+    return S.reg_result;
+}
+static NvBool f_unreg(struct NvKmsKapiDevice *d, struct NvKmsKapiSemaphoreSurface *ss, NvU64 i, NvU64 w,
+                      struct NvKmsKapiSemaphoreSurfaceCallback *h)
+{ (void)d; (void)ss; (void)i; (void)w; (void)h; S.unregistered++; return NV_TRUE; }
+
 static struct NvKmsKapiFunctionsTable T = {
     .versionString = "620.70.06",
     .allocateDevice = f_alloc, .freeDevice = f_free, .grabOwnership = f_grab, .releaseOwnership = f_release,
@@ -119,6 +142,8 @@ static struct NvKmsKapiFunctionsTable T = {
     .getConnectorInfo = f_conn, .getStaticDisplayInfo = f_static, .getDynamicDisplayInfo = f_dynamic,
     .getDisplayMode = f_mode, .allocateMemory = f_amem, .freeMemory = f_fmem, .mapMemory = f_map,
     .unmapMemory = f_unmap, .createSurface = f_csurf, .destroySurface = f_dsurf, .applyModeSetConfig = f_apply,
+    .tryInitDisplaySemaphore = f_tryinit, .signalDisplaySemaphore = f_signal, .cancelDisplaySemaphore = f_cancel,
+    .registerSemaphoreSurfaceCallback = f_reg, .unregisterSemaphoreSurfaceCallback = f_unreg,
 };
 
 static struct NvKmsKapiDisplayMode mk(NvU32 w, NvU32 h, NvU32 hfp, NvU32 hs, NvU32 hbp, NvU32 vfp, NvU32 vs,
@@ -147,6 +172,11 @@ static void setup_modes(void)
 }
 
 static struct nvgfb_dev D;   /* large: static, as in the kext */
+static void ext_done(void *c, NvU32 h, NvU64 ns, int st)
+{
+    struct done_ctx { int *n; int *st; NvU64 *ns; } *dc = c;
+    (void)h; (*dc->n)++; *dc->st = st; *dc->ns = ns;
+}
 static int events_seen;
 static void on_event(const struct NvKmsKapiEvent *e) { (void)e; events_seen++; }
 
@@ -264,17 +294,81 @@ int main(void)
         const struct NvKmsKapiHeadRequestedConfig *h = &F.last_cfg.headRequestedConfig[0];
         CHECK(!h->flags.modeChanged && h->layerRequestedConfig[0].flags.surfaceChanged);
         CHECK(nvgfb_flip_to(&D, 0, NV_FALSE) == NVGFB_ERR_FLIP_BUSY);
-        CHECK(nvgfb_flip_occurred(&D, 1, 0) == 0);          /* other head */
-        CHECK(nvgfb_flip_occurred(&D, 0, 1) == 0);          /* other layer */
-        CHECK(nvgfb_flip_occurred(&D, 0, 0) == 1 && D.flip.front == 1 && !nvgfb_flip_pending(&D));
-        CHECK(nvgfb_flip_occurred(&D, 0, 0) == 0);          /* spurious: counted, nothing completed */
+        CHECK(nvgfb_flip_occurred(&D, 1, 0, 0) == 0);          /* other head */
+        CHECK(nvgfb_flip_occurred(&D, 0, 1, 0) == 0);          /* other layer */
+        CHECK(nvgfb_flip_occurred(&D, 0, 0, 0) == 1 && D.flip.front == 1 && !nvgfb_flip_pending(&D));
+        CHECK(nvgfb_flip_occurred(&D, 0, 0, 0) == 0);          /* spurious: counted, nothing completed */
         F.refuse_commit = 1;
         CHECK(nvgfb_flip_to(&D, 0, NV_FALSE) == NVGFB_ERR_COMMIT && !nvgfb_flip_pending(&D));
         CHECK(D.last == NVGFB_ERR_COMMIT && D.last_step != NULL);
         F.refuse_commit = 0;
         CHECK(nvgfb_flip_to(&D, 0, NV_TRUE) == NVGFB_OK);
         CHECK(F.last_cfg.headRequestedConfig[0].layerRequestedConfig[0].config.minPresentInterval == 0);
-        CHECK(nvgfb_flip_occurred(&D, 0, 0) == 1 && D.flip.front == 0);
+        CHECK(nvgfb_flip_occurred(&D, 0, 0, 0) == 1 && D.flip.front == 0);
+    }
+
+    /* F3: external surfaces with display semaphores */
+    {
+        static int dones, last_status = 99; static NvU64 last_ns;
+        struct done_ctx { int *n; int *st; NvU64 *ns; } dc = { &dones, &last_status, &last_ns };
+        void (*done)(void *, NvU32, NvU64, int) = 0;
+        struct NvKmsKapiAllocateMemoryParams mp; memset(&mp, 0, sizeof mp); mp.size = 10240ull * 1440;
+        struct NvKmsKapiMemory *acc = f_amem(NULL, &mp);           /* "NVGAccelerator's" allocation */
+        struct NvKmsKapiSemaphoreSurface *ss = (struct NvKmsKapiSemaphoreSurface *)&sem_cb_token;
+        int surfs0 = F.surf_live;
+        (void)dc; (void)done;
+        S.init_ok[0] = 0; S.init_ok[1] = 1; S.init_ok[2] = 1;
+        S.reg_result = NVKMS_KAPI_REG_WAITER_SUCCESS;
+        D.next_sem = 0;
+        /* wrong size, wrong layout, misaligned pitch are refused before anything is touched */
+        CHECK(nvgfb_flip_ext(&D, acc, 1920, 1080, 7680, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutPitch,
+                             NULL, 0, 0, NULL, NULL, NV_FALSE) == NVGFB_ERR_SIZE);
+        CHECK(nvgfb_flip_ext(&D, acc, 2560, 1440, 10240, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutBlockLinear,
+                             NULL, 0, 0, NULL, NULL, NV_FALSE) == NVGFB_ERR_FORMAT);
+        CHECK(nvgfb_flip_ext(&D, acc, 2560, 1440, 10250, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutPitch,
+                             NULL, 0, 0, NULL, NULL, NV_FALSE) == NVGFB_ERR_SIZE);
+        CHECK(F.surf_live == surfs0);
+        /* producer not done yet: the plane waits on display semaphore 1 (0 is busy) */
+        CHECK(nvgfb_flip_ext(&D, acc, 2560, 1440, 10240, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutPitch,
+                             ss, 7, 42, ext_done, &dc, NV_FALSE) == NVGFB_OK);
+        CHECK(F.surf_live == surfs0 + 1 && nvgfb_flip_pending(&D) && D.flip.queued == NVGFB_EXT_BUF);
+        const struct NvKmsKapiLayerConfig *l = &F.last_cfg.headRequestedConfig[0].layerRequestedConfig[0].config;
+        CHECK(l->syncParams.semaphoreSpecified && l->syncParams.u.semaphore.index == 1 && S.inited[1] == 1);
+        CHECK(S.cb_index == 7 && S.cb_wait == 42 && S.cb_new == 0 && S.signalled[1] == 0);
+        S.cb(S.cb_data);                                            /* producer reaches 42 */
+        CHECK(S.signalled[1] == 1);
+        CHECK(nvgfb_flip_occurred(&D, 0, 0, 123456789ull) == 1);
+        CHECK(dones == 1 && last_status == 0 && last_ns == 123456789ull && D.flip.front == NVGFB_EXT_BUF);
+        CHECK(nvgfb_forget_memory(&D, acc) == NVGFB_ERR_SURFACE_BUSY);  /* it is on screen */
+        /* same memory again: the cached surface is reused; producer already done -> signalled before commit */
+        S.reg_result = NVKMS_KAPI_REG_WAITER_ALREADY_SIGNALLED;
+        CHECK(nvgfb_flip_ext(&D, acc, 2560, 1440, 10240, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutPitch,
+                             ss, 7, 43, ext_done, &dc, NV_FALSE) == NVGFB_OK);
+        CHECK(F.surf_live == surfs0 + 1 && S.signalled[2] == 1);
+        CHECK(nvgfb_flip_occurred(&D, 0, 0, 5) == 1 && dones == 2);
+        /* refused commit: waits undone, done() not called, error returned */
+        S.reg_result = NVKMS_KAPI_REG_WAITER_SUCCESS; F.refuse_commit = 1;
+        int unreg0 = S.unregistered;
+        CHECK(nvgfb_flip_ext(&D, acc, 2560, 1440, 10240, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutPitch,
+                             ss, 7, 44, ext_done, &dc, NV_FALSE) == NVGFB_ERR_COMMIT);
+        F.refuse_commit = 0;
+        CHECK(S.unregistered == unreg0 + 1 && !nvgfb_flip_pending(&D) && dones == 2);
+        int cancelled = S.cancelled[0] + S.cancelled[1] + S.cancelled[2];
+        CHECK(cancelled == 1);
+        /* display unplugged with an external flip pending: abandoned, producer told */
+        S.init_ok[1] = 1;
+        CHECK(nvgfb_flip_ext(&D, acc, 2560, 1440, 10240, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutPitch,
+                             ss, 7, 46, ext_done, &dc, NV_FALSE) == NVGFB_OK);
+        nvgfb_flip_abandon(&D);
+        CHECK(!nvgfb_flip_pending(&D) && dones == 3 && last_status == -1);
+        /* pool exhausted */
+        S.init_ok[1] = 0; S.init_ok[2] = 0;
+        CHECK(nvgfb_flip_ext(&D, acc, 2560, 1440, 10240, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutPitch,
+                             ss, 7, 45, ext_done, &dc, NV_FALSE) == NVGFB_ERR_SEMAPHORE);
+        /* back to our own buffer; then the accelerator's memory can be forgotten */
+        CHECK(nvgfb_flip_to(&D, 0, NV_FALSE) == NVGFB_OK && nvgfb_flip_occurred(&D, 0, 0, 0) == 1 && D.ext_front == NULL);
+        CHECK(nvgfb_forget_memory(&D, acc) == NVGFB_OK && F.surf_live == surfs0);
+        f_fmem(NULL, acc);
     }
 
     /* DPMS off / on */
