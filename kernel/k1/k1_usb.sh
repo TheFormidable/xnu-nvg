@@ -212,6 +212,7 @@ k1)
     case "$t" in
       xnvgflr=1) ;;   # D-K25: reset the GPU function after a failed GPU start (K1 only; the gate stays the profile's)
       xnvgbar1=0x[0-9a-fA-F]*) ;;   # D-K32: resize BAR1 and place it at this address before the RM starts
+      xnvgcons=0|xnvgdevmem=0) ;;   # bisection after the seventh boot: D-K34 / D-K35 off
       xnvg*|-nvoff|-nmdrmoff) die "--with $t: the gate's boot-args are set by the profile";;
       nvga=*) die "--with $t: use --nvga DIR (it injects NVGAControl too)";;
     esac
