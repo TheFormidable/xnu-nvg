@@ -36,6 +36,20 @@ static bool nvgfbArgIs1(const char *name)
     return PE_parse_boot_argn(name, &v, sizeof v) && v == 1;
 }
 
+/* boot-arg nvgfb=N, a bit mask (boot-args are cut at 255 characters: the 6th K1 boot lost nvgfb that way):
+ *   1 start (required), 2 wait for debug.nvgfb_open=1, 4 test pattern. nvgfb=7 = nvgfb=1 nvgfbwait=1 nvgfbpattern=1,
+ *   which stay accepted. Any value without bit 0, or above 7, keeps NVGFramebuffer off. */
+enum { NVGFB_ARG_ON = 1, NVGFB_ARG_WAIT = 2, NVGFB_ARG_PATTERN = 4 };
+static unsigned nvgfbArgs()
+{
+    int v = 0;
+    if (!PE_parse_boot_argn("nvgfb", &v, sizeof v) || v < 1 || v > 7 || !(v & NVGFB_ARG_ON)) return 0;
+    unsigned f = (unsigned)v;
+    if (nvgfbArgIs1("nvgfbwait")) f |= NVGFB_ARG_WAIT;
+    if (nvgfbArgIs1("nvgfbpattern")) f |= NVGFB_ARG_PATTERN;
+    return f;
+}
+
 #if NVGFB_KAPI_ABI_NULLMOTH
 #define NVGFB_GPU_ID_KEY "gpu-id"
 #else
@@ -165,7 +179,7 @@ static void nvgfbWaitUnregister(NVGFramebuffer *fb);
 static bool nvgfbK1Boot()
 {
     char b[8];
-    return nvgfbArgIs1("nvgfb") && nvgfbArgIs1("xnvg") && PE_parse_boot_argn("-nvoff", b, sizeof b);
+    return (nvgfbArgs() & NVGFB_ARG_ON) && nvgfbArgIs1("xnvg") && PE_parse_boot_argn("-nvoff", b, sizeof b);
 }
 class NVGFramebufferClaim : public IOService {
     OSDeclareDefaultStructors(NVGFramebufferClaim)
@@ -241,9 +255,9 @@ bool NVGFramebuffer::ensureGate()
 
 bool NVGFramebuffer::start(IOService *provider)
 {
-    int gate = 0;
-    if (!PE_parse_boot_argn("nvgfb", &gate, sizeof gate) || gate != 1) {
-        IOLog("NVGFB: boot-arg nvgfb=1 absent: not starting\n");   /* the normal boot never sets it */
+    const unsigned args = nvgfbArgs();
+    if (!(args & NVGFB_ARG_ON)) {
+        IOLog("NVGFB: boot-arg nvgfb (1|2|4) absent: not starting\n");   /* the normal boot never sets it */
         return false;
     }
     fD = (struct nvgfb_dev *)IOMallocZero(sizeof *fD);
@@ -265,7 +279,8 @@ bool NVGFramebuffer::start(IOService *provider)
     fVblCall = thread_call_allocate(vblFire, this);
     fSemCall = thread_call_allocate(semFire, this);
     if (!fHotplugCall || !fFlipCall || !fVblCall || !fSemCall) return false;
-    fWait = nvgfbArgIs1("nvgfbwait");
+    fWait = (args & NVGFB_ARG_WAIT) != 0;
+    FBLOG("boot-arg nvgfb=%u (wait %d, pattern %d)", args, fWait, (args & NVGFB_ARG_PATTERN) != 0);
     if (!IOFramebuffer::start(provider)) return false;           /* registers; IOFBController opens us later */
     if (!ensureGate()) return false;
     if (fWait) nvgfbWaitRegister(this);
@@ -603,7 +618,8 @@ void NVGFramebuffer::clearFront()
     }
     if (!va) { FBLOG("scanout not cleared: no CPU mapping"); return; }
     int pattern = 0;
-    if (PE_parse_boot_argn("nvgfbpattern", &pattern, sizeof pattern) && pattern == 1) {
+    pattern = (nvgfbArgs() & NVGFB_ARG_PATTERN) != 0;
+    if (pattern) {
         nvgfb_pattern(va, b->pitch, b->width, b->height);
         FBLOG("test pattern drawn on the scanout (nvgfbpattern=1)");
     } else {
