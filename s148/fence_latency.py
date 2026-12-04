@@ -29,12 +29,13 @@ def group(label):
         return 'ray query'
     if 'trace-rays' in l:
         return 'RT pipeline'
+    kind = 'create' if 'create' in l else 'eval sustained' if 'sustain' in l else 'eval'
     if ' fg ' in l or ' mfg ' in l:
-        return 'NGX FG/MFG ' + ('create' if 'create' in l else 'eval')
+        return 'NGX FG/MFG ' + kind
     if ' rr ' in l:
-        return 'NGX RR ' + ('create' if 'create' in l else 'eval')
+        return 'NGX RR ' + kind
     if l.startswith('dlss') or l.startswith('dlaa'):
-        return 'NGX SR/DLAA ' + ('create' if 'create' in l else 'eval')
+        return 'NGX SR/DLAA ' + kind
     return 'other: ' + re.sub(r' #?\d+$', '', label)
 
 

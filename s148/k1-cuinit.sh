@@ -23,6 +23,8 @@ T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/s148/runs/$T
 #   curep=N   NVG_CUDA_REPEAT=N (1..1000): phase c (CUDA driver API, needs 'c' in PHASES) launches per scheduling mode
 #   cudaboost NVG_CUDA_PERF_BOOST=1: forward libcuda's PERF_BOOST (flags 0x12, until cleared) and its CLEAR; the runtime
 #             CLEARs a boost still held before the subdevice is freed (s148/cuda-perf-boost.md). Off by default.
+#   sustain=N NVG_NGX_SUSTAIN=N (1..1000): after the checked NGX evaluations, N more per feature back to back with no CPU
+#             comparison between them (labels "... sustain #i"), so the GPU stays busy and its clocks up
 # Phase 6 also prints NVML_PSTATE (P-state, graphics and memory clocks), read-only.
 # Phase c: cuLaunchKernel -> cuStreamSynchronize with CU_CTX_SCHED_AUTO and BLOCKING_SYNC (s148/fence-latency.md).
 for o in $(echo "${3:-}" | tr ',' ' '); do
@@ -36,6 +38,7 @@ for o in $(echo "${3:-}" | tr ',' ' '); do
     nvxrep=[0-9]*) export NVG_NVX_REPEAT=${o#nvxrep=} ;;
     curep=[0-9]*) export NVG_CUDA_REPEAT=${o#curep=} ;;
     cudaboost) export NVG_CUDA_PERF_BOOST=1 ;;
+    sustain=[0-9]*) export NVG_NGX_SUSTAIN=${o#sustain=} ;;
     *) echo "k1-cuinit.sh: unknown option $o"; exit 2 ;;
   esac
 done
