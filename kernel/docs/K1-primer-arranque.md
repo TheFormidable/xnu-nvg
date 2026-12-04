@@ -253,3 +253,24 @@ hay que comprobar (si no, el siguiente paso es un reset del bus secundario desde
 
 Arnés host (ASan/UBSan): conformidad 474/474.
 
+
+## 10. Segundo arranque K1 (2026-12-04 15:40Z, build7 + display-out8 + NVGAControl)
+
+El Mac arrancó hasta loginwindow sin pánico, pero el monitor se quedó sin señal a los ~19 s. Los tres kexts nuestros
+cargaron. El hilo de consola de NVGDisplay (D-D14) abrió la GPU a las 15:41:18, antes de montar la raíz ("rootvnode is
+not set"). El RM no pudo leer `gsp_ga10x.bin` ni `ucodes_ga10x.bin` (errno 2), y `RmInitAdapter` falló en 2111
+(firmware), antes de arrancar el GSP. Con `xnvgflr=1`, ese fallo disparó el FLR (IOPCIFamily: saveDeviceState,
+kConfigOpPaused, 100 ms, restore). El FLR reseteó el motor de pantalla que mostraba el framebuffer de firmware:
+"sin señal". El GSP no llegó a arrancar, así que WPR2 seguía abajo y el FLR no hacía falta.
+
+### D-K27. El FLR solo tras un GSP que pudo arrancar; la apertura espera al volumen del firmware
+
+- `trigger_flr` por `xnvgflr=1` solo si en ese intento `nv_get_firmware` entregó al RM el GSP y los ucodes
+  (`gsp_fw_given`, que se pone con los ucodes, la segunda petición de `RmFetchGspRmImages`). Un fallo anterior
+  (firmware, x86emu antes del GSP…) ya no resetea la GPU ni apaga la consola de firmware.
+- Durante los primeros 300 s de arranque (`nvxnu_kpi_booting`), `start_device` espera, fuera de todo lock del RM, a
+  que `NVXNU_FW_DIR/gsp_ga10x.bin` se pueda abrir (`nvxnu_kpi_file_stat`, en el hilo lector, sin leer el fichero), y
+  comprueba cada 500 ms. Linux tiene la misma ventana (request_firmware antes de la raíz) y la cubre con el initramfs.
+  Migas `fw-wait` y `fw-wait-done`. Pasada la ventana, o con el fichero presente, no espera nada.
+
+Arnés host: conformidad 479/479.

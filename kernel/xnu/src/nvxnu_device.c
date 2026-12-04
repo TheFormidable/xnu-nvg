@@ -203,6 +203,28 @@ static void trigger_flr_if_requested(nvxnu_gpu_t *g)
  * xnvgflr=1 (K1 boots only) asks for it after every failed rm_init_adapter, so the next open finds the GPU reset:
  * nvxnu_kpi_k1_flr_on_failure, read in start_device below. */
 
+/* K1 (D-K27): on the second K1 boot NVGDisplay's console thread opened the GPU 3 s into the boot, before the root and
+ * Data volumes were mounted ("rootvnode is not set"); the GSP firmware could not be read and the start failed. Linux
+ * has the same window (request_firmware before the root file system) and loads such modules from the initramfs. Here,
+ * during the first minutes of the boot only, an open waits until the firmware file can be found, outside every RM
+ * lock, then starts the adapter as usual. After that window, or once the file is there, nothing waits. */
+static void wait_for_firmware_volume(void)
+{
+    static const char probe[] = NVXNU_FW_DIR "gsp_ga10x.bin";  /* any shipped file: the directory is what matters */
+    unsigned long long t0;
+
+    if (!nvxnu_kpi_booting() || nvxnu_kpi_file_stat(probe, NULL) == 0)
+        return;
+    t0 = nvxnu_kpi_uptime_ns();
+    nv_printf(NV_DBG_ERRORS, "NVRM: GPU start waits for the firmware volume (%s not readable yet)\n", NVXNU_FW_DIR);
+    nvxnu_kpi_crumb("fw-wait", 0);
+    while (nvxnu_kpi_booting() && nvxnu_kpi_file_stat(probe, NULL) != 0)
+        nvxnu_kpi_sleep_ms(500);
+    nv_printf(NV_DBG_ERRORS, "NVRM: firmware volume wait ended after %llu ms\n",
+              (nvxnu_kpi_uptime_ns() - t0) / 1000000ull);
+    nvxnu_kpi_crumb("fw-wait-done", (long long)((nvxnu_kpi_uptime_ns() - t0) / 1000000ull));
+}
+
 /* --- start and stop: rm_init_adapter and its interrupt ------------------------------------------------------- */
 
 static int start_device(nvxnu_gpu_t *g)
@@ -217,6 +239,7 @@ static int start_device(nvxnu_gpu_t *g)
         nv_printf(NV_DBG_ERRORS, "NVRM: open of non-existent GPU with minor number %u\n", g->minor);
         return -NVXNU_ENXIO;
     }
+    wait_for_firmware_volume();
     if (rm_ref_dynamic_power(NULL, nv, persistent ? NV_DYNAMIC_PM_FINE : NV_DYNAMIC_PM_COARSE) != NV_OK)
         return -NVXNU_EINVAL;
 
@@ -242,10 +265,14 @@ static int start_device(nvxnu_gpu_t *g)
     }
 
     nvxnu_kpi_crumb("gpu-init", (long long)nv->pci_info.device_id);  /* K1: before the GSP is booted */
+    g->gsp_fw_given = NV_FALSE;
     if (!rm_init_adapter(NULL, nv)) {
         NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "rm_init_adapter failed, device minor number %u\n", g->minor);
         nvxnu_kpi_crumb("gpu-init-failed", g->minor);
-        if (nvxnu_kpi_k1_flr_on_failure())
+        /* D-K27: only a start that got the GSP firmware can have booted the GSP-RM and left WPR2 up. An FLR after an
+         * earlier failure resets a GPU that needs nothing, and turns off the firmware console it was scanning out
+         * (second K1 boot: no signal). */
+        if (nvxnu_kpi_k1_flr_on_failure() && g->gsp_fw_given)
             nv->flags |= NV_FLAG_TRIGGER_FLR;
         rc = -NVXNU_EIO;
         goto failed;
