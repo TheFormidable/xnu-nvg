@@ -348,6 +348,8 @@ done:
         }
     }
     close_control(NULL,map_cookie);
+    if(rc&&action)fprintf(stderr,"NVG_MAP_ACTION_FAIL rc=%d phase=%u local=%d bytes=%llu memory=0x%x status=0x%x\n",
+                         rc,out->phase,local,(unsigned long long)bytes,memory,out->status);
     if(!rc)out->phase=write?5:8;
     return rc;
 }
