@@ -59,6 +59,18 @@ def fnv1a(b):
     return h
 
 
+def static_sampler_base(lay, refl):
+    """The binding MetalTest gave a shader's constexpr sampler: only when the shader has exactly one (air2nvvm puts it
+    at 176, NVMTL's base) and the SPIR-V declares exactly one sampler binding its sampler arguments do not explain."""
+    smp = [r for r in refl['resources'] if r['kind'] == 'sampler']
+    const = [r for r in smp if r['binding'] >= 176]
+    if len(const) != 1:
+        return None
+    args = {(r['set'], r['binding']) for r in smp if r['binding'] < 176}
+    free = [k for k, v in lay['bindings'].items() if v['kind'] == 'sampler' and k[0] == const[0]['set'] and k not in args]
+    return free[0][1] if len(free) == 1 else None
+
+
 def local_size(icd):
     y = glvc.split(open(icd, 'rb').read())['yaml'].decode()
     return ','.join(re.search(r'localSize%s:\s*(\d+)' % a, y).group(1) for a in 'XYZ')
@@ -122,6 +134,13 @@ def main():
             continue
         subprocess.run([sys.executable, '-I', os.path.join(T, 'air2glvc.py'), o + '.bc', o + '.json', o + '.glvc'], check=True)
         errs = spv_layout.check(lay, json.load(open(o + '.json')))
+        sbase = static_sampler_base(lay, json.load(open(o + '.json')))
+        if errs and sbase is not None:  # MetalTest's binding for the one constexpr sampler, read from its layout
+            cmd += ['--static-sampler-base', str(sbase)]
+            rec['air2nvvm'] += f' --static-sampler-base {sbase}'
+            subprocess.run(cmd, check=True, capture_output=True)
+            subprocess.run([sys.executable, '-I', os.path.join(T, 'air2glvc.py'), o + '.bc', o + '.json', o + '.glvc'], check=True)
+            errs = spv_layout.check(lay, json.load(open(o + '.json')))
         if errs:
             rec['status'] = 'layout mismatch'
             rec['reason'] = '; '.join(errs)

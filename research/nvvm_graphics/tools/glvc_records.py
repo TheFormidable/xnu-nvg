@@ -182,6 +182,18 @@ class Records:
     def sampler(self, glob, set_=0, binding=160, used=True):
         return self.handle(glob, TY_SAMPLER, set_, binding, used)
 
+    def tex_heap(self, glob, type_id, set_=2, binding=0, used=True):
+        """MetalTest's bindless heap of one image type: `image[]` (a runtime array of handles) at set 2 binding 0. The
+        array record (class 0x41 = 0x40 | handle, length 1 as NVIDIA writes a runtime array) and its element (the
+        handle). Words the ICD resolves (26-44 of the element, 31 of the array) are left to the resolve step."""
+        u = USED if used else 0
+        a = blank(self._next())
+        a[1], a[2], a[12], a[21], a[22], a[26], a[30] = 2, VAR | u | 0x40 | CLS_HANDLE, binding, set_, 4, 1, 1
+        self._add(a, glob)
+        e = blank(self._next())
+        e[2], e[12], e[21], e[22], e[23], e[34] = u | CLS_HANDLE, binding, set_, 4, 4, type_id
+        self._add(e)
+
     def output_vec4(self, glob, used=True):
         """A stage output variable as the SPIR-V lowering emits it (air2nvvm writes outputs with intrinsics
         instead and needs none of these)."""

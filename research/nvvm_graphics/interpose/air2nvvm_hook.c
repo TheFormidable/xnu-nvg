@@ -332,6 +332,7 @@ static int resolve_records(unsigned char *ours, uint32_t n_ours, const unsigned 
             if (x == 26 && (w[1] == 1 || w[1] == 2)) continue;
             if (w[x] != d[x]) { w[x] = d[x]; copied++; }
         }
+        if (w[1] == 2 && w[31] != d[31]) { w[31] = d[31]; copied++; }   /* a bound array's element stride (heap image[]: 4) */
     }
     /* threadgroup arrays are not bound: the n-th of ours (air2nvvm's [N x u32]) takes array word 31 and element word 26
      * from the n-th of the driver's, which must have the same size and 4-byte scalar elements (CONTRACT.md §11f) */

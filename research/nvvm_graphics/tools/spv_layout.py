@@ -36,6 +36,10 @@ def layout(path):
     struct_of = dict(re.findall(r'(%\w+) = OpTypeStruct (.*)', text))
     runtime_arrays = dict(re.findall(r'(%\w+) = OpTypeRuntimeArray (%\w+)', text))
     images = set(re.findall(r'(%\w+) = OpTypeImage', text))
+    image_desc = {m.group(1): (m.group(2), m.group(3), m.group(4) == '1') for m in
+                  re.finditer(r'(%\w+) = OpTypeImage (%\w+) (\w+) (\d) \d \d \d', text)}
+    scalar = {m.group(1): m.group(2) for m in re.finditer(r'(%\w+) = OpType(Float|Int) ', text)}
+    signed = set(re.findall(r'(%\w+) = OpTypeInt \d+ 1', text))
     samplers = set(re.findall(r'(%\w+) = OpTypeSampler', text))
     out = {}
     for var, ptr, cls in re.findall(r'(%\w+) = OpVariable (%\w+) (\w+)', text):
@@ -50,7 +54,11 @@ def layout(path):
             if pointee in runtime_arrays:
                 kind += '[]'
         ro = var in nonwritable or (pointee in struct_of and pointee in member_nw)
-        out[(d.get('DescriptorSet', 0), d.get('Binding', 0))] = {'var': var, 'class': cls, 'kind': kind, 'readonly': ro}
+        e = {'var': var, 'class': cls, 'kind': kind, 'readonly': ro}
+        if cls == 'UniformConstant' and runtime_arrays.get(pointee, pointee) in image_desc:
+            t, dim, depth = image_desc[runtime_arrays.get(pointee, pointee)]
+            e['image'] = {'dim': dim, 'comp': 'f' if scalar.get(t) == 'Float' else 'i' if t in signed else 'u', 'depth': depth}
+        out[(d.get('DescriptorSet', 0), d.get('Binding', 0))] = e
     push = bool(re.search(r'OpVariable %\w+ PushConstant', text))
     names = dict(re.findall(r'OpName (%\w+) "([^"]*)"', text))
     entry = re.search(r'OpEntryPoint \w+ (%\w+)', text)
@@ -66,8 +74,11 @@ def stage_set(model):
 
 def buffer_abi(lay, model=5):
     """air2nvvm flags for this layout, or (None, reason) when its resources need what air2nvvm does not emit yet."""
-    ssbo, table, own = [], None, stage_set(model)
+    ssbo, table, own, heap = [], None, stage_set(model), False
     for (s, b), r in sorted(lay['bindings'].items()):
+        if (s, b) == (2, 0) and r['kind'] == 'image[]':
+            heap = True  # sampled textures in the bindless heap (air2nvvm --tex-heap)
+            continue
         if s != own:
             return None, (f'set {s} binding {b} ({r["kind"]}): bindless descriptor heap' if s == 2 else
                           f'set {s} binding {b} ({r["kind"]}): not the stage\'s own set {own}')
@@ -80,6 +91,8 @@ def buffer_abi(lay, model=5):
         elif b < 32:
             return None, f'buffer binding {b} is a {r["kind"]}'
     flags = ['--ssbo', ','.join(map(str, ssbo))] if ssbo else []
+    if heap:
+        flags.append('--tex-heap')
     if own:
         flags = ['--set', str(own)] + flags
     return flags, None
@@ -182,7 +195,7 @@ def link_flags(spv_path, ll_text, entry, model):
 def check(lay, refl):
     """Every resource the GLVC binds must be one the SPIR-V (hence the pipeline layout) declares."""
     errs = []
-    want = {'ssbo': 'ssbo', 'table': 'ubo', 'image': 'image', 'texture': 'handle', 'sampler': 'sampler'}
+    want = {'ssbo': 'ssbo', 'table': 'ubo', 'image': 'image', 'texture': 'handle', 'sampler': 'sampler', 'texheap': 'image[]'}
     for r in refl['resources']:
         k = r['kind']
         if k in ('push', 'shared'):
@@ -194,6 +207,10 @@ def check(lay, refl):
             errs.append(f'{k} at set {r["set"]} binding {r["binding"]}: not in the SPIR-V layout')
         elif want.get(k) != got['kind']:
             errs.append(f'{k} at set {r["set"]} binding {r["binding"]}: the SPIR-V has a {got["kind"]}')
+        elif k == 'texheap' and got.get('image') and (
+                {'2d': '2D', '3d': '3D', 'cube': 'Cube', '1d': '1D', 'buffer': 'Buffer'}.get(r['dim'].replace('array', '').replace('ms', '')) != got['image']['dim']
+                or r['comp'] != got['image']['comp']):
+            errs.append(f'texture heap of {r["dim"]} {r["comp"]}: the SPIR-V heap holds {got["image"]}')
         elif k == 'ssbo' and r.get('readonly') != got['readonly']:
             errs.append(f'ssbo at binding {r["binding"]}: readonly {r.get("readonly")} vs NonWritable {got["readonly"]}')
     return errs

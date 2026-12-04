@@ -79,7 +79,7 @@ def resolve_records(ours_tables, n_type, drv_tables, n_drv):
         if d is None:
             missing.append(k)
             continue
-        for i in RESOLVED:
+        for i in RESOLVED + ((31,) if w[1] == 2 else ()):  # 31 of a bound array: its element stride (heap image[]: 4)
             if i == 26 and w[1] in (1, 2):
                 continue  # member count / array length stay ours
             if w[i] != d[i]:
