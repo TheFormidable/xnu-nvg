@@ -22,7 +22,78 @@
  * as root; nothing is emulated when the kernel lacks it (surface share and fences stay NULL). */
 #include "../include/rmt_abi.h"
 #include <errno.h>
+#include <pthread.h>
 #include <string.h>
+
+/* --- event counts (any host; native/test_rmt_xnvg_count.c) ---------------------------------------------------------
+ *
+ * XnuNvgRMT's event wait is Linux's poll on the file: it returns 0 once an event is queued or the file's dataless
+ * flag is up, and a 0 return lowers that flag (nvxnu_file_wait_event, as nvidia_poll reporting it). The backend speaks
+ * fable-v0's count model instead, where a wait never consumes: vfd samples the count with timeout 0, sleeps with the
+ * count it saw, and samples again after the sleep. Mapped as "a 0 return is seen + 1", the sleep that was woken
+ * lowered the flag and the sample after it found nothing, so the poll slept again until its deadline: every fence
+ * wait that went to sleep before the GPU finished took the ICD's whole 10 ms poll timeout (K1 boot 12, lat12: 64 of
+ * 300 submits, p90 10.17 ms, with the GPU done in 0.013 ms).
+ *
+ * The count is now the adapter's, per connection: each 0 return of the kernel adds one, and stays added. A wait
+ * whose `seen` is behind it returns at once without asking the kernel, as fable-v0's count does, so the event the
+ * kernel handed to a sleep is reported by the next sample. Nothing is synthesized: the count moves only on a kernel
+ * 0 return. */
+#define XNVG_EVENT_CONNS 256u
+static struct { uintptr_t conn; uint32_t count; } xnvg_counts[XNVG_EVENT_CONNS];
+static pthread_mutex_t xnvg_counts_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* The slot of `conn`, made when `add`; XNVG_EVENT_CONNS when there is none. Called with the lock held. */
+static unsigned xnvg_count_slot(uintptr_t conn, int add) {
+    unsigned free_slot = XNVG_EVENT_CONNS;
+    for (unsigned i = 0; i < XNVG_EVENT_CONNS; i++) {
+        if (xnvg_counts[i].conn == conn) return i;
+        if (!xnvg_counts[i].conn && free_slot == XNVG_EVENT_CONNS) free_slot = i;
+    }
+    if (add && free_slot < XNVG_EVENT_CONNS) {
+        xnvg_counts[free_slot].conn = conn;
+        xnvg_counts[free_slot].count = 0;
+    }
+    return add ? free_slot : XNVG_EVENT_CONNS;
+}
+
+int rmt_xnvg_count_wait(void *ctx, uintptr_t conn, uint32_t seen, uint32_t timeout_us, uint32_t *count,
+                        rmt_xnvg_kernel_wait_fn wait) {
+    if (!conn || !count || !wait) return EINVAL;
+    pthread_mutex_lock(&xnvg_counts_lock);
+    unsigned i = xnvg_count_slot(conn, 1);
+    uint32_t now = i < XNVG_EVENT_CONNS ? xnvg_counts[i].count : 0;
+    pthread_mutex_unlock(&xnvg_counts_lock);
+    if (i == XNVG_EVENT_CONNS) return ENOMEM;
+    if (now != seen) {                                   /* the kernel already handed over an event not yet reported */
+        *count = now;
+        return 0;
+    }
+    uint64_t result = 0;
+    int rc = wait(ctx, conn, (uint64_t)timeout_us * 1000u, &result);
+    if (rc) return rc;
+    if (result > 2) return EIO;
+    pthread_mutex_lock(&xnvg_counts_lock);
+    if (xnvg_counts[i].conn != conn) {                   /* closed while it slept */
+        pthread_mutex_unlock(&xnvg_counts_lock);
+        return EBADF;
+    }
+    if (result == 0) xnvg_counts[i].count++;
+    *count = xnvg_counts[i].count;
+    pthread_mutex_unlock(&xnvg_counts_lock);
+    return result == 1 ? EINTR : 0;
+}
+
+void rmt_xnvg_count_forget(uintptr_t conn) {
+    if (!conn) return;
+    pthread_mutex_lock(&xnvg_counts_lock);
+    unsigned i = xnvg_count_slot(conn, 0);
+    if (i < XNVG_EVENT_CONNS) {
+        xnvg_counts[i].conn = 0;
+        xnvg_counts[i].count = 0;
+    }
+    pthread_mutex_unlock(&xnvg_counts_lock);
+}
 
 #ifdef __APPLE__
 #include <IOKit/IOKitLib.h>
@@ -71,6 +142,7 @@ static int xnvg_open(void *ctx, int device, uintptr_t *conn) {
 
 static int xnvg_close(void *ctx, uintptr_t conn) {
     if (!conn) return EINVAL;
+    rmt_xnvg_count_forget(conn);                                 /* a later connection may get the same port name */
     kern_return_t kr = IOServiceClose((io_connect_t)conn);
     return kr == KERN_SUCCESS ? 0 : note(ctx, kr, EIO);
 }
@@ -161,20 +233,20 @@ static int xnvg_unmap(void *ctx, uintptr_t conn, uint32_t token, uint64_t addres
     return err > 255 ? EIO : (int)err;
 }
 
-/* XnuNvgRMT waits until an event is queued on the connection (Linux's poll on the fd), not on a count. The backend
- * speaks fable-v0's count model, so a queued event is reported as one more than `seen`, and a timeout as `seen`:
- * the caller then reads the event with the RM's own escape, as on Linux. */
+/* XnuNvgRMT waits until an event is queued on the connection (Linux's poll on the fd), not on a count: the count is
+ * the adapter's (rmt_xnvg_count_wait, above). The caller then reads a queued event with the RM's own escape, as on
+ * Linux. */
+static int xnvg_kernel_wait(void *ctx, uintptr_t conn, uint64_t timeout_ns, uint64_t *result) {
+    uint32_t n = 1;
+    kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, XNVG_SEL_EVENT_WAIT, &timeout_ns, 1, result, &n);
+    return kr == KERN_SUCCESS && n == 1 ? 0 : note(ctx, kr, EIO);
+}
+
 static int xnvg_event_wait(void *ctx, uintptr_t conn, uint32_t seen, uint32_t timeout_us, uint32_t *count,
                            uint32_t *reason) {
     if (!count) return EINVAL;
-    uint64_t ns = (uint64_t)timeout_us * 1000u, result = 0;
-    uint32_t n = 1;
-    kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, XNVG_SEL_EVENT_WAIT, &ns, 1, &result, &n);
-    if (kr != KERN_SUCCESS || n != 1) return note(ctx, kr, EIO);
-    if (result > 2) return EIO;
-    *count = result == 0 ? seen + 1u : seen;
     if (reason) *reason = 0;
-    return result == 1 ? EINTR : 0;
+    return rmt_xnvg_count_wait(ctx, conn, seen, timeout_us, count, xnvg_kernel_wait);
 }
 
 const struct rmt_adapter rmt_xnvg_v1 = {
