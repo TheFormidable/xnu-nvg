@@ -821,11 +821,16 @@ static int uvm_translated(uint32_t token,uint32_t cmd,void *arg,const struct nvg
     if(p!=small)free(p);
     return rc;
 }
+#include "host_stack_linux.h"
 /* Diagnostic (NVG_VM_TRACE=1): the return addresses of the frame-pointer chain, bounded to this thread's stack. */
 __attribute__((noinline)) static void uvm_backtrace(uint32_t cmd){
     const char *e=getenv("NVG_VM_TRACE");if(!e||e[0]!='1')return;
     pthread_t self=pthread_self();
+#ifdef __APPLE__
     uintptr_t top=(uintptr_t)pthread_get_stackaddr_np(self),bottom=top-pthread_get_stacksize_np(self);
+#else
+    uintptr_t top,bottom;nvg_linux_stack(self,&bottom,&top);
+#endif
     uintptr_t *fp=(uintptr_t*)__builtin_frame_address(0);
     fprintf(stderr,"NVG_UVM_BACKTRACE request=0x%x",cmd);
     for(int i=0;i<24&&(uintptr_t)fp>=bottom&&(uintptr_t)fp+16<=top&&!((uintptr_t)fp&7);i++){

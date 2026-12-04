@@ -422,7 +422,12 @@ void nvg_syslog(int pri, const char *fmt, ...) {
 void nvg_warnx(const char *fmt, ...) {
     char msg[512]; va_list ap; va_start(ap, fmt);
     int saved = errno; int n = fmt ? nvg_vsnprintf(msg, sizeof msg, fmt, ap) : 0; va_end(ap);
-    fprintf(stderr, "%s: %s\n", getprogname(), n >= 0 ? (fmt ? msg : "") : fmt);
+#ifdef __APPLE__
+    const char *prog = getprogname();
+#else
+    const char *prog = program_invocation_short_name;   /* the Linux host-test build */
+#endif
+    fprintf(stderr, "%s: %s\n", prog, n >= 0 ? (fmt ? msg : "") : fmt);
     fflush(stderr); errno = saved;
 }
 /* glibc program_invocation_name: the process's argv[0], set before any guest code runs */
@@ -442,7 +447,13 @@ int nvg_optional_pthread_getaffinity_np(uint64_t t, size_t n, unsigned char *set
     (void)t;
     int cpus = 0; size_t len = sizeof cpus;
     int saved = errno;
+#ifdef __APPLE__
     if (sysctlbyname("hw.logicalcpu_max", &cpus, &len, NULL, 0) || cpus <= 0) { errno = saved; return 5; }
+#else
+    (void)len; long conf = sysconf(_SC_NPROCESSORS_CONF);   /* the Linux host-test build */
+    if (conf <= 0 || conf > 1 << 16) { errno = saved; return 5; }
+    cpus = (int)conf;
+#endif
     errno = saved;
     if (!set || n * 8 < (size_t)cpus) return 22;
     memset(set, 0, n);

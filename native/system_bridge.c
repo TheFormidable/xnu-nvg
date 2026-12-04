@@ -19,6 +19,8 @@
 #include <stdio.h>
 #ifdef __APPLE__
 #include <sys/sysctl.h>
+#else
+#include <sys/auxv.h>
 #endif
 #include "io_trace.h"
 NVG_IO_ENABLE(nvg_system_trace_enable)
@@ -115,7 +117,11 @@ char *nvg_getenv(const char *name){
 }
 /* glibc secure_getenv: NULL in a set-id process (AT_SECURE), getenv otherwise. */
 char *nvg_secure_getenv(const char *name){
+#ifdef __APPLE__
     if(issetugid())return NULL;
+#else
+    if(getauxval(AT_SECURE))return NULL;   /* the Linux host-test build */
+#endif
     return nvg_getenv(name);
 }
 static void copy_field(char out[65],const char *in){

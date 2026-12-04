@@ -726,7 +726,12 @@ static int open_proc_maps(int flags){
     int out=nvg_guest_import(fd,!!(flags&0x80000));
     close_native(fd);return out;
 #else
-    (void)flags;return fail(2);
+    /* the Linux host-test build: the kernel's own file, under the same flag checks */
+    if(flags&~(0x8000|0x80000|0x20000))return fail((flags&3)?13:22);
+    int saved=errno,fd=open("/proc/self/maps",O_RDONLY|O_CLOEXEC),e=errno;
+    if(fd<0){errno=saved;return fail(map_error(e));}
+    errno=saved;int out=nvg_guest_import(fd,!!(flags&0x80000));
+    close_native(fd);return out;
 #endif
 }
 static int openat_impl(int dir,const char *path,int flags,unsigned mode){

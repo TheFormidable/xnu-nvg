@@ -36,9 +36,14 @@ int nvg_guest_fxstat(int ver,int fd,struct nvg_stat *out){
     int rc=nvg___fxstat(ver,pin,out);close_native(pin);return rc;
 }
 #include <pthread.h>
+#include "host_stack_linux.h"
 static void vm_backtrace(const char *tag){
     pthread_t self=pthread_self();
+#ifdef __APPLE__
     uintptr_t top=(uintptr_t)pthread_get_stackaddr_np(self),bottom=top-pthread_get_stacksize_np(self);
+#else
+    uintptr_t top,bottom;nvg_linux_stack(self,&bottom,&top);
+#endif
     uintptr_t *fp=(uintptr_t*)__builtin_frame_address(0);
     fprintf(stderr,"NVG_VM_BACKTRACE %s",tag);
     for(int i=0;i<12&&(uintptr_t)fp>=bottom&&(uintptr_t)fp+16<=top&&!((uintptr_t)fp&7);i++){
