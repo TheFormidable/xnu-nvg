@@ -20,10 +20,10 @@ klog() {
     'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"' \
     > "$1" 2>&1
 }
-xids() { grep -cE 'Xid|assert' "$1" 2>/dev/null || true; }
+xids() { grep -E 'Xid|assert' "$1" 2>/dev/null | grep -vc 'log run noninteractively' || true; }  # not log's own command line
 
 rm_state=$(ioreg -r -c XnuNvgRM -d 1 -w0 2>/dev/null | sed -n 's/.*"xnvg-state" = "\(.*\)"/\1/p' | head -1)
-uvm_svc=$(ioreg -r -c XnuNvgUVM -d 1 -w0 2>/dev/null | grep -c XnuNvgUVM)
+uvm_svc=$(ioreg -r -c XnuNvgUVM -d 1 -w0 2>/dev/null | grep -c '<class XnuNvgUVM,')
 { echo "date $(date)"; echo "boottime $(sysctl -n kern.boottime)"; echo "bootargs $(sysctl -n kern.bootargs)"
   echo "commit $(git -C "$X" rev-parse HEAD) branch $(git -C "$X" branch --show-current)"
   echo "phases $PH"; echo "xnvg-state ${rm_state:-absent}"; echo "XnuNvgUVM services $uvm_svc"

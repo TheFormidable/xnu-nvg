@@ -185,3 +185,33 @@ y el sustituto de `src/nvxnu_uvm_absent.c`, que llama a `uvm_init`/`uvm_exit` y 
 Conclusión: sobre NVGRM, la ruta de CUDA llega exactamente hasta `/dev/nvidia-uvm`. Lo que falta es U0–U2 (nvidia-uvm
 dentro del kext); el lado de usuario y el user client (U3) ya están. La repetición de cuInit con UVM (U4) necesita
 antes que U2 compile y enlace.
+
+## 9. Medida en la 5050: k1cu2 y k1rt1 (12.º arranque K1, 2026-12-04, rama 5c8e05b, sin sudo)
+
+Lanzados por el hilo del arranque con la autorización escrita de Isaac, sobre NVGRM con `nvidia-uvm` dentro
+(`claude/nvgrm-uvm-u4`, U0–U2 y U4 del hilo de la nube sobre el U3 de este documento). Ficheros:
+`~/nullmoth-claude/k1/cuda-gate/s148/runs/{k1cu2,k1rt1}` y `s146/runs/s148-{k1cu2,k1rt1}/probe.log`.
+
+**Kexts del arranque** (`kmutil showloaded`): el RM es `com.theformidable.xnu-nvg.NVGRM`, que publica `XnuNvgUVM`
+(`xnvg-uvm` = ready). No está cargado ni el NVRM ni el NVGUVM de NullMoth. Sí siguen cargados NVRMFB, NVRMAGDC,
+NVAccel y NMXAudio de NullMoth, que con `-nvoff` dejan la tarjeta (D-K21).
+
+- **k1cu2 (cuInit, fase 4): rc 0.** `/dev/nvidia-uvm` abre. Las seis ioctls de §2 devuelven rc 0:
+  `UVM_INITIALIZE`, `MM_INITIALIZE` (rmStatus 0x10006, igual que en el stick con `SANDBOX_RUNTIME`),
+  `PAGEABLE_MEM_ACCESS`, `REGISTER_GPU`, `REGISTER_GPU_VASPACE` y `UNREGISTER_GPU_VASPACE`.
+  NVX PTX 1024/1024 PASS.
+- **k1rt1 (fases 3479): rc 0.** Pasan RAY_QUERY, NVX PTX, NGX_INIT, DLSS SR (patrón contra la referencia de CPU:
+  nonfinite 0, written = W·H, mae 0,0028–0,0049), DLAA (mae 0,0002–0,0003), UltraPerformance, Performance, Balanced,
+  RR, FG y MFG. UltraQuality no está disponible, igual que en el stick. Las cifras coinciden con las rondas
+  ngx3a–3e sobre el RM de NullMoth.
+- **Guarda:** WindowServer no cambió. Las líneas Xid/assert del kernel son 2 antes y 2 después, pero las dos son la
+  propia línea de comando de `log show`, que contiene "Xid" en su predicado. Real: 0 Xid. `k1-cuinit.sh` ya no las
+  cuenta.
+- **Recursos:** k1rt1 RES `rm_live` pasa de 57 a 58 tras el ciclo NGX; rss sube de 415 a 748 MB, que son los modelos
+  de NGX. Los fds nuevos son los logs de NGX en su directorio de app. Los rechazos del runtime (shm_open,
+  timerfd_create, fork del actualizador de NGX) son los ya conocidos del stick.
+
+Conclusión: **CUDA, ray query, PTX por NVX y NGX/DLSS (SR, DLAA, RR, FG, MFG) funcionan en la RTX 5050 sobre NVGRM,
+con su propio `/dev/nvidia-uvm`, sin el RM ni el UVM de NullMoth.** Es una validación de la sonda (corrección contra
+referencia); no mide FPS. DLSS y FG se medirán aparte en juegos. Pendiente: concurrencia (`s148/par.sh`) y varios
+ciclos NGX sobre NVGRM, y retirar `SANDBOX_RUNTIME` (sbx2a) también aquí.
