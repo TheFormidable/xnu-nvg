@@ -1,6 +1,6 @@
 # K0f. La cola del kext: el módulo y la vida de cada GPU
 
-**Parte de:** [K0-estudio-port.md](K0-estudio-port.md) · **Sigue a:** [K0e-capa-xnu.md](K0e-capa-xnu.md) · **Fecha:** 2026-12-04 · **Estado:** solo compilación. No se ha enlazado ningún kext ni se ha cargado nada; K1 sigue sin estar autorizado.
+**Parte de:** [K0-estudio-port.md](K0-estudio-port.md) · **Sigue a:** [K0e-capa-xnu.md](K0e-capa-xnu.md) · **Fecha:** 2026-12-04 · **Estado:** completo y compilado en el Mac, solo compilación. No se ha enlazado ningún kext ni se ha cargado nada; K1 sigue sin estar autorizado.
 
 K0e dio al RM los 425 símbolos que pide al sistema. Faltaba quien llame al RM: el arranque del módulo, el probe de la GPU, su apertura y cierre, las interrupciones y, más adelante, la conexión con los procesos (RMT). K0f escribe esa parte por tramos.
 
@@ -11,8 +11,8 @@ K0e dio al RM los 425 símbolos que pide al sistema. Faltaba quien llame al RM: 
 | 1. vida del módulo y de la GPU (`src/nvxnu_device.c`) | arranque y parada del módulo, probe y remove, apertura y cierre, interrupciones, exclusión de GPUs | hecho, probado en el host |
 | 1. lado XNU (`kpi/nvxnu_kpi_iokit.cpp`) | recursos del `IOPCIDevice`, bus master, interrupciones en un workloop propio | compila en el Mac (SDK 26.5) tras corregir 4 errores (ver abajo) |
 | 2. el servicio IOKit (`kpi/nvxnu_service.cpp`, `kext/Info.plist.in`) | rutinas de arranque y parada del kext; la clase `XnuNvgRM` que hace match con la función de pantalla de NVIDIA, la abre en exclusiva y llama a `nvxnu_device_probe`/`remove` | compila en el Mac. La plantilla del plist no se convierte en bundle (K1) |
-| 3. RMT (`src/nvxnu_rmt.c`, `kpi/nvxnu_userclient.cpp`) | conexiones de control y de GPU, escapes con la validación de Linux, índice de conexión y espera de eventos (R1-R4, R7) | lado NVIDIA probado en el host; el user client falta compilarlo en el Mac |
-| 4. mmap (R5) | memoria del RM en el proceso, retenida hasta que el proceso la desmapea | lado NVIDIA probado en el host; el lado XNU falta compilarlo en el Mac |
+| 3. RMT (`src/nvxnu_rmt.c`, `kpi/nvxnu_userclient.cpp`) | conexiones de control y de GPU, escapes con la validación de Linux, índice de conexión y espera de eventos (R1-R4, R7) | lado NVIDIA probado en el host; el user client compila en el Mac |
+| 4. mmap (R5) | memoria del RM en el proceso, retenida hasta que el proceso la desmapea | lado NVIDIA probado en el host; el lado XNU compila en el Mac |
 
 ## D-K19: la interfaz en el otro sentido
 
@@ -78,6 +78,10 @@ El lado NVIDIA y `nvxnu_kpi_xnu.c` compilan, y RM + capa enlazan con `ld -r` sin
 ### Segunda pasada en el Mac (8e6ddd6)
 
 Compilan las 25 unidades, sin errores; solo quedan avisos `-Wsign-conversion` de una cabecera de NVIDIA. RM + capa enlazan con `ld -r` (rc 0) y quedan 391 símbolos indefinidos: los 99 de K0e más 292 nuevos, 238 de `com.apple.kpi.iokit` y 54 de `com.apple.kpi.libkern`. Casi todos son la vtable heredada de `IOService` (106 son ranuras `_RESERVED*`). Las llamadas directas nuevas son `IOWorkLoop::workLoop`, `IOInterruptEventSource::interruptEventSource`, `IOEventSource::setRefcon/getRefcon` e `IOMemoryDescriptor::getPhysicalAddress`. Ninguno es privado ni de unsupported; D-K18 se mantiene.
+
+### Tercera pasada en el Mac (805404a)
+
+Compilan las 27 unidades, sin errores. RM + capa enlazan con `ld -r` (rc 0), y quedan 431 indefinidos: los 391 de la segunda pasada más 40 de `com.apple.kpi.iokit`, que son la vtable y los métodos heredados de `IOUserClient` (16 son ranuras `_RESERVED*`), además de `IOService::probe` y `IOService::stop`. Los mapeos al proceso no añaden ninguno. Ninguno es privado ni de unsupported, así que D-K18 se mantiene: **K0f compila entero en el Mac.**
 
 ## Arnés del host (D-K14)
 
