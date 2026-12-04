@@ -157,3 +157,51 @@ CPU y desbloquear, un mapeo nuevo de la VRAM ve lo escrito.
   e IOSurface (`check_kpi.py`, que ahora acepta `IOSurface` e `IOSurfaceRoot`; `Info.plist` enlaza
   `com.apple.iokit.IOSurface`); vtables de la familia sin cambios (`host_check.sh`); núcleo 99/99 y `nvga-selectors` bajo
   ASan/UBSan y TSan. Falta: compilación en el Mac y `nvga_ctl surf` en la tarjeta.
+
+## 7. Incremento 2: lo que dice el KC (25G342, leído 2026-12-04)
+
+**Caché de dispositivo (`IOSurfaceDeviceCache`, kext IOSurface).** `init` guarda la IOSurface (retenida) en `+0x10`, el
+acelerador en `+0x18`, el recurso de la familia en `+0x20` (lo pone `setControlFunc`), el índice del acelerador
+(`accel+0x178`) en `+0x48` y el plano en `+0x54`. `IOSurface::deviceCacheForAccelerator(surface, accel, índice, plano)`
+busca por acelerador y plano y devuelve la caché retenida. `IOGraphicsAccelerator2::deviceCacheForIOSurface` la devuelve
+retenida, crea el recurso si `+0x20` está vacío y le pone `deviceCacheControl` como función de control.
+
+**El recurso** (`IOAccelResource2::newResourceWithIOSurfaceDeviceCache`): tipo `resourceTypeForIOSurface` (288) en `+0x14`
+(`0xc0` para una superficie), memoria de sistema de la familia sobre el descriptor de la IOSurface en `+0x80`, su
+longitud en `+0xd0`, la caché en `+0xe0`. Para el tipo `0xc0` llama a la ranura 62 de NVGA,
+`calculateIOSurfaceDeviceCacheVRAMBytes(&+0xc8, &+0xb8)`, con `+0xe0` ya puesto: ahí NVGA sabe qué superficie y qué plano
+es el recurso (`cache+0x10`, `cache+0x54`).
+
+**`deviceCacheControl(cache, op, a, b)`**, bajo el lock de la familia:
+
+| op | qué hace |
+|---|---|
+| 0 | lock de CPU: si `requirePageoff()` y `acceleratorWaitEnabled()`, `pageoffIfNeeded(0x3f, ~0)` (ranura 76) |
+| 2 | ranura 78 del recurso y aviso a `accel+0x380` |
+| 3 | espera: `requirePageoff()` y `acceleratorWaitEnabled()` |
+| 4 | la caché se va: page-off si hace falta, ranura 78, `+0xe0 = 0` y `release` del recurso |
+| 5 | limpia un registro de `+0x30` del recurso |
+| 6, 7, 8 | `unpurge`, `setPurgeableIOSurface`, `testIOSurfacePurgeable` |
+| 9 | valla de `IOSurfaceSharedEvent` en la máquina de vallas |
+
+**`requirePageoff()`** no es virtual. Lee las palabras de validez de la familia: puntero en `+0x30`, cuenta en `+0xac`;
+`w[i]` = la memoria de sistema está al día, `w[i+6]` = la VRAM. Con el bit 14 de `+0xc` basta con que haya algo en VRAM;
+si no, hace falta un bit de VRAM que no esté en sistema. Es el mismo registro que el fork llama "validity words"
+(`nvAccelSurfDirty`: `w[6] |= bit; w[0] &= ~bit`; tras su page-off, `w[0] |= 1`).
+
+**Plan del incremento 2:**
+
+1. Ranura 62 (`calculateIOSurfaceDeviceCacheVRAMBytes`): anotar en el `NVGAResource` la superficie y el plano, y
+   responder con el tamaño del plano (lo que reservaría NVGA), sin reservar nada.
+2. `SURF_GRANT`/`SURF_EXPORT` llaman a `deviceCacheForIOSurface` antes de dar la VRAM. El plano del núcleo pasa a vivir
+   con el recurso (`NVGAResource::free` lo quita, con page-off si hace falta) y deja de retener la IOSurface.
+3. `SURF_DIRTY` marca también las palabras de validez del recurso (`w[6] |= 1; w[0] &= ~1`), para que `requirePageoff`
+   devuelva verdadero y el lock de CPU llegue a NVGA.
+4. `pageoff` (ranuras 56 y 57) de un `NVGAResource` con plano de NVGA: `nvga_cpu_lock` (espera holds y copia por BAR1;
+   más adelante por copy engine, D-A12), `w[0] |= 1` y `*out = true`. Sin plano de NVGA, la familia como hasta ahora.
+   `pageon` (54 y 55) deshace el lock y sube lo que escribió la CPU (`nvga_cpu_unlock`).
+5. `NVGA_HOLD_ARM_FD` sobre el mismo user client, y los holds esperados en el `pageoff` del paso 4.
+
+Lo que hay que medir antes de fiarse: si la familia llama a `pageon` tras cada `pageoff` de un lock de CPU (o solo cuando
+la GPU vuelve a usar el recurso), y qué hace la ranura 78. Se puede ver sin Metal con `nvga_ctl surf` ampliado
+(`IOSurfaceLock` con una concesión viva) y los contadores de `nvga-slots`.
