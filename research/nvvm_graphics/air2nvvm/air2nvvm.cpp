@@ -42,8 +42,10 @@
 #include "llvm/ADT/PostOrderIterator.h"
 #include "llvm/Transforms/Utils/Cloning.h"
 #include "llvm/Passes/PassBuilder.h"
+#include "air2nvvm_api.h"
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <set>
@@ -400,8 +402,11 @@ static unsigned spatial(const std::string &d) {
 static bool isArray(const std::string &d) { return StringRef(d).ends_with("array"); }
 
 // ---- the module: metallib / wrapped bitcode / bitcode / text ----
-static std::unique_ptr<Module> loadModule(const std::string &path, const std::string &entry, LLVMContext &C) {
-  auto buf = MemoryBuffer::getFile(path);
+// the library's input and outputs (air2nvvm_translate): AIR in memory, bitcode / GLVC / reflection out in memory
+struct Io { const char *data = nullptr; size_t len = 0; std::string bc, glvc, reflect, error; air2nvvm_info info{}; };
+static std::unique_ptr<Module> loadModule(const std::string &path, const std::string &entry, LLVMContext &C, const Io *io = nullptr) {
+  ErrorOr<std::unique_ptr<MemoryBuffer>> buf = io ? ErrorOr<std::unique_ptr<MemoryBuffer>>(MemoryBuffer::getMemBuffer(StringRef(io->data, io->len), path, false))
+                                                  : MemoryBuffer::getFile(path);
   if (!buf) fail("stage", "cannot read " + path);
   StringRef data = (*buf)->getBuffer();
   auto defines = [&](Module &m) { return entry.empty() || (m.getFunction(entry) && !m.getFunction(entry)->isDeclaration()); };
@@ -1813,7 +1818,8 @@ static unsigned usedComponents(Value *v, unsigned n, int depth = 0) {
 // the color write mask of each attachment within its format's components). NVIDIA's compiler drops the writes it
 // excludes and then whatever only fed them, and the vertex stage's dead outputs follow the inputs still read (pb32 c002:
 // a red-green mask leaves the z and w of every varying dead), so the twin is computed the same way
-static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsigned, Ctx::FragIn> &fragIn, uint32_t outputMask) {
+static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsigned, Ctx::FragIn> &fragIn, uint32_t outputMask,
+                                air2nvvm_info *info = nullptr) {
   std::unique_ptr<Module> c = CloneModule(M);
   for (Function &f : *c) {
     if (!f.getName().starts_with("llvm.nvvm.write.render.target.comp.")) continue;
@@ -1866,7 +1872,13 @@ static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsig
     js << (first ? "" : ",") << "{\"location\":" << slot - kUserSlotBase << ",\"size\":" << it->second.size << ",\"read\":" << m
        << ",\"type\":" << it->second.type << ",\"interp\":" << it->second.interp << ",\"aux\":" << (it->second.centroid ? 1 : 0) << "}";
     first = false;
+    if (info) {
+      if (info->n_twin >= 32) fail("legalization", "fragment twin: more than 32 inputs read");
+      info->twin[info->n_twin++] = {(uint8_t)(slot - kUserSlotBase), (uint8_t)it->second.size, (uint8_t)m, (uint8_t)it->second.type,
+                                    (uint8_t)it->second.interp, (uint8_t)(it->second.centroid ? 1 : 0)};
+    }
   }
+  if (info) { info->has_twin = 1; info->frag_coord = (uint8_t)fragCoord; info->point_coord = (uint8_t)pointCoord; info->builtins = builtins; }
   js << "],\"frag_coord\":" << fragCoord << ",\"point_coord\":" << pointCoord << ",\"builtins\":" << builtins << "}";
   return js.str();
 }
@@ -2152,7 +2164,10 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
 }
 }  // namespace glvcw
 
-int main(int argc, char **argv) {
+// The translation, for the command (io NULL: files) and the library (io: the AIR in memory, every output in memory;
+// argv[1..] the command's options without the input, -o, --glvc or --reflect paths). Each call has its own context.
+static int run(int argc, const char *const *argv, Io *io) {
+  std::unique_ptr<LLVMContext> ownC = std::make_unique<LLVMContext>();
   std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
   std::map<std::string, std::string> opt;
@@ -2189,14 +2204,19 @@ int main(int argc, char **argv) {
       else if (a == "--visible") visibleArg = next();
       else in = a;
     }
+    if (io) {
+      if (!in.empty() || out != "-" || !glvcPath.empty() || !reflectPath.empty() || classify)
+        fail("stage", "the library takes the AIR in memory and returns every output: no input, -o, --glvc, --reflect or --classify");
+      in = "<air>";
+    }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
                                   "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify] [--fc-default] [--amplification n] [--output-mask m] "
                                   "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] [--visible f,..] "
                                   "[--glvc out.glvc --templates dir --dp-templates dir [--opt n] [--tess spacing,order]]");
-    static LLVMContext C;
-    std::unique_ptr<Module> Mp = loadModule(in, entryName, C);
+    LLVMContext &C = *ownC;
+    std::unique_ptr<Module> Mp = loadModule(in, entryName, C, io);
     Module &M = *Mp;
-    static Ctx *keep; keep = new Ctx(M); Ctx &X = *keep; Xp = keep;
+    std::unique_ptr<Ctx> keep = std::make_unique<Ctx>(M); Ctx &X = *keep; Xp = keep.get();
     auto splitList = [](StringRef s, auto fn) {
       for (StringRef rest = s; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; auto [k, v] = item.rsplit('='); fn(k.str(), v.str()); }
     };
@@ -3009,10 +3029,15 @@ int main(int argc, char **argv) {
     std::string verr; raw_string_ostream vos(verr);
     if (verifyModule(M, &vos)) fail("legalization", "verifier: " + vos.str().substr(0, 400));
 
+    if (io) { raw_string_ostream bs(io->bc); WriteBitcodeToFile(M, bs); }
     if (!out.empty() && out != "-") {
       std::error_code ec; raw_fd_ostream os(out, ec);
       if (ec) fail("stage", "cannot write " + out);
       if (StringRef(out).ends_with(".ll")) M.print(os, nullptr); else WriteBitcodeToFile(M, os);
+    }
+    if (io && !glvcOpts.templates.empty()) {   // the library writes the GLVC when given the templates
+      if (glvcOpts.dpTemplates.empty()) fail("stage", "the GLVC needs --templates and --dp-templates");
+      io->glvc = glvcw::build(X, io->bc, glvcOpts);
     }
     if (!glvcPath.empty()) {
       if (glvcOpts.templates.empty() || glvcOpts.dpTemplates.empty()) fail("stage", "--glvc needs --templates and --dp-templates");
@@ -3043,15 +3068,24 @@ int main(int argc, char **argv) {
     js << "],\"air_intrinsics\":[";
     { size_t i = 0; for (auto &s : airNames) js << (i++ ? "," : "") << "\"" << s << "\""; }
     js << "]";
-    if (X.stage == "fragment") js << ",\"fragment_twin\":" << fragmentTwin(M, entry, X.fragIn, outputMask);
+    if (X.stage == "fragment") js << ",\"fragment_twin\":" << fragmentTwin(M, entry, X.fragIn, outputMask, io ? &io->info : nullptr);
+    if (io) {
+      static const std::map<std::string, int> sk = {{"kernel", AIR2NVVM_KERNEL}, {"vertex", AIR2NVVM_VERTEX}, {"fragment", AIR2NVVM_FRAGMENT},
+                                                     {"mesh", AIR2NVVM_MESH}, {"object", AIR2NVVM_OBJECT}};
+      io->info.stage = sk.at(X.stage);
+      for (int i = 0; i < 3; ++i) io->info.local[i] = X.local[i];
+      io->info.shared_bytes = X.sharedBytes;
+    }
     js << ",\"notes\":[";
     for (size_t i = 0; i < X.notes.size(); ++i) js << (i ? "," : "") << "\"" << jsonEsc(X.notes[i]) << "\"";
     js << "]}";
     js.flush();
+    if (io) io->reflect = j;
     if (!reflectPath.empty()) { std::error_code ec; raw_fd_ostream os(reflectPath, ec); os << j << "\n"; }
     if (classify) llvm::outs() << j << "\n";
     return 0;
   } catch (Fail &f) {
+    if (io) { io->error = "[" + f.cat + "] " + f.msg; return 2; }
     if (classify) {
       llvm::outs() << "{\"status\":\"refused\",\"stage\":\"" << stageForJson << "\",\"category\":\"" << f.cat << "\",\"message\":\"" << jsonEsc(f.msg) << "\"}\n";
       return 0;
@@ -3059,4 +3093,39 @@ int main(int argc, char **argv) {
     errs() << "air2nvvm: [" << f.cat << "] " << f.msg << "\n";
     return 2;
   }
+  catch (std::exception &e) {   // std::stoul of a bad option value
+    if (io) { io->error = std::string("[stage] bad option value: ") + e.what(); return 2; }
+    errs() << "air2nvvm: [stage] bad option value: " << e.what() << "\n";
+    return 2;
+  }
+}
+
+#ifndef AIR2NVVM_NO_MAIN
+int main(int argc, char **argv) { return run(argc, argv, nullptr); }
+#endif
+
+static char *dupBytes(const std::string &s) {
+  char *p = (char *)malloc(s.size() + 1);
+  if (p) { memcpy(p, s.data(), s.size()); p[s.size()] = 0; }
+  return p;
+}
+extern "C" int air2nvvm_translate(const void *air, size_t air_len, int argc, const char *const *argv, struct air2nvvm_out *out) {
+  memset(out, 0, sizeof *out);
+  if (!air || !air_len || argc < 0 || (argc && !argv)) return AIR2NVVM_BAD_ARGS;
+  std::vector<const char *> a;
+  a.push_back("air2nvvm");
+  for (int i = 0; i < argc; ++i) a.push_back(argv[i]);
+  Io io; io.data = (const char *)air; io.len = air_len;
+  int rc = run((int)a.size(), a.data(), &io);
+  if (rc) { out->error = dupBytes(io.error); return AIR2NVVM_REFUSED; }
+  out->bitcode = (uint8_t *)dupBytes(io.bc); out->bitcode_len = io.bc.size();
+  out->reflect = dupBytes(io.reflect);
+  out->info = io.info;
+  if (!io.glvc.empty()) { out->glvc = (uint8_t *)dupBytes(io.glvc); out->glvc_len = io.glvc.size(); }
+  if (!out->bitcode || !out->reflect || (!io.glvc.empty() && !out->glvc)) { air2nvvm_out_free(out); return AIR2NVVM_NO_MEMORY; }
+  return AIR2NVVM_OK;
+}
+extern "C" void air2nvvm_out_free(struct air2nvvm_out *out) {
+  free(out->bitcode); free(out->glvc); free(out->reflect); free(out->error);
+  memset(out, 0, sizeof *out);
 }
