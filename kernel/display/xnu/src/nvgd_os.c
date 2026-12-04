@@ -28,6 +28,7 @@
 #include "nvgd_q.h"
 #include "nvgd_fb.h"
 #include "nvgd_display.h"
+#include "nvgd_console.h"
 
 #define NVGD_LOG_PREFIX "nvidia-modeset: "
 
@@ -1043,7 +1044,8 @@ int nvgd_module_start(void)
         goto fail_module_load;
     }
     sema_up(&nvkms_lock);
-    if (nvgd_fb_init() != 0) {
+    if (nvgd_fb_init() != 0 || nvgd_console_init() != 0) {
+        nvgd_fb_fini();
         sema_down(&nvkms_lock);
         nvKmsModuleUnload();
         sema_up(&nvkms_lock);
@@ -1066,6 +1068,7 @@ void nvgd_module_stop(void)
 {
     if (!started)
         return;
+    nvgd_console_fini();
     nvgd_fb_fini();
     sema_down(&nvkms_lock);
     nvKmsModuleUnload();

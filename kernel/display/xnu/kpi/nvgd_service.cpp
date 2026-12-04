@@ -72,6 +72,8 @@ bool NVGDisplayDevice::start(IOService *provider)
     setProperty("nvg-kapi-version", nvgd_kapi_version());
     setProperty("nvg-display-abi", (unsigned long long)NVGD_DISPLAY_ABI, 32);
     registerService();
+    /* D-D14: NVKMS's console restore, on the console thread (it opens the GPU) */
+    setProperty("nvg-console", (unsigned long long)nvgd_console_start(gpu_id), 32);
     return true;
 }
 

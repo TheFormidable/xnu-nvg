@@ -48,7 +48,8 @@ grep -q 'com.theformidable.xnu-nvg.NVGDisplay' "$D/kexts.txt" && sum "D2.1 NVGDi
 if grep -q 'NVKMS did not start' "$D/display.log"; then sum "D2.2 NVKMS started: NO"
 elif grep -q 'NVGDisplayDevice' "$D/ioreg-nvgdisplay.txt"; then sum "D2.2 NVKMS started: yes"
 else sum "D2.2 NVKMS started: unknown (no nub, no failure line)"; fi
-sum "D2.3 nub: gpu-id $(prop nvg-gpu-id) kapi $(prop nvg-kapi-version) abi $(prop nvg-display-abi)"
+sum "D2.3 nub: gpu-id $(prop nvg-gpu-id) kapi $(prop nvg-kapi-version) abi $(prop nvg-display-abi) console-at-start $(prop nvg-console) (0 off, 1 pending, 2 restored, 3 failed)"
+sum "D2.3b console (D-D14): $(grep -E 'console \(GPU' "$D/display.log" | tail -3 | sed -E 's/.*console \(GPU/(GPU/' | tr '\n' ' ')"
 grep -q 'no NVGRM GPU' "$D/display.log" && sum "     nub refused: $(grep 'no NVGRM GPU' "$D/display.log" | head -1)"
 sum "D2.4 NVKMS lines $(grep -c 'nvidia-modeset:' "$D/display.log"), ERROR $(grep -c 'nvidia-modeset: ERROR' "$D/display.log"), WARNING $(grep -c 'nvidia-modeset: WARNING' "$D/display.log")"
 grep -E 'nvidia-modeset: (ERROR|WARNING)' "$D/display.log" | head -10 | sed 's/^/     /' | tee -a "$D/summary.txt"
