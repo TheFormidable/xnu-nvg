@@ -642,6 +642,20 @@ void *nvg_inproc_gipa(void) { return nvg_inproc_load() ? NULL : (void *)g_gipa; 
 uint32_t nvg_inproc_icd_version(void) { return g_icd_version; }
 void *nvg_inproc_abi_symbol(const char *name) { return M.abi ? dlsym(M.abi, name) : NULL; }
 
+/* S3 (nvg_s3_compile.c) calls NVIDIA's compiler entry points directly, as the ICD does: the address of an exported
+ * symbol of a mapped base module, by file name or soname; NULL before the load or for anything else. */
+void *nvg_inproc_export(const char *module, const char *symbol) {
+    if (!module || !symbol || nvg_inproc_load()) return NULL;
+    for (unsigned i = 0; i < M.nmod; i++) {
+        struct module *m = &M.mod[i];
+        if (strcmp(m->name, module) && strcmp(m->soname, module)) continue;
+        for (size_t k = 0; k < m->nexp; k++)
+            if (!strcmp(m->exp[k].name, symbol)) return m->base + m->exp[k].value;
+        return NULL;
+    }
+    return NULL;
+}
+
 int nvg_inproc_owner(const void *address, const char **module, uint64_t *offset) {
     if (g_state <= 0) return 0;
     for (unsigned i = 0; i < M.nmod; i++) {

@@ -36,6 +36,11 @@ EXPORT int nvg_backend_owner_v1(const void *address, const char **module, uint64
     return nvg_inproc_owner(address, module, offset);
 }
 EXPORT const char *nvg_backend_error_v1(void) { return nvg_inproc_error(); }
+/* S3: an exported entry point of a mapped vendor module (NVIDIA's compiler, called as the ICD calls it:
+ * native/inproc/nvg_s3_compile.h); NULL for a module not mapped or a name it does not export. */
+EXPORT void *nvg_backend_vendor_symbol_v1(const char *module, const char *symbol) {
+    return nvg_inproc_export(module, symbol);
+}
 /* RM descriptor lifetime counters of the bridge (opened, closed, caps_ok, open_failed,
  * close_failed, caps_failed, last_io_status). */
 EXPORT int nvg_backend_rm_stats_v1(uint64_t out[7]) {
