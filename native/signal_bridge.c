@@ -4,6 +4,7 @@
 #define _DARWIN_C_SOURCE 1
 #else
 #define _POSIX_C_SOURCE 200809L
+#define _DEFAULT_SOURCE 1   /* SA_ONSTACK, SA_NOCLDWAIT (XSI) under -std=c11 */
 #endif
 #include "signal_bridge.h"
 #include <signal.h>
@@ -87,6 +88,7 @@ done:
 int nvg_sigprocmask(int how,const struct nvg_sigset *s,struct nvg_sigset *oldset){
     int rc=nvg_pthread_sigmask(how,s,oldset);return rc?fail(rc):0;
 }
+extern _Thread_local const void *nvg_guest_poll_caller;   /* guest_events.c, NVG_EVENT_TRACE */
 int nvg_guest_ppoll(struct nvg_pollfd *fds,size_t n,const struct nvg_poll_timespec *t,const struct nvg_sigset *mask){
     /* A mask change followed by poll is not atomic. Reject rather than race.
      * Only no mask / no effective mask change, rounded-up millisecond timeout. */
@@ -106,7 +108,8 @@ int nvg_guest_ppoll(struct nvg_pollfd *fds,size_t n,const struct nvg_poll_timesp
         uint64_t requested=mask->bits[0]&~(bit(9)|bit(19));
         if(requested!=guest.bits[0])return fail(95);
     }
-    return nvg_guest_poll(fds,n,ms);
+    nvg_guest_poll_caller=__builtin_return_address(0);
+    return nvg_guest_poll(fds,n,ms);   /* clears nvg_guest_poll_caller */
 }
 
 /* Disposable worker only. One-argument handlers, Linux signal numbering.

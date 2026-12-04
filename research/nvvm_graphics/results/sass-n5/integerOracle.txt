@@ -1,0 +1,210 @@
+== integerOracle.nvuc: ours 122 / driver 122 instructions; memory/barrier ops same; constant bank ours ['c[0x0][0x2c]', 'c[0x0][0xd0]', 'c[0x0][0xd8]', 'c[0x0][0xe0]', 'c[0x0][0xe8]'] driver ['c[0x0][0x2c]', 'c[0x0][0xd0]', 'c[0x0][0xd8]', 'c[0x0][0xe0]', 'c[0x0][0xe8]']
+   LDCU                         ours  3  driver  3
+   LDCU.64                      ours  2  driver  2
+   LDG.E.CONSTANT               ours  1  driver  1
+   STG.E                        ours  1  driver  1
+   --- driver
+   +++ ours
+   @@ -14,98 +14,98 @@
+    IADD3 R2, PT, PT, R2, 0x11, RZ
+   -LOP3.LUT P1, RZ, R3, 0x1, RZ, 0xc0, !PT
+   +LOP3.LUT P0, RZ, R3, 0x1, RZ, 0xc0, !PT
+   +@!P0 MOV R4, 0x3c6ef35f
+   +@P0 SHF.L.W.U32.HI R5, R3, 0x5, R3
+   +@!P0 IMAD R4, R3, 0x19660d, R4
+   +@P0 LOP3.LUT R4, R2, R5, RZ, 0x3c, !PT
+   +LOP3.LUT P1, RZ, R4, 0x2, RZ, 0xc0, !PT
+   +@!P0 SHF.R.U32.HI R5, RZ, 0x7, R4
+   +@!P0 LOP3.LUT R3, R5, R2, RZ, 0x3c, !PT
+   +@!P1 MOV R2, 0x3c6ef35f
+   +@P1 SHF.L.W.U32.HI R5, R4, 0x5, R4
+   +@!P1 IMAD R2, R4.reuse, 0x19660d, R2
+   +@P1 LOP3.LUT R2, R3, R5, RZ, 0x3c, !PT
+   +@P1 IADD3 R3, PT, PT, R4, 0x3, RZ
+   +LOP3.LUT P0, RZ, R2, 0x4, RZ, 0xc0, !PT
+   +@!P1 SHF.R.U32.HI R6, RZ, 0x7, R2
+   +@!P1 LOP3.LUT R3, R6, R3, RZ, 0x3c, !PT
+   +@!P0 MOV R5, 0x3c6ef35f
+   +@P0 SHF.L.W.U32.HI R4, R2, 0x5, R2
+   +@!P0 IMAD R5, R2.reuse, 0x19660d, R5
+   +@P0 LOP3.LUT R5, R3, R4, RZ, 0x3c, !PT
+   +@P0 IADD3 R3, PT, PT, R2, 0x6, RZ
+   +LOP3.LUT P1, RZ, R5, 0x8, RZ, 0xc0, !PT
+   +@!P0 SHF.R.U32.HI R6, RZ, 0x7, R5
+   +@!P0 LOP3.LUT R3, R6, R3, RZ, 0x3c, !PT
+   +@!P1 MOV R4, 0x3c6ef35f
+   +@P1 SHF.L.W.U32.HI R2, R5, 0x5, R5
+   +@!P1 IMAD R4, R5, 0x19660d, R4
+   +@P1 LOP3.LUT R4, R3, R2, RZ, 0x3c, !PT
+   +@P1 IADD3 R2, PT, PT, R5, 0x9, RZ
+   +LOP3.LUT P0, RZ, R4, 0x10, RZ, 0xc0, !PT
+   +@!P1 SHF.R.U32.HI R6, RZ, 0x7, R4
+   +@!P1 LOP3.LUT R2, R6, R3, RZ, 0x3c, !PT
+   +@!P0 MOV R3, 0x3c6ef35f
+   +@P0 SHF.L.W.U32.HI R5, R4, 0x5, R4
+   +@!P0 IMAD R3, R4, 0x19660d, R3
+   +@P0 LOP3.LUT R3, R2, R5, RZ, 0x3c, !PT
+   +@P0 IADD3 R2, PT, PT, R4, 0xc, RZ
+   +LOP3.LUT P1, RZ, R3, 0x20, RZ, 0xc0, !PT
+   +@!P0 SHF.R.U32.HI R6, RZ, 0x7, R3
+   +@!P0 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+    @!P1 MOV R5, 0x3c6ef35f
+    @P1 SHF.L.W.U32.HI R4, R3, 0x5, R3
+   -@!P1 IMAD R4, R3, 0x19660d, R5
+   -@P1 LOP3.LUT R4, R2, R4, RZ, 0x3c, !PT
+   -LOP3.LUT P0, RZ, R4, 0x2, RZ, 0xc0, !PT
+   -@!P1 SHF.R.U32.HI R6, RZ, 0x7, R4
+   -@!P1 LOP3.LUT R3, R6, R2, RZ, 0x3c, !PT
+   -@!P0 MOV R5, 0x3c6ef35f
+   -@P0 SHF.L.W.U32.HI R2, R4, 0x5, R4
+   -@!P0 IMAD R5, R4.reuse, 0x19660d, R5
+   -@P0 LOP3.LUT R5, R3, R2, RZ, 0x3c, !PT
+   -@P0 IADD3 R2, PT, PT, R4, 0x3, RZ
+   -LOP3.LUT P1, RZ, R5, 0x4, RZ, 0xc0, !PT
+   -@!P0 SHF.R.U32.HI R6, RZ, 0x7, R5
+   -@!P0 LOP3.LUT R2, R6, R3, RZ, 0x3c, !PT
+   +@!P1 IMAD R5, R3.reuse, 0x19660d, R5
+   +@P1 LOP3.LUT R5, R2, R4, RZ, 0x3c, !PT
+   +@P1 IADD3 R2, PT, PT, R3, 0xf, RZ
+   +LOP3.LUT P0, RZ, R5, 0x40, RZ, 0xc0, !PT
+   +@!P1 SHF.R.U32.HI R6, RZ, 0x7, R5
+   +@!P1 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+   +@!P0 MOV R4, 0x3c6ef35f
+   +@P0 SHF.L.W.U32.HI R3, R5, 0x5, R5
+   +@!P0 IMAD R4, R5.reuse, 0x19660d, R4
+   +@P0 LOP3.LUT R4, R2, R3, RZ, 0x3c, !PT
+   +@P0 IADD3 R2, PT, PT, R5, 0x12, RZ
+   +LOP3.LUT P1, RZ, R4, 0x80, RZ, 0xc0, !PT
+   +@!P0 SHF.R.U32.HI R6, RZ, 0x7, R4
+   +@!P0 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+    @!P1 MOV R3, 0x3c6ef35f
+   -@P1 SHF.L.W.U32.HI R4, R5, 0x5, R5
+   -@!P1 IMAD R3, R5.reuse, 0x19660d, R3
+   -@P1 LOP3.LUT R3, R2, R4, RZ, 0x3c, !PT
+   -@P1 IADD3 R2, PT, PT, R5, 0x6, RZ
+   -LOP3.LUT P0, RZ, R3, 0x8, RZ, 0xc0, !PT
+   +@P1 SHF.L.W.U32.HI R5, R4, 0x5, R4
+   +@!P1 IMAD R3, R4, 0x19660d, R3
+   +@P1 LOP3.LUT R3, R2, R5, RZ, 0x3c, !PT
+   +@P1 IADD3 R2, PT, PT, R4, 0x15, RZ
+   +LOP3.LUT P0, RZ, R3, 0x100, RZ, 0xc0, !PT
+   +LDCU.64 UR4, c[0x0][0xe0]
+    @!P1 SHF.R.U32.HI R6, RZ, 0x7, R3
+    @!P1 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+   -@!P0 MOV R4, 0x3c6ef35f
+   -@P0 SHF.L.W.U32.HI R5, R3, 0x5, R3
+   -@!P0 IMAD R4, R3.reuse, 0x19660d, R4
+   -@P0 LOP3.LUT R4, R2, R5, RZ, 0x3c, !PT
+   -@P0 IADD3 R2, PT, PT, R3, 0x9, RZ
+   -LOP3.LUT P1, RZ, R4, 0x10, RZ, 0xc0, !PT
+   -@!P0 SHF.R.U32.HI R6, RZ, 0x7, R4
+   +@!P0 MOV R5, 0x3c6ef35f
+   +@P0 SHF.L.W.U32.HI R4, R3, 0x5, R3
+   +@!P0 IMAD R5, R3.reuse, 0x19660d, R5
+   +@P0 LOP3.LUT R5, R2, R4, RZ, 0x3c, !PT
+   +@P0 IADD3 R2, PT, PT, R3, 0x18, RZ
+   +LOP3.LUT P1, RZ, R5, 0x200, RZ, 0xc0, !PT
+   +@!P0 SHF.R.U32.HI R6, RZ, 0x7, R5
+   +@!P0 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+   +@!P1 MOV R4, 0x3c6ef35f
+   +@P1 SHF.L.W.U32.HI R3, R5, 0x5, R5
+   +@!P1 IMAD R4, R5.reuse, 0x19660d, R4
+   +@P1 LOP3.LUT R4, R2, R3, RZ, 0x3c, !PT
+   +@P1 IADD3 R2, PT, PT, R5, 0x1b, RZ
+   +LOP3.LUT P0, RZ, R4, 0x400, RZ, 0xc0, !PT
+   +@!P1 SHF.R.U32.HI R6, RZ, 0x7, R4
+   +@!P1 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+   +@!P0 MOV R3, 0x3c6ef35f
+   +@P0 SHF.L.W.U32.HI R5, R4, 0x5, R4
+   +@!P0 IMAD R3, R4, 0x19660d, R3
+   +@P0 LOP3.LUT R3, R2, R5, RZ, 0x3c, !PT
+   +@P0 IADD3 R2, PT, PT, R4, 0x1e, RZ
+   +LOP3.LUT P1, RZ, R3, 0x800, RZ, 0xc0, !PT
+   +@!P0 SHF.R.U32.HI R6, RZ, 0x7, R3
+    @!P0 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+    @!P1 MOV R5, 0x3c6ef35f
+   -@P1 SHF.L.W.U32.HI R3, R4, 0x5, R4
+   -@!P1 IMAD R5, R4, 0x19660d, R5
+   -@P1 LOP3.LUT R5, R2, R3, RZ, 0x3c, !PT
+   -@P1 IADD3 R2, PT, PT, R4, 0xc, RZ
+   -LOP3.LUT P0, RZ, R5, 0x20, RZ, 0xc0, !PT
+   +@P1 SHF.L.W.U32.HI R4, R3, 0x5, R3
+   +@!P1 IMAD R5, R3.reuse, 0x19660d, R5
+   +@P1 LOP3.LUT R5, R2, R4, RZ, 0x3c, !PT
+   +@P1 IADD3 R2, PT, PT, R3, 0x21, RZ
+   +LOP3.LUT P0, RZ, R5, 0x1000, RZ, 0xc0, !PT
+    @!P1 SHF.R.U32.HI R6, RZ, 0x7, R5
+   -@!P1 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+   -@!P0 MOV R3, 0x3c6ef35f
+   -@P0 SHF.L.W.U32.HI R4, R5, 0x5, R5
+   -@!P0 IMAD R3, R5.reuse, 0x19660d, R3
+   -@P0 LOP3.LUT R3, R2, R4, RZ, 0x3c, !PT
+   -@P0 IADD3 R2, PT, PT, R5, 0xf, RZ
+   -LOP3.LUT P1, RZ, R3, 0x40, RZ, 0xc0, !PT
+   -@!P0 SHF.R.U32.HI R6, RZ, 0x7, R3
+   -@!P0 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+   -@!P1 MOV R4, 0x3c6ef35f
+   -@P1 SHF.L.W.U32.HI R5, R3, 0x5, R3
+   -@!P1 IMAD R4, R3.reuse, 0x19660d, R4
+   -@P1 LOP3.LUT R4, R2, R5, RZ, 0x3c, !PT
+   -@P1 IADD3 R2, PT, PT, R3, 0x12, RZ
+   -LOP3.LUT P0, RZ, R4, 0x80, RZ, 0xc0, !PT
+   -@!P1 SHF.R.U32.HI R6, RZ, 0x7, R4
+   -@!P1 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+   -@!P0 MOV R5, 0x3c6ef35f
+   -@P0 SHF.L.W.U32.HI R3, R4, 0x5, R4
+   -@!P0 IMAD R5, R4, 0x19660d, R5
+   -@P0 LOP3.LUT R5, R2, R3, RZ, 0x3c, !PT
+   -@P0 IADD3 R2, PT, PT, R4, 0x15, RZ
+   -LOP3.LUT P1, RZ, R5, 0x100, RZ, 0xc0, !PT
+   -LDCU.64 UR4, c[0x0][0xe0]
+   -@!P0 SHF.R.U32.HI R6, RZ, 0x7, R5
+   -@!P0 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+   -@!P1 MOV R3, 0x3c6ef35f
+   -@P1 SHF.L.W.U32.HI R4, R5, 0x5, R5
+   -@!P1 IMAD R3, R5.reuse, 0x19660d, R3
+   -@P1 LOP3.LUT R3, R2, R4, RZ, 0x3c, !PT
+   -@P1 IADD3 R2, PT, PT, R5, 0x18, RZ
+   -LOP3.LUT P0, RZ, R3, 0x200, RZ, 0xc0, !PT
+   -@!P1 SHF.R.U32.HI R6, RZ, 0x7, R3
+   -@!P1 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+   -@!P0 MOV R4, 0x3c6ef35f
+   -@P0 SHF.L.W.U32.HI R5, R3, 0x5, R3
+   -@!P0 IMAD R4, R3.reuse, 0x19660d, R4
+   -@P0 LOP3.LUT R4, R2, R5, RZ, 0x3c, !PT
+   -@P0 IADD3 R2, PT, PT, R3, 0x1b, RZ
+   -LOP3.LUT P2, RZ, R4, 0x400, RZ, 0xc0, !PT
+   -@!P0 SHF.R.U32.HI R6, RZ, 0x7, R4
+   -@!P0 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+   -@!P2 MOV R5, 0x3c6ef35f
+   -@P2 SHF.L.W.U32.HI R3, R4, 0x5, R4
+   -@!P2 IMAD R5, R4, 0x19660d, R5
+   -@P2 LOP3.LUT R5, R2, R3, RZ, 0x3c, !PT
+   -@P2 IADD3 R2, PT, PT, R4, 0x1e, RZ
+   -LOP3.LUT P1, RZ, R5, 0x800, RZ, 0xc0, !PT
+   -@!P2 SHF.R.U32.HI R6, RZ, 0x7, R5
+   -@!P2 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+   -@!P1 MOV R3, 0x3c6ef35f
+   -@P1 SHF.L.W.U32.HI R4, R5, 0x5, R5
+   -@!P1 IMAD R3, R5.reuse, 0x19660d, R3
+   -@P1 LOP3.LUT R3, R2, R4, RZ, 0x3c, !PT
+   -@P1 IADD3 R2, PT, PT, R5, 0x21, RZ
+   -LOP3.LUT P0, RZ, R3, 0x1000, RZ, 0xc0, !PT
+   -@!P1 SHF.R.U32.HI R6, RZ, 0x7, R3
+    @!P1 LOP3.LUT R2, R6, R2, RZ, 0x3c, !PT
+   @@ -113,9 +113,9 @@
+    @!P0 MOV R4, 0x3c6ef35f
+   -@P0 SHF.L.W.U32.HI R6, R3.reuse, 0x5, R3
+   -@P0 IADD3 R5, PT, PT, R3.reuse, 0x24, RZ
+   -@!P0 IMAD R4, R3, 0x19660d, R4
+   +@P0 SHF.L.W.U32.HI R6, R5.reuse, 0x5, R5
+   +@P0 IADD3 R3, PT, PT, R5.reuse, 0x24, RZ
+   +@!P0 IMAD R4, R5, 0x19660d, R4
+    @P0 LOP3.LUT R4, R2, R6, RZ, 0x3c, !PT
+   -@!P0 SHF.R.U32.HI R5, RZ, 0x7, R4
+   -@!P0 LOP3.LUT R5, R5, R2, RZ, 0x3c, !PT
+   -LOP3.LUT R2, R4, R5, RZ, 0x3c, !PT
+   +@!P0 SHF.R.U32.HI R3, RZ, 0x7, R4
+   +@!P0 LOP3.LUT R3, R3, R2, RZ, 0x3c, !PT
+   +LOP3.LUT R2, R4, R3, RZ, 0x3c, !PT
+    @P1 STG.E [R1.U32+UR4], R2

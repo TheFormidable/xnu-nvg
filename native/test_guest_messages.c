@@ -26,7 +26,7 @@ int main(void){
     assert(server>=3&&client>=3);
     int one=1;assert(!nvg_guest_setsockopt(server,1,2,&one,4));
     assert(nvg_guest_setsockopt(server,1,999,&one,4)<0&&*e==92);
-    uint8_t abstract[4]={1,0,0,'x'};assert(nvg_guest_bind(server,abstract,4)<0&&*e==95);
+    uint8_t autobind[2]={1,0};assert(nvg_guest_bind(server,autobind,2)<0&&*e==22);   /* Linux autobind: not offered */
     assert(!nvg_guest_bind(server,addr,len)&&!nvg_guest_listen(server,2));
     assert(!nvg_guest_connect(client,addr,len));
     uint8_t peer[110]={0};uint32_t peerlen=sizeof(peer);

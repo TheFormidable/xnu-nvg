@@ -123,6 +123,16 @@ char *nvg_strerror_r(int e,char *buf,size_t n){
     if(buf&&n){int old=errno;snprintf(buf,n,"Unknown error %d",e);errno=old;}
     return buf;
 }
+/* XSI strerror_r (glibc __xpg_strerror_r): 0, or EINVAL for an unknown number (the buffer still gets
+ * "Unknown error N"), or ERANGE when the message does not fit (truncated, still terminated). */
+int nvg___xpg_strerror_r(int e,char *buf,size_t n){
+    const char *s=known(e);char tmp[64];int rc=0;
+    if(!s){int old=errno;snprintf(tmp,sizeof tmp,"Unknown error %d",e);errno=old;s=tmp;rc=22;}
+    size_t len=strlen(s);
+    if(!buf||!n)return 34;
+    if(len>=n){memcpy(buf,s,n-1);buf[n-1]=0;return 34;}
+    memcpy(buf,s,len+1);return rc;
+}
 struct nvg_sleep_time {int64_t sec,nsec;};
 _Static_assert(sizeof(struct nvg_sleep_time)==16&&sizeof(time_t)==8,"Linux LP64 timespec");
 static int sleep_error(int e){

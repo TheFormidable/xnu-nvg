@@ -1,0 +1,17 @@
+#version 450
+#extension GL_EXT_mesh_shader : require
+// pb35 (NVG_PB_MESH_SET=clip): g.mesh with two clip distances per vertex, both positive (nothing clipped): the reference
+// for Metal's clip_distance in a mesh's vertex data
+layout(local_size_x = 4) in;
+layout(triangles, max_vertices = 3, max_primitives = 1) out;
+out gl_MeshPerVertexEXT { vec4 gl_Position; float gl_ClipDistance[2]; } gl_MeshVerticesEXT[];
+void main() {
+  uint t = gl_LocalInvocationIndex;
+  SetMeshOutputsEXT(3, 1);
+  if (t < 3u) {
+    gl_MeshVerticesEXT[t].gl_Position = vec4(t == 1u ? 3.0 : -1.0, t == 2u ? 3.0 : -1.0, 0.0, 1.0);
+    gl_MeshVerticesEXT[t].gl_ClipDistance[0] = 1.0;
+    gl_MeshVerticesEXT[t].gl_ClipDistance[1] = 2.0 + float(t);
+  }
+  if (t == 0u) gl_PrimitiveTriangleIndicesEXT[0] = uvec3(0u, 1u, 2u);
+}

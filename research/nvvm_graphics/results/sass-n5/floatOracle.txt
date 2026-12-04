@@ -1,0 +1,58 @@
+== floatOracle.nvuc: ours 40 / driver 37 instructions; memory/barrier ops same; constant bank ours ['c[0x0][0x2c]', 'c[0x0][0xd0]', 'c[0x0][0xd8]', 'c[0x0][0xe0]', 'c[0x0][0xe8]'] driver ['c[0x0][0x2c]', 'c[0x0][0xd0]', 'c[0x0][0xd8]', 'c[0x0][0xe0]', 'c[0x0][0xe8]']
+   LDCU                         ours  3  driver  3
+   LDCU.64                      ours  2  driver  2
+   LDG.E.CONSTANT               ours  1  driver  1
+   STG.E                        ours  1  driver  1
+   --- driver
+   +++ ours
+   @@ -11,3 +11,2 @@
+    LDG.E.CONSTANT R2, [R1.U32+UR4], !P0
+   -MOV R3, 0x3f800000
+    MOV R4, 0x40000000
+   @@ -15,23 +14,27 @@
+    LDCU.64 UR6, c[0x0][0xe0]
+   -ISETP.LT.U32.AND P0, PT, R1, UR8, PT
+   -FFMA.FTZ R3, R2.reuse, R3, 0
+   +ISETP.LT.U32.AND P1, PT, R1, UR8, PT
+   +FFMA.FTZ R3, R2.reuse, R2, 1
+    FFMA.FTZ R4, R2.reuse, R4, 0
+   -FFMA.FTZ R7, R2.reuse, R2, 1
+   -FFMA.FTZ R5, R2.reuse, RZ, 0
+   -FFMA.FTZ R3, R2.reuse, 0, R3
+   -FFMA.FTZ R4, R2.reuse, 2, R4
+   -FMUL.FTZ R6, R2.reuse, 0.5
+   -FFMA.FTZ R5, R2.reuse, 2, R5
+   -FFMA.FTZ R3, -R2.reuse, 2, R3
+   -MUFU.SQRT R7, R7
+   +FMUL.FTZ R5, R2.reuse, 2
+   +FADD.FTZ R6, R2.reuse, RZ
+   +FFMA.FTZ R7, R2, RZ, 0
+   +FSETP.LT.AND P0, PT, |R3|, 1.175494350822287508e-38, PT
+   +FADD.FTZ R4, R5.reuse, R4
+   +FFMA.FTZ R6, R5.reuse, 0, R6
+   +FADD.FTZ R5, R5, R7
+    FFMA.FTZ R4, -R2.reuse, 0, R4
+   -F2FP.F16.F32.PACK_AB R6, RZ, R6
+   -FMUL.FTZ R3, R3, 0.25
+   -FFMA.FTZ R2, -R2, 1, R5
+   -FFMA.FTZ R3, R4, 0.5, R3
+   -HADD2.F32 R4, -RZ, R6.H0_H0
+   -FFMA.FTZ R2, R2, 0.125, R3
+   -FADD.FTZ R2, R2, R4
+   -FADD.FTZ R2, R7, R2
+   -@P0 STG.E [R1.U32+UR6], R2
+   +FFMA.FTZ R6, -R2.reuse, 2, R6
+   +FADD.FTZ R5, R5, -R2
+   +FMUL.FTZ R2, R2, 0.5
+   +FMUL.FTZ R4, R4, 0.5
+   +FMUL.FTZ R6, R6, 0.25
+   +FMUL.FTZ R5, R5, 0.125
+   +@P0 FMUL R3, R3, 16777216
+   +FADD.FTZ R4, R6, R4
+   +FADD.FTZ R4, R4, R5
+   +MUFU.SQRT R3, R3
+   +FADD.FTZ R2, R4, R2
+   +@P0 FMUL R3, R3, 0.000244140625
+   +FADD.FTZ R2, R3, R2
+   +@P1 STG.E [R1.U32+UR6], R2
+    EXIT

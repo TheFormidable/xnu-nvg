@@ -7,6 +7,7 @@ int nvg_link_export(unsigned,const char*,const char*,uintptr_t);
 int nvg_link_freeze(void);
 int nvg_link_enable_worker_scope(void);
 int nvg_link_worker_path(unsigned,const char *);
+int nvg_link_late_path(unsigned,const char *);
 void nvg_link_reset(void);
 void *nvg_dlopen(const char*,int);
 void *nvg_dlsym(void*,const char*);
@@ -31,5 +32,12 @@ _Static_assert(sizeof(struct nvg_link_map)==40,"Linux link_map public prefix");
 int nvg_link_dynamic(unsigned,uintptr_t);
 int nvg_link_symbol_record(unsigned,const char *,uintptr_t,uintptr_t);
 int nvg_dladdr1(const void *,struct nvg_dl_info *,void **,int);
+int nvg_link_defer(unsigned,const char*,const char*,int (*)(unsigned));
+int nvg_link_publish(unsigned);
+int nvg_link_publish_native(unsigned);
+/* Host only, before freeze: resolves dlopen("/proc/self/fd/N") to a registered module name by content (0, or errno). */
+int nvg_link_fd_resolver(int (*)(int,char*,size_t));
+int nvg_link_deferred_state(unsigned);
+void nvg_link_set_error(const char*);
 int nvg_dl_iterate_phdr(int (*)(struct nvg_phdr_info *,size_t,void *),void *);
 #endif

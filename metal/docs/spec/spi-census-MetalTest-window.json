@@ -1,0 +1,6431 @@
+{
+ "app": "MetalTest-window",
+ "messages": [
+  {
+   "receiver": "MTLIOAccelDevice",
+   "kind": "instance",
+   "selector": "initWithAcceleratorPort:",
+   "count": 2,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "MTLIOAccelDeviceShmemPool",
+   "kind": "instance",
+   "selector": "initWithDevice:resourceClass:shmemSize:options:",
+   "count": 4,
+   "implemented_by": "MTLIOAccelDeviceShmemPool",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "MTLIOAccelService",
+   "kind": "instance",
+   "selector": "initWithAcceleratorPort:deviceClass:",
+   "count": 1,
+   "implemented_by": "MTLIOAccelService",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "MTLIOAccelServiceDescriptor",
+   "kind": "instance",
+   "selector": "acceleratorPort",
+   "count": 1,
+   "implemented_by": "MTLIOAccelServiceDescriptor",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "MTLIOAccelServiceDescriptor",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 1,
+   "implemented_by": "MTLIOAccelServiceDescriptor",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "MTLIOAccelServiceDescriptor",
+   "kind": "instance",
+   "selector": "deviceClass",
+   "count": 1,
+   "implemented_by": "MTLIOAccelServiceDescriptor",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "MTLIOAccelServiceDescriptor",
+   "kind": "instance",
+   "selector": "initWithAcceleratorPort:deviceClass:",
+   "count": 1,
+   "implemented_by": "MTLIOAccelServiceDescriptor",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "MTLIOAccelServiceGlobalContext",
+   "kind": "instance",
+   "selector": "acceleratorServiceArray",
+   "count": 1,
+   "implemented_by": "MTLIOAccelServiceGlobalContext",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "MTLIOAccelServiceGlobalContext",
+   "kind": "instance",
+   "selector": "acceleratorServicesByRegistryID",
+   "count": 1,
+   "implemented_by": "MTLIOAccelServiceGlobalContext",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "MTLIOAccelServiceGlobalContext",
+   "kind": "instance",
+   "selector": "deviceNotifyQueue",
+   "count": 2,
+   "implemented_by": "MTLIOAccelServiceGlobalContext",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "MTLIOAccelServiceGlobalContext",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1,
+   "implemented_by": "MTLIOAccelServiceGlobalContext",
+   "api": "public",
+   "role": "apple"
+  },
+  {
+   "receiver": "MTLIOAccelServiceGlobalContext",
+   "kind": "instance",
+   "selector": "processPendingCreateIOAccelServiceRequests",
+   "count": 1,
+   "implemented_by": "MTLIOAccelServiceGlobalContext",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "MTLIOAccelServiceGlobalContext",
+   "kind": "instance",
+   "selector": "registerService:deviceClass:",
+   "count": 1,
+   "implemented_by": "MTLIOAccelServiceGlobalContext",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "NVMTLAccelerationStructure",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLAccelerationStructure",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLAccelerationStructureCommandEncoder",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLAccelerationStructureCommandEncoder",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLAirDigest",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 3,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLAirDigest",
+   "kind": "instance",
+   "selector": "init",
+   "count": 9,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLAirDigest",
+   "kind": "class",
+   "selector": "new",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLArgument",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLArgument",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLArgumentEncoder",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLArgumentEncoder",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLBlitCommandEncoder",
+   "kind": "instance",
+   "selector": "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:",
+   "count": 2,
+   "implemented_by": "NVMTLBlitCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLBlitCommandEncoder",
+   "kind": "instance",
+   "selector": "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:",
+   "count": 1312,
+   "implemented_by": "NVMTLBlitCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLBlitCommandEncoder",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 1314,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLBlitCommandEncoder",
+   "kind": "instance",
+   "selector": "endEncoding",
+   "count": 1314,
+   "implemented_by": "NVMTLBlitCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLBlitCommandEncoder",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1314,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLBlitCommandEncoder",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLBlitCommandEncoder",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLBlitCommandEncoder",
+   "kind": "instance",
+   "selector": "sampleCountersInBuffer:atSampleIndex:withBarrier:",
+   "count": 1270,
+   "implemented_by": "NVMTLBlitCommandEncoder",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLBuffer",
+   "kind": "instance",
+   "selector": "contents",
+   "count": 4147202,
+   "implemented_by": "NVMTLBuffer",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLBuffer",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 1317,
+   "implemented_by": "NVMTLBuffer",
+   "api": "spi",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLBuffer",
+   "kind": "instance",
+   "selector": "hash",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLBuffer",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1317,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLBuffer",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLBuffer",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "GPUEndTime",
+   "count": 1318,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "GPUStartTime",
+   "count": 1320,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "addCompletedHandler:",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "blitCommandEncoder",
+   "count": 1314,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "commit",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "computeCommandEncoder",
+   "count": 2628,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "error",
+   "count": 2,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "public",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "label",
+   "count": 2,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlAdvancePart",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlCollectDeviceTiming:",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlDispatchHandlers:scheduled:",
+   "count": 2632,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlFinishCallbacks",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlFinishExecution:",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlMarkScheduled",
+   "count": 2632,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlRecordDrawable:presentation:",
+   "count": 1312,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlReleaseCapacity",
+   "count": 2632,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlReleaseReservation",
+   "count": 2632,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlReleaseScheduleHold",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlReserveQueue",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlScheduledAfterPublished",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlSealPartWithSignal:value:restart:",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlSubmitAhead",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "nvmtlSubmitWithEvents",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "presentDrawable:",
+   "count": 1312,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "renderCommandEncoderWithDescriptor:",
+   "count": 3942,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "setLabel:",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandBuffer",
+   "kind": "instance",
+   "selector": "status",
+   "count": 1318,
+   "implemented_by": "NVMTLCommandBuffer",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandQueue",
+   "kind": "instance",
+   "selector": "commandBuffer",
+   "count": 1316,
+   "implemented_by": "NVMTLCommandQueue",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCommandQueue",
+   "kind": "instance",
+   "selector": "hash",
+   "count": 6576,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLCommandQueue",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLCommandQueue",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLCommandQueue",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLComputeCommandEncoder",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 2628,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLComputeCommandEncoder",
+   "kind": "instance",
+   "selector": "dispatchThreads:threadsPerThreadgroup:",
+   "count": 2628,
+   "implemented_by": "NVMTLComputeCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLComputeCommandEncoder",
+   "kind": "instance",
+   "selector": "endEncoding",
+   "count": 2628,
+   "implemented_by": "NVMTLComputeCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLComputeCommandEncoder",
+   "kind": "instance",
+   "selector": "init",
+   "count": 2628,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLComputeCommandEncoder",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLComputeCommandEncoder",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLComputeCommandEncoder",
+   "kind": "instance",
+   "selector": "nvmtlE78Barrier:",
+   "count": 2628,
+   "implemented_by": "NVMTLComputeCommandEncoder",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLComputeCommandEncoder",
+   "kind": "instance",
+   "selector": "nvmtlSamplerPipeline",
+   "count": 2628,
+   "implemented_by": "NVMTLComputeCommandEncoder",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLComputeCommandEncoder",
+   "kind": "instance",
+   "selector": "sampleCountersInBuffer:atSampleIndex:withBarrier:",
+   "count": 2540,
+   "implemented_by": "NVMTLComputeCommandEncoder",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLComputeCommandEncoder",
+   "kind": "instance",
+   "selector": "setBuffer:offset:atIndex:",
+   "count": 1314,
+   "implemented_by": "NVMTLComputeCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLComputeCommandEncoder",
+   "kind": "instance",
+   "selector": "setBytes:length:atIndex:",
+   "count": 1314,
+   "implemented_by": "NVMTLComputeCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLComputeCommandEncoder",
+   "kind": "instance",
+   "selector": "setComputePipelineState:",
+   "count": 2628,
+   "implemented_by": "NVMTLComputeCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLComputeCommandEncoder",
+   "kind": "instance",
+   "selector": "setTexture:atIndex:",
+   "count": 2628,
+   "implemented_by": "NVMTLComputeCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLComputePipelineReflection",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLComputePipelineReflection",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLComputePipelineState",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 2,
+   "implemented_by": "NVMTLComputePipelineState",
+   "api": "spi",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLComputePipelineState",
+   "kind": "instance",
+   "selector": "init",
+   "count": 2,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLComputePipelineState",
+   "kind": "instance",
+   "selector": "maxTotalThreadsPerThreadgroup",
+   "count": 1314,
+   "implemented_by": "NVMTLComputePipelineState",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLComputePipelineState",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLComputePipelineState",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCounter",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLCounter",
+   "kind": "class",
+   "selector": "new",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLCounterSampleBuffer",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 1,
+   "implemented_by": "NVMTLCounterSampleBuffer",
+   "api": "spi",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLCounterSampleBuffer",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLCounterSampleBuffer",
+   "kind": "class",
+   "selector": "new",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLCounterSampleBuffer",
+   "kind": "instance",
+   "selector": "resolveCounterRange:",
+   "count": 635,
+   "implemented_by": "NVMTLCounterSampleBuffer",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCounterSet",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLCounterSet",
+   "kind": "instance",
+   "selector": "name",
+   "count": 4,
+   "implemented_by": "NVMTLCounterSet",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLCounterSet",
+   "kind": "class",
+   "selector": "new",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLDeferredPublication",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 1312,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLDeferredPublication",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1312,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLDeferredPublication",
+   "kind": "class",
+   "selector": "new",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLDepthStencilState",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLDepthStencilState",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLDepthStencilState",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLDepthStencilState",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "_registerInterestNotification",
+   "count": 1,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "_setAcceleratorService:",
+   "count": 1,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "areProgrammableSamplePositionsSupported",
+   "count": 2,
+   "implemented_by": "NVMTLDevice",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "areRasterOrderGroupsSupported",
+   "count": 2,
+   "implemented_by": "NVMTLDevice",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "argumentBuffersSupport",
+   "count": 27,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "class",
+   "count": 2,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "conformsToProtocol:",
+   "count": 2,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "counterSets",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "currentAllocatedSize",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "featureProfile",
+   "count": 11,
+   "implemented_by": "NVMTLDevice",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "featureQueries",
+   "count": 2,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "getBuiltInGPUProperties:transferRate:",
+   "count": 2,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "hasUnifiedMemory",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "initFeatureQueries",
+   "count": 5,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "initGPUFamilySupport",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "initLimits",
+   "count": 5,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "initWithAcceleratorPort:",
+   "count": 2,
+   "implemented_by": "NVMTLDevice",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "initWorkarounds",
+   "count": 1,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "initialKernelCommandShmemSize",
+   "count": 2,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "initialSegmentListShmemSize",
+   "count": 2,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "isASTCPixelFormatsSupported",
+   "count": 1,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "isBuiltIn",
+   "count": 2,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "isDepth24Stencil8PixelFormatSupported",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "isHeadless",
+   "count": 1,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "isLowPower",
+   "count": 4,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "isMsaa32bSupported",
+   "count": 1,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "isPlacementHeapSupported",
+   "count": 1,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "isRemovable",
+   "count": 4,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "isSlotted",
+   "count": 2,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "class",
+   "selector": "isSubclassOfClass:",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "lazyInitialize",
+   "count": 2,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "limits",
+   "count": 6,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "location",
+   "count": 1,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "public",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "locationNumber",
+   "count": 1,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "public",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "maxBufferLength",
+   "count": 4,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "maxComputeBuffers",
+   "count": 2,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "maxComputeTextures",
+   "count": 2,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "maxComputeThreadgroupMemory",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "maxTextureWidth2D",
+   "count": 2,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "maxThreadgroupMemoryLength",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "maxThreadsPerThreadgroup",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "maxTransferRate",
+   "count": 1,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "public",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "name",
+   "count": 4,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "newBufferWithLength:options:",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "newCommandQueue",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "newCommandQueueWithMaxCommandBufferCount:",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "newComputePipelineStateWithFunction:error:",
+   "count": 2,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "newCounterSampleBufferWithDescriptor:error:",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "newDepthStencilStateWithDescriptor:",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "newLibraryWithURL:error:",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "newRenderPipelineStateWithDescriptor:error:",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "newSamplerStateWithDescriptor:",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "newTextureWithDescriptor:",
+   "count": 5,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "newTextureWithDescriptor:iosurface:plane:",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "nvmtlNewSurfaceTexture:surface:plane:cache:",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "nvmtlProbeGPUPass",
+   "count": 2,
+   "implemented_by": "NVMTLDevice",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "nvmtlSampleCountOK:",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "readWriteTextureSupport",
+   "count": 2,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "recommendedMaxWorkingSetSize",
+   "count": 2,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "registryID",
+   "count": 7,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "public",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "class",
+   "selector": "resolveClassMethod:",
+   "count": 2,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "sampleTimestamps:gpuTimestamp:",
+   "count": 4,
+   "implemented_by": "NVMTLDevice",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "samplerReductionModeSupport",
+   "count": 1,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "class",
+   "selector": "self",
+   "count": 2,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportLazyInitialization",
+   "count": 2,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supports2DLinearTexArraySPI",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supports32BitFloatFiltering",
+   "count": 4,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supports32BitMSAA",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supports32bpcMSAATextures",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supports3DASTCTextures",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supports3DBCTextures",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsAIRNTBinaryArchiveFunctionPointers",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsAIRNTBinaryArchiveSpecializedFunctions",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsAIRNTBinaryArchiveStitchedFunctions",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsASTCHDRTextureCompression",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsASTCTextureCompression",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsAlphaYUVFormats",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsAnisoSampleFix",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsArgumentBuffers",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsArgumentBuffersTier2",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsArrayOfSamplers",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsArrayOfTextures",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsAtomicFloat",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsAtomicUlongVoidMinMax",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsAtomicWaitNotify",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsBCTextureCompression",
+   "count": 4,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsBGR10A2",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsBaseVertexInstanceDrawing",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsBfloat16Buffers",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsBfloat16Format",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsBinaryArchives",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsBinaryLibraries",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsBlackOrWhiteSamplerBorderColors",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsBufferBoundsChecking",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsBufferPrefetchStatistics",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsBufferWithAddressRanges",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsBufferWithIOSurface",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsBufferlessClientStorageTexture",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsCMPIndirectCommandBuffers",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsColorSpaceConversionMatrixSelection",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsCombinedMSAAStoreAndResolveAction",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsCommandBufferJump",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsCommandQueueBarriers",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsCompressedTextureViewSPI",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsComputeCompressedTextureWrite",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsComputeMemoryBarrier",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsConcurrentComputeDispatch",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsConditionalLoadStore",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsConditionalTileDispatch",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsCounterSampling:",
+   "count": 12,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsCountingOcclusionQuery",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsCustomBorderColor",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsDeadlineProfile",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsDepthBoundsTesting",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsDepthClipMode",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsDepthClipModeClampExtended",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsDeviceCoherency",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsDevicePartitioning",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsDynamicAttributeStride",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsDynamicControlPointCount",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsDynamicLibraries",
+   "count": 4,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsExplicitVisibilityGroups",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsExtendedIndirectRenderCommand",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsExtendedSamplerLODBiasRange",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsExtendedVertexFormats",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsExtendedXR10Formats",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsExtendedYUVFormats",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsFP32TessFactors",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsFP8",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsFamily:",
+   "count": 222,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsFastMathInfNaNPropagation",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsFillTexture",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsFixedLinePointFillDepthGradient",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsFloat16BCubicFiltering",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsFloat16InfNanFiltering",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsForceSeamsOnCubemaps",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsForkJoin",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsFragmentBufferWrites",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsFragmentOnlyEncoders",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsFunctionPointers",
+   "count": 4,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsFunctionPointersFromMesh",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsFunctionPointersFromRender",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsGFXIndirectCommandBuffers",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsGPUStatistics",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsGlobalVariableBindingInDylibs",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsGlobalVariableBindings",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsGlobalVariableRelocation",
+   "count": 4,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsGlobalVariableRelocationCompute",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsGlobalVariableRelocationRender",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsHeapAccelerationStructureAllocation",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsHeapWithAddressRanges",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsIABHashForTools",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsImageBlockSampleCoverageControl",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsImageBlocks",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsIndirectDrawAndDispatch",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsIndirectStageInRegion",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsIndirectTessellation",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsIndirectTextures",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsIndirectWritableTextures",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsInt64",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsInterchangeTiled",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsIntersectionFunctionBuffers",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsInvariantVertexPosition",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsLargeFramebufferConfigs",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsLateEvalEvent",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsLayeredRendering",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsLimitedYUVFormats",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsLinearTexture2DArray",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsLinearTextureFromSharedBuffer",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsLossyCompression",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMSAADepthResolve",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMSAADepthResolveFilter",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMSAAStencilResolve",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMSAAStencilResolveFilter",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMTL4CommandAllocator",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMTL4CommandQueue",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMTL4Compiler",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMTL4ComputeCommandEncoder",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMTL4Counters",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMTL4LateBoundRenderTargets",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMTL4PSOSpecialization",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMTL4PlacementSparse",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMTL4RenderCommandEncoder",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMTLTextureViewPools",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMXU",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMachineLearningCommandEncoders",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMemoryOrderAtomics",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMemorylessRenderTargets",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMeshRenderDynamicLibraries",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMeshShaders",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMeshShadersInICB",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMipLevelsSmallerThanBlockSize",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMirrorClampToEdgeSamplerMode",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsMutableTier1ArgumentBuffers",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsNativeHardwareFP16",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsNonPrivateDepthStencilTextures",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsNonPrivateMSAATextures",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsNonSquareTileShaders",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsNonUniformThreadgroupSize",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsNonZeroTextureWriteLOD",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsNorm16BCubicFiltering",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsOpenCLTextureWriteSwizzles",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsPacked32TextureBufferWrites",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsPartialRenderMemoryBarrier",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsPerPlaneCompression",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsPerformanceStateAssertion",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsPipelineLibraries",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsPlacementHeaps",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsPostDepthCoverage",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsPrimitiveMotionBlur",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsPrimitiveRestartOverride",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsProgrammableBlending",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsProgrammableSamplePositions",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsPublicXR10Formats",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsPullModelInterpolation",
+   "count": 4,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsQuadGroup",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsQuadReduction",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsQuadShufflesAndBroadcast",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsQueryTextureLOD",
+   "count": 4,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRGBA10A2Gamma",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRTZRounding",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRasterOrderGroups",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRasterOrderGroupsColorAttachment",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRasterizationRateMapWithLayerCount:",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRayTracingAccelerationStructureCPUDeserialization",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRayTracingBuffersFromTables",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRayTracingCurves",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRayTracingDirectIntersectionResultAccess",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRayTracingExtendedVertexFormats",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRayTracingGPUTableUpdateBuffers",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRayTracingICBs",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRayTracingIndirectInstanceAccelerationStructureBuild",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRayTracingMatrixLayout",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRayTracingMultiLevelInstancing",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRayTracingPerComponentMotionInterpolation",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRayTracingPerPrimitiveData",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRayTracingTraversalMetrics",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRaytracing",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRaytracingFromRender",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsReadWriteBufferArguments",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsReadWriteTextureArguments",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsReadWriteTextureArgumentsTier2",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsReadWriteTextureCubeArguments",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRelaxedTextureViewRequirements",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRenderDynamicLibraries",
+   "count": 3,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRenderMemoryBarrier",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRenderPassWithoutRenderTarget",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRenderTargetTextureRotation",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRenderTextureWrites",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsRenderToLinearTextures",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsResourceDetachBacking",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsResourceHeaps",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSIMDGroup",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSIMDGroupMatrix",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSIMDReduction",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSIMDShuffleAndFill",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSIMDShufflesAndBroadcast",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSRGBwrites",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSamplerAddressModeClampToHalfBorder",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSamplerCompareFunction",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSamplerReductionMode",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSeparateDepthStencil",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSeparateVisibilityAndShadingRate",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSetThreadgroupPackingDisabled",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsShaderBarycentricCoordinates",
+   "count": 4,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsShaderLODAverage",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsShaderMinLODClamp",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSharedFunctionTables",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSharedStorageHeapResources",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSharedStorageTextures",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSharedTextureHandles",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSparseDepthAttachments",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSparseHeaps",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsSparseTextures",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsStackOverflowErrorCode",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsStatefulDynamicLibraries",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsStencilFeedback",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsStreamingCodecSignaling",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsTLS",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsTensors",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsTessellation",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsTexture2DMultisampleArray",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsTextureAccessPatterns",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsTextureCubeArray",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsTextureOutOfBoundsReads",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsTextureSampleCount:",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsTextureSwizzle",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsTileShaders",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsUnalignedVertexFetch",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsVariableRateRasterization",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsVertexAmplification",
+   "count": 3,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsVertexAmplificationCount:",
+   "count": 1,
+   "implemented_by": "NVMTLDevice",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsViewportAndScissorArray",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsVirtualSubstreams",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsWritableArrayOfTextures",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsYCBCRFormats",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsYCBCRFormats12",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsYCBCRFormatsPQ",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsYCBCRFormatsXR",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsYCBCRPackedFormats12",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsYCBCRPackedFormatsPQ",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "supportsYCBCRPackedFormatsXR",
+   "count": 3,
+   "implemented_by": "_MTLDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLDevice",
+   "kind": "instance",
+   "selector": "updateGPUSelectionProperties",
+   "count": 2,
+   "implemented_by": "MTLIOAccelDevice",
+   "api": "spi",
+   "role": "inherited-apple-base"
+  },
+  {
+   "receiver": "NVMTLFence",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLFence",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLFunction",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 14,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLFunction",
+   "kind": "instance",
+   "selector": "device",
+   "count": 1,
+   "implemented_by": "NVMTLFunction",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLFunction",
+   "kind": "instance",
+   "selector": "functionType",
+   "count": 8,
+   "implemented_by": "NVMTLFunction",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLFunction",
+   "kind": "instance",
+   "selector": "init",
+   "count": 14,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLFunction",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLFunction",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLFunction",
+   "kind": "instance",
+   "selector": "name",
+   "count": 16,
+   "implemented_by": "NVMTLFunction",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLHeap",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLHeap",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLHeapPin",
+   "kind": "class",
+   "selector": "class",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLIndirectCommand",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLIndirectCommand",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLIndirectCommandBuffer",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLIndirectCommandBuffer",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLLazyAirs",
+   "kind": "class",
+   "selector": "class",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLLibrary",
+   "kind": "instance",
+   "selector": "functionNames",
+   "count": 1,
+   "implemented_by": "NVMTLLibrary",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLLibrary",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLLibrary",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLLibrary",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLLibrary",
+   "kind": "instance",
+   "selector": "newFunctionWithName:",
+   "count": 7,
+   "implemented_by": "NVMTLLibrary",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLLibrary",
+   "kind": "instance",
+   "selector": "nvmtlEntrySpirv:error:",
+   "count": 7,
+   "implemented_by": "NVMTLLibrary",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLParallelRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLParallelRenderCommandEncoder",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLPendingSurfaceWrite",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 1312,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLPendingSurfaceWrite",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1312,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLPendingSurfaceWrite",
+   "kind": "class",
+   "selector": "new",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLPointerType",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLPointerType",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLQueueReservation",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 1316,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLQueueReservation",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1316,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLQueueReservation",
+   "kind": "class",
+   "selector": "new",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 3942,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "drawPrimitives:vertexStart:vertexCount:",
+   "count": 2628,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "drawPrimitives:vertexStart:vertexCount:instanceCount:",
+   "count": 1314,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:",
+   "count": 3942,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "endEncoding",
+   "count": 3942,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "init",
+   "count": 3942,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "nvmtlApplyDepthStencil",
+   "count": 5256,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "nvmtlBeginVisibility",
+   "count": 3942,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "nvmtlBindBytes:length:atIndex:set:",
+   "count": 2628,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "nvmtlBindSamplerPipeline",
+   "count": 3942,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "nvmtlBuildPass:",
+   "count": 3942,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "nvmtlCloseVisibility",
+   "count": 3942,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "nvmtlColourTwinPipeline:",
+   "count": 3942,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "nvmtlVertexInputs",
+   "count": 3942,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "sampleCountersInBuffer:atSampleIndex:withBarrier:",
+   "count": 3810,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "setDepthStencilState:",
+   "count": 1314,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "setFragmentBytes:length:atIndex:",
+   "count": 1314,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "setFragmentTexture:atIndex:",
+   "count": 3942,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "setRenderPipelineState:",
+   "count": 3942,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "setVertexBuffer:offset:atIndex:",
+   "count": 1314,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLRenderCommandEncoder",
+   "kind": "instance",
+   "selector": "setVertexBytes:length:atIndex:",
+   "count": 1314,
+   "implemented_by": "NVMTLRenderCommandEncoder",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLRenderPipelineReflection",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLRenderPipelineReflection",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLRenderPipelineState",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 3,
+   "implemented_by": "NVMTLRenderPipelineState",
+   "api": "spi",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLRenderPipelineState",
+   "kind": "instance",
+   "selector": "init",
+   "count": 3,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLRenderPipelineState",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLRenderPipelineState",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLResSet",
+   "kind": "instance",
+   "selector": "addObject:",
+   "count": 40470,
+   "implemented_by": "NVMTLResSet",
+   "api": "spi",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLResSet",
+   "kind": "class",
+   "selector": "alloc",
+   "count": 2632,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLResSet",
+   "kind": "class",
+   "selector": "allocWithZone:",
+   "count": 2632,
+   "implemented_by": "NSSet",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLResSet",
+   "kind": "instance",
+   "selector": "countByEnumeratingWithState:objects:count:",
+   "count": 7896,
+   "implemented_by": "NVMTLResSet",
+   "api": "spi",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLResSet",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 2632,
+   "implemented_by": "NVMTLResSet",
+   "api": "spi",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLResSet",
+   "kind": "instance",
+   "selector": "init",
+   "count": 2632,
+   "implemented_by": "NVMTLResSet",
+   "api": "public",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLResSet",
+   "kind": "class",
+   "selector": "new",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLResSet",
+   "kind": "instance",
+   "selector": "nvmtlTakeAll",
+   "count": 1316,
+   "implemented_by": "NVMTLResSet",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLResSet",
+   "kind": "instance",
+   "selector": "removeAllObjects",
+   "count": 1316,
+   "implemented_by": "NVMTLResSet",
+   "api": "spi",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLSamplerState",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 1,
+   "implemented_by": "NVMTLSamplerState",
+   "api": "spi",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLSamplerState",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLSamplerState",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLSamplerState",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLStructMember",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLStructMember",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLStructType",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLStructType",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLSubmissionPart",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 1316,
+   "implemented_by": "NVMTLSubmissionPart",
+   "api": "spi",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLSubmissionPart",
+   "kind": "instance",
+   "selector": "init",
+   "count": 1316,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLSubmissionPart",
+   "kind": "class",
+   "selector": "new",
+   "count": 1,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "class",
+   "selector": "alloc",
+   "count": 8,
+   "implemented_by": "NVMTLTexture",
+   "api": "spi",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "class",
+   "selector": "allocWithZone:",
+   "count": 8,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "arrayLength",
+   "count": 2626,
+   "implemented_by": "NVMTLTexture",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "dealloc",
+   "count": 5,
+   "implemented_by": "NVMTLTexture",
+   "api": "spi",
+   "role": "nsobject-override"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "hash",
+   "count": 3943,
+   "implemented_by": "NSObject",
+   "api": "spi",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "height",
+   "count": 1314,
+   "implemented_by": "NVMTLTexture",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "init",
+   "count": 8,
+   "implemented_by": "NSObject",
+   "api": "public",
+   "role": "inherited-nsobject"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "iosurface",
+   "count": 2622,
+   "implemented_by": "NVMTLTexture",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLTexture",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "mipmapLevelCount",
+   "count": 5254,
+   "implemented_by": "NVMTLTexture",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "nvi",
+   "count": 82776,
+   "implemented_by": "NVMTLTexture",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "nvmtlSurfaceCopyable",
+   "count": 1312,
+   "implemented_by": "NVMTLTexture",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "nvmtlSurfaceOut",
+   "count": 1312,
+   "implemented_by": "NVMTLTexture",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "nvmtlSurfaceOutDirtied:",
+   "count": 1312,
+   "implemented_by": "NVMTLTexture",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "nvsampleview",
+   "count": 6570,
+   "implemented_by": "NVMTLTexture",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "nvview",
+   "count": 9198,
+   "implemented_by": "NVMTLTexture",
+   "api": "spi",
+   "role": "fork-internal"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "pixelFormat",
+   "count": 3942,
+   "implemented_by": "NVMTLTexture",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "setLabel:",
+   "count": 3,
+   "implemented_by": "NVMTLTexture",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "textureType",
+   "count": 5252,
+   "implemented_by": "NVMTLTexture",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "usage",
+   "count": 2,
+   "implemented_by": "NVMTLTexture",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLTexture",
+   "kind": "instance",
+   "selector": "width",
+   "count": 1314,
+   "implemented_by": "NVMTLTexture",
+   "api": "public",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLTextureReferenceType",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLTextureReferenceType",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "NVMTLVertexAttribute",
+   "kind": "instance",
+   "selector": "methodSignatureForSelector:",
+   "count": 1,
+   "implemented_by": "NVMTLVertexAttribute",
+   "api": "spi",
+   "role": "contract"
+  },
+  {
+   "receiver": "_MTLDevice",
+   "kind": "instance",
+   "selector": "init",
+   "count": 2,
+   "implemented_by": "_MTLDevice",
+   "api": "public",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "class",
+   "selector": "allocWithZone:",
+   "count": 2,
+   "implemented_by": "MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupports2DLinearTexArraySPI",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupports32bpcMSAATextures",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupports3DASTCTextures",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupports3DBCTextures",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsAIRNTBinaryArchiveFunctionPointers",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsAIRNTBinaryArchiveSpecializedFunctions",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsAIRNTBinaryArchiveStitchedFunctions",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsASTCHDRTextureCompression",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsASTCTextureCompression",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsAlphaYUVFormats",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsAnisoSampleFix",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsArgumentBuffers",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsArgumentBuffersTier2",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsArrayOfSamplers",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsArrayOfTextures",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsAtomicFloat",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsAtomicUlongVoidMinMax",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsAtomicWaitNotify",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsBGR10A2",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsBaseVertexInstanceDrawing",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsBfloat16Buffers",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsBfloat16Format",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsBinaryArchives",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsBinaryLibraries",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsBlackOrWhiteSamplerBorderColors",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsBufferBoundsChecking",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsBufferPrefetchStatistics",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsBufferWithAddressRanges",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsBufferWithIOSurface",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsBufferlessClientStorageTexture",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsCMPIndirectCommandBuffers",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsColorSpaceConversionMatrixSelection",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsCombinedMSAAStoreAndResolveAction",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsCommandBufferJump",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsCommandQueueBarriers",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsCompressedTextureViewSPI",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsComputeCompressedTextureWrite",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsComputeMemoryBarrier",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsConcurrentComputeDispatch",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsConditionalLoadStore",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsConditionalTileDispatch",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsCountingOcclusionQuery",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsCustomBorderColor",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsDeadlineProfile",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsDepthBoundsTesting",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsDepthClipMode",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsDepthClipModeClampExtended",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsDeviceCoherency",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsDevicePartitioning",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsDynamicAttributeStride",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsDynamicControlPointCount",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsExplicitVisibilityGroups",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsExtendedIndirectRenderCommand",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsExtendedSamplerLODBiasRange",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsExtendedVertexFormats",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsExtendedXR10Formats",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsExtendedYUVFormats",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsFP32TessFactors",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsFP8",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsFastMathInfNaNPropagation",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsFillTexture",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsFixedLinePointFillDepthGradient",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsFloat16BCubicFiltering",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsFloat16InfNanFiltering",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsForceSeamsOnCubemaps",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsForkJoin",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsFragmentBufferWrites",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsFragmentOnlyEncoders",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsFunctionPointersFromMesh",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsGFXIndirectCommandBuffers",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsGPUStatistics",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsGlobalVariableBindingInDylibs",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsGlobalVariableBindings",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsGlobalVariableRelocation",
+   "count": 2,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsGlobalVariableRelocationCompute",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsGlobalVariableRelocationRender",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsHeapAccelerationStructureAllocation",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsHeapWithAddressRanges",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsIABHashForTools",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsImageBlockSampleCoverageControl",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsImageBlocks",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsIndirectDrawAndDispatch",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsIndirectStageInRegion",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsIndirectTessellation",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsIndirectTextures",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsIndirectWritableTextures",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsInterchangeTiled",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsIntersectionFunctionBuffers",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsInvariantVertexPosition",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsLargeFramebufferConfigs",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsLateEvalEvent",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsLayeredRendering",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsLimitedYUVFormats",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsLinearTexture2DArray",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsLinearTextureFromSharedBuffer",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsLossyCompression",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMSAADepthResolve",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMSAADepthResolveFilter",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMSAAStencilResolve",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMSAAStencilResolveFilter",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMTL4CommandAllocator",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMTL4CommandQueue",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMTL4Compiler",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMTL4ComputeCommandEncoder",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMTL4Counters",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMTL4LateBoundRenderTargets",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMTL4PSOSpecialization",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMTL4PlacementSparse",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMTL4RenderCommandEncoder",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMTLTextureViewPools",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMXU",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMachineLearningCommandEncoders",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMemoryOrderAtomics",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMemorylessRenderTargets",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMeshRenderDynamicLibraries",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMeshShaders",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMeshShadersInICB",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMipLevelsSmallerThanBlockSize",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMirrorClampToEdgeSamplerMode",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsMutableTier1ArgumentBuffers",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsNativeHardwareFP16",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsNonPrivateDepthStencilTextures",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsNonPrivateMSAATextures",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsNonSquareTileShaders",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsNonUniformThreadgroupSize",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsNonZeroTextureWriteLOD",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsNorm16BCubicFiltering",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsOpenCLTextureWriteSwizzles",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsPacked32TextureBufferWrites",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsPartialRenderMemoryBarrier",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsPerPlaneCompression",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsPerformanceStateAssertion",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsPipelineLibraries",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsPlacementHeaps",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsPostDepthCoverage",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsPrimitiveRestartOverride",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsProgrammableBlending",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsProgrammableSamplePositions",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsPublicXR10Formats",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsQuadGroup",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsQuadReduction",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsQuadShufflesAndBroadcast",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRGBA10A2Gamma",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRTZRounding",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRasterOrderGroups",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRasterOrderGroupsColorAttachment",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRayTracingAccelerationStructureCPUDeserialization",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRayTracingBuffersFromTables",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRayTracingCurves",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRayTracingDirectIntersectionResultAccess",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRayTracingExtendedVertexFormats",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRayTracingGPUTableUpdateBuffers",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRayTracingICBs",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRayTracingIndirectInstanceAccelerationStructureBuild",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRayTracingMatrixLayout",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRayTracingMultiLevelInstancing",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRayTracingPerComponentMotionInterpolation",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRayTracingPerPrimitiveData",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRayTracingTraversalMetrics",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsReadWriteBufferArguments",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsReadWriteTextureArguments",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsReadWriteTextureArgumentsTier2",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsReadWriteTextureCubeArguments",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRelaxedTextureViewRequirements",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRenderMemoryBarrier",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRenderPassWithoutRenderTarget",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRenderTargetTextureRotation",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRenderTextureWrites",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsRenderToLinearTextures",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsResourceDetachBacking",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsResourceHeaps",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSIMDGroup",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSIMDGroupMatrix",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSIMDReduction",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSIMDShuffleAndFill",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSIMDShufflesAndBroadcast",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSRGBwrites",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSamplerAddressModeClampToHalfBorder",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSamplerCompareFunction",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSamplerReductionMode",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSeparateDepthStencil",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSeparateVisibilityAndShadingRate",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSetThreadgroupPackingDisabled",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsShaderLODAverage",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsShaderMinLODClamp",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSharedFunctionTables",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSharedStorageHeapResources",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSharedStorageTextures",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSharedTextureHandles",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSparseDepthAttachments",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSparseHeaps",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsSparseTextures",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsStackOverflowErrorCode",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsStatefulDynamicLibraries",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsStencilFeedback",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsStreamingCodecSignaling",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsTLS",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsTensors",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsTessellation",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsTexture2DMultisampleArray",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsTextureAccessPatterns",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsTextureCubeArray",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsTextureOutOfBoundsReads",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsTextureSwizzle",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsTileShaders",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsUnalignedVertexFetch",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsVariableRateRasterization",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsViewportAndScissorArray",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsVirtualSubstreams",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsWritableArrayOfTextures",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsYCBCRFormats",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsYCBCRFormats12",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsYCBCRFormatsPQ",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsYCBCRFormatsXR",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsYCBCRPackedFormats12",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsYCBCRPackedFormatsPQ",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "familySupportsYCBCRPackedFormatsXR",
+   "count": 1,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "initWithDevice:",
+   "count": 3,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  },
+  {
+   "receiver": "_MTLDeviceFeatureQueries",
+   "kind": "instance",
+   "selector": "validate",
+   "count": 3,
+   "implemented_by": "_MTLDeviceFeatureQueries",
+   "api": "spi",
+   "role": "apple"
+  }
+ ]
+}
