@@ -259,3 +259,14 @@ fuerza cualquiera de los dos (`k1-cuinit.sh ... sbx=1` para volver atrás).
 **Validado (12.º K1, rama 6a8c7ae):** `build_inproc` PASS, `test_abi_runtime` 194/0. k1def1 (fase 4) y k1def2 (3479, 2 procesos)
 sin `sbx`: rc 0, 0 Xid, WindowServer igual. El loader escribe «not set (NVGRM default)» en cada proceso y todo lo demás
 coincide con k1sbx1 y k1sbx3. `SANDBOX_RUNTIME` queda fuera de la ruta normal sobre NVGRM.
+
+## 11. Vulkan sin CUDA y pipeline de ray tracing sobre NVGRM (12.º K1, rama 2a2a3fc)
+
+- **k1p2 (P0–P2): rc 0.** Un device Vulkan sin RT ni NVX deja libcuda en «deferred» (`NO_RT_NO_CUDA PASS`), sin
+  cargarla. Las apps sin RT no inicializan CUDA sobre NVGRM. RES: sockets 0, rm_live 39.
+- **k1rtp1 (P6, `VK_KHR_ray_tracing_pipeline` con SBT): rc 0, `RT_PIPELINE PASS`**, la primera vez sobre NVGRM: BLAS,
+  TLAS y trace-rays, con submit→fence en 10,1 ms y los 256 rayos comprobados contra la CPU. libcuda se carga porque
+  el device pide ray tracing: el ICD de NVIDIA usa libcuda y rtcore para RT (igual que con ray query en el stick).
+- **k1all1 (01234567):** pasan NO_RT_NO_CUDA, RAY_QUERY, NVX PTX, RT_PIPELINE y NVML (`ngx_arch` 0x1b0). NGX no
+  arrancó por un fallo del script (los directorios solo se preparaban para la fase 9), ya corregido (17d471c).
+- Rechazo del runtime en las tres: solo el control 0x20810107, el conocido de antes. 0 Xid y WindowServer igual.
