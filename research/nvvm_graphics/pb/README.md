@@ -148,3 +148,7 @@ interfaces share one), in a file tied to vendor, device, driver version, pipelin
 key the driver refuses is donated again (refusals counted). c1 and g1 on an empty runs/TAG/s3keys.bin must show one
 donation each; c2 and g2, new processes, none (loaded 2, refusals 0). With the earlier file after a reboot: no donation
 and no refusal means the keys survive a reboot.
+Result (2026-12-04 05:36Z, rc 0, guard clean, probe b4ab7a04): as expected. c1: m1 107.6 ms, m2 0.05 ms, 1 donation (the
+layout id joins the two layouts pb26 split); g1: 114 ms then 0.09 ms, 1 donation; c2 (new process, loaded 2): 0.12 and
+0.06 ms, no donation; g2: 0.56 and 0.05 ms, no donation; no refusal anywhere, all 4096/4096, save_status 0. s3keys.bin
+240 bytes (2ead2b55b54c0e09), kept for pb27b; the Mac's current boot is 2026-12-03 22:27:57.
