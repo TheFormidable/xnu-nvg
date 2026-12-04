@@ -5,7 +5,11 @@
 # config.plist is kept next to it (config.plist.<date>.bak) and in ~/nullmoth-claude/k1/stick-backups/.
 #
 #   kernel/k1/k1_usb.sh status [VOLUME]
-#   kernel/k1/k1_usb.sh k1  KEXT_DIR [VOLUME]     KEXT_DIR holds XnuNvgRM.kext and SHA256SUMS (build_kext.sh's OUT_DIR)
+#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [VOLUME]
+#                                                KEXT_DIR holds XnuNvgRM.kext and SHA256SUMS (build_kext.sh's OUT_DIR);
+#                                                --display adds NVGDisplay.kext (kernel/display/build_kext.sh OUT) and
+#                                                --nvgfb NVGFramebuffer.kext (nvgfb/build_kext.sh target OUT), loaded in
+#                                                that order after XnuNvgRM; the boot-args stay those of K1
 #   kernel/k1/k1_usb.sh f1  KEXT_DIR [VOLUME]     KEXT_DIR holds NVGFramebufferBridge.kext (kernel/nvgfb/build_kext.sh
 #                                                bridge ... OUT: OUT or OUT/bridge)
 #   kernel/k1/k1_usb.sh uvm [VOLUME]              back to the stick as it was before the first switch to K1 or F1
@@ -36,6 +40,16 @@ F1ARGS="-v keepsyms=1 nvgfb=1"
 die() { echo "STOP: $*" >&2; exit 1; }
 cmd=${1:?status, k1, f1 or uvm}; shift
 KD=""; case "$cmd" in k1|f1) KD=${1:?KEXT_DIR}; shift;; esac
+DISPLAY_DIR=""; NVGFB_DIR=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --display) DISPLAY_DIR=${2:?--display DIR}; shift 2;;
+    --nvgfb) NVGFB_DIR=${2:?--nvgfb DIR}; shift 2;;
+    *) break;;
+  esac
+done
+[ "$cmd" = k1 ] || [ -z "$DISPLAY_DIR$NVGFB_DIR" ] || { echo "STOP: --display and --nvgfb go with k1 only" >&2; exit 1; }
+[ -z "$NVGFB_DIR" ] || [ -n "$DISPLAY_DIR" ] || { echo "STOP: --nvgfb needs --display (NVGFramebuffer sits on NVGDisplay)" >&2; exit 1; }
 V=${1:-/Volumes/NVUVMEXP}
 E=$V/EFI/OC; C=$E/config.plist; STATE=$E/xnvg-profile.txt
 
@@ -74,29 +88,49 @@ backup() {
 
 # Kernel > Add entry of a profile's kext: enable it (add it when missing); disable every other NVIDIA kext the stick injects
 # and the other profile's kext. What was enabled before is remembered in the state file (disabled=), for "uvm".
-enable_only() {  # enable_only BUNDLE EXECUTABLE COMMENT
-  local want=$1 exe=$2 comment=$3 n i=0 found="" b
+OURS=" XnuNvgRM.kext NVGDisplay.kext NVGFramebuffer.kext NVGFramebufferBridge.kext "
+enable_set() {  # enable_set "BUNDLE|EXECUTABLE|COMMENT" ... : in load order (each one depends on the previous)
+  local spec want="" n i=0 b last=-1 idx
   disabled=$(sed -n 's/^disabled=//p' "$STATE")
+  for spec in "$@"; do want="$want ${spec%%|*} "; done
   n=$(kadd_list)
   while [ $i -lt "$n" ]; do
     b=$(kadd_get $i BundlePath)
-    if [ "$b" = "$want" ]; then found=$i; $PB -c "Set :Kernel:Add:$i:Enabled true" "$C"
-    else case "$b" in
-      XnuNvgRM.kext|NVGFramebufferBridge.kext) $PB -c "Set :Kernel:Add:$i:Enabled false" "$C";;
-      *NVRM*|*NVGUVM*|*NVAccel*|*NVRMFB*|*NVRMAGDC*)
-        if [ "$(kadd_get $i Enabled)" = true ]; then
-          $PB -c "Set :Kernel:Add:$i:Enabled false" "$C"; case " $disabled " in *" $b "*) ;; *) disabled="$disabled $b";; esac
-        fi;;
-    esac; fi
+    case "$want" in
+      *" $b "*) $PB -c "Set :Kernel:Add:$i:Enabled true" "$C";;
+      *) case "$OURS" in
+           *" $b "*) $PB -c "Set :Kernel:Add:$i:Enabled false" "$C";;
+           *) case "$b" in *NVRM*|*NVGUVM*|*NVAccel*|*NVRMFB*|*NVRMAGDC*)
+                if [ "$(kadd_get $i Enabled)" = true ]; then
+                  $PB -c "Set :Kernel:Add:$i:Enabled false" "$C"
+                  case " $disabled " in *" $b "*) ;; *) disabled="$disabled $b";; esac
+                fi;; esac;;
+         esac;;
+    esac
     i=$((i + 1))
   done
-  if [ -z "$found" ]; then
-    $PB -c "Add :Kernel:Add:$n dict" -c "Add :Kernel:Add:$n:Arch string x86_64" \
-        -c "Add :Kernel:Add:$n:BundlePath string $want" -c "Add :Kernel:Add:$n:Comment string $comment" \
-        -c "Add :Kernel:Add:$n:Enabled bool true" -c "Add :Kernel:Add:$n:ExecutablePath string $exe" \
-        -c "Add :Kernel:Add:$n:MaxKernel string" -c "Add :Kernel:Add:$n:MinKernel string" \
-        -c "Add :Kernel:Add:$n:PlistPath string Contents/Info.plist" "$C" || die "Kernel > Add failed"
-  fi
+  for spec in "$@"; do  # add what is missing, at the end, in order; then check the order OpenCore will load
+    local bundle=${spec%%|*} rest=${spec#*|}; local exe=${rest%%|*} comment=${rest#*|}
+    idx=""; i=0; n=$(kadd_list)
+    while [ $i -lt "$n" ]; do [ "$(kadd_get $i BundlePath)" = "$bundle" ] && idx=$i; i=$((i + 1)); done
+    if [ -z "$idx" ]; then
+      $PB -c "Add :Kernel:Add:$n dict" -c "Add :Kernel:Add:$n:Arch string x86_64" \
+          -c "Add :Kernel:Add:$n:BundlePath string $bundle" -c "Add :Kernel:Add:$n:Comment string $comment" \
+          -c "Add :Kernel:Add:$n:Enabled bool true" -c "Add :Kernel:Add:$n:ExecutablePath string $exe" \
+          -c "Add :Kernel:Add:$n:MaxKernel string" -c "Add :Kernel:Add:$n:MinKernel string" \
+          -c "Add :Kernel:Add:$n:PlistPath string Contents/Info.plist" "$C" || die "Kernel > Add failed"
+      idx=$n
+    fi
+    [ "$idx" -gt "$last" ] || die "Kernel > Add has $bundle before the kext it depends on; fix the order by hand"
+    last=$idx
+  done
+}
+put_kext() {  # put_kext SRC_KEXT BUNDLE_ID : copy a checked kext to the stick
+  local src=$1 id=$2 name; name=$(basename "$1")
+  [ -d "$src" ] || die "$src: not found"
+  [ "$($PB -c 'Print :CFBundleIdentifier' "$src/Contents/Info.plist")" = "$id" ] || die "$src is not $id"
+  rm -rf "${E:?}/Kexts/$name" && cp -R "$src" "$E/Kexts/" || die "kext copy failed ($name)"
+  echo "$name $(find "$E/Kexts/$name/Contents/MacOS" -type f -exec shasum -a 256 {} + | cut -c1-64)"
 }
 first_switch() {  # remember the UVM profile's boot-args exactly, once
   [ -f "$STATE" ] && return
@@ -120,9 +154,21 @@ k1)
   (cd "$KD" && shasum -a 256 -c SHA256SUMS >/dev/null) || die "$KD: XnuNvgRM.kext does not match its SHA256SUMS"
   [ "$($PB -c 'Print :CFBundleIdentifier' "$KD/XnuNvgRM.kext/Contents/Info.plist")" = com.theformidable.xnu-nvg.NVGRM ] \
     || die "$KD/XnuNvgRM.kext is not NVGRM"
+  set -- "XnuNvgRM.kext|Contents/MacOS/XnuNvgRM|K1: NVGRM (xnu-nvg)"
+  if [ -n "$DISPLAY_DIR" ]; then
+    DK=$DISPLAY_DIR/NVGDisplay.kext; [ -d "$DK" ] || die "$DISPLAY_DIR: no NVGDisplay.kext (kernel/display/build_kext.sh)"
+    set -- "$@" "NVGDisplay.kext|Contents/MacOS/NVGDisplay|K1: NVGDisplay, NVKMS (xnu-nvg)"
+  fi
+  if [ -n "$NVGFB_DIR" ]; then
+    NK=$NVGFB_DIR/NVGFramebuffer.kext; [ -d "$NK" ] || NK=$NVGFB_DIR/target/NVGFramebuffer.kext
+    [ -d "$NK" ] || die "$NVGFB_DIR: no NVGFramebuffer.kext (kernel/nvgfb/build_kext.sh target ... OUT)"
+    set -- "$@" "NVGFramebuffer.kext|Contents/MacOS/NVGFramebuffer|K1: NVGFramebuffer on NVGDisplay (xnu-nvg)"
+  fi
   backup; first_switch
-  rm -rf "$E/Kexts/XnuNvgRM.kext" && cp -R "$KD/XnuNvgRM.kext" "$E/Kexts/" || die "kext copy failed"
-  enable_only XnuNvgRM.kext Contents/MacOS/XnuNvgRM "K1: NVGRM (xnu-nvg)"
+  put_kext "$KD/XnuNvgRM.kext" com.theformidable.xnu-nvg.NVGRM
+  [ -z "$DISPLAY_DIR" ] || put_kext "$DK" com.theformidable.xnu-nvg.NVGDisplay
+  [ -z "$NVGFB_DIR" ] || put_kext "$NK" com.theformidable.xnu-nvg.NVGFramebuffer
+  enable_set "$@"
   set_profile k1 "$(profile_args "$F1DROP" "$K1ARGS")"
   ;;
 f1)
@@ -131,9 +177,8 @@ f1)
   [ "$($PB -c 'Print :CFBundleIdentifier' "$FK/Contents/Info.plist")" = com.theformidable.xnu-nvg.NVGFramebufferBridge ] \
     || die "$FK is not the NVGFramebuffer bridge"
   backup; first_switch
-  rm -rf "$E/Kexts/NVGFramebufferBridge.kext" && cp -R "$FK" "$E/Kexts/" || die "kext copy failed"
-  echo "f1 kext sha256 $(shasum -a 256 "$E/Kexts/NVGFramebufferBridge.kext/Contents/MacOS/NVGFramebuffer" | cut -c1-64)"
-  enable_only NVGFramebufferBridge.kext Contents/MacOS/NVGFramebuffer "F1: NVGFramebuffer bridge (xnu-nvg)"
+  put_kext "$FK" com.theformidable.xnu-nvg.NVGFramebufferBridge
+  enable_set "NVGFramebufferBridge.kext|Contents/MacOS/NVGFramebuffer|F1: NVGFramebuffer bridge (xnu-nvg)"
   set_profile f1 "$(profile_args "$F1DROP $K1ARGS" "$F1ARGS")"
   ;;
 uvm)
@@ -143,7 +188,7 @@ uvm)
   n=$(kadd_list); i=0
   while [ $i -lt "$n" ]; do
     b=$(kadd_get $i BundlePath)
-    case "$b" in XnuNvgRM.kext|NVGFramebufferBridge.kext) $PB -c "Set :Kernel:Add:$i:Enabled false" "$C";; esac
+    case "$OURS" in *" $b "*) $PB -c "Set :Kernel:Add:$i:Enabled false" "$C";; esac
     case " $disabled " in *" $b "*) $PB -c "Set :Kernel:Add:$i:Enabled true" "$C";; esac
     i=$((i + 1))
   done

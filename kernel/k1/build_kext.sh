@@ -108,8 +108,13 @@ big=$(awk '$1>4096' "$O/frames.txt" | wc -l | tr -d ' ')
 if command -v kextutil >/dev/null; then
   kextutil -n -t -print-diagnostics "$B" > "$O/kextutil.txt" 2>&1; say "check kextutil -n -t: rc $? (kextutil.txt, no load)"
 fi
-for s in nvidia_get_rm_ops; do
-  xcrun nm -gU "$B/Contents/MacOS/XnuNvgRM" | grep -q " _$s$" && say "export $s: yes" || say "export $s: not yet (NVGDisplay)"
-done
+# NVGDisplay links against these (kernel/display/d0/nvgdisplay-layer-needs-macho.txt when present)
+need=nvidia_get_rm_ops
+[ -f "$X/../display/d0/nvgdisplay-layer-needs-macho.txt" ] && \
+  need="$need $(grep -E '^nvxnu_kpi_[A-Za-z0-9_]+$' "$X/../display/d0/nvgdisplay-layer-needs-macho.txt" | sort -u | tr '\n' ' ')"
+xcrun nm -gU "$B/Contents/MacOS/XnuNvgRM" | awk '{print $3}' | sed 's/^_//' | sort -u > "$O/exports.txt"
+miss=0; for s in $need; do grep -qx "$s" "$O/exports.txt" || { say "  export missing: $s"; miss=$((miss + 1)); }; done
+say "check exports for NVGDisplay: $(echo $need | wc -w | tr -d ' ') needed, $miss missing (exports.txt)"
+[ "$miss" = 0 ] || fail=1
 [ "$fail" = 0 ] && say "K1 BUILD PASS" || say "K1 BUILD FAIL"
 exit $fail

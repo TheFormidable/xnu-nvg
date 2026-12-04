@@ -132,15 +132,18 @@ Perfiles del stick (`kernel/k1/k1_usb.sh`):
 | perfil | Kernel → Add | boot-args |
 |---|---|---|
 | uvm | como lo dejó `uvm_exp_usb.sh` | los guardados en el primer cambio |
-| k1 | solo `XnuNvgRM.kext` | guardados − `nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1` + `-v keepsyms=1 debug=0x100 -nvoff -nmdrmoff xnvg=1 xnvgcrumb=1` |
+| k1 | `XnuNvgRM.kext` (+ `NVGDisplay.kext` con `--display`, + `NVGFramebuffer.kext` con `--nvgfb`, en ese orden) | guardados − `nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1` + `-v keepsyms=1 debug=0x100 -nvoff -nmdrmoff xnvg=1 xnvgcrumb=1` |
 | f1 | solo `NVGFramebufferBridge.kext` | guardados − `nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1` + `-v keepsyms=1 nvgfb=1` (sin `-nvoff`) |
 
 ## 7. Después de K1
 
-- NVGDisplay (PR #27): ganchos `nvxnu_modeset_probe` tras `rm_notify_gpu_addition` y `nvxnu_modeset_remove` al
-  principio de la retirada, y exportar `nvidia_get_rm_ops` y las `nvxnu_kpi_*` que lista su
-  `nvgdisplay-layer-needs-macho.txt`. Se integra cuando ese PR se fusione; `build_kext.sh` ya comprueba que
-  `nvidia_get_rm_ops` se exporta.
+- NVGDisplay (PR #27, fusionado en esta rama): `nvxnu_modeset_probe` tras `rm_notify_gpu_addition` y
+  `nvxnu_modeset_remove` antes de tomar el bloqueo de dispositivos, donde `nv-pci.c` llama a `nvidia_modeset_probe` y
+  `nvidia_modeset_remove`. Son no-ops mientras NVGDisplay no registre sus callbacks, así que el escalón (a) no cambia.
+  `build_kext.sh` comprueba que `nvidia_get_rm_ops` y las 31 `nvxnu_kpi_*` de `nvgdisplay-layer-needs-macho.txt` se
+  exportan. Escalera de NVGDisplay en la misma ventana: (a) K1 solo; (b) `k1_usb.sh k1 BUILD --display OUT_D` (K1 +
+  NVGDisplay: NVKMS carga y aparece el nub; lectura con `kernel/display/d2-check.sh TAG`); (c) además
+  `--nvgfb OUT_F` (NVGFramebuffer nativo). (b) y (c) solo si (a) pasa.
 - NVGAccelerator (PR #28, §7 de su diseño): operaciones RM de cliente de kernel exportadas a otros kexts, consultas de
   propiedad (índice RMT → tarea, cliente RM → tarea) y conexiones RMT abiertas por el acelerador para procesos con
   sandbox, con los selectores 0-5 de XnuNvgRMT. No hace match junto a NVRM ni antes de que XnuNvgRM esté publicado.
