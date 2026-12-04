@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin|--a3|--api] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
+# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin|--a3|--api|--kcache] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
 # compute binary takes a key donated with its own layout, but hp (the graphics pair) refuses the donor keys even with
 # its own create info (COMPILE_REQUIRED), while the stage keys come out the same. One process each (P14, NVG_PB_GFX=4):
 # the keys of P11's create info with the shaders named (gv/gf: hp's own g.vert/g.frag; gv2/gf2: same interface, other
@@ -23,9 +23,12 @@
 # vertex and twj, the twin of a3.twin (air2nvvm's reflection of a3Frag's live reads), a2 the same with tw3 (by hand)
 # --api (pb26): pb-api-run.sh, nvg_s3_pipeline end to end (Isaac, 2026-12-04 05:27Z: new rounds are modes of the
 # scripts the Mac's allow rule lists)
+# --kcache TAG [SECONDS] [KEYFILE] (pb27): pb-api-run.sh --cache, the persistent key cache across processes, and with an
+# earlier round's runs/<tag>/s3keys.bin as KEYFILE, across a reboot
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, hN/probe.log}.
 set -u
 [ "${1:-}" = --api ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "$@"; }
+[ "${1:-}" = --kcache ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "${1:?tag}" "${2:-60}" --cache ${3:+"$3"}; }
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb
 VAR=0; [ "${1:-}" = --varyings ] && { VAR=1; shift; }

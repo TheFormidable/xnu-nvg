@@ -136,3 +136,15 @@ pb26 (`pb-gkey-run.sh --api pb26 60`, which runs pb-api-run.sh: new rounds are m
 VkPipeline out; keys donated with the pipeline's own create info, the graphics ones with the twin of the fragment's
 reflection, and cached per shape: layout, render pass and subpass, twin). P15 takes the NVuc back out of pb18's m1/m2
 and pb25's a3 blobs: c1 compute (two kernels, one donation), g1 graphics twice (one donation).
+Result (2026-12-04 05:29Z, rc 0, guard clean): PB PASS on both. g1: pipeline 0 in 111 ms with one donation, pipeline 1
+in 0.05 ms reusing it, both draw 4096/4096. c1: both kernels 4096/4096 but two donations: the probe makes the layout
+again for each kernel, and the cache compared layouts by handle.
+
+pb27 (`pb-gkey-run.sh --kcache pb27 60`; after a reboot `pb-gkey-run.sh --kcache pb27b 60 runs/pb27/s3keys.bin`): S3's
+production cache (Isaac, 2026-12-04 05:28Z: option A with a persistent cache per interface, layout, GPU and driver
+version). `native/inproc/nvg_s3_keycache.c` files keys under (kind, layout id, twin id) with the layout id hashed from the
+create infos (so c1's two equal layouts share a donation) and the twin id from the canonical twin (equivalent fragment
+interfaces share one), in a file tied to vendor, device, driver version, pipelineCacheUUID and the global key; a cached
+key the driver refuses is donated again (refusals counted). c1 and g1 on an empty runs/TAG/s3keys.bin must show one
+donation each; c2 and g2, new processes, none (loaded 2, refusals 0). With the earlier file after a reboot: no donation
+and no refusal means the keys survive a reboot.
