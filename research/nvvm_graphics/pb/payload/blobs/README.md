@@ -198,3 +198,9 @@ nvg_glvc_with_state: the object stage as a compute stage, the mesh stage with me
 gl_FragCoord.xy live), and the NVuc NVIDIA's compiler makes of each on the CPU (task: the driver's ISBEWR header and
 payload writes; mesh: ISBERD.ATTR.32 [0x20], and [0x24] in tc); <n>-2 is g.frag's NVuc (= ms-0). The probe compiles
 <n>-0/-1.glvc in its own process and calls nvg_s3_task_pipeline (keys of slot 6, 7 and 1, kind NVG_S3_KC_TASK).
+
+pb37 and pb38 results (2026-12-04 08:27Z, RTX 5050, 08102c7, guard clean, PASS): pb37 dobj/eobj/dchk/echk 4096/4096 (air2nvvm's
+object functions, model 5267, and payload meshes, 5268, under the hook and from their binaries alone). pb38 t1: tk-0/-1
+compiled in the probe's process = the cloud's NVuc; nvg_s3_task_pipeline 129.9 ms with one donation, then 0.089 ms, both
+4096/4096; t2 (tc, a new process): keys loaded from s3keys.bin (184 bytes), no donation, 0.736 and 0.071 ms, 4096/4096.
+Captures: /mnt/project-files/pb37.tgz, pb38.tgz.
