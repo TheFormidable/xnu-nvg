@@ -38,6 +38,10 @@ SPLICE = ('dp', 'cgopts', 'opt', 'local', 'records')
 # sections the driver's NVuc may carry for code ours does not have: 16 and 0x1210 are BRX jump tables (c[0x1]),
 # 21 comes with local memory (LDL/STL). Ours without them sets up nothing for them; any other difference refuses.
 OPTIONAL_SECTIONS = {16, 21, 0x1210}  # the interposer's default (NVG_AIR2NVVM_SPLICE)
+# sections that describe subroutines: in the driver's simdOps (n7g 037) 58 lists two code ranges (offset, size) that
+# its CALL.REL targets, 55 has one record per function (aux 3: the entry and the two) and 83 and 23 come with them.
+# Ours is a single function: with no 58 of its own it has no CALL and nothing these sections would describe.
+SUBROUTINE_SECTIONS = {23, 55, 58, 83}
 
 
 def sections(b):
@@ -177,7 +181,8 @@ def main():
         mine, theirs = sorted({k for k, _ in sections(ub)}), sorted({k for k, _ in sections(rb)})
         rec['nvuc_sections'] = mine
         extra, missing = sorted(set(mine) - set(theirs)), sorted(set(theirs) - set(mine))
-        if extra or set(missing) - OPTIONAL_SECTIONS:
+        optional = OPTIONAL_SECTIONS | (SUBROUTINE_SECTIONS if 58 not in mine else set())
+        if extra or set(missing) - optional:
             rec['status'] = 'nvuc sections differ'
             rec['reason'] = f'ours {mine} vs driver {theirs}'
             os.remove(o + '.glvc')
