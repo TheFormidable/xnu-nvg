@@ -214,7 +214,7 @@ Regla de NVGA: las llamadas del user client y de la familia entran con el lock d
 |---|---|---|---|
 | **A0** | este diseño, ABI, núcleo y prueba de host | nube | 99/99 en host, CI verde |
 | **A1** ✓ | censo de user clients, propiedades de NVAccel, imports de NVAccel, copia de los dos kernel collections de 26.7.3 | Mac, solo lectura, sin reinicio | hecho 2026-12-04: §2.6 y `interop/iofam2-25G342.json` |
-| **A2** | (tabla de 26.7.3 ya hecha en A1) capa familia en C++ generada desde la tabla, con reenvío de las 30 ranuras privadas; el kext compila y enlaza con el SDK 26.5 con todos los indefinidos exportados | nube + Mac (solo compilar) | 0 indefinidos privados |
+| **A2** | (tabla de 26.7.3 ya hecha en A1) capa familia en C++ generada desde la tabla, con reenvío de las 30 ranuras privadas; el kext compila y enlaza con el SDK 26.5 con todos los indefinidos exportados. **Nube hecha** (`NVGA-A2-capa-familia.md`): 14 bases y 10 clases NVGA iguales ranura a ranura en el objeto; falta el lote del Mac | nube + Mac (solo compilar) | 0 indefinidos privados |
 | **A3** | arranque USB K1: NVGRM + NVGA cargados, sin el NVRM ni el NVAccel del fork. Offscreen: IOSurface en VRAM, export, import en Vulkan, lectura por CPU idéntica, 100 ciclos sin fugas | Mac, USB, por SSH | imagen idéntica a la referencia de CPU, contadores a cero |
 | **A4** | holds con callback de semáforo; esperas de la familia; muerte de procesos a mitad de frame | Mac, USB | cero frames leídos a medias (oráculo de MetalTest) |
 | **A5** | display pipe con flips de NVGDisplay en una pantalla de la RTX 5050 | Mac, USB, pantalla física | imagen en pantalla, vblank, sin tearing |
@@ -229,3 +229,5 @@ A3 a A6 se agrupan con las ventanas de K1 de NVGRM para reiniciar lo menos posib
 3. **Propiedad de la pantalla**: NVGFramebuffer y NVGA deben compartir un único dispositivo KAPI; dos dueños de modeset se pisan.
 4. **El ICD y el export a descriptor**: el import de un descriptor exportado desde otro cliente (el del kernel) no está probado todavía en el Mac **[P, A3]**; el camino de concesión validado queda como respaldo.
 5. **Copias de page-off por BAR1**: lentas en lectura; aceptables para capturas, no para vídeo de alta tasa. El copy engine es la mejora prevista.
+6. **Tipos de retorno no registrados en el mangling** (A2): la capa generada declara `uint64_t` donde no conoce el tipo; exacto en x86_64 para enteros, punteros, bool y void, no para float ni struct por valor. Mitigación: antes de implementar cada ranura se comprueba cómo usa el retorno quien la llama (`NVGA-A2-capa-familia.md` §6).
+7. **Raíces del SDK frente al KC** (A2): una ranura reservada que el SDK nombre distinto; la sonda en modo SDK lo detecta al comparar nombres exactos.

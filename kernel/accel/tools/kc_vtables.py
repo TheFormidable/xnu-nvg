@@ -101,6 +101,8 @@ class KC:
         if o is None:
             return None
         raw = struct.unpack_from('<Q', self.d, o)[0]
+        if raw >> 40 == 0xffffff:   # already an absolute kernel address (the kernel's own data in the boot KC)
+            return {'raw': raw, 'target_off': raw - self.base, 'level': None, 'auth': 0, 'absolute': True}
         if self.pointer_format == 11:
             target = raw & 0x3fffffff
             level = (raw >> 30) & 3
@@ -129,7 +131,7 @@ def vtables(kc, bundle, classes=None, others=None, level=0):
             if s is None or s['raw'] == 0:
                 break
             if s['target_off'] is not None:
-                if s['level'] == level:
+                if s['level'] == level or s.get('absolute'):
                     tgt = kc.base + s['target_off']
                     name = names.get(tgt)
                 else:

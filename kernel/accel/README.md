@@ -2,7 +2,9 @@
 
 The IOAccelerator of xnu-nvg: what WindowServer, IOSurface and Metal.framework open for the card, replacing the
 fork's NVAccel.kext on top of NVGRM (NVIDIA's RM 620.70.06) and NVGDisplay (NVIDIA's NVKMS). Phase A0: design,
-user-client ABI, the core state machines and their host test. Nothing here is built as a kext or loaded yet.
+user-client ABI, the core state machines and their host test. Phase A2: the C++ layer of IOAcceleratorFamily2
+generated from the table, checked slot for slot on the compiled object, and the kext skeleton (it refuses to start;
+nothing is loaded yet).
 
 | path | what |
 |---|---|
@@ -12,3 +14,7 @@ user-client ABI, the core state machines and their host test. Nothing here is bu
 | `host/run_host.sh` | host test under ASan and UBSan (CI) |
 | `tools/kc_vtables.py`, `tools/iofam_contract.py` | interoperability table of IOAcceleratorFamily2 from a Mac's own kernel collections |
 | `interop/iofam2-25G342.json` | that table for macOS 26.7.3 (25G342), IOAcceleratorFamily2 487.4.4 |
+| `docs/NVGA-A2-capa-familia.md` | phase A2: superclasses, pure-slot names, the generator, the vtable check, the two unnamed slots |
+| `tools/gen_family_headers.py` | table -> `kext/gen/iofam2_<build>.h` (slot order, sizes, family overrides, private-slot forwarders) |
+| `tools/check_vtable_obj.py` | reads `__ZTV<class>` relocations of a Mach-O object and compares every slot with the table |
+| `kext/` | NVGAccelerator.kext A2: classes, probe gates, Info.plist, `build_kext.sh` (Mac), `host_check.sh` (CI) |
