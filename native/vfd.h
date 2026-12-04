@@ -57,6 +57,7 @@ int nvg_vfd_va_dup(nvg_vfd,struct nvg_dup55 *);
 #define NVG_UVM_OBJ_CHANNEL 2
 #define NVG_UVM_OBJ_MEMORY  3
 int nvg_vfd_uvm_client(uint32_t client);
+int nvg_vfd_uvm_sole_client(uint32_t *client);
 int nvg_vfd_uvm_object(uint32_t client,int kind,uint32_t guest,uint32_t *native);
 /* UVM_REGISTER_GPU_VASPACE succeeded for the client's UVM-owned VA space on the connection with this serial
  * (uvm_fd.c); UVM_UNREGISTER_GPU_VASPACE ends every registration of that connection. */
