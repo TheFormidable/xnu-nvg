@@ -5,9 +5,10 @@
 # config.plist is kept next to it (config.plist.<date>.bak) and in ~/nullmoth-claude/k1/stick-backups/.
 #
 #   kernel/k1/k1_usb.sh status [VOLUME]
-#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--amfioff] [--inert|--nokext] [VOLUME]
+#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--amfioff] [--inert|--nokext] [--without "ARGS"] [VOLUME]
 #                                                --amfioff adds amfi_get_out_of_my_way=1; --inert injects XnuNvgRM with
-#                                                xnvg=0 (gate closed); --nokext injects no NVIDIA kext (bisection)
+#                                                xnvg=0 (gate closed); --nokext injects no NVIDIA kext (bisection);
+#                                                --without "-nmdrmoff debug=0x100" leaves those K1 boot-args out (bisection)
 #                                                KEXT_DIR holds XnuNvgRM.kext and SHA256SUMS (build_kext.sh's OUT_DIR);
 #                                                --display adds NVGDisplay.kext (kernel/display/build_kext.sh OUT) and
 #                                                --nvgfb NVGFramebuffer.kext (nvgfb/build_kext.sh target OUT), loaded in
@@ -44,12 +45,13 @@ F1ARGS="-v keepsyms=1 nvgfb=1 nvgfbpattern=1"   # nvgfbpattern=1: NVGFB paints c
 die() { echo "STOP: $*" >&2; exit 1; }
 cmd=${1:?status, k1, f1 or uvm}; shift
 KD=""; case "$cmd" in k1|f1) KD=${1:?KEXT_DIR}; shift;; esac
-DISPLAY_DIR=""; NVGFB_DIR=""; AMFIOFF=0; K1MODE=run
+DISPLAY_DIR=""; NVGFB_DIR=""; AMFIOFF=0; K1MODE=run; WITHOUT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --amfioff) AMFIOFF=1; shift;;          # Isaac 2026-12-04: amfi_get_out_of_my_way=1 amfi=0x80, this boot only
     --inert) K1MODE=inert; shift;;         # bisect: XnuNvgRM injected but its gate closed (xnvg=0)
     --nokext) K1MODE=nokext; shift;;       # bisect: the K1 boot-args with no NVIDIA kext injected at all
+    --without) WITHOUT=${2:?--without "ARGS"}; shift 2;;   # bisect: these K1 boot-args left out (this boot only)
     --display) DISPLAY_DIR=${2:?--display DIR}; shift 2;;
     --nvgfb) NVGFB_DIR=${2:?--nvgfb DIR}; shift 2;;
     *) break;;
@@ -180,6 +182,11 @@ k1)
   args=$K1ARGS; name=k1
   [ "$K1MODE" = inert ] && { args=$(echo "$args" | sed 's/xnvg=1/xnvg=0/'); name=k1-inert; }
   [ "$K1MODE" = nokext ] && name=k1-nokext
+  for t in $WITHOUT; do
+    case " $K1ARGS " in *" $t "*) ;; *) die "--without $t: not a K1 boot-arg ($K1ARGS)";; esac
+    case "$t" in xnvg=1) [ "$K1MODE" = run ] && die "--without xnvg=1: use --inert";; esac
+    args=$(echo " $args " | sed "s/ $t / /g; s/^ //; s/ $//"); name="$name-no$(echo "$t" | sed 's/^-//; s/=.*//')"
+  done
   [ "$AMFIOFF" = 1 ] && { args="$args amfi_get_out_of_my_way=1 amfi=0x80"; name="$name-amfioff"; }
   set_profile "$name" "$(profile_args "$F1DROP xnvg=0 xnvg=1 amfi_get_out_of_my_way=1 amfi=0x80" "$args")"
   ;;
