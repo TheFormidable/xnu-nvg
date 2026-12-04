@@ -385,3 +385,22 @@ redistribuye) y compara instrucción por instrucción con el NVuc del driver del
   pipeline.
   Ventana n11: 45 de 45 sin fallos, 54 sustituciones con `state` y `layout`, y escena a 340,1 FPS frente a 139,1 del
   driver, con el mismo PSNR que en n10.
+
+### 11j. Reglas de layout por etapa y huella del layout (2026-12-04)
+
+- La captura P6 de pb2 (otro layout de compute) mostró que el tipo de descriptor y el slot de banco de una entrada
+  del layout son por etapa: palabra 1+modelo y 15+modelo (vertex, tess control, tess eval, geometry, fragment,
+  compute = modelo de ejecución). Las reglas usaban la palabra 1, que solo coincide en MetalTest.
+- También mostró que w41 (fin de la región kind 0x30 del set: 0x250 en MetalTest, 0x40 en pb2) y w44 son
+  propiedades del layout entero. Una regla "const" derivada de un único layout no vale para otro.
+- `derive_resolved.py` guarda ahora la huella de cada layout del que salen las reglas (FNV-1a 64 de las entradas no
+  nulas con su set y binding, `layout_fp`; `lr_fp` en C). `resolve_layout.py` y `layout_resolve.h` rechazan un
+  layout de ese modelo con otra huella, en vez de aplicar reglas de otro layout.
+- Con el contexto por etapa, w28 de la textura en el banco cierra como `2 + bit 2 del slot` (regla nueva `bit`):
+  999 de 1001 pares; los 2 abiertos son cuentas de miembros compuestos, que siguen siendo de air2nvvm.
+  `resolve_layout.py --check`: 39 de 39 shaders iguales al splice (antes 37; entran textureWrite y texBufferWrite).
+  C y Python escriben GLVC idénticos en los 34 casos con layout volcado, y rechazan igual un layout alterado.
+- Límite: en el layout de MetalTest las dos hipótesis (paridad del binding y bit 2 del slot) coinciden en todos los
+  bindings de textura (32+n, 480+n) y solo difieren en 0x19, 0x1b, 0x1d y 0x1f, que MetalTest usa para buffers. La
+  huella impide aplicar la regla a otro layout. P6 no la desempata: en compute sus texel buffers e imagen van al
+  heap (tipo 0x30, w28 = 0), no al banco. Para otro layout (NVGMetal) hay que derivar de nuevo desde su captura.

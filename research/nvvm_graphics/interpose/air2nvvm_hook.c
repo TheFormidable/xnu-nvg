@@ -362,7 +362,7 @@ static int layout_records(unsigned char *t, uint32_t n, const struct shader *s, 
     if (!g_rules_loaded) {
         g_rules_loaded = 1;
         if (!env("NVG_AIR2NVVM_RULES") || lr_load(env("NVG_AIR2NVVM_RULES"), &g_rules)) logf_("rules %s: cannot load", env("NVG_AIR2NVVM_RULES") ? env("NVG_AIR2NVVM_RULES") : "(NVG_AIR2NVVM_RULES unset)");
-        else logf_("rules %s: %zu", env("NVG_AIR2NVVM_RULES"), g_rules.n);
+        else logf_("rules %s: %zu, %zu pipeline layouts", env("NVG_AIR2NVVM_RULES"), g_rules.n, g_rules.nfp);
     }
     pthread_mutex_unlock(&g_lock);
     if (!g_rules.n) { snprintf(note, cap, "layout: no rules loaded"); return -1; }
