@@ -144,6 +144,22 @@ Las cabeceras de NVIDIA y las de `Kernel.framework` no conviven en la misma unid
   - Una GPU es accesible si el proceso que llama tiene abierta una conexión RMT con ella. Linux pregunta lo mismo con ficheros abiertos.
   - La información de SO de un cliente es su conexión, y solo coincide con la GPU de esa conexión mientras siga abierta.
 
+## Prueba de enlace en el Mac
+
+`xcrun ld -r` une el objeto del RM de K0c y los 23 objetos de la capa en un solo objeto de kernel (`nvrm-xnu.o`, 17 MB), sin símbolos duplicados. Quedan 99 sin definir, y todos tienen un origen conocido:
+
+| origen | símbolos |
+|---|---|
+| com.apple.kpi.libkern (con `__bzero` y `memcmp`) | 38 |
+| com.apple.kpi.iokit | 24 |
+| com.apple.kpi.mach | 20 |
+| com.apple.kpi.bsd | 8 |
+| kext com.apple.iokit.IOPCIFamily (métodos de `IOPCIDevice`) | 7 |
+| `libkmod.a` del SDK (`OSKextGetCurrentIdentifier`) | 1 |
+| com.apple.kpi.unsupported (`cpu_number`) | 1 |
+
+Ninguno viene de com.apple.kpi.private. Esto es lo que K1 tendría que declarar en `OSBundleLibraries`. No se cargó nada.
+
 ## Firmware, capacidades y lo que macOS no tiene (sexto tramo)
 
 - **Firmware GSP.** Los nombres salen de `nv-firmware.h` de NVIDIA (por ejemplo `gsp_ga10x.bin` para Blackwell). El kext los llevará en `Contents/Resources` y los pide con `OSKextRequestResource`, con un límite de 60 s porque la petición pasa por el demonio de gestión de kexts. El firmware es de NVIDIA, del paquete del driver 620.70.06; el repositorio no lo incluye. **Riesgo para K1:** el GSP pesa decenas de MB y hay que comprobar que esa vía los admite. Si no, irían en un kext de firmware aparte.
