@@ -45,6 +45,30 @@ en K1 sin pantalla, y la familia sirve sus user clients: dispositivo, compartido
   `nvga-rm-version` y `nvga-slots`, un diccionario con cuántas veces la familia llamó a cada ranura (las rechazadas,
   además, una línea en el log). La primera prueba física dice así exactamente qué falta, sin depender del log.
 
+### 2.1 A4: `nvga-selectors`, quién llama a qué
+
+Para saber qué piden WindowServer y Metal a la familia, y qué les rechaza, sin root, sin el log del kernel y sin dtrace,
+NVGA publica junto a `nvga-slots` (rama `claude/nvga-a4-selectors`, sobre A3m):
+
+- `nvga-selectors`: `{"<proceso> <cliente> <selector>": {"calls": n, "0x<código>": n, …, "other-errors": n}}`. Los
+  clientes son `Device2`, `Shared2`, `CommandQueue`, `Surface` y `2DContext`. Se guardan hasta 4 códigos de error
+  distintos por registro; los demás se suman en `other-errors`. Un éxito (0) solo cuenta en `calls`.
+- La apertura de cada user client (`IOGraphicsAccelerator2::newUserClient`) cuenta como `"<proceso> open type <t>"`,
+  con su resultado. Así se ven también los clientes que la familia crea ella misma y NVGA no puede subclasificar: la
+  display pipe (tipo 4), SurfaceMTL (0x20), GL drawable (9) y memory info (0x21). Tipos en 25G342, leídos del
+  `newUserClient` de la familia: 0 superficie, 1/3/7 `newContext(tipo)`, 2 contexto 2D, 5 dispositivo, 6 compartido,
+  8 cola de comandos.
+- `nvga-selectors-total` (todas las llamadas) y `nvga-selectors-dropped` (llamadas sin registro libre; la tabla tiene 256).
+
+Cómo: `newDevice`, `newSharedUserClient` y `newCommandQueue` de la familia son `new IOAccelDevice2` (0x188 bytes),
+`new IOAccelSharedUserClient2` (0x168) y `new IOAccelCommandQueue` (0x6a8), nada más. NVGA los sustituye por
+`NVGADevice`, `NVGASharedUserClient` y `NVGACommandQueue`: la misma clase de la familia, del mismo tamaño, con un
+`externalMethod` que llama al de la familia con los mismos argumentos, cuenta y devuelve su resultado sin tocarlo.
+`NVGASurface` y `NVGA2DContext` hacen lo mismo. Las tres clases nuevas están en `interop/iofam2-25G342.json`, leídas de
+los kernel collections de 25G342 como las demás (las clases que ya estaban no cambian), y `host_check.sh` comprueba su
+vtable slot a slot. La tabla (`kext/nvga_selstat.h`) no usa locks ni memoria dinámica en el camino del que llama, y
+tiene prueba de host con hilos (`host/run_host.sh`, ASan, UBSan y TSan).
+
 ## 3. Qué hace cada ranura en A3m
 
 El trabajo de GPU del plugin va por el ICD Vulkan propietario sobre RMT: sus `MTLBuffer` son memoria Vulkan
@@ -114,6 +138,7 @@ En K1, con `nvga=1 nvgaccel=1` en los boot-args del stick:
 
 1. `ioreg -r -c NVGAccelerator -l`: `nvga-state` = `started`, `nvga-rm-version` = `620.70.06`, propiedades de §2,
    `nvga-slots`. WindowServer con el mismo pid que antes.
+   Con A4 instalado, también `nvga-selectors`: lo que WindowServer abre y llama sin que nadie haga nada.
 2. MetalTest sin armar Metal, con el plugin y MetalTest de §5 (comando del hilo MetalTest, `s145/metaltest-run.sh`).
    Después, otra vez `ioreg` para `nvga-slots`.
 3. Solo si 2 no crea el dispositivo por falta de `MetalPluginName`: `sudo nvga_ctl metal on`, repetir 2, y

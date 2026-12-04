@@ -15,6 +15,7 @@
 // aborted ("Failed to create MetalDevice") and kept restarting. Root arms it after login (`nvga_ctl metal on`), and
 // only processes started after that see the Metal device.
 #include "NVGAccelerator.h"
+#include "nvga_selstat.h"
 #include <IOKit/IOLib.h>
 #include <IOKit/IOBufferMemoryDescriptor.h>
 #include <IOKit/IORangeAllocator.h>
@@ -27,6 +28,7 @@
 #include <libkern/c++/OSBoolean.h>
 #include <libkern/c++/OSDictionary.h>
 #include <libkern/c++/OSNumber.h>
+#include <sys/proc.h>
 #include <sys/sysctl.h>
 #include <string.h>
 
@@ -136,6 +138,67 @@ OSObject *nvgak::new_task(NVGAccelerator *a)
     return t;
 }
 
+// A4, "nvga-selectors" (nvga_selstat.h): every call of the user clients NVGA subclasses, and every open, by process.
+// Static (zero-filled, 256 records) so that it never needs an allocation or a lock on the caller's path, and lives as
+// long as the kext: a user client can still be closing after stop().
+static struct nvga_selstat g_selstat;
+
+void nvgak::count_call(unsigned kind, uint32_t selector, IOReturn rc)
+{
+    char name[NVGA_SELSTAT_NAME];
+    bzero(name, sizeof(name));
+    proc_selfname(name, (int) sizeof(name));
+    nvga_selstat_hit(&g_selstat, kind, selector, name, (uint32_t) rc);
+}
+
+// {"<process> <client> <selector>": {"calls": n, "<error code>": n, ..., "other-errors": n}}; the open of a client
+// is "<process> open type <t>". Plus nvga-selectors-total and nvga-selectors-dropped (no free record).
+static void nvga_publish_selectors(NVGAccelerator *a, uint64_t total)
+{
+    OSDictionary *d = OSDictionary::withCapacity(64);
+    if (!d)
+        return;
+    for (unsigned i = 0; i < NVGA_SELSTAT_SLOTS; i++) {
+        struct nvga_selstat_rec *r = &g_selstat.rec[i];
+        uint64_t key = __atomic_load_n(&r->key, __ATOMIC_ACQUIRE);
+        if (!key || !__atomic_load_n(&r->ready, __ATOMIC_ACQUIRE))
+            continue;
+        OSDictionary *e = OSDictionary::withCapacity(2 + NVGA_SELSTAT_RCS);
+        if (!e)
+            break;
+        char k[64];
+        unsigned kind = nvga_selstat_kind(key);
+        snprintf(k, sizeof(k), "%s %s%s %u", r->name, nvga_selstat_kind_name(kind), kind == NVGA_UC_OPEN ? " type" : "",
+                 nvga_selstat_selector(key));
+        if (OSNumber *n = OSNumber::withNumber(__atomic_load_n(&r->calls, __ATOMIC_RELAXED), 64)) {
+            e->setObject("calls", n);
+            n->release();
+        }
+        for (unsigned j = 0; j < NVGA_SELSTAT_RCS; j++) {
+            uint32_t code = __atomic_load_n(&r->rc_code[j], __ATOMIC_ACQUIRE);
+            if (!code)
+                continue;
+            char c[16];
+            snprintf(c, sizeof(c), "0x%08x", code);
+            if (OSNumber *n = OSNumber::withNumber(__atomic_load_n(&r->rc_n[j], __ATOMIC_RELAXED), 64)) {
+                e->setObject(c, n);
+                n->release();
+            }
+        }
+        if (uint64_t other = __atomic_load_n(&r->rc_other, __ATOMIC_RELAXED))
+            if (OSNumber *n = OSNumber::withNumber(other, 64)) {
+                e->setObject("other-errors", n);
+                n->release();
+            }
+        d->setObject(k, e);
+        e->release();
+    }
+    a->setProperty("nvga-selectors", d);
+    d->release();
+    a->setProperty("nvga-selectors-total", total, 64);
+    a->setProperty("nvga-selectors-dropped", __atomic_load_n(&g_selstat.dropped, __ATOMIC_RELAXED), 64);
+}
+
 // "nvga-slots": {slot name: calls}, refreshed every 2 s while the total changes, from a timer on NVGA's own work loop
 // (not the family's). IOTimerEventSource, because thread_call_cancel_wait, the safe way to stop a thread call, is a
 // private kernel symbol that kmutil refuses to link (13th K1 preparation, 2026-12-04).
@@ -159,6 +222,11 @@ static void nvga_publish(OSObject *owner, IOTimerEventSource *timer)
         }
         a->published_hits = total;
     }
+    uint64_t calls = __atomic_load_n(&g_selstat.total, __ATOMIC_RELAXED);
+    if (calls != a->published_calls) {
+        nvga_publish_selectors(a, calls);
+        a->published_calls = calls;
+    }
     if (timer)
         timer->setTimeoutMS(2000);
 }
@@ -175,6 +243,7 @@ bool NVGAccelerator::start(IOService *provider)
     publisher = nullptr;
     publisher_loop = nullptr;
     published_hits = 0;
+    published_calls = 0;
     metal_armed = false;
 
     IOPCIDevice *pci = OSDynamicCast(IOPCIDevice, provider);

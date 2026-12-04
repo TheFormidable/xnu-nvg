@@ -21,7 +21,14 @@ uint64_t stamp_memory(NVGAccelerator *a, unsigned int *count);
 OSObject *new_task(NVGAccelerator *a);
 // the started accelerator (one GPU); NULL before start() succeeds and after stop()
 NVGAccelerator *accelerator();
+// A4: count one user client call or open in "nvga-selectors" (nvga_selstat.h), under the calling process's name
+void count_call(unsigned kind, uint32_t selector, IOReturn rc);
 }
+
+// The externalMethod of every user client NVGA subclasses: the family's own, unchanged, counted by selector and result.
+#define NVGA_COUNTED_EXTERNAL_METHOD \
+    IOReturn externalMethod(unsigned int selector, IOExternalMethodArguments *args, IOExternalMethodDispatch *dispatch, \
+                            OSObject *target, void *reference) override;
 
 class NVGAccelerator final : public IOGraphicsAccelerator2 {
     OSDeclareDefaultStructors(NVGAccelerator)
@@ -30,6 +37,12 @@ public:
     bool start(IOService *provider) override;
     void stop(IOService *provider) override;
     IOReturn setProperties(OSObject *properties) override;   // root only: {"nvga-metal": true/false} (nvga_ctl metal)
+    // A4: the family's own, counted per client type and result (nvga-selectors, kind "open")
+    IOReturn newUserClient(task *owner, void *security, unsigned int type, IOUserClient **handler) override;
+    // A4: the family's three user clients that NVGA subclasses only to count their selectors
+    nvga_ret_t newDevice() override;
+    nvga_ret_t newSharedUserClient() override;
+    nvga_ret_t newCommandQueue() override;
     NVGA_IOFAM_PURE_IOGraphicsAccelerator2
     NVGA_IOFAM_FORWARD_IOGraphicsAccelerator2
 
@@ -43,6 +56,7 @@ public:
     void *publisher;                 // IOTimerEventSource *: publishes nvga-slots
     void *publisher_loop;            // IOWorkLoop *: NVGA's own, for that timer
     uint64_t published_hits;
+    uint64_t published_calls;        // nvga-selectors: g_selstat.total when last published
     bool metal_armed;
 };
 
@@ -63,6 +77,7 @@ public:
 class NVGASurface final : public IOAccelLegacySurface {
     OSDeclareDefaultStructors(NVGASurface)
 public:
+    NVGA_COUNTED_EXTERNAL_METHOD
     NVGA_IOFAM_PURE_IOAccelLegacySurface
     NVGA_IOFAM_FORWARD_IOAccelLegacySurface
 };
@@ -70,6 +85,7 @@ public:
 class NVGA2DContext final : public IOAccel2DContext2 {
     OSDeclareDefaultStructors(NVGA2DContext)
 public:
+    NVGA_COUNTED_EXTERNAL_METHOD
     NVGA_IOFAM_PURE_IOAccel2DContext2
     NVGA_IOFAM_FORWARD_IOAccel2DContext2
 };
@@ -109,9 +125,36 @@ public:
     NVGA_IOFAM_FORWARD_IOAccelTask
 };
 
+// A4: the family's own user clients, unchanged but for externalMethod, which counts each call (nvga-selectors). Same
+// size as the family class: the factories above allocate them in its place.
+class NVGADevice final : public IOAccelDevice2 {
+    OSDeclareDefaultStructors(NVGADevice)
+public:
+    NVGA_COUNTED_EXTERNAL_METHOD
+    NVGA_IOFAM_PURE_IOAccelDevice2
+    NVGA_IOFAM_FORWARD_IOAccelDevice2
+};
+
+class NVGASharedUserClient final : public IOAccelSharedUserClient2 {
+    OSDeclareDefaultStructors(NVGASharedUserClient)
+public:
+    NVGA_COUNTED_EXTERNAL_METHOD
+    NVGA_IOFAM_PURE_IOAccelSharedUserClient2
+    NVGA_IOFAM_FORWARD_IOAccelSharedUserClient2
+};
+
+class NVGACommandQueue final : public IOAccelCommandQueue {
+    OSDeclareDefaultStructors(NVGACommandQueue)
+public:
+    NVGA_COUNTED_EXTERNAL_METHOD
+    NVGA_IOFAM_PURE_IOAccelCommandQueue
+    NVGA_IOFAM_FORWARD_IOAccelCommandQueue
+};
+
 // class name = family base, for check_vtable_obj.py --obj and build_kext.sh
 #define NVGA_KEXT_CLASSES \
     "NVGAccelerator=IOGraphicsAccelerator2 NVGAEventMachine=IOAccelEventMachineFast2 " \
     "NVGADisplayMachine=IOAccelLegacyDisplayMachine NVGASurface=IOAccelLegacySurface NVGA2DContext=IOAccel2DContext2 " \
     "NVGAResource=IOAccelResource2 NVGAVidMemory=IOAccelVidMemory NVGASysMemory=IOAccelSysMemory " \
-    "NVGAMemoryMap=IOAccelMemoryMap NVGATask=IOAccelTask"
+    "NVGAMemoryMap=IOAccelMemoryMap NVGATask=IOAccelTask NVGADevice=IOAccelDevice2 " \
+    "NVGASharedUserClient=IOAccelSharedUserClient2 NVGACommandQueue=IOAccelCommandQueue"
