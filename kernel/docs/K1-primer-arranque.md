@@ -366,18 +366,3 @@ especificación PCIe:
   traduce la dirección de la consola (antigua BAR1 + d) a la nueva BAR1 + d, así el RM la reconoce como suya
   (NV_IS_CONSOLE_MAPPED), conserva su mapeo al principio de BAR1 y NVKMS tiene superficie de consola (vtFb) para
   RestoreConsole. Sin esto, mover BAR1 dejaría a NVGDisplay sin consola que devolver.
-
-## 14. Sexto arranque K1 (2026-12-04 ~17:40Z, build12 + display-out12 + NVGAControl)
-
-La pantalla mostró el texto verboso hasta "PCI configuration end" y la carga de AHCI, y luego se quedó negra. A los
-278 s de arranque, WindowServer provocó un pánico en `IOFramebuffer::open + 0x56b` (puntero nulo, CR2 = 0), dentro de
-`IOFramebuffer::newUserClient`. El informe de pánico muestra los boot-args **cortados en 255 bytes**, terminando en
-`xnvgbar1=0`: la dirección de BAR1 y los boot-args de NVGFB que iban detrás se perdieron, así que D-K32 no actuó
-(`xnvgbar1=0` = no mover) y este arranque repitió la BAR1 de 64 MiB.
-
-### D-K33. Boot-args dentro de 255 bytes
-
-- El perfil K1 quita de los boot-args guardados del perfil UVM los que solo leen el NVKMS del fork y el kext UVM, que
-  no cargan en K1: `-nvkmsnosmooth` y `nvguvm.*`.
-- `k1_usb.sh k1` se niega a escribir boot-args de más de 255 bytes y dice cuántos son, para no volver a perder los
-  últimos sin aviso. `kextlog=0x7E` es el primero que conviene quitar si no caben.
