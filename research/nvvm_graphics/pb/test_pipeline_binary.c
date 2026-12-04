@@ -1,0 +1,390 @@
+/* Group A, S3 probe: does NVIDIA's proprietary ICD (libnvg_vulkan.dylib, in process) export and re-accept
+ * pipeline and shader binaries through the public API, and what is inside them? Read-only use of the API: nothing
+ * here writes the vendor image, and every binary given back to the driver is one this same driver exported, unless
+ * NVG_PB_IN names a file (phase P5), which is how a later round will hand it a binary carrying air2nvvm's own code.
+ *
+ *   P0  properties: pipelineCacheUUID, VkPhysicalDevicePipelineBinaryPropertiesKHR, shaderBinaryUUID/version
+ *   P1  compute pipeline from SPIR-V (pb.comp: d[g] = g*mul + add, push constants), CAPTURE_DATA; dispatch, check
+ *       every word; vkGetPipelineKeyKHR (global and of this pipeline); vkCreatePipelineBinariesKHR from the pipeline;
+ *       vkGetPipelineBinaryDataKHR -> pb-<i>.key / pb-<i>.bin in the current directory
+ *   P2  the binaries re-created from those files (VkPipelineBinaryKeysAndDataKHR), a pipeline from them
+ *       (VkPipelineBinaryInfoKHR) with the SPIR-V stage still given; dispatch with other push values, check
+ *   P3  (NVG_PB_NOSPIRV=1) the same, the stage's module VK_NULL_HANDLE: the spec ignores the stage when binaries are
+ *       given; if the driver agrees, no SPIR-V reaches it at all
+ *   P4  VK_EXT_shader_object: vkCreateShadersEXT from SPIR-V, vkGetShaderBinaryDataEXT -> so-0.bin, a shader re-created
+ *       from that binary (VK_SHADER_CODE_TYPE_BINARY_EXT), bound with vkCmdBindShadersEXT; dispatch, check
+ *   P5  (NVG_PB_IN=<prefix>, reading <prefix>.key and <prefix>.bin) a pipeline from that binary alone (stage module
+ *       VK_NULL_HANDLE when NVG_PB_NOSPIRV=1); dispatch with NVG_PB_EXPECT="mul,add" (default 3,1), check
+ *
+ * Timings of every create are printed: a pipeline from a binary should not compile. Under NVG_LINK_INTERPOSE with
+ * the air2nvvm hook in capture mode, the hook's log says whether P2..P5 lowered any SPIR-V (it must not).
+ * Any failed submission or fence exits 3 at once, without freeing objects the GPU may still use. */
+#define VK_NO_PROTOTYPES
+#include <vulkan/vulkan.h>
+#include <dlfcn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+#include "pb_spv.h"
+
+#ifndef VK_KHR_pipeline_binary
+#error "these Vulkan headers have no VK_KHR_pipeline_binary (set NVG_VULKAN_INCLUDE to newer headers)"
+#endif
+
+typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
+#define N 4096u
+#define FAIL(...) do { printf("PB FAIL " __VA_ARGS__); printf("\n"); fflush(stdout); return 2; } while (0)
+#define UNCERTAIN(...) do { printf("PB UNCERTAIN " __VA_ARGS__); printf("\n"); fflush(stdout); _exit(3); } while (0)
+
+static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+static void hex(const char *label, const uint8_t *p, size_t n) {
+    printf("%s=", label); for (size_t i = 0; i < n; i++) printf("%02x", p[i]); printf("\n");
+}
+static int save(const char *path, const void *p, size_t n) {
+    FILE *f = fopen(path, "wb"); if (!f) return -1;
+    size_t w = fwrite(p, 1, n, f); return fclose(f) || w != n ? -1 : 0;
+}
+static void *load(const char *path, size_t *n) {
+    FILE *f = fopen(path, "rb"); if (!f) return NULL;
+    fseek(f, 0, SEEK_END); long l = ftell(f); fseek(f, 0, SEEK_SET);
+    void *p = l > 0 ? malloc((size_t)l) : NULL;
+    if (!p || fread(p, 1, (size_t)l, f) != (size_t)l) { free(p); fclose(f); return NULL; }
+    fclose(f); *n = (size_t)l; return p;
+}
+/* where a few known byte strings sit in a blob: the SPIR-V magic, our SPIR-V itself, ELF, and short ASCII runs */
+static void scan(const char *label, const uint8_t *p, size_t n) {
+    static const uint8_t spv_magic[4] = { 0x03, 0x02, 0x23, 0x07 }, elf[4] = { 0x7f, 'E', 'L', 'F' };
+    printf("%s bytes=%zu", label, n);
+    for (size_t i = 0; i + 4 <= n; i++) {
+        if (!memcmp(p + i, spv_magic, 4)) printf(" spirv_magic@0x%zx", i);
+        if (!memcmp(p + i, elf, 4)) printf(" elf@0x%zx", i);
+        if (i + sizeof pb_spv <= n && !memcmp(p + i, pb_spv, sizeof pb_spv)) printf(" our_spirv@0x%zx", i);
+    }
+    printf("\n%s ascii:", label);
+    int shown = 0;
+    for (size_t i = 0; i < n && shown < 24;) {
+        size_t j = i; while (j < n && p[j] >= 0x20 && p[j] < 0x7f) j++;
+        if (j - i >= 6) { printf(" @0x%zx'%.*s'", i, (int)(j - i > 40 ? 40 : j - i), (const char *)p + i); shown++; }
+        i = j + 1;
+    }
+    printf("\n");
+    hex(label, p, n < 64 ? n : 64);
+}
+
+struct ctx {
+    VkDevice dev; VkQueue q; VkCommandPool pool; VkBuffer buf; VkDeviceMemory mem; uint32_t *ptr;
+    VkDescriptorSetLayout dsl; VkPipelineLayout pl; VkDescriptorSet set;
+    PFN_vkAllocateCommandBuffers AllocateCommandBuffers; PFN_vkBeginCommandBuffer BeginCommandBuffer;
+    PFN_vkEndCommandBuffer EndCommandBuffer; PFN_vkCmdBindPipeline CmdBindPipeline;
+    PFN_vkCmdBindDescriptorSets CmdBindDescriptorSets; PFN_vkCmdPushConstants CmdPushConstants;
+    PFN_vkCmdDispatch CmdDispatch; PFN_vkCmdPipelineBarrier CmdPipelineBarrier; PFN_vkCreateFence CreateFence;
+    PFN_vkQueueSubmit QueueSubmit; PFN_vkWaitForFences WaitForFences; PFN_vkDestroyFence DestroyFence;
+    PFN_vkFreeCommandBuffers FreeCommandBuffers; PFN_vkCmdBindShadersEXT CmdBindShadersEXT;
+};
+
+/* one dispatch of N invocations with the pipeline or the compute shader object, then every word checked */
+static int run(struct ctx *c, const char *phase, VkPipeline pipe, VkShaderEXT sh, uint32_t mul, uint32_t add) {
+    memset(c->ptr, 0x5a, N * 4);
+    VkCommandBufferAllocateInfo cai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, c->pool, 0, 1 };
+    VkCommandBuffer cmd; if (c->AllocateCommandBuffers(c->dev, &cai, &cmd)) FAIL("%s command buffer", phase);
+    VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, 1, NULL };
+    c->BeginCommandBuffer(cmd, &cbi);
+    if (pipe) c->CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    else { VkShaderStageFlagBits st = VK_SHADER_STAGE_COMPUTE_BIT; c->CmdBindShadersEXT(cmd, 1, &st, &sh); }
+    c->CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, c->pl, 0, 1, &c->set, 0, NULL);
+    uint32_t pc[2] = { mul, add };
+    c->CmdPushConstants(cmd, c->pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, pc);
+    c->CmdDispatch(cmd, N / 64, 1, 1);
+    VkMemoryBarrier mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT };
+    c->CmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+    c->EndCommandBuffer(cmd);
+    VkFenceCreateInfo fci = { VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+    VkFence fence; if (c->CreateFence(c->dev, &fci, NULL, &fence)) FAIL("%s fence", phase);
+    VkSubmitInfo si = { VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL, 0, NULL, NULL, 1, &cmd, 0, NULL };
+    VkResult r;
+    if ((r = c->QueueSubmit(c->q, 1, &si, fence))) UNCERTAIN("%s submit %d", phase, r);
+    if ((r = c->WaitForFences(c->dev, 1, &fence, VK_TRUE, 5000000000ull))) UNCERTAIN("%s fence %d", phase, r);
+    c->DestroyFence(c->dev, fence, NULL); c->FreeCommandBuffers(c->dev, c->pool, 1, &cmd);
+    uint32_t ok = 0, first_bad = UINT32_MAX;
+    for (uint32_t i = 0; i < N; i++) { if (c->ptr[i] == i * mul + add) ok++; else if (first_bad == UINT32_MAX) first_bad = i; }
+    printf("%s dispatch mul=%u add=%u: %u/%u words", phase, mul, add, ok, N);
+    if (first_bad != UINT32_MAX) printf(" (first wrong word %u = 0x%08x)", first_bad, c->ptr[first_bad]);
+    printf("\n"); fflush(stdout);
+    return ok == N ? 0 : 1;
+}
+
+int main(int argc, char **argv) {
+    const char *lib = argc > 1 ? argv[1] : "build/libnvg_vulkan.dylib";
+    int nospirv = getenv("NVG_PB_NOSPIRV") && atoi(getenv("NVG_PB_NOSPIRV"));
+    const char *in = getenv("NVG_PB_IN");
+    uint32_t emul = 3, eadd = 1;
+    if (getenv("NVG_PB_EXPECT") && sscanf(getenv("NVG_PB_EXPECT"), "%u,%u", &emul, &eadd) != 2) FAIL("NVG_PB_EXPECT is mul,add");
+    void *h = dlopen(lib, RTLD_NOW | RTLD_LOCAL);
+    if (!h) FAIL("dlopen %s", dlerror());
+    VkResult (*neg)(uint32_t *) = (VkResult (*)(uint32_t *))dlsym(h, "vk_icdNegotiateLoaderICDInterfaceVersion");
+    PFN_icd_gipa gipa = (PFN_icd_gipa)dlsym(h, "vk_icdGetInstanceProcAddr");
+    if (!neg || !gipa) FAIL("exports");
+    uint32_t v = 5; VkResult r = neg(&v);
+    if (r) FAIL("negotiate %d", r);
+    VkInstance inst = VK_NULL_HANDLE;
+    PFN_vkCreateInstance CreateInstance = (PFN_vkCreateInstance)gipa(NULL, "vkCreateInstance");
+    VkApplicationInfo ai = { VK_STRUCTURE_TYPE_APPLICATION_INFO, NULL, "xnu-nvg-pb", 1, "xnu-nvg", 1, VK_API_VERSION_1_3 };
+    VkInstanceCreateInfo ici = { VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, NULL, 0, &ai, 0, NULL, 0, NULL };
+    if (!CreateInstance || (r = CreateInstance(&ici, NULL, &inst)) || !inst) FAIL("vkCreateInstance %d", r);
+#define I(n) PFN_vk##n n = (PFN_vk##n)gipa(inst, "vk" #n); if (!n) FAIL("missing vk" #n);
+    I(EnumeratePhysicalDevices) I(GetPhysicalDeviceProperties2) I(GetPhysicalDeviceFeatures2) I(GetPhysicalDeviceQueueFamilyProperties)
+    I(GetPhysicalDeviceMemoryProperties) I(CreateDevice) I(GetDeviceProcAddr)
+    uint32_t n = 0; EnumeratePhysicalDevices(inst, &n, NULL);
+    VkPhysicalDevice pd; if (n != 1) FAIL("physical count %u", n);
+    EnumeratePhysicalDevices(inst, &n, &pd);
+
+    /* P0 */
+    VkPhysicalDeviceShaderObjectPropertiesEXT sop = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_OBJECT_PROPERTIES_EXT };
+    VkPhysicalDevicePipelineBinaryPropertiesKHR pbp = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_BINARY_PROPERTIES_KHR, &sop };
+    VkPhysicalDeviceDriverProperties drv = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES, &pbp };
+    VkPhysicalDeviceProperties2 p2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &drv };
+    GetPhysicalDeviceProperties2(pd, &p2);
+    printf("P0 device=%s vendor=0x%x id=0x%x driver=%s (%s) driverID=%d\n", p2.properties.deviceName, p2.properties.vendorID,
+           p2.properties.deviceID, drv.driverName, drv.driverInfo, drv.driverID);
+    /* NVG_PB_ANY_DEVICE=1 only for the CPU self-test of this probe against another ICD (lavapipe in the cloud) */
+    if ((p2.properties.vendorID != 0x10de || p2.properties.deviceID != 0x2d83 || drv.driverID != VK_DRIVER_ID_NVIDIA_PROPRIETARY) &&
+        !(getenv("NVG_PB_ANY_DEVICE") && atoi(getenv("NVG_PB_ANY_DEVICE"))))
+        FAIL("not the proprietary NVIDIA driver on the RTX 5050");
+    hex("P0 pipelineCacheUUID", p2.properties.pipelineCacheUUID, 16);
+    hex("P0 shaderBinaryUUID", sop.shaderBinaryUUID, 16);
+    printf("P0 shaderBinaryVersion=%u pipelineBinaryInternalCache=%u InternalCacheControl=%u PrefersInternalCache=%u "
+           "PrecompiledInternalCache=%u CompressedData=%u\n", sop.shaderBinaryVersion, pbp.pipelineBinaryInternalCache,
+           pbp.pipelineBinaryInternalCacheControl, pbp.pipelineBinaryPrefersInternalCache,
+           pbp.pipelineBinaryPrecompiledInternalCache, pbp.pipelineBinaryCompressedData);
+    VkPhysicalDeviceShaderObjectFeaturesEXT sof = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_OBJECT_FEATURES_EXT };
+    VkPhysicalDevicePipelineBinaryFeaturesKHR pbf = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_BINARY_FEATURES_KHR, &sof };
+    VkPhysicalDeviceMaintenance5FeaturesKHR m5 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR, &pbf };
+    VkPhysicalDeviceFeatures2 f2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &m5 };
+    GetPhysicalDeviceFeatures2(pd, &f2);
+    printf("P0 features maintenance5=%u pipelineBinaries=%u shaderObject=%u\n", m5.maintenance5, pbf.pipelineBinaries, sof.shaderObject);
+    int any = getenv("NVG_PB_ANY_DEVICE") && atoi(getenv("NVG_PB_ANY_DEVICE"));
+    int pbok = m5.maintenance5 && pbf.pipelineBinaries;
+    if (!pbok && !any) FAIL("pipelineBinaries or maintenance5 not supported");
+    if (!pbok) printf("P0 self-test without pipeline binaries: P1 dispatch and P4 only\n");
+
+    VkPhysicalDeviceMemoryProperties mp; GetPhysicalDeviceMemoryProperties(pd, &mp);
+    uint32_t qn = 8; VkQueueFamilyProperties qf[8]; GetPhysicalDeviceQueueFamilyProperties(pd, &qn, qf);
+    uint32_t fam = UINT32_MAX; for (uint32_t i = 0; i < qn; i++) if (qf[i].queueFlags & VK_QUEUE_COMPUTE_BIT) { fam = i; break; }
+    if (fam == UINT32_MAX) FAIL("no compute family");
+    /* only the features this probe uses: maintenance5, pipelineBinaries, shaderObject when supported */
+    VkPhysicalDeviceShaderObjectFeaturesEXT sof_on = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_OBJECT_FEATURES_EXT, NULL, VK_TRUE };
+    VkPhysicalDevicePipelineBinaryFeaturesKHR pbf_on = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_BINARY_FEATURES_KHR,
+                                                          sof.shaderObject ? &sof_on : NULL, VK_TRUE };
+    VkPhysicalDeviceMaintenance5FeaturesKHR m5_on = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR,
+                                                      pbok ? (void *)&pbf_on : sof.shaderObject ? (void *)&sof_on : NULL, VK_TRUE };
+    const char *exts[3]; uint32_t nexts = 0;
+    if (m5.maintenance5) exts[nexts++] = "VK_KHR_maintenance5";
+    if (pbok) exts[nexts++] = "VK_KHR_pipeline_binary";
+    if (sof.shaderObject) exts[nexts++] = "VK_EXT_shader_object";
+    float prio = 1; VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, fam, 1, &prio };
+    VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, m5.maintenance5 ? (void *)&m5_on : NULL, 0, 1, &qci, 0, NULL,
+                               nexts, exts, NULL };
+    struct ctx c = {0};
+    if ((r = CreateDevice(pd, &dci, NULL, &c.dev)) || !c.dev) FAIL("vkCreateDevice %d", r);
+    VkDevice dev = c.dev;
+#define D(n) PFN_vk##n n = (PFN_vk##n)GetDeviceProcAddr(dev, "vk" #n); if (!n) FAIL("missing vk" #n);
+    D(GetDeviceQueue) D(CreateBuffer) D(GetBufferMemoryRequirements) D(AllocateMemory) D(BindBufferMemory) D(MapMemory)
+    D(CreateCommandPool) D(AllocateCommandBuffers) D(BeginCommandBuffer) D(EndCommandBuffer) D(CmdBindPipeline)
+    D(CmdBindDescriptorSets) D(CmdPushConstants) D(CmdDispatch) D(CmdPipelineBarrier) D(CreateFence) D(QueueSubmit)
+    D(WaitForFences) D(DestroyFence) D(FreeCommandBuffers) D(CreateShaderModule) D(CreateDescriptorSetLayout)
+    D(CreatePipelineLayout) D(CreateDescriptorPool) D(AllocateDescriptorSets) D(UpdateDescriptorSets)
+    D(CreateComputePipelines) D(DestroyPipeline) D(DestroyDevice)
+#define O(n) PFN_vk##n n = (PFN_vk##n)GetDeviceProcAddr(dev, "vk" #n); if (pbok && !n) FAIL("missing vk" #n);
+    O(CreatePipelineBinariesKHR) O(GetPipelineKeyKHR) O(GetPipelineBinaryDataKHR) O(ReleaseCapturedPipelineDataKHR)
+    O(DestroyPipelineBinaryKHR)
+    c.AllocateCommandBuffers = AllocateCommandBuffers; c.BeginCommandBuffer = BeginCommandBuffer; c.EndCommandBuffer = EndCommandBuffer;
+    c.CmdBindPipeline = CmdBindPipeline; c.CmdBindDescriptorSets = CmdBindDescriptorSets; c.CmdPushConstants = CmdPushConstants;
+    c.CmdDispatch = CmdDispatch; c.CmdPipelineBarrier = CmdPipelineBarrier; c.CreateFence = CreateFence; c.QueueSubmit = QueueSubmit;
+    c.WaitForFences = WaitForFences; c.DestroyFence = DestroyFence; c.FreeCommandBuffers = FreeCommandBuffers;
+    GetDeviceQueue(dev, fam, 0, &c.q);
+
+    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, N * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, 0, 0, NULL };
+    if (CreateBuffer(dev, &bi, NULL, &c.buf)) FAIL("buffer");
+    VkMemoryRequirements req; GetBufferMemoryRequirements(dev, c.buf, &req);
+    uint32_t mt = UINT32_MAX;
+    for (uint32_t i = 0; i < mp.memoryTypeCount; i++)
+        if ((req.memoryTypeBits & (1u << i)) && (mp.memoryTypes[i].propertyFlags & 6) == 6) { mt = i; break; }
+    VkMemoryAllocateInfo mai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, req.size, mt };
+    if (mt == UINT32_MAX || AllocateMemory(dev, &mai, NULL, &c.mem) || BindBufferMemory(dev, c.buf, c.mem, 0)) FAIL("memory");
+    if (MapMemory(dev, c.mem, 0, N * 4, 0, (void **)&c.ptr)) FAIL("map");
+    VkCommandPoolCreateInfo pci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, 0, fam };
+    if (CreateCommandPool(dev, &pci, NULL, &c.pool)) FAIL("command pool");
+    VkDescriptorSetLayoutBinding b0 = { 0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL };
+    VkDescriptorSetLayoutCreateInfo dlci = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, 1, &b0 };
+    if (CreateDescriptorSetLayout(dev, &dlci, NULL, &c.dsl)) FAIL("set layout");
+    VkPushConstantRange pcr = { VK_SHADER_STAGE_COMPUTE_BIT, 0, 8 };
+    VkPipelineLayoutCreateInfo plci = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 1, &c.dsl, 1, &pcr };
+    if (CreatePipelineLayout(dev, &plci, NULL, &c.pl)) FAIL("pipeline layout");
+    VkDescriptorPoolSize ps = { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1 };
+    VkDescriptorPoolCreateInfo dpci = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, 1, 1, &ps };
+    VkDescriptorPool dpool; if (CreateDescriptorPool(dev, &dpci, NULL, &dpool)) FAIL("descriptor pool");
+    VkDescriptorSetAllocateInfo dsai = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, dpool, 1, &c.dsl };
+    if (AllocateDescriptorSets(dev, &dsai, &c.set)) FAIL("descriptor set");
+    VkDescriptorBufferInfo dbi = { c.buf, 0, VK_WHOLE_SIZE };
+    VkWriteDescriptorSet wds = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, c.set, 0, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, NULL, &dbi, NULL };
+    UpdateDescriptorSets(dev, 1, &wds, 0, NULL);
+    VkShaderModuleCreateInfo smci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof pb_spv, pb_spv };
+    VkShaderModule sm; if (CreateShaderModule(dev, &smci, NULL, &sm)) FAIL("shader module");
+    int bad = 0;
+    double t0;
+
+    /* global key: changes with anything the driver folds into every binary */
+    if (pbok) {
+        VkPipelineBinaryKeyKHR gkey = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
+        r = GetPipelineKeyKHR(dev, NULL, &gkey);
+        printf("P1 global key rc=%d size=%u\n", r, gkey.keySize);
+        if (!r) hex("P1 global key", gkey.key, gkey.keySize);
+    } else if (in) FAIL("NVG_PB_IN needs pipeline binaries");
+
+    if (!in) {
+        /* P1 */
+        VkPipelineCreateFlags2CreateInfoKHR fl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, NULL,
+                                                   VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR };
+        VkComputePipelineCreateInfo cpci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, pbok ? &fl : NULL, 0,
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, sm, "main", NULL },
+            c.pl, VK_NULL_HANDLE, -1 };
+        VkPipelineCreateInfoKHR pinfo = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_INFO_KHR, &cpci };
+        VkPipelineBinaryKeyKHR pkey = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
+        if (pbok) {
+            r = GetPipelineKeyKHR(dev, &pinfo, &pkey);
+            printf("P1 pipeline key rc=%d size=%u\n", r, pkey.keySize);
+            if (!r) hex("P1 pipeline key", pkey.key, pkey.keySize);
+        }
+        VkPipeline pipe; t0 = now_ms();
+        if ((r = CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cpci, NULL, &pipe))) FAIL("P1 pipeline from SPIR-V %d", r);
+        printf("P1 pipeline from SPIR-V created in %.3f ms\n", now_ms() - t0);
+        bad |= run(&c, "P1", pipe, VK_NULL_HANDLE, 3, 1);
+        if (!pbok) { DestroyPipeline(dev, pipe, NULL); goto p4; }
+        VkPipelineBinaryHandlesInfoKHR hi = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_HANDLES_INFO_KHR };
+        VkPipelineBinaryCreateInfoKHR bci = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR, NULL, NULL, pipe, NULL };
+        if ((r = CreatePipelineBinariesKHR(dev, &bci, NULL, &hi))) FAIL("P1 count binaries %d", r);
+        printf("P1 binaries=%u\n", hi.pipelineBinaryCount);
+        if (!hi.pipelineBinaryCount || hi.pipelineBinaryCount > 8) FAIL("P1 unexpected binary count %u", hi.pipelineBinaryCount);
+        VkPipelineBinaryKHR bins[8]; hi.pPipelineBinaries = bins;
+        if ((r = CreatePipelineBinariesKHR(dev, &bci, NULL, &hi))) FAIL("P1 create binaries %d", r);
+        VkPipelineBinaryKeyKHR keys[8]; void *data[8]; size_t sizes[8];
+        for (uint32_t i = 0; i < hi.pipelineBinaryCount; i++) {
+            VkPipelineBinaryDataInfoKHR di = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_DATA_INFO_KHR, NULL, bins[i] };
+            keys[i] = (VkPipelineBinaryKeyKHR){ VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
+            sizes[i] = 0;
+            if ((r = GetPipelineBinaryDataKHR(dev, &di, &keys[i], &sizes[i], NULL))) FAIL("P1 binary %u size %d", i, r);
+            data[i] = malloc(sizes[i]);
+            if (!data[i] || (r = GetPipelineBinaryDataKHR(dev, &di, &keys[i], &sizes[i], data[i]))) FAIL("P1 binary %u data %d", i, r);
+            char path[64], label[32];
+            snprintf(label, sizeof label, "P1 binary %u", i);
+            hex(label, keys[i].key, keys[i].keySize);
+            scan(label, data[i], sizes[i]);
+            snprintf(path, sizeof path, "pb-%u.key", i);
+            if (save(path, keys[i].key, keys[i].keySize)) FAIL("write %s", path);
+            snprintf(path, sizeof path, "pb-%u.bin", i);
+            if (save(path, data[i], sizes[i])) FAIL("write %s", path);
+            DestroyPipelineBinaryKHR(dev, bins[i], NULL);
+        }
+        VkReleaseCapturedPipelineDataInfoKHR rel = { VK_STRUCTURE_TYPE_RELEASE_CAPTURED_PIPELINE_DATA_INFO_KHR, NULL, pipe };
+        ReleaseCapturedPipelineDataKHR(dev, &rel, NULL);
+        DestroyPipeline(dev, pipe, NULL);
+
+        /* P2 and P3: binaries re-created from the files just written, with and without the SPIR-V stage */
+        uint32_t nb = hi.pipelineBinaryCount;
+        for (int phase = 2; phase <= (nospirv ? 3 : 2); phase++) {
+            VkPipelineBinaryKeyKHR k2[8]; VkPipelineBinaryDataKHR d2[8]; void *buf2[8];
+            for (uint32_t i = 0; i < nb; i++) {
+                char path[64]; size_t kn = 0, dn = 0;
+                snprintf(path, sizeof path, "pb-%u.key", i);
+                void *kb = load(path, &kn);
+                snprintf(path, sizeof path, "pb-%u.bin", i);
+                buf2[i] = load(path, &dn);
+                if (!kb || !buf2[i] || kn > VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR) FAIL("P%d read pb-%u", phase, i);
+                k2[i] = (VkPipelineBinaryKeyKHR){ VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR, NULL, (uint32_t)kn };
+                memcpy(k2[i].key, kb, kn); free(kb);
+                d2[i] = (VkPipelineBinaryDataKHR){ dn, buf2[i] };
+            }
+            VkPipelineBinaryKeysAndDataKHR kd = { nb, k2, d2 };
+            VkPipelineBinaryKHR b2[8];
+            VkPipelineBinaryHandlesInfoKHR h2 = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_HANDLES_INFO_KHR, NULL, nb, b2 };
+            VkPipelineBinaryCreateInfoKHR bc2 = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR, NULL, &kd, VK_NULL_HANDLE, NULL };
+            t0 = now_ms();
+            if ((r = CreatePipelineBinariesKHR(dev, &bc2, NULL, &h2))) { printf("P%d binaries from data rc=%d\n", phase, r); bad = 1; continue; }
+            printf("P%d binaries from data created in %.3f ms\n", phase, now_ms() - t0);
+            VkPipelineBinaryInfoKHR pbi = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_INFO_KHR, NULL, nb, b2 };
+            VkComputePipelineCreateInfo c2 = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, &pbi, 0,
+                { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT,
+                  phase == 3 ? VK_NULL_HANDLE : sm, "main", NULL }, c.pl, VK_NULL_HANDLE, -1 };
+            VkPipeline p2pipe; t0 = now_ms();
+            r = CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &c2, NULL, &p2pipe);
+            printf("P%d pipeline from binaries%s rc=%d in %.3f ms\n", phase, phase == 3 ? " (no SPIR-V module)" : "", r, now_ms() - t0);
+            if (r) { bad = 1; continue; }
+            bad |= run(&c, phase == 2 ? "P2" : "P3", p2pipe, VK_NULL_HANDLE, 7, 5);
+            DestroyPipeline(dev, p2pipe, NULL);
+            for (uint32_t i = 0; i < nb; i++) { DestroyPipelineBinaryKHR(dev, b2[i], NULL); free(buf2[i]); }
+        }
+        for (uint32_t i = 0; i < nb; i++) free(data[i]);
+
+        /* P4 */
+    p4:
+        if (sof.shaderObject) {
+            D(CreateShadersEXT) D(GetShaderBinaryDataEXT) D(DestroyShaderEXT) D(CmdBindShadersEXT)
+            c.CmdBindShadersEXT = CmdBindShadersEXT;
+            VkShaderCreateInfoEXT sci = { VK_STRUCTURE_TYPE_SHADER_CREATE_INFO_EXT, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, 0,
+                VK_SHADER_CODE_TYPE_SPIRV_EXT, sizeof pb_spv, pb_spv, "main", 1, &c.dsl, 1, &pcr, NULL };
+            VkShaderEXT so; t0 = now_ms();
+            if ((r = CreateShadersEXT(dev, 1, &sci, NULL, &so))) { printf("P4 shader from SPIR-V rc=%d\n", r); bad = 1; }
+            else {
+                printf("P4 shader from SPIR-V created in %.3f ms\n", now_ms() - t0);
+                bad |= run(&c, "P4 spirv", VK_NULL_HANDLE, so, 3, 1);
+                size_t sn = 0; void *sb = NULL;
+                if ((r = GetShaderBinaryDataEXT(dev, so, &sn, NULL)) || !(sb = malloc(sn)) || (r = GetShaderBinaryDataEXT(dev, so, &sn, sb)))
+                    FAIL("P4 shader binary %d", r);
+                scan("P4 shader binary", sb, sn);
+                if (save("so-0.bin", sb, sn)) FAIL("write so-0.bin");
+                VkShaderCreateInfoEXT sci2 = sci; sci2.codeType = VK_SHADER_CODE_TYPE_BINARY_EXT; sci2.codeSize = sn; sci2.pCode = sb;
+                VkShaderEXT so2; t0 = now_ms();
+                r = CreateShadersEXT(dev, 1, &sci2, NULL, &so2);
+                printf("P4 shader from its binary rc=%d in %.3f ms\n", r, now_ms() - t0);
+                if (r) bad = 1;
+                else { bad |= run(&c, "P4 binary", VK_NULL_HANDLE, so2, 7, 5); DestroyShaderEXT(dev, so2, NULL); }
+                DestroyShaderEXT(dev, so, NULL); free(sb);
+            }
+        } else printf("P4 skipped: shaderObject not supported\n");
+    } else {
+        /* P5: a binary from files, which this process did not export */
+        char path[512]; size_t kn = 0, dn = 0;
+        snprintf(path, sizeof path, "%s.key", in); void *kb = load(path, &kn);
+        snprintf(path, sizeof path, "%s.bin", in); void *db = load(path, &dn);
+        if (!kb || !db || kn > VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR) FAIL("P5 read %s.{key,bin}", in);
+        VkPipelineBinaryKeyKHR k5 = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR, NULL, (uint32_t)kn };
+        memcpy(k5.key, kb, kn);
+        scan("P5 input", db, dn);
+        VkPipelineBinaryDataKHR d5 = { dn, db };
+        VkPipelineBinaryKeysAndDataKHR kd = { 1, &k5, &d5 };
+        VkPipelineBinaryKHR b5;
+        VkPipelineBinaryHandlesInfoKHR h5 = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_HANDLES_INFO_KHR, NULL, 1, &b5 };
+        VkPipelineBinaryCreateInfoKHR bc5 = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR, NULL, &kd, VK_NULL_HANDLE, NULL };
+        r = CreatePipelineBinariesKHR(dev, &bc5, NULL, &h5);
+        printf("P5 binary from %s rc=%d\n", in, r);
+        if (r) bad = 1;
+        else {
+            VkPipelineBinaryInfoKHR pbi = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_INFO_KHR, NULL, 1, &b5 };
+            VkComputePipelineCreateInfo c5 = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, &pbi, 0,
+                { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT,
+                  nospirv ? VK_NULL_HANDLE : sm, "main", NULL }, c.pl, VK_NULL_HANDLE, -1 };
+            VkPipeline p5; t0 = now_ms();
+            r = CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &c5, NULL, &p5);
+            printf("P5 pipeline rc=%d in %.3f ms\n", r, now_ms() - t0);
+            if (r) bad = 1;
+            else { bad |= run(&c, "P5", p5, VK_NULL_HANDLE, emul, eadd); DestroyPipeline(dev, p5, NULL); }
+            DestroyPipelineBinaryKHR(dev, b5, NULL);
+        }
+        free(kb); free(db);
+    }
+    DestroyDevice(dev, NULL);
+    printf("PB %s\n", bad ? "FAIL" : "PASS");
+    return bad ? 1 : 0;
+}
