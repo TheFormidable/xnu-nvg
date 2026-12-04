@@ -163,3 +163,25 @@ Con esto U2 queda en: compilar `nv_uvm_interface.c` y `nvidia-uvm` sobre ukc, m�
 (`src/nvxnu_uvm_dev.c`) con las cinco `nvidia_dev_*` y las dos pilas, el cambio del ISR, los tres `nv_schedule_uvm_*`
 y el sustituto de `src/nvxnu_uvm_absent.c`, que llama a `uvm_init`/`uvm_exit` y a las `file_operations` de
 `/dev/nvidia-uvm`. Nada de esto está compilado ni probado.
+
+## 8. Medida en la 5050: k1cu1 (11.º arranque K1, 2026-12-04, rama 73add3d, sin sudo)
+
+`s148/k1-cuinit.sh k1cu1`, lanzado por el hilo del arranque con la autorización escrita de Isaac. Ficheros:
+`~/nullmoth-claude/k1/cuda-gate/s148/runs/k1cu1/` y `s146/runs/s148-k1cu1/probe.log`.
+
+- rc 4 (cuInit no llega a terminar, como se esperaba). Líneas Xid/assert del kernel: 0 antes y 0 después.
+  WindowServer no cambió.
+- libcuda se carga (251 ms) y su tráfico RM va a NVGRM por xnvg-v1: `ALLOC64` de clase 0x41 (status 0), controles
+  0x101 y 0xd04 (status 0), mapeos persistentes, heap virtual y TSG nativos del driver Vulkan, todo con status 0.
+- `/dev/nvidia-uvm`: `ENODEV` (no hay servicio `XnuNvgUVM`). Es el único fallo nuevo respecto al stick con NullMoth,
+  y es el error real: no se finge un dispositivo. El device NVX no se crea (`vkCreateDevice` -3), igual que en U1.
+- Los rechazos del runtime que aparecen antes (`NV0000_CTRL_CMD_SYSTEM_GET_FEATURES` 0x1f0, el control 0x20810107 y
+  la ioctl 0xc0384627, todos con errno 95) ya salían igual en el stick (`s146/runs/s148-abi2f`), donde CUDA y NGX
+  pasaron después. No son de NVGRM. Quedan anotados aparte; no se habilitan sin medirlos.
+- `RES done rm_live=37`: objetos RM que el proceso tenía al llegar a la marca final, antes de salir. El cierre de las
+  conexiones RMT (`clientClose`) los libera al terminar el proceso; NVGRM no publica todavía un contador para
+  comprobarlo desde fuera.
+
+Conclusión: sobre NVGRM, la ruta de CUDA llega exactamente hasta `/dev/nvidia-uvm`. Lo que falta es U0–U2 (nvidia-uvm
+dentro del kext); el lado de usuario y el user client (U3) ya están. La repetición de cuInit con UVM (U4) necesita
+antes que U2 compile y enlace.
