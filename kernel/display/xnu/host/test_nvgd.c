@@ -439,6 +439,29 @@ static void test_console(void)
     CHECK(nvgd_console_start(0x100) == NVGD_CONSOLE_OFF, "console off after the module stops");
 }
 
+/* D-D15: the log ring behind the nub's nvg-log property */
+static char ringbuf[40000];
+static void test_log_ring(void)
+{
+    char small[16];
+    int i;
+
+    CHECK(nvgd_log_copy(ringbuf, sizeof(ringbuf)) == 0 && ringbuf[0] == 0, "ring empty before init");
+    nvgd_log_init();
+    nvkms_log(NVKMS_LOG_LEVEL_ERROR, "GPU:0: ", "first line");
+    CHECK(nvgd_log_copy(ringbuf, sizeof(ringbuf)) > 0 &&
+          strcmp(ringbuf, "nvidia-modeset: ERROR: GPU:0: first line\n") == 0, "a logged line is in the ring, as printed");
+    for (i = 0; i < 2000; i++)
+        nvkms_log(NVKMS_LOG_LEVEL_INFO, "", "filler line to wrap the ring");
+    nvkms_log(NVKMS_LOG_LEVEL_INFO, "", "last line");
+    CHECK(nvgd_log_copy(ringbuf, sizeof(ringbuf)) == 32768 && strstr(ringbuf, "first line") == NULL &&
+          strstr(ringbuf, "last line\n") != NULL && ringbuf[32768] == 0, "full ring keeps the newest 32 KiB");
+    CHECK(nvgd_log_copy(small, sizeof(small)) == 15 && strcmp(small, "set: last line\n") == 0,
+          "a short buffer gets the newest bytes");
+    nvgd_log_fini();
+    CHECK(nvgd_log_copy(small, sizeof(small)) == 0, "ring gone after fini");
+}
+
 int main(void)
 {
     test_queue();
@@ -446,6 +469,7 @@ int main(void)
     test_module_start();
     test_bar1();
     test_console();
+    test_log_ring();
     printf("NVGD host: %d passed, %d failed\n", pass, fail);
     return fail != 0;
 }
