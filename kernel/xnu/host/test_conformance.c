@@ -8,6 +8,7 @@
 #include "nv.h"
 #include "nvxnu_internal.h"
 #include "nvxnu_state.h"
+#include "nvxnu_glue.h"
 #include "events/gpu/gpu_event_defs.h"
 #include "nv-caps.h"
 #include <pthread.h>
@@ -273,6 +274,30 @@ int main(void)
     nv_printf(NV_DBG_INFO, "NVRM: info\n");
     nv_printf(NV_DBG_ERRORS, "NVRM: error %d\n", 7);
     CHECK(strcmp(nvxnu_host_log, "NVRM: error 7\n") == 0, "nv_printf filters by level");
+
+    /* K-UVM §14: the log ring behind the service's xnvg-log (nvxnu_kpi_log feeds it on XNU) */
+    {
+        static char big[NVXNU_LOG_RING + 1], line[64];
+        unsigned int i, n;
+
+        CHECK(nvxnu_log_ring_copy(buf, sizeof(buf)) == 0 && buf[0] == '\0', "log ring starts empty");
+        nvxnu_log_ring_put("NVRM: one\n");
+        nvxnu_log_ring_put("");
+        nvxnu_log_ring_put(NULL);
+        nvxnu_log_ring_put("<6>nvidia-uvm: two\n");
+        n = nvxnu_log_ring_copy(big, sizeof(big));
+        CHECK(n == 29 && strcmp(big, "NVRM: one\n<6>nvidia-uvm: two\n") == 0, "log ring keeps lines in order");
+        CHECK(nvxnu_log_ring_copy(buf, 5) == 4 && strcmp(buf, "wo\n") != 0 && strcmp(buf, "two\n") == 0,
+              "a short copy gives the newest bytes");
+        for (i = 0; i < 4000; i++) {   /* 4000 lines of 22 bytes: past 64 KiB, the oldest go */
+            snprintf(line, sizeof(line), "line %08u padding\n", i);
+            nvxnu_log_ring_put(line);
+        }
+        n = nvxnu_log_ring_copy(big, sizeof(big));
+        CHECK(n == NVXNU_LOG_RING && strstr(big, "NVRM: one") == NULL, "a full ring drops the oldest bytes");
+        CHECK(strcmp(big + n - 22, "line 00003999 padding\n") == 0, "a full ring keeps the newest line");
+        CHECK(nvxnu_log_ring_copy(NULL, 10) == 0 && nvxnu_log_ring_copy(buf, 0) == 0, "log ring copy argument checks");
+    }
 
     /* administrator, random */
     nvxnu_host_superuser = 1;

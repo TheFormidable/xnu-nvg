@@ -93,6 +93,22 @@ extern "C" void nvxnu_kpi_crumb(const char *stage, long long value)
     k1_crumb_nvram(text);
 }
 
+/* K-UVM §14: the layer's log ring (src/nvxnu_log.c: every message of the RM, ukc and nvidia-uvm), refreshed on every read
+ * of the registry, so `ioreg -r -c XnuNvgRM -d 1 -a` gives the whole tail of the boot even when the unified log shows
+ * none of the kernel's lines (the U4 boot). One more byte than the ring for the NUL. */
+bool XnuNvgRM::serializeProperties(OSSerialize *s) const
+{
+    XnuNvgRM *self = const_cast<XnuNvgRM *>(this);
+    char *buf = (char *)IOMalloc(NVXNU_LOG_RING + 1);
+
+    if (buf != nullptr) {
+        nvxnu_log_ring_copy(buf, NVXNU_LOG_RING + 1);
+        self->setProperty("xnvg-log", buf);
+        IOFree(buf, NVXNU_LOG_RING + 1);
+    }
+    return IOService::serializeProperties(s);
+}
+
 /* The personality already matches vendor 0x10de and class 0x03 (display); probe only rechecks the function is a
  * display controller, so an NVIDIA audio or USB function on the same card is never taken. */
 IOService *XnuNvgRM::probe(IOService *provider, SInt32 *score)
