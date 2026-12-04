@@ -30,6 +30,7 @@ struct nvgd_stats {
     unsigned long long ref_timers_dropped; /* ref-ptr timers refused: pool empty or a delay was asked (D-D5) */
     unsigned long long rm_calls;           /* nvkms_call_rm */
     unsigned int       ref_pool_free;      /* free entries of the ref-ptr timer pool now */
+    unsigned int       bar1_live;          /* BAR1 mappings held for NVGFramebuffer (nvg_display_mem_bar1) */
 };
 void nvgd_get_stats(struct nvgd_stats *s);
 

@@ -14,7 +14,10 @@
 #include "nv-kernel-rmapi-ops.h"
 #include "nvos.h"
 #include "kernel-open/common/inc/nv-modeset-interface.h"
+#include "nvkms-kapi-internal.h"
 #include "nvgd_glue.h"
+#include "nvgd_display.h"
+#include "nvgd_fb.h"
 #include "nvgd_q.h"
 #include "nvxnu_kpi.h"
 #include <stdio.h>
@@ -270,11 +273,113 @@ static void test_module_start(void)
     CHECK(strcmp(nvgd_kapi_version(), "620.70.06") == 0, "nub version string");
 }
 
+/* nvg_display_mem_bar1 (nvgd_fb.c): the table's bookkeeping. The four KAPI calls it makes are replaced by these
+ * doubles; nothing here stands for the RM or the GPU, and no address below is a real BAR1 address. */
+static int map_calls, unmap_calls, gc6_inc, gc6_dec, map_fail, gc6_fail;
+static void *last_unmapped;
+static NvBool dbl_map(const struct NvKmsKapiDevice *d, const struct NvKmsKapiMemory *m, NvKmsKapiMappingType t,
+                      void **addr)
+{
+    (void)d;
+    map_calls++;
+    if (map_fail || t != NVKMS_KAPI_MAPPING_TYPE_USER)
+        return NV_FALSE;
+    *addr = (void *)(NvUPtr)(0x10000000ull + ((NvU64)m->hRmHandle << 24));
+    return NV_TRUE;
+}
+static void dbl_unmap(const struct NvKmsKapiDevice *d, const struct NvKmsKapiMemory *m, NvKmsKapiMappingType t,
+                      const void *addr)
+{
+    (void)d; (void)m;
+    if (t == NVKMS_KAPI_MAPPING_TYPE_USER)
+        unmap_calls++;
+    last_unmapped = (void *)addr;
+}
+static NvBool dbl_gc6_inc(const struct NvKmsKapiDevice *d) { (void)d; if (gc6_fail) return NV_FALSE; gc6_inc++; return NV_TRUE; }
+static NvBool dbl_gc6_dec(const struct NvKmsKapiDevice *d) { (void)d; gc6_dec++; return NV_TRUE; }
+
+static void test_bar1(void)
+{
+    static struct NvKmsKapiDevice dev;
+    static struct NvKmsKapiMemory vid, sys, many[17];
+    struct NvKmsKapiFunctionsTable dbl;
+    struct nvgd_stats st;
+    NvU64 phys = 0, len = 0, phys2 = 0;
+    int i, ok;
+
+    CHECK(nvg_display_mem_bar1(&dev, &vid, &phys, &len) == NV_FALSE, "BAR1 refused before the module starts");
+    CHECK(nvgd_fb_init() == 0, "BAR1 table starts");
+    memset(&dbl, 0, sizeof(dbl));
+    dbl.mapMemory = dbl_map; dbl.unmapMemory = dbl_unmap;
+    dbl.gc6BlockerRefCntInc = dbl_gc6_inc; dbl.gc6BlockerRefCntDec = dbl_gc6_dec;
+    nvgd_fb_test_set_kapi(&dbl);
+
+    vid.hRmHandle = 1; vid.size = 3840ull * 2160 * 4; vid.isVidmem = NV_TRUE;
+    sys.hRmHandle = 2; sys.size = 4096; sys.isVidmem = NV_FALSE;
+    CHECK(nvg_display_mem_bar1(NULL, &vid, &phys, &len) == NV_FALSE && nvg_display_mem_bar1(&dev, NULL, &phys, &len) ==
+          NV_FALSE && nvg_display_mem_bar1(&dev, &vid, NULL, &len) == NV_FALSE, "BAR1 NULL arguments refused");
+    CHECK(nvg_display_mem_bar1(&dev, &sys, &phys, &len) == NV_FALSE && map_calls == 0, "sysmem has no BAR1 range");
+    dev.coherentGpuMemory = NV_TRUE;
+    CHECK(nvg_display_mem_bar1(&dev, &vid, &phys, &len) == NV_FALSE && map_calls == 0,
+          "coherent GPU: non-contiguous vidmem refused, as nvidia-drm");
+    dev.coherentGpuMemory = NV_FALSE;
+
+    CHECK(nvg_display_mem_bar1(&dev, &vid, &phys, &len) == NV_TRUE && phys == 0x11000000ull && len == vid.size,
+          "vidmem: USER mapping address and the allocation size");
+    CHECK(map_calls == 1 && gc6_inc == 1, "one mapping, GC6 blocker held");
+    CHECK(nvg_display_mem_bar1(&dev, &vid, &phys2, &len) == NV_TRUE && phys2 == phys && map_calls == 1 && gc6_inc == 1,
+          "a second call shares the mapping");
+    nvgd_get_stats(&st);
+    CHECK(st.bar1_live == 1, "stats: one live BAR1 mapping");
+    nvg_display_mem_bar1_put(&dev, &vid);
+    CHECK(unmap_calls == 0 && gc6_dec == 0, "first put keeps the mapping");
+    nvg_display_mem_bar1_put(&dev, &vid);
+    CHECK(unmap_calls == 1 && last_unmapped == (void *)(NvUPtr)phys && gc6_dec == 1, "last put unmaps, GC6 released");
+    nvgd_get_stats(&st);
+    CHECK(st.bar1_live == 0, "stats: none live");
+
+    CHECK(nvg_display_mem_bar1(&dev, &vid, &phys, &len) == NV_TRUE, "map again");
+    vid.hRmHandle = 3;   /* the same NvKmsKapiMemory freed and reallocated: not matched */
+    CHECK(nvg_display_mem_bar1(&dev, &vid, &phys2, &len) == NV_TRUE && phys2 != phys && map_calls == 3,
+          "a reused NvKmsKapiMemory gets its own mapping");
+    nvg_display_mem_bar1_put(&dev, &vid);
+    vid.hRmHandle = 1;
+    nvg_display_mem_bar1_put(&dev, &vid);
+    CHECK(unmap_calls == 3 && gc6_dec == 3, "both released");
+
+    map_fail = 1;
+    CHECK(nvg_display_mem_bar1(&dev, &vid, &phys, &len) == NV_FALSE && gc6_inc == 3, "RM refusal: nothing held");
+    map_fail = 0; gc6_fail = 1;
+    CHECK(nvg_display_mem_bar1(&dev, &vid, &phys, &len) == NV_FALSE && unmap_calls == 4,
+          "GC6 blocker refused: the mapping is undone");
+    gc6_fail = 0;
+    nvgd_get_stats(&st);
+    CHECK(st.bar1_live == 0, "stats: none live after refusals");
+
+    for (i = 0, ok = 0; i < 17; i++) {
+        many[i].hRmHandle = 0x10 + i; many[i].size = 4096; many[i].isVidmem = NV_TRUE;
+        ok += nvg_display_mem_bar1(&dev, &many[i], &phys, &len) == NV_TRUE;
+    }
+    CHECK(ok == 16, "16 live mappings, the 17th refused");
+    for (i = 0; i < 16; i++)
+        nvg_display_mem_bar1_put(&dev, &many[i]);
+    log_reset();
+    nvg_display_mem_bar1_put(&dev, &many[16]);
+    CHECK(strstr(nvxnu_host_log, "put without a mapping") != NULL, "put of an unknown memory is logged");
+
+    CHECK(nvg_display_mem_bar1(&dev, &vid, &phys, &len) == NV_TRUE, "map, then stop without put");
+    log_reset();
+    nvgd_fb_fini();
+    CHECK(strstr(nvxnu_host_log, "mapping never put") != NULL, "a missing put is reported at stop");
+    CHECK(nvg_display_mem_bar1(&dev, &vid, &phys, &len) == NV_FALSE, "BAR1 refused after the module stops");
+}
+
 int main(void)
 {
     test_queue();
     test_timers();
     test_module_start();
+    test_bar1();
     printf("NVGD host: %d passed, %d failed\n", pass, fail);
     return fail != 0;
 }
