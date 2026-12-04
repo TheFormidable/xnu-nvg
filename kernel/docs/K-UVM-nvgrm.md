@@ -325,3 +325,15 @@ Dos cambios:
 
 Falta compilar en el Mac `nvxnu_kpi_xnu.c` y `nvxnu_service.cpp`, que solo compilan contra Kernel.framework, y leer
 `xnvg-log` en el próximo arranque K1.
+
+**U6, solo lado de usuario (sirve el kext de U4).** `uvmprobe --upto U6` añade, después de U5:
+
+- `PAGEABLE_MEM_ACCESS_ON_GPU`, que debe dar falso.
+- Un segundo `REGISTER_GPU` en el mismo va_space. nvidia-uvm responde `NV_ERR_INVALID_DEVICE`.
+- 20 ciclos completos de open, `SET_FD`, `INITIALIZE`, `REGISTER`, `UNREGISTER` y close. En cada ciclo nvidia-uvm crea
+  y destruye los canales de la GPU, porque ningún otro va_space la retiene.
+- Un proceso hijo que registra la GPU y sale sin cerrar nada. Así la liberación corre desde la salida del proceso
+  (`clientDied`) y no desde un close. Después, la GPU debe registrarse otra vez.
+
+`MM_INITIALIZE` da `NV_WARN_NOTHING_TO_DO` (0x10006), y es lo esperado. ukc no define `CONFIG_MMU_NOTIFIER`, así que
+`uvm_va_space_mm_enabled()` es falso, igual que en un Linux sin notificadores MMU. libcuda lo acepta.
