@@ -74,6 +74,10 @@ Window n14:
 
     NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n14l s145/air2nvvm-run.sh n14 900 --tests-only
 
+Window n14 (2026-12-04 04:08Z, 9e46c69): guard clean, Xid 0. Suite: 45 without FAIL (UNVERIFIED only because of the
+interposer) and 4 unsupported, the same as n13; 71 substitutions, all rc=0, argumentOracle among them (#11, 37 layout
+words), so argument_buffer_texture_sampler now runs our shader and passes.
+
 ### Payload round 13 (the heap index fixed)
 
 The heap index was dropped because the chain had no type operand. Every accesschain air2nvvm emits in mode 3 takes the
