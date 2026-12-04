@@ -30,7 +30,7 @@ cat "$D/boot.txt"
 [ "${RECORD_ONLY:-0}" = 1 ] && exit 0
 [ "$owner" = com.nullmoth.NVRM.uvmexp ] || { echo "STOP: the card's NVRM is ${owner:-none}, not the UVM test build: this is not the test boot"; exit 3; }
 [ "$abi" = 2 ] || { echo "STOP: NVGUVM did not publish NVGUVMABI=2 (${abi:-absent}): /dev/nvidia-uvm stays absent"; exit 4; }
-NVG_PROBE_PHASES=4 NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" 120 > "$D/run.txt" 2>&1
+NVG_PROBE_PHASES=${NVG_PROBE_PHASES:-4} NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" 120 > "$D/run.txt" 2>&1
 rc=$?
 cat "$D/run.txt"
 P=$X/s146/runs/s148-$T/probe.log
