@@ -10,6 +10,7 @@
 #include "os-interface.h"
 #include "nv.h"
 #include "nvxnu_internal.h"
+#include "nvxnu_state.h"
 
 /* --- ACPI ---------------------------------------------------------------------------------------------------- */
 
@@ -130,7 +131,25 @@ NV_STATUS NV_API_CALL nv_i2c_bus_status(nv_state_t *nv, NvU32 linuxI2CSwPort, Nv
 
 /* The boot console. On a Mac with this GPU as the boot display, firmware (EFI GOP, or OpenCore) left a linear
  * framebuffer in BAR1; the RM must know it to keep the console alive. Reported only when it lies where
- * NV_IS_CONSOLE_MAPPED expects it on this GPU, as Linux does with screen_info. */
+ * NV_IS_CONSOLE_MAPPED expects it on this GPU, as Linux does with screen_info.
+ * K1 (D-K30): the RM keeps the firmware console visible through BAR1 only when this answer is exactly BAR1's base
+ * (osinit.c, bPreserveBar1ConsoleEnabled). The fourth K1 boot went black with no record of it, so the answer is logged
+ * once per GPU, at error level so it reaches the system log. */
+static void console_report(nv_state_t *nv, NvU64 phys, NvU32 w, NvU32 h, NvU32 pitch, const char *what)
+{
+    static NvU64 reported;  /* one bit per GPU minor, enough for the GPUs a Mac holds */
+    const nvxnu_gpu_t *g = nv->os_state;  /* set by the probe; absent in tests that pass a bare nv_state_t */
+    NvU32 bit = (g != NULL) ? (g->minor & 63u) : 63u;
+
+    if (reported & (1ull << bit))
+        return;
+    reported |= 1ull << bit;
+    nv_printf(NV_DBG_ERRORS, "NVRM: console: phys 0x%llx %ux%u pitch %u; BAR1 0x%llx BAR2 0x%llx: %s\n",
+              phys, w, h, pitch, nv->bars[NV_GPU_BAR_INDEX_FB].cpu_address,
+              nv->bars[NV_GPU_BAR_INDEX_IMEM].cpu_address, what);
+    nvxnu_kpi_crumb("console", (long long)phys);
+}
+
 void NV_API_CALL nv_get_screen_info(nv_state_t *nv, NvU64 *pPhysicalAddress, NvU32 *pFbWidth, NvU32 *pFbHeight,
                                     NvU32 *pFbDepth, NvU32 *pFbPitch, NvU64 *pFbSize)
 {
@@ -140,10 +159,28 @@ void NV_API_CALL nv_get_screen_info(nv_state_t *nv, NvU64 *pPhysicalAddress, NvU
     *pPhysicalAddress = 0;
     *pFbWidth = *pFbHeight = *pFbDepth = *pFbPitch = 0;
     *pFbSize = 0;
-    if (!nvxnu_kpi_boot_console(&phys, &w, &h, &d, &pitch))
+    if (!nvxnu_kpi_boot_console(&phys, &w, &h, &d, &pitch)) {
+        console_report(nv, 0, 0, 0, 0, "no console from the platform");
         return;
-    if (!NV_HAS_CONSOLE_IN_SYSMEM_CARVEOUT(nv) && !NV_IS_CONSOLE_MAPPED(nv, phys))
+    }
+    /* Bisection switch after the seventh and eighth K1 boots (D-K37): xnvgrmcons=0 hides the console from the RM, as
+     * the sixth boot effectively did (it never matched BAR1 there), so the RM keeps no BAR1 console mapping. */
+    if (nvxnu_kpi_boot_int("xnvgrmcons", 1) == 0) {
+        console_report(nv, phys, w, h, pitch, "hidden from the RM (xnvgrmcons=0)");
         return;
+    }
+    /* D-K34: on x86 the platform's v_baseAddr carries flags in its low two bits (bit 0: "this is a physical address",
+     * video_console.c initialize_screen masks them with ~3). The sixth K1 boot got 0x840000001, so the RM never saw
+     * its BAR1 base and reserved no console surface. */
+    phys &= ~3ull;
+    phys = nvxnu_pci_bar1_translate(nv->handle, phys);  /* D-K32: BAR1 moved under the console's video memory */
+    if (!NV_HAS_CONSOLE_IN_SYSMEM_CARVEOUT(nv) && !NV_IS_CONSOLE_MAPPED(nv, phys)) {
+        console_report(nv, phys, w, h, pitch, "not at BAR1 or BAR2+16M: not this GPU's console");
+        return;
+    }
+    console_report(nv, phys, w, h, pitch, (phys == nv->bars[NV_GPU_BAR_INDEX_FB].cpu_address) ?
+                   "BAR1 base: the RM keeps the console's BAR1 mapping" :
+                   "BAR2+16M: this GPU's console, but the RM will not keep a BAR1 mapping for it");
     *pPhysicalAddress = phys;
     *pFbWidth = w;
     *pFbHeight = h;

@@ -7,9 +7,20 @@ NvU32 NV_API_CALL os_get_cpu_count(void)
     return nvxnu_kpi_cpu_count();
 }
 
-/* Only meaningful while the caller cannot migrate, as on Linux (get_cpu/put_cpu around the read). */
+/* Only meaningful while the caller cannot migrate, as on Linux (get_cpu/put_cpu around the read).
+ * D-K38: Linux runs rm_isr in hard-IRQ context, pinned to one CPU, and the RM keys its lockless ISR thread state by
+ * CPU number (threadStateInitISRLockless / threadStateFreeISRLockless). Here rm_isr runs on the GPU's work loop
+ * thread (D-K13), which XNU may migrate between the two calls: the tenth K1 boot logged "pThreadNode->cpuNum ==
+ * osGetCurrentProcessorNumber()" nine times, and the state stored under one CPU was then looked up under another.
+ * Inside rm_isr the layer answers with the thread's ISR slot instead, stable for the whole call and unique among
+ * the threads inside rm_isr at that moment, as a CPU is on Linux. */
 NvU32 NV_API_CALL os_get_cpu_number(void)
 {
+    int slot = nvxnu_kpi_isr_slot();
+    NvU32 cpus = nvxnu_kpi_cpu_count();
+
+    if (slot >= 0 && (NvU32)slot < cpus)
+        return (NvU32)slot;
     return nvxnu_kpi_cpu_number();
 }
 
