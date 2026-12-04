@@ -21,6 +21,9 @@ T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/s148/runs/$T
 #   evtrace   NVG_EVENT_TRACE=1: one NVG_EVENT_POLL line per guest poll on RM event files (caller, timeout, ready, wait)
 #   nvxrep=N  NVG_NVX_REPEAT=N (1..1000): phase 4's NVX kernel resubmitted N times, each submit -> fence timed
 #   curep=N   NVG_CUDA_REPEAT=N (1..1000): phase c (CUDA driver API, needs 'c' in PHASES) launches per scheduling mode
+#   cudaboost NVG_CUDA_PERF_BOOST=1: forward libcuda's PERF_BOOST (flags 0x12, until cleared) and its CLEAR; the runtime
+#             CLEARs a boost still held before the subdevice is freed (s148/cuda-perf-boost.md). Off by default.
+# Phase 6 also prints NVML_PSTATE (P-state, graphics and memory clocks), read-only.
 # Phase c: cuLaunchKernel -> cuStreamSynchronize with CU_CTX_SCHED_AUTO and BLOCKING_SYNC (s148/fence-latency.md).
 for o in $(echo "${3:-}" | tr ',' ' '); do
   case $o in
@@ -32,6 +35,7 @@ for o in $(echo "${3:-}" | tr ',' ' '); do
     evtrace) export NVG_EVENT_TRACE=1 ;;
     nvxrep=[0-9]*) export NVG_NVX_REPEAT=${o#nvxrep=} ;;
     curep=[0-9]*) export NVG_CUDA_REPEAT=${o#curep=} ;;
+    cudaboost) export NVG_CUDA_PERF_BOOST=1 ;;
     *) echo "k1-cuinit.sh: unknown option $o"; exit 2 ;;
   esac
 done
@@ -72,6 +76,7 @@ P=$X/s146/runs/s148-$T/probe.log
   echo "--- resources"; grep -E '^(\[[0-9]\] )?RES' "$P" 2>/dev/null | cut -c1-300
   echo "--- fork-for-exec (NGX updater)"; grep -E "NVG_FORK_EXEC|fork-for-exec" "$P" 2>/dev/null | cut -c1-300
   echo "--- CUDA (phase c)"; grep -E 'RT_PROBE CUDA|cuInit\(0\) in' "$P" 2>/dev/null | cut -c1-300
+  echo "--- PERF_BOOST and P-state"; grep -E 'NVG_PERF_BOOST|NVML_PSTATE' "$P" 2>/dev/null | cut -c1-300
   echo "--- submit -> fence (s148/fence_latency.py)"; python3 -I "$X/s148/fence_latency.py" "$P" 2>&1
   echo "--- new kernel lines"; diff <(cut -c1-400 "$D/kernel-before.log") <(cut -c1-400 "$D/kernel-after.log") | grep '^>' | tail -40
 } > "$D/summary.txt"

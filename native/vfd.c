@@ -90,7 +90,7 @@ struct discovery_sparse_bind {uint32_t sparse,memory;uint64_t offset,size;};
 /* libcuda's second, private VA space on a device whose first VA space nvidia-uvm owns (flags 0, base 0x5000000). */
 #define DISCOVERY_XVA_MAX 2
 struct discovery_xva {uint32_t guest,native;uint64_t base,limit;uint32_t res_guest,res_native;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra *heaps;unsigned heaps_hw;struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];uint32_t released_notifiers[DISCOVERY_NOTIFIER_MAX];uint32_t cc_guest,cc_native;int va_uvm;uint64_t va_uvm_serial;struct discovery_xva xva[DISCOVERY_XVA_MAX];};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra *heaps;unsigned heaps_hw;struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];uint32_t released_notifiers[DISCOVERY_NOTIFIER_MAX];uint32_t cc_guest,cc_native;int va_uvm;uint64_t va_uvm_serial;struct discovery_xva xva[DISCOVERY_XVA_MAX];int cuda_boost;};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
@@ -1725,13 +1725,22 @@ static int worker_addr_space(nvg_vfd fd,struct nvg_rm_control *arg){
 }
 /* Read-only ZBC range query on an owned class 0x9096 resource. */
 /* The ICD requests a documented, client-scoped two-second P-state
- * boost. No indefinite boost, custom clock, voltage or power setting. */
+ * boost. No custom clock, voltage or power setting.
+ * NVG_CUDA_PERF_BOOST=1 (off by default; s148/cuda-perf-boost.md) also forwards the one other request seen, libcuda's
+ * at cuDevicePrimaryCtxRetain: flags 0x12 (BOOST_TO_MAX | CUDA) with duration NV2080_CTRL_PERF_BOOST_DURATION_INFINITE,
+ * the same request it makes on Linux, and its CLEAR (flags 0x0 or 0x10). RM tracks boosts per client (ctrl2080perf.h);
+ * the runtime adds its own guarantee: a client that still holds a CUDA boost gets an explicit CLEAR on its subdevice
+ * before that subdevice is freed. Every other flags/duration pair is refused as before. */
+static int cuda_perf_boost_on(void){const char *e=getenv("NVG_CUDA_PERF_BOOST");return e&&e[0]=='1'&&!e[1];}
 static int worker_perf_boost(nvg_vfd fd,struct nvg_rm_control *arg){
     uint32_t in[2]={0};
     if(arg->flags||arg->size!=sizeof(in))return 95;
     int rc=caps_copyin(in,arg->params,sizeof(in));if(rc)return rc;
-    if(in[0]!=2||in[1]!=2)return 95;
-    uint32_t p[2]={2,2};
+    int icd=in[0]==2&&in[1]==2;
+    int cuda=cuda_perf_boost_on()&&in[0]==0x12u&&in[1]==0xffffffffu;
+    int clear=cuda_perf_boost_on()&&(in[0]==0x0u||in[0]==0x10u)&&!in[1];
+    if(!icd&&!cuda&&!clear)return 95;
+    uint32_t p[2]={in[0],in[1]};
     pthread_mutex_lock(&lock);int i=find(fd);rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -1743,9 +1752,12 @@ static int worker_perf_boost(nvg_vfd fd,struct nvg_rm_control *arg){
         else{
             struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=arg->cmd,.params=(uintptr_t)p,.size=sizeof(p),.status=UINT32_MAX};
             rc=root_discovery(context,o->cookie,&q);
-            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=arg->cmd||q.flags||q.params!=(uintptr_t)p||q.size!=sizeof(p)||q.status==UINT32_MAX||p[0]!=2||p[1]!=2))rc=5;
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=arg->cmd||q.flags||q.params!=(uintptr_t)p||q.size!=sizeof(p)||q.status==UINT32_MAX))rc=5;
             if(!rc)arg->status=q.status;
-            fprintf(stderr,"NVG_PERF_BOOST_NATIVE rc=%d status=0x%x duration=2\n",rc,q.status);
+            if(!rc&&!q.status&&cuda)r->cuda_boost=1;
+            if(!rc&&!q.status&&clear)r->cuda_boost=0;
+            fprintf(stderr,"NVG_PERF_BOOST_NATIVE rc=%d status=0x%x flags=0x%x duration=%u kind=%s\n",rc,q.status,in[0],in[1],
+                    icd?"icd-2s":cuda?"cuda-until-clear":"clear");
         }
     }
     pthread_mutex_unlock(&lock);return rc;
@@ -3775,6 +3787,14 @@ static int free_discovery_subdevice(struct object *o,struct discovery_root *r,st
         int rc=free_discovery_subres(o,r,&child);
         if(rc)return rc;
         if(child.status){arg->status=child.status;return 0;}
+    }
+    if(r->cuda_boost&&root_discovery){   /* nothing else is busy: a CUDA boost still held is CLEARed on the subdevice that holds it, then the subdevice goes */
+        uint32_t p[2]={0x10u,0};
+        struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=0x2080200au,.params=(uintptr_t)p,.size=sizeof(p),.status=UINT32_MAX};
+        int crc=root_discovery(context,o->cookie,&q);
+        if(!crc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=0x2080200au||q.status==UINT32_MAX))crc=5;
+        fprintf(stderr,"NVG_PERF_BOOST_CLEAR rc=%d status=0x%x client=0x%x\n",crc,crc?0u:q.status,r->handle);
+        if(!crc&&!q.status)r->cuda_boost=0;
     }
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,
         .object=r->subdevice_native,.status=UINT32_MAX};
