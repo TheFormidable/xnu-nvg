@@ -24,3 +24,9 @@ jobs:
       - run: bash native/build_abi_runtime.sh
       - run: bash native/test_abi_runtime.sh
       - run: python3 -m unittest discover -s tests -p test_abi_support.py -v
+
+      # NVGFramebuffer core against NVIDIA's official 620.70.06 KAPI headers (no GPU, no IOKit)
+      - run: |
+          git clone -q --depth 1 --branch 620.70.06 --filter=blob:none --sparse https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm620
+          git -C /tmp/ogkm620 sparse-checkout set src/nvidia-modeset/kapi/interface src/nvidia-modeset/interface src/common/inc src/common/sdk/nvidia/inc kernel-open/common/inc src/common/shared/inc
+          bash kernel/nvgfb/host/run_host_tests.sh /tmp/ogkm620 /tmp/nvgfb
