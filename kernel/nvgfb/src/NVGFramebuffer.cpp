@@ -640,6 +640,16 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
         FBLOG("dpy %u handle 0x%x connected %u connector %u type %u signal %u phys %u heads 0x%x edid %u B modes %u native %d",
               i, p->handle, p->connected, p->connector, p->connector_type, p->signal, p->physical_index,
               p->head_mask, p->edid_len, p->nmodes, p->native == NVGFB_NO_INDEX ? -1 : (int)p->native);
+        for (NvU32 k = 0; k < p->nmodes; k++) {   /* the IOKit mode list (ID = k + 1) as WindowServer will see it */
+            const struct nvgfb_mode *md = &p->modes[k];
+            const struct NvKmsKapiDisplayModeTimings *t = &md->kmode.timings;
+            FBLOG("dpy %u mode id %u: %ux%u @ %u.%03u Hz, clock %u kHz, htotal %u vtotal %u, flags hs%c vs%c%s%s%s",
+                  i, k + 1, md->width, md->height, md->refresh_mhz / 1000, md->refresh_mhz % 1000,
+                  (unsigned)(t->pixelClockHz / 1000), t->hTotal, t->vTotal,
+                  t->flags.hSyncPos ? '+' : '-', t->flags.vSyncPos ? '+' : '-',
+                  t->flags.interlaced ? " interlaced" : "", md->preferred ? " EDID-preferred" : "",
+                  md->native ? " native(default)" : "");
+        }
     }
     NvU32 di = nvgfb_pick_display(fb->fD);
     if (di == NVGFB_NO_INDEX) { FBLOG("no connected display with a mode: staying dark, waiting for hotplug"); return kIOReturnSuccess; }
