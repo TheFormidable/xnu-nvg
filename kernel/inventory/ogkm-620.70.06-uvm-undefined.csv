@@ -1,0 +1,341 @@
+symbol,family,plan,users,rm_gpu_ops,note
+BUG_func,printk,ukc,uvm_common,,printk/WARN/BUG over nvxnu_kpi_log
+__SCT__cond_resched,sched,ukc-inline,uvm_populate_pageable uvm_va_range,,static calls behind cond_resched/might_sleep/preempt
+__SCT__might_resched,sched,ukc-inline,uvm uvm_hmm uvm_migrate_pageable uvm_mmu uvm_pmm_gpu uvm_user_channel uvm_va_block uvm_va_range_device_p2p uvm_va_space_mm,,static calls behind cond_resched/might_sleep/preempt
+__SCT__preempt_schedule,sched,ukc-inline,uvm_gpu_isr uvm_thread_context uvm_va_block,,static calls behind cond_resched/might_sleep/preempt
+___ratelimit,printk,ukc,uvm uvm_channel uvm_gpu uvm_gpu_replayable_faults uvm_gpu_semaphore uvm_map_external uvm_pushbuffer uvm_tracker uvm_va_range uvm_va_range_dmabuf,,printk/WARN/BUG over nvxnu_kpi_log
+__alloc_pages,memory,ukc,uvm_migrate_pageable uvm_pmm_sysmem,,struct page allocator
+__bitmap_and,bitmap,ukc,uvm_ats_faults uvm_gpu_replayable_faults uvm_hmm uvm_migrate uvm_perf_prefetch uvm_perf_thrashing uvm_pmm_sysmem_test uvm_policy uvm_va_block uvm_va_range uvm_va_space,,bitmaps and find_bit
+__bitmap_andnot,bitmap,ukc,uvm_ats_faults uvm_hmm uvm_migrate uvm_perf_prefetch uvm_perf_thrashing uvm_policy uvm_va_block uvm_va_space,,bitmaps and find_bit
+__bitmap_clear,bitmap,ukc,uvm_va_block,,bitmaps and find_bit
+__bitmap_complement,bitmap,ukc,uvm_va_block,,bitmaps and find_bit
+__bitmap_equal,bitmap,ukc,uvm_migrate_pageable,,bitmaps and find_bit
+__bitmap_intersects,bitmap,ukc,uvm_perf_prefetch uvm_va_block,,bitmaps and find_bit
+__bitmap_or,bitmap,ukc,uvm_ats_faults uvm_gpu_replayable_faults uvm_migrate uvm_perf_prefetch uvm_va_block,,bitmaps and find_bit
+__bitmap_set,bitmap,ukc,uvm_ats_faults uvm_hmm uvm_migrate uvm_perf_prefetch uvm_perf_thrashing uvm_pmm_sysmem uvm_policy uvm_va_block uvm_va_range uvm_va_space,,bitmaps and find_bit
+__bitmap_shift_left,bitmap,ukc,uvm_perf_prefetch,,bitmaps and find_bit
+__bitmap_shift_right,bitmap,ukc,uvm_perf_prefetch uvm_processors uvm_va_block,,bitmaps and find_bit
+__bitmap_subset,bitmap,ukc,uvm_perf_thrashing uvm_processors uvm_test uvm_va_block,,bitmaps and find_bit
+__bitmap_weight,bitmap,ukc,uvm_channel uvm_channel_test uvm_gpu_isr uvm_gpu_semaphore_test uvm_hmm uvm_mem_test uvm_migrate uvm_migrate_pageable uvm_perf_prefetch uvm_pmm_sysmem_test uvm_va_block uvm_va_range uvm_va_space,,bitmaps and find_bit
+__check_object_size,compiler,compiler,uvm_gpu uvm_tools uvm_va_range,,FORTIFY_SOURCE / hardened usercopy
+__cpu_possible_mask,cpu,ukc,uvm_gpu_isr,,CPU count and masks
+__default_kernel_pte_mask,arch,ukc-inline,uvm_mem uvm_pmm_sysmem_test uvm_tools,,"x86 direct map / vmemmap layout behind __va, virt_to_page, pfn_to_page"
+__fentry__,compiler,compiler,nv-kthread-q nv-kthread-q-selftest nvstatus uvm uvm_ada uvm_ampere uvm_ampere_ce uvm_ampere_fault_buffer uvm_ampere_host uvm_ampere_mmu uvm_ats uvm_ats_faults uvm_ats_sva uvm_blackwell uvm_blackwell_ce uvm_blackwell_fault_buffer uvm_blackwell_host uvm_blackwell_mmu uvm_ce_test uvm_channel uvm_channel_test uvm_common uvm_conf_computing uvm_devmem uvm_dmabuf_test uvm_fault_buffer_flush_test uvm_fd_type uvm_get_rm_ptes_test uvm_global uvm_gpu uvm_gpu_access_counters uvm_gpu_isr uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_gpu_semaphore uvm_gpu_semaphore_test uvm_hal uvm_hmm uvm_hopper uvm_hopper_ce uvm_hopper_fault_buffer uvm_hopper_host uvm_hopper_mmu uvm_hopper_sec2 uvm_host_test uvm_kvmalloc uvm_kvmalloc_test uvm_linux uvm_lock uvm_lock_test uvm_map_external uvm_mem uvm_mem_test uvm_migrate uvm_migrate_pageable uvm_mmu uvm_page_tree_test uvm_peer_identity_mappings_test uvm_perf_events uvm_perf_events_test uvm_perf_heuristics uvm_perf_module uvm_perf_module_test uvm_perf_prefetch uvm_perf_thrashing uvm_perf_utils uvm_perf_utils_test uvm_pmm_gpu uvm_pmm_sysmem uvm_pmm_sysmem_test uvm_pmm_test uvm_policy uvm_populate_pageable uvm_processors uvm_procfs uvm_pte_batch uvm_push uvm_push_test uvm_pushbuffer uvm_range_allocator uvm_range_allocator_test uvm_range_tree uvm_range_tree_test uvm_rb_tree uvm_rb_tree_test uvm_rm_mem uvm_rm_mem_test uvm_rubin uvm_rubin_fault_buffer uvm_rubin_mmu uvm_sec2_test uvm_test uvm_test_file uvm_test_rng uvm_thread_context uvm_thread_context_test uvm_tlb_batch uvm_tools uvm_tracker uvm_tracker_test uvm_turing uvm_turing_access_counter_buffer uvm_turing_ce uvm_turing_fault_buffer uvm_turing_host uvm_turing_mmu uvm_turing_sec2 uvm_user_channel uvm_va_block uvm_va_block_test uvm_va_policy uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,ftrace entry (-mfentry)
+__folio_lock,memory,ukc,uvm_hmm uvm_migrate_pageable,,struct page allocator
+__folio_put,memory,ukc,uvm_hmm uvm_pmm_sysmem uvm_pmm_test uvm_va_block uvm_va_range_device_p2p,,struct page allocator
+__free_pages,memory,ukc,uvm_dmabuf_test uvm_hmm uvm_mem uvm_migrate_pageable uvm_mmu uvm_pmm_sysmem uvm_test_file,,struct page allocator
+__init_rwsem,sync,ukc,uvm_global uvm_perf_events uvm_pmm_gpu uvm_tools uvm_va_range uvm_va_space,,rwsem
+__init_waitqueue_head,sync,ukc,uvm_tools uvm_va_range_device_p2p uvm_va_space,,wait queues
+__kmalloc,memory,ukc,uvm_kvmalloc uvm_lock,,kmalloc
+__mmap_lock_do_trace_acquire_returned,mm,ukc-inline,uvm uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_map_external uvm_migrate uvm_pmm_gpu uvm_policy uvm_populate_pageable uvm_tools uvm_user_channel uvm_va_block uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,mmap_lock tracepoints inside Linux inlines
+__mmap_lock_do_trace_released,mm,ukc-inline,uvm uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_map_external uvm_migrate uvm_pmm_gpu uvm_policy uvm_populate_pageable uvm_tools uvm_user_channel uvm_va_block uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,mmap_lock tracepoints inside Linux inlines
+__mmap_lock_do_trace_start_locking,mm,ukc-inline,uvm uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_map_external uvm_migrate uvm_pmm_gpu uvm_policy uvm_populate_pageable uvm_tools uvm_user_channel uvm_va_block uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,mmap_lock tracepoints inside Linux inlines
+__mmdrop,mm,ukc,uvm_va_space_mm,,mm_struct reference (one per XNU task)
+__mmu_notifier_register,hmm,absent,uvm_va_space_mm,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+__mutex_init,sync,ukc,uvm_channel uvm_conf_computing uvm_global uvm_gpu uvm_gpu_semaphore uvm_hmm uvm_mmu uvm_pmm_gpu uvm_pmm_sysmem uvm_test_file uvm_va_block uvm_va_range uvm_va_space,,mutex
+__node_distance,numa,absent,uvm_processors,,"one node, as Linux without CONFIG_NUMA"
+__put_devmap_managed_page_refs,hmm,absent,uvm_hmm uvm_pmm_sysmem uvm_pmm_test uvm_va_block uvm_va_range_device_p2p,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+__rcu_read_lock,sync,ukc,uvm_devmem uvm_linux,,RCU read side
+__rcu_read_unlock,sync,ukc,uvm_devmem uvm_linux,,RCU read side
+__release_region,io,ukc,uvm_devmem,,ioremap over nvxnu_kpi_map_range
+__sg_page_iter_dma_next,dma,ukc,uvm_migrate_pageable uvm_va_range_dmabuf,,scatterlist
+__sg_page_iter_start,dma,ukc,uvm_migrate_pageable uvm_va_range_dmabuf,,scatterlist
+__stack_chk_fail,compiler,compiler,nv-kthread-q nv-kthread-q-selftest uvm uvm_ampere_host uvm_ats_faults uvm_blackwell_host uvm_ce_test uvm_channel uvm_channel_test uvm_conf_computing uvm_devmem uvm_dmabuf_test uvm_get_rm_ptes_test uvm_global uvm_gpu uvm_gpu_access_counters uvm_gpu_isr uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_gpu_semaphore uvm_gpu_semaphore_test uvm_hmm uvm_hopper_ce uvm_hopper_sec2 uvm_host_test uvm_lock_test uvm_map_external uvm_mem uvm_mem_test uvm_migrate uvm_migrate_pageable uvm_mmu uvm_page_tree_test uvm_peer_identity_mappings_test uvm_perf_events_test uvm_perf_module uvm_perf_module_test uvm_perf_prefetch uvm_perf_thrashing uvm_perf_utils_test uvm_pmm_gpu uvm_pmm_sysmem uvm_pmm_sysmem_test uvm_pmm_test uvm_policy uvm_processors uvm_pte_batch uvm_push uvm_push_test uvm_pushbuffer uvm_range_allocator_test uvm_range_tree_test uvm_rm_mem uvm_rm_mem_test uvm_sec2_test uvm_test uvm_test_file uvm_test_rng uvm_thread_context uvm_thread_context_test uvm_tools uvm_tracker uvm_tracker_test uvm_turing_fault_buffer uvm_user_channel uvm_va_block uvm_va_block_test uvm_va_policy uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,stack protector; XNU kexts have their own
+__sw_hweight32,lib,ukc,uvm_channel uvm_pmm_sysmem uvm_va_space,,"hweight, sort"
+__sw_hweight64,lib,ukc,uvm_channel uvm_lock uvm_pmm_gpu uvm_pmm_sysmem uvm_pmm_sysmem_test uvm_push_test,,"hweight, sort"
+__task_pid_nr_ns,sched,ukc,uvm_common,,task pid
+__this_module,module,ukc-inline,uvm uvm_ats uvm_channel uvm_common uvm_conf_computing uvm_dmabuf_test uvm_gpu uvm_gpu_access_counters uvm_gpu_replayable_faults uvm_hal uvm_hmm uvm_kvmalloc uvm_migrate uvm_mmu uvm_perf_prefetch uvm_perf_thrashing uvm_pmm_gpu uvm_pmm_sysmem uvm_procfs uvm_push uvm_tools uvm_va_block uvm_va_space uvm_va_space_mm,,THIS_MODULE
+__tracepoint_mmap_lock_acquire_returned,mm,ukc-inline,uvm uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_map_external uvm_migrate uvm_pmm_gpu uvm_policy uvm_populate_pageable uvm_tools uvm_user_channel uvm_va_block uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,mmap_lock tracepoints inside Linux inlines
+__tracepoint_mmap_lock_released,mm,ukc-inline,uvm uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_map_external uvm_migrate uvm_pmm_gpu uvm_policy uvm_populate_pageable uvm_tools uvm_user_channel uvm_va_block uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,mmap_lock tracepoints inside Linux inlines
+__tracepoint_mmap_lock_start_locking,mm,ukc-inline,uvm uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_map_external uvm_migrate uvm_pmm_gpu uvm_policy uvm_populate_pageable uvm_tools uvm_user_channel uvm_va_block uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,mmap_lock tracepoints inside Linux inlines
+__ubsan_handle_load_invalid_value,compiler,compiler,uvm uvm_ampere_ce uvm_ampere_mmu uvm_ats uvm_ats_faults uvm_blackwell_ce uvm_blackwell_host uvm_blackwell_mmu uvm_ce_test uvm_channel uvm_channel_test uvm_conf_computing uvm_devmem uvm_get_rm_ptes_test uvm_global uvm_gpu uvm_gpu_access_counters uvm_gpu_isr uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_gpu_semaphore uvm_hal uvm_hmm uvm_hopper uvm_hopper_ce uvm_hopper_mmu uvm_kvmalloc uvm_map_external uvm_mem uvm_mem_test uvm_migrate uvm_migrate_pageable uvm_mmu uvm_page_tree_test uvm_perf_prefetch uvm_perf_thrashing uvm_pmm_gpu uvm_pmm_test uvm_policy uvm_pte_batch uvm_push uvm_push_test uvm_pushbuffer uvm_rm_mem uvm_rm_mem_test uvm_rubin_fault_buffer uvm_rubin_mmu uvm_sec2_test uvm_test uvm_thread_context uvm_tools uvm_tracker_test uvm_turing_ce uvm_turing_fault_buffer uvm_user_channel uvm_va_block uvm_va_range uvm_va_range_device_p2p uvm_va_space uvm_va_space_mm,,UBSan of the distro kernel config
+__ubsan_handle_out_of_bounds,compiler,compiler,nv-kthread-q nv-kthread-q-selftest nvstatus uvm_ats_faults uvm_ce_test uvm_channel uvm_channel_test uvm_common uvm_devmem uvm_fault_buffer_flush_test uvm_global uvm_gpu uvm_gpu_access_counters uvm_gpu_isr uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_gpu_semaphore_test uvm_hmm uvm_hopper_mmu uvm_host_test uvm_kvmalloc_test uvm_map_external uvm_mem uvm_mem_test uvm_migrate uvm_migrate_pageable uvm_mmu uvm_page_tree_test uvm_peer_identity_mappings_test uvm_perf_events uvm_perf_module uvm_perf_prefetch uvm_perf_thrashing uvm_pmm_gpu uvm_pmm_sysmem uvm_pmm_sysmem_test uvm_pmm_test uvm_policy uvm_processors uvm_pte_batch uvm_push uvm_push_test uvm_pushbuffer uvm_range_tree_test uvm_rm_mem uvm_rm_mem_test uvm_sec2_test uvm_test uvm_test_rng uvm_thread_context uvm_tlb_batch uvm_tools uvm_tracker_test uvm_turing_mmu uvm_user_channel uvm_va_block uvm_va_block_test uvm_va_range uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,UBSan of the distro kernel config
+__ubsan_handle_shift_out_of_bounds,compiler,compiler,uvm_ampere_host uvm_blackwell_host uvm_ce_test uvm_gpu uvm_hopper_host uvm_hopper_mmu uvm_host_test uvm_map_external uvm_mem uvm_mem_test uvm_mmu uvm_page_tree_test uvm_perf_prefetch uvm_perf_utils uvm_perf_utils_test uvm_pmm_gpu uvm_pmm_sysmem uvm_pmm_sysmem_test uvm_pmm_test uvm_range_allocator_test uvm_sec2_test uvm_test_rng uvm_tlb_batch uvm_tracker uvm_turing_host uvm_va_block uvm_va_block_test uvm_va_space,,UBSan of the distro kernel config
+__udelay,time,ukc,uvm_hmm uvm_thread_context_test uvm_va_space,,time and delays
+__usecs_to_jiffies,time,ukc,uvm_perf_thrashing,,time and delays
+__virt_addr_valid,arch,ukc-inline,uvm_mem,,"x86 direct map / vmemmap layout behind __va, virt_to_page, pfn_to_page"
+__wake_up,sync,ukc,uvm_devmem uvm_tools uvm_va_space uvm_va_space_mm,,wait queues
+__warn_printk,printk,ukc,nv-kthread-q uvm_gpu_non_replayable_faults,,printk/WARN/BUG over nvxnu_kpi_log
+__x86_indirect_thunk_r10,compiler,compiler,uvm_ce_test uvm_tlb_batch uvm_va_block,,retpoline/return thunks
+__x86_indirect_thunk_r11,compiler,compiler,uvm_ce_test uvm_mem_test uvm_push_test uvm_turing_ce,,retpoline/return thunks
+__x86_indirect_thunk_r12,compiler,compiler,uvm_map_external uvm_mmu uvm_va_block,,retpoline/return thunks
+__x86_indirect_thunk_r13,compiler,compiler,uvm_channel uvm_hmm uvm_map_external uvm_mmu uvm_pte_batch uvm_va_block,,retpoline/return thunks
+__x86_indirect_thunk_r14,compiler,compiler,uvm_map_external uvm_mem uvm_mmu uvm_pmm_test,,retpoline/return thunks
+__x86_indirect_thunk_r15,compiler,compiler,uvm_hmm uvm_pte_batch uvm_push_test uvm_va_block,,retpoline/return thunks
+__x86_indirect_thunk_r8,compiler,compiler,uvm_ce_test uvm_channel uvm_channel_test uvm_hopper_ce uvm_mmu,,retpoline/return thunks
+__x86_indirect_thunk_r9,compiler,compiler,uvm_channel uvm_mmu uvm_pmm_test uvm_sec2_test,,retpoline/return thunks
+__x86_indirect_thunk_rax,compiler,compiler,nv-kthread-q uvm_ampere_host uvm_blackwell_host uvm_ce_test uvm_channel uvm_channel_test uvm_conf_computing uvm_devmem uvm_get_rm_ptes_test uvm_gpu uvm_gpu_access_counters uvm_gpu_isr uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_hal uvm_hopper_ce uvm_hopper_host uvm_hopper_mmu uvm_hopper_sec2 uvm_host_test uvm_linux uvm_map_external uvm_mem uvm_mem_test uvm_migrate uvm_migrate_pageable uvm_mmu uvm_page_tree_test uvm_peer_identity_mappings_test uvm_perf_events uvm_pmm_gpu uvm_pmm_sysmem_test uvm_pmm_test uvm_pte_batch uvm_push uvm_push_test uvm_rubin_mmu uvm_sec2_test uvm_tlb_batch uvm_tools uvm_tracker_test uvm_turing_access_counter_buffer uvm_turing_ce uvm_turing_fault_buffer uvm_turing_host uvm_turing_mmu uvm_va_block uvm_va_range uvm_va_range_dmabuf uvm_va_space,,retpoline/return thunks
+__x86_indirect_thunk_rbx,compiler,compiler,uvm_map_external uvm_mmu uvm_page_tree_test uvm_sec2_test uvm_va_block,,retpoline/return thunks
+__x86_indirect_thunk_rcx,compiler,compiler,uvm_mmu uvm_pushbuffer uvm_va_block,,retpoline/return thunks
+__x86_indirect_thunk_rdx,compiler,compiler,uvm_gpu_replayable_faults uvm_mmu uvm_turing_ce uvm_va_block,,retpoline/return thunks
+__x86_return_thunk,compiler,compiler,nv-kthread-q nv-kthread-q-selftest nvstatus uvm uvm_ada uvm_ampere uvm_ampere_ce uvm_ampere_fault_buffer uvm_ampere_host uvm_ampere_mmu uvm_ats uvm_ats_faults uvm_ats_sva uvm_blackwell uvm_blackwell_ce uvm_blackwell_fault_buffer uvm_blackwell_host uvm_blackwell_mmu uvm_ce_test uvm_channel uvm_channel_test uvm_common uvm_conf_computing uvm_devmem uvm_dmabuf_test uvm_fault_buffer_flush_test uvm_fd_type uvm_get_rm_ptes_test uvm_global uvm_gpu uvm_gpu_access_counters uvm_gpu_isr uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_gpu_semaphore uvm_gpu_semaphore_test uvm_hal uvm_hmm uvm_hopper uvm_hopper_ce uvm_hopper_fault_buffer uvm_hopper_host uvm_hopper_mmu uvm_hopper_sec2 uvm_host_test uvm_kvmalloc uvm_kvmalloc_test uvm_linux uvm_lock uvm_lock_test uvm_map_external uvm_mem uvm_mem_test uvm_migrate uvm_migrate_pageable uvm_mmu uvm_page_tree_test uvm_peer_identity_mappings_test uvm_perf_events uvm_perf_events_test uvm_perf_heuristics uvm_perf_module uvm_perf_module_test uvm_perf_prefetch uvm_perf_thrashing uvm_perf_utils uvm_perf_utils_test uvm_pmm_gpu uvm_pmm_sysmem uvm_pmm_sysmem_test uvm_pmm_test uvm_policy uvm_populate_pageable uvm_processors uvm_procfs uvm_pte_batch uvm_push uvm_push_test uvm_pushbuffer uvm_range_allocator uvm_range_allocator_test uvm_range_tree uvm_range_tree_test uvm_rb_tree uvm_rb_tree_test uvm_rm_mem uvm_rm_mem_test uvm_rubin uvm_rubin_fault_buffer uvm_rubin_mmu uvm_sec2_test uvm_test uvm_test_file uvm_test_rng uvm_thread_context uvm_thread_context_test uvm_tlb_batch uvm_tools uvm_tracker uvm_tracker_test uvm_turing uvm_turing_access_counter_buffer uvm_turing_ce uvm_turing_fault_buffer uvm_turing_host uvm_turing_mmu uvm_turing_sec2 uvm_user_channel uvm_va_block uvm_va_block_test uvm_va_policy uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,retpoline/return thunks
+_copy_from_user,uaccess,ukc,uvm uvm_test uvm_tools uvm_va_range,,copyin/copyout
+_copy_to_user,uaccess,ukc,uvm uvm_gpu uvm_test uvm_tools uvm_va_space_mm,,copyin/copyout
+_find_first_bit,bitmap,ukc,nv-kthread-q-selftest uvm_ats_faults uvm_fault_buffer_flush_test uvm_global uvm_gpu_isr uvm_gpu_replayable_faults uvm_gpu_semaphore uvm_hmm uvm_mem uvm_migrate uvm_migrate_pageable uvm_perf_prefetch uvm_perf_thrashing uvm_pmm_sysmem uvm_pmm_sysmem_test uvm_policy uvm_rm_mem_test uvm_test uvm_tools uvm_va_block uvm_va_policy uvm_va_range uvm_va_space,,bitmaps and find_bit
+_find_first_zero_bit,bitmap,ukc,uvm_va_block,,bitmaps and find_bit
+_find_last_bit,bitmap,ukc,uvm_ats_faults uvm_va_block,,bitmaps and find_bit
+_find_next_bit,bitmap,ukc,nv-kthread-q-selftest uvm_ats_faults uvm_ce_test uvm_channel uvm_channel_test uvm_fault_buffer_flush_test uvm_global uvm_gpu uvm_gpu_access_counters uvm_gpu_semaphore_test uvm_hmm uvm_host_test uvm_map_external uvm_mem uvm_mem_test uvm_migrate uvm_migrate_pageable uvm_perf_prefetch uvm_perf_thrashing uvm_pmm_sysmem uvm_pmm_sysmem_test uvm_pmm_test uvm_policy uvm_processors uvm_push_test uvm_rm_mem uvm_rm_mem_test uvm_sec2_test uvm_tools uvm_tracker_test uvm_user_channel uvm_va_block uvm_va_block_test uvm_va_range uvm_va_space uvm_va_space_mm,,bitmaps and find_bit
+_find_next_zero_bit,bitmap,ukc,uvm_ats_faults uvm_channel uvm_hmm uvm_migrate_pageable uvm_perf_thrashing uvm_va_block,,bitmaps and find_bit
+_printk,printk,ukc,nv-kthread-q-selftest uvm uvm_ampere_ce uvm_ampere_host uvm_blackwell_ce uvm_blackwell_host uvm_ce_test uvm_channel uvm_channel_test uvm_conf_computing uvm_devmem uvm_dmabuf_test uvm_fault_buffer_flush_test uvm_get_rm_ptes_test uvm_global uvm_gpu uvm_gpu_access_counters uvm_gpu_isr uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_gpu_semaphore uvm_gpu_semaphore_test uvm_hal uvm_hmm uvm_hopper_ce uvm_host_test uvm_kvmalloc uvm_kvmalloc_test uvm_lock uvm_lock_test uvm_map_external uvm_mem uvm_mem_test uvm_migrate uvm_mmu uvm_page_tree_test uvm_peer_identity_mappings_test uvm_perf_events_test uvm_perf_module_test uvm_perf_prefetch uvm_perf_thrashing uvm_perf_utils_test uvm_pmm_gpu uvm_pmm_sysmem uvm_pmm_sysmem_test uvm_pmm_test uvm_populate_pageable uvm_push uvm_push_test uvm_pushbuffer uvm_range_allocator_test uvm_range_tree_test uvm_rb_tree_test uvm_rm_mem uvm_rm_mem_test uvm_sec2_test uvm_test uvm_test_rng uvm_thread_context_test uvm_tools uvm_tracker uvm_tracker_test uvm_turing_ce uvm_user_channel uvm_va_block uvm_va_block_test uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space,,printk/WARN/BUG over nvxnu_kpi_log
+_raw_spin_lock,sync,ukc,uvm uvm_channel uvm_devmem uvm_gpu uvm_gpu_semaphore uvm_perf_thrashing uvm_pmm_gpu uvm_pushbuffer uvm_range_allocator uvm_tools uvm_user_channel uvm_va_block uvm_va_space uvm_va_space_mm,,spinlock
+_raw_spin_lock_irqsave,sync,ukc,nv-kthread-q uvm_global uvm_gpu uvm_gpu_access_counters uvm_gpu_isr uvm_gpu_non_replayable_faults uvm_kvmalloc uvm_thread_context,,spinlock
+_raw_spin_unlock,sync,ukc,uvm uvm_channel uvm_devmem uvm_gpu uvm_gpu_semaphore uvm_perf_thrashing uvm_pmm_gpu uvm_pushbuffer uvm_range_allocator uvm_tools uvm_user_channel uvm_va_block uvm_va_space uvm_va_space_mm,,spinlock
+_raw_spin_unlock_irqrestore,sync,ukc,nv-kthread-q uvm_global uvm_gpu uvm_gpu_access_counters uvm_gpu_isr uvm_gpu_non_replayable_faults uvm_kvmalloc uvm_thread_context,,spinlock
+address_space_init_once,mm,ukc,uvm,,user mappings: needed by managed memory and mmap of /dev/nvidia-uvm (later tranche)
+alloc_chrdev_region,chardev,ukc,uvm,,the device node is XnuNvgUVM (U3); ukc keeps nvidia-uvm's registration as bookkeeping
+alloc_pages,memory,ukc,uvm_dmabuf_test uvm_hmm uvm_mem uvm_mmu uvm_pmm_sysmem uvm_test_file,,struct page allocator
+bit_wait,sync,ukc,uvm_mmu uvm_pmm_gpu,,wait_on_bit_lock
+cancel_delayed_work,workqueue,ukc,uvm_perf_thrashing,,delayed work and timers
+cancel_delayed_work_sync,workqueue,ukc,uvm_perf_thrashing,,delayed work and timers
+cc_mkdec,cc,absent,uvm_mem,,confidential computing
+cdev_add,chardev,ukc,uvm uvm_tools,,the device node is XnuNvgUVM (U3); ukc keeps nvidia-uvm's registration as bookkeeping
+cdev_del,chardev,ukc,uvm uvm_tools,,the device node is XnuNvgUVM (U3); ukc keeps nvidia-uvm's registration as bookkeeping
+cdev_init,chardev,ukc,uvm uvm_tools,,the device node is XnuNvgUVM (U3); ukc keeps nvidia-uvm's registration as bookkeeping
+complete,sync,ukc,nv-kthread-q,,completion
+delayed_work_timer_fn,workqueue,ukc,uvm_perf_thrashing,,delayed work and timers
+devm_memunmap_pages,hmm,absent,uvm_devmem,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+devmap_managed_key,hmm,absent,uvm_hmm uvm_pmm_sysmem uvm_pmm_test uvm_va_block uvm_va_range_device_p2p,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+dma_alloc_attrs,dma,ukc,uvm_gpu,,DMA mapping over nvxnu_kpi_dma_map
+dma_buf_detach,dmabuf,absent,uvm_va_range_dmabuf,,no dma-buf on XNU
+dma_buf_dynamic_attach,dmabuf,absent,uvm_va_range_dmabuf,,no dma-buf on XNU
+dma_buf_export,dmabuf,test-only,uvm_dmabuf_test,,no dma-buf on XNU
+dma_buf_fd,dmabuf,test-only,uvm_dmabuf_test,,no dma-buf on XNU
+dma_buf_get,dmabuf,absent,uvm_dmabuf_test uvm_va_range_dmabuf,,no dma-buf on XNU
+dma_buf_map_attachment,dmabuf,absent,uvm_va_range_dmabuf,,no dma-buf on XNU
+dma_buf_move_notify,dmabuf,test-only,uvm_dmabuf_test,,no dma-buf on XNU
+dma_buf_put,dmabuf,absent,uvm_dmabuf_test uvm_va_range uvm_va_range_dmabuf,,no dma-buf on XNU
+dma_buf_unmap_attachment,dmabuf,absent,uvm_va_range_dmabuf,,no dma-buf on XNU
+dma_free_attrs,dma,ukc,uvm_gpu,,DMA mapping over nvxnu_kpi_dma_map
+dma_map_page_attrs,dma,ukc,uvm_gpu,,DMA mapping over nvxnu_kpi_dma_map
+dma_map_sg_attrs,dma,ukc,uvm_migrate_pageable,,DMA mapping over nvxnu_kpi_dma_map
+dma_map_sgtable,dma,test-only,uvm_dmabuf_test,,DMA mapping over nvxnu_kpi_dma_map
+dma_sync_sg_for_cpu,dma,test-only,uvm_dmabuf_test,,DMA mapping over nvxnu_kpi_dma_map
+dma_sync_sg_for_device,dma,test-only,uvm_dmabuf_test,,DMA mapping over nvxnu_kpi_dma_map
+dma_unmap_page_attrs,dma,ukc,uvm_gpu,,DMA mapping over nvxnu_kpi_dma_map
+dma_unmap_sg_attrs,dma,ukc,uvm_dmabuf_test uvm_migrate_pageable,,DMA mapping over nvxnu_kpi_dma_map
+down,sync,ukc,uvm_channel uvm_gpu_isr uvm_pushbuffer,,semaphore
+down_interruptible,sync,ukc,nv-kthread-q,,semaphore
+down_read,sync,ukc,uvm uvm_ats_faults uvm_ce_test uvm_channel_test uvm_fault_buffer_flush_test uvm_get_rm_ptes_test uvm_gpu uvm_gpu_access_counters uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_gpu_semaphore_test uvm_host_test uvm_map_external uvm_mem_test uvm_migrate uvm_mmu uvm_peer_identity_mappings_test uvm_perf_events uvm_perf_events_test uvm_perf_thrashing uvm_pmm_gpu uvm_pmm_sysmem_test uvm_pmm_test uvm_policy uvm_populate_pageable uvm_push_test uvm_rm_mem_test uvm_sec2_test uvm_tools uvm_tracker_test uvm_user_channel uvm_va_block uvm_va_block_test uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,rwsem
+down_read_trylock,sync,ukc,uvm uvm_channel uvm_gpu uvm_perf_thrashing uvm_pushbuffer uvm_va_space,,rwsem
+down_trylock,sync,ukc,uvm_gpu_isr,,semaphore
+down_write,sync,ukc,uvm uvm_ats uvm_ats_faults uvm_global uvm_gpu_access_counters uvm_gpu_non_replayable_faults uvm_map_external uvm_migrate_pageable uvm_perf_events uvm_perf_module_test uvm_perf_prefetch uvm_perf_thrashing uvm_pmm_gpu uvm_policy uvm_tools uvm_user_channel uvm_va_block uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,rwsem
+downgrade_write,sync,ukc,uvm_user_channel uvm_va_block uvm_va_space uvm_va_space_mm,,rwsem
+dump_stack,printk,ukc,uvm_ampere_host uvm_blackwell_host uvm_channel uvm_gpu_access_counters uvm_gpu_replayable_faults uvm_gpu_semaphore uvm_host_test uvm_pmm_gpu uvm_pmm_sysmem uvm_pushbuffer uvm_tracker uvm_tracker_test,,printk/WARN/BUG over nvxnu_kpi_log
+fget,file,ukc,uvm uvm_tools uvm_user_channel,,UVM_MM_INITIALIZE.uvmFd and tools: the per-process descriptor table of XnuNvgUVM
+find_vma,mm,ukc,uvm_hmm uvm_tools,,user mappings: needed by managed memory and mmap of /dev/nvidia-uvm (later tranche)
+find_vma_intersection,mm,ukc,uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_hmm uvm_migrate_pageable uvm_policy uvm_populate_pageable uvm_va_block,,user mappings: needed by managed memory and mmap of /dev/nvidia-uvm (later tranche)
+finish_wait,sync,ukc,uvm_va_range_device_p2p uvm_va_space_mm,,wait queues
+fortify_panic,compiler,compiler,uvm_ce_test uvm_channel uvm_gpu uvm_mmu,,FORTIFY_SOURCE / hardened usercopy
+fput,file,ukc,uvm uvm_tools uvm_user_channel,,UVM_MM_INITIALIZE.uvmFd and tools: the per-process descriptor table of XnuNvgUVM
+get_dev_pagemap,hmm,absent,uvm_devmem uvm_va_block uvm_va_range_device_p2p,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+get_mem_cgroup_from_mm,memcg,absent,uvm_linux,,memory cgroups
+get_user_pages_remote,mm,ukc,uvm_populate_pageable,,user mappings: needed by managed memory and mmap of /dev/nvidia-uvm (later tranche)
+handle_mm_fault,mm,ukc,uvm_hmm uvm_populate_pageable,,user mappings: needed by managed memory and mmap of /dev/nvidia-uvm (later tranche)
+hmm_range_fault,hmm,absent,uvm_ats_faults uvm_hmm,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+hugetlb_optimize_vmemmap_key,mm,ukc-inline,uvm_devmem uvm_hmm uvm_migrate_pageable uvm_pmm_gpu uvm_pmm_sysmem uvm_pmm_test uvm_tools uvm_va_block uvm_va_range_device_p2p,,page_fixed_fake_head inline
+init_timer_key,workqueue,ukc,uvm_perf_thrashing,,delayed work and timers
+init_wait_entry,sync,ukc,uvm_va_range_device_p2p uvm_va_space_mm,,wait queues
+int_active_memcg,memcg,absent,uvm_linux,,memory cgroups
+iomem_resource,io,ukc,uvm_devmem,,ioremap over nvxnu_kpi_map_range
+iommu_sva_bind_device,iommu,absent,uvm_ats_sva,,ATS/SVA: no IOMMU SVA on XNU
+iommu_sva_get_pasid,iommu,absent,uvm_ats_sva,,ATS/SVA: no IOMMU SVA on XNU
+iommu_sva_unbind_device,iommu,absent,uvm_ats_sva,,ATS/SVA: no IOMMU SVA on XNU
+ioremap_cache,io,ukc,uvm_mmu,,ioremap over nvxnu_kpi_map_range
+iounmap,io,ukc,uvm_mmu,,ioremap over nvxnu_kpi_map_range
+is_vmalloc_addr,memory,ukc,nv-kthread-q nv-kthread-q-selftest uvm_kvmalloc uvm_kvmalloc_test uvm_mem,,vmalloc
+kfree,memory,ukc,uvm_devmem uvm_kvmalloc uvm_lock uvm_pmm_test uvm_thread_context,,slab
+kmalloc_caches,memory,ukc,uvm_devmem uvm_pmm_test uvm_thread_context,,kmalloc
+kmalloc_trace,memory,ukc,uvm_devmem uvm_pmm_test uvm_thread_context,,kmalloc
+kmem_cache_alloc,memory,ukc,uvm_hmm uvm_kvmalloc uvm_perf_events uvm_perf_thrashing uvm_pmm_gpu uvm_processors uvm_tools uvm_va_block uvm_va_policy uvm_va_range uvm_va_range_device_p2p uvm_va_space,,slab
+kmem_cache_create,memory,ukc,uvm_devmem uvm_kvmalloc uvm_perf_events uvm_perf_thrashing uvm_pmm_gpu uvm_processors uvm_tools uvm_va_block uvm_va_policy uvm_va_range uvm_va_range_device_p2p uvm_va_space,,slab
+kmem_cache_destroy,memory,ukc,uvm_devmem uvm_kvmalloc uvm_perf_events uvm_perf_thrashing uvm_pmm_gpu uvm_processors uvm_tools uvm_va_block uvm_va_policy uvm_va_range uvm_va_range_device_p2p uvm_va_space,,slab
+kmem_cache_free,memory,ukc,uvm_devmem uvm_kvmalloc uvm_perf_events uvm_perf_thrashing uvm_pmm_gpu uvm_processors uvm_tools uvm_va_block uvm_va_policy uvm_va_range uvm_va_range_device_p2p uvm_va_space,,slab
+krealloc,memory,ukc,uvm_kvmalloc,,slab
+ksize,memory,ukc,uvm_kvmalloc uvm_kvmalloc_test,,slab
+kthread_create_on_node,thread,ukc,nv-kthread-q nv-kthread-q-selftest,,kthreads
+kthread_should_stop,thread,ukc,nv-kthread-q nv-kthread-q-selftest,,kthreads
+kthread_stop,thread,ukc,nv-kthread-q nv-kthread-q-selftest,,kthreads
+ktime_get_raw,time,ukc,uvm_ampere_host uvm_blackwell_host uvm_channel uvm_common uvm_gpu_access_counters uvm_gpu_replayable_faults uvm_host_test uvm_perf_thrashing uvm_pmm_gpu uvm_pushbuffer uvm_thread_context_test uvm_tools uvm_tracker uvm_tracker_test uvm_va_block uvm_va_space,,time and delays
+make_device_exclusive_range,hmm,absent,uvm_hmm,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+memcmp,libc,ukc,uvm_ce_test uvm_channel_test uvm_gpu_replayable_faults uvm_mem_test uvm_pmm_test uvm_sec2_test,,XNU exports most; ukc only adds the missing
+memcpy,libc,ukc,uvm_ce_test uvm_channel uvm_gpu_non_replayable_faults uvm_kvmalloc uvm_mmu uvm_page_tree_test uvm_pte_batch uvm_tracker uvm_user_channel uvm_va_block,,XNU exports most; ukc only adds the missing
+memremap_pages,hmm,absent,uvm_devmem,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+memset,libc,ukc,nv-kthread-q-selftest uvm_ce_test uvm_channel uvm_channel_test uvm_kvmalloc_test uvm_mem_test uvm_migrate_pageable uvm_peer_identity_mappings_test uvm_perf_utils uvm_pmm_gpu uvm_pmm_sysmem_test uvm_pmm_test uvm_pte_batch uvm_push_test uvm_va_block,,XNU exports most; ukc only adds the missing
+memset_io,io,test-only,uvm_rm_mem_test,,ioremap over nvxnu_kpi_map_range
+memunmap_pages,hmm,absent,uvm_devmem,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+migrate_device_finalize,hmm,absent,uvm_hmm,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+migrate_device_pages,hmm,absent,uvm_hmm,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+migrate_device_range,hmm,absent,uvm_hmm,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+migrate_vma_finalize,hmm,absent,uvm_hmm uvm_migrate_pageable,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+migrate_vma_pages,hmm,absent,uvm_hmm uvm_migrate_pageable,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+migrate_vma_setup,hmm,absent,uvm_hmm uvm_migrate_pageable,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+mmput,mm,ukc,uvm uvm_ats_sva,,mm_struct reference (one per XNU task)
+mmu_interval_notifier_insert,hmm,absent,uvm_ats_faults uvm_hmm,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+mmu_interval_notifier_remove,hmm,absent,uvm_ats_faults uvm_hmm,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+mmu_interval_read_begin,hmm,absent,uvm_ats_faults uvm_hmm,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+msleep,time,test-only,uvm_host_test,,time and delays
+mtree_load,tree,absent,uvm_hmm,,maple tree: only HMM uses it
+mutex_lock,sync,ukc,uvm uvm_ats uvm_ce_test uvm_channel uvm_channel_test uvm_conf_computing uvm_fault_buffer_flush_test uvm_get_rm_ptes_test uvm_global uvm_gpu uvm_gpu_access_counters uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_gpu_semaphore uvm_gpu_semaphore_test uvm_hmm uvm_host_test uvm_map_external uvm_mem_test uvm_migrate uvm_migrate_pageable uvm_mmu uvm_page_tree_test uvm_peer_identity_mappings_test uvm_perf_events_test uvm_perf_module uvm_perf_module_test uvm_perf_prefetch uvm_perf_thrashing uvm_pmm_gpu uvm_pmm_sysmem uvm_pmm_sysmem_test uvm_pmm_test uvm_policy uvm_push_test uvm_rm_mem_test uvm_sec2_test uvm_test uvm_test_file uvm_tools uvm_tracker_test uvm_user_channel uvm_va_block uvm_va_block_test uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,mutex
+mutex_trylock,sync,ukc,uvm_hmm,,mutex
+mutex_unlock,sync,ukc,uvm uvm_ats uvm_ce_test uvm_channel uvm_channel_test uvm_conf_computing uvm_fault_buffer_flush_test uvm_get_rm_ptes_test uvm_global uvm_gpu uvm_gpu_access_counters uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_gpu_semaphore uvm_gpu_semaphore_test uvm_hmm uvm_host_test uvm_map_external uvm_mem_test uvm_migrate uvm_migrate_pageable uvm_mmu uvm_page_tree_test uvm_peer_identity_mappings_test uvm_perf_events_test uvm_perf_module uvm_perf_module_test uvm_perf_prefetch uvm_perf_thrashing uvm_pmm_gpu uvm_pmm_sysmem uvm_pmm_sysmem_test uvm_pmm_test uvm_policy uvm_push_test uvm_rm_mem_test uvm_sec2_test uvm_test uvm_test_file uvm_tools uvm_tracker_test uvm_user_channel uvm_va_block uvm_va_block_test uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,mutex
+node_data,numa,absent,uvm_gpu uvm_va_space,,"one node, as Linux without CONFIG_NUMA"
+node_states,numa,absent,nv-kthread-q-selftest uvm_hmm uvm_migrate uvm_migrate_pageable uvm_pmm_sysmem uvm_pmm_sysmem_test uvm_policy uvm_va_block uvm_va_space,,"one node, as Linux without CONFIG_NUMA"
+node_to_cpumask_map,numa,absent,uvm_ats_faults uvm_gpu_isr uvm_test,,"one node, as Linux without CONFIG_NUMA"
+nr_cpu_ids,cpu,ukc,uvm_ats_faults uvm_gpu uvm_gpu_isr uvm_test,,CPU count and masks
+nr_node_ids,numa,absent,uvm_va_range,,"one node, as Linux without CONFIG_NUMA"
+numa_node,numa,absent,uvm_gpu uvm_migrate_pageable uvm_va_block,,"one node, as Linux without CONFIG_NUMA"
+nvUvmInterfaceAccessBitsBufAlloc,interface,interface,uvm_gpu,rm_gpu_ops_access_bits_buffer_alloc,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceAccessBitsBufFree,interface,interface,uvm_gpu,rm_gpu_ops_access_bits_buffer_free,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceAccessBitsDump,interface,interface,uvm_gpu,rm_gpu_ops_access_bits_dump,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceAddressSpaceCreate,interface,interface,uvm_gpu,rm_gpu_ops_address_space_create,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceAddressSpaceDestroy,interface,interface,uvm_gpu uvm_va_space,rm_gpu_ops_address_space_destroy,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceBindChannelResources,interface,interface,uvm_user_channel,rm_gpu_ops_bind_channel_resources,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceChannelAllocate,interface,interface,uvm_channel,rm_gpu_ops_channel_allocate,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceChannelDestroy,interface,interface,uvm_channel,rm_gpu_ops_channel_destroy,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceCslDecrypt,interface,interface,uvm_conf_computing,rm_gpu_ops_ccsl_decrypt,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceCslEncrypt,interface,interface,uvm_conf_computing,rm_gpu_ops_ccsl_encrypt rm_gpu_ops_ccsl_encrypt_with_iv,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceCslIncrementIv,interface,interface,uvm_conf_computing,rm_gpu_ops_ccsl_increment_iv,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceCslInitContext,interface,interface,uvm_channel,rm_gpu_ops_ccsl_context_init,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceCslLogEncryption,interface,interface,uvm_conf_computing,rm_gpu_ops_ccsl_log_encryption,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceCslQueryMessagePool,interface,interface,uvm_conf_computing,rm_gpu_ops_ccsl_query_message_pool,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceCslRotateIv,interface,interface,uvm_conf_computing,rm_gpu_ops_ccsl_rotate_iv,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceCslRotateKey,interface,interface,uvm_conf_computing,rm_gpu_ops_ccsl_rotate_key,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceCslSign,interface,interface,uvm_hopper_sec2,rm_gpu_ops_ccsl_sign,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceDeRegisterUvmEvents,interface,interface,uvm_global,,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceDeinitCslContext,interface,interface,uvm_channel,rm_gpu_ops_ccsl_context_clear,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceDestroyAccessCntrInfo,interface,interface,uvm_gpu_access_counters,rm_gpu_ops_destroy_access_cntr_info,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceDestroyFaultInfo,interface,interface,uvm_gpu_replayable_faults,,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceDeviceCreate,interface,interface,uvm_gpu,rm_gpu_ops_device_create,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceDeviceDestroy,interface,interface,uvm_gpu,rm_gpu_ops_device_destroy,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceDisableAccessCntr,interface,interface,uvm_gpu_access_counters,rm_gpu_ops_disable_access_cntr,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceDupAddressSpace,interface,interface,uvm_va_space,rm_gpu_ops_dup_address_space,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceDupAllocation,interface,interface,uvm_rm_mem,rm_gpu_ops_dup_allocation,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceDupMemory,interface,interface,uvm_get_rm_ptes_test uvm_map_external uvm_va_range_device_p2p,rm_gpu_ops_dup_memory,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceEnableAccessCntr,interface,interface,uvm_gpu_access_counters,rm_gpu_ops_enable_access_cntr,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceFlushReplayableFaultBuffer,interface,interface,uvm_gpu_replayable_faults,rm_gpu_ops_flush_replayable_fault_buffer,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceFreeDupedHandle,interface,interface,uvm_get_rm_ptes_test uvm_map_external uvm_va_range_device_p2p,rm_gpu_ops_free_duped_handle,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceGetChannelResourcePtes,interface,interface,uvm_map_external,rm_gpu_ops_get_channel_resource_ptes,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceGetEccInfo,interface,interface,uvm_gpu,rm_gpu_ops_get_ecc_info,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceGetExternalAllocPhysAddrs,interface,interface,uvm_va_range_device_p2p,rm_gpu_ops_get_external_alloc_phys_addrs,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceGetExternalAllocPtes,interface,interface,uvm_get_rm_ptes_test uvm_map_external,rm_gpu_ops_get_external_alloc_ptes,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceGetFbInfo,interface,interface,uvm_gpu,rm_gpu_ops_get_fb_info,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceGetGpuInfo,interface,interface,uvm_gpu,rm_gpu_ops_get_gpu_info,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceGetNonReplayableFaults,interface,interface,uvm_gpu_non_replayable_faults,rm_gpu_ops_get_non_replayable_faults,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceGetNvlinkInfo,interface,interface,uvm_gpu,rm_gpu_ops_get_nvlink_info,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceGetP2PCaps,interface,interface,uvm_gpu,rm_gpu_ops_get_p2p_caps,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceGetPmaObject,interface,interface,uvm_pmm_gpu,rm_gpu_ops_get_pma_object,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceHasPendingNonReplayableFaults,interface,interface,uvm_gpu_non_replayable_faults,rm_gpu_ops_has_pending_non_replayable_faults,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceInitAccessCntrInfo,interface,interface,uvm_gpu_access_counters,rm_gpu_ops_init_access_cntr_info,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceInitFaultInfo,interface,interface,uvm_gpu_replayable_faults,rm_gpu_ops_init_fault_info,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceMemoryAllocFB,interface,interface,uvm_rm_mem,rm_gpu_ops_memory_alloc_fb,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceMemoryAllocSys,interface,interface,uvm_rm_mem,rm_gpu_ops_memory_alloc_sys,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceMemoryCpuMap,interface,interface,uvm_rm_mem,rm_gpu_ops_memory_cpu_map,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceMemoryCpuUnMap,interface,interface,uvm_rm_mem,rm_gpu_ops_memory_cpu_ummap,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceMemoryFree,interface,interface,uvm_rm_mem,rm_gpu_ops_memory_free,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceOwnPageFaultIntr,interface,interface,uvm_gpu_replayable_faults,rm_gpu_ops_own_page_fault_intr,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceP2pObjectCreate,interface,interface,uvm_gpu,rm_gpu_ops_p2p_object_create,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceP2pObjectDestroy,interface,interface,uvm_gpu,rm_gpu_ops_p2p_object_destroy,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfacePagingChannelAllocate,interface,interface,uvm_channel,rm_gpu_ops_paging_channel_allocate,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfacePagingChannelDestroy,interface,interface,uvm_channel,rm_gpu_ops_paging_channel_destroy,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfacePagingChannelPushStream,interface,interface,uvm_channel,rm_gpu_ops_paging_channel_push_stream,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfacePagingChannelsMap,interface,interface,uvm_rm_mem,rm_gpu_ops_paging_channels_map,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfacePagingChannelsUnmap,interface,interface,uvm_rm_mem,rm_gpu_ops_paging_channels_unmap,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfacePmaAllocPages,interface,interface,uvm_pmm_gpu,rm_gpu_ops_pma_alloc_pages,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfacePmaFreePages,interface,interface,uvm_pmm_gpu,rm_gpu_ops_pma_free_pages,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfacePmaPinPages,interface,interface,uvm_pmm_gpu,rm_gpu_ops_pma_pin_pages,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfacePmaRegisterEvictionCallbacks,interface,interface,uvm_pmm_gpu,rm_gpu_ops_pma_register_callbacks,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfacePmaUnregisterEvictionCallbacks,interface,interface,uvm_pmm_gpu,rm_gpu_ops_pma_unregister_callbacks,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceQueryCaps,interface,interface,uvm_gpu,rm_gpu_ops_query_caps,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceQueryCopyEnginesCaps,interface,interface,uvm_channel uvm_gpu,rm_gpu_ops_query_ces_caps,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceRegisterGpu,interface,interface,uvm_gpu,,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceRegisterUvmEvents,interface,interface,uvm_global,,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceReleaseChannel,interface,interface,uvm_user_channel,rm_gpu_ops_release_channel,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceReportFatalError,interface,interface,uvm_global,rm_gpu_ops_report_fatal_error,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceReportNonReplayableFault,interface,interface,uvm_gpu_non_replayable_faults,rm_gpu_ops_report_non_replayable_fault,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceRetainChannel,interface,interface,uvm_user_channel,rm_gpu_ops_retain_channel,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceServiceDeviceInterruptsRM,interface,interface,uvm_gpu,rm_gpu_ops_service_device_interrupts_rm,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceSessionCreate,interface,interface,uvm_global,rm_gpu_ops_create_session rm_gpu_ops_is_tdisp_enabled,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceSessionDestroy,interface,interface,uvm_global,rm_gpu_ops_destroy_session,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceSetPageDirectory,interface,interface,uvm_gpu uvm_va_space,rm_gpu_ops_set_page_directory,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceStopChannel,interface,interface,uvm_user_channel,rm_gpu_ops_stop_channel,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceTogglePrefetchFaults,interface,interface,uvm_turing_mmu,rm_gpu_ops_toggle_prefetch_faults,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceTsgAllocate,interface,interface,uvm_channel,rm_gpu_ops_tsg_allocate,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceTsgDestroy,interface,interface,uvm_channel,rm_gpu_ops_tsg_destroy,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceUnregisterGpu,interface,interface,uvm_gpu,,U2: over rm_gpu_ops with NVGRM state
+nvUvmInterfaceUnsetPageDirectory,interface,interface,uvm_gpu uvm_va_space,rm_gpu_ops_unset_page_directory,U2: over rm_gpu_ops with NVGRM state
+out_of_line_wait_on_bit_lock,sync,ukc,uvm_mmu uvm_pmm_gpu,,wait_on_bit_lock
+page_offset_base,arch,ukc-inline,nv-kthread-q-selftest uvm uvm_hmm uvm_mem uvm_mmu uvm_page_tree_test uvm_user_channel uvm_va_block uvm_va_space_mm,,"x86 direct map / vmemmap layout behind __va, virt_to_page, pfn_to_page"
+panic,printk,ukc,uvm_pmm_gpu,,printk/WARN/BUG over nvxnu_kpi_log
+param_ops_bool,module,ukc-inline,uvm_hmm uvm_va_space,,module_param: ukc keeps the default values (no boot-args yet)
+param_ops_charp,module,ukc-inline,uvm_channel uvm_gpu uvm_mmu,,module_param: ukc keeps the default values (no boot-args yet)
+param_ops_int,module,ukc-inline,uvm_ats uvm_common uvm_gpu_access_counters uvm_kvmalloc uvm_migrate uvm_pmm_gpu uvm_procfs uvm_va_block uvm_va_space_mm,,module_param: ukc keeps the default values (no boot-args yet)
+param_ops_uint,module,ukc-inline,uvm_channel uvm_conf_computing uvm_gpu_access_counters uvm_gpu_replayable_faults uvm_hal uvm_migrate uvm_perf_prefetch uvm_perf_thrashing uvm_pmm_gpu uvm_pmm_sysmem uvm_push uvm_va_block,,module_param: ukc keeps the default values (no boot-args yet)
+param_ops_ulong,module,ukc-inline,uvm_conf_computing,,module_param: ukc keeps the default values (no boot-args yet)
+pci_dev_put,pci,ukc,uvm_devmem,,pci_dev lookup over nvxnu_kpi_pci
+pci_device_is_present,pci,ukc,uvm_devmem,,pci_dev lookup over nvxnu_kpi_pci
+pci_get_domain_bus_and_slot,pci,ukc,uvm_devmem,,pci_dev lookup over nvxnu_kpi_pci
+pci_p2pdma_add_resource,pci,absent,uvm_devmem,,PCI P2PDMA
+pcpu_hot,arch,ukc-inline,nv-kthread-q nv-kthread-q-selftest uvm uvm_ampere_ce uvm_ampere_host uvm_ats_faults uvm_blackwell_ce uvm_blackwell_host uvm_ce_test uvm_channel uvm_channel_test uvm_common uvm_conf_computing uvm_devmem uvm_dmabuf_test uvm_fault_buffer_flush_test uvm_get_rm_ptes_test uvm_global uvm_gpu uvm_gpu_access_counters uvm_gpu_isr uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_gpu_semaphore uvm_gpu_semaphore_test uvm_hal uvm_hmm uvm_hopper_ce uvm_hopper_mmu uvm_host_test uvm_kvmalloc_test uvm_linux uvm_lock uvm_lock_test uvm_map_external uvm_mem uvm_mem_test uvm_migrate_pageable uvm_mmu uvm_page_tree_test uvm_peer_identity_mappings_test uvm_perf_events_test uvm_perf_module_test uvm_perf_thrashing uvm_perf_utils_test uvm_pmm_gpu uvm_pmm_sysmem_test uvm_pmm_test uvm_policy uvm_populate_pageable uvm_push uvm_push_test uvm_pushbuffer uvm_range_allocator_test uvm_range_tree_test uvm_rb_tree_test uvm_rm_mem uvm_rm_mem_test uvm_sec2_test uvm_test uvm_test_rng uvm_thread_context uvm_thread_context_test uvm_tools uvm_tracker uvm_tracker_test uvm_turing_ce uvm_user_channel uvm_va_block uvm_va_block_test uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,paravirt and per-CPU current
+phys_base,arch,ukc-inline,nv-kthread-q-selftest uvm_mem,,"x86 direct map / vmemmap layout behind __va, virt_to_page, pfn_to_page"
+pin_user_pages,mm,ukc,uvm uvm_tools uvm_user_channel,,user mappings: needed by managed memory and mmap of /dev/nvidia-uvm (later tranche)
+pin_user_pages_remote,mm,ukc,uvm_va_space_mm,,user mappings: needed by managed memory and mmap of /dev/nvidia-uvm (later tranche)
+prepare_to_wait_event,sync,ukc,uvm_va_range_device_p2p uvm_va_space_mm,,wait queues
+proc_create_data,procfs,absent,uvm_channel uvm_gpu uvm_perf_thrashing uvm_pushbuffer,,no procfs on XNU: proc_mkdir returns NULL as Linux without CONFIG_PROC_FS
+proc_mkdir_mode,procfs,absent,uvm_channel uvm_gpu uvm_procfs,,no procfs on XNU: proc_mkdir returns NULL as Linux without CONFIG_PROC_FS
+proc_remove,procfs,absent,uvm_channel uvm_gpu uvm_perf_thrashing uvm_procfs uvm_pushbuffer,,no procfs on XNU: proc_mkdir returns NULL as Linux without CONFIG_PROC_FS
+proc_symlink,procfs,absent,uvm_gpu,,no procfs on XNU: proc_mkdir returns NULL as Linux without CONFIG_PROC_FS
+pv_ops,arch,ukc-inline,uvm_common,,paravirt and per-CPU current
+queue_delayed_work_on,workqueue,ukc,uvm_perf_thrashing,,delayed work and timers
+radix_tree_delete,tree,test-only,uvm_test_file,,radix tree (own implementation)
+radix_tree_insert,tree,test-only,uvm_test_file,,radix tree (own implementation)
+radix_tree_lookup,tree,test-only,uvm_test_file,,radix tree (own implementation)
+radix_tree_next_chunk,tree,test-only,uvm_test_file,,radix tree (own implementation)
+random_kmalloc_seed,memory,ukc,uvm_devmem uvm_pmm_test uvm_thread_context,,kmalloc
+rb_erase,tree,ukc,uvm_gpu uvm_hmm uvm_kvmalloc uvm_map_external uvm_range_allocator uvm_range_tree uvm_range_tree_test uvm_rb_tree_test uvm_thread_context uvm_va_policy uvm_va_range uvm_va_range_dmabuf,,rbtree (own implementation)
+rb_first,tree,ukc,uvm_thread_context,,rbtree (own implementation)
+rb_insert_color,tree,ukc,uvm_range_tree uvm_rb_tree uvm_thread_context,,rbtree (own implementation)
+remap_pfn_range,mm,test-only,uvm_test_file,,user mappings: needed by managed memory and mmap of /dev/nvidia-uvm (later tranche)
+request_free_mem_region,hmm,absent,uvm_devmem,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU
+schedule,sync,ukc,nv-kthread-q nv-kthread-q-selftest uvm_channel_test uvm_common uvm_va_range_device_p2p uvm_va_space_mm,,wait queues
+seq_lseek,procfs,absent,uvm_channel uvm_gpu uvm_perf_thrashing uvm_pushbuffer,,no procfs on XNU: proc_mkdir returns NULL as Linux without CONFIG_PROC_FS
+seq_printf,procfs,absent,uvm_channel uvm_gpu uvm_perf_thrashing uvm_pushbuffer,,no procfs on XNU: proc_mkdir returns NULL as Linux without CONFIG_PROC_FS
+seq_read,procfs,absent,uvm_channel uvm_gpu uvm_perf_thrashing uvm_pushbuffer,,no procfs on XNU: proc_mkdir returns NULL as Linux without CONFIG_PROC_FS
+set_cpus_allowed_ptr,thread,ukc,uvm_gpu_isr,,kthreads
+set_page_dirty,memory,ukc,uvm_tools,,struct page allocator
+sg_alloc_table,dma,ukc,uvm_migrate_pageable,,scatterlist
+sg_alloc_table_from_pages_segment,dma,test-only,uvm_dmabuf_test,,scatterlist
+sg_free_table,dma,ukc,uvm_dmabuf_test uvm_migrate_pageable,,scatterlist
+sg_next,dma,ukc,uvm_migrate_pageable,,scatterlist
+single_open,procfs,absent,uvm_channel uvm_gpu uvm_perf_thrashing uvm_pushbuffer,,no procfs on XNU: proc_mkdir returns NULL as Linux without CONFIG_PROC_FS
+single_release,procfs,absent,uvm_channel uvm_gpu uvm_perf_thrashing uvm_pushbuffer,,no procfs on XNU: proc_mkdir returns NULL as Linux without CONFIG_PROC_FS
+sme_me_mask,arch,ukc-inline,uvm_gpu uvm_mem uvm_pmm_sysmem_test uvm_tools,,"x86 direct map / vmemmap layout behind __va, virt_to_page, pfn_to_page"
+snprintf,libc,ukc,nv-kthread-q-selftest uvm_channel uvm_gpu uvm_gpu_isr uvm_pmm_gpu,,XNU exports most; ukc only adds the missing
+sort,lib,ukc,uvm_gpu_replayable_faults uvm_user_channel,,"hweight, sort"
+strcmp,libc,ukc,uvm_channel uvm_channel_test uvm_gpu uvm_mmu,,XNU exports most; ukc only adds the missing
+strrchr,libc,ukc,uvm uvm_ampere_ce uvm_ampere_host uvm_blackwell_ce uvm_blackwell_host uvm_ce_test uvm_channel uvm_channel_test uvm_conf_computing uvm_devmem uvm_dmabuf_test uvm_fault_buffer_flush_test uvm_get_rm_ptes_test uvm_global uvm_gpu uvm_gpu_access_counters uvm_gpu_isr uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_gpu_semaphore uvm_gpu_semaphore_test uvm_hal uvm_hmm uvm_hopper_ce uvm_host_test uvm_kvmalloc uvm_kvmalloc_test uvm_lock uvm_lock_test uvm_map_external uvm_mem uvm_mem_test uvm_mmu uvm_page_tree_test uvm_peer_identity_mappings_test uvm_perf_events_test uvm_perf_module_test uvm_perf_thrashing uvm_perf_utils_test uvm_pmm_gpu uvm_pmm_sysmem_test uvm_pmm_test uvm_push uvm_push_test uvm_pushbuffer uvm_range_allocator_test uvm_range_tree_test uvm_rb_tree_test uvm_rm_mem uvm_rm_mem_test uvm_sec2_test uvm_test uvm_test_rng uvm_thread_context_test uvm_tools uvm_tracker uvm_tracker_test uvm_turing_ce uvm_user_channel uvm_va_block uvm_va_block_test uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space,,XNU exports most; ukc only adds the missing
+system_percpu_wq,workqueue,ukc,uvm_perf_thrashing,,delayed work and timers
+this_cpu_off,arch,ukc-inline,uvm_thread_context,,paravirt and per-CPU current
+unlock_page,memory,ukc,uvm_hmm uvm_migrate_pageable,,struct page allocator
+unmap_mapping_range,mm,ukc,uvm uvm_mem uvm_migrate uvm_test_file uvm_va_block uvm_va_range uvm_va_range_device_p2p,,user mappings: needed by managed memory and mmap of /dev/nvidia-uvm (later tranche)
+unpin_user_page,mm,ukc,uvm uvm_tools uvm_user_channel uvm_va_space_mm,,user mappings: needed by managed memory and mmap of /dev/nvidia-uvm (later tranche)
+unregister_chrdev_region,chardev,ukc,uvm,,the device node is XnuNvgUVM (U3); ukc keeps nvidia-uvm's registration as bookkeeping
+up,sync,ukc,nv-kthread-q uvm_channel uvm_gpu_isr uvm_pushbuffer,,semaphore
+up_read,sync,ukc,uvm uvm_ats_faults uvm_ce_test uvm_channel uvm_channel_test uvm_fault_buffer_flush_test uvm_get_rm_ptes_test uvm_gpu uvm_gpu_access_counters uvm_gpu_non_replayable_faults uvm_gpu_replayable_faults uvm_gpu_semaphore_test uvm_host_test uvm_map_external uvm_mem_test uvm_migrate uvm_mmu uvm_peer_identity_mappings_test uvm_perf_events uvm_perf_events_test uvm_perf_thrashing uvm_pmm_gpu uvm_pmm_sysmem_test uvm_pmm_test uvm_policy uvm_populate_pageable uvm_push_test uvm_pushbuffer uvm_rm_mem_test uvm_sec2_test uvm_tools uvm_tracker_test uvm_user_channel uvm_va_block uvm_va_block_test uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,rwsem
+up_write,sync,ukc,uvm uvm_ats uvm_ats_faults uvm_global uvm_gpu_access_counters uvm_gpu_non_replayable_faults uvm_map_external uvm_migrate_pageable uvm_perf_events uvm_perf_module_test uvm_perf_prefetch uvm_perf_thrashing uvm_pmm_gpu uvm_policy uvm_tools uvm_user_channel uvm_va_range uvm_va_range_device_p2p uvm_va_range_dmabuf uvm_va_space uvm_va_space_mm,,rwsem
+usleep_range_state,time,ukc,uvm_channel_test uvm_gpu_access_counters uvm_gpu_non_replayable_faults uvm_pmm_gpu uvm_user_channel uvm_va_space uvm_va_space_mm,,time and delays
+vfree,memory,ukc,nv-kthread-q-selftest uvm_kvmalloc,,vmalloc
+vm_get_page_prot,mm,ukc,uvm_va_block,,user mappings: needed by managed memory and mmap of /dev/nvidia-uvm (later tranche)
+vm_insert_page,mm,ukc,uvm_dmabuf_test uvm_mem uvm_va_block uvm_va_range_device_p2p,,user mappings: needed by managed memory and mmap of /dev/nvidia-uvm (later tranche)
+vmalloc,memory,ukc,nv-kthread-q-selftest uvm_kvmalloc,,vmalloc
+vmalloc_to_page,memory,ukc,nv-kthread-q nv-kthread-q-selftest uvm_mem,,vmalloc
+vmap,memory,ukc,uvm_mem uvm_pmm_sysmem_test uvm_tools,,vmalloc
+vmemmap_base,arch,ukc-inline,nv-kthread-q-selftest uvm uvm_ats_faults uvm_devmem uvm_gpu uvm_hmm uvm_mem uvm_migrate_pageable uvm_mmu uvm_pmm_gpu uvm_test_file uvm_user_channel uvm_va_block uvm_va_range_device_p2p uvm_va_space uvm_va_space_mm,,"x86 direct map / vmemmap layout behind __va, virt_to_page, pfn_to_page"
+vsnprintf,libc,ukc,uvm_push,,XNU exports most; ukc only adds the missing
+vunmap,memory,ukc,uvm_mem uvm_pmm_sysmem_test uvm_tools,,vmalloc
+vzalloc,memory,ukc,uvm_kvmalloc,,vmalloc
+wait_for_completion,sync,ukc,nv-kthread-q,,completion
+wake_up_bit,sync,ukc,uvm_mmu uvm_pmm_gpu,,wait_on_bit_lock
+wake_up_process,sync,ukc,nv-kthread-q nv-kthread-q-selftest,,wait queues
+ww_mutex_lock,sync,ukc,uvm_dmabuf_test uvm_va_range_dmabuf,,mutex
+ww_mutex_unlock,sync,ukc,uvm_dmabuf_test uvm_va_range_dmabuf,,mutex
+zone_device_page_init,hmm,absent,uvm_hmm,,HMM/ZONE_DEVICE/mmu_notifier: not on XNU

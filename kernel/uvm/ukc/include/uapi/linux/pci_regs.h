@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* ukc: PCI configuration space offsets and bits (PCI Local Bus / PCIe specifications). */
+#ifndef UKC_UAPI_PCI_REGS_H
+#define UKC_UAPI_PCI_REGS_H
+#define PCI_VENDOR_ID              0x00
+#define PCI_DEVICE_ID              0x02
+#define PCI_COMMAND                0x04
+#define  PCI_COMMAND_IO            0x1
+#define  PCI_COMMAND_MEMORY        0x2
+#define  PCI_COMMAND_MASTER        0x4
+#define  PCI_COMMAND_INTX_DISABLE  0x400
+#define PCI_STATUS                 0x06
+#define  PCI_STATUS_CAP_LIST       0x10
+#define PCI_CLASS_REVISION         0x08
+#define PCI_REVISION_ID            0x08
+#define PCI_CLASS_PROG             0x09
+#define PCI_CLASS_DEVICE           0x0a
+#define PCI_HEADER_TYPE            0x0e
+#define PCI_BASE_ADDRESS_0         0x10
+#define PCI_BASE_ADDRESS_1         0x14
+#define PCI_BASE_ADDRESS_2         0x18
+#define PCI_BASE_ADDRESS_3         0x1c
+#define PCI_BASE_ADDRESS_4         0x20
+#define PCI_BASE_ADDRESS_5         0x24
+#define  PCI_BASE_ADDRESS_SPACE         0x01
+#define  PCI_BASE_ADDRESS_SPACE_IO      0x01
+#define  PCI_BASE_ADDRESS_SPACE_MEMORY  0x00
+#define  PCI_BASE_ADDRESS_MEM_TYPE_MASK 0x06
+#define  PCI_BASE_ADDRESS_MEM_TYPE_32   0x00
+#define  PCI_BASE_ADDRESS_MEM_TYPE_64   0x04
+#define  PCI_BASE_ADDRESS_MEM_PREFETCH  0x08
+#define  PCI_BASE_ADDRESS_MEM_MASK      (~0x0fUL)
+#define PCI_SUBSYSTEM_VENDOR_ID    0x2c
+#define PCI_SUBSYSTEM_ID           0x2e
+#define PCI_ROM_ADDRESS            0x30
+#define PCI_CAPABILITY_LIST        0x34
+#define PCI_INTERRUPT_LINE         0x3c
+#define PCI_INTERRUPT_PIN          0x3d
+#define PCI_CAP_ID_PM              0x01
+#define PCI_CAP_ID_MSI             0x05
+#define PCI_CAP_ID_EXP             0x10
+#define PCI_CAP_ID_MSIX            0x11
+#define PCI_EXT_CAP_ID_ERR         0x01
+#define PCI_EXT_CAP_ID_ATS         0x0f
+#define PCI_EXT_CAP_ID_REBAR       0x15
+#define PCI_EXT_CAP_ID_DVSEC       0x23
+#define PCI_EXP_DEVCAP             0x04
+#define PCI_EXP_DEVCTL             0x08
+#define PCI_EXP_DEVSTA             0x0a
+#define PCI_EXP_LNKCAP             0x0c
+#define PCI_EXP_LNKCTL             0x10
+#define PCI_EXP_LNKSTA             0x12
+#define PCI_EXP_DEVCAP2            0x24
+#define PCI_EXP_DEVCTL2            0x28
+#define  PCI_EXP_DEVCAP2_ATOMIC_COMP32  0x00000080
+#define  PCI_EXP_DEVCAP2_ATOMIC_COMP64  0x00000100
+#define PCI_CLASS_DISPLAY_VGA      0x0300
+#define PCI_CLASS_DISPLAY_3D       0x0302
+#define PCI_CLASS_BRIDGE_HOST      0x0600
+#define PCI_CLASS_BRIDGE_PCI       0x0604
+#endif
