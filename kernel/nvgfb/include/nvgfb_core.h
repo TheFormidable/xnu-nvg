@@ -155,6 +155,9 @@ struct nvgfb_dev {
     struct nvgfb_scache scache[NVGFB_SURF_CACHE];
     NvU64  stick;
     struct nvgfb_ext ext;                 /* pending external flip (flip.queued == NVGFB_EXT_BUF) */
+    NvBool no_kernel_map;                 /* scanout not mapped through KAPI KERNEL: on NVGRM a KERNEL mapping is a
+                                             second BAR1 mapping beside the aperture's, and BAR1 may be only 64 MiB
+                                             (RTX 5050 under K1, 2026-12-04); the caller clears through the aperture */
     struct NvKmsKapiSurface *ext_front;   /* external surface on screen (flip.front == NVGFB_EXT_BUF) */
     NvU32  num_disp_sems, next_sem;
     nvgfb_defer_fn defer;
