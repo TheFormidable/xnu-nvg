@@ -1007,17 +1007,22 @@ IOReturn NVGFramebuffer::gPower(OSObject *o, void *on, void *, void *, void *)
 
 IOReturn NVGFramebuffer::getAttributeForConnection(IOIndex c, IOSelect a, uintptr_t *v)
 {
-    if (c != 0 || !v) return kIOReturnBadArgument;
+    /* "Supports" queries come with v == NULL (IODisplay::readFramebufferEDID asks kConnectionSupportsHLDDCSense that
+     * way): refusing a NULL v made IODisplay skip the EDID (K1 boot 11: vendor 'unkn', Unknown Display, 800x600). */
+    if (c != 0) return kIOReturnBadArgument;
     const struct nvgfb_display *p = activeDisplay();
     switch (a) {
     case kConnectionEnable:
     case kConnectionCheckEnable:
+        if (!v) return kIOReturnBadArgument;
         *v = p ? 1 : 0; return kIOReturnSuccess;
     case kConnectionSupportsHLDDCSense:
         return hasDDCConnect(c) ? kIOReturnSuccess : kIOReturnUnsupported;
     case kConnectionFlags:
+        if (!v) return kIOReturnBadArgument;
         *v = 0; return kIOReturnSuccess;
     case kConnectionDisplayParameterCount:
+        if (!v) return kIOReturnBadArgument;
         *v = 0; return kIOReturnSuccess;
     default:
         return kIOReturnUnsupported;
