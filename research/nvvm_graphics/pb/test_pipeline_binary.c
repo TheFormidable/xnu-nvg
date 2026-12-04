@@ -13,6 +13,10 @@
  *       given; if the driver agrees, no SPIR-V reaches it at all
  *   P4  VK_EXT_shader_object: vkCreateShadersEXT from SPIR-V, vkGetShaderBinaryDataEXT -> so-0.bin, a shader re-created
  *       from that binary (VK_SHADER_CODE_TYPE_BINARY_EXT), bound with vkCmdBindShadersEXT; dispatch, check
+ *   P6  (not with NVG_PB_IN) tex.comp: storage texel buffers at bindings 0, 2 and 5 and a 64x64 r32ui storage image at
+ *       binding 3 of a sparse set, from SPIR-V; dispatch, check all four outputs. Under the hook's capture with
+ *       NVG_AIR2NVVM_LOWERDUMP=1 this is the second pipeline layout for derive_resolved.py: binding parity and the bank
+ *       slot of an inline texture word disagree here, which MetalTest's layout cannot show (the open w28)
  *   P5  (NVG_PB_IN=<prefix>, reading <prefix>.key and <prefix>.bin) a pipeline from that binary alone (stage module
  *       VK_NULL_HANDLE when NVG_PB_NOSPIRV=1); dispatch with NVG_PB_EXPECT="mul,add" (default 3,1), check
  *
@@ -115,7 +119,115 @@ static int run(struct ctx *c, const char *phase, VkPipeline pipe, VkShaderEXT sh
     return ok == N ? 0 : 1;
 }
 
+/* P6: tex.comp through its own sparse layout; outputs land in four 16 KiB regions of one host buffer */
+static int p6(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDeviceMemoryProperties *mp) {
+    VkDevice dev = c->dev; VkResult r;
+#define E(n) PFN_vk##n n = (PFN_vk##n)gdpa(dev, "vk" #n); if (!n) FAIL("missing vk" #n);
+    E(CreateBuffer) E(GetBufferMemoryRequirements) E(AllocateMemory) E(BindBufferMemory) E(MapMemory) E(CreateBufferView)
+    E(CreateImage) E(GetImageMemoryRequirements) E(BindImageMemory) E(CreateImageView) E(CreateDescriptorSetLayout)
+    E(CreatePipelineLayout) E(CreateDescriptorPool) E(AllocateDescriptorSets) E(UpdateDescriptorSets) E(CreateShaderModule)
+    E(CreateComputePipelines) E(CmdCopyImageToBuffer) E(DestroyPipeline)
+    const VkDeviceSize region = N * 4;
+    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, 4 * region,
+        VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, 0, 0, NULL };
+    VkBuffer buf; if (CreateBuffer(dev, &bi, NULL, &buf)) FAIL("P6 buffer");
+    VkMemoryRequirements req; GetBufferMemoryRequirements(dev, buf, &req);
+    uint32_t mt = UINT32_MAX;
+    for (uint32_t i = 0; i < mp->memoryTypeCount; i++)
+        if ((req.memoryTypeBits & (1u << i)) && (mp->memoryTypes[i].propertyFlags & 6) == 6) { mt = i; break; }
+    VkMemoryAllocateInfo mai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, req.size, mt };
+    VkDeviceMemory mem; uint32_t *ptr;
+    if (mt == UINT32_MAX || AllocateMemory(dev, &mai, NULL, &mem) || BindBufferMemory(dev, buf, mem, 0) ||
+        MapMemory(dev, mem, 0, 4 * region, 0, (void **)&ptr)) FAIL("P6 buffer memory");
+    memset(ptr, 0x5a, 4 * region);
+    VkBufferView views[3];
+    for (int k = 0; k < 3; k++) {
+        VkBufferViewCreateInfo vci = { VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO, NULL, 0, buf, VK_FORMAT_R32_UINT, k * region, region };
+        if ((r = CreateBufferView(dev, &vci, NULL, &views[k]))) FAIL("P6 buffer view %d: %d", k, r);
+    }
+    VkImageCreateInfo ii = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, VK_FORMAT_R32_UINT, { 64, N / 64, 1 }, 1, 1,
+        VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, 0, 0, NULL,
+        VK_IMAGE_LAYOUT_UNDEFINED };
+    VkImage img; if (CreateImage(dev, &ii, NULL, &img)) FAIL("P6 image");
+    VkMemoryRequirements ireq; GetImageMemoryRequirements(dev, img, &ireq);
+    uint32_t it = UINT32_MAX;
+    for (uint32_t i = 0; i < mp->memoryTypeCount; i++)
+        if ((ireq.memoryTypeBits & (1u << i)) && (mp->memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) { it = i; break; }
+    VkMemoryAllocateInfo iai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, ireq.size, it };
+    VkDeviceMemory imem;
+    if (it == UINT32_MAX || AllocateMemory(dev, &iai, NULL, &imem) || BindImageMemory(dev, img, imem, 0)) FAIL("P6 image memory");
+    VkImageViewCreateInfo ivci = { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, img, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R32_UINT,
+        { 0 }, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+    VkImageView iv; if (CreateImageView(dev, &ivci, NULL, &iv)) FAIL("P6 image view");
+    VkDescriptorSetLayoutBinding b[4] = {
+        { 0, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL },
+        { 2, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL },
+        { 3, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL },
+        { 5, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL } };
+    VkDescriptorSetLayoutCreateInfo dlci = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, 4, b };
+    VkDescriptorSetLayout dsl; if (CreateDescriptorSetLayout(dev, &dlci, NULL, &dsl)) FAIL("P6 set layout");
+    VkPushConstantRange pcr = { VK_SHADER_STAGE_COMPUTE_BIT, 0, 8 };
+    VkPipelineLayoutCreateInfo plci = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 1, &dsl, 1, &pcr };
+    VkPipelineLayout pl; if (CreatePipelineLayout(dev, &plci, NULL, &pl)) FAIL("P6 pipeline layout");
+    VkDescriptorPoolSize ps[2] = { { VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 3 }, { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1 } };
+    VkDescriptorPoolCreateInfo dpci = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, 1, 2, ps };
+    VkDescriptorPool dpool; if (CreateDescriptorPool(dev, &dpci, NULL, &dpool)) FAIL("P6 descriptor pool");
+    VkDescriptorSetAllocateInfo dsai = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, dpool, 1, &dsl };
+    VkDescriptorSet set; if (AllocateDescriptorSets(dev, &dsai, &set)) FAIL("P6 descriptor set");
+    VkDescriptorImageInfo dii = { VK_NULL_HANDLE, iv, VK_IMAGE_LAYOUT_GENERAL };
+    VkWriteDescriptorSet w[4] = {
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, 0, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, NULL, NULL, &views[0] },
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, 2, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, NULL, NULL, &views[1] },
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, 3, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &dii, NULL, NULL },
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, 5, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, NULL, NULL, &views[2] } };
+    UpdateDescriptorSets(dev, 4, w, 0, NULL);
+    VkShaderModuleCreateInfo smci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof tex_spv, tex_spv };
+    VkShaderModule sm; if (CreateShaderModule(dev, &smci, NULL, &sm)) FAIL("P6 shader module");
+    VkComputePipelineCreateInfo cpci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, sm, "main", NULL }, pl, VK_NULL_HANDLE, -1 };
+    VkPipeline pipe; double t0 = now_ms();
+    if ((r = CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cpci, NULL, &pipe))) FAIL("P6 pipeline %d", r);
+    printf("P6 pipeline from SPIR-V created in %.3f ms\n", now_ms() - t0);
+    VkCommandBufferAllocateInfo cai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, c->pool, 0, 1 };
+    VkCommandBuffer cmd; if (c->AllocateCommandBuffers(dev, &cai, &cmd)) FAIL("P6 command buffer");
+    VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, 1, NULL };
+    c->BeginCommandBuffer(cmd, &cbi);
+    VkImageMemoryBarrier ib = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, NULL, 0, VK_ACCESS_SHADER_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_GENERAL, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, img, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+    c->CmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, NULL, 0, NULL, 1, &ib);
+    c->CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    c->CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pl, 0, 1, &set, 0, NULL);
+    uint32_t pc[2] = { 3, 1 };
+    c->CmdPushConstants(cmd, pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, pc);
+    c->CmdDispatch(cmd, N / 64, 1, 1);
+    VkMemoryBarrier mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_HOST_READ_BIT };
+    c->CmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+    VkBufferImageCopy cp = { 3 * region, 0, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { 64, N / 64, 1 } };
+    CmdCopyImageToBuffer(cmd, img, VK_IMAGE_LAYOUT_GENERAL, buf, 1, &cp);
+    VkMemoryBarrier hb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT };
+    c->CmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &hb, 0, NULL, 0, NULL);
+    c->EndCommandBuffer(cmd);
+    VkFenceCreateInfo fci = { VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+    VkFence fence; if (c->CreateFence(dev, &fci, NULL, &fence)) FAIL("P6 fence");
+    VkSubmitInfo si = { VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL, 0, NULL, NULL, 1, &cmd, 0, NULL };
+    if ((r = c->QueueSubmit(c->q, 1, &si, fence))) UNCERTAIN("P6 submit %d", r);
+    if ((r = c->WaitForFences(dev, 1, &fence, VK_TRUE, 5000000000ull))) UNCERTAIN("P6 fence %d", r);
+    c->DestroyFence(dev, fence, NULL); c->FreeCommandBuffers(dev, c->pool, 1, &cmd);
+    static const uint32_t extra[4] = { 0, 2, 5, 3 };   /* region k holds binding 0, 2, 5, then the image (binding 3) */
+    static const char *const names[4] = { "t0", "t2", "t5", "i3" };
+    int bad = 0;
+    for (int k = 0; k < 4; k++) {
+        uint32_t ok = 0; const uint32_t *q = ptr + k * N;
+        for (uint32_t i = 0; i < N; i++) ok += q[i] == i * 3 + 1 + extra[k];
+        printf("P6 %s (binding %u): %u/%u words\n", names[k], extra[k], ok, N);
+        bad |= ok != N;
+    }
+    DestroyPipeline(dev, pipe, NULL);
+    return bad;
+}
+
 int main(int argc, char **argv) {
+    setvbuf(stdout, NULL, _IONBF, 0);   /* phase lines and the hook's stderr lines interleave in the order they happen */
     const char *lib = argc > 1 ? argv[1] : "build/libnvg_vulkan.dylib";
     int nospirv = getenv("NVG_PB_NOSPIRV") && atoi(getenv("NVG_PB_NOSPIRV"));
     const char *in = getenv("NVG_PB_IN");
@@ -353,6 +465,7 @@ int main(int argc, char **argv) {
                 DestroyShaderEXT(dev, so, NULL); free(sb);
             }
         } else printf("P4 skipped: shaderObject not supported\n");
+        bad |= p6(&c, GetDeviceProcAddr, &mp);
     } else {
         /* P5: a binary from files, which this process did not export */
         char path[512]; size_t kn = 0, dn = 0;

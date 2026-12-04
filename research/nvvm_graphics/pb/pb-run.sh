@@ -6,7 +6,8 @@
 #   b  P0 P1 P2 P3 P4  the same plus a pipeline from binaries with no SPIR-V module (NVG_PB_NOSPIRV=1)
 #   c  P5            a new process: a pipeline from a's pb-0.{key,bin} alone, no SPIR-V module
 # With PB_HOOK=1 every process runs under the air2nvvm hook in capture mode (NVG_LINK_INTERPOSE, no map): the hook
-# saves the driver's GLVC and NVuc of every compile in <run>/hook-<x>/ and logs each SPIR-V lowering, so the blobs
+# saves the driver's GLVC and NVuc of every compile and the lowering input with its pipeline layout (LOWERDUMP) in
+# <run>/hook-<x>/, and logs each SPIR-V lowering, so the blobs
 # can be searched for the NVuc and b/c show whether a binary re-import lowers any SPIR-V. NVIDIA's disk cache is off.
 # Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, a/ b/ c/ with probe.log, pb-*.key/bin, so-0.bin}.
 set -u
@@ -39,7 +40,7 @@ one() {  # one <x> [env...]
   local x=$1; shift
   mkdir -p "$D/$x" "$D/hook-$x"
   ( cd "$D/$x" && env __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH="$D/hook-$x/glcache" \
-      ${H:+NVG_LINK_INTERPOSE=$H NVG_AIR2NVVM_DIR=$D/hook-$x NVG_AIR2NVVM_MAP= NVG_INPROC_QUIET=} "$@" \
+      ${H:+NVG_LINK_INTERPOSE=$H NVG_AIR2NVVM_DIR=$D/hook-$x NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=} "$@" \
       "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/$x/probe.log" 2>&1 )
   local rc=$?
   echo "== $x rc=$rc"; grep -E '^(P[0-9]|PB )' "$D/$x/probe.log" | cut -c1-240
