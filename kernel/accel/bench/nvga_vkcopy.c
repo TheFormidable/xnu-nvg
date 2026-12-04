@@ -11,6 +11,8 @@
  *   VRAM <- host (page-on) and host <- VRAM (page-off) with vkCmdCopyBuffer; the VRAM buffer is DEVICE_LOCAL and not
  *   host visible, the host buffer HOST_VISIBLE (HOST_CACHED when offered, as a page-off target should be). Each copy
  *   is timed from submit to fence (median of 5), and the data that came back is compared word for word.
+ * Each size is also timed with REPS copies in one submit: the slope between 1 and REPS is the engine's rate without
+ * the fixed per-submit latency (about 10 ms per fenced submit over NVGRM in the 12th K1 boot), the intercept that latency.
  * It also times a CPU read of HOST_VISIBLE|DEVICE_LOCAL memory (the BAR path from user space), for comparison.
  * Every failure exits non-zero; a submit or fence failure exits 3 without freeing in-flight objects.
  * Built like native/inproc/test_inproc_icd.c (the Stage 142/145 smoke test), which it follows.
@@ -93,7 +95,7 @@ static void drop(struct buf *o)
 }
 
 /* one copy src -> dst on queue q, timed submit -> fence */
-static double copy_once(VkQueue q, VkCommandPool pool, VkBuffer src, VkBuffer dst, VkDeviceSize size, int to_host)
+static double copy_once(VkQueue q, VkCommandPool pool, VkBuffer src, VkBuffer dst, VkDeviceSize size, int to_host, int reps)
 {
     vkResetCommandPool(dev, pool, 0);
     VkCommandBufferAllocateInfo cai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, pool, 0, 1 };
@@ -101,7 +103,13 @@ static double copy_once(VkQueue q, VkCommandPool pool, VkBuffer src, VkBuffer ds
     VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, 1, NULL };
     vkBeginCommandBuffer(cmd, &cbi);
     VkBufferCopy rg = { 0, 0, size };
-    vkCmdCopyBuffer(cmd, src, dst, 1, &rg);
+    for (int k = 0; k < reps; k++) {   /* the same copy reps times, in order: each one rewrites dst after the last */
+        if (k) {
+            VkMemoryBarrier ww = { VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_WRITE_BIT };
+            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &ww, 0, NULL, 0, NULL);
+        }
+        vkCmdCopyBuffer(cmd, src, dst, 1, &rg);
+    }
     if (to_host) {
         VkMemoryBarrier mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT };
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
@@ -119,6 +127,7 @@ static double copy_once(VkQueue q, VkCommandPool pool, VkBuffer src, VkBuffer ds
     return t;
 }
 
+#define REPS 16
 static double median5(double *v) { for (int a = 1; a < 5; a++) for (int b = a; b > 0 && v[b - 1] > v[b]; b--) { double t = v[b]; v[b] = v[b - 1]; v[b - 1] = t; } return v[2]; }
 
 static void run(const char *label, uint32_t fam, VkQueue q, uint32_t mib, uint32_t salt)
@@ -135,20 +144,27 @@ static void run(const char *label, uint32_t fam, VkQueue q, uint32_t mib, uint32
     for (size_t i = 0; i < size / 4; i++) pa[i] = pat(i, salt), pb[i] = 0;
     VkCommandPoolCreateInfo pci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, 0, fam };
     VkCommandPool pool; vkCreateCommandPool(dev, &pci, NULL, &pool);
-    double on[5], off[5];
-    for (int k = 0; k < 5; k++) on[k] = copy_once(q, pool, a.b, vram.b, size, 0);
-    for (int k = 0; k < 5; k++) off[k] = copy_once(q, pool, vram.b, b.b, size, 1);
+    double on[5], off[5], onr[5], offr[5];
+    for (int k = 0; k < 5; k++) on[k] = copy_once(q, pool, a.b, vram.b, size, 0, 1);
+    for (int k = 0; k < 5; k++) off[k] = copy_once(q, pool, vram.b, b.b, size, 1, 1);
+    for (int k = 0; k < 5; k++) onr[k] = copy_once(q, pool, a.b, vram.b, size, 0, REPS);
+    for (int k = 0; k < 5; k++) offr[k] = copy_once(q, pool, vram.b, b.b, size, 1, REPS);
     if (!(b.flags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
         VkMappedMemoryRange mr = { VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, NULL, b.m, 0, VK_WHOLE_SIZE };
         vkInvalidateMappedMemoryRanges(dev, 1, &mr);
     }
     size_t bad = (size_t) -1;
     for (size_t i = 0; i < size / 4; i++) if (pb[i] != pa[i]) { bad = i * 4; break; }
-    double mon = median5(on), moff = median5(off);
-    int ok = bad == (size_t) -1 && mon > 0 && moff > 0;
+    double mon = median5(on), moff = median5(off), monr = median5(onr), moffr = median5(offr);
+    int ok = bad == (size_t) -1 && mon > 0 && moff > 0 && monr > 0 && moffr > 0;
     printf("%s  %-9s %4u MiB: page-on %7.0f MiB/s  page-off %7.0f MiB/s  (host memory %s)%s\n", ok ? "PASS" : "FAIL", label,
            mib, mib / mon, mib / moff, (b.flags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) ? "cached" : "uncached",
            bad == (size_t) -1 ? "" : "  contenido distinto");
+    /* one submit costs a fixed latency (fence/interrupt path) on top of the copy: the slope between 1 and REPS copies
+       per submit is the engine's own rate, the intercept is that latency */
+    if (ok) printf("INFO  %-9s %4u MiB x%d per submit: page-on %7.0f MiB/s  page-off %7.0f MiB/s  (slope); submit latency "
+                   "%.2f / %.2f ms\n", label, mib, REPS, (REPS - 1) * mib / (monr - mon), (REPS - 1) * mib / (moffr - moff),
+                   (mon - (monr - mon) / (REPS - 1)) * 1e3, (moff - (moffr - moff) / (REPS - 1)) * 1e3);
     if (!ok) failed++;
     vkDestroyCommandPool(dev, pool, NULL);
     drop(&vram); drop(&a); drop(&b);
