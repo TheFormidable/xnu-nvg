@@ -149,3 +149,18 @@ Perfiles del stick (`kernel/k1/k1_usb.sh`):
   sandbox, con los selectores 0-5 de XnuNvgRMT. No hace match junto a NVRM ni antes de que XnuNvgRM esté publicado.
 - De la auditoría de nvdriver: la prueba de recuperación de canal (RC) solo desde el USB; oráculo de conectores de la
   5050 (3 DP + 1 HDMI); `RmProfilingAdminOnly` es decisión de Isaac.
+
+## 8. Sesión física del 2026-12-04 (07:04Z–)
+
+- **F1 (puente por OpenCore), dos intentos:** OpenCore no inyectó `NVGFramebufferBridge.kext` ("Prelinked injection ... Invalid
+  Parameter"): depende de IOGraphicsFamily, que solo está en SystemKernelExtensions.kc y no en el BootKC donde inyecta
+  OpenCore. Ningún kext que enlace IOFramebuffer puede ir por `Kernel → Add`. El Mac no se colgó: el NVRM del fork subió
+  GSP, publicó el nub y nadie lo tomó; WindowServer arrancó sin pantalla. Sin pánico. F1b instala el puente en el auxKC
+  y usa `k1_usb.sh f1 --aux` (el stick no inyecta ningún kext NVIDIA, solo los boot-args, con `nvgfbpattern=1`).
+- **Efecto en el arranque normal siguiente:** el guardián de arranque del fork (`nullmoth-nv-starts`) contó los dos F1 sin
+  pantalla y el tercer arranque salió con su driver apagado (NVRMBootFB, sin aceleración); se borró solo y el siguiente
+  arranque normal lo recupera. Un F1 sin pantalla vuelve a contar; K1 (`-nvoff`) no cuenta.
+- **boot-args:** el OpenCore interno escribe los suyos en cada arranque (comprobado: tras F1, `kern.bootargs` = los del
+  disco interno, sin `-v` ni `nvgfb=1`), así que los del stick no se quedan en el arranque normal.
+- `revert to snapshot` en el log de APFS es normal en este sistema (sale también en arranques normales anteriores).
+

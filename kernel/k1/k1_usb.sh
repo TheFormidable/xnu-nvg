@@ -12,6 +12,8 @@
 #                                                that order after XnuNvgRM; the boot-args stay those of K1
 #   kernel/k1/k1_usb.sh f1  KEXT_DIR [VOLUME]     KEXT_DIR holds NVGFramebufferBridge.kext (kernel/nvgfb/build_kext.sh
 #                                                bridge ... OUT: OUT or OUT/bridge)
+#   kernel/k1/k1_usb.sh f1  --aux [VOLUME]          F1b: the bridge is in the auxKC (/Library/Extensions); the stick injects
+#                                                no NVIDIA kext, only the F1 boot-args
 #   kernel/k1/k1_usb.sh uvm [VOLUME]              back to the stick as it was before the first switch to K1 or F1
 #
 # F1 profile (NVGFramebuffer, kernel/nvgfb/docs/NVGFB-00-diseno.md §6): NVGFramebufferBridge.kext enabled, every other
@@ -36,7 +38,7 @@ K1ARGS="-v keepsyms=1 debug=0x100 -nvoff -nmdrmoff xnvg=1 xnvgcrumb=1"
 # F1 (kernel/nvgfb/docs/NVGFB-00-diseno.md §6): the fork's NVRMFB and NVAccel stay loaded but do not start without
 # their boot-args; the bridge takes NVRMDisplay's nub 0. F1DROP is never kept in the K1 or F1 profile.
 F1DROP="nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1"
-F1ARGS="-v keepsyms=1 nvgfb=1"
+F1ARGS="-v keepsyms=1 nvgfb=1 nvgfbpattern=1"   # nvgfbpattern=1: NVGFB paints colour bars when it lights a head
 die() { echo "STOP: $*" >&2; exit 1; }
 cmd=${1:?status, k1, f1 or uvm}; shift
 KD=""; case "$cmd" in k1|f1) KD=${1:?KEXT_DIR}; shift;; esac
@@ -172,6 +174,16 @@ k1)
   set_profile k1 "$(profile_args "$F1DROP" "$K1ARGS")"
   ;;
 f1)
+  if [ "$KD" = --aux ]; then
+    # F1b: the bridge links IOGraphicsFamily, which is not in the BootKC, so OpenCore cannot inject it ("Prelinked
+    # injection ... Invalid Parameter", 2026-12-04). It is installed in the auxKC instead (kernel/nvgfb/mac/aux_bridge.sh,
+    # sudo, by Isaac); the stick then injects no NVIDIA kext and only sets the F1 boot-args.
+    [ -d /Library/Extensions/NVGFramebufferBridge.kext ] \
+      || die "F1b: /Library/Extensions/NVGFramebufferBridge.kext is not installed (sudo kernel/nvgfb/mac/aux_bridge.sh install ...)"
+    backup; first_switch
+    enable_set
+    set_profile f1b "$(profile_args "$F1DROP $K1ARGS" "$F1ARGS")"
+  else
   FK=$KD/NVGFramebufferBridge.kext; [ -d "$FK" ] || FK=$KD/bridge/NVGFramebufferBridge.kext
   [ -d "$FK" ] || die "$KD: no NVGFramebufferBridge.kext (kernel/nvgfb/build_kext.sh bridge ... OUT; give OUT)"
   [ "$($PB -c 'Print :CFBundleIdentifier' "$FK/Contents/Info.plist")" = com.theformidable.xnu-nvg.NVGFramebufferBridge ] \
@@ -180,6 +192,7 @@ f1)
   put_kext "$FK" com.theformidable.xnu-nvg.NVGFramebufferBridge
   enable_set "NVGFramebufferBridge.kext|Contents/MacOS/NVGFramebuffer|F1: NVGFramebuffer bridge (xnu-nvg)"
   set_profile f1 "$(profile_args "$F1DROP $K1ARGS" "$F1ARGS")"
+  fi
   ;;
 uvm)
   [ -f "$STATE" ] || die "the stick was never switched to K1 or F1"
