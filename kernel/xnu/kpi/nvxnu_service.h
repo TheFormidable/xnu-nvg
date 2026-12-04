@@ -25,8 +25,13 @@ public:
     void *rmDevice() const { return device; }  /* nvxnu_device_probe's handle, NULL once stopped */
 
 private:
-    IOPCIDevice *pci = nullptr;
-    void        *device = nullptr;
+    static void worker(void *arg);  /* module start + device probe, off the boot path */
+
+    IOPCIDevice   *pci = nullptr;
+    void          *device = nullptr;
+    IOLock        *workerDone = nullptr;
+    volatile bool  workerRunning = true;
+    volatile bool  stopping = false;
 };
 
 /* One RMT connection (nvxnu_userclient.cpp): what an open file of /dev/nvidiactl (type 0) or /dev/nvidiaN (type 1)

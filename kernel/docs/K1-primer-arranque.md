@@ -163,4 +163,12 @@ Perfiles del stick (`kernel/k1/k1_usb.sh`):
 - **boot-args:** el OpenCore interno escribe los suyos en cada arranque (comprobado: tras F1, `kern.bootargs` = los del
   disco interno, sin `-v` ni `nvgfb=1`), así que los del stick no se quedan en el arranque normal.
 - `revert to snapshot` en el log de APFS es normal en este sistema (sale también en arranques normales anteriores).
+- **K1, primer intento (07:31Z):** OpenCore arrancó con XnuNvgRM inyectado; tras "PCI configuration end" no salió ninguna
+  línea más de drivers y el arranque acabó en la señal de prohibido esperando `boot-uuid-media` (no apareció el disco
+  de arranque). Sin pánico. Hipótesis principal: `rm_init_rm` se ejecutaba en la rutina de arranque del kext, que corre
+  con el bloqueo del sistema de kexts tomado; cualquier espera ahí detiene la carga de todos los kexts siguientes,
+  incluidos los de almacenamiento. Corrección (D-K22): la rutina del kext solo mira la puerta; el módulo y la sonda del
+  dispositivo corren en un hilo propio que lanza `XnuNvgRM::start`, con migas antes y después de cada paso
+  (`module-begin`, `module`, `probe`, `probe-ok`), y el servicio se publica solo al terminar. Un bloqueo del RM ya no
+  puede impedir el arranque.
 
