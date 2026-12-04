@@ -23,6 +23,7 @@ extern char nvxnu_host_log[];
 extern size_t nvxnu_host_log_len;
 extern int nvxnu_test_enable_msi;
 int nvxnu_host_irq_fire(void);
+void nvxnu_test_rmt(int *pass, int *fail, void *device);
 extern NvU32 NVreg_GpuInitOnProbe, NVreg_EnableNUMA, NVreg_ExcludeAllGpus;
 extern char *NVreg_ExcludedGpus;
 
@@ -335,6 +336,16 @@ void nvxnu_test_device(int *pass, int *fail)
             "notify_add dpm_enable ");
     nvxnu_device_remove(d);
     NVreg_ExcludeAllGpus = 0;
+    NVreg_GpuInitOnProbe = saved;
+
+    /* RMT connections on a GPU that starts on its first open (test_rmt.c) */
+    NVreg_GpuInitOnProbe = NV_GPU_INIT_ON_PROBE_FORCE_OFF;
+    d = nvxnu_device_probe(os_device);
+    T_CHECK(d != NULL, "probe for the RMT tests");
+    if (d != NULL) {
+        nvxnu_test_rmt(pass, fail, d);
+        nvxnu_device_remove(d);
+    }
     NVreg_GpuInitOnProbe = saved;
 
     /* module stop: the control device's locks, then rm_shutdown_rm */

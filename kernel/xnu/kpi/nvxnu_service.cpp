@@ -11,6 +11,7 @@
 #include <IOKit/IOService.h>
 #include <IOKit/pci/IOPCIDevice.h>
 #include <mach/kmod.h>
+#include "nvxnu_service.h"
 
 extern "C" {
 #include "nvxnu_kpi.h"
@@ -18,20 +19,6 @@ extern "C" {
 }
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"  /* IOPCIDevice, as in nvxnu_kpi_iokit.cpp */
-
-/* The class name is the kext's own; the Info.plist personality (kernel/xnu/kext/Info.plist.in) names it. */
-class XnuNvgRM : public IOService {
-    OSDeclareDefaultStructors(XnuNvgRM)
-
-public:
-    IOService *probe(IOService *provider, SInt32 *score) override;
-    bool start(IOService *provider) override;
-    void stop(IOService *provider) override;
-
-private:
-    IOPCIDevice *pci = nullptr;
-    void        *device = nullptr;  /* nvxnu_device_probe's handle */
-};
 
 OSDefineMetaClassAndStructors(XnuNvgRM, IOService)
 
