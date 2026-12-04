@@ -6,6 +6,7 @@ memcpy
 memset
 memmove
 memcmp
+__bzero
 __stack_chk_fail
 __stack_chk_guard
 # NVGRM's XNU layer (kernel/xnu): the KPI ukc runs on
