@@ -673,8 +673,11 @@ void NVGFramebuffer::clearFront()
     if (!va) { FBLOG("scanout not cleared: no CPU mapping"); return; }
     int pattern = 0;
     pattern = (nvgfbArgs() & NVGFB_ARG_PATTERN) != 0;
-    if (pattern) {
-        nvgfb_pattern(va, b->pitch, b->width, b->height);
+    const struct nvgfb_display *p = activeDisplay();
+    const bool modeOk = p && fD->mode < p->nmodes;
+    if (pattern && modeOk) {
+        bzero(va, (size_t)b->pitch * b->height);
+        nvgfb_pattern(va, b->pitch, p->modes[fD->mode].width, p->modes[fD->mode].height);   /* the visible rectangle */
         FBLOG("test pattern drawn on the scanout (nvgfbpattern=1)");
     } else {
         bzero(va, (size_t)b->pitch * b->height);
@@ -787,7 +790,9 @@ IOReturn NVGFramebuffer::getPixelInformation(IODisplayModeID mode, IOIndex depth
     if (mi == NVGFB_NO_INDEX || depth != 0 || ap != kIOFBSystemAperture || !pi) return kIOReturnBadArgument;
     const struct nvgfb_mode *m = &activeDisplay()->modes[mi];
     bzero(pi, sizeof *pi);
-    pi->bytesPerRow = nvgfb_pitch(m->width, 4, fD->caps.pitch_align);   /* what nvgfb_light will allocate */
+    NvU32 sw = 0;
+    nvgfb_scanout_dims(activeDisplay(), &sw, nullptr);
+    pi->bytesPerRow = nvgfb_pitch(sw, 4, fD->caps.pitch_align);   /* the shared scanout buffer's pitch (largest mode) */
     pi->bitsPerPixel = 32;
     pi->pixelType = kIORGBDirectPixels;
     pi->componentCount = 3;

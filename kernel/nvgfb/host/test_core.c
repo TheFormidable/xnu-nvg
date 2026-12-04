@@ -288,6 +288,27 @@ int main(void)
             CHECK(h->layerRequestedConfig[l].config.surface == NULL && h->layerRequestedConfig[l].flags.surfaceChanged);
     }
 
+    /* a smaller mode scans out of the same buffer (sized for the largest mode): no reallocation, same pitch,
+     * the layer reads the mode's rectangle; then back to native */
+    {
+        NvU32 di = 0, nat = D.disp[0].native, small = NVGFB_NO_INDEX, sw = 0, sh = 0;
+        for (NvU32 i = 0; i < D.disp[0].nmodes; i++)
+            if (D.disp[0].modes[i].width < D.disp[0].modes[nat].width) { small = i; break; }
+        nvgfb_scanout_dims(&D.disp[0], &sw, &sh);
+        CHECK(sw == D.buf[0].width && sh == D.buf[0].height && sw >= 2560);
+        CHECK(small != NVGFB_NO_INDEX);
+        if (small != NVGFB_NO_INDEX) {
+            struct NvKmsKapiSurface *surf0 = D.buf[0].surf;
+            int allocs0 = F.mem_live;
+            CHECK(nvgfb_light_reallocates(&D, di, small) == 0);
+            CHECK(nvgfb_light(&D, di, small) == NVGFB_OK && D.buf[0].surf == surf0 && F.mem_live == allocs0);
+            const struct NvKmsKapiLayerRequestedConfig *pl = &F.last_cfg.headRequestedConfig[0].layerRequestedConfig[0];
+            CHECK(pl->config.srcWidth == D.disp[0].modes[small].width && pl->config.dstWidth == D.disp[0].modes[small].width);
+            CHECK(pl->config.srcHeight == D.disp[0].modes[small].height);
+            CHECK(nvgfb_light(&D, di, nat) == NVGFB_OK && D.buf[0].surf == surf0 && D.mode == nat);
+        }
+    }
+
     /* flips: second buffer, busy while pending, completion by FLIP_OCCURRED on (head 0, primary) only */
     {
         s = nvgfb_buffer_alloc(&D, &D.buf[1], 2560, 1440, NvKmsSurfaceMemoryFormatX8R8G8B8, NV_TRUE);
