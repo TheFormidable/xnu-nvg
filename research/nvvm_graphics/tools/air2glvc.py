@@ -51,9 +51,11 @@ def records(refl):
         elif k == 'input_attachment':  # subpassInput: a handle record without a type id (as NVIDIA writes it)
             r.handle(g, 0, set_=res['set'], binding=res['binding'])
         elif k == 'shared':
-            if res['bytes'] % 4:
-                raise SystemExit(f'air2glvc: threadgroup block {g} of {res["bytes"]} bytes is not whole 32-bit words')
-            r.shared_array(g, res['bytes'] // 4)
+            # air2nvvm retypes a block [N x i8] / [N x i16] when it has sub-word stores (comp u8 / u16), else [N x i32]
+            unit = {'u8': 1, 'u16': 2}.get(res.get('comp') or '', 4)
+            if res['bytes'] % unit:
+                raise SystemExit(f'air2glvc: threadgroup block {g} of {res["bytes"]} bytes is not whole {8 * unit}-bit units')
+            r.shared_array(g, res['bytes'] // unit, elem={1: 'u8', 2: 'u16', 4: 'u32'}[unit], elem_size=unit)
         else:
             raise SystemExit(f'air2glvc: resource kind {k}')
     return r
