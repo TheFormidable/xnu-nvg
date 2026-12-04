@@ -19,7 +19,18 @@ R=$T/src/nvidia
 if [ "$(uname -s)" = Darwin ]; then CC=(xcrun clang -arch x86_64 -mmacosx-version-min=13.0); NM=(xcrun nm); LDR=(xcrun ld -r -arch x86_64)
 else CC=(clang -target x86_64-apple-macos13); NM=(llvm-nm); LDR=(); command -v ld64.lld >/dev/null && LDR=(ld64.lld -r -arch x86_64 -platform_version macos 13.0 13.0); fi
 cd "$R"
-make -n -B NV_VERBOSE=1 CC=__CC__ 2>/dev/null | grep -E '^__CC__ .* -c [^ ]+\.c ' > "$O/compile-lines.txt"
+# Same compile lines on any host: NVIDIA's make derives the OS from uname, and on Darwin it adds no OS define at all, so
+# nvUnixVersion.h (NV_VERSION_STRING) refuses to build. TARGET_OS=Linux selects the RM's unix kernel interface, the one
+# the XNU layer implements (D-K16 in kernel/docs/K0c-rm-macho.md); NVIDIA's sources stay unmodified.
+MK=(make -n -B NV_VERBOSE=1 CC=__CC__ TARGET_OS=Linux TARGET_ARCH=x86_64)
+"${MK[@]}" 2>/dev/null | grep -E '^__CC__ .* -c [^ ]+\.c ' > "$O/compile-lines.txt"
+# g_nvid_string.c is written by make itself (not by a compile line); write the same two definitions if it is absent
+nvid=_out/Linux_x86_64/g_nvid_string.c
+if [ ! -f "$nvid" ]; then
+  v=$(sed -n 's/^NVIDIA_VERSION *= *//p' "$T/version.mk")
+  mkdir -p "$(dirname "$nvid")"
+  printf 'const char NVRM_ID[] = "nvidia id: NVIDIA UNIX Open Kernel Module for x86_64  %s  Release Build  (k0c)";\nconst char *const pNVRM_ID = NVRM_ID + 11;\n' "$v" > "$nvid"
+fi
 echo "K0C sources $(wc -l < "$O/compile-lines.txt")"
 mkdir -p "$O/obj"
 i=0
