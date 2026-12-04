@@ -56,6 +56,9 @@
 #include "nvg_s3_pipeline.h"
 #include "nvg_s3_compile.h"
 #include "nvg_s3_blob.h"
+#ifdef NVG_PB_SHADER
+#include "nvg_shader.h"   /* P18 (pb39): built with -DNVG_PB_SHADER, libair2nvvm and LLVM (build_macos.sh with NVG_PB_SHADER=1) */
+#endif
 
 #ifndef VK_KHR_pipeline_binary
 #error "these Vulkan headers have no VK_KHR_pipeline_binary (set NVG_VULKAN_INCLUDE to newer headers)"
@@ -113,7 +116,7 @@ static void api_report(const char *what, int idx, VkResult r, double ms) {
  * vendor-symbol export, the GLVC <prefix>-<i>.glvc compiled here instead of read as NVuc from the blob */
 static void *g_icd;
 static void *load(const char *path, size_t *n);
-static uint8_t *inproc_nvuc(const char *glvc_path, const uint8_t *cloud, size_t cloud_n, size_t *n) {
+static struct nvg_s3_compiler *inproc_cc(void) {
     static struct nvg_s3_compiler *cc; static int tried;
     if (!tried) {
         tried = 1;
@@ -125,6 +128,10 @@ static uint8_t *inproc_nvuc(const char *glvc_path, const uint8_t *cloud, size_t 
         printf("P15 inproc compiler export=%s lookup=%s getif=%s create=%s in %.3f ms\n", vs ? "yes" : "no", lk ? "yes" : "no",
                gi ? "yes" : "no", cc ? "ok" : "refused", now_ms() - t0);
     }
+    return cc;
+}
+static uint8_t *inproc_nvuc(const char *glvc_path, const uint8_t *cloud, size_t cloud_n, size_t *n) {
+    struct nvg_s3_compiler *cc = inproc_cc();
     if (!cc) return NULL;
     size_t gn = 0; uint8_t *g = load(glvc_path, &gn), *u = NULL;
     if (!g) { printf("P15 inproc read %s failed\n", glvc_path); return NULL; }
@@ -417,7 +424,10 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     g.begin = CmdBeginRenderPass; g.end = CmdEndRenderPass; g.draw = CmdDraw; g.copy = CmdCopyImageToBuffer;
     /* P16 (pb30, NVG_PB_GFX=6): P11/P12 with g.mesh in place of g.vert (VK_EXT_mesh_shader), binaries as mesh-<i>;
      * NVG_PB_GFX=7 (pb31): P12 alone from the mesh-<i> files (or NVG_PB_GFX_IN's) of an earlier process;
-     * NVG_PB_GFX=9 (pb34): P15 with a mesh stage, nvg_s3_graphics_pipeline on a mesh and a fragment NVuc */
+     * NVG_PB_GFX=9 (pb34): P15 with a mesh stage, nvg_s3_graphics_pipeline on a mesh and a fragment NVuc;
+     * NVG_PB_GFX=10 (pb39): P18, the pipeline from AIR in this process (nvg_shader), mesh with NVG_PB_MESH_SET */
+    int shader = mode == 10;
+    if (shader) mode = getenv("NVG_PB_MESH_SET") && *getenv("NVG_PB_MESH_SET") ? 9 : 5;
     int meshm = mode == 6 || mode == 7 || mode == 9;
     if (meshm) { mode = mode == 9 ? 5 : mode == 7 ? 2 : 1; if (!(g.mesh = (PFN_vkCmdDrawMeshTasksEXT)gdpa(dev, "vkCmdDrawMeshTasksEXT"))) FAIL("missing vkCmdDrawMeshTasksEXT"); }
     VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, N * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 0, 0, NULL };
@@ -497,6 +507,48 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     if (meshm) { gpci.pVertexInputState = NULL; gpci.pInputAssemblyState = NULL; }   /* mesh pipelines have neither */
     if (task) gpci.stageCount = 3;
     int bad = 0; uint32_t nb = 0; double t0;
+#ifdef NVG_PB_SHADER
+    if (shader) {
+        /* P18 (pb39, NVG_PB_GFX=10): NVGMetal's shader compiler in this process, from Apple's AIR to the pipeline with
+         * nothing made in the cloud: nvg_shader_render_pipeline (libair2nvvm, nvg_glvc_with_state, nvg_s3_compile,
+         * nvg_s3_*_pipeline) on NVG_PB_AIR's functions NVG_PB_ENTRIES ([object,]vertex|mesh,fragment; object 2x1x1 and
+         * mesh 4x1x1 threads, meshobj's), the render state P11's (one R32Uint target, red written), twice: 4096/4096 each,
+         * keys donated once (NVG_PB_KCACHE) */
+        const char *ap = getenv("NVG_PB_AIR"), *ents = getenv("NVG_PB_ENTRIES");
+        size_t an = 0; uint8_t *air = ap ? load(ap, &an) : NULL;
+        char e[3][128]; int ne = ents ? sscanf(ents, "%127[^,],%127[^,],%127s", e[0], e[1], e[2]) : 0;
+        if (!air || ne != (task ? 3 : 2)) FAIL("P18 NVG_PB_AIR / NVG_PB_ENTRIES (%d entries)", ne);
+        struct nvg_s3_compiler *cc = inproc_cc();
+        struct nvg_shader *sh = cc ? nvg_shader_create(cc, getenv("NVG_PB_TEMPLATES"), getenv("NVG_PB_DP_TEMPLATES"), 2) : NULL;
+        if (!sh) FAIL("P18 nvg_shader_create (NVG_PB_TEMPLATES, NVG_PB_DP_TEMPLATES)");
+        if (!api_create(dev, gdpa)) FAIL("P15 context");
+        struct nvg_render_state rs; memset(&rs, 0, sizeof rs);
+        rs.color_count = 1; rs.color[0].pixel_format = 53; rs.color[0].write_mask = NVG_MTL_WRITE_RED;
+        rs.samples = 1; rs.rasterization = 1; rs.object_stage = task;
+        struct nvg_shader_fn fo = { air, an, e[0], { 2, 1, 1 }, 0, NULL }, fv = { air, an, e[task], { meshm ? 4 : 0, 1, 1 }, 0, NULL },
+                             ff = { air, an, e[task + 1], { 0, 0, 0 }, 0, NULL };
+        VkGraphicsPipelineCreateInfo g0 = gpci; g0.pNext = NULL;
+        VkPipelineShaderStageCreateInfo st3[3] = { st[2], st[0], st[1] };
+        if (task) g0.pStages = st3;
+        struct nvg_s3_id lid; nvg_s3_layout_id(0, NULL, 0, NULL, &lid);
+        int bad5 = 0;
+        for (int round = 0; round < 2; round++) {
+            VkPipeline p5; char *err = NULL; t0 = now_ms();
+            r = nvg_shader_render_pipeline(sh, api_ctx, &g0, &lid, &rs, task ? &fo : NULL, &fv, meshm, &ff, &p5, &err);
+            printf("P18 %s from AIR (%s) round %d rc=%d in %.3f ms%s%s\n", task ? "object+mesh+fragment" : meshm ? "mesh+fragment" : "vertex+fragment",
+                   ents, round, r, now_ms() - t0, err ? ": " : "", err ? err : "");
+            free(err);
+            api_report("shader pipeline", round, r, now_ms() - t0);
+            if (r) return 1;
+            bad5 |= gfx_draw(c, &g, "P18", p5);
+            DestroyPipeline(dev, p5, NULL);
+        }
+        nvg_shader_destroy(sh); free(air);
+        return bad5;
+    }
+#else
+    if (shader) FAIL("P18 needs a build with NVG_PB_SHADER (libair2nvvm)");
+#endif
     if (mode == 5) {
         /* P15 (pb26, NVG_PB_GFX=5): <gin>-0/-1 through nvg_s3_graphics_pipeline, twice (the second must reuse the cached
          * keys), each drawn and checked; pb38 (NVG_PB_GFX=9 NVG_PB_MESH_SET=task): <gin>-0/-1/-2 (task, mesh, fragment
@@ -922,7 +974,8 @@ int main(int argc, char **argv) {
                                nexts, exts, NULL };
     /* P16 (NVG_PB_GFX=6, 7) and P15 mesh (=9) only: VK_EXT_mesh_shader with meshShader, nothing else changes for the other phases */
     VkPhysicalDeviceMeshShaderFeaturesEXT msf_on = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT, NULL, VK_FALSE, VK_TRUE };
-    if (getenv("NVG_PB_GFX") && (atoi(getenv("NVG_PB_GFX")) == 6 || atoi(getenv("NVG_PB_GFX")) == 7 || atoi(getenv("NVG_PB_GFX")) == 9)) {
+    if (getenv("NVG_PB_GFX") && (atoi(getenv("NVG_PB_GFX")) == 6 || atoi(getenv("NVG_PB_GFX")) == 7 || atoi(getenv("NVG_PB_GFX")) == 9 ||
+                                 (atoi(getenv("NVG_PB_GFX")) == 10 && getenv("NVG_PB_MESH_SET") && *getenv("NVG_PB_MESH_SET")))) {
         msf_on.pNext = (void *)dci.pNext; dci.pNext = &msf_on;
         exts[nexts++] = "VK_EXT_mesh_shader"; dci.enabledExtensionCount = nexts;
     }

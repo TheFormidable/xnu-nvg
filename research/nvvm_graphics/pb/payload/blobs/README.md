@@ -204,3 +204,11 @@ object functions, model 5267, and payload meshes, 5268, under the hook and from 
 compiled in the probe's process = the cloud's NVuc; nvg_s3_task_pipeline 129.9 ms with one donation, then 0.089 ms, both
 4096/4096; t2 (tc, a new process): keys loaded from s3keys.bin (184 bytes), no donation, 0.736 and 0.071 ms, 4096/4096.
 Captures: /mnt/project-files/pb37.tgz, pb38.tgz.
+
+pb39 (`pb-gkey-run.sh --shaders3 pb39 60`): no blob at all. NVGMetal's shader compiler (metal/shader/nvg_shader.c) in the
+probe's process takes Apple's AIR to the pipeline: libair2nvvm (built on the Mac by air2nvvm/build_macos.sh with
+MacPorts' LLVM 20.1.8, the cloud's major), nvg_glvc_with_state, nvg_s3_compile, nvg_s3_*_pipeline. s1 objectChk +
+meshPayloadChk + fragPos (meshobj_chk.ll; fragPos is fragPrim reading only the position), s2 meshPrim + fragPrim
+(meshobj.air unmodified: primitive id and a per-primitive word linked by name), s3 a3Vert + a3Frag (two varyings),
+s4 = s1 in a new process (keys from the file). Each must draw 4096/4096 twice. On the CPU (metal/shader/check_shader.sh)
+the same calls give pb38's GLVC and NVuc byte for byte, and the twins are pb25's and pb35's.
