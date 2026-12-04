@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * K1 perf probe: what P-state and clocks the GPU runs at under NVGRM (kernel/docs/K1-primer-arranque.md). Read-only:
+ * K1 perf probe: what P-state and clocks the GPU runs at under NVGRM (or NullMoth's NVRM, to compare) (kernel/docs/K1-primer-arranque.md). Read-only:
  * it asks the RM, which asks the GSP, and prints what came back. It sets nothing (no PERF_BOOST, no clock or P-state
  * request), so it can run beside a workload from another process to see whether the clocks rise under load.
  *
@@ -11,7 +11,8 @@
  * clock). Both are NON_PRIVILEGED and ROUTE_TO_PHYSICAL in 620.70.06. One line per interval in RUN_DIR/perf.log:
  *   PERF t=<s> pstate=P<n>|status=0x<rm> samples=<n> gpc_mhz=<last> active_gpc_mhz=<last> dram_mhz=<last> nvd_mhz=<last>
  * and a summary (min, median, max of the active GPC clock, P-states seen). A value the PMU reports as unsupported
- * prints as "-". Runs as the logged-in user (never root), in the K1 boot only, over the xnvg-v1 adapter. */
+ * prints as "-". Runs as the logged-in user (never root): in the K1 boot over xnvg-v1 (NVGRM), in any other boot over
+ * fable-v0 (NullMoth's NVRM), so the same readings can be compared on both kernels. */
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -134,9 +135,9 @@ int main(int argc, char **argv) {
     snprintf(path, sizeof path, "%s/perf.log", dir);
     journal = open(path, O_WRONLY | O_CREAT | O_EXCL, 0644);
     if (journal < 0) { fprintf(stderr, "k1perf: %s: %s (use a new RUN_DIR)\n", path, strerror(errno)); return 2; }
-    A = &rmt_xnvg_v1;
-    LOG("K1 perf pid %d seconds %ld interval %ld ms\n", (int)getpid(), seconds, interval_ms);
-    if (!rmt_xnvg_present()) { LOG("STOP: no XnuNvgRM service: this is not the K1 boot\n"); return 3; }
+    /* NVGRM in the K1 boot; NullMoth's NVRM (fable-v0) otherwise, to compare the same readings on both kernels. */
+    A = rmt_xnvg_present() ? &rmt_xnvg_v1 : &rmt_fable_v0;
+    LOG("K1 perf pid %d seconds %ld interval %ld ms adapter %s\n", (int)getpid(), seconds, interval_ms, A->name);
 
     int rc, failed = 0;
     uintptr_t ctl = 0, gpu = 0;
