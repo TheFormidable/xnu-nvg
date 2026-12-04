@@ -233,10 +233,11 @@ static int nvg_pick(struct nvg_sparse_texture *t, struct nvg_picks *p, uint32_t 
     return 1;
 }
 
-static void nvg_fill_bind(const struct nvg_sparse_texture *t, const struct nvg_pick *k, uint32_t page, struct nvg_sparse_bind *b)
+static void nvg_fill_bind(const struct nvg_sparse_texture *t, const struct nvg_pick *k, uint32_t page, uint32_t prev,
+                          struct nvg_sparse_bind *b)
 {
     memset(b, 0, sizeof(*b));
-    b->mip = k->mip; b->layer = k->layer; b->page = page; b->tail = k->tail;
+    b->mip = k->mip; b->layer = k->layer; b->page = page; b->prev_page = prev; b->tail = k->tail;
     if (k->tail) {
         b->resource_offset = t->l.tail_offset + (t->l.single_miptail ? 0 : (uint64_t)k->layer * t->l.tail_stride);
         b->size = t->l.tail_size;
@@ -310,13 +311,13 @@ struct nvg_check nvg_sparse_update(struct nvg_sparse_texture *t, uint32_t mode, 
             }
             t->pages[p.v[i].idx] = pg;
         }
-        for (size_t i = 0; i < p.n; i++) nvg_fill_bind(t, &p.v[i], t->pages[p.v[i].idx], &out[i]);
+        for (size_t i = 0; i < p.n; i++) nvg_fill_bind(t, &p.v[i], t->pages[p.v[i].idx], NVG_NO_PAGE, &out[i]);
     } else {
         for (size_t i = 0; i < p.n; i++) {
-            uint32_t *e = &t->pages[p.v[i].idx];
-            nvg_heap_free_(t->heap, *e & ~NVG_MARK_UNMAP, p.v[i].tail ? t->tail_pages : 1);
+            uint32_t *e = &t->pages[p.v[i].idx], prev = *e & ~NVG_MARK_UNMAP;
+            nvg_heap_free_(t->heap, prev, p.v[i].tail ? t->tail_pages : 1);
             *e = NVG_NO_PAGE;
-            nvg_fill_bind(t, &p.v[i], NVG_NO_PAGE, &out[i]);
+            nvg_fill_bind(t, &p.v[i], NVG_NO_PAGE, prev, &out[i]);
         }
     }
     free(p.v);
@@ -342,18 +343,52 @@ size_t nvg_sparse_texture_release(struct nvg_sparse_texture *t, struct nvg_spars
                         uint64_t idx = nvg_tile_index(t, m, L, x, y, z);
                         if (t->pages[idx] == NVG_NO_PAGE) continue;
                         struct nvg_pick k = { idx, m, L, x, y, z, 0 };
-                        nvg_heap_free_(t->heap, t->pages[idx], 1);
+                        uint32_t prev = t->pages[idx];
+                        nvg_heap_free_(t->heap, prev, 1);
                         t->pages[idx] = NVG_NO_PAGE;
-                        nvg_fill_bind(t, &k, NVG_NO_PAGE, &out[j++]);
+                        nvg_fill_bind(t, &k, NVG_NO_PAGE, prev, &out[j++]);
                     }
     }
     for (uint32_t i = 0; i < t->ntails; i++) {
         uint64_t idx = t->ntiles + i;
         if (t->pages[idx] == NVG_NO_PAGE) continue;
         struct nvg_pick k = { idx, t->tail_lod, i, 0, 0, 0, 1 };
-        nvg_heap_free_(t->heap, t->pages[idx], t->tail_pages);
+        uint32_t prev = t->pages[idx];
+        nvg_heap_free_(t->heap, prev, t->tail_pages);
         t->pages[idx] = NVG_NO_PAGE;
-        nvg_fill_bind(t, &k, NVG_NO_PAGE, &out[j++]);
+        nvg_fill_bind(t, &k, NVG_NO_PAGE, prev, &out[j++]);
     }
     return j;
+}
+
+/* The page-table entry a bind came from. */
+static uint64_t nvg_bind_index(const struct nvg_sparse_texture *t, const struct nvg_sparse_bind *b)
+{
+    if (b->tail) return t->ntiles + (t->l.single_miptail ? 0 : b->layer);
+    return nvg_tile_index(t, b->mip, b->layer, b->x / t->l.gran_w, b->y / t->l.gran_h, b->z / t->l.gran_d);
+}
+static int nvg_heap_claim_(struct nvg_sparse_heap *h, uint32_t first, uint32_t n)
+{
+    if (first > h->pages || n > h->pages - first) return 0;
+    for (uint32_t p = first; p < first + n; p++) if (h->used[p]) return 0;
+    memset(h->used + first, 1, n);
+    h->free -= n;
+    return 1;
+}
+
+size_t nvg_sparse_revert(struct nvg_sparse_texture *t, const struct nvg_sparse_bind *b, size_t n)
+{
+    size_t failed = 0;
+    for (size_t i = n; i-- > 0;) {    /* newest first, so that a tile named twice ends as it was */
+        uint32_t pages = b[i].tail ? t->tail_pages : 1;
+        uint32_t *e = &t->pages[nvg_bind_index(t, &b[i])];
+        if (b[i].page != NVG_NO_PAGE) {             /* a map: the page goes back */
+            if (*e == b[i].page) { nvg_heap_free_(t->heap, b[i].page, pages); *e = NVG_NO_PAGE; }
+            else failed++;
+        } else if (b[i].prev_page != NVG_NO_PAGE) { /* an unmap: the previous page comes back */
+            if (*e == NVG_NO_PAGE && nvg_heap_claim_(t->heap, b[i].prev_page, pages)) *e = b[i].prev_page;
+            else failed++;
+        }
+    }
+    return failed;
 }

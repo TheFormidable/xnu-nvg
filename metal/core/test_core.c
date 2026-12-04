@@ -334,6 +334,27 @@ static void test_update(void)
     c = nvg_sparse_update(t, NVG_MTL_SPARSE_UNMAP, &r, &mip, &slice, 1, b, 64, &n);
     CHECK(c.verdict == NVG_OK && n == 0, "unmap again");
 
+    /* A bind the caller could not submit is undone: a map gives its pages back, an unmap takes the same pages back. */
+    r = reg(0, 0, 0, 2, 1, 1);
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, &r, &mip, &slice, 1, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 2 && b[0].prev_page == NVG_NO_PAGE && nvg_sparse_heap_free_pages(heap) == before + 2, "map for revert");
+    CHECK(nvg_sparse_revert(t, b, n) == 0 && !nvg_sparse_is_mapped(t, 0, 0, 0, 0, 0) && nvg_sparse_heap_free_pages(heap) == before + 4, "revert map");
+    struct nvg_region ur[2] = { reg(7, 7, 0, 1, 1, 1), reg(0, 0, 0, 1, 1, 1) };
+    uint32_t um[2] = { 0, 4 }, us[2] = { 0, 0 };
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_UNMAP, ur, um, us, 2, b, 64, &n);
+    uint32_t edge_page = b[0].prev_page;
+    CHECK(c.verdict == NVG_OK && n == 2 && edge_page != NVG_NO_PAGE && b[1].tail && b[1].prev_page != NVG_NO_PAGE &&
+          nvg_sparse_heap_free_pages(heap) == before + 6, "unmap for revert n=%zu", n);
+    CHECK(nvg_sparse_revert(t, b, n) == 0 && nvg_sparse_is_mapped(t, 0, 0, 7, 7, 0) && nvg_sparse_is_mapped(t, 9, 0, 0, 0, 0) &&
+          nvg_sparse_heap_free_pages(heap) == before + 4, "revert unmap");
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_UNMAP, ur, um, us, 1, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 1 && b[0].prev_page == edge_page, "same page after revert");
+    struct nvg_sparse_bind keep = b[0];
+    r = reg(7, 7, 0, 1, 1, 1);
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, &r, &mip, &slice, 1, b, 64, &n);   /* the page may be taken again */
+    CHECK(c.verdict == NVG_OK && n == 1, "remap edge");
+    if (b[0].page == edge_page) CHECK(nvg_sparse_revert(t, &keep, 1) == 1, "stale revert is refused");
+
     /* A second texture shares the heap. */
     struct nvg_sparse_layout l2 = { 256, 256, 1, 1, 1, 128, 128, 1, 1, 0, 0, 0, 0 };
     struct nvg_sparse_texture *t2 = nvg_sparse_texture_create(heap, &l2, &why);
