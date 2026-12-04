@@ -132,7 +132,7 @@ Perfiles del stick (`kernel/k1/k1_usb.sh`):
 | perfil | Kernel → Add | boot-args |
 |---|---|---|
 | uvm | como lo dejó `uvm_exp_usb.sh` | los guardados en el primer cambio |
-| k1 | `XnuNvgRM.kext` (+ `NVGDisplay.kext` con `--display`, + `NVGFramebuffer.kext` con `--nvgfb`, en ese orden) | guardados − `nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1` + `-v keepsyms=1 debug=0x100 -nvoff -nmdrmoff xnvg=1 xnvgcrumb=1` |
+| k1 | `XnuNvgRM.kext` (+ `NVGDisplay.kext` con `--display`; NVGFramebuffer no puede ir por el stick: va al auxKC con `kernel/nvgfb/mac/aux_nvgfb.sh`, ver §8) | guardados − `nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1` + `-v keepsyms=1 debug=0x100 -nvoff -nmdrmoff xnvg=1 xnvgcrumb=1` |
 | f1 | solo `NVGFramebufferBridge.kext` | guardados − `nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1` + `-v keepsyms=1 nvgfb=1` (sin `-nvoff`) |
 
 ## 7. Después de K1
@@ -211,3 +211,45 @@ tabla menor kIOReturnBadArgument y, sin GPU sondeada, kIOReturnNotReady.
 
 Arnés host (ASan/UBSan): conformidad 462/462 (25 comprobaciones nuevas en test_rmt.c). Los puntos 2 (export/import con
 token opaco) y 4 (open_rmt_for_task) quedan para después de validar K1 y K1+NVGDisplay.
+
+## 9. Primer arranque K1 completo (2026-12-04, build5)
+
+- El arranque llega al escritorio con XnuNvgRM inyectado: módulo RM iniciado, GPU sondeada ("ready"), NVRM del fork
+  ausente. **L1 PASS**: versión 620.70.06, card-info 10de:2d83, cliente raíz 0xc1d00001, BAR0 0xf8000000 (64 MiB), BAR1
+  0x840000000 (64 MiB).
+- **L2 (03:45:56–57, 1,1 s):** `kgspInitRm` devolvió NV_OK, es decir, **el GSP-RM arrancó con nuestra capa** por primera
+  vez; después falló `RmInitX86Emu` (osinit.c), porque x86emu mapea el área de datos de la BIOS (dirección física 0,
+  cacheada) y `os_map_kernel_space` rechazaba la dirección 0. Linux devuelve PAGE_OFFSET; corregido en 150e752 (solo se
+  rechaza 0 sin caché, como Linux).
+- **Pantalla congelada (03:45:57):** el framebuffer de firmware (GOP en BAR1+0) deja de verse en cuanto el GSP-RM toma la
+  GPU, igual que el parpadeo en negro del fork antes del escritorio. Hasta que NVGDisplay tome la pantalla, todo arranque
+  K1 pierde la imagen en L2; la sesión remota sigue funcionando.
+- **Hallazgos de la exploración (bloques A–H, `runs/k1-try7/explore`):** los stubs ACPI (rsdp, _DSM, _DOD) no son
+  fatales; tres aperturas repetidas no pierden objetos IOKit (ioclasscount estable); "iovaspaceDestruct_IMPL: 1 left-over
+  mappings" en la ruta de fallo (a vigilar); CPU_INFO decía 0 MHz; IOServiceClose esperaba al timeout de un event wait.
+
+### D-K25. Tras arrancar el GSP, un fallo deja WPR2 arriba
+
+`RmShutdownAdapter` descarga el GSP-RM (`kgspUnloadRm`) solo desde `gpuStateDestroy`, que existe después de
+`RmInitNvDevice`. Si `RmInitAdapter` falla entre `kgspInitRm` y ese punto (x86emu, NvHal), WPR2 queda arriba y toda
+apertura posterior en ese arranque falla en `_kgspBootGspRm` con "unexpected WPR2 already up" hasta reiniciar. Linux se
+comporta igual: solo resetea la función cuando el RM lo pide (`NV_FLAG_TRIGGER_FLR`, solo GB10B/GB10C en 620.70.06).
+
+Capa: `os_pci_trigger_flr` es real (`nvxnu_kpi_pci_flr`: capacidad PCIe con FLR, espera a transacciones pendientes,
+Initiate FLR, 100 ms, espera a que el espacio de configuración responda hasta 1 s, `saveDeviceState`/`restoreDeviceState`
+alrededor) y `trigger_flr_if_requested` la llama como nv.c. Solo en K1, `xnvgflr=1`
+(`k1_usb.sh ... --with "xnvgflr=1"`) pide además un FLR tras cada `rm_init_adapter` fallido, para que la siguiente
+apertura encuentre la GPU reseteada sin reiniciar. Sin validar físicamente: que el FLR de la GB207 baje WPR2 es lo que
+hay que comprobar (si no, el siguiente paso es un reset del bus secundario desde el puente).
+
+### D-K26. Correcciones de la exploración
+
+- `nvxnu_kpi_tsc_frequency_hz`: `machdep.tsc.frequency` vale 0 en el kernel de este Mac; se mide rdtsc contra
+  `mach_absolute_time` durante 50 ms una vez y se guarda (CPU_INFO dejaba 0 MHz).
+- Cierre RMT: `XnuNvgRMT::clientClose` marca la conexión como cerrándose, despierta a los hilos en event wait (vuelven
+  con 1, "interrumpido", y desde entonces cualquier espera vuelve al momento) y solo después espera `busy == 0`. Antes, un
+  hilo del mismo proceso en event wait retenía el cierre hasta su timeout.
+- `nvxnu_kpi_spin_sleep_timeout` acota el timeout a un día antes de `nanoseconds_to_absolutetime` (desbordamiento).
+
+Arnés host (ASan/UBSan): conformidad 474/474.
+

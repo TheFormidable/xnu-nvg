@@ -543,6 +543,40 @@ extern "C" void nvxnu_kpi_pci_set_master(void *os_device, int on)
         (void)d->setBusMasterEnable(on != 0);
 }
 
+/* PCI Express capability (PCIe base spec 7.5.3): Device Capabilities at +4 (bit 28 FLR capable), Device Control at
+ * +8 (bit 15 Initiate FLR), Device Status at +0xa (bit 5 Transactions Pending). */
+#define NVXNU_PCI_CAP_EXP          0x10
+#define NVXNU_PCIE_DEVCAP_FLR      (1u << 28)
+#define NVXNU_PCIE_DEVCTL_BCR_FLR  0x8000u
+#define NVXNU_PCIE_DEVSTA_TRPND    0x0020u
+
+extern "C" int nvxnu_kpi_pci_flr(void *os_device)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+    UInt8 cap = 0;
+    unsigned int waited;
+    int rc = 0;
+
+    if (d == NULL || d->findPCICapability(NVXNU_PCI_CAP_EXP, &cap) == 0 || cap == 0)
+        return -1;
+    if ((d->configRead32((UInt8)(cap + 4)) & NVXNU_PCIE_DEVCAP_FLR) == 0)
+        return -1;
+    (void)d->saveDeviceState();
+    for (waited = 0; waited < 100 && (d->configRead16((UInt8)(cap + 0xa)) & NVXNU_PCIE_DEVSTA_TRPND); waited += 10)
+        IOSleep(10);  /* as pci_wait_for_pending_transaction; Linux goes on after its wait too */
+    d->configWrite16((UInt8)(cap + 8), (UInt16)(d->configRead16((UInt8)(cap + 8)) | NVXNU_PCIE_DEVCTL_BCR_FLR));
+    IOSleep(100);  /* PCIe: no configuration request for 100 ms after an FLR */
+    for (waited = 100; d->configRead16(kIOPCIConfigVendorID) == 0xffff; waited += 20) {
+        if (waited >= 1000) {
+            rc = -2;
+            break;
+        }
+        IOSleep(20);
+    }
+    (void)d->restoreDeviceState();
+    return rc;
+}
+
 /* D-K13: each interrupt gets a work loop of its own, and its handler runs there, a kernel thread, with the source
  * masked while it runs (IOInterruptEventSource). */
 struct nvxnu_irq {

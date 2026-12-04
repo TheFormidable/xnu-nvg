@@ -191,7 +191,10 @@ k1)
   done
   [ "$AMFIOFF" = 1 ] && { args="$args amfi_get_out_of_my_way=1 amfi=0x80"; name="$name-amfioff"; }
   for t in $WITH; do
-    case "$t" in xnvg*|-nvoff|-nmdrmoff) die "--with $t: the gate's boot-args are set by the profile";; esac
+    case "$t" in
+      xnvgflr=1) ;;   # D-K25: reset the GPU function after a failed GPU start (K1 only; the gate stays the profile's)
+      xnvg*|-nvoff|-nmdrmoff) die "--with $t: the gate's boot-args are set by the profile";;
+    esac
     case "$t" in -[a-zA-Z]*|[a-zA-Z]*=*) ;; *) die "--with $t: not a boot-arg";; esac
     args="$args $t"; name="$name-with$(echo "$t" | sed 's/^-//; s/=.*//')"
   done

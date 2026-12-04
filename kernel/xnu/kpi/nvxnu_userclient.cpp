@@ -95,7 +95,11 @@ IOReturn XnuNvgRMT::clientClose(void)
     Mapping *m;
 
     IOLockLock(lock);
-    closing = true;
+    closing = true;          /* no new call enters */
+    c = conn;
+    IOLockUnlock(lock);
+    nvxnu_rmt_cancel_waits(c);  /* a thread blocked in an event wait leaves it now, not at its timeout */
+    IOLockLock(lock);
     while (busy != 0)
         IOLockSleep(lock, &busy, THREAD_UNINT);
     c = conn;

@@ -148,11 +148,15 @@ void nvxnu_kpi_wakeup(const void *event, int one)
     thread_wakeup_prim((event_t)event, one ? TRUE : FALSE, THREAD_AWAKENED);
 }
 
+#define NVXNU_MAX_WAIT_NS (86400ull * 1000000000ull)
+
 int nvxnu_kpi_spin_sleep_timeout(void *l, const void *event, int interruptible, unsigned long long timeout_ns)
 {
     uint64_t abs, deadline;
     wait_result_t r;
 
+    if (timeout_ns > NVXNU_MAX_WAIT_NS)  /* a day: past that the conversions below would overflow */
+        timeout_ns = NVXNU_MAX_WAIT_NS;
     nanoseconds_to_absolutetime(timeout_ns, &abs);
     clock_absolutetime_interval_to_deadline(abs, &deadline);
     r = lck_spin_sleep_deadline(l, LCK_SLEEP_DEFAULT, (event_t)event,
@@ -313,12 +317,33 @@ unsigned int nvxnu_kpi_cpu_number(void) { return (unsigned int)cpu_number(); }
 /* No KPI lets a third-party kext run WBINVD on every CPU. The NVIDIA side turns this into NV_ERR_NOT_SUPPORTED. */
 int nvxnu_kpi_flush_cache_all(void) { return -1; }
 
+/* machdep.tsc.frequency answers user space but gives 0 to a kext's sysctlbyname (K1 boot, 2026-12-04: CPU_INFO said
+ * 0 MHz). So it is measured once, as Linux does without cpufreq (rdtsc around mdelay(250), a busy wait), against
+ * mach_absolute_time over a 50 ms busy wait (IODelay never sleeps, so any context the RM calls it from is fine), and
+ * kept. */
+static volatile uint64_t tsc_hz;
+
 unsigned long long nvxnu_kpi_tsc_frequency_hz(void)
 {
-    uint64_t hz = 0;
+    uint64_t hz = 0, t0, t1, a0, a1, ns;
     size_t len = sizeof(hz);
-    if (sysctlbyname("machdep.tsc.frequency", &hz, &len, NULL, 0) != 0)
+
+    if (tsc_hz != 0)
+        return tsc_hz;
+    if (sysctlbyname("machdep.tsc.frequency", &hz, &len, NULL, 0) == 0 && hz != 0) {
+        tsc_hz = hz;
+        return hz;
+    }
+    a0 = mach_absolute_time();
+    t0 = __builtin_ia32_rdtsc();
+    IODelay(50000);
+    t1 = __builtin_ia32_rdtsc();
+    a1 = mach_absolute_time();
+    absolutetime_to_nanoseconds(a1 - a0, &ns);
+    if (ns == 0 || t1 <= t0)
         return 0;
+    hz = (t1 - t0) / ns * 1000000000ull + (t1 - t0) % ns * 1000000000ull / ns;
+    tsc_hz = hz;
     return hz;
 }
 
@@ -622,6 +647,13 @@ void nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[20
     SHA1Init(&c);
     SHA1Update(&c, data, size);
     SHA1Final(digest, &c);
+}
+
+int nvxnu_kpi_k1_flr_on_failure(void)
+{
+    int on = 0;
+
+    return nvxnu_kpi_k1_level() >= 1 && PE_parse_boot_argn("xnvgflr", &on, sizeof(on)) && on == 1;
 }
 
 /* --- K1 (D-K21): xnvg=<level>; numeric, so PE_parse_boot_argn stores it as an int ------------------------- */

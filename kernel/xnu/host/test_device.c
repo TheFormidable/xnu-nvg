@@ -22,6 +22,7 @@ extern unsigned long long nvxnu_host_console_phys;
 extern char nvxnu_host_log[];
 extern size_t nvxnu_host_log_len;
 extern int nvxnu_test_enable_msi;
+extern int nvxnu_host_pci_flr_count, nvxnu_host_k1_flr, nvxnu_host_k1_level;
 int nvxnu_host_irq_fire(void);
 void nvxnu_test_rmt(int *pass, int *fail, void *device);
 void nvxnu_test_modeset(int *pass, int *fail, void *device);  /* test_modeset.c: NVGDisplay boundary */
@@ -302,6 +303,19 @@ void nvxnu_test_device(int *pass, int *fail)
     T_CHECK(nvxnu_device_open(d) == -NVXNU_EIO && g->usage_count == 0, "rm_init_adapter failure");
     T_TRACE("ref:C init_adapter unref:C ");
     T_CHECK(nvxnu_host_irq_live == 0 && g->bh_q == NULL, "unwound");
+    T_CHECK(nvxnu_host_pci_flr_count == 0, "no FLR by default, as Linux");
+    /* D-K25: with xnvg=1 and xnvgflr=1 a failed start resets the function, so the next open finds WPR2 down */
+    reset();
+    nvxnu_host_k1_level = 1;
+    nvxnu_host_k1_flr = 1;
+    fail_name = "init_adapter";
+    T_CHECK(nvxnu_device_open(d) == -NVXNU_EIO && nvxnu_host_pci_flr_count == 1, "xnvgflr=1: FLR after a failed start");
+    T_CHECK(!(g->nv.flags & NV_FLAG_TRIGGER_FLR), "the request is consumed");
+    reset();
+    nvxnu_host_k1_flr = 0;
+    fail_name = "init_adapter";
+    T_CHECK(nvxnu_device_open(d) == -NVXNU_EIO && nvxnu_host_pci_flr_count == 1, "xnvgflr absent: none");
+    nvxnu_host_k1_level = 0;
     reset();
     nvxnu_host_irq_none = 1;
     T_CHECK(nvxnu_device_open(d) == -NVXNU_EIO, "no interrupt source");

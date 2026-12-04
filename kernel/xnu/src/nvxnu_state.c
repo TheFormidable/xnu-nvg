@@ -719,15 +719,28 @@ int nvxnu_file_wait_event(nvxnu_file_t *f, NvU64 timeout_ns)
     int r = 0;
 
     nvxnu_kpi_spin_lock(f->fp_lock);
-    while (f->event_head == NULL && !f->dataless_event_pending) {
+    while (f->event_head == NULL && !f->dataless_event_pending && !f->waits_cancelled) {
         r = nvxnu_kpi_spin_sleep_timeout(f->fp_lock, &f->event_head, 1, timeout_ns);
         if (r != 0)
             break;
     }
+    if (r == 0 && f->waits_cancelled && f->event_head == NULL && !f->dataless_event_pending)
+        r = 1;  /* closing: the wait ends as if interrupted, as Linux's poll on a released file */
     if (r == 0)
         f->dataless_event_pending = NV_FALSE;
     nvxnu_kpi_spin_unlock(f->fp_lock);
     return r;
+}
+
+/* The RMT user client's close (K1 boot, 2026-12-04): a thread of the same process blocked in an event wait kept
+ * IOServiceClose waiting for the whole timeout. Close now wakes it first. */
+void nvxnu_file_cancel_waits(nvxnu_file_t *f)
+{
+    NvU64 s = fp_take(f);
+
+    f->waits_cancelled = NV_TRUE;
+    fp_drop(f, s);
+    nvxnu_kpi_wakeup(&f->event_head, 0);
 }
 
 /* --- reporting with no Linux-only consumer -------------------------------------------------------------------- */

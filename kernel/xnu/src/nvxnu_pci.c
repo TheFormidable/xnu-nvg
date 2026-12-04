@@ -315,3 +315,18 @@ nv_soc_irq_type_t NV_API_CALL nv_get_current_irq_type(nv_state_t *nv)
             return nv->soc_irq_info[i].irq_type;
     return NV_SOC_IRQ_INVALID_TYPE;
 }
+
+/* Linux: save state, pcie_reset_flr, restore state; nothing is returned, a failure is only logged. */
+void NV_API_CALL os_pci_trigger_flr(void *handle)
+{
+    int rc;
+
+    if (handle == NULL || !nvxnu_may_sleep())
+        return;
+    nv_printf(NV_DBG_INFO, "NVRM: %s() Start to trigger FLR\n", __FUNCTION__);
+    rc = nvxnu_kpi_pci_flr(handle);
+    if (rc == -1)
+        nv_printf(NV_DBG_ERRORS, "NVRM: %s() PCI FLR not supported\n", __FUNCTION__);
+    else if (rc != 0)
+        nv_printf(NV_DBG_ERRORS, "NVRM: %s() PCI FLR might have failed\n", __FUNCTION__);
+}
