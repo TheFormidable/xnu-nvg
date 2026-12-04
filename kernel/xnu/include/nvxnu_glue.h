@@ -21,6 +21,8 @@ extern "C" {
 #define NVXNU_ENOMEM  12
 #define NVXNU_EACCES  13
 #define NVXNU_EFAULT  14
+#define NVXNU_EAGAIN  11
+#define NVXNU_ERANGE  34
 #define NVXNU_EBUSY   16
 #define NVXNU_ENODEV  19
 #define NVXNU_EINVAL  22
@@ -47,6 +49,24 @@ int   nvxnu_rmt_index(void *conn);  /* R4: the index the RM knows the connection
 int   nvxnu_rmt_ioctl(void *conn, unsigned int escape, void *arg, unsigned int size);
 /* R7: 0 an event is queued, 1 interrupted, 2 timed out. */
 int   nvxnu_rmt_event_wait(void *conn, unsigned long long timeout_ns);
+
+/* R5 (K0f, fourth slice): what the connection's latest NV_ESC_RM_MAP_MEMORY asked to map, as Linux's mmap of that
+ * file takes it: physical ranges (BAR memory on a GPU connection, the allocation's pages on a control one), their
+ * cache mode (nvxnu_kpi.h's NVXNU_CACHE_*), and whether the mapping is read-only. length is the page-rounded size
+ * the process maps. The map holds what it maps until nvxnu_rmt_map_put. NULL with *err a negative NVXNU_E* value. */
+struct nvxnu_map_range {
+    unsigned long long phys;
+    unsigned long long size;
+};
+struct nvxnu_map {
+    int                     cache;
+    int                     read_only;
+    unsigned int            count;
+    struct nvxnu_map_range *ranges;
+    void                   *hold;   /* the layer's own */
+};
+struct nvxnu_map *nvxnu_rmt_map_get(void *conn, unsigned long long length, int *err);
+void  nvxnu_rmt_map_put(struct nvxnu_map *map);
 
 #ifdef __cplusplus
 }

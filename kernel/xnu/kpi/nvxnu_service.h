@@ -11,6 +11,8 @@
 #include <IOKit/IOUserClient.h>
 #include <IOKit/pci/IOPCIDevice.h>
 
+struct nvxnu_map;
+
 /* Matches an NVIDIA display function and owns its device (nvxnu_service.cpp). The personality names it, and its
  * IOUserClientClass is XnuNvgRMT. */
 class XnuNvgRM : public IOService {
@@ -43,6 +45,16 @@ public:
 private:
     bool enter(void);   /* false once closing */
     void leave(void);
+    uint64_t mapRM(uint64_t length, uint64_t flags, uint64_t *address);  /* R5 */
+    uint64_t unmapRM(uint64_t address);
+
+    struct Mapping {
+        Mapping          *next;
+        void             *umap;     /* nvxnu_kpi_map_user's handle */
+        struct nvxnu_map *rm;       /* what it maps, held until unmapped */
+        uint64_t          address;
+    };
+    Mapping *maps = nullptr;        /* under lock */
 
     task_t   task = nullptr;
     UInt32   kind = 0;

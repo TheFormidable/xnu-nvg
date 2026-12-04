@@ -14,7 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 
-extern int nvxnu_host_superuser;
+extern int nvxnu_host_superuser, nvxnu_host_mem_live;
 
 static char rtrace[1024];
 static NvU32 rm_known = 0x2a;          /* the one escape the RM's table "knows" in these tests */
@@ -163,6 +163,65 @@ void nvxnu_test_rmt(int *pass, int *fail, void *device)
         R_CHECK(nvxnu_rmt_ioctl(d1, NV_ESC_EXPORT_TO_DMABUF_FD, ex, sizeof(*ex)) == 0 &&
                 ex->status == NV_ERR_NOT_SUPPORTED, "no dma-buf export");
         os_free_mem(ex);
+    }
+
+    /* R5: the latest mapping context the RM put on the connection (nvidia_mmap_helper) */
+    {
+        nv_alloc_mapping_list_node_t *node;
+        MemoryRange r[2];
+        struct nvxnu_map *m;
+        NvU64 pte[4];
+        void *at = NULL;
+        int live;
+
+        m = nvxnu_rmt_map_get(d1, 0x2000, &err);
+        R_CHECK(m == NULL && err == -NVXNU_EINVAL, "no mapping context: refused");
+        os_alloc_mem((void **)&node, sizeof(*node));
+        memset(node, 0, sizeof(*node));
+        r[0].start = 0x4000000000ull; r[0].size = 0x1000;
+        r[1].start = 0x4000100000ull; r[1].size = 0x2000;
+        node->context.memArea.pRanges = r;
+        node->context.memArea.numRanges = 2;
+        node->context.prot = NV_PROTECT_READ_WRITE;
+        node->context.caching = NV_MEMORY_WRITECOMBINED;
+        nvxnu_file_of(d1)->file_mapping_list = node;  /* what the RM's map escape leaves */
+        m = nvxnu_rmt_map_get(d1, 0x2000, &err);
+        R_CHECK(m == NULL && err == -NVXNU_ENXIO, "BAR mapping: the size must match");
+        m = nvxnu_rmt_map_get(d1, 0x1800, &err);
+        R_CHECK(m == NULL && err == -NVXNU_EINVAL, "page-rounded lengths only");
+        m = nvxnu_rmt_map_get(d1, 0x3000, &err);
+        R_CHECK(m != NULL && m->count == 2 && m->ranges[1].phys == 0x4000100000ull && m->ranges[1].size == 0x2000 &&
+                m->cache == NVXNU_CACHE_WC && m->read_only == 0 && g->all_mappings_revoked == NV_FALSE,
+                "BAR ranges, write-combined, writable");
+        nvxnu_rmt_map_put(m);
+        g->safe_to_mmap = NV_FALSE;
+        m = nvxnu_rmt_map_get(d1, 0x3000, &err);
+        R_CHECK(m == NULL && err == -NVXNU_EAGAIN, "not while mappings are unsafe");
+        g->safe_to_mmap = NV_TRUE;
+        nvxnu_file_of(d1)->file_mapping_list = NULL;
+        os_free_mem(node);
+
+        /* control connection: an allocation's pages, held until the process unmaps them */
+        live = nvxnu_host_mem_live;
+        R_CHECK(nv_alloc_pages(&g->nv, 4, 4096, NV_TRUE, NV_MEMORY_CACHED, NV_FALSE, NV_FALSE, -1, pte, &at) == NV_OK,
+                "an allocation to map");
+        os_alloc_mem((void **)&node, sizeof(*node));
+        memset(node, 0, sizeof(*node));
+        node->context.alloc = at;
+        node->context.page_index = 1;
+        node->context.prot = NV_PROTECT_READABLE;
+        nvxnu_file_of(c1)->file_mapping_list = node;
+        m = nvxnu_rmt_map_get(c1, 0x4000, &err);
+        R_CHECK(m == NULL && err == -NVXNU_ERANGE, "past the allocation's end");
+        m = nvxnu_rmt_map_get(c1, 0x3000, &err);
+        R_CHECK(m != NULL && m->count == 1 && m->ranges[0].phys == pte[0] + 0x1000 && m->ranges[0].size == 0x3000 &&
+                m->cache == NVXNU_CACHE_WB && m->read_only == 1, "contiguous pages: one range, read-only");
+        nv_free_pages(&g->nv, 4, NV_TRUE, NV_MEMORY_CACHED, at);  /* the RM frees while the process still maps it */
+        R_CHECK(nvxnu_host_mem_live == live + 1, "kept while mapped");
+        nvxnu_rmt_map_put(m);
+        R_CHECK(nvxnu_host_mem_live == live, "freed with the mapping");
+        nvxnu_file_of(c1)->file_mapping_list = NULL;
+        os_free_mem(node);
     }
 
     /* closes: the RM cleans the connection; the last GPU close stops it; attached GPUs are put back */
