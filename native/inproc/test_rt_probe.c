@@ -12,7 +12,10 @@
  * Nothing is reported as available unless it ran: a refused device prints the VkResult and the
  * module's own state and error. Exit 0 all passed, 4 a capability was refused (honest result),
  * 3 GPU state uncertain (submit/fence failure, objects deliberately not freed), 2 setup failure.
- * NVG_PROBE_PHASES=0123 (default all) limits the phases: 3 covers P3+P4, 4 covers P5. */
+ *   P6  a device with VK_KHR_ray_tracing_pipeline: the same BLAS/TLAS and the same 256 rays, cast by a raygen
+ *       shader through a shader binding table (miss and closest-hit write the payload); checked the same way.
+ *       Its SPIR-V is read from NVG_PROBE_RTPIPE=dir (rgen.spv, rmiss.spv, rchit.spv); without it P6 is skipped.
+ * NVG_PROBE_PHASES=0123 (default all) limits the phases: 3 covers P3+P4, 4 covers P5, 5 covers P6. */
 #define VK_NO_PROTOTYPES
 #define VK_ENABLE_BETA_EXTENSIONS
 #include <vulkan/vulkan.h>
@@ -30,7 +33,7 @@ static PFN_icd_gipa gipa;
 static int (*optional_state)(char *, size_t);
 static VkInstance inst;
 static PFN_vkGetDeviceProcAddr gdpa;
-static const char *phases = "01234";
+static const char *phases = "012345";
 static int want(char p) { return strchr(phases, p) != NULL; }
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static void show_optional(const char *when) {
@@ -124,18 +127,35 @@ static int inside(double x, double y) {   /* triangle (-0.5,-0.5) (0.5,-0.5) (0,
     if (m < 1e-3) return -1;
     return (e0 > 0 && e1 > 0 && e2 > 0) || (e0 < 0 && e1 < 0 && e2 < 0);
 }
-static int ray_tracing(void) {
+static uint32_t *read_spv(const char *dir, const char *name, size_t *len) {
+    char path[1024]; snprintf(path, sizeof path, "%s/%s", dir, name);
+    FILE *f = fopen(path, "rb"); if (!f) return NULL;
+    static uint32_t store[3][16384]; static int used; uint32_t *b = used < 3 ? store[used++] : NULL;
+    size_t n = b ? fread(b, 1, sizeof store[0], f) : 0; int whole = feof(f); fclose(f);
+    if (!b || !n || n % 4 || !whole || b[0] != 0x07230203u) return NULL;
+    *len = n; return b;
+}
+/* rtp 0: ray query from a compute shader (P3+P4); rtp 1: VK_KHR_ray_tracing_pipeline (P6) */
+static int ray_tracing(int rtp) {
+    const char *tag = rtp ? "RT_PIPELINE" : "RAY_QUERY";
+    uint32_t *spv[3] = { NULL, NULL, NULL }; size_t spv_len[3] = { 0, 0, 0 };
+    if (rtp) {
+        const char *dir = getenv("NVG_PROBE_RTPIPE"), *names[3] = { "rgen.spv", "rmiss.spv", "rchit.spv" };
+        if (!dir) { printf("RT_PROBE RT_PIPELINE SKIPPED (no NVG_PROBE_RTPIPE)\n"); return 0; }
+        for (int k = 0; k < 3; k++) if (!(spv[k] = read_spv(dir, names[k], &spv_len[k]))) { printf("RT_PROBE FAIL SPIR-V %s/%s\n", dir, names[k]); return 2; }
+    }
     VkPhysicalDeviceAccelerationStructureFeaturesKHR asf = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR, NULL, VK_TRUE };
     VkPhysicalDeviceRayQueryFeaturesKHR rqf = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR, &asf, VK_TRUE };
-    VkPhysicalDeviceVulkan12Features v12 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, &rqf };
+    VkPhysicalDeviceRayTracingPipelineFeaturesKHR rpf = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR, &asf, VK_TRUE };
+    VkPhysicalDeviceVulkan12Features v12 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, rtp ? (void *)&rpf : (void *)&rqf };
     v12.bufferDeviceAddress = VK_TRUE;
     VkPhysicalDeviceFeatures2 f2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &v12 };
-    const char *exts[] = { "VK_KHR_acceleration_structure", "VK_KHR_ray_query", "VK_KHR_deferred_host_operations" };
+    const char *exts[] = { "VK_KHR_acceleration_structure", rtp ? "VK_KHR_ray_tracing_pipeline" : "VK_KHR_ray_query", "VK_KHR_deferred_host_operations" };
     VkDevice dev; VkResult r;
-    show_optional("before_rt_device");
+    show_optional(rtp ? "before_rtp_device" : "before_rt_device");
     int ok = create_device(exts, 3, &f2, &dev, &r);
-    show_optional("after_rt_device");
-    if (!ok) { printf("RT_PROBE RT_REFUSED vkCreateDevice %d\n", r); return 4; }
+    show_optional(rtp ? "after_rtp_device" : "after_rt_device");
+    if (!ok) { printf("RT_PROBE %s_REFUSED vkCreateDevice %d\n", rtp ? "RT_PIPELINE" : "RT", r); return 4; }
     gdpa = (PFN_vkGetDeviceProcAddr)gipa(inst, "vkGetDeviceProcAddr");
     D(vkGetDeviceQueue) D(vkCreateCommandPool) D(vkAllocateCommandBuffers) D(vkBeginCommandBuffer) D(vkEndCommandBuffer)
     D(vkCmdPipelineBarrier) D(vkCreateAccelerationStructureKHR) D(vkGetAccelerationStructureBuildSizesKHR)
@@ -145,10 +165,14 @@ static int ray_tracing(void) {
     D(vkCmdDispatch) D(vkDestroyPipeline) D(vkDestroyPipelineLayout) D(vkDestroyDescriptorSetLayout) D(vkDestroyDescriptorPool)
     D(vkDestroyShaderModule) D(vkDestroyCommandPool) D(vkDestroyDevice)
     VkPhysicalDeviceAccelerationStructurePropertiesKHR asp = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR };
+    VkPhysicalDeviceRayTracingPipelinePropertiesKHR rpp = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_PROPERTIES_KHR };
+    asp.pNext = &rpp;
     VkPhysicalDeviceProperties2 p2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &asp };
     ((PFN_vkGetPhysicalDeviceProperties2)gipa(inst, "vkGetPhysicalDeviceProperties2"))(pd, &p2);
     printf("as_props maxGeometryCount=%llu maxInstanceCount=%llu maxPrimitiveCount=%llu scratchAlign=%u\n", (unsigned long long)asp.maxGeometryCount,
            (unsigned long long)asp.maxInstanceCount, (unsigned long long)asp.maxPrimitiveCount, asp.minAccelerationStructureScratchOffsetAlignment);
+    if (rtp) printf("rtp_props handleSize=%u handleAlign=%u baseAlign=%u maxRecursion=%u\n", rpp.shaderGroupHandleSize,
+                    rpp.shaderGroupHandleAlignment, rpp.shaderGroupBaseAlignment, rpp.maxRayRecursionDepth);
     VkQueue q; vkGetDeviceQueue(dev, fam, 0, &q);
     const VkBufferUsageFlags in_use = VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
     struct buf vb, ib, blas_mem, tlas_mem, scratch, out;
@@ -197,20 +221,56 @@ static int ray_tracing(void) {
     bg.dstAccelerationStructure = blas; bg.scratchData.deviceAddress = sbase;
     tgi.dstAccelerationStructure = tlas; tgi.scratchData.deviceAddress = sbase + sblas;
     /* pipeline */
-    VkShaderModuleCreateInfo smi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof rt_probe_spv, rt_probe_spv };
-    VkShaderModule sm; double t0 = now_ms();
-    if ((r = vkCreateShaderModule(dev, &smi, NULL, &sm))) { printf("RT_PROBE FAIL shader module %d\n", r); return 2; }
-    VkDescriptorSetLayoutBinding lb[2] = { { 0, VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL },
-                                           { 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL } };
+    const VkShaderStageFlags stage = rtp ? VK_SHADER_STAGE_RAYGEN_BIT_KHR : VK_SHADER_STAGE_COMPUTE_BIT;
+    const VkPipelineStageFlags pstage = rtp ? VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR : VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+    const VkPipelineBindPoint bind = rtp ? VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR : VK_PIPELINE_BIND_POINT_COMPUTE;
+    VkShaderModule sm[3] = { VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE }; double t0 = now_ms();
+    for (int k = 0; k < (rtp ? 3 : 1); k++) {
+        VkShaderModuleCreateInfo smi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, rtp ? spv_len[k] : sizeof rt_probe_spv, rtp ? spv[k] : rt_probe_spv };
+        if ((r = vkCreateShaderModule(dev, &smi, NULL, &sm[k]))) { printf("RT_PROBE FAIL shader module %d %d\n", k, r); return 2; }
+    }
+    VkDescriptorSetLayoutBinding lb[2] = { { 0, VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 1, stage, NULL },
+                                           { 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, stage, NULL } };
     VkDescriptorSetLayoutCreateInfo dli = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, 2, lb };
     VkDescriptorSetLayout dsl; vkCreateDescriptorSetLayout(dev, &dli, NULL, &dsl);
     VkPipelineLayoutCreateInfo pli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 1, &dsl, 0, NULL };
     VkPipelineLayout pl; vkCreatePipelineLayout(dev, &pli, NULL, &pl);
-    VkComputePipelineCreateInfo cpi = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
-        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, sm, "main", NULL }, pl, VK_NULL_HANDLE, -1 };
     VkPipeline pipe;
-    if ((r = vkCreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cpi, NULL, &pipe))) { printf("RT_PROBE FAIL ray-query pipeline %d\n", r); return 2; }
-    printf("ray-query pipeline compiled in %.1f ms\n", now_ms() - t0);
+    PFN_vkCmdTraceRaysKHR trace = NULL; struct buf sbt; memset(&sbt, 0, sizeof sbt);
+    VkStridedDeviceAddressRegionKHR rg_r = { 0 }, ms_r = { 0 }, hit_r = { 0 }, call_r = { 0 };
+    if (!rtp) {
+        VkComputePipelineCreateInfo cpi = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, sm[0], "main", NULL }, pl, VK_NULL_HANDLE, -1 };
+        if ((r = vkCreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cpi, NULL, &pipe))) { printf("RT_PROBE FAIL ray-query pipeline %d\n", r); return 2; }
+        printf("ray-query pipeline compiled in %.1f ms\n", now_ms() - t0);
+    } else {
+        D(vkCreateRayTracingPipelinesKHR) D(vkGetRayTracingShaderGroupHandlesKHR) D(vkCmdTraceRaysKHR)
+        trace = vkCmdTraceRaysKHR;
+        VkPipelineShaderStageCreateInfo st[3] = {
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_RAYGEN_BIT_KHR, sm[0], "main", NULL },
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_MISS_BIT_KHR, sm[1], "main", NULL },
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, sm[2], "main", NULL } };
+        VkRayTracingShaderGroupCreateInfoKHR gr[3] = {
+            { VK_STRUCTURE_TYPE_RAY_TRACING_SHADER_GROUP_CREATE_INFO_KHR, NULL, VK_RAY_TRACING_SHADER_GROUP_TYPE_GENERAL_KHR, 0, VK_SHADER_UNUSED_KHR, VK_SHADER_UNUSED_KHR, VK_SHADER_UNUSED_KHR, NULL },
+            { VK_STRUCTURE_TYPE_RAY_TRACING_SHADER_GROUP_CREATE_INFO_KHR, NULL, VK_RAY_TRACING_SHADER_GROUP_TYPE_GENERAL_KHR, 1, VK_SHADER_UNUSED_KHR, VK_SHADER_UNUSED_KHR, VK_SHADER_UNUSED_KHR, NULL },
+            { VK_STRUCTURE_TYPE_RAY_TRACING_SHADER_GROUP_CREATE_INFO_KHR, NULL, VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR, VK_SHADER_UNUSED_KHR, 2, VK_SHADER_UNUSED_KHR, VK_SHADER_UNUSED_KHR, NULL } };
+        VkRayTracingPipelineCreateInfoKHR rci = { VK_STRUCTURE_TYPE_RAY_TRACING_PIPELINE_CREATE_INFO_KHR, NULL, 0, 3, st, 3, gr, 1, NULL, NULL, NULL, pl, VK_NULL_HANDLE, -1 };
+        if ((r = vkCreateRayTracingPipelinesKHR(dev, VK_NULL_HANDLE, VK_NULL_HANDLE, 1, &rci, NULL, &pipe))) { printf("RT_PROBE FAIL ray-tracing pipeline %d\n", r); return 2; }
+        printf("ray-tracing pipeline compiled in %.1f ms\n", now_ms() - t0);
+        /* shader binding table: one region per group, each at a shaderGroupBaseAlignment boundary */
+        uint32_t hs = rpp.shaderGroupHandleSize, ha = rpp.shaderGroupHandleAlignment ? rpp.shaderGroupHandleAlignment : 1;
+        VkDeviceSize ba = rpp.shaderGroupBaseAlignment ? rpp.shaderGroupBaseAlignment : 64, stride = (hs + ha - 1) / ha * ha;
+        if (!hs || hs > 64 || stride > ba) { printf("RT_PROBE FAIL SBT properties\n"); return 2; }
+        unsigned char handles[3 * 64];
+        if ((r = vkGetRayTracingShaderGroupHandlesKHR(dev, pipe, 0, 3, 3 * hs, handles))) { printf("RT_PROBE FAIL group handles %d\n", r); return 2; }
+        if (make_buf(dev, &sbt, 4 * ba, VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, 1) || !sbt.addr) { printf("RT_PROBE FAIL SBT buffer\n"); return 2; }
+        VkDeviceAddress sb = (sbt.addr + ba - 1) / ba * ba;
+        memset(sbt.map, 0, 4 * ba);
+        for (int k = 0; k < 3; k++) memcpy((unsigned char *)sbt.map + (sb - sbt.addr) + k * ba, handles + k * hs, hs);
+        rg_r = (VkStridedDeviceAddressRegionKHR){ sb, stride, stride };
+        ms_r = (VkStridedDeviceAddressRegionKHR){ sb + ba, stride, stride };
+        hit_r = (VkStridedDeviceAddressRegionKHR){ sb + 2 * ba, stride, stride };
+    }
     VkDescriptorPoolSize ps[2] = { { VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 1 }, { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1 } };
     VkDescriptorPoolCreateInfo dpi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, 1, 2, ps };
     VkDescriptorPool dp; vkCreateDescriptorPool(dev, &dpi, NULL, &dp);
@@ -234,14 +294,15 @@ static int ray_tracing(void) {
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, 0, 1, &mb, 0, NULL, 0, NULL);
     vkCmdBuildAccelerationStructuresKHR(cmd, 1, &tgi, &pr);
     mb.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pl, 0, 1, &ds, 0, NULL);
-    vkCmdDispatch(cmd, 1, 1, 1);
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, pstage, 0, 1, &mb, 0, NULL, 0, NULL);
+    vkCmdBindPipeline(cmd, bind, pipe);
+    vkCmdBindDescriptorSets(cmd, bind, pl, 0, 1, &ds, 0, NULL);
+    if (rtp) trace(cmd, &rg_r, &ms_r, &hit_r, &call_r, 16, 16, 1);
+    else vkCmdDispatch(cmd, 1, 1, 1);
     VkMemoryBarrier hb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT };
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &hb, 0, NULL, 0, NULL);
+    vkCmdPipelineBarrier(cmd, pstage, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &hb, 0, NULL, 0, NULL);
     vkEndCommandBuffer(cmd);
-    submit_wait(dev, q, cmd, "blas+tlas+ray-query");
+    submit_wait(dev, q, cmd, rtp ? "blas+tlas+trace-rays" : "blas+tlas+ray-query");
     const uint32_t *o = out.map; int hits = 0, misses = 0, wrong = 0, edge = 0; double maxdt = 0;
     for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
         int i = y * 16 + x; double px = (x + 0.5) * 0.125 - 1, py = (y + 0.5) * 0.125 - 1;
@@ -253,12 +314,14 @@ static int ray_tracing(void) {
     }
     printf("RAYS hits=%d misses=%d wrong=%d edge_unchecked=%d max|t-1|=%.2g\n", hits, misses, wrong, edge, maxdt);
     vkDestroyCommandPool(dev, pool, NULL); vkDestroyPipeline(dev, pipe, NULL); vkDestroyDescriptorPool(dev, dp, NULL);
-    vkDestroyPipelineLayout(dev, pl, NULL); vkDestroyDescriptorSetLayout(dev, dsl, NULL); vkDestroyShaderModule(dev, sm, NULL);
+    vkDestroyPipelineLayout(dev, pl, NULL); vkDestroyDescriptorSetLayout(dev, dsl, NULL);
+    for (int k = 0; k < 3; k++) if (sm[k]) vkDestroyShaderModule(dev, sm[k], NULL);
+    if (rtp) free_buf(dev, &sbt);
     vkDestroyAccelerationStructureKHR(dev, tlas, NULL); vkDestroyAccelerationStructureKHR(dev, blas, NULL);
     free_buf(dev, &out); free_buf(dev, &scratch); free_buf(dev, &tlas_mem); free_buf(dev, &blas_mem); free_buf(dev, &ib); free_buf(dev, &vb);
     vkDestroyDevice(dev, NULL);
     int pass = wrong == 0 && hits > 0 && misses > 0;
-    printf("RT_PROBE RAY_QUERY %s\n", pass ? "PASS" : "FAIL");
+    printf("RT_PROBE %s %s\n", tag, pass ? "PASS" : "FAIL");
     return pass ? 0 : 1;
 }
 
@@ -415,8 +478,9 @@ int main(int argc, char **argv) {
         if (!optional_is("deferred")) { printf("RT_PROBE FAIL a device without RT/NVX initialised libcuda\n"); return 1; }
         printf("RT_PROBE NO_RT_NO_CUDA PASS\n");
     }
-    if (want('3')) { int k = ray_tracing(); if (k > rc) rc = k; }
+    if (want('3')) { int k = ray_tracing(0); if (k > rc) rc = k; }
     if (want('4')) { int k = binary_import(); if (k > rc) rc = k; }
+    if (want('5')) { int k = ray_tracing(1); if (k > rc) rc = k; }
     show_optional("final");
     vkDestroyInstance(inst, NULL);
     uint64_t st[7] = { 0 };
