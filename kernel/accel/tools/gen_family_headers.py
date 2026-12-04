@@ -53,6 +53,7 @@ BYVALUE = {
     'eLockType': 'enum eLockType : int {};', 'eDoSwap': 'enum eDoSwap : int {};',
     'eIOAccelSurfaceShapeBits': 'enum eIOAccelSurfaceShapeBits : int {};',
     'IOAccelStereoMode': 'enum IOAccelStereoMode : int {};',
+    'eIOAccelCommandQueuePriority': 'enum eIOAccelCommandQueuePriority : int {};',
 }
 SDK_BYVALUE = {'IORPC'}             # declared by the SDK (IOKit/IORPC.h); the host stub gives its 24-byte layout
 BUILTIN = {'void', 'bool', 'char', 'short', 'int', 'long', 'unsigned', 'signed', 'const', 'volatile', 'float', 'double'}

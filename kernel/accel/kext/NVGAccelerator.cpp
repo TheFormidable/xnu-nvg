@@ -4,6 +4,7 @@
 // with 0 (NULL / false / no bits) and says so once: nothing here pretends to have done GPU work. In A3m the family's
 // channels carry no GPU work at all: Metal's GPU work goes through NVIDIA's Vulkan driver over RMT.
 #include "NVGAccelerator.h"
+#include "nvga_selstat.h"
 
 OSDefineMetaClassAndStructors(NVGAccelerator, IOGraphicsAccelerator2)
 OSDefineMetaClassAndStructors(NVGAEventMachine, IOAccelEventMachineFast2)
@@ -15,6 +16,9 @@ OSDefineMetaClassAndStructors(NVGAVidMemory, IOAccelVidMemory)
 OSDefineMetaClassAndStructors(NVGASysMemory, IOAccelSysMemory)
 OSDefineMetaClassAndStructors(NVGAMemoryMap, IOAccelMemoryMap)
 OSDefineMetaClassAndStructors(NVGATask, IOAccelTask)
+OSDefineMetaClassAndStructors(NVGADevice, IOAccelDevice2)
+OSDefineMetaClassAndStructors(NVGASharedUserClient, IOAccelSharedUserClient2)
+OSDefineMetaClassAndStructors(NVGACommandQueue, IOAccelCommandQueue)
 
 struct nvga_slot_stat *volatile nvgak::slot_list;
 
@@ -112,6 +116,50 @@ nvga_ret_t NVGAccelerator::new2DContext()   // slot 327
     NVGA_SLOT("NVGAccelerator::new2DContext");
     return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGA2DContext);
 }
+
+// A4, "nvga-selectors" (nvga_selstat.h). The family's newUserClient makes every client of the accelerator, by type:
+// counted with its result, whoever opens it (the display pipe, SurfaceMTL, GL drawable and memory info clients, which
+// the family allocates itself, are seen only here). Nothing is changed: the family's own call, its own result.
+IOReturn NVGAccelerator::newUserClient(task *owner, void *security, unsigned int type, IOUserClient **handler)   // slot 239
+{
+    IOReturn r = IOGraphicsAccelerator2::newUserClient(owner, security, type, handler);
+    nvgak::count_call(NVGA_UC_OPEN, type, r);
+    return r;
+}
+
+// The family's factories (operator new and the constructor, nothing else: IOGraphicsAccelerator2::newDevice on 25G342
+// is `new IOAccelDevice2`, 0x188 bytes) with NVGA's subclass, which is the family class plus a counting externalMethod.
+nvga_ret_t NVGAccelerator::newDevice()   // slot 323
+{
+    NVGA_SLOT("NVGAccelerator::newDevice");
+    return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGADevice);
+}
+
+nvga_ret_t NVGAccelerator::newSharedUserClient()   // slot 322
+{
+    NVGA_SLOT("NVGAccelerator::newSharedUserClient");
+    return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGASharedUserClient);
+}
+
+nvga_ret_t NVGAccelerator::newCommandQueue()   // slot 348
+{
+    NVGA_SLOT("NVGAccelerator::newCommandQueue");
+    return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGACommandQueue);
+}
+
+#define NVGA_COUNTED(cls, base, kind) \
+    IOReturn cls::externalMethod(unsigned int selector, IOExternalMethodArguments *args, \
+                                 IOExternalMethodDispatch *dispatch, OSObject *target, void *reference) \
+    { \
+        IOReturn r = base::externalMethod(selector, args, dispatch, target, reference); \
+        nvgak::count_call(kind, selector, r); \
+        return r; \
+    }
+NVGA_COUNTED(NVGADevice, IOAccelDevice2, NVGA_UC_DEVICE)
+NVGA_COUNTED(NVGASharedUserClient, IOAccelSharedUserClient2, NVGA_UC_SHARED)
+NVGA_COUNTED(NVGACommandQueue, IOAccelCommandQueue, NVGA_UC_QUEUE)
+NVGA_COUNTED(NVGASurface, IOAccelLegacySurface, NVGA_UC_SURFACE)
+NVGA_COUNTED(NVGA2DContext, IOAccel2DContext2, NVGA_UC_2D)
 
 nvga_ret_t NVGAccelerator::newVideoContext()   // slot 328
 {
