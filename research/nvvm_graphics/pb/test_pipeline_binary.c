@@ -166,7 +166,7 @@ static void donor_key(const char *ph, void *kb, size_t kn) {
     const uint8_t *b = kb; uint32_t slot = (uint32_t)b[16] | (uint32_t)b[17] << 8 | (uint32_t)b[18] << 16 | (uint32_t)b[19] << 24;
     if (slot < 32 && !((donor_slots >> slot) & 1)) { printf("%s slot %u: file key kept (NVG_PB_DONOR_SLOTS)\n", ph, slot); return; }
     for (int i = 0; i < NVG_S3_KEY_COUNT; i++)
-        if (!memcmp(donor_keys.key[i] + 16, b + 16, 4)) {
+        if (nvg_s3_keys_has(&donor_keys, i) && !memcmp(donor_keys.key[i] + 16, b + 16, 4)) {
             memcpy(kb, donor_keys.key[i], NVG_S3_KEY_SIZE);
             printf("%s slot %u: donor key ", ph, slot); hex("key", donor_keys.key[i], NVG_S3_KEY_SIZE);
             return;
@@ -416,9 +416,10 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     struct gfx g = { 0 };
     g.begin = CmdBeginRenderPass; g.end = CmdEndRenderPass; g.draw = CmdDraw; g.copy = CmdCopyImageToBuffer;
     /* P16 (pb30, NVG_PB_GFX=6): P11/P12 with g.mesh in place of g.vert (VK_EXT_mesh_shader), binaries as mesh-<i>;
-     * NVG_PB_GFX=7 (pb31): P12 alone from the mesh-<i> files (or NVG_PB_GFX_IN's) of an earlier process */
-    int meshm = mode == 6 || mode == 7;
-    if (meshm) { mode = mode == 7 ? 2 : 1; if (!(g.mesh = (PFN_vkCmdDrawMeshTasksEXT)gdpa(dev, "vkCmdDrawMeshTasksEXT"))) FAIL("missing vkCmdDrawMeshTasksEXT"); }
+     * NVG_PB_GFX=7 (pb31): P12 alone from the mesh-<i> files (or NVG_PB_GFX_IN's) of an earlier process;
+     * NVG_PB_GFX=9 (pb34): P15 with a mesh stage, nvg_s3_graphics_pipeline on a mesh and a fragment NVuc */
+    int meshm = mode == 6 || mode == 7 || mode == 9;
+    if (meshm) { mode = mode == 9 ? 5 : mode == 7 ? 2 : 1; if (!(g.mesh = (PFN_vkCmdDrawMeshTasksEXT)gdpa(dev, "vkCmdDrawMeshTasksEXT"))) FAIL("missing vkCmdDrawMeshTasksEXT"); }
     VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, N * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 0, 0, NULL };
     if (CreateBuffer(dev, &bi, NULL, &g.buf)) FAIL("P11 buffer");
     VkMemoryRequirements req; GetBufferMemoryRequirements(dev, g.buf, &req);
@@ -494,16 +495,18 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
             if (!(bb[i] = load(path, &dn))) FAIL("P15 read %s", path);
             const uint8_t *u = api_nvuc(bb[i], dn, scratch[i], sizeof scratch[i], &n1, NULL, NULL);
             if (!u) FAIL("P15 NVuc of %s", path);
-            int at = nvg_s3_nvuc_stage(u, n1) == NVG_S3_STAGE_VERTEX ? 0 : 1;   /* [0] vertex, [1] fragment */
+            int at = nvg_s3_nvuc_stage(u, n1) == (meshm ? NVG_S3_STAGE_MESH : NVG_S3_STAGE_VERTEX) ? 0 : 1;   /* [0] vertex or mesh, [1] fragment */
             uc[at] = u; ucn[at] = n1;
             if (getenv("NVG_PB_GLVC_IN")) {
                 snprintf(path, sizeof path, "%s-%d.glvc", getenv("NVG_PB_GLVC_IN"), i);
+                /* pb34: only the mesh stage has a GLVC (its fragment is g.frag, from SPIR-V in pb31) */
+                if (meshm && access(path, R_OK)) { printf("P15 no %s: the blob's NVuc\n", path); continue; }
                 size_t on = 0; uint8_t *own = inproc_nvuc(path, u, n1, &on);
                 if (!own) FAIL("P15 inproc compile of %s", path);
                 uc[at] = own; ucn[at] = on;   /* the pipeline runs this process's compile, not the cloud's */
             }
         }
-        if (!uc[0] || !uc[1]) FAIL("P15 need one vertex and one fragment NVuc");
+        if (!uc[0] || !uc[1]) FAIL("P15 need one %s and one fragment NVuc", meshm ? "mesh" : "vertex");
         struct nvg_s3_twin_spec tj;
         if (parse_twin(getenv("NVG_PB_TWIN"), &tj)) FAIL("P15 NVG_PB_TWIN");
         if (!api_create(dev, gdpa)) FAIL("P15 context");
@@ -898,9 +901,9 @@ int main(int argc, char **argv) {
     float prio = 1; VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, fam, 1, &prio };
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, m5.maintenance5 ? (void *)&m5_on : NULL, 0, 1, &qci, 0, NULL,
                                nexts, exts, NULL };
-    /* P16 (NVG_PB_GFX=6, 7) only: VK_EXT_mesh_shader with meshShader, nothing else changes for the other phases */
+    /* P16 (NVG_PB_GFX=6, 7) and P15 mesh (=9) only: VK_EXT_mesh_shader with meshShader, nothing else changes for the other phases */
     VkPhysicalDeviceMeshShaderFeaturesEXT msf_on = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT, NULL, VK_FALSE, VK_TRUE };
-    if (getenv("NVG_PB_GFX") && (atoi(getenv("NVG_PB_GFX")) == 6 || atoi(getenv("NVG_PB_GFX")) == 7)) {
+    if (getenv("NVG_PB_GFX") && (atoi(getenv("NVG_PB_GFX")) == 6 || atoi(getenv("NVG_PB_GFX")) == 7 || atoi(getenv("NVG_PB_GFX")) == 9)) {
         msf_on.pNext = (void *)dci.pNext; dci.pNext = &msf_on;
         exts[nexts++] = "VK_EXT_mesh_shader"; dci.enabledExtensionCount = nexts;
     }
@@ -985,6 +988,7 @@ int main(int argc, char **argv) {
             uint8_t file[128]; size_t fn = nvg_s3_keys_serialize(&donor_keys, file, sizeof file);
             if (fn > sizeof file || save("donor.keys", file, fn)) FAIL("P13 write donor.keys");
             for (int i = 0; i < NVG_S3_KEY_COUNT; i++) {
+                if (!nvg_s3_keys_has(&donor_keys, i)) continue;   /* the mesh key: only from a mesh template */
                 char kn[32]; snprintf(kn, sizeof kn, "donor-%u.key", (unsigned)donor_keys.key[i][16]);
                 if (save(kn, donor_keys.key[i], NVG_S3_KEY_SIZE)) FAIL("P13 write %s", kn);
             }

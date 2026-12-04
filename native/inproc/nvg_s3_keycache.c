@@ -183,8 +183,8 @@ int nvg_s3_kc_merge(struct nvg_s3_kc *kc, const uint8_t *p, size_t n) {
         const uint8_t *e = p + HDR + (size_t)i * ENT;
         if (e[1] || e[2] || e[3]) return NVG_S3_KC_BAD_FILE;
         if (e[0] == NVG_S3_KC_COMPUTE) { if (!slot_ok(e + 36, nvg_s3_key_slot(NVG_S3_STAGE_COMPUTE))) return NVG_S3_KC_BAD_FILE; }
-        else if (e[0] == NVG_S3_KC_GRAPHICS) {
-            if (!slot_ok(e + 36, nvg_s3_key_slot(NVG_S3_STAGE_VERTEX)) ||
+        else if (e[0] == NVG_S3_KC_GRAPHICS || e[0] == NVG_S3_KC_MESH) {
+            if (!slot_ok(e + 36, nvg_s3_key_slot(e[0] == NVG_S3_KC_MESH ? NVG_S3_STAGE_MESH : NVG_S3_STAGE_VERTEX)) ||
                 !slot_ok(e + 36 + NVG_S3_KEY_SIZE, nvg_s3_key_slot(NVG_S3_STAGE_FRAGMENT))) return NVG_S3_KC_BAD_FILE;
         } else return NVG_S3_KC_BAD_FILE;
     }

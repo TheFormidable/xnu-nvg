@@ -11,7 +11,11 @@
  * The keys are filed by their slot (bytes 16-19: 0 vertex, 1 fragment, 5 compute) and checked against it, since the
  * driver uses the slot unchecked as an index (pb11, eglcore +0xd46d3e). A saved file is tied to the driver's global
  * key (vkGetPipelineKeyKHR with no create info: 8 bytes on 620.70.06, pb11), so a driver update makes it stale and the
- * keys are donated again. Whether keys survive a reboot is not known yet (pb19). */
+ * keys are donated again. Whether keys survive a reboot is not known yet (pb19).
+ *
+ * Mesh (pb31: a mesh stage's binary carries slot 7, its fragment's slot 1): a fourth key, donated only with a mesh
+ * template (nvg_s3_keys_donate_like with a mesh+fragment gtmpl, the device having enabled meshShader); a struct or
+ * file without one holds it all zero, and nvg_s3_keys_for answers NULL for it. */
 #ifndef NVG_S3_KEYS_H
 #define NVG_S3_KEYS_H
 #define VK_NO_PROTOTYPES
@@ -22,7 +26,7 @@
 
 #define NVG_S3_KEYS_GLOBAL_MAX 32u
 
-enum nvg_s3_key_index { NVG_S3_KEY_VERTEX = 0, NVG_S3_KEY_FRAGMENT = 1, NVG_S3_KEY_COMPUTE = 2, NVG_S3_KEY_COUNT = 3 };
+enum nvg_s3_key_index { NVG_S3_KEY_VERTEX = 0, NVG_S3_KEY_FRAGMENT = 1, NVG_S3_KEY_COMPUTE = 2, NVG_S3_KEY_MESH = 3, NVG_S3_KEY_COUNT = 4 };
 
 struct nvg_s3_keys {
     uint32_t global_size;
@@ -41,6 +45,8 @@ enum nvg_s3_keys_status {
 
 /* The NVG_S3_KEY_* index of an NVG_S3_STAGE_*, or -1. */
 int nvg_s3_keys_index(int stage);
+/* 1 when k holds key i (a donated or parsed key carries its stage's slot; an absent one is all zero) */
+int nvg_s3_keys_has(const struct nvg_s3_keys *k, int i);
 
 /* The driver's global key for this device. */
 int nvg_s3_keys_global(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3_keys *k, VkResult *vk_result);
@@ -54,22 +60,24 @@ int nvg_s3_keys_donate(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3
  * differs from the donor's: the key follows the pipeline layout (and, for graphics, likely the fixed state), not the
  * shader (pb13 k1/k2 shared keys between kernels of one layout). So donate per create-info shape: the template's
  * layout and state with the donor shaders in place of its stages (ctmpl: the compute key; gtmpl, vertex+fragment only:
- * those two keys). Other keys in *k are kept. */
+ * those two keys; a mesh+fragment gtmpl: the mesh and fragment keys, with the mesh donor). Other keys in *k are kept. */
 int nvg_s3_keys_donate_like(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
                             const VkGraphicsPipelineCreateInfo *gtmpl, struct nvg_s3_keys *k, VkResult *vk_result);
 
-/* Research form (pb21): nvg_s3_keys_donate_like with other shaders than the built-in donors (NULL: the donor). */
+/* Research form (pb21): nvg_s3_keys_donate_like with other shaders than the built-in donors (NULL: the donor); with a
+ * mesh gtmpl, vs is the mesh shader. */
 int nvg_s3_keys_donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
                            const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *cs, size_t cs_size,
                            const uint32_t *vs, size_t vs_size, const uint32_t *fs, size_t fs_size,
                            struct nvg_s3_keys *k, VkResult *vk_result);
 
-/* File form: "NVGS3KEY" | u32 1 | u32 global_size | global | 3 x 20-byte keys (vertex, fragment, compute). */
+/* File form: "NVGS3KEY" | u32 2 | u32 global_size | global | 4 x 20-byte keys (vertex, fragment, compute, mesh; an
+ * absent key all zero). Version 1 files (3 keys, no mesh) still parse. */
 size_t nvg_s3_keys_serialize(const struct nvg_s3_keys *k, uint8_t *out, size_t cap);
 /* Reads a file form; with want_global non-NULL, NVG_S3_KEYS_STALE unless its global key is that one. Slots checked. */
 int nvg_s3_keys_parse(const uint8_t *p, size_t n, const struct nvg_s3_keys *want_global, struct nvg_s3_keys *k);
 
-/* The key for an NVG_S3_STAGE_*, or NULL. */
+/* The key for an NVG_S3_STAGE_*, or NULL (also for a key k does not hold). */
 const uint8_t *nvg_s3_keys_for(const struct nvg_s3_keys *k, int stage);
 
 #endif

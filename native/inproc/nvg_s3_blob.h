@@ -49,6 +49,7 @@
 #define NVG_S3_STAGE_VERTEX 1
 #define NVG_S3_STAGE_FRAGMENT 2
 #define NVG_S3_STAGE_COMPUTE 5
+#define NVG_S3_STAGE_MESH 9        /* pb31: air2nvvm's mt/mt2 through the driver (EXT mesh shader) */
 
 enum nvg_s3_status {
     NVG_S3_OK = 0,
@@ -65,7 +66,8 @@ int nvg_s3_nvuc_normalize(uint8_t *uc, size_t len, size_t *size);
 /* The compute state block every compute export of 620.70.06 seen so far has, with local size x, y, z. */
 void nvg_s3_state_compute(uint8_t state[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z);
 
-/* The state block of pb12's vertex and fragment exports (hash and tail words zero). */
+/* The state block of pb12's vertex and fragment exports (hash and tail words zero); pb31's mesh exports (mt, mt2) and
+ * the fragment exports of their pipelines have it too. */
 void nvg_s3_state_graphics(uint8_t state[NVG_S3_STATE_SIZE]);
 
 /* NVG_S3_STAGE_* of an NVuc, or -1 when it is not an NVuc of a known stage. */
@@ -82,7 +84,7 @@ int nvg_s3_state_from_blob(const uint8_t *blob, size_t len, uint8_t state[NVG_S3
 int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, uint32_t x, uint32_t y, uint32_t z,
                       uint32_t threadgroup_bytes, uint8_t *out, size_t *out_size);
 
-/* A vertex or fragment stage's blob: "NVDANVVM" | normalized NVuc | nvg_s3_state_graphics, raw-block zstd. */
+/* A vertex, mesh or fragment stage's blob: "NVDANVVM" | normalized NVuc | nvg_s3_state_graphics, raw-block zstd. */
 int nvg_s3_blob_build_graphics(const uint8_t *uc, size_t uc_len, uint8_t *out, size_t *out_size);
 
 /* Research form (pb9): the state block exactly as given (nothing set), and with NVG_S3_ANY_KIND an NVuc of any section

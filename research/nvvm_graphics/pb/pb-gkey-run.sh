@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin|--a3|--api|--kcache|--calc|--inproc|--mesh|--meshinj|--sweep] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
+# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin|--a3|--api|--kcache|--calc|--inproc|--meshs3|--mesh|--meshinj|--sweep] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
 # compute binary takes a key donated with its own layout, but hp (the graphics pair) refuses the donor keys even with
 # its own create info (COMPILE_REQUIRED), while the stage keys come out the same. One process each (P14, NVG_PB_GFX=4):
 # the keys of P11's create info with the shaders named (gv/gf: hp's own g.vert/g.frag; gv2/gf2: same interface, other
@@ -38,6 +38,9 @@ set -u
 [ "${1:-}" = --meshinj ] && { shift; exec bash "$(dirname "$0")/pb-mesh-run.sh" "${1:?tag}" "${2:-60}" --inj; }
 [ "${1:-}" = --sweep ] && { shift; exec bash "$(dirname "$0")/pb-sweep-run.sh" "${1:?tag}" "${2:-60}"; }
 [ "${1:-}" = --calc ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "${1:?tag}" "${2:-60}" --gin a3t; }
+# --meshs3 TAG [SECONDS] (pb34): pb-api-run.sh --mesh, S3 with a mesh stage: air2nvvm's mt and mt2 compiled in the
+# probe's process, the mesh key donated once (nvg_s3_keys' mesh donor) and cached for the second process
+[ "${1:-}" = --meshs3 ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "${1:?tag}" "${2:-60}" --mesh; }
 [ "${1:-}" = --inproc ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "${1:?tag}" "${2:-60}" --glvc a3t; }
 [ "${1:-}" = --kcache ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "${1:?tag}" "${2:-60}" --cache ${3:+"$3"}; }
 X=$(cd "$(dirname "$0")/../../.." && pwd)

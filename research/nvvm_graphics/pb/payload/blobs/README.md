@@ -173,3 +173,15 @@ pb18 (2026-12-04 04:26Z, guard clean, no crash report): m1+m2 and m2+m1 PASS, ea
 words: two of our binaries with different kernels share one driver key (x1's) in a process, both orders. pb18g: hp
 (the graphics pair rebuilt with the padding) draws 4096/4096 from binaries with no module (0.63 ms). The S3 format
 is settled: NVDANVVM | NVuc | state | 4096 zero bytes, raw-block zstd, one driver-made key per stage slot.
+
+pb31 exports (`pb-gkey-run.sh --meshinj`, 2026-12-04 06:02Z, PB PASS): dmt-0/-1 and dmt2-0/-1, the binaries the
+driver exported of g.mesh's pipeline with air2nvvm's mt and mt2 substituted by the hook (4096/4096 from the binaries
+alone). The mesh stage's NVuc has stage word 9 and its key slot 7; the fragment's, 2 and 1. Both state blocks are
+`nvg_s3_state_graphics` but for the hash and tail words, so `nvg_s3_blob_build_graphics` takes the mesh stage
+(native/test_s3_blob.sh rebuilds all four). Mesh section kinds: 0x4004b, 45, 53, 54, 55, 58, 83, and 23 in mt2.
+
+pb34 (`make_ms.sh`; `pb-gkey-run.sh --meshs3 pb34 60`): S3 with a mesh stage. ms-1/ms2-1.glvc are air2nvvm --glvc of
+mt and mt2, whose CPU-compiled NVuc equals dmt-1/dmt2-1's byte for byte; ms-0/ms2-0 hold g.frag's NVuc. The probe
+compiles the mesh GLVC in its own process (nvg_s3_compile) and calls nvg_s3_graphics_pipeline with a mesh stage: the
+mesh and fragment keys donated with nvg_s3_keys' mesh donor and the twin of g.frag (gl_FragCoord.xy), cached in
+runs/pb34/s3keys.bin; m1 (ms) must draw 4096/4096 twice with one donation, m2 (ms2, a new process) with none.

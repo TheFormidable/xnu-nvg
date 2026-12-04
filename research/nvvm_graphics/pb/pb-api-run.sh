@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-api-run.sh TAG [SECONDS] [--cache [KEYFILE] | --gin NAME | --glvc NAME] : native/inproc/nvg_s3_pipeline (what NVGMetal
+# research/nvvm_graphics/pb/pb-api-run.sh TAG [SECONDS] [--cache [KEYFILE] | --gin NAME | --glvc NAME | --mesh] : native/inproc/nvg_s3_pipeline (what NVGMetal
 # calls: NVuc in, VkPipeline out, keys donated and cached) on the blobs pb18/pb25 ran. Launched on the Mac as a mode of an
 # allowed script: pb-gkey-run.sh --api TAG [SECONDS] (pb26) and pb-gkey-run.sh --kcache TAG [SECONDS] [KEYFILE] (pb27).
 # One process each (P15):
@@ -15,6 +15,10 @@
 # --glvc NAME (pb33, pb-gkey-run.sh --inproc): --gin NAME, with NVIDIA's compiler called in the probe's own process on
 # payload/blobs/NAME-0/-1.glvc (air2nvvm --glvc; native/inproc/nvg_s3_compile): the NVuc must be the cloud's, byte for
 # byte, and the pipeline runs it.
+# --mesh (pb34, pb-gkey-run.sh --meshs3): S3 with a mesh stage (VK_EXT_mesh_shader), nvg_s3_graphics_pipeline on
+# payload/blobs/ms (air2nvvm's mt, compiled in the probe's process from ms-1.glvc, with g.frag's NVuc of pb31) and
+# then ms2 (mt2) in a second process, both on runs/TAG/s3keys.bin: m1 donates the mesh and fragment keys once (mesh
+# donor, twin of g.frag: gl_FragCoord.xy) and draws twice, 4096/4096; m2 must load them and draw with no donation.
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, s3keys.bin, c1|g1|c2|g2/probe.log}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -22,7 +26,9 @@ P=$X/research/nvvm_graphics/pb
 T=${1:?tag}; S=${2:-60}; CACHE=0; KF=; GIN=a3; GONLY=0
 if [ "${3:-}" = --cache ]; then CACHE=1; KF=${4:-}; fi
 if [ "${3:-}" = --gin ]; then GIN=${4:?blob name}; GONLY=1; fi
-GLVC=; if [ "${3:-}" = --glvc ]; then GIN=${4:?blob name}; GONLY=1; GLVC=$P/payload/blobs/$GIN; [ -f "$GLVC-0.glvc" ] && [ -f "$GLVC-1.glvc" ] || { echo "pb-api-run.sh: no $GIN-0/-1.glvc"; exit 2; }; fi
+MESH=0; if [ "${3:-}" = --mesh ]; then MESH=1; GIN=ms; GONLY=1; CACHE=1; fi
+GLVC=; [ $MESH = 1 ] && GLVC=$P/payload/blobs/ms
+if [ "${3:-}" = --glvc ]; then GIN=${4:?blob name}; GONLY=1; GLVC=$P/payload/blobs/$GIN; [ -f "$GLVC-0.glvc" ] && [ -f "$GLVC-1.glvc" ] || { echo "pb-api-run.sh: no $GIN-0/-1.glvc"; exit 2; }; fi
 [ -f "$P/payload/blobs/$GIN-0.bin" ] && [ -f "$P/payload/blobs/$GIN-1.bin" ] || { echo "pb-api-run.sh: no $GIN-0/-1.bin"; exit 2; }
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-api-run.sh: $D exists"; exit 2; }
@@ -36,7 +42,9 @@ mkdir -p "$D" || exit 2
 KC=; if [ $CACHE = 1 ]; then KC=$D/s3keys.bin; [ -n "$KF" ] && cp "$KF" "$KC"; fi
 { echo "probe $(shasum -a256 "$B" | cut -c1-64)"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64)"
   for f in m1 m2 $GIN-0 $GIN-1; do echo "blob $f $(shasum -a256 "$BL/$f.bin" | cut -c1-64)"; done
-  [ -n "$GLVC" ] && for i in 0 1; do echo "glvc $GIN-$i $(shasum -a256 "$GLVC-$i.glvc" | cut -c1-64)"; done
+  [ $MESH = 1 ] && for f in ms-0 ms-1 ms2-0 ms2-1; do echo "blob $f $(shasum -a256 "$BL/$f.bin" | cut -c1-64)"; done
+  [ $MESH = 1 ] && for f in ms-1 ms2-1; do echo "glvc $f $(shasum -a256 "$BL/$f.glvc" | cut -c1-64)"; done
+  [ -n "$GLVC" ] && [ $MESH = 0 ] && for i in 0 1; do echo "glvc $GIN-$i $(shasum -a256 "$GLVC-$i.glvc" | cut -c1-64)"; done
   [ -n "$KF" ] && echo "keyfile $KF $(shasum -a256 "$KF" | cut -c1-64)"
   echo "uptime $(sysctl -n kern.boottime 2>/dev/null)"
   echo "commit $(git -C "$X" rev-parse HEAD) $(git -C "$X" status --short | wc -l | tr -d ' ') dirty"; } > "$D/env.txt"
@@ -51,13 +59,16 @@ one() {   # name, then the probe's environment
 }
 run_c() { one "$1" NVG_PB_API=1 NVG_PB_INJ_IN="$BL/m1,$BL/m2" NVG_PB_INJ_BIAS=0,200000 NVG_PB_INJ_KERN=s1,inj; }
 run_g() { one "$1" NVG_PB_GFX=5 NVG_PB_GFX_SET=3 NVG_PB_GFX_IN="$BL/$GIN" NVG_PB_TWIN="$(cat "$BL/a3.twin")" ${GLVC:+NVG_PB_GLVC_IN=$GLVC}; }
-if [ $GONLY = 1 ]; then
+run_m() { one "$1" NVG_PB_GFX=9 NVG_PB_GFX_IN="$BL/$2" NVG_PB_GLVC_IN="$BL/$2" NVG_PB_TWIN="3,0,0"; }
+if [ $MESH = 1 ]; then
+  run_m m1 ms && run_m m2 ms2
+elif [ $GONLY = 1 ]; then
   run_g g1
 elif [ -z "$KF" ]; then
   run_c c1; r=$?
   [ $r != 3 ] && { run_g g1; r=$?; }
 fi
-if [ $CACHE = 1 ] && [ $rc = 0 ]; then
+if [ $CACHE = 1 ] && [ $rc = 0 ] && [ $MESH = 0 ]; then
   run_c c2; r=$?
   [ $r != 3 ] && run_g g2
 fi
