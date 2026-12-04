@@ -423,12 +423,50 @@ static int translate_open(int flags,int *native){
 /* Native regular files/directories only. Precheck and verify after opening.
  * This is not a filesystem sandbox: pathname races are not prevented.
  * O_TRUNC is applied after descriptor type verification. */
+/* /proc/self/maps for the guest (libcuda reads it to find holes for its VA ranges): a snapshot,
+ * taken at open, of this process's real address space from mach_vm_region, one line per VM region
+ * in the Linux format "lo-hi perms offset 00:00 0". Nothing is invented: no path, device or inode
+ * is claimed, and a region the kernel reports is listed as it is. Read-only opens only. */
+static int open_proc_maps(int flags){
+#ifdef __APPLE__
+    if(flags&~(0x8000|0x80000|0x20000))return fail((flags&3)?13:22);
+    char dir[PATH_MAX];size_t n=confstr(_CS_DARWIN_USER_TEMP_DIR,dir,sizeof dir);
+    if(!n||n>=sizeof dir-24)return fail(2);
+    char path[PATH_MAX];snprintf(path,sizeof path,"%snvg-maps.XXXXXX",dir);
+    int saved=errno,fd=mkstemp(path),e=errno;
+    if(fd<0){errno=saved;return fail(map_error(e));}
+    unlink(path);fcntl(fd,F_SETFD,FD_CLOEXEC);
+    int w=dup(fd);FILE *f=w<0?NULL:fdopen(w,"w");
+    if(!f){if(w>=0)close_native(w);close_native(fd);errno=saved;return fail(12);}
+    mach_vm_address_t at=0;int bad=0;
+    for(;;){
+        mach_vm_size_t size=0;vm_region_basic_info_data_64_t info;
+        mach_msg_type_number_t count=VM_REGION_BASIC_INFO_COUNT_64;mach_port_t object=MACH_PORT_NULL;
+        kern_return_t kr=mach_vm_region(mach_task_self(),&at,&size,VM_REGION_BASIC_INFO_64,(vm_region_info_t)&info,&count,&object);
+        if(kr==KERN_INVALID_ADDRESS)break;
+        if(kr!=KERN_SUCCESS){bad=1;break;}
+        if(object!=MACH_PORT_NULL)mach_port_deallocate(mach_task_self(),object);
+        if(fprintf(f,"%llx-%llx %c%c%c%c %08llx 00:00 0\n",(unsigned long long)at,(unsigned long long)(at+size),
+                   info.protection&VM_PROT_READ?'r':'-',info.protection&VM_PROT_WRITE?'w':'-',
+                   info.protection&VM_PROT_EXECUTE?'x':'-',info.shared?'s':'p',(unsigned long long)info.offset)<0){bad=1;break;}
+        if(at+size<at)break;
+        at+=size;
+    }
+    if(fclose(f)||bad||lseek(fd,0,SEEK_SET)){close_native(fd);errno=saved;return fail(5);}
+    errno=saved;
+    int out=nvg_guest_import(fd,!!(flags&0x80000));
+    close_native(fd);return out;
+#else
+    (void)flags;return fail(2);
+#endif
+}
 static int openat_impl(int dir,const char *path,int flags,unsigned mode){
     if(!path)return fail(14);
     if(!*path)return fail(2);
     if(!strcmp(path,"/dev/nvidiactl")||!strcmp(path,"/dev/nvidia0"))return nvg_guest_open_control(path,flags);
     if(!strcmp(path,"/dev/nvidia-uvm"))return nvg_guest_open_uvm(flags);
     if(!strncmp(path,"/dev/",5)||!strcmp(path,"/dev"))return fail(19);
+    if(!strcmp(path,"/proc/self/maps"))return open_proc_maps(flags);
     int nf;if(translate_open(flags,&nf))return -1;
     if((flags&0x200)&&(flags&3)==0)return fail(22);
     int saved=errno,base=AT_FDCWD,owned=-1;

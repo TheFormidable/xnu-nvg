@@ -6,6 +6,7 @@
 #include "guest_fd.h"
 #include "vfd.h"
 #include <assert.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -65,6 +66,25 @@ int main(void){
     int dev=open("/dev/null",O_RDONLY);assert(dev>=0);
     assert(nvg_guest_import(dev,0)<0&&*err==95);assert(!close(dev));
     assert(nvg_guest_import(-1,0)<0&&*err==9);
+    {   /* /proc/self/maps: the real regions, sorted, non-overlapping, covering the stack and the heap */
+        int local=0;char *heap=malloc(64);assert(heap);
+        assert(nvg_guest_open("/proc/self/maps",1,0)<0&&*err==13);
+        assert(nvg_guest_open("/proc/self/maps",0x40,0)<0&&*err==22);
+        int m=nvg_guest_open("/proc/self/maps",0x80000,0);assert(m>=0);
+        static char buf[1<<20];size_t got=0;ssize_t r;
+        while((r=nvg_guest_read(m,buf+got,sizeof buf-1-got))>0)got+=(size_t)r;
+        assert(r==0&&got>0&&got<sizeof buf-1);buf[got]=0;
+        unsigned long long prev=0,lo,hi;char perm[8];int lines=0,stack=0,mem=0;
+        for(char *line=buf;*line;){
+            char *nl=strchr(line,'\n');assert(nl);*nl=0;
+            assert(sscanf(line,"%llx-%llx %7s",&lo,&hi,perm)==3&&strlen(perm)==4&&lo<hi&&lo>=prev);
+            if((uintptr_t)&local>=lo&&(uintptr_t)&local<hi&&perm[0]=='r'&&perm[1]=='w')stack=1;
+            if((uintptr_t)heap>=lo&&(uintptr_t)heap<hi&&perm[0]=='r'&&perm[1]=='w')mem=1;
+            prev=hi;lines++;line=nl+1;
+        }
+        assert(lines>4&&stack&&mem&&!nvg_guest_close(m));free(heap);
+        puts("GUEST_PROC_MAPS_FIXTURE PASS: real mach_vm_region snapshot, sorted, read-only, stack and heap covered");
+    }
     assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
     puts("GUEST_ISATTY_FIXTURE PASS: pipe, virtual control, alias, invalid and closed fd, Linux errno");
     puts("GUEST_FD_FIXTURE PASS: isolated integer namespace, mixed descriptors, flags, 2000 concurrent aliases and final close");
