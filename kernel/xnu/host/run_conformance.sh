@@ -24,8 +24,8 @@ OSF=$(host_flags arch/nvalloc/unix/src/os.c)
 SAN="-fsanitize=address,undefined -fno-sanitize-recover=all -g -O1"
 cd "$T/src/nvidia"
 objs=()
-for f in "$X"/src/nvxnu_mem.c "$X"/src/nvxnu_sync.c "$X"/src/nvxnu_time.c "$X"/src/nvxnu_cpu.c "$X"/src/nvxnu_log.c "$X"/src/nvxnu_process.c "$X"/src/nvxnu_registry.c "$X"/src/nvxnu_state.c "$X"/src/nvxnu_pci.c "$X"/src/nvxnu_workq.c "$X"/src/nvxnu_platform.c "$X"/src/nvxnu_firmware.c "$X"/src/nvxnu_caps.c "$X"/src/nvxnu_absent.c "$X"/src/nvxnu_vm.c \
-         "$X"/gen/nvxnu_stubs_os.c "$X"/host/test_conformance.c; do
+for f in "$X"/src/nvxnu_mem.c "$X"/src/nvxnu_sync.c "$X"/src/nvxnu_time.c "$X"/src/nvxnu_cpu.c "$X"/src/nvxnu_log.c "$X"/src/nvxnu_process.c "$X"/src/nvxnu_registry.c "$X"/src/nvxnu_state.c "$X"/src/nvxnu_pci.c "$X"/src/nvxnu_workq.c "$X"/src/nvxnu_platform.c "$X"/src/nvxnu_firmware.c "$X"/src/nvxnu_caps.c "$X"/src/nvxnu_absent.c "$X"/src/nvxnu_vm.c "$X"/src/nvxnu_device.c "$X"/src/nvxnu_rmt.c \
+         "$X"/gen/nvxnu_stubs_os.c "$X"/host/test_conformance.c "$X"/host/test_device.c "$X"/host/test_rmt.c; do
   o="$O/$(basename "$f" .c).o"
   eval "$CC $SAN -DNV_UNIX $OSF -I $T -I $X/include -I $X/src -Wno-unused-command-line-argument -Werror -c $f -o $o"
   objs+=("$o")
