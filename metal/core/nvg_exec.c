@@ -13,6 +13,7 @@ struct nvg_rid_table {
     uint8_t *state;
     uint64_t *until;
     uint32_t *freelist;          /* stack of free slots */
+    uint32_t *parklist;          /* the parked slots (parked entries), so retiring costs what is parked, not the table */
 };
 
 struct nvg_rid_table *nvg_rid_table_create(uint32_t max_slots)
@@ -25,8 +26,12 @@ struct nvg_rid_table *nvg_rid_table_create(uint32_t max_slots)
     t->state = calloc(max_slots, 1);
     t->until = calloc(max_slots, sizeof *t->until);
     t->freelist = calloc(max_slots, sizeof *t->freelist);
-    if (!t->obj || !t->epoch || !t->state || !t->until || !t->freelist) { nvg_rid_table_destroy(t); return NULL; }
-    for (uint32_t i = 0; i < max_slots; i++) t->freelist[i] = max_slots - 1 - i;   /* slot 0 first */
+    t->parklist = calloc(max_slots, sizeof *t->parklist);
+    if (!t->obj || !t->epoch || !t->state || !t->until || !t->freelist || !t->parklist) { nvg_rid_table_destroy(t); return NULL; }
+    for (uint32_t i = 0; i < max_slots; i++) {
+        t->freelist[i] = max_slots - 1 - i;   /* slot 0 first */
+        t->epoch[i] = 1;                      /* ids are >= 2^32 + 1: never 0 or the hazard table's tombstone */
+    }
     t->nfree = max_slots;
     return t;
 }
@@ -34,7 +39,7 @@ struct nvg_rid_table *nvg_rid_table_create(uint32_t max_slots)
 void nvg_rid_table_destroy(struct nvg_rid_table *t)
 {
     if (!t) return;
-    free(t->obj); free(t->epoch); free(t->state); free(t->until); free(t->freelist); free(t);
+    free(t->obj); free(t->epoch); free(t->state); free(t->until); free(t->freelist); free(t->parklist); free(t);
 }
 
 static int rid_slot(const struct nvg_rid_table *t, nvg_rid id, uint32_t *slot)
@@ -71,22 +76,22 @@ int nvg_rid_free(struct nvg_rid_table *t, nvg_rid id, uint64_t until)
     t->obj[s] = NULL;
     t->until[s] = until;
     t->live--;
-    t->parked++;
+    t->parklist[t->parked++] = s;
     return 0;
 }
 
 uint32_t nvg_rid_retire(struct nvg_rid_table *t, uint64_t completed)
 {
-    uint32_t released = 0;
-    if (!t->parked) return 0;
-    for (uint32_t s = 0; s < t->n; s++) {
-        if (t->state[s] != RID_PARKED || t->until[s] > completed) continue;
+    uint32_t released = 0, w = 0;
+    for (uint32_t i = 0; i < t->parked; i++) {
+        uint32_t s = t->parklist[i];
+        if (t->until[s] > completed) { t->parklist[w++] = s; continue; }
         t->state[s] = RID_FREE;
-        t->epoch[s]++;            /* every old id of the slot is stale from now on */
+        if (!++t->epoch[s]) t->epoch[s] = 1;   /* every old id of the slot is stale from now on; epoch 0 is never used */
         t->freelist[t->nfree++] = s;
-        t->parked--;
         released++;
     }
+    t->parked = w;
     return released;
 }
 
