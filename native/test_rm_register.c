@@ -591,6 +591,12 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         p[0]=1;p[4]=1;p[5]=1;memcpy(p+6,"620.70.06",10);p[71]=0x99;if(gsp_unterminated)memset(p+6,'x',64);
         queries++;q->status=0;return 0;
     }
+    if(q->cmd==0x20808159u){
+        assert(q->object==0x789a&&q->size==332);
+        unsigned char *p=(void*)(uintptr_t)q->params;
+        for(unsigned k=0;k<332;k++)assert(!p[k]);
+        p[0]=0x55;queries++;q->status=gsp_unterminated?0:0x56;return 0;
+    }
     if(q->cmd==0x20800131u){
         assert(q->object==0x789a&&q->size==4&&!*(uint32_t*)(uintptr_t)q->params);
         *(uint32_t*)(uintptr_t)q->params=gsp_unterminated?4:0;queries++;q->status=0;return 0;
@@ -884,6 +890,14 @@ int main(void){
                 uint32_t rules=0xeeee;cq.cmd=0x20800131u;cq.size=4;cq.params=(uintptr_t)&rules;
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&!rules);
                 gsp_unterminated=1;rules=0xeeee;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==5&&rules==0xeeee);gsp_unterminated=0;
+                {   /* a control RM 620.70.06 does not implement: RM's own status, nothing copied, success refused */
+                    unsigned char so[332];memset(so,0xee,sizeof(so));
+                    cq.cmd=0x20808159u;cq.size=sizeof(so);cq.params=(uintptr_t)so;
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&cq.status==0x56&&so[0]==0xee&&so[331]==0xee);
+                    gsp_unterminated=1;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==5&&so[0]==0xee);gsp_unterminated=0;
+                    cq.size=331;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);
+                    cq.size=332;cq.object=0xbeef0004;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22);cq.object=sc.object;
+                }
                 queries=12;
             }
             struct nvg_va_params vp={.flags=NVG_VA_RETRY_SYS,.base=NVG_VA_BASE};

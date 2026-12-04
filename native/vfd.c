@@ -473,6 +473,37 @@ static int worker_readonly_slot(uint32_t cmd){
         if(worker_readonly[k].cmd==cmd)return (int)k;
     return -1;
 }
+/* libcuda's cuInit (RTX 5050, 2026-12-04) asks the Subdevice for 0x20808159 (332 bytes), a control RM 620.70.06
+ * does not implement: no handler in g_subdevice_nvoc.c, no header. RM answers with its own status from a zeroed
+ * local buffer; nothing is copied back and a success (an implementation we have not reviewed) is refused. */
+static int worker_status_only(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->cmd!=0x20808159u)return -1;
+    if(arg->flags||arg->size!=332)return 95;
+    if(!arg->params)return 14;
+    union {uint64_t align;unsigned char bytes[332];} local={0};
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->device_native||!r->subdevice_native||
+                arg->object!=r->subdevice_guest)rc=22;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=arg->cmd,
+                .params=(uintptr_t)&local,.size=arg->size,.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=arg->cmd||q.flags||
+                      q.params!=(uintptr_t)&local||q.size!=arg->size||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status)rc=5;
+            if(!rc)arg->status=q.status;
+            fprintf(stderr,"NVG_CONTROL_STATUS_ONLY cmd=0x%x rc=%d status=0x%x\n",arg->cmd,rc,q.status);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int worker_readonly_query(nvg_vfd fd,struct nvg_rm_control *arg,int slot){
     if(arg->flags||arg->size!=worker_readonly[slot].size)return 95;
     if(!arg->params)return 14;
@@ -1003,6 +1034,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==NVG_BUS_GPU_ATOMICS)return worker_gpu_atomics(fd,arg);
     int extra=worker_readonly_slot(arg->cmd);
     if(extra>=0)return worker_readonly_query(fd,arg,extra);
+    if(arg->cmd==0x20808159u)return worker_status_only(fd,arg);
     union {struct nvg_arch_info arch;struct nvg_gpu_name name;struct nvg_fb_info fb;struct nvg_engine_list engines;struct nvg_class_list classes;} local;
     memset(&local,0,sizeof(local));
     size_t size;
