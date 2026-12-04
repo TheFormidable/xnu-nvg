@@ -4000,8 +4000,9 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
                (!a->attr&&a->attr2==4);
     if(a->flags==0x1400du&&!a->alignment)
         return (!a->attr&&a->attr2==4)||(a->attr==0x42000000u&&a->attr2==8);
+    /* and PHYSICALITY_NONCONTIGUOUS (attr 0x8000000): libcuda's 17 MiB module/stack pool (2026-12-04), RM picks pages */
     if(a->flags==0xc00du&&!a->alignment&&a->attr2==4)
-        return !a->attr||a->attr==0x800000u;
+        return !a->attr||a->attr==0x800000u||a->attr==0x8000000u;
     /* libcuda's interop context (export table be80[7] -> 0x2e8a40, 2026-12-04): the same default VIDMEM, PERSISTENT_VIDMEM
      * and MAP_NOT_REQUIRED together (the union of the two families above), retried 2 MiB, 1 MiB, 480 KiB; RM places it. */
     if(a->flags==0x1c00du&&!a->alignment&&!a->attr&&a->attr2==4)return 1;
@@ -5193,21 +5194,37 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
         for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
             struct discovery_sparse_bind *b=&r->sparse_binds[k];
             if(b->sparse!=virt->handle||b->offset!=arg->dma_offset)continue;
+            if(!arg->memory&&!arg->flags&&arg->size>b->size)break;   /* a range from this bind on: below */
             if(arg->flags||(arg->memory&&arg->memory!=b->memory)||(arg->size&&arg->size!=b->size))return 95;
             int rc=sparse_unbind(o,r,virt,b,&arg->status);
             fprintf(stderr,"NVG_WORKER_SPARSE_UNBIND_NATIVE rc=%d status=0x%x offset=0x%llx\n",rc,arg->status,(unsigned long long)arg->dma_offset);
             return rc;
         }
-        for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
-            const struct discovery_sparse_bind *b=&r->sparse_binds[k];
-            if(b->sparse==virt->handle&&arg->dma_offset<b->offset+b->size&&b->offset<arg->dma_offset+arg->size)return 16;
-        }
         /* NVOS47 on a sparse reservation with no memory: RM invalidates
-         * that 64 KiB-granular subrange of the owned reservation. Nothing
-         * was bound by us there, so no registry state changes. */
+         * that 64 KiB-granular subrange of the owned reservation. */
         uint64_t rel=arg->dma_offset-virt->offset;
         if(arg->memory||arg->flags||!arg->size||(arg->size&65535u)||(arg->dma_offset&65535u)||
            arg->dma_offset<virt->offset||rel>=virt->size||arg->size>virt->size-rel)return 95;
+        /* A bind only partly inside the range stays refused (EBUSY). Binds wholly inside it (the ICD's teardown
+         * unmaps everything it bound in one call: eight binds, 8 MiB, observed 2026-12-04) are first unbound one by
+         * one with their own memory, exactly as their single unmaps; the range then holds nothing of ours and is
+         * invalidated as an unbound range. A nonzero RM status stops there and is returned. */
+        for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
+            const struct discovery_sparse_bind *b=&r->sparse_binds[k];
+            if(b->sparse==virt->handle&&arg->dma_offset<b->offset+b->size&&b->offset<arg->dma_offset+arg->size&&
+               (b->offset<arg->dma_offset||b->offset+b->size>arg->dma_offset+arg->size))return 16;
+        }
+        unsigned unbound=0;
+        for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
+            struct discovery_sparse_bind *b=&r->sparse_binds[k];
+            if(b->sparse!=virt->handle||b->offset<arg->dma_offset||b->offset+b->size>arg->dma_offset+arg->size)continue;
+            uint64_t at=b->offset;
+            int rc=sparse_unbind(o,r,virt,b,&arg->status);
+            fprintf(stderr,"NVG_WORKER_SPARSE_UNBIND_NATIVE rc=%d status=0x%x offset=0x%llx (range)\n",rc,arg->status,(unsigned long long)at);
+            if(rc||arg->status)return rc;
+            unbound++;
+        }
+        if(unbound)fprintf(stderr,"NVG_WORKER_SPARSE_RANGE_UNBOUND binds=%u offset=0x%llx size=0x%llx\n",unbound,(unsigned long long)arg->dma_offset,(unsigned long long)arg->size);
         struct nvg_dma_unmap q={.root=r->handle,.device=r->device_native,.dma=virt->handle,
             .dma_offset=arg->dma_offset,.size=arg->size,.status=UINT32_MAX};
         int rc=dma_unmap(context,o->cookie,&q);
