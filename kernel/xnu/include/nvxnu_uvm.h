@@ -25,6 +25,24 @@ extern "C" {
 
 /* --- the UVM backend (U2) ------------------------------------------------------------------------------------- */
 
+/* nvidia.ko's own side of UVM (nv_uvm_interface.c: nv_uvm_init/nv_uvm_exit), with ukc started before it and stopped
+ * after it. nvxnu_module_start/stop call these where nvidia_init_module/nvidia_exit_module call nv_uvm_init/exit.
+ * Thread context. 0 or a negative errno. */
+int  nvxnu_uvm_layer_init(void);
+void nvxnu_uvm_layer_exit(void);
+
+/* NVIDIA's names, from kernel-open/nvidia/nv_uvm_interface.c (MIT, unmodified) when nvidia-uvm is linked, else from
+ * src/nvxnu_uvm_absent.c as a kernel built without NV_UVM_ENABLE answers. The return values are NV_STATUS. */
+unsigned int nv_uvm_event_interrupt(const unsigned char *uuid);  /* the GPU's interrupt, before rm_isr */
+unsigned int nv_uvm_drain_P2P(const unsigned char *uuid);
+unsigned int nv_uvm_resume_P2P(const unsigned char *uuid);
+
+/* nvidia_dev_get_pci_info's NVGRM half (src/nvxnu_device.c): the listed GPU with this UUID, as nv-pci.c reads it
+ * from nvl: its IOPCIDevice (the DMA device the RM maps through) and its DMA window. 0 or -ENODEV. The ukc half wraps
+ * the device as a struct pci_dev (kernel/uvm/glue/nvxnu_uvm_glue.c). */
+int  nvxnu_uvm_gpu_dma(const unsigned char *uuid, void **os_device, unsigned long long *dma_start,
+                       unsigned long long *dma_limit);
+
 int  nvxnu_uvm_start(void);   /* uvm_init, once the RM module runs and a GPU was probed: 0 or a negative errno */
 void nvxnu_uvm_stop(void);    /* uvm_exit, after every connection closed and before the RM module stops */
 
