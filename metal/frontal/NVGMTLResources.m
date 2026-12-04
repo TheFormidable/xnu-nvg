@@ -177,9 +177,12 @@ static NSString *fc_argument(MTLFunctionConstantValues *values, NSString **why)
             id key = named ? object_getIvar(v, ki) : [NSString stringWithFormat:@"%lu", (unsigned long)*(const NSUInteger *)(base + ivar_getOffset(ki))];
             if (![key isKindOfClass:[NSString class]]) { *why = @"a constant without a name or index"; return nil; }
             if (!val) { *why = [NSString stringWithFormat:@"constant %@: data type %lu is not one NVGMetal folds", key, (unsigned long)type]; return nil; }
-            /* a name becomes an index only through the function's air.function_constants metadata, which air2nvvm
-             * reads: until its --fc takes names, a named constant is refused rather than guessed */
-            if (named) { *why = [NSString stringWithFormat:@"constant \"%@\" is set by name, which NVGMetal does not map yet", key]; return nil; }
+            /* a name goes to air2nvvm as is: it maps it to an index through the function's air.function_constants
+             * (and refuses a name the function does not have, or one index given two values) */
+            if (named && [key rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"=,"]].location != NSNotFound) {
+                *why = [NSString stringWithFormat:@"constant name \"%@\" contains '=' or ','", key];
+                return nil;
+            }
             [parts addObject:[NSString stringWithFormat:@"%@=%@", key, val]];
         }
     }
@@ -261,7 +264,7 @@ static VkResult build_variant(void *ctx, VkPipelineLayout layout, const uint32_t
     struct kernel_src _src;
     struct nvg_kernel *_kernel;
     NSString *_label;
-    NSUInteger _max;
+    NSUInteger _max, _staticTG;
 }
 - (void)dealloc { if (_kernel) nvg_kernel_destroy(_device.core, _kernel); free(_src.fc); }
 - (struct nvg_kernel *)kernel { return _kernel; }
@@ -269,7 +272,7 @@ static VkResult build_variant(void *ctx, VkPipelineLayout layout, const uint32_t
 - (NSString *)label { return _label; }
 - (NSUInteger)maxTotalThreadsPerThreadgroup { return _max; }
 - (NSUInteger)threadExecutionWidth { return 32; }   /* a warp */
-- (NSUInteger)staticThreadgroupMemoryLength { return 0; }   /* reported once air2nvvm's reflection is wired in */
+- (NSUInteger)staticThreadgroupMemoryLength { return _staticTG; }   /* the kernel's own threadgroup globals */
 - (BOOL)supportIndirectCommandBuffers { return NO; }
 - (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = (uint64_t)(uintptr_t)_kernel; return r; }
 - (NSUInteger)imageblockMemoryLengthForDimensions:(MTLSize)d { (void)d; return 0; }
@@ -295,10 +298,31 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
     const VkDescriptorSetLayoutCreateInfo *set0; const VkPushConstantRange *push;
     nvg_device_compute_layout(device.core, &set0, &push);
     nvg_s3_layout_id(1, &set0, 1, push, &k->layout_id);
+    /* the function's reflection: its own threadgroup memory and [[max_total_threads_per_threadgroup]] (a translation
+     * without templates: AIR to NVVM only, no GLVC, no compiler) */
+    const char *ra[4] = { "--entry", k->entry }; int rn = 2;
+    if (k->fc) { ra[rn++] = "--fc"; ra[rn++] = k->fc; }
+    struct air2nvvm_out ro;
+    int rr = air2nvvm_translate(k->air, k->air_len, rn, ra, &ro);
+    if (rr != AIR2NVVM_OK) {
+        if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"compute pipeline %@: %s", function.name,
+                                        ro.error ? ro.error : "air2nvvm refused the function");
+        air2nvvm_out_free(&ro);
+        return nil;
+    }
+    uint32_t own_tg = ro.info.own_shared_bytes, fn_max = ro.info.max_total_threads;
+    air2nvvm_out_free(&ro);
     const struct nvg_device_caps *caps = nvg_device_caps(device.core);
+    if (own_tg > caps->max_threadgroup_memory) {
+        if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"compute pipeline %@: %u bytes of threadgroup memory, the device has %u",
+                                        function.name, own_tg, (unsigned)caps->max_threadgroup_memory);
+        return nil;
+    }
+    p->_staticTG = own_tg;
     p->_max = caps->max_threads_per_group;
+    if (fn_max && fn_max < p->_max) p->_max = fn_max;
     if (max_threads && max_threads < p->_max) p->_max = max_threads;
-    if (!(p->_kernel = nvg_kernel_create(device.core, build_variant, k, 0))) {
+    if (!(p->_kernel = nvg_kernel_create(device.core, build_variant, k, own_tg))) {
         if (error) *error = NVGMTLError(6, @"no memory for %@", function.name);
         return nil;
     }
