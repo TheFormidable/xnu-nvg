@@ -704,10 +704,12 @@ extern "C" int nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, un
     IODeviceMemory *m;
     IOOptionBits tag = reg;
     unsigned int i, n;
-    int found = 0;
+    int found = 0, on = 1;
 
     if (d == NULL || size == 0)
         return -1;
+    if (PE_parse_boot_argn("xnvgdevmem", &on, sizeof(on)) && on == 0)  /* bisection switch (seventh K1 boot) */
+        return 0;
     old = d->getDeviceMemory();
     n = (old != NULL) ? old->getCount() : 0;
     arr = OSArray::withCapacity(n + 1);
