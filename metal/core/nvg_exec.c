@@ -101,6 +101,10 @@ struct hz_sub {
     uint32_t layout;
     uint8_t has_write;
     uint32_t pt_serial, pt_index;    /* dedup inside one barrier point */
+    /* command-buffer (local) trackers only: the first use, resolved against the queue at submit time */
+    uint8_t first;                   /* 0 untouched, 1 only reads in one layout so far, 2 closed */
+    uint64_t first_stages, first_access;
+    uint32_t first_layout;
 };
 struct hz_res {
     nvg_rid rid;                     /* 0: empty bucket, 1: tombstone */
@@ -119,6 +123,8 @@ struct nvg_hz {
     uint32_t serial;
     struct hz_pending *pend;
     size_t pend_cap;
+    nvg_hz_shape_fn shape;           /* non-NULL: a command buffer's local tracker */
+    void *shape_ctx;
 };
 
 #define HZ_TOMB ((nvg_rid)1)
@@ -130,6 +136,14 @@ struct nvg_hz *nvg_hz_create(void)
     h->cap = 64;
     h->tab = calloc(h->cap, sizeof *h->tab);
     if (!h->tab) { free(h); return NULL; }
+    return h;
+}
+
+struct nvg_hz *nvg_hz_create_local(nvg_hz_shape_fn shape, void *ctx)
+{
+    if (!shape) return NULL;
+    struct nvg_hz *h = nvg_hz_create();
+    if (h) { h->shape = shape; h->shape_ctx = ctx; }
     return h;
 }
 
@@ -206,6 +220,14 @@ void nvg_hz_remove(struct nvg_hz *h, nvg_rid rid)
     r->sub = NULL; r->rid = HZ_TOMB; r->mips = r->layers = 0;
 }
 
+int nvg_hz_shape(const struct nvg_hz *h, nvg_rid rid, uint32_t *mips, uint32_t *layers)
+{
+    const struct hz_res *r = hz_find(h, rid);
+    if (!r) return -1;
+    *mips = r->mips; *layers = r->layers;
+    return 0;
+}
+
 uint32_t nvg_hz_layout(const struct nvg_hz *h, nvg_rid rid, uint32_t mip, uint32_t layer)
 {
     const struct hz_res *r = hz_find(h, rid);
@@ -270,11 +292,82 @@ static void hz_eval(const struct hz_res *r, const struct hz_sub *s, const struct
     o->next.r_stages |= p->stages;
 }
 
+/* A local tracker defers what happened before the command buffer: the first reads (in one layout) or the first write
+ * of a subresource need no barrier here; they are recorded and resolved against the queue at submit time. */
+static void hz_step_local(const struct hz_res *r, const struct hz_sub *s, const struct hz_pending *p, struct hz_step *o)
+{
+    uint64_t wr = p->access & NVG_ACCESS_WRITE_MASK;
+    if (s->first == 2 || (s->first == 1 && (wr || (r->mips && s->layout != p->layout)))) {
+        hz_eval(r, s, p, o);
+        o->next.first = 2;
+        return;
+    }
+    memset(o, 0, sizeof *o);
+    o->next = *s;
+    if (s->first == 0) {
+        o->next.first_stages = p->stages;
+        o->next.first_access = p->access;
+        o->next.first_layout = p->layout;
+        o->next.layout = p->layout;
+    } else {
+        o->next.first_stages |= p->stages;
+        o->next.first_access |= p->access;
+    }
+    if (wr) {
+        o->next.first = 2;
+        o->next.has_write = 1;
+        o->next.w_stages = p->stages;
+        o->next.w_access = wr;
+        o->next.r_stages = 0;
+        o->next.vis_stages = p->stages;
+        o->next.vis_access = p->access;
+    } else {
+        o->next.first = 1;
+        o->next.r_stages |= p->stages;
+    }
+}
+
+static void hz_step(const struct nvg_hz *h, const struct hz_res *r, const struct hz_sub *s, const struct hz_pending *p,
+                    struct hz_step *o)
+{
+    if (h->shape) hz_step_local(r, s, p, o); else hz_eval(r, s, p, o);
+}
+
 static int hz_same(const struct nvg_hz_image_barrier *a, const struct nvg_hz_image_barrier *b)
 {
     return a->rid == b->rid && a->src_stages == b->src_stages && a->src_access == b->src_access &&
            a->dst_stages == b->dst_stages && a->dst_access == b->dst_access &&
            a->old_layout == b->old_layout && a->new_layout == b->new_layout;
+}
+
+/* Coalesces with the previous barrier: the next layer of the same mip. */
+static void hz_add_image_barrier(struct nvg_hz_barriers *out, const struct nvg_hz_image_barrier *b)
+{
+    struct nvg_hz_image_barrier *prev = out->image_needed && out->image_needed <= out->image_cap
+                                        ? &out->image[out->image_needed - 1] : NULL;
+    if (prev && hz_same(prev, b) && prev->mip_count == 1 && prev->base_mip == b->base_mip &&
+        prev->base_layer + prev->layer_count == b->base_layer) {
+        prev->layer_count++;
+        return;
+    }
+    if (out->image_needed < out->image_cap) out->image[out->image_needed] = *b;
+    out->image_needed++;
+}
+
+/* Merges whole mip runs: [mip m, layers a..b] followed by [mip m+1, layers a..b]. */
+static size_t hz_merge_mips(struct nvg_hz_image_barrier *ib, size_t n)
+{
+    size_t k = 0;
+    for (size_t i = 0; i < n; i++) {
+        struct nvg_hz_image_barrier *b = &ib[i];
+        if (k) {
+            struct nvg_hz_image_barrier *a = &ib[k - 1];
+            if (hz_same(a, b) && a->base_layer == b->base_layer && a->layer_count == b->layer_count &&
+                a->base_mip + a->mip_count == b->base_mip) { a->mip_count++; continue; }
+        }
+        ib[k++] = *b;
+    }
+    return k;
 }
 
 int nvg_hz_point(struct nvg_hz *h, const struct nvg_hz_use *uses, size_t n, struct nvg_hz_barriers *out)
@@ -294,6 +387,12 @@ int nvg_hz_point(struct nvg_hz *h, const struct nvg_hz_use *uses, size_t n, stru
     for (size_t u = 0; u < n; u++) {
         const struct nvg_hz_use *us = &uses[u];
         struct hz_res *r = hz_find(h, us->rid);
+        if (!r && h->shape) {        /* first use in this command buffer: learn the shape from the queue's tracker */
+            uint32_t mips = 0, layers = 0;
+            if (h->shape(h->shape_ctx, us->rid, &mips, &layers)) return -1;
+            if (hz_add(h, us->rid, mips, mips ? layers : 0, NVG_LAYOUT_UNDEFINED)) return -1;
+            r = hz_find(h, us->rid);
+        }
         if (!r) return -1;
         uint32_t m0 = 0, mc = 1, l0 = 0, lc = 1;
         if (r->mips) {
@@ -327,21 +426,12 @@ int nvg_hz_point(struct nvg_hz *h, const struct nvg_hz_use *uses, size_t n, stru
     for (size_t i = 0; i < np; i++) {
         struct hz_pending *p = &h->pend[i];
         struct hz_step st;
-        hz_eval(p->res, &p->res->sub[p->sub], p, &st);
+        hz_step(h, p->res, &p->res->sub[p->sub], p, &st);
         if (st.image_barrier) {
             struct nvg_hz_image_barrier b = { p->res->rid, p->sub / p->res->layers, 1, p->sub % p->res->layers, 1,
                                               st.src_stages, st.src_access, st.dst_stages, st.dst_access,
                                               st.old_layout, p->layout };
-            /* coalesce with the previous barrier: next layer of the same mip, or the same layers of the next mip */
-            struct nvg_hz_image_barrier *prev = out->image_needed && out->image_needed <= out->image_cap
-                                                ? &out->image[out->image_needed - 1] : NULL;
-            if (prev && hz_same(prev, &b) && prev->mip_count == 1 && prev->base_mip == b.base_mip &&
-                prev->base_layer + prev->layer_count == b.base_layer) {
-                prev->layer_count++;
-            } else {
-                if (out->image_needed < out->image_cap) out->image[out->image_needed] = b;
-                out->image_needed++;
-            }
+            hz_add_image_barrier(out, &b);
         } else if (st.src_stages || st.src_access) {
             out->src_stages |= st.src_stages;
             out->src_access |= st.src_access;
@@ -350,29 +440,75 @@ int nvg_hz_point(struct nvg_hz *h, const struct nvg_hz_use *uses, size_t n, stru
         }
     }
     if (out->image_needed > out->image_cap) return 1;
-    /* merge whole mip runs: [mip m, layers a..b] followed by [mip m+1, layers a..b] */
-    size_t k = 0;
-    for (size_t i = 0; i < out->image_needed; i++) {
-        struct nvg_hz_image_barrier *b = &out->image[i];
-        if (k) {
-            struct nvg_hz_image_barrier *a = &out->image[k - 1];
-            if (hz_same(a, b) && a->base_layer == b->base_layer && a->layer_count == b->layer_count &&
-                a->base_mip + a->mip_count == b->base_mip) { a->mip_count++; continue; }
-        }
-        out->image[k++] = *b;
-    }
+    size_t k = hz_merge_mips(out->image, out->image_needed);
     out->image_count = out->image_needed = k;
     /* 3. commit */
     for (size_t i = 0; i < np; i++) {
         struct hz_pending *p = &h->pend[i];
         struct hz_step st;
-        hz_eval(p->res, &p->res->sub[p->sub], p, &st);
+        hz_step(h, p->res, &p->res->sub[p->sub], p, &st);
         uint32_t ser = p->res->sub[p->sub].pt_serial, idx = p->res->sub[p->sub].pt_index;
         p->res->sub[p->sub] = st.next;
         p->res->sub[p->sub].pt_serial = ser;
         p->res->sub[p->sub].pt_index = idx;
     }
     return 0;
+}
+
+/* Submit time: the queue's tracker meets a command buffer's first uses. */
+static int hz_resolve_pass(struct nvg_hz *q, const struct nvg_hz *cb, struct nvg_hz_barriers *out, int commit)
+{
+    for (size_t i = 0; i < cb->cap; i++) {
+        const struct hz_res *lr = &cb->tab[i];
+        if (lr->rid <= HZ_TOMB) continue;
+        struct hz_res *qr = hz_find(q, lr->rid);
+        if (!qr || qr->mips != lr->mips || qr->layers != lr->layers) return -1;
+        size_t ns = lr->mips ? (size_t)lr->mips * lr->layers : 1;
+        for (size_t k = 0; k < ns; k++) {
+            const struct hz_sub *ls = &lr->sub[k];
+            if (!ls->first) continue;
+            struct hz_pending p = { qr, (uint32_t)k, ls->first_stages, ls->first_access, ls->first_layout };
+            struct hz_step st;
+            hz_eval(qr, &qr->sub[k], &p, &st);
+            if (!commit) {
+                if (st.image_barrier) {
+                    struct nvg_hz_image_barrier b = { qr->rid, (uint32_t)k / (qr->mips ? qr->layers : 1), 1,
+                                                      (uint32_t)k % (qr->mips ? qr->layers : 1), 1,
+                                                      st.src_stages, st.src_access, st.dst_stages, st.dst_access,
+                                                      st.old_layout, p.layout };
+                    hz_add_image_barrier(out, &b);
+                } else if (st.src_stages || st.src_access) {
+                    out->src_stages |= st.src_stages; out->src_access |= st.src_access;
+                    out->dst_stages |= st.dst_stages; out->dst_access |= st.dst_access;
+                }
+                continue;
+            }
+            struct hz_sub *qs = &qr->sub[k];
+            uint32_t ser = qs->pt_serial, idx = qs->pt_index;
+            if (ls->has_write || ls->first == 2) {
+                *qs = *ls;               /* the command buffer's last write (or transition) is the queue's now */
+            } else {
+                *qs = st.next;           /* only reads: the queue's write stays, readers and visibility grow */
+                qs->r_stages |= ls->r_stages;
+                qs->vis_stages |= ls->first_stages;
+                qs->vis_access |= ls->first_access;
+            }
+            qs->first = 0; qs->first_stages = qs->first_access = 0; qs->first_layout = 0;
+            qs->pt_serial = ser; qs->pt_index = idx;
+        }
+    }
+    return 0;
+}
+
+int nvg_hz_resolve(struct nvg_hz *queue, const struct nvg_hz *cb, struct nvg_hz_barriers *out)
+{
+    if (queue->shape || !cb->shape) return -1;
+    out->src_stages = out->src_access = out->dst_stages = out->dst_access = 0;
+    out->image_count = out->image_needed = 0;
+    if (hz_resolve_pass(queue, cb, out, 0)) return -1;
+    if (out->image_needed > out->image_cap) return 1;
+    out->image_count = out->image_needed = hz_merge_mips(out->image, out->image_needed);
+    return hz_resolve_pass(queue, cb, out, 1);
 }
 
 /* ==== allocator =================================================================================================== */

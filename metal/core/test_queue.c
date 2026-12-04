@@ -22,7 +22,9 @@ static uint64_t sem_val[MAXSEM + 1];
 static int nsem, sem_destroyed, pools, pools_destroyed, begins, ends, resets;
 static VkResult submit_result = VK_SUCCESS, wait_result = VK_SUCCESS;
 static int submit_calls;
-struct rec { VkCommandBuffer cb; uint64_t lval, pval; uint32_t nwaits, nsignals; };
+struct rec { VkCommandBuffer cb; uint64_t lval, pval; uint32_t nwaits, nsignals, ncbs; };
+static int nbarriers; static VkDependencyInfo last_dep; static VkImageMemoryBarrier2 last_img; static VkCommandBuffer last_barrier_cb;
+static int allocs;
 static struct rec subs[MAXSUB];
 static int nsubs;
 static uint32_t submit_batch_sizes[MAXSUB];
@@ -65,9 +67,10 @@ static VkResult d_QueueSubmit2(VkQueue q, uint32_t n, const VkSubmitInfo2 *s, Vk
         submit_batch_sizes[submit_calls++] = n;
         for (uint32_t i = 0; i < n && nsubs < MAXSUB; i++) {
             uint32_t ns = s[i].signalSemaphoreInfoCount;
-            subs[nsubs++] = (struct rec){ s[i].pCommandBufferInfos[0].commandBuffer,
+            uint32_t nc = s[i].commandBufferInfoCount;
+            subs[nsubs++] = (struct rec){ s[i].pCommandBufferInfos[nc - 1].commandBuffer,
                                           s[i].pSignalSemaphoreInfos[ns - 2].value, s[i].pSignalSemaphoreInfos[ns - 1].value,
-                                          s[i].waitSemaphoreInfoCount, ns };
+                                          s[i].waitSemaphoreInfoCount, ns, nc };
         }
     }
     pthread_mutex_unlock(&mu);
@@ -83,15 +86,31 @@ static VkResult d_CreateCommandPool(VkDevice d, const VkCommandPoolCreateInfo *c
 static void d_DestroyCommandPool(VkDevice d, VkCommandPool p, const VkAllocationCallbacks *a) { (void)d; (void)p; (void)a; pools_destroyed++; }
 static VkResult d_AllocateCommandBuffers(VkDevice d, const VkCommandBufferAllocateInfo *ai, VkCommandBuffer *cb)
 {
-    (void)d; *cb = (VkCommandBuffer)(uintptr_t)(ai->commandPool); return VK_SUCCESS;
+    (void)d; pthread_mutex_lock(&mu); *cb = (VkCommandBuffer)(uintptr_t)((uintptr_t)ai->commandPool * 100 + (uintptr_t)++allocs); pthread_mutex_unlock(&mu); return VK_SUCCESS;
 }
 static VkResult d_ResetCommandBuffer(VkCommandBuffer c, VkCommandBufferResetFlags f) { (void)c; (void)f; resets++; return VK_SUCCESS; }
 static VkResult d_BeginCommandBuffer(VkCommandBuffer c, const VkCommandBufferBeginInfo *b) { (void)c; (void)b; begins++; return VK_SUCCESS; }
 static VkResult d_EndCommandBuffer(VkCommandBuffer c) { (void)c; ends++; return VK_SUCCESS; }
 
+static void d_CmdPipelineBarrier2(VkCommandBuffer c, const VkDependencyInfo *di)
+{
+    pthread_mutex_lock(&mu);
+    nbarriers++; last_dep = *di; last_barrier_cb = c;
+    if (di->imageMemoryBarrierCount) last_img = di->pImageMemoryBarriers[0];
+    pthread_mutex_unlock(&mu);
+}
+static int lookup(void *ctx, nvg_rid rid, VkImage *image, VkImageAspectFlags *aspect)
+{
+    (void)ctx;
+    if (rid != 401) return -1;
+    *image = (VkImage)(uintptr_t)0x401; *aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+    return 0;
+}
+
 static const struct nvg_vk_fns fns = { d_CreateSemaphore, d_DestroySemaphore, d_GetSemaphoreCounterValue, d_WaitSemaphores,
                                        d_QueueSubmit2, d_CreateCommandPool, d_DestroyCommandPool, d_AllocateCommandBuffers,
-                                       d_ResetCommandBuffer, d_BeginCommandBuffer, d_EndCommandBuffer };
+                                       d_ResetCommandBuffer, d_BeginCommandBuffer, d_EndCommandBuffer,
+                                       d_CmdPipelineBarrier2 };
 
 /* the test plays the driver: physical timeline (semaphore 1) reaches v */
 static void reach(uint64_t v)
@@ -198,10 +217,58 @@ int main(void)
     nvg_cb_wait_completed(r);
     nvg_cb_release(r);
 
+    /* 5b. hazards: a render target's first use becomes a prologue resolved at submit; a barrier inside the command
+     * buffer goes into the command buffer itself */
+    nvg_pq_set_image_lookup(pq, lookup, NULL);
+    struct nvg_hz *qh = nvg_pq_hazards_lock(pq);
+    CHECK(nvg_hz_add_image(qh, 401, 1, 1, NVG_LAYOUT_UNDEFINED) == 0 && nvg_hz_add_buffer(qh, 402) == 0, "register");
+    nvg_pq_hazards_unlock(pq);
+    struct nvg_cb *h1 = nvg_cb_create(cq);
+    struct nvg_hz_image_barrier ib[4];
+    struct nvg_hz_barriers hb = { .image = ib, .image_cap = 4 };
+    struct nvg_hz_use rt = { 401, 0, 1, 0, 1, NVG_STAGE_COLOR_ATTACHMENT_OUT, NVG_ACCESS_COLOR_ATTACHMENT_WRITE,
+                             NVG_LAYOUT_COLOR_ATTACHMENT };
+    struct nvg_hz_use w = { 402, 0, 0, 0, 0, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_WRITE, 0 };
+    struct nvg_hz_use rd = { 402, 0, 0, 0, 0, NVG_STAGE_FRAGMENT_SHADER, NVG_ACCESS_SHADER_READ, 0 };
+    CHECK(nvg_hz_point(nvg_cb_hazards(h1), &w, 1, &hb) == 0 && nvg_cb_barrier(h1, &hb) == 0 && nbarriers == 0, "no barrier");
+    CHECK(nvg_hz_point(nvg_cb_hazards(h1), &rt, 1, &hb) == 0 && hb.image_count == 0, "first layout deferred");
+    struct nvg_hz_use both[2] = { rt, rd };
+    CHECK(nvg_hz_point(nvg_cb_hazards(h1), both, 2, &hb) == 0 && nvg_cb_barrier(h1, &hb) == 0 && nbarriers == 1 &&
+          last_barrier_cb == nvg_cb_vk(h1) && last_dep.memoryBarrierCount == 1 && last_dep.imageMemoryBarrierCount == 0,
+          "in-buffer barrier (compute write -> fragment read)");
+    nvg_cb_commit(h1);
+    nvg_cb_wait_scheduled(h1);
+    CHECK(nbarriers == 2 && last_barrier_cb != nvg_cb_vk(h1) && last_dep.imageMemoryBarrierCount == 1 &&
+          last_img.oldLayout == VK_IMAGE_LAYOUT_UNDEFINED && last_img.newLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL &&
+          last_img.image == (VkImage)(uintptr_t)0x401 && last_dep.memoryBarrierCount == 0, "prologue transition");
+    CHECK(subs[nsubs - 1].ncbs == 2 && subs[nsubs - 1].cb == nvg_cb_vk(h1), "prologue runs first in the same submit");
+    reach(10);
+    nvg_cb_wait_completed(h1);
+    nvg_cb_release(h1);
+    /* a command buffer using a resource the queue no longer knows ends with an error and is not submitted */
+    struct nvg_cb *h2 = nvg_cb_create(cq);
+    CHECK(nvg_hz_point(nvg_cb_hazards(h2), &w, 1, &hb) == 0, "uses 402");
+    qh = nvg_pq_hazards_lock(pq); nvg_hz_remove(qh, 402); nvg_pq_hazards_unlock(pq);
+    int before = submitted_count();
+    nvg_cb_commit(h2);
+    nvg_cb_wait_completed(h2);
+    CHECK(nvg_cb_status(h2) == NVG_CB_ERROR && submitted_count() == before, "removed resource: error, not submitted");
+    nvg_cb_release(h2);
+    /* the physical timeline did not advance for it, so the next command buffer still gets value 11 */
+    struct nvg_cb *h3 = nvg_cb_create(cq);
+    nvg_cb_commit(h3);
+    nvg_cb_wait_scheduled(h3);
+    CHECK(subs[nsubs - 1].pval == 11 && subs[nsubs - 1].ncbs == 1, "next physical value %llu",
+          (unsigned long long)subs[nsubs - 1].pval);
+    reach(11);
+    nvg_cb_wait_completed(h3);
+    nvg_cb_release(h3);
+
     /* 6. device lost while waiting: everything in flight ends with NVG_CB_ERROR, later creates fail */
+    int base_subs = submitted_count();
     struct nvg_cb *l1 = nvg_cb_create(cq), *l2 = nvg_cb_create(cq);
     nvg_cb_commit(l1); nvg_cb_commit(l2);
-    spin_until_submitted(11);
+    spin_until_submitted(base_subs + 2);
     pthread_mutex_lock(&mu); wait_result = VK_ERROR_DEVICE_LOST; pthread_cond_broadcast(&cv); pthread_mutex_unlock(&mu);
     nvg_cb_wait_completed(l1); nvg_cb_wait_completed(l2);
     CHECK(nvg_cb_status(l1) == NVG_CB_ERROR && nvg_cb_error(l2) == VK_ERROR_DEVICE_LOST, "lost");

@@ -17,6 +17,7 @@
 #define NVG_QUEUE_H
 #include <stdint.h>
 #include <vulkan/vulkan_core.h>
+#include "nvg_exec.h"
 
 struct nvg_vk_fns {
     PFN_vkCreateSemaphore CreateSemaphore;
@@ -30,7 +31,11 @@ struct nvg_vk_fns {
     PFN_vkResetCommandBuffer ResetCommandBuffer;
     PFN_vkBeginCommandBuffer BeginCommandBuffer;
     PFN_vkEndCommandBuffer EndCommandBuffer;
+    PFN_vkCmdPipelineBarrier2 CmdPipelineBarrier2;
 };
+
+/* The frontal tells nvg-core which VkImage and aspect mask a resource id is (for image barriers). */
+typedef int (*nvg_image_lookup_fn)(void *ctx, nvg_rid rid, VkImage *image, VkImageAspectFlags *aspect);
 
 /* MTLCommandBufferStatus */
 enum nvg_cb_status { NVG_CB_NOT_ENQUEUED = 0, NVG_CB_ENQUEUED = 1, NVG_CB_COMMITTED = 2, NVG_CB_SCHEDULED = 3,
@@ -50,6 +55,12 @@ void nvg_pq_destroy(struct nvg_pq *pq);
 uint64_t nvg_pq_completed(struct nvg_pq *pq);
 uint64_t nvg_pq_submitted(struct nvg_pq *pq);
 int nvg_pq_lost(struct nvg_pq *pq);
+/* Hazard tracking of this queue (nvg_exec.h). Resources are registered and removed under nvg_pq_hazards_lock; a
+ * command buffer's first uses are resolved against it by the submit thread, in submission order, and run as a
+ * prologue command buffer in the same VkSubmitInfo2. */
+void nvg_pq_set_image_lookup(struct nvg_pq *pq, nvg_image_lookup_fn fn, void *ctx);
+struct nvg_hz *nvg_pq_hazards_lock(struct nvg_pq *pq);
+void nvg_pq_hazards_unlock(struct nvg_pq *pq);
 
 /* Logical queue (MTLCommandQueue) on a physical queue. max_in_flight: Metal's maxCommandBufferCount (0 = 64):
  * nvg_cb_create blocks while that many command buffers of this queue are alive, as Metal does. */
@@ -67,6 +78,12 @@ VkResult nvg_cb_error(struct nvg_cb *cb);
 uint64_t nvg_cb_value(struct nvg_cb *cb);
 /* Handlers run on the submit thread (scheduled: after vkQueueSubmit2 returned) and on the completion thread
  * (completed), in registration order. Adding one after commit returns -1. */
+/* The command buffer's own tracker (created on first use); encoders call nvg_hz_point on it and record the result
+ * with nvg_cb_barrier. NULL when out of memory. */
+struct nvg_hz *nvg_cb_hazards(struct nvg_cb *cb);
+/* Records one vkCmdPipelineBarrier2 for these barriers (nothing when there are none). -1 when an image id is unknown
+ * to the lookup. */
+int nvg_cb_barrier(struct nvg_cb *cb, const struct nvg_hz_barriers *b);
 int nvg_cb_on_scheduled(struct nvg_cb *cb, nvg_cb_handler fn, void *ctx);
 int nvg_cb_on_completed(struct nvg_cb *cb, nvg_cb_handler fn, void *ctx);
 /* encodeWaitForEvent / encodeSignalEvent for timeline semaphores (MTLEvent, MTLSharedEvent). Applied to the whole

@@ -158,6 +158,72 @@ static void test_hazards_many(void)
     nvg_hz_destroy(h);
 }
 
+/* ---- command-buffer trackers resolved at submit ---- */
+static int shape_of(void *ctx, nvg_rid rid, uint32_t *mips, uint32_t *layers)
+{
+    (void)ctx;
+    if (rid == 300) { *mips = 0; *layers = 0; return 0; }
+    if (rid == 301) { *mips = 2; *layers = 1; return 0; }
+    return -1;
+}
+
+static void test_hazards_local(void)
+{
+    struct nvg_hz *q = nvg_hz_create();
+    struct nvg_hz_image_barrier ib[8];
+    struct nvg_hz_barriers o = { .image = ib, .image_cap = 8 };
+    nvg_hz_add_buffer(q, 300);
+    nvg_hz_add_image(q, 301, 2, 1, NVG_LAYOUT_UNDEFINED);
+
+    /* cb1 and cb2 recorded at the same time; cb2 is submitted after cb1 */
+    struct nvg_hz *c1 = nvg_hz_create_local(shape_of, NULL), *c2 = nvg_hz_create_local(shape_of, NULL);
+    /* cb1: compute writes the buffer and renders to mip 0 */
+    struct nvg_hz_use w = buf(300, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_WRITE);
+    CHECK(nvg_hz_point(c1, &w, 1, &o) == 0 && o.src_stages == 0 && o.image_count == 0, "first write: deferred");
+    struct nvg_hz_use rt = img(301, 0, 1, 0, 1, NVG_STAGE_COLOR_ATTACHMENT_OUT, NVG_ACCESS_COLOR_ATTACHMENT_WRITE,
+                               NVG_LAYOUT_COLOR_ATTACHMENT);
+    CHECK(nvg_hz_point(c1, &rt, 1, &o) == 0 && o.image_count == 0, "first layout: deferred");
+    /* inside cb1, a vertex read of the buffer needs a barrier from cb1's own write */
+    struct nvg_hz_use vr = buf(300, NVG_STAGE_VERTEX_INPUT, NVG_ACCESS_VERTEX_ATTRIBUTE_READ);
+    CHECK(nvg_hz_point(c1, &vr, 1, &o) == 0 && o.src_stages == NVG_STAGE_COMPUTE_SHADER &&
+          o.dst_stages == NVG_STAGE_VERTEX_INPUT, "barrier inside the command buffer");
+    /* cb2 (recorded meanwhile, knows nothing of cb1): samples mip 0, reads the buffer in two stages */
+    struct nvg_hz_use s1 = img(301, 0, 1, 0, 1, NVG_STAGE_FRAGMENT_SHADER, NVG_ACCESS_SHADER_READ,
+                               NVG_LAYOUT_SHADER_READ_ONLY);
+    struct nvg_hz_use b1 = buf(300, NVG_STAGE_FRAGMENT_SHADER, NVG_ACCESS_SHADER_READ);
+    struct nvg_hz_use b2 = buf(300, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ);
+    CHECK(nvg_hz_point(c2, &s1, 1, &o) == 0 && o.image_count == 0, "cb2 first sample deferred");
+    CHECK(nvg_hz_point(c2, &b1, 1, &o) == 0 && o.src_stages == 0, "cb2 first read deferred");
+    CHECK(nvg_hz_point(c2, &b2, 1, &o) == 0 && o.src_stages == 0, "cb2 second read (no local write) deferred too");
+    struct nvg_hz_use unknown = buf(999, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ);
+    CHECK(nvg_hz_point(c2, &unknown, 1, &o) == -1, "unknown resource in a command buffer");
+
+    /* submit cb1: prologue = the transition UNDEFINED -> COLOR of mip 0; the buffer had no write before */
+    CHECK(nvg_hz_resolve(q, c1, &o) == 0 && o.image_count == 1 && o.src_stages == 0, "cb1 prologue");
+    CHECK(ib[0].old_layout == NVG_LAYOUT_UNDEFINED && ib[0].new_layout == NVG_LAYOUT_COLOR_ATTACHMENT &&
+          ib[0].base_mip == 0 && ib[0].mip_count == 1, "cb1 transition");
+    CHECK(nvg_hz_layout(q, 301, 0, 0) == NVG_LAYOUT_COLOR_ATTACHMENT && nvg_hz_layout(q, 301, 1, 0) == NVG_LAYOUT_UNDEFINED,
+          "queue state after cb1");
+    /* submit cb2: prologue = COLOR -> SHADER_READ after cb1's render, and cb1's compute write made visible to both
+     * reading stages (the vertex read in cb1 does not cover them) */
+    CHECK(nvg_hz_resolve(q, c2, &o) == 0 && o.image_count == 1, "cb2 prologue");
+    CHECK(ib[0].src_stages == NVG_STAGE_COLOR_ATTACHMENT_OUT && ib[0].src_access == NVG_ACCESS_COLOR_ATTACHMENT_WRITE &&
+          ib[0].old_layout == NVG_LAYOUT_COLOR_ATTACHMENT && ib[0].new_layout == NVG_LAYOUT_SHADER_READ_ONLY, "cb2 image");
+    CHECK(o.src_stages == NVG_STAGE_COMPUTE_SHADER && o.src_access == NVG_ACCESS_SHADER_WRITE &&
+          o.dst_stages == (NVG_STAGE_FRAGMENT_SHADER | NVG_STAGE_COMPUTE_SHADER) && o.dst_access == NVG_ACCESS_SHADER_READ,
+          "cb2 buffer");
+    /* a third command buffer writing the buffer must wait for cb1's vertex read and cb2's two reads (WAR) */
+    struct nvg_hz *c3 = nvg_hz_create_local(shape_of, NULL);
+    struct nvg_hz_use w3 = buf(300, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE);
+    CHECK(nvg_hz_point(c3, &w3, 1, &o) == 0 && o.src_stages == 0, "cb3 deferred");
+    CHECK(nvg_hz_resolve(q, c3, &o) == 0 &&
+          o.src_stages == (NVG_STAGE_COMPUTE_SHADER | NVG_STAGE_VERTEX_INPUT | NVG_STAGE_FRAGMENT_SHADER) &&
+          o.dst_stages == NVG_STAGE_TRANSFER, "cb3 WAR against both earlier command buffers: src 0x%llx",
+          (unsigned long long)o.src_stages);
+    CHECK(nvg_hz_resolve(c1, c2, &o) == -1, "resolve needs a queue tracker and a local one");
+    nvg_hz_destroy(c1); nvg_hz_destroy(c2); nvg_hz_destroy(c3); nvg_hz_destroy(q);
+}
+
 /* ---- allocator ---- */
 struct fake_mem { int blocks, frees, fail_next; uint64_t next; };
 static int fm_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
@@ -211,6 +277,7 @@ int main(void)
     test_hazards_buffers();
     test_hazards_images();
     test_hazards_many();
+    test_hazards_local();
     test_allocator();
     printf("nvg_exec: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

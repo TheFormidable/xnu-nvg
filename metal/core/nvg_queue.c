@@ -31,6 +31,9 @@ struct nvg_cb {
     uint32_t nsched, ndone, capsched, capdone;
     VkSemaphoreSubmitInfo *waits, *signals;
     uint32_t nwaits, nsignals, capwaits, capsignals;
+    struct nvg_hz *hz;               /* local tracker, created on first use */
+    VkCommandBuffer prologue;        /* barriers resolved at submit time; allocated on first need */
+    VkResult prep;                   /* submit-time preparation result */
     struct nvg_cb *next;             /* cq->enq list, pq lists, cq free list */
 };
 
@@ -57,6 +60,12 @@ struct nvg_pq {
     struct nvg_cb *fly_head, *fly_tail;      /* submitted, waiting for the GPU */
     uint64_t submitted, completed;
     int lost, stop;
+    pthread_mutex_t hz_mu;
+    struct nvg_hz *hz;
+    nvg_image_lookup_fn image_lookup;
+    void *image_ctx;
+    struct nvg_hz_image_barrier *ib;  /* submit thread's scratch */
+    size_t ib_cap;
     pthread_t submit_thr, done_thr;
 };
 
@@ -146,6 +155,74 @@ static void *done_main(void *arg)
     }
 }
 
+/* ---- barriers ------------------------------------------------------------------------------------------------ */
+static int record_barrier(struct nvg_pq *pq, VkCommandBuffer vk, const struct nvg_hz_barriers *b)
+{
+    if (!b->src_stages && !b->src_access && !b->image_count) return 0;
+    VkImageMemoryBarrier2 stack[16], *im = stack;
+    if (b->image_count > 16 && !(im = malloc(b->image_count * sizeof *im))) return -1;
+    for (size_t i = 0; i < b->image_count; i++) {
+        const struct nvg_hz_image_barrier *x = &b->image[i];
+        VkImage image = VK_NULL_HANDLE;
+        VkImageAspectFlags aspect = 0;
+        if (!pq->image_lookup || pq->image_lookup(pq->image_ctx, x->rid, &image, &aspect) || !image) {
+            if (im != stack) free(im);
+            return -1;
+        }
+        im[i] = (VkImageMemoryBarrier2){ VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2, NULL,
+            x->src_stages ? x->src_stages : VK_PIPELINE_STAGE_2_NONE, x->src_access,
+            x->dst_stages, x->dst_access, (VkImageLayout)x->old_layout, (VkImageLayout)x->new_layout,
+            VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, image,
+            { aspect, x->base_mip, x->mip_count, x->base_layer, x->layer_count } };
+    }
+    VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, b->src_stages, b->src_access,
+                            b->dst_stages, b->dst_access };
+    int has_mb = b->src_stages || b->src_access;
+    VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, has_mb ? 1u : 0u, has_mb ? &mb : NULL,
+                            0, NULL, (uint32_t)b->image_count, b->image_count ? im : NULL };
+    pq->vk.CmdPipelineBarrier2(vk, &di);
+    if (im != stack) free(im);
+    return 0;
+}
+
+/* Submit thread, in submission order: resolve the command buffer's first uses against the queue and record them into
+ * its prologue. Returns 1 when a prologue must run before it, 0 when none, and sets cb->prep on failure. */
+static int prepare(struct nvg_pq *pq, struct nvg_cb *cb)
+{
+    cb->prep = cb->error;
+    if (cb->prep != VK_SUCCESS || !cb->hz) return 0;
+    struct nvg_hz_barriers b = { 0 };
+    int rc;
+    pthread_mutex_lock(&pq->hz_mu);
+    for (;;) {
+        b.image = pq->ib; b.image_cap = pq->ib_cap;
+        rc = nvg_hz_resolve(pq->hz, cb->hz, &b);
+        if (rc != 1) break;
+        size_t nc = b.image_needed + 16;
+        struct nvg_hz_image_barrier *n = realloc(pq->ib, nc * sizeof *n);
+        if (!n) { rc = -2; break; }
+        pq->ib = n; pq->ib_cap = nc;
+    }
+    pthread_mutex_unlock(&pq->hz_mu);
+    if (rc) { cb->prep = rc == -2 ? VK_ERROR_OUT_OF_HOST_MEMORY : VK_ERROR_UNKNOWN; return 0; }
+    if (!b.src_stages && !b.src_access && !b.image_count) return 0;
+    VkResult r;
+    if (!cb->prologue) {
+        VkCommandBufferAllocateInfo ai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, cb->pool,
+                                           VK_COMMAND_BUFFER_LEVEL_PRIMARY, 1 };
+        r = pq->vk.AllocateCommandBuffers(pq->dev, &ai, &cb->prologue);
+    } else {
+        r = pq->vk.ResetCommandBuffer(cb->prologue, 0);
+    }
+    VkCommandBufferBeginInfo bi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL,
+                                    VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL };
+    if (r == VK_SUCCESS) r = pq->vk.BeginCommandBuffer(cb->prologue, &bi);
+    if (r == VK_SUCCESS && record_barrier(pq, cb->prologue, &b)) r = VK_ERROR_UNKNOWN;
+    if (r == VK_SUCCESS) r = pq->vk.EndCommandBuffer(cb->prologue);
+    cb->prep = r;
+    return r == VK_SUCCESS;
+}
+
 /* ---- submission ---------------------------------------------------------------------------------------------- */
 static void *submit_main(void *arg)
 {
@@ -164,11 +241,23 @@ static void *submit_main(void *arg)
         pthread_mutex_unlock(&pq->mu);
         if (!batch) break;           /* stop, and nothing left to submit */
 
+        /* prologues, in submission order; a command buffer that cannot be prepared ends now with its error */
+        struct nvg_cb *failed = NULL, **link = &batch;
+        while (*link) {
+            struct nvg_cb *cb = *link;
+            int pro = lost ? 0 : prepare(pq, cb);
+            cb->committed = pro ? 2 : 1;          /* 2: run the prologue first */
+            if (!lost && cb->prep != VK_SUCCESS) { *link = cb->next; cb->next = failed; failed = cb; continue; }
+            link = &cb->next;
+        }
+        for (struct nvg_cb *cb = failed, *nx; cb; cb = nx) { nx = cb->next; finish(pq, cb, cb->prep); }
+        if (!batch) continue;
+
         uint32_t n = 0;
         for (struct nvg_cb *cb = batch; cb; cb = cb->next) n++;
         if (n > cap) {
             VkSubmitInfo2 *ni = realloc(infos, n * sizeof *ni);
-            VkCommandBufferSubmitInfo *nc = realloc(cbis, n * sizeof *nc);
+            VkCommandBufferSubmitInfo *nc = realloc(cbis, 2 * n * sizeof *nc);
             VkSemaphoreSubmitInfo **ns = realloc(sigs, n * sizeof *ns);
             if (ni) infos = ni;
             if (nc) cbis = nc;
@@ -190,8 +279,12 @@ static void *submit_main(void *arg)
                                          VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0 };
             sigs[i][cb->nsignals] = lt;
             sigs[i][cb->nsignals + 1] = pt;
-            cbis[i] = (VkCommandBufferSubmitInfo){ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, NULL, cb->vk, 0 };
-            infos[i] = (VkSubmitInfo2){ VK_STRUCTURE_TYPE_SUBMIT_INFO_2, NULL, 0, cb->nwaits, cb->waits, 1, &cbis[i],
+            uint32_t ncb = 0;
+            if (cb->committed == 2)
+                cbis[2 * i + ncb++] = (VkCommandBufferSubmitInfo){ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, NULL,
+                                                                   cb->prologue, 0 };
+            cbis[2 * i + ncb++] = (VkCommandBufferSubmitInfo){ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, NULL, cb->vk, 0 };
+            infos[i] = (VkSubmitInfo2){ VK_STRUCTURE_TYPE_SUBMIT_INFO_2, NULL, 0, cb->nwaits, cb->waits, ncb, &cbis[2 * i],
                                         cb->nsignals + 2, sigs[i] };
         }
         if (r == VK_SUCCESS) {
@@ -237,6 +330,8 @@ struct nvg_pq *nvg_pq_create(VkDevice dev, const struct nvg_vk_fns *vk, VkQueue 
     pthread_mutex_init(&pq->mu, NULL);
     pthread_cond_init(&pq->work, NULL);
     pthread_cond_init(&pq->state, NULL);
+    pthread_mutex_init(&pq->hz_mu, NULL);
+    if (!(pq->hz = nvg_hz_create())) goto fail;
     if (pthread_create(&pq->submit_thr, NULL, submit_main, pq)) goto fail;
     if (pthread_create(&pq->done_thr, NULL, done_main, pq)) {
         pthread_mutex_lock(&pq->mu); pq->stop = 1; pthread_cond_broadcast(&pq->work); pthread_mutex_unlock(&pq->mu);
@@ -246,6 +341,8 @@ struct nvg_pq *nvg_pq_create(VkDevice dev, const struct nvg_vk_fns *vk, VkQueue 
     *vr = VK_SUCCESS;
     return pq;
 fail:
+    nvg_hz_destroy(pq->hz);
+    pthread_mutex_destroy(&pq->hz_mu);
     vk->DestroySemaphore(dev, pq->timeline, NULL);
     pthread_mutex_destroy(&pq->mu); pthread_cond_destroy(&pq->work); pthread_cond_destroy(&pq->state);
     free(pq);
@@ -267,7 +364,26 @@ void nvg_pq_destroy(struct nvg_pq *pq)
     pthread_join(pq->done_thr, NULL);          /* waits for the GPU */
     pq->vk.DestroySemaphore(pq->dev, pq->timeline, NULL);
     pthread_mutex_destroy(&pq->mu); pthread_cond_destroy(&pq->work); pthread_cond_destroy(&pq->state);
+    nvg_hz_destroy(pq->hz);
+    pthread_mutex_destroy(&pq->hz_mu);
+    free(pq->ib);
     free(pq);
+}
+
+void nvg_pq_set_image_lookup(struct nvg_pq *pq, nvg_image_lookup_fn fn, void *ctx)
+{
+    pthread_mutex_lock(&pq->hz_mu); pq->image_lookup = fn; pq->image_ctx = ctx; pthread_mutex_unlock(&pq->hz_mu);
+}
+struct nvg_hz *nvg_pq_hazards_lock(struct nvg_pq *pq) { pthread_mutex_lock(&pq->hz_mu); return pq->hz; }
+void nvg_pq_hazards_unlock(struct nvg_pq *pq) { pthread_mutex_unlock(&pq->hz_mu); }
+
+static int pq_shape(void *ctx, nvg_rid rid, uint32_t *mips, uint32_t *layers)
+{
+    struct nvg_pq *pq = ctx;
+    pthread_mutex_lock(&pq->hz_mu);
+    int rc = nvg_hz_shape(pq->hz, rid, mips, layers);
+    pthread_mutex_unlock(&pq->hz_mu);
+    return rc;
 }
 
 uint64_t nvg_pq_completed(struct nvg_pq *pq)
@@ -300,6 +416,7 @@ struct nvg_cq *nvg_cq_create(struct nvg_pq *pq, uint32_t max_in_flight, VkResult
 
 static void cb_free_struct(struct nvg_cb *cb)
 {
+    nvg_hz_destroy(cb->hz);
     free(cb->sched); free(cb->done); free(cb->waits); free(cb->signals); free(cb);
 }
 
@@ -374,6 +491,9 @@ struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
     cb->value = cb->pvalue = 0;
     cb->committed = 0;
     cb->nsched = cb->ndone = cb->nwaits = cb->nsignals = 0;
+    nvg_hz_destroy(cb->hz);
+    cb->hz = NULL;
+    cb->prep = VK_SUCCESS;
     cb->next = NULL;
     return cb;
 fail:
@@ -404,6 +524,18 @@ static int add_handler(struct nvg_cb *cb, struct handler **arr, uint32_t *n, uin
     (*arr)[(*n)++] = (struct handler){ fn, ctx };
     return 0;
 }
+struct nvg_hz *nvg_cb_hazards(struct nvg_cb *cb)
+{
+    if (!cb->hz && !cb->committed) cb->hz = nvg_hz_create_local(pq_shape, cb->cq->pq);
+    return cb->committed ? NULL : cb->hz;
+}
+
+int nvg_cb_barrier(struct nvg_cb *cb, const struct nvg_hz_barriers *b)
+{
+    if (cb->committed) return -1;
+    return record_barrier(cb->cq->pq, cb->vk, b);
+}
+
 int nvg_cb_on_scheduled(struct nvg_cb *cb, nvg_cb_handler fn, void *ctx)
 {
     return add_handler(cb, &cb->sched, &cb->nsched, &cb->capsched, fn, ctx);
