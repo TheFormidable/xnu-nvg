@@ -163,7 +163,10 @@ VkResult nvg_shader_compute_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c,
     int r = nvg_shader_stage_nvuc(s, kernel, AIR2NVVM_KERNEL, NULL, NULL, NULL, &k);
     if (r) { VkResult v = fail_with(error, &k, r); nvg_shader_stage_free(&k); return v; }
     VkResult v = nvg_s3_compute_pipeline(c, ci, layout, k.nvuc, k.nvuc_len, k.info.local, k.info.shared_bytes, out);
-    if (v && error) *error = fmt("nvg_s3_compute_pipeline %d", (int)v);
+    if (v && error) {
+        struct nvg_s3_stats sst; nvg_s3_ctx_stats(c, &sst);
+        *error = fmt("nvg_s3_compute_pipeline %d: %s", (int)v, sst.why ? sst.why : "?");
+    }
     nvg_shader_stage_free(&k);
     return v;
 }
@@ -191,7 +194,10 @@ VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, 
     nvg_shader_twin(&f.info, rs, &twin);
     res = object ? nvg_s3_task_pipeline(c, ci, layout, o.nvuc, o.nvuc_len, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, out)
                  : nvg_s3_graphics_pipeline(c, ci, layout, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, out);
-    if (res && error) *error = fmt("%s %d", object ? "nvg_s3_task_pipeline" : "nvg_s3_graphics_pipeline", (int)res);
+    if (res && error) {
+        struct nvg_s3_stats sst; nvg_s3_ctx_stats(c, &sst);
+        *error = fmt("%s %d: %s", object ? "nvg_s3_task_pipeline" : "nvg_s3_graphics_pipeline", (int)res, sst.why ? sst.why : "?");
+    }
 done:
     nvg_shader_stage_free(&f); nvg_shader_stage_free(&v); nvg_shader_stage_free(&o);
     return res;
