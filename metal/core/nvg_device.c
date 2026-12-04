@@ -100,7 +100,7 @@ struct nvg_device {
     VkPushConstantRange push;
 };
 
-struct variant { uint32_t local[3], tg; VkPipeline pipe; };
+struct variant { uint32_t local[3], tg[NVG_TG_SLOTS]; VkPipeline pipe; };
 struct nvg_kernel {
     struct nvg_device *d;
     nvg_kernel_build_fn build;
@@ -125,7 +125,7 @@ struct nvg_cmd {
     uint64_t addr[NVG_ADDRESS_TABLE_ENTRIES];
     const struct nvg_buffer *buf[NVG_ADDRESS_TABLE_ENTRIES];
     uint64_t off[NVG_ADDRESS_TABLE_ENTRIES];
-    uint32_t tg_len[NVG_ADDRESS_TABLE_ENTRIES];
+    uint32_t tg_len[NVG_TG_SLOTS];
 };
 
 /* ---- small helpers ------------------------------------------------------------------------------------------------ */
@@ -232,8 +232,9 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     PFN_vkCreateInstance CreateInstance = (PFN_vkCreateInstance)info->gipa(NULL, "vkCreateInstance");
     PFN_vkEnumerateInstanceVersion EnumerateInstanceVersion =
         (PFN_vkEnumerateInstanceVersion)info->gipa(NULL, "vkEnumerateInstanceVersion");
-    uint32_t iv = 0;
-    if (!CreateInstance || !EnumerateInstanceVersion || EnumerateInstanceVersion(&iv) || iv < VK_API_VERSION_1_3) {
+    /* an ICD reached without a loader may not answer vkEnumerateInstanceVersion; the device's apiVersion decides */
+    uint32_t iv = VK_API_VERSION_1_3;
+    if (!CreateInstance || (EnumerateInstanceVersion && (EnumerateInstanceVersion(&iv) || iv < VK_API_VERSION_1_3))) {
         say(why, why_len, "the driver offers no Vulkan 1.3 instance (version 0x%x)", iv);
         goto fail;
     }
@@ -570,16 +571,20 @@ void nvg_kernel_destroy(struct nvg_device *d, struct nvg_kernel *k)
     pthread_mutex_destroy(&k->mu);
     free(k);
 }
-VkResult nvg_kernel_variant(struct nvg_kernel *k, const uint32_t local[3], uint32_t tg, VkPipeline *out)
+VkResult nvg_kernel_variant(struct nvg_kernel *k, const uint32_t local[3], const uint32_t *tg_len, VkPipeline *out)
 {
     const struct nvg_device_caps *c = &k->d->caps;
+    uint32_t tg[NVG_TG_SLOTS] = { 0 };
+    uint64_t tgb = k->static_tg;
+    if (tg_len) memcpy(tg, tg_len, sizeof tg);
+    for (unsigned i = 0; i < NVG_TG_SLOTS; i++) tgb += tg[i];
     if (!local[0] || !local[1] || !local[2] || local[0] > c->max_group_size[0] || local[1] > c->max_group_size[1] ||
         local[2] > c->max_group_size[2] || (uint64_t)local[0] * local[1] * local[2] > c->max_threads_per_group ||
-        (uint64_t)tg + k->static_tg > c->max_threadgroup_memory)
+        tgb > c->max_threadgroup_memory)
         return VK_ERROR_FEATURE_NOT_PRESENT;
     pthread_mutex_lock(&k->mu);
     for (unsigned i = 0; i < k->n; i++)
-        if (!memcmp(k->v[i].local, local, sizeof k->v[i].local) && k->v[i].tg == tg) {
+        if (!memcmp(k->v[i].local, local, sizeof k->v[i].local) && !memcmp(k->v[i].tg, tg, sizeof tg)) {
             *out = k->v[i].pipe;
             pthread_mutex_unlock(&k->mu);
             return VK_SUCCESS;
@@ -587,7 +592,7 @@ VkResult nvg_kernel_variant(struct nvg_kernel *k, const uint32_t local[3], uint3
     VkResult r = VK_ERROR_TOO_MANY_OBJECTS;
     if (k->n < MAX_VARIANTS && !(r = k->build(k->ctx, k->d->layout, local, tg, out))) {
         struct variant *v = &k->v[k->n++];
-        memcpy(v->local, local, sizeof v->local); v->tg = tg; v->pipe = *out;
+        memcpy(v->local, local, sizeof v->local); memcpy(v->tg, tg, sizeof tg); v->pipe = *out;
     }
     pthread_mutex_unlock(&k->mu);
     return r;
@@ -756,7 +761,7 @@ int nvg_compute_set_bytes(struct nvg_cmd *c, uint32_t i, const void *data, size_
 }
 void nvg_compute_set_threadgroup_bytes(struct nvg_cmd *c, uint32_t i, uint32_t len)
 {
-    if (i >= NVG_ADDRESS_TABLE_ENTRIES) { cmd_fail(c, -1, "threadgroup memory index %u", i); return; }
+    if (i >= NVG_TG_SLOTS) { cmd_fail(c, -1, "threadgroup memory index %u", i); return; }
     c->tg_len[i] = (len + 15) & ~15u;   /* Metal: a multiple of 16 */
 }
 
@@ -779,14 +784,11 @@ static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t
     struct nvg_region reg[8];
     unsigned nr = nvg_dispatch_regions(threads, tg, reg);
     if (!nr) return 0;                         /* an empty grid runs nothing */
-    uint32_t tgb = 0;
-    for (unsigned i = 0; i < NVG_ADDRESS_TABLE_ENTRIES; i++) tgb += c->tg_len[i];
     VkPipeline pipe[8];
     for (unsigned i = 0; i < nr; i++) {
-        VkResult r = nvg_kernel_variant(c->kernel, reg[i].local, tgb, &pipe[i]);
+        VkResult r = nvg_kernel_variant(c->kernel, reg[i].local, c->tg_len, &pipe[i]);
         if (r) {
-            cmd_fail(c, r, "kernel for threadgroup %ux%ux%u, %u bytes of threadgroup memory: %d", reg[i].local[0], reg[i].local[1],
-                     reg[i].local[2], tgb, r);
+            cmd_fail(c, r, "kernel for threadgroup %ux%ux%u: %d", reg[i].local[0], reg[i].local[1], reg[i].local[2], r);
             return -1;
         }
     }

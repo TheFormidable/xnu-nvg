@@ -58,3 +58,11 @@ if [ -r /usr/include/vulkan/vulkan_core.h ] && { [ -e /usr/lib/x86_64-linux-gnu/
 else
     echo "test_device skipped: no Vulkan loader"
 fi
+# NVGMetal frontal, C side: compiles (it runs only on the Mac, with the runtime)
+fi_="-I$root/include -I$here -I$root/metal/shader -I$root/native/inproc -I$root/research/nvvm_graphics/air2nvvm -I$root/metal/frontal"
+if [ -r /usr/include/vulkan/vulkan_core.h ]; then
+    for f in "$root/metal/frontal/nvg_frontal.c" "$root/metal/frontal/nvg_frontal_rt.c"; do
+        $cc -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only $fi_ "$f"
+    done
+    echo "nvg_frontal: compiles"
+fi
