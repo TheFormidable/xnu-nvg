@@ -11,11 +11,12 @@
  * state +0x2a8 and needs no GLVC tail (pb5 y2). This library writes no tail.
  *
  * The zstd frame is written with raw (stored) blocks: a valid frame for any conforming decoder, without linking a
- * compressor. Whether this driver's decoder takes raw blocks is pb7's question (w1); until then
- * nvg_s3_blob_build() is research, not a capability.
+ * compressor; the driver takes it (pb7 w2, pb9). Still open before this is a capability: the key (pb7 w3: a key of our
+ * own gives VK_PIPELINE_COMPILE_REQUIRED) and an intermittent crash of the first probe process of a window (pb7, pb9).
  *
  * The state block either comes from a driver export of a compute pipeline of the same kind (template) or is the one
- * compute state every export seen so far has (nvg_s3_state_compute: pb2, pb3 and pb4 exports, no threadgroup memory).
+ * compute state every export seen so far has (nvg_s3_state_compute: pb2-pb8 exports), with the threadgroup bytes at
+ * +0x44 (pb9: u3/u5 with the exports' other words and u2 with 0x44 alone run 4096/4096).
  * Fields the exports have not shown changing are not known yet, so nvg_s3_blob_build refuses an NVuc with a section
  * kind no export has carried (NVG_S3_UNSUPPORTED): MetalTest's NVuc show kind 24 with threadgroup memory, 60 and 21
  * with large threadgroup arrays or local memory, 23/55/58/83 with subgroup operations, and whether the state block
@@ -28,6 +29,7 @@
 #define NVG_S3_MAGIC "NVDANVVM"
 #define NVG_S3_STATE_SIZE 748u
 #define NVG_S3_STATE_LOCAL 0x38u                 /* u32 x, y, z */
+#define NVG_S3_STATE_THREADGROUP 0x44u           /* u32 threadgroup memory bytes (pb8; pb9 u2: the only word it needs) */
 #define NVG_S3_STATE_HASH 0x2a8u                 /* 12 bytes the driver does not check (pb4) */
 #define NVG_S3_KEY_SIZE 20u                      /* the driver's own keys: 16 bytes + u32 5 */
 
@@ -51,10 +53,11 @@ void nvg_s3_state_compute(uint8_t state[NVG_S3_STATE_SIZE], uint32_t x, uint32_t
 int nvg_s3_state_from_blob(const uint8_t *blob, size_t len, uint8_t state[NVG_S3_STATE_SIZE]);
 
 /* blob = u32 size + zstd frame (raw blocks) of "NVDANVVM" | normalized NVuc | state, with the state's local size set
- * to x, y, z and its tail words (0x2d0, 0x2d8, 0x2e0) zeroed. state NULL: nvg_s3_state_compute. out NULL or too
+ * to x, y, z and its tail words (0x2d0, 0x2d8, 0x2e0) zeroed. state NULL: nvg_s3_state_compute with threadgroup_bytes
+ * (ignored with a state). out NULL or too
  * small: NVG_S3_NO_SPACE and *out_size = the size needed. */
 int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, uint32_t x, uint32_t y, uint32_t z,
-                      uint8_t *out, size_t *out_size);
+                      uint32_t threadgroup_bytes, uint8_t *out, size_t *out_size);
 
 /* Research form (pb9): the state block exactly as given (nothing set), and with NVG_S3_ANY_KIND an NVuc of any section
  * kind. Production code calls nvg_s3_blob_build. */

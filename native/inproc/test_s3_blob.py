@@ -42,15 +42,22 @@ def main():
         dec = zstandard.ZstdDecompressor().decompress(open(f'{t}/tpl.bin', 'rb').read()[4:])
         assert dec == ref, 'template blob differs from pb_blob.py build (z1.bin)'
         print('test_s3_blob: z1 rebuilt in C equals pb6 z1.bin (template) and differs only in the hash (built-in state)')
+    # pb9's u2 (s1's NVuc, the built-in state with only the threadgroup bytes) is what build makes with tg=256
+    if pb_blob:
+        _, n1, _, _ = pb_blob.parts(pb_blob.inflate(open(os.path.join(B, 's1.bin'), 'rb').read()))
+        open(f'{t}/s1.nvuc', 'wb').write(n1)
+        run('build', f'{t}/s1.nvuc', '64,1,1', f'{t}/u2.bin', 'tg=256')
+        assert open(f'{t}/u2.bin', 'rb').read() == open(os.path.join(B, 'u2.bin'), 'rb').read(), 'tg=256 differs from pb9 u2'
+        print('test_s3_blob: s1 with tg=256 equals pb9 u2 (4096/4096 on the RTX 5050)')
     # an NVuc of another stage, or with a section kind no export carried, is refused
     b = bytearray(open(uc, 'rb').read())
     b[0x12] = 1
     open(f'{t}/vs.nvuc', 'wb').write(b)
     assert subprocess.run([tool, 'build', f'{t}/vs.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
     b = bytearray(open(uc, 'rb').read())
-    b[0x20:0x24] = (24).to_bytes(4, 'little')
-    open(f'{t}/k24.nvuc', 'wb').write(b)
-    assert subprocess.run([tool, 'build', f'{t}/k24.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
+    b[0x20:0x24] = (23).to_bytes(4, 'little')
+    open(f'{t}/k23.nvuc', 'wb').write(b)
+    assert subprocess.run([tool, 'build', f'{t}/k23.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
     run('key', '11' * 16 + '22' * 16, f'{t}/k')
     assert open(f'{t}/k', 'rb').read() == b'\x11' * 16 + b'\x05\0\0\0'
     print('test_s3_blob PASS')
