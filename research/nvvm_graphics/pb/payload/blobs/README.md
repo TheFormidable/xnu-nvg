@@ -140,3 +140,9 @@ crash pb7's w1 had once): a count read during pipeline creation from binaries ra
 pb14: is that crash the shared key, the order, or chance? `pb-blob-run.sh pb14 60 x6+w2:0+200000 x6+k2:0+200000
 z1+w2:200000+200000`: x6+w2 again; x6 then z1's kernel under another driver key (k2 = w2 with s1's key); z1
 (compressed, no tail) then w2 (raw, no tail) under one key.
+
+pb14 (2026-12-04 04:14Z, guard clean): x6+w2 crashed again at the same place (reproducible); x6+k2 (another driver
+key for the second) and z1+w2 (both tail-less, one key) PASS. The crash needs a driver export with its GLVC tail and
+then a tail-less binary under the same key in one process. NVGMetal's binaries are all tail-less; pb15 checks that
+two of ours with different kernels can share a key: `pb-blob-run.sh pb15 60 k1+w2:0+200000:s1+inj
+w2+k1:200000+0:inj+s1` (k1: s1's NVuc under x1's key; w2: z1's NVuc under x1's key).
