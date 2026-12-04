@@ -97,3 +97,10 @@ stack buffer, with a count that ran past the stack. The same blob passed in pb9 
 are byte-identical except the hash), so the count did not come from the blob. Open: watch for it again.
 
 pb11: `pb-blob-run.sh pb11 60 p2:200000::1 p4:200000::1` (the key test, now valid).
+
+pb12 (`pb-gfx-run.sh pb12 60`): graphics pipeline binaries, the format nvg_s3_blob does not know yet. Process 1: P11
+creates g.vert/g.frag's pipeline (fullscreen triangle into a 64x64 R32_UINT target, render pass, empty layout) from
+SPIR-V with CAPTURE_DATA, draws, checks (x + 64*y)*3 + 1 in 4096/4096, exports every binary as gfx-<i>.{key,bin}, and
+P12 re-creates the pipeline from those files with both stage modules VK_NULL_HANDLE and draws again. Process 2: P12
+alone, with no shader module ever created. The exports give the number of binaries per graphics pipeline, the NVuc of
+each stage and the graphics state block.
