@@ -1,5 +1,7 @@
 #!/bin/bash
-# s145/air2nvvm-run.sh TAG SECONDS [MetalTest args...]
+# s145/air2nvvm-run.sh TAG SECONDS [--variants "V ..."] [--splice LIST] [--rules FILE] [MetalTest args...]
+# (the three options stand for AIR2NVVM_VARIANTS, NVG_AIR2NVVM_SPLICE and NVG_AIR2NVVM_RULES, which still work; an
+# option wins over the variable), e.g. s145/air2nvvm-run.sh n19 900 --variants n19l --splice state,local,layout --tests-only
 #
 # The AIR -> NVVM SOLID research path on the RTX 5050, through s145/metaltest-run.sh unchanged, in three MetalTest
 # runs (each with its own WindowServer and NVRM counter check):
@@ -17,6 +19,19 @@
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
 T=${1:?tag}; S=${2:?seconds}; shift 2
+rest=()
+while [ $# -gt 0 ]; do
+  case $1 in
+    --variants) AIR2NVVM_VARIANTS=${2:?--variants needs a value}; shift 2 ;;
+    --variants=*) AIR2NVVM_VARIANTS=${1#*=}; shift ;;
+    --splice) export NVG_AIR2NVVM_SPLICE=${2:?--splice needs a value}; shift 2 ;;
+    --splice=*) export NVG_AIR2NVVM_SPLICE=${1#*=}; shift ;;
+    --rules) export NVG_AIR2NVVM_RULES=${2:?--rules needs a value}; shift 2 ;;
+    --rules=*) export NVG_AIR2NVVM_RULES=${1#*=}; shift ;;
+    *) rest+=("$1"); shift ;;
+  esac
+done
+set -- ${rest[@]+"${rest[@]}"}
 I=$X/research/nvvm_graphics/interpose
 bash "$I/build_macos.sh" || exit 2
 H=$X/build/libair2nvvm_hook.dylib
