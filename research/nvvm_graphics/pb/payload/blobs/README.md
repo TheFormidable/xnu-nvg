@@ -165,6 +165,6 @@ tail-less raw-block blob crashed pipeline creation in 3 of 30 processes, and in 
 state block (4096 zero bytes, a GLVC tail) or compressed. `nvg_s3_blob` now writes NVG_S3_PAD = 4096 zero bytes after
 the state block (host test updated).
 
-pb18 (`make_v.sh`, all built by nvg_s3_blob with the padding): v1 (s1's kernel) and v2 (z1's) under one key, x1's,
+pb18 (`make_m.sh`, all built by nvg_s3_blob with the padding): m1 (s1's kernel) and m2 (z1's) under one key, x1's,
 in one process, both orders; and hp, pb12's graphics pair rebuilt with the padding:
-`pb-blob-run.sh pb18 60 v1+v2:0+200000:s1+inj v2+v1:200000+0:inj+s1` and `pb-gfx-run.sh pb18g 60 hp`.
+`pb-blob-run.sh pb18 60 m1+m2:0+200000:s1+inj m2+m1:200000+0:inj+s1` and `pb-gfx-run.sh pb18g 60 hp`.
