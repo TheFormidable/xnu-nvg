@@ -2922,13 +2922,21 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!arg->object||root_guest_used(r,arg->object))return 22;
     struct discovery_channel *c=worker_find_channel(r,arg->parent);
     int slot=worker_engine_slot(arg->cls);
-    if(!c||slot<0||!(r->engine_known&(1u<<slot))||!c->bound){
-        fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x channel=%u class_known=%u bound=%u\n",arg->cls,arg->parent,!!c,slot>=0&&!!(r->engine_known&(1u<<slot)),c?c->bound:0);return 22;
+    /* A channel on the Device is bound first (the ICD's order). One in a TSG is not required to be: RM creates its
+     * engine objects unbound (channel_descendant.c, no bind check) and binds the TSG's channels to the TSG's runlist when
+     * it schedules the group (kernel_channel_group_api.c); libcuda's order (k1cuctx17). */
+    const int tsg_channel=c&&c->parent_guest!=r->device_guest;
+    if(!c||slot<0||!(r->engine_known&(1u<<slot))||(!c->bound&&!tsg_channel)){
+        fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x channel=%u class_known=%u bound=%u tsg=%u\n",arg->cls,arg->parent,!!c,slot>=0&&!!(r->engine_known&(1u<<slot)),c?c->bound:0,tsg_channel);return 22;
     }
     uint32_t p[4]={0},size=arg->size;
     if(arg->params){
-        if(size!=(arg->cls==NVG_RM_COPY?8:arg->cls==0x9072u?12:16))return 95;
+        if(size!=(arg->cls==NVG_RM_COPY?8:arg->cls==0x9072u?12:16)){
+            fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=params_size size=%u\n",arg->cls,arg->parent,size);return 95;
+        }
         int rc=caps_copyin(p,arg->params,size);if(rc)return rc;
+        /* unbudgeted: what the engine object asked, so a refused form names itself */
+        fprintf(stderr,"NVG_ICD_ENGINE_INPUT class=0x%x parent=0x%x size=%u p=0x%x,0x%x,0x%x,0x%x\n",arg->cls,arg->parent,size,p[0],p[1],p[2],p[3]);
         if(arg->cls==NVG_RM_COPY){if(p[0]!=1||!worker_engine_known(r,p[1]))return 95;}
         else if(arg->cls==0x9072u){
             fprintf(stderr,"NVG_ICD_DISPLAY_SW_INPUT head=%u mask=0x%x caps=0x%x\n",p[0],p[1],p[2]);
