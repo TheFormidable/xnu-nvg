@@ -18,6 +18,8 @@ extern size_t nvxnu_host_log_len;
 extern int nvxnu_host_superuser;
 extern unsigned int nvxnu_host_euid;
 extern const char *nvxnu_host_registry_dwords;
+extern unsigned char nvxnu_host_pci_cfg[4096];
+extern int nvxnu_host_pci_present, nvxnu_host_notebook;
 
 /* Test-only: the registry read os_dbg_init makes. The real one is the RM's (osapi.c). */
 NV_STATUS NV_API_CALL rm_read_registry_dword(nvidia_stack_t *sp, nv_state_t *nv, const char *k, NvU32 *d)
@@ -58,11 +60,45 @@ NV_STATUS NV_API_CALL rm_run_rc_callback(nvidia_stack_t *sp, nv_state_t *nv)
     return NV_OK;
 }
 
+/* Test-only recorder for the RM work item entry point (the real one is in osapi.c). The data is a work_rec. */
+typedef struct { int seq; NvBool flush_seen; NV_STATUS self_flush; NvU64 thread; NvBool self_flush_try; } work_rec;
+static volatile int work_seq;
+static struct os_work_queue *self_flush_queue;
+void NV_API_CALL rm_execute_work_item(nvidia_stack_t *sp, void *data)
+{
+    work_rec *r = data;
+    (void)sp;
+    nvxnu_kpi_sleep_ms(1);
+    r->seq = ++work_seq;
+    r->flush_seen = os_is_queue_flush_ongoing(self_flush_queue);
+    (void)os_get_current_thread(&r->thread);
+    if (r->self_flush_try)
+        r->self_flush = os_flush_work_queue(self_flush_queue, NV_FALSE);
+}
+
 static int pass, fail;
 #define CHECK(cond, what) do { if (cond) pass++; else { fail++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, what); } } while (0)
 #define EXPECT(expr, code) CHECK((expr) == (code), #expr " == " #code)
 
 static void log_reset(void) { nvxnu_host_log_len = 0; nvxnu_host_log[0] = 0; }
+
+static void cfg_put32(unsigned int off, NvU32 v)
+{
+    unsigned int i;
+    for (i = 0; i < 4; i++) nvxnu_host_pci_cfg[off + i] = (unsigned char)(v >> (8 * i));
+}
+
+/* An extended capability chain: AER at 0x100 -> NVIDIA DVSEC (id dvsec_id, length len) at 0x140 holding pdi. */
+static void cfg_chain(NvU16 dvsec_id, NvU32 len, NvU64 pdi)
+{
+    memset(nvxnu_host_pci_cfg + 0x100, 0, 0xf00);
+    cfg_put32(0x100, 0x0001u | (1u << 16) | (0x140u << 20));
+    cfg_put32(0x140, 0x0023u | (1u << 16) | (0u << 20));
+    cfg_put32(0x144, 0x10deu | (1u << 16) | (len << 20));
+    cfg_put32(0x148, dvsec_id);
+    cfg_put32(0x14c, (NvU32)pdi);
+    cfg_put32(0x150, (NvU32)(pdi >> 32));
+}
 
 static void *sema_holder;
 static void *up_later(void *arg) { (void)arg; nvxnu_kpi_sleep_ms(20); os_release_semaphore(sema_holder); return NULL; }
@@ -335,6 +371,165 @@ int main(void)
             EXPECT(nv_acquire_fabric_mgmt_cap(3, &duped), NV_ERR_INSUFFICIENT_PERMISSIONS);
         }
         nvxnu_gpu_fini(&gpu);
+    }
+
+    /* PCI configuration space: os-pci.c */
+    {
+        NvU16 ven = 0, dev = 0;
+        NvU8 b;
+        NvU16 w;
+        NvU32 d;
+        void *h;
+        static nv_state_t pnv;
+        NvU64 pdi = 0;
+
+        memset(nvxnu_host_pci_cfg, 0, 4096);
+        cfg_put32(0, 0x2d5810deu);
+        nvxnu_host_pci_present = 0;
+        CHECK(os_pci_init_handle(0, 1, 0, 0, &ven, &dev) == NULL, "absent device");
+        nvxnu_host_pci_present = 1;
+        nvxnu_kpi_set_interrupts(0);
+        CHECK(os_pci_init_handle(0, 1, 0, 0, &ven, &dev) == NULL, "no lookup from atomic context");
+        nvxnu_kpi_set_interrupts(1);
+        h = os_pci_init_handle(0, 1, 0, 0, &ven, &dev);
+        CHECK(h != NULL && ven == 0x10de && dev == 0x2d58, "device found with its ids");
+        EXPECT(os_pci_write_dword(h, 0x40, 0x11223344u), NV_OK);
+        EXPECT(os_pci_read_byte(h, 0x41, &b), NV_OK);
+        CHECK(b == 0x33, "byte read");
+        EXPECT(os_pci_read_word(h, 0x42, &w), NV_OK);
+        CHECK(w == 0x1122, "word read");
+        EXPECT(os_pci_write_word(h, 0x40, 0xbeef), NV_OK);
+        EXPECT(os_pci_read_dword(h, 0x40, &d), NV_OK);
+        CHECK(d == 0x1122beefu, "word write");
+        EXPECT(os_pci_write_byte(h, 0x43, 0x99), NV_OK);
+        EXPECT(os_pci_read_dword(h, 0x40, &d), NV_OK);
+        CHECK(d == 0x9922beefu, "byte write");
+        EXPECT(os_pci_read_byte(h, 0x1000, &b), NV_ERR_NOT_SUPPORTED);
+        EXPECT(os_pci_read_word(h, 0x1000, &w), NV_ERR_NOT_SUPPORTED);
+        EXPECT(os_pci_read_dword(h, 0x1000, &d), NV_ERR_NOT_SUPPORTED);
+        CHECK(b == 0xff && w == 0xffff && d == 0xffffffffu, "past the space reads all ones");
+        EXPECT(os_pci_write_dword(h, 0x1000, 0), NV_ERR_NOT_SUPPORTED);
+        EXPECT(os_pci_read_word(h, 0x41, &w), NV_OK);  /* a failed (misaligned) access reads as all ones */
+        CHECK(w == 0xffff, "failed access reads all ones");
+        CHECK(os_pci_remove_supported() == NV_FALSE, "no PCI removal");
+        EXPECT(os_enable_pci_req_atomics(h, OS_INTF_PCIE_REQ_ATOMICS_32BIT), NV_ERR_NOT_SUPPORTED);
+
+        /* NVIDIA DVSEC 3: the PDI (nv-pci.c) */
+        pnv.handle = h;
+        EXPECT(nv_pci_read_gpu_pdi_from_dvsec(NULL, &pdi), NV_ERR_INVALID_ARGUMENT);
+        cfg_chain(3, 0x14, 0x0123456789abcdefull);
+        EXPECT(nv_pci_read_gpu_pdi_from_dvsec(&pnv, &pdi), NV_OK);
+        CHECK(pdi == 0x0123456789abcdefull, "PDI read from DVSEC 3");
+        cfg_chain(2, 0x14, 0x5);
+        EXPECT(nv_pci_read_gpu_pdi_from_dvsec(&pnv, &pdi), NV_ERR_NOT_SUPPORTED);  /* other DVSEC only */
+        cfg_chain(3, 0x10, 0x5);
+        EXPECT(nv_pci_read_gpu_pdi_from_dvsec(&pnv, &pdi), NV_ERR_INVALID_DATA);   /* too short */
+        cfg_chain(3, 0x14, 0);
+        EXPECT(nv_pci_read_gpu_pdi_from_dvsec(&pnv, &pdi), NV_ERR_NOT_SUPPORTED);  /* PDI 0 is invalid */
+        cfg_chain(3, 0x14, 0x5);
+        cfg_put32(0x140, 0x0023u | (1u << 16) | (0x140u << 20));                   /* points at itself */
+        cfg_put32(0x148, 2);
+        EXPECT(nv_pci_read_gpu_pdi_from_dvsec(&pnv, &pdi), NV_ERR_CYCLE_DETECTED);
+        cfg_put32(0x100, 0x0001u | (1u << 16) | (0x142u << 20));                   /* misaligned next */
+        EXPECT(nv_pci_read_gpu_pdi_from_dvsec(&pnv, &pdi), NV_ERR_INVALID_OFFSET);
+        memset(nvxnu_host_pci_cfg + 0x100, 0, 0xf00);
+        EXPECT(nv_pci_read_gpu_pdi_from_dvsec(&pnv, &pdi), NV_ERR_NOT_SUPPORTED);  /* no extended capabilities */
+        nvxnu_kpi_pci_release_all();
+    }
+
+    /* platform answers */
+    {
+        os_version_info vi;
+        NvBool open = NV_FALSE;
+        static nv_state_t inv;
+        NvU32 pd = 0;
+        nvxnu_host_notebook = 1;
+        CHECK(nv_is_chassis_notebook() == NV_TRUE, "notebook from the platform");
+        nvxnu_host_notebook = 0;
+        CHECK(nv_is_chassis_notebook() == NV_FALSE, "desktop");
+        CHECK(nv_platform_supports_s0ix() == NV_FALSE && nv_s2idle_pm_configured() == NV_FALSE, "no s0ix");
+        EXPECT(os_get_is_openrm(&open), NV_OK);
+        CHECK(open == NV_TRUE, "open RM");
+        EXPECT(os_get_version_info(&vi), NV_OK);
+        CHECK(vi.os_build_version_str != NULL && strcmp(vi.os_build_version_str, "host conformance") == 0, "version string");
+        CHECK(os_is_efi_enabled() == NV_TRUE, "UEFI boot");
+        EXPECT(os_device_vm_present(), NV_ERR_NOT_SUPPORTED);
+        EXPECT(nv_get_device_memory_config(NULL, NULL, NULL, NULL, NULL, NULL, NULL), NV_ERR_NOT_SUPPORTED);
+        CHECK(nv_grdma_pci_topology_supported(NULL, NULL) == NV_FALSE, "no peer DMA topology");
+        inv.current_soc_irq = -1;
+        EXPECT(nv_get_current_irq_priv_data(&inv, &pd), NV_ERR_GENERIC);
+        CHECK(nv_get_current_irq_type(&inv) == NV_SOC_IRQ_INVALID_TYPE, "no SoC interrupt type");
+    }
+
+    /* threads and work queues: os-interface.c, nv-kthread-q.c */
+    {
+        static work_rec r[4];
+        static nvxnu_gpu_t qgpu;
+        NvU64 tid = 0;
+        int i;
+
+        EXPECT(os_get_current_thread(&tid), NV_OK);
+        CHECK(tid != 0, "thread id in thread context");
+        nvxnu_kpi_isr_enter();
+        EXPECT(os_get_current_thread(&tid), NV_OK);
+        CHECK(tid == 0 && os_is_isr() == NV_TRUE, "0 inside the ISR");
+        nvxnu_kpi_isr_exit();
+        CHECK(os_is_isr() == NV_FALSE, "not in the ISR");
+        EXPECT(os_schedule(), NV_OK);
+        nvxnu_kpi_set_interrupts(0);
+        EXPECT(os_schedule(), NV_ERR_ILLEGAL_ACTION);
+        EXPECT(os_flush_work_queue(NULL, NV_FALSE), NV_ERR_ILLEGAL_ACTION);
+        EXPECT(os_queue_work_item(NULL, &r[0]), NV_OK);           /* queueing works from atomic context */
+        nvxnu_kpi_set_interrupts(1);
+        for (i = 1; i < 3; i++)
+            EXPECT(os_queue_work_item(NULL, &r[i]), NV_OK);
+        EXPECT(os_flush_work_queue(NULL, NV_TRUE), NV_OK);
+        CHECK(r[0].seq == 1 && r[1].seq == 2 && r[2].seq == 3, "global queue runs every item, in order");
+        CHECK(r[2].flush_seen == NV_TRUE, "unload flush visible to the items it waits for");
+        CHECK(os_is_queue_flush_ongoing(NULL) == NV_FALSE, "flush over");
+        CHECK(r[0].thread != 0 && r[0].thread != tid, "items run on the queue's own thread");
+
+        EXPECT(nvxnu_gpu_init(&qgpu, NULL, 1), NV_OK);
+        CHECK(qgpu.nv.queue != NULL, "each GPU has its own queue");
+        self_flush_queue = qgpu.nv.queue;
+        r[3].self_flush_try = NV_TRUE;
+        EXPECT(os_queue_work_item(qgpu.nv.queue, &r[3]), NV_OK);
+        EXPECT(os_flush_work_queue(qgpu.nv.queue, NV_FALSE), NV_OK);
+        CHECK(r[3].seq == 4 && r[3].flush_seen == NV_FALSE, "GPU queue ran its item, no unload flush");
+        CHECK(r[3].self_flush == NV_ERR_ILLEGAL_ACTION, "an item cannot flush its own queue");
+        self_flush_queue = NULL;
+        nvxnu_gpu_fini(&qgpu);
+        CHECK(qgpu.nv.queue == NULL, "GPU queue stopped");
+    }
+
+    /* device lookups: nv.c */
+    {
+        static nvxnu_gpu_t ga, gb;
+        nvxnu_file_t *fa;
+        int x;
+
+        CHECK(nv_get_ctl_state() != NULL && nv_get_ctl_state() == &nvxnu_ctl_gpu()->nv, "control device");
+        EXPECT(nvxnu_gpu_init(&ga, (void *)0x1, 0), NV_OK);
+        EXPECT(nvxnu_gpu_init(&gb, (void *)0x2, 1), NV_OK);
+        ga.nv.pci_info.domain = 0; ga.nv.pci_info.bus = 1; ga.nv.pci_info.slot = 0;
+        gb.nv.pci_info.domain = 0; gb.nv.pci_info.bus = 2; gb.nv.pci_info.slot = 0;
+        CHECK(nv_get_adapter_state(0, 1, 0) == &ga.nv && nv_get_adapter_state(0, 2, 0) == &gb.nv, "lookup by PCI");
+        CHECK(nv_get_adapter_state(0, 3, 0) == NULL, "unknown PCI location");
+        CHECK(nv_get_state_ptr_from_nvfp(NULL) == NULL, "no file, no device");
+        CHECK(nv_is_gpu_accessible(&ga.nv) == NV_FALSE, "no connection yet");
+        fa = nvxnu_file_open(&ga, 11);
+        CHECK(nv_get_state_ptr_from_nvfp(&fa->nvfp) == &ga.nv, "device of a connection");
+        CHECK(nv_is_gpu_accessible(&ga.nv) == NV_TRUE && nv_is_gpu_accessible(&gb.nv) == NV_FALSE,
+              "accessible through this process's connection only");
+        CHECK(nv_match_gpu_os_info(&ga.nv, fa) == NV_TRUE && nv_match_gpu_os_info(&gb.nv, fa) == NV_FALSE,
+              "os info matches its own GPU");
+        CHECK(nv_match_gpu_os_info(&ga.nv, &x) == NV_FALSE, "anything else does not match");
+        nvxnu_file_close(fa);
+        CHECK(nv_match_gpu_os_info(&ga.nv, fa) == NV_FALSE && nv_is_gpu_accessible(&ga.nv) == NV_FALSE,
+              "closed connection no longer counts");
+        nvxnu_gpu_fini(&gb);
+        CHECK(nv_get_adapter_state(0, 2, 0) == NULL, "removed from the device list");
+        nvxnu_gpu_fini(&ga);
     }
 
     /* generated stubs: honest answer and one log line each */

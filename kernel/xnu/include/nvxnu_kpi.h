@@ -92,6 +92,21 @@ int  nvxnu_kpi_copyin(const void *user_src, void *kernel_dst, unsigned long long
 int  nvxnu_kpi_copyout(const void *kernel_src, void *user_dst, unsigned long long n);  /* 0 done, -1 fault */
 unsigned long long nvxnu_kpi_max_user_va(void);
 
+/* --- PCI: a device handle is the XNU side's IOPCIDevice, retained until nvxnu_kpi_pci_release_all ---------- */
+void *nvxnu_kpi_pci_find(unsigned int domain, unsigned int bus, unsigned int slot, unsigned int function,
+                         unsigned short *vendor, unsigned short *device);   /* thread context; NULL if absent */
+int   nvxnu_kpi_pci_cfg_read(void *dev, unsigned int offset, unsigned int size, unsigned int *value); /* 0 ok */
+int   nvxnu_kpi_pci_cfg_write(void *dev, unsigned int offset, unsigned int size, unsigned int value);
+void  nvxnu_kpi_pci_release_all(void);
+
+/* --- kernel threads ------------------------------------------------------------------------------------------ */
+int   nvxnu_kpi_thread_start(void (*fn)(void *arg), void *arg);  /* 0 started; the thread ends when fn returns */
+unsigned long long nvxnu_kpi_thread_id(void);
+
+/* --- platform -------------------------------------------------------------------------------------------------- */
+int   nvxnu_kpi_is_notebook(void);          /* from the machine model the platform reports */
+const char *nvxnu_kpi_os_version_string(void);
+
 /* --- configuration ---------------------------------------------------------------------------------------- */
 int  nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size);  /* 1 when present */
 void nvxnu_kpi_os_version(unsigned int *major, unsigned int *minor, unsigned int *build);

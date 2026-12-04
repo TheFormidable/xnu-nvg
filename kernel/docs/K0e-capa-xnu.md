@@ -14,10 +14,11 @@ K0c dejó el RM compilado como Mach-O de kernel, pidiendo 426 símbolos al siste
 | utilidades de NVLink/NVSwitch | 33 | hecho |
 | proceso, derechos, memoria de usuario, ficheros, consola, registro (`nv_parms`, `os_registry_init`) | 21 | hecho, probado en el host |
 | estado por GPU y por conexión: temporizadores, eventos, búsqueda de conexiones, locks de mmap, informes | 22 | hecho, probado en el host |
-| lado XNU (`kpi/nvxnu_kpi_xnu.c`) | 56 funciones de `nvxnu_kpi.h` | escrito, falta compilarlo en el Mac |
-| dispositivo: DMA y páginas, PCI, ACPI, mapeos, IRQ, energía, puertos, pantalla, firmware, capacidades | 123 | pendiente |
+| dispositivo, primera parte: espacio de configuración PCI, DVSEC de NVIDIA, puertos de E/S, plataforma, colas de trabajo, hilos, búsqueda de dispositivos | 41 | hecho, probado en el host (salvo los puertos de E/S) |
+| lado XNU (`kpi/nvxnu_kpi_xnu.c`, `kpi/nvxnu_kpi_iokit.cpp`) | las 66 funciones de `nvxnu_kpi.h` | escrito, falta compilarlo en el Mac |
+| dispositivo, resto: DMA y páginas, mapeos, ACPI, energía, pantalla, I2C, firmware, capacidades, páginas de usuario | 82 | pendiente |
 
-Medido con `kernel/xnu/build_layer.sh`: de los 426, la capa ya define 302 y faltan 124. Fuera de sí misma, el lado NVIDIA solo necesita las 55 funciones de `nvxnu_kpi.h` y `memcmp`, que exporta libkern. Ningún símbolo de la capa choca con uno del RM. `memcpy` y `memset` los define el propio RM.
+Medido con `kernel/xnu/build_layer.sh`: de los 426, la capa ya define 343 y faltan 83 (uno es `__bzero`, que da XNU). Fuera de sí misma, el lado NVIDIA solo necesita 62 funciones de `nvxnu_kpi.h` y `memcmp`, que exporta libkern. Ningún símbolo de la capa choca con uno del RM. `memcpy` y `memset` los define el propio RM.
 
 ## Declaraciones exactas
 
@@ -109,13 +110,45 @@ Las cabeceras de NVIDIA y las de `Kernel.framework` no conviven en la misma unid
   - `nv_emit_tracepoint_gpu_op_event` valida el nivel como Linux y no emite nada, porque no hay tracepoints.
   - `nv_acquire_fabric_mgmt_cap` responde `NV_ERR_INSUFFICIENT_PERMISSIONS`, porque sin NVLink no hay capacidad que conceder.
 
+## Dispositivo, primera parte (quinto tramo)
+
+- **PCI** (`src/nvxnu_pci.c`). El "handle" PCI del RM es el `IOPCIDevice` del lado XNU (`kpi/nvxnu_kpi_iokit.cpp`). La tabla del lado XNU lo retiene hasta que el kext se detiene, porque el RM guarda el handle mientras viva el dispositivo y nunca avisa de que ha terminado.
+  - Buscar un dispositivo solo es posible en un hilo. Desde contexto atómico devuelve `NULL`.
+  - Lecturas y escrituras de 1, 2 y 4 bytes llegan hasta 4 KiB (espacio extendido de PCIe), como `NV_PCIE_CFG_MAX_OFFSET` en Linux. Más allá: `NV_ERR_NOT_SUPPORTED` y todo unos. Un acceso que falla se lee como todo unos, igual que un dispositivo caído en Linux.
+  - macOS en x86 tiene un único segmento PCI, así que el dominio debe ser 0.
+- **DVSEC de NVIDIA.** `nv_pci_read_gpu_pdi_from_dvsec` recorre la cadena de capacidades extendidas con el mismo límite de pasos y los mismos códigos de error que Linux: ciclo, desplazamiento mal alineado, capacidad corta, PDI 0 o todo unos. Es código propio, no copiado. `nv_pci_cxl_set_caching` informa de que no hay DVSEC de CXL, como Linux en una GPU de escritorio.
+- **Lo que macOS no tiene, dicho tal cual.**
+  - Quitar un dispositivo PCI: no hay KPI para sacarlo del IORegistry, así que `os_pci_remove_supported` es falso.
+  - Atómicas de PCIe hacia el host: requieren comprobar todos los puentes hasta el puerto raíz, y eso aún no está escrito. Responde `NOT_SUPPORTED` y el RM usa su alternativa. Se revisará en K1.
+  - GPUDirect RDMA: sin mapeos entre dispositivos, ninguna topología lo admite.
+  - S0ix y s2idle: macOS en x86 duerme con S3.
+  - SMBIOS: macOS lo publica en el IORegistry, no como una dirección física que el kext pueda entregar. Responde `NOT_SUPPORTED` y deja el aviso de stub. Se revisará en K1.
+- **Puertos de E/S.** Las instrucciones `in` y `out` de x86, igual que Linux. El arnés no las ejecuta, porque en el host requieren privilegios.
+- **Plataforma.**
+  - Portátil: el modelo que publica la plataforma contiene "Book". En un Hackintosh es el modelo SMBIOS que fija OpenCore.
+  - Versión: la de Darwin, más el texto de versión del kernel.
+  - Arranque UEFI: siempre, con firmware de Apple o con OpenCore.
+  - RM abierto: sí.
+  - Interrupciones de SoC (solo Tegra): no hay ninguna, así que se responde lo mismo que Linux sin una en curso.
+- **Colas de trabajo** (`src/nvxnu_workq.c`).
+  - Cada cola es FIFO y la atiende un hilo del kernel propio, que llama a `rm_execute_work_item`, como `nv_kthread_q`.
+  - La cola global vive entre `nvxnu_layer_init` y `nvxnu_layer_fini`. Cada GPU tiene la suya.
+  - Encolar funciona desde contexto atómico, porque usa el pool.
+  - Vaciar la cola espera a todo lo encolado antes, informa de un vaciado por descarga a los elementos que espera, y se niega desde contexto atómico (como Linux) y desde el propio hilo de la cola (se esperaría a sí mismo).
+- **Hilos.** `os_get_current_thread` da el identificador del hilo Mach, y 0 dentro de la ISR o de una sección atómica de temporizador, como Linux en `in_interrupt()`. `os_schedule` duerme 1 ms, o devuelve `ILLEGAL_ACTION` en atómico.
+- **Búsqueda de dispositivos.**
+  - Las GPU forman una lista que se recorre por dominio, bus y ranura.
+  - El dispositivo de control es propio de la capa.
+  - Una GPU es accesible si el proceso que llama tiene abierta una conexión RMT con ella. Linux pregunta lo mismo con ficheros abiertos.
+  - La información de SO de un cliente es su conexión, y solo coincide con la GPU de esa conexión mientras siga abierta.
+
 ## Arnés de conformidad (D-K14)
 
 `kernel/xnu/host/run_conformance.sh` compila el lado NVIDIA para el host, con los mismos defines e includes del RM. Lo enlaza con `host/nvxnu_kpi_host.c`, que implementa `nvxnu_kpi.h` con pthreads, y ejecuta `host/test_conformance.c` con ASan y UBSan.
 
 Las pruebas cambian el contexto como lo vería la capa: interrupciones desactivadas, o dentro de `rm_isr`. Después comparan cada código de retorno con el de `kernel-open` en ese contexto. No simulan ni la GPU ni el RM.
 
-**Resultado: 115 de 115.** Las comprobaciones cubren:
+**Resultado: 196 de 196.** Las comprobaciones cubren:
 - `os_alloc_mem`, con sus límites y el pool atómico;
 - mutex, semáforos y rwlock, en hilo, en atómico y dentro de `rm_isr`;
 - el spinlock, que devuelve `EFLAGS.IF` y restaura las interrupciones;
@@ -126,9 +159,13 @@ Las pruebas cambian el contexto como lo vería la capa: interrupciones desactiva
 - el proceso, los derechos y los fallos de `copyin`/`copyout`;
 - que el boot-arg llega al intérprete del RM y que se escriben todas las entradas de `nv_parms`;
 - los temporizadores (disparo, cancelación, contexto atómico del callback), los eventos con y sin datos, la búsqueda de conexiones y los locks de mmap;
+- el espacio de configuración PCI (anchos, límites, fallos), el recorrido del DVSEC de NVIDIA con sus siete casos de error, y las respuestas de plataforma;
+- las colas de trabajo (orden, encolado atómico, vaciado por descarga, vaciado desde la propia cola, cola por GPU), los identificadores de hilo y la búsqueda de dispositivos;
 - un stub que registra su primera llamada una sola vez.
 
-Para `os_registry_init` y `os_dbg_init`, la prueba registra las llamadas a las entradas del registro del RM (`rm_parse_option_string`, `rm_write_registry_*`) y a sus callbacks de temporizador (`rm_run_rc_callback`, `rm_run_nano_timer_callback`). Esos registradores solo existen en el test y no simulan el RM.
+El espacio de configuración del arnés es un arreglo de 4 KiB que el propio test rellena. Sirve para probar el código que lo recorre; no es una GPU.
+
+Para `os_registry_init` y `os_dbg_init`, la prueba registra las llamadas a las entradas del registro del RM (`rm_parse_option_string`, `rm_write_registry_*`), a sus callbacks de temporizador (`rm_run_rc_callback`, `rm_run_nano_timer_callback`) y a `rm_execute_work_item`. Esos registradores solo existen en el test y no simulan el RM.
 
 ## Cómo se reproduce
 
