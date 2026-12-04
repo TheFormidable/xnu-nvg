@@ -510,6 +510,12 @@ static int optional_load(unsigned id) {
             set_error("late link path %s", m->name); return optional_fail(k);
         }
         note("optional %s dladdr path %s", m->name, full);
+        /* LaunchNGXUpdater forks only to exec nvidia-ngx-updater: its fork call site (by the module's verified
+         * SHA-256) gets a real child from fork_exec_bridge.c instead of the refusal that leaked its pipe. */
+        int (*fx)(const char *, uintptr_t, size_t) = dlsym(M.abi, "nvg_fork_exec_module");
+        if (!fx) { set_error("ABI runtime without the fork-for-exec bridge (rebuild libnvg_abi)"); return optional_fail(k); }
+        int armed = fx(m->sha, (uintptr_t)m->base, (size_t)m->span);
+        note("optional %s fork-for-exec sites armed=%d", m->name, armed);
     }
     if (publish(m->id)) { set_error("late link publish"); return optional_fail(k); }
     /* The host unwinder must see the module's frames before any of its code runs: rtcore throws and catches

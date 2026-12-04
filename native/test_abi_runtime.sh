@@ -149,10 +149,15 @@ fi
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c fork_bridge.c test_fork_bridge.c -o ../build/test_fork_bridge
 ../build/test_fork_bridge
 
+# Stage 149: LaunchNGXUpdater's fork-for-exec gets a real child (nvg-exec-child) and closes its pipe.
+"${compiler[@]}" -std=c11 -O2 -Wall -Wextra -Werror nvg_exec_child.c -o ../build/nvg-exec-child
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c fork_bridge.c fork_exec_bridge.c test_fork_exec_bridge.c -o ../build/test_fork_exec_bridge
+../build/test_fork_exec_bridge 2>/dev/null
+
 # Stage 146: deferred optional module in the link namespace; ABI adapters of the optional libcuda module.
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread link_bridge.c test_link_defer.c -o ../build/test_link_defer
 ../build/test_link_defer
 if [ "$(uname -s)" = Darwin ]; then
-  "${compiler[@]}" -std=c11 -O2 -fno-builtin -Wall -Wextra -Werror -pthread linux_runtime.c pthread_bridge.c thread_bridge.c numeric_bridge.c fs_bridge.c stdio_bridge.c link_bridge.c fd_vm_bridge.c vfd.c guest_fd.c uvm_fd.c guest_consumers.c guest_events.c guest_entry.c signal_bridge.c sem_bridge.c text_time_bridge.c path_bridge.c system_bridge.c locale_bridge.c random_bridge.c process_bridge.c jump_bridge.c spawn_bridge.c syscall_bridge.c fault_bridge.c pending_guard.c backtrace_bridge.c fork_bridge.c optional_bridge.c nvrm_backend.c rmt_fable.c rmt_xnvg.c rmt_table.c test_optional_bridge.c -lm "${iconv_lib[@]}" -framework IOKit -framework CoreFoundation -o ../build/test_optional_bridge
+  "${compiler[@]}" -std=c11 -O2 -fno-builtin -Wall -Wextra -Werror -pthread linux_runtime.c pthread_bridge.c thread_bridge.c numeric_bridge.c fs_bridge.c stdio_bridge.c link_bridge.c fd_vm_bridge.c vfd.c guest_fd.c uvm_fd.c guest_consumers.c guest_events.c guest_entry.c signal_bridge.c sem_bridge.c text_time_bridge.c path_bridge.c system_bridge.c locale_bridge.c random_bridge.c process_bridge.c jump_bridge.c spawn_bridge.c syscall_bridge.c fault_bridge.c pending_guard.c backtrace_bridge.c fork_bridge.c fork_exec_bridge.c optional_bridge.c nvrm_backend.c rmt_fable.c rmt_xnvg.c rmt_table.c test_optional_bridge.c -lm "${iconv_lib[@]}" -framework IOKit -framework CoreFoundation -o ../build/test_optional_bridge
   ../build/test_optional_bridge 2>/dev/null
 fi
