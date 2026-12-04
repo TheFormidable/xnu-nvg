@@ -142,6 +142,16 @@ Las cabeceras de NVIDIA y las de `Kernel.framework` no conviven en la misma unid
   - Una GPU es accesible si el proceso que llama tiene abierta una conexión RMT con ella. Linux pregunta lo mismo con ficheros abiertos.
   - La información de SO de un cliente es su conexión, y solo coincide con la GPU de esa conexión mientras siga abierta.
 
+## D-K18. Solo KPI que un kext de terceros puede enlazar
+
+El lado XNU ya compila en el Mac (SDK 26.5, kernel 25G342). Cada símbolo que pide se comprobó contra los symbol sets del kernel (`__LINKINFO,__symbolsets`):
+- **Permitidos:** com.apple.kpi.mach, .bsd, .libkern e .iokit.
+- **Con aviso:** com.apple.kpi.unsupported. Hoy solo `cpu_number`; Apple no garantiza que siga entre versiones.
+- **Prohibido:** com.apple.kpi.private. Se sustituyeron `thread_call_cancel_wait` (la espera del callback en curso se hace en la capa), `thread_call_allocate_with_priority` (`thread_call_allocate`, que ya da prioridad alta), `kauth_cred_issuser` (uid 0) y `PE_current_console` (`IOPlatformExpert::getConsoleInfo`).
+- **De otros kexts:** los métodos de `IOPCIDevice` los exporta com.apple.iokit.IOPCIFamily. El kext lo declarará en `OSBundleLibraries` en K1.
+- **Estático:** `OSKextGetCurrentIdentifier` viene de `libkmod.a` del SDK.
+- **Compilación:** el lado XNU se compila con `-DKERNEL` y las cabeceras de `Kernel.framework`. El SDK marca `IOPCIDevice` como obsoleto en favor de PCIDriverKit, que es para drivers en espacio de usuario; un kext que maneja una GPU solo tiene esa clase, así que el aviso se silencia solo en ese fichero.
+
 ## Arnés de conformidad (D-K14)
 
 `kernel/xnu/host/run_conformance.sh` compila el lado NVIDIA para el host, con los mismos defines e includes del RM. Lo enlaza con `host/nvxnu_kpi_host.c`, que implementa `nvxnu_kpi.h` con pthreads, y ejecuta `host/test_conformance.c` con ASan y UBSan.

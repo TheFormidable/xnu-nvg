@@ -92,6 +92,31 @@ int  nvxnu_kpi_copyin(const void *user_src, void *kernel_dst, unsigned long long
 int  nvxnu_kpi_copyout(const void *kernel_src, void *user_dst, unsigned long long n);  /* 0 done, -1 fault */
 unsigned long long nvxnu_kpi_max_user_va(void);
 
+/* --- memory for the GPU and mappings: thread context, may block ------------------------------------------------
+ * cache: NVXNU_CACHE_WB (write-back), NVXNU_CACHE_UC (uncached), NVXNU_CACHE_WC (write-combined). */
+#define NVXNU_CACHE_WB 0
+#define NVXNU_CACHE_UC 1
+#define NVXNU_CACHE_WC 2
+/* Wired memory below phys_mask, mapped in the kernel with that cache mode: the handle, and *kva. contiguous: one
+ * physically contiguous run aligned to align. NULL on failure. */
+void *nvxnu_kpi_mem_alloc(unsigned long long size, unsigned long long align, int contiguous,
+                          unsigned long long phys_mask, int cache, void **kva);
+void  nvxnu_kpi_mem_free(void *mem);
+int   nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long long *phys);  /* CPU physical; 0 ok */
+/* Physical pages (RAM or device) mapped virtually contiguous in the kernel: the address, and *map to unmap. */
+void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned int count, int cache, void **map);
+void *nvxnu_kpi_map_range(unsigned long long phys, unsigned long long size, int cache, void **map);
+void  nvxnu_kpi_unmap(void *map);
+/* The calling task's pages, wired until unwired: a handle, NULL if any page is not mapped (or not writable). */
+void *nvxnu_kpi_user_wire(unsigned long long uaddr, unsigned long long size, int write);
+int   nvxnu_kpi_user_page_phys(void *wired, unsigned long long index, unsigned long long *phys);  /* 0 ok */
+void  nvxnu_kpi_user_unwire(void *wired);
+/* Device DMA through the platform's mapper when there is one (IODMACommand): per-page bus addresses (one when
+ * contiguous) for physical pages. A handle, NULL on failure. */
+void *nvxnu_kpi_dma_map(void *os_device, const unsigned long long *phys, unsigned long long count, int contiguous,
+                        int read_only, unsigned long long *bus);
+void  nvxnu_kpi_dma_unmap(void *dma);
+
 /* --- PCI: a device handle is the XNU side's IOPCIDevice, retained until nvxnu_kpi_pci_release_all ---------- */
 void *nvxnu_kpi_pci_find(unsigned int domain, unsigned int bus, unsigned int slot, unsigned int function,
                          unsigned short *vendor, unsigned short *device);   /* thread context; NULL if absent */
