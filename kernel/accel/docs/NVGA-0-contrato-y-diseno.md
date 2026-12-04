@@ -181,8 +181,17 @@ Nadie espera para siempre: un hold abierto y nunca armado se abandona a los 2 s,
 
 ## 6. Contexto de ejecución y locks
 
-- Las llamadas del user client y de la familia entran con el lock de la familia (`acceleratorDidLock`/`WillUnlock`); el núcleo no tiene locks propios.
-- Los callbacks de la KAPI (semáforo alcanzado, vblank) llegan en contexto de NVKMS: se encolan al workloop del acelerador, que toma el lock y llama a `nvga_ready`/`nvga_present_vblank`. Nunca se llama a la KAPI con el lock de la familia tomado si la KAPI puede bloquear **[P: revisar con NVGDisplay qué funciones bloquean]**.
+Contextos de la KAPI 620.70.06, leídos en el código oficial por el hilo NVGDisplay (PR #27) **[C]**:
+
+| entrada | contexto | regla en NVGA |
+|---|---|---|
+| `exportMemory`, `importMemory`, `importSemaphoreSurface` y el camino de sincronización | hacen `nvkms_copyin` de sus parámetros privados desde la tarea del hilo que llama | se llaman **solo en el hilo del proceso** (método del user client), nunca desde un workloop ni un `thread_call`, donde la tarea es `kernel_task` |
+| callback de vblank (`registerVblankIntrCallback`) | hilo de trabajo de NVKMS con `nvkms_lock` tomado | solo encola trabajo al workloop del acelerador |
+| `eventCallback` | mismo hilo, sin `nvkms_lock` | solo encola |
+| callback de semaphore surface (`registerSemaphoreSurfaceCallback`) | lo invoca el RM al notificar el evento (`NVOS10_EVENT_KERNEL_CALLBACK_EX`): en NVGRM, la mitad inferior de la interrupción en el workloop de la GPU, quizá con spinlocks del RM | atómico: sin bloquear, sin IOLock, sin KAPI; solo `thread_call_enter`/`IOEventSource`. El objeto del callback deja de existir al volver |
+| cualquier otra función de la KAPI | duerme (`nvkms_pm_lock`, `nvkms_lock`, RM) | se puede llamar con un lock de NVGA tomado solo si ningún callback toma ese lock |
+
+Regla de NVGA: las llamadas del user client y de la familia entran con el lock de la familia (`acceleratorDidLock`/`WillUnlock`), y el núcleo no tiene locks propios. Los callbacks nunca toman el lock de la familia: encolan al workloop del acelerador, y es ese workloop el que toma el lock y llama a `nvga_ready`/`nvga_present_vblank`. Así no hay bloqueo cruzado con `nvkms_lock`.
 
 ## 7. Lo que NVGA necesita de los otros hilos
 
