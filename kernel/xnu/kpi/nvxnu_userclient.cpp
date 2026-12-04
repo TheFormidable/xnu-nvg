@@ -134,6 +134,8 @@ void XnuNvgRMT::free(void)
 }
 
 /* R3: copy in, run the escape, copy back (unless the copy-in itself failed), as nvidia_ioctl. */
+static volatile UInt32 memMapLogged;  /* mapRM logged its first mapping of system memory through its buffer */
+
 static uint64_t rm_escape(void *conn, task_t task, uint32_t escape, mach_vm_address_t uaddr, uint64_t size)
 {
     IOMemoryDescriptor *md;
@@ -192,8 +194,21 @@ uint64_t XnuNvgRMT::mapRM(uint64_t length, uint64_t flags, uint64_t *address)
         return NVXNU_ENOMEM;
     }
     m->rm = rm;
-    m->umap = nvxnu_kpi_map_user(task, (const unsigned long long *)rm->ranges, rm->count, rm->cache,
-                                 rm->read_only || (flags & RMT_MAP_READ_ONLY), (unsigned long long *)&m->address);
+    m->umap = nullptr;
+    if (rm->mem != nullptr) {  /* system memory in one piece: its own buffer, not its pages one by one */
+        m->umap = nvxnu_kpi_map_user_mem(task, rm->mem, rm->mem_offset, len, rm->cache,
+                                         rm->read_only || (flags & RMT_MAP_READ_ONLY), (unsigned long long *)&m->address);
+        if (m->umap == nullptr) {  /* the pages one by one, as before */
+            IOLog("XnuNvgRM: mapping %llu bytes of system memory through its buffer failed; mapping its pages\n",
+                  (unsigned long long)len);
+            (void)nvxnu_rmt_map_ranges(rm, len);
+        } else if (OSCompareAndSwap(0, 1, &memMapLogged)) {  /* once per boot: the new path is in use */
+            IOLog("XnuNvgRM: system memory mapped through its buffer (first: %llu bytes)\n", (unsigned long long)len);
+        }
+    }
+    if (m->umap == nullptr && rm->mem == nullptr)
+        m->umap = nvxnu_kpi_map_user(task, (const unsigned long long *)rm->ranges, rm->count, rm->cache,
+                                     rm->read_only || (flags & RMT_MAP_READ_ONLY), (unsigned long long *)&m->address);
     if (m->umap == nullptr) {
         nvxnu_rmt_map_put(rm);
         IOFree(m, sizeof(*m));
