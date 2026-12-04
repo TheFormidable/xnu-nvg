@@ -1,0 +1,427 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Host tests of nvg-core against what the RTX 5050 reported (metal/caps/ files of 620.70.06, probe windows 1-3). */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "nvg_core.h"
+
+static int fails, checks;
+#define CHECK(c, ...) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+static const struct nvg_format *by_name(const char *name)
+{
+    for (size_t i = 0; i < nvg_format_count(); i++)
+        if (!strcmp(nvg_format_at(i)->name, name)) return nvg_format_at(i);
+    return NULL;
+}
+static struct nvg_texture_desc tex(const char *fmt, uint32_t type, uint64_t w, uint64_t h, uint32_t usage)
+{
+    struct nvg_texture_desc d = { 0 };
+    const struct nvg_format *f = by_name(fmt);
+    d.pixel_format = f ? f->mtl : 0;
+    d.type = type; d.width = w; d.height = h; d.depth = 1; d.mipmaps = 1; d.array_length = 1; d.samples = 1;
+    d.storage = NVG_MTL_STORAGE_PRIVATE; d.usage = usage;
+    return d;
+}
+
+static struct nvg_check chk(const char *fmt, uint32_t type, uint64_t w, uint64_t h, uint32_t usage)
+{
+    struct nvg_texture_desc d = tex(fmt, type, w, h, usage);
+    return nvg_check_texture(&d);
+}
+
+static void test_formats(void)
+{
+    uint32_t prev = 0;
+    int astc = 0, bc = 0;
+    for (size_t i = 0; i < nvg_format_count(); i++) {
+        const struct nvg_format *f = nvg_format_at(i);
+        CHECK(i == 0 || f->mtl > prev, "table not sorted at %s", f->name);
+        prev = f->mtl;
+        CHECK(nvg_format_lookup(f->mtl) == f, "lookup %u", f->mtl);
+        if (f->cls == NVG_FMT_ASTC) { astc++; CHECK(!f->vk && !f->vk_features, "ASTC %s must have no driver format", f->name); }
+        if (f->cls == NVG_FMT_BC) { bc++; CHECK(f->vk && f->vk_features == 0x1d401u, "BC %s features 0x%x", f->name, f->vk_features); }
+        if ((f->cls == NVG_FMT_PLAIN && f->mtl != 1) || f->cls == NVG_FMT_DEPTH) CHECK(f->vk != 0, "%s has no VkFormat", f->name);
+        if (f->cls == NVG_FMT_ETC || f->cls == NVG_FMT_PVRTC || f->cls == NVG_FMT_APPLE) CHECK(!f->vk_features, "%s", f->name);
+    }
+    CHECK(astc == 42, "ASTC formats %d", astc);   /* 14 block sizes x (LDR, sRGB, HDR) */
+    CHECK(bc == 14, "BC formats %d", bc);
+    CHECK(!nvg_format_lookup(0) && !nvg_format_lookup(9999), "invalid lookups");
+    const struct nvg_format *f = nvg_format_lookup(70);
+    CHECK(f && !strcmp(f->name, "RGBA8Unorm") && f->vk == 37 && f->vk_features == 0x1dd83u, "RGBA8Unorm");
+    f = nvg_format_lookup(152);
+    CHECK(f && !strcmp(f->name, "BC7_RGBAUnorm") && f->vk == 145 && f->block_w == 4 && f->bytes_per_block == 16, "BC7");
+    f = nvg_format_lookup(261);
+    CHECK(f && (f->flags & NVG_FMT_STENCIL_VIEW) && f->vk == 130, "X32_Stencil8");
+    CHECK(nvg_supports_bc() && !nvg_supports_astc() && !nvg_supports_memoryless() && !nvg_supports_tile_shaders(), "device answers");
+    CHECK(nvg_sparse_tile_size_in_bytes() == 65536, "sparseTileSizeInBytes");
+}
+
+static void expect(struct nvg_check c, enum nvg_verdict v, const char *what)
+{
+    CHECK(c.verdict == v, "%s: verdict %d, want %d (%s)", what, c.verdict, v, c.why);
+    CHECK(c.why && *c.why, "%s: no reason", what);
+}
+
+static void test_rules(void)
+{
+    const uint32_t R = NVG_MTL_USAGE_SHADER_READ, W = NVG_MTL_USAGE_SHADER_WRITE, RT = NVG_MTL_USAGE_RENDER_TARGET;
+    struct nvg_texture_desc d;
+
+    expect(chk("RGBA8Unorm", NVG_MTL_TEXTURE_2D, 1024, 1024, R | W | RT), NVG_OK, "RGBA8 RW RT");
+    expect(chk("BC7_RGBAUnorm", NVG_MTL_TEXTURE_2D, 1024, 1024, R), NVG_OK, "BC7 sampled");
+    d = tex("BC1_RGBA", NVG_MTL_TEXTURE_3D, 64, 64, R); d.depth = 16;
+    expect(nvg_check_texture(&d), NVG_OK, "BC1 3D");
+    expect(chk("Depth32Float", NVG_MTL_TEXTURE_2D, 1920, 1080, R | RT), NVG_OK, "D32F RT");
+
+    /* What the GPU does not have: reported, never emulated. */
+    const char *astc[] = { "ASTC_4x4_LDR", "ASTC_8x8_sRGB", "ASTC_12x12_HDR" };
+    for (int i = 0; i < 3; i++) {
+        struct nvg_check c = chk(astc[i], NVG_MTL_TEXTURE_2D, 256, 256, R);
+        expect(c, NVG_UNSUPPORTED, astc[i]);
+        CHECK(strstr(c.why, "ASTC") && strstr(c.why, "BC1-BC7"), "ASTC reason: %s", c.why);
+    }
+    expect(chk("ETC2_RGB8", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "ETC2");
+    expect(chk("EAC_R11Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "EAC");
+    expect(chk("PVRTC_RGBA_4BPP", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "PVRTC");
+    expect(chk("B5G6R5Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "B5G6R5");
+    expect(chk("BGRA10_XR", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "BGRA10_XR");
+    expect(chk("A8Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_PENDING, "A8Unorm");
+    expect(chk("GBGR422", NVG_MTL_TEXTURE_2D, 256, 256, R), NVG_UNSUPPORTED, "GBGR422");
+    d = tex("RGBA8Unorm", NVG_MTL_TEXTURE_2D, 256, 256, RT); d.storage = NVG_MTL_STORAGE_MEMORYLESS;
+    expect(nvg_check_texture(&d), NVG_UNSUPPORTED, "memoryless texture");
+
+    /* Metal's own validation. */
+    expect(chk("BC7_RGBAUnorm", NVG_MTL_TEXTURE_2D, 256, 256, R | RT), NVG_INVALID, "BC7 RT");
+    expect(chk("BC3_RGBA", NVG_MTL_TEXTURE_2D, 256, 256, R | W), NVG_INVALID, "BC3 write");
+    d = tex("BC1_RGBA", NVG_MTL_TEXTURE_2D_MS, 256, 256, R); d.samples = 4;
+    expect(nvg_check_texture(&d), NVG_INVALID, "BC1 MSAA");
+    d = tex("RGBA8Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R); d.samples = 4;
+    expect(nvg_check_texture(&d), NVG_INVALID, "2D with samples");
+    d = tex("RGBA8Unorm", NVG_MTL_TEXTURE_2D_MS, 256, 256, RT); d.samples = 3;
+    expect(nvg_check_texture(&d), NVG_INVALID, "3 samples");
+    d = tex("RGBA8Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R); d.mipmaps = 10;
+    expect(nvg_check_texture(&d), NVG_INVALID, "too many mips");
+    d.mipmaps = 9;
+    expect(nvg_check_texture(&d), NVG_OK, "full mip chain");
+    d = tex("RGBA8Unorm", NVG_MTL_TEXTURE_CUBE, 256, 128, R);
+    expect(nvg_check_texture(&d), NVG_INVALID, "non-square cube");
+    expect(chk("Depth32Float", NVG_MTL_TEXTURE_3D, 64, 64, R), NVG_INVALID, "3D depth");
+    d = tex("RGBA8Unorm", NVG_MTL_TEXTURE_2D, 256, 256, R); d.pixel_format = 0;
+    expect(nvg_check_texture(&d), NVG_INVALID, "invalid format");
+
+    /* The driver's feature bits decide usage: sRGB colour is not a storage image on this driver (0x1dd81). */
+    expect(chk("RGBA8Unorm_sRGB", NVG_MTL_TEXTURE_2D, 64, 64, R | W), NVG_UNSUPPORTED, "sRGB write");
+    expect(chk("RGBA8Unorm_sRGB", NVG_MTL_TEXTURE_2D, 64, 64, R | RT), NVG_OK, "sRGB RT");
+
+    /* Sparse. */
+    d = tex("RGBA8Unorm", NVG_MTL_TEXTURE_2D, 16384, 16384, R); d.sparse = 1; d.sparse_page_size = NVG_MTL_SPARSE_PAGE_64; d.mipmaps = 15;
+    expect(nvg_check_texture(&d), NVG_OK, "sparse RGBA8 64K");
+    d.sparse_page_size = NVG_MTL_SPARSE_PAGE_16; expect(nvg_check_texture(&d), NVG_UNSUPPORTED, "sparse 16K pages");
+    d.sparse_page_size = NVG_MTL_SPARSE_PAGE_256; expect(nvg_check_texture(&d), NVG_PENDING, "sparse 256K pages");
+    d.sparse_page_size = NVG_MTL_SPARSE_PAGE_64; d.storage = NVG_MTL_STORAGE_SHARED;
+    expect(nvg_check_texture(&d), NVG_INVALID, "sparse shared");
+    d = tex("Depth32Float", NVG_MTL_TEXTURE_2D_MS, 1024, 1024, RT); d.samples = 4; d.sparse = 1; d.sparse_page_size = NVG_MTL_SPARSE_PAGE_64;
+    expect(nvg_check_texture(&d), NVG_UNSUPPORTED, "sparse MSAA depth");
+    d = tex("Depth32Float_Stencil8", NVG_MTL_TEXTURE_2D, 1024, 1024, RT); d.sparse = 1; d.sparse_page_size = NVG_MTL_SPARSE_PAGE_64;
+    expect(nvg_check_texture(&d), NVG_PENDING, "sparse depth+stencil");
+    d = tex("ASTC_4x4_LDR", NVG_MTL_TEXTURE_2D, 1024, 1024, R); d.sparse = 1; d.sparse_page_size = NVG_MTL_SPARSE_PAGE_64;
+    expect(nvg_check_texture(&d), NVG_UNSUPPORTED, "sparse ASTC");
+
+    struct nvg_heap_desc h = { NVG_MTL_HEAP_SPARSE, NVG_MTL_STORAGE_PRIVATE, 64u << 20, NVG_MTL_SPARSE_PAGE_64 };
+    expect(nvg_check_heap(&h), NVG_OK, "sparse heap");
+    h.sparse_page_size = NVG_MTL_SPARSE_PAGE_16; expect(nvg_check_heap(&h), NVG_UNSUPPORTED, "sparse heap 16K");
+    h.sparse_page_size = 7; expect(nvg_check_heap(&h), NVG_INVALID, "sparse heap bad page size");
+    h.type = NVG_MTL_HEAP_PLACEMENT; h.storage = NVG_MTL_STORAGE_MEMORYLESS; expect(nvg_check_heap(&h), NVG_UNSUPPORTED, "memoryless heap");
+    h.storage = NVG_MTL_STORAGE_SHARED; expect(nvg_check_heap(&h), NVG_OK, "placement heap");
+
+    struct nvg_render_pass_tile t = { 0 };
+    expect(nvg_check_render_pass_tile(&t), NVG_OK, "no tile memory");
+    t.tile_width = 32; t.tile_height = 32; expect(nvg_check_render_pass_tile(&t), NVG_UNSUPPORTED, "tile size");
+    t.tile_width = t.tile_height = 0; t.imageblock_sample_length = 32;
+    struct nvg_check c = nvg_check_render_pass_tile(&t);
+    expect(c, NVG_UNSUPPORTED, "imageblocks");
+    CHECK(strstr(c.why, "imageblock") != NULL, "imageblock reason: %s", c.why);
+    t.imageblock_sample_length = 0; t.threadgroup_memory_length = 1024; expect(nvg_check_render_pass_tile(&t), NVG_UNSUPPORTED, "tile threadgroup memory");
+}
+
+/* Every SPARSE_FMT line of window 1: the rules agree with the driver, and one tile is one 64 KiB block. */
+static void test_sparse_vectors(const char *path)
+{
+    FILE *fp = fopen(path, "r");
+    CHECK(fp != NULL, "cannot open %s", path);
+    if (!fp) return;
+    char line[512];
+    int lines = 0, tiles = 0;
+    while (fgets(line, sizeof line, fp)) {
+        char name[64], shape[16];
+        int image;
+        if (sscanf(line, "SPARSE_FMT %63s %15s image=%d", name, shape, &image) != 3) continue;
+        lines++;
+        const struct nvg_format *f = by_name(name);
+        CHECK(f != NULL, "unknown format %s", name);
+        if (!f) continue;
+        uint32_t samples = 1, type = NVG_MTL_TEXTURE_2D;
+        if (!strcmp(shape, "3D")) type = NVG_MTL_TEXTURE_3D;
+        else if (shape[2] == 'x') { samples = (uint32_t)atoi(shape + 3); type = NVG_MTL_TEXTURE_2D_MS; }
+        struct nvg_texture_desc d = tex(name, type, 1024, 1024, NVG_MTL_USAGE_SHADER_READ);
+        d.samples = samples; d.sparse = 1; d.sparse_page_size = NVG_MTL_SPARSE_PAGE_64;
+        if (type == NVG_MTL_TEXTURE_3D) d.depth = 64;
+        struct nvg_check c = nvg_check_texture(&d);
+        const char *a = strstr(line, "aspects=");
+        int aspects = a ? atoi(a + 8) : 0;
+        if (image != 0) {
+            /* The driver refuses the image: ASTC (no decoder) or BC multisample (invalid in Metal too). */
+            CHECK(c.verdict == NVG_UNSUPPORTED || c.verdict == NVG_INVALID, "%s %s: driver refuses, rules say %d", name, shape, c.verdict);
+            continue;
+        }
+        if (!aspects) {
+            CHECK(c.verdict == NVG_UNSUPPORTED, "%s %s: no sparse aspects, rules say %d (%s)", name, shape, c.verdict, c.why);
+            continue;
+        }
+        if (aspects == 1) CHECK(c.verdict == NVG_OK, "%s %s: driver offers sparse, rules say %d (%s)", name, shape, c.verdict, c.why);
+        for (const char *p = strstr(line, "[aspect="); p; p = strstr(p + 1, "[aspect=")) {
+            unsigned asp, gw, gh, gd;
+            if (sscanf(p, "[aspect=0x%x granularity=%ux%ux%u", &asp, &gw, &gh, &gd) != 4) continue;
+            uint64_t bytes = f->bytes_per_block;
+            if (asp == 0x4) bytes = 1;                                 /* stencil aspect */
+            else if (asp == 0x2 && (f->flags & NVG_FMT_HAS_STENCIL)) bytes = f->bytes_per_block - 1;
+            uint64_t blocks = (uint64_t)(gw / f->block_w) * (gh / f->block_h) * gd;
+            CHECK(blocks * bytes * samples == NVG_SPARSE_PAGE, "%s %s: granularity %ux%ux%u is %llu bytes", name, shape, gw, gh, gd,
+                  (unsigned long long)(blocks * bytes * samples));
+            tiles++;
+        }
+    }
+    fclose(fp);
+    CHECK(lines == 112, "SPARSE_FMT lines %d", lines);
+    CHECK(tiles == 71, "granularities checked %d", tiles);
+    printf("sparse vectors: %d lines, %d granularities = 64 KiB\n", lines, tiles);
+}
+
+/* The mip tail the driver reported (probe P2, window 2): starts at the first level smaller than one tile in any
+ * dimension, and sits after the tiles of the earlier levels in (level, layer, z, y, x) order. */
+static uint32_t first_level_below(uint32_t w, uint32_t h, uint32_t d, uint32_t gw, uint32_t gh, uint32_t gd, uint32_t mips)
+{
+    for (uint32_t m = 0; m < mips; m++) {
+        uint32_t mw = w >> m ? w >> m : 1, mh = h >> m ? h >> m : 1, md = d >> m ? d >> m : 1;
+        if (mw < gw || mh < gh || md < gd) return m;
+    }
+    return mips;
+}
+static void test_tail_vectors(void)
+{
+    struct { const char *what; uint32_t w, h, d, mips, gw, gh, gd, lod; uint64_t size, offset, total; } v[] = {
+        { "RGBA8 16384", 16384, 16384, 1, 15, 128, 128, 1, 8, 65536, 1431633920ull, 1431699456ull },
+        { "RGBA16F 8192", 8192, 8192, 1, 14, 128, 64, 1, 7, 65536, 0, 0 },
+        { "BC7 8192", 8192, 8192, 1, 14, 256, 256, 1, 6, 65536, 0, 0 },
+        { "BC1 8192", 8192, 8192, 1, 14, 512, 256, 1, 5, 65536, 0, 0 },
+        { "RGBA8 3D 512", 512, 512, 512, 10, 32, 32, 16, 5, 65536, 0, 0 },
+        { "D32F no mips", 4096, 4096, 1, 1, 128, 128, 1, 1, 0, 0, 0 },
+    };
+    struct nvg_sparse_heap *heap = nvg_sparse_heap_create(1ull << 30);
+    for (size_t i = 0; i < sizeof v / sizeof v[0]; i++) {
+        CHECK(first_level_below(v[i].w, v[i].h, v[i].d, v[i].gw, v[i].gh, v[i].gd, v[i].mips) == v[i].lod, "%s: tail rule", v[i].what);
+        struct nvg_sparse_layout l = { v[i].w, v[i].h, v[i].d, v[i].mips, 1, v[i].gw, v[i].gh, v[i].gd, v[i].lod, v[i].size, v[i].offset, 0, 0 };
+        const char *why;
+        struct nvg_sparse_texture *t = nvg_sparse_texture_create(heap, &l, &why);
+        CHECK(t != NULL, "%s: %s", v[i].what, why);
+        if (!t) continue;
+        CHECK(nvg_sparse_first_mip_in_tail(t) == v[i].lod, "%s firstMipmapInTail", v[i].what);
+        CHECK(nvg_sparse_tail_size(t) == v[i].size, "%s tailSizeInBytes", v[i].what);
+        if (v[i].offset) {
+            uint64_t tiles = 0;
+            for (uint32_t m = 0; m < v[i].lod; m++) {
+                struct nvg_size s = nvg_sparse_mip_tiles(t, m);
+                tiles += s.width * s.height * s.depth;
+            }
+            CHECK(tiles * NVG_SPARSE_PAGE == v[i].offset, "%s: %llu tiles before the tail", v[i].what, (unsigned long long)tiles);
+            CHECK(v[i].offset + v[i].size == v[i].total, "%s image size", v[i].what);
+        }
+        nvg_sparse_texture_destroy(t);
+    }
+    nvg_sparse_heap_destroy(heap);
+}
+
+static struct nvg_region reg(uint64_t x, uint64_t y, uint64_t z, uint64_t w, uint64_t h, uint64_t d)
+{
+    struct nvg_region r = { { x, y, z }, { w, h, d } };
+    return r;
+}
+
+static void test_convert(void)
+{
+    struct nvg_size ts = { 128, 128, 1 };
+    struct nvg_region px = reg(100, 0, 0, 200, 129, 1), tl, back;
+    nvg_convert_sparse_pixel_regions(&px, &tl, ts, NVG_MTL_ALIGN_OUTWARD, 1);
+    CHECK(tl.origin.x == 0 && tl.size.width == 3 && tl.origin.y == 0 && tl.size.height == 2 && tl.size.depth == 1, "outward");
+    nvg_convert_sparse_pixel_regions(&px, &tl, ts, NVG_MTL_ALIGN_INWARD, 1);
+    CHECK(tl.origin.x == 1 && tl.size.width == 1 && tl.origin.y == 0 && tl.size.height == 1, "inward");
+    px = reg(10, 10, 0, 20, 20, 1);
+    nvg_convert_sparse_pixel_regions(&px, &tl, ts, NVG_MTL_ALIGN_INWARD, 1);
+    CHECK(tl.size.width == 0 && tl.size.height == 0, "inward inside one tile is empty");
+    tl = reg(2, 3, 0, 4, 1, 1);
+    nvg_convert_sparse_tile_regions(&tl, &back, ts, 1);
+    CHECK(back.origin.x == 256 && back.origin.y == 384 && back.size.width == 512 && back.size.height == 128 && back.size.depth == 1, "tile->pixel");
+}
+
+static void test_update(void)
+{
+    struct nvg_sparse_bind b[64];
+    size_t n;
+    const char *why;
+    /* 1000x1000 RGBA8, 10 levels, 128x128 tiles: level 0 is 8x8 tiles (the last ones 104 texels wide), the tail
+     * starts at level 3 (125 < 128). Tail offset = (64 + 16 + 4) tiles. */
+    struct nvg_sparse_heap *heap = nvg_sparse_heap_create(16 * NVG_SPARSE_PAGE);
+    struct nvg_sparse_layout l = { 1000, 1000, 1, 10, 1, 128, 128, 1, 3, 65536, 84 * 65536ull, 0, 0 };
+    struct nvg_sparse_texture *t = nvg_sparse_texture_create(heap, &l, &why);
+    CHECK(t != NULL, "create: %s", why);
+    if (!t) return;
+    CHECK(nvg_sparse_mip_tiles(t, 0).width == 8 && nvg_sparse_mip_tiles(t, 2).width == 2 && nvg_sparse_mip_tiles(t, 3).width == 0, "mip tiles");
+
+    struct nvg_region r = reg(0, 0, 0, 2, 2, 1);
+    uint32_t mip = 0, slice = 0;
+    struct nvg_check c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, &r, &mip, &slice, 1, NULL, 0, &n);
+    CHECK(c.verdict == NVG_OK && n == 4 && nvg_sparse_heap_free_pages(heap) == 16 && !nvg_sparse_is_mapped(t, 0, 0, 0, 0, 0), "count only");
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, &r, &mip, &slice, 1, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 4 && nvg_sparse_heap_free_pages(heap) == 12, "map 2x2: %s n=%zu", c.why, n);
+    CHECK(b[0].x == 0 && b[0].y == 0 && b[0].w == 128 && b[0].h == 128 && b[0].d == 1 && b[0].page != NVG_NO_PAGE && !b[0].tail, "bind 0");
+    CHECK(b[3].x == 128 && b[3].y == 128, "bind 3");
+    CHECK(nvg_sparse_is_mapped(t, 0, 0, 1, 1, 0) && !nvg_sparse_is_mapped(t, 0, 0, 2, 0, 0), "residency");
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, &r, &mip, &slice, 1, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 0 && nvg_sparse_heap_free_pages(heap) == 12, "map again is a no-op");
+
+    /* Two overlapping regions in one call: each new tile once. */
+    struct nvg_region rr[2] = { reg(1, 1, 0, 2, 2, 1), reg(2, 2, 0, 1, 1, 1) };
+    uint32_t mm[2] = { 0, 0 }, ss[2] = { 0, 0 };
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, rr, mm, ss, 2, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 3 && nvg_sparse_heap_free_pages(heap) == 9, "overlap n=%zu", n);
+
+    /* The last tile of level 0 ends at the edge: 1000 - 7 * 128 = 104. */
+    r = reg(7, 7, 0, 1, 1, 1);
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, &r, &mip, &slice, 1, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 1 && b[0].x == 896 && b[0].w == 104 && b[0].h == 104, "edge tile w=%u", b[0].w);
+
+    /* Any region of a tail level maps the whole tail, once. */
+    struct nvg_region tr[2] = { reg(0, 0, 0, 1, 1, 1), reg(0, 0, 0, 1, 1, 1) };
+    uint32_t tm[2] = { 5, 9 };
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, tr, tm, ss, 2, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 1 && b[0].tail && b[0].resource_offset == 84 * 65536ull && b[0].size == 65536 && b[0].mip == 3,
+          "tail bind n=%zu off=%llu", n, (unsigned long long)b[0].resource_offset);
+    CHECK(nvg_sparse_is_mapped(t, 3, 0, 0, 0, 0) && nvg_sparse_is_mapped(t, 9, 0, 0, 0, 0), "tail resident");
+    CHECK(nvg_sparse_mapped_bytes(t) == 9 * 65536ull, "mapped bytes %llu", (unsigned long long)nvg_sparse_mapped_bytes(t));
+
+    /* Refusals change nothing. */
+    uint32_t before = nvg_sparse_heap_free_pages(heap);
+    r = reg(7, 0, 0, 2, 1, 1);
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, &r, &mip, &slice, 1, b, 64, &n);
+    CHECK(c.verdict == NVG_INVALID && n == 0 && nvg_sparse_heap_free_pages(heap) == before, "region outside level");
+    mip = 10; r = reg(0, 0, 0, 1, 1, 1);
+    CHECK(nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, &r, &mip, &slice, 1, b, 64, &n).verdict == NVG_INVALID, "mip outside");
+    mip = 0; slice = 1;
+    CHECK(nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, &r, &mip, &slice, 1, b, 64, &n).verdict == NVG_INVALID, "slice outside");
+    slice = 0;
+    r = reg(0, 4, 0, 8, 1, 1);   /* 8 new tiles, 7 pages free */
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, &r, &mip, &slice, 1, b, 64, &n);
+    CHECK(c.verdict == NVG_INVALID && strstr(c.why, "full") && nvg_sparse_heap_free_pages(heap) == before && !nvg_sparse_is_mapped(t, 0, 0, 0, 4, 0),
+          "heap full is all or nothing: %s", c.why);
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, &r, &mip, &slice, 1, b, 2, &n);
+    CHECK(c.verdict == NVG_INVALID && n == 8 && nvg_sparse_heap_free_pages(heap) == before, "small bind array");
+
+    /* Unmap: binds without memory, pages back to the heap, unmapping twice is a no-op. */
+    r = reg(0, 0, 0, 2, 2, 1);
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_UNMAP, &r, &mip, &slice, 1, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 4 && b[0].page == NVG_NO_PAGE && nvg_sparse_heap_free_pages(heap) == before + 4, "unmap");
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_UNMAP, &r, &mip, &slice, 1, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 0, "unmap again");
+
+    /* A second texture shares the heap. */
+    struct nvg_sparse_layout l2 = { 256, 256, 1, 1, 1, 128, 128, 1, 1, 0, 0, 0, 0 };
+    struct nvg_sparse_texture *t2 = nvg_sparse_texture_create(heap, &l2, &why);
+    CHECK(t2 != NULL, "second texture: %s", why);
+    r = reg(0, 0, 0, 2, 2, 1);
+    c = nvg_sparse_update(t2, NVG_MTL_SPARSE_MAP, &r, &mip, &slice, 1, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 4 && nvg_sparse_heap_free_pages(heap) == before, "shared heap");
+
+    size_t k = nvg_sparse_texture_release(t, b, 64);
+    CHECK(k == 4 + 1 && b[k - 1].tail && b[k - 1].page == NVG_NO_PAGE, "release t: %zu", k);
+    nvg_sparse_texture_destroy(t);
+    nvg_sparse_texture_destroy(t2);   /* its pages go back without binds: the VkImage goes with it */
+    CHECK(nvg_sparse_heap_free_pages(heap) == 16, "heap empty again: %u", nvg_sparse_heap_free_pages(heap));
+    nvg_sparse_heap_destroy(heap);
+}
+
+static void test_layers_and_3d(void)
+{
+    struct nvg_sparse_bind b[64];
+    size_t n;
+    const char *why;
+    struct nvg_sparse_heap *heap = nvg_sparse_heap_create(64 * NVG_SPARSE_PAGE);
+    /* 2D array, 3 layers, 256x256 RGBA8, tail per layer: offset after 3 x (4 + 1) tiles, stride 64 KiB. */
+    struct nvg_sparse_layout l = { 256, 256, 1, 9, 3, 128, 128, 1, 2, 65536, 15 * 65536ull, 65536, 0 };
+    struct nvg_sparse_texture *t = nvg_sparse_texture_create(heap, &l, &why);
+    CHECK(t != NULL, "array: %s", why);
+    struct nvg_region r[2] = { reg(0, 0, 0, 1, 1, 1), reg(0, 0, 0, 1, 1, 1) };
+    uint32_t m[2] = { 4, 4 }, s[2] = { 2, 0 };
+    struct nvg_check c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, r, m, s, 2, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 2 && b[0].resource_offset == 17 * 65536ull && b[1].resource_offset == 15 * 65536ull, "tail per layer");
+    CHECK(nvg_sparse_is_mapped(t, 5, 2, 0, 0, 0) && !nvg_sparse_is_mapped(t, 5, 1, 0, 0, 0), "tail residency per layer");
+    nvg_sparse_texture_destroy(t);
+
+    l.single_miptail = 1; l.tail_stride = 0;
+    t = nvg_sparse_texture_create(heap, &l, &why);
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, r, m, s, 2, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 1 && b[0].resource_offset == 15 * 65536ull, "single mip tail");
+    CHECK(nvg_sparse_is_mapped(t, 5, 1, 0, 0, 0), "single tail covers every layer");
+    nvg_sparse_texture_destroy(t);
+
+    /* 3D 64x64x32 RGBA8, 32x32x16 tiles: 2x2x2 tiles at level 0, tail from level 1. */
+    struct nvg_sparse_layout l3 = { 64, 64, 32, 7, 1, 32, 32, 16, 1, 65536, 8 * 65536ull, 0, 0 };
+    t = nvg_sparse_texture_create(heap, &l3, &why);
+    struct nvg_region r3 = reg(1, 0, 1, 1, 2, 1);
+    uint32_t m3 = 0, s3 = 0;
+    c = nvg_sparse_update(t, NVG_MTL_SPARSE_MAP, &r3, &m3, &s3, 1, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 2 && b[0].x == 32 && b[0].z == 16 && b[0].d == 16 && b[1].y == 32, "3D tiles");
+    nvg_sparse_texture_destroy(t);
+
+    /* Malformed driver layouts are refused, not patched. */
+    struct nvg_sparse_layout bad = l3; bad.gran_w = 0;
+    CHECK(!nvg_sparse_texture_create(heap, &bad, &why), "zero granularity");
+    bad = l3; bad.tail_size = 1000;
+    CHECK(!nvg_sparse_texture_create(heap, &bad, &why), "tail not page sized");
+    bad = l; bad.single_miptail = 0; bad.tail_stride = 4096;
+    CHECK(!nvg_sparse_texture_create(heap, &bad, &why), "stride below tail");
+
+    /* A tail needs a contiguous run: two free pages that are not adjacent cannot hold a 128 KiB tail. */
+    struct nvg_sparse_heap *small = nvg_sparse_heap_create(4 * NVG_SPARSE_PAGE);
+    struct nvg_sparse_layout lt = { 256, 256, 1, 9, 1, 128, 128, 1, 1, 2 * 65536ull, 4 * 65536ull, 0, 0 };
+    struct nvg_sparse_texture *a = nvg_sparse_texture_create(small, &lt, &why);
+    struct nvg_region q = reg(0, 0, 0, 2, 2, 1);
+    uint32_t qm = 0, qs = 0;
+    c = nvg_sparse_update(a, NVG_MTL_SPARSE_MAP, &q, &qm, &qs, 1, b, 64, &n);
+    CHECK(c.verdict == NVG_OK && n == 4, "fill small heap");
+    q = reg(0, 0, 0, 1, 1, 1);
+    nvg_sparse_update(a, NVG_MTL_SPARSE_UNMAP, &q, &qm, &qs, 1, b, 64, &n);
+    q = reg(1, 1, 0, 1, 1, 1);
+    nvg_sparse_update(a, NVG_MTL_SPARSE_UNMAP, &q, &qm, &qs, 1, b, 64, &n);
+    CHECK(nvg_sparse_heap_free_pages(small) == 2, "two holes");
+    qm = 3;
+    c = nvg_sparse_update(a, NVG_MTL_SPARSE_MAP, &q, &qm, &qs, 1, b, 64, &n);
+    CHECK(c.verdict == NVG_INVALID && strstr(c.why, "contiguous") && nvg_sparse_heap_free_pages(small) == 2 && !nvg_sparse_is_mapped(a, 3, 0, 0, 0, 0),
+          "fragmented tail: %s", c.why);
+    nvg_sparse_texture_destroy(a);
+    nvg_sparse_heap_destroy(small);
+    nvg_sparse_heap_destroy(heap);
+}
+
+int main(int argc, char **argv)
+{
+    test_formats();
+    test_rules();
+    test_sparse_vectors(argc > 1 ? argv[1] : "metal/caps/sparse-formats-620.70.06.txt");
+    test_tail_vectors();
+    test_convert();
+    test_update();
+    test_layers_and_3d();
+    printf("%s %d checks, %d failed\n", fails ? "NVG_CORE_TEST FAIL" : "NVG_CORE_TEST PASS", checks, fails);
+    return fails != 0;
+}
