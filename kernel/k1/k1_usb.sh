@@ -5,10 +5,11 @@
 # config.plist is kept next to it (config.plist.<date>.bak) and in ~/nullmoth-claude/k1/stick-backups/.
 #
 #   kernel/k1/k1_usb.sh status [VOLUME]
-#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--amfioff] [--inert|--nokext] [--without "ARGS"] [VOLUME]
+#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--amfioff] [--inert|--nokext] [--without "ARGS"] [--with "ARGS"] [VOLUME]
 #                                                --amfioff adds amfi_get_out_of_my_way=1; --inert injects XnuNvgRM with
 #                                                xnvg=0 (gate closed); --nokext injects no NVIDIA kext (bisection);
-#                                                --without "-nmdrmoff debug=0x100" leaves those K1 boot-args out (bisection)
+#                                                --without "-nmdrmoff debug=0x100" leaves those K1 boot-args out (bisection);
+#                                                --with "kextlog=0xffff" adds diagnostic boot-args (this boot only)
 #                                                KEXT_DIR holds XnuNvgRM.kext and SHA256SUMS (build_kext.sh's OUT_DIR);
 #                                                --display adds NVGDisplay.kext (kernel/display/build_kext.sh OUT) and
 #                                                --nvgfb NVGFramebuffer.kext (nvgfb/build_kext.sh target OUT), loaded in
@@ -45,13 +46,14 @@ F1ARGS="-v keepsyms=1 nvgfb=1 nvgfbpattern=1"   # nvgfbpattern=1: NVGFB paints c
 die() { echo "STOP: $*" >&2; exit 1; }
 cmd=${1:?status, k1, f1 or uvm}; shift
 KD=""; case "$cmd" in k1|f1) KD=${1:?KEXT_DIR}; shift;; esac
-DISPLAY_DIR=""; NVGFB_DIR=""; AMFIOFF=0; K1MODE=run; WITHOUT=""
+DISPLAY_DIR=""; NVGFB_DIR=""; AMFIOFF=0; K1MODE=run; WITHOUT=""; WITH=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --amfioff) AMFIOFF=1; shift;;          # Isaac 2026-12-04: amfi_get_out_of_my_way=1 amfi=0x80, this boot only
     --inert) K1MODE=inert; shift;;         # bisect: XnuNvgRM injected but its gate closed (xnvg=0)
     --nokext) K1MODE=nokext; shift;;       # bisect: the K1 boot-args with no NVIDIA kext injected at all
     --without) WITHOUT=${2:?--without "ARGS"}; shift 2;;   # bisect: these K1 boot-args left out (this boot only)
+    --with) WITH=${2:?--with "ARGS"}; shift 2;;            # diagnostics: e.g. kextlog=0xffff (this boot only)
     --display) DISPLAY_DIR=${2:?--display DIR}; shift 2;;
     --nvgfb) NVGFB_DIR=${2:?--nvgfb DIR}; shift 2;;
     *) break;;
@@ -188,7 +190,12 @@ k1)
     args=$(echo " $args " | sed "s/ $t / /g; s/^ //; s/ $//"); name="$name-no$(echo "$t" | sed 's/^-//; s/=.*//')"
   done
   [ "$AMFIOFF" = 1 ] && { args="$args amfi_get_out_of_my_way=1 amfi=0x80"; name="$name-amfioff"; }
-  set_profile "$name" "$(profile_args "$F1DROP xnvg=0 xnvg=1 amfi_get_out_of_my_way=1 amfi=0x80" "$args")"
+  for t in $WITH; do
+    case "$t" in xnvg*|-nvoff|-nmdrmoff) die "--with $t: the gate's boot-args are set by the profile";; esac
+    case "$t" in -[a-zA-Z]*|[a-zA-Z]*=*) ;; *) die "--with $t: not a boot-arg";; esac
+    args="$args $t"; name="$name-with$(echo "$t" | sed 's/^-//; s/=.*//')"
+  done
+  set_profile "$name" "$(profile_args "$F1DROP xnvg=0 xnvg=1 amfi_get_out_of_my_way=1 amfi=0x80 $WITH" "$args")"
   ;;
 f1)
   if [ "$KD" = --aux ]; then
