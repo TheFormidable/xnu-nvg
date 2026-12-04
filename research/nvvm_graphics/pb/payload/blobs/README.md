@@ -36,3 +36,7 @@ pb6 (`make_z.sh`): z1 is built entirely in the cloud from a kernel the Mac never
 compiled on the CPU by NVIDIA's compiler and wrapped by `pb_blob.py build` (x1's state template, local size 64, no
 GLVC). The CPU NVuc of pb3's kernel equals the Mac's after normalization, and equals the NVuc inside the driver's
 export. Expected: g*3 + 1 + 200000 in 4096/4096 (`pb-blob-run.sh pb6 60 z1:200000`).
+
+pb6 (2026-12-04 03:29Z, guard clean): z1 4096/4096 with g*3 + 1 + 200000, pipeline creation 0.139 ms. A kernel the
+Mac never compiled, compiled on the CPU in the cloud and wrapped there, runs on the RTX 5050 through the public
+VK_KHR_pipeline_binary API with no SPIR-V module, no hook and no driver export.
