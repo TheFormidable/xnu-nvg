@@ -12,21 +12,25 @@ DROP='s/ -mcmodel=kernel//; s/ -mindirect-branch=[^ ]+//; s/ -mindirect-branch-r
 flags_of() {  # the K0c compile flags of one RM unit
   grep -F " -c $1 " "$K/compile-lines.txt" | head -1 | sed -E 's/^__CC__ //; s/ -c [^ ]+\.c .*//' | sed -E "$DROP"
 }
-declare -A UNIT=(
-  [os]=arch/nvalloc/unix/src/os.c
-  [crypto]=src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c
-  [nvswitch]=../common/nvswitch/kernel/nvswitch.c
-  [nvlink]=../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c
-)
+# the RM unit each kind of layer file borrows its flags from (a function, not an associative array: macOS /bin/bash is 3.2)
+unit() {
+  case "$1" in
+    os) echo arch/nvalloc/unix/src/os.c ;;
+    crypto) echo src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c ;;
+    nvswitch) echo ../common/nvswitch/kernel/nvswitch.c ;;
+    nvlink) echo ../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c ;;
+    *) echo "build_layer.sh: no RM unit for '$1'" >&2; return 1 ;;
+  esac
+}
 rm -rf "$O/obj" "$O/failed.txt"; mkdir -p "$O/obj"; : > "$O/errors.log"
 cd "$T/src/nvidia"
 n=0; fail=0
 unit_of() {  # generated stubs by their suffix; hand-written files by name (fabric files use the library's flags)
   case "$1" in
-    nvxnu_stubs_*) echo "${UNIT[${1#nvxnu_stubs_}]}" ;;
-    nvxnu_fabric_nvlink) echo "${UNIT[nvlink]}" ;;
-    nvxnu_fabric_nvswitch) echo "${UNIT[nvswitch]}" ;;
-    *) echo "${UNIT[os]}" ;;
+    nvxnu_stubs_*) unit "${1#nvxnu_stubs_}" ;;
+    nvxnu_fabric_nvlink) unit nvlink ;;
+    nvxnu_fabric_nvswitch) unit nvswitch ;;
+    *) unit os ;;
   esac
 }
 for f in "$X"/gen/*.c "$X"/src/*.c; do
