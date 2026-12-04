@@ -34,6 +34,8 @@ int nvg_dladdr1(const void *,struct nvg_dl_info *,void **,int);
 int nvg_link_defer(unsigned,const char*,const char*,int (*)(unsigned));
 int nvg_link_publish(unsigned);
 int nvg_link_publish_native(unsigned);
+/* Host only, before freeze: resolves dlopen("/proc/self/fd/N") to a registered module name by content (0, or errno). */
+int nvg_link_fd_resolver(int (*)(int,char*,size_t));
 int nvg_link_deferred_state(unsigned);
 void nvg_link_set_error(const char*);
 int nvg_dl_iterate_phdr(int (*)(struct nvg_phdr_info *,size_t,void *),void *);

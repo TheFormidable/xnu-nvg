@@ -35,6 +35,14 @@ static int native_loader(unsigned id){
     return 0;
 }
 static void *racer(void *p){(void)p;void *h=nvg_dlopen("libopt.so.1",2);assert(h);return h;}
+static int resolved;
+static int fd_resolver_fixture(int fd,char *name,size_t cap){
+    resolved++;
+    if(fd==47){snprintf(name,cap,"libnvidia-ml.so.1");return 0;}
+    if(fd==49){snprintf(name,cap,"../libnvidia-ml.so.1");return 0;}
+    return 2;
+}
+static int other_resolver(int fd,char *name,size_t cap){(void)fd;(void)name;(void)cap;return 2;}
 int main(void){
     ph[0]=(struct nvg_phdr){1,5,0,0,0,8192,8192,4096};
     ph[1]=(struct nvg_phdr){2,6,4096,4096,4096,16,16,8};
@@ -83,5 +91,24 @@ int main(void){
     k=0;nvg_dl_iterate_phdr(cb,&k);assert(k==0);
     assert(!nvg_dladdr((void*)native_fn,&di));
     assert(!nvg_dlclose(n));
+    /* Stage 149: dlopen("/proc/self/fd/N") goes through the host content resolver, nothing else */
+    nvg_link_reset();calls=0;refuse=0;
+    assert(!nvg_link_register(1,"base.so","base.so"));
+    assert(!nvg_link_image(1,(uintptr_t)base_image,sizeof base_image,ph,2));
+    assert(!nvg_link_dynamic(1,(uintptr_t)base_image+4096));
+    assert(!nvg_link_defer(37,"libnvg-nvml.so.1","libnvidia-ml.so.1",native_loader));
+    assert(!nvg_dlopen("/proc/self/fd/47",1));   /* no resolver */
+    assert(!nvg_link_fd_resolver(fd_resolver_fixture));
+    assert(nvg_link_fd_resolver(other_resolver)==16);
+    assert(nvg_dlopen("/proc/self/fd/47",1)==NULL);   /* not frozen yet */
+    assert(!nvg_link_freeze());
+    assert(nvg_link_fd_resolver(fd_resolver_fixture)==16);   /* after freeze */
+    const char *bad[]={"/proc/self/fd/","/proc/self/fd/047","/proc/self/fd/4x","/proc/self/fd/1234567890","/proc/self/fd/-1","/proc/1/fd/47"};
+    for(unsigned b=0;b<sizeof bad/sizeof *bad;b++)assert(!nvg_dlopen(bad[b],1));
+    assert(!nvg_dlopen("/proc/self/fd/48",1)&&strstr(nvg_dlerror(),"registered module"));   /* content of no module */
+    assert(!nvg_dlopen("/proc/self/fd/49",1));   /* resolver names a path, refused */
+    n=nvg_dlopen("/proc/self/fd/47",1);assert(n&&calls==1&&nvg_link_deferred_state(37)==2&&resolved==3);
+    assert(nvg_dlopen("libnvidia-ml.so.1",2)==n&&calls==1);
+    assert(!nvg_dlclose(n)&&!nvg_dlclose(n));
     puts("LINK_DEFER PASS");return 0;
 }
