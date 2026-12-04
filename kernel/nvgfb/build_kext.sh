@@ -54,3 +54,18 @@ PY
 plutil -lint "$B/Info.plist"
 xcrun nm -u "$B/MacOS/NVGFramebuffer" | sort > "$O/$V/undefined.txt"
 echo "NVGFB $V built: $B ($(wc -l < "$O/$V/undefined.txt") undefined symbols, listed in $O/$V/undefined.txt)"
+# The auxiliary collection binds only against the kexts OSBundleLibraries names, and refuses private KPIs
+# (2026-12-04: _thread_call_cancel_wait from com.apple.kpi.private passed nm and failed at aux_nvgfb.sh check).
+# kmutil names the bundle that resolves the undefined symbols: any bundle beyond OSBundleLibraries fails the build.
+DECL=$(/usr/libexec/PlistBuddy -c "Print :OSBundleLibraries" "$B/Info.plist" | grep -oE 'com\.[A-Za-z0-9._-]+' | sort -u || true)
+if kmutil libraries -p "${B%/Contents}" --undef-symbols > "$O/$V/libraries.txt" 2>&1; then
+  USED=$(grep -oE 'com\.apple\.[A-Za-z0-9._-]+' "$O/$V/libraries.txt" | sort -u || true)
+  EXTRA=$(comm -13 <(printf '%s\n' "$DECL") <(printf '%s\n' "$USED") || true)
+  if [ -n "$EXTRA" ]; then
+    echo "NVGFB $V: symbols resolved by bundles not in OSBundleLibraries (the auxiliary collection will refuse them):"
+    printf '  %s\n' $EXTRA; echo "  (details in $O/$V/libraries.txt)"; exit 1
+  fi
+  echo "NVGFB $V: every undefined symbol resolves in OSBundleLibraries ($(printf '%s\n' "$USED" | grep -c .) bundles)"
+else
+  echo "NVGFB $V: kmutil libraries failed (see $O/$V/libraries.txt); library check skipped"
+fi
