@@ -1,3 +1,4 @@
+#include "evtrace.h"
 /* Local socket and event adapters, isolated from vendor ELF bindings.
  * No GPU event synthesis; control descriptors are explicitly unsupported. */
 #ifdef __APPLE__
@@ -118,7 +119,8 @@ static int64_t poll_clock_ms(void){
     struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return -1;
     return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
 }
-int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
+static _Thread_local int32_t trace_rm_fds;
+static int guest_poll_impl(struct nvg_pollfd *g,size_t n,int timeout){
     if(n>LIMIT)return fail(22);
     if(n&&!g)return fail(14);
     struct pollfd p[LIMIT];int16_t result[LIMIT]={0};int ge=*nvg_errno_location(),invalid=0,error=0;
@@ -139,7 +141,7 @@ int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
         }
         p[i].fd=fd;p[i].events=poll_in((uint16_t)g[i].events);hosts++;
     }
-    int rc=-1;
+    int rc=-1;trace_rm_fds=(int32_t)m;
     if(!error&&!m){
         int old=errno;rc=poll(p,(nfds_t)n,invalid?0:timeout);int e=errno;errno=old;
         if(rc<0)error=err(e);
@@ -168,6 +170,13 @@ int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
     rc=0;
     for(size_t i=0;i<n;i++){g[i].revents=result[i]|poll_out(p[i].revents);if(g[i].revents)rc++;}
     *nvg_errno_location()=ge;return rc;
+}
+int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
+    if(!nvg_evtrace_on())return guest_poll_impl(g,n,timeout);
+    uint64_t t0=nvg_evtrace_now();trace_rm_fds=-1;
+    int rc=guest_poll_impl(g,n,timeout);
+    nvg_evtrace_record(NVG_EVTRACE_POLL,(int32_t)n,trace_rm_fds,timeout,rc<0?-*nvg_errno_location():rc,t0);
+    return rc;
 }
 static int bit(const struct nvg_fdset *p,int i){return p&&!!(p->bits[i/64]&(UINT64_C(1)<<(i%64)));}
 static void set(struct nvg_fdset *p,int i){p->bits[i/64]|=UINT64_C(1)<<(i%64);}

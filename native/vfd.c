@@ -1,3 +1,4 @@
+#include "evtrace.h"
 #if defined(__linux__)
 #define _GNU_SOURCE 1   /* POSIX 2008 and XSI declarations under -std=c11 (CI host tests) */
 #endif
@@ -5206,7 +5207,9 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
         objects[pin].refs++;
         pthread_mutex_unlock(&lock);
         uint64_t out=0;
+        uint64_t trace_t0=nvg_evtrace_on()?nvg_evtrace_now():0;
         rc=event_wait(context,cookie,seen,(uint32_t)slice,&out);
+        if(trace_t0)nvg_evtrace_record(NVG_EVTRACE_EVENT_WAIT,(int32_t)slice,(int32_t)seen,(int32_t)(uint32_t)out,rc?-rc:(int32_t)((out>>32)&0xffu),trace_t0);
         pthread_mutex_lock(&lock);release_object(pin);pthread_mutex_unlock(&lock);
         if(rc)return rc;
         /* Fable selector 6: CAPPED (5) cannot sleep; ABORTED (6) is

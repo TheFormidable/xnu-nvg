@@ -454,10 +454,11 @@ def make_ctx(resolve,instance,physical,mapped,abi):
     C.CFUNCTYPE(None,P,C.POINTER(VkPhysicalDeviceMemoryProperties))(resolve(instance,'vkGetPhysicalDeviceMemoryProperties'))(physical,C.byref(mem))
     return dict(resolve=resolve,instance=instance,physical=physical,mapped=mapped,abi=abi,family=family,memory=mem,results={})
 
-def run_stage144(resolve,instance,physical,mapped,abi,emit,cycles=0,graphics=False,out_dir='render-out'):
+def run_stage144(resolve,instance,physical,mapped,abi,emit,cycles=0,graphics=False,out_dir='render-out',latency=0):
     ctx=make_ctx(resolve,instance,physical,mapped,abi)
     ok=True
     try:
+        if latency:ok=event_latency(ctx,emit,latency)['passed'] and ok
         if graphics:ok=run_graphics(ctx,emit,out_dir) and ok
         if cycles:ok=run_cycles(ctx,emit,cycles)['verified']==cycles and ok
     except Uncertain as exc:
@@ -1204,3 +1205,83 @@ def pbr_materials(ctx,emit,out_dir):
         s.result.update(max_channel_error=worst,distinct_colors=len(set(exp.values())))
         s.verify(px,exp,tolerance=3,extra_ok=len(set(exp.values()))>500)
     s=Scene(ctx,emit,'pbr_materials');return s.run(body,out_dir)
+
+
+# Stage 144g: fence wake-up latency. Separates GPU completion time (spin on
+# vkGetFenceStatus, no interrupt involved) from the time vkWaitForFences
+# takes to return (non-stall interrupt -> RM OS event -> guest poll), and
+# traces the guest poll/event-wait/sleep calls the ICD makes meanwhile.
+class EvtraceRec(C.Structure):
+    _fields_=[('kind',U),('a',I),('b',I),('c',I),('result',I),('pad',I),('start_ns',Q),('elapsed_ns',Q)]
+def _pct(v,q):
+    v=sorted(v);return round(v[min(len(v)-1,int(q*len(v)))],4) if v else None
+def _stats(v):return dict(n=len(v),median_ms=_pct(v,0.5),p90_ms=_pct(v,0.9),max_ms=round(max(v),4) if v else None,min_ms=round(min(v),4) if v else None)
+def _trace_summary(recs):
+    groups={}
+    for r in recs:
+        if r.kind==1:key=('poll','fds=%d rm=%d timeout_ms=%d'%(r.a,r.b,r.c),'ready' if r.result>0 else ('timeout' if r.result==0 else 'errno%d'%-r.result))
+        elif r.kind==2:key=('event_wait','slice_us=%d'%r.a,'reason=%d advanced=%d'%(r.result,int(r.c!=r.b)) if r.result>=0 else 'error%d'%-r.result)
+        elif r.kind==3:key=('sleep','req_us=%d'%(r.a*1000000+r.b//1000),'rc=%d'%r.result)
+        else:continue
+        groups.setdefault(key,[]).append(r.elapsed_ns/1e6)
+    out=[dict(call=k[0],args=k[1],outcome=k[2],**_stats(v)) for k,v in groups.items()]
+    return sorted(out,key=lambda g:-g['n'])[:16]
+def event_latency(ctx,emit,n=200):
+    lib=ctx['abi'].lib
+    en=lib.nvg_evtrace_enable;en.argtypes=[C.c_int];en.restype=None
+    rd=lib.nvg_evtrace_read;rd.argtypes=[C.POINTER(EvtraceRec),Q];rd.restype=Q
+    d=Device(ctx,emit,'event_latency')
+    try:return _event_latency(d,ctx,emit,n,en,rd)
+    except Uncertain:raise
+    except Exception:
+        if d.handle.value:
+            try:d.close()
+            except Uncertain:raise
+            except Exception as exc:emit('render_cleanup_error',name='event_latency',reason=str(exc))
+        raise
+def _event_latency(d,ctx,emit,n,en,rd):
+    buf,_,ptr,_=d.buffer(4096,0x2,True);C.memset(ptr,0,4096)
+    cmd,fence=d.commands()
+    fill=d.fn('vkCmdFillBuffer',None,P,Q,Q,Q,U);end=d.fn('vkEndCommandBuffer',I,P)
+    submit=d.fn('vkQueueSubmit',I,P,U,C.POINTER(SubmitInfo),Q);wait=d.fn('vkWaitForFences',I,P,U,C.POINTER(Q),U,Q)
+    status=d.fn('vkGetFenceStatus',I,P,Q);reset=d.fn('vkResetFences',I,P,U,C.POINTER(Q))
+    bi=CommandBufferBeginInfo(sType=42,flags=0);begin=d.fn('vkBeginCommandBuffer',I,P,C.POINTER(CommandBufferBeginInfo))
+    si=SubmitInfo(sType=4,commandBufferCount=1,pCommandBuffers=C.pointer(P(cmd.value)))
+    bad=[0];k=[0]
+    def record():
+        k[0]+=1;val=(0x5ec0000+k[0])&0xffffffff
+        d.check('vkResetFences',reset(d.handle,1,C.byref(fence)))
+        d.check('vkBeginCommandBuffer',begin(cmd,C.byref(bi)))
+        fill(cmd,buf,0,4096,val);d.barrier(cmd,0x1000,0x4000,0x1000,0x2000);d.check('vkEndCommandBuffer',end(cmd))
+        return val
+    def go(label):
+        rc=submit(d.queue,1,C.byref(si),fence)
+        if rc:emit('submission_uncertain',call='vkQueueSubmit',vk_result=rc,label=label);raise Uncertain('submit')
+    def waited(label,timeout=2_000_000_000):
+        rc=wait(d.handle,1,C.byref(fence),1,timeout)
+        if rc:emit('submission_uncertain',call='vkWaitForFences',vk_result=rc,label=label);raise Uncertain('fence')
+    def check(val):
+        if struct.unpack_from('<I',C.string_at(ptr,4))[0]!=val:bad[0]+=1
+    spin,spin_wait,blocking=[],[],[]
+    for i in range(10):val=record();go('warmup');waited('warmup');check(val)
+    for i in range(n):
+        val=record();t0=time.perf_counter();go('spin')
+        while True:
+            rc=status(d.handle,fence)
+            if rc==0:break
+            if rc!=1 or time.perf_counter()-t0>2:emit('submission_uncertain',call='vkGetFenceStatus',vk_result=rc,label='spin');raise Uncertain('fence status')
+        t1=time.perf_counter();waited('spin_wait');t2=time.perf_counter()
+        spin.append((t1-t0)*1e3);spin_wait.append((t2-t1)*1e3);check(val)
+    en(1)
+    try:
+        for i in range(n):
+            val=record();t0=time.perf_counter();go('wait');waited('wait');blocking.append((time.perf_counter()-t0)*1e3);check(val)
+    finally:en(0)
+    recs=(EvtraceRec*65536)();cnt=rd(recs,65536)
+    trace=_trace_summary(recs[:cnt])
+    order=d.close()
+    result=dict(name='event_latency',submits=n,gpu_complete_spin=_stats(spin),wait_on_signaled=_stats(spin_wait),
+                submit_to_wait_return=_stats(blocking),wake_overhead_median_ms=round((_pct(blocking,0.5) or 0)-(_pct(spin,0.5) or 0),4),
+                trace_records=cnt,trace=trace,bad_values=bad[0],destroy_order=order,passed=bad[0]==0)
+    emit('event_latency',**result)
+    return result

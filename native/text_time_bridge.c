@@ -1,3 +1,4 @@
+#include "evtrace.h"
 /* Linux C-locale character operations, GNU strerror_r and clock adapters.
  * Deliberately no host locale mutation or process-wide signal handlers. */
 #ifdef __APPLE__
@@ -133,7 +134,9 @@ int nvg_nanosleep(const struct nvg_sleep_time *req,struct nvg_sleep_time *rem){
     if(!req)return fail(14);
     if(req->sec<0||req->nsec<0||req->nsec>=1000000000)return fail(22);
     struct timespec t={(time_t)req->sec,(long)req->nsec},left={0};
+    uint64_t trace_t0=nvg_evtrace_on()?nvg_evtrace_now():0;
     int old=errno,rc=nanosleep(&t,rem?&left:NULL),e=errno;errno=old;
+    if(trace_t0)nvg_evtrace_record(NVG_EVTRACE_SLEEP,(int32_t)req->sec,(int32_t)req->nsec,0,rc?-e:0,trace_t0);
     if(rc&&e==EINTR&&rem){rem->sec=left.tv_sec;rem->nsec=left.tv_nsec;}
     return rc?fail(sleep_error(e)):0;
 }

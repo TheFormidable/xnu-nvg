@@ -34,34 +34,34 @@ esac
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c fd_vm_bridge.c test_fd_vm_bridge.c -o ../build/test_fd_vm_bridge
 ../build/test_fd_vm_bridge
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread vfd.c test_vfd.c -o ../build/test_vfd
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread vfd.c test_vfd.c evtrace.c -o ../build/test_vfd
 ../build/test_vfd
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c test_guest_fd.c -o ../build/test_guest_fd
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c test_guest_fd.c evtrace.c -o ../build/test_guest_fd
 ../build/test_guest_fd
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c test_guest_fd_io.c -o ../build/test_guest_fd_io
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c test_guest_fd_io.c evtrace.c -o ../build/test_guest_fd_io
 ../build/test_guest_fd_io
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c fs_bridge.c stdio_bridge.c fd_vm_bridge.c guest_consumers.c test_guest_consumers.c -o ../build/test_guest_consumers
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c fs_bridge.c stdio_bridge.c fd_vm_bridge.c guest_consumers.c test_guest_consumers.c evtrace.c -o ../build/test_guest_consumers
 ../build/test_guest_consumers
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_events.c test_guest_events.c -o ../build/test_guest_events
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_events.c test_guest_events.c evtrace.c -o ../build/test_guest_events
 ../build/test_guest_events
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_events.c test_guest_messages.c -o ../build/test_guest_messages
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_events.c test_guest_messages.c evtrace.c -o ../build/test_guest_messages
 ../build/test_guest_messages
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_events.c signal_bridge.c test_signal_bridge.c -o ../build/test_signal_bridge
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_events.c signal_bridge.c test_signal_bridge.c evtrace.c -o ../build/test_signal_bridge
 ../build/test_signal_bridge
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c sem_bridge.c test_sem_bridge.c -o ../build/test_sem_bridge
 ../build/test_sem_bridge
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c text_time_bridge.c test_text_time_bridge.c -o ../build/test_text_time_bridge
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c text_time_bridge.c test_text_time_bridge.c evtrace.c -o ../build/test_text_time_bridge
 ../build/test_text_time_bridge
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c path_bridge.c test_path_bridge.c -o ../build/test_path_bridge
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c path_bridge.c test_path_bridge.c evtrace.c -o ../build/test_path_bridge
 ../build/test_path_bridge
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c system_bridge.c test_system_bridge.c -o ../build/test_system_bridge
@@ -79,10 +79,10 @@ esac
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread link_bridge.c test_link_introspection.c -o ../build/test_link_introspection
 ../build/test_link_introspection
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_version.c -o ../build/test_rm_version
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_version.c evtrace.c -o ../build/test_rm_version
 ../build/test_rm_version
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_uvm_fd.c -o ../build/test_uvm_fd
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_uvm_fd.c evtrace.c -o ../build/test_uvm_fd
 ../build/test_uvm_fd
 
 # libgcc_s unwinder bridge against a real x86-64 ELF (needs ld.lld; macOS host unwinder).
@@ -97,34 +97,34 @@ else
   echo "UNWIND_BRIDGE SKIP: needs macOS and ld.lld for the ELF fixture"
 fi
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_card.c -o ../build/test_rm_card
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_card.c evtrace.c -o ../build/test_rm_card
 ../build/test_rm_card
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_device.c -o ../build/test_rm_device
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_device.c evtrace.c -o ../build/test_rm_device
 ../build/test_rm_device
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c guest_events.c test_rm_register.c -o ../build/test_rm_register
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c guest_events.c test_rm_register.c evtrace.c -o ../build/test_rm_register
 ../build/test_rm_register
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_root.c -o ../build/test_rm_root
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_root.c evtrace.c -o ../build/test_rm_root
 ../build/test_rm_root
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_hierarchy.c -o ../build/test_rm_hierarchy
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_hierarchy.c evtrace.c -o ../build/test_rm_hierarchy
 ../build/test_rm_hierarchy
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_memory.c -o ../build/test_rm_memory
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_memory.c evtrace.c -o ../build/test_rm_memory
 ../build/test_rm_memory
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_dma.c -o ../build/test_rm_dma
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_dma.c evtrace.c -o ../build/test_rm_dma
 ../build/test_rm_dma
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_channel_prep.c -o ../build/test_rm_channel_prep
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_channel_prep.c evtrace.c -o ../build/test_rm_channel_prep
 ../build/test_rm_channel_prep
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_gpfifo.c -o ../build/test_rm_gpfifo
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_gpfifo.c evtrace.c -o ../build/test_rm_gpfifo
 ../build/test_rm_gpfifo
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_channel_control.c -o ../build/test_rm_channel_control
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c test_rm_channel_control.c evtrace.c -o ../build/test_rm_channel_control
 ../build/test_rm_channel_control
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 test_blackwell_packet.c -o ../build/test_blackwell_packet
@@ -133,22 +133,22 @@ fi
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 jump_bridge.c test_jump_bridge.c -o ../build/test_jump_bridge
 ../build/test_jump_bridge
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c spawn_bridge.c test_spawn_bridge.c -o ../build/test_spawn_bridge
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c spawn_bridge.c test_spawn_bridge.c evtrace.c -o ../build/test_spawn_bridge
 ../build/test_spawn_bridge
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c guest_events.c signal_bridge.c system_bridge.c text_time_bridge.c syscall_bridge.c test_syscall_bridge.c -o ../build/test_syscall_bridge
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_entry.c guest_events.c signal_bridge.c system_bridge.c text_time_bridge.c syscall_bridge.c test_syscall_bridge.c evtrace.c -o ../build/test_syscall_bridge
 ../build/test_syscall_bridge
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -fno-omit-frame-pointer -pthread backtrace_bridge.c test_backtrace_bridge.c -o ../build/test_backtrace_bridge
 ../build/test_backtrace_bridge
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c fork_bridge.c test_fork_bridge.c -o ../build/test_fork_bridge
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c fork_bridge.c test_fork_bridge.c evtrace.c -o ../build/test_fork_bridge
 ../build/test_fork_bridge
 
 # Stage 146: deferred optional module in the link namespace; ABI adapters of the optional libcuda module.
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread link_bridge.c test_link_defer.c -o ../build/test_link_defer
 ../build/test_link_defer
 if [ "$(uname -s)" = Darwin ]; then
-  "${compiler[@]}" -std=c11 -O2 -fno-builtin -Wall -Wextra -Werror -pthread linux_runtime.c pthread_bridge.c thread_bridge.c numeric_bridge.c fs_bridge.c stdio_bridge.c link_bridge.c fd_vm_bridge.c vfd.c guest_fd.c uvm_fd.c guest_consumers.c guest_events.c guest_entry.c signal_bridge.c sem_bridge.c text_time_bridge.c path_bridge.c system_bridge.c locale_bridge.c random_bridge.c process_bridge.c jump_bridge.c spawn_bridge.c syscall_bridge.c fault_bridge.c pending_guard.c backtrace_bridge.c fork_bridge.c optional_bridge.c nvrm_backend.c rmt_fable.c rmt_xnvg.c rmt_table.c test_optional_bridge.c -lm "${iconv_lib[@]}" -framework IOKit -framework CoreFoundation -o ../build/test_optional_bridge
+  "${compiler[@]}" -std=c11 -O2 -fno-builtin -Wall -Wextra -Werror -pthread linux_runtime.c pthread_bridge.c thread_bridge.c numeric_bridge.c fs_bridge.c stdio_bridge.c link_bridge.c fd_vm_bridge.c vfd.c guest_fd.c uvm_fd.c guest_consumers.c guest_events.c guest_entry.c signal_bridge.c sem_bridge.c text_time_bridge.c path_bridge.c system_bridge.c locale_bridge.c random_bridge.c process_bridge.c jump_bridge.c spawn_bridge.c syscall_bridge.c fault_bridge.c pending_guard.c backtrace_bridge.c fork_bridge.c optional_bridge.c nvrm_backend.c rmt_fable.c rmt_xnvg.c rmt_table.c test_optional_bridge.c -lm "${iconv_lib[@]}" -framework IOKit -framework CoreFoundation evtrace.c -o ../build/test_optional_bridge
   ../build/test_optional_bridge 2>/dev/null
 fi

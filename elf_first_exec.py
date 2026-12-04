@@ -439,9 +439,9 @@ def run_child(args):
             try:
                 if args.trace_io:refresh_io('instance')
                 extra=None
-                if args.cycles or args.graphics_probe:
+                if args.cycles or args.graphics_probe or args.event_latency:
                     from vk_graphics import run_stage144
-                    extra=lambda r,i,p:run_stage144(r,i,p,mapped,abi,emit,cycles=args.cycles,graphics=args.graphics_probe,out_dir=args.render_dir)
+                    extra=lambda r,i,p:run_stage144(r,i,p,mapped,abi,emit,cycles=args.cycles,graphics=args.graphics_probe,out_dir=args.render_dir,latency=args.event_latency)
                 ok,physical_count,gpu_execution=instance_probe(gipa,mapped,args.device_probe,args.fill_probe,refresh_io if args.trace_io else None,extra)
             except (ValueError,OSError) as exc:
                 emit('instance_probe_refused',reason=str(exc));ok=False
@@ -486,6 +486,7 @@ def main():
     p.add_argument('--device-probe',action='store_true',help='create device, queue, buffer, allocate/bind/map coherent memory')
     p.add_argument('--fill-probe',action='store_true',help='explicitly submit one bounded 4KiB GPU fill after device probe; save work first')
     p.add_argument('--cycles',type=int,default=0,help='Stage 144: N VkDevice create/transfer/destroy cycles after the fill probe')
+    p.add_argument('--event-latency',type=int,default=0,help='Stage 144: N submits timing GPU completion (fence spin) against vkWaitForFences, with a guest poll/event trace')
     p.add_argument('--graphics-probe',action='store_true',help='Stage 144: offscreen triangle render through the NVIDIA pipeline compiler')
     p.add_argument('--render-dir',default='render-out')
     p.add_argument('--timeout',type=int,default=0,help='worker timeout seconds (default 90 + 6 per cycle + 60 graphics)')
@@ -501,7 +502,8 @@ def main():
     p.add_argument('--child',action='store_true')
     a=p.parse_args()
     if a.fill_probe and not a.device_probe:p.error('--fill-probe requires --device-probe')
-    if (a.cycles or a.graphics_probe) and not a.fill_probe:p.error('--cycles/--graphics-probe require --fill-probe (Stage 142 reference first)')
+    if not 0<=a.event_latency<=5000:p.error('--event-latency must be 0..5000')
+    if (a.cycles or a.graphics_probe or a.event_latency) and not a.fill_probe:p.error('--cycles/--graphics-probe require --fill-probe (Stage 142 reference first)')
     if not 0<=a.cycles<=1000:p.error('--cycles must be 0..1000')
     if a.device_probe and not (a.mode==PROBE_MODE and a.with_spirv and a.full_closure and a.rm_query and a.rm_roots):p.error('--device-probe requires strict five-module instance mode and RM roots')
     if a.extra_inventory is None:a.extra_inventory=['eglcore-report.json']
@@ -540,10 +542,11 @@ def main():
         if a.device_probe:cmd+=['--device-probe']
         if a.fill_probe:cmd+=['--fill-probe']
         if a.cycles:cmd+=['--cycles',str(a.cycles)]
+        if a.event_latency:cmd+=['--event-latency',str(a.event_latency)]
         if a.graphics_probe:cmd+=['--graphics-probe','--render-dir',str(Path(a.render_dir).resolve())]
         for extra in a.extra_inventory:cmd+=['--extra-inventory',extra]
         try:
-            proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=a.timeout or (90+6*a.cycles+(60 if a.graphics_probe else 0)),env=dict(os.environ,LC_ALL='C',LANG='C'))
+            proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=a.timeout or (90+6*a.cycles+(60 if a.graphics_probe else 0)+(a.event_latency//10)),env=dict(os.environ,LC_ALL='C',LANG='C'))
             output=proc.stdout;rc=proc.returncode
         except subprocess.TimeoutExpired as exc:
             output=exc.stdout or b''
