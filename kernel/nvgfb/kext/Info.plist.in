@@ -43,7 +43,7 @@
 			<key>IOProbeScore</key>
 			<integer>@PROBE@</integer>
 		</dict>
-	</dict>
+@EXTRA_PERSONALITIES@	</dict>
 	<key>OSBundleLibraries</key>
 	<dict>
 		<key>com.apple.iokit.IOGraphicsFamily</key>

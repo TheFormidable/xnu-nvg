@@ -11,10 +11,19 @@ X=$(cd "$(dirname "$0")" && pwd)
 VERSION=0.1.0
 case "$V" in
   target) ID=com.theformidable.xnu-nvg.NVGFramebuffer; PROVIDER=NVGDisplayDevice; PROBE=1000; ABI=0
-          KAPI="$T/src/nvidia-modeset/kapi/interface"; EXTRA="" ;;
+          KAPI="$T/src/nvidia-modeset/kapi/interface"; EXTRA=""
+          # K1 boot only (-nvoff xnvg=1 nvgfb=1): keeps the fork's NVRMBootFB off the card; see NVGFramebufferClaim
+          PERS=$'\t\t<key>NVGFramebufferClaim</key>\n\t\t<dict>\n'
+          PERS+=$'\t\t\t<key>CFBundleIdentifier</key>\n\t\t\t<string>com.theformidable.xnu-nvg.NVGFramebuffer</string>\n'
+          PERS+=$'\t\t\t<key>IOClass</key>\n\t\t\t<string>NVGFramebufferClaim</string>\n'
+          PERS+=$'\t\t\t<key>IOProviderClass</key>\n\t\t\t<string>IOPCIDevice</string>\n'
+          PERS+=$'\t\t\t<key>IOPCIPrimaryMatch</key>\n\t\t\t<string>0x000010de&amp;0x0000ffff</string>\n'
+          PERS+=$'\t\t\t<key>IOPCIClassMatch</key>\n\t\t\t<string>0x03000000&amp;0xff000000</string>\n'
+          PERS+=$'\t\t\t<key>IOMatchCategory</key>\n\t\t\t<string>IOFramebuffer</string>\n'
+          PERS+=$'\t\t\t<key>IOProbeScore</key>\n\t\t\t<integer>35000</integer>\n\t\t</dict>\n' ;;
   bridge) [ $# -ge 4 ] || { echo "bridge needs the fork tree"; exit 2; }
           ID=com.theformidable.xnu-nvg.NVGFramebufferBridge; PROVIDER=NVRMDisplay; PROBE=900; ABI=1
-          KAPI=$(bash "$X/host/prep_fork_header.sh" "$T" "$4" "$O/forkabi"); EXTRA="" ;;
+          KAPI=$(bash "$X/host/prep_fork_header.sh" "$T" "$4" "$O/forkabi"); EXTRA=""; PERS="" ;;
   *) echo "usage: build_kext.sh target|bridge ..."; exit 2 ;;
 esac
 KH="$(xcrun --show-sdk-path)/System/Library/Frameworks/Kernel.framework/Headers"
@@ -34,11 +43,11 @@ B="$O/$V/$KN.kext/Contents"
 mkdir -p "$B/MacOS"
 xcrun clang++ -arch x86_64 -mmacosx-version-min=13.0 -nostdlib -Xlinker -kext -lkmod -lkmodc++ -lcc_kext \
     "$O/obj-$V"/*.o -o "$B/MacOS/NVGFramebuffer"
-python3 -I - "$X/kext/Info.plist.in" "$B/Info.plist" "$ID" "$VERSION" "$PROVIDER" "$PROBE" "$EXTRA" <<'PY'
+python3 -I - "$X/kext/Info.plist.in" "$B/Info.plist" "$ID" "$VERSION" "$PROVIDER" "$PROBE" "$EXTRA" "$PERS" <<'PY'
 import sys
-src, dst, bid, ver, prov, probe, extra = sys.argv[1:8]
+src, dst, bid, ver, prov, probe, extra, pers = sys.argv[1:9]
 s = open(src).read()
-for k, v in (('@BUNDLE_ID@', bid), ('@VERSION@', ver), ('@PROVIDER@', prov), ('@PROBE@', probe), ('@EXTRA_LIBS@', extra)):
+for k, v in (('@BUNDLE_ID@', bid), ('@VERSION@', ver), ('@PROVIDER@', prov), ('@PROBE@', probe), ('@EXTRA_LIBS@', extra), ('@EXTRA_PERSONALITIES@', pers)):
     s = s.replace(k, v)
 open(dst, 'w').write(s)
 PY
