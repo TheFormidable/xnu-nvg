@@ -173,4 +173,8 @@ driver's GLVC) are written by glvc_splice.own_shared_words: on the CPU word 31 i
 addresses by and word 26 must stay 4 (2 or 1 sends the array to global memory). tg0 32-bit words (STS [l.X4]), tg1
 ushort (STS.U16 [2l]), tg2 uchar with two threads per 16-bit value's bytes (STS.U8 [l], [l + 64]): each must give s1's
 words (the lane mirrored within its group of 64, *3 + 1) in 4096/4096.
+Result (2026-12-04 05:46Z, ec8fc0f, rc 0, guard clean, no crash report): PASS on all three, s1's words in 4096/4096:
+tg0 (496d2670) 0.106 ms, tg1 (c1f9e608) 0.098 ms, tg2 (f6f4c1e1) 0.109 ms. Threadgroup arrays need no GLVC of the
+driver (word 31 the element stride, word 26 4), and 16- and 8-bit threadgroup stores by neighbouring threads into
+one word are exact (STS.U16 / STS.U8, no read-modify-write).
 
