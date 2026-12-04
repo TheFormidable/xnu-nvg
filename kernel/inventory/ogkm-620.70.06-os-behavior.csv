@@ -1,0 +1,453 @@
+function,side,category,relevant_desktop_dgpu,linux_file,returns,nv_status,may_sleep,checks_context,allocates,atomic_alloc,linux_primitives
+os_acquire_mutex,os,sync,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_REQUEST NV_OK,yes,yes,no,no,down
+os_acquire_rwlock_read,os,sync,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_REQUEST NV_OK,yes,yes,no,no,down_read
+os_acquire_rwlock_write,os,sync,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_REQUEST NV_OK,yes,yes,no,no,down_write
+os_acquire_semaphore,os,sync,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_REQUEST NV_OK,yes,yes,no,no,down
+os_acquire_spinlock,os,sync,yes,kernel-open/nvidia/os-interface.c,NvU64 NV_API_CALL,,no,no,no,no,
+os_add_record_for_crash,os,logging,yes,,,,,,,,
+os_alloc_mem,os,memory,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_PARAMETER NV_ERR_NO_MEMORY NV_OK,no,yes,yes,no,
+os_alloc_mutex,os,sync,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_OK,no,no,yes,no,nv_printf
+os_alloc_pages_node,os,dma-memory,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_ERR_NO_MEMORY NV_OK,no,no,yes,no,nv_printf
+os_alloc_rwlock,os,sync,yes,kernel-open/nvidia/os-interface.c,void* NV_API_CALL,NV_OK,no,no,yes,no,init_rwsem nv_printf
+os_alloc_semaphore,os,sync,yes,kernel-open/nvidia/os-interface.c,void* NV_API_CALL,NV_OK,no,no,yes,no,nv_printf
+os_alloc_spinlock,os,sync,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_OK,no,no,yes,no,nv_printf
+os_alloc_wait_queue,os,sync,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NO_MEMORY NV_OK,no,no,yes,no,
+os_allocate_temporary_file,os,memory,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INSUFFICIENT_RESOURCES NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK,yes,no,no,no,nv_printf
+os_bug_check,os,logging,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_call_vgpu_vfio,os,virtualization,no,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED,no,no,no,no,
+os_cgroup_for_pid,os,linux-cgroup,no,kernel-open/nvidia/os-interface.c,void* NV_API_CALL,,no,no,no,no,
+os_cgroup_get,os,linux-cgroup,no,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_cgroup_get_from_fd,os,linux-cgroup,no,kernel-open/nvidia/os-interface.c,void* NV_API_CALL,,no,no,no,no,
+os_cgroup_implementation,os,linux-cgroup,no,kernel-open/nvidia/os-interface.c,NvU32 NV_API_CALL,,no,no,no,no,
+os_cgroup_parent,os,linux-cgroup,no,kernel-open/nvidia/os-interface.c,void* NV_API_CALL,,no,no,no,no,
+os_cgroup_put,os,linux-cgroup,no,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_check_access,os,process-security,yes,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,
+os_close_file,os,file-io,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_cond_acquire_mutex,os,sync,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_REQUEST NV_ERR_TIMEOUT_RETRY NV_OK,no,yes,no,no,down_trylock
+os_cond_acquire_rwlock_read,os,sync,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_TIMEOUT_RETRY NV_OK,no,no,no,no,down_read_trylock
+os_cond_acquire_rwlock_write,os,sync,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_TIMEOUT_RETRY NV_OK,no,no,no,no,down_write_trylock
+os_cond_acquire_semaphore,os,sync,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_TIMEOUT_RETRY NV_OK,no,yes,no,no,down_trylock
+os_count_tail_pages,os,dma-memory,yes,kernel-open/nvidia/os-interface.c,NvU32 NV_API_CALL,,no,no,no,no,
+os_dbg_breakpoint,os,logging,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_dbg_init,os,logging,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,NV_OK,no,no,no,no,
+os_dbg_set_level,os,logging,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,nv_printf
+os_delay,os,time,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,,no,no,no,no,
+os_delay_us,os,time,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,,no,no,no,no,
+os_delete_record_for_crash,os,logging,yes,,,,,,,,
+os_device_vm_present,os,device-state,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,
+os_disable_console_access,os,console,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_dmem_cgroup_pool_state_put,os,linux-cgroup,no,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_dmem_cgroup_register_region,os,linux-cgroup,no,kernel-open/nvidia/os-interface.c,void* NV_API_CALL,,no,no,no,no,
+os_dmem_cgroup_state_evict_valuable,os,linux-cgroup,no,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,
+os_dmem_cgroup_try_charge,os,linux-cgroup,no,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_OPERATING_SYSTEM NV_ERR_RESOURCE_ACCOUNTING_HARD_LIMIT_EXCEEDED NV_OK,no,no,no,no,
+os_dmem_cgroup_uncharge,os,linux-cgroup,no,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_dmem_cgroup_unregister_region,os,linux-cgroup,no,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_dump_stack,os,logging,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_enable_console_access,os,console,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_enable_pci_req_atomics,os,pci,yes,,,,,,,,
+os_find_ns_pid,os,process-security,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_OBJECT_NOT_FOUND NV_OK,no,no,no,no,
+os_flush_cpu_cache_all,os,cpu,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+os_flush_cpu_write_combine_buffer,os,cpu,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_flush_user_cache,os,user-memory,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,yes,no,no,
+os_flush_work_queue,os,threads-irq,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_ILLEGAL_ACTION NV_OK,no,yes,no,no,nv_printf
+os_free_mem,os,memory,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_free_mutex,os,sync,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_free_pages_phys,os,dma-memory,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_free_rwlock,os,sync,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_free_semaphore,os,sync,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_free_spinlock,os,sync,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_free_wait_queue,os,sync,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_get_acpi_rsdp_from_uefi,os,acpi,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_STATE NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK,no,no,no,no,nv_printf
+os_get_cpu_count,os,cpu,yes,kernel-open/nvidia/os-interface.c,NvU32 NV_API_CALL,,no,no,no,no,
+os_get_cpu_frequency,os,soc-tegra,no,kernel-open/nvidia/os-interface.c,NvU64 NV_API_CALL,,no,no,no,no,mdelay
+os_get_cpu_number,os,cpu,yes,kernel-open/nvidia/os-interface.c,NvU32 NV_API_CALL,,no,no,no,no,
+os_get_current_process,os,process-security,yes,kernel-open/nvidia/os-interface.c,NvU32 NV_API_CALL,,no,no,no,no,
+os_get_current_process_flags,os,process-security,yes,kernel-open/nvidia/os-interface.c,NvU32 NV_API_CALL,,no,no,no,no,
+os_get_current_process_name,os,process-security,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_get_current_thread,os,threads-irq,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_OK,no,yes,no,no,
+os_get_euid,os,security,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+os_get_grid_csp_support,os,virtualization,no,kernel-open/nvidia/os-interface.c,NvU32 NV_API_CALL,,no,no,no,no,
+os_get_is_openrm,os,platform,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,
+os_get_max_user_va,os,user-memory,yes,kernel-open/nvidia/os-interface.c,NvU64 NV_API_CALL,,no,no,no,no,
+os_get_monotonic_tick_resolution_ns,os,time,yes,kernel-open/nvidia/os-interface.c,NvU64 NV_API_CALL,,no,no,no,no,
+os_get_monotonic_time_ns,os,time,yes,kernel-open/nvidia/os-interface.c,NvU64 NV_API_CALL,,no,no,no,no,
+os_get_monotonic_time_ns_hr,os,time,yes,kernel-open/nvidia/os-interface.c,NvU64 NV_API_CALL,,no,no,no,no,
+os_get_numa_node_memory_usage,os,numa,no,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_OK,no,no,no,no,nv_printf
+os_get_page,os,dma-memory,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+os_get_page_refcount,os,dma-memory,yes,kernel-open/nvidia/os-interface.c,NvU32 NV_API_CALL,,no,no,no,no,
+os_get_pid_info,os,process-security,yes,kernel-open/nvidia/os-interface.c,void* NV_API_CALL,,no,no,no,no,
+os_get_random_bytes,os,libc,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_READY NV_OK,no,no,no,no,
+os_get_reclaimable_memory_usage,os,memory,yes,kernel-open/nvidia/os-interface.c,NvU64 NV_API_CALL,,no,no,no,no,
+os_get_smbios_header,os,platform,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,
+os_get_system_time,os,time,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,ktime_get_real_ts64
+os_get_tegra_platform,os,soc-tegra,no,,,,,,,,
+os_get_version_info,os,platform,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+os_imex_channel_count,os,fabric-p2p,no,kernel-open/nvidia/os-interface.c,NvS32 NV_API_CALL,,no,no,no,no,
+os_imex_channel_get,os,fabric-p2p,no,kernel-open/nvidia/os-interface.c,NvS32 NV_API_CALL,,no,no,no,no,
+os_inject_vgx_msi,os,virtualization,no,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK,no,no,no,no,nv_printf
+os_io_read_byte,os,port-io,yes,kernel-open/nvidia/os-interface.c,NvU8 NV_API_CALL,,no,no,no,no,
+os_io_read_dword,os,port-io,yes,kernel-open/nvidia/os-interface.c,NvU32 NV_API_CALL,,no,no,no,no,
+os_io_read_word,os,port-io,yes,kernel-open/nvidia/os-interface.c,NvU16 NV_API_CALL,,no,no,no,no,
+os_io_write_byte,os,port-io,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_io_write_dword,os,port-io,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_io_write_word,os,port-io,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_iommu_sva_bind,os,dma-memory,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_STATE NV_OK,no,no,no,no,
+os_iommu_sva_unbind,os,dma-memory,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_is_administrator,os,libc,yes,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,
+os_is_bif_reset_supported,os,other,yes,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,
+os_is_efi_enabled,os,platform,yes,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,
+os_is_grid_supported,os,virtualization,no,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,
+os_is_init_ns,os,process-security,yes,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,
+os_is_isr,os,threads-irq,yes,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,
+os_is_nvswitch_present,os,fabric-p2p,no,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,pci_dev_present
+os_is_queue_flush_ongoing,os,threads-irq,yes,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,
+os_is_tdisp_tdi_run_state,os,confidential,no,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,
+os_is_vgx_hyper,os,virtualization,no,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,
+os_is_xen_dom0,os,virtualization,no,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,
+os_lock_user_pages,os,sync,yes,kernel-open/nvidia/os-mlock.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ADDRESS NV_ERR_NOT_SUPPORTED NV_OK,yes,yes,yes,no,get_user_pages nv_printf pin_user_pages
+os_log_error,os,logging,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,printk
+os_lookup_user_io_memory,os,memory,yes,kernel-open/nvidia/os-mlock.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ADDRESS NV_ERR_NOT_SUPPORTED NV_OK,no,yes,yes,no,nv_printf
+os_map_device_paddr_range_protected,os,mapping,yes,kernel-open/nvidia/os-interface.c,void* NV_API_CALL,,no,no,no,no,
+os_map_kernel_space,os,mapping,yes,kernel-open/nvidia/os-interface.c,void* NV_API_CALL,,no,yes,no,no,nv_printf
+os_match_mmap_offset,os,mapping,yes,kernel-open/nvidia/os-usermap.c,NV_STATUS NV_API_CALL,NV_ERR_OBJECT_NOT_FOUND NV_OK,no,no,no,no,
+os_mem_cmp,os,memory,yes,kernel-open/nvidia/os-interface.c,NvS32 NV_API_CALL,,no,no,no,no,
+os_mem_copy,os,memory,yes,kernel-open/nvidia/os-interface.c,void *NV_API_CALL,,no,no,no,no,
+os_mem_set,os,memory,yes,kernel-open/nvidia/os-interface.c,void* NV_API_CALL,,no,no,no,no,
+os_memcpy_from_user,os,memory,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ADDRESS NV_OK,yes,no,no,no,copy_from_user
+os_memcpy_to_user,os,memory,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ADDRESS NV_OK,yes,no,no,no,copy_to_user
+os_numa_add_gpu_memory,os,numa,no,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_STATE NV_ERR_IN_USE NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK,yes,no,no,no,nv_printf pci_get_drvdata
+os_numa_memblock_size,os,numa,no,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_STATE NV_OK,no,no,no,no,
+os_numa_remove_gpu_memory,os,numa,no,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_STATE NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK,no,no,no,no,nv_printf pci_get_drvdata
+os_nv_cap_close_fd,os,security,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_nv_cap_create_dir_entry,os,security,yes,kernel-open/nvidia/os-interface.c,nv_cap_t* NV_API_CALL,,no,no,no,no,
+os_nv_cap_create_file_entry,os,security,yes,kernel-open/nvidia/os-interface.c,nv_cap_t* NV_API_CALL,,no,no,no,no,
+os_nv_cap_destroy_entry,os,libc,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_nv_cap_init,os,security,yes,kernel-open/nvidia/os-interface.c,nv_cap_t* NV_API_CALL,,no,no,no,no,
+os_nv_cap_validate_and_dup_fd,os,security,yes,kernel-open/nvidia/os-interface.c,int NV_API_CALL,,no,no,no,no,
+os_offline_page_at_address,os,dma-memory,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,nv_printf
+os_open_and_read_file,os,file-io,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+os_open_readonly_file,os,file-io,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK,yes,no,no,no,
+os_pci_init_handle,os,pci,yes,kernel-open/nvidia/os-pci.c,void* NV_API_CALL,,no,yes,no,no,pci_dev_put
+os_pci_read_byte,os,pci,yes,kernel-open/nvidia/os-pci.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,pci_read_config_byte
+os_pci_read_dword,os,pci,yes,kernel-open/nvidia/os-pci.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,pci_read_config_dword
+os_pci_read_word,os,pci,yes,kernel-open/nvidia/os-pci.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,pci_read_config_word
+os_pci_remove,os,pci,yes,kernel-open/nvidia/os-pci.c,void NV_API_CALL,,no,no,no,no,pci_stop_and_remove_bus_device
+os_pci_remove_supported,os,pci,yes,kernel-open/nvidia/os-pci.c,NvBool NV_API_CALL,,no,no,no,no,
+os_pci_trigger_flr,os,pci,yes,kernel-open/nvidia/os-pci.c,void NV_API_CALL,,no,no,no,no,nv_printf pci_restore_state pci_save_state
+os_pci_write_byte,os,pci,yes,kernel-open/nvidia/os-pci.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,pci_write_config_byte
+os_pci_write_dword,os,pci,yes,kernel-open/nvidia/os-pci.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,pci_write_config_dword
+os_pci_write_word,os,pci,yes,kernel-open/nvidia/os-pci.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,pci_write_config_word
+os_put_page,os,dma-memory,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+os_put_pid_info,os,process-security,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_queue_work_item,os,threads-irq,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_READY NV_ERR_NO_MEMORY NV_OK,no,no,yes,no,nv_printf
+os_read_device_cert_digests,os,confidential,no,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_BUFFER_TOO_SMALL NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_ERR_NO_MEMORY NV_OK,no,no,yes,no,kmalloc nv_printf
+os_read_device_certificate,os,confidential,no,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT,no,no,no,no,
+os_read_file,os,file-io,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK,yes,no,no,no,
+os_registry_init,os,registry,yes,kernel-open/nvidia/os-registry.c,NV_STATUS NV_API_CALL,NV_ERR_NO_MEMORY NV_OK,no,no,no,no,
+os_release_mutex,os,sync,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,up
+os_release_rwlock_read,os,sync,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,up_read
+os_release_rwlock_write,os,sync,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,up_write
+os_release_semaphore,os,sync,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,up
+os_release_spinlock,os,sync,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_schedule,os,threads-irq,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_ILLEGAL_ACTION NV_OK,yes,yes,no,no,nv_printf
+os_semaphore_may_sleep,os,sync,yes,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,yes,no,no,
+os_snprintf,os,logging,yes,kernel-open/nvidia/os-interface.c,NvS32 NV_API_CALL,,no,no,no,no,
+os_string_compare,os,libc,yes,kernel-open/nvidia/os-interface.c,NvS32 NV_API_CALL,,no,no,no,no,
+os_string_copy,os,libc,yes,kernel-open/nvidia/os-interface.c,char* NV_API_CALL,,no,no,no,no,
+os_string_length,os,libc,yes,kernel-open/nvidia/os-interface.c,NvU32 NV_API_CALL,,no,no,no,no,
+os_strtoul,os,libc,yes,kernel-open/nvidia/os-interface.c,NvU32 NV_API_CALL,,no,no,no,no,
+os_supports_kernel_suspend_notifiers,os,power,yes,kernel-open/nvidia/os-interface.c,NvBool NV_API_CALL,,no,no,no,no,
+os_tegra_igpu_perf_boost,os,soc-tegra,no,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK,no,no,no,no,
+os_unlock_user_pages,os,sync,yes,kernel-open/nvidia/os-mlock.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+os_unmap_kernel_space,os,mapping,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,
+os_vsnprintf,os,logging,yes,kernel-open/nvidia/os-interface.c,NvS32 NV_API_CALL,,no,no,no,no,
+os_wait_interruptible,os,sync,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,yes,no,no,no,
+os_wait_uninterruptible,os,sync,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,yes,no,no,no,
+os_wake_up,os,sync,yes,kernel-open/nvidia/os-interface.c,void NV_API_CALL,,no,no,no,no,complete_all
+os_write_file,os,file-io,yes,kernel-open/nvidia/os-interface.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK,yes,no,no,no,
+nv_acpi_d3cold_dsm_for_upstream_port,nv,acpi,yes,kernel-open/nvidia/nv-acpi.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_OPERATING_SYSTEM NV_OK,no,no,no,no,
+nv_acpi_ddc_method,nv,acpi,yes,kernel-open/nvidia/nv-acpi.c,NV_STATUS NV_API_CALL,NV_ERR_BUFFER_TOO_SMALL NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK,no,yes,no,no,acpi_evaluate_integer acpi_evaluate_object acpi_get_next_object nv_printf
+nv_acpi_dod_method,nv,acpi,yes,kernel-open/nvidia/nv-acpi.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK,no,yes,no,no,acpi_evaluate_object nv_printf
+nv_acpi_dsm_method,nv,acpi,yes,kernel-open/nvidia/nv-acpi.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_OPERATING_SYSTEM NV_OK,no,no,yes,no,acpi_evaluate_object nv_printf
+nv_acpi_get_powersource,nv,acpi,yes,kernel-open/nvidia/nv-acpi.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_OK,no,no,no,no,acpi_evaluate_integer
+nv_acpi_is_battery_present,nv,acpi,yes,kernel-open/nvidia/nv-acpi.c,NvBool NV_API_CALL,,no,no,no,no,
+nv_acpi_method,nv,acpi,yes,kernel-open/nvidia/nv-acpi.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED,no,no,no,no,
+nv_acpi_methods_init,nv,acpi,yes,kernel-open/nvidia/nv-acpi.c,void NV_API_CALL,,no,no,no,no,
+nv_acpi_methods_uninit,nv,acpi,yes,kernel-open/nvidia/nv-acpi.c,void NV_API_CALL,,no,no,no,no,
+nv_acpi_mux_method,nv,acpi,yes,kernel-open/nvidia/nv-acpi.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK,no,yes,no,no,acpi_evaluate_integer acpi_evaluate_object acpi_get_next_object nv_printf
+nv_acpi_rom_method,nv,acpi,yes,kernel-open/nvidia/nv-acpi.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK,no,yes,no,no,acpi_evaluate_object nv_printf
+nv_acquire_fabric_mgmt_cap,nv,sync,yes,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_ERR_INSUFFICIENT_PERMISSIONS NV_OK,no,no,no,no,
+nv_acquire_file_va,nv,sync,yes,,,,,,,,
+nv_acquire_mmap_lock,nv,sync,yes,kernel-open/nvidia/nv-mmap.c,void NV_API_CALL,,yes,no,no,no,down
+nv_alias_pages,nv,dma-memory,yes,,,,,,,,
+nv_alloc_kernel_mapping,nv,mapping,yes,kernel-open/nvidia/nv.c,void* NV_API_CALL,,no,no,no,no,nv_printf
+nv_alloc_pages,nv,dma-memory,yes,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_NO_MEMORY NV_OK,no,no,yes,no,nv_printf
+nv_alloc_user_mapping,nv,mapping,yes,kernel-open/nvidia/nv-usermap.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+nv_allow_runtime_suspend,nv,time,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,spin_lock_irq
+nv_audio_dynamic_power,nv,power,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,NV_OK,yes,no,no,no,pci_get_drvdata
+nv_bpmp_send_mrq,nv,soc-tegra,no,,,,,,,,
+nv_cancel_nano_timer,nv,time,yes,kernel-open/nvidia/nv-nano-timer.c,void NV_API_CALL,,no,no,no,no,
+nv_cap_drv_exit,nv,security,yes,kernel-open/nvidia/nv-caps.c,void NV_API_CALL,,no,no,no,no,
+nv_cap_drv_init,nv,security,yes,kernel-open/nvidia/nv-caps.c,int NV_API_CALL,,no,no,no,no,nv_printf
+nv_clk_clear_handles,nv,soc-tegra,no,kernel-open/nvidia/nv-clk.c,void NV_API_CALL,,no,no,no,no,
+nv_clk_get_handles,nv,soc-tegra,no,kernel-open/nvidia/nv-clk.c,NV_STATUS NV_API_CALL,NV_ERR_FEATURE_NOT_ENABLED NV_ERR_OBJECT_NOT_FOUND NV_OK,no,no,no,no,nv_printf
+nv_control_soc_irqs,nv,soc-tegra,no,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,
+nv_create_nano_timer,nv,time,yes,kernel-open/nvidia/nv-nano-timer.c,void NV_API_CALL,,no,no,yes,no,nv_printf
+nv_dec_alloc_refcount,nv,memory,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,
+nv_destroy_nano_timer,nv,time,yes,kernel-open/nvidia/nv-nano-timer.c,void NV_API_CALL,,no,no,no,no,
+nv_disable_clk,nv,soc-tegra,no,kernel-open/nvidia/nv-clk.c,void NV_API_CALL,,no,no,no,no,
+nv_disallow_runtime_suspend,nv,time,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,spin_lock_irq
+nv_dma_cache_invalidate,nv,dma-memory,yes,kernel-open/nvidia/nv-dma.c,void NV_API_CALL,,no,no,no,no,dma_sync_sg_for_device dma_sync_single_for_device
+nv_dma_destroy_sysmem_window_for_fabric_access,nv,dma-memory,yes,kernel-open/nvidia/nv-dma.c,void NV_API_CALL,,no,no,no,no,dma_iova_free dma_unmap_single
+nv_dma_get_dev_pagemap,nv,dma-memory,yes,kernel-open/nvidia/nv-dma.c,void* NV_API_CALL,,no,no,no,no,
+nv_dma_import_dma_buf,nv,dma-memory,yes,kernel-open/nvidia/nv-dmabuf.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK,no,no,yes,no,dma_buf_attach dma_buf_detach dma_buf_map_attachment dma_buf_put nv_printf
+nv_dma_import_from_fd,nv,dma-memory,yes,kernel-open/nvidia/nv-dmabuf.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM,no,no,no,no,dma_buf_get dma_buf_put nv_printf
+nv_dma_import_sgt,nv,dma-memory,yes,kernel-open/nvidia/nv-dma.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_DEVICE NV_OK,no,no,no,no,
+nv_dma_init_sysmem_window_for_fabric_access,nv,dma-memory,yes,kernel-open/nvidia/nv-dma.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_STATE NV_OK,no,no,no,no,
+nv_dma_is_map_resource_usable,nv,dma-memory,yes,kernel-open/nvidia/nv-dma.c,NvBool NV_API_CALL,,no,no,no,no,
+nv_dma_map_alloc,nv,dma-memory,yes,kernel-open/nvidia/nv-dma.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,yes,no,dma_addr_unencrypted pci_get_drvdata
+nv_dma_map_mmio,nv,dma-memory,yes,kernel-open/nvidia/nv-dma.c,NV_STATUS NV_API_CALL,NV_ERR_OPERATING_SYSTEM NV_OK,no,no,no,no,dma_map_resource dma_mapping_error
+nv_dma_map_peer,nv,fabric-p2p,no,kernel-open/nvidia/nv-dma.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_REQUEST NV_OK,no,no,no,no,pci_bus_address
+nv_dma_map_sgt,nv,dma-memory,yes,kernel-open/nvidia/nv-dma.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_REQUEST NV_ERR_NOT_SUPPORTED NV_OK,no,no,yes,no,
+nv_dma_put_dev_pagemap,nv,dma-memory,yes,kernel-open/nvidia/nv-dma.c,void NV_API_CALL,,no,no,no,no,
+nv_dma_release_dma_buf,nv,sync,yes,kernel-open/nvidia/nv-dmabuf.c,void NV_API_CALL,,no,no,no,no,dma_buf_detach dma_buf_put dma_buf_unmap_attachment
+nv_dma_release_sgt,nv,sync,yes,kernel-open/nvidia/nv-dma.c,void NV_API_CALL,,no,no,no,no,
+nv_dma_unmap_alloc,nv,dma-memory,yes,kernel-open/nvidia/nv-dma.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,
+nv_dma_unmap_mmio,nv,dma-memory,yes,kernel-open/nvidia/nv-dma.c,void NV_API_CALL,,no,no,no,no,dma_unmap_resource
+nv_dma_unmap_peer,nv,fabric-p2p,no,kernel-open/nvidia/nv-dma.c,void NV_API_CALL,,no,no,no,no,
+nv_dp_uphy_pll_deinit,nv,soc-tegra,no,kernel-open/nvidia/nv-clk.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,nv_printf
+nv_dp_uphy_pll_init,nv,soc-tegra,no,kernel-open/nvidia/nv-clk.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,nv_printf
+nv_dsi_is_panel_connected,nv,soc-tegra,no,,,,,,,,
+nv_dsi_panel_cleanup,nv,soc-tegra,no,kernel-open/nvidia/nv-dsi-parse-panel-props.c,void,,no,no,no,no,
+nv_dsi_panel_disable,nv,soc-tegra,no,kernel-open/nvidia/nv-dsi-parse-panel-props.c,void,,no,no,no,no,mdelay
+nv_dsi_panel_enable,nv,soc-tegra,no,,,,,,,,
+nv_dsi_panel_reset,nv,soc-tegra,no,,,,,,,,
+nv_dsi_parse_panel_props,nv,soc-tegra,no,,,,,,,,
+nv_dynamic_power_available,nv,power,yes,kernel-open/nvidia/nv.c,NvBool NV_API_CALL,,no,no,no,no,
+nv_emit_tracepoint_gpu_op_event,nv,sync,yes,kernel-open/nvidia/nv-report-gpu-op-event.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_OK,no,no,no,no,
+nv_enable_clk,nv,soc-tegra,no,kernel-open/nvidia/nv-clk.c,NV_STATUS NV_API_CALL,NV_ERR_FEATURE_NOT_ENABLED NV_ERR_OBJECT_NOT_FOUND NV_OK,no,no,no,no,nv_printf
+nv_flush_coherent_cpu_cache_range,nv,cpu,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,yes,no,no,no,nv_printf
+nv_flush_snapshot_timer,nv,time,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,
+nv_free_kernel_mapping,nv,mapping,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,
+nv_free_pages,nv,dma-memory,yes,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,nv_printf
+nv_free_user_mapping,nv,mapping,yes,kernel-open/nvidia/nv-usermap.c,void NV_API_CALL,,no,no,no,no,
+nv_get_adapter_state,nv,device-state,yes,kernel-open/nvidia/nv.c,nv_state_t* NV_API_CALL,,no,no,no,no,
+nv_get_all_mappings_revoked_locked,nv,sync,yes,kernel-open/nvidia/nv-mmap.c,NvBool NV_API_CALL,,no,no,no,no,
+nv_get_carveout_info,nv,soc-tegra,no,,,,,,,,
+nv_get_ctl_state,nv,device-state,yes,kernel-open/nvidia/nv.c,nv_state_t* NV_API_CALL,,no,no,no,no,
+nv_get_curr_freq,nv,soc-tegra,no,kernel-open/nvidia/nv-clk.c,NV_STATUS NV_API_CALL,NV_ERR_FEATURE_NOT_ENABLED NV_ERR_OBJECT_NOT_FOUND NV_OK,no,no,no,no,
+nv_get_current_irq_priv_data,nv,threads-irq,yes,kernel-open/nvidia/nv-platform.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_OK,no,no,no,no,nv_printf
+nv_get_current_irq_type,nv,threads-irq,yes,kernel-open/nvidia/nv-platform.c,nv_soc_irq_type_t NV_API_CALL,,no,no,no,no,
+nv_get_dev_minor,nv,process-security,yes,kernel-open/nvidia/nv.c,NvU32 NV_API_CALL,,no,no,no,no,
+nv_get_device_memory_config,nv,pci,yes,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,
+nv_get_disp_smmu_stream_ids,nv,libc,yes,kernel-open/nvidia/nv.c,void,,no,no,no,no,
+nv_get_egm_info,nv,fabric-p2p,no,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,nv_printf
+nv_get_event,nv,sync,yes,kernel-open/nvidia/nv.c,int NV_API_CALL,NV_ERR_GENERIC NV_OK,no,no,no,no,
+nv_get_file_private,nv,process-security,yes,kernel-open/nvidia/nv.c,nv_file_private_t* NV_API_CALL,,no,no,no,no,
+nv_get_firmware,nv,firmware,yes,kernel-open/nvidia/nv.c,const void* NV_API_CALL,,yes,no,no,no,request_firmware
+nv_get_hdcp_enabled,nv,soc-tegra,no,kernel-open/nvidia/nv-platform.c,NvBool,,no,no,no,no,
+nv_get_kern_phys_address,nv,dma-memory,yes,kernel-open/nvidia/nv-vtophys.c,NvU64 NV_API_CALL,,no,no,no,no,nv_printf
+nv_get_max_freq,nv,soc-tegra,no,kernel-open/nvidia/nv-clk.c,NV_STATUS NV_API_CALL,NV_ERR_FEATURE_NOT_ENABLED NV_ERR_OBJECT_NOT_FOUND NV_OK,no,no,no,no,nv_printf
+nv_get_min_freq,nv,soc-tegra,no,kernel-open/nvidia/nv-clk.c,NV_STATUS NV_API_CALL,NV_ERR_FEATURE_NOT_ENABLED NV_ERR_OBJECT_NOT_FOUND NV_OK,no,no,no,no,nv_printf
+nv_get_num_dpaux_instances,nv,soc-tegra,no,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+nv_get_num_phys_pages,nv,dma-memory,yes,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_OK,no,no,no,no,
+nv_get_parent,nv,device-state,yes,kernel-open/nvidia/nv-clk.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_OBJECT_PARENT NV_ERR_INVALID_POINTER NV_ERR_OBJECT_NOT_FOUND NV_OK,no,no,no,no,nv_printf
+nv_get_phys_pages,nv,dma-memory,yes,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_OK,no,no,no,no,
+nv_get_screen_info,nv,console,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,NV_OK,no,no,no,no,
+nv_get_sor_lane_polarity_enable_status,nv,soc-tegra,no,kernel-open/nvidia/nv-platform.c,NV_STATUS,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,nv_printf
+nv_get_state_ptr_from_nvfp,nv,device-state,yes,kernel-open/nvidia/nv.c,nv_state_t* NV_API_CALL,,no,no,no,no,
+nv_get_syncpoint_aperture,nv,soc-tegra,no,kernel-open/nvidia/nv-host1x.c,NV_STATUS,NV_ERR_INVALID_DATA NV_ERR_INVALID_DEVICE NV_OK,no,no,no,no,
+nv_get_tegra_brightness_level,nv,soc-tegra,no,kernel-open/nvidia/nv-backlight.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,nv_printf
+nv_get_updated_emu_seg,nv,soc-tegra,no,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,
+nv_get_user_phys_address,nv,dma-memory,yes,,,,,,,,
+nv_get_valid_window_head_mask,nv,soc-tegra,no,kernel-open/nvidia/nv-platform.c,NV_STATUS,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,nv_printf
+nv_gpio_get_pin_direction,nv,soc-tegra,no,kernel-open/nvidia/nv-gpio.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_OK,no,no,no,no,nv_printf
+nv_gpio_get_pin_interrupt_status,nv,soc-tegra,no,kernel-open/nvidia/nv-gpio.c,NvBool NV_API_CALL,,no,no,no,no,nv_printf
+nv_gpio_get_pin_number,nv,soc-tegra,no,kernel-open/nvidia/nv-gpio.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_OK,no,no,no,no,nv_printf
+nv_gpio_get_pin_state,nv,soc-tegra,no,kernel-open/nvidia/nv-gpio.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_OK,no,no,no,no,nv_printf
+nv_gpio_set_pin_direction,nv,soc-tegra,no,kernel-open/nvidia/nv-gpio.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_OK,no,no,no,no,nv_printf
+nv_gpio_set_pin_interrupt,nv,soc-tegra,no,kernel-open/nvidia/nv-gpio.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_OK,no,no,no,no,nv_printf
+nv_gpio_set_pin_state,nv,soc-tegra,no,kernel-open/nvidia/nv-gpio.c,void NV_API_CALL,,no,no,no,no,nv_printf
+nv_gpu_bind_event,nv,sync,yes,src/nvidia/arch/nvalloc/unix/src/os-hypervisor.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+nv_gpu_unbind_event,nv,sync,yes,src/nvidia/arch/nvalloc/unix/src/os-hypervisor.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+nv_grdma_pci_topology_supported,nv,pci,yes,kernel-open/nvidia/nv-pci.c,NvBool NV_API_CALL,,no,no,no,no,
+nv_i2c_add_adapter,nv,display-io,yes,kernel-open/nvidia/nv-i2c.c,void* NV_API_CALL,NV_OK,no,no,yes,no,
+nv_i2c_bus_status,nv,display-io,yes,kernel-open/nvidia/nv-i2c.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,nv_printf
+nv_i2c_del_adapter,nv,display-io,yes,kernel-open/nvidia/nv-i2c.c,void NV_API_CALL,,no,no,no,no,
+nv_i2c_transfer,nv,display-io,yes,kernel-open/nvidia/nv-i2c.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NO_MEMORY NV_OK,no,no,yes,no,kzalloc nv_printf
+nv_i2c_unregister_clients,nv,display-io,yes,kernel-open/nvidia/nv-i2c.c,void NV_API_CALL,,no,no,no,no,
+nv_idle_holdoff,nv,power,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,pm_runtime_get_noresume
+nv_imp_enable_disable_rfl,nv,soc-tegra,no,,,,,,,,
+nv_imp_get_import_data,nv,soc-tegra,no,,,,,,,,
+nv_imp_get_uefi_data,nv,soc-tegra,no,,,,,,,,
+nv_imp_icc_set_bw,nv,soc-tegra,no,,,,,,,,
+nv_inc_alloc_refcount,nv,memory,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,
+nv_indicate_idle,nv,power,yes,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,yes,no,no,no,mutex_lock mutex_unlock pm_runtime_put_noidle
+nv_indicate_not_idle,nv,power,yes,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,pm_runtime_get_noresume
+nv_init_coherent_gpu_info,nv,fabric-p2p,no,,,,,,,,
+nv_init_gpu_numa_info,nv,numa,no,,,,,,,,
+nv_is_chassis_notebook,nv,platform,yes,kernel-open/nvidia/nv.c,NvBool NV_API_CALL,,no,no,no,no,
+nv_is_clk_enabled,nv,soc-tegra,no,kernel-open/nvidia/nv-clk.c,NvBool NV_API_CALL,,no,no,no,no,nv_printf
+nv_is_gpu_accessible,nv,device-state,yes,kernel-open/nvidia/nv.c,NvBool NV_API_CALL,,no,no,no,no,
+nv_is_rm_firmware_active,nv,firmware,yes,kernel-open/nvidia/nv.c,NvBool NV_API_CALL,,no,no,no,no,
+nv_log_error,nv,logging,yes,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+nv_match_gpu_os_info,nv,device-state,yes,kernel-open/nvidia/nv.c,NvBool NV_API_CALL,,no,no,no,no,
+nv_p2p_free_platform_data,nv,fabric-p2p,no,kernel-open/nvidia/nv-p2p.c,void NV_API_CALL,,no,no,no,no,
+nv_pci_cxl_set_caching,nv,pci,yes,kernel-open/nvidia/nv-pci.c,void NV_API_CALL,,no,no,no,no,nv_printf pci_find_dvsec_capability pci_read_config_word pci_write_config_word
+nv_pci_read_gpu_pdi_from_dvsec,nv,pci,yes,,,,,,,,
+nv_pci_tegra_pm_deinit,nv,soc-tegra,no,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,nv_printf pm_runtime_disable pm_runtime_dont_use_autosuspend
+nv_pci_tegra_pm_init,nv,soc-tegra,no,kernel-open/nvidia/nv.c,NvBool NV_API_CALL,,no,no,no,no,nv_printf pm_runtime_enable pm_runtime_set_autosuspend_delay pm_runtime_use_autosuspend
+nv_pci_tegra_register_power_domain,nv,soc-tegra,no,kernel-open/nvidia/nv.c,NvBool NV_API_CALL,,no,no,no,no,nv_printf
+nv_platform_supports_s0ix,nv,platform,yes,kernel-open/nvidia/nv.c,NvBool NV_API_CALL,,no,no,no,no,
+nv_post_event,nv,sync,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,yes,no,
+nv_put_file_private,nv,process-security,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,
+nv_put_firmware,nv,firmware,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,
+nv_register_peer_io_mem,nv,fabric-p2p,no,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_ERR_NO_MEMORY NV_OK,no,no,no,no,
+nv_register_phys_pages,nv,dma-memory,yes,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_ERR_NO_MEMORY NV_OK,no,no,no,no,
+nv_register_sgt,nv,dma-memory,yes,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_ERR_NO_MEMORY NV_OK,no,no,no,no,dma_map_sg nv_printf
+nv_register_user_pages,nv,dma-memory,yes,kernel-open/nvidia/nv.c,NV_STATUS NV_API_CALL,NV_ERR_NO_MEMORY NV_OK,no,no,no,no,nv_printf
+nv_release_file_va,nv,sync,yes,kernel-open/nvidia/nv-mmap.c,void NV_API_CALL,,no,no,no,no,up_read up_write
+nv_release_mmap_lock,nv,sync,yes,kernel-open/nvidia/nv-mmap.c,void NV_API_CALL,,no,no,no,no,up
+nv_requires_dma_remap,nv,dma-memory,yes,kernel-open/nvidia/nv.c,NvBool NV_API_CALL,,no,no,no,no,
+nv_revoke_gpu_mappings,nv,mapping,yes,kernel-open/nvidia/nv-mmap.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,yes,no,no,no,down up
+nv_s2idle_pm_configured,nv,pci,yes,kernel-open/nvidia/nv.c,NvBool NV_API_CALL,NV_OK,no,no,no,no,
+nv_schedule_uvm_drain_p2p,nv,fabric-p2p,no,,,,,,,,
+nv_schedule_uvm_isr,nv,uvm,no,,,,,,,,
+nv_schedule_uvm_resume_p2p,nv,fabric-p2p,no,,,,,,,,
+nv_set_dma_address_size,nv,dma-memory,yes,,,,,,,,
+nv_set_freq,nv,soc-tegra,no,kernel-open/nvidia/nv-clk.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_REQUEST NV_ERR_OBJECT_NOT_FOUND NV_OK,no,no,no,no,nv_printf pm_runtime_active
+nv_set_gpu_pg_mask,nv,soc-tegra,no,kernel-open/nvidia/nv.c,void NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,nv_printf
+nv_set_parent,nv,device-state,yes,kernel-open/nvidia/nv-clk.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_REQUEST NV_ERR_OBJECT_NOT_FOUND NV_OK,no,no,no,no,nv_printf
+nv_set_safe_to_mmap_locked,nv,sync,yes,kernel-open/nvidia/nv-mmap.c,void NV_API_CALL,,no,no,no,no,
+nv_set_tegra_brightness_level,nv,soc-tegra,no,kernel-open/nvidia/nv-backlight.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,nv_printf
+nv_soc_device_reset,nv,soc-tegra,no,kernel-open/nvidia/nv-platform.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_OK,no,no,no,no,nv_printf
+nv_soc_fuse_register_read,nv,soc-tegra,no,kernel-open/nvidia/nv-platform.c,unsigned int NV_API_CALL,,no,no,no,no,
+nv_soc_i2c_hsp_semaphore_acquire,nv,soc-tegra,no,kernel-open/nvidia/nv-platform.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+nv_soc_mipi_cal_reset,nv,soc-tegra,no,kernel-open/nvidia/nv-platform.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_OK,no,no,no,no,nv_printf
+nv_soc_pm_powergate,nv,soc-tegra,no,kernel-open/nvidia/nv-platform-pm.c,NV_STATUS NV_API_CALL,NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,pm_runtime_put
+nv_soc_pm_unpowergate,nv,soc-tegra,no,kernel-open/nvidia/nv-platform-pm.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,nv_printf pm_runtime_get
+nv_soc_tsec_alloc_mem_desc,nv,soc-tegra,no,kernel-open/nvidia/nv-platform.c,void* NV_API_CALL,,no,no,no,no,
+nv_soc_tsec_event_register,nv,soc-tegra,no,kernel-open/nvidia/nv-platform.c,unsigned int NV_API_CALL,,no,no,no,no,
+nv_soc_tsec_event_unregister,nv,soc-tegra,no,kernel-open/nvidia/nv-platform.c,unsigned int NV_API_CALL,,no,no,no,no,
+nv_soc_tsec_free_mem_desc,nv,soc-tegra,no,kernel-open/nvidia/nv-platform.c,void NV_API_CALL,,no,no,no,no,
+nv_soc_tsec_send_cmd,nv,soc-tegra,no,kernel-open/nvidia/nv-platform.c,unsigned int NV_API_CALL,,no,no,no,no,
+nv_start_nano_timer,nv,time,yes,kernel-open/nvidia/nv-nano-timer.c,void NV_API_CALL,,no,no,no,no,
+nv_start_rc_timer,nv,time,yes,kernel-open/nvidia/nv.c,int NV_API_CALL,,no,no,no,no,nv_printf
+nv_start_snapshot_timer,nv,time,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,
+nv_stop_rc_timer,nv,time,yes,kernel-open/nvidia/nv.c,int NV_API_CALL,,no,no,no,no,nv_printf
+nv_stop_snapshot_timer,nv,time,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,
+nv_tegra_dce_client_ipc_send_recv,nv,soc-tegra,no,kernel-open/nvidia/nv-ipc-soc.c,NV_STATUS,,no,no,no,no,
+nv_tegra_dce_register_ipc_client,nv,soc-tegra,no,kernel-open/nvidia/nv-ipc-soc.c,NV_STATUS,NV_ERR_INVALID_ARGUMENT NV_OK,no,no,no,no,
+nv_tegra_dce_unregister_ipc_client,nv,soc-tegra,no,kernel-open/nvidia/nv-ipc-soc.c,NV_STATUS,,no,no,no,no,
+nv_tegra_get_rm_interface_type,nv,soc-tegra,no,kernel-open/nvidia/nv-ipc-soc.c,NvU32,NV_ERR_INVALID_DATA,no,no,no,no,
+nv_trigger_gpu_flr,nv,pci,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,
+nv_unregister_peer_io_mem,nv,fabric-p2p,no,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,
+nv_unregister_phys_pages,nv,dma-memory,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,
+nv_unregister_sgt,nv,dma-memory,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,nv_printf
+nv_unregister_user_pages,nv,dma-memory,yes,kernel-open/nvidia/nv.c,void NV_API_CALL,,no,no,no,no,nv_printf
+nv_vgpu_create_request,nv,virtualization,no,src/nvidia/arch/nvalloc/unix/src/os-hypervisor.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+nv_vgpu_delete,nv,virtualization,no,src/nvidia/arch/nvalloc/unix/src/os-hypervisor.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+nv_vgpu_get_bar_info,nv,virtualization,no,src/nvidia/arch/nvalloc/unix/src/os-hypervisor.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_STATE NV_OK,no,no,no,no,
+nv_vgpu_get_hbm_info,nv,virtualization,no,src/nvidia/arch/nvalloc/unix/src/os-hypervisor.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_STATE NV_OK,no,no,no,no,
+nv_vgpu_get_type_ids,nv,virtualization,no,src/nvidia/arch/nvalloc/unix/src/os-hypervisor.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_OK,no,no,no,no,
+nv_vgpu_get_type_info,nv,virtualization,no,src/nvidia/arch/nvalloc/unix/src/os-hypervisor.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_STATE NV_OK,no,no,no,no,
+nv_vgpu_process_vf_info,nv,virtualization,no,src/nvidia/arch/nvalloc/unix/src/os-hypervisor.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+nv_vgpu_update_sysfs_info,nv,virtualization,no,src/nvidia/arch/nvalloc/unix/src/os-hypervisor.c,NV_STATUS NV_API_CALL,NV_ERR_OBJECT_NOT_FOUND NV_OK,no,no,no,no,
+rm_acpi_notify,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_acpi_nvpcf_notify,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,NV_OK,no,no,no,no,
+rm_acquire_all_gpus_lock,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,,no,no,no,no,
+rm_acquire_api_lock,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,,no,no,no,no,
+rm_acquire_gpu_lock,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,,no,no,no,no,
+rm_check_for_gpu_surprise_removal,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,NV_OK,no,no,no,no,
+rm_cleanup_dynamic_power_management,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/dynamic-power.c,void NV_API_CALL,,no,no,no,no,nv_printf
+rm_cleanup_file_private,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,NV_OK,no,no,no,no,
+rm_destroy_event_locks,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_disable_adapter,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,NV_OK,no,no,no,no,
+rm_disable_gpu_state_persistence,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_disable_iomap_wc,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NvBool NV_API_CALL,,no,no,no,no,
+rm_dma_buf_dup_mem_handle,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_OBJECT_PARENT NV_ERR_NO_MEMORY NV_OK,no,no,no,no,
+rm_dma_buf_get_client_and_device,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_dma_buf_map_mem_handle,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_ERR_NO_MEMORY,no,no,yes,no,
+rm_dma_buf_put_client_and_device,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,NV_OK,no,no,no,no,
+rm_dma_buf_undup_mem_handle,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_dma_buf_unmap_mem_handle,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_enable_dynamic_power_management,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/dynamic-power.c,void NV_API_CALL,,no,no,no,no,
+rm_exclude_adapter,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,,no,no,no,no,
+rm_execute_work_item,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_free_private_state,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_get_adapter_status_external,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_OPERATING_SYSTEM NV_OK,no,no,no,no,
+rm_get_device_name,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,const char* NV_API_CALL,,no,no,no,no,
+rm_get_device_remove_flag,rm,rm-entry,yes,,,,,,,,
+rm_get_firmware,rm,rm-entry,yes,,,,,,,,
+rm_get_gpu_numa_info,rm,numa,no,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_STATE NV_ERR_NO_MEMORY NV_OK,no,no,no,no,
+rm_get_gpu_uuid,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,char* NV_API_CALL,NV_OK,no,no,yes,no,
+rm_get_gpu_uuid_raw,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,const NvU8 * NV_API_CALL,,no,no,no,no,
+rm_get_power_info,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/dynamic-power.c,void NV_API_CALL,NV_OK,no,no,no,no,
+rm_gpu_copy_mmu_faults,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/unix_intr.c,NV_STATUS NV_API_CALL,NV_ERR_OBJECT_NOT_FOUND NV_OK,no,no,no,no,
+rm_gpu_handle_mmu_faults,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/unix_intr.c,NV_STATUS,NV_ERR_OBJECT_NOT_FOUND NV_OK,no,no,no,no,
+rm_gpu_numa_offline,rm,numa,no,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_STATE NV_OK,no,no,no,no,
+rm_gpu_numa_online,rm,numa,no,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_STATE NV_OK,no,no,no,no,
+rm_i2c_is_smbus_capable,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NvBool NV_API_CALL,NV_OK,no,no,no,no,
+rm_i2c_remove_adapters,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_i2c_transfer,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,
+rm_init_adapter,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NvBool NV_API_CALL,NV_OK,no,no,no,no,
+rm_init_dynamic_power_management,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/dynamic-power.c,void NV_API_CALL,NV_OK,no,no,no,no,nv_printf
+rm_init_event_locks,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NvBool NV_API_CALL,,no,no,no,no,
+rm_init_private_state,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NvBool NV_API_CALL,,no,no,no,no,
+rm_init_rm,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NvBool NV_API_CALL,,no,no,no,no,
+rm_init_tegra_dynamic_power_management,rm,soc-tegra,no,src/nvidia/arch/nvalloc/unix/src/dynamic-power.c,void NV_API_CALL,,no,no,no,no,
+rm_ioctl,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_OK,no,no,no,no,
+rm_is_altstack_in_use,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NvBool NV_API_CALL,,no,no,no,no,
+rm_is_chipset_io_coherent,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NvBool NV_API_CALL,,no,no,no,no,
+rm_is_device_sequestered,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NvBool NV_API_CALL,,no,no,no,no,
+rm_is_msix_allowed,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/unix_intr.c,NvBool NV_API_CALL,NV_OK,no,no,no,no,
+rm_is_nvidia_gpu_device,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NvBool NV_API_CALL,,no,no,no,no,
+rm_is_supported_device,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_GPU_IS_LOST NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK,no,no,no,no,nv_printf
+rm_is_supported_pci_device,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NvBool NV_API_CALL,,no,no,no,no,
+rm_isr,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/unix_intr.c,NvBool NV_API_CALL,NV_ERR_NO_INTR_PENDING NV_OK NV_WARN_MORE_PROCESSING_REQUIRED,no,no,no,no,
+rm_isr_bh,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/unix_intr.c,void NV_API_CALL,,no,no,no,no,
+rm_isr_bh_unlocked,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/unix_intr.c,void NV_API_CALL,,no,no,no,no,
+rm_kernel_rmapi_op,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_notify_gpu_addition,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_notify_gpu_removal,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_p2p_destroy_mapping,rm,fabric-p2p,no,,,,,,,,
+rm_p2p_dma_map_pages,rm,fabric-p2p,no,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK,no,no,no,no,
+rm_p2p_get_gpu_info,rm,fabric-p2p,no,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_GPU_UUID_NOT_FOUND NV_OK,no,no,yes,no,
+rm_p2p_get_pages,rm,fabric-p2p,no,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_OK,no,no,yes,no,
+rm_p2p_get_pages_persistent,rm,fabric-p2p,no,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_p2p_init_mapping,rm,fabric-p2p,no,,,,,,,,
+rm_p2p_put_pages,rm,fabric-p2p,no,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_p2p_put_pages_persistent,rm,fabric-p2p,no,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_p2p_register_callback,rm,fabric-p2p,no,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_parse_option_string,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_perform_version_check,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,,no,no,no,no,
+rm_pmu_perfmon_get_load,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_STATE NV_OK,no,no,no,no,
+rm_power_management,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/dynamic-power.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_power_source_change_event,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,NV_OK,no,no,no,no,
+rm_read_registry_dword,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_ref_dynamic_power,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/dynamic-power.c,NV_STATUS NV_API_CALL,,no,no,no,no,
+rm_release_all_gpus_lock,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_release_api_lock,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_release_gpu_lock,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_remove_spaces,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,char* NV_API_CALL,NV_OK,no,no,yes,no,
+rm_request_dnotifier_state,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,NV_OK,no,no,no,no,
+rm_restart_user_channels,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_STATE,no,no,no,no,
+rm_run_nano_timer_callback,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC,no,no,no,no,
+rm_run_rc_callback,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_GENERIC NV_OK,no,no,no,no,
+rm_save_low_res_mode,rm,rm-entry,yes,,,,,,,,
+rm_schedule_gpu_wakeup,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/dynamic-power.c,NV_STATUS NV_API_CALL,,no,no,no,no,
+rm_set_external_kernel_client_count,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_set_rm_firmware_requested,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_shutdown_adapter,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,NV_OK,no,no,no,no,
+rm_shutdown_rm,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_stop_user_channels,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_STATE,no,no,no,no,
+rm_string_token,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,char* NV_API_CALL,,no,no,no,no,
+rm_transition_dynamic_power,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/dynamic-power.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_unbind_lock,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,NV_OK,no,no,no,no,
+rm_unref_dynamic_power,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/dynamic-power.c,void NV_API_CALL,,no,no,no,no,
+rm_validate_ioctls,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_COMMAND NV_OK,no,no,no,no,nv_printf
+rm_vgpu_vfio_set_driver_vm,rm,virtualization,no,src/nvidia/arch/nvalloc/unix/src/osapi.c,void NV_API_CALL,,no,no,no,no,
+rm_wait_for_bar_firewall,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NvBool NV_API_CALL,,no,no,no,no,
+rm_write_registry_binary,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_write_registry_dword,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,
+rm_write_registry_string,rm,rm-entry,yes,src/nvidia/arch/nvalloc/unix/src/osapi.c,NV_STATUS NV_API_CALL,NV_OK,no,no,no,no,

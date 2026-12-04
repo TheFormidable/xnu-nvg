@@ -18,7 +18,7 @@
 #include <stdint.h>
 
 #define RMT_VERSION_MAJOR 1u
-#define RMT_VERSION_MINOR 0u
+#define RMT_VERSION_MINOR 1u   /* 1.1: R5 takes flags (read-only, page-rounded length) */
 
 /* Operations R1-R11 of the design. */
 enum rmt_op {
@@ -70,17 +70,23 @@ extern const size_t rmt_ioctl_count;
 int rmt_ioctl_allowed(uint64_t request);
 const struct rmt_ioctl *rmt_ioctl_find(uint64_t request);
 
+/* Flags for R5 (map). Without RMT_MAP_PAGE_ROUNDED the kernel mapping must be exactly `length` bytes; with it, the
+ * length rounded up to 4 KiB is also accepted. Any other mapping size is undone before the call returns. */
+#define RMT_MAP_READ_ONLY      0x0001u
+#define RMT_MAP_PAGE_ROUNDED   0x0002u
+#define RMT_MAP_FLAGS          (RMT_MAP_READ_ONLY | RMT_MAP_PAGE_ROUNDED)
+
 /* Adapter function table (fable-v0 and nvg-kernel implement it; vfd will call only this). Errors are positive Linux
  * errno, as everywhere in vfd. */
 struct rmt_caps { uint32_t version_major, version_minor, bits, gpu_count, pci_vendor, pci_device; char rm_version[64]; };
 struct rmt_adapter {
     const char *name;                                                       /* "fable-v0" */
     int (*open)(void *ctx, int device, uintptr_t *conn);
-    void (*close)(void *ctx, uintptr_t conn);
+    int (*close)(void *ctx, uintptr_t conn);
     int (*caps)(void *ctx, uintptr_t conn, struct rmt_caps *out);
     int (*rm)(void *ctx, uintptr_t conn, uint32_t escape, void *arg, size_t size);
     int (*client_index)(void *ctx, uintptr_t conn, uint32_t *out);
-    int (*map)(void *ctx, uintptr_t conn, uint32_t token, uint64_t length, uint64_t *address);
+    int (*map)(void *ctx, uintptr_t conn, uint32_t token, uint64_t length, uint32_t flags, uint64_t *address);
     int (*unmap)(void *ctx, uintptr_t conn, uint32_t token, uint64_t address, uint64_t length);
     int (*event_wait)(void *ctx, uintptr_t conn, uint32_t seen, uint32_t timeout_us, uint32_t *count, uint32_t *reason);
     int (*health)(void *ctx, uintptr_t conn, void *out, size_t size);          /* NULL until RMT_CAP_HEALTH */
@@ -91,7 +97,12 @@ struct rmt_adapter {
 /* fable-v0 (native/rmt_fable.c). rmt_fable_escape_entry is the allowlist check the adapter applies to every escape
  * (pure data, any host); rmt_fable_v0 exists on macOS only. */
 const struct rmt_ioctl *rmt_fable_escape_entry(uint32_t escape, size_t size);
+/* Optional ctx for fable-v0 calls: on a kernel failure the adapter stores the IOKit status here (diagnostics only). */
+struct rmt_fable_ctx { uint32_t status; };
 #ifdef __APPLE__
 extern const struct rmt_adapter rmt_fable_v0;
+/* The raw selector-7 word of the fork's kext (bit 0 token map, bit 1 event reason), which vfd hands to its callers
+ * unchanged. Specific to fable-v0: other adapters report the same through caps(). */
+int rmt_fable_caps_word(void *ctx, uintptr_t conn, uint64_t *word);
 #endif
 #endif
