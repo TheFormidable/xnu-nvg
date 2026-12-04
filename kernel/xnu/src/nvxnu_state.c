@@ -117,7 +117,7 @@ void NV_API_CALL nv_destroy_nano_timer(nv_state_t *nv, nv_nano_timer_t *t)
 
 static nvxnu_gpu_t *gpus;     /* every GPU between nvxnu_gpu_init and nvxnu_gpu_fini */
 static void *gpus_lock;       /* kpi spin lock, created with the first GPU (thread context) */
-static nvxnu_gpu_t ctl_gpu;   /* the control device, Linux's nv_ctl_device */
+static nvxnu_gpu_t ctl_gpu = { .minor = NVXNU_MINOR_CONTROL };  /* the control device, Linux's nv_ctl_device */
 
 static NvU64 gpus_take(void)
 {
