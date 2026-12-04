@@ -120,18 +120,19 @@ static float rfloat(int emin, int emax) {
   return (r >> 59) & 1 ? -f : f;
 }
 static void test_div(uint64_t n) {
-  for (int k = -4; k <= 4; k += 2) {
+  for (int k = -4; k <= 4; k += 2)
+  for (int fastr = 0; fastr < 2; fastr++) {   /* fastr: both operands in div_cr's direct range [2^-50, 2^50] */
     PERT = k;
     uint64_t bad = 0, cnt = 0; float wa = 0, wb = 0;
     for (uint64_t i = 0; i < n; i++) {
-      float a = rfloat(-126, 127), b = rfloat(-126, 126);
+      float a = fastr ? rfloat(-50, 49) : rfloat(-126, 127), b = fastr ? rfloat(-50, 49) : rfloat(-126, 126);
       double q = (double)a / (double)b;
       if (fabs(q) < 0x1p-126 || fabs(q) > 3.4028234663852886e38) continue;
       cnt++;
       float y = __mm_div_p(a, b);
       if (y != (float)q) { if (!bad) { wa = a; wb = b; } bad++; }
     }
-    printf("div      pert %+d  random %llu (normal quotient): not CR %llu%s%.9g / %.9g\n", k, (unsigned long long)cnt,
+    printf("div      pert %+d  %s random %llu (normal quotient): not CR %llu%s%.9g / %.9g\n", k, fastr ? "[2^-50,2^50]" : "full", (unsigned long long)cnt,
            (unsigned long long)bad, bad ? " first " : "", wa, wb);
   }
   PERT = 0;

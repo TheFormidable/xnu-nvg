@@ -103,6 +103,21 @@ INL float mant(float x, int *e) {                              /* |x| = m * 2^e,
 }
 INL float div_cr(float a, float b) {
   float aa = FABS(a), ab = FABS(b);
+  /* common case, no normalization: |a| (or 0) and |b| in [2^-50, 2^50] keep q, ulp(q) and the remainder bound
+   * normal; the remainder test is the one below (scale invariant), on |a| / |b| */
+  if ((aa == 0.0f || (aa >= 0x1p-50f && aa <= 0x1p50f)) && ab >= 0x1p-50f && ab <= 0x1p50f) {
+    float r = mm_rcp(ab);
+    r = FMA(FMA(-ab, r, 1.0f), r, r);
+    float q = aa * r;
+    q = FMA(FMA(-ab, q, aa), r, q);
+    float rem = FMA(-ab, q, aa);
+    uint32_t qb = bits(q);
+    float u = fbits(qb & 0x7f800000u) * 0x1p-23f;
+    int p2 = (qb & 0x7fffffu) == 0;
+    float hb = ab * u * 0.5f;
+    q = rem > hb ? q + u : (rem < -(p2 ? 0.5f * hb : hb) ? q - (p2 ? 0.5f * u : u) : q);
+    return copysignf_(q, fbits(bits(a) ^ bits(b)));
+  }
   int okb = ab >= 0x1p-126f && ab < INF, oka = aa >= 0x1p-126f && aa < INF;
   if (!(oka && okb)) return a * mm_rcp(b);
   int ea, eb;
