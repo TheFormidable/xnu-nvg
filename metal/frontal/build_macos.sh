@@ -18,8 +18,10 @@ VK=${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include
 [ -f "$X/build/libnvg_vulkan.dylib" ] || echo "note: build/libnvg_vulkan.dylib is missing; the bundle's link will dangle until it is built"
 o=$(mktemp -d); trap 'rm -rf "$o"' EXIT
 arch=$(uname -m)
+# the macOS this bundle runs on (25G342 = macOS 26): the SDK libraries and the LLVM are built for it
+minos=26.0
 inc="-I$X/metal/frontal -I$VK -I$X/include -I$X/metal/core -I$X/metal/shader -I$X/native/inproc -I$R/air2nvvm"
-cc="xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=15.0 -O2 -g -Wall -Wextra -Werror -Wno-missing-field-initializers"
+cc="xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O2 -g -Wall -Wextra -Werror -Wno-missing-field-initializers"
 rm -f "$OUT/objc-warnings.txt"
 objs=
 for f in metal/core/nvg_exec.c metal/core/nvg_queue.c metal/core/nvg_device.c metal/core/nvg_metallib.c \
@@ -32,17 +34,30 @@ done
 for f in NVGMTLDevice.m NVGMTLResources.m NVGMTLCommands.m; do
   ob=$o/$(basename "$f" .m).o
   # protocol methods NVGMetal does not offer yet are left out on purpose (logged when asked): not an error here
-  $cc -Wno-error -fobjc-arc -Wno-protocol -Wno-incomplete-implementation -Wno-objc-protocol-property-synthesis -Wno-unused-parameter \
+  # ...but a warning that means wrong code (an ivar hidden by self/_cmd, a pointer of another type) is an error
+  $cc -Wno-error -Werror=shadow-ivar -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=objc-method-access -fobjc-arc -Wno-protocol -Wno-incomplete-implementation -Wno-objc-protocol-property-synthesis -Wno-unused-parameter \
     $inc -c "$here/$f" -o "$ob" 2>> "$OUT/objc-warnings.txt"; objs="$objs $ob"
 done
 B=$OUT/NVGMetal.bundle; rm -rf "$B"
 [ -s "$OUT/objc-warnings.txt" ] && echo "note: $(grep -c "warning:" "$OUT/objc-warnings.txt") Objective-C warnings in $OUT/objc-warnings.txt"; mkdir -p "$B/Contents/MacOS" "$B/Contents/Resources"
-xcrun --sdk macosx clang++ -arch $arch -mmacosx-version-min=15.0 -bundle $objs "$X/build/libair2nvvm.a" $(cat "$X/build/libair2nvvm.link") \
+# the bundle is loaded into every Metal process (sandboxed apps, WindowServer): it may depend only on the system.
+# A library the link names outside /usr/lib and /System (MacPorts' libzstd for LLVM) is linked from its static archive.
+libs=
+for l in $(cat "$X/build/libair2nvvm.link"); do
+  case $l in
+  /usr/lib/*|/System/*) ;;
+  /*.dylib) a=${l%.dylib}.a; [ -f "$a" ] || { echo "NVGMETAL_BUILD NON_SYSTEM_DYLIB: $l has no static archive"; exit 2; }; l=$a ;;
+  esac
+  libs="$libs $l"
+done
+xcrun --sdk macosx clang++ -arch $arch -mmacosx-version-min=$minos -bundle $objs "$X/build/libair2nvvm.a" $libs \
   -framework Foundation -framework Metal -framework IOKit -o "$B/Contents/MacOS/NVGMetal"
 cp "$here/Info.plist" "$B/Contents/Info.plist"
 cp -R "$R/air2nvvm/templates" "$B/Contents/Resources/templates"
 cp -R "$R/interpose/dp-templates" "$B/Contents/Resources/dp-templates"
 ln -s "$X/build/libnvg_vulkan.dylib" "$B/Contents/MacOS/libnvg_vulkan.dylib"
+bad=$(otool -L "$B/Contents/MacOS/NVGMetal" | tail -n +2 | awk '{print $1}' | grep -v -E '^(/usr/lib/|/System/)' || true)
+[ -z "$bad" ] || { echo "NVGMETAL_BUILD NON_SYSTEM_DEPENDENCY: $bad"; exit 2; }
 codesign -s - --force "$B" > /dev/null 2>&1 || echo "note: ad-hoc signature failed"
 und=$(nm -u "$B/Contents/MacOS/NVGMetal" | grep -c '_OBJC_CLASS_\$_MTLIOAccelDevice' || true)
 echo "NVGMETAL_BUILD PASS $(shasum -a256 "$B/Contents/MacOS/NVGMetal" | cut -c1-16) $B (MTLIOAccelDevice import: $und)"
