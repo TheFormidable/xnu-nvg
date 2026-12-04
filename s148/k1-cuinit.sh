@@ -1,16 +1,17 @@
 #!/bin/bash
-# s148/k1-cuinit.sh TAG : cuInit over NVGRM on a K1 boot (kernel/docs/K-UVM-nvgrm.md §5). No sudo, nothing loaded.
+# s148/k1-cuinit.sh TAG [PHASES] : cuInit over NVGRM on a K1 boot (kernel/docs/K-UVM-nvgrm.md §5). No sudo, nothing loaded.
 #
 # NVGRM has no UVM yet (U2), so the expected result is cuInit failing with its real error after the guest's open of
 # /dev/nvidia-uvm gets ENODEV (native/uvm_fd.c: XnuNvgRM is registered, XnuNvgUVM is not). What this run checks:
 #   - libcuda's RM traffic reaches NVGRM through xnvg-v1 and fails cleanly, never with a faked /dev/nvidia-uvm;
 #   - no Xid, no RM assert, WindowServer unchanged, and the process's RM clients released (RES lines, rm_live 0).
-# NVG_PROBE_PHASES (default 4, cuInit only) selects more of rt_probe once cuInit passes, e.g. 3479 for RT, NVX and NGX.
+# PHASES (second argument, else NVG_PROBE_PHASES, else 4 = cuInit only) selects more of rt_probe once cuInit passes,
+# e.g. `s148/k1-cuinit.sh k1rt1 3479` for RT, NVX and NGX.
 # Needs build/ from this checkout's stage149-nvgrm (bash native/build_inproc.sh). The probe has 100 s.
 # Results: s148/runs/TAG/{boot.txt,kernel-before.log,kernel-after.log,run.txt,summary.txt}.
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
-T=${1:?tag}; D=$X/s148/runs/$T
+T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/s148/runs/$T
 [ -e "$D" ] && { echo "k1-cuinit.sh: $D exists"; exit 2; }
 mkdir -p "$D" || exit 2
 
@@ -25,14 +26,14 @@ rm_state=$(ioreg -r -c XnuNvgRM -d 1 -w0 2>/dev/null | sed -n 's/.*"xnvg-state" 
 uvm_svc=$(ioreg -r -c XnuNvgUVM -d 1 -w0 2>/dev/null | grep -c XnuNvgUVM)
 { echo "date $(date)"; echo "boottime $(sysctl -n kern.boottime)"; echo "bootargs $(sysctl -n kern.bootargs)"
   echo "commit $(git -C "$X" rev-parse HEAD) branch $(git -C "$X" branch --show-current)"
-  echo "xnvg-state ${rm_state:-absent}"; echo "XnuNvgUVM services $uvm_svc"
+  echo "phases $PH"; echo "xnvg-state ${rm_state:-absent}"; echo "XnuNvgUVM services $uvm_svc"
   ioreg -r -c XnuNvgRM -d 1 -w0 2>/dev/null | grep -E '"xnvg-' ; } > "$D/boot.txt"
 cat "$D/boot.txt"
 [ "$rm_state" = ready ] || { echo "STOP: XnuNvgRM is ${rm_state:-absent}, not ready: this is not a working K1 boot"; exit 3; }
 [ "$uvm_svc" = 0 ] || echo "NOTE: an XnuNvgUVM service exists: /dev/nvidia-uvm is served by NVGRM in this boot"
 
 klog "$D/kernel-before.log"; x0=$(xids "$D/kernel-before.log")
-NVG_PROBE_PHASES=${NVG_PROBE_PHASES:-4} NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" 100 > "$D/run.txt" 2>&1
+NVG_PROBE_PHASES=$PH NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" 100 > "$D/run.txt" 2>&1
 rc=$?
 klog "$D/kernel-after.log"; x1=$(xids "$D/kernel-after.log")
 P=$X/s146/runs/s148-$T/probe.log
