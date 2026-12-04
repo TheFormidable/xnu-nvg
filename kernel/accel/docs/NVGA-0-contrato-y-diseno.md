@@ -226,6 +226,12 @@ Regla de NVGA: las llamadas del user client y de la familia entran con el lock d
 
 A3 a A6 se agrupan con las ventanas de K1 de NVGRM para reiniciar lo menos posible.
 
+**A3a (2026-12-04).** Antes de instalar nada en el auxKC, el lado RM de NVGA se prueba con NVGAControl.kext: solo KPI
+del kernel e IOPCIFamily, proveedor XnuNvgRM, inyectado por OpenCore desde el stick K1 y con `nvga=1`. `nvga_ctl selftest`
+prueba en la tarjeta la VRAM de NVGA, el page-on/off por BAR1, la concesión con la propiedad de NVGRM, el DUP del
+proceso y el revoke. Detalle en `NVGA-A3-rm.md`. El resto de la fila A3 (IOSurface, export, Vulkan) sigue necesitando
+NVGAccelerator en el auxKC y el visto bueno de Isaac.
+
 ## 9. Riesgos
 
 1. **Layouts de la familia**: un tamaño de instancia o una ranura equivocados corrompen memoria del kernel. Mitigación: tablas regeneradas por build, comparadas con el oráculo del fork, y negativa a arrancar sin tabla.
