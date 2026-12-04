@@ -240,6 +240,30 @@ nvxnu_gpu_t *nvxnu_gpu_by_id(NvU32 gpu_id)
     return g;
 }
 
+/* NVGDisplay: nvidia_modeset_enumerate_gpus. Every listed GPU, as Linux walks nv_linux_devices (excluded GPUs
+ * included); 0 when there are more than n, as Linux does for more than NV_MAX_GPUS. The caller fills each entry. */
+NvU32 nvxnu_gpus_each(void (*fn)(nvxnu_gpu_t *g, void *ctx, NvU32 i), void *ctx, NvU32 n)
+{
+    nvxnu_gpu_t *g;
+    NvU32 count = 0;
+    NvU64 s;
+
+    if (gpus_lock == NULL)
+        return 0;
+    s = gpus_take();
+    for (g = gpus; g != NULL; g = g->next)
+        count++;
+    if (count > n) {
+        gpus_drop(s);
+        return 0;
+    }
+    count = 0;
+    for (g = gpus; g != NULL; g = g->next)
+        fn(g, ctx, count++);
+    gpus_drop(s);
+    return count;
+}
+
 /* nvidia_read_card_info: every listed GPU but the excluded ones, newest first as the list holds them. */
 int nvxnu_gpus_card_info(nv_ioctl_card_info_t *ci, NvU32 n)
 {

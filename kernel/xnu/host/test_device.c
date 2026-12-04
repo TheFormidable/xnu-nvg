@@ -24,6 +24,7 @@ extern size_t nvxnu_host_log_len;
 extern int nvxnu_test_enable_msi;
 int nvxnu_host_irq_fire(void);
 void nvxnu_test_rmt(int *pass, int *fail, void *device);
+void nvxnu_test_modeset(int *pass, int *fail, void *device);  /* test_modeset.c: NVGDisplay boundary */
 extern NvU32 NVreg_GpuInitOnProbe, NVreg_EnableNUMA, NVreg_ExcludeAllGpus;
 extern char *NVreg_ExcludedGpus;
 
@@ -344,6 +345,7 @@ void nvxnu_test_device(int *pass, int *fail)
     T_CHECK(d != NULL, "probe for the RMT tests");
     if (d != NULL) {
         nvxnu_test_rmt(pass, fail, d);
+        nvxnu_test_modeset(pass, fail, d);
         nvxnu_device_remove(d);
     }
     NVreg_GpuInitOnProbe = saved;
