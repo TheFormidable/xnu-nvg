@@ -1412,8 +1412,9 @@ static void normalizeAddressSpaces(Ctx &X, Function *F) {
 //    the variable at shared offset 0x100, outside the block the ICD sizes; the threadgroup barrier test then reads 0
 //    (window n5). The accesschain form compiles to the driver's own STS/LDS [R.X4] (CONTRACT.md §11f).
 struct WordBlock {
-  GlobalVariable *g;   // the typed global the access chain starts at
-  unsigned as;         // 1 storage buffer, 3 threadgroup
+  mutable GlobalVariable *g;   // the typed global the access chain starts at
+  unsigned as;                 // 1 storage buffer, 3 threadgroup
+  mutable bool half = false;   // storage buffer retyped { [0 x half] } for halfword stores (lowerWordAccess)
 };
 // roots: pointer values that point at byte 0 of a block (the storage-buffer base GEPs, the original threadgroup
 // globals); every pointer derived from them through GEP/phi/select is tracked
@@ -1490,7 +1491,7 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
     if (w->as == 1) {
       auto *st = cast<StructType>(T);
       auto f = X.decl("nv.glv.accesschain._p1_i._p1." + st->getName().str() + ".3_i", g->getType(), {g->getType(), st, i32, i32, i32});
-      return B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), idx});
+      return B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), w->half ? B.CreateShl(idx, 1) : idx});
     }
     std::string n = "nv.glv.accesschain._p3_i._p3._a" + std::to_string(cast<ArrayType>(T)->getNumElements()) + "_i.2_i";
     auto f = X.decl(n, g->getType(), {g->getType(), T, i32, i32});
@@ -1505,6 +1506,20 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
     Value *p = word(w, idx);
     auto f = X.decl("nv.glv.store_p" + std::to_string(w->as) + "_i_i", B.getVoidTy(), {p->getType(), i32, i32, i32, i32, i32, i32});
     B.CreateCall(f, {p, v, B.getInt32(0), B.getInt32(0x7fffffff), B.getInt32(0), B.getInt32(0), UndefValue::get(i32)});
+  };
+  // an aligned halfword store (MetalTest's tessFactors: half tessellation factors) in the form NVIDIA's own lowering
+  // gives 16-bit storage (n7 capture 078, the same shader through SPIR-V): an access chain to a half element, then
+  //   store_p1_h_h_i(ptr, half v, 2, INT_MAX, 2, 0, undef)
+  // The compiler places an element by the stride of the global's own type, not by the type operand of the chain (a
+  // { [0 x half] } operand on the { [0 x i32] } block stored at 4 bytes per index), so a block with a halfword store
+  // is retyped { [0 x half] } below and its word chains index 2 * word: same bytes, same 32-bit accesses.
+  auto storeHalf = [&](const WordBlock *w, Value *hidx, Value *v) {
+    GlobalVariable *g = w->g; auto *st = cast<StructType>(g->getValueType()); Type *h = B.getHalfTy();
+    auto f = X.decl("nv.glv.accesschain._p1_h._p1." + st->getName().str() + ".3_i", g->getType(), {g->getType(), st, i32, i32, i32});
+    Value *p = B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), hidx});
+    Value *hv = v->getType()->isHalfTy() ? v : B.CreateBitCast(v->getType()->isIntegerTy(16) ? v : B.CreateBitCast(v, B.getInt16Ty()), h);
+    auto fs = X.decl("nv.glv.store_p1_h_h_i", B.getVoidTy(), {p->getType(), h, i32, i32, i32, i32, i32});
+    B.CreateCall(fs, {p, hv, B.getInt32(2), B.getInt32(0x7fffffff), B.getInt32(2), B.getInt32(0), UndefValue::get(i32)});
   };
   auto wordsType = [&](Type *t, Instruction *I) -> unsigned {
     if (t->isPointerTy() || t->isAggregateType() || (t->isVectorTy() && t->getScalarType()->isPointerTy())) bad(I, "loads or stores a pointer or aggregate");
@@ -1522,6 +1537,23 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
   for (auto &kv : buf)
     for (User *u : kv.first->users())
       if ((isa<LoadInst>(u) && cast<LoadInst>(u)->getPointerOperand() == kv.first) || isa<StoreInst>(u)) mem.push_back(cast<Instruction>(u));
+  // storage buffers with a halfword store: retype the block { [0 x half] } (see storeHalf)
+  for (Instruction *I : mem) {
+    auto *st = dyn_cast<StoreInst>(I);
+    if (!st) continue;
+    const WordBlock *w = buf[st->getPointerOperand()];
+    if (DL.getTypeStoreSize(st->getValueOperand()->getType()) != 2 || st->getAlign().value() < 2 || w->half) continue;
+    if (w->as != 1) bad(I, "stores a halfword to threadgroup memory (16-bit threadgroup storage is not translated yet)");
+    GlobalVariable *old = w->g;
+    auto *ht = StructType::create(X.C, {ArrayType::get(B.getHalfTy(), 0)}, cast<StructType>(old->getValueType())->getName().str() + "H");
+    auto *ng = new GlobalVariable(*F->getParent(), ht, false, old->getLinkage(), UndefValue::get(ht), "", old, GlobalValue::NotThreadLocal, 1);
+    ng->takeName(old); ng->setAlignment(old->getAlign());
+    old->replaceAllUsesWith(ng);
+    for (auto &kv : X.ssboG) if (kv.second == old) kv.second = ng;
+    for (Res &r : X.res) if (r.glob == ng->getName()) r.comp = "f16";  // records: half elements, stride 2
+    old->eraseFromParent();
+    for (auto &kv : buf) if (kv.second->g == old) { kv.second->g = ng; kv.second->half = true; }
+  }
   for (Instruction *I : mem) {
     B.SetInsertPoint(I);
     if (auto *ld = dyn_cast<LoadInst>(I)) {
@@ -1552,7 +1584,12 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
       auto *st = cast<StoreInst>(I);
       const WordBlock *g = buf[st->getPointerOperand()]; Value *o = off[st->getPointerOperand()];
       Value *v = st->getValueOperand(); unsigned n = wordsType(v->getType(), I);
-      if (n % 4 || st->getAlign().value() < 4) bad(I, "stores less than an aligned 32-bit word (needs 8/16-bit storage)");
+      if (n == 2 && st->getAlign().value() >= 2) {  // one aligned halfword: the driver's 16-bit storage form
+        storeHalf(g, B.CreateLShr(o, 1), v);
+        st->eraseFromParent();
+        continue;
+      }
+      if (n % 4 || st->getAlign().value() < 4) bad(I, "stores less than an aligned 32-bit word or halfword (needs 8-bit storage)");
       Value *idx = B.CreateLShr(o, 2);
       Value *wv = n == 4 ? (v->getType() == i32 ? v : B.CreateBitCast(v, i32)) : B.CreateBitCast(v, FixedVectorType::get(i32, n / 4));
       for (unsigned k = 0; k < n / 4; ++k)

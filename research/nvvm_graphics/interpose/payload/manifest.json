@@ -1182,8 +1182,19 @@
   "spirv_fnv1a": "e144c1449356b5e1",
   "glvc": "tessFactors.glvc",
   "air2nvvm": "a2n tess.air --entry tessFactors -o /tmp/claude-0/p13/tessFactors.bc --reflect /tmp/claude-0/p13/tessFactors.json --local-size 64,1,1 --ssbo 0",
-  "status": "air2nvvm failed",
-  "reason": "air2nvvm: [resource] storage-buffer or threadgroup pointer stores less than an aligned 32-bit word (needs 8/16-bit storage): store half 0xH4400, ptr addrspace(1) %40, align 2, !tbaa !38, !alias.scope !42"
+  "instructions": 48,
+  "driver_instructions": 48,
+  "nvuc_sections": [
+   1,
+   3,
+   33,
+   57,
+   69
+  ],
+  "status": "ok",
+  "layout": {
+   "0:0": "ssbo"
+  }
  },
  {
   "capture": "079-4-main",
