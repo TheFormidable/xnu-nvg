@@ -1,0 +1,148 @@
+# K1. Primer arranque con NVGRM propio
+
+**Parte de:** [K0-estudio-port.md](K0-estudio-port.md) · **Fecha:** 2026-12-04 · **Autorización:** Isaac, 2026-12-04 06:10Z
+("primer arranque experimental con NVGRM propio, exclusivamente desde una configuración USB separada y recuperable").
+**Estado:** preparado en la nube. Kext, adaptador RMT, escalera y perfiles del stick escritos y probados en el host;
+**nada se ha cargado todavía y ninguna función de NVGRM está validada físicamente.**
+
+NVGRM es el RM de NVIDIA 620.70.06 sin modificar (D-K1, D-K16) más la capa XNU (D-K17, D-K19): el IOService
+`XnuNvgRM` y su user client `XnuNvgRMT`. K1 es su primera carga, en la RTX 5050 del Mac, desde el stick USB de OpenCore
+(NVUVMEXP, el de las pruebas UVM), sin tocar el arranque normal.
+
+## 1. Lo que no cambia
+
+- El disco interno, su EFI y su OpenCore, `/Library/Extensions` y las colecciones de kexts no se tocan. NVGRM entra
+  solo por `Kernel → Add` del stick.
+- **La recuperación es arrancar sin el stick** (o elegir la entrada interna en el menú del firmware). El OpenCore del stick
+  borra y reescribe `boot-args` en cada arranque (`NVRAM → Delete`); `k1_usb.sh` se niega a tocar un stick que no lo haga,
+  así que los argumentos de K1 nunca se quedan en la NVRAM para el arranque normal.
+- El stick no se reformatea: cambian `EFI/OC/config.plist` (con copia de seguridad en el stick y en
+  `~/nullmoth-claude/k1/stick-backups/`) y el kext del perfil en `EFI/OC/Kexts/`.
+- No se simula nada: ni GPU, ni RM, ni fences. No se quita ninguna validación. No se tocan las librerías de NVIDIA ni
+  WindowServer.
+
+## 2. D-K21. Una sola dueña de la GPU, y nunca durante el arranque
+
+Dos controladores no pueden reclamar la RTX 5050 a la vez. Reglas, todas comprobadas en el código:
+
+| Pieza | Comportamiento en K1 |
+|---|---|
+| boot-arg `xnvg=1` | sin él NVGRM es inerte: el módulo no arranca y `probe()` rechaza la GPU. Cualquier otro valor también es inerte |
+| boot-arg `-nvoff` | NVGRM se niega a hacer match sin él. Con él, NVRM, NVRMFB, NVAccel y NVRMAGDC del fork se apartan (su `start` lo comprueba) y su guardia `nullmoth-nv-starts` no cuenta |
+| `-nmdrmoff` | NMDRM tampoco arranca |
+| `IOProbeScore` 3000 | por encima de NVRM (1000) y del NVRMUVMExp del stick (2000), que además va desactivado en el perfil |
+| apertura exclusiva del PCI | si otro (NVRMBootFB, IONDRV) ya tiene el dispositivo abierto, `start()` falla, deja la miga `probe-busy` y no toca la GPU |
+| `NVreg_GpuInitOnProbe` | con `xnvg=1` se fuerza a FORCE_OFF: el RM **no** inicializa la GPU al hacer match. GSP arranca en la primera apertura de la GPU desde un proceso (escalón L2), con el sistema ya arrancado, SSH disponible y el firmware legible |
+
+El bootguard de NullMoth (`/Library/NullMoth/bootguard.sh`) sin driver NVIDIA en marcha solo limpia
+`nullmoth-nv-starts` y escribe en su registro; no reinicia nada salvo con `debug.nvaccelfb=1`, que en K1 no existe.
+
+Consecuencia: en el arranque K1 la pantalla queda en la consola EFI/GOP (o NVRMBootFB) y WindowServer sin aceleración.
+Es lo esperado. La imagen física con NVGRM es NVGDisplay + NVGFramebuffer, después de K1.
+
+## 3. D-K20. Firmware GSP desde disco
+
+K0e pedía el firmware como recurso del kext (`OSKextRequestResource`). Un kext inyectado por OpenCore no tiene bundle en
+disco que el demonio de kexts pueda leer, y `gsp_ga10x.bin` más `ucodes_ga10x.bin` pesan 74 MB. Así que:
+
+- Directorio fijo: `/Library/Application Support/xnu-nvg/firmware/620.70.06/`, como `/lib/firmware/nvidia/<versión>/`
+  en Linux.
+- Solo los cuatro ficheros que trae el paquete de NVIDIA 620.70.06 (`NVIDIA-Linux-x86_64-620.70.06.run`, sha256
+  `29118e3a…afd4b1`), cada uno con su tamaño y SHA-1 exactos antes de que el RM vea un byte. Blackwell (GB20X) usa
+  `gsp_ga10x.bin` y `ucodes_ga10x.bin`. La GPU verifica la firma de lo que arranca; esta comprobación solo garantiza que
+  el fichero es el de NVIDIA de esta versión y está entero.
+- Otros nombres (`gsp_log_*`, `bindata_image`) no están en el paquete: la respuesta es "no hay fichero", como
+  `request_firmware` en Linux, sin tocar el disco.
+- La lectura va en un hilo de kernel propio con credenciales del kernel (`vnode_open` con `O_NOFOLLOW`, solo ficheros
+  regulares, trozos de 1 MiB, límite 120 s), así que un proceso con sandbox no puede hacerla fallar. Nunca desde contexto
+  atómico.
+- `kernel/k1/install_firmware.sh` (con sudo, lo ejecuta Isaac una vez) copia los ficheros desde el `.run` o desde una
+  carpeta, comprobando los mismos tamaños y sumas. El repositorio no lleva el firmware.
+
+| fichero | bytes | sha1 |
+|---|---|---|
+| gsp_ga10x.bin | 18 266 264 | 6af82922e1a09b7dc4a8ce4c321fbb9d2f81894b |
+| gsp_tu10x.bin | 16 692 112 | e16ff38dd2f9db6958b02dea4582dc5dff9b21cc |
+| ucodes_ga10x.bin | 56 128 512 | 62e74fcdd2c22765993a36a796cec536eb2eed4b |
+| ucodes_tu10x.bin | 12 532 480 | 5ccef0d210a2cdc1f1a1becb3ff50dbad19c332b |
+
+## 4. Diagnóstico persistente
+
+- **Migas del kernel** (`nvxnu_kpi_crumb`): `module`, `probe`, `probe-ok`/`probe-busy`/`probe-failed`, `gpu-init`,
+  `fw-read`, `fw-ok`/`fw-missing`/`fw-mismatch`, `gpu-init-ok`/`gpu-init-failed`, `gpu-stop`. Cada una va a `IOLog`
+  ("XnuNvgRM: K1 crumb"), a la propiedad `xnvg-crumb` del servicio y, con `xnvgcrumb=1`, a la variable NVRAM
+  `xnvg-crumb` con sincronización inmediata: tras un pánico, el arranque normal siguiente lee el último paso con
+  `nvram xnvg-crumb`.
+- **Diario de usuario:** `k1ladder` y `k1-run.sh` escriben `BEGIN`/`END` de cada paso y hacen `fsync`/`sync` antes de
+  empezarlo. Un cuelgue deja el paso en disco.
+- **Pánicos:** `-v keepsyms=1 debug=0x100` (arranque detallado, símbolos, el pánico queda en pantalla). El informe
+  queda en `/Library/Logs/DiagnosticReports/` y `k1-run.sh after` lo recoge.
+- **SSH:** activar "Inicio de sesión remoto" en Ajustes del Sistema → General → Compartir **antes** de la sesión. El
+  volumen de datos es el mismo en los dos arranques, así que el ajuste vale también para el arranque K1. Si K1 deja la
+  pantalla sin imagen, los resultados se recogen por SSH.
+
+## 5. Escalera K1
+
+Orden de Isaac: RM, GSP, RMT, VRAM, DMA, Vulkan offscreen, y después AIR→NVVM y CUDA. Cada escalón solo si el anterior
+pasó. Todo como usuario, nunca root.
+
+| Escalón | Qué | Herramienta |
+|---|---|---|
+| L1 RM | conexión de control (sin arrancar la GPU): versión RMT, `CHECK_VERSION_STR` = 620.70.06, `CARD_INFO`, cliente raíz, `GPU_GET_PROBED_IDS` | `k1ladder` |
+| L2 GSP | primera apertura de la GPU: `rm_init_adapter`, arranque de GSP con el firmware del disco; `REGISTER_FD`, device y subdevice, nombre, `GSP_GET_FEATURES`, ids adjuntos | `k1ladder` |
+| L3 RMT | índice de cliente, espera de evento (debe agotar el tiempo sin eventos), caps tras el arranque | `k1ladder` |
+| L4 VRAM | `FB_GET_INFO_V2`; 64 MiB de VRAM mapeados por BAR1, patrón escrito y leído por la CPU, MB/s, liberación | `k1ladder` |
+| L5 DMA | 64 KiB de memoria de sistema del RM (páginas mapeadas para DMA por la capa), ida y vuelta por la CPU | `k1ladder` |
+| R6 runtime | las sondas RM del runtime (vfd + adaptador xnvg-v1): raíz, jerarquía, capacidades, memoria, mapeos, DMA | `nvrm_*_probe.py` |
+| R7 GPU | canales GPFIFO, una entrega, una copia por la GPU en memoria de sistema y otra a VRAM: DMA real hecho por la GPU | `nvrm_gpfifo_probe.py`, `nvrm_channel_control_probe.py` |
+| R8 Vulkan | ICD de NVIDIA sobre NVGRM: device, memoria coherente, un relleno de 4 KiB | `elf_first_exec.py --fill-probe` |
+
+AIR→NVVM (MetalTest / `s145/air2nvvm-run.sh`) y CUDA van en una sesión posterior, con NVGRM ya estable.
+
+### Adaptador RMT xnvg-v1
+
+`native/rmt_xnvg.c` implementa la misma tabla `struct rmt_adapter` que fable-v0 sobre `XnuNvgRMT` (selectores 0 caps,
+1 escape RM, 2 índice de cliente, 3 espera de evento, 4 mapa, 5 desmapa). `native/nvrm_backend.c` elige xnvg-v1 cuando hay
+exactamente un servicio `XnuNvgRM` (solo en el arranque K1) y fable-v0 en otro caso, así que vfd, las sondas y el ICD
+funcionan igual sobre los dos kernels. La misma lista blanca de escapes (`rmt_ioctls[]`) filtra antes de llegar al kernel.
+Lo que NVGRM aún no ofrece (compartición de superficies del fork, fences de NVAccel) queda en NULL; no se emula.
+
+## 6. Sesión física agrupada (para el coordinador)
+
+Preparación en el arranque normal, sin cargar nada:
+
+```sh
+kernel/k1/build_kext.sh ~/nullmoth-claude/deps/ogkm620 ~/nullmoth-claude/k1/build      # "K1 BUILD PASS"
+kernel/k1/k1-run.sh prepare                                                            # "K1 PREPARE PASS"
+sudo kernel/k1/install_firmware.sh /ruta/NVIDIA-Linux-x86_64-620.70.06.run             # una vez (Isaac)
+kernel/k1/k1_usb.sh status                                                             # stick montado
+```
+
+Tres arranques, Isaac presente para elegir el stick en el menú del firmware:
+
+1. **F1** (NVGFramebuffer, hilo propio): `kernel/k1/k1_usb.sh f1 <salida de nvgfb/build_kext.sh bridge>`, arrancar del
+   stick, recogida por SSH según `kernel/nvgfb/docs/NVGFB-00-diseno.md` §6.
+2. **K1**: `kernel/k1/k1_usb.sh k1 ~/nullmoth-claude/k1/build`, arrancar del stick, `kernel/k1/k1-run.sh k1 TAG`
+   (por SSH o en la consola). Se puede parar antes con `k1-run.sh k1 TAG L2`, por ejemplo.
+3. **Normal**: arrancar sin el stick, `kernel/k1/k1-run.sh after TAG`: comprueba que no hay `XnuNvgRM`, que NVRM vuelve,
+   la guardia de NullMoth, la última miga y los pánicos. Al terminar, `kernel/k1/k1_usb.sh uvm` deja el stick como estaba.
+
+Perfiles del stick (`kernel/k1/k1_usb.sh`):
+
+| perfil | Kernel → Add | boot-args |
+|---|---|---|
+| uvm | como lo dejó `uvm_exp_usb.sh` | los guardados en el primer cambio |
+| k1 | solo `XnuNvgRM.kext` | guardados − `nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1` + `-v keepsyms=1 debug=0x100 -nvoff -nmdrmoff xnvg=1 xnvgcrumb=1` |
+| f1 | solo `NVGFramebufferBridge.kext` | guardados − `nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1` + `-v keepsyms=1 nvgfb=1` (sin `-nvoff`) |
+
+## 7. Después de K1
+
+- NVGDisplay (PR #27): ganchos `nvxnu_modeset_probe` tras `rm_notify_gpu_addition` y `nvxnu_modeset_remove` al
+  principio de la retirada, y exportar `nvidia_get_rm_ops` y las `nvxnu_kpi_*` que lista su
+  `nvgdisplay-layer-needs-macho.txt`. Se integra cuando ese PR se fusione; `build_kext.sh` ya comprueba que
+  `nvidia_get_rm_ops` se exporta.
+- NVGAccelerator (PR #28, §7 de su diseño): operaciones RM de cliente de kernel exportadas a otros kexts, consultas de
+  propiedad (índice RMT → tarea, cliente RM → tarea) y conexiones RMT abiertas por el acelerador para procesos con
+  sandbox, con los selectores 0-5 de XnuNvgRMT. No hace match junto a NVRM ni antes de que XnuNvgRM esté publicado.
+- De la auditoría de nvdriver: la prueba de recuperación de canal (RC) solo desde el USB; oráculo de conectores de la
+  5050 (3 DP + 1 HDMI); `RmProfilingAdminOnly` es decisión de Isaac.

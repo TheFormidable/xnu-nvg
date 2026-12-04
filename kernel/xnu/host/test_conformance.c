@@ -1,3 +1,4 @@
+#include <stdlib.h>
 /*
  * D-K14: run the NVIDIA side of the XNU layer on the host and compare each return code with what Linux's
  * kernel-open returns for the same call in the same context (thread, interrupts disabled, inside rm_isr).
@@ -22,8 +23,9 @@ extern const char *nvxnu_host_registry_dwords;
 extern unsigned char nvxnu_host_pci_cfg[4096];
 extern int nvxnu_host_pci_present, nvxnu_host_notebook;
 extern unsigned long long nvxnu_host_console_phys;
-extern const char *nvxnu_host_firmware_name;
-extern int nvxnu_host_firmware_loaded;
+extern const char *nvxnu_host_fw_dir;
+extern int nvxnu_host_files_live;
+extern char nvxnu_host_last_crumb[96];
 extern int nvxnu_host_mem_live, nvxnu_host_maps_live, nvxnu_host_wired_live, nvxnu_host_dma_live;
 extern int nvxnu_host_mem_last_contig, nvxnu_host_mem_last_cache, nvxnu_host_mem_fail_after;
 extern unsigned long long nvxnu_host_mem_last_mask, nvxnu_host_mem_last_align, nvxnu_host_dma_offset;
@@ -550,26 +552,76 @@ int main(void)
         nvxnu_gpu_fini(&ga);
     }
 
-    /* firmware: nv.c request_firmware, names from nv-firmware.h */
+    /* firmware (K1, D-K20): nv.c request_firmware, names from nv-firmware.h, NVIDIA's files checked by size and SHA-1 */
     {
         static nv_state_t fnv;
         const void *buf = NULL, *h;
         NvU32 size = 0;
-        nvxnu_host_firmware_name = "gsp_ga10x.bin";
-        h = nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size);
-        CHECK(h != NULL && buf != NULL && size == 16 && nvxnu_host_firmware_loaded == 1,
-              "Blackwell GSP firmware by NVIDIA's own name");
-        nv_put_firmware(h);
-        CHECK(nvxnu_host_firmware_loaded == 0, "firmware released");
+        unsigned char dg[20];
+        char dir[] = "/tmp/nvxnu-fw-XXXXXX", path[256];
+        const char *real = getenv("NVXNU_HOST_REAL_FW_DIR");  /* NVIDIA's firmware/ from the 620.70.06 .run */
+        FILE *f;
+
+        nvxnu_kpi_sha1("abc", 3, dg);
+        CHECK(dg[0] == 0xa9 && dg[1] == 0x99 && dg[19] == 0x9d, "SHA-1 of \"abc\" (FIPS 180-4 example)");
+        CHECK(nvxnu_fw_lookup("gsp_ga10x.bin") != NULL && nvxnu_fw_lookup("ucodes_ga10x.bin") != NULL &&
+              nvxnu_fw_lookup("gsp_log_ga10x.bin") == NULL && nvxnu_fw_lookup("bindata_image.bin") == NULL,
+              "only the four files NVIDIA's package ships");
+        CHECK(mkdtemp(dir) != NULL, "fixture directory");
+        nvxnu_host_fw_dir = dir;
+        CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL &&
+              nvxnu_host_files_live == 0 && strncmp(nvxnu_host_last_crumb, "fw-missing", 10) == 0,
+              "Blackwell GSP firmware absent: no file, crumb fw-missing");
+        snprintf(path, sizeof(path), "%s/gsp_ga10x.bin", dir);
+        f = fopen(path, "wb");
+        fputs("not NVIDIA's firmware", f);
+        fclose(f);
+        CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL &&
+              nvxnu_host_files_live == 0, "a file of another size is refused and released");
+        {
+            static char same[18266264];
+            f = fopen(path, "wb");
+            fwrite(same, 1, sizeof(same), f);
+            fclose(f);
+            CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL &&
+                  nvxnu_host_files_live == 0 && strncmp(nvxnu_host_last_crumb, "fw-mismatch", 11) == 0,
+                  "right size, wrong digest: refused");
+        }
+        unlink(path);
+        rmdir(dir);
         CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP_LOG, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL,
-              "missing file");
+              "gsp_log is not in the package");
         CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_NULL, &buf, &size) == NULL,
               "no name for an unknown family");
-        nvxnu_kpi_set_interrupts(0);
-        CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL,
-              "never from atomic context");
-        nvxnu_kpi_set_interrupts(1);
-        CHECK(nvxnu_host_firmware_loaded == 0, "nothing left held");
+        if (real != NULL) {
+            nvxnu_host_fw_dir = real;
+            h = nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size);
+            CHECK(h != NULL && size == 18266264u && nvxnu_host_files_live == 1, "NVIDIA's gsp_ga10x.bin accepted");
+            nv_put_firmware(h);
+            h = nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_UCODES, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size);
+            CHECK(h != NULL && size == 56128512u, "NVIDIA's ucodes_ga10x.bin accepted for GB20X");
+            nv_put_firmware(h);
+            nvxnu_kpi_set_interrupts(0);
+            CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL,
+                  "never from atomic context");
+            nvxnu_kpi_set_interrupts(1);
+        }
+        CHECK(nvxnu_host_files_live == 0, "nothing left held");
+        nvxnu_host_fw_dir = NULL;
+    }
+
+    /* K1 (D-K21): xnvg=1 initialises the GPU on its first open, never at probe */
+    {
+        extern int nvxnu_host_k1_level;
+        extern NvU32 NVreg_GpuInitOnProbe;
+        NvU32 saved = NVreg_GpuInitOnProbe;
+        nvxnu_host_k1_level = 1;
+        NVreg_GpuInitOnProbe = 2;  /* AUTO */
+        CHECK(os_registry_init() == NV_OK && NVreg_GpuInitOnProbe == 0, "xnvg=1: init-on-probe forced off");
+        nvxnu_host_k1_level = 0;
+        NVreg_GpuInitOnProbe = 2;
+        CHECK(os_registry_init() == NV_OK && NVreg_GpuInitOnProbe == 2, "without xnvg the policy stays NVIDIA's");
+        NVreg_GpuInitOnProbe = saved;
     }
 
     /* capabilities: nv-caps.c; no descriptor can prove one on macOS yet */
