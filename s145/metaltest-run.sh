@@ -1,5 +1,5 @@
 #!/bin/bash
-# s145/metaltest-run.sh TAG SECONDS [--metaltest DIR] [MetalTest args...]
+# s145/metaltest-run.sh TAG SECONDS [--metaltest DIR] [--plugin FILE] [MetalTest args...]
 #
 # Stage 145: MetalTest as an ordinary Metal process on NVIDIA's proprietary backend. Nothing is installed: the
 # development NVMTLDriver (NVMTL_PLUGIN, default ~/nvg-metal/plugin-dev/NVMTLDriver) is put in a bundle of its own
@@ -10,6 +10,9 @@
 # --metaltest DIR (right after SECONDS): the MetalTest build folder to run instead of $METALTEST or
 # ~/nvg-metal/metaltest/build, so a MetalTest branch built in a worktree of its own runs with no variable in front of
 # the command (the Mac's allow rule). Without it nothing changes.
+# --plugin FILE (same place, either order): the NVMTLDriver binary for this run's bundle instead of $NVMTL_PLUGIN or
+# ~/nvg-metal/plugin-dev/NVMTLDriver (e.g. a pull request built in a folder of its own). Only this MetalTest process
+# loads it (--nvmtl-plugin); /Library/GPUBundles, which WindowServer and every other app load, is never touched.
 # Results: s145/runs/TAG/{report.json,report.driver.log,run.log,env.txt}.
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
@@ -19,10 +22,16 @@ D=$X/s145/runs/$T
 P=${NVMTL_PLUGIN:-$HOME/nvg-metal/plugin-dev/NVMTLDriver}
 INST=${NVMTL_INST:-$HOME/nullmoth-claude/air2nir/w38/inst}
 MT=${METALTEST:-$HOME/nvg-metal/metaltest/build}
-case "${1:-}" in
-  --metaltest) MT=${2:?--metaltest needs a folder}; shift 2 ;;
-  --metaltest=*) MT=${1#*=}; shift ;;
-esac
+while :; do
+  case "${1:-}" in
+    --metaltest) MT=${2:?--metaltest needs a folder}; shift 2 ;;
+    --metaltest=*) MT=${1#*=}; shift ;;
+    --plugin) P=${2:?--plugin needs a file}; shift 2 ;;
+    --plugin=*) P=${1#*=}; shift ;;
+    *) break ;;
+  esac
+done
+[ -f "$P" ] || { echo "metaltest-run.sh: no plugin $P"; exit 2; }
 [ -x "$MT/MetalTest" ] || { echo "metaltest-run.sh: no MetalTest in $MT"; exit 2; }
 ICD=$X/build/libnvg_vulkan.dylib
 B=$D/bundle/NVMTLDriver.bundle/Contents
