@@ -491,6 +491,18 @@ static int optional_load(unsigned id) {
         int prot = (m->prot[j].prot & 1 ? PROT_READ : 0) | (m->prot[j].prot & 2 ? PROT_WRITE : 0) | (m->prot[j].prot & 4 ? PROT_EXEC : 0);
         if (mprotect(m->base + m->prot[j].off, m->prot[j].size, prot)) { set_error("mprotect %s: %s", m->name, strerror(errno)); return optional_fail(k); }
     }
+    if (OSPEC[k].id == 35u) {
+        /* The NGX core finds the driver's builtin snippets (libnvidia-ngx-builtin-dlssd, Ray Reconstruction) in its
+         * own directory, taken from dladdr's dli_fname (s148/ngx/ngx-analisis.md 2.6, step 4). glibc reports the path
+         * the object was loaded from: publish the real, hashed file's path. Only for the core: other modules keep
+         * their bare names, which is what their dlopen()s of siblings are validated against. */
+        int (*lpath)(unsigned, const char *) = dlsym(M.abi, "nvg_link_late_path");
+        char dir[PATH_MAX], full[PATH_MAX];
+        if (!lpath || !realpath(g_dir, dir) || snprintf(full, sizeof full, "%s/%s", dir, m->name) >= (int)sizeof full || lpath(m->id, full)) {
+            set_error("late link path %s", m->name); return optional_fail(k);
+        }
+        note("optional %s dladdr path %s", m->name, full);
+    }
     if (publish(m->id)) { set_error("late link publish"); return optional_fail(k); }
     /* The host unwinder must see the module's frames before any of its code runs: rtcore throws and catches
      * through the libgcc_s bridge (unwind_bridge.c). No PT_GNU_EH_FRAME is accepted; a malformed one refuses. */
