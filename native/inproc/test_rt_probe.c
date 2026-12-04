@@ -29,6 +29,8 @@
 #include <time.h>
 #include <unistd.h>
 #include <sys/sysctl.h>
+#include <libproc.h>
+#include <mach/mach.h>
 #include "rt_probe_spv.h"
 
 typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
@@ -659,6 +661,35 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
     return rc;
 }
 
+/* Stage 149 resource accounting (resource release and socket closing, Isaac 2026-12-04): this process's host
+ * descriptors (all, and sockets), live RM descriptors (opened - closed), threads and resident size. */
+struct res { int fds, sockets, threads; long long rm_live; double rss_mb; };
+static int (*g_rmstats)(uint64_t *);
+static struct res res_mark(const char *label) {
+    struct res r = { -1, -1, -1, -1, -1 };
+    int bytes = proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, NULL, 0);
+    if (bytes > 0) {
+        struct proc_fdinfo *fi = malloc((size_t)bytes * 2);
+        if (fi) {
+            bytes = proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, fi, bytes * 2);
+            if (bytes > 0) { r.fds = bytes / (int)PROC_PIDLISTFD_SIZE; r.sockets = 0; for (int i = 0; i < r.fds; i++) if (fi[i].proc_fdtype == PROX_FDTYPE_SOCKET) r.sockets++; }
+            free(fi);
+        }
+    }
+    thread_act_array_t th; mach_msg_type_number_t nth = 0;
+    if (task_threads(mach_task_self(), &th, &nth) == KERN_SUCCESS) {
+        r.threads = (int)nth;
+        for (mach_msg_type_number_t i = 0; i < nth; i++) mach_port_deallocate(mach_task_self(), th[i]);
+        vm_deallocate(mach_task_self(), (vm_address_t)th, nth * sizeof *th);
+    }
+    struct mach_task_basic_info ti; mach_msg_type_number_t cnt = MACH_TASK_BASIC_INFO_COUNT;
+    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t)&ti, &cnt) == KERN_SUCCESS) r.rss_mb = ti.resident_size / 1048576.0;
+    uint64_t st[7] = { 0 };
+    if (g_rmstats && !g_rmstats(st)) r.rm_live = (long long)st[0] - (long long)st[1];
+    printf("RES %s fds=%d sockets=%d rm_live=%lld threads=%d rss_mb=%.1f\n", label, r.fds, r.sockets, r.rm_live, r.threads, r.rss_mb);
+    fflush(stdout); return r;
+}
+
 static int ngx_check(void) {
     if (!g_dlopen || !g_dlsym) { printf("RT_PROBE FAIL facade without guest dlopen\n"); return 2; }
     double t0 = now_ms();
@@ -738,6 +769,7 @@ int main(int argc, char **argv) {
     optional_state = (int (*)(char *, size_t))dlsym(h, "nvg_backend_optional_v1");
     const char *(*identity)(void) = (const char *(*)(void))dlsym(h, "nvg_backend_identity_v1");
     int (*rmstats)(uint64_t *) = (int (*)(uint64_t *))dlsym(h, "nvg_backend_rm_stats_v1");
+    g_rmstats = rmstats;
     g_dlopen = (void *(*)(const char *))dlsym(h, "nvg_backend_guest_dlopen_v1");
     g_dlsym = (void *(*)(void *, const char *))dlsym(h, "nvg_backend_guest_dlsym_v1");
     g_dlerror = (const char *(*)(void))dlsym(h, "nvg_backend_guest_dlerror_v1");
@@ -820,12 +852,34 @@ int main(int argc, char **argv) {
     if (want('4')) { int k = binary_import(); if (k > rc) rc = k; }
     if (want('5')) { int k = ray_tracing(1); if (k > rc) rc = k; }
     if (want('6')) { int k = nvml_check(); if (k > rc) rc = k; }
-    if (want('7')) { int k = ngx_check(); if (k > rc) rc = k; }
+    if (want('7')) {
+        /* NVG_NGX_CYCLES=K (1..20): the whole NGX stack K times (instance, device, NGX init, features, shutdown,
+         * device and instance destroyed). From the second cycle on, descriptors, sockets, live RM descriptors and
+         * threads must come back to the same values: a cycle that leaves anything behind is a LEAK. */
+        int cycles = getenv("NVG_NGX_CYCLES") ? atoi(getenv("NVG_NGX_CYCLES")) : 1; if (cycles < 1 || cycles > 20) cycles = 1;
+        struct res first = res_mark("before_ngx"), second = first, last = first;
+        for (int c = 1; c <= cycles; c++) {
+            printf("NGX_CYCLE %d/%d\n", c, cycles); fflush(stdout);
+            int k = ngx_check(); if (k > rc) rc = k;
+            char l[32]; snprintf(l, sizeof l, "after_ngx_cycle_%d", c); last = res_mark(l);
+            if (c == 2) second = last;
+            if (k) break;
+        }
+        if (cycles >= 3) {
+            int same = last.fds == second.fds && last.sockets == second.sockets && last.rm_live == second.rm_live && last.threads == second.threads;
+            printf("RT_PROBE NGX_CYCLES %s cycles=%d fds %d->%d sockets %d->%d rm_live %lld->%lld threads %d->%d rss_mb %.1f->%.1f (cycle 2 -> %d)\n",
+                   same ? "PASS" : "LEAK", cycles, second.fds, last.fds, second.sockets, last.sockets, second.rm_live, last.rm_live,
+                   second.threads, last.threads, second.rss_mb, last.rss_mb, cycles);
+            if (!same && !rc) rc = 1;
+        }
+        (void)first;
+    }
     show_optional("final");
     vkDestroyInstance(inst, NULL);
     uint64_t st[7] = { 0 };
     if (rmstats && !rmstats(st)) printf("rm_descriptors opened=%llu closed=%llu open_failed=%llu close_failed=%llu\n",
                                         (unsigned long long)st[0], (unsigned long long)st[1], (unsigned long long)st[3], (unsigned long long)st[4]);
+    res_mark("done");
     fence_mark("done");
     printf("RT_PROBE DONE rc=%d\n", rc);
     return rc;
