@@ -272,3 +272,113 @@ ukc y el glue en lugar de `nvxnu_uvm_absent.o`. Deja fuera el `nvstatus.o` de `n
    de los marcos de pila.
 
 Cargar ese kext es U4: necesita una ventana de GPU autorizada por Isaac.
+
+## 10. Medida en la 5050: k1cu1 (11.º arranque K1, 2026-12-04, rama 73add3d, sin sudo)
+
+`s148/k1-cuinit.sh k1cu1`, lanzado por el hilo del arranque con la autorización escrita de Isaac. Ficheros:
+`~/nullmoth-claude/k1/cuda-gate/s148/runs/k1cu1/` y `s146/runs/s148-k1cu1/probe.log`.
+
+- rc 4 (cuInit no llega a terminar, como se esperaba). Líneas Xid/assert del kernel: 0 antes y 0 después.
+  WindowServer no cambió.
+- libcuda se carga (251 ms) y su tráfico RM va a NVGRM por xnvg-v1: `ALLOC64` de clase 0x41 (status 0), controles
+  0x101 y 0xd04 (status 0), mapeos persistentes, heap virtual y TSG nativos del driver Vulkan, todo con status 0.
+- `/dev/nvidia-uvm`: `ENODEV` (no hay servicio `XnuNvgUVM`). Es el único fallo nuevo respecto al stick con NullMoth,
+  y es el error real: no se finge un dispositivo. El device NVX no se crea (`vkCreateDevice` -3), igual que en U1.
+- Los rechazos del runtime que aparecen antes (`NV0000_CTRL_CMD_SYSTEM_GET_FEATURES` 0x1f0, el control 0x20810107 y
+  la ioctl 0xc0384627, todos con errno 95) ya salían igual en el stick (`s146/runs/s148-abi2f`), donde CUDA y NGX
+  pasaron después. No son de NVGRM. Quedan anotados aparte; no se habilitan sin medirlos.
+- `RES done rm_live=37`: objetos RM que el proceso tenía al llegar a la marca final, antes de salir. El cierre de las
+  conexiones RMT (`clientClose`) los libera al terminar el proceso; NVGRM no publica todavía un contador para
+  comprobarlo desde fuera.
+
+Conclusión: sobre NVGRM, la ruta de CUDA llega exactamente hasta `/dev/nvidia-uvm`. Lo que falta es U0–U2 (nvidia-uvm
+dentro del kext); el lado de usuario y el user client (U3) ya están. La repetición de cuInit con UVM (U4) necesita
+antes que U2 compile y enlace.
+
+## 11. Medida en la 5050: k1cu2 y k1rt1 (12.º arranque K1, 2026-12-04, rama 5c8e05b, sin sudo)
+
+Lanzados por el hilo del arranque con la autorización escrita de Isaac, sobre NVGRM con `nvidia-uvm` dentro
+(`claude/nvgrm-uvm-u4`, U0–U2 y U4 del hilo de la nube sobre el U3 de este documento). Ficheros:
+`~/nullmoth-claude/k1/cuda-gate/s148/runs/{k1cu2,k1rt1}` y `s146/runs/s148-{k1cu2,k1rt1}/probe.log`.
+
+**Kexts del arranque** (`kmutil showloaded`): el RM es `com.theformidable.xnu-nvg.NVGRM`, que publica `XnuNvgUVM`
+(`xnvg-uvm` = ready). No está cargado ni el NVRM ni el NVGUVM de NullMoth. Sí siguen cargados NVRMFB, NVRMAGDC,
+NVAccel y NMXAudio de NullMoth, que con `-nvoff` dejan la tarjeta (D-K21).
+
+- **k1cu2 (cuInit, fase 4): rc 0.** `/dev/nvidia-uvm` abre. Las seis ioctls de §2 devuelven rc 0:
+  `UVM_INITIALIZE`, `MM_INITIALIZE` (rmStatus 0x10006, igual que en el stick con `SANDBOX_RUNTIME`),
+  `PAGEABLE_MEM_ACCESS`, `REGISTER_GPU`, `REGISTER_GPU_VASPACE` y `UNREGISTER_GPU_VASPACE`.
+  NVX PTX 1024/1024 PASS.
+- **k1rt1 (fases 3479): rc 0.** Pasan RAY_QUERY, NVX PTX, NGX_INIT, DLSS SR (patrón contra la referencia de CPU:
+  nonfinite 0, written = W·H, mae 0,0028–0,0049), DLAA (mae 0,0002–0,0003), UltraPerformance, Performance, Balanced,
+  RR, FG y MFG. UltraQuality no está disponible, igual que en el stick. Las cifras coinciden con las rondas
+  ngx3a–3e sobre el RM de NullMoth.
+- **Guarda:** WindowServer no cambió. Las líneas Xid/assert del kernel son 2 antes y 2 después, pero las dos son la
+  propia línea de comando de `log show`, que contiene "Xid" en su predicado. Real: 0 Xid. `k1-cuinit.sh` ya no las
+  cuenta.
+- **Recursos:** k1rt1 RES `rm_live` pasa de 57 a 58 tras el ciclo NGX; rss sube de 415 a 748 MB, que son los modelos
+  de NGX. Los fds nuevos son los logs de NGX en su directorio de app. Los rechazos del runtime (shm_open,
+  timerfd_create, fork del actualizador de NGX) son los ya conocidos del stick.
+
+Conclusión: **CUDA, ray query, PTX por NVX y NGX/DLSS (SR, DLAA, RR, FG, MFG) funcionan en la RTX 5050 sobre NVGRM,
+con su propio `/dev/nvidia-uvm`, sin el RM ni el UVM de NullMoth.** Es una validación de la sonda (corrección contra
+referencia); no mide FPS. DLSS y FG se medirán aparte en juegos. Pendiente: concurrencia (`s148/par.sh`) y varios
+ciclos NGX sobre NVGRM, y retirar `SANDBOX_RUNTIME` (sbx2a) también aquí.
+
+## 12. Ciclos, concurrencia y SANDBOX_RUNTIME sobre NVGRM (12.º K1, rama 646f44c)
+
+| Ronda | Qué | rc | Notas |
+|---|---|---|---|
+| k1cyc1 | 3479, 3 ciclos NGX | 1 | Solo `NGX_CYCLES LEAK`: el par de pipe del actualizador de NGX (problema conocido 1). Todo PASS en los 3 ciclos |
+| k1par1 | 3479, 2 procesos | 0 | Las dos copias PASS en todo, `RES done` igual en ambas (fds 28, rm_live 58) |
+| k1sbx1 | 4, sin `SANDBOX_RUNTIME` | 0 | Las 6 ioctls UVM rc 0, PTX PASS |
+| k1sbx2 | 3479, sin `SANDBOX_RUNTIME`, 3 ciclos | 1 | Solo la misma fuga conocida; todo PASS en los 3 ciclos |
+
+0 Xid y WindowServer igual en todo el arranque.
+
+**Qué cambia sin `SANDBOX_RUNTIME`: nada observable sobre NVGRM.** Comparé k1cu2 (con) y k1sbx1 (sin) quitando
+direcciones, pids, índices y tiempos: solo difiere la línea del loader y la numeración de eventos. Ni un socket nuevo
+(5 en ambas), ningún `socket`/`bind`/`connect`, y los mismos rechazos del runtime (siete controles con errno 95, un
+`FREE` de 0x5c000002 con EINVAL, `shm_open` y `timerfd_create`), que tampoco dependen del sandbox.
+
+**Por qué.** `UVM_MM_INITIALIZE` responde `NV_WARN_NOTHING_TO_DO` (0x10006) en los dos casos. Es la respuesta del
+propio `nvidia-uvm` (`uvm.c`, `uvm_api_mm_initialize`) cuando `uvm_va_space_mm_enabled` es falso, y su comentario
+dice que el fd de MM «no hace falta y puede liberarse sin perder funcionalidad». En nuestra compilación es falso porque
+`UVM_CAN_USE_MMU_NOTIFIERS()` lo es: XNU no tiene `mmu_notifier` y ukc no lo finge. El servidor `cuda-uvmfd` de libcuda
+existe para mantener ese fd de MM, así que libcuda no lo monta, haya sandbox o no. `SANDBOX_RUNTIME=1` solo quitaba
+algo que, sobre NVGRM, no se usa.
+
+**Consecuencia para sbx2a.** El código SEQPACKET propio (`guest_events.c`) no se ejercita con libcuda en esta
+configuración. Está probado en el host (`test_guest_seqpacket`), no en la 5050. Si algún día se activan los
+`mmu_notifier` en ukc, `MM_INITIALIZE` daría NV_OK, libcuda montaría `cuda-uvmfd` y habría que medirlo entonces.
+
+El mensaje del loader «cuda-uvmfd server on the framed SEQPACKET» promete más de lo que pasa. Se corrige junto con el
+cambio de valor por defecto.
+
+**Falta para quitar `SANDBOX_RUNTIME` de la ruta normal:** concurrencia sin sandbox (`k1sbx3 3479 sbx=0,par=2`). Si
+da rc 0 y 0 Xid, el valor por defecto del loader pasa a no ponerlo. `NVG_SANDBOX_RUNTIME_DEFAULT=1` queda como vuelta
+atrás.
+
+**k1sbx3 (3479, sin `SANDBOX_RUNTIME`, 2 procesos): rc 0**, 0 Xid, WindowServer igual. Las dos copias pasan todo, las
+6 ioctls UVM dan rc 0 en cada una y sockets se queda en 5. Con eso pasa la regresión que pedía Isaac. El loader
+(`native/inproc/nvg_loader.c`) ya no pone `SANDBOX_RUNTIME` cuando `XnuNvgRM` está registrado. Sobre el NVRM del fork
+y NVGUVM (el stick) sigue poniéndolo, porque allí no hay ninguna ejecución sin él. `NVG_SANDBOX_RUNTIME_DEFAULT=1`/`=0`
+fuerza cualquiera de los dos (`k1-cuinit.sh ... sbx=1` para volver atrás).
+
+**Validado (12.º K1, rama 6a8c7ae):** `build_inproc` PASS, `test_abi_runtime` 194/0. k1def1 (fase 4) y k1def2 (3479, 2 procesos)
+sin `sbx`: rc 0, 0 Xid, WindowServer igual. El loader escribe «not set (NVGRM default)» en cada proceso y todo lo demás
+coincide con k1sbx1 y k1sbx3. `SANDBOX_RUNTIME` queda fuera de la ruta normal sobre NVGRM.
+
+## 13. Vulkan sin CUDA y pipeline de ray tracing sobre NVGRM (12.º K1, rama 2a2a3fc)
+
+- **k1p2 (P0–P2): rc 0.** Un device Vulkan sin RT ni NVX deja libcuda en «deferred» (`NO_RT_NO_CUDA PASS`), sin
+  cargarla. Las apps sin RT no inicializan CUDA sobre NVGRM. RES: sockets 0, rm_live 39.
+- **k1rtp1 (P6, `VK_KHR_ray_tracing_pipeline` con SBT): rc 0, `RT_PIPELINE PASS`**, la primera vez sobre NVGRM: BLAS,
+  TLAS y trace-rays, con submit→fence en 10,1 ms y los 256 rayos comprobados contra la CPU. libcuda se carga porque
+  el device pide ray tracing: el ICD de NVIDIA usa libcuda y rtcore para RT (igual que con ray query en el stick).
+- **k1all1 (01234567):** pasan NO_RT_NO_CUDA, RAY_QUERY, NVX PTX, RT_PIPELINE y NVML (`ngx_arch` 0x1b0). NGX no
+  arrancó por un fallo del script (los directorios solo se preparaban para la fase 9), ya corregido (17d471c).
+- Rechazo del runtime en las tres: solo el control 0x20810107, el conocido de antes. 0 Xid y WindowServer igual.
+- **k1all2 (012345679 + rtpipe, un solo proceso): rc 0**, 0 Xid. Toda la regresión pasa seguida sobre NVGRM:
+  NO_RT_NO_CUDA, RAY_QUERY, NVX PTX, RT_PIPELINE, NVML, NGX_INIT, DLSS SR (patrón), DLAA, UltraPerformance, Performance,
+  Balanced, RR, FG y MFG. UltraQuality no está disponible, como siempre. RES done: fds 28, rm_live 58.

@@ -24,6 +24,10 @@ public:
     void stop(IOService *provider) override;
     IOReturn callPlatformFunction(const OSSymbol *functionName, bool waitForFunction,
                                   void *param1, void *param2, void *param3, void *param4) override;
+    bool serializeProperties(OSSerialize *s) const override;
+
+private:
+    unsigned int fGpuId;
 };
 
 OSDefineMetaClassAndStructors(NVGDisplayDevice, IOService)
@@ -68,10 +72,13 @@ bool NVGDisplayDevice::start(IOService *provider)
         IOService::stop(provider);
         return false;
     }
+    fGpuId = gpu_id;
     setProperty("nvg-gpu-id", (unsigned long long)gpu_id, 32);
     setProperty("nvg-kapi-version", nvgd_kapi_version());
     setProperty("nvg-display-abi", (unsigned long long)NVGD_DISPLAY_ABI, 32);
     registerService();
+    /* D-D14: NVKMS's console restore, on the console thread (it opens the GPU) */
+    setProperty("nvg-console", (unsigned long long)nvgd_console_start(gpu_id), 32);
     return true;
 }
 
@@ -93,12 +100,36 @@ IOReturn NVGDisplayDevice::callPlatformFunction(const OSSymbol *functionName, bo
     return IOService::callPlatformFunction(functionName, waitForFunction, param1, param2, param3, param4);
 }
 
+/* D-D15: what ioreg shows is refreshed on every read: the console state now, the layer's counters and its log
+ * ring (nvg-log), so a boot can be read back without the unified log. */
+#define NVGD_LOG_PROP_SIZE 32769u
+bool NVGDisplayDevice::serializeProperties(OSSerialize *s) const
+{
+    NVGDisplayDevice *self = const_cast<NVGDisplayDevice *>(this);
+    struct nvgd_stats st;
+    char *buf;
+
+    self->setProperty("nvg-console", (unsigned long long)nvgd_console_state(fGpuId), 32);
+    nvgd_get_stats(&st);
+    self->setProperty("nvg-rm-calls", st.rm_calls, 64);
+    self->setProperty("nvg-bar1-live", (unsigned long long)st.bar1_live, 32);
+    self->setProperty("nvg-ref-timers-dropped", st.ref_timers_dropped, 64);
+    buf = (char *)IOMalloc(NVGD_LOG_PROP_SIZE);
+    if (buf != nullptr) {
+        nvgd_log_copy(buf, NVGD_LOG_PROP_SIZE);
+        self->setProperty("nvg-log", buf);
+        IOFree(buf, NVGD_LOG_PROP_SIZE);
+    }
+    return IOService::serializeProperties(s);
+}
+
 /* The kext's start and stop routines (kmod_info, set by the bundle build): only the lock here (D-D13). NVKMS loads
  * once for every GPU, as nvidia-modeset.ko does; IOKit stops every NVGDisplayDevice before the kext can unload. */
 extern "C" kern_return_t nvgd_kext_start(kmod_info_t *ki, void *data)
 {
     (void)ki;
     (void)data;
+    nvgd_log_init();
     module_lock = IOLockAlloc();
     return module_lock != nullptr ? KERN_SUCCESS : KERN_FAILURE;
 }
@@ -115,5 +146,6 @@ extern "C" kern_return_t nvgd_kext_stop(kmod_info_t *ki, void *data)
     if (module_lock != nullptr)
         IOLockFree(module_lock);
     module_lock = nullptr;
+    nvgd_log_fini();
     return KERN_SUCCESS;
 }

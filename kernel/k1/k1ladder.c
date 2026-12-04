@@ -47,7 +47,7 @@
 #include "rmt_abi.h"
 
 #define NV01_ROOT_CLIENT_CLASS 0x41u
-#define VRAM_BYTES (64ull << 20)
+#define VRAM_BYTES (16ull << 20)  /* BAR1 of a card without Resizable BAR is 64 MiB in all (RTX 5050, K1 fifth boot) */
 #define SYSMEM_BYTES (64ull << 10)
 
 static int journal = -1;

@@ -526,6 +526,10 @@ static int nvxnu_file_read_now(const char *path, unsigned long long max, void **
     if (err != 0)
         goto close;
     size = va.va_data_size;
+    if (max == 0) {  /* nvxnu_kpi_file_stat: the size only, nothing read */
+        *out_size = size > 0xffffffffull ? 0xffffffffu : (unsigned int)size;
+        goto close;
+    }
     if (size == 0 || size > max || size > 0x7fffffffull) {
         err = size == 0 ? EINVAL : EFBIG;
         goto close;
@@ -633,6 +637,51 @@ int nvxnu_kpi_file_read(const char *path, unsigned long long max, const void **d
     return 0;
 }
 
+#define NVXNU_BOOT_WINDOW_S 300
+
+int nvxnu_kpi_booting(void)
+{
+    return nvxnu_kpi_uptime_ns() < NVXNU_BOOT_WINDOW_S * 1000000000ull;
+}
+
+int nvxnu_kpi_file_stat(const char *path, unsigned int *size)
+{
+    struct nvxnu_file_req *r;
+    uint64_t deadline;
+    int err;
+
+    if (strlen(path) >= sizeof(r->path))
+        return ENAMETOOLONG;
+    r = IOMalloc(sizeof(*r));
+    if (r == NULL)
+        return ENOMEM;
+    bzero(r, sizeof(*r));
+    r->lock = IOLockAlloc();
+    if (r->lock == NULL) {
+        IOFree(r, sizeof(*r));
+        return ENOMEM;
+    }
+    strlcpy(r->path, path, sizeof(r->path));
+    r->max = 0;  /* stat only: the reader sets size and leaves data NULL */
+    r->refs = 2;
+    if (nvxnu_kpi_thread_start(nvxnu_file_reader, r) != 0) {
+        r->refs = 1;
+        nvxnu_file_req_put(r);
+        return ENOMEM;
+    }
+    clock_interval_to_deadline(NVXNU_FILE_TIMEOUT_S, NSEC_PER_SEC, &deadline);
+    IOLockLock(r->lock);
+    while (!r->done)
+        if (IOLockSleepDeadline(r->lock, r, deadline, THREAD_UNINT) == THREAD_TIMED_OUT)
+            break;
+    err = r->done ? r->err : ETIMEDOUT;
+    if (err == 0 && size != NULL)
+        *size = r->size;
+    IOLockUnlock(r->lock);
+    nvxnu_file_req_put(r);
+    return err;
+}
+
 void nvxnu_kpi_file_release(void *handle)
 {
     struct nvxnu_file *f = handle;
@@ -655,6 +704,28 @@ int nvxnu_kpi_k1_flr_on_failure(void)
     int on = 0;
 
     return nvxnu_kpi_k1_level() >= 1 && PE_parse_boot_argn("xnvgflr", &on, sizeof(on)) && on == 1;
+}
+
+/* D-K32: xnvgbar1=<base>; PE_parse_boot_argn reads 0x-prefixed numbers into the 8 bytes given. */
+unsigned long long nvxnu_kpi_k1_bar1_base(void)
+{
+    unsigned long long base = 0;
+
+    if (nvxnu_kpi_k1_level() < 1 || !PE_parse_boot_argn("xnvgbar1", &base, sizeof(base)))
+        return 0;
+    return base;
+}
+
+unsigned int nvxnu_kpi_cpu_phys_bits(void)
+{
+    unsigned int a = 0x80000000u, b, c, d;
+
+    __asm__ volatile("cpuid" : "+a"(a), "=b"(b), "=c"(c), "=d"(d));
+    if (a < 0x80000008u)
+        return 0;
+    a = 0x80000008u;
+    __asm__ volatile("cpuid" : "+a"(a), "=b"(b), "=c"(c), "=d"(d));
+    return a & 0xffu;
 }
 
 /* --- K1 (D-K21): xnvg=<level>; numeric, so PE_parse_boot_argn stores it as an int ------------------------- */

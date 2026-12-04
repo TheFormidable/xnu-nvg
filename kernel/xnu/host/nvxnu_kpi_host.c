@@ -426,6 +426,30 @@ int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsign
     return 1;
 }
 
+int nvxnu_host_fw_stat_calls, nvxnu_host_booting_left;
+int nvxnu_kpi_booting(void) { return nvxnu_host_booting_left > 0 ? nvxnu_host_booting_left-- : 0; }
+int nvxnu_kpi_file_stat(const char *path, unsigned int *size)
+{
+    const char *base = strrchr(path, '/');
+    char host[1024];
+    FILE *f;
+    long n;
+
+    nvxnu_host_fw_stat_calls++;
+    if (nvxnu_host_fw_dir == NULL || base == NULL)
+        return ENOENT;
+    snprintf(host, sizeof(host), "%s/%s", nvxnu_host_fw_dir, base + 1);
+    f = fopen(host, "rb");
+    if (f == NULL)
+        return ENOENT;
+    fseek(f, 0, SEEK_END);
+    n = ftell(f);
+    fclose(f);
+    if (size != NULL)
+        *size = (unsigned int)n;
+    return 0;
+}
+
 /* The layer always asks under "/Library/Application Support/xnu-nvg/firmware/<version>/": only the file name is kept
  * and looked up in nvxnu_host_fw_dir. Same errors as the XNU side: ENOENT, EFBIG over max, EINVAL when empty. */
 int nvxnu_kpi_file_read(const char *path, unsigned long long max, const void **data, unsigned int *size, void **handle)
@@ -503,6 +527,24 @@ void nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[20
 }
 
 int nvxnu_kpi_k1_level(void) { return nvxnu_host_k1_level; }
+
+/* D-K32 fixtures: the bridge's configuration space, the ranges other devices use, the boot-arg. */
+unsigned char nvxnu_host_bridge_cfg[4096];
+int nvxnu_host_has_bridge;
+unsigned long long nvxnu_host_used_base[4], nvxnu_host_used_size[4];
+unsigned long long nvxnu_host_bar1_base;
+void *nvxnu_kpi_pci_upstream_bridge(void *os_device) { (void)os_device; return nvxnu_host_has_bridge ? nvxnu_host_bridge_cfg : NULL; }
+int nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base, unsigned long long size)
+{
+    int i, n = 0;
+    (void)os_device;
+    for (i = 0; i < 4; i++)
+        if (nvxnu_host_used_size[i] && nvxnu_host_used_base[i] < base + size && base < nvxnu_host_used_base[i] + nvxnu_host_used_size[i])
+            n++;
+    return n;
+}
+unsigned long long nvxnu_kpi_k1_bar1_base(void) { return nvxnu_host_bar1_base; }
+unsigned int nvxnu_kpi_cpu_phys_bits(void) { return 48; }
 int nvxnu_host_k1_flr;
 int nvxnu_kpi_k1_flr_on_failure(void) { return nvxnu_host_k1_level >= 1 && nvxnu_host_k1_flr == 1; }
 

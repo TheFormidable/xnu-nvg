@@ -292,7 +292,8 @@ int nvg_sysinfo(struct nvg_sysinfo *out) {
  * pretended. NGX reaches the network only for its optional over-the-air snippet updates; the
  * facade gives it none (no name resolution, no datagrams). It installs no signal handlers in
  * the host application, forks nothing, and has no SysV shared memory or terminal. */
-int nvg_optional_fork(void) { return refuse(R_FORK, 38); }
+/* fork itself is fork_exec_bridge.c: one reviewed fork-for-exec site gets a real child; every other fork lands here. */
+int nvg_optional_fork_refused(void) { return refuse(R_FORK, 38); }
 int nvg_optional_shmget(int key, size_t size, int flags) { (void)key; (void)size; (void)flags; return refuse(R_SHMGET, 38); }
 void *nvg_optional_shmat(int id, const void *addr, int flags) { (void)id; (void)addr; (void)flags; refuse(R_SHMAT, 38); return (void *)-1; }
 int nvg_optional_shmdt(const void *addr) { (void)addr; return refuse(R_SHMDT, 38); }
