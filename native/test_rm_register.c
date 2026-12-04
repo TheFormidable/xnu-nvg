@@ -7,6 +7,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/mman.h>
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <mach/mach_vm.h>
+#endif
 static uint32_t bar_info_bars=2;
 static int reservation_held;
 static uint8_t sm_rate_value=3;
@@ -40,6 +45,7 @@ static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees,fb_allocs,
 static unsigned map_starts,map_updates,map_cpu_ends,map_rm_ends,map_fail_clean,tsg_allocs,tsg_frees;
 static unsigned channel_allocs,channel_frees,engine_allocs,engine_frees,channel_schedules,sem_binds,sem_unbinds,sem_frees,notifier_allocs,notifier_frees,ctxprop_calls,zcull_binds,lg_promotions,preempt_modes;
 static _Alignas(4096) unsigned char heap_map_fixture[524288];
+static _Alignas(4096) unsigned char cuda_vid_fixture[0x200000];   /* the host BAR1 view of libcuda's 2 MiB VIDMEM */
 static _Alignas(4096) unsigned char map_fixture[65536],map_fixture2[65536],map_rusd[4096];
 static int32_t numa_node=-1;
 static int attached_present=1;
@@ -212,7 +218,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
     /* the imported surface memory is released with its root, under the device it was dupped into */
     if(a->object==0x7777){assert(a->parent==0x6789&&surf_dups==1);surf_dups=2;a->status=0;return 0;}
-    if(a->object==0x5c0c||a->object==0x5c0d){assert(a->parent==0x6789);memlocal_frees++;a->status=0;return 0;}
+    if(a->object==0x5c0c||a->object==0x5c0d){memlocal_frees++;a->status=0;return 0;}
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
     if(a->object==0x89ac){assert(a->parent==0x6789&&!(reserves-reserves_freed));xvas_freed++;a->status=0;return 0;}
@@ -224,6 +230,11 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
 }
 static int fixture_map_start(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,uint32_t *status){
     (void)p;assert(c==17&&root==0x1234&&sub==0x789a);
+    if(memory==0x5c0d){   /* libcuda's MAP_FIXED VIDMEM: RM gets native flags 0 */
+        assert(d==17&&out->bytes==0x200000&&!out->request_flags);
+        out->linear=0x567000;out->address=(uintptr_t)cuda_vid_fixture;out->rm_live=out->io_live=1;out->reply_flags=0x10000;
+        *status=0;map_starts++;return 0;
+    }
     if(memory==3){assert(d==17&&out->bytes==524288&&out->request_flags==0x8000);}
     else if(memory==2){assert(d==17&&out->bytes==262144&&!out->request_flags);}
     else if(memory==1){assert(d==17&&((out->bytes==131072&&!out->request_flags)||(out->bytes==12288&&out->request_flags==0x8000)));}
@@ -236,13 +247,15 @@ static int fixture_map_start(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint3
     *status=0;map_starts++;return 0;
 }
 static int fixture_map_update(void *p,uintptr_t c,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,uint32_t *status){
-    (void)p;assert(c==17&&root==0x1234&&sub==0x789a&&(memory==3||memory==0xbee01000u||memory==0xbee01001u));
+    (void)p;assert(c==17&&root==0x1234&&sub==0x789a&&(memory==3||memory==0x5c0d||memory==0xbee01000u||memory==0xbee01001u));
+    if(memory==0x5c0d){assert(out->linear==0x567000&&out->address==(uintptr_t)cuda_vid_fixture);out->linear=out->address;*status=0;map_updates++;return 0;}
     assert(out->linear==(memory==3?0x456000:memory==0xbee01000u?0x123000:0x234000)&&out->address==(uintptr_t)(memory==3?heap_map_fixture:memory==0xbee01000u?map_fixture:map_fixture2));
     out->linear=out->address;*status=0;map_updates++;return 0;
 }
 static int fixture_map_end(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,int cpu_only,uint32_t *status){
     (void)p;assert(c==17&&root==0x1234&&sub==0x789a);
     if(memory==1||memory==2||memory==3)assert(d==17&&out->address==(uintptr_t)heap_map_fixture);
+    else if(memory==0x5c0d)assert(d==17&&out->address==(uintptr_t)cuda_vid_fixture);
     else if(memory==0xbee01002u)assert(d==17&&out->address==(uintptr_t)map_rusd);
     else assert(d==23&&(memory==0xbee01000u||memory==0xbee01001u)&&out->address==(uintptr_t)(memory==0xbee01000u?map_fixture:map_fixture2));
     if(out->io_live){out->io_live=0;map_cpu_ends++;}
@@ -2382,9 +2395,76 @@ int main(void){
     assert(!nvg_guest_map_munmap(local_address,524288));
     struct nvg_rm_free local_free={.root=oroot.object,.parent=oda.object,.object=3};
     assert(!nvg_guest_root_free(oc,&local_free)&&!local_free.status);
+    {   /* libcuda's 2 MiB VIDMEM (class 0x40, its own client) and its CPU view (k1cuctx7): NVOS33 MAP_FIXED|RESERVE_ON_UNMAP,
+         * then mmap(p, MAP_SHARED|MAP_FIXED) into a range it reserved itself */
+        struct {uint32_t owner,type,flags,width,height;int32_t pitch;uint32_t attr,attr2,format,compr,zcull,pad;
+            uint64_t range_lo,range_hi,size,alignment,offset,limit,address;uint32_t ctag,vaspace,internal,tag;int32_t numa;uint32_t pad2;} vp;
+        memset(&vp,0,sizeof vp);vp.owner=oroot.object;vp.flags=0x1c101;vp.attr=0x18000000u;vp.size=0x200000;vp.alignment=0x200000;
+        struct nvg_rm_alloc64 va64={.root=oroot.object,.parent=oda.object,.object=0x5c0d,.cls=0x40,.params=(uintptr_t)&vp};
+        const unsigned m0=memlocal_allocs,f0=memlocal_frees;
+        assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&va64)&&!va64.status&&memlocal_allocs==m0+1);
+    {   /* libcuda's CPU view of it (k1cuctx7): NVOS33 MAP_FIXED|RESERVE_ON_UNMAP, then mmap(p, MAP_SHARED|MAP_FIXED) into
+         * a range it reserved itself. The counters of the later fixtures are kept as they were. */
+        const unsigned s0=map_starts,u0=map_updates,c0=map_cpu_ends,r0=map_rm_ends;
+        int vf=nvg_guest_open("/dev/nvidiactl",2,0);assert(vf>=3);
+        struct nvg_linux_map_mem vm={.root=oroot.object,.device=osa.object,.memory=0x5c0d,.length=0x200000,.flags=0,.fd=vf};
+        assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&vm)==-1&&*e==95&&map_starts==s0);   /* this heap maps only as asked */
+        vm.flags=0x8000;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&vm)==-1&&*e==95&&map_starts==s0);
+        vm.flags=0x40000;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&vm)==-1&&*e==95&&map_starts==s0);   /* MAP_FIXED alone */
+        vm.flags=0xc0000;vm.length=0x100000;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&vm)==-1&&*e==95&&map_starts==s0);
+        vm.length=0x200000;
+        assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&vm)&&!vm.status&&vm.linear==NVG_WORKER_MAP_OFFSET&&
+               vm.flags==(0x10000u|0xc0000u)&&map_starts==s0+1);
+        uint64_t plain=0;assert(nvg_guest_map_claim(vf,0x200000,3,1,0,&plain)==-1&&*e==95&&!plain);   /* never at the host address */
+        void *res=mmap(NULL,0x400000,PROT_NONE,MAP_PRIVATE|MAP_ANON,-1,0);assert(res!=MAP_FAILED);
+        uint64_t fx=(uintptr_t)res+0x200000;
+        assert(nvg_guest_map_claim_fixed(vf,0x200000,1,fx,0)==-1&&*e==95);
+        assert(nvg_guest_map_claim_fixed(vf,0x200000,3,fx+16,0)==-1&&*e==95);
+        assert(nvg_guest_map_claim_fixed(vf,0x100000,3,fx,0)==-1&&*e==95);
+#ifdef __APPLE__
+        assert(!nvg_guest_map_claim_fixed(vf,0x200000,3,fx,0));
+        cuda_vid_fixture[5]=0x5a;assert(((volatile unsigned char *)(uintptr_t)fx)[5]==0x5a);   /* the same pages */
+        ((volatile unsigned char *)(uintptr_t)fx)[0x1ffff0]=0xa5;assert(cuda_vid_fixture[0x1ffff0]==0xa5);
+        assert(nvg_guest_map_claim_fixed(vf,0x200000,3,fx,0)==-1&&*e==16);
+        struct nvg_linux_update_map vu={.root=oroot.object,.device=osa.object,.memory=0x5c0d,.old_address=NVG_WORKER_MAP_OFFSET,
+            .new_address=(uintptr_t)cuda_vid_fixture};
+        assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_UPDATE_MAPPING,&vu)==-1&&*e==22&&map_updates==u0);   /* the guest's address, not the host's */
+        vu.new_address=fx;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_UPDATE_MAPPING,&vu)&&!vu.status&&map_updates==u0+1);
+        assert(nvg_guest_map_munmap(fx,4096)==22&&map_cpu_ends==c0);
+        assert(!nvg_guest_map_munmap(fx,0x200000)&&map_cpu_ends==c0+1&&map_rm_ends==r0);
+        assert(cuda_vid_fixture[5]==0x5a);   /* the host mapping is untouched by the guest's munmap */
+        {   /* the range is the guest's again, inaccessible (RESERVE_ON_UNMAP), never a hole */
+            mach_vm_address_t ra=fx;mach_vm_size_t rs=0;vm_region_basic_info_data_64_t bi;mach_msg_type_number_t bc=VM_REGION_BASIC_INFO_COUNT_64;mach_port_t on=MACH_PORT_NULL;
+            assert(mach_vm_region(mach_task_self(),&ra,&rs,VM_REGION_BASIC_INFO_64,(vm_region_info_t)&bi,&bc,&on)==KERN_SUCCESS&&ra==fx&&bi.protection==VM_PROT_NONE);
+        }
+        assert(nvg_guest_map_claim_fixed(vf,0x200000,3,fx,0)==-1&&*e==16);   /* the CPU side is over */
+        struct nvg_linux_unmap_mem vn={.root=oroot.object,.device=osa.object,.memory=0x5c0d,.linear=(uintptr_t)cuda_vid_fixture};
+        assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_UNMAP_MEMORY,&vn)==-1&&*e==22&&map_rm_ends==r0);
+        vn.linear=fx;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_UNMAP_MEMORY,&vn)&&!vn.status&&map_rm_ends==r0+1);
+        /* again, and this time the guest unmaps its whole reservation with the view inside */
+        vm.linear=0;vm.status=0;vm.flags=0;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&vm)==-1&&*e==95);   /* still MAP_FIXED only */
+        vm.flags=0xc0000;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&vm)&&!vm.status&&map_starts==s0+2);
+        assert(!nvg_guest_map_claim_fixed(vf,0x200000,3,fx,0));
+        assert(nvg_guest_map_munmap((uintptr_t)res,0x400000)==2&&map_cpu_ends==c0+2&&map_rm_ends==r0+1);   /* then the host munmap */
+        assert(!munmap(res,0x400000));
+        vn.status=0;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_UNMAP_MEMORY,&vn)&&!vn.status&&map_rm_ends==r0+2);
+#else
+        assert(nvg_guest_map_claim_fixed(vf,0x200000,3,fx,0)==-1&&*e==12);   /* no alias outside Darwin */
+        struct nvg_linux_unmap_mem vn={.root=oroot.object,.device=osa.object,.memory=0x5c0d,.linear=NVG_WORKER_MAP_OFFSET};
+        assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_UNMAP_MEMORY,&vn)&&!vn.status);
+        assert(!munmap(res,0x400000));
+#endif
+        assert(!nvg_guest_close(vf));
+        map_starts=s0;map_updates=u0;map_cpu_ends=c0;map_rm_ends=r0;   /* the later fixtures count from here */
+        puts("RM_WORKER_CUDA_FIXED_MAP_FIXTURE PASS: MAP_FIXED-only VIDMEM, native flags 0, no host-address claim, alias at the guest's own range, update with its address, munmap back to a reservation, enclosing munmap, RM unmap");
+    }
+        struct nvg_rm_free vf_free={.root=oroot.object,.parent=oda.object,.object=0x5c0d};
+        assert(!nvg_guest_root_free(oc,&vf_free)&&!vf_free.status&&memlocal_frees==f0+1);
+    }
     puts("RM_WORKER_ICD_LOCAL_MAP_FIXTURE PASS: 512KiB arena, native mapping, update and two-phase release");
     puts("RM_WORKER_ICD_HEAP_MAP_FIXTURE PASS: control sink, exact owned allocation, claim and two-phase release");
-    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==13&&regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==7&&map_rm_ends==7);
+    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==14&&   /* 14: the MAP_FIXED fixture's own sink fd */
+           regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==7&&map_rm_ends==7);
     puts("RM_WORKER_RUSD_MAPPING_FIXTURE PASS: exact read-only RUSD bytes, rounded guest page, separate control sink and terminal release");
     puts("RM_WORKER_DUAL_USERMODE_FIXTURE PASS: concurrent BAR1 and BAR0 USERMODE objects, recycled guest fd, distinct addresses, cross-address refusal and terminal release");
     assert(nvg_guest_empty()&&!nvg_vfd_shutdown());

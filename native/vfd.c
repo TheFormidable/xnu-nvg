@@ -32,7 +32,7 @@
 #define DISCOVERY_SPARSE_BIND_MAX 256
 #define DISCOVERY_MAP_N(r) (DISCOVERY_SUBRES_MAX+(r)->heaps_hw)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
-struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated,guest_flags;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
+struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated,guest_flags;uint64_t fixed;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
 struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt,sparse,osdesc;uint64_t size,offset,bound_offset,bound_size,osdesc_va;struct discovery_subres mapping;};
 #define DISCOVERY_CHANNEL_MAX 32
 #define DISCOVERY_ENGINE_MAX 16
@@ -3632,17 +3632,50 @@ static int munmap_retired(uint64_t address,size_t bytes){
     }
     return 2;
 }
+static int alias_reserve_raw(uint64_t,uint64_t);
+/* A MAP_FIXED alias of a host mapping at a guest address, and its replacement by an inaccessible reservation. Both
+ * overwrite only the exact guest range the caller already checked the guest holds. */
+#ifdef __APPLE__
+static int alias_fixed(uint64_t fixed,uint64_t source,uint64_t bytes){
+    mach_vm_address_t a=fixed;vm_prot_t cur=0,max=0;
+    kern_return_t kr=mach_vm_remap(mach_task_self(),&a,bytes,0,VM_FLAGS_FIXED|VM_FLAGS_OVERWRITE,mach_task_self(),source,FALSE,&cur,&max,VM_INHERIT_NONE);
+    if(kr!=KERN_SUCCESS)return -1;
+    if(a!=fixed||!(cur&VM_PROT_READ)||!(cur&VM_PROT_WRITE)){(void)alias_reserve_raw(a,bytes);return -1;}
+    return 0;
+}
+static int alias_reserve_raw(uint64_t address,uint64_t bytes){
+    mach_vm_address_t a=address;
+    if(mach_vm_allocate(mach_task_self(),&a,bytes,VM_FLAGS_FIXED|VM_FLAGS_OVERWRITE)!=KERN_SUCCESS||a!=address)return -1;
+    return mach_vm_protect(mach_task_self(),a,bytes,0,VM_PROT_NONE)==KERN_SUCCESS?0:-1;
+}
+#else
+static int alias_fixed(uint64_t fixed,uint64_t source,uint64_t bytes){(void)fixed;(void)source;(void)bytes;return -1;}
+static int alias_reserve_raw(uint64_t address,uint64_t bytes){
+    void *p=mmap((void *)(uintptr_t)address,(size_t)bytes,PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE|MAP_FIXED,-1,0);
+    return p==(void *)(uintptr_t)address?0:-1;
+}
+#endif
+static int alias_reserve(uint64_t address,uint64_t bytes){return alias_reserve_raw(address,bytes);}
 static int release_subres_mapping(struct object *o,struct discovery_root *r,struct discovery_subres *s,int cpu_only,uint32_t *status){
     *status=0;
     if(!s->map_target)return 22;
     unsigned j=s->map_target-1;
     if(!pmap_end||j>=OBJECT_MAX||!objects[j].refs)return 5;
+    /* the guest's MAP_FIXED alias goes first, while the mapping it shows is still alive: its range becomes an inaccessible
+     * reservation again (RESERVE_ON_UNMAP, and the guest still holds that range), then the host mapping ends as always */
+    if(s->fixed&&s->claimed){
+        if(alias_reserve(s->fixed,(s->map.bytes+4095u)&~UINT64_C(4095))){o->root_uncertain=1;return 5;}
+        fprintf(stderr,"NVG_MAP_FIXED_RELEASED address=0x%llx bytes=0x%llx\n",(unsigned long long)s->fixed,(unsigned long long)s->map.bytes);
+        s->claimed=0;   /* the guest never saw the host address: nothing of it to retire below */
+    }
     int rc=pmap_end(context,o->cookie,objects[j].cookie,r->handle,r->subdevice_native,s->native,&s->map,cpu_only,status);
     if(rc)o->root_uncertain=1;
     if(!rc&&!*status&&!s->map.io_live&&!s->map.rm_live){
-        uint64_t bytes=s->map.bytes;uint32_t request=s->map.request_flags;
+        uint64_t bytes=s->map.bytes;
+        /* a heap mappable only by the MAP_FIXED request stays so (RM was sent native flags 0 for it) */
+        uint32_t request=s->guest_flags==NVG_MAP_FIXED_CUDA_FLAGS?NVG_MAP_FIXED_CUDA_FLAGS:s->map.request_flags;
         if(!cpu_only&&s->claimed)retire_claimed(s->map.address,(bytes+4095u)&~UINT64_C(4095));
-        s->map_target=s->claimed=s->updated=s->guest_flags=0;s->map=(struct nvg_persistent_map){0};
+        s->map_target=s->claimed=s->updated=s->guest_flags=0;s->fixed=0;s->map=(struct nvg_persistent_map){0};
         if(s->cls==NVG_HEAP_MAP_KIND){s->map.bytes=bytes;s->map.request_flags=request;}
         objects[j].map_sink=0;release_object(j);
     }
@@ -3653,8 +3686,9 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
     const uint32_t guest_flags=arg->flags;
     const int cuda_usermode=guest_flags==NVG_MAP_USERMODE_CUDA_FLAGS&&arg->length==NVG_WORKER_MAP_BYTES;
     const int cuda_rusd=guest_flags==NVG_MAP_RUSD_CUDA_FLAGS&&arg->length==NVG_WORKER_RUSD_BYTES;
-    const uint32_t native_flags=cuda_usermode?0:cuda_rusd?1:guest_flags;
-    if(arg->offset||arg->linear||(!cuda_usermode&&!cuda_rusd&&!nvg_worker_map_profile(arg->length,arg->flags)))return 95;
+    const int cuda_fixed=guest_flags==NVG_MAP_FIXED_CUDA_FLAGS&&nvg_worker_map_profile(arg->length,0);
+    const uint32_t native_flags=cuda_usermode||cuda_fixed?0:cuda_rusd?1:guest_flags;
+    if(arg->offset||arg->linear||(!cuda_usermode&&!cuda_rusd&&!cuda_fixed&&!nvg_worker_map_profile(arg->length,arg->flags)))return 95;
     pthread_mutex_lock(&lock);
     int i=find(control),j=find(target),rc=9;
     if(ready&&i>=0&&j>=0){
@@ -3668,7 +3702,9 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
             !r->subdevice_native||arg->device!=r->subdevice_guest||!s)rc=22;
         else if(!((s->cls==NVG_RM_HOPPER_USERMODE&&s->bar1<=1&&d->device&&arg->length==NVG_WORKER_MAP_BYTES&&native_flags==0)||
                   (s->cls==NVG_RM_RUSD&&!d->device&&arg->length==NVG_WORKER_RUSD_BYTES&&native_flags==1)||
-                  (s->cls==NVG_HEAP_MAP_KIND&&arg->length==s->map.bytes&&(arg->flags==0||arg->flags==0x8000u))))rc=95;
+                  /* a heap that was made mappable by the MAP_FIXED request only (request_flags kept from its alloc) takes only it */
+                  (s->cls==NVG_HEAP_MAP_KIND&&arg->length==s->map.bytes&&
+                   (s->map.request_flags==NVG_MAP_FIXED_CUDA_FLAGS?cuda_fixed:(arg->flags==0||arg->flags==0x8000u)))))rc=95;
         else if(s->map_target||d->map_sink||d->root||d->card_known||d->root_uncertain||d->parent_plus_one||d->registration_confirmed||d->attach_pinned||d->export_state)rc=16;
         else{
             unsigned target_id=handles[j].object+1;rc=0;
@@ -3684,9 +3720,10 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
                     (p.address&4095u)||p.address>UINTPTR_MAX-((arg->length+4095u)&~UINT64_C(4095))||
                     p.bytes!=arg->length||p.request_flags!=native_flags||!nvg_map_reply_profile_valid(p.reply_flags,native_flags)))||
                     (status&&(p.rm_live||p.io_live))))rc=5;
-                if(p.rm_live||p.io_live){s->map=p;s->map_target=target_id;s->guest_flags=cuda_usermode||cuda_rusd?guest_flags:0;d->map_sink=1;d->refs++;}
+                const int cuda_guest=cuda_usermode||cuda_rusd||cuda_fixed;
+                if(p.rm_live||p.io_live){s->map=p;s->map_target=target_id;s->guest_flags=cuda_guest?guest_flags:0;s->fixed=0;d->map_sink=1;d->refs++;}
                 if(rc){if(!p.safe_failure||p.rm_live||p.io_live)o->root_uncertain=1;}
-                else{arg->status=status;if(!status){arg->linear=NVG_WORKER_MAP_OFFSET;arg->flags=p.reply_flags|(cuda_usermode||cuda_rusd?guest_flags:0);}}
+                else{arg->status=status;if(!status){arg->linear=NVG_WORKER_MAP_OFFSET;arg->flags=p.reply_flags|(cuda_guest?guest_flags:0);}}
                 fprintf(stderr,"NVG_PERSISTENT_MAP_PREPARE rc=%d status=0x%x rm=%u io=%u bytes=%llu bar1=%u guest_flags=0x%x\n",rc,status,p.rm_live,p.io_live,(unsigned long long)arg->length,s->bar1,guest_flags);
             }
         }
@@ -3707,11 +3744,36 @@ int nvg_vfd_map_claim(nvg_vfd target,size_t bytes,int prot,int flags,int64_t off
                     struct discovery_subres *s=mapping_at(&objects[a].roots[b],k);
                     if(s->map_target==id){
                         if(objects[a].root_uncertain||!s->map.io_live||!s->map.rm_live||s->claimed)rc=16;
+                        else if(s->guest_flags==NVG_MAP_FIXED_CUDA_FLAGS)rc=95;   /* only at the guest's own fixed address */
                         /* PROT_WRITE alone only for a mapping the guest asked as WRITE_ONLY (x86 gives it read too, as Linux) */
                         else if((prot!=(s->map.request_flags==1?1:3)&&!(prot==2&&(s->guest_flags&3u)==2u))||
                             (bytes!=s->map.bytes&&bytes!=((s->map.bytes+4095u)&~UINT64_C(4095))))rc=95;
                         else{s->claimed=1;*out=s->map.address;rc=0;}
                     }
+                }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* The guest's mmap(fixed, MAP_SHARED|MAP_FIXED) of a NVG_MAP_FIXED_CUDA_FLAGS mapping: the caller (guest_consumers.c)
+ * has checked that the guest holds [fixed, fixed+bytes); here the mapping must be exactly that request, alive, unclaimed,
+ * read-write and whole. The guest's range then shows the same pages as the host mapping. */
+int nvg_vfd_map_claim_fixed(nvg_vfd target,size_t bytes,int prot,uint64_t fixed,int64_t off){
+    if(prot!=3||(off!=0&&off!=(int64_t)NVG_WORKER_MAP_OFFSET)||!fixed||(fixed&4095u)||!bytes||bytes>NVG_WORKER_HEAP_MAX||
+       fixed>UINT64_MAX-bytes)return 95;
+    pthread_mutex_lock(&lock);int j=find(target),rc=9;
+    if(ready&&j>=0){
+        unsigned id=handles[j].object+1;rc=95;
+        for(unsigned a=0;a<OBJECT_MAX;a++)if(objects[a].refs&&!objects[a].device)
+            for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)
+                for(unsigned k=0;k<DISCOVERY_MAP_N(&objects[a].roots[b]);k++){
+                    struct discovery_subres *s=mapping_at(&objects[a].roots[b],k);
+                    if(s->map_target!=id)continue;
+                    uint64_t whole=(s->map.bytes+4095u)&~UINT64_C(4095);
+                    if(objects[a].root_uncertain||!s->map.io_live||!s->map.rm_live||s->claimed)rc=16;
+                    else if(s->guest_flags!=NVG_MAP_FIXED_CUDA_FLAGS||(bytes!=s->map.bytes&&bytes!=whole))rc=95;
+                    else if(alias_fixed(fixed,s->map.address,whole))rc=12;
+                    else{s->claimed=1;s->fixed=fixed;rc=0;}
+                    fprintf(stderr,"NVG_MAP_FIXED_CLAIM rc=%d address=0x%llx bytes=0x%zx\n",rc,(unsigned long long)fixed,bytes);
                 }
     }
     pthread_mutex_unlock(&lock);return rc;
@@ -3726,7 +3788,8 @@ int nvg_vfd_map_update(nvg_vfd fd,struct nvg_linux_update_map *arg){
         else if(!pmap_update)rc=95;
         else if(o->root_uncertain)rc=16;
         else if(!s||!s->map_target||!s->claimed||!s->map.io_live||!s->map.rm_live||
-            arg->device!=r->subdevice_guest||arg->old_address!=NVG_WORKER_MAP_OFFSET||arg->new_address!=s->map.address)rc=22;
+            arg->device!=r->subdevice_guest||arg->old_address!=NVG_WORKER_MAP_OFFSET||
+            arg->new_address!=(s->fixed?s->fixed:s->map.address))rc=22;   /* a MAP_FIXED view: the guest names its own address; RM keeps the host one */
         else if(s->updated)rc=16;
         else{
             uint32_t status=UINT32_MAX;rc=pmap_update(context,o->cookie,r->handle,r->subdevice_native,s->native,&s->map,&status);
@@ -3748,7 +3811,7 @@ int nvg_vfd_map_unmap(nvg_vfd fd,struct nvg_linux_unmap_mem *arg){
         if(o->device)rc=25;
         else if(!pmap_end)rc=95;
         else if(!s||!s->map_target||arg->device!=r->subdevice_guest||
-            (arg->linear!=NVG_WORKER_MAP_OFFSET&&(!s->claimed||arg->linear!=s->map.address)))rc=22;
+            (arg->linear!=NVG_WORKER_MAP_OFFSET&&(s->fixed?arg->linear!=s->fixed:(!s->claimed||arg->linear!=s->map.address))))rc=22;
         /* libcuda repeats its map access bits on unmap (RM's unmap path does not read them): only those */
         else if(arg->flags&&arg->flags!=(s->guest_flags&3u))rc=95;
         else rc=release_subres_mapping(o,r,s,0,&arg->status);
@@ -3761,11 +3824,30 @@ int nvg_vfd_map_munmap(uint64_t address,size_t bytes){
         for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)
             for(unsigned k=0;k<DISCOVERY_MAP_N(&objects[a].roots[b]);k++){
                 struct discovery_root *r=&objects[a].roots[b];struct discovery_subres *s=mapping_at(r,k);
+                if(s->map_target&&s->claimed&&s->fixed&&s->fixed==address){
+                    /* the guest's munmap of its MAP_FIXED view: the range stays the guest's (an inaccessible reservation,
+                     * never a hole the host could reuse), then the CPU side of the mapping ends */
+                    if(bytes!=s->map.bytes&&bytes!=((s->map.bytes+4095u)&~UINT64_C(4095)))rc=22;
+                    else{uint32_t status=0;rc=release_subres_mapping(&objects[a],r,s,1,&status);if(!rc&&status)rc=5;}
+                    goto done;
+                }
                 if(s->map_target&&s->claimed&&s->map.address==address){
                     if((bytes!=s->map.bytes&&bytes!=((s->map.bytes+4095u)&~UINT64_C(4095)))||!s->map.io_live)rc=22;
                     else{uint32_t status=0;rc=release_subres_mapping(&objects[a],r,s,1,&status);if(!rc&&status)rc=5;}
                     goto done;
                 }
+            }
+    /* the guest unmaps a larger range of its own (its whole reservation) with a MAP_FIXED view inside: that view's CPU side
+     * ends first, so no alias outlives the range and nothing is later written into an address the guest gave back */
+    for(unsigned a=0;a<OBJECT_MAX&&rc==2;a++)if(objects[a].refs&&!objects[a].device)
+        for(unsigned b=0;b<DISCOVERY_ROOT_MAX&&rc==2;b++)
+            for(unsigned k=0;k<DISCOVERY_MAP_N(&objects[a].roots[b])&&rc==2;k++){
+                struct discovery_root *r=&objects[a].roots[b];struct discovery_subres *s=mapping_at(r,k);
+                if(!s->map_target||!s->claimed||!s->fixed||s->fixed+s->map.bytes<=address||s->fixed>=address+bytes)continue;
+                uint32_t status=0;int e=release_subres_mapping(&objects[a],r,s,1,&status);
+                fprintf(stderr,"NVG_MAP_FIXED_ENCLOSING_MUNMAP fixed=0x%llx range=0x%llx+0x%zx rc=%d status=0x%x\n",
+                    (unsigned long long)s->fixed,(unsigned long long)address,bytes,e,status);
+                if(e||status)rc=5;
             }
 done:
     if(rc==2)rc=munmap_retired(address,bytes);
@@ -4315,6 +4397,9 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
              * and updates the address at event 180. Native RM/IOKit decide
              * whether an owned physical allocation is actually mappable.
              * No map-not-required families or guest-supplied addresses. */
+            /* libcuda's 2 MiB VIDMEM: mappable only by its MAP_FIXED request (nvg_vfd_map_prepare checks the flags) */
+            if(!virt&&cuda_vidmem_profile(in)&&q.data.alloc.size==in->size)
+                r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.map={.bytes=q.data.alloc.size,.request_flags=NVG_MAP_FIXED_CUDA_FLAGS}};
             if(!virt&&(in->flags==0x400du||in->flags==0x1400du)&&
                q.data.alloc.size>=in->size&&q.data.alloc.size<=NVG_WORKER_HEAP_MAX&&
                (!(q.data.alloc.size&4095u)||q.data.alloc.size==512))

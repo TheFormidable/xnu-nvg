@@ -135,6 +135,12 @@ void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
     return p;
 }
 void *nvg_mmap64(void *p,size_t n,int prot,int flags,int fd,int64_t off){return nvg_mmap(p,n,prot,flags,fd,off);}
+/* whether [p, p+n) lies inside one range the guest mapped itself (for a device MAP_FIXED into it) */
+int nvg_vm_guest_owns(const void *p,size_t length){
+    size_t n=rounded(length);if(!n)return 0;
+    pthread_mutex_lock(&vm_lock);int i=tracked((void *)(uintptr_t)p,n,0);pthread_mutex_unlock(&vm_lock);
+    return i>=0;
+}
 static int vm_op(void *p,size_t length,int op,int arg,int posix){
     size_t n=rounded(length);
     int old_guest=*nvg_errno_location();
