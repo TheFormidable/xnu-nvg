@@ -49,6 +49,12 @@ class NVGFramebuffer : public IOFramebuffer {
     struct NvKmsKapiFunctionsTable fTable = {};
     IOCommandGate *fGate = nullptr;
     thread_call_t fHotplugCall = nullptr, fFlipCall = nullptr, fVblCall = nullptr, fSemCall = nullptr;
+    volatile bool fStopping = false;
+    /* thread_call_cancel_wait is not a public KPI (the auxiliary collection refuses it): each scheduled call holds
+     * a retain instead, dropped when it runs or when thread_call_cancel removes it, so the object outlives every
+     * call; once fStopping is set the calls return without touching KAPI or IOFramebuffer. */
+    void kick(thread_call_t c) { if (fStopping || !c) return; retain(); if (thread_call_enter(c)) release(); }
+    void uncall(thread_call_t c) { if (c && thread_call_cancel(c)) release(); }
     volatile UInt32 fSemPending = 0;                /* bit i: display semaphore i to release (F3) */
     volatile SInt32 fFlipEvents = 0;                /* FLIP_OCCURRED on our head's primary layer, not yet consumed */
     volatile SInt32 fHead = -1;                     /* head being driven, read by the callbacks */
@@ -271,6 +277,7 @@ bool NVGFramebuffer::start(IOService *provider)
 void NVGFramebuffer::stop(IOService *provider)
 {
     if (fWait) nvgfbWaitUnregister(this);
+    fStopping = true;   /* from here no call is scheduled and running ones return at once */
     if (fGate) {
         fGate->runAction([](OSObject *o, void *, void *, void *, void *) -> IOReturn {
             NVGFramebuffer *fb = (NVGFramebuffer *)o;
@@ -279,10 +286,7 @@ void NVGFramebuffer::stop(IOService *provider)
         });
     }
     fHead = -1;
-    if (fHotplugCall) thread_call_cancel_wait(fHotplugCall);
-    if (fFlipCall) thread_call_cancel_wait(fFlipCall);
-    if (fVblCall) thread_call_cancel_wait(fVblCall);
-    if (fSemCall) thread_call_cancel_wait(fSemCall);
+    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall);
 #if !NVGFB_KAPI_ABI_NULLMOTH
     fDisp = {};   /* NVGDisplay's pointers are valid only while we are attached to its nub */
 #endif
@@ -311,12 +315,12 @@ void NVGFramebuffer::kapiEvent(const struct NvKmsKapiEvent *e)
     case NVKMS_EVENT_TYPE_FLIP_OCCURRED:
         if ((SInt32)e->u.flipOccurred.head == fb->fHead && e->u.flipOccurred.layer == NVKMS_KAPI_LAYER_PRIMARY_IDX) {
             OSIncrementAtomic(&fb->fFlipEvents);
-            thread_call_enter(fb->fFlipCall);
+            fb->kick(fb->fFlipCall);
         }
         break;
     case NVKMS_EVENT_TYPE_DPY_CHANGED:
     case NVKMS_EVENT_TYPE_DYNAMIC_DPY_CONNECTED:
-        thread_call_enter(fb->fHotplugCall);
+        fb->kick(fb->fHotplugCall);
         break;
     default:
         break;
@@ -328,26 +332,29 @@ void NVGFramebuffer::kapiVblank(NvU64 data, NvU64 timestamp)
     NVGFramebuffer *fb = (NVGFramebuffer *)(uintptr_t)data;   /* NVKMS lock held: no KAPI calls here */
     OSIncrementAtomic64(&fb->fVblCount);
     fb->fVblStampNs = timestamp;
-    if (fb->fVblOn && fb->fVblProc) thread_call_enter(fb->fVblCall);
+    if (fb->fVblOn && fb->fVblProc) fb->kick(fb->fVblCall);
 }
 
 void NVGFramebuffer::vblFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)p;
     IOFBInterruptProc proc = fb->fVblProc;
-    if (fb->fVblOn && proc) proc(fb->fVblTarget, fb->fVblRef);
+    if (!fb->fStopping && fb->fVblOn && proc) proc(fb->fVblTarget, fb->fVblRef);
+    fb->release();   /* the retain kick() took */
 }
 
 void NVGFramebuffer::hotplugFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)p;
-    if (fb->fGate) fb->fGate->runAction(gHotplug);
+    if (!fb->fStopping && fb->fGate) fb->fGate->runAction(gHotplug);
+    fb->release();
 }
 
 void NVGFramebuffer::flipFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)p;
-    if (fb->fGate) fb->fGate->runAction(gFlipDone);
+    if (!fb->fStopping && fb->fGate) fb->fGate->runAction(gFlipDone);
+    fb->release();
 }
 
 IOReturn NVGFramebuffer::gFlipDone(OSObject *o, void *, void *, void *, void *)
@@ -364,6 +371,7 @@ IOReturn NVGFramebuffer::gFlipDone(OSObject *o, void *, void *, void *, void *)
 IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *, void *, void *, void *)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    if (fb->fStopping) return kIOReturnNotReady;
     if (!fb->fOpened) {
         if (!fb->fOpenWanted) return kIOReturnNotReady;
         IOReturn r = gEnable(o, nullptr, nullptr, nullptr, nullptr);   /* debug.nvgfb_open=1 */
@@ -400,7 +408,7 @@ int NVGFramebuffer::sysctlOpen(struct sysctl_oid *oidp, void *, int, struct sysc
     if (err || !req->newptr) return err;
     if (v != 1 || !fb) return EINVAL;
     fb->fOpenWanted = true;
-    thread_call_enter(fb->fHotplugCall);
+    fb->kick(fb->fHotplugCall);
     return 0;
 }
 
@@ -445,13 +453,14 @@ void NVGFramebuffer::semDefer(void *ctx, NvU32 sem_index)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)ctx;   /* NVKMS semaphore-surface callback context: no KAPI here */
     if (sem_index < 32) OSBitOrAtomic(1u << sem_index, &fb->fSemPending);
-    thread_call_enter(fb->fSemCall);
+    fb->kick(fb->fSemCall);
 }
 
 void NVGFramebuffer::semFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)p;
-    if (fb->fGate) fb->fGate->runAction(gSem);
+    if (!fb->fStopping && fb->fGate) fb->fGate->runAction(gSem);
+    fb->release();
 }
 
 IOReturn NVGFramebuffer::gSem(OSObject *o, void *, void *, void *, void *)
@@ -829,7 +838,7 @@ IOReturn NVGFramebuffer::setAttributeForConnection(IOIndex c, IOSelect a, uintpt
 {
     if (c != 0) return kIOReturnBadArgument;
     if (a == kConnectionProbe || a == kConnectionChanged) {
-        if (fHotplugCall) thread_call_enter(fHotplugCall);
+        kick(fHotplugCall);
         return kIOReturnSuccess;
     }
     return kIOReturnUnsupported;
