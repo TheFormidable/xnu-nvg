@@ -164,6 +164,18 @@ profile_args() {  # profile_args "REMOVE..." "ADD..." : the saved UVM boot-args 
   for t in $1 $2; do base=$(echo " $base " | sed "s/ $t / /g"); done
   echo "$base $2" | tr -s ' ' | sed 's/^ //; s/ $//'
 }
+# D-K33: the sixth K1 boot's panic report shows the kernel's boot-args cut at 255 bytes ("... xnvgbar1=0"): the
+# BAR1 address and every NVGFB boot-arg after it were lost. K1 leaves out the UVM profile's tokens that only the
+# fork's NVKMS and the UVM kext read (neither loads in K1), and refuses boot-args that would not fit.
+BOOTARGS_MAX=255
+k1_drop() {  # the saved UVM tokens K1 has no use for: the fork NVKMS's -nvkmsnosmooth and nvguvm.* (UVM kext)
+  local t out=-nvkmsnosmooth
+  for t in $(sed -n 's/^boot-args=//p' "$STATE"); do case "$t" in nvguvm.*) out="$out $t";; esac; done
+  echo "$out"
+}
+fits() {  # fits ARGS: die when the boot-args are longer than the kernel keeps
+  [ ${#1} -le $BOOTARGS_MAX ] || die "boot-args are ${#1} bytes, the kernel keeps $BOOTARGS_MAX (D-K33); drop some --with: $1"
+}
 set_profile() {  # set_profile NAME ARGS
   $PB -c "Set :NVRAM:Add:$G:boot-args $2" "$C" || die "boot-args"
   { echo "profile=$1"; grep '^saved=\|^boot-args=\|^applebars=' "$STATE"; echo "disabled=$(echo $disabled)"; } > "$STATE.tmp"
@@ -225,7 +237,9 @@ k1)
       || $PB -c "Add :Booter:Quirks:ResizeAppleGpuBars integer $APPLEBARS" "$C" || die "ResizeAppleGpuBars"
     name="$name-bars$APPLEBARS"
   fi
-  set_profile "$name" "$(profile_args "$F1DROP xnvg=0 xnvg=1 nvga=1 amfi_get_out_of_my_way=1 amfi=0x80 $WITH" "$args")"
+  final=$(profile_args "$F1DROP $(k1_drop) xnvg=0 xnvg=1 nvga=1 amfi_get_out_of_my_way=1 amfi=0x80 $WITH" "$args")
+  fits "$final"
+  set_profile "$name" "$final"
   ;;
 f1)
   if [ "$KD" = --aux ]; then
