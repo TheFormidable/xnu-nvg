@@ -33,6 +33,8 @@
  *       vertex and fragment shaders, written as donor.keys; 2: donor.keys of an earlier process, checked against the
  *       global key. P8 and P12 then give each binary the donor key of its slot instead of its file's key; 3 (pb20): as
  *       1, then P8/P12 donate again with their own pipeline's create info (nvg_s3_keys_donate_like) before loading
+ *   P14 (NVG_PB_GFX=4, NVG_PB_GKEY=<v>,<f>; pb21) the keys of P11's create info with other vertex/fragment shaders,
+ *       then P12 with them (NVG_PB_DONOR_SLOTS=<mask>: only those slots take the new key)
  *   P5  (NVG_PB_IN=<prefix>, reading <prefix>.key and <prefix>.bin) a pipeline from that binary alone (stage module
  *       VK_NULL_HANDLE when NVG_PB_NOSPIRV=1); dispatch mul 3, add 1, expecting g*3 + 1 + NVG_PB_BIAS
  *
@@ -49,6 +51,7 @@
 #include <unistd.h>
 #include "pb_spv.h"
 #include "nvg_s3_keys.h"
+#include "nvg_s3_donor_spv.h"
 
 #ifndef VK_KHR_pipeline_binary
 #error "these Vulkan headers have no VK_KHR_pipeline_binary (set NVG_VULKAN_INCLUDE to newer headers)"
@@ -67,6 +70,7 @@ static void hex(const char *label, const uint8_t *p, size_t n) {
  * driver each binary with the donor key of that binary's slot instead of the key in its file */
 static int save(const char *path, const void *p, size_t n);
 static struct nvg_s3_keys donor_keys; static int have_donor, donor_mode;
+static unsigned donor_slots = ~0u;   /* NVG_PB_DONOR_SLOTS (pb21): bit n set = a binary of slot n gets the donor key */
 /* NVG_PB_DONOR=3 (pb20): before P8/P12 load a binary, donate the key of that pipeline's own create info (its layout
  * and state, the donor shaders as stages: nvg_s3_keys_donate_like) and write donor.keys again */
 static int donate_like(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const char *ph, const VkComputePipelineCreateInfo *c,
@@ -83,6 +87,7 @@ static int donate_like(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const char *p
 static void donor_key(const char *ph, void *kb, size_t kn) {
     if (!have_donor || kn != NVG_S3_KEY_SIZE) return;
     const uint8_t *b = kb; uint32_t slot = (uint32_t)b[16] | (uint32_t)b[17] << 8 | (uint32_t)b[18] << 16 | (uint32_t)b[19] << 24;
+    if (slot < 32 && !((donor_slots >> slot) & 1)) { printf("%s slot %u: file key kept (NVG_PB_DONOR_SLOTS)\n", ph, slot); return; }
     for (int i = 0; i < NVG_S3_KEY_COUNT; i++)
         if (!memcmp(donor_keys.key[i] + 16, b + 16, 4)) {
             memcpy(kb, donor_keys.key[i], NVG_S3_KEY_SIZE);
@@ -391,6 +396,24 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     VkGraphicsPipelineCreateInfo gpci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 2, st, &vi, &ia, NULL, &vps, &rs, &ms,
         NULL, &cb, NULL, g.pl, g.rp, 0, VK_NULL_HANDLE, -1 };
     int bad = 0; uint32_t nb = 0; double t0;
+    if (mode == 4) {
+        /* P14 (pb21, NVG_PB_GFX=4 NVG_PB_GKEY=<v>,<f> with v in gv, gv2, dv and f in gf, gf2, df): the keys of a pipeline of
+         * P11's create info with those shaders (dv/df: nvg_s3_keys' donors), never run; then P12 as mode 2 with them */
+        const char *gk = getenv("NVG_PB_GKEY") ? getenv("NVG_PB_GKEY") : "dv,df";
+        const uint32_t *v = nvg_s3_donor_v, *f = nvg_s3_donor_f; size_t vn = sizeof nvg_s3_donor_v, fn = sizeof nvg_s3_donor_f;
+        if (!strncmp(gk, "gv,", 3)) { v = gv_spv; vn = sizeof gv_spv; }
+        else if (!strncmp(gk, "gv2,", 4)) { v = gv2_spv; vn = sizeof gv2_spv; }
+        const char *fs_ = strchr(gk, ',') ? strchr(gk, ',') + 1 : "df";
+        if (!strcmp(fs_, "gf")) { f = gf_spv; fn = sizeof gf_spv; }
+        else if (!strcmp(fs_, "gf2")) { f = gf2_spv; fn = sizeof gf2_spv; }
+        VkResult vr = VK_SUCCESS; double tk = now_ms();
+        int ks = nvg_s3_keys_donate_spv(dev, gdpa, NULL, &gpci, NULL, 0, v, vn, f, fn, &donor_keys, &vr);
+        printf("P14 keys of %s rc=%d vk=%d in %.3f ms\n", gk, ks, vr, now_ms() - tk);
+        if (ks) FAIL("P14 keys %d", ks);
+        hex("P14 vertex key", donor_keys.key[NVG_S3_KEY_VERTEX], NVG_S3_KEY_SIZE);
+        hex("P14 fragment key", donor_keys.key[NVG_S3_KEY_FRAGMENT], NVG_S3_KEY_SIZE);
+        have_donor = 1; mode = 2;
+    }
     const char *gin = mode == 2 && getenv("NVG_PB_GFX_IN") ? getenv("NVG_PB_GFX_IN") : "gfx";   /* pb13: <prefix>-<i> */
     if (donate_like(dev, gdpa, "P12", NULL, &gpci)) FAIL("P12 donate_like");
     if (mode == 2) {   /* P12 alone, in a process that never compiled the shaders: the files of an earlier process */
@@ -761,6 +784,7 @@ int main(int argc, char **argv) {
     } else if (in || injin) FAIL("NVG_PB_IN and NVG_PB_INJ_IN need pipeline binaries");
     struct pbfns pbfn = { CreatePipelineBinariesKHR, GetPipelineBinaryDataKHR, ReleaseCapturedPipelineDataKHR, DestroyPipelineBinaryKHR,
                           GetPipelineKeyKHR };
+    if (getenv("NVG_PB_DONOR_SLOTS")) donor_slots = (unsigned)strtoul(getenv("NVG_PB_DONOR_SLOTS"), NULL, 0);
     if (getenv("NVG_PB_DONOR") && atoi(getenv("NVG_PB_DONOR"))) {
         /* P13 (pb19): 1 = donate the keys in this process (nvg_s3_keys_donate) and write donor.keys and donor-<slot>.key;
          * 2 = read donor.keys of an earlier process (or boot) and check it against this driver's global key. Then the
