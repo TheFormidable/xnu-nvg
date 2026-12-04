@@ -1,6 +1,6 @@
 # NVGDisplay D0–D1: el NVKMS oficial de NVIDIA 620.70.06 sobre XNU
 
-**Fecha:** 2026-12-04 · **Estado:** D0 y D1 hechos en la nube (compilación Mach-O y arnés de host). **No se ha cargado nada.** Nada de esto se declara operativo hasta la validación física (D2, en la ventana K1 con USB).
+**Fecha:** 2026-12-04 · **Estado:** D0–D1 hechos en la nube; **D2 validado físicamente en el 12.º arranque K1** (1080p por EDID en la RTX 5050, junto con NVGFramebuffer). Lo que no esté en la tabla de resultados sigue sin validar.
 
 **Objetivo (Isaac, 2026-12-04 06:10Z):** portar el NVKMS oficial de NVIDIA 620.70.06 a XNU conservando su núcleo sin modificaciones y escribiendo solo la capa de integración. Primero la RTX 5050 (GB207) con una pantalla.
 
@@ -14,6 +14,7 @@
 | D1 | arnés de host del display (`xnu/host/run_host.sh`) | **El núcleo NVKMS real** compilado para el host + la capa + el KPI de pthreads de NVGRM: **83/83** con ASan/UBSan/LSan, 5 repeticiones sin fallos ni fugas (38 de D1 + 23 de `nvg_display_mem_bar1` + 3 de los punteros del nub + 14 del cliente de consola + 5 del anillo de log). |
 | Mac | SDK 26.5, cf61f09 | D0: 225 fuentes, 230 objetos, 0 fallos, 61 indefinidos. D1: las 4 unidades (incluido el lado XNU `nvgd_kpi_xnu.c` y `nvgd_service.cpp`) compilan sin fallos; al núcleo solo le faltan `__bzero` y `memcpy`. |
 | D2 | `NVGDisplay.kext` en el Mac (`build_kext.sh`, 0c0b7ad sobre K1 3e6f9a4, SDK 26.5) | **D2 BUILD PASS**, sin cargar nada: ejecutable de 1,6 MB (sha256 497e617e…), contra `XnuNvgRM` build2 (50e3927a…). `kmod_info` presente y los 3 exports; 34 símbolos vienen de NVGRM, todos exportados por él; kmutil resuelve 297 en los KPI de Apple y deja 0 sin resolver; 0 instrucciones FPU/SSE; marco de pila mayor de 1112 B (`UpdateEvoLockState`). kmutil no comprueba la dependencia porque NVGRM no está instalado (lo inyecta OpenCore). |
+| D2 | **físico, 12.º arranque K1** (2026-12-04, RTX 5050 GB207, display-out14 = 37b9e889, con NVGFramebuffer) | NVGRM, NVGDisplay y NVKMS cargan; nub gpu-id 256, KAPI 620.70.06. NVKMS enumera **7 conectores: 1 HDMI (físico 3) + 3 DP++ (físicos 0–2, DP y TMDS)**, que cuadra con el oráculo DCB (3 DP + 1 HDMI). Pantalla conectada por HDMI con EDID de 256 B y modo preferido **1920x1080 a 60,000 Hz**. Tres modesets de NVGFramebuffer con `flipResult` 0 a 1920x1080 (pitch 7680), apertura BAR1 0x7c00200000 + 8 323 072 B por `nvg_display_mem_bar1` (`nvg-bar1-live` = 1). Callback de vblank registrado en el head 0. 0 ERROR de NVKMS, 0 temporizadores ref_ptr descartados, 0 Xid. Hay imagen en pantalla (vista por Isaac). El único WARNING, sin superficie de consola del RM, es esperado con `xnvgrmcons=0`. macOS eligió 84,9 Hz de la lista de NVGFramebuffer; NVKMS no lo eligió. |
 | D1 | arnés de NVGRM (`kernel/xnu/host/run_conformance.sh`) | **437/437** (418 anteriores + 19 nuevos de `test_modeset.c`). |
 
 ## Arquitectura
