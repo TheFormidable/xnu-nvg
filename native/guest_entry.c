@@ -891,6 +891,10 @@ static int uvm_translated(uint32_t token,uint32_t cmd,void *arg,const struct nvg
             if(cmd==NVG_UVM_INITIALIZE)nvg_uvm_note_initialized(token);
             else if(cmd==NVG_UVM_REGISTER_GPU_VASPACE&&!nvg_uvm_serial(token,&serial))nvg_vfd_uvm_va_registered(client,guest_object,serial);
             else if(cmd==NVG_UVM_UNREGISTER_GPU_VASPACE&&!nvg_uvm_serial(token,&serial))nvg_vfd_uvm_va_unregistered(serial);
+            else if(cmd==NVG_UVM_MAP_EXTERNAL_ALLOCATION&&!nvg_uvm_serial(token,&serial)){
+                uint64_t base,length,offset;memcpy(&base,p,8);memcpy(&length,p+8,8);memcpy(&offset,p+16,8);   /* base, length, offset */
+                nvg_vfd_uvm_mapped(serial,client,guest_object,base,length,offset);
+            }
         }
         if(uvm_trace()){fprintf(stderr,"NVG_UVM request=0x%x rc=%d rmStatus=0x%x\n",cmd,rc,rc?0u:status);fflush(stderr);}
         if(!rc)rc=uvm_copy(arg,p,x->size,0);
@@ -922,6 +926,17 @@ static int uvm_ioctl(uint32_t token,unsigned long request,void *arg){
     else{
         rc=nvg_uvm_call(token,cmd,arg);
         if(uvm_trace()){fprintf(stderr,"NVG_UVM request=0x%x rc=%d\n",cmd,rc);fflush(stderr);}
+        /* UVM_CREATE_EXTERNAL_RANGE {base,length,rmStatus}: recorded once nvidia-uvm said NV_OK. UVM_FREE {base,rmStatus}
+         * and UVM_UNMAP_EXTERNAL {base,length,gpuUuid,rmStatus} drop records whatever the outcome (only ever narrower). */
+        if((cmd==0x49u||cmd==0x22u||cmd==0x42u)&&arg){
+            unsigned char q[24];uint64_t serial=0,base=0,length=0;uint32_t status=1;
+            if(!uvm_copy(q,arg,cmd==0x22u?16:24,1)&&!nvg_uvm_serial(token,&serial)){
+                memcpy(&base,q,8);
+                if(cmd==0x49u){memcpy(&length,q+8,8);memcpy(&status,q+16,4);if(!rc&&!status)nvg_vfd_uvm_range_created(serial,base,length);}
+                else if(cmd==0x42u){memcpy(&length,q+8,8);nvg_vfd_uvm_unmapped(serial,base,length);}
+                else nvg_vfd_uvm_freed(serial,base);
+            }
+        }
     }
     errno=saved;
     if(rc){*nvg_errno_location()=rc;return -1;}
