@@ -185,4 +185,14 @@ for a whole uvec3 of triangle indices it writes one byte at 4 + primitive (it al
 LLVM 18/20 cannot read). P16 (NVG_PB_GFX=6) draws g.vert's triangle from a mesh shader (g.mesh) with g.frag on the
 RTX 5050, exports its binaries (the mesh key's slot) and draws again from them; m0 runs under the hook in capture
 mode, which saves the ICD's own GLVC of the mesh stage (the real dp template, index and attribute writes).
+pb30 result: PASS (m0 and m1, P16 and P12 4096/4096). The mesh binary's key ends in slot 7, the fragment's in 1. The driver
+presents a mesh stage to NVVM as ExecutionModelMeshNV (5268), not MeshEXT. Fed the driver's own request words (dp
+fields, and the dead-output mask at req+0x130/0x138), the CPU lowering of g.mesh gives the driver's bitcode exactly; it is
+the oracle for mesh (air2nvvm.cpp, Lower::mesh): index of Metal's flat index i at write.mesh.index.i8(4 + i)
+for every topology, the count at write.mesh.index.i32(0), vertex and primitive outputs at slot 19 + location with the
+vertex or primitive as the fourth argument, per-primitive props 7,15; dead outputs (deadOutputMask) add 9,15.
+
+pb31 (`pb-gkey-run.sh --meshinj pb31 60`): air2nvvm's own mesh stage (payload/mesh/make_mesh.sh: Metal's meshTriangle
+and the hand-written per-thread mt2, no SPIR-V, dp/cgopts from interpose/dp-templates/model-5268) substituted for g.mesh
+under the hook with only the pipeline-state keys of the driver, drawn; then from its exported binaries alone, no hook.
 

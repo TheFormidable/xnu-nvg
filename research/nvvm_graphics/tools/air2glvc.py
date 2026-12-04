@@ -3,7 +3,7 @@
 
 usage: air2glvc.py <nvvm.bc> <reflect.json> <out.glvc> [--templates DIR] [--opt NONE|1|2|3]
 
-The YAML starts from a stage template lowered by NVIDIA's own compiler (air2nvvm/templates/{vert,frag,comp}),
+The YAML starts from a stage template lowered by NVIDIA's own compiler (air2nvvm/templates/{vert,frag,comp,mesh,tese}),
 with the epi/glvlo fields the module needs set from the reflection; the type records come from
 glvc_records.py in the order air2nvvm wrote !glvc.bindings.
 """
@@ -16,7 +16,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import glvc_records as G  # noqa: E402
 
-STAGE_TEMPLATE = {'vertex': 'vert', 'fragment': 'frag', 'kernel': 'comp'}
+STAGE_TEMPLATE = {'vertex': 'vert', 'fragment': 'frag', 'kernel': 'comp', 'mesh': 'mesh'}
+MESH_MODE = {'point': 0, 'line': 1, 'triangle': 4}  # epi mode of NVIDIA's mesh lowering (p/l/a.mesh, pb30)
 
 
 def set_field(y, key, value):
@@ -66,12 +67,17 @@ def pack(bc, refl, templates, opt=None, tess=None):
     hdr = bytearray(open(t + '.hdr', 'rb').read())
     y = open(t + '.yaml', 'rb').read().decode().rstrip('\0')
     u = refl['uses']
-    if refl['stage'] == 'kernel':
+    if refl['stage'] in ('kernel', 'mesh'):
         for k, v in zip(('localSizeX', 'localSizeY', 'localSizeZ'), refl['local_size']):
             y = set_field(y, k, v)
         y = set_field(y, 'usesControlBarrier', 'true' if u['barrier'] else 'false')
         y = set_field(y, 'usesWorkgroupScopedMemory', 'true' if u['shared'] else 'false')
         y = set_field(y, 'usesNumWorkgroups', 'true' if u['num_groups'] else 'false')
+    if refl['stage'] == 'mesh':
+        m = refl['mesh']
+        y = set_field(y, 'outputVertices', m['vertices'])
+        y = set_field(y, 'outputPrimitives', m['primitives'])
+        y = set_field(y, 'mode', MESH_MODE[m['topology']])
     y = set_field(y, 'usesSubgroupInsts', 'true' if u['subgroup'] else 'false')
     y = set_field(y, 'usesFragmentDiscard', 'true' if u['discard'] else 'false')
     if refl['stage'] == 'vertex':  # the driver sets it exactly when the SPIR-V reads InstanceIndex (n7g: geometry)

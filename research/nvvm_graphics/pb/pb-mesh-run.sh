@@ -7,11 +7,17 @@
 #   m0  under the air2nvvm hook in capture mode (no map: it substitutes nothing): the driver's own GLVC of the mesh
 #       stage (its dp/cgopts template, its index and attribute writes, attribute_properties) and NVuc in hook-m0/
 #   m1  the same with no hook
+# --inj (pb31, pb-gkey-run.sh --meshinj TAG [SECONDS]): Metal mesh functions translated by air2nvvm in place of g.mesh,
+# payload/mesh/{mt,mt2}.glvc (make_mesh.sh: no SPIR-V and no GLVC of the driver; dp/cgopts from the model-5268 template).
+# For each N of mt, mt2:
+#   dN  under the hook, map "5268 main" -> N.glvc, NVG_AIR2NVVM_SPLICE=state: P16 must draw 4096/4096 with air2nvvm's
+#       mesh code (and P12 again from its exported binaries, which carry that code); NVuc in hook-dN/
+#   eN  no hook, NVG_PB_GFX=7: P12 alone from dN's mesh-<i> files, no SPIR-V module: 4096/4096 again
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, m0/ m1/ probe.log and binaries, hook-m0/}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb
-T=${1:?tag}; S=${2:-60}
+T=${1:?tag}; S=${2:-60}; INJ=0; [ "${3:-}" = --inj ] && INJ=1
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-mesh-run.sh: $D exists"; exit 2; }
 bash "$P/build_macos.sh" || exit 2
@@ -21,6 +27,7 @@ H=$X/build/libair2nvvm_hook.dylib
 B=$X/build/test_pipeline_binary; ICD=$X/build/libnvg_vulkan.dylib
 mkdir -p "$D" || exit 2
 { echo "probe $(shasum -a256 "$B" | cut -c1-64)"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64)"; echo "hook $(shasum -a256 "$H" | cut -c1-64)"
+  [ $INJ = 1 ] && for n in mt mt2; do echo "$n.glvc $(shasum -a256 "$P/payload/mesh/$n.glvc" | cut -c1-64)"; done
   echo "commit $(git -C "$X" rev-parse HEAD) $(git -C "$X" status --short | wc -l | tr -d ' ') dirty"; } > "$D/env.txt"
 guard_begin "$D/env.txt"
 rc=0
@@ -32,10 +39,22 @@ one() {   # name, then the probe's environment
   [ $r = 0 ] || rc=$r
   return $r
 }
-one m0 NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-m0" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
-r=$?
-[ $r != 3 ] && one m1
-ls "$D/hook-m0" | head -20
+if [ $INJ = 1 ]; then
+  for n in mt mt2; do
+    echo "5268 main $P/payload/mesh/$n.glvc" > "$D/$n.map"
+    one d$n NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-d$n" NVG_AIR2NVVM_MAP="$D/$n.map" NVG_AIR2NVVM_SPLICE=state \
+        NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
+    r=$?; grep -E '^AIR2NVVM (SUBSTITUTE|map)' "$D/d$n/probe.log" | cut -c1-200
+    [ $r = 3 ] && break
+    if [ -f "$D/d$n/mesh-0.bin" ]; then one e$n NVG_PB_GFX=7 NVG_PB_GFX_IN="$D/d$n/mesh"; r=$?; [ $r = 3 ] && break
+    else echo "== e$n skipped: d$n wrote no mesh-0"; fi
+  done
+else
+  one m0 NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-m0" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
+  r=$?
+  [ $r != 3 ] && one m1
+  ls "$D/hook-m0" | head -20
+fi
 guard_end "$D/env.txt"; g=$?
 echo "rc $rc" >> "$D/env.txt"
 [ $g = 10 ] && exit 10

@@ -152,6 +152,10 @@ struct Ctx {
   uint32_t bufferMask = 0;
   bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false, usesInstance = false;
   unsigned sharedBytes = 0;
+  // a mesh function (Metal mesh<V, P, NV, NP, topology>): the attribute slot of each vertex and primitive member index
+  // (air.mesh_type_info, linked by name like a vertex output), the maximum counts and the topology (point, line, triangle)
+  std::map<unsigned, unsigned> meshVtxSlot, meshPrimSlot;
+  unsigned meshNV = 0, meshNP = 0; std::string meshTopo;
   std::vector<std::string> notes;
 
   Ctx(Module &m) : M(m), C(m.getContext()), B(m.getContext()) {}
@@ -185,6 +189,12 @@ struct Ctx {
   void writeAttr(Value *v, unsigned kind, unsigned slot) {
     auto f = decl("llvm.nvvm.write.attribute." + suffix(v->getType()), B.getVoidTy(), {i32(), i32(), i32(), i32(), i32(), v->getType()});
     B.CreateCall(f, {B.getInt32(kind), B.getInt32(slot), B.getInt32(0), UndefValue::get(i32()), UndefValue::get(i32()), v});
+  }
+  // a mesh output, as NVIDIA's lowering writes one (pb30 and its CPU lowering of the same SPIR-V with the driver's request):
+  // llvm.nvvm.write.attribute.<ty>(i32 0, i32 slot, i32 0, i32 vertex-or-primitive, i32 0, v)
+  void writeAttrAt(Value *v, unsigned slot, Value *at) {
+    auto f = decl("llvm.nvvm.write.attribute." + suffix(v->getType()), B.getVoidTy(), {i32(), i32(), i32(), i32(), i32(), v->getType()});
+    B.CreateCall(f, {B.getInt32(0), B.getInt32(slot), B.getInt32(0), at, B.getInt32(0), v});
   }
   Value *sreg(unsigned n) { return B.CreateCall(decl("llvm.nvvm.read.sreg.i32", i32(), {i32()}, true), {B.getInt32(n)}); }
   // a <3 x i32> system value as NVIDIA's lowering reads it: three sregs, then its nv.glv.adjust_* pseudo-op
@@ -1163,6 +1173,45 @@ struct Lower {
     fail("intrinsic", "AIR intrinsic not supported yet: " + name);
   }
 
+  // Metal's mesh output calls (arguments: the mesh, then as below), as NVIDIA's lowering writes the same outputs:
+  //   set_position_mesh(m, vertex, v)            write.attribute(0, slot 0, 0, vertex, 0, v)
+  //   set_vertex_data_mesh(m, member, vertex, v) the member's slot (19 + location), per vertex
+  //   set_primitive_data_mesh(m, member, prim, v) the member's slot, per primitive
+  //   set_render_target_array_index_mesh(m, prim, v)  slot 4 (Layer), per primitive
+  //   set_index_mesh(m, i, v)                    write.mesh.index.i8(4 + i, v): Metal's flat index is NVIDIA's,
+  //                                              k * primitive + corner for k = 1, 2, 3 (p/l/a.mesh)
+  //   set_primitive_count_mesh(m, n)             write.mesh.index.i32(0, n), from the calling thread (NVIDIA's
+  //                                              SetMeshOutputsEXT writes it from thread 0, as all threads call it;
+  //                                              Metal lets any one thread call it)
+  void mesh(CallInst *ci, StringRef n) {
+    if (X.stage != "mesh") fail("intrinsic", n.str() + " outside a mesh function");
+    auto to32 = [&](Value *v) -> Value * {
+      Type *et = v->getType()->getScalarType();
+      if (et->isFloatTy() || et->isIntegerTy(32)) return v;
+      unsigned k = v->getType()->isVectorTy() ? cast<FixedVectorType>(v->getType())->getNumElements() : 1;
+      Type *t = et->isFloatingPointTy() ? X.f32() : X.i32(); if (k > 1) t = FixedVectorType::get(t, k);
+      return et->isFloatingPointTy() ? B.CreateFPExt(v, t) : B.CreateZExt(v, t);
+    };
+    auto member = [&](std::map<unsigned, unsigned> &m) {
+      auto *c = dyn_cast<ConstantInt>(ci->getArgOperand(1));
+      if (!c || !m.count((unsigned)c->getZExtValue())) fail("intrinsic", n.str() + " of a member the mesh type does not declare");
+      return m[(unsigned)c->getZExtValue()];
+    };
+    if (n == "air.set_position_mesh") X.writeAttrAt(ci->getArgOperand(2), 0, ci->getArgOperand(1));
+    else if (n.starts_with("air.set_vertex_data_mesh.")) X.writeAttrAt(to32(ci->getArgOperand(3)), member(X.meshVtxSlot), ci->getArgOperand(2));
+    else if (n.starts_with("air.set_primitive_data_mesh.")) X.writeAttrAt(to32(ci->getArgOperand(3)), member(X.meshPrimSlot), ci->getArgOperand(2));
+    else if (n.starts_with("air.set_render_target_array_index_mesh."))
+      X.writeAttrAt(B.CreateZExtOrTrunc(ci->getArgOperand(2), X.i32()), 4, ci->getArgOperand(1));
+    else if (n == "air.set_index_mesh") {
+      Value *v = ci->getArgOperand(2);
+      if (!v->getType()->isIntegerTy(8)) fail("intrinsic", "set_index_mesh of a non-uchar index");
+      B.CreateCall(X.decl("llvm.nvvm.write.mesh.index.i8", B.getVoidTy(), {X.i32(), B.getInt8Ty()}),
+                   {B.CreateAdd(ci->getArgOperand(1), B.getInt32(4)), v});
+    } else if (n == "air.set_primitive_count_mesh")
+      B.CreateCall(X.decl("llvm.nvvm.write.mesh.index.i32", B.getVoidTy(), {X.i32(), X.i32()}), {B.getInt32(0), ci->getArgOperand(1)});
+    else fail("intrinsic", "mesh call not translated yet: " + n.str());
+  }
+
   // nullptr: lowered and erased (void); otherwise the replacement
   void call(CallInst *ci) {
     Function *f = ci->getCalledFunction();
@@ -1204,6 +1253,7 @@ struct Lower {
                n.starts_with("air.get_array_size_") || n.starts_with("air.get_num_mip_levels_") || n.starts_with("air.get_num_samples_"))
       r = texture(ci, n);
     else if (n == "air.get_read_sampler") r = Constant::getNullValue(ci->getType());
+    else if (n.ends_with("_mesh") || n.contains("_mesh.")) mesh(ci, n);
     else if (n.starts_with("air.pack.") || n.starts_with("air.unpack.")) r = pack(ci, n);
     else if (n.starts_with("air.load.device_coherent.") || n.starts_with("air.load.system_coherent.")) {
       // a coherent load: relaxed atomic at device scope, so it is not served from a stale L1 line
@@ -1815,8 +1865,10 @@ int main(int argc, char **argv) {
     }
     if (!desc) fail("stage", "no AIR entry " + entryName);
     stageForJson = X.stage; entryName = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue())->getName().str();
-    if (X.stage != "kernel" && X.stage != "vertex" && X.stage != "fragment")
-      fail("stage", X.stage + " functions are not translated yet (mesh/object/intersection/visible)");
+    if (X.stage != "kernel" && X.stage != "vertex" && X.stage != "fragment" && X.stage != "mesh")
+      fail("stage", X.stage + " functions are not translated yet (object/intersection/visible)");
+    if (X.stage == "mesh" && localArg.empty())  // Metal sets threadsPerMeshThreadgroup at the draw, NVIDIA compiles it in
+      fail("metadata", "a mesh function needs --local-size (the pipeline's threads per mesh threadgroup)");
     if (X.stage == "vertex" && desc->getNumOperands() > 3)  // !{"air.patch", !"quad", !"air.patch_control_point", i32 4}
       if (auto *pn = dyn_cast<MDNode>(desc->getOperand(3)); pn && has(pn, "air.patch")) {
         X.patch = afterStr(pn, "air.patch"); X.patchCP = (unsigned)after(pn, "air.patch_control_point", 0);
@@ -1992,7 +2044,29 @@ int main(int argc, char **argv) {
     IRBuilder<> &B = X.B;
     int nextId = 0;
     std::vector<Value *> args(air->arg_size(), nullptr);
-    bool kernel = X.stage == "kernel", vs = X.stage == "vertex", fs = X.stage == "fragment";
+    bool kernel = X.stage == "kernel", vs = X.stage == "vertex", fs = X.stage == "fragment", ms = X.stage == "mesh";
+    // a mesh stage's thread ids, as NVIDIA's lowering reads them (CPU lowering of b.mesh with the driver's request, pb30):
+    // the CTA is one-dimensional (enableEXTMeshMultiDimCTAEmulation), local id x is sreg 38 with y and z zero, made 3D by
+    // nv.glv.adjust_local_id; the threadgroup id is linear sreg 90 split by the dispatch size in driver constant bank 0
+    // at offsets 32, 36 and 40
+    auto meshLocal = [&]() -> Value * {
+      if (X.cache.count("mesh.lid")) return X.cache["mesh.lid"];
+      IRBuilder<>::InsertPointGuard g(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
+      Value *v = B.CreateInsertElement(ConstantAggregateZero::get(FixedVectorType::get(X.i32(), 3)), X.sreg(38), uint64_t(0));
+      return X.cache["mesh.lid"] = B.CreateCall(X.decl("nv.glv.adjust_local_id", v->getType(), {v->getType()}), {v});
+    };
+    auto meshGroup = [&]() -> Value * {
+      if (X.cache.count("mesh.gid")) return X.cache["mesh.gid"];
+      IRBuilder<>::InsertPointGuard g(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
+      auto lc = [&](unsigned off) { return B.CreateCall(X.decl("llvm.nvvm.load.constant.i32.i32", X.i32(), {X.i32(), X.i32(), X.i32()}, true),
+                                                        {B.getInt32(0), B.getInt32(0), B.getInt32(off)}); };
+      Value *nx = lc(32), *ny = lc(36), *id = X.sreg(90), *nxy = B.CreateMul(nx, ny);
+      Value *v = ConstantAggregateZero::get(FixedVectorType::get(X.i32(), 3));
+      v = B.CreateInsertElement(v, B.CreateURem(id, nx), uint64_t(0));
+      v = B.CreateInsertElement(v, B.CreateUDiv(B.CreateURem(id, nxy), nx), 1);
+      v = B.CreateInsertElement(v, B.CreateUDiv(id, nxy), 2);
+      return X.cache["mesh.gid"] = v;
+    };
     // an argument or output that exists only under a function constant: {[idx,] "air.function_constant", !{pred global,
     // type, name}, kind, ...}. The predicate's value (a function constant, or a static initializer's result folded above)
     // decides; the node without the pair is handled as any other.
@@ -2102,7 +2176,40 @@ int main(int argc, char **argv) {
         else if (kind == "air.simdgroups_per_threadgroup") v = asTy(B.CreateLShr(B.CreateAdd(tot, B.getInt32(31)), 5));
         else if (kind == "air.quadgroup_index_in_threadgroup") v = asTy(B.CreateLShr(lin, 2));
         else v = asTy(B.CreateAnd(X.sreg(12), B.getInt32(3)));
-      } else if (vs && kind == "air.vertex_input") {
+      } else if (ms && kind == "air.mesh") {
+        // !{"air.mesh_type_info", !{vertex members}, !{primitive members}, i32 NV, i32 NP, !"air.triangle"}
+        auto *ti = cast<MDNode>(n->getOperand(2));
+        if (mdstr(ti->getOperand(0)) != "air.mesh_type_info") fail("metadata", "air.mesh without air.mesh_type_info");
+        X.meshNV = (unsigned)mdint(ti->getOperand(3)); X.meshNP = (unsigned)mdint(ti->getOperand(4));
+        X.meshTopo = mdstr(ti->getOperand(5)); X.meshTopo = X.meshTopo.substr(X.meshTopo.find('.') + 1);
+        if (X.meshTopo != "point" && X.meshTopo != "line" && X.meshTopo != "triangle") fail("metadata", "mesh topology " + X.meshTopo);
+        if (X.meshNV > 256 || X.meshNP > 512) fail("metadata", "mesh output counts beyond Metal's limits");
+        for (const MDOperand &mo : cast<MDNode>(ti->getOperand(1))->operands()) {
+          auto *e = cast<MDNode>(mo); std::string k = mdstr(e->getOperand(0));
+          if (k == "air.position") X.prop({0, 3, 2});
+          else if (k == "air.mesh_vertex_data") {
+            unsigned s = X.slotFor(mdstr(e->getOperand(2))); X.meshVtxSlot[(unsigned)mdint(e->getOperand(1))] = s; X.prop({(int)s, 3, 2});
+          } else fail("metadata", "mesh vertex member not translated yet: " + k);
+        }
+        // a per-primitive output: NVIDIA's props add 7, 15 (a.mesh/b.mesh: perprimitiveEXT locations, PrimitiveID, Layer)
+        for (const MDOperand &mo : cast<MDNode>(ti->getOperand(2))->operands()) {
+          auto *e = cast<MDNode>(mo); std::string k = mdstr(e->getOperand(0));
+          if (k == "air.mesh_primitive_data") {
+            unsigned s = X.slotFor(mdstr(e->getOperand(2))); X.meshPrimSlot[(unsigned)mdint(e->getOperand(1))] = s; X.prop({(int)s, 7, 15, 3, 2});
+          } else if (k == "air.render_target_array_index") X.prop({4, 7, 15});
+          else fail("metadata", "mesh primitive member not translated yet: " + k);
+        }
+        v = Constant::getNullValue(ty);  // only the air.set_*_mesh calls use it
+      } else if (ms && kind == "air.thread_position_in_threadgroup") v = asTy(meshLocal());
+      else if (ms && kind == "air.threads_per_threadgroup") v = asTy(X.sreg3(41, "nv.glv.adjust_workgroup_size"));
+      else if (ms && kind == "air.thread_index_in_threadgroup") {
+        Value *l = meshLocal(), *s = X.sreg3(41, "nv.glv.adjust_workgroup_size");
+        auto e = [&](Value *x, unsigned i) { return B.CreateExtractElement(x, i); };
+        v = asTy(B.CreateAdd(B.CreateMul(B.CreateAdd(B.CreateMul(e(l, 2), e(s, 1)), e(l, 1)), e(s, 0)), e(l, 0)));
+      } else if (ms && kind == "air.threadgroup_position_in_grid") v = asTy(meshGroup());
+      else if (ms && kind == "air.thread_position_in_grid")
+        v = asTy(B.CreateAdd(B.CreateMul(meshGroup(), X.sreg3(41, "nv.glv.adjust_workgroup_size")), meshLocal()));
+      else if (vs && kind == "air.vertex_input") {
         int loc = after(n, "air.location_index");
         Type *et = ty->getScalarType();
         unsigned k = ty->isVectorTy() ? cast<FixedVectorType>(ty)->getNumElements() : 1;
@@ -2463,6 +2570,9 @@ int main(int argc, char **argv) {
       }
       if (!merged) X.prop({(int)s, 4, 1, 5, 1});
     }
+    if (X.stage == "mesh")  // NVIDIA lists them by slot
+      std::stable_sort(X.attrProps.begin(), X.attrProps.end(), [](Metadata *a, Metadata *b) {
+        return mdint(cast<MDNode>(a)->getOperand(0)) < mdint(cast<MDNode>(b)->getOperand(0)); });
     if (!X.attrProps.empty())
       M.getOrInsertNamedMetadata("nvvm.annotations")->addOperand(MDNode::get(C,
           {ValueAsMetadata::get(entry), MDString::get(C, "attribute_properties"), MDNode::get(C, X.attrProps)}));
@@ -2485,6 +2595,7 @@ int main(int argc, char **argv) {
        << ",\"subgroup\":" << (X.usesSubgroup ? "true" : "false") << ",\"discard\":" << (X.usesDiscard ? "true" : "false")
        << ",\"instance\":" << (X.usesInstance ? "true" : "false") << "}";
     if (!X.patch.empty()) js << ",\"patch\":\"" << X.patch << "\",\"control_points\":" << X.patchCP;
+    if (X.stage == "mesh") js << ",\"mesh\":{\"vertices\":" << X.meshNV << ",\"primitives\":" << X.meshNP << ",\"topology\":\"" << X.meshTopo << "\"}";
     js << ",\"resources\":[";
     for (size_t i = 0; i < X.res.size(); ++i) {
       Res &r = X.res[i];
