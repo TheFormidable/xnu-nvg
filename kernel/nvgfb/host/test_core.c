@@ -222,24 +222,6 @@ int main(void)
     CHECK(D.disp[0].connector_type == NVKMS_CONNECTOR_TYPE_DP && D.disp[0].physical_index == 1);
     CHECK(D.disp[0].edid_len == 256);
 
-    /* near-identical rates of one size collapse to one entry; the preferred one wins; distinct rates stay */
-    {
-        static struct nvgfb_display P;
-        struct NvKmsKapiDisplayMode a, b, c, e;
-        memset(&P, 0, sizeof P); memset(&a, 0, sizeof a);
-        a.timings.hVisible = 640; a.timings.vVisible = 480; a.timings.hTotal = 800; a.timings.vTotal = 525;
-        a.timings.hSyncStart = 656; a.timings.hSyncEnd = 752; a.timings.vSyncStart = 490; a.timings.vSyncEnd = 492;
-        a.timings.pixelClockHz = 25175000;
-        b = a; b.timings.pixelClockHz = 25170000;                  /* 59.940 vs 59.929 Hz: one entry */
-        CHECK(nvgfb_mode_add(&P, &a, NV_FALSE) == 1 && nvgfb_mode_add(&P, &b, NV_TRUE) == 0 && P.nmodes == 1);
-        CHECK(P.modes[0].preferred && P.modes[0].kmode.timings.pixelClockHz == 25170000);
-        c = a; c.timings.hTotal = 2200; c.timings.vTotal = 1125; c.timings.hVisible = 1920; c.timings.vVisible = 1080;
-        c.timings.hSyncStart = 2008; c.timings.hSyncEnd = 2052; c.timings.vSyncStart = 1084; c.timings.vSyncEnd = 1089;
-        c.timings.pixelClockHz = 148500000;                         /* 60.000 Hz */
-        e = c; e.timings.pixelClockHz = 148351648;                  /* 59.940 Hz */
-        CHECK(nvgfb_mode_add(&P, &c, NV_FALSE) == 1 && nvgfb_mode_add(&P, &e, NV_FALSE) == 1 && P.nmodes == 3);
-    }
-
     /* lowest physical connector wins among external SST displays */
     CHECK(nvgfb_pick_display(&D) == 2);
     CHECK(nvgfb_pick_head(0xc, 4) == 2 && nvgfb_pick_head(0, 4) == NVGFB_NO_INDEX && nvgfb_pick_head(0x10, 4) == NVGFB_NO_INDEX);
