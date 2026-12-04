@@ -90,3 +90,22 @@ La guarda es la de siempre: Xid, WindowServer y los contadores antes y después.
    de NGX como en `k1leak1`, con descriptores estables.
 
 Los FPS no entran aquí. Es latencia de sincronización, no rendimiento de juegos.
+
+## 4. Resultado: el arreglo en la tarjeta (12.º K1, 2026-12-04)
+
+**Causa.** El adaptador de usuario xnvg-v1 (`native/rmt_xnvg.c`) no llevaba la cuenta de los eventos non-stall por
+conexión. Cuando el aviso de GPU terminada llegaba mientras el proceso dormía en la espera del kernel, esa espera
+consumía el aviso y el siguiente muestreo no lo veía: uno de cada cinco submits esperaba el plazo de 10 ms del ICD.
+
+**Arreglo.** 4be7345 y e503ac1 en `claude/nvgrm-k1`: un contador por conexión (hasta 1024 ficheros de evento por
+proceso; una línea `NVG_XNVG_EVENT_TABLE_FULL` si se llena). Solo cambia el lado de usuario; el kext no cambia. Nada
+se sintetiza: el contador solo avanza cuando el kernel devuelve 0. Prueba de host: `native/test_rmt_xnvg_count.c`
+(en `native/test_rmt_table.sh`).
+
+**Medido en la RTX 5050 sobre NVGRM:**
+- lat12b: 291 polls ready y 0 por plazo; mediana 0,018 ms, p90 de 10,17 a 0,037 ms (un pico aislado de 3,1 ms).
+- g3d12b: 9/9 escenas a 0,107–0,144 ms por submit (antes ~10,1 ms); copias de 4 KiB / 64 KiB / 1 MiB / 8 MiB en
+  0,08 / 0,10 / 0,40 / 2,62 ms; 100/100 ciclos con el inventario de objetos RM estable; 4999/4999 descriptores
+  cerrados; 0 Xid.
+- CUDA: el kernel PTX de prueba pasa de 10,2 a 0,06 ms. Con la GPU saturada, DLSS en NVGRM va a la par que con el RM
+  de NullMoth.
