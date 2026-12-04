@@ -1,0 +1,67 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * NVGA fase A3: the nvga core's backend on NVGRM (NVIDIA's RM 620.70.06 inside XnuNvgRM), through the nvgRmPointers
+ * table (nvg_rm_ptrs.h, D-K24): NVGA's own kernel RM client, device and subdevice on the GPU of its PCI function;
+ * video memory for IOSurface planes (NV01_MEMORY_LOCAL_USER, pitch); the RM share policy that lets a process's client
+ * DUP that memory (the zero-copy grant, NVRMSurfShareEsc v2 path); ownership checks through NVGRM's connection
+ * table; page-on/off through short-lived BAR1 kernel mappings, in chunks (the RTX 5050 here has a 64 MiB BAR1).
+ *
+ * Not yet: export to a descriptor (NVGRM point 2), write holds on semaphore surfaces (A4), flips (A5): those backend
+ * entries return NV_ERR_NOT_SUPPORTED and the caps say so. Plain C; no Apple header (the kext supplies the
+ * system-memory side through struct nvga_rm_sys).
+ */
+#ifndef NVGA_RM_H
+#define NVGA_RM_H
+
+#include <stdint.h>
+#include "nvga_core.h"
+#include "nvg_rm_ptrs.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define NVGA_RM_CHUNK (16ull << 20)      /* largest BAR1 window one page-on/off step maps */
+#define NVGA_RM_MAX_MEM 1024u            /* video-memory objects NVGA tracks at once      */
+
+/* What the kext provides: the IOSurface's system-memory side, and its log. */
+struct nvga_rm_sys {
+    void *ctx;
+    /* Copy `bytes` between the plane's system memory (sys_cookie, from offset `off`) and the mapped video memory
+     * `va`: to_vram 1 copies system -> video. 0 on success. */
+    uint32_t (*copy)(void *ctx, uint64_t sys_cookie, uint64_t off, volatile void *va, uint64_t bytes, int to_vram);
+    void (*log)(void *ctx, const char *what, uint64_t a, uint64_t b);
+    uint64_t (*now_ns)(void *ctx);
+};
+
+struct nvga_rm_mem {
+    uint32_t handle;   /* 0: free slot */
+    uint64_t bytes;
+};
+
+struct nvga_rm {
+    struct nvg_rm_ptrs ptrs;
+    uint64_t rm_ops[16];            /* nvidia_modeset_rm_ops_t, opaque here (static_assert in nvga_rm.c) */
+    void *sp;                       /* nvidia_modeset_stack_ptr */
+    uint32_t gpu_id, device_instance;
+    uint32_t h_client, h_device, h_subdevice;
+    uint32_t next_handle;
+    int gpu_open;
+    struct nvga_rm_sys sys;
+    struct nvga_rm_mem mem[NVGA_RM_MAX_MEM];
+    uint32_t last_status;           /* last RM status, for the log and the caps of the user client */
+};
+
+/* Open NVGA's side of the RM for the GPU at that PCI location: version check of the rm ops, GPU open, client,
+ * device, subdevice. 0 or the RM status that stopped it (everything already made is undone). */
+uint32_t nvga_rm_open(struct nvga_rm *rm, const struct nvg_rm_ptrs *ptrs, uint32_t domain, uint32_t bus,
+                      uint32_t slot, uint32_t function, const struct nvga_rm_sys *sys);
+void     nvga_rm_close(struct nvga_rm *rm);
+/* Fill the nvga core's backend with this RM (be->ctx = rm). */
+void     nvga_rm_backend(struct nvga_rm *rm, struct nvga_backend *be);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

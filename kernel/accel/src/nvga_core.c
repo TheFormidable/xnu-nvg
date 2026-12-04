@@ -1,0 +1,416 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * NVGAccelerator core (phase A0). See nvga_core.h and kernel/accel/docs/NVGA-0-contrato-y-diseno.md.
+ *
+ * Rules this file keeps (NVGA-0 §5):
+ *  - video memory is the home copy of a plane as soon as one process holds a grant: every CPU write is paged back
+ *    on before the lock is released, so a process that already duplicated the memory never reads a stale plane;
+ *  - nothing is paged off, evicted or flipped while a write hold is outstanding;
+ *  - no reader waits forever: an open hold never armed and an armed hold the GPU never reaches are given up after
+ *    fixed timeouts, counted and logged;
+ *  - every refusal has its own status; nothing degrades silently.
+ */
+#include "nvga_core.h"
+#include <string.h>
+
+#define PLANE_INDEX(p) ((p) & 0xffffu)
+
+static uint64_t now(struct nvga *g) { return g->be->now_ns ? g->be->now_ns(g->be->ctx) : 0; }
+static void lg(struct nvga *g, const char *w, const struct nvga_plane *p, uint64_t a, uint64_t b)
+{
+    if (g->be->log) g->be->log(g->be->ctx, w, p ? p->surface : 0, p ? p->plane : 0, a, b);
+}
+
+void nvga_init(struct nvga *g, const struct nvga_backend *be, struct nvga_plane *table, uint32_t n, uint64_t budget)
+{
+    memset(g, 0, sizeof *g);
+    memset(table, 0, sizeof *table * n);
+    g->be = be; g->planes = table; g->nplanes = n; g->vram_budget = budget;
+    for (uint32_t h = 0; h < NVGA_MAX_HEADS; h++) g->heads[h].stats.head = h;
+}
+
+static struct nvga_plane *find(struct nvga *g, uint32_t surface, uint32_t plane)
+{
+    if (!surface) return NULL;
+    for (uint32_t i = 0; i < g->nplanes; i++)
+        if (g->planes[i].surface == surface && g->planes[i].plane == PLANE_INDEX(plane)) return &g->planes[i];
+    return NULL;
+}
+
+uint32_t nvga_plane_add(struct nvga *g, uint32_t surface, uint32_t plane, uint64_t task,
+                        const struct nvga_plane_desc *d, uint64_t sys_cookie)
+{
+    if (!surface || !d || !d->bytes || plane != PLANE_INDEX(plane)) return NVGA_ST_INVALID;
+    if (find(g, surface, plane)) return NVGA_ST_INVALID;
+    for (uint32_t i = 0; i < g->nplanes; i++) {
+        struct nvga_plane *p = &g->planes[i];
+        if (p->surface) continue;
+        memset(p, 0, sizeof *p);
+        p->surface = surface; p->plane = plane; p->owner_task = task; p->desc = *d; p->sys_cookie = sys_cookie;
+        p->valid = NVGA_VALID_SYS;   /* the IOSurface's own pages hold its first content */
+        return NVGA_ST_OK;
+    }
+    return NVGA_ST_LIMIT;
+}
+
+static void hold_free(struct nvga *g, struct nvga_hold *h)
+{
+    if (h->armed && g->be->sem_unref) g->be->sem_unref(g->be->ctx, h->sem_ref);
+    memset(h, 0, sizeof *h);
+}
+
+static void vram_release(struct nvga *g, struct nvga_plane *p)
+{
+    if (!p->rm_memory) return;
+    g->be->vram_free(g->be->ctx, p->rm_memory);
+    g->vram_used -= p->vram_bytes;
+    p->rm_memory = 0; p->vram_bytes = 0; p->block = 0;
+    p->valid &= ~NVGA_VALID_VRAM;
+}
+
+static void present_forget(struct nvga *g, const struct nvga_plane *p);
+
+void nvga_plane_remove(struct nvga *g, uint32_t surface, uint32_t plane)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    if (!p) return;
+    if (p->scanout) { lg(g, "remove: plane still queued for scan-out, dropped from the queue", p, p->scanout, 0); present_forget(g, p); }
+    for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++)
+        if (p->grants[k].task) { if (p->grants[k].client) g->be->share(g->be->ctx, p->rm_memory, p->grants[k].client, 0); memset(&p->grants[k], 0, sizeof p->grants[k]); }
+    for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) if (p->holds[k].id) hold_free(g, &p->holds[k]);
+    vram_release(g, p);
+    memset(p, 0, sizeof *p);
+}
+
+static int pinned(const struct nvga_plane *p)
+{
+    if (p->cpu_locks || p->scanout) return 1;
+    for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++) if (p->grants[k].task) return 1;
+    for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) if (p->holds[k].id) return 1;
+    return 0;
+}
+
+uint64_t nvga_evict(struct nvga *g, uint64_t want)
+{
+    uint64_t freed = 0;
+    for (uint32_t i = 0; i < g->nplanes && freed < want; i++) {
+        struct nvga_plane *p = &g->planes[i];
+        if (!p->surface || !p->rm_memory || pinned(p)) continue;
+        if (!(p->valid & NVGA_VALID_SYS)) {
+            if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 0)) { lg(g, "evict: page-off failed, kept", p, 0, 0); continue; }
+            p->valid |= NVGA_VALID_SYS; g->stats.pageoff++;
+        }
+        freed += p->vram_bytes;
+        vram_release(g, p);
+        g->stats.evictions++;
+    }
+    return freed;
+}
+
+/* Video memory holding the newest content of the plane. */
+static uint32_t ensure_vram(struct nvga *g, struct nvga_plane *p)
+{
+    if (!p->rm_memory) {
+        if (p->desc.layout != NVGA_LAYOUT_PITCH) return NVGA_ST_UNSUPPORTED;
+        if (g->vram_used + p->desc.bytes > g->vram_budget) nvga_evict(g, g->vram_used + p->desc.bytes - g->vram_budget);
+        if (g->vram_used + p->desc.bytes > g->vram_budget) { lg(g, "budget: no video memory left for surfaces", p, g->vram_used, g->vram_budget); return NVGA_ST_NO_VRAM; }
+        uint32_t h = 0; uint64_t got = 0;
+        uint32_t st = g->be->vram_alloc(g->be->ctx, p->desc.bytes, p->desc.layout, &h, &got);
+        if (st || !h || got < p->desc.bytes) {
+            if (!st && h) g->be->vram_free(g->be->ctx, h);
+            lg(g, "vram_alloc refused", p, p->desc.bytes, st);
+            return NVGA_ST_NO_VRAM;
+        }
+        p->rm_memory = h; p->vram_bytes = got; g->vram_used += got;
+        if (++g->next_block == 0) ++g->next_block;
+        p->block = g->next_block;
+    }
+    if (!(p->valid & NVGA_VALID_VRAM)) {
+        if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 1)) { lg(g, "page-on failed", p, 0, 0); return NVGA_ST_RM; }
+        p->valid |= NVGA_VALID_VRAM; g->stats.pageon++;
+    }
+    return NVGA_ST_OK;
+}
+
+static struct nvga_grant *grant_of(struct nvga_plane *p, uint64_t task)
+{
+    for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++) if (p->grants[k].task && p->grants[k].task == task) return &p->grants[k];
+    return NULL;
+}
+
+void nvga_grant(struct nvga *g, uint64_t task, int holds_surface, struct nvga_surf_share *r)
+{
+    struct nvga_plane *p;
+    r->source_client = r->source_memory = 0; r->block = 0;
+    if (r->version != NVGA_SURF_SHARE_VERSION || !r->surface || !r->client || !r->size) { r->status = NVGA_ST_INVALID; goto out; }
+    if (!holds_surface || !(p = find(g, r->surface, r->plane))) { r->status = NVGA_ST_NO_SURFACE; goto out; }
+    if (!g->be->client_of_task(g->be->ctx, r->client, task)) { r->status = NVGA_ST_NOT_OWNER; goto out; }
+    {
+        const int ranged = (r->plane & NVGA_PLANE_RANGED) != 0;
+        const uint64_t off = ranged ? r->size >> 32 : 0, len = ranged ? (r->size & 0xffffffffu) : r->size;
+        if (!len || off + len > p->desc.bytes || off + len < off) { r->status = NVGA_ST_INVALID; goto out; }
+    }
+    if ((r->status = ensure_vram(g, p))) goto out;
+    {
+        unsigned k, free_k = NVGA_MAX_GRANTS;
+        for (k = 0; k < NVGA_MAX_GRANTS; k++) {
+            if (p->grants[k].task && p->grants[k].client == r->client) break;
+            if (!p->grants[k].task && free_k == NVGA_MAX_GRANTS) free_k = k;
+        }
+        if (k == NVGA_MAX_GRANTS) {
+            if (free_k == NVGA_MAX_GRANTS) { r->status = NVGA_ST_LIMIT; goto out; }
+            if (g->be->share(g->be->ctx, p->rm_memory, r->client, 1)) { r->status = NVGA_ST_RM; goto out; }
+            p->grants[free_k].client = r->client; p->grants[free_k].task = task;
+        }
+    }
+    r->source_client = g->be->client; r->source_memory = p->rm_memory;
+    r->size = p->vram_bytes; r->block = p->block; r->status = NVGA_ST_OK;
+    g->stats.grants++;
+    return;
+out:
+    g->stats.grant_refused++;
+}
+
+void nvga_export(struct nvga *g, uint64_t task, int holds_surface, struct nvga_surf_export *r)
+{
+    struct nvga_plane *p;
+    r->block = 0; r->pad = 0;
+    if (!r->surface || r->fd < 0 || !r->size) { r->status = NVGA_ST_INVALID; goto out; }
+    if (!holds_surface || !(p = find(g, r->surface, r->plane))) { r->status = NVGA_ST_NO_SURFACE; goto out; }
+    if (!g->be->fd_of_task(g->be->ctx, r->fd, task)) { r->status = NVGA_ST_NOT_OWNER; goto out; }
+    {
+        const int ranged = (r->plane & NVGA_PLANE_RANGED) != 0;
+        const uint64_t off = ranged ? r->size >> 32 : 0, len = ranged ? (r->size & 0xffffffffu) : r->size;
+        if (!len || off + len > p->desc.bytes || off + len < off) { r->status = NVGA_ST_INVALID; goto out; }
+    }
+    if ((r->status = ensure_vram(g, p))) goto out;
+    {
+        unsigned k = 0;
+        while (k < NVGA_MAX_GRANTS && p->grants[k].task) k++;
+        if (k == NVGA_MAX_GRANTS) { r->status = NVGA_ST_LIMIT; goto out; }
+        /* RM refuses a descriptor that is not empty or already holds an object: one export per descriptor. */
+        if (g->be->export_fd(g->be->ctx, p->rm_memory, r->fd)) { r->status = NVGA_ST_RM; goto out; }
+        p->grants[k] = (struct nvga_grant){ .client = 0, .fd = r->fd, .task = task };
+    }
+    r->size = p->vram_bytes; r->block = p->block; r->status = NVGA_ST_OK;
+    g->stats.exports++;
+    return;
+out:
+    g->stats.export_refused++;
+}
+
+void nvga_dirty(struct nvga *g, uint64_t task, int holds_surface, struct nvga_surf_share *r)
+{
+    struct nvga_plane *p;
+    if (r->version != NVGA_SURF_SHARE_VERSION || !r->surface) { r->status = NVGA_ST_INVALID; return; }
+    if (!holds_surface || !(p = find(g, r->surface, r->plane))) { r->status = NVGA_ST_NO_SURFACE; return; }
+    if (!grant_of(p, task)) { r->status = NVGA_ST_NOT_OWNER; return; }
+    if (!p->rm_memory || (r->block && r->block != p->block)) { r->status = NVGA_ST_MOVED; g->stats.moved++; return; }
+    p->valid = NVGA_VALID_VRAM;   /* the GPU wrote it: the system-memory copy is stale */
+    r->status = NVGA_ST_OK;
+}
+
+static struct nvga_hold *hold_find(struct nvga_plane *p, uint32_t id, uint64_t task)
+{
+    for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) if (id && p->holds[k].id == id && p->holds[k].task == task) return &p->holds[k];
+    return NULL;
+}
+
+void nvga_hold(struct nvga *g, uint64_t task, uint32_t writer, struct nvga_hold_req *r)
+{
+    struct nvga_plane *p = find(g, r->surface, r->plane);
+    struct nvga_hold *h;
+    if (!p) { r->status = NVGA_ST_NO_SURFACE; return; }
+    if (!grant_of(p, task)) { r->status = NVGA_ST_NOT_OWNER; return; }
+    switch (r->op) {
+    case NVGA_HOLD_OPEN:
+        for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) {
+            if (p->holds[k].id) continue;
+            h = &p->holds[k];
+            if (++g->next_hold == 0) ++g->next_hold;
+            h->id = g->next_hold; h->writer = writer; h->task = task; h->t_open = now(g);
+            r->hold = h->id; r->status = NVGA_ST_OK;
+            return;
+        }
+        r->status = NVGA_ST_LIMIT; return;
+    case NVGA_HOLD_ARM:
+        if (!(h = hold_find(p, r->hold, task)) || h->armed) { r->status = NVGA_ST_INVALID; return; }
+        if (!r->sem_client || !r->sem_object) { r->status = NVGA_ST_INVALID; return; }
+        if (!g->be->client_of_task(g->be->ctx, r->sem_client, task)) { r->status = NVGA_ST_NOT_OWNER; return; }
+        if (g->be->sem_ref(g->be->ctx, r->sem_client, r->sem_object, r->sem_index, &h->sem_ref)) { r->status = NVGA_ST_RM; return; }
+        h->armed = 1; h->value = r->value; h->t_arm = now(g);
+        r->status = NVGA_ST_OK; return;
+    case NVGA_HOLD_CANCEL:
+        if (!(h = hold_find(p, r->hold, task))) { r->status = NVGA_ST_INVALID; return; }
+        hold_free(g, h); r->status = NVGA_ST_OK; return;
+    default:
+        r->status = NVGA_ST_INVALID; return;
+    }
+}
+
+static int plane_ready(struct nvga *g, struct nvga_plane *p)
+{
+    const uint64_t t = now(g);
+    int left = 0;
+    for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) {
+        struct nvga_hold *h = &p->holds[k];
+        if (!h->id) continue;
+        if (h->armed) {
+            uint64_t v = 0;
+            if (!g->be->sem_read(g->be->ctx, h->sem_ref, &v) && v >= h->value) { hold_free(g, h); continue; }
+            if (t - h->t_arm > NVGA_HOLD_ARMED_TIMEOUT_NS) {
+                lg(g, "hold: the GPU never reached the value, given up", p, h->value, v);
+                g->stats.holds_timed_out++; hold_free(g, h); continue;
+            }
+        } else if (t - h->t_open > NVGA_HOLD_OPEN_TIMEOUT_NS) {
+            lg(g, "hold: opened and never armed, given up", p, h->writer, h->task);
+            g->stats.holds_given_up++; hold_free(g, h); continue;
+        }
+        left++;
+    }
+    return !left;
+}
+
+int nvga_ready(struct nvga *g, uint32_t surface, uint32_t plane)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    return p ? plane_ready(g, p) : 1;
+}
+
+void nvga_state(struct nvga *g, struct nvga_surf_state *s)
+{
+    struct nvga_plane *p = find(g, s->surface, s->plane);
+    if (!p) { s->status = NVGA_ST_NO_SURFACE; return; }
+    s->ready = (uint32_t)plane_ready(g, p);
+    s->valid = p->valid; s->block = p->block; s->bytes = p->desc.bytes; s->scanout = p->scanout ? 1 : 0;
+    s->grants = s->holds_open = s->holds_armed = 0;
+    for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++) if (p->grants[k].task) s->grants++;
+    for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) if (p->holds[k].id) { if (p->holds[k].armed) s->holds_armed++; else s->holds_open++; }
+    s->status = NVGA_ST_OK;
+}
+
+void nvga_task_gone(struct nvga *g, uint64_t task)
+{
+    for (uint32_t i = 0; i < g->nplanes; i++) {
+        struct nvga_plane *p = &g->planes[i];
+        if (!p->surface) continue;
+        for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++)
+            if (p->holds[k].id && p->holds[k].task == task) { g->stats.holds_given_up++; hold_free(g, &p->holds[k]); }
+        for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++)
+            if (p->grants[k].task == task) {
+                if (p->grants[k].client) g->be->share(g->be->ctx, p->rm_memory, p->grants[k].client, 0);
+                memset(&p->grants[k], 0, sizeof p->grants[k]);
+            }
+    }
+}
+
+uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int write)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    if (!p) return NVGA_ST_NO_SURFACE;
+    if (!plane_ready(g, p)) return NVGA_ST_BUSY;
+    if (!(p->valid & NVGA_VALID_SYS)) {
+        if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 0)) { lg(g, "page-off failed", p, 0, 0); return NVGA_ST_RM; }
+        p->valid |= NVGA_VALID_SYS; g->stats.pageoff++;
+    }
+    p->cpu_locks++;
+    if (write) p->cpu_write++;
+    return NVGA_ST_OK;
+}
+
+uint32_t nvga_cpu_unlock(struct nvga *g, uint32_t surface, uint32_t plane)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    if (!p || !p->cpu_locks) return NVGA_ST_INVALID;
+    if (--p->cpu_locks || !p->cpu_write) return NVGA_ST_OK;
+    p->cpu_write = 0;
+    p->valid = NVGA_VALID_SYS;
+    if (!p->rm_memory) return NVGA_ST_OK;   /* nothing in video memory: the next grant pages it on */
+    /* Video memory stays the home copy while anyone may read it there (a grant, a flip). */
+    if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 1)) { lg(g, "page-on after CPU write failed", p, 0, 0); return NVGA_ST_RM; }
+    p->valid |= NVGA_VALID_VRAM; g->stats.pageon++;
+    return NVGA_ST_OK;
+}
+
+/* ---- display pipe ---- */
+
+static void tx_drop(struct nvga *g, struct nvga_tx *t)
+{
+    struct nvga_plane *p = find(g, t->surface, t->plane);
+    if (p && p->scanout) p->scanout--;
+    memset(t, 0, sizeof *t);
+}
+
+static void q_compact(struct nvga_head *h)
+{
+    unsigned w = 0;
+    for (unsigned r = 0; r < NVGA_PRESENT_Q; r++) if (h->q[r].state) { if (w != r) h->q[w] = h->q[r]; w++; }
+    for (; w < NVGA_PRESENT_Q; w++) memset(&h->q[w], 0, sizeof h->q[w]);
+}
+
+static void present_forget(struct nvga *g, const struct nvga_plane *p)
+{
+    for (unsigned hd = 0; hd < NVGA_MAX_HEADS; hd++) {
+        struct nvga_head *h = &g->heads[hd];
+        for (unsigned k = 0; k < NVGA_PRESENT_Q; k++)
+            if (h->q[k].state && h->q[k].surface == p->surface && h->q[k].plane == p->plane) tx_drop(g, &h->q[k]);
+        if (h->on_screen.state && h->on_screen.surface == p->surface && h->on_screen.plane == p->plane) tx_drop(g, &h->on_screen);
+        q_compact(h);
+    }
+}
+
+uint32_t nvga_present_submit(struct nvga *g, uint32_t head, uint32_t surface, uint32_t plane, int vsync)
+{
+    if (head >= NVGA_MAX_HEADS) return NVGA_ST_INVALID;
+    struct nvga_head *h = &g->heads[head];
+    struct nvga_plane *p = find(g, surface, plane);
+    if (!p) return NVGA_ST_NO_SURFACE;
+    uint32_t st = ensure_vram(g, p);
+    if (st) return st;
+    if (!vsync)   /* mailbox: a newer frame supersedes every one still waiting */
+        for (unsigned k = 0; k < NVGA_PRESENT_Q; k++)
+            if (h->q[k].state == NVGA_TX_WAITING) { tx_drop(g, &h->q[k]); h->stats.replaced++; }
+    q_compact(h);
+    unsigned k = 0;
+    while (k < NVGA_PRESENT_Q && h->q[k].state) k++;
+    if (k == NVGA_PRESENT_Q) return NVGA_ST_LIMIT;
+    h->q[k] = (struct nvga_tx){ .state = NVGA_TX_WAITING, .surface = surface, .plane = PLANE_INDEX(plane),
+                                .vsync = vsync ? 1u : 0u, .t_commit = now(g) };
+    p->scanout++;
+    h->stats.submitted++; h->stats.last_commit_ns = h->q[k].t_commit;
+    nvga_present_tick(g, head);
+    return NVGA_ST_OK;
+}
+
+void nvga_present_tick(struct nvga *g, uint32_t head)
+{
+    if (head >= NVGA_MAX_HEADS) return;
+    struct nvga_head *h = &g->heads[head];
+    for (unsigned k = 0; k < NVGA_PRESENT_Q; k++) if (h->q[k].state == NVGA_TX_FLIPPED) return;   /* one flip in flight */
+    struct nvga_tx *t = &h->q[0];
+    if (t->state != NVGA_TX_WAITING) return;
+    struct nvga_plane *p = find(g, t->surface, t->plane);
+    if (!p) { tx_drop(g, t); q_compact(h); return; }
+    if (!plane_ready(g, p)) return;
+    t->t_ready = now(g);
+    if (g->be->flip(g->be->ctx, head, p->rm_memory, &p->desc)) {
+        lg(g, "flip refused by the display, transaction dropped", p, head, 0);
+        tx_drop(g, t); q_compact(h); return;
+    }
+    t->state = NVGA_TX_FLIPPED; t->t_flip = now(g);
+    h->stats.flipped++; h->stats.waited_ns += t->t_ready - t->t_commit;
+    h->stats.last_ready_ns = t->t_ready; h->stats.last_flip_ns = t->t_flip;
+}
+
+void nvga_present_vblank(struct nvga *g, uint32_t head)
+{
+    if (head >= NVGA_MAX_HEADS) return;
+    struct nvga_head *h = &g->heads[head];
+    if (h->q[0].state != NVGA_TX_FLIPPED) return;
+    if (h->on_screen.state) tx_drop(g, &h->on_screen);
+    h->on_screen = h->q[0];
+    memset(&h->q[0], 0, sizeof h->q[0]);
+    q_compact(h);
+    h->stats.completed++; h->stats.last_vblank_ns = now(g);
+    nvga_present_tick(g, head);
+}
