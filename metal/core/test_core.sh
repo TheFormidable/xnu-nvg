@@ -23,6 +23,10 @@ rm -f "$out.tool" "$out.glvc"
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.exec" "$here/test_exec.c" "$here/nvg_exec.c"
 "$out.exec"; rm -f "$out.exec"
+# Metal library containers (NVGMetal M3): synthetic fixture; pass real .metallib paths to test_metallib by hand
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-sanitize-recover=all \
+    -fno-omit-frame-pointer -o "$out.mtlb" "$here/test_metallib.c" "$here/nvg_metallib.c"
+"$out.mtlb"; rm -f "$out.mtlb"
 # queues and command buffers (NVGMetal M3), against a double of the Vulkan entry points; ASan, then TSan
 if [ -r /usr/include/vulkan/vulkan_core.h ]; then
     for san in address thread; do
