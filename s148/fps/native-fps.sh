@@ -67,7 +67,9 @@ pct = lambda p: t[min(len(t) - 1, int(p / 100.0 * len(t)))]
 mean = sum(t) / len(t)
 print('unit assumed %s' % ('ms' if ms else 's'))
 print('frame time ms: mean %.3f p50 %.3f p99 %.3f p99.9 %.3f max %.3f' % (mean, pct(50), pct(99), pct(99.9), t[-1]))
-print('FPS: mean %.1f  1%% low %.1f  0.1%% low %.1f' % (1000.0 / mean, 1000.0 / pct(99), 1000.0 / pct(99.9)))
+slow = t[-max(1, len(t) // 100):]   # the slowest 1 % of frames
+print('FPS: mean %.1f  1%% low (1000/p99) %.1f  0.1%% low (1000/p99.9) %.1f' % (1000.0 / mean, 1000.0 / pct(99), 1000.0 / pct(99.9)))
+print('low1_mean: slowest 1%% of frame intervals, mean %.3f ms = %.1f FPS (MetalTest frame_interval_ms definition)' % (sum(slow) / len(slow), 1000.0 * len(slow) / sum(slow)))
 if gpu:
     g = sorted(x * scale for x in gpu)
     print('gpu time ms: mean %.3f p99 %.3f' % (sum(g) / len(g), g[min(len(g) - 1, int(0.99 * len(g)))]))

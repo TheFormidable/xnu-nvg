@@ -19,7 +19,8 @@ Cada ejecución da cuatro columnas que nunca se mezclan:
 
 - Los FPS de FG **no** son FPS nativos y nunca se presentan como tales. Un resultado de FG sin su base y sin latencia
   no se publica.
-- Por fila: media, p1 y p99 del tiempo de fotograma (frame pacing), 60 s después de 30 s de calentamiento, la misma
+- Por fila: FPS medio, 1 % low como `low1_mean` (media de los intervalos del 1 % de fotogramas más lentos, la definición
+  de MetalTest `frame_interval_ms`), y los percentiles p50/p99/p99.9 del tiempo de fotograma (frame pacing), 60 s después de 30 s de calentamiento, la misma
   escena y la misma resolución de salida, tres repeticiones.
 - Guarda como en todas las rondas: WindowServer, Xid y contadores antes y después. Si falla, la fila no cuenta.
 - Mismo arranque y misma build en todas las columnas de una tabla. Se anota rama, commit y boot-args.
