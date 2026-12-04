@@ -211,6 +211,7 @@ de la interfaz.
   (26 modos) y macOS toma la pantalla como principal a 1920x1080. WindowServer elige 84,9 Hz por su política; los
   cambios de modo a 60 y 99,65 Hz y a 720p funcionan; hotplug (apagar el monitor, desconectar el HDMI) confirmado a ojo
   por Isaac; vblank; 0 Xid. El escritorio se ve gris y plano porque aún no hay IOAccelerator.
+- **13.º K1, 4963300:** arranca en el modo preferido del EDID (1080p a 60 Hz); la lista de 26 modos sale con el
+  preferido primero.
 - **Pendiente:** confirmar a ojo el reposo de pantalla; el flip de IOSurfaces (§9) necesita NVGAccelerator y no se ha
-  ejercitado en la tarjeta. Lo posterior a 7f90fd8 (log de la lista de modos, `mac/modes.swift`, arranque en el modo
-  preferido del EDID, 4963300) aún no ha arrancado y no está en `main`.
+  ejercitado en la tarjeta.
