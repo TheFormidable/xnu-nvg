@@ -33,6 +33,8 @@ struct air2nvvm_info {
     struct air2nvvm_twin_input twin[32];
     uint8_t frag_coord, point_coord;
     uint32_t builtins;             /* front facing 1, primitive id 2, sample id 4, layer 8, viewport index 16 */
+    uint32_t own_shared_bytes;     /* shared_bytes without the [[threadgroup(n)]] arguments (staticThreadgroupMemoryLength) */
+    uint32_t max_total_threads;    /* the kernel's [[max_total_threads_per_threadgroup]], 0 when it has none */
 };
 
 struct air2nvvm_out {
