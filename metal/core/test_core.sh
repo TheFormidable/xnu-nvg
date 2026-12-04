@@ -37,3 +37,24 @@ if [ -r /usr/include/vulkan/vulkan_core.h ]; then
 else
     echo "test_queue skipped: no vulkan_core.h"
 fi
+# device layer (NVGMetal M3) on a CPU Vulkan implementation through the Khronos loader (the test's choice; NVGMetal
+# uses the driver's own vkGetInstanceProcAddr). With the validation layer installed, any validation or
+# synchronization error fails the run. Without a Vulkan 1.3 device the test says so and passes.
+if [ -r /usr/include/vulkan/vulkan_core.h ] && { [ -e /usr/lib/x86_64-linux-gnu/libvulkan.so ] || [ -e /usr/lib/aarch64-linux-gnu/libvulkan.so ]; }; then
+    $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -pthread -fsanitize=address,undefined -fno-sanitize-recover=all \
+        -fno-omit-frame-pointer -o "$out.device" "$here/test_device.c" "$here/nvg_device.c" "$here/nvg_queue.c" "$here/nvg_exec.c" -lvulkan
+    if [ -r /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json ]; then
+        VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT \
+            "$out.device" > "$out.device.log" 2>&1 || { cat "$out.device.log"; rm -f "$out.device" "$out.device.log"; exit 1; }
+        if grep -q "Validation Error\|SYNC-HAZARD" "$out.device.log"; then
+            cat "$out.device.log"; echo "test_device FAIL: validation errors"; rm -f "$out.device" "$out.device.log"; exit 1
+        fi
+        grep "test_device" "$out.device.log"; echo "test_device: validation and synchronization validation clean"
+        rm -f "$out.device.log"
+    else
+        "$out.device"
+    fi
+    rm -f "$out.device"
+else
+    echo "test_device skipped: no Vulkan loader"
+fi

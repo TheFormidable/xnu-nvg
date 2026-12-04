@@ -1,0 +1,288 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Host test of nvg_device on a CPU Vulkan implementation (Mesa lavapipe through the Khronos loader: the test's own
+ * choice; NVGMetal takes the driver's vkGetInstanceProcAddr from nvg_runtime_vk and never a loader). The kernel is a
+ * SPIR-V stand-in that reads exactly what an air2nvvm kernel reads (testdata/device_kernel.comp), so the address
+ * table, setBytes, the push words and the edge regions of dispatchThreads are checked thread by thread.
+ * Without any Vulkan 1.3 device the test says so and passes (the CI images have none); test_core.sh installs none. */
+#include "nvg_device.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <vulkan/vulkan.h>
+#include "testdata/test_device_spv.h"
+
+static int checks, failures;
+#define CHECK(c) do { checks++; if (!(c)) { failures++; fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
+
+/* ---- regions (pure) ---------------------------------------------------------------------------------------------- */
+static void regions(void)
+{
+    struct nvg_region r[8];
+    uint32_t t1[3] = { 1000, 1, 1 }, g1[3] = { 64, 1, 1 };
+    unsigned n = nvg_dispatch_regions(t1, g1, r);
+    CHECK(n == 2);
+    CHECK(r[0].local[0] == 64 && r[0].groups[0] == 15 && r[0].thread_base[0] == 0);
+    CHECK(r[1].local[0] == 40 && r[1].groups[0] == 1 && r[1].thread_base[0] == 960 && r[1].group_base[0] == 15);
+    uint32_t t2[3] = { 37, 23, 3 }, g2[3] = { 8, 4, 2 };
+    n = nvg_dispatch_regions(t2, g2, r);
+    CHECK(n == 8);
+    uint64_t covered = 0;
+    for (unsigned i = 0; i < n; i++)
+        covered += (uint64_t)r[i].local[0] * r[i].groups[0] * r[i].local[1] * r[i].groups[1] * r[i].local[2] * r[i].groups[2];
+    CHECK(covered == 37ull * 23 * 3);
+    uint32_t t3[3] = { 64, 64, 1 }, g3[3] = { 8, 8, 1 };
+    CHECK(nvg_dispatch_regions(t3, g3, r) == 1 && r[0].groups[0] == 8 && r[0].groups[1] == 8);
+    uint32_t t4[3] = { 5, 1, 1 }, g4[3] = { 64, 1, 1 };   /* smaller than one threadgroup: only the edge */
+    CHECK(nvg_dispatch_regions(t4, g4, r) == 1 && r[0].local[0] == 5 && r[0].group_base[0] == 0);
+    uint32_t t5[3] = { 0, 1, 1 };
+    CHECK(nvg_dispatch_regions(t5, g4, r) == 0);
+    uint32_t w[12], total[3] = { 16, 1, 1 };
+    n = nvg_dispatch_regions(t1, g1, r);
+    nvg_dispatch_push(&r[1], t1, total, w);
+    CHECK(w[0] == 1000 && w[3] == 960 && w[6] == 15 && w[9] == 16 && w[1] == 1 && w[10] == 1);
+}
+
+/* ---- the kernel as a pipeline (what nvg_shader_compute_pipeline is in NVGMetal) ------------------------------------- */
+struct build_ctx { struct nvg_device *d; VkShaderModule module; unsigned builds; };
+static VkResult build(void *ctx, VkPipelineLayout layout, const uint32_t local[3], uint32_t tg, VkPipeline *out)
+{
+    struct build_ctx *b = ctx;
+    (void)tg;
+    VkDevice dev = nvg_device_vk(b->d);
+    PFN_vkCreateComputePipelines create = (PFN_vkCreateComputePipelines)nvg_device_gdpa(b->d)(dev, "vkCreateComputePipelines");
+    VkSpecializationMapEntry me[3] = { { 0, 0, 4 }, { 1, 4, 4 }, { 2, 8, 4 } };
+    VkSpecializationInfo si = { 3, me, 12, local };
+    VkComputePipelineCreateInfo ci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
+                                       { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT,
+                                         b->module, "main", &si }, layout, VK_NULL_HANDLE, 0 };
+    b->builds++;
+    return create(dev, VK_NULL_HANDLE, 1, &ci, NULL, out);
+}
+
+static struct nvg_buffer *mk(struct nvg_device *d, uint64_t len, uint32_t storage)
+{
+    struct nvg_buffer *b = NULL;
+    int r = nvg_buffer_create(d, len, storage, &b);
+    CHECK(r == 0 && b);
+    return b;
+}
+
+static int run(struct nvg_device *d, struct nvg_cq *q, struct nvg_cmd *c)
+{
+    (void)d; (void)q;
+    CHECK(nvg_cmd_error(c) == 0);
+    if (nvg_cmd_error(c)) fprintf(stderr, "  %s\n", nvg_cmd_error_text(c));
+    struct nvg_cb *cb = nvg_cmd_cb(c);
+    nvg_cb_retain(cb);
+    CHECK(nvg_cb_commit(cb) == 0);
+    nvg_cmd_release(c);
+    nvg_cb_wait_completed(cb);
+    int ok = nvg_cb_status(cb) == NVG_CB_COMPLETED;
+    nvg_cb_release(cb);
+    CHECK(ok);
+    return ok;
+}
+
+static void device_tests(struct nvg_device *d)
+{
+    const struct nvg_device_caps *caps = nvg_device_caps(d);
+    printf("device: %s, api 0x%x, pipeline_binary %u, memory_fd %u, semaphore_fd %u, max threads/group %u, threadgroup memory %u\n",
+           caps->props.deviceName, caps->props.apiVersion, caps->pipeline_binary, caps->external_memory_fd,
+           caps->external_semaphore_fd, caps->max_threads_per_group, caps->max_threadgroup_memory);
+    VkResult vr;
+    struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
+    CHECK(q != NULL);
+
+    /* buffers */
+    struct nvg_buffer *in = mk(d, 4096 * 4, NVG_STORAGE_SHARED), *out = mk(d, 4096 * 4, NVG_STORAGE_SHARED),
+                      *info = mk(d, 4096 * 16, NVG_STORAGE_SHARED), *priv = mk(d, 4096 * 4, NVG_STORAGE_PRIVATE);
+    CHECK(in->contents && out->contents && !priv->contents);
+    CHECK(in->address && out->address && in->address != out->address && priv->address);
+    int zero = 1;
+    for (int i = 0; i < 4096; i++) zero &= ((uint32_t *)out->contents)[i] == 0;
+    CHECK(zero);
+    struct nvg_buffer_stats st = nvg_buffer_stats(d);
+    CHECK(st.live == 4 && st.parked == 0);
+    uint32_t *src = in->contents;
+    for (uint32_t i = 0; i < 4096; i++) src[i] = i * 7 + 1;
+
+    /* kernel */
+    PFN_vkCreateShaderModule csm = (PFN_vkCreateShaderModule)nvg_device_gdpa(d)(nvg_device_vk(d), "vkCreateShaderModule");
+    PFN_vkDestroyShaderModule dsm = (PFN_vkDestroyShaderModule)nvg_device_gdpa(d)(nvg_device_vk(d), "vkDestroyShaderModule");
+    struct build_ctx bc = { d, VK_NULL_HANDLE, 0 };
+    VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof device_kernel_spv, device_kernel_spv };
+    CHECK(csm(nvg_device_vk(d), &mi, NULL, &bc.module) == VK_SUCCESS);
+    struct nvg_kernel *k = nvg_kernel_create(d, build, &bc, 0);
+    CHECK(k != NULL);
+    uint32_t too_big[3] = { caps->max_threads_per_group + 1, 1, 1 };
+    VkPipeline p;
+    CHECK(nvg_kernel_variant(k, too_big, 0, &p) == VK_ERROR_FEATURE_NOT_PRESENT);
+    CHECK(bc.builds == 0);
+
+    /* 1. dispatchThreads 1000 x 1 with threadgroups of 64: 15 full groups and an edge group of 40 */
+    struct nvg_cmd *c = nvg_cmd_create(d, q);
+    CHECK(c != NULL);
+    CHECK(nvg_compute_begin(c) == 0);
+    nvg_compute_set_kernel(c, k);
+    nvg_compute_set_buffer(c, 0, in, 0);
+    nvg_compute_set_buffer(c, 1, out, 0);
+    uint32_t ma[2] = { 3, 5 };
+    CHECK(nvg_compute_set_bytes(c, 2, ma, sizeof ma) == 0);
+    nvg_compute_set_buffer(c, 3, info, 0);
+    uint32_t t1[3] = { 1000, 1, 1 }, g1[3] = { 64, 1, 1 };
+    CHECK(nvg_compute_dispatch_threads(c, t1, g1) == 0);
+    nvg_compute_end(c);
+    run(d, q, c);
+    uint32_t *o = out->contents, *inf = info->contents;
+    int good = 1, edge = 1;
+    for (uint32_t i = 0; i < 1000; i++) {
+        good &= o[i] == src[i] * 3 + 5;
+        uint32_t want_tg = i < 960 ? 64 : 40;
+        edge &= inf[4 * i] == (want_tg | 1u << 16) && (inf[4 * i + 1] & 0xffff) == i / 64 && inf[4 * i + 2] == (16 | 1u << 16) &&
+                inf[4 * i + 3] == (1000 | 1u << 16);
+    }
+    CHECK(good); CHECK(edge);
+    CHECK(o[1000] == 0);                                   /* nothing past the grid */
+    CHECK(nvg_kernel_variant_count(k) == 2 && bc.builds == 2);
+
+    /* 2. a 2D grid 37 x 23 with 8 x 4 groups (four regions), then dispatchThreadgroups on the same buffers */
+    memset(out->contents, 0, 4096 * 4);
+    c = nvg_cmd_create(d, q);
+    nvg_compute_begin(c);
+    nvg_compute_set_kernel(c, k);
+    nvg_compute_set_buffer(c, 0, in, 0);
+    nvg_compute_set_buffer(c, 1, out, 0);
+    uint32_t mb[2] = { 2, 9 };
+    nvg_compute_set_bytes(c, 2, mb, sizeof mb);
+    nvg_compute_set_buffer(c, 3, info, 0);
+    uint32_t t2[3] = { 37, 23, 1 }, g2[3] = { 8, 4, 1 };
+    CHECK(nvg_compute_dispatch_threads(c, t2, g2) == 0);
+    nvg_compute_end(c);
+    run(d, q, c);
+    good = 1; edge = 1;
+    for (uint32_t y = 0; y < 23; y++)
+        for (uint32_t x = 0; x < 37; x++) {
+            uint32_t i = x + 37 * y;
+            good &= o[i] == src[i] * 2 + 9;
+            uint32_t wx = x < 32 ? 8 : 5, wy = y < 20 ? 4 : 3;
+            edge &= inf[4 * i] == (wx | wy << 16) && inf[4 * i + 1] == ((x / 8) | (y / 4) << 16) && inf[4 * i + 2] == (5 | 6u << 16);
+        }
+    CHECK(good); CHECK(edge);
+    CHECK(o[37 * 23] == 0);
+
+    /* 3. serial hazards: dispatch A writes out from in; dispatch B reads out (as buffer 0) into priv, a blit copies priv
+     *    back into in's second half; a fill and a copy in another command buffer, all checked at the end */
+    c = nvg_cmd_create(d, q);
+    nvg_compute_begin(c);
+    nvg_compute_set_kernel(c, k);
+    nvg_compute_set_buffer(c, 0, in, 0);
+    nvg_compute_set_buffer(c, 1, out, 0);
+    uint32_t m1[2] = { 1, 1 };
+    nvg_compute_set_bytes(c, 2, m1, sizeof m1);
+    nvg_compute_set_buffer(c, 3, NULL, 0);
+    uint32_t g64[3] = { 64, 1, 1 }, n16[3] = { 16, 1, 1 };
+    CHECK(nvg_compute_dispatch_groups(c, n16, g64) == 0);      /* out = in + 1 (1024 threads) */
+    nvg_compute_set_buffer(c, 0, out, 0);
+    nvg_compute_set_buffer(c, 1, priv, 0);
+    uint32_t m2[2] = { 2, 0 };
+    nvg_compute_set_bytes(c, 2, m2, sizeof m2);
+    CHECK(nvg_compute_dispatch_groups(c, n16, g64) == 0);      /* priv = out * 2 */
+    nvg_compute_end(c);
+    CHECK(nvg_blit_copy_buffer(c, priv, 0, in, 2048 * 4, 1024 * 4) == 0);
+    run(d, q, c);
+    good = 1;
+    for (uint32_t i = 0; i < 1024; i++) good &= src[2048 + i] == (i * 7 + 1 + 1) * 2;
+    CHECK(good);
+    c = nvg_cmd_create(d, q);
+    CHECK(nvg_blit_fill_buffer(c, priv, 0, 4096 * 4, 0xab) == 0);
+    CHECK(nvg_blit_copy_buffer(c, priv, 16, out, 0, 64) == 0);
+    run(d, q, c);
+    good = 1;
+    for (uint32_t i = 0; i < 16; i++) good &= o[i] == 0xababababu;
+    CHECK(good);
+
+    /* 4. refused uses are errors of the command buffer, not crashes */
+    c = nvg_cmd_create(d, q);
+    CHECK(nvg_blit_fill_buffer(c, priv, 2, 4, 0) == -1 && nvg_cmd_error(c) == -1);
+    nvg_cmd_release(c);                                         /* never committed: its chunks come back */
+    c = nvg_cmd_create(d, q);
+    nvg_compute_begin(c);
+    uint32_t one[3] = { 1, 1, 1 };
+    CHECK(nvg_compute_dispatch_threads(c, one, one) == -1 && nvg_cmd_error_text(c));
+    nvg_compute_end(c);
+    nvg_cmd_release(c);
+
+    /* 5. many dispatches: more table and setBytes data than one upload chunk, several command buffers in flight, and
+     *    buffers destroyed while the GPU may still use them (parked, then released) */
+    struct nvg_cb *fly[4];
+    for (int b = 0; b < 4; b++) {
+        c = nvg_cmd_create(d, q);
+        nvg_compute_begin(c);
+        nvg_compute_set_kernel(c, k);
+        nvg_compute_set_buffer(c, 0, in, 0);
+        nvg_compute_set_buffer(c, 1, out, 0);
+        nvg_compute_set_buffer(c, 3, NULL, 0);
+        uint32_t t[3] = { 64, 1, 1 };
+        for (uint32_t i = 0; i < 1200; i++) {
+            uint32_t m[2] = { 1, i + 1000u * (uint32_t)b };
+            nvg_compute_set_bytes(c, 2, m, sizeof m);
+            nvg_compute_set_offset(c, 1, 0);
+            nvg_compute_dispatch_threads(c, t, g64);
+        }
+        nvg_compute_end(c);
+        CHECK(nvg_cmd_error(c) == 0);
+        fly[b] = nvg_cmd_cb(c);
+        nvg_cb_retain(fly[b]);
+        CHECK(nvg_cb_commit(fly[b]) == 0);
+        nvg_cmd_release(c);
+    }
+    struct nvg_buffer *tmp = mk(d, 1 << 20, NVG_STORAGE_PRIVATE);
+    c = nvg_cmd_create(d, q);
+    nvg_blit_fill_buffer(c, tmp, 0, 1 << 20, 1);
+    struct nvg_cb *last = nvg_cmd_cb(c);
+    nvg_cb_retain(last);
+    nvg_cb_commit(last);
+    nvg_cmd_release(c);
+    nvg_buffer_destroy(d, tmp);                                 /* in flight: parked */
+    for (int b = 0; b < 4; b++) { nvg_cb_wait_completed(fly[b]); CHECK(nvg_cb_status(fly[b]) == NVG_CB_COMPLETED); nvg_cb_release(fly[b]); }
+    nvg_cb_wait_completed(last);
+    nvg_cb_release(last);
+    good = 1;
+    for (uint32_t i = 0; i < 64; i++) good &= o[i] == src[i] + 1199 + 3000;   /* the last dispatch of the last buffer */
+    CHECK(good);
+    nvg_device_collect(d);
+    st = nvg_buffer_stats(d);
+    CHECK(st.live == 4 && st.parked == 0);
+
+    nvg_buffer_destroy(d, in); nvg_buffer_destroy(d, out); nvg_buffer_destroy(d, info); nvg_buffer_destroy(d, priv);
+    nvg_kernel_destroy(d, k);
+    nvg_device_collect(d);
+    st = nvg_buffer_stats(d);
+    CHECK(st.live == 0 && st.parked == 0);
+    dsm(nvg_device_vk(d), bc.module, NULL);
+    nvg_cq_destroy(q);
+}
+
+int main(void)
+{
+    regions();
+    char why[256];
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0x10de, 0, "test_device" };
+    struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
+    if (getenv("NVG_TEST_ANY_VENDOR") || !d) {
+        if (d) nvg_device_destroy(d);
+        info.require_vendor = 0;
+        d = nvg_device_create(&info, why, sizeof why);
+    }
+    if (!d) {
+        printf("test_device: no Vulkan 1.3 device here (%s): device tests skipped, %d checks, %d failures\n", why, checks, failures);
+        return failures != 0;
+    }
+    device_tests(d);
+    nvg_device_destroy(d);
+    /* refusals are reasons, never a fallback */
+    struct nvg_device_info none = { vkGetInstanceProcAddr, 0x1234, 0, "test_device" };
+    CHECK(nvg_device_create(&none, why, sizeof why) == NULL && strstr(why, "0x1234"));
+    printf("test_device: %d checks, %d failures\n", checks, failures);
+    return failures != 0;
+}

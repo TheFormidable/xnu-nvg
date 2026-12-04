@@ -21,7 +21,7 @@
 #include <stdint.h>
 
 /* ---- resource ids ------------------------------------------------------------------------------------------------ */
-/* id = (epoch << 32) | (slot + 1); 0 is never a valid id. */
+/* id = (epoch << 32) | (slot + 1), epoch >= 1: an id is never 0 or 1 (the hazard tracker's empty and tombstone keys). */
 typedef uint64_t nvg_rid;
 struct nvg_rid_table;
 struct nvg_rid_table *nvg_rid_table_create(uint32_t max_slots);
