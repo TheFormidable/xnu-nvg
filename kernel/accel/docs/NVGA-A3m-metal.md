@@ -87,8 +87,19 @@ sistema, y la VRAM la usa el plugin por Vulkan, que es donde está su trabajo de
 
 ## 6. Prueba física (próximo K1)
 
-Preparación, con sudo de Isaac: instalar `NVGAccelerator.kext` en `/Library/Extensions` y reconstruir el auxKC antes de
-arrancar el K1. En el arranque normal no hace nada (sin `nvga=1`).
+Preparación en el arranque normal, con sudo de Isaac, usando `kext/install_auxkc.sh` sobre la salida de `build_kext.sh`:
+
+1. `sudo kernel/accel/kext/install_auxkc.sh check OUT_DIR`. No cambia nada: kmutil construye una colección de prueba en
+   una carpeta privada con `/Library/Extensions` más NVGAccelerator. Pasa solo si esa colección contiene NVGAccelerator
+   y todos los bundles que tiene la colección actual (NullMoth incluido).
+2. `sudo kernel/accel/kext/install_auxkc.sh install OUT_DIR`. Repite la prueba y copia la colección actual a
+   `/Library/Application Support/xnu-nvg-backup-…/` con un `restore.sh`. Después instala el kext y construye la
+   colección nueva al lado de la actual. Solo la mueve a su sitio si contiene lo mismo más NVGAccelerator.
+3. Para deshacer: `sudo "/Library/Application Support/xnu-nvg-backup-…/restore.sh"`, o
+   `sudo kernel/accel/kext/install_auxkc.sh remove`.
+
+En el arranque normal el kext está en la colección pero no hace probe (no hay `nvga=1` ni `nvgaccel=1`). Si macOS pide
+aprobar la extensión en Ajustes, esa aprobación es de Isaac.
 
 En K1, con `nvga=1 nvgaccel=1` en los boot-args del stick:
 
