@@ -7,6 +7,7 @@
 #include <string.h>
 #include <time.h>
 static uint32_t bar_info_bars=2;
+static int reservation_held;
 static uint8_t sm_rate_value=3;
 static int gsp_unterminated;
 static int boost_foreign;
@@ -631,6 +632,12 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         uint64_t bar0=16u<<20,bar1=256u<<20;memcpy(p+16,&bar0,8);memcpy(p+40,&bar1,8);
         memset(p+8+24*2,0xdd,24);queries++;q->status=0;return 0;
     }
+    if(q->cmd==0x20800145u||q->cmd==0x20800146u){   /* compute-mode reservation: no parameters */
+        assert(q->object==0x789a&&!q->size&&!q->params&&!q->flags);
+        if(q->cmd==0x20800145u){q->status=reservation_held?0x1fu:0;reservation_held=1;}
+        else{q->status=reservation_held?0:0x1fu;reservation_held=0;}
+        queries++;return 0;
+    }
     if(q->cmd==0x00800280u||q->cmd==0x00800289u||q->cmd==0x20800142u||
        q->cmd==0x20800119u||q->cmd==0x20801801u||q->cmd==0x20801315u||q->cmd==0x20801352u){
         int device=q->cmd==0x00800280u||q->cmd==0x00800289u;
@@ -874,6 +881,19 @@ int main(void){
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&queries==6+k);
             }
             assert(queries==12);
+            {   /* GPU_ACQUIRE/RELEASE_COMPUTE_MODE_RESERVATION: paramless, own Subdevice only, RM status unchanged */
+                unsigned before=queries;
+                cq.cmd=0x20800145u;cq.size=0;cq.params=0;cq.object=sc.object;
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&reservation_held&&queries==before+1);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&cq.status==0x1f&&queries==before+2);
+                cq.object=dc.object;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22&&queries==before+2);
+                cq.object=sc.object;cq.size=4;cq.params=(uintptr_t)payload;
+                assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95&&queries==before+2);
+                cq.size=0;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95&&queries==before+2);
+                cq.params=0;cq.cmd=0x20800146u;
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&!reservation_held&&queries==before+3);
+                queries=before;
+            }
             {   /* BUS_GET_PCI_BAR_INFO: output only; RM's pad and entries past the count are not passed on */
                 unsigned char bars[200];memset(bars,0xee,sizeof(bars));
                 cq.cmd=0x20801803u;cq.size=sizeof(bars);cq.params=(uintptr_t)bars;cq.object=sc.object;
