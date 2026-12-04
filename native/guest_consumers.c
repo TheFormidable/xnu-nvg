@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <string.h>
+#include <stdlib.h>
 #include <stdarg.h>
 #include "io_trace.h"
 NVG_IO_ENABLE(nvg_consumer_trace_enable)
@@ -20,6 +21,7 @@ FILE *nvg_fdopen(int,const char *);
 int nvg_fclose(FILE *);
 void *nvg_mmap(void *,size_t,int,int,int,int64_t);
 int nvg_munmap(void *,size_t);
+void *nvg_guest_mmap_impl(void *,size_t,int,int,int,int64_t);
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static void close_native(int fd){int e=errno;(void)close(fd);errno=e;}
 int nvg_guest_fxstat(int ver,int fd,struct nvg_stat *out){
@@ -33,7 +35,15 @@ int nvg_guest_fxstat(int ver,int fd,struct nvg_stat *out){
     int pin=nvg_guest_pin_native(fd);if(pin<0)return -1;
     int rc=nvg___fxstat(ver,pin,out);close_native(pin);return rc;
 }
+static int vm_trace(void){static int on=-1;if(on<0){const char *e=getenv("NVG_VM_TRACE");on=e&&e[0]=='1';}return on;}
 void *nvg_guest_mmap(void *p,size_t n,int prot,int flags,int fd,int64_t off){
+    if(vm_trace()&&!(flags&0x20)&&nvg_guest_device_role(fd)){
+        void *v=nvg_guest_mmap_impl(p,n,prot,flags,fd,off);int e=*nvg_errno_location();
+        fprintf(stderr,"NVG_VM_TRACE mmap fd=%d bytes=0x%zx -> %p\n",fd,n,v);fflush(stderr);*nvg_errno_location()=e;return v;
+    }
+    return nvg_guest_mmap_impl(p,n,prot,flags,fd,off);
+}
+void *nvg_guest_mmap_impl(void *p,size_t n,int prot,int flags,int fd,int64_t off){
     if(flags&0x20)return nvg_mmap(p,n,prot,flags,fd,off);
     if(nvg_guest_device_role(fd)){
         if(p){fail(95);return MAP_FAILED;}
@@ -50,6 +60,7 @@ void *nvg_guest_mmap(void *p,size_t n,int prot,int flags,int fd,int64_t off){
 }
 int nvg_guest_munmap(void *p,size_t n){
     int rc=nvg_guest_map_munmap((uintptr_t)p,n);
+    if(vm_trace()&&rc!=2){fprintf(stderr,"NVG_VM_TRACE munmap gpu %p bytes=0x%zx rc=%d\n",p,n,rc);fflush(stderr);}
     return rc==2?nvg_munmap(p,n):rc?fail(rc):0;
 }
 #define LIMIT 1024
@@ -87,9 +98,12 @@ static int mode_flags(const char *m){
     int flags;
     switch(*m++){case 'r':flags=0;break;case 'w':flags=1|0x40|0x200;break;
         case 'a':flags=1|0x40|0x400;break;default:return -1;}
-    int plus=0,binary=0;
-    while(*m){if(*m=='+'&&!plus)plus=1;else if(*m=='b'&&!binary)binary=1;else return -1;m++;}
+    /* glibc's 'e' is O_CLOEXEC at open (NVIDIA's GLCache opens its .toc with "rb+e" and "ab+e");
+       'x', 'c' and 'm' stay refused until something needs them */
+    int plus=0,binary=0,cloexec=0;
+    while(*m){if(*m=='+'&&!plus)plus=1;else if(*m=='b'&&!binary)binary=1;else if(*m=='e'&&!cloexec)cloexec=1;else return -1;m++;}
     if(plus)flags=(flags&~3)|2;
+    if(cloexec)flags|=0x80000;
     return flags;
 }
 static FILE *guest_fopen(const char *path,const char *mode){
@@ -97,14 +111,21 @@ static FILE *guest_fopen(const char *path,const char *mode){
     if(flags<0){fail(22);return NULL;}
     /* Do not even open the control client on a stdio path. */
     if(path&&(!strcmp(path,"/dev/nvidiactl"))){fail(95);return NULL;}
+    /* the host stream takes the mode without 'e': close-on-exec is already on the descriptor */
+    char host_mode[8];size_t n=0;
+    for(const char *c=mode;*c&&n<sizeof host_mode-1;c++)if(*c!='e')host_mode[n++]=*c;
+    host_mode[n]=0;
     int fd=nvg_guest_open(path,flags,0666);if(fd<0)return NULL;
-    FILE *f=nvg_guest_fdopen(fd,mode);
+    FILE *f=nvg_guest_fdopen(fd,host_mode);
     if(!f){int e=*nvg_errno_location();nvg_guest_close(fd);fail(e);}
     return f;
 }
 FILE *nvg_guest_fopen(const char *path,const char *mode){
     FILE *out=guest_fopen(path,mode);
-    nvg_io_log("fopen",path,512,out?0:-1,*nvg_errno_location(),0);return out;
+    /* detail = the mode string's first 8 bytes, little-endian, so a refused mode is visible in the trace */
+    unsigned long md=0;
+    for(int i=0;mode&&i<8&&mode[i];i++)md|=(unsigned long)(unsigned char)mode[i]<<(8*i);
+    nvg_io_log("fopen",path,512,out?0:-1,*nvg_errno_location(),md);return out;
 }
 int nvg_guest_fileno(FILE *f){return get_owner(f,1,0);}
 int nvg_guest_fclose(FILE *f){

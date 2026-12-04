@@ -43,15 +43,25 @@ struct nvg_heap_alloc {
     uint64_t size,alignment,offset,limit,address,range_begin,range_end;
     uint32_t attr2,ctag;int32_t numa;uint32_t pad2;
 };
+/* NVOS32_FUNCTION_ALLOC_OS_DESCRIPTOR (27), nvos.h AllocOsDesc: memory the caller already has (here only
+ * NVOS32_DESCRIPTOR_TYPE_VIRTUAL_ADDRESS, a page-aligned address of this process) made an RM memory object. */
+#define NVG_HEAP32_ALLOC_OS_DESCRIPTOR 27u
+struct nvg_heap_osdesc {uint32_t memory,type,flags,attr,attr2,pad;uint64_t descriptor,limit;uint32_t descriptor_type,pad2;};
+_Static_assert(sizeof(struct nvg_heap_osdesc)==48&&offsetof(struct nvg_heap_osdesc,descriptor)==24&&offsetof(struct nvg_heap_osdesc,descriptor_type)==40,"NVOS32 AllocOsDesc");
 struct nvg_heap32 {
     uint32_t root,parent,function,vaspace;
     int16_t ivc;uint16_t pad;uint32_t status;
     uint64_t total,free;
-    union {struct nvg_heap_alloc alloc;struct {uint32_t owner,memory,flags;} release;unsigned char raw[144];} data;
+    union {struct nvg_heap_alloc alloc;struct {uint32_t owner,memory,flags;} release;struct nvg_heap_osdesc osdesc;unsigned char raw[144];} data;
 };
 #define NVG_EXPORT_OBJECT_FD 0x3d05u
 struct nvg_export_fd {uint32_t type,device,parent,object;int32_t fd;uint32_t flags;};
 _Static_assert(sizeof(struct nvg_export_fd)==24&&offsetof(struct nvg_export_fd,fd)==16,"RM export fd ABI");
+/* NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD (ctrl0000unix.h 620.70.06): NvS32 fd, then the export object
+ * {type, hDevice, hParent, hObject}; hObject is the new name in the calling client. */
+#define NVG_IMPORT_OBJECT_FD 0x3d06u
+struct nvg_import_fd {int32_t fd;uint32_t type,device,parent,object;};
+_Static_assert(sizeof(struct nvg_import_fd)==20&&offsetof(struct nvg_import_fd,object)==16,"RM import fd ABI");
 #define NVG_GPU_UUID_FROM_ID 0x275u
 struct nvg_gpu_uuid {uint32_t gpu_id,flags;unsigned char uuid[256];uint32_t length;};
 _Static_assert(sizeof(struct nvg_gpu_uuid)==268,"GPU UUID ABI");
@@ -66,6 +76,9 @@ struct nvg_zbc_table_size {uint32_t start,end,type;};
 _Static_assert(sizeof(struct nvg_zbc_table_size)==12,"ZBC range ABI");
 #define NVG_ENGINE_LIST_LEGACY 0x20800123u
 #define NVG_RM_BINAPI 0x2081u
+/* NV_CONFIDENTIAL_COMPUTE (clcb33.h): client-level query object, NV_CONFIDENTIAL_COMPUTE_ALLOC_PARAMS
+ * {NvHandle hClient}. libcuda's cuInit allocates one under its root client. */
+#define NVG_RM_CONF_COMPUTE 0xcb33u
 #define NVG_ENGINE_PARTNERS 0x20800147u
 #define NVG_CE_CAPS_V2 0x20802a03u
 #define NVG_CE_PCE_MASK 0x20802a02u
@@ -149,6 +162,21 @@ struct nvg_cpu_info {
 };
 _Static_assert(sizeof(struct nvg_gsync_ids)==16,"GSYNC attached IDs ABI");
 _Static_assert(sizeof(struct nvg_cpu_info)==108&&offsetof(struct nvg_cpu_info,cores)==96&&offsetof(struct nvg_cpu_info,soc)==104,"CPU info ABI");
+/* NV0000_CTRL_CMD_SYSTEM_GET_BUILD_VERSION (deprecated, embedded pointers) and
+ * its V2 form with inline strings. RM 620.70.06 serves the former only through
+ * its own V1->V2 converter (interface/deprecated/rmapi_deprecated_control.c). */
+#define NVG_SYSTEM_BUILD_VERSION 0x101u
+#define NVG_SYSTEM_BUILD_VERSION_V2 0x13eu
+struct nvg_build_version {uint32_t size_of_strings,pad;uint64_t driver_version,version,title;uint32_t changelist,official_changelist;};
+struct nvg_build_version_v2 {char driver_version[256],version[256],branch[256],title[256];uint32_t changelist,official_changelist;};
+_Static_assert(sizeof(struct nvg_build_version)==40&&offsetof(struct nvg_build_version,changelist)==32,"build version ABI");
+_Static_assert(sizeof(struct nvg_build_version_v2)==1032,"build version V2 ABI");
+/* NV0000_CTRL_CMD_CLIENT_SET_INHERITED_SHARE_POLICY (deprecated alias of SHARE_OBJECT on the client).
+ * Only same-process policies are admitted: RS_SHARE_TYPE_PID with DUP_OBJECT or DEBUG, plain or COMPOSE.
+ * RM ignores the target for PID policies. */
+#define NVG_CLIENT_INHERITED_SHARE 0xd04u
+struct nvg_share_policy {uint32_t target,access_mask;uint16_t type;uint8_t action,pad;};
+_Static_assert(sizeof(struct nvg_share_policy)==12,"RS_SHARE_POLICY ABI");
 #define NVG_BUS_INFO_V2 0x20801823u
 #define NVG_FB_INFO_LEGACY 0x20801301u
 #define NVG_ECC_STATUS 0x2080012fu
@@ -211,6 +239,16 @@ _Static_assert(sizeof(struct nvg_heap32)==184&&offsetof(struct nvg_heap32,data)=
 _Static_assert(sizeof(struct nvg_heap_alloc)==120&&offsetof(struct nvg_heap_alloc,size)==48&&offsetof(struct nvg_heap_alloc,attr2)==104,"NVOS32 AllocSize");
 _Static_assert(sizeof(struct nvg_dup55)==28,"NVOS55");
 typedef int (*nvg_dup_fn)(void *,uintptr_t,struct nvg_dup55 *);
+/* NVRM's surface share escapes (cardsrc kexts/NVRM/nvrm_surfshare_abi.h, version 2), sent on an RM control connection:
+ * 0xE2 SURF_VRAM gives the RM client hClient DUP access to the video memory of an IOSurface the calling task holds
+ * (out: hSrcClient, hSrcMemory, size, pad = the block); 0xE3 SURF_DIRTY says the caller's completed GPU writes made that
+ * video memory the newest copy of the surface (pad: 0, or the block the caller imported). Status 0 or 0x8000000N. */
+#define NVG_ESC_SURF_VRAM 0xe2u
+#define NVG_ESC_SURF_DIRTY 0xe3u
+#define NVG_SURF_SHARE_VERSION 2u
+struct nvg_surf_share {uint32_t version,surface,plane,client,source_client,source_memory,status,block;uint64_t size;};
+_Static_assert(sizeof(struct nvg_surf_share)==40&&offsetof(struct nvg_surf_share,size)==32,"NVRMSurfShareEsc v2");
+typedef int (*nvg_surf_share_fn)(void *,uintptr_t,uint32_t,struct nvg_surf_share *);
 typedef int (*nvg_heap_fn)(void *,uintptr_t,struct nvg_heap32 *);
 typedef int (*nvg_root_alloc_fn)(void *,uintptr_t,struct nvg_rm_alloc *);
 typedef int (*nvg_root_free_fn)(void *,uintptr_t,struct nvg_rm_free *);

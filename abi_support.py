@@ -142,3 +142,51 @@ class ABI:
             f=getattr(host,name,None)
             if f is not None:return C.cast(f,C.c_void_p).value,'host_libc_reviewed'
         return None,'unresolved'
+# Stage 146: the extra imports of the optional libcuda.so.1 module (inproc_manifest.py --optional).
+# Bound only by the optional manifest, never by the base closure or its ABI providers. Each target
+# is native/optional_bridge.c (or a sibling bridge) with Linux semantics or a real Linux error.
+OPTIONAL_WRAPPED={
+    ('libc.so.6',BASE,'__assert_fail'):'nvg___assert_fail',
+    ('libc.so.6',BASE,'__getdelim'):'nvg___getdelim',
+    ('libc.so.6','GLIBC_2.3.2','__register_atfork'):'nvg___register_atfork',
+    ('libc.so.6','GLIBC_2.9','dup3'):'nvg_guest_dup3',
+    ('libc.so.6','GLIBC_2.7','eventfd'):'nvg_optional_eventfd',
+    ('libc.so.6',BASE,'execle'):'nvg_optional_execle',
+    ('libc.so.6',BASE,'execvp'):'nvg_optional_execvp',
+    ('libc.so.6',BASE,'fchmod'):'nvg_guest_fchmod',
+    ('libc.so.6',BASE,'fscanf'):'nvg_fscanf',
+    ('libc.so.6',BASE,'getopt_long'):'nvg_getopt_long',
+    ('libc.so.6',BASE,'getsockopt'):'nvg_guest_getsockopt',
+    ('libc.so.6',BASE,'mkfifo'):'nvg_mkfifo',
+    ('libc.so.6',BASE,'mremap'):'nvg_optional_mremap',
+    ('libc.so.6','GLIBC_2.3.3','nftw'):'nvg_optional_nftw',
+    ('libc.so.6',BASE,'rename'):'nvg_rename',
+    ('libc.so.6',BASE,'rmdir'):'nvg_rmdir',
+    ('libc.so.6',BASE,'setenv'):'nvg_setenv',
+    ('libc.so.6',BASE,'unsetenv'):'nvg_unsetenv',
+    ('libc.so.6',BASE,'sysinfo'):'nvg_sysinfo',
+    ('libc.so.6','GLIBC_2.8','timerfd_create'):'nvg_optional_timerfd_create',
+    ('libc.so.6','GLIBC_2.8','timerfd_settime'):'nvg_optional_timerfd_settime',
+    ('libdl.so.2',BASE,'dladdr'):'nvg_dladdr',
+    ('libdl.so.2','GLIBC_2.3.4','dlmopen'):'nvg_dlmopen',
+    ('libm.so.6',BASE,'lround'):'nvg_lround',
+    ('libpthread.so.0',BASE,'msync'):'nvg_msync',
+    ('libpthread.so.0',BASE,'pthread_attr_setstack'):'nvg_pthread_attr_setstack',
+    ('libpthread.so.0',BASE,'pthread_kill'):'nvg_pthread_kill',
+    **{('libpthread.so.0',BASE,n):'nvg_'+n for n in
+       'pthread_rwlockattr_init pthread_rwlockattr_destroy pthread_rwlockattr_setpshared pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock'.split()},
+    ('librt.so.1',BASE,'shm_open'):'nvg_optional_shm_open',
+    ('librt.so.1',BASE,'shm_unlink'):'nvg_optional_shm_unlink',
+}
+# Data objects (R_X86_64_GLOB_DAT to an OBJECT): the address of the bridge's own variable.
+# libgcc_s unwinder ABI for optional modules with their own static C++ runtime (rtcore): forwarded to the host
+# unwinder (native/unwind_bridge.c), which finds the module's frames once the loader registers its eh_frame.
+OPTIONAL_WRAPPED.update({('libgcc_s.so.1',v,n):'nvg_'+n for v,names in {
+    'GCC_3.0':'_Unwind_DeleteException _Unwind_GetDataRelBase _Unwind_GetLanguageSpecificData _Unwind_GetRegionStart '
+              '_Unwind_GetTextRelBase _Unwind_RaiseException _Unwind_Resume _Unwind_SetGR _Unwind_SetIP',
+    'GCC_3.3':'_Unwind_Resume_or_Rethrow','GCC_3.4':'__popcountdi2','GCC_4.2.0':'_Unwind_GetIPInfo'}.items() for n in names.split()})
+# Weak imports an optional module may bind to the reviewed strong wrapper (rtcore: weak pthread_self).
+OPTIONAL_WEAK=set('pthread_self'.split())
+OPTIONAL_DATA={('libc.so.6',BASE,'optarg'):'nvg_optarg',('libc.so.6',BASE,'optind'):'nvg_optind'}
+# Stateless string functions with identical LP64 behaviour in the pinned C locale.
+OPTIONAL_DIRECT=set('strcspn strcasestr'.split())

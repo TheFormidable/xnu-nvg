@@ -16,6 +16,7 @@
 #include <errno.h>
 #include <pthread.h>
 #include <limits.h>
+#include <stdio.h>
 int *nvg_errno_location(void);
 static int linux_error(int e){
     switch(e){
@@ -93,6 +94,12 @@ int nvg_fcntl(int fd,int cmd,...){
 struct region {uintptr_t base;size_t length;};
 static struct region regions[LIMIT];
 static pthread_mutex_t vm_lock=PTHREAD_MUTEX_INITIALIZER;
+/* A guest mapping request this bridge cannot honour is always said on stderr (the first 64), never only as errno. */
+static void vm_note(const char *what,void *p,size_t n,int arg){
+    static int said;if(__atomic_fetch_add(&said,1,__ATOMIC_RELAXED)>=64)return;
+    unsigned live=0;for(int i=0;i<LIMIT;i++)if(regions[i].length)live++;
+    int e=errno;fprintf(stderr,"%s address=%p bytes=0x%zx arg=%d live_regions=%u\n",what,p,n,arg,live);fflush(stderr);errno=e;
+}
 static size_t rounded(size_t n){return n&&n<=SIZE_MAX-(PAGE-1)?(n+PAGE-1)&~(size_t)(PAGE-1):0;}
 static int tracked(void *p,size_t n,int exact){
     uintptr_t base=(uintptr_t)p;
@@ -120,7 +127,7 @@ void *nvg_mmap(void *hint,size_t length,int prot,int flags,int fd,int64_t off){
     else if(ordinary(fd,1))return MAP_FAILED;
     pthread_mutex_lock(&vm_lock);
     int i;for(i=0;i<LIMIT&&regions[i].length;i++){}
-    if(i==LIMIT){pthread_mutex_unlock(&vm_lock);fail(ENOMEM);return MAP_FAILED;}
+    if(i==LIMIT){pthread_mutex_unlock(&vm_lock);vm_note("NVG_VM_TABLE_FULL",NULL,n,LIMIT);fail(ENOMEM);return MAP_FAILED;}
     int old=errno;void *p=mmap(hint,n,np,nf,fd,(off_t)off);int e=errno;errno=old;
     if(p!=MAP_FAILED)regions[i]=(struct region){(uintptr_t)p,n};
     pthread_mutex_unlock(&vm_lock);
@@ -134,7 +141,7 @@ static int vm_op(void *p,size_t length,int op,int arg,int posix){
     if(!n||((uintptr_t)p%PAGE))return posix?22:fail(EINVAL);
     pthread_mutex_lock(&vm_lock);
     int i=tracked(p,n,op==0);
-    if(i<0){pthread_mutex_unlock(&vm_lock);return posix?22:fail(EINVAL);}
+    if(i<0){pthread_mutex_unlock(&vm_lock);vm_note("NVG_VM_UNTRACKED",p,n,op);return posix?22:fail(EINVAL);}
     int old=errno,rc=-1,e=EINVAL;
     switch(op){
         case 0:rc=munmap(p,n);break;

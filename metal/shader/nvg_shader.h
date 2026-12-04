@@ -1,0 +1,87 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * NVGMetal's shader compiler: a Metal function's AIR to a VkPipeline of NVIDIA's proprietary driver in one call, in
+ * NVGMetal's own process, through the only production path (Isaac, 2026-12-04 06:10Z): AIR -> NVVM -> S3.
+ *
+ *   1. libair2nvvm (research/nvvm_graphics/air2nvvm/air2nvvm_api.h): the AIR into NVVM and the GLVC, with the device
+ *      template's dp/cgopts (no SPIR-V, no driver GLVC);
+ *   2. metal/core nvg_glvc_with_state: the GLVC's pipeline-state keys from the Metal render pipeline (pb32, pb35);
+ *   3. nvg_s3_compile: NVIDIA's own compiler (libnvidia-glvkspirv + libnvidia-gpucomp, unmodified) to NVuc;
+ *   4. nvg_s3_pipeline: the NVuc as a pipeline binary with keys donated once per layout and interface (persistent
+ *      cache), the fragment twin generated from the fragment's reflected interface.
+ *
+ * Every step is one that ran on the RTX 5050 on its own (pb25-pb38); this file only chains them, in the order a
+ * pipeline needs: the fragment first (its live reads give the vertex or mesh stage's dead outputs and the twin, its
+ * varying locations the other stage's --link), then the vertex or mesh stage, then the object stage.
+ *
+ * Varyings: Metal links a vertex or mesh output to a fragment input by name. The fragment's inputs take locations 0..n-1
+ * in the order the fragment declares them (air2nvvm --link-auto); the other stage gets those, and its outputs the
+ * fragment does not read take the next free ones. MetalTest's own assignments in the payload (scene, raster2) are the same.
+ *
+ * Not measured, so not claimed: a twin output other than one u32 (every GPU round's render target was R32Uint; the
+ * output type and size are taken from color attachment 0's format, see nvg_shader_twin_output). */
+#ifndef NVG_SHADER_H
+#define NVG_SHADER_H
+#include <stddef.h>
+#include <stdint.h>
+#include <vulkan/vulkan.h>
+#include "air2nvvm_api.h"
+#include "nvg_glvc_state.h"
+#include "nvg_s3_compile.h"
+#include "nvg_s3_pipeline.h"
+
+struct nvg_shader_fn {
+    const void *air; size_t air_len;   /* a metallib or a .air file's bytes */
+    const char *entry;                 /* the function, or NULL when the module has one */
+    uint32_t local[3];                 /* threads per threadgroup: needed for mesh and object functions; a kernel's
+                                          own [[max_total_threads_per_threadgroup]] when 0 */
+    int argc; const char *const *argv; /* further air2nvvm options: --fc, --tg-len, --buffers, --ssbo, --tex-heap, ... */
+};
+
+struct nvg_shader;   /* the templates and the compiler: one per device */
+
+/* templates, dp_templates: air2nvvm's GLVC templates and the device templates (shipped with NVGMetal); opt: the GLVC's
+ * glvOptLevel (2, as every S3 round). The compiler stays the caller's. NULL on no memory. */
+struct nvg_shader *nvg_shader_create(struct nvg_s3_compiler *cc, const char *templates, const char *dp_templates, int opt);
+void nvg_shader_destroy(struct nvg_shader *s);
+
+enum { NVG_SHADER_OK = 0, NVG_SHADER_REFUSED = 1 /* air2nvvm refused the function: error says why */,
+       NVG_SHADER_WRONG_STAGE = 2, NVG_SHADER_STATE = 3, NVG_SHADER_COMPILE = 4, NVG_SHADER_NO_MEMORY = 5,
+       NVG_SHADER_PIPELINE = 6 /* nvg_s3_* returned an error */ };
+
+struct nvg_shader_stage {
+    uint8_t *nvuc; size_t nvuc_len;    /* normalized NVuc (nvg_s3_compile) */
+    uint8_t *glvc; size_t glvc_len;    /* the GLVC compiled, state keys set */
+    struct air2nvvm_info info;
+    char *links;                       /* the varyings' locations ("name=loc,..."), or NULL */
+    char *error;                       /* on any error: what failed */
+};
+void nvg_shader_stage_free(struct nvg_shader_stage *st);
+
+/* One function to NVuc. stage: the AIR2NVVM_* the caller expects (refused otherwise). rs: the render pipeline (graphics
+ * stages; NULL for a kernel); reads: the fragment's live reads (vertex and mesh stages); link: the --link of the
+ * varyings already placed (NULL: none), every other varying placed by --link-auto. */
+int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int stage, const struct nvg_render_state *rs,
+                          const struct nvg_fragment_reads *reads, const char *link, struct nvg_shader_stage *out);
+
+/* the fragment's live reads (for the stage before the rasterizer) and its twin (for the keys), from its reflection */
+void nvg_shader_fragment_reads(const struct air2nvvm_info *frag, struct nvg_fragment_reads *out);
+void nvg_shader_twin(const struct air2nvvm_info *frag, const struct nvg_render_state *rs, struct nvg_s3_twin_spec *out);
+/* color attachment 0's format as the twin's output: u32 for a *Uint format, i32 for *Sint, else f32; its component
+ * count (1 when it has no color attachment) */
+void nvg_shader_twin_output(const struct nvg_render_state *rs, uint8_t *type, uint8_t *size);
+
+/* A compute pipeline from a kernel: ci's stage module is ignored, ci->pNext NULL; layout: the id of ci->layout. */
+VkResult nvg_shader_compute_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *ci,
+                                     const struct nvg_s3_id *layout, const struct nvg_shader_fn *kernel, VkPipeline *out,
+                                     char **error);
+
+/* A render pipeline: vertex + fragment, mesh + fragment, or object + mesh + fragment (object non-NULL, mesh 1). ci's
+ * stages in the order nvg_s3_graphics_pipeline / nvg_s3_task_pipeline take them, modules ignored; rs: the same pipeline
+ * as Metal describes it (rs->object_stage must say whether object is given). error: malloc'd text on failure. */
+VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci,
+                                    const struct nvg_s3_id *layout, const struct nvg_render_state *rs,
+                                    const struct nvg_shader_fn *object, const struct nvg_shader_fn *vertex_or_mesh, int mesh,
+                                    const struct nvg_shader_fn *fragment, VkPipeline *out, char **error);
+
+#endif

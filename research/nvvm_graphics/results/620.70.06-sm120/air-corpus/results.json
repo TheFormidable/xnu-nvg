@@ -1,0 +1,5875 @@
+[
+ {
+  "module": "metaltest/argument.air",
+  "entry": "argumentOracle",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "sample not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "metaltest/compile.air",
+  "entry": "compileFrag",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.cos.v3f32",
+   "air.dot.v2f32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 136,
+  "nvuc": "metaltest__compile.air__compileFrag.nvuc"
+ },
+ {
+  "module": "metaltest/compile.air",
+  "entry": "compileKernel",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 128,
+  "nvuc": "metaltest__compile.air__compileKernel.nvuc"
+ },
+ {
+  "module": "metaltest/compile.air",
+  "entry": "compileVert",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__compile.air__compileVert.nvuc"
+ },
+ {
+  "module": "metaltest/compute2.air",
+  "entry": "bigGrid",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "metaltest__compute2.air__bigGrid.nvuc"
+ },
+ {
+  "module": "metaltest/compute2.air",
+  "entry": "dispatchShape",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.any.v3i1"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 176,
+  "nvuc": "metaltest__compute2.air__dispatchShape.nvuc"
+ },
+ {
+  "module": "metaltest/compute2.air",
+  "entry": "hazardRead",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 112,
+  "nvuc": "metaltest__compute2.air__hazardRead.nvuc"
+ },
+ {
+  "module": "metaltest/compute2.air",
+  "entry": "hazardWrite",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "metaltest__compute2.air__hazardWrite.nvuc"
+ },
+ {
+  "module": "metaltest/compute2.air",
+  "entry": "incr",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "metaltest__compute2.air__incr.nvuc"
+ },
+ {
+  "module": "metaltest/compute2.air",
+  "entry": "indirectTarget",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.all.v3i1",
+   "air.atomic.global.add.u.i32",
+   "air.atomic.global.store.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "metaltest__compute2.air__indirectTarget.nvuc"
+ },
+ {
+  "module": "metaltest/compute2.air",
+  "entry": "makeDispatchArgs",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "metaltest__compute2.air__makeDispatchArgs.nvuc"
+ },
+ {
+  "module": "metaltest/compute2.air",
+  "entry": "packedReads",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i16"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 136,
+  "nvuc": "metaltest__compute2.air__packedReads.nvuc"
+ },
+ {
+  "module": "metaltest/compute2.air",
+  "entry": "texBufferRead",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.get_read_sampler",
+   "air.read_texture_buffer_1d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "metaltest__compute2.air__texBufferRead.nvuc"
+ },
+ {
+  "module": "metaltest/compute2.air",
+  "entry": "texBufferWrite",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.write_texture_buffer_1d.v4f32"
+  ],
+  "resources": [
+   "image",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__compute2.air__texBufferWrite.nvuc"
+ },
+ {
+  "module": "metaltest/core.air",
+  "entry": "arrayMipOracle",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.convert.u.i32.f.f32",
+   "air.round.f32",
+   "air.sample_texture_2d_array.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "table",
+   "push",
+   "sampler"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "metaltest__core.air__arrayMipOracle.nvuc"
+ },
+ {
+  "module": "metaltest/core.air",
+  "entry": "atomicOracle",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.atomic.global.add.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "metaltest__core.air__atomicOracle.nvuc"
+ },
+ {
+  "module": "metaltest/core.air",
+  "entry": "floatOracle",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.dot.v3f32",
+   "air.sqrt.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 104,
+  "nvuc": "metaltest__core.air__floatOracle.nvuc"
+ },
+ {
+  "module": "metaltest/core.air",
+  "entry": "groupOracle",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 104,
+  "nvuc": "metaltest__core.air__groupOracle.nvuc"
+ },
+ {
+  "module": "metaltest/core.air",
+  "entry": "integerOracle",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 128,
+  "nvuc": "metaltest__core.air__integerOracle.nvuc"
+ },
+ {
+  "module": "metaltest/core.air",
+  "entry": "makeIndirect",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "metaltest__core.air__makeIndirect.nvuc"
+ },
+ {
+  "module": "metaltest/core.air",
+  "entry": "testFrag",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 16,
+  "nvuc": "metaltest__core.air__testFrag.nvuc"
+ },
+ {
+  "module": "metaltest/core.air",
+  "entry": "testVert",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__core.air__testVert.nvuc"
+ },
+ {
+  "module": "metaltest/core.air",
+  "entry": "textureRead",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.any.v2i1",
+   "air.get_height_texture_2d",
+   "air.get_read_sampler",
+   "air.get_width_texture_2d",
+   "air.read_texture_2d.u.v4i32"
+  ],
+  "resources": [
+   "texture",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 80,
+  "nvuc": "metaltest__core.air__textureRead.nvuc"
+ },
+ {
+  "module": "metaltest/core.air",
+  "entry": "textureWrite",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.any.v2i1",
+   "air.get_height_texture_2d",
+   "air.get_width_texture_2d",
+   "air.write_texture_2d.u.v4i32"
+  ],
+  "resources": [
+   "image",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "metaltest__core.air__textureWrite.nvuc"
+ },
+ {
+  "module": "metaltest/math.air",
+  "entry": "halfOracle",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 104,
+  "nvuc": "metaltest__math.air__halfOracle.nvuc"
+ },
+ {
+  "module": "metaltest/math.air",
+  "entry": "int32Oracle",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.abs_diff.s.i32",
+   "air.add_sat.s.i32",
+   "air.add_sat.u.i32",
+   "air.clz.i32",
+   "air.ctz.i32",
+   "air.extract_bits.u.i32",
+   "air.insert_bits.u.i32",
+   "air.mul_hi.s.i32",
+   "air.mul_hi.u.i32",
+   "air.popcount.i32",
+   "air.reverse_bits.i32",
+   "air.rotate.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 264,
+  "nvuc": "metaltest__math.air__int32Oracle.nvuc"
+ },
+ {
+  "module": "metaltest/math.air",
+  "entry": "int64Oracle",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 1064,
+  "nvuc": "metaltest__math.air__int64Oracle.nvuc"
+ },
+ {
+  "module": "metaltest/math.air",
+  "entry": "mathOracle",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.asin.f32",
+   "air.atan2.f32",
+   "air.cos.f32",
+   "air.exp.f32",
+   "air.exp2.f32",
+   "air.fabs.f32",
+   "air.fast_exp.f32",
+   "air.fast_pow.f32",
+   "air.fast_sin.f32",
+   "air.floor.f32",
+   "air.fma.f32",
+   "air.fmod.f32",
+   "air.fract.f32",
+   "air.log.f32",
+   "air.log2.f32",
+   "air.pow.f32",
+   "air.round.f32",
+   "air.rsqrt.f32",
+   "air.sin.f32",
+   "air.sqrt.f32",
+   "air.tan.f32",
+   "air.tanh.f32",
+   "air.trunc.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 240,
+  "nvuc": "metaltest__math.air__mathOracle.nvuc"
+ },
+ {
+  "module": "metaltest/mesh.air",
+  "entry": "meshFrag",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__mesh.air__meshFrag.nvuc"
+ },
+ {
+  "module": "metaltest/mesh.air",
+  "entry": "meshTriangle",
+  "stage": "mesh",
+  "category": "pending-stage",
+  "message": "mesh functions are not translated yet"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microAtomic",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.atomic.global.add.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "metaltest__micro.air__microAtomic.nvuc"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microCopy4",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "metaltest__micro.air__microCopy4.nvuc"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microFma16",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.fma.v2f16"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 128,
+  "nvuc": "metaltest__micro.air__microFma16.nvuc"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microFma32",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.fma.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 168,
+  "nvuc": "metaltest__micro.air__microFma32.nvuc"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microFrag",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 16,
+  "nvuc": "metaltest__micro.air__microFrag.nvuc"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microFragTex",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.get_read_sampler",
+   "air.read_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 32,
+  "nvuc": "metaltest__micro.air__microFragTex.nvuc"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microFull",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__micro.air__microFull.nvuc"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microInt32",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 168,
+  "nvuc": "metaltest__micro.air__microInt32.nvuc"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microNop",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "metaltest__micro.air__microNop.nvuc"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microSample",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.convert.f.v2f32.u.v2i32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 136,
+  "nvuc": "metaltest__micro.air__microSample.nvuc"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microSolid",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 16,
+  "nvuc": "metaltest__micro.air__microSolid.nvuc"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microSum",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.atomic.global.add.u.i32",
+   "air.simd_sum.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 104,
+  "nvuc": "metaltest__micro.air__microSum.nvuc"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microTg",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 96,
+  "nvuc": "metaltest__micro.air__microTg.nvuc"
+ },
+ {
+  "module": "metaltest/micro.air",
+  "entry": "microVert",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__micro.air__microVert.nvuc"
+ },
+ {
+  "module": "metaltest/raster2.air",
+  "entry": "ampFrag",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__raster2.air__ampFrag.nvuc"
+ },
+ {
+  "module": "metaltest/raster2.air",
+  "entry": "ampVert",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "metaltest__raster2.air__ampVert.nvuc"
+ },
+ {
+  "module": "metaltest/raster2.air",
+  "entry": "discardDepthFrag",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.discard_fragment"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__raster2.air__discardDepthFrag.nvuc"
+ },
+ {
+  "module": "metaltest/raster2.air",
+  "entry": "dualFrag",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 24,
+  "nvuc": "metaltest__raster2.air__dualFrag.nvuc"
+ },
+ {
+  "module": "metaltest/raster2.air",
+  "entry": "fullTri",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__raster2.air__fullTri.nvuc"
+ },
+ {
+  "module": "metaltest/raster2.air",
+  "entry": "mrt8Frag",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__raster2.air__mrt8Frag.nvuc"
+ },
+ {
+  "module": "metaltest/raster2.air",
+  "entry": "posVert",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "metaltest__raster2.air__posVert.nvuc"
+ },
+ {
+  "module": "metaltest/raster2.air",
+  "entry": "primFrag",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 16,
+  "nvuc": "metaltest__raster2.air__primFrag.nvuc"
+ },
+ {
+  "module": "metaltest/raster2.air",
+  "entry": "primVert",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "metaltest__raster2.air__primVert.nvuc"
+ },
+ {
+  "module": "metaltest/raster2.air",
+  "entry": "solidFrag",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 16,
+  "nvuc": "metaltest__raster2.air__solidFrag.nvuc"
+ },
+ {
+  "module": "metaltest/raster2.air",
+  "entry": "stageInFrag",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__raster2.air__stageInFrag.nvuc"
+ },
+ {
+  "module": "metaltest/raster2.air",
+  "entry": "stageInVert",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "metaltest__raster2.air__stageInVert.nvuc"
+ },
+ {
+  "module": "metaltest/ray.air",
+  "entry": "rayOracle",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.primitive_acceleration_structure"
+ },
+ {
+  "module": "metaltest/rog.air",
+  "entry": "rogFrag",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.u.v2i32.f.v2f32",
+   "air.get_read_sampler",
+   "air.read_texture_2d.u.v4i32",
+   "air.write_texture_2d.u.v4i32"
+  ],
+  "resources": [
+   "image"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "metaltest__rog.air__rogFrag.nvuc"
+ },
+ {
+  "module": "metaltest/rog.air",
+  "entry": "rogVert",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__rog.air__rogVert.nvuc"
+ },
+ {
+  "module": "metaltest/scene.air",
+  "entry": "animate",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.cos.f32",
+   "air.cos.v3f32",
+   "air.sin.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 144,
+  "nvuc": "metaltest__scene.air__animate.nvuc"
+ },
+ {
+  "module": "metaltest/scene.air",
+  "entry": "bloom",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.any.v2i1",
+   "air.fmax.v3f16",
+   "air.get_height_texture_2d",
+   "air.get_read_sampler",
+   "air.get_width_texture_2d",
+   "air.min.u.v2i32",
+   "air.read_texture_2d.v4f16",
+   "air.write_texture_2d.v4f16"
+  ],
+  "resources": [
+   "texture",
+   "image",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 200,
+  "nvuc": "metaltest__scene.air__bloom.nvuc"
+ },
+ {
+  "module": "metaltest/scene.air",
+  "entry": "composite",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.s.i32",
+   "air.convert.f.f32.u.i32",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v3f32.f.v3f16",
+   "air.fmax.v3f32",
+   "air.get_height_texture_2d",
+   "air.get_width_texture_2d",
+   "air.pow.v3f32",
+   "air.sample_texture_2d.v4f16"
+  ],
+  "resources": [
+   "texture",
+   "texture",
+   "texture",
+   "sampler"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 264,
+  "nvuc": "metaltest__scene.air__composite.nvuc"
+ },
+ {
+  "module": "metaltest/scene.air",
+  "entry": "fullscreen",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__scene.air__fullscreen.nvuc"
+ },
+ {
+  "module": "metaltest/scene.air",
+  "entry": "geometry",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.any.v3i1",
+   "air.convert.f.f32.u.i32",
+   "air.cos.f32",
+   "air.dot.v3f32",
+   "air.rsqrt.f32",
+   "air.sin.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "nvidia-compiler-error",
+  "message": "exit 0; reload rc=0; compile rc=0"
+ },
+ {
+  "module": "metaltest/scene.air",
+  "entry": "geometryFrag",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.any.v3i1",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f32",
+   "air.fmax.f32",
+   "air.rsqrt.f32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 440,
+  "nvuc": "metaltest__scene.air__geometryFrag.nvuc"
+ },
+ {
+  "module": "metaltest/scene.air",
+  "entry": "sceneFragment",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.acos.f32",
+   "air.any.v3i1",
+   "air.atan2.f32",
+   "air.clamp.f32",
+   "air.convert.f.f32.u.i1",
+   "air.convert.f.f32.u.i32",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.cos.f32",
+   "air.cos.v3f32",
+   "air.dot.v3f32",
+   "air.exp.f32",
+   "air.fabs.f32",
+   "air.fmax.f32",
+   "air.fmin.f32",
+   "air.fract.f32",
+   "air.log.f32",
+   "air.mix.v3f32",
+   "air.pow.f32",
+   "air.rsqrt.f32",
+   "air.sin.f32",
+   "air.sqrt.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 4712,
+  "nvuc": "metaltest__scene.air__sceneFragment.nvuc"
+ },
+ {
+  "module": "metaltest/simd.air",
+  "entry": "simdOracle",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.simd_shuffle.u.i32",
+   "air.simd_sum.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 96,
+  "nvuc": "metaltest__simd.air__simdOracle.nvuc"
+ },
+ {
+  "module": "metaltest/simd2.air",
+  "entry": "simdOps",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.quad_shuffle.u.i32",
+   "air.quad_sum.u.i32",
+   "air.simd_all",
+   "air.simd_and.u.i32",
+   "air.simd_any",
+   "air.simd_ballot.i64",
+   "air.simd_broadcast.u.i32",
+   "air.simd_max.u.i32",
+   "air.simd_min.u.i32",
+   "air.simd_or.u.i32",
+   "air.simd_prefix_exclusive_sum.u.i32",
+   "air.simd_prefix_inclusive_sum.u.i32",
+   "air.simd_shuffle_down.u.i32",
+   "air.simd_shuffle_up.u.i32",
+   "air.simd_shuffle_xor.u.i32",
+   "air.simd_xor.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 464,
+  "nvuc": "metaltest__simd2.air__simdOps.nvuc"
+ },
+ {
+  "module": "metaltest/special.air",
+  "entry": "specialize",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "metaltest__special.air__specialize.nvuc"
+ },
+ {
+  "module": "metaltest/tess.air",
+  "entry": "tessFactors",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 136,
+  "nvuc": "metaltest__tess.air__tessFactors.nvuc"
+ },
+ {
+  "module": "metaltest/tess.air",
+  "entry": "tessFrag",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "metaltest__tess.air__tessFrag.nvuc"
+ },
+ {
+  "module": "metaltest/tess.air",
+  "entry": "tessVert",
+  "stage": "vertex",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.patch_control_point_input"
+ },
+ {
+  "module": "metaltest/textures2.air",
+  "entry": "cubeSample",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.sample_texture_cube.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 152,
+  "nvuc": "metaltest__textures2.air__cubeSample.nvuc"
+ },
+ {
+  "module": "metaltest/textures2.air",
+  "entry": "readTexelInt",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.get_read_sampler",
+   "air.read_texture_2d.s.v4i32"
+  ],
+  "resources": [
+   "texture",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 24,
+  "nvuc": "metaltest__textures2.air__readTexelInt.nvuc"
+ },
+ {
+  "module": "metaltest/textures2.air",
+  "entry": "readTexelUint",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.get_read_sampler",
+   "air.read_texture_2d.u.v4i32"
+  ],
+  "resources": [
+   "texture",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 24,
+  "nvuc": "metaltest__textures2.air__readTexelUint.nvuc"
+ },
+ {
+  "module": "metaltest/textures2.air",
+  "entry": "sampleCompare",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.sample_compare_depth_2d.f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "metaltest__textures2.air__sampleCompare.nvuc"
+ },
+ {
+  "module": "metaltest/textures2.air",
+  "entry": "sampleLevel",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.sample_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 32,
+  "nvuc": "metaltest__textures2.air__sampleLevel.nvuc"
+ },
+ {
+  "module": "metaltest/textures2.air",
+  "entry": "sampleTexel",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.sample_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 32,
+  "nvuc": "metaltest__textures2.air__sampleTexel.nvuc"
+ },
+ {
+  "module": "metaltest/textures2.air",
+  "entry": "samplerModes",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.sample_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "metaltest__textures2.air__samplerModes.nvuc"
+ },
+ {
+  "module": "metaltest/textures2.air",
+  "entry": "volumeRead",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.v3f32.u.v3i32",
+   "air.get_read_sampler",
+   "air.read_texture_3d.v4f32",
+   "air.sample_texture_3d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 112,
+  "nvuc": "metaltest__textures2.air__volumeRead.nvuc"
+ },
+ {
+  "module": "metaltest/visible.air",
+  "entry": "visDouble",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "metaltest/visible.air",
+  "entry": "visSquarePlusOne",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "metaltest/visible.air",
+  "entry": "visibleCaller",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.visible_function_table"
+ },
+ {
+  "module": "nmd-pr36/nvk/curves/oracle/curve_oracle.air",
+  "entry": "curve_oracle",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.primitive_acceleration_structure"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv3_b",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.exp.f32",
+   "air.fma.f32",
+   "air.fmax.f32",
+   "air.max.u.i32",
+   "air.min.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 1504,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv3_b.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv3_s",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.exp.f32",
+   "air.fma.f32",
+   "air.fmax.f32",
+   "air.max.u.i32",
+   "air.min.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 1512,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv3_s.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv3_t",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.exp.f32",
+   "air.fma.f32",
+   "air.fmax.f32",
+   "air.max.u.i32",
+   "air.min.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 1528,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv3_t.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv4_b",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.exp.f32",
+   "air.fma.f32",
+   "air.fmax.f32",
+   "air.max.u.i32",
+   "air.min.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 1624,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv4_b.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv4_k",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.exp.f32",
+   "air.fma.f32",
+   "air.fmax.f32",
+   "air.max.u.i32",
+   "air.min.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 1728,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv4_k.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv4_s",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.exp.f32",
+   "air.fma.f32",
+   "air.fmax.f32",
+   "air.max.u.i32",
+   "air.min.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 1640,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv4_s.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv4_t",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.exp.f32",
+   "air.fma.f32",
+   "air.fmax.f32",
+   "air.max.u.i32",
+   "air.min.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 1648,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv4_t.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv5_b",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.exp.f32",
+   "air.fma.f32",
+   "air.fmax.f32",
+   "air.max.u.i32",
+   "air.min.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 1680,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv5_b.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv5_k",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.exp.f32",
+   "air.fma.f32",
+   "air.fmax.f32",
+   "air.max.u.i32",
+   "air.min.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 1784,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv5_k.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv5_s",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.exp.f32",
+   "air.fma.f32",
+   "air.fmax.f32",
+   "air.max.u.i32",
+   "air.min.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 1696,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv5_s.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv5_t",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.exp.f32",
+   "air.fma.f32",
+   "air.fmax.f32",
+   "air.max.u.i32",
+   "air.min.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 1704,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv5_t.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv_cmp",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.atomic.global.add.u.i32",
+   "air.atomic.global.load.i32",
+   "air.fabs.f32",
+   "air.simd_sum.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 208,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv_cmp.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv_copy",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv_copy.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconv_reduce",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.exp.f32",
+   "air.fmax.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 600,
+  "nvuc": "nmd-pr36__plugin__nvconv.air__nvconv_reduce.nvuc"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconvm3_s",
+  "stage": "kernel",
+  "category": "pending-intrinsic",
+  "message": "AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_init_diag.v64f32.f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_load.v64f16.p3f16; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f16.v64f16.v64f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_store.v64f32.p3f32"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconvm4_s",
+  "stage": "kernel",
+  "category": "pending-intrinsic",
+  "message": "AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_init_diag.v64f32.f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_load.v64f16.p3f16; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f16.v64f16.v64f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_store.v64f32.p3f32"
+ },
+ {
+  "module": "nmd-pr36/plugin/nvconv.air",
+  "entry": "nvconvm5_s",
+  "stage": "kernel",
+  "category": "pending-intrinsic",
+  "message": "AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_init_diag.v64f32.f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_load.v64f16.p3f16; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f16.v64f16.v64f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_store.v64f32.p3f32"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-linkm/lm_cc_args.air",
+  "entry": "color_conversion",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-linkm/lm_cc_dead.air",
+  "entry": "color_conversion",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-linkm/lm_ift.air",
+  "entry": "lm_ift_k",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.instance_acceleration_structure"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-linkm/lm_ift_fx.air",
+  "entry": "lm_isect",
+  "stage": "intersection",
+  "category": "pending-stage",
+  "message": "intersection functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-linkm/lm_rb_args.air",
+  "entry": "custom_fn",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-linkm/lm_rb_dead.air",
+  "entry": "custom_fn",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-linkm/lm_rb_layer.air",
+  "entry": "custom_fn",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_a8.air",
+  "entry": "ra8_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.floor.f32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_a8.air__ra8_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_a8.air",
+  "entry": "ra8_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_a8.air__ra8_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_amp.air",
+  "entry": "ramp_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i16"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 32,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_amp.air__ramp_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_amp.air",
+  "entry": "ramp_vs",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i16"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_amp.air__ramp_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_ampf.air",
+  "entry": "rampf_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i16",
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 32,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_ampf.air__rampf_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_ampf.air",
+  "entry": "rampf_vs",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i16"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_ampf.air__rampf_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_ampmv.air",
+  "entry": "rampmv_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i16"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 32,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_ampmv.air__rampmv_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_ampmv.air",
+  "entry": "rampmv_vs",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i16"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_ampmv.air__rampmv_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_argbuf.air",
+  "entry": "rab_fs",
+  "stage": "fragment",
+  "category": "pending-resource",
+  "message": "sample not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_argbuf.air",
+  "entry": "rab_vs",
+  "stage": "vertex",
+  "category": "pending-resource",
+  "message": "texture read not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_argbuf_data.air",
+  "entry": "rab_fs",
+  "stage": "fragment",
+  "category": "pending-resource",
+  "message": "sample not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_argbuf_data.air",
+  "entry": "rab_vs",
+  "stage": "vertex",
+  "category": "pending-resource",
+  "message": "texture read not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_argpixel.air",
+  "entry": "rap_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.sample_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "sampler"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_argpixel.air__rap_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_argpixel.air",
+  "entry": "rap_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_argpixel.air__rap_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_bsearch.air",
+  "entry": "rbs_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.u.v2i32.f.v2f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 104,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_bsearch.air__rbs_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_bsearch.air",
+  "entry": "rbs_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_bsearch.air__rbs_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_buffers.air",
+  "entry": "rb_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.u.v2i32.f.v2f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 88,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_buffers.air__rb_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_buffers.air",
+  "entry": "rb_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_buffers.air__rb_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_clip.air",
+  "entry": "rc_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_clip.air__rc_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_clip.air",
+  "entry": "rc_vs",
+  "stage": "vertex",
+  "category": "pending-metadata",
+  "message": "output not translated yet: air.clip_distance"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_depth.air",
+  "entry": "rz_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_depth.air__rz_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_depth.air",
+  "entry": "rz_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_depth.air__rz_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_discard.air",
+  "entry": "rd_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.u.v2i32.f.v2f32",
+   "air.discard_fragment"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_discard.air__rd_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_discard.air",
+  "entry": "rd_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_discard.air__rd_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_dual.air",
+  "entry": "rdual_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_dual.air__rdual_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_dual.air",
+  "entry": "rdual_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_dual.air__rdual_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_dummy.air",
+  "entry": "rd_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.u.v2i32.f.v2f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_dummy.air__rd_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_dummy.air",
+  "entry": "rd_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_dummy.air__rd_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_dummy.air",
+  "entry": "rdr_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.u.v2i32.f.v2f32",
+   "air.get_read_sampler",
+   "air.read_texture_buffer_1d.v4f32"
+  ],
+  "resources": [
+   "table",
+   "texture"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 80,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_dummy.air__rdr_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_dummy.air",
+  "entry": "rdw_k",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.write_texture_buffer_1d.v4f32"
+  ],
+  "resources": [
+   "table",
+   "image",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_dummy.air__rdw_k.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fc.air",
+  "entry": "rfc_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 32,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_fc.air__rfc_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fc.air",
+  "entry": "rfc_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_fc.air__rfc_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fcin.air",
+  "entry": "rfi_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_fcin.air__rfi_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fcin.air",
+  "entry": "rfi_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_fcin.air__rfi_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fckept.air",
+  "entry": "fck_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.convert.u.i32.f.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_fckept.air__fck_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fckept.air",
+  "entry": "fck_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_fckept.air__fck_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fcopt.air",
+  "entry": "rfop_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_fcopt.air__rfop_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fcopt.air",
+  "entry": "rfop_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 32,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_fcopt.air__rfop_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fcout.air",
+  "entry": "rfo_fs",
+  "stage": "fragment",
+  "category": "pending-metadata",
+  "message": "expected integer metadata"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fcout.air",
+  "entry": "rfo_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 80,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_fcout.air__rfo_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fetch.air",
+  "entry": "rff_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "input_attachment"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 88,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_fetch.air__rff_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fetch.air",
+  "entry": "rff_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_fetch.air__rff_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fetch.air",
+  "entry": "rfm_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.u.i32.f.f32"
+  ],
+  "resources": [
+   "input_attachment",
+   "input_attachment",
+   "input_attachment"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 208,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_fetch.air__rfm_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_fetch.air",
+  "entry": "rfn_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "input_attachment",
+   "input_attachment"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 128,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_fetch.air__rfn_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_front.air",
+  "entry": "rf_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 32,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_front.air__rf_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_front.air",
+  "entry": "rf_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_front.air__rf_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_gluni.air",
+  "entry": "rgu_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_gluni.air__rgu_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_gluni.air",
+  "entry": "rgu_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_gluni.air__rgu_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_handlechoice.air",
+  "entry": "rhc_fs",
+  "stage": "fragment",
+  "category": "legalization-error",
+  "message": "lost global nvmtl.texture.1"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_handlechoice.air",
+  "entry": "rhc_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_handlechoice.air__rhc_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_instanced.air",
+  "entry": "ri_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 32,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_instanced.air__ri_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_instanced.air",
+  "entry": "ri_vs",
+  "stage": "vertex",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.base_instance"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_interp.air",
+  "entry": "rp_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.s.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 24,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_interp.air__rp_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_interp.air",
+  "entry": "rp_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 96,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_interp.air__rp_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k16.air",
+  "entry": "rk16_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i8",
+   "air.convert.s.i32.f.f32",
+   "air.floor.f32",
+   "air.fmin.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k16.air__rk16_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k16.air",
+  "entry": "rk16_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 136,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k16.air__rk16_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k16b.air",
+  "entry": "rk16b_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.s.i32",
+   "air.convert.f.f32.u.i8",
+   "air.convert.s.i32.f.f32",
+   "air.floor.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 112,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k16b.air__rk16b_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k16b.air",
+  "entry": "rk16b_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k16b.air__rk16b_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k16c.air",
+  "entry": "rk16c_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.s.i32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 152,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k16c.air__rk16c_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k16c.air",
+  "entry": "rk16c_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k16c.air__rk16c_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k16d.air",
+  "entry": "rk16d_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 240,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k16d.air__rk16d_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k16d.air",
+  "entry": "rk16d_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k16d.air__rk16d_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k17.air",
+  "entry": "rk17_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.s.i32",
+   "air.convert.s.i32.f.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 432,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k17.air__rk17_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k17.air",
+  "entry": "rk17_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k17.air__rk17_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k17b.air",
+  "entry": "rk17b_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 184,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k17b.air__rk17b_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k17b.air",
+  "entry": "rk17b_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k17b.air__rk17b_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k17c.air",
+  "entry": "rk17c_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.s.i32",
+   "air.convert.s.i32.f.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 152,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k17c.air__rk17c_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k17c.air",
+  "entry": "rk17c_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k17c.air__rk17c_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k17e.air",
+  "entry": "rk17e_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.u.i32.f.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 160,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k17e.air__rk17e_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k17e.air",
+  "entry": "rk17e_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k17e.air__rk17e_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k18.air",
+  "entry": "rk18_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 112,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k18.air__rk18_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k18.air",
+  "entry": "rk18_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k18.air__rk18_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k18c.air",
+  "entry": "rk18c_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 168,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k18c.air__rk18c_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k18c.air",
+  "entry": "rk18c_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k18c.air__rk18c_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k18d.air",
+  "entry": "rk18d_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 152,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k18d.air__rk18d_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k18d.air",
+  "entry": "rk18d_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k18d.air__rk18d_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k18e.air",
+  "entry": "rk18e_fs",
+  "stage": "fragment",
+  "category": "legalization-error",
+  "message": "a static initializer that is not a function-constant copy"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k18e.air",
+  "entry": "rk18e_vs",
+  "stage": "vertex",
+  "category": "legalization-error",
+  "message": "a static initializer that is not a function-constant copy"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k18f.air",
+  "entry": "rk18f_fs",
+  "stage": "fragment",
+  "category": "legalization-error",
+  "message": "constant-space global without a value: _Z9rk18f_opt.MTL_FC_INIT_1_i"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k18f.air",
+  "entry": "rk18f_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k18f.air__rk18f_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k21.air",
+  "entry": "rk21_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.u.i32.f.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 136,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k21.air__rk21_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k21.air",
+  "entry": "rk21_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k21.air__rk21_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k21b.air",
+  "entry": "rk21b_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 112,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k21b.air__rk21b_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k21b.air",
+  "entry": "rk21b_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k21b.air__rk21b_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k21c.air",
+  "entry": "rk21c_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 152,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k21c.air__rk21c_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k21c.air",
+  "entry": "rk21c_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k21c.air__rk21c_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k22a.air",
+  "entry": "rk22a_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 160,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k22a.air__rk22a_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k22a.air",
+  "entry": "rk22a_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k22a.air__rk22a_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k22b.air",
+  "entry": "rk22b_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 192,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k22b.air__rk22b_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k22b.air",
+  "entry": "rk22b_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k22b.air__rk22b_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k22c.air",
+  "entry": "rk22c_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k22c.air__rk22c_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k22c.air",
+  "entry": "rk22c_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k22c.air__rk22c_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k22d.air",
+  "entry": "rk22d_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.s.i16"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 88,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k22d.air__rk22d_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k22d.air",
+  "entry": "rk22d_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k22d.air__rk22d_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k23a.air",
+  "entry": "rk23a_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 96,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k23a.air__rk23a_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k23a.air",
+  "entry": "rk23a_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k23a.air__rk23a_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k23b.air",
+  "entry": "rk23b_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.v4f32.f.v4f16",
+   "air.sample_texture_2d.v4f16"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 96,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k23b.air__rk23b_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k23b.air",
+  "entry": "rk23b_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k23b.air__rk23b_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k23c.air",
+  "entry": "rk23c_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.v4f32.f.v4f16",
+   "air.sample_texture_2d.v4f16"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 96,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k23c.air__rk23c_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k23c.air",
+  "entry": "rk23c_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k23c.air__rk23c_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k23d.air",
+  "entry": "rk23d_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 128,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k23d.air__rk23d_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k23d.air",
+  "entry": "rk23d_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k23d.air__rk23d_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k23e.air",
+  "entry": "rk23e_fs",
+  "stage": "fragment",
+  "category": "legalization-error",
+  "message": "a static initializer with control flow"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k23e.air",
+  "entry": "rk23e_vs",
+  "stage": "vertex",
+  "category": "legalization-error",
+  "message": "a static initializer with control flow"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k24.air",
+  "entry": "rk24_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k24.air__rk24_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k24.air",
+  "entry": "rk24a_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 80,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k24.air__rk24a_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k24.air",
+  "entry": "rk24b_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k24.air__rk24b_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k26.air",
+  "entry": "rk26_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.s.v2i32.f.v2f32",
+   "air.floor.v2f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 360,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k26.air__rk26_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k26.air",
+  "entry": "rk26_textvs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k26.air__rk26_textvs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k26.air",
+  "entry": "rk26_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k26.air__rk26_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k29.air",
+  "entry": "rk29_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k29.air__rk29_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k29.air",
+  "entry": "rk29_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 200,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k29.air__rk29_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k29.air",
+  "entry": "rk29ab_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 208,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k29.air__rk29ab_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k30.air",
+  "entry": "rk30_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k30.air__rk30_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k30.air",
+  "entry": "rk30a_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.convert.u.i32.f.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 120,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k30.air__rk30a_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k30.air",
+  "entry": "rk30b_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.u.i32.f.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 104,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k30.air__rk30b_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k30.air",
+  "entry": "rk30s_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.convert.u.i32.f.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 96,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k30.air__rk30s_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k30.air",
+  "entry": "rk30w_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.convert.u.i32.f.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k30.air__rk30w_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k31.air",
+  "entry": "rk31c_fs",
+  "stage": "fragment",
+  "category": "pending-resource",
+  "message": "a texture or sampler handle used as data (argument buffer or stored pointer)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k31.air",
+  "entry": "rk31l_fs",
+  "stage": "fragment",
+  "category": "pending-resource",
+  "message": "a texture or sampler handle used as data (argument buffer or stored pointer)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k31.air",
+  "entry": "rk31l_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_k31.air__rk31l_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k31_fx.air",
+  "entry": "rk31l_fx",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k31c_fx.air",
+  "entry": "rk31c_fx",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_k31md_fx.air",
+  "entry": "rk31l_fx",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_kept.air",
+  "entry": "rk_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.convert.u.i32.f.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 104,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_kept.air__rk_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_kept.air",
+  "entry": "rk_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_kept.air__rk_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_kept2.air",
+  "entry": "rk2_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_kept2.air__rk2_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_kept2.air",
+  "entry": "rkg_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i16",
+   "air.convert.f.f32.u.i32",
+   "air.convert.u.i32.f.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 120,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_kept2.air__rkg_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_kept2.air",
+  "entry": "rkm_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.convert.u.i32.f.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 192,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_kept2.air__rkm_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_link.air",
+  "entry": "rl_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_link.air__rl_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_link.air",
+  "entry": "rl_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 88,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_link.air__rl_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_linkctor.air",
+  "entry": "rlc_fs",
+  "stage": "fragment",
+  "category": "legalization-error",
+  "message": "a static initializer that is not a function-constant copy"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_linkctor.air",
+  "entry": "rlc_vs",
+  "stage": "vertex",
+  "category": "legalization-error",
+  "message": "a static initializer that is not a function-constant copy"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_linkctor_fx.air",
+  "entry": "rlc_fx",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_linkpix.air",
+  "entry": "rlp_fs",
+  "stage": "fragment",
+  "category": "pending-resource",
+  "message": "a texture or sampler handle used as data (argument buffer or stored pointer)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_linkpix.air",
+  "entry": "rlp_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_linkpix.air__rlp_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_linkpix_fx.air",
+  "entry": "rlp_fx",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_linksamp.air",
+  "entry": "rls_fs",
+  "stage": "fragment",
+  "category": "pending-resource",
+  "message": "a texture or sampler handle used as data (argument buffer or stored pointer)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_linksamp.air",
+  "entry": "rls_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_linksamp.air__rls_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_linksamp_fx.air",
+  "entry": "rls_fx",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_mesh.air",
+  "entry": "mq_frag",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_mesh.air__mq_frag.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_mesh.air",
+  "entry": "mq_mesh",
+  "stage": "mesh",
+  "category": "pending-stage",
+  "message": "mesh functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_mesh.air",
+  "entry": "mq_mesho",
+  "stage": "mesh",
+  "category": "pending-stage",
+  "message": "mesh functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_mesh.air",
+  "entry": "mq_obj",
+  "stage": "object",
+  "category": "pending-stage",
+  "message": "object functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_meshfc.air",
+  "entry": "mf_frag",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_meshfc.air__mf_frag.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_meshfc.air",
+  "entry": "mf_mesh",
+  "stage": "mesh",
+  "category": "pending-stage",
+  "message": "mesh functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_meshin.air",
+  "entry": "mi_frag",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 80,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_meshin.air__mi_frag.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_meshin.air",
+  "entry": "mi_mesh",
+  "stage": "mesh",
+  "category": "pending-stage",
+  "message": "mesh functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_minlod.air",
+  "entry": "rml_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.dfdx.v2f32",
+   "air.dfdy.v2f32",
+   "air.sample_texture_2d.v4f32",
+   "air.sample_texture_2d_grad.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 88,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_minlod.air__rml_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_minlod.air",
+  "entry": "rml_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_minlod.air__rml_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_mrt.air",
+  "entry": "rm_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_mrt.air__rm_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_mrt.air",
+  "entry": "rm_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_mrt.air__rm_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_nofrag.air",
+  "entry": "rnf_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_nofrag.air__rnf_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_oob.air",
+  "entry": "ro_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.u.v2i32.f.v2f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_oob.air__ro_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_oob.air",
+  "entry": "ro_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_oob.air__ro_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_oob2.air",
+  "entry": "ro2_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i8",
+   "air.convert.u.v2i32.f.v2f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 128,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_oob2.air__ro2_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_oob2.air",
+  "entry": "ro2_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 136,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_oob2.air__ro2_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_pixfrag.air",
+  "entry": "rpf_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.sample_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "sampler"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 80,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_pixfrag.air__rpf_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_pixfrag.air",
+  "entry": "rpf_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_pixfrag.air__rpf_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_points.air",
+  "entry": "rpt_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_points.air__rpt_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_points.air",
+  "entry": "rpt_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_points.air__rpt_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_primid.air",
+  "entry": "rq_fs",
+  "stage": "fragment",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.primitive_id"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_primid.air",
+  "entry": "rq_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_primid.air__rq_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_rleblit.air",
+  "entry": "rbl_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i8",
+   "air.convert.s.i32.f.f32",
+   "air.floor.f32",
+   "air.fmin.f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 88,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_rleblit.air__rbl_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_rleblit.air",
+  "entry": "rbl_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 232,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_rleblit.air__rbl_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_rog.air",
+  "entry": "rrog_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.u.v2i32.f.v2f32",
+   "air.write_texture_2d.v4f32"
+  ],
+  "resources": [
+   "input_attachment",
+   "image",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 120,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_rog.air__rrog_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_rog.air",
+  "entry": "rrog_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_rog.air__rrog_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_spos.air",
+  "entry": "rsp_fs",
+  "stage": "fragment",
+  "category": "pending-intrinsic",
+  "message": "AIR intrinsic not supported yet: air.get_sample_position.v2f32"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_spos.air",
+  "entry": "rsp_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_spos.air__rsp_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_stage_in.air",
+  "entry": "rs_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 128,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_stage_in.air__rs_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_stage_in.air",
+  "entry": "rs_vs",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v4f32.u.v4i8"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 88,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_stage_in.air__rs_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_stencil.air",
+  "entry": "rst_fs",
+  "stage": "fragment",
+  "category": "pending-metadata",
+  "message": "output not translated yet: air.stencil"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_stencil.air",
+  "entry": "rst_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_stencil.air__rst_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_tess.air",
+  "entry": "tq_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 80,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_tess.air__tq_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_tess.air",
+  "entry": "tq_vs",
+  "stage": "vertex",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.patch_control_point_input"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_tess.air",
+  "entry": "tt_factors",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 96,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_tess.air__tt_factors.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_tess.air",
+  "entry": "tt_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_tess.air__tt_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_tess.air",
+  "entry": "tt_vs",
+  "stage": "vertex",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.patch_control_point_input"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_texlocal.air",
+  "entry": "rtl_fs",
+  "stage": "fragment",
+  "category": "pending-resource",
+  "message": "a texture or sampler handle used as data (argument buffer or stored pointer)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_texlocal.air",
+  "entry": "rtl_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_texlocal.air__rtl_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_texture.air",
+  "entry": "rt_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.sample_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "sampler"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_texture.air__rt_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_texture.air",
+  "entry": "rt_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_texture.air__rt_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_tile.air",
+  "entry": "rt_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.floor.f32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 32,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_tile.air__rt_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_tile.air",
+  "entry": "rt_tile",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_tile.air",
+  "entry": "rt_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_tile.air__rt_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_tile_ms.air",
+  "entry": "rtm_fs",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 24,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_tile_ms.air__rtm_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_tile_ms.air",
+  "entry": "rtm_tile",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_tile_ms.air",
+  "entry": "rtm_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_tile_ms.air__rtm_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_vpidx.air",
+  "entry": "rvp_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 24,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_vpidx.air__rvp_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal-render/r_vpidx.air",
+  "entry": "rvp_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal-render__r_vpidx.air__rvp_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ab_encoder.air",
+  "entry": "ab_encoder",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "sample not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ab_kernel.air",
+  "entry": "ab_kernel",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "sample not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/agg_ops.air",
+  "entry": "agg_ops",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 352,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__agg_ops.air__agg_ops.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/align_guard.air",
+  "entry": "align_copy",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__align_guard.air__align_copy.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/atomic_float.air",
+  "entry": "atomic_float",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.atomic.global.add.f32",
+   "air.atomic.global.add.u.i32",
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 80,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__atomic_float.air__atomic_float.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/coherent.air",
+  "entry": "coherent_k",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.load.device_coherent.f32.p1f32",
+   "air.load.device_coherent.i32.p1i32",
+   "air.store.device_coherent.f32.p1f32",
+   "air.store.device_coherent.i32.p1i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 96,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__coherent.air__coherent_k.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/const_table.air",
+  "entry": "const_table",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.s.i16",
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 216,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__const_table.air__const_table.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/conv.air",
+  "entry": "conv",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f16.s.i32",
+   "air.convert.f.f32.s.i32",
+   "air.convert.f.f32.u.i32",
+   "air.convert.s.i32.f.f16",
+   "air.convert.s.i32.f.f32",
+   "air.convert.u.i32.f.f32",
+   "air.fabs.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 152,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__conv.air__conv.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/conv_edge.air",
+  "entry": "conv_edge",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.s.i32.f.f32",
+   "air.convert.u.i32.f.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 88,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__conv_edge.air__conv_edge.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ctrl_flow.air",
+  "entry": "ctrl_flow",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 240,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__ctrl_flow.air__ctrl_flow.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/dev_atomics.air",
+  "entry": "dev_atomics",
+  "stage": "kernel",
+  "category": "legalization-error",
+  "message": "result type of air.atomic.global.cmpxchg.weak.i32"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/fc_argindex.air",
+  "entry": "fc_argindex",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "buffer without location_index"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/fc_gate.air",
+  "entry": "fc_gate",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__fc_gate.air__fc_gate.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/fc_gate28.air",
+  "entry": "fc_gate28",
+  "stage": "kernel",
+  "category": "legalization-error",
+  "message": "a static initializer with control flow"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/fc_kernel.air",
+  "entry": "fc_kernel",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 80,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__fc_kernel.air__fc_kernel.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/fc_nogate.air",
+  "entry": "fc_nogate",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__fc_nogate.air__fc_nogate.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/fc_pair.air",
+  "entry": "fc_pair",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__fc_pair.air__fc_pair.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/fc_refuse.air",
+  "entry": "fc_refuse",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__fc_refuse.air__fc_refuse.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/fc_texture.air",
+  "entry": "fc_texture",
+  "stage": "kernel",
+  "category": "pending-intrinsic",
+  "message": "AIR intrinsic not supported yet: air.sincos.f32"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/fc_vec.air",
+  "entry": "fc_vec",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "function constant 5 of a vector/struct type"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/fmath.air",
+  "entry": "fmath",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.cos.f32",
+   "air.exp.f32",
+   "air.fabs.f32",
+   "air.floor.f32",
+   "air.fma.f32",
+   "air.fmax.f32",
+   "air.fmin.f32",
+   "air.log2.f32",
+   "air.rsqrt.f32",
+   "air.sin.f32",
+   "air.sqrt.f32",
+   "air.tanh.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 144,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__fmath.air__fmath.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/fmath_precise.air",
+  "entry": "fmath_precise",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.cos.f32",
+   "air.exp.f32",
+   "air.fabs.f32",
+   "air.floor.f32",
+   "air.fma.f32",
+   "air.fmax.f32",
+   "air.fmin.f32",
+   "air.log2.f32",
+   "air.rsqrt.f32",
+   "air.sin.f32",
+   "air.sqrt.f32",
+   "air.tanh.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 144,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__fmath_precise.air__fmath_precise.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/grid2d.air",
+  "entry": "grid2d",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 168,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__grid2d.air__grid2d.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/grid3d.air",
+  "entry": "grid3d",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 144,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__grid3d.air__grid3d.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ib_refuse.air",
+  "entry": "ib_refuse",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ib_slice.air",
+  "entry": "ib_cross",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ib_slice.air",
+  "entry": "ib_layer",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ib_slice.air",
+  "entry": "ib_own",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ib_slice.air",
+  "entry": "ib_region",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ib_slice.air",
+  "entry": "ib_rtsize",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ib_slice.air",
+  "entry": "ib_scale2",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ib_slice.air",
+  "entry": "ib_uint",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ib_slice.air",
+  "entry": "ib_whole_nt",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ib_slice.air",
+  "entry": "ib_whole_t",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ib_slice.air",
+  "entry": "ib_widen",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/imath.air",
+  "entry": "imath",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.abs.s.i32",
+   "air.clz.i32",
+   "air.ctz.i32",
+   "air.max.s.i32",
+   "air.max.u.i32",
+   "air.min.s.i32",
+   "air.min.u.i32",
+   "air.mul_hi.u.i32",
+   "air.popcount.i32",
+   "air.rotate.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 224,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__imath.air__imath.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/k31_vft.air",
+  "entry": "k31_vft",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.visible_function_table"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/k31_vft_fx.air",
+  "entry": "k31_va",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/k31_vft_fx.air",
+  "entry": "k31_vb",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/loop_phi.air",
+  "entry": "loop_phi",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.max.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 208,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__loop_phi.air__loop_phi.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/lv_write.air",
+  "entry": "lv_array",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "write to a mip level other than 0"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/lv_write.air",
+  "entry": "lv_lanes",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/lv_write.air",
+  "entry": "lv_loop",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "write to a mip level other than 0"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/lv_write.air",
+  "entry": "lv_one",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "write to a mip level other than 0"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/lv_write.air",
+  "entry": "lv_slice",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.imageblock"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/mad_sat.air",
+  "entry": "mad_sat_k",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.mad_sat.s.i32",
+   "air.mad_sat.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 376,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__mad_sat.air__mad_sat_k.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/mad_sat.air",
+  "entry": "mad_sat_v",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.mad_sat.s.v4i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 256,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__mad_sat.air__mad_sat_v.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/mat_const.air",
+  "entry": "mat_const",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.s.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 208,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__mat_const.air__mat_const.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/math_lib.air",
+  "entry": "math_lib",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.abs_diff.s.i32",
+   "air.acos.f32",
+   "air.add_sat.s.i32",
+   "air.asin.f32",
+   "air.atan2.f32",
+   "air.ceil.f32",
+   "air.clamp.f32",
+   "air.convert.f.f32.u.i1",
+   "air.exp2.f32",
+   "air.extract_bits.s.i32",
+   "air.extract_bits.u.i32",
+   "air.fabs.f32",
+   "air.fma.f16",
+   "air.fmod.f32",
+   "air.fract.f32",
+   "air.hadd.u.i32",
+   "air.insert_bits.u.i32",
+   "air.log.f32",
+   "air.mad24.s.i32",
+   "air.mix.f32",
+   "air.pow.f32",
+   "air.reverse_bits.i32",
+   "air.rhadd.s.i32",
+   "air.round.f32",
+   "air.saturate.f32",
+   "air.sign.f32",
+   "air.sinh.f32",
+   "air.sub_sat.s.i32",
+   "air.trunc.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 352,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__math_lib.air__math_lib.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/metal_edge.air",
+  "entry": "minmax_nan",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.clamp.f32",
+   "air.fast_fmin.f32",
+   "air.fmax.f32",
+   "air.fmax3.f32",
+   "air.fmedian3.f32",
+   "air.fmin.f32",
+   "air.fmin3.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 104,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__metal_edge.air__minmax_nan.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/metal_edge.air",
+  "entry": "narrow_exact",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 80,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__metal_edge.air__narrow_exact.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/metal_edge.air",
+  "entry": "pow_edge",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.pow.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 88,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__metal_edge.air__pow_edge.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/metal_edge.air",
+  "entry": "round_edge",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.round.f16",
+   "air.round.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 88,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__metal_edge.air__round_edge.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/narrow.air",
+  "entry": "narrow",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 160,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__narrow.air__narrow.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/oob_kernel.air",
+  "entry": "oob_kernel",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i16"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 104,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__oob_kernel.air__oob_kernel.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/pack.air",
+  "entry": "pack",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f32.f.v3f16",
+   "air.ldexp.f32",
+   "air.ldexp.v4f32",
+   "air.pack.snorm2x16.v2f32",
+   "air.pack.snorm4x8.v4f32",
+   "air.pack.unorm2x16.v2f32",
+   "air.pack.unorm4x8.v4f32",
+   "air.unpack.snorm2x16.v2f32",
+   "air.unpack.snorm4x8.v4f32",
+   "air.unpack.unorm2x16.v2f16",
+   "air.unpack.unorm2x16.v2f32",
+   "air.unpack.unorm4x8.v4f16",
+   "air.unpack.unorm4x8.v4f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 512,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__pack.air__pack.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/pack565_bias.air",
+  "entry": "pack565",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.pack.unorm.rgb565.v3f16",
+   "air.pack.unorm.rgb565.v3f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 120,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__pack565_bias.air__pack565.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/pack565_bias.air",
+  "entry": "sample_bias_k",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 104,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__pack565_bias.air__sample_bias_k.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/ptr_ops.air",
+  "entry": "ptr_ops",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.u.i32.f.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "nvidia-compiler-error",
+  "message": "exit 0; reload rc=0; compile rc=0"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/sgmat.air",
+  "entry": "sgmat_mac",
+  "stage": "kernel",
+  "category": "pending-intrinsic",
+  "message": "AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_init_diag.v64f32.f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_init_filled.v64f32.f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_load.v64f32.p1f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f32.v64f32.v64f32; AIR intrinsic not supported yet: air.simdgroup_matrix_8x8_store.v64f32.p1f32"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/simd_builtins.air",
+  "entry": "simd_builtins",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 136,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__simd_builtins.air__simd_builtins.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/simd_fill.air",
+  "entry": "simd_fill",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.quadgroups_per_threadgroup"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/simd_funcs.air",
+  "entry": "simd_funcs",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.simd_all",
+   "air.simd_any",
+   "air.simd_ballot.i64",
+   "air.simd_broadcast.u.i32",
+   "air.simd_max.u.i32",
+   "air.simd_min.u.i32",
+   "air.simd_prefix_exclusive_sum.u.i32",
+   "air.simd_prefix_inclusive_sum.f32",
+   "air.simd_shuffle.u.i32",
+   "air.simd_shuffle_down.u.i32",
+   "air.simd_sum.f32",
+   "air.simd_sum.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 520,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__simd_funcs.air__simd_funcs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/stage_in_k.air",
+  "entry": "stage_in_k",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "stage_in of a kernel or patch input"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/struct_buf.air",
+  "entry": "struct_buf",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.dot.v3f32",
+   "air.sqrt.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 536,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__struct_buf.air__struct_buf.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/switch.air",
+  "entry": "switch_case",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 248,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__switch.air__switch_case.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_aref.air",
+  "entry": "tex_aref",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "texture type array<texture2d<float, sample>, 4>"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_argpixel.air",
+  "entry": "tex_argpixel",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.sample_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "sampler",
+   "sampler",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 136,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_argpixel.air__tex_argpixel.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_array3d.air",
+  "entry": "tex_array3d",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.get_read_sampler",
+   "air.read_texture_2d_array.v4f32",
+   "air.read_texture_3d.v4f32",
+   "air.write_texture_2d_array.u.v4i32",
+   "air.write_texture_3d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "texture",
+   "image",
+   "image",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 152,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_array3d.air__tex_array3d.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_arrays.air",
+  "entry": "tex_arrays",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "texture type array<texture2d<float, sample>, 4>"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_bicubic.air",
+  "entry": "tex_bicubic",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.sample_texture_1d.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "texture",
+   "table",
+   "push",
+   "sampler",
+   "sampler",
+   "sampler",
+   "sampler",
+   "sampler",
+   "sampler"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 232,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_bicubic.air__tex_bicubic.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_buffer.air",
+  "entry": "tex_buffer",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.u.i32.f.f32",
+   "air.get_read_sampler",
+   "air.read_texture_buffer_1d.v4f32",
+   "air.write_texture_buffer_1d.u.v4i32"
+  ],
+  "resources": [
+   "texture",
+   "image",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_buffer.air__tex_buffer.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_choice.air",
+  "entry": "tex_choice",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "texture read not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_choice.air",
+  "entry": "tex_choice_null",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "texture read not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_choice.air",
+  "entry": "tex_null_tbuf",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "texture read not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_cube.air",
+  "entry": "tex_cube",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.u.i32.f.f32",
+   "air.sample_texture_2d_array.v4f32",
+   "air.sample_texture_cube.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "texture",
+   "sampler",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 128,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_cube.air__tex_cube.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_cube_rw.air",
+  "entry": "tex_cube_arrw",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "write to a mip level other than 0"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_cube_rw.air",
+  "entry": "tex_cube_rd",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.get_read_sampler",
+   "air.get_width_texture_cube",
+   "air.read_texture_2d_array.u.v4i32",
+   "air.read_texture_2d_array.v4f32",
+   "air.read_texture_cube.u.v4i32",
+   "air.read_texture_cube.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "texture",
+   "texture",
+   "texture",
+   "texture",
+   "texture",
+   "table",
+   "push"
+  ],
+  "category": "nvidia-compiler-error",
+  "message": "exit -4; reload rc=0; compile rc=?"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_cube_rw.air",
+  "entry": "tex_cube_rwk",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "write to a mip level other than 0"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_cube_write.air",
+  "entry": "tex_cube_write",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "write to a mip level other than 0"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_depth.air",
+  "entry": "tex_depth",
+  "stage": "kernel",
+  "category": "pending-intrinsic",
+  "message": "texture operation air.read_depth_2d.f32"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_depth_ms.air",
+  "entry": "tdm_fs",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 16,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_depth_ms.air__tdm_fs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_depth_ms.air",
+  "entry": "tdm_vs",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_depth_ms.air__tdm_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_depth_ms.air",
+  "entry": "tex_depth_asize",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.get_array_size_depth_2d_array"
+  ],
+  "resources": [
+   "texture",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 16,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_depth_ms.air__tex_depth_asize.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_depth_ms.air",
+  "entry": "tex_depth_ms",
+  "stage": "kernel",
+  "category": "pending-intrinsic",
+  "message": "texture operation air.read_depth_2d_ms.f32; texture operation air.read_depth_2d_ms_array.f32"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_fence.air",
+  "entry": "tex_fence",
+  "stage": "kernel",
+  "category": "pending-intrinsic",
+  "message": "AIR intrinsic not supported yet: air.fence_texture_2d"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_gather_depth.air",
+  "entry": "tex_gather_depth",
+  "stage": "kernel",
+  "category": "pending-intrinsic",
+  "message": "gather with an offset"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_intsample.air",
+  "entry": "tex_intsample",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.sample_texture_2d.u.v4i32",
+   "air.saturate.v2f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "table",
+   "push",
+   "sampler",
+   "sampler",
+   "sampler",
+   "sampler"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 208,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_intsample.air__tex_intsample.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_ms.air",
+  "entry": "tex_ms",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.get_height_texture_2d_ms",
+   "air.get_num_samples_texture_2d_ms",
+   "air.get_read_sampler",
+   "air.get_width_texture_2d_ms",
+   "air.read_texture_2d_ms.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 176,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_ms.air__tex_ms.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_null.air",
+  "entry": "tex_null",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "texture query not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_null.air",
+  "entry": "tex_null_tb",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "texture query not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_offset.air",
+  "entry": "tex_offset",
+  "stage": "kernel",
+  "category": "pending-intrinsic",
+  "message": "gather with an offset; sample with a run-time offset"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_pixborder.air",
+  "entry": "tex_pixborder",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.sample_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "table",
+   "push",
+   "sampler"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 80,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_pixborder.air__tex_pixborder.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_pixel.air",
+  "entry": "tex_pixel",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.sample_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "table",
+   "push",
+   "sampler",
+   "sampler",
+   "sampler"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 136,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_pixel.air__tex_pixel.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_pixel_array.air",
+  "entry": "tex_pixel_array",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.is_uniform.i32",
+   "air.sample_texture_2d_array.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "table",
+   "push",
+   "sampler"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 120,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_pixel_array.air__tex_pixel_array.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_pixmodes.air",
+  "entry": "tex_pixmodes",
+  "stage": "kernel",
+  "category": "pending-intrinsic",
+  "message": "gather with an offset"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_pixwrap.air",
+  "entry": "tex_pixwrap",
+  "stage": "kernel",
+  "category": "pending-intrinsic",
+  "message": "gather with an offset"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_query.air",
+  "entry": "tex_query",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.get_array_size_texture_2d_array",
+   "air.get_depth_texture_3d",
+   "air.get_height_texture_2d",
+   "air.get_height_texture_2d_array",
+   "air.get_num_mip_levels_texture_2d",
+   "air.get_width_texture_2d",
+   "air.get_width_texture_2d_array",
+   "air.get_width_texture_3d",
+   "air.get_width_texture_buffer_1d"
+  ],
+  "resources": [
+   "texture",
+   "texture",
+   "texture",
+   "image",
+   "texture",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_query.air__tex_query.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_read.air",
+  "entry": "tex_read",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.v4f32.f.v4f16",
+   "air.get_read_sampler",
+   "air.read_texture_2d.u.v4i32",
+   "air.read_texture_2d.v4f16",
+   "air.read_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "texture",
+   "texture",
+   "texture",
+   "texture",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 216,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_read.air__tex_read.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_sample.air",
+  "entry": "tex_sample",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.gather_texture_2d.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "sampler",
+   "sampler",
+   "table",
+   "push",
+   "sampler"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 200,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_sample.air__tex_sample.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_tbarray.air",
+  "entry": "tex_tbarray",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "texture type array<texture_buffer<float, read>, 3>"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_warrays.air",
+  "entry": "tex_warrays",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "texture type array<texture2d<float, write>, 3>"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tex_write.air",
+  "entry": "tex_write",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.v2f32.u.v2i32",
+   "air.get_read_sampler",
+   "air.read_texture_2d.u.v4i32",
+   "air.write_texture_2d.u.v4i32",
+   "air.write_texture_2d.v4f16",
+   "air.write_texture_2d.v4f32"
+  ],
+  "resources": [
+   "image",
+   "image",
+   "image",
+   "image",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 104,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tex_write.air__tex_write.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tg_arg.air",
+  "entry": "tg_arg",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 112,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tg_arg.air__tg_arg.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tg_atomics.air",
+  "entry": "tg_atomics",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.atomic.local.add.u.i32",
+   "air.atomic.local.load.i32",
+   "air.atomic.local.max.u.i32",
+   "air.atomic.local.store.i32",
+   "air.atomic.local.xor.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 248,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tg_atomics.air__tg_atomics.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tg_reduce.air",
+  "entry": "tg_reduce",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 168,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tg_reduce.air__tg_reduce.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/tg_transpose.air",
+  "entry": "tg_transpose",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push",
+   "shared",
+   "shared"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 216,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__tg_transpose.air__tg_transpose.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/thread_array.air",
+  "entry": "thread_array",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 208,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__thread_array.air__thread_array.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/u2f_frac.air",
+  "entry": "u2f_frac",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i16",
+   "air.convert.f.f32.u.i8"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 80,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__u2f_frac.air__u2f_frac.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/unpack565.air",
+  "entry": "unpack565",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.unpack.unorm.rgb565.v3f16",
+   "air.unpack.unorm.rgb565.v3f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 112,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__unpack565.air__unpack565.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/vec_ops.air",
+  "entry": "vec_ops",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.all.v4i1",
+   "air.any.v3i1",
+   "air.any.v4i1",
+   "air.convert.f.f32.u.i1",
+   "air.convert.s.v4i32.f.v4f32",
+   "air.convert.s.v4i32.u.v4i8",
+   "air.convert.u.i32.f.f32",
+   "air.convert.u.v4i32.u.v4i8",
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.rsqrt.f32",
+   "air.sqrt.f32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 656,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__vec_ops.air__vec_ops.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/vft_fx.air",
+  "entry": "vft_a",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/vft_fx.air",
+  "entry": "vft_b",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/vft_fx.air",
+  "entry": "vft_c",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/vft_k.air",
+  "entry": "vft_h",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.visible_function_table"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/vft_k.air",
+  "entry": "vft_k",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.visible_function_table"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/vft_tex.air",
+  "entry": "vft_tex",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.visible_function_table"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/vft_tex_fx.air",
+  "entry": "rbx_mix",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/vft_tex_fx.air",
+  "entry": "rbx_read",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/vft_tex_fx.air",
+  "entry": "rbx_tint",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/vis_k.air",
+  "entry": "vis_k",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 152,
+  "nvuc": "nmd-pr36__tools__air-nir__metal__vis_k.air__vis_k.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/metal/vis_k_fx.air",
+  "entry": "visk_fx",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/rt/rt_card.air",
+  "entry": "rq_inst",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.instance_acceleration_structure"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/rt/rt_card.air",
+  "entry": "rq_more",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.instance_acceleration_structure"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/rt/rt_card.air",
+  "entry": "rq_prim",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.primitive_acceleration_structure"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/rt/rt_card.air",
+  "entry": "rt_gated",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.instance_acceleration_structure"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/rt/rt_card.air",
+  "entry": "rt_prim",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.primitive_acceleration_structure"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/rt/rt_card.air",
+  "entry": "rt_ptr3",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.convert.f.v3f32.f.v3f16"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 128,
+  "nvuc": "nmd-pr36__tools__air-nir__rt__rt_card.air__rt_ptr3.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/rt/rt_card.air",
+  "entry": "rt_trace",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.instance_acceleration_structure"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/rt/rt_card.air",
+  "entry": "rt_unused",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.instance_acceleration_structure"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/rt/tg_card.air",
+  "entry": "tg_fcsel",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 128,
+  "nvuc": "nmd-pr36__tools__air-nir__rt__tg_card.air__tg_fcsel.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/rt/tg_card.air",
+  "entry": "tg_half",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 136,
+  "nvuc": "nmd-pr36__tools__air-nir__rt__tg_card.air__tg_half.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/rt/tg_card.air",
+  "entry": "tg_merge",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 184,
+  "nvuc": "nmd-pr36__tools__air-nir__rt__tg_card.air__tg_merge.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/air-nir/rt/tg_card.air",
+  "entry": "tg_mixed",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.wg.barrier"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 232,
+  "nvuc": "nmd-pr36__tools__air-nir__rt__tg_card.air__tg_mixed.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/debug-layer/dl_types.air",
+  "entry": "dl_types",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.get_read_sampler",
+   "air.read_texture_1d.v4f32",
+   "air.read_texture_1d_array.v4f32",
+   "air.read_texture_2d.v4f32",
+   "air.read_texture_2d_array.v4f32",
+   "air.read_texture_2d_ms.v4f32",
+   "air.read_texture_3d.v4f32",
+   "air.read_texture_buffer_1d.v4f32",
+   "air.sample_texture_cube.v4f32",
+   "air.sample_texture_cube_array.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "texture",
+   "texture",
+   "texture",
+   "texture",
+   "texture",
+   "texture",
+   "texture",
+   "texture",
+   "sampler",
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 112,
+  "nvuc": "nmd-pr36__tools__debug-layer__dl_types.air__dl_types.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/debug-layer/dl_vft.air",
+  "entry": "dl_a",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/debug-layer/dl_vft.air",
+  "entry": "dl_b",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/tools/debug-layer/dl_vft.air",
+  "entry": "dl_vft",
+  "stage": "kernel",
+  "category": "pending-metadata",
+  "message": "argument kind not translated yet: air.visible_function_table"
+ },
+ {
+  "module": "nmd-pr36/tools/fetch-direct/fd.air",
+  "entry": "fd_fill1",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 24,
+  "nvuc": "nmd-pr36__tools__fetch-direct__fd.air__fd_fill1.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fetch-direct/fd.air",
+  "entry": "fd_fill2",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__fetch-direct__fd.air__fd_fill2.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fetch-direct/fd.air",
+  "entry": "fd_fill3",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__fetch-direct__fd.air__fd_fill3.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fetch-direct/fd.air",
+  "entry": "fd_fill4",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 24,
+  "nvuc": "nmd-pr36__tools__fetch-direct__fd.air__fd_fill4.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fetch-direct/fd.air",
+  "entry": "fd_inplace",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.u.v2i32.f.v2f32",
+   "air.write_texture_2d.v4f16"
+  ],
+  "resources": [
+   "input_attachment",
+   "image"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 72,
+  "nvuc": "nmd-pr36__tools__fetch-direct__fd.air__fd_inplace.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fetch-direct/fd.air",
+  "entry": "fd_noatt",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "resources": [
+   "input_attachment",
+   "input_attachment",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 128,
+  "nvuc": "nmd-pr36__tools__fetch-direct__fd.air__fd_noatt.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fetch-direct/fd.air",
+  "entry": "fd_pathblit",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.fabs.f16"
+  ],
+  "resources": [
+   "input_attachment",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 88,
+  "nvuc": "nmd-pr36__tools__fetch-direct__fd.air__fd_pathblit.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fetch-direct/fd.air",
+  "entry": "fd_read1f",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "input_attachment",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 56,
+  "nvuc": "nmd-pr36__tools__fetch-direct__fd.air__fd_read1f.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fetch-direct/fd.air",
+  "entry": "fd_read1h",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "input_attachment",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 64,
+  "nvuc": "nmd-pr36__tools__fetch-direct__fd.air__fd_read1h.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fetch-direct/fd.air",
+  "entry": "fd_read2",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "resources": [
+   "input_attachment",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 128,
+  "nvuc": "nmd-pr36__tools__fetch-direct__fd.air__fd_read2.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fetch-direct/fd.air",
+  "entry": "fd_read4",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32",
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "resources": [
+   "input_attachment",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 96,
+  "nvuc": "nmd-pr36__tools__fetch-direct__fd.air__fd_read4.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fetch-direct/fd.air",
+  "entry": "fd_read4f",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "input_attachment",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 80,
+  "nvuc": "nmd-pr36__tools__fetch-direct__fd.air__fd_read4f.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fetch-direct/fd.air",
+  "entry": "fd_vs",
+  "stage": "vertex",
+  "air_intrinsics": [],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 136,
+  "nvuc": "nmd-pr36__tools__fetch-direct__fd.air__fd_vs.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fixtures/integer_texture_handle.air",
+  "entry": "fs",
+  "stage": "fragment",
+  "category": "pending-resource",
+  "message": "sample not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/fixtures/webgpu_msaa_resolve.air",
+  "entry": "mip_query",
+  "stage": "fragment",
+  "category": "pending-resource",
+  "message": "texture query not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/fixtures/webgpu_msaa_resolve.air",
+  "entry": "msaa_fill",
+  "stage": "fragment",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 24,
+  "nvuc": "nmd-pr36__tools__fixtures__webgpu_msaa_resolve.air__msaa_fill.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fixtures/webgpu_msaa_resolve.air",
+  "entry": "msaa_fullscreen",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "nmd-pr36__tools__fixtures__webgpu_msaa_resolve.air__msaa_fullscreen.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/fixtures/webgpu_msaa_resolve.air",
+  "entry": "msaa_query",
+  "stage": "fragment",
+  "category": "pending-resource",
+  "message": "texture query not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/fixtures/webgpu_msaa_resolve.air",
+  "entry": "msaa_resolve",
+  "stage": "fragment",
+  "category": "pending-resource",
+  "message": "texture read not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/oracle_storage_clear.air",
+  "entry": "clear_main",
+  "stage": "kernel",
+  "category": "pending-resource",
+  "message": "texture write not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument buffers and dynamic selection of textures need the heap path)"
+ },
+ {
+  "module": "nmd-pr36/tools/oracles/macos26_gaps/gaps26.air",
+  "entry": "fs_red",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 16,
+  "nvuc": "nmd-pr36__tools__oracles__macos26_gaps__gaps26.air__fs_red.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/oracles/macos26_gaps/gaps26.air",
+  "entry": "fs_two",
+  "stage": "fragment",
+  "air_intrinsics": [],
+  "resources": [],
+  "category": "compiled-unverified",
+  "instructions": 24,
+  "nvuc": "nmd-pr36__tools__oracles__macos26_gaps__gaps26.air__fs_two.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/oracles/macos26_gaps/gaps26.air",
+  "entry": "fs_v",
+  "stage": "vertex",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 40,
+  "nvuc": "nmd-pr36__tools__oracles__macos26_gaps__gaps26.air__fs_v.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/oracles/macos26_gaps/gaps26.air",
+  "entry": "k_fill",
+  "stage": "kernel",
+  "air_intrinsics": [],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "nmd-pr36__tools__oracles__macos26_gaps__gaps26.air__k_fill.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/oracles/macos26_gaps/gaps26.air",
+  "entry": "k_read",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.get_read_sampler",
+   "air.read_texture_2d.v4f32"
+  ],
+  "resources": [
+   "texture",
+   "table"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 24,
+  "nvuc": "nmd-pr36__tools__oracles__macos26_gaps__gaps26.air__k_read.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/oracles/visible-fn-constants/kern.air",
+  "entry": "k",
+  "stage": "kernel",
+  "air_intrinsics": [
+   "air.convert.f.f32.u.i32"
+  ],
+  "resources": [
+   "table",
+   "push"
+  ],
+  "category": "compiled-unverified",
+  "instructions": 48,
+  "nvuc": "nmd-pr36__tools__oracles__visible-fn-constants__kern.air__k.nvuc"
+ },
+ {
+  "module": "nmd-pr36/tools/oracles/visible-fn-constants/vis.air",
+  "entry": "custom_fn",
+  "stage": "visible",
+  "category": "pending-stage",
+  "message": "visible functions are not translated yet"
+ },
+ {
+  "module": "nmd-pr36/translator/translator/tests/fixtures/shadow_pcf/shadow_pcf_gather_compare.air",
+  "entry": "fs_main_gather_compare",
+  "stage": "fragment",
+  "category": "pending-intrinsic",
+  "message": "texture operation air.gather_compare_depth_2d.f32"
+ }
+]

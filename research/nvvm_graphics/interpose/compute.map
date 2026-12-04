@@ -1,0 +1,5 @@
+# <model> <entry | spv:name | fnv:hex | *> <glvc>; @/ is this directory (air2nvvm-run.sh rewrites it)
+# first step: the three kernels whose NVuc matches the driver's in instruction count and memory operations (capture n4, exact SPIR-V by FNV-1a)
+5 fnv:bd210f5c2ea74714 @/integerOracle.glvc
+5 fnv:3d7292f41bf0bb57 @/atomicOracle.glvc
+5 fnv:5ca8a5575c85e050 @/specialize.glvc

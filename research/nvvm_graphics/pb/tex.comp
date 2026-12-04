@@ -1,0 +1,17 @@
+#version 450
+// P6 of test_pipeline_binary.c: texel buffers and a storage image at sparse bindings, so that binding parity and
+// the bank slot of an inline texture word disagree (the open w28 of research/nvvm_graphics/interpose/README.md)
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0, r32ui) uniform writeonly uimageBuffer t0;
+layout(set = 0, binding = 2, r32ui) uniform writeonly uimageBuffer t2;
+layout(set = 0, binding = 3, r32ui) uniform writeonly uimage2D i3;
+layout(set = 0, binding = 5, r32ui) uniform writeonly uimageBuffer t5;
+layout(push_constant) uniform P { uint mul; uint add; };
+void main() {
+    uint g = gl_GlobalInvocationID.x;
+    uint v = g * mul + add;
+    imageStore(t0, int(g), uvec4(v));
+    imageStore(t2, int(g), uvec4(v + 2u));
+    imageStore(i3, ivec2(int(g & 63u), int(g >> 6)), uvec4(v + 3u));
+    imageStore(t5, int(g), uvec4(v + 5u));
+}

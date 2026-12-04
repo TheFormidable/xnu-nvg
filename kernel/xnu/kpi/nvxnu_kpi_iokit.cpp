@@ -1,0 +1,658 @@
+/*
+ * XNU layer for NVIDIA's RM (K0e), D-K17: the parts of nvxnu_kpi.h that need IOKit's C++ classes (PCI devices,
+ * the platform's model, the matched device's resources and interrupts). Includes Kernel.framework only, never an NVIDIA header. Compiles only on the Mac:
+ *   xcrun clang++ -arch x86_64 -mkernel -std=gnu++17 -fno-rtti -fno-exceptions -fapple-kext -I kernel/xnu/include ...
+ */
+#include <IOKit/IOLib.h>
+#include <IOKit/IOLocks.h>
+#include <IOKit/IOService.h>
+#include <IOKit/IOPlatformExpert.h>
+#include <IOKit/IOBufferMemoryDescriptor.h>
+#include <IOKit/IOMemoryDescriptor.h>
+#include <IOKit/IODMACommand.h>
+#include <IOKit/IOWorkLoop.h>
+#include <IOKit/IOInterruptEventSource.h>
+#include <IOKit/pci/IOPCIDevice.h>
+#include <libkern/c++/OSData.h>
+#include <libkern/c++/OSIterator.h>
+
+extern "C" {
+#include "nvxnu_kpi.h"
+}
+
+/* The SDK marks the in-kernel IOPCIDevice "deprecated: use PCIDriverKit". PCIDriverKit is for user-space drivers; a
+ * kernel extension that owns a GPU has only this class, so the warning is silenced for this file alone. */
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+/* Every IOPCIDevice handed to the RM stays retained until nvxnu_kpi_pci_release_all (kext stop): the RM keeps the
+ * handle for the life of the device and never says when it is done with it. */
+#define NVXNU_PCI_MAX 32
+static IOPCIDevice *pci_held[NVXNU_PCI_MAX];
+static IOLock *pci_lock;
+
+static IOLock *pci_table_lock(void)
+{
+    if (pci_lock == NULL) {
+        IOLock *l = IOLockAlloc();
+        if (l != NULL && !OSCompareAndSwapPtr(NULL, l, (void * volatile *)&pci_lock))
+            IOLockFree(l);
+    }
+    return pci_lock;
+}
+
+/* macOS on x86 has one PCI segment; the domain must be 0. */
+extern "C" void *nvxnu_kpi_pci_find(unsigned int domain, unsigned int bus, unsigned int slot, unsigned int function,
+                                    unsigned short *vendor, unsigned short *device)
+{
+    IOPCIDevice *found = NULL;
+    OSIterator *it;
+    IOLock *l = pci_table_lock();
+    OSObject *o;
+    int i, free_slot = -1;
+
+    if (domain != 0 || l == NULL)
+        return NULL;
+    it = IOService::getMatchingServices(IOService::serviceMatching("IOPCIDevice"));
+    if (it == NULL)
+        return NULL;
+    while ((o = it->getNextObject()) != NULL) {
+        IOPCIDevice *d = OSDynamicCast(IOPCIDevice, o);
+        if (d != NULL && d->getBusNumber() == bus && d->getDeviceNumber() == slot &&
+            d->getFunctionNumber() == function) {
+            found = d;
+            break;
+        }
+    }
+    if (found == NULL) {
+        it->release();
+        return NULL;
+    }
+    IOLockLock(l);
+    for (i = 0; i < NVXNU_PCI_MAX; i++) {
+        if (pci_held[i] == found)
+            break;
+        if (pci_held[i] == NULL && free_slot < 0)
+            free_slot = i;
+    }
+    if (i == NVXNU_PCI_MAX) {
+        if (free_slot < 0) {
+            IOLockUnlock(l);
+            it->release();
+            return NULL;
+        }
+        found->retain();
+        pci_held[free_slot] = found;
+    }
+    IOLockUnlock(l);
+    it->release();  /* the table's retain keeps the device */
+    *vendor = found->configRead16(kIOPCIConfigVendorID);
+    *device = found->configRead16(kIOPCIConfigDeviceID);
+    return found;
+}
+
+/* The whole 4 KiB of PCIe configuration space goes through the extended accessors. */
+extern "C" int nvxnu_kpi_pci_cfg_read(void *dev, unsigned int offset, unsigned int size, unsigned int *value)
+{
+    IOPCIDevice *d = (IOPCIDevice *)dev;
+
+    if (d == NULL || offset + size > 0x1000 || (offset & (size - 1)) != 0)
+        return -1;
+    switch (size) {
+    case 1: *value = d->extendedConfigRead8(offset); return 0;
+    case 2: *value = d->extendedConfigRead16(offset); return 0;
+    case 4: *value = d->extendedConfigRead32(offset); return 0;
+    default: return -1;
+    }
+}
+
+extern "C" int nvxnu_kpi_pci_cfg_write(void *dev, unsigned int offset, unsigned int size, unsigned int value)
+{
+    IOPCIDevice *d = (IOPCIDevice *)dev;
+
+    if (d == NULL || offset + size > 0x1000 || (offset & (size - 1)) != 0)
+        return -1;
+    switch (size) {
+    case 1: d->extendedConfigWrite8(offset, (UInt8)value); return 0;
+    case 2: d->extendedConfigWrite16(offset, (UInt16)value); return 0;
+    case 4: d->extendedConfigWrite32(offset, (UInt32)value); return 0;
+    default: return -1;
+    }
+}
+
+extern "C" void nvxnu_kpi_pci_release_all(void)
+{
+    IOLock *l = pci_lock;
+    int i;
+
+    if (l == NULL)
+        return;
+    IOLockLock(l);
+    for (i = 0; i < NVXNU_PCI_MAX; i++) {
+        if (pci_held[i] != NULL)
+            pci_held[i]->release();
+        pci_held[i] = NULL;
+    }
+    IOLockUnlock(l);
+}
+
+/* A notebook is a machine whose model the platform reports as a "...Book..." (MacBook, MacBookPro, MacBookAir). On a
+ * Hackintosh this is the SMBIOS model OpenCore sets. */
+extern "C" int nvxnu_kpi_is_notebook(void)
+{
+    IORegistryEntry *root = IORegistryEntry::getRegistryRoot();
+    IORegistryEntry *platform;
+    OSData *model;
+    int r = 0;
+
+    if (root == NULL)
+        return 0;
+    platform = root->getChildEntry(gIOServicePlane);  /* IOPlatformExpertDevice */
+    if (platform == NULL)
+        return 0;
+    model = OSDynamicCast(OSData, platform->getProperty("model"));
+    if (model != NULL) {
+        const char *p = (const char *)model->getBytesNoCopy();
+        unsigned int n = model->getLength(), i;
+        for (i = 0; i + 4 <= n; i++) {
+            if (p[i] == 'B' && p[i + 1] == 'o' && p[i + 2] == 'o' && p[i + 3] == 'k') {
+                r = 1;
+                break;
+            }
+        }
+    }
+    return r;
+}
+
+/* The boot console: IOPlatformExpert::getConsoleInfo, the KPI form of the platform's video information (on x86, the
+ * EFI GOP framebuffer the booter handed over; PE_current_console itself is not exported to third-party kexts). */
+extern "C" int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsigned int *height,
+                                      unsigned int *depth, unsigned int *pitch)
+{
+    IOPlatformExpert *pe = IOService::getPlatform();
+    PE_Video v;
+
+    if (pe == NULL)
+        return 0;
+    bzero(&v, sizeof(v));
+    if (pe->getConsoleInfo(&v) != kIOReturnSuccess || v.v_baseAddr == 0 || v.v_width == 0)
+        return 0;
+    /* On x86 v_baseAddr is the physical address from the boot arguments (to verify on the Mac, K1). */
+    *phys = (unsigned long long)v.v_baseAddr;
+    *width = (unsigned int)v.v_width;
+    *height = (unsigned int)v.v_height;
+    *depth = (unsigned int)v.v_depth;
+    *pitch = (unsigned int)v.v_rowBytes;
+    return 1;
+}
+
+/* --- memory for the GPU ------------------------------------------------------------------------------------- */
+
+static IOOptionBits nvxnu_map_cache(int cache)
+{
+    switch (cache) {
+    case NVXNU_CACHE_UC: return kIOMapInhibitCache;
+    case NVXNU_CACHE_WC: return kIOMapWriteCombineCache;
+    default:             return kIOMapDefaultCache;
+    }
+}
+
+/* IOBufferMemoryDescriptor: wired, mapped in the kernel with the cache mode in its options. The physical mask also
+ * carries the alignment: its low clear bits. */
+extern "C" void *nvxnu_kpi_mem_alloc(unsigned long long size, unsigned long long align, int contiguous,
+                                     unsigned long long phys_mask, int cache, void **kva)
+{
+    IOOptionBits opts = kIODirectionInOut | nvxnu_map_cache(cache);
+    IOBufferMemoryDescriptor *bmd;
+    mach_vm_address_t mask;
+
+    if (align < PAGE_SIZE)
+        align = PAGE_SIZE;
+    if ((align & (align - 1)) != 0)
+        return NULL;
+    mask = (mach_vm_address_t)(phys_mask & ~(align - 1));
+    if (contiguous)
+        opts |= kIOMemoryPhysicallyContiguous;
+    bmd = IOBufferMemoryDescriptor::inTaskWithPhysicalMask(kernel_task, opts, size, mask);
+    if (bmd == NULL)
+        return NULL;
+    *kva = bmd->getBytesNoCopy();
+    if (*kva == NULL) {
+        bmd->release();
+        return NULL;
+    }
+    return bmd;
+}
+
+extern "C" void nvxnu_kpi_mem_free(void *mem)
+{
+    ((IOBufferMemoryDescriptor *)mem)->release();
+}
+
+extern "C" int nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long long *phys)
+{
+    IOBufferMemoryDescriptor *bmd = (IOBufferMemoryDescriptor *)mem;
+    addr64_t pa;
+
+    if (offset >= bmd->getLength())
+        return -1;
+    pa = bmd->getPhysicalSegment(offset, NULL, kIOMemoryMapperNone);
+    if (pa == 0)
+        return -1;
+    *phys = pa;
+    return 0;
+}
+
+/* --- kernel mappings of physical pages ----------------------------------------------------------------------- */
+
+struct nvxnu_kmap {
+    IOMemoryDescriptor *md;
+    IOMemoryMap        *map;
+};
+
+static IOMemoryDescriptor *nvxnu_phys_descriptor(const unsigned long long *phys, unsigned long long count,
+                                                 int contiguous_hint)
+{
+    IOAddressRange *r;
+    IOMemoryDescriptor *md;
+    unsigned long long i, n = 0;
+
+    if (count == 0)
+        return NULL;
+    r = (IOAddressRange *)IOMalloc(count * sizeof(*r));
+    if (r == NULL)
+        return NULL;
+    for (i = 0; i < count; i++) {
+        unsigned long long pa = contiguous_hint ? phys[0] + i * PAGE_SIZE : phys[i];
+        if (n != 0 && r[n - 1].address + r[n - 1].length == pa)
+            r[n - 1].length += PAGE_SIZE;  /* coalesce physically consecutive pages */
+        else {
+            r[n].address = pa;
+            r[n].length = PAGE_SIZE;
+            n++;
+        }
+    }
+    md = IOMemoryDescriptor::withAddressRanges(r, (UInt32)n, kIODirectionInOut | kIOMemoryTypePhysical64, TASK_NULL);
+    IOFree(r, count * sizeof(*r));
+    return md;
+}
+
+static void *nvxnu_map_descriptor(IOMemoryDescriptor *md, int cache, void **map)
+{
+    struct nvxnu_kmap *k;
+
+    if (md == NULL)
+        return NULL;
+    k = (struct nvxnu_kmap *)IOMalloc(sizeof(*k));
+    if (k == NULL) {
+        md->release();
+        return NULL;
+    }
+    k->md = md;
+    k->map = md->createMappingInTask(kernel_task, 0, kIOMapAnywhere | nvxnu_map_cache(cache));
+    if (k->map == NULL) {
+        md->release();
+        IOFree(k, sizeof(*k));
+        return NULL;
+    }
+    *map = k;
+    return (void *)k->map->getVirtualAddress();
+}
+
+extern "C" void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned int count, int cache, void **map)
+{
+    return nvxnu_map_descriptor(nvxnu_phys_descriptor(phys, count, 0), cache, map);
+}
+
+extern "C" void *nvxnu_kpi_map_range(unsigned long long phys, unsigned long long size, int cache, void **map)
+{
+    IOMemoryDescriptor *md = IOMemoryDescriptor::withAddressRange(phys, size,
+                                                                  kIODirectionInOut | kIOMemoryTypePhysical64,
+                                                                  TASK_NULL);
+    return nvxnu_map_descriptor(md, cache, map);
+}
+
+extern "C" void nvxnu_kpi_unmap(void *map)
+{
+    struct nvxnu_kmap *k = (struct nvxnu_kmap *)map;
+
+    k->map->release();
+    k->md->release();
+    IOFree(k, sizeof(*k));
+}
+
+/* --- R5: physical ranges mapped into a task ------------------------------------------------------------------ */
+
+extern "C" void *nvxnu_kpi_map_user(void *task, const unsigned long long *pairs, unsigned int count, int cache,
+                                    int read_only, unsigned long long *uaddr)
+{
+    IOAddressRange *r;
+    IOMemoryDescriptor *md;
+    struct nvxnu_kmap *k;
+    unsigned int i;
+
+    if (task == NULL || count == 0)
+        return NULL;
+    r = (IOAddressRange *)IOMalloc(count * sizeof(*r));
+    if (r == NULL)
+        return NULL;
+    for (i = 0; i < count; i++) {
+        r[i].address = pairs[2 * i];
+        r[i].length = pairs[2 * i + 1];
+    }
+    md = IOMemoryDescriptor::withAddressRanges(r, count, kIODirectionInOut | kIOMemoryTypePhysical64, TASK_NULL);
+    IOFree(r, count * sizeof(*r));
+    if (md == NULL)
+        return NULL;
+    k = (struct nvxnu_kmap *)IOMalloc(sizeof(*k));
+    if (k == NULL) {
+        md->release();
+        return NULL;
+    }
+    k->md = md;
+    k->map = md->createMappingInTask((task_t)task, 0,
+                                     kIOMapAnywhere | nvxnu_map_cache(cache) | (read_only ? kIOMapReadOnly : 0));
+    if (k->map == NULL) {
+        md->release();
+        IOFree(k, sizeof(*k));
+        return NULL;
+    }
+    *uaddr = k->map->getAddress();
+    return k;
+}
+
+extern "C" void nvxnu_kpi_unmap_user(void *umap)
+{
+    struct nvxnu_kmap *k = (struct nvxnu_kmap *)umap;
+
+    (void)k->map->unmap();  /* the process's range goes now, not when the last reference does */
+    k->map->release();
+    k->md->release();
+    IOFree(k, sizeof(*k));
+}
+
+/* --- user pages: a descriptor over the calling task's range, prepared (wired) until unwired ----------------- */
+
+extern "C" void *nvxnu_kpi_user_wire(unsigned long long uaddr, unsigned long long size, int write)
+{
+    IODirection dir = write ? kIODirectionInOut : kIODirectionOut;  /* Out: the device only reads the pages */
+    unsigned long long start = uaddr & ~(unsigned long long)PAGE_MASK;
+    unsigned long long len = ((uaddr + size + PAGE_MASK) & ~(unsigned long long)PAGE_MASK) - start;
+    IOMemoryDescriptor *md = IOMemoryDescriptor::withAddressRange(start, len, dir, current_task());
+
+    if (md == NULL)
+        return NULL;
+    if (md->prepare(dir) != kIOReturnSuccess) {  /* a page that is not mapped, or not writable when asked */
+        md->release();
+        return NULL;
+    }
+    return md;
+}
+
+extern "C" int nvxnu_kpi_user_page_phys(void *wired, unsigned long long index, unsigned long long *phys)
+{
+    IOMemoryDescriptor *md = (IOMemoryDescriptor *)wired;
+    addr64_t pa;
+
+    if (index * PAGE_SIZE >= md->getLength())
+        return -1;
+    pa = md->getPhysicalSegment(index * PAGE_SIZE, NULL, kIOMemoryMapperNone);
+    if (pa == 0)
+        return -1;
+    *phys = pa;
+    return 0;
+}
+
+extern "C" void nvxnu_kpi_user_unwire(void *wired)
+{
+    IOMemoryDescriptor *md = (IOMemoryDescriptor *)wired;
+
+    md->complete(md->getDirection());  /* marks the pages dirty when the device could write them */
+    md->release();
+}
+
+/* --- device DMA: IODMACommand with the system mapper (none on a machine without an IOMMU in use, where bus
+ * addresses are CPU physical). One command per mapping, prepared until unmapped. ---------------------------- */
+
+struct nvxnu_dma {
+    IODMACommand       *cmd;
+    IOMemoryDescriptor *md;
+};
+
+extern "C" void *nvxnu_kpi_dma_map(void *os_device, const unsigned long long *phys, unsigned long long count,
+                                   int contiguous, int read_only, unsigned long long *bus)
+{
+    struct nvxnu_dma *d;
+    unsigned long long i, n = contiguous ? 1 : count;
+
+    (void)os_device;  /* the system mapper serves every device on macOS x86 */
+    (void)read_only;
+    d = (struct nvxnu_dma *)IOMalloc(sizeof(*d));
+    if (d == NULL)
+        return NULL;
+    d->md = nvxnu_phys_descriptor(phys, count, contiguous);
+    d->cmd = IODMACommand::withSpecification(IODMACommand::OutputHost64, 64, 0, IODMACommand::kMapped, 0, 1);
+    if (d->md == NULL || d->cmd == NULL || d->cmd->setMemoryDescriptor(d->md, true) != kIOReturnSuccess)
+        goto fail;
+    for (i = 0; i < n; i++) {
+        UInt64 offset = i * PAGE_SIZE;
+        UInt32 nseg = 1;
+        IODMACommand::Segment64 seg;
+        if (d->cmd->gen64IOVMSegments(&offset, &seg, &nseg) != kIOReturnSuccess || nseg != 1)
+            goto fail;
+        if (contiguous && seg.fLength < count * PAGE_SIZE)
+            goto fail;  /* the mapper split a run the device needs contiguous */
+        bus[i] = seg.fIOVMAddr;
+    }
+    return d;
+fail:
+    if (d->cmd != NULL) {
+        d->cmd->clearMemoryDescriptor();
+        d->cmd->release();
+    }
+    if (d->md != NULL)
+        d->md->release();
+    IOFree(d, sizeof(*d));
+    return NULL;
+}
+
+extern "C" void nvxnu_kpi_dma_unmap(void *dma)
+{
+    struct nvxnu_dma *d = (struct nvxnu_dma *)dma;
+
+    d->cmd->clearMemoryDescriptor();
+    d->cmd->release();
+    d->md->release();
+    IOFree(d, sizeof(*d));
+}
+
+/* --- K0f: the matched device ---------------------------------------------------------------------------------- */
+
+/* PCI capability IDs (PCI Local Bus spec): MSI and MSI-X. */
+#define NVXNU_PCI_CAP_MSI   0x05
+#define NVXNU_PCI_CAP_MSIX  0x11
+
+extern "C" int nvxnu_kpi_pci_info(void *os_device, struct nvxnu_pci_info *info)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+    UInt8 cap_offset = 0;  /* this SDK's findPCICapability takes a UInt8 offset */
+    unsigned int i, line;
+    int upper_half = 0;
+
+    if (d == NULL || info == NULL)
+        return -1;
+    bzero(info, sizeof(*info));
+    info->domain = 0;  /* one PCI segment on x86 macOS */
+    info->bus = d->getBusNumber();
+    info->slot = d->getDeviceNumber();
+    info->function = d->getFunctionNumber();
+    info->vendor = d->configRead16(kIOPCIConfigVendorID);
+    info->device = d->configRead16(kIOPCIConfigDeviceID);
+    info->subsystem_vendor = d->configRead16(kIOPCIConfigSubSystemVendorID);
+    info->subsystem_device = d->configRead16(kIOPCIConfigSubSystemID);
+    info->class_code = d->configRead32(kIOPCIConfigRevisionID) >> 8;
+    line = d->configRead8(kIOPCIConfigInterruptLine);
+    info->irq_line = (line == 0xff) ? 0 : line;
+    info->has_msi = d->findPCICapability(NVXNU_PCI_CAP_MSI, &cap_offset) != 0;
+    cap_offset = 0;
+    info->has_msix = d->findPCICapability(NVXNU_PCI_CAP_MSIX, &cap_offset) != 0;
+
+    for (i = 0; i < 6; i++) {
+        UInt8 reg = (UInt8)(kIOPCIConfigBaseAddress0 + 4 * i);
+        UInt32 raw;
+        IODeviceMemory *m;
+
+        if (upper_half) {  /* the upper half of a 64-bit BAR: an empty slot, as Linux's pci_resource */
+            upper_half = 0;
+            continue;
+        }
+        raw = d->configRead32(reg);
+        if (raw & 0x1) {
+            info->bar[i].flags = NVXNU_BAR_IO;
+        } else {
+            if (((raw >> 1) & 0x3) == 0x2) {
+                info->bar[i].flags |= NVXNU_BAR_64;
+                upper_half = 1;
+            }
+            if (raw & 0x8)
+                info->bar[i].flags |= NVXNU_BAR_PREFETCH;
+        }
+        m = d->getDeviceMemoryWithRegister(reg);  /* the range the platform assigned; NULL when none */
+        if (m != NULL) {
+            info->bar[i].phys = m->getPhysicalAddress();
+            info->bar[i].size = m->getLength();
+        }
+    }
+    return 0;
+}
+
+extern "C" int nvxnu_kpi_pci_enable(void *os_device)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+
+    if (d == NULL)
+        return -1;
+    (void)d->setMemoryEnable(true);
+    return 0;
+}
+
+extern "C" void nvxnu_kpi_pci_set_master(void *os_device, int on)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+
+    if (d != NULL)
+        (void)d->setBusMasterEnable(on != 0);
+}
+
+/* D-K13: each interrupt gets a work loop of its own, and its handler runs there, a kernel thread, with the source
+ * masked while it runs (IOInterruptEventSource). */
+struct nvxnu_irq {
+    IOWorkLoop             *wl;
+    IOInterruptEventSource *src;
+    void                  (*handler)(void *arg);
+    void                   *arg;
+};
+
+static void irq_action(OSObject *owner, IOInterruptEventSource *sender, int count)
+{
+    struct nvxnu_irq *q = (struct nvxnu_irq *)sender->getRefcon();
+
+    (void)owner;
+    (void)count;  /* one call serves every interrupt that arrived while the source was masked, as Linux's level IRQ */
+    if (q != NULL)
+        q->handler(q->arg);
+}
+
+/* An empty action: IOWorkLoop::runAction holds the gate while it runs, and handlers run under the same gate
+ * (closeGate/openGate are protected in this SDK). */
+static IOReturn irq_sync(OSObject *target, void *a0, void *a1, void *a2, void *a3)
+{
+    (void)target; (void)a0; (void)a1; (void)a2; (void)a3;
+    return kIOReturnSuccess;
+}
+
+/* The provider's interrupt specifiers: the first MSI one when wanted, else the first line interrupt. */
+static int irq_index(IOPCIDevice *d, int want_msi, int *is_msi)
+{
+    int idx, type, line = -1;
+
+    for (idx = 0; d->getInterruptType(idx, &type) == kIOReturnSuccess; idx++) {
+        if (type & kIOInterruptTypePCIMessaged) {
+            if (want_msi) {
+                *is_msi = 1;
+                return idx;
+            }
+        } else if (line < 0) {
+            line = idx;
+        }
+    }
+    *is_msi = 0;
+    return line;
+}
+
+extern "C" void *nvxnu_kpi_irq_attach(void *os_device, int want_msi, void (*handler)(void *arg), void *arg,
+                                      int *is_msi)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+    struct nvxnu_irq *q;
+    int idx;
+
+    if (d == NULL || handler == NULL || is_msi == NULL)
+        return NULL;
+    idx = irq_index(d, want_msi, is_msi);
+    if (idx < 0)
+        return NULL;
+    q = (struct nvxnu_irq *)IOMalloc(sizeof(*q));
+    if (q == NULL)
+        return NULL;
+    bzero(q, sizeof(*q));
+    q->handler = handler;
+    q->arg = arg;
+    q->wl = IOWorkLoop::workLoop();
+    if (q->wl != NULL)
+        q->src = IOInterruptEventSource::interruptEventSource(d, irq_action, d, idx);
+    if (q->src == NULL) {
+        if (q->wl != NULL)
+            q->wl->release();
+        IOFree(q, sizeof(*q));
+        return NULL;
+    }
+    q->src->setRefcon(q);
+    q->src->disable();  /* attached disabled; enable follows once the bottom half's queue exists */
+    if (q->wl->addEventSource(q->src) != kIOReturnSuccess) {
+        q->src->release();
+        q->wl->release();
+        IOFree(q, sizeof(*q));
+        return NULL;
+    }
+    return q;
+}
+
+extern "C" void nvxnu_kpi_irq_enable(void *irq)
+{
+    struct nvxnu_irq *q = (struct nvxnu_irq *)irq;
+
+    if (q != NULL)
+        q->src->enable();
+}
+
+extern "C" void nvxnu_kpi_irq_disable(void *irq)
+{
+    struct nvxnu_irq *q = (struct nvxnu_irq *)irq;
+
+    if (q == NULL)
+        return;
+    q->src->disable();
+    (void)q->wl->runAction(irq_sync, q->src);  /* runs with the work loop's gate: no handler is running then */
+}
+
+extern "C" void nvxnu_kpi_irq_detach(void *irq)
+{
+    struct nvxnu_irq *q = (struct nvxnu_irq *)irq;
+
+    if (q == NULL)
+        return;
+    q->wl->removeEventSource(q->src);
+    q->src->release();
+    q->wl->release();
+    IOFree(q, sizeof(*q));
+}

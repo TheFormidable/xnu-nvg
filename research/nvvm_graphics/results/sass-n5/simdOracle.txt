@@ -1,0 +1,90 @@
+== simdOracle.nvuc: ours 32 / driver 54 instructions; memory/barrier ops DIFFERENT; constant bank ours ['c[0x0][0x2c]', 'c[0x0][0xd0]', 'c[0x0][0xd8]'] driver ['c[0x0][0x2c]', 'c[0x0][0xd0]', 'c[0x0][0xd8]']
+   LDCU                         ours  2  driver  2
+   LDCU.64                      ours  1  driver  1
+   REDUX.SUM                    ours  1  driver  1
+   SHFL.IDX                     ours  2  driver 12
+   STG.E                        ours  1  driver  1
+   VOTE.ALL                     ours  1  driver  2
+   --- driver
+   +++ ours
+   @@ -1,54 +1,32 @@
+   -S2R R2, SR_CTAID.X
+   +S2R R1, SR_LANEID
+   +VOTE.ALL R5, PT, PT
+   +S2R R2, SR_TID.X
+   +ISETP.EQ.U32.AND P0, PT, R5, -0x1, PT
+   +S2R R3, SR_CTAID.X
+   +IADD3 R6, PT, PT, R1, 0x1, RZ
+   +@P0 REDUX.SUM UR4, R6
+   +@P0 MOV R4, UR4
+   +@P0 BRA.U UPT, 0x140
+   +ISETP.EQ.U32.AND P0, PT, R5, RZ, PT
+   +@!P0 BRA.U UPT, 0xc0
+   +BRA 0x140
+   +MOV R4, RZ
+   +BREV R7, R5
+   +IADD3 R8, PT, PT, R5, -0x1, RZ
+   +LOP3.LUT P0, R5, R5, R8, RZ, 0xc0, !PT
+   +FLO.U32.SH R7, R7
+   +SHFL.IDX PT, R7, R6, R7, 0x1f
+   +IMAD.IADD.U32 R4, R7, 0x1, R4
+   +@P0 BRA.U UPT, 0xd0
+    ACQBULK
+    LDCU UR4, c[0x0][0x2c]
+   -VOTE.ALL R4, PT, PT
+   -S2R R1, SR_LANEID
+   -ISETP.EQ.U32.AND P0, PT, R4, -0x1, PT
+   -S2R R3, SR_TID.X
+   -IMAD.SHL.U32 R4, R2, 0x40, RZ
+   -LOP3.LUT R2, R1, 0x1f, RZ, 0xc0, !PT
+   -IADD3 R3, PT, PT, R4, UR4, R3
+   -IADD3 R4, PT, PT, R2, 0x1, RZ
+   -@!P0 BRA.U UPT, 0xf0
+   -REDUX.SUM UR4, R4
+   -MOV R4, UR4
+   -BRA 0x2d0
+   -S2R R5, SR_LTMASK
+   -VOTE.ALL R6, PT, PT
+   -LOP3.LUT R5, R6, R5, RZ, 0xc0, !PT
+   -FLO.U32 R5, R5
+   -SHFL.IDX PT, R7, R4, R5, 0x1f
+   -SHFL.IDX P0, R8, R5, R5, 0x1e
+   -SEL R7, R7, RZ, P0
+   -SEL R5, R8, R5, P0
+   -IADD3 R8, PT, PT, R2, 0x1, R7
+   -SHFL.IDX P0, R9, R5, R5, 0x1e
+   -SHFL.IDX PT, R10, R8, R5, 0x1f
+   -FLO.U32 R6, R6
+   -SEL R5, R9, R5, P0
+   -SEL R10, R10, RZ, P0
+   -IADD3 R4, PT, PT, R4, R7, R10
+   -SHFL.IDX P0, R7, R5, R5, 0x1e
+   -SHFL.IDX PT, R9, R4, R5, 0x1f
+   -SEL R5, R7, R5, P0
+   -SEL R9, R9, RZ, P0
+   -IADD3 R7, PT, PT, R8, R10, R9
+   -SHFL.IDX P0, R8, R5, R5, 0x1e
+   -SHFL.IDX PT, R10, R7, R5, 0x1f
+   -SEL R5, R8, R5, P0
+   -SEL R10, R10, RZ, P0
+   -IADD3 R8, PT, PT, R4, R9, R10
+   -SHFL.IDX P0, R4, R5, R5, 0x1e
+   -SHFL.IDX PT, R4, R8, R5, 0x1f
+   -SEL R4, R4, RZ, P0
+   -IADD3 R4, PT, PT, R7, R10, R4
+   -SHFL.IDX PT, R4, R4, R6, 0x1f
+   -LOP3.LUT R1, R1, 0xffffffe0, RZ, 0xc0, !PT
+   +SHFL.IDX PT, R1, R1, 0x0, 0x1f
+   +SHF.L.U32 R3, R3, 0x6, RZ
+    LDCU UR6, c[0x0][0xd8]
+   +IADD3 R2, PT, PT, R3, UR4, R2
+    LDCU.64 UR4, c[0x0][0xd0]
+   -SHFL.IDX PT, R1, R2, R1, 0x1f
+   -SHF.L.U32 R2, R3, 0x2, RZ
+   +IMAD.SHL.U32 R2, R2, 0x4, RZ
+   +IMAD.IADD.U32 R1, R1, 0x1, R4
+    ISETP.LT.U32.AND P0, PT, R2, UR6, PT
+   -IMAD.IADD.U32 R3, R1, 0x1, R4
+   -@P0 STG.E [R2.U32+UR4], R3
+   +@P0 STG.E [R2.U32+UR4], R1
+    EXIT
