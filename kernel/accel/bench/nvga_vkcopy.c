@@ -64,15 +64,23 @@ static int make(struct buf *o, VkDeviceSize size, VkMemoryPropertyFlags want, Vk
     VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, size,
                               VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, 0, 0, NULL };
     memset(o, 0, sizeof *o);
-    if (vkCreateBuffer(dev, &bi, NULL, &o->b)) return -1;
+    VkResult r;
+    if ((r = vkCreateBuffer(dev, &bi, NULL, &o->b))) { o->b = VK_NULL_HANDLE; printf("INFO  vkCreateBuffer %d\n", r); return -1; }
     VkMemoryRequirements req; vkGetBufferMemoryRequirements(dev, o->b, &req);
     int t = find_type(req.memoryTypeBits, want | prefer, avoid);
     if (t < 0) t = find_type(req.memoryTypeBits, want, avoid);
     if (t < 0) return -2;
     o->flags = mp.memoryTypes[t].propertyFlags;
     VkMemoryAllocateInfo mai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, req.size, (uint32_t) t };
-    if (vkAllocateMemory(dev, &mai, NULL, &o->m) || vkBindBufferMemory(dev, o->b, o->m, 0)) return -3;
-    if ((o->flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) && vkMapMemory(dev, o->m, 0, size, 0, &o->p)) return -4;
+    if ((r = vkAllocateMemory(dev, &mai, NULL, &o->m))) {
+        o->m = VK_NULL_HANDLE;
+        printf("INFO  vkAllocateMemory %llu MiB type %d flags 0x%x: %d\n", (unsigned long long) (req.size >> 20), t, o->flags, r);
+        return -3;
+    }
+    if ((r = vkBindBufferMemory(dev, o->b, o->m, 0))) { printf("INFO  vkBindBufferMemory %d\n", r); return -3; }
+    if ((o->flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) && (r = vkMapMemory(dev, o->m, 0, size, 0, &o->p))) {
+        o->p = NULL; printf("INFO  vkMapMemory %d\n", r); return -4;
+    }
     return 0;
 }
 
@@ -117,6 +125,7 @@ static void run(const char *label, uint32_t fam, VkQueue q, uint32_t mib, uint32
 {
     VkDeviceSize size = (VkDeviceSize) mib << 20;
     struct buf vram, a, b;
+    memset(&vram, 0, sizeof vram); memset(&a, 0, sizeof a); memset(&b, 0, sizeof b); /* drop() of an unmade one is a no-op */
     if (make(&vram, size, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) ||
         make(&a, size, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) ||
         make(&b, size, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
@@ -147,6 +156,7 @@ static void run(const char *label, uint32_t fam, VkQueue q, uint32_t mib, uint32
 
 int main(int argc, char **argv)
 {
+    setvbuf(stdout, NULL, _IONBF, 0); /* a crash inside the driver must not take the lines already printed with it */
     if (argc < 2) { fprintf(stderr, "usage: nvga_vkcopy <libnvg_vulkan.dylib> [MiB ...]\n"); return 2; }
     void *h = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
     if (!h) { printf("VKCOPY FAIL dlopen %s\n", dlerror()); return 2; }
