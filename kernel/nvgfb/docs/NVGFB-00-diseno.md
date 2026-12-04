@@ -144,6 +144,21 @@ Objetivo: primera imagen de NVGFramebuffer sobre la RTX 5050 sin NVRMFB. El arra
   5. `vblank callback on head N: registered` y contador creciente (propiedad de ioreg en F1).
 - **Vuelta atrás:** elegir la entrada normal en OpenCore. Si la entrada USB no da imagen, SSH sigue disponible.
 
+### 6b. Arranque K1 con el target (escalera c)
+
+Datos de solo lectura del primer arranque K1 (2026-12-04): BAR1 de 64 MiB en 0x840000000 sin redimensionar, y el
+framebuffer del firmware en BAR1 + 0 (1920x1080, rowbytes 8192). Ahora la imagen la publica NVRMBootFB, del fork,
+porque con `-nvoff` el fork entiende que su driver está apagado. Esa imagen se congela en cuanto el RM inicializa la
+GPU. Si NVRMBootFB siguiera vivo, WindowServer escribiría por BAR1 + 0 en lo que el RM haya mapeado allí.
+
+- **`NVGFramebufferClaim`** (solo en el target): personalidad sobre el IOPCIDevice NVIDIA, categoría `IOFramebuffer`,
+  probe 35000, por encima de NVRMFBClaim (30000) y de NVRMBootFB (25000). Solo acepta con `nvgfb=1 xnvg=1 -nvoff`, y
+  así reserva la categoría para que NVRMBootFB no arranque. No publica nada. En cualquier otro arranque `probe`
+  declina. Consecuencia: el kext target se **carga** en todos los arranques para evaluar `probe`, aunque no cree
+  ninguna instancia.
+- La pantalla la toma NVGFB cuando NVKMS hace el modeset. No depende de que la GOP siga viva.
+- El scanout usa un único mapeo BAR1, el de la apertura, sin mapeo KERNEL de KAPI (`no_kernel_map`).
+
 ## 7. Decisiones abiertas
 
 - **HiDPI escalado sin `615-viewport-scaling`:** con la KAPI oficial el plano primario a 1:1 no escala. Propuesta:

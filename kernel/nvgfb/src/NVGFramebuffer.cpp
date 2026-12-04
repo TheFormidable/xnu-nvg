@@ -134,6 +134,44 @@ public:
 
 OSDefineMetaClassAndStructors(NVGFramebuffer, IOFramebuffer)
 
+#if !NVGFB_KAPI_ABI_NULLMOTH
+/*
+ * NVGFramebufferClaim (target only). On the K1 boot (-nvoff xnvg=1) the fork's NVRMBootFB (IOPCIDevice, category
+ * IOFramebuffer, probe 25000) publishes the firmware framebuffer, which lives at BAR1 + 0. Once NVGRM's RM owns the
+ * card, BAR1 offsets are the RM's (64 MiB on the 5050 under K1) and that image freezes (K1, 2026-12-04): WindowServer
+ * would keep drawing through BAR1 + 0 into whatever the RM mapped there, beside NVGFramebuffer's own display. With
+ * nvgfb=1 on that boot this claim (probe 35000, above NVRMFBClaim's 30000) holds the card's IOFramebuffer category
+ * so NVRMBootFB never starts; it publishes nothing. Any other boot: probe declines and nothing changes.
+ */
+static bool nvgfbArgIs1(const char *name)
+{
+    int v = 0;
+    return PE_parse_boot_argn(name, &v, sizeof v) && v == 1;
+}
+static bool nvgfbK1Boot()
+{
+    char b[8];
+    return nvgfbArgIs1("nvgfb") && nvgfbArgIs1("xnvg") && PE_parse_boot_argn("-nvoff", b, sizeof b);
+}
+class NVGFramebufferClaim : public IOService {
+    OSDeclareDefaultStructors(NVGFramebufferClaim)
+public:
+    IOService *probe(IOService *provider, SInt32 *score) override
+    {
+        if (!nvgfbK1Boot()) return nullptr;
+        return IOService::probe(provider, score) ? this : nullptr;
+    }
+    bool start(IOService *provider) override
+    {
+        if (!IOService::start(provider)) return false;
+        IOLog("NVGFB: K1 boot: holding %s's framebuffer category (no firmware framebuffer over the RM's BAR1)\n",
+              provider->getName());
+        return true;
+    }
+};
+OSDefineMetaClassAndStructors(NVGFramebufferClaim, IOService)
+#endif
+
 /* ---- provider ------------------------------------------------------------------------------------------------ */
 
 bool NVGFramebuffer::getTable(IOService *provider)
