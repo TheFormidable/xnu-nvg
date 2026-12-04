@@ -7,7 +7,6 @@
 #include <mach/mach_types.h>
 #include <kern/locks.h>
 #include <kern/clock.h>
-#include <kern/cpu_number.h>
 #include <kern/sched_prim.h>
 #include <kern/thread.h>
 #include <kern/thread_call.h>
@@ -30,6 +29,8 @@
 extern boolean_t ml_at_interrupt_context(void);
 extern boolean_t ml_get_interrupts_enabled(void);
 extern boolean_t ml_set_interrupts_enabled(boolean_t enable);
+/* Not in the SDK's public headers (kern/cpu_number.h is XNU-private); which KPI exports it is checked on the Mac. */
+extern int cpu_number(void);
 
 static lck_grp_t *nvxnu_grp(void)
 {
