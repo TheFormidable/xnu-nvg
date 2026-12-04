@@ -32,6 +32,7 @@ int  nvxnu_kpi_set_interrupts(int enable) { int prev = !t_irq_off; t_irq_off = !
 int  nvxnu_kpi_thread_in_isr(void)        { return t_in_isr; }
 void nvxnu_kpi_isr_enter(void)            { t_in_isr++; }
 void nvxnu_kpi_isr_exit(void)             { t_in_isr--; }
+int  nvxnu_kpi_isr_slot(void)             { return t_in_isr > 0 ? 0 : -1; }
 int  nvxnu_kpi_thread_in_atomic(void)     { return t_in_atomic; }
 void nvxnu_kpi_atomic_enter(void)         { t_in_atomic++; }
 void nvxnu_kpi_atomic_exit(void)          { t_in_atomic--; }
