@@ -175,6 +175,9 @@ static void nvgfbWaitUnregister(NVGFramebuffer *fb);
  * would keep drawing through BAR1 + 0 into whatever the RM mapped there, beside NVGFramebuffer's own display. With
  * nvgfb=1 on that boot this claim (probe 35000, above NVRMFBClaim's 30000) holds the card's IOFramebuffer category
  * so NVRMBootFB never starts; it publishes nothing. Any other boot: probe declines and nothing changes.
+ * Still wanted once K1 moves the console into the RM's resized BAR1 (D-K34 setConsoleInfo, D-K35 IODeviceMemory at
+ * 0x7c00000000, 8 GiB): the firmware image then sits on valid memory, but inside the range the RM allocates from,
+ * and NVRMBootFB has no way to reserve it. One owner of the scanout per GPU: NVGFramebuffer.
  */
 static bool nvgfbK1Boot()
 {
@@ -192,7 +195,7 @@ public:
     bool start(IOService *provider) override
     {
         if (!IOService::start(provider)) return false;
-        IOLog("NVGFB: K1 boot: holding %s's framebuffer category (no firmware framebuffer over the RM's BAR1)\n",
+        IOLog("NVGFB: K1 boot: holding %s's framebuffer category (NVGFramebuffer is the only framebuffer on the RM's BAR1)\n",
               provider->getName());
         return true;
     }
@@ -237,8 +240,10 @@ bool NVGFramebuffer::getTable(IOService *provider)
 #endif
 }
 
-/* The gate lives on the controller work loop IOGraphics already serialises us on (runAction nests on it). Created
- * lazily as well, in case IOFramebuffer opens us before start() returns. */
+/* The gate lives on the controller work loop IOGraphics already serialises us on (runAction nests on it).
+ * IOFramebuffer::getWorkLoop() is NULL until IOFramebuffer::open() creates the IOFBController, i.e. always during
+ * start(): the gate is created lazily, from enableController (open) or from the first request that needs it. Two
+ * racing creators (open vs. the sysctl's thread call) agree on one gate: the loser takes its copy off again. */
 bool NVGFramebuffer::ensureGate()
 {
     if (fGate) return true;
@@ -247,7 +252,7 @@ bool NVGFramebuffer::ensureGate()
     IOCommandGate *g = IOCommandGate::commandGate(this);
     if (!g) return false;
     if (wl->addEventSource(g) != kIOReturnSuccess) { g->release(); return false; }
-    fGate = g;
+    if (!OSCompareAndSwapPtr(nullptr, g, (void *volatile *)&fGate)) { wl->removeEventSource(g); g->release(); }
     return true;
 }
 
@@ -281,8 +286,11 @@ bool NVGFramebuffer::start(IOService *provider)
     if (!fHotplugCall || !fFlipCall || !fVblCall || !fSemCall) return false;
     fWait = (args & NVGFB_ARG_WAIT) != 0;
     FBLOG("boot-arg nvgfb=%u (wait %d, pattern %d)", args, fWait, (args & NVGFB_ARG_PATTERN) != 0);
+    /* IOFramebuffer::start registers us and puts us on IOGraphics' started-framebuffer list, which only
+     * IOFramebuffer::stop takes us off: nothing after it may fail. (K1 boot 6: a failing ensureGate here made start
+     * return false after registration; IOKit detached us without stop, WindowServer then opened the provider-less
+     * framebuffer and IOFramebuffer::open panicked on getProvider()->setProperty.) Everything fallible is above. */
     if (!IOFramebuffer::start(provider)) return false;           /* registers; IOFBController opens us later */
-    if (!ensureGate()) return false;
     if (fWait) nvgfbWaitRegister(this);
     OSNumber *gid = OSDynamicCast(OSNumber, provider->getProperty(NVGFB_GPU_ID_KEY));
     FBLOG("started on %s (gpu 0x%x)", provider->getName(), gid ? gid->unsigned32BitValue() : 0u);
@@ -361,7 +369,7 @@ void NVGFramebuffer::vblFire(thread_call_param_t p, thread_call_param_t)
 void NVGFramebuffer::hotplugFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)p;
-    if (!fb->fStopping && fb->fGate) fb->fGate->runAction(gHotplug);
+    if (!fb->fStopping && fb->ensureGate()) fb->fGate->runAction(gHotplug);   /* sysctl before IOGraphics opened us: no-op */
     fb->release();
 }
 
@@ -422,6 +430,7 @@ int NVGFramebuffer::sysctlOpen(struct sysctl_oid *oidp, void *, int, struct sysc
     int err = sysctl_handle_int(oidp, &v, 0, req);
     if (err || !req->newptr) return err;
     if (v != 1 || !fb) return EINVAL;
+    if (!fb->getWorkLoop()) return EAGAIN;   /* IOGraphics has not opened the framebuffer yet (no controller) */
     fb->fOpenWanted = true;
     fb->kick(fb->fHotplugCall);
     return 0;
