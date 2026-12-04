@@ -30,7 +30,10 @@ enum nvga_uc_kind {
     NVGA_UC_QUEUE = 4,                   // IOAccelCommandQueue (NVGACommandQueue)
     NVGA_UC_SURFACE = 5,                 // IOAccelLegacySurface (NVGASurface)
     NVGA_UC_2D = 6,                      // IOAccel2DContext2 (NVGA2DContext)
+    NVGA_UC_NVGA = 7,                    // NVGA's own user client (NVGA_UC_CONTROL, A4); its opens are selector
+                                         // NVGA_SELSTAT_OPEN | (type & 0xffff), its calls the NVGA_SEL_* selector
 };
+#define NVGA_SELSTAT_OPEN 0x800000u      // kind NVGA_UC_NVGA: an open of type 0x4e47xxxx, not a selector
 
 struct nvga_selstat_rec {
     uint64_t key;                        // 0: free; else nvga_selstat_key()
@@ -128,6 +131,7 @@ static inline const char *nvga_selstat_kind_name(unsigned kind)
     case NVGA_UC_QUEUE: return "CommandQueue";
     case NVGA_UC_SURFACE: return "Surface";
     case NVGA_UC_2D: return "2DContext";
+    case NVGA_UC_NVGA: return "NVGA";
     default: return "?";
     }
 }

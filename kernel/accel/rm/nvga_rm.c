@@ -16,6 +16,7 @@
 #include "class/cl2080.h"
 #include "class/cl00da.h"
 #include "ctrl/ctrl0000/ctrl0000gpu.h"
+#include "ctrl/ctrl0000/ctrl0000unix.h"
 #include "ctrl/ctrl00da.h"
 #include "ctrl/ctrl2080/ctrl2080fb.h"
 #include "nv-kernel-rmapi-ops.h"
@@ -196,10 +197,28 @@ static int be_fd_of_task(void *ctx, int32_t fd, uint64_t task)
     return (uint64_t) (uintptr_t) owner == task;
 }
 
+/* NVKMS KAPI's ExportMemory (nvkms-kapi.c), from NVGA's client: the RM exports the memory (RmExportObject) into the
+ * control connection `fd` (NVGRM's nv_get_file_private: the RMT connection with that index, which must be a control
+ * connection and not hold an export yet). The process then imports it into its own client with
+ * NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD; the export handle goes when that connection closes
+ * (rm_cleanup_file_private). The core checked first that the connection is the caller's (fd_of_task). */
 static uint32_t be_export_fd(void *ctx, uint32_t rm_memory, int32_t fd)
 {
-    (void) ctx; (void) rm_memory; (void) fd;
-    return NV_ERR_NOT_SUPPORTED;                     /* NVGRM point 2 (export token) is not there yet */
+    struct nvga_rm *rm = ctx;
+    if (!mem_of(rm, rm_memory) || fd < 0)
+        return NV_ERR_INVALID_ARGUMENT;
+    NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TO_FD_PARAMS p;
+    zero(&p, sizeof p);
+    p.fd = fd;
+    p.object.type = NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TYPE_RM;
+    p.object.data.rmObject.hDevice = rm->h_device;
+    p.object.data.rmObject.hParent = rm->h_device;
+    p.object.data.rmObject.hObject = rm_memory;
+    uint32_t st = rm_control(rm, rm->h_client, NV0000_CTRL_CMD_OS_UNIX_EXPORT_OBJECT_TO_FD, &p, sizeof p);
+    rm->last_status = st;
+    if (st != NV_OK)
+        lg(rm, "export to fd failed", ((uint64_t) (uint32_t) fd << 32) | rm_memory, st);
+    return st;
 }
 
 static uint32_t be_copy(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint64_t bytes, int to_vram)
