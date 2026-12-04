@@ -1,0 +1,192 @@
+/*
+ * D-K14: run the NVIDIA side of the XNU layer on the host and compare each return code with what Linux's
+ * kernel-open returns for the same call in the same context (thread, interrupts disabled, inside rm_isr).
+ * Only return codes and observable effects are checked; nothing simulates a GPU or the RM.
+ */
+#include "os-interface.h"
+#include "nv.h"
+#include "nvxnu_internal.h"
+#include <pthread.h>
+#include <stdio.h>
+#include <string.h>
+
+extern char nvxnu_host_log[];
+extern size_t nvxnu_host_log_len;
+extern int nvxnu_host_superuser;
+
+/* Test-only: the registry read os_dbg_init makes. The real one is the RM's (osapi.c). */
+NV_STATUS NV_API_CALL rm_read_registry_dword(nvidia_stack_t *sp, nv_state_t *nv, const char *k, NvU32 *d)
+{
+    (void)sp; (void)nv; (void)k; (void)d;
+    return NV_ERR_OBJECT_NOT_FOUND;
+}
+
+static int pass, fail;
+#define CHECK(cond, what) do { if (cond) pass++; else { fail++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, what); } } while (0)
+#define EXPECT(expr, code) CHECK((expr) == (code), #expr " == " #code)
+
+static void log_reset(void) { nvxnu_host_log_len = 0; nvxnu_host_log[0] = 0; }
+
+static void *sema_holder;
+static void *up_later(void *arg) { (void)arg; nvxnu_kpi_sleep_ms(20); os_release_semaphore(sema_holder); return NULL; }
+static os_wait_queue *wq;
+static void *wake_later(void *arg) { (void)arg; nvxnu_kpi_sleep_ms(20); os_wake_up(wq); return NULL; }
+
+int main(void)
+{
+    void *p = NULL, *q = NULL, *m, *s, *rw, *sl;
+    char *end;
+    char buf[8];
+    NvU64 t0, irq;
+    pthread_t th;
+
+    CHECK(nvxnu_layer_init() == 0, "layer init");
+
+    /* os_alloc_mem: os-interface.c */
+    EXPECT(os_alloc_mem(NULL, 16), NV_ERR_INVALID_ARGUMENT);
+    EXPECT(os_alloc_mem(&p, ~0ull), NV_ERR_INVALID_ARGUMENT);
+    CHECK(p == NULL, "out pointer cleared on failure");
+    EXPECT(os_alloc_mem(&p, 100), NV_OK);
+    memset(p, 0xab, 100);
+    nvxnu_kpi_set_interrupts(0);                       /* atomic: Linux uses kmalloc(GFP_ATOMIC) */
+    EXPECT(os_alloc_mem(&q, 1000), NV_OK);
+    EXPECT(os_alloc_mem(&m, 200000), NV_ERR_NO_MEMORY); /* beyond the atomic pool: fails, never blocks */
+    os_free_mem(p);                                    /* heap block freed in atomic context: deferred */
+    os_free_mem(q);
+    nvxnu_kpi_set_interrupts(1);
+    {
+        struct nvxnu_counters c;
+        nvxnu_get_counters(&c);
+        CHECK(c.atomic_allocs == 1 && c.atomic_too_big == 1 && c.deferred_frees == 1, "atomic counters");
+        CHECK(c.pool_in_use_bytes == 0, "pool returned");
+    }
+    EXPECT(os_alloc_mem(&p, 1 << 20), NV_OK);          /* thread context drains the deferred free */
+    os_free_mem(p);
+
+    /* mutex: os_acquire_mutex refuses in atomic, cond_acquire refuses in atomic and retries when held */
+    EXPECT(os_alloc_mutex(&m), NV_OK);
+    EXPECT(os_acquire_mutex(m), NV_OK);
+    EXPECT(os_cond_acquire_mutex(m), NV_ERR_TIMEOUT_RETRY);
+    os_release_mutex(m);
+    nvxnu_kpi_set_interrupts(0);
+    EXPECT(os_acquire_mutex(m), NV_ERR_INVALID_REQUEST);
+    EXPECT(os_cond_acquire_mutex(m), NV_ERR_INVALID_REQUEST);
+    nvxnu_kpi_set_interrupts(1);
+    nvxnu_kpi_isr_enter();
+    EXPECT(os_acquire_mutex(m), NV_ERR_INVALID_REQUEST);
+    CHECK(os_semaphore_may_sleep() == NV_FALSE, "may_sleep false inside rm_isr");
+    nvxnu_kpi_isr_exit();
+    CHECK(os_semaphore_may_sleep() == NV_TRUE, "may_sleep true in thread");
+    os_free_mutex(m);
+
+    /* semaphore: cond_acquire works in atomic (down_trylock), down blocks until up */
+    s = os_alloc_semaphore(0);
+    CHECK(s != NULL, "semaphore");
+    nvxnu_kpi_set_interrupts(0);
+    EXPECT(os_cond_acquire_semaphore(s), NV_ERR_TIMEOUT_RETRY);
+    EXPECT(os_acquire_semaphore(s), NV_ERR_INVALID_REQUEST);
+    EXPECT(os_release_semaphore(s), NV_OK);
+    EXPECT(os_cond_acquire_semaphore(s), NV_OK);
+    nvxnu_kpi_set_interrupts(1);
+    sema_holder = s;
+    t0 = nvxnu_kpi_uptime_ns();
+    pthread_create(&th, NULL, up_later, NULL);
+    EXPECT(os_acquire_semaphore(s), NV_OK);
+    CHECK(nvxnu_kpi_uptime_ns() - t0 >= 15000000ull, "down waited for up");
+    pthread_join(th, NULL);
+    os_free_semaphore(s);
+
+    /* rwlock */
+    rw = os_alloc_rwlock();
+    CHECK(rw != NULL, "rwlock");
+    EXPECT(os_acquire_rwlock_write(rw), NV_OK);
+    EXPECT(os_cond_acquire_rwlock_read(rw), NV_ERR_TIMEOUT_RETRY);
+    os_release_rwlock_write(rw);
+    EXPECT(os_cond_acquire_rwlock_read(rw), NV_OK);
+    EXPECT(os_cond_acquire_rwlock_write(rw), NV_ERR_TIMEOUT_RETRY);
+    os_release_rwlock_read(rw);
+    nvxnu_kpi_set_interrupts(0);
+    EXPECT(os_acquire_rwlock_read(rw), NV_ERR_INVALID_REQUEST);
+    EXPECT(os_acquire_rwlock_write(rw), NV_ERR_INVALID_REQUEST);
+    nvxnu_kpi_set_interrupts(1);
+    os_free_rwlock(rw);
+
+    /* spinlock: returns EFLAGS.IF of the caller, disables interrupts, release restores them */
+    EXPECT(os_alloc_spinlock(&sl), NV_OK);
+    irq = os_acquire_spinlock(sl);
+    CHECK(irq == 0x200 && !nvxnu_kpi_interrupts_enabled(), "spinlock saves IF and disables interrupts");
+    CHECK(os_semaphore_may_sleep() == NV_FALSE, "no sleeping under a spin lock");
+    os_release_spinlock(sl, irq);
+    CHECK(nvxnu_kpi_interrupts_enabled(), "spinlock release restores interrupts");
+    nvxnu_kpi_set_interrupts(0);
+    irq = os_acquire_spinlock(sl);
+    CHECK(irq == 0, "IF clear when taken with interrupts off");
+    os_release_spinlock(sl, irq);
+    CHECK(!nvxnu_kpi_interrupts_enabled(), "stays off");
+    nvxnu_kpi_set_interrupts(1);
+    os_free_spinlock(sl);
+
+    /* wait queue = completion + complete_all: a wake before the wait is not lost */
+    EXPECT(os_alloc_wait_queue(&wq), NV_OK);
+    pthread_create(&th, NULL, wake_later, NULL);
+    os_wait_uninterruptible(wq);
+    pthread_join(th, NULL);
+    os_wait_uninterruptible(wq);                       /* already completed: returns at once */
+    os_free_wait_queue(wq);
+
+    /* delays: nv-time.h limits inside the ISR */
+    nvxnu_kpi_isr_enter();
+    EXPECT(os_delay_us(NV_MAX_ISR_DELAY_US + 1), NV_ERR_GENERIC);
+    EXPECT(os_delay(NV_MAX_ISR_DELAY_MS + 1), NV_ERR_GENERIC);
+    EXPECT(os_delay_us(10), NV_OK);
+    nvxnu_kpi_isr_exit();
+    t0 = nvxnu_kpi_uptime_ns();
+    EXPECT(os_delay(2), NV_OK);
+    CHECK(nvxnu_kpi_uptime_ns() - t0 >= 2000000ull, "os_delay never returns early");
+    nvxnu_kpi_set_interrupts(0);
+    t0 = nvxnu_kpi_uptime_ns();
+    EXPECT(os_delay(1), NV_OK);                        /* busy-waits in atomic, as mdelay */
+    CHECK(nvxnu_kpi_uptime_ns() - t0 >= 1000000ull, "atomic os_delay busy-waits");
+    nvxnu_kpi_set_interrupts(1);
+
+    /* os_strtoul = simple_strtoul */
+    CHECK(os_strtoul("0x1f", &end, 0) == 31 && *end == 0, "strtoul 0x1f base 0");
+    CHECK(os_strtoul("017", &end, 0) == 15, "strtoul octal");
+    CHECK(os_strtoul("19", &end, 0) == 19, "strtoul decimal");
+    CHECK(os_strtoul("0x", &end, 0) == 0 && *end == 'x', "strtoul 0x without digits is octal 0");
+    CHECK(os_strtoul("0xff", &end, 16) == 255, "strtoul base 16 with prefix");
+    CHECK(os_strtoul("ff", &end, 16) == 255, "strtoul base 16");
+    CHECK(os_strtoul("12z", &end, 10) == 12 && *end == 'z', "strtoul stops at non-digit");
+    CHECK(os_strtoul(" 5", &end, 10) == 0 && *end == ' ', "strtoul skips no whitespace");
+
+    /* strings and formatting */
+    CHECK(os_string_compare("abc", "abd") < 0 && os_string_compare("b", "a") > 0 && os_string_compare("x", "x") == 0,
+          "strcmp sign");
+    CHECK(os_string_length("hello") == 5, "strlen");
+    CHECK(os_snprintf(buf, sizeof(buf), "%s", "0123456789") == 10 && strcmp(buf, "0123456") == 0,
+          "snprintf truncates and returns the full length");
+    CHECK(os_mem_cmp((const NvU8 *)"ab", (const NvU8 *)"ac", 2) < 0, "memcmp");
+
+    /* nv_printf: default level prints warnings and errors only */
+    log_reset();
+    nv_printf(NV_DBG_INFO, "NVRM: info\n");
+    nv_printf(NV_DBG_ERRORS, "NVRM: error %d\n", 7);
+    CHECK(strcmp(nvxnu_host_log, "NVRM: error 7\n") == 0, "nv_printf filters by level");
+
+    /* administrator, random */
+    nvxnu_host_superuser = 1;
+    CHECK(os_is_administrator() == NV_TRUE, "admin");
+    nvxnu_host_superuser = 0;
+    CHECK(os_is_administrator() == NV_FALSE, "not admin");
+    EXPECT(os_get_random_bytes((NvU8 *)buf, sizeof(buf)), NV_OK);
+
+    /* generated stubs: honest answer and one log line each */
+    log_reset();
+    EXPECT(os_get_numa_node_memory_usage(0, NULL, NULL), NV_ERR_NOT_SUPPORTED);
+    EXPECT(os_get_numa_node_memory_usage(0, NULL, NULL), NV_ERR_NOT_SUPPORTED);
+    CHECK(strcmp(nvxnu_host_log, "NVRM-xnu: STUB os_get_numa_node_memory_usage\n") == 0, "stub logs once");
+
+    nvxnu_layer_fini();
+    printf("K0E conformance pass %d fail %d\n", pass, fail);
+    return fail != 0;
+}

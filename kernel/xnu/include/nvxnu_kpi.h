@@ -1,0 +1,71 @@
+/*
+ * XNU layer for NVIDIA's RM (K0e), D-K17: the narrow C interface between the two sides.
+ *
+ * The NVIDIA side (kernel/xnu/src, kernel/xnu/gen) includes only NVIDIA headers and this file. The XNU side
+ * (kernel/xnu/kpi/nvxnu_kpi_xnu.c) includes only Kernel.framework and this file. kernel/xnu/host/nvxnu_kpi_host.c
+ * implements the same interface with pthreads for the D-K14 conformance harness, which checks return codes only.
+ *
+ * Only fixed C types cross this line: no NVIDIA typedef, no XNU typedef. Locks and events are opaque pointers.
+ */
+#ifndef NVXNU_KPI_H
+#define NVXNU_KPI_H
+
+/* --- calling context (D-K12, refined in K0e-capa-xnu.md) --------------------------------------------------- */
+int  nvxnu_kpi_at_interrupt(void);          /* primary interrupt context */
+int  nvxnu_kpi_interrupts_enabled(void);
+int  nvxnu_kpi_set_interrupts(int enable);  /* returns the previous state, 0 or 1 */
+int  nvxnu_kpi_thread_in_isr(void);         /* the calling thread is inside rm_isr/rm_isr_bh (D-K13) */
+void nvxnu_kpi_isr_enter(void);
+void nvxnu_kpi_isr_exit(void);
+
+/* --- kernel heap: thread context only, may block --------------------------------------------------------- */
+void *nvxnu_kpi_alloc(unsigned long long size);  /* NULL when out of memory; not zeroed */
+void  nvxnu_kpi_free(void *p, unsigned long long size);
+
+/* --- spin locks: never block; holding one disables preemption. Callers that need it disable interrupts. ---- */
+void *nvxnu_kpi_spin_alloc(void);
+void  nvxnu_kpi_spin_free(void *lock);
+void  nvxnu_kpi_spin_lock(void *lock);
+int   nvxnu_kpi_spin_try(void *lock);           /* 1 when taken */
+void  nvxnu_kpi_spin_unlock(void *lock);
+/* Atomically drops the spin lock and sleeps on event, then retakes it before returning. Thread context with
+ * interrupts enabled only. Returns 0 when woken, 1 when interrupted (only when interruptible). */
+int   nvxnu_kpi_spin_sleep(void *lock, const void *event, int interruptible);
+void  nvxnu_kpi_wakeup(const void *event, int one);
+
+/* --- reader/writer locks: sleepable ----------------------------------------------------------------------- */
+void *nvxnu_kpi_rw_alloc(void);
+void  nvxnu_kpi_rw_free(void *lock);
+void  nvxnu_kpi_rw_lock_shared(void *lock);
+void  nvxnu_kpi_rw_lock_exclusive(void *lock);
+int   nvxnu_kpi_rw_try_shared(void *lock);       /* 1 when taken */
+int   nvxnu_kpi_rw_try_exclusive(void *lock);
+void  nvxnu_kpi_rw_unlock_shared(void *lock);
+void  nvxnu_kpi_rw_unlock_exclusive(void *lock);
+
+/* --- time ------------------------------------------------------------------------------------------------- */
+unsigned long long nvxnu_kpi_uptime_ns(void);          /* monotonic, does not stop counting while awake */
+unsigned long long nvxnu_kpi_uptime_resolution_ns(void);
+void nvxnu_kpi_wall_time(unsigned long long *sec, unsigned int *usec);
+void nvxnu_kpi_spin_delay_us(unsigned int us);         /* busy wait, valid with interrupts disabled */
+void nvxnu_kpi_sleep_ms(unsigned int ms);              /* thread context only */
+
+/* --- CPU -------------------------------------------------------------------------------------------------- */
+unsigned int nvxnu_kpi_cpu_count(void);
+unsigned int nvxnu_kpi_cpu_number(void);
+int  nvxnu_kpi_flush_cache_all(void);                  /* 0 done; -1 no way to do it on every CPU */
+unsigned long long nvxnu_kpi_tsc_frequency_hz(void);   /* 0 when unknown */
+
+/* --- logging and debugging -------------------------------------------------------------------------------- */
+int  nvxnu_kpi_vsnprintf(char *buf, unsigned long size, const char *fmt, __builtin_va_list ap);
+void nvxnu_kpi_log(const char *text);                  /* one complete message, any context */
+void nvxnu_kpi_backtrace(const char *why);
+void nvxnu_kpi_panic(const char *why) __attribute__((noreturn));
+
+/* --- process and security --------------------------------------------------------------------------------- */
+int  nvxnu_kpi_is_superuser(void);
+unsigned int nvxnu_kpi_current_pid(void);
+int  nvxnu_kpi_random(void *buf, unsigned int size);   /* 0 done, -1 not ready */
+void nvxnu_kpi_os_version(unsigned int *major, unsigned int *minor, unsigned int *build);
+
+#endif

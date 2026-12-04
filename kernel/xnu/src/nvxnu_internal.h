@@ -1,0 +1,45 @@
+/* XNU layer for NVIDIA's RM (K0e): what the NVIDIA-side files share. Includes NVIDIA headers, never XNU ones. */
+#ifndef NVXNU_INTERNAL_H
+#define NVXNU_INTERNAL_H
+
+#include "nvxnu_kpi.h"
+#include "nvxnu_stub.h"
+
+/* Linux's NV_MAY_SLEEP(). D-K12 as refined in K0e: os_acquire_spinlock disables interrupts, so "a spin lock is
+ * held" is already "interrupts disabled"; the only state XNU cannot tell us is "inside rm_isr on the workloop". */
+static inline int nvxnu_may_sleep(void)
+{
+    return !nvxnu_kpi_at_interrupt() && nvxnu_kpi_interrupts_enabled() && !nvxnu_kpi_thread_in_isr();
+}
+
+/* Linux's nv_in_hardirq(): where the RM's ISR delay limits apply (D-K13 runs rm_isr on the workloop). */
+static inline int nvxnu_in_isr(void)
+{
+    return nvxnu_kpi_at_interrupt() || nvxnu_kpi_thread_in_isr();
+}
+
+/* Layer lifetime: called by the kext start/stop, thread context. nvxnu_layer_init returns 0 or -1. */
+int  nvxnu_layer_init(void);
+void nvxnu_layer_fini(void);
+int  nvxnu_log_init(void);
+
+/* Counters the kext exposes for K1 measurements (D-K13: does the RM allocate in atomic context in practice?). */
+struct nvxnu_counters {
+    unsigned long long heap_allocs, heap_frees, heap_fail;
+    unsigned long long atomic_allocs, atomic_fail, atomic_too_big, deferred_frees;
+    unsigned long long pool_in_use_bytes, pool_high_water_bytes;
+};
+void nvxnu_get_counters(struct nvxnu_counters *out);
+
+/* Formatting and logging shared by the logging, fabric and stub files. */
+int  nvxnu_vlogf(const char *prefix, const char *fmt, __builtin_va_list ap);
+void nvxnu_logf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+/* Implemented in nvxnu_mem.c; used by the fabric helpers, which on Linux use kmalloc/kfree directly. */
+void *nvxnu_malloc(unsigned long long size);
+void  nvxnu_free(void *p);
+
+/* Shared busy/sleep delay with Linux's nv_sleep_ms semantics. */
+int nvxnu_sleep_ms(unsigned int ms);  /* 0 ok, -1 over the ISR limit */
+
+#endif

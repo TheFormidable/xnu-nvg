@@ -10,11 +10,13 @@ K0c dejó el RM compilado como Mach-O de kernel, pidiendo 426 símbolos al siste
 |---|---|---|
 | declaraciones exactas | 425 de 426 (`__bzero` lo emite el compilador y lo da XNU) | hecho |
 | stubs honestos, generados | 159: 69 stub, 19 fabric, 71 cripto | hecho, compilan con `-Werror` contra las cabeceras de NVIDIA |
-| utilidades de NVLink/NVSwitch | 33 | pendiente |
-| núcleo: memoria, cadenas, locks, tiempo, registro, CPU | ~95 | pendiente |
-| dispositivo: PCI, DMA, mapeos, IRQ, ACPI, energía | ~130 | pendiente |
+| núcleo: memoria, cadenas, locks, semáforos, tiempo, registro, CPU, constantes de página | 67 | hecho, probado en el host (D-K14) |
+| utilidades de NVLink/NVSwitch | 33 | hecho |
+| lado XNU (`kpi/nvxnu_kpi_xnu.c`) | 37 funciones de `nvxnu_kpi.h` | escrito, falta compilarlo en el Mac |
+| dispositivo: DMA, PCI, ACPI, mapeos, IRQ, energía, procesos, puertos, firmware... | 164 | pendiente |
+| registro (`nv_parms`) y capacidades (`nvidia_caps_root`) | 2 | pendiente |
 
-Medido con `kernel/xnu/build_layer.sh`: de los 426, la capa ya define 159 y faltan 267. La capa necesita una sola cosa de fuera, `nvxnu_stub_hit`.
+Medido con `kernel/xnu/build_layer.sh`: de los 426, la capa ya define 259 y faltan 167. Fuera de sí misma, el lado NVIDIA solo necesita las 37 funciones de `nvxnu_kpi.h` y `memcmp`, que exporta libkern. `memcpy` y `memset` los define el propio RM.
 
 ## Declaraciones exactas
 
@@ -50,12 +52,56 @@ Las cabeceras de NVIDIA y las de `Kernel.framework` no conviven en la misma unid
 - **Lado XNU (`kernel/xnu/kpi`).** Incluye solo `Kernel.framework` y `nvxnu_kpi.h`, y solo compila en el Mac con el SDK.
 - **`nvxnu_kpi.h`** es una interfaz C estrecha (tipos de ancho fijo, punteros opacos) entre los dos lados. Es el equivalente de lo que `kernel-open` hace en Linux, pero con una frontera explícita.
 
+## El núcleo de la capa (segundo tramo)
+
+**D-K12, afinada.** `os_acquire_spinlock` desactiva las interrupciones, igual que el `irqsave` de Linux. Por eso "tengo un spinlock" ya es "interrupciones desactivadas", y no hace falta el contador por CPU que proponía K0b. Además, ese contador se rompería: el workloop de D-K13 es desalojable y puede cambiar de CPU.
+
+`may_sleep()` queda así: `!ml_at_interrupt_context() && interrupciones activas && el hilo no está dentro de rm_isr`. El lado XNU guarda en una tabla pequeña qué hilos están dentro de `rm_isr`/`rm_isr_bh`.
+
+- **Memoria.** En contexto de hilo, `os_alloc_mem` usa `IOMalloc`. En contexto atómico usa un pool reservado al cargar, de 352 KiB en cuatro tamaños (128 B, 512 B, 2 KiB y 8 KiB). Si el pool se agota o el bloque no cabe, devuelve `NV_ERR_NO_MEMORY`; nunca bloquea. Linux, en atómico, llega hasta 128 KiB con `kmalloc` atómico: esa es la diferencia que K1 tiene que medir.
+  - Un bloque del heap liberado en atómico se encola y vuelve al heap en la siguiente llamada desde hilo.
+  - Una cabecera oculta dice de dónde vino cada bloque. Una doble liberación o una cabecera corrupta se registra con backtrace y el bloque se pierde, en vez de corromper el heap.
+  - Los contadores (`nvxnu_get_counters`) responden a la pregunta de D-K13: si el RM asigna memoria en atómico en la práctica.
+- **Locks.**
+  - Los semáforos son contadores y un mutex es un semáforo de 1, como en Linux. Están protegidos por un spin lock de XNU sin desactivar interrupciones, y se duerme con `lck_spin_sleep`.
+  - Los rwlock son `lck_rw`.
+  - Las colas de espera son una completion con `complete_all`: un `wake_up` antes del `wait` no se pierde.
+- **Tiempo.**
+  - `os_delay` duerme si se puede y espera activamente si no, y nunca vuelve antes de tiempo.
+  - Dentro de `rm_isr`, las esperas por encima de 20 ms (o 20.000 µs con `os_delay_us`) se rechazan con `NV_ERR_GENERIC`, como en Linux.
+  - El reloj monótono es `mach_absolute_time`, más fino que los jiffies de Linux, y la resolución que se informa es la real.
+- **Registro.**
+  - `nv_printf` filtra por nivel igual que Linux: por defecto, solo avisos y errores. La clave de registro `ResmanDebugLevel` lo cambia.
+  - Las líneas `NVRM: Xid` las imprime el propio RM con `nv_printf`, así que el guard las ve igual que en Linux.
+  - `nv_log_error` no hace nada, porque en Linux solo alimenta un tracepoint.
+- **Lo que XNU no da.**
+  - `os_flush_cpu_cache_all`: ningún KPI deja a un kext de terceros ejecutar WBINVD en todas las CPU. Devuelve `NV_ERR_NOT_SUPPORTED` y lo registra como stub, en vez de vaciar solo la CPU actual y darlo por completo.
+  - `os_get_reclaimable_memory_usage` devuelve 0, porque no hay KPI. Es la respuesta conservadora y se revisa en K1.
+- **Constantes de página.** 4 KiB, y el bloque contiguo máximo es de orden 10 (4 MiB), como en Linux x86.
+
+## Arnés de conformidad (D-K14)
+
+`kernel/xnu/host/run_conformance.sh` compila el lado NVIDIA para el host, con los mismos defines e includes del RM. Lo enlaza con `host/nvxnu_kpi_host.c`, que implementa `nvxnu_kpi.h` con pthreads, y ejecuta `host/test_conformance.c` con ASan y UBSan.
+
+Las pruebas cambian el contexto como lo vería la capa: interrupciones desactivadas, o dentro de `rm_isr`. Después comparan cada código de retorno con el de `kernel-open` en ese contexto. No simulan ni la GPU ni el RM.
+
+**Resultado: 65 de 65.** Las comprobaciones cubren:
+- `os_alloc_mem`, con sus límites y el pool atómico;
+- mutex, semáforos y rwlock, en hilo, en atómico y dentro de `rm_isr`;
+- el spinlock, que devuelve `EFLAGS.IF` y restaura las interrupciones;
+- las colas de espera entre hilos;
+- los límites de espera dentro de la ISR;
+- `os_strtoul` con la semántica de `simple_strtoul`;
+- `snprintf` y el filtro de `nv_printf`;
+- un stub que registra su primera llamada una sola vez.
+
 ## Cómo se reproduce
 
 ```
 python3 kernel/inventory/gen_rm_prototypes.py <ogkm> <k0c-out> kernel/inventory/ogkm-620.70.06-rm-undefined-macho.txt kernel/inventory/ogkm-620.70.06-rm-prototypes.csv
 python3 kernel/xnu/gen_stubs.py kernel/inventory/ogkm-620.70.06-rm-prototypes.csv kernel/inventory/ogkm-620.70.06-rm-undefined.csv kernel/xnu/gen
 bash kernel/xnu/build_layer.sh <ogkm> <k0c-out> <salida>
+bash kernel/xnu/host/run_conformance.sh <ogkm> <k0c-out> <salida-host>   # gcc con ASan/UBSan
 ```
 
-`<k0c-out>` es la salida de `kernel/k0c/build_rm_macho.sh`. Para generar las declaraciones hacen falta libclang 18 y `pip install clang==18.1.8`. Los stubs y la compilación funcionan igual en el Mac (`xcrun clang`).
+`<k0c-out>` es la salida de `kernel/k0c/build_rm_macho.sh`. Para generar las declaraciones hacen falta libclang 18 y `pip install clang==18.1.8`. `build_layer.sh` funciona igual en el Mac (`xcrun clang`), donde además compila el lado XNU contra `Kernel.framework`.
