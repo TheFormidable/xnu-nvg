@@ -1,4 +1,4 @@
-/* /dev/nvidia-uvm: process-local tokens over connections to NVGUVM.kext.
+/* /dev/nvidia-uvm: process-local tokens over connections to the UVM kernel (NVGRM's XnuNvgUVM, or NVGUVM.kext).
  * A dup shares the connection (one open file); the connection closes when its
  * last token closes and no call is running on it. No GPU state is kept here:
  * nvidia-uvm in the kext answers every ioctl, so nothing here can report a
@@ -32,7 +32,7 @@ static _Atomic uint64_t live_serial[CONNECTIONS];   /* the serial of each open c
 static atomic_uint initialized_count;
 
 #if defined(__APPLE__) && defined(NVG_UVM_IOKIT)
-/* The user-client ABI of NVGUVM.kext, version 2 (nvguvm_abi.h). */
+/* The user-client contract of NVGUVM.kext ABI 2 and of NVGRM's XnuNvgUVM ABI 1 (the same selectors). */
 #define NVGUVM_SELECTOR_SET_FD 0xFFFF0001u
 static int iokit_error(kern_return_t kr){
     switch(kr){
@@ -45,16 +45,33 @@ static int iokit_error(kern_return_t kr){
         default:return 5;
     }
 }
+/* Which kernel serves /dev/nvidia-uvm. NVGRM's own XnuNvgUVM (kernel/docs/K-UVM-nvgrm.md) when our kernel owns the GPU
+ * (an XnuNvgRM service is registered, the K1 boot), NVGUVM.kext (the stick's test kext over the fork's NVRM) otherwise.
+ * Both offer the same user-client contract: open per process, selector SET_FD, one selector per ioctl with the address
+ * of its parameters in the task. Never both: the UVM kernel must be the one that owns the RM clients the ioctls name. */
+struct uvm_service {const char *service,*abi_key;long long abi;};
+static const struct uvm_service nvguvm_service={"NVGUVM","NVGUVMABI",2},xnvg_service={"XnuNvgUVM","XnuNvgUVMABI",1};
+static const struct uvm_service *uvm_service(void){
+    io_iterator_t it=IO_OBJECT_NULL;int n=0;
+    if(IOServiceGetMatchingServices(kIOMainPortDefault,IOServiceMatching("XnuNvgRM"),&it)==KERN_SUCCESS){
+        for(io_service_t s;(s=IOIteratorNext(it));n++)IOObjectRelease(s);
+        IOObjectRelease(it);
+    }
+    return n?&xnvg_service:&nvguvm_service;
+}
 static int iokit_open(void *c,uintptr_t *cookie){
     (void)c;
-    io_service_t svc=IOServiceGetMatchingService(kIOMainPortDefault,IOServiceMatching("NVGUVM"));
-    if(!svc)return 19;   /* no kext: the device does not exist */
+    const struct uvm_service *u=uvm_service();
+    io_service_t svc=IOServiceGetMatchingService(kIOMainPortDefault,IOServiceMatching(u->service));
+    if(!svc)return 19;   /* no UVM kernel: the device does not exist */
     int rc=19;
-    CFTypeRef abi=IORegistryEntryCreateCFProperty(svc,CFSTR("NVGUVMABI"),kCFAllocatorDefault,0);
+    CFStringRef key=CFStringCreateWithCString(kCFAllocatorDefault,u->abi_key,kCFStringEncodingASCII);
+    CFTypeRef abi=key?IORegistryEntryCreateCFProperty(svc,key,kCFAllocatorDefault,0):NULL;
+    if(key)CFRelease(key);
     long long version=0;
     if(abi&&CFGetTypeID(abi)==CFNumberGetTypeID())CFNumberGetValue((CFNumberRef)abi,kCFNumberLongLongType,&version);
     if(abi)CFRelease(abi);
-    if(version!=2)fprintf(stderr,"NVG_UVM_REFUSED kext_abi=%lld supported=2\n",version);
+    if(version!=u->abi)fprintf(stderr,"NVG_UVM_REFUSED service=%s abi=%lld supported=%lld\n",u->service,version,u->abi);
     else{
         io_connect_t conn=IO_OBJECT_NULL;
         kern_return_t kr=IOServiceOpen(svc,mach_task_self(),0,&conn);
