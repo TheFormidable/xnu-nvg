@@ -33,7 +33,7 @@ echo "D1 host core objects $(ls "$O/core" | wc -l)"
 FL=$(grep -F ' -c src/nvkms.c ' "$D/compile-lines.txt" | head -1 | sed -E 's/^__CC__ //; s/ -c [^ ]+\.c .*//' | sed -E "$HOSTDROP")
 SAN="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
 objs=()
-for f in "$X"/src/nvgd_os.c "$X"/src/nvgd_q.c "$X"/src/nvgd_fb.c "$X"/host/test_nvgd.c; do
+for f in "$X"/src/nvgd_os.c "$X"/src/nvgd_q.c "$X"/src/nvgd_fb.c "$X"/src/nvgd_console.c "$X"/host/test_nvgd.c; do
   o=$O/$(basename "$f" .c).o
   eval "$CC -fPIE $SAN -DNVGD_HOST_TEST $FL -I $T -I $T/src/nvidia/arch/nvalloc/unix/include -I $X/include -I $X/src -I $K/include -Wall -Wno-unused-command-line-argument -Werror -c $f -o $o"
   objs+=("$o")
