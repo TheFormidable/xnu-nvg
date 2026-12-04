@@ -27,7 +27,7 @@ extern unsigned long long nvxnu_host_used_base[4], nvxnu_host_used_size[4];
 extern int nvxnu_host_pci_present, nvxnu_host_notebook;
 extern unsigned long long nvxnu_host_console_phys;
 extern unsigned long long nvxnu_host_range_phys[6], nvxnu_host_range_size[6];
-extern int nvxnu_host_console_mode, nvxnu_host_console_silenced;
+extern int nvxnu_host_console_mode, nvxnu_host_console_silenced, nvxnu_host_rmcons;
 extern const char *nvxnu_host_fw_dir;
 extern int nvxnu_host_files_live;
 extern char nvxnu_host_last_crumb[96];
@@ -774,6 +774,10 @@ int main(void)
         nvxnu_host_console_phys = 0xc0000001ull;  /* x86 PE_Video: bit 0 flags a physical address (D-K34) */
         nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
         CHECK(pa == 0xc0000000ull && sz == 1080ull * 7680, "console flag bits masked: the RM sees its BAR1 base");
+        nvxnu_host_rmcons = 0;
+        nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
+        CHECK(pa == 0 && sz == 0, "xnvgrmcons=0: no console for the RM (D-K37)");
+        nvxnu_host_rmcons = -1;
         nvxnu_host_console_phys = 0;
     }
 

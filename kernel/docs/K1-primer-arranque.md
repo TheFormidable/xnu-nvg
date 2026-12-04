@@ -425,3 +425,17 @@ mismo Mac: tras colocar BAR1 silencia la consola (`setConsoleInfo(NULL, kPEDisab
 toma la pantalla. `xnvgcons` elige ahora: 1 (por defecto) silenciarla como NullMoth; 2 moverla a la BAR1 nueva
 (D-K34, el séptimo arranque); 0 dejarla escribir en la dirección vieja, que nadie decodifica (el sexto). En 0 y 1 la
 información de consola de la plataforma conserva la dirección vieja y `nv_get_screen_info` la traduce (D-K32).
+
+## 16. Octavo arranque K1 (2026-12-04 13:17 hora local, build13 con xnvgcons=0)
+
+Igual que el séptimo: OpenCore entregó el control al kernel (EXITBS:START 13:17:33) y no quedó nada del arranque en
+el log, ni pánico, ni migas, ni autodump. Reinicio duro. Mover la consola (D-K34) no era la causa, o no la única.
+Frente al sexto (build12, sin reinicio) quedan dos cambios de build13: D-K35 (IODeviceMemory) y la máscara de los
+bits de la consola, con la que el RM ahora sí reconoce la consola en la base de BAR1 y toma el camino que conserva
+su mapeo BAR1 (`bPreserveBar1ConsoleEnabled`), que en el sexto no se activó.
+
+### D-K37. Interruptor para la consola del RM
+
+`xnvgrmcons=0` hace que `nv_get_screen_info` no dé consola al RM (como en el sexto en la práctica). Con
+`xnvgdevmem=0` (D-K35) y `xnvgcons=0` (consola del kernel sin tocar), un arranque con los tres reproduce el sexto;
+quitando uno cada vez se aísla la causa.

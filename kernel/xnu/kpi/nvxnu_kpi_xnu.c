@@ -429,6 +429,13 @@ int nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size)
     return PE_parse_boot_argn(name, buf, (int)size) ? 1 : 0;
 }
 
+int nvxnu_kpi_boot_int(const char *name, int dflt)
+{
+    int v = dflt;
+
+    return PE_parse_boot_argn(name, &v, sizeof(v)) ? v : dflt;
+}
+
 /* --- kernel threads: a kernel_thread_start thread that terminates itself when fn returns ---------------------- */
 
 struct nvxnu_thread_start { void (*fn)(void *); void *arg; };
