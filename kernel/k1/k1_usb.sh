@@ -5,7 +5,9 @@
 # config.plist is kept next to it (config.plist.<date>.bak) and in ~/nullmoth-claude/k1/stick-backups/.
 #
 #   kernel/k1/k1_usb.sh status [VOLUME]
-#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [VOLUME]
+#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--amfioff] [--inert|--nokext] [VOLUME]
+#                                                --amfioff adds amfi_get_out_of_my_way=1; --inert injects XnuNvgRM with
+#                                                xnvg=0 (gate closed); --nokext injects no NVIDIA kext (bisection)
 #                                                KEXT_DIR holds XnuNvgRM.kext and SHA256SUMS (build_kext.sh's OUT_DIR);
 #                                                --display adds NVGDisplay.kext (kernel/display/build_kext.sh OUT) and
 #                                                --nvgfb NVGFramebuffer.kext (nvgfb/build_kext.sh target OUT), loaded in
@@ -42,9 +44,12 @@ F1ARGS="-v keepsyms=1 nvgfb=1 nvgfbpattern=1"   # nvgfbpattern=1: NVGFB paints c
 die() { echo "STOP: $*" >&2; exit 1; }
 cmd=${1:?status, k1, f1 or uvm}; shift
 KD=""; case "$cmd" in k1|f1) KD=${1:?KEXT_DIR}; shift;; esac
-DISPLAY_DIR=""; NVGFB_DIR=""
+DISPLAY_DIR=""; NVGFB_DIR=""; AMFIOFF=0; K1MODE=run
 while [ $# -gt 0 ]; do
   case "$1" in
+    --amfioff) AMFIOFF=1; shift;;          # Isaac 2026-12-04: amfi_get_out_of_my_way=1 in this boot only
+    --inert) K1MODE=inert; shift;;         # bisect: XnuNvgRM injected but its gate closed (xnvg=0)
+    --nokext) K1MODE=nokext; shift;;       # bisect: the K1 boot-args with no NVIDIA kext injected at all
     --display) DISPLAY_DIR=${2:?--display DIR}; shift 2;;
     --nvgfb) NVGFB_DIR=${2:?--nvgfb DIR}; shift 2;;
     *) break;;
@@ -157,6 +162,7 @@ k1)
   [ "$($PB -c 'Print :CFBundleIdentifier' "$KD/XnuNvgRM.kext/Contents/Info.plist")" = com.theformidable.xnu-nvg.NVGRM ] \
     || die "$KD/XnuNvgRM.kext is not NVGRM"
   set -- "XnuNvgRM.kext|Contents/MacOS/XnuNvgRM|K1: NVGRM (xnu-nvg)"
+  [ "$K1MODE" = nokext ] && set --
   if [ -n "$DISPLAY_DIR" ]; then
     DK=$DISPLAY_DIR/NVGDisplay.kext; [ -d "$DK" ] || die "$DISPLAY_DIR: no NVGDisplay.kext (kernel/display/build_kext.sh)"
     set -- "$@" "NVGDisplay.kext|Contents/MacOS/NVGDisplay|K1: NVGDisplay, NVKMS (xnu-nvg)"
@@ -171,7 +177,11 @@ k1)
   [ -z "$DISPLAY_DIR" ] || put_kext "$DK" com.theformidable.xnu-nvg.NVGDisplay
   [ -z "$NVGFB_DIR" ] || put_kext "$NK" com.theformidable.xnu-nvg.NVGFramebuffer
   enable_set "$@"
-  set_profile k1 "$(profile_args "$F1DROP" "$K1ARGS")"
+  args=$K1ARGS; name=k1
+  [ "$K1MODE" = inert ] && { args=$(echo "$args" | sed 's/xnvg=1/xnvg=0/'); name=k1-inert; }
+  [ "$K1MODE" = nokext ] && name=k1-nokext
+  [ "$AMFIOFF" = 1 ] && { args="$args amfi_get_out_of_my_way=1"; name="$name-amfioff"; }
+  set_profile "$name" "$(profile_args "$F1DROP xnvg=0 xnvg=1 amfi_get_out_of_my_way=1" "$args")"
   ;;
 f1)
   if [ "$KD" = --aux ]; then
