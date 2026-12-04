@@ -1,0 +1,13 @@
+#version 450
+layout(local_size_x = 64) in;
+layout(constant_id = 0) const uint K = 3u;
+layout(set = 0, binding = 0, std430) buffer B { uint v[]; } b;
+layout(set = 0, binding = 1, std430) buffer C { uint counter; } c;
+shared uint s[64];
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    s[gl_LocalInvocationIndex] = b.v[i] * K + i;
+    barrier();
+    b.v[i] = s[63u - gl_LocalInvocationIndex];
+    atomicAdd(c.counter, 1u);
+}

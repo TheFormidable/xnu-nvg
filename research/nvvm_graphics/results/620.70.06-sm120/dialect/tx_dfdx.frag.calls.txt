@@ -1,0 +1,7 @@
+define void @main_4() #0 {
+%1 = call <2 x float> @llvm.nvvm.read.attribute.v2f32(i32 0, i32 19, i32 0, i32 undef, i32 undef)
+%3 = call float @llvm.nvvm.dfdx.fine.f32(float %2)
+%6 = call float @llvm.nvvm.dfdx.fine.f32(float %5)
+%8 = call <2 x float> @llvm.nvvm.read.attribute.v2f32(i32 0, i32 19, i32 0, i32 undef, i32 undef)
+%10 = call float @llvm.nvvm.dfdy.fine.f32(float %9)
+%13 = call float @llvm.nvvm.dfdy.fine.f32(float %12)

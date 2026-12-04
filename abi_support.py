@@ -142,3 +142,127 @@ class ABI:
             f=getattr(host,name,None)
             if f is not None:return C.cast(f,C.c_void_p).value,'host_libc_reviewed'
         return None,'unresolved'
+# Stage 146: the extra imports of the optional libcuda.so.1 module (inproc_manifest.py --optional).
+# Bound only by the optional manifest, never by the base closure or its ABI providers. Each target
+# is native/optional_bridge.c (or a sibling bridge) with Linux semantics or a real Linux error.
+OPTIONAL_WRAPPED={
+    ('libc.so.6',BASE,'__assert_fail'):'nvg___assert_fail',
+    # Stage 149 NGX probe (static libstdc++): secure_getenv is getenv unless the process is set-id
+    ('libc.so.6','GLIBC_2.17','secure_getenv'):'nvg_secure_getenv',
+    ('libc.so.6',BASE,'__getdelim'):'nvg___getdelim',
+    ('libc.so.6','GLIBC_2.3.2','__register_atfork'):'nvg___register_atfork',
+    ('libc.so.6','GLIBC_2.9','dup3'):'nvg_guest_dup3',
+    ('libc.so.6','GLIBC_2.7','eventfd'):'nvg_optional_eventfd',
+    ('libc.so.6',BASE,'execle'):'nvg_optional_execle',
+    ('libc.so.6',BASE,'execvp'):'nvg_optional_execvp',
+    ('libc.so.6',BASE,'fchmod'):'nvg_guest_fchmod',
+    ('libc.so.6',BASE,'fscanf'):'nvg_fscanf',
+    ('libc.so.6',BASE,'getopt_long'):'nvg_getopt_long',
+    ('libc.so.6',BASE,'getsockopt'):'nvg_guest_getsockopt',
+    ('libc.so.6',BASE,'mkfifo'):'nvg_mkfifo',
+    ('libc.so.6',BASE,'mremap'):'nvg_optional_mremap',
+    ('libc.so.6','GLIBC_2.3.3','nftw'):'nvg_optional_nftw',
+    ('libc.so.6',BASE,'rename'):'nvg_rename',
+    ('libc.so.6',BASE,'rmdir'):'nvg_rmdir',
+    ('libc.so.6',BASE,'setenv'):'nvg_setenv',
+    ('libc.so.6',BASE,'unsetenv'):'nvg_unsetenv',
+    ('libc.so.6',BASE,'sysinfo'):'nvg_sysinfo',
+    ('libc.so.6','GLIBC_2.8','timerfd_create'):'nvg_optional_timerfd_create',
+    ('libc.so.6','GLIBC_2.8','timerfd_settime'):'nvg_optional_timerfd_settime',
+    ('libdl.so.2',BASE,'dladdr'):'nvg_dladdr',
+    ('libdl.so.2','GLIBC_2.3.4','dlmopen'):'nvg_dlmopen',
+    ('libm.so.6',BASE,'lround'):'nvg_lround',
+    ('libpthread.so.0',BASE,'msync'):'nvg_msync',
+    ('libpthread.so.0',BASE,'pthread_attr_setstack'):'nvg_pthread_attr_setstack',
+    ('libpthread.so.0',BASE,'pthread_kill'):'nvg_pthread_kill',
+    **{('libpthread.so.0',BASE,n):'nvg_'+n for n in
+       'pthread_rwlockattr_init pthread_rwlockattr_destroy pthread_rwlockattr_setpshared pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock'.split()},
+    # libnvidia-ptxjitcompiler (id 34) links pthread and setjmp names against libc.so.6 (glibc >= 2.34 layout):
+    # the same reviewed bridges as their libpthread.so.0 twins.
+    **{('libc.so.6',BASE,n):'nvg_'+n for n in 'pthread_mutex_init pthread_mutex_destroy pthread_mutex_lock pthread_mutex_unlock'.split()},
+    **{('libc.so.6','GLIBC_2.3.2',n):'nvg_'+n for n in 'pthread_cond_init pthread_cond_destroy pthread_cond_wait pthread_cond_signal pthread_cond_broadcast'.split()},
+    ('libc.so.6',BASE,'longjmp'):'nvg_worker_longjmp',
+    ('libc.so.6',BASE,'fgetc'):'nvg_getc',
+    ('libc.so.6',BASE,'rand_r'):'nvg_rand_r',
+    ('libm.so.6',BASE,'fegetenv'):'nvg_fegetenv',
+    ('libm.so.6',BASE,'fesetenv'):'nvg_fesetenv',
+    ('librt.so.1',BASE,'shm_open'):'nvg_optional_shm_open',
+    ('librt.so.1',BASE,'shm_unlink'):'nvg_optional_shm_unlink',
+    # Stage 149: libnvidia-ngx (NGX core, id 35) and libnvidia-ngx-dlss 310.9.16 (DLSS snippet, id 36).
+    ('libc.so.6',BASE,'__strdup'):'nvg_strdup',
+    ('libc.so.6',BASE,'nanosleep'):'nvg_nanosleep',
+    ('libc.so.6',BASE,'pthread_self'):'nvg_pthread_self',
+    ('libc.so.6',BASE,'gmtime'):'nvg_gmtime',
+    ('libc.so.6',BASE,'gettext'):'nvg_gettext',
+    ('libc.so.6',BASE,'vsscanf'):'nvg_vsscanf',
+    ('libc.so.6',BASE,'vswprintf'):'nvg_vswprintf',
+    ('libc.so.6',BASE,'wcsdup'):'nvg_wcsdup',
+    ('libc.so.6',BASE,'wcsncasecmp'):'nvg_wcsncasecmp',
+    ('libc.so.6',BASE,'mbstowcs'):'nvg_mbstowcs',
+    ('libc.so.6',BASE,'wcsrtombs'):'nvg_wcsrtombs',
+    ('libc.so.6','GLIBC_2.3','newlocale'):'nvg___newlocale',
+    ('libc.so.6','GLIBC_2.3','uselocale'):'nvg___uselocale',
+    ('libc.so.6','GLIBC_2.3','freelocale'):'nvg___freelocale',
+    ('libc.so.6','GLIBC_2.3','__ctype_b_loc'):'nvg___ctype_b_loc',
+    ('libc.so.6','GLIBC_2.3','__ctype_tolower_loc'):'nvg___ctype_tolower_loc',
+    ('libc.so.6','GLIBC_2.3.4','__xpg_strerror_r'):'nvg___xpg_strerror_r',
+    ('libm.so.6',BASE,'fminf'):'nvg_fminf',
+    ('libm.so.6',BASE,'roundf'):'nvg_roundf',
+    # refused with ENOSYS (native/optional_bridge.c): no fork, SysV shm, terminal, signal handlers or network
+    **{('libc.so.6',BASE,n):'nvg_optional_'+n for n in
+       'fork shmget shmat shmdt sigaction raise tcgetattr tcsetattr getaddrinfo getnameinfo gethostbyname freeaddrinfo '
+       'gai_strerror getpeername getsockname sendto recvfrom'.split()},
+    # Stage 149: libnvidia-ml (NVML, id 37), which NGX core requires for the GPU architecture.
+    ('libc.so.6','GLIBC_2.4','__fxstatat'):'nvg___fxstatat',
+    ('libc.so.6','GLIBC_2.4','readlinkat'):'nvg_readlinkat',
+    ('libc.so.6','GLIBC_2.4','fdopendir'):'nvg_optional_fdopendir',
+    ('libc.so.6',BASE,'rewinddir'):'nvg_rewinddir',
+    ('libc.so.6','GLIBC_2.7','__sched_cpualloc'):'nvg___sched_cpualloc',
+    ('libc.so.6','GLIBC_2.7','__sched_cpufree'):'nvg___sched_cpufree',
+    ('libc.so.6','GLIBC_2.4','__stack_chk_fail'):'nvg___stack_chk_fail',
+    ('libc.so.6',BASE,'__strtok_r'):'nvg___strtok_r',
+    ('libc.so.6',BASE,'asprintf'):'nvg_asprintf',
+    ('libc.so.6',BASE,'atof'):'nvg_atof',
+    ('libc.so.6',BASE,'htonl'):'nvg_htonl',
+    ('libc.so.6',BASE,'ntohl'):'nvg_ntohl',
+    ('libm.so.6',BASE,'modff'):'nvg_modff',
+    ('libc.so.6',BASE,'sleep'):'nvg_sleep',
+    ('libc.so.6',BASE,'syslog'):'nvg_syslog',
+    ('libc.so.6',BASE,'timegm'):'nvg_timegm',
+    ('libc.so.6',BASE,'warnx'):'nvg_warnx',
+    **{('libpthread.so.0',BASE,n):t for n,t in (('pread','nvg_pread'),('pread64','nvg_pread'),('pwrite','nvg_pwrite'),('pwrite64','nvg_pwrite'))},
+    ('libc.so.6','GLIBC_2.6','sched_getcpu'):'nvg_optional_sched_getcpu',
+    ('libc.so.6','GLIBC_2.3.4','sched_setaffinity'):'nvg_optional_sched_setaffinity',
+    ('libpthread.so.0','GLIBC_2.3.4','pthread_setaffinity_np'):'nvg_optional_pthread_setaffinity_np',
+    ('libpthread.so.0','GLIBC_2.3.4','pthread_getaffinity_np'):'nvg_optional_pthread_getaffinity_np',
+    **{('libc.so.6',BASE,n):'nvg_optional_'+n for n in 'iopl setmntent getmntent_r endmntent'.split()},
+    ('libpthread.so.0',BASE,'vfork'):'nvg_optional_vfork',
+}
+# Names an optional module resolves at run time with dlvsym(RTLD_DEFAULT, name, version) rather than through
+# a relocation (libcuda 0x3ba050: eventfd, pipe2, accept4, sched_getcpu, bind, pthread_*affinity_np). Only
+# those with a real bridge are listed; they are exported under the optional module's id when it is
+# published (manifest V lines), so the base closure's namespace never changes before that dlopen.
+# Stage 149: accept4 for libcuda's SEQPACKET servers (cuda-uvmfd, guest_events.c framed SOCK_SEQPACKET).
+OPTIONAL_WRAPPED[('libc.so.6','GLIBC_2.10','accept4')]='nvg_guest_accept4'
+OPTIONAL_RUNTIME_LOOKUP={'libcuda':[('libc.so.6','GLIBC_2.7','eventfd'),('libc.so.6','GLIBC_2.10','accept4')]}
+# Data objects (R_X86_64_GLOB_DAT to an OBJECT): the address of the bridge's own variable.
+# libgcc_s unwinder ABI for optional modules with their own static C++ runtime (rtcore): forwarded to the host
+# unwinder (native/unwind_bridge.c), which finds the module's frames once the loader registers its eh_frame.
+OPTIONAL_WRAPPED.update({('libgcc_s.so.1',v,n):'nvg_'+n for v,names in {
+    'GCC_3.0':'_Unwind_DeleteException _Unwind_GetDataRelBase _Unwind_GetLanguageSpecificData _Unwind_GetRegionStart '
+              '_Unwind_GetTextRelBase _Unwind_RaiseException _Unwind_Resume _Unwind_SetGR _Unwind_SetIP',
+    'GCC_3.3':'_Unwind_Resume_or_Rethrow','GCC_3.4':'__popcountdi2','GCC_4.2.0':'_Unwind_GetIPInfo'}.items() for n in names.split()})
+# Weak imports an optional module may bind to the reviewed strong wrapper (rtcore: weak pthread_self).
+OPTIONAL_WEAK=set('pthread_self pthread_mutex_lock pthread_mutex_unlock pthread_setaffinity_np pthread_getaffinity_np pthread_cond_wait pthread_cond_broadcast pthread_join'.split())
+# Stage 149 (DLSS-D snippets): quick_exit runs only at_quick_exit handlers, which no guest can register here (at_quick_exit
+# is not offered), then _exit without flushing stdio: exactly nvg_worker__exit.
+OPTIONAL_WRAPPED[('libc.so.6','GLIBC_2.10','quick_exit')]='nvg_worker__exit'
+# Unversioned weak references from a static libstdc++ (NGX core): __gthread_active_p() tests
+# __pthread_key_create, so binding it to NULL would silently turn every C++ mutex into a no-op.
+# They bind to the same reviewed bridges as the versioned names.
+OPTIONAL_WEAK_UNVERSIONED={'__pthread_key_create':'nvg_pthread_key_create','pthread_once':'nvg_pthread_once',
+                           'getentropy':'nvg_getentropy'}
+OPTIONAL_DATA={('libc.so.6',BASE,'optarg'):'nvg_optarg',('libc.so.6',BASE,'optind'):'nvg_optind',
+               ('libc.so.6',BASE,'program_invocation_name'):'nvg_program_invocation_name'}
+# Stateless string functions with identical LP64 behaviour in the pinned C locale.
+OPTIONAL_DIRECT=set('strcspn strcasestr strspn wcsncpy wcsncat wmemcmp strsep atoi'.split())

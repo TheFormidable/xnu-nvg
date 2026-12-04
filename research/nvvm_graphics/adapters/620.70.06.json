@@ -1,0 +1,30 @@
+{
+ "driver": "620.70.06",
+ "libs_sha256": {
+  "libnvidia-glvkspirv.so.620.70.06": "8515cefbbff74f3eef9a9198fe6f9d7b35b1a8b6ab0c2d9dfc6851b7b6d7406c",
+  "libnvidia-gpucomp.so.620.70.06": "c3ed1135ee931502b99b1189ac7126d1a02760a6d4fcd4c4931f668150c03e1d",
+  "libnvidia-glcore.so.620.70.06": "94b6c6191348c3095469162f643a58d6b9b85feb9c990b3097c6e8ebd3110afc",
+  "libnvidia-eglcore.so.620.70.06": "1524a424eba85d9770915ab0c7e8394201b7625de534936f87f658fe04d6fda6"
+ },
+ "glv_uuid": "6e490429f86d5152c33183a2368dbb1d",
+ "glv_lookup_symbol": "__nvvm_p9Q27wN5qg",
+ "gpucomp_interfaces": {
+  "GLSPIRVC": {"key": ["0x1", "0x1"], "slots": {"create": 0, "destroy": 1, "lower": 2, "compile": 7, "serialize_glvc": 9, "deserialize_glvc": 10, "serialize_module": 11, "free": 12},
+               "slot_offsets": ["0x559fb0", "0x55a0f0", "0x55d330", "0x55a8b0", "0x55aa40", "0x55b590", "0x55aa30", "0x55bbb0", "0x55ae50", "0x55aeb0", "0x55aec0", "0x55aed0", "0x55af40"]},
+  "NVVMCOMP": {"key": ["0xebebd8da95f2c2c8", "0x700e176c97b7652a"]}
+ },
+ "request": {
+  "req": {"callbacks_table": "0x0", "callbacks_table_size": "0x80", "compiler_instance": "0x20", "interface": "0x200", "mode": "0x208", "size_serialized": "0x25d"},
+  "lower_in": {"spirv": "0x0", "spirv_size": "0x8", "entry_name": "0x70", "exec_model": "0x78"},
+  "lowered_out": {"module_holder": "0x0", "shader_info": "0x20", "binding_maps": ["0x50", "0x58", "0x60", "0x68"]},
+  "creq": {"lowered_out": "0x0", "shader_info": "0x8", "sm_x10": "0x10", "skip_stdlib": "0x58", "keep_lowered": "0x115", "custom_backend": "0x1d8"},
+  "res": {"nvuc": "0x0", "outputs": "0x38", "success": "0x40"}
+ },
+ "solid_mode_complete": 3,
+ "glvc": {"version": 4, "header_bytes": 24, "record_bytes": 264, "record_binding_word": 12, "record_set_word": 21,
+          "metadata": ["glvc.epi", "glvc.bindings", "glvc.interfaces"]},
+ "nvuc": {"version": 1, "section_record_bytes": 32, "code_kind": 1},
+ "nvvm": {"triple": "nvsass-nvidia-spirv", "llvm_producer": "LLVM23.0.0", "bitcode_writer_tested": "LLVM 18.1.3",
+          "datalayout": "e-p:64:64:64-p1:64:64:64-p3:32:32:32-p4:32:32:32-p5:32:32:32-i1:8:8-i8:8:8-i16:16:16-i32:32:32-i64:64:64-f32:32:32-f64:64:64-v16:16:16-v32:32:32-v64:64:64-v128:128:128-n32-a:8:8"},
+ "arch": {"blackwell_sm120": {"sm_x10": 1200, "yaml_arch": "NVVM_ARCH_BLACKWELL_12_0"}}
+}

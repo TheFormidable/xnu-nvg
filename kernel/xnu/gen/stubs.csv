@@ -1,0 +1,155 @@
+symbol,plan,returns,value,source
+libspdm_aead_aes_gcm_decrypt,crypto,_Bool,false,not supported
+libspdm_aead_aes_gcm_decrypt_prealloc,crypto,_Bool,false,not supported
+libspdm_aead_aes_gcm_encrypt,crypto,_Bool,false,not supported
+libspdm_aead_aes_gcm_encrypt_prealloc,crypto,_Bool,false,not supported
+libspdm_aead_free,crypto,void,(void),void
+libspdm_aead_gcm_prealloc,crypto,_Bool,false,not supported
+libspdm_asn1_get_tag,crypto,_Bool,false,not supported
+libspdm_check_crypto_backend,crypto,_Bool,false,not supported
+libspdm_decode_base64,crypto,_Bool,false,not supported
+libspdm_ec_compute_key,crypto,_Bool,false,not supported
+libspdm_ec_free,crypto,void,(void),void
+libspdm_ec_generate_key,crypto,_Bool,false,not supported
+libspdm_ec_get_public_key_from_x509,crypto,_Bool,false,not supported
+libspdm_ec_new_by_nid,crypto,void *,NULL,not supported
+libspdm_ecdsa_sign,crypto,_Bool,false,not supported
+libspdm_ecdsa_verify,crypto,_Bool,false,not supported
+libspdm_encode_base64,crypto,_Bool,false,not supported
+libspdm_hkdf_sha256_expand,crypto,_Bool,false,not supported
+libspdm_hkdf_sha256_extract,crypto,_Bool,false,not supported
+libspdm_hkdf_sha384_expand,crypto,_Bool,false,not supported
+libspdm_hkdf_sha384_extract,crypto,_Bool,false,not supported
+libspdm_hmac_sha256_all,crypto,_Bool,false,not supported
+libspdm_hmac_sha256_duplicate,crypto,_Bool,false,not supported
+libspdm_hmac_sha256_final,crypto,_Bool,false,not supported
+libspdm_hmac_sha256_free,crypto,void,(void),void
+libspdm_hmac_sha256_new,crypto,void *,NULL,not supported
+libspdm_hmac_sha256_set_key,crypto,_Bool,false,not supported
+libspdm_hmac_sha256_update,crypto,_Bool,false,not supported
+libspdm_hmac_sha384_all,crypto,_Bool,false,not supported
+libspdm_hmac_sha384_duplicate,crypto,_Bool,false,not supported
+libspdm_hmac_sha384_final,crypto,_Bool,false,not supported
+libspdm_hmac_sha384_free,crypto,void,(void),void
+libspdm_hmac_sha384_new,crypto,void *,NULL,not supported
+libspdm_hmac_sha384_set_key,crypto,_Bool,false,not supported
+libspdm_hmac_sha384_update,crypto,_Bool,false,not supported
+libspdm_random_bytes,crypto,_Bool,false,not supported
+libspdm_rsa_free,crypto,void,(void),void
+libspdm_rsa_get_public_key_from_x509,crypto,_Bool,false,not supported
+libspdm_rsa_new,crypto,void *,NULL,not supported
+libspdm_rsa_pss_sign,crypto,_Bool,false,not supported
+libspdm_rsa_pss_verify,crypto,_Bool,false,not supported
+libspdm_rsa_set_key,crypto,_Bool,false,not supported
+libspdm_sha256_duplicate,crypto,_Bool,false,not supported
+libspdm_sha256_final,crypto,_Bool,false,not supported
+libspdm_sha256_free,crypto,void,(void),void
+libspdm_sha256_hash_all,crypto,_Bool,false,not supported
+libspdm_sha256_init,crypto,_Bool,false,not supported
+libspdm_sha256_new,crypto,void *,NULL,not supported
+libspdm_sha256_update,crypto,_Bool,false,not supported
+libspdm_sha384_duplicate,crypto,_Bool,false,not supported
+libspdm_sha384_final,crypto,_Bool,false,not supported
+libspdm_sha384_free,crypto,void,(void),void
+libspdm_sha384_hash_all,crypto,_Bool,false,not supported
+libspdm_sha384_init,crypto,_Bool,false,not supported
+libspdm_sha384_new,crypto,void *,NULL,not supported
+libspdm_sha384_update,crypto,_Bool,false,not supported
+libspdm_x509_compare_date_time,crypto,int32_t,-3,kernel-open/nvidia/libspdm_x509.c returns -3 on Linux too
+libspdm_x509_get_cert_from_cert_chain,crypto,_Bool,false,not supported
+libspdm_x509_get_extended_basic_constraints,crypto,_Bool,false,not supported
+libspdm_x509_get_extended_key_usage,crypto,_Bool,false,not supported
+libspdm_x509_get_extension_data,crypto,_Bool,false,not supported
+libspdm_x509_get_issuer_name,crypto,_Bool,false,not supported
+libspdm_x509_get_key_usage,crypto,_Bool,false,not supported
+libspdm_x509_get_serial_number,crypto,_Bool,false,not supported
+libspdm_x509_get_signature_algorithm,crypto,_Bool,false,not supported
+libspdm_x509_get_subject_name,crypto,_Bool,false,not supported
+libspdm_x509_get_validity,crypto,_Bool,false,not supported
+libspdm_x509_get_version,crypto,_Bool,false,not supported
+libspdm_x509_set_date_time,crypto,_Bool,false,not supported
+libspdm_x509_verify_cert,crypto,_Bool,false,not supported
+libspdm_x509_verify_cert_chain,crypto,_Bool,false,not supported
+nv_bpmp_send_mrq,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_control_soc_irqs,stub,void,(void),void
+nv_disable_clk,stub,void,(void),void
+nv_dma_map_peer,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_dma_unmap_peer,stub,void,(void),void
+nv_enable_clk,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_get_carveout_info,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_get_egm_info,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_get_max_freq,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_get_num_dpaux_instances,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_get_syncpoint_aperture,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_get_tegra_brightness_level,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_get_updated_emu_seg,stub,void,(void),void
+nv_imp_enable_disable_rfl,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_imp_get_import_data,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_imp_get_uefi_data,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_imp_icc_set_bw,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_pci_tegra_pm_deinit,stub,void,(void),void
+nv_pci_tegra_pm_init,stub,NvBool,NV_FALSE,not supported
+nv_register_peer_io_mem,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_set_freq,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_set_tegra_brightness_level,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_tegra_dce_client_ipc_send_recv,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_tegra_dce_register_ipc_client,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_tegra_dce_unregister_ipc_client,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+nv_tegra_get_rm_interface_type,stub,NvU32,NV_ERR_NOT_SUPPORTED,"kernel-open/nvidia/nv-ipc-soc.c, non-Tegra build"
+nv_unregister_peer_io_mem,stub,void,(void),void
+nvlink_acquire_fabric_mgmt_cap,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
+nvlink_is_admin,fabric-stub,int,0,no fabric manager on this machine: the caller is not its admin
+nvlink_is_fabric_manager,fabric-stub,int,0,no fabric manager on this machine
+nvswitch_os_acquire_fabric_mgmt_cap,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
+nvswitch_os_add_client_event,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
+nvswitch_os_alloc_contig_memory,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
+nvswitch_os_free_contig_memory,fabric-stub,void,(void),void
+nvswitch_os_get_supported_register_events_params,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
+nvswitch_os_is_admin,fabric-stub,int,0,no fabric manager on this machine: the caller is not its admin
+nvswitch_os_is_fabric_manager,fabric-stub,int,0,no fabric manager on this machine
+nvswitch_os_is_uuid_in_blacklist,fabric-stub,NvBool,NV_FALSE,not supported
+nvswitch_os_map_dma_region,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
+nvswitch_os_notify_client_event,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
+nvswitch_os_read_registry_dword,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
+nvswitch_os_remove_client_event,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
+nvswitch_os_set_dma_mask,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
+nvswitch_os_sync_dma_region_for_cpu,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
+nvswitch_os_sync_dma_region_for_device,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
+nvswitch_os_unmap_dma_region,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
+os_call_vgpu_vfio,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+os_cc_enabled,stub,NvBool,NV_FALSE,feature absent
+os_cc_sev_snp_enabled,stub,NvBool,NV_FALSE,feature absent
+os_cc_sme_enabled,stub,NvBool,NV_FALSE,feature absent
+os_cc_snp_vtom_enabled,stub,NvBool,NV_FALSE,feature absent
+os_cc_tdx_enabled,stub,NvBool,NV_FALSE,feature absent
+os_cgroup_for_pid,stub,void *,NULL,"os-interface.h, non-Linux fallback"
+os_cgroup_get,stub,void,(void),"os-interface.h, non-Linux fallback (empty)"
+os_cgroup_get_from_fd,stub,void *,NULL,"os-interface.h, non-Linux fallback"
+os_cgroup_implementation,stub,NvU32,OS_CGROUP_IMPL_NONE,"os-interface.h, non-Linux fallback"
+os_cgroup_parent,stub,void *,NULL,"os-interface.h, non-Linux fallback"
+os_cgroup_put,stub,void,(void),"os-interface.h, non-Linux fallback (empty)"
+os_dma_buf_enabled,stub,NvBool,NV_FALSE,feature absent
+os_dmem_cgroup_pool_state_put,stub,void,(void),"os-interface.h, non-Linux fallback (empty)"
+os_dmem_cgroup_register_region,stub,void *,NULL,"os-interface.h, non-Linux fallback"
+os_dmem_cgroup_state_evict_valuable,stub,NvBool,NV_FALSE,"os-interface.h, non-Linux fallback"
+os_dmem_cgroup_try_charge,stub,NV_STATUS,NV_OK,"os-interface.h, non-Linux fallback: no cgroup controller, so no limit to exceed; memacct.c keeps the NULL pool and later uncharges it (empty stub)"
+os_dmem_cgroup_uncharge,stub,void,(void),"os-interface.h, non-Linux fallback (empty)"
+os_dmem_cgroup_unregister_region,stub,void,(void),"os-interface.h, non-Linux fallback (empty)"
+os_get_grid_csp_support,stub,NvU32,0,kernel-open/nvidia/os-interface.c without NV_GRID_BUILD_CSP
+os_get_numa_node_memory_usage,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+os_get_tegra_platform,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+os_imex_channel_count,stub,NvS32,0,"kernel-open/nvidia/nv-caps-imex.c: NVreg_ImexChannelCount, 0 without IMEX"
+os_imex_channel_get,stub,NvS32,-1,kernel-open/nvidia/nv-caps-imex.c: -1 when the fd is not an IMEX channel
+os_imex_channel_is_supported,stub,NvBool,NV_FALSE,feature absent
+os_inject_vgx_msi,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+os_is_grid_supported,stub,NvBool,NV_FALSE,not supported
+os_is_nvswitch_present,stub,NvBool,NV_FALSE,not supported
+os_is_tdisp_tdi_run_state,stub,NvBool,NV_FALSE,not supported
+os_is_vgx_hyper,stub,NvBool,NV_FALSE,not supported
+os_numa_add_gpu_memory,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+os_numa_memblock_size,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+os_numa_remove_gpu_memory,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+os_read_device_cert_digests,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+os_read_device_certificate,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
+os_tdisp_enabled,stub,NvBool,NV_FALSE,feature absent
+os_tegra_igpu_perf_boost,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported

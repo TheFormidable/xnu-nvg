@@ -1,0 +1,68 @@
+# Estado de `main` (corte 2026-12-04, 22:30 UTC)
+
+Isaac pidió (2026-12-04 22:03 UTC) traer a `main` todo lo que funciona de forma estable. Este documento dice qué
+entró, en qué commit de cada rama, con qué validación, cómo se activa y qué quedó fuera.
+
+**Criterio de «estable»:** validado en la RTX 5050 (arranque normal, o K1 del 12.º arranque con PASS y 0 Xid) y con
+las pruebas de host en verde. El código del kernel entra en la versión exacta que arrancó en la tarjeta; las
+herramientas y los documentos, en la versión que se ejecutó. Lo que aún falla no entra. El inventario de partida es la
+sección 7 del tercer informe consolidado (grupos A–H).
+
+## Lo que entró
+
+| grupo | contenido | rama @ commit (PR) | validación en la tarjeta | cómo se activa |
+|---|---|---|---|---|
+| A | Stage 145: backend propietario para Metal, zero-copy de IOSurface en VRAM, sparse (#19, #21, #22), compilador AIR → NVVM → S3 en proceso (#32), K0b–K0f del RM propio (#15–#18), CI de host (#6) | `stage145-metal-proprietary` @ 50d2876 | arranque normal: MetalTest Stage 145; pb39k2 4/4 (AIR → `VkPipeline` en proceso) en normal y K1 | lo usa el plugin del fork cuando se le indica; no cambia nada del sistema por sí mismo |
+| B | prefijo `nvg_` de `nvg_sparse` (#23); `--sparse` en `s145/metaltest-run.sh` (#24); rechazos del heap con su motivo (#25); rondas S3 en NVGRM y caché de claves tras reinicio (#38) | `claude/nvg-core-sparse-prefix` @ 74ae842 (#23), `claude/vfd-heap-refusal-reason` @ 643201d (#24, #25), `claude/air2nvvm` @ f2a490a (#38) | sparse4-extra: 4 PASS, 0 FAIL, 4 UNSUPPORTED, guarda limpia; pb27k (caché tras reinicio y cambio de kernel) | sparse solo con `--sparse` |
+| C | NVGRM K1: RM oficial 620.70.06 como kext, escalera física, arreglo del contador de eventos de xnvg-v1 (4be7345, e503ac1) y sonda k1perf | `claude/nvgrm-k1` @ 99f39c4 (#30) | 12.º K1: `K1 RUN PASS up to R8`, 0 Xid, GPU lista en 9,7 s; latencia p90 10,17 → 0,037 ms (lat12b), 3D 9/9 a 0,107–0,144 ms por submit | inerte salvo `xnvg=1` y `-nvoff`; solo desde la memoria USB (`kernel/k1/k1_usb.sh`) |
+| C | guarda pb de K1 (cuenta los Xid de XnuNvgRM sin el NVRM del fork) | `claude/air2nvvm-k1` @ bdac47d | pb39k2 en K1 | runners `research/nvvm_graphics/pb/` |
+| C | NVGDisplay D0–D2: NVKMS oficial 620.70.06 sin modificar + capa XNU | `claude/nvgdisplay-d1` @ 2b0e2ed (#27) | 12.º K1: 7 conectores (1 HDMI + 3 DP++, igual que el DCB), EDID 256 B, 1920×1080, 0 Xid | kext aparte, solo en K1 |
+| C | NVGFramebuffer F0–F3 (IOFramebuffer sobre la KAPI oficial) | `claude/nvgfb-f3` @ 7f90fd8 (#26, #29) | 11.º K1 primera imagen; 12.º EDID (MSI MP242L), 60/99,65 Hz y 720p, hotplug visto por Isaac | auxKC + `nvgfb=N`; inerte sin el boot-arg |
+| C | NVGAccelerator A0–A3a: diseño, capa de IOAcceleratorFamily2 generada, backend RM y NVGAControl | `claude/nvga-a3` @ d26b2c0 (#28, #31, #33) | 11.º y 12.º K1: `nvga_ctl selftest` 40 y 200 MiB, 0 fallos, sin fugas | NVGAControl desde la memoria K1 con `nvga=1`; selftest con `sudo` |
+| D | nvidia-uvm oficial 620.70.06 dentro de NVGRM sobre ukc (U0–U4) | `claude/nvgrm-uvm-u4` @ db7e3d4 (#35, #36 y #37 hasta el kext k1uvm-u4) | 12.º K1: U1–U5 ret 0, `REGISTER_GPU` de la 5050 en 150 ms, 0 Xid | kext K1 construido con `kernel/k1/build_kext.sh … --uvm` |
+| E | CUDA, ray tracing y NGX sobre NVGRM (stages 146–149): libcuda opcional, NVML propia, sin `SANDBOX_RUNTIME` en NVGRM, `VK_KHR_ray_tracing_pipeline`; fuga del actualizador de NGX cerrada (#39); la misma corrección del contador de eventos | `claude/k1-fence-latency-fix` @ 281f34e (`stage149-nvgrm` b48f06c + #39 + ronda de latencia) y `claude/ngx-updater-spawn` @ 5ba16c7 (#39) | 12.º K1: PTX 1024/1024, ray query, RT pipeline, NGX y DLSS SR/DLAA/RR/FG/MFG PASS, k1all2 rc 0, k1leak1 fds 32/32/32, 0 Xid | libcuda solo se carga bajo demanda; `NVG_SANDBOX_RUNTIME_DEFAULT` devuelve el sandbox |
+
+Arreglos hechos al integrar (commit f427518 y las fusiones):
+- **CI de host en Linux.** Fallaba desde `stage148-uvm-hw`: el runtime (que solo corre en macOS) usaba funciones de
+  Darwin sin su alternativa para la compilación de pruebas en Linux. Cada una tiene ahora su rama `#else` de glibc; el
+  código de macOS no cambia. `test_guest_seqpacket` (CommonCrypto, nombres abstractos como ficheros del tmp de Darwin)
+  corre solo en Darwin. El paso de NVGFB clona las cabeceras KAPI en una carpeta propia.
+- **`kernel/docs/K-UVM-nvgrm.md`.** Las dos mitades (U0–U2 de la rama UVM y CUDA sobre NVGRM de `stage149-nvgrm`)
+  usaban los mismos números de sección; las de CUDA pasan a §10–§13 y las referencias que apuntaban a ellas se
+  actualizaron.
+- `native/rmt_xnvg.c` queda en la versión de `claude/nvgrm-k1` (e503ac1: 1024 conexiones y aviso único si la tabla
+  se llena), que es la más reciente de las tres copias del arreglo.
+
+## Lo que quedó fuera y por qué
+
+| qué | rama / PR | motivo | cuándo podría entrar |
+|---|---|---|---|
+| Contexto CUDA en NVGRM: gettid real, PERF_BOOST reenviado (`NVG_CUDA_PERF_BOOST`), clase 0x40, VIDMEM de 2 MiB, TSG sin VA, MAP_FIXED en `GET_ADDR_SPACE_TYPE` | `claude/k1-cuda-ctx` (c492c18, ed0e1f2) | `cuDevicePrimaryCtxRetain` sigue en 304; grupo G del inventario | cuando el contexto primario pase en K1 con la regresión completa |
+| Sonda NGX con carga continua y reutilización (k1sus2/3) | `claude/k1-ngx-sustain`, `claude/k1-ngx-reuse` | están apiladas sobre `claude/k1-cuda-ctx` (incluyen sus cambios del runtime) | junto con el contexto CUDA, o reaplicadas sobre `main` |
+| NVGAccelerator A3m (familia IOAccelerator mínima para Metal) | `claude/nvga-a3m`, PR #40 | sin probar en la tarjeta; out2 no enlazaba (`_thread_call_cancel_wait`), corregido en fecca83 y pendiente de recompilar | tras el 13.º K1 |
+| NVGA A4 (entradas de semaphore surface) y `nvga_vkcopy` | `claude/nvga-a4`, PR #34 (borrador) | A4 no probado en la tarjeta; el inventario lo deja fuera | con A3m |
+| Puente MetalFX → NGX | `claude/mfx-ngx-bridge` | solo pruebas de host, apagado hasta la ronda en la tarjeta | tras su ronda física |
+| Precisión de Metal (`metal_math`) | `claude/ulp-precision`, PR #20 (borrador) | falta u9 (FPS en ventana exclusiva); la fusión con el air2nvvm actual conflictúa en `air2nvvm.cpp` y hay que resolverla en su hilo | después de u9, con el modo Metal por defecto y el aproximado apagado (decisión de Isaac, 04:57 UTC) |
+| UVM U6 (`uvmprobe` de ciclos) y el anillo `xnvg-log` del kernel con parámetros por boot-args | `claude/nvgrm-uvm-u4` 45f7e52..dc68379 | el anillo cambia el kext y no ha arrancado en la tarjeta; U6 pasó con el kext db7e3d4 pero su documentación cuelga de ese commit | tras el 13.º K1 |
+| NVGFB posterior al 12.º (log de modos, `mac/modes.swift`, arranque en el modo preferido del EDID) | `claude/nvgfb-f3` 8229eba..4963300 | cambia el kext y no ha arrancado | tras el 13.º K1 |
+| Sonda de coste de reservas (`k1alloc`) | `claude/nvgrm-k1` b03c4cb | aún sin ejecutar | cuando dé resultado |
+| Sonda de latencia Stage 144g (`--event-latency`) | `gfx-event-latency`, `claude/k1-event-count-lat` | su traza de polls (`evtrace.c`) choca con `NVG_EVENT_TRACE` de `stage149-nvgrm`, que ya cubre lo mismo; unirlas es trabajo nuevo | si se quiere mantener la sonda, reaplicarla sobre `main` |
+| Plugin de nvidia-macos-driver (#39, #40) | otro repositorio | grupo H: van al fork, no aquí | — |
+
+## Documentos de estado
+
+| documento | qué cuenta |
+|---|---|
+| `kernel/docs/K1-primer-arranque.md` | arranques K1 1.º–12.º, escalera, switches (§19: 12.º arranque, UVM y CUDA) |
+| `kernel/docs/K-UVM-nvgrm.md` | UVM en NVGRM (U0–U2) y CUDA sobre NVGRM (§10–§13) |
+| `docs/CUDA-UVM.md` | puente CUDA/UVM del runtime |
+| `s148/fence-latency.md` | latencia submit → fence y su arreglo (§4) |
+| `s148/ngx/known-issues.md`, `s148/ngx/juegos-medicion.md`, `s148/ngx/launch-ngx-updater.md` | NGX: problemas conocidos, protocolo de medida en juegos, fuga del actualizador |
+| `kernel/accel/README.md`, `kernel/accel/docs/NVGA-*.md` | NVGAccelerator A0–A3a |
+| `kernel/display/docs/D0-D1-nvgdisplay.md` | NVGDisplay D0–D2 |
+| `kernel/nvgfb/docs/NVGFB-00-diseno.md` | NVGFramebuffer (§10: resultado físico) |
+| `metal/docs/00-INDICE.md` | NVGMetal, diseño de independencia de NullMoth |
+| `docs/STAGE-144.md` | 3D por el ICD propietario |
+
+Los PR abiertos que este documento cubre siguen abiertos en GitHub; su contenido ya está en `main` hasta el commit
+indicado, y lo que tengan después entra con la condición de la tabla de arriba.

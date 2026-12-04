@@ -38,6 +38,10 @@ int nvg_vfd_init_registration(const struct nvg_vfd_ops *,void *,nvg_version_quer
 int nvg_vfd_register(nvg_vfd,nvg_vfd);
 int nvg_vfd_attach_gpus_fd(nvg_vfd,const struct nvg_attach_fd *);
 int nvg_vfd_export_fd(nvg_vfd,nvg_vfd,struct nvg_rm_control *,const struct nvg_export_fd *);
+int nvg_vfd_import_fd(nvg_vfd,nvg_vfd,struct nvg_rm_control *,const struct nvg_import_fd *);
+int nvg_vfd_enable_surface_share(nvg_surf_share_fn);
+int nvg_vfd_surface_token(nvg_vfd,uint32_t surface,uint32_t plane,uint64_t size);
+int nvg_vfd_surface_dirty(uint32_t surface,uint32_t plane,uint32_t block,uint32_t *status);
 int nvg_vfd_numa_info(nvg_vfd,struct nvg_numa_info *);
 int nvg_vfd_init_roots(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn,nvg_device_open_fn,nvg_index_fn,nvg_register_fn,nvg_root_alloc_fn,nvg_root_free_fn);
 int nvg_vfd_root_alloc(nvg_vfd,struct nvg_rm_alloc *);
@@ -47,6 +51,18 @@ int nvg_vfd_enable_root_discovery(nvg_gpu_info_fn);
 int nvg_vfd_enable_heap(nvg_heap_fn);
 int nvg_vfd_enable_va_dup(nvg_dup_fn);
 int nvg_vfd_va_dup(nvg_vfd,struct nvg_dup55 *);
+/* nvidia-uvm's RM handles (vfd.c): the client must be a live root of this process with a device and subdevice; an
+ * object is translated only through tracked ownership. 0, or EINVAL. */
+#define NVG_UVM_OBJ_VASPACE 1
+#define NVG_UVM_OBJ_CHANNEL 2
+#define NVG_UVM_OBJ_MEMORY  3
+int nvg_vfd_uvm_client(uint32_t client);
+int nvg_vfd_uvm_sole_client(uint32_t *client);
+int nvg_vfd_uvm_object(uint32_t client,int kind,uint32_t guest,uint32_t *native);
+/* UVM_REGISTER_GPU_VASPACE succeeded for the client's UVM-owned VA space on the connection with this serial
+ * (uvm_fd.c); UVM_UNREGISTER_GPU_VASPACE ends every registration of that connection. */
+void nvg_vfd_uvm_va_registered(uint32_t client,uint32_t guest,uint64_t serial);
+void nvg_vfd_uvm_va_unregistered(uint64_t serial);
 int nvg_vfd_heap(nvg_vfd,struct nvg_heap32 *);
 int nvg_vfd_alloc_register_memory(nvg_vfd,struct nvg_linux_alloc_mem *);
 int nvg_vfd_enable_legacy_local(nvg_legacy_local_fn);

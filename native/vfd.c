@@ -1,25 +1,39 @@
+#if defined(__linux__)
+#define _GNU_SOURCE 1   /* POSIX 2008 and XSI declarations under -std=c11 (CI host tests) */
+#endif
 /* Stage 14: internal capability-only virtual descriptor registry.
  * No syscall or ioctl forwarding. Serialize callbacks, no reentrancy. */
 #include "vfd.h"
 #include "blackwell_packet.h"
+#include "uvm_fd.h"
 #include <pthread.h>
+#include <stdatomic.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
+#ifndef __APPLE__
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
 #ifdef __APPLE__
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
 #endif
-#define MAX 128
+#define MAX 128          /* descriptors (handles) open at once */
+/* Objects outlive their descriptors: a /dev/nvidia0 description stays alive while the guest's mmap through it does,
+ * exactly as Linux keeps a VMA after close(). NVIDIA's driver opens one description per mapping and closes it at once,
+ * so live mappings, not open files, set how many objects exist. Only control objects carry RM roots (allocated then). */
+#define OBJECT_MAX 8192
 #define DISCOVERY_ROOT_MAX 8
 #define DISCOVERY_SUBRES_MAX 5
-#define DISCOVERY_HEAP_EXTRA_MAX 256
+#define DISCOVERY_HEAP_EXTRA_MAX 16384  /* capacity of a root's heap table, allocated on first use; loops stop at heaps_hw */
 #define DISCOVERY_TSG_MAX 8
 #define DISCOVERY_SPARSE_BIND_MAX 256
-#define DISCOVERY_MAP_MAX (DISCOVERY_SUBRES_MAX+DISCOVERY_HEAP_EXTRA_MAX)
+#define DISCOVERY_MAP_N(r) (DISCOVERY_SUBRES_MAX+(r)->heaps_hw)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
-struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
-struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt,sparse;uint64_t size,offset,bound_offset,bound_size;struct discovery_subres mapping;};
+struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated,guest_flags;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
+struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt,sparse,osdesc;uint64_t size,offset,bound_offset,bound_size,osdesc_va;struct discovery_subres mapping;};
 #define DISCOVERY_CHANNEL_MAX 32
 #define DISCOVERY_ENGINE_MAX 16
 #define DISCOVERY_SEM_MAX 16
@@ -34,6 +48,21 @@ _Static_assert(sizeof(struct nvg_memory_mapper_params)==24,"NV_MEMORY_MAPPER_ALL
 #define NVG_MAPPER_QUEUE_MAX 65536u
 struct discovery_mapper {uint32_t guest,native,semaphore,notification;};
 #define DISCOVERY_MAPPER_MAX 4
+/* NV00FE_CTRL_CMD_SUBMIT_OPERATIONS (ctrl00fe.h 620.70.06): a fixed array
+ * of 4096 56-byte operations queued on the paging worker of an
+ * NV_MEMORY_MAPPER. This is the path of the ICD's vkQueueBindSparse. */
+#define NVG_MAPPER_SUBMIT 0xfe0101u
+#define NVG_MAPPER_OPS_MAX 4096u
+enum {NVG_MAPPER_OP_NOP=0,NVG_MAPPER_OP_MAP=1,NVG_MAPPER_OP_UNMAP=2,NVG_MAPPER_OP_WAIT=3,NVG_MAPPER_OP_SIGNAL=4};
+struct nvg_mapper_op_map {uint32_t virt,pad0;uint64_t virt_offset;uint32_t phys,pad1;uint64_t phys_offset,size;uint32_t dma_flags,kind;};
+struct nvg_mapper_op_unmap {uint32_t virt,pad0;uint64_t virt_offset,size;uint32_t dma_flags,pad1;uint64_t pad2[2];};
+struct nvg_mapper_op_sem {uint32_t index,pad0;uint64_t value;uint64_t pad1[4];};
+struct nvg_mapper_op {uint32_t type,pad;union {struct nvg_mapper_op_map map;struct nvg_mapper_op_unmap unmap;struct nvg_mapper_op_sem sem;} data;};
+struct nvg_mapper_submit {uint32_t count,pad;struct nvg_mapper_op ops[NVG_MAPPER_OPS_MAX];uint32_t processed,pad2;};
+_Static_assert(sizeof(struct nvg_mapper_op_map)==48&&sizeof(struct nvg_mapper_op)==56,"NV00FE_CTRL_OPERATION");
+_Static_assert(offsetof(struct nvg_mapper_op,data)==8&&offsetof(struct nvg_mapper_op_map,phys_offset)==24&&offsetof(struct nvg_mapper_op_map,dma_flags)==40,"NV00FE_CTRL_OPERATION_MAP");
+_Static_assert(offsetof(struct nvg_mapper_op_unmap,dma_flags)==24&&offsetof(struct nvg_mapper_op_sem,value)==8,"NV00FE_CTRL_OPERATION_UNMAP/SEMAPHORE");
+_Static_assert(sizeof(struct nvg_mapper_submit)==229392&&offsetof(struct nvg_mapper_submit,processed)==229384,"NV00FE_CTRL_SUBMIT_OPERATIONS_PARAMS");
 #define NVG_SEM_BIND 0xda0002u
 #define NVG_SEM_UNBIND 0xda0006u
 struct nvg_worker_sem_params {uint32_t memory,max_memory;uint64_t flags;};
@@ -58,7 +87,10 @@ static int tsg_ctx(const struct discovery_tsg *t,uint32_t guest){
 static int tsg_has_ctx(const struct discovery_tsg *t){for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(t->ctx_native[c])return 1;return 0;}
 /* Owned physical memory mapped into a subrange of an owned sparse reservation. */
 struct discovery_sparse_bind {uint32_t sparse,memory;uint64_t offset,size;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra heaps[DISCOVERY_HEAP_EXTRA_MAX];struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];uint32_t released_notifiers[DISCOVERY_NOTIFIER_MAX];};
+/* libcuda's second, private VA space on a device whose first VA space nvidia-uvm owns (flags 0, base 0x5000000). */
+#define DISCOVERY_XVA_MAX 2
+struct discovery_xva {uint32_t guest,native;uint64_t base,limit;uint32_t res_guest,res_native;};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra *heaps;unsigned heaps_hw;struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];uint32_t released_notifiers[DISCOVERY_NOTIFIER_MAX];uint32_t cc_guest,cc_native;int va_uvm;uint64_t va_uvm_serial;struct discovery_xva xva[DISCOVERY_XVA_MAX];};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
@@ -67,32 +99,44 @@ static int root_native_used(const struct discovery_root *r,uint32_t h){
     if(h)for(unsigned i=0;i<DISCOVERY_SEM_MAX;i++)if(r->sems[i].native==h)return 1;
     if(h)for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){if(r->channels[i].native==h)return 1;for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(r->channels[i].engines[k].native==h)return 1;}
     if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++){if(r->tsg[k].native==h)return 1;for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(r->tsg[k].ctx_native[c]==h)return 1;}
-    if(h)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==h)return 1;
+    if(h)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].native==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_EVENT_MAX;k++)if(r->events[k].native==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_MAPPER_MAX;k++)if(r->mappers[k].native==h)return 1;
+    if(h)for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if(r->xva[k].native==h||r->xva[k].res_native==h)return 1;
     return h&&(h==r->handle||h==r->device_native||h==r->subdevice_native||
-        h==r->fbmem_native||h==r->regmem_native||h==r->va_native||h==r->heap_memory||h==r->heap_virtual||h==r->legacy_native||h==r->display_native);
+        h==r->fbmem_native||h==r->regmem_native||h==r->va_native||h==r->heap_memory||h==r->heap_virtual||h==r->legacy_native||h==r->display_native||h==r->cc_native);
 }
 static int root_guest_used(const struct discovery_root *r,uint32_t h){
     if(h)for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].guest==h)return 1;
     if(h)for(unsigned i=0;i<DISCOVERY_SEM_MAX;i++)if(r->sems[i].guest==h)return 1;
     if(h)for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){if(r->channels[i].guest==h)return 1;for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(r->channels[i].engines[k].guest==h)return 1;}
     if(h)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++){if(r->tsg[k].guest==h)return 1;for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(r->tsg[k].ctx_native[c]&&r->tsg[k].ctx_guest[c]==h)return 1;}
-    if(h)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==h)return 1;
+    if(h)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].guest==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_EVENT_MAX;k++)if(r->events[k].guest==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_MAPPER_MAX;k++)if(r->mappers[k].native&&r->mappers[k].guest==h)return 1;
+    if(h)for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if((r->xva[k].native&&r->xva[k].guest==h)||(r->xva[k].res_native&&r->xva[k].res_guest==h))return 1;
     return h&&(h==r->handle||h==r->device_guest||h==r->subdevice_guest||
-        h==r->fbmem_guest||h==r->regmem_guest||h==r->va_guest||h==r->heap_memory||h==r->heap_virtual||h==r->legacy_guest||h==r->display_guest);
+        h==r->fbmem_guest||h==r->regmem_guest||h==r->va_guest||h==r->heap_memory||h==r->heap_virtual||h==r->legacy_guest||h==r->display_guest||(r->cc_native&&h==r->cc_guest));
 }
 /* Native Device allocation is itself proof of access; observing the global
  * attachment list alone is never proof of an owned Device or attach action. */
 static int root_access(const struct discovery_root *r){return r->attached||r->device_native;}
+/* A VA space nvidia-uvm owns (FERMI_VASPACE_A IS_EXTERNALLY_OWNED|ENABLE_PAGE_FAULTING) takes a TSG, channel or
+ * subcontext only while nvidia-uvm holds it registered (UVM_REGISTER_GPU_VASPACE succeeded on a UVM connection that
+ * is still open): only then are its replayable faults serviced. Lock-free on the UVM side (uvm_fd.c). */
+static int va_takes_channels(const struct discovery_root *r){
+    if(!r->va_uvm)return 1;
+    if(r->va_uvm_serial&&nvg_uvm_serial_live(r->va_uvm_serial))return 1;
+    fprintf(stderr,"NVG_UVM_VA_NOT_REGISTERED client=0x%x vaspace=0x%x\n",r->handle,r->va_guest);
+    return 0;
+}
 static int root_registration_proof(const struct discovery_root *r){return r->attached||(r->attached_seen&&r->numa_known);}
-struct object {struct discovery_root roots[DISCOVERY_ROOT_MAX];uintptr_t cookie,attach_cookie;int attach_pinned,export_state,map_sink;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;int event_registered;uint32_t event_client,event_device,event_index,event_seen;unsigned event_objects;};
+struct object {struct discovery_root *roots;   /* empty_roots until the object makes its first root */uintptr_t cookie,attach_cookie;int attach_pinned,export_state,map_sink;uint32_t export_gpu;uint64_t export_size;int surf_token;uint32_t surf_id,surf_plane;uint64_t surf_size;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;int event_registered;uint32_t event_client,event_device,event_index,event_seen;unsigned event_objects;};
 struct handle {nvg_vfd token;unsigned object;};
-static struct object objects[MAX];
+static struct discovery_root empty_roots[DISCOVERY_ROOT_MAX];   /* stays all-zero: read by objects that have no roots */
+static struct object objects[OBJECT_MAX]={[0 ... OBJECT_MAX-1]={.roots=empty_roots}};
 static struct handle handles[MAX];
 static struct nvg_vfd_ops ops;
 static void *context;
@@ -110,6 +154,7 @@ static nvg_pmap_start_fn pmap_start;
 static nvg_pmap_update_fn pmap_update;
 static nvg_pmap_end_fn pmap_end;
 static nvg_dup_fn va_dup;
+static nvg_surf_share_fn surface_share;
 static nvg_roundtrip_fn roundtrip,zero_memory;
 static nvg_notifier_fn notifier_read;
 static nvg_userd_fn userd_read;
@@ -122,6 +167,7 @@ static nvg_os_event_fn os_event;
 static nvg_event_wait_fn event_wait;
 static int ready,ever_ready;
 static void release_object(unsigned);
+static struct discovery_subres *mapping_at(struct discovery_root *,unsigned);
 static int release_subres_mapping(struct object *,struct discovery_root *,struct discovery_subres *,int,uint32_t *);
 static uint64_t next=1;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
@@ -211,6 +257,19 @@ int nvg_vfd_card(nvg_vfd fd,struct nvg_rm_card *out){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* A full descriptor table is a refusal the guest reports as EMFILE; say on stderr what holds the slots. Called locked. */
+static void census_full(const char *path){
+    static int said;if(said++>=8)return;
+    unsigned h=0,obj=0,dev=0,sinks=0,sink_handleless=0,claimed=0,mapped=0,roots=0;
+    for(unsigned a=0;a<MAX;a++)if(handles[a].token)h++;
+    for(unsigned a=0;a<OBJECT_MAX;a++)if(objects[a].refs){
+        obj++;if(objects[a].device)dev++;if(objects[a].map_sink){sinks++;int held=0;for(unsigned x=0;x<MAX;x++)if(handles[x].token&&handles[x].object==a)held=1;if(!held)sink_handleless++;}
+        for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)if(objects[a].roots[b].handle){roots++;
+            for(unsigned k=0;k<DISCOVERY_MAP_N(&objects[a].roots[b]);k++){struct discovery_subres *s=mapping_at(&objects[a].roots[b],k);if(s->map_target){mapped++;if(s->claimed)claimed++;}}}
+    }
+    fprintf(stderr,"NVG_VFD_TABLE_FULL path=%s handles=%u/%d objects=%u/%d device_objects=%u map_sinks=%u map_sinks_without_handle=%u roots=%u mappings=%u claimed=%u\n",
+        path,h,MAX,obj,OBJECT_MAX,dev,sinks,sink_handleless,roots,mapped,claimed);
+}
 int nvg_vfd_open(const char *path,int flags,nvg_vfd *out){
     if(!path||!out)return 22;
     /* Only control and Linux O_RDWR, optional O_CLOEXEC / O_LARGEFILE.
@@ -220,9 +279,9 @@ int nvg_vfd_open(const char *path,int flags,nvg_vfd *out){
     if((flags&3)!=2||(flags&~(3|0x80000|0x8000)))return 22;
     pthread_mutex_lock(&lock);
     int rc=0,i=slot(),j;
-    for(j=0;j<MAX&&objects[j].refs;j++){}
+    for(j=0;j<OBJECT_MAX&&objects[j].refs;j++){}
     if(!ready||(device&&!device_open))rc=19;
-    else if(i<0||j==MAX||!next)rc=24;
+    else if(i<0||j==OBJECT_MAX||!next){rc=24;census_full(path);}
     else{
         uintptr_t cookie=0;rc=device?device_open(context,&cookie):ops.open_control(context,&cookie);
         if(!rc){
@@ -299,7 +358,7 @@ int nvg_vfd_attach_gpus_fd(nvg_vfd fd,const struct nvg_attach_fd *arg){
         else if(o->attach_pinned||o->root_uncertain)rc=16;
         else{
             int known=0;
-            for(unsigned j=0;j<MAX;j++)if(objects[j].refs&&!objects[j].device&&
+            for(unsigned j=0;j<OBJECT_MAX;j++)if(objects[j].refs&&!objects[j].device&&
                 objects[j].card_known&&objects[j].gpu_id==gpu&&discovery_registration_allowed(&objects[j])){
                 for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++){
                     const struct discovery_root *r=&objects[j].roots[k];
@@ -400,6 +459,9 @@ static int fb_index_allowed(uint32_t index){
     switch(index){
         case 5:case 7:case 8:case 9:case 10:case 11:case 13:
         case 0x16:case 0x1d:case 0x20:return 1;
+        /* libcuda's cuInit (RTX 5050, 2026-12-03), read-only scalars (ctrl2080fb.h): FB_TAX_SIZE_KB, RAM_LOCATION,
+         * FB_IS_BROKEN, FBP_COUNT, FBP_MASK, L2CACHE_SIZE, LTC_COUNT, LTS_COUNT, NUMA_NODE_ID */
+        case 0x10:case 0x17:case 0x18:case 0x19:case 0x1a:case 0x1b:case 0x22:case 0x23:case 0x3b:return 1;
         default:return 0;
     }
 }
@@ -415,16 +477,99 @@ static const struct {uint32_t cmd,size,device;} worker_readonly[]={
     {0x20801801u,16,0},  /* BUS_GET_PCI_INFO */
     {0x20801315u,16,0},  /* FB_GET_GPU_CACHE_INFO */
     {0x20801352u,32,0},  /* FB_GET_SEMAPHORE_SURFACE_LAYOUT */
+    {0x20801803u,200,0}, /* BUS_GET_PCI_BAR_INFO (libcuda's cuInit, RTX 5050, 2026-12-03): 1..8 BARs, output only */
+    {0x20802a0au,136,0}, /* CE_GET_ALL_CAPS (cuInit): 64 x 2-byte CE caps and the u64 present mask, output only */
+    {0x20803601u,72,0},  /* GSP_GET_FEATURES (cuInit): feature mask, two bools, firmware version string, output only */
+    {0x20800131u,4,0},   /* GPU_QUERY_COMPUTE_MODE_RULES (cuInit, 2026-12-04): u32 rules 0..3, output only */
+    {0x20800111u,64,0},  /* GPU_GET_SHORT_NAME_STRING (cuInit, 2026-12-04): NUL-terminated ASCII short name, output only */
 };
 static int worker_readonly_slot(uint32_t cmd){
     for(unsigned k=0;k<sizeof(worker_readonly)/sizeof(worker_readonly[0]);k++)
         if(worker_readonly[k].cmd==cmd)return (int)k;
     return -1;
 }
+/* libcuda's cuInit (RTX 5050, 2026-12-04) asks the Subdevice for 0x20808159 (332 bytes): NV2080 GPU legacy
+ * non-privileged message 0x59, not in the 620.70.06 open headers or g_subdevice_nvoc.c. libcuda fills it as an
+ * NVXXXX_CTRL_XXX_INFO list (ctrlxxxx.h): u32 count 2, then {index 0x0c, data 0} and {index 0x25, data 0}, the
+ * rest of the 41 entries zero (libcuda 620.70.06 at 0x51ed10). Only that exact input reaches RM, from a local copy;
+ * on success only the two data words are returned, after RM kept the count and both indexes. */
+static int worker_status_only(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->cmd!=0x20808159u)return -1;
+    if(arg->flags||arg->size!=332)return 95;
+    if(!arg->params)return 14;
+    union {uint64_t align;uint32_t words[83];unsigned char bytes[332];} local={0},input;
+    memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
+    for(unsigned k=0;k<83;k++){
+        const uint32_t want=k==0?2u:k==1?0x0cu:k==3?0x25u:0u;
+        if(input.words[k]!=want){
+            fprintf(stderr,"NVG_CONTROL_INFO_LIST_REFUSED cmd=0x%x word=%u value=0x%x\n",arg->cmd,k,input.words[k]);return 95;
+        }
+    }
+    local=input;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->device_native||!r->subdevice_native||
+                arg->object!=r->subdevice_guest)rc=22;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=arg->cmd,
+                .params=(uintptr_t)&local,.size=arg->size,.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=arg->cmd||q.flags||
+                      q.params!=(uintptr_t)&local||q.size!=arg->size||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status){
+                if(local.words[0]!=2||local.words[1]!=0x0cu||local.words[3]!=0x25u)rc=5;
+                else{
+                    uint32_t *out=(uint32_t*)(uintptr_t)arg->params;
+                    out[2]=local.words[2];out[4]=local.words[4];
+                }
+            }
+            if(!rc)arg->status=q.status;
+            fprintf(stderr,"NVG_CONTROL_INFO_LIST cmd=0x%x rc=%d status=0x%x data=0x%x,0x%x\n",arg->cmd,rc,q.status,
+                    q.status?0:local.words[2],q.status?0:local.words[4]);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* libcuda's interop context (export table be80[7] -> 0x2e8a40, RTX 5050, 2026-12-04) takes the GPU's compute-mode
+ * reservation on its own Subdevice: GPU_ACQUIRE_COMPUTE_MODE_RESERVATION 0x20800145 and, at teardown,
+ * GPU_RELEASE_COMPUTE_MODE_RESERVATION 0x20800146 (g_subdevice_nvoc.c: no parameters). RM grants it to the
+ * calling client under the GPU's compute-mode rules (always under RULES_NONE, once under the exclusive rules) and
+ * releases it only for the holder. Forwarded only as RM defines them: no flags, no parameter buffer, the
+ * guest's own Subdevice under its own root; RM's status is returned unchanged. */
+static int worker_reservation(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->cmd!=0x20800145u&&arg->cmd!=0x20800146u)return -1;
+    if(arg->flags||arg->size||arg->params)return 95;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->device_native||!r->subdevice_native||
+                arg->object!=r->subdevice_guest)rc=22;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=arg->cmd,.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=arg->cmd||q.flags||q.params||q.size||
+                      q.status==UINT32_MAX))rc=5;
+            if(!rc)arg->status=q.status;
+            fprintf(stderr,"NVG_COMPUTE_RESERVATION cmd=0x%x rc=%d status=0x%x\n",arg->cmd,rc,rc?0:q.status);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int worker_readonly_query(nvg_vfd fd,struct nvg_rm_control *arg,int slot){
     if(arg->flags||arg->size!=worker_readonly[slot].size)return 95;
     if(!arg->params)return 14;
-    union {uint64_t align;uint32_t words[8];unsigned char bytes[32];} local={0};
+    union {uint64_t align;uint32_t words[50];unsigned char bytes[200];} local={0};
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
@@ -451,7 +596,109 @@ static int worker_readonly_query(nvg_vfd fd,struct nvg_rm_control *arg,int slot)
                     if(local.bytes[4]>1)rc=5;
                     memset(local.bytes+5,0,3);
                 }else if(arg->cmd==0x20801352u)memset(local.bytes+28,0,4);
+                else if(arg->cmd==0x20803601u){
+                    /* NV2080_CTRL_GSP_GET_FEATURES_PARAMS: u32 features, bValid, bDefaultGspRmGpu, char[64], 2 pad bytes */
+                    if(local.bytes[4]>1||local.bytes[5]>1||(local.bytes[6]&&!memchr(local.bytes+6,0,64)))rc=5;
+                    else local.bytes[70]=local.bytes[71]=0;
+                }else if(arg->cmd==0x20800131u){
+                    if(local.words[0]>3)rc=5;   /* NV2080_CTRL_GPU_COMPUTE_MODE_RULES_NONE..EXCLUSIVE_COMPUTE_PROCESS */
+                }else if(arg->cmd==0x20800111u){
+                    /* NV2080_CTRL_GPU_GET_SHORT_NAME_STRING_PARAMS: NvU8 gpuShortNameString[64] */
+                    unsigned char *z=memchr(local.bytes,0,64);
+                    if(!local.bytes[0]||!z)rc=5;
+                    else memset(z,0,(size_t)(local.bytes+64-z));
+                }else if(arg->cmd==0x20801803u){
+                    /* NV2080_CTRL_BUS_GET_PCI_BAR_INFO_PARAMS: count, 4 pad bytes, 8 x {flags,barSize,u64 size,u64 offset} */
+                    uint32_t bars=local.words[0];
+                    if(!bars||bars>8)rc=5;
+                    else{memset(local.bytes+4,0,4);memset(local.bytes+8+24*bars,0,24*(8-bars));}
+                }
                 if(!rc)memcpy((void*)(uintptr_t)arg->params,&local,arg->size);
+            }
+            if(!rc)arg->status=q.status;
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* NV2080_CTRL_CMD_GPU_GET_GID_INFO on the owned subdevice (libcuda's cuInit, RTX 5050, 2026-12-03). Only index 0 and the
+ * plain MODE_GPU/SHA1 flags (ASCII or binary). RM's answer is checked: binary is exactly 16 bytes, ASCII is one
+ * NUL-terminated "GPU-" string inside the buffer; bytes past the length are zeroed. */
+static int caps_copyin(void *dst,uint64_t src,size_t n);
+static int caps_copyout(uint64_t dst,const void *src,size_t n);
+/* NV2080_CTRL_CMD_BUS_GET_PCIE_SUPPORTED_GPU_ATOMICS on the owned subdevice (libcuda's cuInit, RTX 5050, 2026-12-03):
+ * capType SYSMEM or GPU with dbdf 0; RM's answer keeps the caller's inputs, bSupported is 0/1, padding is zeroed. */
+static int worker_gpu_atomics(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->flags||arg->size!=sizeof(struct nvg_gpu_atomics))return 95;
+    if(!arg->params)return 14;
+    struct nvg_gpu_atomics input,local={0};
+    int rc=caps_copyin(&input,arg->params,sizeof(input));if(rc)return rc;
+    if(input.cap_type>1||input.dbdf){
+        fprintf(stderr,"NVG_GPU_ATOMICS_REFUSED cap_type=%u dbdf=0x%x\n",input.cap_type,input.dbdf);return 95;}
+    local.cap_type=input.cap_type;
+    pthread_mutex_lock(&lock);
+    int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||
+            !r->device_native||!r->subdevice_native||arg->object!=r->subdevice_guest)rc=22;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,
+                .cmd=NVG_BUS_GPU_ATOMICS,.params=(uintptr_t)&local,.size=sizeof(local),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||
+                q.cmd!=NVG_BUS_GPU_ATOMICS||q.flags||q.params!=(uintptr_t)&local||
+                q.size!=sizeof(local)||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status){
+                if(local.cap_type!=input.cap_type||local.dbdf)rc=5;
+                for(unsigned k=0;!rc&&k<13;k++){
+                    if(local.op[k].supported>1)rc=5;
+                    memset(local.op[k].pad,0,sizeof(local.op[k].pad));
+                }
+                if(!rc)rc=caps_copyout(arg->params,&local,sizeof(local));
+            }
+            if(!rc)arg->status=q.status;
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+static int worker_gid_info(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->flags||arg->size!=sizeof(struct nvg_gid_info))return 95;
+    if(!arg->params)return 14;
+    struct nvg_gid_info input,local={0};
+    int rc=caps_copyin(&input,arg->params,sizeof(input));if(rc)return rc;
+    if(input.index||(input.flags!=NVG_GID_FLAGS_ASCII&&input.flags!=NVG_GID_FLAGS_BINARY)){
+        fprintf(stderr,"NVG_GID_INFO_REFUSED index=%u flags=0x%x\n",input.index,input.flags);return 95;}
+    local.flags=input.flags;
+    pthread_mutex_lock(&lock);
+    int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery||!register_query)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||
+            !r->device_native||!r->subdevice_native||arg->object!=r->subdevice_guest)rc=22;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,
+                .cmd=NVG_GPU_GID_INFO,.params=(uintptr_t)&local,.size=sizeof(local),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||
+                q.cmd!=NVG_GPU_GID_INFO||q.flags||q.params!=(uintptr_t)&local||
+                q.size!=sizeof(local)||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status){
+                if(local.index||local.flags!=input.flags)rc=5;
+                else if(input.flags==NVG_GID_FLAGS_BINARY&&local.length!=16)rc=5;
+                else if(input.flags==NVG_GID_FLAGS_ASCII&&(!local.length||local.length>sizeof(local.data)||
+                    memcmp(local.data,"GPU-",4)||!memchr(local.data,0,local.length)))rc=5;
+                if(!rc){
+                    memset(local.data+local.length,0,sizeof(local.data)-local.length);
+                    rc=caps_copyout(arg->params,&local,sizeof(local));
+                }
             }
             if(!rc)arg->status=q.status;
         }
@@ -529,19 +776,21 @@ static int caps_copyout(uint64_t dst,const void *src,size_t n){
 }
 static int worker_caps_command(uint32_t cmd){
     return cmd==NVG_DMA_CAPS||cmd==NVG_DMA_VA_CAPS||cmd==NVG_FB_CAPS_LEGACY||
-        cmd==NVG_FIFO_CAPS_LEGACY||cmd==NVG_GR_CAPS_LEGACY||cmd==NVG_GR_INFO_LEGACY;
+        cmd==NVG_FIFO_CAPS_LEGACY||cmd==NVG_GR_CAPS_LEGACY||cmd==NVG_GR_INFO_LEGACY||cmd==NVG_HOST_CAPS_V2||cmd==NVG_FB_CAPS_V2;
 }
 static int worker_device_caps(nvg_vfd fd,struct nvg_rm_control *arg){
-    union {struct nvg_dma_caps dma;struct nvg_va_caps va;struct nvg_count_pointer table;} in={0},local={0};
+    union {struct nvg_dma_caps dma;struct nvg_va_caps va;struct nvg_count_pointer table;uint8_t host[3];} in={0},local={0};
     union {uint8_t bytes[63*8];struct nvg_info_pair pairs[63];} nested={0},indices={0};
-    int dma=arg->cmd==NVG_DMA_CAPS,va=arg->cmd==NVG_DMA_VA_CAPS,gr=arg->cmd==NVG_GR_INFO_LEGACY;
-    size_t size=dma?sizeof(in.dma):va?sizeof(in.va):sizeof(in.table),n=0;
+    int dma=arg->cmd==NVG_DMA_CAPS,va=arg->cmd==NVG_DMA_VA_CAPS,gr=arg->cmd==NVG_GR_INFO_LEGACY,host=arg->cmd==NVG_HOST_CAPS_V2||arg->cmd==NVG_FB_CAPS_V2;
+    size_t size=dma?sizeof(in.dma):va?sizeof(in.va):host?sizeof(in.host):sizeof(in.table),n=0;
     if(arg->flags||arg->size!=size)return 95;
     int rc=caps_copyin(&in,arg->params,size);
     if(rc)return rc;
     if(dma){
         if(in.dma.count!=8)return 95;
         local.dma.count=8;
+    }else if(host){
+        /* NV0080_CTRL_HOST_GET_CAPS_V2 / FB_GET_CAPS_V2: an inline 3-byte output table, nothing read from the guest's bytes */
     }else if(!va){
         unsigned expected=arg->cmd==NVG_FB_CAPS_LEGACY?3:arg->cmd==NVG_FIFO_CAPS_LEGACY?2:23;
         if(gr){
@@ -590,7 +839,8 @@ static int worker_device_caps(nvg_vfd fd,struct nvg_rm_control *arg){
             if(!rc&&(q.client!=r->handle||q.object!=r->device_native||q.cmd!=cmd||
                 q.flags||q.params!=(uintptr_t)payload||q.size!=bytes||q.status==UINT32_MAX))rc=5;
             if(!rc&&!q.status){
-                if(dma){
+                if(host)rc=caps_copyout(arg->params,local.host,sizeof(local.host));
+                else if(dma){
                     if(local.dma.count!=8)rc=5;
                     else rc=caps_copyout(arg->params,&local.dma,sizeof(local.dma));
                 }else if(va){
@@ -622,12 +872,12 @@ static int worker_device_caps(nvg_vfd fd,struct nvg_rm_control *arg){
 static int worker_extended_command(uint32_t cmd){
     return cmd==NVG_BUS_INFO_V2||cmd==NVG_FB_INFO_LEGACY||cmd==NVG_ECC_STATUS||
         cmd==NVG_SUB_GR_INFO||cmd==NVG_ZCULL_INFO||cmd==NVG_GLOBAL_SM_ORDER||
-        cmd==NVG_DISPLAY_CAPS||cmd==NVG_TIMER_TIME;
+        cmd==NVG_DISPLAY_CAPS||cmd==NVG_TIMER_TIME||cmd==NVG_GR_GPC_MASK||cmd==NVG_GR_TPC_MASK||cmd==NVG_SUB_GR_CAPS_V2||cmd==NVG_CE_LCE_SHIM_INFO||cmd==NVG_GR_SM_ISSUE_RATE||cmd==NVG_GRMGR_FS_INFO;
 }
 static int worker_extended_query(nvg_vfd fd,struct nvg_rm_control *arg){
     union payload {struct nvg_bus_info_v2 bus;struct nvg_fb_info fb;
         struct nvg_count_pointer table;struct nvg_sub_gr_info gr;
-        struct nvg_ecc_status ecc;struct nvg_sm_order sm;
+        struct nvg_ecc_status ecc;struct nvg_sm_order sm;struct nvg_gpc_mask gpc;struct nvg_tpc_mask tpc;struct nvg_gr_caps_v2 grcaps;struct nvg_lce_shim shim;struct nvg_sm_issue_rate rate;struct nvg_gr_fs_info fs;
         uint32_t zcull[10];uint8_t display[2];uint64_t timer;} in={0},local={0};
     struct nvg_info_pair entries[128]={0},original[128]={0};
     uint32_t cmd=arg->cmd,native_cmd=cmd,count=0;
@@ -642,6 +892,12 @@ static int worker_extended_query(nvg_vfd fd,struct nvg_rm_control *arg){
         case NVG_ZCULL_INFO:size=sizeof(in.zcull);break;
         case NVG_DISPLAY_CAPS:size=sizeof(in.display);break;
         case NVG_TIMER_TIME:size=sizeof(in.timer);break;
+        case NVG_GR_GPC_MASK:size=sizeof(in.gpc);break;
+        case NVG_GR_TPC_MASK:size=sizeof(in.tpc);break;
+        case NVG_SUB_GR_CAPS_V2:size=sizeof(in.grcaps);break;
+        case NVG_CE_LCE_SHIM_INFO:size=sizeof(in.shim);break;
+        case NVG_GR_SM_ISSUE_RATE:size=sizeof(in.rate);break;
+        case NVG_GRMGR_FS_INFO:size=sizeof(in.fs);break;
         default:return 95;
     }
     if(arg->flags||arg->size!=size)return 95;
@@ -687,6 +943,32 @@ static int worker_extended_query(nvg_vfd fd,struct nvg_rm_control *arg){
         local.ecc.flags=in.ecc.flags;
     }else if(cmd==NVG_GLOBAL_SM_ORDER){
         if(in.sm.route.flags||in.sm.route.route)return 95;
+    }else if(cmd==NVG_GR_GPC_MASK){
+        /* libcuda's cuInit (RTX 5050, 2026-12-03): default route only */
+        if(in.gpc.route.flags||in.gpc.route.route)return 95;
+    }else if(cmd==NVG_GR_TPC_MASK){
+        if(in.tpc.route.flags||in.tpc.route.route||in.tpc.gpc>=32)return 95;
+        local.tpc.gpc=in.tpc.gpc;
+    }else if(cmd==NVG_SUB_GR_CAPS_V2){
+        if(in.grcaps.route.flags||in.grcaps.route.route||in.grcaps.populated)return 95;
+    }else if(cmd==NVG_CE_LCE_SHIM_INFO){
+        if(!NVG_ENGINE_IS_COPY(in.shim.engine)){fprintf(stderr,"NVG_LCE_SHIM_REFUSED engine=0x%x\n",in.shim.engine);return 95;}
+        local.shim.engine=in.shim.engine;
+    }else if(cmd==NVG_GR_SM_ISSUE_RATE){
+        if(in.rate.route.flags||in.rate.route.route)return 95;
+    }else if(cmd==NVG_GRMGR_FS_INFO){
+        /* only the query types and their GPC id inputs reach RM; everything else goes as zero */
+        count=in.fs.count;
+        if(!count||count>NVG_GRMGR_FS_MAX)return 22;
+        local.fs.count=in.fs.count;
+        for(unsigned k=0;k<count;k++){
+            uint16_t t=in.fs.q[k].type;
+            int gpc=t==2||t==3||t==4||t==10;
+            if((t!=1&&t!=6&&t!=11&&!gpc)||(gpc&&in.fs.q[k].data[0]>=32)){
+                fprintf(stderr,"NVG_GRMGR_FS_REFUSED slot=%u type=%u gpc=%u count=%u\n",k,t,in.fs.q[k].data[0],count);return 95;
+            }
+            local.fs.q[k].type=t;if(gpc)local.fs.q[k].data[0]=in.fs.q[k].data[0];
+        }
     }
     pthread_mutex_lock(&lock);
     int i=find(fd);rc=9;
@@ -728,6 +1010,33 @@ static int worker_extended_query(nvg_vfd fd,struct nvg_rm_control *arg){
                 }else if(cmd==NVG_GLOBAL_SM_ORDER){
                     if(local.sm.num_sm>512||local.sm.num_tpc>512||local.sm.route.flags||local.sm.route.route)rc=5;
                     local.sm.pad=0;local.sm.route.pad=0;
+                }else if(cmd==NVG_GR_GPC_MASK){
+                    if(!local.gpc.mask||local.gpc.route.flags||local.gpc.route.route)rc=5;
+                    local.gpc.pad=0;local.gpc.route.pad=0;
+                }else if(cmd==NVG_GR_TPC_MASK){
+                    if(local.tpc.gpc!=in.tpc.gpc||local.tpc.route.flags||local.tpc.route.route)rc=5;
+                    local.tpc.route.pad=0;
+                }else if(cmd==NVG_SUB_GR_CAPS_V2){
+                    if(local.grcaps.populated!=1||local.grcaps.route.flags||local.grcaps.route.route)rc=5;
+                    local.grcaps.pad=0;local.grcaps.route.pad=0;memset(local.grcaps.pad2,0,sizeof(local.grcaps.pad2));
+                }else if(cmd==NVG_CE_LCE_SHIM_INFO){
+                    if(local.shim.engine!=in.shim.engine||local.shim.shim>=64||local.shim.local>=64)rc=5;
+                }else if(cmd==NVG_GR_SM_ISSUE_RATE){
+                    if(local.rate.route.flags||local.rate.route.route)rc=5;
+                    for(unsigned k=0;!rc&&k<9;k++)if(local.rate.rate[k]>6)rc=5;
+                    local.rate.route.pad=0;memset(local.rate.pad,0,sizeof(local.rate.pad));
+                }else if(cmd==NVG_GRMGR_FS_INFO){
+                    /* RM keeps each query's type and input; the answer is one u32 after any input; the rest is zeroed */
+                    if(local.fs.count!=count)rc=5;
+                    memset(local.fs.reserved,0,sizeof(local.fs.reserved));
+                    for(unsigned k=0;!rc&&k<count;k++){
+                        struct nvg_gr_fs_query *x=&local.fs.q[k];
+                        int gpc=x->type==2||x->type==3||x->type==4||x->type==10;
+                        if(x->type!=in.fs.q[k].type||(gpc&&x->data[0]!=in.fs.q[k].data[0]))rc=5;
+                        memset(x->reserved,0,sizeof(x->reserved));
+                        x->data[2]=0;if(!gpc)x->data[1]=0;
+                    }
+                    if(!rc)memset(local.fs.q+count,0,(NVG_GRMGR_FS_MAX-count)*sizeof(local.fs.q[0]));
                 }
                 if(!rc)rc=nested_bytes?caps_copyout(nested_ptr,entries,nested_bytes):caps_copyout(arg->params,&local,size);
             }
@@ -783,8 +1092,12 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
     if(worker_extended_command(arg->cmd))return worker_extended_query(fd,arg);
     if(worker_caps_command(arg->cmd))return worker_device_caps(fd,arg);
     if(arg->cmd==NVG_GPU_INFO_V2)return worker_gpu_info_v2(fd,arg);
+    if(arg->cmd==NVG_GPU_GID_INFO)return worker_gid_info(fd,arg);
+    if(arg->cmd==NVG_BUS_GPU_ATOMICS)return worker_gpu_atomics(fd,arg);
     int extra=worker_readonly_slot(arg->cmd);
     if(extra>=0)return worker_readonly_query(fd,arg,extra);
+    if(arg->cmd==0x20808159u)return worker_status_only(fd,arg);
+    if(arg->cmd==0x20800145u||arg->cmd==0x20800146u)return worker_reservation(fd,arg);
     union {struct nvg_arch_info arch;struct nvg_gpu_name name;struct nvg_fb_info fb;struct nvg_engine_list engines;struct nvg_class_list classes;} local;
     memset(&local,0,sizeof(local));
     size_t size;
@@ -836,7 +1149,8 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                     local.fb.count=count;
                     for(uint32_t j=0;j<count;j++){
                         indices[j]=request.entries[j].index;
-                        if(!fb_index_allowed(indices[j])){rc=95;break;}
+                        if(!fb_index_allowed(indices[j])){fprintf(stderr,"NVG_FB_INFO_REFUSED_INDEX index=0x%x slot=%u count=%u all=",indices[j],j,count);
+                            for(uint32_t m=0;m<count;m++){fprintf(stderr,"%s0x%x",m?",":"",request.entries[m].index);}fputc('\n',stderr);rc=95;break;}
                         local.fb.entries[j].index=indices[j];
                     }
                 }
@@ -910,6 +1224,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
  * owned, delayed-scheduling graphics channel. No enable or doorbell path. */
 static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg);
+static int worker_mapper_submit(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_zcull_bind(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg);
 static const char *handle_kind(struct discovery_root *r,uint32_t h);
@@ -1062,7 +1377,7 @@ static struct discovery_root *find_discovery_root(struct object *o,uint32_t hand
 }
 static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
     union {struct nvg_gpu_probed_ids probed;struct nvg_gpu_attached_ids attached;
-           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;struct nvg_gpu_attach_ids attach;struct nvg_gpu_active_ids active;struct nvg_gpu_init_status init;struct nvg_gpu_device_ids devices;struct nvg_gpu_uuid uuid;struct nvg_gsync_ids gsync;struct nvg_cpu_info cpu;} data;
+           struct nvg_gpu_pci_info pci;struct nvg_gpu_info info;struct nvg_gpu_attach_ids attach;struct nvg_gpu_active_ids active;struct nvg_gpu_init_status init;struct nvg_gpu_device_ids devices;struct nvg_gpu_uuid uuid;struct nvg_gsync_ids gsync;struct nvg_cpu_info cpu;struct nvg_sync_boost_info boost;uint32_t memop;} data;
     memset(&data,0,sizeof(data));
     size_t bytes;
     switch(arg->cmd){
@@ -1078,6 +1393,8 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
         case NVG_GPU_UUID_FROM_ID:bytes=sizeof(data.uuid);break;
         case NVG_GSYNC_ATTACHED_IDS:bytes=sizeof(data.gsync);break;
         case NVG_SYSTEM_CPU_INFO:bytes=sizeof(data.cpu);break;
+        case NVG_SYNC_BOOST_GROUP_INFO:bytes=sizeof(data.boost);break;
+        case NVG_GPU_MEMOP_ENABLE:bytes=sizeof(data.memop);break;
         default:return 95;
     }
     if(arg->flags||arg->size!=bytes)return 95;
@@ -1187,8 +1504,19 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                         memset(data.cpu.pad2,0,sizeof(data.cpu.pad2));
                         if(data.cpu.cc>1)rc=5;
                     }
+                    if(!rc&&arg->cmd==NVG_SYNC_BOOST_GROUP_INFO){
+                        /* Only groups of this one GPU can exist here; unused entries go back zeroed. */
+                        if(data.boost.count>16)rc=5;
+                        for(unsigned k=0;!rc&&k<data.boost.count;k++){
+                            if(!data.boost.groups[k].gpus||data.boost.groups[k].gpus>32||data.boost.groups[k].bridgeless>1)rc=5;
+                            for(unsigned j=0;!rc&&j<data.boost.groups[k].gpus;j++)if(data.boost.groups[k].ids[j]!=o->gpu_id)rc=5;
+                            memset(data.boost.groups[k].pad,0,sizeof(data.boost.groups[k].pad));
+                        }
+                        if(!rc)memset(data.boost.groups+data.boost.count,0,(16-data.boost.count)*sizeof(data.boost.groups[0]));
+                    }
+                    if(!rc&&arg->cmd==NVG_GPU_MEMOP_ENABLE&&(data.memop&~1u))rc=5;
                     if(!rc&&!transition){
-                        if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO)
+                        if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_SYNC_BOOST_GROUP_INFO||arg->cmd==NVG_GPU_MEMOP_ENABLE)
                             rc=caps_copyout(arg->params,&data,bytes);
                         else memcpy((void*)(uintptr_t)arg->params,&data,bytes);
                     }
@@ -1200,7 +1528,7 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                         if(!root->attached){
                             /* An explicit detach may change the global list.
                              * Invalidate observations, not owned native Devices. */
-                            for(unsigned k=0;k<MAX;k++)if(objects[k].refs&&!objects[k].device&&
+                            for(unsigned k=0;k<OBJECT_MAX;k++)if(objects[k].refs&&!objects[k].device&&
                                objects[k].card_known&&objects[k].gpu_id==o->gpu_id)
                                 for(unsigned j=0;j<DISCOVERY_ROOT_MAX;j++)objects[k].roots[j].attached_seen=0;
                         }
@@ -1219,6 +1547,115 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
         }
     }
     pthread_mutex_unlock(&lock);return rc;
+}
+/* Read-only queries on the owned NV_CONFIDENTIAL_COMPUTE object (ctrlcb33.h), outputs only:
+ * GET_CAPABILITIES (six NvU8), GET_GPUS_STATE and GET_GPUS_TDISP_STATE (one NvBool). The guest's
+ * object name is translated to RM's; nothing of the guest's buffer is sent. */
+static int cc_control(nvg_vfd fd,struct nvg_rm_control *arg){
+    size_t size=arg->cmd==0xcb330101u?6:(arg->cmd==0xcb330104u||arg->cmd==0xcb33010du)?1:0;
+    if(!size||arg->flags||arg->size!=size)return 95;
+    if(!arg->params)return 14;
+    uint8_t out[8]={0};
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!r->cc_native||arg->object!=r->cc_guest)rc=22;
+        else{
+            struct nvg_rm_control q={.client=r->handle,.object=r->cc_native,.cmd=arg->cmd,
+                .params=(uintptr_t)out,.size=(uint32_t)size,.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->cc_native||q.cmd!=arg->cmd||q.flags||
+                     q.params!=(uintptr_t)out||q.size!=size||q.status==UINT32_MAX))rc=5;
+            if(!rc&&!q.status&&size==1&&out[0]>1)rc=5;   /* NvBool */
+            if(!rc&&!q.status)rc=caps_copyout(arg->params,out,size);
+            if(!rc)arg->status=q.status;
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* SET_INHERITED_SHARE_POLICY on an owned discovery root, forwarded unchanged to the real RM, only for
+ * same-process policies (RS_SHARE_TYPE_PID, which RM evaluates as source ProcID == destination ProcID):
+ * DUP_OBJECT (RM's own global default) or DEBUG, plain or COMPOSE. Other types, rights or REVOKE/REQUIRE
+ * are refused. libcuda's cuInit sets exactly these two. */
+static int root_share_policy(nvg_vfd fd,struct nvg_rm_control *arg){
+    struct nvg_share_policy in;
+    if(arg->flags||arg->size!=sizeof(in))return 95;
+    if(!arg->params)return 14;
+    int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
+    if(in.type!=4||(in.access_mask!=1&&in.access_mask!=4)||(in.action&~4u)||in.pad||in.target!=arg->client)return 95;
+    pthread_mutex_lock(&lock);
+    int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *root=arg->client==arg->object?find_discovery_root(o,arg->client):NULL;
+        if(o->device)rc=25;
+        else if(!root_discovery)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!root)rc=22;
+        else{
+            struct nvg_share_policy p=in;
+            struct nvg_rm_control q={.client=root->handle,.object=root->handle,.cmd=NVG_CLIENT_INHERITED_SHARE,
+                .params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=root->handle||q.object!=root->handle||q.cmd!=NVG_CLIENT_INHERITED_SHARE||q.flags||
+                     q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX))rc=5;
+            if(!rc)arg->status=q.status;
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* GET_BUILD_VERSION (0x101) carries three guest string pointers. Never forward
+ * them: ask the real RM for the V2 form on this owned discovery root, then apply
+ * RM's own legacy converter rules: any NULL pointer only reports the largest
+ * string size; otherwise sizeOfStrings must cover it, each string is copied with
+ * its terminator and the changelist numbers follow. A failed copy is
+ * NV_ERR_INVALID_PARAM_STRUCT, as in RM. */
+static int root_build_version(nvg_vfd fd,struct nvg_rm_control *arg){
+    struct nvg_build_version in;
+    if(arg->flags||arg->size!=sizeof(in))return 95;
+    if(!arg->params)return 14;
+    int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
+    struct nvg_build_version_v2 v2;memset(&v2,0,sizeof(v2));
+    uint32_t status=UINT32_MAX;
+    pthread_mutex_lock(&lock);
+    int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *root=arg->client==arg->object?find_discovery_root(o,arg->client):NULL;
+        if(o->device)rc=25;
+        else if(!root_discovery)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!root)rc=22;
+        else{
+            struct nvg_rm_control q={.client=root->handle,.object=root->handle,.cmd=NVG_SYSTEM_BUILD_VERSION_V2,
+                .params=(uintptr_t)&v2,.size=sizeof(v2),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=root->handle||q.object!=root->handle||q.cmd!=NVG_SYSTEM_BUILD_VERSION_V2||q.flags||
+                     q.params!=(uintptr_t)&v2||q.size!=sizeof(v2)||q.status==UINT32_MAX))rc=5;
+            if(!rc)status=q.status;
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    if(rc)return rc;
+    if(status){arg->status=status;return 0;}
+    size_t a=strnlen(v2.driver_version,256),b=strnlen(v2.version,256),c=strnlen(v2.title,256);
+    if(a==256||b==256||c==256)return 5;   /* RM always terminates these strings */
+    a++;b++;c++;
+    uint32_t largest=(uint32_t)(a>b?(a>c?a:c):(b>c?b:c));
+    if(!in.driver_version||!in.version||!in.title){
+        in.size_of_strings=largest;
+        rc=caps_copyout(arg->params,&in,sizeof(in));if(!rc)arg->status=0;return rc;
+    }
+    if(in.size_of_strings<largest){arg->status=0x3au;return 0;}
+    if(caps_copyout(in.driver_version,v2.driver_version,a)||caps_copyout(in.version,v2.version,b)||
+       caps_copyout(in.title,v2.title,c)){arg->status=0x3au;return 0;}
+    in.changelist=v2.changelist;in.official_changelist=v2.official_changelist;
+    rc=caps_copyout(arg->params,&in,sizeof(in));if(!rc)arg->status=0;return rc;
 }
 /* NVIDIA 620.70.06 gpumgrGetGpuIdInfo delegates to V2 and copies
  * seven output fields, leaving the deprecated szName pointer untouched.
@@ -1246,8 +1683,9 @@ static int worker_addr_space(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_addr_space))return 95;
     struct nvg_addr_space in;
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
-    /* NVOS33 access modes and direct mapping only; no fixed/skip checks. */
-    if((in.map_flags&~0x8003u)||(in.map_flags&3u)==3u){
+    /* NVOS33 access modes and direct mapping only; no fixed/skip checks. RESERVE_ON_UNMAP (bit 19, libcuda's cuInit asks
+     * with it for its USERMODE object) only describes a later unmap; this query maps nothing. */
+    if((in.map_flags&~0x88003u)||(in.map_flags&3u)==3u){
         fprintf(stderr,"NVG_ADDR_SPACE_FLAGS_REFUSED flags=0x%x\n",in.map_flags);return 95;
     }
     pthread_mutex_lock(&lock);
@@ -1263,7 +1701,7 @@ static int worker_addr_space(nvg_vfd fd,struct nvg_rm_control *arg){
             uint32_t native=0;
             if(r->heap_memory==in.object)native=r->heap_memory;
             if(r->heap_virtual==in.object)native=r->heap_virtual;
-            for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==in.object)native=in.object;
+            for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle==in.object)native=in.object;
             if(r->regmem_guest==in.object)native=r->regmem_native;
             if(r->fbmem_guest==in.object)native=r->fbmem_native;
             for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].native&&r->subres[k].guest==in.object)native=r->subres[k].native;
@@ -1491,7 +1929,11 @@ static int worker_context_properties(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
-/* Enable or release this client's recovery watchdog request, never disable it. */
+/* Enable, soft-disable or release this client's recovery watchdog request, never hard-disable it (0x2080220a, which
+ * blocks other clients' enables). SOFT_DISABLE (libcuda's cuInit, 2026-12-04) never overrides an enable request:
+ * kwdtWatchdogChangeState (620.70.06 kernel_watchdog.c) only counts it, and disables the watchdog only when no
+ * client holds an enable or disable request, which is the state RM initializes the watchdog to. Released with the
+ * Subdevice (RM_CLIENT_DESTRUCTION). */
 static int worker_watchdog(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->params||arg->size)return 95;
     pthread_mutex_lock(&lock);int i=find(fd),rc=9;
@@ -1540,20 +1982,24 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery&&arg->cmd==NVG_GR_PREEMPTION_MODE)return worker_preemption_mode(fd,arg);
     if(root_discovery&&arg->cmd==NVG_EVENT_SET_NOTIFICATION)return worker_event_notification(fd,arg);
     if(root_discovery&&arg->cmd==NVG_EVENT_SET_TRIGGER_FIFO)return worker_event_trigger_fifo(fd,arg);
-    if(arg->cmd==0x2080220bu||arg->cmd==0x2080220cu)return worker_watchdog(fd,arg);
+    if(arg->cmd==0x2080220bu||arg->cmd==0x2080220cu||arg->cmd==0x20802210u)return worker_watchdog(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_SIZE)return worker_zbc_range(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_ENTRY)return worker_zbc_entry(fd,arg);
     if(arg->cmd==0x90960101u||arg->cmd==0x90960102u||arg->cmd==0x90960105u)return worker_zbc_set(fd,arg);
     if(arg->cmd==NVG_ENGINE_LIST_LEGACY)return worker_legacy_engines(fd,arg);
     if(arg->cmd==NVG_ADDR_SPACE_TYPE)return worker_addr_space(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO_LEGACY)return legacy_gpu_info(fd,arg);
-    if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_GPU_UUID_FROM_ID||arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS||arg->cmd==NVG_GPU_INIT_STATUS||arg->cmd==NVG_GPU_DEVICE_IDS)
+    if(arg->cmd==NVG_SYSTEM_BUILD_VERSION)return root_build_version(fd,arg);
+    if(arg->cmd==NVG_CLIENT_INHERITED_SHARE)return root_share_policy(fd,arg);
+    if((arg->cmd>>16)==0xcb33u)return cc_control(fd,arg);
+    if(arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_SYNC_BOOST_GROUP_INFO||arg->cmd==NVG_GPU_MEMOP_ENABLE||arg->cmd==NVG_GPU_UUID_FROM_ID||arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS||arg->cmd==NVG_GPU_INIT_STATUS||arg->cmd==NVG_GPU_DEVICE_IDS)
         return discover_root(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO){
         pthread_mutex_lock(&lock);int discovery=root_discovery!=NULL;pthread_mutex_unlock(&lock);
         if(discovery)return discover_root(fd,arg);
     }
     if(root_discovery&&(arg->cmd==NVG_SEM_BIND||arg->cmd==NVG_SEM_UNBIND))return worker_sem_control(fd,arg);
+    if(root_discovery&&arg->cmd==NVG_MAPPER_SUBMIT)return worker_mapper_submit(fd,arg);
     if(root_discovery&&arg->cmd==NVG_CHANNEL_CLASS_ENGINE)return worker_channel_command(fd,arg);
     if(arg->cmd==NVG_CHANNEL_SCHEDULE)return channel_schedule(fd,arg);
     if(arg->cmd==NVG_CHANNEL_BIND||arg->cmd==NVG_CHANNEL_TOKEN_INDEX||arg->cmd==NVG_CHANNEL_TOKEN)return channel_control(fd,arg);
@@ -1796,13 +2242,14 @@ static int alloc_discovery_root(struct object *o,struct nvg_rm_alloc *arg){
     if(o->root_uncertain)return 16;
     unsigned k=0;while(k<DISCOVERY_ROOT_MAX&&o->roots[k].handle)k++;
     if(k==DISCOVERY_ROOT_MAX)return 24;
+    if(o->roots==empty_roots){struct discovery_root *own=calloc(DISCOVERY_ROOT_MAX,sizeof *own);if(!own)return 12;o->roots=own;}
     struct nvg_rm_alloc q={.cls=NVG_ROOT_CLIENT,.status=UINT32_MAX};
     int rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.cls!=NVG_ROOT_CLIENT||q.parent||q.params||q.size||q.status==UINT32_MAX||
         (!q.status&&(!q.object||(q.root&&q.root!=q.object)||find_discovery_root(o,q.object)))||
         (q.status&&(q.root||q.object))))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
-    if(!q.status)o->roots[k]=(struct discovery_root){.handle=q.object};
+    if(!q.status){free(o->roots[k].heaps);o->roots[k]=(struct discovery_root){.handle=q.object};}
     *arg=q;return 0;
 }
 /* Stage 93: one owned NV01_DEVICE_0 per discovery root. Native allocation
@@ -1819,7 +2266,7 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
     if(r->device_native)return 16;
     unsigned parent=(unsigned)(o-objects)+1;
     int registered=0;
-    for(unsigned k=0;k<MAX;k++)
+    for(unsigned k=0;k<OBJECT_MAX;k++)
         if(objects[k].refs&&objects[k].device&&objects[k].registration_confirmed&&
            objects[k].parent_plus_one==parent)registered=1;
     if(!registered)return 22;
@@ -1831,9 +2278,13 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
      * allocation is implied. Only that exact self-share profile is added. */
     int basic=d.flags==4u&&!d.va_size;
     int advanced=d.flags==NVG_DEVICE_ADVANCED_FLAGS&&d.va_size==NVG_DEVICE_ADVANCED_VA&&d.share==r->handle;
+    /* libcuda's cuInit (observed on the RTX 5050, 2026-12-03): a self-shared device with
+     * NV_DEVICE_ALLOCATION_VAMODE_MULTIPLE_VASPACES and nothing else. RM then makes no default VA space; every VA
+     * space is a later explicit FERMI_VASPACE_A, which keeps its own reviewed profile. */
+    int multi_va=!d.flags&&!d.va_size&&d.va_mode==NVG_DEVICE_VAMODE_MULTIPLE&&d.share==r->handle;
     if(d.device!=r->device_instance||!d.share||d.target_client||
-       d.target_device||(!basic&&!advanced)||d.va_start||d.va_limit||
-       d.va_mode||d.pad||d.pad2)return 95;
+       d.target_device||(!basic&&!advanced&&!multi_va)||d.va_start||d.va_limit||
+       (d.va_mode&&!multi_va)||d.pad||d.pad2)return 95;
     const uint32_t share=d.share;
     if(share==r->handle){if(!root_registration_proof(r))return 22;}
     else{
@@ -1843,7 +2294,7 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
         struct discovery_root *s=NULL;
         struct object *source=NULL;
         unsigned matches=0;
-        for(unsigned k=0;k<MAX;k++)if(objects[k].refs&&!objects[k].device){
+        for(unsigned k=0;k<OBJECT_MAX;k++)if(objects[k].refs&&!objects[k].device){
             struct discovery_root *candidate=find_discovery_root(&objects[k],share);
             if(candidate){s=candidate;source=&objects[k];matches++;}
         }
@@ -1868,6 +2319,7 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
         fprintf(stderr,"NVG_SHARED_DEVICE_NATIVE client=0x%x share=0x%x native_object=0x%x\n",r->handle,share,q.object);
     if(!q.status){r->device_guest=arg->object;r->device_native=q.object;r->share_client=share==r->handle?0:share;
         if(!r->attached)fprintf(stderr,"NVG_OBSERVED_DEVICE_NATIVE client=0x%x native_object=0x%x\n",r->handle,q.object);
+        if(multi_va)fprintf(stderr,"NVG_MULTI_VA_DEVICE_NATIVE client=0x%x native_object=0x%x\n",r->handle,q.object);
         if(advanced)fprintf(stderr,"NVG_ADVANCED_DEVICE_NATIVE client=0x%x native_object=0x%x va_size=0x%llx\n",
             r->handle,q.object,(unsigned long long)NVG_DEVICE_ADVANCED_VA);}
     arg->status=q.status;
@@ -1887,7 +2339,7 @@ static int alloc_discovery_subdevice(struct object *o,struct nvg_rm_alloc *arg){
     if(root_guest_used(r,arg->object))return 22;
     unsigned parent=(unsigned)(o-objects)+1;
     int registered=0;
-    for(unsigned k=0;k<MAX;k++)
+    for(unsigned k=0;k<OBJECT_MAX;k++)
         if(objects[k].refs&&objects[k].device&&objects[k].registration_confirmed&&
            objects[k].parent_plus_one==parent)registered=1;
     if(!registered)return 22;
@@ -1917,18 +2369,60 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->device_native||
        !r->subdevice_native||arg->parent!=r->device_guest||
        arg->object==r->subdevice_guest)return 22;
-    if(r->va_native)return 16;
+    if(r->va_native&&!r->va_uvm)return 16;   /* a second VA space only beside nvidia-uvm's */
     if(root_guest_used(r,arg->object))return 22;
     unsigned parent=(unsigned)(o-objects)+1;
     int registered=0;
-    for(unsigned k=0;k<MAX;k++)
+    for(unsigned k=0;k<OBJECT_MAX;k++)
         if(objects[k].refs&&objects[k].device&&objects[k].registration_confirmed&&
            objects[k].parent_plus_one==parent)registered=1;
     if(!registered)return 22;
     struct nvg_va_params input,va={0};
     memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
-    if(input.index||input.flags!=NVG_VA_RETRY_SYS||input.size||input.start_internal||
-       input.limit_internal||input.big_page||(input.base!=0&&input.base!=NVG_VA_BASE)||input.pasid)return 95;
+    /* libcuda's cuInit (RTX 5050, 2026-12-03): the VA space nvidia-uvm will own, IS_EXTERNALLY_OWNED |
+     * ENABLE_PAGE_FAULTING with base 0x1000 and nothing else. Only while this process has a UVM VA space
+     * (UVM_INITIALIZE succeeded on an open /dev/nvidia-uvm, NVGUVM ABI 2); work on it waits for
+     * UVM_REGISTER_GPU_VASPACE (va_takes_channels). */
+    const int uvm_owned=input.flags==NVG_VA_UVM_OWNED&&input.base==NVG_VA_UVM_BASE;
+    /* libcuda's cuInit (RTX 5050, 2026-12-04): after the nvidia-uvm VA space, a second private VA space on the
+     * same Device with flags 0 and base 0x5000000, nothing else. Only beside a UVM-owned primary VA space. */
+    if(r->va_native){
+        if(!r->va_uvm||input.flags!=NVG_VA_CUDA_FLAGS||input.base!=NVG_VA_CUDA_BASE||input.index||input.size||
+           input.start_internal||input.limit_internal||input.big_page||input.pasid){
+            fprintf(stderr,"NVG_VA_SECOND_REFUSED client=0x%x primary_uvm=%d flags=0x%x base=0x%llx\n",
+                    r->handle,r->va_uvm,input.flags,(unsigned long long)input.base);return 16;
+        }
+        unsigned slot=DISCOVERY_XVA_MAX;
+        for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if(!r->xva[k].native){slot=k;break;}
+        if(slot==DISCOVERY_XVA_MAX)return 16;
+        va.flags=input.flags;va.base=input.base;
+        struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_VASPACE,
+            .params=(uintptr_t)&va,.size=sizeof(va),.status=UINT32_MAX};
+        int rc=root_alloc(context,o->cookie,&q);
+        if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_VASPACE||
+                 q.params!=(uintptr_t)&va||q.size!=sizeof(va)||q.status==UINT32_MAX||
+                 (!q.status&&(!q.object||root_native_used(r,q.object)))||
+                 (q.status&&q.object)))rc=5;
+        if(rc){o->root_uncertain=1;return rc;}
+        if(!q.status){
+            r->xva[slot].guest=arg->object;r->xva[slot].native=q.object;
+            if(!va.base||va.base<input.base||!va.size||va.size-1>UINT64_MAX-va.base||
+               (va.base&4095u)||(va.size&4095u)){
+                o->root_uncertain=1;return 5;
+            }
+            r->xva[slot].base=va.base;r->xva[slot].limit=va.base+(va.size-1);
+            va.pad=va.pad2=0;
+            memcpy((void*)(uintptr_t)arg->params,&va,sizeof(va));
+            fprintf(stderr,"NVG_VA_SECOND client=0x%x vaspace=0x%x base=0x%llx size=0x%llx\n",r->handle,arg->object,
+                    (unsigned long long)va.base,(unsigned long long)va.size);
+        }
+        arg->status=q.status;return 0;
+    }
+    if(uvm_owned&&!nvg_uvm_any_initialized()){
+        fprintf(stderr,"NVG_UVM_VA_REFUSED client=0x%x reason=no_initialized_uvm\n",r->handle);return 95;
+    }
+    if(input.index||(input.flags!=NVG_VA_RETRY_SYS&&!uvm_owned)||input.size||input.start_internal||
+       input.limit_internal||input.big_page||(!uvm_owned&&input.base!=0&&input.base!=NVG_VA_BASE)||input.pasid)return 95;
     va.flags=input.flags;va.base=input.base;
     struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_VASPACE,
         .params=(uintptr_t)&va,.size=sizeof(va),.status=UINT32_MAX};
@@ -1939,7 +2433,7 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
              (q.status&&q.object)))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
     if(!q.status){
-        r->va_guest=arg->object;r->va_native=q.object;
+        r->va_guest=arg->object;r->va_native=q.object;r->va_uvm=uvm_owned;r->va_uvm_serial=0;
         /* NVIDIA NV_VASPACE_ALLOCATION_PARAMETERS: base=0 requests RM's
          * default, NOT a mapping at zero (ALLOW_ZERO_ADDRESS is not set). */
         if(!va.base||va.base<input.base||!va.size||va.size-1>UINT64_MAX-va.base||
@@ -1970,7 +2464,7 @@ int nvg_vfd_va_dup(nvg_vfd fd,struct nvg_dup55 *arg){
         struct discovery_root *dst=find_discovery_root(o,arg->client),*src=NULL;
         struct object *source=NULL;
         unsigned matches=0;
-        for(unsigned k=0;k<MAX;k++)if(objects[k].refs&&!objects[k].device){
+        for(unsigned k=0;k<OBJECT_MAX;k++)if(objects[k].refs&&!objects[k].device){
             struct discovery_root *candidate=find_discovery_root(&objects[k],arg->source_client);
             if(candidate){src=candidate;source=&objects[k];matches++;}
         }
@@ -2088,6 +2582,7 @@ static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->subdevice_native||!r->va_native||
        !r->tsg_known||arg->parent!=r->device_guest||!arg->object||root_guest_used(r,arg->object))return 22;
+    if(!va_takes_channels(r))return 95;
     if(arg->size!=sizeof(struct nvg_tsg_params))return 95;
     struct nvg_tsg_params in={0};
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
@@ -2116,7 +2611,7 @@ static struct discovery_channel *worker_find_channel(struct discovery_root *r,ui
     return NULL;
 }
 static struct discovery_heap_extra *worker_heap(struct discovery_root *r,uint32_t h){
-    if(h)for(unsigned i=0;i<DISCOVERY_HEAP_EXTRA_MAX;i++)if(r->heaps[i].handle==h)return &r->heaps[i];
+    if(h)for(unsigned i=0;i<r->heaps_hw;i++)if(r->heaps[i].handle==h)return &r->heaps[i];
     return NULL;
 }
 static int worker_engine_known(struct discovery_root *r,uint32_t id){
@@ -2204,6 +2699,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if(o->root_uncertain)return 16;
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->va_native||!dma_map||!dma_unmap||
        !r->channel_known||!arg->object||root_guest_used(r,arg->object))return 22;
+    if(!va_takes_channels(r))return 95;
     if(arg->size!=sizeof(struct nvg_channel_params))return 95;
     struct nvg_channel_params in={0},p={0};
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
@@ -2230,7 +2726,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if((in.vaspace&&in.vaspace!=r->va_guest)||(in.handle_vaspace&&in.handle_vaspace!=r->va_guest))return 22;
     uint64_t bytes=(uint64_t)in.fifo_entries*8;
     struct discovery_heap_extra *ring=NULL;
-    for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++){
+    for(unsigned k=0;k<r->heaps_hw;k++){
         struct discovery_heap_extra *v=&r->heaps[k];
         if(v->virt&&v->bound_memory&&in.fifo_offset>=v->offset&&
            in.fifo_offset-v->offset<=v->bound_size&&bytes<=v->bound_size-(in.fifo_offset-v->offset)){ring=v;break;}
@@ -2475,7 +2971,7 @@ static int worker_zcull_bind(nvg_vfd fd,struct nvg_rm_control *arg){
         struct discovery_tsg *t=NULL;
         if(r&&!c)for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==p.channel)t=&r->tsg[k];
         struct discovery_heap_extra *virt=NULL;
-        if(r&&p.mode==2)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)
+        if(r&&p.mode==2)for(unsigned k=0;k<r->heaps_hw;k++)
             if(r->heaps[k].handle&&r->heaps[k].virt&&r->heaps[k].bound_memory&&r->heaps[k].bound_offset==p.va)virt=&r->heaps[k];
         uint32_t *pin=c?&c->zcull_virt:t?&t->zcull_virt:NULL;
         unsigned *set=c?&c->zcull_set:t?&t->zcull_set:NULL;
@@ -2629,6 +3125,113 @@ static int worker_free_mappers(struct object *o,struct discovery_root *r,uint32_
     for(unsigned k=DISCOVERY_MAPPER_MAX;k>0;k--)if(r->mappers[k-1].native){int rc=worker_free_mapper(o,r,&r->mappers[k-1],status);if(rc||*status)return rc;}
     return 0;
 }
+static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uint32_t h);
+/* NV00FE_CTRL_CMD_SUBMIT_OPERATIONS on an owned memory mapper (RM
+ * mem_mapper.c: each MAP is NVOS46 with DMA_OFFSET_FIXED at the virtual
+ * allocation's base plus virtualOffset, each UNMAP is NVOS47 there, and the
+ * paging worker runs them in order once the queued semaphore waits pass).
+ * Every operation is checked before anything reaches RM and the native
+ * array is rebuilt from the named fields only, so union padding never
+ * leaves the process:
+ * - MAP: the virtual handle is an owned sparse reservation and the physical
+ *   one an owned physical allocation of the same root; offsets and size are
+ *   64 KiB-granular and inside both (a nonzero physical offset is legal
+ *   here, unlike the single-bind NVOS46 path); dmaFlags follow the NVOS46
+ *   sparse rule of worker_sparse_map_locked; kindOverride must be 0.
+ * - UNMAP: an owned sparse reservation, 64 KiB-granular range inside it,
+ *   dmaFlags 0.
+ * - SEMAPHORE_WAIT/SIGNAL: RM validates the index against the mapper's own
+ *   semaphore surface, which vfd already owns and pins.
+ * - NOP and unknown types are refused (RM refuses NOP too).
+ * Ranges recorded by NVOS46 sparse binds are refused (16) so that registry
+ * stays exact. Queued maps are not pinned here: RM auto-unmaps a freed
+ * physical allocation's inter-mappings (resserv rs_client.c
+ * _clientUnmapInterBackRefMappings) and a queued operation whose handle is
+ * gone fails in RM, which latches the mapper's error in its notification
+ * memory. RM status and operationsProcessedCount are returned unchanged. */
+static int mapper_op_rebuild(struct discovery_root *r,const struct nvg_mapper_op *in,struct nvg_mapper_op *out,const char **why){
+    *out=(struct nvg_mapper_op){.type=in->type};
+    if(in->type==NVG_MAPPER_OP_MAP||in->type==NVG_MAPPER_OP_UNMAP){
+        int map=in->type==NVG_MAPPER_OP_MAP;
+        uint32_t vh=map?in->data.map.virt:in->data.unmap.virt;
+        uint64_t off=map?in->data.map.virt_offset:in->data.unmap.virt_offset,size=map?in->data.map.size:in->data.unmap.size;
+        uint32_t flags=map?in->data.map.dma_flags:in->data.unmap.dma_flags;
+        struct discovery_heap_extra *sp=find_extra_heap(r,vh);
+        if(!sp||!sp->sparse){*why="virtual";return 22;}
+        if(!size||(size&65535u)||(off&65535u)){*why="granularity";return 95;}
+        if(off>=sp->size||size>sp->size-off){*why="virtual_range";return 95;}
+        if(map){
+            const struct nvg_mapper_op_map *m=&in->data.map;
+            struct discovery_heap_extra *ph=find_extra_heap(r,m->phys);
+            unsigned page=(flags>>8)&15u;
+            if(!ph||ph->virt||ph->sparse){*why="physical";return 22;}
+            if((m->phys_offset&65535u)||m->phys_offset>=ph->size||size>ph->size-m->phys_offset){*why="physical_range";return 95;}
+            if((flags&~0x40008f0bu)||(flags&3u)==3||page==1||page==3||page>6||((flags&0x40000000u)&&!(flags&8u))){*why="dma_flags";return 95;}
+            if(m->kind){*why="kind";return 95;}
+            out->data.map=(struct nvg_mapper_op_map){.virt=sp->handle,.virt_offset=off,.phys=ph->handle,.phys_offset=m->phys_offset,.size=size,.dma_flags=flags};
+        }else{
+            if(flags){*why="dma_flags";return 95;}
+            out->data.unmap=(struct nvg_mapper_op_unmap){.virt=sp->handle,.virt_offset=off,.size=size};
+        }
+        uint64_t va=sp->offset+off;
+        for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
+            const struct discovery_sparse_bind *b=&r->sparse_binds[k];
+            if(b->sparse==sp->handle&&va<b->offset+b->size&&b->offset<va+size){*why="nvos46_bind";return 16;}
+        }
+        return 0;
+    }
+    if(in->type==NVG_MAPPER_OP_WAIT||in->type==NVG_MAPPER_OP_SIGNAL){
+        out->data.sem=(struct nvg_mapper_op_sem){.index=in->data.sem.index,.value=in->data.sem.value};
+        return 0;
+    }
+    *why="type";return 95;
+}
+static int worker_mapper_submit(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->flags||arg->size!=sizeof(struct nvg_mapper_submit))return 95;
+    struct nvg_mapper_submit *in=malloc(sizeof(*in)),*q=calloc(1,sizeof(*q));
+    if(!in||!q){free(in);free(q);return 12;}
+    int rc=caps_copyin(in,arg->params,sizeof(*in));
+    if(!rc&&in->count>NVG_MAPPER_OPS_MAX)rc=95;
+    unsigned n[5]={0};uint32_t processed=0;
+    if(!rc){
+        pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+        if(ready&&i>=0){
+            struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
+            struct discovery_mapper *m=NULL;
+            if(r&&arg->object)for(unsigned k=0;k<DISCOVERY_MAPPER_MAX;k++)if(r->mappers[k].native&&r->mappers[k].guest==arg->object)m=&r->mappers[k];
+            if(o->device)rc=25;
+            else if(o->root_uncertain)rc=16;
+            else if(!r||!root_access(r)||!m)rc=22;
+            else{
+                rc=0;q->count=in->count;
+                for(uint32_t k=0;k<in->count&&!rc;k++){
+                    const char *why="";
+                    rc=mapper_op_rebuild(r,&in->ops[k],&q->ops[k],&why);
+                    if(rc){
+                        const struct nvg_mapper_op *x=&in->ops[k];
+                        fprintf(stderr,"NVG_MAPPER_OP_REFUSED index=%u type=%u reason=%s rc=%d virt=%s:0x%x voff=0x%llx phys=%s:0x%x poff=0x%llx size=0x%llx flags=0x%x kind=0x%x\n",
+                            k,x->type,why,rc,handle_kind(r,x->data.map.virt),x->data.map.virt,(unsigned long long)x->data.map.virt_offset,
+                            x->type==NVG_MAPPER_OP_MAP?handle_kind(r,x->data.map.phys):"-",x->data.map.phys,(unsigned long long)x->data.map.phys_offset,
+                            (unsigned long long)x->data.map.size,x->data.map.dma_flags,x->data.map.kind);
+                    }else n[in->ops[k].type]++;
+                }
+                if(!rc){
+                    struct nvg_rm_control c={.client=r->handle,.object=m->native,.cmd=NVG_MAPPER_SUBMIT,.params=(uintptr_t)q,.size=sizeof(*q),.status=UINT32_MAX};
+                    rc=root_discovery(context,o->cookie,&c);
+                    if(!rc&&(c.client!=r->handle||c.object!=m->native||c.cmd!=NVG_MAPPER_SUBMIT||c.flags||
+                       c.params!=(uintptr_t)q||c.size!=sizeof(*q)||c.status==UINT32_MAX||q->processed>q->count))rc=5;
+                    if(rc)o->root_uncertain=1;
+                    else{arg->status=c.status;processed=q->processed;}
+                    fprintf(stderr,"NVG_MAPPER_SUBMIT_NATIVE rc=%d status=0x%x count=%u processed=%u maps=%u unmaps=%u waits=%u signals=%u\n",
+                        rc,c.status,q->count,q->processed,n[NVG_MAPPER_OP_MAP],n[NVG_MAPPER_OP_UNMAP],n[NVG_MAPPER_OP_WAIT],n[NVG_MAPPER_OP_SIGNAL]);
+                }
+            }
+        }
+        pthread_mutex_unlock(&lock);
+    }
+    if(!rc)rc=caps_copyout(arg->params+offsetof(struct nvg_mapper_submit,processed),&processed,sizeof(processed));
+    free(in);free(q);return rc;
+}
 static int worker_free_sem(struct object *o,struct discovery_root *r,struct discovery_semaphore *sem,uint32_t *status){
     for(unsigned k=0;k<DISCOVERY_MAPPER_MAX;k++)if(r->mappers[k].native&&r->mappers[k].semaphore==sem->guest)return 16;
     for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++)for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)
@@ -2714,6 +3317,7 @@ static int alloc_discovery_ctx(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->va_native||
        !r->ctx_known||!arg->object||root_guest_used(r,arg->object))return 22;
+    if(!va_takes_channels(r))return 95;
     struct discovery_tsg *t=NULL;
     for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)
         if(r->tsg[k].native&&r->tsg[k].guest==arg->parent)t=&r->tsg[k];
@@ -2780,19 +3384,108 @@ static int free_discovery_tsgs(struct object *o,struct discovery_root *r,uint32_
     }
     return 0;
 }
+static int xva_slot(const struct discovery_root *r,uint32_t guest){
+    if(guest)for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if(r->xva[k].native&&r->xva[k].guest==guest)return (int)k;
+    return -1;
+}
+static int xvres_slot(const struct discovery_root *r,uint32_t guest){
+    if(guest)for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if(r->xva[k].res_native&&r->xva[k].res_guest==guest)return (int)k;
+    return -1;
+}
+/* libcuda's NV50_MEMORY_VIRTUAL reservation of [0x5000000, 4 GiB) in its second VA space, right after
+ * UVM_REGISTER_GPU (RTX 5050, 2026-12-04): exactly that range, lazy, never mapped here, one per second VA space. */
+static int alloc_discovery_xvres(struct object *o,struct nvg_rm_alloc *arg){
+    if(!root_discovery)return 95;
+    if(o->root_uncertain)return 16;
+    if(!arg->params)return 14;
+    struct discovery_root *r=find_discovery_root(o,arg->root);
+    if(!r||!root_access(r)||!r->numa_known||!r->device_native||arg->parent!=r->device_guest||
+       arg->size!=sizeof(struct nvg_mem_alloc_params)||!arg->object)return 22;
+    if(root_guest_used(r,arg->object))return 22;
+    struct nvg_mem_alloc_params in;
+    memcpy(&in,(const void*)(uintptr_t)arg->params,sizeof(in));
+    const int k=xva_slot(r,in.vaspace);
+    if(k<0){fprintf(stderr,"NVG_CUDA_RESERVE_REFUSED client=0x%x reason=vaspace vaspace=0x%x\n",r->handle,in.vaspace);return 95;}
+    if(r->xva[k].res_native)return 16;
+    if(in.owner!=r->handle||in.type||in.flags!=NVG_CUDA_RESERVE_FLAGS||in.width||in.height||in.pitch||in.attr||in.attr2||
+       in.format||in.compr||in.zcull||in.pad||in.range_lo||in.range_hi||in.alignment||in.limit||in.address||in.ctag||
+       in.internal||in.tag||in.numa||in.pad2||in.offset!=r->xva[k].base||in.offset!=NVG_VA_CUDA_BASE||
+       in.size!=NVG_CUDA_RESERVE_END-NVG_VA_CUDA_BASE||in.offset+in.size-1>r->xva[k].limit){
+        fprintf(stderr,"NVG_CUDA_RESERVE_REFUSED client=0x%x reason=profile flags=0x%x offset=0x%llx size=0x%llx\n",
+                r->handle,in.flags,(unsigned long long)in.offset,(unsigned long long)in.size);
+        return 95;
+    }
+    struct nvg_mem_alloc_params p=in;p.vaspace=r->xva[k].native;
+    struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.object=arg->object,.cls=NVG_RM_VIRTUAL_MEMORY,
+        .params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+    int rc=root_alloc(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_VIRTUAL_MEMORY||
+       q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
+       (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
+    if(rc){o->root_uncertain=1;return rc;}
+    if(!q.status){
+        r->xva[k].res_guest=arg->object;r->xva[k].res_native=q.object;
+        /* RM keeps the range: the same offset and size, the same VA space; virtual_mem.c returns limit = size - 1 */
+        if(p.offset!=in.offset||p.size!=in.size||p.limit!=in.size-1||p.vaspace!=r->xva[k].native){
+            fprintf(stderr,"NVG_CUDA_RESERVE_MISMATCH offset=0x%llx size=0x%llx limit=0x%llx\n",
+                    (unsigned long long)p.offset,(unsigned long long)p.size,(unsigned long long)p.limit);
+            o->root_uncertain=1;return 5;
+        }
+        p.vaspace=in.vaspace;p.pad=p.pad2=0;
+        memcpy((void*)(uintptr_t)arg->params,&p,sizeof(p));
+        fprintf(stderr,"NVG_CUDA_RESERVE client=0x%x object=0x%x vaspace=0x%x range=0x%llx-0x%llx\n",r->handle,arg->object,
+                in.vaspace,(unsigned long long)p.offset,(unsigned long long)(p.offset+p.limit));
+    }
+    arg->status=q.status;return 0;
+}
+static int free_discovery_xvres(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
+    int k=xvres_slot(r,arg->object);
+    if(k<0||arg->parent!=r->device_guest)return 22;
+    struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=r->xva[k].res_native,.status=UINT32_MAX};
+    int rc=root_free(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->xva[k].res_native||q.status==UINT32_MAX))rc=5;
+    if(rc){o->root_uncertain=1;return rc;}
+    if(!q.status)r->xva[k].res_guest=r->xva[k].res_native=0;
+    arg->status=q.status;return 0;
+}
+/* Only its reservation lives on a second VA space (no TSG, channel, ctx or virtual heap names it). */
+static int free_discovery_xva(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
+    int k=xva_slot(r,arg->object);
+    if(k<0||arg->parent!=r->device_guest)return 22;
+    if(r->xva[k].res_native)return 16;
+    struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,
+        .object=r->xva[k].native,.status=UINT32_MAX};
+    int rc=root_free(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->xva[k].native||
+             q.status==UINT32_MAX))rc=5;
+    if(rc){o->root_uncertain=1;return rc;}
+    if(!q.status)memset(&r->xva[k],0,sizeof(r->xva[k]));
+    arg->status=q.status;return 0;
+}
+static int free_xvas(struct object *o,struct discovery_root *r,uint32_t *status){
+    for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if(r->xva[k].res_native){
+        struct nvg_rm_free f={.root=r->handle,.parent=r->device_guest,.object=r->xva[k].res_guest};
+        int rc=free_discovery_xvres(o,r,&f);if(rc||f.status){*status=f.status;return rc;}
+    }
+    for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if(r->xva[k].native){
+        struct nvg_rm_free f={.root=r->handle,.parent=r->device_guest,.object=r->xva[k].guest};
+        int rc=free_discovery_xva(o,r,&f);if(rc||f.status){*status=f.status;return rc;}
+    }
+    return 0;
+}
 static int free_discovery_va(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     if(!r->va_native||arg->object!=r->va_guest||arg->parent!=r->device_guest)return 22;
     if(r->legacy_native||r->heap_virtual)return 16;
     for(unsigned k=0;k<DISCOVERY_CHANNEL_MAX;k++)if(r->channels[k].native)return 16;
     for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native)return 16;
-    for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle&&r->heaps[k].virt)return 16;
+    for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle&&r->heaps[k].virt)return 16;
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,
         .object=r->va_native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->va_native||
              q.status==UINT32_MAX))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
-    if(!q.status){r->va_native=r->va_guest=0;r->va_base=r->va_limit=0;}
+    if(!q.status){r->va_native=r->va_guest=0;r->va_base=r->va_limit=0;r->va_uvm=0;r->va_uvm_serial=0;}
     arg->status=q.status;return 0;
 }
 /* resource_list.h: these classes are nonprivileged Subdevice children.
@@ -2807,7 +3500,7 @@ static int alloc_discovery_subres(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->subdevice_native||
        arg->parent!=r->subdevice_guest||!arg->object||root_guest_used(r,arg->object))return 22;
-    union {struct nvg_usermode_params um;struct nvg_rusd_params rusd;} p={0};
+    union {struct nvg_usermode_params um;struct nvg_rusd_params rusd;struct nvg_binapi_params bin;} p={0};
     size_t size=arg->size;
     if(arg->cls==NVG_RM_HOPPER_USERMODE){
         if(size!=0&&size!=sizeof(p.um))return 95;
@@ -2818,7 +3511,14 @@ static int alloc_discovery_subres(struct object *o,struct nvg_rm_alloc *arg){
         if(size!=sizeof(p.rusd))return 95;
         int rc=caps_copyin(&p.rusd,arg->params,size);if(rc)return rc;
         if(p.rusd.mask&~UINT64_C(0xff))return 95;
-    }else if(arg->cls==NVG_RM_ZBC||arg->cls==NVG_RM_BINAPI){
+    }else if(arg->cls==NVG_RM_BINAPI){
+        /* libcuda's cuInit passes NV2081_ALLOC_PARAMETERS (observed on the RTX 5050, 2026-12-03); the Vulkan path passes
+         * none. Both are RM's own optional-params profile; only the zero reserved word is forwarded. */
+        if(size!=0&&size!=sizeof(p.bin))return 95;
+        if(size){int rc=caps_copyin(&p.bin,arg->params,size);if(rc)return rc;}
+        else if(arg->params)return 95;
+        if(p.bin.reserved)return 95;
+    }else if(arg->cls==NVG_RM_ZBC){
         if(size||arg->params)return 95;
     }else return 95;
     unsigned k=arg->cls==NVG_RM_BINAPI?DISCOVERY_SUBRES_MAX-1:0;
@@ -2840,7 +3540,7 @@ static struct discovery_subres *mapping_at(struct discovery_root *r,unsigned k){
     return k<DISCOVERY_SUBRES_MAX?&r->subres[k]:&r->heaps[k-DISCOVERY_SUBRES_MAX].mapping;
 }
 static struct discovery_subres *find_subres(struct discovery_root *r,uint32_t guest){
-    if(r&&guest)for(unsigned k=0;k<DISCOVERY_MAP_MAX;k++){
+    if(r&&guest)for(unsigned k=0;k<DISCOVERY_MAP_N(r);k++){
         struct discovery_subres *s=mapping_at(r,k);
         if(s->native&&s->guest==guest)return s;
     }
@@ -2849,16 +3549,68 @@ static struct discovery_subres *find_subres(struct discovery_root *r,uint32_t gu
 /* map_target is a pinned index, not a guest integer or raw IOKit index.
  * All callbacks run under the registry lock, only for the exact owned
  * nonprivileged USERMODE aperture (BAR1 or BAR0 selected by RM). No CPU reads/writes are made by the adapter. */
+/* Linux keeps a guest's mmap of an RM mapping (its VMA) after NV_ESC_RM_UNMAP_MEMORY, a free of the memory or a close,
+ * until the guest's own munmap; NVIDIA's driver unmaps through RM first and munmaps after. Here the CPU mapping ends with
+ * the RM one, so its range is held as an inaccessible reservation (allocated only where nothing else is mapped: never
+ * clobbering) until that munmap, which then succeeds as on Linux and can never hit a later mapping at the same address. */
+#define RETIRED_MAX 1024
+static struct {uint64_t address,bytes;} retired[RETIRED_MAX];
+/* the reservation itself, per host: an inaccessible fixed range allocated only where nothing is mapped (never
+ * clobbering), and its release */
+#ifdef __APPLE__
+static int reserve_unmapped_fixed(uint64_t address,uint64_t bytes){
+    mach_vm_address_t a=address;
+    if(mach_vm_allocate(mach_task_self(),&a,bytes,VM_FLAGS_FIXED)!=KERN_SUCCESS)return -1;
+    if(a!=address){(void)mach_vm_deallocate(mach_task_self(),a,bytes);return -1;}
+    (void)mach_vm_protect(mach_task_self(),a,bytes,0,VM_PROT_NONE);
+    return 0;
+}
+static int release_reserved(uint64_t address,uint64_t bytes){
+    return mach_vm_deallocate(mach_task_self(),address,bytes)==KERN_SUCCESS?0:-1;
+}
+#else
+static int reserve_unmapped_fixed(uint64_t address,uint64_t bytes){
+#ifdef MAP_FIXED_NOREPLACE
+    const int fixed=MAP_FIXED_NOREPLACE;
+#else
+    const int fixed=0;   /* a hint: a kernel without NOREPLACE places it elsewhere when the range is taken */
+#endif
+    void *p=mmap((void *)(uintptr_t)address,(size_t)bytes,PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE|fixed,-1,0);
+    if(p==MAP_FAILED)return -1;
+    if((uint64_t)(uintptr_t)p!=address){(void)munmap(p,(size_t)bytes);return -1;}
+    return 0;
+}
+static int release_reserved(uint64_t address,uint64_t bytes){
+    return munmap((void *)(uintptr_t)address,(size_t)bytes)==0?0:-1;
+}
+#endif
+static void retire_claimed(uint64_t address,uint64_t bytes){
+    unsigned k=0;while(k<RETIRED_MAX&&retired[k].address)k++;
+    if(k==RETIRED_MAX||reserve_unmapped_fixed(address,bytes)){
+        fprintf(stderr,"NVG_MAP_RETIRE_UNHELD address=0x%llx bytes=0x%llx table_full=%d\n",(unsigned long long)address,(unsigned long long)bytes,k==RETIRED_MAX);return;
+    }
+    retired[k].address=address;retired[k].bytes=bytes;
+}
+static int munmap_retired(uint64_t address,size_t bytes){
+    uint64_t n=((uint64_t)bytes+4095u)&~UINT64_C(4095);
+    for(unsigned k=0;k<RETIRED_MAX;k++)if(retired[k].address==address&&address){
+        if(retired[k].bytes!=n)return 22;
+        if(release_reserved(address,n))return 5;
+        retired[k].address=retired[k].bytes=0;return 0;
+    }
+    return 2;
+}
 static int release_subres_mapping(struct object *o,struct discovery_root *r,struct discovery_subres *s,int cpu_only,uint32_t *status){
     *status=0;
     if(!s->map_target)return 22;
     unsigned j=s->map_target-1;
-    if(!pmap_end||j>=MAX||!objects[j].refs)return 5;
+    if(!pmap_end||j>=OBJECT_MAX||!objects[j].refs)return 5;
     int rc=pmap_end(context,o->cookie,objects[j].cookie,r->handle,r->subdevice_native,s->native,&s->map,cpu_only,status);
     if(rc)o->root_uncertain=1;
     if(!rc&&!*status&&!s->map.io_live&&!s->map.rm_live){
         uint64_t bytes=s->map.bytes;uint32_t request=s->map.request_flags;
-        s->map_target=s->claimed=s->updated=0;s->map=(struct nvg_persistent_map){0};
+        if(!cpu_only&&s->claimed)retire_claimed(s->map.address,(bytes+4095u)&~UINT64_C(4095));
+        s->map_target=s->claimed=s->updated=s->guest_flags=0;s->map=(struct nvg_persistent_map){0};
         if(s->cls==NVG_HEAP_MAP_KIND){s->map.bytes=bytes;s->map.request_flags=request;}
         objects[j].map_sink=0;release_object(j);
     }
@@ -2866,7 +3618,11 @@ static int release_subres_mapping(struct object *o,struct discovery_root *r,stru
 }
 int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem *arg){
     if(!arg)return 14;
-    if(arg->offset||!nvg_worker_map_profile(arg->length,arg->flags)||arg->linear)return 95;
+    const uint32_t guest_flags=arg->flags;
+    const int cuda_usermode=guest_flags==NVG_MAP_USERMODE_CUDA_FLAGS&&arg->length==NVG_WORKER_MAP_BYTES;
+    const int cuda_rusd=guest_flags==NVG_MAP_RUSD_CUDA_FLAGS&&arg->length==NVG_WORKER_RUSD_BYTES;
+    const uint32_t native_flags=cuda_usermode?0:cuda_rusd?1:guest_flags;
+    if(arg->offset||arg->linear||(!cuda_usermode&&!cuda_rusd&&!nvg_worker_map_profile(arg->length,arg->flags)))return 95;
     pthread_mutex_lock(&lock);
     int i=find(control),j=find(target),rc=9;
     if(ready&&i>=0&&j>=0){
@@ -2878,28 +3634,28 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
         else if(o->root_uncertain)rc=16;
         else if(!r||!root_access(r)||!r->numa_known||!o->card_known||
             !r->subdevice_native||arg->device!=r->subdevice_guest||!s)rc=22;
-        else if(!((s->cls==NVG_RM_HOPPER_USERMODE&&s->bar1<=1&&d->device&&arg->length==NVG_WORKER_MAP_BYTES&&arg->flags==0)||
-                  (s->cls==NVG_RM_RUSD&&!d->device&&arg->length==NVG_WORKER_RUSD_BYTES&&arg->flags==1)||
+        else if(!((s->cls==NVG_RM_HOPPER_USERMODE&&s->bar1<=1&&d->device&&arg->length==NVG_WORKER_MAP_BYTES&&native_flags==0)||
+                  (s->cls==NVG_RM_RUSD&&!d->device&&arg->length==NVG_WORKER_RUSD_BYTES&&native_flags==1)||
                   (s->cls==NVG_HEAP_MAP_KIND&&arg->length==s->map.bytes&&(arg->flags==0||arg->flags==0x8000u))))rc=95;
         else if(s->map_target||d->map_sink||d->root||d->card_known||d->root_uncertain||d->parent_plus_one||d->registration_confirmed||d->attach_pinned||d->export_state)rc=16;
         else{
             unsigned target_id=handles[j].object+1;rc=0;
             for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)if(d->roots[b].handle)rc=16;
-            for(unsigned a=0;a<MAX;a++)if(objects[a].refs&&!objects[a].device)
+            for(unsigned a=0;a<OBJECT_MAX;a++)if(objects[a].refs&&!objects[a].device)
                 for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)
-                    for(unsigned k=0;k<DISCOVERY_MAP_MAX;k++)
+                    for(unsigned k=0;k<DISCOVERY_MAP_N(&objects[a].roots[b]);k++)
                         if(mapping_at(&objects[a].roots[b],k)->map_target==target_id)rc=16;
             if(!rc){
-                uint32_t status=UINT32_MAX;struct nvg_persistent_map p={.bytes=arg->length,.request_flags=arg->flags};
+                uint32_t status=UINT32_MAX;struct nvg_persistent_map p={.bytes=arg->length,.request_flags=native_flags};
                 rc=pmap_start(context,o->cookie,d->cookie,r->handle,r->subdevice_native,s->native,&p,&status);
                 if(!rc&&(status==UINT32_MAX||(!status&&(!p.rm_live||!p.io_live||!p.address||
                     (p.address&4095u)||p.address>UINTPTR_MAX-((arg->length+4095u)&~UINT64_C(4095))||
-                    p.bytes!=arg->length||p.request_flags!=arg->flags||!nvg_map_reply_profile_valid(p.reply_flags,arg->flags)))||
+                    p.bytes!=arg->length||p.request_flags!=native_flags||!nvg_map_reply_profile_valid(p.reply_flags,native_flags)))||
                     (status&&(p.rm_live||p.io_live))))rc=5;
-                if(p.rm_live||p.io_live){s->map=p;s->map_target=target_id;d->map_sink=1;d->refs++;}
+                if(p.rm_live||p.io_live){s->map=p;s->map_target=target_id;s->guest_flags=cuda_usermode||cuda_rusd?guest_flags:0;d->map_sink=1;d->refs++;}
                 if(rc){if(!p.safe_failure||p.rm_live||p.io_live)o->root_uncertain=1;}
-                else{arg->status=status;if(!status){arg->linear=NVG_WORKER_MAP_OFFSET;arg->flags=p.reply_flags;}}
-                fprintf(stderr,"NVG_PERSISTENT_MAP_PREPARE rc=%d status=0x%x rm=%u io=%u bytes=%llu bar1=%u\n",rc,status,p.rm_live,p.io_live,(unsigned long long)arg->length,s->bar1);
+                else{arg->status=status;if(!status){arg->linear=NVG_WORKER_MAP_OFFSET;arg->flags=p.reply_flags|(cuda_usermode||cuda_rusd?guest_flags:0);}}
+                fprintf(stderr,"NVG_PERSISTENT_MAP_PREPARE rc=%d status=0x%x rm=%u io=%u bytes=%llu bar1=%u guest_flags=0x%x\n",rc,status,p.rm_live,p.io_live,(unsigned long long)arg->length,s->bar1,guest_flags);
             }
         }
     }
@@ -2908,17 +3664,19 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
 int nvg_vfd_map_claim(nvg_vfd target,size_t bytes,int prot,int flags,int64_t off,uint64_t *out){
     if(!out)return 14;
     if(flags!=1||(off!=0&&off!=(int64_t)NVG_WORKER_MAP_OFFSET))return 95;
-    if(!((bytes&&bytes<=NVG_WORKER_HEAP_MAX&&(!(bytes&4095u)||bytes==512)&&prot==3)||((bytes==NVG_WORKER_RUSD_BYTES||bytes==NVG_WORKER_RUSD_PAGE)&&prot==1)))return 95;
+    if(!((bytes&&bytes<=NVG_WORKER_HEAP_MAX&&(!(bytes&4095u)||bytes==512)&&(prot==3||(prot==2&&bytes==NVG_WORKER_MAP_BYTES)))||
+         ((bytes==NVG_WORKER_RUSD_BYTES||bytes==NVG_WORKER_RUSD_PAGE)&&prot==1)))return 95;
     pthread_mutex_lock(&lock);int j=find(target),rc=9;
     if(ready&&j>=0){
         unsigned id=handles[j].object+1;rc=95;
-        for(unsigned a=0;a<MAX;a++)if(objects[a].refs&&!objects[a].device)
+        for(unsigned a=0;a<OBJECT_MAX;a++)if(objects[a].refs&&!objects[a].device)
             for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)
-                for(unsigned k=0;k<DISCOVERY_MAP_MAX;k++){
+                for(unsigned k=0;k<DISCOVERY_MAP_N(&objects[a].roots[b]);k++){
                     struct discovery_subres *s=mapping_at(&objects[a].roots[b],k);
                     if(s->map_target==id){
                         if(objects[a].root_uncertain||!s->map.io_live||!s->map.rm_live||s->claimed)rc=16;
-                        else if(prot!=(s->map.request_flags==1?1:3)||
+                        /* PROT_WRITE alone only for a mapping the guest asked as WRITE_ONLY (x86 gives it read too, as Linux) */
+                        else if((prot!=(s->map.request_flags==1?1:3)&&!(prot==2&&(s->guest_flags&3u)==2u))||
                             (bytes!=s->map.bytes&&bytes!=((s->map.bytes+4095u)&~UINT64_C(4095))))rc=95;
                         else{s->claimed=1;*out=s->map.address;rc=0;}
                     }
@@ -2949,7 +3707,8 @@ int nvg_vfd_map_update(nvg_vfd fd,struct nvg_linux_update_map *arg){
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_map_unmap(nvg_vfd fd,struct nvg_linux_unmap_mem *arg){
-    if(!arg)return 14;if(arg->flags)return 95;
+    if(!arg)return 14;
+    if(arg->flags&~3u)return 95;
     pthread_mutex_lock(&lock);int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->root);
@@ -2958,15 +3717,17 @@ int nvg_vfd_map_unmap(nvg_vfd fd,struct nvg_linux_unmap_mem *arg){
         else if(!pmap_end)rc=95;
         else if(!s||!s->map_target||arg->device!=r->subdevice_guest||
             (arg->linear!=NVG_WORKER_MAP_OFFSET&&(!s->claimed||arg->linear!=s->map.address)))rc=22;
+        /* libcuda repeats its map access bits on unmap (RM's unmap path does not read them): only those */
+        else if(arg->flags&&arg->flags!=(s->guest_flags&3u))rc=95;
         else rc=release_subres_mapping(o,r,s,0,&arg->status);
     }
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_map_munmap(uint64_t address,size_t bytes){
     pthread_mutex_lock(&lock);int rc=2;
-    for(unsigned a=0;a<MAX;a++)if(objects[a].refs&&!objects[a].device)
+    for(unsigned a=0;a<OBJECT_MAX;a++)if(objects[a].refs&&!objects[a].device)
         for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)
-            for(unsigned k=0;k<DISCOVERY_MAP_MAX;k++){
+            for(unsigned k=0;k<DISCOVERY_MAP_N(&objects[a].roots[b]);k++){
                 struct discovery_root *r=&objects[a].roots[b];struct discovery_subres *s=mapping_at(r,k);
                 if(s->map_target&&s->claimed&&s->map.address==address){
                     if((bytes!=s->map.bytes&&bytes!=((s->map.bytes+4095u)&~UINT64_C(4095)))||!s->map.io_live)rc=22;
@@ -2975,6 +3736,14 @@ int nvg_vfd_map_munmap(uint64_t address,size_t bytes){
                 }
             }
 done:
+    if(rc==2)rc=munmap_retired(address,bytes);
+    if(rc==2&&getenv("NVG_VM_TRACE")){
+        for(unsigned a=0;a<OBJECT_MAX;a++)for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)for(unsigned k=0;k<DISCOVERY_MAP_N(&objects[a].roots[b]);k++){
+            struct discovery_subres *s=mapping_at(&objects[a].roots[b],k);
+            if(s->map.address==address)fprintf(stderr,"NVG_VM_TRACE munmap miss 0x%llx: object %u refs=%u device=%u root=%u slot=%u map_target=%u claimed=%u io=%u rm=%u bytes=0x%llx\n",
+                (unsigned long long)address,a,objects[a].refs,objects[a].device,b,k,s->map_target,s->claimed,s->map.io_live,s->map.rm_live,(unsigned long long)s->map.bytes);
+        }
+    }
     pthread_mutex_unlock(&lock);return rc;
 }
 static int free_discovery_subres(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
@@ -2999,7 +3768,7 @@ static int free_discovery_subdevice(struct object *o,struct discovery_root *r,st
     {uint32_t status=0;int rc=worker_free_events(o,r,r->subdevice_native,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)if(r->sems[k].native)return 16;
     for(unsigned k=0;k<DISCOVERY_MAPPER_MAX;k++)if(r->mappers[k].native)return 16;
-    for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].mapping.map_target)return 16;
+    for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].mapping.map_target)return 16;
     for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native)return 16;
     for(unsigned k=DISCOVERY_SUBRES_MAX;k>0;k--)if(r->subres[k-1].native){
         struct nvg_rm_free child={.root=r->handle,.parent=r->subdevice_guest,.object=r->subres[k-1].guest};
@@ -3024,6 +3793,17 @@ static int free_discovery_subdevice(struct object *o,struct discovery_root *r,st
  * Only the observed owned heap object and single-object export are enabled.
  * The export's lifetime is the destination open-file description, not
  * the original handle or descriptor number. */
+/* What may be exported: the root's primary heap (Stage 13x reference) and, Stage 145 (zero-copy), an owned physical
+ * VkDeviceMemory heap. vkGetMemoryFdKHR(OPAQUE_FD) exports the physical NVOS32 allocation the ICD made with
+ * VkExportMemoryAllocateInfo (native/inproc/test_import_fd). Never a VA reservation, a sparse range or pinned host
+ * pages (ALLOC_OS_DESCRIPTOR): those have no evidence. */
+static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uint32_t h);
+static int export_source(struct discovery_root *r,uint32_t object){
+    if(object==r->heap_memory)return 1;
+    struct discovery_heap_extra *x=find_extra_heap(r,object);
+    return x&&!x->virt&&!x->sparse&&!x->osdesc&&x->size;
+}
+static const char *handle_kind(struct discovery_root *r,uint32_t h);
 int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const struct nvg_export_fd *input){
     if(!arg||!input)return 14;
     if(arg->cmd!=NVG_EXPORT_OBJECT_FD||arg->flags||arg->size!=sizeof(*input)||
@@ -3039,9 +3819,14 @@ int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const s
         else if(s->root_uncertain||d->root_uncertain||d->export_state)rc=16;
         else if(!r||arg->object!=r->handle||!root_access(r)||!r->numa_known||
                 !s->card_known||!d->card_known||s->gpu_id!=d->gpu_id||
-                !d->attach_pinned||!r->device_native||!r->heap_memory||
-                input->device!=r->device_guest||input->parent!=r->device_guest||
-                input->object!=r->heap_memory)rc=22;
+                !d->attach_pinned||!r->device_native||!input->object||
+                input->device!=r->device_guest||(input->parent&&input->parent!=r->device_guest)||
+                !export_source(r,input->object)){
+            rc=22;
+            fprintf(stderr,"NVG_EXPORT_FD_REFUSED root=%d attach_pinned=%d card=%d/%d same_gpu=%d device=0x%x parent=0x%x object=0x%x source=%s\n",
+                r!=NULL,d->attach_pinned,s->card_known,d->card_known,s->gpu_id==d->gpu_id,input->device,input->parent,input->object,
+                r?handle_kind(r,input->object):"no_root");
+        }
         else{
             rc=0;
             for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++)if(d->roots[k].handle)rc=22;
@@ -3049,8 +3834,10 @@ int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const s
             if(!rc)rc=index_query(context,d->cookie,&idx);
             if(!rc&&idx>INT32_MAX)rc=5;
             if(!rc){
+                /* RM (os.c cliresCtrlCmdOsUnixExportObjectToFd_IMPL) reads only hObject and hDevice; hParent is
+                 * passed through as the ICD gave it (0 for vkGetMemoryFdKHR, the device for the primary heap). */
                 struct nvg_export_fd data={.type=1,.device=r->device_native,
-                    .parent=r->device_native,.object=r->heap_memory,.fd=(int32_t)idx};
+                    .parent=input->parent?r->device_native:0,.object=input->object,.fd=(int32_t)idx};
                 const struct nvg_export_fd before=data;
                 struct nvg_rm_control q={.client=r->handle,.object=r->handle,
                     .cmd=NVG_EXPORT_OBJECT_FD,.params=(uintptr_t)&data,
@@ -3064,7 +3851,9 @@ int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const s
                  * Refuse retries on that destination until native close. */
                 if(rc)d->export_state=2;
                 else{
-                    if(!q.status)d->export_state=1;
+                    if(!q.status){d->export_state=1;d->export_gpu=s->gpu_id;
+                        struct discovery_heap_extra *x=find_extra_heap(r,input->object);
+                        d->export_size=x?x->size:0;}
                     arg->status=q.status;
                 }
             }
@@ -3072,8 +3861,166 @@ int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const s
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* Stage 145 (zero-copy presentation): an IOSurface's own video memory as Vulkan memory of the proprietary ICD.
+ * The plugin asks the facade for a surface token (nvg_surface_vram_fd_v1): a control descriptor of its own that names
+ * the surface, plane and bytes and holds no RM object. It hands the token to vkAllocateMemory as an OPAQUE_FD import;
+ * the ICD's IMPORT_OBJECT_FROM_FD on it lands here. Instead of RM's import, NVRM's SURF_VRAM escape grants the
+ * importing root the surface's video memory, and RM_DUP_OBJECT names it in that root under its device with the ICD's
+ * handle, as NVK's nvkmd_nvrm_import_dma_buf does. The kernel checks that this task holds the surface. One import per
+ * token. The dup is registered as a physical heap of the granted size, so VA and NVOS46 checks bound it. */
+static int import_surface(struct object *s,struct object *e,struct nvg_rm_control *arg,const struct nvg_import_fd *input){
+    struct discovery_root *r=find_discovery_root(s,arg->client);
+    if(!surface_share||!va_dup)return 95;
+    if(s->root_uncertain)return 16;
+    if(e->surf_token!=1)return 16;
+    if(!r||arg->object!=r->handle||!root_access(r)||!s->card_known||!r->device_native||!r->numa_known||
+       input->device!=r->device_guest||input->parent!=r->device_guest||!input->object||
+       root_guest_used(r,input->object)||root_native_used(r,input->object))return 22;
+    unsigned k=0;
+    if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))return 12;
+    for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
+    if(k>=DISCOVERY_HEAP_EXTRA_MAX)return 28;
+    e->surf_token=2;   /* spent, whatever follows */
+    struct nvg_surf_share g={.version=NVG_SURF_SHARE_VERSION,.surface=e->surf_id,.plane=e->surf_plane,.client=r->handle,
+        .size=e->surf_size,.status=UINT32_MAX};
+    int rc=surface_share(context,s->cookie,NVG_ESC_SURF_VRAM,&g);
+    if(!rc&&(g.version!=NVG_SURF_SHARE_VERSION||g.surface!=e->surf_id||g.client!=r->handle||g.status==UINT32_MAX))rc=5;
+    fprintf(stderr,"NVG_SURFACE_GRANT rc=%d status=0x%x surface=%u plane=0x%x size=0x%llx granted=0x%llx block=0x%x\n",
+        rc,g.status,e->surf_id,e->surf_plane,(unsigned long long)e->surf_size,(unsigned long long)g.size,g.block);
+    if(rc)return rc;
+    /* refused by the kernel, or not usable here: the ICD sees a failed import and the plugin keeps its copy path */
+    /* a ranged plane grant (plane bit 0x20000000) carries offset << 32 | bytes in its size word */
+    const uint64_t need=(e->surf_plane&0x20000000u)?(e->surf_size&0xffffffffu):e->surf_size;
+    if(g.status||!g.source_client||!g.source_memory||!g.size||(g.size&65535u)||g.size<need||
+       g.source_client==r->handle)return 22;
+    struct nvg_dup55 q={.client=r->handle,.parent=r->device_native,.object=input->object,.source_client=g.source_client,
+        .source_object=g.source_memory,.status=UINT32_MAX};
+    rc=va_dup(context,s->cookie,&q);
+    if(!rc&&(q.client!=r->handle||q.parent!=r->device_native||q.object!=input->object||q.source_client!=g.source_client||
+       q.source_object!=g.source_memory||q.flags||q.status==UINT32_MAX))rc=5;
+    fprintf(stderr,"NVG_SURFACE_DUP rc=%d status=0x%x\n",rc,q.status);
+    if(rc){s->root_uncertain=1;return rc;}
+    if(!q.status){
+        r->heaps[k]=(struct discovery_heap_extra){.handle=input->object,.owner=r->handle,.size=g.size};
+        if(k>=r->heaps_hw)r->heaps_hw=k+1;
+    }
+    arg->status=q.status;return 0;
+}
+int nvg_vfd_enable_surface_share(nvg_surf_share_fn fn){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!root_discovery||!register_query||!va_dup||!fn)?22:0;
+    for(int i=0;!rc&&i<MAX;i++)if(handles[i].token)rc=16;
+    if(!rc&&surface_share)rc=16;
+    if(!rc)surface_share=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Mark a freshly opened control descriptor as a surface token. It must hold nothing yet. */
+int nvg_vfd_surface_token(nvg_vfd fd,uint32_t surface,uint32_t plane,uint64_t size){
+    if(!surface||!size)return 22;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        rc=0;
+        if(!surface_share)rc=95;
+        else if(o->device)rc=25;
+        else if(o->surf_token||o->export_state||o->root||o->attach_pinned||o->map_sink||o->refs!=1)rc=16;
+        else for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++)if(o->roots[k].handle)rc=16;
+        if(!rc){o->surf_token=1;o->surf_id=surface;o->surf_plane=plane;o->surf_size=size;}
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* SURF_DIRTY on the connection of a root that can reach the GPU (the first attached one; the kernel checks the task
+ * holds the surface). */
+int nvg_vfd_surface_dirty(uint32_t surface,uint32_t plane,uint32_t block,uint32_t *status){
+    if(!status)return 14;
+    pthread_mutex_lock(&lock);
+    int rc=95;
+    if(ready&&surface_share){
+        rc=19;
+        for(unsigned j=0;rc==19&&j<OBJECT_MAX;j++){
+            struct object *o=&objects[j];
+            if(!o->refs||o->device||o->root_uncertain||!o->card_known)continue;
+            for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++){
+                struct discovery_root *r=&o->roots[k];
+                if(!r->handle||!root_access(r)||!r->device_native)continue;
+                struct nvg_surf_share g={.version=NVG_SURF_SHARE_VERSION,.surface=surface,.plane=plane,.client=r->handle,
+                    .block=block,.status=UINT32_MAX};
+                rc=surface_share(context,o->cookie,NVG_ESC_SURF_DIRTY,&g);
+                if(!rc&&(g.version!=NVG_SURF_SHARE_VERSION||g.status==UINT32_MAX))rc=5;
+                if(!rc)*status=g.status;
+                break;
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD (620.70.06 os.c cliresCtrlCmdOsUnixImportObjectFromFd_IMPL):
+ * RM takes the object an earlier export left on the open file `fd` names and dups it into the calling client under
+ * hParent with the new name hObject. Stage 145 (zero-copy): vkAllocateMemory with VkImportMemoryFdInfoKHR(OPAQUE_FD).
+ * Only an export this process made (export_state 1, a physical heap of known size, same GPU) is imported, into the
+ * calling root under its device, with a name the root does not use yet; the import is registered as a physical heap
+ * of the exported size so that the VA and NVOS46 checks bound it like any other. The source file's native client
+ * index is sent, never the Linux guest descriptor. */
+int nvg_vfd_import_fd(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg,const struct nvg_import_fd *input){
+    if(!arg||!input)return 14;
+    if(arg->cmd!=NVG_IMPORT_OBJECT_FD||arg->flags||arg->size!=sizeof(*input)||input->type!=1)return 95;
+    pthread_mutex_lock(&lock);
+    int i=find(self),j=find(from),rc=9;
+    if(ready&&i>=0&&j>=0){
+        struct object *s=&objects[handles[i].object],*e=&objects[handles[j].object];
+        struct discovery_root *r=find_discovery_root(s,arg->client);
+        unsigned k=0;
+        if(s->device||e->device)rc=25;
+        else if(s==e)rc=22;
+        else if(e->surf_token)rc=import_surface(s,e,arg,input);
+        else if(!root_discovery||!index_query)rc=95;
+        else if(s->root_uncertain)rc=16;
+        else if(e->export_state!=1||!e->export_size||!r||arg->object!=r->handle||!root_access(r)||!s->card_known||
+                s->gpu_id!=e->export_gpu||!r->device_native||input->device!=r->device_guest||
+                input->parent!=r->device_guest||!input->object||root_guest_used(r,input->object)||root_native_used(r,input->object)){
+            rc=22;
+            fprintf(stderr,"NVG_IMPORT_FD_REFUSED export_state=%d export_size=0x%llx root=%d same_gpu=%d device=0x%x parent=0x%x object=0x%x kind=%s\n",
+                e->export_state,(unsigned long long)e->export_size,r!=NULL,s->gpu_id==e->export_gpu,input->device,input->parent,
+                input->object,r?handle_kind(r,input->object):"no_root");
+        }
+        else{
+            rc=0;
+            if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))rc=12;
+            else for(k=0;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
+            if(!rc&&k>=DISCOVERY_HEAP_EXTRA_MAX)rc=28;
+            if(!rc){
+                uint32_t idx=0;
+                rc=index_query(context,e->cookie,&idx);
+                if(!rc&&idx>INT32_MAX)rc=5;
+                if(!rc){
+                    struct nvg_import_fd data={.fd=(int32_t)idx,.type=1,.device=r->device_native,.parent=r->device_native,
+                        .object=input->object};
+                    const struct nvg_import_fd before=data;
+                    struct nvg_rm_control q={.client=r->handle,.object=r->handle,.cmd=NVG_IMPORT_OBJECT_FD,
+                        .params=(uintptr_t)&data,.size=sizeof(data),.status=UINT32_MAX};
+                    rc=root_discovery(context,s->cookie,&q);
+                    if(!rc&&(q.client!=r->handle||q.object!=r->handle||q.cmd!=NVG_IMPORT_OBJECT_FD||q.flags||
+                       q.params!=(uintptr_t)&data||q.size!=sizeof(data)||q.status==UINT32_MAX||
+                       memcmp(&data,&before,sizeof(data))))rc=5;
+                    /* a transport failure may have committed the dup: the root's names are no longer known */
+                    if(rc)s->root_uncertain=1;
+                    else{
+                        if(!q.status){
+                            r->heaps[k]=(struct discovery_heap_extra){.handle=input->object,.owner=r->handle,.size=e->export_size};
+                            if(k>=r->heaps_hw)r->heaps_hw=k+1;
+                        }
+                        arg->status=q.status;
+                    }
+                    fprintf(stderr,"NVG_IMPORT_FD_NATIVE rc=%d status=0x%x size=0x%llx\n",rc,q.status,(unsigned long long)e->export_size);
+                }
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uint32_t h){
-    if(r&&h)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==h)return &r->heaps[k];
+    if(r&&h)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle==h)return &r->heaps[k];
     return NULL;
 }
 static int unbind_extra_heap(struct object *o,struct discovery_root *r,struct discovery_heap_extra *virt,uint64_t size,uint32_t *status){
@@ -3102,7 +4049,7 @@ static int sparse_unbind(struct object *o,struct discovery_root *r,struct discov
 static int free_discovery_heap(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     uint32_t *slot=arg->object&&arg->object==r->heap_virtual?&r->heap_virtual:&r->heap_memory;
     struct discovery_heap_extra *extra=NULL;
-    if(arg->object)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==arg->object){extra=&r->heaps[k];slot=&extra->handle;break;}
+    if(arg->object)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle==arg->object){extra=&r->heaps[k];slot=&extra->handle;break;}
     if(!*slot||arg->object!=*slot||arg->parent!=r->device_guest)return 22;
     if(worker_channel_dependency(r,arg->object)){fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=channel\n",arg->object);return 16;}
     for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object&&worker_channel_dependency(r,r->notifiers[k].guest)){
@@ -3122,7 +4069,7 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
         if(extra->sparse)for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++)if(r->sparse_binds[k].sparse==extra->handle){
             uint32_t status=0;int rc=sparse_unbind(o,r,extra,&r->sparse_binds[k],&status);if(rc)return rc;if(status){arg->status=status;return 0;}
         }
-        if(!extra->virt)for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].bound_memory==extra->handle){
+        if(!extra->virt)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].bound_memory==extra->handle){
             fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=dma dependency=0x%x\n",arg->object,r->heaps[k].handle);return 16;
         }
     }
@@ -3134,12 +4081,15 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
      * with the RM status of the free already performed. */
     for(unsigned k=0;k<DISCOVERY_NOTIFIER_MAX;k++)if(r->notifiers[k].native&&r->notifiers[k].memory==arg->object){
         uint32_t guest=r->notifiers[k].guest,status=0;int rc=worker_free_notifier(o,r,&r->notifiers[k],&status);
-        if(rc)return rc;if(status){arg->status=status;return 0;}
+        if(rc)return rc;
+        if(status){arg->status=status;return 0;}
         unsigned x=0;while(x<DISCOVERY_NOTIFIER_MAX&&r->released_notifiers[x]&&r->released_notifiers[x]!=guest)x++;
         if(x<DISCOVERY_NOTIFIER_MAX)r->released_notifiers[x]=guest;
         fprintf(stderr,"NVG_HEAP_ORPHAN_NOTIFIER_RELEASED memory=0x%x notifier=0x%x\n",arg->object,guest);
     }
-    if(extra&&extra->mapping.map_target){uint32_t status=0;int rc=release_subres_mapping(o,r,&extra->mapping,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
+    if(extra&&extra->mapping.map_target){
+        if(getenv("NVG_VM_TRACE"))fprintf(stderr,"NVG_VM_TRACE heap free 0x%x with mapping address=0x%llx claimed=%u\n",arg->object,(unsigned long long)extra->mapping.map.address,extra->mapping.claimed);
+        uint32_t status=0;int rc=release_subres_mapping(o,r,&extra->mapping,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=*slot,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=*slot||q.status==UINT32_MAX))rc=5;
@@ -3161,7 +4111,9 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
     if(a->flags==0x400du&&!a->alignment)
         /* Stage 142 device creation also uses the 0xa2 family with attr2 4
          * (1 MiB and 16 KiB observed), as the 0x42/0x22 families already do. */
-        return ((a->attr==0xa2000000u||a->attr==0xa2800000u)&&(a->attr2==4||a->attr2==8))||
+        /* Stage 145: the same sysmem write-back family with PHYSICALITY_NONCONTIGUOUS (0xaa...), which the ICD
+         * asks for large host-visible buffers (16 MiB observed); RM decides the pages. */
+        return ((a->attr==0xa2000000u||a->attr==0xa2800000u||a->attr==0xaa000000u||a->attr==0xaa800000u)&&(a->attr2==4||a->attr2==8))||
                ((a->attr==0x42000000u||a->attr==0x42800000u||a->attr==0x22800000u||a->attr==0x22000000u)&&
                 (a->attr2==4||a->attr2==8))||
                (a->attr==0x800000u&&a->attr2==4)||
@@ -3172,10 +4124,16 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
                (!a->attr&&a->attr2==4);
     if(a->flags==0x1400du&&!a->alignment)
         return (!a->attr&&a->attr2==4)||(a->attr==0x42000000u&&a->attr2==8);
+    /* and PHYSICALITY_NONCONTIGUOUS (attr 0x8000000): libcuda's 17 MiB module/stack pool (2026-12-04), RM picks pages */
     if(a->flags==0xc00du&&!a->alignment&&a->attr2==4)
-        return !a->attr||a->attr==0x800000u;
+        return !a->attr||a->attr==0x800000u||a->attr==0x8000000u;
+    /* libcuda's interop context (export table be80[7] -> 0x2e8a40, 2026-12-04): the same default VIDMEM, PERSISTENT_VIDMEM
+     * and MAP_NOT_REQUIRED together (the union of the two families above), retried 2 MiB, 1 MiB, 480 KiB; RM places it. */
+    if(a->flags==0x1c00du&&!a->alignment&&!a->attr&&a->attr2==4)return 1;
     /* Map-not-required provided-name family with forced 64 KiB alignment. */
-    if(a->flags==0xc10du&&a->attr==0xa2000000u&&a->attr2==4&&a->alignment==65536)
+    /* Stage 145: and its PHYSICALITY_NONCONTIGUOUS form (0xaa...), the ICD's system-memory retry for a large image
+     * (17 MiB RGBA16F 1080p observed). */
+    if(a->flags==0xc10du&&(a->attr==0xa2000000u||a->attr==0xaa000000u)&&a->attr2==4&&a->alignment==65536)
         return !(a->size&65535u);
     if(a->flags==0x1c10du&&a->attr==0x1000000u&&a->attr2==4&&a->alignment==65536)
         return !(a->size&65535u);
@@ -3185,21 +4143,33 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
      * whether compression tags are actually attached); attr2 GPU_CACHEABLE. */
     if(a->flags==0xc10du&&(a->attr==0x1000000u||a->attr==0x1002000u)&&a->attr2==4&&a->alignment==65536)
         return !(a->size&65535u);
+    /* Stage 145: the same with PHYSICALITY_NONCONTIGUOUS (attr bits 28:27 = 1), which the ICD asks for large
+     * device-local images and buffers (>= 16 MiB observed); RM chooses the pages. */
+    if(a->flags==0xc10du&&(a->attr==0x9000000u||a->attr==0x9002000u)&&a->attr2==4&&a->alignment==65536)
+        return !(a->size&65535u);
     return 0;
 }
 /* Field-decoded NVOS32 attr (nvos.h 620.70.06) for typed image VA
- * reservations: TEXTURE (color) or DEPTH, single-sample, block-linear,
- * 64 KiB pages in VIDMEM, default physicality/coherency, compression NONE
- * or ANY, no ZCULL, snoop, coverage or reserved-heap bits. Z type and
- * ZS packing are only meaningful (and only accepted) for DEPTH. Observed:
- * TEXTURE 0x1022004 (RGBA8), DEPTH 0x1160004 (D32 float, ZS_PACKING Z32). */
+ * reservations: TEXTURE (color) or DEPTH, block-linear, 64 KiB pages in
+ * VIDMEM, default physicality/coherency, compression NONE or ANY, no
+ * ZCULL, snoop, coverage or reserved-heap bits. Z type and ZS packing are
+ * only meaningful (and only accepted) for DEPTH. Observed: TEXTURE
+ * 0x1022004 (RGBA8), DEPTH 0x1160004 (D32 float, ZS_PACKING Z32); sparse
+ * residency images (sparse probe, 2026-12-04): TEXTURE 0x1020004 and
+ * 0x902000{4,5,6} (DEPTH_32/64/128 bytes per texel or block), and
+ * 0x9020034 for a 4-sample color image.
+ * AA_SAMPLES (7:4) is 1 sample for DEPTH; TEXTURE may also take the plain
+ * 2, 4, 4_ROTATED and 8 sample counts (Vulkan sparseResidency2/4/8Samples).
+ * The 6- and 16-sample and the VIRTUAL coverage modes are refused. */
 static int typed_sparse_attr(uint32_t type,uint32_t attr){
-    uint32_t compr=(attr>>12)&3u,format=(attr>>16)&3u,ztype=(attr>>18)&1u,zs=(attr>>19)&7u;
+    uint32_t aa=(attr>>4)&15u,compr=(attr>>12)&3u,format=(attr>>16)&3u,ztype=(attr>>18)&1u,zs=(attr>>19)&7u;
     if(type!=1&&type!=2)return 0;
-    if(attr&((1u<<3)|(15u<<4)|(3u<<8)|(3u<<10)|(1u<<14)|(1u<<22)))return 0;
+    if(attr&((1u<<3)|(3u<<8)|(3u<<10)|(1u<<14)|(1u<<22)))return 0;
+    if(aa&&(type!=2||(aa!=1&&aa!=2&&aa!=3&&aa!=5)))return 0;
     if((compr!=0&&compr!=2)||format!=2)return 0;
     if(type==2&&(ztype||zs))return 0;
-    if(((attr>>23)&3u)!=2||((attr>>25)&3u)||((attr>>27)&3u)||((attr>>29)&7u))return 0;
+    /* physicality DEFAULT or (Stage 145, images of 16 MiB and more: 0x9022004 observed) NONCONTIGUOUS */
+    if(((attr>>23)&3u)!=2||((attr>>25)&3u)||((attr>>27)&3u)>1||((attr>>29)&7u))return 0;
     return 1;
 }
 static int heap_extra_profile(const struct nvg_heap_alloc *a){
@@ -3219,16 +4189,39 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
     /* The supplied range is validated against the owned VASPACE below. */
     if(a->flags==0xa0000u&&!a->alignment&&!(a->size&4095u)){
         if(a->attr2==9&&(a->attr==0xaa800000u||a->attr==0x4a800000u||a->attr==0x2a800000u))return 2;
+        /* Stage 145: the VA of an imported host pointer (ALLOC_OS_DESCRIPTOR, system memory): attr PAGE_SIZE_4KB|
+         * LOCATION_PCI|NONCONTIGUOUS|WRITE_BACK, attr2 GPU_CACHEABLE_YES, whole 4 KiB pages (1080p BGRA8: 0x7e9000). */
+        if(a->attr2==4&&a->attr==0xaa800000u)return 2;
         /* Stage 144: VA for the 2 MiB VIDMEM pool with huge pages: attr
          * PAGE_SIZE_HUGE|PHYSICALITY_CONTIGUOUS, attr2 PAGE_SIZE_HUGE_2MB|
          * GPU_CACHEABLE|PREFER_NO_ZBC, whole 2 MiB pages only. */
         if(a->attr2==0x100005u&&a->attr==0x11800000u&&!(a->size&0x1fffffu))return 2;
+        /* the same huge-page VA for NONCONTIGUOUS VIDMEM (attr 0x9800000): libcuda's 18 MiB pool (2026-12-04) */
+        if(a->attr2==0x100005u&&a->attr==0x9800000u&&!(a->size&0x1fffffu))return 2;
         if(a->attr2==5&&(a->attr==0x10800000u||a->attr==0x11000000u||a->attr==0x4a800000u||a->attr==0x2a800000u||a->attr==0xaa800000u))return 2;
+    }
+    /* libcuda's interop context (export table be80[7], 2026-12-04) reserves the VA for its own allocations with
+     * ALIGNMENT_FORCE and a small power-of-two alignment (512 and 2048 bytes observed; RM rounds to the page size anyway): the sysmem family above
+     * (attr2 9, the same three attrs as without ALIGNMENT_FORCE: 1 MiB, 512 KiB and 64 KiB observed) and the 2 MiB huge-page VIDMEM pool. Range checked like the rest. */
+    if(a->flags==0xa0100u&&a->alignment>=512&&a->alignment<=65536&&!(a->alignment&(a->alignment-1))&&!(a->size&4095u)){
+        if(a->attr2==9&&(a->attr==0xaa800000u||a->attr==0x4a800000u||a->attr==0x2a800000u))return 2;
+        if(a->attr2==0x100005u&&a->attr==0x11800000u&&!(a->size&0x1fffffu))return 2;
     }
     /* attr2 5 = ZBC PREFER_NO_ZBC|GPU_CACHEABLE; Stage 144 device-local
      * (compressible) VkDeviceMemory maps with 6 = PREFER_ZBC|GPU_CACHEABLE. */
     if(a->flags==0xa0100u&&a->attr==0x11000000u&&(a->attr2==5||(a->attr2==6&&a->alignment==65536))&&
        (a->alignment==512||a->alignment==65536)&&!(a->size&(a->alignment-1)))return 2;
+    /* Stage 145 (zero-copy): the VA of exportable device-local memory (VkExportMemoryAllocateInfo, OPAQUE_FD) maps with
+     * COMPR = REQUIRED (bits 13:12 = 1, nvos.h 620.70.06), the same family otherwise (0x11001000, attr2 6, 64 KiB;
+     * 4 MiB observed by native/inproc/test_import_fd). RM refuses it when the physical memory carries no comptags. */
+    if(a->flags==0xa0100u&&a->attr==0x11001000u&&a->attr2==6&&a->alignment==65536&&!(a->size&65535u))return 2;
+    /* Stage 145 (zero-copy): the VA the ICD reserves for imported memory (VkImportMemoryFdInfoKHR, OPAQUE_FD), whose
+     * physicality and compression it does not know: PAGE_SIZE_BIG, default physicality, COMPR = ANY, attr2 4
+     * (GPU_CACHEABLE, default ZBC), 64 KiB aligned (4 MiB observed by native/inproc/test_import_fd). */
+    if(a->flags==0xa0100u&&a->attr==0x1002000u&&a->attr2==4&&a->alignment==65536&&!(a->size&65535u))return 2;
+    /* Stage 145: the VA of device-local memory RM placed noncontiguous (attr PAGE_SIZE_BIG|PHYSICALITY_NONCONTIGUOUS,
+     * the 0xc10d 0x9000000/0x9002000 allocations above; 17 MiB 1080p RGBA16F observed), 64 KiB pages. */
+    if(a->flags==0xa0100u&&a->attr==0x9000000u&&(a->attr2==5||a->attr2==6)&&a->alignment==65536&&!(a->size&65535u))return 2;
     /* Stage 142 fallback VA for a 64 KiB page after a sparse carve-out. */
     if(a->flags==0xa0100u&&a->attr==0xaa800000u&&a->attr2==5&&a->alignment==65536&&!(a->size&65535u))return 2;
     return 0;
@@ -3236,17 +4229,31 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
 static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg,int kind){
     const struct nvg_heap_alloc *in=&arg->data.alloc;
     int virt=kind>=2,sparse=kind>=3;
-    /* DEPTH reservations carry the surface extent (RM sizes ZCULL from
-     * it); both or neither, bounded by the Vulkan 2D image limit. */
-    int dims=kind==4&&in->type==1&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
-    if((kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0)||in->numa||in->format||in->compr||in->zcull||
-       ((in->width||in->height)&&!dims)||in->address||in->ctag||in->offset||in->limit)return 95;
-    if(sparse&&(!in->range_end||root_guest_used(r,in->memory)||root_native_used(r,in->memory)))return 22;
+    /* Typed image reservations may carry the surface extent: DEPTH (RM
+     * sizes ZCULL from it) and, for sparse residency images, TEXTURE (the
+     * ICD passes it for every sparse color image; refusing it failed every
+     * such vkCreateImage with VK_ERROR_OUT_OF_DEVICE_MEMORY, sparse probe
+     * 2026-12-04). Both or neither, bounded by the Vulkan 2D image limit. */
+    int dims=kind==4&&(in->type==1||in->type==2)&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
+    /* Every refusal names its check (NVG_HEAP_EXTRA_REFUSED): sparse2-extra (2026-12-04) had a 512x512 RGBA8 sparse
+     * image refused with 95 here while the sparse probe's passed, and the line did not say which check it was. */
+#define NVG_EXTRA_REFUSE(rc_,why_) do{fprintf(stderr,"NVG_HEAP_EXTRA_REFUSED rc=%d kind=%d reason=%s vaspace=0x%x va_guest=0x%x va_native=%s legacy_native=%s va_base=0x%llx va_limit=0x%llx\n",\
+        (rc_),kind,(why_),arg->vaspace,r->va_guest,r->va_native?"yes":"no",r->legacy_native?"yes":"no",(unsigned long long)r->va_base,(unsigned long long)r->va_limit);return (rc_);}while(0)
+    if(kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0)NVG_EXTRA_REFUSE(95,"type_attr");
+    if(in->numa||in->format||in->compr||in->zcull||in->address||in->ctag||in->offset||in->limit)NVG_EXTRA_REFUSE(95,"field");
+    if((in->width||in->height)&&!dims)NVG_EXTRA_REFUSE(95,"extent");
+    if(sparse&&!in->range_end)NVG_EXTRA_REFUSE(22,"no_range_end");
+    if(sparse&&(root_guest_used(r,in->memory)||root_native_used(r,in->memory)))NVG_EXTRA_REFUSE(22,"name_in_use");
     if(virt){
-        if((!sparse&&in->owner!=r->handle)||!r->va_native||!r->legacy_native||arg->vaspace!=r->va_guest)return 95;
-        if((in->range_begin||in->range_end)&&(in->range_begin<r->va_base||in->range_end>r->va_limit||in->range_end<in->range_begin||in->range_end-in->range_begin<in->size-1))return 95;
+        if(!sparse&&in->owner!=r->handle)NVG_EXTRA_REFUSE(95,"owner");
+        if(!r->va_native)NVG_EXTRA_REFUSE(95,"no_vaspace");
+        if(!r->legacy_native)NVG_EXTRA_REFUSE(95,"no_legacy_virtual");
+        if(arg->vaspace!=r->va_guest)NVG_EXTRA_REFUSE(95,"other_vaspace");
+        if((in->range_begin||in->range_end)&&(in->range_begin<r->va_base||in->range_end>r->va_limit||in->range_end<in->range_begin||in->range_end-in->range_begin<in->size-1))NVG_EXTRA_REFUSE(95,"range");
     }else if(arg->vaspace||in->range_begin||(in->range_end&&!icd_heap_profile(in))||root_guest_used(r,in->memory)||root_native_used(r,in->memory))return 22;
-    unsigned k=0;for(;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(!r->heaps[k].handle)break;
+#undef NVG_EXTRA_REFUSE
+    if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))return 12;
+    unsigned k=0;for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
     if(k==DISCOVERY_HEAP_EXTRA_MAX)return 28;
     struct nvg_heap32 q={.root=r->handle,.parent=r->device_native,.function=2,.vaspace=virt?r->va_native:0,.status=UINT32_MAX};
     q.data.alloc.owner=in->owner;q.data.alloc.memory=in->memory;q.data.alloc.type=in->type;q.data.alloc.flags=in->flags;q.data.alloc.attr=in->attr;
@@ -3262,6 +4269,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
         if(root_native_used(r,obj)||root_guest_used(r,obj))rc=5;
         else{
             r->heaps[k]=(struct discovery_heap_extra){.handle=obj,.owner=in->owner,.virt=virt,.sparse=sparse,.size=q.data.alloc.size,.offset=q.data.alloc.offset};
+            if(k>=r->heaps_hw)r->heaps_hw=k+1;
             /* Linux reference event 179 maps the third (0x1400d) arena
              * and updates the address at event 180. Native RM/IOKit decide
              * whether an owned physical allocation is actually mappable.
@@ -3270,7 +4278,11 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
                q.data.alloc.size>=in->size&&q.data.alloc.size<=NVG_WORKER_HEAP_MAX&&
                (!(q.data.alloc.size&4095u)||q.data.alloc.size==512))
                 r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.map={.bytes=q.data.alloc.size}};
-            if(q.data.alloc.address||q.data.alloc.size<in->size||q.data.alloc.size>in->size+65536||
+            /* RM rounds a physical allocation up to its page size: up to 64 KiB for small and big pages, up to the
+             * next 2 MiB for an allocation it backs with huge pages (Stage 145: 0x202000 -> 0x400000). A reply
+             * larger than either is still not understood. */
+            uint64_t huge=(in->size+0x1fffffu)&~(uint64_t)0x1fffffu,most=in->size+65536>huge?in->size+65536:huge;
+            if(q.data.alloc.address||q.data.alloc.size<in->size||q.data.alloc.size>(virt?in->size+65536:most)||
                 (virt&&(q.data.alloc.offset<r->va_base||q.data.alloc.offset>r->va_limit||r->va_limit-q.data.alloc.offset<q.data.alloc.size-1))||
                 (virt&&(in->range_begin||in->range_end)&&
                  (q.data.alloc.offset<in->range_begin||q.data.alloc.offset>in->range_end||
@@ -3289,18 +4301,103 @@ static int free_extra_heaps(struct object *o,struct discovery_root *r,uint32_t *
         if(!sp)return 22;
         int rc=sparse_unbind(o,r,sp,&r->sparse_binds[k-1],status);if(rc||*status)return rc;
     }
-    for(unsigned k=DISCOVERY_HEAP_EXTRA_MAX;k>0;k--)if(r->heaps[k-1].bound_memory){
+    for(unsigned k=r->heaps_hw;k>0;k--)if(r->heaps[k-1].bound_memory){
         int rc=unbind_extra_heap(o,r,&r->heaps[k-1],0,status);if(rc||*status)return rc;
     }
-    for(unsigned k=DISCOVERY_HEAP_EXTRA_MAX;k>0;k--)if(r->heaps[k-1].handle){
+    for(unsigned k=r->heaps_hw;k>0;k--)if(r->heaps[k-1].handle){
         struct nvg_rm_free f={.root=r->handle,.parent=r->device_guest,.object=r->heaps[k-1].handle};
         int rc=free_discovery_heap(o,r,&f);if(rc||f.status){*status=f.status;return rc;}
     }
     return 0;
 }
+/* Stage 145: NVOS32_FUNCTION_ALLOC_OS_DESCRIPTOR. NVIDIA's driver makes VK_EXT_external_memory_host imports (and
+ * some host-visible system memory of its own) an RM memory object over pages this process already has. The facade runs
+ * in this process, so the guest's address is this task's own address: native RM pins exactly those pages for the task
+ * that calls it (os_lock_user_pages in the kext, IOMemoryDescriptor::prepare on current_task) and unpins them when the
+ * object is freed. Only a page-aligned VIRTUAL_ADDRESS descriptor of PCI (system) memory with a caller-chosen handle,
+ * that this task really has mapped with the access asked for, and that is none of the GPU/RM mappings the facade made
+ * itself (RM would be pinning its own aperture). No page arrays, IO memory, dma-bufs or kernel addresses. */
+#define NVG_OSDESC_MAX (UINT64_C(1)<<30)
+#ifdef __APPLE__
+static int osdesc_range_ok(uint64_t va,uint64_t bytes,int writable){
+    mach_vm_address_t at=va;const mach_vm_address_t end=va+bytes;
+    while(at<end){
+        mach_vm_address_t a=at;mach_vm_size_t sz=0;natural_t depth=64;
+        vm_region_submap_info_data_64_t info;mach_msg_type_number_t n=VM_REGION_SUBMAP_INFO_COUNT_64;
+        if(mach_vm_region_recurse(mach_task_self(),&a,&sz,&depth,(vm_region_recurse_info_t)&info,&n)!=KERN_SUCCESS)return 0;
+        if(a>at)return 0;                                   /* a hole */
+        if(!(info.protection&VM_PROT_READ)||(writable&&!(info.protection&VM_PROT_WRITE)))return 0;
+        if(a+sz<=at)return 0;
+        at=a+sz;
+    }
+    return 1;
+}
+static uint64_t osdesc_page_size(void){return vm_page_size;}
+#else
+/* the same check from /proc/self/maps: every byte mapped, readable, and writable when asked */
+static int osdesc_range_ok(uint64_t va,uint64_t bytes,int writable){
+    FILE *f=fopen("/proc/self/maps","r");if(!f)return 0;
+    uint64_t at=va;const uint64_t end=va+bytes;char line[512];
+    while(at<end&&fgets(line,sizeof line,f)){
+        unsigned long long lo,hi;char perm[8];
+        if(sscanf(line,"%llx-%llx %7s",&lo,&hi,perm)!=3)continue;
+        if(hi<=at)continue;
+        if(lo>at)break;                                     /* a hole */
+        if(perm[0]!='r'||(writable&&perm[1]!='w'))break;
+        at=hi;
+    }
+    fclose(f);
+    return at>=end;
+}
+static uint64_t osdesc_page_size(void){long p=sysconf(_SC_PAGESIZE);return p>0?(uint64_t)p:4096u;}
+#endif
+static int osdesc_overlaps_facade(uint64_t va,uint64_t bytes){
+    for(unsigned a=0;a<OBJECT_MAX;a++)for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++){
+        struct discovery_root *r=&objects[a].roots[b];
+        if(!r->handle)continue;
+        for(unsigned k=0;k<DISCOVERY_MAP_N(r);k++){
+            const struct discovery_subres *m=mapping_at(r,k);
+            if(m->map_target&&m->map.address&&m->map.bytes&&va<m->map.address+m->map.bytes&&m->map.address<va+bytes)return 1;
+        }
+    }
+    return 0;
+}
+static int alloc_os_descriptor(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg){
+    const struct nvg_heap_osdesc in=arg->data.osdesc;
+    const uint64_t bytes=in.limit+1,page=osdesc_page_size();
+    const int writable=!((in.attr2>>22)&1u);
+    static _Atomic unsigned seen;
+    if(atomic_fetch_add(&seen,1)<64)
+        fprintf(stderr,"NVG_OSDESC_INPUT memory=0x%x type=%u flags=0x%x attr=0x%x attr2=0x%x va=0x%llx bytes=0x%llx descriptor_type=%u vaspace=0x%x\n",
+            in.memory,in.type,in.flags,in.attr,in.attr2,(unsigned long long)in.descriptor,(unsigned long long)bytes,in.descriptor_type,arg->vaspace);
+    /* NVIDIA reuses its NVOS32 block: bytes past AllocOsDesc are left from earlier calls. RM reads only AllocOsDesc;
+     * the request below is built from it alone, so nothing else reaches RM. */
+    if(arg->vaspace||in.descriptor_type!=0||!in.descriptor||(in.descriptor&(page-1))||!bytes||bytes>NVG_OSDESC_MAX||
+       in.descriptor+bytes<in.descriptor||in.type>=32||
+       !(in.flags&0x4000u)||(in.flags&~0x2c00d10fu)||((in.attr>>25)&3u)!=1u){fprintf(stderr,"NVG_OSDESC_REFUSED reason=profile\n");return 95;}
+    if(!in.memory||root_guest_used(r,in.memory)||root_native_used(r,in.memory))return 22;
+    const uint64_t span=(bytes+page-1)&~(page-1);
+    if(!osdesc_range_ok(in.descriptor,span,writable)){fprintf(stderr,"NVG_OSDESC_REFUSED reason=not_mapped va=0x%llx bytes=0x%llx\n",(unsigned long long)in.descriptor,(unsigned long long)bytes);return 14;}
+    if(osdesc_overlaps_facade(in.descriptor,span)){fprintf(stderr,"NVG_OSDESC_REFUSED reason=facade_mapping va=0x%llx\n",(unsigned long long)in.descriptor);return 22;}
+    if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))return 12;
+    unsigned k=0;for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
+    if(k==DISCOVERY_HEAP_EXTRA_MAX)return 28;
+    struct nvg_heap32 q={.root=r->handle,.parent=r->device_native,.function=NVG_HEAP32_ALLOC_OS_DESCRIPTOR,.status=UINT32_MAX};
+    q.data.osdesc=in;q.data.osdesc.pad=q.data.osdesc.pad2=0;
+    int rc=heap_query(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.function!=NVG_HEAP32_ALLOC_OS_DESCRIPTOR||q.vaspace||q.ivc||
+        q.status==UINT32_MAX||(!q.status&&q.data.osdesc.memory!=in.memory)))rc=5;
+    if(!rc&&!q.status)
+        r->heaps[k]=(struct discovery_heap_extra){.handle=in.memory,.owner=r->handle,.osdesc=1,.size=bytes,.osdesc_va=in.descriptor};
+    if(!rc&&!q.status&&k>=r->heaps_hw)r->heaps_hw=k+1;
+    if(rc)o->root_uncertain=1;
+    else{arg->status=q.status;arg->data.osdesc.memory=q.status?in.memory:q.data.osdesc.memory;}
+    fprintf(stderr,"NVG_OSDESC_NATIVE rc=%d status=0x%x memory=0x%x bytes=0x%llx %s\n",rc,q.status,in.memory,(unsigned long long)bytes,writable?"rw":"ro");
+    return rc;
+}
 int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
     if(!arg)return 14;
-    if(arg->function!=2&&arg->function!=3)return 95;
+    if(arg->function!=2&&arg->function!=3&&arg->function!=NVG_HEAP32_ALLOC_OS_DESCRIPTOR)return 95;
     if(arg->ivc)return 95;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
@@ -3314,7 +4411,7 @@ int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
                 !r->subdevice_native||arg->parent!=r->device_guest)rc=22;
         else if(arg->function==3){
             uint32_t owner=r->handle;
-            for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle==arg->data.release.memory)owner=r->heaps[k].owner;
+            for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle==arg->data.release.memory)owner=r->heaps[k].owner;
             if((arg->data.release.owner!=r->handle&&arg->data.release.owner!=owner)||arg->data.release.flags!=1||
                 (arg->vaspace&&arg->vaspace!=r->va_guest))rc=95;
             else{
@@ -3322,7 +4419,8 @@ int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
                 rc=free_discovery_heap(o,r,&f);
                 if(!rc)arg->status=f.status;
             }
-        }else if(heap_extra_profile(&arg->data.alloc))rc=alloc_extra_heap(o,r,arg,heap_extra_profile(&arg->data.alloc));
+        }else if(arg->function==NVG_HEAP32_ALLOC_OS_DESCRIPTOR)rc=alloc_os_descriptor(o,r,arg);
+        else if(heap_extra_profile(&arg->data.alloc))rc=alloc_extra_heap(o,r,arg,heap_extra_profile(&arg->data.alloc));
         else{
             const struct nvg_heap_alloc *in=&arg->data.alloc;
             int virt=in->flags==0x80110u;
@@ -3543,6 +4641,7 @@ static int free_discovery_device(struct object *o,struct discovery_root *r,struc
     }
     /* Stage 98: the ICD frees its device without freeing the subdevice
      * separately. Explicitly release only tracked children first. */
+    {uint32_t status=0;int rc=free_xvas(o,r,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     if(r->va_native){
         struct nvg_rm_free child={.root=r->handle,.parent=r->device_guest,.object=r->va_guest};
         int rc=free_discovery_va(o,r,&child);
@@ -3562,6 +4661,37 @@ static int free_discovery_device(struct object *o,struct discovery_root *r,struc
              q.status==UINT32_MAX))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
     if(!q.status)r->device_native=r->device_guest=r->share_client=0;
+    arg->status=q.status;return 0;
+}
+/* One NV_CONFIDENTIAL_COMPUTE query object directly under an owned discovery root. Its only
+ * parameter names the client, which must be that root; paramsSize 0 means the class size, as in RM.
+ * The guest picks its handle; RM generates the native one. */
+static int alloc_discovery_cc(struct object *o,struct nvg_rm_alloc *arg){
+    if(!root_discovery)return 95;
+    if(o->root_uncertain)return 16;
+    struct discovery_root *r=find_discovery_root(o,arg->root);
+    if(!r||arg->parent!=r->handle||!arg->object||root_guest_used(r,arg->object))return 22;
+    if(r->cc_native)return 16;
+    if(arg->size!=0&&arg->size!=4)return 95;
+    if(!arg->params)return 14;
+    uint32_t client=0;int rc=caps_copyin(&client,arg->params,sizeof(client));if(rc)return rc;
+    if(client!=r->handle)return 95;
+    struct nvg_rm_alloc q={.root=r->handle,.parent=r->handle,.cls=NVG_RM_CONF_COMPUTE,
+        .params=(uintptr_t)&client,.size=sizeof(client),.status=UINT32_MAX};
+    rc=root_alloc(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->handle||q.cls!=NVG_RM_CONF_COMPUTE||q.params!=(uintptr_t)&client||
+        q.size!=sizeof(client)||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
+    if(rc){o->root_uncertain=1;return rc;}
+    if(!q.status){r->cc_guest=arg->object;r->cc_native=q.object;}
+    arg->status=q.status;return 0;
+}
+static int free_discovery_cc(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
+    if(arg->parent!=r->handle)return 22;
+    struct nvg_rm_free q={.root=r->handle,.parent=r->handle,.object=r->cc_native,.status=UINT32_MAX};
+    int rc=root_free(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->handle||q.object!=r->cc_native||q.status==UINT32_MAX))rc=5;
+    if(rc){o->root_uncertain=1;return rc;}
+    if(!q.status)r->cc_guest=r->cc_native=0;
     arg->status=q.status;return 0;
 }
 static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
@@ -3597,9 +4727,12 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     if(root->fbmem_native&&arg->object==root->fbmem_guest)return free_discovery_fbmem(o,root,arg);
     if(root->regmem_native&&arg->object==root->regmem_guest)return free_discovery_regmem(o,root,arg);
     if(root->display_native&&arg->object==root->display_guest)return free_discovery_display(o,root,arg);
+    if(root->cc_native&&arg->object==root->cc_guest)return free_discovery_cc(o,root,arg);
     if(root->legacy_native&&arg->object==root->legacy_guest)return free_discovery_legacy(o,root,arg);
-    for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(root->heaps[k].handle&&root->heaps[k].handle==arg->object)return free_discovery_heap(o,root,arg);
+    for(unsigned k=0;k<root->heaps_hw;k++)if(root->heaps[k].handle&&root->heaps[k].handle==arg->object)return free_discovery_heap(o,root,arg);
     if((root->heap_virtual&&arg->object==root->heap_virtual)||(root->heap_memory&&arg->object==root->heap_memory))return free_discovery_heap(o,root,arg);
+    if(xvres_slot(root,arg->object)>=0)return free_discovery_xvres(o,root,arg);
+    if(xva_slot(root,arg->object)>=0)return free_discovery_xva(o,root,arg);
     if(root->va_native&&arg->object==root->va_guest)return free_discovery_va(o,root,arg);
     if(root->subdevice_native&&arg->object==root->subdevice_guest)return free_discovery_subdevice(o,root,arg);
     /* Deferred NVOS00 of a Context DMA already released with its backing
@@ -3617,12 +4750,12 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     int rc=root_free(context,o->cookie,&q);
     if(!rc&&(q.root!=root->handle||q.object!=root->handle||q.parent||q.status==UINT32_MAX))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
-    if(!q.status)*root=(struct discovery_root){0};
+    if(!q.status){free(root->heaps);*root=(struct discovery_root){0};}
     q.parent=guest_parent;*arg=q;return 0;
 }
 int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(!arg)return 14;
-    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_LEGACY_VIRTUAL&&arg->cls!=NVG_RM_DISPLAY_COMMON&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE&&arg->cls!=NVG_RM_SEMAPHORE&&arg->cls!=NVG_RM_MEMORY_MAPPER&&!discovery_subres_class(arg->cls)&&worker_engine_slot(arg->cls)<0)return 95;
+    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_LEGACY_VIRTUAL&&arg->cls!=NVG_RM_DISPLAY_COMMON&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE&&arg->cls!=NVG_RM_SEMAPHORE&&arg->cls!=NVG_RM_MEMORY_MAPPER&&!discovery_subres_class(arg->cls)&&arg->cls!=NVG_RM_CONF_COMPUTE&&worker_engine_slot(arg->cls)<0)return 95;
     if(arg->cls==NVG_ROOT_CLIENT&&(arg->root||arg->parent||arg->object||arg->params||arg->size))return 95;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
@@ -3635,6 +4768,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
         else if(root_discovery&&arg->cls==NVG_RM_SUBDEVICE&&arg->object)rc=alloc_discovery_subdevice(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_VASPACE&&arg->object)rc=alloc_discovery_va(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_LEGACY_VIRTUAL&&arg->object)rc=alloc_discovery_legacy(o,arg);
+        else if(root_discovery&&arg->cls==NVG_RM_VIRTUAL_MEMORY&&arg->size==sizeof(struct nvg_mem_alloc_params)&&arg->object)rc=alloc_discovery_xvres(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_TSG&&arg->object)rc=alloc_discovery_tsg(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_CTXSHARE&&arg->object)rc=alloc_discovery_ctx(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_CONTEXT_DMA&&arg->object)rc=worker_alloc_notifier(o,arg);
@@ -3644,6 +4778,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
         else if(root_discovery&&worker_engine_slot(arg->cls)>=0&&arg->object)rc=worker_alloc_engine(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_DISPLAY_COMMON&&arg->object)rc=alloc_discovery_display(o,arg);
         else if(root_discovery&&discovery_subres_class(arg->cls)&&arg->object)rc=alloc_discovery_subres(o,arg);
+        else if(root_discovery&&arg->cls==NVG_RM_CONF_COMPUTE&&arg->object)rc=alloc_discovery_cc(o,arg);
         else if(arg->cls!=NVG_ROOT_CLIENT)rc=alloc_child(o,arg);
         else if(root_discovery)rc=alloc_discovery_root(o,arg);
         else if(o->root||o->root_uncertain)rc=16;
@@ -3730,7 +4865,7 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
                 if(o->dma_memory==o->local_obj||o->channel_obj)rc=16;
             }else rc=22;
             if(!rc&&arg->parent!=parent)rc=22;
-            for(unsigned k=0;!rc&&k<MAX;k++)if(objects[k].refs&&objects[k].parent_plus_one==j+1)rc=16;
+            for(unsigned k=0;!rc&&k<OBJECT_MAX;k++)if(objects[k].refs&&objects[k].parent_plus_one==j+1)rc=16;
             if(!rc){
                 struct nvg_rm_free response={.root=o->root,.parent=parent,.object=*target,.status=UINT32_MAX};
                 rc=root_free(context,o->cookie,&response);
@@ -3913,6 +5048,8 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
     if(!out)return 14;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
+    /* K1 boot 11: the first submission came back EBADF (9) before reaching the GPU; say which gate refused it. */
+    if(!ready||i<0)fprintf(stderr,"NVG_SUBMIT_GATE ready=%d handle_found=%d count=%u\n",ready?1:0,i>=0,count);
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
         if(o->device)rc=25;
@@ -3928,6 +5065,7 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
                 o->local_size!=UINT64_C(0x80000)||o->notifier_size!=NVG_NOTIFIER_BYTES)rc=22;
         else{
             struct nvg_submit_result result={0};
+            rc=0;  /* every gate passed: rc still held find()'s EBADF default, so submit_one never ran (K1 boot 11) */
             o->submit_attempted=1;
             uint32_t class_engine=0;
             if(nvg_is_copy(count)){
@@ -3945,6 +5083,8 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
             if(!rc&&!result.failure)rc=submit_one(context,o->cookie,o->root,o->subdevice_obj,o->sys_obj,o->local_obj,
                 o->notifier_obj,o->usermode_obj,o->sys_size,o->local_size,o->virt_base,o->token_word,count,class_engine,count==NVG_VRAM_COUNT?o->transfer_obj:0,
                 count==NVG_VRAM_COUNT?o->transfer_base:0,&result);
+            fprintf(stderr,"NVG_SUBMIT_ONE rc=%d phase=%u failure=%u published=%u doorbell=%u completed=%u\n",
+                rc,result.phase,result.failure,result.published,result.doorbell,result.completed);
             if(!rc&&(result.phase!=8||result.expected!=count||result.published>count||
                 result.completed>result.published||result.doorbell>nvg_submit_waves(count)||
                 (!result.failure&&!result.timed_out&&(result.completed!=count||result.put!=nvg_submit_put(count,count)||
@@ -4021,11 +5161,17 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
         * PAGE_KIND_VIRTUAL mappings of compressed physical memory; RM
         * decides. Stage 144 optimal-tiling color images use it. */
        ((arg->flags&0x40000000u)&&!(arg->flags&8u)))return 95;
+    /* Without DMA_OFFSET_FIXED, NVOS46's dmaOffset is relative to the target virtual allocation (RM dma.c:
+     * vaddr = base + dmaOffset) and RM answers the absolute address; with it, the address is absolute. Stage 145:
+     * NVIDIA's shader heap maps 64 KiB pages at relative offsets into its sparse reservation. */
+    int relative=!fixed&&arg->dma_offset!=0;
+    uint64_t want=fixed?arg->dma_offset:sp->offset+arg->dma_offset;
     if(fixed?((arg->dma_offset&65535u)||arg->dma_offset<sp->offset||arg->dma_offset-sp->offset>=sp->size||
-              arg->length>sp->size-(arg->dma_offset-sp->offset)):arg->dma_offset!=0)return 95;
+              arg->length>sp->size-(arg->dma_offset-sp->offset)):
+       relative&&((arg->dma_offset&65535u)||arg->dma_offset>=sp->size||arg->length>sp->size-arg->dma_offset))return 95;
     for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
         const struct discovery_sparse_bind *b=&r->sparse_binds[k];
-        if(fixed&&b->sparse==sp->handle&&arg->dma_offset<b->offset+b->size&&b->offset<arg->dma_offset+arg->length)return 16;
+        if((fixed||relative)&&b->sparse==sp->handle&&want<b->offset+b->size&&b->offset<want+arg->length)return 16;
     }
     unsigned slot=DISCOVERY_SPARSE_BIND_MAX;
     for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++)if(!r->sparse_binds[k].sparse){slot=k;break;}
@@ -4037,7 +5183,7 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
         q.offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
     if(!rc&&!q.status){
         uint64_t rel=q.dma_offset-sp->offset;
-        if(q.dma_offset<sp->offset||rel>=sp->size||q.length>sp->size-rel||(q.dma_offset&65535u)||(fixed&&q.dma_offset!=arg->dma_offset))rc=5;
+        if(q.dma_offset<sp->offset||rel>=sp->size||q.length>sp->size-rel||(q.dma_offset&65535u)||((fixed||relative)&&q.dma_offset!=want))rc=5;
         for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX&&!rc;k++){
             const struct discovery_sparse_bind *b=&r->sparse_binds[k];
             if(b->sparse==sp->handle&&q.dma_offset<b->offset+b->size&&b->offset<q.dma_offset+q.length)rc=5;
@@ -4071,7 +5217,8 @@ static struct discovery_engine *engine_by_guest(struct discovery_root *r,uint32_
     if(h)for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++){
         if(!r->channels[i].native)continue;
         for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(r->channels[i].engines[k].native&&r->channels[i].engines[k].guest==h){
-            if(owner)*owner=&r->channels[i];return &r->channels[i].engines[k];
+            if(owner)*owner=&r->channels[i];
+            return &r->channels[i].engines[k];
         }
     }
     return NULL;
@@ -4112,6 +5259,8 @@ static const char *handle_kind(struct discovery_root *r,uint32_t h){
     if(x)return x->sparse?"heap_sparse":x->virt?"heap_virtual":"heap_physical";
     if(h==r->legacy_guest)return "legacy_virtual";
     if(h==r->va_guest)return "vaspace";
+    if(xva_slot(r,h)>=0)return "vaspace_second";
+    if(xvres_slot(r,h)>=0)return "cuda_reservation";
     if(h==r->device_guest||h==r->subdevice_guest)return "device";
     if(h==r->heap_memory||h==r->heap_virtual)return "heap_primary";
     if(h==r->fbmem_guest||h==r->regmem_guest)return "fb_or_regmem";
@@ -4150,9 +5299,12 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
      * No P2P, fixed address or encryption overrides. */
     if(arg->offset||arg->dma_offset||arg->flags2>2||arg->kind||!arg->length||
        arg->length!=virt->size||arg->length>phys->size||(arg->length&4095u)||
-       (arg->flags&~0x40060ffbu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6||((arg->flags>>17)&3u)==3||
-       /* ENABLE_FORCE_COMPRESSED_MAP only with PAGE_KIND_VIRTUAL (nvos.h). */
-       ((arg->flags&0x40000000u)&&!(arg->flags&8u))){
+       (arg->flags&~0x40060ffbu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6||((arg->flags>>17)&3u)==3){
+        /* ENABLE_FORCE_COMPRESSED_MAP (bit 30) is accepted with either PAGE_KIND. RM 620.70.06 virtual_mem.c
+         * (dmaAllocMapping) only marks the source memdesc when its kind is already compressible, and the mark only
+         * changes the PTE kind of a PAGE_KIND_VIRTUAL mapping to the compressed form of that same kind; with
+         * PAGE_KIND_PHYSICAL the physical kind is used unchanged. Stage 145: exportable device-local memory maps
+         * with flags 0x40000200 (PHYSICAL, 64 KiB pages; native/inproc/test_import_fd). */
         fprintf(stderr,"NVG_WORKER_DMA_PROFILE_REFUSED flags=0x%x flags2=0x%x kind=0x%x length=0x%llx virt=0x%llx phys=0x%llx\n",
             arg->flags,arg->flags2,arg->kind,(unsigned long long)arg->length,(unsigned long long)virt->size,(unsigned long long)phys->size);
         return 95;
@@ -4193,21 +5345,37 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
         for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
             struct discovery_sparse_bind *b=&r->sparse_binds[k];
             if(b->sparse!=virt->handle||b->offset!=arg->dma_offset)continue;
+            if(!arg->memory&&!arg->flags&&arg->size>b->size)break;   /* a range from this bind on: below */
             if(arg->flags||(arg->memory&&arg->memory!=b->memory)||(arg->size&&arg->size!=b->size))return 95;
             int rc=sparse_unbind(o,r,virt,b,&arg->status);
             fprintf(stderr,"NVG_WORKER_SPARSE_UNBIND_NATIVE rc=%d status=0x%x offset=0x%llx\n",rc,arg->status,(unsigned long long)arg->dma_offset);
             return rc;
         }
-        for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
-            const struct discovery_sparse_bind *b=&r->sparse_binds[k];
-            if(b->sparse==virt->handle&&arg->dma_offset<b->offset+b->size&&b->offset<arg->dma_offset+arg->size)return 16;
-        }
         /* NVOS47 on a sparse reservation with no memory: RM invalidates
-         * that 64 KiB-granular subrange of the owned reservation. Nothing
-         * was bound by us there, so no registry state changes. */
+         * that 64 KiB-granular subrange of the owned reservation. */
         uint64_t rel=arg->dma_offset-virt->offset;
         if(arg->memory||arg->flags||!arg->size||(arg->size&65535u)||(arg->dma_offset&65535u)||
            arg->dma_offset<virt->offset||rel>=virt->size||arg->size>virt->size-rel)return 95;
+        /* A bind only partly inside the range stays refused (EBUSY). Binds wholly inside it (the ICD's teardown
+         * unmaps everything it bound in one call: eight binds, 8 MiB, observed 2026-12-04) are first unbound one by
+         * one with their own memory, exactly as their single unmaps; the range then holds nothing of ours and is
+         * invalidated as an unbound range. A nonzero RM status stops there and is returned. */
+        for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
+            const struct discovery_sparse_bind *b=&r->sparse_binds[k];
+            if(b->sparse==virt->handle&&arg->dma_offset<b->offset+b->size&&b->offset<arg->dma_offset+arg->size&&
+               (b->offset<arg->dma_offset||b->offset+b->size>arg->dma_offset+arg->size))return 16;
+        }
+        unsigned unbound=0;
+        for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
+            struct discovery_sparse_bind *b=&r->sparse_binds[k];
+            if(b->sparse!=virt->handle||b->offset<arg->dma_offset||b->offset+b->size>arg->dma_offset+arg->size)continue;
+            uint64_t at=b->offset;
+            int rc=sparse_unbind(o,r,virt,b,&arg->status);
+            fprintf(stderr,"NVG_WORKER_SPARSE_UNBIND_NATIVE rc=%d status=0x%x offset=0x%llx (range)\n",rc,arg->status,(unsigned long long)at);
+            if(rc||arg->status)return rc;
+            unbound++;
+        }
+        if(unbound)fprintf(stderr,"NVG_WORKER_SPARSE_RANGE_UNBOUND binds=%u offset=0x%llx size=0x%llx\n",unbound,(unsigned long long)arg->dma_offset,(unsigned long long)arg->size);
         struct nvg_dma_unmap q={.root=r->handle,.device=r->device_native,.dma=virt->handle,
             .dma_offset=arg->dma_offset,.size=arg->size,.status=UINT32_MAX};
         int rc=dma_unmap(context,o->cookie,&q);
@@ -4318,6 +5486,7 @@ int nvg_vfd_worker_free_root(nvg_vfd fd){
                     struct nvg_rm_free legacy={.root=r->handle,.parent=r->device_guest,.object=r->legacy_guest};
                     rc=free_discovery_legacy(o,r,&legacy);if(!rc&&legacy.status)rc=5;
                 }
+                if(!rc){uint32_t status=0;rc=free_xvas(o,r,&status);if(!rc&&status)rc=5;}
                 if(!rc&&r->va_native){
                     struct nvg_rm_free va={.root=r->handle,.parent=r->device_guest,.object=r->va_guest};
                     rc=free_discovery_va(o,r,&va);if(!rc&&va.status)rc=5;
@@ -4354,7 +5523,7 @@ static void release_object(unsigned j){
         unsigned parent=o->parent_plus_one;
         /* Last-close fallback for an abandoned guest mapping. Explicit
          * worker teardown normally frees these before closing the root. */
-        if(!o->device)for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)for(unsigned k=0;k<DISCOVERY_MAP_MAX;k++){
+        if(!o->device)for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)for(unsigned k=0;k<DISCOVERY_MAP_N(&o->roots[b]);k++){
             struct discovery_root *r=&o->roots[b];struct discovery_subres *s=mapping_at(r,k);
             if(s->map_target){uint32_t status=0;int rc=release_subres_mapping(o,r,s,0,&status);
                 if(rc||status){fprintf(stderr,"NVG_MAP_TERMINAL_ERROR rc=%d status=0x%x\n",rc,status);if(s->map_target){unsigned j=s->map_target-1;s->map_target=0;release_object(j);}}
@@ -4365,7 +5534,9 @@ static void release_object(unsigned j){
             if(o->roots[b].events[k].native)event_unpin(&o->roots[b].events[k]);
         if(o->attach_pinned)ops.close(context,o->attach_cookie);
         ops.close(context,o->cookie);
-        memset(o,0,sizeof(*o));
+        for(unsigned b=0;b<DISCOVERY_ROOT_MAX;b++)free(o->roots[b].heaps);
+        if(o->roots!=empty_roots)free(o->roots);
+        memset(o,0,sizeof(*o));o->roots=empty_roots;
         if(parent)release_object(parent-1);
     }
 }
@@ -4384,7 +5555,7 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<MAX;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;legacy_local_query=NULL;pmap_start=NULL;pmap_update=NULL;pmap_end=NULL;va_dup=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;os_event=NULL;event_wait=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;legacy_local_query=NULL;pmap_start=NULL;pmap_update=NULL;pmap_end=NULL;va_dup=NULL;surface_share=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;os_event=NULL;event_wait=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }
 
@@ -4403,7 +5574,7 @@ int nvg_vfd_enable_os_events(nvg_os_event_fn fn,nvg_event_wait_fn wait){
     pthread_mutex_unlock(&lock);return rc;
 }
 static struct discovery_root *event_root(uint32_t client,struct object **owner){
-    for(unsigned j=0;j<MAX;j++){
+    for(unsigned j=0;j<OBJECT_MAX;j++){
         struct object *o=&objects[j];
         if(!o->refs||o->device)continue;
         struct discovery_root *r=find_discovery_root(o,client);
@@ -4427,7 +5598,11 @@ int nvg_vfd_os_event(nvg_vfd fd,int guest_fd,int release,struct nvg_os_event *ar
         else if(release?!d->event_registered:d->event_registered)rc=release?22:16;
         else if(release&&(arg->client!=d->event_client||arg->device!=d->event_device))rc=22;
         else if(release&&d->event_objects)rc=16;   /* NV01_EVENT_OS_EVENT objects still name this file */
-        else if(!r||o->root_uncertain||!root_access(r)||!r->device_native||arg->device!=r->device_guest){
+        /* Linux RM reads only hClient here (osapi.c NV_ESC_ALLOC_OS_EVENT -> allocate_os_event(hClient, nvfp, fd));
+         * hDevice is ignored. libcuda names its subdevice, the Vulkan ICD its device: either must be this client's
+         * own, and the native call always names the owned native device. */
+        else if(!r||o->root_uncertain||!root_access(r)||!r->device_native||
+                (arg->device!=r->device_guest&&(!r->subdevice_native||arg->device!=r->subdevice_guest))){
             fprintf(stderr,"NVG_OS_EVENT_ROOT_REFUSED client=0x%x device=0x%x root=%d uncertain=%d access=%d device_native=0x%x device_guest=0x%x\n",
                     arg->client,arg->device,!!r,r?o->root_uncertain:-1,r?root_access(r):-1,r?r->device_native:0,r?r->device_guest:0);
             rc=22;
@@ -4485,8 +5660,8 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
     if(timeout_ms>0)deadline=start+(int64_t)timeout_ms*1000;
     for(;;){
         pthread_mutex_lock(&lock);
-        int rc=0,ready_count=0;unsigned pin=MAX;uintptr_t cookie=0;uint32_t seen=0;
-        uint32_t snapshot[MAX]={0};unsigned char sampled[MAX]={0},consume[MAX]={0};
+        int rc=0,ready_count=0;unsigned pin=OBJECT_MAX;uintptr_t cookie=0;uint32_t seen=0;
+        uint32_t snapshot[OBJECT_MAX]={0};unsigned char sampled[OBJECT_MAX]={0},consume[OBJECT_MAX]={0};
         for(unsigned k=0;k<n;k++){revents[k]=0;}
         for(unsigned k=0;k<n&&!rc;k++){
             revents[k]=0;
@@ -4503,18 +5678,18 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
             if(snapshot[j]!=d->event_seen&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){
                 revents[k]=events[k]&(NVG_POLLIN|NVG_POLLPRI);consume[j]=1;ready_count++;
             }
-            if(pin==MAX&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){pin=j;cookie=d->cookie;seen=d->event_seen;}
+            if(pin==OBJECT_MAX&&(events[k]&(NVG_POLLIN|NVG_POLLPRI))){pin=j;cookie=d->cookie;seen=d->event_seen;}
         }
         /* Commit observations only after the entire set has been validated.
          * Duplicate descriptors and aliases see the same count transition. */
-        if(!rc)for(unsigned j=0;j<MAX;j++)if(consume[j])objects[j].event_seen=snapshot[j];
+        if(!rc)for(unsigned j=0;j<OBJECT_MAX;j++)if(consume[j])objects[j].event_seen=snapshot[j];
         if(rc||ready_count||!timeout_ms){pthread_mutex_unlock(&lock);if(!rc)*count=ready_count;return rc;}
         int64_t now_us=event_now_us();
         if(now_us<0){pthread_mutex_unlock(&lock);return 5;}
         if(deadline>=0&&now_us>=deadline){pthread_mutex_unlock(&lock);return 0;}
         uint64_t slice=n==1?NVG_EVENT_WAIT_MAX_US:2000u;
         if(deadline>=0&&(uint64_t)(deadline-now_us)<slice)slice=(uint64_t)(deadline-now_us);
-        if(pin==MAX){
+        if(pin==OBJECT_MAX){
             pthread_mutex_unlock(&lock);
             struct timespec delay={.tv_sec=(time_t)(slice/1000000),.tv_nsec=(long)((slice%1000000)*1000)};
             if(nanosleep(&delay,NULL))return 4;
@@ -4619,7 +5794,7 @@ int nvg_vfd_census(struct nvg_vfd_census *out){
     memset(out,0,sizeof(*out));
     pthread_mutex_lock(&lock);
     for(int i=0;i<MAX;i++)if(handles[i].token)out->handles++;
-    for(unsigned j=0;j<MAX;j++){
+    for(unsigned j=0;j<OBJECT_MAX;j++){
         const struct object *o=&objects[j];
         if(!o->refs)continue;
         out->objects++;
@@ -4631,9 +5806,10 @@ int nvg_vfd_census(struct nvg_vfd_census *out){
             if(r->device_native)out->devices++;
             if(r->subdevice_native)out->subdevices++;
             if(r->va_native)out->vaspaces++;
+            for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if(r->xva[k].native)out->vaspaces++;
             if(r->legacy_native||r->display_native||r->regmem_native||r->fbmem_native||r->heap_memory||r->heap_virtual)out->fixed++;
             for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].native)out->subres++;
-            for(unsigned k=0;k<DISCOVERY_HEAP_EXTRA_MAX;k++)if(r->heaps[k].handle)out->heaps++;
+            for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle)out->heaps++;
             for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++)if(r->sparse_binds[k].sparse)out->sparse_binds++;
             for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native){out->tsgs++;for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(r->tsg[k].ctx_native[c])out->contexts++;}
             for(unsigned k=0;k<DISCOVERY_CHANNEL_MAX;k++)if(r->channels[k].native){out->channels++;for(unsigned e=0;e<DISCOVERY_ENGINE_MAX;e++)if(r->channels[k].engines[e].native)out->engines++;}
@@ -4645,4 +5821,70 @@ int nvg_vfd_census(struct nvg_vfd_census *out){
     }
     pthread_mutex_unlock(&lock);
     return 0;
+}
+
+/* --- nvidia-uvm's RM handles (guest_entry.c) ---------------------------------------------------------------------
+ * A UVM ioctl names RM objects by the guest's handles; nvidia-uvm passes them to RM in this same process's client. The
+ * client handle is shared by guest and RM; object handles are translated here through tracked ownership only, never
+ * guessed: a handle that is not a live object of that kind in that client, owned by this process, is refused. */
+static struct discovery_root *uvm_root(uint32_t client){
+    struct discovery_root *found=NULL;unsigned matches=0;
+    for(unsigned k=0;k<OBJECT_MAX;k++)if(objects[k].refs&&!objects[k].device&&!objects[k].root_uncertain){
+        struct discovery_root *r=find_discovery_root(&objects[k],client);
+        if(r&&root_access(r)&&r->device_native&&r->subdevice_native){found=r;matches++;}
+    }
+    return matches==1?found:NULL;
+}
+int nvg_vfd_uvm_client(uint32_t client){
+    pthread_mutex_lock(&lock);
+    int rc=client&&uvm_root(client)?0:22;
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* The one client of this process that holds nvidia-uvm's VA space with its Device and Subdevice. */
+int nvg_vfd_uvm_sole_client(uint32_t *client){
+    pthread_mutex_lock(&lock);
+    uint32_t found=0;unsigned matches=0;
+    for(unsigned k=0;k<OBJECT_MAX;k++)if(objects[k].refs&&!objects[k].device&&!objects[k].root_uncertain)
+        for(unsigned j=0;j<DISCOVERY_ROOT_MAX;j++){
+            const struct discovery_root *r=&objects[k].roots[j];
+            if(r->handle&&root_access(r)&&r->device_native&&r->subdevice_native&&r->va_native&&r->va_uvm){found=r->handle;matches++;}
+        }
+    int rc=matches==1&&uvm_root(found)?0:22;
+    if(!rc)*client=found;
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_uvm_object(uint32_t client,int kind,uint32_t guest,uint32_t *native){
+    pthread_mutex_lock(&lock);
+    struct discovery_root *r=guest?uvm_root(client):NULL;
+    int rc=22;
+    if(r)switch(kind){
+        case NVG_UVM_OBJ_VASPACE:
+            if(r->va_native&&r->va_uvm&&guest==r->va_guest){*native=r->va_native;rc=0;}
+            break;
+        case NVG_UVM_OBJ_CHANNEL:
+            for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++)
+                if(r->channels[i].native&&r->channels[i].guest==guest){*native=r->channels[i].native;rc=0;break;}
+            break;
+        case NVG_UVM_OBJ_MEMORY:
+            /* physical memory the root owns (heap handles are the same for guest and RM); never a virtual or sparse
+             * reservation */
+            for(unsigned k=0;k<r->heaps_hw;k++)
+                if(r->heaps[k].handle==guest&&!r->heaps[k].virt&&!r->heaps[k].sparse){*native=guest;rc=0;break;}
+            break;
+        default:break;
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+void nvg_vfd_uvm_va_registered(uint32_t client,uint32_t guest,uint64_t serial){
+    pthread_mutex_lock(&lock);
+    struct discovery_root *r=uvm_root(client);
+    if(r&&r->va_uvm&&r->va_guest==guest)r->va_uvm_serial=serial;
+    pthread_mutex_unlock(&lock);
+}
+void nvg_vfd_uvm_va_unregistered(uint64_t serial){
+    pthread_mutex_lock(&lock);
+    for(unsigned k=0;k<OBJECT_MAX;k++)if(objects[k].refs)
+        for(unsigned j=0;j<DISCOVERY_ROOT_MAX;j++)
+            if(objects[k].roots[j].va_uvm_serial==serial)objects[k].roots[j].va_uvm_serial=0;
+    pthread_mutex_unlock(&lock);
 }

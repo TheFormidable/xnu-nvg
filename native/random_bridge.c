@@ -35,3 +35,12 @@ int nvg_rand(void){
     if(!initialized)seed_state(1);
     int v=(int)step();pthread_mutex_unlock(&lock);return v;
 }
+/* rand_r with glibc's arithmetic: three steps of the LCG 1103515245*x+12345, 11+10+10 bits of
+ * (next/65536), so a guest seed gives the same sequence as on Linux. Caller-owned state only. */
+int nvg_rand_r(unsigned *seed){
+    unsigned next=*seed;unsigned result;
+    next=next*1103515245u+12345u;result=(next/65536u)%2048u;
+    next=next*1103515245u+12345u;result=(result<<10)^((next/65536u)%1024u);
+    next=next*1103515245u+12345u;result=(result<<10)^((next/65536u)%1024u);
+    *seed=next;return (int)result;
+}

@@ -4,6 +4,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 int nvg_rand(void);
+int nvg_rand_r(unsigned *);
 void nvg_srand(unsigned);
 static int values[4][1000];
 static void *worker(void *p){
@@ -34,5 +35,12 @@ int main(void){
     for(unsigned i=0;i<4;i++)for(unsigned j=0;j<1000;j++)actual[i*1000+j]=values[i][j];
     qsort(expected,4000,sizeof(int),cmp);qsort(actual,4000,sizeof(int),cmp);
     for(unsigned i=0;i<4000;i++)assert(actual[i]==expected[i]);
+    {   /* rand_r: glibc's three-step LCG, caller state only, 31-bit results */
+        unsigned a=1,b=1;int x=nvg_rand_r(&a);assert(x==nvg_rand_r(&b)&&a==b&&x>=0);
+        unsigned n=1;n=n*1103515245u+12345u;unsigned r=(n/65536u)%2048u;n=n*1103515245u+12345u;r=(r<<10)^((n/65536u)%1024u);
+        n=n*1103515245u+12345u;r=(r<<10)^((n/65536u)%1024u);
+        unsigned c=1;assert(nvg_rand_r(&c)==(int)r&&c==n);
+        for(unsigned k=0;k<1000;k++)assert(nvg_rand_r(&c)>=0);
+    }
     puts("RANDOM_ABI_FIXTURE PASS: glibc sequence, seed reset and 4000 concurrent calls");
 }

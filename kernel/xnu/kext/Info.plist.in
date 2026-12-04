@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  K1: kernel/k1/build_kext.sh fills @BUNDLE_ID@ and checks OSBundleLibraries against kextlibs on the Mac. Personality:
+  an NVIDIA (0x10de) display-class (0x03) function, the class nvxnu_service.cpp defines. IOProbeScore 3000 is above
+  the fork's NVRM (1000) and its UVM test build (2000); the kext still claims nothing unless boot-args carry xnvg=1
+  and -nvoff (D-K21). OSBundleCompatibleVersion lets NVGDisplay link against this kext (nvidia_get_rm_ops).
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>XnuNvgRM</string>
+	<key>CFBundleIdentifier</key>
+	<string>@BUNDLE_ID@</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>XnuNvgRM</string>
+	<key>CFBundlePackageType</key>
+	<string>KEXT</string>
+	<key>CFBundleShortVersionString</key>
+	<string>620.70.06</string>
+	<key>CFBundleVersion</key>
+	<string>620.70.06</string>
+	<key>OSBundleCompatibleVersion</key>
+	<string>620.70.06</string>
+	<key>IOKitPersonalities</key>
+	<dict>
+		<key>XnuNvgRM</key>
+		<dict>
+			<key>CFBundleIdentifier</key>
+			<string>@BUNDLE_ID@</string>
+			<key>IOClass</key>
+			<string>XnuNvgRM</string>
+			<key>IOUserClientClass</key>
+			<string>XnuNvgRMT</string>
+			<key>IOProviderClass</key>
+			<string>IOPCIDevice</string>
+			<key>IOPCIPrimaryMatch</key>
+			<string>0x000010de&amp;0x0000ffff</string>
+			<key>IOPCIClassMatch</key>
+			<string>0x03000000&amp;0xff000000</string>
+			<key>IOProbeScore</key>
+			<integer>3000</integer>
+		</dict>
+	</dict>
+	<key>OSBundleLibraries</key>
+	<dict>
+		<key>com.apple.iokit.IOPCIFamily</key>
+		<string>2.9</string>
+		<key>com.apple.kpi.bsd</key>
+		<string>8.0.0</string>
+		<key>com.apple.kpi.iokit</key>
+		<string>8.0.0</string>
+		<key>com.apple.kpi.libkern</key>
+		<string>8.0.0</string>
+		<key>com.apple.kpi.mach</key>
+		<string>8.0.0</string>
+		<key>com.apple.kpi.unsupported</key>
+		<string>8.0.0</string>
+	</dict>
+	<key>OSBundleRequired</key>
+	<string>Root</string>
+</dict>
+</plist>

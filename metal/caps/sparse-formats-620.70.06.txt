@@ -1,0 +1,113 @@
+# vkGetPhysicalDeviceSparseImageFormatProperties on the RTX 5050, driver 620.70.06 (sparse probe P1, window 1, 2026-12-04)
+SPARSE_FMT ASTC_12x12_LDR 2D image=-11
+SPARSE_FMT ASTC_12x12_LDR 2Dx2 image=-11
+SPARSE_FMT ASTC_12x12_LDR 2Dx4 image=-11
+SPARSE_FMT ASTC_12x12_LDR 2Dx8 image=-11
+SPARSE_FMT ASTC_12x12_LDR 3D image=-11
+SPARSE_FMT ASTC_4x4_LDR 2D image=-11
+SPARSE_FMT ASTC_4x4_LDR 2Dx2 image=-11
+SPARSE_FMT ASTC_4x4_LDR 2Dx4 image=-11
+SPARSE_FMT ASTC_4x4_LDR 2Dx8 image=-11
+SPARSE_FMT ASTC_4x4_LDR 3D image=-11
+SPARSE_FMT ASTC_8x8_sRGB 2D image=-11
+SPARSE_FMT ASTC_8x8_sRGB 2Dx2 image=-11
+SPARSE_FMT ASTC_8x8_sRGB 2Dx4 image=-11
+SPARSE_FMT ASTC_8x8_sRGB 2Dx8 image=-11
+SPARSE_FMT ASTC_8x8_sRGB 3D image=-11
+SPARSE_FMT BC1_RGBA 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=512x256x1 flags=0x0]
+SPARSE_FMT BC1_RGBA 2Dx2 image=-11
+SPARSE_FMT BC1_RGBA 2Dx4 image=-11
+SPARSE_FMT BC1_RGBA 2Dx8 image=-11
+SPARSE_FMT BC1_RGBA 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x64x16 flags=0x0]
+SPARSE_FMT BC3_RGBA 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=256x256x1 flags=0x0]
+SPARSE_FMT BC3_RGBA 2Dx2 image=-11
+SPARSE_FMT BC3_RGBA 2Dx4 image=-11
+SPARSE_FMT BC3_RGBA 2Dx8 image=-11
+SPARSE_FMT BC3_RGBA 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x16 flags=0x0]
+SPARSE_FMT BC4_RUnorm 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=512x256x1 flags=0x0]
+SPARSE_FMT BC4_RUnorm 2Dx2 image=-11
+SPARSE_FMT BC4_RUnorm 2Dx4 image=-11
+SPARSE_FMT BC4_RUnorm 2Dx8 image=-11
+SPARSE_FMT BC4_RUnorm 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x64x16 flags=0x0]
+SPARSE_FMT BC5_RGUnorm 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=256x256x1 flags=0x0]
+SPARSE_FMT BC5_RGUnorm 2Dx2 image=-11
+SPARSE_FMT BC5_RGUnorm 2Dx4 image=-11
+SPARSE_FMT BC5_RGUnorm 2Dx8 image=-11
+SPARSE_FMT BC5_RGUnorm 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x16 flags=0x0]
+SPARSE_FMT BC6H_RGBUfloat 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=256x256x1 flags=0x0]
+SPARSE_FMT BC6H_RGBUfloat 2Dx2 image=-11
+SPARSE_FMT BC6H_RGBUfloat 2Dx4 image=-11
+SPARSE_FMT BC6H_RGBUfloat 2Dx8 image=-11
+SPARSE_FMT BC6H_RGBUfloat 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x16 flags=0x0]
+SPARSE_FMT BC7_RGBAUnorm 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=256x256x1 flags=0x0]
+SPARSE_FMT BC7_RGBAUnorm 2Dx2 image=-11
+SPARSE_FMT BC7_RGBAUnorm 2Dx4 image=-11
+SPARSE_FMT BC7_RGBAUnorm 2Dx8 image=-11
+SPARSE_FMT BC7_RGBAUnorm 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x16 flags=0x0]
+SPARSE_FMT BGRA8Unorm 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x128x1 flags=0x0]
+SPARSE_FMT BGRA8Unorm 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x128x1 flags=0x0]
+SPARSE_FMT BGRA8Unorm 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x1 flags=0x0]
+SPARSE_FMT BGRA8Unorm 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x64x1 flags=0x0]
+SPARSE_FMT BGRA8Unorm 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x32x16 flags=0x0]
+SPARSE_FMT Depth16Unorm 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x2 granularity=256x128x1 flags=0x0]
+SPARSE_FMT Depth16Unorm 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=0
+SPARSE_FMT Depth16Unorm 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=0
+SPARSE_FMT Depth16Unorm 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=0
+SPARSE_FMT Depth32Float 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x2 granularity=128x128x1 flags=0x0]
+SPARSE_FMT Depth32Float 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=0
+SPARSE_FMT Depth32Float 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=0
+SPARSE_FMT Depth32Float 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=0
+SPARSE_FMT Depth32Float_Stencil8 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=2 [aspect=0x2 granularity=128x128x1 flags=0x0] [aspect=0x4 granularity=256x256x1 flags=0x0]
+SPARSE_FMT Depth32Float_Stencil8 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=0
+SPARSE_FMT Depth32Float_Stencil8 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=0
+SPARSE_FMT Depth32Float_Stencil8 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=0
+SPARSE_FMT R16Float 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=256x128x1 flags=0x0]
+SPARSE_FMT R16Float 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x128x1 flags=0x0]
+SPARSE_FMT R16Float 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x64x1 flags=0x0]
+SPARSE_FMT R16Float 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x1 flags=0x0]
+SPARSE_FMT R16Float 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x32x32 flags=0x0]
+SPARSE_FMT R32Float 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x128x1 flags=0x0]
+SPARSE_FMT R32Float 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x128x1 flags=0x0]
+SPARSE_FMT R32Float 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x1 flags=0x0]
+SPARSE_FMT R32Float 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x64x1 flags=0x0]
+SPARSE_FMT R32Float 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x32x16 flags=0x0]
+SPARSE_FMT R8Unorm 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=256x256x1 flags=0x0]
+SPARSE_FMT R8Unorm 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x256x1 flags=0x0]
+SPARSE_FMT R8Unorm 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x128x1 flags=0x0]
+SPARSE_FMT R8Unorm 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x128x1 flags=0x0]
+SPARSE_FMT R8Unorm 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x32x32 flags=0x0]
+SPARSE_FMT RG32Float 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x64x1 flags=0x0]
+SPARSE_FMT RG32Float 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x1 flags=0x0]
+SPARSE_FMT RG32Float 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x32x1 flags=0x0]
+SPARSE_FMT RG32Float 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x32x1 flags=0x0]
+SPARSE_FMT RG32Float 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x16x16 flags=0x0]
+SPARSE_FMT RG8Unorm 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=256x128x1 flags=0x0]
+SPARSE_FMT RG8Unorm 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x128x1 flags=0x0]
+SPARSE_FMT RG8Unorm 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x64x1 flags=0x0]
+SPARSE_FMT RG8Unorm 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x1 flags=0x0]
+SPARSE_FMT RG8Unorm 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x32x32 flags=0x0]
+SPARSE_FMT RGB10A2Unorm 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x128x1 flags=0x0]
+SPARSE_FMT RGB10A2Unorm 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x128x1 flags=0x0]
+SPARSE_FMT RGB10A2Unorm 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x1 flags=0x0]
+SPARSE_FMT RGB10A2Unorm 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x64x1 flags=0x0]
+SPARSE_FMT RGB10A2Unorm 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x32x16 flags=0x0]
+SPARSE_FMT RGBA16Float 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x64x1 flags=0x0]
+SPARSE_FMT RGBA16Float 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x1 flags=0x0]
+SPARSE_FMT RGBA16Float 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x32x1 flags=0x0]
+SPARSE_FMT RGBA16Float 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x32x1 flags=0x0]
+SPARSE_FMT RGBA16Float 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x16x16 flags=0x0]
+SPARSE_FMT RGBA32Float 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x1 flags=0x0]
+SPARSE_FMT RGBA32Float 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x64x1 flags=0x0]
+SPARSE_FMT RGBA32Float 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x32x1 flags=0x0]
+SPARSE_FMT RGBA32Float 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=16x32x1 flags=0x0]
+SPARSE_FMT RGBA32Float 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=16x16x16 flags=0x0]
+SPARSE_FMT RGBA8Unorm 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x128x1 flags=0x0]
+SPARSE_FMT RGBA8Unorm 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x128x1 flags=0x0]
+SPARSE_FMT RGBA8Unorm 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x1 flags=0x0]
+SPARSE_FMT RGBA8Unorm 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x64x1 flags=0x0]
+SPARSE_FMT RGBA8Unorm 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x32x16 flags=0x0]
+SPARSE_FMT RGBA8Unorm_sRGB 2D image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=128x128x1 flags=0x0]
+SPARSE_FMT RGBA8Unorm_sRGB 2Dx2 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x128x1 flags=0x0]
+SPARSE_FMT RGBA8Unorm_sRGB 2Dx4 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=64x64x1 flags=0x0]
+SPARSE_FMT RGBA8Unorm_sRGB 2Dx8 image=0 maxExtent=32768x32768x1 maxMip=16 maxLayers=2048 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x64x1 flags=0x0]
+SPARSE_FMT RGBA8Unorm_sRGB 3D image=0 maxExtent=16384x16384x16384 maxMip=15 maxLayers=1 maxBytes=1099511627776 aspects=1 [aspect=0x1 granularity=32x32x16 flags=0x0]

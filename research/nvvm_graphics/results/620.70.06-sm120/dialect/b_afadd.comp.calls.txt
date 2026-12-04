@@ -1,0 +1,2 @@
+define void @main_4() #0 {
+%11 = call float @nv.glv.atomic_p1_f(ptr addrspace(1) %10, float 1.500000e+00, i32 720897, float undef)

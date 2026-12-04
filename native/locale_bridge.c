@@ -91,7 +91,13 @@ static locale_t native_c(void){
     return native;
 }
 static int is_c_name(const char *s){return !strcmp(s,"C")||!strcmp(s,"POSIX");}
+/* In-process host (Stage 145): the guest's empty locale name means C whatever the
+ * host application's LANG/LC_* say. The disposable worker gets LC_ALL=C from its
+ * parent instead and never calls this. Only C/POSIX exists either way. */
+static atomic_int pinned_c;
+int nvg_locale_pin_c(void){atomic_store(&pinned_c,1);return 0;}
 static int c_environment(void){
+    if(atomic_load(&pinned_c))return 1;
     const char *all=getenv("LC_ALL");
     if(all&&*all)return is_c_name(all);
     const char *lang=getenv("LANG");
@@ -347,4 +353,68 @@ size_t nvg___wcsftime_l(wchar_t *out,size_t n,const wchar_t *f,const struct nvg_
     }
     locale_t c=native_c();if(!c)return 0;
     int saved=errno;size_t rc=wcsftime_l(out,n,f,&v,c);errno=saved;return rc;
+}
+
+/* ---------- Stage 149: NGX core and DLSS snippet (optional modules 35, 36) ----------
+ * glibc's per-thread ctype table pointers. Only the C locale exists, so every thread's
+ * pointers name the same immutable tables the locale object exposes. */
+static _Thread_local const uint16_t *ctype_b_tls;
+static _Thread_local const int32_t *ctype_lower_tls,*ctype_upper_tls;
+static int ctype_ready(void){
+    if(!native_c())return 0;
+    ctype_b_tls=c_locale.ctype_b;ctype_lower_tls=c_locale.ctype_tolower;ctype_upper_tls=c_locale.ctype_toupper;
+    return 1;
+}
+/* glibc never returns NULL here; a host that cannot build the C locale has nothing honest to give */
+static void ctype_fatal(void){fputs("NVG_OPTIONAL_FATAL C locale tables unavailable\n",stderr);fflush(stderr);abort();}
+const uint16_t **nvg___ctype_b_loc(void){if(!ctype_b_tls&&!ctype_ready())ctype_fatal();return &ctype_b_tls;}
+const int32_t **nvg___ctype_tolower_loc(void){if(!ctype_lower_tls&&!ctype_ready())ctype_fatal();return &ctype_lower_tls;}
+const int32_t **nvg___ctype_toupper_loc(void){if(!ctype_upper_tls&&!ctype_ready())ctype_fatal();return &ctype_upper_tls;}
+/* gettext with no message catalog bound (and LC_MESSAGES C) returns its argument */
+char *nvg_gettext(const char *msgid){return (char*)msgid;}
+/* glibc gmtime: UTC, tm_zone "GMT" (Darwin says "UTC"), result in storage the next call reuses */
+static _Thread_local struct nvg_tm gm_result;
+struct nvg_tm *nvg_gmtime(const int64_t *seconds){
+    if(!seconds){fail(14);return NULL;}
+    time_t t=(time_t)*seconds;struct tm n={0};
+    int saved=errno;errno=0;struct tm *v=gmtime_r(&t,&n);int e=errno;errno=saved;
+    if(!v){fail(e==EOVERFLOW?75:e?err(e):75);return NULL;}
+    struct nvg_tm g={n.tm_sec,n.tm_min,n.tm_hour,n.tm_mday,n.tm_mon,n.tm_year,n.tm_wday,n.tm_yday,0,0,0,"GMT"};
+    memcpy(&gm_result,&g,sizeof g);return &gm_result;
+}
+/* wide strings: Linux and Darwin x86-64 share a 4-byte signed wchar_t, so these are plain copies */
+void *nvg_malloc(size_t);
+wchar_t *nvg_wcsdup(const wchar_t *s){
+    size_t n=wcslen(s)+1;
+    if(n>SIZE_MAX/sizeof(wchar_t)){fail(12);return NULL;}
+    wchar_t *d=nvg_malloc(n*sizeof(wchar_t));
+    if(d)memcpy(d,s,n*sizeof(wchar_t));
+    return d;
+}
+/* C locale case folding is ASCII only (same rule as nvg___towlower_l) */
+int nvg_wcsncasecmp(const wchar_t *a,const wchar_t *b,size_t n){
+    for(size_t i=0;i<n;i++){
+        uint32_t x=(uint32_t)a[i],y=(uint32_t)b[i];
+        if(between(x,'A','Z'))x+=32;
+        if(between(y,'A','Z'))y+=32;
+        if(x!=y)return (int)(x-y);   /* glibc: the difference of the folded wint_t values */
+        if(!x)return 0;
+    }
+    return 0;
+}
+size_t nvg_mbstowcs(wchar_t *out,const char *s,size_t n){
+    const char *p=s;return nvg_mbsnrtowcs(out,&p,SIZE_MAX,n,NULL);
+}
+size_t nvg_wcsrtombs(char *out,const wchar_t **src,size_t n,void *state){
+    return nvg_wcsnrtombs(out,src,SIZE_MAX,n,state);
+}
+/* glibc timegm: normalizes the fields like mktime but in UTC; tm_zone becomes "GMT" */
+int64_t nvg_timegm(struct nvg_tm *g){
+    struct tm n;
+    if(calendar_native(g,&n))return -1;
+    n.tm_isdst=0;
+    int saved=errno;errno=0;time_t t=timegm(&n);int e=errno;errno=saved;
+    if(t==(time_t)-1&&e){fail(e==EOVERFLOW?75:err(e));return -1;}
+    struct nvg_tm r={n.tm_sec,n.tm_min,n.tm_hour,n.tm_mday,n.tm_mon,n.tm_year,n.tm_wday,n.tm_yday,0,0,0,"GMT"};
+    memcpy(g,&r,sizeof r);return (int64_t)t;
 }

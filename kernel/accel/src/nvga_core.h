@@ -1,0 +1,150 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * NVGAccelerator core (phase A0): the state of IOSurface planes in video memory, their grants to processes, write
+ * holds, CPU coherence and the display pipe's flip queue. Plain C, no Apple or NVIDIA header, no locking of its own:
+ * the IOKit side (the accelerator's family lock, see NVGA-0 §6) serialises every call. Everything that touches the
+ * RM, the GPU or the display goes through struct nvga_backend, so the same code runs in the kext and in the host
+ * test (kernel/accel/host/test_nvga_core.c).
+ *
+ * Design: kernel/accel/docs/NVGA-0-contrato-y-diseno.md.
+ */
+#ifndef NVGA_CORE_H
+#define NVGA_CORE_H
+#include <stdint.h>
+#include "nvga_abi.h"
+
+#define NVGA_MAX_GRANTS 8   /* processes that may hold one plane's video memory at once (WindowServer, app, capture) */
+#define NVGA_MAX_HOLDS  8   /* writers in flight on one plane (frames in flight x queues)                             */
+#define NVGA_MAX_HEADS  4
+#define NVGA_PRESENT_Q  4   /* display pipe transactions queued per head                                               */
+
+enum nvga_layout { NVGA_LAYOUT_PITCH = 1, NVGA_LAYOUT_BLOCK_LINEAR = 2 };
+
+/* What the IOSurface says about one plane (IOSurface properties, read by the IOKit side). */
+struct nvga_plane_desc {
+    uint32_t width, height, bytes_per_row, format; /* format: the IOSurface pixel format FourCC                        */
+    uint64_t bytes;                                /* the plane's allocation, page rounded                              */
+    uint32_t layout;                               /* enum nvga_layout; v1 shares NVGA_LAYOUT_PITCH only (NVGA-D6)      */
+    uint32_t cpu_cacheable;                        /* the IOSurface asked for a cacheable CPU mapping                   */
+};
+
+/* The backend. Every function returns 0 or an enum nvga_status. ctx is the backend's own. */
+struct nvga_backend {
+    void *ctx;
+    uint32_t client;   /* the accelerator's own kernel RM client: source_client of every grant                    */
+    /* Video memory for a plane under the accelerator's kernel RM client (NVKMS KAPI allocateMemory, or the RM ops of
+     * NVGRM). *granted is the real size (64 KiB multiple). */
+    uint32_t (*vram_alloc)(void *ctx, uint64_t bytes, uint32_t layout, uint32_t *rm_memory, uint64_t *granted);
+    void     (*vram_free)(void *ctx, uint32_t rm_memory);
+    /* Let RM client `client` DUP `rm_memory` (RM share policy, RS_SHARE_TYPE_CLIENT, RS_ACCESS_DUP_OBJECT), or take
+     * that right back. Revoking does not free what the client already duplicated. */
+    uint32_t (*share)(void *ctx, uint32_t rm_memory, uint32_t client, int grant);
+    /* Does RM client `client` belong to the task `task` (NVGRM knows each client's connection and its task)? */
+    int      (*client_of_task)(void *ctx, uint32_t client, uint64_t task);
+    /* Is RMT connection index `fd` one of the task's? (NVGRM: the connection's owner). */
+    int      (*fd_of_task)(void *ctx, int32_t fd, uint64_t task);
+    /* NV0000_CTRL_CMD_OS_UNIX_EXPORT_OBJECT_TO_FD of rm_memory from the accelerator's client to the empty export
+     * descriptor `fd` (NVKMS KAPI exportMemory does the same control). */
+    uint32_t (*export_fd)(void *ctx, uint32_t rm_memory, int32_t fd);
+    /* Copy a plane between its video memory and its system-memory backing (the IOSurface's own pages):
+     * to_vram 1 is a page-on, 0 a page-off. Synchronous: returns when the copy is complete and visible. */
+    uint32_t (*copy)(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint64_t bytes, int to_vram);
+    /* Write holds: take a reference to a process's semaphore surface (kernel RM clients may DUP any object), read
+     * its current value, drop it. sem_ref is the backend's handle. */
+    uint32_t (*sem_ref)(void *ctx, uint32_t client, uint32_t object, uint32_t index, uint32_t *sem_ref);
+    uint32_t (*sem_read)(void *ctx, uint32_t sem_ref, uint64_t *value);
+    void     (*sem_unref)(void *ctx, uint32_t sem_ref);
+    /* Display: flip head to the plane's video memory (NVKMS KAPI applyModeSetConfig through NVGDisplay). */
+    uint32_t (*flip)(void *ctx, uint32_t head, uint32_t rm_memory, const struct nvga_plane_desc *desc);
+    uint64_t (*now_ns)(void *ctx);
+    void     (*log)(void *ctx, const char *what, uint32_t surface, uint32_t plane, uint64_t a, uint64_t b);
+};
+
+struct nvga_hold {
+    uint32_t id;           /* 0 = free slot                                                                     */
+    uint32_t writer;       /* the writer's RM client                                                            */
+    uint64_t task;
+    uint32_t armed, sem_ref;
+    uint64_t value, t_open, t_arm;
+};
+
+struct nvga_grant { uint32_t client; int32_t fd; uint64_t task; };   /* client: DUP grant; fd: export (client 0) */
+
+struct nvga_plane {
+    uint32_t surface, plane;      /* surface 0 = free slot                                                       */
+    uint64_t owner_task;          /* the task that created the IOSurface (accounting)                            */
+    struct nvga_plane_desc desc;
+    uint64_t sys_cookie;          /* the IOSurface's system-memory backing, for copies (the IOKit side's handle) */
+    uint32_t rm_memory;           /* 0 = no video memory                                                         */
+    uint64_t vram_bytes;
+    uint32_t block;               /* name of the current video memory; never 0 while rm_memory != 0              */
+    uint32_t valid;               /* NVGA_VALID_*                                                                */
+    uint32_t cpu_locks, cpu_write;
+    uint32_t scanout;             /* heads scanning it out, or holding it as the next flip                       */
+    struct nvga_grant grants[NVGA_MAX_GRANTS];
+    struct nvga_hold holds[NVGA_MAX_HOLDS];
+};
+
+enum nvga_present_state { NVGA_TX_FREE = 0, NVGA_TX_WAITING = 1, NVGA_TX_FLIPPED = 2 };
+struct nvga_tx {
+    uint32_t state, surface, plane, vsync;
+    uint64_t t_commit, t_ready, t_flip;
+};
+struct nvga_head {
+    struct nvga_tx q[NVGA_PRESENT_Q];   /* q[0] is the oldest                                                     */
+    struct nvga_tx on_screen;           /* latched at the last vblank                                             */
+    struct nvga_present_stats stats;
+};
+
+struct nvga_stats {
+    uint64_t grants, grant_refused, exports, export_refused, pageon, pageoff, moved, holds_given_up, holds_timed_out, evictions;
+};
+
+struct nvga {
+    const struct nvga_backend *be;
+    struct nvga_plane *planes;
+    uint32_t nplanes;
+    uint32_t next_block, next_hold;
+    uint64_t vram_used, vram_budget;
+    struct nvga_head heads[NVGA_MAX_HEADS];
+    struct nvga_stats stats;
+};
+
+void     nvga_init(struct nvga *g, const struct nvga_backend *be, struct nvga_plane *table, uint32_t n,
+                   uint64_t vram_budget);
+
+/* The family created an IOSurface resource for a plane (system memory only until a GPU wants it). */
+uint32_t nvga_plane_add(struct nvga *g, uint32_t surface, uint32_t plane, uint64_t task,
+                        const struct nvga_plane_desc *d, uint64_t sys_cookie);
+/* The IOSurface is gone. Grants are revoked and the video memory freed; what processes duplicated stays alive in
+ * the RM until they free it, which is the RM's reference counting, not ours. */
+void     nvga_plane_remove(struct nvga *g, uint32_t surface, uint32_t plane);
+
+/* NVGA_SEL_SURF_GRANT. task_holds_surface: the IOKit side looked the surface up for the calling task. */
+void     nvga_grant(struct nvga *g, uint64_t task, int task_holds_surface, struct nvga_surf_share *r);
+/* NVGA_SEL_SURF_EXPORT. */
+void     nvga_export(struct nvga *g, uint64_t task, int task_holds_surface, struct nvga_surf_export *r);
+/* NVGA_SEL_SURF_DIRTY. */
+void     nvga_dirty(struct nvga *g, uint64_t task, int task_holds_surface, struct nvga_surf_share *r);
+/* NVGA_SEL_HOLD. */
+void     nvga_hold(struct nvga *g, uint64_t task, uint32_t writer_client, struct nvga_hold_req *r);
+/* Retire finished holds and give up stale ones; 1 when the plane has no outstanding write. */
+int      nvga_ready(struct nvga *g, uint32_t surface, uint32_t plane);
+void     nvga_state(struct nvga *g, struct nvga_surf_state *s);
+/* A process died: its holds are given up, its grants revoked. */
+void     nvga_task_gone(struct nvga *g, uint64_t task);
+
+/* CPU access (IOSurfaceLock through the family's surface lock): NVGA_ST_BUSY while a writer is outstanding. */
+uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int write);
+uint32_t nvga_cpu_unlock(struct nvga *g, uint32_t surface, uint32_t plane);
+
+/* Memory pressure: give back the video memory of planes nobody holds (no grant, hold, CPU lock or scanout),
+ * paging them off first. Returns the bytes freed. */
+uint64_t nvga_evict(struct nvga *g, uint64_t want);
+
+/* Display pipe (IOAccelDisplayPipe::performTransaction and the vblank interrupt). */
+uint32_t nvga_present_submit(struct nvga *g, uint32_t head, uint32_t surface, uint32_t plane, int vsync);
+void     nvga_present_tick(struct nvga *g, uint32_t head);   /* after a write completes, or on a timer      */
+void     nvga_present_vblank(struct nvga *g, uint32_t head); /* the head latched the last flip               */
+
+#endif
