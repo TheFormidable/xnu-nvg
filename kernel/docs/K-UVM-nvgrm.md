@@ -110,3 +110,21 @@ Es el que el invitado ya habla con NVGUVM ABI 2 (`native/uvm_fd.c`), para que na
   XnuNvgRMT. Hasta entonces, `ENODEV`/`EINVAL` reales, nunca un mapeo fingido.
 
 `native/uvm_fd.c` ya elige el servicio así (rama `stage149-nvgrm`), sin compilar todavía.
+
+### 6.1 Lado kernel escrito (U3), sin compilar todavía
+
+- `kernel/xnu/include/nvxnu_uvm.h`: lo que el backend de UVM (U2) da al kext, como `uvm_init`/`uvm_exit` y las
+  `file_operations` de `/dev/nvidia-uvm` (`open`, `unlocked_ioctl`, `release`), más `bind_fd` para que el `fget` de
+  `UVM_MM_INITIALIZE.uvmFd` encuentre el fichero. Tipos de C sin cabeceras, como `nvxnu_glue.h`.
+- `kernel/xnu/src/nvxnu_uvm_conn.c`: lo que hace una conexión con cada llamada (contrato de §6), en C puro.
+  `kernel/xnu/host/test_uvm_conn.c` lo prueba en el host con un registrador de llamadas (no es UVM ni GPU), y
+  `host/run_conformance.sh` lo ejecuta.
+- `kernel/xnu/src/nvxnu_uvm_absent.c`: el backend mientras `nvidia-uvm` no está en el kext. Responde como Linux sin
+  `nvidia-uvm.ko` (`-ENODEV`), así que el servicio no se publica. U2 lo sustituye y lo borra.
+- `kernel/xnu/kpi/nvxnu_uvm_service.{h,cpp}`: el nub `XnuNvgUVM` (propiedad `XnuNvgUVMABI` = 1, `IOUserClientClass`
+  `XnuNvgUVMC`) y sus conexiones. El nub cuelga del `XnuNvgRM` de la GPU y solo se publica si `nvxnu_uvm_start` da 0;
+  `XnuNvgRM::stop` lo retira antes de quitar el dispositivo: espera a que se cierren todas las aperturas y llama a
+  `uvm_exit`, como `nvidia-uvm.ko` se descarga antes que `nvidia.ko`. Cada conexión espera a sus ioctls en curso antes
+  del `release`, y una conexión usada desde otra tarea que no la abrió se rechaza (`kIOReturnNotPermitted`), porque la
+  dirección de los parámetros es de la tarea que abrió.
+- `build_layer.sh` compila `nvxnu_uvm_service.cpp` en el Mac; `src/*.c` ya se compilaba entero.
