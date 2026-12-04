@@ -39,9 +39,12 @@ FLAGS="-std=gnu11 -mkernel -fno-blocks -ffreestanding -nostdinc -fno-builtin -fn
 if [ $# -gt 0 ]; then SRCS=("$@"); else
   SRCS=($(sed -n 's/^NVIDIA_UVM_SOURCES += nvidia-uvm\///p' "$S/nvidia-uvm-sources.Kbuild")); fi
 mkdir -p "$O/obj" "$O/err"
-printf '%s\n' "${SRCS[@]}" | xargs -P "$J" -I{} sh -c '
-  b=$(basename {} .c)
-  if '"$CC $(echo $FLAGS)"' -c "'"$S"'/{}" -o "'"$O"'/obj/$b.o" 2> "'"$O"'/err/$b.txt"; then echo ok > "'"$O"'/err/$b.ok"; else rm -f "'"$O"'/err/$b.ok"; fi'
+# one compile per source, J at a time. No xargs -I: BSD xargs (macOS) refuses a substituted line over 255 bytes.
+cat > "$O/cc1.sh" <<EOC
+b=\$(basename "\$1" .c)
+if $CC $(echo $FLAGS) -c "$S/\$1" -o "$O/obj/\$b.o" 2> "$O/err/\$b.txt"; then echo ok > "$O/err/\$b.ok"; else rm -f "$O/err/\$b.ok"; fi
+EOC
+printf '%s\n' "${SRCS[@]}" | xargs -P "$J" -n 1 sh "$O/cc1.sh"
 # NVIDIA's kernel-open/nvidia/nv_uvm_interface.c (MIT, unmodified; K-UVM §7) builds with nvidia.ko's defines
 if [ ${#SRCS[@]} -gt 0 ] && [ -z "${UKC_ONLY_UVM:-}" ]; then
   NVFLAGS=$(echo $FLAGS | sed -e 's/-DNVIDIA_UVM_ENABLED//' -e 's/-DKBUILD_MODNAME=\\"nvidia_uvm\\"/-DKBUILD_MODNAME=\\"nvidia\\"/' \
