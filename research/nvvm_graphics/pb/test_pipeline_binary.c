@@ -414,12 +414,31 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
         ts.in[0] = (struct nvg_s3_twin_input){ 0, 2, 1, NVG_S3_TWIN_F32, NVG_S3_TWIN_SMOOTH, 0 };
         ts.in[1] = (struct nvg_s3_twin_input){ 1, 1, 1, NVG_S3_TWIN_U32, NVG_S3_TWIN_FLAT, 0 };
         twn[1] = nvg_s3_twin_spirv(&ts, tw[1], 1024);
+        /* pb25: twj, the twin of NVG_PB_TWIN = "frag_coord,point_coord,builtins;loc:size:read:type:interp:aux,..." (an
+         * air2nvvm reflection's fragment_twin, payload/blobs/make_a.sh) */
+        static uint32_t twj[1024]; size_t twjn = 0;
+        if (getenv("NVG_PB_TWIN")) {
+            struct nvg_s3_twin_spec tj = { 0 }; tj.out_type = NVG_S3_TWIN_U32; tj.out_size = 1;
+            const char *q = getenv("NVG_PB_TWIN"); unsigned fc, pc, bi; int used = 0;
+            if (sscanf(q, "%u,%u,%u%n", &fc, &pc, &bi, &used) != 3) FAIL("P14 NVG_PB_TWIN %s", q);
+            tj.frag_coord = (uint8_t)fc; tj.point_coord = (uint8_t)pc; tj.builtins = bi; q += used;
+            if (*q == ';') q++;
+            while (*q && tj.n_inputs < NVG_S3_TWIN_MAX_INPUTS) {
+                unsigned a[6]; int u = 0;
+                if (sscanf(q, "%u:%u:%u:%u:%u:%u%n", &a[0], &a[1], &a[2], &a[3], &a[4], &a[5], &u) != 6) FAIL("P14 NVG_PB_TWIN input %s", q);
+                tj.in[tj.n_inputs++] = (struct nvg_s3_twin_input){ (uint8_t)a[0], (uint8_t)a[1], (uint8_t)a[2], (uint8_t)a[3], (uint8_t)a[4], (uint8_t)a[5] };
+                q += u; if (*q == ',') q++;
+            }
+            twjn = nvg_s3_twin_spirv(&tj, twj, 1024);
+            printf("P14 twj from %s: %zu words\n", getenv("NVG_PB_TWIN"), twjn);
+            if (!twjn || twjn > 1024) FAIL("P14 twj");
+        }
         if (!twn[0] || twn[0] > 1024 || !twn[1] || twn[1] > 1024) FAIL("P14 twin");
         const struct { const char *n; const uint32_t *p; size_t sz; } sh[] = {
             { "gv", gv_spv, sizeof gv_spv }, { "gv2", gv2_spv, sizeof gv2_spv }, { "g3v", g3v_spv, sizeof g3v_spv },
             { "tv", tvv_spv, sizeof tvv_spv }, { "dv", nvg_s3_donor_v, sizeof nvg_s3_donor_v },
             { "gf", gf_spv, sizeof gf_spv }, { "gf2", gf2_spv, sizeof gf2_spv }, { "g3f", g3f_spv, sizeof g3f_spv },
-            { "twg", tw[0], twn[0] * 4 }, { "tw3", tw[1], twn[1] * 4 },
+            { "twg", tw[0], twn[0] * 4 }, { "tw3", tw[1], twn[1] * 4 }, { "twj", twj, twjn * 4 },
             { "tf", tff_spv, sizeof tff_spv }, { "tf2", tf2f_spv, sizeof tf2f_spv }, { "tf3", tf3f_spv, sizeof tf3f_spv }, { "df", nvg_s3_donor_f, sizeof nvg_s3_donor_f } };
         const uint32_t *v = nvg_s3_donor_v, *f = nvg_s3_donor_f; size_t vn = sizeof nvg_s3_donor_v, fn = sizeof nvg_s3_donor_f;
         const char *fs_ = strchr(gk, ',') ? strchr(gk, ',') + 1 : "df";

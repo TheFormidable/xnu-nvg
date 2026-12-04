@@ -38,6 +38,7 @@
 #include "llvm/IR/ReplaceConstant.h"
 #include "llvm/ADT/PostOrderIterator.h"
 #include "llvm/Transforms/Utils/Cloning.h"
+#include "llvm/Passes/PassBuilder.h"
 #include <cmath>
 #include <map>
 #include <set>
@@ -122,7 +123,11 @@ struct Ctx {
   std::vector<Metadata *> attrProps;
   // a post-tessellation vertex function ([[patch(quad, n)]]): NVIDIA's tessellation evaluation stage
   std::string patch; unsigned patchCP = 0;
-  std::vector<unsigned> patchInSlots;  // the control-point attribute slots it reads
+  std::vector<unsigned> patchInSlots;
+  // a fragment stage's user inputs by attribute slot: vector size, type (0 f32, 1 i32, 2 u32), interpolation (0 smooth,
+  // 1 flat, 2 noperspective), centroid; for the S3 graphics key twin (native/inproc/nvg_s3_twin.h, pb21-pb24)
+  struct FragIn { unsigned size, type, interp; bool centroid; };
+  std::map<unsigned, FragIn> fragIn;  // the control-point attribute slots it reads
   std::vector<Res> res;
   Function *entry = nullptr;
   GlobalVariable *table = nullptr, *push = nullptr;
@@ -1616,6 +1621,78 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
   for (Instruction *I : dead) I->eraseFromParent();
 }
 
+// ---- S3 graphics key twin (pb21-pb24) ----
+// The driver takes a vertex binary's donated key only if it was made next to a fragment shader that reads, live, the
+// very components this fragment reads. Which those are is read from an optimized clone of the module (the module that
+// is written is not touched): each surviving llvm.nvvm.read.attribute call, and the components its users extract.
+static unsigned usedComponents(Value *v, unsigned n, int depth = 0) {
+  unsigned m = 0, all = (1u << n) - 1;
+  for (User *u : v->users()) {
+    if (auto *ee = dyn_cast<ExtractElementInst>(u)) {
+      if (ee->use_empty()) continue;
+      if (auto *ci = dyn_cast<ConstantInt>(ee->getIndexOperand())) m |= 1u << ci->getZExtValue(); else return all;
+    } else if (auto *sv = dyn_cast<ShuffleVectorInst>(u)) {
+      if (sv->use_empty()) continue;
+      unsigned sub = depth < 8 ? usedComponents(sv, cast<FixedVectorType>(sv->getType())->getNumElements(), depth + 1) : ~0u;
+      ArrayRef<int> mask = sv->getShuffleMask();
+      for (unsigned i = 0; i < mask.size(); ++i)
+        if ((sub >> i & 1) && mask[i] >= 0) { if (sv->getOperand(0) == v && (unsigned)mask[i] < n) m |= 1u << mask[i];
+                                             else if (sv->getOperand(1) == v && (unsigned)mask[i] >= n) m |= 1u << (mask[i] - n); }
+    } else if (isa<CastInst>(u) && u->getType()->isVectorTy() && depth < 8) {
+      m |= usedComponents(u, n, depth + 1);
+    } else if (!cast<Instruction>(u)->use_empty() || cast<Instruction>(u)->mayHaveSideEffects()) return all;
+  }
+  return m & all;
+}
+static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsigned, Ctx::FragIn> &fragIn) {
+  std::unique_ptr<Module> c = CloneModule(M);
+  {
+    LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
+    PassBuilder pb;
+    pb.registerModuleAnalyses(mam); pb.registerCGSCCAnalyses(cam); pb.registerFunctionAnalyses(fam);
+    pb.registerLoopAnalyses(lam); pb.crossRegisterProxies(lam, fam, cam, mam);
+    ModulePassManager mpm = pb.buildPerModuleDefaultPipeline(OptimizationLevel::O2);
+    mpm.run(*c, mam);
+  }
+  std::map<unsigned, unsigned> reads;   // slot -> components
+  unsigned fragCoord = 0, pointCoord = 0, builtins = 0;
+  for (Function &f : *c) {
+    StringRef nm = f.getName();
+    bool attr = nm.starts_with("llvm.nvvm.read.attribute."), sreg = nm == "llvm.nvvm.read.sreg.i32";
+    if (!attr && !sreg) continue;
+    for (User *u : f.users()) {
+      auto *call = dyn_cast<CallInst>(u);
+      if (!call || call->use_empty()) continue;
+      auto arg = [&](unsigned i) { auto *ci = dyn_cast<ConstantInt>(call->getArgOperand(i)); return ci ? (int64_t)ci->getZExtValue() : -1; };
+      if (sreg) { if (arg(0) == 2) builtins |= 4; continue; }   // sample index
+      int64_t kind = arg(0), slot = arg(1);
+      unsigned n = call->getType()->isVectorTy() ? cast<FixedVectorType>(call->getType())->getNumElements() : 1;
+      unsigned m = n > 1 ? usedComponents(call, n) : 1;
+      if (!m) continue;
+      if (kind == 0 && slot == 0) fragCoord |= m;
+      else if (kind == 4 && slot == 7) pointCoord |= m;
+      else if (kind == 2 && slot == 17) builtins |= 1;
+      else if (kind == 2 && slot == 4) builtins |= 8;
+      else if (kind == 2 && slot == 5) builtins |= 16;
+      else if ((kind == 0 || kind == 4) && slot >= (int64_t)kUserSlotBase) reads[(unsigned)slot] |= m;
+      else fail("legalization", "fragment twin: attribute read (" + Twine(kind) + ", " + Twine(slot) + ") of no known input");
+    }
+  }
+  (void)entry;
+  std::string j; raw_string_ostream js(j);
+  js << "{\"inputs\":[";
+  bool first = true;
+  for (auto &[slot, m] : reads) {
+    auto it = fragIn.find(slot);
+    if (it == fragIn.end()) fail("legalization", "fragment twin: slot " + Twine(slot) + " read but not an input");
+    js << (first ? "" : ",") << "{\"location\":" << slot - kUserSlotBase << ",\"size\":" << it->second.size << ",\"read\":" << m
+       << ",\"type\":" << it->second.type << ",\"interp\":" << it->second.interp << ",\"aux\":" << (it->second.centroid ? 1 : 0) << "}";
+    first = false;
+  }
+  js << "],\"frag_coord\":" << fragCoord << ",\"point_coord\":" << pointCoord << ",\"builtins\":" << builtins << "}";
+  return js.str();
+}
+
 int main(int argc, char **argv) {
   std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
@@ -2004,6 +2081,11 @@ int main(int argc, char **argv) {
         else if (has(n, "air.centroid")) { readKind = 4; X.prop(noper ? std::vector<int>{(int)slot, 1, 3, 2, 2, 4, 1} : std::vector<int>{(int)slot, 2, 2, 4, 1}); }
         else X.prop(noper ? std::vector<int>{(int)slot, 1, 3, 4, 1} : std::vector<int>{(int)slot, 4, 1});
         v = X.readAttr(rt, readKind, slot);
+        {
+          std::string tn = afterStr(n, "air.arg_type_name");
+          unsigned t = et->isFloatingPointTy() ? 0 : (tn.rfind("int", 0) == 0 || tn.rfind("short", 0) == 0 || tn.rfind("char", 0) == 0) ? 1 : 2;
+          X.fragIn[slot] = {k, t, flat ? 1u : noper ? 2u : 0u, has(n, "air.centroid")};
+        }
         if (rt != ty) v = et->isFloatingPointTy() ? B.CreateFPTrunc(v, ty) : B.CreateTrunc(v, ty);
       } else if (fs && kind == "air.render_target") {
         // [[color(n)]]: a read of input attachment n at the fragment's pixel, as NVIDIA lowers subpassLoad
@@ -2348,7 +2430,9 @@ int main(int argc, char **argv) {
     }
     js << "],\"air_intrinsics\":[";
     { size_t i = 0; for (auto &s : airNames) js << (i++ ? "," : "") << "\"" << s << "\""; }
-    js << "],\"notes\":[";
+    js << "]";
+    if (X.stage == "fragment") js << ",\"fragment_twin\":" << fragmentTwin(M, entry, X.fragIn);
+    js << ",\"notes\":[";
     for (size_t i = 0; i < X.notes.size(); ++i) js << (i ? "," : "") << "\"" << jsonEsc(X.notes[i]) << "\"";
     js << "]}";
     js.flush();

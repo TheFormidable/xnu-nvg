@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
+# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin|--a3] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
 # compute binary takes a key donated with its own layout, but hp (the graphics pair) refuses the donor keys even with
 # its own create info (COMPILE_REQUIRED), while the stage keys come out the same. One process each (P14, NVG_PB_GFX=4):
 # the keys of P11's create info with the shaders named (gv/gf: hp's own g.vert/g.frag; gv2/gf2: same interface, other
@@ -17,6 +17,10 @@
 # --twin (pb24; pb23: a fragment that reads exactly the real one's components live gives a key the pair takes): the
 # twins nvg_s3_twin generates from an interface (tw3: g3.frag's, twg: g.frag's): t1 dv,tw3 vertex only  t2 dv,tw3 both
 # on r0's g3 pair; t3 dv,twg vertex only  t4 dv,twg both on hp; t5 dv,tw3 vertex only on hp (wrong twin: must fail)
+# --a3 (pb25, S3 graphics end to end): payload/blobs/a3-0/a3-1, a Metal vertex/fragment pair written as AIR and
+# taken to NVuc in the cloud by air2nvvm and NVIDIA's compiler (make_a.sh), with no SPIR-V of theirs anywhere; on
+# P11's create info (g3 set): a0 with the placeholder keys (hp's: must be refused), a1 with keys donated by the donor
+# vertex and twj, the twin of a3.twin (air2nvvm's reflection of a3Frag's live reads), a2 the same with tw3 (by hand)
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, hN/probe.log}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -24,6 +28,7 @@ P=$X/research/nvvm_graphics/pb
 VAR=0; [ "${1:-}" = --varyings ] && { VAR=1; shift; }
 [ "${1:-}" = --live ] && { VAR=2; shift; }
 [ "${1:-}" = --twin ] && { VAR=3; shift; }
+[ "${1:-}" = --a3 ] && { VAR=4; shift; }
 T=${1:?tag}; S=${2:-60}
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-gkey-run.sh: $D exists"; exit 2; }
@@ -37,7 +42,9 @@ mkdir -p "$D" || exit 2
 guard_begin "$D/env.txt"
 rc=0
 SPECS="h0:gv,gf:3 h1:gv,gf2:3 h2:gv2,gf:3 h3:gv,df:3 h4:dv,gf:3 h5:dv,df:1 h6:dv,df:2"; IN=$BL/hp; SET=0
-if [ $VAR != 0 ]; then
+if [ $VAR = 4 ]; then
+  SET=3; IN=$BL/a3; SPECS="a0:none:3 a1:dv,twj:3 a2:dv,tw3:3"
+elif [ $VAR != 0 ]; then
   SET=3; IN=$D/r0/gfx; mkdir -p "$D/r0"
   ( cd "$D/r0" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_GFX=1 NVG_PB_GFX_SET=3 "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/r0/probe.log" 2>&1 )
   r=$?; echo "== r0 g3 pair from SPIR-V rc=$r"; grep -E '^(P1[12] (pipeline|draw|binary [0-9] key)|PB )' "$D/r0/probe.log" | cut -c1-200
@@ -51,7 +58,8 @@ for spec in $SPECS; do
   n=${spec%%:*}; rest=${spec#*:}; gk=${rest%%:*}; sl=${rest#*:}; in=$IN; set_=$SET
   case $sl in *:hp) sl=${sl%:hp}; in=$BL/hp; set_=0 ;; esac   # :hp, pb24: hp's pair instead of r0's
   mkdir -p "$D/$n"
-  ( cd "$D/$n" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_GFX=4 NVG_PB_GFX_SET=$set_ NVG_PB_GKEY=$gk NVG_PB_DONOR_SLOTS=$sl NVG_PB_GFX_IN="$in" \
+  gfx=4; [ "$gk" = none ] && gfx=2   # none: the blobs' own key files, no donation
+  ( cd "$D/$n" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_TWIN="$(cat "$BL/a3.twin")" NVG_PB_GFX=$gfx NVG_PB_GFX_SET=$set_ NVG_PB_GKEY=$gk NVG_PB_DONOR_SLOTS=$sl NVG_PB_GFX_IN="$in" \
       "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/$n/probe.log" 2>&1 )
   r=$?
   echo "== $n $gk slots=$sl rc=$r"; grep -E '^(P14 |P12 (slot|pipeline|draw)|PB )' "$D/$n/probe.log" | cut -c1-200
