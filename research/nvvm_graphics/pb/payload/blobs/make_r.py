@@ -21,13 +21,14 @@ def raw_frame(inner):
         if last:
             return bytes(out)
 
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
-_, uc, _, _ = pb_blob.parts(pb_blob.inflate(open('z1.bin', 'rb').read()))
-mg, _, st, tail = pb_blob.parts(pb_blob.inflate(open('x1.bin', 'rb').read()))
-t = raw_frame(mg + uc + st + tail)
-for i in range(10):
-    for p, src in (('r', 'w2.bin'), ('c', 'z1.bin')):
-        shutil.copy(src, f'{p}{i}.bin')
-        shutil.copy('x1.key', f'{p}{i}.key')
-    open(f't{i}.bin', 'wb').write(t)
-    shutil.copy('x1.key', f't{i}.key')
+if __name__ == '__main__':
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+    _, uc, _, _ = pb_blob.parts(pb_blob.inflate(open('z1.bin', 'rb').read()))
+    mg, _, st, tail = pb_blob.parts(pb_blob.inflate(open('x1.bin', 'rb').read()))
+    t = raw_frame(mg + uc + st + tail)
+    for i in range(10):
+        for p, src in (('r', 'w2.bin'), ('c', 'z1.bin')):
+            shutil.copy(src, f'{p}{i}.bin')
+            shutil.copy('x1.key', f'{p}{i}.key')
+        open(f't{i}.bin', 'wb').write(t)
+        shutil.copy('x1.key', f't{i}.key')

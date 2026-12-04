@@ -153,3 +153,9 @@ shared key or about x6: a tail-less raw-block blob sometimes crashes pipeline cr
 binary. pb16 (`make_r.py`) measures it: ten processes each of w2 as is (r), z1 compressed without tail (c) and z1's
 NVuc in raw blocks with x1's state and GLVC tail (t), interleaved:
 `pb-blob-run.sh pb16 60 r0:200000 c0:200000 t0:200000 r1:200000 c1:200000 t1:200000 r2:200000 c2:200000 t2:200000 r3:200000 c3:200000 t3:200000 r4:200000 c4:200000 t4:200000 r5:200000 c5:200000 t5:200000 r6:200000 c6:200000 t6:200000 r7:200000 c7:200000 t7:200000 r8:200000 c8:200000 t8:200000 r9:200000 c9:200000 t9:200000 `
+
+pb16 (2026-12-04 04:20Z, guard clean): 28 of 30 PASS. Both crashes were r (w2 as is: raw blocks, no tail), r2 and r8,
+at the same place; c (compressed, no tail) and t (raw blocks with x1's GLVC tail) never crashed. pb17 (`make_q.py`)
+asks whether what follows the state block decides it: twenty processes of w2 as is (r10-r29) against twenty of w2
+with 4096 zero bytes after the state block (q0-q19, tail words still 0), interleaved:
+`pb-blob-run.sh pb17 60 r10:200000 q0:200000 r11:200000 q1:200000 r12:200000 q2:200000 r13:200000 q3:200000 r14:200000 q4:200000 r15:200000 q5:200000 r16:200000 q6:200000 r17:200000 q7:200000 r18:200000 q8:200000 r19:200000 q9:200000 r20:200000 q10:200000 r21:200000 q11:200000 r22:200000 q12:200000 r23:200000 q13:200000 r24:200000 q14:200000 r25:200000 q15:200000 r26:200000 q16:200000 r27:200000 q17:200000 r28:200000 q18:200000 r29:200000 q19:200000 `
