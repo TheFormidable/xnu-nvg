@@ -18,11 +18,12 @@
 #include <IOKit/IOLib.h>
 #include <IOKit/IOBufferMemoryDescriptor.h>
 #include <IOKit/IORangeAllocator.h>
+#include <IOKit/IOTimerEventSource.h>
 #include <IOKit/IOUserClient.h>
+#include <IOKit/IOWorkLoop.h>
 #include <IOKit/pci/IOPCIDevice.h>
 #include <kern/clock.h>
 #include <kern/task.h>
-#include <kern/thread_call.h>
 #include <libkern/c++/OSBoolean.h>
 #include <libkern/c++/OSDictionary.h>
 #include <libkern/c++/OSNumber.h>
@@ -135,10 +136,14 @@ OSObject *nvgak::new_task(NVGAccelerator *a)
     return t;
 }
 
-// "nvga-slots": {slot name: calls}, refreshed every 2 s while the total changes
-static void nvga_publish(thread_call_param_t p0, thread_call_param_t)
+// "nvga-slots": {slot name: calls}, refreshed every 2 s while the total changes, from a timer on NVGA's own work loop
+// (not the family's). IOTimerEventSource, because thread_call_cancel_wait, the safe way to stop a thread call, is a
+// private kernel symbol that kmutil refuses to link (13th K1 preparation, 2026-12-04).
+static void nvga_publish(OSObject *owner, IOTimerEventSource *timer)
 {
-    NVGAccelerator *a = (NVGAccelerator *) p0;
+    NVGAccelerator *a = OSDynamicCast(NVGAccelerator, owner);
+    if (!a)
+        return;
     uint64_t total = 0;
     for (nvga_slot_stat *s = __atomic_load_n(&nvgak::slot_list, __ATOMIC_ACQUIRE); s; s = s->next)
         total += __atomic_load_n(&s->hits, __ATOMIC_RELAXED);
@@ -154,9 +159,8 @@ static void nvga_publish(thread_call_param_t p0, thread_call_param_t)
         }
         a->published_hits = total;
     }
-    uint64_t when = 0;
-    clock_interval_to_deadline(2, kSecondScale, &when);
-    thread_call_enter_delayed((thread_call_t) a->publisher, when);
+    if (timer)
+        timer->setTimeoutMS(2000);
 }
 
 bool NVGAccelerator::start(IOService *provider)
@@ -169,6 +173,7 @@ bool NVGAccelerator::start(IOService *provider)
     for (unsigned i = 0; i < 32; i++)
         ranges[i] = nullptr;
     publisher = nullptr;
+    publisher_loop = nullptr;
     published_hits = 0;
     metal_armed = false;
 
@@ -211,9 +216,18 @@ bool NVGAccelerator::start(IOService *provider)
     setProperty("nvga-phase", "A3m");
     setProperty("nvga-metal", kOSBooleanFalse);
     setProperty("nvga-state", "started");
-    publisher = thread_call_allocate(nvga_publish, this);
-    if (publisher)
-        nvga_publish(this, nullptr);
+    if (IOWorkLoop *wl = IOWorkLoop::workLoop()) {
+        IOTimerEventSource *t = IOTimerEventSource::timerEventSource(this, nvga_publish);
+        if (t && wl->addEventSource(t) == kIOReturnSuccess) {
+            publisher_loop = wl;
+            publisher = t;
+            t->setTimeoutMS(10);
+        } else {
+            if (t)
+                t->release();
+            wl->release();
+        }
+    }
     IOLog("NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM %s; Metal sin armar\n",
           ptrs.version ? ptrs.version : "?");
     registerService();
@@ -245,10 +259,14 @@ IOReturn NVGAccelerator::setProperties(OSObject *properties)
 
 void NVGAccelerator::stop(IOService *provider)
 {
-    if (publisher) {
-        thread_call_cancel_wait((thread_call_t) publisher);
-        thread_call_free((thread_call_t) publisher);
+    if (publisher) {   // removeEventSource takes the work loop's gate: no timeout runs after it returns
+        IOTimerEventSource *t = (IOTimerEventSource *) publisher;
+        t->cancelTimeout();
+        ((IOWorkLoop *) publisher_loop)->removeEventSource(t);
+        t->release();
+        ((IOWorkLoop *) publisher_loop)->release();
         publisher = nullptr;
+        publisher_loop = nullptr;
     }
     IOGraphicsAccelerator2::stop(provider);
     __atomic_store_n(&g_accel, (NVGAccelerator *) nullptr, __ATOMIC_RELEASE);

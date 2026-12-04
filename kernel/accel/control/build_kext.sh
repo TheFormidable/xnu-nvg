@@ -78,6 +78,12 @@ if kmutil libraries -p "$B" -a x86_64 --undef-symbols > "$O/libraries.txt" 2>&1;
 else
   say "check libraries (kmutil): unresolved symbols (libraries.txt): $(grep -m5 '_' "$O/libraries.txt" | tr '\n' ' ')"; fail=1
 fi
+# kmutil libraries also resolves symbols only com.apple.kpi.private exports, which kmutil then refuses to link into
+# the auxiliary collection (thread_call_cancel_wait, 13th K1 preparation): every undefined symbol must be a public KPI
+# (xnu's exports, interop/xnu-12377.1.9-kpi-x86_64.txt) or a class of the families in OSBundleLibraries.
+if python3 -I "$A/tools/check_kpi.py" "$A/interop/xnu-12377.1.9-kpi-x86_64.txt" "$A/interop/iofam2-25G342.json" \
+     "$O/undefined.txt" > "$O/kpi.txt" 2>&1; then say "check public KPI only: $(tail -1 "$O/kpi.txt")"
+else say "check public KPI only: FAIL (kpi.txt): $(grep -m5 'NOT A KPI' "$O/kpi.txt" | tr '\n' ' ')"; fail=1; fi
 kmutil print-diagnostics -p "$B" -a x86_64 > "$O/diagnostics.txt" 2>&1; rc=$?
 say "check kmutil print-diagnostics: rc $rc (diagnostics.txt, no staging, no load)"
 [ "$rc" = 0 ] || fail=1
