@@ -109,8 +109,8 @@ static struct nvg_s3_ctx *api_create(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa)
 }
 static void api_report(const char *what, int idx, VkResult r, double ms) {
     struct nvg_s3_stats st; nvg_s3_ctx_stats(api_ctx, &st);
-    printf("P15 %s %d rc=%d in %.3f ms, donations %u refusals %u loaded %u save_status %d\n", what, idx, r, ms, st.donations,
-           st.refusals, st.loaded, st.save_status);
+    printf("P15 %s %d rc=%d in %.3f ms, donations %u refusals %u loaded %u save_status %d%s%s\n", what, idx, r, ms, st.donations,
+           st.refusals, st.loaded, st.save_status, r && st.why ? ": " : "", r && st.why ? st.why : "");
 }
 /* pb33 (NVG_PB_GLVC_IN=<prefix>): NVIDIA's compiler called in this process (nvg_s3_compile) through the ICD facade's
  * vendor-symbol export, the GLVC <prefix>-<i>.glvc compiled here instead of read as NVuc from the blob */

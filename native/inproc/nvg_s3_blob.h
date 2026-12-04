@@ -71,6 +71,10 @@ void nvg_s3_state_compute(uint8_t state[NVG_S3_STATE_SIZE], uint32_t x, uint32_t
  * the fragment exports of their pipelines have it too. */
 void nvg_s3_state_graphics(uint8_t state[NVG_S3_STATE_SIZE]);
 
+/* 1 and the first section kind no export of the NVuc's stage has shown (what makes the builders return
+ * NVG_S3_UNSUPPORTED), 0 when every kind is known or the NVuc is not one */
+int nvg_s3_nvuc_unknown_kind(const uint8_t *uc, size_t len, uint32_t *kind);
+
 /* NVG_S3_STAGE_* of an NVuc, or -1 when it is not an NVuc of a known stage. */
 int nvg_s3_nvuc_stage(const uint8_t *uc, size_t len);
 

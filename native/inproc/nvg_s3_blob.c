@@ -17,14 +17,17 @@ static void wr64(uint8_t *p, uint64_t v) { wr32(p, (uint32_t)v); wr32(p + 4, (ui
 /* section kinds the exports carried, per stage. Compute (pb2-pb8: pb.comp, inj.comp, air2nvvm's inj, s1-s4): 1, 3, 33,
  * 57, 69, and 24 with threadgroup memory (pb9 u3/u5/u2 ran with it). Vertex and fragment (pb12 g.vert/g.frag, rebuilt
  * and run in pb13): 53 in both, 54/55/58/83 in the vertex shader, 44 in the fragment shader, 45 in both. Mesh (pb31
- * mt, mt2): 0x4004b, 45, 53, 54, 55, 58, 83, and 23 in mt2 (threadgroup_position_in_grid); their fragments as pb12's. */
+ * mt, mt2): 0x4004b, 45, 53, 54, 55, 58, 83, and 23 in mt2 (threadgroup_position_in_grid); their fragments as pb12's.
+ * 77 (128 bytes) in a mesh stage with per-primitive outputs: the driver's own (pb35 cprim, gmp.mesh) and air2nvvm's
+ * meshPrim (pb36 dprim/eprim, drawn 4096/4096 from the exported binary alone) both carry it. */
 static int kind_known(uint32_t stage, uint32_t k) {
     if (k == 1 || k == 3 || k == 33 || k == 57 || k == 69) return 1;
     switch (stage) {
     case NVG_S3_STAGE_COMPUTE: return k == 24;
     case NVG_S3_STAGE_VERTEX: return k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
     case NVG_S3_STAGE_FRAGMENT: return k == 44 || k == 45 || k == 53;
-    case NVG_S3_STAGE_MESH: return k == 0x4004bu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
+    case NVG_S3_STAGE_MESH: return k == 0x4004bu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 77 ||
+                                   k == 83;
     /* pb35 ctask's export: the mesh kinds with 0x2004c in place of 0x4004b */
     case NVG_S3_STAGE_TASK: return k == 0x2004cu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
     default: return 0;
@@ -80,6 +83,17 @@ void nvg_s3_state_graphics(uint8_t st[NVG_S3_STATE_SIZE]) {
     /* pb12's vertex and fragment exports: the compute state with 0x34 and the launch words (0x38-0x44) zero */
     nvg_s3_state_compute(st, 0, 0, 0);
     wr32(st + 0x34, 0);
+}
+
+int nvg_s3_nvuc_unknown_kind(const uint8_t *uc, size_t len, uint32_t *kind) {
+    uint32_t n, total; uint64_t base;
+    int stage = nvg_s3_nvuc_stage(uc, len);
+    if (stage < 0 || uc_check(uc, len, &n, &total, &base)) return 0;
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t k = rd32(uc + UC_SECTIONS + UC_REC * i);
+        if (!kind_known((uint32_t)stage, k)) { *kind = k; return 1; }
+    }
+    return 0;
 }
 
 int nvg_s3_nvuc_stage(const uint8_t *uc, size_t len) {

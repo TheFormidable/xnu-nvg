@@ -80,5 +80,12 @@ PY
   same "$t/$b-v.glvc" "$t/$b.v.glvc" "$b vertex GLVC = command"; same "$t/$b-v.nvuc" "$t/$b.v.nvuc" "$b vertex NVuc = command"
   echo "  $b links $(cat "$t/$b-f.links") twin $(cat "$t/$b.twin")"
 done
+# 4. a mesh pair with per-primitive outputs (pb39k s2: meshPrim + fragPrim): both NVuc must make S3 graphics blobs (the
+#    mesh's carries section kind 77, as the driver's own per-primitive mesh in pb35 and pb36's drawn export)
+TS "$t/prim" pair "$F/metal-src/meshobj.air" fragPrim mesh meshPrim 4,1,1
+for s in v f; do
+  n=$((n+1)); if "$t/sbt" gfx "$t/prim-$s.nvuc" "$t/prim-$s.bin" > /dev/null; then echo "  ok: prim-$s S3 blob"; else bad=$((bad+1)); echo "FAIL prim-$s: no S3 blob"; fi
+done
+echo "  prim links $(cat "$t/prim-f.links") twin $(cat "$t/prim.twin")"
 echo "check_shader: $n comparisons, $bad differ"
 [ "$bad" = 0 ]
