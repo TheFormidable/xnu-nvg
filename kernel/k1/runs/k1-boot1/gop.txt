@@ -1,0 +1,25 @@
+# K1 boot 1 (build5, 2026-12-04, boot 08:43:37Z): firmware framebuffer (GOP) and display data.
+# Sources: kernel log (IOPCIFamily, the fork's NVRMFB), ioreg (NVRMBootFB, display0/AppleDisplay, the GPU node),
+# system_profiler SPDisplaysDataType. Captured after the L2 failure; the framebuffer data are as published at boot.
+
+## Firmware framebuffer
+address      0x840000000 = BAR1 + 0 of 01:00.0 (kernel: "(IOPCIFamily) console relocated to 0x840000000", 08:43:49Z)
+resolution   1920 x 1080, 32 bpp (ARGB8888, "24-Bit Color" in system_profiler), 60 Hz in the published mode
+rowbytes     8192 (NVRMFB: "driver off - firmware framebuffer 1920x1080 rowbytes 8192 in BAR1 lights the screen")
+size         8847360 bytes = 8192 x 1080 = 8.44 MiB (NVRMBootFB "IOFBMemorySize"), i.e. the first 8.4 MiB of the
+             64 MiB BAR1 (BAR1 0x840000000-0x843ffffff; BAR3 follows at 0x844000000)
+published by NVRMBootFB (the fork's NVRMFB.kext from /Library/Extensions, IOProbeScore 25000, category IOFramebuffer)
+             on the K1 boot because -nvoff keeps the fork's NVRM off; the fork's driver itself stays off.
+mode         IOFBConfig IOFBModes ID 1, DM <80070000 38040000 00003c00 00000000 0b000000 ...>:
+             width 0x780 = 1920, height 0x438 = 1080, refresh 0x003c0000 = 60.0 Hz (16.16), flags 0xb; DF 3
+system_profiler: "VRAM (Total): 8 MB" = the boot framebuffer only; PCIe lane width x8; Main Display: Yes
+What happened to it: at 08:45:56-57Z (L2, first GPU open) GSP-RM booted and the screen froze on the last frame;
+             no pointer afterwards. The RM owns BAR1 from that point; nothing repaints the firmware framebuffer.
+
+## Connectors and display
+GPU node (01:00.0) properties "@0,connector-type" ... "@5,connector-type" = <00080000> (0x00000800) on all six
+             (device properties, not read from the card), "hda-gfx" = "onboard-1".
+display0 / AppleDisplay: DisplayVendorID 0x756e6b6e ('unkn'), DisplayProductID 0x717 (1815), DisplaySerialNumber 0,
+             IODisplayConnectFlags 0: the generic "unknown display" that IOGraphics makes for a boot framebuffer.
+EDID         none: the boot framebuffer exposes no DDC/EDID (no IODisplayEDID anywhere in ioreg on this boot).
+             The real connector map, DPCD and EDIDs need NVKMS (NVGDisplay) on an attached GPU.
