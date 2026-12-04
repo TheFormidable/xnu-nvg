@@ -543,7 +543,7 @@ enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
     if (nvgfb_flip_pending(d)) return fail(d, NVGFB_ERR_FLIP_BUSY, "light: flip pending");
 
     if (d->buf[0].width != m->width || d->buf[0].height != m->height || !d->buf[0].surf) {
-        s = nvgfb_buffer_alloc(d, &d->buf[0], m->width, m->height, d->buf[0].format, NV_TRUE);
+        s = nvgfb_buffer_alloc(d, &d->buf[0], m->width, m->height, d->buf[0].format, d->no_kernel_map ? NV_FALSE : NV_TRUE);
         if (s != NVGFB_OK) return s;
     }
     nvgfb_build_modeset(cfg, head, p->handle, &m->kmode, d->buf[0].surf, m->width, m->height, NV_TRUE);

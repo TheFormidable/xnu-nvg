@@ -385,6 +385,19 @@ int main(void)
     CHECK((changed & NVGFB_CHANGED_CONNECTION) && !(changed & NVGFB_CHANGED_ACTIVE));
     CHECK(nvgfb_enumerate(&D, &changed) == NVGFB_OK && changed == 0);
 
+    /* no_kernel_map (target on NVGRM): the scanout gets no KAPI kernel mapping, only the aperture's */
+    {
+        int maps0 = F.maps_live;
+        NvU32 di = 0, mi = D.disp[0].native;   /* the hotplug test above left no display active */
+        nvgfb_buffer_free(&D, &D.buf[0]);
+        CHECK(F.maps_live == maps0 - 1);
+        D.no_kernel_map = NV_TRUE;
+        CHECK(nvgfb_light(&D, di, mi) == NVGFB_OK && D.buf[0].surf && D.buf[0].kva == NULL && F.maps_live == maps0 - 1);
+        nvgfb_buffer_free(&D, &D.buf[0]);
+        D.no_kernel_map = NV_FALSE;
+        CHECK(nvgfb_light(&D, di, mi) == NVGFB_OK && D.buf[0].kva != NULL && F.maps_live == maps0);
+    }
+
     /* teardown releases everything */
     nvgfb_close(&D);
     CHECK(F.mem_live == 0 && F.surf_live == 0 && F.maps_live == 0 && F.owner == 0 && F.dev_frees == 1);

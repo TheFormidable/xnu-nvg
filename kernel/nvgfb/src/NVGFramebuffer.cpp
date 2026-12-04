@@ -196,6 +196,9 @@ bool NVGFramebuffer::start(IOService *provider)
     }
     fD = (struct nvgfb_dev *)IOMallocZero(sizeof *fD);
     if (!fD) return false;
+#if !NVGFB_KAPI_ABI_NULLMOTH
+    fD->no_kernel_map = NV_TRUE;   /* one BAR1 mapping per scanout: the aperture's (BAR1 is 64 MiB on the 5050 under K1) */
+#endif
 #if NVGFB_KAPI_ABI_NULLMOTH
     {   /* the fork publishes nvfbheads nubs; F1 drives one display: nub 0 only (one KAPI owner per GPU) */
         OSNumber *idx = OSDynamicCast(OSNumber, provider->getProperty("fb-index"));
@@ -476,8 +479,8 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
           di, fD->head, m->width, m->height, m->refresh_mhz / 1000, m->refresh_mhz % 1000, fD->buf[0].pitch, fD->buf[0].size);
     fHead = (SInt32)fD->head;
     fLit = true;
-    clearFront();
     if (!publishAperture()) { FBLOG("no BAR1 range for the scanout: WindowServer cannot draw"); return kIOReturnNoResources; }
+    clearFront();   /* through the KAPI kernel mapping (bridge) or the aperture itself (target) */
     if (fTable.framebufferConsoleDisabled) fTable.framebufferConsoleDisabled(fD->dev);   /* GOP console no longer shown */
     vblankRegister();
     return kIOReturnSuccess;
@@ -486,14 +489,21 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
 void NVGFramebuffer::clearFront()
 {
     struct nvgfb_buffer *b = &fD->buf[fD->flip.front];
-    if (!b->kva) return;
+    void *va = b->kva;
+    IOMemoryMap *map = nullptr;
+    if (!va && fAperture) {   /* target: a CPU mapping of the BAR1 range already published, no second BAR1 mapping */
+        map = fAperture->createMappingInTask(kernel_task, 0, kIOMapAnywhere | kIOMapWriteCombineCache);
+        va = map ? (void *)map->getVirtualAddress() : nullptr;
+    }
+    if (!va) { FBLOG("scanout not cleared: no CPU mapping"); return; }
     int pattern = 0;
     if (PE_parse_boot_argn("nvgfbpattern", &pattern, sizeof pattern) && pattern == 1) {
-        nvgfb_pattern(b->kva, b->pitch, b->width, b->height);
+        nvgfb_pattern(va, b->pitch, b->width, b->height);
         FBLOG("test pattern drawn on the scanout (nvgfbpattern=1)");
     } else {
-        bzero(b->kva, (size_t)b->pitch * b->height);
+        bzero(va, (size_t)b->pitch * b->height);
     }
+    if (map) map->release();
 }
 
 bool NVGFramebuffer::publishAperture()
