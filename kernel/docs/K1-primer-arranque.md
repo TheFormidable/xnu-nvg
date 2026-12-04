@@ -319,3 +319,24 @@ INFO y no sale en un build de producción, así que la capa registra ella misma 
 error: `NVRM: console: phys … WxH pitch …; BAR1 … BAR2 …: <veredicto>`, más la miga `console`. El autodump la recoge
 con el resto de líneas NVRM. En el Mac aún hay que comprobar que `PE_Video.v_baseAddr` (vía `getConsoleInfo`) es la
 dirección física de BAR1 (0x840000000 en la 5050) cuando el RM pregunta.
+
+## 13. Quinto arranque K1 (2026-12-04 16:47Z, build9 + display-out11 + NVGAControl)
+
+Por primera vez `rm_init_adapter` terminó bien: miga `12 gpu-init-ok`, estado `ready`, sin Xid ni FLR, y la sesión
+remota funcionó dentro del arranque. NVKMS abrió la GPU y falló en `__nvPushTestPushBuffer` ("Failed to initialize
+DMA"): su canal no consumió un NOP en 10 s y devolvió la consola sin modeset, así que la pantalla siguió negra. La
+escalera en vivo (L1–L5) dio la causa probable: BAR1 mide **64 MiB** (0x840000000) y, con 16 MiB de VRAM mapeados por
+BAR1, todas las lecturas devuelven **0xbad0ac00** y las escrituras se pierden; con 64 MiB el RM ni siquiera encuentra
+espacio virtual en BAR1. USERD y el doorbell de NVKMS van por BAR1, por eso el canal no avanza. El OpenCore del stick
+tiene `Booter > Quirks > ResizeAppleGpuBars = 0` (los BAR al mínimo que admite la tarjeta, 64 MiB). El driver de
+NullMoth, la única configuración probada en esta tarjeta, agranda BAR1 a 8 GiB antes de arrancar la GPU.
+
+### D-K31. Tamaño de BAR1
+
+- La capa registra en cada sonda, a nivel de error, el BAR1 y lo que dice la capacidad Resizable BAR (tamaño en vigor
+  y tamaños que ofrece), más la miga `bar1-mb`. Solo lee.
+- `k1_usb.sh k1 … --applebars N` cambia `ResizeAppleGpuBars` en el stick (-1: el tamaño del firmware; N: como mucho
+  2^N MiB). `uvm` devuelve el valor anterior. El primer intento es `--applebars -1`, para que macOS vea BAR1 tal como
+  lo deja el firmware.
+- Si eso no basta (BIOS sin Resizable BAR), el siguiente paso es que NVGRM redimensione BAR1 él mismo con esa
+  capacidad, antes de iniciar el RM, como hace `nv_resize_pcie_bars()` en Linux.

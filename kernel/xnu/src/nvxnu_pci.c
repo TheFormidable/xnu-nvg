@@ -330,3 +330,38 @@ void NV_API_CALL os_pci_trigger_flr(void *handle)
     else if (rc != 0)
         nv_printf(NV_DBG_ERRORS, "NVRM: %s() PCI FLR might have failed\n", __FUNCTION__);
 }
+
+/* K1 (D-K31): what the Resizable BAR capability (PCIe 7.8.6, extended capability 0x15) says about one BAR. In the
+ * fifth K1 boot BAR1 was 64 MiB and every read through it returned 0xbad0ac00 while the NullMoth driver, which runs
+ * this card, always resizes BAR1 to 8 GiB first. Nothing is written here: the record says which sizes the card offers
+ * and which one is in force, so the next boot shows whether the BAR1 size is what differs. sizes bit k = 2^k MiB. */
+NvBool nvxnu_pci_rebar(void *h, NvU32 bar, NvU32 *sizes, NvU32 *current_log2_mb)
+{
+    NvU32 off = EXT_CAP_START, hdr, ctrl, cap, n, e, i;
+
+    for (i = 0; i < EXT_CAP_MAX_ITER; i++) {
+        if (off < EXT_CAP_START || off >= CFG_MAX || (off & 3u) != 0)
+            return NV_FALSE;
+        if (nvxnu_kpi_pci_cfg_read(h, off, 4, &hdr) != 0 || hdr == 0xffffffffu)
+            return NV_FALSE;
+        if ((hdr & 0xffffu) == 0x15u)
+            break;
+        off = hdr >> 20;
+        if (off == 0)
+            return NV_FALSE;
+    }
+    if (i == EXT_CAP_MAX_ITER || nvxnu_kpi_pci_cfg_read(h, off + 8, 4, &ctrl) != 0)
+        return NV_FALSE;
+    n = (ctrl >> 5) & 7u;  /* number of resizable BARs, in the first control register */
+    for (e = 0; e < n && e < 6; e++) {
+        if (nvxnu_kpi_pci_cfg_read(h, off + 8 + 8 * e, 4, &ctrl) != 0 ||
+            nvxnu_kpi_pci_cfg_read(h, off + 4 + 8 * e, 4, &cap) != 0)
+            return NV_FALSE;
+        if ((ctrl & 7u) == bar) {
+            *sizes = (cap >> 4) & 0x0fffffffu;
+            *current_log2_mb = (ctrl >> 8) & 0x3fu;
+            return NV_TRUE;
+        }
+    }
+    return NV_FALSE;
+}
