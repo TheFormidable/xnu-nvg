@@ -596,11 +596,13 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
     if (rr_ok) {
         RUN("DLSS RR create 960x540->1920x1080 Quality", nvg_ngx_probe_rr_create(cmd, 960, 540, 1920, 1080, 2, (1 << 1) | (1 << 6)));
         if (r != 1) rr_ok = 0;
-        for (int i = 0; rr_ok && i < 4; i++) {
+        /* RR is a temporal denoiser: NVG_RR_FRAMES (default 4, at most 64) frames, judged on the last one only */
+        int rrn = getenv("NVG_RR_FRAMES") ? atoi(getenv("NVG_RR_FRAMES")) : 4; if (rrn < 1 || rrn > 64) rrn = 4;
+        for (int i = 0; rr_ok && i < rrn; i++) {
             char l[64]; snprintf(l, sizeof l, "DLSS RR eval pattern #%d", i);
             RUN(l, nvg_ngx_probe_rr_eval(cmd, 1, i == 0));
             if (r != 1 || nvg_ngx_probe_rr_stats(&st)) { rr_ok = 0; break; }
-            if (!ngx_stats_ok(l, &st, 0.10f) && i == 3) rr_ok = 0;
+            if (!ngx_stats_ok(l, &st, 0.10f) && i == rrn - 1) rr_ok = 0;
         }
         nvg_ngx_probe_rr_release();
     }

@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
-static int base_value=1,late_value=2,calls,refuse,reentered;
+static int base_value=1,late_value=2,calls,refuse,reentered,with_path;
 static unsigned char image[8192],base_image[8192];
 static struct nvg_phdr ph[2];
 static void *seen_handle;
@@ -18,7 +18,16 @@ static int loader(unsigned id){
     assert(!nvg_link_dynamic(id,(uintptr_t)image+4096));
     assert(!nvg_link_export_sized(id,"late_value","",(uintptr_t)&late_value,4));
     int k=0;nvg_dl_iterate_phdr(cb,&k);assert(k==0);
+    if(with_path){
+        assert(nvg_link_late_path(id,"drv/libopt.so.1.0")==22);          /* relative */
+        assert(nvg_link_late_path(id,"/drv/libopt.so.1")==22);           /* leaf is not the module name */
+        assert(nvg_link_late_path(id,"/drv/libopt.so.1.0/")==22);
+        assert(nvg_link_late_path(1,"/drv/base.so")==22);                /* not a deferred module */
+        assert(!nvg_link_late_path(id,"/drv dir/t\xc3\xadtulo/libopt.so.1.0"));
+        assert(nvg_link_late_path(id,"/other/libopt.so.1.0")==22);       /* once */
+    }
     assert(!nvg_link_publish(id));
+    if(with_path)assert(nvg_link_late_path(id,"/x/libopt.so.1.0")==22);   /* published: too late */
     assert(nvg_link_publish(id)==22);
     /* its initialiser may dlopen itself (recursive load lock, already published) */
     seen_handle=nvg_dlopen("libopt.so.1",2);assert(seen_handle);reentered=1;
@@ -70,6 +79,22 @@ int main(void){
     struct nvg_dl_info di;assert(nvg_dladdr(image+16,&di)&&!strcmp(di.fname,"libopt.so.1.0"));
     struct nvg_dl_info d2;void *lm=NULL;assert(nvg_dladdr1(image+16,&d2,&lm,2)&&lm);
     struct nvg_link_map *m=lm;assert(m->prev&&!m->next&&m->prev->next==m);
+    /* Stage 149: a published real path is what dladdr and the link_map report; names and dlopen rules stay */
+    nvg_link_reset();calls=0;reentered=0;with_path=1;
+    assert(!nvg_link_register(1,"base.so","base.so"));
+    assert(!nvg_link_image(1,(uintptr_t)base_image,sizeof base_image,ph,2));
+    assert(!nvg_link_dynamic(1,(uintptr_t)base_image+4096));
+    assert(!nvg_link_defer(2,"libopt.so.1.0","libopt.so.1",loader));
+    assert(nvg_link_late_path(2,"/drv/libopt.so.1.0")==22);   /* before freeze */
+    assert(!nvg_link_freeze());
+    assert(nvg_link_late_path(2,"/drv/libopt.so.1.0")==22);   /* pending but not being loaded: no image yet */
+    void *hp=nvg_dlopen("libopt.so.1",2);assert(hp&&calls==1);
+    assert(nvg_dladdr(image+16,&di)&&!strcmp(di.fname,"/drv dir/t\xc3\xadtulo/libopt.so.1.0"));
+    assert(nvg_dladdr1(image+16,&d2,&lm,2)&&!strcmp(((struct nvg_link_map*)lm)->name,"/drv dir/t\xc3\xadtulo/libopt.so.1.0"));
+    k=0;nvg_dl_iterate_phdr(cb,&k);assert(k==1);   /* dl_iterate_phdr name unchanged */
+    assert(!nvg_dlopen("/drv dir/t\xc3\xadtulo/libopt.so.1.0",2));   /* absolute names stay refused */
+    assert(nvg_dlopen("libopt.so.1.0",2)==hp);
+    with_path=0;
     /* a refused load stays refused, the loader is not retried */
     nvg_link_reset();calls=0;refuse=1;
     assert(!nvg_link_register(1,"base.so","base.so"));
