@@ -66,3 +66,14 @@ dispatched, checked and exported. In the cloud the exports say which state words
 subgroups and a 3-D local size, and which NVuc sections carry them (MetalTest's NVuc show kind 24 with threadgroup
 memory and 23/55/58/83 with subgroup operations). Until then `native/inproc/nvg_s3_blob.c` refuses any NVuc with a
 section kind no export has shown.
+
+## pb19: keys donated by the driver (option (a) of metal/docs/03, pending Isaac's decision)
+
+The driver takes a binary only with a key it made (pb7 w3, pb11), but one key per stage slot carries any content
+(pb13), and several binaries share it (pb18). `native/inproc/nvg_s3_keys.c` gets those keys once per device: a
+trivial compute pipeline and a trivial vertex+fragment pipeline (`nvg_s3_donor_spv.h`, from
+`native/inproc/gen_s3_donor_spv.sh`) with CAPTURE_DATA, their binaries exported, never run; only the 20-byte keys are
+kept, filed by slot and checked, and saved with the driver's global key so another driver makes the file stale.
+`pb-donor-run.sh pb19 60`: d1 donates and runs m1/m2 (m2 entirely air2nvvm, +200000) with the donor compute key;
+d2 and d3 read d1's file in other processes (hp graphics pair; m2 then m1); d4 donates again to see whether the keys
+are the same bytes. After a reboot, `pb-donor-run.sh pb19b 60 runs/pb19/d1/donor.keys` adds d5: keys of another boot.

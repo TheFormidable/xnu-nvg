@@ -67,6 +67,10 @@ Window n19:
 
     NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n19l s145/air2nvvm-run.sh n19 900 --tests-only
 
+Window n19 (2026-12-04 04:51Z, 6684cd5): guard clean (WS 204, Xid 0), suite without FAIL, 80 substitutions, all
+rc=0, no .ips. visible_function_table PASS (two visible functions called through a table, 1024 exact) with our
+visibleCaller (#99, 33 layout words spliced).
+
 ### Payload round 18 (tessVert: tessellation evaluation)
 
 tessVert is a post-tessellation vertex function (`[[patch(quad, 4)]]`), which MetalTest's SPIR-V gives the ICD as a

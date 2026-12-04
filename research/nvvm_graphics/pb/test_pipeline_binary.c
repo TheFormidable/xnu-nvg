@@ -29,6 +29,9 @@
  *       the driver's state block for kernels pb2-pb7 never had (pb8), which nvg_s3_state_compute must reproduce
  *   P11 (NVG_PB_GFX=1, alone after P0; 2: P12 alone, from an earlier process's files) graphics: g.vert/g.frag into a 64x64 R32_UINT target, from SPIR-V with
  *       CAPTURE_DATA, drawn and checked, exported as gfx-<i>.{key,bin}; P12 the same pipeline from those files, no modules
+ *   P13 (NVG_PB_DONOR=1, before the other branches; pb19) nvg_s3_keys_donate: the driver's own keys for trivial compute,
+ *       vertex and fragment shaders, written as donor.keys; 2: donor.keys of an earlier process, checked against the
+ *       global key. P8 and P12 then give each binary the donor key of its slot instead of its file's key
  *   P5  (NVG_PB_IN=<prefix>, reading <prefix>.key and <prefix>.bin) a pipeline from that binary alone (stage module
  *       VK_NULL_HANDLE when NVG_PB_NOSPIRV=1); dispatch mul 3, add 1, expecting g*3 + 1 + NVG_PB_BIAS
  *
@@ -44,6 +47,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "pb_spv.h"
+#include "nvg_s3_keys.h"
 
 #ifndef VK_KHR_pipeline_binary
 #error "these Vulkan headers have no VK_KHR_pipeline_binary (set NVG_VULKAN_INCLUDE to newer headers)"
@@ -57,6 +61,20 @@ typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static void hex(const char *label, const uint8_t *p, size_t n) {
     printf("%s=", label); for (size_t i = 0; i < n; i++) printf("%02x", p[i]); printf("\n");
+}
+/* P13 (NVG_PB_DONOR): keys donated by the driver for trivial shaders (nvg_s3_keys.c). When set, P8 and P12 hand the
+ * driver each binary with the donor key of that binary's slot instead of the key in its file */
+static struct nvg_s3_keys donor_keys; static int have_donor;
+static void donor_key(const char *ph, void *kb, size_t kn) {
+    if (!have_donor || kn != NVG_S3_KEY_SIZE) return;
+    const uint8_t *b = kb; uint32_t slot = (uint32_t)b[16] | (uint32_t)b[17] << 8 | (uint32_t)b[18] << 16 | (uint32_t)b[19] << 24;
+    for (int i = 0; i < NVG_S3_KEY_COUNT; i++)
+        if (!memcmp(donor_keys.key[i] + 16, b + 16, 4)) {
+            memcpy(kb, donor_keys.key[i], NVG_S3_KEY_SIZE);
+            printf("%s slot %u: donor key ", ph, slot); hex("key", donor_keys.key[i], NVG_S3_KEY_SIZE);
+            return;
+        }
+    printf("%s slot %u: no donor key, file key kept\n", ph, slot);
 }
 static int save(const char *path, const void *p, size_t n) {
     FILE *f = fopen(path, "wb"); if (!f) return -1;
@@ -403,6 +421,7 @@ reimport:;
         snprintf(path, sizeof path, "%s-%u.key", gin, i); void *kb = load(path, &kn);
         snprintf(path, sizeof path, "%s-%u.bin", gin, i); buf2[i] = load(path, &dn);
         if (!kb || !buf2[i] || kn > VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR) FAIL("P12 read %s-%u", gin, i);
+        donor_key("P12", kb, kn);
         printf("P12 binary %u from %s (%zu bytes)\n", i, path, dn);
         k2[i] = (VkPipelineBinaryKeyKHR){ VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR, NULL, (uint32_t)kn };
         memcpy(k2[i].key, kb, kn); free(kb);
@@ -481,6 +500,7 @@ static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevic
         snprintf(path, sizeof path, "%s.key", in); kb = load(path, &kn);
         snprintf(path, sizeof path, "%s.bin", in); db = load(path, &dn);
         if (!kb || !db || kn > VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR) FAIL("P8 read %s.{key,bin}", in);
+        donor_key("P8", kb, kn);
         VkPipelineBinaryKeyKHR k = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR, NULL, (uint32_t)kn };
         memcpy(k.key, kb, kn);
         scan("P8 input", db, dn);
@@ -721,6 +741,35 @@ int main(int argc, char **argv) {
     } else if (in || injin) FAIL("NVG_PB_IN and NVG_PB_INJ_IN need pipeline binaries");
     struct pbfns pbfn = { CreatePipelineBinariesKHR, GetPipelineBinaryDataKHR, ReleaseCapturedPipelineDataKHR, DestroyPipelineBinaryKHR,
                           GetPipelineKeyKHR };
+    if (getenv("NVG_PB_DONOR") && atoi(getenv("NVG_PB_DONOR"))) {
+        /* P13 (pb19): 1 = donate the keys in this process (nvg_s3_keys_donate) and write donor.keys and donor-<slot>.key;
+         * 2 = read donor.keys of an earlier process (or boot) and check it against this driver's global key. Then the
+         * other branches below run with those keys in place of their files' keys */
+        int mode = atoi(getenv("NVG_PB_DONOR")); VkResult vr = VK_SUCCESS; int st;
+        if (!pbok) FAIL("P13 needs pipeline binaries");
+        t0 = now_ms();
+        if (mode == 1) {
+            st = nvg_s3_keys_donate(dev, GetDeviceProcAddr, &donor_keys, &vr);
+            printf("P13 donate rc=%d vk=%d in %.3f ms\n", st, vr, now_ms() - t0);
+            if (st) FAIL("P13 donate %d", st);
+            uint8_t file[128]; size_t fn = nvg_s3_keys_serialize(&donor_keys, file, sizeof file);
+            if (fn > sizeof file || save("donor.keys", file, fn)) FAIL("P13 write donor.keys");
+            for (int i = 0; i < NVG_S3_KEY_COUNT; i++) {
+                char kn[32]; snprintf(kn, sizeof kn, "donor-%u.key", (unsigned)donor_keys.key[i][16]);
+                if (save(kn, donor_keys.key[i], NVG_S3_KEY_SIZE)) FAIL("P13 write %s", kn);
+            }
+        } else {
+            struct nvg_s3_keys now; size_t fn = 0; uint8_t *file = load("donor.keys", &fn);
+            if (!file) FAIL("P13 read donor.keys");
+            if ((st = nvg_s3_keys_global(dev, GetDeviceProcAddr, &now, &vr))) FAIL("P13 global key %d vk=%d", st, vr);
+            st = nvg_s3_keys_parse(file, fn, &now, &donor_keys); free(file);
+            printf("P13 donor.keys parse rc=%d (4 = stale: another global key)\n", st);
+            if (st) FAIL("P13 donor.keys %d", st);
+        }
+        hex("P13 global", donor_keys.global, donor_keys.global_size);
+        for (int i = 0; i < NVG_S3_KEY_COUNT; i++) { char l[32]; snprintf(l, sizeof l, "P13 key %d", i); hex(l, donor_keys.key[i], NVG_S3_KEY_SIZE); }
+        have_donor = 1;
+    }
     if (getenv("NVG_PB_GFX") && atoi(getenv("NVG_PB_GFX"))) {   /* pb12: graphics pipeline binaries only */
         bad = p11(&c, GetDeviceProcAddr, &mp, &pbfn, atoi(getenv("NVG_PB_GFX")));
         DestroyDevice(dev, NULL);
