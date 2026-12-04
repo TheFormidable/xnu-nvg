@@ -39,6 +39,10 @@ if [ "$(uname -s)" = Darwin ]; then  # D-K17: the XNU side only compiles against
   if xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -mkernel -I "$X/include" -Wall -Werror \
        -c "$X/kpi/nvxnu_kpi_xnu.c" -o "$O/obj/nvxnu_kpi_xnu.o" 2>>"$O/errors.log"
   then n=$((n+1)); else fail=$((fail+1)); echo "$X/kpi/nvxnu_kpi_xnu.c" >> "$O/failed.txt"; fi
+  if xcrun clang++ -arch x86_64 -mmacosx-version-min=13.0 -mkernel -std=gnu++17 -fno-rtti -fno-exceptions \
+       -fapple-kext -I "$X/include" -Wall -Werror \
+       -c "$X/kpi/nvxnu_kpi_iokit.cpp" -o "$O/obj/nvxnu_kpi_iokit.o" 2>>"$O/errors.log"
+  then n=$((n+1)); else fail=$((fail+1)); echo "$X/kpi/nvxnu_kpi_iokit.cpp" >> "$O/failed.txt"; fi
 fi
 echo "K0E layer compiled $n failed $fail"
 for o in "$O"/obj/*.o; do "${NM[@]}" --defined-only -g "$o"; done | awk '{print $NF}' | sed 's/^_//' | sort -u > "$O/layer-defined.txt"

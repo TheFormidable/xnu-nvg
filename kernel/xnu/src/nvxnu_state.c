@@ -115,6 +115,23 @@ void NV_API_CALL nv_destroy_nano_timer(nv_state_t *nv, nv_nano_timer_t *t)
 
 /* --- GPU state ----------------------------------------------------------------------------------------------- */
 
+static nvxnu_gpu_t *gpus;     /* every GPU between nvxnu_gpu_init and nvxnu_gpu_fini */
+static void *gpus_lock;       /* kpi spin lock, created with the first GPU (thread context) */
+static nvxnu_gpu_t ctl_gpu;   /* the control device, Linux's nv_ctl_device */
+
+static NvU64 gpus_take(void)
+{
+    int prev = nvxnu_kpi_set_interrupts(0);
+    nvxnu_kpi_spin_lock(gpus_lock);
+    return (NvU64)prev;
+}
+
+static void gpus_drop(NvU64 prev)
+{
+    nvxnu_kpi_spin_unlock(gpus_lock);
+    nvxnu_kpi_set_interrupts((int)prev);
+}
+
 NV_STATUS nvxnu_gpu_init(nvxnu_gpu_t *gpu, void *os_device, NvU32 minor)
 {
     gpu->os_device = os_device;
@@ -127,11 +144,45 @@ NV_STATUS nvxnu_gpu_init(nvxnu_gpu_t *gpu, void *os_device, NvU32 minor)
         nvxnu_gpu_fini(gpu);
         return NV_ERR_NO_MEMORY;
     }
+    if (minor != NVXNU_MINOR_CONTROL) {
+        NvU64 s;
+
+        if (gpus_lock == NULL && (gpus_lock = nvxnu_kpi_spin_alloc()) == NULL) {
+            nvxnu_gpu_fini(gpu);
+            return NV_ERR_NO_MEMORY;
+        }
+        gpu->nv.queue = nvxnu_workq_create();  /* Linux gives each GPU its own nv_kthread_q */
+        if (gpu->nv.queue == NULL) {
+            nvxnu_gpu_fini(gpu);
+            return NV_ERR_OPERATING_SYSTEM;
+        }
+        s = gpus_take();
+        gpu->next = gpus;
+        gpus = gpu;
+        gpus_drop(s);
+    }
     return NV_OK;
 }
 
 void nvxnu_gpu_fini(nvxnu_gpu_t *gpu)
 {
+    if (gpus_lock != NULL) {
+        nvxnu_gpu_t **pp;
+        NvU64 s = gpus_take();
+
+        for (pp = &gpus; *pp != NULL; pp = &(*pp)->next) {
+            if (*pp == gpu) {
+                *pp = gpu->next;
+                break;
+            }
+        }
+        gpus_drop(s);
+    }
+    gpu->next = NULL;
+    if (gpu->nv.queue != NULL) {
+        nvxnu_workq_destroy(gpu->nv.queue);
+        gpu->nv.queue = NULL;
+    }
     if (gpu->rc_timer != NULL) {
         gpu->nv.rc_timer_enabled = 0;
         nvxnu_kpi_timer_cancel_wait(gpu->rc_timer);
@@ -141,6 +192,31 @@ void nvxnu_gpu_fini(nvxnu_gpu_t *gpu)
     if (gpu->mmap_lock != NULL)
         os_free_semaphore(gpu->mmap_lock);
     gpu->mmap_lock = NULL;
+}
+
+nv_state_t *NV_API_CALL nv_get_adapter_state(NvU32 domain, NvU8 bus, NvU8 slot)
+{
+    nvxnu_gpu_t *g;
+    NvU64 s;
+
+    if (gpus_lock == NULL)
+        return NULL;
+    s = gpus_take();
+    for (g = gpus; g != NULL; g = g->next)
+        if (g->nv.pci_info.domain == domain && g->nv.pci_info.bus == bus && g->nv.pci_info.slot == slot)
+            break;
+    gpus_drop(s);
+    return g != NULL ? &g->nv : NULL;
+}
+
+nv_state_t *NV_API_CALL nv_get_ctl_state(void)
+{
+    return &ctl_gpu.nv;
+}
+
+nvxnu_gpu_t *nvxnu_ctl_gpu(void)
+{
+    return &ctl_gpu;
 }
 
 NvU32 NV_API_CALL nv_get_dev_minor(nv_state_t *nv)
@@ -226,6 +302,7 @@ nvxnu_file_t *nvxnu_file_open(nvxnu_gpu_t *gpu, NvS32 id)
     f->id = id;
     f->gpu = gpu;
     f->refs = 1;
+    f->pid = nvxnu_kpi_current_pid();
     f->fp_lock = nvxnu_kpi_spin_alloc();
     f->file_va_lock = os_alloc_rwlock();
     if (f->fp_lock == NULL || f->file_va_lock == NULL) {
@@ -290,6 +367,51 @@ nv_file_private_t *NV_API_CALL nv_get_file_private(NvS32 fd, void **os_private)
 void NV_API_CALL nv_put_file_private(void *os_private)
 {
     file_unref(os_private);
+}
+
+nv_state_t *NV_API_CALL nv_get_state_ptr_from_nvfp(nv_file_private_t *nvfp)
+{
+    if (nvfp == NULL || nvxnu_file_of(nvfp)->gpu == NULL)
+        return NULL;
+    return &nvxnu_file_of(nvfp)->gpu->nv;
+}
+
+/* Linux asks whether the calling process holds an open file of this GPU; here, an open RMT connection. */
+NvBool NV_API_CALL nv_is_gpu_accessible(nv_state_t *nv)
+{
+    unsigned int pid = nvxnu_kpi_current_pid();
+    nvxnu_file_t *f;
+    NvU64 s;
+
+    if (files_lock == NULL)
+        return NV_FALSE;
+    s = files_take();
+    for (f = files; f != NULL; f = f->next)
+        if (f->pid == pid && f->gpu == nvxnu_gpu_of(nv))
+            break;
+    files_drop(s);
+    return f != NULL ? NV_TRUE : NV_FALSE;
+}
+
+/* os_info is what the RMT glue hands the RM as the client's OS information: the connection (nvxnu_file_t), where
+ * Linux hands the struct file. It matches when it is an open connection of this GPU. */
+NvBool NV_API_CALL nv_match_gpu_os_info(nv_state_t *nv, void *os_info)
+{
+    nvxnu_file_t *f;
+    NvBool match = NV_FALSE;
+    NvU64 s;
+
+    if (os_info == NULL || files_lock == NULL)
+        return NV_FALSE;
+    s = files_take();
+    for (f = files; f != NULL; f = f->next) {
+        if (f == os_info) {
+            match = (f->gpu == nvxnu_gpu_of(nv)) ? NV_TRUE : NV_FALSE;
+            break;
+        }
+    }
+    files_drop(s);
+    return match;
 }
 
 nv_alloc_mapping_list_node_t **NV_API_CALL nv_acquire_file_va(nv_file_private_t *nvfp, NvBool bWrite)

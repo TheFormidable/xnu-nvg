@@ -22,6 +22,7 @@ typedef struct nvxnu_gpu {
     NvBool     all_mappings_revoked;
 
     void      *rc_timer;        /* kpi timer: rm_run_rc_callback once a second while enabled */
+    struct nvxnu_gpu *next;     /* device list (nv_get_adapter_state), GPUs only */
 } nvxnu_gpu_t;
 
 typedef struct nvxnu_event_node {
@@ -34,6 +35,7 @@ typedef struct nvxnu_file {
     NvS32               id;     /* the RMT connection index user space names it by ("fd" for the RM) */
     nvxnu_gpu_t        *gpu;
     NvS32               refs;   /* the connection itself + nv_get_file_private lookups */
+    unsigned int        pid;    /* the process that opened it (nv_is_gpu_accessible) */
     struct nvxnu_file  *next;   /* connection table */
 
     void               *fp_lock;    /* kpi spin lock, taken with interrupts disabled (nv_post_event may be atomic) */
@@ -47,9 +49,12 @@ typedef struct nvxnu_file {
 static inline nvxnu_gpu_t *nvxnu_gpu_of(nv_state_t *nv) { return (nvxnu_gpu_t *)nv; }
 static inline nvxnu_file_t *nvxnu_file_of(nv_file_private_t *f) { return (nvxnu_file_t *)f; }
 
-/* Used by the kext's device and user-client glue (later slices). Thread context. */
+/* Used by the kext's device and user-client glue (later slices). Thread context.
+ * nvxnu_gpu_init of a GPU (minor < NVXNU_MINOR_CONTROL) adds it to the device list and gives it its own work queue;
+ * the control device is the layer's own (nv_get_ctl_state), set up with minor NVXNU_MINOR_CONTROL. */
 NV_STATUS nvxnu_gpu_init(nvxnu_gpu_t *gpu, void *os_device, NvU32 minor);
 void      nvxnu_gpu_fini(nvxnu_gpu_t *gpu);
+nvxnu_gpu_t *nvxnu_ctl_gpu(void);  /* the control device's state, for its nvxnu_gpu_init at kext start */
 nvxnu_file_t *nvxnu_file_open(nvxnu_gpu_t *gpu, NvS32 id);
 void      nvxnu_file_close(nvxnu_file_t *file);  /* drops the connection's reference */
 /* The RMT event wait (selector 6): 0 an event is queued, 1 interrupted, 2 timed out. */

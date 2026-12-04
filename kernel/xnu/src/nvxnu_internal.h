@@ -41,6 +41,14 @@ void nvxnu_logf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void *nvxnu_malloc(unsigned long long size);
 void  nvxnu_free(void *p);
 
+/* Work queues (nvxnu_workq.c). The global queue lives from nvxnu_layer_init to nvxnu_layer_fini; a GPU makes its
+ * own with nvxnu_workq_create. Thread context. */
+struct os_work_queue;
+struct os_work_queue *nvxnu_workq_create(void);
+void nvxnu_workq_destroy(struct os_work_queue *q);
+int  nvxnu_workq_init(void);
+void nvxnu_workq_fini(void);
+
 /* Shared busy/sleep delay with Linux's nv_sleep_ms semantics. */
 int nvxnu_sleep_ms(unsigned int ms);  /* 0 ok, -1 over the ISR limit */
 

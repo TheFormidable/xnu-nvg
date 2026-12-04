@@ -271,3 +271,72 @@ void nvxnu_kpi_timer_free(void *timer)
     pthread_cond_destroy(&t->c);
     free(t);
 }
+
+/* --- PCI: one configuration space the test fills in (domain 0, bus 1, slot 0, function 0). It holds only the
+ * bytes the test writes; it is a fixture for the layer's configuration-space code, not a GPU. ------------------ */
+unsigned char nvxnu_host_pci_cfg[4096];
+int nvxnu_host_pci_present;
+int nvxnu_host_notebook;
+
+void *nvxnu_kpi_pci_find(unsigned int domain, unsigned int bus, unsigned int slot, unsigned int function,
+                         unsigned short *vendor, unsigned short *device)
+{
+    if (!nvxnu_host_pci_present || domain != 0 || bus != 1 || slot != 0 || function != 0)
+        return NULL;
+    *vendor = (unsigned short)(nvxnu_host_pci_cfg[0] | nvxnu_host_pci_cfg[1] << 8);
+    *device = (unsigned short)(nvxnu_host_pci_cfg[2] | nvxnu_host_pci_cfg[3] << 8);
+    return nvxnu_host_pci_cfg;
+}
+
+int nvxnu_kpi_pci_cfg_read(void *dev, unsigned int offset, unsigned int size, unsigned int *value)
+{
+    unsigned char *c = dev;
+    unsigned int i, v = 0;
+    if (dev == NULL || offset + size > sizeof(nvxnu_host_pci_cfg) || (offset & (size - 1)) != 0)
+        return -1;
+    for (i = 0; i < size; i++) v |= (unsigned int)c[offset + i] << (8 * i);
+    *value = v;
+    return 0;
+}
+
+int nvxnu_kpi_pci_cfg_write(void *dev, unsigned int offset, unsigned int size, unsigned int value)
+{
+    unsigned char *c = dev;
+    unsigned int i;
+    if (dev == NULL || offset + size > sizeof(nvxnu_host_pci_cfg) || (offset & (size - 1)) != 0)
+        return -1;
+    for (i = 0; i < size; i++) c[offset + i] = (unsigned char)(value >> (8 * i));
+    return 0;
+}
+
+void nvxnu_kpi_pci_release_all(void) { }
+
+/* --- kernel threads: detached pthreads --- */
+struct host_thread { void (*fn)(void *); void *arg; };
+static void *host_thread_main(void *p)
+{
+    struct host_thread t = *(struct host_thread *)p;
+    free(p);
+    t.fn(t.arg);
+    return NULL;
+}
+int nvxnu_kpi_thread_start(void (*fn)(void *arg), void *arg)
+{
+    pthread_t th;
+    pthread_attr_t a;
+    struct host_thread *t = malloc(sizeof(*t));
+    int r;
+    if (t == NULL) return -1;
+    t->fn = fn; t->arg = arg;
+    pthread_attr_init(&a);
+    pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+    r = pthread_create(&th, &a, host_thread_main, t);
+    pthread_attr_destroy(&a);
+    if (r != 0) { free(t); return -1; }
+    return 0;
+}
+unsigned long long nvxnu_kpi_thread_id(void) { return (unsigned long long)gettid(); }
+
+/* --- platform --- */
+int nvxnu_kpi_is_notebook(void) { return nvxnu_host_notebook; }
+const char *nvxnu_kpi_os_version_string(void) { return "host conformance"; }

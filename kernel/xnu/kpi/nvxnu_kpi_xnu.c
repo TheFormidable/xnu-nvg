@@ -347,3 +347,39 @@ int nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size)
     buf[0] = '\0';
     return PE_parse_boot_argn(name, buf, (int)size) ? 1 : 0;
 }
+
+/* --- kernel threads: a kernel_thread_start thread that terminates itself when fn returns ---------------------- */
+
+struct nvxnu_thread_start { void (*fn)(void *); void *arg; };
+
+static void nvxnu_thread_main(void *p, wait_result_t wr)
+{
+    struct nvxnu_thread_start t = *(struct nvxnu_thread_start *)p;
+
+    (void)wr;
+    IOFree(p, sizeof(t));
+    t.fn(t.arg);
+    thread_terminate(current_thread());
+}
+
+int nvxnu_kpi_thread_start(void (*fn)(void *arg), void *arg)
+{
+    struct nvxnu_thread_start *t = IOMalloc(sizeof(*t));
+    thread_t th;
+
+    if (t == NULL)
+        return -1;
+    t->fn = fn;
+    t->arg = arg;
+    if (kernel_thread_start(nvxnu_thread_main, t, &th) != KERN_SUCCESS) {
+        IOFree(t, sizeof(*t));
+        return -1;
+    }
+    thread_deallocate(th);  /* kernel_thread_start returns a reference; the thread keeps running */
+    return 0;
+}
+
+unsigned long long nvxnu_kpi_thread_id(void) { return (unsigned long long)thread_tid(current_thread()); }
+
+/* --- platform: the kernel's version banner ("Darwin Kernel Version ...") ------------------------------------- */
+const char *nvxnu_kpi_os_version_string(void) { return version; }
