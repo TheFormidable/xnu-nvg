@@ -6,6 +6,8 @@
 #include "os-interface.h"
 #include "nv.h"
 #include "nvxnu_internal.h"
+#include "nvxnu_state.h"
+#include "events/gpu/gpu_event_defs.h"
 #include <pthread.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -37,6 +39,22 @@ NV_STATUS NV_API_CALL rm_write_registry_dword(nvidia_stack_t *sp, nv_state_t *nv
 NV_STATUS NV_API_CALL rm_write_registry_string(nvidia_stack_t *sp, nv_state_t *nv, const char *k, const char *v, NvU32 n)
 {
     (void)sp; (void)nv; (void)k; (void)v; (void)n;
+    return NV_OK;
+}
+
+/* Test-only recorders for the RM timer entry points (the real ones are in osapi.c). */
+static volatile int nano_calls, rc_calls, cb_could_sleep = -1;
+NV_STATUS NV_API_CALL rm_run_nano_timer_callback(nvidia_stack_t *sp, nv_state_t *nv, void *ev)
+{
+    (void)sp; (void)nv; (void)ev;
+    cb_could_sleep = os_semaphore_may_sleep();
+    nano_calls++;
+    return NV_OK;
+}
+NV_STATUS NV_API_CALL rm_run_rc_callback(nvidia_stack_t *sp, nv_state_t *nv)
+{
+    (void)sp; (void)nv;
+    rc_calls++;
     return NV_OK;
 }
 
@@ -240,6 +258,84 @@ int main(void)
     CHECK(parsed_option_string != NULL && strcmp(parsed_option_string, "RmMsg=1;EnableMSI=1") == 0,
           "RegistryDwords boot-arg forwarded");
     CHECK(dwords_written > 10, "nv_parms written");
+
+    /* per-GPU state, timers: nv.c, nv-nano-timer.c */
+    {
+        static nvxnu_gpu_t gpu;
+        nv_nano_timer_t *nt = NULL;
+        nvxnu_file_t *f;
+        nv_file_private_t *fp;
+        void *osp = NULL;
+        nv_event_t ev, got;
+        NvU32 pending = 9;
+        nv_gpu_op_event_t op;
+
+        EXPECT(nvxnu_gpu_init(&gpu, NULL, 0), NV_OK);
+        CHECK(nv_get_dev_minor(&gpu.nv) == 0, "minor");
+        nv_create_nano_timer(&gpu.nv, (void *)0x1, &nt);
+        CHECK(nt != NULL, "nano timer");
+        nv_start_nano_timer(&gpu.nv, nt, 1000000);
+        nvxnu_kpi_sleep_ms(30);
+        CHECK(nano_calls == 1, "nano timer fired once");
+        CHECK(cb_could_sleep == NV_FALSE, "timer callback runs as atomic, like Linux softirq");
+        nv_start_nano_timer(&gpu.nv, nt, 500000000ull);
+        nv_cancel_nano_timer(&gpu.nv, nt);
+        nvxnu_kpi_sleep_ms(10);
+        CHECK(nano_calls == 1, "cancelled shot does not fire");
+        nv_destroy_nano_timer(&gpu.nv, nt);
+
+        EXPECT(nv_start_rc_timer(&gpu.nv), 0);
+        EXPECT(nv_start_rc_timer(&gpu.nv), -1);
+        nvxnu_kpi_sleep_ms(1100);
+        CHECK(rc_calls >= 1, "rc timer fired after a second");
+        EXPECT(nv_stop_rc_timer(&gpu.nv), 0);
+        EXPECT(nv_stop_rc_timer(&gpu.nv), -1);
+
+        /* connections and events */
+        f = nvxnu_file_open(&gpu, 7);
+        CHECK(f != NULL, "open connection");
+        fp = nv_get_file_private(7, &osp);
+        CHECK(fp == &f->nvfp && osp == f, "lookup by connection index");
+        CHECK(nv_get_file_private(8, &osp) == NULL, "unknown index");
+        nv_put_file_private(f);
+        EXPECT(nv_get_event(&f->nvfp, &got, &pending), NV_ERR_GENERIC);
+        CHECK(nvxnu_file_wait_event(f, 5000000) == 2, "wait times out with no event");
+        memset(&ev, 0, sizeof(ev));
+        ev.nvfp = &f->nvfp;
+        ev.hParent = 0x11;
+        nvxnu_kpi_set_interrupts(0);                   /* nv_post_event may come from atomic context */
+        nv_post_event(&ev, 0x22, 3, 4, 5, NV_TRUE);
+        nv_post_event(&ev, 0x23, 3, 4, 5, NV_TRUE);
+        nvxnu_kpi_set_interrupts(1);
+        CHECK(nvxnu_file_wait_event(f, 5000000) == 0, "wait sees a queued event");
+        EXPECT(nv_get_event(&f->nvfp, &got, &pending), NV_OK);
+        CHECK(got.hObject == 0x22 && got.hParent == 0x11 && got.info16 == 5 && pending == 1, "first event, one pending");
+        EXPECT(nv_get_event(&f->nvfp, &got, &pending), NV_OK);
+        CHECK(got.hObject == 0x23 && pending == 0, "second event, none pending");
+        nv_post_event(&ev, 0x24, 0, 0, 0, NV_FALSE);
+        EXPECT(nv_get_event(&f->nvfp, &got, &pending), NV_ERR_GENERIC);  /* dataless: nothing to read */
+        CHECK(nvxnu_file_wait_event(f, 5000000) == 0, "dataless event wakes the waiter");
+        CHECK(nv_acquire_file_va(&f->nvfp, NV_TRUE) == &f->file_mapping_list, "file va list");
+        nv_release_file_va(&f->nvfp, NV_TRUE);
+        nvxnu_file_close(f);
+        CHECK(nv_get_file_private(7, &osp) == NULL, "closed connection is gone");
+
+        nv_acquire_mmap_lock(&gpu.nv);
+        nv_set_safe_to_mmap_locked(&gpu.nv, NV_FALSE);
+        CHECK(nv_get_all_mappings_revoked_locked(&gpu.nv) == NV_TRUE, "no mappings yet");
+        nv_release_mmap_lock(&gpu.nv);
+
+        memset(&op, 0, sizeof(op));
+        op.log_level = GPU_OPERATIONAL_EVENT_LOG_LEVEL_ERROR;
+        EXPECT(nv_emit_tracepoint_gpu_op_event(&gpu.nv, &op), NV_OK);
+        op.log_level = 0xff;
+        EXPECT(nv_emit_tracepoint_gpu_op_event(&gpu.nv, &op), NV_ERR_INVALID_ARGUMENT);
+        {
+            int duped = 0;
+            EXPECT(nv_acquire_fabric_mgmt_cap(3, &duped), NV_ERR_INSUFFICIENT_PERMISSIONS);
+        }
+        nvxnu_gpu_fini(&gpu);
+    }
 
     /* generated stubs: honest answer and one log line each */
     log_reset();

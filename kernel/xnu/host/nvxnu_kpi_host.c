@@ -15,7 +15,7 @@
 #include <unistd.h>
 #include "nvxnu_kpi.h"
 
-static __thread int t_irq_off, t_in_isr;
+static __thread int t_irq_off, t_in_isr, t_in_atomic;
 static pthread_mutex_t g_mtx = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_cond = PTHREAD_COND_INITIALIZER;
 static unsigned long long g_gen;
@@ -30,6 +30,9 @@ int  nvxnu_kpi_set_interrupts(int enable) { int prev = !t_irq_off; t_irq_off = !
 int  nvxnu_kpi_thread_in_isr(void)        { return t_in_isr; }
 void nvxnu_kpi_isr_enter(void)            { t_in_isr++; }
 void nvxnu_kpi_isr_exit(void)             { t_in_isr--; }
+int  nvxnu_kpi_thread_in_atomic(void)     { return t_in_atomic; }
+void nvxnu_kpi_atomic_enter(void)         { t_in_atomic++; }
+void nvxnu_kpi_atomic_exit(void)          { t_in_atomic--; }
 
 void *nvxnu_kpi_alloc(unsigned long long size)         { return malloc(size); }
 void  nvxnu_kpi_free(void *p, unsigned long long size) { (void)size; free(p); }
@@ -166,4 +169,105 @@ int nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size)
     strncpy(buf, nvxnu_host_registry_dwords, size - 1);
     buf[size - 1] = 0;
     return 1;
+}
+
+int nvxnu_kpi_spin_sleep_timeout(void *l, const void *event, int interruptible, unsigned long long timeout_ns)
+{
+    unsigned long long gen0;
+    struct timespec ts;
+    int r = 0;
+    (void)event; (void)interruptible;
+    if (t_irq_off) abort();
+    clock_gettime(CLOCK_REALTIME, &ts);
+    ts.tv_sec += (time_t)(timeout_ns / 1000000000ull);
+    ts.tv_nsec += (long)(timeout_ns % 1000000000ull);
+    if (ts.tv_nsec >= 1000000000L) { ts.tv_sec++; ts.tv_nsec -= 1000000000L; }
+    pthread_mutex_lock(&g_mtx);
+    gen0 = g_gen;
+    pthread_mutex_unlock(l);
+    while (g_gen == gen0 && r == 0)
+        if (pthread_cond_timedwait(&g_cond, &g_mtx, &ts) != 0) r = 2;
+    pthread_mutex_unlock(&g_mtx);
+    pthread_mutex_lock(l);
+    return r;
+}
+
+/* Timers: one worker thread per timer, waiting for a deadline under a condition variable. */
+struct host_timer {
+    void (*fn)(void *);
+    void *arg;
+    pthread_t th;
+    pthread_mutex_t m;
+    pthread_cond_t c;
+    int armed, running, quit;
+    unsigned long long deadline;
+};
+
+static void *host_timer_thread(void *p)
+{
+    struct host_timer *t = p;
+    pthread_mutex_lock(&t->m);
+    while (!t->quit) {
+        if (!t->armed) { pthread_cond_wait(&t->c, &t->m); continue; }
+        if (nvxnu_kpi_uptime_ns() < t->deadline) {
+            pthread_mutex_unlock(&t->m);
+            usleep(100);
+            pthread_mutex_lock(&t->m);
+            continue;
+        }
+        t->armed = 0;
+        t->running = 1;
+        pthread_mutex_unlock(&t->m);
+        t->fn(t->arg);
+        pthread_mutex_lock(&t->m);
+        t->running = 0;
+        pthread_cond_broadcast(&t->c);
+    }
+    pthread_mutex_unlock(&t->m);
+    return NULL;
+}
+
+void *nvxnu_kpi_timer_alloc(void (*fn)(void *arg), void *arg)
+{
+    struct host_timer *t = calloc(1, sizeof(*t));
+    if (!t) return NULL;
+    t->fn = fn; t->arg = arg;
+    pthread_mutex_init(&t->m, NULL);
+    pthread_cond_init(&t->c, NULL);
+    pthread_create(&t->th, NULL, host_timer_thread, t);
+    return t;
+}
+
+void nvxnu_kpi_timer_arm(void *timer, unsigned long long delay_ns)
+{
+    struct host_timer *t = timer;
+    pthread_mutex_lock(&t->m);
+    t->deadline = nvxnu_kpi_uptime_ns() + delay_ns;
+    t->armed = 1;
+    pthread_cond_broadcast(&t->c);
+    pthread_mutex_unlock(&t->m);
+}
+
+void nvxnu_kpi_timer_cancel_wait(void *timer)
+{
+    struct host_timer *t = timer;
+    pthread_mutex_lock(&t->m);
+    t->armed = 0;
+    while (t->running)
+        pthread_cond_wait(&t->c, &t->m);
+    t->armed = 0;  /* a callback that re-armed itself while running is cancelled too */
+    pthread_mutex_unlock(&t->m);
+}
+
+void nvxnu_kpi_timer_free(void *timer)
+{
+    struct host_timer *t = timer;
+    pthread_mutex_lock(&t->m);
+    t->quit = 1;
+    pthread_cond_broadcast(&t->c);
+    pthread_mutex_unlock(&t->m);
+    pthread_join(t->th, NULL);
+    pthread_mutex_destroy(&t->m);
+    pthread_cond_destroy(&t->c);
+    free(t);
 }

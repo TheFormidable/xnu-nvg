@@ -10,6 +10,7 @@
 #include <kern/cpu_number.h>
 #include <kern/sched_prim.h>
 #include <kern/thread.h>
+#include <kern/thread_call.h>
 #include <libkern/OSAtomic.h>
 #include <libkern/version.h>
 #include <libkern/crypto/rand.h>
@@ -78,6 +79,39 @@ void nvxnu_kpi_isr_exit(void)
             return;
 }
 
+/* Threads inside a timer callback the RM must see as atomic (Linux runs them in softirq). */
+#define NVXNU_ATOMIC_SLOTS 16
+static thread_t volatile atomic_thread[NVXNU_ATOMIC_SLOTS];
+
+int nvxnu_kpi_thread_in_atomic(void)
+{
+    thread_t self = current_thread();
+    int i;
+    for (i = 0; i < NVXNU_ATOMIC_SLOTS; i++)
+        if (atomic_thread[i] == self)
+            return 1;
+    return 0;
+}
+
+void nvxnu_kpi_atomic_enter(void)
+{
+    thread_t self = current_thread();
+    int i;
+    for (i = 0; i < NVXNU_ATOMIC_SLOTS; i++)
+        if (OSCompareAndSwapPtr(NULL, self, (void * volatile *)&atomic_thread[i]))
+            return;
+    panic("nvxnu: more than %d threads in atomic timer callbacks", NVXNU_ATOMIC_SLOTS);
+}
+
+void nvxnu_kpi_atomic_exit(void)
+{
+    thread_t self = current_thread();
+    int i;
+    for (i = 0; i < NVXNU_ATOMIC_SLOTS; i++)
+        if (OSCompareAndSwapPtr(self, NULL, (void * volatile *)&atomic_thread[i]))
+            return;
+}
+
 /* --- heap ------------------------------------------------------------------------------------------------- */
 
 void *nvxnu_kpi_alloc(unsigned long long size)         { return IOMalloc((vm_size_t)size); }
@@ -101,6 +135,72 @@ int nvxnu_kpi_spin_sleep(void *l, const void *event, int interruptible)
 void nvxnu_kpi_wakeup(const void *event, int one)
 {
     thread_wakeup_prim((event_t)event, one ? TRUE : FALSE, THREAD_AWAKENED);
+}
+
+int nvxnu_kpi_spin_sleep_timeout(void *l, const void *event, int interruptible, unsigned long long timeout_ns)
+{
+    uint64_t abs, deadline;
+    wait_result_t r;
+
+    nanoseconds_to_absolutetime(timeout_ns, &abs);
+    clock_absolutetime_interval_to_deadline(abs, &deadline);
+    r = lck_spin_sleep_deadline(l, LCK_SLEEP_DEFAULT, (event_t)event,
+                                interruptible ? THREAD_ABORTSAFE : THREAD_UNINT, deadline);
+    return r == THREAD_TIMED_OUT ? 2 : (r == THREAD_INTERRUPTED ? 1 : 0);
+}
+
+/* --- timers ----------------------------------------------------------------------------------------------- */
+
+struct nvxnu_timer {
+    thread_call_t call;
+    void (*fn)(void *);
+    void *arg;
+};
+
+static void nvxnu_timer_trampoline(thread_call_param_t p0, thread_call_param_t p1)
+{
+    struct nvxnu_timer *t = p0;
+    (void)p1;
+    t->fn(t->arg);
+}
+
+void *nvxnu_kpi_timer_alloc(void (*fn)(void *arg), void *arg)
+{
+    struct nvxnu_timer *t = IOMalloc(sizeof(*t));
+    if (t == NULL)
+        return NULL;
+    t->fn = fn;
+    t->arg = arg;
+    t->call = thread_call_allocate_with_priority(nvxnu_timer_trampoline, t, THREAD_CALL_PRIORITY_HIGH);
+    if (t->call == NULL) {
+        IOFree(t, sizeof(*t));
+        return NULL;
+    }
+    return t;
+}
+
+void nvxnu_kpi_timer_arm(void *timer, unsigned long long delay_ns)
+{
+    struct nvxnu_timer *t = timer;
+    uint64_t abs, deadline;
+
+    nanoseconds_to_absolutetime(delay_ns, &abs);
+    clock_absolutetime_interval_to_deadline(abs, &deadline);
+    thread_call_enter_delayed(t->call, deadline);
+}
+
+void nvxnu_kpi_timer_cancel_wait(void *timer)
+{
+    thread_call_t call = ((struct nvxnu_timer *)timer)->call;
+    thread_call_cancel_wait(call);
+    thread_call_cancel(call);  /* a shot the callback re-armed while it ran */
+}
+
+void nvxnu_kpi_timer_free(void *timer)
+{
+    struct nvxnu_timer *t = timer;
+    thread_call_free(t->call);
+    IOFree(t, sizeof(*t));
 }
 
 /* --- reader/writer locks ---------------------------------------------------------------------------------- */
