@@ -38,10 +38,15 @@ typedef NvU64 (*nvgfb_nm_phys_for_va_t)(const void *kva);
 #define NVGFB_DISPLAY_ABI           1u
 /* The official entry point nvKmsKapiGetFunctionsTable is declared by nvkms-kapi.h (C linkage through the
  * extern "C" above) and defined by NVGDisplay, as nvidia-modeset-linux.c does on Linux. */
-/* NVGDisplay glue: BAR1 physical start and length of a vidmem allocation made through KAPI. NV_FALSE if the
- * memory is not vidmem or is not reachable through BAR1. */
+/* NVGDisplay glue (kernel/display/xnu/include/nvgd_display.h, PR #27): BAR1 physical start and length of a vidmem
+ * allocation made through KAPI. It maps the memory as nvidia-drm does (mapMemory USER through NVKMS's RM client,
+ * which returns the BAR1 bus address) and holds the GC6 block KAPI requires while the mapping lives; calls on the
+ * same memory share one refcounted mapping (16 live at most). NV_FALSE for sysmem, non-contiguous memory on a
+ * coherent GPU, an RM refusal or a full table. Every NV_TRUE needs one put, the last one before freeMemory.
+ * Thread context only, never from a KAPI callback. */
 NvBool nvg_display_mem_bar1(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory,
                             NvU64 *phys, NvU64 *len);
+void nvg_display_mem_bar1_put(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory);
 #endif
 
 #ifdef __cplusplus

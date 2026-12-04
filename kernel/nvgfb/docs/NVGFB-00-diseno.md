@@ -41,7 +41,13 @@ Los objetivos de Isaac y dónde se cumplen:
 2. **Nub por GPU `NVGDisplayDevice`**, hijo de `XnuNvgRM`, con `nvg-gpu-id`, `nvg-kapi-version = "620.70.06"` y
    `nvg-display-abi = 1`. NVGFramebuffer hace *match* con `IOProviderClass = NVGDisplayDevice`.
 3. **Glue fuera del núcleo NVKMS:** `nvg_display_mem_bar1(dev, mem, &phys, &len)` da el rango físico BAR1 de una
-   asignación de vidmem (WindowServer necesita un `IODeviceMemory`). Falla si no es vidmem o no cabe en BAR1.
+   asignación de vidmem (WindowServer necesita un `IODeviceMemory`). Como nvidia-drm, NVGDisplay hace
+   `mapMemory(USER)` con el cliente RM de NVKMS y mantiene el bloqueo de GC6 mientras vive el mapeo; las llamadas
+   sobre la misma memoria comparten un mapeo con contador (16 vivos como máximo). Cada `NV_TRUE` exige un
+   `nvg_display_mem_bar1_put(dev, mem)`, el último antes de `freeMemory` (PR #27, `nvgd_display.h`).
+   NVGFramebuffer guarda una referencia por apertura publicada y la suelta en `releaseAperture()` antes de
+   `nvgfb_light` (que reasigna los búferes) y antes de `nvgfb_close`. Falla con sysmem, memoria no contigua en GPU
+   coherente, rechazo del RM o tabla llena. Solo desde hilo, nunca desde un callback de KAPI.
    Más adelante: I2C/DDC (brillo/DDC-CI) y ELD (audio HDMI/DP).
 4. **Contextos:** `eventCallback` llega en el hilo de trabajo de NVKMS, contexto de proceso, **sin** el lock global;
    el callback de vblank llega en ese hilo **con** el lock tomado (no se puede llamar a KAPI desde él). Ninguno llega

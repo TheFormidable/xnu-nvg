@@ -50,6 +50,9 @@ class NVGFramebuffer : public IOFramebuffer {
     struct NvKmsKapiVblankIntrCallback *fVblCb = nullptr;
     bool fOpened = false, fLit = false;
     IODeviceMemory *fAperture = nullptr;            /* BAR1 range of the front buffer */
+#if !NVGFB_KAPI_ABI_NULLMOTH
+    struct NvKmsKapiMemory *fApertureMem = nullptr; /* holds one nvg_display_mem_bar1 reference until releaseAperture */
+#endif
 
     IOFBInterruptProc fVblProc = nullptr;  OSObject *fVblTarget = nullptr;  void *fVblRef = nullptr;  bool fVblOn = false;
     IOFBInterruptProc fConnProc = nullptr; OSObject *fConnTarget = nullptr; void *fConnRef = nullptr; bool fConnOn = false;
@@ -89,6 +92,7 @@ private:
     bool ensureGate();
     IOReturn lightMode(NvU32 di, NvU32 mi);
     bool publishAperture();
+    void releaseAperture();
     void clearFront();
     void vblankRegister();
     void vblankUnregister();
@@ -323,6 +327,7 @@ void NVGFramebuffer::closeDevice()
         if (gInvalidate) gInvalidate(gInvalidateCtx, fD->gpu_id);   /* NVGAccelerator lets go of the device first */
         OSCompareAndSwapPtr(this, nullptr, (void *volatile *)&gFB);
     }
+    releaseAperture();   /* the last BAR1 put comes before nvgfb_close frees the memory */
     nvgfb_close(fD);   /* abandons a pending external flip: done(status -1) */
     fOpened = false; fLit = false; fHead = -1;
 }
@@ -449,7 +454,7 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
 IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
 {
     vblankUnregister();
-    if (fAperture) { fAperture->release(); fAperture = nullptr; }
+    releaseAperture();   /* nvgfb_light frees and reallocates the buffers */
     enum nvgfb_status s = nvgfb_light(fD, di, mi);
     if (s != NVGFB_OK) { FBLOG("light dpy %u mode %u: %s at %s", di, mi, nvgfb_status_name(s), fD->last_step); return kIOReturnError; }
     const struct nvgfb_mode *m = &fD->disp[di].modes[mi];
@@ -482,12 +487,29 @@ bool NVGFramebuffer::publishAperture()
         if (fPhysForVa((const char *)b->kva + off) != phys + off) { FBLOG("scanout not contiguous at +0x%llx", off); return false; }
 #else
     NvU64 len = 0;
-    if (!nvg_display_mem_bar1(fD->dev, b->mem, &phys, &len) || len < b->size) return false;
+    /* NVGDisplay maps the memory through BAR1 (mapMemory USER, GC6 held) until the matching put. */
+    if (!nvg_display_mem_bar1(fD->dev, b->mem, &phys, &len)) return false;
+    fApertureMem = b->mem;
+    if (len < b->size) { FBLOG("BAR1 range %llu < scanout %llu", len, b->size); releaseAperture(); return false; }
 #endif
-    if (!phys) return false;
+    if (!phys) { releaseAperture(); return false; }
     fAperture = IODeviceMemory::withRange((IOPhysicalAddress)phys, (IOPhysicalLength)b->size);
+    if (!fAperture) { releaseAperture(); return false; }
     FBLOG("aperture: BAR1 0x%llx + %llu", phys, b->size);
-    return fAperture != nullptr;
+    return true;
+}
+
+/* Gate or stop path only. WindowServer's mapping of the old range dies with it; IOFramebuffer re-reads the
+ * aperture after the mode change it is told about. */
+void NVGFramebuffer::releaseAperture()
+{
+    if (fAperture) { fAperture->release(); fAperture = nullptr; }
+#if !NVGFB_KAPI_ABI_NULLMOTH
+    if (fApertureMem) {
+        if (fD && fOpened) nvg_display_mem_bar1_put(fD->dev, fApertureMem);
+        fApertureMem = nullptr;
+    }
+#endif
 }
 
 void NVGFramebuffer::vblankRegister()
