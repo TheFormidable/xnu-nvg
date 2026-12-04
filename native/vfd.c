@@ -4065,6 +4065,8 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
          * PAGE_SIZE_HUGE|PHYSICALITY_CONTIGUOUS, attr2 PAGE_SIZE_HUGE_2MB|
          * GPU_CACHEABLE|PREFER_NO_ZBC, whole 2 MiB pages only. */
         if(a->attr2==0x100005u&&a->attr==0x11800000u&&!(a->size&0x1fffffu))return 2;
+        /* the same huge-page VA for NONCONTIGUOUS VIDMEM (attr 0x9800000): libcuda's 18 MiB pool (2026-12-04) */
+        if(a->attr2==0x100005u&&a->attr==0x9800000u&&!(a->size&0x1fffffu))return 2;
         if(a->attr2==5&&(a->attr==0x10800000u||a->attr==0x11000000u||a->attr==0x4a800000u||a->attr==0x2a800000u||a->attr==0xaa800000u))return 2;
     }
     /* libcuda's interop context (export table be80[7], 2026-12-04) reserves the VA for its own allocations with
