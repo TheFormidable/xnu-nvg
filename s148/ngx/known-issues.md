@@ -1,0 +1,38 @@
+# NGX en xnu-nvg: problemas conocidos
+
+## 1. Fuga acotada: 2 descriptores (un pipe) por cada NVSDK_NGX_VULKAN_Init
+
+**Estado:** conocida y aceptada por ahora (decisión del 2026-12-04). No se parchea la librería de NVIDIA.
+
+**Qué pasa.** En `NGXInitContext`, el core `libnvidia-ngx.so.620.70.06` intenta lanzar `nvidia-ngx-updater` para los
+«archivos independientes de la app», aunque `__NGX_DISABLE_UPDATER=1` desactiva la OTA de snippets (el log dice
+«OTA disabled by environment» y aun así llama a `LaunchNGXUpdater`). `LaunchNGXUpdater` hace `pipe2`, `fcntl(FD_CLOEXEC)`
+y `fork`. xnu-nvg rechaza `fork` en el invitado (`NVG_OPTIONAL_REFUSED fork`), NGX registra «failed to fork process in
+order to launch nvidia-ngx-updater!» y sigue, pero su camino de error no cierra el pipe.
+
+**Evidencia (res1c, 2026-12-04, RTX 5050, guarda limpia).** `NVG_NGX_CYCLES=5 NVG_FD_TRACE=1 NVG_PROBE_PHASES=79`:
+- En cada ciclo, `pipe2` desde `libnvidia-ngx.so.620.70.06+0xaa520` crea un par que nunca se cierra (46/47, 48/49,
+  50/54, 55/56 y 57/58). El otro `pipe2` de cada ciclo (fd 42/43) sí se cierra.
+- Los descriptores host suben 2 por ciclo (34, 36, 38, 40, 42). Los sockets (5), los descriptores RM vivos (58) y
+  los hilos (3) no cambian entre ciclos.
+- La RSS sube +146, +31, +22 y +7 MB entre ciclos, así que tiende a estabilizarse.
+- Las funciones NGX pasan en los 5 ciclos: SR, DLAA, modos, RR, FG y MFG.
+- Logs: `s146/runs/s148-res1c/probe.log` y `s146/runs/s148-res1b/probe.log` (líneas `RES_FD`).
+
+**Impacto.** 2 fds por cada NGX Init. Un juego inicializa NGX una vez por proceso. En Linux este camino no se da:
+`fork` funciona, el `exec` falla en el hijo (el updater no está instalado) y el padre cierra el pipe.
+
+**Backlog (b).** Soporte real de fork+exec para el invitado mediante `posix_spawn` del binario pedido. Como
+`nvidia-ngx-updater` no existe, el hijo fallaría el exec igual que en Linux y NGX recorrería su camino normal, que
+cierra el pipe. Sería comportamiento real, no simulado, pero exige reconocer el patrón fork→exec sin ejecutar código del
+invitado en el hijo. Es trabajo grande y con riesgo, así que queda pendiente.
+
+## 2. DLSS UltraQuality no disponible
+
+`NGX_DLSS_GET_OPTIMAL_SETTINGS` con PerfQuality 4 (UltraQuality) devuelve render 0x0 en el snippet 310.9.16. Se informa
+como no disponible; no es un fallo de xnu-nvg.
+
+## 3. Ray Reconstruction necesita varios cuadros
+
+RR es un denoiser temporal. Con el patrón sintético, la media del azul tarda unos 8 cuadros en entrar en 0.02 de la
+referencia, y a los 16 el error medio es 0.005. La sonda usa `NVG_RR_FRAMES=16` y evalúa el último cuadro.

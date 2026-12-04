@@ -202,15 +202,29 @@ static int sx_new(unsigned flags){
     return 0;
 }
 static void sx_ref(int sx){if(sx>0&&sx<=SX_LIMIT)sockxs[sx-1].refs++;}
+/* An abstract name goes away with its binding socket, as on Linux: the socket file, then "<name>.lock" while this
+ * process still holds its flock (only if that path is still the locked inode), then the lock itself. Only the process
+ * that bound it does this (a forked child never does). Called with the table lock held, or at exit. */
+static void sx_release_name(struct sockx *x){
+    if(!x->path[0]||x->owner!=getpid())return;
+    struct stat st;int old=errno;
+    if(!lstat(x->path,&st)&&S_ISSOCK(st.st_mode)&&st.st_dev==x->dev&&st.st_ino==x->ino)(void)unlink(x->path);
+    char lockpath[PATH_MAX];struct stat held;
+    if(x->lockfd>=0&&snprintf(lockpath,sizeof lockpath,"%s.lock",x->path)<(int)sizeof lockpath&&!fstat(x->lockfd,&held)&&
+       !lstat(lockpath,&st)&&st.st_dev==held.st_dev&&st.st_ino==held.st_ino)(void)unlink(lockpath);
+    errno=old;x->path[0]=0;
+}
+/* Process exit closes no guest descriptor, but Linux frees abstract names when the process's sockets close. */
+static void sx_exit(void){
+    if(pthread_mutex_trylock(&lock))return;   /* exiting while another thread is inside the table: leave it */
+    for(int i=0;i<SX_LIMIT;i++)if(sockxs[i].used)sx_release_name(&sockxs[i]);
+    pthread_mutex_unlock(&lock);
+}
 static void sx_unref(int sx){
     if(sx<=0||sx>SX_LIMIT)return;
     struct sockx *x=&sockxs[sx-1];
     if(--x->refs)return;
-    if(x->path[0]&&x->owner==getpid()){
-        struct stat st;int old=errno;
-        if(!lstat(x->path,&st)&&S_ISSOCK(st.st_mode)&&st.st_dev==x->dev&&st.st_ino==x->ino)(void)unlink(x->path);
-        errno=old;
-    }
+    sx_release_name(x);
     if(x->lockfd>=0)close_native(x->lockfd);   /* releases the name's flock once no other copy holds it */
     pthread_mutex_destroy(&x->send);pthread_mutex_destroy(&x->recv);
     x->used=0;
@@ -381,7 +395,10 @@ void nvg_guest_sock_lock(int sx,int which,int on){
 }
 /* Record the private path fd's emulated abstract name was bound to and take the name's lock descriptor (creates the
  * extras if needed). On failure the caller keeps lockfd. */
+static pthread_once_t sx_exit_once=PTHREAD_ONCE_INIT;
+static void sx_exit_register(void){(void)atexit(sx_exit);}
 int nvg_guest_sock_bound(int fd,const char *path,int lockfd){
+    pthread_once(&sx_exit_once,sx_exit_register);
     struct stat st;int old=errno,rc=lstat(path,&st),e=errno;errno=old;
     if(rc)return fail(map_error(e));
     if(strlen(path)>=sizeof sockxs[0].path)return fail(36);

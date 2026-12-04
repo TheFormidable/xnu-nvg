@@ -18,6 +18,22 @@ int *nvg_errno_location(void);
 static int op(void *p,uintptr_t *out){(void)p;*out=1;return 0;}
 static int caps(void *p,uintptr_t c,uint64_t *out){(void)p;(void)c;*out=7;return 0;}
 static void cl(void *p,uintptr_t c){(void)p;(void)c;}
+/* the on-disk files of an abstract name (guest_events.c: <user temp>/nvg-abstract/<sha256(name)[0:16] hex>[.lock]) */
+#include <CommonCrypto/CommonDigest.h>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+static const char *name_path(const char *name){
+    static char path[1024];char dir[900];size_t n=confstr(_CS_DARWIN_USER_TEMP_DIR,dir,sizeof dir);assert(n&&n<sizeof dir);
+    unsigned char h[CC_SHA256_DIGEST_LENGTH];CC_SHA256(name,(CC_LONG)strlen(name),h);
+    int k=snprintf(path,sizeof path,"%snvg-abstract/",dir);
+    for(int i=0;i<16;i++)k+=snprintf(path+k,sizeof path-k,"%02x",h[i]);
+    return path;
+}
+static int name_files(const char *name){
+    char lp[1100];snprintf(lp,sizeof lp,"%s.lock",name_path(name));struct stat st;
+    return !lstat(name_path(name),&st)+!lstat(lp,&st);
+}
 static uint32_t abstract(uint8_t a[110],const char *name){
     memset(a,0,110);a[0]=1;size_t n=strlen(name);memcpy(a+3,name,n);return (uint32_t)(3+n);
 }
@@ -101,12 +117,30 @@ int main(void){
     int probe=nvg_guest_socket(1,5,0);assert(!nvg_guest_connect(probe,addr,alen));assert(!nvg_guest_close(probe));
     assert(!nvg_guest_close(dup));
     probe=nvg_guest_socket(1,5,0);assert(nvg_guest_connect(probe,addr,alen)<0&&*e==111);assert(!nvg_guest_close(probe));
+    /* nothing of the name stays on disk: neither the socket file nor its lock */
+    assert(!name_files(name));
     assert(!nvg_guest_close(acc));
-    /* a name left by a process that died without closing is replaced */
+    /* a process that exits normally without closing frees its names (Linux closes its sockets at exit) */
     pid_t child=fork();
-    if(!child){int s=nvg_guest_socket(1,5,0);if(nvg_guest_bind(s,addr,alen)||nvg_guest_listen(s,1))_exit(1);_exit(0);}
+    if(!child){int s=nvg_guest_socket(1,5,0);if(nvg_guest_bind(s,addr,alen)||nvg_guest_listen(s,1))_exit(1);exit(0);}
     int status;assert(waitpid(child,&status,0)==child&&WIFEXITED(status)&&!WEXITSTATUS(status));
+    assert(!name_files(name));
+    /* a name left by a process that died without any cleanup (_exit) is replaced */
+    child=fork();
+    if(!child){int s=nvg_guest_socket(1,5,0);if(nvg_guest_bind(s,addr,alen)||nvg_guest_listen(s,1))_exit(1);_exit(0);}
+    assert(waitpid(child,&status,0)==child&&WIFEXITED(status)&&!WEXITSTATUS(status));
+    assert(name_files(name)==2);
     server=nvg_guest_socket(1,5,0);assert(!nvg_guest_bind(server,addr,alen));assert(!nvg_guest_close(server));
+    assert(!name_files(name));
+    /* a lock file removed under a binder (the owner's release racing with it) is not trusted: the bind locks the new one */
+    {
+        char lp[1100];snprintf(lp,sizeof lp,"%s.lock",name_path(name));
+        int stale=open(lp,O_RDWR|O_CREAT,0600);assert(stale>=0);assert(!unlink(lp));
+        assert(!flock(stale,LOCK_EX|LOCK_NB));   /* holds the unlinked inode */
+        server=nvg_guest_socket(1,5,0);assert(!nvg_guest_bind(server,addr,alen));
+        int s2=nvg_guest_socket(1,5,0);assert(nvg_guest_bind(s2,addr,alen)<0&&*e==98);assert(!nvg_guest_close(s2));
+        assert(!nvg_guest_close(server));close(stale);assert(!name_files(name));
+    }
     /* the same name as a filesystem path is unaffected, and STREAM sockets take abstract names too */
     int st=nvg_guest_socket(1,1,0);assert(so_type(st)==1&&!nvg_guest_bind(st,addr,alen)&&!nvg_guest_close(st));
     assert(nvg_guest_empty()&&!nvg_vfd_shutdown());

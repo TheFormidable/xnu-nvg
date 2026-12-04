@@ -322,9 +322,17 @@ static int address_op(int fd,const void *p,uint32_t n,int connecting){
         /* Who owns a name: an flock on "<name>.lock", held while the binding socket lives (released by the kernel when
          * its process dies). Held elsewhere: EADDRINUSE. Free: any socket file left by a dead owner is replaced. */
         char lockpath[PATH_MAX];snprintf(lockpath,sizeof lockpath,"%s.lock",address.sun_path);
-        lk=open(lockpath,O_RDWR|O_CREAT|O_CLOEXEC|O_NOFOLLOW,0600);
-        if(lk<0){e=errno;errno=old;drop(host);return fail(err(e));}
-        if(flock(lk,LOCK_EX|LOCK_NB)){e=errno==EWOULDBLOCK?EADDRINUSE:errno;drop(lk);errno=old;drop(host);return fail(err(e));}
+        /* The owner removes "<name>.lock" when the name goes away (guest_fd.c sx_release_name). A binder that locked
+         * an inode which is no longer at that path raced with such a removal and tries again on the current file. */
+        for(int tries=0;;tries++){
+            lk=open(lockpath,O_RDWR|O_CREAT|O_CLOEXEC|O_NOFOLLOW,0600);
+            if(lk<0){e=errno;errno=old;drop(host);return fail(err(e));}
+            if(flock(lk,LOCK_EX|LOCK_NB)){e=errno==EWOULDBLOCK?EADDRINUSE:errno;drop(lk);errno=old;drop(host);return fail(err(e));}
+            struct stat held,named;
+            if(!fstat(lk,&held)&&!lstat(lockpath,&named)&&held.st_dev==named.st_dev&&held.st_ino==named.st_ino)break;
+            drop(lk);lk=-1;
+            if(tries==7){errno=old;drop(host);return fail(EADDRINUSE);}
+        }
         (void)unlink(address.sun_path);
     }
 #endif
