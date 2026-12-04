@@ -1,0 +1,187 @@
+# K1 boot 1 (build5), ioreg -lw0 of the GPU, its audio function, the parent bridge (depth 1), then XnuNvgRM with
+# four XnuNvgRMT user clients open (k1explore hold: 4 connections, a root client each). Captured 2026-12-04 ~09:12Z,
+# after the L2 failure and the E opens (GPU not attached, WPR2 up). Serial/platform identifiers: none in these nodes
+# (checked); the DSN capability's value is not in ioreg.
+
+## GPU 01:00.0
++-o VGA@0  <class IOPCIDevice, id 0x10000022a, registered, matched, active, busy 0 (5386 ms), retain 13>
+    {
+      "acpi-device" = "IOACPIPlatformDevice is not serializable"
+      "@0,connector-type" = <00080000>
+      "assigned-addresses" = <1000018200000000000000f80000000000000004140001c2080000000000004000000000000000041c0001c20800000000000044000000000000000224000181000000000010000000000000800000003000018200000000000000fc0000000000000800>
+      "vendor-id" = <de100000>
+      "class-code" = <00000300>
+      "subsystem-vendor-id" = <43100000>
+      "IOPCIExpressLinkCapabilities" = 4716805
+      "hda-gfx" = <"onboard-1">
+      "IOName" = "display"
+      "@5,connector-type" = <00080000>
+      "nvrmfb-layout" = "ok: 3 classes, vtables not compared; macOS 25G342 (Darwin 25.6.0)"
+      "nvaccel-layout" = "ok: 22 classes, 13 vtables; macOS 25G342 (Darwin 25.6.0)"
+      "IOInterruptSpecifiers" = (<0000000007000000>,<0700000000000100>)
+      "pcidebug" = "1:0:0"
+      "@4,connector-type" = <00080000>
+      "IOChildIndex" = 1
+      "IOPCIExpressLinkStatus" = 4227
+      "IOPCIExpressCapabilities" = 18
+      "AAPL,gray-value" = <00000000>
+      "Capability Offsets" = {"PowerManagementCapability"=64,"PCIExpressCapability"=96,"SPCIe"=256,"LaneMarginingRx"=512,"PL32GTs"=392,"LatencyToleranceReportingCapability"=300,"SRIOV"=592,"PL16GTs"=344,"VendorSpecificCapability"=156,"DataLinkFeature"=332,"AlternativeRoutingID"=584,"PowerBudgetCapability"=700,"VSEC"=676,"MSIXCapability"=176,"VFResizableBAR"=320,"MSICapability"=72,"ResizableBAR"=308,"DeviceSerialNumberCapability"=756,"ErrorReportingCapability"=440}
+      "@3,connector-type" = <00080000>
+      "IOServiceDEXTEntitlements" = (("com.apple.developer.driverkit.transport.pci"))
+      "nvaccel-layout-vtables" = "same: IOGraphicsAccelerator2 350/350, IOAccelResource2 79/79, IOAccelVidMemory 69/69, IOAccelMemoryMap 57/57, IOAccelLegacyDisplayPipe 318/318, IOAccelSysMemory 66/66, IOAccel2DContext2 368/368, IOAccelCLContext2 366/366, IOAccelGLContext2 373/373, IOAccelLegacySurface 334/334, IOAccelVideoContext2 366/366, IOAccelEventMachineFast2 95/95, IOAccelLegacyDisplayMachine 298/298 (virtual functions: this macOS/the driver)"
+      "IOInterruptControllers" = ("io-apic-1","IOPCIMessagedInterruptController")
+      "built-in" = <00>
+      "IOBusyInterest" = "IOCommand is not serializable"
+      "IOPowerManagement" = {"CurrentPowerState"=2,"CapabilityFlags"=258,"ChildProxyPowerState"=2,"MaxPowerState"=3}
+      "IOPCIResourced" = Yes
+      "IODeviceMemory" = (({"address"=4160749568,"length"=67108864}),({"address"=35433480192,"length"=67108864}),({"address"=35500589056,"length"=33554432}),"IOSubMemoryDescriptor is not serializable",({"address"=4227858432,"length"=524288}))
+      "IOPCIMSIMessageControl" = 904
+      "name" = <"display">
+      "subsystem-id" = <3f8a0000>
+      "acpi-pmcap-offset" = 64
+      "nvrmfb-layout-vtables" = "same: IOFramebuffer 350/350, IODisplayParameterHandler 280/280 (virtual functions: this macOS/the driver)"
+      "AAPL,gray-page" = <01000000>
+      "@2,connector-type" = <00080000>
+      "compatible" = <"pci1043,8a3f","pci10de,2d83","pciclass,030000","VGA">
+      "IOPCIExpressDeviceCapabilities2" = 461203
+      "@1,connector-type" = <00080000>
+      "IOPCIExpressDeviceCapabilities" = 288132641
+      "IOReportLegendPublic" = Yes
+      "attached-gpu-control-path" = "IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0/NVRMBootFB/AGPM"
+      "reg" = <0000010000000000000000000000000000000000100001020000000000000000000000000000000414000142000000000000000000000000000000041c0001420000000000000000000000000000000224000101000000000000000000000000800000003000010200000000000000000000000000000800>
+      "IOPCIPowerManagementCapabilities" = 1209223169
+      "driver-child-bundle" = "com.theformidable.xnu-nvg.NVGRM"
+      "IOReportLegend" = ({"IOReportGroupName"="Interrupt Statistics (by index)","IOReportChannels"=((5291294645182070784,4295098369,"               First Level Interrupt Handler Count"),(5291294645182070785,4295098369,"              Second Level Interrupt Handler Count"),(5291294645182070786,4295098369,"        First Level Interrupt Handler Time (MATUs)"),(5291294645182070787,4295098369,"   Second Level Interrupt Handler CPU Time (MATUs)"),(5291294645182070788,4295098369,"Second Level Interrupt Handler System Time (MATUs)")),"IOReportChannelInfo"={"IOReportChannelUnit"=0},"IOReportSubGroupName"="VGA 1"})
+      "device-id" = <832d0000>
+      "revision-id" = <a1000000>
+      "IOPCIAERCapabilities" = 160
+      "IOPCIExpressLinkCapabilities2" = 25165886
+      "acpi-path" = "IOACPIPlane:/_SB/PCI0@0/GPP0@10001/VGA@0"
+    }
+
+## HD audio 01:00.1
++-o HDAU@0,1  <class IOPCIDevice, id 0x10000022b, registered, matched, active, busy 0 (5312 ms), retain 10>
+    {
+      "acpi-device" = "IOACPIPlatformDevice is not serializable"
+      "IOInterruptSpecifiers" = (<0100000007000000>,<0900000000000100>)
+      "assigned-addresses" = <1001018200000000000008fc0000000000400000>
+      "vendor-id" = <de100000>
+      "class-code" = <00030400>
+      "subsystem-vendor-id" = <de100000>
+      "IOPCIExpressLinkCapabilities" = 4716805
+      "hda-gfx" = <"onboard-1">
+      "IOName" = "pci10de,22ec"
+      "pcidebug" = "1:0:1"
+      "IOChildIndex" = 2
+      "layout-id" = <07000000>
+      "IOPCIExpressLinkStatus" = 4227
+      "IOPCIExpressCapabilities" = 2
+      "Capability Offsets" = {"PowerManagementCapability"=64,"VendorSpecificCapability"=156,"PCIExpressCapability"=96,"DataLinkFeature"=256,"ErrorReportingCapability"=268,"AlternativeRoutingID"=340,"MSICapability"=72}
+      "IOServiceDEXTEntitlements" = (("com.apple.developer.driverkit.transport.pci"))
+      "IOInterruptControllers" = ("io-apic-1","IOPCIMessagedInterruptController")
+      "built-in" = <00>
+      "IOBusyInterest" = "IOCommand is not serializable"
+      "IOPowerManagement" = {"CurrentPowerState"=2,"CapabilityFlags"=258,"ChildProxyPowerState"=2,"MaxPowerState"=3}
+      "IOPCIResourced" = Yes
+      "IODeviceMemory" = (({"address"=4228382720,"length"=16384}))
+      "IOPCIMSIMessageControl" = 896
+      "name" = <"pci10de,22ec">
+      "subsystem-id" = <00000000>
+      "compatible" = <"pci10de,0","pci10de,22ec","pciclass,040300","HDAU">
+      "IOPCIExpressDeviceCapabilities2" = 329747
+      "IOPCIExpressDeviceCapabilities" = 19697185
+      "reg" = <00010100000000000000000000000000000000001001010200000000000000000000000000400000>
+      "IOPCIPowerManagementCapabilities" = 1263617
+      "device-id" = <ec220000>
+      "revision-id" = <a1000000>
+      "IOPCIAERCapabilities" = 160
+      "IOPCIExpressLinkCapabilities2" = 25165886
+      "acpi-path" = "IOACPIPlane:/_SB/PCI0@0/GPP0@10001/HDAU@1"
+    }
+
+## parent bridge GPP0 00:01.1
++-o GPP0@1,1  <class IOPCIDevice, id 0x10000021a, registered, matched, active, busy 0 (5390 ms), retain 14>
+    {
+      "acpi-device" = "IOACPIPlatformDevice is not serializable"
+      "IOInterruptSpecifiers" = ()
+      "IOPCIExpressLinkCapabilities" = 7565571
+      "vendor-id" = <22100000>
+      "class-code" = <00040600>
+      "subsystem-vendor-id" = <08000000>
+      "IOName" = "pci-bridge"
+      "#size-cells" = <02000000>
+      "IOPCIExpressSlotCapabilities" = 271744
+      "pcidebug" = "0:1:1(1:1)"
+      "IOPCIExpressLinkStatus" = 28803
+      "IOPCIExpressCapabilities" = 322
+      "IODTPersist" = 0
+      "Capability Offsets" = {"PowerManagementCapability"=80,"PCIExpressCapability"=88,"AccessControlServicesCapability"=672,"LDTCapability"=200,"SPCIe"=624,"MSICapability"=160,"DVSEC"=964,"VSEC"=256}
+      "IOPCIConfigured" = Yes
+      "IOServiceDEXTEntitlements" = (("com.apple.developer.driverkit.transport.pci","com.apple.developer.driverkit.transport.pci.bridge"))
+      "IOInterruptControllers" = ()
+      "built-in" = <00>
+      "IOBusyInterest" = "IOCommand is not serializable"
+      "IOPowerManagement" = {"ChildrenPowerState"=2,"CurrentPowerState"=2,"CapabilityFlags"=258,"ChildProxyPowerState"=2,"MaxPowerState"=3}
+      "ranges" = <0000008200000000000000f80000008200000000000000f80000000000001004000000c20800000000000040000000c2080000000000004000000000000000060000008100000000001000000000008100000000001000000000000000100000>
+      "IOPCIResourced" = Yes
+      "IOPCIMSIMessageControl" = 128
+      "name" = <"pci-bridge">
+      "subsystem-id" = <00000000>
+      "IOPCIACSCapabilities" = 95
+      "acpi-pmcap-offset" = 80
+      "IOPCIExpressSlotCapabilities2" = 0
+      "compatible" = <"pci8,0","pci1022,1633","pciclass,060400","GPP0">
+      "IOPCIExpressDeviceCapabilities2" = 7346623
+      "IOPCIExpressDeviceCapabilities" = 32802
+      "IOPCIExpressSlotStatus" = 320
+      "reg" = <0009000000000000000000000000000000000000>
+      "IOPCIPowerManagementCapabilities" = 18446744072770246657
+      "device-id" = <33160000>
+      "IOPCIExpressRootCapabilities" = 1
+      "#address-cells" = <03000000>
+      "revision-id" = <00000000>
+      "IOPCIExpressLinkCapabilities2" = 14
+      "acpi-path" = "IOACPIPlane:/_SB/PCI0@0/GPP0@10001"
+    }
+
+## XnuNvgRM and XnuNvgRMT
++-o XnuNvgRM  <class XnuNvgRM, id 0x100000284, registered, matched, active, busy 0 (17 ms), retain 9>
+  | {
+  |   "IOClass" = "XnuNvgRM"
+  |   "CFBundleIdentifier" = "com.theformidable.xnu-nvg.NVGRM"
+  |   "IOProviderClass" = "IOPCIDevice"
+  |   "xnvg-crumb" = "28 gpu-init-failed 0 t=841772ms"
+  |   "IOPCIClassMatch" = "0x03000000&0xff000000"
+  |   "IOUserClientClass" = "XnuNvgRMT"
+  |   "xnvg-state" = "ready"
+  |   "IOProbeScore" = 3000
+  |   "IOMatchedAtBoot" = Yes
+  |   "IOMatchCategory" = "IODefaultMatchCategory"
+  |   "IOPCIPrimaryMatch" = "0x000010de&0x0000ffff"
+  |   "CFBundleIdentifierKernel" = "com.theformidable.xnu-nvg.NVGRM"
+  |   "xnvg-level" = 1
+  | }
+  | 
+  +-o XnuNvgRMT  <class XnuNvgRMT, id 0x100000933, !registered, !matched, active, busy 0, retain 5>
+  |   {
+  |     "IOUserClientCreator" = "pid 8361, k1explore"
+  |     "IOUserClientDefaultLocking" = Yes
+  |   }
+  |   
+  +-o XnuNvgRMT  <class XnuNvgRMT, id 0x100000934, !registered, !matched, active, busy 0, retain 5>
+  |   {
+  |     "IOUserClientCreator" = "pid 8361, k1explore"
+  |     "IOUserClientDefaultLocking" = Yes
+  |   }
+  |   
+  +-o XnuNvgRMT  <class XnuNvgRMT, id 0x100000935, !registered, !matched, active, busy 0, retain 5>
+  |   {
+  |     "IOUserClientCreator" = "pid 8361, k1explore"
+  |     "IOUserClientDefaultLocking" = Yes
+  |   }
+  |   
+  +-o XnuNvgRMT  <class XnuNvgRMT, id 0x100000936, !registered, !matched, active, busy 0, retain 6>
+      {
+        "IOUserClientCreator" = "pid 8361, k1explore"
+        "IOUserClientDefaultLocking" = Yes
+      }

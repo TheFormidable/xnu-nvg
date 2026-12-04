@@ -1,0 +1,83 @@
+# K1 boot 1 (build5, 2026-12-04, boot 08:43:37Z). Kernel log lines with NVRM / XnuNvg / xnu-nvg / K1 crumb / K1 gate / nvxnu only.
+# Times are the Mac's local time, UTC-05:00 (03:43 local = 08:43Z). ANSI colour codes of kextlog removed.
+Timestamp               Ty Process[PID:TID]
+2026-12-04 03:43:52.225 Df kernel[0:499] Loading kext com.theformidable.xnu-nvg.NVGRM.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM executable loaded; 4031 pages at 0xffffff8004549000 (load tag 87).
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM calling module start function.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM registered class XnuNvgRM.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM has IOService subclass XnuNvgRM; enabling autounload.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM registered class XnuNvgRMT.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM has IOService subclass XnuNvgRMT; enabling autounload.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM is now started.
+2026-12-04 03:43:52.225 Df kernel[0:499] Kext com.theformidable.xnu-nvg.NVGRM loaded.
+2026-12-04 03:43:52.230 Df kernel[0:45a] [   16.230444]: NVRM-xnu: STUB os_is_vgx_hyper
+2026-12-04 03:43:52.230 Df kernel[0:45a] [   16.230475]: NVRM-xnu: STUB os_is_nvswitch_present
+2026-12-04 03:43:52.230 Df kernel[0:760] [   16.230701]: NVRM: loading NVIDIA open RM, XNU layer
+2026-12-04 03:43:56.220 Df kernel[0:2b3] (IOPCIFamily) [PCIe:0 20220697783 ns] [childPublished()] child XnuNvgRM(0x100000284) published
+2026-12-04 03:43:52.593 Df kernel[0:75d] Loading kext com.nullmoth.NVRMFB.
+2026-12-04 03:43:52.594 Df kernel[0:75d] Kext com.nullmoth.NVRMFB executable loaded; 62 pages at 0xffffff7f97e22000 (load tag 125).
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB calling module start function.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB registered class NVRMBacklightHandler.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB has IOService subclass NVRMBacklightHandler; enabling autounload.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB registered class NVRMNVDAFramebuffer.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB registered class NVRMFBClaim.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB registered class NVRMBootFB.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB is now started.
+2026-12-04 03:43:52.599 Df kernel[0:75d] Kext com.nullmoth.NVRMFB loaded.
+2026-12-04 03:43:52.610 Df kernel[0:762] Kext com.nullmoth.NVAccel registered class IOAccelNVRMCarrier.
+2026-12-04 03:43:52.611 Df kernel[0:767] (NVRMFB) NVRMFB: Apple class layout ok: 3 classes, vtables not compared; macOS 25G342 (Darwin 25.6.0)
+2026-12-04 03:43:52.611 Df kernel[0:767] (NVRMFB) NVRMFB: Apple vtable lengths same: IOFramebuffer 350/350, IODisplayParameterHandler 280/280 (virtual functions: this macOS/the driver)
+2026-12-04 03:43:52.611 Df kernel[0:767] (NVRMFB) NVRMFB: NVRMFBClaim published nvrmfb-layout on VGA before NVRM started on it: NVRM reads it before it counts a start
+2026-12-04 03:43:52.611 Df kernel[0:767] (NVRMFB) NVRMFB: driver off - firmware framebuffer 1920x1080 rowbytes 8192 in BAR1 lights the screen
+2026-12-04 03:43:52.611 Df kernel[0:766] (NVAccel) NVAccel: published nvaccel-layout on VGA before NVRM started on it
+2026-12-04 03:43:52.611 Df kernel[0:76a] (IOPCIFamily) [PCIe:0 30151818777 ns] [childPublished()] child NVRMBootFB(0x100000421) published
+2026-12-04 03:43:56.252 Df kernel[0:3ba] Loading kext com.nullmoth.NVRMAGDC.
+2026-12-04 03:43:56.263 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC executable loaded; 6 pages at 0xffffff7f97e1a000 (load tag 150).
+2026-12-04 03:43:56.274 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC calling module start function.
+2026-12-04 03:43:56.285 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC registered class NVDADeviceControl.
+2026-12-04 03:43:56.296 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC has IOService subclass NVDADeviceControl; enabling autounload.
+2026-12-04 03:43:56.308 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC registered class NVDAGDCLoader.
+2026-12-04 03:43:56.319 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC is now started.
+2026-12-04 03:43:56.330 Df kernel[0:3ba] Kext com.nullmoth.NVRMAGDC loaded.
+2026-12-04 03:45:56.636 Df kernel[0:2914] [  152.784610]: NVRM-xnu: STUB os_get_acpi_rsdp_from_uefi
+2026-12-04 03:45:56.636 Df kernel[0:2914] [  152.784652]: NVRM-xnu: STUB nv_acpi_methods_init
+2026-12-04 03:45:56.636 Df kernel[0:2914] [  152.784653]: NVRM-xnu: STUB nv_acpi_dsm_method
+2026-12-04 03:45:56.636 Df kernel[0:2914] [  152.784657]: NVRM-xnu: STUB nv_acpi_dod_method
+2026-12-04 03:45:56.636 Df kernel[0:2914] [  152.784785]: NVRM-xnu: STUB os_flush_cpu_cache_all
+2026-12-04 03:45:56.636 Df kernel[0:2914] [  152.940253]: NVRM-xnu: STUB os_get_grid_csp_support
+2026-12-04 03:45:56.636 Df kernel[0:2914] [  152.940255]: NVRM-xnu: STUB os_is_grid_supported
+2026-12-04 03:45:57.284 Df kernel[0:28f3] [  153.745604]: NVRM-xnu: STUB nv_get_updated_emu_seg
+2026-12-04 03:45:57.284 Df kernel[0:28f3] [  153.745621]: NVRM: os_map_kernel_space: won't map address 0x0!
+2026-12-04 03:45:57.284 Df kernel[0:28f3] [  153.745624]: NVRM: GPU0 RmInitX86EmuState: x86emu can't map phys addr 0x00000
+2026-12-04 03:45:57.284 Df kernel[0:28f3] [  153.745626]: NVRM: GPU0 RmInitAdapter: RmInitX86Emu failed, bailing out of RmInitAdapter
+2026-12-04 03:45:57.284 Df kernel[0:28f3] [  153.746721]: NVRM: GPU0 iovaspaceDestruct_IMPL: 1 left-over mappings in IOVAS 0x100
+2026-12-04 03:45:57.284 Df kernel[0:28f3] [  153.746785]: NVRM: GPU 0000:01:00.0: RmInitAdapter failed! (0x32:0xffff:2256)
+2026-12-04 03:45:57.284 Df kernel[0:28f3] [  153.751443]: NVRM: GPU 0000:01:00.0: rm_init_adapter failed, device minor number 0
+2026-12-04 03:56:13.742 Df kernel[0:7a] [  766.198480]: NVRM:unknown NVRM ioctl command: 0x1
+2026-12-04 03:56:13.742 Df kernel[0:7a] [  766.198489]: NVRM:unknown NVRM ioctl command: 0xfe
+2026-12-04 03:56:13.742 Df kernel[0:7a] [  766.198496]: NVRM: invalid 43 structure size!
+2026-12-04 03:56:13.742 Df kernel[0:7a] [  766.398772]: NVRM: VM: invalid mmap context
+2026-12-04 03:57:22.668 Df kernel[0:62a4] [  839.127814]: NVRM: GPU0 _kgspBootGspRm: unexpected WPR2 already up, cannot proceed with booting GSP
+2026-12-04 03:57:22.668 Df kernel[0:62a4] [  839.127817]: NVRM: GPU0 _kgspBootGspRm: (the GPU is likely in a bad state and may need to be reset)
+2026-12-04 03:57:22.668 Df kernel[0:62a4] [  839.127857]: NVRM: GPU0 RmInitAdapter: Cannot initialize GSP firmware RM
+2026-12-04 03:57:22.668 Df kernel[0:62a4] [  839.131304]: NVRM: GPU 0000:01:00.0: RmInitAdapter failed! (0x62:0x40:2205)
+2026-12-04 03:57:22.668 Df kernel[0:62a4] [  839.135387]: NVRM: GPU 0000:01:00.0: rm_init_adapter failed, device minor number 0
+2026-12-04 03:57:23.985 Df kernel[0:62d3] [  840.445462]: NVRM: GPU0 _kgspBootGspRm: unexpected WPR2 already up, cannot proceed with booting GSP
+2026-12-04 03:57:23.985 Df kernel[0:62d3] [  840.445465]: NVRM: GPU0 _kgspBootGspRm: (the GPU is likely in a bad state and may need to be reset)
+2026-12-04 03:57:23.985 Df kernel[0:62d3] [  840.445511]: NVRM: GPU0 RmInitAdapter: Cannot initialize GSP firmware RM
+2026-12-04 03:57:23.985 Df kernel[0:62d3] [  840.448651]: NVRM: GPU 0000:01:00.0: RmInitAdapter failed! (0x62:0x40:2205)
+2026-12-04 03:57:23.985 Df kernel[0:62d3] [  840.452013]: NVRM: GPU 0000:01:00.0: rm_init_adapter failed, device minor number 0
+2026-12-04 03:57:25.305 Df kernel[0:62ef] [  841.761054]: NVRM: GPU0 _kgspBootGspRm: unexpected WPR2 already up, cannot proceed with booting GSP
+2026-12-04 03:57:25.305 Df kernel[0:62ef] [  841.761058]: NVRM: GPU0 _kgspBootGspRm: (the GPU is likely in a bad state and may need to be reset)
+2026-12-04 03:57:25.305 Df kernel[0:62ef] [  841.761105]: NVRM: GPU0 RmInitAdapter: Cannot initialize GSP firmware RM
+2026-12-04 03:57:25.305 Df kernel[0:62ef] [  841.764308]: NVRM: GPU 0000:01:00.0: RmInitAdapter failed! (0x62:0x40:2205)
+2026-12-04 03:57:25.305 Df kernel[0:62ef] [  841.772084]: NVRM: GPU 0000:01:00.0: rm_init_adapter failed, device minor number 0
+2026-12-04 04:02:32.096 Df kernel[0:6f] [ 1148.561229]: NVRM: nvCheckOkFailedNoLog: Check failed: Requested object not found [NV_ERR_OBJECT_NOT_FOUND] (0x00000057) returned from clientGetResourceRef(pRsClient, pParams->hObject, &pResourceRef) @ client_resource.c:5555
+2026-12-04 04:02:32.096 Df kernel[0:6f] [ 1148.561454]: NVRM: rcdbDumpComponent_IMPL: called with invalid component 0 selected.
+2026-12-04 04:02:32.096 Df kernel[0:6f] [ 1148.562151]: NVRM: nvAssertFailedNoLog: Assertion failed: rmapiLockIsOwner() && rmGpuLockIsOwner() @ client_resource.c:1252
+2026-12-04 04:02:32.096 Df kernel[0:6f] [ 1148.562306]: NVRM: gpumgrGetSomeGpu: Failed to retrieve pGpu - Too early call!.
+2026-12-04 04:02:32.096 Df kernel[0:6f] [ 1148.562308]: NVRM: nvAssertFailedNoLog: Assertion failed: NV_FALSE @ gpu_mgr.c:567
+2026-12-04 04:02:32.096 Df kernel[0:6f] [ 1148.562390]: NVRM: nvCheckFailedNoLog: Check failed: pGpu @ client_resource.c:3270
+2026-12-04 04:02:32.096 Df kernel[0:6f] [ 1148.562617]: NVRM: nvAssertFailedNoLog: Assertion failed: rmapiLockIsOwner() && rmGpuLockIsOwner() @ client_resource.c:1252
+2026-12-04 04:02:32.096 Df kernel[0:6f] [ 1148.562717]: NVRM: gpumgrGetSomeGpu: Failed to retrieve pGpu - Too early call!.
+2026-12-04 04:02:32.096 Df kernel[0:6f] [ 1148.562719]: NVRM: nvAssertFailedNoLog: Assertion failed: NV_FALSE @ gpu_mgr.c:567
