@@ -1327,6 +1327,7 @@ int main(void){
                     cv.data.alloc.owner=a.object;cv.data.alloc.flags=0xa0100;cv.data.alloc.attr=0x2a800000u;cv.data.alloc.attr2=9;
                     cv.data.alloc.size=65536;cv.data.alloc.alignment=256;cv.data.alloc.range_begin=0x4000000;cv.data.alloc.range_end=0xdfffffffffu;
                     assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&cv)==-1);
+                    cv.data.alloc.alignment=768;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&cv)==-1);
                     cv.data.alloc.alignment=512;
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&cv)&&!cv.status&&cv.data.alloc.memory==0x9ac7);
                     struct nvg_rm_free freecv={.root=a.object,.parent=dc.object,.object=0x9ac7};
