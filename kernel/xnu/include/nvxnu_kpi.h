@@ -107,6 +107,11 @@ int   nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long lon
 void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned int count, int cache, void **map);
 void *nvxnu_kpi_map_range(unsigned long long phys, unsigned long long size, int cache, void **map);
 void  nvxnu_kpi_unmap(void *map);
+/* K0f, R5: physical ranges (pairs of physical address and size, page-aligned) mapped into a task's address space
+ * with that cache mode, read-only when asked: the handle, and *uaddr. NULL on failure. Unmap removes the mapping. */
+void *nvxnu_kpi_map_user(void *task, const unsigned long long *phys_size_pairs, unsigned int count, int cache,
+                         int read_only, unsigned long long *uaddr);
+void  nvxnu_kpi_unmap_user(void *umap);
 /* The calling task's pages, wired until unwired: a handle, NULL if any page is not mapped (or not writable). */
 void *nvxnu_kpi_user_wire(unsigned long long uaddr, unsigned long long size, int write);
 int   nvxnu_kpi_user_page_phys(void *wired, unsigned long long index, unsigned long long *phys);  /* 0 ok */

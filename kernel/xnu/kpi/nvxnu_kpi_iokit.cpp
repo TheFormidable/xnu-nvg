@@ -320,6 +320,56 @@ extern "C" void nvxnu_kpi_unmap(void *map)
     IOFree(k, sizeof(*k));
 }
 
+/* --- R5: physical ranges mapped into a task ------------------------------------------------------------------ */
+
+extern "C" void *nvxnu_kpi_map_user(void *task, const unsigned long long *pairs, unsigned int count, int cache,
+                                    int read_only, unsigned long long *uaddr)
+{
+    IOAddressRange *r;
+    IOMemoryDescriptor *md;
+    struct nvxnu_kmap *k;
+    unsigned int i;
+
+    if (task == NULL || count == 0)
+        return NULL;
+    r = (IOAddressRange *)IOMalloc(count * sizeof(*r));
+    if (r == NULL)
+        return NULL;
+    for (i = 0; i < count; i++) {
+        r[i].address = pairs[2 * i];
+        r[i].length = pairs[2 * i + 1];
+    }
+    md = IOMemoryDescriptor::withAddressRanges(r, count, kIODirectionInOut | kIOMemoryTypePhysical64, TASK_NULL);
+    IOFree(r, count * sizeof(*r));
+    if (md == NULL)
+        return NULL;
+    k = (struct nvxnu_kmap *)IOMalloc(sizeof(*k));
+    if (k == NULL) {
+        md->release();
+        return NULL;
+    }
+    k->md = md;
+    k->map = md->createMappingInTask((task_t)task, 0,
+                                     kIOMapAnywhere | nvxnu_map_cache(cache) | (read_only ? kIOMapReadOnly : 0));
+    if (k->map == NULL) {
+        md->release();
+        IOFree(k, sizeof(*k));
+        return NULL;
+    }
+    *uaddr = k->map->getAddress();
+    return k;
+}
+
+extern "C" void nvxnu_kpi_unmap_user(void *umap)
+{
+    struct nvxnu_kmap *k = (struct nvxnu_kmap *)umap;
+
+    (void)k->map->unmap();  /* the process's range goes now, not when the last reference does */
+    k->map->release();
+    k->md->release();
+    IOFree(k, sizeof(*k));
+}
+
 /* --- user pages: a descriptor over the calling task's range, prepared (wired) until unwired ----------------- */
 
 extern "C" void *nvxnu_kpi_user_wire(unsigned long long uaddr, unsigned long long size, int write)

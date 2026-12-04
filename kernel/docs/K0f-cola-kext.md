@@ -12,7 +12,7 @@ K0e dio al RM los 425 símbolos que pide al sistema. Faltaba quien llame al RM: 
 | 1. lado XNU (`kpi/nvxnu_kpi_iokit.cpp`) | recursos del `IOPCIDevice`, bus master, interrupciones en un workloop propio | compila en el Mac (SDK 26.5) tras corregir 4 errores (ver abajo) |
 | 2. el servicio IOKit (`kpi/nvxnu_service.cpp`, `kext/Info.plist.in`) | rutinas de arranque y parada del kext; la clase `XnuNvgRM` que hace match con la función de pantalla de NVIDIA, la abre en exclusiva y llama a `nvxnu_device_probe`/`remove` | compila en el Mac. La plantilla del plist no se convierte en bundle (K1) |
 | 3. RMT (`src/nvxnu_rmt.c`, `kpi/nvxnu_userclient.cpp`) | conexiones de control y de GPU, escapes con la validación de Linux, índice de conexión y espera de eventos (R1-R4, R7) | lado NVIDIA probado en el host; el user client falta compilarlo en el Mac |
-| 4. mmap (R5) | memoria del RM en el proceso | siguiente |
+| 4. mmap (R5) | memoria del RM en el proceso, retenida hasta que el proceso la desmapea | lado NVIDIA probado en el host; el lado XNU falta compilarlo en el Mac |
 
 ## D-K19: la interfaz en el otro sentido
 
@@ -56,7 +56,16 @@ Una conexión RMT es lo que en Linux es un fichero abierto de `/dev/nvidiactl` (
 - **Cierre.** `rm_cleanup_file_private`, y después se cierra el dispositivo. Una conexión de control devuelve también las GPU que tenía adjuntas.
 - **Diferencias a propósito.** No se sigue `NV_ESC_IOCTL_XFER_CMD`, porque el transporte lleva la escape y su tamaño reales y así nunca se sigue un puntero de usuario anidado. `WAIT_OPEN_COMPLETE` siempre dice éxito, porque las aperturas son síncronas. Si el RM pide quitar la GPU tras el último cierre, se registra y no se hace nada (lo decide K1).
 
-`kpi/nvxnu_userclient.cpp` es el `IOUserClient` (`XnuNvgRMT`, el `IOUserClientClass` de la personalidad). Solo usa escalares: 0 caps, 1 escape (escape, dirección, tamaño: el kernel copia el argumento de la tarea y lo devuelve, como `nvidia_ioctl`), 2 índice y 3 espera de eventos. `clientClose` espera a las llamadas en curso antes de cerrar la conexión, así que el RM nunca pierde una conexión en mitad de una escape. Mapear memoria del RM en el proceso (R5) es el tramo 4.
+`kpi/nvxnu_userclient.cpp` es el `IOUserClient` (`XnuNvgRMT`, el `IOUserClientClass` de la personalidad). Solo usa escalares: 0 caps, 1 escape (escape, dirección, tamaño: el kernel copia el argumento de la tarea y lo devuelve, como `nvidia_ioctl`), 2 índice y 3 espera de eventos. `clientClose` espera a las llamadas en curso antes de cerrar la conexión, así que el RM nunca pierde una conexión en mitad de una escape. Los selectores 4 y 5 mapean y desmapean (tramo 4).
+
+## Tramo 4: mapear memoria del RM en el proceso (R5)
+
+Como `nvidia_mmap_helper`: el mapeo toma el contexto que la última escape de mapeo del RM dejó en la conexión (`nv_acquire_file_va`). Sin contexto no hay mapeo.
+- **Conexión de GPU (memoria de BAR).** El tamaño tiene que ser exactamente el del área del RM. Si `rm_disable_iomap_wc` lo pide, WC pasa a UC. Bajo el lock de mmap se comprueba `safe_to_mmap` y se marca que hay mapeos.
+- **Conexión de control (páginas de sistema).** Las páginas `[page_index, page_index + n)` de la asignación, unidas cuando son consecutivas, con su modo de caché. El mapeo retiene la asignación (`nv_inc_alloc_refcount`), y desmapear la suelta: si el RM ya la liberó, se libera entonces, como hace el cierre de la VMA en Linux.
+- **Solo lectura** si el contexto no tiene `NV_PROTECT_WRITEABLE`, o si lo pide el proceso (`RMT_MAP_READ_ONLY`).
+- **Lado XNU.** `nvxnu_kpi_map_user` crea un `IOMemoryDescriptor` físico y lo mapea en la tarea con `createMappingInTask`. El user client guarda cada mapeo y lo quita al desmapear o al cerrarse la conexión (antes que la conexión, como las VMA antes que el fichero).
+- **Diferencia a propósito.** Cuando no es seguro mapear (`safe_to_mmap` falso), Linux deja la VMA sin páginas y el proceso falla después, al tocarla. Aquí se rechaza con `EAGAIN`. La revocación de mapeos ya hechos (`nv_revoke_gpu_mappings`) solo se anota: quitar las páginas a los procesos es trabajo de K1, junto con la gestión de energía.
 
 **Corrección de K0e.** Al liberar una conexión, ahora se espera a que terminen los avisos de eventos que el RM tenga en curso sobre ella (`event_posting_refcount`, `os.c`) y se liberan sus registros de mapeo, como `nv_free_file_private`. Antes no se hacía.
 
@@ -72,7 +81,7 @@ Compilan las 25 unidades, sin errores; solo quedan avisos `-Wsign-conversion` de
 
 ## Arnés del host (D-K14)
 
-`host/test_device.c` añade 72 comprobaciones y `host/test_rmt.c` 34; **pasan 408 de 408** en total. Los `rm_*` son grabadores solo de prueba: apuntan su nombre en una traza y devuelven lo que pide la prueba. Cada caso compara la traza con el orden de Linux:
+`host/test_device.c` añade 72 comprobaciones y `host/test_rmt.c` 44; **pasan 418 de 418** en total. Los `rm_*` son grabadores solo de prueba: apuntan su nombre en una traza y devuelven lo que pide la prueba. Cada caso compara la traza con el orden de Linux:
 
 - arranque y parada del módulo, y que un `rm_init_rm` fallido no deja nada vivo;
 - probe con arranque (registros de BAR0, framebuffer de BAR1, instancia de BAR3, MSI, VGA primaria, lista, DMA de 32 bits);
@@ -82,6 +91,7 @@ Compilan las 25 unidades, sin errores; solo quedan avisos `-Wsign-conversion` de
 - `rm_init_adapter` fallido, sin fuente de interrupción;
 - exclusión por UUID (con espacios) y de todas las GPU;
 - remove con la GPU arrancada y sin arrancar;
-- conexiones RMT: índices distintos, validación por la tabla del RM y por tamaño, XFER rechazado, escapes de control y de GPU, adjuntar GPU (que las arranca) y devolverlas al cerrar, el RM encuentra su conexión por índice.
+- conexiones RMT: índices distintos, validación por la tabla del RM y por tamaño, XFER rechazado, escapes de control y de GPU, adjuntar GPU (que las arranca) y devolverlas al cerrar, el RM encuentra su conexión por índice;
+- mapeos: sin contexto, tamaño que no coincide, longitud sin redondear, rangos de BAR con WC, rechazo cuando no es seguro, páginas de una asignación unidas en un rango de solo lectura, y la asignación que sigue viva mientras está mapeada aunque el RM la libere.
 
 Ningún caso simula la GPU ni el RM.

@@ -337,3 +337,130 @@ int nvxnu_rmt_event_wait(void *conn, unsigned long long timeout_ns)
 {
     return nvxnu_file_wait_event(conn, timeout_ns);
 }
+
+/* --- R5: process mappings (nvidia_mmap_helper) ------------------------------------------------------------------- */
+
+#define NVXNU_MAP_MAX_RANGES 4096u  /* 16 MiB of scattered 4 KiB pages; contiguous runs take one range */
+
+static int cache_of_nv(NvU32 caching)
+{
+    switch (caching) {
+    case NV_MEMORY_CACHED:        return NVXNU_CACHE_WB;
+    case NV_MEMORY_WRITECOMBINED: return NVXNU_CACHE_WC;
+    default:                      return NVXNU_CACHE_UC;
+    }
+}
+
+struct nvxnu_map *nvxnu_rmt_map_get(void *conn, unsigned long long length, int *err)
+{
+    nvxnu_file_t *f = conn;
+    nv_alloc_mapping_list_node_t **list;
+    nv_alloc_mapping_context_t *mc;
+    struct nvxnu_map *m = NULL;
+    nvxnu_gpu_t *g;
+    nv_state_t *nv;
+    NvU32 n;
+    int rc = -NVXNU_EINVAL;
+
+    *err = 0;
+    if (f == NULL || length == 0 || (length & 0xfffull) != 0 || !nvxnu_may_sleep()) {
+        *err = -NVXNU_EINVAL;
+        return NULL;
+    }
+    g = f->gpu;
+    nv = &g->nv;
+    list = nv_acquire_file_va(&f->nvfp, NV_FALSE);
+    if (*list == NULL) {  /* the RM did not validate a mapping on this connection */
+        nv_printf(NV_DBG_ERRORS, "NVRM: VM: invalid mmap context\n");
+        goto done;
+    }
+    mc = &(*list)->context;
+    if (NV_IS_DEVICE_INACCESSIBLE(nv)) {
+        NV_DEV_PRINTF(NV_DBG_INFO, nv, "GPU is lost, skipping nvidia_mmap_helper\n");
+        goto done;
+    }
+    if (os_alloc_mem((void **)&m, sizeof(*m)) != NV_OK) {
+        m = NULL;
+        rc = -NVXNU_ENOMEM;
+        goto done;
+    }
+    os_mem_set(m, 0, sizeof(*m));
+    m->read_only = (mc->prot & NV_PROTECT_WRITEABLE) ? 0 : 1;
+
+    if (!(nv->flags & NV_FLAG_CONTROL)) {  /* a GPU connection maps BAR memory */
+        NvU32 caching = mc->caching;
+        NvU64 i;
+
+        if (length != memareaSize(mc->memArea)) {
+            rc = -NVXNU_ENXIO;
+            goto fail;
+        }
+        if (rm_disable_iomap_wc() && caching == NV_MEMORY_WRITECOMBINED)
+            caching = NV_MEMORY_UNCACHED;
+        m->cache = cache_of_nv(caching);
+        n = (NvU32)mc->memArea.numRanges;
+        if (n == 0 || mc->memArea.numRanges > NVXNU_MAP_MAX_RANGES ||
+            os_alloc_mem((void **)&m->ranges, n * sizeof(m->ranges[0])) != NV_OK) {
+            m->ranges = NULL;
+            rc = -NVXNU_ENOMEM;
+            goto fail;
+        }
+        for (i = 0; i < n; i++) {
+            m->ranges[i].phys = mc->memArea.pRanges[i].start;
+            m->ranges[i].size = mc->memArea.pRanges[i].size;
+        }
+        m->count = n;
+        nv_acquire_mmap_lock(nv);
+        if (!g->safe_to_mmap) {  /* Linux maps nothing then; the process faults later. Refused here (K1: revoke) */
+            nv_release_mmap_lock(nv);
+            rc = -NVXNU_EAGAIN;
+            goto fail;
+        }
+        g->all_mappings_revoked = NV_FALSE;
+        nv_release_mmap_lock(nv);
+    } else {  /* the control device maps an allocation's system pages */
+        NvU64 pages = length >> 12;
+        NvU32 room = (pages < NVXNU_MAP_MAX_RANGES) ? (NvU32)pages : NVXNU_MAP_MAX_RANGES;
+
+        if (mc->alloc == NULL) {
+            goto fail;
+        }
+        if (os_alloc_mem((void **)&m->ranges, room * sizeof(m->ranges[0])) != NV_OK) {
+            m->ranges = NULL;
+            rc = -NVXNU_ENOMEM;
+            goto fail;
+        }
+        n = room;
+        if (nvxnu_alloc_ranges(mc->alloc, mc->page_index, pages, m->ranges, &n, &m->cache) != NV_OK) {
+            rc = -NVXNU_ERANGE;
+            goto fail;
+        }
+        m->count = n;
+        nv_inc_alloc_refcount(mc->alloc);  /* as the VMA holds the allocation until it is unmapped */
+        m->hold = mc->alloc;
+    }
+    nv_release_file_va(&f->nvfp, NV_FALSE);
+    return m;
+
+fail:
+    if (m->ranges != NULL)
+        os_free_mem(m->ranges);
+    os_free_mem(m);
+    m = NULL;
+done:
+    nv_release_file_va(&f->nvfp, NV_FALSE);
+    *err = rc;
+    return NULL;
+}
+
+/* The process mapping is gone: the allocation it held may now be freed (nvidia_vma_release). */
+void nvxnu_rmt_map_put(struct nvxnu_map *m)
+{
+    if (m == NULL)
+        return;
+    if (m->hold != NULL)
+        (void)nv_free_pages(NULL, 0, NV_FALSE, 0, m->hold);  /* drops the reference; frees on the last one */
+    if (m->ranges != NULL)
+        os_free_mem(m->ranges);
+    os_free_mem(m);
+}

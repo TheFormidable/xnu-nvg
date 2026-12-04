@@ -5,13 +5,15 @@
  *
  * Linux's /dev/nvidiactl and /dev/nvidiaN are this client's two types; its connection index is the "fd" the RM knows
  * (R4). An escape names the argument by address in the calling task, and the kernel copies it in and back as
- * nvidia_ioctl does (R3). Mapping RM memory into the process (R5) is the next slice.
+ * nvidia_ioctl does (R3). R5 maps what the connection's latest map escape validated, as Linux's mmap of that file.
  *
  * Selectors (scalars only, so the ABI does not depend on IOKit's structure limits):
  *   0 caps          out: version major, version minor, capability bits
  *   1 rm            in: escape, user address, size        out: positive Linux errno, 0 on success
  *   2 client index  out: index
  *   3 event wait    in: timeout in ns                     out: 0 event queued, 1 interrupted, 2 timed out
+ *   4 map           in: length, flags (RMT_MAP_*)          out: positive Linux errno, address
+ *   5 unmap         in: address                           out: positive Linux errno
  */
 #include <IOKit/IOLib.h>
 #include <IOKit/IOMemoryDescriptor.h>
@@ -24,6 +26,8 @@ extern "C" {
 
 OSDefineMetaClassAndStructors(XnuNvgRMT, IOUserClient)
 
+#define RMT_MAP_READ_ONLY    0x1u  /* include/rmt_abi.h */
+#define RMT_MAP_PAGE_ROUNDED 0x2u
 #define RMT_KIND_CONTROL 0u
 #define RMT_KIND_DEVICE  1u
 
@@ -87,6 +91,7 @@ void XnuNvgRMT::leave(void)
 IOReturn XnuNvgRMT::clientClose(void)
 {
     void *c;
+    Mapping *m;
 
     IOLockLock(lock);
     closing = true;
@@ -94,7 +99,17 @@ IOReturn XnuNvgRMT::clientClose(void)
         IOLockSleep(lock, &busy, THREAD_UNINT);
     c = conn;
     conn = nullptr;
+    m = maps;
+    maps = nullptr;
     IOLockUnlock(lock);
+    while (m != nullptr) {  /* the process's mappings go before its connection, as its VMAs before the file */
+        Mapping *next = m->next;
+
+        nvxnu_kpi_unmap_user(m->umap);
+        nvxnu_rmt_map_put(m->rm);
+        IOFree(m, sizeof(*m));
+        m = next;
+    }
     if (c != nullptr)
         nvxnu_rmt_close(c);
     terminate();
@@ -148,6 +163,66 @@ static uint64_t rm_escape(void *conn, task_t task, uint32_t escape, mach_vm_addr
     return (uint64_t)(-rc);
 }
 
+/* R5: the length is the process's request; without RMT_MAP_PAGE_ROUNDED it must already be whole pages. */
+uint64_t XnuNvgRMT::mapRM(uint64_t length, uint64_t flags, uint64_t *address)
+{
+    struct nvxnu_map *rm;
+    Mapping *m;
+    uint64_t len = length;
+    int err = 0;
+
+    *address = 0;
+    if ((flags & ~(uint64_t)(RMT_MAP_READ_ONLY | RMT_MAP_PAGE_ROUNDED)) != 0 || length == 0)
+        return NVXNU_EINVAL;
+    if (flags & RMT_MAP_PAGE_ROUNDED)
+        len = (length + PAGE_MASK) & ~(uint64_t)PAGE_MASK;
+    else if (length & PAGE_MASK)
+        return NVXNU_EINVAL;
+    rm = nvxnu_rmt_map_get(conn, len, &err);
+    if (rm == nullptr)
+        return (uint64_t)(-err);
+    m = (Mapping *)IOMalloc(sizeof(*m));
+    if (m == nullptr) {
+        nvxnu_rmt_map_put(rm);
+        return NVXNU_ENOMEM;
+    }
+    m->rm = rm;
+    m->umap = nvxnu_kpi_map_user(task, (const unsigned long long *)rm->ranges, rm->count, rm->cache,
+                                 rm->read_only || (flags & RMT_MAP_READ_ONLY), (unsigned long long *)&m->address);
+    if (m->umap == nullptr) {
+        nvxnu_rmt_map_put(rm);
+        IOFree(m, sizeof(*m));
+        return NVXNU_EAGAIN;
+    }
+    IOLockLock(lock);
+    m->next = maps;
+    maps = m;
+    IOLockUnlock(lock);
+    *address = m->address;
+    return 0;
+}
+
+uint64_t XnuNvgRMT::unmapRM(uint64_t address)
+{
+    Mapping **pp, *m = nullptr;
+
+    IOLockLock(lock);
+    for (pp = &maps; *pp != nullptr; pp = &(*pp)->next) {
+        if ((*pp)->address == address) {
+            m = *pp;
+            *pp = m->next;
+            break;
+        }
+    }
+    IOLockUnlock(lock);
+    if (m == nullptr)
+        return NVXNU_EINVAL;
+    nvxnu_kpi_unmap_user(m->umap);
+    nvxnu_rmt_map_put(m->rm);  /* the allocation it held may go now */
+    IOFree(m, sizeof(*m));
+    return 0;
+}
+
 IOReturn XnuNvgRMT::externalMethod(uint32_t selector, IOExternalMethodArguments *args,
                                    IOExternalMethodDispatch *dispatch, OSObject *target, void *reference)
 {
@@ -193,6 +268,20 @@ IOReturn XnuNvgRMT::externalMethod(uint32_t selector, IOExternalMethodArguments 
             break;
         }
         args->scalarOutput[0] = (uint64_t)nvxnu_rmt_event_wait(conn, args->scalarInput[0]);
+        break;
+    case 4:  /* map */
+        if (args->scalarInputCount != 2 || args->scalarOutputCount != 2) {
+            ret = kIOReturnBadArgument;
+            break;
+        }
+        args->scalarOutput[0] = mapRM(args->scalarInput[0], args->scalarInput[1], &args->scalarOutput[1]);
+        break;
+    case 5:  /* unmap */
+        if (args->scalarInputCount != 1 || args->scalarOutputCount != 1) {
+            ret = kIOReturnBadArgument;
+            break;
+        }
+        args->scalarOutput[0] = unmapRM(args->scalarInput[0]);
         break;
     default:
         ret = kIOReturnUnsupported;

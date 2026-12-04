@@ -60,6 +60,13 @@ int  nvxnu_workq_schedule(struct os_work_queue *q, nvxnu_work_t *w);  /* 1 queue
 int  nvxnu_caps_init(void);
 void nvxnu_caps_fini(void);
 
+/* The pages of an nv_alloc_pages allocation as physical ranges (consecutive pages merged), for a process mapping:
+ * pages [first, first + count) of alloc. *n is the room in out on entry and the ranges written on return. Also gives
+ * the allocation's cache mode (NVXNU_CACHE_*). NV_ERR_INVALID_LIMIT when the pages are out of range or out is too
+ * small. nvxnu_vm.c. */
+struct nvxnu_map_range;
+NV_STATUS nvxnu_alloc_ranges(void *alloc, NvU64 first, NvU64 count, struct nvxnu_map_range *out, NvU32 *n, int *cache);
+
 /* Shared busy/sleep delay with Linux's nv_sleep_ms semantics. */
 int nvxnu_sleep_ms(unsigned int ms);  /* 0 ok, -1 over the ISR limit */
 
