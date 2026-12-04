@@ -230,7 +230,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     freed++;a->status=0;return 0;
 }
 static int fixture_map_start(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,uint32_t *status){
-    (void)p;assert(c==17&&root==0x1234&&sub==0x789a);
+    (void)p;assert(c==17&&root==0x1234&&sub==(memory==0x5c0e?0x6789u:0x789au));   /* sysmem by the Device, as libcuda */
     if(memory==0x5c0e){   /* libcuda's MAP_FIXED sysmem: RM gets native flags 0 */
         assert(d==17&&out->bytes==0x2900000&&!out->request_flags);
         out->linear=0x678000;out->address=(uintptr_t)cuda_sys_fixture;out->rm_live=out->io_live=1;out->reply_flags=0x10000;
@@ -259,7 +259,7 @@ static int fixture_map_update(void *p,uintptr_t c,uint32_t root,uint32_t sub,uin
     out->linear=out->address;*status=0;map_updates++;return 0;
 }
 static int fixture_map_end(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,int cpu_only,uint32_t *status){
-    (void)p;assert(c==17&&root==0x1234&&sub==0x789a);
+    (void)p;assert(c==17&&root==0x1234&&sub==(memory==0x5c0e?0x6789u:0x789au));
     if(memory==1||memory==2||memory==3)assert(d==17&&out->address==(uintptr_t)heap_map_fixture);
     else if(memory==0x5c0d)assert(d==17&&out->address==(uintptr_t)cuda_vid_fixture);
     else if(memory==0x5c0e)assert(d==17&&out->address==(uintptr_t)cuda_sys_fixture);
@@ -2507,9 +2507,11 @@ int main(void){
         assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&sa64)&&!sa64.status);
         const unsigned s0=map_starts,c0=map_cpu_ends,r0=map_rm_ends;
         int sf=nvg_guest_open("/dev/nvidiactl",2,0);assert(sf>=3);
-        struct nvg_linux_map_mem sm={.root=oroot.object,.device=osa.object,.memory=0x5c0e,.length=0x2900000,.flags=0,.fd=sf};
+        /* libcuda names the Device (k1cuctx11): sysmem is not per-GPU; the Subdevice stays valid too (RM takes either) */
+        struct nvg_linux_map_mem sm={.root=oroot.object,.device=oda.object,.memory=0x5c0e,.length=0x2900000,.flags=0,.fd=sf};
         assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&sm)==-1&&*e==95&&map_starts==s0);   /* only as asked */
-        sm.flags=0xc0000;
+        sm.flags=0xc0000;sm.device=oroot.object;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&sm)==-1&&*e==22&&map_starts==s0);
+        sm.device=oda.object;
         assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&sm)&&!sm.status&&sm.flags==(0x10000u|0xc0000u)&&map_starts==s0+1);
         uint64_t plain=0;assert(nvg_guest_map_claim(sf,0x2900000,3,1,0,&plain)==-1&&*e==95&&!plain);
         void *res=mmap(NULL,0x4000000,PROT_NONE,MAP_PRIVATE|MAP_ANON,-1,0);assert(res!=MAP_FAILED);
@@ -2522,6 +2524,8 @@ int main(void){
 #endif
         assert(!munmap(res,0x4000000));
         struct nvg_linux_unmap_mem sn={.root=oroot.object,.device=osa.object,.memory=0x5c0e,.linear=NVG_WORKER_MAP_OFFSET};
+        assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_UNMAP_MEMORY,&sn)==-1&&*e==22&&map_rm_ends==r0);   /* the parent it was mapped with */
+        sn.device=oda.object;
 #ifdef __APPLE__
         sn.linear=fx;
 #endif
@@ -2530,7 +2534,7 @@ int main(void){
         map_starts=s0;map_cpu_ends=c0;map_rm_ends=r0;   /* the later fixtures count from here */
         struct nvg_rm_free sfree={.root=oroot.object,.parent=oda.object,.object=0x5c0e};
         assert(!nvg_guest_root_free(oc,&sfree)&&!sfree.status);
-        puts("RM_WORKER_CUDA_FIXED_SYSMEM_MAP_FIXTURE PASS: 41 MiB WC sysmem, MAP_FIXED only, alias in the guest's range, enclosing munmap, RM unmap and free");
+        puts("RM_WORKER_CUDA_FIXED_SYSMEM_MAP_FIXTURE PASS: 41 MiB WC sysmem by the Device, MAP_FIXED only, alias in the guest's range, enclosing munmap, RM unmap and free");
     }
     puts("RM_WORKER_ICD_LOCAL_MAP_FIXTURE PASS: 512KiB arena, native mapping, update and two-phase release");
     puts("RM_WORKER_ICD_HEAP_MAP_FIXTURE PASS: control sink, exact owned allocation, claim and two-phase release");

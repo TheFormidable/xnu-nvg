@@ -32,7 +32,7 @@
 #define DISCOVERY_SPARSE_BIND_MAX 256
 #define DISCOVERY_MAP_N(r) (DISCOVERY_SUBRES_MAX+(r)->heaps_hw)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
-struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated,guest_flags;uint64_t fixed;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
+struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated,guest_flags,device_ok,via_device;uint64_t fixed;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
 struct discovery_heap_extra {uint32_t handle,owner,bound_memory;int virt,sparse,osdesc;uint64_t size,offset,bound_offset,bound_size,osdesc_va;struct discovery_subres mapping;};
 #define DISCOVERY_CHANNEL_MAX 32
 #define DISCOVERY_ENGINE_MAX 16
@@ -3656,6 +3656,9 @@ static int alias_reserve_raw(uint64_t address,uint64_t bytes){
 }
 #endif
 static int alias_reserve(uint64_t address,uint64_t bytes){return alias_reserve_raw(address,bytes);}
+/* NVOS33's hDevice: the Subdevice, or the Device for memory that is not per-GPU (libcuda's sysmem, k1cuctx11) */
+static uint32_t map_device_native(const struct discovery_root *r,const struct discovery_subres *s){return s->via_device?r->device_native:r->subdevice_native;}
+static uint32_t map_device_guest(const struct discovery_root *r,const struct discovery_subres *s){return s->via_device?r->device_guest:r->subdevice_guest;}
 static int release_subres_mapping(struct object *o,struct discovery_root *r,struct discovery_subres *s,int cpu_only,uint32_t *status){
     *status=0;
     if(!s->map_target)return 22;
@@ -3668,14 +3671,14 @@ static int release_subres_mapping(struct object *o,struct discovery_root *r,stru
         fprintf(stderr,"NVG_MAP_FIXED_RELEASED address=0x%llx bytes=0x%llx\n",(unsigned long long)s->fixed,(unsigned long long)s->map.bytes);
         s->claimed=0;   /* the guest never saw the host address: nothing of it to retire below */
     }
-    int rc=pmap_end(context,o->cookie,objects[j].cookie,r->handle,r->subdevice_native,s->native,&s->map,cpu_only,status);
+    int rc=pmap_end(context,o->cookie,objects[j].cookie,r->handle,map_device_native(r,s),s->native,&s->map,cpu_only,status);
     if(rc)o->root_uncertain=1;
     if(!rc&&!*status&&!s->map.io_live&&!s->map.rm_live){
         uint64_t bytes=s->map.bytes;
         /* a heap mappable only by the MAP_FIXED request stays so (RM was sent native flags 0 for it) */
         uint32_t request=s->guest_flags==NVG_MAP_FIXED_CUDA_FLAGS?NVG_MAP_FIXED_CUDA_FLAGS:s->map.request_flags;
         if(!cpu_only&&s->claimed)retire_claimed(s->map.address,(bytes+4095u)&~UINT64_C(4095));
-        s->map_target=s->claimed=s->updated=s->guest_flags=0;s->fixed=0;s->map=(struct nvg_persistent_map){0};
+        s->map_target=s->claimed=s->updated=s->guest_flags=s->via_device=0;s->fixed=0;s->map=(struct nvg_persistent_map){0};
         if(s->cls==NVG_HEAP_MAP_KIND){s->map.bytes=bytes;s->map.request_flags=request;}
         objects[j].map_sink=0;release_object(j);
     }
@@ -3699,7 +3702,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
         else if(!pmap_start||!root_discovery)rc=95;
         else if(o->root_uncertain)rc=16;
         else if(!r||!root_access(r)||!r->numa_known||!o->card_known||
-            !r->subdevice_native||arg->device!=r->subdevice_guest||!s)rc=22;
+            !r->subdevice_native||!s||(arg->device!=r->subdevice_guest&&!(s->device_ok&&r->device_native&&arg->device==r->device_guest)))rc=22;
         else if(!((s->cls==NVG_RM_HOPPER_USERMODE&&s->bar1<=1&&d->device&&arg->length==NVG_WORKER_MAP_BYTES&&native_flags==0)||
                   (s->cls==NVG_RM_RUSD&&!d->device&&arg->length==NVG_WORKER_RUSD_BYTES&&native_flags==1)||
                   /* a heap that was made mappable by the MAP_FIXED request only (request_flags kept from its alloc) takes only it */
@@ -3715,16 +3718,17 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
                         if(mapping_at(&objects[a].roots[b],k)->map_target==target_id)rc=16;
             if(!rc){
                 uint32_t status=UINT32_MAX;struct nvg_persistent_map p={.bytes=arg->length,.request_flags=native_flags};
-                rc=pmap_start(context,o->cookie,d->cookie,r->handle,r->subdevice_native,s->native,&p,&status);
+                const unsigned via=arg->device!=r->subdevice_guest;
+                rc=pmap_start(context,o->cookie,d->cookie,r->handle,via?r->device_native:r->subdevice_native,s->native,&p,&status);
                 if(!rc&&(status==UINT32_MAX||(!status&&(!p.rm_live||!p.io_live||!p.address||
                     (p.address&4095u)||p.address>UINTPTR_MAX-((arg->length+4095u)&~UINT64_C(4095))||
                     p.bytes!=arg->length||p.request_flags!=native_flags||!nvg_map_reply_profile_valid(p.reply_flags,native_flags)))||
                     (status&&(p.rm_live||p.io_live))))rc=5;
                 const int cuda_guest=cuda_usermode||cuda_rusd||cuda_fixed;
-                if(p.rm_live||p.io_live){s->map=p;s->map_target=target_id;s->guest_flags=cuda_guest?guest_flags:0;s->fixed=0;d->map_sink=1;d->refs++;}
+                if(p.rm_live||p.io_live){s->map=p;s->map_target=target_id;s->via_device=via;s->guest_flags=cuda_guest?guest_flags:0;s->fixed=0;d->map_sink=1;d->refs++;}
                 if(rc){if(!p.safe_failure||p.rm_live||p.io_live)o->root_uncertain=1;}
                 else{arg->status=status;if(!status){arg->linear=NVG_WORKER_MAP_OFFSET;arg->flags=p.reply_flags|(cuda_guest?guest_flags:0);}}
-                fprintf(stderr,"NVG_PERSISTENT_MAP_PREPARE rc=%d status=0x%x rm=%u io=%u bytes=%llu bar1=%u guest_flags=0x%x\n",rc,status,p.rm_live,p.io_live,(unsigned long long)arg->length,s->bar1,guest_flags);
+                fprintf(stderr,"NVG_PERSISTENT_MAP_PREPARE rc=%d status=0x%x rm=%u io=%u bytes=%llu bar1=%u guest_flags=0x%x hdevice=%s\n",rc,status,p.rm_live,p.io_live,(unsigned long long)arg->length,s->bar1,guest_flags,via?"device":"subdevice");
             }
         }
     }
@@ -3788,11 +3792,11 @@ int nvg_vfd_map_update(nvg_vfd fd,struct nvg_linux_update_map *arg){
         else if(!pmap_update)rc=95;
         else if(o->root_uncertain)rc=16;
         else if(!s||!s->map_target||!s->claimed||!s->map.io_live||!s->map.rm_live||
-            arg->device!=r->subdevice_guest||arg->old_address!=NVG_WORKER_MAP_OFFSET||
+            arg->device!=map_device_guest(r,s)||arg->old_address!=NVG_WORKER_MAP_OFFSET||
             arg->new_address!=(s->fixed?s->fixed:s->map.address))rc=22;   /* a MAP_FIXED view: the guest names its own address; RM keeps the host one */
         else if(s->updated)rc=16;
         else{
-            uint32_t status=UINT32_MAX;rc=pmap_update(context,o->cookie,r->handle,r->subdevice_native,s->native,&s->map,&status);
+            uint32_t status=UINT32_MAX;rc=pmap_update(context,o->cookie,r->handle,map_device_native(r,s),s->native,&s->map,&status);
             if(!rc&&status==UINT32_MAX)rc=5;
             if(rc)o->root_uncertain=1;
             else{arg->status=status;if(!status)s->updated=1;}
@@ -3810,7 +3814,7 @@ int nvg_vfd_map_unmap(nvg_vfd fd,struct nvg_linux_unmap_mem *arg){
         struct discovery_subres *s=find_subres(r,arg->memory);
         if(o->device)rc=25;
         else if(!pmap_end)rc=95;
-        else if(!s||!s->map_target||arg->device!=r->subdevice_guest||
+        else if(!s||!s->map_target||arg->device!=map_device_guest(r,s)||
             (arg->linear!=NVG_WORKER_MAP_OFFSET&&(s->fixed?arg->linear!=s->fixed:(!s->claimed||arg->linear!=s->map.address))))rc=22;
         /* libcuda repeats its map access bits on unmap (RM's unmap path does not read them): only those */
         else if(arg->flags&&arg->flags!=(s->guest_flags&3u))rc=95;
@@ -4409,7 +4413,8 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
             /* libcuda's 2 MiB VIDMEM and its 41 MiB WC sysmem (k1cuctx10): mappable only by its MAP_FIXED request
              * (nvg_vfd_map_prepare checks the flags) */
             if(!virt&&(cuda_vidmem_profile(in)||cuda_sysmem_profile(in))&&q.data.alloc.size==in->size)
-                r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.map={.bytes=q.data.alloc.size,.request_flags=NVG_MAP_FIXED_CUDA_FLAGS}};
+                r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.device_ok=cuda_sysmem_profile(in),
+                    .map={.bytes=q.data.alloc.size,.request_flags=NVG_MAP_FIXED_CUDA_FLAGS}};
             if(!virt&&(in->flags==0x400du||in->flags==0x1400du)&&
                q.data.alloc.size>=in->size&&q.data.alloc.size<=NVG_WORKER_HEAP_MAX&&
                (!(q.data.alloc.size&4095u)||q.data.alloc.size==512))
