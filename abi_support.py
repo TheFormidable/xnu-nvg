@@ -178,6 +178,11 @@ OPTIONAL_WRAPPED={
     ('librt.so.1',BASE,'shm_open'):'nvg_optional_shm_open',
     ('librt.so.1',BASE,'shm_unlink'):'nvg_optional_shm_unlink',
 }
+# Names an optional module resolves at run time with dlvsym(RTLD_DEFAULT, name, version) rather than through
+# a relocation (libcuda 0x3ba050: eventfd, pipe2, accept4, sched_getcpu, bind, pthread_*affinity_np). Only
+# those with a real bridge are listed; they are exported under the optional module's id when it is
+# published (manifest V lines), so the base closure's namespace never changes before that dlopen.
+OPTIONAL_RUNTIME_LOOKUP={'libcuda':[('libc.so.6','GLIBC_2.7','eventfd')]}
 # Data objects (R_X86_64_GLOB_DAT to an OBJECT): the address of the bridge's own variable.
 # libgcc_s unwinder ABI for optional modules with their own static C++ runtime (rtcore): forwarded to the host
 # unwinder (native/unwind_bridge.c), which finds the module's frames once the loader registers its eh_frame.

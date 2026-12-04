@@ -23,7 +23,7 @@ from elf_exec_preflight import page_permissions
 from native_bind import versions,DIRECT,weak_null_allowed
 import abi_support
 from abi_support import BASE,DIRECT_ABI,GUEST_WRAPPED,WORKER_WRAPPED,WEAK_REVIEWED
-from abi_support import OPTIONAL_WRAPPED,OPTIONAL_DATA,OPTIONAL_DIRECT,OPTIONAL_WEAK
+from abi_support import OPTIONAL_WRAPPED,OPTIONAL_DATA,OPTIONAL_DIRECT,OPTIONAL_WEAK,OPTIONAL_RUNTIME_LOOKUP
 
 VERSION='620.70.06'
 FORMAT=1
@@ -222,6 +222,13 @@ def build_optional(root,base_manifest,name):
         return mod,off
     summary=dict(format=FORMAT,driver=VERSION,base_manifest_sha256=digest,modules=[],totals=defaultdict(int))
     lines=['NVGO %d %s %s %d'%(FORMAT,VERSION,digest,oid)]+module_lines(opt,images+[opt],summary,sym_ref,optional=True)
+    # run-time dlvsym names (abi_support.OPTIONAL_RUNTIME_LOOKUP): each must appear in the image with its version
+    raw=path.read_bytes()
+    for provider,version,sym in OPTIONAL_RUNTIME_LOOKUP.get(name.split('.so')[0],[]):
+        require(b'\0'+sym.encode()+b'\0' in raw and b'\0'+version.encode()+b'\0' in raw,'runtime lookup not in image: '+sym)
+        target=OPTIONAL_WRAPPED.get((provider,version,sym));require(target,'runtime lookup without bridge: '+sym)
+        lines.append('V %d %s %s N %s'%(oid,sym,version,target))
+    summary['runtime_lookups']=len(OPTIONAL_RUNTIME_LOOKUP.get(name.split('.so')[0],[]))
     out='\n'.join(lines)+'\n'
     sha=hashlib.sha256(out.encode()).hexdigest()
     summary['totals']=dict(summary['totals']);summary['manifest_sha256']=sha

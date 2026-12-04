@@ -16,6 +16,7 @@ int nvg_pthread_rwlockattr_init(void *),nvg_pthread_rwlockattr_setpshared(void *
 int nvg_pthread_rwlock_init(void *,const void *),nvg_pthread_rwlock_wrlock(void *),nvg_pthread_rwlock_unlock(void *),nvg_pthread_rwlock_destroy(void *);
 int nvg_pthread_attr_init(void *),nvg_pthread_attr_setstack(void *,void *,size_t),nvg_pthread_create(uint64_t *,const void *,void *(*)(void *),void *),nvg_pthread_join(uint64_t,void **);
 int nvg_pthread_kill(uint64_t,int);uint64_t nvg_pthread_self(void);
+int nvg_guest_close(int);
 int nvg_optional_eventfd(unsigned,int),nvg_optional_shm_open(const char *,int,unsigned),nvg_optional_timerfd_create(int,int);
 void *nvg_optional_mremap(void *,size_t,size_t,int,...);
 int nvg_msync(void *,size_t,int),nvg_optional_refusals(char *,size_t),nvg___register_atfork(void(*)(void),void(*)(void),void(*)(void),void*),nvg_atfork_registered(void);
@@ -62,11 +63,13 @@ int main(void){
     uint64_t th;void *rv;assert(!nvg_pthread_create(&th,ta,ret7,NULL)&&!nvg_pthread_join(th,&rv)&&rv==(void*)7);
     assert(!nvg_pthread_kill(nvg_pthread_self(),0)&&nvg_pthread_kill(nvg_pthread_self(),10)==95);
     /* refusals: real Linux errors, counted */
-    assert(nvg_optional_eventfd(0,0)==-1&&*e==38);assert(nvg_optional_eventfd(0,0)==-1);
+    /* eventfd is real (test_guest_eventfd covers its semantics); only bad flags fail */
+    int ef=nvg_optional_eventfd(0,0x80800);assert(ef>=3&&!nvg_guest_close(ef));
+    assert(nvg_optional_eventfd(0,2)==-1&&*e==22);
     assert(nvg_optional_shm_open("/x",0,0)==-1&&*e==38&&nvg_optional_timerfd_create(1,0)==-1&&*e==38);
     assert(nvg_optional_mremap(stk,ss,2*ss,1)==(void*)-1&&*e==38);
     assert(!nvg_dlmopen(0,"libx.so",2)&&nvg_dlerror());
-    char r[512];nvg_optional_refusals(r,sizeof r);assert(strstr(r,"\"eventfd\":2")&&strstr(r,"\"mremap\":1")&&strstr(r,"\"pthread_kill\":1"));
+    char r[512];nvg_optional_refusals(r,sizeof r);assert(!strstr(r,"eventfd")&&strstr(r,"\"mremap\":1")&&strstr(r,"\"pthread_kill\":1"));
     /* memory / env / math */
     assert(!nvg_msync(stk,4096,4)&&nvg_msync(stk,4096,5)==-1&&*e==22&&nvg_msync(stk,4096,8)==-1);
     munmap(stk,ss);
