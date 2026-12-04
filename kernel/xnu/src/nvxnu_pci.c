@@ -540,6 +540,11 @@ int nvxnu_pci_place_bar1(void *dev, void *bridge, struct nvxnu_pci_info *pi, NvU
     bar1_placed.new_phys = base;
     pi->bar[1].phys = base;
     pi->bar[1].size = size;
+    /* D-K35: the device's IODeviceMemory list is what IOKit readers (framebuffers, nvxnu_kpi_pci_info itself) take as
+     * its BARs; the sixth K1 boot showed it still at the old 64 MiB BAR1 after the move. */
+    for (i = 0; i < 6; i++)
+        if (move[i] && nvxnu_kpi_pci_bar_range_set(dev, 0x10u + 4u * i, pi->bar[i].phys, pi->bar[i].size) < 0)
+            nv_printf(NV_DBG_ERRORS, "NVRM: BAR%u moved, but its IODeviceMemory entry could not be updated\n", i);
     nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 placed: %llu MiB at 0x%llx\n", size >> 20, base);
     return 1;
 }

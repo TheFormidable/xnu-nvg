@@ -555,6 +555,17 @@ int nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base, unsigned 
     return n;
 }
 unsigned long long nvxnu_kpi_k1_bar1_base(void) { return nvxnu_host_bar1_base; }
+unsigned long long nvxnu_host_range_phys[6], nvxnu_host_range_size[6];
+int nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, unsigned long long phys, unsigned long long size)
+{
+    unsigned int i = (reg - 0x10u) / 4u;
+    (void)os_device;
+    if (reg < 0x10u || i >= 6 || size == 0)
+        return -1;
+    nvxnu_host_range_phys[i] = phys;
+    nvxnu_host_range_size[i] = size;
+    return 1;
+}
 unsigned int nvxnu_kpi_cpu_phys_bits(void) { return 48; }
 int nvxnu_host_k1_flr;
 int nvxnu_kpi_k1_flr_on_failure(void) { return nvxnu_host_k1_level >= 1 && nvxnu_host_k1_flr == 1; }

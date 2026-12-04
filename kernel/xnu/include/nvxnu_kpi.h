@@ -159,6 +159,9 @@ int   nvxnu_kpi_pci_flr(void *os_device);
  * of other PCI devices overlap [base, base + size) (0: free). Thread context. */
 void *nvxnu_kpi_pci_upstream_bridge(void *os_device);
 int   nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base, unsigned long long size);
+/* D-K35: after the layer moved a BAR, the device's IODeviceMemory entry for that BAR register (0x10 + 4 i) gets the
+ * new range, as IOPCIFamily keeps it for the BARs it assigns. 1 replaced, 0 added (there was none), -1 failed. */
+int   nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, unsigned long long phys, unsigned long long size);
 
 /* --- interrupts (D-K13): the handler runs on the device's own work loop, a kernel thread, with the source masked
  * until it returns. Attach prefers one MSI vector when want_msi and the device has one, else the line interrupt;

@@ -398,3 +398,11 @@ Datos: autodump `20261204T174054Z` (t45, t120), log hasta 12:44:18 hora local y 
   quien lea después la información de consola (el RM, los framebuffers) recibe una dirección que la tarjeta
   decodifica. Línea `NVRM: boot console moved with BAR1` y miga `console-follow`. `xnvgcons=0` lo desactiva.
 - La traducción de D-K32 se queda como respaldo si la plataforma lo rechaza.
+
+### D-K35. IODeviceMemory sigue a los BAR movidos
+
+En el sexto arranque, el probe del NVRMBootFB de NullMoth encontró la consola "in BAR1" en 0x840000000 después del
+traslado: la lista IODeviceMemory del IOPCIDevice seguía con el BAR1 viejo de 64 MiB. Es lo que leen los
+framebuffers y la propia `nvxnu_kpi_pci_info`. Tras colocar BAR1, la capa sustituye la entrada de cada BAR movido
+(etiqueta = registro del BAR, como IOPCIFamily) por el rango nuevo y reemplaza la lista con `setDeviceMemory`, como
+hace el NVRM de NullMoth en el arranque normal (`IODeviceMemory` BAR1 0x7c00000000, 8 GiB).
