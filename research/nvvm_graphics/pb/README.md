@@ -131,3 +131,8 @@ reflection) and a2 (tw3) must draw 4096/4096.
 pb25 (2026-12-04 05:23Z, guard clean): a0 refused (placeholder keys), a1 (twin from air2nvvm's reflection) and a2
 (tw3) PASS 4096/4096 with the same keys byte for byte. S3 graphics end to end: a Metal pair as AIR, NVuc made in the
 cloud, keys donated on the GPU with the donor vertex and the generated twin; no SPIR-V of the shaders, no hook.
+
+pb26 (`pb-api-run.sh pb26 60`): `native/inproc/nvg_s3_pipeline.c`, the S3 entry points for NVGMetal (NVuc in,
+VkPipeline out; keys donated with the pipeline's own create info, the graphics ones with the twin of the fragment's
+reflection, and cached per shape: layout, render pass and subpass, twin). P15 takes the NVuc back out of pb18's m1/m2
+and pb25's a3 blobs: c1 compute (two kernels, one donation), g1 graphics twice (one donation).

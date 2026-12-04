@@ -53,6 +53,8 @@
 #include "nvg_s3_keys.h"
 #include "nvg_s3_donor_spv.h"
 #include "nvg_s3_twin.h"
+#include "nvg_s3_pipeline.h"
+#include "nvg_s3_blob.h"
 
 #ifndef VK_KHR_pipeline_binary
 #error "these Vulkan headers have no VK_KHR_pipeline_binary (set NVG_VULKAN_INCLUDE to newer headers)"
@@ -70,6 +72,36 @@ static void hex(const char *label, const uint8_t *p, size_t n) {
 /* P13 (NVG_PB_DONOR): keys donated by the driver for trivial shaders (nvg_s3_keys.c). When set, P8 and P12 hand the
  * driver each binary with the donor key of that binary's slot instead of the key in its file */
 static int save(const char *path, const void *p, size_t n);
+/* NVG_PB_TWIN = "frag_coord,point_coord,builtins;loc:size:read:type:interp:aux,..." (pb25: payload/blobs/a3.twin, from
+ * an air2nvvm reflection's fragment_twin) as a twin spec with a u32 output */
+static int parse_twin(const char *q, struct nvg_s3_twin_spec *tj) {
+    memset(tj, 0, sizeof *tj); tj->out_type = NVG_S3_TWIN_U32; tj->out_size = 1;
+    unsigned fc, pc, bi; int used = 0;
+    if (!q || sscanf(q, "%u,%u,%u%n", &fc, &pc, &bi, &used) != 3) return 1;
+    tj->frag_coord = (uint8_t)fc; tj->point_coord = (uint8_t)pc; tj->builtins = bi; q += used;
+    if (*q == ';') q++;
+    while (*q && tj->n_inputs < NVG_S3_TWIN_MAX_INPUTS) {
+        unsigned a[6]; int u = 0;
+        if (sscanf(q, "%u:%u:%u:%u:%u:%u%n", &a[0], &a[1], &a[2], &a[3], &a[4], &a[5], &u) != 6) return 1;
+        tj->in[tj->n_inputs++] = (struct nvg_s3_twin_input){ (uint8_t)a[0], (uint8_t)a[1], (uint8_t)a[2], (uint8_t)a[3], (uint8_t)a[4], (uint8_t)a[5] };
+        q += u; if (*q == ',') q++;
+    }
+    return 0;
+}
+/* P15 (pb26, NVG_PB_API=1): nvg_s3_pipeline, what NVGMetal calls. The NVuc (and, for compute, the local size and
+ * threadgroup bytes of its state block) are taken back out of a blob file of ours (raw blocks) */
+static struct nvg_s3_ctx *api_ctx;
+static const uint8_t *api_nvuc(const uint8_t *blob, size_t n, uint8_t *scratch, size_t cap, size_t *uc_len, uint32_t local[3], uint32_t *tg) {
+    size_t in_n = 0; const uint8_t *in = nvg_s3_blob_inner(blob, n, scratch, cap, &in_n);
+    if (!in || in_n < 8 + 0x20 || memcmp(in, "NVDANVVM", 8)) return NULL;
+    const uint8_t *uc = in + 8; uint32_t total; memcpy(&total, uc + 0x18, 4);
+    if (8 + (size_t)total + NVG_S3_STATE_SIZE > in_n) return NULL;
+    *uc_len = total;
+    const uint8_t *st = uc + total;
+    if (local) for (int i = 0; i < 3; i++) memcpy(&local[i], st + NVG_S3_STATE_LOCAL + 4 * i, 4);
+    if (tg) memcpy(tg, st + NVG_S3_STATE_THREADGROUP, 4);
+    return uc;
+}
 static struct nvg_s3_keys donor_keys; static int have_donor, donor_mode;
 static unsigned donor_slots = ~0u;   /* NVG_PB_DONOR_SLOTS (pb21): bit n set = a binary of slot n gets the donor key */
 /* NVG_PB_DONOR=3 (pb20): before P8/P12 load a binary, donate the key of that pipeline's own create info (its layout
@@ -401,6 +433,36 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     VkGraphicsPipelineCreateInfo gpci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 2, st, &vi, &ia, NULL, &vps, &rs, &ms,
         NULL, &cb, NULL, g.pl, g.rp, 0, VK_NULL_HANDLE, -1 };
     int bad = 0; uint32_t nb = 0; double t0;
+    if (mode == 5) {
+        /* P15 (pb26, NVG_PB_GFX=5): <gin>-0/-1 through nvg_s3_graphics_pipeline, twice (the second must reuse the cached
+         * keys), each drawn and checked */
+        static uint8_t scratch[2][1 << 20]; uint8_t *bb[2] = { NULL, NULL }; const uint8_t *uc[2] = { NULL, NULL }; size_t ucn[2] = { 0, 0 };
+        const char *gp = getenv("NVG_PB_GFX_IN") ? getenv("NVG_PB_GFX_IN") : "gfx";
+        for (int i = 0; i < 2; i++) {
+            char path[600]; size_t dn = 0, n1 = 0; snprintf(path, sizeof path, "%s-%d.bin", gp, i);
+            if (!(bb[i] = load(path, &dn))) FAIL("P15 read %s", path);
+            const uint8_t *u = api_nvuc(bb[i], dn, scratch[i], sizeof scratch[i], &n1, NULL, NULL);
+            if (!u) FAIL("P15 NVuc of %s", path);
+            int at = nvg_s3_nvuc_stage(u, n1) == NVG_S3_STAGE_VERTEX ? 0 : 1;   /* [0] vertex, [1] fragment */
+            uc[at] = u; ucn[at] = n1;
+        }
+        if (!uc[0] || !uc[1]) FAIL("P15 need one vertex and one fragment NVuc");
+        struct nvg_s3_twin_spec tj;
+        if (parse_twin(getenv("NVG_PB_TWIN"), &tj)) FAIL("P15 NVG_PB_TWIN");
+        if (!api_ctx && !(api_ctx = nvg_s3_ctx_create(dev, gdpa))) FAIL("P15 context");
+        VkGraphicsPipelineCreateInfo g0 = gpci; g0.pNext = NULL;
+        int bad5 = 0;
+        for (int round = 0; round < 2; round++) {
+            VkPipeline p5; t0 = now_ms();
+            r = nvg_s3_graphics_pipeline(api_ctx, &g0, uc[0], ucn[0], uc[1], ucn[1], &tj, &p5);
+            printf("P15 graphics pipeline %d rc=%d in %.3f ms, donations so far %u\n", round, r, now_ms() - t0, nvg_s3_ctx_donations(api_ctx));
+            if (r) return 1;
+            bad5 |= gfx_draw(c, &g, "P15", p5);
+            DestroyPipeline(dev, p5, NULL);
+        }
+        free(bb[0]); free(bb[1]);
+        return bad5;
+    }
     if (mode == 4) {
         /* P14 (pb21, NVG_PB_GFX=4 NVG_PB_GKEY=<v>,<f> with v in gv, gv2, g3v, tv, dv and f in gf, gf2, g3f, tf, tf2, tf3, twg, tw3, df): the keys of a pipeline of
          * P11's create info with those shaders (dv/df: nvg_s3_keys' donors), never run; then P12 as mode 2 with them */
@@ -418,17 +480,8 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
          * air2nvvm reflection's fragment_twin, payload/blobs/make_a.sh) */
         static uint32_t twj[1024]; size_t twjn = 0;
         if (getenv("NVG_PB_TWIN")) {
-            struct nvg_s3_twin_spec tj = { 0 }; tj.out_type = NVG_S3_TWIN_U32; tj.out_size = 1;
-            const char *q = getenv("NVG_PB_TWIN"); unsigned fc, pc, bi; int used = 0;
-            if (sscanf(q, "%u,%u,%u%n", &fc, &pc, &bi, &used) != 3) FAIL("P14 NVG_PB_TWIN %s", q);
-            tj.frag_coord = (uint8_t)fc; tj.point_coord = (uint8_t)pc; tj.builtins = bi; q += used;
-            if (*q == ';') q++;
-            while (*q && tj.n_inputs < NVG_S3_TWIN_MAX_INPUTS) {
-                unsigned a[6]; int u = 0;
-                if (sscanf(q, "%u:%u:%u:%u:%u:%u%n", &a[0], &a[1], &a[2], &a[3], &a[4], &a[5], &u) != 6) FAIL("P14 NVG_PB_TWIN input %s", q);
-                tj.in[tj.n_inputs++] = (struct nvg_s3_twin_input){ (uint8_t)a[0], (uint8_t)a[1], (uint8_t)a[2], (uint8_t)a[3], (uint8_t)a[4], (uint8_t)a[5] };
-                q += u; if (*q == ',') q++;
-            }
+            struct nvg_s3_twin_spec tj;
+            if (parse_twin(getenv("NVG_PB_TWIN"), &tj)) FAIL("P14 NVG_PB_TWIN %s", getenv("NVG_PB_TWIN"));
             twjn = nvg_s3_twin_spirv(&tj, twj, 1024);
             printf("P14 twj from %s: %zu words\n", getenv("NVG_PB_TWIN"), twjn);
             if (!twjn || twjn > 1024) FAIL("P14 twj");
@@ -575,6 +628,21 @@ static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevic
         t0 = now_ms();
         if ((r = CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cpci, NULL, &pipe))) FAIL("%s %s pipeline from SPIR-V %d", ph, k->name, r);
         printf("%s %s pipeline from SPIR-V created in %.3f ms\n", ph, k->name, now_ms() - t0);
+    } else if (getenv("NVG_PB_API") && atoi(getenv("NVG_PB_API"))) {
+        char path[512]; size_t dn = 0;
+        snprintf(path, sizeof path, "%s.bin", in); db = load(path, &dn);
+        static uint8_t scratch[1 << 20]; size_t ucn = 0; uint32_t local[3], tg = 0;
+        const uint8_t *uc = db ? api_nvuc(db, dn, scratch, sizeof scratch, &ucn, local, &tg) : NULL;
+        if (!uc) FAIL("P15 NVuc of %s", path);
+        if (!api_ctx && !(api_ctx = nvg_s3_ctx_create(dev, gdpa))) FAIL("P15 context");
+        VkComputePipelineCreateInfo ci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, VK_NULL_HANDLE, "main", NULL },
+            pl, VK_NULL_HANDLE, -1 };
+        t0 = now_ms();
+        r = nvg_s3_compute_pipeline(api_ctx, &ci, uc, ucn, local, tg, &pipe);
+        printf("P15 compute pipeline from %s's NVuc (%zu bytes, local %u,%u,%u) rc=%d in %.3f ms, donations so far %u\n", in, ucn,
+               local[0], local[1], local[2], r, now_ms() - t0, nvg_s3_ctx_donations(api_ctx));
+        if (r) return 1;
     } else {
         VkComputePipelineCreateInfo like = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
             { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, VK_NULL_HANDLE, "main", NULL },
