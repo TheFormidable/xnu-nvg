@@ -11,11 +11,12 @@ K0e dio al RM los 425 símbolos que pide al sistema. Faltaba quien llame al RM: 
 | 1. vida del módulo y de la GPU (`src/nvxnu_device.c`) | arranque y parada del módulo, probe y remove, apertura y cierre, interrupciones, exclusión de GPUs | hecho, probado en el host |
 | 1. lado XNU (`kpi/nvxnu_kpi_iokit.cpp`) | recursos del `IOPCIDevice`, bus master, interrupciones en un workloop propio | compila en el Mac (SDK 26.5) tras corregir 4 errores (ver abajo) |
 | 2. el servicio IOKit (`kpi/nvxnu_service.cpp`, `kext/Info.plist.in`) | rutinas de arranque y parada del kext; la clase `XnuNvgRM` que hace match con la función de pantalla de NVIDIA, la abre en exclusiva y llama a `nvxnu_device_probe`/`remove` | compila en el Mac. La plantilla del plist no se convierte en bundle (K1) |
-| 3. RMT | el `IOUserClient` que despacha `rm_ioctl`, eventos y mmap | después |
+| 3. RMT (`src/nvxnu_rmt.c`, `kpi/nvxnu_userclient.cpp`) | conexiones de control y de GPU, escapes con la validación de Linux, índice de conexión y espera de eventos (R1-R4, R7) | lado NVIDIA probado en el host; el user client falta compilarlo en el Mac |
+| 4. mmap (R5) | memoria del RM en el proceso | siguiente |
 
 ## D-K19: la interfaz en el otro sentido
 
-`include/nvxnu_glue.h` es lo que el lado NVIDIA ofrece al lado XNU: seis funciones con tipos de C puros (`nvxnu_module_start/stop`, `nvxnu_device_probe/remove/open/close`). Así la clase IOKit no incluye ninguna cabecera de NVIDIA, igual que `nvxnu_kpi.h` en el otro sentido (D-K17).
+`include/nvxnu_glue.h` es lo que el lado NVIDIA ofrece al lado XNU: once funciones con tipos de C puros (`nvxnu_module_start/stop`, `nvxnu_device_probe/remove/open/close` y `nvxnu_rmt_open/close/index/ioctl/event_wait`). Así la clase IOKit no incluye ninguna cabecera de NVIDIA, igual que `nvxnu_kpi.h` en el otro sentido (D-K17).
 
 ## Tramo 1: el orden de Linux
 
@@ -47,6 +48,18 @@ El código sigue `nvidia_init_module`, `nv_pci_probe_body`, `nv_start_device`, `
 - `nvxnu_kpi_pci_enable` habilita la memoria y `nvxnu_kpi_pci_set_master` el bus master. Al quitar la GPU solo se apaga el bus master: `NV_PCI_DISABLE_DEVICE` también deja la memoria encendida.
 - Cada interrupción tiene su `IOWorkLoop` y un `IOInterruptEventSource`. Se elige el primer índice MSI (`kIOInterruptTypePCIMessaged`) si se pide, y si no la línea. `disable` ejecuta una acción vacía con `IOWorkLoop::runAction`, que toma la puerta del workloop: al volver, ningún handler sigue en marcha (`closeGate` es protegido en el SDK 26.5).
 
+## Tramo 3: las conexiones RMT
+
+Una conexión RMT es lo que en Linux es un fichero abierto de `/dev/nvidiactl` (tipo 0) o de `/dev/nvidiaN` (tipo 1). `src/nvxnu_rmt.c` sigue `nvidia_ctl_open`, `nvidia_open`, `nvidia_ctl_close`, `nvidia_close_callback` y `nvidia_ioctl`:
+- **Apertura.** La de control marca el dispositivo de control (`NV_FLAG_INITIALIZED | NV_FLAG_CONTROL`). La de GPU abre el dispositivo, y si es la primera vez lo arranca. Cada conexión recibe un índice libre, que es el "fd" con el que el RM la busca (`nv_get_file_private`).
+- **Escapes (R3).** Primero se valida contra la tabla del propio RM (`rm_validate_ioctls`) y después contra las escapes del sistema con su tamaño exacto, como `nv_validate_ioctl_data`. Las de solo control (`CARD_INFO`, `ATTACH_GPUS_TO_FD`, `CHECK_VERSION_STR`, `SYS_PARAMS`) y las de solo GPU (`QUERY_DEVICE_INTR`, `NUMA_INFO`, `SET_NUMA_STATUS`, `EXPORT_TO_DMABUF_FD`) responden lo mismo que en Linux sin NUMA ni dma-buf. Todo lo demás va a `rm_ioctl`.
+- **Cierre.** `rm_cleanup_file_private`, y después se cierra el dispositivo. Una conexión de control devuelve también las GPU que tenía adjuntas.
+- **Diferencias a propósito.** No se sigue `NV_ESC_IOCTL_XFER_CMD`, porque el transporte lleva la escape y su tamaño reales y así nunca se sigue un puntero de usuario anidado. `WAIT_OPEN_COMPLETE` siempre dice éxito, porque las aperturas son síncronas. Si el RM pide quitar la GPU tras el último cierre, se registra y no se hace nada (lo decide K1).
+
+`kpi/nvxnu_userclient.cpp` es el `IOUserClient` (`XnuNvgRMT`, el `IOUserClientClass` de la personalidad). Solo usa escalares: 0 caps, 1 escape (escape, dirección, tamaño: el kernel copia el argumento de la tarea y lo devuelve, como `nvidia_ioctl`), 2 índice y 3 espera de eventos. `clientClose` espera a las llamadas en curso antes de cerrar la conexión, así que el RM nunca pierde una conexión en mitad de una escape. Mapear memoria del RM en el proceso (R5) es el tramo 4.
+
+**Corrección de K0e.** Al liberar una conexión, ahora se espera a que terminen los avisos de eventos que el RM tenga en curso sobre ella (`event_posting_refcount`, `os.c`) y se liberan sus registros de mapeo, como `nv_free_file_private`. Antes no se hacía.
+
 ### Primera pasada en el Mac (SDK 26.5)
 
 El lado NVIDIA y `nvxnu_kpi_xnu.c` compilan, y RM + capa enlazan con `ld -r` sin duplicados. `nvxnu_kpi_iokit.cpp` tenía 4 errores, ya corregidos en la rama:
@@ -59,7 +72,7 @@ Compilan las 25 unidades, sin errores; solo quedan avisos `-Wsign-conversion` de
 
 ## Arnés del host (D-K14)
 
-`host/test_device.c` añade 71 comprobaciones; **pasan 373 de 373** en total. Los `rm_*` son grabadores solo de prueba: apuntan su nombre en una traza y devuelven lo que pide la prueba. Cada caso compara la traza con el orden de Linux:
+`host/test_device.c` añade 72 comprobaciones y `host/test_rmt.c` 34; **pasan 408 de 408** en total. Los `rm_*` son grabadores solo de prueba: apuntan su nombre en una traza y devuelven lo que pide la prueba. Cada caso compara la traza con el orden de Linux:
 
 - arranque y parada del módulo, y que un `rm_init_rm` fallido no deja nada vivo;
 - probe con arranque (registros de BAR0, framebuffer de BAR1, instancia de BAR3, MSI, VGA primaria, lista, DMA de 32 bits);
@@ -68,6 +81,7 @@ Compilan las 25 unidades, sin errores; solo quedan avisos `-Wsign-conversion` de
 - probe rechazado (no es una controladora de pantalla), sin interrupción, con `rm_init_private_state` fallido y con un BAR inválido;
 - `rm_init_adapter` fallido, sin fuente de interrupción;
 - exclusión por UUID (con espacios) y de todas las GPU;
-- remove con la GPU arrancada y sin arrancar.
+- remove con la GPU arrancada y sin arrancar;
+- conexiones RMT: índices distintos, validación por la tabla del RM y por tamaño, XFER rechazado, escapes de control y de GPU, adjuntar GPU (que las arranca) y devolverlas al cerrar, el RM encuentra su conexión por índice.
 
 Ningún caso simula la GPU ni el RM.

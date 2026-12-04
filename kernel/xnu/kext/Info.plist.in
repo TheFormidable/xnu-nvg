@@ -31,6 +31,8 @@
 			<string>@BUNDLE_ID@</string>
 			<key>IOClass</key>
 			<string>XnuNvgRM</string>
+			<key>IOUserClientClass</key>
+			<string>XnuNvgRMT</string>
 			<key>IOProviderClass</key>
 			<string>IOPCIDevice</string>
 			<key>IOPCIPrimaryMatch</key>

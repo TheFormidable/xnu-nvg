@@ -14,10 +14,13 @@
 extern "C" {
 #endif
 
-/* Linux's errno values for the open path, which the user client turns into its own codes. */
+/* Linux's errno values for the open and escape paths, which the user client turns into its own codes. */
 #define NVXNU_EPERM   1
 #define NVXNU_EIO     5
 #define NVXNU_ENXIO   6
+#define NVXNU_ENOMEM  12
+#define NVXNU_EACCES  13
+#define NVXNU_EFAULT  14
 #define NVXNU_EBUSY   16
 #define NVXNU_ENODEV  19
 #define NVXNU_EINVAL  22
@@ -32,6 +35,18 @@ void  nvxnu_device_remove(void *device);  /* waits for its last close */
 /* An RMT connection opens and closes its device; the control device is NULL. 0 or a negative NVXNU_E* value. */
 int   nvxnu_device_open(void *device);
 void  nvxnu_device_close(void *device);
+
+/* RMT connections (K0f, third slice), what an open file of /dev/nvidiactl or /dev/nvidiaN is on Linux. A NULL
+ * device is the control device. open returns the connection, or NULL with *err a negative NVXNU_E* value. */
+#define NVXNU_RMT_MAX_ARG 16384  /* NV_ABSOLUTE_MAX_IOCTL_SIZE */
+void *nvxnu_rmt_open(void *device, int *err);
+void  nvxnu_rmt_close(void *conn);
+int   nvxnu_rmt_index(void *conn);  /* R4: the index the RM knows the connection by (Linux's fd) */
+/* R3: one escape on a kernel copy of its argument, exactly size bytes (at most NVXNU_RMT_MAX_ARG). The caller copies
+ * the argument back to the process whatever the result. 0 or a negative NVXNU_E* value. */
+int   nvxnu_rmt_ioctl(void *conn, unsigned int escape, void *arg, unsigned int size);
+/* R7: 0 an event is queued, 1 interrupted, 2 timed out. */
+int   nvxnu_rmt_event_wait(void *conn, unsigned long long timeout_ns);
 
 #ifdef __cplusplus
 }
