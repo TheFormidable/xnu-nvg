@@ -196,3 +196,79 @@ solo de pruebas.
 `uvm_init`/`uvm_exit`, envolver el `struct pci_dev` de la GPU con `ukc_pci_dev_wrap` para `nvidia_dev_get_pci_info`, y
 en cada llamada del user client `ukc_task_enter_user(task, pid, euid)`, luego `ukc_file_*`, luego `ukc_task_exit_user`.
 Todo esto se compila en la nube. Funcionar solo se puede comprobar en la 5050 (U4).
+
+## 9. U2 hecho (nube, sin GPU)
+
+U2 une `nvidia-uvm` con NVGRM. Todo compila en la nube. Funcionar solo se demuestra en la 5050 (U4).
+
+**Lado NVGRM (`kernel/xnu/src/nvxnu_device.c`).** Lo que `nv.c` y `nv-pci.c` dan a `nv_uvm_interface.c` en Linux,
+leído del 620.70.06 y escrito de nuevo:
+
+- `nv_uvm_init`/`nv_uvm_exit` en `nvxnu_module_start`/`stop`, donde los llama `nvidia_init_module`: después del
+  estado del módulo y antes de cualquier probe; al parar, antes de `nv_module_exit`. Van a través de
+  `nvxnu_uvm_layer_init`/`exit`, que arrancan ukc antes y lo paran después.
+- La mitad superior de UVM en `gpu_interrupt`, después de `rm_gpu_handle_mmu_faults` y antes de `rm_isr`, como
+  `nvidia_isr`. Una interrupción que UVM atiende no cuenta como no atendida. Diferencia: sin UUID en caché no se
+  pregunta a UVM, porque UVM registra las GPU por UUID y Linux le pasaría NULL.
+- `nv_schedule_uvm_isr`, `nv_schedule_uvm_drain_p2p` y `nv_schedule_uvm_resume_p2p` (los llama el RM desde `os.c`).
+  Salen de los stubs generados (`gen_stubs.py`, `IMPLEMENT_INSTEAD`), igual que `nv_uvm_suspend`/`resume`.
+- `find_uuid` y `find_uuid_candidate`, con el cerrojo de dispositivos y el `ldata_lock` de la GPU, y con ellas
+  `nvidia_dev_get_uuid`, `put_uuid`, `block_gc6` y `unblock_gc6`. Para eso `nvxnu_device_open`/`close` se separan en
+  `open_locked`/`close_locked`, con el mismo comportamiento. Diferencia: si una GPU sigue sin UUID después de abrirse,
+  Linux avisa y vuelve a buscar, y encontraría la misma GPU para siempre; aquí se cierra y devuelve `-ENODEV`.
+- `nv_ats_supported` y `nv_non_ats_device_present` se fijan al final del probe, como en `nv-pci.c`. La 5050 en macOS
+  no tiene ATS. `nvidia_stack_t_cache` existe pero queda NULL: `rm_is_altstack_in_use()` es falso en x86_64.
+- `nvxnu_uvm_gpu_dma`: la mitad NVGRM de `nvidia_dev_get_pci_info`. Da el IOPCIDevice por el que mapea el RM y su
+  ventana DMA.
+
+**Lado ukc (`kernel/uvm/glue/nvxnu_uvm_glue.c`).** Ocupa el lugar de `nvxnu_uvm_absent.c` cuando se enlaza UVM:
+
+- `nvxnu_uvm_layer_init` llama a `ukc_init` y luego a `nv_uvm_init`.
+- `nvxnu_uvm_start`/`stop` son `uvm_init`/`uvm_exit` (`ukc_module_init`/`exit`). Buscan el chardev `nvidia-uvm`,
+  menor 0.
+- `nvidia_dev_get_pci_info` envuelve una vez por GPU el IOPCIDevice como `struct pci_dev` (`ukc_pci_dev_wrap`), con
+  los BAR y sus flags como los guarda Linux, y en cada llamada ajusta la máscara DMA al límite que haya puesto el RM.
+- `open`, `ioctl` y `bind_fd` corren en el hilo del proceso que llama, dentro de
+  `ukc_task_enter_user(proc, pid, euid)`. `release` no entra porque es el último `fput`, que en Linux puede correr en
+  cualquier tarea.
+
+**Lado XNU (`kpi/nvxnu_kpi_xnu.c`).** Las cuatro `ukc_kpi_*`:
+
+| Función | Implementación |
+|---|---|
+| `signal_pending` | `proc_issignal(proc_selfpid(), …)`, con todas las señales o solo SIGKILL |
+| `on_each_cpu` | `mp_rendezvous_no_intrs` (`Unsupported.x86_64.exports`) |
+| `yield` | `thread_block(THREAD_CONTINUE_NULL)` |
+| ranura de `preempt_disable` | una por CPU, indexada por `cpu_number()` |
+
+Este fichero solo compila contra Kernel.framework, así que hay que probarlo en el Mac.
+
+**Kext.** `kernel/k1/build_kext.sh OGKM OUT --uvm` pasa la puerta U1 y enlaza `nvidia-uvm`, `nv_uvm_interface.c`,
+ukc y el glue en lugar de `nvxnu_uvm_absent.o`. Deja fuera el `nvstatus.o` de `nvidia-uvm`, que es el mismo
+`nvstatus.c` que ya enlaza el RM. Sin `--uvm` sale el kext de antes, sin `/dev/nvidia-uvm`. En ese caso
+`nvxnu_uvm_absent.c` responde como un `nvidia.ko` compilado sin `NV_UVM_ENABLE`:
+
+- UVM nunca atiende la interrupción.
+- El drenado P2P da `NV_ERR_NOT_SUPPORTED`.
+- `nv_uvm_suspend`/`resume` dan `NV_OK`.
+
+**Pruebas.**
+
+- Conformidad en el host (`kernel/xnu/host/run_conformance.sh`): 496/0. Cubre el orden de arranque y parada con UVM,
+  el fallo de `nv_uvm_init`, UVM antes de `rm_isr`, las tres `nv_schedule_uvm_*`, `nvidia_dev_*_uuid` con y sin UUID
+  en caché, el contador de clientes externos, GC6, la ventana DMA y el flag de no-ATS.
+- Pruebas de ukc en el host: PASS.
+- Puerta U1 con el glue: 118/118. Enlace: 148 nombres, todos en `u2-symbols.txt`. D-K23: 0 choques, también contra
+  los exports de XNU.
+- `kernel/uvm/check_u2_link.sh K0C LAYER UVM [XNU_EXPORTS]` junta los objetos que enlazaría `--uvm` sin enlazar.
+  Resultado: 0 globales duplicados con UVM. Fuera de `nvxnu_kpi_*`/`ukc_kpi_*` solo quedan seis nombres sin definir
+  (`memcpy`, `memset`, `memcmp`, `__bzero`, `__stack_chk_fail`, `__stack_chk_guard`), y libkern exporta los seis.
+  Todas las `rm_gpu_ops_*` las define el RM.
+
+**Falta en el Mac:**
+
+1. `build_layer.sh` para compilar las `ukc_kpi_*` del lado XNU.
+2. `build_kext.sh --uvm`: enlace real, `kmutil libraries`, sin instrucciones FPU/SSE en los objetos de UVM y tamaño
+   de los marcos de pila.
+
+Cargar ese kext es U4: necesita una ventana de GPU autorizada por Isaac.

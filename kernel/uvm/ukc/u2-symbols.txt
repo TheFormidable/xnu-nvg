@@ -11,9 +11,10 @@ __stack_chk_fail
 __stack_chk_guard
 # NVGRM's XNU layer (kernel/xnu): the KPI ukc runs on
 nvxnu_kpi_*
-# tramo U2: the ukc_kpi extras on XNU (src/ukc_internal.h)
+# the ukc_kpi extras (src/ukc_internal.h): kernel/xnu/kpi/nvxnu_kpi_xnu.c on the Mac, host/ukc_kpi_host.c in tests
 ukc_kpi_*
-# tramo U2: NVIDIA's RM (rm_gpu_ops_*, in nv-kernel) and what nv.c gives nv_uvm_interface.c on Linux (K-UVM §7)
+# NVGRM's RM side (kernel/xnu/src, kernel/xnu/gen and NVIDIA's RM in nv-kernel): what nv.c and nv-pci.c give
+# nv_uvm_interface.c on Linux (K-UVM §7), and the glue's half of nvidia_dev_get_pci_info
 rm_gpu_ops_*
 rm_is_altstack_in_use
 nvidia_stack_t_cache
@@ -21,7 +22,7 @@ nvidia_dev_get_uuid
 nvidia_dev_put_uuid
 nvidia_dev_block_gc6
 nvidia_dev_unblock_gc6
-nvidia_dev_get_pci_info
+nvxnu_uvm_gpu_dma
 nv_ats_supported
 nv_non_ats_device_present
 os_cc_enabled

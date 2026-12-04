@@ -46,9 +46,9 @@ if $CC $(echo $FLAGS) -c "$S/\$1" -o "$O/obj/\$b.o" 2> "$O/err/\$b.txt"; then ec
 EOC
 printf '%s\n' "${SRCS[@]}" | xargs -P "$J" -n 1 sh "$O/cc1.sh"
 # NVIDIA's kernel-open/nvidia/nv_uvm_interface.c (MIT, unmodified; K-UVM §7) builds with nvidia.ko's defines
+NVFLAGS=$(echo $FLAGS | sed -e 's/-DNVIDIA_UVM_ENABLED//' -e 's/-DKBUILD_MODNAME=\\"nvidia_uvm\\"/-DKBUILD_MODNAME=\\"nvidia\\"/' \
+          -e "s#-I$S#-I$T/kernel-open/nvidia#")
 if [ ${#SRCS[@]} -gt 0 ] && [ -z "${UKC_ONLY_UVM:-}" ]; then
-  NVFLAGS=$(echo $FLAGS | sed -e 's/-DNVIDIA_UVM_ENABLED//' -e 's/-DKBUILD_MODNAME=\\"nvidia_uvm\\"/-DKBUILD_MODNAME=\\"nvidia\\"/' \
-            -e "s#-I$S#-I$T/kernel-open/nvidia#")
   b=nv_uvm_interface
   if sh -c "$CC $NVFLAGS -DNDEBUG -c $T/kernel-open/nvidia/$b.c -o $O/obj/$b.o" 2> "$O/err/$b.txt"; then echo ok > "$O/err/$b.ok"
   else rm -f "$O/err/$b.ok"; fi
@@ -71,8 +71,14 @@ for f in "$U"/src/*.c; do
   sh -c "$CC $(echo $FLAGS | sed -e 's/-DKBUILD_MODNAME=\\"nvidia_uvm\\"/-DKBUILD_MODNAME=\\"ukc\\"/') -I$X -Wextra \
     -Wno-unused-parameter -Werror -c $f -o $O/ukc/$b.o" 2> "$O/err/ukc_$b.txt" || { echo "  FAIL ukc/src/$b.c"; ukc_fail=1; }
 done
+# U2: the backend NVGRM links instead of kernel/xnu/src/nvxnu_uvm_absent.c (kernel/uvm/glue), with nvidia.ko's flags
+for f in "$U"/../glue/*.c; do
+  b=$(basename "$f" .c)
+  sh -c "$CC $NVFLAGS -I$U/src -I$X -Wextra -Wno-unused-parameter -Werror -c $f -o $O/ukc/$b.o" 2> "$O/err/ukc_$b.txt" \
+    || { echo "  FAIL uvm/glue/$b.c"; ukc_fail=1; }
+done
 [ "$ukc_fail" = 0 ] || exit 1
-echo "ukc compiled: $(ls "$O"/ukc/*.o | wc -l) sources"
+echo "ukc compiled: $(ls "$O"/ukc/*.o | wc -l) sources (with the U2 glue)"
 $NM -u "$O"/obj/*.o "$O"/ukc/*.o 2>/dev/null | awk 'NF==2{print $2} NF==1&&$1!~/:$/{print $1}' | sed 's/^_//' | sort -u > "$O/u-all.txt"
 $NM -g --defined-only "$O"/obj/*.o "$O"/ukc/*.o 2>/dev/null | awk 'NF==3{print $3}' | sed 's/^_//' | sort -u > "$O/d-all.txt"
 comm -23 "$O/u-all.txt" "$O/d-all.txt" > "$O/link-needs.txt"
