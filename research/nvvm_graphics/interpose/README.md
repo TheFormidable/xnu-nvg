@@ -49,6 +49,25 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 17 (tessFactors: 16-bit storage)
+
+tessFactors (tess.metal) writes the half tessellation factors of a quad patch: six `store half` to a storage buffer,
+2-byte aligned, which air2nvvm refused ("needs 8/16-bit storage"). NVIDIA's own lowering of the same shader (n7
+capture 078) stores them with an access chain to a half element and `nv.glv.store_p1_h_h_i(p, v, 2, INT_MAX, 2, 0,
+undef)`. air2nvvm now emits that form for an aligned halfword store to a storage buffer. The compiler places a
+chain's element by the stride the binding records give, not by the chain's type operand or the global's type (with
+uint records both put halfword n at byte 4n), so a buffer that takes a halfword store is declared `{ half v[]; }`:
+records with stride 2, size 2, type f16 (the element words of the driver's own records for 078), the global
+retyped `{ [0 x half] }` and its 32-bit chains indexing 2 * word. Halfword stores to threadgroup memory and byte
+stores are still refused. On the CPU ours is the driver's SASS instruction for instruction (48, six STG.E.U16), and
+so is the hook's own path (dp/cgopts from the template, 19 record words from the layout). n7g: 56 shaders ok, the
+other 55 GLVCs byte-identical. `n17l.map` is `n16l.map` plus tessFactors (used by tessellation_quad, whose
+post-tessellation vertex shader the driver still compiles).
+
+Window n17:
+
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n17l s145/air2nvvm-run.sh n17 900 --tests-only
+
 ### Payload round 16 (texBufferRead)
 
 texBufferRead reads a `texture_buffer<float, access::read>`, which MetalTest's SPIR-V declares as a uniform texel

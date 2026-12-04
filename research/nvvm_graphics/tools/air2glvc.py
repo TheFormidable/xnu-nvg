@@ -38,7 +38,8 @@ def records(refl):
         elif k == 'smpheap':
             r.smp_heap(g, set_=res['set'], binding=res['binding'])
         elif k == 'ssbo':
-            r.ssbo_words(g, set_=res['set'], binding=res['binding'], readonly=res.get('readonly', False))
+            r.ssbo_words(g, set_=res['set'], binding=res['binding'], readonly=res.get('readonly', False),
+                         half=res.get('comp') == 'f16')
         elif k == 'push':
             r.push_struct(g, n=res['bytes'] // 4, used_mask=res['slot'] or None)
         elif k == 'texture':

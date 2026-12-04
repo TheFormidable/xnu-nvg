@@ -111,20 +111,24 @@ class Records:
         e[2], e[12], e[21], e[22], e[23], e[34] = u | ro | mcls, binding, set_, 8, 8, TY_I64
         self._add(e)
 
-    def ssbo_words(self, glob, set_=0, binding=0, readonly=False, used=True):
+    def ssbo_words(self, glob, set_=0, binding=0, readonly=False, used=True, half=False):
         """A storage buffer { uint v[]; } (a runtime array, std430): MetalTest's SPIR-V route binds a Metal buffer it
         addresses directly this way, at set 0 binding n. Byte-identical to NVIDIA's records for GLSL
-        `layout(binding=n, std430) [readonly] buffer B { uint v[]; }`."""
+        `layout(binding=n, std430) [readonly] buffer B { uint v[]; }`.
+        half: { half v[]; } instead, for a buffer air2nvvm stores halfwords to: the compiler places an access-chain
+        element by the stride these records give (a uint block stored halfword n at byte 4n), the same element words
+        (stride 2, size 2, type f16) as NVIDIA's own records for MetalTest's tessFactors (n7 capture 078)."""
         u = USED if used else 0
         ro = READONLY if readonly else 0
+        size, ty = (2, scalar_type('f16')) if half else (4, TY_U32)
         b = blank(self._next())
-        b[1], b[2], b[12], b[21], b[22], b[26] = 1, VAR | u | ro | CLS_SSBO, binding, set_, 4, 1
+        b[1], b[2], b[12], b[21], b[22], b[26] = 1, VAR | u | ro | CLS_SSBO, binding, set_, size, 1
         self._add(b, glob)
         m = blank(self._next())
-        m[1], m[2], m[12], m[21], m[22], m[26], m[30], m[19] = 2, u | ro | 0x40 | CLS_SSBO_MEMBER, binding, set_, 4, 1, 1, 0
+        m[1], m[2], m[12], m[21], m[22], m[26], m[30], m[19] = 2, u | ro | 0x40 | CLS_SSBO_MEMBER, binding, set_, size, 1, 1, 0
         self._add(m)
         e = blank(self._next())
-        e[2], e[12], e[21], e[22], e[23], e[34] = u | ro | CLS_SSBO_MEMBER, binding, set_, 4, 4, TY_U32
+        e[2], e[12], e[21], e[22], e[23], e[34] = u | ro | CLS_SSBO_MEMBER, binding, set_, size, size, ty
         self._add(e)
 
     def push_words(self, glob, n=12, used=True):
