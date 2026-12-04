@@ -166,6 +166,12 @@ bool NVGFramebuffer::start(IOService *provider)
     }
     fD = (struct nvgfb_dev *)IOMallocZero(sizeof *fD);
     if (!fD) return false;
+#if NVGFB_KAPI_ABI_NULLMOTH
+    {   /* the fork publishes nvfbheads nubs; F1 drives one display: nub 0 only (one KAPI owner per GPU) */
+        OSNumber *idx = OSDynamicCast(OSNumber, provider->getProperty("fb-index"));
+        if (idx && idx->unsigned32BitValue() != 0) { FBLOG("bridge: fb-index %u skipped (F1 uses nub 0)", idx->unsigned32BitValue()); return false; }
+    }
+#endif
     if (!getTable(provider)) return false;
     enum nvgfb_status s = nvgfb_check_table(&fTable);
     if (s != NVGFB_OK) { FBLOG("KAPI table: %s", nvgfb_status_name(s)); return false; }
@@ -276,7 +282,7 @@ IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *, void *, void *, void *)
     enum nvgfb_status s = nvgfb_enumerate(fb->fD, &changed);
     FBLOG("hotplug: %s, changed 0x%x, displays %u", nvgfb_status_name(s), changed, fb->fD->ndisplays);
     if (changed & NVGFB_CHANGED_ACTIVE) { fb->vblankUnregister(); fb->fLit = false; fb->fHead = -1; }
-    if (changed && fb->fConnOn && fb->fConnProc) fb->fConnProc(fb->fConnTarget, fb->fConnRef);  /* IOFramebuffer re-probes */
+    if (changed && fb->fConnOn && fb->fConnProc) fb->fConnProc(fb->fConnTarget, fb->fConnRef);   /* IOFramebuffer re-probes */
     return kIOReturnSuccess;
 }
 
@@ -341,15 +347,15 @@ void NVGFramebuffer::clearFront()
 bool NVGFramebuffer::publishAperture()
 {
     struct nvgfb_buffer *b = &fD->buf[fD->flip.front];
-    NvU64 phys = 0, len = 0;
+    NvU64 phys = 0;
 #if NVGFB_KAPI_ABI_NULLMOTH
     if (!b->kva || !fPhysForVa) return false;
     phys = fPhysForVa(b->kva);
     /* every page must follow the first: WindowServer gets one physical range */
     for (NvU64 off = 4096; off < b->size; off += 4096)
         if (fPhysForVa((const char *)b->kva + off) != phys + off) { FBLOG("scanout not contiguous at +0x%llx", off); return false; }
-    len = b->size;
 #else
+    NvU64 len = 0;
     if (!nvg_display_mem_bar1(fD->dev, b->mem, &phys, &len) || len < b->size) return false;
 #endif
     if (!phys) return false;
@@ -415,8 +421,8 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
     info->refreshRate = (IOFixed1616)(((UInt64)m->refresh_mhz << 16) / 1000u);
     info->maxDepthIndex = 0;
     info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag | (m->native ? kDisplayModeDefaultFlag : 0);
-    info->imageWidth = m->kmode.timings.widthMM;
-    info->imageHeight = m->kmode.timings.heightMM;
+    info->imageWidth = (UInt16)(m->kmode.timings.widthMM > 0xffff ? 0xffff : m->kmode.timings.widthMM);
+    info->imageHeight = (UInt16)(m->kmode.timings.heightMM > 0xffff ? 0xffff : m->kmode.timings.heightMM);
     return kIOReturnSuccess;
 }
 
