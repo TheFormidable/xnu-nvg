@@ -76,8 +76,11 @@ class NVGFramebuffer : public IOFramebuffer {
     volatile UInt64 fVblStampNs = 0;
     struct NvKmsKapiVblankIntrCallback *fVblCb = nullptr;
     bool fOpened = false, fLit = false;
-    bool fWait = false;                        /* nvgfbwait=1: do not open the GPU until debug.nvgfb_open=1 */
+    bool fWait = false;                        /* nvgfb&2: no framebuffer (and no GPU open) until debug.nvgfb_open=1 */
     volatile bool fOpenWanted = false;
+    bool fFbStarted = false;                   /* IOFramebuffer::start ran: we are registered with IOGraphics */
+    IOLock *fStartLock = nullptr;              /* the deferred IOFramebuffer::start (wait mode) vs. stop */
+    void publishDeferred();
     IODeviceMemory *fAperture = nullptr;            /* BAR1 range of the front buffer */
 #if !NVGFB_KAPI_ABI_NULLMOTH
     struct NvKmsKapiMemory *fApertureMem = nullptr; /* holds one fDisp.mem_bar1 reference until releaseAperture */
@@ -284,23 +287,51 @@ bool NVGFramebuffer::start(IOService *provider)
     fVblCall = thread_call_allocate(vblFire, this);
     fSemCall = thread_call_allocate(semFire, this);
     if (!fHotplugCall || !fFlipCall || !fVblCall || !fSemCall) return false;
+    fStartLock = IOLockAlloc();
+    if (!fStartLock) return false;
     fWait = (args & NVGFB_ARG_WAIT) != 0;
     FBLOG("boot-arg nvgfb=%u (wait %d, pattern %d)", args, fWait, (args & NVGFB_ARG_PATTERN) != 0);
+    OSNumber *gid = OSDynamicCast(OSNumber, provider->getProperty(NVGFB_GPU_ID_KEY));
+    if (fWait) {
+        /* Wait mode publishes no framebuffer at all until the sysctl: a registered IOFramebuffer without an aperture
+         * makes WindowServer fail MemoryMapFramebuffer (0xe00002c2) and abort in CGXMappedDisplayStart (K1 boot 9).
+         * IOService::start only (IOFramebuffer::start runs later, from publishDeferred). */
+        if (!IOService::start(provider)) return false;
+        nvgfbWaitRegister(this);
+        FBLOG("attached to %s (gpu 0x%x): no framebuffer until sysctl debug.nvgfb_open=1",
+              provider->getName(), gid ? gid->unsigned32BitValue() : 0u);
+        return true;
+    }
     /* IOFramebuffer::start registers us and puts us on IOGraphics' started-framebuffer list, which only
      * IOFramebuffer::stop takes us off: nothing after it may fail. (K1 boot 6: a failing ensureGate here made start
      * return false after registration; IOKit detached us without stop, WindowServer then opened the provider-less
      * framebuffer and IOFramebuffer::open panicked on getProvider()->setProperty.) Everything fallible is above. */
     if (!IOFramebuffer::start(provider)) return false;           /* registers; IOFBController opens us later */
-    if (fWait) nvgfbWaitRegister(this);
-    OSNumber *gid = OSDynamicCast(OSNumber, provider->getProperty(NVGFB_GPU_ID_KEY));
+    fFbStarted = true;
     FBLOG("started on %s (gpu 0x%x)", provider->getName(), gid ? gid->unsigned32BitValue() : 0u);
     return true;
+}
+
+/* Wait mode: the sysctl's thread call registers the framebuffer now. WindowServer then opens it through the normal
+ * path (newUserClient -> open -> enableController -> gEnable), which opens the GPU and lights the native mode, so
+ * the aperture exists before WindowServer maps it. The lock keeps this from racing stop(). */
+void NVGFramebuffer::publishDeferred()
+{
+    IOLockLock(fStartLock);
+    if (!fStopping && !fFbStarted) {
+        IOService *prov = getProvider();
+        fFbStarted = prov && IOFramebuffer::start(prov);
+        FBLOG("framebuffer published on request: %d", fFbStarted);
+    }
+    IOLockUnlock(fStartLock);
 }
 
 void NVGFramebuffer::stop(IOService *provider)
 {
     if (fWait) nvgfbWaitUnregister(this);
     fStopping = true;   /* from here no call is scheduled and running ones return at once */
+    bool started = true;
+    if (fStartLock) { IOLockLock(fStartLock); started = fFbStarted; IOLockUnlock(fStartLock); }
     if (fGate) {
         fGate->runAction([](OSObject *o, void *, void *, void *, void *) -> IOReturn {
             NVGFramebuffer *fb = (NVGFramebuffer *)o;
@@ -313,7 +344,8 @@ void NVGFramebuffer::stop(IOService *provider)
 #if !NVGFB_KAPI_ABI_NULLMOTH
     fDisp = {};   /* NVGDisplay's pointers are valid only while we are attached to its nub */
 #endif
-    IOFramebuffer::stop(provider);
+    if (started) IOFramebuffer::stop(provider);
+    else IOService::stop(provider);   /* wait mode, never published: IOFramebuffer has nothing to undo */
 }
 
 void NVGFramebuffer::free()
@@ -325,6 +357,7 @@ void NVGFramebuffer::free()
     if (fSemCall) { thread_call_free(fSemCall); fSemCall = nullptr; }
     if (fAperture) { fAperture->release(); fAperture = nullptr; }
     if (fD) { IOFree(fD, sizeof *fD); fD = nullptr; }
+    if (fStartLock) { IOLockFree(fStartLock); fStartLock = nullptr; }
     IOFramebuffer::free();
 }
 
@@ -369,7 +402,8 @@ void NVGFramebuffer::vblFire(thread_call_param_t p, thread_call_param_t)
 void NVGFramebuffer::hotplugFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)p;
-    if (!fb->fStopping && fb->ensureGate()) fb->fGate->runAction(gHotplug);   /* sysctl before IOGraphics opened us: no-op */
+    if (fb->fWait && fb->fOpenWanted && !fb->fFbStarted) fb->publishDeferred();   /* debug.nvgfb_open=1 */
+    else if (!fb->fStopping && fb->ensureGate()) fb->fGate->runAction(gHotplug);
     fb->release();
 }
 
@@ -418,19 +452,19 @@ IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *, void *, void *, void *)
 }
 
 /* ---- nvgfbwait=1: open the GPU on request (K1 ladder) ------------------------------------------------------------
- * debug.nvgfb_open reads 0 (waiting), 1 (opened, dark) or 2 (lit); writing 1 opens the device and lights the
- * native mode, as enableController would have. Registered only on a boot with nvgfbwait=1, writable without root so
+ * debug.nvgfb_open reads 0 (waiting, or published and not yet opened by WindowServer), 1 (opened, dark) or 2 (lit);
+ * writing 1 publishes the framebuffer, and WindowServer's open then opens the device and lights the native mode, as
+ * on a boot without wait. Registered only on a boot with nvgfb&2, writable without root so
  * the ladder needs no new sudo rule: all it can do is what the boot would have done by itself. */
 static NVGFramebuffer *volatile gWaitFB = nullptr;
 
 int NVGFramebuffer::sysctlOpen(struct sysctl_oid *oidp, void *, int, struct sysctl_req *req)
 {
     NVGFramebuffer *fb = gWaitFB;
-    int v = fb ? (fb->fLit ? 2 : (fb->fOpened ? 1 : 0)) : -1;
+    int v = fb ? (fb->fLit ? 2 : (fb->fOpened ? 1 : 0)) : -1;   /* 0 also while published, before WindowServer opens */
     int err = sysctl_handle_int(oidp, &v, 0, req);
     if (err || !req->newptr) return err;
     if (v != 1 || !fb) return EINVAL;
-    if (!fb->getWorkLoop()) return EAGAIN;   /* IOGraphics has not opened the framebuffer yet (no controller) */
     fb->fOpenWanted = true;
     fb->kick(fb->fHotplugCall);
     return 0;

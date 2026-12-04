@@ -160,10 +160,14 @@ GPU. Si NVRMBootFB siguiera vivo, WindowServer escribiría por BAR1 + 0 en lo qu
 - **Boot-arg compacto `nvgfb=N`** (máscara: 1 arrancar, 2 esperar, 4 patrón; `nvgfb=7` equivale a `nvgfb=1 nvgfbwait=1 nvgfbpattern=1`, que se siguen aceptando). OpenCore corta los boot-args a 255 caracteres, y el sexto arranque K1 perdió `nvgfb` por ese corte.
 - **`nvgfbwait=1`** (recomendado en K1): `enableController` no abre la GPU. El RM de K1 arranca el GSP en la primera
   apertura (D-K21), y sin esta opción esa primera apertura la haría NVKMS al arrancar WindowServer, antes de que
-  la escalera tenga SSH. Con `nvgfbwait=1`, NVGFB queda oscuro hasta `sysctl -w debug.nvgfb_open=1`. Ese sysctl
-  solo existe con este boot-arg y se puede escribir sin root. Abre el dispositivo KAPI, enciende el modo nativo y
-  avisa a IOFramebuffer de un cambio de conexión. Al leerlo devuelve 0 (esperando), 1 (abierto, oscuro) o
-  2 (encendido).
+  la escalera tenga SSH. Con `nvgfbwait=1`, NVGFB no publica ningún IOFramebuffer (solo `IOService::start`) hasta
+  `sysctl -w debug.nvgfb_open=1`. Ese sysctl solo existe con este boot-arg y se puede escribir sin root. Llama a
+  `IOFramebuffer::start` (registro), y WindowServer abre el framebuffer por la ruta normal, que abre el dispositivo
+  KAPI y enciende el modo nativo antes de que WindowServer mapee la apertura. Al leerlo devuelve 0 (esperando, o
+  publicado sin abrir), 1 (abierto, oscuro) o 2 (encendido). Motivo (K1, noveno arranque): un IOFramebuffer
+  registrado sin apertura hace fallar `MemoryMapFramebuffer` (0xe00002c2) y WindowServer aborta en
+  `CGXMappedDisplayStart`. Y en el sexto, un `start` que fallaba tras `IOFramebuffer::start` dejó un framebuffer
+  sin proveedor que WindowServer abrió (pánico en `IOFramebuffer::open`): nada puede fallar tras el registro.
 - **Hotplug:** si NVGFB está oscuro (desconectado, o sin pantalla al abrir), cada evento de conexión vuelve a
   elegir pantalla y enciende su modo nativo.
 - El scanout usa un único mapeo BAR1, el de la apertura, sin mapeo KERNEL de KAPI (`no_kernel_map`).
