@@ -157,6 +157,7 @@ GPU. Si NVRMBootFB siguiera vivo, WindowServer escribiría por BAR1 + 0 en lo qu
   declina. Consecuencia: el kext target se **carga** en todos los arranques para evaluar `probe`, aunque no cree
   ninguna instancia.
 - La pantalla la toma NVGFB cuando NVKMS hace el modeset. No depende de que la GOP siga viva.
+- **Boot-arg compacto `nvgfb=N`** (máscara: 1 arrancar, 2 esperar, 4 patrón; `nvgfb=7` equivale a `nvgfb=1 nvgfbwait=1 nvgfbpattern=1`, que se siguen aceptando). OpenCore corta los boot-args a 255 caracteres, y el sexto arranque K1 perdió `nvgfb` por ese corte.
 - **`nvgfbwait=1`** (recomendado en K1): `enableController` no abre la GPU. El RM de K1 arranca el GSP en la primera
   apertura (D-K21), y sin esta opción esa primera apertura la haría NVKMS al arrancar WindowServer, antes de que
   la escalera tenga SSH. Con `nvgfbwait=1`, NVGFB queda oscuro hasta `sysctl -w debug.nvgfb_open=1`. Ese sysctl
