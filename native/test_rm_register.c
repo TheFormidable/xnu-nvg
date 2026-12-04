@@ -15,7 +15,7 @@ static void cl(void *p,uintptr_t c){(void)p;order[closes++]=c;}
 static int idx(void *p,uintptr_t c,uint32_t *o){(void)p;*o=(uint32_t)c+100;return 0;}
 static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);calls++;return mode?5:0;}
 static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries,heap_allocs,heap_frees;
-static unsigned dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees,display_allocs,display_frees,extra_sub_freed,info_v2_calls;
+static unsigned surf_grants,surf_dirties,surf_dups,dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees,display_allocs,display_frees,extra_sub_freed,info_v2_calls;
 static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees,fb_allocs,fb_frees,fb_refuse;
 static unsigned map_starts,map_updates,map_cpu_ends,map_rm_ends,map_fail_clean,tsg_allocs,tsg_frees;
 static unsigned channel_allocs,channel_frees,engine_allocs,engine_frees,channel_schedules,sem_binds,sem_unbinds,sem_frees,notifier_allocs,notifier_frees,ctxprop_calls,zcull_binds,lg_promotions,preempt_modes;
@@ -166,6 +166,8 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0x9abd){assert(a->parent==0x6789);legacy_frees++;a->status=0;return 0;}
     if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4||a->object==0x9ac5||a->object==0x9ac6){assert(a->parent==0x6789);a->status=0;return 0;}
     if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
+    /* the imported surface memory is released with its root, under the device it was dupped into */
+    if(a->object==0x7777){assert(a->parent==0x6789&&surf_dups==1);surf_dups=2;a->status=0;return 0;}
     if(a->object==0x9abc){assert(a->parent==0x6789);heap_frees++;a->status=0;return 0;}
     if(a->object==0x89ab){assert(a->parent==0x6789);vas_freed++;a->status=0;return 0;}
     if(a->object==0x789a){assert(a->parent==0x6789);subs_freed++;a->status=0;return 0;}
@@ -294,7 +296,21 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     assert(a->data.alloc.owner==0x1234&&a->data.alloc.flags==0x8000&&a->data.alloc.attr==0xa000000&&a->data.alloc.size==4096);
     heap_allocs++;a->data.alloc.memory=0x9abc;a->status=0;return 0;
 }
+/* Stage 145 zero-copy: NVRM's SURF_VRAM grants surface 77 (client 0x5555, memory 0x6666, 0x7f0000 bytes) and refuses
+ * every other surface; SURF_DIRTY answers 0. */
+static int surf_share(void *p,uintptr_t c,uint32_t escape,struct nvg_surf_share *q){
+    (void)p;assert(c==17&&q->version==NVG_SURF_SHARE_VERSION&&q->client==0x1234);
+    if(escape==NVG_ESC_SURF_DIRTY){assert(q->surface==77&&!q->plane&&!q->block);surf_dirties++;q->status=0;return 0;}
+    assert(escape==NVG_ESC_SURF_VRAM&&!q->plane&&q->size==0x7e9000);
+    surf_grants++;
+    if(q->surface!=77){q->status=0x80000003u;return 0;}
+    q->source_client=0x5555;q->source_memory=0x6666;q->size=0x7f0000;q->block=9;q->status=0;return 0;
+}
 static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
+    if(q->source_client==0x5555){
+        (void)p;assert(c==17&&q->client==0x1234&&q->parent==0x6789&&q->object==0x7777&&q->source_object==0x6666&&!q->flags);
+        surf_dups++;q->status=0;return 0;
+    }
     (void)p;assert(c==17&&q->client==0x1235&&q->parent==0x6789&&q->object==0xbeef0300&&
         q->source_client==0x1234&&q->source_object==0x89ab&&!q->flags);
     dup_calls++;q->status=0;return 0;
@@ -610,6 +626,8 @@ int main(void){
         assert(!nvg_vfd_enable_heap(heap));
         assert(!nvg_vfd_enable_worker_dma(worker_bind,worker_unbind));
         assert(!nvg_vfd_enable_va_dup(dup_va));
+        assert(!nvg_vfd_enable_surface_share(surf_share));
+        surf_grants=surf_dirties=surf_dups=0;
         dup_calls=dup_freed=extra_freed=extra_device_freed=export_calls=legacy_allocs=legacy_frees=display_allocs=display_frees=extra_sub_freed=info_v2_calls=0;
         int c=nvg_guest_open("/dev/nvidiactl",2,0),d=nvg_guest_open("/dev/nvidia0",2,0);
         assert(c>=3&&d>=3);
@@ -1264,6 +1282,28 @@ int main(void){
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hf)&&!hf.status&&heap_frees==1);
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hf)==-1&&*e==22&&heap_frees==1);
             assert(!nvg_guest_close(export_alias)&&closes==2&&order[0]==23&&order[1]==17);
+            calls=1;closes=0;
+            {   /* IMPORT_OBJECT_FROM_FD: a surface token is granted and dupped once; anything else is refused before RM */
+                int t1=nvg_guest_surface_token(77,0,0x7e9000),t2=nvg_guest_surface_token(78,0,0x7e9000);
+                assert(t1>=3&&t2>=3&&nvg_guest_surface_token(0,0,1)==-1&&*e==22);
+                struct nvg_import_fd im={.fd=t1,.type=1,.device=dc.object,.parent=dc.object,.object=0x7777};
+                struct nvg_rm_control iq={.client=a.object,.object=a.object,.cmd=NVG_IMPORT_OBJECT_FD,.params=(uintptr_t)&im,.size=sizeof(im)};
+                im.type=2;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&iq)==-1&&*e==95&&!surf_grants);
+                im.type=1;im.fd=d;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&iq)==-1&&*e==25&&!surf_grants);
+                im.fd=t1;im.parent=0;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&iq)==-1&&*e==22&&!surf_grants);
+                im.parent=dc.object;im.object=0x9abe;
+                im.object=0x7777;struct nvg_import_fd before_im=im;
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&iq)&&!iq.status&&surf_grants==1&&surf_dups==1);
+                assert(!memcmp(&im,&before_im,sizeof(im)));
+                /* one import per token, and the name is now taken */
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&iq)==-1&&*e==16&&surf_grants==1);
+                im.fd=t2;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&iq)==-1&&*e==22&&surf_grants==1);
+                im.object=0x7778;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&iq)==-1&&*e==22&&surf_grants==2&&surf_dups==1);
+                /* an export from a token holds nothing to export: refused as any non-export */
+                uint32_t st=UINT32_MAX;assert(!nvg_guest_surface_dirty(77,0,0,&st)&&!st&&surf_dirties==1);
+                assert(!nvg_guest_close(t1)&&!nvg_guest_close(t2));
+                puts("RM_WORKER_SURFACE_IMPORT_FIXTURE PASS: token, SURF_VRAM grant, translated dup, one import per token, kernel refusal, SURF_DIRTY");
+            }
             calls=1;closes=0;
             puts("RM_WORKER_ATTACH_FD_FIXTURE PASS: native device pin, exact GPU, alias lifetime, final close");
             puts("RM_WORKER_EXPORT_FD_FIXTURE PASS: translated index, native status, alias ownership, original handle free before destination close");
