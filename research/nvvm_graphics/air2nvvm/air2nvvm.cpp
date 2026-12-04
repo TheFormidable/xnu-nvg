@@ -1430,6 +1430,7 @@ struct WordBlock {
   mutable GlobalVariable *g;   // the typed global the access chain starts at
   unsigned as;                 // 1 storage buffer, 3 threadgroup
   mutable bool half = false;   // storage buffer retyped { [0 x half] } for halfword stores (lowerWordAccess)
+  mutable unsigned unit = 4;   // threadgroup: 1 or 2 when the block is retyped [N x i8] / [N x i16] for sub-word stores
 };
 // roots: pointer values that point at byte 0 of a block (the storage-buffer base GEPs, the original threadgroup
 // globals); every pointer derived from them through GEP/phi/select is tracked
@@ -1560,7 +1561,7 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
     if (!st) continue;
     const WordBlock *w = buf[st->getPointerOperand()];
     if (DL.getTypeStoreSize(st->getValueOperand()->getType()) != 2 || st->getAlign().value() < 2 || w->half) continue;
-    if (w->as != 1) bad(I, "stores a halfword to threadgroup memory (16-bit threadgroup storage is not translated yet)");
+    if (w->as != 1) continue;   // threadgroup: retyped to 16/8-bit units below
     GlobalVariable *old = w->g;
     auto *ht = StructType::create(X.C, {ArrayType::get(B.getHalfTy(), 0)}, cast<StructType>(old->getValueType())->getName().str() + "H");
     auto *ng = new GlobalVariable(*F->getParent(), ht, false, old->getLinkage(), UndefValue::get(ht), "", old, GlobalValue::NotThreadLocal, 1);
@@ -1571,8 +1572,70 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
     old->eraseFromParent();
     for (auto &kv : buf) if (kv.second->g == old) { kv.second->g = ng; kv.second->half = true; }
   }
+  // threadgroup blocks with a store narrower than an aligned word (Metal threadgroup half/short/char data): NVIDIA's own
+  // lowering of shared float16_t / uint16_t / uint8_t arrays (its GLSL GLVC, 2026-12-04) types them [N x half|i16|i8]
+  // and reaches them by accesschain._p3_i8._p3._a<N>_i8.2_i + load_i8_p3_i / store_p3_i8_i (i16 likewise), and the
+  // compiler strides a chain by the global's own element type: so such a block is retyped to the smallest unit any of
+  // its accesses needs (the least of size and alignment) and every access becomes whole units of it: STS.U8/U16,
+  // never a read-modify-write of a word another thread may be writing.
+  std::map<const WordBlock *, unsigned> unit;
+  auto accType = [](Instruction *I) { return isa<LoadInst>(I) ? I->getType() : cast<StoreInst>(I)->getValueOperand()->getType(); };
+  auto accPtr = [](Instruction *I) { return isa<LoadInst>(I) ? cast<LoadInst>(I)->getPointerOperand() : cast<StoreInst>(I)->getPointerOperand(); };
+  auto accAlign = [](Instruction *I) { return isa<LoadInst>(I) ? cast<LoadInst>(I)->getAlign().value() : cast<StoreInst>(I)->getAlign().value(); };
+  auto unitOf = [&](Instruction *I) -> unsigned {
+    uint64_t m = std::min<uint64_t>(DL.getTypeStoreSize(accType(I)), accAlign(I));
+    return m >= 4 ? 4 : m >= 2 ? 2 : 1;
+  };
+  for (Instruction *I : mem)
+    if (isa<StoreInst>(I) && buf[accPtr(I)]->as == 3 && unitOf(I) < 4) unit[buf[accPtr(I)]] = 4;
+  for (Instruction *I : mem)
+    if (auto it = unit.find(buf[accPtr(I)]); it != unit.end()) it->second = std::min(it->second, unitOf(I));
+  for (auto &[w, u] : unit) {
+    GlobalVariable *old = w->g;
+    uint64_t bytes = DL.getTypeAllocSize(old->getValueType());
+    auto *at = ArrayType::get(B.getIntNTy(8 * u), bytes / u);
+    auto *ng = new GlobalVariable(*F->getParent(), at, false, old->getLinkage(), UndefValue::get(at), "", old,
+                                  GlobalValue::NotThreadLocal, 3);
+    ng->takeName(old); ng->setAlignment(old->getAlign());
+    old->replaceAllUsesWith(ng); old->eraseFromParent();
+    w->g = ng; w->unit = u;
+  }
+  auto unitPtr = [&](const WordBlock *w, Value *idx) -> Value * {
+    GlobalVariable *g = w->g; auto *T = cast<ArrayType>(g->getValueType()); std::string e = "i" + std::to_string(8 * w->unit);
+    auto f = X.decl("nv.glv.accesschain._p3_" + e + "._p3._a" + std::to_string(T->getNumElements()) + "_" + e + ".2_i", g->getType(),
+                    {g->getType(), T, i32, i32});
+    return B.CreateCall(f, {g, UndefValue::get(T), B.getInt32(0), idx});
+  };
+  // the accesses of a retyped threadgroup block, in units
+  auto unitAccess = [&](Instruction *I, const WordBlock *w, Value *o) {
+    Type *t = accType(I); unsigned n = wordsType(t, I), u = w->unit;
+    if (n % u) bad(I, "accesses a size that is not whole units of its threadgroup block");
+    Type *ut = B.getIntNTy(8 * u); std::string e = "i" + std::to_string(8 * u);
+    Value *idx = u == 1 ? o : B.CreateLShr(o, 1);
+    unsigned k = n / u;
+    if (auto *ld = dyn_cast<LoadInst>(I)) {
+      auto f = X.decl("nv.glv.load_" + e + "_p3_i", ut, {w->g->getType(), i32, i32, i32, i32, i32});
+      std::vector<Value *> v;
+      for (unsigned j = 0; j < k; ++j)
+        v.push_back(B.CreateCall(f, {unitPtr(w, B.CreateAdd(idx, B.getInt32(j))), B.getInt32(0), B.getInt32(0x7fffffff),
+                                     B.getInt32(0), B.getInt32(0), UndefValue::get(i32)}));
+      Value *r = v[0];
+      if (k > 1) { r = UndefValue::get(FixedVectorType::get(ut, k)); for (unsigned j = 0; j < k; ++j) r = B.CreateInsertElement(r, v[j], j); }
+      r = B.CreateBitCast(r, t);
+      ld->replaceAllUsesWith(r); ld->eraseFromParent();
+    } else {
+      auto *st = cast<StoreInst>(I);
+      auto f = X.decl("nv.glv.store_p3_" + e + "_i", B.getVoidTy(), {w->g->getType(), ut, i32, i32, i32, i32, i32});
+      Value *v = B.CreateBitCast(st->getValueOperand(), k > 1 ? (Type *)FixedVectorType::get(ut, k) : ut);
+      for (unsigned j = 0; j < k; ++j)
+        B.CreateCall(f, {unitPtr(w, B.CreateAdd(idx, B.getInt32(j))), k > 1 ? B.CreateExtractElement(v, j) : v, B.getInt32(0),
+                         B.getInt32(0x7fffffff), B.getInt32(0), B.getInt32(0), UndefValue::get(i32)});
+      st->eraseFromParent();
+    }
+  };
   for (Instruction *I : mem) {
     B.SetInsertPoint(I);
+    if (const WordBlock *w = buf[accPtr(I)]; w->as == 3 && w->unit < 4) { unitAccess(I, w, off[accPtr(I)]); continue; }
     if (auto *ld = dyn_cast<LoadInst>(I)) {
       const WordBlock *g = buf[ld->getPointerOperand()]; Value *o = off[ld->getPointerOperand()];
       Type *t = ld->getType(); unsigned n = wordsType(t, I);
@@ -2342,13 +2405,14 @@ int main(int argc, char **argv) {
       }
       lowerWordAccess(X, entry, roots);
       X.sharedBytes = 0;
-      for (auto &[g, w] : tg) {
+      for (auto &[g, w0] : tg) {
         if (!g->use_empty()) fail("resource", "threadgroup global " + g->getName() + " still used after lowering");
+        const WordBlock &wb = roots.at(g); GlobalVariable *w = wb.g;   // retyped by lowerWordAccess for sub-word stores
         std::string n = g->getName().str();
         g->eraseFromParent(); w->setName(n);
-        uint64_t bytes = 4 * cast<ArrayType>(w->getValueType())->getNumElements();
+        uint64_t bytes = M.getDataLayout().getTypeAllocSize(w->getValueType());
         X.sharedBytes += bytes;
-        for (Res &r : X.res) if (r.kind == "shared" && r.glob == n) r.bytes = bytes;
+        for (Res &r : X.res) if (r.kind == "shared" && r.glob == n) { r.bytes = bytes; r.comp = wb.unit == 1 ? "u8" : wb.unit == 2 ? "u16" : ""; }
       }
     }
 

@@ -62,7 +62,7 @@ def _key(w):
     return (cls & ~0x40, w[21], w[12], w[1])
 
 
-def resolve_records(ours_tables, n_type, drv_tables, n_drv):
+def resolve_records(ours_tables, n_type, drv_tables, n_drv, shared='driver'):
     """ours_tables/drv_tables: the blob after the YAML (NUL, type records, binding records)."""
     ro, rd = _records(ours_tables)[:n_type], _records(drv_tables)[:n_drv]
     dmap = {}
@@ -87,7 +87,7 @@ def resolve_records(ours_tables, n_type, drv_tables, n_drv):
                 copied += 1
     if missing:
         raise ValueError(f'records with no counterpart in the driver GLVC (not in the pipeline layout): {missing}')
-    so, sd = _shared_arrays(ro), _shared_arrays(rd)
+    so, sd = (_shared_arrays(ro), _shared_arrays(rd)) if shared == 'driver' else ([], [])  # 'ours': already set
     if len(so) != len(sd):
         raise ValueError(f'{len(so)} threadgroup arrays here, {len(sd)} in the driver GLVC')
     for i, j in zip(so, sd):
@@ -107,7 +107,7 @@ def resolve_records(ours_tables, n_type, drv_tables, n_drv):
     return out, copied
 
 
-def splice(ours, drv, what=('dp', 'cgopts', 'opt', 'local', 'records')):
+def splice(ours, drv, what=('dp', 'cgopts', 'opt', 'local', 'records'), shared='driver'):
     o, d = glvc.split(ours), glvc.split(drv)
     y = o['yaml'].decode().rstrip('\0')
     t = d['yaml'].decode().rstrip('\0')
@@ -135,8 +135,25 @@ def splice(ours, drv, what=('dp', 'cgopts', 'opt', 'local', 'records')):
             y = y[:a.start(2)] + b.group(2) + y[a.end(2):]
     tables = o['tables']
     if 'records' in what:
-        tables, _ = resolve_records(o['tables'], o['info']['entry_points'], d['tables'], d['info']['entry_points'])
+        tables, _ = resolve_records(o['tables'], o['info']['entry_points'], d['tables'], d['info']['entry_points'], shared)
     return o['hdr'] + y.encode() + tables + o['bc']
+
+
+def own_shared_words(blob):
+    """Threadgroup arrays resolved without the driver (pb29): every ICD lowering of a [N x u32] threadgroup array in the
+    captures (14 of 16 compiles; the 2 others leave both 0) writes 4 in array word 31 and 4 in element word 26. On the
+    CPU (2026-12-04) word 31 is the element stride the compiler addresses by (4 on air2nvvm's [N x i16] / [N x i8]
+    blocks gives STS.U16 [l.X4], out of the block; 2 / 1 gives STS.U16 [2l], STS.U8 [l]) and word 26 is not the size
+    (2 / 1 there sends the array to global memory, STG.E.U16 at c[0][0]): 4 for every element type, like the driver's.
+    So word 31 = the element stride, word 26 = 4. Then splice(..., shared='ours'). A GPU run (pb29) checks it."""
+    g = glvc.split(blob)
+    n = g['info']['entry_points']
+    rs = _records(g['tables'])[:n]
+    for i in _shared_arrays(rs):
+        a, e = rs[i], rs[i + 1]
+        a[31], e[26] = e[22], 4
+    tables = b'\0' + b''.join(struct.pack('<66I', *w) for w in rs) + g['tables'][1 + 264 * n:]
+    return g['hdr'] + g['yaml'] + tables + g['bc']
 
 
 if __name__ == '__main__':
