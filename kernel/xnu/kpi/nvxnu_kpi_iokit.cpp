@@ -15,6 +15,10 @@ extern "C" {
 #include "nvxnu_kpi.h"
 }
 
+/* The SDK marks the in-kernel IOPCIDevice "deprecated: use PCIDriverKit". PCIDriverKit is for user-space drivers; a
+ * kernel extension that owns a GPU has only this class, so the warning is silenced for this file alone. */
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
 /* Every IOPCIDevice handed to the RM stays retained until nvxnu_kpi_pci_release_all (kext stop): the RM keeps the
  * handle for the life of the device and never says when it is done with it. */
 #define NVXNU_PCI_MAX 32
