@@ -91,6 +91,19 @@ library, for the next FPS window; `blobs.tgz` holds the probe built with it, for
 `--math approx` and `--math-keep` are experimental, off by default (per application, never the default), and
 air2nvvm records them in the manifest notes as not Metal-conformant.
 
+## Optimization round 3 (u5: metal2 144.7 FPS; what the SASS still branched on)
+
+- sqrt: the rounding correction is the integer +-1 of the bits (same exact residual test, both thresholds by
+  selects): no divergent branch left on the normal path. Probe kernel 59 -> 50 SASS lines.
+- asin/acos: both reductions (|x| <= 1/2 and |x| > 1/2) feed one polynomial through selects; 59 -> 51, 60 -> 55.
+- atan2: one exact 2^-e scaling from the exponent bits (e clamped to 126) instead of mantissa + two-step scale;
+  82 -> 74.
+- div: the [2^-50, 2^50] range test on the bits without short-circuits, one branch; 104 -> 94.
+- Errors unchanged (test_math: sqrt/div/recip CR incl. divhard, asin 2.49, acos 1.25, atan2 2.16 ulp; CPU probe
+  120/120). sceneFragment 8616 -> 8104 (capture n7). `interpose/payload/ulp-metal3/` + `ulp-metal3.map`; `blobs.tgz`
+  rebuilt with this library. Mac: `ulp-gpu-run.sh u6 60` and
+  `s145/air2nvvm-run.sh u7 900 --variants ulp-metal3 --splice state,local,layout`.
+
 ## air2nvvm switch
 
 `--math metal` (default) sends precise `air.*` math, plain `fdiv` and half `fma`/`rsqrt` through the library.
