@@ -11,10 +11,21 @@ static void wr64(uint8_t *p, uint64_t v) { wr32(p, (uint32_t)v); wr32(p + 4, (ui
 
 #define UC_SECTIONS 0x20u
 #define UC_REC 0x20u
-#define UC_TYPE_COMPUTE 4u
+#define UC_STAGE 0x10u     /* u16: NVG_S3_STAGE_* (pb12: 1 vertex, 2 fragment; pb2-pb8: 5 compute) */
+#define UC_FORMAT 0x12u    /* u16: 4 in every NVuc seen, of any stage */
 
-/* section kinds the compute exports of pb2-pb4 carried (pb.comp, inj.comp and air2nvvm's inj): 3, 69, 1, 33, 57 */
-static int kind_known(uint32_t k) { return k == 1 || k == 3 || k == 33 || k == 57 || k == 69; }
+/* section kinds the exports carried, per stage. Compute (pb2-pb8: pb.comp, inj.comp, air2nvvm's inj, s1-s4): 1, 3, 33,
+ * 57, 69, and 24 with threadgroup memory (pb9 u3/u5/u2 ran with it). Vertex and fragment (pb12 g.vert/g.frag, rebuilt
+ * and run in pb13): 53 in both, 54/55/58/83 in the vertex shader, 44 in the fragment shader, 45 in both. */
+static int kind_known(uint32_t stage, uint32_t k) {
+    if (k == 1 || k == 3 || k == 33 || k == 57 || k == 69) return 1;
+    switch (stage) {
+    case NVG_S3_STAGE_COMPUTE: return k == 24;
+    case NVG_S3_STAGE_VERTEX: return k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
+    case NVG_S3_STAGE_FRAGMENT: return k == 44 || k == 45 || k == 53;
+    default: return 0;
+    }
+}
 
 static int uc_check(const uint8_t *uc, size_t len, uint32_t *n, uint32_t *total, uint64_t *base) {
     if (len < UC_SECTIONS || memcmp(uc, "NVuc", 4) || rd32(uc + 4) != 1) return NVG_S3_BAD_NVUC;
@@ -61,6 +72,19 @@ void nvg_s3_state_compute(uint8_t st[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y,
     wr32(st + NVG_S3_STATE_LOCAL, x); wr32(st + NVG_S3_STATE_LOCAL + 4, y); wr32(st + NVG_S3_STATE_LOCAL + 8, z);
 }
 
+void nvg_s3_state_graphics(uint8_t st[NVG_S3_STATE_SIZE]) {
+    /* pb12's vertex and fragment exports: the compute state with 0x34 and the launch words (0x38-0x44) zero */
+    nvg_s3_state_compute(st, 0, 0, 0);
+    wr32(st + 0x34, 0);
+}
+
+int nvg_s3_nvuc_stage(const uint8_t *uc, size_t len) {
+    uint32_t n, total; uint64_t base;
+    if (uc_check(uc, len, &n, &total, &base) || rd16(uc + UC_FORMAT) != 4) return -1;
+    uint32_t s = rd16(uc + UC_STAGE);
+    return s == NVG_S3_STAGE_VERTEX || s == NVG_S3_STAGE_FRAGMENT || s == NVG_S3_STAGE_COMPUTE ? (int)s : -1;
+}
+
 /* zstd frame (RFC 8878) with a 4-byte content size, single segment, no checksum, raw blocks of at most 128 KiB */
 #define ZMAGIC 0xfd2fb528u
 #define ZBLOCK (128u * 1024u)
@@ -97,28 +121,24 @@ int nvg_s3_state_from_blob(const uint8_t *blob, size_t len, uint8_t state[NVG_S3
     return NVG_S3_OK;
 }
 
-int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, uint32_t x, uint32_t y, uint32_t z,
-                      uint8_t *out, size_t *out_size) {
+int nvg_s3_blob_pack(const uint8_t *uc, size_t uc_len, const uint8_t st[NVG_S3_STATE_SIZE], unsigned flags,
+                     uint8_t *out, size_t *out_size) {
     uint32_t n, total; uint64_t base;
     int rc = uc_check(uc, uc_len, &n, &total, &base);
     if (rc) return rc;
-    if (rd16(uc + 0x12) != UC_TYPE_COMPUTE) return NVG_S3_UNSUPPORTED;
-    for (uint32_t i = 0; i < n; i++)
-        if (!kind_known(rd32(uc + UC_SECTIONS + UC_REC * i))) return NVG_S3_UNSUPPORTED;
-    size_t inner = 8 + (size_t)total + NVG_S3_STATE_SIZE, need = 4 + frame_size(inner);
+    int stage = nvg_s3_nvuc_stage(uc, uc_len);
+    if (stage < 0) return NVG_S3_UNSUPPORTED;
+    for (uint32_t i = 0; i < n && !(flags & NVG_S3_ANY_KIND); i++)
+        if (!kind_known((uint32_t)stage, rd32(uc + UC_SECTIONS + UC_REC * i))) return NVG_S3_UNSUPPORTED;
+    size_t inner = 8 + (size_t)total + NVG_S3_STATE_SIZE + NVG_S3_PAD, need = 4 + frame_size(inner);
     if (!out || *out_size < need) { *out_size = need; return NVG_S3_NO_SPACE; }
     /* frame header */
     wr32(out, (uint32_t)inner);
     wr32(out + 4, ZMAGIC);
     out[8] = 0xa0;                     /* FCS field 4 bytes, single segment */
     wr32(out + 9, (uint32_t)inner);
-    /* inner bytes, written once at their place after room for the first block header, then split into blocks */
-    uint8_t st[NVG_S3_STATE_SIZE];
-    if (state) memcpy(st, state, NVG_S3_STATE_SIZE); else nvg_s3_state_compute(st, x, y, z);
-    wr32(st + NVG_S3_STATE_LOCAL, x); wr32(st + NVG_S3_STATE_LOCAL + 4, y); wr32(st + NVG_S3_STATE_LOCAL + 8, z);
-    wr32(st + 0x2d0, 0); wr32(st + 0x2d8, 0); wr32(st + 0x2e0, 0);
     size_t at = 13, done = 0;
-    while (done < inner || !done) {
+    while (done < inner) {
         size_t sz = inner - done < ZBLOCK ? inner - done : ZBLOCK;
         int last = done + sz == inner;
         uint32_t h = (uint32_t)sz << 3 | (last ? 1u : 0u);
@@ -138,17 +158,40 @@ int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, ui
                     if (p) p -= base;
                     v = (uint8_t)(p >> 8 * ((u - r - 8) & 7));
                 }
-            } else v = st[i - 8 - total];
+            } else if (i < 8 + total + NVG_S3_STATE_SIZE) v = st[i - 8 - total];
+            else v = 0;                    /* NVG_S3_PAD */
             out[at + k] = v;
         }
         at += sz; done += sz;
-        if (last) break;
     }
     *out_size = at;
     return NVG_S3_OK;
 }
 
-void nvg_s3_key(const uint8_t identity[32], uint8_t key[NVG_S3_KEY_SIZE]) {
+int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, uint32_t x, uint32_t y, uint32_t z,
+                      uint32_t threadgroup_bytes, uint8_t *out, size_t *out_size) {
+    uint8_t st[NVG_S3_STATE_SIZE];
+    if (nvg_s3_nvuc_stage(uc, uc_len) != NVG_S3_STAGE_COMPUTE) return NVG_S3_UNSUPPORTED;
+    if (state) memcpy(st, state, NVG_S3_STATE_SIZE); else nvg_s3_state_compute(st, x, y, z);
+    if (!state) wr32(st + NVG_S3_STATE_THREADGROUP, threadgroup_bytes);
+    wr32(st + NVG_S3_STATE_LOCAL, x); wr32(st + NVG_S3_STATE_LOCAL + 4, y); wr32(st + NVG_S3_STATE_LOCAL + 8, z);
+    wr32(st + 0x2d0, 0); wr32(st + 0x2d8, 0); wr32(st + 0x2e0, 0);
+    return nvg_s3_blob_pack(uc, uc_len, st, 0, out, out_size);
+}
+
+int nvg_s3_blob_build_graphics(const uint8_t *uc, size_t uc_len, uint8_t *out, size_t *out_size) {
+    int stage = nvg_s3_nvuc_stage(uc, uc_len);
+    if (stage != NVG_S3_STAGE_VERTEX && stage != NVG_S3_STAGE_FRAGMENT) return stage < 0 ? NVG_S3_BAD_NVUC : NVG_S3_UNSUPPORTED;
+    uint8_t st[NVG_S3_STATE_SIZE];
+    nvg_s3_state_graphics(st);
+    return nvg_s3_blob_pack(uc, uc_len, st, 0, out, out_size);
+}
+
+uint32_t nvg_s3_key_slot(int stage) {
+    return stage == NVG_S3_STAGE_VERTEX ? 0 : stage == NVG_S3_STAGE_FRAGMENT ? 1 : stage == NVG_S3_STAGE_COMPUTE ? 5 : 0xffffffffu;
+}
+
+void nvg_s3_key(const uint8_t identity[32], int stage, uint8_t key[NVG_S3_KEY_SIZE]) {
     memcpy(key, identity, 16);
-    wr32(key + 16, 5);
+    wr32(key + 16, nvg_s3_key_slot(stage));
 }

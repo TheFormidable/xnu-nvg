@@ -1,0 +1,10 @@
+#version 450
+// P9 (pb8): inj.comp's code with local size 8x4x2 (64 threads, three dimensions): d[g] = g*q[0] + q[1], g flattened
+layout(local_size_x = 8, local_size_y = 4, local_size_z = 2) in;
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(set = 0, binding = 0, std430) buffer D { uint d[]; };
+layout(set = 0, binding = 1, std430) readonly buffer Q { uint q[]; };
+void main() {
+    uint g = gl_WorkGroupID.x * 64u + gl_LocalInvocationIndex + r3;
+    d[g] = g * q[0] + q[1];
+}

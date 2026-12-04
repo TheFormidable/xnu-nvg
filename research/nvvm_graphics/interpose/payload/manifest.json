@@ -5,7 +5,7 @@
   "model": 5,
   "spirv_fnv1a": "bd210f5c2ea74714",
   "glvc": "integerOracle.glvc",
-  "air2nvvm": "a2n core.air --entry integerOracle -o /tmp/claude-0/plh/integerOracle.bc --reflect /tmp/claude-0/plh/integerOracle.json --local-size 64,1,1 --ssbo 0,1",
+  "air2nvvm": "a2n core.air --entry integerOracle -o /tmp/claude-0/p13/integerOracle.bc --reflect /tmp/claude-0/p13/integerOracle.json --local-size 64,1,1 --ssbo 0,1",
   "instructions": 136,
   "driver_instructions": 136,
   "nvuc_sections": [
@@ -27,7 +27,7 @@
   "model": 5,
   "spirv_fnv1a": "0f24282483cebd2c",
   "glvc": "floatOracle.glvc",
-  "air2nvvm": "a2n core.air --entry floatOracle -o /tmp/claude-0/plh/floatOracle.bc --reflect /tmp/claude-0/plh/floatOracle.json --local-size 64,1,1 --ssbo 0,1",
+  "air2nvvm": "a2n core.air --entry floatOracle -o /tmp/claude-0/p13/floatOracle.bc --reflect /tmp/claude-0/p13/floatOracle.json --local-size 64,1,1 --ssbo 0,1",
   "instructions": 56,
   "driver_instructions": 48,
   "nvuc_sections": [
@@ -49,7 +49,7 @@
   "model": 5,
   "spirv_fnv1a": "7d9ce93ac3ed024f",
   "glvc": "groupOracle.glvc",
-  "air2nvvm": "a2n core.air --entry groupOracle -o /tmp/claude-0/plh/groupOracle.bc --reflect /tmp/claude-0/plh/groupOracle.json --local-size 64,1,1 --ssbo 0",
+  "air2nvvm": "a2n core.air --entry groupOracle -o /tmp/claude-0/p13/groupOracle.bc --reflect /tmp/claude-0/p13/groupOracle.json --local-size 64,1,1 --ssbo 0",
   "instructions": 40,
   "driver_instructions": 48,
   "nvuc_sections": [
@@ -71,7 +71,7 @@
   "model": 5,
   "spirv_fnv1a": "3d7292f41bf0bb57",
   "glvc": "atomicOracle.glvc",
-  "air2nvvm": "a2n core.air --entry atomicOracle -o /tmp/claude-0/plh/atomicOracle.bc --reflect /tmp/claude-0/plh/atomicOracle.json --local-size 64,1,1",
+  "air2nvvm": "a2n core.air --entry atomicOracle -o /tmp/claude-0/p13/atomicOracle.bc --reflect /tmp/claude-0/p13/atomicOracle.json --local-size 64,1,1",
   "instructions": 32,
   "driver_instructions": 32,
   "nvuc_sections": [
@@ -92,7 +92,7 @@
   "model": 5,
   "spirv_fnv1a": "89923bf2d207bdc3",
   "glvc": "simdOracle.glvc",
-  "air2nvvm": "a2n simd.air --entry simdOracle -o /tmp/claude-0/plh/simdOracle.bc --reflect /tmp/claude-0/plh/simdOracle.json --local-size 64,1,1 --ssbo 0",
+  "air2nvvm": "a2n simd.air --entry simdOracle -o /tmp/claude-0/p13/simdOracle.bc --reflect /tmp/claude-0/p13/simdOracle.json --local-size 64,1,1 --ssbo 0",
   "instructions": 48,
   "driver_instructions": 64,
   "nvuc_sections": [
@@ -120,7 +120,7 @@
   "model": 5,
   "spirv_fnv1a": "e63685fa4d661bba",
   "glvc": "textureWrite.glvc",
-  "air2nvvm": "a2n core.air --entry textureWrite -o /tmp/claude-0/plh/textureWrite.bc --reflect /tmp/claude-0/plh/textureWrite.json --local-size 64,1,1",
+  "air2nvvm": "a2n core.air --entry textureWrite -o /tmp/claude-0/p13/textureWrite.bc --reflect /tmp/claude-0/p13/textureWrite.json --local-size 64,1,1",
   "instructions": 32,
   "driver_instructions": 48,
   "nvuc_sections": [
@@ -141,8 +141,8 @@
   "model": 5,
   "spirv_fnv1a": "a573f80d83a9628b",
   "glvc": "textureRead.glvc",
-  "air2nvvm": "a2n core.air --entry textureRead -o /tmp/claude-0/plh/textureRead.bc --reflect /tmp/claude-0/plh/textureRead.json --local-size 64,1,1 --ssbo 0 --tex-heap",
-  "instructions": 40,
+  "air2nvvm": "a2n core.air --entry textureRead -o /tmp/claude-0/p13/textureRead.bc --reflect /tmp/claude-0/p13/textureRead.json --local-size 64,1,1 --ssbo 0 --tex-heap",
+  "instructions": 48,
   "driver_instructions": 64,
   "nvuc_sections": [
    1,
@@ -178,7 +178,7 @@
   "model": 5,
   "spirv_fnv1a": "5ca8a5575c85e050",
   "glvc": "specialize.glvc",
-  "air2nvvm": "a2n special.air --entry specialize -o /tmp/claude-0/plh/specialize.bc --reflect /tmp/claude-0/plh/specialize.json --local-size 64,1,1 --ssbo 0 --fc 0=37",
+  "air2nvvm": "a2n special.air --entry specialize -o /tmp/claude-0/p13/specialize.bc --reflect /tmp/claude-0/p13/specialize.json --local-size 64,1,1 --ssbo 0 --fc 0=37",
   "instructions": 24,
   "driver_instructions": 24,
   "nvuc_sections": [
@@ -198,8 +198,24 @@
   "entry": "argumentOracle",
   "model": 5,
   "spirv_fnv1a": "5234097e3876f79e",
-  "status": "skipped",
-  "reason": "set 2 binding 1 (sampler[]): bindless descriptor heap"
+  "glvc": "argumentOracle.glvc",
+  "air2nvvm": "a2n argument.air --entry argumentOracle -o /tmp/claude-0/p13/argumentOracle.bc --reflect /tmp/claude-0/p13/argumentOracle.json --local-size 64,1,1 --tex-heap",
+  "instructions": 56,
+  "driver_instructions": 64,
+  "nvuc_sections": [
+   1,
+   3,
+   33,
+   57,
+   69
+  ],
+  "status": "ok",
+  "layout": {
+   "0:160": "sampler",
+   "0:640": "ubo",
+   "2:0": "image[]",
+   "2:1": "sampler[]"
+  }
  },
  {
   "capture": "012-4-main",
@@ -207,7 +223,7 @@
   "model": 4,
   "spirv_fnv1a": "9710add48632b4d1",
   "glvc": "testFrag.glvc",
-  "air2nvvm": "a2n core.air --entry testFrag -o /tmp/claude-0/plh/testFrag.bc --reflect /tmp/claude-0/plh/testFrag.json --set 1",
+  "air2nvvm": "a2n core.air --entry testFrag -o /tmp/claude-0/p13/testFrag.bc --reflect /tmp/claude-0/p13/testFrag.json --set 1",
   "instructions": 16,
   "driver_instructions": 24,
   "nvuc_sections": [
@@ -231,7 +247,7 @@
   "model": 0,
   "spirv_fnv1a": "0530ceab499f6f26",
   "glvc": "testVert.glvc",
-  "air2nvvm": "a2n core.air --entry testVert -o /tmp/claude-0/plh/testVert.bc --reflect /tmp/claude-0/plh/testVert.json",
+  "air2nvvm": "a2n core.air --entry testVert -o /tmp/claude-0/p13/testVert.bc --reflect /tmp/claude-0/p13/testVert.json",
   "instructions": 40,
   "driver_instructions": 40,
   "nvuc_sections": [
@@ -272,7 +288,7 @@
   "model": 5,
   "spirv_fnv1a": "57b3c777e3bca340",
   "glvc": "makeIndirect.glvc",
-  "air2nvvm": "a2n core.air --entry makeIndirect -o /tmp/claude-0/plh/makeIndirect.bc --reflect /tmp/claude-0/plh/makeIndirect.json --local-size 64,1,1",
+  "air2nvvm": "a2n core.air --entry makeIndirect -o /tmp/claude-0/p13/makeIndirect.bc --reflect /tmp/claude-0/p13/makeIndirect.json --local-size 64,1,1",
   "instructions": 32,
   "driver_instructions": 32,
   "nvuc_sections": [
@@ -300,7 +316,7 @@
   "model": 5,
   "spirv_fnv1a": "31c9e97190aa98ca",
   "glvc": "meshTriangle.glvc",
-  "air2nvvm": "a2n mesh.air --entry meshTriangle -o /tmp/claude-0/plh/meshTriangle.bc --reflect /tmp/claude-0/plh/meshTriangle.json --local-size 64,1,1 --ssbo 30",
+  "air2nvvm": "a2n mesh.air --entry meshTriangle -o /tmp/claude-0/p13/meshTriangle.bc --reflect /tmp/claude-0/p13/meshTriangle.json --local-size 64,1,1 --ssbo 30",
   "status": "air2nvvm failed",
   "reason": "air2nvvm: [stage] mesh functions are not translated yet (mesh/object/intersection/visible)"
  },
@@ -310,7 +326,7 @@
   "model": 4,
   "spirv_fnv1a": "7ae08a57b89690d8",
   "glvc": "meshFrag.glvc",
-  "air2nvvm": "a2n mesh.air --entry meshFrag -o /tmp/claude-0/plh/meshFrag.bc --reflect /tmp/claude-0/plh/meshFrag.json --set 1 --link generated(5colorDv4_f)=0",
+  "air2nvvm": "a2n mesh.air --entry meshFrag -o /tmp/claude-0/p13/meshFrag.bc --reflect /tmp/claude-0/p13/meshFrag.json --set 1 --link generated(5colorDv4_f)=0",
   "instructions": 24,
   "driver_instructions": 24,
   "nvuc_sections": [
@@ -340,7 +356,7 @@
   "model": 5,
   "spirv_fnv1a": "636a28c8bf5f7ed9",
   "glvc": "meshTriangle.2.glvc",
-  "air2nvvm": "a2n mesh.air --entry meshTriangle -o /tmp/claude-0/plh/meshTriangle.2.bc --reflect /tmp/claude-0/plh/meshTriangle.2.json --local-size 64,1,1",
+  "air2nvvm": "a2n mesh.air --entry meshTriangle -o /tmp/claude-0/p13/meshTriangle.2.bc --reflect /tmp/claude-0/p13/meshTriangle.2.json --local-size 64,1,1",
   "status": "air2nvvm failed",
   "reason": "air2nvvm: [stage] mesh functions are not translated yet (mesh/object/intersection/visible)"
  },
@@ -365,8 +381,8 @@
   "model": 5,
   "spirv_fnv1a": "797ee6785354e1e3",
   "glvc": "arrayMipOracle.glvc",
-  "air2nvvm": "a2n core.air --entry arrayMipOracle -o /tmp/claude-0/plh/arrayMipOracle.bc --reflect /tmp/claude-0/plh/arrayMipOracle.json --local-size 64,1,1 --ssbo 0 --tex-heap --static-sampler-base 160",
-  "instructions": 48,
+  "air2nvvm": "a2n core.air --entry arrayMipOracle -o /tmp/claude-0/p13/arrayMipOracle.bc --reflect /tmp/claude-0/p13/arrayMipOracle.json --local-size 64,1,1 --ssbo 0 --tex-heap --static-sampler-base 160",
+  "instructions": 56,
   "driver_instructions": 56,
   "nvuc_sections": [
    1,
@@ -453,7 +469,7 @@
   "model": 5,
   "spirv_fnv1a": "fb24118c7038c65c",
   "glvc": "mathOracle.glvc",
-  "air2nvvm": "a2n math.air --entry mathOracle -o /tmp/claude-0/plh/mathOracle.bc --reflect /tmp/claude-0/plh/mathOracle.json --local-size 64,1,1 --ssbo 0,1",
+  "air2nvvm": "a2n math.air --entry mathOracle -o /tmp/claude-0/p13/mathOracle.bc --reflect /tmp/claude-0/p13/mathOracle.json --local-size 64,1,1 --ssbo 0,1",
   "instructions": 232,
   "driver_instructions": 304,
   "nvuc_sections": [
@@ -475,7 +491,7 @@
   "model": 5,
   "spirv_fnv1a": "1bdfb9bdf0440b8f",
   "glvc": "halfOracle.glvc",
-  "air2nvvm": "a2n math.air --entry halfOracle -o /tmp/claude-0/plh/halfOracle.bc --reflect /tmp/claude-0/plh/halfOracle.json --local-size 64,1,1 --ssbo 0,1",
+  "air2nvvm": "a2n math.air --entry halfOracle -o /tmp/claude-0/p13/halfOracle.bc --reflect /tmp/claude-0/p13/halfOracle.json --local-size 64,1,1 --ssbo 0,1",
   "instructions": 48,
   "driver_instructions": 48,
   "nvuc_sections": [
@@ -497,7 +513,7 @@
   "model": 5,
   "spirv_fnv1a": "15ef2b35ac894c60",
   "glvc": "int32Oracle.glvc",
-  "air2nvvm": "a2n math.air --entry int32Oracle -o /tmp/claude-0/plh/int32Oracle.bc --reflect /tmp/claude-0/plh/int32Oracle.json --local-size 64,1,1 --ssbo 0,1",
+  "air2nvvm": "a2n math.air --entry int32Oracle -o /tmp/claude-0/p13/int32Oracle.bc --reflect /tmp/claude-0/p13/int32Oracle.json --local-size 64,1,1 --ssbo 0,1",
   "instructions": 168,
   "driver_instructions": 216,
   "nvuc_sections": [
@@ -519,7 +535,7 @@
   "model": 5,
   "spirv_fnv1a": "dd8e71a8585aea2d",
   "glvc": "int64Oracle.glvc",
-  "air2nvvm": "a2n math.air --entry int64Oracle -o /tmp/claude-0/plh/int64Oracle.bc --reflect /tmp/claude-0/plh/int64Oracle.json --local-size 64,1,1 --ssbo 0,1",
+  "air2nvvm": "a2n math.air --entry int64Oracle -o /tmp/claude-0/p13/int64Oracle.bc --reflect /tmp/claude-0/p13/int64Oracle.json --local-size 64,1,1 --ssbo 0,1",
   "instructions": 280,
   "driver_instructions": 256,
   "nvuc_sections": [
@@ -545,7 +561,7 @@
   "model": 5,
   "spirv_fnv1a": "d8cccee80251b867",
   "glvc": "simdOps.glvc",
-  "air2nvvm": "a2n simd2.air --entry simdOps -o /tmp/claude-0/plh/simdOps.bc --reflect /tmp/claude-0/plh/simdOps.json --local-size 64,1,1 --ssbo 0",
+  "air2nvvm": "a2n simd2.air --entry simdOps -o /tmp/claude-0/p13/simdOps.bc --reflect /tmp/claude-0/p13/simdOps.json --local-size 64,1,1 --ssbo 0",
   "instructions": 224,
   "driver_instructions": 392,
   "nvuc_sections": [
@@ -555,8 +571,16 @@
    57,
    69
   ],
-  "status": "nvuc sections differ",
-  "reason": "ours [1, 3, 33, 57, 69] vs driver [1, 3, 23, 33, 55, 57, 58, 69, 83]"
+  "sections_not_needed": [
+   23,
+   55,
+   58,
+   83
+  ],
+  "status": "ok",
+  "layout": {
+   "0:0": "ssbo"
+  }
  },
  {
   "capture": "038-5-main",
@@ -564,7 +588,7 @@
   "model": 5,
   "spirv_fnv1a": "ddbdce58920a0f0f",
   "glvc": "dispatchShape.glvc",
-  "air2nvvm": "a2n compute2.air --entry dispatchShape -o /tmp/claude-0/plh/dispatchShape.bc --reflect /tmp/claude-0/plh/dispatchShape.json --local-size 64,1,1 --ssbo 0",
+  "air2nvvm": "a2n compute2.air --entry dispatchShape -o /tmp/claude-0/p13/dispatchShape.bc --reflect /tmp/claude-0/p13/dispatchShape.json --local-size 64,1,1 --ssbo 0",
   "instructions": 104,
   "driver_instructions": 104,
   "nvuc_sections": [
@@ -663,7 +687,7 @@
   "model": 5,
   "spirv_fnv1a": "c3a5fc1bd1c6bf19",
   "glvc": "bigGrid.glvc",
-  "air2nvvm": "a2n compute2.air --entry bigGrid -o /tmp/claude-0/plh/bigGrid.bc --reflect /tmp/claude-0/plh/bigGrid.json --local-size 64,1,1 --ssbo 0",
+  "air2nvvm": "a2n compute2.air --entry bigGrid -o /tmp/claude-0/p13/bigGrid.bc --reflect /tmp/claude-0/p13/bigGrid.json --local-size 64,1,1 --ssbo 0",
   "instructions": 32,
   "driver_instructions": 32,
   "nvuc_sections": [
@@ -691,7 +715,7 @@
   "model": 5,
   "spirv_fnv1a": "4f917027f4ca0c04",
   "glvc": "makeDispatchArgs.glvc",
-  "air2nvvm": "a2n compute2.air --entry makeDispatchArgs -o /tmp/claude-0/plh/makeDispatchArgs.bc --reflect /tmp/claude-0/plh/makeDispatchArgs.json --local-size 64,1,1",
+  "air2nvvm": "a2n compute2.air --entry makeDispatchArgs -o /tmp/claude-0/p13/makeDispatchArgs.bc --reflect /tmp/claude-0/p13/makeDispatchArgs.json --local-size 64,1,1",
   "instructions": 32,
   "driver_instructions": 32,
   "nvuc_sections": [
@@ -712,7 +736,7 @@
   "model": 5,
   "spirv_fnv1a": "25d47e0338e73baa",
   "glvc": "indirectTarget.glvc",
-  "air2nvvm": "a2n compute2.air --entry indirectTarget -o /tmp/claude-0/plh/indirectTarget.bc --reflect /tmp/claude-0/plh/indirectTarget.json --local-size 64,1,1",
+  "air2nvvm": "a2n compute2.air --entry indirectTarget -o /tmp/claude-0/p13/indirectTarget.bc --reflect /tmp/claude-0/p13/indirectTarget.json --local-size 64,1,1",
   "instructions": 48,
   "driver_instructions": 48,
   "nvuc_sections": [
@@ -747,7 +771,7 @@
   "model": 5,
   "spirv_fnv1a": "e39be357a8e064f3",
   "glvc": "hazardWrite.glvc",
-  "air2nvvm": "a2n compute2.air --entry hazardWrite -o /tmp/claude-0/plh/hazardWrite.bc --reflect /tmp/claude-0/plh/hazardWrite.json --local-size 64,1,1 --ssbo 0",
+  "air2nvvm": "a2n compute2.air --entry hazardWrite -o /tmp/claude-0/p13/hazardWrite.bc --reflect /tmp/claude-0/p13/hazardWrite.json --local-size 64,1,1 --ssbo 0",
   "instructions": 24,
   "driver_instructions": 24,
   "nvuc_sections": [
@@ -769,7 +793,7 @@
   "model": 5,
   "spirv_fnv1a": "afe6f7365d6de98d",
   "glvc": "hazardRead.glvc",
-  "air2nvvm": "a2n compute2.air --entry hazardRead -o /tmp/claude-0/plh/hazardRead.bc --reflect /tmp/claude-0/plh/hazardRead.json --local-size 64,1,1 --ssbo 0,1",
+  "air2nvvm": "a2n compute2.air --entry hazardRead -o /tmp/claude-0/p13/hazardRead.bc --reflect /tmp/claude-0/p13/hazardRead.json --local-size 64,1,1 --ssbo 0,1",
   "instructions": 64,
   "driver_instructions": 64,
   "nvuc_sections": [
@@ -813,7 +837,7 @@
   "model": 5,
   "spirv_fnv1a": "e0901e2bb45758c9",
   "glvc": "texBufferWrite.glvc",
-  "air2nvvm": "a2n compute2.air --entry texBufferWrite -o /tmp/claude-0/plh/texBufferWrite.bc --reflect /tmp/claude-0/plh/texBufferWrite.json --local-size 64,1,1",
+  "air2nvvm": "a2n compute2.air --entry texBufferWrite -o /tmp/claude-0/p13/texBufferWrite.bc --reflect /tmp/claude-0/p13/texBufferWrite.json --local-size 64,1,1",
   "instructions": 24,
   "driver_instructions": 24,
   "nvuc_sections": [
@@ -834,9 +858,21 @@
   "model": 5,
   "spirv_fnv1a": "6af93bd604804195",
   "glvc": "texBufferRead.glvc",
-  "air2nvvm": "a2n compute2.air --entry texBufferRead -o /tmp/claude-0/plh/texBufferRead.bc --reflect /tmp/claude-0/plh/texBufferRead.json --local-size 64,1,1 --ssbo 0",
-  "status": "layout mismatch",
-  "reason": "texture at set 0 binding 32: the SPIR-V has a image"
+  "air2nvvm": "a2n compute2.air --entry texBufferRead -o /tmp/claude-0/p13/texBufferRead.bc --reflect /tmp/claude-0/p13/texBufferRead.json --local-size 64,1,1 --ssbo 0",
+  "instructions": 40,
+  "driver_instructions": 32,
+  "nvuc_sections": [
+   1,
+   3,
+   33,
+   57,
+   69
+  ],
+  "status": "ok",
+  "layout": {
+   "0:0": "ssbo",
+   "0:32": "image"
+  }
  },
  {
   "capture": "063-5-main",
@@ -858,7 +894,7 @@
   "model": 5,
   "spirv_fnv1a": "b73ca76b94411fbf",
   "glvc": "packedReads.glvc",
-  "air2nvvm": "a2n compute2.air --entry packedReads -o /tmp/claude-0/plh/packedReads.bc --reflect /tmp/claude-0/plh/packedReads.json --local-size 64,1,1 --ssbo 0,1,2",
+  "air2nvvm": "a2n compute2.air --entry packedReads -o /tmp/claude-0/p13/packedReads.bc --reflect /tmp/claude-0/p13/packedReads.json --local-size 64,1,1 --ssbo 0,1,2",
   "instructions": 48,
   "driver_instructions": 48,
   "nvuc_sections": [
@@ -881,7 +917,7 @@
   "model": 5,
   "spirv_fnv1a": "085d37c320e9ec8a",
   "glvc": "packedReads.2.glvc",
-  "air2nvvm": "a2n compute2.air --entry packedReads -o /tmp/claude-0/plh/packedReads.2.bc --reflect /tmp/claude-0/plh/packedReads.2.json --local-size 64,1,1",
+  "air2nvvm": "a2n compute2.air --entry packedReads -o /tmp/claude-0/p13/packedReads.2.bc --reflect /tmp/claude-0/p13/packedReads.2.json --local-size 64,1,1",
   "instructions": 32,
   "driver_instructions": 40,
   "nvuc_sections": [
@@ -902,7 +938,7 @@
   "model": 5,
   "spirv_fnv1a": "69a6cad4bed3ba43",
   "glvc": "incr.glvc",
-  "air2nvvm": "a2n compute2.air --entry incr -o /tmp/claude-0/plh/incr.bc --reflect /tmp/claude-0/plh/incr.json --local-size 64,1,1 --ssbo 0",
+  "air2nvvm": "a2n compute2.air --entry incr -o /tmp/claude-0/p13/incr.bc --reflect /tmp/claude-0/p13/incr.json --local-size 64,1,1 --ssbo 0",
   "instructions": 32,
   "driver_instructions": 32,
   "nvuc_sections": [
@@ -923,7 +959,7 @@
   "model": 4,
   "spirv_fnv1a": "e059fb4fd4c14472",
   "glvc": "stageInFrag.glvc",
-  "air2nvvm": "a2n raster2.air --entry stageInFrag -o /tmp/claude-0/plh/stageInFrag.bc --reflect /tmp/claude-0/plh/stageInFrag.json --set 1 --link generated(5colorDv4_f)=0",
+  "air2nvvm": "a2n raster2.air --entry stageInFrag -o /tmp/claude-0/p13/stageInFrag.bc --reflect /tmp/claude-0/p13/stageInFrag.json --set 1 --link generated(5colorDv4_f)=0",
   "instructions": 24,
   "driver_instructions": 24,
   "nvuc_sections": [
@@ -945,7 +981,7 @@
   "model": 0,
   "spirv_fnv1a": "d8b7b4d676fa77d3",
   "glvc": "stageInVert.glvc",
-  "air2nvvm": "a2n raster2.air --entry stageInVert -o /tmp/claude-0/plh/stageInVert.bc --reflect /tmp/claude-0/plh/stageInVert.json --link generated(5colorDv4_f)=0",
+  "air2nvvm": "a2n raster2.air --entry stageInVert -o /tmp/claude-0/p13/stageInVert.bc --reflect /tmp/claude-0/p13/stageInVert.json --link generated(5colorDv4_f)=0",
   "instructions": 48,
   "driver_instructions": 48,
   "nvuc_sections": [
@@ -970,7 +1006,7 @@
   "model": 4,
   "spirv_fnv1a": "4af1fb13da5705e5",
   "glvc": "primFrag.glvc",
-  "air2nvvm": "a2n raster2.air --entry primFrag -o /tmp/claude-0/plh/primFrag.bc --reflect /tmp/claude-0/plh/primFrag.json --set 1",
+  "air2nvvm": "a2n raster2.air --entry primFrag -o /tmp/claude-0/p13/primFrag.bc --reflect /tmp/claude-0/p13/primFrag.json --set 1",
   "instructions": 16,
   "driver_instructions": 24,
   "nvuc_sections": [
@@ -994,7 +1030,7 @@
   "model": 0,
   "spirv_fnv1a": "2473ed47a43697b0",
   "glvc": "primVert.glvc",
-  "air2nvvm": "a2n raster2.air --entry primVert -o /tmp/claude-0/plh/primVert.bc --reflect /tmp/claude-0/plh/primVert.json",
+  "air2nvvm": "a2n raster2.air --entry primVert -o /tmp/claude-0/p13/primVert.bc --reflect /tmp/claude-0/p13/primVert.json",
   "instructions": 40,
   "driver_instructions": 40,
   "nvuc_sections": [
@@ -1021,7 +1057,7 @@
   "model": 4,
   "spirv_fnv1a": "63235bbba778ead6",
   "glvc": "discardDepthFrag.glvc",
-  "air2nvvm": "a2n raster2.air --entry discardDepthFrag -o /tmp/claude-0/plh/discardDepthFrag.bc --reflect /tmp/claude-0/plh/discardDepthFrag.json --set 1",
+  "air2nvvm": "a2n raster2.air --entry discardDepthFrag -o /tmp/claude-0/p13/discardDepthFrag.bc --reflect /tmp/claude-0/p13/discardDepthFrag.json --set 1",
   "instructions": 24,
   "driver_instructions": 24,
   "nvuc_sections": [
@@ -1043,7 +1079,7 @@
   "model": 0,
   "spirv_fnv1a": "587ec76487d5ab36",
   "glvc": "fullTri.glvc",
-  "air2nvvm": "a2n raster2.air --entry fullTri -o /tmp/claude-0/plh/fullTri.bc --reflect /tmp/claude-0/plh/fullTri.json",
+  "air2nvvm": "a2n raster2.air --entry fullTri -o /tmp/claude-0/p13/fullTri.bc --reflect /tmp/claude-0/p13/fullTri.json",
   "instructions": 40,
   "driver_instructions": 40,
   "nvuc_sections": [
@@ -1070,7 +1106,7 @@
   "model": 4,
   "spirv_fnv1a": "703727d83cd94640",
   "glvc": "solidFrag.glvc",
-  "air2nvvm": "a2n raster2.air --entry solidFrag -o /tmp/claude-0/plh/solidFrag.bc --reflect /tmp/claude-0/plh/solidFrag.json --set 1",
+  "air2nvvm": "a2n raster2.air --entry solidFrag -o /tmp/claude-0/p13/solidFrag.bc --reflect /tmp/claude-0/p13/solidFrag.json --set 1",
   "instructions": 16,
   "driver_instructions": 24,
   "nvuc_sections": [
@@ -1101,7 +1137,7 @@
   "model": 4,
   "spirv_fnv1a": "aea9c4f436e31699",
   "glvc": "mrt8Frag.glvc",
-  "air2nvvm": "a2n raster2.air --entry mrt8Frag -o /tmp/claude-0/plh/mrt8Frag.bc --reflect /tmp/claude-0/plh/mrt8Frag.json --set 1",
+  "air2nvvm": "a2n raster2.air --entry mrt8Frag -o /tmp/claude-0/p13/mrt8Frag.bc --reflect /tmp/claude-0/p13/mrt8Frag.json --set 1",
   "instructions": 40,
   "driver_instructions": 40,
   "nvuc_sections": [
@@ -1123,7 +1159,7 @@
   "model": 4,
   "spirv_fnv1a": "1cfc456a1525470e",
   "glvc": "dualFrag.glvc",
-  "air2nvvm": "a2n raster2.air --entry dualFrag -o /tmp/claude-0/plh/dualFrag.bc --reflect /tmp/claude-0/plh/dualFrag.json --set 1",
+  "air2nvvm": "a2n raster2.air --entry dualFrag -o /tmp/claude-0/p13/dualFrag.bc --reflect /tmp/claude-0/p13/dualFrag.json --set 1",
   "instructions": 24,
   "driver_instructions": 24,
   "nvuc_sections": [
@@ -1145,7 +1181,7 @@
   "model": 5,
   "spirv_fnv1a": "e144c1449356b5e1",
   "glvc": "tessFactors.glvc",
-  "air2nvvm": "a2n tess.air --entry tessFactors -o /tmp/claude-0/plh/tessFactors.bc --reflect /tmp/claude-0/plh/tessFactors.json --local-size 64,1,1 --ssbo 0",
+  "air2nvvm": "a2n tess.air --entry tessFactors -o /tmp/claude-0/p13/tessFactors.bc --reflect /tmp/claude-0/p13/tessFactors.json --local-size 64,1,1 --ssbo 0",
   "status": "air2nvvm failed",
   "reason": "air2nvvm: [resource] storage-buffer or threadgroup pointer stores less than an aligned 32-bit word (needs 8/16-bit storage): store half 0xH4400, ptr addrspace(1) %40, align 2, !tbaa !38, !alias.scope !42"
  },
@@ -1155,7 +1191,7 @@
   "model": 4,
   "spirv_fnv1a": "59bd4dc69e0cf7a0",
   "glvc": "tessFrag.glvc",
-  "air2nvvm": "a2n tess.air --entry tessFrag -o /tmp/claude-0/plh/tessFrag.bc --reflect /tmp/claude-0/plh/tessFrag.json --set 1 --link generated(5colorDv4_f)=0",
+  "air2nvvm": "a2n tess.air --entry tessFrag -o /tmp/claude-0/p13/tessFrag.bc --reflect /tmp/claude-0/p13/tessFrag.json --set 1 --link generated(5colorDv4_f)=0",
   "instructions": 24,
   "driver_instructions": 24,
   "nvuc_sections": [
@@ -1208,8 +1244,8 @@
   "model": 5,
   "spirv_fnv1a": "8ff77cb94c29ec66",
   "glvc": "sampleTexel.glvc",
-  "air2nvvm": "a2n textures2.air --entry sampleTexel -o /tmp/claude-0/plh/sampleTexel.bc --reflect /tmp/claude-0/plh/sampleTexel.json --local-size 64,1,1 --tex-heap",
-  "instructions": 24,
+  "air2nvvm": "a2n textures2.air --entry sampleTexel -o /tmp/claude-0/p13/sampleTexel.bc --reflect /tmp/claude-0/p13/sampleTexel.json --local-size 64,1,1 --tex-heap",
+  "instructions": 32,
   "driver_instructions": 32,
   "nvuc_sections": [
    1,
@@ -1231,8 +1267,8 @@
   "model": 5,
   "spirv_fnv1a": "46f7c06390b8ec6e",
   "glvc": "readTexelInt.glvc",
-  "air2nvvm": "a2n textures2.air --entry readTexelInt -o /tmp/claude-0/plh/readTexelInt.bc --reflect /tmp/claude-0/plh/readTexelInt.json --local-size 64,1,1 --tex-heap",
-  "instructions": 24,
+  "air2nvvm": "a2n textures2.air --entry readTexelInt -o /tmp/claude-0/p13/readTexelInt.bc --reflect /tmp/claude-0/p13/readTexelInt.json --local-size 64,1,1 --tex-heap",
+  "instructions": 32,
   "driver_instructions": 32,
   "nvuc_sections": [
    1,
@@ -1253,8 +1289,8 @@
   "model": 5,
   "spirv_fnv1a": "789bcc2bf0e97b86",
   "glvc": "readTexelUint.glvc",
-  "air2nvvm": "a2n textures2.air --entry readTexelUint -o /tmp/claude-0/plh/readTexelUint.bc --reflect /tmp/claude-0/plh/readTexelUint.json --local-size 64,1,1 --tex-heap",
-  "instructions": 24,
+  "air2nvvm": "a2n textures2.air --entry readTexelUint -o /tmp/claude-0/p13/readTexelUint.bc --reflect /tmp/claude-0/p13/readTexelUint.json --local-size 64,1,1 --tex-heap",
+  "instructions": 32,
   "driver_instructions": 32,
   "nvuc_sections": [
    1,
@@ -1296,8 +1332,8 @@
   "model": 5,
   "spirv_fnv1a": "8bd2376272c39e00",
   "glvc": "samplerModes.glvc",
-  "air2nvvm": "a2n textures2.air --entry samplerModes -o /tmp/claude-0/plh/samplerModes.bc --reflect /tmp/claude-0/plh/samplerModes.json --local-size 64,1,1 --ssbo 0,1 --tex-heap",
-  "instructions": 48,
+  "air2nvvm": "a2n textures2.air --entry samplerModes -o /tmp/claude-0/p13/samplerModes.bc --reflect /tmp/claude-0/p13/samplerModes.json --local-size 64,1,1 --ssbo 0,1 --tex-heap",
+  "instructions": 56,
   "driver_instructions": 48,
   "nvuc_sections": [
    1,
@@ -1321,8 +1357,8 @@
   "model": 5,
   "spirv_fnv1a": "6f5cb6600fac0b75",
   "glvc": "sampleLevel.glvc",
-  "air2nvvm": "a2n textures2.air --entry sampleLevel -o /tmp/claude-0/plh/sampleLevel.bc --reflect /tmp/claude-0/plh/sampleLevel.json --local-size 64,1,1 --tex-heap",
-  "instructions": 24,
+  "air2nvvm": "a2n textures2.air --entry sampleLevel -o /tmp/claude-0/p13/sampleLevel.bc --reflect /tmp/claude-0/p13/sampleLevel.json --local-size 64,1,1 --tex-heap",
+  "instructions": 32,
   "driver_instructions": 40,
   "nvuc_sections": [
    1,
@@ -1344,8 +1380,8 @@
   "model": 5,
   "spirv_fnv1a": "04b8f2d04c09d54d",
   "glvc": "sampleCompare.glvc",
-  "air2nvvm": "a2n textures2.air --entry sampleCompare -o /tmp/claude-0/plh/sampleCompare.bc --reflect /tmp/claude-0/plh/sampleCompare.json --local-size 64,1,1 --ssbo 0,1 --tex-heap",
-  "instructions": 40,
+  "air2nvvm": "a2n textures2.air --entry sampleCompare -o /tmp/claude-0/p13/sampleCompare.bc --reflect /tmp/claude-0/p13/sampleCompare.json --local-size 64,1,1 --ssbo 0,1 --tex-heap",
+  "instructions": 48,
   "driver_instructions": 48,
   "nvuc_sections": [
    1,
@@ -1390,8 +1426,8 @@
   "model": 5,
   "spirv_fnv1a": "ef2177a2bc487cf3",
   "glvc": "cubeSample.glvc",
-  "air2nvvm": "a2n textures2.air --entry cubeSample -o /tmp/claude-0/plh/cubeSample.bc --reflect /tmp/claude-0/plh/cubeSample.json --local-size 64,1,1 --ssbo 0 --tex-heap",
-  "instructions": 72,
+  "air2nvvm": "a2n textures2.air --entry cubeSample -o /tmp/claude-0/p13/cubeSample.bc --reflect /tmp/claude-0/p13/cubeSample.json --local-size 64,1,1 --ssbo 0 --tex-heap",
+  "instructions": 80,
   "driver_instructions": 72,
   "nvuc_sections": [
    1,
@@ -1416,7 +1452,7 @@
   "model": 5,
   "spirv_fnv1a": "d708c73c1d43fa26",
   "glvc": "volumeRead.glvc",
-  "air2nvvm": "a2n textures2.air --entry volumeRead -o /tmp/claude-0/plh/volumeRead.bc --reflect /tmp/claude-0/plh/volumeRead.json --local-size 64,1,1 --ssbo 0 --tex-heap",
+  "air2nvvm": "a2n textures2.air --entry volumeRead -o /tmp/claude-0/p13/volumeRead.bc --reflect /tmp/claude-0/p13/volumeRead.json --local-size 64,1,1 --ssbo 0 --tex-heap",
   "instructions": 72,
   "driver_instructions": 56,
   "nvuc_sections": [
@@ -1447,7 +1483,7 @@
   "model": 5,
   "spirv_fnv1a": "811de889c6e14cc2",
   "glvc": "visibleCaller.glvc",
-  "air2nvvm": "a2n visible.air --entry visibleCaller -o /tmp/claude-0/plh/visibleCaller.bc --reflect /tmp/claude-0/plh/visibleCaller.json --local-size 64,1,1 --ssbo 0,1,2",
+  "air2nvvm": "a2n visible.air --entry visibleCaller -o /tmp/claude-0/p13/visibleCaller.bc --reflect /tmp/claude-0/p13/visibleCaller.json --local-size 64,1,1 --ssbo 0,1,2",
   "status": "air2nvvm failed",
   "reason": "air2nvvm: [metadata] argument kind not translated yet: air.visible_function_table"
  },
@@ -1457,7 +1493,7 @@
   "model": 4,
   "spirv_fnv1a": "aea1f8ba7bb3c598",
   "glvc": "sceneFragment.glvc",
-  "air2nvvm": "a2n scene.air --entry sceneFragment -o /tmp/claude-0/plh/sceneFragment.bc --reflect /tmp/claude-0/plh/sceneFragment.json --set 1 --link generated(2uvDv2_f)=0",
+  "air2nvvm": "a2n scene.air --entry sceneFragment -o /tmp/claude-0/p13/sceneFragment.bc --reflect /tmp/claude-0/p13/sceneFragment.json --set 1 --link generated(2uvDv2_f)=0",
   "instructions": 1992,
   "driver_instructions": 2592,
   "nvuc_sections": [
@@ -1486,7 +1522,7 @@
   "model": 0,
   "spirv_fnv1a": "72f492b5f0c37491",
   "glvc": "fullscreen.glvc",
-  "air2nvvm": "a2n scene.air --entry fullscreen -o /tmp/claude-0/plh/fullscreen.bc --reflect /tmp/claude-0/plh/fullscreen.json --link generated(2uvDv2_f)=0",
+  "air2nvvm": "a2n scene.air --entry fullscreen -o /tmp/claude-0/p13/fullscreen.bc --reflect /tmp/claude-0/p13/fullscreen.json --link generated(2uvDv2_f)=0",
   "instructions": 40,
   "driver_instructions": 40,
   "nvuc_sections": [
@@ -1511,7 +1547,7 @@
   "model": 4,
   "spirv_fnv1a": "32eee70d7228d218",
   "glvc": "geometryFrag.glvc",
-  "air2nvvm": "a2n scene.air --entry geometryFrag -o /tmp/claude-0/plh/geometryFrag.bc --reflect /tmp/claude-0/plh/geometryFrag.json --set 1 --link generated(1nDv3_f)=0,generated(4tintDv3_f)=1",
+  "air2nvvm": "a2n scene.air --entry geometryFrag -o /tmp/claude-0/p13/geometryFrag.bc --reflect /tmp/claude-0/p13/geometryFrag.json --set 1 --link generated(1nDv3_f)=0,generated(4tintDv3_f)=1",
   "instructions": 112,
   "driver_instructions": 96,
   "nvuc_sections": [
@@ -1533,7 +1569,7 @@
   "model": 0,
   "spirv_fnv1a": "8235f67d6c2fe481",
   "glvc": "geometry.glvc",
-  "air2nvvm": "a2n scene.air --entry geometry -o /tmp/claude-0/plh/geometry.bc --reflect /tmp/claude-0/plh/geometry.json --link generated(1nDv3_f)=0,generated(4tintDv3_f)=1",
+  "air2nvvm": "a2n scene.air --entry geometry -o /tmp/claude-0/p13/geometry.bc --reflect /tmp/claude-0/p13/geometry.json --link generated(1nDv3_f)=0,generated(4tintDv3_f)=1",
   "instructions": 424,
   "driver_instructions": 360,
   "nvuc_sections": [
@@ -1561,13 +1597,12 @@
   "model": 4,
   "spirv_fnv1a": "c60fdec1abcfb324",
   "glvc": "composite.glvc",
-  "air2nvvm": "a2n scene.air --entry composite -o /tmp/claude-0/plh/composite.bc --reflect /tmp/claude-0/plh/composite.json --set 1 --tex-heap --link generated(2uvDv2_f)=0 --static-sampler-base 160",
-  "instructions": 376,
+  "air2nvvm": "a2n scene.air --entry composite -o /tmp/claude-0/p13/composite.bc --reflect /tmp/claude-0/p13/composite.json --set 1 --tex-heap --link generated(2uvDv2_f)=0 --static-sampler-base 160",
+  "instructions": 432,
   "driver_instructions": 360,
   "nvuc_sections": [
    1,
    3,
-   21,
    33,
    44,
    45,
@@ -1575,8 +1610,12 @@
    57,
    69
   ],
-  "status": "nvuc sections differ",
-  "reason": "ours [1, 3, 21, 33, 44, 45, 53, 57, 69] vs driver [1, 3, 33, 44, 45, 53, 57, 69]"
+  "status": "ok",
+  "layout": {
+   "1:160": "sampler",
+   "1:640": "ubo",
+   "2:0": "image[]"
+  }
  },
  {
   "capture": "105-5-main",
@@ -1584,7 +1623,7 @@
   "model": 5,
   "spirv_fnv1a": "95bd0c0503521db9",
   "glvc": "animate.glvc",
-  "air2nvvm": "a2n scene.air --entry animate -o /tmp/claude-0/plh/animate.bc --reflect /tmp/claude-0/plh/animate.json --local-size 64,1,1 --ssbo 0",
+  "air2nvvm": "a2n scene.air --entry animate -o /tmp/claude-0/p13/animate.bc --reflect /tmp/claude-0/p13/animate.json --local-size 64,1,1 --ssbo 0",
   "instructions": 96,
   "driver_instructions": 72,
   "nvuc_sections": [
@@ -1606,7 +1645,7 @@
   "model": 5,
   "spirv_fnv1a": "64525b9470d9df4a",
   "glvc": "bloom.glvc",
-  "air2nvvm": "a2n scene.air --entry bloom -o /tmp/claude-0/plh/bloom.bc --reflect /tmp/claude-0/plh/bloom.json --local-size 64,1,1 --tex-heap",
+  "air2nvvm": "a2n scene.air --entry bloom -o /tmp/claude-0/p13/bloom.bc --reflect /tmp/claude-0/p13/bloom.json --local-size 64,1,1 --tex-heap",
   "instructions": 104,
   "driver_instructions": 128,
   "nvuc_sections": [

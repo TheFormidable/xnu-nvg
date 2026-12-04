@@ -1,0 +1,13 @@
+#version 450
+// P9 (pb8): inj.comp's interface with 256 bytes of threadgroup memory and a barrier: d[g] = s[63 - l]*q[0] + q[1]
+layout(local_size_x = 64) in;
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(set = 0, binding = 0, std430) buffer D { uint d[]; };
+layout(set = 0, binding = 1, std430) readonly buffer Q { uint q[]; };
+shared uint s[64];
+void main() {
+    uint g = gl_GlobalInvocationID.x + r3, l = gl_LocalInvocationID.x;
+    s[l] = g;
+    barrier();
+    d[g] = s[63u - l] * q[0] + q[1];
+}

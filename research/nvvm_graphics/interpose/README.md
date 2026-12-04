@@ -49,6 +49,112 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 16 (texBufferRead)
+
+texBufferRead reads a `texture_buffer<float, access::read>`, which MetalTest's SPIR-V declares as a uniform texel
+buffer (OpTypeImage Buffer, Sampled=1) at set 0 binding 32. `spv_layout.check` expected a combined image for a
+texture and refused it; the driver's record for that binding is the texture record ours already writes (type 0xb3,
+`texture_type('buffer')`), so the check now accepts a sampled Buffer image for a texture. On the CPU ours fetches
+from the same descriptor (`c[2][0x280]`, TLD 1D) and adds 0.5; it stores the four words with a bounds check each
+where the driver's stores one 128-bit word. The hook's own path gives the same SASS (27 record words from the layout).
+n7g: 55 shaders ok, every other GLVC byte-identical. `n16l.map` is `n15l.map` plus texBufferRead.
+
+Window n16:
+
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n16l s145/air2nvvm-run.sh n16 900 --tests-only
+
+Window n16 (2026-12-04 04:13Z, 219a18d; it includes round 15): guard clean, suite without FAIL, 76 substitutions, all
+rc=0. simd_permute_vote_quad passes with our simdOps (#37), simd_reduction_shuffle with our simdOracle, and the
+texture-buffer test with our texBufferRead (#62, #64).
+
+### Payload round 15 (simdOps)
+
+simdOps (simd2.metal: exclusive and inclusive prefix sums, shuffle xor/up/down, broadcast, max/min/and/or/xor
+reductions, ballot, all/any, quad_sum, quad_shuffle) compiled on the CPU since round 12 but was refused by
+build_payload's section check: the driver's NVuc has sections 23, 55, 58 and 83 that ours lacks. They describe
+subroutines: in the driver's simdOps, 58 lists two code ranges (offset, size) that its CALL.REL targets, 55 has one
+record per function (aux 3: the entry and the two), and 83 and 23 come with them. Ours is a single function with no
+CALL (224 instructions against the driver's 392; its reductions use REDUX when every lane is active and a loop over
+the active lanes otherwise), so `build_payload.py` now lets those four be missing when ours has no section 58. Nothing
+else changed (n7g: 54 shaders ok, every other GLVC byte-identical). The hook's own path gives the same SASS
+(`payload/own/simdOps.glvc`, 19 record words from the layout). `n15l.map` is `n14l.map` plus simdOps.
+
+Window n15:
+
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n15l s145/air2nvvm-run.sh n15 900 --tests-only
+
+### Payload round 14 (argument buffers: textures and samplers they hold)
+
+argumentOracle reads a texture and a sampler from an argument buffer (`constant Args&`, MetalTest's argument.metal).
+MetalTest's translator stores each handle as a 64-bit value whose low word is a heap index: the texture's low 17 bits
+(0 selects 1) in the image heap at set 2 binding 0, the sampler's low 11 bits in a sampler heap at set 2 binding 1.
+
+- air2nvvm: a texture or sampler argument of a sample/gather that is a load from memory is such a handle. The image
+  type comes from the AIR function name (`air.sample_texture_2d.v4f32`); the index is a 32-bit load from the
+  handle's own address, and the descriptor is the heap element through the typed chain of round 13. The sampler heap
+  is a new global, `nvmtl.smpheap` (reflection kind `smpheap`). A handle used other than to sample is refused.
+- `glvc_records.smp_heap`: the driver's records for `sampler[]`, the image heap's array record and a sampler element
+  with word 37 = 0x100 (no 30/32). `spv_layout.py` accepts set 2 binding 1 `sampler[]`.
+- On the CPU (n7g rebuilt, 53 shaders, 52 before): argumentOracle's SASS reads the texture handle at +0x10 and the
+  sampler at +0x18 of the argument buffer, the texture descriptor at heap base + 4*(idx + 0x800) and the sampler from
+  `c[3][idx*4]`, ORs them and samples, all as the driver's NVuc does. The difference is the translator's null check of
+  `input` (the driver's skips the load when the pointer is 0; Metal does not). The other 52 GLVCs are unchanged
+  (sampleCompare and samplerModes only reorder two declarations; same SASS).
+- The hook's own path gives the same SASS: `payload/own/argumentOracle.glvc` (dp_template), its 37 record words from
+  `resolve_layout.py` with the no-lower rules (identical to the splice), and the local size.
+- `n14l.map` is `n13l.map` plus argumentOracle.
+
+Window n14:
+
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n14l s145/air2nvvm-run.sh n14 900 --tests-only
+
+Window n14 (2026-12-04 04:08Z, 9e46c69): guard clean, Xid 0. Suite: 45 without FAIL (UNVERIFIED only because of the
+interposer) and 4 unsupported, the same as n13; 71 substitutions, all rc=0, argumentOracle among them (#11, 37 layout
+words), so argument_buffer_texture_sampler now runs our shader and passes.
+
+### Payload round 13 (the heap index fixed)
+
+The heap index was dropped because the chain had no type operand. Every accesschain air2nvvm emits in mode 3 takes the
+pointee type as its second operand (`chain(g, %T undef, i...)`), and the heap chain was written without it, as the
+driver's mode-1 NVVM writes it. In mode 3, gpucomp then took the array stride as 0, so even a constant index 7 was
+dropped. With `nv.glv.accesschain._p4_i._p4_a0_i.3_i(heap, [0 x i32] undef, 0, idx)`, a constant 7 gives
+`heap + 0x2000 + 28`, and the table index gives the driver's own sequence, instruction for instruction:
+`LDCU c[2][0x200]; & 0x1ffff; max(idx, 1); + 0x800; LEA heap_base(c[0][0x270])`.
+
+- The heap element's words 30, 32 and 37 are resolved words that neither splice copies (0x2000, 1 in compute and
+  0 in fragment, 0x100 in all 28 of n7g's heap compiles). `glvc_records.tex_heap` writes them. Without 0x2000, ours
+  read the heap 0x800 entries too low.
+- n7g rebuilt: 52 shaders compile with the driver's NVuc sections. composite is no longer refused, because its
+  local memory came from the same bug. The 11 heap GLVCs and composite changed, and every other GLVC is
+  byte-identical. On all twelve, the SASS reads the heap index as the driver's does: the same `c[2]` table entry,
+  mask and `+0x800`.
+  - The remaining differences are the driver's `enableTxqToLdgOptimization`, where image sizes come from header
+    loads instead of TXQ.
+  - The same holds through the hook's own path: payload/own, the record words from `resolve_layout.py`, and the
+    local size.
+- `resolve_layout.py --check`: 51 of 51 identical to the splice. `dp_template.py check`: 85 of 85 compiles have the
+  driver's dp/cgopts.
+- `n13l.map` is `n11l.map` plus the twelve, from `payload/own`. `n13.map` is the same on `n11.map`, with
+  textureWrite and texBufferWrite back now that w28 is closed.
+
+Window n13 (only after the SASS check above, as with every map):
+
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS="capture n13l" s145/air2nvvm-run.sh n13 900 --tests-only
+    AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n13s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n13l s145/air2nvvm-run.sh n13s 900 --scene-only \
+        --frames 600 --snapshot-frames 0,240,599 --reference $PWD/s145/runs/n13s-capture/report.json
+
+Window n13 (2026-12-04 03:50Z, 00844c8): guard clean.
+
+| run | result |
+|---|---|
+| n13-n13l (suite) | 45 without FAIL (UNVERIFIED only because of the interposer, 4 unsupported); 72 substitutions, all rc=0. Every heap shader ran ours: storage_texture_write_read, argument_buffer_texture_sampler, texture_array_mipmaps, texture_formats_sampling, sampler_address_lod_compare and cube_and_volume_textures pass, where n12 had 5 FAIL |
+| n13s-n13l (scene) | 334.6 FPS against the driver's 138.8; PSNR 80.69 / 74.03 / 77.42 dB, the same as n11, now with bloom (3) and composite ours; 9 substitutions, rc=0 |
+
+Before the window, the expectation was: the 45 of n11 plus textureRead, sampleTexel, readTexelInt/Uint, samplerModes, sampleLevel, sampleCompare,
+cubeSample, volumeRead and arrayMipOracle without failures. The scene should keep n11's PSNR, now with bloom and
+composite ours.
+
 ### Payload round 12 (sampled textures from the bindless heap)
 
 MetalTest's translator puts every sampled texture (a `[[texture(n)]]` without write access) in the bindless heap:
@@ -74,7 +180,7 @@ left with the driver for that reason.
   local memory the driver's does not: NVuc section 21, refused), the MetalFX shaders (no AIR fixture).
 - `n12.map`: `n11.map` plus the eleven, from `payload/own`.
 
-**Not usable yet (found after d81bdce).** The CPU compile has the driver's NVuc sections, but its SASS does not have
+**Not usable as built in round 12 (found after d81bdce; fixed in round 13 above).** The CPU compile has the driver's NVuc sections, but its SASS does not have
 the driver's semantics: the heap index is ignored. Ours loads the descriptor at `c[0][0x270] + 0` (the heap base, slot
 0) and never reads table entry 64; the driver reads `c[2][0x200]`, masks it, takes max(idx, 1), adds 0x800 and loads
 `heap + 4*(idx + 0x800)` (`sass.py dis` of both). Window n12 (launched before this was found) agrees: 5 FAIL, guard
