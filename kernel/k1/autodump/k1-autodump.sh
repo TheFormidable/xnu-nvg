@@ -7,7 +7,7 @@ set -u
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 args=$(sysctl -n kern.bootargs 2>/dev/null)
 case " $args " in *" xnvg=1 "*) ;; *) exit 0;; esac
-boot=$(sysctl -n kern.boottime | sed -n 's/.*sec = \([0-9]*\).*/\1/p')
+boot=$(sysctl -n kern.boottime | sed -n 's/^{ *sec = \([0-9]*\),.*/\1/p')  # not usec: a greedy .*sec matched it (D-K29 fix)
 O=/Users/Shared/xnvg-k1dump/$(date -u -r "${boot:-0}" +%Y%m%dT%H%M%SZ)
 mkdir -p "$O" && chmod 755 /Users/Shared/xnvg-k1dump "$O"
 echo "$args" > "$O/bootargs.txt"
