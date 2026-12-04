@@ -5,8 +5,8 @@
  *       research (pb9): nvg_s3_state_compute or the state file, then each u32 word set as given, nothing else
  *       changed (tail words and hash included); any = NVG_S3_ANY_KIND
  *   s3_blob_tool inner <blob.bin> <out.raw>                                  (a raw-block blob's inner bytes)
- *   s3_blob_tool gfx <ucode.nvuc> <out.bin>                                  (vertex, mesh or fragment: nvg_s3_blob_build_graphics)
- *   s3_blob_tool key <64 hex identity> <out.key> [vertex|fragment|mesh|compute]   (default compute) */
+ *   s3_blob_tool gfx <ucode.nvuc> <out.bin>                                  (vertex, mesh, task or fragment: nvg_s3_blob_build_graphics)
+ *   s3_blob_tool key <64 hex identity> <out.key> [vertex|fragment|mesh|task|compute]   (default compute) */
 #include "nvg_s3_blob.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -78,7 +78,8 @@ int main(int argc, char **argv) {
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "key") && strlen(argv[2]) == 64) {
         uint8_t id[32], key[NVG_S3_KEY_SIZE];
         int stage = argc == 4 || !strcmp(argv[4], "compute") ? NVG_S3_STAGE_COMPUTE : !strcmp(argv[4], "vertex") ? NVG_S3_STAGE_VERTEX
-                  : !strcmp(argv[4], "fragment") ? NVG_S3_STAGE_FRAGMENT : !strcmp(argv[4], "mesh") ? NVG_S3_STAGE_MESH : -1;
+                  : !strcmp(argv[4], "fragment") ? NVG_S3_STAGE_FRAGMENT : !strcmp(argv[4], "mesh") ? NVG_S3_STAGE_MESH
+                  : !strcmp(argv[4], "task") ? NVG_S3_STAGE_TASK : -1;
         if (stage < 0) return 2;
         for (int i = 0; i < 32; i++) { unsigned v; if (sscanf(argv[2] + 2 * i, "%2x", &v) != 1) return 2; id[i] = (uint8_t)v; }
         nvg_s3_key(id, stage, key);

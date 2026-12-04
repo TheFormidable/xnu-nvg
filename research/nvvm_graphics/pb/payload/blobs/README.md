@@ -185,3 +185,16 @@ mt and mt2, whose CPU-compiled NVuc equals dmt-1/dmt2-1's byte for byte; ms-0/ms
 compiles the mesh GLVC in its own process (nvg_s3_compile) and calls nvg_s3_graphics_pipeline with a mesh stage: the
 mesh and fragment keys donated with nvg_s3_keys' mesh donor and the twin of g.frag (gl_FragCoord.xy), cached in
 runs/pb34/s3keys.bin; m1 (ms) must draw 4096/4096 twice with one donation, m2 (ms2, a new process) with none.
+
+ctk-0 (pb35 ctask, `pb-gkey-run.sh --meshref`, 2026-12-04 06:43Z, PASS): the task stage's binary of the driver's
+g.task + gmt.mesh + g.frag pipeline: NVuc stage word 10, key slot 6, its sections the mesh's with 0x2004c in place of
+0x4004b, its state block the graphics one (but hash and tail). The mesh (slot 7) and fragment (slot 1) binaries of the
+same pipeline are those of pb31's shape. native/inproc/test_s3_blob.py rebuilds it from its NVuc (s3_blob_tool gfx).
+
+pb38 (`make_tk.sh`; `pb-gkey-run.sh --meshobjs3 pb38 60`): S3 with an object (task) stage from Apple's AIR alone. tk:
+objectMain + meshPayload of fixtures/metal-src/meshobj.air; tc: objectChk + meshPayloadChk (meshobj_chk.ll). <n>-0/-1
+are the task and mesh stages, air2nvvm --glvc with the state keys NVGMetal computes (metal/core glvc_state_tool,
+nvg_glvc_with_state: the object stage as a compute stage, the mesh stage with meshUsesTaskShader true and g.frag's
+gl_FragCoord.xy live), and the NVuc NVIDIA's compiler makes of each on the CPU (task: the driver's ISBEWR header and
+payload writes; mesh: ISBERD.ATTR.32 [0x20], and [0x24] in tc); <n>-2 is g.frag's NVuc (= ms-0). The probe compiles
+<n>-0/-1.glvc in its own process and calls nvg_s3_task_pipeline (keys of slot 6, 7 and 1, kind NVG_S3_KC_TASK).

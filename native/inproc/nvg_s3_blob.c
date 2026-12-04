@@ -25,6 +25,8 @@ static int kind_known(uint32_t stage, uint32_t k) {
     case NVG_S3_STAGE_VERTEX: return k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
     case NVG_S3_STAGE_FRAGMENT: return k == 44 || k == 45 || k == 53;
     case NVG_S3_STAGE_MESH: return k == 0x4004bu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
+    /* pb35 ctask's export: the mesh kinds with 0x2004c in place of 0x4004b */
+    case NVG_S3_STAGE_TASK: return k == 0x2004cu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
     default: return 0;
     }
 }
@@ -84,7 +86,8 @@ int nvg_s3_nvuc_stage(const uint8_t *uc, size_t len) {
     uint32_t n, total; uint64_t base;
     if (uc_check(uc, len, &n, &total, &base) || rd16(uc + UC_FORMAT) != 4) return -1;
     uint32_t s = rd16(uc + UC_STAGE);
-    return s == NVG_S3_STAGE_VERTEX || s == NVG_S3_STAGE_FRAGMENT || s == NVG_S3_STAGE_COMPUTE || s == NVG_S3_STAGE_MESH ? (int)s : -1;
+    return s == NVG_S3_STAGE_VERTEX || s == NVG_S3_STAGE_FRAGMENT || s == NVG_S3_STAGE_COMPUTE || s == NVG_S3_STAGE_MESH ||
+           s == NVG_S3_STAGE_TASK ? (int)s : -1;
 }
 
 /* zstd frame (RFC 8878) with a 4-byte content size, single segment, no checksum, raw blocks of at most 128 KiB */
@@ -183,19 +186,20 @@ int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, ui
 
 int nvg_s3_blob_build_graphics(const uint8_t *uc, size_t uc_len, uint8_t *out, size_t *out_size) {
     int stage = nvg_s3_nvuc_stage(uc, uc_len);
-    if (stage != NVG_S3_STAGE_VERTEX && stage != NVG_S3_STAGE_FRAGMENT && stage != NVG_S3_STAGE_MESH) return stage < 0 ? NVG_S3_BAD_NVUC : NVG_S3_UNSUPPORTED;
+    if (stage != NVG_S3_STAGE_VERTEX && stage != NVG_S3_STAGE_FRAGMENT && stage != NVG_S3_STAGE_MESH && stage != NVG_S3_STAGE_TASK) return stage < 0 ? NVG_S3_BAD_NVUC : NVG_S3_UNSUPPORTED;
     uint8_t st[NVG_S3_STATE_SIZE];
     nvg_s3_state_graphics(st);
     return nvg_s3_blob_pack(uc, uc_len, st, 0, out, out_size);
 }
 
 uint32_t nvg_s3_key_slot(int stage) {
-    /* pb12: vertex 0, fragment 1; compute 5; pb31: mesh 7 (and its pipeline's fragment 1) */
+    /* pb12: vertex 0, fragment 1; compute 5; pb31: mesh 7 (and its pipeline's fragment 1); pb35 ctask: task 6 */
     switch (stage) {
     case NVG_S3_STAGE_VERTEX: return 0;
     case NVG_S3_STAGE_FRAGMENT: return 1;
     case NVG_S3_STAGE_COMPUTE: return 5;
     case NVG_S3_STAGE_MESH: return 7;
+    case NVG_S3_STAGE_TASK: return 6;
     default: return 0xffffffffu;
     }
 }

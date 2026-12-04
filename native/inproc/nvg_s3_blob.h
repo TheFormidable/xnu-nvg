@@ -50,6 +50,7 @@
 #define NVG_S3_STAGE_FRAGMENT 2
 #define NVG_S3_STAGE_COMPUTE 5
 #define NVG_S3_STAGE_MESH 9        /* pb31: air2nvvm's mt/mt2 through the driver (EXT mesh shader) */
+#define NVG_S3_STAGE_TASK 10       /* pb35: the task (Metal object) stage of a task+mesh+fragment pipeline, key slot 6 */
 
 enum nvg_s3_status {
     NVG_S3_OK = 0,

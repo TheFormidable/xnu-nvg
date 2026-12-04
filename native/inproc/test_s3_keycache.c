@@ -109,22 +109,64 @@ int main(int argc, char **argv) {
     nvg_s3_kc_init(&km, &dev); CHECK(nvg_s3_kc_merge(&km, bb, bn) == NVG_S3_KC_BAD_FILE);
     free(bb); nvg_s3_kc_free(&kb); nvg_s3_kc_free(&km);
 
-    /* the donor key file: version 2 with the mesh key, version 1 (no mesh) still read, the mesh key optional */
+    /* task entries (pb35 ctask: task slot 6, mesh 7, fragment 1): three keys, filed apart; a mesh key in the task's place refused */
+    struct nvg_s3_kc_entry et = eg; et.kind = NVG_S3_KC_TASK;
+    key(et.key[0], 0x61, NVG_S3_STAGE_TASK); key(et.key[1], 0x62, NVG_S3_STAGE_MESH); key(et.key[2], 0x63, NVG_S3_STAGE_FRAGMENT);
+    nvg_s3_kc_init(&kb, &dev); CHECK(!nvg_s3_kc_put(&kb, &et)); CHECK(!nvg_s3_kc_put(&kb, &em)); CHECK(kb.n == 2);
+    bn = nvg_s3_kc_serialize(&kb, NULL, 0); bb = malloc(bn); nvg_s3_kc_serialize(&kb, bb, bn);
+    CHECK(bb[8] == 2);
+    nvg_s3_kc_init(&km, &dev); CHECK(nvg_s3_kc_merge(&km, bb, bn) == NVG_S3_KC_OK);
+    mm = nvg_s3_kc_find(&km, NVG_S3_KC_TASK, &i6, &w1);
+    CHECK(mm && mm->key[0][16] == 6 && mm->key[1][16] == 7 && mm->key[2][16] == 1 && mm->key[2][0] == 0x63);
+    CHECK(nvg_s3_kc_find(&km, NVG_S3_KC_MESH, &i6, &w1)->key[0][0] == 0x66);
+    free(bb); nvg_s3_kc_free(&kb); nvg_s3_kc_free(&km);
+    struct nvg_s3_kc_entry etb = et; key(etb.key[0], 0x61, NVG_S3_STAGE_MESH);
+    nvg_s3_kc_init(&kb, &dev); CHECK(!nvg_s3_kc_put(&kb, &etb));
+    bn = nvg_s3_kc_serialize(&kb, NULL, 0); bb = malloc(bn); nvg_s3_kc_serialize(&kb, bb, bn);
+    nvg_s3_kc_init(&km, &dev); CHECK(nvg_s3_kc_merge(&km, bb, bn) == NVG_S3_KC_BAD_FILE);
+    free(bb); nvg_s3_kc_free(&kb); nvg_s3_kc_free(&km);
+    /* a version 1 cache file (two keys per entry, written before task entries existed) still loads */
+    {
+        nvg_s3_kc_init(&kb, &dev); CHECK(!nvg_s3_kc_put(&kb, &em)); CHECK(!nvg_s3_kc_put(&kb, &ec));
+        size_t n2 = nvg_s3_kc_serialize(&kb, NULL, 0); uint8_t *b2 = malloc(n2); nvg_s3_kc_serialize(&kb, b2, n2);
+        size_t hdr = n2 - 8 - 2 * (36 + 3 * 20), n1 = hdr + 2 * (36 + 2 * 20) + 8;
+        uint8_t *b1 = malloc(n1); memcpy(b1, b2, hdr); b1[8] = 1;
+        for (int i = 0; i < 2; i++) memcpy(b1 + hdr + i * (36 + 40), b2 + hdr + i * (36 + 60), 36 + 40);
+        uint64_t h = 0xcbf29ce484222325ull; for (size_t i = 0; i < n1 - 8; i++) h = (h ^ b1[i]) * 0x100000001b3ull;
+        for (int i = 0; i < 8; i++) b1[n1 - 8 + i] = (uint8_t)(h >> (8 * i));
+        nvg_s3_kc_init(&km, &dev); CHECK(nvg_s3_kc_merge(&km, b1, n1) == NVG_S3_KC_OK); CHECK(km.n == 2);
+        mm = nvg_s3_kc_find(&km, NVG_S3_KC_MESH, &i6, &w1); CHECK(mm && mm->key[1][0] == 0x77 && mm->key[2][16] == 0);
+        b1[hdr] = NVG_S3_KC_TASK;   /* no task entry in a version 1 file */
+        h = 0xcbf29ce484222325ull; for (size_t i = 0; i < n1 - 8; i++) h = (h ^ b1[i]) * 0x100000001b3ull;
+        for (int i = 0; i < 8; i++) b1[n1 - 8 + i] = (uint8_t)(h >> (8 * i));
+        struct nvg_s3_kc kx; nvg_s3_kc_init(&kx, &dev); CHECK(nvg_s3_kc_merge(&kx, b1, n1) == NVG_S3_KC_BAD_FILE);
+        nvg_s3_kc_free(&kx); free(b1); free(b2); nvg_s3_kc_free(&kb); nvg_s3_kc_free(&km);
+    }
+
+    /* the donor key file: version 3 with the mesh and task keys, versions 1 (no mesh) and 2 (no task) still read, both optional */
     struct nvg_s3_keys dk; memset(&dk, 0, sizeof dk);
     dk.global_size = 8; memcpy(dk.global, dev.global, 8);
     key(dk.key[NVG_S3_KEY_VERTEX], 0x81, NVG_S3_STAGE_VERTEX); key(dk.key[NVG_S3_KEY_FRAGMENT], 0x82, NVG_S3_STAGE_FRAGMENT);
     key(dk.key[NVG_S3_KEY_COMPUTE], 0x83, NVG_S3_STAGE_COMPUTE);
     CHECK(nvg_s3_keys_for(&dk, NVG_S3_STAGE_MESH) == NULL && nvg_s3_keys_for(&dk, NVG_S3_STAGE_VERTEX) == dk.key[0]);
     uint8_t kf[256]; size_t kn = nvg_s3_keys_serialize(&dk, kf, sizeof kf);
-    CHECK(kn == 16 + 8 + 4 * 20 && kf[8] == 2);
+    CHECK(kn == 16 + 8 + 5 * 20 && kf[8] == 3);
     struct nvg_s3_keys dr; CHECK(nvg_s3_keys_parse(kf, kn, &dk, &dr) == NVG_S3_KEYS_OK && !nvg_s3_keys_has(&dr, NVG_S3_KEY_MESH));
     key(dk.key[NVG_S3_KEY_MESH], 0x84, NVG_S3_STAGE_MESH); kn = nvg_s3_keys_serialize(&dk, kf, sizeof kf);
     CHECK(nvg_s3_keys_parse(kf, kn, &dk, &dr) == NVG_S3_KEYS_OK && nvg_s3_keys_for(&dr, NVG_S3_STAGE_MESH) == dr.key[NVG_S3_KEY_MESH]);
     CHECK(dr.key[NVG_S3_KEY_MESH][0] == 0x84);
-    kf[kn - 4] = 0; CHECK(nvg_s3_keys_parse(kf, kn, &dk, &dr) == NVG_S3_KEYS_SHAPE);   /* mesh key in slot 0 */
-    kf[8] = 1; CHECK(nvg_s3_keys_parse(kf, kn - 20, &dk, &dr) == NVG_S3_KEYS_OK);    /* version 1: three keys */
+    CHECK(!nvg_s3_keys_has(&dr, NVG_S3_KEY_TASK) && nvg_s3_keys_for(&dr, NVG_S3_STAGE_TASK) == NULL);
+    key(dk.key[NVG_S3_KEY_TASK], 0x85, NVG_S3_STAGE_TASK); kn = nvg_s3_keys_serialize(&dk, kf, sizeof kf);
+    CHECK(nvg_s3_keys_parse(kf, kn, &dk, &dr) == NVG_S3_KEYS_OK && nvg_s3_keys_for(&dr, NVG_S3_STAGE_TASK) == dr.key[NVG_S3_KEY_TASK]);
+    CHECK(dr.key[NVG_S3_KEY_TASK][16] == 6);
+    kf[kn - 4] = 7; CHECK(nvg_s3_keys_parse(kf, kn, &dk, &dr) == NVG_S3_KEYS_SHAPE);   /* task key in the mesh slot */
+    kf[kn - 4] = 6;
+    kf[8] = 2; CHECK(nvg_s3_keys_parse(kf, kn - 20, &dk, &dr) == NVG_S3_KEYS_OK);    /* version 2: four keys */
+    CHECK(!nvg_s3_keys_has(&dr, NVG_S3_KEY_TASK) && dr.key[NVG_S3_KEY_MESH][0] == 0x84);
+    kf[kn - 24] = 0; CHECK(nvg_s3_keys_parse(kf, kn - 20, &dk, &dr) == NVG_S3_KEYS_SHAPE);   /* mesh key in slot 0 */
+    kf[8] = 1; CHECK(nvg_s3_keys_parse(kf, kn - 40, &dk, &dr) == NVG_S3_KEYS_OK);    /* version 1: three keys */
     CHECK(!nvg_s3_keys_has(&dr, NVG_S3_KEY_MESH) && dr.key[NVG_S3_KEY_COMPUTE][0] == 0x83);
-    CHECK(nvg_s3_keys_parse(kf, kn, &dk, &dr) == NVG_S3_KEYS_BAD_FILE);              /* version 1 of four keys' size */
+    CHECK(nvg_s3_keys_parse(kf, kn - 20, &dk, &dr) == NVG_S3_KEYS_BAD_FILE);              /* version 1 of four keys' size */
 
     /* files: a first run, then two processes adding their own entries, then a driver update */
     char path[512]; snprintf(path, sizeof path, "%s/s3keys.bin", argv[1]); remove(path);

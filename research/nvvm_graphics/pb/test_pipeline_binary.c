@@ -499,41 +499,48 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     int bad = 0; uint32_t nb = 0; double t0;
     if (mode == 5) {
         /* P15 (pb26, NVG_PB_GFX=5): <gin>-0/-1 through nvg_s3_graphics_pipeline, twice (the second must reuse the cached
-         * keys), each drawn and checked */
-        static uint8_t scratch[2][1 << 20]; uint8_t *bb[2] = { NULL, NULL }; const uint8_t *uc[2] = { NULL, NULL }; size_t ucn[2] = { 0, 0 };
+         * keys), each drawn and checked; pb38 (NVG_PB_GFX=9 NVG_PB_MESH_SET=task): <gin>-0/-1/-2 (task, mesh, fragment
+         * in any order, placed by their NVuc stage words) through nvg_s3_task_pipeline */
+        static uint8_t scratch[3][1 << 20]; uint8_t *bb[3] = { NULL, NULL, NULL }; const uint8_t *uc[3] = { NULL, NULL, NULL };
+        size_t ucn[3] = { 0, 0, 0 };
         const char *gp = getenv("NVG_PB_GFX_IN") ? getenv("NVG_PB_GFX_IN") : "gfx";
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < (task ? 3 : 2); i++) {
             char path[600]; size_t dn = 0, n1 = 0; snprintf(path, sizeof path, "%s-%d.bin", gp, i);
             if (!(bb[i] = load(path, &dn))) FAIL("P15 read %s", path);
             const uint8_t *u = api_nvuc(bb[i], dn, scratch[i], sizeof scratch[i], &n1, NULL, NULL);
             if (!u) FAIL("P15 NVuc of %s", path);
-            int at = nvg_s3_nvuc_stage(u, n1) == (meshm ? NVG_S3_STAGE_MESH : NVG_S3_STAGE_VERTEX) ? 0 : 1;   /* [0] vertex or mesh, [1] fragment */
+            int sw = nvg_s3_nvuc_stage(u, n1);   /* [0] vertex or mesh, [1] fragment, [2] task */
+            int at = sw == (meshm ? NVG_S3_STAGE_MESH : NVG_S3_STAGE_VERTEX) ? 0 : sw == NVG_S3_STAGE_TASK ? 2 : 1;
+            if (uc[at]) FAIL("P15 two NVuc of stage word %d", sw);
             uc[at] = u; ucn[at] = n1;
             if (getenv("NVG_PB_GLVC_IN")) {
                 snprintf(path, sizeof path, "%s-%d.glvc", getenv("NVG_PB_GLVC_IN"), i);
-                /* pb34: only the mesh stage has a GLVC (its fragment is g.frag, from SPIR-V in pb31) */
+                /* pb34, pb38: only the mesh and task stages have a GLVC (the fragment is g.frag, from SPIR-V in pb31) */
                 if (meshm && access(path, R_OK)) { printf("P15 no %s: the blob's NVuc\n", path); continue; }
                 size_t on = 0; uint8_t *own = inproc_nvuc(path, u, n1, &on);
                 if (!own) FAIL("P15 inproc compile of %s", path);
                 uc[at] = own; ucn[at] = on;   /* the pipeline runs this process's compile, not the cloud's */
             }
         }
-        if (!uc[0] || !uc[1]) FAIL("P15 need one %s and one fragment NVuc", meshm ? "mesh" : "vertex");
+        if (!uc[0] || !uc[1] || (task && !uc[2])) FAIL("P15 need one %s%s and one fragment NVuc", task ? "task, one " : "", meshm ? "mesh" : "vertex");
         struct nvg_s3_twin_spec tj;
         if (parse_twin(getenv("NVG_PB_TWIN"), &tj)) FAIL("P15 NVG_PB_TWIN");
         if (!api_create(dev, gdpa)) FAIL("P15 context");
         VkGraphicsPipelineCreateInfo g0 = gpci; g0.pNext = NULL;
+        VkPipelineShaderStageCreateInfo st3[3] = { st[2], st[0], st[1] };   /* nvg_s3_task_pipeline: task, mesh, fragment */
+        if (task) g0.pStages = st3;
         struct nvg_s3_id lid; nvg_s3_layout_id(0, NULL, 0, NULL, &lid);   /* P11's layout: no sets, no push constants */
         int bad5 = 0;
         for (int round = 0; round < 2; round++) {
             VkPipeline p5; t0 = now_ms();
-            r = nvg_s3_graphics_pipeline(api_ctx, &g0, &lid, uc[0], ucn[0], uc[1], ucn[1], &tj, &p5);
-            api_report("graphics pipeline", round, r, now_ms() - t0);
+            r = task ? nvg_s3_task_pipeline(api_ctx, &g0, &lid, uc[2], ucn[2], uc[0], ucn[0], uc[1], ucn[1], &tj, &p5)
+                     : nvg_s3_graphics_pipeline(api_ctx, &g0, &lid, uc[0], ucn[0], uc[1], ucn[1], &tj, &p5);
+            api_report(task ? "task pipeline" : "graphics pipeline", round, r, now_ms() - t0);
             if (r) return 1;
             bad5 |= gfx_draw(c, &g, "P15", p5);
             DestroyPipeline(dev, p5, NULL);
         }
-        free(bb[0]); free(bb[1]);
+        free(bb[0]); free(bb[1]); free(bb[2]);
         return bad5;
     }
     if (mode == 4) {
