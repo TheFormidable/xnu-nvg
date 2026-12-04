@@ -7,10 +7,11 @@ glcore serializes it at +0xfb99a0 (620.70.06); the state block is copied from th
 
 usage: pb_blob.py split <blob.bin> <out prefix>        -> prefix.raw, prefix.nvuc, prefix.state, prefix.tail
        pb_blob.py pack <raw> <out.bin>                  (u32 size + zstd frame with its content size)
-       pb_blob.py build <ucode.nvuc> <state template blob.bin> <x,y,z> <out.bin>
+       pb_blob.py build <ucode.nvuc> <state template blob.bin> <x,y,z> <out.bin> [<pad>]
            a compute pipeline binary from an NVuc as GLVCompileNVVMIRToUCode returns it (normalized here) and the state
            block of any compute export, with its local size set and no tail (pb5: the driver runs the NVuc, takes the
-           launch size from the state, and needs no GLVC)"""
+           launch size from the state, and needs no GLVC); <pad> zero bytes after the state block (4096 = NVG_S3_PAD, the settled
+           S3 format: a tail-less blob without it crashed pipeline creation in 3 of 30 processes, pb16/pb17)"""
 import struct
 import sys
 
@@ -44,14 +45,14 @@ LOCAL = 0x38          # state: local size x, y, z (u32 each); pb5 y3 showed the 
 TAIL_WORDS = (0x2d0, 0x2d8, 0x2e0)   # state: tail length, record count, YAML length (0 when there is no tail)
 
 
-def build(uc, template, local):
+def build(uc, template, local, pad=0):
     n, _ = nvuc.normalize(uc)
     _, _, st, _ = parts(inflate(template))
     st = bytearray(st)
     struct.pack_into('<3I', st, LOCAL, *local)
     for o in TAIL_WORDS:
         struct.pack_into('<I', st, o, 0)
-    return pack(MAGIC + n + bytes(st))
+    return pack(MAGIC + n + bytes(st) + bytes(pad))
 
 
 def main():
@@ -62,8 +63,9 @@ def main():
         for ext, v in (('raw', raw), ('nvuc', n), ('state', s), ('tail', t)):
             open(f'{a[2]}.{ext}', 'wb').write(v)
         print(f'NVuc {len(n)}, state {len(s)}, tail {len(t)}')
-    elif a[:1] == ['build'] and len(a) == 5:
-        open(a[4], 'wb').write(build(open(a[1], 'rb').read(), open(a[2], 'rb').read(), [int(x) for x in a[3].split(',')]))
+    elif a[:1] == ['build'] and len(a) in (5, 6):
+        open(a[4], 'wb').write(build(open(a[1], 'rb').read(), open(a[2], 'rb').read(), [int(x) for x in a[3].split(',')],
+                                     int(a[5]) if len(a) == 6 else 0))
     elif a[:1] == ['pack']:
         open(a[2], 'wb').write(pack(open(a[1], 'rb').read()))
     else:

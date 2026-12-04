@@ -21,6 +21,7 @@
 #include "llvm/Bitcode/BitcodeReader.h"
 #include "llvm/Bitcode/BitcodeWriter.h"
 #include "llvm/IR/Constants.h"
+#include "llvm/IR/Dominators.h"
 #include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/InstIterator.h"
 #include "llvm/IR/IntrinsicInst.h"
@@ -38,11 +39,14 @@
 #include "llvm/IR/ReplaceConstant.h"
 #include "llvm/ADT/PostOrderIterator.h"
 #include "llvm/Transforms/Utils/Cloning.h"
+#include "llvm/Linker/Linker.h"
 #include <cmath>
 #include <map>
 #include <set>
 #include <string>
 #include <vector>
+
+#include "mathlib/metal_math_bc.inc"  // kMetalMathBC: mathlib/metal_math.c as nvptx64 bitcode (build_bc.sh)
 
 using namespace llvm;
 
@@ -136,6 +140,10 @@ struct Ctx {
   // entry 64+n (0 selects 1), exactly as its SPIR-V translator writes it (n7g: textureRead, sampleTexel). The table then
   // covers entry 64+n: tableN entries.
   bool texHeap = false; unsigned tableN = kTableEntries;
+  // Metal precision (MSL 4.1, 8.4): precise air.* math and plain fdiv go through mathlib/metal_math.c (correctly
+  // rounded div/sqrt/rsqrt, <= 4-6 ulp transcendentals, <= 1 ulp half); --math approx keeps the bare MUFU lowering
+  bool metalMath = true;
+  std::set<std::string> mathKeep;  // --math-keep fn,..: these keep the MUFU lowering (div = the shader's fdiv)
   // binding of constexpr sampler k: 176+k in NVMTL; MetalTest's translator puts them elsewhere (n7g: 160 in a shader
   // without sampler arguments), so build_payload.py passes the binding its SPIR-V declares (--static-sampler-base)
   unsigned staticSmpBase = kStaticSmpBase;
@@ -445,6 +453,84 @@ static Value *acosS(IRBuilder<> &B, Value *x) {
   return atan2S(B, B.CreateUnaryIntrinsic(Intrinsic::sqrt, B.CreateFSub(cf(B, t, 1.0), B.CreateFMul(x, x))), x);
 }
 static Value *expE(IRBuilder<> &B, Value *x) { return B.CreateUnaryIntrinsic(Intrinsic::exp2, B.CreateFMul(x, cf(B, x->getType(), M_LOG2E))); }
+
+// ---- Metal precision: calls into mathlib/metal_math.c ----
+// __mm_<fn>(float...) per scalar element; half operands are widened to float and the float result rounded to half
+// (cvtHalf: cvt.rn.f16.f32). The library's float results are within ~2.5 float ulp of the true value, which rounds to
+// the half nearest to it except within 2^-13 half ulp of a midpoint: <= 0.5001 half ulp, checked exhaustively by
+// test_math half; sqrt and div round twice innocuously (24 >= 2*11 + 2); rsqrt and fma have their own half entries.
+// Returns nullptr for other element types (double), which keep the generic lowering.
+static Value *mmCall(Ctx &X, IRBuilder<> &B, const std::string &fn, ArrayRef<Value *> args) {
+  Type *t = args[0]->getType(), *st = t->getScalarType();
+  if (!st->isFloatTy() && !st->isHalfTy()) return nullptr;
+  auto *vt = dyn_cast<FixedVectorType>(t);
+  unsigned n = vt ? vt->getNumElements() : 1;
+  std::vector<Type *> ft(args.size(), B.getFloatTy());
+  FunctionCallee f = X.decl("__mm_" + fn, B.getFloatTy(), ft, true);
+  Value *r = vt ? (Value *)UndefValue::get(t) : nullptr;
+  for (unsigned i = 0; i < n; ++i) {
+    std::vector<Value *> as;
+    for (Value *a : args) {
+      Value *e = a->getType()->isVectorTy() ? B.CreateExtractElement(a, i) : a;
+      as.push_back(e->getType()->isHalfTy() ? B.CreateFPExt(e, B.getFloatTy()) : e);
+    }
+    Value *y = B.CreateCall(f, as);
+    if (st->isHalfTy()) y = B.CreateFPTrunc(y, st);
+    r = vt ? B.CreateInsertElement(r, y, i) : y;
+  }
+  return r;
+}
+
+// pow(x, n) for a constant integer n in [2, 16] (MetalTest: 3, 7): the binary powering chain, at most (n - 1)/2 ulp to
+// first order against pow's 16 (table 8.1), with pow's IEEE results for 0, inf, NaN and negative x (n's parity
+// gives the sign); a handful of FMULs instead of log2/exp2 in double-float. Float only (half has no pow bound).
+static Value *powConstInt(IRBuilder<> &B, Value *x, Value *y) {
+  if (!x->getType()->getScalarType()->isFloatTy()) return nullptr;
+  auto *c = dyn_cast<Constant>(y);
+  if (!c) return nullptr;
+  auto *cf = dyn_cast_or_null<ConstantFP>(c->getType()->isVectorTy() ? c->getSplatValue() : c);
+  if (!cf) return nullptr;
+  APSInt iv(32, false);
+  bool exact = false;
+  if (cf->getValueAPF().convertToInteger(iv, APFloat::rmTowardZero, &exact) != APFloat::opOK || !exact) return nullptr;
+  int64_t n = iv.getExtValue();
+  if (n < 2 || n > 16) return nullptr;
+  Value *r = nullptr, *p = x;
+  for (; n; n >>= 1) {
+    if (n & 1) r = r ? B.CreateFMul(r, p) : p;
+    if (n > 1) p = B.CreateFMul(p, p);
+  }
+  return r;
+}
+
+// Metal's precise division is correctly rounded (8.4 table 8.1; half table 8.3); NVIDIA's compiler lowers fdiv to
+// MUFU.RCP + FMUL and refuses llvm.nvvm.div.rn. A plain fdiv (AIR writes `fdiv fast` / arcp under fast math) becomes
+// __mm_div_p, or __mm_recip_p for 1/x; a divisor that is a power of two becomes the exact multiplication. Runs on the
+// shader's own divisions only, before the air.* lowering (whose helper formulas keep MUFU).
+static void preciseDiv(Ctx &X, Function *F) {
+  for (Instruction &I : make_early_inc_range(instructions(F))) {
+    auto *d = dyn_cast<BinaryOperator>(&I);
+    if (!d || d->getOpcode() != Instruction::FDiv) continue;
+    if (d->hasAllowReciprocal() || d->hasApproxFunc()) continue;
+    Type *st = d->getType()->getScalarType();
+    if (!st->isFloatTy() && !st->isHalfTy()) continue;
+    IRBuilder<> B(d);
+    Value *num = d->getOperand(0), *den = d->getOperand(1), *r = nullptr;
+    if (auto *c = dyn_cast_or_null<ConstantFP>(isa<Constant>(den) ? cast<Constant>(den)->getSplatValue() : nullptr)) {
+      APFloat inv(1.0); bool lost = false;
+      inv.convert(c->getValueAPF().getSemantics(), APFloat::rmNearestTiesToEven, &lost);
+      if (c->getValueAPF().isFiniteNonZero() && inv.divide(c->getValueAPF(), APFloat::rmNearestTiesToEven) == APFloat::opOK &&
+          inv.isNormal())  // exact reciprocal: a power of two
+        r = B.CreateFMul(num, ConstantFP::get(d->getType(), inv));
+    }
+    if (!r) {
+      auto *one = dyn_cast_or_null<ConstantFP>(isa<Constant>(num) ? cast<Constant>(num)->getSplatValue() : nullptr);
+      r = one && one->isExactlyValue(1.0) ? mmCall(X, B, "recip_p", {den}) : mmCall(X, B, "div_p", {num, den});
+    }
+    d->replaceAllUsesWith(r);
+    d->eraseFromParent();
+  }
+}
 
 // ---- AIR call lowering ----
 struct Lower {
@@ -901,6 +987,24 @@ struct Lower {
     auto un = [&](Intrinsic::ID id) { return B.CreateUnaryIntrinsic(id, a(0)); };
     auto bin = [&](Intrinsic::ID id) { return B.CreateBinaryIntrinsic(id, a(0), a(1)); };
     auto map1 = [&](std::function<Value *(Value *)> f) { return mapScalar(B, a(0), f); };
+    if (X.metalMath) {
+      // precise: the library for everything NVIDIA lowers to bare MUFU approximations or our formulas do not bound
+      // (table 8.1); half has no fast table (8.3), so it always takes the precise path. Fast float keeps the MUFU
+      // lowering where it meets table 8.2 (measured by the ULP probe) and takes the library where it does not.
+      bool half = t->getScalarType()->isHalfTy();
+      static const std::set<std::string> precise1 = {"sqrt", "sin", "cos", "tan", "exp", "exp2", "exp10", "log", "log2", "log10",
+                                                     "atan", "asin", "acos", "sinh", "cosh", "tanh"};
+      static const std::set<std::string> fastLib = {"asin", "acos", "atan", "atan2"};  // 382-573 ulp formulas vs 5 ulp
+      // fmod (0 ulp): frem becomes |x| - floor(|x| * MUFU.RCP(|y|)) * |y| in NVIDIA's lowering; the library divides exactly
+      std::string b = base.str();
+      bool lib = (!fast || half || fastLib.count(b)) && !X.mathKeep.count(b);
+      if (b == "pow" && !X.mathKeep.count(b)) { if (Value *r = powConstInt(B, a(0), a(1))) return r; }
+      if (fast && !half && b == "log2" && !X.mathKeep.count(b)) { if (Value *r = mmCall(X, B, "log2_f", {a(0)})) return r; }  // MUFU.LG2: 2.2 ulp just outside [0.5, 2] (u1)
+      if (b == "rsqrt" && !X.mathKeep.count(b)) { if (Value *r = mmCall(X, B, half ? "rsqrt_h" : fast ? "rsqrt_f" : "rsqrt_p", {a(0)})) return r; }
+      else if (lib && precise1.count(b)) { if (Value *r = mmCall(X, B, b + "_p", {a(0)})) return r; }
+      else if (lib && (b == "pow" || b == "powr" || b == "atan2" || b == "fmod")) { if (Value *r = mmCall(X, B, b + "_p", {a(0), a(1)})) return r; }
+      else if (half && (b == "fma" || b == "mad")) { if (Value *r = mmCall(X, B, "fma_h", {a(0), a(1), a(2)})) return r; }
+    }
     if (base == "sqrt") return un(Intrinsic::sqrt);
     if (base == "rsqrt") return B.CreateFDiv(ConstantFP::get(t, 1.0), un(Intrinsic::sqrt));
     if (base == "fabs") return un(Intrinsic::fabs);
@@ -939,7 +1043,7 @@ struct Lower {
     if (base == "copysign") return bin(Intrinsic::copysign);
     if (base == "fmod") return B.CreateFRem(a(0), a(1));
     if (base == "saturate") return B.CreateBinaryIntrinsic(Intrinsic::minnum, B.CreateBinaryIntrinsic(Intrinsic::maxnum, a(0), ConstantFP::get(t, 0.0)), ConstantFP::get(t, 1.0));
-    if (base == "fract") return B.CreateBinaryIntrinsic(Intrinsic::minnum, B.CreateFSub(a(0), un(Intrinsic::floor)), ConstantFP::get(t, 0x1.fffffep-1));
+    if (base == "fract") return B.CreateBinaryIntrinsic(Intrinsic::minnum, B.CreateFSub(a(0), un(Intrinsic::floor)), ConstantFP::get(t, t->getScalarType()->isHalfTy() ? 0x1.ffcp-1 : 0x1.fffffep-1));  // largest value below 1
     if (base == "clamp" && t->getScalarType()->isFloatingPointTy())
       return B.CreateBinaryIntrinsic(Intrinsic::minnum, B.CreateBinaryIntrinsic(Intrinsic::maxnum, a(0), a(1)), a(2));
     if (base == "mix") return B.CreateIntrinsic(Intrinsic::fma, {t}, {B.CreateFSub(a(1), a(0)), a(2), a(0)});
@@ -1258,6 +1362,165 @@ static std::set<std::string> reachableAir(Function *root) {
         }
   }
   return out;
+}
+
+// Links the __mm_* functions the shader calls from the embedded library and inlines them into the entry. The library's
+// approximation hooks become the intrinsics NVIDIA's graphics compiler lowers (MUFU.RCP/RSQ/EX2/LG2, .ftz) and its
+// rounding-to-half hook fptrunc + fpext (cvtHalf then keeps the rounding); llvm.is.fpclass and llvm.fshl, which clang
+// 18 writes and NVIDIA's NVVM reader predates, are expanded to integer code.
+static void expandForNvvm(Function *F) {
+  for (Instruction &I : make_early_inc_range(instructions(F))) {
+    auto *ii = dyn_cast<IntrinsicInst>(&I);
+    if (!ii) continue;
+    IRBuilder<> B(ii);
+    Value *r = nullptr;
+    if (ii->getIntrinsicID() == Intrinsic::is_fpclass && ii->getArgOperand(0)->getType()->isFloatTy()) {
+      unsigned m = cast<ConstantInt>(ii->getArgOperand(1))->getZExtValue();
+      Value *b = B.CreateBitCast(ii->getArgOperand(0), B.getInt32Ty());
+      Value *a = B.CreateAnd(b, 0x7fffffffu), *neg = B.CreateICmpSLT(b, B.getInt32(0));
+      Value *cls[5] = {
+        B.CreateICmpUGT(a, B.getInt32(0x7f800000)),                                          // nan
+        B.CreateICmpEQ(a, B.getInt32(0x7f800000)),                                           // inf
+        B.CreateICmpULT(B.CreateSub(a, B.getInt32(0x00800000)), B.getInt32(0x7f000000)),    // normal
+        B.CreateICmpULT(B.CreateSub(a, B.getInt32(1)), B.getInt32(0x007fffff)),             // subnormal
+        B.CreateICmpEQ(a, B.getInt32(0))};                                                   // zero
+      Value *qn = B.CreateICmpUGE(a, B.getInt32(0x7fc00000));
+      r = B.getFalse();
+      if (m & 1) r = B.CreateOr(r, B.CreateAnd(cls[0], B.CreateNot(qn)));
+      if (m & 2) r = B.CreateOr(r, B.CreateAnd(cls[0], qn));
+      // fcNegInf 4, NegNormal 8, NegSubnormal 16, NegZero 32 / PosZero 64, PosSubnormal 128, PosNormal 256, PosInf 512
+      const unsigned negBit[4] = {4, 8, 16, 32}, posBit[4] = {512, 256, 128, 64};
+      for (int k = 0; k < 4; ++k) {
+        bool n = m & negBit[k], p = m & posBit[k];
+        if (n && p) r = B.CreateOr(r, cls[k + 1]);
+        else if (n) r = B.CreateOr(r, B.CreateAnd(cls[k + 1], neg));
+        else if (p) r = B.CreateOr(r, B.CreateAnd(cls[k + 1], B.CreateNot(neg)));
+      }
+    } else if (ii->getIntrinsicID() == Intrinsic::fshl && ii->getType()->isIntegerTy(32)) {
+      Value *s = B.CreateAnd(ii->getArgOperand(2), 31u);
+      Value *hi = B.CreateShl(ii->getArgOperand(0), s);
+      Value *lo = B.CreateLShr(ii->getArgOperand(1), B.CreateAnd(B.CreateSub(B.getInt32(32), s), 31u));
+      r = B.CreateSelect(B.CreateICmpEQ(s, B.getInt32(0)), ii->getArgOperand(0), B.CreateOr(hi, lo));
+    } else if (ii->getIntrinsicID() == Intrinsic::is_fpclass || ii->getIntrinsicID() == Intrinsic::fshl ||
+               ii->getIntrinsicID() == Intrinsic::fshr) {
+      fail("legalization", "metal_math: unexpanded " + ii->getCalledFunction()->getName());
+    }
+    if (r) { ii->replaceAllUsesWith(r); ii->eraseFromParent(); }
+  }
+}
+
+// Before the library is inlined: a call to __mm_<fn> whose operands equal those of a dominating call of the same
+// function is that call (they are pure); sin_p and cos_p of the same operand, one dominating the other, become one
+// sincos_p (one argument reduction, both polynomials). Operands compare through the per-element extractelement and
+// half-to-float fpext that mmCall writes.
+static void fuseMathCalls(Ctx &X, Function *F) {
+  auto key = [](Value *v) -> std::pair<Value *, int64_t> {
+    if (auto *e = dyn_cast<ExtractElementInst>(v))
+      if (auto *ci = dyn_cast<ConstantInt>(e->getIndexOperand())) return {e->getVectorOperand(), ci->getSExtValue()};
+    if (auto *x = dyn_cast<FPExtInst>(v)) return {x->getOperand(0), -2};
+    return {v, -1};
+  };
+  DominatorTree DT(*F);
+  std::vector<CallInst *> calls;
+  for (Instruction &I : instructions(F))
+    if (auto *ci = dyn_cast<CallInst>(&I))
+      if (Function *f = ci->getCalledFunction(); f && f->getName().starts_with("__mm_")) calls.push_back(ci);
+  std::set<CallInst *> gone;
+  // duplicates
+  for (size_t i = 0; i < calls.size(); ++i) {
+    if (gone.count(calls[i])) continue;
+    for (size_t j = 0; j < calls.size(); ++j) {
+      CallInst *a = calls[i], *b = calls[j];
+      if (i == j || gone.count(b) || a->getCalledFunction() != b->getCalledFunction() || !DT.dominates(a, b)) continue;
+      bool same = true;
+      for (unsigned k = 0; k < a->arg_size(); ++k) same &= key(a->getArgOperand(k)) == key(b->getArgOperand(k));
+      if (!same) continue;
+      b->replaceAllUsesWith(a); gone.insert(b);
+    }
+  }
+  for (CallInst *c : gone) c->eraseFromParent();
+  // sin/cos pairs
+  std::vector<CallInst *> sins, coss;
+  for (CallInst *c : calls) if (!gone.count(c)) {
+    StringRef n = c->getCalledFunction()->getName();
+    if (n == "__mm_sin_p") sins.push_back(c); else if (n == "__mm_cos_p") coss.push_back(c);
+  }
+  std::set<CallInst *> used;
+  for (CallInst *sc : sins)
+    for (CallInst *cc : coss) {
+      if (used.count(cc) || key(sc->getArgOperand(0)) != key(cc->getArgOperand(0))) continue;
+      CallInst *first = DT.dominates(sc, cc) ? sc : DT.dominates(cc, sc) ? cc : nullptr;
+      if (!first) continue;
+      IRBuilder<> B(first);
+      auto *v2 = FixedVectorType::get(B.getFloatTy(), 2);
+      Value *both = B.CreateCall(X.decl("__mm_sincos_p", v2, {B.getFloatTy()}, true), {first->getArgOperand(0)});
+      Value *sv = B.CreateExtractElement(both, uint64_t(0)), *cv = B.CreateExtractElement(both, uint64_t(1));
+      sc->replaceAllUsesWith(sv); cc->replaceAllUsesWith(cv);
+      sc->eraseFromParent(); cc->eraseFromParent();
+      used.insert(cc);
+      break;
+    }
+}
+
+static void linkMathLib(Ctx &X, Function *entry) {
+  Module &M = X.M;
+  fuseMathCalls(X, entry);
+  std::string used;
+  for (Function &F : M)
+    if (F.isDeclaration() && F.getName().starts_with("__mm_") && !F.use_empty())
+      used += (used.empty() ? "" : " ") + F.getName().drop_front(5).str() + "x" + std::to_string(F.getNumUses());
+  if (used.empty()) return;
+  X.notes.push_back("metal_math: " + used);
+  auto buf = MemoryBuffer::getMemBuffer(StringRef((const char *)kMetalMathBC, sizeof kMetalMathBC), "metal_math", false);
+  Expected<std::unique_ptr<Module>> lib = parseBitcodeFile(buf->getMemBufferRef(), X.C);
+  if (!lib) fail("legalization", "metal_math bitcode: " + toString(lib.takeError()));
+  Module &L = **lib;
+  if (GlobalVariable *u = L.getGlobalVariable("llvm.compiler.used")) u->eraseFromParent();
+  L.setDataLayout(M.getDataLayout()); L.setTargetTriple(M.getTargetTriple());
+  for (Function &F : L) {
+    for (const char *a : {"target-cpu", "target-features", "frame-pointer", "no-builtins", "stack-protector-buffer-size"}) F.removeFnAttr(a);
+    F.removeFnAttr(Attribute::NoBuiltin);
+  }
+  if (Linker::linkModules(M, std::move(*lib), Linker::LinkOnlyNeeded)) fail("legalization", "metal_math: link failed");
+  // approximation hooks -> NVIDIA's intrinsics; mm_half -> fptrunc + fpext
+  auto hook = [&](const char *n, const char *nv) {
+    Function *f = M.getFunction(n);
+    if (!f) return;
+    FunctionCallee c = X.decl(nv, X.f32(), {X.f32()}, true);
+    for (User *u : make_early_inc_range(f->users())) {
+      auto *ci = cast<CallInst>(u);
+      IRBuilder<> B(ci);
+      ci->replaceAllUsesWith(B.CreateCall(c, {ci->getArgOperand(0)}));
+      ci->eraseFromParent();
+    }
+    f->eraseFromParent();
+  };
+  hook("mm_rcp", "llvm.nvvm.rcp.approx.ftz.f32");
+  hook("mm_rsq", "llvm.nvvm.rsqrt.approx.ftz.f32");
+  hook("mm_ex2", "llvm.nvvm.ex2.approx.ftz.f32");
+  hook("mm_lg2", "llvm.nvvm.lg2.approx.ftz.f32");
+  if (Function *h = M.getFunction("mm_half"); h && h->isDeclaration()) {
+    IRBuilder<> B(BasicBlock::Create(X.C, "", h));
+    B.CreateRet(B.CreateFPExt(B.CreateFPTrunc(h->getArg(0), B.getHalfTy()), B.getFloatTy()));
+    h->setLinkage(GlobalValue::InternalLinkage);
+  }
+  for (bool again = true; again;) {
+    again = false;
+    std::vector<CallInst *> calls;
+    for (Instruction &I : instructions(entry))
+      if (auto *ci = dyn_cast<CallInst>(&I)) if (Function *f = ci->getCalledFunction(); f && !f->isDeclaration()) calls.push_back(ci);
+    for (CallInst *ci : calls) {
+      InlineFunctionInfo ifi;
+      if (!InlineFunction(*ci, ifi).isSuccess()) fail("legalization", "cannot inline " + ci->getCalledFunction()->getName());
+      again = true;
+    }
+  }
+  for (Function &F : make_early_inc_range(M)) if (&F != entry && !F.isDeclaration()) F.dropAllReferences();
+  for (Function &F : make_early_inc_range(M)) if (&F != entry && !F.isDeclaration()) F.eraseFromParent();
+  expandForNvvm(entry);
+  for (Function &F : make_early_inc_range(M))
+    if (F.isDeclaration() && F.use_empty() && (F.getName().starts_with("__mm_") || F.getName().starts_with("llvm.is.fpclass") || F.getName().starts_with("llvm.fshl")))
+      F.eraseFromParent();
 }
 
 // float -> half: NVIDIA's NVVM optimizer folds fpext(fptrunc float to half) back to the float (MetalTest's
@@ -1617,7 +1880,7 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
 }
 
 int main(int argc, char **argv) {
-  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
+  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false, metalMath = true; std::set<std::string> mathKeep; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
   std::map<std::string, std::string> opt;
   Ctx *Xp = nullptr;
@@ -1641,13 +1904,16 @@ int main(int argc, char **argv) {
       else if (a == "--buffers") { std::string v = next(); if (v != "ssbo" && v != "table") fail("stage", "--buffers ssbo|table"); buffersArg = v; }
       else if (a == "--ssbo") ssboArg = next();
       else if (a == "--tex-heap") texHeap = true;
+      else if (a == "--math-keep") { std::string v = next(); for (size_t p = 0; p <= v.size();) { size_t q = v.find(',', p); if (q == std::string::npos) q = v.size(); if (q > p) mathKeep.insert(v.substr(p, q - p)); p = q + 1; } }
+      else if (a == "--math") { std::string v = next(); if (v != "metal" && v != "approx") fail("stage", "--math metal|approx"); metalMath = v == "metal"; }
       else if (a == "--static-sampler-base") staticSmpBase = std::stoul(next());
       else if (a == "--visible") visibleArg = next();
       else in = a;
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
                                   "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify] [--fc-default] [--amplification n] "
-                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] [--visible f,..]");
+                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] [--visible f,..] "
+                                  "[--math metal|approx (experimental)] [--math-keep fn,.. (experimental)]");
     static LLVMContext C;
     std::unique_ptr<Module> Mp = loadModule(in, entryName, C);
     Module &M = *Mp;
@@ -1688,7 +1954,17 @@ int main(int argc, char **argv) {
     auto *air = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue());
     MDNode *outs = X.stage == "kernel" ? nullptr : cast<MDNode>(desc->getOperand(1));
     auto *ins = cast<MDNode>(desc->getOperand(2));
-    X.texHeap = texHeap; X.staticSmpBase = staticSmpBase;
+    X.texHeap = texHeap; X.staticSmpBase = staticSmpBase; X.metalMath = metalMath; X.mathKeep = mathKeep;
+    // --math approx is the experimental per-application mode (off by default): NVIDIA's MUFU lowering, below Metal's
+    // bounds wherever the shader asked for precise math. --math-keep is the per-function variant, equally outside
+    // Metal's contract. Both are recorded in the manifest so a payload built with them is never mistaken for a
+    // conformant one.
+    if (!metalMath) X.notes.push_back("math: approx (experimental, not Metal-conformant: MUFU lowering, precise bounds not met)");
+    else if (!mathKeep.empty()) {
+      std::string k;
+      for (auto &f : mathKeep) k += (k.empty() ? "" : ",") + f;
+      X.notes.push_back("math: --math-keep " + k + " (experimental, not Metal-conformant for these functions)");
+    }
     if (texHeap)  // the address table must cover entry 64+n of every sampled texture
       for (const MDOperand &op : ins->operands()) {
         auto *n = cast<MDNode>(op);
@@ -2207,6 +2483,7 @@ int main(int argc, char **argv) {
 
     // ---- lower air.* calls; refuse everything else that is not NVVM ----
     std::set<std::string> airNames = reachableAir(entry);
+    if (X.metalMath && !X.mathKeep.count("div")) preciseDiv(X, entry);
     {
       Lower L(X);
       std::vector<CallInst *> calls;
@@ -2239,6 +2516,7 @@ int main(int argc, char **argv) {
       }
       p->eraseFromParent();
     }
+    linkMathLib(X, entry);
     normalizeAddressSpaces(X, entry);
     {
       // storage-buffer bases and threadgroup globals -> NVIDIA's typed word accesses (lowerWordAccess)
