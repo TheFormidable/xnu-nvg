@@ -1,0 +1,439 @@
+symbol,plan,category,may_sleep,checks_context,nv_status
+__x86_indirect_thunk_r10,compiler,,,,
+__x86_indirect_thunk_r11,compiler,,,,
+__x86_indirect_thunk_r12,compiler,,,,
+__x86_indirect_thunk_r13,compiler,,,,
+__x86_indirect_thunk_r14,compiler,,,,
+__x86_indirect_thunk_r15,compiler,,,,
+__x86_indirect_thunk_r8,compiler,,,,
+__x86_indirect_thunk_r9,compiler,,,,
+__x86_indirect_thunk_rax,compiler,,,,
+__x86_indirect_thunk_rbx,compiler,,,,
+__x86_indirect_thunk_rcx,compiler,,,,
+__x86_indirect_thunk_rdx,compiler,,,,
+__x86_indirect_thunk_rsi,compiler,,,,
+libspdm_aead_aes_gcm_decrypt,crypto,,,,
+libspdm_aead_aes_gcm_decrypt_prealloc,crypto,,,,
+libspdm_aead_aes_gcm_encrypt,crypto,,,,
+libspdm_aead_aes_gcm_encrypt_prealloc,crypto,,,,
+libspdm_aead_free,crypto,,,,
+libspdm_aead_gcm_prealloc,crypto,,,,
+libspdm_asn1_get_tag,crypto,,,,
+libspdm_check_crypto_backend,crypto,,,,
+libspdm_decode_base64,crypto,,,,
+libspdm_ec_compute_key,crypto,,,,
+libspdm_ec_free,crypto,,,,
+libspdm_ec_generate_key,crypto,,,,
+libspdm_ec_get_public_key_from_x509,crypto,,,,
+libspdm_ec_new_by_nid,crypto,,,,
+libspdm_ecdsa_sign,crypto,,,,
+libspdm_ecdsa_verify,crypto,,,,
+libspdm_encode_base64,crypto,,,,
+libspdm_hkdf_sha256_expand,crypto,,,,
+libspdm_hkdf_sha256_extract,crypto,,,,
+libspdm_hkdf_sha384_expand,crypto,,,,
+libspdm_hkdf_sha384_extract,crypto,,,,
+libspdm_hmac_sha256_all,crypto,,,,
+libspdm_hmac_sha256_duplicate,crypto,,,,
+libspdm_hmac_sha256_final,crypto,,,,
+libspdm_hmac_sha256_free,crypto,,,,
+libspdm_hmac_sha256_new,crypto,,,,
+libspdm_hmac_sha256_set_key,crypto,,,,
+libspdm_hmac_sha256_update,crypto,,,,
+libspdm_hmac_sha384_all,crypto,,,,
+libspdm_hmac_sha384_duplicate,crypto,,,,
+libspdm_hmac_sha384_final,crypto,,,,
+libspdm_hmac_sha384_free,crypto,,,,
+libspdm_hmac_sha384_new,crypto,,,,
+libspdm_hmac_sha384_set_key,crypto,,,,
+libspdm_hmac_sha384_update,crypto,,,,
+libspdm_random_bytes,crypto,,,,
+libspdm_rsa_free,crypto,,,,
+libspdm_rsa_get_public_key_from_x509,crypto,,,,
+libspdm_rsa_new,crypto,,,,
+libspdm_rsa_pss_sign,crypto,,,,
+libspdm_rsa_pss_verify,crypto,,,,
+libspdm_rsa_set_key,crypto,,,,
+libspdm_sha256_duplicate,crypto,,,,
+libspdm_sha256_final,crypto,,,,
+libspdm_sha256_free,crypto,,,,
+libspdm_sha256_hash_all,crypto,,,,
+libspdm_sha256_init,crypto,,,,
+libspdm_sha256_new,crypto,,,,
+libspdm_sha256_update,crypto,,,,
+libspdm_sha384_duplicate,crypto,,,,
+libspdm_sha384_final,crypto,,,,
+libspdm_sha384_free,crypto,,,,
+libspdm_sha384_hash_all,crypto,,,,
+libspdm_sha384_init,crypto,,,,
+libspdm_sha384_new,crypto,,,,
+libspdm_sha384_update,crypto,,,,
+libspdm_x509_compare_date_time,crypto,,,,
+libspdm_x509_get_cert_from_cert_chain,crypto,,,,
+libspdm_x509_get_extended_basic_constraints,crypto,,,,
+libspdm_x509_get_extended_key_usage,crypto,,,,
+libspdm_x509_get_extension_data,crypto,,,,
+libspdm_x509_get_issuer_name,crypto,,,,
+libspdm_x509_get_key_usage,crypto,,,,
+libspdm_x509_get_serial_number,crypto,,,,
+libspdm_x509_get_signature_algorithm,crypto,,,,
+libspdm_x509_get_subject_name,crypto,,,,
+libspdm_x509_get_validity,crypto,,,,
+libspdm_x509_get_version,crypto,,,,
+libspdm_x509_set_date_time,crypto,,,,
+libspdm_x509_verify_cert,crypto,,,,
+libspdm_x509_verify_cert_chain,crypto,,,,
+nv_acpi_d3cold_dsm_for_upstream_port,implement,acpi,no,no,NV_ERR_INVALID_ARGUMENT NV_ERR_OPERATING_SYSTEM NV_OK
+nv_acpi_ddc_method,implement,acpi,no,yes,NV_ERR_BUFFER_TOO_SMALL NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK
+nv_acpi_dod_method,implement,acpi,no,yes,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK
+nv_acpi_dsm_method,implement,acpi,no,no,NV_ERR_INVALID_ARGUMENT NV_ERR_OPERATING_SYSTEM NV_OK
+nv_acpi_get_powersource,implement,acpi,no,no,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_OK
+nv_acpi_is_battery_present,implement,acpi,no,no,
+nv_acpi_methods_init,implement,acpi,no,no,
+nv_acpi_methods_uninit,implement,acpi,no,no,
+nv_acpi_mux_method,implement,acpi,no,yes,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK
+nv_acpi_rom_method,implement,acpi,no,yes,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK
+nv_acquire_fabric_mgmt_cap,implement,sync,no,no,NV_ERR_INSUFFICIENT_PERMISSIONS NV_OK
+nv_acquire_file_va,implement,sync,,,
+nv_acquire_mmap_lock,implement,sync,yes,no,
+nv_alias_pages,implement,dma-memory,,,
+nv_alloc_kernel_mapping,implement,mapping,no,no,
+nv_alloc_pages,implement,dma-memory,no,no,NV_ERR_INVALID_ARGUMENT NV_ERR_NO_MEMORY NV_OK
+nv_alloc_user_mapping,implement,mapping,no,no,NV_OK
+nv_allow_runtime_suspend,implement,time,no,no,
+nv_audio_dynamic_power,implement,power,yes,no,NV_OK
+nv_bpmp_send_mrq,stub,soc-tegra,,,
+nv_cancel_nano_timer,implement,time,no,no,
+nv_control_soc_irqs,stub,soc-tegra,no,no,
+nv_create_nano_timer,implement,time,no,no,
+nv_dec_alloc_refcount,implement,memory,no,no,
+nv_destroy_nano_timer,implement,time,no,no,
+nv_dev_vprintf,review,,,,
+nv_disable_clk,stub,soc-tegra,no,no,
+nv_disallow_runtime_suspend,implement,time,no,no,
+nv_dma_cache_invalidate,implement,dma-memory,no,no,
+nv_dma_destroy_sysmem_window_for_fabric_access,implement,dma-memory,no,no,
+nv_dma_get_dev_pagemap,implement,dma-memory,no,no,
+nv_dma_import_dma_buf,implement,dma-memory,no,no,NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK
+nv_dma_import_from_fd,implement,dma-memory,no,no,NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM
+nv_dma_import_sgt,implement,dma-memory,no,no,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_DEVICE NV_OK
+nv_dma_init_sysmem_window_for_fabric_access,implement,dma-memory,no,no,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_STATE NV_OK
+nv_dma_is_map_resource_usable,implement,dma-memory,no,no,
+nv_dma_map_alloc,implement,dma-memory,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+nv_dma_map_mmio,implement,dma-memory,no,no,NV_ERR_OPERATING_SYSTEM NV_OK
+nv_dma_map_peer,stub,fabric-p2p,no,no,NV_ERR_INVALID_REQUEST NV_OK
+nv_dma_put_dev_pagemap,implement,dma-memory,no,no,
+nv_dma_release_dma_buf,implement,sync,no,no,
+nv_dma_release_sgt,implement,sync,no,no,
+nv_dma_unmap_alloc,implement,dma-memory,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+nv_dma_unmap_mmio,implement,dma-memory,no,no,
+nv_dma_unmap_peer,stub,fabric-p2p,no,no,
+nv_dynamic_power_available,implement,power,no,no,
+nv_emit_tracepoint_gpu_op_event,implement,sync,no,no,NV_ERR_INVALID_ARGUMENT NV_OK
+nv_enable_clk,stub,soc-tegra,no,no,NV_ERR_FEATURE_NOT_ENABLED NV_ERR_OBJECT_NOT_FOUND NV_OK
+nv_flush_coherent_cpu_cache_range,implement,cpu,yes,no,
+nv_free_kernel_mapping,implement,mapping,no,no,
+nv_free_pages,implement,dma-memory,no,no,NV_OK
+nv_free_user_mapping,implement,mapping,no,no,
+nv_get_adapter_state,implement,device-state,no,no,
+nv_get_all_mappings_revoked_locked,implement,sync,no,no,
+nv_get_carveout_info,stub,soc-tegra,,,
+nv_get_ctl_state,implement,device-state,no,no,
+nv_get_current_irq_priv_data,implement,threads-irq,no,no,NV_ERR_GENERIC NV_OK
+nv_get_current_irq_type,implement,threads-irq,no,no,
+nv_get_dev_minor,implement,process-security,no,no,
+nv_get_device_memory_config,implement,pci,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+nv_get_disp_smmu_stream_ids,implement,libc,no,no,
+nv_get_egm_info,stub,fabric-p2p,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+nv_get_event,implement,sync,no,no,NV_ERR_GENERIC NV_OK
+nv_get_file_private,implement,process-security,no,no,
+nv_get_firmware,implement,firmware,yes,no,
+nv_get_max_freq,stub,soc-tegra,no,no,NV_ERR_FEATURE_NOT_ENABLED NV_ERR_OBJECT_NOT_FOUND NV_OK
+nv_get_num_dpaux_instances,stub,soc-tegra,no,no,NV_OK
+nv_get_num_phys_pages,implement,dma-memory,no,no,NV_ERR_INVALID_ARGUMENT NV_OK
+nv_get_phys_pages,implement,dma-memory,no,no,NV_ERR_INVALID_ARGUMENT NV_OK
+nv_get_screen_info,implement,console,no,no,NV_OK
+nv_get_state_ptr_from_nvfp,implement,device-state,no,no,
+nv_get_syncpoint_aperture,stub,soc-tegra,no,no,NV_ERR_INVALID_DATA NV_ERR_INVALID_DEVICE NV_OK
+nv_get_tegra_brightness_level,stub,soc-tegra,no,no,NV_ERR_GENERIC NV_ERR_NOT_SUPPORTED NV_OK
+nv_get_updated_emu_seg,stub,soc-tegra,no,no,
+nv_grdma_pci_topology_supported,implement,pci,no,no,
+nv_i2c_add_adapter,implement,display-io,no,no,NV_OK
+nv_i2c_bus_status,implement,display-io,no,no,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK
+nv_i2c_del_adapter,implement,display-io,no,no,
+nv_i2c_transfer,implement,display-io,no,no,NV_ERR_GENERIC NV_ERR_INVALID_ARGUMENT NV_ERR_NO_MEMORY NV_OK
+nv_i2c_unregister_clients,implement,display-io,no,no,
+nv_idle_holdoff,implement,power,no,no,
+nv_imp_enable_disable_rfl,stub,soc-tegra,,,
+nv_imp_get_import_data,stub,soc-tegra,,,
+nv_imp_get_uefi_data,stub,soc-tegra,,,
+nv_imp_icc_set_bw,stub,soc-tegra,,,
+nv_inc_alloc_refcount,implement,memory,no,no,
+nv_indicate_idle,implement,power,yes,no,NV_ERR_NOT_SUPPORTED NV_OK
+nv_indicate_not_idle,implement,power,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+nv_is_chassis_notebook,implement,platform,no,no,
+nv_is_gpu_accessible,implement,device-state,no,no,
+nv_log_error,implement,logging,no,no,NV_OK
+nv_match_gpu_os_info,implement,device-state,no,no,
+nv_parms,review,,,,
+nv_pci_cxl_set_caching,implement,pci,no,no,
+nv_pci_read_gpu_pdi_from_dvsec,implement,pci,,,
+nv_pci_tegra_pm_deinit,stub,soc-tegra,no,no,
+nv_pci_tegra_pm_init,stub,soc-tegra,no,no,
+nv_platform_supports_s0ix,implement,platform,no,no,
+nv_post_event,implement,sync,no,no,
+nv_printf,review,,,,
+nv_put_file_private,implement,process-security,no,no,
+nv_put_firmware,implement,firmware,no,no,
+nv_register_peer_io_mem,stub,fabric-p2p,no,no,NV_ERR_NO_MEMORY NV_OK
+nv_register_phys_pages,implement,dma-memory,no,no,NV_ERR_NO_MEMORY NV_OK
+nv_register_sgt,implement,dma-memory,no,no,NV_ERR_NOT_SUPPORTED NV_ERR_NO_MEMORY NV_OK
+nv_register_user_pages,implement,dma-memory,no,no,NV_ERR_NO_MEMORY NV_OK
+nv_release_file_va,implement,sync,no,no,
+nv_release_mmap_lock,implement,sync,no,no,
+nv_requires_dma_remap,implement,dma-memory,no,no,
+nv_revoke_gpu_mappings,implement,mapping,yes,no,NV_ERR_NOT_SUPPORTED NV_OK
+nv_s2idle_pm_configured,implement,pci,no,no,NV_OK
+nv_schedule_uvm_drain_p2p,stub,fabric-p2p,,,
+nv_schedule_uvm_isr,stub,uvm,,,
+nv_schedule_uvm_resume_p2p,stub,fabric-p2p,,,
+nv_set_dma_address_size,implement,dma-memory,,,
+nv_set_freq,stub,soc-tegra,no,no,NV_ERR_INVALID_REQUEST NV_ERR_OBJECT_NOT_FOUND NV_OK
+nv_set_safe_to_mmap_locked,implement,sync,no,no,
+nv_set_tegra_brightness_level,stub,soc-tegra,no,no,NV_ERR_GENERIC NV_ERR_NOT_SUPPORTED NV_OK
+nv_start_nano_timer,implement,time,no,no,
+nv_start_rc_timer,implement,time,no,no,
+nv_stop_rc_timer,implement,time,no,no,
+nv_tegra_dce_client_ipc_send_recv,stub,soc-tegra,no,no,
+nv_tegra_dce_register_ipc_client,stub,soc-tegra,no,no,NV_ERR_INVALID_ARGUMENT NV_OK
+nv_tegra_dce_unregister_ipc_client,stub,soc-tegra,no,no,
+nv_tegra_get_rm_interface_type,stub,soc-tegra,no,no,NV_ERR_INVALID_DATA
+nv_unregister_peer_io_mem,stub,fabric-p2p,no,no,
+nv_unregister_phys_pages,implement,dma-memory,no,no,
+nv_unregister_sgt,implement,dma-memory,no,no,
+nv_unregister_user_pages,implement,dma-memory,no,no,
+nv_uvm_resume,stub,,,,
+nv_uvm_suspend,stub,,,,
+nvidia_caps_root,review,,,,
+nvlink_acquireLock,fabric-stub,,,,
+nvlink_acquire_fabric_mgmt_cap,fabric-stub,,,,
+nvlink_allocLock,fabric-stub,,,,
+nvlink_assert,fabric-stub,,,,
+nvlink_free,fabric-stub,,,,
+nvlink_freeLock,fabric-stub,,,,
+nvlink_get_platform_time,fabric-stub,,,,
+nvlink_is_admin,fabric-stub,,,,
+nvlink_is_fabric_manager,fabric-stub,,,,
+nvlink_malloc,fabric-stub,,,,
+nvlink_memcpy,fabric-stub,,,,
+nvlink_memset,fabric-stub,,,,
+nvlink_releaseLock,fabric-stub,,,,
+nvlink_sleep,fabric-stub,,,,
+nvlink_strcmp,fabric-stub,,,,
+nvlink_strcpy,fabric-stub,,,,
+nvlink_strlen,fabric-stub,,,,
+nvswitch_os_acquire_fabric_mgmt_cap,fabric-stub,,,,
+nvswitch_os_add_client_event,fabric-stub,,,,
+nvswitch_os_alloc_contig_memory,fabric-stub,,,,
+nvswitch_os_assert_log,fabric-stub,,,,
+nvswitch_os_free,fabric-stub,,,,
+nvswitch_os_free_contig_memory,fabric-stub,,,,
+nvswitch_os_get_os_version,fabric-stub,,,,
+nvswitch_os_get_pid,fabric-stub,,,,
+nvswitch_os_get_platform_time,fabric-stub,,,,
+nvswitch_os_get_platform_time_epoch,fabric-stub,,,,
+nvswitch_os_get_supported_register_events_params,fabric-stub,,,,
+nvswitch_os_is_admin,fabric-stub,,,,
+nvswitch_os_is_fabric_manager,fabric-stub,,,,
+nvswitch_os_is_uuid_in_blacklist,fabric-stub,,,,
+nvswitch_os_malloc_trace,fabric-stub,,,,
+nvswitch_os_map_dma_region,fabric-stub,,,,
+nvswitch_os_mem_read32,fabric-stub,,,,
+nvswitch_os_mem_write32,fabric-stub,,,,
+nvswitch_os_memcpy,fabric-stub,,,,
+nvswitch_os_memset,fabric-stub,,,,
+nvswitch_os_notify_client_event,fabric-stub,,,,
+nvswitch_os_override_platform,fabric-stub,,,,
+nvswitch_os_print,fabric-stub,,,,
+nvswitch_os_read_registry_dword,fabric-stub,,,,
+nvswitch_os_remove_client_event,fabric-stub,,,,
+nvswitch_os_report_error,fabric-stub,,,,
+nvswitch_os_set_dma_mask,fabric-stub,,,,
+nvswitch_os_sleep,fabric-stub,,,,
+nvswitch_os_snprintf,fabric-stub,,,,
+nvswitch_os_strlen,fabric-stub,,,,
+nvswitch_os_strncmp,fabric-stub,,,,
+nvswitch_os_sync_dma_region_for_cpu,fabric-stub,,,,
+nvswitch_os_sync_dma_region_for_device,fabric-stub,,,,
+nvswitch_os_unmap_dma_region,fabric-stub,,,,
+nvswitch_os_vsnprintf,fabric-stub,,,,
+os_acquire_mutex,implement,sync,yes,yes,NV_ERR_INVALID_REQUEST NV_OK
+os_acquire_rwlock_read,implement,sync,yes,yes,NV_ERR_INVALID_REQUEST NV_OK
+os_acquire_rwlock_write,implement,sync,yes,yes,NV_ERR_INVALID_REQUEST NV_OK
+os_acquire_semaphore,implement,sync,yes,yes,NV_ERR_INVALID_REQUEST NV_OK
+os_acquire_spinlock,implement,sync,no,no,
+os_add_record_for_crashLog,review,,,,
+os_alloc_mem,implement,memory,no,yes,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_PARAMETER NV_ERR_NO_MEMORY NV_OK
+os_alloc_mutex,implement,sync,no,no,NV_OK
+os_alloc_pages_node,implement,dma-memory,no,no,NV_ERR_NOT_SUPPORTED NV_ERR_NO_MEMORY NV_OK
+os_alloc_rwlock,implement,sync,no,no,NV_OK
+os_alloc_semaphore,implement,sync,no,no,NV_OK
+os_alloc_spinlock,implement,sync,no,no,NV_OK
+os_alloc_wait_queue,implement,sync,no,no,NV_ERR_NO_MEMORY NV_OK
+os_allocate_temporary_file,implement,memory,yes,no,NV_ERR_INSUFFICIENT_RESOURCES NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK
+os_bug_check,implement,logging,no,no,
+os_call_vgpu_vfio,stub,virtualization,no,no,NV_ERR_NOT_SUPPORTED
+os_cc_enabled,stub,,,,
+os_cc_sev_snp_enabled,stub,,,,
+os_cc_sme_enabled,stub,,,,
+os_cc_snp_vtom_enabled,stub,,,,
+os_cc_tdx_enabled,stub,,,,
+os_cgroup_for_pid,stub,linux-cgroup,no,no,
+os_cgroup_get,stub,linux-cgroup,no,no,
+os_cgroup_get_from_fd,stub,linux-cgroup,no,no,
+os_cgroup_implementation,stub,linux-cgroup,no,no,
+os_cgroup_parent,stub,linux-cgroup,no,no,
+os_cgroup_put,stub,linux-cgroup,no,no,
+os_check_access,implement,process-security,no,no,
+os_close_file,implement,file-io,no,no,
+os_cond_acquire_mutex,implement,sync,no,yes,NV_ERR_INVALID_REQUEST NV_ERR_TIMEOUT_RETRY NV_OK
+os_cond_acquire_rwlock_read,implement,sync,no,no,NV_ERR_TIMEOUT_RETRY NV_OK
+os_cond_acquire_rwlock_write,implement,sync,no,no,NV_ERR_TIMEOUT_RETRY NV_OK
+os_cond_acquire_semaphore,implement,sync,no,yes,NV_ERR_TIMEOUT_RETRY NV_OK
+os_count_tail_pages,implement,dma-memory,no,no,
+os_dbg_breakpoint,implement,logging,no,no,
+os_dbg_init,implement,logging,no,no,NV_OK
+os_dbg_set_level,implement,logging,no,no,
+os_delay,implement,time,no,no,
+os_delay_us,implement,time,no,no,
+os_delete_record_for_crashLog,review,,,,
+os_device_vm_present,implement,device-state,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+os_disable_console_access,implement,console,no,no,
+os_dma_buf_enabled,stub,,,,
+os_dmem_cgroup_pool_state_put,stub,linux-cgroup,no,no,
+os_dmem_cgroup_register_region,stub,linux-cgroup,no,no,
+os_dmem_cgroup_state_evict_valuable,stub,linux-cgroup,no,no,
+os_dmem_cgroup_try_charge,stub,linux-cgroup,no,no,NV_ERR_OPERATING_SYSTEM NV_ERR_RESOURCE_ACCOUNTING_HARD_LIMIT_EXCEEDED NV_OK
+os_dmem_cgroup_uncharge,stub,linux-cgroup,no,no,
+os_dmem_cgroup_unregister_region,stub,linux-cgroup,no,no,
+os_dump_stack,implement,logging,no,no,
+os_enable_console_access,implement,console,no,no,
+os_enable_pci_req_atomics,implement,pci,,,
+os_find_ns_pid,implement,process-security,no,no,NV_ERR_INVALID_ARGUMENT NV_ERR_OBJECT_NOT_FOUND NV_OK
+os_flush_cpu_cache_all,implement,cpu,no,no,NV_OK
+os_flush_cpu_write_combine_buffer,implement,cpu,no,no,
+os_flush_user_cache,implement,user-memory,no,yes,NV_ERR_NOT_SUPPORTED NV_OK
+os_flush_work_queue,implement,threads-irq,no,yes,NV_ERR_ILLEGAL_ACTION NV_OK
+os_free_mem,implement,memory,no,no,
+os_free_mutex,implement,sync,no,no,
+os_free_rwlock,implement,sync,no,no,
+os_free_semaphore,implement,sync,no,no,
+os_free_spinlock,implement,sync,no,no,
+os_free_wait_queue,implement,sync,no,no,
+os_get_acpi_rsdp_from_uefi,implement,acpi,no,no,NV_ERR_INVALID_STATE NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK
+os_get_cpu_count,implement,cpu,no,no,
+os_get_cpu_frequency,stub,soc-tegra,no,no,
+os_get_cpu_number,implement,cpu,no,no,
+os_get_current_process,implement,process-security,no,no,
+os_get_current_process_flags,implement,process-security,no,no,
+os_get_current_process_name,implement,process-security,no,no,
+os_get_current_thread,implement,threads-irq,no,yes,NV_OK
+os_get_euid,implement,security,no,no,NV_OK
+os_get_grid_csp_support,stub,virtualization,no,no,
+os_get_is_openrm,implement,platform,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+os_get_max_user_va,implement,user-memory,no,no,
+os_get_monotonic_tick_resolution_ns,implement,time,no,no,
+os_get_monotonic_time_ns,implement,time,no,no,
+os_get_monotonic_time_ns_hr,implement,time,no,no,
+os_get_numa_node_memory_usage,stub,numa,no,no,NV_ERR_INVALID_ARGUMENT NV_OK
+os_get_page,implement,dma-memory,no,no,NV_OK
+os_get_page_refcount,implement,dma-memory,no,no,
+os_get_pid_info,implement,process-security,no,no,
+os_get_random_bytes,implement,libc,no,no,NV_ERR_NOT_READY NV_OK
+os_get_reclaimable_memory_usage,implement,memory,no,no,
+os_get_smbios_header,implement,platform,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+os_get_system_time,implement,time,no,no,NV_OK
+os_get_tegra_platform,stub,soc-tegra,,,
+os_get_version_info,implement,platform,no,no,NV_OK
+os_imex_channel_count,stub,fabric-p2p,no,no,
+os_imex_channel_get,stub,fabric-p2p,no,no,
+os_imex_channel_is_supported,stub,,,,
+os_inject_vgx_msi,stub,virtualization,no,no,NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK
+os_io_read_byte,implement,port-io,no,no,
+os_io_read_dword,implement,port-io,no,no,
+os_io_read_word,implement,port-io,no,no,
+os_io_write_byte,implement,port-io,no,no,
+os_io_write_dword,implement,port-io,no,no,
+os_io_write_word,implement,port-io,no,no,
+os_iommu_sva_bind,implement,dma-memory,no,no,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_STATE NV_OK
+os_iommu_sva_unbind,implement,dma-memory,no,no,
+os_is_administrator,implement,libc,no,no,
+os_is_bif_reset_supported,implement,other,no,no,
+os_is_efi_enabled,implement,platform,no,no,
+os_is_grid_supported,stub,virtualization,no,no,
+os_is_init_ns,implement,process-security,no,no,
+os_is_isr,implement,threads-irq,no,no,
+os_is_nvswitch_present,stub,fabric-p2p,no,no,
+os_is_queue_flush_ongoing,implement,threads-irq,no,no,
+os_is_tdisp_tdi_run_state,stub,confidential,no,no,
+os_is_vgx_hyper,stub,virtualization,no,no,
+os_lock_user_pages,implement,sync,yes,yes,NV_ERR_INVALID_ADDRESS NV_ERR_NOT_SUPPORTED NV_OK
+os_lookup_user_io_memory,implement,memory,no,yes,NV_ERR_INVALID_ADDRESS NV_ERR_NOT_SUPPORTED NV_OK
+os_map_device_paddr_range_protected,implement,mapping,no,no,
+os_map_kernel_space,implement,mapping,no,yes,
+os_max_page_size,constant,,,,
+os_mem_cmp,implement,memory,no,no,
+os_mem_copy,implement,memory,no,no,
+os_mem_set,implement,memory,no,no,
+os_memcpy_from_user,implement,memory,yes,no,NV_ERR_INVALID_ADDRESS NV_OK
+os_memcpy_to_user,implement,memory,yes,no,NV_ERR_INVALID_ADDRESS NV_OK
+os_numa_add_gpu_memory,stub,numa,yes,no,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_STATE NV_ERR_IN_USE NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK
+os_numa_memblock_size,stub,numa,no,no,NV_ERR_INVALID_STATE NV_OK
+os_numa_remove_gpu_memory,stub,numa,no,no,NV_ERR_INVALID_ARGUMENT NV_ERR_INVALID_STATE NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK
+os_nv_cap_close_fd,implement,security,no,no,
+os_nv_cap_create_dir_entry,implement,security,no,no,
+os_nv_cap_create_file_entry,implement,security,no,no,
+os_nv_cap_destroy_entry,implement,libc,no,no,
+os_nv_cap_validate_and_dup_fd,implement,security,no,no,
+os_offline_page_at_address,implement,dma-memory,no,no,NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_OK
+os_page_mask,constant,,,,
+os_page_shift,constant,,,,
+os_page_size,constant,,,,
+os_pci_init_handle,implement,pci,no,yes,
+os_pci_read_byte,implement,pci,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+os_pci_read_dword,implement,pci,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+os_pci_read_word,implement,pci,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+os_pci_remove,implement,pci,no,no,
+os_pci_remove_supported,implement,pci,no,no,
+os_pci_write_byte,implement,pci,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+os_pci_write_dword,implement,pci,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+os_pci_write_word,implement,pci,no,no,NV_ERR_NOT_SUPPORTED NV_OK
+os_put_page,implement,dma-memory,no,no,NV_OK
+os_put_pid_info,implement,process-security,no,no,
+os_queue_work_item,implement,threads-irq,no,no,NV_ERR_NOT_READY NV_ERR_NO_MEMORY NV_OK
+os_read_device_cert_digests,stub,confidential,no,no,NV_ERR_BUFFER_TOO_SMALL NV_ERR_INVALID_ARGUMENT NV_ERR_NOT_SUPPORTED NV_ERR_NO_MEMORY NV_OK
+os_read_device_certificate,stub,confidential,no,no,NV_ERR_INVALID_ARGUMENT
+os_read_file,implement,file-io,yes,no,NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK
+os_registry_init,implement,registry,no,no,NV_ERR_NO_MEMORY NV_OK
+os_release_mutex,implement,sync,no,no,
+os_release_rwlock_read,implement,sync,no,no,
+os_release_rwlock_write,implement,sync,no,no,
+os_release_semaphore,implement,sync,no,no,NV_OK
+os_release_spinlock,implement,sync,no,no,
+os_schedule,implement,threads-irq,yes,yes,NV_ERR_ILLEGAL_ACTION NV_OK
+os_semaphore_may_sleep,implement,sync,no,yes,
+os_snprintf,implement,logging,no,no,
+os_string_compare,implement,libc,no,no,
+os_string_copy,implement,libc,no,no,
+os_string_length,implement,libc,no,no,
+os_strtoul,implement,libc,no,no,
+os_supports_kernel_suspend_notifiers,implement,power,no,no,
+os_tdisp_enabled,stub,,,,
+os_tegra_igpu_perf_boost,stub,soc-tegra,no,no,NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK
+os_unlock_user_pages,implement,sync,no,no,NV_OK
+os_unmap_kernel_space,implement,mapping,no,no,
+os_wait_interruptible,implement,sync,yes,no,
+os_wait_uninterruptible,implement,sync,yes,no,
+os_wake_up,implement,sync,no,no,
+os_write_file,implement,file-io,yes,no,NV_ERR_NOT_SUPPORTED NV_ERR_OPERATING_SYSTEM NV_OK
+out_string,review,,,,
