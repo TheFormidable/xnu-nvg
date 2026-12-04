@@ -1,0 +1,217 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Host tests of the nvg-core execution model (nvg_exec.h): resource ids, hazards, allocator. No GPU: these check the
+ * barriers and ranges nvg-core will hand to the driver, against the Vulkan synchronization rules. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "nvg_exec.h"
+
+static int fails, checks;
+#define CHECK(c, ...) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+static void test_rid(void)
+{
+    struct nvg_rid_table *t = nvg_rid_table_create(4);
+    int objs[5];
+    nvg_rid a = nvg_rid_alloc(t, &objs[0]), b = nvg_rid_alloc(t, &objs[1]);
+    CHECK(a && b && a != b, "alloc");
+    CHECK(nvg_rid_lookup(t, a) == &objs[0] && nvg_rid_lookup(t, b) == &objs[1], "lookup");
+    CHECK(!nvg_rid_lookup(t, 0) && !nvg_rid_lookup(t, 99), "invalid ids");
+    CHECK(nvg_rid_free(t, a, 10) == 0 && nvg_rid_free(t, a, 10) == -1, "double free refused");
+    CHECK(!nvg_rid_lookup(t, a), "freed id dead at once");
+    CHECK(nvg_rid_live(t) == 1 && nvg_rid_parked(t) == 1, "counts");
+    nvg_rid c = nvg_rid_alloc(t, &objs[2]), d = nvg_rid_alloc(t, &objs[3]), e = nvg_rid_alloc(t, &objs[4]);
+    CHECK(c && d && !e, "parked slot is not reused before the GPU passes it");
+    CHECK(nvg_rid_retire(t, 9) == 0, "not yet");
+    CHECK(nvg_rid_retire(t, 10) == 1 && nvg_rid_parked(t) == 0, "retired");
+    e = nvg_rid_alloc(t, &objs[4]);
+    CHECK(e && (uint32_t)e == (uint32_t)a && e != a, "slot reused with a new epoch");
+    CHECK(!nvg_rid_lookup(t, a) && nvg_rid_lookup(t, e) == &objs[4], "stale id stays dead");
+    nvg_rid_table_destroy(t);
+}
+
+static struct nvg_hz_use buf(nvg_rid r, uint64_t stages, uint64_t access)
+{
+    struct nvg_hz_use u = { r, 0, 0, 0, 0, stages, access, 0 };
+    return u;
+}
+static struct nvg_hz_use img(nvg_rid r, uint32_t m0, uint32_t mc, uint32_t l0, uint32_t lc, uint64_t stages,
+                             uint64_t access, uint32_t layout)
+{
+    struct nvg_hz_use u = { r, m0, mc, l0, lc, stages, access, layout };
+    return u;
+}
+
+static void test_hazards_buffers(void)
+{
+    struct nvg_hz *h = nvg_hz_create();
+    struct nvg_hz_image_barrier ib[8];
+    struct nvg_hz_barriers o = { .image = ib, .image_cap = 8 };
+    CHECK(nvg_hz_add_buffer(h, 100) == 0 && nvg_hz_add_buffer(h, 101) == 0, "add");
+    CHECK(nvg_hz_add_buffer(h, 100) == -1, "duplicate refused");
+
+    /* first write: nothing before it */
+    struct nvg_hz_use u1 = buf(100, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_WRITE);
+    CHECK(nvg_hz_point(h, &u1, 1, &o) == 0 && o.src_stages == 0 && o.image_count == 0, "first write needs no barrier");
+    /* RAW in the vertex stage */
+    struct nvg_hz_use u2 = buf(100, NVG_STAGE_VERTEX_INPUT, NVG_ACCESS_VERTEX_ATTRIBUTE_READ);
+    CHECK(nvg_hz_point(h, &u2, 1, &o) == 0, "raw");
+    CHECK(o.src_stages == NVG_STAGE_COMPUTE_SHADER && o.src_access == NVG_ACCESS_SHADER_WRITE &&
+          o.dst_stages == NVG_STAGE_VERTEX_INPUT && o.dst_access == NVG_ACCESS_VERTEX_ATTRIBUTE_READ, "raw barrier");
+    /* the same read again: already visible */
+    CHECK(nvg_hz_point(h, &u2, 1, &o) == 0 && o.src_stages == 0, "visible read needs nothing");
+    /* a read in another stage: one more barrier from the write */
+    struct nvg_hz_use u3 = buf(100, NVG_STAGE_FRAGMENT_SHADER, NVG_ACCESS_SHADER_READ);
+    CHECK(nvg_hz_point(h, &u3, 1, &o) == 0 && o.src_stages == NVG_STAGE_COMPUTE_SHADER &&
+          o.dst_stages == NVG_STAGE_FRAGMENT_SHADER, "raw other stage");
+    /* WAR: a write after both reads waits for the readers (execution only) and the old write */
+    struct nvg_hz_use u4 = buf(100, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE);
+    CHECK(nvg_hz_point(h, &u4, 1, &o) == 0, "war");
+    CHECK(o.src_stages == (NVG_STAGE_COMPUTE_SHADER | NVG_STAGE_VERTEX_INPUT | NVG_STAGE_FRAGMENT_SHADER) &&
+          o.src_access == NVG_ACCESS_SHADER_WRITE && o.dst_access == NVG_ACCESS_TRANSFER_WRITE, "war barrier");
+    /* read-only resource never written: no barrier */
+    struct nvg_hz_use u5 = buf(101, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ);
+    CHECK(nvg_hz_point(h, &u5, 1, &o) == 0 && o.src_stages == 0, "rar is free");
+    /* two resources in one point aggregate into one memory barrier */
+    struct nvg_hz_use two[2] = { buf(100, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ),
+                                 buf(101, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_WRITE) };
+    CHECK(nvg_hz_point(h, two, 2, &o) == 0, "aggregate");
+    CHECK(o.src_stages == (NVG_STAGE_TRANSFER | NVG_STAGE_COMPUTE_SHADER) &&
+          o.src_access == NVG_ACCESS_TRANSFER_WRITE && o.dst_stages == NVG_STAGE_COMPUTE_SHADER, "aggregate barrier");
+    /* read and write of one buffer in the same point merge into a write */
+    struct nvg_hz_use rmw[2] = { buf(101, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ),
+                                 buf(101, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_WRITE) };
+    CHECK(nvg_hz_point(h, rmw, 2, &o) == 0 && o.src_access == NVG_ACCESS_SHADER_WRITE &&
+          o.dst_access == (NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE), "rmw waw");
+    struct nvg_hz_use unk = buf(555, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ);
+    CHECK(nvg_hz_point(h, &unk, 1, &o) == -1, "unknown resource");
+    nvg_hz_remove(h, 100);
+    CHECK(nvg_hz_point(h, &u2, 1, &o) == -1, "removed resource");
+    CHECK(nvg_hz_add_buffer(h, 100) == 0 && nvg_hz_point(h, &u2, 1, &o) == 0 && o.src_stages == 0, "re-added is fresh");
+    nvg_hz_destroy(h);
+}
+
+static void test_hazards_images(void)
+{
+    struct nvg_hz *h = nvg_hz_create();
+    struct nvg_hz_image_barrier ib[8];
+    struct nvg_hz_barriers o = { .image = ib, .image_cap = 8 };
+    CHECK(nvg_hz_add_image(h, 200, 4, 6, NVG_LAYOUT_UNDEFINED) == 0, "add cube with 4 mips");
+    /* render to mip 0 of all faces: one transition from UNDEFINED covering 6 layers */
+    struct nvg_hz_use rt = img(200, 0, 1, 0, 6, NVG_STAGE_COLOR_ATTACHMENT_OUT,
+                               NVG_ACCESS_COLOR_ATTACHMENT_WRITE, NVG_LAYOUT_COLOR_ATTACHMENT);
+    CHECK(nvg_hz_point(h, &rt, 1, &o) == 0 && o.image_count == 1, "one transition");
+    CHECK(ib[0].old_layout == NVG_LAYOUT_UNDEFINED && ib[0].new_layout == NVG_LAYOUT_COLOR_ATTACHMENT &&
+          ib[0].base_layer == 0 && ib[0].layer_count == 6 && ib[0].mip_count == 1 && ib[0].src_stages == 0, "transition range");
+    CHECK(nvg_hz_layout(h, 200, 0, 5) == NVG_LAYOUT_COLOR_ATTACHMENT && nvg_hz_layout(h, 200, 1, 0) == NVG_LAYOUT_UNDEFINED,
+          "layouts after");
+    /* sample everything: mip 0 goes COLOR->SHADER_READ with the write as source; mips 1-3 UNDEFINED->SHADER_READ */
+    struct nvg_hz_use rd = img(200, 0, 4, 0, 6, NVG_STAGE_FRAGMENT_SHADER, NVG_ACCESS_SHADER_READ,
+                               NVG_LAYOUT_SHADER_READ_ONLY);
+    CHECK(nvg_hz_point(h, &rd, 1, &o) == 0 && o.image_count == 2, "two coalesced barriers, got %zu", o.image_count);
+    CHECK(ib[0].base_mip == 0 && ib[0].mip_count == 1 && ib[0].layer_count == 6 &&
+          ib[0].src_stages == NVG_STAGE_COLOR_ATTACHMENT_OUT && ib[0].src_access == NVG_ACCESS_COLOR_ATTACHMENT_WRITE,
+          "mip 0 barrier");
+    CHECK(ib[1].base_mip == 1 && ib[1].mip_count == 3 && ib[1].layer_count == 6 && ib[1].src_stages == 0 &&
+          ib[1].old_layout == NVG_LAYOUT_UNDEFINED, "mips 1-3 merged");
+    /* sampling again in the same stage needs nothing; in compute it needs an execution dependency after the
+     * transition (src = fragment, no access: the transition already made its writes available) */
+    CHECK(nvg_hz_point(h, &rd, 1, &o) == 0 && o.image_count == 0 && o.src_stages == 0, "same read free");
+    struct nvg_hz_use cs = img(200, 2, 1, 3, 1, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ,
+                               NVG_LAYOUT_SHADER_READ_ONLY);
+    CHECK(nvg_hz_point(h, &cs, 1, &o) == 0 && o.image_count == 0 && o.src_stages == NVG_STAGE_FRAGMENT_SHADER &&
+          o.src_access == 0 && o.dst_stages == NVG_STAGE_COMPUTE_SHADER, "chained read");
+    /* two layouts for one subresource in a point is an error and changes nothing */
+    struct nvg_hz_use bad[2] = { img(200, 0, 1, 0, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC),
+                                 img(200, 0, 1, 0, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST) };
+    CHECK(nvg_hz_point(h, bad, 2, &o) == -1 && nvg_hz_layout(h, 200, 0, 0) == NVG_LAYOUT_SHADER_READ_ONLY, "conflict");
+    struct nvg_hz_use oob = img(200, 3, 2, 0, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC);
+    CHECK(nvg_hz_point(h, &oob, 1, &o) == -1, "range outside the image");
+    /* too small an array: returns 1, commits nothing, says how many it needs */
+    struct nvg_hz_barriers small = { .image = ib, .image_cap = 0 };
+    struct nvg_hz_use cp = img(200, 0, 4, 0, 6, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC);
+    CHECK(nvg_hz_point(h, &cp, 1, &small) == 1 && small.image_needed >= 1 &&
+          nvg_hz_layout(h, 200, 0, 0) == NVG_LAYOUT_SHADER_READ_ONLY, "grow and retry");
+    /* WAR transition: each subresource waits for its own readers. Mip 2 layer 3 was also read by compute, so the
+     * ranges are mips 0-1, mip 2 layers 0-2, mip 2 layer 3, mip 2 layers 4-5 and mip 3 */
+    CHECK(nvg_hz_point(h, &cp, 1, &o) == 0 && o.image_count == 5, "WAR transition: %zu barriers", o.image_count);
+    CHECK(ib[0].base_mip == 0 && ib[0].mip_count == 2 && ib[0].layer_count == 6 &&
+          ib[0].src_stages == NVG_STAGE_FRAGMENT_SHADER && ib[0].src_access == 0, "mips 0-1");
+    CHECK(ib[2].base_mip == 2 && ib[2].base_layer == 3 && ib[2].layer_count == 1 &&
+          ib[2].src_stages == (NVG_STAGE_FRAGMENT_SHADER | NVG_STAGE_COMPUTE_SHADER), "the compute-read layer");
+    CHECK(ib[4].base_mip == 3 && ib[4].mip_count == 1 && ib[4].layer_count == 6 &&
+          ib[4].new_layout == NVG_LAYOUT_TRANSFER_SRC, "mip 3");
+    nvg_hz_destroy(h);
+}
+
+static void test_hazards_many(void)
+{
+    /* the table grows past its first size and keeps every resource */
+    struct nvg_hz *h = nvg_hz_create();
+    struct nvg_hz_barriers o = { 0 };
+    for (nvg_rid r = 2; r < 2002; r++) CHECK(nvg_hz_add_buffer(h, r) == 0, "add %llu", (unsigned long long)r);
+    for (nvg_rid r = 2; r < 2002; r += 2) nvg_hz_remove(h, r);
+    for (nvg_rid r = 3; r < 2002; r += 2) {
+        struct nvg_hz_use w = buf(r, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_WRITE);
+        CHECK(nvg_hz_point(h, &w, 1, &o) == 0 && o.src_stages == 0, "write %llu", (unsigned long long)r);
+    }
+    nvg_hz_destroy(h);
+}
+
+/* ---- allocator ---- */
+struct fake_mem { int blocks, frees, fail_next; uint64_t next; };
+static int fm_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
+{
+    struct fake_mem *m = ctx;
+    (void)type; (void)size;
+    if (m->fail_next) { m->fail_next = 0; return -12; }
+    m->blocks++;
+    *out = ++m->next;
+    return 0;
+}
+static void fm_free(void *ctx, uint32_t type, uint64_t handle) { struct fake_mem *m = ctx; (void)type; (void)handle; m->frees++; }
+
+static void test_allocator(void)
+{
+    struct fake_mem fm = { 0 };
+    struct nvg_allocator *a = nvg_allocator_create(fm_alloc, fm_free, &fm);
+    struct nvg_allocation x, y, z, d, big[16];
+    CHECK(nvg_alloc(a, 4, 100, 3, &x) == -1, "align must be a power of two");
+    CHECK(nvg_alloc(a, 4, 100, 16, &x) == 0 && x.offset == 0 && !x.dedicated && fm.blocks == 1, "first");
+    CHECK(nvg_alloc(a, 4, 300, 256, &y) == 0 && y.memory == x.memory && y.offset == 512, "300 B takes 512 at 512");
+    CHECK(nvg_alloc(a, 4, 64 << 10, 64 << 10, &z) == 0 && z.offset % (64 << 10) == 0 && z.offset != 0, "64 KiB aligned");
+    CHECK(nvg_alloc(a, 2, 100, 16, &d) == 0 && d.memory != x.memory && fm.blocks == 2, "another type, another block");
+    nvg_free(a, &d);
+    CHECK(fm.frees == 1, "empty block given back");
+    CHECK(nvg_alloc(a, 4, 5 << 20, 4096, &d) == 0 && d.dedicated && d.offset == 0, "dedicated above 4 MiB");
+    struct nvg_alloc_stats s = nvg_alloc_stats(a);
+    CHECK(s.blocks == 1 && s.dedicated == 1 && s.allocations == 4, "stats");
+    nvg_free(a, &d); nvg_free(a, &x); nvg_free(a, &y);
+    CHECK(fm.frees == 2 && nvg_alloc_stats(a).blocks == 1, "block kept while z lives");
+    nvg_free(a, &z);
+    CHECK(fm.frees == 3 && nvg_alloc_stats(a).blocks == 0 && nvg_alloc_stats(a).used_bytes == 0, "all back");
+    /* 16 x 4 MiB = one full block; the 17th opens a second one; no overlap */
+    for (int i = 0; i < 16; i++) CHECK(nvg_alloc(a, 1, 4 << 20, 256, &big[i]) == 0 && !big[i].dedicated, "big %d", i);
+    for (int i = 0; i < 16; i++)
+        for (int j = i + 1; j < 16; j++)
+            CHECK(big[i].offset != big[j].offset, "overlap %d %d", i, j);
+    CHECK(nvg_alloc_stats(a).blocks == 1, "one full block");
+    CHECK(nvg_alloc(a, 1, 256, 256, &x) == 0 && x.memory != big[0].memory, "full block, new one");
+    /* buddies merge back: free all 16 and a 64 MiB-sized span becomes free again (the block is returned) */
+    for (int i = 0; i < 16; i++) nvg_free(a, &big[i]);
+    CHECK(nvg_alloc_stats(a).blocks == 1, "first block returned");
+    fm.fail_next = 1;
+    CHECK(nvg_alloc(a, 9, 256, 256, &y) == -12, "driver error passes through");
+    CHECK(nvg_allocator_destroy(a) == 1, "one leak reported (x)");
+}
+
+int main(void)
+{
+    test_rid();
+    test_hazards_buffers();
+    test_hazards_images();
+    test_hazards_many();
+    test_allocator();
+    printf("nvg_exec: %d checks, %d failed\n", checks, fails);
+    return fails ? 1 : 0;
+}
