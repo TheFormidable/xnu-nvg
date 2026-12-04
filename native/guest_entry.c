@@ -5,6 +5,7 @@
 #include "vfd.h"
 #include <stdarg.h>
 #include <stdint.h>
+#include <stddef.h>
 #include <string.h>
 #include <stdlib.h>
 #include <pthread.h>
@@ -123,6 +124,67 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         int rc=nvg_guest_root_alloc(fd,&a);
         if(!rc)arg->status=a.status;
         return rc;
+    }
+    /* NV01_MEMORY_LOCAL_USER (0x40) with NV_MEMORY_ALLOCATION_PARAMS (nvos.h 620.70.06, 128 bytes; size zero means the
+     * class size, as RM's rmapiParamsCopyInit does). RM's own NVOS32_FUNCTION_ALLOC_SIZE is this very allocation:
+     * rmapi_deprecated_vidheapctrl.c copies the AllocSize fields into NV_MEMORY_ALLOCATION_PARAMS and RmAllocs class
+     * 0x40 on hObjectParent (0x3e when VIRTUAL, 0x3e/0x40 by attr LOCATION). So the request is sent as that ALLOC_SIZE,
+     * with the caller's handle (MEMORY_HANDLE_PROVIDED, which only names the handle: mem_list.c is its sole other user),
+     * through the same owned-root, profile, range and VA checks as every heap allocation, and RM's outputs are copied
+     * back. Fields ALLOC_SIZE cannot carry (pitch, internalflags, tag, a range without USE_BEGIN_END) must be zero, VIRTUAL
+     * and non-VIDMEM are refused here: what reaches RM is exactly what the caller asked for. libcuda asks for it at
+     * cuDevicePrimaryCtxRetain after UVM_REGISTER_GPU_VASPACE (k1cuctx2, 2026-12-04). */
+    if(x.cls==0x40u){
+        struct mem_alloc {uint32_t owner,type,flags,width,height;int32_t pitch;uint32_t attr,attr2,format,compr,zcull,pad;
+            uint64_t range_lo,range_hi,size,alignment,offset,limit,address;uint32_t ctag,vaspace,internal,tag;int32_t numa;uint32_t pad2;} m={0};
+        _Static_assert(sizeof(struct mem_alloc)==128&&offsetof(struct mem_alloc,range_lo)==48&&offsetof(struct mem_alloc,address)==96&&
+                       offsetof(struct mem_alloc,ctag)==104&&offsetof(struct mem_alloc,numa)==120,"NV_MEMORY_ALLOCATION_PARAMS");
+        if(x.flags||x.rights||!x.root||!x.parent||!x.object||!x.params||(x.size&&x.size!=sizeof(m))){*nvg_errno_location()=95;return -1;}
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        if(mach_vm_read_overwrite(mach_task_self(),x.params,sizeof(m),(mach_vm_address_t)(uintptr_t)&m,&copied)!=KERN_SUCCESS||copied!=sizeof(m)){*nvg_errno_location()=14;return -1;}
+#else
+        memcpy(&m,(const void*)(uintptr_t)x.params,sizeof(m));
+#endif
+        /* unbudgeted: every field, so a refused profile names itself */
+        fprintf(stderr,"NVG_MEMLOCAL_INPUT root=0x%x parent=0x%x object=0x%x owner=0x%x type=%u flags=0x%x width=%u height=%u pitch=%d attr=0x%x attr2=0x%x format=%u compr=0x%x zcull=0x%x range=0x%llx-0x%llx size=0x%llx alignment=0x%llx offset=0x%llx limit=0x%llx address=0x%llx ctag=0x%x vaspace=0x%x internal=0x%x tag=0x%x numa=%d\n",
+            x.root,x.parent,x.object,m.owner,m.type,m.flags,m.width,m.height,m.pitch,m.attr,m.attr2,m.format,m.compr,m.zcull,
+            (unsigned long long)m.range_lo,(unsigned long long)m.range_hi,(unsigned long long)m.size,(unsigned long long)m.alignment,
+            (unsigned long long)m.offset,(unsigned long long)m.limit,(unsigned long long)m.address,m.ctag,m.vaspace,m.internal,m.tag,m.numa);
+        const uint32_t use_begin_end=0x00020000u,is_virtual=0x00080000u;   /* NVOS32_ALLOC_FLAGS_USE_BEGIN_END, _VIRTUAL */
+        if(m.pitch||m.internal||m.tag||m.pad||m.pad2||(m.flags&is_virtual)||((m.attr>>25)&3u)||   /* ATTR_LOCATION 26:25 = VIDMEM (0) */
+           (!(m.flags&use_begin_end)&&(m.range_lo||m.range_hi))){
+            fprintf(stderr,"NVG_MEMLOCAL_REFUSED reason=fields_alloc_size_cannot_carry\n");*nvg_errno_location()=95;return -1;
+        }
+        struct nvg_heap32 q={.root=x.root,.parent=x.parent,.function=2,.vaspace=m.vaspace};
+        struct nvg_heap_alloc *a=&q.data.alloc;
+        *a=(struct nvg_heap_alloc){.owner=m.owner,.memory=x.object,.type=m.type,.flags=m.flags|0x00004000u,.attr=m.attr,.format=m.format,
+            .compr=m.compr,.zcull=m.zcull,.width=m.width,.height=m.height,.size=m.size,.alignment=m.alignment,.offset=m.offset,
+            .limit=m.limit,.address=m.address,.range_begin=m.range_lo,.range_end=m.range_hi,.attr2=m.attr2,.ctag=m.ctag,.numa=m.numa};
+        int rc=nvg_guest_heap(fd,&q);
+        fprintf(stderr,"NVG_MEMLOCAL_RESULT rc=%d errno=%d status=0x%x memory=0x%x size=0x%llx offset=0x%llx attr=0x%x attr2=0x%x\n",
+            rc,rc?*nvg_errno_location():0,rc?0u:q.status,a->memory,(unsigned long long)a->size,(unsigned long long)a->offset,a->attr,a->attr2);
+        if(rc)return rc;
+        if(!q.status&&a->memory!=x.object){   /* RM named it otherwise: not the caller's handle, so undo */
+            struct nvg_rm_free f={.root=x.root,.parent=x.parent,.object=a->memory};(void)nvg_guest_root_free(fd,&f);
+            *nvg_errno_location()=5;return -1;
+        }
+        if(!q.status){   /* ALLOC_SIZE's _COPY_OUT fields, as RM returns them */
+            m.size=a->size;m.offset=a->offset;m.attr=a->attr;m.attr2=a->attr2;m.format=a->format;m.limit=a->limit;
+            m.address=a->address;m.compr=a->compr;m.zcull=a->zcull;m.ctag=a->ctag;
+#ifdef __APPLE__
+            if(mach_vm_write(mach_task_self(),x.params,(vm_offset_t)(uintptr_t)&m,(mach_msg_type_number_t)sizeof(m))!=KERN_SUCCESS){
+#else
+            if(0){
+#endif
+                struct nvg_rm_free f={.root=x.root,.parent=x.parent,.object=x.object};(void)nvg_guest_root_free(fd,&f);
+                *nvg_errno_location()=14;return -1;
+            }
+#ifndef __APPLE__
+            memcpy((void*)(uintptr_t)x.params,&m,sizeof(m));
+#endif
+        }
+        arg->status=q.status;return 0;
     }
     /* NV_CONFIDENTIAL_COMPUTE: NV_CONFIDENTIAL_COMPUTE_ALLOC_PARAMS {hClient}, size zero (class size) or 4. */
     if(x.cls==NVG_RM_CONF_COMPUTE){
