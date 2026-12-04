@@ -66,6 +66,11 @@ void nvxnu_caps_fini(void);
  * small. nvxnu_vm.c. */
 struct nvxnu_map_range;
 NV_STATUS nvxnu_alloc_ranges(void *alloc, NvU64 first, NvU64 count, struct nvxnu_map_range *out, NvU32 *n, int *cache);
+/* The one memory object (nvxnu_kpi_mem_alloc) that holds pages [first, first + count) of an nv_alloc_pages allocation,
+ * with the byte offset of page first in it and the allocation's cache mode: when the allocation is a single piece
+ * (physically contiguous, or one discontiguous run of 4 KiB pages). NULL when the pages are out of range or the
+ * allocation has several pieces (pages larger than 4 KiB) or none. nvxnu_vm.c. */
+void *nvxnu_alloc_memory(void *alloc, NvU64 first, NvU64 count, NvU64 *offset, int *cache);
 
 /* Firmware (nvxnu_firmware.c, D-K20): NVIDIA's 620.70.06 files, read from this directory and checked by size and
  * SHA-1 against what NVIDIA's package ships. */

@@ -213,6 +213,19 @@ NV_STATUS NV_API_CALL nv_free_pages(nv_state_t *nv, NvU32 page_count, NvBool con
     return NV_OK;
 }
 
+void *nvxnu_alloc_memory(void *alloc, NvU64 first, NvU64 count, NvU64 *offset, int *cache)
+{
+    nvxnu_alloc_t *at = alloc;
+
+    if (at == NULL || count == 0 || first + count > at->num_pages || first + count < first)
+        return NULL;
+    if (at->nchunks != 1 || at->chunks == NULL || at->chunks[0] == NULL)
+        return NULL;
+    *offset = first * PG;
+    *cache = cache_of(at->cache_type);
+    return at->chunks[0];
+}
+
 NV_STATUS nvxnu_alloc_ranges(void *alloc, NvU64 first, NvU64 count, struct nvxnu_map_range *out, NvU32 *n, int *cache)
 {
     nvxnu_alloc_t *at = alloc;

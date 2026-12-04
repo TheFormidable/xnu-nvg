@@ -68,8 +68,16 @@ struct nvxnu_map {
     unsigned int            count;
     struct nvxnu_map_range *ranges;
     void                   *hold;   /* the layer's own */
+    /* System memory the layer allocated in one piece (nvxnu_kpi_mem_alloc): that memory itself, mapped at mem_offset,
+     * instead of count ranges of physical pages (K1 boot 12: a physical mapping is filled a page at a time, ~0.72 ms
+     * per MiB, and could not take more than 16 MiB of scattered pages). NULL: map the ranges. */
+    void                   *mem;
+    unsigned long long      mem_offset;
 };
 struct nvxnu_map *nvxnu_rmt_map_get(void *conn, unsigned long long length, int *err);
+/* When the task mapping of map->mem fails: the same length of the allocation as ranges of physical pages instead
+ * (map->mem becomes NULL). 0, or -NVXNU_* with map unchanged. */
+int   nvxnu_rmt_map_ranges(struct nvxnu_map *map, unsigned long long length);
 void  nvxnu_rmt_map_put(struct nvxnu_map *map);
 
 /* NVGAccelerator's table (include/nvg_rm_ptrs.h, A3 items 0, 1 and 3): the IOKit glue fills it from these. The RMT
