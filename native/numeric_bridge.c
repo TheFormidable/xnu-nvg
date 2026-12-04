@@ -185,3 +185,7 @@ int64_t nvg_time(int64_t *out){
     if(out)*out=(int64_t)v;
     return (int64_t)v;
 }
+
+/* Stage 149 (DLSS snippet): libm fminf/roundf, exact IEEE operations with no errno or rounding-mode dependence */
+float nvg_fminf(float a,float b){return fminf(a,b);}
+float nvg_roundf(float a){return roundf(a);}

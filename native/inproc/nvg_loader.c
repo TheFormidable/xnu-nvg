@@ -64,8 +64,9 @@ static struct {
  * bound to the base manifest's SHA-256, registered with the link bridge as deferred before the
  * namespace freezes and mapped only when the vendor closure dlopen()s it. Ids are fixed: they are the
  * link ids and the TLS ids. */
-#define NOPT 3u
-static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" }, { 34u, "ptxjit" } };
+#define NOPT 5u
+static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" }, { 34u, "ptxjit" },
+                                                                        { 35u, "ngx" }, { 36u, "dlss" } };
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 static char g_error[512];
@@ -702,7 +703,7 @@ int nvg_inproc_identity(char *out, size_t cap) {
     for (unsigned i = 0; i < M.nmod; i++)
         PUT("%s{\"name\":\"%s\",\"sha256\":\"%s\",\"base\":\"%p\",\"span\":%llu}", i ? "," : "", M.mod[i].name, M.mod[i].sha, (void *)M.mod[i].base, (unsigned long long)M.mod[i].span);
     PUT("]");
-    { char opt[2048]; nvg_inproc_optional(opt, sizeof opt); PUT(",\"optional\":[%s]", opt); }
+    { char opt[4096]; nvg_inproc_optional(opt, sizeof opt); PUT(",\"optional\":[%s]", opt); }
     if (g_ip.fn) PUT(",\"interpose\":{\"path\":\"%s\",\"sha256\":\"%s\",\"replaced\":%u}", g_ip.path, g_ip.sha, g_ip.replaced);
     PUT("}");
     return (int)n;

@@ -18,6 +18,10 @@ done
 (cd .. && python3 inproc_manifest.py --optional libnvidia-rtcore.so.620.70.06 --output build/nvg-optional-rtcore.manifest)
 # libnvidia-ptxjitcompiler (id 34), dlopen()ed by libcuda to compile PTX (cuModuleLoadData, vkCreateCuModuleNVX).
 (cd .. && python3 inproc_manifest.py --optional libnvidia-ptxjitcompiler.so.620.70.06 --output build/nvg-optional-ptxjit.manifest)
+# Stage 149: NGX core and the DLSS 310.9.16 snippet (the snippet is copied into the driver root from the
+# installer's pinned download, /Library/NullMoth/dlss/snippets, sha256 30982c93...).
+(cd .. && python3 inproc_manifest.py --optional libnvidia-ngx.so.620.70.06 --output build/nvg-optional-ngx.manifest)
+(cd .. && python3 inproc_manifest.py --optional libnvidia-ngx-dlss.so.310.9.16 --output build/nvg-optional-dlss.manifest)
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" inproc/test_inproc_icd.c -o ../build/test_inproc_icd
 # Stage 146 physical probe of the optional module (ray queries, VK_NVX_binary_import, capability dump).
 python3 inproc/gen_rt_probe_spv.py >/dev/null

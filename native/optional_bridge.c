@@ -59,10 +59,15 @@ static int host_err(int e) {
 
 /* ---------- one line per refused facility ---------- */
 enum { R_TIMERFD_CREATE, R_TIMERFD_SETTIME, R_SHM_OPEN, R_SHM_UNLINK, R_MREMAP, R_NFTW,
-       R_EXECLE, R_EXECVP, R_PTHREAD_KILL, R_DLMOPEN, R_SETENV, R_UNSETENV, R_COUNT };
+       R_EXECLE, R_EXECVP, R_PTHREAD_KILL, R_DLMOPEN, R_SETENV, R_UNSETENV,
+       R_FORK, R_SHMGET, R_SHMAT, R_SHMDT, R_SIGACTION, R_RAISE, R_TCGETATTR, R_TCSETATTR, R_GETADDRINFO,
+       R_GETNAMEINFO, R_GETHOSTBYNAME, R_GETPEERNAME, R_GETSOCKNAME, R_SENDTO, R_RECVFROM, R_COUNT };
+_Static_assert(R_COUNT <= 32, "refused_mask is 32 bits");
 static const char *const refused_name[R_COUNT] = {
     "timerfd_create", "timerfd_settime", "shm_open", "shm_unlink", "mremap", "nftw",
-    "execle", "execvp", "pthread_kill", "dlmopen", "setenv", "unsetenv" };
+    "execle", "execvp", "pthread_kill", "dlmopen", "setenv", "unsetenv",
+    "fork", "shmget", "shmat", "shmdt", "sigaction", "raise", "tcgetattr", "tcsetattr", "getaddrinfo",
+    "getnameinfo", "gethostbyname", "getpeername", "getsockname", "sendto", "recvfrom" };
 static atomic_uint refused_mask;
 static atomic_ulong refused_calls[R_COUNT];
 static void note_once(unsigned id, const char *what, const char *detail) {
@@ -278,4 +283,62 @@ int nvg_sysinfo(struct nvg_sysinfo *out) {
 #else
     (void)out; return fail(38);
 #endif
+}
+
+/* ---------- Stage 149: NGX core (module 35) and DLSS snippet (module 36) ----------
+ * Facilities an in-process graphics runtime does not provide: refused with ENOSYS (38), never
+ * pretended. NGX reaches the network only for its optional over-the-air snippet updates; the
+ * facade gives it none (no name resolution, no datagrams). It installs no signal handlers in
+ * the host application, forks nothing, and has no SysV shared memory or terminal. */
+int nvg_optional_fork(void) { return refuse(R_FORK, 38); }
+int nvg_optional_shmget(int key, size_t size, int flags) { (void)key; (void)size; (void)flags; return refuse(R_SHMGET, 38); }
+void *nvg_optional_shmat(int id, const void *addr, int flags) { (void)id; (void)addr; (void)flags; refuse(R_SHMAT, 38); return (void *)-1; }
+int nvg_optional_shmdt(const void *addr) { (void)addr; return refuse(R_SHMDT, 38); }
+int nvg_optional_sigaction(int sig, const void *act, void *old) { (void)act; (void)old; char d[16]; snprintf(d, sizeof d, "sig=%d", sig);
+    note_once(R_SIGACTION, "REFUSED", d); return fail(38); }
+int nvg_optional_raise(int sig) { char d[16]; snprintf(d, sizeof d, "sig=%d", sig); note_once(R_RAISE, "REFUSED", d); return fail(38); }
+int nvg_optional_tcgetattr(int fd, void *t) { (void)fd; (void)t; return refuse(R_TCGETATTR, 38); }
+int nvg_optional_tcsetattr(int fd, int act, const void *t) { (void)fd; (void)act; (void)t; return refuse(R_TCSETATTR, 38); }
+/* glibc EAI_SYSTEM (-11) with errno ENOSYS: "System error", the real reason, not a made-up lookup failure */
+int nvg_optional_getaddrinfo(const char *node, const char *service, const void *hints, void **res) {
+    (void)service; (void)hints; if (res) *res = NULL;
+    note_once(R_GETADDRINFO, "REFUSED", node ? node : "(null)"); fail(38); return -11;
+}
+int nvg_optional_getnameinfo(const void *sa, unsigned len, char *host, unsigned hl, char *serv, unsigned sl, int flags) {
+    (void)sa; (void)len; (void)host; (void)hl; (void)serv; (void)sl; (void)flags; refuse(R_GETNAMEINFO, 38); return -11;
+}
+void *nvg_optional_gethostbyname(const char *name) { note_once(R_GETHOSTBYNAME, "REFUSED", name ? name : "(null)"); return NULL; }
+/* getaddrinfo never returns a list here, so the only list freeaddrinfo can see is NULL */
+void nvg_optional_freeaddrinfo(void *res) {
+    if (!res) return;
+    fputs("NVG_OPTIONAL_FATAL freeaddrinfo of a list the facade never produced\n", stderr); fflush(stderr);
+    nvg_worker_abort();
+}
+const char *nvg_optional_gai_strerror(int code) {
+    switch (code) {   /* glibc's own texts */
+    case -1: return "Bad value for ai_flags"; case -2: return "Name or service not known";
+    case -3: return "Temporary failure in name resolution"; case -4: return "Non-recoverable failure in name resolution";
+    case -6: return "ai_family not supported"; case -7: return "ai_socktype not supported";
+    case -8: return "Servname not supported for ai_socktype"; case -10: return "Memory allocation failure";
+    case -11: return "System error"; case -12: return "Argument buffer overflow";
+    default: return "Unknown error";
+    }
+}
+int nvg_optional_getpeername(int fd, void *sa, unsigned *len) { (void)fd; (void)sa; (void)len; return refuse(R_GETPEERNAME, 38); }
+int nvg_optional_getsockname(int fd, void *sa, unsigned *len) { (void)fd; (void)sa; (void)len; return refuse(R_GETSOCKNAME, 38); }
+long nvg_optional_sendto(int fd, const void *b, size_t n, int fl, const void *sa, unsigned len) {
+    (void)fd; (void)b; (void)n; (void)fl; (void)sa; (void)len; return refuse(R_SENDTO, 38);
+}
+long nvg_optional_recvfrom(int fd, void *b, size_t n, int fl, void *sa, unsigned *len) {
+    (void)fd; (void)b; (void)n; (void)fl; (void)sa; (void)len; return refuse(R_RECVFROM, 38);
+}
+/* getentropy: real kernel randomness; glibc refuses more than 256 bytes with EIO */
+#ifdef __APPLE__
+#include <sys/random.h>
+#endif
+int nvg_getentropy(void *buf, size_t n) {
+    if (n > 256) return fail(5);
+    if (!n) return 0;
+    int saved = errno, rc = getentropy(buf, n), e = errno; errno = saved;
+    return rc ? fail(e == EFAULT ? 14 : 5) : 0;
 }

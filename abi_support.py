@@ -186,6 +186,30 @@ OPTIONAL_WRAPPED={
     ('libm.so.6',BASE,'fesetenv'):'nvg_fesetenv',
     ('librt.so.1',BASE,'shm_open'):'nvg_optional_shm_open',
     ('librt.so.1',BASE,'shm_unlink'):'nvg_optional_shm_unlink',
+    # Stage 149: libnvidia-ngx (NGX core, id 35) and libnvidia-ngx-dlss 310.9.16 (DLSS snippet, id 36).
+    ('libc.so.6',BASE,'__strdup'):'nvg_strdup',
+    ('libc.so.6',BASE,'nanosleep'):'nvg_nanosleep',
+    ('libc.so.6',BASE,'pthread_self'):'nvg_pthread_self',
+    ('libc.so.6',BASE,'gmtime'):'nvg_gmtime',
+    ('libc.so.6',BASE,'gettext'):'nvg_gettext',
+    ('libc.so.6',BASE,'vsscanf'):'nvg_vsscanf',
+    ('libc.so.6',BASE,'vswprintf'):'nvg_vswprintf',
+    ('libc.so.6',BASE,'wcsdup'):'nvg_wcsdup',
+    ('libc.so.6',BASE,'wcsncasecmp'):'nvg_wcsncasecmp',
+    ('libc.so.6',BASE,'mbstowcs'):'nvg_mbstowcs',
+    ('libc.so.6',BASE,'wcsrtombs'):'nvg_wcsrtombs',
+    ('libc.so.6','GLIBC_2.3','newlocale'):'nvg___newlocale',
+    ('libc.so.6','GLIBC_2.3','uselocale'):'nvg___uselocale',
+    ('libc.so.6','GLIBC_2.3','freelocale'):'nvg___freelocale',
+    ('libc.so.6','GLIBC_2.3','__ctype_b_loc'):'nvg___ctype_b_loc',
+    ('libc.so.6','GLIBC_2.3','__ctype_tolower_loc'):'nvg___ctype_tolower_loc',
+    ('libc.so.6','GLIBC_2.3.4','__xpg_strerror_r'):'nvg___xpg_strerror_r',
+    ('libm.so.6',BASE,'fminf'):'nvg_fminf',
+    ('libm.so.6',BASE,'roundf'):'nvg_roundf',
+    # refused with ENOSYS (native/optional_bridge.c): no fork, SysV shm, terminal, signal handlers or network
+    **{('libc.so.6',BASE,n):'nvg_optional_'+n for n in
+       'fork shmget shmat shmdt sigaction raise tcgetattr tcsetattr getaddrinfo getnameinfo gethostbyname freeaddrinfo '
+       'gai_strerror getpeername getsockname sendto recvfrom'.split()},
 }
 # Names an optional module resolves at run time with dlvsym(RTLD_DEFAULT, name, version) rather than through
 # a relocation (libcuda 0x3ba050: eventfd, pipe2, accept4, sched_getcpu, bind, pthread_*affinity_np). Only
@@ -200,7 +224,12 @@ OPTIONAL_WRAPPED.update({('libgcc_s.so.1',v,n):'nvg_'+n for v,names in {
               '_Unwind_GetTextRelBase _Unwind_RaiseException _Unwind_Resume _Unwind_SetGR _Unwind_SetIP',
     'GCC_3.3':'_Unwind_Resume_or_Rethrow','GCC_3.4':'__popcountdi2','GCC_4.2.0':'_Unwind_GetIPInfo'}.items() for n in names.split()})
 # Weak imports an optional module may bind to the reviewed strong wrapper (rtcore: weak pthread_self).
-OPTIONAL_WEAK=set('pthread_self'.split())
+OPTIONAL_WEAK=set('pthread_self pthread_mutex_lock pthread_mutex_unlock'.split())
+# Unversioned weak references from a static libstdc++ (NGX core): __gthread_active_p() tests
+# __pthread_key_create, so binding it to NULL would silently turn every C++ mutex into a no-op.
+# They bind to the same reviewed bridges as the versioned names.
+OPTIONAL_WEAK_UNVERSIONED={'__pthread_key_create':'nvg_pthread_key_create','pthread_once':'nvg_pthread_once',
+                           'getentropy':'nvg_getentropy'}
 OPTIONAL_DATA={('libc.so.6',BASE,'optarg'):'nvg_optarg',('libc.so.6',BASE,'optind'):'nvg_optind'}
 # Stateless string functions with identical LP64 behaviour in the pinned C locale.
-OPTIONAL_DIRECT=set('strcspn strcasestr'.split())
+OPTIONAL_DIRECT=set('strcspn strcasestr strspn wcsncpy wcsncat wmemcmp'.split())
