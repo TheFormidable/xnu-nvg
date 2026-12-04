@@ -18,6 +18,7 @@ _Static_assert(sizeof(struct nvg_passwd)==48 && offsetof(struct nvg_passwd,gecos
 long nvg_sysconf(int);
 int nvg_get_nprocs(void);
 char *nvg_getenv(const char *);
+int nvg_guest_env_default(const char *name,const char *value);
 int nvg_uname(struct nvg_utsname *);
 int nvg_gethostname(char *,size_t);
 int nvg_getlogin_r(char *,size_t);
