@@ -115,6 +115,20 @@ void nvg_hz_remove(struct nvg_hz *h, nvg_rid rid);
  * Returns -1 for an unknown resource or a range outside the image, 0 on success. Two uses of one resource in the
  * same point merge (their stages and access are joined); two different layouts for one subresource are an error. */
 int nvg_hz_point(struct nvg_hz *h, const struct nvg_hz_use *uses, size_t n, struct nvg_hz_barriers *out);
+/* A command buffer's local tracker. Metal records command buffers of one queue on any threads and in any order, so a
+ * command buffer cannot see the queue's state while it records: its first use of each subresource needs no barrier
+ * and is kept, the rest of its barriers are computed inside it as usual, and nvg_hz_resolve() turns the first uses
+ * into the prologue barriers when the command buffer is submitted (in queue order). The shape callback returns a
+ * resource's mips and layers (0, 0 for a buffer) from the queue's tracker, or -1 for an unknown resource; it is
+ * called once per resource and command buffer. */
+typedef int (*nvg_hz_shape_fn)(void *ctx, nvg_rid rid, uint32_t *mips, uint32_t *layers);
+struct nvg_hz *nvg_hz_create_local(nvg_hz_shape_fn shape, void *ctx);
+/* Submit time, in queue order: the barriers to run before the command buffer, then the queue's state becomes what the
+ * command buffer left. Same return codes and same two-phase rule as nvg_hz_point. The local tracker is not changed
+ * (destroy it, or keep it for nothing: a command buffer is submitted once). */
+int nvg_hz_resolve(struct nvg_hz *queue, const struct nvg_hz *cb, struct nvg_hz_barriers *out);
+/* The shape a tracker knows for a resource (mips, layers; 0, 0 for a buffer); -1 when unknown. */
+int nvg_hz_shape(const struct nvg_hz *h, nvg_rid rid, uint32_t *mips, uint32_t *layers);
 /* The layout an image subresource has now (for presentation and for tests); UINT32_MAX when unknown. */
 uint32_t nvg_hz_layout(const struct nvg_hz *h, nvg_rid rid, uint32_t mip, uint32_t layer);
 
