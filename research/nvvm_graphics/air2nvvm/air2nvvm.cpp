@@ -1679,7 +1679,7 @@ int main(int argc, char **argv) {
     if (X.stage == "vertex" && desc->getNumOperands() > 3)  // !{"air.patch", !"quad", !"air.patch_control_point", i32 4}
       if (auto *pn = dyn_cast<MDNode>(desc->getOperand(3)); pn && has(pn, "air.patch")) {
         X.patch = afterStr(pn, "air.patch"); X.patchCP = (unsigned)after(pn, "air.patch_control_point", 0);
-        if (X.patch != "quad") fail("metadata", "a [[patch(" + X.patch + ")]] post-tessellation vertex function (quad patches only so far)");
+        if (X.patch != "quad" && X.patch != "triangle") fail("metadata", "a [[patch(" + X.patch + ")]] post-tessellation vertex function");
       }
     X.set = setOverride >= 0 ? setOverride : X.stage == "fragment" ? 1 : 0;
     X.allSsbo = buffersArg == "ssbo";
@@ -1967,11 +1967,20 @@ int main(int argc, char **argv) {
         if (et->isHalfTy()) t = B.CreateFPTrunc(t, ty);
         v = t;
       } else if (vs && !X.patch.empty() && kind == "air.position_in_patch") {
-        // [[position_in_patch]] of a quad patch: the tessellation coordinate u, v (NVIDIA's lowering: attribute 16)
-        Type *rt = FixedVectorType::get(X.f32(), 2);
-        if (!ty->isVectorTy() || cast<FixedVectorType>(ty)->getNumElements() != 2) fail("metadata", "position_in_patch of a quad patch that is not a 2-vector");
-        v = X.readAttrAt(rt, 0, 16, B.getInt32(0));
-        if (rt != ty) v = B.CreateFPTrunc(v, ty);
+        // [[position_in_patch]]: the tessellation coordinate u, v (NVIDIA's lowering: attribute 16, two components);
+        // a triangle patch's third barycentric is 1 - u - v, computed as NVIDIA's lowering of gl_TessCoord.z does
+        unsigned k = X.patch == "quad" ? 2 : 3;
+        if (!ty->isVectorTy() || cast<FixedVectorType>(ty)->getNumElements() != k)
+          fail("metadata", "position_in_patch of a " + X.patch + " patch that is not a " + std::to_string(k) + "-vector");
+        Value *uv = X.readAttrAt(FixedVectorType::get(X.f32(), 2), 0, 16, B.getInt32(0));
+        if (k == 3) {
+          Value *u = B.CreateExtractElement(uv, uint64_t(0)), *w = B.CreateExtractElement(uv, 1);
+          Value *z = B.CreateFSub(B.CreateFSub(ConstantFP::get(X.f32(), 1.0), u), w);
+          uv = B.CreateInsertElement(B.CreateInsertElement(B.CreateInsertElement(UndefValue::get(FixedVectorType::get(X.f32(), 3)), u, uint64_t(0)), w, 1), z, 2);
+        }
+        v = uv->getType() == ty ? uv : B.CreateFPTrunc(uv, ty);
+      } else if (vs && !X.patch.empty() && kind == "air.patch_id") {
+        v = asTy(X.readAttrAt(X.i32(), 2, 2, B.getInt32(0)));  // gl_PrimitiveID of the stage: attribute (2, 2)
       } else if (vs && !X.patch.empty() && kind == "air.patch_control_point_input") {
         // patch_control_point<T>: the AIR function reads control point i through an externally defined function
         // (i32 i, ptr) -> { fields }; give it a body that reads each field's attribute of vertex i
