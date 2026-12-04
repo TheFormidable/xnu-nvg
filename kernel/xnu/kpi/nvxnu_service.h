@@ -1,0 +1,67 @@
+/*
+ * XNU layer for NVIDIA's RM (K0f): the kext's two IOKit classes. XNU side only (Kernel.framework, no NVIDIA header).
+ */
+#ifndef NVXNU_SERVICE_H
+#define NVXNU_SERVICE_H
+
+/* IOPCIDevice is "deprecated: use PCIDriverKit" in the SDK; a kernel GPU driver has only this class. */
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+#include <IOKit/IOService.h>
+#include <IOKit/IOUserClient.h>
+#include <IOKit/pci/IOPCIDevice.h>
+
+struct nvxnu_map;
+
+/* Matches an NVIDIA display function and owns its device (nvxnu_service.cpp). The personality names it, and its
+ * IOUserClientClass is XnuNvgRMT. */
+class XnuNvgRM : public IOService {
+    OSDeclareDefaultStructors(XnuNvgRM)
+
+public:
+    IOService *probe(IOService *provider, SInt32 *score) override;
+    bool start(IOService *provider) override;
+    void stop(IOService *provider) override;
+    void *rmDevice() const { return device; }  /* nvxnu_device_probe's handle, NULL once stopped */
+
+private:
+    IOPCIDevice *pci = nullptr;
+    void        *device = nullptr;
+};
+
+/* One RMT connection (nvxnu_userclient.cpp): what an open file of /dev/nvidiactl (type 0) or /dev/nvidiaN (type 1)
+ * is on Linux. */
+class XnuNvgRMT : public IOUserClient {
+    OSDeclareDefaultStructors(XnuNvgRMT)
+
+public:
+    bool initWithTask(task_t owningTask, void *securityID, UInt32 type, OSDictionary *properties) override;
+    bool start(IOService *provider) override;
+    IOReturn clientClose(void) override;
+    void free(void) override;
+    IOReturn externalMethod(uint32_t selector, IOExternalMethodArguments *args, IOExternalMethodDispatch *dispatch,
+                            OSObject *target, void *reference) override;
+
+private:
+    bool enter(void);   /* false once closing */
+    void leave(void);
+    uint64_t mapRM(uint64_t length, uint64_t flags, uint64_t *address);  /* R5 */
+    uint64_t unmapRM(uint64_t address);
+
+    struct Mapping {
+        Mapping          *next;
+        void             *umap;     /* nvxnu_kpi_map_user's handle */
+        struct nvxnu_map *rm;       /* what it maps, held until unmapped */
+        uint64_t          address;
+    };
+    Mapping *maps = nullptr;        /* under lock */
+
+    task_t   task = nullptr;
+    UInt32   kind = 0;
+    void    *conn = nullptr;
+    IOLock  *lock = nullptr;
+    int      busy = 0;
+    bool     closing = false;
+};
+
+#endif

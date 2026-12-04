@@ -2348,6 +2348,9 @@ int main(int argc, char **argv) {
         v = Constant::getNullValue(ty);
       } else if (kind == "air.stage_in" || kind == "air.patch_input")
         fail("metadata", "stage_in of a kernel or patch input");
+      else if (StringRef(kind).contains("imageblock"))
+        // Tile memory: no RTX 5050 equivalent and only Apple GPU families have it (metal/docs/11-astc-sparse-tile.md).
+        fail("unsupported", "argument kind " + kind + ": imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have");
       else fail("metadata", "argument kind not translated yet: " + kind);
       args[idx] = v;
     }

@@ -22,9 +22,11 @@ research of an independent XNU kernel driver may start, but the operating kext i
 | `docs/spec/spi-census-MetalTest.json` | which Objective-C messages Apple's frameworks sent to the Metal plugin while MetalTest ran, classified by role (docs/10) |
 | `../native/inproc/nvg_ngi.c` | NGI v1 first slice: `nvg_runtime_open/close/error/vk/identity/caps` over the existing facade, without changing it (`native/build_ngi.sh [--run]`, Mac) |
 | `../native/inproc/nvg_s3_blob.c` | S3: the compute pipeline binary NVIDIA's ICD runs, built from an NVuc of air2nvvm's NVVM (no SPIR-V, no hook, no driver export); host test `native/test_s3_blob.sh`, GPU questions in `research/nvvm_graphics/pb/payload/blobs/README.md` (pb7) |
+| `core/` | nvg-core, first slice (pure C11, Linux-testable): the MTLPixelFormat table with the driver's measured features (`gen_formats.py` -> `nvg_format_table.h`), the F0 rules that answer UNSUPPORTED with a reason for ASTC, ETC/PVRTC, tile memory, imageblocks and memoryless (`nvg_rules.c`), and the F3 sparse logic that turns Metal tile regions, the mip tail and sparse heap pages into vkQueueBindSparse binds (`nvg_sparse.c`) |
+| `caps/formats-620.70.06.json`, `caps/sparse-formats-620.70.06.txt` | the driver's format features (n8) and sparse granularities (probe P1), the vectors of `core/test_core.c` |
 | `../native/inproc/nvg_caps_dump.c` | read-only dump of the proprietary driver's extensions and features (`native/build_caps_dump.sh --run`) |
 
-Host tests: `bash native/test_rmt_table.sh` and `python3 -I metal/caps/check_caps.py` (Linux and macOS). The behaviour specification of the frontal is `docs/spec/spi-census.md`.
+Host tests: `bash native/test_rmt_table.sh`, `python3 -I metal/caps/check_caps.py` and `sh metal/core/test_core.sh` (Linux and macOS). The behaviour specification of the frontal is `docs/spec/spi-census.md`.
 
 New code here is Apache-2.0. Code from the fork's `plugin/` is not copied; the fork is a behaviour reference and the
 recovery path while NVGMetal is built.

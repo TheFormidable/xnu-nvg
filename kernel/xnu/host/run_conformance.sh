@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# D-K14: build the NVIDIA side of the XNU layer for the host with the RM's own defines and includes, link it with
+# the pthread stand-in for nvxnu_kpi.h, and run the conformance test under ASan and UBSan.
+# usage: run_conformance.sh <ogkm-tree> <k0c-out> <out>
+set -euo pipefail
+T=$(cd "$1" && pwd); K=$(cd "$2" && pwd); mkdir -p "$3"; O=$(cd "$3" && pwd)
+X=$(cd "$(dirname "$0")/.." && pwd)
+CC=${CC:-gcc}  # the compiler NVIDIA builds this code with on Linux; its ASan runtime is the one usually installed
+host_flags() {  # keep the RM's defines, includes, forced includes, language and warnings; drop kernel codegen flags
+  grep -F " -c $1 " "$K/compile-lines.txt" | head -1 | sed -E 's/^__CC__ //; s/ -c [^ ]+\.c .*//' \
+    | python3 -c '
+import shlex, sys
+a = shlex.split(sys.stdin.read()); out = []; i = 0
+while i < len(a):
+    x = a[i]
+    if x in ("-I", "-include"):
+        out += [x, a[i + 1]]; i += 2; continue
+    if x.startswith(("-D", "-I", "--std", "-W")) or x in ("-fno-strict-aliasing", "-fno-common", "-ffreestanding"):
+        out.append(x)
+    i += 1
+print(" ".join(shlex.quote(x) for x in out))'
+}
+OSF=$(host_flags arch/nvalloc/unix/src/os.c)
+SAN="-fsanitize=address,undefined -fno-sanitize-recover=all -g -O1"
+cd "$T/src/nvidia"
+objs=()
+for f in "$X"/src/nvxnu_mem.c "$X"/src/nvxnu_sync.c "$X"/src/nvxnu_time.c "$X"/src/nvxnu_cpu.c "$X"/src/nvxnu_log.c "$X"/src/nvxnu_process.c "$X"/src/nvxnu_registry.c "$X"/src/nvxnu_state.c "$X"/src/nvxnu_pci.c "$X"/src/nvxnu_workq.c "$X"/src/nvxnu_platform.c "$X"/src/nvxnu_firmware.c "$X"/src/nvxnu_caps.c "$X"/src/nvxnu_absent.c "$X"/src/nvxnu_vm.c "$X"/src/nvxnu_device.c "$X"/src/nvxnu_rmt.c \
+         "$X"/gen/nvxnu_stubs_os.c "$X"/host/test_conformance.c "$X"/host/test_device.c "$X"/host/test_rmt.c; do
+  o="$O/$(basename "$f" .c).o"
+  eval "$CC $SAN -DNV_UNIX $OSF -I $T -I $X/include -I $X/src -Wno-unused-command-line-argument -Werror -c $f -o $o"
+  objs+=("$o")
+done
+$CC $SAN -Wall -Werror -I "$X/include" -c "$X/host/nvxnu_kpi_host.c" -o "$O/nvxnu_kpi_host.o"
+$CC $SAN -o "$O/test_conformance" "${objs[@]}" "$O/nvxnu_kpi_host.o" -lpthread
+"$O/test_conformance"
