@@ -366,3 +366,35 @@ especificación PCIe:
   traduce la dirección de la consola (antigua BAR1 + d) a la nueva BAR1 + d, así el RM la reconoce como suya
   (NV_IS_CONSOLE_MAPPED), conserva su mapeo al principio de BAR1 y NVKMS tiene superficie de consola (vtFb) para
   RestoreConsole. Sin esto, mover BAR1 dejaría a NVGDisplay sin consola que devolver.
+
+## 14. Sexto arranque K1 (2026-12-04 17:40Z, build12 + display-out12 + NVGAControl, xnvgbar1=0x7c00000000)
+
+Datos: autodump `20261204T174054Z` (t45, t120), log hasta 12:44:18 hora local y el informe de pánico, en el Mac en
+`~/nullmoth-claude/k1/runs/k1-boot6-dump/`.
+
+- D-K32 funcionó: `BAR1 placement: 64 MiB at 0x840000000 -> 8192 MiB at 0x7c00000000; bridge window
+  0x840000000-0x845ffffff -> 0x7c00000000-0x7e01ffffff`, `Resizable BAR set to 8192 MiB`. El RM terminó
+  (`15 gpu-init-ok`, estado `ready`) y NVKMS abrió el dispositivo **sin** "Failed to initialize DMA". Detectó el
+  monitor (display 0x100 en el conector 0x1, EDID de 256 B, 1920x1080 a 60 Hz).
+- La consola de texto se congeló a los 2 ms de cargar NVGRM, justo al mover BAR1 (lo esperado: el kernel seguía
+  escribiendo en 0x840000000).
+- La pantalla siguió negra porque `getConsoleInfo` da `v_baseAddr = 0x840000001`: en x86 los dos bits bajos son
+  indicadores (bit 0: dirección física). D-K32 la tradujo a 0x7c00000001, que no es la base de BAR1, así que el RM
+  no reservó la consola y NVKMS informó `vtFb base 0x0 size 0`.
+- A los 278 s WindowServer provocó un pánico en `IOFramebuffer::open + 0x56b`: `getProvider()` devolvió NULL y open
+  lo usa para `setProperty("AAPL,gray-value", …)`. Es un IOFramebuffer publicado sin proveedor o ya desconectado. En
+  ese arranque cargaron del auxKC del disco el NVRMFB de NullMoth ("driver off - firmware framebuffer … in BAR1 lights
+  the screen", sobre la dirección vieja) y NVGFramebuffer ("holding VGA's framebuffer category"); el log se corta
+  antes del pánico y no dice cuál fue.
+- El texto "Boot args:" del informe de pánico se corta en 255 bytes; `kern.bootargs` del autodump tiene los
+  boot-args completos. No es un límite del kernel.
+
+### D-K34. La consola sigue a BAR1
+
+- `nv_get_screen_info` quita los dos bits indicadores (`& ~3`, como `initialize_screen`) antes de comparar con BAR1.
+- Tras mover BAR1, la capa avisa a la plataforma de la nueva dirección de la consola con
+  `IOPlatformExpert::setConsoleInfo(…, kPEBaseAddressChange)`, como hace IOPCIFamily cuando reubica el dispositivo
+  de la consola: la consola del kernel vuelve a escribir en la misma memoria de vídeo a través de la BAR1 nueva, y
+  quien lea después la información de consola (el RM, los framebuffers) recibe una dirección que la tarjeta
+  decodifica. Línea `NVRM: boot console moved with BAR1` y miga `console-follow`. `xnvgcons=0` lo desactiva.
+- La traducción de D-K32 se queda como respaldo si la plataforma lo rechaza.

@@ -185,6 +185,29 @@ extern "C" int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *wi
     return 1;
 }
 
+/* D-K34: the console follows a moved BAR1. PE_initialize_console (behind setConsoleInfo) stores the new video
+ * information and, for kPEBaseAddressChange, initialize_screen maps the new physical base (bit 0 of v_baseAddr says
+ * it is physical) and keeps width, height, depth and row bytes. The flag bits are kept as the platform gave them. */
+extern "C" int nvxnu_kpi_console_rebase(unsigned long long old_base, unsigned long long old_size,
+                                        unsigned long long new_base)
+{
+    IOPlatformExpert *pe = IOService::getPlatform();
+    PE_Video v;
+    unsigned long long phys;
+    int off = 1;
+
+    if (pe == NULL || (PE_parse_boot_argn("xnvgcons", &off, sizeof(off)) && off == 0))
+        return 0;
+    bzero(&v, sizeof(v));
+    if (pe->getConsoleInfo(&v) != kIOReturnSuccess || v.v_baseAddr == 0 || v.v_width == 0)
+        return 0;
+    phys = (unsigned long long)v.v_baseAddr & ~3ull;
+    if (phys < old_base || phys - old_base >= old_size)
+        return 0;
+    v.v_baseAddr = (unsigned long)(new_base + (phys - old_base)) | (v.v_baseAddr & 3ul);
+    return pe->setConsoleInfo(&v, kPEBaseAddressChange) == kIOReturnSuccess ? 1 : -1;
+}
+
 /* --- memory for the GPU ------------------------------------------------------------------------------------- */
 
 static IOOptionBits nvxnu_map_cache(int cache)

@@ -163,6 +163,10 @@ void NV_API_CALL nv_get_screen_info(nv_state_t *nv, NvU64 *pPhysicalAddress, NvU
         console_report(nv, 0, 0, 0, 0, "no console from the platform");
         return;
     }
+    /* D-K34: on x86 the platform's v_baseAddr carries flags in its low two bits (bit 0: "this is a physical address",
+     * video_console.c initialize_screen masks them with ~3). The sixth K1 boot got 0x840000001, so the RM never saw
+     * its BAR1 base and reserved no console surface. */
+    phys &= ~3ull;
     phys = nvxnu_pci_bar1_translate(nv->handle, phys);  /* D-K32: BAR1 moved under the console's video memory */
     if (!NV_HAS_CONSOLE_IN_SYSMEM_CARVEOUT(nv) && !NV_IS_CONSOLE_MAPPED(nv, phys)) {
         console_report(nv, phys, w, h, pitch, "not at BAR1 or BAR2+16M: not this GPU's console");
