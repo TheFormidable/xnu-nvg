@@ -4596,6 +4596,7 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
                 o->local_size!=UINT64_C(0x80000)||o->notifier_size!=NVG_NOTIFIER_BYTES)rc=22;
         else{
             struct nvg_submit_result result={0};
+            rc=0;  /* every gate passed: rc still held find()'s EBADF default, so submit_one never ran (K1 boot 11) */
             o->submit_attempted=1;
             uint32_t class_engine=0;
             if(nvg_is_copy(count)){
