@@ -22,7 +22,7 @@ Principios que se aplican a todo el documento:
 
 ## ASTC
 
-ASTC queda como no soportado. La RTX 5050 no decodifica ASTC, y ninguna conversión lo hace aparecer sin coste visible para la app. Ningún Mac con GPU AMD o Intel lo ofrece tampoco, así que los juegos para macOS ya tienen texturas BC para ese caso.
+ASTC queda como no soportado: lo decidió Isaac el 2026-12-04. La compresión de texturas va por BC1 a BC7, que el hardware sí decodifica. La RTX 5050 no decodifica ASTC, y ninguna conversión lo hace aparecer sin coste visible para la app. Ningún Mac con GPU AMD o Intel lo ofrece tampoco, así que los juegos para macOS ya tienen texturas BC para ese caso.
 
 ### Qué espera Metal
 
@@ -60,7 +60,7 @@ Por ejemplo, una textura de 2048² con mipmaps ocupa 1,4 MB en ASTC 8x8 y 22,4 M
 ### Propuesta
 
 - Ahora: opción 1. Hay que asegurar el rechazo limpio en NVGMetal: nil con error en la creación y la misma respuesta en el getter público, la tabla de familia y el selector privado. MetalTest `extra:astc` debe dar UNSUPPORTED por capacidad, no por familia (deficiencia 7).
-- Si Isaac elige la opción 2, va desactivada por defecto y activada por app. En `nvgmetal-caps.json` figuraría como `emulated`, con una prueba bit a bit frente al decodificador de referencia de ARM (astc-encoder, Apache-2.0).
+- La opción 2 queda aplazada hasta que un juego la necesite. Si llega, irá desactivada por defecto y activada por app, sin descompresión silenciosa: el aumento de VRAM se declara en la entrada de la app. En `nvgmetal-caps.json` figuraría como `emulated`, con una prueba bit a bit frente al decodificador de referencia de ARM (astc-encoder, Apache-2.0).
 
 ### Coste
 
@@ -214,13 +214,13 @@ El trabajo cabe en cuatro fases. Tres son casi todo nube. La quinta solo existe 
 | F1 | sondas sparse P1 a P4 | ventana de unos 10 minutos | hecho: tres ventanas, P1 a P4 pasan | tablas P1 y P2 guardadas y resultado de P3 y P4 |
 | F2 | vfd: binds sparse por el memory mapper del ICD (hecho en el PR #19), límite de la reserva; pruebas host en `test_rm_register.c` | nube y una ventana | 3 a 5 días | P3 y P4 pasan, guarda limpia |
 | F3 | NVGMetal sparse tier 1: heap, textura, encoder de estado con corte de envíos, cola de mipmaps, consultas de tamaño, `sparse_sample` en air2nvvm, sonda de familia en el Mac, prueba de MetalTest | nube y dos ventanas | 1 a 2 semanas | prueba sparse de MetalTest pasa, las dos tablas coinciden y el claim pasa a `on` |
-| F4 | solo si Isaac la elige: emulación ASTC opcional por app | nube y una ventana | 2 a 3 semanas | conformidad bit a bit con astcenc y memoria medida |
+| F4 | aplazada (Isaac, 2026-12-04), solo si un juego la necesita: emulación ASTC opcional por app | nube y una ventana | 2 a 3 semanas | conformidad bit a bit con astcenc y memoria medida |
 
 No se hará: sparse tier 2 (contadores), la página sparse de 16 KiB, tile shaders, imageblocks, memoryless, threadgroup memory en render, programmable blending, lossy compression ni ninguna familia Apple.
 
 ### Decisiones para Isaac
 
-1. **ASTC.** Recomiendo no soportarlo, porque no hay hardware. La alternativa es la emulación conforme de la fase F4: desactivada por defecto, activada por app y marcada como emulada. Se plantea aparte en la tarjeta de decisión.
+1. **ASTC.** Decidido por Isaac el 2026-12-04: no soportado, y la prioridad es BC1 a BC7 acelerado por hardware. La emulación conforme de la fase F4 queda aplazada hasta que un juego la necesite. La arquitectura ya le reserva sitio: en nvgmetal-caps.json sería una entrada aparte con estado emulated, desactivada por defecto y activada por app, y check_caps.py rechaza cualquier entrada de hardware ausente que no esté en off.
 2. **Orden de sparse.** Recomiendo hacer F2 pronto, porque es barato y endurece vfd, y dejar F3 para cuando NVGMetal tenga su núcleo. Muchas apps comprueban sparse con `MTLGPUFamilyApple6`, así que el beneficio en juegos es limitado.
 
 ### Fuentes
