@@ -13,6 +13,7 @@
 #include "nvxnu_internal.h"
 #include "nvxnu_state.h"
 #include "nvxnu_glue.h"
+#include "nvxnu_uvm.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -27,6 +28,12 @@ extern int nvxnu_host_booting_left, nvxnu_host_fw_stat_calls;
 int nvxnu_host_irq_fire(void);
 void nvxnu_test_rmt(int *pass, int *fail, void *device);
 void nvxnu_test_modeset(int *pass, int *fail, void *device);  /* test_modeset.c: NVGDisplay boundary */
+int  nvxnu_test_ext_clients(void);  /* test_rmt.c's recorder of rm_set_external_kernel_client_count */
+int  nvidia_dev_get_uuid(const NvU8 *uuid, nvidia_stack_t *sp);
+void nvidia_dev_put_uuid(const NvU8 *uuid, nvidia_stack_t *sp);
+int  nvidia_dev_block_gc6(const NvU8 *uuid, nvidia_stack_t *sp);
+int  nvidia_dev_unblock_gc6(const NvU8 *uuid, nvidia_stack_t *sp);
+extern NvBool nv_ats_supported, nv_non_ats_device_present;
 extern NvU32 NVreg_GpuInitOnProbe, NVreg_EnableNUMA, NVreg_ExcludeAllGpus;
 extern char *NVreg_ExcludedGpus;
 
@@ -139,6 +146,15 @@ void NV_API_CALL rm_isr_bh_unlocked(nvidia_stack_t *sp, nv_state_t *nv)
     bh_unlocked_on_caller = (nvxnu_kpi_thread_id() == test_thread);
 }
 
+/* K-UVM U2: what the UVM backend gives the device layer (kernel/uvm/glue with nvidia-uvm linked, else
+ * src/nvxnu_uvm_absent.c), recorded */
+static NvU32 uvm_isr_status = NV_ERR_NO_INTR_PENDING;
+int nvxnu_uvm_layer_init(void) { rec("uvm_init"); return fails("uvm_init") ? -12 : 0; }
+void nvxnu_uvm_layer_exit(void) { rec("uvm_exit"); }
+unsigned int nv_uvm_event_interrupt(const unsigned char *uuid) { (void)uuid; rec("uvm_isr"); return uvm_isr_status; }
+unsigned int nv_uvm_drain_P2P(const unsigned char *uuid) { (void)uuid; rec("uvm_drain"); return NV_OK; }
+unsigned int nv_uvm_resume_P2P(const unsigned char *uuid) { (void)uuid; rec("uvm_resume"); return NV_OK; }
+
 /* --- the fixture: an NVIDIA display controller with Linux's usual BAR layout ------------------------------------ */
 static void fixture(void)
 {
@@ -189,8 +205,13 @@ void nvxnu_test_device(int *pass, int *fail)
     T_TRACE("init_rm ");
     T_CHECK(nvxnu_layer_init() == 0, "layer usable again after a failed start");
     reset();
+    fail_name = "uvm_init";  /* nv_uvm_init failing fails the module, after the module state (nvidia_init_module) */
+    T_CHECK(nvxnu_module_start() == -1, "nv_uvm_init failure fails the start");
+    T_TRACE("init_rm event_locks uvm_init destroy_locks shutdown_rm ");
+    T_CHECK(nvxnu_layer_init() == 0, "layer usable again after a failed start");
+    reset();
     T_CHECK(nvxnu_module_start() == 0, "module start");
-    T_TRACE("init_rm event_locks ");
+    T_TRACE("init_rm event_locks uvm_init ");
     T_CHECK(nvxnu_module_start() == 0, "second start is a no-op");
 
     /* probe, AUTO init-on-probe on a PCI GPU: the device starts during its probe (nv_pci_probe_body) */
@@ -219,6 +240,7 @@ void nvxnu_test_device(int *pass, int *fail)
     T_CHECK(nvxnu_host_pci_enabled && nvxnu_host_pci_master == 1 && nvxnu_host_irq_live == 1, "enabled, master, IRQ");
     T_CHECK(nv_get_adapter_state(0, 1, 0) == &g->nv, "listed once probed");
     T_CHECK(g->nv.dma_dev->addressable_range.limit == 0xffffffffull, "32-bit DMA until the RM widens it");
+    T_CHECK(nv_non_ats_device_present == NV_TRUE && nv_ats_supported == NV_FALSE, "a non-ATS GPU was probed");
 
     /* interrupts: top half marked as ISR; the locked bottom half right after on the same thread, able to sleep;
      * MMU faults alone go to the unlocked bottom half on the GPU's queue */
@@ -235,6 +257,26 @@ void nvxnu_test_device(int *pass, int *fail)
     T_TRACE("faults isr ");
     T_CHECK(g->irq_total == 2, "interrupts counted");
     isr_faults = 0;
+    /* K-UVM: once the GPU has a UUID, UVM's top half runs before rm_isr (nvidia_isr), and the RM's requests reach UVM */
+    {
+        static const NvU8 u[GPU_UUID_LEN] = { 0x47, 0x50, 0x55, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 };
+        NvU8 copy[GPU_UUID_LEN];
+
+        memcpy(g->nv.nv_uuid_cache.uuid, u, sizeof(u));
+        g->nv.nv_uuid_cache.valid = NV_TRUE;
+        reset();
+        uvm_isr_status = NV_OK;
+        (void)nvxnu_host_irq_fire();
+        T_TRACE("faults uvm_isr isr ");
+        uvm_isr_status = NV_ERR_NO_INTR_PENDING;
+        reset();
+        memcpy(copy, u, sizeof(u));
+        nv_schedule_uvm_isr(&g->nv);
+        T_CHECK(nv_schedule_uvm_drain_p2p(copy) == NV_OK, "drain P2P reaches UVM");
+        nv_schedule_uvm_resume_p2p(copy);
+        T_TRACE("uvm_isr uvm_drain uvm_resume ");
+        g->nv.nv_uuid_cache.valid = NV_FALSE;
+    }
 
     /* open and close with init-on-probe: no start, no stop (nv_open_device, nv_close_device) */
     reset();
@@ -290,6 +332,44 @@ void nvxnu_test_device(int *pass, int *fail)
         return;
     T_CHECK(!(g->nv.flags & NV_FLAG_INITIALIZED) && nvxnu_host_irq_live == 0, "not started");
     T_CHECK(g->nv.primary_vga == NV_FALSE, "no boot console: not primary");
+
+    /* K-UVM: nvidia_dev_*_uuid (nv.c), as nv_uvm_interface.c registers a GPU with UVM */
+    {
+        static const NvU8 u[GPU_UUID_LEN] = { 0x47, 0x50, 0x55, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 };
+        static const NvU8 v[GPU_UUID_LEN] = { 0x47, 0x50, 0x55, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9 };
+        int ext0 = nvxnu_test_ext_clients();
+        unsigned long long start = 1, limit = 0;
+        void *osd = NULL;
+
+        /* no UUID cached: the GPU is the candidate, opened to learn it; still none after the open (this recorder of
+         * rm_get_gpu_uuid_raw caches nothing), so it is closed again and the lookup fails instead of looping */
+        reset();
+        T_CHECK(nvidia_dev_get_uuid(u, NULL) == -NVXNU_ENODEV && g->usage_count == 0, "candidate without a UUID");
+        T_TRACE("ref:C init_adapter uuid_raw dnotifier unref:F ref:F disable_adapter shutdown_adapter unref:C ");
+        T_CHECK(nvidia_dev_block_gc6(u, NULL) == -NVXNU_ENODEV, "find_uuid ignores a GPU without a UUID");
+        memcpy(g->nv.nv_uuid_cache.uuid, u, sizeof(u));
+        g->nv.nv_uuid_cache.valid = NV_TRUE;
+        reset();
+        T_CHECK(nvidia_dev_get_uuid(u, NULL) == 0 && g->usage_count == 1, "get by UUID opens the GPU");
+        T_TRACE("ref:C init_adapter uuid_raw dnotifier unref:F ");
+        T_CHECK(nvxnu_test_ext_clients() == ext0 + 1, "counted as an external kernel client");
+        T_CHECK(nvidia_dev_get_uuid(v, NULL) == -NVXNU_ENODEV, "another UUID is not found");
+        reset();
+        T_CHECK(nvidia_dev_block_gc6(u, NULL) == 0 && nvidia_dev_unblock_gc6(u, NULL) == 0, "GC6 blocked and unblocked");
+        T_TRACE("ref:F unref:F ");
+        T_CHECK(nvidia_dev_block_gc6(v, NULL) == -NVXNU_ENODEV && nvidia_dev_unblock_gc6(v, NULL) == -NVXNU_ENODEV,
+                "GC6 of an unknown UUID");
+        T_CHECK(nvxnu_uvm_gpu_dma(u, &osd, &start, &limit) == 0 && osd == os_device && start == 0 &&
+                limit == g->nv.dma_dev->addressable_range.limit, "the GPU's DMA device and window");
+        T_CHECK(nvxnu_uvm_gpu_dma(v, &osd, &start, &limit) == -NVXNU_ENODEV, "no DMA device for an unknown UUID");
+        reset();
+        nvidia_dev_put_uuid(u, NULL);
+        T_TRACE("ref:F disable_adapter shutdown_adapter unref:C ");
+        T_CHECK(g->usage_count == 0 && nvxnu_test_ext_clients() == ext0, "put closes and uncounts");
+        nvidia_dev_put_uuid(v, NULL);
+        T_CHECK(g->usage_count == 0, "put of an unknown UUID does nothing");
+        g->nv.nv_uuid_cache.valid = NV_FALSE;
+    }
     reset();
     T_CHECK(nvxnu_device_open(d) == 0, "first open");
     T_TRACE("ref:C init_adapter uuid_raw dnotifier unref:F ");
@@ -395,6 +475,6 @@ void nvxnu_test_device(int *pass, int *fail)
     /* module stop: the control device's locks, then rm_shutdown_rm */
     reset();
     nvxnu_module_stop();
-    T_TRACE("destroy_locks shutdown_rm ");
+    T_TRACE("uvm_exit destroy_locks shutdown_rm ");
     T_CHECK(nvxnu_device_probe(os_device) == NULL, "no probe after the module stops");
 }
