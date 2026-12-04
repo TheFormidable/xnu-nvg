@@ -25,7 +25,7 @@ U=$(cd "$(dirname "$0")" && pwd)
 S=$T/kernel-open/nvidia-uvm
 if [ "$(uname -s)" = Darwin ]; then CC="xcrun clang -arch x86_64 -mmacosx-version-min=13.0"; NM="xcrun nm"
 else CC="clang -target x86_64-apple-macos13"; NM=llvm-nm; command -v llvm-nm >/dev/null || NM=$(ls /usr/bin/llvm-nm-* 2>/dev/null | tail -1); fi
-FLAGS="-std=gnu11 -mkernel -fno-blocks -ffreestanding -nostdinc -fno-builtin -fno-common -fno-strict-aliasing -funsigned-char
+FLAGS="-std=gnu11 -mkernel -mno-red-zone -mno-mmx -mno-sse -mno-sse2 -msoft-float -fno-blocks -ffreestanding -nostdinc -fno-builtin -fno-common -fno-strict-aliasing -funsigned-char
  -fshort-wchar -fno-delete-null-pointer-checks -O2 -g0
  -D__KERNEL__ -DMODULE -DNVRM -DNV_VERSION_STRING=\"620.70.06\" -DNV_FILESYSTEM_ACCESS_AVAILABLE=1 -DNV_UVM_ENABLE
  -DNV_SPECTRE_V2=0 -DNV_KERNEL_INTERFACE_LAYER -DNVIDIA_UVM_ENABLED -DNVIDIA_UNDEF_LEGACY_BIT_MACROS -DLinux -D__linux__
