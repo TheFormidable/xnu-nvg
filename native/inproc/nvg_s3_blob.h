@@ -56,6 +56,12 @@ int nvg_s3_state_from_blob(const uint8_t *blob, size_t len, uint8_t state[NVG_S3
 int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, uint32_t x, uint32_t y, uint32_t z,
                       uint8_t *out, size_t *out_size);
 
+/* Research form (pb9): the state block exactly as given (nothing set), and with NVG_S3_ANY_KIND an NVuc of any section
+ * kind. Production code calls nvg_s3_blob_build. */
+#define NVG_S3_ANY_KIND 1u
+int nvg_s3_blob_pack(const uint8_t *uc, size_t uc_len, const uint8_t state[NVG_S3_STATE_SIZE], unsigned flags,
+                     uint8_t *out, size_t *out_size);
+
 /* The inner bytes of a blob whose frame has only raw blocks (this library's own); NULL otherwise. *n = its size. */
 const uint8_t *nvg_s3_blob_inner(const uint8_t *blob, size_t len, uint8_t *scratch, size_t scratch_len, size_t *n);
 

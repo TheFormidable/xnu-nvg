@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0
  * nvg_s3_blob.c from the command line (host tests, and blobs for a GPU window built by the same code NVGMetal runs):
  *   s3_blob_tool build <ucode.nvuc> <x,y,z> <out.bin> [<748-byte state>]   (no state: nvg_s3_state_compute)
+ *   s3_blob_tool pack <ucode.nvuc> <x,y,z> <out.bin> [state=<file>] [w=<off>:<value> ...] [any]
+ *       research (pb9): nvg_s3_state_compute or the state file, then each u32 word set as given, nothing else
+ *       changed (tail words and hash included); any = NVG_S3_ANY_KIND
  *   s3_blob_tool inner <blob.bin> <out.raw>                                  (a raw-block blob's inner bytes)
  *   s3_blob_tool key <64 hex identity> <out.key> */
 #include "nvg_s3_blob.h"
@@ -30,6 +33,29 @@ int main(int argc, char **argv) {
         if (rc != NVG_S3_NO_SPACE) { fprintf(stderr, "s3 build: %d\n", rc); return 1; }
         uint8_t *out = malloc(need);
         if (!out || (rc = nvg_s3_blob_build(uc, n, st, x, y, z, out, &need))) { fprintf(stderr, "s3 build: %d\n", rc); return 1; }
+        return save(argv[4], out, need);
+    }
+    if (argc >= 5 && !strcmp(argv[1], "pack")) {
+        size_t n; uint8_t *uc = load(argv[2], &n), st[NVG_S3_STATE_SIZE];
+        unsigned x, y, z, flags = 0;
+        if (!uc || sscanf(argv[3], "%u,%u,%u", &x, &y, &z) != 3) return 2;
+        nvg_s3_state_compute(st, x, y, z);
+        for (int i = 5; i < argc; i++) {
+            unsigned off, val; size_t sn;
+            if (!strncmp(argv[i], "state=", 6)) {
+                uint8_t *f = load(argv[i] + 6, &sn);
+                if (!f || sn != NVG_S3_STATE_SIZE) return 2;
+                memcpy(st, f, sn); free(f);
+            } else if (sscanf(argv[i], "w=%i:%i", (int *)&off, (int *)&val) == 2 && off + 4 <= NVG_S3_STATE_SIZE && !(off & 3)) {
+                st[off] = (uint8_t)val; st[off + 1] = (uint8_t)(val >> 8); st[off + 2] = (uint8_t)(val >> 16); st[off + 3] = (uint8_t)(val >> 24);
+            } else if (!strcmp(argv[i], "any")) flags |= NVG_S3_ANY_KIND;
+            else return 2;
+        }
+        size_t need = 0;
+        int rc = nvg_s3_blob_pack(uc, n, st, flags, NULL, &need);
+        if (rc != NVG_S3_NO_SPACE) { fprintf(stderr, "s3 pack: %d\n", rc); return 1; }
+        uint8_t *out = malloc(need);
+        if (!out || (rc = nvg_s3_blob_pack(uc, n, st, flags, out, &need))) { fprintf(stderr, "s3 pack: %d\n", rc); return 1; }
         return save(argv[4], out, need);
     }
     if (argc == 4 && !strcmp(argv[1], "inner")) {
