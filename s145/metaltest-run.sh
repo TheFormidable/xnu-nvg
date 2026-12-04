@@ -43,8 +43,11 @@ w0=$(ws); c0=$(counters); g0=$(gauges); m0=$(vmfree)
 cd "$D" || exit 2
 # NVG_MT_INSERT: a library for MetalTest alone (e.g. group E's SPI census). DYLD_* does not survive the SIP-protected
 # shells in between, so /usr/bin/env sets it at MetalTest's own exec; nothing else in the run sees it.
+# NVG_MT_AIRCACHE: a shader cache folder kept across runs (the plugin's own disk cache, as an app has it), so a second
+# run measures warm compiles. Unset, each run starts with an empty cache in its own folder.
+AC="$D/aircache"; [ -n "${NVG_MT_AIRCACHE:-}" ] && { AC="$NVG_MT_AIRCACHE"; mkdir -p "$AC"; echo "aircache $AC (shared)" >> "$D/env.txt"; }
 pre=(); [ -n "${NVG_MT_INSERT:-}" ] && { pre=(/usr/bin/env "DYLD_INSERT_LIBRARIES=$NVG_MT_INSERT"); echo "insert $(shasum -a256 "$NVG_MT_INSERT" | cut -c1-64) $NVG_MT_INSERT" >> "$D/env.txt"; }
-TMPDIR="$D/tmp" NVMTL_AIRCACHE="$D/aircache" NVG_INPROC_QUIET=${NVG_INPROC_QUIET:-} \
+TMPDIR="$D/tmp" NVMTL_AIRCACHE="$AC" NVG_INPROC_QUIET=${NVG_INPROC_QUIET:-} \
   "$X/s145/run_to.sh" "$S" ${pre[@]+"${pre[@]}"} "$MT/MetalTest" --libs "$MT" --output "$D/report.json" --nvmtl-plugin "$B/MacOS/NVMTLDriver" \
   --require-nvidia-proprietary --icd "$ICD" "$@" > "$D/run.log" 2>&1
 rc=$?
