@@ -1,6 +1,7 @@
 /* SysV variadic entry points for the experimental guest descriptor profile.
  * The fixed-argument internal helpers are not direct substitutes for open/fcntl. */
 #include "guest_fd.h"
+#include "uvm_fd.h"
 #include <stdarg.h>
 #include <stdint.h>
 #include <string.h>
@@ -693,7 +694,51 @@ static int next_memory_diag(int fd,unsigned long request,void *arg){
     }
     *nvg_errno_location()=95;return -1;
 }
+/* An ioctl on /dev/nvidia-uvm: copied in and out at exactly its size and
+ * answered by NVGUVM.kext. An ioctl that is not routed fails with EINVAL, as
+ * the Linux driver's does. UVM_MM_INITIALIZE names the UVM descriptor in its
+ * uvmFd: it goes to that descriptor's connection, and one that is not an open
+ * of /dev/nvidia-uvm gets NV_ERR_INVALID_ARGUMENT like uvm_api_mm_initialize
+ * answers it. */
+static int uvm_ioctl(uint32_t token,unsigned long request,void *arg){
+    long size=nvg_uvm_param_size(request);
+    if(size<0){*nvg_errno_location()=22;return -1;}
+    unsigned char p[16]={0};
+    if((size_t)size>sizeof(p)){*nvg_errno_location()=22;return -1;}
+    if(size){
+        if(!arg){*nvg_errno_location()=14;return -1;}
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        if(mach_vm_read_overwrite(mach_task_self(),(uintptr_t)arg,(mach_vm_size_t)size,(mach_vm_address_t)(uintptr_t)p,&copied)!=KERN_SUCCESS||copied!=(mach_vm_size_t)size){*nvg_errno_location()=14;return -1;}
+#else
+        memcpy(p,arg,(size_t)size);
+#endif
+    }
+    int rc=0;
+    if(request==NVG_UVM_MM_INITIALIZE){
+        int32_t uvm_fd;uint32_t target=0;memcpy(&uvm_fd,p,sizeof(uvm_fd));
+        if(nvg_guest_uvm_token(uvm_fd,&target)){
+            uint32_t status=NVG_UVM_NV_ERR_INVALID_ARGUMENT;memcpy(p+4,&status,sizeof(status));
+        }else rc=nvg_uvm_call(target,(uint32_t)request,p,(size_t)size);
+    }else rc=nvg_uvm_call(token,(uint32_t)request,p,(size_t)size);
+    if(rc){*nvg_errno_location()=rc;return -1;}
+    if(size){
+#ifdef __APPLE__
+        if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)p,(mach_msg_type_number_t)size)!=KERN_SUCCESS){*nvg_errno_location()=14;return -1;}
+#else
+        memcpy(arg,p,(size_t)size);
+#endif
+    }
+    return 0;
+}
 int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
+    {
+        uint32_t token;
+        if(!nvg_guest_uvm_token(fd,&token)){
+            va_list ap;va_start(ap,request);void *arg=va_arg(ap,void *);va_end(ap);
+            return ioctl_result(fd,request,uvm_ioctl(token,request,arg));
+        }
+    }
     if(request==NVG_IOCTL_CONTEXT_DMA39){
         va_list ap;va_start(ap,request);void *arg=va_arg(ap,void*);va_end(ap);
         if(!arg){*nvg_errno_location()=14;return ioctl_result(fd,request,-1);}

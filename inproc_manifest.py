@@ -23,7 +23,7 @@ from elf_exec_preflight import page_permissions
 from native_bind import versions,DIRECT,weak_null_allowed
 import abi_support
 from abi_support import BASE,DIRECT_ABI,GUEST_WRAPPED,WORKER_WRAPPED,WEAK_REVIEWED
-from abi_support import OPTIONAL_WRAPPED,OPTIONAL_DATA,OPTIONAL_DIRECT
+from abi_support import OPTIONAL_WRAPPED,OPTIONAL_DATA,OPTIONAL_DIRECT,OPTIONAL_WEAK
 
 VERSION='620.70.06'
 FORMAT=1
@@ -34,7 +34,8 @@ WRAPPED={**GUEST_WRAPPED,**WORKER_WRAPPED}
 def resolve_name(name,provider,version,binding,optional=False):
     """Symbolic twin of abi_support.ABI.resolve (guest_fd + isolated_worker).
     optional=True adds the Stage 146 tables used only by an optional module."""
-    if binding!=1 and not (binding==2 and version==BASE and ((provider=='libpthread.so.0' and name in WEAK_REVIEWED) or (provider=='libc.so.6' and name=='__cxa_finalize'))):
+    if binding!=1 and not (binding==2 and version==BASE and ((provider=='libpthread.so.0' and name in WEAK_REVIEWED) or (provider=='libc.so.6' and name=='__cxa_finalize'))) \
+       and not (optional and binding==2 and version==BASE and provider=='libpthread.so.0' and name in OPTIONAL_WEAK):
         return None
     t=WRAPPED.get((provider,version,name))
     if t is None and optional:t=OPTIONAL_WRAPPED.get((provider,version,name))
