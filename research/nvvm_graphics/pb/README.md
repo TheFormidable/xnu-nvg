@@ -152,3 +152,11 @@ Result (2026-12-04 05:36Z, rc 0, guard clean, probe b4ab7a04): as expected. c1: 
 layout id joins the two layouts pb26 split); g1: 114 ms then 0.09 ms, 1 donation; c2 (new process, loaded 2): 0.12 and
 0.06 ms, no donation; g2: 0.56 and 0.05 ms, no donation; no refusal anywhere, all 4096/4096, save_status 0. s3keys.bin
 240 bytes (2ead2b55b54c0e09), kept for pb27b; the Mac's current boot is 2026-12-03 22:27:57.
+
+pb28 (`pb-gkey-run.sh --calc pb28 60`): the GLVC computed with no GLVC of the driver, i.e. without SPIR-V anywhere in the
+shader's compile. The CPU lowering (what make_a.sh spliced for a3) leaves the device keys of dp and cgopts at zero and
+picks NVVM_VERTEX_MODE_SINGLE; the Mac's own captures (interpose/dp-templates, dp_template.py apply) carry the real
+device values and NVVM_VERTEX_MODE_AB. a3t: a3's AIR with the template's dp/cgopts. The fragment NVuc comes out byte
+for byte a3's (the blob is identical); the vertex shader becomes AB, with the clip-space cull test (CSMTEST, the W
+scale factors) the driver puts in its own vertex shaders. g1 on a3t with a3.twin: must draw 4096/4096.
+
