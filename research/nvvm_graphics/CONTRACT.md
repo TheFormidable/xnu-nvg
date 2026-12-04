@@ -362,3 +362,57 @@ redistribuye) y compara instrucción por instrucción con el NVuc del driver del
     layout; para confirmarlas hace falta una captura con layouts distintos (otros sets, más bindings, push mayor).
   Es la base para que la ruta sin SPIR-V calcule los registros desde el layout de NVGMetal en vez de copiarlos del
   GLVC del driver.
+
+- Ronda 10 (sin el GLVC del driver para los registros): `derive_resolved.py --no-lower` da reglas que no dependen
+  de Lower. El contexto incluye el tipo de descriptor de la entrada del layout (palabra 1). Explican 998 de 1001
+  pares. Los miembros de push usan `w29 = w13 + 0x20`, donde w13 es el offset del miembro.
+  `resolve_layout.py` y su gemelo en C, `interpose/layout_resolve.h`, dan registros idénticos a los del splice en 37
+  de 39 shaders del payload, incluida la escena. Los dos restantes son las texturas en el banco (w28 abierto: 2 o 3
+  según el binding o el slot; el layout de MetalTest no permite distinguirlo). El hook calcula estas palabras en
+  tiempo de compilación con `NVG_AIR2NVVM_SPLICE=...,layout`. En ese modo, un registro sin regla rechaza la
+  compilación.
+  Ventana n10: en modo comprobación, 54 sustituciones con 0 palabras distintas. Con todas las palabras del layout,
+  45 de 45 pruebas sin fallos y la escena a 339,7 FPS frente a 139,2 FPS del driver, con PSNR de 80,7 / 74,0 /
+  77,4 dB (igual que en n9).
+- Ronda 11 (dp y cgopts propios): `tools/dp_template.py` clasifica cada clave del driver en tres tipos:
+  - dispositivo: constante por modelo, guardada en la plantilla `interpose/dp-templates/`;
+  - estado de pipeline: blend, formatos, máscaras de salida, modo de vértice y tamaño de grupo;
+  - shader: hashes propios, versión SOLID, profundidad constante, memoria compartida y los objetivos de registros
+    por CTA, que salen de una fórmula comprobada en 83 de 83 compilaciones.
+
+  En los 68 compiles capturados, nuestras secciones son iguales a las del driver salvo los hashes. El código NVuc es
+  idéntico en CPU en los 39 shaders. Con el hook en modo `state,local,layout`, del driver solo sale el estado de
+  pipeline.
+  Ventana n11: 45 de 45 sin fallos, 54 sustituciones con `state` y `layout`, y escena a 340,1 FPS frente a 139,1 del
+  driver, con el mismo PSNR que en n10.
+
+### 11j. Reglas de layout por etapa y huella del layout (2026-12-04)
+
+- La captura P6 de pb2 (otro layout de compute) mostró que el tipo de descriptor y el slot de banco de una entrada
+  del layout son por etapa: palabra 1+modelo y 15+modelo (vertex, tess control, tess eval, geometry, fragment,
+  compute = modelo de ejecución). Las reglas usaban la palabra 1, que solo coincide en MetalTest.
+- También mostró que w41 (fin de la región kind 0x30 del set: 0x250 en MetalTest, 0x40 en pb2) y w44 son
+  propiedades del layout entero. Una regla "const" derivada de un único layout no vale para otro.
+- `derive_resolved.py` guarda ahora la huella de cada layout del que salen las reglas (FNV-1a 64 de las entradas no
+  nulas con su set y binding, `layout_fp`; `lr_fp` en C). `resolve_layout.py` y `layout_resolve.h` rechazan un
+  layout de ese modelo con otra huella, en vez de aplicar reglas de otro layout.
+- Con el contexto por etapa, w28 de la textura en el banco cierra como `2 + bit 2 del slot` (regla nueva `bit`):
+  999 de 1001 pares; los 2 abiertos son cuentas de miembros compuestos, que siguen siendo de air2nvvm.
+  `resolve_layout.py --check`: 39 de 39 shaders iguales al splice (antes 37; entran textureWrite y texBufferWrite).
+  C y Python escriben GLVC idénticos en los 34 casos con layout volcado, y rechazan igual un layout alterado.
+- Límite: en el layout de MetalTest las dos hipótesis (paridad del binding y bit 2 del slot) coinciden en todos los
+  bindings de textura (32+n, 480+n) y solo difieren en 0x19, 0x1b, 0x1d y 0x1f, que MetalTest usa para buffers. La
+  huella impide aplicar la regla a otro layout. P6 no la desempata: en compute sus texel buffers e imagen van al
+  heap (tipo 0x30, w28 = 0), no al banco. Para otro layout (NVGMetal) hay que derivar de nuevo desde su captura.
+
+### 11k. Texturas muestreadas desde el heap bindless (2026-12-04)
+
+- El traductor de MetalTest pone toda textura muestreada en el heap: `image[]` en set 2 binding 0, con índice = 17
+  bits bajos de la entrada 64+n de la tabla de direcciones (0 selecciona 1); el handle del sampler se combina con OR.
+  El NVVM del driver hace exactamente eso (n7g: textureRead, sampleTexel).
+- `air2nvvm --tex-heap` emite ese ABI (una variable de heap por tipo de imagen, leída al inicio de la entrada con el
+  accesschain del driver). Registros: array clase 0x41 + elemento handle (`glvc_records.tex_heap`).
+- n7g: 51 shaders compilan en CPU con las secciones NVuc del driver (antes 40); palabras resueltas desde el layout 51
+  de 51 iguales al driver. PERO el SASS no tiene la semántica del driver: el índice del heap se descarta (carga el
+  descriptor 0 del heap y no lee la entrada 64 de la tabla). n12: 5 FAIL, Xid 0. No se usa hasta resolverlo
+  (interpose/README, ronda 12). Lección: mismas secciones NVuc no es misma semántica; comparar SASS siempre.

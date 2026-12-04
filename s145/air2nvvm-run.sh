@@ -1,5 +1,7 @@
 #!/bin/bash
-# s145/air2nvvm-run.sh TAG SECONDS [MetalTest args...]
+# s145/air2nvvm-run.sh TAG SECONDS [--variants "V ..."] [--splice LIST] [--rules FILE] [MetalTest args...]
+# (the three options stand for AIR2NVVM_VARIANTS, NVG_AIR2NVVM_SPLICE and NVG_AIR2NVVM_RULES, which still work; an
+# option wins over the variable), e.g. s145/air2nvvm-run.sh n19 900 --variants n19l --splice state,local,layout --tests-only
 #
 # The AIR -> NVVM SOLID research path on the RTX 5050, through s145/metaltest-run.sh unchanged, in three MetalTest
 # runs (each with its own WindowServer and NVRM counter check):
@@ -9,16 +11,32 @@
 #                matched by the exact SPIR-V (research/nvvm_graphics/interpose/compute.map); the strict oracles decide
 #   TAG-all      all seven kernels of the payload (all.map)
 # AIR2NVVM_VARIANTS picks the runs (default "capture compute all"); any other name runs with interpose/<name>.map,
-# e.g. AIR2NVVM_VARIANTS="group all" (group.map: groupOracle alone).
+# e.g. AIR2NVVM_VARIANTS="group all" (group.map: groupOracle alone). NVG_AIR2NVVM_SPLICE and NVG_AIR2NVVM_RULES pass
+# through to the hook (interpose/air2nvvm_hook.c); the rules default to interpose/rules-n9.txt.
 # The hook never writes the vendor image and never falls back: a GLVC that does not deserialize or compile is a
 # failed pipeline. MetalTest's identity carries "interpose":{path, sha256}, so these runs are marked experimental.
 # Results: s145/runs/TAG-*/ (as metaltest-run.sh) plus air2nvvm/ (capture) and air2nvvm-summary.txt.
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
 T=${1:?tag}; S=${2:?seconds}; shift 2
+rest=()
+while [ $# -gt 0 ]; do
+  case $1 in
+    --variants) AIR2NVVM_VARIANTS=${2:?--variants needs a value}; shift 2 ;;
+    --variants=*) AIR2NVVM_VARIANTS=${1#*=}; shift ;;
+    --splice) export NVG_AIR2NVVM_SPLICE=${2:?--splice needs a value}; shift 2 ;;
+    --splice=*) export NVG_AIR2NVVM_SPLICE=${1#*=}; shift ;;
+    --rules) export NVG_AIR2NVVM_RULES=${2:?--rules needs a value}; shift 2 ;;
+    --rules=*) export NVG_AIR2NVVM_RULES=${1#*=}; shift ;;
+    *) rest+=("$1"); shift ;;
+  esac
+done
+set -- ${rest[@]+"${rest[@]}"}
 I=$X/research/nvvm_graphics/interpose
 bash "$I/build_macos.sh" || exit 2
 H=$X/build/libair2nvvm_hook.dylib
+# rules for NVG_AIR2NVVM_SPLICE=...,layout (record words from the pipeline layout instead of the driver's GLVC)
+export NVG_AIR2NVVM_RULES=${NVG_AIR2NVVM_RULES:-$I/rules-n9.txt}
 mkmap() { sed "s#@/#$I/payload/#" "$I/$1" > "$2"; }
 rc_all=0
 # AIR2NVVM_VARIANTS picks the runs (default all three). metaltest-run.sh exits 10 when a run changed WindowServer, raised

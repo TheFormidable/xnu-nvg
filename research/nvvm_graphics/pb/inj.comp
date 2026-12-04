@@ -1,0 +1,15 @@
+#version 450
+// P7/P8 of test_pipeline_binary.c: the resource ABI of air2nvvm's kernels as MetalTest's SPIR-V route binds them
+// ([[buffer(n)]] = storage buffer at set 0 binding n, the 12-word metal2vulkan dispatch region in push constants,
+// thread_position_in_grid = GlobalInvocationID + region words 3..5), so air2nvvm's GLVC of payload/inj.ll can be
+// substituted for this shader's. This SPIR-V computes d[g] = g*q[0] + q[1]; inj.ll adds 100000.
+layout(local_size_x = 64) in;
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(set = 0, binding = 0, std430) buffer D { uint d[]; };
+layout(set = 0, binding = 1, std430) readonly buffer Q { uint q[]; };
+void main() {
+    uvec3 gg = gl_GlobalInvocationID + uvec3(r3, r4, r5);
+    if (gg.y + gg.z != 0u) return;   // 1-D dispatch with a zero base: never taken, but words 4 and 5 are read
+    uint g = gg.x;
+    d[g] = g * q[0] + q[1];
+}

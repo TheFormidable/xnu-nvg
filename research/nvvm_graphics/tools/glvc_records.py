@@ -111,20 +111,24 @@ class Records:
         e[2], e[12], e[21], e[22], e[23], e[34] = u | ro | mcls, binding, set_, 8, 8, TY_I64
         self._add(e)
 
-    def ssbo_words(self, glob, set_=0, binding=0, readonly=False, used=True):
+    def ssbo_words(self, glob, set_=0, binding=0, readonly=False, used=True, half=False):
         """A storage buffer { uint v[]; } (a runtime array, std430): MetalTest's SPIR-V route binds a Metal buffer it
         addresses directly this way, at set 0 binding n. Byte-identical to NVIDIA's records for GLSL
-        `layout(binding=n, std430) [readonly] buffer B { uint v[]; }`."""
+        `layout(binding=n, std430) [readonly] buffer B { uint v[]; }`.
+        half: { half v[]; } instead, for a buffer air2nvvm stores halfwords to: the compiler places an access-chain
+        element by the stride these records give (a uint block stored halfword n at byte 4n), the same element words
+        (stride 2, size 2, type f16) as NVIDIA's own records for MetalTest's tessFactors (n7 capture 078)."""
         u = USED if used else 0
         ro = READONLY if readonly else 0
+        size, ty = (2, scalar_type('f16')) if half else (4, TY_U32)
         b = blank(self._next())
-        b[1], b[2], b[12], b[21], b[22], b[26] = 1, VAR | u | ro | CLS_SSBO, binding, set_, 4, 1
+        b[1], b[2], b[12], b[21], b[22], b[26] = 1, VAR | u | ro | CLS_SSBO, binding, set_, size, 1
         self._add(b, glob)
         m = blank(self._next())
-        m[1], m[2], m[12], m[21], m[22], m[26], m[30], m[19] = 2, u | ro | 0x40 | CLS_SSBO_MEMBER, binding, set_, 4, 1, 1, 0
+        m[1], m[2], m[12], m[21], m[22], m[26], m[30], m[19] = 2, u | ro | 0x40 | CLS_SSBO_MEMBER, binding, set_, size, 1, 1, 0
         self._add(m)
         e = blank(self._next())
-        e[2], e[12], e[21], e[22], e[23], e[34] = u | ro | CLS_SSBO_MEMBER, binding, set_, 4, 4, TY_U32
+        e[2], e[12], e[21], e[22], e[23], e[34] = u | ro | CLS_SSBO_MEMBER, binding, set_, size, size, ty
         self._add(e)
 
     def push_words(self, glob, n=12, used=True):
@@ -168,6 +172,18 @@ class Records:
         e[2], e[12], e[21], e[22], e[23], e[34] = u | CLS_SHARED, FF, FF, stride, elem_size, scalar_type(elem)
         self._add(e)
 
+    def payload_array(self, glob, count, elem='u32', elem_size=4):
+        """A task payload (Metal [[payload]] of an object or mesh function, NVIDIA's taskPayloadSharedEXT): the records
+        NVIDIA's lowering gives a uint[N] payload (pb37, CPU lowerings of task and mesh), a threadgroup array of class 0
+        with word 3 = 0x80, and on the element the placement the ICD gives payload members after Lower (pb35's ICD GLVCs:
+        word 26 = 5, word 29 = 0x20 + offset, past the task header): the array at 0x20."""
+        a = blank(self._next())
+        a[1], a[2], a[3], a[12], a[21], a[22], a[26], a[30] = 2, VAR | USED, 0x80, FF, FF, elem_size * count, count, count
+        self._add(a, glob)
+        e = blank(self._next())
+        e[2], e[3], e[12], e[21], e[22], e[23], e[26], e[29], e[34] = USED, 0x80, FF, FF, elem_size, elem_size, 5, 0x20, scalar_type(elem)
+        self._add(e)
+
     def handle(self, glob, type_id, set_, binding, used=True):
         w = blank(self._next())
         w[2], w[12], w[21], w[22], w[23], w[34] = VAR | (USED if used else 0) | CLS_HANDLE, binding, set_, 4, 4, type_id
@@ -181,6 +197,35 @@ class Records:
 
     def sampler(self, glob, set_=0, binding=160, used=True):
         return self.handle(glob, TY_SAMPLER, set_, binding, used)
+
+    def tex_heap(self, glob, type_id, set_=2, binding=0, used=True, compute=True):
+        """MetalTest's bindless heap of one image type: `image[]` (a runtime array of handles) at set 2 binding 0. The
+        array record (class 0x41 = 0x40 | handle, length 1 as NVIDIA writes a runtime array) and its element (the
+        handle). Words the ICD resolves (26-29 and 38-44 of the element, 31 of the array) are left to the resolve step.
+        The element's words 30, 32 and 37 are resolved too but are in neither splice: they are written here as every
+        driver compile of this heap has them (n7g, 28 of 28: 0x2000 = the image descriptors' byte offset in the heap,
+        1 in compute and 0 in fragment, 0x100). Without 0x2000 ours reads the heap 0x800 entries too low."""
+        u = USED if used else 0
+        a = blank(self._next())
+        a[1], a[2], a[12], a[21], a[22], a[26], a[30] = 2, VAR | u | 0x40 | CLS_HANDLE, binding, set_, 4, 1, 1
+        self._add(a, glob)
+        e = blank(self._next())
+        e[2], e[12], e[21], e[22], e[23], e[34] = u | CLS_HANDLE, binding, set_, 4, 4, type_id
+        e[30], e[32], e[37] = 0x2000, 1 if compute else 0, 0x100
+        self._add(e)
+
+    def smp_heap(self, glob, set_=2, binding=1, used=True):
+        """MetalTest's sampler heap: `sampler[]` at set 2 binding 1, which argument buffers index (n7g argumentOracle).
+        The array record is tex_heap's; the element is a sampler handle with word 37 = 0x100 as the driver's record has
+        it (no 30/32, unlike the image heap); 26-29 and 38-44 are left to the resolve step."""
+        u = USED if used else 0
+        a = blank(self._next())
+        a[1], a[2], a[12], a[21], a[22], a[26], a[30] = 2, VAR | u | 0x40 | CLS_HANDLE, binding, set_, 4, 1, 1
+        self._add(a, glob)
+        e = blank(self._next())
+        e[2], e[12], e[21], e[22], e[23], e[34] = u | CLS_HANDLE, binding, set_, 4, 4, TY_SAMPLER
+        e[37] = 0x100
+        self._add(e)
 
     def output_vec4(self, glob, used=True):
         """A stage output variable as the SPIR-V lowering emits it (air2nvvm writes outputs with intrinsics

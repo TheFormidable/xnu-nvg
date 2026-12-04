@@ -8,7 +8,9 @@
 //         native LLVM loads/stores/atomics for Metal buffers and threadgroup memory. The shader body
 //         keeps its LLVM instructions; only air.* calls, arguments and address spaces are rewritten.
 //         --reflect writes the resource layout as JSON; tools/air2glvc.py turns both into a GLVC that
-//         NVIDIA's GLVDeserializeGLVC + GLVCompileNVVMIRToUCode compile.
+//         NVIDIA's GLVDeserializeGLVC + GLVCompileNVVMIRToUCode compile. --glvc out.glvc --templates DIR
+//         --dp-templates DIR [--opt N] [--tess spacing,order] writes that GLVC itself, with the device template's
+//         dp/cgopts (what air2glvc.py + dp_template.py apply write, byte for byte: tools/check_glvc_writer.sh).
 //
 // Resource ABI (the NVMTL plugin's, PR #36 nvmtl_air_nir_abi.h): set S binding 640 holds the
 // buffer-address table (31 x u64, stride 8), [[buffer(n)]] is entry n; textures 32+n (sampled or
@@ -30,6 +32,7 @@
 #include "llvm/IR/Verifier.h"
 #include "llvm/IRReader/IRReader.h"
 #include "llvm/Support/MemoryBuffer.h"
+#include "llvm/Support/SHA256.h"
 #include "llvm/Support/SourceMgr.h"
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/Analysis/ConstantFolding.h"
@@ -38,7 +41,12 @@
 #include "llvm/IR/ReplaceConstant.h"
 #include "llvm/ADT/PostOrderIterator.h"
 #include "llvm/Transforms/Utils/Cloning.h"
+#include "llvm/Passes/PassBuilder.h"
+#include "air2nvvm_api.h"
+#include <array>
 #include <cmath>
+#include <cstdlib>
+#include <cstring>
 #include <map>
 #include <set>
 #include <string>
@@ -94,18 +102,21 @@ static std::string jsonEsc(const std::string &s) {
 
 // ---- resources (the reflection; tools/air2glvc.py builds the GLVC records from it, in this order) ----
 struct Res {
-  std::string kind;   // table | ssbo | push | texture | image | sampler | shared | input_attachment
+  std::string kind;   // table | ssbo | push | texture | image | sampler | shared | payload | input_attachment
   std::string glob;   // the module global it binds
   unsigned set = 0, binding = 0, slot = 0, bytes = 0;
   std::string dim, comp;  // texture/image: 1d 2d 3d cube 1darray 2darray cubearray 2dms 2dmsarray buffer; f i u
   bool depth = false, readonly = false;
   uint64_t words[2] = {0, 0};  // constexpr sampler state
   unsigned records() const {
-    return kind == "push" ? 1 + 12 : kind == "table" || kind == "ssbo" ? 3 : kind == "shared" ? 2 : 1;
+    return kind == "push" ? 1 + 12 : kind == "table" || kind == "ssbo" ? 3 : kind == "shared" || kind == "payload" || kind == "texheap" || kind == "smpheap" ? 2 : 1;
   }
 };
 
-struct TexInfo { std::string dim, comp; bool depth = false, storage = false; unsigned slot = 0; Value *handleGlobal = nullptr; };
+// dyn: a texture or sampler handle loaded from memory (an argument buffer): its heap index is read at run time from
+// the low word the handle was loaded from (MetalTest's argument-buffer ABI, n7g argumentOracle)
+struct TexInfo { std::string dim, comp; bool depth = false, storage = false, heap = false; unsigned slot = 0; Value *handleGlobal = nullptr;
+                 LoadInst *dyn = nullptr; };
 
 struct Ctx {
   Module &M; LLVMContext &C; IRBuilder<> B;
@@ -117,6 +128,13 @@ struct Ctx {
   unsigned amplification = 1;  // --amplification: the pipeline's vertex amplification count
   std::map<std::string, unsigned> link;
   std::vector<Metadata *> attrProps;
+  // a post-tessellation vertex function ([[patch(quad, n)]]): NVIDIA's tessellation evaluation stage
+  std::string patch; unsigned patchCP = 0;
+  std::vector<unsigned> patchInSlots;
+  // a fragment stage's user inputs by attribute slot: vector size, type (0 f32, 1 i32, 2 u32), interpolation (0 smooth,
+  // 1 flat, 2 noperspective), centroid; for the S3 graphics key twin (native/inproc/nvg_s3_twin.h, pb21-pb24)
+  struct FragIn { unsigned size, type, interp; bool centroid; };
+  std::map<unsigned, FragIn> fragIn;  // the control-point attribute slots it reads
   std::vector<Res> res;
   Function *entry = nullptr;
   GlobalVariable *table = nullptr, *push = nullptr;
@@ -125,12 +143,34 @@ struct Ctx {
   bool allSsbo = false; std::set<unsigned> ssboIdx;
   std::map<unsigned, GlobalVariable *> ssboG;
   std::map<unsigned, GlobalVariable *> texG, imgG, smpG;
+  // --tex-heap: MetalTest's sampled-texture ABI. A [[texture(n)]] read without write access is a descriptor of the
+  // bindless heap at set 2 binding 0 (one image[] variable per image type), indexed by the low 17 bits of address-table
+  // entry 64+n (0 selects 1), exactly as its SPIR-V translator writes it (n7g: textureRead, sampleTexel). The table then
+  // covers entry 64+n: tableN entries.
+  bool texHeap = false; unsigned tableN = kTableEntries;
+  // binding of constexpr sampler k: 176+k in NVMTL; MetalTest's translator puts them elsewhere (n7g: 160 in a shader
+  // without sampler arguments), so build_payload.py passes the binding its SPIR-V declares (--static-sampler-base)
+  unsigned staticSmpBase = kStaticSmpBase;
+  std::map<std::string, GlobalVariable *> heapG; std::map<unsigned, Value *> heapH;
+  GlobalVariable *smpHeap = nullptr;  // sampler[] at set 2 binding 1: samplers an argument buffer selects
   std::map<int, TexInfo> resById;  // placeholder id -> texture / sampler
   Function *placeholder[8] = {};
   std::map<std::string, Value *> cache;
   uint32_t bufferMask = 0;
   bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false, usesInstance = false;
   unsigned sharedBytes = 0;
+  // a mesh function (Metal mesh<V, P, NV, NP, topology>): the attribute slot of each vertex and primitive member index
+  // (air.mesh_type_info, linked by name like a vertex output), the maximum counts and the topology (point, line, triangle)
+  std::map<unsigned, unsigned> meshVtxSlot, meshPrimSlot;
+  unsigned meshNV = 0, meshNP = 0, meshClip = 0; std::string meshTopo;
+  // an object function (Metal [[object]], NVIDIA's task stage, model 5267): its payload (also a mesh function's
+  // [[payload]] argument) and the threadgroup words mesh_grid_properties sets
+  GlobalVariable *payload = nullptr; unsigned payloadBytes = 0; bool grid = false;
+  void taskGrid(Value *x, Value *y, Value *z) {
+    auto wt = decl("llvm.nvvm.write.mesh.task.i32", B.getVoidTy(), {i32(), i32()});
+    B.CreateCall(wt, {B.getInt32(4), B.CreateMul(B.CreateMul(x, y), z)});
+    B.CreateCall(wt, {B.getInt32(8), x}); B.CreateCall(wt, {B.getInt32(12), y}); B.CreateCall(wt, {B.getInt32(16), z});
+  }
   std::vector<std::string> notes;
 
   Ctx(Module &m) : M(m), C(m.getContext()), B(m.getContext()) {}
@@ -154,9 +194,22 @@ struct Ctx {
     cast<Function>(f.getCallee())->setOnlyReadsMemory();
     return B.CreateCall(f, {B.getInt32(kind), B.getInt32(slot), B.getInt32(0), UndefValue::get(i32()), UndefValue::get(i32())});
   }
+  // a per-control-point input of a tessellation evaluation stage, as NVIDIA's lowering reads it (n7 capture 080):
+  // llvm.nvvm.read.attribute.<ty>(i32 kind, i32 slot, i32 0, i32 vertex, i32 undef)
+  Value *readAttrAt(Type *ty, unsigned kind, unsigned slot, Value *vertex) {
+    auto f = decl("llvm.nvvm.read.attribute." + suffix(ty), ty, {i32(), i32(), i32(), i32(), i32()});
+    cast<Function>(f.getCallee())->setOnlyReadsMemory();
+    return B.CreateCall(f, {B.getInt32(kind), B.getInt32(slot), B.getInt32(0), vertex, UndefValue::get(i32())});
+  }
   void writeAttr(Value *v, unsigned kind, unsigned slot) {
     auto f = decl("llvm.nvvm.write.attribute." + suffix(v->getType()), B.getVoidTy(), {i32(), i32(), i32(), i32(), i32(), v->getType()});
     B.CreateCall(f, {B.getInt32(kind), B.getInt32(slot), B.getInt32(0), UndefValue::get(i32()), UndefValue::get(i32()), v});
+  }
+  // a mesh output, as NVIDIA's lowering writes one (pb30 and its CPU lowering of the same SPIR-V with the driver's request):
+  // llvm.nvvm.write.attribute.<ty>(i32 0, i32 slot, i32 0, i32 vertex-or-primitive, i32 0, v)
+  void writeAttrAt(Value *v, unsigned slot, Value *at) {
+    auto f = decl("llvm.nvvm.write.attribute." + suffix(v->getType()), B.getVoidTy(), {i32(), i32(), i32(), i32(), i32(), v->getType()});
+    B.CreateCall(f, {B.getInt32(0), B.getInt32(slot), B.getInt32(0), at, B.getInt32(0), v});
   }
   Value *sreg(unsigned n) { return B.CreateCall(decl("llvm.nvvm.read.sreg.i32", i32(), {i32()}, true), {B.getInt32(n)}); }
   // a <3 x i32> system value as NVIDIA's lowering reads it: three sregs, then its nv.glv.adjust_* pseudo-op
@@ -224,14 +277,68 @@ struct Ctx {
     auto f = decl("nv.glv.accesschain._p4_i._p4." + st->getName().str() + ".2_i", push->getType(), {push->getType(), st, i32(), i32()});
     return ldc(i32(), B.CreateCall(f, {push, UndefValue::get(st), B.getInt32(0), B.getInt32(i)}));
   }
+  void ensureTable() {
+    if (table) return;
+    auto *ty = StructType::create(C, {ArrayType::get(B.getInt64Ty(), tableN)}, "NVMTLTable");
+    table = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.table", nullptr,
+                               GlobalValue::NotThreadLocal, 4);
+    Res r; r.kind = "table"; r.glob = table->getName().str(); r.set = set; r.binding = kTableBinding; r.bytes = 8 * tableN;
+    res.push_back(r);
+  }
+  GlobalVariable *heapGlobal(const TexInfo &t) {
+    std::string key = t.dim + t.comp + (t.depth ? "d" : "");
+    GlobalVariable *&g = heapG[key];
+    if (!g) {
+      auto *ty = ArrayType::get(i32(), 0);
+      g = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.heap." + key, nullptr,
+                             GlobalValue::NotThreadLocal, 4);
+      Res r; r.kind = "texheap"; r.glob = g->getName().str(); r.set = 2; r.binding = 0; r.slot = t.slot;
+      r.dim = t.dim; r.comp = t.comp; r.depth = t.depth; res.push_back(r);
+    }
+    return g;
+  }
+  // element idx of a heap ([0 x i32] descriptor array). The chain takes the pointee type as its second operand, as
+  // every chain of mode 3 does: without it gpucomp drops the array index (stride 0) and every texture reads heap
+  // entry 0 (round 12's n12; SASS now equals the driver's)
+  Value *heapAt(GlobalVariable *g, Value *idx) {
+    auto *aty = g->getValueType();
+    auto f = decl("nv.glv.accesschain._p4_i._p4_a0_i.3_i", g->getType(), {g->getType(), aty, i32(), i32()});
+    return ldc(i32(), B.CreateCall(f, {g, UndefValue::get(aty), B.getInt32(0), idx}));
+  }
+  // the heap descriptor of a sampled texture (--tex-heap), read once at the top of the entry
+  Value *heapHandle(const TexInfo &t) {
+    auto it = heapH.find(t.slot);
+    if (it != heapH.end()) return it->second;
+    GlobalVariable *g = heapGlobal(t);
+    ensureTable();
+    IRBuilder<>::InsertPointGuard guard(B); B.SetInsertPoint(&*entry->getEntryBlock().getFirstInsertionPt());
+    Value *w = B.CreateTrunc(ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(64 + t.slot))), i32());
+    Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
+    idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
+    return heapH[t.slot] = heapAt(g, idx);
+  }
+  // a handle an argument buffer holds (TexInfo::dyn), at the current insertion point: the low word of the 64-bit
+  // value it was loaded from is the heap index, as MetalTest's SPIR-V translator reads it (n7g argumentOracle): a
+  // texture's low 17 bits (0 selects 1) in the image heap at set 2 binding 0, a sampler's low 11 bits in the sampler
+  // heap at set 2 binding 1. The driver's SASS reads the latter from constant bank 3 (record word 28 = 3).
+  Value *dynHandle(const TexInfo &t) {
+    Value *w = B.CreateLoad(i32(), t.dyn->getPointerOperand());
+    if (t.dim == "sampler") {
+      if (!smpHeap) {
+        auto *ty = ArrayType::get(i32(), 0);
+        smpHeap = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.smpheap", nullptr,
+                                     GlobalValue::NotThreadLocal, 4);
+        Res r; r.kind = "smpheap"; r.glob = smpHeap->getName().str(); r.set = 2; r.binding = 1; r.dim = "sampler"; res.push_back(r);
+      }
+      return heapAt(smpHeap, B.CreateAnd(w, B.getInt32(0x7ff)));
+    }
+    Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
+    idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
+    return heapAt(heapGlobal(t), idx);
+  }
   Value *tableEntry(unsigned n, Type *ptrTy) {
     if (n >= kTableEntries) fail("resource", "[[buffer(" + Twine(n) + ")]] beyond the 31-entry address table");
-    if (!table) {
-      auto *ty = StructType::create(C, {ArrayType::get(B.getInt64Ty(), kTableEntries)}, "NVMTLTable");
-      table = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.table", nullptr,
-                                 GlobalValue::NotThreadLocal, 4);
-      Res r; r.kind = "table"; r.glob = table->getName().str(); r.set = set; r.binding = kTableBinding; res.push_back(r);
-    }
+    ensureTable();
     bufferMask |= 1u << n;
     Value *a = ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(n)));
     return B.CreateIntToPtr(a, ptrTy);
@@ -243,7 +350,7 @@ struct Ctx {
     auto *g = new GlobalVariable(M, i32(), true, GlobalValue::InternalLinkage, UndefValue::get(i32()),
                                  "nvmtl." + kind + "." + std::to_string(slot), nullptr, GlobalValue::NotThreadLocal, 4);
     Res r; r.kind = kind; r.glob = g->getName().str(); r.set = set; r.slot = slot;
-    r.binding = (kind == "sampler" && slot >= 16) ? kStaticSmpBase + (slot - 16) : base + slot;
+    r.binding = (kind == "sampler" && slot >= 16) ? staticSmpBase + (slot - 16) : base + slot;
     if (ti) { r.dim = ti->dim; r.comp = ti->comp; r.depth = ti->depth; }
     res.push_back(r);
     return m[slot] = g;
@@ -259,9 +366,21 @@ struct Ctx {
     for (int x : kv) ops.push_back(ConstantAsMetadata::get(B.getInt32(x)));
     attrProps.push_back(MDNode::get(C, ops));
   }
+  // --link-auto: a varying with no --link location takes the lowest location no other varying has, in the order the
+  // function declares them (what NVGMetal links a pipeline's stages with: the fragment's inputs first, then the
+  // vertex or mesh outputs it does not read); the reflection then lists every location ("links")
+  bool linkAuto = false;
+  std::vector<std::string> linkOrder;
   unsigned slotFor(const std::string &name) {
     auto it = link.find(name);
+    if (it == link.end() && linkAuto) {
+      unsigned loc = 0;
+      for (bool taken = true; taken; ) { taken = false; for (auto &kv : link) if (kv.second == loc) { taken = true; ++loc; break; } }
+      if (loc >= 32) fail("metadata", "more than 32 varying locations");
+      it = link.emplace(name, loc).first;
+    }
     if (it == link.end()) fail("metadata", "no --link location for varying " + name);
+    if (std::find(linkOrder.begin(), linkOrder.end(), name) == linkOrder.end()) linkOrder.push_back(name);
     return kUserSlotBase + it->second;
   }
 };
@@ -295,8 +414,13 @@ static unsigned spatial(const std::string &d) {
 static bool isArray(const std::string &d) { return StringRef(d).ends_with("array"); }
 
 // ---- the module: metallib / wrapped bitcode / bitcode / text ----
-static std::unique_ptr<Module> loadModule(const std::string &path, const std::string &entry, LLVMContext &C) {
-  auto buf = MemoryBuffer::getFile(path);
+// the library's input and outputs (air2nvvm_translate): AIR in memory, bitcode / GLVC / reflection out in memory. The
+// input is copied (getMemBufferCopy): LLVM's text parser needs a NUL after the last byte, which the caller's buffer
+// need not have (pb39k s3: a3.ll failed "expected top-level entity" past its end on the Mac)
+struct Io { const char *data = nullptr; size_t len = 0; std::string bc, glvc, reflect, error, links; air2nvvm_info info{}; };
+static std::unique_ptr<Module> loadModule(const std::string &path, const std::string &entry, LLVMContext &C, const Io *io = nullptr) {
+  ErrorOr<std::unique_ptr<MemoryBuffer>> buf = io ? ErrorOr<std::unique_ptr<MemoryBuffer>>(MemoryBuffer::getMemBufferCopy(StringRef(io->data, io->len), path))
+                                                  : MemoryBuffer::getFile(path);
   if (!buf) fail("stage", "cannot read " + path);
   StringRef data = (*buf)->getBuffer();
   auto defines = [&](Module &m) { return entry.empty() || (m.getFunction(entry) && !m.getFunction(entry)->isDeclaration()); };
@@ -374,15 +498,40 @@ struct Lower {
   Ctx &X; IRBuilder<> &B;
   explicit Lower(Ctx &x) : X(x), B(x.B) {}
 
-  TexInfo &texOf(Value *v, const char *what) {
+  std::map<Value *, TexInfo> dyn;      // handles loaded from an argument buffer
+  std::vector<LoadInst *> dynLoads;    // erased once the calls that used them are lowered
+  // texture: the AIR function's name for a handle loaded from memory (air.sample_texture_2d.v4f32 ...): it gives the
+  // image type an argument-buffer member has (the load itself is an opaque ptr); sampler: no name
+  TexInfo &texOf(Value *v, const char *what, StringRef fn = "", bool sampler = false) {
     v = v->stripPointerCasts();
     if (auto *ci = dyn_cast<CallInst>(v))
       if (ci->getCalledFunction() && ci->getCalledFunction()->getName().starts_with("air2nvvm.res."))
         return X.resById.at((int)cast<ConstantInt>(ci->getArgOperand(0))->getZExtValue());
+    if (auto *ld = dyn_cast<LoadInst>(v); ld && (sampler || !fn.empty()) && X.texHeap) {
+      auto it = dyn.find(ld);
+      if (it != dyn.end()) return it->second;
+      TexInfo t; t.dyn = ld; t.heap = !sampler;
+      if (sampler) t.dim = "sampler";
+      else {
+        // air.<op>_<texture_2d|depth_2d|texture_cube_array...>.<v4f32|v4i32|v4u32|f32>
+        StringRef n = fn.drop_front(4);
+        n = n.substr(n.find('_') + 1);
+        StringRef ty = n.take_until([](char c) { return c == '.'; }), sfx = n.drop_front(ty.size() + 1);
+        std::string base = ty.str();
+        base.erase(std::remove(base.begin(), base.begin() + std::min<size_t>(base.size(), ty.starts_with("depth") ? 6 : 8), '_'),
+                   base.begin() + std::min<size_t>(base.size(), ty.starts_with("depth") ? 6 : 8));
+        TexInfo p = parseTexType(base + (sfx.contains("u32") ? "<uint>" : sfx.contains("i32") ? "<int>" : "<float>"));
+        t.dim = p.dim; t.comp = p.comp; t.depth = p.depth;
+      }
+      dynLoads.push_back(ld);
+      return dyn[ld] = t;
+    }
     fail("resource", Twine(what) + " not bound to a [[texture]]/[[sampler]] argument or constexpr sampler (argument "
                      "buffers and dynamic selection of textures need the heap path)");
   }
   Value *handle(TexInfo &t) {
+    if (t.dyn) return X.dynHandle(t);
+    if (t.heap) return X.heapHandle(t);
     auto *g = cast<GlobalVariable>(t.handleGlobal);
     return X.ldc(X.i32(), g);
   }
@@ -492,7 +641,7 @@ struct Lower {
     bool compare = name.starts_with("air.sample_compare_"), gather = name.starts_with("air.gather_");
     if (name.starts_with("air.sample_texture_") || name.starts_with("air.sample_depth_") || compare ||
         name.starts_with("air.gather_texture_") || name.starts_with("air.gather_depth_")) {
-      TexInfo &t = texOf(arg(0), "sample"); TexInfo &s = texOf(arg(1), "sampler");
+      TexInfo &t = texOf(arg(0), "sample", name); TexInfo &s = texOf(arg(1), "sampler", "", true);
       unsigned at = 2;
       if ((compare || name.starts_with("air.sample_depth_") || name.starts_with("air.gather_depth_")) &&
           arg(at)->getType()->isIntegerTy(32)) at++;  // the depth functions' leading i32
@@ -1056,6 +1205,55 @@ struct Lower {
     fail("intrinsic", "AIR intrinsic not supported yet: " + name);
   }
 
+  // Metal's mesh output calls (arguments: the mesh, then as below), as NVIDIA's lowering writes the same outputs:
+  //   set_position_mesh(m, vertex, v)            write.attribute(0, slot 0, 0, vertex, 0, v)
+  //   set_vertex_data_mesh(m, member, vertex, v) the member's slot (19 + location), per vertex
+  //   set_primitive_data_mesh(m, member, prim, v) the member's slot, per primitive
+  //   set_render_target_array_index_mesh(m, prim, v)  slot 4 (Layer), per primitive
+  //   set_primitive_id_mesh(m, prim, v)          slot 2 (PrimitiveID), per primitive (pb35 cprim)
+  //   set_clip_distance_mesh(m, i, vertex, v)    write.attribute.f32 at slot 8 + i, per vertex (pb35 cclip: clip
+  //                                              distance i is slot 8 + i, component 0); i must be a constant
+  //   set_index_mesh(m, i, v)                    write.mesh.index.i8(4 + i, v): Metal's flat index is NVIDIA's,
+  //                                              k * primitive + corner for k = 1, 2, 3 (p/l/a.mesh)
+  //   set_primitive_count_mesh(m, n)             write.mesh.index.i32(0, n), from the calling thread (NVIDIA's
+  //                                              SetMeshOutputsEXT writes it from thread 0, as all threads call it;
+  //                                              Metal lets any one thread call it)
+  void mesh(CallInst *ci, StringRef n) {
+    if (X.stage != "mesh") fail("intrinsic", n.str() + " outside a mesh function");
+    auto to32 = [&](Value *v) -> Value * {
+      Type *et = v->getType()->getScalarType();
+      if (et->isFloatTy() || et->isIntegerTy(32)) return v;
+      unsigned k = v->getType()->isVectorTy() ? cast<FixedVectorType>(v->getType())->getNumElements() : 1;
+      Type *t = et->isFloatingPointTy() ? X.f32() : X.i32(); if (k > 1) t = FixedVectorType::get(t, k);
+      return et->isFloatingPointTy() ? B.CreateFPExt(v, t) : B.CreateZExt(v, t);
+    };
+    auto member = [&](std::map<unsigned, unsigned> &m) {
+      auto *c = dyn_cast<ConstantInt>(ci->getArgOperand(1));
+      if (!c || !m.count((unsigned)c->getZExtValue())) fail("intrinsic", n.str() + " of a member the mesh type does not declare");
+      return m[(unsigned)c->getZExtValue()];
+    };
+    if (n == "air.set_position_mesh") X.writeAttrAt(ci->getArgOperand(2), 0, ci->getArgOperand(1));
+    else if (n.starts_with("air.set_vertex_data_mesh.")) X.writeAttrAt(to32(ci->getArgOperand(3)), member(X.meshVtxSlot), ci->getArgOperand(2));
+    else if (n.starts_with("air.set_primitive_data_mesh.")) X.writeAttrAt(to32(ci->getArgOperand(3)), member(X.meshPrimSlot), ci->getArgOperand(2));
+    else if (n.starts_with("air.set_render_target_array_index_mesh."))
+      X.writeAttrAt(B.CreateZExtOrTrunc(ci->getArgOperand(2), X.i32()), 4, ci->getArgOperand(1));
+    else if (n == "air.set_primitive_id_mesh")
+      X.writeAttrAt(B.CreateZExtOrTrunc(ci->getArgOperand(2), X.i32()), 2, ci->getArgOperand(1));
+    else if (n == "air.set_clip_distance_mesh") {
+      auto *i = dyn_cast<ConstantInt>(ci->getArgOperand(1));
+      if (!i || i->getZExtValue() >= X.meshClip) fail("intrinsic", "set_clip_distance_mesh of an index that is not a constant below the declared array size");
+      X.writeAttrAt(to32(ci->getArgOperand(3)), 8 + (unsigned)i->getZExtValue(), ci->getArgOperand(2));
+    }
+    else if (n == "air.set_index_mesh") {
+      Value *v = ci->getArgOperand(2);
+      if (!v->getType()->isIntegerTy(8)) fail("intrinsic", "set_index_mesh of a non-uchar index");
+      B.CreateCall(X.decl("llvm.nvvm.write.mesh.index.i8", B.getVoidTy(), {X.i32(), B.getInt8Ty()}),
+                   {B.CreateAdd(ci->getArgOperand(1), B.getInt32(4)), v});
+    } else if (n == "air.set_primitive_count_mesh")
+      B.CreateCall(X.decl("llvm.nvvm.write.mesh.index.i32", B.getVoidTy(), {X.i32(), X.i32()}), {B.getInt32(0), ci->getArgOperand(1)});
+    else fail("intrinsic", "mesh call not translated yet: " + n.str());
+  }
+
   // nullptr: lowered and erased (void); otherwise the replacement
   void call(CallInst *ci) {
     Function *f = ci->getCalledFunction();
@@ -1075,7 +1273,12 @@ struct Lower {
       if (flags & (1 | 4)) membar(0);
       if (n == "air.simdgroup.barrier" && !flags) membar(17);
     } else if (n.starts_with("air.simd_") || n.starts_with("air.quad_")) r = simd(ci, n);
-    else if (n == "air.discard_fragment") {
+    else if (n == "air.set_threadgroups_per_grid_mesh_properties") {
+      if (X.stage != "object" || !X.grid) fail("intrinsic", n.str() + " outside an object function");
+      Value *v = ci->getArgOperand(1);
+      if (v->getType() != FixedVectorType::get(X.i32(), 3)) fail("intrinsic", n.str() + " of a grid that is not a uint3");
+      X.taskGrid(B.CreateExtractElement(v, uint64_t(0)), B.CreateExtractElement(v, 1), B.CreateExtractElement(v, 2));
+    } else if (n == "air.discard_fragment") {
       B.CreateCall(X.decl("llvm.nvvm.discard.fragment", B.getVoidTy(), {B.getInt1Ty()}), {B.getTrue()});
       B.CreateCall(X.decl("llvm.nvvm.exit", B.getVoidTy(), {}));
       X.usesDiscard = true;
@@ -1097,6 +1300,7 @@ struct Lower {
                n.starts_with("air.get_array_size_") || n.starts_with("air.get_num_mip_levels_") || n.starts_with("air.get_num_samples_"))
       r = texture(ci, n);
     else if (n == "air.get_read_sampler") r = Constant::getNullValue(ci->getType());
+    else if (n.ends_with("_mesh") || n.contains("_mesh.")) mesh(ci, n);
     else if (n.starts_with("air.pack.") || n.starts_with("air.unpack.")) r = pack(ci, n);
     else if (n.starts_with("air.load.device_coherent.") || n.starts_with("air.load.system_coherent.")) {
       // a coherent load: relaxed atomic at device scope, so it is not served from a stale L1 line
@@ -1263,6 +1467,30 @@ static void retarget(Value *old, Value *nw) {
   }
 }
 
+// the [[payload]] argument (addrspace 6, a cast of the addrspace(3) payload global): its uses take the global itself,
+// and the pointer arithmetic, phis and selects that follow are retyped to addrspace(3), where the threadgroup word
+// lowering (lowerWordAccess) takes them
+static void retypePayload(GlobalVariable *g) {
+  convertUsersOfConstantsToInstructions({g});
+  auto *p3 = g->getType();
+  std::vector<Instruction *> casts;
+  for (User *u : g->users()) if (auto *ac = dyn_cast<AddrSpaceCastInst>(u)) casts.push_back(ac);
+  std::set<Instruction *> done;
+  for (Instruction *ac : casts) {
+    std::vector<Instruction *> work{ac};
+    while (!work.empty()) {
+      Instruction *I = work.back(); work.pop_back();
+      for (User *u : I->users())
+        if (auto *J = dyn_cast<Instruction>(u); J && (isa<GetElementPtrInst>(J) || isa<PHINode>(J) || isa<SelectInst>(J)) &&
+                                                J->getType()->isPointerTy() && J->getType()->getPointerAddressSpace() != 3 && done.insert(J).second) {
+          J->mutateType(p3); work.push_back(J);
+        }
+    }
+    for (Use &U : make_early_inc_range(ac->uses())) U.set(g);
+    ac->eraseFromParent();
+  }
+}
+
 // as2 (Metal constant) values become as1 (global): NVVM has no as2; constant buffers are read through LDG
 static void normalizeAddressSpaces(Ctx &X, Function *F) {
   auto *p1 = PointerType::get(X.C, 1);
@@ -1320,8 +1548,10 @@ static void normalizeAddressSpaces(Ctx &X, Function *F) {
 //    the variable at shared offset 0x100, outside the block the ICD sizes; the threadgroup barrier test then reads 0
 //    (window n5). The accesschain form compiles to the driver's own STS/LDS [R.X4] (CONTRACT.md §11f).
 struct WordBlock {
-  GlobalVariable *g;   // the typed global the access chain starts at
-  unsigned as;         // 1 storage buffer, 3 threadgroup
+  mutable GlobalVariable *g;   // the typed global the access chain starts at
+  unsigned as;                 // 1 storage buffer, 3 threadgroup
+  mutable bool half = false;   // storage buffer retyped { [0 x half] } for halfword stores (lowerWordAccess)
+  mutable unsigned unit = 4;   // threadgroup: 1 or 2 when the block is retyped [N x i8] / [N x i16] for sub-word stores
 };
 // roots: pointer values that point at byte 0 of a block (the storage-buffer base GEPs, the original threadgroup
 // globals); every pointer derived from them through GEP/phi/select is tracked
@@ -1398,7 +1628,7 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
     if (w->as == 1) {
       auto *st = cast<StructType>(T);
       auto f = X.decl("nv.glv.accesschain._p1_i._p1." + st->getName().str() + ".3_i", g->getType(), {g->getType(), st, i32, i32, i32});
-      return B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), idx});
+      return B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), w->half ? B.CreateShl(idx, 1) : idx});
     }
     std::string n = "nv.glv.accesschain._p3_i._p3._a" + std::to_string(cast<ArrayType>(T)->getNumElements()) + "_i.2_i";
     auto f = X.decl(n, g->getType(), {g->getType(), T, i32, i32});
@@ -1414,6 +1644,20 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
     auto f = X.decl("nv.glv.store_p" + std::to_string(w->as) + "_i_i", B.getVoidTy(), {p->getType(), i32, i32, i32, i32, i32, i32});
     B.CreateCall(f, {p, v, B.getInt32(0), B.getInt32(0x7fffffff), B.getInt32(0), B.getInt32(0), UndefValue::get(i32)});
   };
+  // an aligned halfword store (MetalTest's tessFactors: half tessellation factors) in the form NVIDIA's own lowering
+  // gives 16-bit storage (n7 capture 078, the same shader through SPIR-V): an access chain to a half element, then
+  //   store_p1_h_h_i(ptr, half v, 2, INT_MAX, 2, 0, undef)
+  // The compiler places an element by the stride of the global's own type, not by the type operand of the chain (a
+  // { [0 x half] } operand on the { [0 x i32] } block stored at 4 bytes per index), so a block with a halfword store
+  // is retyped { [0 x half] } below and its word chains index 2 * word: same bytes, same 32-bit accesses.
+  auto storeHalf = [&](const WordBlock *w, Value *hidx, Value *v) {
+    GlobalVariable *g = w->g; auto *st = cast<StructType>(g->getValueType()); Type *h = B.getHalfTy();
+    auto f = X.decl("nv.glv.accesschain._p1_h._p1." + st->getName().str() + ".3_i", g->getType(), {g->getType(), st, i32, i32, i32});
+    Value *p = B.CreateCall(f, {g, UndefValue::get(st), B.getInt32(0), B.getInt32(0), hidx});
+    Value *hv = v->getType()->isHalfTy() ? v : B.CreateBitCast(v->getType()->isIntegerTy(16) ? v : B.CreateBitCast(v, B.getInt16Ty()), h);
+    auto fs = X.decl("nv.glv.store_p1_h_h_i", B.getVoidTy(), {p->getType(), h, i32, i32, i32, i32, i32});
+    B.CreateCall(fs, {p, hv, B.getInt32(2), B.getInt32(0x7fffffff), B.getInt32(2), B.getInt32(0), UndefValue::get(i32)});
+  };
   auto wordsType = [&](Type *t, Instruction *I) -> unsigned {
     if (t->isPointerTy() || t->isAggregateType() || (t->isVectorTy() && t->getScalarType()->isPointerTy())) bad(I, "loads or stores a pointer or aggregate");
     uint64_t n = DL.getTypeStoreSize(t);
@@ -1426,12 +1670,93 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
     for (unsigned k = 0; k < w.size(); ++k) v = B.CreateInsertElement(v, w[k], k);
     return B.CreateBitCast(v, t);
   };
+  // in program order (not the pointer-keyed map's), so that the output is the same on every run
   std::vector<Instruction *> mem;
-  for (auto &kv : buf)
-    for (User *u : kv.first->users())
-      if ((isa<LoadInst>(u) && cast<LoadInst>(u)->getPointerOperand() == kv.first) || isa<StoreInst>(u)) mem.push_back(cast<Instruction>(u));
+  for (Instruction &I : instructions(F))
+    if ((isa<LoadInst>(&I) && buf.count(cast<LoadInst>(&I)->getPointerOperand())) ||
+        (isa<StoreInst>(&I) && buf.count(cast<StoreInst>(&I)->getPointerOperand())))
+      mem.push_back(&I);
+  // storage buffers with a halfword store: retype the block { [0 x half] } (see storeHalf)
+  for (Instruction *I : mem) {
+    auto *st = dyn_cast<StoreInst>(I);
+    if (!st) continue;
+    const WordBlock *w = buf[st->getPointerOperand()];
+    if (DL.getTypeStoreSize(st->getValueOperand()->getType()) != 2 || st->getAlign().value() < 2 || w->half) continue;
+    if (w->as != 1) continue;   // threadgroup: retyped to 16/8-bit units below
+    GlobalVariable *old = w->g;
+    auto *ht = StructType::create(X.C, {ArrayType::get(B.getHalfTy(), 0)}, cast<StructType>(old->getValueType())->getName().str() + "H");
+    auto *ng = new GlobalVariable(*F->getParent(), ht, false, old->getLinkage(), UndefValue::get(ht), "", old, GlobalValue::NotThreadLocal, 1);
+    ng->takeName(old); ng->setAlignment(old->getAlign());
+    old->replaceAllUsesWith(ng);
+    for (auto &kv : X.ssboG) if (kv.second == old) kv.second = ng;
+    for (Res &r : X.res) if (r.glob == ng->getName()) r.comp = "f16";  // records: half elements, stride 2
+    old->eraseFromParent();
+    for (auto &kv : buf) if (kv.second->g == old) { kv.second->g = ng; kv.second->half = true; }
+  }
+  // threadgroup blocks with a store narrower than an aligned word (Metal threadgroup half/short/char data): NVIDIA's own
+  // lowering of shared float16_t / uint16_t / uint8_t arrays (its GLSL GLVC, 2026-12-04) types them [N x half|i16|i8]
+  // and reaches them by accesschain._p3_i8._p3._a<N>_i8.2_i + load_i8_p3_i / store_p3_i8_i (i16 likewise), and the
+  // compiler strides a chain by the global's own element type: so such a block is retyped to the smallest unit any of
+  // its accesses needs (the least of size and alignment) and every access becomes whole units of it: STS.U8/U16,
+  // never a read-modify-write of a word another thread may be writing.
+  std::map<const WordBlock *, unsigned> unit;
+  auto accType = [](Instruction *I) { return isa<LoadInst>(I) ? I->getType() : cast<StoreInst>(I)->getValueOperand()->getType(); };
+  auto accPtr = [](Instruction *I) { return isa<LoadInst>(I) ? cast<LoadInst>(I)->getPointerOperand() : cast<StoreInst>(I)->getPointerOperand(); };
+  auto accAlign = [](Instruction *I) { return isa<LoadInst>(I) ? cast<LoadInst>(I)->getAlign().value() : cast<StoreInst>(I)->getAlign().value(); };
+  auto unitOf = [&](Instruction *I) -> unsigned {
+    uint64_t m = std::min<uint64_t>(DL.getTypeStoreSize(accType(I)), accAlign(I));
+    return m >= 4 ? 4 : m >= 2 ? 2 : 1;
+  };
+  for (Instruction *I : mem)
+    if (isa<StoreInst>(I) && buf[accPtr(I)]->as == 3 && unitOf(I) < 4) unit[buf[accPtr(I)]] = 4;
+  for (Instruction *I : mem)
+    if (auto it = unit.find(buf[accPtr(I)]); it != unit.end()) it->second = std::min(it->second, unitOf(I));
+  for (auto &[w, u] : unit) {
+    GlobalVariable *old = w->g;
+    uint64_t bytes = DL.getTypeAllocSize(old->getValueType());
+    auto *at = ArrayType::get(B.getIntNTy(8 * u), bytes / u);
+    auto *ng = new GlobalVariable(*F->getParent(), at, false, old->getLinkage(), UndefValue::get(at), "", old,
+                                  GlobalValue::NotThreadLocal, 3);
+    ng->takeName(old); ng->setAlignment(old->getAlign());
+    old->replaceAllUsesWith(ng); old->eraseFromParent();
+    w->g = ng; w->unit = u;
+  }
+  auto unitPtr = [&](const WordBlock *w, Value *idx) -> Value * {
+    GlobalVariable *g = w->g; auto *T = cast<ArrayType>(g->getValueType()); std::string e = "i" + std::to_string(8 * w->unit);
+    auto f = X.decl("nv.glv.accesschain._p3_" + e + "._p3._a" + std::to_string(T->getNumElements()) + "_" + e + ".2_i", g->getType(),
+                    {g->getType(), T, i32, i32});
+    return B.CreateCall(f, {g, UndefValue::get(T), B.getInt32(0), idx});
+  };
+  // the accesses of a retyped threadgroup block, in units
+  auto unitAccess = [&](Instruction *I, const WordBlock *w, Value *o) {
+    Type *t = accType(I); unsigned n = wordsType(t, I), u = w->unit;
+    if (n % u) bad(I, "accesses a size that is not whole units of its threadgroup block");
+    Type *ut = B.getIntNTy(8 * u); std::string e = "i" + std::to_string(8 * u);
+    Value *idx = u == 1 ? o : B.CreateLShr(o, 1);
+    unsigned k = n / u;
+    if (auto *ld = dyn_cast<LoadInst>(I)) {
+      auto f = X.decl("nv.glv.load_" + e + "_p3_i", ut, {w->g->getType(), i32, i32, i32, i32, i32});
+      std::vector<Value *> v;
+      for (unsigned j = 0; j < k; ++j)
+        v.push_back(B.CreateCall(f, {unitPtr(w, B.CreateAdd(idx, B.getInt32(j))), B.getInt32(0), B.getInt32(0x7fffffff),
+                                     B.getInt32(0), B.getInt32(0), UndefValue::get(i32)}));
+      Value *r = v[0];
+      if (k > 1) { r = UndefValue::get(FixedVectorType::get(ut, k)); for (unsigned j = 0; j < k; ++j) r = B.CreateInsertElement(r, v[j], j); }
+      r = B.CreateBitCast(r, t);
+      ld->replaceAllUsesWith(r); ld->eraseFromParent();
+    } else {
+      auto *st = cast<StoreInst>(I);
+      auto f = X.decl("nv.glv.store_p3_" + e + "_i", B.getVoidTy(), {w->g->getType(), ut, i32, i32, i32, i32, i32});
+      Value *v = B.CreateBitCast(st->getValueOperand(), k > 1 ? (Type *)FixedVectorType::get(ut, k) : ut);
+      for (unsigned j = 0; j < k; ++j)
+        B.CreateCall(f, {unitPtr(w, B.CreateAdd(idx, B.getInt32(j))), k > 1 ? B.CreateExtractElement(v, j) : v, B.getInt32(0),
+                         B.getInt32(0x7fffffff), B.getInt32(0), B.getInt32(0), UndefValue::get(i32)});
+      st->eraseFromParent();
+    }
+  };
   for (Instruction *I : mem) {
     B.SetInsertPoint(I);
+    if (const WordBlock *w = buf[accPtr(I)]; w->as == 3 && w->unit < 4) { unitAccess(I, w, off[accPtr(I)]); continue; }
     if (auto *ld = dyn_cast<LoadInst>(I)) {
       const WordBlock *g = buf[ld->getPointerOperand()]; Value *o = off[ld->getPointerOperand()];
       Type *t = ld->getType(); unsigned n = wordsType(t, I);
@@ -1460,7 +1785,12 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
       auto *st = cast<StoreInst>(I);
       const WordBlock *g = buf[st->getPointerOperand()]; Value *o = off[st->getPointerOperand()];
       Value *v = st->getValueOperand(); unsigned n = wordsType(v->getType(), I);
-      if (n % 4 || st->getAlign().value() < 4) bad(I, "stores less than an aligned 32-bit word (needs 8/16-bit storage)");
+      if (n == 2 && st->getAlign().value() >= 2) {  // one aligned halfword: the driver's 16-bit storage form
+        storeHalf(g, B.CreateLShr(o, 1), v);
+        st->eraseFromParent();
+        continue;
+      }
+      if (n % 4 || st->getAlign().value() < 4) bad(I, "stores less than an aligned 32-bit word or halfword (needs 8-bit storage)");
       Value *idx = B.CreateLShr(o, 2);
       Value *wv = n == 4 ? (v->getType() == i32 ? v : B.CreateBitCast(v, i32)) : B.CreateBitCast(v, FixedVectorType::get(i32, n / 4));
       for (unsigned k = 0; k < n / 4; ++k)
@@ -1475,43 +1805,439 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
   for (Instruction *I : dead) I->eraseFromParent();
 }
 
-int main(int argc, char **argv) {
-  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false; int setOverride = -1;
+// ---- S3 graphics key twin (pb21-pb24) ----
+// The driver takes a vertex binary's donated key only if it was made next to a fragment shader that reads, live, the
+// very components this fragment reads. Which those are is read from an optimized clone of the module (the module that
+// is written is not touched): each surviving llvm.nvvm.read.attribute call, and the components its users extract.
+static unsigned usedComponents(Value *v, unsigned n, int depth = 0) {
+  unsigned m = 0, all = (1u << n) - 1;
+  for (User *u : v->users()) {
+    if (auto *ee = dyn_cast<ExtractElementInst>(u)) {
+      if (ee->use_empty()) continue;
+      if (auto *ci = dyn_cast<ConstantInt>(ee->getIndexOperand())) m |= 1u << ci->getZExtValue(); else return all;
+    } else if (auto *sv = dyn_cast<ShuffleVectorInst>(u)) {
+      if (sv->use_empty()) continue;
+      unsigned sub = depth < 8 ? usedComponents(sv, cast<FixedVectorType>(sv->getType())->getNumElements(), depth + 1) : ~0u;
+      ArrayRef<int> mask = sv->getShuffleMask();
+      for (unsigned i = 0; i < mask.size(); ++i)
+        if ((sub >> i & 1) && mask[i] >= 0) { if (sv->getOperand(0) == v && (unsigned)mask[i] < n) m |= 1u << mask[i];
+                                             else if (sv->getOperand(1) == v && (unsigned)mask[i] >= n) m |= 1u << (mask[i] - n); }
+    } else if (isa<CastInst>(u) && u->getType()->isVectorTy() && depth < 8) {
+      m |= usedComponents(u, n, depth + 1);
+    } else if (!cast<Instruction>(u)->use_empty() || cast<Instruction>(u)->mayHaveSideEffects()) return all;
+  }
+  return m & all;
+}
+// outputMask: the pipeline's fragmentOutputMask (4 bits per render target, component c of target t at bit 4t + c; pb32:
+// the color write mask of each attachment within its format's components). NVIDIA's compiler drops the writes it
+// excludes and then whatever only fed them, and the vertex stage's dead outputs follow the inputs still read (pb32 c002:
+// a red-green mask leaves the z and w of every varying dead), so the twin is computed the same way
+static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsigned, Ctx::FragIn> &fragIn, uint32_t outputMask,
+                                air2nvvm_info *info = nullptr) {
+  std::unique_ptr<Module> c = CloneModule(M);
+  for (Function &f : *c) {
+    if (!f.getName().starts_with("llvm.nvvm.write.render.target.comp.")) continue;
+    for (User *u : make_early_inc_range(f.users())) {
+      auto *call = dyn_cast<CallInst>(u);
+      auto *rt = call ? dyn_cast<ConstantInt>(call->getArgOperand(0)) : nullptr, *cp = call ? dyn_cast<ConstantInt>(call->getArgOperand(1)) : nullptr;
+      if (rt && cp && rt->getZExtValue() < 8 && !(outputMask >> (4 * rt->getZExtValue() + cp->getZExtValue()) & 1)) call->eraseFromParent();
+    }
+  }
+  {
+    LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
+    PassBuilder pb;
+    pb.registerModuleAnalyses(mam); pb.registerCGSCCAnalyses(cam); pb.registerFunctionAnalyses(fam);
+    pb.registerLoopAnalyses(lam); pb.crossRegisterProxies(lam, fam, cam, mam);
+    ModulePassManager mpm = pb.buildPerModuleDefaultPipeline(OptimizationLevel::O2);
+    mpm.run(*c, mam);
+  }
+  std::map<unsigned, unsigned> reads;   // slot -> components
+  unsigned fragCoord = 0, pointCoord = 0, builtins = 0;
+  for (Function &f : *c) {
+    StringRef nm = f.getName();
+    bool attr = nm.starts_with("llvm.nvvm.read.attribute."), sreg = nm == "llvm.nvvm.read.sreg.i32";
+    if (!attr && !sreg) continue;
+    for (User *u : f.users()) {
+      auto *call = dyn_cast<CallInst>(u);
+      if (!call || call->use_empty()) continue;
+      auto arg = [&](unsigned i) { auto *ci = dyn_cast<ConstantInt>(call->getArgOperand(i)); return ci ? (int64_t)ci->getZExtValue() : -1; };
+      if (sreg) { if (arg(0) == 2) builtins |= 4; continue; }   // sample index
+      int64_t kind = arg(0), slot = arg(1);
+      unsigned n = call->getType()->isVectorTy() ? cast<FixedVectorType>(call->getType())->getNumElements() : 1;
+      unsigned m = n > 1 ? usedComponents(call, n) : 1;
+      if (!m) continue;
+      if (kind == 0 && slot == 0) fragCoord |= m;
+      else if (kind == 4 && slot == 7) pointCoord |= m;
+      else if (kind == 2 && slot == 17) builtins |= 1;
+      else if (kind == 2 && slot == 4) builtins |= 8;
+      else if (kind == 2 && slot == 2) builtins |= 2;   // primitive id (NVG_S3_TWIN_PRIMITIVE_ID)
+      else if (kind == 2 && slot == 5) builtins |= 16;
+      else if ((kind == 0 || kind == 4) && slot >= (int64_t)kUserSlotBase) reads[(unsigned)slot] |= m;
+      else fail("legalization", "fragment twin: attribute read (" + Twine(kind) + ", " + Twine(slot) + ") of no known input");
+    }
+  }
+  (void)entry;
+  std::string j; raw_string_ostream js(j);
+  js << "{\"inputs\":[";
+  bool first = true;
+  for (auto &[slot, m] : reads) {
+    auto it = fragIn.find(slot);
+    if (it == fragIn.end()) fail("legalization", "fragment twin: slot " + Twine(slot) + " read but not an input");
+    js << (first ? "" : ",") << "{\"location\":" << slot - kUserSlotBase << ",\"size\":" << it->second.size << ",\"read\":" << m
+       << ",\"type\":" << it->second.type << ",\"interp\":" << it->second.interp << ",\"aux\":" << (it->second.centroid ? 1 : 0) << "}";
+    first = false;
+    if (info) {
+      if (info->n_twin >= 32) fail("legalization", "fragment twin: more than 32 inputs read");
+      info->twin[info->n_twin++] = {(uint8_t)(slot - kUserSlotBase), (uint8_t)it->second.size, (uint8_t)m, (uint8_t)it->second.type,
+                                    (uint8_t)it->second.interp, (uint8_t)(it->second.centroid ? 1 : 0)};
+    }
+  }
+  if (info) { info->has_twin = 1; info->frag_coord = (uint8_t)fragCoord; info->point_coord = (uint8_t)pointCoord; info->builtins = builtins; }
+  js << "],\"frag_coord\":" << fragCoord << ",\"point_coord\":" << pointCoord << ",\"builtins\":" << builtins << "}";
+  return js.str();
+}
+
+// ---- GLVC writer (--glvc): the container NVIDIA's GLVDeserializeGLVC takes, written here instead of by
+// tools/air2glvc.py + tools/dp_template.py apply, byte for byte what those two write (tools/check_glvc_writer.sh):
+// the stage template lowered by NVIDIA's own compiler (templates/), the epi/glvlo fields of this module, the type
+// records of its resources (tools/glvc_records.py), and dp/cgopts from the execution model's device template
+// (interpose/dp-templates/model-<m>.yaml) with this shader's keys. The pipeline-state keys stay the template's: the
+// pipeline puts its own in (metal/core nvg_glvc_with_state). No Python and no driver GLVC: what NVGMetal links.
+namespace glvcw {
+static const uint32_t FF = 0xffffffffu;
+static const uint32_t USED = 0x400000, VAR = 0x100000, READONLY = 0x2000000;
+static const uint32_t CLS_HANDLE = 0x1, CLS_UBO = 0x11, CLS_UBO_MEMBER = 0x201, CLS_SSBO = 0x18, CLS_SSBO_MEMBER = 0x208,
+                      CLS_PUSH = 0x2010, CLS_PUSH_MEMBER = 0x2200, CLS_SHARED = 0x20000;
+static const uint32_t TY_U32 = 0x19, TY_I64 = 0x21 /* u64, as glvc_records.TY_I64 */, TY_F16 = 0x25, TY_SAMPLER = 0x8b;
+static const char *const kDims[] = {"1d", "2d", "3d", "cube", "rect", "2dms", "buffer", "1darray", "2darray", "cubearray", "2dmsarray"};
+static const char *const kDepthDims[] = {"1d", "2d", "cube", "rect", "1darray", "2darray", "cubearray"};
+typedef std::array<uint32_t, 66> Rec;
+
+static uint32_t dimIndex(const std::string &d, const char *const *t, size_t n) {
+  for (size_t i = 0; i < n; ++i) if (d == t[i]) return (uint32_t)i;
+  fail("resource", "GLVC record: dimension " + d);
+}
+static uint32_t compBase(const std::string &c, uint32_t f, uint32_t i, uint32_t u) {
+  if (c.empty() || c == "f") return f;
+  if (c == "i") return i;
+  if (c == "u") return u;
+  fail("resource", "GLVC record: component type " + c);
+}
+static uint32_t textureType(const std::string &d, const std::string &c) { return compBase(c, 0xad, 0xb8, 0xc3) + dimIndex(d, kDims, 11); }
+static uint32_t imageType(const std::string &d, const std::string &c) { return compBase(c, 0x8c, 0x97, 0xa2) + dimIndex(d, kDims, 11); }
+static uint32_t depthType(const std::string &d) { return 0x6e + dimIndex(d, kDepthDims, 7); }
+
+struct Records {
+  std::vector<Rec> recs; std::vector<bool> bound;
+  Rec blank() const {
+    Rec w{}; for (int i : {14, 15, 17, 18, 19, 20, 24, 35, 36, 45, 51}) w[i] = FF;
+    w[0] = (uint32_t)recs.size(); return w;
+  }
+  void add(const Rec &w, bool b) { recs.push_back(w); bound.push_back(b); }
+  void u64Table(uint32_t set, uint32_t binding, uint32_t n) {
+    Rec b = blank(); b[1] = 1; b[2] = VAR | USED | CLS_UBO; b[12] = binding; b[21] = set; b[22] = 8 * n; b[26] = 1; add(b, true);
+    Rec m = blank(); m[1] = 2; m[2] = USED | CLS_UBO_MEMBER; m[12] = binding; m[21] = set; m[22] = 8 * n; m[26] = n; m[30] = n; m[19] = 0; add(m, false);
+    Rec e = blank(); e[2] = USED | CLS_UBO_MEMBER; e[12] = binding; e[21] = set; e[22] = 8; e[23] = 8; e[34] = TY_I64; add(e, false);
+  }
+  void ssboWords(uint32_t set, uint32_t binding, bool readonly, bool half) {
+    uint32_t ro = readonly ? READONLY : 0, size = half ? 2 : 4, ty = half ? TY_F16 : TY_U32;
+    Rec b = blank(); b[1] = 1; b[2] = VAR | USED | ro | CLS_SSBO; b[12] = binding; b[21] = set; b[22] = size; b[26] = 1; add(b, true);
+    Rec m = blank(); m[1] = 2; m[2] = USED | ro | 0x40 | CLS_SSBO_MEMBER; m[12] = binding; m[21] = set; m[22] = size; m[26] = 1; m[30] = 1; m[19] = 0; add(m, false);
+    Rec e = blank(); e[2] = USED | ro | CLS_SSBO_MEMBER; e[12] = binding; e[21] = set; e[22] = size; e[23] = size; e[34] = ty; add(e, false);
+  }
+  void pushStruct(uint32_t n, uint32_t usedMask) {
+    Rec b = blank(); b[1] = 1; b[2] = VAR | USED | CLS_PUSH; b[12] = 0; b[21] = FF; b[35] = 0; b[22] = 4 * n; b[26] = n; add(b, true);
+    for (uint32_t i = 0; i < n; ++i) {
+      Rec m = blank(); uint32_t mu = (!usedMask || (i < 32 && (usedMask >> i & 1))) ? USED : 0;
+      m[2] = mu | CLS_PUSH_MEMBER; m[10] = i; m[13] = 4 * i; m[19] = 4 * i; m[21] = FF; m[22] = 4; m[23] = 4; m[26] = 1; m[34] = TY_U32; m[35] = 0;
+      add(m, false);
+    }
+  }
+  void sharedArray(uint32_t count, uint32_t elemTy, uint32_t elemSize) {
+    Rec a = blank(); a[1] = 2; a[2] = VAR | USED | CLS_SHARED; a[12] = FF; a[21] = FF; a[22] = elemSize * count; a[26] = count; a[30] = count; add(a, true);
+    Rec e = blank(); e[2] = USED | CLS_SHARED; e[12] = FF; e[21] = FF; e[22] = elemSize; e[23] = elemSize; e[34] = elemTy; add(e, false);
+  }
+  // a task payload (object/mesh [[payload]]): NVIDIA's records of a uint[N] taskPayloadSharedEXT (pb37, CPU lowerings
+  // of task and mesh): the threadgroup array's two records with class 0 and word 3 = 0x80 (the payload storage). The
+  // element carries the placement the ICD gives a payload member after Lower (pb35's ICD GLVCs, task and mesh: w26 = 5,
+  // w29 = 0x20 + its offset; the task header holds 0x00-0x1f): the array at 0x20. Without it the compiler drops the
+  // payload stores (CPU compile of the oracle's own GLVC); with it the array's words go to ISBEWR [0x20 + 4i], the
+  // driver's own SASS for pb35's struct payload.
+  void payloadArray(uint32_t count, uint32_t elemTy, uint32_t elemSize) {
+    Rec a = blank(); a[1] = 2; a[2] = VAR | USED; a[3] = 0x80; a[12] = FF; a[21] = FF; a[22] = elemSize * count; a[26] = count; a[30] = count; add(a, true);
+    Rec e = blank(); e[2] = USED; e[3] = 0x80; e[12] = FF; e[21] = FF; e[22] = elemSize; e[23] = elemSize; e[26] = 5; e[29] = 0x20; e[34] = elemTy; add(e, false);
+  }
+  void handle(uint32_t ty, uint32_t set, uint32_t binding) {
+    Rec w = blank(); w[2] = VAR | USED | CLS_HANDLE; w[12] = binding; w[21] = set; w[22] = 4; w[23] = 4; w[34] = ty; add(w, true);
+  }
+  void heap(uint32_t ty, uint32_t set, uint32_t binding, bool image, bool compute) {
+    Rec a = blank(); a[1] = 2; a[2] = VAR | USED | 0x40 | CLS_HANDLE; a[12] = binding; a[21] = set; a[22] = 4; a[26] = 1; a[30] = 1; add(a, true);
+    Rec e = blank(); e[2] = USED | CLS_HANDLE; e[12] = binding; e[21] = set; e[22] = 4; e[23] = 4; e[34] = ty;
+    if (image) { e[30] = 0x2000; e[32] = compute ? 1 : 0; }
+    e[37] = 0x100; add(e, false);
+  }
+  std::string tables() const {
+    std::vector<Rec> all = recs;
+    Rec a = blank(), b = blank();
+    for (Rec *w : {&a, &b}) { (*w)[0] = 0; (*w)[10] = FF; (*w)[12] = FF; (*w)[13] = FF; (*w)[16] = 0; (*w)[21] = FF; }
+    a[1] = 2; a[2] = 0x40; a[26] = 1; b[22] = 1;
+    all.push_back(a); all.push_back(b);
+    std::string out(1, '\0');
+    for (const Rec &w : all) for (uint32_t v : w) for (int k = 0; k < 4; ++k) out.push_back((char)(v >> (8 * k) & 0xff));
+    return out;
+  }
+};
+
+static Records records(const std::vector<Res> &res, const std::string &stage) {
+  Records r;
+  for (const Res &x : res) {
+    const std::string &k = x.kind;
+    if (k == "table") r.u64Table(x.set, x.binding, x.bytes / 8 ? x.bytes / 8 : 31);
+    else if (k == "texheap") r.heap(x.depth ? depthType(x.dim) : textureType(x.dim, x.comp), x.set, x.binding, true, stage == "kernel");
+    else if (k == "smpheap") r.heap(TY_SAMPLER, x.set, x.binding, false, false);
+    else if (k == "ssbo") r.ssboWords(x.set, x.binding, x.readonly, x.comp == "f16");
+    else if (k == "push") r.pushStruct(x.bytes / 4, x.slot);
+    else if (k == "texture") r.handle(x.depth ? depthType(x.dim) : textureType(x.dim, x.comp), x.set, x.binding);
+    else if (k == "image") r.handle(imageType(x.dim, x.comp), x.set, x.binding);
+    else if (k == "sampler") r.handle(TY_SAMPLER, x.set, x.binding);
+    else if (k == "input_attachment") r.handle(0, x.set, x.binding);
+    else if (k == "shared" || k == "payload") {
+      uint32_t unit = x.comp == "u8" ? 1 : x.comp == "u16" ? 2 : 4;
+      if (x.bytes % unit) fail("resource", "GLVC record: threadgroup block " + x.glob + " is not whole units");
+      (r.*(k == "shared" ? &Records::sharedArray : &Records::payloadArray))(x.bytes / unit, unit == 1 ? 0x09 : unit == 2 ? 0x11 : TY_U32, unit);
+    } else fail("resource", "GLVC record: resource kind " + k);
+  }
+  return r;
+}
+
+static std::string readFile(const std::string &p) {
+  auto b = MemoryBuffer::getFile(p, /*IsText=*/false, /*RequiresNullTerminator=*/false);
+  if (!b) fail("stage", "cannot read " + p);
+  return (*b)->getBuffer().str();
+}
+
+// Python's str.splitlines() for text with only \n line ends, and its join
+static std::vector<std::string> lines(const std::string &s) {
+  std::vector<std::string> v; size_t i = 0;
+  while (i < s.size()) { size_t e = s.find('\n', i); if (e == std::string::npos) { v.push_back(s.substr(i)); break; } v.push_back(s.substr(i, e - i)); i = e + 1; }
+  return v;
+}
+static bool lineStart(const std::string &y, size_t p) { return p == 0 || y[p - 1] == '\n'; }
+// re.search(r'^(\s*KEY:\s*).*$', y, re.M) -> [value start, line end)
+static bool fieldAt(const std::string &y, const std::string &key, size_t &vs, size_t &ve, size_t &colon) {
+  for (size_t p = 0; p < y.size(); p = y.find('\n', p) == std::string::npos ? y.size() : y.find('\n', p) + 1) {
+    size_t q = p;
+    while (q < y.size() && isspace((unsigned char)y[q])) ++q;   // \s* may run over blank lines, as in Python
+    if (y.compare(q, key.size(), key) || q + key.size() >= y.size() || y[q + key.size()] != ':') continue;
+    colon = q + key.size();
+    size_t v = colon + 1;
+    while (v < y.size() && isspace((unsigned char)y[v])) ++v;
+    size_t e = y.find('\n', v); if (e == std::string::npos) e = y.size();   // `.*$`: the rest of the line \s* ended on
+    vs = v; ve = e; return true;
+  }
+  return false;
+}
+static void setField(std::string &y, const std::string &key, const std::string &val) {
+  size_t vs, ve, c;
+  if (!fieldAt(y, key, vs, ve, c)) fail("stage", "GLVC template has no " + key);
+  y.replace(vs, ve - vs, val);
+}
+// glvc_splice.section: ^KEY:.*\n then lines that are empty or start with a space, each with its \n
+static bool section(const std::string &y, const std::string &key, size_t &a, size_t &z) {
+  for (size_t p = 0; p < y.size();) {
+    if (lineStart(y, p) && !y.compare(p, key.size() + 1, key + ":")) {
+      size_t e = y.find('\n', p); if (e == std::string::npos) return false;
+      size_t q = e + 1;
+      for (;;) {
+        if (q < y.size() && y[q] == '\n') { q += 1; continue; }
+        if (q < y.size() && y[q] == ' ') { size_t n = y.find('\n', q); if (n == std::string::npos) break; q = n + 1; continue; }
+        break;
+      }
+      a = p; z = q; return true;
+    }
+    size_t n = y.find('\n', p); if (n == std::string::npos) break; p = n + 1;
+  }
+  return false;
+}
+// dp_template.blocks: the section's top-level keys in order, each with its continuation lines, joined by \n
+static std::vector<std::pair<std::string, std::string>> blocks(const std::string &sec) {
+  std::vector<std::pair<std::string, std::string>> out;
+  std::vector<std::string> ls = lines(sec);
+  for (size_t i = 1; i < ls.size(); ++i) {
+    const std::string &l = ls[i];
+    size_t j = 2;
+    bool key = l.size() > 3 && l[0] == ' ' && l[1] == ' ' && (isalpha((unsigned char)l[2]) || l[2] == '_');
+    if (key) { while (j < l.size() && (isalnum((unsigned char)l[j]) || l[j] == '_')) ++j; key = j < l.size() && l[j] == ':'; }
+    if (key) out.push_back({l.substr(2, j - 2), l});
+    else if (!out.empty()) out.back().second += "\n" + l;
+  }
+  return out;
+}
+static std::string hex(uint64_t v, int w) { char b[32]; snprintf(b, sizeof b, "0x%0*llX", w, (unsigned long long)v); return b; }
+
+// dp_template.cta_reg_targets
+static std::vector<unsigned> ctaRegTargets(unsigned threads) {
+  unsigned warps = threads ? (threads + 31) / 32 : 1; if (!warps) warps = 1;
+  unsigned n = std::min(24u, 48 / warps);
+  std::vector<unsigned> r;
+  for (unsigned k = 1; k <= n; ++k) { unsigned part = (warps * k + 3) / 4; r.push_back(std::min(255u, (16384 / (32 * part)) / 8 * 8)); }
+  return r;
+}
+
+struct Opts { std::string templates, dpTemplates, opt, tess; };
+
+static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
+  static const std::map<std::string, std::pair<const char *, int>> stage = {
+      {"vertex", {"vert", 0}}, {"fragment", {"frag", 4}}, {"kernel", {"comp", 5}}, {"mesh", {"mesh", 5268}}, {"object", {"task", 5267}}};
+  auto st = stage.find(X.stage);
+  if (st == stage.end()) fail("stage", "GLVC writer: stage " + X.stage);
+  std::string tname = X.patch.empty() ? st->second.first : "tese";
+  int model = X.patch.empty() ? st->second.second : 2;
+  std::string t = o.templates + "/" + tname;
+  std::string hdr = readFile(t + ".hdr"), y = readFile(t + ".yaml");
+  while (!y.empty() && y.back() == '\0') y.pop_back();
+  if (hdr.size() != 24) fail("stage", "GLVC template header " + t + ".hdr");
+  auto tf = [](bool b) { return std::string(b ? "true" : "false"); };
+  if (X.stage == "kernel" || X.stage == "mesh" || X.stage == "object") {
+    setField(y, "localSizeX", std::to_string(X.local[0])); setField(y, "localSizeY", std::to_string(X.local[1]));
+    setField(y, "localSizeZ", std::to_string(X.local[2]));
+    setField(y, "usesControlBarrier", tf(X.usesBarrier)); setField(y, "usesWorkgroupScopedMemory", tf(X.usesShared));
+    setField(y, "usesNumWorkgroups", tf(X.usesNumGroups));
+  }
+  if (X.stage == "mesh") {
+    static const std::map<std::string, int> mode = {{"point", 0}, {"line", 1}, {"triangle", 4}};
+    auto m = mode.find(X.meshTopo); if (m == mode.end()) fail("stage", "GLVC writer: mesh topology " + X.meshTopo);
+    setField(y, "outputVertices", std::to_string(X.meshNV)); setField(y, "outputPrimitives", std::to_string(X.meshNP));
+    setField(y, "mode", std::to_string(m->second));
+  }
+  setField(y, "usesSubgroupInsts", tf(X.usesSubgroup)); setField(y, "usesFragmentDiscard", tf(X.usesDiscard));
+  if (X.stage == "vertex") setField(y, "usesInstanceIndex", tf(X.usesInstance));
+  if (!X.patch.empty()) {
+    if (X.patch != "quad" && X.patch != "triangle") fail("stage", "GLVC writer: " + X.patch + " patch");
+    setField(y, "mode", X.patch == "quad" ? "7" : "4");
+    if (!o.tess.empty()) {
+      size_t c = o.tess.find(','); if (c == std::string::npos) fail("stage", "--tess spacing,order");
+      setField(y, "tessSpacing", o.tess.substr(0, c)); setField(y, "vertexOrder", o.tess.substr(c + 1));
+    }
+  }
+  if (!o.opt.empty()) setField(y, "glvOptLevel", "NVVM_OPT_LEVEL_" + o.opt);
+  Records r = records(X.res, X.stage);
+  {  // glvc_records.with_yaml_lists
+    std::vector<std::string> ls, all = lines(y);
+    if (!y.empty() && y.back() == '\n') all.push_back("");   // Python's split('\n') keeps the last empty piece
+    for (auto &l : all) if (l.compare(0, 13, "valueBindings") && l.compare(0, 14, "TypeIdBindings")) ls.push_back(l);
+    size_t dots = 0; while (dots < ls.size() && ls[dots] != "...") ++dots;
+    if (dots == ls.size()) fail("stage", "GLVC template YAML has no document end");
+    std::string vb;
+    for (size_t i = 0; i < r.bound.size(); ++i) if (r.bound[i]) vb += (vb.empty() ? "" : ", ") + std::to_string(i);
+    std::string ny;
+    for (size_t i = 0; i < dots; ++i) ny += (i ? "\n" : "") + ls[i];
+    ny += "\nvalueBindings:   [ " + vb + " ]\nTypeIdBindings:  [ ]\nTypeIdBindingsTIDs: [ ]\n";
+    for (size_t i = dots; i < ls.size(); ++i) ny += (i > dots ? "\n" : "") + ls[i];
+    y = ny;
+  }
+  // dp_template.own: dp and cgopts from the device template, with our shader keys
+  std::string dt = readFile(o.dpTemplates + "/model-" + std::to_string(model) + ".yaml");
+  SHA256 h; h.update(ArrayRef<uint8_t>((const uint8_t *)bc.data(), bc.size()));
+  std::array<uint8_t, 32> d = h.final();
+  uint64_t h0 = 0, h1 = 0; for (int i = 0; i < 8; ++i) { h0 = h0 << 8 | d[i]; h1 = h1 << 8 | d[8 + i]; }
+  uint32_t shared = 0;
+  for (const Rec &w : r.recs) if ((w[2] & 0xffff) == 0 && (w[2] & CLS_SHARED) && (w[2] & VAR) && w[1] == 2) shared += w[22];
+  for (const char *s : {"dp", "cgopts"}) {
+    size_t ta, tz, oa, oz;
+    if (!section(dt, s, ta, tz)) fail("stage", std::string("device template has no ") + s);
+    std::map<std::string, std::string> ob;
+    if (section(y, s, oa, oz)) for (auto &b : blocks(y.substr(oa, oz - oa))) ob.insert(b);
+    std::string text = s; text += ":";
+    for (auto &b : blocks(dt.substr(ta, tz - ta))) {
+      std::string v = b.second; const std::string &k = b.first;
+      if ((k == "glvSOLIDVersion" || k == "canReplaceConstantDepth") && ob.count(k)) v = ob[k];
+      else if (!strcmp(s, "dp") && (k == "shaderModuleHash" || k == "appHash")) v = "  " + k + ": " + hex(k == "shaderModuleHash" ? h0 : h1, 16);
+      else if (!strcmp(s, "cgopts") && k == "totalSharedMemory") v = "  totalSharedMemory: " + hex(shared, 8);
+      else if (!strcmp(s, "cgopts") && (k == "numCtaRegTargets" || k == "ctaRegTargets") && model == 5) {
+        size_t vs, ve, c; unsigned ls[3] = {1, 1, 1}; const char *names[3] = {"localSizeX", "localSizeY", "localSizeZ"};
+        for (int i = 0; i < 3; ++i) { if (!fieldAt(y, names[i], vs, ve, c)) fail("stage", "no localSize"); ls[i] = (unsigned)std::stoul(y.substr(c + 1, ve - c - 1), nullptr, 0); }
+        std::vector<unsigned> regs = ctaRegTargets(ls[0] * ls[1] * ls[2]);
+        if (k == "numCtaRegTargets") v = "  numCtaRegTargets: " + hex(regs.size(), 8);
+        else { v = "  ctaRegTargets:"; for (unsigned x : regs) v += "\n    - " + std::to_string(x); }
+      }
+      text += "\n" + v;
+    }
+    text += "\n";
+    size_t a, z;
+    if (section(y, s, a, z)) y.replace(a, z - a, text); else y += text;
+  }
+  for (auto kv : {std::make_pair("glvOptLevel", "NVVM_OPT_LEVEL_2"), std::make_pair("glvDebugInfoLevel", "NVVM_DEBUG_INFO_NONE")}) {
+    size_t vs, ve, c;
+    if (fieldAt(y, kv.first, vs, ve, c)) y.replace(c + 1, ve - c - 1, std::string(" ") + kv.second);
+  }
+  std::string tb = r.tables();
+  auto put32 = [&](size_t off, uint32_t v) { for (int k = 0; k < 4; ++k) hdr[off + k] = (char)(v >> (8 * k) & 0xff); };
+  put32(4, (uint32_t)r.recs.size()); put32(8, 2); put32(12, (uint32_t)bc.size());
+  return hdr + y + tb + bc;
+}
+}  // namespace glvcw
+
+// The translation, for the command (io NULL: files) and the library (io: the AIR in memory, every output in memory;
+// argv[1..] the command's options without the input, -o, --glvc or --reflect paths). Each call has its own context.
+static int run(int argc, const char *const *argv, Io *io) {
+  std::unique_ptr<LLVMContext> ownC = std::make_unique<LLVMContext>();
+  bool linkAuto = false;
+  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
   std::map<std::string, std::string> opt;
   Ctx *Xp = nullptr;
   std::string stageForJson;
   try {
-    std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg; unsigned amplification = 1;
+    std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg; unsigned amplification = 1;
+    std::string glvcPath; glvcw::Opts glvcOpts;
+    uint32_t outputMask = 0xffffffffu;  // --output-mask: the pipeline's fragmentOutputMask, for the fragment twin
     for (int i = 1; i < argc; ++i) {
       std::string a = argv[i];
       auto next = [&]() -> std::string { if (i + 1 >= argc) fail("stage", "missing value for " + a); return argv[++i]; };
       if (a == "-o") out = next();
       else if (a == "--link") linkArg = next();
+      else if (a == "--link-auto") linkAuto = true;
       else if (a == "--entry") entryName = next();
       else if (a == "--local-size") localArg = next();
       else if (a == "--tg-len") tgArg = next();
       else if (a == "--fc") fcArg = next();
       else if (a == "--reflect") reflectPath = next();
+      else if (a == "--glvc") glvcPath = next();
+      else if (a == "--templates") glvcOpts.templates = next();
+      else if (a == "--dp-templates") glvcOpts.dpTemplates = next();
+      else if (a == "--opt") glvcOpts.opt = next();
+      else if (a == "--tess") glvcOpts.tess = next();
       else if (a == "--set") setOverride = std::stoi(next());
       else if (a == "--classify") classify = true;
       else if (a == "--fc-default") fcDefault = true;
       else if (a == "--amplification") amplification = std::stoul(next());
+      else if (a == "--output-mask") outputMask = (uint32_t)std::stoul(next(), nullptr, 0);
       else if (a == "--buffers") { std::string v = next(); if (v != "ssbo" && v != "table") fail("stage", "--buffers ssbo|table"); buffersArg = v; }
       else if (a == "--ssbo") ssboArg = next();
+      else if (a == "--tex-heap") texHeap = true;
+      else if (a == "--static-sampler-base") staticSmpBase = std::stoul(next());
+      else if (a == "--visible") visibleArg = next();
       else in = a;
     }
+    if (io) {
+      if (!in.empty() || out != "-" || !glvcPath.empty() || !reflectPath.empty() || classify)
+        fail("stage", "the library takes the AIR in memory and returns every output: no input, -o, --glvc, --reflect or --classify");
+      in = "<air>";
+    }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
-                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify] [--fc-default] [--amplification n] "
-                                  "[--buffers ssbo|table] [--ssbo n,..]");
-    static LLVMContext C;
-    std::unique_ptr<Module> Mp = loadModule(in, entryName, C);
+                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--link-auto] [--set s] [--classify] [--fc-default] [--amplification n] [--output-mask m] "
+                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] [--visible f,..] "
+                                  "[--glvc out.glvc --templates dir --dp-templates dir [--opt n] [--tess spacing,order]]");
+    LLVMContext &C = *ownC;
+    std::unique_ptr<Module> Mp = loadModule(in, entryName, C, io);
     Module &M = *Mp;
-    static Ctx *keep; keep = new Ctx(M); Ctx &X = *keep; Xp = keep;
+    std::unique_ptr<Ctx> keep = std::make_unique<Ctx>(M); Ctx &X = *keep; Xp = keep.get();
     auto splitList = [](StringRef s, auto fn) {
       for (StringRef rest = s; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; auto [k, v] = item.rsplit('='); fn(k.str(), v.str()); }
     };
     splitList(linkArg, [&](std::string k, std::string v) { X.link[k] = std::stoul(v); });
+    X.linkAuto = linkAuto;
     splitList(tgArg, [&](std::string k, std::string v) { X.tgLen[std::stoul(k)] = std::stoul(v); });
     splitList(fcArg, [&](std::string k, std::string v) { X.fcVal[std::stoul(k)] = v; });
     X.amplification = amplification;
@@ -1531,14 +2257,35 @@ int main(int argc, char **argv) {
     }
     if (!desc) fail("stage", "no AIR entry " + entryName);
     stageForJson = X.stage; entryName = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue())->getName().str();
-    if (X.stage != "kernel" && X.stage != "vertex" && X.stage != "fragment")
-      fail("stage", X.stage + " functions are not translated yet (mesh/object/intersection/visible)");
+    if (X.stage != "kernel" && X.stage != "vertex" && X.stage != "fragment" && X.stage != "mesh" && X.stage != "object")
+      fail("stage", X.stage + " functions are not translated yet (intersection/visible)");
+    if ((X.stage == "mesh" || X.stage == "object") && localArg.empty())  // Metal sets threadsPerMesh/ObjectThreadgroup at the draw, NVIDIA compiles it in
+      fail("metadata", "a " + X.stage + " function needs --local-size (the pipeline's threads per " + X.stage + " threadgroup)");
+    if (X.stage == "vertex" && desc->getNumOperands() > 3)  // !{"air.patch", !"quad", !"air.patch_control_point", i32 4}
+      if (auto *pn = dyn_cast<MDNode>(desc->getOperand(3)); pn && has(pn, "air.patch")) {
+        X.patch = afterStr(pn, "air.patch"); X.patchCP = (unsigned)after(pn, "air.patch_control_point", 0);
+        if (X.patch != "quad" && X.patch != "triangle") fail("metadata", "a [[patch(" + X.patch + ")]] post-tessellation vertex function");
+      }
     X.set = setOverride >= 0 ? setOverride : X.stage == "fragment" ? 1 : 0;
     X.allSsbo = buffersArg == "ssbo";
     for (StringRef rest = ssboArg; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; if (!item.empty()) X.ssboIdx.insert(std::stoul(item.str())); }
     auto *air = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue());
     MDNode *outs = X.stage == "kernel" ? nullptr : cast<MDNode>(desc->getOperand(1));
     auto *ins = cast<MDNode>(desc->getOperand(2));
+    X.texHeap = texHeap; X.staticSmpBase = staticSmpBase;
+    if (texHeap)  // the address table must cover entry 64+n of every sampled texture
+      for (const MDOperand &op : ins->operands()) {
+        auto *n = cast<MDNode>(op);
+        bool tex = false, wr = false; int loc = -1;
+        for (unsigned i = 0; i + 1 < n->getNumOperands(); ++i) {
+          auto *ms = dyn_cast<MDString>(n->getOperand(i));
+          if (!ms) continue;
+          if (ms->getString() == "air.texture") tex = true;
+          if (ms->getString() == "air.write" || ms->getString() == "air.read_write") wr = true;
+          if (ms->getString() == "air.location_index") loc = (int)mdint(n->getOperand(i + 1));
+        }
+        if (tex && !wr && loc >= 0) X.tableN = std::max(X.tableN, 64u + (unsigned)loc + 1);
+      }
 
     // ---- function constants: the value replaces every load of its initializer global ----
     if (NamedMDNode *fcs = M.getNamedMetadata("air.function_constants")) {
@@ -1611,6 +2358,76 @@ int main(int argc, char **argv) {
       for (Function *f : ctorFns) { f->removeDeadConstantUsers(); if (f->use_empty()) f->eraseFromParent(); }
     }
 
+    // ---- visible function tables ----
+    // air.get_function_pointer_visible_function_table(table, i) gives a pointer the caller calls indirectly. NVIDIA's
+    // compiler gets one function with no function pointers, so (as MetalTest's SPIR-V translator does, n7 capture
+    // 099) the table is a buffer of 64-bit entries holding a function's id, 1 + its position among the visible
+    // functions linked into the pipeline (--visible f,g,..; by default every !air.visible function in module order),
+    // and each indirect call becomes a switch over those ids with a direct call per case, inlined later. An id that
+    // names no linked function (an empty or foreign entry: undefined in Metal) gives the zero value, as there.
+    if (Function *gfp = M.getFunction("air.get_function_pointer_visible_function_table")) {
+      std::vector<Function *> vis;
+      if (!visibleArg.empty()) {
+        for (StringRef rest = visibleArg; !rest.empty();) {
+          auto [item, tail] = rest.split(','); rest = tail;
+          Function *f = M.getFunction(item);
+          if (!f || f->isDeclaration()) fail("metadata", "--visible names no function defined here: " + item.str());
+          vis.push_back(f);
+        }
+      } else if (NamedMDNode *nm = M.getNamedMetadata("air.visible")) {
+        for (MDNode *n : nm->operands())
+          if (auto *f = dyn_cast_or_null<Function>(cast<ValueAsMetadata>(n->getOperand(0))->getValue()->stripPointerCasts())) vis.push_back(f);
+      }
+      IRBuilder<> VB(C);
+      for (User *u : make_early_inc_range(gfp->users())) {
+        auto *ci = dyn_cast<CallInst>(u);
+        if (!ci) fail("metadata", "visible function table accessor used other than by a call");
+        VB.SetInsertPoint(ci);
+        Value *tbl = ci->getArgOperand(0), *idx = VB.CreateZExtOrTrunc(ci->getArgOperand(1), VB.getInt64Ty());
+        Value *ent = VB.CreateInBoundsGEP(VB.getInt64Ty(), tbl, idx);
+        Value *id = VB.CreateTrunc(VB.CreateAlignedLoad(VB.getInt64Ty(), ent, Align(8)), VB.getInt32Ty(), "visible.id");
+        std::vector<Value *> work(ci->user_begin(), ci->user_end());  // the pointer's casts and calls (calls: nulled)
+        std::vector<CallInst *> calls;
+        for (size_t w = 0; w < work.size(); ++w) {
+          Value *x = work[w];
+          if (auto *c = dyn_cast<CallInst>(x); c && c->isIndirectCall() && std::find(work.begin(), work.end(), c->getCalledOperand()) != work.end()) { calls.push_back(c); work[w] = nullptr; continue; }
+          if (isa<BitCastInst>(x) || isa<AddrSpaceCastInst>(x)) { for (User *uu : x->users()) work.push_back(uu); continue; }
+          if (x != ci) fail("metadata", "a visible function pointer used other than to call it");
+        }
+        work.insert(work.begin(), ci);
+        for (CallInst *c : calls) {
+          // split at the call: a switch over the ids, a block per linked function of this signature, a phi
+          BasicBlock *bb = c->getParent();
+          BasicBlock *after = bb->splitBasicBlock(c, "visible.after");
+          bb->getTerminator()->eraseFromParent();
+          VB.SetInsertPoint(bb);
+          BasicBlock *def = BasicBlock::Create(C, "visible.none", bb->getParent(), after);
+          SwitchInst *sw = VB.CreateSwitch(id, def);
+          Type *rt = c->getType();
+          PHINode *phi = nullptr;
+          if (!rt->isVoidTy()) { VB.SetInsertPoint(&*after->begin()); phi = VB.CreatePHI(rt, vis.size() + 1, "visible.ret"); }
+          VB.SetInsertPoint(def); VB.CreateBr(after);
+          if (phi) phi->addIncoming(Constant::getNullValue(rt), def);
+          std::vector<Value *> args(c->arg_begin(), c->arg_end());
+          for (size_t k = 0; k < vis.size(); ++k) {
+            if (vis[k]->getFunctionType() != c->getFunctionType()) continue;  // another signature: never this call's target
+            BasicBlock *cb = BasicBlock::Create(C, "visible." + vis[k]->getName(), bb->getParent(), after);
+            VB.SetInsertPoint(cb);
+            CallInst *dc = VB.CreateCall(vis[k], args);
+            VB.CreateBr(after);
+            sw->addCase(VB.getInt32(k + 1), cb);
+            if (phi) phi->addIncoming(dc, cb);
+          }
+          if (phi) c->replaceAllUsesWith(phi);
+          c->eraseFromParent();
+        }
+        for (auto it = work.rbegin(); it != work.rend(); ++it)
+          if (auto *I = dyn_cast_or_null<Instruction>(*it); I && I->use_empty()) I->eraseFromParent();
+      }
+      if (!gfp->use_empty()) fail("metadata", "visible function table accessor still used");
+      gfp->eraseFromParent();
+    }
+
     // ---- main_4 ----
     Function *entry = Function::Create(FunctionType::get(Type::getVoidTy(C), false), GlobalValue::ExternalLinkage, "main_4", M);
     entry->addFnAttr(Attribute::NoInline);
@@ -1619,7 +2436,51 @@ int main(int argc, char **argv) {
     IRBuilder<> &B = X.B;
     int nextId = 0;
     std::vector<Value *> args(air->arg_size(), nullptr);
-    bool kernel = X.stage == "kernel", vs = X.stage == "vertex", fs = X.stage == "fragment";
+    bool kernel = X.stage == "kernel", vs = X.stage == "vertex", fs = X.stage == "fragment", ms = X.stage == "mesh",
+         os = X.stage == "object", mo = ms || os;
+    // a mesh or object (task) stage's thread ids, as NVIDIA's lowering reads them (CPU lowerings with the driver's
+    // request: b.mesh in pb30, task shaders of 2x1x1, 2x2x1, 64x1x1, 8x8x1 and 4x1x4 threads in pb37): local id
+    // component i is sreg 38 + i when the local size has more than one thread along i, else 0, made 3D by
+    // nv.glv.adjust_local_id (enableEXTMeshMultiDimCTAEmulation); the local index is the lane (sreg 12) when the
+    // threadgroup is one warp, else (z * sy + y) * sx + x over adjust_workgroup_size; the threadgroup id is linear sreg 90
+    // split by the dispatch size in driver constant bank 0 at offsets 32, 36 and 40
+    auto meshLocal = [&]() -> Value * {
+      if (X.cache.count("mesh.lid")) return X.cache["mesh.lid"];
+      IRBuilder<>::InsertPointGuard g(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
+      Value *v = ConstantAggregateZero::get(FixedVectorType::get(X.i32(), 3));
+      for (unsigned i = 0; i < 3; ++i) if (i == 0 || X.local[i] > 1) v = B.CreateInsertElement(v, X.sreg(38 + i), uint64_t(i));
+      return X.cache["mesh.lid"] = B.CreateCall(X.decl("nv.glv.adjust_local_id", v->getType(), {v->getType()}), {v});
+    };
+    auto meshIndex = [&]() -> Value * {
+      if (X.cache.count("mesh.lidx")) return X.cache["mesh.lidx"];
+      if (X.local[0] * X.local[1] * X.local[2] <= 32) {
+        IRBuilder<>::InsertPointGuard g(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
+        return X.cache["mesh.lidx"] = X.sreg(12);
+      }
+      Value *l = meshLocal(), *s = X.sreg3(41, "nv.glv.adjust_workgroup_size");   // at B: the entry block, before the call
+      auto e = [&](Value *x, unsigned i) { return B.CreateExtractElement(x, i); };
+      return X.cache["mesh.lidx"] = B.CreateAdd(B.CreateMul(B.CreateAdd(B.CreateMul(e(l, 2), e(s, 1)), e(l, 1)), e(s, 0)), e(l, 0));
+    };
+    auto meshGroups = [&]() -> Value * {
+      if (X.cache.count("mesh.ngroups")) return X.cache["mesh.ngroups"];
+      IRBuilder<>::InsertPointGuard g(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
+      auto lc = [&](unsigned off) { return B.CreateCall(X.decl("llvm.nvvm.load.constant.i32.i32", X.i32(), {X.i32(), X.i32(), X.i32()}, true),
+                                                        {B.getInt32(0), B.getInt32(0), B.getInt32(off)}); };
+      Value *v = ConstantAggregateZero::get(FixedVectorType::get(X.i32(), 3));
+      for (unsigned i = 0; i < 3; ++i) v = B.CreateInsertElement(v, lc(32 + 4 * i), uint64_t(i));
+      return X.cache["mesh.ngroups"] = v;
+    };
+    auto meshGroup = [&]() -> Value * {
+      if (X.cache.count("mesh.gid")) return X.cache["mesh.gid"];
+      Value *n = meshGroups();
+      IRBuilder<>::InsertPointGuard g(B); auto *ni = cast<Instruction>(n); B.SetInsertPoint(ni->getParent(), std::next(ni->getIterator()));
+      Value *nx = B.CreateExtractElement(n, uint64_t(0)), *ny = B.CreateExtractElement(n, 1), *id = X.sreg(90), *nxy = B.CreateMul(nx, ny);
+      Value *v = ConstantAggregateZero::get(FixedVectorType::get(X.i32(), 3));
+      v = B.CreateInsertElement(v, B.CreateURem(id, nx), uint64_t(0));
+      v = B.CreateInsertElement(v, B.CreateUDiv(B.CreateURem(id, nxy), nx), 1);
+      v = B.CreateInsertElement(v, B.CreateUDiv(id, nxy), 2);
+      return X.cache["mesh.gid"] = v;
+    };
     // an argument or output that exists only under a function constant: {[idx,] "air.function_constant", !{pred global,
     // type, name}, kind, ...}. The predicate's value (a function constant, or a static initializer's result folded above)
     // decides; the node without the pair is handled as any other.
@@ -1659,7 +2520,7 @@ int main(int argc, char **argv) {
         Value *s = B.CreateShuffleVector(x, m);
         return et->isIntegerTy(32) ? s : B.CreateZExtOrTrunc(s, ty);
       };
-      if (kind == "air.buffer" || kind == "air.indirect_buffer") {
+      if (kind == "air.buffer" || kind == "air.indirect_buffer" || kind == "air.visible_function_table") {
         int loc = after(n, "air.location_index");
         if (loc < 0) fail("metadata", "buffer without location_index");
         if (!ty->isPointerTy()) fail("resource", "a buffer argument passed by value");
@@ -1669,7 +2530,8 @@ int main(int argc, char **argv) {
         TexInfo t = parseTexType(afterStr(n, "air.arg_type_name"));
         t.slot = after(n, "air.location_index");
         if (has(n, "air.write") || has(n, "air.read_write")) t.storage = true;
-        t.handleGlobal = X.handleGlobal(t.storage ? X.imgG : X.texG, t.storage ? "image" : "texture", t.slot, &t);
+        if (X.texHeap && !t.storage) t.heap = true;
+        else t.handleGlobal = X.handleGlobal(t.storage ? X.imgG : X.texG, t.storage ? "image" : "texture", t.slot, &t);
         X.resById[nextId] = t; v = X.placeholderFor(nextId++, ty);
       } else if (kind == "air.sampler") {
         TexInfo s; s.slot = after(n, "air.location_index"); s.dim = "sampler";
@@ -1728,7 +2590,62 @@ int main(int argc, char **argv) {
         else if (kind == "air.simdgroups_per_threadgroup") v = asTy(B.CreateLShr(B.CreateAdd(tot, B.getInt32(31)), 5));
         else if (kind == "air.quadgroup_index_in_threadgroup") v = asTy(B.CreateLShr(lin, 2));
         else v = asTy(B.CreateAnd(X.sreg(12), B.getInt32(3)));
-      } else if (vs && kind == "air.vertex_input") {
+      } else if (ms && kind == "air.mesh") {
+        // !{"air.mesh_type_info", !{vertex members}, !{primitive members}, i32 NV, i32 NP, !"air.triangle"}
+        auto *ti = cast<MDNode>(n->getOperand(2));
+        if (mdstr(ti->getOperand(0)) != "air.mesh_type_info") fail("metadata", "air.mesh without air.mesh_type_info");
+        X.meshNV = (unsigned)mdint(ti->getOperand(3)); X.meshNP = (unsigned)mdint(ti->getOperand(4));
+        X.meshTopo = mdstr(ti->getOperand(5)); X.meshTopo = X.meshTopo.substr(X.meshTopo.find('.') + 1);
+        if (X.meshTopo != "point" && X.meshTopo != "line" && X.meshTopo != "triangle") fail("metadata", "mesh topology " + X.meshTopo);
+        if (X.meshNV > 256 || X.meshNP > 512) fail("metadata", "mesh output counts beyond Metal's limits");
+        for (const MDOperand &mo : cast<MDNode>(ti->getOperand(1))->operands()) {
+          auto *e = cast<MDNode>(mo); std::string k = mdstr(e->getOperand(0));
+          if (k == "air.position") X.prop({0, 3, 2});
+          else if (k == "air.mesh_vertex_data") {
+            unsigned s = X.slotFor(mdstr(e->getOperand(2))); X.meshVtxSlot[(unsigned)mdint(e->getOperand(1))] = s; X.prop({(int)s, 3, 2});
+          } else if (k == "air.clip_distance") {
+            // pb35 cclip: clip distance i at slot 8 + i, properties (5, 1); Metal allows 8, as Vulkan's maxClipDistances
+            int ai = -1; for (unsigned q = 1; q + 1 < e->getNumOperands(); q++) if (mdstr(e->getOperand(q)) == "air.clip_distance_array_size") ai = (int)q + 1;
+            X.meshClip = ai < 0 ? 1 : (unsigned)mdint(e->getOperand(ai));
+            if (!X.meshClip || X.meshClip > 8) fail("metadata", "clip distance array size beyond 8");
+            for (unsigned q = 0; q < X.meshClip; q++) X.prop({(int)(8 + q), 5, 1});
+          } else fail("metadata", "mesh vertex member not translated yet: " + k);
+        }
+        // a per-primitive output: NVIDIA's props add 7, 15 (a.mesh/b.mesh: perprimitiveEXT locations, PrimitiveID, Layer)
+        for (const MDOperand &mo : cast<MDNode>(ti->getOperand(2))->operands()) {
+          auto *e = cast<MDNode>(mo); std::string k = mdstr(e->getOperand(0));
+          if (k == "air.mesh_primitive_data") {
+            unsigned s = X.slotFor(mdstr(e->getOperand(2))); X.meshPrimSlot[(unsigned)mdint(e->getOperand(1))] = s; X.prop({(int)s, 7, 15, 3, 2});
+          } else if (k == "air.render_target_array_index") X.prop({4, 7, 15});
+          else if (k == "air.primitive_id") X.prop({2, 7, 15});   // pb35 cprim
+          else fail("metadata", "mesh primitive member not translated yet: " + k);
+        }
+        v = Constant::getNullValue(ty);  // only the air.set_*_mesh calls use it
+      } else if (mo && kind == "air.payload") {
+        // [[payload]] (object_data, addrspace 6): NVIDIA's task payload (taskPayloadSharedEXT), a threadgroup block the
+        // object writes and its mesh threadgroups read. NVIDIA's lowering of a uint[N] payload (pb37, CPU, task and
+        // mesh): an addrspace(3) [N x i32] global reached as threadgroup memory is, with its own GLVC record (Records::
+        // payload). The argument is a cast of it, retyped to addrspace(3) after inlining (retypePayload).
+        int64_t bytes = after(n, "air.arg_type_size", 0);
+        if (bytes <= 0 || bytes > 16384) fail("metadata", "payload of " + std::to_string(bytes) + " bytes (Metal allows up to 16 KB)");
+        if (X.payload) fail("metadata", "two payload arguments");
+        auto *at = ArrayType::get(B.getInt8Ty(), (uint64_t)bytes);
+        X.payload = new GlobalVariable(M, at, false, GlobalValue::InternalLinkage, UndefValue::get(at), "nvmtl.payload", nullptr,
+                                       GlobalValue::NotThreadLocal, 3);
+        X.payload->setAlignment(Align(16));
+        v = ConstantExpr::getAddrSpaceCast(X.payload, ty);
+      } else if (os && kind == "air.mesh_grid_properties") {
+        // the mesh grid an object threadgroup launches: its task header (see the prologue below)
+        X.grid = true;
+        v = Constant::getNullValue(ty);  // only the set call uses it
+      } else if (mo && kind == "air.thread_position_in_threadgroup") v = asTy(meshLocal());
+      else if (mo && kind == "air.threads_per_threadgroup") v = asTy(X.sreg3(41, "nv.glv.adjust_workgroup_size"));
+      else if (mo && kind == "air.thread_index_in_threadgroup") v = asTy(meshIndex());
+      else if (mo && kind == "air.threadgroup_position_in_grid") v = asTy(meshGroup());
+      else if (mo && kind == "air.threadgroups_per_grid") v = asTy(meshGroups());
+      else if (mo && kind == "air.thread_position_in_grid")
+        v = asTy(B.CreateAdd(B.CreateMul(meshGroup(), X.sreg3(41, "nv.glv.adjust_workgroup_size")), meshLocal()));
+      else if (vs && kind == "air.vertex_input") {
         int loc = after(n, "air.location_index");
         Type *et = ty->getScalarType();
         unsigned k = ty->isVectorTy() ? cast<FixedVectorType>(ty)->getNumElements() : 1;
@@ -1748,6 +2665,7 @@ int main(int argc, char **argv) {
       else if (fs && kind == "air.front_facing") v = B.CreateTrunc(X.readAttr(X.i32(), 2, 17), ty);
       else if (fs && kind == "air.sample_id") v = asTy(X.sreg(2));
       else if (fs && kind == "air.render_target_array_index") v = asTy(X.readAttr(X.i32(), 2, 4));
+      else if (fs && kind == "air.primitive_id") v = asTy(X.readAttr(X.i32(), 2, 2));   // pb35 cprim: gp.frag's gl_PrimitiveID
       else if (fs && kind == "air.viewport_array_index") v = asTy(X.readAttr(X.i32(), 2, 5));
       else if ((vs || fs) && kind == "air.amplification_count") v = asTy(B.getInt32(X.amplification));
       else if ((vs || fs) && kind == "air.amplification_id")
@@ -1770,6 +2688,11 @@ int main(int argc, char **argv) {
         else if (has(n, "air.centroid")) { readKind = 4; X.prop(noper ? std::vector<int>{(int)slot, 1, 3, 2, 2, 4, 1} : std::vector<int>{(int)slot, 2, 2, 4, 1}); }
         else X.prop(noper ? std::vector<int>{(int)slot, 1, 3, 4, 1} : std::vector<int>{(int)slot, 4, 1});
         v = X.readAttr(rt, readKind, slot);
+        {
+          std::string tn = afterStr(n, "air.arg_type_name");
+          unsigned t = et->isFloatingPointTy() ? 0 : (tn.rfind("int", 0) == 0 || tn.rfind("short", 0) == 0 || tn.rfind("char", 0) == 0) ? 1 : 2;
+          X.fragIn[slot] = {k, t, flat ? 1u : noper ? 2u : 0u, has(n, "air.centroid")};
+        }
         if (rt != ty) v = et->isFloatingPointTy() ? B.CreateFPTrunc(v, ty) : B.CreateTrunc(v, ty);
       } else if (fs && kind == "air.render_target") {
         // [[color(n)]]: a read of input attachment n at the fragment's pixel, as NVIDIA lowers subpassLoad
@@ -1803,6 +2726,49 @@ int main(int argc, char **argv) {
         }
         if (et->isHalfTy()) t = B.CreateFPTrunc(t, ty);
         v = t;
+      } else if (vs && !X.patch.empty() && kind == "air.position_in_patch") {
+        // [[position_in_patch]]: the tessellation coordinate u, v (NVIDIA's lowering: attribute 16, two components);
+        // a triangle patch's third barycentric is 1 - u - v, computed as NVIDIA's lowering of gl_TessCoord.z does
+        unsigned k = X.patch == "quad" ? 2 : 3;
+        if (!ty->isVectorTy() || cast<FixedVectorType>(ty)->getNumElements() != k)
+          fail("metadata", "position_in_patch of a " + X.patch + " patch that is not a " + std::to_string(k) + "-vector");
+        Value *uv = X.readAttrAt(FixedVectorType::get(X.f32(), 2), 0, 16, B.getInt32(0));
+        if (k == 3) {
+          Value *u = B.CreateExtractElement(uv, uint64_t(0)), *w = B.CreateExtractElement(uv, 1);
+          Value *z = B.CreateFSub(B.CreateFSub(ConstantFP::get(X.f32(), 1.0), u), w);
+          uv = B.CreateInsertElement(B.CreateInsertElement(B.CreateInsertElement(UndefValue::get(FixedVectorType::get(X.f32(), 3)), u, uint64_t(0)), w, 1), z, 2);
+        }
+        v = uv->getType() == ty ? uv : B.CreateFPTrunc(uv, ty);
+      } else if (vs && !X.patch.empty() && kind == "air.patch_id") {
+        v = asTy(X.readAttrAt(X.i32(), 2, 2, B.getInt32(0)));  // gl_PrimitiveID of the stage: attribute (2, 2)
+      } else if (vs && !X.patch.empty() && kind == "air.patch_control_point_input") {
+        // patch_control_point<T>: the AIR function reads control point i through an externally defined function
+        // (i32 i, ptr) -> { fields }; give it a body that reads each field's attribute of vertex i
+        auto *fn_md = dyn_cast<MDNode>(n->getOperand(2));
+        if (!fn_md || mdstr(fn_md->getOperand(0)) != "air.patch_control_point_function") fail("metadata", "patch_control_point_input without its function");
+        auto *cpf = dyn_cast_or_null<Function>(cast<ValueAsMetadata>(fn_md->getOperand(1))->getValue()->stripPointerCasts());
+        if (!cpf || !cpf->isDeclaration()) fail("metadata", "patch control point function not an external declaration");
+        auto *st = dyn_cast<StructType>(cpf->getReturnType());
+        if (!st || st->getNumElements() != n->getNumOperands() - 3) fail("metadata", "patch control point fields do not match their metadata");
+        IRBuilder<>::InsertPointGuard guard(B);
+        B.SetInsertPoint(BasicBlock::Create(C, "entry", cpf));
+        Value *r = UndefValue::get(st);
+        for (unsigned j = 0; j < st->getNumElements(); ++j) {
+          auto *fm = cast<MDNode>(n->getOperand(3 + j));
+          int loc = after(fm, "air.location_index");
+          if (loc < 0) fail("metadata", "patch control point field without location_index");
+          Type *ft = st->getElementType(j), *et = ft->getScalarType();
+          unsigned k = ft->isVectorTy() ? cast<FixedVectorType>(ft)->getNumElements() : 1;
+          Type *rt = et->isFloatingPointTy() ? X.f32() : X.i32();
+          if (k > 1) rt = FixedVectorType::get(rt, k);
+          Value *f = X.readAttrAt(rt, 0, kUserSlotBase + loc, cpf->getArg(0));
+          if (rt != ft) f = et->isFloatingPointTy() ? B.CreateFPTrunc(f, ft) : B.CreateTrunc(f, ft);
+          r = B.CreateInsertValue(r, f, j);
+          X.patchInSlots.push_back(kUserSlotBase + loc);
+        }
+        B.CreateRet(r);
+        cpf->setLinkage(GlobalValue::InternalLinkage); cpf->setSection("");
+        v = Constant::getNullValue(ty);
       } else if (kind == "air.stage_in" || kind == "air.patch_input")
         fail("metadata", "stage_in of a kernel or patch input");
       else if (StringRef(kind).contains("imageblock"))
@@ -1813,7 +2779,27 @@ int main(int argc, char **argv) {
     }
     for (unsigned i = 0; i < args.size(); ++i) if (!args[i]) fail("metadata", "AIR argument without input metadata: #" + Twine(i));
 
+    // an object function: its mesh grid is the task header NVIDIA's EmitMeshTasksEXT writes (write.mesh.task.i32 at 4:
+    // x * y * z, 8, 12, 16: x, y, z; pb35 ctask, pb37 CPU lowerings), written where Metal sets it
+    // (air.set_threadgroups_per_grid_mesh_properties, by any thread). It starts at zero threadgroups (thread 0, then a
+    // threadgroup barrier) so that a threadgroup in which no thread sets it launches none. No threadgroup word holds
+    // it: in a task stage NVIDIA places every addrspace(3) variable in the task memory, where an unplaced one overlaps the
+    // payload (pb37: the compiler read the grid from the payload's first word).
+    if (os) {
+      Value *first = B.CreateICmpEQ(meshIndex(), B.getInt32(0));
+      BasicBlock *init = BasicBlock::Create(C, "grid.init", entry), *body = BasicBlock::Create(C, "body", entry);
+      B.CreateCondBr(first, init, body);
+      B.SetInsertPoint(init);
+      X.taskGrid(B.getInt32(0), B.getInt32(0), B.getInt32(0));
+      B.CreateBr(body);
+      B.SetInsertPoint(body);
+      B.CreateCall(X.decl("llvm.nvvm.barrier0", B.getVoidTy(), {}));
+      B.CreateCall(X.decl("llvm.nvvm.membar", B.getVoidTy(), {X.i32()}), {B.getInt32(17)});
+      X.usesBarrier = X.usesShared = true;
+    }
     CallInst *call = B.CreateCall(air, args);
+    // an object function's end: the threadgroup exits; the hardware launches the grid in its task header with its payload
+    if (os) B.CreateCall(X.decl("llvm.nvvm.exit", B.getVoidTy(), {}));
     Value *ret = call;
     auto field = [&](unsigned i) -> Value * { return ret->getType()->isStructTy() ? B.CreateExtractValue(ret, i) : ret; };
     auto to32 = [&](Value *v) -> Value * {
@@ -1924,7 +2910,12 @@ int main(int argc, char **argv) {
       }
       retarget(&g, a);
     }
+    if (X.payload) retypePayload(X.payload);
     for (GlobalVariable &g : make_early_inc_range(M.globals())) {
+      if (&g == X.payload) {   // the payload's record, not a threadgroup block's; it does not make the stage use shared memory
+        Res r; r.kind = "payload"; r.glob = g.getName().str(); r.bytes = M.getDataLayout().getTypeAllocSize(g.getValueType()); X.res.push_back(r);
+        continue;
+      }
       if (g.getAddressSpace() == 3 && !g.use_empty()) {
         X.usesShared = true; X.sharedBytes += M.getDataLayout().getTypeAllocSize(g.getValueType());
         Res r; r.kind = "shared"; r.glob = g.getName().str(); r.bytes = M.getDataLayout().getTypeAllocSize(g.getValueType()); X.res.push_back(r);
@@ -1940,6 +2931,10 @@ int main(int argc, char **argv) {
       std::vector<std::string> pending;
       for (CallInst *ci : calls) {
         try { L.call(ci); } catch (Fail &f) { if (f.cat != "intrinsic") throw; pending.push_back(f.msg); }
+      }
+      for (LoadInst *ld : L.dynLoads) {
+        if (!ld->use_empty()) fail("resource", "a texture or sampler handle from an argument buffer used other than to sample");
+        ld->eraseFromParent();
       }
       if (!pending.empty()) {
         std::set<std::string> u(pending.begin(), pending.end()); std::string all;
@@ -1982,13 +2977,15 @@ int main(int argc, char **argv) {
       }
       lowerWordAccess(X, entry, roots);
       X.sharedBytes = 0;
-      for (auto &[g, w] : tg) {
+      for (auto &[g, w0] : tg) {
         if (!g->use_empty()) fail("resource", "threadgroup global " + g->getName() + " still used after lowering");
+        const WordBlock &wb = roots.at(g); GlobalVariable *w = wb.g;   // retyped by lowerWordAccess for sub-word stores
         std::string n = g->getName().str();
         g->eraseFromParent(); w->setName(n);
-        uint64_t bytes = 4 * cast<ArrayType>(w->getValueType())->getNumElements();
-        X.sharedBytes += bytes;
-        for (Res &r : X.res) if (r.kind == "shared" && r.glob == n) r.bytes = bytes;
+        uint64_t bytes = M.getDataLayout().getTypeAllocSize(w->getValueType());
+        bool isPayload = false; for (Res &r : X.res) if (r.kind == "payload" && r.glob == n) isPayload = true;
+        if (isPayload) { X.payloadBytes = bytes; X.payload = nullptr; } else X.sharedBytes += bytes;   // the global is gone; its Res keeps the name
+        for (Res &r : X.res) if ((r.kind == "shared" || r.kind == "payload") && r.glob == n) { r.bytes = bytes; r.comp = wb.unit == 1 ? "u8" : wb.unit == 2 ? "u16" : ""; }
       }
     }
 
@@ -2026,6 +3023,22 @@ int main(int argc, char **argv) {
     M.getOrInsertNamedMetadata("glvc.epi")->addOperand(MDNode::get(C, {ValueAsMetadata::get(entry)}));
     M.getOrInsertNamedMetadata("glvc.bindings")->addOperand(MDNode::get(C, binds));
     M.getOrInsertNamedMetadata("glvc.interfaces")->addOperand(MDNode::get(C, ifaces));
+    // a tessellation evaluation stage's control-point inputs: NVIDIA's props for such a slot add 4,1 and 5,1 to the
+    // slot's own (n7 capture 080: {19, 3, 2, 4, 1, 5, 1} for location 0, read per vertex and written as color)
+    for (unsigned s : X.patchInSlots) {
+      bool merged = false;
+      for (Metadata *&m : X.attrProps) {
+        auto *pn = cast<MDNode>(m);
+        if (mdint(pn->getOperand(0)) != (int64_t)s) continue;
+        SmallVector<Metadata *, 8> ops(pn->op_begin(), pn->op_end());
+        for (int x : {4, 1, 5, 1}) ops.push_back(ConstantAsMetadata::get(B.getInt32(x)));
+        m = MDNode::get(C, ops); merged = true;
+      }
+      if (!merged) X.prop({(int)s, 4, 1, 5, 1});
+    }
+    if (X.stage == "mesh")  // NVIDIA lists them by slot
+      std::stable_sort(X.attrProps.begin(), X.attrProps.end(), [](Metadata *a, Metadata *b) {
+        return mdint(cast<MDNode>(a)->getOperand(0)) < mdint(cast<MDNode>(b)->getOperand(0)); });
     if (!X.attrProps.empty())
       M.getOrInsertNamedMetadata("nvvm.annotations")->addOperand(MDNode::get(C,
           {ValueAsMetadata::get(entry), MDString::get(C, "attribute_properties"), MDNode::get(C, X.attrProps)}));
@@ -2033,10 +3046,23 @@ int main(int argc, char **argv) {
     std::string verr; raw_string_ostream vos(verr);
     if (verifyModule(M, &vos)) fail("legalization", "verifier: " + vos.str().substr(0, 400));
 
+    if (io) { raw_string_ostream bs(io->bc); WriteBitcodeToFile(M, bs); }
     if (!out.empty() && out != "-") {
       std::error_code ec; raw_fd_ostream os(out, ec);
       if (ec) fail("stage", "cannot write " + out);
       if (StringRef(out).ends_with(".ll")) M.print(os, nullptr); else WriteBitcodeToFile(M, os);
+    }
+    if (io && !glvcOpts.templates.empty()) {   // the library writes the GLVC when given the templates
+      if (glvcOpts.dpTemplates.empty()) fail("stage", "the GLVC needs --templates and --dp-templates");
+      io->glvc = glvcw::build(X, io->bc, glvcOpts);
+    }
+    if (!glvcPath.empty()) {
+      if (glvcOpts.templates.empty() || glvcOpts.dpTemplates.empty()) fail("stage", "--glvc needs --templates and --dp-templates");
+      SmallVector<char, 0> bcv; { raw_svector_ostream bs(bcv); WriteBitcodeToFile(M, bs); }
+      std::string g = glvcw::build(X, std::string(bcv.data(), bcv.size()), glvcOpts);
+      std::error_code ec; raw_fd_ostream os(glvcPath, ec);
+      if (ec) fail("stage", "cannot write " + glvcPath);
+      os << g;
     }
     // ---- reflection ----
     std::string j;
@@ -2046,7 +3072,10 @@ int main(int argc, char **argv) {
        << ",\"shared_bytes\":" << X.sharedBytes << ",\"uses\":{\"barrier\":" << (X.usesBarrier ? "true" : "false")
        << ",\"shared\":" << (X.usesShared ? "true" : "false") << ",\"num_groups\":" << (X.usesNumGroups ? "true" : "false")
        << ",\"subgroup\":" << (X.usesSubgroup ? "true" : "false") << ",\"discard\":" << (X.usesDiscard ? "true" : "false")
-       << ",\"instance\":" << (X.usesInstance ? "true" : "false") << "},\"resources\":[";
+       << ",\"instance\":" << (X.usesInstance ? "true" : "false") << "}";
+    if (!X.patch.empty()) js << ",\"patch\":\"" << X.patch << "\",\"control_points\":" << X.patchCP;
+    if (X.stage == "mesh") js << ",\"mesh\":{\"vertices\":" << X.meshNV << ",\"primitives\":" << X.meshNP << ",\"topology\":\"" << X.meshTopo << "\"}";
+    js << ",\"resources\":[";
     for (size_t i = 0; i < X.res.size(); ++i) {
       Res &r = X.res[i];
       js << (i ? "," : "") << "{\"kind\":\"" << r.kind << "\",\"global\":\"" << r.glob << "\",\"set\":" << r.set << ",\"binding\":" << r.binding
@@ -2055,14 +3084,31 @@ int main(int argc, char **argv) {
     }
     js << "],\"air_intrinsics\":[";
     { size_t i = 0; for (auto &s : airNames) js << (i++ ? "," : "") << "\"" << s << "\""; }
-    js << "],\"notes\":[";
+    js << "]";
+    if (linkAuto) {   // the locations of the varyings this function uses, in the order it declares them
+      js << ",\"links\":[";
+      for (size_t i = 0; i < X.linkOrder.size(); ++i) js << (i ? "," : "") << "{\"name\":\"" << jsonEsc(X.linkOrder[i]) << "\",\"location\":" << X.link[X.linkOrder[i]] << "}";
+      js << "]";
+      if (io) for (auto &n : X.linkOrder) io->links += (io->links.empty() ? "" : ",") + n + "=" + std::to_string(X.link[n]);
+    }
+    if (X.stage == "fragment") js << ",\"fragment_twin\":" << fragmentTwin(M, entry, X.fragIn, outputMask, io ? &io->info : nullptr);
+    if (io) {
+      static const std::map<std::string, int> sk = {{"kernel", AIR2NVVM_KERNEL}, {"vertex", AIR2NVVM_VERTEX}, {"fragment", AIR2NVVM_FRAGMENT},
+                                                     {"mesh", AIR2NVVM_MESH}, {"object", AIR2NVVM_OBJECT}};
+      io->info.stage = sk.at(X.stage);
+      for (int i = 0; i < 3; ++i) io->info.local[i] = X.local[i];
+      io->info.shared_bytes = X.sharedBytes;
+    }
+    js << ",\"notes\":[";
     for (size_t i = 0; i < X.notes.size(); ++i) js << (i ? "," : "") << "\"" << jsonEsc(X.notes[i]) << "\"";
     js << "]}";
     js.flush();
+    if (io) io->reflect = j;
     if (!reflectPath.empty()) { std::error_code ec; raw_fd_ostream os(reflectPath, ec); os << j << "\n"; }
     if (classify) llvm::outs() << j << "\n";
     return 0;
   } catch (Fail &f) {
+    if (io) { io->error = "[" + f.cat + "] " + f.msg; return 2; }
     if (classify) {
       llvm::outs() << "{\"status\":\"refused\",\"stage\":\"" << stageForJson << "\",\"category\":\"" << f.cat << "\",\"message\":\"" << jsonEsc(f.msg) << "\"}\n";
       return 0;
@@ -2070,4 +3116,40 @@ int main(int argc, char **argv) {
     errs() << "air2nvvm: [" << f.cat << "] " << f.msg << "\n";
     return 2;
   }
+  catch (std::exception &e) {   // std::stoul of a bad option value
+    if (io) { io->error = std::string("[stage] bad option value: ") + e.what(); return 2; }
+    errs() << "air2nvvm: [stage] bad option value: " << e.what() << "\n";
+    return 2;
+  }
+}
+
+#ifndef AIR2NVVM_NO_MAIN
+int main(int argc, char **argv) { return run(argc, argv, nullptr); }
+#endif
+
+static char *dupBytes(const std::string &s) {
+  char *p = (char *)malloc(s.size() + 1);
+  if (p) { memcpy(p, s.data(), s.size()); p[s.size()] = 0; }
+  return p;
+}
+extern "C" int air2nvvm_translate(const void *air, size_t air_len, int argc, const char *const *argv, struct air2nvvm_out *out) {
+  memset(out, 0, sizeof *out);
+  if (!air || !air_len || argc < 0 || (argc && !argv)) return AIR2NVVM_BAD_ARGS;
+  std::vector<const char *> a;
+  a.push_back("air2nvvm");
+  for (int i = 0; i < argc; ++i) a.push_back(argv[i]);
+  Io io; io.data = (const char *)air; io.len = air_len;
+  int rc = run((int)a.size(), a.data(), &io);
+  if (rc) { out->error = dupBytes(io.error); return AIR2NVVM_REFUSED; }
+  out->bitcode = (uint8_t *)dupBytes(io.bc); out->bitcode_len = io.bc.size();
+  out->reflect = dupBytes(io.reflect);
+  out->info = io.info;
+  if (!io.links.empty() && !(out->links = dupBytes(io.links))) { air2nvvm_out_free(out); return AIR2NVVM_NO_MEMORY; }
+  if (!io.glvc.empty()) { out->glvc = (uint8_t *)dupBytes(io.glvc); out->glvc_len = io.glvc.size(); }
+  if (!out->bitcode || !out->reflect || (!io.glvc.empty() && !out->glvc)) { air2nvvm_out_free(out); return AIR2NVVM_NO_MEMORY; }
+  return AIR2NVVM_OK;
+}
+extern "C" void air2nvvm_out_free(struct air2nvvm_out *out) {
+  free(out->bitcode); free(out->glvc); free(out->reflect); free(out->error); free(out->links);
+  memset(out, 0, sizeof *out);
 }

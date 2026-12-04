@@ -38,6 +38,10 @@ SPLICE = ('dp', 'cgopts', 'opt', 'local', 'records')
 # sections the driver's NVuc may carry for code ours does not have: 16 and 0x1210 are BRX jump tables (c[0x1]),
 # 21 comes with local memory (LDL/STL). Ours without them sets up nothing for them; any other difference refuses.
 OPTIONAL_SECTIONS = {16, 21, 0x1210}  # the interposer's default (NVG_AIR2NVVM_SPLICE)
+# sections that describe subroutines: in the driver's simdOps (n7g 037) 58 lists two code ranges (offset, size) that
+# its CALL.REL targets, 55 has one record per function (aux 3: the entry and the two) and 83 and 23 come with them.
+# Ours is a single function: with no 58 of its own it has no CALL and nothing these sections would describe.
+SUBROUTINE_SECTIONS = {23, 55, 58, 83}
 
 
 def sections(b):
@@ -57,6 +61,18 @@ def fnv1a(b):
     for x in b:
         h = ((h ^ x) * 0x100000001b3) & 0xffffffffffffffff
     return h
+
+
+def static_sampler_base(lay, refl):
+    """The binding MetalTest gave a shader's constexpr sampler: only when the shader has exactly one (air2nvvm puts it
+    at 176, NVMTL's base) and the SPIR-V declares exactly one sampler binding its sampler arguments do not explain."""
+    smp = [r for r in refl['resources'] if r['kind'] == 'sampler']
+    const = [r for r in smp if r['binding'] >= 176]
+    if len(const) != 1:
+        return None
+    args = {(r['set'], r['binding']) for r in smp if r['binding'] < 176}
+    free = [k for k, v in lay['bindings'].items() if v['kind'] == 'sampler' and k[0] == const[0]['set'] and k not in args]
+    return free[0][1] if len(free) == 1 else None
 
 
 def local_size(icd):
@@ -85,10 +101,10 @@ def main():
         icd = os.path.join(cap, base + '.icd.glvc')
         flags, why = spv_layout.buffer_abi(lay, int(model))
         air = fixture_for(fixtures, name)
-        if why or not air or model not in ('0', '4', '5'):
+        if why or not air or model not in ('0', '2', '4', '5'):
             rec['status'] = 'skipped'
-            rec['reason'] = why or ('no AIR fixture' if not air else f'execution model {model}: vertex (0), fragment (4) '
-                                    'and compute (5) only so far')
+            rec['reason'] = why or ('no AIR fixture' if not air else f'execution model {model}: vertex (0), tessellation '
+                                    'evaluation (2), fragment (4) and compute (5) only so far')
             continue
         flags += spv_layout.fc_flags(os.path.join(cap, spv))
         link, why = spv_layout.link_flags(os.path.join(cap, spv), open(air[:-4] + '.ll').read(), name, int(model))
@@ -97,6 +113,13 @@ def main():
             rec['reason'] = why
             continue
         flags += link
+        glvc_flags = []
+        if model == '2':  # quad patch, spacing and vertex order: pipeline state the SPIR-V carries as execution modes
+            glvc_flags, why = spv_layout.tess_flags(os.path.join(cap, spv), open(air[:-4] + '.ll').read(), name)
+            if why:
+                rec['status'] = 'skipped'
+                rec['reason'] = why
+                continue
         # the same function can reach the ICD as several SPIR-V modules (MetalTest's translator picks storage buffers
         # or the address table per pipeline, function constants differ): one GLVC per distinct ABI
         key = (model, name, tuple(flags))
@@ -120,8 +143,15 @@ def main():
             rec['status'] = 'air2nvvm failed'
             rec['reason'] = (r.stderr or r.stdout).strip()[-400:]
             continue
-        subprocess.run([sys.executable, '-I', os.path.join(T, 'air2glvc.py'), o + '.bc', o + '.json', o + '.glvc'], check=True)
+        subprocess.run([sys.executable, '-I', os.path.join(T, 'air2glvc.py'), o + '.bc', o + '.json', o + '.glvc'] + glvc_flags, check=True)
         errs = spv_layout.check(lay, json.load(open(o + '.json')))
+        sbase = static_sampler_base(lay, json.load(open(o + '.json')))
+        if errs and sbase is not None:  # MetalTest's binding for the one constexpr sampler, read from its layout
+            cmd += ['--static-sampler-base', str(sbase)]
+            rec['air2nvvm'] += f' --static-sampler-base {sbase}'
+            subprocess.run(cmd, check=True, capture_output=True)
+            subprocess.run([sys.executable, '-I', os.path.join(T, 'air2glvc.py'), o + '.bc', o + '.json', o + '.glvc'] + glvc_flags, check=True)
+            errs = spv_layout.check(lay, json.load(open(o + '.json')))
         if errs:
             rec['status'] = 'layout mismatch'
             rec['reason'] = '; '.join(errs)
@@ -158,7 +188,8 @@ def main():
         mine, theirs = sorted({k for k, _ in sections(ub)}), sorted({k for k, _ in sections(rb)})
         rec['nvuc_sections'] = mine
         extra, missing = sorted(set(mine) - set(theirs)), sorted(set(theirs) - set(mine))
-        if extra or set(missing) - OPTIONAL_SECTIONS:
+        optional = OPTIONAL_SECTIONS | (SUBROUTINE_SECTIONS if 58 not in mine else set())
+        if extra or set(missing) - optional:
             rec['status'] = 'nvuc sections differ'
             rec['reason'] = f'ours {mine} vs driver {theirs}'
             os.remove(o + '.glvc')
