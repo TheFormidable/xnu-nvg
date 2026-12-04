@@ -204,16 +204,25 @@ P3 y P4 pasan con la guarda limpia. WindowServer siguió en el PID 204, ningún 
 - **Cómo lo envía el ICD.** Cada `vkQueueBindSparse` es un solo envío al memory mapper: una espera de semáforo, un UNMAP y un MAP por tile, y una señal al final. Los 300 tiles son 602 operaciones, todas procesadas con estado 0.
 - **Conclusión.** La base de sparse tier 1 (F2) queda probada en la RTX 5050. Lo siguiente es F3, en NVGMetal.
 
+### Resultado de la cuarta ventana (2026-12-04)
+
+La fase P5 pasa con la guarda limpia (WindowServer siguió en el PID 204, rc 0). Los registros están en `/mnt/project-files/astc-sparse-tile-mac4.tgz`.
+
+- **Layout del driver.** Una textura RGBA8 de 512×512 con 10 niveles mide 1441792 bytes, con tiles de 128×128 y el mip tail desde el nivel 3 (65536 bytes). El tail empieza en el offset 1376256 = 21 × 64 KiB, justo detrás de los 16 + 4 + 1 tiles de los niveles 0 a 2, como espera nvg-core.
+- **Binds de nvg-core.** El mapeo da 7 binds (6 tiles y el tail) en un solo `vkQueueBindSparse` (0,72 ms). Tras llenar y leer los 10 niveles, las 13 regiones mapeadas tienen el patrón, las 15 restantes leen cero y no hay ningún dato erróneo. Al desmapear un tile y el tail (2 binds) quedan 5 con el patrón y 23 a cero. `release` desmapea los 5 restantes y el heap vuelve a 16 de 16 páginas.
+- **Envíos al memory mapper.** Los tres envíos (16, 4 y 7 operaciones) se procesan enteros con estado 0.
+- **Conclusión.** La lógica sparse de NVGMetal funciona en la RTX 5050, incluido el bind opaco del mip tail.
+
 ## Plan y decisiones
 
 El trabajo cabe en cuatro fases. Tres son casi todo nube. La quinta solo existe si Isaac elige emular ASTC. En total son de 4 a 6 semanas sin esa fase y cuatro ventanas de GPU cortas.
 
 | fase | contenido | dónde | coste (estimación) | puerta para cerrarla |
 | --- | --- | --- | --- | --- |
-| F0 | rechazo limpio de ASTC y tile: diagnóstico de `air.imageblock` y de las funciones de tile en air2nvvm, validación en NVGMetal, regresión en `check_caps`, MetalTest por capacidad | nube y una pasada de MetalTest `extra` | 3 a 5 días | `extra` da UNSUPPORTED por capacidad con motivo, y la guarda queda limpia |
+| F0 | rechazo limpio de ASTC y tile: diagnóstico de `air.imageblock` y de las funciones de tile en air2nvvm (hecho), validación en NVGMetal (hecho: `metal/core/nvg_rules.c`), regresión en `check_caps` (hecho), MetalTest por capacidad | nube y una pasada de MetalTest `extra` | 3 a 5 días | `extra` da UNSUPPORTED por capacidad con motivo, y la guarda queda limpia |
 | F1 | sondas sparse P1 a P4 | ventana de unos 10 minutos | hecho: tres ventanas, P1 a P4 pasan | tablas P1 y P2 guardadas y resultado de P3 y P4 |
 | F2 | vfd: binds sparse por el memory mapper del ICD (hecho en el PR #19), límite de la reserva; pruebas host en `test_rm_register.c` | nube y una ventana | 3 a 5 días | P3 y P4 pasan, guarda limpia |
-| F3 | NVGMetal sparse tier 1: heap, textura, encoder de estado con corte de envíos, cola de mipmaps, consultas de tamaño, `sparse_sample` en air2nvvm, sonda de familia en el Mac, prueba de MetalTest | nube y dos ventanas | 1 a 2 semanas | prueba sparse de MetalTest pasa, las dos tablas coinciden y el claim pasa a `on` |
+| F3 | NVGMetal sparse tier 1: heap, textura, encoder de estado con corte de envíos, cola de mipmaps, consultas de tamaño, `sparse_sample` en air2nvvm, sonda de familia en el Mac, prueba de MetalTest. Primera parte hecha en `metal/core/` (`nvg_sparse.c`: regiones de tiles, mip tail, páginas del heap y binds; 872 comprobaciones host contra las ventanas 1 a 3) y fase P5 de la sonda, que hace los binds con ese código en la GPU | nube y dos ventanas | 1 a 2 semanas | prueba sparse de MetalTest pasa, las dos tablas coinciden y el claim pasa a `on` |
 | F4 | aplazada (Isaac, 2026-12-04), solo si un juego la necesita: emulación ASTC opcional por app | nube y una ventana | 2 a 3 semanas | conformidad bit a bit con astcenc y memoria medida |
 
 No se hará: sparse tier 2 (contadores), la página sparse de 16 KiB, tile shaders, imageblocks, memoryless, threadgroup memory en render, programmable blending, lossy compression ni ninguna familia Apple.
