@@ -182,16 +182,20 @@ class Records:
     def sampler(self, glob, set_=0, binding=160, used=True):
         return self.handle(glob, TY_SAMPLER, set_, binding, used)
 
-    def tex_heap(self, glob, type_id, set_=2, binding=0, used=True):
+    def tex_heap(self, glob, type_id, set_=2, binding=0, used=True, compute=True):
         """MetalTest's bindless heap of one image type: `image[]` (a runtime array of handles) at set 2 binding 0. The
         array record (class 0x41 = 0x40 | handle, length 1 as NVIDIA writes a runtime array) and its element (the
-        handle). Words the ICD resolves (26-44 of the element, 31 of the array) are left to the resolve step."""
+        handle). Words the ICD resolves (26-29 and 38-44 of the element, 31 of the array) are left to the resolve step.
+        The element's words 30, 32 and 37 are resolved too but are in neither splice: they are written here as every
+        driver compile of this heap has them (n7g, 28 of 28: 0x2000 = the image descriptors' byte offset in the heap,
+        1 in compute and 0 in fragment, 0x100). Without 0x2000 ours reads the heap 0x800 entries too low."""
         u = USED if used else 0
         a = blank(self._next())
         a[1], a[2], a[12], a[21], a[22], a[26], a[30] = 2, VAR | u | 0x40 | CLS_HANDLE, binding, set_, 4, 1, 1
         self._add(a, glob)
         e = blank(self._next())
         e[2], e[12], e[21], e[22], e[23], e[34] = u | CLS_HANDLE, binding, set_, 4, 4, type_id
+        e[30], e[32], e[37] = 0x2000, 1 if compute else 0, 0x100
         self._add(e)
 
     def output_vec4(self, glob, used=True):

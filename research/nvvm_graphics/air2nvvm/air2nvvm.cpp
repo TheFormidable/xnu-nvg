@@ -259,8 +259,11 @@ struct Ctx {
     Value *w = B.CreateTrunc(ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(64 + t.slot))), i32());
     Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
     idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
-    auto f = decl("nv.glv.accesschain._p4_i._p4_a0_i.2_i", g->getType(), {g->getType(), i32(), i32()});
-    return heapH[t.slot] = ldc(i32(), B.CreateCall(f, {g, B.getInt32(0), idx}));
+    // the chain takes the pointee type as its second operand, as every chain of mode 3 does: without it gpucomp
+    // drops the array index (stride 0) and every texture reads heap entry 0 (round 12's n12; SASS now equals the driver's)
+    auto *aty = g->getValueType();
+    auto f = decl("nv.glv.accesschain._p4_i._p4_a0_i.3_i", g->getType(), {g->getType(), aty, i32(), i32()});
+    return heapH[t.slot] = ldc(i32(), B.CreateCall(f, {g, UndefValue::get(aty), B.getInt32(0), idx}));
   }
   Value *tableEntry(unsigned n, Type *ptrTy) {
     if (n >= kTableEntries) fail("resource", "[[buffer(" + Twine(n) + ")]] beyond the 31-entry address table");

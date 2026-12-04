@@ -49,6 +49,42 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 13 (the heap index fixed)
+
+The heap index was dropped because the chain had no type operand. Every accesschain air2nvvm emits in mode 3 takes the
+pointee type as its second operand (`chain(g, %T undef, i...)`), and the heap chain was written without it, as the
+driver's mode-1 NVVM writes it. In mode 3, gpucomp then took the array stride as 0, so even a constant index 7 was
+dropped. With `nv.glv.accesschain._p4_i._p4_a0_i.3_i(heap, [0 x i32] undef, 0, idx)`, a constant 7 gives
+`heap + 0x2000 + 28`, and the table index gives the driver's own sequence, instruction for instruction:
+`LDCU c[2][0x200]; & 0x1ffff; max(idx, 1); + 0x800; LEA heap_base(c[0][0x270])`.
+
+- The heap element's words 30, 32 and 37 are resolved words that neither splice copies (0x2000, 1 in compute and
+  0 in fragment, 0x100 in all 28 of n7g's heap compiles). `glvc_records.tex_heap` writes them. Without 0x2000, ours
+  read the heap 0x800 entries too low.
+- n7g rebuilt: 52 shaders compile with the driver's NVuc sections. composite is no longer refused, because its
+  local memory came from the same bug. The 11 heap GLVCs and composite changed, and every other GLVC is
+  byte-identical. On all twelve, the SASS reads the heap index as the driver's does: the same `c[2]` table entry,
+  mask and `+0x800`.
+  - The remaining differences are the driver's `enableTxqToLdgOptimization`, where image sizes come from header
+    loads instead of TXQ.
+  - The same holds through the hook's own path: payload/own, the record words from `resolve_layout.py`, and the
+    local size.
+- `resolve_layout.py --check`: 51 of 51 identical to the splice. `dp_template.py check`: 85 of 85 compiles have the
+  driver's dp/cgopts.
+- `n13l.map` is `n11l.map` plus the twelve, from `payload/own`. `n13.map` is the same on `n11.map`, with
+  textureWrite and texBufferWrite back now that w28 is closed.
+
+Window n13 (only after the SASS check above, as with every map):
+
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS="capture n13l" s145/air2nvvm-run.sh n13 900 --tests-only
+    AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n13s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n13l s145/air2nvvm-run.sh n13s 900 --scene-only \
+        --frames 600 --snapshot-frames 0,240,599 --reference $PWD/s145/runs/n13s-capture/report.json
+
+Expected: the 45 of n11 plus textureRead, sampleTexel, readTexelInt/Uint, samplerModes, sampleLevel, sampleCompare,
+cubeSample, volumeRead and arrayMipOracle without failures. The scene should keep n11's PSNR, now with bloom and
+composite ours.
+
 ### Payload round 12 (sampled textures from the bindless heap)
 
 MetalTest's translator puts every sampled texture (a `[[texture(n)]]` without write access) in the bindless heap:
@@ -74,7 +110,7 @@ left with the driver for that reason.
   local memory the driver's does not: NVuc section 21, refused), the MetalFX shaders (no AIR fixture).
 - `n12.map`: `n11.map` plus the eleven, from `payload/own`.
 
-**Not usable yet (found after d81bdce).** The CPU compile has the driver's NVuc sections, but its SASS does not have
+**Not usable as built in round 12 (found after d81bdce; fixed in round 13 above).** The CPU compile has the driver's NVuc sections, but its SASS does not have
 the driver's semantics: the heap index is ignored. Ours loads the descriptor at `c[0][0x270] + 0` (the heap base, slot
 0) and never reads table entry 64; the driver reads `c[2][0x200]`, masks it, takes max(idx, 1), adds 0x800 and loads
 `heap + 4*(idx + 0x800)` (`sass.py dis` of both). Window n12 (launched before this was found) agrees: 5 FAIL, guard
