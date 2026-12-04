@@ -3,7 +3,8 @@
 # OpenCore stick of nvidia-macos-driver tools/uvm_exp_usb.sh). No sudo, nothing installed or loaded by hand.
 #   1. Records which boot this is: boot-args, the NullMoth kexts loaded, which NVRM owns the card, NVGUVM and its ABI,
 #      WindowServer, the 30 NVRM/NVAccel fault counters and the guard's NVRAM start count. In s148/runs/TAG/boot.txt.
-#   2. Stops unless the card's NVRM is the test build (com.nullmoth.NVRM.uvmexp) and NVGUVM published NVGUVMABI=1.
+#   2. Stops unless the card's NVRM is the test build (com.nullmoth.NVRM.uvmexp) and NVGUVM published NVGUVMABI=2
+#      (nvidia-uvm in the kext, stage149). RECORD_ONLY=1 stops after step 1 (the normal boot's before/after record).
 #   3. Runs the same cuInit probe as Stage 146 (s146/rt-probe-run.sh, NVG_PROBE_PHASES=4 NVG_OPTIONAL_TRACE=1), whose
 #      own guard compares WindowServer and the counters before and after. U1 routes only UVM_INITIALIZE,
 #      UVM_DEINITIALIZE, UVM_PAGEABLE_MEM_ACCESS and UVM_MM_INITIALIZE: the next UVM ioctl cuInit sends is refused
@@ -26,8 +27,9 @@ abi=$(ioreg -r -c NVGUVM -d 1 -w0 2>/dev/null | sed -n 's/.*"NVGUVMABI" = \([0-9
   echo "nvguvm:"; ioreg -r -c NVGUVM -d 1 -w0 2>/dev/null | grep -E 'NVGUVM|IOClass|IOMatchCategory'
 } > "$D/boot.txt"
 cat "$D/boot.txt"
+[ "${RECORD_ONLY:-0}" = 1 ] && exit 0
 [ "$owner" = com.nullmoth.NVRM.uvmexp ] || { echo "STOP: the card's NVRM is ${owner:-none}, not the UVM test build: this is not the test boot"; exit 3; }
-[ "$abi" = 1 ] || { echo "STOP: NVGUVM did not publish NVGUVMABI=1 (${abi:-absent}): /dev/nvidia-uvm stays absent"; exit 4; }
+[ "$abi" = 2 ] || { echo "STOP: NVGUVM did not publish NVGUVMABI=2 (${abi:-absent}): /dev/nvidia-uvm stays absent"; exit 4; }
 NVG_PROBE_PHASES=4 NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" 120 > "$D/run.txt" 2>&1
 rc=$?
 cat "$D/run.txt"
