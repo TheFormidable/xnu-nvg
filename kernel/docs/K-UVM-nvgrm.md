@@ -273,6 +273,10 @@ ukc y el glue en lugar de `nvxnu_uvm_absent.o`. Deja fuera el `nvstatus.o` de `n
 
 Cargar ese kext es U4: necesita una ventana de GPU autorizada por Isaac.
 
+**Resultado (12.º K1, kext k1uvm-u4 en db7e3d4):** U1–U5 ret 0 y rmStatus 0x0; `REGISTER_GPU` de la RTX 5050 en
+150 ms y `UNREGISTER_GPU` correctos; escalera L1–R8 PASS; 0 Xid. Detalle en `kernel/docs/K1-primer-arranque.md` §19.
+U6 (ciclos de registro y limpieza al morir el proceso) y el anillo `xnvg-log` siguen en `claude/nvgrm-uvm-u4`.
+
 ## 10. Medida en la 5050: k1cu1 (11.º arranque K1, 2026-12-04, rama 73add3d, sin sudo)
 
 `s148/k1-cuinit.sh k1cu1`, lanzado por el hilo del arranque con la autorización escrita de Isaac. Ficheros:

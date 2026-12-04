@@ -202,3 +202,15 @@ de la interfaz.
   abandona (desconexión del monitor, cierre del device). Si NVKMS rechaza el flip, se deshacen las esperas y el
   error vuelve por el valor de retorno, sin `done`.
 - Pruebas de host: 106/106 con cada cabecera (doble de KAPI). Sin validar físicamente: necesita NVGAccelerator.
+
+## 10. Resultado físico (11.º y 12.º arranque K1, 2026-12-04)
+
+- **11.º K1, 19a6499:** primera imagen de nuestra pila en el monitor (800x600 por HDMI; aún sin EDID). La pantalla
+  negra con señal del 10.º era `olutFpNormScale = 0`: ahora cada modeset pone `NVKMS_OLUT_FP_NORM_SCALE_DEFAULT`.
+- **12.º K1, 7f90fd8** (con NVGDisplay display-out14 y NVGRM k1uvm-u4): IODisplay lee el EDID del MSI MP242L
+  (26 modos) y macOS toma la pantalla como principal a 1920x1080. WindowServer elige 84,9 Hz por su política; los
+  cambios de modo a 60 y 99,65 Hz y a 720p funcionan; hotplug (apagar el monitor, desconectar el HDMI) confirmado a ojo
+  por Isaac; vblank; 0 Xid. El escritorio se ve gris y plano porque aún no hay IOAccelerator.
+- **Pendiente:** confirmar a ojo el reposo de pantalla; el flip de IOSurfaces (§9) necesita NVGAccelerator y no se ha
+  ejercitado en la tarjeta. Lo posterior a 7f90fd8 (log de la lista de modos, `mac/modes.swift`, arranque en el modo
+  preferido del EDID, 4963300) aún no ha arrancado y no está en `main`.
