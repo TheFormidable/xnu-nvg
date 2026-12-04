@@ -48,6 +48,21 @@ _Static_assert(sizeof(struct nvg_memory_mapper_params)==24,"NV_MEMORY_MAPPER_ALL
 #define NVG_MAPPER_QUEUE_MAX 65536u
 struct discovery_mapper {uint32_t guest,native,semaphore,notification;};
 #define DISCOVERY_MAPPER_MAX 4
+/* NV00FE_CTRL_CMD_SUBMIT_OPERATIONS (ctrl00fe.h 620.70.06): a fixed array
+ * of 4096 56-byte operations queued on the paging worker of an
+ * NV_MEMORY_MAPPER. This is the path of the ICD's vkQueueBindSparse. */
+#define NVG_MAPPER_SUBMIT 0xfe0101u
+#define NVG_MAPPER_OPS_MAX 4096u
+enum {NVG_MAPPER_OP_NOP=0,NVG_MAPPER_OP_MAP=1,NVG_MAPPER_OP_UNMAP=2,NVG_MAPPER_OP_WAIT=3,NVG_MAPPER_OP_SIGNAL=4};
+struct nvg_mapper_op_map {uint32_t virt,pad0;uint64_t virt_offset;uint32_t phys,pad1;uint64_t phys_offset,size;uint32_t dma_flags,kind;};
+struct nvg_mapper_op_unmap {uint32_t virt,pad0;uint64_t virt_offset,size;uint32_t dma_flags,pad1;uint64_t pad2[2];};
+struct nvg_mapper_op_sem {uint32_t index,pad0;uint64_t value;uint64_t pad1[4];};
+struct nvg_mapper_op {uint32_t type,pad;union {struct nvg_mapper_op_map map;struct nvg_mapper_op_unmap unmap;struct nvg_mapper_op_sem sem;} data;};
+struct nvg_mapper_submit {uint32_t count,pad;struct nvg_mapper_op ops[NVG_MAPPER_OPS_MAX];uint32_t processed,pad2;};
+_Static_assert(sizeof(struct nvg_mapper_op_map)==48&&sizeof(struct nvg_mapper_op)==56,"NV00FE_CTRL_OPERATION");
+_Static_assert(offsetof(struct nvg_mapper_op,data)==8&&offsetof(struct nvg_mapper_op_map,phys_offset)==24&&offsetof(struct nvg_mapper_op_map,dma_flags)==40,"NV00FE_CTRL_OPERATION_MAP");
+_Static_assert(offsetof(struct nvg_mapper_op_unmap,dma_flags)==24&&offsetof(struct nvg_mapper_op_sem,value)==8,"NV00FE_CTRL_OPERATION_UNMAP/SEMAPHORE");
+_Static_assert(sizeof(struct nvg_mapper_submit)==229392&&offsetof(struct nvg_mapper_submit,processed)==229384,"NV00FE_CTRL_SUBMIT_OPERATIONS_PARAMS");
 #define NVG_SEM_BIND 0xda0002u
 #define NVG_SEM_UNBIND 0xda0006u
 struct nvg_worker_sem_params {uint32_t memory,max_memory;uint64_t flags;};
@@ -1209,6 +1224,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
  * owned, delayed-scheduling graphics channel. No enable or doorbell path. */
 static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg);
+static int worker_mapper_submit(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_zcull_bind(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg);
 static const char *handle_kind(struct discovery_root *r,uint32_t h);
@@ -1983,6 +1999,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
         if(discovery)return discover_root(fd,arg);
     }
     if(root_discovery&&(arg->cmd==NVG_SEM_BIND||arg->cmd==NVG_SEM_UNBIND))return worker_sem_control(fd,arg);
+    if(root_discovery&&arg->cmd==NVG_MAPPER_SUBMIT)return worker_mapper_submit(fd,arg);
     if(root_discovery&&arg->cmd==NVG_CHANNEL_CLASS_ENGINE)return worker_channel_command(fd,arg);
     if(arg->cmd==NVG_CHANNEL_SCHEDULE)return channel_schedule(fd,arg);
     if(arg->cmd==NVG_CHANNEL_BIND||arg->cmd==NVG_CHANNEL_TOKEN_INDEX||arg->cmd==NVG_CHANNEL_TOKEN)return channel_control(fd,arg);
@@ -3108,6 +3125,113 @@ static int worker_free_mappers(struct object *o,struct discovery_root *r,uint32_
     for(unsigned k=DISCOVERY_MAPPER_MAX;k>0;k--)if(r->mappers[k-1].native){int rc=worker_free_mapper(o,r,&r->mappers[k-1],status);if(rc||*status)return rc;}
     return 0;
 }
+static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uint32_t h);
+/* NV00FE_CTRL_CMD_SUBMIT_OPERATIONS on an owned memory mapper (RM
+ * mem_mapper.c: each MAP is NVOS46 with DMA_OFFSET_FIXED at the virtual
+ * allocation's base plus virtualOffset, each UNMAP is NVOS47 there, and the
+ * paging worker runs them in order once the queued semaphore waits pass).
+ * Every operation is checked before anything reaches RM and the native
+ * array is rebuilt from the named fields only, so union padding never
+ * leaves the process:
+ * - MAP: the virtual handle is an owned sparse reservation and the physical
+ *   one an owned physical allocation of the same root; offsets and size are
+ *   64 KiB-granular and inside both (a nonzero physical offset is legal
+ *   here, unlike the single-bind NVOS46 path); dmaFlags follow the NVOS46
+ *   sparse rule of worker_sparse_map_locked; kindOverride must be 0.
+ * - UNMAP: an owned sparse reservation, 64 KiB-granular range inside it,
+ *   dmaFlags 0.
+ * - SEMAPHORE_WAIT/SIGNAL: RM validates the index against the mapper's own
+ *   semaphore surface, which vfd already owns and pins.
+ * - NOP and unknown types are refused (RM refuses NOP too).
+ * Ranges recorded by NVOS46 sparse binds are refused (16) so that registry
+ * stays exact. Queued maps are not pinned here: RM auto-unmaps a freed
+ * physical allocation's inter-mappings (resserv rs_client.c
+ * _clientUnmapInterBackRefMappings) and a queued operation whose handle is
+ * gone fails in RM, which latches the mapper's error in its notification
+ * memory. RM status and operationsProcessedCount are returned unchanged. */
+static int mapper_op_rebuild(struct discovery_root *r,const struct nvg_mapper_op *in,struct nvg_mapper_op *out,const char **why){
+    *out=(struct nvg_mapper_op){.type=in->type};
+    if(in->type==NVG_MAPPER_OP_MAP||in->type==NVG_MAPPER_OP_UNMAP){
+        int map=in->type==NVG_MAPPER_OP_MAP;
+        uint32_t vh=map?in->data.map.virt:in->data.unmap.virt;
+        uint64_t off=map?in->data.map.virt_offset:in->data.unmap.virt_offset,size=map?in->data.map.size:in->data.unmap.size;
+        uint32_t flags=map?in->data.map.dma_flags:in->data.unmap.dma_flags;
+        struct discovery_heap_extra *sp=find_extra_heap(r,vh);
+        if(!sp||!sp->sparse){*why="virtual";return 22;}
+        if(!size||(size&65535u)||(off&65535u)){*why="granularity";return 95;}
+        if(off>=sp->size||size>sp->size-off){*why="virtual_range";return 95;}
+        if(map){
+            const struct nvg_mapper_op_map *m=&in->data.map;
+            struct discovery_heap_extra *ph=find_extra_heap(r,m->phys);
+            unsigned page=(flags>>8)&15u;
+            if(!ph||ph->virt||ph->sparse){*why="physical";return 22;}
+            if((m->phys_offset&65535u)||m->phys_offset>=ph->size||size>ph->size-m->phys_offset){*why="physical_range";return 95;}
+            if((flags&~0x40008f0bu)||(flags&3u)==3||page==1||page==3||page>6||((flags&0x40000000u)&&!(flags&8u))){*why="dma_flags";return 95;}
+            if(m->kind){*why="kind";return 95;}
+            out->data.map=(struct nvg_mapper_op_map){.virt=sp->handle,.virt_offset=off,.phys=ph->handle,.phys_offset=m->phys_offset,.size=size,.dma_flags=flags};
+        }else{
+            if(flags){*why="dma_flags";return 95;}
+            out->data.unmap=(struct nvg_mapper_op_unmap){.virt=sp->handle,.virt_offset=off,.size=size};
+        }
+        uint64_t va=sp->offset+off;
+        for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++){
+            const struct discovery_sparse_bind *b=&r->sparse_binds[k];
+            if(b->sparse==sp->handle&&va<b->offset+b->size&&b->offset<va+size){*why="nvos46_bind";return 16;}
+        }
+        return 0;
+    }
+    if(in->type==NVG_MAPPER_OP_WAIT||in->type==NVG_MAPPER_OP_SIGNAL){
+        out->data.sem=(struct nvg_mapper_op_sem){.index=in->data.sem.index,.value=in->data.sem.value};
+        return 0;
+    }
+    *why="type";return 95;
+}
+static int worker_mapper_submit(nvg_vfd fd,struct nvg_rm_control *arg){
+    if(arg->flags||arg->size!=sizeof(struct nvg_mapper_submit))return 95;
+    struct nvg_mapper_submit *in=malloc(sizeof(*in)),*q=calloc(1,sizeof(*q));
+    if(!in||!q){free(in);free(q);return 12;}
+    int rc=caps_copyin(in,arg->params,sizeof(*in));
+    if(!rc&&in->count>NVG_MAPPER_OPS_MAX)rc=95;
+    unsigned n[5]={0};uint32_t processed=0;
+    if(!rc){
+        pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+        if(ready&&i>=0){
+            struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
+            struct discovery_mapper *m=NULL;
+            if(r&&arg->object)for(unsigned k=0;k<DISCOVERY_MAPPER_MAX;k++)if(r->mappers[k].native&&r->mappers[k].guest==arg->object)m=&r->mappers[k];
+            if(o->device)rc=25;
+            else if(o->root_uncertain)rc=16;
+            else if(!r||!root_access(r)||!m)rc=22;
+            else{
+                rc=0;q->count=in->count;
+                for(uint32_t k=0;k<in->count&&!rc;k++){
+                    const char *why="";
+                    rc=mapper_op_rebuild(r,&in->ops[k],&q->ops[k],&why);
+                    if(rc){
+                        const struct nvg_mapper_op *x=&in->ops[k];
+                        fprintf(stderr,"NVG_MAPPER_OP_REFUSED index=%u type=%u reason=%s rc=%d virt=%s:0x%x voff=0x%llx phys=%s:0x%x poff=0x%llx size=0x%llx flags=0x%x kind=0x%x\n",
+                            k,x->type,why,rc,handle_kind(r,x->data.map.virt),x->data.map.virt,(unsigned long long)x->data.map.virt_offset,
+                            x->type==NVG_MAPPER_OP_MAP?handle_kind(r,x->data.map.phys):"-",x->data.map.phys,(unsigned long long)x->data.map.phys_offset,
+                            (unsigned long long)x->data.map.size,x->data.map.dma_flags,x->data.map.kind);
+                    }else n[in->ops[k].type]++;
+                }
+                if(!rc){
+                    struct nvg_rm_control c={.client=r->handle,.object=m->native,.cmd=NVG_MAPPER_SUBMIT,.params=(uintptr_t)q,.size=sizeof(*q),.status=UINT32_MAX};
+                    rc=root_discovery(context,o->cookie,&c);
+                    if(!rc&&(c.client!=r->handle||c.object!=m->native||c.cmd!=NVG_MAPPER_SUBMIT||c.flags||
+                       c.params!=(uintptr_t)q||c.size!=sizeof(*q)||c.status==UINT32_MAX||q->processed>q->count))rc=5;
+                    if(rc)o->root_uncertain=1;
+                    else{arg->status=c.status;processed=q->processed;}
+                    fprintf(stderr,"NVG_MAPPER_SUBMIT_NATIVE rc=%d status=0x%x count=%u processed=%u maps=%u unmaps=%u waits=%u signals=%u\n",
+                        rc,c.status,q->count,q->processed,n[NVG_MAPPER_OP_MAP],n[NVG_MAPPER_OP_UNMAP],n[NVG_MAPPER_OP_WAIT],n[NVG_MAPPER_OP_SIGNAL]);
+                }
+            }
+        }
+        pthread_mutex_unlock(&lock);
+    }
+    if(!rc)rc=caps_copyout(arg->params+offsetof(struct nvg_mapper_submit,processed),&processed,sizeof(processed));
+    free(in);free(q);return rc;
+}
 static int worker_free_sem(struct object *o,struct discovery_root *r,struct discovery_semaphore *sem,uint32_t *status){
     for(unsigned k=0;k<DISCOVERY_MAPPER_MAX;k++)if(r->mappers[k].native&&r->mappers[k].semaphore==sem->guest)return 16;
     for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++)for(unsigned k=0;k<DISCOVERY_SEM_MAX;k++)
@@ -4026,15 +4150,22 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
     return 0;
 }
 /* Field-decoded NVOS32 attr (nvos.h 620.70.06) for typed image VA
- * reservations: TEXTURE (color) or DEPTH, single-sample, block-linear,
- * 64 KiB pages in VIDMEM, default physicality/coherency, compression NONE
- * or ANY, no ZCULL, snoop, coverage or reserved-heap bits. Z type and
- * ZS packing are only meaningful (and only accepted) for DEPTH. Observed:
- * TEXTURE 0x1022004 (RGBA8), DEPTH 0x1160004 (D32 float, ZS_PACKING Z32). */
+ * reservations: TEXTURE (color) or DEPTH, block-linear, 64 KiB pages in
+ * VIDMEM, default physicality/coherency, compression NONE or ANY, no
+ * ZCULL, snoop, coverage or reserved-heap bits. Z type and ZS packing are
+ * only meaningful (and only accepted) for DEPTH. Observed: TEXTURE
+ * 0x1022004 (RGBA8), DEPTH 0x1160004 (D32 float, ZS_PACKING Z32); sparse
+ * residency images (sparse probe, 2026-12-04): TEXTURE 0x1020004 and
+ * 0x902000{4,5,6} (DEPTH_32/64/128 bytes per texel or block), and
+ * 0x9020034 for a 4-sample color image.
+ * AA_SAMPLES (7:4) is 1 sample for DEPTH; TEXTURE may also take the plain
+ * 2, 4, 4_ROTATED and 8 sample counts (Vulkan sparseResidency2/4/8Samples).
+ * The 6- and 16-sample and the VIRTUAL coverage modes are refused. */
 static int typed_sparse_attr(uint32_t type,uint32_t attr){
-    uint32_t compr=(attr>>12)&3u,format=(attr>>16)&3u,ztype=(attr>>18)&1u,zs=(attr>>19)&7u;
+    uint32_t aa=(attr>>4)&15u,compr=(attr>>12)&3u,format=(attr>>16)&3u,ztype=(attr>>18)&1u,zs=(attr>>19)&7u;
     if(type!=1&&type!=2)return 0;
-    if(attr&((1u<<3)|(15u<<4)|(3u<<8)|(3u<<10)|(1u<<14)|(1u<<22)))return 0;
+    if(attr&((1u<<3)|(3u<<8)|(3u<<10)|(1u<<14)|(1u<<22)))return 0;
+    if(aa&&(type!=2||(aa!=1&&aa!=2&&aa!=3&&aa!=5)))return 0;
     if((compr!=0&&compr!=2)||format!=2)return 0;
     if(type==2&&(ztype||zs))return 0;
     /* physicality DEFAULT or (Stage 145, images of 16 MiB and more: 0x9022004 observed) NONCONTIGUOUS */
@@ -4098,9 +4229,12 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
 static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg,int kind){
     const struct nvg_heap_alloc *in=&arg->data.alloc;
     int virt=kind>=2,sparse=kind>=3;
-    /* DEPTH reservations carry the surface extent (RM sizes ZCULL from
-     * it); both or neither, bounded by the Vulkan 2D image limit. */
-    int dims=kind==4&&in->type==1&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
+    /* Typed image reservations may carry the surface extent: DEPTH (RM
+     * sizes ZCULL from it) and, for sparse residency images, TEXTURE (the
+     * ICD passes it for every sparse color image; refusing it failed every
+     * such vkCreateImage with VK_ERROR_OUT_OF_DEVICE_MEMORY, sparse probe
+     * 2026-12-04). Both or neither, bounded by the Vulkan 2D image limit. */
+    int dims=kind==4&&(in->type==1||in->type==2)&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
     if((kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0)||in->numa||in->format||in->compr||in->zcull||
        ((in->width||in->height)&&!dims)||in->address||in->ctag||in->offset||in->limit)return 95;
     if(sparse&&(!in->range_end||root_guest_used(r,in->memory)||root_native_used(r,in->memory)))return 22;

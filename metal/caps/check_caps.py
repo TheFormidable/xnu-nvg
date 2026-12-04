@@ -17,7 +17,10 @@ Each 'requires' entry resolves to yes, no or unknown:
 Rules (exit 1 when broken):
   - a claim whose driver requirement is 'no' must be 'off';
   - a claim 'on' must name an 'evidence' run and have no driver requirement that is 'no' or unknown-by-driver;
-  - every 'requires' entry that looks like a driver name must resolve (no typos silently reading as 'unknown')."""
+  - every 'requires' entry that looks like a driver name must resolve (no typos silently reading as 'unknown');
+  - a claim marked 'absent' (the hardware lacks it: ASTC, tile memory, sparse tier 2...) must be 'off';
+  - a claim 'emulated' must not be 'absent', must say 'default': 'off' and 'opt_in': 'per-app', and must name an
+    'evidence' run: emulation is never on by default and never stands in for a hardware claim."""
 import json
 import pathlib
 import re
@@ -61,11 +64,18 @@ def main():
     for c in table['claims']:
         res = {r: resolve(r, api, exts, feats) for r in c['requires']}
         driver = 'no' if 'no' in res.values() else ('yes' if all(v == 'yes' for v in res.values()) else 'partial')
+        if c.get('absent'):
+            driver = 'absent'
         problems = [f'unresolved requirement {r}' for r, v in res.items() if v == 'unresolved']
         if driver == 'no' and c['state'] != 'off':
             problems.append(f"driver lacks {[r for r, v in res.items() if v == 'no']} but state is {c['state']}")
         if c['state'] == 'on' and (not c.get('evidence') or driver == 'no'):
             problems.append("state 'on' needs an evidence run and a driver that offers every requirement")
+        if c.get('absent') and c['state'] != 'off':
+            problems.append(f"absent in the hardware but state is {c['state']}")
+        if c['state'] == 'emulated' and (c.get('absent') or c.get('default') != 'off' or
+                                         c.get('opt_in') != 'per-app' or not c.get('evidence')):
+            problems.append("state 'emulated' needs default 'off', opt_in 'per-app', an evidence run and no 'absent'")
         print(f"{'FAIL' if problems else 'ok  '} {c['state']:8s} driver={driver:8s} {c['metal']}" +
               ''.join(f'\n       {p}' for p in problems))
         errors += bool(problems)
