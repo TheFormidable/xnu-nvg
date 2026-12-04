@@ -4068,9 +4068,9 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
     }
     /* libcuda's interop context (export table be80[7], 2026-12-04) reserves the VA for its own allocations with
      * ALIGNMENT_FORCE and a 512-byte alignment (below the page size RM rounds to anyway): the sysmem family above
-     * (attr2 9: 512 KiB and 64 KiB observed) and the 2 MiB huge-page VIDMEM pool. Range checked like the rest. */
+     * (attr2 9, the same three attrs as without ALIGNMENT_FORCE: 1 MiB, 512 KiB and 64 KiB observed) and the 2 MiB huge-page VIDMEM pool. Range checked like the rest. */
     if(a->flags==0xa0100u&&a->alignment==512&&!(a->size&4095u)){
-        if(a->attr2==9&&a->attr==0x2a800000u)return 2;
+        if(a->attr2==9&&(a->attr==0xaa800000u||a->attr==0x4a800000u||a->attr==0x2a800000u))return 2;
         if(a->attr2==0x100005u&&a->attr==0x11800000u&&!(a->size&0x1fffffu))return 2;
     }
     /* attr2 5 = ZBC PREFER_NO_ZBC|GPU_CACHEABLE; Stage 144 device-local
