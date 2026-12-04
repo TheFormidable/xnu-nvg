@@ -13,7 +13,9 @@
  *   - vid_alloc_<size>/vid_free_<size>: RM_ALLOC/RM_FREE of NV01_MEMORY_LOCAL_USER (VRAM; the device-local shape the
  *     ICD uses: IMAGE, flags 0x400d, 64 KiB pages) for 64 KiB, 4 MiB and 16 MiB;
  *   - sys_alloc_<size>/sys_free_<size>: the same with NV01_MEMORY_SYSTEM (system memory the GPU reaches over PCIe,
- *     cached, non-contiguous; what a host-visible Vulkan buffer is) for 64 KiB, 4 MiB and 16 MiB.
+ *     cached, non-contiguous; what a host-visible Vulkan buffer is) for 64 KiB, 4 MiB and 16 MiB;
+ *   - syswc_* and sysuc_*: the same system memory write-combined and uncached (K1 boot 13: the cost per MiB of a
+ *     system-memory allocation depends on how the layer allocates, zeroes and sets the cache mode of its pages).
  * Each allocation is freed before the next, so at most 16 MiB is held at a time; the client is freed at the end.
  * Nothing is mapped and nothing runs on the GPU. Runs as the logged-in user (never root): in the K1 boot over
  * xnvg-v1 (NVGRM), in any other boot over fable-v0 (NullMoth's NVRM). */
@@ -134,19 +136,24 @@ static void step_print(struct step *s) {
 
 /* NV_MEMORY_ALLOCATION_PARAMS for one allocation of `size` bytes: VRAM in the ICD's device-local shape, or system
  * memory (cached, non-contiguous) */
-static void mem_params(NV_MEMORY_ALLOCATION_PARAMS *m, NvHandle client, int vid, NvU64 size) {
+enum { KIND_VID, KIND_SYS, KIND_SYSWC, KIND_SYSUC, KIND_N };
+static const char *const kind_tag[KIND_N] = { "vid", "sys", "syswc", "sysuc" };
+static void mem_params(NV_MEMORY_ALLOCATION_PARAMS *m, NvHandle client, int kind, NvU64 size) {
     memset(m, 0, sizeof *m);
     m->owner = client;
     m->type = NVOS32_TYPE_IMAGE;
     m->size = size;
-    if (vid) {
+    if (kind == KIND_VID) {
         m->flags = NVOS32_ALLOC_FLAGS_IGNORE_BANK_PLACEMENT | NVOS32_ALLOC_FLAGS_FORCE_MEM_GROWS_DOWN |
                    NVOS32_ALLOC_FLAGS_FORCE_ALIGN_HOST_PAGE | NVOS32_ALLOC_FLAGS_MEMORY_HANDLE_PROVIDED;
         m->attr = DRF_DEF(OS32, _ATTR, _LOCATION, _VIDMEM) | DRF_DEF(OS32, _ATTR, _PAGE_SIZE, _BIG);
     } else {
         m->flags = NVOS32_ALLOC_FLAGS_FORCE_ALIGN_HOST_PAGE | NVOS32_ALLOC_FLAGS_MEMORY_HANDLE_PROVIDED;
         m->attr = DRF_DEF(OS32, _ATTR, _LOCATION, _PCI) | DRF_DEF(OS32, _ATTR, _PHYSICALITY, _NONCONTIGUOUS) |
-                  DRF_DEF(OS32, _ATTR, _COHERENCY, _CACHED) | DRF_DEF(OS32, _ATTR, _PAGE_SIZE, _4KB);
+                  DRF_DEF(OS32, _ATTR, _PAGE_SIZE, _4KB) |
+                  (kind == KIND_SYSWC ? DRF_DEF(OS32, _ATTR, _COHERENCY, _WRITE_COMBINE)
+                   : kind == KIND_SYSUC ? DRF_DEF(OS32, _ATTR, _COHERENCY, _UNCACHED)
+                                        : DRF_DEF(OS32, _ATTR, _COHERENCY, _CACHED));
     }
 }
 
@@ -205,19 +212,20 @@ int main(int argc, char **argv) {
 
     static const struct { const char *tag; NvU64 size; } sizes[] = {
         { "64k", 64u << 10 }, { "4m", 4u << 20 }, { "16m", 16u << 20 } };
-    for (int vid = 1; vid >= 0; vid--)
+    for (int kind = 0; kind < KIND_N; kind++)
         for (unsigned k = 0; k < sizeof sizes / sizeof sizes[0]; k++) {
+            const int vid = kind == KIND_VID;
             static struct step sa, sf;
             char na[32], nf[32];
-            snprintf(na, sizeof na, "%s_alloc_%s", vid ? "vid" : "sys", sizes[k].tag);
-            snprintf(nf, sizeof nf, "%s_free_%s", vid ? "vid" : "sys", sizes[k].tag);
+            snprintf(na, sizeof na, "%s_alloc_%s", kind_tag[kind], sizes[k].tag);
+            snprintf(nf, sizeof nf, "%s_free_%s", kind_tag[kind], sizes[k].tag);
             memset(&sa, 0, sizeof sa);
             memset(&sf, 0, sizeof sf);
             sa.name = na;
             sf.name = nf;
             for (long i = 0; i < count; i++) {
                 NV_MEMORY_ALLOCATION_PARAMS m;
-                mem_params(&m, client, vid, sizes[k].size);
+                mem_params(&m, client, kind, sizes[k].size);
                 NvHandle mem = 0;
                 uint64_t t = now_us();
                 rc = rm_alloc(ctl, client, dev, &mem, vid ? NV01_MEMORY_LOCAL_USER : NV01_MEMORY_SYSTEM, &m, sizeof m);
