@@ -137,21 +137,6 @@ static int uvm_unregister_on(io_connect_t c, const NvU8 *uuid) {
 }
 static int hexval(char ch) { return ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : -1; }
 
-/* U6's child (uvmprobe --child-exit UUIDHEX): registers the GPU in its own va_space and exits holding it, so the
- * user client's release runs from process exit (clientDied), not from a close. Exit 0 when it got that far. */
-static int child_exit(const char *hex) {
-    NvU8 uuid[16];
-    io_connect_t c;
-    int fd;
-    if (strlen(hex) != 32) return 20;
-    for (int i = 0; i < 16; i++) {
-        int a = hexval(hex[2 * i]), b = hexval(hex[2 * i + 1]);
-        if (a < 0 || b < 0) return 21;
-        uuid[i] = (NvU8)(a << 4 | b);
-    }
-    int rc = uvm_session(uuid, &c, &fd, 1);
-    _exit(rc == 0 ? 0 : 10 + rc);   /* no unregister, no IOServiceClose, no close(fd) */
-}
 
 static void print_prop(io_service_t s, const char *key) {
     CFStringRef k = CFStringCreateWithCString(NULL, key, kCFStringEncodingUTF8);
@@ -193,6 +178,29 @@ static int rm_ctrl(uintptr_t c, NvHandle client, NvHandle obj, NvU32 cmd, void *
     if (rc) return rc;
     if (p.status) { LOG("  control 0x%x: RM status 0x%x\n", cmd, p.status); return -(int)p.status; }
     return 0;
+}
+
+/* U6's child (uvmprobe --child-exit UUIDHEX): registers the GPU in its own va_space and exits holding it, so the
+ * user client's release runs from process exit (clientDied), not from a close. Exit 0 when it got that far. */
+static int child_exit(const char *hex) {
+    NvU8 uuid[16];
+    io_connect_t c;
+    int fd;
+    if (strlen(hex) != 32) return 20;
+    for (int i = 0; i < 16; i++) {
+        int a = hexval(hex[2 * i]), b = hexval(hex[2 * i + 1]);
+        if (a < 0 || b < 0) return 21;
+        uuid[i] = (NvU8)(a << 4 | b);
+    }
+    /* As CUDA and U5.uuid: the process holds the RM control device, a root client and the GPU open before it
+     * registers the GPU in UVM; without them nvidia-uvm's registration is refused (NV_ERR_INSUFFICIENT_PERMISSIONS,
+     * seen in the first U6 run), as on Linux. They stay open into the exit too. */
+    uintptr_t ctl = 0, gpu = 0;
+    NvHandle client = 0;
+    A = &rmt_xnvg_v1;
+    if (A->open(&F, 0, &ctl) || rm_alloc_root(ctl, &client) || A->open(&F, 1, &gpu)) _exit(30);
+    int rc = uvm_session(uuid, &c, &fd, 1);
+    _exit(rc == 0 ? 0 : 10 + rc);   /* no unregister, no IOServiceClose, no close(fd), no RM close */
 }
 
 static int level_of(const char *s) { return (s[0] == 'U' && s[1] >= '1' && s[1] <= '6' && !s[2]) ? s[1] - '0' : -1; }
@@ -360,7 +368,7 @@ int main(int argc, char **argv) {
         char *cargv[] = { self, "--child-exit", hex, NULL };
         if (!bad && posix_spawn(&pid, self, NULL, NULL, cargv, environ) != 0) bad = 1;
         if (!bad && waitpid(pid, &st, 0) != pid) bad = 1;
-        LOG("  child %d exit status %d (0: registered, then exited without closing)\n", (int)pid,
+        LOG("  child %d exit status %d (0: registered, then exited without closing; 30: RM open failed)\n", (int)pid,
             WIFEXITED(st) ? WEXITSTATUS(st) : -1);
         bad |= !WIFEXITED(st) || WEXITSTATUS(st) != 0;
         io_connect_t c = IO_OBJECT_NULL;
@@ -375,7 +383,8 @@ int main(int argc, char **argv) {
             c = IO_OBJECT_NULL; sfd = -1;
             usleep(100000);
         }
-        LOG("  register after the child: %s in %.3f s\n", rc ? "FAILED" : "ok", now_s() - t);
+        if (bad) LOG("  register after the child: not tried (the child did not get to exit registered)\n");
+        else LOG("  register after the child: %s in %.3f s\n", rc ? "FAILED" : "ok", now_s() - t);
         bad |= rc != 0;
         if (!bad) bad |= uvm_unregister_on(c, up.gpuUuid) != 0;
         if (!rc && c) IOServiceClose(c);
