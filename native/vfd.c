@@ -4002,6 +4002,9 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
         return (!a->attr&&a->attr2==4)||(a->attr==0x42000000u&&a->attr2==8);
     if(a->flags==0xc00du&&!a->alignment&&a->attr2==4)
         return !a->attr||a->attr==0x800000u;
+    /* libcuda's interop context (export table be80[7] -> 0x2e8a40, 2026-12-04): the same default VIDMEM, PERSISTENT_VIDMEM
+     * and MAP_NOT_REQUIRED together (the union of the two families above), retried 2 MiB, 1 MiB, 480 KiB; RM places it. */
+    if(a->flags==0x1c00du&&!a->alignment&&!a->attr&&a->attr2==4)return 1;
     /* Map-not-required provided-name family with forced 64 KiB alignment. */
     /* Stage 145: and its PHYSICALITY_NONCONTIGUOUS form (0xaa...), the ICD's system-memory retry for a large image
      * (17 MiB RGBA16F 1080p observed). */
