@@ -13,6 +13,7 @@
 | D1 | frontera RM en NVGRM (`kernel/xnu/src/nvxnu_modeset.c`) | Puerto de `nv-modeset-interface.c` + `nvidia_dev_get/put`. Compila como Mach-O con las banderas del RM. |
 | D1 | arnés de host del display (`xnu/host/run_host.sh`) | **El núcleo NVKMS real** compilado para el host + la capa + el KPI de pthreads de NVGRM: **61/61** con ASan/UBSan/LSan, 5 repeticiones sin fallos ni fugas (38 de D1 + 23 de `nvg_display_mem_bar1`). |
 | Mac | SDK 26.5, cf61f09 | D0: 225 fuentes, 230 objetos, 0 fallos, 61 indefinidos. D1: las 4 unidades (incluido el lado XNU `nvgd_kpi_xnu.c` y `nvgd_service.cpp`) compilan sin fallos; al núcleo solo le faltan `__bzero` y `memcpy`. |
+| D2 | `NVGDisplay.kext` en el Mac (`build_kext.sh`, 0c0b7ad sobre K1 3e6f9a4, SDK 26.5) | **D2 BUILD PASS**, sin cargar nada: ejecutable de 1,6 MB (sha256 497e617e…), contra `XnuNvgRM` build2 (50e3927a…). `kmod_info` presente y los 3 exports; 34 símbolos vienen de NVGRM, todos exportados por él; kmutil resuelve 297 en los KPI de Apple y deja 0 sin resolver; 0 instrucciones FPU/SSE; marco de pila mayor de 1112 B (`UpdateEvoLockState`). kmutil no comprueba la dependencia porque NVGRM no está instalado (lo inyecta OpenCore). |
 | D1 | arnés de NVGRM (`kernel/xnu/host/run_conformance.sh`) | **437/437** (418 anteriores + 19 nuevos de `test_modeset.c`). |
 
 ## Arquitectura
