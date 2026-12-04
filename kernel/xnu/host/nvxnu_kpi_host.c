@@ -311,6 +311,64 @@ int nvxnu_kpi_pci_cfg_write(void *dev, unsigned int offset, unsigned int size, u
 
 void nvxnu_kpi_pci_release_all(void) { }
 
+/* K0f: the probed device's resources are what the test puts in nvxnu_host_pci_info (a fixture, not a GPU). */
+struct nvxnu_pci_info nvxnu_host_pci_info;
+int nvxnu_host_pci_enabled, nvxnu_host_pci_master, nvxnu_host_pci_enable_fail;
+
+int nvxnu_kpi_pci_info(void *os_device, struct nvxnu_pci_info *info)
+{
+    if (os_device == NULL)
+        return -1;
+    *info = nvxnu_host_pci_info;
+    return 0;
+}
+
+int nvxnu_kpi_pci_enable(void *os_device)
+{
+    (void)os_device;
+    if (nvxnu_host_pci_enable_fail)
+        return -1;
+    nvxnu_host_pci_enabled = 1;
+    return 0;
+}
+
+void nvxnu_kpi_pci_set_master(void *os_device, int on) { (void)os_device; nvxnu_host_pci_master = on; }
+
+/* Interrupts: no hardware raises them; nvxnu_host_irq_fire runs the handler on the calling thread the way the work
+ * loop would, once enabled. Attach fails when the test says the device has no interrupt. */
+struct host_irq { void (*handler)(void *); void *arg; int enabled; };
+int nvxnu_host_irq_none, nvxnu_host_irq_live, nvxnu_host_irq_last_msi;
+struct host_irq *nvxnu_host_irq_last;
+
+void *nvxnu_kpi_irq_attach(void *os_device, int want_msi, void (*handler)(void *arg), void *arg, int *is_msi)
+{
+    struct host_irq *q;
+    (void)os_device;
+    if (nvxnu_host_irq_none || (q = calloc(1, sizeof(*q))) == NULL)
+        return NULL;
+    q->handler = handler; q->arg = arg;
+    *is_msi = nvxnu_host_irq_last_msi = want_msi && nvxnu_host_pci_info.has_msi;
+    nvxnu_host_irq_live++;
+    nvxnu_host_irq_last = q;
+    return q;
+}
+void nvxnu_kpi_irq_enable(void *irq) { ((struct host_irq *)irq)->enabled = 1; }
+void nvxnu_kpi_irq_disable(void *irq) { ((struct host_irq *)irq)->enabled = 0; }
+void nvxnu_kpi_irq_detach(void *irq)
+{
+    if (irq == nvxnu_host_irq_last)
+        nvxnu_host_irq_last = NULL;
+    free(irq);
+    nvxnu_host_irq_live--;
+}
+int nvxnu_host_irq_fire(void)
+{
+    if (nvxnu_host_irq_last == NULL || !nvxnu_host_irq_last->enabled)
+        return 0;
+    nvxnu_host_irq_last->handler(nvxnu_host_irq_last->arg);
+    return 1;
+}
+
 /* --- kernel threads: detached pthreads --- */
 struct host_thread { void (*fn)(void *); void *arg; };
 static void *host_thread_main(void *p)

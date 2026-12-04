@@ -44,10 +44,17 @@ void  nvxnu_free(void *p);
 /* Work queues (nvxnu_workq.c). The global queue lives from nvxnu_layer_init to nvxnu_layer_fini; a GPU makes its
  * own with nvxnu_workq_create. Thread context. */
 struct os_work_queue;
+typedef struct nvxnu_work {
+    struct nvxnu_work *next;
+    void             (*fn)(void *data);  /* NULL: an os_queue_work_item item */
+    void              *data;
+    int                pending;          /* queued and not yet taken off by the queue's thread */
+} nvxnu_work_t;
 struct os_work_queue *nvxnu_workq_create(void);
 void nvxnu_workq_destroy(struct os_work_queue *q);
 int  nvxnu_workq_init(void);
 void nvxnu_workq_fini(void);
+int  nvxnu_workq_schedule(struct os_work_queue *q, nvxnu_work_t *w);  /* 1 queued, 0 pending or stopping */
 
 /* The RM capability tree's root (nvxnu_caps.c), made at layer start like Linux's at module load. */
 int  nvxnu_caps_init(void);

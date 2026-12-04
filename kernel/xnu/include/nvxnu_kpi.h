@@ -124,6 +124,36 @@ int   nvxnu_kpi_pci_cfg_read(void *dev, unsigned int offset, unsigned int size, 
 int   nvxnu_kpi_pci_cfg_write(void *dev, unsigned int offset, unsigned int size, unsigned int value);
 void  nvxnu_kpi_pci_release_all(void);
 
+/* K0f, the device the kext matched. A BAR slot as Linux's pci_resource: phys 0 and size 0 when unassigned, and for
+ * the upper half of a 64-bit BAR. */
+#define NVXNU_BAR_IO        0x1u
+#define NVXNU_BAR_64        0x2u
+#define NVXNU_BAR_PREFETCH  0x4u
+struct nvxnu_pci_bar {
+    unsigned long long phys;
+    unsigned long long size;
+    unsigned int       flags;
+};
+struct nvxnu_pci_info {
+    unsigned int   domain, bus, slot, function;
+    unsigned short vendor, device, subsystem_vendor, subsystem_device;
+    unsigned int   class_code;      /* 24 bits: base class, subclass, programming interface */
+    unsigned int   irq_line;        /* config 0x3c, 0 when none */
+    int            has_msi, has_msix;
+    struct nvxnu_pci_bar bar[6];
+};
+int   nvxnu_kpi_pci_info(void *os_device, struct nvxnu_pci_info *info);  /* thread context; 0 ok */
+int   nvxnu_kpi_pci_enable(void *os_device);                  /* memory decoding on; 0 ok */
+void  nvxnu_kpi_pci_set_master(void *os_device, int on);      /* bus mastering */
+
+/* --- interrupts (D-K13): the handler runs on the device's own work loop, a kernel thread, with the source masked
+ * until it returns. Attach prefers one MSI vector when want_msi and the device has one, else the line interrupt;
+ * NULL when neither exists. Attached disabled; disable waits for a running handler. Thread context. */
+void *nvxnu_kpi_irq_attach(void *os_device, int want_msi, void (*handler)(void *arg), void *arg, int *is_msi);
+void  nvxnu_kpi_irq_enable(void *irq);
+void  nvxnu_kpi_irq_disable(void *irq);
+void  nvxnu_kpi_irq_detach(void *irq);  /* after disable */
+
 /* --- kernel threads ------------------------------------------------------------------------------------------ */
 int   nvxnu_kpi_thread_start(void (*fn)(void *arg), void *arg);  /* 0 started; the thread ends when fn returns */
 unsigned long long nvxnu_kpi_thread_id(void);

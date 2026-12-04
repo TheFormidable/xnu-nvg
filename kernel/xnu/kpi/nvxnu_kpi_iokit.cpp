@@ -1,6 +1,6 @@
 /*
  * XNU layer for NVIDIA's RM (K0e), D-K17: the parts of nvxnu_kpi.h that need IOKit's C++ classes (PCI devices,
- * the platform's model). Includes Kernel.framework only, never an NVIDIA header. Compiles only on the Mac:
+ * the platform's model, the matched device's resources and interrupts). Includes Kernel.framework only, never an NVIDIA header. Compiles only on the Mac:
  *   xcrun clang++ -arch x86_64 -mkernel -std=gnu++17 -fno-rtti -fno-exceptions -fapple-kext -I kernel/xnu/include ...
  */
 #include <IOKit/IOLib.h>
@@ -10,6 +10,8 @@
 #include <IOKit/IOBufferMemoryDescriptor.h>
 #include <IOKit/IOMemoryDescriptor.h>
 #include <IOKit/IODMACommand.h>
+#include <IOKit/IOWorkLoop.h>
+#include <IOKit/IOInterruptEventSource.h>
 #include <IOKit/pci/IOPCIDevice.h>
 #include <libkern/c++/OSData.h>
 #include <libkern/c++/OSIterator.h>
@@ -411,4 +413,189 @@ extern "C" void nvxnu_kpi_dma_unmap(void *dma)
     d->cmd->release();
     d->md->release();
     IOFree(d, sizeof(*d));
+}
+
+/* --- K0f: the matched device ---------------------------------------------------------------------------------- */
+
+/* PCI capability IDs (PCI Local Bus spec): MSI and MSI-X. */
+#define NVXNU_PCI_CAP_MSI   0x05
+#define NVXNU_PCI_CAP_MSIX  0x11
+
+extern "C" int nvxnu_kpi_pci_info(void *os_device, struct nvxnu_pci_info *info)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+    UInt32 cap_offset = 0;
+    unsigned int i, line;
+    int upper_half = 0;
+
+    if (d == NULL || info == NULL)
+        return -1;
+    bzero(info, sizeof(*info));
+    info->domain = 0;  /* one PCI segment on x86 macOS */
+    info->bus = d->getBusNumber();
+    info->slot = d->getDeviceNumber();
+    info->function = d->getFunctionNumber();
+    info->vendor = d->configRead16(kIOPCIConfigVendorID);
+    info->device = d->configRead16(kIOPCIConfigDeviceID);
+    info->subsystem_vendor = d->configRead16(kIOPCIConfigSubSystemVendorID);
+    info->subsystem_device = d->configRead16(kIOPCIConfigSubSystemID);
+    info->class_code = d->configRead32(kIOPCIConfigRevisionID) >> 8;
+    line = d->configRead8(kIOPCIConfigInterruptLine);
+    info->irq_line = (line == 0xff) ? 0 : line;
+    info->has_msi = d->findPCICapability(NVXNU_PCI_CAP_MSI, &cap_offset) != 0;
+    cap_offset = 0;
+    info->has_msix = d->findPCICapability(NVXNU_PCI_CAP_MSIX, &cap_offset) != 0;
+
+    for (i = 0; i < 6; i++) {
+        UInt8 reg = (UInt8)(kIOPCIConfigBaseAddress0 + 4 * i);
+        UInt32 raw;
+        IODeviceMemory *m;
+
+        if (upper_half) {  /* the upper half of a 64-bit BAR: an empty slot, as Linux's pci_resource */
+            upper_half = 0;
+            continue;
+        }
+        raw = d->configRead32(reg);
+        if (raw & 0x1) {
+            info->bar[i].flags = NVXNU_BAR_IO;
+        } else {
+            if (((raw >> 1) & 0x3) == 0x2) {
+                info->bar[i].flags |= NVXNU_BAR_64;
+                upper_half = 1;
+            }
+            if (raw & 0x8)
+                info->bar[i].flags |= NVXNU_BAR_PREFETCH;
+        }
+        m = d->getDeviceMemoryWithRegister(reg);  /* the range the platform assigned; NULL when none */
+        if (m != NULL) {
+            info->bar[i].phys = m->getPhysicalAddress();
+            info->bar[i].size = m->getLength();
+        }
+    }
+    return 0;
+}
+
+extern "C" int nvxnu_kpi_pci_enable(void *os_device)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+
+    if (d == NULL)
+        return -1;
+    (void)d->setMemoryEnable(true);
+    return 0;
+}
+
+extern "C" void nvxnu_kpi_pci_set_master(void *os_device, int on)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+
+    if (d != NULL)
+        (void)d->setBusMasterEnable(on != 0);
+}
+
+/* D-K13: each interrupt gets a work loop of its own, and its handler runs there, a kernel thread, with the source
+ * masked while it runs (IOInterruptEventSource). */
+struct nvxnu_irq {
+    IOWorkLoop             *wl;
+    IOInterruptEventSource *src;
+    void                  (*handler)(void *arg);
+    void                   *arg;
+};
+
+static void irq_action(OSObject *owner, IOInterruptEventSource *sender, int count)
+{
+    struct nvxnu_irq *q = (struct nvxnu_irq *)sender->getRefcon();
+
+    (void)owner;
+    (void)count;  /* one call serves every interrupt that arrived while the source was masked, as Linux's level IRQ */
+    if (q != NULL)
+        q->handler(q->arg);
+}
+
+/* The provider's interrupt specifiers: the first MSI one when wanted, else the first line interrupt. */
+static int irq_index(IOPCIDevice *d, int want_msi, int *is_msi)
+{
+    int idx, type, line = -1;
+
+    for (idx = 0; d->getInterruptType(idx, &type) == kIOReturnSuccess; idx++) {
+        if (type & kIOInterruptTypePCIMessaged) {
+            if (want_msi) {
+                *is_msi = 1;
+                return idx;
+            }
+        } else if (line < 0) {
+            line = idx;
+        }
+    }
+    *is_msi = 0;
+    return line;
+}
+
+extern "C" void *nvxnu_kpi_irq_attach(void *os_device, int want_msi, void (*handler)(void *arg), void *arg,
+                                      int *is_msi)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+    struct nvxnu_irq *q;
+    int idx;
+
+    if (d == NULL || handler == NULL || is_msi == NULL)
+        return NULL;
+    idx = irq_index(d, want_msi, is_msi);
+    if (idx < 0)
+        return NULL;
+    q = (struct nvxnu_irq *)IOMalloc(sizeof(*q));
+    if (q == NULL)
+        return NULL;
+    bzero(q, sizeof(*q));
+    q->handler = handler;
+    q->arg = arg;
+    q->wl = IOWorkLoop::workLoop();
+    if (q->wl != NULL)
+        q->src = IOInterruptEventSource::interruptEventSource(d, irq_action, d, idx);
+    if (q->src == NULL) {
+        if (q->wl != NULL)
+            q->wl->release();
+        IOFree(q, sizeof(*q));
+        return NULL;
+    }
+    q->src->setRefcon(q);
+    q->src->disable();  /* attached disabled; enable follows once the bottom half's queue exists */
+    if (q->wl->addEventSource(q->src) != kIOReturnSuccess) {
+        q->src->release();
+        q->wl->release();
+        IOFree(q, sizeof(*q));
+        return NULL;
+    }
+    return q;
+}
+
+extern "C" void nvxnu_kpi_irq_enable(void *irq)
+{
+    struct nvxnu_irq *q = (struct nvxnu_irq *)irq;
+
+    if (q != NULL)
+        q->src->enable();
+}
+
+extern "C" void nvxnu_kpi_irq_disable(void *irq)
+{
+    struct nvxnu_irq *q = (struct nvxnu_irq *)irq;
+
+    if (q == NULL)
+        return;
+    q->src->disable();
+    q->wl->closeGate();  /* actions run with the gate held: once it is ours, no handler is running */
+    q->wl->openGate();
+}
+
+extern "C" void nvxnu_kpi_irq_detach(void *irq)
+{
+    struct nvxnu_irq *q = (struct nvxnu_irq *)irq;
+
+    if (q == NULL)
+        return;
+    q->wl->removeEventSource(q->src);
+    q->src->release();
+    q->wl->release();
+    IOFree(q, sizeof(*q));
 }
