@@ -2,7 +2,12 @@
 
 ## 1. Fuga acotada: 2 descriptores (un pipe) por cada NVSDK_NGX_VULKAN_Init
 
-**Estado:** conocida y aceptada por ahora (decisión del 2026-12-04). No se parchea la librería de NVIDIA.
+**Estado:** corregida en host, pendiente de validación física (2026-12-04). El `fork` de `LaunchNGXUpdater`
+(core+0xaa562) recibe un hijo real (`nvg-exec-child`, `posix_spawn`) que intenta el `execvp` y escribe el errno en el
+pipe como el hijo de Linux; NGX sigue su camino normal y cierra el pipe. Detalle y desensamblado:
+[launch-ngx-updater.md](launch-ngx-updater.md). No se parchea la librería de NVIDIA. Ronda física pendiente:
+`s148/k1-cuinit.sh TAG 3479 cycles=3,fdtrace` debe dar fds estables y una línea `NVG_FORK_EXEC site=LaunchNGXUpdater`
+por ciclo.
 
 **Qué pasa.** En `NGXInitContext`, el core `libnvidia-ngx.so.620.70.06` intenta lanzar `nvidia-ngx-updater` para los
 «archivos independientes de la app», aunque `__NGX_DISABLE_UPDATER=1` desactiva la OTA de snippets (el log dice
@@ -29,10 +34,9 @@ Sockets (5), `rm_live` (58) e hilos (3) se mantienen estables. Es la misma fuga,
 **Impacto.** 2 fds por cada NGX Init. Un juego inicializa NGX una vez por proceso. En Linux este camino no se da:
 `fork` funciona, el `exec` falla en el hijo (el updater no está instalado) y el padre cierra el pipe.
 
-**Backlog (b).** Soporte real de fork+exec para el invitado mediante `posix_spawn` del binario pedido. Como
-`nvidia-ngx-updater` no existe, el hijo fallaría el exec igual que en Linux y NGX recorrería su camino normal, que
-cierra el pipe. Sería comportamiento real, no simulado, pero exige reconocer el patrón fork→exec sin ejecutar código del
-invitado en el hijo. Es trabajo grande y con riesgo, así que queda pendiente.
+**Corrección (antes backlog b).** `native/fork_exec_bridge.c` reconoce solo ese sitio (dirección de retorno dentro
+del módulo con la SHA-256 verificada) y no ejecuta código del invitado en el hijo: ver
+[launch-ngx-updater.md](launch-ngx-updater.md). Cualquier otro `fork` del invitado se sigue rechazando igual.
 
 ## 2. DLSS UltraQuality no disponible
 

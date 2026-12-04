@@ -1150,7 +1150,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                     for(uint32_t j=0;j<count;j++){
                         indices[j]=request.entries[j].index;
                         if(!fb_index_allowed(indices[j])){fprintf(stderr,"NVG_FB_INFO_REFUSED_INDEX index=0x%x slot=%u count=%u all=",indices[j],j,count);
-                            for(uint32_t m=0;m<count;m++)fprintf(stderr,"%s0x%x",m?",":"",request.entries[m].index);fputc('\n',stderr);rc=95;break;}
+                            for(uint32_t m=0;m<count;m++){fprintf(stderr,"%s0x%x",m?",":"",request.entries[m].index);}fputc('\n',stderr);rc=95;break;}
                         local.fb.entries[j].index=indices[j];
                     }
                 }
