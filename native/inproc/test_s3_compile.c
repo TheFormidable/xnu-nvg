@@ -8,6 +8,7 @@
 #include "nvg_s3_compile.h"
 #include <dlfcn.h>
 #include <stdio.h>
+#include <sys/resource.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -23,6 +24,8 @@ static uint8_t *slurp(const char *p, size_t *n)
     return b;
 }
 
+static long peak_kb(void) { struct rusage u; getrusage(RUSAGE_SELF, &u); return u.ru_maxrss; }   /* KiB on Linux */
+
 int main(int argc, char **argv)
 {
     if (argc < 4) { fprintf(stderr, "usage: %s <lib dir> <out dir> <a.glvc>...\n", argv[0]); return 2; }
@@ -37,7 +40,12 @@ int main(int argc, char **argv)
     if (!c) { fprintf(stderr, "compiler refused\n"); return 1; }
     int bad = 0, n = argc - 3;
     uint8_t **first = calloc((size_t)n, sizeof *first); size_t *flen = calloc((size_t)n, sizeof *flen);
-    for (int round = 0; round < 2; round++)
+    /* NVG_S3_ROUNDS=n (default 2): every GLVC n times, each compile equal to the first; the peak RSS after round 1 and
+     * at the end shows whether compiles leak (each instance destroyed, request blocks freed) */
+    int rounds = getenv("NVG_S3_ROUNDS") ? atoi(getenv("NVG_S3_ROUNDS")) : 2; if (rounds < 2) rounds = 2;
+    long rss1 = 0;
+    for (int round = 0; round < rounds; round++) {
+        if (round == 2) rss1 = peak_kb();
         for (int i = 0; i < n; i++) {
             size_t len, ul;
             uint8_t *g = slurp(argv[3 + i], &len), *u;
@@ -55,6 +63,10 @@ int main(int argc, char **argv)
                 free(u);
             }
         }
-    printf("%s %d GLVCs compiled twice, %d failures\n", bad ? "S3_COMPILE_TEST FAIL" : "S3_COMPILE_TEST PASS", n, bad);
+    }
+    long grow = rounds > 2 ? peak_kb() - rss1 : 0;
+    if (rounds > 2) printf("peak RSS after 2 rounds %ld KiB, after %d rounds %ld KiB (+%ld)\n", rss1, rounds, rss1 + grow, grow);
+    if (grow > 8192) { printf("FAIL peak RSS grew %ld KiB over %d rounds\n", grow, rounds - 2); bad++; }
+    printf("%s %d GLVCs compiled %d times, %d failures\n", bad ? "S3_COMPILE_TEST FAIL" : "S3_COMPILE_TEST PASS", n, rounds, bad);
     return bad != 0;
 }
