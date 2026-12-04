@@ -42,7 +42,8 @@ void seq_vprintf(struct seq_file *m, const char *fmt, va_list ap);
 void seq_puts(struct seq_file *m, const char *s);
 void seq_putc(struct seq_file *m, char c);
 
-/* ukc: read a file of the tree into buf, as a reader of /proc would (diagnostics). Bytes read or a negative errno. */
+/* ukc: read a file of the tree ("driver/nvidia-uvm/gpus/...") into a kernel buffer from the start, as a reader of /proc
+ * would (diagnostics, tests). Bytes read or a negative errno. Removal waits for a read in progress, as on Linux. */
 ssize_t ukc_proc_read(const char *path, char *buf, size_t size);
 
 #endif

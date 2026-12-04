@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* ukc: time (linux/jiffies.h, ktime.h, timekeeping.h, delay.h, timer.h). src/ukc_time.c.
  * jiffies count from nvxnu_kpi_uptime_ns at HZ = 1000; ktime_get and ktime_get_raw are the same monotonic uptime
- * (XNU has no NTP slew on mach_absolute_time). Timers run their callback on a kernel thread (nvxnu_kpi_timer_*),
+ * (XNU has no NTP slew on mach_absolute_time). Timers are kept by ukc itself, as Linux's timer wheel: arming and
+ * deleting work in any context and need no per-timer resource, and one ukc kernel thread runs the expired callbacks,
  * inside nvxnu_kpi_atomic_enter/exit, as Linux runs them in softirq context. */
 #ifndef UKC_TIME_H
 #define UKC_TIME_H
@@ -73,8 +74,11 @@ void __ndelay(unsigned long nsecs);
 #define udelay(n)  __udelay(n)
 #define ndelay(n)  __ndelay(n)
 #define mdelay(n)  do { unsigned long __m = (n); while (__m--) udelay(1000); } while (0)
-void msleep(unsigned int msecs);
-unsigned long msleep_interruptible(unsigned int msecs);
+/* ukc_ names: XNU's BSD KPI exports its own msleep (D-K23) */
+void ukc_msleep(unsigned int msecs);
+unsigned long ukc_msleep_interruptible(unsigned int msecs);
+#define msleep ukc_msleep
+#define msleep_interruptible ukc_msleep_interruptible
 void usleep_range_state(unsigned long min, unsigned long max, unsigned int state);
 #define usleep_range(min, max) usleep_range_state(min, max, TASK_UNINTERRUPTIBLE)
 #define fsleep(us) usleep_range(us, (us) + (us) / 4)
@@ -86,8 +90,6 @@ struct timer_list {
     unsigned long     expires;
     void            (*function)(struct timer_list *t);
     unsigned int      flags;
-    void             *ukc_timer;     /* nvxnu_kpi timer, made at timer_setup */
-    int               ukc_pending;
 };
 #define TIMER_DEFERRABLE 0x00080000
 #define TIMER_IRQSAFE    0x00200000
@@ -100,8 +102,7 @@ int  timer_delete(struct timer_list *t);
 int  timer_delete_sync(struct timer_list *t);
 #define del_timer(t)      timer_delete(t)
 #define del_timer_sync(t) timer_delete_sync(t)
-void ukc_timer_destroy(struct timer_list *t);   /* frees the XNU timer; after timer_delete_sync */
-static inline int timer_pending(const struct timer_list *t) { return READ_ONCE(t->ukc_pending); }
+static inline int timer_pending(const struct timer_list *t) { return READ_ONCE(t->entry.pprev) != NULL; }
 #define from_timer(var, callback_timer, timer_fieldname) container_of(callback_timer, __typeof__(*var), timer_fieldname)
 #define timer_container_of from_timer
 

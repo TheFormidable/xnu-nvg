@@ -73,6 +73,7 @@ struct file {
     /* ukc */
     void                  *ukc_proc;       /* process whose descriptor table holds it (SET_FD) */
     int                    ukc_fd;
+    struct mm_struct      *ukc_mm;         /* the opener's mm, held while the file lives (mm_users) */
 };
 static inline struct inode *file_inode(const struct file *f) { return f->f_inode; }
 static inline unsigned int iminor(const struct inode *i) { return MINOR(i->i_rdev); }
@@ -85,9 +86,11 @@ void fput(struct file *f);
 static inline struct file *get_file(struct file *f) { atomic_long_inc(&f->f_count); return f; }
 static inline void poll_wait(struct file *f, wait_queue_head_t *wq, poll_table *p) { (void)f; (void)wq; (void)p; }
 
-/* ukc side of the XnuNvgUVM connection (U2 calls these from nvxnu_uvm_open/bind_fd/ioctl/release) */
+/* ukc side of the XnuNvgUVM connection (U2 calls these from nvxnu_uvm_open/bind_fd/ioctl/release, with the calling
+ * thread inside ukc_task_enter_user; proc is the same process identity given there). */
+int  ukc_chrdev_lookup(const char *name, unsigned int minor, dev_t *dev);  /* a registered region's device: 0, -ENODEV */
 struct file *ukc_file_open(dev_t dev, int *err);                  /* the cdev's open(); NULL with *err negative */
-int  ukc_file_bind_fd(struct file *f, void *proc, int fd);        /* 0, -EBUSY, -ENOMEM */
+int  ukc_file_bind_fd(struct file *f, void *proc, int fd);        /* 0, -EBUSY, -EINVAL */
 long ukc_file_ioctl(struct file *f, unsigned int cmd, unsigned long arg);
 void ukc_file_release(struct file *f);                            /* drops the connection's reference */
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* ukc: pages, address spaces and mappings (linux/mm.h, mm_types.h, gfp.h, highmem.h, vmalloc.h, pagemap.h,
- * sched/mm.h, io.h, asm/page.h, asm/pgtable.h). src/ukc_page.c, src/ukc_mm.c, src/ukc_vmalloc.c.
+ * sched/mm.h, io.h, asm/page.h, asm/pgtable.h). src/ukc_page.c (pages, vmalloc, vmap), src/ukc_mm.c.
  *
  * XNU has no struct page and no direct map. ukc allocates a descriptor for every page it hands out (alloc_pages,
  * vmalloc, vmap'ed arrays); the descriptor carries the page's physical address and the kernel virtual address of the
@@ -114,7 +114,7 @@ struct page {
     struct page          *ukc_head;      /* first page of the allocation */
     unsigned int          ukc_order;     /* on the head: order of the allocation */
     unsigned int          ukc_kind;      /* on the head: how ukc got it (src/ukc_page.c) */
-    void                 *ukc_mem;       /* on the head: nvxnu_kpi_mem_alloc handle */
+    void                 *ukc_mem;       /* the ukc chunk the page belongs to (src/ukc_page.c) */
 };
 struct folio { struct page page; };
 #define page_folio(p)        ((struct folio *)((p)->ukc_head ? (p)->ukc_head : (p)))

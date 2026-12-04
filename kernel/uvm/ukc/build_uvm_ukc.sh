@@ -10,8 +10,14 @@
 # <generated/...> and conftest/*.h header comes from ukc, none from a Linux tree. The defines are those of NVIDIA's
 # Kbuild for nvidia-uvm (same -D set as the Linux build of U0), so the sources take the same paths except where ukc's
 # conftest answers say XNU lacks a feature.
-# Exit status 0 only when every source compiles. OUT_DIR/undefined.txt: symbols the objects need from outside
-# nvidia-uvm (ukc, nv_uvm_interface and the XNU kernel provide them; tramo U2 links them).
+# Then ukc's own sources (src/*.c) are compiled the same way and the whole set is checked as a link would see it:
+#   OUT_DIR/undefined.txt   what nvidia-uvm and nv_uvm_interface.c need from outside themselves
+#   OUT_DIR/link-needs.txt  what is still undefined with ukc added; every name must be in u2-symbols.txt (the XNU
+#                           kernel, NVGRM's nvxnu_kpi, and the RM side tramo U2 links)
+#   OUT_DIR/collisions.txt  globals ukc defines that the kernel also defines (D-K23): the C runtime names libkern
+#                           exports, the kernel binary when present (Mac), and XNU_EXPORTS (a file of exported names,
+#                           one per line, without the leading underscore) when given
+# Exit status 0 only when every source compiles, nothing undefined is outside u2-symbols.txt and nothing collides.
 set -uo pipefail
 T=$(cd "${1:?OGKM_TREE}" && pwd); O=$(mkdir -p "${2:?OUT_DIR}" && cd "$2" && pwd); J=${3:-$(getconf _NPROCESSORS_ONLN)}
 shift 3 2>/dev/null || shift $#
@@ -36,6 +42,15 @@ mkdir -p "$O/obj" "$O/err"
 printf '%s\n' "${SRCS[@]}" | xargs -P "$J" -I{} sh -c '
   b=$(basename {} .c)
   if '"$CC $(echo $FLAGS)"' -c "'"$S"'/{}" -o "'"$O"'/obj/$b.o" 2> "'"$O"'/err/$b.txt"; then echo ok > "'"$O"'/err/$b.ok"; else rm -f "'"$O"'/err/$b.ok"; fi'
+# NVIDIA's kernel-open/nvidia/nv_uvm_interface.c (MIT, unmodified; K-UVM §7) builds with nvidia.ko's defines
+if [ ${#SRCS[@]} -gt 0 ] && [ -z "${UKC_ONLY_UVM:-}" ]; then
+  NVFLAGS=$(echo $FLAGS | sed -e 's/-DNVIDIA_UVM_ENABLED//' -e 's/-DKBUILD_MODNAME=\\"nvidia_uvm\\"/-DKBUILD_MODNAME=\\"nvidia\\"/' \
+            -e "s#-I$S#-I$T/kernel-open/nvidia#")
+  b=nv_uvm_interface
+  if sh -c "$CC $NVFLAGS -DNDEBUG -c $T/kernel-open/nvidia/$b.c -o $O/obj/$b.o" 2> "$O/err/$b.txt"; then echo ok > "$O/err/$b.ok"
+  else rm -f "$O/err/$b.ok"; fi
+  SRCS+=("../nvidia/$b.c")
+fi
 ok=$(ls "$O"/err/*.ok 2>/dev/null | wc -l); n=${#SRCS[@]}
 echo "U1 nvidia-uvm compiled against ukc: $ok/$n"
 for s in "${SRCS[@]}"; do b=$(basename "$s" .c); [ -f "$O/err/$b.ok" ] || echo "  FAIL $s ($(grep -c 'error:' "$O/err/$b.txt") errors)"; done
@@ -44,4 +59,40 @@ if [ "$ok" -gt 0 ]; then
   $NM -g --defined-only "$O"/obj/*.o 2>/dev/null | awk 'NF==3{print $3}' | sed 's/^_//' | sort -u > "$O/d.txt"
   comm -23 "$O/u.txt" "$O/d.txt" > "$O/undefined.txt"; echo "undefined outside nvidia-uvm: $(wc -l < "$O/undefined.txt")"
 fi
-[ "$ok" -eq "$n" ]
+[ "$ok" -eq "$n" ] || exit 1
+
+# ukc itself, as kernel objects, against NVGRM's KPI header
+mkdir -p "$O/ukc"; X=$(cd "$U/../../xnu/include" && pwd); ukc_fail=0
+for f in "$U"/src/*.c; do
+  b=$(basename "$f" .c)
+  sh -c "$CC $(echo $FLAGS | sed -e 's/-DKBUILD_MODNAME=\\"nvidia_uvm\\"/-DKBUILD_MODNAME=\\"ukc\\"/') -I$X -Wextra \
+    -Wno-unused-parameter -Werror -c $f -o $O/ukc/$b.o" 2> "$O/err/ukc_$b.txt" || { echo "  FAIL ukc/src/$b.c"; ukc_fail=1; }
+done
+[ "$ukc_fail" = 0 ] || exit 1
+echo "ukc compiled: $(ls "$O"/ukc/*.o | wc -l) sources"
+$NM -u "$O"/obj/*.o "$O"/ukc/*.o 2>/dev/null | awk 'NF==2{print $2} NF==1&&$1!~/:$/{print $1}' | sed 's/^_//' | sort -u > "$O/u-all.txt"
+$NM -g --defined-only "$O"/obj/*.o "$O"/ukc/*.o 2>/dev/null | awk 'NF==3{print $3}' | sed 's/^_//' | sort -u > "$O/d-all.txt"
+comm -23 "$O/u-all.txt" "$O/d-all.txt" > "$O/link-needs.txt"
+grep -v '^#' "$U/u2-symbols.txt" | sed '/^$/d' > "$O/allowed.txt"
+: > "$O/link-unexpected.txt"
+while read -r s; do
+  okk=0
+  while read -r a; do case "$s" in $a) okk=1; break;; esac; done < "$O/allowed.txt"
+  [ "$okk" = 1 ] || echo "$s" >> "$O/link-unexpected.txt"
+done < "$O/link-needs.txt"
+nun=$(wc -l < "$O/link-unexpected.txt" | tr -d ' ')
+echo "link check: $(wc -l < "$O/link-needs.txt" | tr -d ' ') names left for the kernel, NVGRM and U2; outside u2-symbols.txt: $nun"
+[ "$nun" = 0 ] || { sed 's/^/  unexpected: /' "$O/link-unexpected.txt" | head -40; exit 1; }
+# D-K23: ukc must not define a global the kernel also defines
+$NM -g --defined-only "$O"/ukc/*.o 2>/dev/null | awk 'NF==3{print $3}' | sed 's/^_//' | sort -u > "$O/ukc-defined.txt"
+{ printf '%s\n' memset memcpy memmove memcmp bzero bcopy bcmp strlen strnlen strcmp strncmp strcpy strncpy strlcpy \
+    strlcat strchr strrchr strstr strsep strtol strtoul snprintf vsnprintf scnprintf sprintf printf vprintf kprintf IOLog \
+    IOLogv panic PE_parse_boot_argn _os_log_internal __stack_chk_fail __stack_chk_guard msleep tsleep wakeup qsort random
+  for k in /System/Library/Kernels/kernel "${KERNEL_BIN:-}"; do
+    if [ -f "$k" ]; then $NM -gU "$k" 2>/dev/null | awk '{print $NF}' | sed 's/^_//' || true; fi; done
+  if [ -n "${XNU_EXPORTS:-}" ] && [ -f "$XNU_EXPORTS" ]; then cat "$XNU_EXPORTS"; fi
+} | sort -u > "$O/kernel-defined.txt"
+comm -12 "$O/ukc-defined.txt" "$O/kernel-defined.txt" > "$O/collisions.txt"
+ncol=$(wc -l < "$O/collisions.txt" | tr -d ' ')
+echo "D-K23 globals ukc shares with the kernel: $ncol $(head -8 "$O/collisions.txt" | tr '\n' ' ')"
+[ "$ncol" = 0 ]
