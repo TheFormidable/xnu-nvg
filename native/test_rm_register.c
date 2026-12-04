@@ -491,7 +491,7 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     if(q->cmd==NVG_ADDR_SPACE_TYPE){
         assert((q->client==0x1235||q->client==0x1234)&&q->object==q->client&&q->size==12);
         struct nvg_addr_space *a=(void*)(uintptr_t)q->params;
-        assert(a->object==(q->client==0x1235?0xbee01000u:0xbee02000u)&&(!a->map_flags||a->map_flags==0x80002u)&&!a->type);a->type=3;q->status=0;return 0;
+        assert(a->object==(q->client==0x1235?0xbee01000u:0xbee02000u)&&(!a->map_flags||a->map_flags==0x80002u||a->map_flags==0xc0000u)&&!a->type);a->type=3;q->status=0;return 0;
     }
     if(q->cmd==NVG_GSYNC_ATTACHED_IDS){
         assert(q->client==q->object&&q->size==16);
@@ -1716,6 +1716,10 @@ int main(void){
             as.object=ua.object;assert(!nvg_guest_gpu_info(c,&aq)&&!aq.status&&as.object==ua.object&&as.type==3);
             as.type=0;as.map_flags=0x100002u;assert(nvg_guest_gpu_info(c,&aq)==-1&&*e==95);   /* BUS selection is not part of it */
             as.map_flags=0x80002u;assert(!nvg_guest_gpu_info(c,&aq)&&!aq.status&&as.type==3&&as.map_flags==0x80002u);as.map_flags=0;
+            as.type=0;as.map_flags=0xc0000u;assert(!nvg_guest_gpu_info(c,&aq)&&!aq.status&&as.type==3&&as.map_flags==0xc0000u);   /* libcuda: MAP_FIXED|RESERVE_ON_UNMAP */
+            as.type=0;as.map_flags=0x10000u;assert(nvg_guest_gpu_info(c,&aq)==-1&&*e==95);   /* MAPPING REFLECTED */
+            as.map_flags=0x20000u;assert(nvg_guest_gpu_info(c,&aq)==-1&&*e==95);   /* FIFO_MAPPING */
+            as.map_flags=0x100u;assert(nvg_guest_gpu_info(c,&aq)==-1&&*e==95);as.map_flags=0;   /* SKIP_SIZE_CHECK */
             ua.object=0xbeef1001;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ua)&&!ua.status);
             struct nvg_rusd_params ru={.mask=4};
             ua.object=0xbeef1002;ua.cls=NVG_RM_RUSD;ua.params=(uintptr_t)&ru;
