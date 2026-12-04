@@ -35,12 +35,13 @@ if [ "$MODE" = prepare ]; then
   [ -d "$OGKM/src/common/sdk/nvidia/inc" ] || { echo "prepare: NVIDIA's open-gpu-kernel-modules 620.70.06 not at $OGKM"; exit 2; }
   mkdir -p "$X/build" || exit 2
   bash "$X/native/build_abi_runtime.sh" || { echo "prepare: libnvg_abi.dylib FAILED"; exit 1; }
+  bash "$X/native/build_tls_runtime.sh" || { echo "prepare: libnvg_tls.dylib FAILED (R8)"; exit 1; }
   xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror \
     -I "$OGKM/src/common/sdk/nvidia/inc" -I "$OGKM/kernel-open/common/inc" \
     -I "$OGKM/src/nvidia/arch/nvalloc/unix/include" -I "$X/include" \
     "$K/k1ladder.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_fable.c" "$X/native/rmt_table.c" \
     -framework IOKit -framework CoreFoundation -o "$X/build/k1ladder" || { echo "prepare: k1ladder FAILED"; exit 1; }
-  shasum -a 256 "$X/build/k1ladder" "$X/build/libnvg_abi.dylib"
+  shasum -a 256 "$X/build/k1ladder" "$X/build/libnvg_abi.dylib" "$X/build/libnvg_tls.dylib"
   ls -l "$FW" 2>/dev/null || echo "prepare: WARNING firmware not installed yet (sudo kernel/k1/install_firmware.sh ...)"
   echo "K1 PREPARE PASS"
   exit 0
@@ -157,8 +158,18 @@ if want R7; then
   rung "R7 GPU copy into VRAM" 120 r7-vram.log python3 "$X/nvrm_channel_control_probe.py" --execute-vram
 fi
 if want R8; then
+  # elf_first_exec.py refuses --device-probe outside strict five-module instance mode with RM roots (K1 boot 11:
+  # "--device-probe requires strict five-module instance mode and RM roots"). Its inputs are local, not in git:
+  # NVIDIA's ELF driver (vendor-local/), the inventories (*.json) and the TLS runtime.
+  miss=""
+  for f in vendor-local/620.70.06 icd-report.json eglcore-report.json glvkspirv-report.json build/libnvg_tls.dylib; do
+    [ -e "$X/$f" ] || miss="$miss $f"; done
+  if [ -n "$miss" ] && [ $fail = 0 ]; then
+    sum "FAIL R8 Vulkan offscreen fill: missing in $X:$miss (link them from the checkout that runs MetalTest; prepare builds the TLS runtime)"
+    fail=1
+  fi
   rung "R8 Vulkan offscreen fill" 300 r8-vulkan.log python3 "$X/elf_first_exec.py" --mode egl-instance --with-spirv \
-       --device-probe --fill-probe --output "$D/r8-vulkan.json"
+       --full-closure --rm-query --rm-roots --device-probe --fill-probe --output "$D/r8-vulkan.json"
 fi
 
 record end
