@@ -168,3 +168,8 @@ the state block (host test updated).
 pb18 (`make_m.sh`, all built by nvg_s3_blob with the padding): m1 (s1's kernel) and m2 (z1's) under one key, x1's,
 in one process, both orders; and hp, pb12's graphics pair rebuilt with the padding:
 `pb-blob-run.sh pb18 60 m1+m2:0+200000:s1+inj m2+m1:200000+0:inj+s1` and `pb-gfx-run.sh pb18g 60 hp`.
+
+pb18 (2026-12-04 04:26Z, guard clean, no crash report): m1+m2 and m2+m1 PASS, each kernel 4096/4096 with its own
+words: two of our binaries with different kernels share one driver key (x1's) in a process, both orders. pb18g: hp
+(the graphics pair rebuilt with the padding) draws 4096/4096 from binaries with no module (0.63 ms). The S3 format
+is settled: NVDANVVM | NVuc | state | 4096 zero bytes, raw-block zstd, one driver-made key per stage slot.
