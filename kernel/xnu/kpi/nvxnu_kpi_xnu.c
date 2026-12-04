@@ -525,6 +525,10 @@ static int nvxnu_file_read_now(const char *path, unsigned long long max, void **
     if (err != 0)
         goto close;
     size = va.va_data_size;
+    if (max == 0) {  /* nvxnu_kpi_file_stat: the size only, nothing read */
+        *out_size = size > 0xffffffffull ? 0xffffffffu : (unsigned int)size;
+        goto close;
+    }
     if (size == 0 || size > max || size > 0x7fffffffull) {
         err = size == 0 ? EINVAL : EFBIG;
         goto close;
@@ -630,6 +634,51 @@ int nvxnu_kpi_file_read(const char *path, unsigned long long max, const void **d
     *size = f->size;
     *handle = f;
     return 0;
+}
+
+#define NVXNU_BOOT_WINDOW_S 300
+
+int nvxnu_kpi_booting(void)
+{
+    return nvxnu_kpi_uptime_ns() < NVXNU_BOOT_WINDOW_S * 1000000000ull;
+}
+
+int nvxnu_kpi_file_stat(const char *path, unsigned int *size)
+{
+    struct nvxnu_file_req *r;
+    uint64_t deadline;
+    int err;
+
+    if (strlen(path) >= sizeof(r->path))
+        return ENAMETOOLONG;
+    r = IOMalloc(sizeof(*r));
+    if (r == NULL)
+        return ENOMEM;
+    bzero(r, sizeof(*r));
+    r->lock = IOLockAlloc();
+    if (r->lock == NULL) {
+        IOFree(r, sizeof(*r));
+        return ENOMEM;
+    }
+    strlcpy(r->path, path, sizeof(r->path));
+    r->max = 0;  /* stat only: the reader sets size and leaves data NULL */
+    r->refs = 2;
+    if (nvxnu_kpi_thread_start(nvxnu_file_reader, r) != 0) {
+        r->refs = 1;
+        nvxnu_file_req_put(r);
+        return ENOMEM;
+    }
+    clock_interval_to_deadline(NVXNU_FILE_TIMEOUT_S, NSEC_PER_SEC, &deadline);
+    IOLockLock(r->lock);
+    while (!r->done)
+        if (IOLockSleepDeadline(r->lock, r, deadline, THREAD_UNINT) == THREAD_TIMED_OUT)
+            break;
+    err = r->done ? r->err : ETIMEDOUT;
+    if (err == 0 && size != NULL)
+        *size = r->size;
+    IOLockUnlock(r->lock);
+    nvxnu_file_req_put(r);
+    return err;
 }
 
 void nvxnu_kpi_file_release(void *handle)

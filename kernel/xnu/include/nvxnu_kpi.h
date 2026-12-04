@@ -181,6 +181,11 @@ int   nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsi
 int   nvxnu_kpi_file_read(const char *path, unsigned long long max, const void **data, unsigned int *size,
                           void **handle);
 void  nvxnu_kpi_file_release(void *handle);
+/* The same lookup without reading: 0 and the file's size, or the errno vnode_open or vnode_getattr gave. */
+int   nvxnu_kpi_file_stat(const char *path, unsigned int *size);
+/* 1 during the first minutes after boot (NVXNU_BOOT_WINDOW_S on the XNU side), when the volume that holds the firmware
+ * may not be mounted yet; 0 afterwards. */
+int   nvxnu_kpi_booting(void);
 void  nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[20]);
 
 /* --- K1 (D-K21): the boot-arg gate and the persistent breadcrumbs ------------------------------------------- */
