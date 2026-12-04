@@ -549,10 +549,11 @@ void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned int count, in
 }
 void *nvxnu_kpi_map_range(unsigned long long phys, unsigned long long size, int cache, void **map)
 {
+    static unsigned char page0[4096];  /* physical 0 has no host address: a stand-in page */
     (void)size; (void)cache;
     *map = (void *)(phys | 1);
     nvxnu_host_maps_live++;
-    return (void *)phys;
+    return phys == 0 ? (void *)page0 : (void *)phys;
 }
 void nvxnu_kpi_unmap(void *map) { if (map) nvxnu_host_maps_live--; }
 
