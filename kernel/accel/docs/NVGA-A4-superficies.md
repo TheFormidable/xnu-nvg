@@ -202,6 +202,13 @@ si no, hace falta un bit de VRAM que no esté en sistema. Es el mismo registro q
    `pageon` (54 y 55) deshace el lock y sube lo que escribió la CPU (`nvga_cpu_unlock`).
 5. `NVGA_HOLD_ARM_FD` sobre el mismo user client, y los holds esperados en el `pageoff` del paso 4.
 
+**`pageoffIfNeeded(mask, bits)`** (ranura 76) solo sigue si el recurso tiene memoria de vídeo de la familia en `+0x88`
+(si no, lo registra y vuelve) y su estado (`+0xc & 6`) no es 4. Si hace falta, crea la memoria de sistema de `+0x80`.
+Busca una palabra `i` del `mask` con `w[i+6] & ~w[i] & bits` y, para una superficie, comprueba antes el estado
+purgable del descriptor de la IOSurface. Por tanto el `NVGAResource` de una superficie de NVGA necesita su `NVGAVidMemory`
+en `+0x88` (lo crea la familia con `newVidMemory`) aunque la VRAM real sea la del plano del núcleo. Eso encaja con §3:
+`allocPhysical` toma la VRAM del plano.
+
 Lo que hay que medir antes de fiarse: si la familia llama a `pageon` tras cada `pageoff` de un lock de CPU (o solo cuando
 la GPU vuelve a usar el recurso), y qué hace la ranura 78. Se puede ver sin Metal con `nvga_ctl surf` ampliado
 (`IOSurfaceLock` con una concesión viva) y los contadores de `nvga-slots`.
