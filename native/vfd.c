@@ -4316,9 +4316,17 @@ static int cuda_sysmem_profile(const struct nvg_heap_alloc *a){
     return a->flags==0xc001u&&a->attr==0x5a000000u&&!a->attr2&&!a->alignment&&a->memory&&
            a->size&&!(a->size&4095u)&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!a->range_begin&&!a->range_end;
 }
+/* libcuda next (k1cuctx12), class 0x3e again: a NOTIFIER (type 13) page of system memory whose owner is the Device,
+ * flags 0xc001 as above, attr COHERENCY_CACHED|PHYSICALITY_ALLOW_NONCONTIGUOUS|LOCATION_PCI (0x3a000000), attr2
+ * default, no alignment; 4 KiB observed, whole 4 KiB pages up to 64 KiB here. The owner is checked against the root's
+ * Device in alloc_extra_heap and RM gets the Device's native handle as owner. */
+static int cuda_notifier_profile(const struct nvg_heap_alloc *a){
+    return a->type==13&&a->flags==0xc001u&&a->attr==0x3a000000u&&!a->attr2&&!a->alignment&&a->memory&&
+           a->size&&!(a->size&4095u)&&a->size<=65536&&!a->range_begin&&!a->range_end;
+}
 static int heap_extra_profile(const struct nvg_heap_alloc *a){
     if(icd_heap_profile(a))return 1;
-    if(cuda_vidmem_profile(a)||cuda_sysmem_profile(a))return 1;
+    if(cuda_vidmem_profile(a)||cuda_sysmem_profile(a)||cuda_notifier_profile(a))return 1;
     /* Sparse GPU VA reservation with a client-provided name: NVOS32 flags
      * SPARSE|VIRTUAL|USE_BEGIN_END|MAP_NOT_REQUIRED|MEMORY_HANDLE_PROVIDED|
      * ALIGNMENT_FORCE|FORCE_ALIGN_HOST_PAGE|GROWS_DOWN|IGNORE_BANK, 64 KiB
@@ -4380,7 +4388,8 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
      * such vkCreateImage with VK_ERROR_OUT_OF_DEVICE_MEMORY, sparse probe
      * 2026-12-04). Both or neither, bounded by the Vulkan 2D image limit. */
     int dims=kind==4&&(in->type==1||in->type==2)&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
-    if((kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0)||in->numa||in->format||in->compr||in->zcull||
+    const int notifier=kind==1&&cuda_notifier_profile(in);
+    if((kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0&&!notifier)||in->numa||in->format||in->compr||in->zcull||
        ((in->width||in->height)&&!dims)||in->address||in->ctag||in->offset||in->limit)return 95;
     if(sparse&&(!in->range_end||root_guest_used(r,in->memory)||root_native_used(r,in->memory)))return 22;
     if(virt){
@@ -4388,11 +4397,12 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
         if((in->range_begin||in->range_end)&&(in->range_begin<r->va_base||in->range_end>r->va_limit||in->range_end<in->range_begin||in->range_end-in->range_begin<in->size-1))return 95;
     }else if(arg->vaspace||in->range_begin||(in->range_end&&!icd_heap_profile(in))||root_guest_used(r,in->memory)||root_native_used(r,in->memory))return 22;
     if(!virt&&(cuda_vidmem_profile(in)||cuda_sysmem_profile(in))&&in->owner!=r->handle)return 95;   /* those profiles only for the client's own memory */
+    if(notifier&&(!r->device_native||in->owner!=r->device_guest))return 95;   /* and the notifier only for its own Device */
     if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))return 12;
     unsigned k=0;for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
     if(k==DISCOVERY_HEAP_EXTRA_MAX)return 28;
     struct nvg_heap32 q={.root=r->handle,.parent=r->device_native,.function=2,.vaspace=virt?r->va_native:0,.status=UINT32_MAX};
-    q.data.alloc.owner=in->owner;q.data.alloc.memory=in->memory;q.data.alloc.type=in->type;q.data.alloc.flags=in->flags;q.data.alloc.attr=in->attr;
+    q.data.alloc.owner=notifier?r->device_native:in->owner;q.data.alloc.memory=in->memory;q.data.alloc.type=in->type;q.data.alloc.flags=in->flags;q.data.alloc.attr=in->attr;
     q.data.alloc.attr2=in->attr2;q.data.alloc.size=in->size;q.data.alloc.alignment=in->alignment;
     q.data.alloc.range_begin=in->range_begin;q.data.alloc.range_end=in->range_end;
     if(dims){q.data.alloc.width=in->width;q.data.alloc.height=in->height;}
@@ -4412,8 +4422,8 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
              * No map-not-required families or guest-supplied addresses. */
             /* libcuda's 2 MiB VIDMEM and its 41 MiB WC sysmem (k1cuctx10): mappable only by its MAP_FIXED request
              * (nvg_vfd_map_prepare checks the flags) */
-            if(!virt&&(cuda_vidmem_profile(in)||cuda_sysmem_profile(in))&&q.data.alloc.size==in->size)
-                r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.device_ok=cuda_sysmem_profile(in),
+            if(!virt&&(cuda_vidmem_profile(in)||cuda_sysmem_profile(in)||notifier)&&q.data.alloc.size==in->size)
+                r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.device_ok=cuda_sysmem_profile(in)||notifier,
                     .map={.bytes=q.data.alloc.size,.request_flags=NVG_MAP_FIXED_CUDA_FLAGS}};
             if(!virt&&(in->flags==0x400du||in->flags==0x1400du)&&
                q.data.alloc.size>=in->size&&q.data.alloc.size<=NVG_WORKER_HEAP_MAX&&
