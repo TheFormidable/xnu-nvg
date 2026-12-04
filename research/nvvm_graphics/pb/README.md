@@ -163,14 +163,14 @@ Result (2026-12-04 05:42Z, 22cd4bb, rc 0, guard clean): PB PASS. g1 on a3t: pipe
 both 4096/4096, 1 donation, 0 refusals. A GLVC computed from the device template alone (no GLVC of the driver, no
 SPIR-V of the shader) gives a graphics pair that draws right, with the vertex shader in the driver's own AB mode.
 
-pb29 (`pb-blob-run.sh pb29 60 k0:0:s1 k1:0:s1 k2:0:s1`; blobs by payload/blobs/make_k.sh): threadgroup memory whose
+pb29 (`pb-blob-run.sh pb29 60 tg0:0:s1 tg1:0:s1 tg2:0:s1`; blobs by payload/blobs/make_tg.sh): threadgroup memory whose
 record words come from no GLVC of the driver, and Metal's 16/8-bit threadgroup stores. air2nvvm now retypes a
 threadgroup block with a store narrower than an aligned word to [N x i16] / [N x i8] and reaches it with NVIDIA's own
 16/8-bit shared forms (accesschain._p3_i16..., load_i16_p3_i, store_p3_i8_i: what its lowering of GLSL shared
 uint16_t / uint8_t / float16_t arrays gives), so a sub-word store is STS.U16 / STS.U8, never a read-modify-write of a
 word another thread writes. The two words the ICD resolves for a shared array (31 and 26, until now copied from the
 driver's GLVC) are written by glvc_splice.own_shared_words: on the CPU word 31 is the element stride the compiler
-addresses by and word 26 must stay 4 (2 or 1 sends the array to global memory). k0 32-bit words (STS [l.X4]), k1
-ushort (STS.U16 [2l]), k2 uchar with two threads per 16-bit value's bytes (STS.U8 [l], [l + 64]): each must give s1's
+addresses by and word 26 must stay 4 (2 or 1 sends the array to global memory). tg0 32-bit words (STS [l.X4]), tg1
+ushort (STS.U16 [2l]), tg2 uchar with two threads per 16-bit value's bytes (STS.U8 [l], [l + 64]): each must give s1's
 words (the lane mirrored within its group of 64, *3 + 1) in 4096/4096.
 

@@ -7,9 +7,9 @@
 # glvc_splice.own_shared_words (word 31 the element stride, word 26 4), the storage-buffer words spliced from pb3's
 # capture of inj's interface (same layout, shared='ours'); compiled on the CPU; wrapped with the threadgroup size;
 # x1's key (P7's layout).
-#   k0  tgw: 32-bit words, STS [l.X4]          -> s1     k1  tgu: STS.U16 [2l]        -> s1
-#   k2  tgb: STS.U8 [l] and [l + 64]           -> s1
-# usage: make_k.sh <air2nvvm> <probe_stages> <NVIDIA lib dir> <pb3 hook-d capture dir> <s3_blob_tool>
+#   tg0 tgw: 32-bit words, STS [l.X4]          -> s1     tg1 tgu: STS.U16 [2l]        -> s1
+#   tg2 tgb: STS.U8 [l] and [l + 64]           -> s1
+# usage: make_tg.sh <air2nvvm> <probe_stages> <NVIDIA lib dir> <pb3 hook-d capture dir> <s3_blob_tool>
 set -euo pipefail
 cd "$(dirname "$0")"
 A=$1; P=$2; L=$3; H=$4; S=$5; T=../../../tools; t=$(mktemp -d)
@@ -22,8 +22,8 @@ for n in tgw:256 tgu:128 tgb:128; do
 open('$t/$e.sp.glvc', 'wb').write(G.splice(G.own_shared_words(open('$t/$e.glvc', 'rb').read()), \
 open('$H/003-5-main.icd.glvc', 'rb').read(), shared='ours'))"
   NOTRACE=1 STAGES=reload,compile GLVCIN="$t/$e.sp.glvc" UCOUT="$t/$e.nvuc" "$P" "$L" 3 | tail -1
-  "$S" build "$t/$e.nvuc" 64,1,1 k$i.bin tg=$tg; cp x1.key k$i.key
+  "$S" build "$t/$e.nvuc" 64,1,1 tg$i.bin tg=$tg; cp x1.key tg$i.key
   i=$((i + 1))
 done
 rm -r "$t"
-sha256sum k0.bin k1.bin k2.bin | cut -c1-16
+sha256sum tg0.bin tg1.bin tg2.bin | cut -c1-16
