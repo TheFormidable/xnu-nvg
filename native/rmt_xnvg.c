@@ -23,6 +23,7 @@
 #include "../include/rmt_abi.h"
 #include <errno.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <string.h>
 
 /* --- event counts (any host; native/test_rmt_xnvg_count.c) ---------------------------------------------------------
@@ -39,7 +40,7 @@
  * whose `seen` is behind it returns at once without asking the kernel, as fable-v0's count does, so the event the
  * kernel handed to a sleep is reported by the next sample. Nothing is synthesized: the count moves only on a kernel
  * 0 return. */
-#define XNVG_EVENT_CONNS 256u
+#define XNVG_EVENT_CONNS 1024u   /* event files open at once in one process; a wait past that is refused (ENOMEM) */
 static struct { uintptr_t conn; uint32_t count; } xnvg_counts[XNVG_EVENT_CONNS];
 static pthread_mutex_t xnvg_counts_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -64,7 +65,14 @@ int rmt_xnvg_count_wait(void *ctx, uintptr_t conn, uint32_t seen, uint32_t timeo
     unsigned i = xnvg_count_slot(conn, 1);
     uint32_t now = i < XNVG_EVENT_CONNS ? xnvg_counts[i].count : 0;
     pthread_mutex_unlock(&xnvg_counts_lock);
-    if (i == XNVG_EVENT_CONNS) return ENOMEM;
+    if (i == XNVG_EVENT_CONNS) {
+        static int told;
+        if (!told) {
+            told = 1;
+            fprintf(stderr, "NVG_XNVG_EVENT_TABLE_FULL conns=%u\n", XNVG_EVENT_CONNS);
+        }
+        return ENOMEM;
+    }
     if (now != seen) {                                   /* the kernel already handed over an event not yet reported */
         *count = now;
         return 0;

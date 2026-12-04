@@ -95,10 +95,10 @@ int main(void) {
     rmt_xnvg_count_forget(1);
     rmt_xnvg_count_forget(2);
     int refused = 0;
-    for (uintptr_t c = 100; c < 100 + 257; c++)
+    for (uintptr_t c = 100; c < 100 + 1025; c++)
         if (rmt_xnvg_count_wait(NULL, c, 0, 0, &count, kwait) == ENOMEM) refused++;
-    CHECK(refused == 1, "257 connections: %d refused (1 expected)", refused);
-    for (uintptr_t c = 100; c < 100 + 257; c++) rmt_xnvg_count_forget(c);
+    CHECK(refused == 1, "1025 connections: %d refused (1 expected)", refused);
+    for (uintptr_t c = 100; c < 100 + 1025; c++) rmt_xnvg_count_forget(c);
     CHECK(rmt_xnvg_count_wait(NULL, 1, 0, 0, &count, kwait) == 0, "table not freed by forget");
 
     printf("RMT_XNVG_COUNT %s checks=%d failures=%d\n", failures ? "FAIL" : "PASS", checks, failures);
