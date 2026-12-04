@@ -407,6 +407,13 @@ static int optional_load(unsigned id) {
         if (mprotect(m->base + m->prot[k].off, m->prot[k].size, prot)) { set_error("mprotect %s: %s", m->name, strerror(errno)); return optional_fail(k); }
     }
     if (publish(m->id)) { set_error("late link publish"); return optional_fail(k); }
+    /* The host unwinder must see the module's frames before any of its code runs: rtcore throws and catches
+     * through the libgcc_s bridge (unwind_bridge.c). No PT_GNU_EH_FRAME is accepted; a malformed one refuses. */
+    int (*unw)(uintptr_t, size_t, const void *, unsigned) = dlsym(M.abi, "nvg_unwind_register_image");
+    if (!unw) { set_error("ABI runtime without the unwinder bridge (rebuild libnvg_abi)"); return optional_fail(k); }
+    int uw = unw(b, m->span, m->phdr, (unsigned)m->phnum);
+    if (uw < 0) { set_error("eh_frame registration %s", m->name); return optional_fail(k); }
+    note("%s eh_frame %s", m->name, uw ? "absent" : "registered with the host unwinder");
     note("mapped %s base=%p span=0x%llx sha256=%.16s relocations=%llu (optional)", m->name, (void *)m->base, (unsigned long long)m->span, m->sha, (unsigned long long)m->count);
     if (m->init) {
         char *argv[2] = { "xnu-nvg-first-exec", NULL }; char *envp[1] = { NULL };
@@ -621,7 +628,8 @@ static void io_trace_on(void) {
     const char *e = getenv("NVG_IO_TRACE");
     if (!e || e[0] != '1' || !M.abi) return;
     static const char *const names[] = { "nvg_fs_trace_enable", "nvg_path_trace_enable", "nvg_syscall_trace_enable",
-                                         "nvg_stdio_trace_enable", "nvg_device_trace_enable", "nvg_consumer_trace_enable" };
+                                         "nvg_stdio_trace_enable", "nvg_device_trace_enable", "nvg_consumer_trace_enable",
+                                         "nvg_system_trace_enable" };
     for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++) {
         void (*fn)(void) = (void (*)(void))dlsym(M.abi, names[i]);
         if (fn) fn();

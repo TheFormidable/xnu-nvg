@@ -43,6 +43,32 @@ EXPORT int nvg_backend_rm_stats_v1(uint64_t out[7]) {
     int (*stats)(uint64_t *) = (int (*)(uint64_t *))nvg_inproc_abi_symbol("nvg_nvrm_stats");
     return stats ? stats(out) : -1;
 }
+/* Stage 145 (zero-copy presentation). nvg_surface_vram_fd_v1: a descriptor naming plane `plane` of IOSurface
+ * `surface` (`bytes` of it) for vkAllocateMemory with VkImportMemoryFdInfoKHR (OPAQUE_FD) on this ICD: the import
+ * makes the surface's own video memory the allocation (NVRM SURF_VRAM + RM_DUP_OBJECT). Returns the descriptor, or -1
+ * with nvg_backend_errno_v1. A successful import owns it; otherwise close it with nvg_surface_vram_close_v1.
+ * nvg_surface_dirty_v1: after the GPU writes into that memory have completed, NVRM SURF_DIRTY (status in *status:
+ * 0, or NVRM's 0x8000000N). Returns 0 when the escape was sent. */
+EXPORT int nvg_surface_vram_fd_v1(uint32_t surface, uint32_t plane, uint64_t bytes) {
+    if (nvg_inproc_load()) return -1;
+    int (*f)(uint32_t, uint32_t, uint64_t) = (int (*)(uint32_t, uint32_t, uint64_t))nvg_inproc_abi_symbol("nvg_guest_surface_token");
+    return f ? f(surface, plane, bytes) : -1;
+}
+EXPORT int nvg_surface_vram_close_v1(int fd) {
+    if (nvg_inproc_load()) return -1;
+    int (*f)(int) = (int (*)(int))nvg_inproc_abi_symbol("nvg_guest_close");
+    return f ? f(fd) : -1;
+}
+EXPORT int nvg_surface_dirty_v1(uint32_t surface, uint32_t plane, uint32_t block, uint32_t *status) {
+    if (!status || nvg_inproc_load()) return -1;
+    int (*f)(uint32_t, uint32_t, uint32_t, uint32_t *) =
+        (int (*)(uint32_t, uint32_t, uint32_t, uint32_t *))nvg_inproc_abi_symbol("nvg_guest_surface_dirty");
+    return f ? f(surface, plane, block, status) : -1;
+}
+EXPORT int nvg_backend_errno_v1(void) {
+    int *(*f)(void) = (int *(*)(void))nvg_inproc_abi_symbol("nvg_errno_location");
+    return f ? *f() : 0;
+}
 /* Stage 146: state of the optional libcuda.so.1 module, fresh on every call (JSON). Loads the base closure
  * if needed but never the optional module itself: only the vendor closure's own dlopen does that. */
 EXPORT int nvg_backend_optional_v1(char *out, size_t cap) {

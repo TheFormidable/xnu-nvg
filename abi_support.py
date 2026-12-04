@@ -179,6 +179,14 @@ OPTIONAL_WRAPPED={
     ('librt.so.1',BASE,'shm_unlink'):'nvg_optional_shm_unlink',
 }
 # Data objects (R_X86_64_GLOB_DAT to an OBJECT): the address of the bridge's own variable.
+# libgcc_s unwinder ABI for optional modules with their own static C++ runtime (rtcore): forwarded to the host
+# unwinder (native/unwind_bridge.c), which finds the module's frames once the loader registers its eh_frame.
+OPTIONAL_WRAPPED.update({('libgcc_s.so.1',v,n):'nvg_'+n for v,names in {
+    'GCC_3.0':'_Unwind_DeleteException _Unwind_GetDataRelBase _Unwind_GetLanguageSpecificData _Unwind_GetRegionStart '
+              '_Unwind_GetTextRelBase _Unwind_RaiseException _Unwind_Resume _Unwind_SetGR _Unwind_SetIP',
+    'GCC_3.3':'_Unwind_Resume_or_Rethrow','GCC_3.4':'__popcountdi2','GCC_4.2.0':'_Unwind_GetIPInfo'}.items() for n in names.split()})
+# Weak imports an optional module may bind to the reviewed strong wrapper (rtcore: weak pthread_self).
+OPTIONAL_WEAK=set('pthread_self'.split())
 OPTIONAL_DATA={('libc.so.6',BASE,'optarg'):'nvg_optarg',('libc.so.6',BASE,'optind'):'nvg_optind'}
 # Stateless string functions with identical LP64 behaviour in the pinned C locale.
 OPTIONAL_DIRECT=set('strcspn strcasestr'.split())
