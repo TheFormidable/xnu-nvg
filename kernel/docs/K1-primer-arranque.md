@@ -274,3 +274,19 @@ kConfigOpPaused, 100 ms, restore). El FLR reseteó el motor de pantalla que most
   Migas `fw-wait` y `fw-wait-done`. Pasada la ventana, o con el fichero presente, no espera nada.
 
 Arnés host: conformidad 479/479.
+
+## 11. Tercer arranque K1 (2026-12-04 15:56Z y 16:00Z, build8 + display-out9 + NVGAControl)
+
+D-K27 funcionó: la apertura esperó 5,5 s al volumen de datos y leyó los dos firmwares. **El GSP-RM arrancó durante el
+arranque del sistema** (kgspInitRm devolvió OK) y la pantalla pasó a negro en ese momento. Aproximadamente 1 s después,
+`RmInitX86EmuState` falló otra vez con "x86emu can't map phys addr 0x00000" (0x32:0xffff:2256). Con el firmware ya
+entregado, `xnvgflr=1` hizo el FLR. El sistema llegó a loginwindow a ciegas, sin pánico.
+
+### D-K28. La dirección física 0 como copia privada
+
+150e752 dejó de rechazar la dirección 0 en caché, pero IOKit no puede describirla: `getPhysicalSegment` toma la
+dirección 0 como "sin segmento", así que un `IOMemoryDescriptor` que empieza en 0 nunca se mapea. El arnés host no lo
+veía porque su stub mapea cualquier cosa. Ahora `nvxnu_kpi_map_range(0, size, WB)` (hasta 64 KiB) devuelve una copia
+privada leída con `ml_phys_read_byte_64` (kpi.unsupported, declarada), y `nvxnu_kpi_unmap` la libera. x86emu lee el
+área de datos real de la BIOS. Lo que escribe se queda en la copia; en Linux llegaría a la RAM, que macOS no vuelve a
+leer como datos de BIOS.
