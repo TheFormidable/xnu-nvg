@@ -513,6 +513,17 @@ static int control_result(int fd,struct nvg_rm_control *arg){
 #endif
     int rc=nvg_guest_gpu_info(fd,arg);
     if(rc<0&&arg)fprintf(stderr,"NVG_CONTROL_REFUSED client=0x%x object=0x%x cmd=0x%x size=%u errno=%d\n",arg->client,arg->object,arg->cmd,arg->size,*nvg_errno_location());
+#ifdef __APPLE__
+    /* A refused PERF_BOOST always shows what was asked (the INPUT line above is budgeted): flags and duration decide
+     * whether it is the two-second profile the registry admits or something it must keep refusing (indefinite boost). */
+    if(rc<0&&arg&&arg->cmd==0x2080200au&&arg->size==8&&arg->params){
+        int saved=errno;uint32_t v[2]={0};mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),arg->params,sizeof(v),(mach_vm_address_t)(uintptr_t)v,&copied);
+        if(kr==KERN_SUCCESS&&copied==sizeof(v))
+            fprintf(stderr,"NVG_PERF_BOOST_REFUSED_INPUT client=0x%x object=0x%x flags=0x%x duration=%u\n",arg->client,arg->object,v[0],v[1]);
+        fflush(stderr);errno=saved;
+    }
+#endif
     if(!rc&&arg&&nvg_io_take()){
         int saved=errno;
         fprintf(stderr,"NVG_CONTROL_RESULT cmd=0x%x status=0x%x\n",arg->cmd,arg->status);

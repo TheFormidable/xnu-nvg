@@ -11,6 +11,10 @@
 #include <stdio.h>
 #include <stdatomic.h>
 #include "io_trace.h"
+#include <pthread.h>
+#ifndef __APPLE__
+#include <sys/syscall.h>
+#endif
 NVG_IO_ENABLE(nvg_syscall_trace_enable)
 int *nvg_errno_location(void);
 int nvg_clock_gettime(int,void*);
@@ -19,6 +23,25 @@ int nvg_guest_ioctl_abi(int,unsigned long,...);
 int nvg_sched_yield(void);
 int nvg_nanosleep(const void*,void*);
 static atomic_uint unknown;
+/* gettid (186): the calling thread's kernel thread id, as Linux gives it. On Linux the main thread's tid is the pid;
+ * on Darwin the main thread answers getpid() for that reason and every other thread its own kernel thread id
+ * (pthread_threadid_np, unique system-wide and stable for the thread's life). No tid is invented: one that does not
+ * fit a Linux pid_t, or that equals the pid (two threads would share an id), is refused with ENOSYS and logged.
+ * Nothing in the bridge accepts a tid back (tgkill, tkill, sched_*affinity by tid and /proc/self/task are not
+ * served), so the value is an identity only. */
+static long guest_gettid(void){
+#ifdef __APPLE__
+    if(pthread_main_np())return getpid();
+    uint64_t t=0;
+    if(pthread_threadid_np(NULL,&t)||!t||t>0x7fffffffu||t==(uint64_t)getpid()){
+        int saved=errno;fprintf(stderr,"NVG_GETTID_REFUSED thread_id=%llu pid=%d\n",(unsigned long long)t,(int)getpid());errno=saved;
+        *nvg_errno_location()=38;return -1;
+    }
+    return (long)t;
+#else
+    return syscall(SYS_gettid);
+#endif
+}
 unsigned nvg_worker_syscall_unknown_count(void){return atomic_load_explicit(&unknown,memory_order_relaxed);}
 long nvg_worker_syscall(long nr,...){
     va_list ap;va_start(ap,nr);long rc=-1;
@@ -39,6 +62,7 @@ long nvg_worker_syscall(long nr,...){
         case 107:rc=geteuid();break;
         case 108:rc=getegid();break;
         case 110:rc=getppid();break;
+        case 186:rc=guest_gettid();break;
         case 228:{int id=(int)ARG();void *p=(void*)ARG();rc=nvg_clock_gettime(id,p);break;}
         case 319:{
             /* memfd_create: do not dereference an unvalidated guest name
