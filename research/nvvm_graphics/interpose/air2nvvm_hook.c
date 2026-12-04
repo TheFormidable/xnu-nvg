@@ -423,7 +423,7 @@ static unsigned char *splice_glvc(const struct glvc *ours, const struct glvc *ic
     if (has(what, "state")) {
         static const char *const st[][2] = { {"dp", "perSampleShading"}, {"dp", "fragmentOutputMask"}, {"dp", "numDeadOutputMask"}, {"dp", "deadOutputMask"},
             {"dp", "blendOptMode"}, {"dp", "blendOptNumParams"}, {"dp", "blendOptParams"}, {"dp", "blendOptHasDepthStencilWrites"},
-            {"cgopts", "vertexMode"} };
+            {"cgopts", "vertexMode"}, {"dp", "meshUsesTaskShader"} };
         unsigned nst = 0;
         for (unsigned k = 0; k < sizeof st / sizeof *st; k++)
             if (!key_block(y.p, y.n, st[k][0], st[k][1], &a, &z) && !key_block(t, tn, st[k][0], st[k][1], &ta, &tz)) {

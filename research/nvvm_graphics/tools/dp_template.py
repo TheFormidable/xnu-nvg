@@ -34,7 +34,7 @@ import glvc  # noqa: E402
 import glvc_splice as G  # noqa: E402
 
 STATE = {'dp': {'perSampleShading', 'fragmentOutputMask', 'numDeadOutputMask', 'deadOutputMask', 'blendOptMode', 'blendOptNumParams',
-                'blendOptParams', 'blendOptHasDepthStencilWrites'},
+                'blendOptParams', 'blendOptHasDepthStencilWrites', 'meshUsesTaskShader'},
          'cgopts': {'vertexMode'}}
 SHADER = {'dp': {'shaderModuleHash', 'appHash', 'glvSOLIDVersion', 'canReplaceConstantDepth'},
           'cgopts': {'numCtaRegTargets', 'ctaRegTargets', 'totalSharedMemory'}}
