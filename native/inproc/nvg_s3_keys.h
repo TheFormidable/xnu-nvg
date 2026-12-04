@@ -58,6 +58,12 @@ int nvg_s3_keys_donate(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3
 int nvg_s3_keys_donate_like(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
                             const VkGraphicsPipelineCreateInfo *gtmpl, struct nvg_s3_keys *k, VkResult *vk_result);
 
+/* Research form (pb21): nvg_s3_keys_donate_like with other shaders than the built-in donors (NULL: the donor). */
+int nvg_s3_keys_donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
+                           const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *cs, size_t cs_size,
+                           const uint32_t *vs, size_t vs_size, const uint32_t *fs, size_t fs_size,
+                           struct nvg_s3_keys *k, VkResult *vk_result);
+
 /* File form: "NVGS3KEY" | u32 1 | u32 global_size | global | 3 x 20-byte keys (vertex, fragment, compute). */
 size_t nvg_s3_keys_serialize(const struct nvg_s3_keys *k, uint8_t *out, size_t cap);
 /* Reads a file form; with want_global non-NULL, NVG_S3_KEYS_STALE unless its global key is that one. Slots checked. */

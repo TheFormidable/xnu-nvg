@@ -85,3 +85,11 @@ run since pb2. pb13's shared keys (k1/k2) all came from kernels with inj.comp's 
 pipeline's create info (layout, and for graphics probably the state), not the shader.
 pb20 (`LIKE=1 pb-donor-run.sh pb20 60`): nvg_s3_keys_donate_like donates with the target's own create info, the donor
 shaders as its stages; e0 control (m2 with x1's key), e1 compute, e2 graphics, e3/e4 those keys in other processes.
+
+pb20 (2026-12-04 05:04Z, guard clean): compute takes a key donated with its own layout (e1: m1 and m2 4096/4096,
+donate_like 5 ms; e3: that key read in another process PASS; e0 control PASS). Such a key keeps the donor's first 8
+bytes and changes the next 8 with the layout (1679960d9f35de38 1f20deed.. empty layout, ..1dacd7e7.. inj's layout).
+Graphics still refuses (e2, e4): with hp's own create info the donor stage keys come out the same as with the
+built-in one, so the render pass and viewport are not in them, and something else in a graphics key must match.
+pb21 (`pb-gkey-run.sh pb21 60`): keys of hp's create info with hp's own shaders, with one of them changed (same
+interface or the donor's), and with one slot donated at a time.

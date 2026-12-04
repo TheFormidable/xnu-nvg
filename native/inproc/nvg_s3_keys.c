@@ -79,6 +79,16 @@ int nvg_s3_keys_donate(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3
 
 int nvg_s3_keys_donate_like(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
                             const VkGraphicsPipelineCreateInfo *gtmpl, struct nvg_s3_keys *k, VkResult *vk_result) {
+    return nvg_s3_keys_donate_spv(dev, gdpa, ctmpl, gtmpl, NULL, 0, NULL, 0, NULL, 0, k, vk_result);
+}
+
+int nvg_s3_keys_donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
+                           const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *cs, size_t cs_size,
+                           const uint32_t *vs, size_t vs_size, const uint32_t *fs, size_t fs_size,
+                           struct nvg_s3_keys *k, VkResult *vk_result) {
+    if (!cs) { cs = nvg_s3_donor_c; cs_size = sizeof nvg_s3_donor_c; }
+    if (!vs) { vs = nvg_s3_donor_v; vs_size = sizeof nvg_s3_donor_v; }
+    if (!fs) { fs = nvg_s3_donor_f; fs_size = sizeof nvg_s3_donor_f; }
     VkResult dummy; if (!vk_result) vk_result = &dummy;
     *vk_result = VK_SUCCESS;
     struct fns f;
@@ -101,9 +111,9 @@ int nvg_s3_keys_donate_like(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const Vk
     VkPipelineLayout pl = VK_NULL_HANDLE; VkRenderPass rp = VK_NULL_HANDLE;
     VkPipeline cp = VK_NULL_HANDLE, gp = VK_NULL_HANDLE;
     unsigned have = 0; VkResult r;
-    VkShaderModuleCreateInfo ci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof nvg_s3_donor_c, nvg_s3_donor_c };
-    VkShaderModuleCreateInfo vi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof nvg_s3_donor_v, nvg_s3_donor_v };
-    VkShaderModuleCreateInfo fi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof nvg_s3_donor_f, nvg_s3_donor_f };
+    VkShaderModuleCreateInfo ci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, cs_size, cs };
+    VkShaderModuleCreateInfo vi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, vs_size, vs };
+    VkShaderModuleCreateInfo fi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, fs_size, fs };
     VkPipelineLayoutCreateInfo plci = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 0, NULL, 0, NULL };
     if ((r = f.CreateShaderModule(dev, &ci, NULL, &cm)) || (r = f.CreateShaderModule(dev, &vi, NULL, &vm)) ||
         (r = f.CreateShaderModule(dev, &fi, NULL, &fm)) || (r = f.CreatePipelineLayout(dev, &plci, NULL, &pl))) {
