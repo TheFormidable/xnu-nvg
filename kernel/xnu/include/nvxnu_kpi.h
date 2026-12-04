@@ -106,6 +106,13 @@ unsigned long long nvxnu_kpi_thread_id(void);
 /* --- platform -------------------------------------------------------------------------------------------------- */
 int   nvxnu_kpi_is_notebook(void);          /* from the machine model the platform reports */
 const char *nvxnu_kpi_os_version_string(void);
+/* The boot console's linear framebuffer (EFI GOP), as the platform reports it: 1 and its physical base, size and
+ * layout when there is one, else 0. */
+int   nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsigned int *height,
+                             unsigned int *depth, unsigned int *pitch);
+/* --- firmware files shipped in the kext bundle's Resources: thread context, may block ------------------------ */
+int   nvxnu_kpi_firmware_load(const char *name, const void **data, unsigned int *size, void **handle); /* 0 ok */
+void  nvxnu_kpi_firmware_release(void *handle);
 
 /* --- configuration ---------------------------------------------------------------------------------------- */
 int  nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size);  /* 1 when present */

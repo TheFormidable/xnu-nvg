@@ -153,3 +153,25 @@ extern "C" int nvxnu_kpi_is_notebook(void)
     }
     return r;
 }
+
+/* The boot console: IOPlatformExpert::getConsoleInfo, the KPI form of the platform's video information (on x86, the
+ * EFI GOP framebuffer the booter handed over; PE_current_console itself is not exported to third-party kexts). */
+extern "C" int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsigned int *height,
+                                      unsigned int *depth, unsigned int *pitch)
+{
+    IOPlatformExpert *pe = IOService::getPlatform();
+    PE_Video v;
+
+    if (pe == NULL)
+        return 0;
+    bzero(&v, sizeof(v));
+    if (pe->getConsoleInfo(&v) != kIOReturnSuccess || v.v_baseAddr == 0 || v.v_width == 0)
+        return 0;
+    /* On x86 v_baseAddr is the physical address from the boot arguments (to verify on the Mac, K1). */
+    *phys = (unsigned long long)v.v_baseAddr;
+    *width = (unsigned int)v.v_width;
+    *height = (unsigned int)v.v_height;
+    *depth = (unsigned int)v.v_depth;
+    *pitch = (unsigned int)v.v_rowBytes;
+    return 1;
+}

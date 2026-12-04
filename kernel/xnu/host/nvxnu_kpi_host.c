@@ -340,3 +340,29 @@ unsigned long long nvxnu_kpi_thread_id(void) { return (unsigned long long)gettid
 /* --- platform --- */
 int nvxnu_kpi_is_notebook(void) { return nvxnu_host_notebook; }
 const char *nvxnu_kpi_os_version_string(void) { return "host conformance"; }
+
+/* --- boot console and firmware: what the test sets --- */
+unsigned long long nvxnu_host_console_phys;  /* 0: no boot console */
+const char *nvxnu_host_firmware_name;        /* the one resource name that "exists" */
+static const unsigned char host_fw_bytes[16] = "NVFW-host-test!";
+int nvxnu_host_firmware_loaded;
+
+int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsigned int *height,
+                           unsigned int *depth, unsigned int *pitch)
+{
+    if (nvxnu_host_console_phys == 0)
+        return 0;
+    *phys = nvxnu_host_console_phys; *width = 1920; *height = 1080; *depth = 32; *pitch = 7680;
+    return 1;
+}
+
+int nvxnu_kpi_firmware_load(const char *name, const void **data, unsigned int *size, void **handle)
+{
+    if (nvxnu_host_firmware_name == NULL || strcmp(name, nvxnu_host_firmware_name) != 0)
+        return -1;
+    *data = host_fw_bytes; *size = sizeof(host_fw_bytes); *handle = (void *)host_fw_bytes;
+    nvxnu_host_firmware_loaded++;
+    return 0;
+}
+
+void nvxnu_kpi_firmware_release(void *handle) { if (handle == host_fw_bytes) nvxnu_host_firmware_loaded--; }
