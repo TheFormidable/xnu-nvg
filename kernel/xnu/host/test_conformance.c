@@ -537,6 +537,10 @@ int main(void)
             CHECK((G32(gpu, 0x04) & 0xffffu) == 0x0007u, "command register as it was");
             CHECK(bi.bar[1].phys == 0x7c00000000ull && bi.bar[1].size == (8ull << 30) && bi.bar[3].phys == 0x7e00000000ull,
                   "probe sees the new BARs");
+            CHECK(nvxnu_pci_bar1_translate(gpu, 0x840000000ull) == 0x7c00000000ull &&
+                  nvxnu_pci_bar1_translate(gpu, 0x840001000ull) == 0x7c00001000ull &&
+                  nvxnu_pci_bar1_translate(gpu, 0x844000000ull) == 0x844000000ull &&
+                  nvxnu_pci_bar1_translate(NULL, 0x840000000ull) == 0x840000000ull, "console follows the moved BAR1");
             CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 48) == 0, "already 8 GiB: nothing to do");
 #undef G32
 #undef P32
