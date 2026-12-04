@@ -18,6 +18,7 @@
 #include <sys/stat.h>
 #include <sys/uio.h>
 #include <limits.h>
+#include <stdlib.h>
 #include <errno.h>
 #include <string.h>
 #include <stdio.h>
@@ -446,6 +447,8 @@ static int open_proc_maps(int flags){
         if(kr==KERN_INVALID_ADDRESS)break;
         if(kr!=KERN_SUCCESS){bad=1;break;}
         if(object!=MACH_PORT_NULL)mach_port_deallocate(mach_task_self(),object);
+        if(getenv("NVG_VM_TRACE")&&at<0x100000000ull&&at+size>0x5000000ull)
+            fprintf(stderr,"NVG_VM_TRACE maps low region 0x%llx-0x%llx prot=%d\n",(unsigned long long)at,(unsigned long long)(at+size),info.protection);
         if(fprintf(f,"%llx-%llx %c%c%c%c %08llx 00:00 0\n",(unsigned long long)at,(unsigned long long)(at+size),
                    info.protection&VM_PROT_READ?'r':'-',info.protection&VM_PROT_WRITE?'w':'-',
                    info.protection&VM_PROT_EXECUTE?'x':'-',info.shared?'s':'p',(unsigned long long)info.offset)<0){bad=1;break;}
