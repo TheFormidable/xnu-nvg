@@ -444,14 +444,22 @@ static int optional_load(unsigned id) {
          * which Darwin's AF_UNIX cannot do. Lost: another process fetching this process's UVM fd (debugger tools).
          * In-process CUDA, IPC, MPS, ptrace and every validation are unchanged. A host value always wins; the host
          * environ is never written. */
-        /* NVG_SANDBOX_RUNTIME_DEFAULT=0 (validation of the framed SEQPACKET, guest_events.c) leaves it unset, so libcuda
-         * mounts its cuda-uvmfd server on the emulated SOCK_SEQPACKET and abstract name. */
+        /* Over NVGRM (XnuNvgRM registered, the K1 boot) the default is not to set it (Isaac, 2026-12-04, after the
+         * regression in kernel/docs/K-UVM-nvgrm.md §12: k1cu2/k1rt1 with it, k1sbx1/k1sbx2/k1sbx3 without, identical).
+         * There nvidia-uvm has no mmu_notifier, answers UVM_MM_INITIALIZE with NV_WARN_NOTHING_TO_DO ("the MM FD is not
+         * required"), and libcuda mounts no cuda-uvmfd server either way, so SANDBOX_RUNTIME changes nothing. Over the
+         * fork's NVRM and NVGUVM (the stick) it stays =1: no run without it there. NVG_SANDBOX_RUNTIME_DEFAULT=1 or =0
+         * overrides the choice; a host value always wins. */
         const char *dflt = getenv("NVG_SANDBOX_RUNTIME_DEFAULT"), *host = getenv("SANDBOX_RUNTIME");
-        if (dflt && !strcmp(dflt, "0")) note("guest SANDBOX_RUNTIME %s", host ? "kept from the host environment" : "not set (NVG_SANDBOX_RUNTIME_DEFAULT=0): cuda-uvmfd server on the framed SEQPACKET");
+        int (*xnvg)(void) = dlsym(M.abi, "rmt_xnvg_present");
+        int set = dflt && !strcmp(dflt, "0") ? 0 : dflt && !strcmp(dflt, "1") ? 1 : !(xnvg && xnvg());
+        if (host) note("guest SANDBOX_RUNTIME kept from the host environment");
+        else if (!set) note("guest SANDBOX_RUNTIME not set (%s): libcuda's own choice of a cuda-uvmfd server",
+                            dflt ? "NVG_SANDBOX_RUNTIME_DEFAULT=0" : "NVGRM default");
         else {
             int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
             int er = envdef ? envdef("SANDBOX_RUNTIME", "1") : -1;
-            note("guest SANDBOX_RUNTIME %s", host ? "kept from the host environment" : er == 0 || er == 17 ? "=1 for the CUDA guest only (no cuda-uvmfd server)" : "default refused");
+            note("guest SANDBOX_RUNTIME %s", er == 0 || er == 17 ? "=1 for the CUDA guest only (no cuda-uvmfd server)" : "default refused");
         }
     }
     if (OSPEC[k].id == 35u) {
@@ -502,6 +510,12 @@ static int optional_load(unsigned id) {
             set_error("late link path %s", m->name); return optional_fail(k);
         }
         note("optional %s dladdr path %s", m->name, full);
+        /* LaunchNGXUpdater forks only to exec nvidia-ngx-updater: its fork call site (by the module's verified
+         * SHA-256) gets a real child from fork_exec_bridge.c instead of the refusal that leaked its pipe. */
+        int (*fx)(const char *, uintptr_t, size_t) = dlsym(M.abi, "nvg_fork_exec_module");
+        if (!fx) { set_error("ABI runtime without the fork-for-exec bridge (rebuild libnvg_abi)"); return optional_fail(k); }
+        int armed = fx(m->sha, (uintptr_t)m->base, (size_t)m->span);
+        note("optional %s fork-for-exec sites armed=%d", m->name, armed);
     }
     if (publish(m->id)) { set_error("late link publish"); return optional_fail(k); }
     /* The host unwinder must see the module's frames before any of its code runs: rtcore throws and catches

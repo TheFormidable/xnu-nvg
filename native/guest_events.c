@@ -19,6 +19,8 @@
 #include <string.h>
 #include <time.h>
 #include <limits.h>
+#include <pthread.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <stddef.h>
 #include <sys/ioctl.h>
@@ -155,7 +157,26 @@ static int64_t poll_clock_ms(void){
     struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return -1;
     return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
 }
+/* NVG_EVENT_TRACE=1 (diagnostics of submit -> fence latency, s148/fence-latency.md): one line per guest poll that
+ * includes RM event files, with the guest's return address (the parser maps it to a module from the loader's
+ * "mapped NAME base= span=" lines), the RM and host descriptor counts, the timeout asked, how many RM files were
+ * ready and the time spent. Observation only: the wait itself is unchanged. nvg_guest_ppoll passes its own caller. */
+_Thread_local const void *nvg_guest_poll_caller;
+static int event_trace_on(void){static int on=-1;if(on<0){const char *e=getenv("NVG_EVENT_TRACE");on=e&&e[0]=='1'&&!e[1];}return on;}
+static int64_t trace_clock_us(void){
+    struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return -1;
+    return (int64_t)t.tv_sec*1000000+t.tv_nsec/1000;
+}
+static void event_trace(const void *caller,size_t rm,size_t hosts,int timeout,const int16_t *rev,int64_t t0,int error){
+    int saved=errno,ready=0;int64_t t1=trace_clock_us();
+    for(size_t k=0;k<rm;k++)if(rev[k])ready++;
+    fprintf(stderr,"NVG_EVENT_POLL caller=%p thread=%p rm=%zu host=%zu timeout_ms=%d ready=%d waited_us=%lld error=%d\n",
+            caller,(void*)pthread_self(),rm,hosts,timeout,ready,(long long)(t0<0||t1<0?-1:t1-t0),error);
+    errno=saved;
+}
 int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
+    const void *caller=nvg_guest_poll_caller?nvg_guest_poll_caller:__builtin_return_address(0);
+    nvg_guest_poll_caller=NULL;
     if(n>LIMIT)return fail(22);
     if(n&&!g)return fail(14);
     struct pollfd p[LIMIT];int16_t result[LIMIT]={0};int full[LIMIT]={0};int ge=*nvg_errno_location(),invalid=0,error=0;
@@ -176,7 +197,8 @@ int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
         }
         p[i].fd=fd;p[i].events=poll_in((uint16_t)g[i].events);hosts++;
     }
-    int rc=-1;
+    int rc=-1;int64_t trace_t0=m&&!error&&event_trace_on()?trace_clock_us():-2;
+    for(size_t k=0;k<m;k++)rev[k]=0;
     if(!error&&!m){
         int old=errno;rc=poll(p,(nfds_t)n,invalid?0:timeout);int e=errno;errno=old;
         if(rc<0)error=err(e);
@@ -201,6 +223,7 @@ int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
         }
     }
     for(size_t i=0;i<n;i++)drop(p[i].fd);
+    if(trace_t0!=-2)event_trace(caller,m,hosts,timeout,rev,trace_t0,error);
     if(error)return fail(error);
     rc=0;
     /* an eventfd at UINT64_MAX-1 is not writable on Linux even though its readiness socket is */
