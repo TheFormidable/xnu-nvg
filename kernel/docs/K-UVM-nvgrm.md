@@ -272,3 +272,56 @@ ukc y el glue en lugar de `nvxnu_uvm_absent.o`. Deja fuera el `nvstatus.o` de `n
    de los marcos de pila.
 
 Cargar ese kext es U4: necesita una ventana de GPU autorizada por Isaac.
+
+## 10. U4 y U5 en la RTX 5050, y el registro del kernel
+
+**Resultado físico (duodécimo arranque K1 desde el stick, kext `k1uvm-u4` en db7e3d4, autorizado por Isaac).**
+`kernel/uvm/u4/uvmprobe` pasó U1–U5 después de la escalera L1–R8, sin ningún Xid:
+
+- `xnvg-uvm = ready`, `XnuNvgUVMABI = 1`;
+- `SET_FD` correcto y el segundo da `kIOReturnBusy`;
+- `UVM_INITIALIZE` y `UVM_PAGEABLE_MEM_ACCESS` correctos (sin ATS);
+- U5: `REGISTER_GPU` de la 5050 da ret 0 y rmStatus 0x0 en 150 ms; `UNREGISTER_GPU` también.
+
+**El registro no salía.** En ese arranque ninguna línea de XnuNvgRM, ukc ni nvidia-uvm apareció en el log unificado,
+ni con `sender == "XnuNvgRM"` ni con `process == "kernel"`. Es lo mismo que le pasó a NVGDisplay en el segundo
+arranque K1 (D-D15). Además `nvguvm.uvm_debug_prints=1` no podía hacer nada: los `module_param` de ukc no leían nada.
+Dos cambios:
+
+- **Anillo propio (`xnvg-log`).** `nvxnu_kpi_log` es la única salida de los mensajes del RM (`nv_printf`), de ukc y
+  de nvidia-uvm (`printk`). Ahora, además de `IOLog`, guarda cada mensaje en un anillo de 64 KiB
+  (`src/nvxnu_log.c`, `nvxnu_log_ring_put`/`copy`), protegido por un *spin lock* con las interrupciones apagadas, así
+  que vale en cualquier contexto. Antes de `nvxnu_log_init`, en el arranque del módulo, escribe sin cerrojo porque
+  ahí hay un solo hilo. `XnuNvgRM` lo publica como la propiedad `xnvg-log` y la refresca en cada lectura
+  (`serializeProperties`). `kernel/uvm/u4/uvmlog.sh DIR` la extrae a `DIR/xnvg-log.txt`. Solo hace una lectura de
+  ioreg, como usuario.
+- **Parámetros de nvidia-uvm desde boot-args.** Se escriben como en la línea de comandos de Linux:
+  `nvidia_uvm.<nombre>=<valor>`, por ejemplo `nvidia_uvm.uvm_debug_prints=1`. Así funciona:
+  - `module_param` deja un registro global `ukc_param__<nombre>`. La comprobación de tipo es la de Linux, así que un
+    `int` declarado como `uint` pasa; en 620.70.06 hay dos.
+  - `build_uvm_ukc.sh` saca de los objetos la tabla de esos registros (`gen/ukc_params_table.c`; en 620.70.06 son 55).
+  - `module_init` la aplica (`src/ukc_params.c`) antes de `uvm_init`.
+  - Valores, con las reglas de `kernel/params.c`:
+    - `int`, `uint` y `ulong` con `kstrto*` en base 0;
+    - `bool` con 1/y/Y/on y 0/n/N/off;
+    - `charp` como texto.
+  - Un valor que no se entiende deja el valor por defecto y lo dice con el mensaje de Linux ("invalid for
+    parameter"). Cada parámetro aplicado deja una línea `nvidia_uvm: parameter X=V from boot-args`.
+  - En XNU, `ukc_kpi_boot_arg` es `PE_parse_boot_arg_str` (exportada en `IOKit.exports`), que devuelve el valor como
+    texto aunque parezca un número. Con `PE_parse_boot_argn`, un número se guardaría como `int` en el búfer.
+
+**Pruebas en la nube.**
+
+- Conformidad: 532/0, con seis comprobaciones nuevas del anillo (orden, copia corta, desbordamiento de 64 KiB y
+  argumentos).
+- Pruebas de ukc en el host: PASS, con `params`. Cubre:
+  - los cinco tipos y `module_param_named`;
+  - un valor inválido;
+  - un nombre que solo es prefijo de otro;
+  - un `charp` numérico;
+  - un nombre sin prefijo.
+- Puerta U1: 118/118, 55 parámetros; enlace 149, todos en `u2-symbols.txt`; D-K23 0.
+- `check_u2_link`: 0 duplicados y 0 nombres sin resolver.
+
+Falta compilar en el Mac `nvxnu_kpi_xnu.c` y `nvxnu_service.cpp`, que solo compilan contra Kernel.framework, y leer
+`xnvg-log` en el próximo arranque K1.

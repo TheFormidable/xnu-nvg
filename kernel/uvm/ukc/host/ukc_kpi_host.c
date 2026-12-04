@@ -5,6 +5,7 @@
 #include <sched.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "nvxnu_kpi.h"
 
 struct ukc_preempt_slot { int depth; int saved_irq; };
@@ -32,6 +33,36 @@ void ukc_kpi_yield(void) { sched_yield(); }
 
 static __thread struct ukc_preempt_slot t_slot;
 struct ukc_preempt_slot *ukc_kpi_preempt_slot(void) { return &t_slot; }
+
+/* boot-args as the test sets them; same rules as XNU's PE_parse_boot_arg_str: words split by spaces, a bare name is
+ * "1", the value is cut to size - 1 bytes. */
+const char *ukc_host_boot_args = "";
+
+int ukc_kpi_boot_arg(const char *name, char *buf, unsigned int size)
+{
+    const char *p = ukc_host_boot_args;
+    size_t n = strlen(name);
+
+    while (*p != '\0') {
+        const char *w = p, *e;
+        while (*p != '\0' && *p != ' ')
+            p++;
+        e = p;
+        while (*p == ' ')
+            p++;
+        if ((size_t)(e - w) < n || strncmp(w, name, n) != 0)
+            continue;
+        if (w + n == e) {
+            snprintf(buf, size, "1");
+            return 1;
+        }
+        if (w[n] == '=') {
+            snprintf(buf, size, "%.*s", (int)(e - w - n - 1), w + n + 1);
+            return 1;
+        }
+    }
+    return 0;
+}
 
 /* the tests' failure report (test_ukc.c has no libc) */
 void ukc_host_fail(const char *file, int line, const char *what)
