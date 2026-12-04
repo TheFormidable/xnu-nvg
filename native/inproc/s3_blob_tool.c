@@ -1,0 +1,49 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * nvg_s3_blob.c from the command line (host tests, and blobs for a GPU window built by the same code NVGMetal runs):
+ *   s3_blob_tool build <ucode.nvuc> <x,y,z> <out.bin> [<748-byte state>]   (no state: nvg_s3_state_compute)
+ *   s3_blob_tool inner <blob.bin> <out.raw>                                  (a raw-block blob's inner bytes)
+ *   s3_blob_tool key <64 hex identity> <out.key> */
+#include "nvg_s3_blob.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static uint8_t *load(const char *p, size_t *n) {
+    FILE *f = fopen(p, "rb"); if (!f) return NULL;
+    fseek(f, 0, SEEK_END); long l = ftell(f); fseek(f, 0, SEEK_SET);
+    uint8_t *b = malloc(l > 0 ? (size_t)l : 1);
+    if (!b || fread(b, 1, (size_t)l, f) != (size_t)l) { fclose(f); free(b); return NULL; }
+    fclose(f); *n = (size_t)l; return b;
+}
+static int save(const char *p, const void *b, size_t n) {
+    FILE *f = fopen(p, "wb"); if (!f) return 1;
+    int bad = fwrite(b, 1, n, f) != n; return fclose(f) || bad;
+}
+
+int main(int argc, char **argv) {
+    if (argc >= 5 && !strcmp(argv[1], "build")) {
+        size_t n, sn = 0; uint8_t *uc = load(argv[2], &n), *st = argc > 5 ? load(argv[5], &sn) : NULL;
+        unsigned x, y, z;
+        if (!uc || sscanf(argv[3], "%u,%u,%u", &x, &y, &z) != 3 || (argc > 5 && sn != NVG_S3_STATE_SIZE)) return 2;
+        size_t need = 0;
+        int rc = nvg_s3_blob_build(uc, n, st, x, y, z, NULL, &need);
+        if (rc != NVG_S3_NO_SPACE) { fprintf(stderr, "s3 build: %d\n", rc); return 1; }
+        uint8_t *out = malloc(need);
+        if (!out || (rc = nvg_s3_blob_build(uc, n, st, x, y, z, out, &need))) { fprintf(stderr, "s3 build: %d\n", rc); return 1; }
+        return save(argv[4], out, need);
+    }
+    if (argc == 4 && !strcmp(argv[1], "inner")) {
+        size_t n, m; uint8_t *b = load(argv[2], &n), *s = malloc(1u << 24);
+        const uint8_t *in = b && s ? nvg_s3_blob_inner(b, n, s, 1u << 24, &m) : NULL;
+        if (!in) { fprintf(stderr, "s3 inner: not a raw-block blob\n"); return 1; }
+        return save(argv[3], in, m);
+    }
+    if (argc == 4 && !strcmp(argv[1], "key") && strlen(argv[2]) == 64) {
+        uint8_t id[32], key[NVG_S3_KEY_SIZE];
+        for (int i = 0; i < 32; i++) { unsigned v; if (sscanf(argv[2] + 2 * i, "%2x", &v) != 1) return 2; id[i] = (uint8_t)v; }
+        nvg_s3_key(id, key);
+        return save(argv[3], key, sizeof key);
+    }
+    fprintf(stderr, "usage: s3_blob_tool build <nvuc> <x,y,z> <out> [state] | inner <blob> <out> | key <hex64> <out>\n");
+    return 2;
+}

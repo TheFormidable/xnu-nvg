@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Host test of nvg_s3_blob.c (no GPU): the blob it builds from the CPU-compiled NVuc of pb6 (z1.nvuc, absolute
+section pointers as the compiler returns them) must decode, with any zstd decoder, to the same bytes as pb_blob.py
+build, which made the z1.bin that ran 4096/4096 on the RTX 5050 (pb6): with x1's state as template, byte for byte;
+with the built-in compute state, the same except the 12 unchecked hash bytes at state +0x2a8 (pb4).
+usage: test_s3_blob.py <s3_blob_tool>"""
+import os
+import subprocess
+import sys
+import tempfile
+
+X = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+sys.path.insert(0, os.path.join(X, 'research', 'nvvm_graphics', 'tools'))
+B = os.path.join(X, 'research', 'nvvm_graphics', 'pb', 'payload', 'blobs')
+
+
+def main():
+    tool = sys.argv[1]
+    try:
+        import pb_blob
+    except ImportError as e:   # zstandard missing: the C-only checks still run
+        pb_blob = None
+        print(f'test_s3_blob: zstd cross-check skipped ({e})')
+    t = tempfile.mkdtemp()
+    run = lambda *a: subprocess.run([tool, *a], check=True)   # noqa: E731
+    uc = os.path.join(B, 'z1.nvuc')
+    run('build', uc, '64,1,1', f'{t}/synth.bin')
+    run('inner', f'{t}/synth.bin', f'{t}/synth.raw')
+    raw = open(f'{t}/synth.raw', 'rb').read()
+    assert raw[:8] == b'NVDANVVM' and len(raw) == 8 + 880 + 748, len(raw)
+    if pb_blob:
+        ref = pb_blob.inflate(open(os.path.join(B, 'z1.bin'), 'rb').read())
+        import zstandard
+        dec = zstandard.ZstdDecompressor().decompress(open(f'{t}/synth.bin', 'rb').read()[4:])
+        assert dec == raw, 'zstd decodes the raw-block frame differently'
+        h = 8 + 880 + 0x2a8
+        assert raw[:h] == ref[:h] and raw[h + 12:] == ref[h + 12:], 'built-in state differs from x1 beyond the hash'
+        assert raw[h:h + 12] == bytes(12)
+        _, _, st, _ = pb_blob.parts(pb_blob.inflate(open(os.path.join(B, 'x1.bin'), 'rb').read()))
+        open(f'{t}/x1.state', 'wb').write(st)
+        run('build', uc, '64,1,1', f'{t}/tpl.bin', f'{t}/x1.state')
+        dec = zstandard.ZstdDecompressor().decompress(open(f'{t}/tpl.bin', 'rb').read()[4:])
+        assert dec == ref, 'template blob differs from pb_blob.py build (z1.bin)'
+        print('test_s3_blob: z1 rebuilt in C equals pb6 z1.bin (template) and differs only in the hash (built-in state)')
+    # an NVuc of another stage, or with a section kind no export carried, is refused
+    b = bytearray(open(uc, 'rb').read())
+    b[0x12] = 1
+    open(f'{t}/vs.nvuc', 'wb').write(b)
+    assert subprocess.run([tool, 'build', f'{t}/vs.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
+    b = bytearray(open(uc, 'rb').read())
+    b[0x20:0x24] = (24).to_bytes(4, 'little')
+    open(f'{t}/k24.nvuc', 'wb').write(b)
+    assert subprocess.run([tool, 'build', f'{t}/k24.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
+    run('key', '11' * 16 + '22' * 16, f'{t}/k')
+    assert open(f'{t}/k', 'rb').read() == b'\x11' * 16 + b'\x05\0\0\0'
+    print('test_s3_blob PASS')
+
+
+if __name__ == '__main__':
+    main()
