@@ -53,8 +53,13 @@ Todos son cgroups, TDISP, NVLink o suspensión de UVM, nada de eso hace falta pa
 - **De los símbolos que pide el RM, los KPI de XNU solo dan `__bzero`.** Los otros 425 (`os_*`, `nv_*`, `libspdm_*`...) los escribe la capa XNU. El RM no pide ni `memcpy` ni `strlen`: usa siempre su propia capa de sistema, como en Linux.
 - **D-K12 es viable.** `ml_at_interrupt_context`, `ml_get_interrupts_enabled` y `ml_set_interrupts_enabled` están en `com.apple.kpi.libkern`.
 
-## Qué falta de K0c (Mac, solo compilación)
+## Repetición en el Mac con el script corregido
 
-1. Repetir el script corregido en el Mac con `ld -r`, y comprobar que da 1121 de 1121 y los 426 símbolos de la nube.
+El 4 de diciembre (`xcrun clang`, SDK 26.5, 4 núcleos, 1 min 40 s) el resultado fue:
+- 1121 de 1121 ficheros, 0 fallos y 0 errores;
+- `ld -r` produce un único objeto `nv-kernel-macho.o` (Mach-O x86_64 `MH_OBJECT`, 18 MB);
+- los 426 símbolos indefinidos son idénticos byte a byte a los de la nube.
+
+K0c queda cerrado. El siguiente paso de K0 es escribir la capa XNU contra esos 426 símbolos, solo compilación.
 
 Nada de esto carga el kext. K1 (carga en una entrada de arranque aparte) sigue sin estar autorizado.
