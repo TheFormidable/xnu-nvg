@@ -75,6 +75,23 @@ EXPORT int nvg_backend_optional_v1(char *out, size_t cap) {
     if (!out || !cap || nvg_inproc_load()) return -1;
     return nvg_inproc_optional(out, cap);
 }
+/* Stage 149: the guest's own dlopen/dlsym/dlerror (link_bridge.c), for probes that drive an optional
+ * module (NVML, NGX) exactly as a vendor module would: same namespace, same deferred loading, same
+ * manifests. Nothing is resolved outside the guest link registry. */
+EXPORT void *nvg_backend_guest_dlopen_v1(const char *name) {
+    if (!name || nvg_inproc_load()) return NULL;
+    void *(*dl)(const char *, int) = (void *(*)(const char *, int))nvg_inproc_abi_symbol("nvg_dlopen");
+    return dl ? dl(name, 2) : NULL;
+}
+EXPORT void *nvg_backend_guest_dlsym_v1(void *handle, const char *name) {
+    if (!handle || !name || nvg_inproc_load()) return NULL;
+    void *(*sym)(void *, const char *) = (void *(*)(void *, const char *))nvg_inproc_abi_symbol("nvg_dlsym");
+    return sym ? sym(handle, name) : NULL;
+}
+EXPORT const char *nvg_backend_guest_dlerror_v1(void) {
+    char *(*err)(void) = (char *(*)(void))nvg_inproc_abi_symbol("nvg_dlerror");
+    return err ? err() : NULL;
+}
 /* Stage 146, NGI draft §8 (nvg_module_load): load an optional module explicitly, through the same link
  * namespace and the same deferred path the vendor's own dlopen takes. Only "cuda" exists. 0 loaded;
  * -2 unknown name; -1 refused (nvg_backend_optional_v1 says why). Never falls back to anything. */

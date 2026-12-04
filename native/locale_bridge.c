@@ -408,3 +408,13 @@ size_t nvg_mbstowcs(wchar_t *out,const char *s,size_t n){
 size_t nvg_wcsrtombs(char *out,const wchar_t **src,size_t n,void *state){
     return nvg_wcsnrtombs(out,src,SIZE_MAX,n,state);
 }
+/* glibc timegm: normalizes the fields like mktime but in UTC; tm_zone becomes "GMT" */
+int64_t nvg_timegm(struct nvg_tm *g){
+    struct tm n;
+    if(calendar_native(g,&n))return -1;
+    n.tm_isdst=0;
+    int saved=errno;errno=0;time_t t=timegm(&n);int e=errno;errno=saved;
+    if(t==(time_t)-1&&e){fail(e==EOVERFLOW?75:err(e));return -1;}
+    struct nvg_tm r={n.tm_sec,n.tm_min,n.tm_hour,n.tm_mday,n.tm_mon,n.tm_year,n.tm_wday,n.tm_yday,0,0,0,"GMT"};
+    memcpy(g,&r,sizeof r);return (int64_t)t;
+}
