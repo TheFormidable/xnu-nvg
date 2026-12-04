@@ -72,7 +72,10 @@ static int tsg_ctx(const struct discovery_tsg *t,uint32_t guest){
 static int tsg_has_ctx(const struct discovery_tsg *t){for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(t->ctx_native[c])return 1;return 0;}
 /* Owned physical memory mapped into a subrange of an owned sparse reservation. */
 struct discovery_sparse_bind {uint32_t sparse,memory;uint64_t offset,size;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra *heaps;unsigned heaps_hw;struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];uint32_t released_notifiers[DISCOVERY_NOTIFIER_MAX];uint32_t cc_guest,cc_native;int va_uvm;uint64_t va_uvm_serial;};
+/* libcuda's second, private VA space on a device whose first VA space nvidia-uvm owns (flags 0, base 0x5000000). */
+#define DISCOVERY_XVA_MAX 2
+struct discovery_xva {uint32_t guest,native;uint64_t base,limit;};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra *heaps;unsigned heaps_hw;struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];uint32_t released_notifiers[DISCOVERY_NOTIFIER_MAX];uint32_t cc_guest,cc_native;int va_uvm;uint64_t va_uvm_serial;struct discovery_xva xva[DISCOVERY_XVA_MAX];};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
@@ -85,6 +88,7 @@ static int root_native_used(const struct discovery_root *r,uint32_t h){
     if(h)for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].native==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_EVENT_MAX;k++)if(r->events[k].native==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_MAPPER_MAX;k++)if(r->mappers[k].native==h)return 1;
+    if(h)for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if(r->xva[k].native==h)return 1;
     return h&&(h==r->handle||h==r->device_native||h==r->subdevice_native||
         h==r->fbmem_native||h==r->regmem_native||h==r->va_native||h==r->heap_memory||h==r->heap_virtual||h==r->legacy_native||h==r->display_native||h==r->cc_native);
 }
@@ -97,6 +101,7 @@ static int root_guest_used(const struct discovery_root *r,uint32_t h){
     if(h)for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].guest==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_EVENT_MAX;k++)if(r->events[k].guest==h)return 1;
     if(h)for(unsigned k=0;k<DISCOVERY_MAPPER_MAX;k++)if(r->mappers[k].native&&r->mappers[k].guest==h)return 1;
+    if(h)for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if(r->xva[k].native&&r->xva[k].guest==h)return 1;
     return h&&(h==r->handle||h==r->device_guest||h==r->subdevice_guest||
         h==r->fbmem_guest||h==r->regmem_guest||h==r->va_guest||h==r->heap_memory||h==r->heap_virtual||h==r->legacy_guest||h==r->display_guest||(r->cc_native&&h==r->cc_guest));
 }
@@ -2254,7 +2259,7 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->device_native||
        !r->subdevice_native||arg->parent!=r->device_guest||
        arg->object==r->subdevice_guest)return 22;
-    if(r->va_native)return 16;
+    if(r->va_native&&!r->va_uvm)return 16;   /* a second VA space only beside nvidia-uvm's */
     if(root_guest_used(r,arg->object))return 22;
     unsigned parent=(unsigned)(o-objects)+1;
     int registered=0;
@@ -2269,6 +2274,40 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
      * (UVM_INITIALIZE succeeded on an open /dev/nvidia-uvm, NVGUVM ABI 2); work on it waits for
      * UVM_REGISTER_GPU_VASPACE (va_takes_channels). */
     const int uvm_owned=input.flags==NVG_VA_UVM_OWNED&&input.base==NVG_VA_UVM_BASE;
+    /* libcuda's cuInit (RTX 5050, 2026-12-04): after the nvidia-uvm VA space, a second private VA space on the
+     * same Device with flags 0 and base 0x5000000, nothing else. Only beside a UVM-owned primary VA space. */
+    if(r->va_native){
+        if(!r->va_uvm||input.flags!=NVG_VA_CUDA_FLAGS||input.base!=NVG_VA_CUDA_BASE||input.index||input.size||
+           input.start_internal||input.limit_internal||input.big_page||input.pasid){
+            fprintf(stderr,"NVG_VA_SECOND_REFUSED client=0x%x primary_uvm=%d flags=0x%x base=0x%llx\n",
+                    r->handle,r->va_uvm,input.flags,(unsigned long long)input.base);return 16;
+        }
+        unsigned slot=DISCOVERY_XVA_MAX;
+        for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if(!r->xva[k].native){slot=k;break;}
+        if(slot==DISCOVERY_XVA_MAX)return 16;
+        va.flags=input.flags;va.base=input.base;
+        struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_VASPACE,
+            .params=(uintptr_t)&va,.size=sizeof(va),.status=UINT32_MAX};
+        int rc=root_alloc(context,o->cookie,&q);
+        if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_VASPACE||
+                 q.params!=(uintptr_t)&va||q.size!=sizeof(va)||q.status==UINT32_MAX||
+                 (!q.status&&(!q.object||root_native_used(r,q.object)))||
+                 (q.status&&q.object)))rc=5;
+        if(rc){o->root_uncertain=1;return rc;}
+        if(!q.status){
+            r->xva[slot].guest=arg->object;r->xva[slot].native=q.object;
+            if(!va.base||va.base<input.base||!va.size||va.size-1>UINT64_MAX-va.base||
+               (va.base&4095u)||(va.size&4095u)){
+                o->root_uncertain=1;return 5;
+            }
+            r->xva[slot].base=va.base;r->xva[slot].limit=va.base+(va.size-1);
+            va.pad=va.pad2=0;
+            memcpy((void*)(uintptr_t)arg->params,&va,sizeof(va));
+            fprintf(stderr,"NVG_VA_SECOND client=0x%x vaspace=0x%x base=0x%llx size=0x%llx\n",r->handle,arg->object,
+                    (unsigned long long)va.base,(unsigned long long)va.size);
+        }
+        arg->status=q.status;return 0;
+    }
     if(uvm_owned&&!nvg_uvm_any_initialized()){
         fprintf(stderr,"NVG_UVM_VA_REFUSED client=0x%x reason=no_initialized_uvm\n",r->handle);return 95;
     }
@@ -3125,6 +3164,30 @@ static int free_discovery_tsgs(struct object *o,struct discovery_root *r,uint32_
         }
         struct nvg_rm_free f={.root=r->handle,.parent=r->device_guest,.object=r->tsg[k-1].guest};
         int rc=free_discovery_tsg(o,r,&f);if(rc||f.status){*status=f.status;return rc;}
+    }
+    return 0;
+}
+static int xva_slot(const struct discovery_root *r,uint32_t guest){
+    if(guest)for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if(r->xva[k].native&&r->xva[k].guest==guest)return (int)k;
+    return -1;
+}
+/* Nothing is allocated on a second VA space (no TSG, channel, ctx or virtual heap names it), so it frees alone. */
+static int free_discovery_xva(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
+    int k=xva_slot(r,arg->object);
+    if(k<0||arg->parent!=r->device_guest)return 22;
+    struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,
+        .object=r->xva[k].native,.status=UINT32_MAX};
+    int rc=root_free(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->xva[k].native||
+             q.status==UINT32_MAX))rc=5;
+    if(rc){o->root_uncertain=1;return rc;}
+    if(!q.status)memset(&r->xva[k],0,sizeof(r->xva[k]));
+    arg->status=q.status;return 0;
+}
+static int free_xvas(struct object *o,struct discovery_root *r,uint32_t *status){
+    for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if(r->xva[k].native){
+        struct nvg_rm_free f={.root=r->handle,.parent=r->device_guest,.object=r->xva[k].guest};
+        int rc=free_discovery_xva(o,r,&f);if(rc||f.status){*status=f.status;return rc;}
     }
     return 0;
 }
@@ -4263,6 +4326,7 @@ static int free_discovery_device(struct object *o,struct discovery_root *r,struc
     }
     /* Stage 98: the ICD frees its device without freeing the subdevice
      * separately. Explicitly release only tracked children first. */
+    {uint32_t status=0;int rc=free_xvas(o,r,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     if(r->va_native){
         struct nvg_rm_free child={.root=r->handle,.parent=r->device_guest,.object=r->va_guest};
         int rc=free_discovery_va(o,r,&child);
@@ -4352,6 +4416,7 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     if(root->legacy_native&&arg->object==root->legacy_guest)return free_discovery_legacy(o,root,arg);
     for(unsigned k=0;k<root->heaps_hw;k++)if(root->heaps[k].handle&&root->heaps[k].handle==arg->object)return free_discovery_heap(o,root,arg);
     if((root->heap_virtual&&arg->object==root->heap_virtual)||(root->heap_memory&&arg->object==root->heap_memory))return free_discovery_heap(o,root,arg);
+    if(xva_slot(root,arg->object)>=0)return free_discovery_xva(o,root,arg);
     if(root->va_native&&arg->object==root->va_guest)return free_discovery_va(o,root,arg);
     if(root->subdevice_native&&arg->object==root->subdevice_guest)return free_discovery_subdevice(o,root,arg);
     /* Deferred NVOS00 of a Context DMA already released with its backing
@@ -4872,6 +4937,7 @@ static const char *handle_kind(struct discovery_root *r,uint32_t h){
     if(x)return x->sparse?"heap_sparse":x->virt?"heap_virtual":"heap_physical";
     if(h==r->legacy_guest)return "legacy_virtual";
     if(h==r->va_guest)return "vaspace";
+    if(xva_slot(r,h)>=0)return "vaspace_second";
     if(h==r->device_guest||h==r->subdevice_guest)return "device";
     if(h==r->heap_memory||h==r->heap_virtual)return "heap_primary";
     if(h==r->fbmem_guest||h==r->regmem_guest)return "fb_or_regmem";
@@ -5081,6 +5147,7 @@ int nvg_vfd_worker_free_root(nvg_vfd fd){
                     struct nvg_rm_free legacy={.root=r->handle,.parent=r->device_guest,.object=r->legacy_guest};
                     rc=free_discovery_legacy(o,r,&legacy);if(!rc&&legacy.status)rc=5;
                 }
+                if(!rc){uint32_t status=0;rc=free_xvas(o,r,&status);if(!rc&&status)rc=5;}
                 if(!rc&&r->va_native){
                     struct nvg_rm_free va={.root=r->handle,.parent=r->device_guest,.object=r->va_guest};
                     rc=free_discovery_va(o,r,&va);if(!rc&&va.status)rc=5;
@@ -5400,6 +5467,7 @@ int nvg_vfd_census(struct nvg_vfd_census *out){
             if(r->device_native)out->devices++;
             if(r->subdevice_native)out->subdevices++;
             if(r->va_native)out->vaspaces++;
+            for(unsigned k=0;k<DISCOVERY_XVA_MAX;k++)if(r->xva[k].native)out->vaspaces++;
             if(r->legacy_native||r->display_native||r->regmem_native||r->fbmem_native||r->heap_memory||r->heap_virtual)out->fixed++;
             for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].native)out->subres++;
             for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle)out->heaps++;
