@@ -66,3 +66,57 @@ dispatched, checked and exported. In the cloud the exports say which state words
 subgroups and a 3-D local size, and which NVuc sections carry them (MetalTest's NVuc show kind 24 with threadgroup
 memory and 23/55/58/83 with subgroup operations). Until then `native/inproc/nvg_s3_blob.c` refuses any NVuc with a
 section kind no export has shown.
+
+## pb19: keys donated by the driver (option (a) of metal/docs/03, pending Isaac's decision)
+
+The driver takes a binary only with a key it made (pb7 w3, pb11), but one key per stage slot carries any content
+(pb13), and several binaries share it (pb18). `native/inproc/nvg_s3_keys.c` gets those keys once per device: a
+trivial compute pipeline and a trivial vertex+fragment pipeline (`nvg_s3_donor_spv.h`, from
+`native/inproc/gen_s3_donor_spv.sh`) with CAPTURE_DATA, their binaries exported, never run; only the 20-byte keys are
+kept, filed by slot and checked, and saved with the driver's global key so another driver makes the file stale.
+`pb-donor-run.sh pb19 60`: d1 donates and runs m1/m2 (m2 entirely air2nvvm, +200000) with the donor compute key;
+d2 and d3 read d1's file in other processes (hp graphics pair; m2 then m1); d4 donates again to see whether the keys
+are the same bytes. After a reboot, `pb-donor-run.sh pb19b 60 runs/pb19/d1/donor.keys` adds d5: keys of another boot.
+
+pb19 (2026-12-04 05:00Z, guard clean, no crash): the donation works (114 ms, three keys, the same bytes in a second
+process: deterministic) and donor.keys reads back in other processes, but every binary given a donor key fails at
+pipeline creation with VK_PIPELINE_COMPILE_REQUIRED (m1, m2 and hp). The global key is f057c96f72d63777 as in every
+run since pb2. pb13's shared keys (k1/k2) all came from kernels with inj.comp's layout, so the key follows the
+pipeline's create info (layout, and for graphics probably the state), not the shader.
+pb20 (`pb-donor-run.sh --like pb20 60`): nvg_s3_keys_donate_like donates with the target's own create info, the donor
+shaders as its stages; e0 control (m2 with x1's key), e1 compute, e2 graphics, e3/e4 those keys in other processes.
+
+pb20 (2026-12-04 05:04Z, guard clean): compute takes a key donated with its own layout (e1: m1 and m2 4096/4096,
+donate_like 5 ms; e3: that key read in another process PASS; e0 control PASS). Such a key keeps the donor's first 8
+bytes and changes the next 8 with the layout (1679960d9f35de38 1f20deed.. empty layout, ..1dacd7e7.. inj's layout).
+Graphics still refuses (e2, e4): with hp's own create info the donor stage keys come out the same as with the
+built-in one, so the render pass and viewport are not in them, and something else in a graphics key must match.
+pb21 (`pb-gkey-run.sh pb21 60`): keys of hp's create info with hp's own shaders, with one of them changed (same
+interface or the donor's), and with one slot donated at a time.
+
+pb21 (2026-12-04 05:08Z, guard clean, launched by the Mac itself): hp takes a vertex key made with any vertex shader
+(h2 gv2, h4 the donor) and any fragment key (h1 gf2, h6 the donor), but not a vertex key made next to a fragment
+shader of another interface (h3 gv+df, h5 dv+df: the donor fragment reads no gl_FragCoord). The vertex key's first 8
+bytes follow the vertex code (8fc84c3e.. gv, d38cdc45.. gv2, 47d1e14a.. donor) and do not matter; its next 8 bytes
+follow the fragment shader's interface (gv with gf or gf2: be8f076d..; with df: 3d9a01c6..). So a graphics donation
+needs a fragment shader with the consumer's interface.
+pb22 (`pb-gkey-run.sh --varyings pb22 60`): the same with varyings (g3.vert/g3.frag: a vec2 and a flat uint, plus
+gl_FragCoord) and interface twins (tv.vert, tf.frag: the same declarations, trivial code): does a donor vertex with
+tf give a key the pair takes, and does the fragment key follow the vertex outputs?
+
+pb22 (2026-12-04 05:11Z, guard clean): the g3 pair draws 4096/4096 from SPIR-V and from its binaries (r0, r1). Any
+fragment key works (r4, r5, r6), but no donated vertex key does: dv+tf gives the very key dv+df gives (r2 = r3), since
+tf's reads (k*0, uv.x*0, gl_FragCoord.x*0) fold away; tv+tf (r7) and dv+tf (r8) fail too. So the vertex key follows
+what the fragment shader really reads after optimization, not its declarations.
+pb23 (`pb-gkey-run.sh --live pb23 60`): tf2 reads exactly g3.frag's components live, tf3 one more (uv.y).
+
+pb23 (2026-12-04 05:12Z, guard clean): a fragment that reads, live, exactly g3.frag's components gives a vertex key
+the pair takes, with the donor vertex (s1, s4) or a twin vertex (s3); g3v+tf2 gives g3v+g3f's very key (s5). One
+component more (tf3, uv.y) and it is refused (s2). The fragment key never matters.
+pb24 (`pb-gkey-run.sh --twin pb24 60`): twins generated from the interface alone by `native/inproc/nvg_s3_twin.c`
+(SPIR-V 1.0, every read component xored into one output; host test in native/test_s3_blob.sh, spirv-val clean): t1/t2
+tw3 on the g3 pair, t3/t4 twg on hp, t5 tw3 on hp (the wrong twin, which must be refused).
+
+pb24 (2026-12-04 05:17Z, guard clean): the generated twins give, byte for byte, the keys of the hand-written ones
+(t1 = pb23's dv+tf2, t3 = pb21's dv+gf), both pairs draw 4096/4096 with keys made only from the donor vertex and the
+twin (t1-t4), and the wrong twin is refused (t5). Graphics keys can be donated from an interface alone.

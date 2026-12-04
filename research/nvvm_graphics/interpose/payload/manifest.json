@@ -1512,8 +1512,23 @@
   "spirv_fnv1a": "811de889c6e14cc2",
   "glvc": "visibleCaller.glvc",
   "air2nvvm": "a2n visible.air --entry visibleCaller -o /tmp/claude-0/p13/visibleCaller.bc --reflect /tmp/claude-0/p13/visibleCaller.json --local-size 64,1,1 --ssbo 0,1,2",
-  "status": "air2nvvm failed",
-  "reason": "air2nvvm: [metadata] argument kind not translated yet: air.visible_function_table"
+  "instructions": 48,
+  "driver_instructions": 48,
+  "nvuc_sections": [
+   1,
+   3,
+   16,
+   33,
+   57,
+   69,
+   4624
+  ],
+  "status": "ok",
+  "layout": {
+   "0:0": "ssbo",
+   "0:1": "ssbo",
+   "0:2": "ssbo"
+  }
  },
  {
   "capture": "100-4-main",

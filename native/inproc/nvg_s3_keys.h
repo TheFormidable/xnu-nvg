@@ -1,0 +1,75 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * S3 keys (design metal/docs/03 §5, option (a) "donante", pending Isaac's decision): the driver takes a pipeline binary
+ * only with a key it made itself (pb7 w3, pb11), but one such key per stage slot carries any content (pb13 k1/k2),
+ * across processes, and several binaries may share it (pb18). So a device needs three keys, once: this module gets
+ * them by compiling three trivial shaders (nvg_s3_donor_spv.h: compute, vertex, fragment) with CAPTURE_DATA and
+ * exporting their binaries. The donors' code never runs and nothing of it is kept but the 20-byte keys. That is the
+ * only SPIR-V the S3 path hands the driver, once per device (or never, with a saved key file whose global key still
+ * matches); every shader the application asks for reaches the driver as nvg_s3_blob's NVuc.
+ *
+ * The keys are filed by their slot (bytes 16-19: 0 vertex, 1 fragment, 5 compute) and checked against it, since the
+ * driver uses the slot unchecked as an index (pb11, eglcore +0xd46d3e). A saved file is tied to the driver's global
+ * key (vkGetPipelineKeyKHR with no create info: 8 bytes on 620.70.06, pb11), so a driver update makes it stale and the
+ * keys are donated again. Whether keys survive a reboot is not known yet (pb19). */
+#ifndef NVG_S3_KEYS_H
+#define NVG_S3_KEYS_H
+#define VK_NO_PROTOTYPES
+#include <vulkan/vulkan.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "nvg_s3_blob.h"
+
+#define NVG_S3_KEYS_GLOBAL_MAX 32u
+
+enum nvg_s3_key_index { NVG_S3_KEY_VERTEX = 0, NVG_S3_KEY_FRAGMENT = 1, NVG_S3_KEY_COMPUTE = 2, NVG_S3_KEY_COUNT = 3 };
+
+struct nvg_s3_keys {
+    uint32_t global_size;
+    uint8_t global[NVG_S3_KEYS_GLOBAL_MAX];
+    uint8_t key[NVG_S3_KEY_COUNT][NVG_S3_KEY_SIZE];
+};
+
+enum nvg_s3_keys_status {
+    NVG_S3_KEYS_OK = 0,
+    NVG_S3_KEYS_NO_EXTENSION = 1,   /* a VK_KHR_pipeline_binary entry point is missing on this device */
+    NVG_S3_KEYS_DRIVER = 2,         /* a create or export call failed: *vk_result holds its VkResult */
+    NVG_S3_KEYS_SHAPE = 3,          /* a donated key is not 20 bytes, or its slot is not the stage's */
+    NVG_S3_KEYS_STALE = 4,          /* a saved file of another global key (another driver) */
+    NVG_S3_KEYS_BAD_FILE = 5,       /* not a key file, or a short one */
+};
+
+/* The NVG_S3_KEY_* index of an NVG_S3_STAGE_*, or -1. */
+int nvg_s3_keys_index(int stage);
+
+/* The driver's global key for this device. */
+int nvg_s3_keys_global(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3_keys *k, VkResult *vk_result);
+
+/* Global key, then one compute and one vertex+fragment pipeline from the donor shaders (one R32_UINT colour
+ * attachment, empty layout), each with CAPTURE_DATA; their binaries exported, their keys filed by slot; everything
+ * created here is destroyed before returning. The device must have enabled VK_KHR_pipeline_binary. */
+int nvg_s3_keys_donate(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3_keys *k, VkResult *vk_result);
+
+/* pb19: a donor key is refused (VK_PIPELINE_COMPILE_REQUIRED at pipeline creation) for a pipeline whose create info
+ * differs from the donor's: the key follows the pipeline layout (and, for graphics, likely the fixed state), not the
+ * shader (pb13 k1/k2 shared keys between kernels of one layout). So donate per create-info shape: the template's
+ * layout and state with the donor shaders in place of its stages (ctmpl: the compute key; gtmpl, vertex+fragment only:
+ * those two keys). Other keys in *k are kept. */
+int nvg_s3_keys_donate_like(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
+                            const VkGraphicsPipelineCreateInfo *gtmpl, struct nvg_s3_keys *k, VkResult *vk_result);
+
+/* Research form (pb21): nvg_s3_keys_donate_like with other shaders than the built-in donors (NULL: the donor). */
+int nvg_s3_keys_donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
+                           const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *cs, size_t cs_size,
+                           const uint32_t *vs, size_t vs_size, const uint32_t *fs, size_t fs_size,
+                           struct nvg_s3_keys *k, VkResult *vk_result);
+
+/* File form: "NVGS3KEY" | u32 1 | u32 global_size | global | 3 x 20-byte keys (vertex, fragment, compute). */
+size_t nvg_s3_keys_serialize(const struct nvg_s3_keys *k, uint8_t *out, size_t cap);
+/* Reads a file form; with want_global non-NULL, NVG_S3_KEYS_STALE unless its global key is that one. Slots checked. */
+int nvg_s3_keys_parse(const uint8_t *p, size_t n, const struct nvg_s3_keys *want_global, struct nvg_s3_keys *k);
+
+/* The key for an NVG_S3_STAGE_*, or NULL. */
+const uint8_t *nvg_s3_keys_for(const struct nvg_s3_keys *k, int stage);
+
+#endif
