@@ -1,0 +1,70 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* NVGMetal frontal (M3: compute): the Objective-C side of NVGMetal. Metal loads it from /Library/GPUBundles/NVGMetal.bundle
+ * for the accelerator whose MetalPluginName names it (NVGAccelerator) and creates NVGMTLDevice with
+ * -initWithAcceleratorPort:. Design: metal/docs/01-contrato-metal.md and spec/spi-census.md.
+ *
+ * Structure (spi-census.md §1): only the device inherits from Apple's private MTLIOAccelDevice; every other object is
+ * an NSObject that conforms to the public protocol. The work is done in C by nvg-core (metal/core: nvg_device,
+ * nvg_queue, nvg_exec, nvg_metallib) and the shader compiler (metal/shader/nvg_shader: AIR -> NVVM -> S3); these classes
+ * hold the Metal objects' state and translate Metal's calls.
+ *
+ * Rules kept here: nothing is emulated (a call NVGMetal cannot honour fails visibly: nil with an NSError, or the command
+ * buffer ends in MTLCommandBufferStatusError with the reason); every selector Metal sends that no class implements is
+ * logged once (NVGMTLLog), never answered with a guess. */
+#ifndef NVGMETAL_H
+#define NVGMETAL_H
+#import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
+#include "nvg_device.h"
+#include "nvg_metallib.h"
+
+void NVGMTLLog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+NSError *NVGMTLError(NSInteger code, NSString *fmt, ...) NS_FORMAT_FUNCTION(2, 3);
+
+/* Apple's private base of the device (MetalTest's census: the only private class NVGMetal subclasses) */
+@interface MTLIOAccelDevice : NSObject
+- (instancetype)initWithAcceleratorPort:(mach_port_t)port;
+@end
+
+@class NVGMTLDevice;
+
+/* one per device: the compiler and the S3 pipeline context, shared by every pipeline (nvg_frontal.h) */
+struct nvg_shader;
+struct nvg_s3_ctx;
+
+@interface NVGMTLDevice : MTLIOAccelDevice <MTLDevice>
+@property (nonatomic, readonly) struct nvg_device *core;
+@property (nonatomic, readonly) struct nvg_shader *shaderCompiler;
+@property (nonatomic, readonly) struct nvg_s3_ctx *s3;
+@end
+
+@interface NVGMTLBuffer : NSObject <MTLBuffer>
+- (instancetype)initWithDevice:(NVGMTLDevice *)device buffer:(struct nvg_buffer *)b options:(MTLResourceOptions)options;
+@property (nonatomic, readonly) struct nvg_buffer *core;
+@end
+
+@interface NVGMTLFunction : NSObject <MTLFunction>
+@property (nonatomic, readonly) NSData *air;           /* the function's wrapped AIR module (inside the library's data) */
+@property (nonatomic, readonly) NSString *fcArgument;  /* air2nvvm --fc for its constant values, or nil */
+@end
+
+@interface NVGMTLLibrary : NSObject <MTLLibrary>
+- (instancetype)initWithDevice:(NVGMTLDevice *)device data:(NSData *)data error:(NSError **)error;
+@end
+
+@interface NVGMTLComputePipelineState : NSObject <MTLComputePipelineState>
+@property (nonatomic, readonly) struct nvg_kernel *kernel;
+@end
+NVGMTLComputePipelineState *NVGMTLMakeComputePipeline(NVGMTLDevice *device, NVGMTLFunction *function, NSString *label,
+                                                      NSUInteger maxThreads, NSError **error);
+
+/* Every resource is tracked, so a fence inside one queue has nothing left to order (NVGMTLCommands.m) */
+@interface NVGMTLFence : NSObject <MTLFence>
+- (instancetype)initWithDevice:(id<MTLDevice>)device;
+@end
+
+@interface NVGMTLCommandQueue : NSObject <MTLCommandQueue>
+- (instancetype)initWithDevice:(NVGMTLDevice *)device maxCommandBufferCount:(NSUInteger)n;
+@end
+
+#endif

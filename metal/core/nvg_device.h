@@ -85,10 +85,12 @@ struct nvg_buffer_stats { uint64_t live, parked, bytes; };
 struct nvg_buffer_stats nvg_buffer_stats(struct nvg_device *d);
 
 /* ---- kernels ----------------------------------------------------------------------------------------------------- */
-/* Builds the kernel's pipeline for a local size and threadgroup memory length, against the device's compute layout
+/* Builds the kernel's pipeline for a local size and the threadgroup memory lengths set per [[threadgroup(n)]] index
+ * (setThreadgroupMemoryLength, 0 where unset; air2nvvm --tg-len), against the device's compute layout
  * (nvg_device_compute_layout). NVGMetal: nvg_shader_compute_pipeline (AIR -> NVVM -> S3). Returns a VkResult. */
-typedef VkResult (*nvg_kernel_build_fn)(void *ctx, VkPipelineLayout layout, const uint32_t local[3], uint32_t threadgroup_bytes,
-                                       VkPipeline *out);
+#define NVG_TG_SLOTS 31u
+typedef VkResult (*nvg_kernel_build_fn)(void *ctx, VkPipelineLayout layout, const uint32_t local[3],
+                                       const uint32_t tg_len[NVG_TG_SLOTS], VkPipeline *out);
 /* The layout every kernel is built against: set 0 = { 640: uniform buffer dynamic, compute }, 48 bytes of push. The
  * create infos are given so the caller can hash them (nvg_s3_layout_id). */
 VkPipelineLayout nvg_device_compute_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo **set0,
@@ -100,8 +102,9 @@ struct nvg_kernel;
 struct nvg_kernel *nvg_kernel_create(struct nvg_device *d, nvg_kernel_build_fn build, void *ctx, uint32_t static_tg_bytes);
 /* waits for no GPU work: pipelines are destroyed after the command buffers using them completed */
 void nvg_kernel_destroy(struct nvg_device *d, struct nvg_kernel *k);
-/* Builds (or finds) the variant for this size now, e.g. for newComputePipelineState to fail early. */
-VkResult nvg_kernel_variant(struct nvg_kernel *k, const uint32_t local[3], uint32_t threadgroup_bytes, VkPipeline *out);
+/* Builds (or finds) the variant for this size now, e.g. for newComputePipelineState to fail early. tg_len: NULL for
+ * none. VK_ERROR_FEATURE_NOT_PRESENT when the size or the threadgroup memory exceeds the device's limits. */
+VkResult nvg_kernel_variant(struct nvg_kernel *k, const uint32_t local[3], const uint32_t *tg_len, VkPipeline *out);
 unsigned nvg_kernel_variant_count(const struct nvg_kernel *k);
 
 /* ---- regions of a dispatch ----------------------------------------------------------------------------------------- */
@@ -131,7 +134,7 @@ void nvg_compute_set_buffer(struct nvg_cmd *c, uint32_t index, const struct nvg_
 void nvg_compute_set_offset(struct nvg_cmd *c, uint32_t index, uint64_t offset);
 /* setBytes: copied now into the command buffer's upload memory (at most 4096 bytes, Metal's limit) */
 int nvg_compute_set_bytes(struct nvg_cmd *c, uint32_t index, const void *data, size_t len);
-/* setThreadgroupMemoryLength summed over indices: the dynamic part of the kernel's threadgroup memory */
+/* setThreadgroupMemoryLength: the length of [[threadgroup(index)]] (rounded up to 16, Metal's rule) */
 void nvg_compute_set_threadgroup_bytes(struct nvg_cmd *c, uint32_t index, uint32_t len);
 /* dispatchThreadgroups (uniform) and dispatchThreads (with edges). -1: no kernel, a bad size, or an error recorded
  * in the command buffer (nvg_cmd_error). */

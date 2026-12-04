@@ -43,6 +43,7 @@ struct nvg_cq {
     pthread_mutex_t mu;
     pthread_cond_t room;
     uint32_t max_alive, alive;
+    int dead;                                /* nvg_cq_destroy was called: the last command buffer frees the queue */
     uint64_t enq_value;
     struct nvg_cb *enq_head, *enq_tail;      /* enqueued, not yet handed to the physical queue, in value order */
     struct nvg_cb *free;
@@ -442,9 +443,8 @@ static void cb_free_struct(struct nvg_cb *cb)
     free(cb->sched); free(cb->done); free(cb->waits); free(cb->signals); free(cb);
 }
 
-void nvg_cq_destroy(struct nvg_cq *cq)
+static void cq_free(struct nvg_cq *cq)
 {
-    if (!cq) return;
     struct nvg_pq *pq = cq->pq;
     for (struct nvg_cb *cb = cq->free, *nx; cb; cb = nx) {
         nx = cb->next;
@@ -454,6 +454,18 @@ void nvg_cq_destroy(struct nvg_cq *cq)
     pq->vk.DestroySemaphore(pq->dev, cq->timeline, NULL);
     pthread_mutex_destroy(&cq->mu); pthread_cond_destroy(&cq->room);
     free(cq);
+}
+
+/* A command buffer may still be alive (a completion handler that drops the last reference to the queue runs before
+ * the queue's own bookkeeping of that command buffer ends): the queue is then freed by its last command buffer. */
+void nvg_cq_destroy(struct nvg_cq *cq)
+{
+    if (!cq) return;
+    pthread_mutex_lock(&cq->mu);
+    cq->dead = 1;
+    int now = cq->alive == 0;
+    pthread_mutex_unlock(&cq->mu);
+    if (now) cq_free(cq);
 }
 
 VkSemaphore nvg_cq_timeline(struct nvg_cq *cq) { return cq->timeline; }
@@ -467,8 +479,10 @@ static void cb_unref(struct nvg_cb *cb)
     cb->next = cq->free;
     cq->free = cb;
     cq->alive--;
+    int last = cq->dead && cq->alive == 0;
     pthread_cond_signal(&cq->room);
     pthread_mutex_unlock(&cq->mu);
+    if (last) cq_free(cq);
 }
 
 struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)

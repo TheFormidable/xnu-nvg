@@ -73,6 +73,8 @@ void nvg_pq_hazards_unlock(struct nvg_pq *pq);
 /* Logical queue (MTLCommandQueue) on a physical queue. max_in_flight: Metal's maxCommandBufferCount (0 = 64):
  * nvg_cb_create blocks while that many command buffers of this queue are alive, as Metal does. */
 struct nvg_cq *nvg_cq_create(struct nvg_pq *pq, uint32_t max_in_flight, VkResult *vr);
+/* The owner's end of the queue. Command buffers still alive keep it until the last one is done (it may end inside a
+ * completion handler). */
 void nvg_cq_destroy(struct nvg_cq *cq);
 VkSemaphore nvg_cq_timeline(struct nvg_cq *cq);
 

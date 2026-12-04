@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+#define _POSIX_C_SOURCE 200809L
 /* Host test of nvg_device on a CPU Vulkan implementation (Mesa lavapipe through the Khronos loader: the test's own
  * choice; NVGMetal takes the driver's vkGetInstanceProcAddr from nvg_runtime_vk and never a loader). The kernel is a
  * SPIR-V stand-in that reads exactly what an air2nvvm kernel reads (testdata/device_kernel.comp), so the address
@@ -8,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <vulkan/vulkan.h>
 #include "testdata/test_device_spv.h"
 
@@ -44,7 +46,7 @@ static void regions(void)
 
 /* ---- the kernel as a pipeline (what nvg_shader_compute_pipeline is in NVGMetal) ------------------------------------- */
 struct build_ctx { struct nvg_device *d; VkShaderModule module; unsigned builds; };
-static VkResult build(void *ctx, VkPipelineLayout layout, const uint32_t local[3], uint32_t tg, VkPipeline *out)
+static VkResult build(void *ctx, VkPipelineLayout layout, const uint32_t local[3], const uint32_t tg[NVG_TG_SLOTS], VkPipeline *out)
 {
     struct build_ctx *b = ctx;
     (void)tg;
@@ -83,6 +85,8 @@ static int run(struct nvg_device *d, struct nvg_cq *q, struct nvg_cmd *c)
     return ok;
 }
 
+static void drop_queue(void *ctx, struct nvg_cb *cb) { (void)cb; nvg_cq_destroy(ctx); }
+
 static void device_tests(struct nvg_device *d)
 {
     const struct nvg_device_caps *caps = nvg_device_caps(d);
@@ -116,7 +120,10 @@ static void device_tests(struct nvg_device *d)
     CHECK(k != NULL);
     uint32_t too_big[3] = { caps->max_threads_per_group + 1, 1, 1 };
     VkPipeline p;
-    CHECK(nvg_kernel_variant(k, too_big, 0, &p) == VK_ERROR_FEATURE_NOT_PRESENT);
+    CHECK(nvg_kernel_variant(k, too_big, NULL, &p) == VK_ERROR_FEATURE_NOT_PRESENT);
+    uint32_t tg_over[NVG_TG_SLOTS] = { 0 }, l1[3] = { 1, 1, 1 };
+    tg_over[3] = caps->max_threadgroup_memory + 16;
+    CHECK(nvg_kernel_variant(k, l1, tg_over, &p) == VK_ERROR_FEATURE_NOT_PRESENT);
     CHECK(bc.builds == 0);
 
     /* 1. dispatchThreads 1000 x 1 with threadgroups of 64: 15 full groups and an edge group of 40 */
@@ -261,6 +268,23 @@ static void device_tests(struct nvg_device *d)
     CHECK(st.live == 0 && st.parked == 0);
     dsm(nvg_device_vk(d), bc.module, NULL);
     nvg_cq_destroy(q);
+
+    /* the last reference to a queue dropped inside a completion handler of its own command buffer (an MTLCommandQueue
+     * released by the app while its last command buffer runs): the queue outlives the handler (ASan checks it) */
+    struct nvg_cq *q2 = nvg_cq_create(nvg_device_queue(d), 0, &vr);
+    c = nvg_cmd_create(d, q2);
+    struct nvg_cb *cb2 = nvg_cmd_cb(c);
+    CHECK(nvg_cb_on_completed(cb2, drop_queue, q2) == 0);
+    struct nvg_buffer *tq = mk(d, 4096, NVG_STORAGE_SHARED);
+    nvg_blit_fill_buffer(c, tq, 0, 4096, 7);
+    CHECK(nvg_cb_commit(cb2) == 0);
+    nvg_cmd_release(c);
+    nvg_device_collect(d);
+    for (int i = 0; i < 1000 && ((uint8_t *)tq->contents)[4095] != 7; i++) {
+        struct timespec ts = { 0, 1000000 }; nanosleep(&ts, NULL);
+    }
+    CHECK(((uint8_t *)tq->contents)[4095] == 7);
+    nvg_buffer_destroy(d, tq);
 }
 
 int main(void)
