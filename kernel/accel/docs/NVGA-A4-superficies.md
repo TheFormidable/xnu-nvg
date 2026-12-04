@@ -74,11 +74,31 @@ VRAM es más nueva) y `pageon` lo deshace. Así un lock de CPU que llega por la 
 que escribe la CPU llega a NVGMetal. Es lo que el fork resolvió con sus VRAM "aparcadas": sin eso, el plugin dibujaba
 en una VRAM que la familia ya había soltado y salían marcos negros.
 
-Sin recurso de la familia, nadie avisa a NVGA de un lock de CPU de la IOSurface, y la CPU leería páginas viejas. Por eso
-`SURF_GRANT` sobre una superficie que la familia no conoce se responde con `NVGA_ST_UNSUPPORTED` hasta que haya forma
-de recibir esos locks. La alternativa es registrar a NVGA como caché de dispositivo de la IOSurface, como hace la
-familia. Es una decisión para cuando se conozca cómo pide NVGMetal las texturas sobre IOSurface (M5): si siempre crea el
-recurso de la familia (camino de `MTLIOAccelDevice`), la regla anterior basta.
+Sin recurso de la familia, nadie avisaría a NVGA de un lock de CPU de la IOSurface. NVGMetal **no** crea recursos de la
+familia: sus texturas sobre IOSurface (también los drawables de CAMetalLayer) importan la VRAM solo por NVGA, con
+`SURF_EXPORT` como ruta principal (hilo del escritorio, 2026-12-04 23:05Z). Por eso NVGA se registra él mismo como
+caché de dispositivo de la IOSurface, por el camino de la propia familia (25G342, leído del KC):
+
+- `IOGraphicsAccelerator2::deviceCacheForIOSurface(IOSurface*, plane)` (exportado, no virtual) llama a
+  `IOSurface::deviceCacheForAccelerator(surface, id del acelerador, plane)`. Si la caché aún no tiene recurso, crea uno
+  con `IOAccelResource2::newResourceWithIOSurfaceDeviceCache` (que pasa por `resourceTypeForIOSurface` y
+  `createResource`, y por tanto por `newResource` de NVGA: un `NVGAResource`) y le pone `deviceCacheControl` como función
+  de control.
+- Desde ese momento IOSurface llama a la familia en los locks de CPU, y la familia a `NVGAResource::pageoff/pageon`. Si
+  un cliente de la familia ya había creado el recurso (WindowServer), se reutiliza la misma caché: hay uno por
+  acelerador y plano.
+
+`SURF_EXPORT` y `SURF_GRANT` llaman a `deviceCacheForIOSurface` en el kernel antes de dar la VRAM. NVGA lo declara con
+una etiqueta de ensamblador sobre el símbolo exportado (`__ZN22IOGraphicsAccelerator223deviceCacheForIOSurfaceEP9IOSurfacej`),
+que `check_kpi.py` acepta como clase de la familia.
+
+**Holds de NVGMetal.** La ABI de hold cita un `NV_SEMAPHORE_SURFACE` (0xda) por cliente RM, objeto e índice, pero
+NVGMetal no conoce esos handles: los crea el ICD dentro de su timeline `VkSemaphore`. Propuesta acordada con el hilo
+del escritorio: NVGMetal exporta el timeline (`VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD`) a una de sus conexiones RMT
+y arma el hold con `NVGA_HOLD_ARM_FD` (índice de la conexión y valor). El kernel lo importa en su cliente
+(`NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD`) y solo lo acepta si es un semaphore surface. Si no lo es, responde
+`NVGA_ST_UNSUPPORTED`. **Qué objeto exporta el ICD para un timeline está sin medir:** se mide en el primer K1 con
+NVGMetal.
 
 ## 4. Prueba sin Metal (`nvga_ctl surf`)
 
@@ -92,8 +112,8 @@ Lo que se puede validar en la tarjeta antes de NVGMetal, con `nvga_ctl` como roo
 5. Revocar, cerrar el cliente y liberar la IOSurface: la VRAM se libera y `NVGAControlUserClient`, el cliente de NVGA y
    los planos vuelven a cero.
 
-El paso del lock de CPU (page-off al leer la IOSurface) necesita el recurso de la familia (§3) y queda para la prueba
-con NVGMetal. Depende de lo que diga §3.
+6. `IOSurfaceLock` de lectura en `nvga_ctl` tras el paso 4: tiene que ver el segundo patrón (page-off por la caché de
+   dispositivo de §3), y tras escribir con la CPU y desbloquear, un nuevo mapeo de la VRAM tiene que ver lo escrito.
 
 ## 5. Orden de trabajo
 
@@ -101,5 +121,5 @@ con NVGMetal. Depende de lo que diga §3.
 2. User client de NVGA en el acelerador, lookup de IOSurface y backend `page`, con pruebas de host del pegamento que no
    depende de IOKit.
 3. `nvga_ctl surf` (§4).
-4. `NVGAResource`/`NVGAVidMemory` sobre el plano, según §2 y §3, coordinado con NVGMetal M5.
-5. Holds (PR #34) sobre el mismo user client.
+4. `NVGAResource`/`NVGAVidMemory` sobre el plano y registro como caché de dispositivo (§2, §3).
+5. Holds (PR #34) sobre el mismo user client, con `NVGA_HOLD_ARM_FD`.
