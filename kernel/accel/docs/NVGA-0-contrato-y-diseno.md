@@ -94,6 +94,10 @@ Consecuencia: **WindowServer usa la superficie heredada y el contexto 2D**. D-A1
 - **[P]** Si el RM limpia la VRAM al asignarla (decide si una IOSurface nueva necesita copia inicial; hoy se copia siempre).
 - **[P]** Qué hace WindowServer exactamente con la superficie heredada y el contexto 2D (traza de la familia en el arranque USB, A3).
 
+### 2.7 Línea base sin acelerador (primer arranque K1, 2026-12-04)
+
+Con XnuNvgRM cargado y sin NVRM ni NVAccel del fork (este último está en el auxKC pero no se instancia porque su proveedor no arranca), no hay **ninguna** instancia de IOAccelerator. WindowServer abre entonces 7 IOHIDEventServiceUserClient, 3 RootDomainUserClient, 2 IOHIDParamUserClient, 2 AppleGPUWranglerClient y uno de cada: IOSurfaceRootUserClient, IOHIDUserClient, IOHIDEventSystemUserClient, IOGDiagnosticGTraceClient, IOFramebufferUserClient e **IOAccelerationUserClient** (el de IOGraphicsFamily, no el de IOAcceleratorFamily2). system_profiler: 1920x1080, VRAM 8 MB, sin Metal. Es la referencia contra la que A3–A6 miden qué añade NVGA.
+
 ## 3. Arquitectura: NVGA es el "nvidia-drm" de macOS
 
 En Linux, NVIDIA separa tres módulos: `nvidia.ko` (RM), `nvidia-modeset.ko` (NVKMS: memoria de pantalla, superficies, flips, semáforos) y `nvidia-drm.ko`, que da a Linux lo que macOS pide a un IOAccelerator: buffers compartibles entre procesos (GEM/PRIME), fences y flips atómicos. `nvidia-drm` no habla con el hardware: consume la **KAPI de NVKMS** (`kernel-open/common/inc/nvkms-kapi.h`, 46 funciones) **[C, 620.70.06]**. NVGA ocupa exactamente ese lugar:
@@ -166,7 +170,7 @@ Nadie espera para siempre: un hold abierto y nunca armado se abandona a los 2 s,
 
 ### 4.7 Arranque, exclusión y recuperación
 
-**D-A11.** NVGA solo hace match cuando el RM de esa sesión de arranque es NVGRM (`XnuNvgRM` publicado), nunca junto al NVRM del fork; boot-arg `nvga=0` lo desactiva; sin tabla de interoperabilidad verificada para la build, no arranca. El arranque normal (fork) queda intacto como recuperación: NVGA solo existe en la configuración USB de K1.
+**D-A11.** NVGA solo hace match cuando el RM de esa sesión de arranque es NVGRM (`XnuNvgRM` publicado), nunca junto al NVRM del fork; boot-arg `nvga=0` lo desactiva; sin tabla de interoperabilidad verificada para la build, no arranca. El arranque normal (fork) queda intacto como recuperación: NVGA solo existe en la configuración USB de K1. **Corrección (2026-12-04, hallazgo F1 de NVGFramebuffer):** OpenCore solo inyecta en el Boot KC y las librerías de NVGA (IOAcceleratorFamily2, IOGraphicsFamily, IOPCIFamily) están en el System KC, así que NVGA solo puede cargarse desde el KC auxiliar (/Library/Extensions), que ven todos los arranques. Por eso: sin dependencia de bundle hacia NVGRM ni NVGDisplay (XnuNvgRM se busca por nombre de clase en probe), y en el arranque normal el kext hace match pero su probe declina (sin `nvga=1`); el NVAccel del fork conserva la categoría IOAccelerator. Instalarlo en /Library/Extensions cambia el auxKC del sistema normal: necesita el visto bueno de Isaac antes de A3.
 
 **D-A10 (corregida con el censo A1).** El trabajo de GPU de las apps va por Vulkan y RMT, nunca por los contextos de envío de la familia. Pero WindowServer abre siete superficies heredadas (`IOAccelLegacySurface`) y un contexto 2D, así que esos dos sí se implementan: la superficie heredada con sus operaciones de forma, lock, `submitUpdate` y `submitCopyForward` sobre el núcleo nvga (mismas reglas de coherencia y holds), y el contexto 2D con las copias que WindowServer pida, hechas por el copy engine. GL, CL y vídeo, que nadie abre, rechazan cualquier envío con `kIOReturnUnsupported`, contado y registrado. Qué pide exactamente WindowServer se traza en A3 antes de implementar nada a ciegas.
 
@@ -197,8 +201,8 @@ Regla de NVGA: las llamadas del user client y de la familia entran con el lock d
 
 | de | qué | por qué |
 |---|---|---|
-| NVGRM | exportar a otros kexts las operaciones RM de kernel, como `nvidia_get_rm_ops` en Linux | NVKMS y NVGA son clientes RM de kernel |
-| NVGRM | `índice de conexión → tarea` y `cliente RM → tarea` | comprobar que el descriptor y el semáforo que nombra un proceso son suyos (en Linux lo da la tabla de fds del proceso) |
+| NVGRM | exportar a otros kexts las operaciones RM de kernel, como `nvidia_get_rm_ops` en Linux. **Hecho (D-K24, `kernel/xnu/include/nvg_rm_ptrs.h`):** tabla `nvgRmPointers` pedida por `callPlatformFunction` al servicio XnuNvgRM (NVGA está en el auxKC y no enlaza contra él), ABI 1 | NVKMS y NVGA son clientes RM de kernel |
+| NVGRM | `índice de conexión → tarea` y `cliente RM → tarea`. **Hecho (D-K24):** `client_owner`, `conn_owner` y `set_close_hook` (solo encola; llama a `nvga_task_gone` desde el workloop); falta el export/import por token (equivalente a 0x3d05/0x3d06), después de validar K1 | comprobar que el descriptor y el semáforo que nombra un proceso son suyos (en Linux lo da la tabla de fds del proceso) |
 | NVGRM | crear conexiones RMT desde el acelerador (portadores) | procesos con sandbox (§2.5) |
 | NVGDisplay | `nvKmsKapiGetFunctionsTable` accesible a otros kexts y un único `NvKmsKapiDevice` compartido con NVGFramebuffer | NVGA no abre su propia propiedad de modeset |
 | NVGDisplay | `nvkms_copyin` desde la tarea que llama; callbacks de semáforo y vblank en un workloop | §3 y §6 |
@@ -214,7 +218,7 @@ Regla de NVGA: las llamadas del user client y de la familia entran con el lock d
 |---|---|---|---|
 | **A0** | este diseño, ABI, núcleo y prueba de host | nube | 99/99 en host, CI verde |
 | **A1** ✓ | censo de user clients, propiedades de NVAccel, imports de NVAccel, copia de los dos kernel collections de 26.7.3 | Mac, solo lectura, sin reinicio | hecho 2026-12-04: §2.6 y `interop/iofam2-25G342.json` |
-| **A2** | (tabla de 26.7.3 ya hecha en A1) capa familia en C++ generada desde la tabla, con reenvío de las 30 ranuras privadas; el kext compila y enlaza con el SDK 26.5 con todos los indefinidos exportados | nube + Mac (solo compilar) | 0 indefinidos privados |
+| **A2** | (tabla de 26.7.3 ya hecha en A1) capa familia en C++ generada desde la tabla, con reenvío de las 30 ranuras privadas; el kext compila y enlaza con el SDK 26.5 con todos los indefinidos exportados. **Hecha** (`NVGA-A2-capa-familia.md`): 14 bases y 10 clases NVGA iguales ranura a ranura en el objeto, en la nube y con el SDK 26.5 en el Mac; 753 indefinidos, todos exportados por el kernel o la familia | nube + Mac (solo compilar) | 0 indefinidos privados |
 | **A3** | arranque USB K1: NVGRM + NVGA cargados, sin el NVRM ni el NVAccel del fork. Offscreen: IOSurface en VRAM, export, import en Vulkan, lectura por CPU idéntica, 100 ciclos sin fugas | Mac, USB, por SSH | imagen idéntica a la referencia de CPU, contadores a cero |
 | **A4** | holds con callback de semáforo; esperas de la familia; muerte de procesos a mitad de frame | Mac, USB | cero frames leídos a medias (oráculo de MetalTest) |
 | **A5** | display pipe con flips de NVGDisplay en una pantalla de la RTX 5050 | Mac, USB, pantalla física | imagen en pantalla, vblank, sin tearing |
@@ -228,4 +232,6 @@ A3 a A6 se agrupan con las ventanas de K1 de NVGRM para reiniciar lo menos posib
 2. **Cambios de la familia en actualizaciones de macOS**: cada build nueva necesita su tabla (A1 automatizado).
 3. **Propiedad de la pantalla**: NVGFramebuffer y NVGA deben compartir un único dispositivo KAPI; dos dueños de modeset se pisan.
 4. **El ICD y el export a descriptor**: el import de un descriptor exportado desde otro cliente (el del kernel) no está probado todavía en el Mac **[P, A3]**; el camino de concesión validado queda como respaldo.
-5. **Copias de page-off por BAR1**: lentas en lectura; aceptables para capturas, no para vídeo de alta tasa. El copy engine es la mejora prevista.
+5. **Copias de page-off por BAR1**: lentas en lectura; aceptables para capturas, no para vídeo de alta tasa. El copy engine es la mejora prevista. **Dato del primer arranque K1 (2026-12-04):** la 5050 de Isaac (10de:2d83, ASUS 1043:8a3f, Gen3 x8) expone un BAR1 de **64 MiB** con ReBAR sin redimensionar: una superficie 4K BGRA8 (~32 MiB) apenas cabe y dos no, así que el page-on/off por BAR1 se hace por trozos con mapeos temporales, nunca un mapeo permanente de la superficie entera.
+6. **Tipos de retorno no registrados en el mangling** (A2): la capa generada declara `uint64_t` donde no conoce el tipo; exacto en x86_64 para enteros, punteros, bool y void, no para float ni struct por valor. Mitigación: antes de implementar cada ranura se comprueba cómo usa el retorno quien la llama (`NVGA-A2-capa-familia.md` §6).
+7. **Raíces del SDK frente al KC** (A2): una ranura reservada que el SDK nombre distinto; la sonda en modo SDK lo detecta al comparar nombres exactos.
