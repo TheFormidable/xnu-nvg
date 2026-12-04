@@ -2305,6 +2305,9 @@ int main(void){
                 channel_p.flags=n?NVG_CHANNEL_DELAY_SCHEDULE:0;channel_p.fifo_offset=0x4000000;
                 assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)==-1&&*e==22);
                 channel_p.fifo_offset=0x8000000;
+                channel_a.cls=NVG_RM_GPFIFO_A;   /* GPFIFO_A only when this root's class list names it (this one does not) */
+                assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)==-1&&*e==22&&!channel_a.status);
+                channel_a.cls=NVG_RM_GPFIFO;
                 assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)&&!channel_a.status&&channel_p.cid==7&&channel_p.error==notifier_a.object);
                 struct nvg_rm_free blocked_notifier={.root=oroot.object,.parent=oda.object,.object=notifier_a.object};
                 assert(nvg_guest_root_free(oc,&blocked_notifier)==-1&&*e==16&&!notifier_frees);

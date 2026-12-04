@@ -76,7 +76,7 @@ struct discovery_event {uint32_t guest,native,parent_guest,parent_native,index;u
 struct discovery_sem_binding {uint32_t surface;struct nvg_worker_sem_bind bind;};
 /* mapped: the object's 4 KiB NVOS46 window in the legacy virtual object. */
 struct discovery_engine {uint32_t guest,native,cls,mapped;uint64_t map_offset;};
-struct discovery_channel {uint32_t guest,native,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine,error,ecc,zcull_virt;unsigned bound,scheduled,zcull_set;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
+struct discovery_channel {uint32_t guest,native,cls,parent_guest,parent_native,ctx,ring,ring_phys,userd,engine,error,ecc,zcull_virt;unsigned bound,scheduled,zcull_set;struct discovery_engine engines[DISCOVERY_ENGINE_MAX];struct discovery_sem_binding sem[DISCOVERY_SEM_MAX];};
 /* A TSG holds up to DISCOVERY_CTX_MAX FERMI_CONTEXT_SHARE subcontexts. */
 #define DISCOVERY_CTX_MAX 4
 struct discovery_tsg {uint32_t guest,native,ctx_guest[DISCOVERY_CTX_MAX],ctx_native[DISCOVERY_CTX_MAX],zcull_virt;unsigned zcull_set;};
@@ -1188,7 +1188,8 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                             for(uint32_t j=0;j<local.classes.count;j++){
                                 if(local.classes.ids[j]==NVG_RM_TSG)tsg=1;
                                 if(local.classes.ids[j]==NVG_RM_CTXSHARE)ctx=1;
-                                if(local.classes.ids[j]==NVG_RM_GPFIFO)channel=1;
+                                if(local.classes.ids[j]==NVG_RM_GPFIFO)channel|=1;
+                                if(local.classes.ids[j]==NVG_RM_GPFIFO_A)channel|=2;
                                 if(local.classes.ids[j]==NVG_RM_USERMODE)usermode=1;
                                 if(local.classes.ids[j]==NVG_RM_COPY)engine_mask|=1u;
                                 if(local.classes.ids[j]==NVG_RM_2D)engine_mask|=2u;
@@ -1198,7 +1199,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                                 if(local.classes.ids[j]==0xcd40u)engine_mask|=32u;
                             }
                             if(worker){r->tsg_known=tsg;r->ctx_known=ctx;r->channel_known=channel;r->engine_known=engine_mask;}
-                            if(!worker){o->tsg_known=tsg;o->ctx_known=ctx;o->channel_known=channel;o->usermode_known=usermode;o->engine_known=engine_mask;}
+                            if(!worker){o->tsg_known=tsg;o->ctx_known=ctx;o->channel_known=channel&1;o->usermode_known=usermode;o->engine_known=engine_mask;}
                             memset(local.classes.ids+local.classes.count,0,(NVG_CLASS_MAX-local.classes.count)*sizeof(uint32_t));
                         }
                     }else if(arg->cmd==NVG_FB_INFO_V2){
@@ -2726,36 +2727,42 @@ static int worker_free_notifier(struct object *o,struct discovery_root *r,struct
     return rc;
 }
 
+/* unbudgeted: every refused channel says why, with the guest's class */
+#define CHANNEL_REFUSE(code,why) do{fprintf(stderr,"NVG_CHANNEL_REFUSED class=0x%x parent=0x%x object=0x%x reason=%s rc=%d\n",arg->cls,arg->parent,arg->object,why,code);return code;}while(0)
 static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
-    if(o->root_uncertain)return 16;
-    if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->va_native||!dma_map||!dma_unmap||
-       !r->channel_known||!arg->object||root_guest_used(r,arg->object))return 22;
-    if(!va_takes_channels(r))return 95;
-    if(arg->size!=sizeof(struct nvg_channel_params))return 95;
+    if(o->root_uncertain)CHANNEL_REFUSE(16,"root_uncertain");
+    if(!r)CHANNEL_REFUSE(22,"root_unknown");
+    if(!root_access(r)||!r->numa_known||!o->card_known)CHANNEL_REFUSE(22,"root_not_registered");
+    if(!r->va_native)CHANNEL_REFUSE(22,"no_vaspace");
+    if(!dma_map||!dma_unmap)CHANNEL_REFUSE(22,"no_dma_callbacks");
+    if(!(r->channel_known&(arg->cls==NVG_RM_GPFIFO_A?2u:1u)))CHANNEL_REFUSE(22,"class_not_in_class_list");
+    if(!arg->object||root_guest_used(r,arg->object))CHANNEL_REFUSE(22,"handle_taken");
+    if(!va_takes_channels(r))CHANNEL_REFUSE(95,"vaspace_not_registered_with_uvm");
+    if(arg->size!=sizeof(struct nvg_channel_params))CHANNEL_REFUSE(95,"params_size");
     struct nvg_channel_params in={0},p={0};
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
-    fprintf(stderr,"NVG_ICD_CHANNEL_INPUT engine=%u flags=0x%x entries=%u fifo=0x%llx ctx=0x%x va=0x%x handle_va=0x%x userd=0x%x userd_offset=0x%llx error=0x%x ecc=0x%x\n",
-        in.engine,in.flags,in.fifo_entries,(unsigned long long)in.fifo_offset,in.context,in.vaspace,in.handle_vaspace,in.userd[0],(unsigned long long)in.userd_offset[0],in.error,in.ecc);
+    fprintf(stderr,"NVG_ICD_CHANNEL_INPUT class=0x%x parent=0x%x engine=%u flags=0x%x entries=%u fifo=0x%llx ctx=0x%x va=0x%x handle_va=0x%x userd=0x%x userd_offset=0x%llx error=0x%x ecc=0x%x\n",
+        arg->cls,arg->parent,in.engine,in.flags,in.fifo_entries,(unsigned long long)in.fifo_offset,in.context,in.vaspace,in.handle_vaspace,in.userd[0],(unsigned long long)in.userd_offset[0],in.error,in.ecc);
     /* NVOS04 default (immediate eligibility) and delayed scheduling are
      * both valid. Native RM determines when a group actually runs.
      * No privileged channels or supplied physical descriptors. */
     const uint32_t allowed=0x794000d0u;
-    if((in.flags&~allowed)||
-       !worker_engine_known(r,in.engine)||in.buffer||
-       !in.fifo_entries||in.fifo_entries>32768||(in.fifo_entries&(in.fifo_entries-1))||
-       (in.fifo_offset&7u))return 95;
+    if(in.flags&~allowed)CHANNEL_REFUSE(95,"flags");
+    if(!worker_engine_known(r,in.engine))CHANNEL_REFUSE(95,"engine");
+    if(in.buffer)CHANNEL_REFUSE(95,"push_buffer_handle");
+    if(!in.fifo_entries||in.fifo_entries>32768||(in.fifo_entries&(in.fifo_entries-1))||(in.fifo_offset&7u))CHANNEL_REFUSE(95,"fifo_entries_or_offset");
     struct discovery_notifier *error=worker_find_notifier(r,in.error),*ecc=worker_find_notifier(r,in.ecc);
-    if((in.error&&!error)||(in.ecc&&!ecc))return 22;
+    if((in.error&&!error)||(in.ecc&&!ecc))CHANNEL_REFUSE(22,"error_or_ecc_not_a_context_dma");
     uint32_t parent=r->device_native,ctx=0;
     if(arg->parent!=r->device_guest){
         struct discovery_tsg *t=NULL;
         for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)if(r->tsg[k].native&&r->tsg[k].guest==arg->parent)t=&r->tsg[k];
         int ci=t?tsg_ctx(t,in.context):-1;
-        if(ci<0)return 22;
+        if(ci<0)CHANNEL_REFUSE(22,t?"context_not_in_tsg":"parent_not_device_or_tsg");
         parent=t->native;ctx=t->ctx_native[ci];
-    }else if(in.context)return 95;
-    if((in.vaspace&&in.vaspace!=r->va_guest)||(in.handle_vaspace&&in.handle_vaspace!=r->va_guest))return 22;
+    }else if(in.context)CHANNEL_REFUSE(95,"context_without_tsg");
+    if((in.vaspace&&in.vaspace!=r->va_guest)||(in.handle_vaspace&&in.handle_vaspace!=r->va_guest))CHANNEL_REFUSE(22,"vaspace");
     uint64_t bytes=(uint64_t)in.fifo_entries*8;
     struct discovery_heap_extra *ring=NULL;
     for(unsigned k=0;k<r->heaps_hw;k++){
@@ -2763,13 +2770,13 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
         if(v->virt&&v->bound_memory&&in.fifo_offset>=v->offset&&
            in.fifo_offset-v->offset<=v->bound_size&&bytes<=v->bound_size-(in.fifo_offset-v->offset)){ring=v;break;}
     }
-    if(!ring){fprintf(stderr,"NVG_ICD_CHANNEL_REFUSED reason=unowned_fifo_span bytes=0x%llx\n",(unsigned long long)bytes);return 22;}
+    if(!ring){fprintf(stderr,"NVG_ICD_CHANNEL_REFUSED reason=unowned_fifo_span bytes=0x%llx\n",(unsigned long long)bytes);CHANNEL_REFUSE(22,"unowned_fifo_span");}
     struct discovery_heap_extra *phys=worker_heap(r,ring->bound_memory);
-    if(!phys||phys->virt||!phys->mapping.claimed||!phys->mapping.map.io_live)return 22;
+    if(!phys||phys->virt||!phys->mapping.claimed||!phys->mapping.map.io_live)CHANNEL_REFUSE(22,"fifo_backing_not_cpu_mapped");
     if(in.userd[0]){
         struct discovery_heap_extra *u=worker_heap(r,in.userd[0]);
-        if(!u||u->virt||(in.userd_offset[0]&511u)||in.userd_offset[0]>u->size||u->size-in.userd_offset[0]<512)return 22;
-    }else if(in.userd_offset[0])return 95;
+        if(!u||u->virt||(in.userd_offset[0]&511u)||in.userd_offset[0]>u->size||u->size-in.userd_offset[0]<512)CHANNEL_REFUSE(22,"userd");
+    }else if(in.userd_offset[0])CHANNEL_REFUSE(95,"userd_offset_without_userd");
     /* Reconstruct, rather than pass arbitrary descriptors/reserved fields. */
     p.fifo_offset=in.fifo_offset;p.fifo_entries=in.fifo_entries;p.flags=in.flags;
     p.engine=in.engine;p.context=in.context;p.vaspace=in.vaspace;p.handle_vaspace=in.handle_vaspace;
@@ -2777,19 +2784,19 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if(memcmp(&p,&in,sizeof(p))){
         const unsigned char *a=(const unsigned char*)&p,*b=(const unsigned char*)&in;
         size_t k=0;while(k<sizeof(p)&&a[k]==b[k])k++;
-        fprintf(stderr,"NVG_ICD_CHANNEL_REFUSED reason=unreviewed_parameter byte=%zu\n",k);return 95;
+        fprintf(stderr,"NVG_ICD_CHANNEL_REFUSED reason=unreviewed_parameter byte=%zu\n",k);CHANNEL_REFUSE(95,"unreviewed_parameter");
     }
     p.context=ctx;p.vaspace=in.vaspace?r->va_native:0;p.handle_vaspace=in.handle_vaspace?r->va_native:0;
     p.error=error?error->native:0;p.ecc=ecc?ecc->native:0;
     unsigned k=0;while(k<DISCOVERY_CHANNEL_MAX&&r->channels[k].native)k++;
-    if(k==DISCOVERY_CHANNEL_MAX)return 28;
-    struct nvg_rm_alloc q={.root=r->handle,.parent=parent,.cls=NVG_RM_GPFIFO,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+    if(k==DISCOVERY_CHANNEL_MAX)CHANNEL_REFUSE(28,"channel_table_full");
+    struct nvg_rm_alloc q={.root=r->handle,.parent=parent,.cls=arg->cls,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
     rc=root_alloc(context,o->cookie,&q);
-    if(!rc&&(q.root!=r->handle||q.parent!=parent||q.cls!=NVG_RM_GPFIFO||q.params!=(uintptr_t)&p||
+    if(!rc&&(q.root!=r->handle||q.parent!=parent||q.cls!=arg->cls||q.params!=(uintptr_t)&p||
        q.size!=sizeof(p)||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc)o->root_uncertain=1;
     else{
-        if(!q.status)r->channels[k]=(struct discovery_channel){.guest=arg->object,.native=q.object,.parent_guest=arg->parent,.parent_native=parent,
+        if(!q.status)r->channels[k]=(struct discovery_channel){.guest=arg->object,.native=q.object,.cls=arg->cls,.parent_guest=arg->parent,.parent_native=parent,
             .ctx=in.context,.ring=ring->handle,.ring_phys=phys->handle,.userd=in.userd[0],.engine=in.engine,.error=in.error,.ecc=in.ecc,
             .scheduled=!(in.flags&NVG_CHANNEL_DELAY_SCHEDULE)};
         arg->status=q.status;
@@ -2797,9 +2804,10 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
          * or descriptor addresses. Preserve the guest input namespace. */
         if(!q.status){in.cid=p.cid;in.subdevice_id=p.subdevice_id;rc=caps_copyout(arg->params,&in,sizeof(in));}
     }
-    fprintf(stderr,"NVG_ICD_GPFIFO_NATIVE rc=%d status=0x%x engine=%u\n",rc,q.status,in.engine);
+    fprintf(stderr,"NVG_ICD_GPFIFO_NATIVE class=0x%x rc=%d status=0x%x engine=%u\n",arg->cls,rc,q.status,in.engine);
     return rc;
 }
+#undef CHANNEL_REFUSE
 static int worker_engine_slot(uint32_t cls){return cls==0x9072u?4:cls==0xcd40u?5:engine_slot(cls);}
 static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
@@ -2875,7 +2883,7 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
                 break;
             case NVG_CHANNEL_CLASS_ENGINE:
                 guest_object=p.cls.object;
-                if(guest_object==c->guest){p.cls.object=c->native;cls=NVG_RM_GPFIFO;}
+                if(guest_object==c->guest){p.cls.object=c->native;cls=c->cls;}
                 else for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(c->engines[k].guest==guest_object&&c->engines[k].native){p.cls.object=c->engines[k].native;cls=c->engines[k].cls;break;}
                 if(!cls)rc=22;
                 p.cls.class_engine=p.cls.class_id=p.cls.engine_id=0;
@@ -4906,7 +4914,7 @@ static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
 }
 int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(!arg)return 14;
-    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_LEGACY_VIRTUAL&&arg->cls!=NVG_RM_DISPLAY_COMMON&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE&&arg->cls!=NVG_RM_SEMAPHORE&&arg->cls!=NVG_RM_MEMORY_MAPPER&&!discovery_subres_class(arg->cls)&&arg->cls!=NVG_RM_CONF_COMPUTE&&worker_engine_slot(arg->cls)<0)return 95;
+    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_LEGACY_VIRTUAL&&arg->cls!=NVG_RM_DISPLAY_COMMON&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_GPFIFO_A&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE&&arg->cls!=NVG_RM_SEMAPHORE&&arg->cls!=NVG_RM_MEMORY_MAPPER&&!discovery_subres_class(arg->cls)&&arg->cls!=NVG_RM_CONF_COMPUTE&&worker_engine_slot(arg->cls)<0)return 95;
     if(arg->cls==NVG_ROOT_CLIENT&&(arg->root||arg->parent||arg->object||arg->params||arg->size))return 95;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
@@ -4923,7 +4931,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
         else if(root_discovery&&arg->cls==NVG_RM_TSG&&arg->object)rc=alloc_discovery_tsg(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_CTXSHARE&&arg->object)rc=alloc_discovery_ctx(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_CONTEXT_DMA&&arg->object)rc=worker_alloc_notifier(o,arg);
-        else if(root_discovery&&arg->cls==NVG_RM_GPFIFO&&arg->object)rc=worker_alloc_channel(o,arg);
+        else if(root_discovery&&(arg->cls==NVG_RM_GPFIFO||arg->cls==NVG_RM_GPFIFO_A)&&arg->object)rc=worker_alloc_channel(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_SEMAPHORE&&arg->object)rc=worker_alloc_sem(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_MEMORY_MAPPER&&arg->object)rc=worker_alloc_mapper(o,arg);
         else if(root_discovery&&worker_engine_slot(arg->cls)>=0&&arg->object)rc=worker_alloc_engine(o,arg);
