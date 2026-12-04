@@ -5,7 +5,7 @@
 # config.plist is kept next to it (config.plist.<date>.bak) and in ~/nullmoth-claude/k1/stick-backups/.
 #
 #   kernel/k1/k1_usb.sh status [VOLUME]
-#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--amfioff] [--inert|--nokext] [--without "ARGS"] [--with "ARGS"] [VOLUME]
+#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--nvga DIR] [--amfioff] [--inert|--nokext] [--without "ARGS"] [--with "ARGS"] [VOLUME]
 #                                                --amfioff adds amfi_get_out_of_my_way=1; --inert injects XnuNvgRM with
 #                                                xnvg=0 (gate closed); --nokext injects no NVIDIA kext (bisection);
 #                                                --without "-nmdrmoff debug=0x100" leaves those K1 boot-args out (bisection);
@@ -13,7 +13,9 @@
 #                                                KEXT_DIR holds XnuNvgRM.kext and SHA256SUMS (build_kext.sh's OUT_DIR);
 #                                                --display adds NVGDisplay.kext (kernel/display/build_kext.sh OUT) and
 #                                                --nvgfb NVGFramebuffer.kext (nvgfb/build_kext.sh target OUT), loaded in
-#                                                that order after XnuNvgRM; the boot-args stay those of K1
+#                                                that order after XnuNvgRM; the boot-args stay those of K1;
+#                                                --nvga adds NVGAControl.kext (kernel/accel/control/build_kext.sh OUT,
+#                                                checked against OUT/SHA256SUMS) last, and nvga=1 for this boot
 #   kernel/k1/k1_usb.sh f1  KEXT_DIR [VOLUME]     KEXT_DIR holds NVGFramebufferBridge.kext (kernel/nvgfb/build_kext.sh
 #                                                bridge ... OUT: OUT or OUT/bridge)
 #   kernel/k1/k1_usb.sh f1  --aux [VOLUME]          F1b: the bridge is in the auxKC (/Library/Extensions); the stick injects
@@ -46,7 +48,7 @@ F1ARGS="-v keepsyms=1 nvgfb=1 nvgfbpattern=1"   # nvgfbpattern=1: NVGFB paints c
 die() { echo "STOP: $*" >&2; exit 1; }
 cmd=${1:?status, k1, f1 or uvm}; shift
 KD=""; case "$cmd" in k1|f1) KD=${1:?KEXT_DIR}; shift;; esac
-DISPLAY_DIR=""; NVGFB_DIR=""; AMFIOFF=0; K1MODE=run; WITHOUT=""; WITH=""
+DISPLAY_DIR=""; NVGFB_DIR=""; NVGA_DIR=""; AMFIOFF=0; K1MODE=run; WITHOUT=""; WITH=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --amfioff) AMFIOFF=1; shift;;          # Isaac 2026-12-04: amfi_get_out_of_my_way=1 amfi=0x80, this boot only
@@ -56,10 +58,11 @@ while [ $# -gt 0 ]; do
     --with) WITH=${2:?--with "ARGS"}; shift 2;;            # diagnostics: e.g. kextlog=0xffff (this boot only)
     --display) DISPLAY_DIR=${2:?--display DIR}; shift 2;;
     --nvgfb) NVGFB_DIR=${2:?--nvgfb DIR}; shift 2;;
+    --nvga) NVGA_DIR=${2:?--nvga DIR}; shift 2;;   # NVGAControl (A3a): matches XnuNvgRM, only with nvga=1
     *) break;;
   esac
 done
-[ "$cmd" = k1 ] || [ -z "$DISPLAY_DIR$NVGFB_DIR" ] || { echo "STOP: --display and --nvgfb go with k1 only" >&2; exit 1; }
+[ "$cmd" = k1 ] || [ -z "$DISPLAY_DIR$NVGFB_DIR$NVGA_DIR" ] || { echo "STOP: --display, --nvgfb and --nvga go with k1 only" >&2; exit 1; }
 [ -z "$NVGFB_DIR" ] || [ -n "$DISPLAY_DIR" ] || { echo "STOP: --nvgfb needs --display (NVGFramebuffer sits on NVGDisplay)" >&2; exit 1; }
 V=${1:-/Volumes/NVUVMEXP}
 E=$V/EFI/OC; C=$E/config.plist; STATE=$E/xnvg-profile.txt
@@ -99,7 +102,7 @@ backup() {
 
 # Kernel > Add entry of a profile's kext: enable it (add it when missing); disable every other NVIDIA kext the stick injects
 # and the other profile's kext. What was enabled before is remembered in the state file (disabled=), for "uvm".
-OURS=" XnuNvgRM.kext NVGDisplay.kext NVGFramebuffer.kext NVGFramebufferBridge.kext "
+OURS=" XnuNvgRM.kext NVGDisplay.kext NVGFramebuffer.kext NVGFramebufferBridge.kext NVGAControl.kext "
 enable_set() {  # enable_set "BUNDLE|EXECUTABLE|COMMENT" ... : in load order (each one depends on the previous)
   local spec want="" n i=0 b last=-1 idx
   disabled=$(sed -n 's/^disabled=//p' "$STATE")
@@ -176,10 +179,17 @@ k1)
     [ -d "$NK" ] || die "$NVGFB_DIR: no NVGFramebuffer.kext (kernel/nvgfb/build_kext.sh target ... OUT)"
     set -- "$@" "NVGFramebuffer.kext|Contents/MacOS/NVGFramebuffer|K1: NVGFramebuffer on NVGDisplay (xnu-nvg)"
   fi
+  if [ -n "$NVGA_DIR" ]; then
+    [ "$K1MODE" = run ] || die "--nvga needs the GPU claimed (not with --inert or --nokext)"
+    AK=$NVGA_DIR/NVGAControl.kext; [ -d "$AK" ] || die "$NVGA_DIR: no NVGAControl.kext (kernel/accel/control/build_kext.sh)"
+    (cd "$NVGA_DIR" && shasum -a 256 -c SHA256SUMS >/dev/null) || die "$NVGA_DIR: NVGAControl does not match its SHA256SUMS"
+    set -- "$@" "NVGAControl.kext|Contents/MacOS/NVGAControl|K1: NVGAControl, NVGA RM side on XnuNvgRM (xnu-nvg)"
+  fi
   backup; first_switch
   put_kext "$KD/XnuNvgRM.kext" com.theformidable.xnu-nvg.NVGRM
   [ -z "$DISPLAY_DIR" ] || put_kext "$DK" com.theformidable.xnu-nvg.NVGDisplay
   [ -z "$NVGFB_DIR" ] || put_kext "$NK" com.theformidable.xnu-nvg.NVGFramebuffer
+  [ -z "$NVGA_DIR" ] || put_kext "$AK" com.theformidable.xnu-nvg.NVGAControl
   enable_set "$@"
   args=$K1ARGS; name=k1
   [ "$K1MODE" = inert ] && { args=$(echo "$args" | sed 's/xnvg=1/xnvg=0/'); name=k1-inert; }
@@ -190,15 +200,17 @@ k1)
     args=$(echo " $args " | sed "s/ $t / /g; s/^ //; s/ $//"); name="$name-no$(echo "$t" | sed 's/^-//; s/=.*//')"
   done
   [ "$AMFIOFF" = 1 ] && { args="$args amfi_get_out_of_my_way=1 amfi=0x80"; name="$name-amfioff"; }
+  [ -n "$NVGA_DIR" ] && { args="$args nvga=1"; name="$name-nvga"; }
   for t in $WITH; do
     case "$t" in
       xnvgflr=1) ;;   # D-K25: reset the GPU function after a failed GPU start (K1 only; the gate stays the profile's)
       xnvg*|-nvoff|-nmdrmoff) die "--with $t: the gate's boot-args are set by the profile";;
+      nvga=*) die "--with $t: use --nvga DIR (it injects NVGAControl too)";;
     esac
     case "$t" in -[a-zA-Z]*|[a-zA-Z]*=*) ;; *) die "--with $t: not a boot-arg";; esac
     args="$args $t"; name="$name-with$(echo "$t" | sed 's/^-//; s/=.*//')"
   done
-  set_profile "$name" "$(profile_args "$F1DROP xnvg=0 xnvg=1 amfi_get_out_of_my_way=1 amfi=0x80 $WITH" "$args")"
+  set_profile "$name" "$(profile_args "$F1DROP xnvg=0 xnvg=1 nvga=1 amfi_get_out_of_my_way=1 amfi=0x80 $WITH" "$args")"
   ;;
 f1)
   if [ "$KD" = --aux ]; then
