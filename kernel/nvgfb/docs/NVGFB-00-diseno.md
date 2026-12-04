@@ -37,7 +37,9 @@ Los objetivos de Isaac y dónde se cumplen:
 
 1. **Interfaz = `nvkms-kapi.h` 620.70.06 sin cambios.** NVGDisplay define `nvKmsKapiGetFunctionsTable` (como
    `nvidia-modeset-linux.c`: comprueba `versionString` y llama a `nvKmsKapiGetFunctionsTableInternal`).
-   NVGFramebuffer enlaza contra el bundle `com.theformidable.xnu-nvg.NVGDisplay` por `OSBundleLibraries`.
+   NVGFramebuffer **no** enlaza contra NVGDisplay: pide `{abi, get_functions_table, mem_bar1, mem_bar1_put}` al nub
+   con `callPlatformFunction("nvgDisplayPointers")` (PR #27, 1ad8fb5, D-D12), porque vive en el auxKC, que se
+   construye en el arranque normal, donde NVGDisplay no existe. Los punteros valen mientras está enganchado al nub.
 2. **Nub por GPU `NVGDisplayDevice`**, hijo de `XnuNvgRM`, con `nvg-gpu-id`, `nvg-kapi-version = "620.70.06"` y
    `nvg-display-abi = 1`. NVGFramebuffer hace *match* con `IOProviderClass = NVGDisplayDevice`.
 3. **Glue fuera del núcleo NVKMS:** `nvg_display_mem_bar1(dev, mem, &phys, &len)` da el rango físico BAR1 de una
@@ -110,9 +112,15 @@ NVGAccelerator, y se escribirá a partir del comportamiento observado (censo), n
 Objetivo: primera imagen de NVGFramebuffer sobre la RTX 5050 sin NVRMFB. El arranque normal no cambia.
 
 - **Dónde:** perfil "f1" del config.plist del stick USB (NVUVMEXP, sin reformatear), gestionado por
-  `kernel/k1/k1_usb.sh` del hilo K1. `NVGFramebufferBridge.kext` (salida de `build_kext.sh bridge`) inyectado
-  desde el stick (`Kernel → Add`); nunca en `/Library/Extensions`. Sesión agrupada con K1: arranque 1 perfil f1,
-  arranque 2 perfil K1 (que exige `-nvoff`, por eso no comparten arranque), arranque 3 sin stick (recuperación).
+  `kernel/k1/k1_usb.sh` del hilo K1; el perfil solo cambia boot-args. **El kext no puede ir por `Kernel → Add`**:
+  OpenCore inyecta en el BootKC y IOGraphicsFamily solo está en el SystemKC (los dos primeros intentos, 07:08Z–07:20Z
+  del 2026-12-04, dieron `Prelinked injection NVGFramebufferBridge.kext - Invalid Parameter`, y sin pantalla
+  NVRM subió `nullmoth-nv-starts`). Va al auxKC desde `/Library/Extensions` con `mac/aux_bridge.sh check|install|remove`
+  (aprobado por Isaac 07:28Z): construye primero una colección de prueba y comprueba que conserva todos los kexts
+  actuales, guarda copia en `/Library/Application Support/xnu-nvg/`. En el arranque normal es inerte: sin `nvgfb=1` no
+  arranca y NVRMFB (probe 1000) se queda el nub antes de que se pruebe el puente (900). El target tampoco enlaza
+  contra NVGDisplay (punteros por el nub, `nvgDisplayPointers`) para poder vivir en el mismo auxKC.
+  Sesión agrupada con K1: arranque 1 perfil f1, arranque 2 perfil K1 (que exige `-nvoff`), arranque 3 sin stick.
 - **boot-args del perfil** (los actuales son `keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth -amfipassbeta
   ipc_control_port_options=0 revpatch=sbvmm,cpuname nvfbhidpi=1 -v nvguvm.uvm_debug_prints=1`): quitar `nvfb=1`,
   `nvaccel=1`, `nvfbheads=4` y `nvfbhidpi=1`; añadir `nvgfb=1`. NVRMFB y NVAccel siguen cargando desde /L/E pero no
