@@ -56,6 +56,10 @@ BYVALUE = {
 }
 SDK_BYVALUE = {'IORPC'}             # declared by the SDK (IOKit/IORPC.h); the host stub gives its 24-byte layout
 BUILTIN = {'void', 'bool', 'char', 'short', 'int', 'long', 'unsigned', 'signed', 'const', 'volatile', 'float', 'double'}
+# C++ classes among SDK_TYPES (forward-declared as class in both modes; the rest are C structs or typedefs).
+SDK_CLASSES = {'OSArray', 'OSCollection', 'OSDictionary', 'OSSerialize', 'OSSet', 'OSString', 'OSSymbol', 'OSMetaClass',
+               'IOMemoryDescriptor', 'IOBufferMemoryDescriptor', 'IOPCIDevice', 'IOPowerConnection', 'IORangeAllocator',
+               'IOWorkLoop', 'IOFramebuffer', 'IOSurface', 'IORegistryPlane'}
 # Types the SDK declares (class or struct); in host mode they are forward-declared.
 SDK_TYPES = {'OSMetaClassBase', 'OSMetaClass', 'OSObject', 'OSArray', 'OSCollection', 'OSDictionary', 'OSSerialize',
              'OSSet', 'OSString', 'OSSymbol', 'IORegistryEntry', 'IORegistryPlane', 'IOService', 'IOUserClient',
@@ -294,7 +298,7 @@ class Gen:
         w('typedef unsigned int IOOptionBits;')
         w('typedef int SInt32;')
         for ty in sorted(SDK_TYPES - set(ROOT_ORDER) - {'IORPC'}):
-            w('struct %s;' % ty)
+            w('%s %s;' % ('class' if ty in SDK_CLASSES else 'struct', ty))
         for r in ROOT_ORDER:
             w('class %s;' % r)
         w('struct IORPC { void *message; void *reply; uint32_t sendSize; uint32_t replySize; };')
@@ -307,6 +311,9 @@ class Gen:
         w('#include <IOKit/IOService.h>')
         w('#include <IOKit/IOUserClient.h>')
         w('typedef uint64_t nvga_ret_t;')
+        # classes the family's signatures name that IOService.h and IOUserClient.h do not declare
+        for ty in sorted(SDK_CLASSES & self.types):
+            w('class %s;' % ty)
         for r in SDK_ROOTS:
             if self.cls[r]['size']:
                 w('static_assert(sizeof(%s) == %s, "%s differs from macOS %s");' % (r, self.cls[r]['size'], r, t['build']))
