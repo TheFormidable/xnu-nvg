@@ -479,6 +479,21 @@ int main(void)
         EXPECT(nv_pci_read_gpu_pdi_from_dvsec(&pnv, &pdi), NV_ERR_INVALID_OFFSET);
         memset(nvxnu_host_pci_cfg + 0x100, 0, 0xf00);
         EXPECT(nv_pci_read_gpu_pdi_from_dvsec(&pnv, &pdi), NV_ERR_NOT_SUPPORTED);  /* no extended capabilities */
+
+        /* D-K31: Resizable BAR (ext cap 0x15) as the RTX 5050 shows it: AER at 0x100 -> ReBAR at 0x134, two entries */
+        {
+            unsigned int sizes = 0, cur = 0;
+            cfg_put32(0x100, 0x0001u | (1u << 16) | (0x134u << 20));
+            cfg_put32(0x134, 0x0015u | (1u << 16));
+            cfg_put32(0x138, 0x3fc0u << 4);                         /* BAR0 entry: 64 MiB..8 GiB, not asked for */
+            cfg_put32(0x13c, 0u | (2u << 5) | (6u << 8));           /* BAR0, two resizable BARs, 64 MiB */
+            cfg_put32(0x140, 0x7fc0u << 4);                         /* BAR1 entry: 64 MiB..16 GiB */
+            cfg_put32(0x144, 1u | (6u << 8));                       /* BAR1 at 64 MiB */
+            CHECK(nvxnu_pci_rebar(h, 1, &sizes, &cur) && sizes == 0x7fc0u && cur == 6, "ReBAR entry of BAR1");
+            CHECK(!nvxnu_pci_rebar(h, 3, &sizes, &cur), "no ReBAR entry for BAR3");
+            memset(nvxnu_host_pci_cfg + 0x100, 0, 0xf00);
+            CHECK(!nvxnu_pci_rebar(h, 1, &sizes, &cur), "no ReBAR capability");
+        }
         nvxnu_kpi_pci_release_all();
     }
 

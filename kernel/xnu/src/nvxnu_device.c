@@ -208,6 +208,32 @@ static void trigger_flr_if_requested(nvxnu_gpu_t *g)
  * has the same window (request_firmware before the root file system) and loads such modules from the initramfs. Here,
  * during the first minutes of the boot only, an open waits until the firmware file can be found, outside every RM
  * lock, then starts the adapter as usual. After that window, or once the file is there, nothing waits. */
+/* K1 (D-K31): BAR1's size and what Resizable BAR offers, once per probe, read only (see nvxnu_pci_rebar). */
+static void report_bar1(nv_state_t *nv, void *os_device)
+{
+    NvU32 sizes = 0, cur = 0, bar = (nv->fb->offset - NVRM_PCICFG_BAR_OFFSET(0)) / 4;
+    NvU32 k, lo = 0, hi = 0;
+
+    if (nv->fb->size == 0)
+        return;
+    if (!nvxnu_pci_rebar(os_device, bar, &sizes, &cur)) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 (BAR%u) 0x%llx, %llu MiB; no Resizable BAR control for it\n", bar,
+                  nv->fb->cpu_address, nv->fb->size >> 20);
+        nvxnu_kpi_crumb("bar1-mb", (long long)(nv->fb->size >> 20));
+        return;
+    }
+    for (k = 28; k-- > 0;)
+        if (sizes & (1u << k)) {
+            lo = k;
+            if (hi == 0)
+                hi = k;
+        }
+    nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 (BAR%u) 0x%llx, %llu MiB; Resizable BAR set to %llu MiB, offers %llu MiB to "
+              "%llu MiB (mask 0x%x)\n", bar, nv->fb->cpu_address, nv->fb->size >> 20, 1ull << cur, 1ull << lo,
+              1ull << hi, sizes);
+    nvxnu_kpi_crumb("bar1-mb", (long long)(nv->fb->size >> 20));
+}
+
 static void wait_for_firmware_volume(void)
 {
     static const char probe[] = NVXNU_FW_DIR "gsp_ga10x.bin";  /* any shipped file: the directory is what matters */
@@ -584,6 +610,7 @@ void *nvxnu_device_probe(void *os_device)
         }
     }
     nv->fb = &nv->bars[NV_GPU_BAR_INDEX_FB];
+    report_bar1(nv, os_device);
     nv->interrupt_line = pi.irq_line;
     nv->ats_support = NV_FALSE;
 

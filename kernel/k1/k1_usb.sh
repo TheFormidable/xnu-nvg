@@ -5,7 +5,7 @@
 # config.plist is kept next to it (config.plist.<date>.bak) and in ~/nullmoth-claude/k1/stick-backups/.
 #
 #   kernel/k1/k1_usb.sh status [VOLUME]
-#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--nvga DIR] [--amfioff] [--inert|--nokext] [--without "ARGS"] [--with "ARGS"] [VOLUME]
+#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--nvga DIR] [--applebars N] [--amfioff] [--inert|--nokext] [--without "ARGS"] [--with "ARGS"] [VOLUME]
 #                                                --amfioff adds amfi_get_out_of_my_way=1; --inert injects XnuNvgRM with
 #                                                xnvg=0 (gate closed); --nokext injects no NVIDIA kext (bisection);
 #                                                --without "-nmdrmoff debug=0x100" leaves those K1 boot-args out (bisection);
@@ -16,6 +16,9 @@
 #                                                that order after XnuNvgRM; the boot-args stay those of K1;
 #                                                --nvga adds NVGAControl.kext (kernel/accel/control/build_kext.sh OUT,
 #                                                checked against OUT/SHA256SUMS) last, and nvga=1 for this boot
+#                                                --applebars N sets OpenCore's Booter > Quirks > ResizeAppleGpuBars
+#                                                (-1: the BARs as the firmware sized them; N: at most 2^N MB). The
+#                                                stick's value before the first change is restored by "uvm" (D-K31)
 #   kernel/k1/k1_usb.sh f1  KEXT_DIR [VOLUME]     KEXT_DIR holds NVGFramebufferBridge.kext (kernel/nvgfb/build_kext.sh
 #                                                bridge ... OUT: OUT or OUT/bridge)
 #   kernel/k1/k1_usb.sh f1  --aux [VOLUME]          F1b: the bridge is in the auxKC (/Library/Extensions); the stick injects
@@ -48,7 +51,7 @@ F1ARGS="-v keepsyms=1 nvgfb=1 nvgfbpattern=1"   # nvgfbpattern=1: NVGFB paints c
 die() { echo "STOP: $*" >&2; exit 1; }
 cmd=${1:?status, k1, f1 or uvm}; shift
 KD=""; case "$cmd" in k1|f1) KD=${1:?KEXT_DIR}; shift;; esac
-DISPLAY_DIR=""; NVGFB_DIR=""; NVGA_DIR=""; AMFIOFF=0; K1MODE=run; WITHOUT=""; WITH=""
+DISPLAY_DIR=""; NVGFB_DIR=""; NVGA_DIR=""; APPLEBARS=""; AMFIOFF=0; K1MODE=run; WITHOUT=""; WITH=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --amfioff) AMFIOFF=1; shift;;          # Isaac 2026-12-04: amfi_get_out_of_my_way=1 amfi=0x80, this boot only
@@ -59,10 +62,12 @@ while [ $# -gt 0 ]; do
     --display) DISPLAY_DIR=${2:?--display DIR}; shift 2;;
     --nvgfb) NVGFB_DIR=${2:?--nvgfb DIR}; shift 2;;
     --nvga) NVGA_DIR=${2:?--nvga DIR}; shift 2;;   # NVGAControl (A3a): matches XnuNvgRM, only with nvga=1
+    --applebars) APPLEBARS=${2:?--applebars N}; shift 2;;  # D-K31: Booter > Quirks > ResizeAppleGpuBars (-1 = firmware's BARs)
     *) break;;
   esac
 done
-[ "$cmd" = k1 ] || [ -z "$DISPLAY_DIR$NVGFB_DIR$NVGA_DIR" ] || { echo "STOP: --display, --nvgfb and --nvga go with k1 only" >&2; exit 1; }
+[ "$cmd" = k1 ] || [ -z "$DISPLAY_DIR$NVGFB_DIR$NVGA_DIR$APPLEBARS" ] || { echo "STOP: --display, --nvgfb, --nvga and --applebars go with k1 only" >&2; exit 1; }
+case "$APPLEBARS" in ""|-1|[0-9]|1[0-9]) ;; *) echo "STOP: --applebars $APPLEBARS: OpenCore takes -1 (off) or 0..19 (2^N MB)" >&2; exit 1;; esac
 [ -z "$NVGFB_DIR" ] || [ -n "$DISPLAY_DIR" ] || { echo "STOP: --nvgfb needs --display (NVGFramebuffer sits on NVGDisplay)" >&2; exit 1; }
 V=${1:-/Volumes/NVUVMEXP}
 E=$V/EFI/OC; C=$E/config.plist; STATE=$E/xnvg-profile.txt
@@ -83,6 +88,8 @@ kadd_get() { $PB -c "Print :Kernel:Add:$1:$2" "$C" 2>/dev/null; }
 show() {
   echo "stick $V ($dev)"
   echo "boot-args: $($PB -c "Print :NVRAM:Add:$G:boot-args" "$C" 2>/dev/null)"
+  echo "GPU BARs: Booter ResizeAppleGpuBars=$($PB -c 'Print :Booter:Quirks:ResizeAppleGpuBars' "$C" 2>/dev/null)" \
+       "UEFI ResizeGpuBars=$($PB -c 'Print :UEFI:Quirks:ResizeGpuBars' "$C" 2>/dev/null)"
   n=$(kadd_list); i=0
   while [ $i -lt "$n" ]; do echo "  Kernel > Add $i: $(kadd_get $i BundlePath) enabled=$(kadd_get $i Enabled)"; i=$((i + 1)); done
   [ -f "$STATE" ] && echo "profile: $(sed -n 's/^profile=//p' "$STATE") (UVM boot-args saved $(sed -n 's/^saved=//p' "$STATE"))" \
@@ -159,7 +166,7 @@ profile_args() {  # profile_args "REMOVE..." "ADD..." : the saved UVM boot-args 
 }
 set_profile() {  # set_profile NAME ARGS
   $PB -c "Set :NVRAM:Add:$G:boot-args $2" "$C" || die "boot-args"
-  { echo "profile=$1"; grep '^saved=\|^boot-args=' "$STATE"; echo "disabled=$(echo $disabled)"; } > "$STATE.tmp"
+  { echo "profile=$1"; grep '^saved=\|^boot-args=\|^applebars=' "$STATE"; echo "disabled=$(echo $disabled)"; } > "$STATE.tmp"
   mv -f "$STATE.tmp" "$STATE"
 }
 
@@ -210,6 +217,13 @@ k1)
     case "$t" in -[a-zA-Z]*|[a-zA-Z]*=*) ;; *) die "--with $t: not a boot-arg";; esac
     args="$args $t"; name="$name-with$(echo "$t" | sed 's/^-//; s/=.*//')"
   done
+  if [ -n "$APPLEBARS" ]; then  # D-K31: the K1 boot sees BAR1 as OpenCore leaves it; the UVM value is kept for "uvm"
+    grep -q '^applebars=' "$STATE" \
+      || echo "applebars=$($PB -c 'Print :Booter:Quirks:ResizeAppleGpuBars' "$C" 2>/dev/null || echo none)" >> "$STATE"
+    $PB -c "Set :Booter:Quirks:ResizeAppleGpuBars $APPLEBARS" "$C" 2>/dev/null \
+      || $PB -c "Add :Booter:Quirks:ResizeAppleGpuBars integer $APPLEBARS" "$C" || die "ResizeAppleGpuBars"
+    name="$name-bars$APPLEBARS"
+  fi
   set_profile "$name" "$(profile_args "$F1DROP xnvg=0 xnvg=1 nvga=1 amfi_get_out_of_my_way=1 amfi=0x80 $WITH" "$args")"
   ;;
 f1)
@@ -245,6 +259,13 @@ uvm)
     i=$((i + 1))
   done
   disabled=""
+  ab=$(sed -n 's/^applebars=//p' "$STATE")
+  case "$ab" in
+    "") ;;
+    none) $PB -c "Delete :Booter:Quirks:ResizeAppleGpuBars" "$C";;
+    *) $PB -c "Set :Booter:Quirks:ResizeAppleGpuBars $ab" "$C";;
+  esac
+  sed -i '' '/^applebars=/d' "$STATE"
   set_profile uvm "$args"
   ;;
 *) die "unknown command $cmd";;

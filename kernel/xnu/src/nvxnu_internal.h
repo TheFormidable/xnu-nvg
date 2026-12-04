@@ -75,6 +75,8 @@ const struct nvxnu_fw_file *nvxnu_fw_lookup(const char *name);  /* NULL: not in 
 int nvxnu_fw_matches(const struct nvxnu_fw_file *f, const void *data, unsigned int size);
 
 /* Shared busy/sleep delay with Linux's nv_sleep_ms semantics. */
+/* D-K31: Resizable BAR capability of one BAR (sizes: bit k = 2^k MiB). NV_FALSE when the card has none for it. */
+unsigned char nvxnu_pci_rebar(void *h, unsigned int bar, unsigned int *sizes, unsigned int *current_log2_mb);
 int nvxnu_sleep_ms(unsigned int ms);  /* 0 ok, -1 over the ISR limit */
 
 #endif
