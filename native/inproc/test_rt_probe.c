@@ -647,6 +647,15 @@ static int ngx_sustain_count(void) {
     int n = e ? atoi(e) : 0;
     return n >= 1 && n <= 1000 ? n : 0;
 }
+/* NVG_NGX_REUSE=1 with NVG_NGX_SUSTAIN: the sustained evaluations reuse the previous one's images, memory and inputs
+ * (nvg_ngx_probe_set_reuse) and record only the evaluation and the readback. Without it every evaluation frees and
+ * creates all its resources and builds its inputs on the CPU: K1 boot 12 (k1sus2), ~72-87 ms per evaluation for 10-18
+ * ms of GPU, the GSP saw the GPU ~25 % busy and its DVFS stayed in P5. The SUSTAIN line gives the wall time per
+ * evaluation either way. */
+static int ngx_reuse_wanted(void) {
+    const char *e = getenv("NVG_NGX_REUSE");
+    return e && !strcmp(e, "1");
+}
 static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
 #define G(T, n) T n = (T)g_dlsym(h, #n); if (!n) { printf("RT_PROBE NGX_FAIL missing %s\n", #n); return 2; }
     typedef int (*f_v)(void); typedef int (*f_u)(uint32_t);
@@ -672,6 +681,15 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
     VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL };
     VkCommandBuffer cmd; int rc = 0, r; ngx_stats st;
     const int sustain = ngx_sustain_count();
+    /* optional: a probe library from before set_reuse runs the sustained evaluations without reuse */
+    int (*set_reuse)(int) = (int (*)(int))g_dlsym(h, "nvg_ngx_probe_set_reuse");
+    const int reuse = sustain && ngx_reuse_wanted() && set_reuse;
+    if (sustain && ngx_reuse_wanted() && !set_reuse) printf("RT_PROBE NGX_REUSE unavailable (probe library without set_reuse)\n");
+    double sus_t0 = 0;
+#define SUSTAIN_BEGIN() do { if (reuse) set_reuse(1); sus_t0 = now_ms(); } while (0)
+#define SUSTAIN_END(name, ok) do { double ms_ = now_ms() - sus_t0; if (reuse) set_reuse(0); \
+        printf("RT_PROBE %s %s n=%d reuse=%d wall_ms=%.1f per_eval_ms=%.2f\n", name, (ok) ? "PASS" : "MISMATCH", sustain, reuse, \
+               ms_, ms_ / sustain); } while (0)
     /* one recorded call, submitted and waited; r is the call's NVSDK_NGX_Result */
 #define RUN(label, call) do { vkResetCommandPool(dev, pool, 0); vkAllocateCommandBuffers(dev, &cai, &cmd); vkBeginCommandBuffer(cmd, &cbi); \
         r = (call); vkEndCommandBuffer(cmd); printf("%s -> 0x%x\n", label, r); fflush(stdout); if (r == 1) submit_wait(dev, q, cmd, label); fence_mark(label); } while (0)
@@ -688,13 +706,16 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
     printf("RT_PROBE DLSS_SR_PATTERN %s\n", sr_ok ? "PASS" : "MISMATCH");
     if (sr_ok && sustain) {
         int ok = 1;
+        SUSTAIN_BEGIN();
         for (int i = 0; ok && i < sustain; i++) {
             char l[64]; snprintf(l, sizeof l, "DLSS SR eval2 sustain #%d", i);
             RUN(l, nvg_ngx_probe_dlss_eval2(cmd, 1, 0));
             if (r != 1) ok = 0;
         }
+        double ms_sr = now_ms() - sus_t0;
         if (ok && (nvg_ngx_probe_dlss_stats(&st) || !ngx_stats_ok("DLSS SR eval2 sustain last", &st, 0.05f))) ok = 0;
-        printf("RT_PROBE DLSS_SR_SUSTAIN %s n=%d\n", ok ? "PASS" : "MISMATCH", sustain);
+        sus_t0 = now_ms() - ms_sr;   /* the line's wall time leaves out the final comparison */
+        SUSTAIN_END("DLSS_SR_SUSTAIN", ok);
     }
     nvg_ngx_probe_dlss_release();
     /* 2. DLAA 1920x1080 -> 1920x1080 */
@@ -751,13 +772,16 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
         }
         if (rr_ok && sustain) {
             int ok = 1;
+            SUSTAIN_BEGIN();
             for (int i = 0; ok && i < sustain; i++) {
                 char l[64]; snprintf(l, sizeof l, "DLSS RR eval sustain #%d", i);
                 RUN(l, nvg_ngx_probe_rr_eval(cmd, 1, 0));
                 if (r != 1) ok = 0;
             }
+            double ms_rr = now_ms() - sus_t0;
             if (ok && (nvg_ngx_probe_rr_stats(&st) || !ngx_stats_ok("DLSS RR eval sustain last", &st, 0.10f))) ok = 0;
-            printf("RT_PROBE DLSS_RR_SUSTAIN %s n=%d\n", ok ? "PASS" : "MISMATCH", sustain);
+            sus_t0 = now_ms() - ms_rr;
+            SUSTAIN_END("DLSS_RR_SUSTAIN", ok);
         }
         nvg_ngx_probe_rr_release();
     }
@@ -780,13 +804,16 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
              * frame (k1sus1). So the scene moves on 16 px per call, as a game's would: call i is 16(i+1) -> 16(i+2), the same
              * -16 px motion, and the reference (the 64 px periodic pattern at the midpoint) follows prev/cur. */
             int ok = 1;
+            SUSTAIN_BEGIN();
             for (int i = 0; ok && i < sustain; i++) {
                 char l[64]; snprintf(l, sizeof l, "DLSS FG eval %d->%d (2x) sustain #%d", 16 * (i + 1), 16 * (i + 2), i);
                 RUN(l, nvg_ngx_probe_fg_eval(cmd, 16 * (i + 1), 16 * (i + 2), 1, 1, 0));
                 if (r != 1) ok = 0;
             }
+            double ms_fg = now_ms() - sus_t0;
             if (ok && (nvg_ngx_probe_fg_stats(&st) || !ngx_stats_ok("DLSS FG eval sustain last", &st, 0.05f))) ok = 0;
-            printf("RT_PROBE DLSS_FG_SUSTAIN %s n=%d\n", ok ? "PASS" : "MISMATCH", sustain);
+            sus_t0 = now_ms() - ms_fg;
+            SUSTAIN_END("DLSS_FG_SUSTAIN", ok);
             /* MFG below starts from 16 -> 32: put the history back at 16 with a reset, as the checked sequence starts with one */
             RUN("DLSS FG eval reset (16->16) before MFG", nvg_ngx_probe_fg_eval(cmd, 16, 16, 1, 1, 1));
             if (r != 1) mfg_ok = 0;
@@ -801,6 +828,8 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
     printf("RT_PROBE DLSS_FG %s\n", fg_ok ? "PASS" : fa == 1 ? "MISMATCH" : "UNAVAILABLE");
     printf("RT_PROBE DLSS_MFG %s\n", mfg_ok ? "PASS" : fa == 1 && fmax >= 3 ? "MISMATCH" : "UNAVAILABLE");
 #undef RUN
+#undef SUSTAIN_BEGIN
+#undef SUSTAIN_END
     vkDestroyCommandPool(dev, pool, NULL);
     gdpa = saved;
     if (!sr_ok || !dlaa_ok) rc = 1;
