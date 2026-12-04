@@ -6,10 +6,12 @@
 #include "nvxnu_stub.h"
 
 /* Linux's NV_MAY_SLEEP(). D-K12 as refined in K0e: os_acquire_spinlock disables interrupts, so "a spin lock is
- * held" is already "interrupts disabled"; the only state XNU cannot tell us is "inside rm_isr on the workloop". */
+ * held" is already "interrupts disabled"; what XNU cannot tell us is "inside rm_isr on the workloop" (D-K13) and
+ * "inside a timer callback", which Linux runs in softirq. The layer marks both on the thread. */
 static inline int nvxnu_may_sleep(void)
 {
-    return !nvxnu_kpi_at_interrupt() && nvxnu_kpi_interrupts_enabled() && !nvxnu_kpi_thread_in_isr();
+    return !nvxnu_kpi_at_interrupt() && nvxnu_kpi_interrupts_enabled() && !nvxnu_kpi_thread_in_isr() &&
+           !nvxnu_kpi_thread_in_atomic();
 }
 
 /* Linux's nv_in_hardirq(): where the RM's ISR delay limits apply (D-K13 runs rm_isr on the workloop). */

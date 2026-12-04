@@ -17,6 +17,10 @@ int  nvxnu_kpi_set_interrupts(int enable);  /* returns the previous state, 0 or 
 int  nvxnu_kpi_thread_in_isr(void);         /* the calling thread is inside rm_isr/rm_isr_bh (D-K13) */
 void nvxnu_kpi_isr_enter(void);
 void nvxnu_kpi_isr_exit(void);
+/* A thread-context section the RM must see as atomic, as Linux runs it in softirq (timer callbacks). */
+int  nvxnu_kpi_thread_in_atomic(void);
+void nvxnu_kpi_atomic_enter(void);
+void nvxnu_kpi_atomic_exit(void);
 
 /* --- kernel heap: thread context only, may block --------------------------------------------------------- */
 void *nvxnu_kpi_alloc(unsigned long long size);  /* NULL when out of memory; not zeroed */
@@ -32,6 +36,14 @@ void  nvxnu_kpi_spin_unlock(void *lock);
  * interrupts enabled only. Returns 0 when woken, 1 when interrupted (only when interruptible). */
 int   nvxnu_kpi_spin_sleep(void *lock, const void *event, int interruptible);
 void  nvxnu_kpi_wakeup(const void *event, int one);
+/* As nvxnu_kpi_spin_sleep with a relative timeout: 0 woken, 1 interrupted, 2 timed out. */
+int   nvxnu_kpi_spin_sleep_timeout(void *lock, const void *event, int interruptible, unsigned long long timeout_ns);
+
+/* --- one-shot timers: the callback runs on a kernel thread ------------------------------------------------- */
+void *nvxnu_kpi_timer_alloc(void (*fn)(void *arg), void *arg);
+void  nvxnu_kpi_timer_arm(void *timer, unsigned long long delay_ns);  /* re-arming replaces a pending shot */
+void  nvxnu_kpi_timer_cancel_wait(void *timer);  /* cancels and waits for a running callback; not from it */
+void  nvxnu_kpi_timer_free(void *timer);         /* after cancel_wait */
 
 /* --- reader/writer locks: sleepable ----------------------------------------------------------------------- */
 void *nvxnu_kpi_rw_alloc(void);

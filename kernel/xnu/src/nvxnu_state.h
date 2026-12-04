@@ -1,0 +1,58 @@
+/*
+ * XNU layer for NVIDIA's RM (K0e): the OS state behind each nv_state_t (one per GPU, plus the control device) and
+ * behind each nv_file_private_t (one per RMT connection). Linux keeps the same things in nv_linux_state_t and
+ * nv_linux_file_private_t; these are this layer's own structures, with only what the XNU layer needs.
+ */
+#ifndef NVXNU_STATE_H
+#define NVXNU_STATE_H
+
+#include "nv.h"
+#include "nvxnu_internal.h"
+
+#define NVXNU_MINOR_CONTROL 255u  /* Linux's NV_MINOR_DEVICE_NUMBER_CONTROL_DEVICE */
+
+typedef struct nvxnu_gpu {
+    nv_state_t nv;              /* first: nv_state_t * and nvxnu_gpu_t * convert both ways */
+    void      *os_device;       /* the XNU side's device (IOPCIDevice), opaque here */
+    NvU32      minor;           /* 0..254 for GPUs, NVXNU_MINOR_CONTROL for the control device */
+    NvBool     init_on_probe;   /* the RM was initialised when the device was matched (NVreg_GpuInitOnProbe) */
+
+    void      *mmap_lock;       /* semaphore of 1, as nvl->mmap_lock */
+    NvBool     safe_to_mmap;
+    NvBool     all_mappings_revoked;
+
+    void      *rc_timer;        /* kpi timer: rm_run_rc_callback once a second while enabled */
+} nvxnu_gpu_t;
+
+typedef struct nvxnu_event_node {
+    struct nvxnu_event_node *next;
+    nv_event_t               event;
+} nvxnu_event_node_t;
+
+typedef struct nvxnu_file {
+    nv_file_private_t   nvfp;   /* first: same conversion as above */
+    NvS32               id;     /* the RMT connection index user space names it by ("fd" for the RM) */
+    nvxnu_gpu_t        *gpu;
+    NvS32               refs;   /* the connection itself + nv_get_file_private lookups */
+    struct nvxnu_file  *next;   /* connection table */
+
+    void               *fp_lock;    /* kpi spin lock, taken with interrupts disabled (nv_post_event may be atomic) */
+    nvxnu_event_node_t *event_head, *event_tail;
+    NvBool              dataless_event_pending;
+
+    void               *file_va_lock;  /* rwlock, as nvlfp->fileVaLock, guarding file_mapping_list */
+    nv_alloc_mapping_list_node_t *file_mapping_list;
+} nvxnu_file_t;
+
+static inline nvxnu_gpu_t *nvxnu_gpu_of(nv_state_t *nv) { return (nvxnu_gpu_t *)nv; }
+static inline nvxnu_file_t *nvxnu_file_of(nv_file_private_t *f) { return (nvxnu_file_t *)f; }
+
+/* Used by the kext's device and user-client glue (later slices). Thread context. */
+NV_STATUS nvxnu_gpu_init(nvxnu_gpu_t *gpu, void *os_device, NvU32 minor);
+void      nvxnu_gpu_fini(nvxnu_gpu_t *gpu);
+nvxnu_file_t *nvxnu_file_open(nvxnu_gpu_t *gpu, NvS32 id);
+void      nvxnu_file_close(nvxnu_file_t *file);  /* drops the connection's reference */
+/* The RMT event wait (selector 6): 0 an event is queued, 1 interrupted, 2 timed out. */
+int       nvxnu_file_wait_event(nvxnu_file_t *file, NvU64 timeout_ns);
+
+#endif

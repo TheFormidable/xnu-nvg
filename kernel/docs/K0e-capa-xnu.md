@@ -13,10 +13,11 @@ K0c dejó el RM compilado como Mach-O de kernel, pidiendo 426 símbolos al siste
 | núcleo: memoria, cadenas, locks, semáforos, tiempo, registro, CPU, constantes de página | 67 | hecho, probado en el host (D-K14) |
 | utilidades de NVLink/NVSwitch | 33 | hecho |
 | proceso, derechos, memoria de usuario, ficheros, consola, registro (`nv_parms`, `os_registry_init`) | 21 | hecho, probado en el host |
-| lado XNU (`kpi/nvxnu_kpi_xnu.c`) | 47 funciones de `nvxnu_kpi.h` | escrito, falta compilarlo en el Mac |
-| dispositivo y conexión: DMA, PCI, ACPI, mapeos, IRQ, energía, temporizadores, eventos, firmware, capacidades... | 145 | pendiente |
+| estado por GPU y por conexión: temporizadores, eventos, búsqueda de conexiones, locks de mmap, informes | 22 | hecho, probado en el host |
+| lado XNU (`kpi/nvxnu_kpi_xnu.c`) | 56 funciones de `nvxnu_kpi.h` | escrito, falta compilarlo en el Mac |
+| dispositivo: DMA y páginas, PCI, ACPI, mapeos, IRQ, energía, puertos, pantalla, firmware, capacidades | 123 | pendiente |
 
-Medido con `kernel/xnu/build_layer.sh`: de los 426, la capa ya define 280 y faltan 146. Fuera de sí misma, el lado NVIDIA solo necesita las 47 funciones de `nvxnu_kpi.h` y `memcmp`, que exporta libkern. Ningún símbolo de la capa choca con uno del RM. `memcpy` y `memset` los define el propio RM.
+Medido con `kernel/xnu/build_layer.sh`: de los 426, la capa ya define 302 y faltan 124. Fuera de sí misma, el lado NVIDIA solo necesita las 55 funciones de `nvxnu_kpi.h` y `memcmp`, que exporta libkern. Ningún símbolo de la capa choca con uno del RM. `memcpy` y `memset` los define el propio RM.
 
 ## Declaraciones exactas
 
@@ -91,13 +92,30 @@ Las cabeceras de NVIDIA y las de `Kernel.framework` no conviven en la misma unid
   - `nv-reg.h` de NVIDIA, sin cambios, define todas las variables `NVreg_*` y la tabla `nv_parms[]`.
   - `os_registry_init` repite los pasos de Linux. La fuente de los valores es el boot-arg `NVreg_RegistryDwords`, con la misma sintaxis que el parámetro del módulo (`Clave=Valor;Clave=Valor`), y lo interpreta el propio RM.
 
+## Estado por GPU y por conexión (cuarto tramo)
+
+`kernel/xnu/src/nvxnu_state.h` define las dos estructuras propias de la capa. Equivalen a `nv_linux_state_t` y `nv_linux_file_private_t` de Linux, pero solo con lo que necesita XNU:
+- **`nvxnu_gpu_t`** empieza por `nv_state_t`. Una por GPU, más el dispositivo de control (menor 255).
+- **`nvxnu_file_t`** empieza por `nv_file_private_t`. Una por conexión RMT.
+
+- **Temporizadores.** El nano-temporizador y el temporizador RC (una vez por segundo) son `thread_call` de prioridad alta.
+  - Linux ejecuta sus callbacks en softirq, donde `NV_MAY_SLEEP()` es falso. Aquí corren en un hilo marcado como atómico (D-K12 amplía la tabla de hilos marcados), así que el RM toma los mismos caminos.
+  - El temporizador RC no llama al RM si la GPU es inaccesible (`NV_IS_DEVICE_INACCESSIBLE`), como Linux.
+  - Cancelar espera a que termine el callback en curso y anula un disparo que se haya rearmado mientras corría.
+- **Eventos.** `nv_post_event` puede venir de contexto atómico: encola con el pool atómico y, si no hay memoria, descarta el evento, como Linux con `GFP_ATOMIC`. `nv_get_event` devuelve los mismos códigos. La espera de eventos de RMT (selector 6) es `nvxnu_file_wait_event`, con tiempo límite.
+- **Conexiones.** Linux resuelve el `fd` de un fichero de dispositivo NVIDIA. Aquí ese "fd" es el índice de conexión RMT, y la búsqueda toma una referencia que `nv_put_file_private` suelta.
+- **mmap.** `mmap_lock` es un semáforo de 1 y `fileVaLock` es un rwlock, como en Linux. No hay gestión de energía en tiempo de ejecución, así que `nv_allow/disallow_runtime_suspend` no hacen nada, igual que Linux sin `NV_PM_RUNTIME_AVAILABLE`.
+- **Sin consumidor en macOS.**
+  - `nv_emit_tracepoint_gpu_op_event` valida el nivel como Linux y no emite nada, porque no hay tracepoints.
+  - `nv_acquire_fabric_mgmt_cap` responde `NV_ERR_INSUFFICIENT_PERMISSIONS`, porque sin NVLink no hay capacidad que conceder.
+
 ## Arnés de conformidad (D-K14)
 
 `kernel/xnu/host/run_conformance.sh` compila el lado NVIDIA para el host, con los mismos defines e includes del RM. Lo enlaza con `host/nvxnu_kpi_host.c`, que implementa `nvxnu_kpi.h` con pthreads, y ejecuta `host/test_conformance.c` con ASan y UBSan.
 
 Las pruebas cambian el contexto como lo vería la capa: interrupciones desactivadas, o dentro de `rm_isr`. Después comparan cada código de retorno con el de `kernel-open` en ese contexto. No simulan ni la GPU ni el RM.
 
-**Resultado: 86 de 86.** Las comprobaciones cubren:
+**Resultado: 115 de 115.** Las comprobaciones cubren:
 - `os_alloc_mem`, con sus límites y el pool atómico;
 - mutex, semáforos y rwlock, en hilo, en atómico y dentro de `rm_isr`;
 - el spinlock, que devuelve `EFLAGS.IF` y restaura las interrupciones;
@@ -107,9 +125,10 @@ Las pruebas cambian el contexto como lo vería la capa: interrupciones desactiva
 - `snprintf` y el filtro de `nv_printf`;
 - el proceso, los derechos y los fallos de `copyin`/`copyout`;
 - que el boot-arg llega al intérprete del RM y que se escriben todas las entradas de `nv_parms`;
+- los temporizadores (disparo, cancelación, contexto atómico del callback), los eventos con y sin datos, la búsqueda de conexiones y los locks de mmap;
 - un stub que registra su primera llamada una sola vez.
 
-Para `os_registry_init` y `os_dbg_init`, la prueba registra las llamadas a las entradas del registro del RM (`rm_parse_option_string`, `rm_write_registry_*`). Esos registradores solo existen en el test y no simulan el RM.
+Para `os_registry_init` y `os_dbg_init`, la prueba registra las llamadas a las entradas del registro del RM (`rm_parse_option_string`, `rm_write_registry_*`) y a sus callbacks de temporizador (`rm_run_rc_callback`, `rm_run_nano_timer_callback`). Esos registradores solo existen en el test y no simulan el RM.
 
 ## Cómo se reproduce
 
