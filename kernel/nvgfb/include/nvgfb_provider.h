@@ -1,0 +1,51 @@
+/*
+ * NVGFramebuffer: where the KAPI table and the scanout's physical address come from.
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Two providers, chosen at build time, never mixed (the request structs differ: see host/run_host_tests.sh):
+ *
+ *  - NVGDisplay (target, default build). NVGDisplay is our port of NVKMS 620.70.06 on NVGRM. It exports the
+ *    official entry point and one glue function outside the NVKMS core (agreed with the NVGDisplay thread,
+ *    2026-12-04): the BAR1 physical range of a vidmem allocation, which IOFramebuffer must hand to WindowServer.
+ *    The provider nub is NVGDisplayDevice (child of XnuNvgRM) with nvg-gpu-id, nvg-kapi-version, nvg-display-abi.
+ *
+ *  - NullMoth bridge (NVGFB_KAPI_ABI_NULLMOTH=1), only to validate NVGFramebuffer on real hardware before NVGRM
+ *    and NVGDisplay boot. The fork's NVRM publishes NVRMDisplay nubs and answers callPlatformFunction
+ *    "nvDisplayPointers" with { version 1, KAPI table, phys-for-kernel-VA }. Its NVKMS carries
+ *    620-color-range.patch, so this build compiles against that patched header (8 more bytes per head).
+ *    The layout below is the fork's kernel ABI, restated here so this file needs none of the fork's sources.
+ */
+#ifndef NVGFB_PROVIDER_H
+#define NVGFB_PROVIDER_H
+
+#include "nvkms-kapi.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#if NVGFB_KAPI_ABI_NULLMOTH
+#define NVGFB_PROVIDER_CLASS        "NVRMDisplay"
+#define NVGFB_NM_DISPLAY_PTRS_FN    "nvDisplayPointers"
+#define NVGFB_NM_DISPLAY_PTRS_ABI   1u
+struct nvgfb_nm_display_ptrs {
+    unsigned int version;
+    void        *kapi;               /* struct NvKmsKapiFunctionsTable * */
+    void        *phys_for_va;        /* NvU64 (*)(const void *kernel_va) */
+};
+typedef NvU64 (*nvgfb_nm_phys_for_va_t)(const void *kva);
+#else
+#define NVGFB_PROVIDER_CLASS        "NVGDisplayDevice"
+#define NVGFB_DISPLAY_ABI           1u
+/* Official NVIDIA entry point, defined by NVGDisplay (as nvidia-modeset-linux.c does on Linux). */
+NvBool nvKmsKapiGetFunctionsTable(struct NvKmsKapiFunctionsTable *funcsTable);
+/* NVGDisplay glue: BAR1 physical start and length of a vidmem allocation made through KAPI. NV_FALSE if the
+ * memory is not vidmem or is not reachable through BAR1. */
+NvBool nvg_display_mem_bar1(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory,
+                            NvU64 *phys, NvU64 *len);
+#endif
+
+#ifdef __cplusplus
+}
+#endif
+#endif

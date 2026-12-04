@@ -1,0 +1,638 @@
+/*
+ * NVGFramebuffer: portable core. See nvgfb_core.h.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+#include "nvgfb_core.h"
+
+/* Kernel-safe helpers: no libc beyond what both XNU and a host provide as builtins. */
+static void z(void *p, unsigned long n) { unsigned char *c = (unsigned char *)p; while (n--) *c++ = 0; }
+static void cp(void *d, const void *s, unsigned long n)
+{
+    unsigned char *a = (unsigned char *)d; const unsigned char *b = (const unsigned char *)s;
+    while (n--) *a++ = *b++;
+}
+static int same(const void *x, const void *y, unsigned long n)
+{
+    const unsigned char *a = (const unsigned char *)x, *b = (const unsigned char *)y;
+    while (n--) if (*a++ != *b++) return 0;
+    return 1;
+}
+static int streq(const char *a, const char *b)
+{
+    if (!a || !b) return 0;
+    while (*a && *a == *b) { a++; b++; }
+    return *a == *b;
+}
+
+static enum nvgfb_status fail(struct nvgfb_dev *d, enum nvgfb_status s, const char *step)
+{
+    d->last = s; d->last_step = step;
+    return s;
+}
+
+const char *nvgfb_status_name(enum nvgfb_status s)
+{
+    switch (s) {
+    case NVGFB_OK: return "ok";
+    case NVGFB_ERR_ARGS: return "bad arguments";
+    case NVGFB_ERR_VERSION: return "KAPI version is not " NVGFB_KAPI_VERSION;
+    case NVGFB_ERR_TABLE: return "KAPI table lacks an entry";
+    case NVGFB_ERR_ALLOC_DEVICE: return "allocateDevice failed";
+    case NVGFB_ERR_OWNERSHIP: return "grabOwnership failed";
+    case NVGFB_ERR_RESOURCES: return "getDeviceResourcesInfo failed";
+    case NVGFB_ERR_EVENTS: return "declareEventInterest failed";
+    case NVGFB_ERR_DISPLAYS: return "getDisplays failed";
+    case NVGFB_ERR_NO_DISPLAY: return "no display connected";
+    case NVGFB_ERR_NO_MODE: return "no valid mode";
+    case NVGFB_ERR_FORMAT: return "primary layer cannot scan out the format";
+    case NVGFB_ERR_SIZE: return "mode larger than the device allows";
+    case NVGFB_ERR_MEMORY: return "allocateMemory failed";
+    case NVGFB_ERR_SURFACE: return "createSurface failed";
+    case NVGFB_ERR_MAP: return "mapMemory failed";
+    case NVGFB_ERR_VALIDATE: return "mode set refused at validation";
+    case NVGFB_ERR_COMMIT: return "mode set refused at commit";
+    case NVGFB_ERR_FLIP_BUSY: return "flip pending";
+    }
+    return "?";
+}
+
+/* ---- KAPI table -------------------------------------------------------------------------------------------- */
+
+enum nvgfb_status nvgfb_check_table(const struct NvKmsKapiFunctionsTable *k)
+{
+    if (!k) return NVGFB_ERR_ARGS;
+    if (!streq(k->versionString, NVGFB_KAPI_VERSION)) return NVGFB_ERR_VERSION;
+    if (!k->allocateDevice || !k->freeDevice || !k->grabOwnership || !k->releaseOwnership ||
+        !k->declareEventInterest || !k->getDeviceResourcesInfo || !k->getDisplays || !k->getConnectorInfo ||
+        !k->getStaticDisplayInfo || !k->getDynamicDisplayInfo || !k->getDisplayMode ||
+        !k->allocateMemory || !k->freeMemory || !k->mapMemory || !k->unmapMemory ||
+        !k->createSurface || !k->destroySurface || !k->applyModeSetConfig)
+        return NVGFB_ERR_TABLE;
+    return NVGFB_OK;
+}
+
+/* ---- device ------------------------------------------------------------------------------------------------ */
+
+enum nvgfb_status nvgfb_open(struct nvgfb_dev *d, const struct NvKmsKapiFunctionsTable *k, NvU32 gpu_id,
+                             void *priv, void (*event_cb)(const struct NvKmsKapiEvent *))
+{
+    enum nvgfb_status s;
+    struct NvKmsKapiAllocateDeviceParams ap;
+    struct NvKmsKapiDeviceResourcesInfo *ri;
+    unsigned i;
+
+    if (!d) return NVGFB_ERR_ARGS;
+    z(d, sizeof *d);
+    d->active_disp = NVGFB_NO_INDEX; d->mode = NVGFB_NO_INDEX; d->flip.queued = NVGFB_NO_INDEX;
+    s = nvgfb_check_table(k);
+    if (s != NVGFB_OK) return fail(d, s, "check_table");
+    d->k = k; d->gpu_id = gpu_id;
+
+    z(&ap, sizeof ap);
+    ap.gpuId = gpu_id; ap.privateData = priv; ap.eventCallback = event_cb;
+    d->dev = k->allocateDevice(&ap);
+    if (!d->dev) return fail(d, NVGFB_ERR_ALLOC_DEVICE, "allocateDevice");
+    if (!k->grabOwnership(d->dev)) { nvgfb_close(d); return fail(d, NVGFB_ERR_OWNERSHIP, "grabOwnership"); }
+    d->owner = 1;
+
+    ri = &d->scratch.ri;
+    z(ri, sizeof *ri);
+    if (!k->getDeviceResourcesInfo(d->dev, ri)) { nvgfb_close(d); return fail(d, NVGFB_ERR_RESOURCES, "getDeviceResourcesInfo"); }
+    d->caps.num_heads = ri->numHeads; d->caps.num_connectors = ri->numConnectors;
+    d->caps.pitch_align = ri->caps.pitchAlignment ? ri->caps.pitchAlignment : 256;
+    d->caps.min_w = ri->caps.minWidthInPixels; d->caps.min_h = ri->caps.minHeightInPixels;
+    d->caps.max_w = ri->caps.maxWidthInPixels; d->caps.max_h = ri->caps.maxHeightInPixels;
+    d->caps.max_cursor = ri->caps.maxCursorSizeInPixels;
+    d->caps.has_vidmem = ri->caps.hasVideoMemory;
+    d->caps.primary_formats = ri->supportedSurfaceMemoryFormats[NVKMS_KAPI_LAYER_PRIMARY_IDX];
+    d->caps.primary_comp_modes = ri->caps.layer[NVKMS_KAPI_LAYER_PRIMARY_IDX].validCompositionModes;
+    d->caps.vtfb_base = ri->vtFbBaseAddress; d->caps.vtfb_size = ri->vtFbSize;
+    d->caps.generic_page_kind = ri->caps.genericPageKind;
+    d->caps.contiguous_mappings = ri->caps.contiguousPhysicalMappings;
+    z(ri, sizeof *ri);
+    if (d->caps.num_heads == 0 || d->caps.num_heads > NVKMS_KAPI_MAX_HEADS) {
+        nvgfb_close(d); return fail(d, NVGFB_ERR_RESOURCES, "numHeads");
+    }
+
+    if (!k->declareEventInterest(d->dev,
+            (1u << NVKMS_EVENT_TYPE_DPY_CHANGED) |
+            (1u << NVKMS_EVENT_TYPE_DYNAMIC_DPY_CONNECTED) |
+            (1u << NVKMS_EVENT_TYPE_FLIP_OCCURRED))) {
+        nvgfb_close(d); return fail(d, NVGFB_ERR_EVENTS, "declareEventInterest");
+    }
+    for (i = 0; i < NVGFB_NUM_BUFFERS; i++) d->buf[i].format = NvKmsSurfaceMemoryFormatX8R8G8B8;
+    return NVGFB_OK;
+}
+
+void nvgfb_close(struct nvgfb_dev *d)
+{
+    unsigned i;
+    if (!d || !d->k) return;
+    for (i = 0; i < NVGFB_NUM_BUFFERS; i++) nvgfb_buffer_free(d, &d->buf[i]);
+    if (d->dev) {
+        if (d->owner) d->k->releaseOwnership(d->dev);
+        d->k->freeDevice(d->dev);
+    }
+    d->dev = 0; d->owner = 0;
+}
+
+/* ---- modes ------------------------------------------------------------------------------------------------- */
+
+NvU32 nvgfb_refresh_mhz(const struct NvKmsKapiDisplayModeTimings *t)
+{
+    NvU64 tot;
+    if (t->refreshRate) return t->refreshRate;           /* NVKMS fills RRx1k */
+    tot = (NvU64)t->hTotal * t->vTotal;
+    if (!tot) return 0;
+    return (NvU32)(((NvU64)t->pixelClockHz * 1000u + tot / 2) / tot);
+}
+
+static int mode_same(const struct NvKmsKapiDisplayModeTimings *a, const struct NvKmsKapiDisplayModeTimings *b)
+{
+    return a->pixelClockHz == b->pixelClockHz && a->hVisible == b->hVisible && a->hSyncStart == b->hSyncStart &&
+           a->hSyncEnd == b->hSyncEnd && a->hTotal == b->hTotal && a->vVisible == b->vVisible &&
+           a->vSyncStart == b->vSyncStart && a->vSyncEnd == b->vSyncEnd && a->vTotal == b->vTotal &&
+           a->flags.interlaced == b->flags.interlaced && a->flags.doubleScan == b->flags.doubleScan;
+}
+
+int nvgfb_mode_add(struct nvgfb_display *p, const struct NvKmsKapiDisplayMode *m, NvBool preferred)
+{
+    const struct NvKmsKapiDisplayModeTimings *t = &m->timings;
+    NvU32 i;
+    struct nvgfb_mode *o;
+    /* macOS desktops are progressive; interlaced and doublescan modes are not offered */
+    if (t->flags.interlaced || t->flags.doubleScan) return 0;
+    if (!t->hVisible || !t->vVisible || !t->pixelClockHz || t->hTotal < t->hVisible || t->vTotal < t->vVisible) return 0;
+    if (p->max_w && t->hVisible > p->max_w) return 0;
+    if (p->max_h && t->vVisible > p->max_h) return 0;
+    for (i = 0; i < p->nmodes; i++) {
+        if (mode_same(&p->modes[i].kmode.timings, t)) {
+            if (preferred) p->modes[i].preferred = 1;   /* the same timing listed twice: keep the flag */
+            return 0;
+        }
+    }
+    if (p->nmodes >= NVGFB_MAX_MODES) return 0;
+    o = &p->modes[p->nmodes++];
+    z(o, sizeof *o);
+    cp(&o->kmode, m, sizeof *m);
+    o->width = t->hVisible; o->height = t->vVisible;
+    o->refresh_mhz = nvgfb_refresh_mhz(t);
+    o->preferred = preferred ? 1 : 0;
+    return 1;
+}
+
+static int mode_before(const struct nvgfb_mode *a, const struct nvgfb_mode *b)
+{
+    NvU64 aa = (NvU64)a->width * a->height, bb = (NvU64)b->width * b->height;
+    if (aa != bb) return aa > bb;
+    if (a->width != b->width) return a->width > b->width;
+    if (a->refresh_mhz != b->refresh_mhz) return a->refresh_mhz > b->refresh_mhz;
+    return a->kmode.timings.pixelClockHz < b->kmode.timings.pixelClockHz;   /* reduced blanking first */
+}
+
+void nvgfb_modes_finish(struct nvgfb_display *p)
+{
+    NvU32 i, j, best = NVGFB_NO_INDEX;
+    struct nvgfb_mode tmp;
+    for (i = 1; i < p->nmodes; i++) {                    /* insertion sort: n <= 64 */
+        cp(&tmp, &p->modes[i], sizeof tmp);
+        for (j = i; j > 0 && mode_before(&tmp, &p->modes[j - 1]); j--) cp(&p->modes[j], &p->modes[j - 1], sizeof tmp);
+        cp(&p->modes[j], &tmp, sizeof tmp);
+    }
+    /* native = the EDID preferred timing; among several, the largest (the list is sorted) */
+    for (i = 0; i < p->nmodes; i++) { p->modes[i].native = 0; if (best == NVGFB_NO_INDEX && p->modes[i].preferred) best = i; }
+    if (best == NVGFB_NO_INDEX && p->nmodes) best = 0;
+    if (best != NVGFB_NO_INDEX) p->modes[best].native = 1;
+    p->native = best;
+}
+
+static enum nvgfb_status read_modes(struct nvgfb_dev *d, struct nvgfb_display *p)
+{
+    NvU32 idx;
+    struct NvKmsKapiDisplayMode m;
+    p->nmodes = 0; p->native = NVGFB_NO_INDEX;
+    for (idx = 0; idx < NVGFB_MAX_MODE_SCAN; idx++) {
+        NvBool valid = NV_FALSE, pref = NV_FALSE;
+        int more;
+        z(&m, sizeof m);
+        more = d->k->getDisplayMode(d->dev, p->handle, idx, &m, &valid, &pref);
+        if (more < 0) return NVGFB_ERR_NO_MODE;
+        if (more == 0) break;                            /* header: 0 = no mode at this index */
+        if (valid) nvgfb_mode_add(p, &m, pref);
+    }
+    nvgfb_modes_finish(p);
+    return p->nmodes ? NVGFB_OK : NVGFB_ERR_NO_MODE;
+}
+
+NvU32 nvgfb_pick_head(NvU32 head_mask, NvU32 num_heads)
+{
+    NvU32 h;
+    for (h = 0; h < num_heads && h < NVKMS_KAPI_MAX_HEADS; h++) if (head_mask & (1u << h)) return h;
+    return NVGFB_NO_INDEX;
+}
+
+NvU32 nvgfb_pick_display(const struct nvgfb_dev *d)
+{
+    NvU32 i, best = NVGFB_NO_INDEX;
+    for (i = 0; i < d->ndisplays; i++) {
+        const struct nvgfb_display *p = &d->disp[i];
+        if (!p->connected || !p->nmodes || nvgfb_pick_head(p->head_mask, d->caps.num_heads) == NVGFB_NO_INDEX) continue;
+        if (best == NVGFB_NO_INDEX) { best = i; continue; }
+        {
+            const struct nvgfb_display *b = &d->disp[best];
+            if (p->internal != b->internal) { if (p->internal) best = i; continue; }
+            if (p->mst != b->mst) { if (!p->mst) best = i; continue; }
+            if (p->physical_index < b->physical_index) best = i;
+        }
+    }
+    return best;
+}
+
+enum nvgfb_status nvgfb_enumerate(struct nvgfb_dev *d, NvU32 *changed)
+{
+    NvKmsKapiDisplay handles[NVGFB_MAX_DISPLAYS];
+    NvU32 n = 0, i, ch = 0;
+    NvKmsKapiDisplay active = NVGFB_NO_INDEX;
+    struct NvKmsKapiDynamicDisplayParams *dd = &d->scratch.dd;
+    struct NvKmsKapiStaticDisplayInfo si;
+    struct NvKmsKapiConnectorInfo ci;
+
+    if (changed) *changed = 0;
+    if (!d || !d->dev) return NVGFB_ERR_ARGS;
+    if (d->active_disp != NVGFB_NO_INDEX) active = d->disp[d->active_disp].handle;
+
+    if (!d->k->getDisplays(d->dev, &n, 0)) return fail(d, NVGFB_ERR_DISPLAYS, "getDisplays(count)");
+    if (n > NVGFB_MAX_DISPLAYS) n = NVGFB_MAX_DISPLAYS;
+    if (n && !d->k->getDisplays(d->dev, &n, handles)) return fail(d, NVGFB_ERR_DISPLAYS, "getDisplays");
+    if (n > NVGFB_MAX_DISPLAYS) n = NVGFB_MAX_DISPLAYS;
+
+    for (i = 0; i < n; i++) {
+        struct nvgfb_display *p = &d->disp[i];
+        NvU8 was_conn = (i < d->ndisplays && p->handle == handles[i]) ? p->connected : 0;
+        NvU16 old_len = (i < d->ndisplays && p->handle == handles[i]) ? p->edid_len : 0;
+        NvU32 old_sum = 0, new_sum = 0, b;
+        for (b = 0; b < old_len; b++) old_sum = old_sum * 31u + p->edid[b];
+
+        z(dd, sizeof *dd);
+        dd->handle = handles[i];
+        if (!d->k->getDynamicDisplayInfo(d->dev, dd)) { p->handle = handles[i]; p->connected = 0; p->nmodes = 0; continue; }
+        z(&si, sizeof si);
+        if (dd->connected && !d->k->getStaticDisplayInfo(d->dev, handles[i], &si)) dd->connected = 0;
+
+        p->handle = handles[i];
+        p->connected = dd->connected ? 1 : 0;
+        p->vrr = dd->vrrSupported ? 1 : 0;
+        p->max_w = dd->maxWidthInPixels; p->max_h = dd->maxHeightInPixels;
+        p->edid_len = dd->edid.bufferSize > NVKMS_KAPI_EDID_BUFFER_SIZE ? NVKMS_KAPI_EDID_BUFFER_SIZE : dd->edid.bufferSize;
+        if (!p->connected) p->edid_len = 0;
+        cp(p->edid, dd->edid.buffer, p->edid_len);
+        for (b = 0; b < p->edid_len; b++) new_sum = new_sum * 31u + p->edid[b];
+        if (p->connected) {
+            p->connector = si.connectorHandle; p->head_mask = si.headMask;
+            p->internal = si.internal ? 1 : 0; p->mst = si.isDpMST ? 1 : 0;
+            z(&ci, sizeof ci);
+            if (d->k->getConnectorInfo(d->dev, si.connectorHandle, &ci)) {
+                p->connector_type = ci.type; p->signal = ci.signalFormat; p->physical_index = ci.physicalIndex;
+            } else {
+                p->connector_type = NVKMS_CONNECTOR_TYPE_UNKNOWN; p->signal = NVKMS_CONNECTOR_SIGNAL_FORMAT_UNKNOWN;
+                p->physical_index = 0xff;
+            }
+            if (read_modes(d, p) != NVGFB_OK) p->nmodes = 0;
+        } else {
+            p->nmodes = 0; p->native = NVGFB_NO_INDEX;
+        }
+        if (was_conn != p->connected) ch |= NVGFB_CHANGED_CONNECTION;
+        if (old_len != p->edid_len || old_sum != new_sum) ch |= NVGFB_CHANGED_EDID;
+    }
+    if (n != d->ndisplays) ch |= NVGFB_CHANGED_CONNECTION;
+    d->ndisplays = n;
+
+    if (active != NVGFB_NO_INDEX) {
+        NvU32 still = NVGFB_NO_INDEX;
+        for (i = 0; i < n; i++) if (d->disp[i].handle == active && d->disp[i].connected) still = i;
+        if (still == NVGFB_NO_INDEX) { d->active_disp = NVGFB_NO_INDEX; ch |= NVGFB_CHANGED_ACTIVE; }
+        else d->active_disp = still;
+    }
+    if (changed) *changed = ch;
+    return NVGFB_OK;
+}
+
+/* ---- surfaces ---------------------------------------------------------------------------------------------- */
+
+NvU32 nvgfb_bytes_per_pixel(enum NvKmsSurfaceMemoryFormat f)
+{
+    switch (f) {
+    case NvKmsSurfaceMemoryFormatA8R8G8B8: case NvKmsSurfaceMemoryFormatX8R8G8B8:
+    case NvKmsSurfaceMemoryFormatA2B10G10R10: case NvKmsSurfaceMemoryFormatX2B10G10R10:
+        return 4;
+    case NvKmsSurfaceMemoryFormatR16G16B16A16:
+        return 8;
+    default:
+        return 0;
+    }
+}
+
+NvU32 nvgfb_pitch(NvU32 width, NvU32 bpp, NvU32 align)
+{
+    NvU64 p = (NvU64)width * bpp;
+    if (!align) align = 1;
+    p = (p + align - 1) / align * align;
+    return p > 0xffffffffull ? 0 : (NvU32)p;
+}
+
+NvU64 nvgfb_surface_bytes(NvU32 pitch, NvU32 height)
+{
+    NvU64 s = (NvU64)pitch * height;
+    return (s + 0xffffu) & ~(NvU64)0xffffu;              /* 64 KiB: the big-page size of vidmem allocations */
+}
+
+enum nvgfb_status nvgfb_buffer_alloc(struct nvgfb_dev *d, struct nvgfb_buffer *b, NvU32 w, NvU32 h,
+                                     enum NvKmsSurfaceMemoryFormat fmt, NvBool map_kernel)
+{
+    struct NvKmsKapiAllocateMemoryParams mp;
+    struct NvKmsKapiCreateSurfaceParams sp;
+    NvU8 compressible = 0;
+    NvU32 bpp = nvgfb_bytes_per_pixel(fmt);
+
+    if (!bpp || !(d->caps.primary_formats & (1ull << fmt))) return fail(d, NVGFB_ERR_FORMAT, "format");
+    if (!w || !h || (d->caps.max_w && w > d->caps.max_w) || (d->caps.max_h && h > d->caps.max_h))
+        return fail(d, NVGFB_ERR_SIZE, "surface size");
+    nvgfb_buffer_free(d, b);
+    b->width = w; b->height = h; b->format = fmt;
+    b->pitch = nvgfb_pitch(w, bpp, d->caps.pitch_align);
+    b->size = nvgfb_surface_bytes(b->pitch, h);
+
+    /* pitch-linear, uncompressed, in VRAM, not display-cached: the CPU (and later the accelerator) writes it
+     * while it is on screen, as nvidia-drm's dumb buffers */
+    z(&mp, sizeof mp);
+    mp.layout = NvKmsSurfaceMemoryLayoutPitch;
+    mp.type = NVKMS_KAPI_ALLOCATION_TYPE_SCANOUT;
+    mp.size = b->size;
+    mp.noDisplayCaching = NV_TRUE;
+    mp.useVideoMemory = d->caps.has_vidmem ? NV_TRUE : NV_FALSE;
+    mp.compressible = &compressible;
+    b->mem = d->k->allocateMemory(d->dev, &mp);
+    if (!b->mem) return fail(d, NVGFB_ERR_MEMORY, "allocateMemory");
+
+    z(&sp, sizeof sp);
+    sp.planes[0].memory = b->mem; sp.planes[0].offset = 0; sp.planes[0].pitch = b->pitch;
+    sp.width = w; sp.height = h; sp.format = fmt;
+    sp.explicit_layout = NV_TRUE; sp.layout = NvKmsSurfaceMemoryLayoutPitch;
+    b->surf = d->k->createSurface(d->dev, &sp);
+    if (!b->surf) { nvgfb_buffer_free(d, b); return fail(d, NVGFB_ERR_SURFACE, "createSurface"); }
+
+    if (map_kernel) {
+        void *va = 0;
+        if (!d->k->mapMemory(d->dev, b->mem, NVKMS_KAPI_MAPPING_TYPE_KERNEL, &va) || !va) {
+            nvgfb_buffer_free(d, b); return fail(d, NVGFB_ERR_MAP, "mapMemory(kernel)");
+        }
+        b->kva = va;
+    }
+    return NVGFB_OK;
+}
+
+void nvgfb_buffer_free(struct nvgfb_dev *d, struct nvgfb_buffer *b)
+{
+    if (!d || !d->k || !b) return;
+    if (b->kva && b->mem) d->k->unmapMemory(d->dev, b->mem, NVKMS_KAPI_MAPPING_TYPE_KERNEL, b->kva);
+    if (b->surf) d->k->destroySurface(d->dev, b->surf);
+    if (b->mem) d->k->freeMemory(d->dev, b->mem);
+    b->kva = 0; b->surf = 0; b->mem = 0; b->size = 0;
+}
+
+/* ---- mode set requests ------------------------------------------------------------------------------------- */
+
+static void layer_clear(struct NvKmsKapiLayerConfig *l)
+{
+    z(l, sizeof *l);
+    l->csc = NVKMS_IDENTITY_CSC_MATRIX;
+}
+
+static void layer_flags_all(struct NvKmsKapiLayerRequestedConfig *r)
+{
+    r->flags.surfaceChanged = NV_TRUE; r->flags.srcXYChanged = NV_TRUE; r->flags.srcWHChanged = NV_TRUE;
+    r->flags.dstXYChanged = NV_TRUE; r->flags.dstWHChanged = NV_TRUE; r->flags.cscChanged = NV_TRUE;
+    r->flags.inputTfChanged = NV_TRUE; r->flags.outputTfChanged = NV_TRUE;
+    r->flags.inputColorSpaceChanged = NV_TRUE; r->flags.inputColorRangeChanged = NV_TRUE;
+    r->flags.hdrMetadataChanged = NV_TRUE; r->flags.matrixOverridesChanged = NV_TRUE;
+    r->flags.ilutChanged = NV_TRUE; r->flags.tmoChanged = NV_TRUE; r->flags.precompColorPassthroughChanged = NV_TRUE;
+}
+
+static void primary_layer(struct NvKmsKapiLayerConfig *l, struct NvKmsKapiSurface *surf, NvU32 w, NvU32 h,
+                          NvBool tearing)
+{
+    layer_clear(l);
+    l->surface = surf;
+    l->compParams.compMode = NVKMS_COMPOSITION_BLENDING_MODE_OPAQUE;
+    l->compParams.surfaceAlpha = 0xff;
+    l->minPresentInterval = tearing ? 0 : 1;
+    l->tearing = tearing;
+    l->srcX = 0; l->srcY = 0; l->srcWidth = (NvU16)w; l->srcHeight = (NvU16)h;
+    l->dstX = 0; l->dstY = 0; l->dstWidth = (NvU16)w; l->dstHeight = (NvU16)h;   /* 1:1: no layer scaling */
+    l->inputColorSpace = NVKMS_INPUT_COLOR_SPACE_NONE;
+    l->inputColorRange = NVKMS_INPUT_COLOR_RANGE_DEFAULT;
+    l->inputTf = NVKMS_INPUT_TF_LINEAR;
+    l->outputTf = NVKMS_OUTPUT_TF_NONE;
+}
+
+void nvgfb_build_modeset(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, NvKmsKapiDisplay display,
+                         const struct NvKmsKapiDisplayMode *mode, struct NvKmsKapiSurface *surf,
+                         NvU32 src_w, NvU32 src_h, NvBool active)
+{
+    struct NvKmsKapiHeadRequestedConfig *h;
+    struct NvKmsKapiLayerRequestedConfig *pl;
+    NvU32 l;
+    z(cfg, sizeof *cfg);
+    if (head >= NVKMS_KAPI_MAX_HEADS) return;
+    cfg->headsMask = 1u << head;
+    h = &cfg->headRequestedConfig[head];
+    h->modeSetConfig.bActive = active;
+    h->modeSetConfig.numDisplays = 1;
+    h->modeSetConfig.displays[0] = display;
+    cp(&h->modeSetConfig.mode, mode, sizeof *mode);
+    h->modeSetConfig.colorFormat = NV_KMS_DPY_ATTRIBUTE_REQUESTED_COLOR_FORMAT_UNKNOWN;  /* NVKMS chooses */
+    h->modeSetConfig.colorBpc = NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_BPC_UNKNOWN;
+    h->flags.activeChanged = NV_TRUE; h->flags.displaysChanged = NV_TRUE; h->flags.modeChanged = NV_TRUE;
+    h->flags.hdrInfoFrameChanged = NV_TRUE; h->flags.colorimetryChanged = NV_TRUE; h->flags.olutChanged = NV_TRUE;
+    h->flags.olutFpNormScaleChanged = NV_TRUE; h->flags.ditheringChanged = NV_TRUE;
+    h->flags.colorFormatChanged = NV_TRUE; h->flags.colorBpcChanged = NV_TRUE; h->flags.vrrEnabledChanged = NV_TRUE;
+    h->modeSetConfig.olutFpNormScale = 0;
+    for (l = 0; l < NVKMS_KAPI_LAYER_MAX; l++) {                /* every overlay explicitly off */
+        layer_clear(&h->layerRequestedConfig[l].config);
+        layer_flags_all(&h->layerRequestedConfig[l]);
+    }
+    h->cursorRequestedConfig.flags.surfaceChanged = NV_TRUE;   /* cursor off until the IOKit side sets one */
+    h->cursorRequestedConfig.flags.dstXYChanged = NV_TRUE;
+    pl = &h->layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX];
+    primary_layer(&pl->config, surf, src_w, src_h, NV_FALSE);
+}
+
+void nvgfb_build_flip(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, struct NvKmsKapiSurface *surf,
+                      NvU32 src_w, NvU32 src_h, NvBool tearing)
+{
+    struct NvKmsKapiLayerRequestedConfig *pl;
+    z(cfg, sizeof *cfg);
+    if (head >= NVKMS_KAPI_MAX_HEADS) return;
+    cfg->headsMask = 1u << head;
+    pl = &cfg->headRequestedConfig[head].layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX];
+    primary_layer(&pl->config, surf, src_w, src_h, tearing);
+    pl->flags.surfaceChanged = NV_TRUE;
+}
+
+void nvgfb_build_head_off(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, NvKmsKapiDisplay display,
+                          const struct NvKmsKapiDisplayMode *mode)
+{
+    struct NvKmsKapiHeadRequestedConfig *h;
+    z(cfg, sizeof *cfg);
+    if (head >= NVKMS_KAPI_MAX_HEADS) return;
+    cfg->headsMask = 1u << head;
+    h = &cfg->headRequestedConfig[head];
+    h->modeSetConfig.bActive = NV_FALSE;                  /* DPMS off: enabled (display kept), not active */
+    h->modeSetConfig.numDisplays = 1;
+    h->modeSetConfig.displays[0] = display;
+    cp(&h->modeSetConfig.mode, mode, sizeof *mode);
+    h->flags.activeChanged = NV_TRUE;
+}
+
+enum nvgfb_status nvgfb_apply(struct nvgfb_dev *d, const struct NvKmsKapiRequestedModeSetConfig *cfg,
+                              enum NvKmsFlipResult *flip_result)
+{
+    struct NvKmsKapiModeSetReplyConfig *reply = &d->reply;
+    if (flip_result) *flip_result = NV_KMS_FLIP_RESULT_INVALID_PARAMS;
+    z(reply, sizeof *reply);
+    if (!d->k->applyModeSetConfig(d->dev, cfg, reply, NV_FALSE)) {
+        if (flip_result) *flip_result = reply->flipResult;
+        return fail(d, NVGFB_ERR_VALIDATE, "applyModeSetConfig(validate)");
+    }
+    z(reply, sizeof *reply);
+    if (!d->k->applyModeSetConfig(d->dev, cfg, reply, NV_TRUE)) {
+        if (flip_result) *flip_result = reply->flipResult;
+        return fail(d, NVGFB_ERR_COMMIT, "applyModeSetConfig(commit)");
+    }
+    if (flip_result) *flip_result = reply->flipResult;
+    return NVGFB_OK;
+}
+
+/* ---- the single pipe ---------------------------------------------------------------------------------------- */
+
+enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
+{
+    struct NvKmsKapiRequestedModeSetConfig *cfg = &d->cfg;
+    struct nvgfb_display *p;
+    struct nvgfb_mode *m;
+    NvU32 head;
+    enum nvgfb_status s;
+
+    if (!d || di >= d->ndisplays) return NVGFB_ERR_ARGS;
+    p = &d->disp[di];
+    if (!p->connected || mi >= p->nmodes) return fail(d, NVGFB_ERR_NO_MODE, "light: mode index");
+    m = &p->modes[mi];
+    head = nvgfb_pick_head(p->head_mask, d->caps.num_heads);
+    if (head == NVGFB_NO_INDEX) return fail(d, NVGFB_ERR_NO_DISPLAY, "light: no head");
+    if (nvgfb_flip_pending(d)) return fail(d, NVGFB_ERR_FLIP_BUSY, "light: flip pending");
+
+    if (d->buf[0].width != m->width || d->buf[0].height != m->height || !d->buf[0].surf) {
+        s = nvgfb_buffer_alloc(d, &d->buf[0], m->width, m->height, d->buf[0].format, NV_TRUE);
+        if (s != NVGFB_OK) return s;
+    }
+    nvgfb_build_modeset(cfg, head, p->handle, &m->kmode, d->buf[0].surf, m->width, m->height, NV_TRUE);
+    s = nvgfb_apply(d, cfg, 0);
+    if (s != NVGFB_OK) return s;
+    d->active_disp = di; d->head = head; d->mode = mi; d->head_on = 1;
+    d->flip.front = 0; d->flip.queued = NVGFB_NO_INDEX;
+    return NVGFB_OK;
+}
+
+enum nvgfb_status nvgfb_flip_to(struct nvgfb_dev *d, NvU32 bi, NvBool tearing)
+{
+    struct NvKmsKapiRequestedModeSetConfig *cfg = &d->cfg;
+    struct nvgfb_buffer *b;
+    enum nvgfb_status s;
+    if (!d || bi >= NVGFB_NUM_BUFFERS || d->active_disp == NVGFB_NO_INDEX) return NVGFB_ERR_ARGS;
+    b = &d->buf[bi];
+    if (!b->surf) return NVGFB_ERR_ARGS;
+    if (nvgfb_flip_pending(d)) return fail(d, NVGFB_ERR_FLIP_BUSY, "flip: pending");
+    nvgfb_build_flip(cfg, d->head, b->surf, b->width, b->height, tearing);
+    d->flip.queued = bi;                                 /* before commit: the event may beat the return */
+    s = nvgfb_apply(d, cfg, 0);
+    if (s != NVGFB_OK) { d->flip.queued = NVGFB_NO_INDEX; return s; }
+    d->flip.submitted++;
+    return NVGFB_OK;
+}
+
+int nvgfb_flip_occurred(struct nvgfb_dev *d, NvU32 head, NvU32 layer)
+{
+    if (!d || head != d->head || layer != NVKMS_KAPI_LAYER_PRIMARY_IDX) return 0;
+    d->flip.completed++;
+    if (d->flip.queued == NVGFB_NO_INDEX) return 0;
+    d->flip.front = d->flip.queued;
+    d->flip.queued = NVGFB_NO_INDEX;
+    return 1;
+}
+
+enum nvgfb_status nvgfb_head_power(struct nvgfb_dev *d, NvBool on)
+{
+    struct NvKmsKapiRequestedModeSetConfig *cfg = &d->cfg;
+    struct nvgfb_display *p;
+    struct nvgfb_mode *m;
+    struct nvgfb_buffer *b;
+    enum nvgfb_status s;
+    if (!d || d->active_disp == NVGFB_NO_INDEX || d->mode == NVGFB_NO_INDEX) return NVGFB_ERR_ARGS;
+    p = &d->disp[d->active_disp]; m = &p->modes[d->mode]; b = &d->buf[d->flip.front];
+    if (on) nvgfb_build_modeset(cfg, d->head, p->handle, &m->kmode, b->surf, b->width, b->height, NV_TRUE);
+    else nvgfb_build_head_off(cfg, d->head, p->handle, &m->kmode);
+    s = nvgfb_apply(d, cfg, 0);
+    if (s == NVGFB_OK) d->head_on = on ? 1 : 0;
+    return s;
+}
+
+/* ---- IOKit detailed timing --------------------------------------------------------------------------------- */
+
+void nvgfb_dt_from_kapi(const struct NvKmsKapiDisplayModeTimings *t, struct nvgfb_dt *o)
+{
+    z(o, sizeof *o);
+    o->pixel_clock_hz = t->pixelClockHz;
+    o->h_active = t->hVisible; o->h_blank = t->hTotal - t->hVisible;
+    o->h_sync_offset = t->hSyncStart - t->hVisible; o->h_sync_width = t->hSyncEnd - t->hSyncStart;
+    o->v_active = t->vVisible; o->v_blank = t->vTotal - t->vVisible;
+    o->v_sync_offset = t->vSyncStart - t->vVisible; o->v_sync_width = t->vSyncEnd - t->vSyncStart;
+    o->h_sync_positive = t->flags.hSyncPos ? 1 : 0;
+    o->v_sync_positive = t->flags.vSyncPos ? 1 : 0;
+}
+
+int nvgfb_dt_to_kapi(const struct nvgfb_dt *i, struct NvKmsKapiDisplayModeTimings *t)
+{
+    NvU64 tot;
+    if (!i->h_active || !i->v_active || !i->pixel_clock_hz || i->pixel_clock_hz > 0xffffffffull) return 0;
+    if (i->h_sync_offset + i->h_sync_width > i->h_blank || i->v_sync_offset + i->v_sync_width > i->v_blank) return 0;
+    z(t, sizeof *t);
+    t->pixelClockHz = (NvU32)i->pixel_clock_hz;
+    t->hVisible = i->h_active; t->hSyncStart = i->h_active + i->h_sync_offset;
+    t->hSyncEnd = t->hSyncStart + i->h_sync_width; t->hTotal = i->h_active + i->h_blank;
+    t->vVisible = i->v_active; t->vSyncStart = i->v_active + i->v_sync_offset;
+    t->vSyncEnd = t->vSyncStart + i->v_sync_width; t->vTotal = i->v_active + i->v_blank;
+    t->flags.hSyncPos = i->h_sync_positive ? 1 : 0; t->flags.hSyncNeg = i->h_sync_positive ? 0 : 1;
+    t->flags.vSyncPos = i->v_sync_positive ? 1 : 0; t->flags.vSyncNeg = i->v_sync_positive ? 0 : 1;
+    tot = (NvU64)t->hTotal * t->vTotal;
+    t->refreshRate = (NvU32)(((NvU64)t->pixelClockHz * 1000u + tot / 2) / tot);
+    return 1;
+}
+
+/* ---- EDID -------------------------------------------------------------------------------------------------- */
+
+NvU32 nvgfb_edid_block(const struct nvgfb_display *p, NvU32 block, NvU8 *out, NvU32 out_len)
+{
+    NvU32 off;
+    if (!p || !out || block == 0 || out_len < 128) return 0;
+    off = (block - 1) * 128u;
+    if (off + 128u > p->edid_len) return 0;
+    cp(out, p->edid + off, 128);
+    return 128;
+}
+
+/* unused helper kept for callers that compare EDIDs byte for byte (hotplug of an identical monitor) */
+int nvgfb_edid_equal(const struct nvgfb_display *a, const struct nvgfb_display *b);
+int nvgfb_edid_equal(const struct nvgfb_display *a, const struct nvgfb_display *b)
+{
+    return a->edid_len == b->edid_len && same(a->edid, b->edid, a->edid_len);
+}

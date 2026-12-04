@@ -1,0 +1,133 @@
+# NVGFramebuffer: diseño y fases (reemplazo de NVRMFB y NVRMAGDC)
+
+**Estado:** F0 (código y pruebas de host). **Nada de este documento está validado físicamente.**
+**Fecha:** 2026-12-04 · **Base:** `stage145-metal-proprietary` · **Licencia del código:** Apache-2.0
+
+## 1. Qué es
+
+NVGFramebuffer es para macOS lo que `nvidia-drm` es para Linux: un **cliente de NVKMS** a través del
+`nvkms-kapi.h` oficial de 620.70.06, **sin modificar**. El motor de pantalla no se reimplementa:
+
+| capa | quién | qué hace |
+|---|---|---|
+| GSP-RM 620.70.06 | NVGRM (hilo "Primer arranque") | lee la VBIOS, interpreta el **DCB** (conectores, OR, enlaces), controla el hardware |
+| NVKMS 620.70.06 sin cambios | NVGDisplay (hilo "Portar NVKMS") | conectores por `NV0073_*`, EDID por AUX/DDC, *link training* DP/HDMI, validación de modos, vblank, *flips* |
+| **NVGFramebuffer** | este hilo | `IOFramebuffer`: elige pantalla, cabezal y modo, reserva el scanout en VRAM, se lo da a WindowServer, entrega vblank, hotplug, EDID y DPMS a IOGraphics |
+| NVGAccelerator | hilo "Reemplazar NVAccel" | IOAccelerator + IOSurface; hará *flip* de superficies al scanout (F3) |
+
+Así lo hace también el fork: `NVRMFB` es un `IOFramebuffer` sobre la tabla KAPI de su NVKMS (`kapiInit`,
+`submitConfig`, `flipToMemory` en `kexts/NVRMFB/fb/nvrm-fb.cpp`). NVGFramebuffer se escribe desde cero, sin copiar
+código del fork (PolyForm NC), y sin sus parches a NVKMS.
+
+Los objetivos de Isaac y dónde se cumplen:
+
+| objetivo | dónde se resuelve | fase |
+|---|---|---|
+| conectores por VBIOS DCB | GSP-RM + NVKMS (`getDisplays`, `getConnectorInfo`); oráculo DCB propio sobre un volcado de VBIOS para comprobarlo | F1 / F1b |
+| EDID y resolución nativa | NVKMS lee y analiza el EDID; `nvgfb_modes_finish` elige el modo preferido del EDID | F1 |
+| HDMI y DisplayPort | NVKMS (link training, FRL, DSC); NVGFramebuffer solo elige | F1 (uno), F2 (ambos) |
+| scanout desde VRAM | `allocateMemory(SCANOUT, vidmem, pitch, sin caché de pantalla)` + `createSurface` | F1 |
+| vblank | `registerVblankIntrCallback` (interrupción RG line real, sin temporizadores) | F1 |
+| page flipping | `applyModeSetConfig` solo con la superficie del plano primario + evento `FLIP_OCCURRED` | F1 (doble búfer), F3 (IOSurface) |
+| hotplug | eventos `DPY_CHANGED` / `DYNAMIC_DPY_CONNECTED` → reenumerar → interrupción de conexión de IOFramebuffer | F1 |
+| altas frecuencias | todo modo válido de NVKMS se ofrece con su refresco exacto (mHz); el nativo de 144/165 Hz se arranca tal cual | F1 |
+| VRR, HDR, multimonitor | `vrrEnabled`, `hdrInfoFrame`/`olut`, un `IOFramebuffer` por cabezal | F4+ |
+
+## 2. Contrato con NVGDisplay (acordado con ese hilo el 2026-12-04)
+
+1. **Interfaz = `nvkms-kapi.h` 620.70.06 sin cambios.** NVGDisplay define `nvKmsKapiGetFunctionsTable` (como
+   `nvidia-modeset-linux.c`: comprueba `versionString` y llama a `nvKmsKapiGetFunctionsTableInternal`).
+   NVGFramebuffer enlaza contra el bundle `com.theformidable.xnu-nvg.NVGDisplay` por `OSBundleLibraries`.
+2. **Nub por GPU `NVGDisplayDevice`**, hijo de `XnuNvgRM`, con `nvg-gpu-id`, `nvg-kapi-version = "620.70.06"` y
+   `nvg-display-abi = 1`. NVGFramebuffer hace *match* con `IOProviderClass = NVGDisplayDevice`.
+3. **Glue fuera del núcleo NVKMS:** `nvg_display_mem_bar1(dev, mem, &phys, &len)` da el rango físico BAR1 de una
+   asignación de vidmem (WindowServer necesita un `IODeviceMemory`). Falla si no es vidmem o no cabe en BAR1.
+   Más adelante: I2C/DDC (brillo/DDC-CI) y ELD (audio HDMI/DP).
+4. **Contextos:** `eventCallback` llega en el hilo de trabajo de NVKMS, contexto de proceso, **sin** el lock global;
+   el callback de vblank llega en ese hilo **con** el lock tomado (no se puede llamar a KAPI desde él). Ninguno llega
+   en un filtro de interrupción. NVGFramebuffer solo cuenta y hace `thread_call_enter` desde ambos.
+5. **Consola:** NVGRM rellena `vtFbBaseAddress/vtFbSize` con el GOP (PE_Video); NVGFramebuffer llama a
+   `framebufferConsoleDisabled` cuando su scanout ya está en pantalla.
+
+Lo que **no** usamos del fork y por qué no hace falta:
+
+| parche del fork | sustituto sin tocar NVKMS |
+|---|---|
+| `610-display-completion` (`getFlipPendingStatus`, que 620 declara pero no pone en la tabla) | evento `NVKMS_EVENT_TYPE_FLIP_OCCURRED`, como `nvidia-drm` |
+| `620-color-range` | `colorFormat`/`colorBpc` oficiales; rango de color: pendiente (F4), sin parche |
+| `615-viewport-scaling` (HiDPI escalado) | F2: escalar en NVGFramebuffer con el escalador del cabezal solo si KAPI oficial lo permite; si no, modos HiDPI a tamaño nativo (decisión pendiente, ver §7) |
+| `620-yuv420-hw` | F4 (HDMI 4K60 por adaptador); no afecta a la RTX 5050 por DP |
+
+## 3. Estructura del código (`kernel/nvgfb/`)
+
+| fichero | qué |
+|---|---|
+| `include/nvgfb_core.h`, `src/nvgfb_core.c` | núcleo portable en C, sin IOKit: tabla KAPI, apertura del dispositivo, enumeración y diff de hotplug, lista de modos (orden, nativo, deduplicado, sin entrelazados), búferes de scanout, peticiones de mode set / flip / DPMS al estilo de `nvidia-drm` (CSC identidad, plano primario opaco 1:1, capas extra apagadas explícitamente), contabilidad de *flips*, bloques de EDID, conversión a `IODetailedTimingInformationV2` |
+| `src/NVGFramebuffer.cpp` | subclase de `IOFramebuffer`: work loop + command gate, callbacks KAPI, apertura BAR1, modos, DPMS, EDID/DDC, interrupciones VBL y de conexión |
+| `include/nvgfb_provider.h` | de dónde sale la tabla KAPI: NVGDisplay (objetivo) o el puente del fork (validación) |
+| `kext/Info.plist.in`, `src/nvgfb_kmod.c`, `build_kext.sh` | bundle del kext (solo en el Mac; compila y enlaza, no instala ni carga) |
+| `host/run_host_tests.sh`, `host/test_core.c` | pruebas de host con ASan/UBSan contra las cabeceras oficiales (y contra la del fork) |
+
+Las peticiones KAPI (~17 KB por `RequestedModeSetConfig`) viven en `struct nvgfb_dev` (IOMallocZero), nunca en la
+pila del kernel.
+
+## 4. Dos compilaciones, nunca mezcladas
+
+| compilación | proveedor | cabecera KAPI | para qué |
+|---|---|---|---|
+| **target** | `NVGDisplayDevice` | oficial 620.70.06 | el producto, sobre NVGRM + NVGDisplay |
+| **bridge** | `NVRMDisplay` (NVRM del fork) | copia de la oficial + solo el trozo de cabecera de `620-color-range.patch` | validar NVGFramebuffer en hardware **antes** de que NVGRM y NVGDisplay arranquen |
+
+Medido en la nube (`host/run_host_tests.sh` con el árbol del fork): el NVKMS del fork usa
+`NvKmsKapiHeadModeSetConfig` de 296 bytes frente a 288 en la oficial (`RequestedModeSetConfig` 16936 frente a
+16904). Un kext compilado con la cabecera oficial y cargado sobre el NVKMS del fork le pasaría peticiones
+desalineadas. Por eso el puente se compila con la cabecera del fork y el objetivo con la oficial.
+
+## 5. Fases
+
+| fase | contenido | validación |
+|---|---|---|
+| **F0** (este PR) | núcleo + IOFramebuffer + bundle + pruebas de host | nube: 83/83 con cada cabecera. **Sin compilar aún en el Mac** |
+| **F1** puente | una pantalla, modo nativo, scanout en VRAM dibujado por CPU (WindowServer sin aceleración), vblank, hotplug, DPMS, EDID | física, entrada USB (§6) |
+| F1b oráculo DCB | parser DCB 4.x propio (nube) sobre un volcado de la VBIOS de la RTX 5050; contrasta lo que NVKMS lista (DP-1..3 + HDMI-A-1 según #189) | nube + volcado de solo lectura |
+| F1 objetivo | lo mismo sobre NVGRM + NVGDisplay | física, en la ventana K1 que ya agrupa el hilo de primer arranque |
+| F2 | cambio de modo desde Preferencias, todos los refrescos (144/165 Hz), HDMI y DP en la misma tarjeta, gamma por OLUT, cursor por hardware | física |
+| F3 | *flip* de IOSurfaces de NVGAccelerator al plano primario (API de kernel entre los dos kexts) | física, con NVGAccelerator |
+| F4 | NVGAGDC (sustituto de NVRMAGDC, solo cuando haya acelerador), VRR, HDR, rango de color, multimonitor | física |
+
+NVRMAGDC: el fork lo crea solo cuando su acelerador arrancó; WindowServer lee el comando 0x980 para saber cuántas
+tuberías de pantalla montar, y su propia guía dice que el escritorio funciona sin él. Por eso va en F4, detrás de
+NVGAccelerator, y se escribirá a partir del comportamiento observado (censo), no del encabezado reconstruido del fork.
+
+## 6. Prueba física agrupada F1 (puente), para el coordinador
+
+Objetivo: primera imagen de NVGFramebuffer sobre la RTX 5050 sin NVRMFB. El arranque normal no cambia.
+
+- **Dónde:** entrada OpenCore en el USB (como uvmexp4), `-v`, actualizando solo kexts. `NVGFramebufferBridge.kext`
+  inyectado desde el USB (`Kernel → Add`); nunca en `/Library/Extensions`.
+- **boot-args de esa entrada:** los normales **sin** `nvfb=1` (NVRMFB no arranca: su `start` lo exige) y **sin**
+  `nvaccel=1` (sin acelerador del fork que dependa de NVRMFB), **más** `nvgfb=1`. NVRMBootFB no interviene
+  (solo actúa con NVRM apagado). Prioridad de *match* 900 < 1000 de NVRMFB.
+- **SSH** activo antes de la prueba; recogida: `log show --predicate 'sender == "NVGFramebufferBridge"' --last boot`,
+  `ioreg -l -w0 -c NVGFramebuffer`, `system_profiler SPDisplaysDataType`, foto de la pantalla.
+- **Criterios (todos con evidencia):**
+  1. `NVGFB: lit: ... 2560x1440 @ 165.000 Hz` (o el nativo real del monitor) y la imagen en el monitor.
+  2. `system_profiler` muestra la resolución y el refresco nativos.
+  3. Desconectar y reconectar el cable: líneas `hotplug:` y la imagen vuelve.
+  4. Reposo de pantalla (`pmset displaysleepnow`) y despertar: `DPMS off/on`.
+  5. `vblank callback on head N: registered` y contador creciente (propiedad de ioreg en F1).
+- **Vuelta atrás:** elegir la entrada normal en OpenCore. Si la entrada USB no da imagen, SSH sigue disponible.
+
+## 7. Decisiones abiertas
+
+- **HiDPI escalado sin `615-viewport-scaling`:** con la KAPI oficial el plano primario a 1:1 no escala. Propuesta:
+  en F2 probar en la RTX 5050 si `applyModeSetConfig` oficial acepta `srcWidth != dstWidth` en el plano primario.
+  Si no, ofrecer solo modos HiDPI cuyo tamaño de escritorio sea el nativo. Se decidirá con datos.
+- **Gamma:** F1 devuelve *unsupported* en vez de fingir que aplica una tabla. F2 la implementa con la OLUT de KAPI.
+
+## 8. Reglas
+
+No se simula nada: sin vblank por temporizador, sin gamma fingida, sin modos inventados (solo los que NVKMS da
+por válidos). No se parchea NVKMS ni librerías NVIDIA. No se toca WindowServer. Nada se declara operativo sin la
+prueba física correspondiente. Las pruebas de host usan un doble de prueba de KAPI y solo demuestran el uso correcto
+de la interfaz.
