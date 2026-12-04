@@ -21,6 +21,8 @@ class NVGDisplayDevice : public IOService {
 public:
     bool start(IOService *provider) override;
     void stop(IOService *provider) override;
+    IOReturn callPlatformFunction(const OSSymbol *functionName, bool waitForFunction,
+                                  void *param1, void *param2, void *param3, void *param4) override;
 };
 
 OSDefineMetaClassAndStructors(NVGDisplayDevice, IOService)
@@ -51,6 +53,19 @@ bool NVGDisplayDevice::start(IOService *provider)
 void NVGDisplayDevice::stop(IOService *provider)
 {
     IOService::stop(provider);
+}
+
+/* D-D12: NVGFramebuffer (auxiliary collection, cannot link against NVGDisplay) asks the nub for the KAPI entry
+ * points: callPlatformFunction("nvgDisplayPointers", false, struct nvgd_display_ptrs *, 0, 0, 0). */
+IOReturn NVGDisplayDevice::callPlatformFunction(const OSSymbol *functionName, bool waitForFunction,
+                                                void *param1, void *param2, void *param3, void *param4)
+{
+    if (functionName != nullptr && functionName->isEqualTo("nvgDisplayPointers")) {
+        if (!module_started || param1 == nullptr)
+            return kIOReturnNotReady;
+        return nvgd_display_ptrs_fill((struct nvgd_display_ptrs *)param1) ? kIOReturnSuccess : kIOReturnUnsupported;
+    }
+    return IOService::callPlatformFunction(functionName, waitForFunction, param1, param2, param3, param4);
 }
 
 /* The kext's start and stop routines (kmod_info, set by the bundle build). NVKMS loads once for every GPU, as

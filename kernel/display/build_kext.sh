@@ -170,7 +170,7 @@ big=$(awk '$1>4096' "$O/frames.txt" | wc -l | tr -d ' ')
 # repository; a missing NVGRM dependency alone is reported, not counted as a failure (OpenCore injects both)
 if command -v kmutil >/dev/null; then
   kmutil print-diagnostics -p "$B" -r "$G" -a x86_64 > "$O/diagnostics.txt" 2>&1; rc=$?
-  say "check kmutil print-diagnostics (NVGRM from $G): rc $rc, $(grep -m1 '^Dependencies:' "$O/diagnostics.txt" || echo 'Dependencies: ?') (diagnostics.txt, no staging, no load)"
+  say "check kmutil print-diagnostics (NVGRM from $G): rc $rc, $(grep -m1 '^Dependencies:' "$O/diagnostics.txt" || { grep -q 'xnu-nvg.NVGRM.*not found' "$O/diagnostics.txt" && echo 'Dependencies: not checked (NVGRM not installed; the symbol check above stands)'; } || echo 'Dependencies: ?') (diagnostics.txt, no staging, no load)"
 elif command -v kextutil >/dev/null; then
   kextutil -n -t -print-diagnostics -d "$RMK" "$B" > "$O/kextutil.txt" 2>&1
   say "check kextutil -n -t (NVGRM as dependency): rc $? (kextutil.txt, no load)"
