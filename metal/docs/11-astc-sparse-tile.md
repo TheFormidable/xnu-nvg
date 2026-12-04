@@ -78,25 +78,25 @@ Las sparse textures y los sparse heaps de Metal (tier 1) tienen respaldo complet
 | `MTLHeapTypeSparse`, de tamaño múltiplo de `sparseTileSizeInBytes`, almacenamiento private | `VkDeviceMemory` como reserva de páginas de 64 KiB | viable |
 | textura creada en el heap sparse, sin memoria al crearla | `VkImage` con `SPARSE_BINDING` y `SPARSE_RESIDENCY`; `sparseResidencyImage2D/3D` y 2 a 16 muestras a 1 | viable |
 | `MTLSparsePageSize` 16, 64 o 256 KiB (macOS 13); `MTLHeapDescriptor.sparsePageSize`, 16 KiB por defecto | la GMMU mapea memoria de vídeo sparse en páginas grandes de 64 KiB; vfd rechaza las de 4 KiB | 64 nativo; 256 como cuatro páginas de 64 KiB contiguas mapeadas juntas; 16 no soportado |
-| `sparseTileSizeWithTextureType:…`, `convertSparsePixelRegions…` | `residencyStandard2DBlockShape`, `Standard2DMultisampleBlockShape` y `Standard3DBlockShape` a 1; granularidad por formato pendiente de sonda | viable; las formas por formato se miden en S1 |
+| `sparseTileSizeWithTextureType:…`, `convertSparsePixelRegions…` | `residencyStandard2DBlockShape`, `Standard2DMultisampleBlockShape` y `Standard3DBlockShape` a 1; medido: RGBA8 128x128, RGBA16F 128x64, RGBA32F 64x64, BC7 256x256, BC1 512x256 y RGBA8 3D 32x32x16 | viable |
 | `updateTextureMapping(s)` en `MTLResourceStateCommandEncoder`, con map y unmap en orden de codificación | `vkQueueBindSparse`; las familias de colas 0, 1 y 2 tienen el bit sparse | viable; obliga a partir el command buffer (ver abajo) |
 | `firstMipmapInTail`, `tailSizeInBytes` | `imageMipTailFirstLod` e `imageMipTailSize`; `residencyAlignedMipSize` a 0 | viable |
 | leer una región sin mapear devuelve ceros | `residencyNonResidentStrict` a 1 | coincide |
 | `sparse_sample` y `sparse_color` con estado de residencia | `shaderResourceResidency` y `shaderResourceMinLod` a 1; air2nvvm ya adapta el retorno `{<4 x T>, i8}` (`air2nvvm.cpp:396`); gpucomp tiene builtins `nvvm_sparse_tex_*` | falta validarlo en GPU |
 | `sparseTextureTier` tier 2 (macOS 26): contadores por tile con `getTextureAccessCounters`, estimados a partir de fallos de caché | no hay contadores por tile. `VK_NV_shader_image_footprint` da la huella en el shader, que no es lo mismo | **no soportado**: las texturas informan tier 1 |
 | Metal 4: `MTL4CommandQueue updateMappings` con heap de tipo placement (macOS 26) | la misma ruta de bind | fase posterior; `familySupportsMTL4PlacementSparse` está a 0 |
-| sparse depth attachments | depende de la sonda por formato | pendiente de S1 |
+| sparse depth attachments | D32F y D16 en 2D sí (128x128 y 256x128); profundidad MSAA no | viable sin MSAA |
 
 Fuentes de Apple: [creating sparse heaps](https://developer.apple.com/documentation/metal/creating-sparse-heaps-and-sparse-textures), [assigning memory](https://developer.apple.com/documentation/metal/assigning-memory-to-sparse-textures), [MTLSparsePageSize](https://developer.apple.com/documentation/metal/mtlsparsepagesize), [tier 2](https://developer.apple.com/documentation/metal/mtltexturesparsetier/tier2), [access counters](https://developer.apple.com/documentation/metal/estimating-how-often-a-texture-region-is-accessed).
 
 ### Qué falta
 
-1. **vfd solo admite el patrón del heap de shaders del ICD.** Hay tres límites:
+1. **vfd solo admite el patrón del heap de shaders del ICD.** La ventana del 2026-12-04 encontró un límite anterior a los otros tres: vfd rechazaba la reserva de VA de toda imagen sparse de color, así que vkCreateImage devolvía -2. Es una reserva NVOS32 TEXTURE con ancho, alto y, en MSAA, el número de muestras. Está corregido en el PR #19 y falta confirmarlo en una segunda ventana. La segunda ventana mostró que los tres límites siguientes son del camino NVOS46, que vkQueueBindSparse no usa; siguen valiendo para los binds NVOS46 sueltos:
    - Cada bind tiene que mapear una asignación física entera desde el offset 0 (`vfd.c`, `worker_sparse_map_locked`: `arg->offset` distinto de 0 devuelve 95). Un heap sparse de Metal es una sola reserva física de la que salen páginas con offsets distintos.
    - La tabla admite 256 binds por raíz (`DISCOVERY_SPARSE_BIND_MAX`, `vfd.c:31`). Una textura de 16k² en RGBA8 tiene 16.384 tiles en el nivel 0.
    - Cada reserva sparse tiene un máximo de 4 GiB (`NVG_WORKER_SPARSE_VA_MAX`, `rm_root.h:129`).
 
-   La solución es admitir offsets físicos alineados a 64 KiB dentro de una asignación propia, sustituir la tabla fija por una de intervalos sin límite fijo, y subir el límite de la reserva con su prueba. Se mantienen intactas las comprobaciones de propiedad, solapamiento y rollback.
+   El ICD hace sus binds sparse con NV00FE\_CTRL\_CMD\_SUBMIT\_OPERATIONS sobre su memory mapper, con offsets físicos libres y hasta 4096 operaciones por envío. vfd lo admite desde el PR #19 validando cada operación. El tope de 4 GiB por reserva queda pendiente para texturas mayores.
 2. **La declaración se contradice.** El getter público `sparseTileSizeInBytes` responde 65536, pero `familySupportsSparseTextures` y `familySupportsSparseHeaps` están a 0. Hay que averiguar qué declaración del dispositivo activa esas familias, la misma pregunta abierta de [family-answers.md](https://github.com/TheFormidable/xnu-nvg/blob/stage145-metal-proprietary/metal/docs/spec/family-answers.md) §3. Hasta que pase la prueba, las dos tablas tienen que decir no.
 3. **Orden en la GPU.** Metal ordena el encoder de estado de recursos con los encoders del mismo command buffer. NVGMetal tiene que cortar el envío en ese punto: el trabajo previo señala un semáforo timeline, `vkQueueBindSparse` lo espera y señala otro, y el resto del command buffer espera ese segundo. `MTLFence` usa los mismos semáforos.
 4. **MetalTest** prueba sparse por familia Apple (deficiencia 7). Tiene que probarlo por capacidad: crear el heap, mapear, rellenar, muestrear con residencia, desmapear y comprobar ceros.
@@ -177,6 +177,24 @@ Una ventana corta, de unos 10 minutos con la compilación, en una carpeta propia
 
 Si P3 o P4 dan rechazo, es el resultado esperado. Confirma los límites de vfd y deja en el registro las peticiones exactas del ICD (`NVG_WORKER_SPARSE_MAP_NATIVE`) para el cambio de vfd.
 
+### Resultado de la primera ventana (2026-12-04)
+
+La guarda salió limpia en las tres pasadas: WindowServer siguió en el PID 204 y ningún contador de fallos cambió. Los registros están en `/mnt/project-files/astc-sparse-tile-mac1.tgz`.
+
+- **P1 completó la medida.** Todos los formatos de color y BC tienen formas de bloque estándar de 64 KiB, en 2D, en 3D y en MSAA de color (2, 4 y 8 muestras). La profundidad admite sparse en 2D, pero no en MSAA. Las imágenes BC no admiten MSAA, como es normal. Ningún formato ASTC tiene features ni admite imagen sparse.
+- **P2 a P4 se pararon al crear la imagen.** `vkCreateImage` devolvió -2 en todas las imágenes de color; solo la de profundidad D32F se creó. La causa es vfd, que rechazó con 95 la reserva de VA tipada: NVOS32 TEXTURE, flags 0x40ac10d, attr 0x1020004 o 0x902000x, con ancho y alto. vfd solo admitía esas dimensiones en DEPTH, y rechazaba el campo AA\_SAMPLES (0x9020034 en la imagen de 4 muestras).
+- **Arreglo en el PR #19.** TEXTURE tipada admite ahora ancho y alto (hasta 32768) y las muestras 2, 4, 4\_ROTATED y 8. Siguen rechazados 6, 16, los modos VIRTUAL y las muestras en DEPTH. La prueba host `RM_WORKER_ICD_SPARSE_TEXTURE_VA_FIXTURE` lo cubre, y `test_abi_runtime.sh` pasa en Linux.
+- **Siguiente paso.** Una segunda ventana con los mismos pasos 2 a 4, para que P2 mida colas de mipmaps y P3 y P4 lleguen a los binds.
+
+### Resultado de la segunda ventana (2026-12-04)
+
+La guarda volvió a salir limpia. Los registros están en `/mnt/project-files/astc-sparse-tile-mac2.tgz`.
+
+- **P1 y P2 completos.** Se crean las imágenes sparse de color, D32F y MSAA x4. La cola de mips empieza en el mip 8 para RGBA8 16384² (64 KiB), en el 7 para RGBA16F, en el 6 para BC7 y en el 5 para BC1 y 3D.
+- **P3 y P4 devolvieron -4 (DEVICE\_LOST).** La causa no era NVOS46. `vkQueueBindSparse` del ICD envía `NV00FE_CTRL_CMD_SUBMIT_OPERATIONS` (0xfe0101, 229392 bytes) a su `NV_MEMORY_MAPPER`, y vfd rechazaba ese control con 95. El ICD convierte el rechazo en DEVICE\_LOST en lugar de un error limpio.
+- **Arreglo en el PR #19.** vfd admite el envío en un mapper propio y revisa cada operación antes de RM. MAP: de una reserva sparse propia a una asignación física propia, granular a 64 KiB y dentro de ambas. Puede llevar offset físico distinto de 0, sigue la regla de flags sparse de NVOS46 y lleva kindOverride 0. UNMAP: flags 0. WAIT y SIGNAL los valida RM contra la superficie del mapper. NOP y tipos desconocidos se rechazan. El array nativo se reconstruye con los campos nombrados, así que el relleno de la unión no sale del proceso. Lo cubre la prueba host `RM_WORKER_MEMORY_MAPPER_SUBMIT_FIXTURE`.
+- **Siguiente paso.** Una tercera ventana con P3 y P4.
+
 ## Plan y decisiones
 
 El trabajo cabe en cuatro fases. Tres son casi todo nube. La quinta solo existe si Isaac elige emular ASTC. En total son de 4 a 6 semanas sin esa fase y cuatro ventanas de GPU cortas.
@@ -185,7 +203,7 @@ El trabajo cabe en cuatro fases. Tres son casi todo nube. La quinta solo existe 
 | --- | --- | --- | --- | --- |
 | F0 | rechazo limpio de ASTC y tile: diagnóstico de `air.imageblock` y de las funciones de tile en air2nvvm, validación en NVGMetal, regresión en `check_caps`, MetalTest por capacidad | nube y una pasada de MetalTest `extra` | 3 a 5 días | `extra` da UNSUPPORTED por capacidad con motivo, y la guarda queda limpia |
 | F1 | sondas sparse P1 a P4 | ventana de unos 10 minutos | hecho en la nube; queda la ventana | tablas P1 y P2 guardadas y resultado de P3 y P4 |
-| F2 | vfd: binds con offset físico, tabla de intervalos, límite de la reserva; pruebas host en `test_rm_register.c` | nube y una ventana | 3 a 5 días | P3 y P4 pasan, guarda limpia |
+| F2 | vfd: binds sparse por el memory mapper del ICD (hecho en el PR #19), límite de la reserva; pruebas host en `test_rm_register.c` | nube y una ventana | 3 a 5 días | P3 y P4 pasan, guarda limpia |
 | F3 | NVGMetal sparse tier 1: heap, textura, encoder de estado con corte de envíos, cola de mipmaps, consultas de tamaño, `sparse_sample` en air2nvvm, sonda de familia en el Mac, prueba de MetalTest | nube y dos ventanas | 1 a 2 semanas | prueba sparse de MetalTest pasa, las dos tablas coinciden y el claim pasa a `on` |
 | F4 | solo si Isaac la elige: emulación ASTC opcional por app | nube y una ventana | 2 a 3 semanas | conformidad bit a bit con astcenc y memoria medida |
 
