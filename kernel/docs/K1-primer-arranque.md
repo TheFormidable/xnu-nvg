@@ -308,3 +308,14 @@ lectura. En cada arranque sin `xnvg=1` sale al momento. En un arranque K1 guarda
 NVGDisplayDevice (nvg-log, nvg-console, nvg-rm-calls, nvg-bar1-live), NVGAControl, framebuffers y pantallas, las
 variables xnvg de la NVRAM y el log del kernel filtrado. No abre la GPU, no carga nada y no escribe en la NVRAM. Se
 quita con `install.sh remove`.
+
+### D-K30. Qué consola le damos al RM
+
+El RM solo conserva la imagen de la consola GOP a través de BAR1 si `nv_get_screen_info` devuelve una consola cuyo
+inicio es exactamente la base de BAR1 (`osinit.c`, `bPreserveBar1ConsoleEnabled = fbBaseAddress == nv->fb->cpu_address`).
+Si devuelve BAR2+16M o nada, BAR1 queda entera como espacio virtual y lo que escriba el sistema en la dirección de la
+consola deja de llegar a la pantalla. La línea del RM que lo confirma ("preserving console BAR1 mapping") es de nivel
+INFO y no sale en un build de producción, así que la capa registra ella misma la respuesta, una vez por GPU y a nivel de
+error: `NVRM: console: phys … WxH pitch …; BAR1 … BAR2 …: <veredicto>`, más la miga `console`. El autodump la recoge
+con el resto de líneas NVRM. En el Mac aún hay que comprobar que `PE_Video.v_baseAddr` (vía `getConsoleInfo`) es la
+dirección física de BAR1 (0x840000000 en la 5050) cuando el RM pregunta.
