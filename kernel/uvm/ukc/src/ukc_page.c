@@ -197,7 +197,7 @@ struct page *ukc_alloc_contig(gfp_t gfp, unsigned int order, phys_addr_t phys_ma
     for (i = 0; i < npages; i++) page_init(c, i, phys + i * PAGE_SIZE);
     c->pages[0].ukc_order = order;
     c->pages[0].ukc_kind = CHUNK_PAGES;
-    if (gfp & __GFP_ZERO) memset(kva, 0, npages * PAGE_SIZE);
+    /* __GFP_ZERO: nvxnu_kpi_mem_alloc hands out zeroed memory (D-K40) */
     index_insert(c);
     return &c->pages[0];
 fail:
@@ -355,15 +355,20 @@ void *__vmalloc(unsigned long size, gfp_t gfp)
     c->mem = nvxnu_kpi_mem_alloc(npages * PAGE_SIZE, PAGE_SIZE, 0, ~0ULL, NVXNU_CACHE_WB, &kva);
     if (!c->mem) { kfree(c); goto fail; }
     c->kva = (unsigned long)kva;
-    for (i = 0; i < npages; i++) {
-        unsigned long long phys;
-        if (nvxnu_kpi_mem_phys(c->mem, i * PAGE_SIZE, &phys) != 0) { nvxnu_kpi_mem_free(c->mem); kfree(c); goto fail; }
-        page_init(c, i, phys);
-        c->pages[i].ukc_head = &c->pages[i];   /* vmalloc pages are separate order-0 pages */
-        atomic_set(&c->pages[i]._refcount, 1);
+    /* One physical lookup per contiguous run: per page, XNU walks each run to its end every time (D-K40). */
+    for (i = 0; i < npages; ) {
+        unsigned long long phys, run;
+        if (nvxnu_kpi_mem_phys_run(c->mem, i * PAGE_SIZE, &phys, &run) != 0 || run < PAGE_SIZE) {
+            nvxnu_kpi_mem_free(c->mem); kfree(c); goto fail;
+        }
+        for (; run >= PAGE_SIZE && i < npages; run -= PAGE_SIZE, phys += PAGE_SIZE, i++) {
+            page_init(c, i, phys);
+            c->pages[i].ukc_head = &c->pages[i];   /* vmalloc pages are separate order-0 pages */
+            atomic_set(&c->pages[i]._refcount, 1);
+        }
     }
     c->pages[0].ukc_kind = CHUNK_VMALLOC;
-    if (gfp & __GFP_ZERO) memset(kva, 0, npages * PAGE_SIZE);
+    /* __GFP_ZERO: nvxnu_kpi_mem_alloc hands out zeroed memory (D-K40) */
     index_insert(c);
     return kva;
 fail:
