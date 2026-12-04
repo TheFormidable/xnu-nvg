@@ -674,13 +674,13 @@ int nvxnu_kpi_k1_level(void)
  * returning once all have run it. Not declared by the SDK's public headers. */
 extern void mp_rendezvous_no_intrs(void (*action_func)(void *), void *arg);
 
-/* Linux's signal_pending / fatal_signal_pending of current: a signal pending for the calling thread or its process and
- * not blocked by the thread (vfs_context_issignal: proc_pendingsignals of the context's process). A kernel thread
- * belongs to kernproc, which never has one. */
+/* Linux's signal_pending / fatal_signal_pending of current: a signal pending for the calling process and not blocked
+ * (proc_issignal: proc_pendingsignals of the process, com.apple.kpi.bsd). A kernel thread belongs to kernproc (pid 0),
+ * which never has one. Not vfs_context_current: kmutil resolves it from kpi.private as well as kpi.unsupported. */
 int ukc_kpi_signal_pending(int fatal_only)
 {
     sigset_t mask = fatal_only ? sigmask(SIGKILL) : (sigset_t)~0u;
-    return vfs_context_issignal(vfs_context_current(), mask) != 0 ? 1 : 0;
+    return proc_issignal(proc_selfpid(), mask) != 0 ? 1 : 0;
 }
 
 /* on_each_cpu(fn, arg, 1): thread context, interrupts enabled (ukc checks might_sleep before calling). */
