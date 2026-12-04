@@ -102,7 +102,7 @@ Datos: `kernel/inventory/ogkm-620.70.06-rm-undefined.{txt,csv}`, regenerables co
 |---|---|---|
 | implementar | 221 | `os_*`/`nv_*` relevantes en una GPU de escritorio, con las reglas de §1-§3 |
 | stub honesto | 70 | Tegra/SoC, P2P, vGPU, cgroups, NUMA, computación confidencial y UVM. Tienen que existir y devolver `NV_ERR_NOT_SUPPORTED`/`NV_FALSE`, nunca fingir la función. **60 de ellos el inventario los había dado por "no aplica", pero el RM sí los referencia** |
-| criptografía | 71 | `libspdm_*` (SHA, HMAC, HKDF, AES-GCM, EC, RSA, X.509). En Linux salen de la API crypto del kernel (`kernel-open/nvidia/libspdm_*.c`). En XNU no hay una API crypto pública para kexts: **D-K15**, implementarlos sobre mbedTLS 3.6.2, que ya viene en `src/common/mbedtls`. Solo los usa SPDM, es decir, la atestación de computación confidencial |
+| criptografía | 71 | `libspdm_*` (SHA, HMAC, HKDF, AES-GCM, EC, RSA, X.509). En Linux salen de la API crypto del kernel (`kernel-open/nvidia/libspdm_*.c`). En XNU no hay una API crypto pública para kexts: **D-K15**, implementarlos sobre mbedTLS 3.6.2 (Apache-2.0). Es la versión que nombra el Makefile del RM (`NV_USE_MBEDTLS`), pero no viene en la publicación abierta, así que habría que traerla aparte. Solo los usa SPDM, es decir, la atestación de computación confidencial. Si en uso real no se llaman, la alternativa es dejarlos como stubs honestos y medirlo en K1 |
 | NVSwitch/NVLink | 52 | `nvswitch_os_*`, `nvlink_*`: sin hardware de fabric en este equipo, así que son stubs honestos |
 | compilador | 13 | `__x86_indirect_thunk_*` (retpolines de los flags de Linux); el build XNU cambia el flag |
 | constantes | 4 | tamaño y máscara de página |
