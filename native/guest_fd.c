@@ -496,7 +496,19 @@ int nvg_guest_setfd(int fd,int flags){
     if(ok)table[fd].cloexec=flags;
     pthread_mutex_unlock(&lock);return ok?0:fail(9);
 }
+/* NVG_FD_TRACE=1 (diagnostics of resource release): every guest pipe made and every guest pipe end closed, with the
+ * guest caller's return address (module and offset are resolved offline from the NVG_INPROC "mapped" lines). */
+static int fd_trace_on(void){static int on=-1;if(on<0){const char *e=getenv("NVG_FD_TRACE");on=e&&e[0]=='1'&&!e[1];}return on;}
+static void fd_trace(const char *op,int a,int b,const void *caller){
+    int saved=errno;fprintf(stderr,"NVG_FD op=%s fd=%d fd2=%d caller=%p\n",op,a,b,caller);fflush(stderr);errno=saved;
+}
 int nvg_guest_close(int fd){
+    if(fd_trace_on()){
+        pthread_mutex_lock(&lock);int h=live(fd)&&table[fd].kind==HOST?table[fd].host:-1;pthread_mutex_unlock(&lock);
+        struct stat st;int saved=errno;
+        if(h>=0&&!fstat(h,&st)&&S_ISFIFO(st.st_mode))fd_trace("close_pipe",fd,-1,__builtin_return_address(0));
+        errno=saved;
+    }
     pthread_mutex_lock(&lock);
     if(!live(fd)){pthread_mutex_unlock(&lock);return fail(9);}
     if(table[fd].claimed){pthread_mutex_unlock(&lock);return fail(16);}
@@ -791,7 +803,9 @@ int nvg_guest_pipe2(int out[2],int flags){
     int ge=*nvg_errno_location();
     close_native(p[0]);close_native(p[1]);
     if(a<0||b<0){if(a>=0)nvg_guest_close(a);return fail(ge);}
-    out[0]=a;out[1]=b;return 0;
+    out[0]=a;out[1]=b;
+    if(fd_trace_on())fd_trace("pipe2",a,b,__builtin_return_address(0));
+    return 0;
 }
 int64_t nvg_guest_lseek(int fd,int64_t offset,int whence){
     if(whence<0||whence>2)return fail(22);
