@@ -26,7 +26,7 @@ Cada ejecución da cuatro columnas que nunca se mezclan:
 
 ## 2. Por dónde llega un juego a DLSS en este Mac
 
-En el Mac (Intel x86_64, macOS 26.7.3) no hay ningún juego instalado que use DLSS: Asphalt 8+, Angry Birds Reloaded
+En el Mac (hackintosh x86_64 con AMD Ryzen 5 5500, macOS 26.7.3) no hay ningún juego instalado que use DLSS: Asphalt 8+, Angry Birds Reloaded
 y sklauncher (Minecraft). Ningún juego de macOS llama a NGX. Hay dos rutas posibles:
 
 **R1. MetalFX → DLSS dentro de NVGMetal (juegos de Mac).** macOS 26 trae en MetalFX tres objetos que corresponden uno
@@ -41,7 +41,7 @@ a uno a lo que ya validamos:
 MetalFX temporal ya funciona sobre NVGMetal con la implementación de Apple por shaders (censo SPI, `extra` PASS,
 `metal/docs/10`). El puente usaría NGX en lugar de esos shaders, solo si `supportsDevice:` y las entradas coinciden, y
 nunca fingiría un resultado. Ventaja: reutiliza lo validado y no toca el juego. Límite: los juegos de Mac que usan
-MetalFX suelen ser solo arm64, y este Mac es x86_64. Antes de escribir nada hay que encontrar un juego x86_64 que cree
+MetalFX suelen ser solo arm64, y este Mac es x86_64 (Ryzen). Antes de escribir nada hay que encontrar un juego x86_64 que cree
 un `MTLFXTemporalScaler` o un `MTLFXFrameInterpolator`; el censo SPI lo puede confirmar sin tocar nada.
 
 **R2. Juegos de Windows por Wine + DXVK/vkd3d-proton + nuestro ICD Vulkan + dxvk-nvapi (como en Linux).** Es la ruta
@@ -58,5 +58,9 @@ x86_64 con MetalFX; si no, R2, que es la que da catálogo. La elección es de Is
 - Este protocolo, para que las tablas de cualquier grupo usen las mismas columnas.
 - Comprobar en el arranque con NVGMetal: `MTLFXTemporalScalerDescriptor supportsDevice:` y
   `MTLFXFrameInterpolatorDescriptor supportsDevice:` sobre nuestro dispositivo (solo lectura, sin GPU).
-- Nativo: Asphalt 8+ y la escena de MetalTest con la guarda de siempre, sin DLSS. Necesita la ventana exclusiva de FPS
-  del grupo Metal.
+- Nativo: `s148/fps/native-fps.sh TAG "Asphalt 8+" 30 60` (y lo mismo con cualquier app Metal). Lee los tiempos de
+  presentación del Metal Performance HUD de Apple (`MTL_HUD_ENABLED=1 MTL_HUD_LOG_ENABLED=1`, solo para ese lanzamiento
+  con `open --env`), descarta el calentamiento y da media, p50, p99, p99.9, FPS medio, 1 % low y 0,1 % low, más el
+  tiempo de GPU. Guarda: WindowServer y Xid antes y después. La escena de MetalTest ya tiene su propio informe
+  (`s145/metaltest-run.sh`). Necesita la ventana exclusiva de FPS del grupo Metal. Sin probar todavía: si la app ignora
+  las variables (sandbox), el resumen dice NO FRAMES en vez de inventar un número.
