@@ -18,6 +18,7 @@
 #include "nvgd_glue.h"
 #include "nvgd_display.h"
 #include "nvgd_fb.h"
+#include "nvgd_console.h"
 #include "nvgd_q.h"
 #include "nvxnu_kpi.h"
 #include <stdio.h>
@@ -387,12 +388,64 @@ static void test_bar1(void)
     CHECK(nvg_display_mem_bar1(&dev, &vid, &phys, &len) == NV_FALSE, "BAR1 refused after the module stops");
 }
 
+/* D-D14 console client (nvgd_console.c): the order of its KAPI calls and its states. The four KAPI calls are
+ * replaced by these doubles; nothing here stands for the RM, the GPU or NVKMS's console restore. */
+static char con_calls[64];
+static int con_n, con_alloc_fail_gpu, con_grab_fail_gpu, con_frees;
+static struct NvKmsKapiDevice con_devs[4];
+static int con_ndev;
+static void con_mark(char c) { if (con_n < 63) con_calls[con_n++] = c; }
+static struct NvKmsKapiDevice *dbl_alloc(const struct NvKmsKapiAllocateDeviceParams *p)
+{
+    con_mark('a');
+    if ((int)p->gpuId == con_alloc_fail_gpu || p->eventCallback == NULL || con_ndev == 4)
+        return NULL;
+    con_devs[con_ndev].gpuId = p->gpuId;
+    return &con_devs[con_ndev++];
+}
+static void dbl_free(struct NvKmsKapiDevice *d) { (void)d; con_mark('f'); con_frees++; }
+static NvBool dbl_grab(struct NvKmsKapiDevice *d) { con_mark('g'); return (int)d->gpuId != con_grab_fail_gpu; }
+static void dbl_release(struct NvKmsKapiDevice *d) { (void)d; con_mark('r'); }
+
+static void test_console(void)
+{
+    struct NvKmsKapiFunctionsTable dbl;
+
+    CHECK(nvgd_console_start(0x100) == NVGD_CONSOLE_OFF, "console off before the module starts");
+    CHECK(nvgd_console_init() == 0, "console client starts");
+    memset(&dbl, 0, sizeof(dbl));
+    dbl.allocateDevice = dbl_alloc; dbl.freeDevice = dbl_free;
+    dbl.grabOwnership = dbl_grab; dbl.releaseOwnership = dbl_release;
+    nvgd_console_test_set_kapi(&dbl);
+    con_alloc_fail_gpu = 0x200; con_grab_fail_gpu = 0x300;
+
+    CHECK(nvgd_console_start(0x100) == NVGD_CONSOLE_PENDING, "GPU 0x100: queued");
+    nvgd_console_test_flush();
+    CHECK(nvgd_console_state(0x100) == NVGD_CONSOLE_RESTORED && con_n == 3 && memcmp(con_calls, "agr", 3) == 0,
+          "allocateDevice, grabOwnership, releaseOwnership, in that order, on the console thread");
+    CHECK(nvgd_console_start(0x100) == NVGD_CONSOLE_RESTORED && con_n == 3, "a second nub start does nothing");
+    CHECK(nvgd_console_start(0x200) == NVGD_CONSOLE_PENDING, "GPU 0x200: queued");
+    nvgd_console_test_flush();
+    CHECK(nvgd_console_state(0x200) == NVGD_CONSOLE_FAILED && con_n == 4, "allocateDevice failure: no grab");
+    log_reset();
+    CHECK(nvgd_console_start(0x300) == NVGD_CONSOLE_PENDING, "GPU 0x300: queued");
+    nvgd_console_test_flush();
+    CHECK(nvgd_console_state(0x300) == NVGD_CONSOLE_FAILED && con_n == 6 && con_calls[5] == 'g',
+          "grabOwnership failure: no release");
+    CHECK(strstr(nvxnu_host_log, "grabOwnership failed") != NULL, "the failing step is logged");
+    CHECK(nvgd_console_state(0x999) == NVGD_CONSOLE_OFF, "unknown GPU: off");
+    nvgd_console_fini();
+    CHECK(con_frees == 2, "stop frees the two devices it allocated");
+    CHECK(nvgd_console_start(0x100) == NVGD_CONSOLE_OFF, "console off after the module stops");
+}
+
 int main(void)
 {
     test_queue();
     test_timers();
     test_module_start();
     test_bar1();
+    test_console();
     printf("NVGD host: %d passed, %d failed\n", pass, fail);
     return fail != 0;
 }
