@@ -738,7 +738,7 @@ static int uvm_translated(uint32_t token,uint32_t cmd,void *arg,const struct nvg
     unsigned char small[64],*p=x->size<=sizeof(small)?small:malloc(x->size);
     if(!p)return 12;
     int rc=uvm_copy(p,arg,x->size,1);
-    uint32_t guest_fd=0,guest_object=0,client=0;
+    uint32_t guest_fd=0,guest_object=0,client=0;int restore_client=0;
     if(!rc&&x->fd>=0){
         int32_t kernel_fd=-1;uint32_t target=0;guest_fd=u32_at(p,x->fd);
         if(!nvg_guest_uvm_token((int32_t)guest_fd,&target)&&nvg_uvm_kernel_fd(target,&kernel_fd))kernel_fd=-1;
@@ -746,10 +746,15 @@ static int uvm_translated(uint32_t token,uint32_t cmd,void *arg,const struct nvg
     }
     if(!rc&&x->client>=0){
         client=u32_at(p,x->client);
-        /* UVM_REGISTER_GPU's hClient/hSmcPartRef name a MIG partition and RM reads them only when MIG is in use
-         * (nv_gpu_ops.c nvGpuOpsGetGpuInfo); libcuda sends 0/0 without MIG. 0 goes through unchanged; the
-         * partition must still be 0 (x->zero below). */
-        if(cmd==NVG_UVM_REGISTER_GPU&&!client){}
+        /* UVM_REGISTER_GPU's hClient/hSmcPartRef name a MIG partition, and RM reads them only when MIG is in use
+         * (nv_gpu_ops.c nvGpuOpsGetGpuInfo); libcuda sends 0/0 without MIG. NVRM's UVM table still wants a client
+         * this process owns, so a 0 becomes the one client that holds nvidia-uvm's VA space (nvg_vfd_uvm_sole_client),
+         * none or several refuse it; the partition must still be 0 (x->zero below), and the guest gets its 0 back. */
+        if(cmd==NVG_UVM_REGISTER_GPU&&!client){
+            uint32_t sole=0;
+            if(nvg_vfd_uvm_sole_client(&sole)){fprintf(stderr,"NVG_UVM_HANDLE_REFUSED cmd=%u client=0x0 reason=no_sole_uvm_client\n",cmd);rc=22;}
+            else{u32_put(p,x->client,sole);restore_client=1;}
+        }
         else if(nvg_vfd_uvm_client(client)){fprintf(stderr,"NVG_UVM_HANDLE_REFUSED cmd=%u client=0x%x reason=client\n",cmd,client);rc=22;}
     }
     if(!rc&&x->object>=0){
@@ -765,6 +770,7 @@ static int uvm_translated(uint32_t token,uint32_t cmd,void *arg,const struct nvg
         rc=nvg_uvm_call(token,cmd,p);
         if(x->fd>=0)u32_put(p,x->fd,guest_fd);
         if(x->object>=0)u32_put(p,x->object,guest_object);
+        if(restore_client)u32_put(p,x->client,0);
         const uint32_t status=u32_at(p,x->status);
         if(!rc&&!status){
             uint64_t serial=0;

@@ -5563,6 +5563,19 @@ int nvg_vfd_uvm_client(uint32_t client){
     int rc=client&&uvm_root(client)?0:22;
     pthread_mutex_unlock(&lock);return rc;
 }
+/* The one client of this process that holds nvidia-uvm's VA space with its Device and Subdevice. */
+int nvg_vfd_uvm_sole_client(uint32_t *client){
+    pthread_mutex_lock(&lock);
+    uint32_t found=0;unsigned matches=0;
+    for(unsigned k=0;k<OBJECT_MAX;k++)if(objects[k].refs&&!objects[k].device&&!objects[k].root_uncertain)
+        for(unsigned j=0;j<DISCOVERY_ROOT_MAX;j++){
+            const struct discovery_root *r=&objects[k].roots[j];
+            if(r->handle&&root_access(r)&&r->device_native&&r->subdevice_native&&r->va_native&&r->va_uvm){found=r->handle;matches++;}
+        }
+    int rc=matches==1&&uvm_root(found)?0:22;
+    if(!rc)*client=found;
+    pthread_mutex_unlock(&lock);return rc;
+}
 int nvg_vfd_uvm_object(uint32_t client,int kind,uint32_t guest,uint32_t *native){
     pthread_mutex_lock(&lock);
     struct discovery_root *r=guest?uvm_root(client):NULL;
