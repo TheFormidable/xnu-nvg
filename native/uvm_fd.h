@@ -32,14 +32,30 @@ struct nvg_uvm_ops {
 };
 /* Tests only, before the first open: replaces the native transport. */
 int nvg_uvm_set_ops(const struct nvg_uvm_ops *ops,void *context);
-/* An ioctl whose parameters name a UVM descriptor (uvmFd): their size and the
- * field's offset. 0 for those, -1 for every other command. */
-int nvg_uvm_fd_param(uint32_t cmd,size_t *size,size_t *fd_offset);
 int nvg_uvm_open(int flags,uint32_t *token);
 int nvg_uvm_dup(uint32_t token,uint32_t *out);
 int nvg_uvm_close(uint32_t token);
 /* The kext's number for the connection of token (NVG_UVM_KERNEL_FD_BASE + slot). */
 int nvg_uvm_kernel_fd(uint32_t token,int32_t *out);
+/* Each open connection's serial (unique in the process, never reused); 0 for none. nvg_uvm_serial_live and
+ * nvg_uvm_any_initialized take no lock, so the RM descriptor layer (vfd.c) may ask them under its own. */
+int nvg_uvm_serial(uint32_t token,uint64_t *serial);
+int nvg_uvm_serial_live(uint64_t serial);
+/* UVM_INITIALIZE succeeded (rmStatus NV_OK) on the connection of token: it has a UVM VA space. */
+void nvg_uvm_note_initialized(uint32_t token);
+int nvg_uvm_any_initialized(void);
+/* An ioctl whose parameters guest_entry.c copies to translate or observe: their size, and the offsets (-1 for none) of
+ * a uvmFd, an RM client, an RM object of kind object_kind (vfd.h NVG_UVM_OBJ_*), a handle that must be 0 (no MIG
+ * partition here) and the rmStatus. 0, or -1 for a command passed through as it is. */
+struct nvg_uvm_xlat {uint32_t size;int32_t fd,client,object,zero,status;int object_kind;};
+int nvg_uvm_xlat(uint32_t cmd,struct nvg_uvm_xlat *out);
+#define NVG_UVM_REGISTER_GPU_VASPACE   25u
+#define NVG_UVM_UNREGISTER_GPU_VASPACE 26u
+#define NVG_UVM_REGISTER_CHANNEL       27u
+#define NVG_UVM_UNREGISTER_CHANNEL     28u
+#define NVG_UVM_MAP_EXTERNAL_ALLOCATION 33u
+#define NVG_UVM_REGISTER_GPU           37u
+#define NVG_UVM_ALLOC_DEVICE_P2P       78u
 /* arg: the address of the parameters in this process. 0, or the errno of the
  * transport or of a negative ioctl return. */
 int nvg_uvm_call(uint32_t token,uint32_t cmd,void *arg);

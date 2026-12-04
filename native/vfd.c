@@ -5,6 +5,7 @@
  * No syscall or ioctl forwarding. Serialize callbacks, no reentrancy. */
 #include "vfd.h"
 #include "blackwell_packet.h"
+#include "uvm_fd.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -71,7 +72,7 @@ static int tsg_ctx(const struct discovery_tsg *t,uint32_t guest){
 static int tsg_has_ctx(const struct discovery_tsg *t){for(unsigned c=0;c<DISCOVERY_CTX_MAX;c++)if(t->ctx_native[c])return 1;return 0;}
 /* Owned physical memory mapped into a subrange of an owned sparse reservation. */
 struct discovery_sparse_bind {uint32_t sparse,memory;uint64_t offset,size;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra *heaps;unsigned heaps_hw;struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];uint32_t released_notifiers[DISCOVERY_NOTIFIER_MAX];uint32_t cc_guest,cc_native;};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra *heaps;unsigned heaps_hw;struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];uint32_t released_notifiers[DISCOVERY_NOTIFIER_MAX];uint32_t cc_guest,cc_native;int va_uvm;uint64_t va_uvm_serial;};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
@@ -102,6 +103,15 @@ static int root_guest_used(const struct discovery_root *r,uint32_t h){
 /* Native Device allocation is itself proof of access; observing the global
  * attachment list alone is never proof of an owned Device or attach action. */
 static int root_access(const struct discovery_root *r){return r->attached||r->device_native;}
+/* A VA space nvidia-uvm owns (FERMI_VASPACE_A IS_EXTERNALLY_OWNED|ENABLE_PAGE_FAULTING) takes a TSG, channel or
+ * subcontext only while nvidia-uvm holds it registered (UVM_REGISTER_GPU_VASPACE succeeded on a UVM connection that
+ * is still open): only then are its replayable faults serviced. Lock-free on the UVM side (uvm_fd.c). */
+static int va_takes_channels(const struct discovery_root *r){
+    if(!r->va_uvm)return 1;
+    if(r->va_uvm_serial&&nvg_uvm_serial_live(r->va_uvm_serial))return 1;
+    fprintf(stderr,"NVG_UVM_VA_NOT_REGISTERED client=0x%x vaspace=0x%x\n",r->handle,r->va_guest);
+    return 0;
+}
 static int root_registration_proof(const struct discovery_root *r){return r->attached||(r->attached_seen&&r->numa_known);}
 struct object {struct discovery_root *roots;   /* empty_roots until the object makes its first root */uintptr_t cookie,attach_cookie;int attach_pinned,export_state,map_sink;uint32_t export_gpu;uint64_t export_size;int surf_token;uint32_t surf_id,surf_plane;uint64_t surf_size;unsigned refs;int device;unsigned parent_plus_one;int registration_confirmed;uint32_t root,device_obj,subdevice_obj,va_obj,sys_obj,local_obj;uint64_t sys_size,local_size,va_base,va_end,virt_base,virt_size,notifier_size;uint32_t transfer_obj,transfer_va,transfer_bound;uint64_t transfer_base,transfer_size,transfer_va_size;int transfer_zero;uint32_t engine_objs[4],engine_known;uint32_t channel_entries,token_word,virt_obj,dma_memory,tsg_obj,ctx_obj,channel_obj,notifier_obj,notifier_dma,usermode_obj;int graphics_known,tsg_known,ctx_known,channel_known,usermode_known,channel_bound,channel_token_index,channel_token_seen,channel_scheduled,submit_attempted,packet_verified,usermode_verified,sys_zero,local_zero,notifier_zero;int root_uncertain,card_known,info_known;uint32_t gpu_id,device_instance,subdevice_instance;int event_registered;uint32_t event_client,event_device,event_index,event_seen;unsigned event_objects;};
 struct handle {nvg_vfd token;unsigned object;};
@@ -2254,8 +2264,16 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
     if(!registered)return 22;
     struct nvg_va_params input,va={0};
     memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
-    if(input.index||input.flags!=NVG_VA_RETRY_SYS||input.size||input.start_internal||
-       input.limit_internal||input.big_page||(input.base!=0&&input.base!=NVG_VA_BASE)||input.pasid)return 95;
+    /* libcuda's cuInit (RTX 5050, 2026-12-03): the VA space nvidia-uvm will own, IS_EXTERNALLY_OWNED |
+     * ENABLE_PAGE_FAULTING with base 0x1000 and nothing else. Only while this process has a UVM VA space
+     * (UVM_INITIALIZE succeeded on an open /dev/nvidia-uvm, NVGUVM ABI 2); work on it waits for
+     * UVM_REGISTER_GPU_VASPACE (va_takes_channels). */
+    const int uvm_owned=input.flags==NVG_VA_UVM_OWNED&&input.base==NVG_VA_UVM_BASE;
+    if(uvm_owned&&!nvg_uvm_any_initialized()){
+        fprintf(stderr,"NVG_UVM_VA_REFUSED client=0x%x reason=no_initialized_uvm\n",r->handle);return 95;
+    }
+    if(input.index||(input.flags!=NVG_VA_RETRY_SYS&&!uvm_owned)||input.size||input.start_internal||
+       input.limit_internal||input.big_page||(!uvm_owned&&input.base!=0&&input.base!=NVG_VA_BASE)||input.pasid)return 95;
     va.flags=input.flags;va.base=input.base;
     struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_VASPACE,
         .params=(uintptr_t)&va,.size=sizeof(va),.status=UINT32_MAX};
@@ -2266,7 +2284,7 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
              (q.status&&q.object)))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
     if(!q.status){
-        r->va_guest=arg->object;r->va_native=q.object;
+        r->va_guest=arg->object;r->va_native=q.object;r->va_uvm=uvm_owned;r->va_uvm_serial=0;
         /* NVIDIA NV_VASPACE_ALLOCATION_PARAMETERS: base=0 requests RM's
          * default, NOT a mapping at zero (ALLOW_ZERO_ADDRESS is not set). */
         if(!va.base||va.base<input.base||!va.size||va.size-1>UINT64_MAX-va.base||
@@ -2415,6 +2433,7 @@ static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->subdevice_native||!r->va_native||
        !r->tsg_known||arg->parent!=r->device_guest||!arg->object||root_guest_used(r,arg->object))return 22;
+    if(!va_takes_channels(r))return 95;
     if(arg->size!=sizeof(struct nvg_tsg_params))return 95;
     struct nvg_tsg_params in={0};
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
@@ -2531,6 +2550,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if(o->root_uncertain)return 16;
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->va_native||!dma_map||!dma_unmap||
        !r->channel_known||!arg->object||root_guest_used(r,arg->object))return 22;
+    if(!va_takes_channels(r))return 95;
     if(arg->size!=sizeof(struct nvg_channel_params))return 95;
     struct nvg_channel_params in={0},p={0};
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
@@ -3041,6 +3061,7 @@ static int alloc_discovery_ctx(struct object *o,struct nvg_rm_alloc *arg){
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->va_native||
        !r->ctx_known||!arg->object||root_guest_used(r,arg->object))return 22;
+    if(!va_takes_channels(r))return 95;
     struct discovery_tsg *t=NULL;
     for(unsigned k=0;k<DISCOVERY_TSG_MAX;k++)
         if(r->tsg[k].native&&r->tsg[k].guest==arg->parent)t=&r->tsg[k];
@@ -3119,7 +3140,7 @@ static int free_discovery_va(struct object *o,struct discovery_root *r,struct nv
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->va_native||
              q.status==UINT32_MAX))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
-    if(!q.status){r->va_native=r->va_guest=0;r->va_base=r->va_limit=0;}
+    if(!q.status){r->va_native=r->va_guest=0;r->va_base=r->va_limit=0;r->va_uvm=0;r->va_uvm_serial=0;}
     arg->status=q.status;return 0;
 }
 /* resource_list.h: these classes are nonprivileged Subdevice children.
@@ -5393,4 +5414,57 @@ int nvg_vfd_census(struct nvg_vfd_census *out){
     }
     pthread_mutex_unlock(&lock);
     return 0;
+}
+
+/* --- nvidia-uvm's RM handles (guest_entry.c) ---------------------------------------------------------------------
+ * A UVM ioctl names RM objects by the guest's handles; nvidia-uvm passes them to RM in this same process's client. The
+ * client handle is shared by guest and RM; object handles are translated here through tracked ownership only, never
+ * guessed: a handle that is not a live object of that kind in that client, owned by this process, is refused. */
+static struct discovery_root *uvm_root(uint32_t client){
+    struct discovery_root *found=NULL;unsigned matches=0;
+    for(unsigned k=0;k<OBJECT_MAX;k++)if(objects[k].refs&&!objects[k].device&&!objects[k].root_uncertain){
+        struct discovery_root *r=find_discovery_root(&objects[k],client);
+        if(r&&root_access(r)&&r->device_native&&r->subdevice_native){found=r;matches++;}
+    }
+    return matches==1?found:NULL;
+}
+int nvg_vfd_uvm_client(uint32_t client){
+    pthread_mutex_lock(&lock);
+    int rc=client&&uvm_root(client)?0:22;
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_uvm_object(uint32_t client,int kind,uint32_t guest,uint32_t *native){
+    pthread_mutex_lock(&lock);
+    struct discovery_root *r=guest?uvm_root(client):NULL;
+    int rc=22;
+    if(r)switch(kind){
+        case NVG_UVM_OBJ_VASPACE:
+            if(r->va_native&&r->va_uvm&&guest==r->va_guest){*native=r->va_native;rc=0;}
+            break;
+        case NVG_UVM_OBJ_CHANNEL:
+            for(unsigned i=0;i<DISCOVERY_CHANNEL_MAX;i++)
+                if(r->channels[i].native&&r->channels[i].guest==guest){*native=r->channels[i].native;rc=0;break;}
+            break;
+        case NVG_UVM_OBJ_MEMORY:
+            /* physical memory the root owns (heap handles are the same for guest and RM); never a virtual or sparse
+             * reservation */
+            for(unsigned k=0;k<r->heaps_hw;k++)
+                if(r->heaps[k].handle==guest&&!r->heaps[k].virt&&!r->heaps[k].sparse){*native=guest;rc=0;break;}
+            break;
+        default:break;
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+void nvg_vfd_uvm_va_registered(uint32_t client,uint32_t guest,uint64_t serial){
+    pthread_mutex_lock(&lock);
+    struct discovery_root *r=uvm_root(client);
+    if(r&&r->va_uvm&&r->va_guest==guest)r->va_uvm_serial=serial;
+    pthread_mutex_unlock(&lock);
+}
+void nvg_vfd_uvm_va_unregistered(uint64_t serial){
+    pthread_mutex_lock(&lock);
+    for(unsigned k=0;k<OBJECT_MAX;k++)if(objects[k].refs)
+        for(unsigned j=0;j<DISCOVERY_ROOT_MAX;j++)
+            if(objects[k].roots[j].va_uvm_serial==serial)objects[k].roots[j].va_uvm_serial=0;
+    pthread_mutex_unlock(&lock);
 }

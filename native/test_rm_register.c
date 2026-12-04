@@ -1,6 +1,7 @@
 #include "guest_events.h"
 #include "guest_fd.h"
 #include "vfd.h"
+#include "uvm_fd.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -19,6 +20,19 @@ static void cl(void *p,uintptr_t c){(void)p;order[closes++]=c;}
 static int idx(void *p,uintptr_t c,uint32_t *o){(void)p;*o=(uint32_t)c+100;return 0;}
 static int reg(void *p,uintptr_t c,uint32_t i){(void)p;assert(c==23&&i==117);calls++;return mode?5:0;}
 static unsigned roots,freed,devices,devices_freed,subs,subs_freed,vas,vas_freed,queries,heap_allocs,heap_frees;
+/* /dev/nvidia-uvm stand-in: UVM_INITIALIZE answers NV_OK; the translated RM handles nvidia-uvm would receive are kept */
+static unsigned uvm_calls;static uint32_t uvm_seen_client,uvm_seen_object,uvm_seen_cmd;
+static int uvm_open_fake(void *c,uintptr_t *k){(void)c;*k=1;return 0;}
+static int uvm_bind_fake(void *c,uintptr_t k,int fd){(void)c;(void)k;(void)fd;return 0;}
+static int uvm_call_fake(void *c,uintptr_t k,uint32_t cmd,uint64_t arg,long *ret){
+    (void)c;(void)k;unsigned char *p=(unsigned char*)(uintptr_t)arg;uvm_calls++;uvm_seen_cmd=cmd;*ret=0;
+    if(cmd==NVG_UVM_INITIALIZE)memset(p+8,0,4);
+    if(cmd==NVG_UVM_REGISTER_GPU_VASPACE){memcpy(&uvm_seen_client,p+20,4);memcpy(&uvm_seen_object,p+24,4);memset(p+28,0,4);}
+    if(cmd==NVG_UVM_REGISTER_GPU){memcpy(&uvm_seen_client,p+28,4);memset(p+36,0,4);}
+    return 0;
+}
+static void uvm_close_fake(void *c,uintptr_t k){(void)c;(void)k;}
+static const struct nvg_uvm_ops uvm_fake={uvm_open_fake,uvm_bind_fake,uvm_call_fake,uvm_close_fake};
 static unsigned surf_grants,surf_dirties,surf_dups,dup_calls,dup_freed,extra_freed,extra_device_freed,export_calls,legacy_allocs,legacy_frees,display_allocs,display_frees,extra_sub_freed,info_v2_calls;
 static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees,fb_allocs,fb_frees,fb_refuse;
 static unsigned map_starts,map_updates,map_cpu_ends,map_rm_ends,map_fail_clean,tsg_allocs,tsg_frees;
@@ -133,8 +147,10 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     if(a->cls==NVG_RM_VASPACE){
         assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==56);
         struct nvg_va_params *va=(void*)(uintptr_t)a->params;
-        assert(va->flags==NVG_VA_RETRY_SYS&&(va->base==NVG_VA_BASE||!va->base)&&!va->size);
-        if(!va->base){va->base=UINT64_C(0x100000);va->size=UINT64_C(0x1fffffffff00000);}
+        assert(((va->flags==NVG_VA_RETRY_SYS&&(va->base==NVG_VA_BASE||!va->base))||
+                (va->flags==NVG_VA_UVM_OWNED&&va->base==NVG_VA_UVM_BASE))&&!va->size&&!va->index&&!va->pasid);
+        if(va->flags==NVG_VA_UVM_OWNED)va->size=UINT64_C(0x1fffffff000);
+        else if(!va->base){va->base=UINT64_C(0x100000);va->size=UINT64_C(0x1fffffffff00000);}
         else va->size=UINT64_C(0x10000000000);
         vas++;a->object=0x89ab;a->status=0;return 0;
     }
@@ -874,6 +890,51 @@ int main(void){
             assert(!nvg_guest_root_alloc(c,&vc)&&!vc.status);
 #endif
             assert(vas==2&&vp.base==UINT64_C(0x100000)&&vp.size==UINT64_C(0x1fffffffff00000));
+            unsigned uvm_va=0;   /* VA spaces the UVM case below allocates and frees */
+            if(!mode){   /* the VA space nvidia-uvm owns: only while an initialized UVM connection is open here */
+                const unsigned vas0=vas,freed0=vas_freed;
+                assert(!nvg_guest_root_free(c,&vf)&&!vf.status&&vas_freed==freed0+1);
+                vp=(struct nvg_va_params){.flags=NVG_VA_UVM_OWNED,.base=NVG_VA_UVM_BASE};
+                assert(nvg_guest_root_alloc(c,&vc)==-1&&*e==95&&vas==vas0);
+                assert(!nvg_uvm_set_ops(&uvm_fake,NULL));
+                int u=nvg_guest_open("/dev/nvidia-uvm",0x80002,0);assert(u>=3);
+                assert(nvg_guest_root_alloc(c,&vc)==-1&&*e==95&&vas==vas0);   /* open, not initialized */
+                struct {uint64_t flags;uint32_t status,pad;} ui={0,0xff,0};
+                assert(!nvg_guest_ioctl_abi(u,NVG_UVM_INITIALIZE,&ui)&&!ui.status&&nvg_uvm_any_initialized());
+                vp=(struct nvg_va_params){.flags=NVG_VA_UVM_OWNED,.base=0x2000};
+                assert(nvg_guest_root_alloc(c,&vc)==-1&&*e==95&&vas==vas0);   /* only base 0x1000 */
+                vp=(struct nvg_va_params){.flags=NVG_VA_UVM_OWNED|NVG_VA_RETRY_SYS,.base=NVG_VA_UVM_BASE};
+                assert(nvg_guest_root_alloc(c,&vc)==-1&&*e==95&&vas==vas0);   /* only 0x48 */
+                vp=(struct nvg_va_params){.flags=NVG_VA_UVM_OWNED,.base=NVG_VA_UVM_BASE};
+                assert(!nvg_guest_root_alloc(c,&vc)&&!vc.status&&vas==vas0+1&&vp.base==0x1000&&vp.size==UINT64_C(0x1fffffff000));
+                uint32_t native=0;
+                assert(!nvg_vfd_uvm_object(a.object,NVG_UVM_OBJ_VASPACE,vc.object,&native)&&native==0x89ab);
+                assert(nvg_vfd_uvm_object(a.object,NVG_UVM_OBJ_VASPACE,0x89ab,&native)==22);   /* a native name */
+                assert(nvg_vfd_uvm_object(a.object+77,NVG_UVM_OBJ_VASPACE,vc.object,&native)==22);
+                assert(nvg_vfd_uvm_object(a.object,NVG_UVM_OBJ_CHANNEL,vc.object,&native)==22);
+                /* UVM_REGISTER_GPU_VASPACE reaches nvidia-uvm with the RM's VA handle; the guest keeps its own */
+                unsigned char rg[32]={0};uint32_t v=a.object;memcpy(rg+20,&v,4);v=vc.object;memcpy(rg+24,&v,4);memset(rg+28,0xff,4);
+                unsigned before=uvm_calls;
+                assert(!nvg_guest_ioctl_abi(u,NVG_UVM_REGISTER_GPU_VASPACE,rg)&&uvm_calls==before+1);
+                memcpy(&v,rg+24,4);assert(uvm_seen_client==a.object&&uvm_seen_object==0x89ab&&v==vc.object&&!rg[28]);
+                v=0xfade0099;memcpy(rg+24,&v,4);
+                assert(nvg_guest_ioctl_abi(u,NVG_UVM_REGISTER_GPU_VASPACE,rg)==-1&&*e==22&&uvm_calls==before+1);
+                /* UVM_REGISTER_GPU: the client checked, hSmcPartRef must be 0 */
+                unsigned char gr[40]={0};v=a.object;memcpy(gr+28,&v,4);v=5;memcpy(gr+32,&v,4);
+                assert(nvg_guest_ioctl_abi(u,NVG_UVM_REGISTER_GPU,gr)==-1&&*e==22&&uvm_calls==before+1);
+                memset(gr+32,0,4);assert(!nvg_guest_ioctl_abi(u,NVG_UVM_REGISTER_GPU,gr)&&uvm_seen_client==a.object&&uvm_calls==before+2);
+                assert(!nvg_guest_close(u)&&!nvg_uvm_any_initialized());
+                assert(!nvg_guest_root_free(c,&vf)&&!vf.status&&vas_freed==freed0+2);
+                assert(nvg_vfd_uvm_object(a.object,NVG_UVM_OBJ_VASPACE,vc.object,&native)==22);
+                vp=(struct nvg_va_params){.flags=0};vp.flags=NVG_VA_RETRY_SYS;
+#ifdef __APPLE__
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&va64)&&!va64.status&&va64.object==vc.object);
+#else
+                assert(!nvg_guest_root_alloc(c,&vc)&&!vc.status);
+#endif
+                assert(vas==vas0+2&&vp.base==UINT64_C(0x100000));uvm_va=2;
+                puts("RM_UVM_VASPACE_FIXTURE PASS: IS_EXTERNALLY_OWNED|ENABLE_PAGE_FAULTING at 0x1000 only with an initialized UVM connection; VA, client and MIG handles translated or refused unsent; guest handle kept");
+            }
             int export_fd=nvg_guest_open("/dev/nvidiactl",2,0);
             assert(export_fd>=3);
             struct nvg_attach_fd attach={0};
@@ -1495,19 +1556,19 @@ int main(void){
             calls=1;closes=0;
             puts("RM_WORKER_ATTACH_FD_FIXTURE PASS: native device pin, exact GPU, alias lifetime, final close");
             puts("RM_WORKER_EXPORT_FD_FIXTURE PASS: translated index, native status, alias ownership, original handle free before destination close");
-            assert(!nvg_guest_root_free(c,&vf)&&!vf.status&&vas_freed==2);
+            assert(!nvg_guest_root_free(c,&vf)&&!vf.status&&vas_freed==2+uvm_va);
             assert(nvg_guest_root_alloc(c,&sc)==-1&&*e==16&&subs==1);
             assert(nvg_guest_root_alloc(c,&dc)==-1&&*e==16&&devices==1);
             struct nvg_rm_free df={.root=a.object,.parent=a.object,.object=0x6789};
             assert(nvg_guest_root_free(c,&df)==-1&&*e==22&&!devices_freed&&!subs_freed);
             /* Recreate VA, then exercise actual ICD parent-only free. */
             vp=(struct nvg_va_params){.flags=NVG_VA_RETRY_SYS,.base=0};
-            assert(!nvg_guest_root_alloc(c,&vc)&&!vc.status&&vas==3);
+            assert(!nvg_guest_root_alloc(c,&vc)&&!vc.status&&vas==3+uvm_va);
             df.object=dc.object;
-            assert(!nvg_guest_root_free(c,&df)&&!df.status&&df.object==dc.object&&devices_freed==1&&subs_freed==1&&vas_freed==3);
+            assert(!nvg_guest_root_free(c,&df)&&!df.status&&df.object==dc.object&&devices_freed==1&&subs_freed==1&&vas_freed==3+uvm_va);
             struct nvg_rm_free sf={.root=a.object,.parent=dc.object,.object=sc.object};
             assert(nvg_guest_root_free(c,&sf)==-1&&*e==22&&subs_freed==1);
-            assert(nvg_guest_root_free(c,&vf)==-1&&*e==22&&vas_freed==3);
+            assert(nvg_guest_root_free(c,&vf)==-1&&*e==22&&vas_freed==3+uvm_va);
             assert(nvg_guest_root_free(c,&df)==-1&&*e==22&&devices_freed==1);
             unsigned char raw_heap[184]={0},before[184]={0};
             assert(nvg_guest_ioctl_abi(c,UINT64_C(0xc0b8464a),raw_heap)==-1&&*e==95&&!memcmp(raw_heap,before,sizeof(raw_heap)));
