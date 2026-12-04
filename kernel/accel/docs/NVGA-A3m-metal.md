@@ -37,11 +37,13 @@ en K1 sin pantalla, y la familia sirve sus user clients: dispositivo, compartido
 - **Puertas**: las de A2 (`nvga=1`, build 25G342, XnuNvgRM sobre la misma función PCI) y una propia, `nvgaccel=1`.
   En el arranque normal no hay ninguna de las dos ni XnuNvgRM, así que el kext instalado en el auxKC no hace probe. Un
   K1 puede llevar NVGAControl (`nvga=1`) sin el acelerador.
-- **RM**: abre su propio cliente con `nvga_rm_open`, igual que NVGAControl (validado en el 11.º arranque). Si no abre,
-  `start()` falla y lo dice en `nvga-state`.
-- **Estado legible sin el log del kernel** (el 5.º arranque no mostró líneas `NVGA:`): `nvga-state`,
-  `nvga-rm-open-status`, y `nvga-slots`, un diccionario con cuántas veces la familia llamó a cada ranura que A3m aún no
-  implementa. La primera prueba física dice así exactamente qué falta, sin depender del log.
+- **RM**: `start()` solo comprueba la tabla de NVGRM (`nvgRmPointers`) y **no abre la GPU**. Ninguna ranura de A3m usa
+  el RM, y abrir la GPU durante el arranque adelantaría un open de GPU a la escalera de K1 (cuyo L2 es justamente eso) y
+  a todas las pruebas del arranque. El cliente RM (`nvga_rm_open`, validado con NVGAControl) se abrirá cuando una ranura
+  lo necesite: VRAM por la familia o el canal de copia de D-A12.
+- **Estado legible sin el log del kernel** (el 5.º arranque no mostró líneas `NVGA:`): `nvga-state`, `nvga-rm`,
+  `nvga-rm-version` y `nvga-slots`, un diccionario con cuántas veces la familia llamó a cada ranura (las rechazadas,
+  además, una línea en el log). La primera prueba física dice así exactamente qué falta, sin depender del log.
 
 ## 3. Qué hace cada ranura en A3m
 
@@ -103,7 +105,7 @@ aprobar la extensión en Ajustes, esa aprobación es de Isaac.
 
 En K1, con `nvga=1 nvgaccel=1` en los boot-args del stick:
 
-1. `ioreg -r -c NVGAccelerator -l`: `nvga-state` = `started`, `nvga-rm-open-status` = 0, propiedades de §2,
+1. `ioreg -r -c NVGAccelerator -l`: `nvga-state` = `started`, `nvga-rm-version` = `620.70.06`, propiedades de §2,
    `nvga-slots`. WindowServer con el mismo pid que antes.
 2. MetalTest sin armar Metal, con el plugin y MetalTest de §5 (comando del hilo MetalTest, `s145/metaltest-run.sh`).
    Después, otra vez `ioreg` para `nvga-slots`.

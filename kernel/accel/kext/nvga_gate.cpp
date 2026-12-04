@@ -9,8 +9,8 @@
 //   2. the running build is the one the family layer was generated for (kern.osversion == NVGA_IOFAM_BUILD): the
 //      vtable table is per build, and a different build must regenerate it (tools/iofam_contract.py) first;
 //   3. XnuNvgRM (NVGRM, K1) is attached to the same PCI function.
-// A3m's start() then opens NVGA's own RM client on NVGRM (as NVGAControl does, validated on the card in the 11th K1
-// boot) and starts the family headless. MetalPluginName is NOT published at start: with no NVIDIA display head and no
+// A3m's start() then checks NVGRM's table (nvgRmPointers) and starts the family headless; it opens no RM client (no
+// A3m slot needs one, and a GPU open at boot would come before the K1 ladder). MetalPluginName is NOT published at start: with no NVIDIA display head and no
 // other GPU (K1 on this machine), the fork found that WindowServer, asking the plugin for its device at its own start,
 // aborted ("Failed to create MetalDevice") and kept restarting. Root arms it after login (`nvga_ctl metal on`), and
 // only processes started after that see the Metal device.
@@ -95,20 +95,6 @@ IOService *NVGAccelerator::probe(IOService *provider, SInt32 *score)
 static NVGAccelerator *volatile g_accel;   // one GPU on this machine
 
 NVGAccelerator *nvgak::accelerator() { return __atomic_load_n(&g_accel, __ATOMIC_ACQUIRE); }
-
-// What nvga_rm needs from the kext. A3m does not use the core's page-on/off (no IOSurface planes through NVGA yet), so
-// the system-memory copy refuses: it is never asked to do work it cannot do.
-static uint32_t sys_copy(void *, uint64_t, uint64_t, volatile void *, uint64_t, int) { return 1; }
-static void sys_log(void *, const char *what, uint64_t a, uint64_t b)
-{
-    IOLog("NVGA: %s 0x%llx 0x%llx\n", what, (unsigned long long) a, (unsigned long long) b);
-}
-static uint64_t sys_now(void *)
-{
-    uint64_t ns = 0;
-    absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
-    return ns;
-}
 
 uint64_t nvgak::stamp_memory(NVGAccelerator *a, unsigned int *count)
 {
@@ -201,31 +187,18 @@ bool NVGAccelerator::start(IOService *provider)
         IOLog("NVGA: A3m: nvgRmPointers 0x%x (abi %u)\n", r, ptrs.abi);
         return false;
     }
-    rm = (struct nvga_rm *) IOMalloc(sizeof(*rm));
-    if (!rm)
-        return false;
-    bzero(rm, sizeof(*rm));
-    struct nvga_rm_sys sys = { nullptr, sys_copy, sys_log, sys_now };
-    rm_status = nvga_rm_open(rm, &ptrs, 0, pci->getBusNumber(), pci->getDeviceNumber(), pci->getFunctionNumber(), &sys);
-    // the A3a lesson: state that a K1 boot can read without the kernel log
-    setProperty("nvga-rm-open-status", rm_status, 32);
-    if (rm_status != 0) {
-        IOLog("NVGA: A3m: el RM no abrió (0x%x); el acelerador no arranca\n", rm_status);
-        setProperty("nvga-state", "rm-open-failed");
-        IOFree(rm, sizeof(*rm));
-        rm = nullptr;
-        return false;
-    }
-    setProperty("nvga-gpu-id", rm->gpu_id, 32);
+    // A3m opens no RM client: none of its slots uses one (no VRAM through the family, §4), and opening the GPU here, at
+    // boot, would put a GPU open ahead of the K1 ladder (whose L2 is exactly that) and of every test of the boot. The RM
+    // is opened when a slot first needs it (VRAM resources, D-A12's copy channel), as NVGAControl does on its first
+    // SELFTEST. Here only the table is checked: NVGRM answers and is the version the backend was written for.
+    setProperty("nvga-rm-version", ptrs.version ? ptrs.version : "?");
+    setProperty("nvga-rm", "ptrs-ok, sin abrir (A3m no usa el RM)");
     setProperty("nvga-state", "starting-family");
     __atomic_store_n(&g_accel, this, __ATOMIC_RELEASE);
     if (!IOGraphicsAccelerator2::start(provider)) {
         IOLog("NVGA: A3m: IOGraphicsAccelerator2::start falló\n");
         setProperty("nvga-state", "family-start-failed");
         __atomic_store_n(&g_accel, (NVGAccelerator *) nullptr, __ATOMIC_RELEASE);
-        nvga_rm_close(rm);
-        IOFree(rm, sizeof(*rm));
-        rm = nullptr;
         return false;
     }
     // what programs that walk IOAccelerator services read (as the fork publishes them); no MetalPluginName yet (above)
@@ -241,8 +214,8 @@ bool NVGAccelerator::start(IOService *provider)
     publisher = thread_call_allocate(nvga_publish, this);
     if (publisher)
         nvga_publish(this, nullptr);
-    IOLog("NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM (gpu 0x%x, cliente 0x%x); Metal sin armar\n",
-          rm->gpu_id, rm->h_client);
+    IOLog("NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM %s; Metal sin armar\n",
+          ptrs.version ? ptrs.version : "?");
     registerService();
     return true;
 }
