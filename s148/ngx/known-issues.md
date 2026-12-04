@@ -2,12 +2,15 @@
 
 ## 1. Fuga acotada: 2 descriptores (un pipe) por cada NVSDK_NGX_VULKAN_Init
 
-**Estado:** corregida en host, pendiente de validación física (2026-12-04). El `fork` de `LaunchNGXUpdater`
-(core+0xaa562) recibe un hijo real (`nvg-exec-child`, `posix_spawn`) que intenta el `execvp` y escribe el errno en el
-pipe como el hijo de Linux; NGX sigue su camino normal y cierra el pipe. Detalle y desensamblado:
-[launch-ngx-updater.md](launch-ngx-updater.md). No se parchea la librería de NVIDIA. Ronda física pendiente:
-`s148/k1-cuinit.sh TAG 3479 cycles=3,fdtrace` debe dar fds estables y una línea `NVG_FORK_EXEC site=LaunchNGXUpdater`
-por ciclo.
+**Estado:** corregida y validada físicamente (2026-12-04). El `fork` de `LaunchNGXUpdater` (core+0xaa562) recibe un
+hijo real (`nvg-exec-child`, `posix_spawn`) que intenta el `execvp` y escribe el errno en el pipe como el hijo de Linux;
+NGX sigue su camino normal y cierra el pipe. Detalle y desensamblado: [launch-ngx-updater.md](launch-ngx-updater.md).
+No se parchea la librería de NVIDIA.
+
+**Validación física (k1leak1, 12.º arranque K1 sobre NVGRM, RTX 5050, `s148/k1-cuinit.sh k1leak1 3479
+cycles=3,fdtrace`): PASS, 0 Xid.** Tres líneas `NVG_FORK_EXEC site=LaunchNGXUpdater`, ninguna `NVG_FORK_EXEC_REFUSED`
+y ya no aparece `NVG_OPTIONAL_REFUSED fork`. NGX registra «child failed to exec nvidia-ngx-updater, errno=2». Los
+descriptores quedan en 32/32/32 en los tres ciclos (antes 34/36/38) y no queda ningún pipe abierto.
 
 **Qué pasa.** En `NGXInitContext`, el core `libnvidia-ngx.so.620.70.06` intenta lanzar `nvidia-ngx-updater` para los
 «archivos independientes de la app», aunque `__NGX_DISABLE_UPDATER=1` desactiva la OTA de snippets (el log dice
