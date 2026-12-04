@@ -259,6 +259,42 @@ static void test_fma_h(uint64_t n) {
   printf("half fma   random n=%llu not CR: %llu\n", (unsigned long long)cnt, (unsigned long long)bad);
 }
 
+/* division hard cases: a/b within ~2^-25 ulp of a rounding midpoint (odd 24-bit B, M = +-B^-1 mod 2^25 with 25
+ * bits, A = (M*B -+ 1) / 2^25), any exponents and signs; checked exactly (the double FFMA remainder of q against
+ * those of its two neighbours) */
+static int div_is_cr(float a, float b, float q) {
+  if (!isfinite(q) || q == 0) return 1;
+  double r = fabs(fma(-(double)b, (double)q, (double)a));
+  double ru = fabs(fma(-(double)b, (double)fbits(bits(q) + 1), (double)a));
+  double rd = fabs(fma(-(double)b, (double)fbits(bits(q) - 1), (double)a));
+  return r <= ru && r <= rd;
+}
+static void test_divhard(uint64_t n) {
+  for (int k = -4; k <= 4; k += 2) {
+    PERT = k;
+    uint64_t tried = 0, bad = 0;
+    for (uint64_t i = 0; i < n; i++) {
+      uint64_t B = (rnd() & 0x7fffffull) | 0x800001ull, inv = B;
+      for (int j = 0; j < 5; j++) inv = inv * (2 - B * inv);
+      int sg = (rnd() & 1) ? 1 : -1;
+      uint64_t M = (sg > 0 ? inv : (uint64_t)0 - inv) & ((1ull << 25) - 1);
+      if (M < (1ull << 24)) continue;
+      __int128 A = ((__int128)M * B - sg) >> 25;
+      if (A < (1 << 23) || A >= (1 << 24)) continue;
+      int ea = (int)(rnd() % 240) - 120, eb = (int)(rnd() % 240) - 120;
+      if (rnd() & 1) { ea = (int)(rnd() % 100) - 50; eb = (int)(rnd() % 100) - 50; }
+      float a = ldexpf((float)A, ea) * ((rnd() & 1) ? -1.0f : 1.0f), b = ldexpf((float)B, eb) * ((rnd() & 1) ? -1.0f : 1.0f);
+      double qd = (double)a / b;
+      if (fabs(qd) < 0x1p-126 || fabs(qd) > 3.4e38) continue;
+      tried++;
+      if (!div_is_cr(a, b, __mm_div_p(a, b))) bad++;
+    }
+    printf("div      pert %+d  hard cases (within 2^-25 ulp of a midpoint) %llu: not CR %llu\n", k,
+           (unsigned long long)tried, (unsigned long long)bad);
+  }
+  PERT = 0;
+}
+
 int main(int argc, char **argv) {
   const char *t = argc > 1 ? argv[1] : "all";
   int all = !strcmp(t, "all");
@@ -271,6 +307,7 @@ int main(int argc, char **argv) {
   if (all || !strcmp(t, "recip")) { sweep1("recip", t_recip, r_recip, 1.0f, 1.99999988f, 1, 0, 1); sweep1("recip", t_recip, r_recip, 0x1p-126f, 0x1p126f, full, 1, 1); }
   if (all || !strcmp(t, "fmod")) test_fmod(argc > 3 ? strtoull(argv[3], 0, 0) : 20000000ull);
   if (all || !strcmp(t, "div")) test_div(argc > 3 ? strtoull(argv[3], 0, 0) : 20000000ull);
+  if (all || !strcmp(t, "div") || !strcmp(t, "divhard")) test_divhard(argc > 3 ? strtoull(argv[3], 0, 0) : 4000000ull);
   if (all || !strcmp(t, "trig")) {
     test_sincos(full);
     sweep1("sin", t_sin, sin, 0x1p-126f, 105615.0f, full, 1, 0);

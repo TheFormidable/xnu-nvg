@@ -481,6 +481,28 @@ static Value *mmCall(Ctx &X, IRBuilder<> &B, const std::string &fn, ArrayRef<Val
   return r;
 }
 
+// pow(x, n) for a constant integer n in [2, 16] (MetalTest: 3, 7): the binary powering chain, at most (n - 1)/2 ulp to
+// first order against pow's 16 (table 8.1), with pow's IEEE results for 0, inf, NaN and negative x (n's parity
+// gives the sign); a handful of FMULs instead of log2/exp2 in double-float. Float only (half has no pow bound).
+static Value *powConstInt(IRBuilder<> &B, Value *x, Value *y) {
+  if (!x->getType()->getScalarType()->isFloatTy()) return nullptr;
+  auto *c = dyn_cast<Constant>(y);
+  if (!c) return nullptr;
+  auto *cf = dyn_cast_or_null<ConstantFP>(c->getType()->isVectorTy() ? c->getSplatValue() : c);
+  if (!cf) return nullptr;
+  APSInt iv(32, false);
+  bool exact = false;
+  if (cf->getValueAPF().convertToInteger(iv, APFloat::rmTowardZero, &exact) != APFloat::opOK || !exact) return nullptr;
+  int64_t n = iv.getExtValue();
+  if (n < 2 || n > 16) return nullptr;
+  Value *r = nullptr, *p = x;
+  for (; n; n >>= 1) {
+    if (n & 1) r = r ? B.CreateFMul(r, p) : p;
+    if (n > 1) p = B.CreateFMul(p, p);
+  }
+  return r;
+}
+
 // Metal's precise division is correctly rounded (8.4 table 8.1; half table 8.3); NVIDIA's compiler lowers fdiv to
 // MUFU.RCP + FMUL and refuses llvm.nvvm.div.rn. A plain fdiv (AIR writes `fdiv fast` / arcp under fast math) becomes
 // __mm_div_p, or __mm_recip_p for 1/x; a divisor that is a power of two becomes the exact multiplication. Runs on the
@@ -976,6 +998,8 @@ struct Lower {
       // fmod (0 ulp): frem becomes |x| - floor(|x| * MUFU.RCP(|y|)) * |y| in NVIDIA's lowering; the library divides exactly
       std::string b = base.str();
       bool lib = (!fast || half || fastLib.count(b)) && !X.mathKeep.count(b);
+      if (b == "pow" && !X.mathKeep.count(b)) { if (Value *r = powConstInt(B, a(0), a(1))) return r; }
+      if (fast && !half && b == "log2" && !X.mathKeep.count(b)) { if (Value *r = mmCall(X, B, "log2_f", {a(0)})) return r; }  // MUFU.LG2: 2.2 ulp just outside [0.5, 2] (u1)
       if (b == "rsqrt" && !X.mathKeep.count(b)) { if (Value *r = mmCall(X, B, half ? "rsqrt_h" : fast ? "rsqrt_f" : "rsqrt_p", {a(0)})) return r; }
       else if (lib && precise1.count(b)) { if (Value *r = mmCall(X, B, b + "_p", {a(0)})) return r; }
       else if (lib && (b == "pow" || b == "powr" || b == "atan2" || b == "fmod")) { if (Value *r = mmCall(X, B, b + "_p", {a(0), a(1)})) return r; }
@@ -1887,7 +1911,8 @@ int main(int argc, char **argv) {
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
                                   "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify] [--fc-default] [--amplification n] "
-                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b]");
+                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] "
+                                  "[--math metal|approx (experimental)] [--math-keep fn,.. (experimental)]");
     static LLVMContext C;
     std::unique_ptr<Module> Mp = loadModule(in, entryName, C);
     Module &M = *Mp;
@@ -1929,6 +1954,16 @@ int main(int argc, char **argv) {
     MDNode *outs = X.stage == "kernel" ? nullptr : cast<MDNode>(desc->getOperand(1));
     auto *ins = cast<MDNode>(desc->getOperand(2));
     X.texHeap = texHeap; X.staticSmpBase = staticSmpBase; X.metalMath = metalMath; X.mathKeep = mathKeep;
+    // --math approx is the experimental per-application mode (off by default): NVIDIA's MUFU lowering, below Metal's
+    // bounds wherever the shader asked for precise math. --math-keep is the per-function variant, equally outside
+    // Metal's contract. Both are recorded in the manifest so a payload built with them is never mistaken for a
+    // conformant one.
+    if (!metalMath) X.notes.push_back("math: approx (experimental, not Metal-conformant: MUFU lowering, precise bounds not met)");
+    else if (!mathKeep.empty()) {
+      std::string k;
+      for (auto &f : mathKeep) k += (k.empty() ? "" : ",") + f;
+      X.notes.push_back("math: --math-keep " + k + " (experimental, not Metal-conformant for these functions)");
+    }
     if (texHeap)  // the address table must cover entry 64+n of every sampled texture
       for (const MDOperand &op : ins->operands()) {
         auto *n = cast<MDNode>(op);

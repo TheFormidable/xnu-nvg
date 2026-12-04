@@ -47,9 +47,19 @@ INL float RINT(float x) {
   float a = FABS(x), r = (a + 0x1p23f) - 0x1p23f;
   return a < 0x1p23f ? copysignf_(r, x) : x;
 }
+/* round to nearest integer for |t| < 2^22 with one FFMA/FADD (t + 1.5*2^23 lands in [2^23, 2^24), where the ulp is
+ * 1), and the integer read from the low mantissa bits: no FRND and no F2I (a quarter-rate conversion) */
+#define RMAGIC 0x1.8p23f
+INL float rnd_k(float k) { return k - RMAGIC; }               /* k = t + RMAGIC (rounded once) -> the integer as float */
+INL int rnd_i(float k) { return (int)(bits(k) - 0x4b400000u); }  /* -> the integer */
 INL float pow2i(int n) { return fbits((uint32_t)(n + 127) << 23); }          /* n in [-126, 127] */
 INL float scale2(float p, int n) {                                            /* p * 2^n, n in [-252, 254] */
   n = n < -252 ? -252 : n > 254 ? 254 : n;
+  int h = n >> 1;
+  return (p * pow2i(h)) * pow2i(n - h);
+}
+
+INL float scale2s(float p, int n) {                           /* p * 2^n, n in [-252, 252]: two exact powers */
   int h = n >> 1;
   return (p * pow2i(h)) * pow2i(n - h);
 }
@@ -77,11 +87,11 @@ static const float EXP_P[6] = {5.000000000e-01f, 1.666666716e-01f, 4.166646674e-
 static const float EXP2_P[7] = {6.931471825e-01f, 2.402265072e-01f, 5.550410599e-02f, 9.618056938e-03f, 1.333366963e-03f, 1.546132989e-04f, 1.525271637e-05f};
 static const float EXP10_P[7] = {2.302585125e+00f, 2.650949001e+00f, 2.034678459e+00f, 1.171246409e+00f, 5.393874645e-01f, 2.077734470e-01f, 6.808928400e-02f};
 static const float LOG_P[9] = {3.333333135e-01f, -2.499999404e-01f, 2.000071555e-01f, -1.666805744e-01f, 1.424931884e-01f, -1.242013723e-01f, 1.167703420e-01f, -1.151466444e-01f, 7.037658989e-02f};
-static const float SIN_P[4] = {-1.666666716e-01f, 8.333331905e-03f, -1.984008268e-04f, 2.724945489e-06f};
-static const float COS_P[4] = {4.166666791e-02f, -1.388888806e-03f, 2.480059811e-05f, -2.730072026e-07f};
+static const float SIN_P[3] = {-1.666666418e-01f, 8.332745172e-03f, -1.958742214e-04f};   /* 2^-22.7 on the tail: <= 0.25 ulp */
+static const float COS_P[3] = {4.166666418e-02f, -1.388830133e-03f, 2.454766945e-05f};
 static const float TAN_P[7] = {3.333333433e-01f, 1.333323121e-01f, 5.399447307e-02f, 2.162104100e-02f, 9.962460026e-03f, 1.184829627e-03f, 3.843421349e-03f};
-static const float ATAN_P[6] = {-3.333333433e-01f, 1.999997795e-01f, -1.428416669e-01f, 1.107162163e-01f, -8.626369387e-02f, 5.052055418e-02f};
-static const float ASIN_P[6] = {1.666666567e-01f, 7.500098646e-02f, 4.459813610e-02f, 3.111507371e-02f, 1.708264649e-02f, 3.379825875e-02f};
+static const float ATAN_P[5] = {-3.333333135e-01f, 1.999954730e-01f, -1.426413208e-01f, 1.074534655e-01f, -6.456585974e-02f};
+static const float ASIN_P[5] = {1.666667312e-01f, 7.498814166e-02f, 4.500971362e-02f, 2.650038339e-02f, 3.819448873e-02f};
 static const float SINH_P[5] = {1.666666716e-01f, 8.333333768e-03f, 1.984128176e-04f, 2.755379001e-06f, 2.545575128e-08f};
 static const float TANH_P[7] = {-3.333333433e-01f, 1.333333254e-01f, -5.396806449e-02f, 2.186565101e-02f, -8.826148696e-03f, 3.404797753e-03f, -9.656142793e-04f};
 
@@ -90,12 +100,13 @@ static const float TANH_P[7] = {-3.333333433e-01f, 1.333333254e-01f, -5.39680644
 
 /* ================= division, reciprocal, square root, reciprocal square root ================= */
 
-/* a / b correctly rounded. Both operands are reduced to mantissas in [1, 2) so every intermediate is normal; the
- * mantissa quotient q in (1/2, 2) is computed with a refined MUFU.RCP and one Markstein correction, then tested
- * exactly: r = ma - mb*q is exact (FFMA, q within an ulp), q is too small iff r > mb*u/2, too large iff
- * r < -mb*u/2 (-mb*u/4 below a power of two); a quotient cannot be a midpoint (the product of two odd significands
- * would need 25 bits). The exponents go back with an exact scaling (a subnormal result may flush, 8.5).
- * 0, inf, NaN and denormal operands take the plain product with the reciprocal, which gives their IEEE results. */
+/* a / b correctly rounded. The quotient q comes from a refined MUFU.RCP and one Markstein correction (within
+ * ~0.5 ulp + 2^-21 ulp), then the exact remainders of q and of its neighbour on the remainder's side decide (the
+ * smaller |a - b*q| is the nearer quotient; no quotient sits exactly at a midpoint). Operands in [2^-50, 2^50] take
+ * that path directly; others are reduced to mantissas in [1, 2) so every intermediate is normal, and the exponents
+ * go back with an exact scaling (a subnormal result may flush, 8.5). 0, inf, NaN and denormal operands take the
+ * plain product with the reciprocal, which gives their IEEE results. test_math "divhard" builds quotients within
+ * 2^-25 ulp of a midpoint (M*B = A*2^25 +- 1). */
 INL float mant(float x, int *e) {                              /* |x| = m * 2^e, m in [1, 2); x normal */
   uint32_t xb = bits(x);
   *e = (int)((xb >> 23) & 0xff) - 127;
@@ -110,12 +121,15 @@ INL float div_cr(float a, float b) {
     r = FMA(FMA(-ab, r, 1.0f), r, r);
     float q = aa * r;
     q = FMA(FMA(-ab, q, aa), r, q);
+    /* q is within ~0.5 ulp + 2^-21 ulp of |a|/|b|: the correctly rounded quotient is q or its neighbour on the
+     * remainder's side (the next float up or down, power-of-two gaps included, by the integer +-1 of its bits).
+     * Both remainders are exact (FFMA, candidates within an ulp) and |remainder| = |b| * distance to |a|/|b|, so the
+     * smaller one is the nearer candidate; a tie would be a quotient at a midpoint, which needs 25 significand
+     * bits from the product of two 24-bit ones and cannot happen. q = 0 (a = 0) has rem = 0 and stays. */
     float rem = FMA(-ab, q, aa);
-    uint32_t qb = bits(q);
-    float u = fbits(qb & 0x7f800000u) * 0x1p-23f;
-    int p2 = (qb & 0x7fffffu) == 0;
-    float hb = ab * u * 0.5f;
-    q = rem > hb ? q + u : (rem < -(p2 ? 0.5f * hb : hb) ? q - (p2 ? 0.5f * u : u) : q);
+    float qn = fbits(bits(q) + (rem > 0.0f ? 1u : (uint32_t)-1));
+    float remn = FMA(-ab, qn, aa);
+    q = FABS(remn) < FABS(rem) ? qn : q;
     return copysignf_(q, fbits(bits(a) ^ bits(b)));
   }
   int okb = ab >= 0x1p-126f && ab < INF, oka = aa >= 0x1p-126f && aa < INF;
@@ -126,11 +140,9 @@ INL float div_cr(float a, float b) {
   float r1 = FMA(FMA(-mb, r0, 1.0f), r0, r0);
   float q0 = ma * r1;
   float q = FMA(FMA(-mb, q0, ma), r1, q0);
-  float r = FMA(-mb, q, ma);
-  float u = q >= 1.0f ? 0x1p-23f : 0x1p-24f;
-  int p2 = q == 1.0f || q == 0.5f;
-  float hb = mb * u * 0.5f;
-  q = r > hb ? q + u : (r < -(p2 ? 0.5f * hb : hb) ? q - (p2 ? 0.5f * u : u) : q);
+  float r = FMA(-mb, q, ma);                                  /* the same neighbour choice as above */
+  float qn = fbits(bits(q) + (r > 0.0f ? 1u : (uint32_t)-1));
+  q = FABS(FMA(-mb, qn, ma)) < FABS(r) ? qn : q;
   return scale2(copysignf_(q, fbits(bits(a) ^ bits(b))), ea - eb);
 }
 
@@ -176,18 +188,25 @@ INL float sqrt_cr(float x) {
  * m*y^2, z = y + corr rounded to float; if the computed value lies within 2^-18 ulp of a rounding midpoint the
  * midpoint is decided exactly in FP64 (m * mid^2 - 1: mid^2 has 50 bits, one DFMA gives the sign). The slow path
  * runs for about one element in 2^17. */
+INL float rsqrt_tail(float m, float y);
 INL float rsqrt_cr(float x) {
+  /* common case without normalization: for x in [2^-96, 2^96], y ~ x^-1/2 and the error-free x*y^2 (p, pe) stay
+   * normal, and the midpoint test below is scale-free (ulp of z from its exponent bits) */
+  if (x >= 0x1p-96f && x <= 0x1p96f) return rsqrt_tail(x, mm_rsq(x));
   if (!(x >= 0x1p-126f && x < INF)) return mm_rsq(x);         /* 0 -> inf, inf -> 0, < 0 / NaN -> NaN, denormal -> inf */
   int e; float m = mant(x, &e);
   if (e & 1) { m *= 2.0f; e -= 1; }
-  float y = mm_rsq(m);
+  return scale2(rsqrt_tail(m, mm_rsq(m)), -e / 2);
+}
+INL float rsqrt_tail(float m, float y) {
   float p = y * y, pe = FMA(y, y, -p);
   float d = FMA(-m, pe, FMA(-m, p, 1.0f));                     /* 1 - m*y^2, error ~2^-46 */
   float corr = y * FMA(0.375f, d, 0.5f) * d;                   /* y*(d/2 + 3d^2/8) */
   float z = y + corr;
   float g = (y - z) + corr;                                    /* computed value minus z */
-  float uz = z >= 1.0f ? 0x1p-23f : 0x1p-24f;
-  int p2 = z == 1.0f || z == 0.5f;
+  uint32_t zb = bits(z);
+  float uz = fbits(zb & 0x7f800000u) * 0x1p-23f;               /* ulp of z */
+  int p2 = (zb & 0x7fffffu) == 0;
   float half_gap = (g < 0.0f && p2) ? 0.25f * uz : 0.5f * uz; /* z to the midpoint on g's side */
   if (FABS(FABS(g) - half_gap) < half_gap * 0x1p-17f) {
     double mid = (double)z + (g < 0.0f ? -(double)half_gap : (double)half_gap);
@@ -195,7 +214,7 @@ INL float rsqrt_cr(float x) {
     if (g > 0.0f && ex < 0.0) z = z + uz;                      /* the root is above the upper midpoint */
     if (g < 0.0f && ex > 0.0) z = z - 2.0f * half_gap;         /* below the lower one */
   }
-  return scale2(z, -e / 2);
+  return z;
 }
 
 /* ================= sin, cos, tan ================= */
@@ -224,11 +243,11 @@ INL void pih_window96(int p, uint32_t *w0, uint32_t *w1, uint32_t *w2) {
 INL float trig_reduce(float x, int *q) {
   float ax = FABS(x);
   if (ax <= 105615.0f) {
-    float j = RINT(x * TWO_OVER_PI);
+    float k = FMA(x, TWO_OVER_PI, RMAGIC), j = rnd_k(k);      /* |x * 2/pi| < 2^17: j = nearest integer */
     float r = FMA(j, -PIO2_HI, x);
     r = FMA(j, -PIO2_LO, r);
     r = FMA(j, -PIO2_LO2, r);
-    *q = (int)j;
+    *q = rnd_i(k);
     return r;
   }
   /* |x| = m * 2^E, E in [-7, 104]; bits b_i of 2/pi (2/pi = sum b_i 2^-i) with i <= E-2 only add multiples of 4 */
@@ -253,8 +272,8 @@ INL float trig_reduce(float x, int *q) {
   *q = qq;
   return r;
 }
-INL float sin_core(float r) { float z = r * r; return FMA(r * z, POLY(SIN_P, 4, z), r); }
-INL float cos_core(float r) { float z = r * r; return FMA(z * z, POLY(COS_P, 4, z), FMA(-0.5f, z, 1.0f)); }
+INL float sin_core(float r) { float z = r * r; return FMA(r * z, POLY(SIN_P, 3, z), r); }
+INL float cos_core(float r) { float z = r * r; return FMA(z * z, POLY(COS_P, 3, z), FMA(-0.5f, z, 1.0f)); }
 
 INL float sin_p(float x) {
   if (!finite_(x)) return x - x;                              /* inf, NaN -> NaN */
@@ -280,27 +299,27 @@ INL float exp_p(float x) {
   if (isnan_(x)) return x;
   if (x > 88.72284f) return INF;
   if (x < -103.98f) return 0.0f;
-  float j = RINT(x * LOG2E_HI);
+  float k = FMA(x, LOG2E_HI, RMAGIC), j = rnd_k(k);
   float r = FMA(j, -LN2_HI, x);                               /* exact */
   r = FMA(j, -LN2_LO, r);
   float p = FMA(r * r, POLY(EXP_P, 6, r), r) + 1.0f;
-  return scale2(p, (int)j);
+  return scale2s(p, rnd_i(k));
 }
 INL float exp2_p(float x) {
   if (isnan_(x)) return x;
   if (x >= 128.0f) return INF;
   if (x < -151.0f) return 0.0f;
-  float j = RINT(x), f = x - j;                               /* exact */
-  return scale2(FMA(f, POLY(EXP2_P, 7, f), 1.0f), (int)j);
+  float k = x + RMAGIC, j = rnd_k(k), f = x - j;              /* exact */
+  return scale2s(FMA(f, POLY(EXP2_P, 7, f), 1.0f), rnd_i(k));
 }
 INL float exp10_p(float x) {
   if (isnan_(x)) return x;
   if (x > 38.5318394f) return INF;
   if (x < -45.2f) return 0.0f;
-  float j = RINT(x * LOG2_10);
+  float k = FMA(x, LOG2_10, RMAGIC), j = rnd_k(k);
   float r = FMA(j, -LG2_HI, x);                               /* exact */
   r = FMA(j, -LG2_LO, r);
-  return scale2(FMA(r, POLY(EXP10_P, 7, r), 1.0f), (int)j);
+  return scale2s(FMA(r, POLY(EXP10_P, 7, r), 1.0f), rnd_i(k));
 }
 
 /* ================= log, log2, log10 ================= */
@@ -327,12 +346,11 @@ INL float log2_p(float x) {
   if (!(x >= 0x1p-126f && x < INF)) return log_special(x);
   float f; int e = log_split(x, &f);
   float t = log1p_tail(f);
-  /* (f + t) * log2(e) with the product's low part kept: f*LOG2E_HI exactly as hi + lo */
-  float ph = f * LOG2E_HI, pl = FMA(f, LOG2E_HI, -ph);
-  float rest = FMA(f, LOG2E_LO, FMA(t, LOG2E_HI, pl));
-  float fe = (float)e;
-  float s = fe + ph, err = (fe - s) + ph;                     /* |fe| >= |ph| or fe == 0: fast two-sum */
-  return s + (err + rest);
+  /* e + (f + t)*log2(e) = FMA(f, LOG2E_HI, e + rest), rest = t*log2(e) + f*LOG2E_LO (small): e + rest rounds in the
+   * ulp of e (at most that of the result when e != 0, exact when e == 0), the FMA once more: < 1.5 ulp, < 1 ulp
+   * near 1 (fast table: abs 2^-22 on [0.5, 2], 2 ulp; precise: 4 ulp) */
+  float rest = FMA(t, LOG2E_HI, f * LOG2E_LO);
+  return FMA(f, LOG2E_HI, (float)e + rest);
 }
 INL float log10_p(float x) {
   if (!(x >= 0x1p-126f && x < INF)) return log_special(x);
@@ -374,9 +392,9 @@ INL float pow_pos(float ax, float y) {                         /* ax normal, > 0
   float th = y * l2h, tl = FMA(y, l2h, -th) + y * l2l;
   if (th > 128.0f) return INF;
   if (th < -152.0f) return 0.0f;
-  float j = RINT(th);
+  float k = th + RMAGIC, j = rnd_k(k);
   float f = (th - j) + tl;
-  return scale2(FMA(f, POLY(EXP2_P, 7, f), 1.0f), (int)j);
+  return scale2s(FMA(f, POLY(EXP2_P, 7, f), 1.0f), rnd_i(k));
 }
 INL int is_int(float y) { return RINT(y) == y; }
 INL int is_odd(float y) { return FABS(y) < 0x1p24f && is_int(y) && ((int64_t)y & 1); }
@@ -405,7 +423,7 @@ INL float powr_p(float x, float y) {                           /* x >= 0 */
 /* ================= atan, atan2, asin, acos ================= */
 INL float atan_red(float t) {                                  /* t in [0, tan(pi/8)] -> atan(t) */
   float z = t * t;
-  return FMA(t * z, POLY(ATAN_P, 6, z), t);
+  return FMA(t * z, POLY(ATAN_P, 5, z), t);
 }
 INL float atan_p(float x) {
   if (isnan_(x)) return x;
@@ -436,11 +454,11 @@ INL float atan2_p(float y, float x) {
   if (x < 0.0f || (x == 0.0f && (bits(x) >> 31))) r = PI_HI + (PI_LO - r);
   return copysignf_(r, y);
 }
-INL float asin_small(float x) { float z = x * x; return FMA(x * z, POLY(ASIN_P, 6, z), x); }  /* |x| <= 0.5 */
+INL float asin_small(float x) { float z = x * x; return FMA(x * z, POLY(ASIN_P, 5, z), x); }  /* |x| <= 0.5 */
 INL float asin_big(float a) {                                  /* a in (0.5, 1]: asin(sqrt((1-a)/2)) */
   float z = 0.5f * (1.0f - a);                                /* exact */
   float s = sqrt_acc(z);
-  return FMA(s * z, POLY(ASIN_P, 6, z), s);
+  return FMA(s * z, POLY(ASIN_P, 5, z), s);
 }
 INL float asin_p(float x) {
   float a = FABS(x);
@@ -559,6 +577,7 @@ F1(exp2_p, exp2_p(x))
 F1(exp10_p, exp10_p(x))
 F1(log_p, log_p(x))
 F1(log2_p, log2_p(x))
+F1(log2_f, log2_p(x))   /* fast mode: MUFU.LG2 alone misses 2 ulp just outside [0.5, 2] (u1: 5 of 524288) */
 F1(log10_p, log10_p(x))
 F2(pow_p, pow_p(x, y))
 F2(powr_p, powr_p(x, y))

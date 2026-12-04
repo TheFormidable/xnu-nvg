@@ -66,6 +66,31 @@ on this probe's wide input ranges: div f32 13.5 ms against 1.28 (operands outsid
 path), fmod 18.5 against 1.27 (integer long division over the exponent difference), and half fma 1.15 against 0.11
 (round-to-odd emulation).
 
+## Optimization round 2 (Isaac 2026-12-04: Metal precision by default; recover speed only by real optimization)
+
+u2 measured MetalTest's fractal scene at 113.4 FPS with Metal precision against 317.9 with the bare MUFU lowering;
+u3 (`ulp-keepcr`, div/sqrt/rsqrt/recip on MUFU) gave 149.2 FPS but misses Metal's bounds and stays a reference only.
+Changes, every one within Metal's bounds (`test_math`, CPU probe 120/120, NVIDIA compile 57/57):
+
+- rounding to an integer with one FFMA against 1.5 * 2^23 and the integer read from the mantissa bits (no FRND, no
+  F2I) in sin/cos/tan, exp, exp2, exp10 and pow; the exponent scaling without clamping where the range is known;
+- correctly rounded division: q or its neighbour on the remainder's side, whichever has the smaller exact remainder
+  (replaces the ulp/midpoint arithmetic; `test_math divhard`: 13 M quotients within 2^-25 ulp of a midpoint, none
+  wrong, with the MUFU seed perturbed by -4..+4 ulp);
+- rsqrt without normalization for x in [2^-96, 2^96];
+- log2 as one FFMA over e + the small terms (< 1.6 ulp), also in fast mode, where the bare MUFU.LG2 missed 2 ulp
+  just outside [0.5, 2] (u1: 5 of 524288);
+- shorter polynomials where the bound leaves room: sin/cos degree 2 in z (<= 0.25 ulp), atan and asin degree 4;
+- pow with a constant integer exponent 2..16 (MetalTest: 3 and 7) as the binary powering chain, at most (n-1)/2 ulp
+  against 16.
+
+sceneFragment: 10048 -> 8616 instructions (approx 1992, driver 2592); probe kernels: div 129 -> 104, recip 102 -> 77,
+exp 61 -> 56, sinh 115 -> 106. `interpose/payload/ulp-metal2/` and `ulp-metal2.map` are n18l's 54 shaders with this
+library, for the next FPS window; `blobs.tgz` holds the probe built with it, for the next ULP run on the GPU.
+
+`--math approx` and `--math-keep` are experimental, off by default (per application, never the default), and
+air2nvvm records them in the manifest notes as not Metal-conformant.
+
 ## air2nvvm switch
 
 `--math metal` (default) sends precise `air.*` math, plain `fdiv` and half `fma`/`rsqrt` through the library.
