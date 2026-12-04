@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* NVGMetal frontal: buffers, libraries, functions and compute pipelines (NVGMetal.h). */
 #import "NVGMetal.h"
+#import <objc/message.h>
+#import <objc/runtime.h>
 #include <pthread.h>
 #include "nvg_binding_abi.h"
 #include "nvg_s3_pipeline.h"
@@ -54,22 +56,23 @@
 /* ==== functions ===================================================================================================== */
 @implementation NVGMTLFunction {
     NVGMTLDevice *_device;
-    NSString *_name, *_label;
+    NSString *_name, *_label, *_fc;
     MTLFunctionType _type;
     NSData *_air;
 }
 @synthesize label = _label;
 - (instancetype)initWithDevice:(NVGMTLDevice *)device name:(NSString *)name type:(MTLFunctionType)type air:(NSData *)air
+                            fc:(NSString *)fc
 {
     if (!(self = [super init])) return nil;
-    _device = device; _name = name; _type = type; _air = air;
+    _device = device; _name = name; _type = type; _air = air; _fc = fc;
     return self;
 }
 - (id<MTLDevice>)device { return _device; }
 - (NSString *)name { return _name; }
 - (MTLFunctionType)functionType { return _type; }
 - (NSData *)air { return _air; }
-- (NSString *)fcArgument { return nil; }
+- (NSString *)fcArgument { return _fc; }
 - (MTLFunctionOptions)options { return MTLFunctionOptionNone; }
 - (MTLPatchType)patchType { return MTLPatchTypeNone; }
 - (NSInteger)patchControlPointCount { return -1; }
@@ -118,19 +121,77 @@
 - (NSArray<NSString *> *)functionNames { return _names; }
 - (MTLLibraryType)type { return MTLLibraryTypeExecutable; }
 - (NSString *)installName { return nil; }
-- (id<MTLFunction>)newFunctionWithName:(NSString *)name
+- (id<MTLFunction>)functionNamed:(NSString *)name fc:(NSString *)fc
 {
     const struct nvg_mtlb_function *f = nvg_mtlb_find(&_m, name.UTF8String);
     uint32_t t = f ? nvg_mtlb_function_type(f->kind) : 0;
     if (!t) return nil;
     NSData *air = [_data subdataWithRange:NSMakeRange((NSUInteger)(f->air - (const uint8_t *)_data.bytes), f->air_size)];
-    return [[NVGMTLFunction alloc] initWithDevice:_device name:name type:(MTLFunctionType)t air:air];
+    return [[NVGMTLFunction alloc] initWithDevice:_device name:name type:(MTLFunctionType)t air:air fc:fc];
 }
+- (id<MTLFunction>)newFunctionWithName:(NSString *)name { return [self functionNamed:name fc:nil]; }
+
+/* One constant value as air2nvvm's --fc takes it (a decimal integer, or a float), for the scalar types air2nvvm folds;
+ * nil for any other type (vectors and structs are refused by air2nvvm too). */
+static NSString *fc_value(NSUInteger type, const void *data)
+{
+    switch (type) {
+    case MTLDataTypeBool: return *(const uint8_t *)data ? @"1" : @"0";
+    case MTLDataTypeChar: return [NSString stringWithFormat:@"%d", *(const int8_t *)data];
+    case MTLDataTypeUChar: return [NSString stringWithFormat:@"%u", *(const uint8_t *)data];
+    case MTLDataTypeShort: return [NSString stringWithFormat:@"%d", *(const int16_t *)data];
+    case MTLDataTypeUShort: return [NSString stringWithFormat:@"%u", *(const uint16_t *)data];
+    case MTLDataTypeInt: return [NSString stringWithFormat:@"%d", *(const int32_t *)data];
+    case MTLDataTypeUInt: return [NSString stringWithFormat:@"%u", *(const uint32_t *)data];
+    case MTLDataTypeLong: return [NSString stringWithFormat:@"%lld", *(const long long *)data];
+    case MTLDataTypeULong: return [NSString stringWithFormat:@"%llu", *(const unsigned long long *)data];
+    case MTLDataTypeFloat: return [NSString stringWithFormat:@"%.9g", (double)*(const float *)data];
+    case MTLDataTypeHalf: return [NSString stringWithFormat:@"%.5g", (double)*(const _Float16 *)data];
+    default: return nil;
+    }
+}
+
+/* MTLFunctionConstantValues has no public getter: its values are read through the arrays Metal itself builds
+ * (newIndexedConstantArray, newNamedConstantArray) and the fields of their elements (_index or _name, _dataType,
+ * _data), each checked before it is read. If Metal changes that shape, the call fails with the reason. */
+static NSString *fc_argument(MTLFunctionConstantValues *values, NSString **why)
+{
+    NSMutableArray<NSString *> *parts = [NSMutableArray new];
+    for (int named = 0; named < 2; named++) {
+        SEL s = sel_registerName(named ? "newNamedConstantArray" : "newIndexedConstantArray");
+        if (![values respondsToSelector:s]) { *why = [NSString stringWithFormat:@"Metal has no %s", sel_getName(s)]; return nil; }
+        /* a new... method returns its array retained: ARC takes that reference over */
+        NSArray *a = CFBridgingRelease(((const void *(*)(id, SEL))objc_msgSend)(values, s));
+        for (id v in a) {
+            Ivar ki = class_getInstanceVariable([v class], named ? "_name" : "_index");
+            Ivar ti = class_getInstanceVariable([v class], "_dataType"), di = class_getInstanceVariable([v class], "_data");
+            if (!ki || !ti || !di) { *why = [NSString stringWithFormat:@"%s has no %s/_dataType/_data", object_getClassName(v), named ? "_name" : "_index"]; return nil; }
+            const uint8_t *base = (const uint8_t *)(__bridge const void *)v;
+            NSUInteger type = *(const NSUInteger *)(base + ivar_getOffset(ti));
+            const void *data = *(const void *const *)(base + ivar_getOffset(di));
+            NSString *val = data ? fc_value(type, data) : nil;
+            id key = named ? object_getIvar(v, ki) : [NSString stringWithFormat:@"%lu", (unsigned long)*(const NSUInteger *)(base + ivar_getOffset(ki))];
+            if (![key isKindOfClass:[NSString class]]) { *why = @"a constant without a name or index"; return nil; }
+            if (!val) { *why = [NSString stringWithFormat:@"constant %@: data type %lu is not one NVGMetal folds", key, (unsigned long)type]; return nil; }
+            /* a name becomes an index only through the function's air.function_constants metadata, which air2nvvm
+             * reads: until its --fc takes names, a named constant is refused rather than guessed */
+            if (named) { *why = [NSString stringWithFormat:@"constant \"%@\" is set by name, which NVGMetal does not map yet", key]; return nil; }
+            [parts addObject:[NSString stringWithFormat:@"%@=%@", key, val]];
+        }
+    }
+    return [parts componentsJoinedByString:@","];
+}
+
 - (id<MTLFunction>)newFunctionWithName:(NSString *)name constantValues:(MTLFunctionConstantValues *)values error:(NSError **)error
 {
-    (void)values;
-    if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"function constants are not supported yet (%@)", name);
-    return nil;
+    NSString *why = nil, *fc = values ? fc_argument(values, &why) : @"";
+    if (!fc) {
+        if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"function constants of %@: %@", name, why);
+        return nil;
+    }
+    id<MTLFunction> f = [self functionNamed:name fc:fc.length ? fc : nil];
+    if (!f && error) *error = NVGMTLError(MTLLibraryErrorFunctionNotFound, @"no function %@ in the library", name);
+    return f;
 }
 - (void)newFunctionWithName:(NSString *)name constantValues:(MTLFunctionConstantValues *)values
           completionHandler:(void (^)(id<MTLFunction>, NSError *))handler
@@ -156,6 +217,7 @@ struct kernel_src {
     struct nvg_s3_id layout_id;
     const void *air; size_t air_len;
     char entry[256];
+    char *fc;                       /* air2nvvm --fc (malloc'd, freed with the pipeline), or NULL */
     char error[512];
 };
 
@@ -166,8 +228,11 @@ static VkResult build_variant(void *ctx, VkPipelineLayout layout, const uint32_t
     char tg[NVG_TG_SLOTS * 24] = "", *p = tg;
     for (unsigned i = 0; i < NVG_TG_SLOTS; i++)
         if (tg_len[i]) p += snprintf(p, (size_t)(tg + sizeof tg - p), "%s%u=%u", p == tg ? "" : ",", i, tg_len[i]);
-    const char *argv[2] = { "--tg-len", tg };
-    struct nvg_shader_fn fn = { k->air, k->air_len, k->entry, { local[0], local[1], local[2] }, tg[0] ? 2 : 0, argv };
+    const char *argv[4];
+    int argc = 0;
+    if (tg[0]) { argv[argc++] = "--tg-len"; argv[argc++] = tg; }
+    if (k->fc) { argv[argc++] = "--fc"; argv[argc++] = k->fc; }
+    struct nvg_shader_fn fn = { k->air, k->air_len, k->entry, { local[0], local[1], local[2] }, argc, argv };
     VkComputePipelineCreateInfo ci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
                                        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT,
                                          VK_NULL_HANDLE, k->entry, NULL },
@@ -194,7 +259,7 @@ static VkResult build_variant(void *ctx, VkPipelineLayout layout, const uint32_t
     NSString *_label;
     NSUInteger _max;
 }
-- (void)dealloc { if (_kernel) nvg_kernel_destroy(_device.core, _kernel); }
+- (void)dealloc { if (_kernel) nvg_kernel_destroy(_device.core, _kernel); free(_src.fc); }
 - (struct nvg_kernel *)kernel { return _kernel; }
 - (id<MTLDevice>)device { return _device; }
 - (NSString *)label { return _label; }
@@ -219,6 +284,10 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
     k->shader = device.shaderCompiler; k->s3 = device.s3;
     k->air = function.air.bytes; k->air_len = function.air.length;
     snprintf(k->entry, sizeof k->entry, "%s", function.name.UTF8String);
+    if (function.fcArgument && !(k->fc = strdup(function.fcArgument.UTF8String))) {
+        if (error) *error = NVGMTLError(6, @"no memory for %@", function.name);
+        return nil;
+    }
     const VkDescriptorSetLayoutCreateInfo *set0; const VkPushConstantRange *push;
     nvg_device_compute_layout(device.core, &set0, &push);
     nvg_s3_layout_id(1, &set0, 1, push, &k->layout_id);

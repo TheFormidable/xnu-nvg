@@ -160,8 +160,8 @@
 @implementation NVGMTLCommandBuffer {
     NVGMTLDevice *_device;
     NVGMTLCommandQueue *_queue;
-    struct nvg_cmd *_cmd;
-    struct nvg_cb *_cb;             /* our own reference: status and waits after _cmd is released */
+    struct nvg_cmd *_nvcmd;
+    struct nvg_cb *_cb;             /* our own reference: status and waits after _nvcmd is released */
     BOOL _retained, _committed;
     NSMutableArray *_kept;          /* resources and pipelines the work uses (retained references) */
     NSMutableArray<MTLCommandBufferHandler> *_scheduled, *_completed;
@@ -175,8 +175,8 @@
 {
     if (!(self = [super init])) return nil;
     _device = device; _queue = queue; _retained = retained;
-    if (!(_cmd = nvg_cmd_create(device.core, cq))) { NVGMTLLog("command buffer: the queue refused (device lost or no memory)"); return nil; }
-    _cb = nvg_cmd_cb(_cmd);
+    if (!(_nvcmd = nvg_cmd_create(device.core, cq))) { NVGMTLLog("command buffer: the queue refused (device lost or no memory)"); return nil; }
+    _cb = nvg_cmd_cb(_nvcmd);
     nvg_cb_retain(_cb);
     _kept = [NSMutableArray new];
     _scheduled = [NSMutableArray new];
@@ -185,10 +185,10 @@
 }
 - (void)dealloc
 {
-    if (_cmd) nvg_cmd_release(_cmd);   /* never committed */
+    if (_nvcmd) nvg_cmd_release(_nvcmd);   /* never committed */
     nvg_cb_release(_cb);
 }
-- (struct nvg_cmd *)cmd { return _cmd; }
+- (struct nvg_cmd *)cmd { return _nvcmd; }
 - (void)keep:(id)object { if (_retained && object) [_kept addObject:object]; }
 - (BOOL)beginEncoder:(id)encoder
 {
@@ -280,15 +280,15 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
         _committed = YES;
     }
     if (_encoder) { NVGMTLLog("commit with an open encoder: ended"); [_encoder endEncoding]; }
-    if (nvg_cmd_error(_cmd) && !_encodeError)
-        _encodeError = NVGMTLError(MTLCommandBufferErrorInvalidResource, @"command buffer %@: %s", _label ?: @"", nvg_cmd_error_text(_cmd));
+    if (nvg_cmd_error(_nvcmd) && !_encodeError)
+        _encodeError = NVGMTLError(MTLCommandBufferErrorInvalidResource, @"command buffer %@: %s", _label ?: @"", nvg_cmd_error_text(_nvcmd));
     nvg_cb_on_scheduled(_cb, on_scheduled, (__bridge void *)self);
     nvg_cb_on_completed(_cb, on_completed, (__bridge_retained void *)self);
     if (nvg_cb_commit(_cb)) {
         NVGMTLLog("commit refused by the queue");
     }
-    nvg_cmd_release(_cmd);
-    _cmd = NULL;
+    nvg_cmd_release(_nvcmd);
+    _nvcmd = NULL;
 }
 - (void)waitUntilScheduled { if (_committed) nvg_cb_wait_scheduled(_cb); }
 - (void)waitUntilCompleted { if (_committed) nvg_cb_wait_completed(_cb); }
