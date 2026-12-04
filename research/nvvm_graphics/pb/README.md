@@ -93,3 +93,13 @@ Graphics still refuses (e2, e4): with hp's own create info the donor stage keys 
 built-in one, so the render pass and viewport are not in them, and something else in a graphics key must match.
 pb21 (`pb-gkey-run.sh pb21 60`): keys of hp's create info with hp's own shaders, with one of them changed (same
 interface or the donor's), and with one slot donated at a time.
+
+pb21 (2026-12-04 05:08Z, guard clean, launched by the Mac itself): hp takes a vertex key made with any vertex shader
+(h2 gv2, h4 the donor) and any fragment key (h1 gf2, h6 the donor), but not a vertex key made next to a fragment
+shader of another interface (h3 gv+df, h5 dv+df: the donor fragment reads no gl_FragCoord). The vertex key's first 8
+bytes follow the vertex code (8fc84c3e.. gv, d38cdc45.. gv2, 47d1e14a.. donor) and do not matter; its next 8 bytes
+follow the fragment shader's interface (gv with gf or gf2: be8f076d..; with df: 3d9a01c6..). So a graphics donation
+needs a fragment shader with the consumer's interface.
+pb22 (`pb-gkey-run.sh --varyings pb22 60`): the same with varyings (g3.vert/g3.frag: a vec2 and a flat uint, plus
+gl_FragCoord) and interface twins (tv.vert, tf.frag: the same declarations, trivial code): does a donor vertex with
+tf give a key the pair takes, and does the fragment key follow the vertex outputs?

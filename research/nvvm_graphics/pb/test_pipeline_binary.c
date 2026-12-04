@@ -373,8 +373,12 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     if (CreateFramebuffer(dev, &fbci, NULL, &g.fb)) FAIL("P11 framebuffer");
     VkPipelineLayoutCreateInfo plci = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 0, NULL, 0, NULL };
     if (CreatePipelineLayout(dev, &plci, NULL, &g.pl)) FAIL("P11 pipeline layout");
-    VkShaderModuleCreateInfo vci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof gv_spv, gv_spv };
-    VkShaderModuleCreateInfo fci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof gf_spv, gf_spv };
+    /* NVG_PB_GFX_SET=3 (pb22): g3.vert/g3.frag, the same words through two varyings, instead of g.vert/g.frag */
+    int set3 = getenv("NVG_PB_GFX_SET") && atoi(getenv("NVG_PB_GFX_SET")) == 3;
+    VkShaderModuleCreateInfo vci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, set3 ? sizeof g3v_spv : sizeof gv_spv,
+                                     set3 ? g3v_spv : gv_spv };
+    VkShaderModuleCreateInfo fci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, set3 ? sizeof g3f_spv : sizeof gf_spv,
+                                     set3 ? g3f_spv : gf_spv };
     VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE;   /* mode 2: no module at all */
     if (mode != 2 && (CreateShaderModule(dev, &vci, NULL, &vs) || CreateShaderModule(dev, &fci, NULL, &fs))) FAIL("P11 shader modules");
     VkPipelineShaderStageCreateInfo st[2] = {
@@ -397,15 +401,21 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
         NULL, &cb, NULL, g.pl, g.rp, 0, VK_NULL_HANDLE, -1 };
     int bad = 0; uint32_t nb = 0; double t0;
     if (mode == 4) {
-        /* P14 (pb21, NVG_PB_GFX=4 NVG_PB_GKEY=<v>,<f> with v in gv, gv2, dv and f in gf, gf2, df): the keys of a pipeline of
+        /* P14 (pb21, NVG_PB_GFX=4 NVG_PB_GKEY=<v>,<f> with v in gv, gv2, g3v, tv, dv and f in gf, gf2, g3f, tf, df): the keys of a pipeline of
          * P11's create info with those shaders (dv/df: nvg_s3_keys' donors), never run; then P12 as mode 2 with them */
         const char *gk = getenv("NVG_PB_GKEY") ? getenv("NVG_PB_GKEY") : "dv,df";
+        static const struct { const char *n; const uint32_t *p; size_t sz; } sh[] = {
+            { "gv", gv_spv, sizeof gv_spv }, { "gv2", gv2_spv, sizeof gv2_spv }, { "g3v", g3v_spv, sizeof g3v_spv },
+            { "tv", tvv_spv, sizeof tvv_spv }, { "dv", nvg_s3_donor_v, sizeof nvg_s3_donor_v },
+            { "gf", gf_spv, sizeof gf_spv }, { "gf2", gf2_spv, sizeof gf2_spv }, { "g3f", g3f_spv, sizeof g3f_spv },
+            { "tf", tff_spv, sizeof tff_spv }, { "df", nvg_s3_donor_f, sizeof nvg_s3_donor_f } };
         const uint32_t *v = nvg_s3_donor_v, *f = nvg_s3_donor_f; size_t vn = sizeof nvg_s3_donor_v, fn = sizeof nvg_s3_donor_f;
-        if (!strncmp(gk, "gv,", 3)) { v = gv_spv; vn = sizeof gv_spv; }
-        else if (!strncmp(gk, "gv2,", 4)) { v = gv2_spv; vn = sizeof gv2_spv; }
         const char *fs_ = strchr(gk, ',') ? strchr(gk, ',') + 1 : "df";
-        if (!strcmp(fs_, "gf")) { f = gf_spv; fn = sizeof gf_spv; }
-        else if (!strcmp(fs_, "gf2")) { f = gf2_spv; fn = sizeof gf2_spv; }
+        size_t vl = strchr(gk, ',') ? (size_t)(strchr(gk, ',') - gk) : strlen(gk);
+        for (size_t i = 0; i < sizeof sh / sizeof sh[0]; i++) {
+            if (strlen(sh[i].n) == vl && !strncmp(gk, sh[i].n, vl)) { v = sh[i].p; vn = sh[i].sz; }
+            if (!strcmp(fs_, sh[i].n)) { f = sh[i].p; fn = sh[i].sz; }
+        }
         VkResult vr = VK_SUCCESS; double tk = now_ms();
         int ks = nvg_s3_keys_donate_spv(dev, gdpa, NULL, &gpci, NULL, 0, v, vn, f, fn, &donor_keys, &vr);
         printf("P14 keys of %s rc=%d vk=%d in %.3f ms\n", gk, ks, vr, now_ms() - tk);
