@@ -115,7 +115,7 @@ Objetivo: primera imagen de NVGFramebuffer sobre la RTX 5050 sin NVRMFB. El arra
   `kernel/k1/k1_usb.sh` del hilo K1; el perfil solo cambia boot-args. **El kext no puede ir por `Kernel → Add`**:
   OpenCore inyecta en el BootKC y IOGraphicsFamily solo está en el SystemKC (los dos primeros intentos, 07:08Z–07:20Z
   del 2026-12-04, dieron `Prelinked injection NVGFramebufferBridge.kext - Invalid Parameter`, y sin pantalla
-  NVRM subió `nullmoth-nv-starts`). Va al auxKC desde `/Library/Extensions` con `mac/aux_bridge.sh check|install|remove`
+  NVRM subió `nullmoth-nv-starts`). Va al auxKC desde `/Library/Extensions` con `mac/aux_nvgfb.sh check|install <kext>` / `remove bridge|target`
   (aprobado por Isaac 07:28Z): construye primero una colección de prueba y comprueba que conserva todos los kexts
   actuales, guarda copia en `/Library/Application Support/xnu-nvg/`. En el arranque normal es inerte: sin `nvgfb=1` no
   arranca y NVRMFB (probe 1000) se queda el nub antes de que se pruebe el puente (900). El target tampoco enlaza
