@@ -16,8 +16,9 @@
  * Hashes may collide; a collision only hands the driver a key it refuses (VK_PIPELINE_COMPILE_REQUIRED, pb19), which
  * nvg_s3_pipeline answers by donating again: the driver's check stays the only check, nothing is trusted blindly.
  *
- * File: "NVGS3KC\0" | u32 1 | u32 vendor | u32 device | u32 driver | uuid[16] | u32 gsize | global[32] | u32 n |
- *       n x (u8 kind, 3 zero, layout[16], twin[16], key[2][20]) | u64 FNV-1a of everything before (little endian). */
+ * File: "NVGS3KC\0" | u32 2 | u32 vendor | u32 device | u32 driver | uuid[16] | u32 gsize | global[32] | u32 n |
+ *       n x (u8 kind, 3 zero, layout[16], twin[16], key[3][20]) | u64 FNV-1a of everything before (little endian).
+ * Version 1 files (key[2] per entry, no task entries) still load. */
 #ifndef NVG_S3_KEYCACHE_H
 #define NVG_S3_KEYCACHE_H
 #include "nvg_s3_keys.h"
@@ -32,12 +33,13 @@ struct nvg_s3_device_id {
     uint8_t global[NVG_S3_KEYS_GLOBAL_MAX];
 };
 
-enum nvg_s3_kc_kind { NVG_S3_KC_COMPUTE = 0, NVG_S3_KC_GRAPHICS = 1, NVG_S3_KC_MESH = 2 };
+enum nvg_s3_kc_kind { NVG_S3_KC_COMPUTE = 0, NVG_S3_KC_GRAPHICS = 1, NVG_S3_KC_MESH = 2, NVG_S3_KC_TASK = 3 };
 
 struct nvg_s3_kc_entry {
     uint8_t kind;
     struct nvg_s3_id layout, twin;
-    uint8_t key[2][NVG_S3_KEY_SIZE];   /* compute: [0]; graphics: [0] vertex, [1] fragment; mesh: [0] mesh, [1] fragment */
+    uint8_t key[3][NVG_S3_KEY_SIZE];   /* compute: [0]; graphics: [0] vertex, [1] fragment; mesh: [0] mesh, [1] fragment;
+                                          task: [0] task, [1] mesh, [2] fragment (unused ones zero) */
 };
 
 struct nvg_s3_kc {

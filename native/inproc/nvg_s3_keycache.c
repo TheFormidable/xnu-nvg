@@ -128,7 +128,8 @@ int nvg_s3_kc_drop(struct nvg_s3_kc *kc, int kind, const struct nvg_s3_id *layou
 
 static const uint8_t magic[8] = { 'N', 'V', 'G', 'S', '3', 'K', 'C', 0 };
 #define HDR (8 + 4 + 12 + 16 + 4 + NVG_S3_KEYS_GLOBAL_MAX + 4)
-#define ENT (4 + 16 + 16 + 2 * NVG_S3_KEY_SIZE)
+#define KEYS(v) ((v) == 1 ? 2u : 3u)   /* keys per entry: version 1 two, version 2 three */
+#define ENT(v) (4 + 16 + 16 + KEYS(v) * NVG_S3_KEY_SIZE)
 
 static void w32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
 static uint32_t r32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -144,20 +145,20 @@ static void put_dev(uint8_t *p, const struct nvg_s3_device_id *d) {
 }
 
 size_t nvg_s3_kc_serialize(const struct nvg_s3_kc *kc, uint8_t *out, size_t cap) {
-    size_t need = HDR + kc->n * ENT + 8;
+    size_t need = HDR + kc->n * ENT(2) + 8;
     if (!out || cap < need) return need;
     memset(out, 0, need);
-    memcpy(out, magic, 8); w32(out + 8, 1);
+    memcpy(out, magic, 8); w32(out + 8, 2);
     struct nvg_s3_device_id d = kc->dev;
     if (d.global_size > NVG_S3_KEYS_GLOBAL_MAX) d.global_size = NVG_S3_KEYS_GLOBAL_MAX;
     memset(d.global + d.global_size, 0, NVG_S3_KEYS_GLOBAL_MAX - d.global_size);
     put_dev(out + 12, &d);
     w32(out + HDR - 4, (uint32_t)kc->n);
     for (size_t i = 0; i < kc->n; i++) {
-        uint8_t *p = out + HDR + i * ENT;
+        uint8_t *p = out + HDR + i * ENT(2);
         p[0] = kc->e[i].kind;
         memcpy(p + 4, kc->e[i].layout.b, 16); memcpy(p + 20, kc->e[i].twin.b, 16);
-        memcpy(p + 36, kc->e[i].key, 2 * NVG_S3_KEY_SIZE);
+        memcpy(p + 36, kc->e[i].key, 3 * NVG_S3_KEY_SIZE);
     }
     uint64_t h = fnv(out, need - 8);
     w32(out + need - 8, (uint32_t)h); w32(out + need - 4, (uint32_t)(h >> 32));
@@ -167,9 +168,10 @@ size_t nvg_s3_kc_serialize(const struct nvg_s3_kc *kc, uint8_t *out, size_t cap)
 static int slot_ok(const uint8_t *key, uint32_t slot) { return r32(key + 16) == slot; }
 
 int nvg_s3_kc_merge(struct nvg_s3_kc *kc, const uint8_t *p, size_t n) {
-    if (n < HDR + 8 || memcmp(p, magic, 8) || r32(p + 8) != 1) return NVG_S3_KC_BAD_FILE;
-    uint32_t cnt = r32(p + HDR - 4);
-    if (cnt > (n - HDR - 8) / ENT || n != HDR + (size_t)cnt * ENT + 8) return NVG_S3_KC_BAD_FILE;
+    if (n < HDR + 8 || memcmp(p, magic, 8) || (r32(p + 8) != 1 && r32(p + 8) != 2)) return NVG_S3_KC_BAD_FILE;
+    uint32_t v = r32(p + 8), cnt = r32(p + HDR - 4);
+    size_t ent = ENT(v);
+    if (cnt > (n - HDR - 8) / ent || n != HDR + (size_t)cnt * ent + 8) return NVG_S3_KC_BAD_FILE;
     uint64_t h = (uint64_t)r32(p + n - 8) | (uint64_t)r32(p + n - 4) << 32;
     if (h != fnv(p, n - 8)) return NVG_S3_KC_BAD_FILE;
     uint8_t want[HDR - 16];
@@ -180,18 +182,21 @@ int nvg_s3_kc_merge(struct nvg_s3_kc *kc, const uint8_t *p, size_t n) {
     if (memcmp(p + 12, want, sizeof want)) return NVG_S3_KC_STALE;
     /* check every entry before taking any, so a bad file adds nothing */
     for (uint32_t i = 0; i < cnt; i++) {
-        const uint8_t *e = p + HDR + (size_t)i * ENT;
+        const uint8_t *e = p + HDR + (size_t)i * ent;
         if (e[1] || e[2] || e[3]) return NVG_S3_KC_BAD_FILE;
         if (e[0] == NVG_S3_KC_COMPUTE) { if (!slot_ok(e + 36, nvg_s3_key_slot(NVG_S3_STAGE_COMPUTE))) return NVG_S3_KC_BAD_FILE; }
         else if (e[0] == NVG_S3_KC_GRAPHICS || e[0] == NVG_S3_KC_MESH) {
             if (!slot_ok(e + 36, nvg_s3_key_slot(e[0] == NVG_S3_KC_MESH ? NVG_S3_STAGE_MESH : NVG_S3_STAGE_VERTEX)) ||
                 !slot_ok(e + 36 + NVG_S3_KEY_SIZE, nvg_s3_key_slot(NVG_S3_STAGE_FRAGMENT))) return NVG_S3_KC_BAD_FILE;
+        } else if (e[0] == NVG_S3_KC_TASK && v >= 2) {
+            if (!slot_ok(e + 36, nvg_s3_key_slot(NVG_S3_STAGE_TASK)) || !slot_ok(e + 36 + NVG_S3_KEY_SIZE, nvg_s3_key_slot(NVG_S3_STAGE_MESH)) ||
+                !slot_ok(e + 36 + 2 * NVG_S3_KEY_SIZE, nvg_s3_key_slot(NVG_S3_STAGE_FRAGMENT))) return NVG_S3_KC_BAD_FILE;
         } else return NVG_S3_KC_BAD_FILE;
     }
     for (uint32_t i = 0; i < cnt; i++) {
-        const uint8_t *q = p + HDR + (size_t)i * ENT;
+        const uint8_t *q = p + HDR + (size_t)i * ent;
         struct nvg_s3_kc_entry e; memset(&e, 0, sizeof e);
-        e.kind = q[0]; memcpy(e.layout.b, q + 4, 16); memcpy(e.twin.b, q + 20, 16); memcpy(e.key, q + 36, 2 * NVG_S3_KEY_SIZE);
+        e.kind = q[0]; memcpy(e.layout.b, q + 4, 16); memcpy(e.twin.b, q + 20, 16); memcpy(e.key, q + 36, KEYS(v) * NVG_S3_KEY_SIZE);
         if (nvg_s3_kc_find(kc, e.kind, &e.layout, &e.twin)) continue;
         if (nvg_s3_kc_put(kc, &e)) return NVG_S3_KC_NO_MEMORY;
     }

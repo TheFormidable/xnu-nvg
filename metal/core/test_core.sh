@@ -14,3 +14,8 @@ fi
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out" "$here/test_core.c" "$here/nvg_rules.c" "$here/nvg_sparse.c" "$here/nvg_glvc_state.c"
 "$out" "$root/metal/caps/sparse-formats-620.70.06.txt" "$root/metal/caps/glvc-state-pb32.txt" "$root/research/nvvm_graphics/interpose/dp-templates"
+# glvc_state_tool (the cloud's command for nvg_glvc_with_state): builds, and an object stage's keys leave pb37's task GLVC as it is
+$cc -std=c11 -O1 -Wall -Wextra -Werror -pedantic -o "$out.tool" "$here/glvc_state_tool.c" "$here/nvg_glvc_state.c" "$here/nvg_rules.c" "$here/nvg_sparse.c"
+g=$root/research/nvvm_graphics/pb/payload/blobs/tk-0.glvc
+"$out.tool" "$g" "$out.glvc" object > /dev/null && cmp -s "$g" "$out.glvc" && echo "glvc_state_tool PASS" || { echo "glvc_state_tool FAIL"; rm -f "$out.tool" "$out.glvc"; exit 1; }
+rm -f "$out.tool" "$out.glvc"

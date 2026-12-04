@@ -54,7 +54,8 @@ void nvg_s3_ctx_stats(const struct nvg_s3_ctx *c, struct nvg_s3_stats *s) { *s =
 static VkResult from_binaries(struct nvg_s3_ctx *c, uint32_t n, const uint8_t (*keys)[NVG_S3_KEY_SIZE], uint8_t **blobs,
                               const size_t *sizes, const VkComputePipelineCreateInfo *cci,
                               const VkGraphicsPipelineCreateInfo *gci, VkPipeline *out) {
-    VkPipelineBinaryKeyKHR k[2]; VkPipelineBinaryDataKHR d[2]; VkPipelineBinaryKHR b[2] = { VK_NULL_HANDLE, VK_NULL_HANDLE };
+    VkPipelineBinaryKeyKHR k[3]; VkPipelineBinaryDataKHR d[3]; VkPipelineBinaryKHR b[3] = { VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE };
+    if (n > 3) return VK_ERROR_INITIALIZATION_FAILED;
     for (uint32_t i = 0; i < n; i++) {
         k[i] = (VkPipelineBinaryKeyKHR){ VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR, NULL, NVG_S3_KEY_SIZE, { 0 } };
         memcpy(k[i].key, keys[i], NVG_S3_KEY_SIZE);
@@ -70,8 +71,8 @@ static VkResult from_binaries(struct nvg_s3_ctx *c, uint32_t n, const uint8_t (*
         VkComputePipelineCreateInfo ci = *cci; ci.pNext = &pbi; ci.stage.module = VK_NULL_HANDLE; ci.stage.pSpecializationInfo = NULL;
         r = c->create_compute(c->dev, VK_NULL_HANDLE, 1, &ci, NULL, out);
     } else {
-        VkPipelineShaderStageCreateInfo st[2] = { gci->pStages[0], gci->pStages[1] };
-        st[0].module = st[1].module = VK_NULL_HANDLE; st[0].pSpecializationInfo = st[1].pSpecializationInfo = NULL;
+        VkPipelineShaderStageCreateInfo st[3];
+        for (uint32_t i = 0; i < gci->stageCount && i < 3; i++) { st[i] = gci->pStages[i]; st[i].module = VK_NULL_HANDLE; st[i].pSpecializationInfo = NULL; }
         VkGraphicsPipelineCreateInfo ci = *gci; ci.pNext = &pbi; ci.pStages = st;
         r = c->create_graphics(c->dev, VK_NULL_HANDLE, 1, &ci, NULL, out);
     }
@@ -112,7 +113,11 @@ static VkResult donate(struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *
     c->st.donations++;
     if (st) return keys_status(st, vr);
     if (cci) memcpy(e->key[0], k.key[NVG_S3_KEY_COMPUTE], NVG_S3_KEY_SIZE);
-    else {
+    else if (e->kind == NVG_S3_KC_TASK) {
+        memcpy(e->key[0], k.key[NVG_S3_KEY_TASK], NVG_S3_KEY_SIZE);
+        memcpy(e->key[1], k.key[NVG_S3_KEY_MESH], NVG_S3_KEY_SIZE);
+        memcpy(e->key[2], k.key[NVG_S3_KEY_FRAGMENT], NVG_S3_KEY_SIZE);
+    } else {
         memcpy(e->key[0], k.key[e->kind == NVG_S3_KC_MESH ? NVG_S3_KEY_MESH : NVG_S3_KEY_VERTEX], NVG_S3_KEY_SIZE);
         memcpy(e->key[1], k.key[NVG_S3_KEY_FRAGMENT], NVG_S3_KEY_SIZE);
     }
@@ -124,7 +129,7 @@ static VkResult donate(struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *
 static VkResult with_keys(struct nvg_s3_ctx *c, struct nvg_s3_kc_entry *want, const VkComputePipelineCreateInfo *cci,
                           const VkGraphicsPipelineCreateInfo *gci, const struct nvg_s3_twin_spec *twin, uint8_t **blobs,
                           const size_t *sizes, VkPipeline *out) {
-    uint32_t n = cci ? 1 : 2;
+    uint32_t n = cci ? 1 : gci->stageCount;
     struct nvg_s3_kc_entry *have = nvg_s3_kc_find(&c->kc, want->kind, &want->layout, &want->twin);
     if (have) {
         VkResult r = from_binaries(c, n, (const uint8_t (*)[NVG_S3_KEY_SIZE])have->key, blobs, sizes, cci, gci, out);
@@ -172,5 +177,27 @@ VkResult nvg_s3_graphics_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipeline
         r = with_keys(c, &want, NULL, ci, twin, blob, n, out);
     }
     free(blob[0]); free(blob[1]);
+    return r;
+}
+
+VkResult nvg_s3_task_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *layout,
+                              const uint8_t *ts_nvuc, size_t ts_len, const uint8_t *ms_nvuc, size_t ms_len,
+                              const uint8_t *fs_nvuc, size_t fs_len, const struct nvg_s3_twin_spec *twin, VkPipeline *out) {
+    if (ci->pNext || !layout || !twin || ci->stageCount != 3 || ci->pStages[0].stage != VK_SHADER_STAGE_TASK_BIT_EXT ||
+        ci->pStages[1].stage != VK_SHADER_STAGE_MESH_BIT_EXT || ci->pStages[2].stage != VK_SHADER_STAGE_FRAGMENT_BIT ||
+        nvg_s3_nvuc_stage(ts_nvuc, ts_len) != NVG_S3_STAGE_TASK || nvg_s3_nvuc_stage(ms_nvuc, ms_len) != NVG_S3_STAGE_MESH ||
+        nvg_s3_nvuc_stage(fs_nvuc, fs_len) != NVG_S3_STAGE_FRAGMENT)
+        return VK_ERROR_INITIALIZATION_FAILED;
+    static const uint32_t none[3] = { 0, 0, 0 };
+    size_t n[3];
+    uint8_t *blob[3] = { blob_of(ts_nvuc, ts_len, 1, none, 0, &n[0]), blob_of(ms_nvuc, ms_len, 1, none, 0, &n[1]),
+                         blob_of(fs_nvuc, fs_len, 1, none, 0, &n[2]) };
+    VkResult r = VK_ERROR_INITIALIZATION_FAILED;
+    if (blob[0] && blob[1] && blob[2]) {
+        struct nvg_s3_kc_entry want; memset(&want, 0, sizeof want);
+        want.kind = NVG_S3_KC_TASK; want.layout = *layout; nvg_s3_twin_id(twin, &want.twin);
+        r = with_keys(c, &want, NULL, ci, twin, blob, n, out);
+    }
+    free(blob[0]); free(blob[1]); free(blob[2]);
     return r;
 }
