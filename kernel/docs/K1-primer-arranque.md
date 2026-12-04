@@ -506,3 +506,96 @@ en el undécimo).
   disponible, igual que con el fork).
 - Ningún Xid ni assert de NVIDIA. WindowServer igual de principio a fin. Los printf del kext (RM, ukc, nvidia-uvm) no
   llegan al log unificado en este arranque: hará falta un anillo publicado en ioreg, como el nvg-log de NVGDisplay.
+
+## 20. Duodécimo arranque K1 (continuación): latencia, reloj, DLSS y el coste de reservar memoria
+
+Mismo arranque y mismo kext que §19. Todo sin sudo, desde la sesión del Mac, con 0 Xid y WindowServer 205→205 en
+todas las rondas.
+
+- **Latencia de eventos.** Los ~10 ms fijos por submit eran un evento perdido en el adaptador de usuario xnvg-v1: la
+  espera del kernel consumía el aviso y vfd volvía a muestrear tarde. El arreglo está en el runtime (4be7345, e503ac1,
+  contador por conexión en native/rmt_xnvg.c) y no toca el kext. lat12b: p90 10,17 → 0,037 ms, sin timeouts.
+- **Reloj (DVFS).** k1perf (99f39c4) lee P-state, relojes y la utilización que ve el GSP. Con la sonda NGX recreando
+  recursos en cada evaluación, la GPU estaba ocupada un ~25 % (gr) y quedaba en P5, que es lo correcto. Con la
+  reutilización de recursos de la sonda (01a44c3), gr ~57 % y la GPU sube sola a P0 (gpc ~2925–2955 MHz, dram 10001)
+  sin PERF_BOOST. Al acabar vuelve a P8.
+- **DLSS en P0 frente a NullMoth (k1sus3).** GPU: SR 1,51 ms (stick 1,36), RR 3,17 (3,30), FG 2x 2,45 (2,71). p50
+  del fence: SR 3,90, RR 5,56, FG 4,93 ms. Están a la par; la diferencia que quedaba estaba en la sonda.
+- **Coste del RM por llamada (k1alloc, b03c4cb).** Desde un proceso nativo, sin ICD: control de CPU 7 µs, control del
+  GSP ~151 µs p50, VRAM alloc ~19 µs y free ~21–26 µs, memoria de sistema alloc ~170 µs/MiB y free ~41 µs/MiB.
+- **Coste de vkAllocateMemory (k1sus5, k1sus6).** Con NVG_SLOW_US (63344de, 6eb7600; `slow=N` en k1-cuinit.sh) cada
+  ioctl o mapeo lento queda registrado con su petición y sus pasos. Una evaluación DLSS SR reserva 6 objetos en ~25 ms.
+  Las 4 imágenes device-local cuestan menos de 0,3 ms cada una. Casi todo el resto se va en mapear a la CPU las dos
+  reservas host-visible (16 y 4 MiB). El escape de mapeo del RM tarda ~20 µs; el mapeo en la tarea (IOKit, selector 4
+  de XnuNvgRM) tarda ~0,72 ms por MiB, lineal, ~2,8 µs por página: 11 ms para 16 MiB. Desmapear cuesta ~0,16 ms/MiB.
+
+### D-K39. La memoria de sistema se mapea en la tarea por su propio búfer
+
+mapRM mapeaba las páginas de sistema de una reserva como un IOMemoryDescriptor físico de rangos. Al mapear, IOKit llena
+su device pager página a página (populateDevicePager), y después la tarea entra en cada página por fallo. Además
+NVXNU_MAP_MAX_RANGES (4096) dejaba fuera cualquier reserva de más de 16 MiB de páginas dispersas, un tamaño habitual en
+juegos. aa5d208: una reserva de nv_alloc_pages en una sola pieza (contigua, o una tira discontinua de páginas de 4 KiB)
+se mapea por su IOBufferMemoryDescriptor, que está cableado y preparado desde que se crea. createMappingInTask mapea
+entonces su objeto de VM con kIOMapPrefault y el modo de caché de la reserva, sea cual sea el tamaño. Linux mapea las
+mismas páginas (nvidia_mmap_sysmem). Las reservas en varias piezas (páginas mayores de 4 KiB) siguen con rangos. Si el
+mapeo por búfer falla, mapRM lo dice en el log y vuelve a los rangos (nvxnu_rmt_map_ranges); el primer mapeo por búfer
+de cada arranque también se anota una vez. Pruebas de host: 542/542 sobre la rama del 13.º.
+
+Para el 13.º arranque, la rama claude/nvgrm-k1-13 (e1f1e0c) es claude/nvgrm-uvm-u4 (dc68379) más aa5d208. El kext es
+`k1uvm-map` (K1 BUILD PASS, sha256 87b25c0d…), y `k1uvm-log` queda de respaldo. La prueba es k1sus7, comparada con
+k1sus6, y la secuencia completa está en /mnt/project-files/k1-boot13/SECUENCIA.md.
+
+- **CUDA (rondas del hilo CUDA en este arranque).** cuDevicePrimaryCtxRetain avanza pero sigue en 304. Pasan la clase
+  0x40, el TSG con un espacio de direcciones por subcontexto, NV0000_CTRL_CLIENT_GET_ADDR_SPACE_TYPE con MAP_FIXED, y
+  el mapeo a CPU con MAP_FIXED de la VIDMEM de 2 MiB (alias de BAR1 dentro de la reserva del guest), junto con su
+  registro en UVM. El rechazo actual es una reserva de 41 MiB de memoria de sistema write-combined, no contigua y sin
+  mapa a CPU (clase 0x3e, attr 0x5a000000), que el heap todavía no admite.
+- **NVGAccelerator A3m** (fecca83, sin KPI privados) se instaló en el auxKC para el 13.º.
+
+## 21. Decimotercer arranque K1 (2026-12-04 17:44 hora local, k1uvm-map + NVGFramebuffer + NVGAccelerator A3m)
+
+Kext `k1uvm-map` (§20, D-K39) desde el stick, con NVGFramebuffer y NVGAccelerator A3m en el auxKC. Todas las rondas
+sin sudo desde la sesión del Mac, con 0 Xid y WindowServer 205 estable de principio a fin.
+
+- **Escalera.** K1 RUN PASS hasta R8 (1024/1024). La GPU estuvo lista a los 29,6 s: 26,8 s de ellos esperando a que
+  el volumen de /Library/Application Support/xnu-nvg/firmware/620.70.06/ fuera legible (D-K27).
+- **Mapeo por búfer (D-K39), k1sus7 frente a k1sus6.** Mapear 16 MiB: 11,7 → 0,57 ms; 8 MiB: 5,7 → 0,30 ms;
+  desmapear 16 MiB: 2,55 → 0,45 ms; primera escritura de la CPU ~3 veces más rápida. DLSS sin reutilizar recursos,
+  per_eval: SR 54,8 → 38,4 ms, RR 81,8 → 68,3 ms, FG 68,9 → 55,7 ms. 0 MISMATCH.
+- **UVM.** U6 PASS sobre el kext nuevo; xnvg-log con nvidia_uvm.uvm_debug_prints=1 desde boot-args.
+- **CUDA.** La reserva 0x3e de 41 MiB ya se crea (attr devuelto 0x4a800000: WC, no contigua, PCI, 4 KiB). El siguiente
+  rechazo es su mapeo NVOS33 MAP_FIXED|RESERVE_ON_UNMAP (rc 22 en nvg_vfd_map_prepare): libcuda lo pide con hDevice =
+  el Device (el parent de la reserva), no el Subdevice, y el runtime solo aceptaba el Subdevice. Lo sigue el hilo CUDA.
+- **NVGFramebuffer.** 26 modos; el id 1 es el preferido del EDID (1920x1080 a 60,000 Hz, clock 148500) y el arranque
+  enciende en él. Después WindowServer elige 84,905 Hz y mueve allí la marca de modo por defecto (lo hace el lado de
+  usuario; el kext la pone en el preferido). Dos 640x480 casi iguales salían duplicados: corregido en claude/nvgfb-f3.
+- **Metal sobre NVGAccelerator.** No se ejecutó: la prueba dependía del plugin y del traductor del fork.
+- **Coste de crear memoria de sistema por modo de caché (k1alloc 9761a2c, p50, µs).**
+
+  | paso | 64 KiB | 4 MiB | 16 MiB |
+  |---|---|---|---|
+  | vid alloc | 21 | 20 | 20 |
+  | sys alloc (WB) | 37 | 824 | 3001 |
+  | syswc alloc (WC) | 56 | 1595 | 7319 |
+  | sysuc alloc (UC) | 5474 | 411482 | 1662087 |
+  | sys / syswc / sysuc free | 28 / 27 / 35 | 231 / 188 / 315 | 699 / 711 / 3189 |
+
+  La memoria sin caché cuesta ~0,4 ms por página de 4 KiB, lineal; la write-combined, ~2,4 veces la cacheada.
+
+### D-K40. La memoria de sistema llega a cero de XNU y se busca su dirección física por tramos
+
+nv_alloc_pages ponía a cero cada pieza con memset a través de su mapeo del kernel, que ya tiene el modo de caché de la
+reserva. En memoria sin caché, rep stos no tiene ruta rápida y escribe byte a byte en el bus: ~0,4 ms por página, que
+es justo lo que mide sysuc_*. Pero IOBufferMemoryDescriptor ya entrega cada búfer cableado a cero, escrito por el mapeo
+write-back antes de que initWithOptions le ponga el modo de caché (xnu, initWithPhysicalMask:
+IOKernelAllocateWithPhysicalRestrict y kernel_memory_allocate con KMA_ZERO, iopa_alloc y bzero, IOMalloc con Z_ZERO),
+y el pmap vacía las líneas de una página al volverla no cacheable. Linux hace lo mismo: __GFP_ZERO al reservar y
+después set_memory_uc/wc. Ahora nvxnu_kpi_mem_alloc promete memoria a cero y la capa ya no la vuelve a escribir.
+
+Además, nv_alloc_pages pedía la dirección física página a página con getPhysicalSegment, que en cada llamada recorre
+la lista de páginas hasta el final del tramo físicamente contiguo: n²/2 pasos para un tramo de n páginas. Ahora
+nvxnu_kpi_mem_phys_run devuelve también la longitud del tramo y se pregunta una vez por tramo. nvxnu_kpi_mem_phys
+sigue igual para ukc. Pruebas de host 517/517 (tramos simulados de 3 páginas: una búsqueda por tramo y la dirección de
+cada página).
+
+Esperado en el próximo arranque, con k1alloc: sysuc y syswc cerca de sys, y sys algo por debajo de los ~3 ms de 16 MiB.
