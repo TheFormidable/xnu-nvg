@@ -68,8 +68,16 @@ struct nvxnu_map {
     unsigned int            count;
     struct nvxnu_map_range *ranges;
     void                   *hold;   /* the layer's own */
+    /* System memory the layer allocated in one piece (nvxnu_kpi_mem_alloc): that memory itself, mapped at mem_offset,
+     * instead of count ranges of physical pages (K1 boot 12: a physical mapping is filled a page at a time, ~0.72 ms
+     * per MiB, and could not take more than 16 MiB of scattered pages). NULL: map the ranges. */
+    void                   *mem;
+    unsigned long long      mem_offset;
 };
 struct nvxnu_map *nvxnu_rmt_map_get(void *conn, unsigned long long length, int *err);
+/* When the task mapping of map->mem fails: the same length of the allocation as ranges of physical pages instead
+ * (map->mem becomes NULL). 0, or -NVXNU_* with map unchanged. */
+int   nvxnu_rmt_map_ranges(struct nvxnu_map *map, unsigned long long length);
 void  nvxnu_rmt_map_put(struct nvxnu_map *map);
 
 /* NVGAccelerator's table (include/nvg_rm_ptrs.h, A3 items 0, 1 and 3): the IOKit glue fills it from these. The RMT
@@ -78,6 +86,13 @@ void  nvxnu_rmt_map_put(struct nvxnu_map *map);
 struct nvg_rm_ptrs;
 void  nvxnu_rmt_set_owner(void *conn, void *task);
 int   nvxnu_rmt_ptrs_fill(struct nvg_rm_ptrs *p);  /* 0, -NVXNU_EINVAL (other abi), -NVXNU_ERANGE (too small) */
+
+/* K-UVM §10: the layer's own copy of every message nvxnu_kpi_log prints (RM, ukc, nvidia-uvm), for the service's
+ * xnvg-log property. put: any context, called by nvxnu_kpi_log. copy: the oldest-first text, NUL-terminated (the
+ * newest size - 1 bytes when it does not fit); returns its length. */
+#define NVXNU_LOG_RING 65536u
+void  nvxnu_log_ring_put(const char *text);
+unsigned int nvxnu_log_ring_copy(char *buf, unsigned int size);
 
 #ifdef __cplusplus
 }

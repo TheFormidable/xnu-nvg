@@ -506,3 +506,48 @@ en el undécimo).
   disponible, igual que con el fork).
 - Ningún Xid ni assert de NVIDIA. WindowServer igual de principio a fin. Los printf del kext (RM, ukc, nvidia-uvm) no
   llegan al log unificado en este arranque: hará falta un anillo publicado en ioreg, como el nvg-log de NVGDisplay.
+
+## 20. Duodécimo arranque K1 (continuación): latencia, reloj, DLSS y el coste de reservar memoria
+
+Mismo arranque y mismo kext que §19. Todo sin sudo, desde la sesión del Mac, con 0 Xid y WindowServer 205→205 en
+todas las rondas.
+
+- **Latencia de eventos.** Los ~10 ms fijos por submit eran un evento perdido en el adaptador de usuario xnvg-v1: la
+  espera del kernel consumía el aviso y vfd volvía a muestrear tarde. El arreglo está en el runtime (4be7345, e503ac1,
+  contador por conexión en native/rmt_xnvg.c) y no toca el kext. lat12b: p90 10,17 → 0,037 ms, sin timeouts.
+- **Reloj (DVFS).** k1perf (99f39c4) lee P-state, relojes y la utilización que ve el GSP. Con la sonda NGX recreando
+  recursos en cada evaluación, la GPU estaba ocupada un ~25 % (gr) y quedaba en P5, que es lo correcto. Con la
+  reutilización de recursos de la sonda (01a44c3), gr ~57 % y la GPU sube sola a P0 (gpc ~2925–2955 MHz, dram 10001)
+  sin PERF_BOOST. Al acabar vuelve a P8.
+- **DLSS en P0 frente a NullMoth (k1sus3).** GPU: SR 1,51 ms (stick 1,36), RR 3,17 (3,30), FG 2x 2,45 (2,71). p50
+  del fence: SR 3,90, RR 5,56, FG 4,93 ms. Están a la par; la diferencia que quedaba estaba en la sonda.
+- **Coste del RM por llamada (k1alloc, b03c4cb).** Desde un proceso nativo, sin ICD: control de CPU 7 µs, control del
+  GSP ~151 µs p50, VRAM alloc ~19 µs y free ~21–26 µs, memoria de sistema alloc ~170 µs/MiB y free ~41 µs/MiB.
+- **Coste de vkAllocateMemory (k1sus5, k1sus6).** Con NVG_SLOW_US (63344de, 6eb7600; `slow=N` en k1-cuinit.sh) cada
+  ioctl o mapeo lento queda registrado con su petición y sus pasos. Una evaluación DLSS SR reserva 6 objetos en ~25 ms.
+  Las 4 imágenes device-local cuestan menos de 0,3 ms cada una. Casi todo el resto se va en mapear a la CPU las dos
+  reservas host-visible (16 y 4 MiB). El escape de mapeo del RM tarda ~20 µs; el mapeo en la tarea (IOKit, selector 4
+  de XnuNvgRM) tarda ~0,72 ms por MiB, lineal, ~2,8 µs por página: 11 ms para 16 MiB. Desmapear cuesta ~0,16 ms/MiB.
+
+### D-K39. La memoria de sistema se mapea en la tarea por su propio búfer
+
+mapRM mapeaba las páginas de sistema de una reserva como un IOMemoryDescriptor físico de rangos. Al mapear, IOKit llena
+su device pager página a página (populateDevicePager), y después la tarea entra en cada página por fallo. Además
+NVXNU_MAP_MAX_RANGES (4096) dejaba fuera cualquier reserva de más de 16 MiB de páginas dispersas, un tamaño habitual en
+juegos. aa5d208: una reserva de nv_alloc_pages en una sola pieza (contigua, o una tira discontinua de páginas de 4 KiB)
+se mapea por su IOBufferMemoryDescriptor, que está cableado y preparado desde que se crea. createMappingInTask mapea
+entonces su objeto de VM con kIOMapPrefault y el modo de caché de la reserva, sea cual sea el tamaño. Linux mapea las
+mismas páginas (nvidia_mmap_sysmem). Las reservas en varias piezas (páginas mayores de 4 KiB) siguen con rangos. Si el
+mapeo por búfer falla, mapRM lo dice en el log y vuelve a los rangos (nvxnu_rmt_map_ranges); el primer mapeo por búfer
+de cada arranque también se anota una vez. Pruebas de host: 542/542 sobre la rama del 13.º.
+
+Para el 13.º arranque, la rama claude/nvgrm-k1-13 (e1f1e0c) es claude/nvgrm-uvm-u4 (dc68379) más aa5d208. El kext es
+`k1uvm-map` (K1 BUILD PASS, sha256 87b25c0d…), y `k1uvm-log` queda de respaldo. La prueba es k1sus7, comparada con
+k1sus6, y la secuencia completa está en /mnt/project-files/k1-boot13/SECUENCIA.md.
+
+- **CUDA (rondas del hilo CUDA en este arranque).** cuDevicePrimaryCtxRetain avanza pero sigue en 304. Pasan la clase
+  0x40, el TSG con un espacio de direcciones por subcontexto, NV0000_CTRL_CLIENT_GET_ADDR_SPACE_TYPE con MAP_FIXED, y
+  el mapeo a CPU con MAP_FIXED de la VIDMEM de 2 MiB (alias de BAR1 dentro de la reserva del guest), junto con su
+  registro en UVM. El rechazo actual es una reserva de 41 MiB de memoria de sistema write-combined, no contigua y sin
+  mapa a CPU (clase 0x3e, attr 0x5a000000), que el heap todavía no admite.
+- **NVGAccelerator A3m** (fecca83, sin KPI privados) se instaló en el auxKC para el 13.º.

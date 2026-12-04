@@ -1,4 +1,4 @@
-# Estado de `main` (corte 2026-12-04, 22:30 UTC)
+# Estado de `main` (actualizado 2026-12-04, 23:30 UTC)
 
 Isaac pidió (2026-12-04 22:03 UTC) traer a `main` todo lo que funciona de forma estable. Este documento dice qué
 entró, en qué commit de cada rama, con qué validación, cómo se activa y qué quedó fuera.
@@ -14,12 +14,12 @@ sección 7 del tercer informe consolidado (grupos A–H).
 |---|---|---|---|---|
 | A | Stage 145: backend propietario para Metal, zero-copy de IOSurface en VRAM, sparse (#19, #21, #22), compilador AIR → NVVM → S3 en proceso (#32), K0b–K0f del RM propio (#15–#18), CI de host (#6) | `stage145-metal-proprietary` @ 50d2876 | arranque normal: MetalTest Stage 145; pb39k2 4/4 (AIR → `VkPipeline` en proceso) en normal y K1 | lo usa el plugin del fork cuando se le indica; no cambia nada del sistema por sí mismo |
 | B | prefijo `nvg_` de `nvg_sparse` (#23); `--sparse` en `s145/metaltest-run.sh` (#24); rechazos del heap con su motivo (#25); rondas S3 en NVGRM y caché de claves tras reinicio (#38) | `claude/nvg-core-sparse-prefix` @ 74ae842 (#23), `claude/vfd-heap-refusal-reason` @ 643201d (#24, #25), `claude/air2nvvm` @ f2a490a (#38) | sparse4-extra: 4 PASS, 0 FAIL, 4 UNSUPPORTED, guarda limpia; pb27k (caché tras reinicio y cambio de kernel) | sparse solo con `--sparse` |
-| C | NVGRM K1: RM oficial 620.70.06 como kext, escalera física, arreglo del contador de eventos de xnvg-v1 (4be7345, e503ac1) y sonda k1perf | `claude/nvgrm-k1` @ 99f39c4 (#30) | 12.º K1: `K1 RUN PASS up to R8`, 0 Xid, GPU lista en 9,7 s; latencia p90 10,17 → 0,037 ms (lat12b), 3D 9/9 a 0,107–0,144 ms por submit | inerte salvo `xnvg=1` y `-nvoff`; solo desde la memoria USB (`kernel/k1/k1_usb.sh`) |
+| C | NVGRM K1: RM oficial 620.70.06 como kext, escalera física, arreglo del contador de eventos de xnvg-v1 (4be7345, e503ac1), sondas k1perf y k1alloc, memoria de sistema mapeada a la tarea por su propio búfer (D-K39, aa5d208) | `claude/nvgrm-k1` @ 9761a2c (#30) | 12.º K1: `K1 RUN PASS up to R8`, 0 Xid, GPU lista en 9,7 s; 13.º K1 con D-K39: escalera y k1sus7 (mapeo rápido) PASS, k1alloc ejecutado; latencia p90 10,17 → 0,037 ms (lat12b), 3D 9/9 a 0,107–0,144 ms por submit | inerte salvo `xnvg=1` y `-nvoff`; solo desde la memoria USB (`kernel/k1/k1_usb.sh`) |
 | C | guarda pb de K1 (cuenta los Xid de XnuNvgRM sin el NVRM del fork) | `claude/air2nvvm-k1` @ bdac47d | pb39k2 en K1 | runners `research/nvvm_graphics/pb/` |
 | C | NVGDisplay D0–D2: NVKMS oficial 620.70.06 sin modificar + capa XNU | `claude/nvgdisplay-d1` @ 2b0e2ed (#27) | 12.º K1: 7 conectores (1 HDMI + 3 DP++, igual que el DCB), EDID 256 B, 1920×1080, 0 Xid | kext aparte, solo en K1 |
-| C | NVGFramebuffer F0–F3 (IOFramebuffer sobre la KAPI oficial) | `claude/nvgfb-f3` @ 7f90fd8 (#26, #29) | 11.º K1 primera imagen; 12.º EDID (MSI MP242L), 60/99,65 Hz y 720p, hotplug visto por Isaac | auxKC + `nvgfb=N`; inerte sin el boot-arg |
+| C | NVGFramebuffer F0–F3 (IOFramebuffer sobre la KAPI oficial), arranque en el modo preferido del EDID | `claude/nvgfb-f3` @ 4963300 (#26, #29) | 11.º K1 primera imagen; 12.º EDID (MSI MP242L), 60/99,65 Hz y 720p, hotplug visto por Isaac; 13.º 26 modos con el preferido primero | auxKC + `nvgfb=N`; inerte sin el boot-arg |
 | C | NVGAccelerator A0–A3a: diseño, capa de IOAcceleratorFamily2 generada, backend RM y NVGAControl | `claude/nvga-a3` @ d26b2c0 (#28, #31, #33) | 11.º y 12.º K1: `nvga_ctl selftest` 40 y 200 MiB, 0 fallos, sin fugas | NVGAControl desde la memoria K1 con `nvga=1`; selftest con `sudo` |
-| D | nvidia-uvm oficial 620.70.06 dentro de NVGRM sobre ukc (U0–U4) | `claude/nvgrm-uvm-u4` @ db7e3d4 (#35, #36 y #37 hasta el kext k1uvm-u4) | 12.º K1: U1–U5 ret 0, `REGISTER_GPU` de la 5050 en 150 ms, 0 Xid | kext K1 construido con `kernel/k1/build_kext.sh … --uvm` |
+| D | nvidia-uvm oficial 620.70.06 dentro de NVGRM sobre ukc (U0–U6), registro del kernel en ioreg (`xnvg-log`) y parámetros `nvidia_uvm.*` por boot-args | `claude/nvgrm-uvm-u4` @ dc68379 (#35, #36, #37), a través de `claude/nvgrm-k1-13` @ e1f1e0c | 12.º K1: U1–U5 ret 0, `REGISTER_GPU` de la 5050 en 150 ms; 13.º K1 (kext k1uvm-map = e1f1e0c): escalera L1–R8 y U6 PASS, 0 Xid | kext K1 construido con `kernel/k1/build_kext.sh … --uvm` |
 | E | CUDA, ray tracing y NGX sobre NVGRM (stages 146–149): libcuda opcional, NVML propia, sin `SANDBOX_RUNTIME` en NVGRM, `VK_KHR_ray_tracing_pipeline`; fuga del actualizador de NGX cerrada (#39); la misma corrección del contador de eventos | `claude/k1-fence-latency-fix` @ 281f34e (`stage149-nvgrm` b48f06c + #39 + ronda de latencia) y `claude/ngx-updater-spawn` @ 5ba16c7 (#39) | 12.º K1: PTX 1024/1024, ray query, RT pipeline, NGX y DLSS SR/DLAA/RR/FG/MFG PASS, k1all2 rc 0, k1leak1 fds 32/32/32, 0 Xid | libcuda solo se carga bajo demanda; `NVG_SANDBOX_RUNTIME_DEFAULT` devuelve el sandbox |
 
 Arreglos hechos al integrar (commit f427518 y las fusiones):
@@ -43,18 +43,25 @@ Arreglos hechos al integrar (commit f427518 y las fusiones):
 | NVGA A4 (entradas de semaphore surface) y `nvga_vkcopy` | `claude/nvga-a4`, PR #34 (borrador) | A4 no probado en la tarjeta; el inventario lo deja fuera | con A3m |
 | Puente MetalFX → NGX | `claude/mfx-ngx-bridge` | solo pruebas de host, apagado hasta la ronda en la tarjeta | tras su ronda física |
 | Precisión de Metal (`metal_math`) | `claude/ulp-precision`, PR #20 (borrador) | falta u9 (FPS en ventana exclusiva); la fusión con el air2nvvm actual conflictúa en `air2nvvm.cpp` y hay que resolverla en su hilo | después de u9, con el modo Metal por defecto y el aproximado apagado (decisión de Isaac, 04:57 UTC) |
-| UVM U6 (`uvmprobe` de ciclos) y el anillo `xnvg-log` del kernel con parámetros por boot-args | `claude/nvgrm-uvm-u4` 45f7e52..dc68379 | el anillo cambia el kext y no ha arrancado en la tarjeta; U6 pasó con el kext db7e3d4 pero su documentación cuelga de ese commit | tras el 13.º K1 |
-| NVGFB posterior al 12.º (log de modos, `mac/modes.swift`, arranque en el modo preferido del EDID) | `claude/nvgfb-f3` 8229eba..4963300 | cambia el kext y no ha arrancado | tras el 13.º K1 |
-| Sonda de coste de reservas (`k1alloc`) | `claude/nvgrm-k1` b03c4cb | aún sin ejecutar | cuando dé resultado |
 | Sonda de latencia Stage 144g (`--event-latency`) | `gfx-event-latency`, `claude/k1-event-count-lat` | su traza de polls (`evtrace.c`) choca con `NVG_EVENT_TRACE` de `stage149-nvgrm`, que ya cubre lo mismo; unirlas es trabajo nuevo | si se quiere mantener la sonda, reaplicarla sobre `main` |
 | Plugin de nvidia-macos-driver (#39, #40) | otro repositorio | grupo H: van al fork, no aquí | — |
+
+Posterior a lo que ya está en `main`, todavía sin arrancar en la tarjeta: NVGRM D-K40 (57e9deb, puesta a cero y
+búsqueda física de la memoria de sistema) y NVGFB 2aa4c14 (una entrada por tamaño y refresco).
+
+## Fusión automática de PRs
+
+Isaac (2026-12-04 23:08 UTC): fusionar sin preguntar los PRs que funcionan. Criterio: validado en la tarjeta, o con
+pruebas que no necesitan la tarjeta y pasan; sin conflictos. Una CI roja por algo ajeno al PR no lo bloquea, pero se
+anota. Lo que no cumple queda abierto con su motivo. Un PR cuyo contenido ya está en `main` se fusiona en su propia base
+para cerrarlo; lo validado que aún no está en `main` entra por un PR de integración como este.
 
 ## Documentos de estado
 
 | documento | qué cuenta |
 |---|---|
 | `kernel/docs/K1-primer-arranque.md` | arranques K1 1.º–12.º, escalera, switches (§19: 12.º arranque, UVM y CUDA) |
-| `kernel/docs/K-UVM-nvgrm.md` | UVM en NVGRM (U0–U2) y CUDA sobre NVGRM (§10–§13) |
+| `kernel/docs/K-UVM-nvgrm.md` | UVM en NVGRM (U0–U2, U4–U6 y el registro del kernel en §10) y CUDA sobre NVGRM (§11–§14) |
 | `docs/CUDA-UVM.md` | puente CUDA/UVM del runtime |
 | `s148/fence-latency.md` | latencia submit → fence y su arreglo (§4) |
 | `s148/ngx/known-issues.md`, `s148/ngx/juegos-medicion.md`, `s148/ngx/launch-ngx-updater.md` | NGX: problemas conocidos, protocolo de medida en juegos, fuga del actualizador |

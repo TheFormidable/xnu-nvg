@@ -707,6 +707,52 @@ static void test_dma(void)
     note("dma ok\n");
 }
 
+/* K-UVM §10: module parameters from boot-args, as nvidia-uvm declares them */
+extern const char *ukc_host_boot_args;
+static int t_int = 7;
+static unsigned int t_uint = 1;
+static bool t_bool;
+static bool t_off = true;
+static unsigned long t_ulong = 5;
+static char *t_charp = "phys";
+static char *t_charp2 = "sys";
+static int t_bad = 3;
+static int t_absent = 11;
+static int t_named_var = 0;
+module_param(t_int, int, S_IRUGO);
+module_param(t_uint, uint, S_IRUGO);
+module_param(t_bool, bool, 0444);
+module_param(t_off, bool, 0444);
+module_param(t_ulong, ulong, S_IRUGO);
+module_param(t_charp, charp, S_IRUGO);
+module_param(t_charp2, charp, S_IRUGO);
+module_param(t_bad, int, S_IRUGO);
+module_param(t_absent, int, S_IRUGO);
+module_param_named(t_named, t_named_var, int, S_IRUGO);
+
+static void test_params(void)
+{
+    static const struct ukc_param *const table[] = {
+        &ukc_param__t_int, &ukc_param__t_uint, &ukc_param__t_bool, &ukc_param__t_off, &ukc_param__t_ulong,
+        &ukc_param__t_charp, &ukc_param__t_charp2, &ukc_param__t_bad, &ukc_param__t_absent, &ukc_param__t_named, NULL
+    };
+    log_clear();
+    ukc_host_boot_args = "-v xnvg=1 nvidia_uvm.t_int=-3 nvidia_uvm.t_uint=0x10 nvidia_uvm.t_bool "
+                         "nvidia_uvm.t_off=off nvidia_uvm.t_ulong=4294967296 nvidia_uvm.t_charp=vid "
+                         "nvidia_uvm.t_charp2=42 nvidia_uvm.t_bad=x9 t_absent=1 nvidia_uvm.t_absentx=2 "
+                         "nvidia_uvm.t_named=9";
+    CHECK(ukc_params_apply(table) == 8);
+    CHECK(t_int == -3 && t_uint == 16 && t_bool && !t_off && t_ulong == 4294967296UL);
+    CHECK(strcmp(t_charp, "vid") == 0 && strcmp(t_charp2, "42") == 0);   /* charp keeps a number as text */
+    CHECK(t_bad == 3 && log_has("`x9' invalid for parameter `t_bad'"));
+    CHECK(t_absent == 11 && t_named_var == 9);
+    CHECK(log_has("nvidia_uvm: parameter t_int=-3 from boot-args"));
+    CHECK(ukc_params_apply(NULL) == 0);
+    ukc_host_boot_args = "";
+    log_clear();
+    note("params ok\n");
+}
+
 static void on_cpu(void *arg) { CHECK(irqs_disabled()); atomic_inc((atomic_t *)arg); }
 
 int main(void)
@@ -730,6 +776,7 @@ int main(void)
     test_file();
     test_procfs();
     test_dma();
+    test_params();
     free_page((unsigned long)0);
     ukc_task_release_current();
     log_clear();

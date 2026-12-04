@@ -216,8 +216,9 @@ void nvxnu_test_rmt(int *pass, int *fail, void *device)
         MemoryRange r[2];
         struct nvxnu_map *m;
         NvU64 pte[4];
-        void *at = NULL;
-        int live;
+        void *at = NULL, *piece;
+        NvU64 piece_off = 0;
+        int live, piece_cache = 0;
 
         m = nvxnu_rmt_map_get(d1, 0x2000, &err);
         R_CHECK(m == NULL && err == -NVXNU_EINVAL, "no mapping context: refused");
@@ -259,12 +260,54 @@ void nvxnu_test_rmt(int *pass, int *fail, void *device)
         m = nvxnu_rmt_map_get(c1, 0x4000, &err);
         R_CHECK(m == NULL && err == -NVXNU_ERANGE, "past the allocation's end");
         m = nvxnu_rmt_map_get(c1, 0x3000, &err);
-        R_CHECK(m != NULL && m->count == 1 && m->ranges[0].phys == pte[0] + 0x1000 && m->ranges[0].size == 0x3000 &&
-                m->cache == NVXNU_CACHE_WB && m->read_only == 1, "contiguous pages: one range, read-only");
+        piece = nvxnu_alloc_memory(at, 1, 3, &piece_off, &piece_cache);
+        R_CHECK(piece != NULL && piece_off == 0x1000 && piece_cache == NVXNU_CACHE_WB &&
+                nvxnu_alloc_memory(at, 1, 4, &piece_off, &piece_cache) == NULL, "the allocation's one piece, in range only");
+        R_CHECK(m != NULL && m->mem == piece && m->mem_offset == 0x1000 && m->count == 0 &&
+                m->ranges == NULL && m->cache == NVXNU_CACHE_WB && m->read_only == 1,
+                "one piece: its own memory from page 1, no ranges, read-only");
+        R_CHECK(nvxnu_rmt_map_ranges(m, 0x3000) == 0 && m->mem == NULL && m->count == 1 &&
+                m->ranges[0].phys == pte[0] + 0x1000 && m->ranges[0].size == 0x3000 && m->cache == NVXNU_CACHE_WB,
+                "fallback: contiguous pages as one range");
+        R_CHECK(nvxnu_rmt_map_ranges(m, 0x3000) == -NVXNU_EINVAL, "fallback only once, from the memory");
         nv_free_pages(&g->nv, 4, NV_TRUE, NV_MEMORY_CACHED, at);  /* the RM frees while the process still maps it */
         R_CHECK(nvxnu_host_mem_live == live + 1, "kept while mapped");
         nvxnu_rmt_map_put(m);
         R_CHECK(nvxnu_host_mem_live == live, "freed with the mapping");
+
+        /* 4 KiB pages in one discontiguous run (Vulkan host-visible memory): one piece, any size, write-combined */
+        {
+            NvU64 many[8];
+            R_CHECK(nv_alloc_pages(&g->nv, 8, 4096, NV_FALSE, NV_MEMORY_WRITECOMBINED, NV_FALSE, NV_FALSE, -1, many, &at) ==
+                        NV_OK, "a discontiguous allocation");
+            node->context.alloc = at;
+            node->context.page_index = 0;
+            node->context.prot = NV_PROTECT_READ_WRITE;
+            m = nvxnu_rmt_map_get(c1, 0x8000, &err);
+            piece = nvxnu_alloc_memory(at, 0, 8, &piece_off, &piece_cache);
+            R_CHECK(m != NULL && piece != NULL && m->mem == piece && m->mem_offset == 0 &&
+                    m->cache == NVXNU_CACHE_WC && m->read_only == 0, "discontiguous 4 KiB pages: its own memory");
+            nvxnu_rmt_map_put(m);
+            m = nvxnu_rmt_map_get(c1, 0x9000, &err);
+            R_CHECK(m == NULL && err == -NVXNU_ERANGE, "discontiguous: past the end");
+            nv_free_pages(&g->nv, 8, NV_FALSE, NV_MEMORY_WRITECOMBINED, at);
+        }
+
+        /* 64 KiB pages, each its own piece: ranges, as before */
+        {
+            NvU64 big[32];
+            R_CHECK(nv_alloc_pages(&g->nv, 32, 65536, NV_FALSE, NV_MEMORY_CACHED, NV_FALSE, NV_FALSE, -1, big, &at) == NV_OK,
+                    "an allocation of two 64 KiB pages");
+            node->context.alloc = at;
+            node->context.page_index = 0;
+            m = nvxnu_rmt_map_get(c1, 0x20000, &err);
+            R_CHECK(m != NULL && m->mem == NULL && m->count >= 1 && m->count <= 2 && m->ranges[0].phys == big[0] &&
+                    nvxnu_alloc_memory(at, 0, 32, &piece_off, &piece_cache) == NULL, "several pieces: physical ranges");
+            R_CHECK(nvxnu_rmt_map_ranges(m, 0x20000) == -NVXNU_EINVAL, "no fallback without a memory");
+            nvxnu_rmt_map_put(m);
+            nv_free_pages(&g->nv, 32, NV_FALSE, NV_MEMORY_CACHED, at);
+        }
+        R_CHECK(nvxnu_host_mem_live == live, "every piece freed");
         nvxnu_file_of(c1)->file_mapping_list = NULL;
         os_free_mem(node);
     }
