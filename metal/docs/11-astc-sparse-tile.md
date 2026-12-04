@@ -195,6 +195,15 @@ La guarda volvió a salir limpia. Los registros están en `/mnt/project-files/as
 - **Arreglo en el PR #19.** vfd admite el envío en un mapper propio y revisa cada operación antes de RM. MAP: de una reserva sparse propia a una asignación física propia, granular a 64 KiB y dentro de ambas. Puede llevar offset físico distinto de 0, sigue la regla de flags sparse de NVOS46 y lleva kindOverride 0. UNMAP: flags 0. WAIT y SIGNAL los valida RM contra la superficie del mapper. NOP y tipos desconocidos se rechazan. El array nativo se reconstruye con los campos nombrados, así que el relleno de la unión no sale del proceso. Lo cubre la prueba host `RM_WORKER_MEMORY_MAPPER_SUBMIT_FIXTURE`.
 - **Siguiente paso.** Una tercera ventana con P3 y P4.
 
+### Resultado de la tercera ventana (2026-12-04)
+
+P3 y P4 pasan con la guarda limpia. WindowServer siguió en el PID 204, ningún contador de fallos cambió y los indicadores de memoria acabaron igual que empezaron. Los registros están en `/mnt/project-files/astc-sparse-tile-mac3.tgz`.
+
+- **P3 pasa.** Los tres tiles se mapean en las páginas 3, 0 y 7 de una sola reserva, con offsets físicos distintos de 0. Los tiles mapeados devuelven el patrón y los 61 restantes devuelven cero. Al desmapear un tile se lee cero. Al volver a mapearlo en la página 5 se lee el patrón. No hay ningún dato erróneo.
+- **P4 pasa.** Los 300 tiles entran en un solo `vkQueueBindSparse` (24,7 ms). Los 300 devuelven el patrón y los 724 sin mapear devuelven cero.
+- **Cómo lo envía el ICD.** Cada `vkQueueBindSparse` es un solo envío al memory mapper: una espera de semáforo, un UNMAP y un MAP por tile, y una señal al final. Los 300 tiles son 602 operaciones, todas procesadas con estado 0.
+- **Conclusión.** La base de sparse tier 1 (F2) queda probada en la RTX 5050. Lo siguiente es F3, en NVGMetal.
+
 ## Plan y decisiones
 
 El trabajo cabe en cuatro fases. Tres son casi todo nube. La quinta solo existe si Isaac elige emular ASTC. En total son de 4 a 6 semanas sin esa fase y cuatro ventanas de GPU cortas.
@@ -202,7 +211,7 @@ El trabajo cabe en cuatro fases. Tres son casi todo nube. La quinta solo existe 
 | fase | contenido | dónde | coste (estimación) | puerta para cerrarla |
 | --- | --- | --- | --- | --- |
 | F0 | rechazo limpio de ASTC y tile: diagnóstico de `air.imageblock` y de las funciones de tile en air2nvvm, validación en NVGMetal, regresión en `check_caps`, MetalTest por capacidad | nube y una pasada de MetalTest `extra` | 3 a 5 días | `extra` da UNSUPPORTED por capacidad con motivo, y la guarda queda limpia |
-| F1 | sondas sparse P1 a P4 | ventana de unos 10 minutos | hecho en la nube; queda la ventana | tablas P1 y P2 guardadas y resultado de P3 y P4 |
+| F1 | sondas sparse P1 a P4 | ventana de unos 10 minutos | hecho: tres ventanas, P1 a P4 pasan | tablas P1 y P2 guardadas y resultado de P3 y P4 |
 | F2 | vfd: binds sparse por el memory mapper del ICD (hecho en el PR #19), límite de la reserva; pruebas host en `test_rm_register.c` | nube y una ventana | 3 a 5 días | P3 y P4 pasan, guarda limpia |
 | F3 | NVGMetal sparse tier 1: heap, textura, encoder de estado con corte de envíos, cola de mipmaps, consultas de tamaño, `sparse_sample` en air2nvvm, sonda de familia en el Mac, prueba de MetalTest | nube y dos ventanas | 1 a 2 semanas | prueba sparse de MetalTest pasa, las dos tablas coinciden y el claim pasa a `on` |
 | F4 | solo si Isaac la elige: emulación ASTC opcional por app | nube y una ventana | 2 a 3 semanas | conformidad bit a bit con astcenc y memoria medida |
