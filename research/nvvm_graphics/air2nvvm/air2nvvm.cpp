@@ -414,10 +414,12 @@ static unsigned spatial(const std::string &d) {
 static bool isArray(const std::string &d) { return StringRef(d).ends_with("array"); }
 
 // ---- the module: metallib / wrapped bitcode / bitcode / text ----
-// the library's input and outputs (air2nvvm_translate): AIR in memory, bitcode / GLVC / reflection out in memory
+// the library's input and outputs (air2nvvm_translate): AIR in memory, bitcode / GLVC / reflection out in memory. The
+// input is copied (getMemBufferCopy): LLVM's text parser needs a NUL after the last byte, which the caller's buffer
+// need not have (pb39k s3: a3.ll failed "expected top-level entity" past its end on the Mac)
 struct Io { const char *data = nullptr; size_t len = 0; std::string bc, glvc, reflect, error, links; air2nvvm_info info{}; };
 static std::unique_ptr<Module> loadModule(const std::string &path, const std::string &entry, LLVMContext &C, const Io *io = nullptr) {
-  ErrorOr<std::unique_ptr<MemoryBuffer>> buf = io ? ErrorOr<std::unique_ptr<MemoryBuffer>>(MemoryBuffer::getMemBuffer(StringRef(io->data, io->len), path, false))
+  ErrorOr<std::unique_ptr<MemoryBuffer>> buf = io ? ErrorOr<std::unique_ptr<MemoryBuffer>>(MemoryBuffer::getMemBufferCopy(StringRef(io->data, io->len), path))
                                                   : MemoryBuffer::getFile(path);
   if (!buf) fail("stage", "cannot read " + path);
   StringRef data = (*buf)->getBuffer();
