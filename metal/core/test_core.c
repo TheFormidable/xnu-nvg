@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "nvg_core.h"
+#include "nvg_glvc_state.h"
 
 static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -413,6 +414,150 @@ static void test_layers_and_3d(void)
     nvg_sparse_heap_destroy(heap);
 }
 
+/* ---- GLVC state keys: every pb32 configuration (research/nvvm_graphics/pb/p17_sweep.c), as a Metal pipeline, against
+ * the driver's own text of its keys (metal/caps/glvc-state-pb32.txt, tools/state_sweep.py --vectors) ---- */
+enum { FS_NONE, FS_F, FS_U, FS_R, FS_D, FS_K };
+enum { B_OFF, B_ALPHA, B_ADD, B_CONST, B_MAX };
+struct sweep { int fs, n; const char *fmt[8]; uint32_t vkmask[8]; int blend, depth_write, stencil_write, samples, a2c, sshading; };
+static const struct sweep sweeps[] = {
+    /* c000 */ { FS_F, 1, { "RGBA8Unorm" }, { 15 }, 0, 0, 0, 0, 0, 0 },
+    /* c001 */ { FS_F, 1, { "RGBA8Unorm" }, { 15 }, B_ALPHA, 0, 0, 0, 0, 0 },
+    /* c002 */ { FS_F, 1, { "RGBA8Unorm" }, { 3 }, 0, 0, 0, 0, 0, 0 },
+    /* c003 */ { FS_F, 1, { "RGBA8Unorm" }, { 8 }, 0, 0, 0, 0, 0, 0 },
+    /* c004 */ { FS_F, 1, { "R8Unorm" }, { 15 }, 0, 0, 0, 0, 0, 0 },
+    /* c005 */ { FS_F, 1, { "RG16Float" }, { 15 }, 0, 0, 0, 0, 0, 0 },
+    /* c006 */ { FS_F, 1, { "RGBA16Float" }, { 15 }, B_ADD, 0, 0, 0, 0, 0 },
+    /* c007 */ { FS_F, 1, { "RGBA16Float" }, { 15 }, 0, 0, 0, 0, 0, 0 },
+    /* c008 */ { FS_F, 1, { "RGBA32Float" }, { 15 }, 0, 0, 0, 0, 0, 0 },
+    /* c009 */ { FS_F, 1, { "BGRA8Unorm" }, { 15 }, B_ALPHA, 0, 0, 0, 0, 0 },
+    /* c010 */ { FS_F, 1, { "RGBA8Unorm_sRGB" }, { 15 }, B_ALPHA, 0, 0, 0, 0, 0 },
+    /* c011 */ { FS_F, 1, { "RGB10A2Unorm" }, { 15 }, B_ALPHA, 0, 0, 0, 0, 0 },
+    /* c012 */ { FS_F, 1, { "B5G6R5Unorm" }, { 15 }, 0, 0, 0, 0, 0, 0 },     /* VK_FORMAT_R5G6B5_UNORM_PACK16; Metal's is Apple-GPU only */
+    /* c013 */ { FS_F, 1, { "RGBA8Unorm" }, { 15 }, B_ADD, 0, 0, 0, 0, 0 },
+    /* c014 */ { FS_F, 1, { "RGBA8Unorm" }, { 15 }, B_CONST, 0, 0, 0, 0, 0 },
+    /* c015 */ { FS_F, 1, { "RGBA8Unorm" }, { 15 }, B_MAX, 0, 0, 0, 0, 0 },
+    /* c016 */ { FS_U, 1, { "R32Uint" }, { 15 }, 0, 0, 0, 0, 0, 0 },
+    /* c017 */ { FS_U, 2, { "RGBA8Uint", "RGBA8Unorm" }, { 15, 15 }, 0, 0, 0, 0, 0, 0 },
+    /* c018 */ { FS_F, 2, { "RGBA8Unorm", "RGBA16Float" }, { 15, 15 }, 0, 0, 0, 0, 0, 0 },
+    /* c019 */ { FS_F, 2, { "RGBA8Unorm", "RGBA8Unorm" }, { 15, 15 }, B_ALPHA, 0, 0, 0, 0, 0 },
+    /* c020 */ { FS_F, 8, { "RGBA8Unorm", "RGBA8Unorm", "RGBA8Unorm", "RGBA8Unorm", "RGBA8Unorm", "RGBA8Unorm", "RGBA8Unorm",
+                            "RGBA8Unorm" }, { 15, 1, 2, 4, 8, 3, 0, 15 }, 0, 0, 0, 0, 0, 0 },
+    /* c021 */ { FS_F, 2, { NULL, "RGBA8Unorm" }, { 15, 15 }, 0, 0, 0, 0, 0, 0 },
+    /* c022 */ { FS_F, 4, { "R8Unorm", "RG8Unorm", "RGB10A2Unorm", "RGBA32Float" }, { 15, 15, 15, 15 }, 0, 0, 0, 0, 0, 0 },
+    /* c023 */ { FS_F, 1, { "RGBA8Unorm" }, { 15 }, B_OFF, 1, 0, 0, 0, 0 },
+    /* c024 */ { FS_F, 1, { "RGBA8Unorm" }, { 15 }, 0, 0, 0, 0, 0, 0 },     /* depth test only */
+    /* c025 */ { FS_F, 1, { "RGBA8Unorm" }, { 15 }, B_OFF, 0, 1, 0, 0, 0 },
+    /* c026 */ { FS_D, 1, { "RGBA8Unorm" }, { 15 }, B_OFF, 1, 0, 0, 0, 0 },
+    /* c027 */ { FS_K, 1, { "RGBA8Unorm" }, { 15 }, 0, 0, 0, 0, 0, 0 },
+    /* c028 */ { FS_R, 1, { "RGBA8Unorm" }, { 15 }, 0, 0, 0, 0, 0, 0 },
+    /* c029 */ { FS_F, 1, { "RGBA8Unorm" }, { 15 }, 0, 0, 0, 0, 0, 0 },     /* points */
+    /* c030 */ { FS_F, 1, { "RGBA8Unorm" }, { 15 }, 0, 0, 0, 0, 0, 0 },     /* lines */
+    /* c031 */ { FS_NONE, 0, { NULL }, { 0 }, 0, 0, 0, 0, 0, 0 },            /* rasterizer discard */
+    /* c032 */ { FS_F, 1, { "RGBA8Unorm" }, { 15 }, B_OFF, 0, 0, 4, 1, 0 },
+    /* c033 */ { FS_F, 1, { "RGBA8Unorm" }, { 15 }, B_OFF, 0, 0, 4, 0, 1 },
+    /* c034 */ { FS_U, 1, { "RGBA8Uint" }, { 15 }, 0, 0, 0, 0, 0, 0 },       /* logic op XOR: Metal has no logic op; its fragment keys are not compared */
+};
+static void sweep_state(const struct sweep *w, struct nvg_render_state *rs, struct nvg_fragment_reads *rd)
+{
+    memset(rs, 0, sizeof *rs); memset(rd, 0, sizeof *rd);
+    rs->color_count = (uint32_t)w->n; rs->samples = w->samples ? (uint32_t)w->samples : 1; rs->alpha_to_coverage = w->a2c;
+    rs->per_sample = w->sshading; rs->depth_write = w->depth_write; rs->stencil_write = w->stencil_write;
+    rs->rasterization = w->fs != FS_NONE;
+    for (int t = 0; t < w->n; t++) {
+        struct nvg_color_attachment_state *a = &rs->color[t];
+        const struct nvg_format *f = w->fmt[t] ? by_name(w->fmt[t]) : NULL;
+        a->pixel_format = f ? f->mtl : 0;
+        uint32_t m = w->vkmask[t];      /* Vulkan R 1 G 2 B 4 A 8 to MTLColorWriteMask R 8 G 4 B 2 A 1 */
+        a->write_mask = (m & 1 ? NVG_MTL_WRITE_RED : 0) | (m & 2 ? NVG_MTL_WRITE_GREEN : 0) | (m & 4 ? NVG_MTL_WRITE_BLUE : 0) |
+                        (m & 8 ? NVG_MTL_WRITE_ALPHA : 0);
+        a->src_rgb = a->src_alpha = NVG_MTL_BLEND_ONE; a->dst_rgb = a->dst_alpha = NVG_MTL_BLEND_ZERO;
+        a->blending = w->blend != B_OFF;
+        if (w->blend == B_ALPHA) { a->src_rgb = a->src_alpha = NVG_MTL_BLEND_SOURCE_ALPHA; a->dst_rgb = a->dst_alpha = NVG_MTL_BLEND_ONE_MINUS_SOURCE_ALPHA; }
+        if (w->blend == B_ADD) a->dst_rgb = a->dst_alpha = NVG_MTL_BLEND_ONE;
+        if (w->blend == B_CONST) { a->src_rgb = 11; a->dst_rgb = 12; }   /* BlendColor, OneMinusBlendColor */
+        if (w->blend == B_MAX) a->rgb_op = a->alpha_op = 4;
+    }
+    /* what air2nvvm's fragment twin, cut by the output mask, reads: the components some written target uses */
+    struct nvg_glvc_state fs;
+    nvg_glvc_fragment_state(rs, &fs);
+    uint32_t used = 0;
+    for (int t = 0; t < 8; t++) used |= (fs.fragment_output_mask >> (4 * t)) & 0xf;
+    if (w->fs == FS_F) for (uint32_t l = 0; l < 4; l++) { rd->in[rd->count].location = l; rd->in[rd->count++].read = used; }
+    if (w->fs == FS_U) { rd->in[0].location = 0; rd->in[0].read = w->n == 1 && !strcmp(w->fmt[0], "R32Uint") ? 1 : 15; rd->count = 1; }
+    if (w->fs == FS_R) { rd->in[0].location = 1; rd->in[0].read = 15; rd->in[1].location = 2; rd->in[1].read = 2; rd->count = 2; }
+    if (w->fs == FS_D || w->fs == FS_K) { rd->in[0].location = 0; rd->in[0].read = 15; rd->count = 1; }
+}
+static void unescape(char *s)
+{
+    char *o = s;
+    for (; *s; s++) {
+        if (*s == '\\' && s[1] == 'n') { *o++ = '\n'; s++; }
+        else if (*s == '\\' && s[1] == '\\') { *o++ = '\\'; s++; }
+        else *o++ = *s;
+    }
+    *o = 0;
+}
+static void test_glvc_state(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    CHECK(f != NULL, "open %s", path);
+    if (!f) return;
+    static char line[8192];
+    int compared = 0;
+    while (fgets(line, sizeof line, f)) {
+        unsigned cfg, model; char sec_key[96];
+        int at = 0;
+        if (line[0] == '#' || sscanf(line, "c%u %u %95s %n", &cfg, &model, sec_key, &at) != 3 || !at) continue;
+        char *want = line + at;
+        size_t len = strlen(want);
+        if (len && want[len - 1] == '\n') want[len - 1] = 0;
+        if (!strcmp(want, "-")) want[0] = 0;
+        else {
+            /* the vector keeps the block's two-space indent: put it back (sscanf's %n skipped it) */
+            want -= 2; unescape(want);
+        }
+        if (cfg >= sizeof sweeps / sizeof *sweeps) continue;
+        if (cfg == 34 && model == 4) continue;          /* logic op: not a Metal state */
+        int key = -1;
+        for (int k = 0; k < NVG_GLVC_NKEYS; k++) {
+            char name[96];
+            snprintf(name, sizeof name, "%s.%s", nvg_glvc_key_section(k), nvg_glvc_key_name(k));
+            if (!strcmp(name, sec_key)) key = k;
+        }
+        CHECK(key >= 0, "c%03u: unknown key %s", cfg, sec_key);
+        if (key < 0) continue;
+        struct nvg_render_state rs; struct nvg_fragment_reads rd; struct nvg_glvc_state st;
+        sweep_state(&sweeps[cfg], &rs, &rd);
+        int stage = model == 4 ? NVG_GLVC_FRAGMENT : NVG_GLVC_PRE_RASTER;
+        if (stage == NVG_GLVC_FRAGMENT) nvg_glvc_fragment_state(&rs, &st); else nvg_glvc_pre_raster_state(&rs, &rd, &st);
+        char got[4096];
+        nvg_glvc_state_block(&st, stage, key, got, sizeof got);
+        CHECK(!strcmp(got, want), "c%03u model %u %s:\n  got  [%s]\n  want [%s]", cfg, model, sec_key, got, want);
+        compared++;
+    }
+    fclose(f);
+    CHECK(compared >= 680, "only %d GLVC state keys compared", compared);
+    printf("glvc state: %d keys of the pb32 configurations compared\n", compared);
+
+    /* the measured context of the blend optimizations, and what is reported unmeasured */
+    struct nvg_render_state rs; struct nvg_fragment_reads rd; struct nvg_glvc_state st;
+    sweep_state(&sweeps[1], &rs, &rd);
+    nvg_glvc_fragment_state(&rs, &st);
+    CHECK(st.blend_mode[0] == NVG_BLENDOPT_ALPHA_ZERO && !st.unmeasured, "alpha blend RGBA8: AlphaZero");
+    rs.depth_write = 1; nvg_glvc_fragment_state(&rs, &st);
+    CHECK(st.blend_mode[0] == NVG_BLENDOPT_NONE && st.unmeasured, "alpha blend with depth writes: None, unmeasured");
+    sweep_state(&sweeps[1], &rs, &rd); rs.color[0].write_mask = NVG_MTL_WRITE_RED | NVG_MTL_WRITE_ALPHA; nvg_glvc_fragment_state(&rs, &st);
+    CHECK(st.blend_mode[0] == NVG_BLENDOPT_NONE && st.unmeasured && st.fragment_output_mask == 9, "partial write mask: None");
+    sweep_state(&sweeps[9], &rs, &rd); rs.color[0].dst_rgb = rs.color[0].dst_alpha = NVG_MTL_BLEND_ONE; nvg_glvc_fragment_state(&rs, &st);
+    CHECK(st.blend_mode[0] == NVG_BLENDOPT_NONE && st.unmeasured, "BGRA8 additive was not swept: None");
+    sweep_state(&sweeps[0], &rs, &rd); rd.frag_coord = 3; nvg_glvc_pre_raster_state(&rs, &rd, &st);
+    CHECK(st.dead_output[0] == 0xfffffff4u && st.unmeasured, "a position read keeps x, y live, unmeasured");
+    CHECK(nvg_color_components(by_name("RG11B10Float")->mtl) == 7 && nvg_color_components(by_name("BGR10A2Unorm")->mtl) == 15 &&
+          nvg_color_components(by_name("A8Unorm")->mtl) == 8 && nvg_color_components(by_name("BC1_RGBA")->mtl) == 0 &&
+          nvg_color_components(by_name("Depth32Float")->mtl) == 0 && nvg_color_components(by_name("BGR10_XR")->mtl) == 7,
+          "color components from the format name");
+}
+
 int main(int argc, char **argv)
 {
     test_formats();
@@ -422,6 +567,7 @@ int main(int argc, char **argv)
     test_convert();
     test_update();
     test_layers_and_3d();
+    test_glvc_state(argc > 2 ? argv[2] : "metal/caps/glvc-state-pb32.txt");
     printf("%s %d checks, %d failed\n", fails ? "NVG_CORE_TEST FAIL" : "NVG_CORE_TEST PASS", checks, fails);
     return fails != 0;
 }

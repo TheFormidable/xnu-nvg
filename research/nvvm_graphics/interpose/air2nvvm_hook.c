@@ -421,7 +421,7 @@ static unsigned char *splice_glvc(const struct glvc *ours, const struct glvc *ic
      * output mask, outputs the next stage reads, vertex mode); everything else in ours stays: the device template
      * and our shader's keys (tools/dp_template.py). The register targets follow the pipeline's workgroup size. */
     if (has(what, "state")) {
-        static const char *const st[][2] = { {"dp", "fragmentOutputMask"}, {"dp", "numDeadOutputMask"}, {"dp", "deadOutputMask"},
+        static const char *const st[][2] = { {"dp", "perSampleShading"}, {"dp", "fragmentOutputMask"}, {"dp", "numDeadOutputMask"}, {"dp", "deadOutputMask"},
             {"dp", "blendOptMode"}, {"dp", "blendOptNumParams"}, {"dp", "blendOptParams"}, {"dp", "blendOptHasDepthStencilWrites"},
             {"cgopts", "vertexMode"} };
         unsigned nst = 0;

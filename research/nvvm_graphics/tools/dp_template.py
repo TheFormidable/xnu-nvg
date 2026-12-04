@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import glvc  # noqa: E402
 import glvc_splice as G  # noqa: E402
 
-STATE = {'dp': {'fragmentOutputMask', 'numDeadOutputMask', 'deadOutputMask', 'blendOptMode', 'blendOptNumParams',
+STATE = {'dp': {'perSampleShading', 'fragmentOutputMask', 'numDeadOutputMask', 'deadOutputMask', 'blendOptMode', 'blendOptNumParams',
                 'blendOptParams', 'blendOptHasDepthStencilWrites'},
          'cgopts': {'vertexMode'}}
 SHADER = {'dp': {'shaderModuleHash', 'appHash', 'glvSOLIDVersion', 'canReplaceConstantDepth'},

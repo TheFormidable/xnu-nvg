@@ -1,0 +1,760 @@
+# pb32: GLVC state keys as the driver wrote them (tools/state_sweep.py --vectors)
+# c000 1 RGBA8
+c000 0 dp.perSampleShading   perSampleShading: false\n
+c000 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c000 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c000 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c000 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c000 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c000 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c000 0 dp.blendOptParams -
+c000 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c000 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c000 1 RGBA8
+c000 4 dp.perSampleShading   perSampleShading: false\n
+c000 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c000 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c000 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c000 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c000 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c000 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c000 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c000 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c000 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c001 1 RGBA8 blend alpha
+c001 0 dp.perSampleShading   perSampleShading: false\n
+c001 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c001 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c001 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c001 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c001 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c001 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c001 0 dp.blendOptParams -
+c001 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c001 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c001 1 RGBA8 blend alpha
+c001 4 dp.perSampleShading   perSampleShading: false\n
+c001 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c001 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c001 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c001 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c001 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c001 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c001 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptAlphaZero\n      format:          NVBlendOptRTFormatUnorm8\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c001 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c001 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c002 1 RGBA8 mask RG
+c002 0 dp.perSampleShading   perSampleShading: false\n
+c002 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c002 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c002 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4241281023, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c002 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c002 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c002 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c002 0 dp.blendOptParams -
+c002 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c002 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c002 1 RGBA8 mask RG
+c002 4 dp.perSampleShading   perSampleShading: false\n
+c002 4 dp.fragmentOutputMask   fragmentOutputMask: 0x00000003\n
+c002 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c002 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c002 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c002 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c002 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c002 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c002 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c002 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c003 1 RGBA8 mask A
+c003 0 dp.perSampleShading   perSampleShading: false\n
+c003 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c003 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c003 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4151803903, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c003 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c003 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c003 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c003 0 dp.blendOptParams -
+c003 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c003 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c003 1 RGBA8 mask A
+c003 4 dp.perSampleShading   perSampleShading: false\n
+c003 4 dp.fragmentOutputMask   fragmentOutputMask: 0x00000008\n
+c003 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c003 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c003 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c003 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c003 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c003 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c003 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c003 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c004 1 R8
+c004 0 dp.perSampleShading   perSampleShading: false\n
+c004 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c004 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c004 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4277071871, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c004 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c004 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c004 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c004 0 dp.blendOptParams -
+c004 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c004 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c004 1 R8
+c004 4 dp.perSampleShading   perSampleShading: false\n
+c004 4 dp.fragmentOutputMask   fragmentOutputMask: 0x00000001\n
+c004 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c004 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c004 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c004 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c004 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c004 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c004 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c004 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c005 1 RG16F
+c005 0 dp.perSampleShading   perSampleShading: false\n
+c005 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c005 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c005 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4241281023, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c005 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c005 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c005 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c005 0 dp.blendOptParams -
+c005 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c005 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c005 1 RG16F
+c005 4 dp.perSampleShading   perSampleShading: false\n
+c005 4 dp.fragmentOutputMask   fragmentOutputMask: 0x00000003\n
+c005 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c005 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c005 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c005 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c005 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c005 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c005 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c005 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c006 1 RGBA16F blend additive
+c006 0 dp.perSampleShading   perSampleShading: false\n
+c006 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c006 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c006 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c006 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c006 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c006 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c006 0 dp.blendOptParams -
+c006 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c006 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c006 1 RGBA16F blend additive
+c006 4 dp.perSampleShading   perSampleShading: false\n
+c006 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c006 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c006 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c006 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c006 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c006 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c006 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptAlphaAndColorZero\n      format:          NVBlendOptRTFormatFP16\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c006 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c006 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c007 1 RGBA16F
+c007 0 dp.perSampleShading   perSampleShading: false\n
+c007 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c007 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c007 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c007 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c007 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c007 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c007 0 dp.blendOptParams -
+c007 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c007 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c007 1 RGBA16F
+c007 4 dp.perSampleShading   perSampleShading: false\n
+c007 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c007 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c007 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c007 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c007 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c007 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c007 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c007 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c007 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c008 1 RGBA32F
+c008 0 dp.perSampleShading   perSampleShading: false\n
+c008 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c008 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c008 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c008 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c008 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c008 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c008 0 dp.blendOptParams -
+c008 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c008 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c008 1 RGBA32F
+c008 4 dp.perSampleShading   perSampleShading: false\n
+c008 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c008 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c008 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c008 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c008 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c008 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c008 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c008 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c008 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c009 1 BGRA8 blend alpha
+c009 0 dp.perSampleShading   perSampleShading: false\n
+c009 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c009 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c009 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c009 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c009 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c009 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c009 0 dp.blendOptParams -
+c009 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c009 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c009 1 BGRA8 blend alpha
+c009 4 dp.perSampleShading   perSampleShading: false\n
+c009 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c009 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c009 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c009 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c009 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c009 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c009 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptAlphaZero\n      format:          NVBlendOptRTFormatUnorm8\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c009 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c009 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c010 1 RGBA8_SRGB blend alpha
+c010 0 dp.perSampleShading   perSampleShading: false\n
+c010 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c010 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c010 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c010 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c010 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c010 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c010 0 dp.blendOptParams -
+c010 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c010 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c010 1 RGBA8_SRGB blend alpha
+c010 4 dp.perSampleShading   perSampleShading: false\n
+c010 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c010 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c010 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c010 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c010 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c010 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c010 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c010 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c010 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c011 1 A2B10G10R10 blend alpha
+c011 0 dp.perSampleShading   perSampleShading: false\n
+c011 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c011 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c011 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c011 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c011 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c011 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c011 0 dp.blendOptParams -
+c011 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c011 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c011 1 A2B10G10R10 blend alpha
+c011 4 dp.perSampleShading   perSampleShading: false\n
+c011 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c011 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c011 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c011 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c011 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c011 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c011 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptAlphaZero\n      format:          NVBlendOptRTFormatUnorm10\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c011 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c011 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c012 1 R5G6B5
+c012 0 dp.perSampleShading   perSampleShading: false\n
+c012 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c012 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c012 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4169699327, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c012 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c012 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c012 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c012 0 dp.blendOptParams -
+c012 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c012 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c012 1 R5G6B5
+c012 4 dp.perSampleShading   perSampleShading: false\n
+c012 4 dp.fragmentOutputMask   fragmentOutputMask: 0x00000007\n
+c012 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c012 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c012 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c012 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c012 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c012 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c012 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c012 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c013 1 RGBA8 blend additive
+c013 0 dp.perSampleShading   perSampleShading: false\n
+c013 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c013 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c013 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c013 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c013 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c013 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c013 0 dp.blendOptParams -
+c013 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c013 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c013 1 RGBA8 blend additive
+c013 4 dp.perSampleShading   perSampleShading: false\n
+c013 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c013 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c013 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c013 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c013 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c013 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c013 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptAlphaAndColorZero\n      format:          NVBlendOptRTFormatUnorm8\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c013 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c013 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c014 1 RGBA8 blend constant
+c014 0 dp.perSampleShading   perSampleShading: false\n
+c014 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c014 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c014 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c014 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c014 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c014 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c014 0 dp.blendOptParams -
+c014 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c014 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c014 1 RGBA8 blend constant
+c014 4 dp.perSampleShading   perSampleShading: false\n
+c014 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c014 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c014 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c014 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c014 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c014 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c014 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnorm8\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c014 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c014 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c015 1 RGBA8 blend max
+c015 0 dp.perSampleShading   perSampleShading: false\n
+c015 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c015 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c015 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c015 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c015 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c015 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c015 0 dp.blendOptParams -
+c015 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c015 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c015 1 RGBA8 blend max
+c015 4 dp.perSampleShading   perSampleShading: false\n
+c015 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c015 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c015 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c015 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c015 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c015 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c015 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c015 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c015 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c016 1 R32_UINT (swu)
+c016 0 dp.perSampleShading   perSampleShading: false\n
+c016 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c016 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c016 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4294963199, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c016 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c016 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c016 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c016 0 dp.blendOptParams -
+c016 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c016 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c016 1 R32_UINT (swu)
+c016 4 dp.perSampleShading   perSampleShading: false\n
+c016 4 dp.fragmentOutputMask   fragmentOutputMask: 0x00000001\n
+c016 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c016 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c016 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c016 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c016 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c016 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c016 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c016 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c017 2 RGBA8_UINT RGBA8 (swu)
+c017 0 dp.perSampleShading   perSampleShading: false\n
+c017 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c017 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c017 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4294905855, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c017 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c017 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c017 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c017 0 dp.blendOptParams -
+c017 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c017 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c017 2 RGBA8_UINT RGBA8 (swu)
+c017 4 dp.perSampleShading   perSampleShading: false\n
+c017 4 dp.fragmentOutputMask   fragmentOutputMask: 0x000000FF\n
+c017 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c017 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c017 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c017 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c017 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c017 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c017 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c017 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c018 2 RGBA8 RGBA16F
+c018 0 dp.perSampleShading   perSampleShading: false\n
+c018 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c018 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c018 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c018 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c018 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c018 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c018 0 dp.blendOptParams -
+c018 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c018 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c018 2 RGBA8 RGBA16F
+c018 4 dp.perSampleShading   perSampleShading: false\n
+c018 4 dp.fragmentOutputMask   fragmentOutputMask: 0x000000FF\n
+c018 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c018 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c018 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c018 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c018 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c018 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c018 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c018 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c019 2 RGBA8 RGBA8 blend alpha
+c019 0 dp.perSampleShading   perSampleShading: false\n
+c019 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c019 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c019 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c019 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c019 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c019 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c019 0 dp.blendOptParams -
+c019 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c019 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c019 2 RGBA8 RGBA8 blend alpha
+c019 4 dp.perSampleShading   perSampleShading: false\n
+c019 4 dp.fragmentOutputMask   fragmentOutputMask: 0x000000FF\n
+c019 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c019 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c019 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c019 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c019 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c019 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptAlphaZero\n      format:          NVBlendOptRTFormatUnorm8\n    - mode:            NVBlendOptAlphaZero\n      format:          NVBlendOptRTFormatUnorm8\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c019 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c019 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c020 8 RGBA8 masks F,1,2,4,8,3,0,F
+c020 0 dp.perSampleShading   perSampleShading: false\n
+c020 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c020 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c020 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c020 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c020 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c020 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c020 0 dp.blendOptParams -
+c020 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c020 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c020 8 RGBA8 masks F,1,2,4,8,3,0,F
+c020 4 dp.perSampleShading   perSampleShading: false\n
+c020 4 dp.fragmentOutputMask   fragmentOutputMask: 0xF038421F\n
+c020 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c020 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c020 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c020 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c020 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c020 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n
+c020 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c020 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c021 2 UNDEFINED RGBA8
+c021 0 dp.perSampleShading   perSampleShading: false\n
+c021 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c021 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c021 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c021 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c021 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c021 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c021 0 dp.blendOptParams -
+c021 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c021 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c021 2 UNDEFINED RGBA8
+c021 4 dp.perSampleShading   perSampleShading: false\n
+c021 4 dp.fragmentOutputMask   fragmentOutputMask: 0x000000F0\n
+c021 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c021 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c021 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c021 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c021 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c021 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c021 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c021 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c022 4 R8 RG8 RGB10A2 RGBA32F
+c022 0 dp.perSampleShading   perSampleShading: false\n
+c022 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c022 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c022 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c022 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c022 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c022 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c022 0 dp.blendOptParams -
+c022 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c022 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c022 4 R8 RG8 RGB10A2 RGBA32F
+c022 4 dp.perSampleShading   perSampleShading: false\n
+c022 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000FF31\n
+c022 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c022 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c022 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c022 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c022 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c022 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c022 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c022 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c023 1 RGBA8 + D32 write
+c023 0 dp.perSampleShading   perSampleShading: false\n
+c023 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c023 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c023 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c023 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c023 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c023 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c023 0 dp.blendOptParams -
+c023 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c023 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c023 1 RGBA8 + D32 write
+c023 4 dp.perSampleShading   perSampleShading: false\n
+c023 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c023 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c023 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c023 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c023 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c023 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c023 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c023 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: true\n
+c023 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c024 1 RGBA8 + D32 test only
+c024 0 dp.perSampleShading   perSampleShading: false\n
+c024 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c024 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c024 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c024 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c024 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c024 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c024 0 dp.blendOptParams -
+c024 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c024 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c024 1 RGBA8 + D32 test only
+c024 4 dp.perSampleShading   perSampleShading: false\n
+c024 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c024 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c024 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c024 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c024 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c024 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c024 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c024 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c024 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c025 1 RGBA8 + D32S8 stencil write
+c025 0 dp.perSampleShading   perSampleShading: false\n
+c025 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c025 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c025 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c025 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c025 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c025 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c025 0 dp.blendOptParams -
+c025 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c025 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c025 1 RGBA8 + D32S8 stencil write
+c025 4 dp.perSampleShading   perSampleShading: false\n
+c025 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c025 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c025 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c025 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c025 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c025 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c025 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c025 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: true\n
+c025 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c026 1 RGBA8 + D32 write (swd: depth out)
+c026 0 dp.perSampleShading   perSampleShading: false\n
+c026 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c026 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c026 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4294905855, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c026 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c026 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c026 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c026 0 dp.blendOptParams -
+c026 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c026 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c026 1 RGBA8 + D32 write (swd: depth out)
+c026 4 dp.perSampleShading   perSampleShading: false\n
+c026 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c026 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c026 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c026 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c026 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c026 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c026 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c026 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: true\n
+c026 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c027 1 RGBA8 (swk: discard)
+c027 0 dp.perSampleShading   perSampleShading: false\n
+c027 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c027 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c027 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4294905855, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c027 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c027 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c027 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c027 0 dp.blendOptParams -
+c027 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c027 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c027 1 RGBA8 (swk: discard)
+c027 4 dp.perSampleShading   perSampleShading: false\n
+c027 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c027 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c027 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c027 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c027 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c027 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c027 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c027 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c027 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c028 1 RGBA8 (swr: reads o1, o2.y)
+c028 0 dp.perSampleShading   perSampleShading: false\n
+c028 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c028 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c028 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4291887103, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c028 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c028 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c028 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c028 0 dp.blendOptParams -
+c028 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c028 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c028 1 RGBA8 (swr: reads o1, o2.y)
+c028 4 dp.perSampleShading   perSampleShading: false\n
+c028 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c028 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c028 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c028 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c028 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c028 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c028 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c028 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c028 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c029 1 RGBA8 points
+c029 0 dp.perSampleShading   perSampleShading: false\n
+c029 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c029 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c029 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c029 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c029 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c029 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c029 0 dp.blendOptParams -
+c029 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c029 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c029 1 RGBA8 points
+c029 4 dp.perSampleShading   perSampleShading: false\n
+c029 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c029 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c029 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c029 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c029 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c029 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c029 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c029 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c029 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c030 1 RGBA8 lines
+c030 0 dp.perSampleShading   perSampleShading: false\n
+c030 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c030 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c030 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c030 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c030 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c030 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c030 0 dp.blendOptParams -
+c030 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c030 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c030 1 RGBA8 lines
+c030 4 dp.perSampleShading   perSampleShading: false\n
+c030 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c030 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c030 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c030 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c030 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c030 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c030 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c030 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c030 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c031 rasterizer discard, no fragment
+c031 0 dp.perSampleShading   perSampleShading: false\n
+c031 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c031 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c031 0 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c031 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c031 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c031 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c031 0 dp.blendOptParams -
+c031 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c031 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c032 1 RGBA8 4x alpha to coverage
+c032 0 dp.perSampleShading   perSampleShading: false\n
+c032 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c032 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c032 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c032 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c032 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c032 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c032 0 dp.blendOptParams -
+c032 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c032 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c032 1 RGBA8 4x alpha to coverage
+c032 4 dp.perSampleShading   perSampleShading: false\n
+c032 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c032 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c032 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c032 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c032 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c032 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c032 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c032 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c032 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c033 1 RGBA8 4x sample shading
+c033 0 dp.perSampleShading   perSampleShading: false\n
+c033 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c033 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c033 0 dp.deadOutputMask   deadOutputMask:  [ 4294967284, 4294967295, 4026535935, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c033 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c033 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c033 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c033 0 dp.blendOptParams -
+c033 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c033 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c033 1 RGBA8 4x sample shading
+c033 4 dp.perSampleShading   perSampleShading: true\n
+c033 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c033 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c033 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c033 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c033 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c033 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c033 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptUnused\n      format:          NVBlendOptRTFormatUnused\n
+c033 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c033 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c034 1 RGBA8_UINT logic op XOR (swu)
+c034 0 dp.perSampleShading   perSampleShading: false\n
+c034 0 dp.fragmentOutputMask   fragmentOutputMask: 0xFFFFFFFF\n
+c034 0 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c034 0 dp.deadOutputMask   deadOutputMask:  [ 4294967287, 4294967295, 4294905855, 4294967295, 4294967295, \n                     4294967295, 4294967295, 4294967295 ]\n
+c034 0 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c034 0 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c034 0 dp.blendOptNumParams   blendOptNumParams: 0\n
+c034 0 dp.blendOptParams -
+c034 0 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c034 0 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
+# c034 1 RGBA8_UINT logic op XOR (swu)
+c034 4 dp.perSampleShading   perSampleShading: false\n
+c034 4 dp.fragmentOutputMask   fragmentOutputMask: 0x0000000F\n
+c034 4 dp.numDeadOutputMask   numDeadOutputMask: 0x00000008\n
+c034 4 dp.deadOutputMask   deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n
+c034 4 dp.blendOptMode   blendOptMode:    NVBlendOptNone\n
+c034 4 dp.blendOptEpsilon   blendOptEpsilon: 0x00000000\n
+c034 4 dp.blendOptNumParams   blendOptNumParams: 8\n
+c034 4 dp.blendOptParams   blendOptParams:  \n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n    - mode:            NVBlendOptNone\n      format:          NVBlendOptRTFormatUnused\n
+c034 4 dp.blendOptHasDepthStencilWrites   blendOptHasDepthStencilWrites: false\n
+c034 4 cgopts.vertexMode   vertexMode:      NVVM_VERTEX_MODE_AB\n
