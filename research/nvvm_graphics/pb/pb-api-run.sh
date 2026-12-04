@@ -1,35 +1,54 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-api-run.sh TAG [SECONDS] : pb26, native/inproc/nvg_s3_pipeline (what NVGMetal calls:
-# NVuc in, VkPipeline out, keys donated and cached per shape) on the blobs pb18/pb25 ran. One process each (P15):
+# research/nvvm_graphics/pb/pb-api-run.sh TAG [SECONDS] [--cache [KEYFILE]] : native/inproc/nvg_s3_pipeline (what NVGMetal
+# calls: NVuc in, VkPipeline out, keys donated and cached) on the blobs pb18/pb25 ran. Launched on the Mac as a mode of an
+# allowed script: pb-gkey-run.sh --api TAG [SECONDS] (pb26) and pb-gkey-run.sh --kcache TAG [SECONDS] [KEYFILE] (pb27).
+# One process each (P15):
 #   c1  m1 then m2 (s1's kernel, and z1's, all air2nvvm, +200000) as compute pipelines of one layout: 4096/4096 each,
 #       and one donation for both
 #   g1  a3 (pb25's AIR pair) as a graphics pipeline with the twin of a3.twin, twice: 4096/4096 each, one donation
-# Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, c1|g1/probe.log}.
+# --cache (pb27, the persistent key cache, nvg_s3_keycache): every process shares runs/TAG/s3keys.bin. c1 and g1 on an
+# empty file (one donation each, then saved), then c2 and g2, the same in new processes: no donation, no refusal, the
+# keys loaded from the file. With KEYFILE (an earlier round's s3keys.bin, e.g. after a reboot) it is copied in first and
+# only c2 and g2 run: no donation and no refusal means the keys survived; refusals mean they did not (and were donated again).
+# Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, s3keys.bin, c1|g1|c2|g2/probe.log}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb
-T=${1:?tag}; S=${2:-60}
+T=${1:?tag}; S=${2:-60}; CACHE=0; KF=
+if [ "${3:-}" = --cache ]; then CACHE=1; KF=${4:-}; fi
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-api-run.sh: $D exists"; exit 2; }
+[ -n "$KF" ] && { case "$KF" in /*) ;; *) KF=$P/$KF;; esac; [ -f "$KF" ] || { echo "pb-api-run.sh: no $KF"; exit 2; }; }
 bash "$P/build_macos.sh" || exit 2
 . "$P/guard.sh"
 B=$X/build/test_pipeline_binary; ICD=$X/build/libnvg_vulkan.dylib; BL=$P/payload/blobs
-mkdir -p "$D/c1" "$D/g1" || exit 2
+mkdir -p "$D" || exit 2
+KC=; if [ $CACHE = 1 ]; then KC=$D/s3keys.bin; [ -n "$KF" ] && cp "$KF" "$KC"; fi
 { echo "probe $(shasum -a256 "$B" | cut -c1-64)"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64)"
   for f in m1 m2 a3-0 a3-1; do echo "blob $f $(shasum -a256 "$BL/$f.bin" | cut -c1-64)"; done
+  [ -n "$KF" ] && echo "keyfile $KF $(shasum -a256 "$KF" | cut -c1-64)"
+  echo "uptime $(sysctl -n kern.boottime 2>/dev/null)"
   echo "commit $(git -C "$X" rev-parse HEAD) $(git -C "$X" status --short | wc -l | tr -d ' ') dirty"; } > "$D/env.txt"
 guard_begin "$D/env.txt"
 rc=0
-( cd "$D/c1" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_API=1 NVG_PB_INJ_IN="$BL/m1,$BL/m2" NVG_PB_INJ_BIAS=0,200000 NVG_PB_INJ_KERN=s1,inj \
-    "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/c1/probe.log" 2>&1 )
-r=$?; echo "== c1 rc=$r"; grep -E '^(P15 |P8 [a-z0-9]+ dispatch|PB )' "$D/c1/probe.log" | cut -c1-220
-[ $r = 0 ] || rc=$r
-if [ $r != 3 ]; then
-  ( cd "$D/g1" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_GFX=5 NVG_PB_GFX_SET=3 NVG_PB_GFX_IN="$BL/a3" NVG_PB_TWIN="$(cat "$BL/a3.twin")" \
-      "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/g1/probe.log" 2>&1 )
-  r=$?; echo "== g1 rc=$r"; grep -E '^(P15 |PB )' "$D/g1/probe.log" | cut -c1-220
+one() {   # name, then the probe's environment
+  local n=$1; shift; mkdir -p "$D/$n"
+  ( cd "$D/$n" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_KCACHE="$KC" "$@" "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/$n/probe.log" 2>&1 )
+  local r=$?; echo "== $n rc=$r"; grep -E '^(P15 |P8 [a-z0-9]+ dispatch|PB )' "$D/$n/probe.log" | cut -c1-220
   [ $r = 0 ] || rc=$r
+  return $r
+}
+run_c() { one "$1" NVG_PB_API=1 NVG_PB_INJ_IN="$BL/m1,$BL/m2" NVG_PB_INJ_BIAS=0,200000 NVG_PB_INJ_KERN=s1,inj; }
+run_g() { one "$1" NVG_PB_GFX=5 NVG_PB_GFX_SET=3 NVG_PB_GFX_IN="$BL/a3" NVG_PB_TWIN="$(cat "$BL/a3.twin")"; }
+if [ -z "$KF" ]; then
+  run_c c1; r=$?
+  [ $r != 3 ] && { run_g g1; r=$?; }
 fi
+if [ $CACHE = 1 ] && [ $rc = 0 ]; then
+  run_c c2; r=$?
+  [ $r != 3 ] && run_g g2
+fi
+[ -n "$KC" ] && [ -f "$KC" ] && echo "s3keys.bin $(wc -c < "$KC" | tr -d ' ') bytes $(shasum -a256 "$KC" | cut -c1-16)" | tee -a "$D/env.txt"
 guard_end "$D/env.txt"; g=$?
 echo "rc $rc" >> "$D/env.txt"
 [ $g = 10 ] && exit 10

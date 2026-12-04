@@ -91,6 +91,23 @@ static int parse_twin(const char *q, struct nvg_s3_twin_spec *tj) {
 /* P15 (pb26, NVG_PB_API=1): nvg_s3_pipeline, what NVGMetal calls. The NVuc (and, for compute, the local size and
  * threadgroup bytes of its state block) are taken back out of a blob file of ours (raw blocks) */
 static struct nvg_s3_ctx *api_ctx;
+static VkPhysicalDeviceProperties api_props;
+/* pb27: NVG_PB_KCACHE=<file> is the persistent key cache (nvg_s3_keycache), shared by the processes of a round */
+static struct nvg_s3_ctx *api_create(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa) {
+    if (api_ctx) return api_ctx;
+    const char *kc = getenv("NVG_PB_KCACHE");
+    api_ctx = nvg_s3_ctx_create(dev, gdpa, &api_props, kc && *kc ? kc : NULL);
+    if (api_ctx) {
+        struct nvg_s3_stats st; nvg_s3_ctx_stats(api_ctx, &st);
+        printf("P15 context cache=%s load_status=%d loaded=%u\n", kc && *kc ? kc : "none", st.load_status, st.loaded);
+    }
+    return api_ctx;
+}
+static void api_report(const char *what, int idx, VkResult r, double ms) {
+    struct nvg_s3_stats st; nvg_s3_ctx_stats(api_ctx, &st);
+    printf("P15 %s %d rc=%d in %.3f ms, donations %u refusals %u loaded %u save_status %d\n", what, idx, r, ms, st.donations,
+           st.refusals, st.loaded, st.save_status);
+}
 static const uint8_t *api_nvuc(const uint8_t *blob, size_t n, uint8_t *scratch, size_t cap, size_t *uc_len, uint32_t local[3], uint32_t *tg) {
     size_t in_n = 0; const uint8_t *in = nvg_s3_blob_inner(blob, n, scratch, cap, &in_n);
     if (!in || in_n < 8 + 0x20 || memcmp(in, "NVDANVVM", 8)) return NULL;
@@ -449,13 +466,14 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
         if (!uc[0] || !uc[1]) FAIL("P15 need one vertex and one fragment NVuc");
         struct nvg_s3_twin_spec tj;
         if (parse_twin(getenv("NVG_PB_TWIN"), &tj)) FAIL("P15 NVG_PB_TWIN");
-        if (!api_ctx && !(api_ctx = nvg_s3_ctx_create(dev, gdpa))) FAIL("P15 context");
+        if (!api_create(dev, gdpa)) FAIL("P15 context");
         VkGraphicsPipelineCreateInfo g0 = gpci; g0.pNext = NULL;
+        struct nvg_s3_id lid; nvg_s3_layout_id(0, NULL, 0, NULL, &lid);   /* P11's layout: no sets, no push constants */
         int bad5 = 0;
         for (int round = 0; round < 2; round++) {
             VkPipeline p5; t0 = now_ms();
-            r = nvg_s3_graphics_pipeline(api_ctx, &g0, uc[0], ucn[0], uc[1], ucn[1], &tj, &p5);
-            printf("P15 graphics pipeline %d rc=%d in %.3f ms, donations so far %u\n", round, r, now_ms() - t0, nvg_s3_ctx_donations(api_ctx));
+            r = nvg_s3_graphics_pipeline(api_ctx, &g0, &lid, uc[0], ucn[0], uc[1], ucn[1], &tj, &p5);
+            api_report("graphics pipeline", round, r, now_ms() - t0);
             if (r) return 1;
             bad5 |= gfx_draw(c, &g, "P15", p5);
             DestroyPipeline(dev, p5, NULL);
@@ -634,14 +652,17 @@ static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevic
         static uint8_t scratch[1 << 20]; size_t ucn = 0; uint32_t local[3], tg = 0;
         const uint8_t *uc = db ? api_nvuc(db, dn, scratch, sizeof scratch, &ucn, local, &tg) : NULL;
         if (!uc) FAIL("P15 NVuc of %s", path);
-        if (!api_ctx && !(api_ctx = nvg_s3_ctx_create(dev, gdpa))) FAIL("P15 context");
+        if (!api_create(dev, gdpa)) FAIL("P15 context");
+        /* the layout's id from the create infos it was made from: equal layouts made apart share their keys (pb26 c1
+         * keyed them by handle and donated twice) */
+        const VkDescriptorSetLayoutCreateInfo *sl[1] = { &dlci }; struct nvg_s3_id lid; nvg_s3_layout_id(1, sl, 1, &pcr, &lid);
         VkComputePipelineCreateInfo ci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
             { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, VK_NULL_HANDLE, "main", NULL },
             pl, VK_NULL_HANDLE, -1 };
         t0 = now_ms();
-        r = nvg_s3_compute_pipeline(api_ctx, &ci, uc, ucn, local, tg, &pipe);
-        printf("P15 compute pipeline from %s's NVuc (%zu bytes, local %u,%u,%u) rc=%d in %.3f ms, donations so far %u\n", in, ucn,
-               local[0], local[1], local[2], r, now_ms() - t0, nvg_s3_ctx_donations(api_ctx));
+        r = nvg_s3_compute_pipeline(api_ctx, &ci, &lid, uc, ucn, local, tg, &pipe);
+        printf("P15 compute pipeline from %s's NVuc (%zu bytes, local %u,%u,%u)\n", in, ucn, local[0], local[1], local[2]);
+        api_report("compute pipeline", 0, r, now_ms() - t0);
         if (r) return 1;
     } else {
         VkComputePipelineCreateInfo like = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
@@ -795,6 +816,7 @@ int main(int argc, char **argv) {
     VkPhysicalDeviceDriverProperties drv = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES, &pbp };
     VkPhysicalDeviceProperties2 p2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &drv };
     GetPhysicalDeviceProperties2(pd, &p2);
+    api_props = p2.properties;
     printf("P0 device=%s vendor=0x%x id=0x%x driver=%s (%s) driverID=%d\n", p2.properties.deviceName, p2.properties.vendorID,
            p2.properties.deviceID, drv.driverName, drv.driverInfo, drv.driverID);
     /* NVG_PB_ANY_DEVICE=1 only for the CPU self-test of this probe against another ICD (lavapipe in the cloud) */

@@ -1,0 +1,119 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Host test of nvg_s3_keycache (no GPU): ids, the cache, the file and its identity. usage: test_s3_keycache <dir> */
+#define _POSIX_C_SOURCE 200809L
+#include "nvg_s3_keycache.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int fails;
+#define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
+
+static int same(const struct nvg_s3_id *a, const struct nvg_s3_id *b) { return !memcmp(a, b, sizeof *a); }
+
+static void key(uint8_t k[NVG_S3_KEY_SIZE], uint8_t fill, int stage) {
+    memset(k, fill, 16);
+    uint32_t s = nvg_s3_key_slot(stage);
+    k[16] = (uint8_t)s; k[17] = (uint8_t)(s >> 8); k[18] = (uint8_t)(s >> 16); k[19] = (uint8_t)(s >> 24);
+}
+
+int main(int argc, char **argv) {
+    if (argc != 2) return 2;
+    /* layout ids */
+    VkDescriptorSetLayoutBinding b1[2] = { { 0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL },
+                                           { 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL } };
+    VkDescriptorSetLayoutBinding b2[2] = { b1[1], b1[0] };
+    VkDescriptorSetLayoutBinding b3[2] = { b1[0], { 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL } };
+    VkDescriptorSetLayoutCreateInfo s1 = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, 2, b1 };
+    VkDescriptorSetLayoutCreateInfo s2 = s1, s3 = s1; s2.pBindings = b2; s3.pBindings = b3;
+    VkPushConstantRange pc = { VK_SHADER_STAGE_COMPUTE_BIT, 0, 48 }, pc2 = { VK_SHADER_STAGE_COMPUTE_BIT, 0, 64 };
+    const VkDescriptorSetLayoutCreateInfo *l1[1] = { &s1 }, *l2[1] = { &s2 }, *l3[1] = { &s3 }, *l4[2] = { NULL, &s1 };
+    struct nvg_s3_id i1, i1b, i2, i3, i4, i5, i6;
+    nvg_s3_layout_id(1, l1, 1, &pc, &i1); nvg_s3_layout_id(1, l1, 1, &pc, &i1b); nvg_s3_layout_id(1, l2, 1, &pc, &i2);
+    nvg_s3_layout_id(1, l3, 1, &pc, &i3); nvg_s3_layout_id(1, l1, 1, &pc2, &i4); nvg_s3_layout_id(2, l4, 1, &pc, &i5);
+    nvg_s3_layout_id(0, NULL, 0, NULL, &i6);
+    CHECK(same(&i1, &i1b)); CHECK(same(&i1, &i2));   /* equal layouts made apart, bindings in any order */
+    CHECK(!same(&i1, &i3)); CHECK(!same(&i1, &i4)); CHECK(!same(&i1, &i5)); CHECK(!same(&i1, &i6));
+    VkDescriptorBindingFlags fl[2] = { 0, VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT };
+    VkDescriptorSetLayoutBindingFlagsCreateInfo bf = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO, NULL, 2, fl };
+    VkDescriptorSetLayoutCreateInfo s5 = s1; s5.pNext = &bf;
+    VkDescriptorBindingFlags fl2[2] = { VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT, 0 };   /* the flag follows binding 1 when sorted */
+    VkDescriptorSetLayoutBindingFlagsCreateInfo bf2 = bf; bf2.pBindingFlags = fl2;
+    VkDescriptorSetLayoutCreateInfo s6 = s2; s6.pNext = &bf2;
+    const VkDescriptorSetLayoutCreateInfo *l5[1] = { &s5 }, *l6[1] = { &s6 };
+    struct nvg_s3_id i7, i8; nvg_s3_layout_id(1, l5, 1, &pc, &i7); nvg_s3_layout_id(1, l6, 1, &pc, &i8);
+    CHECK(!same(&i1, &i7)); CHECK(same(&i7, &i8));
+
+    /* twin ids: input order does not matter, reads and unused slots do / do not */
+    struct nvg_s3_twin_spec t1, t2, t3; memset(&t1, 0, sizeof t1);
+    t1.n_inputs = 2; t1.in[0] = (struct nvg_s3_twin_input){ 0, 2, 1, 0, 0, 0 }; t1.in[1] = (struct nvg_s3_twin_input){ 1, 1, 1, 2, 1, 0 };
+    t1.frag_coord = 3; t1.out_type = 2; t1.out_size = 1;
+    t2 = t1; t2.in[0] = t1.in[1]; t2.in[1] = t1.in[0]; t2.in[5].location = 9;   /* garbage past n_inputs */
+    t3 = t1; t3.in[0].read = 3;
+    struct nvg_s3_id w1, w2, w3; nvg_s3_twin_id(&t1, &w1); nvg_s3_twin_id(&t2, &w2); nvg_s3_twin_id(&t3, &w3);
+    CHECK(same(&w1, &w2)); CHECK(!same(&w1, &w3));
+
+    /* the cache */
+    struct nvg_s3_device_id dev; memset(&dev, 0, sizeof dev);
+    dev.vendor = 0x10de; dev.device = 0x2d58; dev.driver = 0x9b1181c0; memset(dev.uuid, 0xa5, 16);
+    dev.global_size = 8; memcpy(dev.global, "\xf0\x57\xc9\x6f\x72\xd6\x37\x77", 8);
+    struct nvg_s3_kc kc; nvg_s3_kc_init(&kc, &dev);
+    struct nvg_s3_kc_entry ec, eg; memset(&ec, 0, sizeof ec); memset(&eg, 0, sizeof eg);
+    ec.kind = NVG_S3_KC_COMPUTE; ec.layout = i1; key(ec.key[0], 0x11, NVG_S3_STAGE_COMPUTE);
+    eg.kind = NVG_S3_KC_GRAPHICS; eg.layout = i6; eg.twin = w1;
+    key(eg.key[0], 0x22, NVG_S3_STAGE_VERTEX); key(eg.key[1], 0x33, NVG_S3_STAGE_FRAGMENT);
+    CHECK(!nvg_s3_kc_put(&kc, &ec)); CHECK(!nvg_s3_kc_put(&kc, &eg));
+    struct nvg_s3_id zero; memset(&zero, 0, sizeof zero);
+    CHECK(nvg_s3_kc_find(&kc, NVG_S3_KC_COMPUTE, &i2, &zero) != NULL);   /* i2 == i1 */
+    CHECK(nvg_s3_kc_find(&kc, NVG_S3_KC_COMPUTE, &i3, &zero) == NULL);
+    CHECK(nvg_s3_kc_find(&kc, NVG_S3_KC_GRAPHICS, &i6, &w2) != NULL);
+    CHECK(nvg_s3_kc_find(&kc, NVG_S3_KC_GRAPHICS, &i6, &w3) == NULL);
+    CHECK(nvg_s3_kc_find(&kc, NVG_S3_KC_COMPUTE, &i6, &w1) == NULL);       /* kind is part of the identity */
+    ec.key[0][0] = 0x12; CHECK(!nvg_s3_kc_put(&kc, &ec)); CHECK(kc.n == 2);   /* replace, not add */
+
+    /* serialize, merge, identity */
+    size_t n = nvg_s3_kc_serialize(&kc, NULL, 0);
+    uint8_t *buf = malloc(n); CHECK(buf && nvg_s3_kc_serialize(&kc, buf, n) == n);
+    struct nvg_s3_kc k2; nvg_s3_kc_init(&k2, &dev);
+    CHECK(nvg_s3_kc_merge(&k2, buf, n) == NVG_S3_KC_OK); CHECK(k2.n == 2);
+    struct nvg_s3_kc_entry *g = nvg_s3_kc_find(&k2, NVG_S3_KC_COMPUTE, &i1, &zero);
+    CHECK(g && g->key[0][0] == 0x12 && g->key[0][1] == 0x11);
+    struct nvg_s3_device_id d2 = dev; d2.driver++;
+    struct nvg_s3_kc k3; nvg_s3_kc_init(&k3, &d2); CHECK(nvg_s3_kc_merge(&k3, buf, n) == NVG_S3_KC_STALE); CHECK(k3.n == 0);
+    d2 = dev; d2.global[7] ^= 1; nvg_s3_kc_free(&k3); nvg_s3_kc_init(&k3, &d2);
+    CHECK(nvg_s3_kc_merge(&k3, buf, n) == NVG_S3_KC_STALE);
+    d2 = dev; d2.uuid[3] ^= 1; nvg_s3_kc_free(&k3); nvg_s3_kc_init(&k3, &d2);
+    CHECK(nvg_s3_kc_merge(&k3, buf, n) == NVG_S3_KC_STALE);
+    nvg_s3_kc_free(&k3); nvg_s3_kc_init(&k3, &dev);
+    buf[100] ^= 1; CHECK(nvg_s3_kc_merge(&k3, buf, n) == NVG_S3_KC_BAD_FILE); buf[100] ^= 1;
+    CHECK(nvg_s3_kc_merge(&k3, buf, n - 1) == NVG_S3_KC_BAD_FILE); CHECK(k3.n == 0);
+    /* a key in the wrong slot, with a correct checksum: refused whole */
+    struct nvg_s3_kc kb; nvg_s3_kc_init(&kb, &dev);
+    struct nvg_s3_kc_entry bad = eg; key(bad.key[0], 0x44, NVG_S3_STAGE_FRAGMENT); CHECK(!nvg_s3_kc_put(&kb, &ec)); CHECK(!nvg_s3_kc_put(&kb, &bad));
+    size_t bn = nvg_s3_kc_serialize(&kb, NULL, 0); uint8_t *bb = malloc(bn); nvg_s3_kc_serialize(&kb, bb, bn);
+    CHECK(nvg_s3_kc_merge(&k3, bb, bn) == NVG_S3_KC_BAD_FILE); CHECK(k3.n == 0);
+    free(bb); nvg_s3_kc_free(&kb);
+
+    /* files: a first run, then two processes adding their own entries, then a driver update */
+    char path[512]; snprintf(path, sizeof path, "%s/s3keys.bin", argv[1]); remove(path);
+    struct nvg_s3_kc pa, pb; nvg_s3_kc_init(&pa, &dev); nvg_s3_kc_init(&pb, &dev);
+    CHECK(nvg_s3_kc_load(&pa, path) == NVG_S3_KC_NO_FILE);
+    CHECK(!nvg_s3_kc_put(&pa, &ec)); CHECK(nvg_s3_kc_save(&pa, path) == NVG_S3_KC_OK);
+    CHECK(nvg_s3_kc_load(&pb, path) == NVG_S3_KC_OK); CHECK(pb.n == 1);
+    CHECK(!nvg_s3_kc_put(&pb, &eg)); CHECK(nvg_s3_kc_save(&pb, path) == NVG_S3_KC_OK);
+    struct nvg_s3_kc_entry e3 = ec; e3.layout = i3; key(e3.key[0], 0x55, NVG_S3_STAGE_COMPUTE);
+    CHECK(!nvg_s3_kc_put(&pa, &e3)); CHECK(nvg_s3_kc_save(&pa, path) == NVG_S3_KC_OK);   /* pa had not seen eg */
+    struct nvg_s3_kc pc_; nvg_s3_kc_init(&pc_, &dev);
+    CHECK(nvg_s3_kc_load(&pc_, path) == NVG_S3_KC_OK); CHECK(pc_.n == 3);
+    struct nvg_s3_kc pd; d2 = dev; d2.driver++; nvg_s3_kc_init(&pd, &d2);
+    CHECK(nvg_s3_kc_load(&pd, path) == NVG_S3_KC_STALE); CHECK(pd.n == 0);
+    CHECK(!nvg_s3_kc_put(&pd, &ec)); CHECK(nvg_s3_kc_save(&pd, path) == NVG_S3_KC_OK);   /* the stale file is replaced */
+    struct nvg_s3_kc pe; nvg_s3_kc_init(&pe, &dev); CHECK(nvg_s3_kc_load(&pe, path) == NVG_S3_KC_STALE);
+    remove(path);
+
+    nvg_s3_kc_free(&kc); nvg_s3_kc_free(&k2); nvg_s3_kc_free(&k3); nvg_s3_kc_free(&pa); nvg_s3_kc_free(&pb);
+    nvg_s3_kc_free(&pc_); nvg_s3_kc_free(&pd); nvg_s3_kc_free(&pe); free(buf);
+    if (fails) { fprintf(stderr, "KEYCACHE FAIL (%d)\n", fails); return 1; }
+    printf("KEYCACHE PASS\n");
+    return 0;
+}
