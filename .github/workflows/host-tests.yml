@@ -21,7 +21,12 @@ jobs:
       - run: bash native/test_abi_runtime.sh
       - run: python3 -m unittest discover -s tests -p test_abi_support.py -v
 
-      # K-UVM U1: ukc (our own Linux compatibility layer for nvidia-uvm) under ASan/UBSan on the host stand-in
+  # K-UVM U1, a job of its own so it runs whatever the native steps above do
+  ukc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # ukc (our own Linux compatibility layer for nvidia-uvm) under ASan/UBSan on the host stand-in
       - run: bash kernel/uvm/ukc/host/run_ukc_host.sh /tmp/ukc-host
       # K-UVM U1 gate: NVIDIA's nvidia-uvm 620.70.06 (unmodified) + nv_uvm_interface.c + ukc as x86_64 macOS kernel
       # objects, with the link and D-K23 checks (only kernel-open of the tag is fetched)
