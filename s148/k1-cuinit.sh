@@ -48,7 +48,7 @@ cat "$D/boot.txt"
 [ "$rm_state" = ready ] || { echo "STOP: XnuNvgRM is ${rm_state:-absent}, not ready: this is not a working K1 boot"; exit 3; }
 [ "$uvm_svc" = 0 ] || echo "NOTE: an XnuNvgUVM service exists: /dev/nvidia-uvm is served by NVGRM in this boot"
 
-case $PH in *9*)  # NGX: the snippets are the pinned 620.70.06 vendor files; the app data directory is this run's own
+case $PH in *7*|*8*|*9*)  # NGX (phase 7 runs it, 8 and 9 run inside it): the snippets are the pinned 620.70.06 vendor files; the app data directory is this run's own
   [ -d "$X/vendor-local/620.70.06" ] || { echo "STOP: $X/vendor-local/620.70.06 missing (NGX snippets)"; exit 2; }
   mkdir -p "$D/ngx-app"
   export NVG_NGX_APP_DIR="$D/ngx-app" NVG_NGX_SNIPPET_DIR="$X/vendor-local/620.70.06" NVG_RR_FRAMES=16 ;;
