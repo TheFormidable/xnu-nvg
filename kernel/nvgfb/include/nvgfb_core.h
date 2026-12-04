@@ -14,11 +14,10 @@
 #ifndef NVGFB_CORE_H
 #define NVGFB_CORE_H
 
-#include "nvkms-kapi.h"
-
 #ifdef __cplusplus
-extern "C" {
+extern "C" {   /* NVIDIA's headers have no C++ guards; NVGDisplay defines these symbols in C */
 #endif
+#include "nvkms-kapi.h"
 
 #define NVGFB_KAPI_VERSION   "620.70.06"
 #define NVGFB_MAX_DISPLAYS   (NVKMS_KAPI_MAX_CONNECTORS * 2)

@@ -18,11 +18,10 @@
 #ifndef NVGFB_PROVIDER_H
 #define NVGFB_PROVIDER_H
 
-#include "nvkms-kapi.h"
-
 #ifdef __cplusplus
 extern "C" {
 #endif
+#include "nvkms-kapi.h"
 
 #if NVGFB_KAPI_ABI_NULLMOTH
 #define NVGFB_PROVIDER_CLASS        "NVRMDisplay"
@@ -37,8 +36,8 @@ typedef NvU64 (*nvgfb_nm_phys_for_va_t)(const void *kva);
 #else
 #define NVGFB_PROVIDER_CLASS        "NVGDisplayDevice"
 #define NVGFB_DISPLAY_ABI           1u
-/* Official NVIDIA entry point, defined by NVGDisplay (as nvidia-modeset-linux.c does on Linux). */
-NvBool nvKmsKapiGetFunctionsTable(struct NvKmsKapiFunctionsTable *funcsTable);
+/* The official entry point nvKmsKapiGetFunctionsTable is declared by nvkms-kapi.h (C linkage through the
+ * extern "C" above) and defined by NVGDisplay, as nvidia-modeset-linux.c does on Linux. */
 /* NVGDisplay glue: BAR1 physical start and length of a vidmem allocation made through KAPI. NV_FALSE if the
  * memory is not vidmem or is not reachable through BAR1. */
 NvBool nvg_display_mem_bar1(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory,

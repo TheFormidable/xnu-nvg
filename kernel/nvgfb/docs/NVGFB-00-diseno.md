@@ -107,7 +107,10 @@ Objetivo: primera imagen de NVGFramebuffer sobre la RTX 5050 sin NVRMFB. El arra
   `kernel/k1/k1_usb.sh` del hilo K1. `NVGFramebufferBridge.kext` (salida de `build_kext.sh bridge`) inyectado
   desde el stick (`Kernel → Add`); nunca en `/Library/Extensions`. Sesión agrupada con K1: arranque 1 perfil f1,
   arranque 2 perfil K1 (que exige `-nvoff`, por eso no comparten arranque), arranque 3 sin stick (recuperación).
-- **boot-args del perfil:** `-v keepsyms=1`, y los normales **sin** `nvfb=1` (NVRMFB no arranca: su `start` lo exige) y **sin**
+- **boot-args del perfil** (los actuales son `keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth -amfipassbeta
+  ipc_control_port_options=0 revpatch=sbvmm,cpuname nvfbhidpi=1 -v nvguvm.uvm_debug_prints=1`): quitar `nvfb=1`,
+  `nvaccel=1`, `nvfbheads=4` y `nvfbhidpi=1`; añadir `nvgfb=1`. NVRMFB y NVAccel siguen cargando desde /L/E pero no
+  arrancan sin su boot-arg (`start` lo comprueba); el puente solo usa el nub 0 de NVRMDisplay. Resumen: los normales **sin** `nvfb=1` (NVRMFB no arranca: su `start` lo exige) y **sin**
   `nvaccel=1` (sin acelerador del fork que dependa de NVRMFB), **más** `nvgfb=1`. NVRMBootFB no interviene
   (solo actúa con NVRM apagado). Prioridad de *match* 900 < 1000 de NVRMFB.
 - **SSH** activo antes de la prueba; recogida: `log show --predicate 'sender == "NVGFramebufferBridge"' --last boot`,
