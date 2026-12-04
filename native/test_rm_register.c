@@ -277,10 +277,11 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==2&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);
         a->status=0;return 0;
     }
-    if(a->data.alloc.flags==0x1400d){
+    if(a->data.alloc.flags==0x1400d||a->data.alloc.flags==0x1c00d){
         assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==3&&
                !a->data.alloc.attr&&a->data.alloc.attr2==4&&!a->data.alloc.range_begin&&
-               a->data.alloc.range_end==UINT64_MAX&&(a->data.alloc.size==524288||a->data.alloc.size==512));
+               a->data.alloc.range_end==UINT64_MAX&&
+               (a->data.alloc.flags==0x1c00d?a->data.alloc.size==0x78000:(a->data.alloc.size==524288||a->data.alloc.size==512)));
         a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xa0100&&a->data.alloc.attr==0xaa800000u){
@@ -1298,11 +1299,13 @@ int main(void){
                 puts("RM_WORKER_ICD_SPARSE_VA_FIXTURE PASS: provided-name 32MiB sparse VA in owned range, alignment/size/VASPACE/name refusal, DMA bind refused, free");
                 puts("RM_WORKER_ICD_VIRTUAL_ATTR2_FIXTURE PASS: owned-range 1MiB attr 0xaa800000/attr2 5 reservation and free");
             }
-            for(unsigned k=0;k<2;k++){
+            for(unsigned k=0;k<3;k++){
                 struct nvg_heap32 local={.root=a.object,.parent=dc.object,.function=2};
                 local.data.alloc.owner=0x474c0000u;local.data.alloc.memory=3;
-                local.data.alloc.flags=0x1400d;local.data.alloc.attr2=4;
-                local.data.alloc.size=k?512:524288;local.data.alloc.range_end=UINT64_MAX;
+                /* k 2: libcuda's interop context, the same VIDMEM family with MAP_NOT_REQUIRED (480 KiB observed) */
+                local.data.alloc.flags=k==2?0x1c00d:0x1400d;local.data.alloc.attr2=4;
+                local.data.alloc.size=k==2?0x78000:k?512:524288;local.data.alloc.range_end=UINT64_MAX;
+                if(k==2){struct nvg_heap32 cached=local;cached.data.alloc.attr=0x800000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&cached)==-1);}
                 struct nvg_heap32 bad=local;bad.data.alloc.range_end=UINT64_MAX-1;
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&bad)==-1);
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&local)&&!local.status);
