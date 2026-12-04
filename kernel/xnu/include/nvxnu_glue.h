@@ -16,6 +16,8 @@ extern "C" {
 
 /* Linux's errno values for the open and escape paths, which the user client turns into its own codes. */
 #define NVXNU_EPERM   1
+#define NVXNU_ENOENT  2
+#define NVXNU_E2BIG   7
 #define NVXNU_EIO     5
 #define NVXNU_ENXIO   6
 #define NVXNU_ENOMEM  12
@@ -49,6 +51,8 @@ int   nvxnu_rmt_index(void *conn);  /* R4: the index the RM knows the connection
 int   nvxnu_rmt_ioctl(void *conn, unsigned int escape, void *arg, unsigned int size);
 /* R7: 0 an event is queued, 1 interrupted, 2 timed out. */
 int   nvxnu_rmt_event_wait(void *conn, unsigned long long timeout_ns);
+/* Close: every event wait on the connection returns 1 (interrupted) now and from then on. */
+void  nvxnu_rmt_cancel_waits(void *conn);
 
 /* R5 (K0f, fourth slice): what the connection's latest NV_ESC_RM_MAP_MEMORY asked to map, as Linux's mmap of that
  * file takes it: physical ranges (BAR memory on a GPU connection, the allocation's pages on a control one), their
@@ -67,6 +71,13 @@ struct nvxnu_map {
 };
 struct nvxnu_map *nvxnu_rmt_map_get(void *conn, unsigned long long length, int *err);
 void  nvxnu_rmt_map_put(struct nvxnu_map *map);
+
+/* NVGAccelerator's table (include/nvg_rm_ptrs.h, A3 items 0, 1 and 3): the IOKit glue fills it from these. The RMT
+ * user client names the task that opened each connection; the layer tracks the RM clients each connection
+ * allocates. */
+struct nvg_rm_ptrs;
+void  nvxnu_rmt_set_owner(void *conn, void *task);
+int   nvxnu_rmt_ptrs_fill(struct nvg_rm_ptrs *p);  /* 0, -NVXNU_EINVAL (other abi), -NVXNU_ERANGE (too small) */
 
 #ifdef __cplusplus
 }

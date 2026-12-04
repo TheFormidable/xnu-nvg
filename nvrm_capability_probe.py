@@ -42,13 +42,15 @@ def main():
     stat=lib.nvg_nvrm_stats;stat.argtypes=[C.POINTER(Stats)];stat.restype=C.c_int
     def errno():return err().contents.value
     active=False;fd=-1;error=None;created=freed=0
-    handles=[];info=Info();dev=Alloc();sub=Alloc()
+    handles=[];info=Info();dev=Alloc();sub=Alloc();gfd=-1;gopen=0
     arch=Arch();name=Name();values={}
     alloc=Alloc(cls=0x41,status=0xffffffff);release=Free(status=0xffffffff)
     try:
         require(lib.nvg_guest_empty()==1,'namespace not empty')
         require(lib.nvg_nvrm_start_hierarchy_probe()==0,'start refused');active=True
         fd=op(b'/dev/nvidiactl',2);require(fd>=3,'open refused')
+        # K1: the RM allocates a device only for a process that has the GPU open (nv_is_gpu_accessible), as on Linux
+        gfd=op(b'/dev/nvidia0',2);require(gfd>=3,'gpu open refused errno='+str(errno()));gopen=1
         version=Version(50,0,b'')
         require(ioctl(fd,0xc04846d2,C.byref(version))==0 and version.version==b'620.70.06','RM mismatch')
         require(ioctl(fd,0xc020462b,C.byref(alloc))==0,'alloc transport errno='+str(errno()))
@@ -95,11 +97,12 @@ def main():
                 error=error or 'free failed handle=0x%x status=0x%x errno=%d'%(obj,release.status,errno())
                 break
             freed+=1
+        if gfd>=0 and close(gfd):error=error or 'gpu close failed'
         if fd>=0 and close(fd):error=error or 'close failed'
         if active and lib.nvg_nvrm_stop():error=error or 'stop failed'
     s=Stats()
     require(stat(C.byref(s))==0,'stats failed')
-    if not error and (s.opened,s.closed,s.last_io_status,lib.nvg_guest_empty())!=(1,1,0,1):
+    if not error and (s.opened-gopen,s.closed-gopen,s.last_io_status,lib.nvg_guest_empty())!=(1,1,0,1):
         error='physical counters'
     if not error and (created,freed)!=(3,3):error='incomplete hierarchy'
     print('NVRM_RM_HIERARCHY_PROBE %s root=0x%x device=0x%x subdevice=0x%x device_instance=%d subdevice_instance=%d created=%d freed=%d opened=%d closed=%d last_io=0x%x gpu_execution=false' %

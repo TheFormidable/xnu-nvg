@@ -11,6 +11,10 @@
 #include "nvxnu_internal.h"
 #include "nvxnu_state.h"
 #include "nvxnu_glue.h"
+#include "nv_escape.h"
+#include "nvos.h"
+#include "nvg_rm_ptrs.h"
+#include "nvUnixVersion.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -33,9 +37,17 @@ static void rrec(const char *n)
 
 void NV_API_CALL rm_cleanup_file_private(nvidia_stack_t *sp, nv_state_t *nv, nv_file_private_t *f)
 { (void)sp; (void)nv; (void)f; rrec("cleanup"); }
+static NvU32 next_client = 0xc1d00001;
+static NV_STATUS alloc_answer = NV_OK;
+
 NV_STATUS NV_API_CALL rm_validate_ioctls(nvidia_stack_t *sp, NvU32 cmd, NvU32 size)
 {
     (void)sp;
+    /* the RM's own table knows these with their exact sizes (escape.c) */
+    if (cmd == NV_ESC_RM_ALLOC)
+        return (size == sizeof(NVOS21_PARAMETERS) || size == sizeof(NVOS64_PARAMETERS)) ? NV_OK : NV_ERR_INVALID_ARGUMENT;
+    if (cmd == NV_ESC_RM_FREE)
+        return size == sizeof(NVOS00_PARAMETERS) ? NV_OK : NV_ERR_INVALID_ARGUMENT;
     if (cmd != rm_known)
         return NV_ERR_INVALID_COMMAND;
     return size == rm_known_size ? NV_OK : NV_ERR_INVALID_ARGUMENT;
@@ -51,6 +63,22 @@ NV_STATUS NV_API_CALL rm_ioctl(nvidia_stack_t *sp, nv_state_t *nv, nv_file_priva
     ioctl_seen_fd = (found == nvfp) ? nvxnu_file_of(nvfp)->id : -2;
     if (found != NULL)
         nv_put_file_private(op);
+    if (cmd == NV_ESC_RM_ALLOC) {  /* records the answer escape.c writes back: a new client names itself */
+        NVOS21_PARAMETERS *p = arg;
+        NvBool root = p->hClass == NV01_ROOT || p->hClass == NV01_ROOT_NON_PRIV || p->hClass == NV01_ROOT_CLIENT;
+
+        if (alloc_answer == NV_OK && root)
+            p->hObjectNew = next_client++;
+        if (size == sizeof(NVOS64_PARAMETERS))
+            ((NVOS64_PARAMETERS *)arg)->status = alloc_answer;
+        else
+            p->status = alloc_answer;
+        return NV_OK;  /* the escape ran; its status is in the parameters */
+    }
+    if (cmd == NV_ESC_RM_FREE) {
+        ((NVOS00_PARAMETERS *)arg)->status = NV_OK;
+        return NV_OK;
+    }
     return cmd == rm_known ? NV_OK : NV_ERR_INVALID_ARGUMENT;
 }
 NV_STATUS NV_API_CALL rm_perform_version_check(nvidia_stack_t *sp, void *arg, NvU32 size)
@@ -62,6 +90,23 @@ NV_STATUS NV_API_CALL rm_gpu_numa_online(nvidia_stack_t *sp, nv_state_t *nv) { (
 NV_STATUS NV_API_CALL rm_set_external_kernel_client_count(nvidia_stack_t *sp, nv_state_t *nv, NvBool inc)
 { (void)sp; (void)nv; ext_clients += inc ? 1 : -1; return NV_OK; }
 NvBool NV_API_CALL rm_get_device_remove_flag(nvidia_stack_t *sp, NvU32 gpu_id) { (void)sp; (void)gpu_id; return NV_FALSE; }
+
+int nvxnu_test_ext_clients(void);
+int nvxnu_test_ext_clients(void) { return ext_clients; }
+
+static struct { int conn; void *task; unsigned int n; unsigned int c0; } closed[4];
+static int nclosed;
+static void hook(void *ctx, const struct nvg_rm_conn_closed *ev)
+{
+    if (ctx == (void *)&nclosed && nclosed < 4) {
+        closed[nclosed].conn = ev->conn;
+        closed[nclosed].task = ev->task;
+        closed[nclosed].n = ev->nclients;
+        closed[nclosed].c0 = ev->nclients ? ev->clients[0] : 0;
+        nclosed++;
+    }
+}
+static void hook2(void *ctx, const struct nvg_rm_conn_closed *ev) { (void)ctx; (void)ev; }
 
 #define R_CHECK(cond, what) do { if (cond) (*pass)++; else { (*fail)++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, what); } } while (0)
 
@@ -224,14 +269,94 @@ void nvxnu_test_rmt(int *pass, int *fail, void *device)
         os_free_mem(node);
     }
 
-    /* closes: the RM cleans the connection; the last GPU close stops it; attached GPUs are put back */
-    rtrace[0] = '\0';
-    nvxnu_rmt_close(d1);
-    R_CHECK(strcmp(rtrace, "cleanup ") == 0 && g->usage_count == 1, "GPU connection closed");
-    nvxnu_rmt_close(c2);
-    R_CHECK(g->usage_count == 0 && ext_clients == 0 && !(g->nv.flags & NV_FLAG_INITIALIZED),
-            "control close puts the attached GPU, which stops");
-    nvxnu_rmt_close(c1);
-    R_CHECK(ctl->usage_count == 0 && !(ctl->nv.flags & NV_FLAG_INITIALIZED), "last control close");
-    R_CHECK(nvxnu_rmt_ioctl(NULL, rm_known, buf, rm_known_size) == -NVXNU_EINVAL, "no connection");
+    /* NVGAccelerator's table (nvg_rm_ptrs.h): ownership of RM clients and connections, and the close hook */
+    {
+        struct nvg_rm_ptrs t;
+        NVOS21_PARAMETERS a21;
+        NVOS64_PARAMETERS a64;
+        NVOS00_PARAMETERS fr;
+        void *task = NULL;
+        unsigned int pid = 0, i;
+        int conn = 0;
+        NvU32 first, second;
+
+        memset(&t, 0, sizeof(t));
+        t.abi = 2; t.size = sizeof(t);
+        R_CHECK(nvxnu_rmt_ptrs_fill(&t) == -NVXNU_EINVAL, "table: another ABI is refused");
+        t.abi = NVG_RM_PTRS_ABI; t.size = sizeof(t) - 8;
+        R_CHECK(nvxnu_rmt_ptrs_fill(&t) == -NVXNU_ERANGE, "table: too small is refused");
+        t.size = sizeof(t);
+        R_CHECK(nvxnu_rmt_ptrs_fill(&t) == 0 && t.abi == NVG_RM_PTRS_ABI && t.size == sizeof(t) &&
+                t.version != NULL && strcmp(t.version, NV_VERSION_STRING) == 0 && t.get_rm_ops != NULL &&
+                t.client_owner != NULL && t.conn_owner != NULL && t.set_close_hook != NULL, "table filled");
+
+        nvxnu_rmt_set_owner(c1, (void *)0x1111);
+        nvxnu_rmt_set_owner(c2, (void *)0x2222);
+        R_CHECK(t.conn_owner(nvxnu_rmt_index(c1), &task, &pid) == 0 && task == (void *)0x1111 &&
+                pid == nvxnu_file_of(c1)->pid, "connection owner");
+        R_CHECK(t.conn_owner(0x7ffffff0, &task, &pid) == -NVXNU_ENOENT, "unknown connection");
+
+        memset(&a21, 0, sizeof(a21));
+        a21.hClass = NV01_ROOT;
+        first = next_client;
+        R_CHECK(nvxnu_rmt_ioctl(c1, NV_ESC_RM_ALLOC, &a21, sizeof(a21)) == 0 && a21.hObjectNew == first, "root alloc");
+        memset(&a64, 0, sizeof(a64));
+        a64.hClass = NV01_ROOT_CLIENT;
+        second = next_client;
+        R_CHECK(nvxnu_rmt_ioctl(c1, NV_ESC_RM_ALLOC, &a64, sizeof(a64)) == 0 && a64.hObjectNew == second,
+                "root alloc (NVOS64)");
+        task = NULL;
+        R_CHECK(t.client_owner(first, &conn, &task, &pid) == 0 && conn == nvxnu_rmt_index(c1) &&
+                task == (void *)0x1111, "client owner");
+        R_CHECK(t.client_owner(second, &conn, &task, &pid) == 0 && conn == nvxnu_rmt_index(c1), "NVOS64 client owner");
+        memset(&a21, 0, sizeof(a21));
+        a21.hRoot = first; a21.hObjectParent = first; a21.hObjectNew = 0xbeef0001; a21.hClass = 0x80;
+        R_CHECK(nvxnu_rmt_ioctl(c1, NV_ESC_RM_ALLOC, &a21, sizeof(a21)) == 0 &&
+                t.client_owner(0xbeef0001, &conn, &task, &pid) == -NVXNU_ENOENT, "a device object is no client");
+        memset(&a21, 0, sizeof(a21));
+        a21.hClass = NV01_ROOT;
+        alloc_answer = NV_ERR_INSUFFICIENT_RESOURCES;
+        a21.hObjectNew = 0xdead0001;
+        R_CHECK(nvxnu_rmt_ioctl(c1, NV_ESC_RM_ALLOC, &a21, sizeof(a21)) == 0 &&
+                t.client_owner(0xdead0001, &conn, &task, &pid) == -NVXNU_ENOENT, "a failed alloc is not tracked");
+        alloc_answer = NV_OK;
+        memset(&fr, 0, sizeof(fr));
+        fr.hRoot = second; fr.hObjectParent = second; fr.hObjectOld = 0xbeef0001;
+        R_CHECK(nvxnu_rmt_ioctl(c1, NV_ESC_RM_FREE, &fr, sizeof(fr)) == 0 &&
+                t.client_owner(second, &conn, &task, &pid) == 0, "freeing an object keeps its client");
+        fr.hObjectOld = second;
+        R_CHECK(nvxnu_rmt_ioctl(c1, NV_ESC_RM_FREE, &fr, sizeof(fr)) == 0 &&
+                t.client_owner(second, &conn, &task, &pid) == -NVXNU_ENOENT, "freeing the client forgets it");
+
+        for (i = 0; i <= NVG_RM_MAX_TRACKED_CLIENTS; i++) {
+            memset(&a21, 0, sizeof(a21));
+            a21.hClass = NV01_ROOT_NON_PRIV;
+            (void)nvxnu_rmt_ioctl(c2, NV_ESC_RM_ALLOC, &a21, sizeof(a21));
+        }
+        R_CHECK(t.client_owner(a21.hObjectNew, &conn, &task, &pid) == -NVXNU_E2BIG &&
+                t.client_owner(first, &conn, &task, &pid) == 0, "past the table: -E2BIG, not a wrong 'not found'");
+
+        R_CHECK(t.set_close_hook(hook, &nclosed) == 0 && t.set_close_hook(hook2, NULL) == -NVXNU_EBUSY,
+                "one close hook");
+        /* closes: the RM cleans the connection; the last GPU close stops it; attached GPUs are put back */
+        nclosed = 0;
+        rtrace[0] = '\0';
+        nvxnu_rmt_close(d1);
+        R_CHECK(nclosed == 1 && closed[0].conn > 0 && closed[0].n == 0, "hook on a GPU connection's close");
+        R_CHECK(strcmp(rtrace, "cleanup ") == 0 && g->usage_count == 1, "GPU connection closed");
+        nvxnu_rmt_close(c2);
+        R_CHECK(nclosed == 2 && closed[1].task == (void *)0x2222 && closed[1].n == NVG_RM_MAX_TRACKED_CLIENTS,
+                "hook names the task and its clients");
+        R_CHECK(g->usage_count == 0 && ext_clients == 0 && !(g->nv.flags & NV_FLAG_INITIALIZED),
+                "control close puts the attached GPU, which stops");
+        i = (unsigned int)nvxnu_rmt_index(c1);
+        nvxnu_rmt_close(c1);
+        R_CHECK(nclosed == 3 && closed[2].conn == (int)i && closed[2].task == (void *)0x1111 && closed[2].n == 1 &&
+                closed[2].c0 == first, "hook before the RM cleans the connection's clients");
+        R_CHECK(t.set_close_hook(NULL, NULL) == 0 && t.set_close_hook(hook2, NULL) == 0 &&
+                t.set_close_hook(NULL, NULL) == 0, "hook cleared, then another may be set");
+        R_CHECK(t.client_owner(first, &conn, &task, &pid) == -NVXNU_ENOENT, "a closed connection owns nothing");
+        R_CHECK(ctl->usage_count == 0 && !(ctl->nv.flags & NV_FLAG_INITIALIZED), "last control close");
+        R_CHECK(nvxnu_rmt_ioctl(NULL, rm_known, buf, rm_known_size) == -NVXNU_EINVAL, "no connection");
+    }
 }

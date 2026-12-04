@@ -11,6 +11,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
+#include <errno.h>
 #include <time.h>
 #include <unistd.h>
 #include "nvxnu_kpi.h"
@@ -30,6 +32,7 @@ int  nvxnu_kpi_set_interrupts(int enable) { int prev = !t_irq_off; t_irq_off = !
 int  nvxnu_kpi_thread_in_isr(void)        { return t_in_isr; }
 void nvxnu_kpi_isr_enter(void)            { t_in_isr++; }
 void nvxnu_kpi_isr_exit(void)             { t_in_isr--; }
+int  nvxnu_kpi_isr_slot(void)             { return t_in_isr > 0 ? 0 : -1; }
 int  nvxnu_kpi_thread_in_atomic(void)     { return t_in_atomic; }
 void nvxnu_kpi_atomic_enter(void)         { t_in_atomic++; }
 void nvxnu_kpi_atomic_exit(void)          { t_in_atomic--; }
@@ -161,6 +164,14 @@ unsigned int nvxnu_kpi_proc_pid(void *proc)   { return *(unsigned int *)proc; }
 int nvxnu_kpi_copyin(const void *u, void *k, unsigned long long n)  { if (!u) return -1; memcpy(k, u, n); return 0; }
 int nvxnu_kpi_copyout(const void *k, void *u, unsigned long long n) { if (!u) return -1; memcpy(u, k, n); return 0; }
 unsigned long long nvxnu_kpi_max_user_va(void) { return 0x00007FFFFFE00000ull; }
+
+int nvxnu_host_rmcons = -1;  /* xnvgrmcons as the host test sets it; -1: absent */
+int nvxnu_kpi_boot_int(const char *name, int dflt)
+{
+    if (strcmp(name, "xnvgrmcons") == 0 && nvxnu_host_rmcons >= 0)
+        return nvxnu_host_rmcons;
+    return dflt;
+}
 
 int nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size)
 {
@@ -334,6 +345,14 @@ int nvxnu_kpi_pci_enable(void *os_device)
 
 void nvxnu_kpi_pci_set_master(void *os_device, int on) { (void)os_device; nvxnu_host_pci_master = on; }
 
+int nvxnu_host_pci_flr_count, nvxnu_host_pci_flr_result;
+int nvxnu_kpi_pci_flr(void *os_device)
+{
+    (void)os_device;
+    nvxnu_host_pci_flr_count++;
+    return nvxnu_host_pci_flr_result;
+}
+
 /* Interrupts: no hardware raises them; nvxnu_host_irq_fire runs the handler on the calling thread the way the work
  * loop would, once enabled. Attach fails when the test says the device has no interrupt. */
 struct host_irq { void (*handler)(void *); void *arg; int enabled; };
@@ -399,11 +418,13 @@ unsigned long long nvxnu_kpi_thread_id(void) { return (unsigned long long)gettid
 int nvxnu_kpi_is_notebook(void) { return nvxnu_host_notebook; }
 const char *nvxnu_kpi_os_version_string(void) { return "host conformance"; }
 
-/* --- boot console and firmware: what the test sets --- */
+/* --- boot console and files: what the test sets --- */
 unsigned long long nvxnu_host_console_phys;  /* 0: no boot console */
-const char *nvxnu_host_firmware_name;        /* the one resource name that "exists" */
-static const unsigned char host_fw_bytes[16] = "NVFW-host-test!";
-int nvxnu_host_firmware_loaded;
+const char *nvxnu_host_fw_dir;               /* host directory standing in for NVXNU_FW_DIR; NULL: no files */
+int nvxnu_host_files_live;
+int nvxnu_host_k1_level;
+char nvxnu_host_last_crumb[96];
+int nvxnu_host_crumbs;
 
 int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsigned int *height,
                            unsigned int *depth, unsigned int *pitch)
@@ -414,16 +435,160 @@ int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsign
     return 1;
 }
 
-int nvxnu_kpi_firmware_load(const char *name, const void **data, unsigned int *size, void **handle)
+int nvxnu_host_console_moves, nvxnu_host_console_mode = 1, nvxnu_host_console_silenced;
+int nvxnu_kpi_console_rebase(unsigned long long old_base, unsigned long long old_size, unsigned long long new_base)
 {
-    if (nvxnu_host_firmware_name == NULL || strcmp(name, nvxnu_host_firmware_name) != 0)
-        return -1;
-    *data = host_fw_bytes; *size = sizeof(host_fw_bytes); *handle = (void *)host_fw_bytes;
-    nvxnu_host_firmware_loaded++;
+    unsigned long long phys = nvxnu_host_console_phys & ~3ull;
+    if (nvxnu_host_console_phys == 0 || phys < old_base || phys - old_base >= old_size ||
+        (nvxnu_host_console_mode != 1 && nvxnu_host_console_mode != 2))
+        return 0;
+    if (nvxnu_host_console_mode == 1) {
+        nvxnu_host_console_silenced++;
+        return 2;
+    }
+    nvxnu_host_console_phys = (new_base + (phys - old_base)) | (nvxnu_host_console_phys & 3ull);
+    nvxnu_host_console_moves++;
+    return 1;
+}
+
+int nvxnu_host_fw_stat_calls, nvxnu_host_booting_left;
+int nvxnu_kpi_booting(void) { return nvxnu_host_booting_left > 0 ? nvxnu_host_booting_left-- : 0; }
+int nvxnu_kpi_file_stat(const char *path, unsigned int *size)
+{
+    const char *base = strrchr(path, '/');
+    char host[1024];
+    FILE *f;
+    long n;
+
+    nvxnu_host_fw_stat_calls++;
+    if (nvxnu_host_fw_dir == NULL || base == NULL)
+        return ENOENT;
+    snprintf(host, sizeof(host), "%s/%s", nvxnu_host_fw_dir, base + 1);
+    f = fopen(host, "rb");
+    if (f == NULL)
+        return ENOENT;
+    fseek(f, 0, SEEK_END);
+    n = ftell(f);
+    fclose(f);
+    if (size != NULL)
+        *size = (unsigned int)n;
     return 0;
 }
 
-void nvxnu_kpi_firmware_release(void *handle) { if (handle == host_fw_bytes) nvxnu_host_firmware_loaded--; }
+/* The layer always asks under "/Library/Application Support/xnu-nvg/firmware/<version>/": only the file name is kept
+ * and looked up in nvxnu_host_fw_dir. Same errors as the XNU side: ENOENT, EFBIG over max, EINVAL when empty. */
+int nvxnu_kpi_file_read(const char *path, unsigned long long max, const void **data, unsigned int *size, void **handle)
+{
+    const char *base = strrchr(path, '/');
+    char host[1024];
+    FILE *f;
+    long n;
+    void *buf;
+
+    if (nvxnu_host_fw_dir == NULL || base == NULL)
+        return ENOENT;
+    snprintf(host, sizeof(host), "%s/%s", nvxnu_host_fw_dir, base + 1);
+    f = fopen(host, "rb");
+    if (f == NULL)
+        return ENOENT;
+    fseek(f, 0, SEEK_END);
+    n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (n <= 0 || (unsigned long long)n > max) {
+        fclose(f);
+        return n <= 0 ? EINVAL : EFBIG;
+    }
+    buf = malloc((size_t)n);
+    if (buf == NULL || fread(buf, 1, (size_t)n, f) != (size_t)n) {
+        free(buf);
+        fclose(f);
+        return EIO;
+    }
+    fclose(f);
+    *data = buf; *size = (unsigned int)n; *handle = buf;
+    nvxnu_host_files_live++;
+    return 0;
+}
+
+void nvxnu_kpi_file_release(void *handle) { free(handle); nvxnu_host_files_live--; }
+
+/* SHA-1 (FIPS 180-4), the host stand-in for libkern's SHA1Init/Update/Final. */
+static uint32_t rol32(uint32_t x, int n) { return (x << n) | (x >> (32 - n)); }
+void nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[20])
+{
+    uint32_t h[5] = { 0x67452301u, 0xefcdab89u, 0x98badcfeu, 0x10325476u, 0xc3d2e1f0u };
+    const unsigned char *p = data;
+    unsigned long long bits = (unsigned long long)size * 8;
+    unsigned long long total = ((unsigned long long)size + 9 + 63) / 64 * 64, off;
+    unsigned char blk[64];
+    uint32_t w[80];
+    int i;
+
+    for (off = 0; off < total; off += 64) {
+        for (i = 0; i < 64; i++) {
+            unsigned long long k = off + (unsigned long long)i;
+            blk[i] = k < size ? p[k] : k == size ? 0x80 : 0;
+            if (k >= total - 8)
+                blk[i] = (unsigned char)(bits >> (8 * (total - 1 - k)));
+        }
+        for (i = 0; i < 16; i++)
+            w[i] = (uint32_t)blk[4 * i] << 24 | (uint32_t)blk[4 * i + 1] << 16 | (uint32_t)blk[4 * i + 2] << 8 | blk[4 * i + 3];
+        for (i = 16; i < 80; i++)
+            w[i] = rol32(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+        uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
+        for (i = 0; i < 80; i++) {
+            uint32_t fn, k;
+            if (i < 20)      { fn = (b & c) | (~b & d);          k = 0x5a827999u; }
+            else if (i < 40) { fn = b ^ c ^ d;                   k = 0x6ed9eba1u; }
+            else if (i < 60) { fn = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdcu; }
+            else             { fn = b ^ c ^ d;                   k = 0xca62c1d6u; }
+            uint32_t t = rol32(a, 5) + fn + e + k + w[i];
+            e = d; d = c; c = rol32(b, 30); b = a; a = t;
+        }
+        h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e;
+    }
+    for (i = 0; i < 20; i++)
+        digest[i] = (unsigned char)(h[i / 4] >> (24 - 8 * (i % 4)));
+}
+
+int nvxnu_kpi_k1_level(void) { return nvxnu_host_k1_level; }
+
+/* D-K32 fixtures: the bridge's configuration space, the ranges other devices use, the boot-arg. */
+unsigned char nvxnu_host_bridge_cfg[4096];
+int nvxnu_host_has_bridge;
+unsigned long long nvxnu_host_used_base[4], nvxnu_host_used_size[4];
+unsigned long long nvxnu_host_bar1_base;
+void *nvxnu_kpi_pci_upstream_bridge(void *os_device) { (void)os_device; return nvxnu_host_has_bridge ? nvxnu_host_bridge_cfg : NULL; }
+int nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base, unsigned long long size)
+{
+    int i, n = 0;
+    (void)os_device;
+    for (i = 0; i < 4; i++)
+        if (nvxnu_host_used_size[i] && nvxnu_host_used_base[i] < base + size && base < nvxnu_host_used_base[i] + nvxnu_host_used_size[i])
+            n++;
+    return n;
+}
+unsigned long long nvxnu_kpi_k1_bar1_base(void) { return nvxnu_host_bar1_base; }
+unsigned long long nvxnu_host_range_phys[6], nvxnu_host_range_size[6];
+int nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, unsigned long long phys, unsigned long long size)
+{
+    unsigned int i = (reg - 0x10u) / 4u;
+    (void)os_device;
+    if (reg < 0x10u || i >= 6 || size == 0)
+        return -1;
+    nvxnu_host_range_phys[i] = phys;
+    nvxnu_host_range_size[i] = size;
+    return 1;
+}
+unsigned int nvxnu_kpi_cpu_phys_bits(void) { return 48; }
+int nvxnu_host_k1_flr;
+int nvxnu_kpi_k1_flr_on_failure(void) { return nvxnu_host_k1_level >= 1 && nvxnu_host_k1_flr == 1; }
+
+void nvxnu_kpi_crumb(const char *stage, long long value)
+{
+    snprintf(nvxnu_host_last_crumb, sizeof(nvxnu_host_last_crumb), "%s %lld", stage, value);
+    nvxnu_host_crumbs++;
+}
 
 /* --- memory: host stand-ins. "Physical" is the host address (a fixture for the layer's bookkeeping, not RAM a device
  * could see); a mapping of pages is only possible when they are consecutive, which is what the tests use. ------- */
@@ -472,10 +637,11 @@ void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned int count, in
 }
 void *nvxnu_kpi_map_range(unsigned long long phys, unsigned long long size, int cache, void **map)
 {
+    static unsigned char page0[4096];  /* physical 0 has no host address: a stand-in page */
     (void)size; (void)cache;
     *map = (void *)(phys | 1);
     nvxnu_host_maps_live++;
-    return (void *)phys;
+    return phys == 0 ? (void *)page0 : (void *)phys;
 }
 void nvxnu_kpi_unmap(void *map) { if (map) nvxnu_host_maps_live--; }
 

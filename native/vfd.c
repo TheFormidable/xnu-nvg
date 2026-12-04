@@ -4589,6 +4589,8 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
     if(!out)return 14;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
+    /* K1 boot 11: the first submission came back EBADF (9) before reaching the GPU; say which gate refused it. */
+    if(!ready||i<0)fprintf(stderr,"NVG_SUBMIT_GATE ready=%d handle_found=%d count=%u\n",ready?1:0,i>=0,count);
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
         if(o->device)rc=25;
@@ -4604,6 +4606,7 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
                 o->local_size!=UINT64_C(0x80000)||o->notifier_size!=NVG_NOTIFIER_BYTES)rc=22;
         else{
             struct nvg_submit_result result={0};
+            rc=0;  /* every gate passed: rc still held find()'s EBADF default, so submit_one never ran (K1 boot 11) */
             o->submit_attempted=1;
             uint32_t class_engine=0;
             if(nvg_is_copy(count)){
@@ -4621,6 +4624,8 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
             if(!rc&&!result.failure)rc=submit_one(context,o->cookie,o->root,o->subdevice_obj,o->sys_obj,o->local_obj,
                 o->notifier_obj,o->usermode_obj,o->sys_size,o->local_size,o->virt_base,o->token_word,count,class_engine,count==NVG_VRAM_COUNT?o->transfer_obj:0,
                 count==NVG_VRAM_COUNT?o->transfer_base:0,&result);
+            fprintf(stderr,"NVG_SUBMIT_ONE rc=%d phase=%u failure=%u published=%u doorbell=%u completed=%u\n",
+                rc,result.phase,result.failure,result.published,result.doorbell,result.completed);
             if(!rc&&(result.phase!=8||result.expected!=count||result.published>count||
                 result.completed>result.published||result.doorbell>nvg_submit_waves(count)||
                 (!result.failure&&!result.timed_out&&(result.completed!=count||result.put!=nvg_submit_put(count,count)||

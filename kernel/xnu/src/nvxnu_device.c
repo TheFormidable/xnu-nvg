@@ -180,12 +180,95 @@ static void release_irq(nvxnu_gpu_t *g)
     g->nv.flags &= ~NV_FLAG_USES_MSI;
 }
 
-static void trigger_flr_if_requested(nv_state_t *nv)
+/* nv.c: the RM asks for an FLR (NV_FLAG_TRIGGER_FLR, GB10B and GB10C only in 620.70.06) after a failed start or a
+ * shutdown, and the OS layer resets the function. */
+static void trigger_flr_if_requested(nvxnu_gpu_t *g)
 {
+    nv_state_t *nv = &g->nv;
+
     if (nv->flags & NV_FLAG_TRIGGER_FLR) {
-        nv_printf(NV_DBG_ERRORS, "NVRM: FLR not supported by the device!\n");
+        if (g->os_device != NULL) {
+            nv_printf(NV_DBG_INFO, "NVRM: Trigger FLR!\n");
+            os_pci_trigger_flr(g->os_device);
+        } else {
+            nv_printf(NV_DBG_ERRORS, "NVRM: FLR not supported by the device!\n");
+        }
         nv->flags &= ~NV_FLAG_TRIGGER_FLR;
     }
+}
+
+/* K1 (D-K25): on the first K1 boot a start failed after the GSP-RM had booted, and RmShutdownAdapter, which unloads
+ * the GSP only after GPU state init (gpuStateDestroy), left WPR2 up: every later open in that boot failed with
+ * "unexpected WPR2 already up" until a reboot. Linux behaves the same, and only resets the function when the RM asks.
+ * xnvgflr=1 (K1 boots only) asks for it after every failed rm_init_adapter, so the next open finds the GPU reset:
+ * nvxnu_kpi_k1_flr_on_failure, read in start_device below. */
+
+/* K1 (D-K27): on the second K1 boot NVGDisplay's console thread opened the GPU 3 s into the boot, before the root and
+ * Data volumes were mounted ("rootvnode is not set"); the GSP firmware could not be read and the start failed. Linux
+ * has the same window (request_firmware before the root file system) and loads such modules from the initramfs. Here,
+ * during the first minutes of the boot only, an open waits until the firmware file can be found, outside every RM
+ * lock, then starts the adapter as usual. After that window, or once the file is there, nothing waits. */
+/* K1 (D-K32): with xnvgbar1=<base>, BAR1 is resized and placed before anything maps it (nvxnu_pci_place_bar1). */
+static void place_bar1(void *os_device, struct nvxnu_pci_info *pi)
+{
+    unsigned long long base = nvxnu_kpi_k1_bar1_base();
+    int rc;
+
+    if (base == 0)
+        return;
+    rc = nvxnu_pci_place_bar1(os_device, nvxnu_kpi_pci_upstream_bridge(os_device), pi, base, nvxnu_kpi_cpu_phys_bits());
+    nvxnu_kpi_crumb(rc == 1 ? "bar1-placed" : "bar1-left", rc);
+    if (rc != 1)
+        return;
+    rc = nvxnu_pci_bar1_console_follow(os_device);  /* D-K34/D-K36 */
+    nv_printf(NV_DBG_ERRORS, "NVRM: boot console %s\n",
+              rc == 2 ? "silenced until a framebuffer takes over (it sat in the old BAR1)" :
+              rc == 1 ? "moved with BAR1 (xnvgcons=2)" :
+              rc == 0 ? "not in the old BAR1 (or xnvgcons=0): left where it was" : "change refused by the platform");
+    nvxnu_kpi_crumb("console-follow", rc);
+}
+
+/* K1 (D-K31): BAR1's size and what Resizable BAR offers, once per probe, read only (see nvxnu_pci_rebar). */
+static void report_bar1(nv_state_t *nv, void *os_device)
+{
+    NvU32 sizes = 0, cur = 0, bar = (nv->fb->offset - NVRM_PCICFG_BAR_OFFSET(0)) / 4;
+    NvU32 k, lo = 0, hi = 0;
+
+    if (nv->fb->size == 0)
+        return;
+    if (!nvxnu_pci_rebar(os_device, bar, &sizes, &cur)) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 (BAR%u) 0x%llx, %llu MiB; no Resizable BAR control for it\n", bar,
+                  nv->fb->cpu_address, nv->fb->size >> 20);
+        nvxnu_kpi_crumb("bar1-mb", (long long)(nv->fb->size >> 20));
+        return;
+    }
+    for (k = 28; k-- > 0;)
+        if (sizes & (1u << k)) {
+            lo = k;
+            if (hi == 0)
+                hi = k;
+        }
+    nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 (BAR%u) 0x%llx, %llu MiB; Resizable BAR set to %llu MiB, offers %llu MiB to "
+              "%llu MiB (mask 0x%x)\n", bar, nv->fb->cpu_address, nv->fb->size >> 20, 1ull << cur, 1ull << lo,
+              1ull << hi, sizes);
+    nvxnu_kpi_crumb("bar1-mb", (long long)(nv->fb->size >> 20));
+}
+
+static void wait_for_firmware_volume(void)
+{
+    static const char probe[] = NVXNU_FW_DIR "gsp_ga10x.bin";  /* any shipped file: the directory is what matters */
+    unsigned long long t0;
+
+    if (!nvxnu_kpi_booting() || nvxnu_kpi_file_stat(probe, NULL) == 0)
+        return;
+    t0 = nvxnu_kpi_uptime_ns();
+    nv_printf(NV_DBG_ERRORS, "NVRM: GPU start waits for the firmware volume (%s not readable yet)\n", NVXNU_FW_DIR);
+    nvxnu_kpi_crumb("fw-wait", 0);
+    while (nvxnu_kpi_booting() && nvxnu_kpi_file_stat(probe, NULL) != 0)
+        nvxnu_kpi_sleep_ms(500);
+    nv_printf(NV_DBG_ERRORS, "NVRM: firmware volume wait ended after %llu ms\n",
+              (nvxnu_kpi_uptime_ns() - t0) / 1000000ull);
+    nvxnu_kpi_crumb("fw-wait-done", (long long)((nvxnu_kpi_uptime_ns() - t0) / 1000000ull));
 }
 
 /* --- start and stop: rm_init_adapter and its interrupt ------------------------------------------------------- */
@@ -202,6 +285,7 @@ static int start_device(nvxnu_gpu_t *g)
         nv_printf(NV_DBG_ERRORS, "NVRM: open of non-existent GPU with minor number %u\n", g->minor);
         return -NVXNU_ENXIO;
     }
+    wait_for_firmware_volume();
     if (rm_ref_dynamic_power(NULL, nv, persistent ? NV_DYNAMIC_PM_FINE : NV_DYNAMIC_PM_COARSE) != NV_OK)
         return -NVXNU_EINVAL;
 
@@ -226,11 +310,20 @@ static int start_device(nvxnu_gpu_t *g)
         nvxnu_kpi_irq_enable(g->irq);
     }
 
+    nvxnu_kpi_crumb("gpu-init", (long long)nv->pci_info.device_id);  /* K1: before the GSP is booted */
+    g->gsp_fw_given = NV_FALSE;
     if (!rm_init_adapter(NULL, nv)) {
         NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "rm_init_adapter failed, device minor number %u\n", g->minor);
+        nvxnu_kpi_crumb("gpu-init-failed", g->minor);
+        /* D-K27: only a start that got the GSP firmware can have booted the GSP-RM and left WPR2 up. An FLR after an
+         * earlier failure resets a GPU that needs nothing, and turns off the firmware console it was scanning out
+         * (second K1 boot: no signal). */
+        if (nvxnu_kpi_k1_flr_on_failure() && g->gsp_fw_given)
+            nv->flags |= NV_FLAG_TRIGGER_FLR;
         rc = -NVXNU_EIO;
         goto failed;
     }
+    nvxnu_kpi_crumb("gpu-init-ok", g->minor);
     (void)rm_get_gpu_uuid_raw(NULL, nv);  /* cache the UUID for later callers */
     nv->flags |= NV_FLAG_INITIALIZED;
     rm_request_dnotifier_state(NULL, nv);
@@ -240,7 +333,7 @@ static int start_device(nvxnu_gpu_t *g)
 failed:
     if (!persistent)
         release_irq(g);
-    trigger_flr_if_requested(nv);
+    trigger_flr_if_requested(g);
     rm_unref_dynamic_power(NULL, nv, persistent ? NV_DYNAMIC_PM_FINE : NV_DYNAMIC_PM_COARSE);
     return rc;
 }
@@ -251,7 +344,7 @@ static void shutdown_adapter(nvxnu_gpu_t *g)
     rm_disable_adapter(NULL, &g->nv);
     release_irq(g);
     rm_shutdown_adapter(NULL, &g->nv);
-    trigger_flr_if_requested(&g->nv);
+    trigger_flr_if_requested(g);
 }
 
 static void stop_device(nvxnu_gpu_t *g)
@@ -260,6 +353,7 @@ static void stop_device(nvxnu_gpu_t *g)
 
     if (!(nv->flags & NV_FLAG_INITIALIZED))
         return;  /* start failed, the GPU was excluded, or it was never opened */
+    nvxnu_kpi_crumb("gpu-stop", g->minor);
     rm_ref_dynamic_power(NULL, nv, NV_DYNAMIC_PM_FINE);
     if (!nv->removed) {
         if (nv->flags & NV_FLAG_PERSISTENT_SW_STATE)
@@ -468,6 +562,7 @@ void *nvxnu_device_probe(void *os_device)
     }
     if (!validate_bars(&pi, NV_TRUE))
         goto failed;
+    place_bar1(os_device, &pi);
 
     if (os_alloc_mem((void **)&g, sizeof(*g)) != NV_OK) {
         nv_printf(NV_DBG_ERRORS, "NVRM: failed to allocate memory\n");
@@ -536,6 +631,7 @@ void *nvxnu_device_probe(void *os_device)
         }
     }
     nv->fb = &nv->bars[NV_GPU_BAR_INDEX_FB];
+    report_bar1(nv, os_device);
     nv->interrupt_line = pi.irq_line;
     nv->ats_support = NV_FALSE;
 
@@ -571,6 +667,7 @@ void *nvxnu_device_probe(void *os_device)
     /* Listed only once complete; nothing after the notification may fail. */
     nvxnu_gpu_publish(g);
     rm_notify_gpu_addition(NULL, nv);
+    nvxnu_modeset_probe(g);  /* NVGDisplay, when it has registered (nv-pci.c: nvidia_modeset_probe) */
     rm_enable_dynamic_power_management(NULL, nv);  /* last: from here the GPU may be powered down */
     return g;
 
@@ -605,6 +702,7 @@ void nvxnu_device_remove(void *device)
     nv_printf(NV_DBG_SETUP, "NVRM: removing GPU %04x:%02x:%02x.%x\n", nv->pci_info.domain, nv->pci_info.bus,
               nv->pci_info.slot, nv->pci_info.function);
 
+    nvxnu_modeset_remove(nv->gpu_id);  /* before the device lock, as nv-pci.c calls nvidia_modeset_remove */
     devices_take();
     (void)os_acquire_semaphore(g->ldata_lock);
     nvxnu_gpu_unpublish(g);

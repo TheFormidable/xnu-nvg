@@ -22,11 +22,19 @@ public:
     IOService *probe(IOService *provider, SInt32 *score) override;
     bool start(IOService *provider) override;
     void stop(IOService *provider) override;
+    /* "nvgRmPointers" (include/nvg_rm_ptrs.h): NVGAccelerator's table, for kexts that cannot link against this one */
+    IOReturn callPlatformFunction(const OSSymbol *functionName, bool waitForFunction, void *param1, void *param2,
+                                  void *param3, void *param4) override;
     void *rmDevice() const { return device; }  /* nvxnu_device_probe's handle, NULL once stopped */
 
 private:
-    IOPCIDevice *pci = nullptr;
-    void        *device = nullptr;
+    static void worker(void *arg);  /* module start + device probe, off the boot path */
+
+    IOPCIDevice   *pci = nullptr;
+    void          *device = nullptr;
+    IOLock        *workerDone = nullptr;
+    volatile bool  workerRunning = true;
+    volatile bool  stopping = false;
 };
 
 /* One RMT connection (nvxnu_userclient.cpp): what an open file of /dev/nvidiactl (type 0) or /dev/nvidiaN (type 1)

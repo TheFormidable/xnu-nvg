@@ -22,8 +22,11 @@ extern unsigned long long nvxnu_host_console_phys;
 extern char nvxnu_host_log[];
 extern size_t nvxnu_host_log_len;
 extern int nvxnu_test_enable_msi;
+extern int nvxnu_host_pci_flr_count, nvxnu_host_k1_flr, nvxnu_host_k1_level;
+extern int nvxnu_host_booting_left, nvxnu_host_fw_stat_calls;
 int nvxnu_host_irq_fire(void);
 void nvxnu_test_rmt(int *pass, int *fail, void *device);
+void nvxnu_test_modeset(int *pass, int *fail, void *device);  /* test_modeset.c: NVGDisplay boundary */
 extern NvU32 NVreg_GpuInitOnProbe, NVreg_EnableNUMA, NVreg_ExcludeAllGpus;
 extern char *NVreg_ExcludedGpus;
 
@@ -102,7 +105,15 @@ NV_STATUS NV_API_CALL rm_ref_dynamic_power(nvidia_stack_t *sp, nv_state_t *nv, n
 }
 void NV_API_CALL rm_unref_dynamic_power(nvidia_stack_t *sp, nv_state_t *nv, nv_dynamic_power_mode_t m)
 { (void)sp; (void)nv; rec(m == NV_DYNAMIC_PM_FINE ? "unref:F" : "unref:C"); }
-NvBool NV_API_CALL rm_init_adapter(nvidia_stack_t *sp, nv_state_t *nv) { (void)sp; (void)nv; rec("init_adapter"); return !fails("init_adapter"); }
+static int init_gets_gsp_fw;  /* the stub plays an RmInitAdapter that fetched the GSP firmware (D-K27) */
+NvBool NV_API_CALL rm_init_adapter(nvidia_stack_t *sp, nv_state_t *nv)
+{
+    (void)sp;
+    rec("init_adapter");
+    if (init_gets_gsp_fw)
+        ((nvxnu_gpu_t *)nv)->gsp_fw_given = NV_TRUE;
+    return !fails("init_adapter");
+}
 void NV_API_CALL rm_disable_adapter(nvidia_stack_t *sp, nv_state_t *nv) { (void)sp; (void)nv; rec("disable_adapter"); }
 void NV_API_CALL rm_shutdown_adapter(nvidia_stack_t *sp, nv_state_t *nv) { (void)sp; (void)nv; rec("shutdown_adapter"); }
 void NV_API_CALL rm_request_dnotifier_state(nvidia_stack_t *sp, nv_state_t *nv) { (void)sp; (void)nv; rec("dnotifier"); }
@@ -301,6 +312,38 @@ void nvxnu_test_device(int *pass, int *fail)
     T_CHECK(nvxnu_device_open(d) == -NVXNU_EIO && g->usage_count == 0, "rm_init_adapter failure");
     T_TRACE("ref:C init_adapter unref:C ");
     T_CHECK(nvxnu_host_irq_live == 0 && g->bh_q == NULL, "unwound");
+    T_CHECK(nvxnu_host_pci_flr_count == 0, "no FLR by default, as Linux");
+    /* D-K25: with xnvg=1 and xnvgflr=1 a failed start resets the function, so the next open finds WPR2 down */
+    reset();
+    nvxnu_host_k1_level = 1;
+    nvxnu_host_k1_flr = 1;
+    fail_name = "init_adapter";
+    T_CHECK(nvxnu_device_open(d) == -NVXNU_EIO && nvxnu_host_pci_flr_count == 0,
+            "xnvgflr=1, failure before the GSP firmware was fetched: no FLR (it would only blank the console)");
+    reset();
+    fail_name = "init_adapter";
+    init_gets_gsp_fw = 1;
+    T_CHECK(nvxnu_device_open(d) == -NVXNU_EIO && nvxnu_host_pci_flr_count == 1,
+            "xnvgflr=1, failure after the GSP firmware was fetched: FLR");
+    T_CHECK(!(g->nv.flags & NV_FLAG_TRIGGER_FLR), "the request is consumed");
+    reset();
+    nvxnu_host_k1_flr = 0;
+    fail_name = "init_adapter";
+    T_CHECK(nvxnu_device_open(d) == -NVXNU_EIO && nvxnu_host_pci_flr_count == 1, "xnvgflr absent: none");
+    init_gets_gsp_fw = 0;
+    nvxnu_host_k1_level = 0;
+    /* D-K27: early in the boot an open waits for the firmware volume, then goes on */
+    reset();
+    nvxnu_host_booting_left = 3;
+    nvxnu_host_fw_stat_calls = 0;
+    fail_name = "init_adapter";
+    T_CHECK(nvxnu_device_open(d) == -NVXNU_EIO, "open after the wait");
+    T_CHECK(nvxnu_host_fw_stat_calls >= 2 && nvxnu_host_booting_left == 0, "it polled while the boot window lasted");
+    T_CHECK(strstr(nvxnu_host_log, "waits for the firmware volume") != NULL, "and said so");
+    reset();
+    nvxnu_host_fw_stat_calls = 0;
+    fail_name = "init_adapter";
+    T_CHECK(nvxnu_device_open(d) == -NVXNU_EIO && nvxnu_host_fw_stat_calls == 0, "after the boot window: no wait, no lookup");
     reset();
     nvxnu_host_irq_none = 1;
     T_CHECK(nvxnu_device_open(d) == -NVXNU_EIO, "no interrupt source");
@@ -344,6 +387,7 @@ void nvxnu_test_device(int *pass, int *fail)
     T_CHECK(d != NULL, "probe for the RMT tests");
     if (d != NULL) {
         nvxnu_test_rmt(pass, fail, d);
+        nvxnu_test_modeset(pass, fail, d);
         nvxnu_device_remove(d);
     }
     NVreg_GpuInitOnProbe = saved;

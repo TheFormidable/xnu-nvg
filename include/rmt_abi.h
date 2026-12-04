@@ -7,7 +7,8 @@
  * Adapters:
  *   fable-v0    the fork's NVRM.kext (IOService "NVRM"; user-client selectors 1, 2, 6, 7, 8 and clientMemoryForType),
  *               which xnu-nvg uses today through native/nvrm_backend.c.
- *   nvg-kernel  a future driver of our own (pista K), implementing the same operations natively.
+ *   xnvg-v1     our own kernel NVGRM (kernel/xnu, IOService "XnuNvgRM", user client XnuNvgRMT selectors 0-5),
+ *               native/rmt_xnvg.c; nvrm_backend.c selects it when that service is registered (K1 boot).
  *
  * This header holds the parts that are pure data and can be checked on any host: operation numbers, capability bits
  * and the allowlist of Linux RM ioctls the in-process guest ABI accepts today (native/guest_entry.c). The adapter
@@ -99,10 +100,23 @@ struct rmt_adapter {
 const struct rmt_ioctl *rmt_fable_escape_entry(uint32_t escape, size_t size);
 /* Optional ctx for fable-v0 calls: on a kernel failure the adapter stores the IOKit status here (diagnostics only). */
 struct rmt_fable_ctx { uint32_t status; };
+/* xnvg-v1's event count (native/rmt_xnvg.c, any host): XnuNvgRMT's wait returns 0 (an event, which the wait consumes),
+ * 1 (interrupted) or 2 (timed out) in *result; the adapter keeps fable-v0's count model over it, one count per
+ * connection. forget: on close. */
+typedef int (*rmt_xnvg_kernel_wait_fn)(void *ctx, uintptr_t conn, uint64_t timeout_ns, uint64_t *result);
+int rmt_xnvg_count_wait(void *ctx, uintptr_t conn, uint32_t seen, uint32_t timeout_us, uint32_t *count,
+                        rmt_xnvg_kernel_wait_fn wait);
+void rmt_xnvg_count_forget(uintptr_t conn);
 #ifdef __APPLE__
 extern const struct rmt_adapter rmt_fable_v0;
 /* The raw selector-7 word of the fork's kext (bit 0 token map, bit 1 event reason), which vfd hands to its callers
  * unchanged. Specific to fable-v0: other adapters report the same through caps(). */
 int rmt_fable_caps_word(void *ctx, uintptr_t conn, uint64_t *word);
+/* xnvg-v1 (native/rmt_xnvg.c). Uses struct rmt_fable_ctx for the IOKit status too. present: exactly one XnuNvgRM
+ * service. caps_word: the same layout as fable-v0's selector-7 word (bit 0 map, bit 1 event reason). */
+extern const struct rmt_adapter rmt_xnvg_v1;
+int rmt_xnvg_present(void);
+int rmt_xnvg_caps_word(void *ctx, uintptr_t conn, uint64_t *word);
+int rmt_xnvg_caps_raw(void *ctx, uintptr_t conn, uint64_t out[3]);
 #endif
 #endif
