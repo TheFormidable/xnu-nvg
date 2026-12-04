@@ -13,4 +13,4 @@ else
 fi
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out" "$here/test_core.c" "$here/nvg_rules.c" "$here/nvg_sparse.c" "$here/nvg_glvc_state.c"
-"$out" "$root/metal/caps/sparse-formats-620.70.06.txt" "$root/metal/caps/glvc-state-pb32.txt"
+"$out" "$root/metal/caps/sparse-formats-620.70.06.txt" "$root/metal/caps/glvc-state-pb32.txt" "$root/research/nvvm_graphics/interpose/dp-templates"

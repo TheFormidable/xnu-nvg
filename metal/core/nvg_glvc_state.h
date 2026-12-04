@@ -21,7 +21,7 @@
  *   perSampleShading     the fragment runs per sample. Changes code; it also makes the position's x and y live.
  *   deadOutputMask       the stage before the rasterizer (vertex, mesh): 256 bits, attribute slot s component c at bit
  *                        4s + c, set when the fragment does not read it. Slot 0 (position) keeps w live always and x, y,
- *                        z live as the fragment reads gl_FragCoord (x, y also under per-sample shading); location L is slot
+ *                        z live as the fragment reads gl_FragCoord (x, y measured: pb30; also under per-sample shading); location L is slot
  *                        19 + L. With rasterization disabled, all zero. Fragment and compute: all zero.
  *   vertexMode           NVVM_VERTEX_MODE_AB for every vertex and mesh stage of a graphics pipeline (pb28, pb30, pb32).
  *
@@ -92,5 +92,16 @@ const char *nvg_glvc_key_name(int key);
 /* the text of one key for a stage (NVG_GLVC_FRAGMENT or NVG_GLVC_PRE_RASTER); returns its length as snprintf does
  * (truncated past cap), 0 for a key the stage does not have (blendOptParams before the rasterizer) */
 size_t nvg_glvc_state_block(const struct nvg_glvc_state *s, int stage, int key, char *out, size_t cap);
+
+/* A GLVC v4 container (research/nvvm_graphics/tools/glvc.py): 24-byte header (version 4, entry points, binding
+ * records, bitcode length, mode, tag) | YAML, NUL | binary tables | bitcode. */
+struct nvg_glvc_view { size_t yaml_end; /* offset of the YAML's NUL */ uint32_t bc_len; };
+int nvg_glvc_view(const uint8_t *glvc, size_t n, struct nvg_glvc_view *v);   /* 0, or -1 when it is not one */
+
+/* The GLVC with each state key of its dp and cgopts sections replaced by nvg_glvc_state_block's text for the stage,
+ * everything else byte for byte (what the hook's "state" splice does with a driver GLVC, without one). Returns the
+ * size of the result (written when it fits in cap), or 0 when glvc is not a GLVC or lacks a key the stage has: a
+ * GLVC made from the device templates (tools/dp_template.py) has every one. */
+size_t nvg_glvc_with_state(const uint8_t *glvc, size_t n, const struct nvg_glvc_state *s, int stage, uint8_t *out, size_t cap);
 
 #endif

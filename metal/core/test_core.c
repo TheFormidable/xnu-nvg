@@ -551,11 +551,104 @@ static void test_glvc_state(const char *path)
     sweep_state(&sweeps[9], &rs, &rd); rs.color[0].dst_rgb = rs.color[0].dst_alpha = NVG_MTL_BLEND_ONE; nvg_glvc_fragment_state(&rs, &st);
     CHECK(st.blend_mode[0] == NVG_BLENDOPT_NONE && st.unmeasured, "BGRA8 additive was not swept: None");
     sweep_state(&sweeps[0], &rs, &rd); rd.frag_coord = 3; nvg_glvc_pre_raster_state(&rs, &rd, &st);
-    CHECK(st.dead_output[0] == 0xfffffff4u && st.unmeasured, "a position read keeps x, y live, unmeasured");
+    CHECK(st.dead_output[0] == 0xfffffff4u && !st.unmeasured, "a read of the position's x, y keeps them live (pb30)");
+    rd.frag_coord = 4; nvg_glvc_pre_raster_state(&rs, &rd, &st);
+    CHECK(st.dead_output[0] == 0xfffffff3u && st.unmeasured, "a read of its z: live, unmeasured");
     CHECK(nvg_color_components(by_name("RG11B10Float")->mtl) == 7 && nvg_color_components(by_name("BGR10A2Unorm")->mtl) == 15 &&
           nvg_color_components(by_name("A8Unorm")->mtl) == 8 && nvg_color_components(by_name("BC1_RGBA")->mtl) == 0 &&
           nvg_color_components(by_name("Depth32Float")->mtl) == 0 && nvg_color_components(by_name("BGR10_XR")->mtl) == 7,
           "color components from the format name");
+}
+
+/* the YAML text of a GLVC made from a device template (tools/dp_template.py derive), as a GLVC with a 4-byte bitcode */
+static uint8_t *template_glvc(const char *path, size_t *n)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    static char y[65536];
+    size_t yn = fread(y, 1, sizeof y - 1, f);
+    fclose(f);
+    y[yn] = 0;
+    const char *body = y[0] == '#' ? strchr(y, '\n') + 1 : y;
+    size_t bn = strlen(body);
+    uint8_t *g = malloc(24 + bn + 1 + 4);
+    if (!g) return NULL;
+    uint32_t h[6] = { 4, 0, 0, 4, 3, 0 };
+    for (int i = 0; i < 6; i++) for (int b = 0; b < 4; b++) g[4 * i + b] = (uint8_t)(h[i] >> (8 * b));
+    memcpy(g + 24, body, bn);
+    g[24 + bn] = 0;
+    memcpy(g + 25 + bn, "BC\xc0\xde", 4);
+    *n = 29 + bn;
+    return g;
+}
+/* the YAML without the text of the given blocks (each a substring of it) */
+static void strip_blocks(char *y, const char *blocks[], int nb)
+{
+    for (int i = 0; i < nb; i++) {
+        if (!blocks[i][0]) continue;
+        char *at = strstr(y, blocks[i]);
+        if (at) memmove(at, at + strlen(blocks[i]), strlen(at + strlen(blocks[i])) + 1);
+    }
+}
+static void test_glvc_splice(const char *tdir)
+{
+    char p0[512], p4[512];
+    snprintf(p0, sizeof p0, "%s/model-0.yaml", tdir);
+    snprintf(p4, sizeof p4, "%s/model-4.yaml", tdir);
+    size_t n0, n4;
+    uint8_t *g0 = template_glvc(p0, &n0), *g4 = template_glvc(p4, &n4);
+    CHECK(g0 && g4, "device templates in %s", tdir);
+    if (!g0 || !g4) { free(g0); free(g4); return; }
+    int done = 0;
+    for (unsigned c = 0; c < sizeof sweeps / sizeof *sweeps; c++)
+        for (int stage = 0; stage < 2; stage++) {
+            if (c == 34 || (c == 31 && stage == NVG_GLVC_FRAGMENT)) continue;
+            struct nvg_render_state rs; struct nvg_fragment_reads rd; struct nvg_glvc_state st;
+            sweep_state(&sweeps[c], &rs, &rd);
+            if (stage == NVG_GLVC_FRAGMENT) nvg_glvc_fragment_state(&rs, &st); else nvg_glvc_pre_raster_state(&rs, &rd, &st);
+            const uint8_t *g = stage == NVG_GLVC_FRAGMENT ? g4 : g0;
+            size_t gn = stage == NVG_GLVC_FRAGMENT ? n4 : n0;
+            static uint8_t out[70000];
+            size_t on = nvg_glvc_with_state(g, gn, &st, stage, out, sizeof out);
+            CHECK(on && on <= sizeof out, "c%03u stage %d: spliced", c, stage);
+            if (!on || on > sizeof out) continue;
+            struct nvg_glvc_view v;
+            CHECK(!nvg_glvc_view(out, on, &v) && v.bc_len == 4 && !memcmp(out + on - 4, "BC\xc0\xde", 4) && !memcmp(out, g, 24),
+                  "c%03u stage %d: container kept", c, stage);
+            /* every key's text is in the result, and the result less those texts is the template less its own */
+            static char blk[NVG_GLVC_NKEYS][2048], tblk[NVG_GLVC_NKEYS][2048], ya[70000], yb[70000];
+            const char *bp[NVG_GLVC_NKEYS], *tp[NVG_GLVC_NKEYS];
+            struct nvg_glvc_state ts;
+            memset(&ts, 0, sizeof ts);
+            memcpy(ya, out + 24, v.yaml_end - 24); ya[v.yaml_end - 24] = 0;
+            memcpy(yb, g + 24, gn - 29); yb[gn - 29] = 0;
+            for (int k = 0; k < NVG_GLVC_NKEYS; k++) {
+                nvg_glvc_state_block(&st, stage, k, blk[k], sizeof blk[k]);
+                bp[k] = blk[k];
+                CHECK(!blk[k][0] || strstr(ya, blk[k]), "c%03u stage %d: %s in the result", c, stage, nvg_glvc_key_name(k));
+                /* the template's own text of the key: its line through the next top-level key */
+                tblk[k][0] = 0; tp[k] = tblk[k];
+                char pat[96];
+                snprintf(pat, sizeof pat, "\n  %s:", nvg_glvc_key_name(k));
+                const char *t = strstr(yb, pat);
+                if (t) {
+                    const char *e = t + 1;
+                    do { e = strchr(e, '\n'); if (e) e++; } while (e && e[0] == ' ' && e[1] == ' ' && e[2] == ' ');
+                    size_t l = e ? (size_t)(e - t - 1) : strlen(t + 1);
+                    if (l < sizeof tblk[k]) { memcpy(tblk[k], t + 1, l); tblk[k][l] = 0; }
+                }
+            }
+            strip_blocks(ya, bp, NVG_GLVC_NKEYS);
+            strip_blocks(yb, tp, NVG_GLVC_NKEYS);
+            CHECK(!strcmp(ya, yb), "c%03u stage %d: only the state keys changed", c, stage);
+            done++;
+        }
+    printf("glvc splice: %d GLVCs from the device templates with pb32 states\n", done);
+    /* a GLVC without a key the stage has is refused */
+    struct nvg_glvc_state st; memset(&st, 0, sizeof st);
+    uint8_t tmp[70000];
+    CHECK(nvg_glvc_with_state(g0, n0, &st, NVG_GLVC_FRAGMENT, tmp, sizeof tmp) == 0, "vertex template as fragment: no blendOptParams, refused");
+    free(g0); free(g4);
 }
 
 int main(int argc, char **argv)
@@ -568,6 +661,7 @@ int main(int argc, char **argv)
     test_update();
     test_layers_and_3d();
     test_glvc_state(argc > 2 ? argv[2] : "metal/caps/glvc-state-pb32.txt");
+    test_glvc_splice(argc > 3 ? argv[3] : "research/nvvm_graphics/interpose/dp-templates");
     printf("%s %d checks, %d failed\n", fails ? "NVG_CORE_TEST FAIL" : "NVG_CORE_TEST PASS", checks, fails);
     return fails != 0;
 }
