@@ -50,8 +50,9 @@ página de GPU en un canal registrado, entra el resto de UVM.
      y `vm_area_struct` mínimos, colas de trabajo, kthreads, spinlocks y mutex, semáforos, rbtree e interval tree,
      radix tree, bitmaps, atomics, `wait_queue`, temporizadores, `ktime`, `printk`. Cada una se comporta como Linux sin la
      función cuando XNU no la tiene (HMM, NUMA, `mmu_notifier` si no se usa, ATS/SVA), igual que la capa XNU del RM.
-  2. **`nv_uvm_interface` para NVGRM**: las 79 funciones `nvUvmInterface*` que `nvidia-uvm` llama, sobre las 77
-     `rm_gpu_ops_*` del RM ya compilado, con la pila y el estado de NVGRM (`nvxnu_*`) en lugar de `nvidia_stack_t` y
+  2. **`nv_uvm_interface` para NVGRM** (revisado en §7: el `nv_uvm_interface.c` de NVIDIA es MIT y se compila sin
+     modificar; lo nuestro se reduce a lo que pide de `nv.c`): las 79 funciones `nvUvmInterface*` que `nvidia-uvm`
+     llama, sobre las 77 `rm_gpu_ops_*` del RM ya compilado, con la pila y el estado de NVGRM (`nvxnu_*`) en lugar de `nvidia_stack_t` y
      `nv_linux_state_t`. Más `nvUvmInterfaceRegisterUvmCallbacks` y la llamada a `nv_uvm_event_interrupt` desde el ISR de
      NVGRM, como hace `nv.c` (línea 3105) en Linux, para que los fallos de página de GPU lleguen a UVM.
   3. **User client `XnuNvgUVM`** en NVGRM, con el mismo contrato que ya usa el invitado (`native/uvm_fd.c`): apertura por
@@ -128,3 +129,37 @@ Es el que el invitado ya habla con NVGUVM ABI 2 (`native/uvm_fd.c`), para que na
   del `release`, y una conexión usada desde otra tarea que no la abrió se rechaza (`kIOReturnNotPermitted`), porque la
   dirección de los parámetros es de la tarea que abrió.
 - `build_layer.sh` compila `nvxnu_uvm_service.cpp` en el Mac; `src/*.c` ya se compilaba entero.
+
+## 7. Mapa de U2: `nv_uvm_interface` sobre NVGRM (leído en 620.70.06, sin compilar)
+
+**Cambio respecto a §3.A.2: `kernel-open/nvidia/nv_uvm_interface.c` también es MIT** (cabecera SPDX) y se compila sin
+modificar, igual que `nvidia-uvm`. No hay que escribir las 79 `nvUvmInterface*`. Ese fichero solo pide fuera de las
+`rm_gpu_ops_*` (que el RM de NVGRM ya trae) lo siguiente, medido con un recuento de llamadas en el fuente:
+
+| Lo que pide | Qué es en Linux (`nv.c`, `nv-pci.c`) | Qué es en NVGRM |
+|---|---|---|
+| `nv_kmem_cache_alloc_stack` / `free_stack` (44/47 usos) | pila alternativa del RM | en x86_64 no hay pilas alternativas: NULL con éxito, como ya hace `nvxnu_modeset.c` |
+| `nvidia_dev_get_uuid` | busca la GPU por UUID, `nv_open_device` y `rm_set_external_kernel_client_count(TRUE)` | `nvxnu_device_open` más el mismo contador, como el `nvidia_dev_get` de `nvxnu_modeset.c`, buscando por `rm_get_gpu_uuid_raw` en la lista de GPUs |
+| `nvidia_dev_put_uuid` | `nv_close_device` y contador a FALSE | `nvxnu_device_close` y el contador |
+| `nvidia_dev_block_gc6` / `unblock_gc6` | `rm_ref_dynamic_power` / `rm_unref_dynamic_power` (FINE) | lo mismo: NVGRM ya llama a `rm_ref_dynamic_power` en `start_device` |
+| `nvidia_dev_get_pci_info` | `struct pci_dev *` de la GPU y el rango DMA direccionable | el `struct pci_dev` de ukc tiene que envolver el dispositivo DMA de NVGRM (`nvxnu_pci`), porque UVM mapea con `dma_map_page(&pci_dev->dev, ...)`. **Punto de unión entre ukc (U1) y NVGRM**; el rango sale de `nv->dma_dev` |
+| semáforos `up`/`down`, `atomic_long_*`, `READ_ONCE`, `on_each_cpu`, `NV_MAY_SLEEP`, `WARN_ON`, `EXPORT_SYMBOL` | núcleo de Linux | ukc (`on_each_cpu` lo usa `flush_top_half` para esperar a los ISR en curso) |
+
+Y en la otra dirección, lo que NVGRM tiene que llamar:
+
+- `nv_uvm_init` / `nv_uvm_exit` en el arranque y la parada del módulo (`nvxnu_module_start`/`stop`), como `nv.c` líneas
+  989 y 1099. Es distinto de `uvm_init`, el de `nvidia-uvm`, que es nuestro `nvxnu_uvm_start` y registra los
+  callbacks con `nvUvmInterfaceRegisterUvmCallbacks`.
+- En el ISR (`gpu_interrupt` de `src/nvxnu_device.c`): `nv_uvm_event_interrupt(nv_get_cached_uuid(nv))` antes de
+  `rm_isr`, con el mismo orden que `nvidia_isr` (línea 3088 `rm_gpu_handle_mmu_faults`, luego 3105 UVM, luego
+  `rm_isr`). Cuenta como manejada si UVM devuelve `NV_OK`.
+- `nv_schedule_uvm_isr`, `nv_schedule_uvm_drain_p2p` y `nv_schedule_uvm_resume_p2p` hoy son stubs generados
+  (`gen/nvxnu_stubs_os.c`). Con UVM enlazado pasan a llamar a `nv_uvm_event_interrupt`, `nv_uvm_drain_P2P` y
+  `nv_uvm_resume_P2P` como `nv.c` líneas 1443–1461.
+- `nv_uvm_suspend` / `nv_uvm_resume` en suspensión y reanudación (líneas 5015 y 5090). NVGRM no hace PM todavía, así
+  que no hay llamador; se anotan para cuando lo haga.
+
+Con esto U2 queda en: compilar `nv_uvm_interface.c` y `nvidia-uvm` sobre ukc, más un fichero nuestro
+(`src/nvxnu_uvm_dev.c`) con las cinco `nvidia_dev_*` y las dos pilas, el cambio del ISR, los tres `nv_schedule_uvm_*`
+y el sustituto de `src/nvxnu_uvm_absent.c`, que llama a `uvm_init`/`uvm_exit` y a las `file_operations` de
+`/dev/nvidia-uvm`. Nada de esto está compilado ni probado.
