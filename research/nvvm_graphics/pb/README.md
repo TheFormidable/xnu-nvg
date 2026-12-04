@@ -50,3 +50,10 @@ Cloud self-test against lavapipe (no pipeline binaries there; P1, P4 and P6 only
   tried) with the 2 bytes after it, and the two tail lengths at 0x2d0/0x2e0.
 - Next (pb4, `pb-blob-run.sh`): blobs composed offline (`tools/pb_blob.py`, `payload/blobs/`), to learn which parts
   the driver uses on import.
+
+## pb4 and pb5 (2026-12-04): blobs composed offline
+
+pb4 (`pb-blob-run.sh pb4`, guard clean): every blob composed from pb3's two exports is accepted with no SPIR-V module
+and runs the NVuc it carries (x1, x2, x4 +100000; x6 +0; 4096/4096; 0.13-0.15 ms). The driver does not recompile
+from the tail and does not check the value at state+0x2a8. pb5 (`payload/blobs/README.md`) asks what else the
+state and the tail must hold: `pb-blob-run.sh pb5 60 y1:100000 y2:100000 y3:100000 y4:100000`.
