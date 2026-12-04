@@ -233,7 +233,10 @@ enum nvgfb_status nvgfb_apply(struct nvgfb_dev *d, const struct NvKmsKapiRequest
 
 /* Light up disp[di] on a head with modes[mi], scanning out buffer 0 (allocated to the mode's size). */
 enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi);
-/* 1 when nvgfb_light(d, di, mi) would free and reallocate the scanout buffer (new size, or none yet) */
+/* The scanout buffer's size for a display: the largest width and height among its modes. Every mode scans out of
+ * the same buffer (top-left rectangle, same pitch), so WindowServer's BAR1 range does not move on a mode change. */
+void nvgfb_scanout_dims(const struct nvgfb_display *p, NvU32 *w, NvU32 *h);
+/* 1 when nvgfb_light(d, di, mi) would free and reallocate the scanout buffer (new display size, or none yet) */
 int nvgfb_light_reallocates(const struct nvgfb_dev *d, NvU32 di, NvU32 mi);
 /* Flip the primary layer to buffer bi. NVGFB_ERR_FLIP_BUSY if a flip is pending. */
 enum nvgfb_status nvgfb_flip_to(struct nvgfb_dev *d, NvU32 bi, NvBool tearing);

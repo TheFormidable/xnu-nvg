@@ -526,12 +526,23 @@ enum nvgfb_status nvgfb_apply(struct nvgfb_dev *d, const struct NvKmsKapiRequest
 
 /* ---- the single pipe ---------------------------------------------------------------------------------------- */
 
+void nvgfb_scanout_dims(const struct nvgfb_display *p, NvU32 *w, NvU32 *h)
+{
+    NvU32 i, mw = 0, mh = 0;
+    for (i = 0; p && i < p->nmodes; i++) {
+        if (p->modes[i].width > mw) mw = p->modes[i].width;
+        if (p->modes[i].height > mh) mh = p->modes[i].height;
+    }
+    if (w) *w = mw;
+    if (h) *h = mh;
+}
+
 int nvgfb_light_reallocates(const struct nvgfb_dev *d, NvU32 di, NvU32 mi)
 {
-    const struct nvgfb_mode *m;
+    NvU32 w, h;
     if (!d || di >= d->ndisplays || mi >= d->disp[di].nmodes) return 1;
-    m = &d->disp[di].modes[mi];
-    return !d->buf[0].surf || d->buf[0].width != m->width || d->buf[0].height != m->height;
+    nvgfb_scanout_dims(&d->disp[di], &w, &h);
+    return !d->buf[0].surf || d->buf[0].width != w || d->buf[0].height != h;
 }
 
 enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
@@ -550,8 +561,10 @@ enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
     if (head == NVGFB_NO_INDEX) return fail(d, NVGFB_ERR_NO_DISPLAY, "light: no head");
     if (nvgfb_flip_pending(d)) return fail(d, NVGFB_ERR_FLIP_BUSY, "light: flip pending");
 
-    if (nvgfb_light_reallocates(d, di, mi)) {
-        s = nvgfb_buffer_alloc(d, &d->buf[0], m->width, m->height, d->buf[0].format, d->no_kernel_map ? NV_FALSE : NV_TRUE);
+    if (nvgfb_light_reallocates(d, di, mi)) {   /* sized for the display's largest mode: one BAR1 range for all */
+        NvU32 sw, sh;
+        nvgfb_scanout_dims(p, &sw, &sh);
+        s = nvgfb_buffer_alloc(d, &d->buf[0], sw, sh, d->buf[0].format, d->no_kernel_map ? NV_FALSE : NV_TRUE);
         if (s != NVGFB_OK) return s;
     }
     nvgfb_build_modeset(cfg, head, p->handle, &m->kmode, d->buf[0].surf, m->width, m->height, NV_TRUE);
@@ -571,7 +584,12 @@ enum nvgfb_status nvgfb_flip_to(struct nvgfb_dev *d, NvU32 bi, NvBool tearing)
     b = &d->buf[bi];
     if (!b->surf) return NVGFB_ERR_ARGS;
     if (nvgfb_flip_pending(d)) return fail(d, NVGFB_ERR_FLIP_BUSY, "flip: pending");
-    nvgfb_build_flip(cfg, d->head, b->surf, b->width, b->height, tearing);
+    if (d->mode == NVGFB_NO_INDEX || d->mode >= d->disp[d->active_disp].nmodes) return NVGFB_ERR_ARGS;
+    {   /* the buffer may be larger than the mode (sized for the largest one): scan out the mode's rectangle */
+        const struct nvgfb_mode *m = &d->disp[d->active_disp].modes[d->mode];
+        if (b->width < m->width || b->height < m->height) return fail(d, NVGFB_ERR_SIZE, "flip: buffer smaller than mode");
+        nvgfb_build_flip(cfg, d->head, b->surf, m->width, m->height, tearing);
+    }
     d->flip.queued = bi;                                 /* before commit: the event may beat the return */
     s = nvgfb_apply(d, cfg, 0);
     if (s != NVGFB_OK) { d->flip.queued = NVGFB_NO_INDEX; return s; }
@@ -614,7 +632,7 @@ enum nvgfb_status nvgfb_head_power(struct nvgfb_dev *d, NvBool on)
     } else {
         b = &d->buf[d->flip.front];
     }
-    if (on) nvgfb_build_modeset(cfg, d->head, p->handle, &m->kmode, b->surf, b->width, b->height, NV_TRUE);
+    if (on) nvgfb_build_modeset(cfg, d->head, p->handle, &m->kmode, b->surf, m->width, m->height, NV_TRUE);
     else nvgfb_build_head_off(cfg, d->head, p->handle, &m->kmode);
     s = nvgfb_apply(d, cfg, 0);
     if (s == NVGFB_OK) d->head_on = on ? 1 : 0;
