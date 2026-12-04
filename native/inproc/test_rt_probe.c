@@ -28,6 +28,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/sysctl.h>
 #include "rt_probe_spv.h"
 
 typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
@@ -38,6 +39,28 @@ static PFN_vkGetDeviceProcAddr gdpa;
 static const char *phases = "0123456";
 static int want(char p) { return strchr(phases, p) != NULL; }
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+/* Stage 149 diagnostics (NVG_FENCE_MARKS=1): the NVRM fence counters (read-only sysctls of the NullMoth NVRM) at each
+ * phase boundary, printed as the ones that moved since the previous mark, so a given-up hold can be placed in time. */
+static const char *const fence_names[] = { "nvrm_fence_wait_timeout", "nvrm_fence_wait_dead", "nvrm_fence_wait_budget",
+    "nvrm_fence_expired_gpu", "nvrm_fence_expired_cpu", "nvrm_fence_expired_penalty", "nvrm_fence_strikes",
+    "nvrm_fence_wait_ge100ms", "nvrm_fence_wait_lt100ms", "nvrm_fence_wait_max_us", "nvrm_fence_pid_gone", "nvrm_fence_opens",
+    "nvrm_fence_chan_adds", "nvrm_fence_owners_distrusted", "nvrm_xid_count" };
+#define FENCE_N (sizeof fence_names / sizeof *fence_names)
+static long long fence_prev[FENCE_N]; static int fence_init;
+static void fence_mark(const char *label) {
+    static int on = -1; if (on < 0) on = getenv("NVG_FENCE_MARKS") && !strcmp(getenv("NVG_FENCE_MARKS"), "1");
+    if (!on) return;
+    char line[2048]; size_t used = 0; line[0] = 0;
+    for (unsigned i = 0; i < FENCE_N; i++) {
+        char n[96]; long long v = -1; size_t len = sizeof v; snprintf(n, sizeof n, "debug.%s", fence_names[i]);
+        if (sysctlbyname(n, &v, &len, NULL, 0)) v = -1;
+        if (fence_init && v != fence_prev[i] && used < sizeof line - 96)
+            used += (size_t)snprintf(line + used, sizeof line - used, " %s=%lld(%+lld)", fence_names[i] + 5, v, v - fence_prev[i]);
+        fence_prev[i] = v;
+    }
+    printf("FENCE_MARK %s t=%.1f%s\n", label, now_ms(), fence_init ? (used ? line : " unchanged") : " baseline");
+    fflush(stdout); fence_init = 1;
+}
 static void show_optional(const char *when) {
     char s[24576] = "?"; optional_state(s, sizeof s);
     printf("OPTIONAL %s %s\n", when, s); fflush(stdout);
@@ -539,7 +562,7 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
     VkCommandBuffer cmd; int rc = 0, r; ngx_stats st;
     /* one recorded call, submitted and waited; r is the call's NVSDK_NGX_Result */
 #define RUN(label, call) do { vkResetCommandPool(dev, pool, 0); vkAllocateCommandBuffers(dev, &cai, &cmd); vkBeginCommandBuffer(cmd, &cbi); \
-        r = (call); vkEndCommandBuffer(cmd); printf("%s -> 0x%x\n", label, r); fflush(stdout); if (r == 1) submit_wait(dev, q, cmd, label); } while (0)
+        r = (call); vkEndCommandBuffer(cmd); printf("%s -> 0x%x\n", label, r); fflush(stdout); if (r == 1) submit_wait(dev, q, cmd, label); fence_mark(label); } while (0)
     /* 1. DLSS SR Quality 960x540 -> 1920x1080 on the pattern */
     int sr_ok = 1;
     RUN("DLSS SR create2 960x540->1920x1080 Quality", nvg_ngx_probe_dlss_create2(cmd, 960, 540, 1920, 1080, 2, (1 << 1) | (1 << 6)));
@@ -678,9 +701,11 @@ static int ngx_check(void) {
     PFN_vkGetDeviceProcAddr ngdpa = (PFN_vkGetDeviceProcAddr)gipa(ni_inst, "vkGetDeviceProcAddr");
     const char *app = getenv("NVG_NGX_APP_DIR"), *snip = getenv("NVG_NGX_SNIPPET_DIR");
     if (!app || !snip) { printf("RT_PROBE NGX_FAIL NVG_NGX_APP_DIR/NVG_NGX_SNIPPET_DIR unset\n"); rc = 2; goto dev_out; }
+    fence_mark("before_ngx_init");
     t0 = now_ms();
     int ir = nvg_ngx_probe_init(ni_inst, npd, dev, (PFN_vkGetInstanceProcAddr)gipa, ngdpa, app, snip);
     printf("NVSDK_NGX_VULKAN_Init -> 0x%x in %.1f ms\n", ir, now_ms() - t0); fflush(stdout);
+    fence_mark("after_ngx_init");
     show_optional("after_ngx_init");
     if (ir != 1) { printf("RT_PROBE NGX_INIT_FAIL 0x%x\n", ir); rc = 1; goto dev_out; }
     int avail = -1, upd = -1; unsigned mind = 0;
@@ -692,6 +717,7 @@ static int ngx_check(void) {
     else if (want('8')) { int k = dlss_sr_run(h, dev, ngdpa); if (k > rc) rc = k; }
     if (cr == 1 && avail == 1 && want('9')) { int k = ngx_v2_run(h, dev, ngdpa); if (k > rc) rc = k; }
     int sr = nvg_ngx_probe_shutdown();
+    fence_mark("after_ngx_shutdown");
     printf("NVSDK_NGX_VULKAN_Shutdown1 -> 0x%x\n", sr);
 dev_out:
     { PFN_vkDestroyDevice dd = (PFN_vkDestroyDevice)gipa(ni_inst, "vkDestroyDevice"); dd(dev, NULL); }
@@ -704,6 +730,7 @@ out:
 int main(int argc, char **argv) {
     const char *lib = argc > 1 ? argv[1] : "build/libnvg_vulkan.dylib";
     if (getenv("NVG_PROBE_PHASES")) phases = getenv("NVG_PROBE_PHASES");
+    fence_mark("start");
     void *h = dlopen(lib, RTLD_NOW | RTLD_LOCAL);
     if (!h) { printf("RT_PROBE FAIL dlopen %s\n", dlerror()); return 2; }
     VkResult (*neg)(uint32_t *) = (VkResult (*)(uint32_t *))dlsym(h, "vk_icdNegotiateLoaderICDInterfaceVersion");
@@ -799,6 +826,7 @@ int main(int argc, char **argv) {
     uint64_t st[7] = { 0 };
     if (rmstats && !rmstats(st)) printf("rm_descriptors opened=%llu closed=%llu open_failed=%llu close_failed=%llu\n",
                                         (unsigned long long)st[0], (unsigned long long)st[1], (unsigned long long)st[3], (unsigned long long)st[4]);
+    fence_mark("done");
     printf("RT_PROBE DONE rc=%d\n", rc);
     return rc;
 }
