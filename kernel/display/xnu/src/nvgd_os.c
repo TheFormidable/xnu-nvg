@@ -27,6 +27,7 @@
 #include "nvgd_glue.h"
 #include "nvgd_q.h"
 #include "nvgd_fb.h"
+#include "nvgd_display.h"
 
 #define NVGD_LOG_PREFIX "nvidia-modeset: "
 
@@ -972,6 +973,17 @@ void nvkms_unregister_backlight(struct nvkms_backlight_device *nvkms_bd)
 NvBool nvKmsKapiGetFunctionsTable(struct NvKmsKapiFunctionsTable *funcsTable)
 {
     return nvKmsKapiGetFunctionsTableInternal(funcsTable);
+}
+
+/* D-D12: the same three entry points as pointers, for NVGFramebuffer (nvgd_glue.h). */
+int nvgd_display_ptrs_fill(struct nvgd_display_ptrs *p)
+{
+    if (p == NULL || p->abi != NVGD_DISPLAY_PTRS_ABI)
+        return 0;
+    p->get_functions_table = (void *)nvKmsKapiGetFunctionsTable;
+    p->mem_bar1 = (void *)nvg_display_mem_bar1;
+    p->mem_bar1_put = (void *)nvg_display_mem_bar1_put;
+    return 1;
 }
 
 NvU32 nvKmsKapiF16ToF32(NvU16 a)                       { return nvKmsKapiF16ToF32Internal(a); }

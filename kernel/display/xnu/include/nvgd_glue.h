@@ -34,6 +34,23 @@ struct nvgd_stats {
 };
 void nvgd_get_stats(struct nvgd_stats *s);
 
+/* What NVGDisplayDevice hands NVGFramebuffer through callPlatformFunction("nvgDisplayPointers", false, &p, 0, 0, 0)
+ * (D-D12): NVGFramebuffer lives in the auxiliary kernel collection, built in the normal boot where NVGDisplay (only
+ * injected from the USB stick) does not exist, so it cannot link against NVGDisplay's symbols. The caller sets abi;
+ * only NVGD_DISPLAY_PTRS_ABI is answered. Same layout as NVGFramebuffer's struct nvgd_display_ptrs; the pointers
+ * are those functions (nvKmsKapiGetFunctionsTable, nvg_display_mem_bar1, nvg_display_mem_bar1_put), kept as
+ * void * here so that the XNU side needs no NVIDIA header. They stay valid while the nub is attached: NVGDisplay
+ * cannot unload while an NVGDisplayDevice exists. */
+#define NVGD_DISPLAY_PTRS_ABI 1u
+struct nvgd_display_ptrs {
+    unsigned int abi;
+    void        *get_functions_table;
+    void        *mem_bar1;
+    void        *mem_bar1_put;
+};
+/* 1 and *p filled when p->abi is NVGD_DISPLAY_PTRS_ABI, 0 otherwise (nothing written). */
+int nvgd_display_ptrs_fill(struct nvgd_display_ptrs *p);
+
 #ifdef __cplusplus
 }
 #endif
