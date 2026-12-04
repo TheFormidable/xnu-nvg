@@ -473,14 +473,24 @@ static int worker_readonly_slot(uint32_t cmd){
         if(worker_readonly[k].cmd==cmd)return (int)k;
     return -1;
 }
-/* libcuda's cuInit (RTX 5050, 2026-12-04) asks the Subdevice for 0x20808159 (332 bytes), a control RM 620.70.06
- * does not implement: no handler in g_subdevice_nvoc.c, no header. RM answers with its own status from a zeroed
- * local buffer; nothing is copied back and a success (an implementation we have not reviewed) is refused. */
+/* libcuda's cuInit (RTX 5050, 2026-12-04) asks the Subdevice for 0x20808159 (332 bytes): NV2080 GPU legacy
+ * non-privileged message 0x59, not in the 620.70.06 open headers or g_subdevice_nvoc.c. libcuda fills it as an
+ * NVXXXX_CTRL_XXX_INFO list (ctrlxxxx.h): u32 count 2, then {index 0x0c, data 0} and {index 0x25, data 0}, the
+ * rest of the 41 entries zero (libcuda 620.70.06 at 0x51ed10). Only that exact input reaches RM, from a local copy;
+ * on success only the two data words are returned, after RM kept the count and both indexes. */
 static int worker_status_only(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd!=0x20808159u)return -1;
     if(arg->flags||arg->size!=332)return 95;
     if(!arg->params)return 14;
-    union {uint64_t align;unsigned char bytes[332];} local={0};
+    union {uint64_t align;uint32_t words[83];unsigned char bytes[332];} local={0},input;
+    memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
+    for(unsigned k=0;k<83;k++){
+        const uint32_t want=k==0?2u:k==1?0x0cu:k==3?0x25u:0u;
+        if(input.words[k]!=want){
+            fprintf(stderr,"NVG_CONTROL_INFO_LIST_REFUSED cmd=0x%x word=%u value=0x%x\n",arg->cmd,k,input.words[k]);return 95;
+        }
+    }
+    local=input;
     pthread_mutex_lock(&lock);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
@@ -497,9 +507,16 @@ static int worker_status_only(nvg_vfd fd,struct nvg_rm_control *arg){
             rc=root_discovery(context,o->cookie,&q);
             if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=arg->cmd||q.flags||
                       q.params!=(uintptr_t)&local||q.size!=arg->size||q.status==UINT32_MAX))rc=5;
-            if(!rc&&!q.status)rc=5;
+            if(!rc&&!q.status){
+                if(local.words[0]!=2||local.words[1]!=0x0cu||local.words[3]!=0x25u)rc=5;
+                else{
+                    uint32_t *out=(uint32_t*)(uintptr_t)arg->params;
+                    out[2]=local.words[2];out[4]=local.words[4];
+                }
+            }
             if(!rc)arg->status=q.status;
-            fprintf(stderr,"NVG_CONTROL_STATUS_ONLY cmd=0x%x rc=%d status=0x%x\n",arg->cmd,rc,q.status);
+            fprintf(stderr,"NVG_CONTROL_INFO_LIST cmd=0x%x rc=%d status=0x%x data=0x%x,0x%x\n",arg->cmd,rc,q.status,
+                    q.status?0:local.words[2],q.status?0:local.words[4]);
         }
     }
     pthread_mutex_unlock(&lock);return rc;
