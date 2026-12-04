@@ -31,3 +31,8 @@ pb5 (2026-12-04, guard clean): y1 +100000 4096/4096 (another shader's tail is no
 with no tail at all is accepted and runs), y4 +100000 4096/4096 (words 0x50..0x6f do not matter), y3 2048/4096 (the
 state's local size, word 0x38, drives the launch: 32 threads per group ran half the grid). A compute pipeline binary
 is therefore `NVDANVVM` + NVuc + the 748-byte state with our workgroup size, with no GLVC.
+
+pb6 (`make_z.sh`): z1 is built entirely in the cloud from a kernel the Mac never compiled (`inj.ll` with +200000),
+compiled on the CPU by NVIDIA's compiler and wrapped by `pb_blob.py build` (x1's state template, local size 64, no
+GLVC). The CPU NVuc of pb3's kernel equals the Mac's after normalization, and equals the NVuc inside the driver's
+export. Expected: g*3 + 1 + 200000 in 4096/4096 (`pb-blob-run.sh pb6 60 z1:200000`).
