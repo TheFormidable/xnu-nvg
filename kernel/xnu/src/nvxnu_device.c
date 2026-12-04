@@ -226,11 +226,14 @@ static int start_device(nvxnu_gpu_t *g)
         nvxnu_kpi_irq_enable(g->irq);
     }
 
+    nvxnu_kpi_crumb("gpu-init", (long long)nv->pci_info.device_id);  /* K1: before the GSP is booted */
     if (!rm_init_adapter(NULL, nv)) {
         NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "rm_init_adapter failed, device minor number %u\n", g->minor);
+        nvxnu_kpi_crumb("gpu-init-failed", g->minor);
         rc = -NVXNU_EIO;
         goto failed;
     }
+    nvxnu_kpi_crumb("gpu-init-ok", g->minor);
     (void)rm_get_gpu_uuid_raw(NULL, nv);  /* cache the UUID for later callers */
     nv->flags |= NV_FLAG_INITIALIZED;
     rm_request_dnotifier_state(NULL, nv);
@@ -260,6 +263,7 @@ static void stop_device(nvxnu_gpu_t *g)
 
     if (!(nv->flags & NV_FLAG_INITIALIZED))
         return;  /* start failed, the GPU was excluded, or it was never opened */
+    nvxnu_kpi_crumb("gpu-stop", g->minor);
     rm_ref_dynamic_power(NULL, nv, NV_DYNAMIC_PM_FINE);
     if (!nv->removed) {
         if (nv->flags & NV_FLAG_PERSISTENT_SW_STATE)

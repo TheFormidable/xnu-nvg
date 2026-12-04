@@ -67,6 +67,13 @@ void nvxnu_caps_fini(void);
 struct nvxnu_map_range;
 NV_STATUS nvxnu_alloc_ranges(void *alloc, NvU64 first, NvU64 count, struct nvxnu_map_range *out, NvU32 *n, int *cache);
 
+/* Firmware (nvxnu_firmware.c, D-K20): NVIDIA's 620.70.06 files, read from this directory and checked by size and
+ * SHA-1 against what NVIDIA's package ships. */
+#define NVXNU_FW_DIR "/Library/Application Support/xnu-nvg/firmware/620.70.06/"
+struct nvxnu_fw_file { const char *name; unsigned int size; const char *sha1; };
+const struct nvxnu_fw_file *nvxnu_fw_lookup(const char *name);  /* NULL: not in NVIDIA's package */
+int nvxnu_fw_matches(const struct nvxnu_fw_file *f, const void *data, unsigned int size);
+
 /* Shared busy/sleep delay with Linux's nv_sleep_ms semantics. */
 int nvxnu_sleep_ms(unsigned int ms);  /* 0 ok, -1 over the ISR limit */
 

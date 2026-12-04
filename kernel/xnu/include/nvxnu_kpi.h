@@ -170,9 +170,21 @@ const char *nvxnu_kpi_os_version_string(void);
  * layout when there is one, else 0. */
 int   nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsigned int *height,
                              unsigned int *depth, unsigned int *pitch);
-/* --- firmware files shipped in the kext bundle's Resources: thread context, may block ------------------------ */
-int   nvxnu_kpi_firmware_load(const char *name, const void **data, unsigned int *size, void **handle); /* 0 ok */
-void  nvxnu_kpi_firmware_release(void *handle);
+/* --- files on disk (K1, D-K20): read whole on a kernel thread of the layer's own, with the kernel's credentials, so
+ * the calling process's sandbox plays no part. Thread context, may block. 0 ok, else a positive errno; EFBIG when the
+ * file is larger than max. The bytes stay valid until nvxnu_kpi_file_release(handle). -------------------------- */
+int   nvxnu_kpi_file_read(const char *path, unsigned long long max, const void **data, unsigned int *size,
+                          void **handle);
+void  nvxnu_kpi_file_release(void *handle);
+void  nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[20]);
+
+/* --- K1 (D-K21): the boot-arg gate and the persistent breadcrumbs ------------------------------------------- */
+/* xnvg=<level> in boot-args: 0 or absent, the kext stays inert (no module start, no match); 1, it claims the GPU
+ * and probes it, and the GPU is initialised on the first open of a GPU connection, never during boot. */
+int   nvxnu_kpi_k1_level(void);
+/* One step reached: logged, kept as the service's "xnvg-crumb" property and, with xnvgcrumb=1, written to NVRAM
+ * (xnvg-crumb) and synced at once, so the last step before a hang survives the reset. Thread context. */
+void  nvxnu_kpi_crumb(const char *stage, long long value);
 
 /* --- configuration ---------------------------------------------------------------------------------------- */
 int  nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size);  /* 1 when present */

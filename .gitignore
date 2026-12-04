@@ -10,3 +10,4 @@ vendor-local/
 *.run.part
 s145/runs/
 render-out/
+kernel/k1/runs/

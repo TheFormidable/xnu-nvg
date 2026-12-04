@@ -18,16 +18,25 @@ static pthread_mutex_t lifecycle=PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t diagnostic=PTHREAD_MUTEX_INITIALIZER;
 static struct nvg_nvrm_stats stats;
 static int active;
-/* The kernel is reached through the RMT adapter fable-v0 (native/rmt_fable.c, include/rmt_abi.h): connections,
- * client index, events and every selector-1 escape, which the adapter checks against the RMT allowlist before the
- * kernel sees it. Selector 7 and the token mappings (clientMemoryForType, selector 8) are still called here. */
+/* The kernel is reached through an RMT adapter (include/rmt_abi.h): fable-v0 (native/rmt_fable.c, the fork's NVRM)
+ * or, in the K1 boot where our own kernel owns the GPU, xnvg-v1 (native/rmt_xnvg.c, XnuNvgRM). The choice is made
+ * once per backend start from which service is registered; nothing else changes. Connections, client index, events,
+ * mappings and every escape go through the adapter, which checks the RMT allowlist before the kernel sees it. Only
+ * the fork's surface-share escapes (R9) bypass it, and they exist only with fable-v0. */
+static const struct rmt_adapter *rmt=&rmt_fable_v0;
+static int (*rmt_caps_word)(void*,uintptr_t,uint64_t*)=rmt_fable_caps_word;
+static void select_adapter(void){
+    if(rmt_xnvg_present()){rmt=&rmt_xnvg_v1;rmt_caps_word=rmt_xnvg_caps_word;}
+    else{rmt=&rmt_fable_v0;rmt_caps_word=rmt_fable_caps_word;}
+}
+const char *nvg_nvrm_adapter_name(void){return rmt->name;}
 static void io_status(uint32_t status){
     pthread_mutex_lock(&diagnostic);stats.last_io_status=status;pthread_mutex_unlock(&diagnostic);
 }
 static int rm_escape(uintptr_t cookie,uint32_t escape,const void *in,void *out,size_t size){
     struct rmt_fable_ctx f={0};
     if(in!=out)memcpy(out,in,size);
-    int rc=rmt_fable_v0.rm(&f,cookie,escape,out,size);
+    int rc=rmt->rm(&f,cookie,escape,out,size);
     if(rc){io_status(f.status);return 5;}
     return 0;
 }
@@ -44,7 +53,7 @@ static void record(unsigned operation,int ok,uint32_t status){
 static int open_type(unsigned type,uintptr_t *out){
     if(geteuid()==0){record(0,0,0);return 13;}
     struct rmt_fable_ctx f={0};
-    int rc=rmt_fable_v0.open(&f,(int)type,out);
+    int rc=rmt->open(&f,(int)type,out);
     if(rc){record(0,0,f.status);return rc==ENODEV?19:13;}
     record(0,1,0);return 0;
 }
@@ -53,7 +62,7 @@ static int open_device(void *ctx,uintptr_t *out){(void)ctx;return open_type(1,ou
 static int query_index(void *ctx,uintptr_t cookie,uint32_t *out){
     (void)ctx;
     struct rmt_fable_ctx f={0};
-    if(rmt_fable_v0.client_index(&f,cookie,out)){io_status(f.status);return 5;}
+    if(rmt->client_index(&f,cookie,out)){io_status(f.status);return 5;}
     return 0;
 }
 /* This profile uses unbound client indices in a dedicated process.
@@ -80,6 +89,7 @@ static int native_va_dup(void *ctx,uintptr_t cookie,struct nvg_dup55 *arg){
 /* NVRM's surface share escapes (rm_root.h): only SURF_VRAM and SURF_DIRTY, the struct as VFD built it. */
 static int native_surf_share(void *ctx,uintptr_t cookie,uint32_t escape,struct nvg_surf_share *arg){
     (void)ctx;
+    if(rmt!=&rmt_fable_v0)return 95;   /* R9 exists only in the fork's kext */
     if(escape!=NVG_ESC_SURF_VRAM&&escape!=NVG_ESC_SURF_DIRTY)return 95;
     if(arg->version!=NVG_SURF_SHARE_VERSION)return 22;
     const uint64_t command=escape;
@@ -124,7 +134,7 @@ static int free_root(void *ctx,uintptr_t cookie,struct nvg_rm_free *arg){
 static int query_caps(void *ctx,uintptr_t cookie,uint64_t *out){
     (void)ctx;
     uint64_t word=0;struct rmt_fable_ctx f={0};
-    if(rmt_fable_caps_word(&f,cookie,&word)){record(1,0,f.status);return 5;}
+    if(rmt_caps_word(&f,cookie,&word)){record(1,0,f.status);return 5;}
     *out=word;record(1,1,0);return 0;
 }
 static int query_version(void *ctx,uintptr_t cookie,struct nvg_rm_version *out){
@@ -144,7 +154,7 @@ static int query_card(void *ctx,uintptr_t cookie,struct nvg_rm_card *out){
 static void close_control(void *ctx,uintptr_t cookie){
     (void)ctx;
     struct rmt_fable_ctx f={0};
-    int rc=rmt_fable_v0.close(&f,cookie);
+    int rc=rmt->close(&f,cookie);
     record(2,rc==0,f.status);
 }
 static int map_escape(io_connect_t conn,uint64_t command,const void *in,void *out,size_t size){
@@ -156,14 +166,14 @@ static void map_error(kern_return_t kr){
 /* Token mappings go through fable-v0 (RMT R5): the adapter checks the size and undoes a mapping of any other size. */
 static int token_map(uintptr_t conn,uint32_t token,uint64_t bytes,uint32_t flags,uint64_t *address,uint32_t *status){
     struct rmt_fable_ctx f={0};
-    int rc=rmt_fable_v0.map(&f,conn,token,bytes,flags,address);
+    int rc=rmt->map(&f,conn,token,bytes,flags,address);
     if(status)*status=f.status;
     if(rc){if(f.status)map_error(f.status);return rc==EOPNOTSUPP?95:5;}
     return 0;
 }
 static int token_unmap(uintptr_t conn,uint32_t token,uint64_t address,uint64_t bytes){
     struct rmt_fable_ctx f={0};
-    if(rmt_fable_v0.unmap(&f,conn,token,address,bytes)){map_error(f.status);return 5;}
+    if(rmt->unmap(&f,conn,token,address,bytes)){map_error(f.status);return 5;}
     return 0;
 }
 /* The same Fable token mapping protocol used by the verified map-only
@@ -662,7 +672,7 @@ static int native_event_wait(void *ctx,uintptr_t cookie,uint32_t seen,uint32_t u
     if(us>NVG_EVENT_WAIT_MAX_US)return 22;
     struct rmt_fable_ctx f={0};
     uint32_t count=0,reason=0;
-    if(rmt_fable_v0.event_wait(&f,cookie,seen,us,&count,&reason)){io_status(f.status);return 5;}
+    if(rmt->event_wait(&f,cookie,seen,us,&count,&reason)){io_status(f.status);return 5;}
     *out=(uint64_t)count|((uint64_t)reason<<32);return 0;
 }
 static int start_backend(int registration,int roots){
@@ -670,6 +680,7 @@ static int start_backend(int registration,int roots){
     pthread_mutex_lock(&lifecycle);
     int rc=16;
     if(!active){
+        select_adapter();
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
         rc=nvg_vfd_init_dma(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL,roots>=2?query_gpu_info:NULL,roots>=3?memory_roundtrip:NULL,roots==4?bind_dma:NULL,roots==4?unbind_dma:NULL);
@@ -720,4 +731,5 @@ int nvg_nvrm_stats(struct nvg_nvrm_stats *out){
     if(!out)return 22;
     memset(out,0,sizeof(*out));return 0;
 }
+const char *nvg_nvrm_adapter_name(void){return "none";}
 #endif

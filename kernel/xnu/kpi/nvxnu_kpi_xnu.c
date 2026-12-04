@@ -23,6 +23,11 @@
 #include <libkern/OSKextLib.h>
 #include <mach/vm_param.h>
 #include <pexpert/pexpert.h>
+#include <sys/vnode.h>
+#include <sys/fcntl.h>
+#include <sys/errno.h>
+#include <sys/uio.h>
+#include <libkern/crypto/sha1.h>
 #include <stdarg.h>
 #include "nvxnu_kpi.h"
 
@@ -435,109 +440,196 @@ unsigned long long nvxnu_kpi_thread_id(void) { return (unsigned long long)thread
 /* --- platform: the kernel's version banner ("Darwin Kernel Version ...") ------------------------------------- */
 const char *nvxnu_kpi_os_version_string(void) { return version; }
 
-/* --- firmware: OSKextRequestResource reads <bundle>/Contents/Resources/<name> in user space and hands the bytes to
- * a callback; they live only during the callback, so they are copied. The caller waits, with a time limit, because
- * the request needs the kext management daemon. ------------------------------------------------------------- */
+/* --- files on disk (K1, D-K20): the RM's firmware. A kext that OpenCore injects has no bundle on disk, so the kext
+ * daemon cannot hand it resources (OSKextRequestResource, K0e); the files are read from the disk instead, as Linux's
+ * request_firmware reads its directory. The read runs on a kernel thread of its own: the kernel's credentials, not
+ * those of the process whose open started the GPU, so its sandbox cannot refuse it. The caller waits with a limit;
+ * the request is shared by both sides and the last one to let go frees it, so a late reader never writes into freed
+ * memory. ------------------------------------------------------------------------------------------------- */
 
-#define NVXNU_FW_TIMEOUT_S 60
+#define NVXNU_FILE_TIMEOUT_S 120
+#define NVXNU_FILE_CHUNK     (1u << 20)
 
-struct nvxnu_fw_req {
-    IOLock      *lock;
-    int          done;
-    OSReturn     result;
+struct nvxnu_file {
     void        *data;
     unsigned int size;
 };
 
-struct nvxnu_fw {
-    void        *data;
-    unsigned int size;
+struct nvxnu_file_req {
+    IOLock            *lock;
+    volatile SInt32    refs;    /* the waiter and the reader */
+    int                done;
+    int                err;
+    char               path[256];
+    unsigned long long max;
+    void              *data;
+    unsigned int       size;
 };
 
-static void nvxnu_fw_callback(OSKextRequestTag tag, OSReturn result, const void *data, uint32_t size, void *context)
+static void nvxnu_file_req_put(struct nvxnu_file_req *r)
 {
-    struct nvxnu_fw_req *r = context;
-    void *copy = NULL;
+    if (OSDecrementAtomic(&r->refs) != 1)
+        return;
+    if (r->data != NULL)  /* the waiter gave up before the bytes arrived */
+        IOFree(r->data, r->size);
+    IOLockFree(r->lock);
+    IOFree(r, sizeof(*r));
+}
 
-    (void)tag;
-    if (result == kOSReturnSuccess && data != NULL && size != 0) {
-        copy = IOMalloc(size);
-        if (copy != NULL)
-            memcpy(copy, data, size);
-        else
-            result = kOSReturnError;
+static int nvxnu_file_read_now(const char *path, unsigned long long max, void **out, unsigned int *out_size)
+{
+    vfs_context_t ctx = vfs_context_create(NULL);
+    vnode_t vp = NULLVP;
+    struct vnode_attr va;
+    unsigned long long size, off = 0;
+    void *buf = NULL;
+    int err;
+
+    if (ctx == NULL)
+        return ENOMEM;
+    err = vnode_open(path, FREAD | O_NOFOLLOW, 0, 0, &vp, ctx);
+    if (err != 0)
+        goto out;
+    if (!vnode_isreg(vp)) {
+        err = EINVAL;
+        goto close;
     }
+    VATTR_INIT(&va);
+    VATTR_WANTED(&va, va_data_size);
+    err = vnode_getattr(vp, &va, ctx);
+    if (err != 0)
+        goto close;
+    size = va.va_data_size;
+    if (size == 0 || size > max || size > 0x7fffffffull) {
+        err = size == 0 ? EINVAL : EFBIG;
+        goto close;
+    }
+    buf = IOMalloc((vm_size_t)size);
+    if (buf == NULL) {
+        err = ENOMEM;
+        goto close;
+    }
+    while (off < size) {
+        int chunk = (int)((size - off) < NVXNU_FILE_CHUNK ? (size - off) : NVXNU_FILE_CHUNK);
+        int resid = 0;
+
+        err = vn_rdwr(UIO_READ, vp, (caddr_t)buf + off, chunk, (off_t)off, UIO_SYSSPACE, 0, vfs_context_ucred(ctx),
+                      &resid, vfs_context_proc(ctx));
+        if (err == 0 && resid == chunk)
+            err = EIO;  /* the file is shorter than its size said */
+        if (err != 0)
+            break;
+        off += (unsigned long long)(chunk - resid);
+    }
+    if (err == 0) {
+        *out = buf;
+        *out_size = (unsigned int)size;
+        buf = NULL;
+    }
+close:
+    vnode_close(vp, FREAD, ctx);
+out:
+    if (buf != NULL)
+        IOFree(buf, (vm_size_t)size);
+    vfs_context_rele(ctx);
+    return err;
+}
+
+static void nvxnu_file_reader(void *p)
+{
+    struct nvxnu_file_req *r = p;
+    void *data = NULL;
+    unsigned int size = 0;
+    int err = nvxnu_file_read_now(r->path, r->max, &data, &size);
+
     IOLockLock(r->lock);
-    r->result = (result == kOSReturnSuccess && copy == NULL) ? kOSReturnError : result;
-    r->data = copy;
+    r->err = err;
+    r->data = data;
     r->size = size;
     r->done = 1;
     IOLockWakeup(r->lock, r, false);
     IOLockUnlock(r->lock);
+    nvxnu_file_req_put(r);
 }
 
-int nvxnu_kpi_firmware_load(const char *name, const void **data, unsigned int *size, void **handle)
+int nvxnu_kpi_file_read(const char *path, unsigned long long max, const void **data, unsigned int *size, void **handle)
 {
-    struct nvxnu_fw_req *r = IOMalloc(sizeof(*r));
-    struct nvxnu_fw *fw = NULL;
-    OSKextRequestTag tag;
+    struct nvxnu_file_req *r;
+    struct nvxnu_file *f;
     uint64_t deadline;
-    int ok = 0;
+    int err;
 
+    if (strlen(path) >= sizeof(r->path))
+        return ENAMETOOLONG;
+    r = IOMalloc(sizeof(*r));
     if (r == NULL)
-        return -1;
+        return ENOMEM;
     bzero(r, sizeof(*r));
     r->lock = IOLockAlloc();
     if (r->lock == NULL) {
         IOFree(r, sizeof(*r));
-        return -1;
+        return ENOMEM;
     }
-    if (OSKextRequestResource(OSKextGetCurrentIdentifier(), name, nvxnu_fw_callback, r, &tag) != kOSReturnSuccess) {
-        IOLockFree(r->lock);
-        IOFree(r, sizeof(*r));
-        return -1;
+    strlcpy(r->path, path, sizeof(r->path));
+    r->max = max;
+    r->refs = 2;
+    if (nvxnu_kpi_thread_start(nvxnu_file_reader, r) != 0) {
+        r->refs = 1;
+        nvxnu_file_req_put(r);
+        return ENOMEM;
     }
-    clock_interval_to_deadline(NVXNU_FW_TIMEOUT_S, NSEC_PER_SEC, &deadline);
+    clock_interval_to_deadline(NVXNU_FILE_TIMEOUT_S, NSEC_PER_SEC, &deadline);
     IOLockLock(r->lock);
-    while (!r->done) {
-        if (IOLockSleepDeadline(r->lock, r, deadline, THREAD_UNINT) == THREAD_TIMED_OUT && !r->done) {
-            void *ctx = NULL;
-            IOLockUnlock(r->lock);
-            if (OSKextCancelRequest(tag, &ctx) == kOSReturnSuccess) {
-                /* cancelled before the callback ran: it never will */
-                IOLockFree(r->lock);
-                IOFree(r, sizeof(*r));
-                return -1;
-            }
-            IOLockLock(r->lock);  /* the callback is running or ran: wait for it */
-            deadline = 0;
-        }
-        if (deadline == 0 && !r->done)
-            IOLockSleep(r->lock, r, THREAD_UNINT);
+    while (!r->done)
+        if (IOLockSleepDeadline(r->lock, r, deadline, THREAD_UNINT) == THREAD_TIMED_OUT)
+            break;
+    if (!r->done) {
+        IOLockUnlock(r->lock);
+        nvxnu_file_req_put(r);  /* the reader frees what it read */
+        return ETIMEDOUT;
+    }
+    err = r->err;
+    f = err == 0 ? IOMalloc(sizeof(*f)) : NULL;
+    if (f != NULL) {
+        f->data = r->data;
+        f->size = r->size;
+        r->data = NULL;
+    } else if (err == 0) {
+        err = ENOMEM;
     }
     IOLockUnlock(r->lock);
-
-    if (r->result == kOSReturnSuccess && r->data != NULL)
-        fw = IOMalloc(sizeof(*fw));
-    if (fw != NULL) {
-        fw->data = r->data;
-        fw->size = r->size;
-        *data = fw->data;
-        *size = fw->size;
-        *handle = fw;
-        ok = 1;
-    } else if (r->data != NULL) {
-        IOFree(r->data, r->size);
-    }
-    IOLockFree(r->lock);
-    IOFree(r, sizeof(*r));
-    return ok ? 0 : -1;
+    nvxnu_file_req_put(r);
+    if (err != 0)
+        return err;
+    *data = f->data;
+    *size = f->size;
+    *handle = f;
+    return 0;
 }
 
-void nvxnu_kpi_firmware_release(void *handle)
+void nvxnu_kpi_file_release(void *handle)
 {
-    struct nvxnu_fw *fw = handle;
+    struct nvxnu_file *f = handle;
 
-    IOFree(fw->data, fw->size);
-    IOFree(fw, sizeof(*fw));
+    IOFree(f->data, f->size);
+    IOFree(f, sizeof(*f));
+}
+
+void nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[20])
+{
+    SHA1_CTX c;
+
+    SHA1Init(&c);
+    SHA1Update(&c, data, size);
+    SHA1Final(digest, &c);
+}
+
+/* --- K1 (D-K21): xnvg=<level>; numeric, so PE_parse_boot_argn stores it as an int ------------------------- */
+int nvxnu_kpi_k1_level(void)
+{
+    int level = 0;
+
+    if (!PE_parse_boot_argn("xnvg", &level, sizeof(level)) || level < 0)
+        return 0;
+    return level;
 }

@@ -11,6 +11,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
+#include <errno.h>
 #include <time.h>
 #include <unistd.h>
 #include "nvxnu_kpi.h"
@@ -399,11 +401,13 @@ unsigned long long nvxnu_kpi_thread_id(void) { return (unsigned long long)gettid
 int nvxnu_kpi_is_notebook(void) { return nvxnu_host_notebook; }
 const char *nvxnu_kpi_os_version_string(void) { return "host conformance"; }
 
-/* --- boot console and firmware: what the test sets --- */
+/* --- boot console and files: what the test sets --- */
 unsigned long long nvxnu_host_console_phys;  /* 0: no boot console */
-const char *nvxnu_host_firmware_name;        /* the one resource name that "exists" */
-static const unsigned char host_fw_bytes[16] = "NVFW-host-test!";
-int nvxnu_host_firmware_loaded;
+const char *nvxnu_host_fw_dir;               /* host directory standing in for NVXNU_FW_DIR; NULL: no files */
+int nvxnu_host_files_live;
+int nvxnu_host_k1_level;
+char nvxnu_host_last_crumb[96];
+int nvxnu_host_crumbs;
 
 int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsigned int *height,
                            unsigned int *depth, unsigned int *pitch)
@@ -414,16 +418,89 @@ int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsign
     return 1;
 }
 
-int nvxnu_kpi_firmware_load(const char *name, const void **data, unsigned int *size, void **handle)
+/* The layer always asks under "/Library/Application Support/xnu-nvg/firmware/<version>/": only the file name is kept
+ * and looked up in nvxnu_host_fw_dir. Same errors as the XNU side: ENOENT, EFBIG over max, EINVAL when empty. */
+int nvxnu_kpi_file_read(const char *path, unsigned long long max, const void **data, unsigned int *size, void **handle)
 {
-    if (nvxnu_host_firmware_name == NULL || strcmp(name, nvxnu_host_firmware_name) != 0)
-        return -1;
-    *data = host_fw_bytes; *size = sizeof(host_fw_bytes); *handle = (void *)host_fw_bytes;
-    nvxnu_host_firmware_loaded++;
+    const char *base = strrchr(path, '/');
+    char host[1024];
+    FILE *f;
+    long n;
+    void *buf;
+
+    if (nvxnu_host_fw_dir == NULL || base == NULL)
+        return ENOENT;
+    snprintf(host, sizeof(host), "%s/%s", nvxnu_host_fw_dir, base + 1);
+    f = fopen(host, "rb");
+    if (f == NULL)
+        return ENOENT;
+    fseek(f, 0, SEEK_END);
+    n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (n <= 0 || (unsigned long long)n > max) {
+        fclose(f);
+        return n <= 0 ? EINVAL : EFBIG;
+    }
+    buf = malloc((size_t)n);
+    if (buf == NULL || fread(buf, 1, (size_t)n, f) != (size_t)n) {
+        free(buf);
+        fclose(f);
+        return EIO;
+    }
+    fclose(f);
+    *data = buf; *size = (unsigned int)n; *handle = buf;
+    nvxnu_host_files_live++;
     return 0;
 }
 
-void nvxnu_kpi_firmware_release(void *handle) { if (handle == host_fw_bytes) nvxnu_host_firmware_loaded--; }
+void nvxnu_kpi_file_release(void *handle) { free(handle); nvxnu_host_files_live--; }
+
+/* SHA-1 (FIPS 180-4), the host stand-in for libkern's SHA1Init/Update/Final. */
+static uint32_t rol32(uint32_t x, int n) { return (x << n) | (x >> (32 - n)); }
+void nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[20])
+{
+    uint32_t h[5] = { 0x67452301u, 0xefcdab89u, 0x98badcfeu, 0x10325476u, 0xc3d2e1f0u };
+    const unsigned char *p = data;
+    unsigned long long bits = (unsigned long long)size * 8;
+    unsigned long long total = ((unsigned long long)size + 9 + 63) / 64 * 64, off;
+    unsigned char blk[64];
+    uint32_t w[80];
+    int i;
+
+    for (off = 0; off < total; off += 64) {
+        for (i = 0; i < 64; i++) {
+            unsigned long long k = off + (unsigned long long)i;
+            blk[i] = k < size ? p[k] : k == size ? 0x80 : 0;
+            if (k >= total - 8)
+                blk[i] = (unsigned char)(bits >> (8 * (total - 1 - k)));
+        }
+        for (i = 0; i < 16; i++)
+            w[i] = (uint32_t)blk[4 * i] << 24 | (uint32_t)blk[4 * i + 1] << 16 | (uint32_t)blk[4 * i + 2] << 8 | blk[4 * i + 3];
+        for (i = 16; i < 80; i++)
+            w[i] = rol32(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+        uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
+        for (i = 0; i < 80; i++) {
+            uint32_t fn, k;
+            if (i < 20)      { fn = (b & c) | (~b & d);          k = 0x5a827999u; }
+            else if (i < 40) { fn = b ^ c ^ d;                   k = 0x6ed9eba1u; }
+            else if (i < 60) { fn = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdcu; }
+            else             { fn = b ^ c ^ d;                   k = 0xca62c1d6u; }
+            uint32_t t = rol32(a, 5) + fn + e + k + w[i];
+            e = d; d = c; c = rol32(b, 30); b = a; a = t;
+        }
+        h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e;
+    }
+    for (i = 0; i < 20; i++)
+        digest[i] = (unsigned char)(h[i / 4] >> (24 - 8 * (i % 4)));
+}
+
+int nvxnu_kpi_k1_level(void) { return nvxnu_host_k1_level; }
+
+void nvxnu_kpi_crumb(const char *stage, long long value)
+{
+    snprintf(nvxnu_host_last_crumb, sizeof(nvxnu_host_last_crumb), "%s %lld", stage, value);
+    nvxnu_host_crumbs++;
+}
 
 /* --- memory: host stand-ins. "Physical" is the host address (a fixture for the layer's bookkeeping, not RAM a device
  * could see); a mapping of pages is only possible when they are consecutive, which is what the tests use. ------- */

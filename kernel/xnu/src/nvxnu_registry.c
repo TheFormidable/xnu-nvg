@@ -49,6 +49,11 @@ NV_STATUS NV_API_CALL os_registry_init(void)
     if (NVreg_CoherentGPUMemoryMode != NULL)
         NVreg_EnableNUMA = (os_string_compare(NVreg_CoherentGPUMemoryMode, "driver") == 0) ? 0 : 1;
 
+    /* K1 (D-K21): with xnvg=1 the GPU is initialised on the first open of a GPU connection, by a process, after the
+     * boot has finished and every volume is mounted; never while macOS starts. */
+    if (nvxnu_kpi_k1_level() == 1)
+        NVreg_GpuInitOnProbe = NV_GPU_INIT_ON_PROBE_FORCE_OFF;
+
     rm_parse_option_string(NULL, NVreg_RegistryDwords);
     for (i = 0; (entry = &nv_parms[i])->name != NULL; i++)
         rm_write_registry_dword(NULL, NULL, entry->name, *entry->data);
