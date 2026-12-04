@@ -129,6 +129,10 @@ BAR1 vale para superficies pequeñas o de una sola vez. Las demás también irá
 tampoco tiene que esperar. Mientras tanto, el núcleo nvga mantiene la regla de que la copia válida de la CPU se
 conserva y solo hace page-off por desalojo o por un lock de lectura de la CPU.
 
+Repetido en el 12.º arranque K1 (kernel de NVGRM con UVM, 2026-12-04 20:56Z, Isaac con sudo): `nvga_ctl selftest`
+PASS con 0 fallos (40 MiB: page-on 1324 MiB/s, page-off 9 MiB/s, alloc 69 µs; grant, ajeno rechazado 0x80000003, DUP,
+DUP tras revoke 0x57), y `NVGAControlUserClient = 0` después.
+
 ### 7.1 El copy engine medido (12.º arranque K1, `bench/nvga_vkcopy.c` en ccb3a8d)
 
 Para medir el camino que usará D-A12 sin escribir todavía el canal de NVGA, se usó el ICD Vulkan propietario sobre
