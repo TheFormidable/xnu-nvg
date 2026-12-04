@@ -22,8 +22,12 @@ extern int nvxnu_host_superuser;
 extern unsigned int nvxnu_host_euid;
 extern const char *nvxnu_host_registry_dwords;
 extern unsigned char nvxnu_host_pci_cfg[4096];
+extern unsigned char nvxnu_host_bridge_cfg[4096];
+extern unsigned long long nvxnu_host_used_base[4], nvxnu_host_used_size[4];
 extern int nvxnu_host_pci_present, nvxnu_host_notebook;
 extern unsigned long long nvxnu_host_console_phys;
+extern unsigned long long nvxnu_host_range_phys[6], nvxnu_host_range_size[6];
+extern int nvxnu_host_console_mode, nvxnu_host_console_silenced, nvxnu_host_rmcons;
 extern const char *nvxnu_host_fw_dir;
 extern int nvxnu_host_files_live;
 extern char nvxnu_host_last_crumb[96];
@@ -479,6 +483,90 @@ int main(void)
         EXPECT(nv_pci_read_gpu_pdi_from_dvsec(&pnv, &pdi), NV_ERR_INVALID_OFFSET);
         memset(nvxnu_host_pci_cfg + 0x100, 0, 0xf00);
         EXPECT(nv_pci_read_gpu_pdi_from_dvsec(&pnv, &pdi), NV_ERR_NOT_SUPPORTED);  /* no extended capabilities */
+
+        /* D-K31: Resizable BAR (ext cap 0x15) as the RTX 5050 shows it: AER at 0x100 -> ReBAR at 0x134, two entries */
+        {
+            unsigned int sizes = 0, cur = 0;
+            cfg_put32(0x100, 0x0001u | (1u << 16) | (0x134u << 20));
+            cfg_put32(0x134, 0x0015u | (1u << 16));
+            cfg_put32(0x138, 0x3fc0u << 4);                         /* BAR0 entry: 64 MiB..8 GiB, not asked for */
+            cfg_put32(0x13c, 0u | (2u << 5) | (6u << 8));           /* BAR0, two resizable BARs, 64 MiB */
+            cfg_put32(0x140, 0x7fc0u << 4);                         /* BAR1 entry: 64 MiB..16 GiB */
+            cfg_put32(0x144, 1u | (6u << 8));                       /* BAR1 at 64 MiB */
+            CHECK(nvxnu_pci_rebar(h, 1, &sizes, &cur) && sizes == 0x7fc0u && cur == 6, "ReBAR entry of BAR1");
+            CHECK(!nvxnu_pci_rebar(h, 3, &sizes, &cur), "no ReBAR entry for BAR3");
+            memset(nvxnu_host_pci_cfg + 0x100, 0, 0xf00);
+            CHECK(!nvxnu_pci_rebar(h, 1, &sizes, &cur), "no ReBAR capability");
+        }
+
+        /* D-K32: BAR1 resized to 8 GiB and placed at xnvgbar1, BAR3 after it, the root port's window around them */
+        {
+            static unsigned char gpu[4096];
+            struct nvxnu_pci_info bi;
+            unsigned char *br = nvxnu_host_bridge_cfg;
+            NvU32 v;
+#define G32(a, o) ((NvU32)(a)[o] | (NvU32)(a)[(o) + 1] << 8 | (NvU32)(a)[(o) + 2] << 16 | (NvU32)(a)[(o) + 3] << 24)
+#define P32(a, o, x) do { (a)[o] = (unsigned char)(x); (a)[(o) + 1] = (unsigned char)((x) >> 8); \
+                          (a)[(o) + 2] = (unsigned char)((x) >> 16); (a)[(o) + 3] = (unsigned char)((x) >> 24); } while (0)
+            memset(gpu, 0, sizeof(gpu));
+            memset(br, 0, 4096);
+            memset(&bi, 0, sizeof(bi));
+            P32(gpu, 0x04, 0x0007u);
+            P32(gpu, 0x14, 0x4000000cu); P32(gpu, 0x18, 0x8u);           /* BAR1 0x840000000, 64-bit prefetchable */
+            P32(gpu, 0x1c, 0x4400000cu); P32(gpu, 0x20, 0x8u);           /* BAR3 0x844000000 */
+            P32(gpu, 0x100, 0x0001u | (1u << 16) | (0x134u << 20));
+            P32(gpu, 0x134, 0x0015u | (1u << 16));
+            P32(gpu, 0x138, 0x3fc0u << 4); P32(gpu, 0x13c, 1u | (1u << 5) | (6u << 8));  /* BAR1: 64 MiB..8 GiB, 64 MiB */
+            P32(br, 0x04, 0x0007u); P32(br, 0x0c, 0x00010000u);           /* type 1 header */
+            P32(br, 0x24, 0x45f14001u); P32(br, 0x28, 0x8u); P32(br, 0x2c, 0x8u);
+            bi.bar[0].phys = 0xf8000000ull; bi.bar[0].size = 64ull << 20;
+            bi.bar[1].phys = 0x840000000ull; bi.bar[1].size = 64ull << 20; bi.bar[1].flags = NVXNU_BAR_64 | NVXNU_BAR_PREFETCH;
+            bi.bar[3].phys = 0x844000000ull; bi.bar[3].size = 32ull << 20; bi.bar[3].flags = NVXNU_BAR_64 | NVXNU_BAR_PREFETCH;
+
+            CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull + (1ull << 30), 48) == -1, "misaligned base refused");
+            nvxnu_host_used_base[0] = 0x7d00000000ull; nvxnu_host_used_size[0] = 1u << 20;
+            CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 48) == -1 && G32(gpu, 0x18) == 8u,
+                  "range in use refused, nothing written");
+            nvxnu_host_used_size[0] = 0;
+            CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 36) == -1, "past the CPU's address bits");
+            CHECK(nvxnu_pci_place_bar1(gpu, NULL, &bi, 0x7c00000000ull, 48) == -1, "no bridge refused");
+            CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 48) == 1, "BAR1 placed");
+            v = G32(gpu, 0x13c);
+            CHECK(((v >> 8) & 0x3fu) == 13u, "ReBAR size 8 GiB");
+            CHECK(G32(gpu, 0x14) == 0 && G32(gpu, 0x18) == 0x7cu, "BAR1 at 0x7c00000000");
+            CHECK(G32(gpu, 0x1c) == 0 && G32(gpu, 0x20) == 0x7eu, "BAR3 at 0x7e00000000");
+            CHECK(G32(br, 0x28) == 0x7cu && G32(br, 0x2c) == 0x7eu && G32(br, 0x24) == 0x01f00000u, "bridge window");
+            CHECK((G32(gpu, 0x04) & 0xffffu) == 0x0007u, "command register as it was");
+            CHECK(bi.bar[1].phys == 0x7c00000000ull && bi.bar[1].size == (8ull << 30) && bi.bar[3].phys == 0x7e00000000ull,
+                  "probe sees the new BARs");
+            CHECK(nvxnu_host_range_phys[1] == 0x7c00000000ull && nvxnu_host_range_size[1] == (8ull << 30) &&
+                  nvxnu_host_range_phys[3] == 0x7e00000000ull && nvxnu_host_range_size[3] == (32ull << 20) &&
+                  nvxnu_host_range_size[0] == 0, "IODeviceMemory follows the moved BARs, BAR0 untouched (D-K35)");
+            CHECK(nvxnu_pci_bar1_translate(gpu, 0x840000000ull) == 0x7c00000000ull &&
+                  nvxnu_pci_bar1_translate(gpu, 0x840001000ull) == 0x7c00001000ull &&
+                  nvxnu_pci_bar1_translate(gpu, 0x844000000ull) == 0x844000000ull &&
+                  nvxnu_pci_bar1_translate(NULL, 0x840000000ull) == 0x840000000ull, "console follows the moved BAR1");
+            nvxnu_host_console_phys = 0x840000001ull;
+            CHECK(nvxnu_pci_bar1_console_follow(NULL) == 0 && nvxnu_host_console_phys == 0x840000001ull,
+                  "console stays when this device moved nothing");
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 2 && nvxnu_host_console_silenced == 1 &&
+                  nvxnu_host_console_phys == 0x840000001ull, "console silenced by default, address kept (D-K36)");
+            nvxnu_host_console_mode = 2;
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 1 && nvxnu_host_console_phys == 0x7c00000001ull,
+                  "xnvgcons=2: platform console moved with BAR1, flag bit kept (D-K34)");
+            nvxnu_host_console_mode = 0;
+            nvxnu_host_console_phys = 0x840000001ull;
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 0 && nvxnu_host_console_phys == 0x840000001ull &&
+                  nvxnu_host_console_silenced == 1, "xnvgcons=0: console left alone");
+            nvxnu_host_console_mode = 1;
+            nvxnu_host_console_phys = 0xd0000001ull;
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 0 && nvxnu_host_console_phys == 0xd0000001ull,
+                  "console elsewhere left alone");
+            nvxnu_host_console_phys = 0;
+            CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 48) == 0, "already 8 GiB: nothing to do");
+#undef G32
+#undef P32
+        }
         nvxnu_kpi_pci_release_all();
     }
 
@@ -518,6 +606,8 @@ int main(void)
         nvxnu_kpi_isr_enter();
         EXPECT(os_get_current_thread(&tid), NV_OK);
         CHECK(tid == 0 && os_is_isr() == NV_TRUE, "0 inside the ISR");
+        CHECK(os_get_cpu_number() == 0 && os_get_cpu_number() == 0,
+              "inside rm_isr the CPU number is the ISR slot, stable across migrations (D-K38)");
         nvxnu_kpi_isr_exit();
         CHECK(os_is_isr() == NV_FALSE, "not in the ISR");
         EXPECT(os_schedule(), NV_OK);
@@ -683,6 +773,13 @@ int main(void)
         nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
         CHECK(pa == 0xc0000000ull && w == 1920 && h == 1080 && d == 32 && pitch == 7680 && sz == 1080ull * 7680,
               "GOP console in BAR1");
+        nvxnu_host_console_phys = 0xc0000001ull;  /* x86 PE_Video: bit 0 flags a physical address (D-K34) */
+        nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
+        CHECK(pa == 0xc0000000ull && sz == 1080ull * 7680, "console flag bits masked: the RM sees its BAR1 base");
+        nvxnu_host_rmcons = 0;
+        nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
+        CHECK(pa == 0 && sz == 0, "xnvgrmcons=0: no console for the RM (D-K37)");
+        nvxnu_host_rmcons = -1;
         nvxnu_host_console_phys = 0;
     }
 
