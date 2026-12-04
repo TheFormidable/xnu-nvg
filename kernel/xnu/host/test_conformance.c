@@ -27,6 +27,7 @@ extern unsigned long long nvxnu_host_used_base[4], nvxnu_host_used_size[4];
 extern int nvxnu_host_pci_present, nvxnu_host_notebook;
 extern unsigned long long nvxnu_host_console_phys;
 extern unsigned long long nvxnu_host_range_phys[6], nvxnu_host_range_size[6];
+extern int nvxnu_host_console_mode, nvxnu_host_console_silenced;
 extern const char *nvxnu_host_fw_dir;
 extern int nvxnu_host_files_live;
 extern char nvxnu_host_last_crumb[96];
@@ -548,8 +549,16 @@ int main(void)
             nvxnu_host_console_phys = 0x840000001ull;
             CHECK(nvxnu_pci_bar1_console_follow(NULL) == 0 && nvxnu_host_console_phys == 0x840000001ull,
                   "console stays when this device moved nothing");
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 2 && nvxnu_host_console_silenced == 1 &&
+                  nvxnu_host_console_phys == 0x840000001ull, "console silenced by default, address kept (D-K36)");
+            nvxnu_host_console_mode = 2;
             CHECK(nvxnu_pci_bar1_console_follow(gpu) == 1 && nvxnu_host_console_phys == 0x7c00000001ull,
-                  "platform console moved with BAR1, flag bit kept (D-K34)");
+                  "xnvgcons=2: platform console moved with BAR1, flag bit kept (D-K34)");
+            nvxnu_host_console_mode = 0;
+            nvxnu_host_console_phys = 0x840000001ull;
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 0 && nvxnu_host_console_phys == 0x840000001ull &&
+                  nvxnu_host_console_silenced == 1, "xnvgcons=0: console left alone");
+            nvxnu_host_console_mode = 1;
             nvxnu_host_console_phys = 0xd0000001ull;
             CHECK(nvxnu_pci_bar1_console_follow(gpu) == 0 && nvxnu_host_console_phys == 0xd0000001ull,
                   "console elsewhere left alone");

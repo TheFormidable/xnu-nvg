@@ -220,9 +220,11 @@ static void place_bar1(void *os_device, struct nvxnu_pci_info *pi)
     nvxnu_kpi_crumb(rc == 1 ? "bar1-placed" : "bar1-left", rc);
     if (rc != 1)
         return;
-    rc = nvxnu_pci_bar1_console_follow(os_device);  /* D-K34 */
-    nv_printf(NV_DBG_ERRORS, "NVRM: boot console %s\n", rc == 1 ? "moved with BAR1" :
-              rc == 0 ? "not in the old BAR1 (or xnvgcons=0): left where it was" : "move refused by the platform");
+    rc = nvxnu_pci_bar1_console_follow(os_device);  /* D-K34/D-K36 */
+    nv_printf(NV_DBG_ERRORS, "NVRM: boot console %s\n",
+              rc == 2 ? "silenced until a framebuffer takes over (it sat in the old BAR1)" :
+              rc == 1 ? "moved with BAR1 (xnvgcons=2)" :
+              rc == 0 ? "not in the old BAR1 (or xnvgcons=0): left where it was" : "change refused by the platform");
     nvxnu_kpi_crumb("console-follow", rc);
 }
 
