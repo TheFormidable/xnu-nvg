@@ -378,6 +378,7 @@ static int gfx_draw(struct ctx *c, struct gfx *g, const char *ph, VkPipeline pip
     printf("\n");
     return ok == N ? 0 : 1;
 }
+#include "p17_sweep.c"
 static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDeviceMemoryProperties *mp, const struct pbfns *pb,
                int mode) {
     VkDevice dev = c->dev; VkResult r;
@@ -869,6 +870,13 @@ int main(int argc, char **argv) {
         msf_on.pNext = (void *)dci.pNext; dci.pNext = &msf_on;
         exts[nexts++] = "VK_EXT_mesh_shader"; dci.enabledExtensionCount = nexts;
     }
+    /* P17 (NVG_PB_GFX=8) only: dynamic rendering, and the core features its configurations use */
+    VkPhysicalDeviceDynamicRenderingFeatures drf_on = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES, NULL, VK_TRUE };
+    VkPhysicalDeviceFeatures cf_on = { 0 };
+    if (getenv("NVG_PB_GFX") && atoi(getenv("NVG_PB_GFX")) == 8) {
+        drf_on.pNext = (void *)dci.pNext; dci.pNext = &drf_on;
+        cf_on.independentBlend = cf_on.logicOp = cf_on.sampleRateShading = VK_TRUE; dci.pEnabledFeatures = &cf_on;
+    }
     struct ctx c = {0};
     if ((r = CreateDevice(pd, &dci, NULL, &c.dev)) || !c.dev) FAIL("vkCreateDevice %d", r);
     VkDevice dev = c.dev;
@@ -959,7 +967,7 @@ int main(int argc, char **argv) {
         have_donor = 1;
     }
     if (getenv("NVG_PB_GFX") && atoi(getenv("NVG_PB_GFX"))) {   /* pb12: graphics pipeline binaries only */
-        bad = p11(&c, GetDeviceProcAddr, &mp, &pbfn, atoi(getenv("NVG_PB_GFX")));
+        bad = atoi(getenv("NVG_PB_GFX")) == 8 ? p17(&c, GetDeviceProcAddr) : p11(&c, GetDeviceProcAddr, &mp, &pbfn, atoi(getenv("NVG_PB_GFX")));
         DestroyDevice(dev, NULL);
         printf("PB %s\n", bad ? "FAIL" : "PASS");
         return bad ? 1 : 0;

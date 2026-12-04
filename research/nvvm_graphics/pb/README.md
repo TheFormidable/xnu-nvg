@@ -198,3 +198,8 @@ under the hook with only the pipeline-state keys of the driver, drawn; then from
 
 pb31 result: PASS (dmt, emt, dmt2, emt2: 4096/4096; SUBSTITUTE model=5268 compile rc=0 with state(7 keys)). The exported
 mesh-1 binaries hold air2nvvm's NVuc (found in the inflated blob), and emt/emt2 drew from them with no hook and no SPIR-V.
+
+pb32 (`pb-gkey-run.sh --sweep pb32 60`, pb-sweep-run.sh, P17 in p17_sweep.c, NVG_PB_GFX=8): the pipeline-state sweep.
+35 graphics pipelines (dynamic rendering, created, not drawn) under the hook in capture mode, one piece of state varied
+each; tools/state_sweep.py runs/pb32 gives the state keys (fragmentOutputMask, dead outputs, blendOpt*, vertexMode and
+any other dp key that moves) per configuration: the rules NVGMetal needs to build a GLVC from a Metal pipeline descriptor.
