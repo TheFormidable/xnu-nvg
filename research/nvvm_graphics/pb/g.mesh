@@ -1,0 +1,13 @@
+#version 450
+#extension GL_EXT_mesh_shader : require
+// pb30 (P16): g.vert's fullscreen triangle from a mesh shader, for g.frag ((x + 64*y)*3 + 1 into the R32_UINT target).
+// Three threads write one vertex each and the first the primitive; the driver's own lowering of it (captured under the
+// air2nvvm hook) is the reference for translating Metal's mesh functions (set_position_mesh, set_index_mesh, ...).
+layout(local_size_x = 4) in;
+layout(triangles, max_vertices = 3, max_primitives = 1) out;
+void main() {
+  uint t = gl_LocalInvocationIndex;
+  SetMeshOutputsEXT(3, 1);
+  if (t < 3u) gl_MeshVerticesEXT[t].gl_Position = vec4(t == 1u ? 3.0 : -1.0, t == 2u ? 3.0 : -1.0, 0.0, 1.0);
+  if (t == 0u) gl_PrimitiveTriangleIndicesEXT[0] = uvec3(0u, 1u, 2u);
+}

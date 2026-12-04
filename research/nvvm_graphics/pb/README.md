@@ -178,3 +178,11 @@ tg0 (496d2670) 0.106 ms, tg1 (c1f9e608) 0.098 ms, tg2 (f6f4c1e1) 0.109 ms. Threa
 driver (word 31 the element stride, word 26 4), and 16- and 8-bit threadgroup stores by neighbouring threads into
 one word are exact (STS.U16 / STS.U8, no read-modify-write).
 
+pb30 (`pb-gkey-run.sh --mesh pb30 60`, pb-mesh-run.sh): the reference for native mesh. Metal's mesh functions
+(air.set_position_mesh, set_vertex_data_mesh, set_index_mesh, set_primitive_count_mesh) map onto NVIDIA's
+llvm.nvvm.write.attribute / write.mesh.index, but the CPU lowering cannot be the reference: its dp is all zero, and
+for a whole uvec3 of triangle indices it writes one byte at 4 + primitive (it also emits a vector-to-i8 constant cast
+LLVM 18/20 cannot read). P16 (NVG_PB_GFX=6) draws g.vert's triangle from a mesh shader (g.mesh) with g.frag on the
+RTX 5050, exports its binaries (the mesh key's slot) and draws again from them; m0 runs under the hook in capture
+mode, which saves the ICD's own GLVC of the mesh stage (the real dp template, index and attribute writes).
+

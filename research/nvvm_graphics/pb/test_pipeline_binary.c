@@ -346,7 +346,7 @@ struct pbfns { PFN_vkCreatePipelineBinariesKHR create; PFN_vkGetPipelineBinaryDa
  * re-created from the files, both stages with no module, drawn and checked: the binary format of a graphics pipeline */
 struct gfx { VkImage img; VkBuffer buf; uint32_t *ptr; VkRenderPass rp; VkFramebuffer fb; VkPipelineLayout pl;
              PFN_vkCmdBeginRenderPass begin; PFN_vkCmdEndRenderPass end; PFN_vkCmdDraw draw;
-             PFN_vkCmdCopyImageToBuffer copy; };
+             PFN_vkCmdCopyImageToBuffer copy; PFN_vkCmdDrawMeshTasksEXT mesh; /* P16: one mesh workgroup instead of draw */ };
 static int gfx_draw(struct ctx *c, struct gfx *g, const char *ph, VkPipeline pipe) {
     VkDevice dev = c->dev; VkResult r;
     memset(g->ptr, 0x5a, N * 4);
@@ -358,7 +358,7 @@ static int gfx_draw(struct ctx *c, struct gfx *g, const char *ph, VkPipeline pip
     VkRenderPassBeginInfo rbi = { VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO, NULL, g->rp, g->fb, { { 0, 0 }, { 64, N / 64 } }, 1, &cv };
     g->begin(cmd, &rbi, VK_SUBPASS_CONTENTS_INLINE);
     c->CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-    g->draw(cmd, 3, 1, 0, 0);
+    if (g->mesh) g->mesh(cmd, 1, 1, 1); else g->draw(cmd, 3, 1, 0, 0);
     g->end(cmd);
     VkBufferImageCopy cp = { 0, 0, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { 64, N / 64, 1 } };
     g->copy(cmd, g->img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, g->buf, 1, &cp);
@@ -387,6 +387,9 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     E(CmdEndRenderPass) E(CmdDraw) E(CmdCopyImageToBuffer)
     struct gfx g = { 0 };
     g.begin = CmdBeginRenderPass; g.end = CmdEndRenderPass; g.draw = CmdDraw; g.copy = CmdCopyImageToBuffer;
+    /* P16 (pb30, NVG_PB_GFX=6): P11/P12 with g.mesh in place of g.vert (VK_EXT_mesh_shader), binaries as mesh-<i> */
+    int meshm = mode == 6;
+    if (meshm) { mode = 1; if (!(g.mesh = (PFN_vkCmdDrawMeshTasksEXT)gdpa(dev, "vkCmdDrawMeshTasksEXT"))) FAIL("missing vkCmdDrawMeshTasksEXT"); }
     VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, N * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 0, 0, NULL };
     if (CreateBuffer(dev, &bi, NULL, &g.buf)) FAIL("P11 buffer");
     VkMemoryRequirements req; GetBufferMemoryRequirements(dev, g.buf, &req);
@@ -427,12 +430,13 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     int set3 = getenv("NVG_PB_GFX_SET") && atoi(getenv("NVG_PB_GFX_SET")) == 3;
     VkShaderModuleCreateInfo vci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, set3 ? sizeof g3v_spv : sizeof gv_spv,
                                      set3 ? g3v_spv : gv_spv };
+    if (meshm) { vci.codeSize = sizeof gm_spv; vci.pCode = gm_spv; }
     VkShaderModuleCreateInfo fci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, set3 ? sizeof g3f_spv : sizeof gf_spv,
                                      set3 ? g3f_spv : gf_spv };
     VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE;   /* mode 2: no module at all */
     if (mode != 2 && (CreateShaderModule(dev, &vci, NULL, &vs) || CreateShaderModule(dev, &fci, NULL, &fs))) FAIL("P11 shader modules");
     VkPipelineShaderStageCreateInfo st[2] = {
-        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_VERTEX_BIT, vs, "main", NULL },
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, meshm ? VK_SHADER_STAGE_MESH_BIT_EXT : VK_SHADER_STAGE_VERTEX_BIT, vs, "main", NULL },
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, fs, "main", NULL } };
     VkPipelineVertexInputStateCreateInfo vi = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
     VkPipelineInputAssemblyStateCreateInfo ia = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, NULL, 0,
@@ -449,6 +453,7 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
                                                VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR };
     VkGraphicsPipelineCreateInfo gpci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 2, st, &vi, &ia, NULL, &vps, &rs, &ms,
         NULL, &cb, NULL, g.pl, g.rp, 0, VK_NULL_HANDLE, -1 };
+    if (meshm) { gpci.pVertexInputState = NULL; gpci.pInputAssemblyState = NULL; }   /* mesh pipelines have neither */
     int bad = 0; uint32_t nb = 0; double t0;
     if (mode == 5) {
         /* P15 (pb26, NVG_PB_GFX=5): <gin>-0/-1 through nvg_s3_graphics_pipeline, twice (the second must reuse the cached
@@ -526,7 +531,7 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
         hex("P14 fragment key", donor_keys.key[NVG_S3_KEY_FRAGMENT], NVG_S3_KEY_SIZE);
         have_donor = 1; mode = 2;
     }
-    const char *gin = mode == 2 && getenv("NVG_PB_GFX_IN") ? getenv("NVG_PB_GFX_IN") : "gfx";   /* pb13: <prefix>-<i> */
+    const char *gin = meshm ? "mesh" : mode == 2 && getenv("NVG_PB_GFX_IN") ? getenv("NVG_PB_GFX_IN") : "gfx";   /* pb13: <prefix>-<i> */
     if (donate_like(dev, gdpa, "P12", NULL, &gpci)) FAIL("P12 donate_like");
     if (mode == 2) {   /* P12 alone, in a process that never compiled the shaders: the files of an earlier process */
         char path[600];
@@ -554,7 +559,7 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
         if ((r = pb->data(dev, &di, &key, &sz, NULL)) || !(data = malloc(sz)) || (r = pb->data(dev, &di, &key, &sz, data)))
             FAIL("P11 binary %u data %d", i, r);
         char kn[32], bn[32];
-        snprintf(kn, sizeof kn, "gfx-%u.key", i); snprintf(bn, sizeof bn, "gfx-%u.bin", i);
+        snprintf(kn, sizeof kn, "%s-%u.key", gin, i); snprintf(bn, sizeof bn, "%s-%u.bin", gin, i);
         printf("P11 binary %u ", i); hex("key", key.key, key.keySize);
         scan("P11 binary", data, sz);
         if (save(kn, key.key, key.keySize) || save(bn, data, sz)) FAIL("write %s", bn);
@@ -850,13 +855,19 @@ int main(int argc, char **argv) {
                                                           sof.shaderObject ? &sof_on : NULL, VK_TRUE };
     VkPhysicalDeviceMaintenance5FeaturesKHR m5_on = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR,
                                                       pbok ? (void *)&pbf_on : sof.shaderObject ? (void *)&sof_on : NULL, VK_TRUE };
-    const char *exts[3]; uint32_t nexts = 0;
+    const char *exts[4]; uint32_t nexts = 0;
     if (m5.maintenance5) exts[nexts++] = "VK_KHR_maintenance5";
     if (pbok) exts[nexts++] = "VK_KHR_pipeline_binary";
     if (sof.shaderObject) exts[nexts++] = "VK_EXT_shader_object";
     float prio = 1; VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, fam, 1, &prio };
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, m5.maintenance5 ? (void *)&m5_on : NULL, 0, 1, &qci, 0, NULL,
                                nexts, exts, NULL };
+    /* P16 (NVG_PB_GFX=6) only: VK_EXT_mesh_shader with meshShader, nothing else changes for the other phases */
+    VkPhysicalDeviceMeshShaderFeaturesEXT msf_on = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT, NULL, VK_FALSE, VK_TRUE };
+    if (getenv("NVG_PB_GFX") && atoi(getenv("NVG_PB_GFX")) == 6) {
+        msf_on.pNext = (void *)dci.pNext; dci.pNext = &msf_on;
+        exts[nexts++] = "VK_EXT_mesh_shader"; dci.enabledExtensionCount = nexts;
+    }
     struct ctx c = {0};
     if ((r = CreateDevice(pd, &dci, NULL, &c.dev)) || !c.dev) FAIL("vkCreateDevice %d", r);
     VkDevice dev = c.dev;
