@@ -65,7 +65,7 @@ visibleCaller (MetalTest's visible_function_table test).
 
 Window n19:
 
-    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n19l s145/air2nvvm-run.sh n19 900 --tests-only
+    s145/air2nvvm-run.sh n19 900 --variants n19l --splice state,local,layout --tests-only
 
 Window n19 (2026-12-04 04:51Z, 6684cd5): guard clean (WS 204, Xid 0), suite without FAIL, 80 substitutions, all
 rc=0, no .ips. visible_function_table PASS (two visible functions called through a table, 1024 exact) with our
@@ -102,7 +102,7 @@ functions from air2nvvm.
 
 Window n18:
 
-    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n18l s145/air2nvvm-run.sh n18 900 --tests-only
+    s145/air2nvvm-run.sh n18 900 --variants n18l --splice state,local,layout --tests-only
 
 Window n18 (2026-12-04 04:43Z, 042afba): guard clean (WS 204, Xid 0), suite without FAIL, 79 substitutions, all
 rc=0, no .ips. tessellation_quad PASS with all three of its functions from air2nvvm: tessFactors (#78, #83),
@@ -128,7 +128,7 @@ post-tessellation vertex shader the driver still compiles).
 
 Window n17:
 
-    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n17l s145/air2nvvm-run.sh n17 900 --tests-only
+    s145/air2nvvm-run.sh n17 900 --variants n17l --splice state,local,layout --tests-only
 
 ### Payload round 16 (texBufferRead)
 
@@ -142,7 +142,7 @@ n7g: 55 shaders ok, every other GLVC byte-identical. `n16l.map` is `n15l.map` pl
 
 Window n16:
 
-    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n16l s145/air2nvvm-run.sh n16 900 --tests-only
+    s145/air2nvvm-run.sh n16 900 --variants n16l --splice state,local,layout --tests-only
 
 Window n16 (2026-12-04 04:13Z, 219a18d; it includes round 15): guard clean, suite without FAIL, 76 substitutions, all
 rc=0. simd_permute_vote_quad passes with our simdOps (#37), simd_reduction_shuffle with our simdOracle, and the
@@ -162,7 +162,7 @@ else changed (n7g: 54 shaders ok, every other GLVC byte-identical). The hook's o
 
 Window n15:
 
-    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n15l s145/air2nvvm-run.sh n15 900 --tests-only
+    s145/air2nvvm-run.sh n15 900 --variants n15l --splice state,local,layout --tests-only
 
 ### Payload round 14 (argument buffers: textures and samplers they hold)
 
@@ -187,7 +187,7 @@ MetalTest's translator stores each handle as a 64-bit value whose low word is a 
 
 Window n14:
 
-    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n14l s145/air2nvvm-run.sh n14 900 --tests-only
+    s145/air2nvvm-run.sh n14 900 --variants n14l --splice state,local,layout --tests-only
 
 Window n14 (2026-12-04 04:08Z, 9e46c69): guard clean, Xid 0. Suite: 45 without FAIL (UNVERIFIED only because of the
 interposer) and 4 unsupported, the same as n13; 71 substitutions, all rc=0, argumentOracle among them (#11, 37 layout
@@ -221,8 +221,8 @@ dropped. With `nv.glv.accesschain._p4_i._p4_a0_i.3_i(heap, [0 x i32] undef, 0, i
 Window n13 (only after the SASS check above, as with every map):
 
     NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS="capture n13l" s145/air2nvvm-run.sh n13 900 --tests-only
-    AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n13s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
-    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n13l s145/air2nvvm-run.sh n13s 900 --scene-only \
+    s145/air2nvvm-run.sh n13s 900 --variants capture --scene-only --frames 600 --snapshot-frames 0,240,599
+    s145/air2nvvm-run.sh n13s 900 --variants n13l --splice state,local,layout --scene-only \
         --frames 600 --snapshot-frames 0,240,599 --reference $PWD/s145/runs/n13s-capture/report.json
 
 Window n13 (2026-12-04 03:50Z, 00844c8): guard clean.
@@ -309,8 +309,8 @@ Window n11:
     # 1. suite: dp/cgopts and record words ours, only pipeline state from the driver
     NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS="capture n11l" s145/air2nvvm-run.sh n11 900 --tests-only
     # 2. scene, against a driver reference of this window
-    AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n11s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
-    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n11l s145/air2nvvm-run.sh n11s 900 --scene-only \
+    s145/air2nvvm-run.sh n11s 900 --variants capture --scene-only --frames 600 --snapshot-frames 0,240,599
+    s145/air2nvvm-run.sh n11s 900 --variants n11l --splice state,local,layout --scene-only \
         --frames 600 --snapshot-frames 0,240,599 --reference $PWD/s145/runs/n11s-capture/report.json
 
 Expected: 45 of 45 and the scene with n10's PSNR, since the code is the same. Each substitution should log
@@ -369,11 +369,11 @@ capture with other layouts confirms them.
 Window n10:
 
     # 1. the whole suite and the scene as n9 (driver words), the layout's only compared: layout-check in the log
-    NVG_AIR2NVVM_SPLICE=dp,cgopts,opt,local,records,layout AIR2NVVM_VARIANTS="n9" s145/air2nvvm-run.sh n10c 900 --tests-only
+    s145/air2nvvm-run.sh n10c 900 --variants "n9" --splice dp,cgopts,opt,local,records,layout --tests-only
     # 2. every record word from the layout (no driver records), suite and scene
     NVG_AIR2NVVM_SPLICE=dp,cgopts,opt,local,layout AIR2NVVM_VARIANTS="capture n10l" s145/air2nvvm-run.sh n10l 900 --tests-only
-    AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n10s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
-    NVG_AIR2NVVM_SPLICE=dp,cgopts,opt,local,layout AIR2NVVM_VARIANTS=scene s145/air2nvvm-run.sh n10s 900 --scene-only \
+    s145/air2nvvm-run.sh n10s 900 --variants capture --scene-only --frames 600 --snapshot-frames 0,240,599
+    s145/air2nvvm-run.sh n10s 900 --variants scene --splice dp,cgopts,opt,local,layout --scene-only \
         --frames 600 --snapshot-frames 0,240,599 --reference $PWD/s145/runs/n10s-capture/report.json
 
 Expected: 45/45 in both suites (the two texture tests keep the driver's shader in run 2). Run 1 should log
@@ -438,9 +438,9 @@ Window n9:
     # 1. the suite with the full lowering dump, then the two fixes and everything
     NVG_AIR2NVVM_LOWERDUMP=1 AIR2NVVM_VARIANTS="capture vf compute2 n9" s145/air2nvvm-run.sh n9 900 --tests-only
     # 2. the scene with the driver's shaders (reference, baseline)
-    AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n9s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
+    s145/air2nvvm-run.sh n9s 900 --variants capture --scene-only --frames 600 --snapshot-frames 0,240,599
     # 3. the scene with every shader air2nvvm translates, against run 2
-    AIR2NVVM_VARIANTS=scene s145/air2nvvm-run.sh n9s 900 --scene-only --frames 600 --snapshot-frames 0,240,599 \
+    s145/air2nvvm-run.sh n9s 900 --variants scene --scene-only --frames 600 --snapshot-frames 0,240,599 \
         --reference $PWD/s145/runs/n9s-capture/report.json
 
 ### Payload round 8b (the opt-2 compiler crashes; not needed for window n8, which keeps 0abe958)
@@ -493,9 +493,9 @@ Window n8, in this order (every run keeps the WindowServer/NVRM guard of `metalt
     # 1. the suite: capture (with the lowering dump) and three substituted runs
     NVG_AIR2NVVM_LOWERDUMP=1 AIR2NVVM_VARIANTS="capture vf compute2 n8" s145/air2nvvm-run.sh n8 900 --tests-only
     # 2. the scene with the driver's shaders: the image reference and the performance baseline
-    AIR2NVVM_VARIANTS=capture s145/air2nvvm-run.sh n8s 900 --scene-only --frames 600 --snapshot-frames 0,240,599
+    s145/air2nvvm-run.sh n8s 900 --variants capture --scene-only --frames 600 --snapshot-frames 0,240,599
     # 3. the scene with sceneFragment and fullscreen from air2nvvm, compared with run 2
-    AIR2NVVM_VARIANTS=scene s145/air2nvvm-run.sh n8s 900 --scene-only --frames 600 --snapshot-frames 0,240,599 \
+    s145/air2nvvm-run.sh n8s 900 --variants scene --scene-only --frames 600 --snapshot-frames 0,240,599 \
         --reference $PWD/s145/runs/n8s-capture/report.json
     # 4. the ICD's capabilities for group E (read-only: no device, no submission)
     bash native/inproc/build_icd_caps.sh && build/icd_caps build/libnvg_vulkan.dylib > s145/runs/n8-icd-caps.json

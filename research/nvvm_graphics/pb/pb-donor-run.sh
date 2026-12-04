@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-donor-run.sh TAG [SECONDS] [DONOR_KEYS] : pb19, S3 keys donated by the driver
+# research/nvvm_graphics/pb/pb-donor-run.sh [--like] TAG [SECONDS] [DONOR_KEYS] : pb19, S3 keys donated by the driver
 # (native/inproc/nvg_s3_keys.c, P13). One process each, under the guard of guard.sh (exit 10 on any change):
 #   d1  NVG_PB_DONOR=1: donate the three keys (trivial compute and vertex+fragment pipelines, CAPTURE_DATA, exported,
 #       never run), write donor.keys; then m1 (s1's kernel) and m2 (z1's kernel, all air2nvvm, +200000) with the donor
@@ -19,6 +19,7 @@
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb
+[ "${1:-}" = --like ] && { LIKE=1; shift; }   # --like: the pb20 cases (same as LIKE=1 in the environment)
 T=${1:?tag}; S=${2:-60}; OLD=${3:-}
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-donor-run.sh: $D exists"; exit 2; }
