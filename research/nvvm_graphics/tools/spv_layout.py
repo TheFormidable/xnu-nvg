@@ -36,8 +36,8 @@ def layout(path):
     struct_of = dict(re.findall(r'(%\w+) = OpTypeStruct (.*)', text))
     runtime_arrays = dict(re.findall(r'(%\w+) = OpTypeRuntimeArray (%\w+)', text))
     images = set(re.findall(r'(%\w+) = OpTypeImage', text))
-    image_desc = {m.group(1): (m.group(2), m.group(3), m.group(4) == '1') for m in
-                  re.finditer(r'(%\w+) = OpTypeImage (%\w+) (\w+) (\d) \d \d \d', text)}
+    image_desc = {m.group(1): (m.group(2), m.group(3), m.group(4) == '1', m.group(5) == '1') for m in
+                  re.finditer(r'(%\w+) = OpTypeImage (%\w+) (\w+) (\d) \d \d (\d)', text)}
     scalar = {m.group(1): m.group(2) for m in re.finditer(r'(%\w+) = OpType(Float|Int) ', text)}
     signed = set(re.findall(r'(%\w+) = OpTypeInt \d+ 1', text))
     samplers = set(re.findall(r'(%\w+) = OpTypeSampler', text))
@@ -56,8 +56,9 @@ def layout(path):
         ro = var in nonwritable or (pointee in struct_of and pointee in member_nw)
         e = {'var': var, 'class': cls, 'kind': kind, 'readonly': ro}
         if cls == 'UniformConstant' and runtime_arrays.get(pointee, pointee) in image_desc:
-            t, dim, depth = image_desc[runtime_arrays.get(pointee, pointee)]
-            e['image'] = {'dim': dim, 'comp': 'f' if scalar.get(t) == 'Float' else 'i' if t in signed else 'u', 'depth': depth}
+            t, dim, depth, sampled = image_desc[runtime_arrays.get(pointee, pointee)]
+            e['image'] = {'dim': dim, 'comp': 'f' if scalar.get(t) == 'Float' else 'i' if t in signed else 'u', 'depth': depth,
+                          'sampled': sampled}
         out[(d.get('DescriptorSet', 0), d.get('Binding', 0))] = e
     push = bool(re.search(r'OpVariable %\w+ PushConstant', text))
     names = dict(re.findall(r'OpName (%\w+) "([^"]*)"', text))
@@ -79,6 +80,8 @@ def buffer_abi(lay, model=5):
         if (s, b) == (2, 0) and r['kind'] == 'image[]':
             heap = True  # sampled textures in the bindless heap (air2nvvm --tex-heap)
             continue
+        if (s, b) == (2, 1) and r['kind'] == 'sampler[]':
+            continue  # samplers an argument buffer selects (air2nvvm makes nvmtl.smpheap when it needs it)
         if s != own:
             return None, (f'set {s} binding {b} ({r["kind"]}): bindless descriptor heap' if s == 2 else
                           f'set {s} binding {b} ({r["kind"]}): not the stage\'s own set {own}')
@@ -195,7 +198,7 @@ def link_flags(spv_path, ll_text, entry, model):
 def check(lay, refl):
     """Every resource the GLVC binds must be one the SPIR-V (hence the pipeline layout) declares."""
     errs = []
-    want = {'ssbo': 'ssbo', 'table': 'ubo', 'image': 'image', 'texture': 'handle', 'sampler': 'sampler', 'texheap': 'image[]'}
+    want = {'ssbo': 'ssbo', 'table': 'ubo', 'image': 'image', 'texture': 'handle', 'sampler': 'sampler', 'texheap': 'image[]', 'smpheap': 'sampler[]'}
     for r in refl['resources']:
         k = r['kind']
         if k in ('push', 'shared'):
@@ -205,6 +208,8 @@ def check(lay, refl):
         got = lay['bindings'].get((r['set'], r['binding']))
         if not got:
             errs.append(f'{k} at set {r["set"]} binding {r["binding"]}: not in the SPIR-V layout')
+        elif k == 'texture' and got['kind'] == 'image' and got.get('image', {}).get('sampled') and got['image']['dim'] == 'Buffer':
+            pass  # texture_buffer read: a uniform texel buffer, OpTypeImage Buffer Sampled=1 (the driver's record: 0xb3, ours)
         elif want.get(k) != got['kind']:
             errs.append(f'{k} at set {r["set"]} binding {r["binding"]}: the SPIR-V has a {got["kind"]}')
         elif k == 'texheap' and got.get('image') and (

@@ -2,7 +2,8 @@
 """Host test of nvg_s3_blob.c (no GPU): the blob it builds from the CPU-compiled NVuc of pb6 (z1.nvuc, absolute
 section pointers as the compiler returns them) must decode, with any zstd decoder, to the same bytes as pb_blob.py
 build, which made the z1.bin that ran 4096/4096 on the RTX 5050 (pb6): with x1's state as template, byte for byte;
-with the built-in compute state, the same except the 12 unchecked hash bytes at state +0x2a8 (pb4).
+with the built-in compute state, the same except the 12 unchecked hash bytes at state +0x2a8 (pb4). pb12's vertex and
+fragment exports rebuilt with the built-in graphics state.
 usage: test_s3_blob.py <s3_blob_tool>"""
 import os
 import subprocess
@@ -27,12 +28,14 @@ def main():
     run('build', uc, '64,1,1', f'{t}/synth.bin')
     run('inner', f'{t}/synth.bin', f'{t}/synth.raw')
     raw = open(f'{t}/synth.raw', 'rb').read()
-    assert raw[:8] == b'NVDANVVM' and len(raw) == 8 + 880 + 748, len(raw)
+    PAD = 4096   # NVG_S3_PAD
+    assert raw[:8] == b'NVDANVVM' and len(raw) == 8 + 880 + 748 + PAD and raw[-PAD:] == bytes(PAD), len(raw)
+    raw = raw[:-PAD]
     if pb_blob:
         ref = pb_blob.inflate(open(os.path.join(B, 'z1.bin'), 'rb').read())
         import zstandard
         dec = zstandard.ZstdDecompressor().decompress(open(f'{t}/synth.bin', 'rb').read()[4:])
-        assert dec == raw, 'zstd decodes the raw-block frame differently'
+        assert dec == raw + bytes(PAD), 'zstd decodes the raw-block frame differently'
         h = 8 + 880 + 0x2a8
         assert raw[:h] == ref[:h] and raw[h + 12:] == ref[h + 12:], 'built-in state differs from x1 beyond the hash'
         assert raw[h:h + 12] == bytes(12)
@@ -40,19 +43,53 @@ def main():
         open(f'{t}/x1.state', 'wb').write(st)
         run('build', uc, '64,1,1', f'{t}/tpl.bin', f'{t}/x1.state')
         dec = zstandard.ZstdDecompressor().decompress(open(f'{t}/tpl.bin', 'rb').read()[4:])
-        assert dec == ref, 'template blob differs from pb_blob.py build (z1.bin)'
+        assert dec == ref + bytes(PAD), 'template blob differs from pb_blob.py build (z1.bin) and the padding'
         print('test_s3_blob: z1 rebuilt in C equals pb6 z1.bin (template) and differs only in the hash (built-in state)')
-    # an NVuc of another stage, or with a section kind no export carried, is refused
+    # pb9's u2 (s1's NVuc, the built-in state with only the threadgroup bytes) is what build makes with tg=256
+    if pb_blob:
+        _, n1, _, _ = pb_blob.parts(pb_blob.inflate(open(os.path.join(B, 's1.bin'), 'rb').read()))
+        open(f'{t}/s1.nvuc', 'wb').write(n1)
+        run('build', f'{t}/s1.nvuc', '64,1,1', f'{t}/u2.bin', 'tg=256')
+        run('inner', f'{t}/u2.bin', f'{t}/u2.raw')
+        u2 = pb_blob.inflate(open(os.path.join(B, 'u2.bin'), 'rb').read())
+        assert open(f'{t}/u2.raw', 'rb').read() == u2 + bytes(PAD), 'tg=256 differs from pb9 u2 (and the padding)'
+        print('test_s3_blob: s1 with tg=256 equals pb9 u2 (4096/4096 on the RTX 5050)')
+    # pb12's vertex and fragment exports, rebuilt from their NVuc with the built-in graphics state: the same bytes
+    # but the hash, the tail words and the GLVC tail
+    if pb_blob:
+        for i, stage in ((0, 2), (1, 1)):
+            _, nv, st, _ = pb_blob.parts(pb_blob.inflate(open(os.path.join(B, f'gfx-{i}.bin'), 'rb').read()))
+            assert int.from_bytes(nv[0x10:0x12], 'little') == stage
+            open(f'{t}/g{i}.nvuc', 'wb').write(nv)
+            run('gfx', f'{t}/g{i}.nvuc', f'{t}/g{i}.bin')
+            run('inner', f'{t}/g{i}.bin', f'{t}/g{i}.raw')
+            raw = open(f'{t}/g{i}.raw', 'rb').read()
+            assert raw[-PAD:] == bytes(PAD)
+            mine = raw[8 + len(nv):-PAD]
+            want = bytearray(st[:748])
+            for o in (0x2a8, 0x2ac, 0x2b0, 0x2d0, 0x2d8, 0x2e0):
+                want[o:o + 4] = bytes(4)
+            assert raw[8:8 + len(nv)] == nv and mine == bytes(want), f'gfx-{i} rebuilt differs'
+            # a graphics NVuc is not a compute blob
+            assert subprocess.run([tool, 'build', f'{t}/g{i}.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
+        print('test_s3_blob: pb12 vertex and fragment exports rebuilt (graphics state equal but hash and tail)')
+    # an NVuc of an unknown stage or format, or with a section kind no export carried, is refused
     b = bytearray(open(uc, 'rb').read())
     b[0x12] = 1
+    open(f'{t}/f1.nvuc', 'wb').write(b)
+    assert subprocess.run([tool, 'build', f'{t}/f1.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
+    b = bytearray(open(uc, 'rb').read())
+    b[0x10] = 3
     open(f'{t}/vs.nvuc', 'wb').write(b)
     assert subprocess.run([tool, 'build', f'{t}/vs.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
     b = bytearray(open(uc, 'rb').read())
-    b[0x20:0x24] = (24).to_bytes(4, 'little')
-    open(f'{t}/k24.nvuc', 'wb').write(b)
-    assert subprocess.run([tool, 'build', f'{t}/k24.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
+    b[0x20:0x24] = (23).to_bytes(4, 'little')
+    open(f'{t}/k23.nvuc', 'wb').write(b)
+    assert subprocess.run([tool, 'build', f'{t}/k23.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
     run('key', '11' * 16 + '22' * 16, f'{t}/k')
     assert open(f'{t}/k', 'rb').read() == b'\x11' * 16 + b'\x05\0\0\0'
+    run('key', '11' * 16 + '22' * 16, f'{t}/k', 'fragment')   # pb12: the fragment binary's key ends in 1, the vertex's in 0
+    assert open(f'{t}/k', 'rb').read() == b'\x11' * 16 + b'\x01\0\0\0'
     print('test_s3_blob PASS')
 
 

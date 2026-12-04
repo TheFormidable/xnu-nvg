@@ -57,3 +57,12 @@ pb4 (`pb-blob-run.sh pb4`, guard clean): every blob composed from pb3's two expo
 and runs the NVuc it carries (x1, x2, x4 +100000; x6 +0; 4096/4096; 0.13-0.15 ms). The driver does not recompile
 from the tail and does not check the value at state+0x2a8. pb5 (`payload/blobs/README.md`) asks what else the
 state and the tail must hold: `pb-blob-run.sh pb5 60 y1:100000 y2:100000 y3:100000 y4:100000`.
+
+## pb8: the state block of kernels pb2-pb7 never had
+
+`pb-states-run.sh TAG` runs the probe's P9 alone: s1-s4.comp (threadgroup memory of 256 B and of 16 KiB with a
+barrier, a subgroup broadcast, local size 8x4x2), all with inj.comp's interface, from SPIR-V with CAPTURE_DATA, each
+dispatched, checked and exported. In the cloud the exports say which state words follow threadgroup memory,
+subgroups and a 3-D local size, and which NVuc sections carry them (MetalTest's NVuc show kind 24 with threadgroup
+memory and 23/55/58/83 with subgroup operations). Until then `native/inproc/nvg_s3_blob.c` refuses any NVuc with a
+section kind no export has shown.
