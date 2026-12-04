@@ -594,8 +594,10 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     if(q->cmd==0x20808159u){
         assert(q->object==0x789a&&q->size==332);
         unsigned char *p=(void*)(uintptr_t)q->params;
-        for(unsigned k=0;k<332;k++)assert(!p[k]);
-        p[0]=0x55;queries++;q->status=gsp_unterminated?0:0x56;return 0;
+        uint32_t w[83];memcpy(w,p,sizeof(w));
+        for(unsigned k=0;k<83;k++)assert(w[k]==(k==0?2u:k==1?0x0cu:k==3?0x25u:0u));
+        if(gsp_unterminated==2){w[3]=0x26;}else{w[2]=7;w[4]=1;w[60]=0x99;}
+        memcpy(p,w,sizeof(w));queries++;q->status=gsp_unterminated==1?0x1f:0;return 0;
     }
     if(q->cmd==0x20800131u){
         assert(q->object==0x789a&&q->size==4&&!*(uint32_t*)(uintptr_t)q->params);
@@ -891,10 +893,15 @@ int main(void){
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&!rules);
                 gsp_unterminated=1;rules=0xeeee;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==5&&rules==0xeeee);gsp_unterminated=0;
                 {   /* a control RM 620.70.06 does not implement: RM's own status, nothing copied, success refused */
-                    unsigned char so[332];memset(so,0xee,sizeof(so));
+                    uint32_t so[83]={2,0x0c,0,0x25,0};
                     cq.cmd=0x20808159u;cq.size=sizeof(so);cq.params=(uintptr_t)so;
-                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&cq.status==0x56&&so[0]==0xee&&so[331]==0xee);
-                    gsp_unterminated=1;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==5&&so[0]==0xee);gsp_unterminated=0;
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&!cq.status&&so[0]==2&&so[1]==0x0c&&so[2]==7&&so[3]==0x25&&so[4]==1&&!so[60]);
+                    so[2]=so[4]=0;gsp_unterminated=1;   /* RM's own failure status: nothing copied */
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&cq)&&cq.status==0x1f&&!so[2]&&!so[4]);
+                    gsp_unterminated=2;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==5&&!so[2]);gsp_unterminated=0;   /* RM changed an index */
+                    so[1]=0x0d;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);so[1]=0x0c;
+                    so[5]=1;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);so[5]=0;
+                    so[2]=3;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);so[2]=0;
                     cq.size=331;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==95);
                     cq.size=332;cq.object=0xbeef0004;assert(nvg_guest_gpu_info(c,&cq)==-1&&*e==22);cq.object=sc.object;
                 }
