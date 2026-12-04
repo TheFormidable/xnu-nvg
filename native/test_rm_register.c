@@ -45,7 +45,8 @@ static unsigned subres_allocs,subres_frees,regmem_allocs,regmem_frees,fb_allocs,
 static unsigned map_starts,map_updates,map_cpu_ends,map_rm_ends,map_fail_clean,tsg_allocs,tsg_frees;
 static unsigned channel_allocs,channel_frees,engine_allocs,engine_frees,channel_schedules,sem_binds,sem_unbinds,sem_frees,notifier_allocs,notifier_frees,ctxprop_calls,zcull_binds,lg_promotions,preempt_modes;
 static _Alignas(4096) unsigned char heap_map_fixture[524288];
-static _Alignas(4096) unsigned char cuda_vid_fixture[0x200000];   /* the host BAR1 view of libcuda's 2 MiB VIDMEM */
+static _Alignas(4096) unsigned char cuda_vid_fixture[0x200000];
+static _Alignas(4096) unsigned char cuda_sys_fixture[0x2900000];   /* and of its 41 MiB WC sysmem */   /* the host BAR1 view of libcuda's 2 MiB VIDMEM */
 static _Alignas(4096) unsigned char map_fixture[65536],map_fixture2[65536],map_rusd[4096];
 static int32_t numa_node=-1;
 static int attached_present=1;
@@ -230,6 +231,11 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
 }
 static int fixture_map_start(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *out,uint32_t *status){
     (void)p;assert(c==17&&root==0x1234&&sub==0x789a);
+    if(memory==0x5c0e){   /* libcuda's MAP_FIXED sysmem: RM gets native flags 0 */
+        assert(d==17&&out->bytes==0x2900000&&!out->request_flags);
+        out->linear=0x678000;out->address=(uintptr_t)cuda_sys_fixture;out->rm_live=out->io_live=1;out->reply_flags=0x10000;
+        *status=0;map_starts++;return 0;
+    }
     if(memory==0x5c0d){   /* libcuda's MAP_FIXED VIDMEM: RM gets native flags 0 */
         assert(d==17&&out->bytes==0x200000&&!out->request_flags);
         out->linear=0x567000;out->address=(uintptr_t)cuda_vid_fixture;out->rm_live=out->io_live=1;out->reply_flags=0x10000;
@@ -256,6 +262,7 @@ static int fixture_map_end(void *p,uintptr_t c,uintptr_t d,uint32_t root,uint32_
     (void)p;assert(c==17&&root==0x1234&&sub==0x789a);
     if(memory==1||memory==2||memory==3)assert(d==17&&out->address==(uintptr_t)heap_map_fixture);
     else if(memory==0x5c0d)assert(d==17&&out->address==(uintptr_t)cuda_vid_fixture);
+    else if(memory==0x5c0e)assert(d==17&&out->address==(uintptr_t)cuda_sys_fixture);
     else if(memory==0xbee01002u)assert(d==17&&out->address==(uintptr_t)map_rusd);
     else assert(d==23&&(memory==0xbee01000u||memory==0xbee01001u)&&out->address==(uintptr_t)(memory==0xbee01000u?map_fixture:map_fixture2));
     if(out->io_live){out->io_live=0;map_cpu_ends++;}
@@ -2492,9 +2499,42 @@ int main(void){
         struct nvg_rm_free vf_free={.root=oroot.object,.parent=oda.object,.object=0x5c0d};
         assert(!nvg_guest_root_free(oc,&vf_free)&&!vf_free.status&&memlocal_frees==f0+1);
     }
+    {   /* libcuda's 41 MiB WC sysmem (class 0x3e) and its CPU view (k1cuctx10): the same MAP_FIXED request */
+        struct {uint32_t owner,type,flags,width,height;int32_t pitch;uint32_t attr,attr2,format,compr,zcull,pad;
+            uint64_t range_lo,range_hi,size,alignment,offset,limit,address;uint32_t ctag,vaspace,internal,tag;int32_t numa;uint32_t pad2;} sp3;
+        memset(&sp3,0,sizeof sp3);sp3.owner=oroot.object;sp3.flags=0xc001;sp3.attr=0x5a000000u;sp3.size=0x2900000;
+        struct nvg_rm_alloc64 sa64={.root=oroot.object,.parent=oda.object,.object=0x5c0e,.cls=0x3e,.params=(uintptr_t)&sp3};
+        assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&sa64)&&!sa64.status);
+        const unsigned s0=map_starts,c0=map_cpu_ends,r0=map_rm_ends;
+        int sf=nvg_guest_open("/dev/nvidiactl",2,0);assert(sf>=3);
+        struct nvg_linux_map_mem sm={.root=oroot.object,.device=osa.object,.memory=0x5c0e,.length=0x2900000,.flags=0,.fd=sf};
+        assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&sm)==-1&&*e==95&&map_starts==s0);   /* only as asked */
+        sm.flags=0xc0000;
+        assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&sm)&&!sm.status&&sm.flags==(0x10000u|0xc0000u)&&map_starts==s0+1);
+        uint64_t plain=0;assert(nvg_guest_map_claim(sf,0x2900000,3,1,0,&plain)==-1&&*e==95&&!plain);
+        void *res=mmap(NULL,0x4000000,PROT_NONE,MAP_PRIVATE|MAP_ANON,-1,0);assert(res!=MAP_FAILED);
+        uint64_t fx=(uintptr_t)res+0x1000000;
+#ifdef __APPLE__
+        assert(!nvg_guest_map_claim_fixed(sf,0x2900000,3,fx,0));
+        cuda_sys_fixture[0x28ffff0]=0x3c;assert(((volatile unsigned char *)(uintptr_t)fx)[0x28ffff0]==0x3c);
+        ((volatile unsigned char *)(uintptr_t)fx)[7]=0xc3;assert(cuda_sys_fixture[7]==0xc3);
+        assert(nvg_guest_map_munmap((uintptr_t)res,0x4000000)==2&&map_cpu_ends==c0+1&&map_rm_ends==r0);
+#endif
+        assert(!munmap(res,0x4000000));
+        struct nvg_linux_unmap_mem sn={.root=oroot.object,.device=osa.object,.memory=0x5c0e,.linear=NVG_WORKER_MAP_OFFSET};
+#ifdef __APPLE__
+        sn.linear=fx;
+#endif
+        assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_UNMAP_MEMORY,&sn)&&!sn.status&&map_rm_ends==r0+1);
+        assert(!nvg_guest_close(sf));
+        map_starts=s0;map_cpu_ends=c0;map_rm_ends=r0;   /* the later fixtures count from here */
+        struct nvg_rm_free sfree={.root=oroot.object,.parent=oda.object,.object=0x5c0e};
+        assert(!nvg_guest_root_free(oc,&sfree)&&!sfree.status);
+        puts("RM_WORKER_CUDA_FIXED_SYSMEM_MAP_FIXTURE PASS: 41 MiB WC sysmem, MAP_FIXED only, alias in the guest's range, enclosing munmap, RM unmap and free");
+    }
     puts("RM_WORKER_ICD_LOCAL_MAP_FIXTURE PASS: 512KiB arena, native mapping, update and two-phase release");
     puts("RM_WORKER_ICD_HEAP_MAP_FIXTURE PASS: control sink, exact owned allocation, claim and two-phase release");
-    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==14&&   /* 14: the MAP_FIXED fixture's own sink fd */
+    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==15&&   /* 15: the two MAP_FIXED fixtures' own sink fds */
            regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==7&&map_rm_ends==7);
     puts("RM_WORKER_RUSD_MAPPING_FIXTURE PASS: exact read-only RUSD bytes, rounded guest page, separate control sink and terminal release");
     puts("RM_WORKER_DUAL_USERMODE_FIXTURE PASS: concurrent BAR1 and BAR0 USERMODE objects, recycled guest fd, distinct addresses, cross-address refusal and terminal release");

@@ -4406,8 +4406,9 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
              * and updates the address at event 180. Native RM/IOKit decide
              * whether an owned physical allocation is actually mappable.
              * No map-not-required families or guest-supplied addresses. */
-            /* libcuda's 2 MiB VIDMEM: mappable only by its MAP_FIXED request (nvg_vfd_map_prepare checks the flags) */
-            if(!virt&&cuda_vidmem_profile(in)&&q.data.alloc.size==in->size)
+            /* libcuda's 2 MiB VIDMEM and its 41 MiB WC sysmem (k1cuctx10): mappable only by its MAP_FIXED request
+             * (nvg_vfd_map_prepare checks the flags) */
+            if(!virt&&(cuda_vidmem_profile(in)||cuda_sysmem_profile(in))&&q.data.alloc.size==in->size)
                 r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.map={.bytes=q.data.alloc.size,.request_flags=NVG_MAP_FIXED_CUDA_FLAGS}};
             if(!virt&&(in->flags==0x400du||in->flags==0x1400du)&&
                q.data.alloc.size>=in->size&&q.data.alloc.size<=NVG_WORKER_HEAP_MAX&&
