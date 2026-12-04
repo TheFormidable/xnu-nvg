@@ -426,12 +426,17 @@ int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsign
     return 1;
 }
 
-int nvxnu_host_console_moves;
+int nvxnu_host_console_moves, nvxnu_host_console_mode = 1, nvxnu_host_console_silenced;
 int nvxnu_kpi_console_rebase(unsigned long long old_base, unsigned long long old_size, unsigned long long new_base)
 {
     unsigned long long phys = nvxnu_host_console_phys & ~3ull;
-    if (nvxnu_host_console_phys == 0 || phys < old_base || phys - old_base >= old_size)
+    if (nvxnu_host_console_phys == 0 || phys < old_base || phys - old_base >= old_size ||
+        (nvxnu_host_console_mode != 1 && nvxnu_host_console_mode != 2))
         return 0;
+    if (nvxnu_host_console_mode == 1) {
+        nvxnu_host_console_silenced++;
+        return 2;
+    }
     nvxnu_host_console_phys = (new_base + (phys - old_base)) | (nvxnu_host_console_phys & 3ull);
     nvxnu_host_console_moves++;
     return 1;

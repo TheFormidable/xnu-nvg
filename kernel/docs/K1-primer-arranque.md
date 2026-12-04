@@ -415,3 +415,13 @@ Windows, la opción por defecto del firmware). No hubo pantalla de pánico (debu
 que pasó de ese punto, es D-K34 (la consola del kernel pasa a la BAR1 nueva con `kPEBaseAddressChange`) y D-K35
 (IODeviceMemory). Interruptores para aislarlo sin recompilar: `xnvgcons=0` (D-K34) y `xnvgdevmem=0` (D-K35); la
 máscara de los bits indicadores y la traducción de D-K32 siguen activas con ambos.
+
+### D-K36. Consola silenciada tras mover BAR1 (por defecto)
+
+Sin rastro en disco (ni pánico en NVRAM, ni log, ni autodump): reinicio duro. En AMD, una transacción PCIe fallida
+hacia la GPU puede acabar en un reinicio inmediato de la plataforma, y D-K34 hacía que la consola verbosa leyera y
+escribiera en la BAR1 nueva mientras el RM y la GSP ponen en marcha la tarjeta. NullMoth hace lo contrario en este
+mismo Mac: tras colocar BAR1 silencia la consola (`setConsoleInfo(NULL, kPEDisableScreen)`) hasta que el framebuffer
+toma la pantalla. `xnvgcons` elige ahora: 1 (por defecto) silenciarla como NullMoth; 2 moverla a la BAR1 nueva
+(D-K34, el séptimo arranque); 0 dejarla escribir en la dirección vieja, que nadie decodifica (el sexto). En 0 y 1 la
+información de consola de la plataforma conserva la dirección vieja y `nv_get_screen_info` la traduce (D-K32).

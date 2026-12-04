@@ -185,18 +185,27 @@ extern "C" int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *wi
     return 1;
 }
 
-/* D-K34: the console follows a moved BAR1. PE_initialize_console (behind setConsoleInfo) stores the new video
- * information and, for kPEBaseAddressChange, initialize_screen maps the new physical base (bit 0 of v_baseAddr says
- * it is physical) and keeps width, height, depth and row bytes. The flag bits are kept as the platform gave them. */
+/* D-K34/D-K36: the kernel console after a BAR1 move, chosen by xnvgcons:
+ *   1 (default) silence it, as NullMoth's NVRM does after placing BAR1 (setConsoleInfo(NULL, kPEDisableScreen),
+ *     "silenced until the framebuffer takes over"): nothing draws through BAR1 while the RM and the GSP bring the
+ *     card up. The seventh K1 boot, which moved the console into the new BAR1 instead (mode 2), reset the machine
+ *     with no panic right after the move (D-K36).
+ *   2 move it into the new BAR1 (kPEBaseAddressChange: initialize_screen maps the new physical base; bit 0 of
+ *     v_baseAddr says it is physical, the flag bits are kept).
+ *   0 leave it alone: it keeps writing to the old address, which nothing decodes any more (the sixth boot).
+ * The platform's console information keeps the old address in modes 0 and 1; nv_get_screen_info translates it. */
 extern "C" int nvxnu_kpi_console_rebase(unsigned long long old_base, unsigned long long old_size,
                                         unsigned long long new_base)
 {
     IOPlatformExpert *pe = IOService::getPlatform();
     PE_Video v;
     unsigned long long phys;
-    int off = 1;
+    int mode = 1;
 
-    if (pe == NULL || (PE_parse_boot_argn("xnvgcons", &off, sizeof(off)) && off == 0))
+    if (pe == NULL)
+        return 0;
+    (void)PE_parse_boot_argn("xnvgcons", &mode, sizeof(mode));
+    if (mode != 1 && mode != 2)
         return 0;
     bzero(&v, sizeof(v));
     if (pe->getConsoleInfo(&v) != kIOReturnSuccess || v.v_baseAddr == 0 || v.v_width == 0)
@@ -204,6 +213,8 @@ extern "C" int nvxnu_kpi_console_rebase(unsigned long long old_base, unsigned lo
     phys = (unsigned long long)v.v_baseAddr & ~3ull;
     if (phys < old_base || phys - old_base >= old_size)
         return 0;
+    if (mode == 1)
+        return pe->setConsoleInfo(NULL, kPEDisableScreen) == kIOReturnSuccess ? 2 : -1;
     v.v_baseAddr = (unsigned long)(new_base + (phys - old_base)) | (v.v_baseAddr & 3ul);
     return pe->setConsoleInfo(&v, kPEBaseAddressChange) == kIOReturnSuccess ? 1 : -1;
 }
