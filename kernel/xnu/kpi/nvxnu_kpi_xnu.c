@@ -705,6 +705,28 @@ int nvxnu_kpi_k1_flr_on_failure(void)
     return nvxnu_kpi_k1_level() >= 1 && PE_parse_boot_argn("xnvgflr", &on, sizeof(on)) && on == 1;
 }
 
+/* D-K32: xnvgbar1=<base>; PE_parse_boot_argn reads 0x-prefixed numbers into the 8 bytes given. */
+unsigned long long nvxnu_kpi_k1_bar1_base(void)
+{
+    unsigned long long base = 0;
+
+    if (nvxnu_kpi_k1_level() < 1 || !PE_parse_boot_argn("xnvgbar1", &base, sizeof(base)))
+        return 0;
+    return base;
+}
+
+unsigned int nvxnu_kpi_cpu_phys_bits(void)
+{
+    unsigned int a = 0x80000000u, b, c, d;
+
+    __asm__ volatile("cpuid" : "+a"(a), "=b"(b), "=c"(c), "=d"(d));
+    if (a < 0x80000008u)
+        return 0;
+    a = 0x80000008u;
+    __asm__ volatile("cpuid" : "+a"(a), "=b"(b), "=c"(c), "=d"(d));
+    return a & 0xffu;
+}
+
 /* --- K1 (D-K21): xnvg=<level>; numeric, so PE_parse_boot_argn stores it as an int ------------------------- */
 int nvxnu_kpi_k1_level(void)
 {

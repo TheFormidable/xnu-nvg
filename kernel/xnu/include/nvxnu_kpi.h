@@ -155,6 +155,10 @@ void  nvxnu_kpi_pci_set_master(void *os_device, int on);      /* bus mastering *
  * the saved configuration. 0 done; -1 the function has no FLR capability; -2 it did not come back within 1 s (the
  * configuration is restored anyway). Thread context, no interrupt attached. */
 int   nvxnu_kpi_pci_flr(void *os_device);
+/* D-K32: the PCI-to-PCI bridge (its IOPCIDevice) the device sits behind, NULL when none; and how many memory ranges
+ * of other PCI devices overlap [base, base + size) (0: free). Thread context. */
+void *nvxnu_kpi_pci_upstream_bridge(void *os_device);
+int   nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base, unsigned long long size);
 
 /* --- interrupts (D-K13): the handler runs on the device's own work loop, a kernel thread, with the source masked
  * until it returns. Attach prefers one MSI vector when want_msi and the device has one, else the line interrupt;
@@ -194,6 +198,10 @@ void  nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[2
 int   nvxnu_kpi_k1_level(void);
 /* xnvgflr=1 (D-K25): reset the GPU function after a start that failed. Read only when xnvg is 1 or more. */
 int   nvxnu_kpi_k1_flr_on_failure(void);
+/* D-K32: xnvgbar1=<base> (K1 boots only): where BAR1 is placed after its resize; 0 when not given. */
+unsigned long long nvxnu_kpi_k1_bar1_base(void);
+/* The CPU's physical address width (CPUID 0x80000008), 0 when unknown. */
+unsigned int nvxnu_kpi_cpu_phys_bits(void);
 /* One step reached: logged, kept as the service's "xnvg-crumb" property and, with xnvgcrumb=1, written to NVRAM
  * (xnvg-crumb) and synced at once, so the last step before a hang survives the reset. Thread context. */
 void  nvxnu_kpi_crumb(const char *stage, long long value);
