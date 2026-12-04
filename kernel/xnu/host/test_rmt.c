@@ -63,6 +63,9 @@ NV_STATUS NV_API_CALL rm_set_external_kernel_client_count(nvidia_stack_t *sp, nv
 { (void)sp; (void)nv; ext_clients += inc ? 1 : -1; return NV_OK; }
 NvBool NV_API_CALL rm_get_device_remove_flag(nvidia_stack_t *sp, NvU32 gpu_id) { (void)sp; (void)gpu_id; return NV_FALSE; }
 
+int nvxnu_test_ext_clients(void);
+int nvxnu_test_ext_clients(void) { return ext_clients; }
+
 #define R_CHECK(cond, what) do { if (cond) (*pass)++; else { (*fail)++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, what); } } while (0)
 
 /* device: a GPU the caller probed (FORCE_OFF init-on-probe, so the first open starts it) */
