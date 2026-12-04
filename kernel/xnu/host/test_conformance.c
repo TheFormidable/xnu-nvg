@@ -606,6 +606,8 @@ int main(void)
         nvxnu_kpi_isr_enter();
         EXPECT(os_get_current_thread(&tid), NV_OK);
         CHECK(tid == 0 && os_is_isr() == NV_TRUE, "0 inside the ISR");
+        CHECK(os_get_cpu_number() == 0 && os_get_cpu_number() == 0,
+              "inside rm_isr the CPU number is the ISR slot, stable across migrations (D-K38)");
         nvxnu_kpi_isr_exit();
         CHECK(os_is_isr() == NV_FALSE, "not in the ISR");
         EXPECT(os_schedule(), NV_OK);

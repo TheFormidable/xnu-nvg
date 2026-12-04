@@ -71,6 +71,17 @@ int nvxnu_kpi_thread_in_isr(void)
     return 0;
 }
 
+/* D-K38: the slot of the calling thread while it is inside rm_isr, -1 otherwise. */
+int nvxnu_kpi_isr_slot(void)
+{
+    thread_t self = current_thread();
+    int i;
+    for (i = 0; i < NVXNU_ISR_SLOTS; i++)
+        if (isr_thread[i] == self)
+            return i;
+    return -1;
+}
+
 void nvxnu_kpi_isr_enter(void)
 {
     thread_t self = current_thread();

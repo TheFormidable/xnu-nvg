@@ -17,6 +17,7 @@ int  nvxnu_kpi_set_interrupts(int enable);  /* returns the previous state, 0 or 
 int  nvxnu_kpi_thread_in_isr(void);         /* the calling thread is inside rm_isr/rm_isr_bh (D-K13) */
 void nvxnu_kpi_isr_enter(void);
 void nvxnu_kpi_isr_exit(void);
+int   nvxnu_kpi_isr_slot(void);  /* D-K38: 0..7 while the calling thread is inside rm_isr, -1 otherwise */
 /* A thread-context section the RM must see as atomic, as Linux runs it in softirq (timer callbacks). */
 int  nvxnu_kpi_thread_in_atomic(void);
 void nvxnu_kpi_atomic_enter(void);

@@ -439,3 +439,23 @@ su mapeo BAR1 (`bPreserveBar1ConsoleEnabled`), que en el sexto no se activó.
 `xnvgrmcons=0` hace que `nv_get_screen_info` no dé consola al RM (como en el sexto en la práctica). Con
 `xnvgdevmem=0` (D-K35) y `xnvgcons=0` (consola del kernel sin tocar), un arranque con los tres reproduce el sexto;
 quitando uno cada vez se aísla la causa.
+
+## 17. Noveno y décimo arranque K1 (build12, 13:26, 13:35 y 13:50 hora local)
+
+- 9a/9b (`nvgfb=7`): arranque completo, BAR1 8 GiB, RM `ready`, NVKMS, NVGFramebuffer publicado con proveedor. Pantalla
+  negra por `nvgfbwait`: WindowServer no pudo mapear el framebuffer (0xe00002c2) y CoreDisplay abortó en bucle. logd
+  cayó por su vigilante: el hilo de matching de la GPU pasaba segundos escribiendo en la consola verbosa, que apuntaba
+  a la dirección vieja de BAR1 (cada acceso a una dirección que nadie decodifica es lentísimo). D-K36 lo evita.
+- 10 (`nvgfb=5`, sin kextlog): **primer arranque K1 hasta el escritorio con el driver propio**. NVGFB encendió la
+  cabeza 0 a 1920x1080 con el patrón, WindowServer abrió el framebuffer (cambió a 800x600) y la sesión de usuario
+  arrancó; la sesión remota funcionó dentro. El monitor siguió negro (en estudio con el hilo de NVGFramebuffer:
+  apertura que cambia de base con el modo, energía no registrada, modo 0 inicial, EDID no publicado).
+
+### D-K38. Número de CPU estable dentro de rm_isr
+
+El décimo arranque registró nueve veces `pThreadNode->cpuNum == osGetCurrentProcessorNumber()` (thread_state.c:962):
+el RM guarda el estado de hilo de su ISR sin cerrojo por número de CPU, y Linux llama a `rm_isr` en IRQ dura, fijo a
+una CPU. Aquí `rm_isr` corre en el hilo del work loop de la GPU (D-K13), que XNU puede migrar entre la entrada y la
+salida, y el estado guardado en una CPU se buscaba luego en otra. Dentro de `rm_isr`, `os_get_cpu_number` devuelve
+ahora la ranura ISR del hilo: estable durante toda la llamada y única entre los hilos que están dentro de `rm_isr` a
+la vez, como lo es una CPU en Linux.
