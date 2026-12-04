@@ -219,3 +219,10 @@ carry, as the driver's own in pb35 cprim; added in 44d61f2), s3 failed in air2nv
 pb39k2 (12th boot, 2026-12-04 20:13Z, bdac47d, guard clean, 0 Xid): PASS on all four, 4096/4096 in both rounds:
 s1 133.8 / 13.8 ms, s2 126.5 / 11.1 ms, s3 127.8 / 10.6 ms, s4 23.3 / 15.8 ms (round 0 / round 1: AIR to VkPipeline,
 the first with one donation per new interface). s3keys.bin 376 bytes after it.
+
+S3 on K1 (12th boot, 2026-12-04 20:36Z, our NVGRM, air-gate bdac47d; guard clean, 0 Xid in every round): every earlier
+S3 round again, PASS. pb27k (--kcache with pb27's s3keys.bin, donated on the normal boot under NullMoth): loaded 2,
+compute and graphics with 0 donations and 0 refusals, 4096/4096; the persistent cache holds across a reboot and across
+the kernel driver (pb27b closed). pb34k (mesh S3: ms-1, ms2-1 = the cloud's NVuc, 1 donation then 0), pb33k (in-process
+compiler, a3t = the cloud's NVuc), pb26k (--api), pb36k (clip and primitive id, hook and binaries alone), pb37k (object
+functions, hook and binaries alone): all 4096/4096.
