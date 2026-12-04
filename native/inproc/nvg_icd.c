@@ -28,7 +28,7 @@ EXPORT PFN_void vk_icdGetInstanceProcAddr(void *instance, const char *name) {
 /* Provenance: JSON identity (driver, RM, PCI, module hashes, manifest), owner of a code
  * address (which vendor module a Vulkan entry point or pipeline callback lives in). */
 EXPORT const char *nvg_backend_identity_v1(void) {
-    static char buf[16384]; static int done;
+    static char buf[32768]; static int done;
     if (!done) { nvg_inproc_identity(buf, sizeof buf); done = nvg_inproc_load() == 0; }
     return buf;
 }

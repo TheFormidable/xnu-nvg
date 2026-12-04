@@ -237,7 +237,11 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   'libnvidia-ngx.so.'+VERSION:35,'libnvidia-ngx-dlss.so.310.9.16':36,
                   # Stage 149 test probe (s148/ngx, cloud build: DLSS SDK 310.9.16 libnvsdk_ngx.a + static libstdc++),
                   # copied into the driver root only for NGX rounds; id 37 is our own NVML.
-                  'libnvg_ngx_probe.so':38}
+                  'libnvg_ngx_probe.so':38,
+                  # Stage 149: DLSS SDK 310.9.16 snippets for Ray Reconstruction (dlssd) and Frame Generation (dlssg),
+                  # and the driver's own builtin Ray Reconstruction snippet.
+                  'libnvidia-ngx-dlssd.so.310.9.16':39,'libnvidia-ngx-dlssg.so.310.9.16':40,
+                  'libnvidia-ngx-builtin-dlssd.so.310.9.0':41}
 
 def build_optional(root,base_manifest,name):
     """Stage 146: manifest of one optional module, loaded only when the vendor closure dlopen()s it.
