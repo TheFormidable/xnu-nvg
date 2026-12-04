@@ -212,3 +212,10 @@ meshPayloadChk + fragPos (meshobj_chk.ll; fragPos is fragPrim reading only the p
 (meshobj.air unmodified: primitive id and a per-primitive word linked by name), s3 a3Vert + a3Frag (two varyings),
 s4 = s1 in a new process (keys from the file). Each must draw 4096/4096 twice. On the CPU (metal/shader/check_shader.sh)
 the same calls give pb38's GLVC and NVuc byte for byte, and the twins are pb25's and pb35's.
+
+pb39 results, on K1 (our NVGRM kernel driver, no NullMoth). pb39k (11th boot, 78db00e): s1 and s4 PASS; s2 rc -3
+before any donation (the blob builder did not know meshPrim's NVuc section kind 77, which per-primitive mesh outputs
+carry, as the driver's own in pb35 cprim; added in 44d61f2), s3 failed in air2nvvm (AIR text without a NUL, a25bd91).
+pb39k2 (12th boot, 2026-12-04 20:13Z, bdac47d, guard clean, 0 Xid): PASS on all four, 4096/4096 in both rounds:
+s1 133.8 / 13.8 ms, s2 126.5 / 11.1 ms, s3 127.8 / 10.6 ms, s4 23.3 / 15.8 ms (round 0 / round 1: AIR to VkPipeline,
+the first with one donation per new interface). s3keys.bin 376 bytes after it.
