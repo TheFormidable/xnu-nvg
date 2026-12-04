@@ -134,3 +134,36 @@ int nvxnu_kpi_random(void *buf, unsigned int size)
     return 0;
 }
 void nvxnu_kpi_os_version(unsigned int *a, unsigned int *b, unsigned int *c) { *a = 0; *b = 0; *c = 0; }
+
+unsigned int nvxnu_host_euid = 501;
+const char *nvxnu_host_registry_dwords;
+
+unsigned int nvxnu_kpi_euid(void)          { return nvxnu_host_euid; }
+unsigned int nvxnu_kpi_process_flags(void) { return 0; }
+void nvxnu_kpi_process_name(char *buf, unsigned int len)
+{
+    if (len) { strncpy(buf, "test_conformance", len - 1); buf[len - 1] = 0; }
+}
+/* Stand-in for a referenced process: a heap cell holding the pid. */
+void *nvxnu_kpi_proc_ref(void)
+{
+    unsigned int *p = malloc(sizeof(*p));
+    if (p) *p = (unsigned int)getpid();
+    return p;
+}
+void nvxnu_kpi_proc_rele(void *proc)          { free(proc); }
+unsigned int nvxnu_kpi_proc_pid(void *proc)   { return *(unsigned int *)proc; }
+
+/* The host test has no separate user address space: NULL stands for an unmapped user address. */
+int nvxnu_kpi_copyin(const void *u, void *k, unsigned long long n)  { if (!u) return -1; memcpy(k, u, n); return 0; }
+int nvxnu_kpi_copyout(const void *k, void *u, unsigned long long n) { if (!u) return -1; memcpy(u, k, n); return 0; }
+unsigned long long nvxnu_kpi_max_user_va(void) { return 0x00007FFFFFE00000ull; }
+
+int nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size)
+{
+    if (strcmp(name, "NVreg_RegistryDwords") != 0 || nvxnu_host_registry_dwords == NULL || size == 0)
+        return 0;
+    strncpy(buf, nvxnu_host_registry_dwords, size - 1);
+    buf[size - 1] = 0;
+    return 1;
+}
