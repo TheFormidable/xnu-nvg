@@ -89,6 +89,13 @@ sistema, y la VRAM la usa el plugin por Vulkan, que es donde está su trabajo de
 
 ## 6. Prueba física (próximo K1)
 
+Lección del primer `check` (2026-12-04 22:01Z, Isaac): kmutil no enlazó 0ed3aee porque llamaba a
+`thread_call_cancel_wait`, que solo exporta `com.apple.kpi.private` (kexts de Apple), aunque `kmutil libraries` lo daba
+por resuelto. El `check` no cambió nada, como estaba previsto. Desde entonces el publicador de `nvga-slots` es un
+`IOTimerEventSource` en un work loop propio, y `build_kext.sh` (los dos) pasa `tools/check_kpi.py`: todo símbolo
+indefinido tiene que ser un KPI público de xnu (`interop/xnu-12377.1.9-kpi-x86_64.txt`, generado de `config/*.exports`
+sin `Private`) o de una clase de las familias de `OSBundleLibraries`.
+
 Preparación en el arranque normal, con sudo de Isaac, usando `kext/install_auxkc.sh` sobre la salida de `build_kext.sh`:
 
 1. `sudo kernel/accel/kext/install_auxkc.sh check OUT_DIR`. No cambia nada: kmutil construye una colección de prueba en
