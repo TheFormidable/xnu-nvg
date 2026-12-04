@@ -36,6 +36,9 @@ FABRIC_UTIL = {
 # Planned as stubs in K0b but with a real answer on macOS: implemented in kernel/xnu/src.
 IMPLEMENT_INSTEAD = {
     'os_get_cpu_frequency',  # Linux measures it (cpufreq or TSC over 250 ms); XNU knows the TSC frequency
+    # K-UVM U2: nv.c's UVM hooks are in src/nvxnu_device.c; nv_uvm_suspend/resume come from NVIDIA's
+    # nv_uvm_interface.c when nvidia-uvm is linked, else from src/nvxnu_uvm_absent.c (NVIDIA's own non-UVM answer)
+    'nv_schedule_uvm_drain_p2p', 'nv_schedule_uvm_isr', 'nv_schedule_uvm_resume_p2p', 'nv_uvm_resume', 'nv_uvm_suspend',
 }
 
 # symbol -> (C expression returned, where the value comes from)

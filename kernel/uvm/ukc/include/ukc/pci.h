@@ -14,6 +14,7 @@
 #define PCI_VENDOR_ID_NVIDIA  0x10de
 #define PCI_ANY_ID            (~0)
 #define DEVICE_COUNT_RESOURCE PCI_NUM_RESOURCES
+#define IORESOURCE_IO         0x00000100
 #define IORESOURCE_MEM        0x00000200
 #define IORESOURCE_PREFETCH   0x00002000
 #define IORESOURCE_MEM_64     0x00100000
@@ -77,6 +78,7 @@ struct ukc_pci_info {
     unsigned int class_code;
     u64 dma_mask;
     u64 bar_start[6], bar_size[6];
+    unsigned long bar_flags[6];   /* pci_resource_flags as Linux keeps them; 0 means IORESOURCE_MEM */
 };
 struct pci_dev *ukc_pci_dev_wrap(void *os_device, const struct ukc_pci_info *info);
 void ukc_pci_dev_unwrap(struct pci_dev *d);

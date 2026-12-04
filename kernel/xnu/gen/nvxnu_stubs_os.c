@@ -140,25 +140,6 @@ NV_STATUS NV_API_CALL nv_register_peer_io_mem(nv_state_t *a0, NvU64 *a1, NvU64 a
 }
 
 /* stub: not supported */
-NV_STATUS NV_API_CALL nv_schedule_uvm_drain_p2p(NvU8 *a0)
-{
-    NVXNU_STUB_HIT("nv_schedule_uvm_drain_p2p");
-    return NV_ERR_NOT_SUPPORTED;
-}
-
-/* stub: void */
-void NV_API_CALL nv_schedule_uvm_isr(nv_state_t *a0)
-{
-    NVXNU_STUB_HIT("nv_schedule_uvm_isr");
-}
-
-/* stub: void */
-void NV_API_CALL nv_schedule_uvm_resume_p2p(NvU8 *a0)
-{
-    NVXNU_STUB_HIT("nv_schedule_uvm_resume_p2p");
-}
-
-/* stub: not supported */
 NV_STATUS NV_API_CALL nv_set_freq(nv_state_t *a0, TEGRASOC_WHICH_CLK a1, NvU32 a2)
 {
     NVXNU_STUB_HIT("nv_set_freq");
@@ -204,20 +185,6 @@ NvU32 NV_API_CALL nv_tegra_get_rm_interface_type(NvU32 a0)
 void NV_API_CALL nv_unregister_peer_io_mem(nv_state_t *a0, void *a1)
 {
     NVXNU_STUB_HIT("nv_unregister_peer_io_mem");
-}
-
-/* stub: not supported */
-NV_STATUS NV_API_CALL nv_uvm_resume(void)
-{
-    NVXNU_STUB_HIT("nv_uvm_resume");
-    return NV_ERR_NOT_SUPPORTED;
-}
-
-/* stub: not supported */
-NV_STATUS NV_API_CALL nv_uvm_suspend(void)
-{
-    NVXNU_STUB_HIT("nv_uvm_suspend");
-    return NV_ERR_NOT_SUPPORTED;
 }
 
 /* stub: not supported */

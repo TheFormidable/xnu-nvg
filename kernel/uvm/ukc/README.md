@@ -66,9 +66,16 @@ kernel/uvm/ukc/host/run_ukc_host.sh [OUT_DIR]
 Ambas corren en `.github/workflows/host-tests.yml`. Del árbol de NVIDIA la puerta solo baja `kernel-open` de la
 etiqueta 620.70.06.
 
-## Lo que falta (tramo U2, lado NVGRM)
+## U2: dentro de NVGRM
 
-`u2-symbols.txt` enumera lo que tiene que poner U2: las `ukc_kpi_*` en el lado XNU (señal pendiente, `on_each_cpu`,
-`yield`, ranura de `preempt_disable` por CPU), las `rm_gpu_ops_*` del RM, y lo que `nv.c` da a `nv_uvm_interface.c` en
-Linux (`nvidia_dev_*`, `nvidia_stack_t_cache`, `rm_is_altstack_in_use`, `nv_ats_supported`, `os_cc_enabled`,
-`NVreg_EnableNUMA`). Más el ISR, `nv_uvm_init`/`exit` y los tres `nv_schedule_uvm_*` (§7 del plan).
+`kernel/uvm/glue/nvxnu_uvm_glue.c` es el backend que NVGRM enlaza con `kernel/k1/build_kext.sh ... --uvm`, en lugar
+de `kernel/xnu/src/nvxnu_uvm_absent.c`. Hace estas cosas:
+
+- arranca ukc alrededor de `nv_uvm_init`;
+- hace de `uvm_init`/`uvm_exit`;
+- da `nvidia_dev_get_pci_info`, que envuelve el IOPCIDevice de la GPU;
+- lleva las llamadas de `XnuNvgUVM` a las `file_operations` de `nvidia-uvm` en el hilo del proceso.
+
+Lo demás de U2 está en `kernel/xnu`: `nvidia_dev_*`, la ISR, `nv_schedule_uvm_*` y las `ukc_kpi_*` de XNU. Los
+detalles están en el §9 del plan. `u2-symbols.txt` sigue siendo la lista de lo que la puerta deja para el enlace.
+`kernel/uvm/check_u2_link.sh` comprueba en la nube que el enlace completo no deja nada sin resolver.

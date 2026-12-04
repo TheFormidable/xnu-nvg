@@ -34,3 +34,13 @@ jobs:
           git clone -q --depth 1 --branch 620.70.06 --filter=blob:none --sparse https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm
           git -C /tmp/ogkm sparse-checkout set kernel-open
           bash kernel/uvm/ukc/build_uvm_ukc.sh /tmp/ogkm /tmp/ukc-gate
+      # K-UVM U2: NVIDIA's RM as Mach-O objects (K0c), the NVIDIA side of the XNU layer, its host conformance test
+      # (module and device life with the UVM hooks, nvidia_dev_*), and the symbol check of the kext's --uvm link
+      - run: |
+          command -v llvm-nm >/dev/null || sudo ln -sf "$(ls /usr/bin/llvm-nm-* | sort -V | tail -1)" /usr/local/bin/llvm-nm
+          git clone -q --depth 1 --branch 620.70.06 https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm-full
+          bash kernel/k0c/build_rm_macho.sh /tmp/ogkm-full /tmp/k0c
+          bash kernel/xnu/build_layer.sh /tmp/ogkm-full /tmp/k0c /tmp/layer
+          test ! -s /tmp/layer/failed.txt || { cat /tmp/layer/failed.txt; head -60 /tmp/layer/errors.log; exit 1; }
+          bash kernel/xnu/host/run_conformance.sh /tmp/ogkm-full /tmp/k0c /tmp/conf
+          bash kernel/uvm/check_u2_link.sh /tmp/k0c /tmp/layer /tmp/ukc-gate

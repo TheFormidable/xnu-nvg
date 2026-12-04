@@ -14,13 +14,19 @@
  * - The interrupt is masked and the bottom-half queue drained before the vector is released, not after.
  * - No per-device registry strings yet (NVreg_RegistryDwordsPerDevice): their only source would be boot-args (K1).
  * - FLR is not offered: macOS gives a kext no PCIe function reset, so a requested FLR is logged and dropped.
+ *
+ * K-UVM U2 (kernel/docs/K-UVM-nvgrm.md §7): what nv.c and nv-pci.c give nv_uvm_interface.c on Linux lives here too:
+ * nv_uvm_init/exit at module start and stop (through nvxnu_uvm_layer_init/exit, which start ukc around them), UVM's
+ * top half before rm_isr, the three nv_schedule_uvm_*, find_uuid and the nvidia_dev_*_uuid calls, nv_ats_supported.
  */
 #include "os-interface.h"
 #include "nv.h"
 #include "nv-reg.h"
+#include "nv-gpu-info.h"  /* NV_MAX_GPUS */
 #include "nvxnu_internal.h"
 #include "nvxnu_state.h"
 #include "nvxnu_glue.h"
+#include "nvxnu_uvm.h"
 
 extern NvU32 NVreg_GpuInitOnProbe;  /* nv-reg.h table, defined in nvxnu_registry.c */
 extern NvU32 NVreg_EnableNUMA;
@@ -33,6 +39,13 @@ static NvU8  minor_used[NVXNU_MINOR_CONTROL];
 static NvS32 num_probed_nv_devices;
 static NvS32 num_nv_devices;
 static NvBool module_ready;
+
+/* nv.c: at least one probed GPU does (does not) support ATS. Read by nv_uvm_interface.c (nvUvmInterfaceSessionCreate). */
+NvBool nv_ats_supported;
+NvBool nv_non_ats_device_present;
+/* nv.c's cache of alternate RM stacks. rm_is_altstack_in_use() is false on x86_64, so nv-linux.h's
+ * nv_kmem_cache_alloc_stack never reads it and every stack is NULL, as in the rest of this layer. */
+void *nvidia_stack_t_cache;
 
 static void devices_take(void) { (void)os_acquire_semaphore(devices_lock); }
 static void devices_drop(void) { (void)os_release_semaphore(devices_lock); }
@@ -83,10 +96,12 @@ int nvxnu_module_start(void)
     if (nvxnu_gpu_init(ctl, NULL, NVXNU_MINOR_CONTROL) != NV_OK)
         goto rm_exit;
     ctl->nv.os_state = ctl;
-    if (!lock_init_locks(ctl)) {
-        lock_destroy_locks(ctl);
-        nvxnu_gpu_fini(ctl);
-        goto rm_exit;
+    if (!lock_init_locks(ctl))
+        goto ctl_exit;
+    /* nvidia_init_module: nv_uvm_init after the module state, before the PCI driver (here: before any probe) */
+    if (nvxnu_uvm_layer_init() != 0) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: nv_uvm_init() failed!\n");
+        goto ctl_exit;
     }
     os_mem_set(minor_used, 0, sizeof(minor_used));
     num_probed_nv_devices = 0;
@@ -95,6 +110,9 @@ int nvxnu_module_start(void)
     nv_printf(NV_DBG_ERRORS, "NVRM: loading %s\n", "NVIDIA open RM, XNU layer");
     return 0;
 
+ctl_exit:
+    lock_destroy_locks(ctl);
+    nvxnu_gpu_fini(ctl);
 rm_exit:
     rm_shutdown_rm(NULL);
 lock_exit:
@@ -114,6 +132,7 @@ void nvxnu_module_stop(void)
     if (num_probed_nv_devices != 0)
         nv_printf(NV_DBG_ERRORS, "NVRM: unloading with %d device(s) still probed\n", num_probed_nv_devices);
     module_ready = NV_FALSE;
+    nvxnu_uvm_layer_exit();   /* nvidia_exit_module: nv_uvm_exit before nv_module_exit */
     lock_destroy_locks(ctl);  /* nv_module_state_exit */
     nvxnu_gpu_fini(ctl);
     rm_shutdown_rm(NULL);
@@ -144,15 +163,22 @@ static void gpu_interrupt(void *arg)
     nvxnu_gpu_t *g = arg;
     nv_state_t *nv = &g->nv;
     NvU32 need_bh = 0, faults = 0;
-    NvBool handled;
+    NvBool handled, uvm_handled = NV_FALSE;
+    const NvU8 *uuid;
 
     nvxnu_kpi_isr_enter();
     (void)rm_gpu_handle_mmu_faults(NULL, nv, &faults);
+    /* nvidia_isr: UVM's top half first (NV_OK: the interrupt was UVM's; NV_ERR_NO_INTR_PENDING or
+     * NV_WARN_MORE_PROCESSING_REQUIRED: not, or not now), then the RM's. A GPU without a cached UUID cannot be one UVM
+     * registered (registration goes by UUID), so it is not asked; Linux would hand nv_uvm_event_interrupt NULL. */
+    uuid = nv_get_cached_uuid(nv);
+    if (uuid != NULL && nv_uvm_event_interrupt(uuid) == NV_OK)
+        uvm_handled = NV_TRUE;
     handled = rm_isr(NULL, nv, &need_bh);
     nvxnu_kpi_isr_exit();
 
     g->irq_total++;
-    if (!handled && faults == 0)
+    if (!handled && !uvm_handled && faults == 0)
         g->irq_unhandled++;
 
     if (need_bh) {
@@ -594,6 +620,10 @@ void *nvxnu_device_probe(void *os_device)
     rm_notify_gpu_addition(NULL, nv);
     nvxnu_modeset_probe(g);  /* NVGDisplay, when it has registered (nv-pci.c: nvidia_modeset_probe) */
     rm_enable_dynamic_power_management(NULL, nv);  /* last: from here the GPU may be powered down */
+    if (nv->ats_support)  /* nv-pci.c, after the last step of probe */
+        nv_ats_supported = NV_TRUE;
+    else
+        nv_non_ats_device_present = NV_TRUE;
     return g;
 
 err_zero_dev:
@@ -683,17 +713,12 @@ void nvxnu_device_remove(void *device)
 
 /* --- open and close --------------------------------------------------------------------------------------------- */
 
-/* nv_open_device, under ldata_lock. */
-int nvxnu_device_open(void *device)
+/* nv_open_device, with ldata_lock held. */
+static int open_locked(nvxnu_gpu_t *g)
 {
-    nvxnu_gpu_t *g = device;
-    nv_state_t *nv;
+    nv_state_t *nv = &g->nv;
     int rc = 0;
 
-    if (g == NULL)
-        return 0;  /* the control device needs no start */
-    nv = &g->nv;
-    (void)os_acquire_semaphore(g->ldata_lock);
     if (nv->flags & NV_FLAG_EXCLUDE) {
         NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "open() not permitted for excluded GPU\n");
         rc = -NVXNU_EPERM;
@@ -716,11 +741,32 @@ int nvxnu_device_open(void *device)
     }
     if (rc == 0)
         g->usage_count++;
+    return rc;
+}
+
+/* nv_close_device, with ldata_lock held: the last close stops the device unless it was started at probe. */
+static void close_locked(nvxnu_gpu_t *g)
+{
+    if (g->usage_count == 0) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: Attempting to close unopened minor device %u!\n", g->minor);
+    } else if (--g->usage_count == 0 && !g->init_on_probe) {
+        stop_device(g);
+    }
+}
+
+int nvxnu_device_open(void *device)
+{
+    nvxnu_gpu_t *g = device;
+    int rc;
+
+    if (g == NULL)
+        return 0;  /* the control device needs no start */
+    (void)os_acquire_semaphore(g->ldata_lock);
+    rc = open_locked(g);
     (void)os_release_semaphore(g->ldata_lock);
     return rc;
 }
 
-/* nv_close_device: the last close stops the device unless it was started at probe. */
 void nvxnu_device_close(void *device)
 {
     nvxnu_gpu_t *g = device;
@@ -728,10 +774,166 @@ void nvxnu_device_close(void *device)
     if (g == NULL)
         return;
     (void)os_acquire_semaphore(g->ldata_lock);
-    if (g->usage_count == 0) {
-        nv_printf(NV_DBG_ERRORS, "NVRM: Attempting to close unopened minor device %u!\n", g->minor);
-    } else if (--g->usage_count == 0 && !g->init_on_probe) {
-        stop_device(g);
-    }
+    close_locked(g);
     (void)os_release_semaphore(g->ldata_lock);
+}
+
+/* --- K-UVM U2: what nv.c and nv-pci.c give nv_uvm_interface.c -------------------------------------------------- */
+
+static void snapshot_one(nvxnu_gpu_t *g, void *ctx, NvU32 i)
+{
+    ((nvxnu_gpu_t **)ctx)[i] = g;
+}
+
+/*
+ * find_uuid (candidate false) and find_uuid_candidate (true) of nv.c: a listed GPU with its ldata_lock held, or NULL.
+ * The first pass looks for the UUID; with candidate, a second pass takes a GPU whose UUID is not cached yet (it may be
+ * the one: rm_get_gpu_uuid_raw has not run on it). The device lock is held throughout, as LOCK_NV_LINUX_DEVICES:
+ * removal takes it before it unlists a GPU, so the snapshot stays valid while the ldata locks are taken one by one.
+ */
+static nvxnu_gpu_t *find_uuid_locked(const NvU8 *uuid, NvBool candidate)
+{
+    nvxnu_gpu_t *list[NV_MAX_GPUS], *found = NULL;
+    NvBool has_missing = NV_FALSE;
+    NvU32 n, i, pass;
+
+    devices_take();
+    n = nvxnu_gpus_each(snapshot_one, list, NV_MAX_GPUS);
+    for (pass = 0; pass <= 1 && found == NULL; pass++) {
+        for (i = 0; i < n && found == NULL; i++) {
+            const NvU8 *dev_uuid;
+
+            (void)os_acquire_semaphore(list[i]->ldata_lock);
+            dev_uuid = nv_get_cached_uuid(&list[i]->nv);
+            if (dev_uuid != NULL ? os_mem_cmp(dev_uuid, uuid, GPU_UUID_LEN) == 0 : (candidate && pass == 1))
+                found = list[i];
+            else {
+                if (dev_uuid == NULL)
+                    has_missing = NV_TRUE;
+                (void)os_release_semaphore(list[i]->ldata_lock);
+            }
+        }
+        if (!candidate || !has_missing)
+            break;
+    }
+    devices_drop();
+    return found;
+}
+
+/*
+ * nvidia_dev_get_uuid: open the GPU with this UUID for a kernel client (UVM), counted by the RM's reset path. May open
+ * a GPU whose UUID is not cached yet, to learn it, and close it again when it is not the one.
+ */
+int nvidia_dev_get_uuid(const NvU8 *uuid, nvidia_stack_t *sp)
+{
+    nvxnu_gpu_t *g;
+    int rc = 0;
+
+    (void)sp;
+    g = find_uuid_locked(uuid, NV_TRUE);
+    while (g != NULL) {
+        const NvU8 *dev_uuid;
+
+        rc = open_locked(g);
+        if (rc != 0)
+            goto out;
+        dev_uuid = nv_get_cached_uuid(&g->nv);  /* always present after a successful open */
+        if (dev_uuid != NULL && os_mem_cmp(dev_uuid, uuid, GPU_UUID_LEN) == 0)
+            break;
+        close_locked(g);
+        (void)os_release_semaphore(g->ldata_lock);
+        if (dev_uuid == NULL) {
+            /* Linux WARNs and asks again, and would find the same GPU forever: stop instead. */
+            NV_DEV_PRINTF(NV_DBG_ERRORS, &g->nv, "no UUID after open; not the GPU UVM asked for\n");
+            return -NVXNU_ENODEV;
+        }
+        g = find_uuid_locked(uuid, NV_TRUE);
+    }
+    if (g != NULL) {
+        rc = 0;
+        if (rm_set_external_kernel_client_count(NULL, &g->nv, NV_TRUE) != NV_OK)
+            NV_DEV_PRINTF(NV_DBG_ERRORS, &g->nv, "external kernel client count not raised\n");
+    } else {
+        rc = -NVXNU_ENODEV;
+    }
+out:
+    if (g != NULL)
+        (void)os_release_semaphore(g->ldata_lock);
+    return rc;
+}
+
+/* nvidia_dev_put_uuid: after nvidia_dev_get_uuid. */
+void nvidia_dev_put_uuid(const NvU8 *uuid, nvidia_stack_t *sp)
+{
+    nvxnu_gpu_t *g = find_uuid_locked(uuid, NV_FALSE);
+
+    (void)sp;
+    if (g == NULL)
+        return;
+    close_locked(g);
+    if (rm_set_external_kernel_client_count(NULL, &g->nv, NV_FALSE) != NV_OK)
+        NV_DEV_PRINTF(NV_DBG_ERRORS, &g->nv, "external kernel client count not lowered\n");
+    (void)os_release_semaphore(g->ldata_lock);
+}
+
+/* nvidia_dev_block_gc6/unblock_gc6: UVM keeps the GPU out of GC6 while it has it registered. */
+int nvidia_dev_block_gc6(const NvU8 *uuid, nvidia_stack_t *sp)
+{
+    nvxnu_gpu_t *g = find_uuid_locked(uuid, NV_FALSE);
+    int rc = 0;
+
+    (void)sp;
+    if (g == NULL)
+        return -NVXNU_ENODEV;
+    if (rm_ref_dynamic_power(NULL, &g->nv, NV_DYNAMIC_PM_FINE) != NV_OK)
+        rc = -NVXNU_EINVAL;
+    (void)os_release_semaphore(g->ldata_lock);
+    return rc;
+}
+
+int nvidia_dev_unblock_gc6(const NvU8 *uuid, nvidia_stack_t *sp)
+{
+    nvxnu_gpu_t *g = find_uuid_locked(uuid, NV_FALSE);
+
+    (void)sp;
+    if (g == NULL)
+        return -NVXNU_ENODEV;
+    rm_unref_dynamic_power(NULL, &g->nv, NV_DYNAMIC_PM_FINE);
+    (void)os_release_semaphore(g->ldata_lock);
+    return 0;
+}
+
+/* nvidia_dev_get_pci_info (nv-pci.c), NVGRM's half: the device and its DMA window, read under ldata_lock. */
+int nvxnu_uvm_gpu_dma(const unsigned char *uuid, void **os_device, unsigned long long *dma_start,
+                      unsigned long long *dma_limit)
+{
+    nvxnu_gpu_t *g = find_uuid_locked(uuid, NV_FALSE);
+
+    if (g == NULL)
+        return -NVXNU_ENODEV;
+    *os_device = g->dma_dev.os_device;
+    *dma_start = g->dma_dev.addressable_range.start;
+    *dma_limit = g->dma_dev.addressable_range.limit;
+    (void)os_release_semaphore(g->ldata_lock);
+    return 0;
+}
+
+/* nv.c: the RM's requests to UVM (os.c). Without nvidia-uvm linked, src/nvxnu_uvm_absent.c answers as Linux built
+ * without NV_UVM_ENABLE: nothing to do, and draining P2P is not supported. */
+void NV_API_CALL nv_schedule_uvm_isr(nv_state_t *nv)
+{
+    const NvU8 *uuid = nv_get_cached_uuid(nv);
+
+    if (uuid != NULL)  /* see gpu_interrupt */
+        (void)nv_uvm_event_interrupt(uuid);
+}
+
+NV_STATUS NV_API_CALL nv_schedule_uvm_drain_p2p(NvU8 *pUuid)
+{
+    return nv_uvm_drain_P2P(pUuid);
+}
+
+void NV_API_CALL nv_schedule_uvm_resume_p2p(NvU8 *pUuid)
+{
+    (void)nv_uvm_resume_P2P(pUuid);
 }

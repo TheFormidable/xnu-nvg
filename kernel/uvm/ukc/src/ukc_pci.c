@@ -58,7 +58,7 @@ struct pci_dev *ukc_pci_dev_wrap(void *os_device, const struct ukc_pci_info *inf
         if (!info->bar_size[i]) continue;
         d->resource[i].start = info->bar_start[i];
         d->resource[i].end = info->bar_start[i] + info->bar_size[i] - 1;
-        d->resource[i].flags = IORESOURCE_MEM;
+        d->resource[i].flags = info->bar_flags[i] ? info->bar_flags[i] : IORESOURCE_MEM;
     }
     d->dev.init_name = "nvgrm-gpu";
     d->dev.ukc_os_device = os_device;
