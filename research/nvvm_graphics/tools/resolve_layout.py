@@ -24,12 +24,19 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import glvc  # noqa: E402
 import glvc_splice as G  # noqa: E402
-from derive_resolved import W, context  # noqa: E402
+from derive_resolved import W, context, layout_fp  # noqa: E402
+
+
+class Rules(dict):
+    layouts = {}   # model -> fingerprints of the layouts the rules were derived from (empty: not checked)
 
 
 def load_rules(path):
-    return {((r['class'], r['model'], r['kind'], r['flags'], r['w1'], r['lower_nonzero'], r['desc']), r['word']):
-            r['rule'] for r in json.load(open(path))}
+    j = json.load(open(path))
+    rs = Rules({((r['class'], r['model'], r['kind'], r['flags'], r['w1'], r['lower_nonzero'], r['desc']), r['word']):
+                r['rule'] for r in (j['rules'] if isinstance(j, dict) else j)})
+    rs.layouts = {int(m): {int(x, 16) for x in v} for m, v in j.get('layouts', {}).items()} if isinstance(j, dict) else {}
+    return rs
 
 
 def parse_layout(text):
@@ -49,6 +56,8 @@ def apply_rule(rule, own, entry, rec):
         return (entry[rule[1]] + rule[2]) & 0xffffffff
     if k == 'recword':
         return (rec[rule[1]] + rule[2]) & 0xffffffff
+    if k == 'bit':
+        return (rule[3] + ((entry[rule[1]] >> rule[2]) & 1)) & 0xffffffff
     raise KeyError(f'open rule {rule}')
 
 
@@ -59,6 +68,9 @@ def bound(w):
 def resolve_records(tables, n_type, layout, model, rules):
     rs = G._records(tables)
     errors, set_ = [], 0
+    fps = getattr(rules, 'layouts', {}).get(model)
+    if fps and layout_fp(layout) not in fps:
+        return tables, 0, [f'pipeline layout {layout_fp(layout):016x} (model {model}) is not one the rules were derived from']
     for i, w in enumerate(rs[:n_type]):
         b = bound(w)
         e = layout.get((w[21], w[12])) if w[21] != G.FF else None

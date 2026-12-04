@@ -10,7 +10,9 @@ GPU through the public API, with no SPIR-V lowering and no interposer at pipelin
 - `test_pipeline_binary.c`: phases P0..P5 (see its header). Every dispatch checks all 4096 words; every binary given
   back is one this driver exported, except P5's file.
 - `tex.comp` (P6): texel buffers at bindings 0, 2, 5 and a storage image at 3 of a sparse set; under the hook with
-  LOWERDUMP it gives the second pipeline layout that the open w28 rule needs (binding parity and bank slot disagree).
+  LOWERDUMP it gives a second pipeline layout. In compute these resources went to the heap (kind 0x30), so it did not
+  separate the two w28 hypotheses, but it showed that the kind and slot words are per stage and w41/w44 belong to the
+  whole layout (CONTRACT §11j).
 - `build_macos.sh`, `pb-run.sh TAG [SECONDS]`: three processes (a, b with no SPIR-V module, c cross-process from a's
   binary) under the guard of `s146/rt-probe-run.sh`; `PB_HOOK=1` adds the air2nvvm hook in capture mode, so the
   driver's NVuc of the same shader sits next to the blobs and the log counts SPIR-V lowerings per process.

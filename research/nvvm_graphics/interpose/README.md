@@ -132,6 +132,12 @@ that Lower is given (`in+0x48`), instead of being copied from the driver's own G
   the rules default to `rules-n9.txt`.
 - `n10l.map`: `n9.map` without textureWrite and texBufferWrite.
 
+Update (2026-12-04, CONTRACT §11j): the descriptor kind and bank slot of a layout entry are per stage (words
+1+model and 15+model), and the rules now carry the fingerprints of the layouts they were derived from (`#layout`
+lines, `layout_fp` / `lr_fp`); any other layout of that model is refused. With the per-stage context w28 closes as
+`bit 14 2 2` (2 + bit 2 of the slot): 999 of 1001, `--check` 39 of 39, C and Python identical on the 34 cases.
+`n9.map` can be used again in `layout` mode.
+
 Still from the driver's GLVC in this round: dp, cgopts, glvOptLevel and localSize. Limit: a single MetalTest
 pipeline layout per pipeline kind (one graphics, one compute). Constant rules may depend on that layout until a
 capture with other layouts confirms them.
