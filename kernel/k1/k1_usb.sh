@@ -47,7 +47,7 @@ KD=""; case "$cmd" in k1|f1) KD=${1:?KEXT_DIR}; shift;; esac
 DISPLAY_DIR=""; NVGFB_DIR=""; AMFIOFF=0; K1MODE=run
 while [ $# -gt 0 ]; do
   case "$1" in
-    --amfioff) AMFIOFF=1; shift;;          # Isaac 2026-12-04: amfi_get_out_of_my_way=1 in this boot only
+    --amfioff) AMFIOFF=1; shift;;          # Isaac 2026-12-04: amfi_get_out_of_my_way=1 amfi=0x80, this boot only
     --inert) K1MODE=inert; shift;;         # bisect: XnuNvgRM injected but its gate closed (xnvg=0)
     --nokext) K1MODE=nokext; shift;;       # bisect: the K1 boot-args with no NVIDIA kext injected at all
     --display) DISPLAY_DIR=${2:?--display DIR}; shift 2;;
@@ -180,8 +180,8 @@ k1)
   args=$K1ARGS; name=k1
   [ "$K1MODE" = inert ] && { args=$(echo "$args" | sed 's/xnvg=1/xnvg=0/'); name=k1-inert; }
   [ "$K1MODE" = nokext ] && name=k1-nokext
-  [ "$AMFIOFF" = 1 ] && { args="$args amfi_get_out_of_my_way=1"; name="$name-amfioff"; }
-  set_profile "$name" "$(profile_args "$F1DROP xnvg=0 xnvg=1 amfi_get_out_of_my_way=1" "$args")"
+  [ "$AMFIOFF" = 1 ] && { args="$args amfi_get_out_of_my_way=1 amfi=0x80"; name="$name-amfioff"; }
+  set_profile "$name" "$(profile_args "$F1DROP xnvg=0 xnvg=1 amfi_get_out_of_my_way=1 amfi=0x80" "$args")"
   ;;
 f1)
   if [ "$KD" = --aux ]; then
