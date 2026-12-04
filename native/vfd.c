@@ -90,7 +90,7 @@ struct discovery_sparse_bind {uint32_t sparse,memory;uint64_t offset,size;};
 /* libcuda's second, private VA space on a device whose first VA space nvidia-uvm owns (flags 0, base 0x5000000). */
 #define DISCOVERY_XVA_MAX 2
 struct discovery_xva {uint32_t guest,native;uint64_t base,limit;uint32_t res_guest,res_native;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra *heaps;unsigned heaps_hw;struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];uint32_t released_notifiers[DISCOVERY_NOTIFIER_MAX];uint32_t cc_guest,cc_native;int va_uvm;uint64_t va_uvm_serial;struct discovery_xva xva[DISCOVERY_XVA_MAX];int cuda_boost;};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra *heaps;unsigned heaps_hw;struct discovery_tsg tsg[DISCOVERY_TSG_MAX];int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel channels[DISCOVERY_CHANNEL_MAX];struct discovery_semaphore sems[DISCOVERY_SEM_MAX];struct discovery_notifier notifiers[DISCOVERY_NOTIFIER_MAX];uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind sparse_binds[DISCOVERY_SPARSE_BIND_MAX];struct discovery_event events[DISCOVERY_EVENT_MAX];struct discovery_mapper mappers[DISCOVERY_MAPPER_MAX];uint32_t released_notifiers[DISCOVERY_NOTIFIER_MAX];uint32_t cc_guest,cc_native;int va_uvm;uint64_t va_uvm_serial;struct discovery_xva xva[DISCOVERY_XVA_MAX];int cuda_boost,multi_va;};
 /* NVIDIA RM generates resource handles inside RsClient. The key is
  * (client, object), never object alone. Guest and native names are
  * distinct namespaces except heap and explicit native dup handles. */
@@ -2329,7 +2329,7 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
     }
     if(!q.status&&share!=r->handle)
         fprintf(stderr,"NVG_SHARED_DEVICE_NATIVE client=0x%x share=0x%x native_object=0x%x\n",r->handle,share,q.object);
-    if(!q.status){r->device_guest=arg->object;r->device_native=q.object;r->share_client=share==r->handle?0:share;
+    if(!q.status){r->device_guest=arg->object;r->device_native=q.object;r->share_client=share==r->handle?0:share;r->multi_va=multi_va;
         if(!r->attached)fprintf(stderr,"NVG_OBSERVED_DEVICE_NATIVE client=0x%x native_object=0x%x\n",r->handle,q.object);
         if(multi_va)fprintf(stderr,"NVG_MULTI_VA_DEVICE_NATIVE client=0x%x native_object=0x%x\n",r->handle,q.object);
         if(advanced)fprintf(stderr,"NVG_ADVANCED_DEVICE_NATIVE client=0x%x native_object=0x%x va_size=0x%llx\n",
@@ -2610,18 +2610,23 @@ static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
     if(arg->size!=sizeof(struct nvg_tsg_params))return tsg_refused(r,arg,"size",NULL,95);
     struct nvg_tsg_params in={0};
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return tsg_refused(r,arg,"copyin",NULL,rc);
-    if(in.error||in.ecc||in.vaspace!=r->va_guest||in.engine!=NVG_ENGINE_GRAPHICS||
+    /* hVASpace 0 on a device allocated with NV_DEVICE_ALLOCATION_VAMODE_MULTIPLE_VASPACES: RM gives the TSG no VA space
+     * (kernel_channel_group_api.c skips vaspaceGetByHandleOrDeviceDefault for that mode and a null handle) and each
+     * subcontext brings its own, checked in alloc_discovery_ctx against the client's own VA. libcuda's form
+     * (k1cuctx5). On any other device a null handle would mean the device default VA, which stays refused. */
+    const int no_va=!in.vaspace&&r->multi_va;
+    if(in.error||in.ecc||(in.vaspace!=r->va_guest&&!no_va)||in.engine!=NVG_ENGINE_GRAPHICS||
        in.vgpu||in.reserved||in.reserved2||in.internal_flags)return tsg_refused(r,arg,"params",&in,95);
     unsigned k=0;for(;k<DISCOVERY_TSG_MAX;k++)if(!r->tsg[k].native)break;
     if(k==DISCOVERY_TSG_MAX)return 28;
-    struct nvg_tsg_params p={.vaspace=r->va_native,.engine=NVG_ENGINE_GRAPHICS};
+    struct nvg_tsg_params p={.vaspace=no_va?0:r->va_native,.engine=NVG_ENGINE_GRAPHICS};
     struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_TSG,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_TSG||q.params!=(uintptr_t)&p||q.size!=sizeof(p)||
        q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc)o->root_uncertain=1;
     else{if(!q.status)r->tsg[k]=(struct discovery_tsg){.guest=arg->object,.native=q.object};arg->status=q.status;}
-    fprintf(stderr,"NVG_TSG_NATIVE rc=%d status=0x%x\n",rc,q.status);
+    fprintf(stderr,"NVG_TSG_NATIVE rc=%d status=0x%x va=%s\n",rc,q.status,no_va?"per-subcontext":"own");
     return rc;
 }
 /* Reference events 223+: context share under a live owned TSG.
@@ -4693,7 +4698,7 @@ static int free_discovery_device(struct object *o,struct discovery_root *r,struc
     if(!rc&&(q.root!=r->handle||q.parent!=r->handle||q.object!=r->device_native||
              q.status==UINT32_MAX))rc=5;
     if(rc){o->root_uncertain=1;return rc;}
-    if(!q.status)r->device_native=r->device_guest=r->share_client=0;
+    if(!q.status){r->device_native=r->device_guest=r->share_client=0;r->multi_va=0;}
     arg->status=q.status;return 0;
 }
 /* One NV_CONFIDENTIAL_COMPUTE query object directly under an owned discovery root. Its only

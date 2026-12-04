@@ -1505,6 +1505,7 @@ int main(void){
             struct nvg_tsg_params tp={.vaspace=vc.object,.engine=1};
             struct nvg_rm_alloc64 ta={.root=a.object,.parent=dc.object,.object=0xcef80000,.cls=NVG_RM_TSG,.params=(uintptr_t)&tp};
             tp.vaspace=0x89ab;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)==-1&&*e==95&&!tsg_allocs);
+            tp.vaspace=0;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)==-1&&*e==95&&!tsg_allocs);   /* no VA: only on a MULTIPLE_VASPACES device */
             tp.vaspace=vc.object;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)&&!ta.status&&tsg_allocs==1);
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ta)==-1&&*e==22&&tsg_allocs==1);
             struct nvg_rm_free tf={.root=a.object,.parent=dc.object,.object=ta.object};
