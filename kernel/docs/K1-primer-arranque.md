@@ -172,3 +172,23 @@ Perfiles del stick (`kernel/k1/k1_usb.sh`):
   (`module-begin`, `module`, `probe`, `probe-ok`), y el servicio se publica solo al terminar. Un bloqueo del RM ya no
   puede impedir el arranque.
 
+
+### D-K23. memset y memcpy son del kernel (bisección del 2026-12-04, 07:40Z–08:30Z)
+
+Tras D-K22 el arranque K1 seguía parándose en "Still waiting for root device". Bisección desde el stick, un reinicio por
+prueba: kext inerte (xnvg=0, AMFI apagado) se cuelga igual; boot-args de K1 sin ningún kext NVIDIA (`--nokext`) llega al
+escritorio; kext sin firma ad hoc se cuelga igual. Con `kextlog=0x7E` (`k1_usb.sh ... --with "kextlog=0x7E"`) la carga de
+com.theformidable.xnu-nvg.NVGRM llega a "calling module start function", registra XnuNvgRM y XnuNvgRMT y nunca dice
+"is now started".
+
+Causa: `gcc_helper.c` de NVIDIA (arch/nvalloc/unix) define `memset` y `memcpy` como saltos a `os_mem_set` y
+`os_mem_copy`, y la capa XNU implementa esas dos con `__builtin_memset`/`__builtin_memcpy`, que el compilador emite como
+llamadas a `memset`/`memcpy`. Enlazado en el kext, `memset` se resuelve dentro del propio kext: memset → os_mem_set →
+memset, un bucle de saltos sin crecimiento de pila, sin pánico. La primera llamada de `nvxnu_kext_start` (la puerta)
+pone a cero un búfer con memset, así que el kmod start nunca vuelve, la carga de kexts queda bloqueada y el driver NVMe
+no llega a cargar. Explica los intentos 1 a 6.
+
+Corrección: `build_kext.sh` no enlaza `gcc_helper.o` (libkern exporta memset y memcpy) y añade el chequeo "globals also
+defined by the kernel": falla si el kext define algún global que también define el kernel (lista fija del runtime C más
+`/System/Library/Kernels/kernel` o `KERNEL_BIN` cuando existen), salvo `_kmod_info`. Con -export_dynamic NVGDisplay
+también se enlazaba contra esos memset/memcpy, así que se recompila contra el XnuNvgRM nuevo.
