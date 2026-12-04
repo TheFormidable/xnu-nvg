@@ -1,7 +1,8 @@
 # NVGA fase A3: el lado RM de NVGAccelerator sobre NVGRM
 
-Estado: escrito y probado en la nube (backend contra las cabeceras de NVIDIA 620.70.06, 45/45). Falta compilarlo en el
-Mac y probarlo en la tarjeta en un arranque K1. **Nada de esta fase está validado físicamente todavía.**
+Estado: **validado en la tarjeta** el 2026-12-04 (11.º arranque K1, RTX 5050, BAR1 de 8 GB): `nvga_ctl selftest` con 40
+y 200 MiB, 0 fallos (§7). La concesión zero-copy por el RM de NVGRM funciona. Lo que no queda validado es lo que esta
+prueba no toca: IOSurface, WindowServer, export a descriptor, holds y flips.
 
 ## 1. Qué se añade
 
@@ -96,3 +97,34 @@ globales a `__cxa_atexit`, cosa que el clang de Apple no hace para kexts (el bin
   `nvga=1` a los boot-args. Después, `sudo nvga_ctl selftest` por la sesión remota. El sudo lo aprueba Isaac, así que
   la prueba va en el lote que se le presenta.
 - La prueba no necesita reiniciar: se puede repetir sin reiniciar.
+
+## 7. Resultado en la tarjeta (2026-12-04, 11.º arranque K1)
+
+`sudo nvga_ctl selftest` y `selftest 200`, ejecutados por Isaac. NVGAControl venía de nvga-out1 (af30748) y nvga_ctl de
+0222406. **Todos los pasos dan PASS, 0 fallos en las dos ejecuciones:**
+
+- **RM:** NVGA abre su lado sobre NVGRM (cliente 0xc1d00041, gpu 0x100, device instance 0).
+- **Cliente del proceso:** el proceso abre la GPU y crea su cliente y su device por XnuNvgRMT.
+- **VRAM y copia:** 40 y 200 MiB de VRAM LOCAL_USER pitch (alloc en 112 y 183 µs). El page-on y el page-off por ventanas
+  BAR1 de 16 MiB devuelven el contenido idéntico.
+- **Concesión zero-copy:**
+  - la concesión al cliente del proceso funciona;
+  - la de un cliente ajeno se rechaza con `NVGA_ST_NOT_OWNER`;
+  - el DUP del proceso de los 200 MiB funciona;
+  - tras el revoke, el DUP se rechaza con `0x57` (NV_ERR_INSUFFICIENT_PERMISSIONS).
+
+**Rendimiento por BAR1:**
+
+| Operación | 40 MiB | 200 MiB |
+|---|---|---|
+| page-on (escritura de la CPU) | 1279 MiB/s | 1324 MiB/s |
+| page-off (lectura de la CPU) | 9 MiB/s | 9 MiB/s |
+
+Las lecturas de la CPU por BAR1 no se cachean: cada carga es un viaje por PCIe. Con ese ritmo, una superficie de
+1920x1080 BGRA (8 MiB) tardaría casi un segundo en volver a memoria del sistema.
+
+**D-A12 (consecuencia).** El page-off no puede hacerse con lecturas de la CPU. Lo hará el copy engine de la GPU, por DMA
+de la VRAM a la memoria del sistema: un canal de copia propio de NVGA, como los que usa UVM para migrar. El page-on por
+BAR1 vale para superficies pequeñas o de una sola vez. Las demás también irán por el copy engine, porque ahí la CPU
+tampoco tiene que esperar. Mientras tanto, el núcleo nvga mantiene la regla de que la copia válida de la CPU se
+conserva y solo hace page-off por desalojo o por un lock de lectura de la CPU.
