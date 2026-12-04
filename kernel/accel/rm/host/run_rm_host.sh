@@ -1,0 +1,13 @@
+#!/bin/sh
+# NVGA A3: host test of the RM backend (nvga_rm.c) against NVIDIA's 620.70.06 headers, under ASan and UBSan.
+# usage: run_rm_host.sh <open-gpu-kernel-modules 620.70.06 tree> [out-dir]
+set -eu
+A=$(cd "$(dirname "$0")/../.." && pwd)
+T=$(cd "$1" && pwd)
+O=${2:-${TMPDIR:-/tmp}/nvga-rm-host}; mkdir -p "$O"
+CC=${CC:-cc}
+NV="-I $T/src/common/sdk/nvidia/inc -I $T/src/common/inc -I $T/kernel-open/common/inc -I $T/src/nvidia/arch/nvalloc/unix/include -I $T/src/common/shared/inc -I $T/src/nvidia/interface"
+FLAGS="-std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -g -O1"
+SAN="-fsanitize=address,undefined -fno-sanitize-recover=all"
+$CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/rm" $NV "$A/rm/nvga_rm.c" "$A/src/nvga_core.c" "$A/rm/host/test_nvga_rm.c" -o "$O/test_nvga_rm"
+"$O/test_nvga_rm"
