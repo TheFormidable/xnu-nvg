@@ -406,3 +406,12 @@ traslado: la lista IODeviceMemory del IOPCIDevice seguía con el BAR1 viejo de 6
 framebuffers y la propia `nvxnu_kpi_pci_info`. Tras colocar BAR1, la capa sustituye la entrada de cada BAR movido
 (etiqueta = registro del BAR, como IOPCIFamily) por el rango nuevo y reemplaza la lista con `setDeviceMemory`, como
 hace el NVRM de NullMoth en el arranque normal (`IODeviceMemory` BAR1 0x7c00000000, 8 GiB).
+
+## 15. Séptimo arranque K1 (2026-12-04 ~18:08Z, build13: D-K34 + D-K35)
+
+Dos intentos. El texto verboso se detuvo en la carga de IONVMeFamily (el momento en que carga NVGRM y mueve BAR1),
+con una línea repetida a medias al pie de la pantalla; luego pantalla negra y el equipo se reinició solo (arrancó
+Windows, la opción por defecto del firmware). No hubo pantalla de pánico (debug=0x100). Lo nuevo frente al sexto,
+que pasó de ese punto, es D-K34 (la consola del kernel pasa a la BAR1 nueva con `kPEBaseAddressChange`) y D-K35
+(IODeviceMemory). Interruptores para aislarlo sin recompilar: `xnvgcons=0` (D-K34) y `xnvgdevmem=0` (D-K35); la
+máscara de los bits indicadores y la traducción de D-K32 siguen activas con ambos.

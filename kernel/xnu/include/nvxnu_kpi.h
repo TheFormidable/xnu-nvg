@@ -160,7 +160,8 @@ int   nvxnu_kpi_pci_flr(void *os_device);
 void *nvxnu_kpi_pci_upstream_bridge(void *os_device);
 int   nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base, unsigned long long size);
 /* D-K35: after the layer moved a BAR, the device's IODeviceMemory entry for that BAR register (0x10 + 4 i) gets the
- * new range, as IOPCIFamily keeps it for the BARs it assigns. 1 replaced, 0 added (there was none), -1 failed. */
+ * new range, as IOPCIFamily keeps it for the BARs it assigns. 1 replaced, 0 added (there was none) or left alone
+ * (xnvgdevmem=0), -1 failed. */
 int   nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, unsigned long long phys, unsigned long long size);
 
 /* --- interrupts (D-K13): the handler runs on the device's own work loop, a kernel thread, with the source masked
