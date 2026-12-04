@@ -563,6 +563,22 @@ static void test_glvc_state(const char *path)
     char dtxt[512]; nvg_glvc_state_block(&st, NVG_GLVC_PRE_RASTER, NVG_GLVC_DEAD_OUTPUT_MASK, dtxt, sizeof dtxt);
     CHECK(!strcmp(dtxt, "  deadOutputMask:  [ 4294967028, 4294967295, 4294901759, 4294967295, 4294967295, \n"
                         "                     4294967295, 4294967295, 4294967295 ]\n"), "pb35 cprim deadOutputMask text");
+    /* pb35 ctask: meshUsesTaskShader true in the mesh stage of a pipeline with an object stage only; the object stage's
+     * keys as a compute stage's */
+    rs.object_stage = 1; nvg_glvc_pre_raster_state(&rs, &rd, &st);
+    nvg_glvc_state_block(&st, NVG_GLVC_PRE_RASTER, NVG_GLVC_MESH_USES_TASK_SHADER, dtxt, sizeof dtxt);
+    CHECK(!strcmp(dtxt, "  meshUsesTaskShader: true\n"), "mesh behind an object stage: meshUsesTaskShader true");
+    nvg_glvc_fragment_state(&rs, &st);
+    nvg_glvc_state_block(&st, NVG_GLVC_FRAGMENT, NVG_GLVC_MESH_USES_TASK_SHADER, dtxt, sizeof dtxt);
+    CHECK(!strcmp(dtxt, "  meshUsesTaskShader: false\n"), "its fragment: false");
+    rs.object_stage = 0;
+    nvg_glvc_object_state(&st);
+    nvg_glvc_state_block(&st, NVG_GLVC_PRE_RASTER, NVG_GLVC_DEAD_OUTPUT_MASK, dtxt, sizeof dtxt);
+    CHECK(!strcmp(dtxt, "  deadOutputMask:  [ 0, 0, 0, 0, 0, 0, 0, 0 ]\n"), "object stage: deadOutputMask all zero (pb35 ctask 5267)");
+    nvg_glvc_state_block(&st, NVG_GLVC_PRE_RASTER, NVG_GLVC_FRAGMENT_OUTPUT_MASK, dtxt, sizeof dtxt);
+    CHECK(!strcmp(dtxt, "  fragmentOutputMask: 0xFFFFFFFF\n"), "object stage: fragmentOutputMask");
+    nvg_glvc_state_block(&st, NVG_GLVC_PRE_RASTER, NVG_GLVC_MESH_USES_TASK_SHADER, dtxt, sizeof dtxt);
+    CHECK(!strcmp(dtxt, "  meshUsesTaskShader: false\n"), "object stage: meshUsesTaskShader false");
     rd.builtins = 1; nvg_glvc_pre_raster_state(&rs, &rd, &st);
     CHECK(st.unmeasured, "front facing: unmeasured");
     rd.count = 0; rd.builtins = 0;

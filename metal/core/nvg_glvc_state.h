@@ -25,6 +25,8 @@
  *                        primitive id (slot 2, component 0) live as the fragment reads it (pb35, a mesh stage); location L is slot
  *                        19 + L. With rasterization disabled, all zero. Fragment and compute: all zero.
  *   vertexMode           NVVM_VERTEX_MODE_AB for every vertex and mesh stage of a graphics pipeline (pb28, pb30, pb32).
+ *   meshUsesTaskShader   true in the mesh stage of a pipeline with an object (task) stage, false in every other stage
+ *                        (pb35: ctask's mesh true; its task and fragment, and cclip/cprim's mesh, false).
  *
  * Not measured, so not claimed: blending of other formats and factors (None), implicit per-sample shading from a
  * sample_id read (the caller says per_sample), fragment reads of builtins other than the position (unmeasured is set). */
@@ -53,6 +55,7 @@ struct nvg_render_state {
     int alpha_to_coverage;
     int per_sample;          /* the fragment runs per sample (reads sample_id or a sample-interpolated input) */
     int rasterization;       /* rasterizationEnabled */
+    int object_stage;        /* a mesh pipeline with an object function (Metal's objectFunction) */
 };
 
 /* what the fragment reads live (air2nvvm's fragment_twin reflection, made with --output-mask = fragment_output_mask) */
@@ -74,6 +77,7 @@ struct nvg_glvc_state {
     int per_sample_shading, has_depth_stencil_writes;
     uint8_t blend_mode[8], blend_format[8];
     uint32_t dead_output[8];
+    int mesh_uses_task_shader;
     int unmeasured;          /* an input outside the measured rules was met; the keys are the conservative ones */
 };
 
@@ -82,14 +86,17 @@ uint32_t nvg_color_components(uint32_t mtl_pixel_format);
 
 /* the fragment stage's keys (dead_output zero) */
 void nvg_glvc_fragment_state(const struct nvg_render_state *rs, struct nvg_glvc_state *out);
-/* the vertex or mesh stage's keys: fragment_output_mask all ones, no blend params, dead outputs from reads */
+/* the vertex or mesh stage's keys: fragment_output_mask all ones, no blend params, dead outputs from reads;
+ * meshUsesTaskShader as rs->object_stage */
 void nvg_glvc_pre_raster_state(const struct nvg_render_state *rs, const struct nvg_fragment_reads *reads, struct nvg_glvc_state *out);
+/* an object stage's keys (written with NVG_GLVC_PRE_RASTER): as a compute stage's, dead outputs all zero (pb35 ctask) */
+void nvg_glvc_object_state(struct nvg_glvc_state *out);
 
 /* The state keys, each as the driver writes it in its GLVC: the key's line with its continuation lines, two-space
  * indent, a newline at the end (the extent of the hook's key_block, which splices it). The section is dp or cgopts. */
 enum { NVG_GLVC_PER_SAMPLE_SHADING, NVG_GLVC_FRAGMENT_OUTPUT_MASK, NVG_GLVC_NUM_DEAD_OUTPUT_MASK, NVG_GLVC_DEAD_OUTPUT_MASK,
        NVG_GLVC_BLEND_OPT_MODE, NVG_GLVC_BLEND_OPT_EPSILON, NVG_GLVC_BLEND_OPT_NUM_PARAMS, NVG_GLVC_BLEND_OPT_PARAMS,
-       NVG_GLVC_BLEND_OPT_HAS_DS_WRITES, NVG_GLVC_VERTEX_MODE, NVG_GLVC_NKEYS };
+       NVG_GLVC_BLEND_OPT_HAS_DS_WRITES, NVG_GLVC_VERTEX_MODE, NVG_GLVC_MESH_USES_TASK_SHADER, NVG_GLVC_NKEYS };
 const char *nvg_glvc_key_section(int key);
 const char *nvg_glvc_key_name(int key);
 /* the text of one key for a stage (NVG_GLVC_FRAGMENT or NVG_GLVC_PRE_RASTER); returns its length as snprintf does

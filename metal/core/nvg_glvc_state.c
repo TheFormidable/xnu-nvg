@@ -94,6 +94,7 @@ void nvg_glvc_pre_raster_state(const struct nvg_render_state *rs, const struct n
 {
     memset(out, 0, sizeof *out);
     out->fragment_output_mask = 0xffffffffu;
+    out->mesh_uses_task_shader = rs->object_stage != 0;                                 /* pb35 ctask */
     if (!rs->rasterization) return;                                                     /* c031: all zero */
     for (int w = 0; w < 8; w++) out->dead_output[w] = 0xffffffffu;
     /* the position: w always live (every configuration), x and y with per-sample shading (c033) and as the fragment
@@ -112,6 +113,12 @@ void nvg_glvc_pre_raster_state(const struct nvg_render_state *rs, const struct n
         }
     }
     out->dead_output[0] &= ~pos;
+}
+
+void nvg_glvc_object_state(struct nvg_glvc_state *out)
+{
+    memset(out, 0, sizeof *out);
+    out->fragment_output_mask = 0xffffffffu;
 }
 
 /* LLVM YAML I/O, as the driver's GLVC writer: a key padded to 16 columns, flow sequences wrapped past column 70 */
@@ -140,7 +147,7 @@ static const char *const fmt_name[] = { "NVBlendOptRTFormatUnused", "NVBlendOptR
 static const char *const key_names[NVG_GLVC_NKEYS][2] = {
     { "dp", "perSampleShading" }, { "dp", "fragmentOutputMask" }, { "dp", "numDeadOutputMask" }, { "dp", "deadOutputMask" },
     { "dp", "blendOptMode" }, { "dp", "blendOptEpsilon" }, { "dp", "blendOptNumParams" }, { "dp", "blendOptParams" },
-    { "dp", "blendOptHasDepthStencilWrites" }, { "cgopts", "vertexMode" } };
+    { "dp", "blendOptHasDepthStencilWrites" }, { "cgopts", "vertexMode" }, { "dp", "meshUsesTaskShader" } };
 const char *nvg_glvc_key_section(int k) { return k >= 0 && k < NVG_GLVC_NKEYS ? key_names[k][0] : NULL; }
 const char *nvg_glvc_key_name(int k) { return k >= 0 && k < NVG_GLVC_NKEYS ? key_names[k][1] : NULL; }
 
@@ -186,6 +193,8 @@ size_t nvg_glvc_state_block(const struct nvg_glvc_state *s, int stage, int k, ch
         key(&w, 2, "blendOptHasDepthStencilWrites"); put(&w, "%s\n", frag && s->has_depth_stencil_writes ? "true" : "false"); break;
     case NVG_GLVC_VERTEX_MODE:
         key(&w, 2, "vertexMode"); put(&w, "NVVM_VERTEX_MODE_AB\n"); break;
+    case NVG_GLVC_MESH_USES_TASK_SHADER:
+        key(&w, 2, "meshUsesTaskShader"); put(&w, "%s\n", !frag && s->mesh_uses_task_shader ? "true" : "false"); break;
     default:
         return 0;
     }
