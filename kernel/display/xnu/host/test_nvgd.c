@@ -18,6 +18,7 @@
 #include "nvgd_glue.h"
 #include "nvgd_display.h"
 #include "nvgd_fb.h"
+#include "nvgd_console.h"
 #include "nvgd_q.h"
 #include "nvxnu_kpi.h"
 #include <stdio.h>
@@ -387,12 +388,122 @@ static void test_bar1(void)
     CHECK(nvg_display_mem_bar1(&dev, &vid, &phys, &len) == NV_FALSE, "BAR1 refused after the module stops");
 }
 
+/* D-D14 console client (nvgd_console.c): the order of its KAPI calls and its states. The four KAPI calls are
+ * replaced by these doubles; nothing here stands for the RM, the GPU or NVKMS's console restore. */
+static char con_calls[64];
+static int con_n, con_alloc_fail_gpu, con_grab_fail_gpu, con_frees;
+static struct NvKmsKapiDevice con_devs[4];
+static int con_ndev;
+static void con_mark(char c) { if (con_n < 63) con_calls[con_n++] = c; }
+static struct NvKmsKapiDevice *dbl_alloc(const struct NvKmsKapiAllocateDeviceParams *p)
+{
+    con_mark('a');
+    if ((int)p->gpuId == con_alloc_fail_gpu || p->eventCallback == NULL || con_ndev == 4)
+        return NULL;
+    con_devs[con_ndev].gpuId = p->gpuId;
+    return &con_devs[con_ndev++];
+}
+static void dbl_free(struct NvKmsKapiDevice *d) { (void)d; con_mark('f'); con_frees++; }
+static NvBool dbl_grab(struct NvKmsKapiDevice *d) { con_mark('g'); return (int)d->gpuId != con_grab_fail_gpu; }
+static void dbl_release(struct NvKmsKapiDevice *d) { (void)d; con_mark('r'); }
+/* report queries: one connector, two displays, the first connected with a preferred 2560x1440 at index 1 */
+static NvBool dbl_res(struct NvKmsKapiDevice *d, struct NvKmsKapiDeviceResourcesInfo *ri)
+{
+    (void)d; con_mark('i');
+    ri->numHeads = 4; ri->numConnectors = 1; ri->connectorHandles[0] = 0x11;
+    ri->vtFbBaseAddress = 0x840000000ull; ri->vtFbSize = 1920ull * 1080 * 4;
+    return NV_TRUE;
+}
+static NvBool dbl_conn(struct NvKmsKapiDevice *d, NvKmsKapiConnector h, struct NvKmsKapiConnectorInfo *ci)
+{ (void)d; ci->handle = h; ci->physicalIndex = 2; return NV_TRUE; }
+static NvBool dbl_dpys(struct NvKmsKapiDevice *d, NvU32 *n, NvKmsKapiDisplay *h)
+{ (void)d; if (*n < 2) return NV_FALSE; *n = 2; h[0] = 0x21; h[1] = 0x22; return NV_TRUE; }
+static NvBool dbl_sdi(struct NvKmsKapiDevice *d, NvKmsKapiDisplay h, struct NvKmsKapiStaticDisplayInfo *si)
+{ (void)d; si->handle = h; si->connectorHandle = 0x11; si->headMask = 0xf; return NV_TRUE; }
+static NvBool dbl_ddi(struct NvKmsKapiDevice *d, struct NvKmsKapiDynamicDisplayParams *p)
+{ (void)d; p->connected = p->handle == 0x21; p->edid.bufferSize = p->connected ? 256 : 0; return NV_TRUE; }
+static int dbl_mode(struct NvKmsKapiDevice *d, NvKmsKapiDisplay h, NvU32 i, struct NvKmsKapiDisplayMode *m,
+                    NvBool *valid, NvBool *pref)
+{
+    (void)d; (void)h;
+    if (i > 2) return 0;
+    m->timings.hVisible = i == 1 ? 2560 : 1920; m->timings.vVisible = i == 1 ? 1440 : 1080;
+    m->timings.refreshRate = 59951; *valid = NV_TRUE; *pref = i == 1;
+    return i < 2;
+}
+
+static void test_console(void)
+{
+    struct NvKmsKapiFunctionsTable dbl;
+
+    CHECK(nvgd_console_start(0x100) == NVGD_CONSOLE_OFF, "console off before the module starts");
+    CHECK(nvgd_console_init() == 0, "console client starts");
+    memset(&dbl, 0, sizeof(dbl));
+    dbl.allocateDevice = dbl_alloc; dbl.freeDevice = dbl_free;
+    dbl.grabOwnership = dbl_grab; dbl.releaseOwnership = dbl_release;
+    dbl.getDeviceResourcesInfo = dbl_res; dbl.getConnectorInfo = dbl_conn; dbl.getDisplays = dbl_dpys;
+    dbl.getStaticDisplayInfo = dbl_sdi; dbl.getDynamicDisplayInfo = dbl_ddi; dbl.getDisplayMode = dbl_mode;
+    nvgd_console_test_set_kapi(&dbl);
+    log_reset();
+    con_alloc_fail_gpu = 0x200; con_grab_fail_gpu = 0x300;
+
+    CHECK(nvgd_console_start(0x100) == NVGD_CONSOLE_PENDING, "GPU 0x100: queued");
+    nvgd_console_test_flush();
+    CHECK(nvgd_console_state(0x100) == NVGD_CONSOLE_RESTORED && con_n == 4 && memcmp(con_calls, "agri", 4) == 0,
+          "allocateDevice, grabOwnership, releaseOwnership, then the read-only report, on the console thread");
+    CHECK(strstr(nvxnu_host_log, "vtFb base 0x840000000 size 8294400") != NULL &&
+          strstr(nvxnu_host_log, "connector 0x11 physical 2") != NULL &&
+          strstr(nvxnu_host_log, "display 0x21 connector 0x11 heads 0xf connected 1 edid 256 B") != NULL &&
+          strstr(nvxnu_host_log, "display 0x22 connector 0x11 heads 0xf connected 0 edid 0 B") != NULL &&
+          strstr(nvxnu_host_log, "display 0x21 preferred mode 2560x1440 @ 59951 mHz (index 1)") != NULL,
+          "report: console surface, connectors, displays, EDID and preferred mode");
+    CHECK(nvgd_console_start(0x100) == NVGD_CONSOLE_RESTORED && con_n == 4, "a second nub start does nothing");
+    CHECK(nvgd_console_start(0x200) == NVGD_CONSOLE_PENDING, "GPU 0x200: queued");
+    nvgd_console_test_flush();
+    CHECK(nvgd_console_state(0x200) == NVGD_CONSOLE_FAILED && con_n == 5, "allocateDevice failure: no grab");
+    log_reset();
+    CHECK(nvgd_console_start(0x300) == NVGD_CONSOLE_PENDING, "GPU 0x300: queued");
+    nvgd_console_test_flush();
+    CHECK(nvgd_console_state(0x300) == NVGD_CONSOLE_FAILED && con_n == 7 && con_calls[6] == 'g',
+          "grabOwnership failure: no release");
+    CHECK(strstr(nvxnu_host_log, "grabOwnership failed") != NULL, "the failing step is logged");
+    CHECK(nvgd_console_state(0x999) == NVGD_CONSOLE_OFF, "unknown GPU: off");
+    nvgd_console_fini();
+    CHECK(con_frees == 2, "stop frees the two devices it allocated");
+    CHECK(nvgd_console_start(0x100) == NVGD_CONSOLE_OFF, "console off after the module stops");
+}
+
+/* D-D15: the log ring behind the nub's nvg-log property */
+static char ringbuf[40000];
+static void test_log_ring(void)
+{
+    char small[16];
+    int i;
+
+    CHECK(nvgd_log_copy(ringbuf, sizeof(ringbuf)) == 0 && ringbuf[0] == 0, "ring empty before init");
+    nvgd_log_init();
+    nvkms_log(NVKMS_LOG_LEVEL_ERROR, "GPU:0: ", "first line");
+    CHECK(nvgd_log_copy(ringbuf, sizeof(ringbuf)) > 0 &&
+          strcmp(ringbuf, "nvidia-modeset: ERROR: GPU:0: first line\n") == 0, "a logged line is in the ring, as printed");
+    for (i = 0; i < 2000; i++)
+        nvkms_log(NVKMS_LOG_LEVEL_INFO, "", "filler line to wrap the ring");
+    nvkms_log(NVKMS_LOG_LEVEL_INFO, "", "last line");
+    CHECK(nvgd_log_copy(ringbuf, sizeof(ringbuf)) == 32768 && strstr(ringbuf, "first line") == NULL &&
+          strstr(ringbuf, "last line\n") != NULL && ringbuf[32768] == 0, "full ring keeps the newest 32 KiB");
+    CHECK(nvgd_log_copy(small, sizeof(small)) == 15 && strcmp(small, "set: last line\n") == 0,
+          "a short buffer gets the newest bytes");
+    nvgd_log_fini();
+    CHECK(nvgd_log_copy(small, sizeof(small)) == 0, "ring gone after fini");
+}
+
 int main(void)
 {
     test_queue();
     test_timers();
     test_module_start();
     test_bar1();
+    test_console();
+    test_log_ring();
     printf("NVGD host: %d passed, %d failed\n", pass, fail);
     return fail != 0;
 }
