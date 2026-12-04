@@ -290,13 +290,23 @@ static int binary_import(void) {
     struct buf out;
     if (make_buf(dev, &out, 4096, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, 1) || !out.addr) { printf("RT_PROBE FAIL NVX buffer\n"); return 2; }
     memset(out.map, 0, 4096);
-    VkCuModuleCreateInfoNVX mci = { VK_STRUCTURE_TYPE_CU_MODULE_CREATE_INFO_NVX, NULL, sizeof k_ptx, k_ptx };
+    /* NVG_PROBE_CUBIN=file: a prebuilt sm_120 cubin instead of PTX (no JIT; the form NGX ships). Its entry is
+     * k(int *p) { p[threadIdx.x] = threadIdx.x; }, launched as one block of 256 threads. */
+    const char *cubin_path = getenv("NVG_PROBE_CUBIN");
+    static unsigned char cubin[1 << 20]; size_t cubin_len = 0;
+    if (cubin_path) {
+        FILE *cf = fopen(cubin_path, "rb");
+        if (!cf || !(cubin_len = fread(cubin, 1, sizeof cubin, cf)) || !feof(cf)) { printf("RT_PROBE FAIL cubin %s\n", cubin_path); if (cf) fclose(cf); return 2; }
+        fclose(cf);
+    }
+    const char *kind = cubin_path ? "cubin" : "PTX";
+    VkCuModuleCreateInfoNVX mci = { VK_STRUCTURE_TYPE_CU_MODULE_CREATE_INFO_NVX, NULL, cubin_path ? cubin_len : sizeof k_ptx, cubin_path ? (const void *)cubin : (const void *)k_ptx };
     VkCuModuleNVX mod; double t0 = now_ms();
-    if ((r = vkCreateCuModuleNVX(dev, &mci, NULL, &mod))) { printf("RT_PROBE NVX_MODULE_REFUSED %d (PTX through vkCreateCuModuleNVX)\n", r); vkDestroyDevice(dev, NULL); return 4; }
-    VkCuFunctionCreateInfoNVX fci = { VK_STRUCTURE_TYPE_CU_FUNCTION_CREATE_INFO_NVX, NULL, mod, "nvg_store" };
+    if ((r = vkCreateCuModuleNVX(dev, &mci, NULL, &mod))) { printf("RT_PROBE NVX_MODULE_REFUSED %d (%s through vkCreateCuModuleNVX)\n", r, kind); vkDestroyDevice(dev, NULL); return 4; }
+    VkCuFunctionCreateInfoNVX fci = { VK_STRUCTURE_TYPE_CU_FUNCTION_CREATE_INFO_NVX, NULL, mod, cubin_path ? "k" : "nvg_store" };
     VkCuFunctionNVX fn;
     if ((r = vkCreateCuFunctionNVX(dev, &fci, NULL, &fn))) { printf("RT_PROBE NVX_FUNCTION_REFUSED %d\n", r); return 4; }
-    printf("PTX module+function in %.1f ms\n", now_ms() - t0);
+    printf("%s module+function in %.1f ms\n", kind, now_ms() - t0);
     VkCommandPoolCreateInfo cpci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, 0, fam };
     VkCommandPool pool; vkCreateCommandPool(dev, &cpci, NULL, &pool);
     VkCommandBufferAllocateInfo cai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, pool, 0, 1 };
@@ -304,19 +314,20 @@ static int binary_import(void) {
     VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL };
     vkBeginCommandBuffer(cmd, &cbi);
     uint64_t a = out.addr; uint32_t base = 0x5a5a0000u; const void *params[2] = { &a, &base };
-    VkCuLaunchInfoNVX li = { VK_STRUCTURE_TYPE_CU_LAUNCH_INFO_NVX, NULL, fn, 4, 1, 1, 256, 1, 1, 0, 2, params, 0, NULL };
+    VkCuLaunchInfoNVX li = { VK_STRUCTURE_TYPE_CU_LAUNCH_INFO_NVX, NULL, fn, cubin_path ? 1 : 4, 1, 1, 256, 1, 1, 0, cubin_path ? 1 : 2, params, 0, NULL };
     vkCmdCuLaunchKernelNVX(cmd, &li);
     VkMemoryBarrier hb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT };
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &hb, 0, NULL, 0, NULL);
     vkEndCommandBuffer(cmd);
-    submit_wait(dev, q, cmd, "nvx-ptx-kernel");
-    const uint32_t *o = out.map; int good = 0;
-    for (uint32_t i = 0; i < 1024; i++) good += o[i] == (i ^ base);
-    printf("NVX words %d/1024 (first %08x %08x)\n", good, o[0], o[1]);
+    submit_wait(dev, q, cmd, cubin_path ? "nvx-cubin-kernel" : "nvx-ptx-kernel");
+    const uint32_t *o = out.map; int good = 0, want = cubin_path ? 256 : 1024;
+    for (uint32_t i = 0; i < (uint32_t)want; i++) good += o[i] == (cubin_path ? i : (i ^ base));
+    if (cubin_path) for (uint32_t i = 256; i < 1024; i++) good -= o[i] != 0;   /* nothing past the block */
+    printf("NVX %s words %d/%d (first %08x %08x)\n", kind, good, want, o[0], o[1]);
     vkDestroyCommandPool(dev, pool, NULL); vkDestroyCuFunctionNVX(dev, fn, NULL); vkDestroyCuModuleNVX(dev, mod, NULL);
     free_buf(dev, &out); vkDestroyDevice(dev, NULL);
-    printf("RT_PROBE NVX_KERNEL %s\n", good == 1024 ? "PASS" : "FAIL");
-    return good == 1024 ? 0 : 1;
+    printf("RT_PROBE NVX_KERNEL %s %s\n", kind, good == want ? "PASS" : "FAIL");
+    return good == want ? 0 : 1;
 }
 
 int main(int argc, char **argv) {

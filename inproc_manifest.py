@@ -192,7 +192,7 @@ def build(root,inventory,order):
 
 # Reviewed optional modules and their fixed ids, above the base modules (1..5) and their ABI
 # provider slots (6..10). Ids are stable: they are the modules' TLS ids as well.
-OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33}
+OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'libnvidia-ptxjitcompiler.so.'+VERSION:34}
 
 def build_optional(root,base_manifest,name):
     """Stage 146: manifest of one optional module, loaded only when the vendor closure dlopen()s it.
