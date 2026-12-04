@@ -526,6 +526,14 @@ enum nvgfb_status nvgfb_apply(struct nvgfb_dev *d, const struct NvKmsKapiRequest
 
 /* ---- the single pipe ---------------------------------------------------------------------------------------- */
 
+int nvgfb_light_reallocates(const struct nvgfb_dev *d, NvU32 di, NvU32 mi)
+{
+    const struct nvgfb_mode *m;
+    if (!d || di >= d->ndisplays || mi >= d->disp[di].nmodes) return 1;
+    m = &d->disp[di].modes[mi];
+    return !d->buf[0].surf || d->buf[0].width != m->width || d->buf[0].height != m->height;
+}
+
 enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
 {
     struct NvKmsKapiRequestedModeSetConfig *cfg = &d->cfg;
@@ -542,7 +550,7 @@ enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
     if (head == NVGFB_NO_INDEX) return fail(d, NVGFB_ERR_NO_DISPLAY, "light: no head");
     if (nvgfb_flip_pending(d)) return fail(d, NVGFB_ERR_FLIP_BUSY, "light: flip pending");
 
-    if (d->buf[0].width != m->width || d->buf[0].height != m->height || !d->buf[0].surf) {
+    if (nvgfb_light_reallocates(d, di, mi)) {
         s = nvgfb_buffer_alloc(d, &d->buf[0], m->width, m->height, d->buf[0].format, d->no_kernel_map ? NV_FALSE : NV_TRUE);
         if (s != NVGFB_OK) return s;
     }
