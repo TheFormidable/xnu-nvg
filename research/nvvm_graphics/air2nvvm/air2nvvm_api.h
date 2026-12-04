@@ -41,6 +41,8 @@ struct air2nvvm_out {
     uint8_t *glvc; size_t glvc_len;         /* the GLVC (what --glvc writes), when argv gave --templates and --dp-templates */
     char *reflect;                          /* the reflection JSON (what --reflect writes, without the newline) */
     char *error;                            /* on AIR2NVVM_REFUSED: "[category] message", the command's refusal */
+    char *links;                            /* with --link-auto: "name=location,..." of the varyings the function uses, in
+                                               its declaration order (pass it as --link to the other stage); else NULL */
 };
 
 /* air: a metallib, a wrapped .air bitcode file, raw bitcode or LLVM text, as the command reads from a file.

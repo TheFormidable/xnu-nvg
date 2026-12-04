@@ -366,9 +366,21 @@ struct Ctx {
     for (int x : kv) ops.push_back(ConstantAsMetadata::get(B.getInt32(x)));
     attrProps.push_back(MDNode::get(C, ops));
   }
+  // --link-auto: a varying with no --link location takes the lowest location no other varying has, in the order the
+  // function declares them (what NVGMetal links a pipeline's stages with: the fragment's inputs first, then the
+  // vertex or mesh outputs it does not read); the reflection then lists every location ("links")
+  bool linkAuto = false;
+  std::vector<std::string> linkOrder;
   unsigned slotFor(const std::string &name) {
     auto it = link.find(name);
+    if (it == link.end() && linkAuto) {
+      unsigned loc = 0;
+      for (bool taken = true; taken; ) { taken = false; for (auto &kv : link) if (kv.second == loc) { taken = true; ++loc; break; } }
+      if (loc >= 32) fail("metadata", "more than 32 varying locations");
+      it = link.emplace(name, loc).first;
+    }
     if (it == link.end()) fail("metadata", "no --link location for varying " + name);
+    if (std::find(linkOrder.begin(), linkOrder.end(), name) == linkOrder.end()) linkOrder.push_back(name);
     return kUserSlotBase + it->second;
   }
 };
@@ -403,7 +415,7 @@ static bool isArray(const std::string &d) { return StringRef(d).ends_with("array
 
 // ---- the module: metallib / wrapped bitcode / bitcode / text ----
 // the library's input and outputs (air2nvvm_translate): AIR in memory, bitcode / GLVC / reflection out in memory
-struct Io { const char *data = nullptr; size_t len = 0; std::string bc, glvc, reflect, error; air2nvvm_info info{}; };
+struct Io { const char *data = nullptr; size_t len = 0; std::string bc, glvc, reflect, error, links; air2nvvm_info info{}; };
 static std::unique_ptr<Module> loadModule(const std::string &path, const std::string &entry, LLVMContext &C, const Io *io = nullptr) {
   ErrorOr<std::unique_ptr<MemoryBuffer>> buf = io ? ErrorOr<std::unique_ptr<MemoryBuffer>>(MemoryBuffer::getMemBuffer(StringRef(io->data, io->len), path, false))
                                                   : MemoryBuffer::getFile(path);
@@ -2168,6 +2180,7 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
 // argv[1..] the command's options without the input, -o, --glvc or --reflect paths). Each call has its own context.
 static int run(int argc, const char *const *argv, Io *io) {
   std::unique_ptr<LLVMContext> ownC = std::make_unique<LLVMContext>();
+  bool linkAuto = false;
   std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
   std::map<std::string, std::string> opt;
@@ -2182,6 +2195,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       auto next = [&]() -> std::string { if (i + 1 >= argc) fail("stage", "missing value for " + a); return argv[++i]; };
       if (a == "-o") out = next();
       else if (a == "--link") linkArg = next();
+      else if (a == "--link-auto") linkAuto = true;
       else if (a == "--entry") entryName = next();
       else if (a == "--local-size") localArg = next();
       else if (a == "--tg-len") tgArg = next();
@@ -2210,7 +2224,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       in = "<air>";
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
-                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify] [--fc-default] [--amplification n] [--output-mask m] "
+                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--link-auto] [--set s] [--classify] [--fc-default] [--amplification n] [--output-mask m] "
                                   "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] [--visible f,..] "
                                   "[--glvc out.glvc --templates dir --dp-templates dir [--opt n] [--tess spacing,order]]");
     LLVMContext &C = *ownC;
@@ -2221,6 +2235,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       for (StringRef rest = s; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; auto [k, v] = item.rsplit('='); fn(k.str(), v.str()); }
     };
     splitList(linkArg, [&](std::string k, std::string v) { X.link[k] = std::stoul(v); });
+    X.linkAuto = linkAuto;
     splitList(tgArg, [&](std::string k, std::string v) { X.tgLen[std::stoul(k)] = std::stoul(v); });
     splitList(fcArg, [&](std::string k, std::string v) { X.fcVal[std::stoul(k)] = v; });
     X.amplification = amplification;
@@ -3068,6 +3083,12 @@ static int run(int argc, const char *const *argv, Io *io) {
     js << "],\"air_intrinsics\":[";
     { size_t i = 0; for (auto &s : airNames) js << (i++ ? "," : "") << "\"" << s << "\""; }
     js << "]";
+    if (linkAuto) {   // the locations of the varyings this function uses, in the order it declares them
+      js << ",\"links\":[";
+      for (size_t i = 0; i < X.linkOrder.size(); ++i) js << (i ? "," : "") << "{\"name\":\"" << jsonEsc(X.linkOrder[i]) << "\",\"location\":" << X.link[X.linkOrder[i]] << "}";
+      js << "]";
+      if (io) for (auto &n : X.linkOrder) io->links += (io->links.empty() ? "" : ",") + n + "=" + std::to_string(X.link[n]);
+    }
     if (X.stage == "fragment") js << ",\"fragment_twin\":" << fragmentTwin(M, entry, X.fragIn, outputMask, io ? &io->info : nullptr);
     if (io) {
       static const std::map<std::string, int> sk = {{"kernel", AIR2NVVM_KERNEL}, {"vertex", AIR2NVVM_VERTEX}, {"fragment", AIR2NVVM_FRAGMENT},
@@ -3121,11 +3142,12 @@ extern "C" int air2nvvm_translate(const void *air, size_t air_len, int argc, con
   out->bitcode = (uint8_t *)dupBytes(io.bc); out->bitcode_len = io.bc.size();
   out->reflect = dupBytes(io.reflect);
   out->info = io.info;
+  if (!io.links.empty() && !(out->links = dupBytes(io.links))) { air2nvvm_out_free(out); return AIR2NVVM_NO_MEMORY; }
   if (!io.glvc.empty()) { out->glvc = (uint8_t *)dupBytes(io.glvc); out->glvc_len = io.glvc.size(); }
   if (!out->bitcode || !out->reflect || (!io.glvc.empty() && !out->glvc)) { air2nvvm_out_free(out); return AIR2NVVM_NO_MEMORY; }
   return AIR2NVVM_OK;
 }
 extern "C" void air2nvvm_out_free(struct air2nvvm_out *out) {
-  free(out->bitcode); free(out->glvc); free(out->reflect); free(out->error);
+  free(out->bitcode); free(out->glvc); free(out->reflect); free(out->error); free(out->links);
   memset(out, 0, sizeof *out);
 }
