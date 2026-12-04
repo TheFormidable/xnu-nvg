@@ -94,6 +94,10 @@ Consecuencia: **WindowServer usa la superficie heredada y el contexto 2D**. D-A1
 - **[P]** Si el RM limpia la VRAM al asignarla (decide si una IOSurface nueva necesita copia inicial; hoy se copia siempre).
 - **[P]** Qué hace WindowServer exactamente con la superficie heredada y el contexto 2D (traza de la familia en el arranque USB, A3).
 
+### 2.7 Línea base sin acelerador (primer arranque K1, 2026-12-04)
+
+Con XnuNvgRM cargado y sin NVRM ni NVAccel del fork (este último está en el auxKC pero no se instancia porque su proveedor no arranca), no hay **ninguna** instancia de IOAccelerator. WindowServer abre entonces 7 IOHIDEventServiceUserClient, 3 RootDomainUserClient, 2 IOHIDParamUserClient, 2 AppleGPUWranglerClient y uno de cada: IOSurfaceRootUserClient, IOHIDUserClient, IOHIDEventSystemUserClient, IOGDiagnosticGTraceClient, IOFramebufferUserClient e **IOAccelerationUserClient** (el de IOGraphicsFamily, no el de IOAcceleratorFamily2). system_profiler: 1920x1080, VRAM 8 MB, sin Metal. Es la referencia contra la que A3–A6 miden qué añade NVGA.
+
 ## 3. Arquitectura: NVGA es el "nvidia-drm" de macOS
 
 En Linux, NVIDIA separa tres módulos: `nvidia.ko` (RM), `nvidia-modeset.ko` (NVKMS: memoria de pantalla, superficies, flips, semáforos) y `nvidia-drm.ko`, que da a Linux lo que macOS pide a un IOAccelerator: buffers compartibles entre procesos (GEM/PRIME), fences y flips atómicos. `nvidia-drm` no habla con el hardware: consume la **KAPI de NVKMS** (`kernel-open/common/inc/nvkms-kapi.h`, 46 funciones) **[C, 620.70.06]**. NVGA ocupa exactamente ese lugar:
@@ -228,6 +232,6 @@ A3 a A6 se agrupan con las ventanas de K1 de NVGRM para reiniciar lo menos posib
 2. **Cambios de la familia en actualizaciones de macOS**: cada build nueva necesita su tabla (A1 automatizado).
 3. **Propiedad de la pantalla**: NVGFramebuffer y NVGA deben compartir un único dispositivo KAPI; dos dueños de modeset se pisan.
 4. **El ICD y el export a descriptor**: el import de un descriptor exportado desde otro cliente (el del kernel) no está probado todavía en el Mac **[P, A3]**; el camino de concesión validado queda como respaldo.
-5. **Copias de page-off por BAR1**: lentas en lectura; aceptables para capturas, no para vídeo de alta tasa. El copy engine es la mejora prevista.
+5. **Copias de page-off por BAR1**: lentas en lectura; aceptables para capturas, no para vídeo de alta tasa. El copy engine es la mejora prevista. **Dato del primer arranque K1 (2026-12-04):** la 5050 de Isaac (10de:2d83, ASUS 1043:8a3f, Gen3 x8) expone un BAR1 de **64 MiB** con ReBAR sin redimensionar: una superficie 4K BGRA8 (~32 MiB) apenas cabe y dos no, así que el page-on/off por BAR1 se hace por trozos con mapeos temporales, nunca un mapeo permanente de la superficie entera.
 6. **Tipos de retorno no registrados en el mangling** (A2): la capa generada declara `uint64_t` donde no conoce el tipo; exacto en x86_64 para enteros, punteros, bool y void, no para float ni struct por valor. Mitigación: antes de implementar cada ranura se comprueba cómo usa el retorno quien la llama (`NVGA-A2-capa-familia.md` §6).
 7. **Raíces del SDK frente al KC** (A2): una ranura reservada que el SDK nombre distinto; la sonda en modo SDK lo detecta al comparar nombres exactos.
