@@ -316,17 +316,18 @@ static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevic
             { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, VK_NULL_HANDLE, "main", NULL },
             pl, VK_NULL_HANDLE, -1 };
         if (getenv("NVG_PB_KEYTEST") && atoi(getenv("NVG_PB_KEYTEST"))) {
-            /* P10 (pb9): which key the driver takes for this binary. The key vkGetPipelineKeyKHR gives for this create
-             * info (no module; with and without the binary info chained), then the file's key with one byte changed at
-             * a time: each is a binary and a pipeline created and destroyed, never dispatched */
-            VkComputePipelineCreateInfo bare = cpci; bare.pNext = NULL;
+            /* P10 (pb9/pb10): which key the driver takes for this binary. The key vkGetPipelineKeyKHR gives for inj.comp's
+             * create info (its SPIR-V module: pb9 asked with no module, which is invalid usage and crashed in the
+             * driver's null-module path), then the file's key with one byte changed at a time: each is a binary and a
+             * pipeline created and destroyed, never dispatched */
+            VkShaderModuleCreateInfo ksm = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof inj_spv, inj_spv };
+            VkShaderModule km = VK_NULL_HANDLE;
+            if (CreateShaderModule(dev, &ksm, NULL, &km)) FAIL("P10 shader module");
+            VkComputePipelineCreateInfo bare = cpci; bare.pNext = NULL; bare.stage.module = km;
             VkPipelineCreateInfoKHR pci = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_INFO_KHR, &bare };
             VkPipelineBinaryKeyKHR ck = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
             r = pb->key ? pb->key(dev, &pci, &ck) : VK_ERROR_EXTENSION_NOT_PRESENT;
-            printf("P10 create-info key (no module) rc=%d ", r); hex("key", ck.key, ck.keySize);
-            pci.pNext = &cpci; ck = (VkPipelineBinaryKeyKHR){ VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
-            r = pb->key ? pb->key(dev, &pci, &ck) : VK_ERROR_EXTENSION_NOT_PRESENT;
-            printf("P10 create-info key (no module, binary info) rc=%d ", r); hex("key", ck.key, ck.keySize);
+            printf("P10 create-info key (inj.comp) rc=%d ", r); hex("key", ck.key, ck.keySize);
             VkPipelineBinaryKeyKHR cand[8]; const char *what[8]; int nc = 0;
             if (!r) { cand[nc] = ck; what[nc++] = "create-info"; }
             static const int flip[] = { 0, 7, 8, 15, 16, 19 };
@@ -351,6 +352,7 @@ static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevic
                 hex("key", cand[i].key, cand[i].keySize);
             }
             fflush(stdout);
+            (void)km;   /* destroyed with the device */
         }
         if ((r = pb->create(dev, &bc, NULL, &h))) { printf("P8 binary from %s rc=%d\n", in, r); return 1; }
         t0 = now_ms();
