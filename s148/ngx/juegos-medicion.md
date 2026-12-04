@@ -52,7 +52,7 @@ NVIDIA, y dxvk-nvapi expone DLSS/Reflex a partir del mismo NGX. Exige un Wine de
 
 **Recomendación:** empezar por la columna **Nativo** ya, que no depende de DLSS (Asphalt 8+ y la escena de MetalTest,
 con la herramienta de FPS del grupo Metal, en sus ventanas exclusivas). Para DLSS, R1 primero si aparece un juego
-x86_64 con MetalFX; si no, R2, que es la que da catálogo. La elección es de Isaac.
+x86_64 con MetalFX; si no, R2, que es la que da catálogo. **Decisión de Isaac (2026-12-04): las dos rutas, pero ahora no son la prioridad.** R1 avanza solo en CPU ([metal/docs/12](../../metal/docs/12-puente-metalfx-ngx.md), traducción con pruebas de host); R2 no se empieza todavía.
 
 ## 3. Qué queda preparado para la próxima ventana de GPU
 

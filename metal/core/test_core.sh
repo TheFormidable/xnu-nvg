@@ -14,3 +14,7 @@ fi
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out" "$here/test_core.c" "$here/nvg_rules.c" "$here/nvg_sparse.c"
 "$out" "$root/metal/caps/sparse-formats-620.70.06.txt"
+# MetalFX -> NGX translation (metal/docs/12-puente-metalfx-ngx.md): host only, nothing here is validated on the card.
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o "$out" "$here/test_mfx.c" "$here/nvg_mfx.c" "$here/nvg_rules.c" -lm
+"$out"
