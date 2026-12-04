@@ -96,12 +96,13 @@ void nvg_glvc_pre_raster_state(const struct nvg_render_state *rs, const struct n
     out->fragment_output_mask = 0xffffffffu;
     if (!rs->rasterization) return;                                                     /* c031: all zero */
     for (int w = 0; w < 8; w++) out->dead_output[w] = 0xffffffffu;
-    /* the position: w always live (every configuration), x and y with per-sample shading (c033); z and a read of the
-     * fragment's position were not swept, so a read of it keeps what it reads live and is reported unmeasured */
+    /* the position: w always live (every configuration), x and y with per-sample shading (c033) and as the fragment
+     * reads gl_FragCoord.xy (pb30: g.frag behind the mesh stage, the template model-5268); a read of z or w was not
+     * measured, so it keeps what it reads live and is reported unmeasured */
     uint32_t pos = 8u | (rs->per_sample ? 3u : 0);
     if (reads) {
         pos |= reads->frag_coord & 0xf;
-        if (reads->frag_coord || reads->point_coord || reads->builtins) out->unmeasured = 1;
+        if ((reads->frag_coord & ~3u) || reads->point_coord || reads->builtins) out->unmeasured = 1;
         for (uint32_t i = 0; i < reads->count && i < 32; i++) {
             uint32_t slot = 19 + reads->in[i].location;                                 /* location L at slot 19 + L (c028) */
             if (slot >= 64) { out->unmeasured = 1; continue; }
@@ -187,4 +188,77 @@ size_t nvg_glvc_state_block(const struct nvg_glvc_state *s, int stage, int k, ch
         return 0;
     }
     return w.n;
+}
+
+int nvg_glvc_view(const uint8_t *g, size_t n, struct nvg_glvc_view *v)
+{
+    if (n < 28 || g[0] != 4 || g[1] || g[2] || g[3]) return -1;
+    uint32_t bc = (uint32_t)g[12] | (uint32_t)g[13] << 8 | (uint32_t)g[14] << 16 | (uint32_t)g[15] << 24;
+    const uint8_t *nul = memchr(g + 24, 0, n - 24);
+    if (!nul || bc > n - (size_t)(nul - g) - 1) return -1;
+    v->yaml_end = (size_t)(nul - g);
+    v->bc_len = bc;
+    return 0;
+}
+
+/* the extent [a, z) of "  key:" and its continuation lines (three or more spaces) in section sec of y[0, n) */
+static int key_extent(const char *y, size_t n, const char *sec, const char *k, size_t *a, size_t *z)
+{
+    size_t sl = strlen(sec), kl = strlen(k), i = 0, in = 0;
+    while (i < n) {
+        const char *eol = memchr(y + i, '\n', n - i);
+        size_t next = eol ? (size_t)(eol - y) + 1 : n;
+        if (y[i] != ' ' && y[i] != '\n') in = next - i > sl && !memcmp(y + i, sec, sl) && y[i + sl] == ':';
+        else if (in && next - i > kl + 3 && y[i + 1] == ' ' && y[i + 2] != ' ' && !memcmp(y + i + 2, k, kl) && y[i + 2 + kl] == ':') {
+            size_t j = next;
+            while (j + 3 <= n && y[j] == ' ' && y[j + 1] == ' ' && y[j + 2] == ' ') {
+                const char *nl = memchr(y + j, '\n', n - j);
+                j = nl ? (size_t)(nl - y) + 1 : n;
+            }
+            *a = i; *z = j;
+            return 0;
+        }
+        i = next;
+    }
+    return -1;
+}
+
+size_t nvg_glvc_with_state(const uint8_t *glvc, size_t n, const struct nvg_glvc_state *s, int stage, uint8_t *out, size_t cap)
+{
+    struct nvg_glvc_view v;
+    if (nvg_glvc_view(glvc, n, &v)) return 0;
+    const char *y = (const char *)glvc + 24;
+    size_t yn = v.yaml_end - 24;
+    struct span { size_t a, z; int k; } r[NVG_GLVC_NKEYS];
+    int nr = 0;
+    for (int k = 0; k < NVG_GLVC_NKEYS; k++) {
+        char probe[8];
+        size_t a, z;
+        int want = nvg_glvc_state_block(s, stage, k, probe, sizeof probe) != 0;
+        if (key_extent(y, yn, nvg_glvc_key_section(k), nvg_glvc_key_name(k), &a, &z)) {
+            if (want) return 0;              /* the stage has this key and the GLVC lacks it */
+            continue;
+        }
+        r[nr].a = a; r[nr].z = z; r[nr].k = want ? k : -1;   /* a key the stage does not have is removed */
+        nr++;
+    }
+    for (int i = 1; i < nr; i++)                              /* in YAML order */
+        for (int j = i; j > 0 && r[j].a < r[j - 1].a; j--) { struct span t = r[j]; r[j] = r[j - 1]; r[j - 1] = t; }
+    size_t o = 0, at = 0;
+#define EMIT(src, len) do { size_t l_ = (len); if (o + l_ <= cap) memcpy(out + o, (src), l_); o += l_; } while (0)
+    EMIT(glvc, 24);
+    for (int i = 0; i < nr; i++) {
+        EMIT(y + at, r[i].a - at);
+        if (r[i].k >= 0) {
+            char blk[2048];
+            size_t l = nvg_glvc_state_block(s, stage, r[i].k, blk, sizeof blk);
+            if (l >= sizeof blk) return 0;
+            EMIT(blk, l);
+        }
+        at = r[i].z;
+    }
+    EMIT(y + at, yn - at);
+    EMIT(glvc + v.yaml_end, n - v.yaml_end);                  /* NUL, tables, bitcode */
+#undef EMIT
+    return o;
 }
