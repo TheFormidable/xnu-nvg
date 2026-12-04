@@ -56,6 +56,10 @@ if [ "$(uname -s)" = Darwin ]; then  # D-K17: the XNU side only compiles against
        -fapple-kext -DKERNEL -isystem "$KH" -I "$X/include" -Wall -Werror \
        -c "$X/kpi/nvxnu_userclient.cpp" -o "$O/obj/nvxnu_userclient.o" 2>>"$O/errors.log"  # K0f: the RMT user client
   then n=$((n+1)); else fail=$((fail+1)); echo "$X/kpi/nvxnu_userclient.cpp" >> "$O/failed.txt"; fi
+  if xcrun clang++ -arch x86_64 -mmacosx-version-min=13.0 -mkernel -std=gnu++17 -fno-rtti -fno-exceptions \
+       -fapple-kext -DKERNEL -isystem "$KH" -I "$X/include" -Wall -Werror \
+       -c "$X/kpi/nvxnu_uvm_service.cpp" -o "$O/obj/nvxnu_uvm_service.o" 2>>"$O/errors.log"  # K-UVM U3: XnuNvgUVM
+  then n=$((n+1)); else fail=$((fail+1)); echo "$X/kpi/nvxnu_uvm_service.cpp" >> "$O/failed.txt"; fi
 fi
 echo "K0E layer compiled $n failed $fail"
 for o in "$O"/obj/*.o; do "${NM[@]}" --defined-only -g "$o"; done | awk '{print $NF}' | sed 's/^_//' | sort -u > "$O/layer-defined.txt"

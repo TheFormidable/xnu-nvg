@@ -33,3 +33,6 @@ done
 $CC $SAN -Wall -Werror -I "$X/include" -c "$X/host/nvxnu_kpi_host.c" -o "$O/nvxnu_kpi_host.o"
 $CC $SAN -o "$O/test_conformance" "${objs[@]}" "$O/nvxnu_kpi_host.o" -lpthread
 "$O/test_conformance"
+# K-UVM U3: the XnuNvgUVM connection contract (no NVIDIA header, no GPU)
+$CC $SAN -std=c11 -Wall -Wextra -Werror -I "$X/include" "$X/src/nvxnu_uvm_conn.c" "$X/host/test_uvm_conn.c" -o "$O/test_uvm_conn"
+"$O/test_uvm_conn"

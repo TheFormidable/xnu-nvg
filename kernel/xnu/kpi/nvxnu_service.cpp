@@ -17,6 +17,7 @@
 #include <mach/kmod.h>
 #include <pexpert/pexpert.h>
 #include "nvxnu_service.h"
+#include "nvxnu_uvm_service.h"
 
 extern "C" {
 #include "nvxnu_kpi.h"
@@ -177,6 +178,7 @@ void XnuNvgRM::worker(void *arg)
     IOLockUnlock(self->workerDone);
     self->setProperty("xnvg-state", "ready");
     self->registerService();  /* the RMT user client is reached through this service */
+    nvxnu_uvm_publish(self);  /* K-UVM: /dev/nvidia-uvm, only if the UVM backend starts (absent before U2) */
 out:
     IOLockLock(self->workerDone);
     self->workerRunning = false;
@@ -194,6 +196,7 @@ void XnuNvgRM::stop(IOService *provider)
             IOLockSleep(workerDone, (void *)&workerRunning, THREAD_UNINT);
         IOLockUnlock(workerDone);
     }
+    nvxnu_uvm_withdraw(this);  /* K-UVM: UVM lets go of the GPU before the RM removes it */
     if (device != nullptr) {
         nvxnu_device_remove(device);  /* waits for the last RMT connection to close */
         device = nullptr;
