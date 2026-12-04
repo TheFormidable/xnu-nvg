@@ -1511,9 +1511,21 @@ int main(void){
                 MP_CUDA();mp.flags=0x1c100;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==1);
                 MP_CUDA();assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)&&!ma.status&&memlocal_allocs==2&&mp.offset==0x40000000&&mp.attr==0x19000000u);
                 mf.object=0x5c0d;assert(!nvg_guest_root_free(c,&mf)&&!mf.status&&memlocal_frees==2);
+                /* NV01_MEMORY_SYSTEM (0x3e): the same ALLOC_SIZE with LOCATION other than VIDMEM, through the same heap profiles */
+                ma.cls=0x3e;ma.object=2;
+                MP_RESET();assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);   /* VIDMEM is 0x40's */
+                MP_RESET();mp.attr=0x42000000u;mp.attr2=8;mp.size=0x4000000;mp.flags|=0x80000u;
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);   /* VIRTUAL is 0x50a0 */
+                MP_RESET();mp.attr=0x42000000u;mp.attr2=9;mp.size=0x4000000;
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&*e==95);   /* not a known profile: NVG_HEAP_REFUSED names it */
+                MP_RESET();mp.attr=0x42000000u;mp.attr2=8;mp.size=0x4000000;
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)&&!ma.status&&mp.size==0x4000000);   /* the ICD's PCI heap profile */
+                struct nvg_rm_free sf2={.root=a.object,.parent=dc.object,.object=2};
+                assert(!nvg_guest_root_free(c,&sf2)&&!sf2.status);
+                ma.cls=0x40;
                 #undef MP_CUDA
                 #undef MP_RESET
-                puts("RM_WORKER_MEMORY_LOCAL_USER_FIXTURE PASS: class 0x40 as RM's ALLOC_SIZE, libcuda's 2 MiB client-owned VIDMEM, uncarried fields, PCI/VIRTUAL, size, owner and profile refusal, outputs and free");
+                puts("RM_WORKER_MEMORY_LOCAL_USER_FIXTURE PASS: class 0x40 and 0x3e (by LOCATION, as RM) as RM's ALLOC_SIZE, libcuda's 2 MiB client-owned VIDMEM, uncarried fields, PCI/VIRTUAL, size, owner and profile refusal, outputs and free");
             }
             struct nvg_tsg_params tp={.vaspace=vc.object,.engine=1};
             struct nvg_rm_alloc64 ta={.root=a.object,.parent=dc.object,.object=0xcef80000,.cls=NVG_RM_TSG,.params=(uintptr_t)&tp};
