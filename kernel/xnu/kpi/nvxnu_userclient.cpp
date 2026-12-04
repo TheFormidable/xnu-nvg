@@ -63,6 +63,7 @@ bool XnuNvgRMT::start(IOService *provider)
         IOUserClient::stop(provider);
         return false;
     }
+    nvxnu_rmt_set_owner(conn, task);  /* NVGAccelerator's ownership queries (nvg_rm_ptrs.h) */
     return true;
 }
 
@@ -94,7 +95,11 @@ IOReturn XnuNvgRMT::clientClose(void)
     Mapping *m;
 
     IOLockLock(lock);
-    closing = true;
+    closing = true;          /* no new call enters */
+    c = conn;
+    IOLockUnlock(lock);
+    nvxnu_rmt_cancel_waits(c);  /* a thread blocked in an event wait leaves it now, not at its timeout */
+    IOLockLock(lock);
     while (busy != 0)
         IOLockSleep(lock, &busy, THREAD_UNINT);
     c = conn;
