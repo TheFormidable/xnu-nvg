@@ -18,15 +18,37 @@
 #include <kern/clock.h>
 #include <libkern/OSAtomic.h>
 #include <pexpert/pexpert.h>
+#include <sys/sysctl.h>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wsign-conversion"
 #pragma clang diagnostic ignored "-Wshorten-64-to-32"
 #include "nvgfb_core.h"
 #include "nvgfb_provider.h"
+#include "nvgfb_export.h"
 #pragma clang diagnostic pop
 
 #define FBLOG(fmt, ...) IOLog("NVGFB: " fmt "\n", ##__VA_ARGS__)
+
+static bool nvgfbArgIs1(const char *name)
+{
+    int v = 0;
+    return PE_parse_boot_argn(name, &v, sizeof v) && v == 1;
+}
+
+/* boot-arg nvgfb=N, a bit mask (boot-args are cut at 255 characters: the 6th K1 boot lost nvgfb that way):
+ *   1 start (required), 2 wait for debug.nvgfb_open=1, 4 test pattern. nvgfb=7 = nvgfb=1 nvgfbwait=1 nvgfbpattern=1,
+ *   which stay accepted. Any value without bit 0, or above 7, keeps NVGFramebuffer off. */
+enum { NVGFB_ARG_ON = 1, NVGFB_ARG_WAIT = 2, NVGFB_ARG_PATTERN = 4 };
+static unsigned nvgfbArgs()
+{
+    int v = 0;
+    if (!PE_parse_boot_argn("nvgfb", &v, sizeof v) || v < 1 || v > 7 || !(v & NVGFB_ARG_ON)) return 0;
+    unsigned f = (unsigned)v;
+    if (nvgfbArgIs1("nvgfbwait")) f |= NVGFB_ARG_WAIT;
+    if (nvgfbArgIs1("nvgfbpattern")) f |= NVGFB_ARG_PATTERN;
+    return f;
+}
 
 #if NVGFB_KAPI_ABI_NULLMOTH
 #define NVGFB_GPU_ID_KEY "gpu-id"
@@ -40,20 +62,39 @@ class NVGFramebuffer : public IOFramebuffer {
     struct nvgfb_dev *fD = nullptr;                 /* ~60 KB: IOMallocZero, never on a stack */
     struct NvKmsKapiFunctionsTable fTable = {};
     IOCommandGate *fGate = nullptr;
-    thread_call_t fHotplugCall = nullptr, fFlipCall = nullptr, fVblCall = nullptr;
+    thread_call_t fHotplugCall = nullptr, fFlipCall = nullptr, fVblCall = nullptr, fSemCall = nullptr;
+    thread_call_t fDiagCall = nullptr;              /* K1 boot 10 (lit, HDMI 800x600 on the OSD, all black): scanout probe */
+    SInt64 fDiagVbl0 = 0;
+    volatile bool fStopping = false;
+    /* thread_call_cancel_wait is not a public KPI (the auxiliary collection refuses it): each scheduled call holds
+     * a retain instead, dropped when it runs or when thread_call_cancel removes it, so the object outlives every
+     * call; once fStopping is set the calls return without touching KAPI or IOFramebuffer. */
+    void kick(thread_call_t c) { if (fStopping || !c) return; retain(); if (thread_call_enter(c)) release(); }
+    void uncall(thread_call_t c) { if (c && thread_call_cancel(c)) release(); }
+    volatile UInt32 fSemPending = 0;                /* bit i: display semaphore i to release (F3) */
     volatile SInt32 fFlipEvents = 0;                /* FLIP_OCCURRED on our head's primary layer, not yet consumed */
     volatile SInt32 fHead = -1;                     /* head being driven, read by the callbacks */
     volatile SInt64 fVblCount = 0;
     volatile UInt64 fVblStampNs = 0;
     struct NvKmsKapiVblankIntrCallback *fVblCb = nullptr;
     bool fOpened = false, fLit = false;
+    bool fWait = false;                        /* nvgfb&2: no framebuffer (and no GPU open) until debug.nvgfb_open=1 */
+    volatile bool fOpenWanted = false;
+    bool fFbStarted = false;                   /* IOFramebuffer::start ran: we are registered with IOGraphics */
+    IOLock *fStartLock = nullptr;              /* the deferred IOFramebuffer::start (wait mode) vs. stop */
+    void publishDeferred();
     IODeviceMemory *fAperture = nullptr;            /* BAR1 range of the front buffer */
+#if !NVGFB_KAPI_ABI_NULLMOTH
+    struct NvKmsKapiMemory *fApertureMem = nullptr; /* holds one fDisp.mem_bar1 reference until releaseAperture */
+#endif
 
     IOFBInterruptProc fVblProc = nullptr;  OSObject *fVblTarget = nullptr;  void *fVblRef = nullptr;  bool fVblOn = false;
     IOFBInterruptProc fConnProc = nullptr; OSObject *fConnTarget = nullptr; void *fConnRef = nullptr; bool fConnOn = false;
 
 #if NVGFB_KAPI_ABI_NULLMOTH
     nvgfb_nm_phys_for_va_t fPhysForVa = nullptr;
+#else
+    struct nvgfb_display_ptrs fDisp = {};          /* NVGDisplay's entry points, from the nub */
 #endif
 
     /* callbacks (C linkage targets) */
@@ -62,6 +103,20 @@ class NVGFramebuffer : public IOFramebuffer {
     static void hotplugFire(thread_call_param_t p, thread_call_param_t);
     static void flipFire(thread_call_param_t p, thread_call_param_t);
     static void vblFire(thread_call_param_t p, thread_call_param_t);
+    static void semFire(thread_call_param_t p, thread_call_param_t);
+    static void semDefer(void *ctx, NvU32 sem_index);
+    static IOReturn gSem(OSObject *o, void *, void *, void *, void *);
+    void closeDevice();
+
+public:   /* F3 exports (nvgfb_export.h) run these on the gate */
+    static IOReturn gFlipExt(OSObject *o, void *args, void *, void *, void *);
+    static IOReturn gForget(OSObject *o, void *mem, void *, void *, void *);
+    IOCommandGate *gate() const { return fGate; }
+    struct nvgfb_dev *core() const { return fD; }
+    const struct NvKmsKapiFunctionsTable *table() const { return &fTable; }
+    bool opened() const { return fOpened; }
+    static int sysctlOpen(struct sysctl_oid *oidp, void *arg1, int arg2, struct sysctl_req *req);
+private:
 
     /* gated bodies */
     static IOReturn gEnable(OSObject *o, void *, void *, void *, void *);
@@ -69,11 +124,18 @@ class NVGFramebuffer : public IOFramebuffer {
     static IOReturn gFlipDone(OSObject *o, void *, void *, void *, void *);
     static IOReturn gSetMode(OSObject *o, void *mode, void *, void *, void *);
     static IOReturn gPower(OSObject *o, void *on, void *, void *, void *);
+    static IOReturn gEdid(OSObject *o, void *args, void *, void *, void *);
+    static IOReturn gDiag(OSObject *o, void *, void *, void *, void *);
+    static void diagFire(thread_call_param_t p, thread_call_param_t);
+    void scanoutProbe(const char *when);
+    bool fPMInit = false;
+    void initForPM();
 
     bool getTable(IOService *provider);
     bool ensureGate();
     IOReturn lightMode(NvU32 di, NvU32 mi);
     bool publishAperture();
+    void releaseAperture();
     void clearFront();
     void vblankRegister();
     void vblankUnregister();
@@ -86,6 +148,9 @@ public:
     void free() override;
 
     IOReturn enableController() override;
+    unsigned long maxCapabilityForDomainState(IOPMPowerFlags domainState) override;
+    unsigned long initialPowerStateForDomainState(IOPMPowerFlags domainState) override;
+    unsigned long powerStateForDomainState(IOPMPowerFlags domainState) override;
     bool isConsoleDevice() override { return false; }
     const char *getPixelFormats() override;
     IOItemCount getDisplayModeCount() override;
@@ -94,6 +159,7 @@ public:
     UInt64 getPixelFormatsForDisplayMode(IODisplayModeID, IOIndex) override { return 0; }
     IOReturn getPixelInformation(IODisplayModeID mode, IOIndex depth, IOPixelAperture ap, IOPixelInformation *pi) override;
     IOReturn getCurrentDisplayMode(IODisplayModeID *mode, IOIndex *depth) override;
+    IOReturn getStartupDisplayMode(IODisplayModeID *mode, IOIndex *depth) override;
     IOReturn setDisplayMode(IODisplayModeID mode, IOIndex depth) override;
     IOReturn getTimingInfoForDisplayMode(IODisplayModeID mode, IOTimingInformation *info) override;
     IODeviceMemory *getApertureRange(IOPixelAperture ap) override;
@@ -113,6 +179,45 @@ public:
 
 OSDefineMetaClassAndStructors(NVGFramebuffer, IOFramebuffer)
 
+static void nvgfbWaitRegister(NVGFramebuffer *fb);
+static void nvgfbWaitUnregister(NVGFramebuffer *fb);
+
+#if !NVGFB_KAPI_ABI_NULLMOTH
+/*
+ * NVGFramebufferClaim (target only). On the K1 boot (-nvoff xnvg=1) the fork's NVRMBootFB (IOPCIDevice, category
+ * IOFramebuffer, probe 25000) publishes the firmware framebuffer, which lives at BAR1 + 0. Once NVGRM's RM owns the
+ * card, BAR1 offsets are the RM's (64 MiB on the 5050 under K1) and that image freezes (K1, 2026-12-04): WindowServer
+ * would keep drawing through BAR1 + 0 into whatever the RM mapped there, beside NVGFramebuffer's own display. With
+ * nvgfb=1 on that boot this claim (probe 35000, above NVRMFBClaim's 30000) holds the card's IOFramebuffer category
+ * so NVRMBootFB never starts; it publishes nothing. Any other boot: probe declines and nothing changes.
+ * Still wanted once K1 moves the console into the RM's resized BAR1 (D-K34 setConsoleInfo, D-K35 IODeviceMemory at
+ * 0x7c00000000, 8 GiB): the firmware image then sits on valid memory, but inside the range the RM allocates from,
+ * and NVRMBootFB has no way to reserve it. One owner of the scanout per GPU: NVGFramebuffer.
+ */
+static bool nvgfbK1Boot()
+{
+    char b[8];
+    return (nvgfbArgs() & NVGFB_ARG_ON) && nvgfbArgIs1("xnvg") && PE_parse_boot_argn("-nvoff", b, sizeof b);
+}
+class NVGFramebufferClaim : public IOService {
+    OSDeclareDefaultStructors(NVGFramebufferClaim)
+public:
+    IOService *probe(IOService *provider, SInt32 *score) override
+    {
+        if (!nvgfbK1Boot()) return nullptr;
+        return IOService::probe(provider, score) ? this : nullptr;
+    }
+    bool start(IOService *provider) override
+    {
+        if (!IOService::start(provider)) return false;
+        IOLog("NVGFB: K1 boot: holding %s's framebuffer category (NVGFramebuffer is the only framebuffer on the RM's BAR1)\n",
+              provider->getName());
+        return true;
+    }
+};
+OSDefineMetaClassAndStructors(NVGFramebufferClaim, IOService)
+#endif
+
 /* ---- provider ------------------------------------------------------------------------------------------------ */
 
 bool NVGFramebuffer::getTable(IOService *provider)
@@ -131,8 +236,17 @@ bool NVGFramebuffer::getTable(IOService *provider)
 #else
     OSNumber *abi = OSDynamicCast(OSNumber, provider->getProperty("nvg-display-abi"));
     if (!abi || abi->unsigned32BitValue() != NVGFB_DISPLAY_ABI) { FBLOG("NVGDisplayDevice ABI mismatch"); return false; }
+    struct nvgfb_display_ptrs p = {};
+    p.abi = NVGFB_DISPLAY_ABI;
+    const OSSymbol *fn = OSSymbol::withCString(NVGFB_DISPLAY_PTRS_FN);
+    IOReturn r = fn ? provider->callPlatformFunction(fn, false, &p, nullptr, nullptr, nullptr) : kIOReturnNoMemory;
+    if (fn) fn->release();
+    if (r != kIOReturnSuccess || !p.get_functions_table || !p.mem_bar1 || !p.mem_bar1_put) {
+        FBLOG(NVGFB_DISPLAY_PTRS_FN " 0x%x", r); return false;
+    }
+    fDisp = p;
     fTable.versionString = NVGFB_KAPI_VERSION;
-    if (!nvKmsKapiGetFunctionsTable(&fTable)) {
+    if (!fDisp.get_functions_table(&fTable)) {
         FBLOG("nvKmsKapiGetFunctionsTable refused: NVGDisplay is %s, NVGFramebuffer wants " NVGFB_KAPI_VERSION,
               fTable.versionString ? fTable.versionString : "?");
         return false;
@@ -141,8 +255,10 @@ bool NVGFramebuffer::getTable(IOService *provider)
 #endif
 }
 
-/* The gate lives on the controller work loop IOGraphics already serialises us on (runAction nests on it). Created
- * lazily as well, in case IOFramebuffer opens us before start() returns. */
+/* The gate lives on the controller work loop IOGraphics already serialises us on (runAction nests on it).
+ * IOFramebuffer::getWorkLoop() is NULL until IOFramebuffer::open() creates the IOFBController, i.e. always during
+ * start(): the gate is created lazily, from enableController (open) or from the first request that needs it. Two
+ * racing creators (open vs. the sysctl's thread call) agree on one gate: the loser takes its copy off again. */
 bool NVGFramebuffer::ensureGate()
 {
     if (fGate) return true;
@@ -151,7 +267,7 @@ bool NVGFramebuffer::ensureGate()
     IOCommandGate *g = IOCommandGate::commandGate(this);
     if (!g) return false;
     if (wl->addEventSource(g) != kIOReturnSuccess) { g->release(); return false; }
-    fGate = g;
+    if (!OSCompareAndSwapPtr(nullptr, g, (void *volatile *)&fGate)) { wl->removeEventSource(g); g->release(); }
     return true;
 }
 
@@ -159,13 +275,16 @@ bool NVGFramebuffer::ensureGate()
 
 bool NVGFramebuffer::start(IOService *provider)
 {
-    int gate = 0;
-    if (!PE_parse_boot_argn("nvgfb", &gate, sizeof gate) || gate != 1) {
-        IOLog("NVGFB: boot-arg nvgfb=1 absent: not starting\n");   /* the normal boot never sets it */
+    const unsigned args = nvgfbArgs();
+    if (!(args & NVGFB_ARG_ON)) {
+        IOLog("NVGFB: boot-arg nvgfb (1|2|4) absent: not starting\n");   /* the normal boot never sets it */
         return false;
     }
     fD = (struct nvgfb_dev *)IOMallocZero(sizeof *fD);
     if (!fD) return false;
+#if !NVGFB_KAPI_ABI_NULLMOTH
+    fD->no_kernel_map = NV_TRUE;   /* one BAR1 mapping per scanout: the aperture's (BAR1 is 64 MiB on the 5050 under K1) */
+#endif
 #if NVGFB_KAPI_ABI_NULLMOTH
     {   /* the fork publishes nvfbheads nubs; F1 drives one display: nub 0 only (one KAPI owner per GPU) */
         OSNumber *idx = OSDynamicCast(OSNumber, provider->getProperty("fb-index"));
@@ -178,29 +297,68 @@ bool NVGFramebuffer::start(IOService *provider)
     fHotplugCall = thread_call_allocate(hotplugFire, this);
     fFlipCall = thread_call_allocate(flipFire, this);
     fVblCall = thread_call_allocate(vblFire, this);
-    if (!fHotplugCall || !fFlipCall || !fVblCall) return false;
-    if (!IOFramebuffer::start(provider)) return false;           /* registers; IOFBController opens us later */
-    if (!ensureGate()) return false;
+    fSemCall = thread_call_allocate(semFire, this);
+    fDiagCall = thread_call_allocate(diagFire, this);
+    if (!fHotplugCall || !fFlipCall || !fVblCall || !fSemCall || !fDiagCall) return false;
+    fStartLock = IOLockAlloc();
+    if (!fStartLock) return false;
+    fWait = (args & NVGFB_ARG_WAIT) != 0;
+    FBLOG("boot-arg nvgfb=%u (wait %d, pattern %d)", args, fWait, (args & NVGFB_ARG_PATTERN) != 0);
     OSNumber *gid = OSDynamicCast(OSNumber, provider->getProperty(NVGFB_GPU_ID_KEY));
+    if (fWait) {
+        /* Wait mode publishes no framebuffer at all until the sysctl: a registered IOFramebuffer without an aperture
+         * makes WindowServer fail MemoryMapFramebuffer (0xe00002c2) and abort in CGXMappedDisplayStart (K1 boot 9).
+         * IOService::start only (IOFramebuffer::start runs later, from publishDeferred). */
+        if (!IOService::start(provider)) return false;
+        nvgfbWaitRegister(this);
+        FBLOG("attached to %s (gpu 0x%x): no framebuffer until sysctl debug.nvgfb_open=1",
+              provider->getName(), gid ? gid->unsigned32BitValue() : 0u);
+        return true;
+    }
+    /* IOFramebuffer::start registers us and puts us on IOGraphics' started-framebuffer list, which only
+     * IOFramebuffer::stop takes us off: nothing after it may fail. (K1 boot 6: a failing ensureGate here made start
+     * return false after registration; IOKit detached us without stop, WindowServer then opened the provider-less
+     * framebuffer and IOFramebuffer::open panicked on getProvider()->setProperty.) Everything fallible is above. */
+    if (!IOFramebuffer::start(provider)) return false;           /* registers; IOFBController opens us later */
+    fFbStarted = true;
     FBLOG("started on %s (gpu 0x%x)", provider->getName(), gid ? gid->unsigned32BitValue() : 0u);
     return true;
 }
 
+/* Wait mode: the sysctl's thread call registers the framebuffer now. WindowServer then opens it through the normal
+ * path (newUserClient -> open -> enableController -> gEnable), which opens the GPU and lights the native mode, so
+ * the aperture exists before WindowServer maps it. The lock keeps this from racing stop(). */
+void NVGFramebuffer::publishDeferred()
+{
+    IOLockLock(fStartLock);
+    if (!fStopping && !fFbStarted) {
+        IOService *prov = getProvider();
+        fFbStarted = prov && IOFramebuffer::start(prov);
+        FBLOG("framebuffer published on request: %d", fFbStarted);
+    }
+    IOLockUnlock(fStartLock);
+}
+
 void NVGFramebuffer::stop(IOService *provider)
 {
+    if (fWait) nvgfbWaitUnregister(this);
+    fStopping = true;   /* from here no call is scheduled and running ones return at once */
+    bool started = true;
+    if (fStartLock) { IOLockLock(fStartLock); started = fFbStarted; IOLockUnlock(fStartLock); }
     if (fGate) {
         fGate->runAction([](OSObject *o, void *, void *, void *, void *) -> IOReturn {
             NVGFramebuffer *fb = (NVGFramebuffer *)o;
-            fb->vblankUnregister();
-            if (fb->fOpened) { nvgfb_close(fb->fD); fb->fOpened = false; fb->fLit = false; }
+            fb->closeDevice();
             return kIOReturnSuccess;
         });
     }
     fHead = -1;
-    if (fHotplugCall) thread_call_cancel_wait(fHotplugCall);
-    if (fFlipCall) thread_call_cancel_wait(fFlipCall);
-    if (fVblCall) thread_call_cancel_wait(fVblCall);
-    IOFramebuffer::stop(provider);
+    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall); uncall(fDiagCall);
+#if !NVGFB_KAPI_ABI_NULLMOTH
+    fDisp = {};   /* NVGDisplay's pointers are valid only while we are attached to its nub */
+#endif
+    if (started) IOFramebuffer::stop(provider);
+    else IOService::stop(provider);   /* wait mode, never published: IOFramebuffer has nothing to undo */
 }
 
 void NVGFramebuffer::free()
@@ -209,8 +367,11 @@ void NVGFramebuffer::free()
     if (fHotplugCall) { thread_call_free(fHotplugCall); fHotplugCall = nullptr; }
     if (fFlipCall) { thread_call_free(fFlipCall); fFlipCall = nullptr; }
     if (fVblCall) { thread_call_free(fVblCall); fVblCall = nullptr; }
+    if (fSemCall) { thread_call_free(fSemCall); fSemCall = nullptr; }
+    if (fDiagCall) { thread_call_free(fDiagCall); fDiagCall = nullptr; }
     if (fAperture) { fAperture->release(); fAperture = nullptr; }
     if (fD) { IOFree(fD, sizeof *fD); fD = nullptr; }
+    if (fStartLock) { IOLockFree(fStartLock); fStartLock = nullptr; }
     IOFramebuffer::free();
 }
 
@@ -224,12 +385,12 @@ void NVGFramebuffer::kapiEvent(const struct NvKmsKapiEvent *e)
     case NVKMS_EVENT_TYPE_FLIP_OCCURRED:
         if ((SInt32)e->u.flipOccurred.head == fb->fHead && e->u.flipOccurred.layer == NVKMS_KAPI_LAYER_PRIMARY_IDX) {
             OSIncrementAtomic(&fb->fFlipEvents);
-            thread_call_enter(fb->fFlipCall);
+            fb->kick(fb->fFlipCall);
         }
         break;
     case NVKMS_EVENT_TYPE_DPY_CHANGED:
     case NVKMS_EVENT_TYPE_DYNAMIC_DPY_CONNECTED:
-        thread_call_enter(fb->fHotplugCall);
+        fb->kick(fb->fHotplugCall);
         break;
     default:
         break;
@@ -241,26 +402,30 @@ void NVGFramebuffer::kapiVblank(NvU64 data, NvU64 timestamp)
     NVGFramebuffer *fb = (NVGFramebuffer *)(uintptr_t)data;   /* NVKMS lock held: no KAPI calls here */
     OSIncrementAtomic64(&fb->fVblCount);
     fb->fVblStampNs = timestamp;
-    if (fb->fVblOn && fb->fVblProc) thread_call_enter(fb->fVblCall);
+    if (fb->fVblOn && fb->fVblProc) fb->kick(fb->fVblCall);
 }
 
 void NVGFramebuffer::vblFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)p;
     IOFBInterruptProc proc = fb->fVblProc;
-    if (fb->fVblOn && proc) proc(fb->fVblTarget, fb->fVblRef);
+    if (!fb->fStopping && fb->fVblOn && proc) proc(fb->fVblTarget, fb->fVblRef);
+    fb->release();   /* the retain kick() took */
 }
 
 void NVGFramebuffer::hotplugFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)p;
-    if (fb->fGate) fb->fGate->runAction(gHotplug);
+    if (fb->fWait && fb->fOpenWanted && !fb->fFbStarted) fb->publishDeferred();   /* debug.nvgfb_open=1 */
+    else if (!fb->fStopping && fb->ensureGate()) fb->fGate->runAction(gHotplug);
+    fb->release();
 }
 
 void NVGFramebuffer::flipFire(thread_call_param_t p, thread_call_param_t)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)p;
-    if (fb->fGate) fb->fGate->runAction(gFlipDone);
+    if (!fb->fStopping && fb->fGate) fb->fGate->runAction(gFlipDone);
+    fb->release();
 }
 
 IOReturn NVGFramebuffer::gFlipDone(OSObject *o, void *, void *, void *, void *)
@@ -269,7 +434,7 @@ IOReturn NVGFramebuffer::gFlipDone(OSObject *o, void *, void *, void *, void *)
     SInt32 n = OSAddAtomic(0, &fb->fFlipEvents);
     while (n-- > 0) {
         OSDecrementAtomic(&fb->fFlipEvents);
-        nvgfb_flip_occurred(fb->fD, fb->fD->head, NVKMS_KAPI_LAYER_PRIMARY_IDX);
+        nvgfb_flip_occurred(fb->fD, fb->fD->head, NVKMS_KAPI_LAYER_PRIMARY_IDX, fb->fVblStampNs);
     }
     return kIOReturnSuccess;
 }
@@ -277,20 +442,180 @@ IOReturn NVGFramebuffer::gFlipDone(OSObject *o, void *, void *, void *, void *)
 IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *, void *, void *, void *)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
-    if (!fb->fOpened) return kIOReturnNotReady;
+    if (fb->fStopping) return kIOReturnNotReady;
+    if (!fb->fOpened) {
+        if (!fb->fOpenWanted) return kIOReturnNotReady;
+        IOReturn r = gEnable(o, nullptr, nullptr, nullptr, nullptr);   /* debug.nvgfb_open=1 */
+        FBLOG("open on request: 0x%x, lit %d", r, fb->fLit);
+        if (fb->fConnOn && fb->fConnProc) fb->fConnProc(fb->fConnTarget, fb->fConnRef);
+        return r;
+    }
     NvU32 changed = 0;
     enum nvgfb_status s = nvgfb_enumerate(fb->fD, &changed);
     FBLOG("hotplug: %s, changed 0x%x, displays %u", nvgfb_status_name(s), changed, fb->fD->ndisplays);
-    if (changed & NVGFB_CHANGED_ACTIVE) { fb->vblankUnregister(); fb->fLit = false; fb->fHead = -1; }
+    if (changed & NVGFB_CHANGED_ACTIVE) {
+        nvgfb_flip_abandon(fb->fD);              /* the head is gone: its pending flip will never latch */
+        fb->vblankUnregister(); fb->fLit = false; fb->fHead = -1;
+    }
+    if (!fb->fLit) {                             /* dark (unplugged, or nothing connected at enable): light what is there */
+        NvU32 di = nvgfb_pick_display(fb->fD);
+        if (di != NVGFB_NO_INDEX && fb->lightMode(di, fb->fD->disp[di].native) == kIOReturnSuccess) changed |= NVGFB_CHANGED_ACTIVE;
+    }
     if (changed && fb->fConnOn && fb->fConnProc) fb->fConnProc(fb->fConnTarget, fb->fConnRef);   /* IOFramebuffer re-probes */
     return kIOReturnSuccess;
+}
+
+/* ---- nvgfbwait=1: open the GPU on request (K1 ladder) ------------------------------------------------------------
+ * debug.nvgfb_open reads 0 (waiting, or published and not yet opened by WindowServer), 1 (opened, dark) or 2 (lit);
+ * writing 1 publishes the framebuffer, and WindowServer's open then opens the device and lights the native mode, as
+ * on a boot without wait. Registered only on a boot with nvgfb&2, writable without root so
+ * the ladder needs no new sudo rule: all it can do is what the boot would have done by itself. */
+static NVGFramebuffer *volatile gWaitFB = nullptr;
+
+int NVGFramebuffer::sysctlOpen(struct sysctl_oid *oidp, void *, int, struct sysctl_req *req)
+{
+    NVGFramebuffer *fb = gWaitFB;
+    int v = fb ? (fb->fLit ? 2 : (fb->fOpened ? 1 : 0)) : -1;   /* 0 also while published, before WindowServer opens */
+    int err = sysctl_handle_int(oidp, &v, 0, req);
+    if (err || !req->newptr) return err;
+    if (v != 1 || !fb) return EINVAL;
+    fb->fOpenWanted = true;
+    fb->kick(fb->fHotplugCall);
+    return 0;
+}
+
+SYSCTL_PROC(_debug, OID_AUTO, nvgfb_open, CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_ANYBODY | CTLFLAG_LOCKED, nullptr, 0,
+            NVGFramebuffer::sysctlOpen, "I", "NVGFramebuffer (nvgfbwait=1): 1 opens the GPU and lights the display");
+
+static void nvgfbWaitRegister(NVGFramebuffer *fb)
+{
+    if (!OSCompareAndSwapPtr(nullptr, fb, (void *volatile *)&gWaitFB)) return;
+    sysctl_register_oid(&sysctl__debug_nvgfb_open);
+}
+
+static void nvgfbWaitUnregister(NVGFramebuffer *fb)
+{
+    if (!OSCompareAndSwapPtr(fb, nullptr, (void *volatile *)&gWaitFB)) return;
+    sysctl_unregister_oid(&sysctl__debug_nvgfb_open);
+}
+
+/* ---- F3: exports for NVGAccelerator ---------------------------------------------------------------------------- */
+/* One framebuffer per GPU drives KAPI in F1-F3; the registry holds the first one (RTX 5050 first). */
+
+static NVGFramebuffer *volatile gFB = nullptr;
+static void (*gInvalidate)(void *, uint32_t) = nullptr;
+static void *gInvalidateCtx = nullptr;
+
+static void nvgfbRegister(NVGFramebuffer *fb) { OSCompareAndSwapPtr(nullptr, fb, (void *volatile *)&gFB); }
+
+void NVGFramebuffer::closeDevice()
+{
+    vblankUnregister();
+    if (!fOpened) return;
+    if (gFB == this) {
+        if (gInvalidate) gInvalidate(gInvalidateCtx, fD->gpu_id);   /* NVGAccelerator lets go of the device first */
+        OSCompareAndSwapPtr(this, nullptr, (void *volatile *)&gFB);
+    }
+    releaseAperture();   /* the last BAR1 put comes before nvgfb_close frees the memory */
+    nvgfb_close(fD);   /* abandons a pending external flip: done(status -1) */
+    fOpened = false; fLit = false; fHead = -1;
+}
+
+void NVGFramebuffer::semDefer(void *ctx, NvU32 sem_index)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)ctx;   /* NVKMS semaphore-surface callback context: no KAPI here */
+    if (sem_index < 32) OSBitOrAtomic(1u << sem_index, &fb->fSemPending);
+    fb->kick(fb->fSemCall);
+}
+
+void NVGFramebuffer::semFire(thread_call_param_t p, thread_call_param_t)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)p;
+    if (!fb->fStopping && fb->fGate) fb->fGate->runAction(gSem);
+    fb->release();
+}
+
+IOReturn NVGFramebuffer::gSem(OSObject *o, void *, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    UInt32 bits = OSBitAndAtomic(0, &fb->fSemPending);
+    for (NvU32 i = 0; i < 32; i++) if ((bits & (1u << i)) && fb->fOpened) nvgfb_sem_signal(fb->fD, i);
+    return kIOReturnSuccess;
+}
+
+struct nvgfb_flip_args {
+    uint32_t head; struct NvKmsKapiMemory *mem; uint32_t w, h, pitch, format, layout;
+    struct NvKmsKapiSemaphoreSurface *sem; uint64_t sem_index, value; nvgfb_export_done_fn done; void *ctx;
+    int result;
+};
+
+IOReturn NVGFramebuffer::gFlipExt(OSObject *o, void *args, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    struct nvgfb_flip_args *a = (struct nvgfb_flip_args *)args;
+    if (!fb->fOpened || !fb->fLit) { a->result = NVGFB_ERR_ARGS; return kIOReturnSuccess; }
+    if (a->head != fb->fD->head) { a->result = NVGFB_ERR_ARGS; return kIOReturnSuccess; }
+    a->result = (int)nvgfb_flip_ext(fb->fD, a->mem, a->w, a->h, a->pitch, (enum NvKmsSurfaceMemoryFormat)a->format,
+                                    (enum NvKmsSurfaceMemoryLayout)a->layout, a->sem, a->sem_index, a->value,
+                                    a->done, a->ctx, NV_FALSE);
+    return kIOReturnSuccess;
+}
+
+IOReturn NVGFramebuffer::gForget(OSObject *o, void *mem, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    if (!fb->fOpened) return kIOReturnSuccess;   /* device closed: nothing cached any more */
+    return nvgfb_forget_memory(fb->fD, (struct NvKmsKapiMemory *)mem) == NVGFB_OK ? kIOReturnSuccess : kIOReturnBusy;
+}
+
+extern "C" struct NvKmsKapiDevice *nvgfb_kapi_device(uint32_t gpu_id)
+{
+    NVGFramebuffer *fb = gFB;
+    return (fb && fb->opened() && fb->core()->gpu_id == gpu_id) ? fb->core()->dev : nullptr;
+}
+
+extern "C" const struct NvKmsKapiFunctionsTable *nvgfb_kapi_table(void)
+{
+    NVGFramebuffer *fb = gFB;
+    return fb ? fb->table() : nullptr;
+}
+
+extern "C" int nvgfb_set_invalidate(void (*invalidate)(void *ctx, uint32_t gpu_id), void *ctx)
+{
+    if (gInvalidate && invalidate) return NVGFB_ERR_ARGS;   /* one client */
+    gInvalidateCtx = ctx; gInvalidate = invalidate;
+    return 0;
+}
+
+extern "C" int nvgfb_flip(uint32_t head, struct NvKmsKapiMemory *mem, uint32_t width, uint32_t height, uint32_t pitch,
+                          uint32_t format, uint32_t layout, struct NvKmsKapiSemaphoreSurface *sem, uint64_t sem_index,
+                          uint64_t value, nvgfb_export_done_fn done, void *ctx)
+{
+    NVGFramebuffer *fb = gFB;
+    if (!fb || !fb->gate()) return NVGFB_ERR_ARGS;
+    struct nvgfb_flip_args a = { head, mem, width, height, pitch, format, layout, sem, sem_index, value, done, ctx, 0 };
+    fb->gate()->runAction(NVGFramebuffer::gFlipExt, &a);
+    return a.result;
+}
+
+extern "C" int nvgfb_forget(struct NvKmsKapiMemory *mem)
+{
+    NVGFramebuffer *fb = gFB;
+    if (!fb || !fb->gate()) return 0;
+    return fb->gate()->runAction(NVGFramebuffer::gForget, mem) == kIOReturnSuccess ? 0 : NVGFB_ERR_SURFACE_BUSY;
 }
 
 /* ---- bring-up -------------------------------------------------------------------------------------------------- */
 
 IOReturn NVGFramebuffer::enableController()
 {
-    return ensureGate() ? fGate->runAction(gEnable) : kIOReturnNotReady;
+    if (!ensureGate()) return kIOReturnNotReady;
+    initForPM();   /* as IONDRVFramebuffer does, from enableController (inside IOFramebuffer::open) */
+    if (fWait && !fOpenWanted) {   /* K1 ladder: the GPU is first opened by the ladder's own rung, with SSH up */
+        FBLOG("nvgfbwait=1: GPU not opened; dark until sysctl debug.nvgfb_open=1");
+        return kIOReturnSuccess;
+    }
+    return fGate->runAction(gEnable);
 }
 
 IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
@@ -302,6 +627,8 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
     enum nvgfb_status s = nvgfb_open(fb->fD, &fb->fTable, gid->unsigned32BitValue(), fb, kapiEvent);
     if (s != NVGFB_OK) { FBLOG("open: %s at %s", nvgfb_status_name(s), fb->fD->last_step); return kIOReturnNoDevice; }
     fb->fOpened = true;
+    fb->fD->defer = semDefer; fb->fD->defer_ctx = fb;
+    nvgfbRegister(fb);
     const struct nvgfb_caps *c = &fb->fD->caps;
     FBLOG("device: heads %u connectors %u pitch %u max %ux%u vidmem %u primary formats 0x%llx vtfb 0x%llx+%llu",
           c->num_heads, c->num_connectors, c->pitch_align, c->max_w, c->max_h, c->has_vidmem,
@@ -314,6 +641,16 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
         FBLOG("dpy %u handle 0x%x connected %u connector %u type %u signal %u phys %u heads 0x%x edid %u B modes %u native %d",
               i, p->handle, p->connected, p->connector, p->connector_type, p->signal, p->physical_index,
               p->head_mask, p->edid_len, p->nmodes, p->native == NVGFB_NO_INDEX ? -1 : (int)p->native);
+        for (NvU32 k = 0; k < p->nmodes; k++) {   /* the IOKit mode list (ID = k + 1) as WindowServer will see it */
+            const struct nvgfb_mode *md = &p->modes[k];
+            const struct NvKmsKapiDisplayModeTimings *t = &md->kmode.timings;
+            FBLOG("dpy %u mode id %u: %ux%u @ %u.%03u Hz, clock %u kHz, htotal %u vtotal %u, flags hs%c vs%c%s%s%s",
+                  i, k + 1, md->width, md->height, md->refresh_mhz / 1000, md->refresh_mhz % 1000,
+                  (unsigned)(t->pixelClockHz / 1000), t->hTotal, t->vTotal,
+                  t->flags.hSyncPos ? '+' : '-', t->flags.vSyncPos ? '+' : '-',
+                  t->flags.interlaced ? " interlaced" : "", md->preferred ? " EDID-preferred" : "",
+                  md->native ? " native(default)" : "");
+        }
     }
     NvU32 di = nvgfb_pick_display(fb->fD);
     if (di == NVGFB_NO_INDEX) { FBLOG("no connected display with a mode: staying dark, waiting for hotplug"); return kIOReturnSuccess; }
@@ -323,7 +660,10 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
 IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
 {
     vblankUnregister();
-    if (fAperture) { fAperture->release(); fAperture = nullptr; }
+    /* Same buffer (relight after a hotplug bounce, same size): keep the BAR1 range WindowServer already mapped and
+     * its contents. A new size reallocates: nvgfb_light frees the old memory, so its BAR1 mapping goes first. */
+    const bool realloc = nvgfb_light_reallocates(fD, di, mi) || fD->flip.front != 0;
+    if (realloc) releaseAperture();
     enum nvgfb_status s = nvgfb_light(fD, di, mi);
     if (s != NVGFB_OK) { FBLOG("light dpy %u mode %u: %s at %s", di, mi, nvgfb_status_name(s), fD->last_step); return kIOReturnError; }
     const struct nvgfb_mode *m = &fD->disp[di].modes[mi];
@@ -331,17 +671,104 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
           di, fD->head, m->width, m->height, m->refresh_mhz / 1000, m->refresh_mhz % 1000, fD->buf[0].pitch, fD->buf[0].size);
     fHead = (SInt32)fD->head;
     fLit = true;
-    clearFront();
-    if (!publishAperture()) { FBLOG("no BAR1 range for the scanout: WindowServer cannot draw"); return kIOReturnNoResources; }
+    {
+        NvBool pending = NV_FALSE;
+        const NvBool ok = fTable.getFlipPendingStatus ?
+            fTable.getFlipPendingStatus(fD->dev, fD->head, NVKMS_KAPI_LAYER_PRIMARY_IDX, &pending) : NV_FALSE;
+        FBLOG("modeset reply: flipResult %d, primary surface %p (%ux%u in a %ux%u buffer, pitch %u), flip pending %d (query %d)",
+              (int)fD->reply.flipResult, fD->buf[0].surf, m->width, m->height, fD->buf[0].width, fD->buf[0].height,
+              fD->buf[0].pitch, (int)pending, (int)ok);
+    }
+    fDiagVbl0 = fVblCount;
+    if (!fAperture && !publishAperture()) { FBLOG("no BAR1 range for the scanout: WindowServer cannot draw"); return kIOReturnNoResources; }
+    if (realloc) clearFront();   /* new memory only: through the KAPI kernel mapping (bridge) or the aperture (target) */
+    else FBLOG("same scanout buffer: aperture and contents kept");
     if (fTable.framebufferConsoleDisabled) fTable.framebufferConsoleDisabled(fD->dev);   /* GOP console no longer shown */
     vblankRegister();
+    if (fDiagCall && !fStopping) {   /* the same probe again 500 ms later: vblanks counted, flip state, readback */
+        uint64_t dl;
+        clock_interval_to_deadline(500, kMillisecondScale, &dl);
+        retain();
+        if (thread_call_enter_delayed(fDiagCall, dl)) release();
+    }
     return kIOReturnSuccess;
 }
 
 void NVGFramebuffer::clearFront()
 {
     struct nvgfb_buffer *b = &fD->buf[fD->flip.front];
-    if (b->kva) bzero(b->kva, (size_t)b->pitch * b->height);
+    void *va = b->kva;
+    IOMemoryMap *map = nullptr;
+    if (!va && fAperture) {   /* target: a CPU mapping of the BAR1 range already published, no second BAR1 mapping */
+        map = fAperture->createMappingInTask(kernel_task, 0, kIOMapAnywhere | kIOMapWriteCombineCache);
+        va = map ? (void *)map->getVirtualAddress() : nullptr;
+    }
+    if (!va) { FBLOG("scanout not cleared: no CPU mapping"); return; }
+    int pattern = 0;
+    pattern = (nvgfbArgs() & NVGFB_ARG_PATTERN) != 0;
+    const struct nvgfb_display *p = activeDisplay();
+    const bool modeOk = p && fD->mode < p->nmodes;
+    if (pattern && modeOk) {
+        bzero(va, (size_t)b->pitch * b->height);
+        nvgfb_pattern(va, b->pitch, p->modes[fD->mode].width, p->modes[fD->mode].height);   /* the visible rectangle */
+        FBLOG("test pattern drawn on the scanout (nvgfbpattern=1)");
+    } else {
+        bzero(va, (size_t)b->pitch * b->height);
+    }
+    if (map) map->release();
+    scanoutProbe("after draw");
+}
+
+/* Reads the front buffer back through a fresh CPU mapping of the published BAR1 range: if the CPU's writes reach
+ * VRAM, three probe points return what was drawn (pattern or zero) and a marker written to the buffer's last word
+ * reads back; 0xffffffff everywhere means the BAR1 read goes nowhere, other values mean another memory. Logs only. */
+void NVGFramebuffer::scanoutProbe(const char *when)
+{
+    struct nvgfb_buffer *b = &fD->buf[0];
+    const struct nvgfb_display *p = activeDisplay();
+    if (!fAperture || !p || fD->mode >= p->nmodes || !b->pitch) { FBLOG("probe %s: nothing to read", when); return; }
+    IOMemoryMap *map = fAperture->createMappingInTask(kernel_task, 0, kIOMapAnywhere | kIOMapWriteCombineCache);
+    if (!map) { FBLOG("probe %s: no CPU mapping of the aperture", when); return; }
+    volatile UInt32 *va = (volatile UInt32 *)map->getVirtualAddress();
+    const NvU32 w = p->modes[fD->mode].width, h = p->modes[fD->mode].height;
+    const bool pat = (nvgfbArgs() & NVGFB_ARG_PATTERN) != 0;
+    const NvU32 px[3][2] = { { w / 16, h / 6 }, { w / 2, h / 3 }, { w / 2, (h * 5) / 6 } };
+    UInt32 got[3], want[3];
+    for (int i = 0; i < 3; i++) {
+        got[i] = va[((NvU64)px[i][1] * b->pitch) / 4 + px[i][0]];
+        want[i] = pat ? nvgfb_pattern_pixel(px[i][0], px[i][1], w, h) : 0;
+    }
+    const NvU64 last = (b->size / 4) - 1;   /* past the visible rectangle when the mode is smaller than the buffer */
+    const UInt32 old = va[last];
+    va[last] = 0x5a17c0deu;
+    __asm__ volatile("mfence" ::: "memory");
+    const UInt32 back = va[last];
+    va[last] = old;
+    FBLOG("probe %s: vblanks +%lld, (%u,%u) 0x%08x/0x%08x, (%u,%u) 0x%08x/0x%08x, (%u,%u) 0x%08x/0x%08x, marker 0x%08x (was 0x%08x)",
+          when, (long long)(fVblCount - fDiagVbl0),
+          px[0][0], px[0][1], got[0], want[0], px[1][0], px[1][1], got[1], want[1], px[2][0], px[2][1], got[2], want[2],
+          back, old);
+    map->release();
+}
+
+void NVGFramebuffer::diagFire(thread_call_param_t p, thread_call_param_t)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)p;
+    if (!fb->fStopping && fb->fGate) fb->fGate->runAction(gDiag);
+    fb->release();
+}
+
+IOReturn NVGFramebuffer::gDiag(OSObject *o, void *, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    if (fb->fStopping || !fb->fLit) return kIOReturnSuccess;
+    NvBool pending = NV_FALSE;
+    const NvBool ok = fb->fTable.getFlipPendingStatus ?
+        fb->fTable.getFlipPendingStatus(fb->fD->dev, fb->fD->head, NVKMS_KAPI_LAYER_PRIMARY_IDX, &pending) : NV_FALSE;
+    FBLOG("500 ms after modeset: head %u flip pending %d (query %d), flips completed %llu", fb->fD->head, (int)pending,
+          (int)ok, (unsigned long long)fb->fD->flip.completed);
+    fb->scanoutProbe("+500 ms");
+    return kIOReturnSuccess;
 }
 
 bool NVGFramebuffer::publishAperture()
@@ -356,12 +783,29 @@ bool NVGFramebuffer::publishAperture()
         if (fPhysForVa((const char *)b->kva + off) != phys + off) { FBLOG("scanout not contiguous at +0x%llx", off); return false; }
 #else
     NvU64 len = 0;
-    if (!nvg_display_mem_bar1(fD->dev, b->mem, &phys, &len) || len < b->size) return false;
+    /* NVGDisplay maps the memory through BAR1 (mapMemory USER, GC6 held) until the matching put. */
+    if (!fDisp.mem_bar1(fD->dev, b->mem, &phys, &len)) return false;
+    fApertureMem = b->mem;
+    if (len < b->size) { FBLOG("BAR1 range %llu < scanout %llu", len, b->size); releaseAperture(); return false; }
 #endif
-    if (!phys) return false;
+    if (!phys) { releaseAperture(); return false; }
     fAperture = IODeviceMemory::withRange((IOPhysicalAddress)phys, (IOPhysicalLength)b->size);
+    if (!fAperture) { releaseAperture(); return false; }
     FBLOG("aperture: BAR1 0x%llx + %llu", phys, b->size);
-    return fAperture != nullptr;
+    return true;
+}
+
+/* Gate or stop path only. WindowServer's mapping of the old range dies with it; IOFramebuffer re-reads the
+ * aperture after the mode change it is told about. */
+void NVGFramebuffer::releaseAperture()
+{
+    if (fAperture) { fAperture->release(); fAperture = nullptr; }
+#if !NVGFB_KAPI_ABI_NULLMOTH
+    if (fApertureMem) {
+        if (fD && fOpened) fDisp.mem_bar1_put(fD->dev, fApertureMem);
+        fApertureMem = nullptr;
+    }
+#endif
 }
 
 void NVGFramebuffer::vblankRegister()
@@ -383,7 +827,7 @@ void NVGFramebuffer::vblankUnregister()
 
 const struct nvgfb_display *NVGFramebuffer::activeDisplay() const
 {
-    if (!fD || fD->active_disp == NVGFB_NO_INDEX) return nullptr;
+    if (!fD || !fOpened || fD->active_disp == NVGFB_NO_INDEX) return nullptr;   /* fD is zeroed before open: index 0 */
     return &fD->disp[fD->active_disp];
 }
 
@@ -420,7 +864,8 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
     info->nominalHeight = m->height;
     info->refreshRate = (IOFixed1616)(((UInt64)m->refresh_mhz << 16) / 1000u);
     info->maxDepthIndex = 0;
-    info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag | (m->native ? kDisplayModeDefaultFlag : 0);
+    info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag |
+                  (m->native ? (kDisplayModeDefaultFlag | kDisplayModeNativeFlag) : 0);   /* native = EDID preferred */
     info->imageWidth = (UInt16)(m->kmode.timings.widthMM > 0xffff ? 0xffff : m->kmode.timings.widthMM);
     info->imageHeight = (UInt16)(m->kmode.timings.heightMM > 0xffff ? 0xffff : m->kmode.timings.heightMM);
     return kIOReturnSuccess;
@@ -432,7 +877,9 @@ IOReturn NVGFramebuffer::getPixelInformation(IODisplayModeID mode, IOIndex depth
     if (mi == NVGFB_NO_INDEX || depth != 0 || ap != kIOFBSystemAperture || !pi) return kIOReturnBadArgument;
     const struct nvgfb_mode *m = &activeDisplay()->modes[mi];
     bzero(pi, sizeof *pi);
-    pi->bytesPerRow = nvgfb_pitch(m->width, 4, fD->caps.pitch_align);   /* what nvgfb_light will allocate */
+    NvU32 sw = 0;
+    nvgfb_scanout_dims(activeDisplay(), &sw, nullptr);
+    pi->bytesPerRow = nvgfb_pitch(sw, 4, fD->caps.pitch_align);   /* the shared scanout buffer's pitch (largest mode) */
     pi->bitsPerPixel = 32;
     pi->pixelType = kIORGBDirectPixels;
     pi->componentCount = 3;
@@ -446,8 +893,20 @@ IOReturn NVGFramebuffer::getPixelInformation(IODisplayModeID mode, IOIndex depth
 
 IOReturn NVGFramebuffer::getCurrentDisplayMode(IODisplayModeID *mode, IOIndex *depth)
 {
-    if (!fLit || fD->mode == NVGFB_NO_INDEX) return kIOReturnNotReady;
+    /* the last mode set, also while a hotplug relights it: CoreDisplay otherwise asks for mode 0 */
+    const struct nvgfb_display *p = activeDisplay();
+    if (!p || fD->mode == NVGFB_NO_INDEX || fD->mode >= p->nmodes) return kIOReturnNotReady;
     if (mode) *mode = (IODisplayModeID)(fD->mode + 1);
+    if (depth) *depth = 0;
+    return kIOReturnSuccess;
+}
+
+/* The mode IOFramebuffer starts in: the EDID-preferred timing (K1 boot 12 came up at 1920x1080 @ 84.9 Hz) */
+IOReturn NVGFramebuffer::getStartupDisplayMode(IODisplayModeID *mode, IOIndex *depth)
+{
+    const struct nvgfb_display *p = activeDisplay();
+    if (!p || p->native == NVGFB_NO_INDEX) return kIOReturnUnsupported;
+    if (mode) *mode = (IODisplayModeID)(p->native + 1);
     if (depth) *depth = 0;
     return kIOReturnSuccess;
 }
@@ -501,6 +960,43 @@ IODeviceMemory *NVGFramebuffer::getVRAMRange() { return getApertureRange(kIOFBSy
 
 /* ---- attributes ---------------------------------------------------------------------------------------------- */
 
+/* ---- power management (IONDRVFramebuffer's three states: sleep, doze, wake) ------------------------------------
+ * Without a power driver IOFramebuffer never becomes usable (isUsable) and its IODisplay stays at power state 0
+ * (K1 boot 10: CurrentPowerState 0, AppleDisplay 0 of 3). IOFramebuffer drives the transitions and calls
+ * setAttribute(kIOPowerAttribute, state) (gPower: head on for doze and wake, off for sleep). System sleep is
+ * refused in every state: the K1 RM/GSP has no suspend/resume path yet, so sleeping would lose the GPU. */
+enum { kNVGFBSleep = 0, kNVGFBDoze = 1, kNVGFBWake = 2, kNVGFBPowerStates = 3 };
+
+void NVGFramebuffer::initForPM()
+{
+    if (fPMInit) return;
+    fPMInit = true;
+    static IOPMPowerState st[kNVGFBPowerStates] = {
+        { 1, kIOPMPreventSystemSleep, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        { 1, kIOPMPreventSystemSleep, 0, IOPMPowerOn, 0, 0, 0, 0, 0, 0, 0, 0 },
+        { 1, IOPMDeviceUsable | kIOPMPreventSystemSleep, IOPMPowerOn, IOPMPowerOn, 0, 0, 0, 0, 0, 0, 0, 0 },
+    };
+    IOReturn r = registerPowerDriver(this, st, kNVGFBPowerStates);
+    FBLOG("power driver: 0x%x", r);
+    temporaryPowerClampOn();
+    changePowerStateTo(kNVGFBDoze);
+}
+
+unsigned long NVGFramebuffer::maxCapabilityForDomainState(IOPMPowerFlags domainState)
+{
+    return (domainState & IOPMPowerOn) ? kNVGFBWake : kNVGFBSleep;
+}
+
+unsigned long NVGFramebuffer::initialPowerStateForDomainState(IOPMPowerFlags domainState)
+{
+    return (domainState & IOPMPowerOn) ? kNVGFBWake : kNVGFBSleep;
+}
+
+unsigned long NVGFramebuffer::powerStateForDomainState(IOPMPowerFlags domainState)
+{
+    return (domainState & IOPMPowerOn) ? getPowerState() : kNVGFBSleep;
+}
+
 IOReturn NVGFramebuffer::getAttribute(IOSelect a, uintptr_t *v)
 {
     switch (a) {
@@ -512,7 +1008,8 @@ IOReturn NVGFramebuffer::getAttribute(IOSelect a, uintptr_t *v)
 
 IOReturn NVGFramebuffer::setAttribute(IOSelect a, uintptr_t v)
 {
-    if (a == kIOPowerAttribute) {
+    if (a == kIOPowerAttribute) {   /* IOFramebuffer's power state: 0 sleep, 1 doze, 2 wake (head on for 1 and 2) */
+        FBLOG("power state %lu", (unsigned long)v);
         if (!fGate) return kIOReturnNotReady;
         return fGate->runAction(gPower, (void *)(uintptr_t)(v ? 1 : 0));
     }
@@ -532,17 +1029,22 @@ IOReturn NVGFramebuffer::gPower(OSObject *o, void *on, void *, void *, void *)
 
 IOReturn NVGFramebuffer::getAttributeForConnection(IOIndex c, IOSelect a, uintptr_t *v)
 {
-    if (c != 0 || !v) return kIOReturnBadArgument;
+    /* "Supports" queries come with v == NULL (IODisplay::readFramebufferEDID asks kConnectionSupportsHLDDCSense that
+     * way): refusing a NULL v made IODisplay skip the EDID (K1 boot 11: vendor 'unkn', Unknown Display, 800x600). */
+    if (c != 0) return kIOReturnBadArgument;
     const struct nvgfb_display *p = activeDisplay();
     switch (a) {
     case kConnectionEnable:
     case kConnectionCheckEnable:
+        if (!v) return kIOReturnBadArgument;
         *v = p ? 1 : 0; return kIOReturnSuccess;
     case kConnectionSupportsHLDDCSense:
-        return (p && p->edid_len >= 128) ? kIOReturnSuccess : kIOReturnUnsupported;
+        return hasDDCConnect(c) ? kIOReturnSuccess : kIOReturnUnsupported;
     case kConnectionFlags:
+        if (!v) return kIOReturnBadArgument;
         *v = 0; return kIOReturnSuccess;
     case kConnectionDisplayParameterCount:
+        if (!v) return kIOReturnBadArgument;
         *v = 0; return kIOReturnSuccess;
     default:
         return kIOReturnUnsupported;
@@ -553,26 +1055,41 @@ IOReturn NVGFramebuffer::setAttributeForConnection(IOIndex c, IOSelect a, uintpt
 {
     if (c != 0) return kIOReturnBadArgument;
     if (a == kConnectionProbe || a == kConnectionChanged) {
-        if (fHotplugCall) thread_call_enter(fHotplugCall);
+        kick(fHotplugCall);
         return kIOReturnSuccess;
     }
     return kIOReturnUnsupported;
 }
 
+/* IODisplay reads the EDID from its own start, outside IOGraphics' controller gate, while a hotplug may be
+ * re-enumerating (nvgfb_enumerate rewrites disp[] in place): both readers go through the gate. */
+struct nvgfb_edid_args { UInt32 block; UInt8 *data; IOByteCount *len; bool probe; };
+
+IOReturn NVGFramebuffer::gEdid(OSObject *o, void *args, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    struct nvgfb_edid_args *a = (struct nvgfb_edid_args *)args;
+    const struct nvgfb_display *p = fb->activeDisplay();
+    if (!p || p->edid_len < 128) return kIOReturnNotFound;
+    if (a->probe) return kIOReturnSuccess;
+    NvU32 n = nvgfb_edid_block(p, a->block, a->data, (NvU32)*a->len);   /* the EDID NVKMS read over AUX/DDC */
+    if (!n) return kIOReturnNotFound;
+    *a->len = n;
+    return kIOReturnSuccess;
+}
+
 bool NVGFramebuffer::hasDDCConnect(IOIndex c)
 {
-    const struct nvgfb_display *p = activeDisplay();
-    return c == 0 && p && p->edid_len >= 128;
+    struct nvgfb_edid_args a = { 0, nullptr, nullptr, true };
+    return c == 0 && fGate && fGate->runAction(gEdid, &a) == kIOReturnSuccess;
 }
 
 IOReturn NVGFramebuffer::getDDCBlock(IOIndex c, UInt32 block, IOSelect type, IOOptionBits, UInt8 *data, IOByteCount *len)
 {
-    const struct nvgfb_display *p = activeDisplay();
-    if (c != 0 || !p || type != kIODDCBlockTypeEDID || !data || !len || *len < 128) return kIOReturnBadArgument;
-    NvU32 n = nvgfb_edid_block(p, block, data, (NvU32)*len);   /* the EDID NVKMS read over the AUX/DDC channel */
-    if (!n) return kIOReturnNotFound;
-    *len = n;
-    return kIOReturnSuccess;
+    if (c != 0 || type != kIODDCBlockTypeEDID || !data || !len || *len < 128) return kIOReturnBadArgument;
+    if (!fGate) return kIOReturnNotReady;
+    struct nvgfb_edid_args a = { block, data, len, false };
+    return fGate->runAction(gEdid, &a);
 }
 
 /* ---- interrupts ---------------------------------------------------------------------------------------------- */
