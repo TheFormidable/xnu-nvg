@@ -1,5 +1,5 @@
 #!/bin/bash
-# s148/k1-cuinit.sh TAG [PHASES] : cuInit over NVGRM on a K1 boot (kernel/docs/K-UVM-nvgrm.md §5). No sudo, nothing loaded.
+# s148/k1-cuinit.sh TAG [PHASES] [OPTS] : cuInit over NVGRM on a K1 boot (kernel/docs/K-UVM-nvgrm.md §5). No sudo, nothing loaded.
 #
 # NVGRM has no UVM yet (U2), so the expected result is cuInit failing with its real error after the guest's open of
 # /dev/nvidia-uvm gets ENODEV (native/uvm_fd.c: XnuNvgRM is registered, XnuNvgUVM is not). What this run checks:
@@ -12,6 +12,20 @@
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
 T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/s148/runs/$T
+# OPTS (third argument, comma-separated, no environment needed in front of the command):
+#   cycles=N  NGX init/shutdown N times in one process (NVG_NGX_CYCLES, 1..20): RES/RES_FD lines compare the cycles
+#   par=N     N probe processes at once (s148/par.sh, 2..4)
+#   sbx=0     no SANDBOX_RUNTIME in the CUDA environment (the sbx2a question; needs Isaac's approval)
+#   fdtrace   NVG_FD_TRACE=1
+for o in $(echo "${3:-}" | tr ',' ' '); do
+  case $o in
+    cycles=[0-9]*) export NVG_NGX_CYCLES=${o#cycles=} ;;
+    par=[2-4]) export NVG_RT_PROBE_WRAP="$X/s148/par.sh" NVG_PAR=${o#par=} ;;
+    sbx=0) export NVG_SANDBOX_RUNTIME_DEFAULT=0 ;;
+    fdtrace) export NVG_FD_TRACE=1 ;;
+    *) echo "k1-cuinit.sh: unknown option $o"; exit 2 ;;
+  esac
+done
 [ -e "$D" ] && { echo "k1-cuinit.sh: $D exists"; exit 2; }
 mkdir -p "$D" || exit 2
 
@@ -26,7 +40,7 @@ rm_state=$(ioreg -r -c XnuNvgRM -d 1 -w0 2>/dev/null | sed -n 's/.*"xnvg-state" 
 uvm_svc=$(ioreg -r -c XnuNvgUVM -d 1 -w0 2>/dev/null | grep -c '<class XnuNvgUVM,')
 { echo "date $(date)"; echo "boottime $(sysctl -n kern.boottime)"; echo "bootargs $(sysctl -n kern.bootargs)"
   echo "commit $(git -C "$X" rev-parse HEAD) branch $(git -C "$X" branch --show-current)"
-  echo "phases $PH"; echo "xnvg-state ${rm_state:-absent}"; echo "XnuNvgUVM services $uvm_svc"
+  echo "phases $PH options ${3:-none}"; echo "xnvg-state ${rm_state:-absent}"; echo "XnuNvgUVM services $uvm_svc"
   ioreg -r -c XnuNvgRM -d 1 -w0 2>/dev/null | grep -E '"xnvg-' ; } > "$D/boot.txt"
 cat "$D/boot.txt"
 [ "$rm_state" = ready ] || { echo "STOP: XnuNvgRM is ${rm_state:-absent}, not ready: this is not a working K1 boot"; exit 3; }
@@ -38,14 +52,15 @@ case $PH in *9*)  # NGX: the snippets are the pinned 620.70.06 vendor files; the
   export NVG_NGX_APP_DIR="$D/ngx-app" NVG_NGX_SNIPPET_DIR="$X/vendor-local/620.70.06" NVG_RR_FRAMES=16 ;;
 esac
 klog "$D/kernel-before.log"; x0=$(xids "$D/kernel-before.log")
-NVG_PROBE_PHASES=$PH NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" 100 > "$D/run.txt" 2>&1
+LIM=100; [ -n "${NVG_PAR:-}" ] && LIM=130  # par.sh gives each copy 100 s itself
+NVG_PROBE_PHASES=$PH NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" "$LIM" > "$D/run.txt" 2>&1
 rc=$?
 klog "$D/kernel-after.log"; x1=$(xids "$D/kernel-after.log")
 P=$X/s146/runs/s148-$T/probe.log
 { echo "rc $rc"; echo "kernel Xid/assert lines before $x0 after $x1"
   echo "--- UVM traffic"; grep -E 'nvidia-uvm|NVG_UVM' "$P" 2>/dev/null | cut -c1-300
   echo "--- cuInit"; grep -E 'cuInit|OPTIONAL|RT_PROBE' "$P" 2>/dev/null | cut -c1-300
-  echo "--- resources"; grep -E '^RES' "$P" 2>/dev/null | cut -c1-300
+  echo "--- resources"; grep -E '^(\[[0-9]\] )?RES' "$P" 2>/dev/null | cut -c1-300
   echo "--- new kernel lines"; diff <(cut -c1-400 "$D/kernel-before.log") <(cut -c1-400 "$D/kernel-after.log") | grep '^>' | tail -40
 } > "$D/summary.txt"
 cat "$D/run.txt" "$D/summary.txt"
