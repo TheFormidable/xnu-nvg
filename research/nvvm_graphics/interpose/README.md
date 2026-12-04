@@ -63,6 +63,10 @@ Window n16:
 
     NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n16l s145/air2nvvm-run.sh n16 900 --tests-only
 
+Window n16 (2026-12-04 04:13Z, 219a18d; it includes round 15): guard clean, suite without FAIL, 76 substitutions, all
+rc=0. simd_permute_vote_quad passes with our simdOps (#37), simd_reduction_shuffle with our simdOracle, and the
+texture-buffer test with our texBufferRead (#62, #64).
+
 ### Payload round 15 (simdOps)
 
 simdOps (simd2.metal: exclusive and inclusive prefix sums, shuffle xor/up/down, broadcast, max/min/and/or/xor
