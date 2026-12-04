@@ -254,5 +254,8 @@ atrás.
 6 ioctls UVM dan rc 0 en cada una y sockets se queda en 5. Con eso pasa la regresión que pedía Isaac. El loader
 (`native/inproc/nvg_loader.c`) ya no pone `SANDBOX_RUNTIME` cuando `XnuNvgRM` está registrado. Sobre el NVRM del fork
 y NVGUVM (el stick) sigue poniéndolo, porque allí no hay ninguna ejecución sin él. `NVG_SANDBOX_RUNTIME_DEFAULT=1`/`=0`
-fuerza cualquiera de los dos (`k1-cuinit.sh ... sbx=1` para volver atrás). Este cambio todavía no está compilado ni
-medido.
+fuerza cualquiera de los dos (`k1-cuinit.sh ... sbx=1` para volver atrás).
+
+**Validado (12.º K1, rama 6a8c7ae):** `build_inproc` PASS, `test_abi_runtime` 194/0. k1def1 (fase 4) y k1def2 (3479, 2 procesos)
+sin `sbx`: rc 0, 0 Xid, WindowServer igual. El loader escribe «not set (NVGRM default)» en cada proceso y todo lo demás
+coincide con k1sbx1 y k1sbx3. `SANDBOX_RUNTIME` queda fuera de la ruta normal sobre NVGRM.
