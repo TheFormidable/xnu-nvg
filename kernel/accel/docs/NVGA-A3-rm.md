@@ -76,7 +76,16 @@ Por defecto, 40 MiB: dos ventanas BAR1 completas y una parcial.
 tiene ese símbolo, así que el kext no habría podido cargarse. Ahora los dos builds generan `kmod_info` como Xcode para un
 kext C++ (`_realmain = _antimain = 0`, `_start`/`_stop` de libkmodc++) y comprueban que está.
 
-## 5. Lo que falta para la prueba física
+## 5. Compilación previa en la nube
+
+Sin el Mac, `nvga_core.c`, `nvga_rm.c` y `NVGAControl.cpp` se compilaron en la nube con `-mkernel -fapple-kext -Wall
+-Werror` contra las cabeceras de Kernel.framework de un SDK público de macOS 11.3, solo para comprobarlas y sin añadir
+nada al repositorio ni a CI. Resultado: 0 errores y 0 avisos, ninguna instrucción SSE, ningún global fuera de C++ o
+`nvga_`, y los indefinidos son todos de IOKit, libkern, mach o IOPCIFamily. El clang 18 de la nube baja los destructores
+globales a `__cxa_atexit`, cosa que el clang de Apple no hace para kexts (el binario A2 del Mac no lo referencia).
+`build_kext.sh` falla si aparece. El SDK que manda es el 26.5 del Mac.
+
+## 6. Lo que falta para la prueba física
 
 - **Lote del Mac (solo compilar):** `kernel/accel/control/build_kext.sh ~/nullmoth-claude/deps/ogkm620 OUT`. Compila el
   núcleo, el backend y el kext, y comprueba con kmutil (libraries y print-diagnostics) que no hay símbolos sin resolver,
@@ -84,5 +93,6 @@ kext C++ (`_realmain = _antimain = 0`, `_start`/`_stop` de libkmodc++) y comprue
   `nvga_ctl` y vuelve a compilar NVGAccelerator A2 con `kmod_info`.
 - **Arranque K1 con la GPU abierta** (la escalera L2 de NVGRM tiene que pasar primero). NVGAControl se inyecta desde el
   stick después de XnuNvgRM (hace falta una opción `--nvga DIR` en `kernel/k1/k1_usb.sh`, que es de NVGRM) y se añade
-  `nvga=1` a los boot-args. Después, por la sesión remota y sin Isaac: `sudo nvga_ctl selftest`.
+  `nvga=1` a los boot-args. Después, `sudo nvga_ctl selftest` por la sesión remota. El sudo lo aprueba Isaac, así que
+  la prueba va en el lote que se le presenta.
 - La prueba no necesita reiniciar: se puede repetir sin reiniciar.
