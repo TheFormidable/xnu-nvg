@@ -91,3 +91,22 @@ contadores y guarda antes y después, y nada se anuncia sin demostrarlo en la 50
   registrado `XnuNvgRM`. Sin compilar todavía: el Mac está en pausa en el arranque K1.
 - Sobre NVGRM, mientras no exista §3.A, `/dev/nvidia-uvm` da `ENODEV` (no hay servicio) y cuInit falla con su error
   real. Vulkan sin RT/NVX no carga libcuda (fase P2 de rt_probe), así que sigue funcionando.
+
+## 6. Contrato del user client `XnuNvgUVM` (ABI 1)
+
+Es el que el invitado ya habla con NVGUVM ABI 2 (`native/uvm_fd.c`), para que nada por encima cambie:
+
+- Servicio IOKit `XnuNvgUVM`, con la propiedad numérica `XnuNvgUVMABI` = 1. `uvm_fd.c` lo usa solo si hay un servicio
+  `XnuNvgRM`, y entonces nunca NVGUVM: el kernel de UVM tiene que ser el dueño de los clientes RM que nombran las ioctls.
+- `IOServiceOpen(type 0)`: una apertura de `/dev/nvidia-uvm` (un `struct file` de `nvidia-uvm`) por conexión. Como
+  usuario, nunca root. El cierre de la conexión es el `release` del fichero y espera a las ioctls en curso.
+- Selector `0xFFFF0001` (SET_FD), un escalar de entrada: el número de descriptor que el invitado dio a esta apertura, una
+  sola vez (`EBUSY` si se repite). `UVM_MM_INITIALIZE.uvmFd` y `UVM_TOOLS_*.uvmFd` lo usan para encontrar el fichero.
+- Cualquier otro selector es el comando de la ioctl (`UVM_INITIALIZE` 0x30000001, `UVM_IOCTL_BASE(i)` = i), con un
+  escalar de entrada (la dirección de los parámetros en la tarea; `nvidia-uvm` copia dentro y fuera con
+  `copy_from_user`/`copy_to_user`) y uno de salida (el valor de retorno de `unlocked_ioctl`: 0 o un errno negativo de
+  Linux). Los errores de IOKit son del transporte, no de UVM.
+- Pendiente (tramo posterior): el mapeo de la conexión (mmap de `/dev/nvidia-uvm`), con selector propio como el R5 de
+  XnuNvgRMT. Hasta entonces, `ENODEV`/`EINVAL` reales, nunca un mapeo fingido.
+
+`native/uvm_fd.c` ya elige el servicio así (rama `stage149-nvgrm`), sin compilar todavía.
