@@ -467,7 +467,9 @@ void nvgfb_build_modeset(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head
     h->flags.hdrInfoFrameChanged = NV_TRUE; h->flags.colorimetryChanged = NV_TRUE; h->flags.olutChanged = NV_TRUE;
     h->flags.olutFpNormScaleChanged = NV_TRUE; h->flags.ditheringChanged = NV_TRUE;
     h->flags.colorFormatChanged = NV_TRUE; h->flags.colorBpcChanged = NV_TRUE; h->flags.vrrEnabledChanged = NV_TRUE;
-    h->modeSetConfig.olutFpNormScale = 0;
+    /* The head's output-LUT normalisation factor: 0 multiplies every pixel by zero (K1 boot 10: HDMI signal at
+     * 800x600, all black). NVKMS_OLUT_FP_NORM_SCALE_DEFAULT (1.0) is what nvidia-drm sets in every CRTC state. */
+    h->modeSetConfig.olutFpNormScale = NVKMS_OLUT_FP_NORM_SCALE_DEFAULT;
     for (l = 0; l < NVKMS_KAPI_LAYER_MAX; l++) {                /* every overlay explicitly off */
         layer_clear(&h->layerRequestedConfig[l].config);
         layer_flags_all(&h->layerRequestedConfig[l]);
@@ -499,6 +501,7 @@ void nvgfb_build_head_off(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 hea
     cfg->headsMask = 1u << head;
     h = &cfg->headRequestedConfig[head];
     h->modeSetConfig.bActive = NV_FALSE;                  /* DPMS off: enabled (display kept), not active */
+    h->modeSetConfig.olutFpNormScale = NVKMS_OLUT_FP_NORM_SCALE_DEFAULT;   /* KAPI passes it on every modeset */
     h->modeSetConfig.numDisplays = 1;
     h->modeSetConfig.displays[0] = display;
     cp(&h->modeSetConfig.mode, mode, sizeof *mode);

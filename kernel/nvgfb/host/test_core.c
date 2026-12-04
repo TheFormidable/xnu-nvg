@@ -278,6 +278,7 @@ int main(void)
         CHECK(h->modeSetConfig.bActive && h->modeSetConfig.numDisplays == 1 && h->modeSetConfig.displays[0] == 0x100);
         CHECK(h->modeSetConfig.mode.timings.hVisible == 2560 && h->modeSetConfig.mode.timings.pixelClockHz == 694300000u);
         CHECK(h->flags.modeChanged && h->flags.displaysChanged && h->flags.activeChanged);
+        CHECK(h->flags.olutFpNormScaleChanged && h->modeSetConfig.olutFpNormScale == NVKMS_OLUT_FP_NORM_SCALE_DEFAULT);
         const struct NvKmsKapiLayerRequestedConfig *pl = &h->layerRequestedConfig[0];
         CHECK(pl->config.surface == (struct NvKmsKapiSurface *)F.last_surf && pl->flags.surfaceChanged);
         CHECK(pl->config.srcWidth == 2560 && pl->config.dstWidth == 2560 && pl->config.srcHeight == 1440);
