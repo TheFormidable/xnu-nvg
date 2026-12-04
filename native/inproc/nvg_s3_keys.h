@@ -50,6 +50,14 @@ int nvg_s3_keys_global(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3
  * created here is destroyed before returning. The device must have enabled VK_KHR_pipeline_binary. */
 int nvg_s3_keys_donate(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3_keys *k, VkResult *vk_result);
 
+/* pb19: a donor key is refused (VK_PIPELINE_COMPILE_REQUIRED at pipeline creation) for a pipeline whose create info
+ * differs from the donor's: the key follows the pipeline layout (and, for graphics, likely the fixed state), not the
+ * shader (pb13 k1/k2 shared keys between kernels of one layout). So donate per create-info shape: the template's
+ * layout and state with the donor shaders in place of its stages (ctmpl: the compute key; gtmpl, vertex+fragment only:
+ * those two keys). Other keys in *k are kept. */
+int nvg_s3_keys_donate_like(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
+                            const VkGraphicsPipelineCreateInfo *gtmpl, struct nvg_s3_keys *k, VkResult *vk_result);
+
 /* File form: "NVGS3KEY" | u32 1 | u32 global_size | global | 3 x 20-byte keys (vertex, fragment, compute). */
 size_t nvg_s3_keys_serialize(const struct nvg_s3_keys *k, uint8_t *out, size_t cap);
 /* Reads a file form; with want_global non-NULL, NVG_S3_KEYS_STALE unless its global key is that one. Slots checked. */
