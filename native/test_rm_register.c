@@ -148,7 +148,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         struct nvg_mem_alloc_params *m=(void*)(uintptr_t)a->params;
         assert(a->root==0x1234&&a->parent==0x6789&&a->object==0xfade0035&&m->vaspace==0x89ac&&m->owner==0x1234&&
                m->flags==NVG_CUDA_RESERVE_FLAGS&&m->offset==NVG_VA_CUDA_BASE);
-        m->limit=m->offset+m->size-1-(reserve_bad?1:0);reserves++;a->object=0x89ad;a->status=0;return 0;
+        m->limit=m->size-1-(reserve_bad?1:0);reserves++;a->object=0x89ad;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_VASPACE){
         assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==56);
@@ -987,7 +987,7 @@ int main(void){
                     mp.size-=0x1000;assert(nvg_guest_root_alloc(c,&mc)==-1&&*e==95&&!reserves);mp.size+=0x1000;
                     mp.vaspace=vc.object;assert(nvg_guest_root_alloc(c,&mc)==-1&&*e==95&&!reserves);mp.vaspace=xc.object;   /* not nvidia-uvm's */
                     mp.owner=0x777;assert(nvg_guest_root_alloc(c,&mc)==-1&&*e==95&&!reserves);mp.owner=a.object;
-                    assert(!nvg_guest_root_alloc(c,&mc)&&!mc.status&&reserves==1&&mp.vaspace==xc.object&&mp.limit==NVG_CUDA_RESERVE_END-1);
+                    assert(!nvg_guest_root_alloc(c,&mc)&&!mc.status&&reserves==1&&mp.vaspace==xc.object&&mp.limit==NVG_CUDA_RESERVE_END-NVG_VA_CUDA_BASE-1);
                     struct nvg_rm_free xf2={.root=a.object,.parent=dc.object,.object=xc.object};
                     assert(nvg_guest_root_free(c,&xf2)==-1&&*e==16);   /* its reservation first */
                     struct nvg_rm_free rf={.root=a.object,.parent=dc.object,.object=mc.object};
