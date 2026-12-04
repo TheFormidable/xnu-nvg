@@ -20,6 +20,8 @@ Shaders that fail any step are listed in manifest.json with the reason and left 
 compiles them itself, as for any entry the map does not name).
 
 usage: build_payload.py <capture dir> <fixtures dir> <air2nvvm> <probe_stages> <lib dir> <out dir>
+env: A2N_ARGS extra air2nvvm flags for every shader (--math approx keeps NVIDIA's MUFU approximations instead of
+     Metal's precise math, for an FPS comparison; the default is Metal precision, mathlib/metal_math.c)
 """
 import json
 import os
@@ -109,6 +111,7 @@ def main():
             rec['reason'] = why
             continue
         flags += link
+        flags += os.environ.get('A2N_ARGS', '').split()   # e.g. A2N_ARGS="--math approx": the bare MUFU lowering
         # the same function can reach the ICD as several SPIR-V modules (MetalTest's translator picks storage buffers
         # or the address table per pipeline, function constants differ): one GLVC per distinct ABI
         key = (model, name, tuple(flags))
