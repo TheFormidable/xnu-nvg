@@ -70,6 +70,9 @@ say "executable: $(stat -f %z "$E") bytes"
 fail=0
 xcrun nm -m "$E" > "$O/nm-m.txt"; xcrun nm -gU "$E" > "$O/nm-gU.txt"; xcrun nm -u "$E" | sort > "$O/undefined.txt"
 grep -q ' external _kmod_info$' "$O/nm-m.txt" && say "check kmod_info: present" || { say "check kmod_info: MISSING"; fail=1; }
+# global destructors must go through the kext's __mod_term_func (libkmodc++), never __cxa_atexit (the kernel has none)
+if grep -q -E '^___cxa_atexit$|^___dso_handle$' "$O/undefined.txt"; then say "check __cxa_atexit: REFERENCED"; fail=1
+else say "check __cxa_atexit: not referenced"; fi
 if kmutil libraries -p "$B" -a x86_64 --undef-symbols > "$O/libraries.txt" 2>&1; then
   say "check libraries (kmutil): $(wc -l < "$O/undefined.txt" | tr -d ' ') undefined, all resolved (libraries.txt)"
 else
