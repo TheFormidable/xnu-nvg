@@ -17,6 +17,8 @@
 #include "class/cl0040.h"
 #include "class/cl0080.h"
 #include "class/cl2080.h"
+#include "class/cl00da.h"
+#include "ctrl/ctrl0000/ctrl0000client.h"
 #include "ctrl/ctrl0000/ctrl0000gpu.h"
 #include "ctrl/ctrl0000/ctrl0000unix.h"
 #include "ctrl/ctrl00da.h"
@@ -46,6 +48,8 @@ static struct {
     /* export to fd: the last request, and the client and object it was sent on */
     NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TO_FD_PARAMS last_export;
     uint32_t exports, export_client, export_object, fail_export;
+    /* import from fd: which fd holds an exported object, and its class (0: nothing exported to it) */
+    int32_t import_fd; uint32_t import_class, imports, import_parent, imported;
     _Alignas(8) unsigned char semmem[2][8192];   /* [0] semaphore memory, [1] max-submitted memory */
 } R;
 #define SEM_MEM 0x5e000001u
@@ -99,6 +103,24 @@ static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
             R.last_export = *(NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TO_FD_PARAMS *) NvP64_VALUE(o->params.control.params);
             if (o->params.control.paramsSize != sizeof R.last_export) { o->params.control.status = NV_ERR_INVALID_PARAM_STRUCT; return; }
             if (R.fail_export) { o->params.control.status = R.fail_export; return; }
+        } else if (o->params.control.cmd == NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD) {
+            NV0000_CTRL_OS_UNIX_IMPORT_OBJECT_FROM_FD_PARAMS *p = NvP64_VALUE(o->params.control.params);
+            R.imports++;
+            if (o->params.control.hClient != KCLIENT || o->params.control.hObject != KCLIENT ||
+                o->params.control.paramsSize != sizeof *p || p->object.type != NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TYPE_RM) {
+                o->params.control.status = NV_ERR_INVALID_ARGUMENT; return;
+            }
+            if (p->fd != R.import_fd || !R.import_class) { o->params.control.status = NV_ERR_INVALID_ARGUMENT; return; }
+            R.import_parent = p->object.data.rmObject.hParent;
+            R.imported = p->object.data.rmObject.hObject;
+            R.dup_new = R.imported;               /* REF_MEMORY answers on it, as on a duplicated surface */
+            R.objects++;
+        } else if (o->params.control.cmd == NV0000_CTRL_CMD_CLIENT_GET_HANDLE_INFO) {
+            NV0000_CTRL_CLIENT_GET_HANDLE_INFO_PARAMS *p = NvP64_VALUE(o->params.control.params);
+            if (p->index != NV0000_CTRL_CMD_CLIENT_GET_HANDLE_INFO_INDEX_CLASSID || !R.imported || p->hObject != R.imported) {
+                o->params.control.status = NV_ERR_INVALID_OBJECT_HANDLE; return;
+            }
+            p->data.iResult = R.import_class;
         } else if (o->params.control.cmd == NV_SEMAPHORE_SURFACE_CTRL_CMD_REF_MEMORY) {
             NV_SEMAPHORE_SURFACE_CTRL_REF_MEMORY_PARAMS *p = NvP64_VALUE(o->params.control.params);
             if (o->params.control.hObject != R.dup_new) { o->params.control.status = NV_ERR_INVALID_OBJECT; return; }
@@ -325,12 +347,55 @@ static void test_semaphores(void)
     CHECK(R.client_freed == 1 && R.stacks == 0);
 }
 
+static void test_semaphore_fd(void)
+{
+    /* NVGA_HOLD_ARM_FD: the writer's timeline, exported to its RMT connection 7, imported under NVGA's subdevice */
+    reset(); R.sem_layout_size = 16;
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSI) == NV_OK);
+    struct nvga_backend be; nvga_rm_backend(&RM, &be);
+    uint32_t ref = 0; uint64_t v = 0;
+    CHECK(be.sem_ref_fd != 0);
+    CHECK(be.sem_ref_fd(be.ctx, -1, 0, &ref) == NV_ERR_INVALID_ARGUMENT && R.imports == 0);
+    CHECK(be.sem_ref_fd(be.ctx, 7, 0, &ref) == NV_ERR_INVALID_ARGUMENT && R.imports == 1 && ref == 0);   /* nothing exported */
+
+    R.import_fd = 7; R.import_class = NV_SEMAPHORE_SURFACE;
+    unsigned live = R.objects;
+    CHECK(be.sem_ref_fd(be.ctx, 7, 3, &ref) == NV_OK && ref);
+    CHECK(R.import_parent == RM.h_subdevice && R.imported && R.dups == 0 && R.sem_maps == 1);
+    CHECK(R.objects == live + 2);                    /* the surface and its memory */
+    *(uint64_t *) (R.semmem[0] + 3 * 16) = 42;
+    CHECK(be.sem_read(be.ctx, ref, &v) == NV_OK && v == 42);
+    R.nfreed = 0;
+    be.sem_unref(be.ctx, ref);
+    CHECK(R.nfreed == 2 && R.freed[0] == SEM_MEM && R.freed[1] == R.imported && R.objects == live);
+
+    /* something else exported to the fd (a memory, a channel): freed again, NVGA_ST_UNSUPPORTED, nothing kept */
+    R.import_class = 0x3e;                           /* NV01_MEMORY_SYSTEM */
+    R.nfreed = 0; ref = 0;
+    CHECK(be.sem_ref_fd(be.ctx, 7, 0, &ref) == NVGA_ST_UNSUPPORTED && ref == 0);
+    CHECK(R.nfreed == 1 && R.freed[0] == R.imported && R.objects == live);
+    /* the slot it would have used is free: the next import gets it */
+    R.import_class = NV_SEMAPHORE_SURFACE;
+    CHECK(be.sem_ref_fd(be.ctx, 7, 0, &ref) == NV_OK && ref == 1);
+    nvga_rm_close(&RM);
+    CHECK(R.client_freed == 1 && R.stacks == 0);
+
+    /* no semaphore-surface layout: no import at all */
+    reset();
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSI) == NV_OK);
+    nvga_rm_backend(&RM, &be);
+    R.import_fd = 7; R.import_class = NV_SEMAPHORE_SURFACE;
+    CHECK(be.sem_ref_fd(be.ctx, 7, 0, &ref) == NV_ERR_NOT_SUPPORTED && R.imports == 0);
+    nvga_rm_close(&RM);
+}
+
 int main(void)
 {
     test_open_close();
     test_memory();
     test_core_grant();
     test_semaphores();
+    test_semaphore_fd();
     printf("nvga rm: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

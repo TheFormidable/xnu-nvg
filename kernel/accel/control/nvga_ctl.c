@@ -9,6 +9,8 @@
  *   nvga_ctl surf                A4: real IOSurfaces through NVGAccelerator's own user client, without Metal
  *                                (docs/NVGA-A4-superficies.md §4); needs NVGAccelerator (nvga=1 nvgaccel=1), not
  *                                NVGAControl
+ *   nvga_ctl hold                A4: write holds (open, arm by RM handles, NVGA_HOLD_ARM_FD, cancel) on a real
+ *                                IOSurface, with a semaphore surface of this process set from the CPU; same needs as surf
  *
  * selftest, in order (every result is the RM's or NVGA's own status; nothing is assumed):
  *   1. CAPS of NVGAControl.
@@ -33,6 +35,17 @@
  *      NVGMetal does with VkImportMemoryFdInfoKHR), mapped: it must hold pattern B.
  *   6. The NVGA connection closed: NVGA revokes this task's grants, pages the plane off (its video memory is the newest
  *      copy) and frees it. IOSurfaceLock must then read pattern B, and a new DUP of NVGA's memory must be refused.
+ * hold, write holds on a 256x256 IOSurface granted to this process, without Metal or a channel: the semaphore values
+ * are set from the CPU with NV_SEMAPHORE_SURFACE_CTRL_CMD_SET_VALUE, which is the RM's own path (and wakes its
+ * listeners) just as a GPU release would be seen by the kernel's read:
+ *   1. A semaphore surface of this process: subdevice, the RM's layout (GET_SEMAPHORE_SURFACE_LAYOUT), one page of
+ *      cached system memory (the RM accepts only PCI memory), NV_SEMAPHORE_SURFACE on it.
+ *   2. HOLD OPEN: SURF_STATE says one open hold and not ready. HOLD ARM with this process's RM handles (index 0,
+ *      value 5): SET_VALUE 4 leaves it armed and not ready, SET_VALUE 5 makes the plane ready and retires the hold.
+ *   3. HOLD OPEN + NVGA_HOLD_ARM_FD: the semaphore surface exported (EXPORT_OBJECT_TO_FD) to a new, empty RMT control
+ *      connection, armed by that connection's index (index 1, value 7): ready after SET_VALUE 7.
+ *   4. ARM_FD of a connection holding something else (the system memory itself): refused, the hold stays open; then
+ *      CANCEL, and the plane is ready again. A connection that is not this process's is never tried (no second task).
  * Exit status 0 only when every step passed.
  */
 #include <stdarg.h>
@@ -48,6 +61,12 @@
 #include "nvos.h"
 #include "class/cl0000.h"
 #include "class/cl0080.h"
+#include "class/cl003e.h"
+#include "class/cl00da.h"
+#include "class/cl2080.h"
+#include "ctrl/ctrl00da.h"
+#include "ctrl/ctrl2080/ctrl2080fb.h"
+#include "nvmisc.h"
 #include "ctrl/ctrl0000/ctrl0000unix.h"
 #include "nv-ioctl.h"
 #include "nv-unix-nvos-params-wrappers.h"
@@ -66,6 +85,9 @@
 #define H_DEVICE 0x4e474301u  /* this tool's handles */
 #define H_DUP    0x4e474302u
 #define H_IMPORT 0x4e474303u
+#define H_SUBDEV 0x4e474304u
+#define H_SEMMEM 0x4e474305u
+#define H_SEMSURF 0x4e474306u
 
 static int failed;
 static void step(const char *what, int ok, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
@@ -447,6 +469,179 @@ static void surf_one(struct rm_proc *r, uint32_t w, uint32_t h)
     CFRelease(s);
 }
 
+static uint32_t hold_call(io_connect_t nv, struct nvga_hold_req *h)
+{
+    uint32_t kr = surf_call(nv, NVGA_SEL_HOLD, h, sizeof *h);
+    return kr ? kr : h->status;
+}
+
+static int plane_state(io_connect_t nv, uint32_t id, struct nvga_surf_state *st)
+{
+    memset(st, 0, sizeof *st);
+    st->surface = id;
+    return !surf_call(nv, NVGA_SEL_SURF_STATE, st, sizeof *st) && st->status == NVGA_ST_OK;
+}
+
+static uint32_t sem_set(struct rm_proc *r, uint64_t index, uint64_t value)
+{
+    NV_SEMAPHORE_SURFACE_CTRL_SET_VALUE_PARAMS v;
+    memset(&v, 0, sizeof v);
+    v.index = index, v.newValue = value;
+    return rm_control(r->ctl, r->client, H_SEMSURF, NV_SEMAPHORE_SURFACE_CTRL_CMD_SET_VALUE, &v, sizeof v);
+}
+
+/* An object of this process exported to a new, empty RMT control connection; *conn is that connection (closed by the
+ * caller), its index the return value, or -1. */
+static int32_t export_to_conn(struct rm_proc *r, NvHandle parent, NvHandle obj, io_connect_t *conn, uint32_t *status)
+{
+    *conn = open_service("XnuNvgRM", RMT_KIND_CONTROL);
+    if (!*conn) {
+        *status = 0xe0000001u;
+        return -1;
+    }
+    NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TO_FD_PARAMS x;
+    memset(&x, 0, sizeof x);
+    x.fd = (NvS32) conn_index(*conn);
+    x.object.type = NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TYPE_RM;
+    x.object.data.rmObject.hDevice = r->dev;
+    x.object.data.rmObject.hParent = parent;
+    x.object.data.rmObject.hObject = obj;
+    *status = rm_control(r->ctl, r->client, r->client, NV0000_CTRL_CMD_OS_UNIX_EXPORT_OBJECT_TO_FD, &x, sizeof x);
+    return *status == NV_OK ? x.fd : -1;
+}
+
+static int hold(void)
+{
+    struct rm_proc r;
+    if (!rm_proc_open(&r)) {
+        rm_proc_close(&r);
+        printf("FAIL: sin cliente RM del proceso\n");
+        return 1;
+    }
+    /* 1: this process's semaphore surface */
+    NV2080_ALLOC_PARAMETERS sd;
+    memset(&sd, 0, sizeof sd);
+    NvHandle hsub = H_SUBDEV, hmem = H_SEMMEM, hsem = H_SEMSURF;
+    uint32_t st = rm_alloc(r.ctl, r.client, r.dev, &hsub, NV20_SUBDEVICE_0, &sd, sizeof sd);
+    step("subdevice del proceso", st == NV_OK, "status 0x%x", st);
+    NV2080_CTRL_FB_GET_SEMAPHORE_SURFACE_LAYOUT_PARAMS lay;
+    memset(&lay, 0, sizeof lay);
+    if (st == NV_OK) {
+        st = rm_control(r.ctl, r.client, H_SUBDEV, NV2080_CTRL_CMD_FB_GET_SEMAPHORE_SURFACE_LAYOUT, &lay, sizeof lay);
+        step("GET_SEMAPHORE_SURFACE_LAYOUT", st == NV_OK && lay.size && 2 * lay.size <= 4096,
+             "status 0x%x, %llu bytes por semáforo, caps 0x%x, max-submitted en +%llu", st, (unsigned long long) lay.size,
+             lay.caps, (unsigned long long) lay.maxSubmittedSemaphoreValueOffset);
+    }
+    if (st == NV_OK) {
+        NV_MEMORY_ALLOCATION_PARAMS m;
+        memset(&m, 0, sizeof m);
+        m.owner = 0x4e474100u, m.size = 4096;
+        m.attr = DRF_DEF(OS32, _ATTR, _LOCATION, _PCI) | DRF_DEF(OS32, _ATTR, _PHYSICALITY, _NONCONTIGUOUS) |
+                 DRF_DEF(OS32, _ATTR, _FORMAT, _PITCH) | DRF_DEF(OS32, _ATTR, _COHERENCY, _WRITE_BACK);
+        m.attr2 = DRF_DEF(OS32, _ATTR2, _GPU_CACHEABLE, _NO);
+        st = rm_alloc(r.ctl, r.client, r.dev, &hmem, NV01_MEMORY_SYSTEM, &m, sizeof m);
+        step("memoria de sistema del semáforo (4 KiB, cacheada)", st == NV_OK, "status 0x%x", st);
+    }
+    if (st == NV_OK) {
+        NV_SEMAPHORE_SURFACE_ALLOC_PARAMETERS a;
+        memset(&a, 0, sizeof a);
+        a.hSemaphoreMem = H_SEMMEM;
+        /* 32-bit semaphores keep the max submitted value beside them, in the same cached page */
+        a.hMaxSubmittedMem = (lay.caps & NV2080_CTRL_FB_GET_SEMAPHORE_SURFACE_LAYOUT_CAPS_64BIT_SEMAPHORES_SUPPORTED) ?
+                             NV01_NULL_OBJECT : H_SEMMEM;
+        st = rm_alloc(r.ctl, r.client, H_SUBDEV, &hsem, NV_SEMAPHORE_SURFACE, &a, sizeof a);
+        step("NV_SEMAPHORE_SURFACE", st == NV_OK, "status 0x%x", st);
+    }
+    if (st == NV_OK) {
+        st = sem_set(&r, 0, 0);
+        uint32_t st1 = sem_set(&r, 1, 0);
+        step("SET_VALUE inicial (0 en los índices 0 y 1)", st == NV_OK && st1 == NV_OK, "status 0x%x / 0x%x", st, st1);
+        st |= st1;
+    }
+
+    IOSurfaceRef s = make_surface(256, 256);
+    io_connect_t nv = open_service("NVGAccelerator", NVGA_UC_CONTROL);
+    step("IOSurface 256x256 y cliente NVGA", s && nv, "%s", "");
+    uint32_t id = s ? IOSurfaceGetID(s) : 0;
+    struct nvga_surf_share g;
+    memset(&g, 0, sizeof g);
+    uint32_t kr = 1;
+    if (s && nv && st == NV_OK) {
+        caps(nv);
+        g.version = NVGA_SURF_SHARE_VERSION, g.surface = id, g.client = r.client, g.size = IOSurfaceGetAllocSize(s);
+        kr = surf_call(nv, NVGA_SEL_SURF_GRANT, &g, sizeof g);
+        step("SURF_GRANT", !kr && g.status == NVGA_ST_OK, "kr 0x%x, status 0x%x", kr, g.status);
+    }
+    if (!kr && g.status == NVGA_ST_OK) {
+        struct nvga_surf_state ps;
+        /* 2: armed with this process's RM handles */
+        struct nvga_hold_req h = { .op = NVGA_HOLD_OPEN, .surface = id };
+        uint32_t hs = hold_call(nv, &h);
+        int ok = plane_state(nv, id, &ps);
+        step("HOLD OPEN", hs == NVGA_ST_OK && h.hold && ok && ps.holds_open == 1 && !ps.ready,
+             "status 0x%x, hold %u, abiertos %u, ready %u", hs, h.hold, ps.holds_open, ps.ready);
+        struct nvga_hold_req a = { .op = NVGA_HOLD_ARM, .surface = id, .hold = h.hold, .sem_client = r.client,
+                                   .sem_object = H_SEMSURF, .sem_index = 0, .value = 5 };
+        hs = hold_call(nv, &a);
+        step("HOLD ARM (handles del proceso, índice 0, valor 5)", hs == NVGA_ST_OK, "status 0x%x", hs);
+        st = sem_set(&r, 0, 4);
+        ok = plane_state(nv, id, &ps);
+        step("SET_VALUE 4: sigue armado, no ready", st == NV_OK && ok && ps.holds_armed == 1 && !ps.ready,
+             "status 0x%x, armados %u, ready %u", st, ps.holds_armed, ps.ready);
+        st = sem_set(&r, 0, 5);
+        ok = plane_state(nv, id, &ps);
+        step("SET_VALUE 5: ready, hold retirado", st == NV_OK && ok && ps.ready && !ps.holds_armed && !ps.holds_open,
+             "status 0x%x, armados %u, ready %u", st, ps.holds_armed, ps.ready);
+
+        /* 3: armed from the semaphore surface exported to an RMT connection (NVGA_HOLD_ARM_FD) */
+        io_connect_t ex = 0;
+        uint32_t xs = 0;
+        int32_t fd = export_to_conn(&r, H_SUBDEV, H_SEMSURF, &ex, &xs);
+        step("EXPORT_OBJECT_TO_FD del semaphore surface", fd >= 0, "status 0x%x, conexión %d", xs, fd);
+        h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = id };
+        hs = hold_call(nv, &h);
+        a = (struct nvga_hold_req){ .op = NVGA_HOLD_ARM_FD, .surface = id, .hold = h.hold, .sem_client = (uint32_t) fd,
+                                    .sem_index = 1, .value = 7 };
+        uint32_t as = fd >= 0 && hs == NVGA_ST_OK ? hold_call(nv, &a) : 1;
+        ok = plane_state(nv, id, &ps);
+        step("HOLD ARM_FD (índice 1, valor 7)", as == NVGA_ST_OK && ok && ps.holds_armed == 1 && !ps.ready,
+             "open 0x%x, arm 0x%x, armados %u, ready %u", hs, as, ps.holds_armed, ps.ready);
+        st = sem_set(&r, 1, 7);
+        ok = plane_state(nv, id, &ps);
+        step("SET_VALUE 7: ready, hold retirado", st == NV_OK && ok && ps.ready && !ps.holds_armed,
+             "status 0x%x, armados %u, ready %u", st, ps.holds_armed, ps.ready);
+        if (ex)
+            IOServiceClose(ex);
+
+        /* 4: a connection holding something that is not a semaphore surface; then CANCEL */
+        fd = export_to_conn(&r, r.dev, H_SEMMEM, &ex, &xs);
+        step("EXPORT_OBJECT_TO_FD de la memoria", fd >= 0, "status 0x%x, conexión %d", xs, fd);
+        h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = id };
+        hs = hold_call(nv, &h);
+        a = (struct nvga_hold_req){ .op = NVGA_HOLD_ARM_FD, .surface = id, .hold = h.hold, .sem_client = (uint32_t) fd,
+                                    .sem_index = 0, .value = 1 };
+        as = fd >= 0 && hs == NVGA_ST_OK ? hold_call(nv, &a) : NVGA_ST_OK;
+        ok = plane_state(nv, id, &ps);
+        step("ARM_FD de algo que no es un semáforo: rechazado", as != NVGA_ST_OK && ok && ps.holds_open == 1 &&
+             !ps.holds_armed, "arm 0x%x (UNSUPPORTED 0x%x o RM 0x%x), abiertos %u", as, NVGA_ST_UNSUPPORTED, NVGA_ST_RM,
+             ps.holds_open);
+        a = (struct nvga_hold_req){ .op = NVGA_HOLD_CANCEL, .surface = id, .hold = h.hold };
+        hs = hold_call(nv, &a);
+        ok = plane_state(nv, id, &ps);
+        step("HOLD CANCEL: ready", hs == NVGA_ST_OK && ok && ps.ready && !ps.holds_open, "status 0x%x, ready %u", hs,
+             ps.ready);
+        if (ex)
+            IOServiceClose(ex);
+    }
+    if (nv)
+        IOServiceClose(nv);
+    if (s)
+        CFRelease(s);
+    rm_proc_close(&r);   /* frees the semaphore surface, its memory and the subdevice with the client */
+    printf("%s: %d pasos fallidos\n", failed ? "FAIL" : "PASS", failed);
+    return failed ? 1 : 0;
+}
+
 static int surf(void)
 {
     struct rm_proc r;
@@ -468,8 +663,10 @@ int main(int argc, char **argv)
         return metal(argv[2]);
     if (argc > 1 && !strcmp(argv[1], "surf"))
         return surf();
+    if (argc > 1 && !strcmp(argv[1], "hold"))
+        return hold();
     if (argc < 2 || (strcmp(argv[1], "caps") && strcmp(argv[1], "selftest"))) {
-        fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB] | metal on|off | surf\n");
+        fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB] | metal on|off | surf | hold\n");
         return 2;
     }
     io_connect_t ctl = open_service(NVGA_CTL_SERVICE, NVGA_UC_CONTROL);

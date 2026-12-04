@@ -54,6 +54,10 @@ struct nvga_backend {
     uint32_t (*sem_ref)(void *ctx, uint32_t client, uint32_t object, uint32_t index, uint32_t *sem_ref);
     uint32_t (*sem_read)(void *ctx, uint32_t sem_ref, uint64_t *value);
     void     (*sem_unref)(void *ctx, uint32_t sem_ref);
+    /* NVGA_HOLD_ARM_FD: the same reference, to the object exported to RMT connection index `fd` (imported into the
+     * accelerator's client). NVGA_ST_UNSUPPORTED when that object is not a semaphore surface; else 0 or the RM's
+     * status. NULL: the backend cannot import (the core answers NVGA_ST_UNSUPPORTED). */
+    uint32_t (*sem_ref_fd)(void *ctx, int32_t fd, uint32_t index, uint32_t *sem_ref);
     /* Display: flip head to the plane's video memory (NVKMS KAPI applyModeSetConfig through NVGDisplay). */
     uint32_t (*flip)(void *ctx, uint32_t head, uint32_t rm_memory, const struct nvga_plane_desc *desc);
     uint64_t (*now_ns)(void *ctx);
