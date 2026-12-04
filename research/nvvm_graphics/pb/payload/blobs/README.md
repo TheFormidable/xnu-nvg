@@ -159,3 +159,8 @@ at the same place; c (compressed, no tail) and t (raw blocks with x1's GLVC tail
 asks whether what follows the state block decides it: twenty processes of w2 as is (r10-r29) against twenty of w2
 with 4096 zero bytes after the state block (q0-q19, tail words still 0), interleaved:
 `pb-blob-run.sh pb17 60 r10:200000 q0:200000 r11:200000 q1:200000 r12:200000 q2:200000 r13:200000 q3:200000 r14:200000 q4:200000 r15:200000 q5:200000 r16:200000 q6:200000 r17:200000 q7:200000 r18:200000 q8:200000 r19:200000 q9:200000 r20:200000 q10:200000 r21:200000 q11:200000 r22:200000 q12:200000 r23:200000 q13:200000 r24:200000 q14:200000 r25:200000 q15:200000 r26:200000 q16:200000 r27:200000 q17:200000 r28:200000 q18:200000 r29:200000 q19:200000 `
+
+pb17 (2026-12-04 04:22Z, guard clean): r 19 of 20 (r26 crashed, the same place), q 20 of 20. Over pb16 and pb17, a
+tail-less raw-block blob crashed pipeline creation in 3 of 30 processes, and in 0 of 40 with anything after the
+state block (4096 zero bytes, a GLVC tail) or compressed. `nvg_s3_blob` now writes NVG_S3_PAD = 4096 zero bytes after
+the state block (host test updated).

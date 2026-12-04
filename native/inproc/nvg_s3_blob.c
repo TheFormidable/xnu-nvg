@@ -130,7 +130,7 @@ int nvg_s3_blob_pack(const uint8_t *uc, size_t uc_len, const uint8_t st[NVG_S3_S
     if (stage < 0) return NVG_S3_UNSUPPORTED;
     for (uint32_t i = 0; i < n && !(flags & NVG_S3_ANY_KIND); i++)
         if (!kind_known((uint32_t)stage, rd32(uc + UC_SECTIONS + UC_REC * i))) return NVG_S3_UNSUPPORTED;
-    size_t inner = 8 + (size_t)total + NVG_S3_STATE_SIZE, need = 4 + frame_size(inner);
+    size_t inner = 8 + (size_t)total + NVG_S3_STATE_SIZE + NVG_S3_PAD, need = 4 + frame_size(inner);
     if (!out || *out_size < need) { *out_size = need; return NVG_S3_NO_SPACE; }
     /* frame header */
     wr32(out, (uint32_t)inner);
@@ -158,7 +158,8 @@ int nvg_s3_blob_pack(const uint8_t *uc, size_t uc_len, const uint8_t st[NVG_S3_S
                     if (p) p -= base;
                     v = (uint8_t)(p >> 8 * ((u - r - 8) & 7));
                 }
-            } else v = st[i - 8 - total];
+            } else if (i < 8 + total + NVG_S3_STATE_SIZE) v = st[i - 8 - total];
+            else v = 0;                    /* NVG_S3_PAD */
             out[at + k] = v;
         }
         at += sz; done += sz;
