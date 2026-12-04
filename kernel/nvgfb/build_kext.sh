@@ -59,13 +59,24 @@ echo "NVGFB $V built: $B ($(wc -l < "$O/$V/undefined.txt") undefined symbols, li
 # kmutil names the bundle that resolves the undefined symbols: any bundle beyond OSBundleLibraries fails the build.
 DECL=$(/usr/libexec/PlistBuddy -c "Print :OSBundleLibraries" "$B/Info.plist" | grep -oE 'com\.[A-Za-z0-9._-]+' | sort -u || true)
 if kmutil libraries -p "${B%/Contents}" --undef-symbols > "$O/$V/libraries.txt" 2>&1; then
-  USED=$(grep -oE 'com\.apple\.[A-Za-z0-9._-]+' "$O/$V/libraries.txt" | sort -u || true)
-  EXTRA=$(comm -13 <(printf '%s\n' "$DECL") <(printf '%s\n' "$USED") || true)
-  if [ -n "$EXTRA" ]; then
-    echo "NVGFB $V: symbols resolved by bundles not in OSBundleLibraries (the auxiliary collection will refuse them):"
-    printf '  %s\n' $EXTRA; echo "  (details in $O/$V/libraries.txt)"; exit 1
+  # one line per symbol, ending "in /path/to/binary" inside the kext that exports it: path -> enclosing .kext -> id
+  USED=""
+  for k in $(sed -nE 's#.* in (/.*\.kext)(/.*)?$#\1#p' "$O/$V/libraries.txt" | sort -u); do
+    pl="$k/Contents/Info.plist"; [ -f "$pl" ] || pl="$k/Info.plist"
+    id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$pl" 2>/dev/null || echo "?$k")
+    USED="$USED$id"$'\n'
+  done
+  USED=$(printf '%s' "$USED" | sort -u)
+  if [ -z "$USED" ]; then
+    echo "NVGFB $V: no 'in /...kext' line in kmutil's output; library check skipped (see $O/$V/libraries.txt)"
+  else
+    EXTRA=$(comm -13 <(printf '%s\n' "$DECL") <(printf '%s\n' "$USED") || true)
+    if [ -n "$EXTRA" ]; then
+      echo "NVGFB $V: symbols resolved by bundles not in OSBundleLibraries (the auxiliary collection will refuse them):"
+      printf '  %s\n' $EXTRA; echo "  (details in $O/$V/libraries.txt)"; exit 1
+    fi
+    echo "NVGFB $V: every undefined symbol resolves in OSBundleLibraries: $(printf '%s ' $USED)"
   fi
-  echo "NVGFB $V: every undefined symbol resolves in OSBundleLibraries ($(printf '%s\n' "$USED" | grep -c .) bundles)"
 else
   echo "NVGFB $V: kmutil libraries failed (see $O/$V/libraries.txt); library check skipped"
 fi
