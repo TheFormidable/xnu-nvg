@@ -423,6 +423,13 @@ static int dup_va(void *p,uintptr_t c,struct nvg_dup55 *q){
 }
 static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     (void)p;assert(c==17&&(q->client==0x1234||q->client==0x1235));
+    if(q->cmd==0x80170du){   /* FIFO_GET_CHANNELLIST: RM's handles in, ChIDs out, 0 for an unknown handle */
+        struct {uint32_t count,pad;uint64_t handles,list;} *l=(void*)(uintptr_t)q->params;
+        assert(q->client==0x1234&&q->object==0x6789&&q->size==24&&l->count==2);
+        const uint32_t *h=(const uint32_t*)(uintptr_t)l->handles;uint32_t *out=(uint32_t*)(uintptr_t)l->list;
+        assert((h[0]==0xbee04000u||h[0]==0xbee04001u)&&!h[1]);
+        out[0]=0x20+(h[0]&1);out[1]=0xffffffffu;q->status=0;return 0;
+    }
     if(q->cmd==NVG_CHANNEL_BIND||q->cmd==NVG_CHANNEL_TOKEN_INDEX||q->cmd==NVG_CHANNEL_TOKEN||q->cmd==NVG_CHANNEL_SCHEDULE||q->cmd==NVG_CHANNEL_CLASS_ENGINE){
         assert(q->client==0x1234&&(q->object==0xbee04000u||q->object==0xbee04001u));
         if(q->cmd==NVG_CHANNEL_SCHEDULE){
@@ -2347,6 +2354,15 @@ int main(void){
                 assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)==-1&&*e==22&&!channel_a.status);
                 channel_a.cls=NVG_RM_GPFIFO;
                 assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)&&!channel_a.status&&channel_p.cid==7&&channel_p.error==notifier_a.object);
+                {   /* NV0080_CTRL_CMD_FIFO_GET_CHANNELLIST: the ChID of this root's channel; an unknown handle goes as 0 */
+                    uint32_t lh[2]={channel_a.object,0xdead},lc[2]={0,0};
+                    struct {uint32_t count,pad;uint64_t handles,list;} gl={2,0,(uintptr_t)lh,(uintptr_t)lc};
+                    struct nvg_rm_control lq={.client=oroot.object,.object=oda.object,.cmd=0x80170du,.params=(uintptr_t)&gl,.size=24};
+                    lq.object=osa.object;assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==22);lq.object=oda.object;   /* a Device control */
+                    gl.count=0;assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==95);gl.count=2;
+                    gl.list=(uintptr_t)&gl;assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==22);gl.list=(uintptr_t)lc;   /* over its own params */
+                    assert(!nvg_guest_gpu_info(oc,&lq)&&!lq.status&&lc[0]==0x20+n&&lc[1]==0xffffffffu&&lh[0]==channel_a.object&&lh[1]==0xdead);
+                }
                 struct nvg_rm_free blocked_notifier={.root=oroot.object,.parent=oda.object,.object=notifier_a.object};
                 assert(nvg_guest_root_free(oc,&blocked_notifier)==-1&&*e==16&&!notifier_frees);
                 struct nvg_channel_control_word w={1};
@@ -2467,7 +2483,7 @@ int main(void){
             assert(!nvg_guest_root_free(oc,&gf)&&!gf.status);
             struct nvg_rm_free rvf={.root=oroot.object,.parent=oda.object,.object=ring_va.data.alloc.memory};
             assert(!nvg_guest_root_free(oc,&rvf)&&!rvf.status);
-            puts("RM_WORKER_ICD_CHANNEL_FIXTURE PASS: default and delayed scheduling, two native parents, owned ring, six channel descendant classes, semaphore binding and reverse free");
+            puts("RM_WORKER_ICD_CHANNEL_FIXTURE PASS: channel list ChIDs, default and delayed scheduling, two native parents, owned ring, six channel descendant classes, semaphore binding and reverse free");
         }
         assert(!nvg_guest_close(mf));
         assert(!nvg_guest_map_munmap(mapped,hm.length));

@@ -1912,6 +1912,46 @@ static int worker_video_caps(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+static struct discovery_channel *worker_find_channel(struct discovery_root *r,uint32_t h);
+/* NV0080_CTRL_CMD_FIFO_GET_CHANNELLIST (0x80170d, ctrl0080fifo.h): {numChannels, pChannelHandleList, pChannelList}, two
+ * user lists of numChannels words. libcuda asks for its channel's ChID right after creating it (k1cuctx16). The
+ * handles are read, each of this root's channels becomes its RM handle and anything else the null handle (RM answers
+ * INVALID_CHANNEL for it, as for any unknown handle: kernel_fifo_ctrl.c), RM fills the ChIDs into our own list, and only
+ * that list is written back. Read-only for RM. */
+static int worker_channel_list(nvg_vfd fd,struct nvg_rm_control *arg){
+    struct {uint32_t count,pad;uint64_t handles,list;} in={0},local={0};
+    _Static_assert(sizeof(in)==24,"NV0080_CTRL_FIFO_GET_CHANNELLIST_PARAMS");
+    if(arg->flags||arg->size!=sizeof(in))return 95;
+    int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
+    if(!in.count||in.count>DISCOVERY_CHANNEL_MAX||!in.handles||!in.list)return 95;
+    const uint64_t n=(uint64_t)in.count*4;
+    if(in.handles>UINT64_MAX-n||in.list>UINT64_MAX-n)return 14;
+    if((in.list<arg->params+sizeof(in)&&arg->params<in.list+n)||(in.handles<arg->params+sizeof(in)&&arg->params<in.handles+n))return 22;
+    uint32_t guest[DISCOVERY_CHANNEL_MAX]={0},native[DISCOVERY_CHANNEL_MAX]={0},chid[DISCOVERY_CHANNEL_MAX]={0};
+    rc=caps_copyin(guest,in.handles,n);if(rc)return rc;
+    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        if(o->device)rc=25;
+        else if(!root_discovery)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->device_native||arg->object!=r->device_guest)rc=22;
+        else{
+            unsigned known=0;
+            for(unsigned k=0;k<in.count;k++){struct discovery_channel *c=worker_find_channel(r,guest[k]);native[k]=c?c->native:0;known+=!!c;}
+            local.count=in.count;local.handles=(uintptr_t)native;local.list=(uintptr_t)chid;
+            struct nvg_rm_control q={.client=r->handle,.object=r->device_native,.cmd=0x80170du,.params=(uintptr_t)&local,.size=sizeof(local),.status=UINT32_MAX};
+            rc=root_discovery(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=r->device_native||q.cmd!=0x80170du||q.flags||q.params!=(uintptr_t)&local||q.size!=sizeof(local)||
+                q.status==UINT32_MAX||local.count!=in.count||local.handles!=(uintptr_t)native||local.list!=(uintptr_t)chid))rc=5;
+            if(!rc&&!q.status)rc=caps_copyout(in.list,chid,n);
+            if(!rc)arg->status=q.status;
+            fprintf(stderr,"NVG_CHANNEL_LIST_NATIVE rc=%d status=0x%x count=%u known=%u chid0=0x%x\n",rc,q.status,in.count,known,chid[0]);
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 /* NV0080_CTRL_FIFO_GET_ENGINE_CONTEXT_PROPERTIES: typed read-only
  * request on this client's device. The selector is not an NV2080 engine ID. */
 static int worker_context_properties(nvg_vfd fd,struct nvg_rm_control *arg){
@@ -1993,6 +2033,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==0x2080200au)return worker_perf_boost(fd,arg);
     if(arg->cmd==0x801b01u||arg->cmd==0x801b02u||arg->cmd==0x801c02u)return worker_video_caps(fd,arg);
     if(arg->cmd==0x801707u)return worker_context_properties(fd,arg);
+    if(root_discovery&&arg->cmd==0x80170du)return worker_channel_list(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_ZCULL_BIND)return worker_zcull_bind(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_LG_SECTOR_PROMOTION)return worker_channel_command(fd,arg);
     if(root_discovery&&arg->cmd==NVG_GR_PREEMPTION_MODE)return worker_preemption_mode(fd,arg);
