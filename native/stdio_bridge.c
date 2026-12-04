@@ -209,5 +209,10 @@ int nvg_vswprintf(wchar_t *out,size_t n,const wchar_t *fmt,va_list ap){
     if(!fmt_ok(narrow,0,0))return invalid();
     int saved=errno;pthread_once(&wide_once,wide_init);errno=saved;
     if(!wide_c){*nvg_errno_location()=12;return -1;}
+#ifdef __APPLE__
     int old=begin(),v=vswprintf_l(out,n,wide_c,fmt,ap);end(old);return v;
+#else
+    /* the Linux host-test build: glibc has no vswprintf_l; the C locale for this thread for the one call */
+    locale_t prev=uselocale(wide_c);int old=begin(),v=vswprintf(out,n,fmt,ap);end(old);uselocale(prev);return v;
+#endif
 }

@@ -68,11 +68,13 @@ int nvg_access(const char *p,int mode){
 }
 /* /proc/self/exe (and /proc/<own pid>/exe): the process's executable, as Linux's procfs link gives it: the canonical
  * absolute path, not NUL-terminated, truncated to n. NGX reads it to name the application (NGXGetLibraryFromAddress). */
+#ifdef __APPLE__
 static int proc_exe(const char *p){
     if(!strcmp(p,"/proc/self/exe")||!strcmp(p,"/proc/thread-self/exe"))return 1;
     char own[48];snprintf(own,sizeof own,"/proc/%d/exe",(int)getpid());
     return !strcmp(p,own);
 }
+#endif
 ssize_t nvg_readlink(const char *p,char *buf,size_t n){
     if(!p||!buf)return fail(14);
     if(!n||n>(size_t)SSIZE_MAX)return fail(22);
