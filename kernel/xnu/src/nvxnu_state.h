@@ -91,4 +91,8 @@ NvU32     nvxnu_gpus_each(void (*fn)(nvxnu_gpu_t *g, void *ctx, NvU32 i), void *
 /* The RMT event wait (selector 6): 0 an event is queued, 1 interrupted, 2 timed out. */
 int       nvxnu_file_wait_event(nvxnu_file_t *file, NvU64 timeout_ns);
 
+/* NVGDisplay hooks (nvxnu_modeset.c); no-ops until NVGDisplay registers its callbacks. */
+void nvxnu_modeset_probe(nvxnu_gpu_t *g);
+void nvxnu_modeset_remove(NvU32 gpu_id);
+
 #endif

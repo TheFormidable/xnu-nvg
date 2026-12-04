@@ -575,6 +575,7 @@ void *nvxnu_device_probe(void *os_device)
     /* Listed only once complete; nothing after the notification may fail. */
     nvxnu_gpu_publish(g);
     rm_notify_gpu_addition(NULL, nv);
+    nvxnu_modeset_probe(g);  /* NVGDisplay, when it has registered (nv-pci.c: nvidia_modeset_probe) */
     rm_enable_dynamic_power_management(NULL, nv);  /* last: from here the GPU may be powered down */
     return g;
 
@@ -609,6 +610,7 @@ void nvxnu_device_remove(void *device)
     nv_printf(NV_DBG_SETUP, "NVRM: removing GPU %04x:%02x:%02x.%x\n", nv->pci_info.domain, nv->pci_info.bus,
               nv->pci_info.slot, nv->pci_info.function);
 
+    nvxnu_modeset_remove(nv->gpu_id);  /* before the device lock, as nv-pci.c calls nvidia_modeset_remove */
     devices_take();
     (void)os_acquire_semaphore(g->ldata_lock);
     nvxnu_gpu_unpublish(g);
