@@ -9,8 +9,8 @@ K0e dio al RM los 425 símbolos que pide al sistema. Faltaba quien llame al RM: 
 | tramo | contenido | estado |
 |---|---|---|
 | 1. vida del módulo y de la GPU (`src/nvxnu_device.c`) | arranque y parada del módulo, probe y remove, apertura y cierre, interrupciones, exclusión de GPUs | hecho, probado en el host |
-| 1. lado XNU (`kpi/nvxnu_kpi_iokit.cpp`) | recursos del `IOPCIDevice`, bus master, interrupciones en un workloop propio | primera pasada en el Mac: 4 errores del SDK 26.5 corregidos (ver abajo); falta la segunda |
-| 2. el servicio IOKit (`kpi/nvxnu_service.cpp`, `kext/Info.plist.in`) | rutinas de arranque y parada del kext; la clase `XnuNvgRM` que hace match con la función de pantalla de NVIDIA, la abre en exclusiva y llama a `nvxnu_device_probe`/`remove` | escrito; falta compilarlo en el Mac. La plantilla del plist no se convierte en bundle (K1) |
+| 1. lado XNU (`kpi/nvxnu_kpi_iokit.cpp`) | recursos del `IOPCIDevice`, bus master, interrupciones en un workloop propio | compila en el Mac (SDK 26.5) tras corregir 4 errores (ver abajo) |
+| 2. el servicio IOKit (`kpi/nvxnu_service.cpp`, `kext/Info.plist.in`) | rutinas de arranque y parada del kext; la clase `XnuNvgRM` que hace match con la función de pantalla de NVIDIA, la abre en exclusiva y llama a `nvxnu_device_probe`/`remove` | compila en el Mac. La plantilla del plist no se convierte en bundle (K1) |
 | 3. RMT | el `IOUserClient` que despacha `rm_ioctl`, eventos y mmap | después |
 
 ## D-K19: la interfaz en el otro sentido
@@ -52,6 +52,10 @@ El código sigue `nvidia_init_module`, `nv_pci_probe_body`, `nv_start_device`, `
 El lado NVIDIA y `nvxnu_kpi_xnu.c` compilan, y RM + capa enlazan con `ld -r` sin duplicados. `nvxnu_kpi_iokit.cpp` tenía 4 errores, ya corregidos en la rama:
 - `findPCICapability` recibe el offset como `UInt8 *`, no `UInt32 *`;
 - `IOWorkLoop::closeGate`/`openGate` son protegidos: la espera al handler usa `runAction` con una acción vacía.
+
+### Segunda pasada en el Mac (8e6ddd6)
+
+Compilan las 25 unidades, sin errores; solo quedan avisos `-Wsign-conversion` de una cabecera de NVIDIA. RM + capa enlazan con `ld -r` (rc 0) y quedan 391 símbolos indefinidos: los 99 de K0e más 292 nuevos, 238 de `com.apple.kpi.iokit` y 54 de `com.apple.kpi.libkern`. Casi todos son la vtable heredada de `IOService` (106 son ranuras `_RESERVED*`). Las llamadas directas nuevas son `IOWorkLoop::workLoop`, `IOInterruptEventSource::interruptEventSource`, `IOEventSource::setRefcon/getRefcon` e `IOMemoryDescriptor::getPhysicalAddress`. Ninguno es privado ni de unsupported; D-K18 se mantiene.
 
 ## Arnés del host (D-K14)
 
