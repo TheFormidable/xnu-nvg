@@ -103,10 +103,10 @@ def main():
         icd = os.path.join(cap, base + '.icd.glvc')
         flags, why = spv_layout.buffer_abi(lay, int(model))
         air = fixture_for(fixtures, name)
-        if why or not air or model not in ('0', '4', '5'):
+        if why or not air or model not in ('0', '2', '4', '5'):
             rec['status'] = 'skipped'
-            rec['reason'] = why or ('no AIR fixture' if not air else f'execution model {model}: vertex (0), fragment (4) '
-                                    'and compute (5) only so far')
+            rec['reason'] = why or ('no AIR fixture' if not air else f'execution model {model}: vertex (0), tessellation '
+                                    'evaluation (2), fragment (4) and compute (5) only so far')
             continue
         flags += spv_layout.fc_flags(os.path.join(cap, spv))
         link, why = spv_layout.link_flags(os.path.join(cap, spv), open(air[:-4] + '.ll').read(), name, int(model))
@@ -116,6 +116,13 @@ def main():
             continue
         flags += link
         flags += os.environ.get('A2N_ARGS', '').split()   # e.g. A2N_ARGS="--math approx": the bare MUFU lowering
+        glvc_flags = []
+        if model == '2':  # quad patch, spacing and vertex order: pipeline state the SPIR-V carries as execution modes
+            glvc_flags, why = spv_layout.tess_flags(os.path.join(cap, spv), open(air[:-4] + '.ll').read(), name)
+            if why:
+                rec['status'] = 'skipped'
+                rec['reason'] = why
+                continue
         # the same function can reach the ICD as several SPIR-V modules (MetalTest's translator picks storage buffers
         # or the address table per pipeline, function constants differ): one GLVC per distinct ABI
         key = (model, name, tuple(flags))
@@ -139,14 +146,14 @@ def main():
             rec['status'] = 'air2nvvm failed'
             rec['reason'] = (r.stderr or r.stdout).strip()[-400:]
             continue
-        subprocess.run([sys.executable, '-I', os.path.join(T, 'air2glvc.py'), o + '.bc', o + '.json', o + '.glvc'], check=True)
+        subprocess.run([sys.executable, '-I', os.path.join(T, 'air2glvc.py'), o + '.bc', o + '.json', o + '.glvc'] + glvc_flags, check=True)
         errs = spv_layout.check(lay, json.load(open(o + '.json')))
         sbase = static_sampler_base(lay, json.load(open(o + '.json')))
         if errs and sbase is not None:  # MetalTest's binding for the one constexpr sampler, read from its layout
             cmd += ['--static-sampler-base', str(sbase)]
             rec['air2nvvm'] += f' --static-sampler-base {sbase}'
             subprocess.run(cmd, check=True, capture_output=True)
-            subprocess.run([sys.executable, '-I', os.path.join(T, 'air2glvc.py'), o + '.bc', o + '.json', o + '.glvc'], check=True)
+            subprocess.run([sys.executable, '-I', os.path.join(T, 'air2glvc.py'), o + '.bc', o + '.json', o + '.glvc'] + glvc_flags, check=True)
             errs = spv_layout.check(lay, json.load(open(o + '.json')))
         if errs:
             rec['status'] = 'layout mismatch'
