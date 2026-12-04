@@ -41,7 +41,17 @@ if [ "$MODE" = prepare ]; then
     -I "$OGKM/src/nvidia/arch/nvalloc/unix/include" -I "$X/include" \
     "$K/k1ladder.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_fable.c" "$X/native/rmt_table.c" \
     -framework IOKit -framework CoreFoundation -o "$X/build/k1ladder" || { echo "prepare: k1ladder FAILED"; exit 1; }
-  shasum -a 256 "$X/build/k1ladder" "$X/build/libnvg_abi.dylib" "$X/build/libnvg_tls.dylib"
+  xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror \
+    -I "$OGKM/src/common/sdk/nvidia/inc" -I "$OGKM/kernel-open/common/inc" \
+    -I "$OGKM/src/nvidia/arch/nvalloc/unix/include" -I "$X/include" \
+    "$K/k1perf.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_fable.c" "$X/native/rmt_table.c" \
+    -framework IOKit -framework CoreFoundation -o "$X/build/k1perf" || { echo "prepare: k1perf FAILED"; exit 1; }
+  xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror \
+    -I "$OGKM/src/common/sdk/nvidia/inc" -I "$OGKM/kernel-open/common/inc" \
+    -I "$OGKM/src/nvidia/arch/nvalloc/unix/include" -I "$X/include" \
+    "$K/k1alloc.c" "$X/native/rmt_xnvg.c" "$X/native/rmt_fable.c" "$X/native/rmt_table.c" \
+    -framework IOKit -framework CoreFoundation -o "$X/build/k1alloc" || { echo "prepare: k1alloc FAILED"; exit 1; }
+  shasum -a 256 "$X/build/k1ladder" "$X/build/k1perf" "$X/build/k1alloc" "$X/build/libnvg_abi.dylib" "$X/build/libnvg_tls.dylib"
   ls -l "$FW" 2>/dev/null || echo "prepare: WARNING firmware not installed yet (sudo kernel/k1/install_firmware.sh ...)"
   echo "K1 PREPARE PASS"
   exit 0
@@ -85,8 +95,12 @@ kernel_log() {
   log show --last boot --style compact --predicate \
     'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"' \
     > "$D/kernel.log" 2>&1
-  grep -E 'K1 crumb|gate|probe|firmware|GSP|Xid|assert|fail' "$D/kernel.log" | tail -40 > "$D/kernel-tail.txt"
+  grep -E 'K1 crumb|gate|probe|firmware|GSP|Xid|assert|fail' "$D/kernel.log" | grep -v 'run noninteractively' | tail -40 \
+    > "$D/kernel-tail.txt"
 }
+# The log command records its own invocation ("log run noninteractively, args: show ... Xid ..."): a `log show` whose
+# predicate names Xid would otherwise count as a kernel Xid line (K1 boot 12).
+kernel_xids() { grep -E 'Xid|assert' "$D/kernel.log" | grep -vc 'run noninteractively'; }
 
 if [ "$MODE" = after ]; then
   step "after: recording the normal boot"
@@ -175,6 +189,6 @@ fi
 record end
 kernel_log
 sum "kernel crumb at the end: $(ioreg -r -c XnuNvgRM -l -w0 2>/dev/null | sed -n 's/.*"xnvg-crumb" = //p' | head -1)"
-grep -cE 'Xid|assert' "$D/kernel.log" | sed 's/^/kernel Xid or assert lines: /' | tee -a "$D/summary.txt"
+kernel_xids | sed 's/^/kernel Xid or assert lines: /' | tee -a "$D/summary.txt"
 [ $fail = 0 ] && { sum "K1 RUN PASS up to $UPTO"; exit 0; }
 sum "K1 RUN FAIL (first failed rung above)"; exit 1

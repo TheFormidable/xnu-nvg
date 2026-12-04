@@ -482,3 +482,27 @@ la vez, como lo es una CPU en Linux.
     `submit_one` en un envío sin copia (42f80e2), y a R8 le faltaban `--full-closure --rm-query --rm-roots`
     (7e3bf38). R8 necesita entradas locales que no están en git (vendor-local/, los inventarios .json, el runtime
     TLS); k1-run.sh las comprueba antes y `prepare` compila el runtime TLS.
+
+## 19. Duodécimo arranque K1: UVM, CUDA y la pantalla nativa (2026-12-04 15:01 hora local)
+
+Kext XnuNvgRM `k1uvm-u4` (rama claude/nvgrm-uvm-u4 db7e3d4, con `--uvm`: nvidia-uvm 620.70.06 sobre ukc dentro de
+NVGRM; sha256 84b82c58…), NVGDisplay display-out14 (byte a byte igual que display-out13), NVGAControl y
+NVGFramebuffer 7f90fd8 en el auxKC. Boot-args del undécimo más `xnvgcons=0 xnvgdevmem=0 xnvgrmcons=0`: primer
+arranque físico del código posterior a build12 (D-K34..D-K38) y no hubo reinicio. La GPU quedó lista en 9,7 s (25,1 s
+en el undécimo).
+
+- Pantalla: IODisplay lee el EDID (MSI MP242L, 26 modos); macOS la toma como pantalla principal a 1920x1080.
+  WindowServer elige 84,9 Hz por su cuenta (el nativo del EDID lleva la marca por defecto). El escritorio se ve plano y
+  gris porque aún no hay acelerador (NVGAccelerator): WindowServer dibuja por CPU y sin transparencias. "Unable to find
+  display pipe" sale 5 veces al abrir y luego no más.
+- Escalera (`k1-boot12-ladder`): **`K1 RUN PASS up to R8`** con el kernel nuevo. El contador de Xid daba 2 falsos
+  positivos: las propias órdenes `log show` con "Xid" en el predicado (187fa53 las excluye).
+- UVM (`uvmprobe`, U4-SECUENCIA): U1 servicio XnuNvgUVM ABI 1, U2 apertura y SET_FD, U3 UVM_INITIALIZE, U4
+  PAGEABLE_MEM_ACCESS y U5 UVM_REGISTER_GPU / UNREGISTER_GPU: todos ret 0, rmStatus 0x0. **nvidia-uvm registra la RTX
+  5050 sobre NVGRM.**
+- CUDA (cuda-gate stage149-nvgrm 5c8e05b, `s148/k1-cuinit.sh`): k1cu2 rc 0. libcuda abre /dev/nvidia-uvm,
+  REGISTER_GPU y REGISTER_GPU_VASPACE rc 0, y **el primer kernel PTX corre en la GPU sin NullMoth** (1024/1024).
+  k1rt1 (fases 3479) rc 0: ray query, NVX PTX, NGX_INIT, DLSS SR, DLAA, RR, FG y MFG PASS en la sonda (UltraQuality no
+  disponible, igual que con el fork).
+- Ningún Xid ni assert de NVIDIA. WindowServer igual de principio a fin. Los printf del kext (RM, ukc, nvidia-uvm) no
+  llegan al log unificado en este arranque: hará falta un anillo publicado en ioreg, como el nvg-log de NVGDisplay.

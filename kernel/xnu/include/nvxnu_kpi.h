@@ -112,6 +112,11 @@ void  nvxnu_kpi_unmap(void *map);
  * with that cache mode, read-only when asked: the handle, and *uaddr. NULL on failure. Unmap removes the mapping. */
 void *nvxnu_kpi_map_user(void *task, const unsigned long long *phys_size_pairs, unsigned int count, int cache,
                          int read_only, unsigned long long *uaddr);
+/* K1: bytes [offset, offset + length) of memory from nvxnu_kpi_mem_alloc mapped into a task through that memory's
+ * own VM object, prefaulted from its wired pages, with that cache mode (the allocation's) and read-only when asked:
+ * the handle for nvxnu_kpi_unmap_user, and *uaddr. NULL on failure. */
+void *nvxnu_kpi_map_user_mem(void *task, void *mem, unsigned long long offset, unsigned long long length, int cache,
+                             int read_only, unsigned long long *uaddr);
 void  nvxnu_kpi_unmap_user(void *umap);
 /* The calling task's pages, wired until unwired: a handle, NULL if any page is not mapped (or not writable). */
 void *nvxnu_kpi_user_wire(unsigned long long uaddr, unsigned long long size, int write);
