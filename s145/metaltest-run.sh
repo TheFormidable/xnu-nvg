@@ -1,5 +1,5 @@
 #!/bin/bash
-# s145/metaltest-run.sh TAG SECONDS [--metaltest DIR] [--plugin FILE] [MetalTest args...]
+# s145/metaltest-run.sh TAG SECONDS [--metaltest DIR] [--plugin FILE] [--sparse] [MetalTest args...]
 #
 # Stage 145: MetalTest as an ordinary Metal process on NVIDIA's proprietary backend. Nothing is installed: the
 # development NVMTLDriver (NVMTL_PLUGIN, default ~/nvg-metal/plugin-dev/NVMTLDriver) is put in a bundle of its own
@@ -13,6 +13,8 @@
 # --plugin FILE (same place, either order): the NVMTLDriver binary for this run's bundle instead of $NVMTL_PLUGIN or
 # ~/nvg-metal/plugin-dev/NVMTLDriver (e.g. a pull request built in a folder of its own). Only this MetalTest process
 # loads it (--nvmtl-plugin); /Library/GPUBundles, which WindowServer and every other app load, is never touched.
+# --sparse (same place, any order): MetalTest alone runs with NVMTL_PROCESS_ENV=1 NVMTL_SPARSE_TEXTURES=1, the plugin's
+# opt-in sparse heaps and textures, set by /usr/bin/env at MetalTest's own exec (no variable in front of the command).
 # Results: s145/runs/TAG/{report.json,report.driver.log,run.log,env.txt}.
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
@@ -22,12 +24,14 @@ D=$X/s145/runs/$T
 P=${NVMTL_PLUGIN:-$HOME/nvg-metal/plugin-dev/NVMTLDriver}
 INST=${NVMTL_INST:-$HOME/nullmoth-claude/air2nir/w38/inst}
 MT=${METALTEST:-$HOME/nvg-metal/metaltest/build}
+SPARSE=0
 while :; do
   case "${1:-}" in
     --metaltest) MT=${2:?--metaltest needs a folder}; shift 2 ;;
     --metaltest=*) MT=${1#*=}; shift ;;
     --plugin) P=${2:?--plugin needs a file}; shift 2 ;;
     --plugin=*) P=${1#*=}; shift ;;
+    --sparse) SPARSE=1; shift ;;
     *) break ;;
   esac
 done
@@ -63,7 +67,10 @@ cd "$D" || exit 2
 # NVG_MT_AIRCACHE: a shader cache folder kept across runs (the plugin's own disk cache, as an app has it), so a second
 # run measures warm compiles. Unset, each run starts with an empty cache in its own folder.
 AC="$D/aircache"; [ -n "${NVG_MT_AIRCACHE:-}" ] && { AC="$NVG_MT_AIRCACHE"; mkdir -p "$AC"; echo "aircache $AC (shared)" >> "$D/env.txt"; }
-pre=(); [ -n "${NVG_MT_INSERT:-}" ] && { pre=(/usr/bin/env "DYLD_INSERT_LIBRARIES=$NVG_MT_INSERT"); echo "insert $(shasum -a256 "$NVG_MT_INSERT" | cut -c1-64) $NVG_MT_INSERT" >> "$D/env.txt"; }
+envs=()
+[ -n "${NVG_MT_INSERT:-}" ] && { envs+=("DYLD_INSERT_LIBRARIES=$NVG_MT_INSERT"); echo "insert $(shasum -a256 "$NVG_MT_INSERT" | cut -c1-64) $NVG_MT_INSERT" >> "$D/env.txt"; }
+[ "$SPARSE" = 1 ] && { envs+=(NVMTL_PROCESS_ENV=1 NVMTL_SPARSE_TEXTURES=1); echo "sparse NVMTL_PROCESS_ENV=1 NVMTL_SPARSE_TEXTURES=1 (MetalTest only)" >> "$D/env.txt"; }
+pre=(); [ -n "${envs[*]-}" ] && pre=(/usr/bin/env "${envs[@]}")
 TMPDIR="$D/tmp" NVMTL_AIRCACHE="$AC" NVG_INPROC_QUIET=${NVG_INPROC_QUIET:-} \
   "$X/s145/run_to.sh" "$S" ${pre[@]+"${pre[@]}"} "$MT/MetalTest" --libs "$MT" --output "$D/report.json" --nvmtl-plugin "$B/MacOS/NVMTLDriver" \
   --require-nvidia-proprietary --icd "$ICD" "$@" > "$D/run.log" 2>&1
