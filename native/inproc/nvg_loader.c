@@ -46,6 +46,7 @@ struct module {
     struct reloc *rel; size_t nrel, caprel;
     uint64_t count, relative;
     struct expo *exp; size_t nexp, capexp;
+    struct prov_entry vexp[8]; unsigned nvexp;   /* optional module only: names it resolves with dlvsym (V lines) */
     unsigned char *base;
 };
 struct provider { unsigned slot; char name[32]; struct prov_entry *e; size_t n, cap; };
@@ -121,7 +122,7 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
                 if (lineno != 1 || sscanf(line, "NVGO %u %31s %79s %u", &fmt, drv, base, &nm) != 4 || fmt != 1 || nm != want || strcmp(drv, M.driver) || strcmp(base, M.sha)) goto bad;
                 continue;
             }
-            if (lineno == 1 || !strchr("MPLXRCE", t[0]) || t[1] || sscanf(line + 2, "%u", &id) != 1 || id != want) goto bad;
+            if (lineno == 1 || !strchr("MPLXRCEV", t[0]) || t[1] || sscanf(line + 2, "%u", &id) != 1 || id != want) goto bad;
             if (t[0] == 'M') {
                 m = &OPTM[slot]; if (m->id) goto bad;
                 if (sscanf(line, "M %u %63s %63s %64s %llu %llu %llu %llu %llu %llu %llu %llu", &m->id, m->name, m->soname, m->sha,
@@ -133,6 +134,12 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
                 continue;
             }
             if (OPTM[slot].id != want) goto bad;
+            if (t[0] == 'V') {   /* V id name version N target: a reviewed bridge the module finds with dlvsym(RTLD_DEFAULT) */
+                m = &OPTM[slot]; struct prov_entry e = {0}; char kind[4];
+                if (m->nvexp >= sizeof m->vexp / sizeof m->vexp[0] ||
+                    sscanf(line, "V %u %63s %23s %3s %63s", &id, e.name, e.version, kind, e.target) != 5 || strcmp(kind, "N")) goto bad;
+                e.kind = 'N'; m->vexp[m->nvexp++] = e; continue;
+            }
         }
         if (optional && (!strcmp(t, "M") || !strcmp(t, "NVGM") || !strcmp(t, "Q") || !strcmp(t, "A") || !strcmp(t, "ICD"))) goto bad;
         if (!strcmp(t, "NVGM")) {
@@ -398,13 +405,20 @@ static int optional_load(unsigned id) {
     uintptr_t b = (uintptr_t)m->base;
     if (image(m->id, b, m->span, m->phdr, (unsigned)m->phnum)) { set_error("late link image"); return optional_fail(k); }
     if (dyn(m->id, b + m->dyn)) { set_error("late link dynamic"); return optional_fail(k); }
-    for (size_t k = 0; k < m->nexp; k++) {
-        struct expo *e = &m->exp[k];
+    for (size_t j = 0; j < m->nexp; j++) {
+        struct expo *e = &m->exp[j];
         if (exps(m->id, e->name, "", b + e->value, e->size) || rec(m->id, e->name, b + e->value, b + e->record)) { set_error("late link export %s", e->name); return optional_fail(k); }
     }
-    for (unsigned k = 0; k < m->nprot; k++) {
-        int prot = (m->prot[k].prot & 1 ? PROT_READ : 0) | (m->prot[k].prot & 2 ? PROT_WRITE : 0) | (m->prot[k].prot & 4 ? PROT_EXEC : 0);
-        if (mprotect(m->base + m->prot[k].off, m->prot[k].size, prot)) { set_error("mprotect %s: %s", m->name, strerror(errno)); return optional_fail(k); }
+    /* Its runtime dlvsym names become visible with the module, under its id, never before it is published:
+     * the base closure's namespace is unchanged until the vendor closure dlopen()s the optional module. */
+    for (unsigned j = 0; j < m->nvexp; j++) {
+        uint64_t addr;
+        if (resolve_target(m->vexp[j].kind, m->vexp[j].target, 0, &addr)) return optional_fail(k);
+        if (exps(m->id, m->vexp[j].name, m->vexp[j].version, (uintptr_t)addr, 0)) { set_error("late link versioned export %s", m->vexp[j].name); return optional_fail(k); }
+    }
+    for (unsigned j = 0; j < m->nprot; j++) {
+        int prot = (m->prot[j].prot & 1 ? PROT_READ : 0) | (m->prot[j].prot & 2 ? PROT_WRITE : 0) | (m->prot[j].prot & 4 ? PROT_EXEC : 0);
+        if (mprotect(m->base + m->prot[j].off, m->prot[j].size, prot)) { set_error("mprotect %s: %s", m->name, strerror(errno)); return optional_fail(k); }
     }
     if (publish(m->id)) { set_error("late link publish"); return optional_fail(k); }
     /* The host unwinder must see the module's frames before any of its code runs: rtcore throws and catches

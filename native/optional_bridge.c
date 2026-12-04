@@ -58,10 +58,10 @@ static int host_err(int e) {
 }
 
 /* ---------- one line per refused facility ---------- */
-enum { R_EVENTFD, R_TIMERFD_CREATE, R_TIMERFD_SETTIME, R_SHM_OPEN, R_SHM_UNLINK, R_MREMAP, R_NFTW,
+enum { R_TIMERFD_CREATE, R_TIMERFD_SETTIME, R_SHM_OPEN, R_SHM_UNLINK, R_MREMAP, R_NFTW,
        R_EXECLE, R_EXECVP, R_PTHREAD_KILL, R_DLMOPEN, R_SETENV, R_UNSETENV, R_COUNT };
 static const char *const refused_name[R_COUNT] = {
-    "eventfd", "timerfd_create", "timerfd_settime", "shm_open", "shm_unlink", "mremap", "nftw",
+    "timerfd_create", "timerfd_settime", "shm_open", "shm_unlink", "mremap", "nftw",
     "execle", "execvp", "pthread_kill", "dlmopen", "setenv", "unsetenv" };
 static atomic_uint refused_mask;
 static atomic_ulong refused_calls[R_COUNT];
@@ -169,7 +169,8 @@ int nvg_guest_fchmod(int fd, unsigned mode) {
     close(host); errno = saved;
     return rc ? fail(host_err(e)) : 0;
 }
-int nvg_optional_eventfd(unsigned initval, int flags) { (void)initval; (void)flags; return refuse(R_EVENTFD, 38); }
+/* Linux eventfd(2): a real counter in the guest descriptor table (guest_fd.c EVENT). */
+int nvg_optional_eventfd(unsigned initval, int flags) { return nvg_guest_eventfd(initval, flags); }
 int nvg_optional_timerfd_create(int clockid, int flags) { (void)clockid; (void)flags; return refuse(R_TIMERFD_CREATE, 38); }
 int nvg_optional_timerfd_settime(int fd, int flags, const void *nv, void *old) { (void)fd; (void)flags; (void)nv; (void)old; return refuse(R_TIMERFD_SETTIME, 38); }
 int nvg_optional_shm_open(const char *name, int oflag, unsigned mode) { (void)name; (void)oflag; (void)mode; return refuse(R_SHM_OPEN, 38); }

@@ -121,7 +121,7 @@ static int64_t poll_clock_ms(void){
 int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
     if(n>LIMIT)return fail(22);
     if(n&&!g)return fail(14);
-    struct pollfd p[LIMIT];int16_t result[LIMIT]={0};int ge=*nvg_errno_location(),invalid=0,error=0;
+    struct pollfd p[LIMIT];int16_t result[LIMIT]={0};int full[LIMIT]={0};int ge=*nvg_errno_location(),invalid=0,error=0;
     int fds[128];int16_t ev[128],rev[128];size_t map[128],m=0,hosts=0;
     for(size_t i=0;i<n;i++){p[i].fd=-1;p[i].events=0;p[i].revents=0;}
     for(size_t i=0;i<n;i++){
@@ -131,7 +131,7 @@ int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
             if(m==128){error=22;break;}
             map[m]=i;fds[m]=g[i].fd;ev[m]=g[i].events;m++;continue;
         }
-        int fd=nvg_guest_pin_native(g[i].fd);
+        int fd=nvg_guest_pin_ready(g[i].fd,&full[i]);
         if(fd<0){
             int e=*nvg_errno_location();
             if(e==9){result[i]=32;invalid++;continue;}
@@ -166,7 +166,8 @@ int nvg_guest_poll(struct nvg_pollfd *g,size_t n,int timeout){
     for(size_t i=0;i<n;i++)drop(p[i].fd);
     if(error)return fail(error);
     rc=0;
-    for(size_t i=0;i<n;i++){g[i].revents=result[i]|poll_out(p[i].revents);if(g[i].revents)rc++;}
+    /* an eventfd at UINT64_MAX-1 is not writable on Linux even though its readiness socket is */
+    for(size_t i=0;i<n;i++){g[i].revents=result[i]|(int16_t)(poll_out(p[i].revents)&~(full[i]?4:0));if(g[i].revents)rc++;}
     *nvg_errno_location()=ge;return rc;
 }
 static int bit(const struct nvg_fdset *p,int i){return p&&!!(p->bits[i/64]&(UINT64_C(1)<<(i%64)));}
@@ -178,12 +179,12 @@ int nvg_guest_select(int n,struct nvg_fdset *r,struct nvg_fdset *w,struct nvg_fd
         if(timeout->sec<0||timeout->sec>INT_MAX||timeout->usec<0||timeout->usec>=1000000)return fail(22);
         tv.tv_sec=(time_t)timeout->sec;tv.tv_usec=(suseconds_t)timeout->usec;tp=&tv;
     }
-    int pins[LIMIT],hi=-1,error=0;
+    int pins[LIMIT],full[LIMIT]={0},hi=-1,error=0;
     for(int i=0;i<n;i++)pins[i]=-1;
     fd_set nr,nw,nx;FD_ZERO(&nr);FD_ZERO(&nw);FD_ZERO(&nx);
     for(int i=0;i<n;i++){
         if(!bit(r,i)&&!bit(w,i)&&!bit(x,i))continue;
-        int p=nvg_guest_pin_native(i);
+        int p=nvg_guest_pin_ready(i,&full[i]);
         if(p<0){error=*nvg_errno_location();break;}
         pins[i]=p;
         if(p>=FD_SETSIZE){error=75;break;}
@@ -210,7 +211,7 @@ int nvg_guest_select(int n,struct nvg_fdset *r,struct nvg_fdset *w,struct nvg_fd
         int p=pins[i];
         if(!error){
             if(bit(r,i)&&FD_ISSET(p,&nr)){set(&gr,i);count++;}
-            if(bit(w,i)&&FD_ISSET(p,&nw)){set(&gw,i);count++;}
+            if(bit(w,i)&&FD_ISSET(p,&nw)&&!full[i]){set(&gw,i);count++;}
             if(bit(x,i)&&FD_ISSET(p,&nx)){set(&gx,i);count++;}
         }
         drop(p);

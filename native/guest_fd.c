@@ -23,15 +23,17 @@
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
+#include <sys/socket.h>
 #include "io_trace.h"
 NVG_IO_ENABLE(nvg_device_trace_enable)
 int *nvg_errno_location(void);
-enum { FREE=0, HOST=1, CONTROL=2, DEVICE=3, UVM=4, LIMIT=1024 };
+enum { FREE=0, HOST=1, CONTROL=2, DEVICE=3, UVM=4, EVENT=5, LIMIT=1024 };
 struct entry {int kind,host,cloexec;nvg_vfd token;int claimed;};
 static struct entry table[LIMIT];
 static uint64_t generations[LIMIT];
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
 static int fail(int e){*nvg_errno_location()=e;return -1;}
+static int duplicate_native(int fd);
 static int map_error(int e){
     switch(e){
         case EPERM:return 1;case ENOENT:return 2;case EINTR:return 4;case EIO:return 5;
@@ -45,13 +47,134 @@ static int map_error(int e){
     }
 }
 /* GPU connections: never inherited, never duplicated into a fork. */
-static int virtual_kind(int kind){return kind==CONTROL||kind==DEVICE||kind==UVM;}
-/* Each kind's own token space: RM descriptors in vfd.c, UVM in uvm_fd.c. */
+/* Eventfd counters live in this process only, so a fork or an inherited spawn
+ * descriptor could never share them: they are kept out of both like the GPU kinds. */
+static int virtual_kind(int kind){return kind==CONTROL||kind==DEVICE||kind==UVM||kind==EVENT;}
+
+/* ---------- Linux eventfd (EVENT) ----------
+ * A real 64-bit counter with eventfd(2) semantics: EFD_SEMAPHORE, EFD_NONBLOCK,
+ * EFD_CLOEXEC; 8-byte reads and writes; EINVAL for short buffers and for
+ * UINT64_MAX; EAGAIN (non-blocking) or a wait (blocking) when the counter is
+ * zero on read or would pass UINT64_MAX-1 on write. poll/select readiness comes
+ * from a private host socketpair that holds one byte exactly while the counter
+ * is nonzero, so a host poll() on its read end reports POLLIN iff Linux would.
+ * The non-blocking flag belongs to the open file description, shared by dups.
+ * Token: slot index in the low 8 bits, slot generation above. Lock order:
+ * the descriptor table lock, then efd_lock; efd code never takes the table lock. */
+#define EFD_LIMIT 64
+struct efd {int used,refs,semaphore,nonblock,signalled,ready[2];uint64_t count,generation;pthread_cond_t changed;};
+static struct efd efds[EFD_LIMIT];
+static pthread_mutex_t efd_lock=PTHREAD_MUTEX_INITIALIZER;
+static struct efd *efd_get(nvg_vfd token){
+    unsigned i=(unsigned)(token&0xff);
+    if(i>=EFD_LIMIT||!efds[i].used||efds[i].generation!=token>>8)return NULL;
+    return &efds[i];
+}
+/* Keep the readiness byte in step with the counter; called with efd_lock held. */
+static int efd_sync(struct efd *o){
+    int saved=errno,rc=0;
+    if(o->count&&!o->signalled){
+        char b=1;if(write(o->ready[1],&b,1)!=1)rc=map_error(errno);else o->signalled=1;
+    }else if(!o->count&&o->signalled){
+        char b;if(read(o->ready[0],&b,1)!=1)rc=map_error(errno);else o->signalled=0;
+    }
+    errno=saved;return rc;
+}
+static int efd_create(unsigned initval,int semaphore,int nonblock,nvg_vfd *out){
+    int sp[2],saved=errno,e=0;
+    if(socketpair(AF_UNIX,SOCK_STREAM,0,sp)){e=errno;errno=saved;return map_error(e);}
+    for(int k=0;k<2&&!e;k++){
+        int f=fcntl(sp[k],F_GETFL);
+        if(f<0||fcntl(sp[k],F_SETFD,FD_CLOEXEC)<0||fcntl(sp[k],F_SETFL,f|O_NONBLOCK)<0)e=errno;
+    }
+    errno=saved;
+    int rc=e?map_error(e):0;
+    if(!rc){
+        pthread_mutex_lock(&efd_lock);
+        unsigned i=0;while(i<EFD_LIMIT&&efds[i].used)i++;
+        if(i==EFD_LIMIT)rc=24;
+        else{
+            struct efd *o=&efds[i];uint64_t g=o->generation+1;
+            *o=(struct efd){1,1,semaphore,nonblock,0,{sp[0],sp[1]},initval,g,PTHREAD_COND_INITIALIZER};
+            if((rc=efd_sync(o)))o->used=0;
+            else *out=(g<<8)|i;
+        }
+        pthread_mutex_unlock(&efd_lock);
+    }
+    if(rc){close(sp[0]);close(sp[1]);errno=saved;}
+    return rc;
+}
+static int efd_ref(nvg_vfd token){
+    pthread_mutex_lock(&efd_lock);struct efd *o=efd_get(token);int rc=0;
+    if(!o)rc=9;else o->refs++;
+    pthread_mutex_unlock(&efd_lock);return rc;
+}
+static int efd_unref(nvg_vfd token){
+    pthread_mutex_lock(&efd_lock);struct efd *o=efd_get(token);int rc=0,a=-1,b=-1;
+    if(!o)rc=9;
+    else if(!--o->refs){a=o->ready[0];b=o->ready[1];pthread_cond_destroy(&o->changed);o->used=0;}
+    pthread_mutex_unlock(&efd_lock);
+    if(a>=0){int saved=errno;close(a);close(b);errno=saved;}
+    return rc;
+}
+static ssize_t efd_read(nvg_vfd token,void *buf,size_t n){
+    if(n<8)return fail(22);
+    if(!buf)return fail(14);
+    pthread_mutex_lock(&efd_lock);struct efd *o=efd_get(token);int rc=0;uint64_t v=0;
+    while(o&&!o->count&&!o->nonblock)pthread_cond_wait(&o->changed,&efd_lock);
+    if(!o)rc=9;
+    else if(!o->count)rc=11;
+    else{
+        uint64_t old=o->count;v=o->semaphore?1:old;o->count-=v;
+        if((rc=efd_sync(o)))o->count=old;
+        else pthread_cond_broadcast(&o->changed);
+    }
+    pthread_mutex_unlock(&efd_lock);
+    if(rc)return fail(rc);
+    memcpy(buf,&v,8);return 8;
+}
+static ssize_t efd_write(nvg_vfd token,const void *buf,size_t n){
+    if(n<8)return fail(22);
+    if(!buf)return fail(14);
+    uint64_t v;memcpy(&v,buf,8);
+    if(v==UINT64_MAX)return fail(22);
+    pthread_mutex_lock(&efd_lock);struct efd *o=efd_get(token);int rc=0;
+    while(o&&UINT64_MAX-1-o->count<v&&!o->nonblock)pthread_cond_wait(&o->changed,&efd_lock);
+    if(!o)rc=9;
+    else if(UINT64_MAX-1-o->count<v)rc=11;
+    else if(v){
+        uint64_t old=o->count;o->count+=v;
+        if((rc=efd_sync(o)))o->count=old;
+        else pthread_cond_broadcast(&o->changed);
+    }
+    pthread_mutex_unlock(&efd_lock);
+    return rc?fail(rc):8;
+}
+/* Linux eventfd F_GETFL: O_RDWR plus O_NONBLOCK. F_SETFL changes only O_NONBLOCK. */
+static int efd_flags(nvg_vfd token,int set,int nonblock){
+    pthread_mutex_lock(&efd_lock);struct efd *o=efd_get(token);int v;
+    if(!o)v=-9;
+    else{if(set){o->nonblock=nonblock;pthread_cond_broadcast(&o->changed);}v=2|(o->nonblock?0x800:0);}
+    pthread_mutex_unlock(&efd_lock);return v;
+}
+/* poll/select only: a duplicate of the readiness end; write-full is reported separately. */
+static int efd_ready_fd(nvg_vfd token,int *full){
+    pthread_mutex_lock(&efd_lock);struct efd *o=efd_get(token);int v;
+    if(!o)v=fail(9);
+    else{v=duplicate_native(o->ready[0]);*full=o->count==UINT64_MAX-1;}
+    pthread_mutex_unlock(&efd_lock);return v;
+}
+
+/* Each kind's own token space: RM descriptors in vfd.c, UVM in uvm_fd.c, eventfd above. */
 static int virtual_dup(int kind,nvg_vfd token,nvg_vfd *out){
+    if(kind==EVENT){int rc=efd_ref(token);if(!rc)*out=token;return rc;}
     if(kind!=UVM)return nvg_vfd_dup(token,out);
     uint32_t t=0;int rc=nvg_uvm_dup((uint32_t)token,&t);if(!rc)*out=(nvg_vfd)t;return rc;
 }
-static int virtual_close(int kind,nvg_vfd token){return kind==UVM?nvg_uvm_close((uint32_t)token):nvg_vfd_close(token);}
+static int virtual_close(int kind,nvg_vfd token){
+    if(kind==EVENT)return efd_unref(token);
+    return kind==UVM?nvg_uvm_close((uint32_t)token):nvg_vfd_close(token);
+}
 static int live(int fd){return fd>=0&&fd<LIMIT&&table[fd].kind!=FREE;}
 static int slot(int minimum){
     for(int i=minimum;i<LIMIT;i++)if(table[i].kind==FREE)return i;
@@ -229,6 +352,26 @@ int nvg_guest_open_uvm(int flags){
     nvg_io_log("device_open","/dev/nvidia-uvm",128,result,*nvg_errno_location(),(unsigned long)flags);
     return result;
 }
+/* eventfd(2): flags EFD_SEMAPHORE 1, EFD_NONBLOCK 0x800, EFD_CLOEXEC 0x80000; anything else EINVAL. */
+int nvg_guest_eventfd(unsigned initval,int flags){
+    if(flags&~(1|0x800|0x80000))return fail(22);
+    nvg_vfd token=0;int rc=efd_create(initval,flags&1,!!(flags&0x800),&token);
+    if(rc)return fail(rc);
+    pthread_mutex_lock(&lock);
+    int i=slot(3);
+    if(i>=0)table[i]=(struct entry){EVENT,-1,!!(flags&0x80000),token,0};
+    pthread_mutex_unlock(&lock);
+    if(i<0){(void)efd_unref(token);return fail(24);}
+    return i;
+}
+/* Takes a reference on an eventfd descriptor's counter: 0, EBADF, or 1 for another kind. */
+static int event_token(int fd,nvg_vfd *out){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=EVENT)rc=1;
+    else if(!(rc=efd_ref(table[fd].token)))*out=table[fd].token;
+    pthread_mutex_unlock(&lock);return rc;
+}
 int nvg_guest_uvm_token(int fd,uint32_t *out){
     pthread_mutex_lock(&lock);int rc=0;
     if(!live(fd))rc=9;
@@ -343,6 +486,19 @@ int nvg_guest_pin_native(int fd){
     else v=duplicate_native(table[fd].host);
     pthread_mutex_unlock(&lock);return v;
 }
+/* poll/select only: the native descriptor whose readiness is this guest
+ * descriptor's readiness. HOST: its own duplicate. EVENT: the counter's
+ * readiness end; *write_full tells the caller to drop POLLOUT (counter at
+ * UINT64_MAX-1). Every other kind: EOPNOTSUPP, as nvg_guest_pin_native. */
+int nvg_guest_pin_ready(int fd,int *write_full){
+    *write_full=0;
+    pthread_mutex_lock(&lock);int v;
+    if(!live(fd))v=fail(9);
+    else if(table[fd].kind==EVENT)v=efd_ready_fd(table[fd].token,write_full);
+    else if(table[fd].kind!=HOST)v=fail(95);
+    else v=duplicate_native(table[fd].host);
+    pthread_mutex_unlock(&lock);return v;
+}
 _Static_assert(NVG_SPAWN_FD_LIMIT==LIMIT,"spawn descriptor bound");
 int nvg_guest_spawn_snapshot(struct nvg_spawn_fd *out,int highest){
     if(!out||highest<0||highest>=LIMIT)return 22;
@@ -384,11 +540,17 @@ int nvg_guest_isatty(int fd){
     return result?1:0;
 }
 ssize_t nvg_guest_read(int fd,void *buf,size_t n){
+    nvg_vfd t;int k=event_token(fd,&t);
+    if(k==9)return fail(9);
+    if(!k){ssize_t v=efd_read(t,buf,n);int e=*nvg_errno_location();(void)efd_unref(t);*nvg_errno_location()=e;return v;}
     int native=nvg_guest_pin_native(fd);if(native<0)return -1;
     int old=errno;ssize_t v=read(native,buf,n);int e=errno;errno=old;
     close_native(native);return v<0?fail(map_error(e)):v;
 }
 ssize_t nvg_guest_write(int fd,const void *buf,size_t n){
+    nvg_vfd t;int k=event_token(fd,&t);
+    if(k==9)return fail(9);
+    if(!k){ssize_t v=efd_write(t,buf,n);int e=*nvg_errno_location();(void)efd_unref(t);*nvg_errno_location()=e;return v;}
     int native=nvg_guest_pin_native(fd);if(native<0)return -1;
     int old=errno;ssize_t v=write(native,buf,n);int e=errno;errno=old;
     close_native(native);return v<0?fail(map_error(e)):v;
@@ -611,6 +773,13 @@ int nvg_guest_fcntl(int fd,int cmd,int arg){
     }
     pthread_mutex_lock(&lock);
     if(!live(fd)){pthread_mutex_unlock(&lock);return fail(9);}
+    if(table[fd].kind==EVENT){
+        nvg_vfd t=table[fd].token;pthread_mutex_unlock(&lock);
+        if(cmd==4&&(arg&~(3|0x400|0x800|0x8000)))return fail(95);
+        int v=efd_flags(t,cmd==4,!!(arg&0x800));
+        if(v<0)return fail(-v);
+        return cmd==4?0:v;
+    }
     if(virtual_kind(table[fd].kind)){
         pthread_mutex_unlock(&lock);
         if(cmd==3)return 2|0x8000;

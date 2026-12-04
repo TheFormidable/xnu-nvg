@@ -32,6 +32,10 @@ int nvg_guest_empty(void);
 int nvg_guest_fork_allowed(void);
 /* Host-only pin: caller closes returned native duplicate, never exposes it to guest. */
 int nvg_guest_pin_native(int fd);
+/* Host-only, poll/select: readiness pin (HOST and eventfd); see guest_fd.c. */
+int nvg_guest_pin_ready(int fd,int *write_full);
+/* Linux eventfd(2) with its own counter (guest_fd.c EVENT). */
+int nvg_guest_eventfd(unsigned initval,int flags);
 /* Internal worker snapshot. Native copies are CLOEXEC and above every
  * guest fd/action target. Caller closes every nonnegative pin. */
 #define NVG_SPAWN_FD_LIMIT 1024
