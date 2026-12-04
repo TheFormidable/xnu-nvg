@@ -18,6 +18,7 @@
 #include <kern/clock.h>
 #include <libkern/OSAtomic.h>
 #include <pexpert/pexpert.h>
+#include <sys/sysctl.h>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wsign-conversion"
@@ -28,6 +29,12 @@
 #pragma clang diagnostic pop
 
 #define FBLOG(fmt, ...) IOLog("NVGFB: " fmt "\n", ##__VA_ARGS__)
+
+static bool nvgfbArgIs1(const char *name)
+{
+    int v = 0;
+    return PE_parse_boot_argn(name, &v, sizeof v) && v == 1;
+}
 
 #if NVGFB_KAPI_ABI_NULLMOTH
 #define NVGFB_GPU_ID_KEY "gpu-id"
@@ -49,6 +56,8 @@ class NVGFramebuffer : public IOFramebuffer {
     volatile UInt64 fVblStampNs = 0;
     struct NvKmsKapiVblankIntrCallback *fVblCb = nullptr;
     bool fOpened = false, fLit = false;
+    bool fWait = false;                        /* nvgfbwait=1: do not open the GPU until debug.nvgfb_open=1 */
+    volatile bool fOpenWanted = false;
     IODeviceMemory *fAperture = nullptr;            /* BAR1 range of the front buffer */
 #if !NVGFB_KAPI_ABI_NULLMOTH
     struct NvKmsKapiMemory *fApertureMem = nullptr; /* holds one fDisp.mem_bar1 reference until releaseAperture */
@@ -81,6 +90,7 @@ public:   /* F3 exports (nvgfb_export.h) run these on the gate */
     struct nvgfb_dev *core() const { return fD; }
     const struct NvKmsKapiFunctionsTable *table() const { return &fTable; }
     bool opened() const { return fOpened; }
+    static int sysctlOpen(struct sysctl_oid *oidp, void *arg1, int arg2, struct sysctl_req *req);
 private:
 
     /* gated bodies */
@@ -134,6 +144,9 @@ public:
 
 OSDefineMetaClassAndStructors(NVGFramebuffer, IOFramebuffer)
 
+static void nvgfbWaitRegister(NVGFramebuffer *fb);
+static void nvgfbWaitUnregister(NVGFramebuffer *fb);
+
 #if !NVGFB_KAPI_ABI_NULLMOTH
 /*
  * NVGFramebufferClaim (target only). On the K1 boot (-nvoff xnvg=1) the fork's NVRMBootFB (IOPCIDevice, category
@@ -143,11 +156,6 @@ OSDefineMetaClassAndStructors(NVGFramebuffer, IOFramebuffer)
  * nvgfb=1 on that boot this claim (probe 35000, above NVRMFBClaim's 30000) holds the card's IOFramebuffer category
  * so NVRMBootFB never starts; it publishes nothing. Any other boot: probe declines and nothing changes.
  */
-static bool nvgfbArgIs1(const char *name)
-{
-    int v = 0;
-    return PE_parse_boot_argn(name, &v, sizeof v) && v == 1;
-}
 static bool nvgfbK1Boot()
 {
     char b[8];
@@ -251,8 +259,10 @@ bool NVGFramebuffer::start(IOService *provider)
     fVblCall = thread_call_allocate(vblFire, this);
     fSemCall = thread_call_allocate(semFire, this);
     if (!fHotplugCall || !fFlipCall || !fVblCall || !fSemCall) return false;
+    fWait = nvgfbArgIs1("nvgfbwait");
     if (!IOFramebuffer::start(provider)) return false;           /* registers; IOFBController opens us later */
     if (!ensureGate()) return false;
+    if (fWait) nvgfbWaitRegister(this);
     OSNumber *gid = OSDynamicCast(OSNumber, provider->getProperty(NVGFB_GPU_ID_KEY));
     FBLOG("started on %s (gpu 0x%x)", provider->getName(), gid ? gid->unsigned32BitValue() : 0u);
     return true;
@@ -260,6 +270,7 @@ bool NVGFramebuffer::start(IOService *provider)
 
 void NVGFramebuffer::stop(IOService *provider)
 {
+    if (fWait) nvgfbWaitUnregister(this);
     if (fGate) {
         fGate->runAction([](OSObject *o, void *, void *, void *, void *) -> IOReturn {
             NVGFramebuffer *fb = (NVGFramebuffer *)o;
@@ -353,7 +364,13 @@ IOReturn NVGFramebuffer::gFlipDone(OSObject *o, void *, void *, void *, void *)
 IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *, void *, void *, void *)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
-    if (!fb->fOpened) return kIOReturnNotReady;
+    if (!fb->fOpened) {
+        if (!fb->fOpenWanted) return kIOReturnNotReady;
+        IOReturn r = gEnable(o, nullptr, nullptr, nullptr, nullptr);   /* debug.nvgfb_open=1 */
+        FBLOG("open on request: 0x%x, lit %d", r, fb->fLit);
+        if (fb->fConnOn && fb->fConnProc) fb->fConnProc(fb->fConnTarget, fb->fConnRef);
+        return r;
+    }
     NvU32 changed = 0;
     enum nvgfb_status s = nvgfb_enumerate(fb->fD, &changed);
     FBLOG("hotplug: %s, changed 0x%x, displays %u", nvgfb_status_name(s), changed, fb->fD->ndisplays);
@@ -361,8 +378,45 @@ IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *, void *, void *, void *)
         nvgfb_flip_abandon(fb->fD);              /* the head is gone: its pending flip will never latch */
         fb->vblankUnregister(); fb->fLit = false; fb->fHead = -1;
     }
+    if (!fb->fLit) {                             /* dark (unplugged, or nothing connected at enable): light what is there */
+        NvU32 di = nvgfb_pick_display(fb->fD);
+        if (di != NVGFB_NO_INDEX && fb->lightMode(di, fb->fD->disp[di].native) == kIOReturnSuccess) changed |= NVGFB_CHANGED_ACTIVE;
+    }
     if (changed && fb->fConnOn && fb->fConnProc) fb->fConnProc(fb->fConnTarget, fb->fConnRef);   /* IOFramebuffer re-probes */
     return kIOReturnSuccess;
+}
+
+/* ---- nvgfbwait=1: open the GPU on request (K1 ladder) ------------------------------------------------------------
+ * debug.nvgfb_open reads 0 (waiting), 1 (opened, dark) or 2 (lit); writing 1 opens the device and lights the
+ * native mode, as enableController would have. Registered only on a boot with nvgfbwait=1, writable without root so
+ * the ladder needs no new sudo rule: all it can do is what the boot would have done by itself. */
+static NVGFramebuffer *volatile gWaitFB = nullptr;
+
+int NVGFramebuffer::sysctlOpen(struct sysctl_oid *oidp, void *, int, struct sysctl_req *req)
+{
+    NVGFramebuffer *fb = gWaitFB;
+    int v = fb ? (fb->fLit ? 2 : (fb->fOpened ? 1 : 0)) : -1;
+    int err = sysctl_handle_int(oidp, &v, 0, req);
+    if (err || !req->newptr) return err;
+    if (v != 1 || !fb) return EINVAL;
+    fb->fOpenWanted = true;
+    thread_call_enter(fb->fHotplugCall);
+    return 0;
+}
+
+SYSCTL_PROC(_debug, OID_AUTO, nvgfb_open, CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_ANYBODY | CTLFLAG_LOCKED, nullptr, 0,
+            NVGFramebuffer::sysctlOpen, "I", "NVGFramebuffer (nvgfbwait=1): 1 opens the GPU and lights the display");
+
+static void nvgfbWaitRegister(NVGFramebuffer *fb)
+{
+    if (!OSCompareAndSwapPtr(nullptr, fb, (void *volatile *)&gWaitFB)) return;
+    sysctl_register_oid(&sysctl__debug_nvgfb_open);
+}
+
+static void nvgfbWaitUnregister(NVGFramebuffer *fb)
+{
+    if (!OSCompareAndSwapPtr(fb, nullptr, (void *volatile *)&gWaitFB)) return;
+    sysctl_unregister_oid(&sysctl__debug_nvgfb_open);
 }
 
 /* ---- F3: exports for NVGAccelerator ---------------------------------------------------------------------------- */
@@ -474,7 +528,12 @@ extern "C" int nvgfb_forget(struct NvKmsKapiMemory *mem)
 
 IOReturn NVGFramebuffer::enableController()
 {
-    return ensureGate() ? fGate->runAction(gEnable) : kIOReturnNotReady;
+    if (!ensureGate()) return kIOReturnNotReady;
+    if (fWait && !fOpenWanted) {   /* K1 ladder: the GPU is first opened by the ladder's own rung, with SSH up */
+        FBLOG("nvgfbwait=1: GPU not opened; dark until sysctl debug.nvgfb_open=1");
+        return kIOReturnSuccess;
+    }
+    return fGate->runAction(gEnable);
 }
 
 IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
@@ -600,7 +659,7 @@ void NVGFramebuffer::vblankUnregister()
 
 const struct nvgfb_display *NVGFramebuffer::activeDisplay() const
 {
-    if (!fD || fD->active_disp == NVGFB_NO_INDEX) return nullptr;
+    if (!fD || !fOpened || fD->active_disp == NVGFB_NO_INDEX) return nullptr;   /* fD is zeroed before open: index 0 */
     return &fD->disp[fD->active_disp];
 }
 
