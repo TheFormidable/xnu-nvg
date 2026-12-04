@@ -24,6 +24,16 @@ static int loader(unsigned id){
     seen_handle=nvg_dlopen("libopt.so.1",2);assert(seen_handle);reentered=1;
     return 0;
 }
+static int native_fn(void){return 42;}
+static int native_loader(unsigned id){
+    calls++;
+    assert(nvg_link_publish_native(id)==22);   /* no exports yet */
+    assert(!nvg_link_export_sized(id,"nvmlInit_v2","",(uintptr_t)native_fn,0));
+    assert(nvg_link_publish(id)==22);          /* not an ELF image */
+    assert(!nvg_link_publish_native(id));
+    assert(nvg_link_publish_native(id)==22);
+    return 0;
+}
 static void *racer(void *p){(void)p;void *h=nvg_dlopen("libopt.so.1",2);assert(h);return h;}
 int main(void){
     ph[0]=(struct nvg_phdr){1,5,0,0,0,8192,8192,4096};
@@ -59,5 +69,19 @@ int main(void){
     assert(!nvg_link_freeze());
     assert(!nvg_dlopen("libopt.so.1",2));assert(strstr(nvg_dlerror(),"refused"));
     assert(!nvg_dlopen("libopt.so.1",2));assert(calls==1&&nvg_link_deferred_state(2)==3);
+    /* Stage 149: a native module (host functions, no ELF image) */
+    nvg_link_reset();calls=0;refuse=0;
+    assert(!nvg_link_register(1,"base.so","base.so"));
+    assert(!nvg_link_image(1,(uintptr_t)base_image,sizeof base_image,ph,2));
+    assert(!nvg_link_dynamic(1,(uintptr_t)base_image+4096));
+    assert(!nvg_link_defer(37,"libnvg-nvml.so.1","libnvidia-ml.so.1",native_loader));
+    assert(nvg_link_publish_native(37)==22);   /* before freeze */
+    assert(!nvg_link_freeze());
+    assert(!nvg_dlsym(NULL,"nvmlInit_v2"));
+    void *n=nvg_dlopen("libnvidia-ml.so.1",2);assert(n&&calls==1&&nvg_link_deferred_state(37)==2);
+    assert(nvg_dlsym(n,"nvmlInit_v2")==(void*)native_fn&&!nvg_dlsym(n,"nvmlDeviceGetPowerUsage"));
+    k=0;nvg_dl_iterate_phdr(cb,&k);assert(k==0);
+    assert(!nvg_dladdr((void*)native_fn,&di));
+    assert(!nvg_dlclose(n));
     puts("LINK_DEFER PASS");return 0;
 }

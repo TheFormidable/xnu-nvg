@@ -39,11 +39,11 @@ static const char *phases = "0123456";
 static int want(char p) { return strchr(phases, p) != NULL; }
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static void show_optional(const char *when) {
-    char s[4096] = "?"; optional_state(s, sizeof s);
+    char s[12288] = "?"; optional_state(s, sizeof s);
     printf("OPTIONAL %s %s\n", when, s); fflush(stdout);
 }
 static int optional_is(const char *state) {
-    char s[4096] = "", want_s[64]; optional_state(s, sizeof s);
+    char s[12288] = "", want_s[64]; optional_state(s, sizeof s);
     snprintf(want_s, sizeof want_s, "\"state\":\"%s\"", state);
     char *o = strstr(s, "\"slot\":\"libcuda\""), *end = o ? strchr(o, '}') : NULL;   /* libcuda's own object */
     if (!o || !end) return 0;
@@ -415,6 +415,7 @@ static int nvml_check(void) {
     G(f_u, nvmlInitWithFlags) G(f_v, nvmlShutdown) G(f_pu, nvmlDeviceGetCount_v2) G(f_h, nvmlDeviceGetHandleByIndex_v2)
     G(f_da, nvmlDeviceGetArchitecture) G(f_et, nvmlInternalGetExportTable) G(f_es, nvmlErrorString)
 #undef G
+    int (*uuidf)(void *, char *, unsigned) = (int (*)(void *, char *, unsigned))g_dlsym(h, "nvmlDeviceGetUUID");
     static const unsigned char etbl_id[16] = { 0xc4,0xfe,0x3e,0x6c,0xc9,0x8f,0x6c,0x4e,0xa3,0x27,0xee,0x69,0x6e,0x12,0xf7,0xc4 };
     t0 = now_ms();
     int r = nvmlInitWithFlags(0);
@@ -431,9 +432,11 @@ static int nvml_check(void) {
         int q = nvmlDeviceGetHandleByIndex_v2(i, &d);
         if (!q) q = nvmlDeviceGetArchitecture(d, &a);
         if (!q && chiparch) q = chiparch(d, &chip);
-        printf("NVML device %u: rc=%d (%s) arch=%u chip=0x%x ngx_arch=0x%x\n", i, q, nvmlErrorString(q), a, chip, q ? 0 : ngx_arch(a, chip));
+        char uuid[96] = ""; int qu = uuidf ? uuidf(d, uuid, sizeof uuid) : -1;   /* the DLSS snippet's own path */
+        printf("NVML device %u: rc=%d (%s) arch=%u chip=0x%x ngx_arch=0x%x uuid_rc=%d uuid=%s\n", i, q, nvmlErrorString(q), a, chip, q ? 0 : ngx_arch(a, chip), qu, qu ? "" : uuid);
         if (!q && a >= 6 && ngx_arch(a, chip) > best) best = ngx_arch(a, chip);
     }
+    show_optional("nvml_initialised");
     int s2 = nvmlShutdown();
     printf("nvmlShutdown = %d\n", s2);
     printf("RT_PROBE NVML %s ngx_arch=0x%x\n", best == 0x1b0 && chiparch ? "PASS" : "FAIL", best);

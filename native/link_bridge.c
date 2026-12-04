@@ -273,6 +273,17 @@ int nvg_link_publish(unsigned id){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* Stage 149: publish a deferred module that has no ELF image: its exports are host functions (xnu-nvg's own NVML,
+ * native/nvml). Only names registered with nvg_link_export_sized under this id become visible; no phdr, no link map
+ * entry, so dladdr and dl_iterate_phdr never report it and nothing pretends to be an ELF object. */
+int nvg_link_publish_native(unsigned id){
+    if(!id||id>MODULES)return 22;
+    pthread_mutex_lock(&lock);
+    struct module *m=&modules[id];int rc=22,exports=0;
+    for(unsigned j=0;j<count;j++)if(symbols[j].id==id)exports++;
+    if(frozen&&late(m)&&!m->phdr&&!m->map.dynamic&&exports){m->deferred=D_PUBLISHED;rc=0;}
+    pthread_mutex_unlock(&lock);return rc;
+}
 /* 0 ordinary or unknown, 1 pending, 2 published, 3 refused. */
 int nvg_link_deferred_state(unsigned id){
     if(!id||id>MODULES)return 0;

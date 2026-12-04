@@ -256,7 +256,6 @@ int nvg_statfs64(const char *path,struct nvg_statfs *out){return nvg_statfs(path
 
 /* ---------- Stage 149: NVML (optional module 37) ---------- */
 int nvg_guest_pin_native(int fd);
-ssize_t nvg_readlink(const char *p,char *buf,size_t n);
 /* glibc __fxstatat(ver, dirfd, path, out, flags): AT_FDCWD (-100) or an absolute path is exactly
  * __xstat/__lxstat (including the guest's /dev/nvidia* namespace); a guest directory descriptor is
  * pinned and asked natively. Only AT_SYMLINK_NOFOLLOW (0x100) is a valid flag here. */
@@ -271,13 +270,5 @@ int nvg___fxstatat(int v,int dirfd,const char *p,struct nvg_stat *out,int flags)
     (void)close(pin);errno=old;
     if(rc)return fail(e);
     convert(&s,out);return 0;
-}
-ssize_t nvg_readlinkat(int dirfd,const char *p,char *buf,size_t n){
-    if(!p||!buf)return fail(EFAULT);
-    if(dirfd==-100||p[0]=='/')return nvg_readlink(p,buf,n);
-    if(!n||n>(size_t)SSIZE_MAX)return fail(EINVAL);
-    int pin=nvg_guest_pin_native(dirfd);if(pin<0)return -1;
-    int old=errno;ssize_t rc=readlinkat(pin,p,buf,n);int e=errno;(void)close(pin);errno=old;
-    return rc<0?fail(e):rc;
 }
 void nvg_rewinddir(struct nvg_dir *g){if(g)rewinddir(g->host);}
