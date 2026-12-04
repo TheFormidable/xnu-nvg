@@ -2589,17 +2589,29 @@ static int free_discovery_legacy(struct object *o,struct discovery_root *r,struc
 }
 /* Allocate only the observed graphics TSG, with no notifier or context
  * handles and the client's already owned VA. No channel scheduling here. */
+/* Every refusal names its reason and, once read, the parameters (unbudgeted: libcuda's TSG, k1cuctx4, was refused
+ * with no trace of which check). Observation only: the checks are the same. */
+static int tsg_refused(const struct discovery_root *r,const struct nvg_rm_alloc *arg,const char *why,const struct nvg_tsg_params *in,int rc){
+    if(in)fprintf(stderr,"NVG_TSG_REFUSED client=0x%x parent=0x%x object=0x%x reason=%s rc=%d error=0x%x ecc=0x%x vaspace=0x%x engine=0x%x vgpu=%u reserved=0x%x reserved2=0x%x internal_flags=0x%x own_va=0x%x second_va=0x%x\n",
+        arg->root,arg->parent,arg->object,why,rc,in->error,in->ecc,in->vaspace,in->engine,in->vgpu,in->reserved,in->reserved2,in->internal_flags,
+        r?r->va_guest:0,r?r->xva[0].guest:0);
+    else fprintf(stderr,"NVG_TSG_REFUSED client=0x%x parent=0x%x object=0x%x reason=%s rc=%d root=%d access=%d numa=%d subdevice=%d va=%d tsg_known=%d device=%d name_used=%d\n",
+        arg->root,arg->parent,arg->object,why,rc,r!=NULL,r&&root_access(r),r&&r->numa_known,r&&r->subdevice_native!=0,r&&r->va_native!=0,
+        r&&r->tsg_known,r&&arg->parent==r->device_guest,r&&root_guest_used(r,arg->object));
+    return rc;
+}
 static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
-    if(o->root_uncertain)return 16;
+    if(o->root_uncertain)return tsg_refused(NULL,arg,"root_uncertain",NULL,16);
     struct discovery_root *r=find_discovery_root(o,arg->root);
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->subdevice_native||!r->va_native||
-       !r->tsg_known||arg->parent!=r->device_guest||!arg->object||root_guest_used(r,arg->object))return 22;
-    if(!va_takes_channels(r))return 95;
-    if(arg->size!=sizeof(struct nvg_tsg_params))return 95;
+       !r->tsg_known||arg->parent!=r->device_guest||!arg->object||root_guest_used(r,arg->object))
+        return tsg_refused(r,arg,o->card_known?"prerequisite":"card_unknown",NULL,22);
+    if(!va_takes_channels(r))return tsg_refused(r,arg,"va_not_registered",NULL,95);
+    if(arg->size!=sizeof(struct nvg_tsg_params))return tsg_refused(r,arg,"size",NULL,95);
     struct nvg_tsg_params in={0};
-    int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
+    int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return tsg_refused(r,arg,"copyin",NULL,rc);
     if(in.error||in.ecc||in.vaspace!=r->va_guest||in.engine!=NVG_ENGINE_GRAPHICS||
-       in.vgpu||in.reserved||in.reserved2||in.internal_flags)return 95;
+       in.vgpu||in.reserved||in.reserved2||in.internal_flags)return tsg_refused(r,arg,"params",&in,95);
     unsigned k=0;for(;k<DISCOVERY_TSG_MAX;k++)if(!r->tsg[k].native)break;
     if(k==DISCOVERY_TSG_MAX)return 28;
     struct nvg_tsg_params p={.vaspace=r->va_native,.engine=NVG_ENGINE_GRAPHICS};
