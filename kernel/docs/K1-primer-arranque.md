@@ -143,7 +143,7 @@ Perfiles del stick (`kernel/k1/k1_usb.sh`):
   `build_kext.sh` comprueba que `nvidia_get_rm_ops` y las 31 `nvxnu_kpi_*` de `nvgdisplay-layer-needs-macho.txt` se
   exportan. Escalera de NVGDisplay en la misma ventana: (a) K1 solo; (b) `k1_usb.sh k1 BUILD --display OUT_D` (K1 +
   NVGDisplay: NVKMS carga y aparece el nub; lectura con `kernel/display/d2-check.sh TAG`); (c) además
-  `--nvgfb OUT_F` (NVGFramebuffer nativo). (b) y (c) solo si (a) pasa.
+  `--nvgfb OUT_F` (NVGFramebuffer nativo). (b) y (c) solo si (a) pasa. En el Mac: OUT_D = `~/nullmoth-claude/k1/display-out` (D2 BUILD PASS contra `~/nullmoth-claude/k1/build2`). Tras (b)/(c), `kernel/display/d2-check.sh TAG` como usuario en ese arranque y otra vez en el arranque normal siguiente; los resultados (`kernel/display/runs/TAG/`) van al hilo de NVGDisplay.
 - NVGAccelerator (PR #28, §7 de su diseño): operaciones RM de cliente de kernel exportadas a otros kexts, consultas de
   propiedad (índice RMT → tarea, cliente RM → tarea) y conexiones RMT abiertas por el acelerador para procesos con
   sandbox, con los selectores 0-5 de XnuNvgRMT. No hace match junto a NVRM ni antes de que XnuNvgRM esté publicado.
