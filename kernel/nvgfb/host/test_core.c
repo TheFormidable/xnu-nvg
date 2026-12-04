@@ -389,6 +389,21 @@ int main(void)
     nvgfb_close(&D);
     CHECK(F.mem_live == 0 && F.surf_live == 0 && F.maps_live == 0 && F.owner == 0 && F.dev_frees == 1);
 
+    /* diagnostic pattern: border, bars, ramp; the pitch padding is left alone */
+    {
+        enum { W = 64, H = 30, P = W * 4 + 32 };
+        static NvU32 px[H * (P / 4)];
+        for (unsigned i = 0; i < sizeof px / 4; i++) px[i] = 0x12345678u;
+        nvgfb_pattern(px, P, W, H);
+        CHECK(px[0] == 0xffffffffu && px[(H - 1) * (P / 4) + W - 1] == 0xffffffffu);
+        CHECK(px[W] == 0x12345678u);                                     /* padding untouched */
+        CHECK(px[5 * (P / 4) + 5] == 0xffffffffu);                       /* bar 0 white */
+        CHECK(px[5 * (P / 4) + 8] == 0xffffff00u);                       /* bar 1 yellow */
+        CHECK(px[5 * (P / 4) + 50] == 0xff0000ffu);                      /* bar 6 blue */
+        CHECK(px[25 * (P / 4) + 5] == nvgfb_pattern_pixel(5, 25, W, H) && (px[25 * (P / 4) + 5] & 0xff) < 0x20);
+        nvgfb_pattern(px, W * 4 - 4, W, H);                              /* pitch too small: nothing written */
+    }
+
     printf("nvgfb core: %d/%d checks passed\n", checks - fails, checks);
     printf("abi: sizeof RequestedModeSetConfig=%zu HeadModeSetConfig=%zu LayerConfig=%zu ResourcesInfo=%zu\n",
            sizeof(struct NvKmsKapiRequestedModeSetConfig), sizeof(struct NvKmsKapiHeadModeSetConfig),

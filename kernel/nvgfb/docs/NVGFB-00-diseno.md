@@ -119,6 +119,13 @@ Objetivo: primera imagen de NVGFramebuffer sobre la RTX 5050 sin NVRMFB. El arra
   arrancan sin su boot-arg (`start` lo comprueba); el puente solo usa el nub 0 de NVRMDisplay. Resumen: los normales **sin** `nvfb=1` (NVRMFB no arranca: su `start` lo exige) y **sin**
   `nvaccel=1` (sin acelerador del fork que dependa de NVRMFB), **más** `nvgfb=1`. NVRMBootFB no interviene
   (solo actúa con NVRM apagado). Prioridad de *match* 900 < 1000 de NVRMFB.
+- **Sin SSH (intentos del 2026-12-04, 07:08Z–07:20Z):** la consola `-v` se queda en `bar1: placing BAR1 …`
+  o a mitad de `boot screen`. Es lo esperado: NVRM del fork mueve la BAR1 y la consola del GOP deja de
+  decodificarse (`nvrmConsoleLostByMove`), y nada se redibuja hasta que un framebuffer toma el control. Sin
+  NVAccel, el *auto-go* de NVRM retiene el arranque (unos 20 s esperando heads y luego hasta settle + 120 s), así que
+  hay que esperar al menos 3 minutos antes de dar el intento por colgado. Añadir **`nvgfbpattern=1`**: al encender,
+  NVGFB pinta su scanout con un patrón (borde blanco, ocho barras de color y una rampa gris). Si el patrón se ve, el
+  scanout de NVGFB está en pantalla aunque WindowServer no llegue; si todo queda negro o congelado, NVGFB no encendió.
 - **SSH** activo antes de la prueba; recogida: `log show --predicate 'sender == "NVGFramebufferBridge"' --last boot`,
   `ioreg -l -w0 -c NVGFramebuffer`, `system_profiler SPDisplaysDataType`, foto de la pantalla.
 - **Criterios (todos con evidencia):**

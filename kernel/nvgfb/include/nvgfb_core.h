@@ -271,6 +271,12 @@ enum nvgfb_status nvgfb_forget_memory(struct nvgfb_dev *d, struct NvKmsKapiMemor
 /* ---- EDID for IODisplay (getDDCBlock) ---------------------------------------------------------------------- */
 
 /* Block n (1-based, 128 bytes) of the EDID NVKMS read. Returns bytes copied (0 if the block does not exist). */
+/* Diagnostic test pattern (boot-arg nvgfbpattern=1) in X8R8G8B8: a white 4-pixel border, eight colour bars over the top
+ * two thirds (white, yellow, cyan, green, magenta, red, blue, black) and a left-to-right grey ramp below. Visible proof
+ * that this scanout is on screen, with no SSH; WindowServer's first frame replaces it. */
+void nvgfb_pattern(void *dst, NvU32 pitch, NvU32 w, NvU32 h);
+NvU32 nvgfb_pattern_pixel(NvU32 x, NvU32 y, NvU32 w, NvU32 h);
+
 NvU32 nvgfb_edid_block(const struct nvgfb_display *p, NvU32 block, NvU8 *out, NvU32 out_len);
 
 #ifdef __cplusplus
