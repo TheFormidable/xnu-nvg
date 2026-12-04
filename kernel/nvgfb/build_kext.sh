@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds NVGFramebuffer.kext on the Mac (Kernel.framework from the SDK). Compiles and links only: nothing is
 # installed or loaded. Two builds, never mixed:
-#   target: provider NVGDisplayDevice, official nvkms-kapi.h, links against NVGDisplay at load
+#   target: provider NVGDisplayDevice, official nvkms-kapi.h, NVGDisplay's entry points from the nub (no link)
 #   bridge: provider NVRMDisplay (fork's NVRM), fork-patched header copy, for the USB validation entry only
 # usage: build_kext.sh target|bridge <ogkm-620.70.06 tree> <out> [nullmoth fork tree (bridge)]
 set -euo pipefail
@@ -11,8 +11,7 @@ X=$(cd "$(dirname "$0")" && pwd)
 VERSION=0.1.0
 case "$V" in
   target) ID=com.theformidable.xnu-nvg.NVGFramebuffer; PROVIDER=NVGDisplayDevice; PROBE=1000; ABI=0
-          KAPI="$T/src/nvidia-modeset/kapi/interface"
-          EXTRA=$'\t\t<key>com.theformidable.xnu-nvg.NVGDisplay</key>\n\t\t<string>620.70.06</string>\n' ;;
+          KAPI="$T/src/nvidia-modeset/kapi/interface"; EXTRA="" ;;
   bridge) [ $# -ge 4 ] || { echo "bridge needs the fork tree"; exit 2; }
           ID=com.theformidable.xnu-nvg.NVGFramebufferBridge; PROVIDER=NVRMDisplay; PROBE=900; ABI=1
           KAPI=$(bash "$X/host/prep_fork_header.sh" "$T" "$4" "$O/forkabi"); EXTRA="" ;;

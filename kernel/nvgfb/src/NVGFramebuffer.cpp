@@ -51,7 +51,7 @@ class NVGFramebuffer : public IOFramebuffer {
     bool fOpened = false, fLit = false;
     IODeviceMemory *fAperture = nullptr;            /* BAR1 range of the front buffer */
 #if !NVGFB_KAPI_ABI_NULLMOTH
-    struct NvKmsKapiMemory *fApertureMem = nullptr; /* holds one nvg_display_mem_bar1 reference until releaseAperture */
+    struct NvKmsKapiMemory *fApertureMem = nullptr; /* holds one fDisp.mem_bar1 reference until releaseAperture */
 #endif
 
     IOFBInterruptProc fVblProc = nullptr;  OSObject *fVblTarget = nullptr;  void *fVblRef = nullptr;  bool fVblOn = false;
@@ -59,6 +59,8 @@ class NVGFramebuffer : public IOFramebuffer {
 
 #if NVGFB_KAPI_ABI_NULLMOTH
     nvgfb_nm_phys_for_va_t fPhysForVa = nullptr;
+#else
+    struct nvgfb_display_ptrs fDisp = {};          /* NVGDisplay's entry points, from the nub */
 #endif
 
     /* callbacks (C linkage targets) */
@@ -150,8 +152,17 @@ bool NVGFramebuffer::getTable(IOService *provider)
 #else
     OSNumber *abi = OSDynamicCast(OSNumber, provider->getProperty("nvg-display-abi"));
     if (!abi || abi->unsigned32BitValue() != NVGFB_DISPLAY_ABI) { FBLOG("NVGDisplayDevice ABI mismatch"); return false; }
+    struct nvgfb_display_ptrs p = {};
+    p.abi = NVGFB_DISPLAY_ABI;
+    const OSSymbol *fn = OSSymbol::withCString(NVGFB_DISPLAY_PTRS_FN);
+    IOReturn r = fn ? provider->callPlatformFunction(fn, false, &p, nullptr, nullptr, nullptr) : kIOReturnNoMemory;
+    if (fn) fn->release();
+    if (r != kIOReturnSuccess || !p.get_functions_table || !p.mem_bar1 || !p.mem_bar1_put) {
+        FBLOG(NVGFB_DISPLAY_PTRS_FN " 0x%x", r); return false;
+    }
+    fDisp = p;
     fTable.versionString = NVGFB_KAPI_VERSION;
-    if (!nvKmsKapiGetFunctionsTable(&fTable)) {
+    if (!fDisp.get_functions_table(&fTable)) {
         FBLOG("nvKmsKapiGetFunctionsTable refused: NVGDisplay is %s, NVGFramebuffer wants " NVGFB_KAPI_VERSION,
               fTable.versionString ? fTable.versionString : "?");
         return false;
@@ -220,6 +231,9 @@ void NVGFramebuffer::stop(IOService *provider)
     if (fFlipCall) thread_call_cancel_wait(fFlipCall);
     if (fVblCall) thread_call_cancel_wait(fVblCall);
     if (fSemCall) thread_call_cancel_wait(fSemCall);
+#if !NVGFB_KAPI_ABI_NULLMOTH
+    fDisp = {};   /* NVGDisplay's pointers are valid only while we are attached to its nub */
+#endif
     IOFramebuffer::stop(provider);
 }
 
@@ -495,7 +509,7 @@ bool NVGFramebuffer::publishAperture()
 #else
     NvU64 len = 0;
     /* NVGDisplay maps the memory through BAR1 (mapMemory USER, GC6 held) until the matching put. */
-    if (!nvg_display_mem_bar1(fD->dev, b->mem, &phys, &len)) return false;
+    if (!fDisp.mem_bar1(fD->dev, b->mem, &phys, &len)) return false;
     fApertureMem = b->mem;
     if (len < b->size) { FBLOG("BAR1 range %llu < scanout %llu", len, b->size); releaseAperture(); return false; }
 #endif
@@ -513,7 +527,7 @@ void NVGFramebuffer::releaseAperture()
     if (fAperture) { fAperture->release(); fAperture = nullptr; }
 #if !NVGFB_KAPI_ABI_NULLMOTH
     if (fApertureMem) {
-        if (fD && fOpened) nvg_display_mem_bar1_put(fD->dev, fApertureMem);
+        if (fD && fOpened) fDisp.mem_bar1_put(fD->dev, fApertureMem);
         fApertureMem = nullptr;
     }
 #endif
