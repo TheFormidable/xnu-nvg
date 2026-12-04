@@ -3,9 +3,9 @@
 // (NVGA_UC_CONTROL, include/nvga_abi.h) and IOSurface planes in video memory over NVGA's own RM client. Mac SDK only,
 // like nvga_gate.cpp.
 //
-//  - The user client serves CAPS, SURF_GRANT, SURF_DIRTY, SURF_EXPORT and SURF_STATE. HOLD and PRESENT_STATS answer
-//    kIOReturnUnsupported until increment 2 (NVGA_HOLD_ARM_FD) and A5. CAPS announces nothing (caps 0) until each
-//    capability has been validated on the card (nvga_ctl surf, §4).
+//  - The user client serves CAPS, SURF_GRANT, SURF_DIRTY, SURF_EXPORT, SURF_STATE and HOLD (increment 2a: open, arm by
+//    RM handles or from an exported timeline with NVGA_HOLD_ARM_FD, cancel). PRESENT_STATS answers kIOReturnUnsupported
+//    until A5. CAPS announces nothing (caps 0) until each capability has been validated on the card (nvga_ctl surf, §4).
 //  - A surface is looked up for the calling task (IOSurfaceRoot::lookupSurface: the task must hold it). Its plane is
 //    registered in the nvga core on first use, with the IOSurface's own properties and a sub-range of its memory
 //    descriptor as the system-memory side of page-on/page-off (rm/nvga_rm.c copies it through BAR1 in 16 MiB chunks).
@@ -25,6 +25,7 @@
 #include <IOKit/IOSubMemoryDescriptor.h>
 #include <IOKit/IOUserClient.h>
 #include <kern/clock.h>
+#include <sys/proc.h>
 #include <libkern/OSAtomic.h>
 #include <libkern/c++/OSDictionary.h>
 #include <string.h>
@@ -285,9 +286,9 @@ static void a4_sweep(struct nvga_a4 *s, uint32_t k, bool force)
         for (unsigned j = 0; j < NVGA_MAX_GRANTS; j++)
             if (p->grants[j].task)
                 return;
-        for (unsigned j = 0; j < NVGA_MAX_HOLDS; j++)
-            if (p->holds[j].id)
-                return;
+        // retires the holds whose semaphore got there and gives up the stale ones (the core's timeouts), then asks
+        if (!nvga_ready(&s->core, p->surface, p->plane))
+            return;
     }
     if (p->rm_memory && !(p->valid & NVGA_VALID_SYS)) {
         uint32_t st = nvga_cpu_lock(&s->core, p->surface, p->plane, 0);
@@ -459,6 +460,28 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
         return kIOReturnSuccess;
     }
 
+    if (selector == NVGA_SEL_HOLD) {
+        // Write holds (NVGA_HOLD_OPEN/ARM/ARM_FD/CANCEL): on a plane the task holds a grant of, so no IOSurface lookup;
+        // the writer is logged by pid.
+        struct nvga_hold_req h;
+        if (!sizes(args, sizeof(h), sizeof(h)))
+            return kIOReturnBadArgument;
+        bcopy(args->structureInput, &h, sizeof(h));
+        if (!fam_lock(accel_)) {
+            h.status = NVGA_ST_BUSY;
+        } else {
+            if (s->rm_open)
+                nvga_hold(&s->core, (uint64_t) (uintptr_t) task_, (uint32_t) proc_selfpid(), &h);
+            else
+                h.status = NVGA_ST_NO_SURFACE;   // nothing granted yet on this boot
+            fam_unlock(accel_);
+        }
+        if (h.status != NVGA_ST_OK && h.op == NVGA_HOLD_OPEN)
+            h.hold = 0;
+        bcopy(&h, args->structureOutput, sizeof(h));
+        return kIOReturnSuccess;
+    }
+
     union {
         struct nvga_surf_share share;
         struct nvga_surf_export exp;
@@ -477,7 +500,7 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
         size = sizeof(r.state);
         break;
     default:
-        return kIOReturnUnsupported;   // HOLD (increment 2, NVGA_HOLD_ARM_FD), PRESENT_STATS (A5)
+        return kIOReturnUnsupported;   // PRESENT_STATS (A5)
     }
     if (!sizes(args, size, size))
         return kIOReturnBadArgument;

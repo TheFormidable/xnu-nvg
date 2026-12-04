@@ -1,6 +1,7 @@
 # NVGA-A4. Superficies y memoria reales sobre el RM
 
-Estado (2026-12-04): incremento 1 escrito y comprobado en la nube (§6), sin probar en la tarjeta. `nvga-selectors` está en
+Estado (2026-12-04): incremento 1 escrito, comprobado en la nube (§6) y compilado en el Mac (c469688), sin probar en la
+tarjeta. Incremento 2a (holds, `NVGA_HOLD_ARM_FD`, `nvga_ctl hold`) escrito y comprobado en la nube (§8). `nvga-selectors` está en
 el PR #42 (§2.1 de `NVGA-A3m-metal.md`). Por decisión de Isaac (22:50Z), la prueba física de A4 con Metal se hace con
 NVGMetal desde F2, no con el plugin del fork. Hasta entonces se valida en la nube y con `nvga_ctl surf` sobre la tarjeta,
 sin Metal.
@@ -129,7 +130,8 @@ CPU y desbloquear, un mapeo nuevo de la VRAM ve lo escrito.
    queda fuera del núcleo es IOKit puro; el núcleo sigue con sus 99 pruebas de host.
 3. ~~`nvga_ctl surf` (§4)~~ (escrito; falta pasarlo en la tarjeta).
 4. `NVGAResource`/`NVGAVidMemory` sobre el plano y registro como caché de dispositivo (§2, §3).
-5. Holds (PR #34) sobre el mismo user client, con `NVGA_HOLD_ARM_FD`.
+5. ~~Holds (PR #34) sobre el mismo user client, con `NVGA_HOLD_ARM_FD`~~ (incremento 2a, §8; falta `nvga_ctl hold` en
+   la tarjeta).
 
 ## 6. Incremento 1 (`kext/nvga_surf.cpp`)
 
@@ -212,3 +214,29 @@ en `+0x88` (lo crea la familia con `newVidMemory`) aunque la VRAM real sea la de
 Lo que hay que medir antes de fiarse: si la familia llama a `pageon` tras cada `pageoff` de un lock de CPU (o solo cuando
 la GPU vuelve a usar el recurso), y qué hace la ranura 78. Se puede ver sin Metal con `nvga_ctl surf` ampliado
 (`IOSurfaceLock` con una concesión viva) y los contadores de `nvga-slots`.
+
+## 8. Incremento 2a: holds y `NVGA_HOLD_ARM_FD`
+
+- **ABI 1.1.** `NVGA_HOLD_ARM_FD = 4` en `nvga_hold_req`: `sem_client` es el índice de la conexión RMT del llamante a la
+  que exportó su timeline, `sem_object` tiene que ser 0, `sem_index` y `value` como en `NVGA_HOLD_ARM`. El núcleo
+  comprueba que la conexión sea de la tarea (`fd_of_task`, lo mismo que `SURF_EXPORT`) antes de llamar al backend.
+- **RM.** `be_sem_ref_fd` importa el objeto con `NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD` en el cliente de NVGA, bajo
+  su subdevice (el padre de un semaphore surface), y pregunta su clase con `NV0000_CTRL_CMD_CLIENT_GET_HANDLE_INFO`
+  (`INDEX_CLASSID`). Si no es `NV_SEMAPHORE_SURFACE` (0xda) lo libera, escribe la clase en el log de NVGA y responde
+  `NVGA_ST_UNSUPPORTED`. Si lo es, sigue el mismo camino que `NVGA_HOLD_ARM` (`REF_MEMORY` y mapeo de la página del
+  índice), compartido en `sem_attach`. Así el primer K1 con NVGMetal dirá qué exporta el ICD para un timeline aunque no
+  sea un semaphore surface.
+- **Kext.** El user client sirve `NVGA_SEL_HOLD` (abrir, armar por handles o desde un fd, cancelar) bajo el lock de la
+  familia; el escritor se registra por pid. El barrido de planos ya no mira solo si hay holds: llama a `nvga_ready`, que
+  retira los que llegaron a su valor y abandona los caducados, y solo entonces suelta el plano. `CAPS` sigue sin anunciar
+  nada.
+- **Prueba sin Metal: `nvga_ctl hold`.** Un semaphore surface del propio proceso (memoria de sistema cacheada de 4 KiB:
+  el RM solo acepta memoria PCI, `sem_surf.c`) cuyos valores se ponen desde la CPU con
+  `NV_SEMAPHORE_SURFACE_CTRL_CMD_SET_VALUE`. Pasos: `HOLD OPEN` (no ready); `ARM` con los handles del proceso (valor 5):
+  con 4 sigue armado, con 5 ready y retirado; `ARM_FD` desde una conexión con el semaphore surface exportado (valor 7);
+  `ARM_FD` desde una conexión con la memoria exportada (rechazado, el hold sigue abierto); `CANCEL` (ready). Necesita lo
+  mismo que `surf` (NVGAccelerator con este incremento en la auxKC) y no usa sudo.
+- **Comprobado en la nube:** núcleo 109/109 y backend RM 86/86 (con el doble del RM que comprueba los parámetros exactos de
+  la exportación y la importación, el rechazo de una clase ajena y que el hueco queda libre), kext compilado contra las
+  cabeceras del kernel, `host_check.sh` PASS, `nvga_ctl` sin errores de sintaxis con stubs de los frameworks.
+- **Sin medir:** qué objeto exporta el ICD para un timeline `VkSemaphore` y si su semáforo es el índice 0 del surface.

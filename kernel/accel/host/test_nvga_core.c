@@ -24,7 +24,7 @@ struct fake {
     uint32_t next_mem, allocs, frees, shares, revokes, copies_on, copies_off, flips;
     uint32_t refuse_alloc, refuse_flip, last_flip_mem, last_flip_head;
     uint64_t sem[16];          /* semaphore values by sem_ref - 1 */
-    uint32_t sem_refs, sem_unrefs, exports, exported6;
+    uint32_t sem_refs, sem_unrefs, exports, exported6, sem_ref_fds;
 };
 static struct fake F;
 
@@ -36,6 +36,8 @@ static int f_owner(void *c, uint32_t cl, uint64_t task)
 { (void)c; return (cl == APP_CLIENT && task == TASK_APP) || (cl == WS_CLIENT && task == TASK_WS) || ((cl >> 8) == (APP_CLIENT >> 8) + 1 && task == TASK_OTHER); }
 static uint32_t f_copy(void *c, uint32_t m, uint64_t s, uint64_t b, int on) { (void)c; (void)m; (void)s; (void)b; if (on) F.copies_on++; else F.copies_off++; return 0; }
 static uint32_t f_sref(void *c, uint32_t cl, uint32_t o, uint32_t i, uint32_t *r) { (void)c; (void)cl; (void)o; if (i >= 16) return NVGA_ST_RM; *r = i + 1; F.sem_refs++; return 0; }
+static uint32_t f_sref_fd(void *c, int32_t fd, uint32_t i, uint32_t *r)
+{ (void)c; F.sem_ref_fds++; if (fd == 6) return NVGA_ST_UNSUPPORTED; if (i >= 16) return 0x65; *r = i + 1; F.sem_refs++; return 0; }
 static uint32_t f_sread(void *c, uint32_t r, uint64_t *v) { (void)c; *v = F.sem[r - 1]; return 0; }
 static void f_sunref(void *c, uint32_t r) { (void)c; (void)r; F.sem_unrefs++; }
 static uint32_t f_flip(void *c, uint32_t h, uint32_t m, const struct nvga_plane_desc *d)
@@ -51,7 +53,7 @@ static uint32_t f_export(void *c, uint32_t m, int32_t fd)
 static const struct nvga_backend BE = {
     .ctx = 0, .client = KCLIENT, .vram_alloc = f_alloc, .vram_free = f_free, .share = f_share, .client_of_task = f_owner,
     .fd_of_task = f_fd_owner, .export_fd = f_export, .copy = f_copy, .sem_ref = f_sref, .sem_read = f_sread,
-    .sem_unref = f_sunref, .flip = f_flip, .now_ns = f_now, .log = f_log };
+    .sem_unref = f_sunref, .sem_ref_fd = f_sref_fd, .flip = f_flip, .now_ns = f_now, .log = f_log };
 static const struct nvga_plane_desc D1080 = { 1920, 1080, 7680, 0x42475241u /* 'BGRA' */, 7680ull * 1080, NVGA_LAYOUT_PITCH, 0 };
 
 static struct nvga G;
@@ -176,6 +178,25 @@ static void test_holds(void)
     F.sem[2] = 9;  CHECK(!nvga_ready(&G, 4, 0));
     F.sem[2] = 10; CHECK(nvga_ready(&G, 4, 0));
     CHECK(F.sem_refs == 1 && F.sem_unrefs == 1);
+
+    /* armed from an exported timeline (NVGA_HOLD_ARM_FD): the RMT connection must be the caller's, sem_object 0 */
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 4 }; nvga_hold(&G, TASK_APP, APP_CLIENT, &h);
+    struct nvga_hold_req af = { .op = NVGA_HOLD_ARM_FD, .surface = 4, .hold = h.hold, .sem_client = 5, .sem_object = 1, .sem_index = 4, .value = 20 };
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &af); CHECK(af.status == NVGA_ST_INVALID);       /* sem_object is reserved */
+    af.sem_object = 0; af.sem_client = (uint32_t) -1;
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &af); CHECK(af.status == NVGA_ST_INVALID);       /* negative index */
+    af.sem_client = 9;
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &af); CHECK(af.status == NVGA_ST_NOT_OWNER);     /* not the caller's connection */
+    af.sem_client = 6;
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &af); CHECK(af.status == NVGA_ST_UNSUPPORTED);   /* not a semaphore surface */
+    af.sem_client = 5; af.sem_index = 20;
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &af); CHECK(af.status == NVGA_ST_RM);            /* the RM refused */
+    CHECK(F.sem_ref_fds == 2 && F.sem_refs == 1);   /* refused before the backend: never called */
+    af.sem_index = 4;
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &af); CHECK(af.status == NVGA_ST_OK && F.sem_refs == 2);
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &af); CHECK(af.status == NVGA_ST_INVALID);       /* armed twice */
+    F.sem[4] = 19; CHECK(!nvga_ready(&G, 4, 0));
+    F.sem[4] = 20; CHECK(nvga_ready(&G, 4, 0) && F.sem_unrefs == 2);
 
     /* opened and never armed: given up after the open timeout, not before */
     h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 4 }; nvga_hold(&G, TASK_APP, APP_CLIENT, &h);
