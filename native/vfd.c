@@ -3270,8 +3270,8 @@ static int alloc_discovery_xvres(struct object *o,struct nvg_rm_alloc *arg){
     if(rc){o->root_uncertain=1;return rc;}
     if(!q.status){
         r->xva[k].res_guest=arg->object;r->xva[k].res_native=q.object;
-        /* RM keeps the range: the same offset and size, limit = offset + size - 1, the same VA space */
-        if(p.offset!=in.offset||p.size!=in.size||p.limit!=in.offset+in.size-1||p.vaspace!=r->xva[k].native){
+        /* RM keeps the range: the same offset and size, the same VA space; virtual_mem.c returns limit = size - 1 */
+        if(p.offset!=in.offset||p.size!=in.size||p.limit!=in.size-1||p.vaspace!=r->xva[k].native){
             fprintf(stderr,"NVG_CUDA_RESERVE_MISMATCH offset=0x%llx size=0x%llx limit=0x%llx\n",
                     (unsigned long long)p.offset,(unsigned long long)p.size,(unsigned long long)p.limit);
             o->root_uncertain=1;return 5;
@@ -3279,7 +3279,7 @@ static int alloc_discovery_xvres(struct object *o,struct nvg_rm_alloc *arg){
         p.vaspace=in.vaspace;p.pad=p.pad2=0;
         memcpy((void*)(uintptr_t)arg->params,&p,sizeof(p));
         fprintf(stderr,"NVG_CUDA_RESERVE client=0x%x object=0x%x vaspace=0x%x range=0x%llx-0x%llx\n",r->handle,arg->object,
-                in.vaspace,(unsigned long long)p.offset,(unsigned long long)p.limit);
+                in.vaspace,(unsigned long long)p.offset,(unsigned long long)(p.offset+p.limit));
     }
     arg->status=q.status;return 0;
 }
