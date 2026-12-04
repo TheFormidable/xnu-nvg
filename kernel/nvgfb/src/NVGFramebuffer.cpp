@@ -63,6 +63,8 @@ class NVGFramebuffer : public IOFramebuffer {
     struct NvKmsKapiFunctionsTable fTable = {};
     IOCommandGate *fGate = nullptr;
     thread_call_t fHotplugCall = nullptr, fFlipCall = nullptr, fVblCall = nullptr, fSemCall = nullptr;
+    thread_call_t fDiagCall = nullptr;              /* K1 boot 10 (lit, HDMI 800x600 on the OSD, all black): scanout probe */
+    SInt64 fDiagVbl0 = 0;
     volatile bool fStopping = false;
     /* thread_call_cancel_wait is not a public KPI (the auxiliary collection refuses it): each scheduled call holds
      * a retain instead, dropped when it runs or when thread_call_cancel removes it, so the object outlives every
@@ -123,6 +125,9 @@ private:
     static IOReturn gSetMode(OSObject *o, void *mode, void *, void *, void *);
     static IOReturn gPower(OSObject *o, void *on, void *, void *, void *);
     static IOReturn gEdid(OSObject *o, void *args, void *, void *, void *);
+    static IOReturn gDiag(OSObject *o, void *, void *, void *, void *);
+    static void diagFire(thread_call_param_t p, thread_call_param_t);
+    void scanoutProbe(const char *when);
     bool fPMInit = false;
     void initForPM();
 
@@ -292,7 +297,8 @@ bool NVGFramebuffer::start(IOService *provider)
     fFlipCall = thread_call_allocate(flipFire, this);
     fVblCall = thread_call_allocate(vblFire, this);
     fSemCall = thread_call_allocate(semFire, this);
-    if (!fHotplugCall || !fFlipCall || !fVblCall || !fSemCall) return false;
+    fDiagCall = thread_call_allocate(diagFire, this);
+    if (!fHotplugCall || !fFlipCall || !fVblCall || !fSemCall || !fDiagCall) return false;
     fStartLock = IOLockAlloc();
     if (!fStartLock) return false;
     fWait = (args & NVGFB_ARG_WAIT) != 0;
@@ -346,7 +352,7 @@ void NVGFramebuffer::stop(IOService *provider)
         });
     }
     fHead = -1;
-    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall);
+    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall); uncall(fDiagCall);
 #if !NVGFB_KAPI_ABI_NULLMOTH
     fDisp = {};   /* NVGDisplay's pointers are valid only while we are attached to its nub */
 #endif
@@ -361,6 +367,7 @@ void NVGFramebuffer::free()
     if (fFlipCall) { thread_call_free(fFlipCall); fFlipCall = nullptr; }
     if (fVblCall) { thread_call_free(fVblCall); fVblCall = nullptr; }
     if (fSemCall) { thread_call_free(fSemCall); fSemCall = nullptr; }
+    if (fDiagCall) { thread_call_free(fDiagCall); fDiagCall = nullptr; }
     if (fAperture) { fAperture->release(); fAperture = nullptr; }
     if (fD) { IOFree(fD, sizeof *fD); fD = nullptr; }
     if (fStartLock) { IOLockFree(fStartLock); fStartLock = nullptr; }
@@ -653,11 +660,26 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
           di, fD->head, m->width, m->height, m->refresh_mhz / 1000, m->refresh_mhz % 1000, fD->buf[0].pitch, fD->buf[0].size);
     fHead = (SInt32)fD->head;
     fLit = true;
+    {
+        NvBool pending = NV_FALSE;
+        const NvBool ok = fTable.getFlipPendingStatus ?
+            fTable.getFlipPendingStatus(fD->dev, fD->head, NVKMS_KAPI_LAYER_PRIMARY_IDX, &pending) : NV_FALSE;
+        FBLOG("modeset reply: flipResult %d, primary surface %p (%ux%u in a %ux%u buffer, pitch %u), flip pending %d (query %d)",
+              (int)fD->reply.flipResult, fD->buf[0].surf, m->width, m->height, fD->buf[0].width, fD->buf[0].height,
+              fD->buf[0].pitch, (int)pending, (int)ok);
+    }
+    fDiagVbl0 = fVblCount;
     if (!fAperture && !publishAperture()) { FBLOG("no BAR1 range for the scanout: WindowServer cannot draw"); return kIOReturnNoResources; }
     if (realloc) clearFront();   /* new memory only: through the KAPI kernel mapping (bridge) or the aperture (target) */
     else FBLOG("same scanout buffer: aperture and contents kept");
     if (fTable.framebufferConsoleDisabled) fTable.framebufferConsoleDisabled(fD->dev);   /* GOP console no longer shown */
     vblankRegister();
+    if (fDiagCall && !fStopping) {   /* the same probe again 500 ms later: vblanks counted, flip state, readback */
+        uint64_t dl;
+        clock_interval_to_deadline(500, kMillisecondScale, &dl);
+        retain();
+        if (thread_call_enter_delayed(fDiagCall, dl)) release();
+    }
     return kIOReturnSuccess;
 }
 
@@ -683,6 +705,59 @@ void NVGFramebuffer::clearFront()
         bzero(va, (size_t)b->pitch * b->height);
     }
     if (map) map->release();
+    scanoutProbe("after draw");
+}
+
+/* Reads the front buffer back through a fresh CPU mapping of the published BAR1 range: if the CPU's writes reach
+ * VRAM, three probe points return what was drawn (pattern or zero) and a marker written to the buffer's last word
+ * reads back; 0xffffffff everywhere means the BAR1 read goes nowhere, other values mean another memory. Logs only. */
+void NVGFramebuffer::scanoutProbe(const char *when)
+{
+    struct nvgfb_buffer *b = &fD->buf[0];
+    const struct nvgfb_display *p = activeDisplay();
+    if (!fAperture || !p || fD->mode >= p->nmodes || !b->pitch) { FBLOG("probe %s: nothing to read", when); return; }
+    IOMemoryMap *map = fAperture->createMappingInTask(kernel_task, 0, kIOMapAnywhere | kIOMapWriteCombineCache);
+    if (!map) { FBLOG("probe %s: no CPU mapping of the aperture", when); return; }
+    volatile UInt32 *va = (volatile UInt32 *)map->getVirtualAddress();
+    const NvU32 w = p->modes[fD->mode].width, h = p->modes[fD->mode].height;
+    const bool pat = (nvgfbArgs() & NVGFB_ARG_PATTERN) != 0;
+    const NvU32 px[3][2] = { { w / 16, h / 6 }, { w / 2, h / 3 }, { w / 2, (h * 5) / 6 } };
+    UInt32 got[3], want[3];
+    for (int i = 0; i < 3; i++) {
+        got[i] = va[((NvU64)px[i][1] * b->pitch) / 4 + px[i][0]];
+        want[i] = pat ? nvgfb_pattern_pixel(px[i][0], px[i][1], w, h) : 0;
+    }
+    const NvU64 last = (b->size / 4) - 1;   /* past the visible rectangle when the mode is smaller than the buffer */
+    const UInt32 old = va[last];
+    va[last] = 0x5a17c0deu;
+    __asm__ volatile("mfence" ::: "memory");
+    const UInt32 back = va[last];
+    va[last] = old;
+    FBLOG("probe %s: vblanks +%lld, (%u,%u) 0x%08x/0x%08x, (%u,%u) 0x%08x/0x%08x, (%u,%u) 0x%08x/0x%08x, marker 0x%08x (was 0x%08x)",
+          when, (long long)(fVblCount - fDiagVbl0),
+          px[0][0], px[0][1], got[0], want[0], px[1][0], px[1][1], got[1], want[1], px[2][0], px[2][1], got[2], want[2],
+          back, old);
+    map->release();
+}
+
+void NVGFramebuffer::diagFire(thread_call_param_t p, thread_call_param_t)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)p;
+    if (!fb->fStopping && fb->fGate) fb->fGate->runAction(gDiag);
+    fb->release();
+}
+
+IOReturn NVGFramebuffer::gDiag(OSObject *o, void *, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    if (fb->fStopping || !fb->fLit) return kIOReturnSuccess;
+    NvBool pending = NV_FALSE;
+    const NvBool ok = fb->fTable.getFlipPendingStatus ?
+        fb->fTable.getFlipPendingStatus(fb->fD->dev, fb->fD->head, NVKMS_KAPI_LAYER_PRIMARY_IDX, &pending) : NV_FALSE;
+    FBLOG("500 ms after modeset: head %u flip pending %d (query %d), flips completed %llu", fb->fD->head, (int)pending,
+          (int)ok, (unsigned long long)fb->fD->flip.completed);
+    fb->scanoutProbe("+500 ms");
+    return kIOReturnSuccess;
 }
 
 bool NVGFramebuffer::publishAperture()
