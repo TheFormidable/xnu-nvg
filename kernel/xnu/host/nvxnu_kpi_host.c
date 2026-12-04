@@ -527,6 +527,24 @@ void nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[20
 }
 
 int nvxnu_kpi_k1_level(void) { return nvxnu_host_k1_level; }
+
+/* D-K32 fixtures: the bridge's configuration space, the ranges other devices use, the boot-arg. */
+unsigned char nvxnu_host_bridge_cfg[4096];
+int nvxnu_host_has_bridge;
+unsigned long long nvxnu_host_used_base[4], nvxnu_host_used_size[4];
+unsigned long long nvxnu_host_bar1_base;
+void *nvxnu_kpi_pci_upstream_bridge(void *os_device) { (void)os_device; return nvxnu_host_has_bridge ? nvxnu_host_bridge_cfg : NULL; }
+int nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base, unsigned long long size)
+{
+    int i, n = 0;
+    (void)os_device;
+    for (i = 0; i < 4; i++)
+        if (nvxnu_host_used_size[i] && nvxnu_host_used_base[i] < base + size && base < nvxnu_host_used_base[i] + nvxnu_host_used_size[i])
+            n++;
+    return n;
+}
+unsigned long long nvxnu_kpi_k1_bar1_base(void) { return nvxnu_host_bar1_base; }
+unsigned int nvxnu_kpi_cpu_phys_bits(void) { return 48; }
 int nvxnu_host_k1_flr;
 int nvxnu_kpi_k1_flr_on_failure(void) { return nvxnu_host_k1_level >= 1 && nvxnu_host_k1_flr == 1; }
 

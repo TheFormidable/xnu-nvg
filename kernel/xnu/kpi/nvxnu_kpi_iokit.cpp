@@ -623,6 +623,54 @@ extern "C" int nvxnu_kpi_pci_flr(void *os_device)
     return rc;
 }
 
+/* D-K32: the GPU's IOPCIDevice is published by an IOPCI2PCIBridge whose own provider is the bridge's IOPCIDevice. */
+extern "C" void *nvxnu_kpi_pci_upstream_bridge(void *os_device)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+    IORegistryEntry *p;
+
+    if (d == NULL || (p = d->getParentEntry(gIOServicePlane)) == NULL ||
+        (p = p->getParentEntry(gIOServicePlane)) == NULL)
+        return NULL;
+    return OSDynamicCast(IOPCIDevice, p);
+}
+
+extern "C" int nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base, unsigned long long size)
+{
+    OSDictionary *match = IOService::serviceMatching("IOPCIDevice");
+    OSIterator *it;
+    OSObject *o;
+    int n = 0;
+
+    if (match == NULL)
+        return -1;
+    it = IOService::getMatchingServices(match);
+    match->release();
+    if (it == NULL)
+        return -1;
+    while ((o = it->getNextObject()) != NULL) {
+        IOPCIDevice *d = OSDynamicCast(IOPCIDevice, o);
+        unsigned int i, count;
+
+        if (d == NULL || d == (IOPCIDevice *)os_device)
+            continue;
+        count = d->getDeviceMemoryCount();
+        for (i = 0; i < count; i++) {
+            IODeviceMemory *m = d->getDeviceMemoryWithIndex(i);
+            unsigned long long p, l;
+
+            if (m == NULL)
+                continue;
+            p = m->getPhysicalAddress();
+            l = m->getLength();
+            if (l != 0 && p < base + size && base < p + l)
+                n++;
+        }
+    }
+    it->release();
+    return n;
+}
+
 /* D-K13: each interrupt gets a work loop of its own, and its handler runs there, a kernel thread, with the source
  * masked while it runs (IOInterruptEventSource). */
 struct nvxnu_irq {

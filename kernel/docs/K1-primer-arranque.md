@@ -340,3 +340,25 @@ NullMoth, la única configuración probada en esta tarjeta, agranda BAR1 a 8 GiB
   lo deja el firmware.
 - Si eso no basta (BIOS sin Resizable BAR), el siguiente paso es que NVGRM redimensione BAR1 él mismo con esa
   capacidad, antes de iniciar el RM, como hace `nv_resize_pcie_bars()` en Linux.
+
+### D-K32. NVGRM redimensiona y coloca BAR1
+
+El firmware deja BAR1 en 64 MiB (la capacidad ReBAR de la 5050, en 0x134, ofrece de 64 MiB a 8 GiB: máscara 0x3fc0)
+y macOS lo mantiene ahí, debajo de la pantalla de arranque. En el arranque normal, NullMoth lo agranda a 8 GiB y lo
+mueve a 0x7c00000000, con BAR3 en 0x7e00000000 y la ventana prefetchable del root port alrededor (su log del
+2026-12-04 16:35Z; la ventana de 64 bits del host bridge llega a 0x7fffffffff). Linux haría lo mismo con
+`nv_resize_pcie_bars()` y el núcleo PCI. En macOS nadie lo hace, así que lo hace la capa, escrito desde la
+especificación PCIe:
+
+- Solo con `xnvgbar1=<base>` en un arranque K1 (`k1_usb.sh … --with "xnvgbar1=0x7c00000000"`).
+- En la sonda, antes de mapear nada: con la decodificación de memoria apagada, tamaño de BAR1 al mayor que ofrece la
+  tarjeta hasta 8 GiB, BAR1 a `base`, cada otro BAR prefetchable de 64 bits detrás (alineado a su tamaño) y la
+  ventana prefetchable del puente de arriba alrededor de ellos. Luego se comprueba la lectura; si no se aplicó, se
+  vuelve a escribir todo lo anterior.
+- Se niega sin escribir nada si: no hay puente tipo 1 arriba, BAR1 no es redimensionable de 64 bits prefetchable,
+  `base` no está alineada o no está por encima de 4 GiB, el rango pasa de los bits de dirección de la CPU, otro
+  dispositivo PCI tiene memoria en el rango nuevo o en la ventana vieja del puente.
+- Tras un FLR (xnvgflr) se vuelven a escribir el tamaño y las direcciones.
+- La consola GOP queda fuera de BAR1 (como en NullMoth): lo que macOS siga escribiendo en 0x840000000 ya no llega a la
+  tarjeta. D-K30 lo registrará como "not this GPU's console".
+- Migas `bar1-placed` / `bar1-left` y líneas `NVRM: BAR1 placement…` en el log.

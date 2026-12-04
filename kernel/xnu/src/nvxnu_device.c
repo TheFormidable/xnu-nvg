@@ -208,6 +208,18 @@ static void trigger_flr_if_requested(nvxnu_gpu_t *g)
  * has the same window (request_firmware before the root file system) and loads such modules from the initramfs. Here,
  * during the first minutes of the boot only, an open waits until the firmware file can be found, outside every RM
  * lock, then starts the adapter as usual. After that window, or once the file is there, nothing waits. */
+/* K1 (D-K32): with xnvgbar1=<base>, BAR1 is resized and placed before anything maps it (nvxnu_pci_place_bar1). */
+static void place_bar1(void *os_device, struct nvxnu_pci_info *pi)
+{
+    unsigned long long base = nvxnu_kpi_k1_bar1_base();
+    int rc;
+
+    if (base == 0)
+        return;
+    rc = nvxnu_pci_place_bar1(os_device, nvxnu_kpi_pci_upstream_bridge(os_device), pi, base, nvxnu_kpi_cpu_phys_bits());
+    nvxnu_kpi_crumb(rc == 1 ? "bar1-placed" : "bar1-left", rc);
+}
+
 /* K1 (D-K31): BAR1's size and what Resizable BAR offers, once per probe, read only (see nvxnu_pci_rebar). */
 static void report_bar1(nv_state_t *nv, void *os_device)
 {
@@ -542,6 +554,7 @@ void *nvxnu_device_probe(void *os_device)
     }
     if (!validate_bars(&pi, NV_TRUE))
         goto failed;
+    place_bar1(os_device, &pi);
 
     if (os_alloc_mem((void **)&g, sizeof(*g)) != NV_OK) {
         nv_printf(NV_DBG_ERRORS, "NVRM: failed to allocate memory\n");
