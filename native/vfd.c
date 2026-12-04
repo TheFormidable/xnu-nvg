@@ -3780,13 +3780,23 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
      * such vkCreateImage with VK_ERROR_OUT_OF_DEVICE_MEMORY, sparse probe
      * 2026-12-04). Both or neither, bounded by the Vulkan 2D image limit. */
     int dims=kind==4&&(in->type==1||in->type==2)&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
-    if((kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0)||in->numa||in->format||in->compr||in->zcull||
-       ((in->width||in->height)&&!dims)||in->address||in->ctag||in->offset||in->limit)return 95;
-    if(sparse&&(!in->range_end||root_guest_used(r,in->memory)||root_native_used(r,in->memory)))return 22;
+    /* Every refusal names its check (NVG_HEAP_EXTRA_REFUSED): sparse2-extra (2026-12-04) had a 512x512 RGBA8 sparse
+     * image refused with 95 here while the sparse probe's passed, and the line did not say which check it was. */
+#define NVG_EXTRA_REFUSE(rc_,why_) do{fprintf(stderr,"NVG_HEAP_EXTRA_REFUSED rc=%d kind=%d reason=%s vaspace=0x%x va_guest=0x%x va_native=%s legacy_native=%s va_base=0x%llx va_limit=0x%llx\n",\
+        (rc_),kind,(why_),arg->vaspace,r->va_guest,r->va_native?"yes":"no",r->legacy_native?"yes":"no",(unsigned long long)r->va_base,(unsigned long long)r->va_limit);return (rc_);}while(0)
+    if(kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0)NVG_EXTRA_REFUSE(95,"type_attr");
+    if(in->numa||in->format||in->compr||in->zcull||in->address||in->ctag||in->offset||in->limit)NVG_EXTRA_REFUSE(95,"field");
+    if((in->width||in->height)&&!dims)NVG_EXTRA_REFUSE(95,"extent");
+    if(sparse&&!in->range_end)NVG_EXTRA_REFUSE(22,"no_range_end");
+    if(sparse&&(root_guest_used(r,in->memory)||root_native_used(r,in->memory)))NVG_EXTRA_REFUSE(22,"name_in_use");
     if(virt){
-        if((!sparse&&in->owner!=r->handle)||!r->va_native||!r->legacy_native||arg->vaspace!=r->va_guest)return 95;
-        if((in->range_begin||in->range_end)&&(in->range_begin<r->va_base||in->range_end>r->va_limit||in->range_end<in->range_begin||in->range_end-in->range_begin<in->size-1))return 95;
+        if(!sparse&&in->owner!=r->handle)NVG_EXTRA_REFUSE(95,"owner");
+        if(!r->va_native)NVG_EXTRA_REFUSE(95,"no_vaspace");
+        if(!r->legacy_native)NVG_EXTRA_REFUSE(95,"no_legacy_virtual");
+        if(arg->vaspace!=r->va_guest)NVG_EXTRA_REFUSE(95,"other_vaspace");
+        if((in->range_begin||in->range_end)&&(in->range_begin<r->va_base||in->range_end>r->va_limit||in->range_end<in->range_begin||in->range_end-in->range_begin<in->size-1))NVG_EXTRA_REFUSE(95,"range");
     }else if(arg->vaspace||in->range_begin||(in->range_end&&!icd_heap_profile(in))||root_guest_used(r,in->memory)||root_native_used(r,in->memory))return 22;
+#undef NVG_EXTRA_REFUSE
     if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))return 12;
     unsigned k=0;for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
     if(k==DISCOVERY_HEAP_EXTRA_MAX)return 28;
