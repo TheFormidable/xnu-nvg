@@ -180,13 +180,28 @@ static void release_irq(nvxnu_gpu_t *g)
     g->nv.flags &= ~NV_FLAG_USES_MSI;
 }
 
-static void trigger_flr_if_requested(nv_state_t *nv)
+/* nv.c: the RM asks for an FLR (NV_FLAG_TRIGGER_FLR, GB10B and GB10C only in 620.70.06) after a failed start or a
+ * shutdown, and the OS layer resets the function. */
+static void trigger_flr_if_requested(nvxnu_gpu_t *g)
 {
+    nv_state_t *nv = &g->nv;
+
     if (nv->flags & NV_FLAG_TRIGGER_FLR) {
-        nv_printf(NV_DBG_ERRORS, "NVRM: FLR not supported by the device!\n");
+        if (g->os_device != NULL) {
+            nv_printf(NV_DBG_INFO, "NVRM: Trigger FLR!\n");
+            os_pci_trigger_flr(g->os_device);
+        } else {
+            nv_printf(NV_DBG_ERRORS, "NVRM: FLR not supported by the device!\n");
+        }
         nv->flags &= ~NV_FLAG_TRIGGER_FLR;
     }
 }
+
+/* K1 (D-K25): on the first K1 boot a start failed after the GSP-RM had booted, and RmShutdownAdapter, which unloads
+ * the GSP only after GPU state init (gpuStateDestroy), left WPR2 up: every later open in that boot failed with
+ * "unexpected WPR2 already up" until a reboot. Linux behaves the same, and only resets the function when the RM asks.
+ * xnvgflr=1 (K1 boots only) asks for it after every failed rm_init_adapter, so the next open finds the GPU reset:
+ * nvxnu_kpi_k1_flr_on_failure, read in start_device below. */
 
 /* --- start and stop: rm_init_adapter and its interrupt ------------------------------------------------------- */
 
@@ -230,6 +245,8 @@ static int start_device(nvxnu_gpu_t *g)
     if (!rm_init_adapter(NULL, nv)) {
         NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "rm_init_adapter failed, device minor number %u\n", g->minor);
         nvxnu_kpi_crumb("gpu-init-failed", g->minor);
+        if (nvxnu_kpi_k1_flr_on_failure())
+            nv->flags |= NV_FLAG_TRIGGER_FLR;
         rc = -NVXNU_EIO;
         goto failed;
     }
@@ -243,7 +260,7 @@ static int start_device(nvxnu_gpu_t *g)
 failed:
     if (!persistent)
         release_irq(g);
-    trigger_flr_if_requested(nv);
+    trigger_flr_if_requested(g);
     rm_unref_dynamic_power(NULL, nv, persistent ? NV_DYNAMIC_PM_FINE : NV_DYNAMIC_PM_COARSE);
     return rc;
 }
@@ -254,7 +271,7 @@ static void shutdown_adapter(nvxnu_gpu_t *g)
     rm_disable_adapter(NULL, &g->nv);
     release_irq(g);
     rm_shutdown_adapter(NULL, &g->nv);
-    trigger_flr_if_requested(&g->nv);
+    trigger_flr_if_requested(g);
 }
 
 static void stop_device(nvxnu_gpu_t *g)

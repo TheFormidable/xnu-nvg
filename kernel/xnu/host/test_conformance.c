@@ -14,6 +14,7 @@
 #include <unistd.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 extern char nvxnu_host_log[];
 extern size_t nvxnu_host_log_len;
@@ -120,6 +121,15 @@ static void *sema_holder;
 static void *up_later(void *arg) { (void)arg; nvxnu_kpi_sleep_ms(20); os_release_semaphore(sema_holder); return NULL; }
 static os_wait_queue *wq;
 static void *wake_later(void *arg) { (void)arg; nvxnu_kpi_sleep_ms(20); os_wake_up(wq); return NULL; }
+
+struct cancel_wait { nvxnu_file_t *f; int r; };
+static void *cancel_waiter(void *arg)
+{
+    struct cancel_wait *cw = arg;
+
+    cw->r = nvxnu_file_wait_event(cw->f, 30000000000ull);
+    return NULL;
+}
 
 int main(void)
 {
@@ -367,6 +377,25 @@ int main(void)
         nv_post_event(&ev, 0x24, 0, 0, 0, NV_FALSE);
         EXPECT(nv_get_event(&f->nvfp, &got, &pending), NV_ERR_GENERIC);  /* dataless: nothing to read */
         CHECK(nvxnu_file_wait_event(f, 5000000) == 0, "dataless event wakes the waiter");
+        {   /* the RMT close wakes a thread blocked in an event wait at once (K1 boot, 2026-12-04) */
+            pthread_t th;
+            struct cancel_wait cw = { .f = f, .r = -1 };
+            struct timespec a, b;
+
+            clock_gettime(CLOCK_MONOTONIC, &a);
+            pthread_create(&th, NULL, cancel_waiter, &cw);
+            usleep(50000);
+            nvxnu_file_cancel_waits(f);
+            pthread_join(th, NULL);
+            clock_gettime(CLOCK_MONOTONIC, &b);
+            CHECK(cw.r == 1, "a blocked wait returns interrupted when the connection closes");
+            CHECK(b.tv_sec - a.tv_sec < 5, "and long before its 30 s timeout");
+            CHECK(nvxnu_file_wait_event(f, 30000000000ull) == 1, "later waits return at once");
+            nv_post_event(&ev, 0x25, 1, 2, 3, NV_TRUE);
+            CHECK(nvxnu_file_wait_event(f, 30000000000ull) == 0, "a queued event is still delivered");
+            EXPECT(nv_get_event(&f->nvfp, &got, &pending), NV_OK);
+            CHECK(got.hObject == 0x25, "the event survives the close");
+        }
         CHECK(nv_acquire_file_va(&f->nvfp, NV_TRUE) == &f->file_mapping_list, "file va list");
         nv_release_file_va(&f->nvfp, NV_TRUE);
         nvxnu_file_close(f);

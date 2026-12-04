@@ -468,6 +468,12 @@ int nvxnu_rmt_event_wait(void *conn, unsigned long long timeout_ns)
     return nvxnu_file_wait_event(conn, timeout_ns);
 }
 
+void nvxnu_rmt_cancel_waits(void *conn)
+{
+    if (conn != NULL)
+        nvxnu_file_cancel_waits(conn);
+}
+
 /* --- R5: process mappings (nvidia_mmap_helper) ------------------------------------------------------------------- */
 
 #define NVXNU_MAP_MAX_RANGES 4096u  /* 16 MiB of scattered 4 KiB pages; contiguous runs take one range */

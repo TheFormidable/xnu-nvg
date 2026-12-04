@@ -51,6 +51,8 @@ int   nvxnu_rmt_index(void *conn);  /* R4: the index the RM knows the connection
 int   nvxnu_rmt_ioctl(void *conn, unsigned int escape, void *arg, unsigned int size);
 /* R7: 0 an event is queued, 1 interrupted, 2 timed out. */
 int   nvxnu_rmt_event_wait(void *conn, unsigned long long timeout_ns);
+/* Close: every event wait on the connection returns 1 (interrupted) now and from then on. */
+void  nvxnu_rmt_cancel_waits(void *conn);
 
 /* R5 (K0f, fourth slice): what the connection's latest NV_ESC_RM_MAP_MEMORY asked to map, as Linux's mmap of that
  * file takes it: physical ranges (BAR memory on a GPU connection, the allocation's pages on a control one), their

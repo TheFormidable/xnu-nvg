@@ -336,6 +336,14 @@ int nvxnu_kpi_pci_enable(void *os_device)
 
 void nvxnu_kpi_pci_set_master(void *os_device, int on) { (void)os_device; nvxnu_host_pci_master = on; }
 
+int nvxnu_host_pci_flr_count, nvxnu_host_pci_flr_result;
+int nvxnu_kpi_pci_flr(void *os_device)
+{
+    (void)os_device;
+    nvxnu_host_pci_flr_count++;
+    return nvxnu_host_pci_flr_result;
+}
+
 /* Interrupts: no hardware raises them; nvxnu_host_irq_fire runs the handler on the calling thread the way the work
  * loop would, once enabled. Attach fails when the test says the device has no interrupt. */
 struct host_irq { void (*handler)(void *); void *arg; int enabled; };
@@ -495,6 +503,8 @@ void nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[20
 }
 
 int nvxnu_kpi_k1_level(void) { return nvxnu_host_k1_level; }
+int nvxnu_host_k1_flr;
+int nvxnu_kpi_k1_flr_on_failure(void) { return nvxnu_host_k1_level >= 1 && nvxnu_host_k1_flr == 1; }
 
 void nvxnu_kpi_crumb(const char *stage, long long value)
 {

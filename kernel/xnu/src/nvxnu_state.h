@@ -60,6 +60,7 @@ typedef struct nvxnu_file {
     void               *fp_lock;    /* kpi spin lock, taken with interrupts disabled (nv_post_event may be atomic) */
     nvxnu_event_node_t *event_head, *event_tail;
     NvBool              dataless_event_pending;
+    NvBool              waits_cancelled;  /* the connection is closing: event waits return "interrupted" */
 
     void               *file_va_lock;  /* rwlock, as nvlfp->fileVaLock, guarding file_mapping_list */
     nv_alloc_mapping_list_node_t *file_mapping_list;
@@ -94,6 +95,7 @@ void      nvxnu_file_set_owner(nvxnu_file_t *file, void *task);
 void      nvxnu_file_client_add(nvxnu_file_t *file, NvU32 hClient);
 void      nvxnu_file_client_remove(nvxnu_file_t *file, NvU32 hClient);
 NvU32     nvxnu_file_clients(nvxnu_file_t *file, NvU32 *out, NvU32 max);  /* a copy; the count copied */
+void      nvxnu_file_cancel_waits(nvxnu_file_t *file);  /* wakes every event wait, now and later; thread context */
 int       nvxnu_file_client_owner(NvU32 hClient, NvS32 *id, void **task, unsigned int *pid);
 int       nvxnu_file_conn_owner(NvS32 id, void **task, unsigned int *pid);
 /* K0f: the published GPUs, for the control device's escapes. Thread context. */

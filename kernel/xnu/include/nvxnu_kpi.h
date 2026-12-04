@@ -150,6 +150,11 @@ struct nvxnu_pci_info {
 int   nvxnu_kpi_pci_info(void *os_device, struct nvxnu_pci_info *info);  /* thread context; 0 ok */
 int   nvxnu_kpi_pci_enable(void *os_device);                  /* memory decoding on; 0 ok */
 void  nvxnu_kpi_pci_set_master(void *os_device, int on);      /* bus mastering */
+/* A PCIe function level reset, as Linux's pcie_reset_flr between pci_save_state and pci_restore_state: waits for
+ * pending transactions, sets Initiate FLR, waits 100 ms and until configuration space answers again, then restores
+ * the saved configuration. 0 done; -1 the function has no FLR capability; -2 it did not come back within 1 s (the
+ * configuration is restored anyway). Thread context, no interrupt attached. */
+int   nvxnu_kpi_pci_flr(void *os_device);
 
 /* --- interrupts (D-K13): the handler runs on the device's own work loop, a kernel thread, with the source masked
  * until it returns. Attach prefers one MSI vector when want_msi and the device has one, else the line interrupt;
@@ -182,6 +187,8 @@ void  nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[2
 /* xnvg=<level> in boot-args: 0 or absent, the kext stays inert (no module start, no match); 1, it claims the GPU
  * and probes it, and the GPU is initialised on the first open of a GPU connection, never during boot. */
 int   nvxnu_kpi_k1_level(void);
+/* xnvgflr=1 (D-K25): reset the GPU function after a start that failed. Read only when xnvg is 1 or more. */
+int   nvxnu_kpi_k1_flr_on_failure(void);
 /* One step reached: logged, kept as the service's "xnvg-crumb" property and, with xnvgcrumb=1, written to NVRAM
  * (xnvg-crumb) and synced at once, so the last step before a hang survives the reset. Thread context. */
 void  nvxnu_kpi_crumb(const char *stage, long long value);
