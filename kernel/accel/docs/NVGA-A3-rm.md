@@ -1,0 +1,88 @@
+# NVGA fase A3: el lado RM de NVGAccelerator sobre NVGRM
+
+Estado: escrito y probado en la nube (backend contra las cabeceras de NVIDIA 620.70.06, 45/45). Falta compilarlo en el
+Mac y probarlo en la tarjeta en un arranque K1. **Nada de esta fase está validado físicamente todavía.**
+
+## 1. Qué se añade
+
+- **`rm/nvga_rm.{h,c}`: el backend del núcleo nvga sobre el RM de NVIDIA dentro de XnuNvgRM.** Usa la tabla
+  `nvgRmPointers` (D-K24 de NVGRM, `rm/nvg_rm_ptrs.h`, copia de la cabecera de NVGRM). Toda llamada al RM pasa por las
+  rm ops que NVGRM entrega (`rm_kernel_rmapi_op`), en el hilo de quien llama, como hace NVKMS
+  (`nvkms-rmapi-dgpu.c`).
+  - **Apertura:** comprueba la versión ("620.70.06") y el ABI de la tabla; `get_rm_ops`; `alloc_stack`;
+    `enumerate_gpus` y elige la GPU por su ubicación PCI; `open_gpu` (devuelve 0 si va bien, como `nvidia_dev_get`);
+    cliente `NV01_ROOT` propio de NVGA; `NV0000_CTRL_CMD_GPU_GET_ID_INFO_V2`; `NV01_DEVICE_0` y `NV20_SUBDEVICE_0`.
+    Si algo falla, se deshace todo lo creado.
+  - **VRAM:** `NV01_MEMORY_LOCAL_USER` bajo el device, tipo IMAGE, pitch, VIDMEM, no contigua, `NO_SCANOUT`,
+    `GPU_CACHEABLE_NO`, redondeada a 64 KiB. Son los atributos de la memoria offscreen de NVKMS KAPI
+    (`nvKmsKapiAllocateVideoMemory`). Block linear se rechaza (NVGA-D6).
+  - **Concesión (zero-copy):** `NV04_SHARE` con la política `RS_SHARE_TYPE_CLIENT` y solo el derecho `DUP_OBJECT` para
+    el cliente del proceso; el revoke es la misma política con `RS_SHARE_ACTION_FLAG_REVOKE`.
+  - **Propiedad:** `client_owner` y `conn_owner` de la tabla de NVGRM. Un cliente que no es del proceso que llama, o que
+    NVGRM no puede atribuir (-E2BIG), se rechaza antes de cualquier llamada al RM.
+  - **Page-on / page-off:** mapeos BAR1 del kernel (`NV04_MAP_MEMORY` sobre el subdevice) de **16 MiB como máximo**,
+    copia y `NV04_UNMAP_MEMORY` en cada trozo. La RTX 5050 de Isaac tiene BAR1 de 64 MiB sin ReBAR (K1, `pci.txt`) y la
+    consola del firmware ocupa 8,4 MiB de él. Si un mapeo falla a mitad, se devuelve el error y no queda ningún mapeo.
+  - **Pendiente (devuelve `NV_ERR_NOT_SUPPORTED`):** export a descriptor (punto 2 de NVGRM), holds sobre semáforos (A4)
+    y flips (A5).
+- **`rm/host/`: prueba en la nube** contra un doble de las rm ops que registra cada llamada (solo en la prueba; el kext
+  habla siempre con el RM real). Cubre la negociación de versión, la elección de GPU, los atributos de la VRAM, la
+  política de share y revoke, la propiedad, los trozos de 16+16+8 MiB con los datos de ida y vuelta, el fallo de un
+  mapeo a mitad, todos los caminos de error de la apertura y una concesión completa a través del núcleo nvga. Con ASan y
+  UBSan. **45/45.** En CI se descargan solo las cabeceras de `NVIDIA/open-gpu-kernel-modules` en la etiqueta 620.70.06
+  (clon parcial, 26 MB).
+- **`control/`: NVGAControl.kext (A3a) y `nvga_ctl`,** para probar todo lo anterior en la tarjeta sin WindowServer.
+
+## 2. Por qué NVGAControl va aparte (A3a)
+
+NVGAccelerator depende de IOAcceleratorFamily2 e IOGraphicsFamily, que están en el System KC. OpenCore solo inyecta en
+el Boot KC, así que NVGAccelerator solo puede ir en el auxKC del disco interno (D-A11), y eso necesita el visto bueno de
+Isaac. NVGAControl no:
+
+- depende solo de los KPI del kernel e IOPCIFamily, que están en el Boot KC, así que **OpenCore lo inyecta desde el
+  stick K1 junto a XnuNvgRM**, sin tocar el disco interno;
+- su proveedor es **XnuNvgRM** (`IOProviderClass`), que solo se registra cuando el RM de NVIDIA ya funciona en la
+  tarjeta. En el arranque normal no hay nada con qué emparejar. Además exige el boot-arg `nvga=1`;
+- **no abre la GPU al arrancar.** Solo pide la tabla `nvgRmPointers`. El lado RM de NVGA se abre en el primer
+  SELFTEST, cuando la escalera K1 y NVGDisplay ya han hecho lo suyo. Si la apertura falla, se informa con el estado
+  del RM y se reintenta en el siguiente SELFTEST;
+- nunca se registra como IOAccelerator: WindowServer, IOSurface y Metal no lo ven;
+- su user client (`NVGA_UC_CONTROL`, solo administradores) sirve `NVGA_SEL_CAPS` (sin anunciar ninguna capacidad:
+  `caps = 0` hasta que se valide) y dos selectores de prueba (`control/nvga_selftest.h`).
+
+## 3. Qué comprueba `nvga_ctl selftest [MiB]` en la tarjeta
+
+Por defecto, 40 MiB: dos ventanas BAR1 completas y una parcial.
+
+1. CAPS de NVGAControl.
+2. **Apertura del RM de NVGA** (cliente, device instance, gpu id).
+3. Un cliente RM del propio proceso por su conexión XnuNvgRMT de control, como hace libnvidia en Linux:
+   `ATTACH_GPUS_TO_FD`, `NV01_ROOT_CLIENT` y `NV01_DEVICE_0`.
+4. **SELFTEST:**
+   - VRAM de NVGA;
+   - page-on y page-off por BAR1, con tiempos y MiB/s;
+   - comparación byte a byte;
+   - concesión de un plano al cliente del proceso, con la propiedad comprobada por NVGRM;
+   - concesión a un cliente ajeno, que debe rechazarse con `NVGA_ST_NOT_OWNER`.
+5. **DUP de la memoria de NVGA en el device del proceso** (`NV04_DUP_OBJECT`). Es el import que harán WindowServer y
+   Metal: la prueba física del camino zero-copy. Después se libera el DUP.
+6. **SELFTEST_END** (revoke y free). Un segundo DUP debe ser rechazado.
+
+`nvga_ctl` termina con 0 solo si todos los pasos pasan. Cada estado viene del RM o del núcleo; no se inventa ninguno.
+
+## 4. Corrección de A2
+
+`kext/build_kext.sh` de A2 enlazaba NVGAccelerator sin `kmod_info`: el binario del lote del Mac (`nvga-a2-mac2.tgz`) no
+tiene ese símbolo, así que el kext no habría podido cargarse. Ahora los dos builds generan `kmod_info` como Xcode para un
+kext C++ (`_realmain = _antimain = 0`, `_start`/`_stop` de libkmodc++) y comprueban que está.
+
+## 5. Lo que falta para la prueba física
+
+- **Lote del Mac (solo compilar):** `kernel/accel/control/build_kext.sh ~/nullmoth-claude/deps/ogkm620 OUT`. Compila el
+  núcleo, el backend y el kext, y comprueba con kmutil (libraries y print-diagnostics) que no hay símbolos sin resolver,
+  globales que choquen con el kernel (D-K23), instrucciones FPU/SSE ni marcos de pila grandes. También compila
+  `nvga_ctl` y vuelve a compilar NVGAccelerator A2 con `kmod_info`.
+- **Arranque K1 con la GPU abierta** (la escalera L2 de NVGRM tiene que pasar primero). NVGAControl se inyecta desde el
+  stick después de XnuNvgRM (hace falta una opción `--nvga DIR` en `kernel/k1/k1_usb.sh`, que es de NVGRM) y se añade
+  `nvga=1` a los boot-args. Después, por la sesión remota y sin Isaac: `sudo nvga_ctl selftest`.
+- La prueba no necesita reiniciar: se puede repetir sin reiniciar.

@@ -1,0 +1,227 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Host test of nvga_rm.c (NVGA A3) against a recording double of the RM ops (test only: the kext always talks to
+ * NVGRM's real rm_kernel_rmapi_op). Checks the exact RMAPI parameters NVGA sends, the chunked BAR1 page-on/off,
+ * ownership through the nvgRmPointers table, the unwinding of every failure, and one grant end to end through the
+ * nvga core.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "nvga_rm.h"
+#include "nvtypes.h"
+#include "nvstatus.h"
+#include "nvos.h"
+#include "nvmisc.h"
+#include "rs_access.h"
+#include "class/cl0000.h"
+#include "class/cl0040.h"
+#include "class/cl0080.h"
+#include "class/cl2080.h"
+#include "ctrl/ctrl0000/ctrl0000gpu.h"
+#include "nv-kernel-rmapi-ops.h"
+#include "nv-modeset-interface.h"
+
+static int fails, checks;
+#define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #c); } } while (0)
+
+/* ---- the double ---- */
+#define KCLIENT 0xc1d00042u
+#define GPU_ID  0x2d83u
+static struct {
+    int stacks, opened, closed, client_freed;
+    unsigned objects;                      /* live objects under KCLIENT (device, subdevice, memories) */
+    unsigned maps, unmaps, fail_map_at, fail_alloc_class;
+    uint64_t map_off[16], map_len[16];
+    NVOS57_PARAMETERS last_share;
+    NV_MEMORY_ALLOCATION_PARAMS last_mem;
+    uint32_t last_mem_parent;
+    unsigned char vram[64 << 20];          /* what BAR1 maps */
+} R;
+
+/* NV01_ROOT is class 0: "no failure" has to be a class that does not exist */
+static void reset(void) { memset(&R, 0, sizeof R); R.fail_map_at = ~0u; R.fail_alloc_class = ~0u; }
+
+static int d_alloc_stack(nvidia_modeset_stack_ptr *sp) { R.stacks++; *sp = (nvidia_modeset_stack_ptr) 0x5; return 0; }
+static void d_free_stack(nvidia_modeset_stack_ptr sp) { (void) sp; R.stacks--; }
+static NvU32 d_enum(nv_gpu_info_t *g)
+{
+    memset(g, 0, 2 * sizeof *g);
+    g[0].gpu_id = 0x100; g[0].pci_info.bus = 3;                       /* another GPU */
+    g[1].gpu_id = GPU_ID; g[1].pci_info.bus = 0x2d; g[1].pci_info.slot = 0;
+    return 2;
+}
+static int d_open(NvU32 id, nvidia_modeset_stack_ptr sp, NvBool r) { (void) sp; (void) r; if (id != GPU_ID) return -1; R.opened++; return 0; }
+static void d_close(NvU32 id, nvidia_modeset_stack_ptr sp, NvBool r) { (void) id; (void) sp; (void) r; R.closed++; }
+static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
+{
+    (void) sp;
+    nvidia_kernel_rmapi_ops_t *o = cmd;
+    switch (o->op) {
+    case NV04_ALLOC: {
+        NVOS64_PARAMETERS *a = &o->params.alloc;
+        if (a->hClass == R.fail_alloc_class) { a->status = NV_ERR_NO_MEMORY; return; }
+        if (a->hClass == NV01_ROOT) { *(NvHandle *) NvP64_VALUE(a->pAllocParms) = KCLIENT; a->status = NV_OK; return; }
+        if (a->hRoot != KCLIENT) { a->status = NV_ERR_INVALID_CLIENT; return; }
+        if (a->hClass == NV01_MEMORY_LOCAL_USER) {
+            R.last_mem = *(NV_MEMORY_ALLOCATION_PARAMS *) NvP64_VALUE(a->pAllocParms);
+            R.last_mem_parent = a->hObjectParent;
+        }
+        R.objects++; a->status = NV_OK; return;
+    }
+    case NV01_FREE:
+        if (o->params.free.hObjectOld == KCLIENT) { R.client_freed++; R.objects = 0; }
+        else R.objects--;
+        o->params.free.status = NV_OK; return;
+    case NV04_CONTROL:
+        if (o->params.control.cmd == NV0000_CTRL_CMD_GPU_GET_ID_INFO_V2) {
+            NV0000_CTRL_GPU_GET_ID_INFO_V2_PARAMS *p = NvP64_VALUE(o->params.control.params);
+            p->deviceInstance = (p->gpuId == GPU_ID) ? 0 : 7;
+        }
+        o->params.control.status = NV_OK; return;
+    case NV04_SHARE: R.last_share = o->params.share; o->params.share.status = NV_OK; return;
+    case NV04_MAP_MEMORY:
+        if (R.maps == R.fail_map_at) { R.maps++; o->params.mapMemory.status = NV_ERR_NO_MEMORY; return; }
+        R.map_off[R.maps] = o->params.mapMemory.offset; R.map_len[R.maps] = o->params.mapMemory.length; R.maps++;
+        if (o->params.mapMemory.length > (16u << 20)) { o->params.mapMemory.status = NV_ERR_INVALID_LIMIT; return; }
+        o->params.mapMemory.pLinearAddress = NV_PTR_TO_NvP64(R.vram + (o->params.mapMemory.offset % (32u << 20)));
+        o->params.mapMemory.status = NV_OK; return;
+    case NV04_UNMAP_MEMORY: R.unmaps++; o->params.unmapMemory.status = NV_OK; return;
+    }
+}
+static unsigned d_get_rm_ops(void *p)
+{
+    nvidia_modeset_rm_ops_t *o = p;
+    if (strcmp(o->version_string, "620.70.06")) return NV_ERR_GENERIC;
+    o->alloc_stack = d_alloc_stack; o->free_stack = d_free_stack; o->enumerate_gpus = d_enum;
+    o->open_gpu = d_open; o->close_gpu = d_close; o->op = d_op;
+    return NV_OK;
+}
+static void *TASK_A = (void *) 0xa000, *TASK_B = (void *) 0xb000;
+static int d_client_owner(unsigned h, int *conn, void **task, unsigned *pid)
+{ if (h == 0xc1d0aaaa) { *conn = 3; *task = TASK_A; *pid = 77; return 0; } if (h == 0xc1d0eeee) return -7; return -2; }
+static int d_conn_owner(int c, void **task, unsigned *pid) { if (c == 3) { *task = TASK_A; *pid = 77; return 0; } return -2; }
+
+static unsigned char SYS[48 << 20];
+static unsigned sys_calls;
+static uint32_t s_copy(void *ctx, uint64_t cookie, uint64_t off, volatile void *va, uint64_t n, int to_vram)
+{
+    (void) ctx; (void) cookie; sys_calls++;
+    if (to_vram) memcpy((void *) va, SYS + off, n); else memcpy(SYS + off, (const void *) va, n);
+    return 0;
+}
+static uint64_t s_now(void *ctx) { (void) ctx; return 1; }
+
+static struct nvg_rm_ptrs PTRS = { .abi = NVG_RM_PTRS_ABI, .size = sizeof(struct nvg_rm_ptrs), .version = "620.70.06",
+                                   .get_rm_ops = d_get_rm_ops, .client_owner = d_client_owner, .conn_owner = d_conn_owner };
+static struct nvga_rm_sys SYSI = { .copy = s_copy, .now_ns = s_now };
+static struct nvga_rm RM;
+
+static void test_open_close(void)
+{
+    reset();
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSI) == NV_OK);
+    CHECK(RM.gpu_id == GPU_ID && RM.h_client == KCLIENT && R.opened == 1 && R.stacks == 1 && R.objects == 2);
+    CHECK(RM.h_device && RM.h_subdevice && RM.h_device != RM.h_subdevice);
+    nvga_rm_close(&RM);
+    CHECK(R.client_freed == 1 && R.closed == 1 && R.stacks == 0 && RM.h_client == 0);
+
+    /* wrong version, no GPU at that slot, device failure: everything made is undone */
+    struct nvg_rm_ptrs bad = PTRS; bad.version = "620.70.05";
+    CHECK(nvga_rm_open(&RM, &bad, 0, 0x2d, 0, 0, &SYSI) == NV_ERR_NOT_SUPPORTED);
+    bad = PTRS; bad.abi = 2;
+    CHECK(nvga_rm_open(&RM, &bad, 0, 0x2d, 0, 0, &SYSI) == NV_ERR_NOT_SUPPORTED);
+    reset();
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2e, 0, 0, &SYSI) == NV_ERR_INVALID_DEVICE);
+    CHECK(R.stacks == 0 && R.opened == 0);
+    reset(); R.fail_alloc_class = NV20_SUBDEVICE_0;
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSI) == NV_ERR_NO_MEMORY);
+    CHECK(R.client_freed == 1 && R.closed == R.opened && R.stacks == 0);
+}
+
+static void test_memory(void)
+{
+    reset();
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSI) == NV_OK);
+    struct nvga_backend be; nvga_rm_backend(&RM, &be);
+    CHECK(be.client == KCLIENT && be.ctx == &RM);
+    uint32_t h = 0; uint64_t got = 0;
+    CHECK(be.vram_alloc(be.ctx, 1920 * 1080 * 4, NVGA_LAYOUT_PITCH, &h, &got) == NV_OK);
+    CHECK(h && got == ((1920ull * 1080 * 4 + 0xffff) & ~0xffffull));
+    CHECK(R.last_mem_parent == RM.h_device && R.last_mem.size == got && R.last_mem.type == NVOS32_TYPE_IMAGE);
+    CHECK(FLD_TEST_DRF(OS32, _ATTR, _FORMAT, _PITCH, R.last_mem.attr));
+    CHECK(FLD_TEST_DRF(OS32, _ATTR, _LOCATION, _VIDMEM, R.last_mem.attr));
+    CHECK(R.last_mem.flags & NVOS32_ALLOC_FLAGS_NO_SCANOUT);
+    uint32_t h2 = 0;
+    CHECK(be.vram_alloc(be.ctx, 4096, NVGA_LAYOUT_BLOCK_LINEAR, &h2, &got) == NV_ERR_NOT_SUPPORTED && h2 == 0);
+
+    /* share and revoke: the RM share policy for that one client, DUP right only */
+    CHECK(be.share(be.ctx, h, 0xc1d0aaaa, 1) == NV_OK);
+    CHECK(R.last_share.hClient == KCLIENT && R.last_share.hObject == h);
+    CHECK(R.last_share.sharePolicy.target == 0xc1d0aaaa && R.last_share.sharePolicy.type == RS_SHARE_TYPE_CLIENT);
+    CHECK(R.last_share.sharePolicy.action == 0 && RS_ACCESS_MASK_TEST(&R.last_share.sharePolicy.accessMask, RS_ACCESS_DUP_OBJECT));
+    CHECK(be.share(be.ctx, h, 0xc1d0aaaa, 0) == NV_OK && R.last_share.sharePolicy.action == RS_SHARE_ACTION_FLAG_REVOKE);
+    CHECK(be.share(be.ctx, 0x1234, 0xc1d0aaaa, 1) == NV_ERR_INVALID_OBJECT_HANDLE);
+
+    /* ownership */
+    CHECK(be.client_of_task(be.ctx, 0xc1d0aaaa, (uint64_t) (uintptr_t) TASK_A) == 1);
+    CHECK(be.client_of_task(be.ctx, 0xc1d0aaaa, (uint64_t) (uintptr_t) TASK_B) == 0);
+    CHECK(be.client_of_task(be.ctx, 0xc1d0eeee, (uint64_t) (uintptr_t) TASK_A) == 0);   /* E2BIG: not proven */
+    CHECK(be.fd_of_task(be.ctx, 3, (uint64_t) (uintptr_t) TASK_A) == 1 && be.fd_of_task(be.ctx, 4, (uint64_t) (uintptr_t) TASK_A) == 0);
+    CHECK(be.export_fd(be.ctx, h, 5) == NV_ERR_NOT_SUPPORTED);
+
+    /* page-on and page-off of 40 MiB: three BAR1 windows (16+16+8), each unmapped, data round-trips */
+    uint32_t big = 0;
+    CHECK(be.vram_alloc(be.ctx, 40u << 20, NVGA_LAYOUT_PITCH, &big, &got) == NV_OK);
+    for (unsigned i = 0; i < (40u << 20); i++) SYS[i] = (unsigned char) (i * 7 + 3);
+    R.maps = R.unmaps = 0; sys_calls = 0;
+    CHECK(be.copy(be.ctx, big, 0x5000, 40u << 20, 1) == NV_OK);
+    CHECK(R.maps == 3 && R.unmaps == 3 && sys_calls == 3);
+    CHECK(R.map_off[0] == 0 && R.map_off[1] == (16u << 20) && R.map_off[2] == (32u << 20) && R.map_len[2] == (8u << 20));
+    CHECK(be.copy(be.ctx, big, 0x5000, 41u << 20, 1) == NV_ERR_INVALID_ARGUMENT);   /* beyond the allocation */
+    /* a BAR1 map failure in the middle: the error comes back, every window mapped so far was unmapped */
+    R.maps = R.unmaps = 0; R.fail_map_at = 1;
+    CHECK(be.copy(be.ctx, big, 0x5000, 40u << 20, 0) == NV_ERR_NO_MEMORY && R.unmaps == 1);
+    R.fail_map_at = ~0u;
+
+    unsigned live = R.objects;
+    be.vram_free(be.ctx, big);
+    CHECK(R.objects == live - 1);
+    be.vram_free(be.ctx, big);                     /* twice: unknown handle, nothing freed */
+    CHECK(R.objects == live - 1);
+    nvga_rm_close(&RM);                            /* frees h too */
+    CHECK(R.client_freed == 1 && R.stacks == 0);
+}
+
+static void test_core_grant(void)
+{
+    /* one grant end to end: nvga core on this backend */
+    reset();
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSI) == NV_OK);
+    struct nvga_backend be; nvga_rm_backend(&RM, &be);
+    static struct nvga g; static struct nvga_plane t[8];
+    nvga_init(&g, &be, t, 8, 1ull << 30);
+    struct nvga_plane_desc d = { .width = 1920, .height = 1080, .bytes_per_row = 7680, .format = 0x42475241,
+                                 .bytes = 1920 * 1080 * 4, .layout = NVGA_LAYOUT_PITCH };
+    CHECK(nvga_plane_add(&g, 9, 0, (uint64_t) (uintptr_t) TASK_A, &d, 0x5000) == NVGA_ST_OK);
+    struct nvga_surf_share r = { .version = NVGA_SURF_SHARE_VERSION, .surface = 9, .plane = 0, .client = 0xc1d0aaaa, .size = d.bytes };
+    nvga_grant(&g, (uint64_t) (uintptr_t) TASK_A, 1, &r);
+    CHECK(r.status == NVGA_ST_OK && r.source_client == KCLIENT && r.source_memory);
+    CHECK(R.last_share.sharePolicy.target == 0xc1d0aaaa && R.maps >= 1 && R.maps == R.unmaps);
+    /* a client that is not the task's is refused before any RM call */
+    NVOS57_PARAMETERS before = R.last_share;
+    struct nvga_surf_share r2 = r; r2.client = 0xc1d0bbbb; r2.status = 0;
+    nvga_grant(&g, (uint64_t) (uintptr_t) TASK_A, 1, &r2);
+    CHECK(r2.status != NVGA_ST_OK && memcmp(&before, &R.last_share, sizeof before) == 0);
+    nvga_plane_remove(&g, 9, 0);
+    nvga_rm_close(&RM);
+    CHECK(R.stacks == 0 && R.client_freed == 1);
+}
+
+int main(void)
+{
+    test_open_close();
+    test_memory();
+    test_core_grant();
+    printf("nvga rm: %d/%d checks passed\n", checks - fails, checks);
+    return fails != 0;
+}

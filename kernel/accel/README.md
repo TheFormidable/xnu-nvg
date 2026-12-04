@@ -17,4 +17,7 @@ nothing is loaded yet).
 | `docs/NVGA-A2-capa-familia.md` | phase A2: superclasses, pure-slot names, the generator, the vtable check, the two unnamed slots |
 | `tools/gen_family_headers.py` | table -> `kext/gen/iofam2_<build>.h` (slot order, sizes, family overrides, private-slot forwarders) |
 | `tools/check_vtable_obj.py` | reads `__ZTV<class>` relocations of a Mach-O object and compares every slot with the table |
+| `docs/NVGA-A3-rm.md` | phase A3: the RM backend on NVGRM, its cloud test, NVGAControl (A3a) and `nvga_ctl` |
+| `rm/` | A3: `nvga_rm.c` (the nvga core's backend on NVGRM's RM ops), `nvg_rm_ptrs.h` (NVGRM's table), `host/` (cloud test) |
+| `control/` | A3a: NVGAControl.kext (Boot KC, injected from the K1 stick), `nvga_ctl`, `build_kext.sh` (Mac) |
 | `kext/` | NVGAccelerator.kext A2: classes, probe gates, Info.plist, `build_kext.sh` (Mac), `host_check.sh` (CI) |
