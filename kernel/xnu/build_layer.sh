@@ -18,18 +18,34 @@ declare -A UNIT=(
   [nvswitch]=../common/nvswitch/kernel/nvswitch.c
   [nvlink]=../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c
 )
-rm -rf "$O/obj"; mkdir -p "$O/obj"; : > "$O/errors.log"
+rm -rf "$O/obj" "$O/failed.txt"; mkdir -p "$O/obj"; : > "$O/errors.log"
 cd "$T/src/nvidia"
 n=0; fail=0
-for f in "$X"/gen/*.c; do
-  g=$(basename "$f" .c); g=${g#nvxnu_stubs_}
-  fl=$(flags_of "${UNIT[$g]}")
-  if eval "${CC[*]} -mkernel -DNV_UNIX $fl -I $T -I $X/include -Wno-unused-command-line-argument -Werror -c $f -o $O/obj/$(basename "$f" .c).o" 2>>"$O/errors.log"
-  then n=$((n+1)); else fail=$((fail+1)); fi
+unit_of() {  # generated stubs by their suffix; hand-written files by name (fabric files use the library's flags)
+  case "$1" in
+    nvxnu_stubs_*) echo "${UNIT[${1#nvxnu_stubs_}]}" ;;
+    nvxnu_fabric_nvlink) echo "${UNIT[nvlink]}" ;;
+    nvxnu_fabric_nvswitch) echo "${UNIT[nvswitch]}" ;;
+    *) echo "${UNIT[os]}" ;;
+  esac
+}
+for f in "$X"/gen/*.c "$X"/src/*.c; do
+  b=$(basename "$f" .c)
+  fl=$(flags_of "$(unit_of "$b")")
+  if eval "${CC[*]} -mkernel -DNV_UNIX $fl -I $T -I $X/include -I $X/src -Wall -Wno-unused-command-line-argument -Werror -c $f -o $O/obj/$b.o" 2>>"$O/errors.log"
+  then n=$((n+1)); else fail=$((fail+1)); echo "$f" >> "$O/failed.txt"; fi
 done
+if [ "$(uname -s)" = Darwin ]; then  # D-K17: the XNU side only compiles against Kernel.framework
+  if xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -mkernel -I "$X/include" -Wall -Werror \
+       -c "$X/kpi/nvxnu_kpi_xnu.c" -o "$O/obj/nvxnu_kpi_xnu.o" 2>>"$O/errors.log"
+  then n=$((n+1)); else fail=$((fail+1)); echo "$X/kpi/nvxnu_kpi_xnu.c" >> "$O/failed.txt"; fi
+fi
 echo "K0E layer compiled $n failed $fail"
 for o in "$O"/obj/*.o; do "${NM[@]}" --defined-only -g "$o"; done | awk '{print $NF}' | sed 's/^_//' | sort -u > "$O/layer-defined.txt"
 for o in "$O"/obj/*.o; do "${NM[@]}" -u "$o"; done | awk '{print $NF}' | sed 's/^_//' | sort -u > "$O/layer-undefined.txt"
 comm -23 "$K/undefined.txt" "$O/layer-defined.txt" > "$O/rm-still-undefined.txt"
 comm -13 "$K/undefined.txt" "$O/layer-defined.txt" > "$O/layer-extra.txt"
-echo "K0E rm_undefined $(wc -l < "$K/undefined.txt") layer_defines $(comm -12 "$K/undefined.txt" "$O/layer-defined.txt" | wc -l) still_undefined $(wc -l < "$O/rm-still-undefined.txt") layer_extra $(wc -l < "$O/layer-extra.txt") layer_needs $(wc -l < "$O/layer-undefined.txt")"
+# what the layer itself needs from outside: neither the layer nor the RM defines it (nvxnu_kpi_* and libkern)
+sort -u "$O/layer-defined.txt" "$K/defined.txt" | comm -23 "$O/layer-undefined.txt" - > "$O/layer-needs.txt"
+# on the Mac the XNU side is compiled too: what is left in layer-needs.txt is what XNU must export
+echo "K0E rm_undefined $(wc -l < "$K/undefined.txt") layer_defines $(comm -12 "$K/undefined.txt" "$O/layer-defined.txt" | wc -l) still_undefined $(wc -l < "$O/rm-still-undefined.txt") layer_extra $(wc -l < "$O/layer-extra.txt") layer_needs $(wc -l < "$O/layer-needs.txt") ($(grep -c '^nvxnu_kpi_' "$O/layer-needs.txt") kpi)"

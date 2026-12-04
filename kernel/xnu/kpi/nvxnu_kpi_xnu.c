@@ -1,0 +1,194 @@
+/*
+ * XNU layer for NVIDIA's RM (K0e), D-K17: the XNU side of nvxnu_kpi.h. Includes Kernel.framework only, never an
+ * NVIDIA header. Compiles only on the Mac with the SDK:
+ *   xcrun clang -arch x86_64 -mkernel -mmacosx-version-min=13.0 -I kernel/xnu/include -Wall -Werror -c ...
+ * Every call here is a KPI a third-party kext may use; anything with no such KPI says so (flush_cache_all).
+ */
+#include <mach/mach_types.h>
+#include <kern/locks.h>
+#include <kern/clock.h>
+#include <kern/cpu_number.h>
+#include <kern/sched_prim.h>
+#include <kern/thread.h>
+#include <libkern/OSAtomic.h>
+#include <libkern/version.h>
+#include <libkern/crypto/rand.h>
+#include <sys/systm.h>
+#include <sys/sysctl.h>
+#include <sys/kauth.h>
+#include <sys/proc.h>
+#include <IOKit/IOLib.h>
+#include <stdarg.h>
+#include "nvxnu_kpi.h"
+
+/* com.apple.kpi.libkern exports these (checked on the Mac in K0c); declared here in case no SDK header does. */
+extern boolean_t ml_at_interrupt_context(void);
+extern boolean_t ml_get_interrupts_enabled(void);
+extern boolean_t ml_set_interrupts_enabled(boolean_t enable);
+
+static lck_grp_t *nvxnu_grp(void)
+{
+    static lck_grp_t *grp;
+    if (grp == NULL) {
+        lck_grp_t *g = lck_grp_alloc_init("nvxnu", LCK_GRP_ATTR_NULL);
+        if (!OSCompareAndSwapPtr(NULL, g, (void * volatile *)&grp))
+            lck_grp_free(g);
+    }
+    return grp;
+}
+
+/* --- context ---------------------------------------------------------------------------------------------- */
+
+int nvxnu_kpi_at_interrupt(void)         { return ml_at_interrupt_context() ? 1 : 0; }
+int nvxnu_kpi_interrupts_enabled(void)   { return ml_get_interrupts_enabled() ? 1 : 0; }
+int nvxnu_kpi_set_interrupts(int enable) { return ml_set_interrupts_enabled(enable ? TRUE : FALSE) ? 1 : 0; }
+
+/* Threads currently inside rm_isr/rm_isr_bh (the workloop threads of D-K13), one slot per GPU at most. */
+#define NVXNU_ISR_SLOTS 8
+static thread_t volatile isr_thread[NVXNU_ISR_SLOTS];
+
+int nvxnu_kpi_thread_in_isr(void)
+{
+    thread_t self = current_thread();
+    int i;
+    for (i = 0; i < NVXNU_ISR_SLOTS; i++)
+        if (isr_thread[i] == self)
+            return 1;
+    return 0;
+}
+
+void nvxnu_kpi_isr_enter(void)
+{
+    thread_t self = current_thread();
+    int i;
+    for (i = 0; i < NVXNU_ISR_SLOTS; i++)
+        if (OSCompareAndSwapPtr(NULL, self, (void * volatile *)&isr_thread[i]))
+            return;
+    panic("nvxnu: more than %d threads inside rm_isr", NVXNU_ISR_SLOTS);
+}
+
+void nvxnu_kpi_isr_exit(void)
+{
+    thread_t self = current_thread();
+    int i;
+    for (i = 0; i < NVXNU_ISR_SLOTS; i++)
+        if (OSCompareAndSwapPtr(self, NULL, (void * volatile *)&isr_thread[i]))
+            return;
+}
+
+/* --- heap ------------------------------------------------------------------------------------------------- */
+
+void *nvxnu_kpi_alloc(unsigned long long size)         { return IOMalloc((vm_size_t)size); }
+void  nvxnu_kpi_free(void *p, unsigned long long size) { IOFree(p, (vm_size_t)size); }
+
+/* --- spin locks ------------------------------------------------------------------------------------------- */
+
+void *nvxnu_kpi_spin_alloc(void)    { return lck_spin_alloc_init(nvxnu_grp(), LCK_ATTR_NULL); }
+void  nvxnu_kpi_spin_free(void *l)  { lck_spin_free(l, nvxnu_grp()); }
+void  nvxnu_kpi_spin_lock(void *l)  { lck_spin_lock(l); }
+int   nvxnu_kpi_spin_try(void *l)   { return lck_spin_try_lock(l) ? 1 : 0; }
+void  nvxnu_kpi_spin_unlock(void *l){ lck_spin_unlock(l); }
+
+int nvxnu_kpi_spin_sleep(void *l, const void *event, int interruptible)
+{
+    wait_result_t r = lck_spin_sleep(l, LCK_SLEEP_DEFAULT, (event_t)event,
+                                     interruptible ? THREAD_ABORTSAFE : THREAD_UNINT);
+    return r == THREAD_INTERRUPTED ? 1 : 0;
+}
+
+void nvxnu_kpi_wakeup(const void *event, int one)
+{
+    thread_wakeup_prim((event_t)event, one ? TRUE : FALSE, THREAD_AWAKENED);
+}
+
+/* --- reader/writer locks ---------------------------------------------------------------------------------- */
+
+void *nvxnu_kpi_rw_alloc(void)             { return lck_rw_alloc_init(nvxnu_grp(), LCK_ATTR_NULL); }
+void  nvxnu_kpi_rw_free(void *l)           { lck_rw_free(l, nvxnu_grp()); }
+void  nvxnu_kpi_rw_lock_shared(void *l)    { lck_rw_lock_shared(l); }
+void  nvxnu_kpi_rw_lock_exclusive(void *l) { lck_rw_lock_exclusive(l); }
+int   nvxnu_kpi_rw_try_shared(void *l)     { return lck_rw_try_lock(l, LCK_RW_TYPE_SHARED) ? 1 : 0; }
+int   nvxnu_kpi_rw_try_exclusive(void *l)  { return lck_rw_try_lock(l, LCK_RW_TYPE_EXCLUSIVE) ? 1 : 0; }
+void  nvxnu_kpi_rw_unlock_shared(void *l)  { lck_rw_unlock_shared(l); }
+void  nvxnu_kpi_rw_unlock_exclusive(void *l){ lck_rw_unlock_exclusive(l); }
+
+/* --- time ------------------------------------------------------------------------------------------------- */
+
+unsigned long long nvxnu_kpi_uptime_ns(void)
+{
+    uint64_t ns;
+    absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+    return ns;
+}
+
+unsigned long long nvxnu_kpi_uptime_resolution_ns(void)
+{
+    uint64_t ns;
+    absolutetime_to_nanoseconds(1, &ns);
+    return ns ? ns : 1;
+}
+
+void nvxnu_kpi_wall_time(unsigned long long *sec, unsigned int *usec)
+{
+    clock_sec_t s;
+    clock_usec_t us;
+    clock_get_calendar_microtime(&s, &us);
+    *sec = (unsigned long long)s;
+    *usec = (unsigned int)us;
+}
+
+void nvxnu_kpi_spin_delay_us(unsigned int us) { IODelay(us); }
+void nvxnu_kpi_sleep_ms(unsigned int ms)      { IOSleep(ms); }
+
+/* --- CPU -------------------------------------------------------------------------------------------------- */
+
+unsigned int nvxnu_kpi_cpu_count(void)
+{
+    int n = 0;
+    size_t len = sizeof(n);
+    if (sysctlbyname("hw.logicalcpu_max", &n, &len, NULL, 0) != 0 || n <= 0)
+        return 1;
+    return (unsigned int)n;
+}
+
+unsigned int nvxnu_kpi_cpu_number(void) { return (unsigned int)cpu_number(); }
+
+/* No KPI lets a third-party kext run WBINVD on every CPU. The NVIDIA side turns this into NV_ERR_NOT_SUPPORTED. */
+int nvxnu_kpi_flush_cache_all(void) { return -1; }
+
+unsigned long long nvxnu_kpi_tsc_frequency_hz(void)
+{
+    uint64_t hz = 0;
+    size_t len = sizeof(hz);
+    if (sysctlbyname("machdep.tsc.frequency", &hz, &len, NULL, 0) != 0)
+        return 0;
+    return hz;
+}
+
+/* --- logging ---------------------------------------------------------------------------------------------- */
+
+int nvxnu_kpi_vsnprintf(char *buf, unsigned long size, const char *fmt, __builtin_va_list ap)
+{
+    return vsnprintf(buf, (size_t)size, fmt, ap);
+}
+
+void nvxnu_kpi_log(const char *text)       { IOLog("%s", text); }
+void nvxnu_kpi_backtrace(const char *why)  { OSReportWithBacktrace("%s", why); }
+void nvxnu_kpi_panic(const char *why)      { panic("%s", why); }
+
+/* --- process and security --------------------------------------------------------------------------------- */
+
+int nvxnu_kpi_is_superuser(void)         { return kauth_cred_issuser(kauth_cred_get()) ? 1 : 0; }
+unsigned int nvxnu_kpi_current_pid(void) { return (unsigned int)proc_selfpid(); }
+
+int nvxnu_kpi_random(void *buf, unsigned int size)
+{
+    return random_buf(buf, size) == 0 ? 0 : -1;
+}
+
+void nvxnu_kpi_os_version(unsigned int *major, unsigned int *minor, unsigned int *build)
+{
+    *major = (unsigned int)version_major;
+    *minor = (unsigned int)version_minor;
+    *build = (unsigned int)version_revision;
+}
