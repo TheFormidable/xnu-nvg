@@ -69,6 +69,12 @@ los kernel collections de 25G342 como las demás (las clases que ya estaban no c
 vtable slot a slot. La tabla (`kext/nvga_selstat.h`) no usa locks ni memoria dinámica en el camino del que llama, y
 tiene prueba de host con hilos (`host/run_host.sh`, ASan, UBSan y TSan).
 
+Para el arranque normal, donde los user clients los sirve el NVAccel del fork y NVGA no está, el mismo censo se puede
+tomar solo observando con `tools/nvga_selectors.d` (DTrace, sondas fbt de entrada y retorno de los `externalMethod` y
+de `newUserClient` de la familia; no cambia nada): `sudo dtrace -qs kernel/accel/tools/nvga_selectors.d 60`. Necesita
+sudo de Isaac y que SIP permita DTrace (`csrutil status`: "DTrace Restrictions: disabled"); si no lo permite, dtrace
+rechaza las sondas y no se ejecuta nada. No se ha ejecutado todavía.
+
 ## 3. Qué hace cada ranura en A3m
 
 El trabajo de GPU del plugin va por el ICD Vulkan propietario sobre RMT: sus `MTLBuffer` son memoria Vulkan
