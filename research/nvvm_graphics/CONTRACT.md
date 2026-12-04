@@ -413,4 +413,6 @@ redistribuye) y compara instrucción por instrucción con el NVuc del driver del
 - `air2nvvm --tex-heap` emite ese ABI (una variable de heap por tipo de imagen, leída al inicio de la entrada con el
   accesschain del driver). Registros: array clase 0x41 + elemento handle (`glvc_records.tex_heap`).
 - n7g: 51 shaders compilan en CPU con las secciones NVuc del driver (antes 40); palabras resueltas desde el layout 51
-  de 51 iguales al driver. Falta la validación en GPU (ventana n12).
+  de 51 iguales al driver. PERO el SASS no tiene la semántica del driver: el índice del heap se descarta (carga el
+  descriptor 0 del heap y no lee la entrada 64 de la tabla). n12: 5 FAIL, Xid 0. No se usa hasta resolverlo
+  (interpose/README, ronda 12). Lección: mismas secciones NVuc no es misma semántica; comparar SASS siempre.
