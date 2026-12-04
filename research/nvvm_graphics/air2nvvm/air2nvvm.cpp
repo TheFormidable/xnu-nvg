@@ -100,14 +100,14 @@ static std::string jsonEsc(const std::string &s) {
 
 // ---- resources (the reflection; tools/air2glvc.py builds the GLVC records from it, in this order) ----
 struct Res {
-  std::string kind;   // table | ssbo | push | texture | image | sampler | shared | input_attachment
+  std::string kind;   // table | ssbo | push | texture | image | sampler | shared | payload | input_attachment
   std::string glob;   // the module global it binds
   unsigned set = 0, binding = 0, slot = 0, bytes = 0;
   std::string dim, comp;  // texture/image: 1d 2d 3d cube 1darray 2darray cubearray 2dms 2dmsarray buffer; f i u
   bool depth = false, readonly = false;
   uint64_t words[2] = {0, 0};  // constexpr sampler state
   unsigned records() const {
-    return kind == "push" ? 1 + 12 : kind == "table" || kind == "ssbo" ? 3 : kind == "shared" || kind == "texheap" || kind == "smpheap" ? 2 : 1;
+    return kind == "push" ? 1 + 12 : kind == "table" || kind == "ssbo" ? 3 : kind == "shared" || kind == "payload" || kind == "texheap" || kind == "smpheap" ? 2 : 1;
   }
 };
 
@@ -161,6 +161,14 @@ struct Ctx {
   // (air.mesh_type_info, linked by name like a vertex output), the maximum counts and the topology (point, line, triangle)
   std::map<unsigned, unsigned> meshVtxSlot, meshPrimSlot;
   unsigned meshNV = 0, meshNP = 0, meshClip = 0; std::string meshTopo;
+  // an object function (Metal [[object]], NVIDIA's task stage, model 5267): its payload (also a mesh function's
+  // [[payload]] argument) and the threadgroup words mesh_grid_properties sets
+  GlobalVariable *payload = nullptr; unsigned payloadBytes = 0; bool grid = false;
+  void taskGrid(Value *x, Value *y, Value *z) {
+    auto wt = decl("llvm.nvvm.write.mesh.task.i32", B.getVoidTy(), {i32(), i32()});
+    B.CreateCall(wt, {B.getInt32(4), B.CreateMul(B.CreateMul(x, y), z)});
+    B.CreateCall(wt, {B.getInt32(8), x}); B.CreateCall(wt, {B.getInt32(12), y}); B.CreateCall(wt, {B.getInt32(16), z});
+  }
   std::vector<std::string> notes;
 
   Ctx(Module &m) : M(m), C(m.getContext()), B(m.getContext()) {}
@@ -1246,7 +1254,12 @@ struct Lower {
       if (flags & (1 | 4)) membar(0);
       if (n == "air.simdgroup.barrier" && !flags) membar(17);
     } else if (n.starts_with("air.simd_") || n.starts_with("air.quad_")) r = simd(ci, n);
-    else if (n == "air.discard_fragment") {
+    else if (n == "air.set_threadgroups_per_grid_mesh_properties") {
+      if (X.stage != "object" || !X.grid) fail("intrinsic", n.str() + " outside an object function");
+      Value *v = ci->getArgOperand(1);
+      if (v->getType() != FixedVectorType::get(X.i32(), 3)) fail("intrinsic", n.str() + " of a grid that is not a uint3");
+      X.taskGrid(B.CreateExtractElement(v, uint64_t(0)), B.CreateExtractElement(v, 1), B.CreateExtractElement(v, 2));
+    } else if (n == "air.discard_fragment") {
       B.CreateCall(X.decl("llvm.nvvm.discard.fragment", B.getVoidTy(), {B.getInt1Ty()}), {B.getTrue()});
       B.CreateCall(X.decl("llvm.nvvm.exit", B.getVoidTy(), {}));
       X.usesDiscard = true;
@@ -1432,6 +1445,30 @@ static void retarget(Value *old, Value *nw) {
       Value *tmp = I; I->mutateType(p0);
       (void)tmp;
     }
+  }
+}
+
+// the [[payload]] argument (addrspace 6, a cast of the addrspace(3) payload global): its uses take the global itself,
+// and the pointer arithmetic, phis and selects that follow are retyped to addrspace(3), where the threadgroup word
+// lowering (lowerWordAccess) takes them
+static void retypePayload(GlobalVariable *g) {
+  convertUsersOfConstantsToInstructions({g});
+  auto *p3 = g->getType();
+  std::vector<Instruction *> casts;
+  for (User *u : g->users()) if (auto *ac = dyn_cast<AddrSpaceCastInst>(u)) casts.push_back(ac);
+  std::set<Instruction *> done;
+  for (Instruction *ac : casts) {
+    std::vector<Instruction *> work{ac};
+    while (!work.empty()) {
+      Instruction *I = work.back(); work.pop_back();
+      for (User *u : I->users())
+        if (auto *J = dyn_cast<Instruction>(u); J && (isa<GetElementPtrInst>(J) || isa<PHINode>(J) || isa<SelectInst>(J)) &&
+                                                J->getType()->isPointerTy() && J->getType()->getPointerAddressSpace() != 3 && done.insert(J).second) {
+          J->mutateType(p3); work.push_back(J);
+        }
+    }
+    for (Use &U : make_early_inc_range(ac->uses())) U.set(g);
+    ac->eraseFromParent();
   }
 }
 
@@ -1894,6 +1931,16 @@ struct Records {
     Rec a = blank(); a[1] = 2; a[2] = VAR | USED | CLS_SHARED; a[12] = FF; a[21] = FF; a[22] = elemSize * count; a[26] = count; a[30] = count; add(a, true);
     Rec e = blank(); e[2] = USED | CLS_SHARED; e[12] = FF; e[21] = FF; e[22] = elemSize; e[23] = elemSize; e[34] = elemTy; add(e, false);
   }
+  // a task payload (object/mesh [[payload]]): NVIDIA's records of a uint[N] taskPayloadSharedEXT (pb37, CPU lowerings
+  // of task and mesh): the threadgroup array's two records with class 0 and word 3 = 0x80 (the payload storage). The
+  // element carries the placement the ICD gives a payload member after Lower (pb35's ICD GLVCs, task and mesh: w26 = 5,
+  // w29 = 0x20 + its offset; the task header holds 0x00-0x1f): the array at 0x20. Without it the compiler drops the
+  // payload stores (CPU compile of the oracle's own GLVC); with it the array's words go to ISBEWR [0x20 + 4i], the
+  // driver's own SASS for pb35's struct payload.
+  void payloadArray(uint32_t count, uint32_t elemTy, uint32_t elemSize) {
+    Rec a = blank(); a[1] = 2; a[2] = VAR | USED; a[3] = 0x80; a[12] = FF; a[21] = FF; a[22] = elemSize * count; a[26] = count; a[30] = count; add(a, true);
+    Rec e = blank(); e[2] = USED; e[3] = 0x80; e[12] = FF; e[21] = FF; e[22] = elemSize; e[23] = elemSize; e[26] = 5; e[29] = 0x20; e[34] = elemTy; add(e, false);
+  }
   void handle(uint32_t ty, uint32_t set, uint32_t binding) {
     Rec w = blank(); w[2] = VAR | USED | CLS_HANDLE; w[12] = binding; w[21] = set; w[22] = 4; w[23] = 4; w[34] = ty; add(w, true);
   }
@@ -1928,10 +1975,10 @@ static Records records(const std::vector<Res> &res, const std::string &stage) {
     else if (k == "image") r.handle(imageType(x.dim, x.comp), x.set, x.binding);
     else if (k == "sampler") r.handle(TY_SAMPLER, x.set, x.binding);
     else if (k == "input_attachment") r.handle(0, x.set, x.binding);
-    else if (k == "shared") {
+    else if (k == "shared" || k == "payload") {
       uint32_t unit = x.comp == "u8" ? 1 : x.comp == "u16" ? 2 : 4;
       if (x.bytes % unit) fail("resource", "GLVC record: threadgroup block " + x.glob + " is not whole units");
-      r.sharedArray(x.bytes / unit, unit == 1 ? 0x09 : unit == 2 ? 0x11 : TY_U32, unit);
+      (r.*(k == "shared" ? &Records::sharedArray : &Records::payloadArray))(x.bytes / unit, unit == 1 ? 0x09 : unit == 2 ? 0x11 : TY_U32, unit);
     } else fail("resource", "GLVC record: resource kind " + k);
   }
   return r;
@@ -2015,7 +2062,7 @@ struct Opts { std::string templates, dpTemplates, opt, tess; };
 
 static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
   static const std::map<std::string, std::pair<const char *, int>> stage = {
-      {"vertex", {"vert", 0}}, {"fragment", {"frag", 4}}, {"kernel", {"comp", 5}}, {"mesh", {"mesh", 5268}}};
+      {"vertex", {"vert", 0}}, {"fragment", {"frag", 4}}, {"kernel", {"comp", 5}}, {"mesh", {"mesh", 5268}}, {"object", {"task", 5267}}};
   auto st = stage.find(X.stage);
   if (st == stage.end()) fail("stage", "GLVC writer: stage " + X.stage);
   std::string tname = X.patch.empty() ? st->second.first : "tese";
@@ -2025,7 +2072,7 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
   while (!y.empty() && y.back() == '\0') y.pop_back();
   if (hdr.size() != 24) fail("stage", "GLVC template header " + t + ".hdr");
   auto tf = [](bool b) { return std::string(b ? "true" : "false"); };
-  if (X.stage == "kernel" || X.stage == "mesh") {
+  if (X.stage == "kernel" || X.stage == "mesh" || X.stage == "object") {
     setField(y, "localSizeX", std::to_string(X.local[0])); setField(y, "localSizeY", std::to_string(X.local[1]));
     setField(y, "localSizeZ", std::to_string(X.local[2]));
     setField(y, "usesControlBarrier", tf(X.usesBarrier)); setField(y, "usesWorkgroupScopedMemory", tf(X.usesShared));
@@ -2173,10 +2220,10 @@ int main(int argc, char **argv) {
     }
     if (!desc) fail("stage", "no AIR entry " + entryName);
     stageForJson = X.stage; entryName = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue())->getName().str();
-    if (X.stage != "kernel" && X.stage != "vertex" && X.stage != "fragment" && X.stage != "mesh")
-      fail("stage", X.stage + " functions are not translated yet (object/intersection/visible)");
-    if (X.stage == "mesh" && localArg.empty())  // Metal sets threadsPerMeshThreadgroup at the draw, NVIDIA compiles it in
-      fail("metadata", "a mesh function needs --local-size (the pipeline's threads per mesh threadgroup)");
+    if (X.stage != "kernel" && X.stage != "vertex" && X.stage != "fragment" && X.stage != "mesh" && X.stage != "object")
+      fail("stage", X.stage + " functions are not translated yet (intersection/visible)");
+    if ((X.stage == "mesh" || X.stage == "object") && localArg.empty())  // Metal sets threadsPerMesh/ObjectThreadgroup at the draw, NVIDIA compiles it in
+      fail("metadata", "a " + X.stage + " function needs --local-size (the pipeline's threads per " + X.stage + " threadgroup)");
     if (X.stage == "vertex" && desc->getNumOperands() > 3)  // !{"air.patch", !"quad", !"air.patch_control_point", i32 4}
       if (auto *pn = dyn_cast<MDNode>(desc->getOperand(3)); pn && has(pn, "air.patch")) {
         X.patch = afterStr(pn, "air.patch"); X.patchCP = (unsigned)after(pn, "air.patch_control_point", 0);
@@ -2352,23 +2399,45 @@ int main(int argc, char **argv) {
     IRBuilder<> &B = X.B;
     int nextId = 0;
     std::vector<Value *> args(air->arg_size(), nullptr);
-    bool kernel = X.stage == "kernel", vs = X.stage == "vertex", fs = X.stage == "fragment", ms = X.stage == "mesh";
-    // a mesh stage's thread ids, as NVIDIA's lowering reads them (CPU lowering of b.mesh with the driver's request, pb30):
-    // the CTA is one-dimensional (enableEXTMeshMultiDimCTAEmulation), local id x is sreg 38 with y and z zero, made 3D by
-    // nv.glv.adjust_local_id; the threadgroup id is linear sreg 90 split by the dispatch size in driver constant bank 0
-    // at offsets 32, 36 and 40
+    bool kernel = X.stage == "kernel", vs = X.stage == "vertex", fs = X.stage == "fragment", ms = X.stage == "mesh",
+         os = X.stage == "object", mo = ms || os;
+    // a mesh or object (task) stage's thread ids, as NVIDIA's lowering reads them (CPU lowerings with the driver's
+    // request: b.mesh in pb30, task shaders of 2x1x1, 2x2x1, 64x1x1, 8x8x1 and 4x1x4 threads in pb37): local id
+    // component i is sreg 38 + i when the local size has more than one thread along i, else 0, made 3D by
+    // nv.glv.adjust_local_id (enableEXTMeshMultiDimCTAEmulation); the local index is the lane (sreg 12) when the
+    // threadgroup is one warp, else (z * sy + y) * sx + x over adjust_workgroup_size; the threadgroup id is linear sreg 90
+    // split by the dispatch size in driver constant bank 0 at offsets 32, 36 and 40
     auto meshLocal = [&]() -> Value * {
       if (X.cache.count("mesh.lid")) return X.cache["mesh.lid"];
       IRBuilder<>::InsertPointGuard g(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
-      Value *v = B.CreateInsertElement(ConstantAggregateZero::get(FixedVectorType::get(X.i32(), 3)), X.sreg(38), uint64_t(0));
+      Value *v = ConstantAggregateZero::get(FixedVectorType::get(X.i32(), 3));
+      for (unsigned i = 0; i < 3; ++i) if (i == 0 || X.local[i] > 1) v = B.CreateInsertElement(v, X.sreg(38 + i), uint64_t(i));
       return X.cache["mesh.lid"] = B.CreateCall(X.decl("nv.glv.adjust_local_id", v->getType(), {v->getType()}), {v});
     };
-    auto meshGroup = [&]() -> Value * {
-      if (X.cache.count("mesh.gid")) return X.cache["mesh.gid"];
+    auto meshIndex = [&]() -> Value * {
+      if (X.cache.count("mesh.lidx")) return X.cache["mesh.lidx"];
+      if (X.local[0] * X.local[1] * X.local[2] <= 32) {
+        IRBuilder<>::InsertPointGuard g(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
+        return X.cache["mesh.lidx"] = X.sreg(12);
+      }
+      Value *l = meshLocal(), *s = X.sreg3(41, "nv.glv.adjust_workgroup_size");   // at B: the entry block, before the call
+      auto e = [&](Value *x, unsigned i) { return B.CreateExtractElement(x, i); };
+      return X.cache["mesh.lidx"] = B.CreateAdd(B.CreateMul(B.CreateAdd(B.CreateMul(e(l, 2), e(s, 1)), e(l, 1)), e(s, 0)), e(l, 0));
+    };
+    auto meshGroups = [&]() -> Value * {
+      if (X.cache.count("mesh.ngroups")) return X.cache["mesh.ngroups"];
       IRBuilder<>::InsertPointGuard g(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
       auto lc = [&](unsigned off) { return B.CreateCall(X.decl("llvm.nvvm.load.constant.i32.i32", X.i32(), {X.i32(), X.i32(), X.i32()}, true),
                                                         {B.getInt32(0), B.getInt32(0), B.getInt32(off)}); };
-      Value *nx = lc(32), *ny = lc(36), *id = X.sreg(90), *nxy = B.CreateMul(nx, ny);
+      Value *v = ConstantAggregateZero::get(FixedVectorType::get(X.i32(), 3));
+      for (unsigned i = 0; i < 3; ++i) v = B.CreateInsertElement(v, lc(32 + 4 * i), uint64_t(i));
+      return X.cache["mesh.ngroups"] = v;
+    };
+    auto meshGroup = [&]() -> Value * {
+      if (X.cache.count("mesh.gid")) return X.cache["mesh.gid"];
+      Value *n = meshGroups();
+      IRBuilder<>::InsertPointGuard g(B); auto *ni = cast<Instruction>(n); B.SetInsertPoint(ni->getParent(), std::next(ni->getIterator()));
+      Value *nx = B.CreateExtractElement(n, uint64_t(0)), *ny = B.CreateExtractElement(n, 1), *id = X.sreg(90), *nxy = B.CreateMul(nx, ny);
       Value *v = ConstantAggregateZero::get(FixedVectorType::get(X.i32(), 3));
       v = B.CreateInsertElement(v, B.CreateURem(id, nx), uint64_t(0));
       v = B.CreateInsertElement(v, B.CreateUDiv(B.CreateURem(id, nxy), nx), 1);
@@ -2515,14 +2584,29 @@ int main(int argc, char **argv) {
           else fail("metadata", "mesh primitive member not translated yet: " + k);
         }
         v = Constant::getNullValue(ty);  // only the air.set_*_mesh calls use it
-      } else if (ms && kind == "air.thread_position_in_threadgroup") v = asTy(meshLocal());
-      else if (ms && kind == "air.threads_per_threadgroup") v = asTy(X.sreg3(41, "nv.glv.adjust_workgroup_size"));
-      else if (ms && kind == "air.thread_index_in_threadgroup") {
-        Value *l = meshLocal(), *s = X.sreg3(41, "nv.glv.adjust_workgroup_size");
-        auto e = [&](Value *x, unsigned i) { return B.CreateExtractElement(x, i); };
-        v = asTy(B.CreateAdd(B.CreateMul(B.CreateAdd(B.CreateMul(e(l, 2), e(s, 1)), e(l, 1)), e(s, 0)), e(l, 0)));
-      } else if (ms && kind == "air.threadgroup_position_in_grid") v = asTy(meshGroup());
-      else if (ms && kind == "air.thread_position_in_grid")
+      } else if (mo && kind == "air.payload") {
+        // [[payload]] (object_data, addrspace 6): NVIDIA's task payload (taskPayloadSharedEXT), a threadgroup block the
+        // object writes and its mesh threadgroups read. NVIDIA's lowering of a uint[N] payload (pb37, CPU, task and
+        // mesh): an addrspace(3) [N x i32] global reached as threadgroup memory is, with its own GLVC record (Records::
+        // payload). The argument is a cast of it, retyped to addrspace(3) after inlining (retypePayload).
+        int64_t bytes = after(n, "air.arg_type_size", 0);
+        if (bytes <= 0 || bytes > 16384) fail("metadata", "payload of " + std::to_string(bytes) + " bytes (Metal allows up to 16 KB)");
+        if (X.payload) fail("metadata", "two payload arguments");
+        auto *at = ArrayType::get(B.getInt8Ty(), (uint64_t)bytes);
+        X.payload = new GlobalVariable(M, at, false, GlobalValue::InternalLinkage, UndefValue::get(at), "nvmtl.payload", nullptr,
+                                       GlobalValue::NotThreadLocal, 3);
+        X.payload->setAlignment(Align(16));
+        v = ConstantExpr::getAddrSpaceCast(X.payload, ty);
+      } else if (os && kind == "air.mesh_grid_properties") {
+        // the mesh grid an object threadgroup launches: its task header (see the prologue below)
+        X.grid = true;
+        v = Constant::getNullValue(ty);  // only the set call uses it
+      } else if (mo && kind == "air.thread_position_in_threadgroup") v = asTy(meshLocal());
+      else if (mo && kind == "air.threads_per_threadgroup") v = asTy(X.sreg3(41, "nv.glv.adjust_workgroup_size"));
+      else if (mo && kind == "air.thread_index_in_threadgroup") v = asTy(meshIndex());
+      else if (mo && kind == "air.threadgroup_position_in_grid") v = asTy(meshGroup());
+      else if (mo && kind == "air.threadgroups_per_grid") v = asTy(meshGroups());
+      else if (mo && kind == "air.thread_position_in_grid")
         v = asTy(B.CreateAdd(B.CreateMul(meshGroup(), X.sreg3(41, "nv.glv.adjust_workgroup_size")), meshLocal()));
       else if (vs && kind == "air.vertex_input") {
         int loc = after(n, "air.location_index");
@@ -2658,7 +2742,27 @@ int main(int argc, char **argv) {
     }
     for (unsigned i = 0; i < args.size(); ++i) if (!args[i]) fail("metadata", "AIR argument without input metadata: #" + Twine(i));
 
+    // an object function: its mesh grid is the task header NVIDIA's EmitMeshTasksEXT writes (write.mesh.task.i32 at 4:
+    // x * y * z, 8, 12, 16: x, y, z; pb35 ctask, pb37 CPU lowerings), written where Metal sets it
+    // (air.set_threadgroups_per_grid_mesh_properties, by any thread). It starts at zero threadgroups (thread 0, then a
+    // threadgroup barrier) so that a threadgroup in which no thread sets it launches none. No threadgroup word holds
+    // it: in a task stage NVIDIA places every addrspace(3) variable in the task memory, where an unplaced one overlaps the
+    // payload (pb37: the compiler read the grid from the payload's first word).
+    if (os) {
+      Value *first = B.CreateICmpEQ(meshIndex(), B.getInt32(0));
+      BasicBlock *init = BasicBlock::Create(C, "grid.init", entry), *body = BasicBlock::Create(C, "body", entry);
+      B.CreateCondBr(first, init, body);
+      B.SetInsertPoint(init);
+      X.taskGrid(B.getInt32(0), B.getInt32(0), B.getInt32(0));
+      B.CreateBr(body);
+      B.SetInsertPoint(body);
+      B.CreateCall(X.decl("llvm.nvvm.barrier0", B.getVoidTy(), {}));
+      B.CreateCall(X.decl("llvm.nvvm.membar", B.getVoidTy(), {X.i32()}), {B.getInt32(17)});
+      X.usesBarrier = X.usesShared = true;
+    }
     CallInst *call = B.CreateCall(air, args);
+    // an object function's end: the threadgroup exits; the hardware launches the grid in its task header with its payload
+    if (os) B.CreateCall(X.decl("llvm.nvvm.exit", B.getVoidTy(), {}));
     Value *ret = call;
     auto field = [&](unsigned i) -> Value * { return ret->getType()->isStructTy() ? B.CreateExtractValue(ret, i) : ret; };
     auto to32 = [&](Value *v) -> Value * {
@@ -2769,7 +2873,12 @@ int main(int argc, char **argv) {
       }
       retarget(&g, a);
     }
+    if (X.payload) retypePayload(X.payload);
     for (GlobalVariable &g : make_early_inc_range(M.globals())) {
+      if (&g == X.payload) {   // the payload's record, not a threadgroup block's; it does not make the stage use shared memory
+        Res r; r.kind = "payload"; r.glob = g.getName().str(); r.bytes = M.getDataLayout().getTypeAllocSize(g.getValueType()); X.res.push_back(r);
+        continue;
+      }
       if (g.getAddressSpace() == 3 && !g.use_empty()) {
         X.usesShared = true; X.sharedBytes += M.getDataLayout().getTypeAllocSize(g.getValueType());
         Res r; r.kind = "shared"; r.glob = g.getName().str(); r.bytes = M.getDataLayout().getTypeAllocSize(g.getValueType()); X.res.push_back(r);
@@ -2837,8 +2946,9 @@ int main(int argc, char **argv) {
         std::string n = g->getName().str();
         g->eraseFromParent(); w->setName(n);
         uint64_t bytes = M.getDataLayout().getTypeAllocSize(w->getValueType());
-        X.sharedBytes += bytes;
-        for (Res &r : X.res) if (r.kind == "shared" && r.glob == n) { r.bytes = bytes; r.comp = wb.unit == 1 ? "u8" : wb.unit == 2 ? "u16" : ""; }
+        bool isPayload = false; for (Res &r : X.res) if (r.kind == "payload" && r.glob == n) isPayload = true;
+        if (isPayload) { X.payloadBytes = bytes; X.payload = nullptr; } else X.sharedBytes += bytes;   // the global is gone; its Res keeps the name
+        for (Res &r : X.res) if ((r.kind == "shared" || r.kind == "payload") && r.glob == n) { r.bytes = bytes; r.comp = wb.unit == 1 ? "u8" : wb.unit == 2 ? "u16" : ""; }
       }
     }
 

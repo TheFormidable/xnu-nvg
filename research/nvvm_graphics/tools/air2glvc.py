@@ -16,7 +16,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import glvc_records as G  # noqa: E402
 
-STAGE_TEMPLATE = {'vertex': 'vert', 'fragment': 'frag', 'kernel': 'comp', 'mesh': 'mesh'}
+STAGE_TEMPLATE = {'vertex': 'vert', 'fragment': 'frag', 'kernel': 'comp', 'mesh': 'mesh', 'object': 'task'}
 MESH_MODE = {'point': 0, 'line': 1, 'triangle': 4}  # epi mode of NVIDIA's mesh lowering (p/l/a.mesh, pb30)
 
 
@@ -51,12 +51,12 @@ def records(refl):
             r.sampler(g, set_=res['set'], binding=res['binding'])
         elif k == 'input_attachment':  # subpassInput: a handle record without a type id (as NVIDIA writes it)
             r.handle(g, 0, set_=res['set'], binding=res['binding'])
-        elif k == 'shared':
+        elif k in ('shared', 'payload'):
             # air2nvvm retypes a block [N x i8] / [N x i16] when it has sub-word stores (comp u8 / u16), else [N x i32]
             unit = {'u8': 1, 'u16': 2}.get(res.get('comp') or '', 4)
             if res['bytes'] % unit:
                 raise SystemExit(f'air2glvc: threadgroup block {g} of {res["bytes"]} bytes is not whole {8 * unit}-bit units')
-            r.shared_array(g, res['bytes'] // unit, elem={1: 'u8', 2: 'u16', 4: 'u32'}[unit], elem_size=unit)
+            (r.shared_array if k == 'shared' else r.payload_array)(g, res['bytes'] // unit, elem={1: 'u8', 2: 'u16', 4: 'u32'}[unit], elem_size=unit)
         else:
             raise SystemExit(f'air2glvc: resource kind {k}')
     return r
@@ -67,7 +67,7 @@ def pack(bc, refl, templates, opt=None, tess=None):
     hdr = bytearray(open(t + '.hdr', 'rb').read())
     y = open(t + '.yaml', 'rb').read().decode().rstrip('\0')
     u = refl['uses']
-    if refl['stage'] in ('kernel', 'mesh'):
+    if refl['stage'] in ('kernel', 'mesh', 'object'):
         for k, v in zip(('localSizeX', 'localSizeY', 'localSizeZ'), refl['local_size']):
             y = set_field(y, k, v)
         y = set_field(y, 'usesControlBarrier', 'true' if u['barrier'] else 'false')

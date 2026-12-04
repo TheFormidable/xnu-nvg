@@ -203,3 +203,14 @@ pb32 (`pb-gkey-run.sh --sweep pb32 60`, pb-sweep-run.sh, P17 in p17_sweep.c, NVG
 35 graphics pipelines (dynamic rendering, created, not drawn) under the hook in capture mode, one piece of state varied
 each; tools/state_sweep.py runs/pb32 gives the state keys (fragmentOutputMask, dead outputs, blendOpt*, vertexMode and
 any other dp key that moves) per configuration: the rules NVGMetal needs to build a GLVC from a Metal pipeline descriptor.
+
+pb37 (`pb-gkey-run.sh --meshobj pb37 60`, pb-mesh-run.sh --inj3): Metal object functions (NVIDIA's task stage, model
+5267) and the payload a mesh function reads, from Apple's AIR (fixtures/metal-src/meshobj.air; meshobj_chk.ll for the
+checking variant) through air2nvvm, substituted in pb35's task pipeline under the hook (state keys only), then drawn
+from the exported binaries alone. The forms are NVIDIA's (CPU lowerings of GLSL task shaders with the driver's request,
+2026-12-04): the payload a [N x i32] addrspace(3) global with class-0 records (word 3 = 0x80) and the placement the ICD
+gives payload members (word 26 = 5, word 29 = 0x20: the task header holds 0x00-0x1f); the grid the task header
+write.mesh.task.i32 4/8/12/16 writes, zeroed by thread 0 then set by whichever thread calls set_threadgroups_per_grid.
+On the CPU the compiled SASS equals the driver's for pb35's task (payload ISBEWR [0x20]/[0x24], header [0x4]-[0x10]),
+and the mesh reads ISBERD [0x20] as the driver's once meshUsesTaskShader is true (which the state splice and
+nvg_glvc_state give).

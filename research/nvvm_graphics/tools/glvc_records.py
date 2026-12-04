@@ -172,6 +172,18 @@ class Records:
         e[2], e[12], e[21], e[22], e[23], e[34] = u | CLS_SHARED, FF, FF, stride, elem_size, scalar_type(elem)
         self._add(e)
 
+    def payload_array(self, glob, count, elem='u32', elem_size=4):
+        """A task payload (Metal [[payload]] of an object or mesh function, NVIDIA's taskPayloadSharedEXT): the records
+        NVIDIA's lowering gives a uint[N] payload (pb37, CPU lowerings of task and mesh), a threadgroup array of class 0
+        with word 3 = 0x80, and on the element the placement the ICD gives payload members after Lower (pb35's ICD GLVCs:
+        word 26 = 5, word 29 = 0x20 + offset, past the task header): the array at 0x20."""
+        a = blank(self._next())
+        a[1], a[2], a[3], a[12], a[21], a[22], a[26], a[30] = 2, VAR | USED, 0x80, FF, FF, elem_size * count, count, count
+        self._add(a, glob)
+        e = blank(self._next())
+        e[2], e[3], e[12], e[21], e[22], e[23], e[26], e[29], e[34] = USED, 0x80, FF, FF, elem_size, elem_size, 5, 0x20, scalar_type(elem)
+        self._add(e)
+
     def handle(self, glob, type_id, set_, binding, used=True):
         w = blank(self._next())
         w[2], w[12], w[21], w[22], w[23], w[34] = VAR | (USED if used else 0) | CLS_HANDLE, binding, set_, 4, 4, type_id

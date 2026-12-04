@@ -20,6 +20,8 @@ for r in json.load(open(sys.argv[1])):
 PY
 echo "5268 mt metaltest/mesh.ll --entry meshTriangle --local-size 4,1,1 --link generated(5colorDv4_f)=0" >> "$t/cases"
 echo "5268 mt2 ../../pb/payload/mesh/mt2.ll --entry meshThreads --local-size 4,1,1 --link generated(5colorDv4_f)=0" >> "$t/cases"
+echo "5267 obj metal-src/meshobj.air --entry objectMain --local-size 2,1,1" >> "$t/cases"
+echo "5268 mpl metal-src/meshobj.air --entry meshPayload --local-size 4,1,1" >> "$t/cases"
 n=0; bad=0
 while read -r model name args; do
     set -f; set -- $args; set +f
