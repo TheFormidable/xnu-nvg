@@ -92,7 +92,31 @@ Durante la ejecución (MetalTest, la fachada, las ventanas de esta semana) **no 
 
 Para compilar, y obtener así la lista de símbolos, basta con el SDK. El KDK de 25G342 solo hace falta para depurar o simbolizar un pánico (K1).
 
-## 6. Siguiente
+## 6. K0c, primera parte: la lista exacta de lo que el RM pide al sistema (nube, 2026-12-04)
 
-- **K0c** (Mac, solo compilación): `src/nvidia` + `src/common` + una capa XNU vacía con el SDK y el KDK de macOS 26. La lista de símbolos sin resolver sustituye a la clasificación por nombre. Además hay que confirmar las KPI de D-K12.
+El RM es independiente del sistema operativo, así que no hace falta el Mac para saber qué le pide. Se compiló `src/nvidia` 620.70.06 sin modificar, con el `make` de NVIDIA, en 58 s y 4 núcleos. Los **438 símbolos sin definir** de `nv-kernel.o` son la lista definitiva de lo que el controlador tiene que dar, como mínimo para que enlace. Sustituye a la clasificación por nombre de K0a.
+
+Datos: `kernel/inventory/ogkm-620.70.06-rm-undefined.{txt,csv}`, regenerables con `gen_rm_undefined.py`. El RM exporta además 180 entradas `rm_*`.
+
+| plan | símbolos | qué significa |
+|---|---|---|
+| implementar | 221 | `os_*`/`nv_*` relevantes en una GPU de escritorio, con las reglas de §1-§3 |
+| stub honesto | 70 | Tegra/SoC, P2P, vGPU, cgroups, NUMA, computación confidencial y UVM. Tienen que existir y devolver `NV_ERR_NOT_SUPPORTED`/`NV_FALSE`, nunca fingir la función. **60 de ellos el inventario los había dado por "no aplica", pero el RM sí los referencia** |
+| criptografía | 71 | `libspdm_*` (SHA, HMAC, HKDF, AES-GCM, EC, RSA, X.509). En Linux salen de la API crypto del kernel (`kernel-open/nvidia/libspdm_*.c`). En XNU no hay una API crypto pública para kexts: **D-K15**, implementarlos sobre mbedTLS 3.6.2, que ya viene en `src/common/mbedtls`. Solo los usa SPDM, es decir, la atestación de computación confidencial |
+| NVSwitch/NVLink | 52 | `nvswitch_os_*`, `nvlink_*`: sin hardware de fabric en este equipo, así que son stubs honestos |
+| compilador | 13 | `__x86_indirect_thunk_*` (retpolines de los flags de Linux); el build XNU cambia el flag |
+| constantes | 4 | tamaño y máscara de página |
+| revisar a mano | 7 | `nv_printf`, `nv_dev_vprintf`, `nv_parms`, `nvidia_caps_root`, `out_string`, `os_*_record_for_crashLog` |
+
+Al revés, **25 funciones que el inventario daba por relevantes no las llama el RM** (por ejemplo `nv_dma_map_sgt`, `nv_trigger_gpu_flr` y `os_open_and_read_file`): las usa solo la capa Linux, y una capa XNU no las necesita.
+
+Lo que queda de K0c necesita el Mac:
+- compilar lo mismo como Mach-O para el kernel (`-mkernel`, sin retpolines);
+- enlazarlo con una capa XNU vacía, con el SDK 26.5 que ya hay en el Mac.
+
+El resultado esperado es esta misma lista, más lo que aporte el ABI de Mach-O.
+
+## 7. Siguiente
+
+- **K0c, segunda parte** (Mac, solo compilación): el RM como Mach-O de kernel enlazado con una capa XNU vacía, y la confirmación de las KPI de D-K12.
 - Revisión manual de las 11 funciones sin definición localizada y de las de "otras".
