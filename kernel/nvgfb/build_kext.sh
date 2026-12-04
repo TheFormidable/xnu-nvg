@@ -12,7 +12,7 @@ VERSION=0.1.0
 case "$V" in
   target) ID=com.theformidable.xnu-nvg.NVGFramebuffer; PROVIDER=NVGDisplayDevice; PROBE=1000; ABI=0
           KAPI="$T/src/nvidia-modeset/kapi/interface"
-          EXTRA=$'\t\t<key>com.theformidable.xnu-nvg.NVGDisplay</key>\n\t\t<string>0.1.0</string>\n' ;;
+          EXTRA=$'\t\t<key>com.theformidable.xnu-nvg.NVGDisplay</key>\n\t\t<string>620.70.06</string>\n' ;;
   bridge) [ $# -ge 4 ] || { echo "bridge needs the fork tree"; exit 2; }
           ID=com.theformidable.xnu-nvg.NVGFramebufferBridge; PROVIDER=NVRMDisplay; PROBE=900; ABI=1
           KAPI=$(bash "$X/host/prep_fork_header.sh" "$T" "$4" "$O/forkabi"); EXTRA="" ;;
@@ -30,7 +30,8 @@ xcrun clang "${COMMON[@]}" -std=gnu11 -DNVGFB_BUNDLE_ID="$ID" -DNVGFB_VERSION="\
     -c "$X/src/nvgfb_kmod.c" -o "$O/obj-$V/nvgfb_kmod.o"
 xcrun clang++ "${COMMON[@]}" -std=gnu++17 -fno-rtti -fno-exceptions -fapple-kext \
     -c "$X/src/NVGFramebuffer.cpp" -o "$O/obj-$V/NVGFramebuffer.o"
-B="$O/$V/NVGFramebuffer.kext/Contents"
+KN=NVGFramebuffer; [ "$V" = bridge ] && KN=NVGFramebufferBridge
+B="$O/$V/$KN.kext/Contents"
 mkdir -p "$B/MacOS"
 xcrun clang++ -arch x86_64 -mmacosx-version-min=13.0 -nostdlib -Xlinker -kext -lkmod -lkmodc++ -lcc_kext \
     "$O/obj-$V"/*.o -o "$B/MacOS/NVGFramebuffer"

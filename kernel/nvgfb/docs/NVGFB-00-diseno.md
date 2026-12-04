@@ -103,9 +103,11 @@ NVGAccelerator, y se escribirá a partir del comportamiento observado (censo), n
 
 Objetivo: primera imagen de NVGFramebuffer sobre la RTX 5050 sin NVRMFB. El arranque normal no cambia.
 
-- **Dónde:** entrada OpenCore en el USB (como uvmexp4), `-v`, actualizando solo kexts. `NVGFramebufferBridge.kext`
-  inyectado desde el USB (`Kernel → Add`); nunca en `/Library/Extensions`.
-- **boot-args de esa entrada:** los normales **sin** `nvfb=1` (NVRMFB no arranca: su `start` lo exige) y **sin**
+- **Dónde:** perfil "f1" del config.plist del stick USB (NVUVMEXP, sin reformatear), gestionado por
+  `kernel/k1/k1_usb.sh` del hilo K1. `NVGFramebufferBridge.kext` (salida de `build_kext.sh bridge`) inyectado
+  desde el stick (`Kernel → Add`); nunca en `/Library/Extensions`. Sesión agrupada con K1: arranque 1 perfil f1,
+  arranque 2 perfil K1 (que exige `-nvoff`, por eso no comparten arranque), arranque 3 sin stick (recuperación).
+- **boot-args del perfil:** `-v keepsyms=1`, y los normales **sin** `nvfb=1` (NVRMFB no arranca: su `start` lo exige) y **sin**
   `nvaccel=1` (sin acelerador del fork que dependa de NVRMFB), **más** `nvgfb=1`. NVRMBootFB no interviene
   (solo actúa con NVRM apagado). Prioridad de *match* 900 < 1000 de NVRMFB.
 - **SSH** activo antes de la prueba; recogida: `log show --predicate 'sender == "NVGFramebufferBridge"' --last boot`,
