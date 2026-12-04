@@ -271,6 +271,19 @@ static void test_module_start(void)
     CHECK(nvKmsKapiGetFunctionsTable(&ft) == NV_TRUE && ft.applyModeSetConfig != NULL &&
           ft.registerVblankIntrCallback != NULL, "KAPI 620.70.06 table is complete");
     CHECK(strcmp(nvgd_kapi_version(), "620.70.06") == 0, "nub version string");
+
+    /* D-D12: the pointers NVGFramebuffer gets from the nub */
+    {
+        struct nvgd_display_ptrs p;
+        memset(&p, 0, sizeof(p));
+        p.abi = 2;
+        CHECK(nvgd_display_ptrs_fill(&p) == 0 && p.get_functions_table == NULL, "another pointer ABI is refused");
+        p.abi = NVGD_DISPLAY_PTRS_ABI;
+        CHECK(nvgd_display_ptrs_fill(&p) == 1 && p.get_functions_table == (void *)nvKmsKapiGetFunctionsTable &&
+              p.mem_bar1 == (void *)nvg_display_mem_bar1 && p.mem_bar1_put == (void *)nvg_display_mem_bar1_put,
+              "ABI 1: the three entry points");
+        CHECK(nvgd_display_ptrs_fill(NULL) == 0, "NULL refused");
+    }
 }
 
 /* nvg_display_mem_bar1 (nvgd_fb.c): the table's bookkeeping. The four KAPI calls it makes are replaced by these
