@@ -30,11 +30,17 @@ extern unsigned long long nvxnu_host_mem_last_mask, nvxnu_host_mem_last_align, n
 NvBool NV_API_CALL rm_disable_iomap_wc(void) { return NV_FALSE; }  /* test-only: the RM's answer (osapi.c) */
 
 /* Test-only: the registry read os_dbg_init makes. The real one is the RM's (osapi.c). */
+int nvxnu_test_enable_msi;  /* test_device.c: the EnableMSI key the device start reads */
 NV_STATUS NV_API_CALL rm_read_registry_dword(nvidia_stack_t *sp, nv_state_t *nv, const char *k, NvU32 *d)
 {
-    (void)sp; (void)nv; (void)k; (void)d;
+    (void)sp; (void)nv;
+    if (nvxnu_test_enable_msi && strcmp(k, "EnableMSI") == 0) {
+        *d = 1;
+        return NV_OK;
+    }
     return NV_ERR_OBJECT_NOT_FOUND;
 }
+void nvxnu_test_device(int *pass, int *fail);  /* test_device.c: module and device life (K0f) */
 
 /* Test-only recorders for the RM registry entry points os_registry_init calls (the real ones are in osapi.c). */
 static const char *parsed_option_string;
@@ -521,6 +527,10 @@ int main(void)
         EXPECT(nvxnu_gpu_init(&gb, (void *)0x2, 1), NV_OK);
         ga.nv.pci_info.domain = 0; ga.nv.pci_info.bus = 1; ga.nv.pci_info.slot = 0;
         gb.nv.pci_info.domain = 0; gb.nv.pci_info.bus = 2; gb.nv.pci_info.slot = 0;
+        CHECK(nv_get_adapter_state(0, 1, 0) == NULL, "not listed before its probe finishes");
+        nvxnu_gpu_publish(&ga);
+        nvxnu_gpu_publish(&gb);
+        nvxnu_gpu_publish(&gb);
         CHECK(nv_get_adapter_state(0, 1, 0) == &ga.nv && nv_get_adapter_state(0, 2, 0) == &gb.nv, "lookup by PCI");
         CHECK(nv_get_adapter_state(0, 3, 0) == NULL, "unknown PCI location");
         CHECK(nv_get_state_ptr_from_nvfp(NULL) == NULL, "no file, no device");
@@ -777,6 +787,7 @@ int main(void)
     EXPECT(os_get_numa_node_memory_usage(0, NULL, NULL), NV_ERR_NOT_SUPPORTED);
     CHECK(strcmp(nvxnu_host_log, "NVRM-xnu: STUB os_get_numa_node_memory_usage\n") == 0, "stub logs once");
 
+    nvxnu_test_device(&pass, &fail);  /* ends with nvxnu_module_stop, which stops the layer */
     nvxnu_layer_fini();
     printf("K0E conformance pass %d fail %d\n", pass, fail);
     return fail != 0;

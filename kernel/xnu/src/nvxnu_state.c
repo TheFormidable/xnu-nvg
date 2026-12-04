@@ -149,8 +149,6 @@ NV_STATUS nvxnu_gpu_init(nvxnu_gpu_t *gpu, void *os_device, NvU32 minor)
         return NV_ERR_NO_MEMORY;
     }
     if (minor != NVXNU_MINOR_CONTROL) {
-        NvU64 s;
-
         if (gpus_lock == NULL && (gpus_lock = nvxnu_kpi_spin_alloc()) == NULL) {
             nvxnu_gpu_fini(gpu);
             return NV_ERR_NO_MEMORY;
@@ -160,15 +158,24 @@ NV_STATUS nvxnu_gpu_init(nvxnu_gpu_t *gpu, void *os_device, NvU32 minor)
             nvxnu_gpu_fini(gpu);
             return NV_ERR_OPERATING_SYSTEM;
         }
-        s = gpus_take();
-        gpu->next = gpus;
-        gpus = gpu;
-        gpus_drop(s);
     }
     return NV_OK;
 }
 
-void nvxnu_gpu_fini(nvxnu_gpu_t *gpu)
+void nvxnu_gpu_publish(nvxnu_gpu_t *gpu)
+{
+    NvU64 s;
+
+    if (gpus_lock == NULL || gpu->minor == NVXNU_MINOR_CONTROL)
+        return;
+    nvxnu_gpu_unpublish(gpu);  /* never twice */
+    s = gpus_take();
+    gpu->next = gpus;
+    gpus = gpu;
+    gpus_drop(s);
+}
+
+void nvxnu_gpu_unpublish(nvxnu_gpu_t *gpu)
 {
     if (gpus_lock != NULL) {
         nvxnu_gpu_t **pp;
@@ -183,6 +190,11 @@ void nvxnu_gpu_fini(nvxnu_gpu_t *gpu)
         gpus_drop(s);
     }
     gpu->next = NULL;
+}
+
+void nvxnu_gpu_fini(nvxnu_gpu_t *gpu)
+{
+    nvxnu_gpu_unpublish(gpu);
     if (gpu->nv.queue != NULL) {
         nvxnu_workq_destroy(gpu->nv.queue);
         gpu->nv.queue = NULL;
