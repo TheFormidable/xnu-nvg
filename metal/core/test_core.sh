@@ -23,3 +23,13 @@ rm -f "$out.tool" "$out.glvc"
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.exec" "$here/test_exec.c" "$here/nvg_exec.c"
 "$out.exec"; rm -f "$out.exec"
+# queues and command buffers (NVGMetal M3), against a double of the Vulkan entry points; ASan, then TSan
+if [ -r /usr/include/vulkan/vulkan_core.h ]; then
+    for san in address thread; do
+        $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -pthread -fsanitize=$san,undefined -fno-sanitize-recover=all \
+            -fno-omit-frame-pointer -o "$out.queue" "$here/test_queue.c" "$here/nvg_queue.c"
+        "$out.queue"; rm -f "$out.queue"
+    done
+else
+    echo "test_queue skipped: no vulkan_core.h"
+fi
