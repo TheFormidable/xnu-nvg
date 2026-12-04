@@ -136,6 +136,13 @@ static inline int nvg_worker_map_profile(uint64_t length,uint32_t flags){
         (length&&length<=NVG_WORKER_HEAP_MAX&&(!(length&4095u)||length==512)&&(flags==0||flags==0x8000u));
 }
 #define NVG_WORKER_MAP_OFFSET UINT64_C(65536)
+/* libcuda maps its USERMODE (doorbell) object with NVOS33 ACCESS=WRITE_ONLY and RESERVE_ON_UNMAP (cuInit, RTX 5050,
+ * 2026-12-03). x86 pages cannot be write-only, and the CPU range is already held as an inaccessible reservation from the RM
+ * unmap until the guest's munmap (what RESERVE_ON_UNMAP asks). RM is sent the reviewed USERMODE request (flags 0); the
+ * guest gets RM's MAPPING output with its own access bits back. */
+#define NVG_MAP_USERMODE_CUDA_FLAGS 0x80002u
+/* and its RUSD page READ_ONLY|RESERVE_ON_UNMAP: RM gets the reviewed RUSD request (flags 1) */
+#define NVG_MAP_RUSD_CUDA_FLAGS 0x80001u
 struct nvg_persistent_map {
     uint64_t linear,address,bytes;
     uint32_t rm_live,io_live,reply_flags,safe_failure,request_flags;

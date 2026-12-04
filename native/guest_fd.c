@@ -798,11 +798,13 @@ int nvg_guest_attach_gpus_fd(int fd,const struct nvg_attach_fd *arg){
 }
 int nvg_guest_map_prepare(int fd,struct nvg_linux_map_mem *arg){
     if(!arg)return fail(14);
-    if(arg->offset||!nvg_worker_map_profile(arg->length,arg->flags)||arg->linear)return fail(95);
+    if(arg->offset||arg->linear||(!nvg_worker_map_profile(arg->length,arg->flags)&&
+       !(arg->flags==NVG_MAP_USERMODE_CUDA_FLAGS&&arg->length==NVG_WORKER_MAP_BYTES)&&
+       !(arg->flags==NVG_MAP_RUSD_CUDA_FLAGS&&arg->length==NVG_WORKER_RUSD_BYTES)))return fail(95);
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd)||!live(arg->fd))rc=9;
     else if(table[fd].kind!=CONTROL||(table[arg->fd].kind!=CONTROL&&table[arg->fd].kind!=DEVICE))rc=25;
-    else if(arg->flags==1&&table[arg->fd].kind!=CONTROL)rc=25;
+    else if((arg->flags==1||arg->flags==NVG_MAP_RUSD_CUDA_FLAGS)&&table[arg->fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_map_prepare(table[fd].token,table[arg->fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
