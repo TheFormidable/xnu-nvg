@@ -561,17 +561,21 @@ struct nvxnu_map *nvxnu_rmt_map_get(void *conn, unsigned long long length, int *
         if (mc->alloc == NULL) {
             goto fail;
         }
-        if (os_alloc_mem((void **)&m->ranges, room * sizeof(m->ranges[0])) != NV_OK) {
-            m->ranges = NULL;
-            rc = -NVXNU_ENOMEM;
-            goto fail;
+        /* An allocation in one piece is mapped through its own memory, whatever its size; otherwise its pages. */
+        m->mem = nvxnu_alloc_memory(mc->alloc, mc->page_index, pages, &m->mem_offset, &m->cache);
+        if (m->mem == NULL) {
+            if (os_alloc_mem((void **)&m->ranges, room * sizeof(m->ranges[0])) != NV_OK) {
+                m->ranges = NULL;
+                rc = -NVXNU_ENOMEM;
+                goto fail;
+            }
+            n = room;
+            if (nvxnu_alloc_ranges(mc->alloc, mc->page_index, pages, m->ranges, &n, &m->cache) != NV_OK) {
+                rc = -NVXNU_ERANGE;
+                goto fail;
+            }
+            m->count = n;
         }
-        n = room;
-        if (nvxnu_alloc_ranges(mc->alloc, mc->page_index, pages, m->ranges, &n, &m->cache) != NV_OK) {
-            rc = -NVXNU_ERANGE;
-            goto fail;
-        }
-        m->count = n;
         nv_inc_alloc_refcount(mc->alloc);  /* as the VMA holds the allocation until it is unmapped */
         m->hold = mc->alloc;
     }
@@ -587,6 +591,29 @@ done:
     nv_release_file_va(&f->nvfp, NV_FALSE);
     *err = rc;
     return NULL;
+}
+
+int nvxnu_rmt_map_ranges(struct nvxnu_map *m, unsigned long long length)
+{
+    NvU64 pages = length >> 12;
+    NvU32 room = (pages < NVXNU_MAP_MAX_RANGES) ? (NvU32)pages : NVXNU_MAP_MAX_RANGES, n = room;
+    struct nvxnu_map_range *r = NULL;
+    int cache = 0;
+
+    if (m == NULL || m->mem == NULL || m->hold == NULL || m->ranges != NULL || pages == 0 || (length & 0xfffull) != 0)
+        return -NVXNU_EINVAL;
+    if (os_alloc_mem((void **)&r, room * sizeof(r[0])) != NV_OK)
+        return -NVXNU_ENOMEM;
+    if (nvxnu_alloc_ranges(m->hold, m->mem_offset >> 12, pages, r, &n, &cache) != NV_OK) {
+        os_free_mem(r);
+        return -NVXNU_ERANGE;
+    }
+    m->ranges = r;
+    m->count = n;
+    m->cache = cache;
+    m->mem = NULL;
+    m->mem_offset = 0;
+    return 0;
 }
 
 /* The process mapping is gone: the allocation it held may now be freed (nvidia_vma_release). */

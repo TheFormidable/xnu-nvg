@@ -79,3 +79,12 @@ de `kernel/xnu/src/nvxnu_uvm_absent.c`. Hace estas cosas:
 Lo demás de U2 está en `kernel/xnu`: `nvidia_dev_*`, la ISR, `nv_schedule_uvm_*` y las `ukc_kpi_*` de XNU. Los
 detalles están en el §9 del plan. `u2-symbols.txt` sigue siendo la lista de lo que la puerta deja para el enlace.
 `kernel/uvm/check_u2_link.sh` comprueba en la nube que el enlace completo no deja nada sin resolver.
+
+## Parámetros del módulo (K-UVM §10)
+
+Los `module_param` de nvidia-uvm se leen de boot-args como Linux los lee de su línea de comandos:
+`nvidia_uvm.<nombre>=<valor>` (por ejemplo `nvidia_uvm.uvm_debug_prints=1`). `module_param` deja un registro
+`ukc_param__<nombre>`; `build_uvm_ukc.sh` genera la tabla (`OUT/gen/ukc_params_table.c`) y `module_init` la aplica con
+`ukc_params_apply` (`src/ukc_params.c`) antes de `uvm_init`. Sin el boot-arg, cada parámetro queda con su valor por
+defecto. Los mensajes de ukc y nvidia-uvm (`printk`) quedan, además, en el anillo `xnvg-log` de XnuNvgRM
+(`kernel/uvm/u4/uvmlog.sh`).

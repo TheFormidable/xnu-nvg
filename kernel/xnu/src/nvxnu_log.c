@@ -9,10 +9,15 @@
  *  - nv_log_error only feeds a Linux tracepoint and an optional callback, neither of which exists here.
  *
  * One formatting buffer, guarded by a spin lock with interrupts disabled, as Linux does with nv_error_string.
+ *
+ * K-UVM §10: every message nvxnu_kpi_log prints (the RM's, and ukc's printk for nvidia-uvm) is also kept in a ring of
+ * NVXNU_LOG_RING bytes that the GPU service publishes as its xnvg-log property, so a K1 boot can be read back with
+ * ioreg even when the unified log does not show the kernel's lines (as in the U4 boot).
  */
 #include "os-interface.h"
 #include "nv.h"
 #include "nvxnu_internal.h"
+#include "nvxnu_glue.h"
 
 NV_STATUS NV_API_CALL rm_read_registry_dword(nvidia_stack_t *, nv_state_t *, const char *, NvU32 *);
 
@@ -21,6 +26,12 @@ NV_STATUS NV_API_CALL rm_read_registry_dword(nvidia_stack_t *, nv_state_t *, con
 static NvU32 cur_debuglevel = 0xffffffff;
 static char  log_buffer[NVXNU_LOG_BUFFER];
 static void *log_lock;
+
+static struct {
+    void         *lock;   /* NULL before nvxnu_log_init: the single-threaded load path */
+    unsigned int  start, len;
+    char          buf[NVXNU_LOG_RING];
+} ring;
 
 static int log_lock_take(void)
 {
@@ -45,7 +56,63 @@ int nvxnu_log_init(void)
 {
     if (log_lock == NULL)
         log_lock = nvxnu_kpi_spin_alloc();
-    return log_lock != NULL ? 0 : -1;
+    if (ring.lock == NULL)
+        ring.lock = nvxnu_kpi_spin_alloc();
+    return log_lock != NULL && ring.lock != NULL ? 0 : -1;
+}
+
+/* Any context: interrupts off around the lock, since a message from an interrupt may land on a CPU that holds it. */
+void nvxnu_log_ring_put(const char *text)
+{
+    unsigned int n = 0, i;
+    int prev;
+
+    if (text == NULL)
+        return;
+    while (text[n] != '\0')
+        n++;
+    if (n == 0)
+        return;
+    if (n > NVXNU_LOG_RING) {
+        text += n - NVXNU_LOG_RING;
+        n = NVXNU_LOG_RING;
+    }
+    prev = nvxnu_kpi_set_interrupts(0);
+    if (ring.lock != NULL)
+        nvxnu_kpi_spin_lock(ring.lock);
+    for (i = 0; i < n; i++) {
+        if (ring.len == NVXNU_LOG_RING) {   /* full: the oldest byte goes */
+            ring.start = (ring.start + 1) % NVXNU_LOG_RING;
+            ring.len--;
+        }
+        ring.buf[(ring.start + ring.len) % NVXNU_LOG_RING] = text[i];
+        ring.len++;
+    }
+    if (ring.lock != NULL)
+        nvxnu_kpi_spin_unlock(ring.lock);
+    nvxnu_kpi_set_interrupts(prev);
+}
+
+/* The ring's text, oldest first, NUL-terminated; when it does not fit, the newest size - 1 bytes. Returns the length. */
+unsigned int nvxnu_log_ring_copy(char *buf, unsigned int size)
+{
+    unsigned int n, skip, i;
+    int prev;
+
+    if (buf == NULL || size == 0)
+        return 0;
+    prev = nvxnu_kpi_set_interrupts(0);
+    if (ring.lock != NULL)
+        nvxnu_kpi_spin_lock(ring.lock);
+    n = ring.len < size - 1 ? ring.len : size - 1;
+    skip = ring.len - n;
+    for (i = 0; i < n; i++)
+        buf[i] = ring.buf[(ring.start + skip + i) % NVXNU_LOG_RING];
+    buf[n] = '\0';
+    if (ring.lock != NULL)
+        nvxnu_kpi_spin_unlock(ring.lock);
+    nvxnu_kpi_set_interrupts(prev);
+    return n;
 }
 
 int nvxnu_vlogf(const char *prefix, const char *fmt, __builtin_va_list ap)
