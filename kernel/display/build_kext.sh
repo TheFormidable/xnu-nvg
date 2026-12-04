@@ -92,7 +92,7 @@ say "executable: $(stat -f %z "$B/Contents/MacOS/NVGDisplay") bytes"
 # 4 -------------------------------------------------------------------------------------------------------------------
 sed -e "s/@DISPLAY_BUNDLE_ID@/$ID/g" -e "s/@NVGRM_BUNDLE_ID@/$RMID/g" -e "s/@KPI_VERSION@/$KPI/g" \
   "$X/xnu/kext/Info.plist.in" > "$B/Contents/Info.plist"
-grep -q '@' "$B/Contents/Info.plist" && die "Info.plist still has a @...@ value"
+grep -qE '@[A-Z_]+@' "$B/Contents/Info.plist" && die "Info.plist still has a @...@ value"
 plutil -lint "$B/Contents/Info.plist" >> "$LOG" 2>&1 || die "Info.plist does not parse"
 codesign --force --sign - "$B" >> "$LOG" 2>&1 || say "warning: ad-hoc signature failed (OpenCore does not need it)"
 (cd "$O" && shasum -a 256 NVGDisplay.kext/Contents/MacOS/NVGDisplay NVGDisplay.kext/Contents/Info.plist > SHA256SUMS)
@@ -101,9 +101,11 @@ say "bundle: $B ($ID $VER, needs $RMID $VER)"
 # 5 -------------------------------------------------------------------------------------------------------------------
 fail=0
 E=$B/Contents/MacOS/NVGDisplay
-xcrun nm -m "$E" | grep -q '_kmod_info$' && say "check kmod_info: present" || { say "check kmod_info: MISSING"; fail=1; }
+# nm to files first: with pipefail, "nm | grep -q" fails when grep closes the pipe early (SIGPIPE in nm)
+xcrun nm -m "$E" > "$O/nm-m.txt" 2>&1; xcrun nm -gU "$E" > "$O/nm-exports.txt" 2>&1
+grep -q '_kmod_info$' "$O/nm-m.txt" && say "check kmod_info: present" || { say "check kmod_info: MISSING"; fail=1; }
 for s in nvKmsKapiGetFunctionsTable nvg_display_mem_bar1 nvg_display_mem_bar1_put; do
-  xcrun nm -gU "$E" | grep -q " _$s$" && say "export $s: yes" || { say "export $s: MISSING"; fail=1; }
+  grep -q " _$s$" "$O/nm-exports.txt" && say "export $s: yes" || { say "export $s: MISSING"; fail=1; }
 done
 # what NVGDisplay needs from NVGRM: its undefined symbols that NVGRM exports, and none that NVGRM lacks
 xcrun nm -u "$E" | sed 's/^ *//' | sort -u > "$O/undefined.txt"
