@@ -3,9 +3,7 @@ floatOracle.glvc (model 5, 001-5-main): same words as the splice
 groupOracle.glvc (model 5, 002-5-main): same words as the splice
 atomicOracle.glvc (model 5, 003-5-main): same words as the splice
 simdOracle.glvc (model 5, 004-5-main): same words as the splice
-textureWrite.glvc (model 5, 006-5-main): 1 words differ, 1 errors
-    record 0 class 0x1 w28: splice 0x2, layout 0x0
-    record 0 class 0x1 w28: "open rule ['?', [2, 3]]"
+textureWrite.glvc (model 5, 006-5-main): same words as the splice
 specialize.glvc (model 5, 010-5-main): same words as the splice
 testFrag.glvc (model 4, 012-4-main): same words as the splice
 testVert.glvc (model 0, 013-0-main): same words as the splice
@@ -21,9 +19,7 @@ makeDispatchArgs.glvc (model 5, 052-5-main): same words as the splice
 indirectTarget.glvc (model 5, 053-5-main): same words as the splice
 hazardWrite.glvc (model 5, 056-5-main): same words as the splice
 hazardRead.glvc (model 5, 057-5-main): same words as the splice
-texBufferWrite.glvc (model 5, 061-5-main): 1 words differ, 1 errors
-    record 0 class 0x1 w28: splice 0x2, layout 0x0
-    record 0 class 0x1 w28: "open rule ['?', [2, 3]]"
+texBufferWrite.glvc (model 5, 061-5-main): same words as the splice
 packedReads.glvc (model 5, 065-5-main): same words as the splice
 packedReads.2.glvc (model 5, 066-5-main): same words as the splice
 incr.glvc (model 5, 067-5-main): same words as the splice
@@ -41,4 +37,4 @@ dualFrag.glvc (model 4, 077-4-main): same words as the splice
 geometry.glvc (model 0, 103-0-main (layout of its pipeline kind)): same words as the splice
 geometryFrag.glvc (model 4, 102-4-main (layout of its pipeline kind)): same words as the splice
 animate.glvc (model 5, 105-5-main (layout of its pipeline kind)): same words as the splice
-39 shaders checked, 37 identical to the splice
+39 shaders checked, 39 identical to the splice
