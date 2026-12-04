@@ -12,11 +12,11 @@ K0c dejó el RM compilado como Mach-O de kernel, pidiendo 426 símbolos al siste
 | stubs honestos, generados | 159: 69 stub, 19 fabric, 71 cripto | hecho, compilan con `-Werror` contra las cabeceras de NVIDIA |
 | núcleo: memoria, cadenas, locks, semáforos, tiempo, registro, CPU, constantes de página | 67 | hecho, probado en el host (D-K14) |
 | utilidades de NVLink/NVSwitch | 33 | hecho |
-| lado XNU (`kpi/nvxnu_kpi_xnu.c`) | 37 funciones de `nvxnu_kpi.h` | escrito, falta compilarlo en el Mac |
-| dispositivo: DMA, PCI, ACPI, mapeos, IRQ, energía, procesos, puertos, firmware... | 164 | pendiente |
-| registro (`nv_parms`) y capacidades (`nvidia_caps_root`) | 2 | pendiente |
+| proceso, derechos, memoria de usuario, ficheros, consola, registro (`nv_parms`, `os_registry_init`) | 21 | hecho, probado en el host |
+| lado XNU (`kpi/nvxnu_kpi_xnu.c`) | 47 funciones de `nvxnu_kpi.h` | escrito, falta compilarlo en el Mac |
+| dispositivo y conexión: DMA, PCI, ACPI, mapeos, IRQ, energía, temporizadores, eventos, firmware, capacidades... | 145 | pendiente |
 
-Medido con `kernel/xnu/build_layer.sh`: de los 426, la capa ya define 259 y faltan 167. Fuera de sí misma, el lado NVIDIA solo necesita las 37 funciones de `nvxnu_kpi.h` y `memcmp`, que exporta libkern. `memcpy` y `memset` los define el propio RM.
+Medido con `kernel/xnu/build_layer.sh`: de los 426, la capa ya define 280 y faltan 146. Fuera de sí misma, el lado NVIDIA solo necesita las 47 funciones de `nvxnu_kpi.h` y `memcmp`, que exporta libkern. Ningún símbolo de la capa choca con uno del RM. `memcpy` y `memset` los define el propio RM.
 
 ## Declaraciones exactas
 
@@ -79,13 +79,25 @@ Las cabeceras de NVIDIA y las de `Kernel.framework` no conviven en la misma unid
   - `os_get_reclaimable_memory_usage` devuelve 0, porque no hay KPI. Es la respuesta conservadora y se revisa en K1.
 - **Constantes de página.** 4 KiB, y el bloque contiguo máximo es de orden 10 (4 MiB), como en Linux x86.
 
+## Proceso, memoria de usuario y registro (tercer tramo)
+
+- **Proceso.** macOS tiene un solo espacio de PID, así que `os_is_init_ns` es cierto. Las capacidades que Linux pide (`CAP_PERFMON`, `CAP_SYS_NICE`) aquí son "ser root", que es lo que protegen en macOS.
+  - `os_get_pid_info` devuelve el proceso con una referencia (`proc_self`), igual que Linux devuelve un `struct pid` con referencia: la identidad sobrevive a que se reutilice el PID.
+  - `os_find_ns_pid` da `NV_ERR_OBJECT_NOT_FOUND` para el PID 0, igual que Linux.
+- **Memoria de usuario.** `copyin`/`copyout` del hilo que llama, con `NV_ERR_INVALID_ADDRESS` si hay un fallo. `os_get_max_user_va` es `MACH_VM_MAX_ADDRESS`.
+- **Ficheros temporales.** La capa se comporta como Linux sin acceso a ficheros: crear da `NV_ERR_OPERATING_SYSTEM` y leer o escribir da `NV_ERR_NOT_SUPPORTED`. Solo los usa `NVreg_PreserveVideoMemoryAllocations` al suspender.
+- **Consola.** Linux bloquea la consola VT al traspasar la pantalla. macOS no tiene una consola VT que un kext pueda o deba bloquear, así que no hay nada que excluir.
+- **Registro.**
+  - `nv-reg.h` de NVIDIA, sin cambios, define todas las variables `NVreg_*` y la tabla `nv_parms[]`.
+  - `os_registry_init` repite los pasos de Linux. La fuente de los valores es el boot-arg `NVreg_RegistryDwords`, con la misma sintaxis que el parámetro del módulo (`Clave=Valor;Clave=Valor`), y lo interpreta el propio RM.
+
 ## Arnés de conformidad (D-K14)
 
 `kernel/xnu/host/run_conformance.sh` compila el lado NVIDIA para el host, con los mismos defines e includes del RM. Lo enlaza con `host/nvxnu_kpi_host.c`, que implementa `nvxnu_kpi.h` con pthreads, y ejecuta `host/test_conformance.c` con ASan y UBSan.
 
 Las pruebas cambian el contexto como lo vería la capa: interrupciones desactivadas, o dentro de `rm_isr`. Después comparan cada código de retorno con el de `kernel-open` en ese contexto. No simulan ni la GPU ni el RM.
 
-**Resultado: 65 de 65.** Las comprobaciones cubren:
+**Resultado: 86 de 86.** Las comprobaciones cubren:
 - `os_alloc_mem`, con sus límites y el pool atómico;
 - mutex, semáforos y rwlock, en hilo, en atómico y dentro de `rm_isr`;
 - el spinlock, que devuelve `EFLAGS.IF` y restaura las interrupciones;
@@ -93,7 +105,11 @@ Las pruebas cambian el contexto como lo vería la capa: interrupciones desactiva
 - los límites de espera dentro de la ISR;
 - `os_strtoul` con la semántica de `simple_strtoul`;
 - `snprintf` y el filtro de `nv_printf`;
+- el proceso, los derechos y los fallos de `copyin`/`copyout`;
+- que el boot-arg llega al intérprete del RM y que se escriben todas las entradas de `nv_parms`;
 - un stub que registra su primera llamada una sola vez.
+
+Para `os_registry_init` y `os_dbg_init`, la prueba registra las llamadas a las entradas del registro del RM (`rm_parse_option_string`, `rm_write_registry_*`). Esos registradores solo existen en el test y no simulan el RM.
 
 ## Cómo se reproduce
 

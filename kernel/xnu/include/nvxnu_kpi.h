@@ -66,6 +66,22 @@ void nvxnu_kpi_panic(const char *why) __attribute__((noreturn));
 int  nvxnu_kpi_is_superuser(void);
 unsigned int nvxnu_kpi_current_pid(void);
 int  nvxnu_kpi_random(void *buf, unsigned int size);   /* 0 done, -1 not ready */
+unsigned int nvxnu_kpi_euid(void);
+#define NVXNU_PROC_EXITING 0x1u
+#define NVXNU_PROC_KERNEL  0x2u
+unsigned int nvxnu_kpi_process_flags(void);
+void  nvxnu_kpi_process_name(char *buf, unsigned int len);   /* always NUL-terminated when len > 0 */
+void *nvxnu_kpi_proc_ref(void);                              /* the calling process, referenced */
+void  nvxnu_kpi_proc_rele(void *proc);
+unsigned int nvxnu_kpi_proc_pid(void *proc);
+
+/* --- user memory: the calling thread's address space -------------------------------------------------------- */
+int  nvxnu_kpi_copyin(const void *user_src, void *kernel_dst, unsigned long long n);   /* 0 done, -1 fault */
+int  nvxnu_kpi_copyout(const void *kernel_src, void *user_dst, unsigned long long n);  /* 0 done, -1 fault */
+unsigned long long nvxnu_kpi_max_user_va(void);
+
+/* --- configuration ---------------------------------------------------------------------------------------- */
+int  nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size);  /* 1 when present */
 void nvxnu_kpi_os_version(unsigned int *major, unsigned int *minor, unsigned int *build);
 
 #endif

@@ -18,6 +18,8 @@
 #include <sys/kauth.h>
 #include <sys/proc.h>
 #include <IOKit/IOLib.h>
+#include <mach/vm_param.h>
+#include <pexpert/pexpert.h>
 #include <stdarg.h>
 #include "nvxnu_kpi.h"
 
@@ -191,4 +193,57 @@ void nvxnu_kpi_os_version(unsigned int *major, unsigned int *minor, unsigned int
     *major = (unsigned int)version_major;
     *minor = (unsigned int)version_minor;
     *build = (unsigned int)version_revision;
+}
+
+unsigned int nvxnu_kpi_euid(void) { return (unsigned int)kauth_cred_getuid(kauth_cred_get()); }
+
+unsigned int nvxnu_kpi_process_flags(void)
+{
+    unsigned int f = 0;
+    proc_t p = proc_self();
+    if (p == NULL)
+        return NVXNU_PROC_KERNEL;
+    if (proc_exiting(p))
+        f |= NVXNU_PROC_EXITING;
+    if (proc_pid(p) == 0)
+        f |= NVXNU_PROC_KERNEL;
+    proc_rele(p);
+    return f;
+}
+
+void nvxnu_kpi_process_name(char *buf, unsigned int len)
+{
+    if (len == 0)
+        return;
+    buf[0] = '\0';
+    proc_selfname(buf, (int)len);
+    buf[len - 1] = '\0';
+}
+
+void *nvxnu_kpi_proc_ref(void)              { return proc_self(); }
+void  nvxnu_kpi_proc_rele(void *proc)       { proc_rele((proc_t)proc); }
+unsigned int nvxnu_kpi_proc_pid(void *proc) { return (unsigned int)proc_pid((proc_t)proc); }
+
+/* --- user memory ------------------------------------------------------------------------------------------- */
+
+int nvxnu_kpi_copyin(const void *user_src, void *kernel_dst, unsigned long long n)
+{
+    return copyin((user_addr_t)(uintptr_t)user_src, kernel_dst, (size_t)n) == 0 ? 0 : -1;
+}
+
+int nvxnu_kpi_copyout(const void *kernel_src, void *user_dst, unsigned long long n)
+{
+    return copyout(kernel_src, (user_addr_t)(uintptr_t)user_dst, (size_t)n) == 0 ? 0 : -1;
+}
+
+unsigned long long nvxnu_kpi_max_user_va(void) { return (unsigned long long)MACH_VM_MAX_ADDRESS; }
+
+/* --- configuration ----------------------------------------------------------------------------------------- */
+
+int nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size)
+{
+    if (size == 0)
+        return 0;
+    buf[0] = '\0';
+    return PE_parse_boot_argn(name, buf, (int)size) ? 1 : 0;
 }

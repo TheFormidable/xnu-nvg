@@ -7,18 +7,37 @@
 #include "nv.h"
 #include "nvxnu_internal.h"
 #include <pthread.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <string.h>
 
 extern char nvxnu_host_log[];
 extern size_t nvxnu_host_log_len;
 extern int nvxnu_host_superuser;
+extern unsigned int nvxnu_host_euid;
+extern const char *nvxnu_host_registry_dwords;
 
 /* Test-only: the registry read os_dbg_init makes. The real one is the RM's (osapi.c). */
 NV_STATUS NV_API_CALL rm_read_registry_dword(nvidia_stack_t *sp, nv_state_t *nv, const char *k, NvU32 *d)
 {
     (void)sp; (void)nv; (void)k; (void)d;
     return NV_ERR_OBJECT_NOT_FOUND;
+}
+
+/* Test-only recorders for the RM registry entry points os_registry_init calls (the real ones are in osapi.c). */
+static const char *parsed_option_string;
+static unsigned int dwords_written;
+void NV_API_CALL rm_parse_option_string(nvidia_stack_t *sp, const char *s) { (void)sp; parsed_option_string = s; }
+NV_STATUS NV_API_CALL rm_write_registry_dword(nvidia_stack_t *sp, nv_state_t *nv, const char *k, NvU32 v)
+{
+    (void)sp; (void)nv; (void)k; (void)v;
+    dwords_written++;
+    return NV_OK;
+}
+NV_STATUS NV_API_CALL rm_write_registry_string(nvidia_stack_t *sp, nv_state_t *nv, const char *k, const char *v, NvU32 n)
+{
+    (void)sp; (void)nv; (void)k; (void)v; (void)n;
+    return NV_OK;
 }
 
 static int pass, fail;
@@ -179,6 +198,48 @@ int main(void)
     nvxnu_host_superuser = 0;
     CHECK(os_is_administrator() == NV_FALSE, "not admin");
     EXPECT(os_get_random_bytes((NvU8 *)buf, sizeof(buf)), NV_OK);
+
+    /* process, rights, user memory: os-interface.c */
+    {
+        NvU32 v = 0;
+        void *pi;
+        char name[8];
+        CHECK(os_get_current_process() == (NvU32)getpid(), "current pid");
+        CHECK(os_get_current_process_flags() == OS_CURRENT_PROCESS_FLAG_NONE, "flags of a user thread");
+        os_get_current_process_name(name, sizeof(name));
+        CHECK(strcmp(name, "test_co") == 0, "process name truncated and terminated");
+        nvxnu_host_euid = 0;
+        EXPECT(os_get_euid(&v), NV_OK);
+        CHECK(v == 0, "euid");
+        pi = os_get_pid_info();
+        EXPECT(os_find_ns_pid(pi, &v), NV_OK);
+        CHECK(v == (NvU32)getpid(), "pid from pid_info");
+        EXPECT(os_find_ns_pid(NULL, &v), NV_ERR_INVALID_ARGUMENT);
+        EXPECT(os_find_ns_pid(pi, NULL), NV_ERR_INVALID_ARGUMENT);
+        os_put_pid_info(pi);
+        CHECK(os_is_init_ns() == NV_TRUE, "single PID namespace");
+        nvxnu_host_superuser = 0;
+        CHECK(os_check_access(RS_ACCESS_PERFMON) == NV_FALSE, "perfmon needs root");
+        nvxnu_host_superuser = 1;
+        CHECK(os_check_access(RS_ACCESS_NICE) == NV_TRUE, "nice as root");
+        nvxnu_host_superuser = 0;
+        EXPECT(os_memcpy_from_user(&v, NULL, 4), NV_ERR_INVALID_ADDRESS);
+        EXPECT(os_memcpy_to_user(NULL, &v, 4), NV_ERR_INVALID_ADDRESS);
+        v = 7;
+        EXPECT(os_memcpy_to_user(name, &v, 4), NV_OK);
+        nvxnu_kpi_set_interrupts(0);
+        EXPECT(os_flush_user_cache(), NV_ERR_NOT_SUPPORTED);
+        nvxnu_kpi_set_interrupts(1);
+        EXPECT(os_allocate_temporary_file(&pi, 4096), NV_ERR_OPERATING_SYSTEM);
+        EXPECT(os_read_file(NULL, NULL, 0, 0), NV_ERR_NOT_SUPPORTED);
+    }
+
+    /* registry: the boot-arg reaches the RM's option parser, and every nv_parms entry is written */
+    nvxnu_host_registry_dwords = "RmMsg=1;EnableMSI=1";
+    EXPECT(os_registry_init(), NV_OK);
+    CHECK(parsed_option_string != NULL && strcmp(parsed_option_string, "RmMsg=1;EnableMSI=1") == 0,
+          "RegistryDwords boot-arg forwarded");
+    CHECK(dwords_written > 10, "nv_parms written");
 
     /* generated stubs: honest answer and one log line each */
     log_reset();
