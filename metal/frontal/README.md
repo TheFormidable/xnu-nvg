@@ -14,8 +14,12 @@ The Objective-C side of NVGMetal: the classes Metal talks to. Metal loads `NVGMe
 
 What M3 does not offer yet fails visibly (nil with an `NSError`, or the command buffer ends in
 `MTLCommandBufferStatusError` with the reason) and is logged: textures, samplers, render, events, presentation,
-function constants, argument buffers, indirect dispatch, `newBufferWithBytesNoCopy`. The device answers
-`supportsFamily:` only for what it honours (Common1, Mac2).
+argument buffers, indirect dispatch, `newBufferWithBytesNoCopy`, vector and struct function constants. The device
+answers `supportsFamily:` only for what it honours (Common1, Mac2).
+
+Function constants (by index or by name, scalar types) reach air2nvvm as `--fc`. A compute pipeline's
+`staticThreadgroupMemoryLength` and the kernel's `[[max_total_threads_per_threadgroup]]` come from air2nvvm's
+reflection (`own_shared_bytes`, `max_total_threads`), read with a translation without templates when the pipeline is made.
 
 Open before the first run on the GPU: the kernel layout (set 0 binding 640, dynamic uniform buffer; 48 bytes of push)
 needs the record words NVIDIA's compiler resolves for it; the AIR -> NVVM thread is deriving them with two GPU rounds.
