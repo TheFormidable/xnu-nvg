@@ -362,3 +362,7 @@ especificación PCIe:
 - La consola GOP queda fuera de BAR1 (como en NullMoth): lo que macOS siga escribiendo en 0x840000000 ya no llega a la
   tarjeta. D-K30 lo registrará como "not this GPU's console".
 - Migas `bar1-placed` / `bar1-left` y líneas `NVRM: BAR1 placement…` en el log.
+- La consola GOP no se mueve con la ventana: su memoria de vídeo sigue en el mismo desplazamiento. `nv_get_screen_info`
+  traduce la dirección de la consola (antigua BAR1 + d) a la nueva BAR1 + d, así el RM la reconoce como suya
+  (NV_IS_CONSOLE_MAPPED), conserva su mapeo al principio de BAR1 y NVKMS tiene superficie de consola (vtFb) para
+  RestoreConsole. Sin esto, mover BAR1 dejaría a NVGDisplay sin consola que devolver.

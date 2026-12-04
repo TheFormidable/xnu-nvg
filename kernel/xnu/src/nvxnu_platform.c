@@ -163,6 +163,7 @@ void NV_API_CALL nv_get_screen_info(nv_state_t *nv, NvU64 *pPhysicalAddress, NvU
         console_report(nv, 0, 0, 0, 0, "no console from the platform");
         return;
     }
+    phys = nvxnu_pci_bar1_translate(nv->handle, phys);  /* D-K32: BAR1 moved under the console's video memory */
     if (!NV_HAS_CONSOLE_IN_SYSMEM_CARVEOUT(nv) && !NV_IS_CONSOLE_MAPPED(nv, phys)) {
         console_report(nv, phys, w, h, pitch, "not at BAR1 or BAR2+16M: not this GPU's console");
         return;

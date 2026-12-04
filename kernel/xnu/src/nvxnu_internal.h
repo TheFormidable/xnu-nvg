@@ -83,6 +83,7 @@ unsigned char nvxnu_pci_rebar(void *h, unsigned int bar, unsigned int *sizes, un
 struct nvxnu_pci_info;
 int nvxnu_pci_place_bar1(void *dev, void *bridge, struct nvxnu_pci_info *pi, unsigned long long base,
                          unsigned int cpu_phys_bits);
+unsigned long long nvxnu_pci_bar1_translate(void *h, unsigned long long phys);  /* D-K32: console after a move */
 int nvxnu_sleep_ms(unsigned int ms);  /* 0 ok, -1 over the ISR limit */
 
 #endif
