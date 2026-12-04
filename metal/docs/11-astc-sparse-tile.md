@@ -204,6 +204,15 @@ P3 y P4 pasan con la guarda limpia. WindowServer siguió en el PID 204, ningún 
 - **Cómo lo envía el ICD.** Cada `vkQueueBindSparse` es un solo envío al memory mapper: una espera de semáforo, un UNMAP y un MAP por tile, y una señal al final. Los 300 tiles son 602 operaciones, todas procesadas con estado 0.
 - **Conclusión.** La base de sparse tier 1 (F2) queda probada en la RTX 5050. Lo siguiente es F3, en NVGMetal.
 
+### Resultado de la cuarta ventana (2026-12-04)
+
+La fase P5 pasa con la guarda limpia (WindowServer siguió en el PID 204, rc 0). Los registros están en `/mnt/project-files/astc-sparse-tile-mac4.tgz`.
+
+- **Layout del driver.** Una textura RGBA8 de 512×512 con 10 niveles mide 1441792 bytes, con tiles de 128×128 y el mip tail desde el nivel 3 (65536 bytes). El tail empieza en el offset 1376256 = 21 × 64 KiB, justo detrás de los 16 + 4 + 1 tiles de los niveles 0 a 2, como espera nvg-core.
+- **Binds de nvg-core.** El mapeo da 7 binds (6 tiles y el tail) en un solo `vkQueueBindSparse` (0,72 ms). Tras llenar y leer los 10 niveles, las 13 regiones mapeadas tienen el patrón, las 15 restantes leen cero y no hay ningún dato erróneo. Al desmapear un tile y el tail (2 binds) quedan 5 con el patrón y 23 a cero. `release` desmapea los 5 restantes y el heap vuelve a 16 de 16 páginas.
+- **Envíos al memory mapper.** Los tres envíos (16, 4 y 7 operaciones) se procesan enteros con estado 0.
+- **Conclusión.** La lógica sparse de NVGMetal funciona en la RTX 5050, incluido el bind opaco del mip tail.
+
 ## Plan y decisiones
 
 El trabajo cabe en cuatro fases. Tres son casi todo nube. La quinta solo existe si Isaac elige emular ASTC. En total son de 4 a 6 semanas sin esa fase y cuatro ventanas de GPU cortas.
