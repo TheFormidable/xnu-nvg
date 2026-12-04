@@ -58,16 +58,23 @@ static int host_err(int e) {
 }
 
 /* ---------- one line per refused facility ---------- */
-enum { R_EVENTFD, R_TIMERFD_CREATE, R_TIMERFD_SETTIME, R_SHM_OPEN, R_SHM_UNLINK, R_MREMAP, R_NFTW,
-       R_EXECLE, R_EXECVP, R_PTHREAD_KILL, R_DLMOPEN, R_SETENV, R_UNSETENV, R_COUNT };
+enum { R_TIMERFD_CREATE, R_TIMERFD_SETTIME, R_SHM_OPEN, R_SHM_UNLINK, R_MREMAP, R_NFTW,
+       R_EXECLE, R_EXECVP, R_PTHREAD_KILL, R_DLMOPEN, R_SETENV, R_UNSETENV,
+       R_FORK, R_SHMGET, R_SHMAT, R_SHMDT, R_SIGACTION, R_RAISE, R_TCGETATTR, R_TCSETATTR, R_GETADDRINFO,
+       R_GETNAMEINFO, R_GETHOSTBYNAME, R_GETPEERNAME, R_GETSOCKNAME, R_SENDTO, R_RECVFROM,
+       R_VFORK, R_IOPL, R_SETMNTENT, R_SCHED_SETAFFINITY, R_PTHREAD_SETAFFINITY, R_SCHED_GETCPU, R_FDOPENDIR, R_COUNT };
+_Static_assert(R_COUNT <= 64, "refused_mask is 64 bits");
 static const char *const refused_name[R_COUNT] = {
-    "eventfd", "timerfd_create", "timerfd_settime", "shm_open", "shm_unlink", "mremap", "nftw",
-    "execle", "execvp", "pthread_kill", "dlmopen", "setenv", "unsetenv" };
-static atomic_uint refused_mask;
+    "timerfd_create", "timerfd_settime", "shm_open", "shm_unlink", "mremap", "nftw",
+    "execle", "execvp", "pthread_kill", "dlmopen", "setenv", "unsetenv",
+    "fork", "shmget", "shmat", "shmdt", "sigaction", "raise", "tcgetattr", "tcsetattr", "getaddrinfo",
+    "getnameinfo", "gethostbyname", "getpeername", "getsockname", "sendto", "recvfrom",
+    "vfork", "iopl", "setmntent", "sched_setaffinity", "pthread_setaffinity_np", "sched_getcpu", "fdopendir" };
+static atomic_ulong refused_mask;
 static atomic_ulong refused_calls[R_COUNT];
 static void note_once(unsigned id, const char *what, const char *detail) {
     atomic_fetch_add(&refused_calls[id], 1);
-    unsigned bit = 1u << id;
+    unsigned long bit = 1ul << id;
     if (atomic_fetch_or(&refused_mask, bit) & bit) return;
     int saved = errno;
     fprintf(stderr, "NVG_OPTIONAL_%s %s%s%s\n", what, refused_name[id], detail ? " " : "", detail ? detail : "");
@@ -169,7 +176,8 @@ int nvg_guest_fchmod(int fd, unsigned mode) {
     close(host); errno = saved;
     return rc ? fail(host_err(e)) : 0;
 }
-int nvg_optional_eventfd(unsigned initval, int flags) { (void)initval; (void)flags; return refuse(R_EVENTFD, 38); }
+/* Linux eventfd(2): a real counter in the guest descriptor table (guest_fd.c EVENT). */
+int nvg_optional_eventfd(unsigned initval, int flags) { return nvg_guest_eventfd(initval, flags); }
 int nvg_optional_timerfd_create(int clockid, int flags) { (void)clockid; (void)flags; return refuse(R_TIMERFD_CREATE, 38); }
 int nvg_optional_timerfd_settime(int fd, int flags, const void *nv, void *old) { (void)fd; (void)flags; (void)nv; (void)old; return refuse(R_TIMERFD_SETTIME, 38); }
 int nvg_optional_shm_open(const char *name, int oflag, unsigned mode) { (void)name; (void)oflag; (void)mode; return refuse(R_SHM_OPEN, 38); }
@@ -277,4 +285,166 @@ int nvg_sysinfo(struct nvg_sysinfo *out) {
 #else
     (void)out; return fail(38);
 #endif
+}
+
+/* ---------- Stage 149: NGX core (module 35) and DLSS snippet (module 36) ----------
+ * Facilities an in-process graphics runtime does not provide: refused with ENOSYS (38), never
+ * pretended. NGX reaches the network only for its optional over-the-air snippet updates; the
+ * facade gives it none (no name resolution, no datagrams). It installs no signal handlers in
+ * the host application, forks nothing, and has no SysV shared memory or terminal. */
+int nvg_optional_fork(void) { return refuse(R_FORK, 38); }
+int nvg_optional_shmget(int key, size_t size, int flags) { (void)key; (void)size; (void)flags; return refuse(R_SHMGET, 38); }
+void *nvg_optional_shmat(int id, const void *addr, int flags) { (void)id; (void)addr; (void)flags; refuse(R_SHMAT, 38); return (void *)-1; }
+int nvg_optional_shmdt(const void *addr) { (void)addr; return refuse(R_SHMDT, 38); }
+int nvg_optional_sigaction(int sig, const void *act, void *old) { (void)act; (void)old; char d[16]; snprintf(d, sizeof d, "sig=%d", sig);
+    note_once(R_SIGACTION, "REFUSED", d); return fail(38); }
+int nvg_optional_raise(int sig) { char d[16]; snprintf(d, sizeof d, "sig=%d", sig); note_once(R_RAISE, "REFUSED", d); return fail(38); }
+int nvg_optional_tcgetattr(int fd, void *t) { (void)fd; (void)t; return refuse(R_TCGETATTR, 38); }
+int nvg_optional_tcsetattr(int fd, int act, const void *t) { (void)fd; (void)act; (void)t; return refuse(R_TCSETATTR, 38); }
+/* glibc EAI_SYSTEM (-11) with errno ENOSYS: "System error", the real reason, not a made-up lookup failure */
+int nvg_optional_getaddrinfo(const char *node, const char *service, const void *hints, void **res) {
+    (void)service; (void)hints; if (res) *res = NULL;
+    note_once(R_GETADDRINFO, "REFUSED", node ? node : "(null)"); fail(38); return -11;
+}
+int nvg_optional_getnameinfo(const void *sa, unsigned len, char *host, unsigned hl, char *serv, unsigned sl, int flags) {
+    (void)sa; (void)len; (void)host; (void)hl; (void)serv; (void)sl; (void)flags; refuse(R_GETNAMEINFO, 38); return -11;
+}
+void *nvg_optional_gethostbyname(const char *name) { note_once(R_GETHOSTBYNAME, "REFUSED", name ? name : "(null)"); return NULL; }
+/* getaddrinfo never returns a list here, so the only list freeaddrinfo can see is NULL */
+void nvg_optional_freeaddrinfo(void *res) {
+    if (!res) return;
+    fputs("NVG_OPTIONAL_FATAL freeaddrinfo of a list the facade never produced\n", stderr); fflush(stderr);
+    nvg_worker_abort();
+}
+const char *nvg_optional_gai_strerror(int code) {
+    switch (code) {   /* glibc's own texts */
+    case -1: return "Bad value for ai_flags"; case -2: return "Name or service not known";
+    case -3: return "Temporary failure in name resolution"; case -4: return "Non-recoverable failure in name resolution";
+    case -6: return "ai_family not supported"; case -7: return "ai_socktype not supported";
+    case -8: return "Servname not supported for ai_socktype"; case -10: return "Memory allocation failure";
+    case -11: return "System error"; case -12: return "Argument buffer overflow";
+    default: return "Unknown error";
+    }
+}
+int nvg_optional_getpeername(int fd, void *sa, unsigned *len) { (void)fd; (void)sa; (void)len; return refuse(R_GETPEERNAME, 38); }
+int nvg_optional_getsockname(int fd, void *sa, unsigned *len) { (void)fd; (void)sa; (void)len; return refuse(R_GETSOCKNAME, 38); }
+long nvg_optional_sendto(int fd, const void *b, size_t n, int fl, const void *sa, unsigned len) {
+    (void)fd; (void)b; (void)n; (void)fl; (void)sa; (void)len; return refuse(R_SENDTO, 38);
+}
+long nvg_optional_recvfrom(int fd, void *b, size_t n, int fl, void *sa, unsigned *len) {
+    (void)fd; (void)b; (void)n; (void)fl; (void)sa; (void)len; return refuse(R_RECVFROM, 38);
+}
+/* getentropy: real kernel randomness; glibc refuses more than 256 bytes with EIO */
+#ifdef __APPLE__
+#include <sys/random.h>
+#endif
+int nvg_getentropy(void *buf, size_t n) {
+    if (n > 256) return fail(5);
+    if (!n) return 0;
+    int saved = errno, rc = getentropy(buf, n), e = errno; errno = saved;
+    return rc ? fail(e == EFAULT ? 14 : 5) : 0;
+}
+
+/* ---------- Stage 149: NVML 620.70.06 (optional module 37) ----------
+ * NGX needs only nvmlInit, the device count/handle, the architecture and MC_GET_ARCH_INFO through the
+ * export table; the rest of NVML's surface (hwloc topology, persistence daemon, /proc/mounts, port I/O)
+ * is refused honestly or implemented exactly. */
+#include <arpa/inet.h>
+#include <stdarg.h>
+void *nvg_malloc(size_t);
+void nvg_free(void *);
+int nvg_nanosleep(const void *, void *);
+double nvg_strtod(const char *, char **);
+int nvg_guest_pin_native(int);
+int nvg_vsnprintf(char *, size_t, const char *, va_list);
+int nvg_optional_vfork(void) { return refuse(R_VFORK, 38); }
+int nvg_optional_iopl(int level) { (void)level; return refuse(R_IOPL, 38); }
+int nvg_optional_sched_setaffinity(int pid, size_t n, const void *set) { (void)pid; (void)n; (void)set; return refuse(R_SCHED_SETAFFINITY, 38); }
+/* pthread_*: the error number is the return value. Darwin has no thread-to-CPU binding to offer. */
+int nvg_optional_pthread_setaffinity_np(uint64_t t, size_t n, const void *set) { (void)t; (void)n; (void)set; note_once(R_PTHREAD_SETAFFINITY, "REFUSED", NULL); return 38; }
+int nvg_optional_sched_getcpu(void) { return refuse(R_SCHED_GETCPU, 38); }
+/* the guest has no mount table; getmntent_r/endmntent can only see the NULL setmntent returned */
+void *nvg_optional_setmntent(const char *file, const char *mode) { (void)mode; note_once(R_SETMNTENT, "REFUSED", file ? file : "(null)"); fail(38); return NULL; }
+void *nvg_optional_getmntent_r(void *fp, void *m, char *buf, int n) { (void)fp; (void)m; (void)buf; (void)n; return NULL; }
+int nvg_optional_endmntent(void *fp) { (void)fp; return 1; }
+void *nvg_optional_fdopendir(int fd) { (void)fd; refuse(R_FDOPENDIR, 38); return NULL; }
+_Noreturn void nvg___stack_chk_fail(void) {
+    fputs("NVG_GUEST_FATAL *** stack smashing detected ***: terminated\n", stderr); fflush(stderr);
+    nvg_worker_abort();
+}
+/* glibc CPU_ALLOC: one unsigned long per 64 CPUs, from the guest allocator */
+void *nvg___sched_cpualloc(size_t count) {
+    if (count > SIZE_MAX - 63) { fail(12); return NULL; }
+    return nvg_malloc((count + 63) / 64 * sizeof(unsigned long));
+}
+void nvg___sched_cpufree(void *set) { nvg_free(set); }
+char *nvg___strtok_r(char *s, const char *delim, char **save) { return strtok_r(s, delim, save); }
+double nvg_atof(const char *s) { return nvg_strtod(s, NULL); }
+uint32_t nvg_htonl(uint32_t v) { return htonl(v); }
+uint32_t nvg_ntohl(uint32_t v) { return ntohl(v); }
+float nvg_modff(float v, float *ip) { return modff(v, ip); }
+unsigned nvg_sleep(unsigned seconds) {
+    struct { int64_t s, ns; } req = { seconds, 0 }, rem = { 0, 0 };
+    if (!nvg_nanosleep(&req, &rem)) return 0;
+    return (unsigned)(rem.s + (rem.ns > 0));
+}
+/* pread/pwrite on a guest descriptor through a native pin (an RM descriptor has none: EBADF/ESPIPE) */
+long nvg_pread(int fd, void *b, size_t n, int64_t off) {
+    int pin = nvg_guest_pin_native(fd); if (pin < 0) return -1;
+    int saved = errno; ssize_t rc = pread(pin, b, n, (off_t)off); int e = errno; (void)close(pin); errno = saved;
+    return rc < 0 ? fail(e == ESPIPE ? 29 : e == EINVAL ? 22 : host_err(e)) : rc;
+}
+long nvg_pwrite(int fd, const void *b, size_t n, int64_t off) {
+    int pin = nvg_guest_pin_native(fd); if (pin < 0) return -1;
+    int saved = errno; ssize_t rc = pwrite(pin, b, n, (off_t)off); int e = errno; (void)close(pin); errno = saved;
+    return rc < 0 ? fail(e == ESPIPE ? 29 : e == EINVAL ? 22 : host_err(e)) : rc;
+}
+/* asprintf: the result is rendered by the checked vsnprintf bridge into guest-allocated storage */
+int nvg_asprintf(char **out, const char *fmt, ...) {
+    if (!out || !fmt) return fail(22);
+    va_list ap, aq; va_start(ap, fmt); va_copy(aq, ap);
+    int n = nvg_vsnprintf(NULL, 0, fmt, ap); va_end(ap);
+    if (n < 0) { va_end(aq); return -1; }
+    char *p = nvg_malloc((size_t)n + 1);
+    if (!p) { va_end(aq); return -1; }
+    int m = nvg_vsnprintf(p, (size_t)n + 1, fmt, aq); va_end(aq);
+    if (m != n) { nvg_free(p); return fail(5); }
+    *out = p; return n;
+}
+/* syslog has no error channel: the message goes to stderr, tagged, never to the host's system log */
+void nvg_syslog(int pri, const char *fmt, ...) {
+    char msg[512]; va_list ap; va_start(ap, fmt);
+    int saved = errno; int n = fmt ? nvg_vsnprintf(msg, sizeof msg, fmt, ap) : -1; va_end(ap);
+    fprintf(stderr, "NVG_GUEST_SYSLOG pri=%d %s\n", pri, n >= 0 ? msg : (fmt ? fmt : "(null)"));
+    fflush(stderr); errno = saved;
+}
+void nvg_warnx(const char *fmt, ...) {
+    char msg[512]; va_list ap; va_start(ap, fmt);
+    int saved = errno; int n = fmt ? nvg_vsnprintf(msg, sizeof msg, fmt, ap) : 0; va_end(ap);
+    fprintf(stderr, "%s: %s\n", getprogname(), n >= 0 ? (fmt ? msg : "") : fmt);
+    fflush(stderr); errno = saved;
+}
+/* glibc program_invocation_name: the process's argv[0], set before any guest code runs */
+#ifdef __APPLE__
+#include <crt_externs.h>
+#endif
+char *nvg_program_invocation_name = "";
+__attribute__((constructor)) static void invocation_name_init(void) {
+#ifdef __APPLE__
+    char ***argv = _NSGetArgv();
+    if (argv && *argv && (*argv)[0]) nvg_program_invocation_name = (*argv)[0];
+#endif
+}
+/* pthread_getaffinity_np: Darwin binds no thread to a CPU subset, so the true mask is every online
+ * CPU (what Linux reports for an unrestricted thread). EINVAL if the caller's set cannot hold it. */
+int nvg_optional_pthread_getaffinity_np(uint64_t t, size_t n, unsigned char *set) {
+    (void)t;
+    int cpus = 0; size_t len = sizeof cpus;
+    int saved = errno;
+    if (sysctlbyname("hw.logicalcpu_max", &cpus, &len, NULL, 0) || cpus <= 0) { errno = saved; return 5; }
+    errno = saved;
+    if (!set || n * 8 < (size_t)cpus) return 22;
+    memset(set, 0, n);
+    for (int i = 0; i < cpus; i++) set[i / 8] |= (unsigned char)(1u << (i % 8));
+    return 0;
 }

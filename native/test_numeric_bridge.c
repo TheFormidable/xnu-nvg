@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <math.h>
+#include <fenv.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +11,7 @@
 #pragma STDC FENV_ACCESS ON
 #endif
 int *nvg_errno_location(void);
+int nvg_fegetenv(void *),nvg_fesetenv(const void *);
 void nvg_free(void *);
 double nvg_sqrt(double);
 float nvg_sqrtf(float);
@@ -76,5 +78,16 @@ int main(void){
     assert(isinf(nvg_strtof("1e9999",NULL))&&*e==34);
     char *p=nvg_strdup("GPUComp");assert(p&&!strcmp(p,"GPUComp"));nvg_free(p);
     int64_t now=0;int64_t stamp=nvg_time(&now);assert(stamp==now&&now>0);
+#if defined(__x86_64__)
+    {   /* glibc fenv_t: 28-byte x87 env + MXCSR; round trip, FE_DFL_ENV */
+        unsigned char env[32];int saved=fegetround();
+        assert(!nvg_fegetenv(env));uint32_t mx;memcpy(&mx,env+28,4);assert((mx&0x6000)==0);
+        fesetround(FE_UPWARD);assert(fegetround()==FE_UPWARD);
+        assert(!nvg_fesetenv(env)&&fegetround()==FE_TONEAREST);
+        fesetround(FE_DOWNWARD);feraiseexcept(FE_DIVBYZERO);
+        assert(!nvg_fesetenv((const void*)-1)&&fegetround()==FE_TONEAREST&&!fetestexcept(FE_DIVBYZERO));
+        fesetround(saved);
+    }
+#endif
     puts("NUMERIC_ABI_FIXTURE PASS: math, fenv, Linux errno, conversions and allocator ownership");
 }

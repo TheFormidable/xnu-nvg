@@ -27,6 +27,7 @@ static int frozen,worker_scope;
  * the guest dlopen()s it. Serialised by a recursive lock, like glibc's dl_load_lock, so that the
  * module's own initialiser may dlopen. Late registration is accepted only for a PENDING module. */
 static int (*deferred_loader)(unsigned);
+static int (*fd_resolver)(int,char*,size_t);   /* Stage 149, see nvg_link_fd_resolver */
 static pthread_mutex_t load_lock;
 static pthread_once_t load_once=PTHREAD_ONCE_INIT;
 static void load_lock_init(void){pthread_mutexattr_t a;pthread_mutexattr_init(&a);pthread_mutexattr_settype(&a,PTHREAD_MUTEX_RECURSIVE);pthread_mutex_init(&load_lock,&a);pthread_mutexattr_destroy(&a);}
@@ -71,6 +72,21 @@ int nvg_link_worker_path(unsigned id,const char *path){
         if(leaf&&!strcmp(leaf+1,m->name)){
             strcpy(m->path,path);m->map.name=m->path;rc=0;
         }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Stage 149: the real file path of a deferred module, published by the host loader while the module is being
+ * loaded (pending, before nvg_link_publish), once. glibc's dladdr gives dli_fname = l_name = the path the object was
+ * loaded from; NGX's core takes its own directory from it to find the driver's builtin snippets next to it
+ * (s148/ngx/ngx-analisis.md 2.6). The leaf must be the module's registered name: lookup names, dlopen rules and
+ * dl_iterate_phdr names do not change, and no file is opened here. */
+int nvg_link_late_path(unsigned id,const char *path){
+    if(!id||id>MODULES||!path||path[0]!='/'||strlen(path)>=4096)return 22;
+    pthread_mutex_lock(&lock);
+    struct module *m=&modules[id];int rc=22;
+    if(frozen&&late(m)&&m->map.dynamic&&!m->path[0]){
+        const char *leaf=strrchr(path,'/');
+        if(leaf&&!strcmp(leaf+1,m->name)){strcpy(m->path,path);m->map.name=m->path;rc=0;}
     }
     pthread_mutex_unlock(&lock);return rc;
 }
@@ -273,6 +289,17 @@ int nvg_link_publish(unsigned id){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* Stage 149: publish a deferred module that has no ELF image: its exports are host functions (xnu-nvg's own NVML,
+ * native/nvml). Only names registered with nvg_link_export_sized under this id become visible; no phdr, no link map
+ * entry, so dladdr and dl_iterate_phdr never report it and nothing pretends to be an ELF object. */
+int nvg_link_publish_native(unsigned id){
+    if(!id||id>MODULES)return 22;
+    pthread_mutex_lock(&lock);
+    struct module *m=&modules[id];int rc=22,exports=0;
+    for(unsigned j=0;j<count;j++)if(symbols[j].id==id)exports++;
+    if(frozen&&late(m)&&!m->phdr&&!m->map.dynamic&&exports){m->deferred=D_PUBLISHED;rc=0;}
+    pthread_mutex_unlock(&lock);return rc;
+}
 /* 0 ordinary or unknown, 1 pending, 2 published, 3 refused. */
 int nvg_link_deferred_state(unsigned id){
     if(!id||id>MODULES)return 0;
@@ -282,14 +309,39 @@ int nvg_link_deferred_state(unsigned id){
 void nvg_link_reset(void){
     pthread_mutex_lock(&lock);for(unsigned i=1;i<=MODULES;i++)free(modules[i].phdr);
     memset(modules,0,sizeof(modules));memset(symbols,0,sizeof(symbols));
-    count=0;frozen=0;worker_scope=0;main_refs=0;deferred_loader=NULL;pthread_mutex_unlock(&lock);error[0]=0;
+    count=0;frozen=0;worker_scope=0;main_refs=0;deferred_loader=NULL;fd_resolver=NULL;pthread_mutex_unlock(&lock);error[0]=0;
 }
 static unsigned handle_id(void *handle){
     if(worker_scope&&handle==&main_refs&&main_refs)return MAIN_ID;
     for(unsigned i=1;i<=MODULES;i++)if(handle==&modules[i]&&modules[i].refs)return i;
     return 0;
 }
+/* Stage 149: dlopen("/proc/self/fd/N"). NGX copies a snippet it has verified (its .nvsig, against the system CA
+ * store) into an unlinked mkstemp file and dlopen()s that descriptor, so the image it checked is the image it loads.
+ * There is no path to load from: the host resolver (nvg_loader.c) reads the guest descriptor's content and names
+ * the registered module whose pinned SHA-256 it equals. Anything else is refused; nothing is mapped from the fd. */
+int nvg_link_fd_resolver(int (*fn)(int,char*,size_t)){
+    pthread_mutex_lock(&lock);
+    int rc=(frozen||!fn||(fd_resolver&&fd_resolver!=fn))?16:0;if(!rc)fd_resolver=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+static int proc_self_fd(const char *s){
+    if(strncmp(s,"/proc/self/fd/",14))return -1;
+    s+=14;size_t n=strlen(s);if(!n||n>9||(n>1&&*s=='0'))return -1;
+    int v=0;for(;*s;s++){if(*s<'0'||*s>'9')return -1;v=v*10+(*s-'0');}
+    return v;
+}
 void *nvg_dlopen(const char *name,int flags){
+    char via[NAME];int pfd=name?proc_self_fd(name):-1;
+    if(pfd>=0){
+        pthread_mutex_lock(&lock);int (*fn)(int,char*,size_t)=frozen?fd_resolver:NULL;pthread_mutex_unlock(&lock);
+        memset(via,0,sizeof via);
+        if(!fn||fn(pfd,via,sizeof via)||!memchr(via,0,sizeof via)||!basename_ok(via)){
+            set_error("descriptor is not the image of a registered module");trace_link("dlopen",name,NULL,(unsigned)flags,0);return NULL;
+        }
+        trace_link("dlopen_fd",name,via,(unsigned)flags,1);
+        name=via;
+    }
     /* RTLD_GLOBAL is meaningful only in the opt-in closed worker scope.
      * Every registered provider is in that scope from startup. */
     pthread_mutex_lock(&lock);

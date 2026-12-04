@@ -7,6 +7,7 @@
 #endif
 #include "system_bridge.h"
 #include <unistd.h>
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/utsname.h>
@@ -86,9 +87,36 @@ int nvg_get_nprocs(void){
     if(n>INT_MAX)return fail(75);
     return (int)n;
 }
+/* Stage 149: guest-only environment defaults. A name set here is seen by the guest's getenv only while the host
+ * environment does not define it; the host environ (macOS, its frameworks, child processes) is never written.
+ * Host-only API, used by the loader when an optional module that needs one is loaded (SANDBOX_RUNTIME=1 with libcuda:
+ * see cuda-analisis/sandbox-runtime.md). Entries are never removed, so returned pointers stay valid. */
+#define ENV_DEFAULTS 8
+static struct {char name[64],value[64];} env_defaults[ENV_DEFAULTS];
+static _Atomic unsigned env_count;
+static pthread_mutex_t env_lock=PTHREAD_MUTEX_INITIALIZER;
+int nvg_guest_env_default(const char *name,const char *value){
+    if(!name||!*name||strchr(name,'=')||strlen(name)>=64||!value||strlen(value)>=64)return 22;
+    pthread_mutex_lock(&env_lock);
+    unsigned n=env_count;int rc=0;
+    for(unsigned k=0;k<n;k++)if(!strcmp(env_defaults[k].name,name))rc=17;
+    if(!rc&&n==ENV_DEFAULTS)rc=28;
+    if(!rc){strcpy(env_defaults[n].name,name);strcpy(env_defaults[n].value,value);env_count=n+1;}
+    pthread_mutex_unlock(&env_lock);
+    return rc;
+}
 char *nvg_getenv(const char *name){
     if(!name){fail(14);return NULL;}
-    int saved=errno;char *p=getenv(name);errno=saved;return p;
+    int saved=errno;char *p=getenv(name);errno=saved;
+    if(p)return p;
+    unsigned n=env_count;   /* entries below env_count are complete and immutable */
+    for(unsigned k=0;k<n;k++)if(!strcmp(env_defaults[k].name,name))return env_defaults[k].value;
+    return NULL;
+}
+/* glibc secure_getenv: NULL in a set-id process (AT_SECURE), getenv otherwise. */
+char *nvg_secure_getenv(const char *name){
+    if(issetugid())return NULL;
+    return nvg_getenv(name);
 }
 static void copy_field(char out[65],const char *in){
     size_t n=strnlen(in,64);memcpy(out,in,n);out[n]=0;

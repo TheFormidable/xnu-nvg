@@ -90,9 +90,6 @@ nv_imp_icc_set_bw,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
 nv_pci_tegra_pm_deinit,stub,void,(void),void
 nv_pci_tegra_pm_init,stub,NvBool,NV_FALSE,not supported
 nv_register_peer_io_mem,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
-nv_schedule_uvm_drain_p2p,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
-nv_schedule_uvm_isr,stub,void,(void),void
-nv_schedule_uvm_resume_p2p,stub,void,(void),void
 nv_set_freq,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
 nv_set_tegra_brightness_level,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
 nv_tegra_dce_client_ipc_send_recv,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
@@ -100,8 +97,6 @@ nv_tegra_dce_register_ipc_client,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not support
 nv_tegra_dce_unregister_ipc_client,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
 nv_tegra_get_rm_interface_type,stub,NvU32,NV_ERR_NOT_SUPPORTED,"kernel-open/nvidia/nv-ipc-soc.c, non-Tegra build"
 nv_unregister_peer_io_mem,stub,void,(void),void
-nv_uvm_resume,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
-nv_uvm_suspend,stub,NV_STATUS,NV_ERR_NOT_SUPPORTED,not supported
 nvlink_acquire_fabric_mgmt_cap,fabric-stub,NvlStatus,NVL_ERR_NOT_SUPPORTED,not supported
 nvlink_is_admin,fabric-stub,int,0,no fabric manager on this machine: the caller is not its admin
 nvlink_is_fabric_manager,fabric-stub,int,0,no fabric manager on this machine

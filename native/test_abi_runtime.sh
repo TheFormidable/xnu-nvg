@@ -22,7 +22,7 @@ esac
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -fno-builtin -fno-fast-math -frounding-math -ftrapping-math -pthread linux_runtime.c numeric_bridge.c test_numeric_bridge.c -lm -o ../build/test_numeric_bridge
 ../build/test_numeric_bridge
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c fs_bridge.c test_fs_bridge.c -o ../build/test_fs_bridge
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c path_bridge.c fs_bridge.c test_fs_bridge.c -o ../build/test_fs_bridge
 ../build/test_fs_bridge
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c stdio_bridge.c test_stdio_bridge.c -o ../build/test_stdio_bridge
@@ -34,7 +34,7 @@ esac
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c fd_vm_bridge.c test_fd_vm_bridge.c -o ../build/test_fd_vm_bridge
 ../build/test_fd_vm_bridge
 
-"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread vfd.c test_vfd.c -o ../build/test_vfd
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread vfd.c uvm_fd.c test_vfd.c -o ../build/test_vfd
 ../build/test_vfd
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c test_guest_fd.c -o ../build/test_guest_fd
@@ -48,9 +48,13 @@ esac
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_events.c test_guest_events.c -o ../build/test_guest_events
 ../build/test_guest_events
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_events.c test_guest_eventfd.c -o ../build/test_guest_eventfd
+../build/test_guest_eventfd
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_events.c test_guest_messages.c -o ../build/test_guest_messages
 ../build/test_guest_messages
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_events.c test_guest_seqpacket.c -o ../build/test_guest_seqpacket
+../build/test_guest_seqpacket
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c uvm_fd.c guest_events.c signal_bridge.c test_signal_bridge.c -o ../build/test_signal_bridge
 ../build/test_signal_bridge

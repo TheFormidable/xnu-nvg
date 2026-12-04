@@ -2,7 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # K1: build NVGRM as a kext bundle (XnuNvgRM.kext) on the Mac, and check it without loading it.
 #
-#   kernel/k1/build_kext.sh OGKM_TREE OUT_DIR
+#   kernel/k1/build_kext.sh OGKM_TREE OUT_DIR [--uvm]
+#
+# --uvm (K-UVM U2): also link NVIDIA's nvidia-uvm and nv_uvm_interface.c (MIT, unmodified) on ukc, our Linux layer
+# (kernel/uvm/ukc/build_uvm_ukc.sh, the U1 gate), with kernel/uvm/glue in place of kernel/xnu/src/nvxnu_uvm_absent.c.
+# Without it the kext is the same as before U2: no /dev/nvidia-uvm.
 #
 # OGKM_TREE is NVIDIA's open-gpu-kernel-modules at tag 620.70.06, unmodified (on the Mac: ~/nullmoth-claude/deps/ogkm620).
 # Steps, each logged to OUT_DIR/build.log; the summary is OUT_DIR/k1-build.txt:
@@ -21,6 +25,7 @@ PATH=/usr/bin:/bin:/usr/sbin:/sbin
 [ "$(uname -s)" = Darwin ] || { echo "build_kext.sh: the kext links only on the Mac (Kernel.framework)"; exit 2; }
 T=$(cd "${1:?OGKM_TREE}" && pwd) || exit 2
 mkdir -p "${2:?OUT_DIR}" && O=$(cd "$2" && pwd) || exit 2
+UVM=0; case "${3:-}" in --uvm) UVM=1;; "") ;; *) echo "build_kext.sh: unknown option $3"; exit 2;; esac
 R=$(cd "$(dirname "$0")/../.." && pwd)
 X=$R/kernel/xnu
 ID=com.theformidable.xnu-nvg.NVGRM
@@ -45,6 +50,17 @@ rm -rf "$O/layer"
 bash "$X/build_layer.sh" "$T" "$O/k0c" "$O/layer" >> "$LOG" 2>&1 || die "layer script failed (build.log)"
 [ ! -s "$O/layer/failed.txt" ] || die "layer: $(cat "$O/layer/failed.txt" | tr '\n' ' ') (layer/errors.log)"
 say "layer: $(ls "$O/layer/obj" | wc -l | tr -d ' ') objects"
+# K-UVM: nvidia-uvm on ukc and the glue, or the absent backend. nvidia-uvm's nvstatus.c is NVIDIA's
+# src/common/shared/nvstatus/nvstatus.c, which the RM already links (nvstatusToString): one kext, one copy.
+uvmobjs=()
+if [ "$UVM" = 1 ]; then
+  rm -rf "$O/uvm"
+  bash "$R/kernel/uvm/ukc/build_uvm_ukc.sh" "$T" "$O/uvm" >> "$LOG" 2>&1 || die "UVM gate failed (build.log, uvm/err)"
+  for o in "$O"/uvm/obj/*.o "$O"/uvm/ukc/*.o; do [ "$(basename "$o")" = nvstatus.o ] || uvmobjs+=("$o"); done
+  say "uvm: ${#uvmobjs[@]} objects (nvidia-uvm, nv_uvm_interface, ukc, glue)"
+fi
+layerobjs=(); for o in "$O"/layer/obj/*.o; do
+  [ "$UVM" = 1 ] && [ "$(basename "$o")" = nvxnu_uvm_absent.o ] && continue; layerobjs+=("$o"); done
 
 # 3 -------------------------------------------------------------------------------------------------------------------
 cat > "$O/kmod_info.c" <<EOC
@@ -69,7 +85,7 @@ B=$O/XnuNvgRM.kext; rm -rf "$B"; mkdir -p "$B/Contents/MacOS"
 # in, memset -> os_mem_set -> memset is an endless jump loop: the first boot hung in kmod start (2026-12-04, D-K23).
 objs=(); for o in "$O"/k0c/obj/*.o; do case "$(basename "$o")" in *_gcc_helper.o) continue;; esac; objs+=("$o"); done
 xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -nostdlib -Xlinker -kext -Xlinker -export_dynamic \
-  "$O/kmod_info.o" "${objs[@]}" "$O"/layer/obj/*.o -lkmodc++ -lkmod -lcc_kext \
+  "$O/kmod_info.o" "${objs[@]}" "${layerobjs[@]}" ${uvmobjs[@]+"${uvmobjs[@]}"} -lkmodc++ -lkmod -lcc_kext \
   -o "$B/Contents/MacOS/XnuNvgRM" >> "$LOG" 2>&1 || die "kext link failed (build.log)"
 say "executable: $(stat -f %z "$B/Contents/MacOS/XnuNvgRM") bytes"
 
@@ -113,7 +129,7 @@ done
 [ -z "$libs" ] || say "check OSBundleLibraries: $(echo $libs | wc -w | tr -d ' ') libraries needed, all declared unless listed above"
 # FPU: disassemble the linked objects, not the executable. ld -kext drops LC_DATA_IN_CODE, so in the executable the
 # jump tables clang leaves in __text decode as junk (x87 fdiv among it); the objects still mark them as data.
-xcrun llvm-objdump --macho -d --no-show-raw-insn "$O/kmod_info.o" "$O"/k0c/obj/*.o "$O"/layer/obj/*.o \
+xcrun llvm-objdump --macho -d --no-show-raw-insn "$O/kmod_info.o" "$O"/k0c/obj/*.o "${layerobjs[@]}" ${uvmobjs[@]+"${uvmobjs[@]}"} \
   > "$O/disasm-objects.txt" 2>/dev/null
 FPRE='%[xyz]mm[0-9]|\bf(ld|st|stp|add|mul|div|sub|ild|istp|xch|chs|divr|subr|comp?|ucomp?)[lsqt]?\b'
 # match the instruction, not the address column before it (address 0xfadd prints as "fadd:")

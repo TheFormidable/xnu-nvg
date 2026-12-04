@@ -40,12 +40,14 @@ struct prov_entry { char name[64]; char version[24]; char kind; char target[64];
 struct module {
     unsigned id; char name[64], soname[64], sha[65];
     uint64_t span, init, dyn, phnum, tls_va, tls_filesz, tls_memsz, tls_align;
+    uint64_t init_array, init_count;   /* Stage 149: DT_INIT_ARRAY of an optional module (manifest line Y) */
     unsigned char phdr[56 * 32];
     unsigned nload; struct { uint64_t va, memsz, off, filesz; unsigned flags; } load[MAXLOAD];
     unsigned nprot; struct { uint64_t off, size; unsigned prot; } prot[MAXPROT];
     struct reloc *rel; size_t nrel, caprel;
     uint64_t count, relative;
     struct expo *exp; size_t nexp, capexp;
+    struct prov_entry vexp[8]; unsigned nvexp;   /* optional module only: names it resolves with dlvsym (V lines) */
     unsigned char *base;
 };
 struct provider { unsigned slot; char name[32]; struct prov_entry *e; size_t n, cap; };
@@ -63,10 +65,17 @@ static struct {
  * bound to the base manifest's SHA-256, registered with the link bridge as deferred before the
  * namespace freezes and mapped only when the vendor closure dlopen()s it. Ids are fixed: they are the
  * link ids and the TLS ids. */
-#define NOPT 2u
-static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" } };
+#define NOPT 9u
+static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" }, { 34u, "ptxjit" },
+                                                                        { 35u, "ngx" }, { 36u, "dlss" }, { 38u, "ngxprobe" },
+                                                                        { 39u, "dlssd" }, { 40u, "dlssg" }, { 41u, "builtindlssd" } };
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
+/* Stage 149: xnu-nvg's own NVML (native/nvml/libnvg_nvml.dylib), a host module with no ELF image. The guest sees it as
+ * libnvidia-ml.so.1 (link id 37) from its first dlopen of that name: the dylib is loaded then, its RM backend gets the
+ * guest RM entry points of libnvg_abi, and its exports are published under id 37. Same states as the ELF slots. */
+#define NVML_ID 37u
+static struct { int state; char path[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; void *dl; } NV;
 static char g_error[512];
 static char g_dir[PATH_MAX], g_manifest[PATH_MAX];
 static void set_error(const char *fmt, ...) {
@@ -121,7 +130,7 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
                 if (lineno != 1 || sscanf(line, "NVGO %u %31s %79s %u", &fmt, drv, base, &nm) != 4 || fmt != 1 || nm != want || strcmp(drv, M.driver) || strcmp(base, M.sha)) goto bad;
                 continue;
             }
-            if (lineno == 1 || !strchr("MPLXRCE", t[0]) || t[1] || sscanf(line + 2, "%u", &id) != 1 || id != want) goto bad;
+            if (lineno == 1 || !strchr("MPLXRCEVY", t[0]) || t[1] || sscanf(line + 2, "%u", &id) != 1 || id != want) goto bad;
             if (t[0] == 'M') {
                 m = &OPTM[slot]; if (m->id) goto bad;
                 if (sscanf(line, "M %u %63s %63s %64s %llu %llu %llu %llu %llu %llu %llu %llu", &m->id, m->name, m->soname, m->sha,
@@ -133,6 +142,17 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
                 continue;
             }
             if (OPTM[slot].id != want) goto bad;
+            if (t[0] == 'Y') {   /* Y id va count: DT_INIT_ARRAY, each slot a RELATIVE relocation into the module's code */
+                m = &OPTM[slot]; unsigned long long va, n;
+                if (m->init_count || sscanf(line, "Y %u %llu %llu", &id, &va, &n) != 3 || !n || n > 64 || va % 8 || va + 8 * n > m->span) goto bad;
+                m->init_array = va; m->init_count = n; continue;
+            }
+            if (t[0] == 'V') {   /* V id name version N target: a reviewed bridge the module finds with dlvsym(RTLD_DEFAULT) */
+                m = &OPTM[slot]; struct prov_entry e = {0}; char kind[4];
+                if (m->nvexp >= sizeof m->vexp / sizeof m->vexp[0] ||
+                    sscanf(line, "V %u %63s %23s %3s %63s", &id, e.name, e.version, kind, e.target) != 5 || strcmp(kind, "N")) goto bad;
+                e.kind = 'N'; m->vexp[m->nvexp++] = e; continue;
+            }
         }
         if (optional && (!strcmp(t, "M") || !strcmp(t, "NVGM") || !strcmp(t, "Q") || !strcmp(t, "A") || !strcmp(t, "ICD"))) goto bad;
         if (!strcmp(t, "NVGM")) {
@@ -228,7 +248,8 @@ static int file_sha256(const char *path, char out[65], unsigned char **data, siz
     if (p == MAP_FAILED) REFUSE("map %s: %s", path, strerror(errno));
     unsigned char d[32]; CC_SHA256(p, (CC_LONG)st.st_size, d);
     for (int i = 0; i < 32; i++) snprintf(out + 2 * i, 3, "%02x", d[i]);
-    *data = p; *len = (size_t)st.st_size; return 0;
+    if (data) { *data = p; *len = (size_t)st.st_size; } else munmap(p, (size_t)st.st_size);
+    return 0;
 }
 static int map_module(struct module *m, const char *dir) {
     char path[PATH_MAX], sha[65]; unsigned char *raw; size_t len;
@@ -368,12 +389,7 @@ static int optional_fail(unsigned k) {
     note("optional %s REFUSED %s", OPTM[k].name, OS[k].error);
     return -1;
 }
-/* Runs on the guest thread that first dlopen()s the module, under the link bridge's load lock. */
-static int optional_load(unsigned id) {
-    unsigned k = 0; while (k < NOPT && OSPEC[k].id != id) k++;
-    if (k == NOPT || OS[k].state != 1) return -1;
-    OS[k].triggers++;
-    double t0 = now_ms();
+static void optional_trace(void) {
     /* diagnostics only: from the first optional dlopen on, log the guest's link, path, syscall
      * and RM traffic (bounded budgets per facility); results are unchanged */
     if (getenv("NVG_OPTIONAL_TRACE") && !strcmp(getenv("NVG_OPTIONAL_TRACE"), "1")) {
@@ -381,8 +397,70 @@ static int optional_load(unsigned id) {
             "nvg_fs_trace_enable", "nvg_device_trace_enable", "nvg_path_trace_enable", "nvg_ioctl_trace_enable" };
         for (size_t k = 0; k < sizeof tr / sizeof tr[0]; k++) { void (*f)(void) = dlsym(M.abi, tr[k]); if (f) f(); }
     }
+}
+struct nvg_nvml_host_v1 { uint32_t abi; void *open, *ioctl, *close, *errno_location; };   /* native/nvml/nvg_nvml.h */
+struct nvg_nvml_symbol_v1 { const char *name; void *address; size_t size; };
+static int nvml_fail(const char *why) {
+    snprintf(NV.error, sizeof NV.error, "%s", why); NV.state = 3;
+    note("optional libnvidia-ml.so.1 (xnu-nvg NVML) REFUSED %s", NV.error); return -1;
+}
+static int nvml_load(void) {
+    if (NV.state != 1) return -1;
+    NV.triggers++; double t0 = now_ms();
+    optional_trace();
+    note("optional libnvidia-ml.so.1 requested by the vendor closure: loading xnu-nvg NVML %s sha256=%.16s", NV.path, NV.sha);
+    char sha[65];
+    if (file_sha256(NV.path, sha, NULL, NULL) || strcmp(sha, NV.sha)) return nvml_fail("libnvg_nvml.dylib changed since the closure was prepared");
+    if (!(NV.dl = dlopen(NV.path, RTLD_NOW | RTLD_LOCAL))) return nvml_fail(dlerror());
+    int (*module)(const struct nvg_nvml_host_v1 *, const struct nvg_nvml_symbol_v1 **, unsigned *) = dlsym(NV.dl, "nvg_nvml_module_v1");
+    static struct nvg_nvml_host_v1 host;
+    host = (struct nvg_nvml_host_v1){ 1u, dlsym(M.abi, "nvg_guest_open"), dlsym(M.abi, "nvg_guest_ioctl_abi"), dlsym(M.abi, "nvg_guest_close"), dlsym(M.abi, "nvg_errno_location") };
+    int (*exps)(unsigned, const char *, const char *, uintptr_t, size_t) = dlsym(M.abi, "nvg_link_export_sized");
+    int (*publish)(unsigned) = dlsym(M.abi, "nvg_link_publish_native");
+    if (!module || !host.open || !host.ioctl || !host.close || !host.errno_location || !exps || !publish) return nvml_fail("NVML module or ABI runtime entry points missing (rebuild)");
+    const struct nvg_nvml_symbol_v1 *sym = NULL; unsigned n = 0;
+    int rc = module(&host, &sym, &n);
+    if (rc || !sym || !n) { char e[64]; snprintf(e, sizeof e, "nvg_nvml_module_v1 rc=%d", rc); return nvml_fail(e); }
+    for (unsigned j = 0; j < n; j++)
+        if (!sym[j].name || !sym[j].address || exps(NVML_ID, sym[j].name, "", (uintptr_t)sym[j].address, sym[j].size)) return nvml_fail("NVML export refused by the link bridge");
+    if (publish(NVML_ID)) return nvml_fail("native publish refused");
+    NV.load_ms = now_ms() - t0; NV.state = 2;
+    note("optional libnvidia-ml.so.1 (xnu-nvg NVML, %u exports) loaded in %.1f ms", n, NV.load_ms);
+    return 0;
+}
+/* Runs on the guest thread that first dlopen()s the module, under the link bridge's load lock. */
+static int optional_load(unsigned id) {
+    if (id == NVML_ID) return nvml_load();
+    unsigned k = 0; while (k < NOPT && OSPEC[k].id != id) k++;
+    if (k == NOPT || OS[k].state != 1) return -1;
+    OS[k].triggers++;
+    double t0 = now_ms();
+    optional_trace();
     struct module *m = &OPTM[k];
     note("optional %s requested by the vendor closure: mapping", m->soname);
+    if (OSPEC[k].id == 32u) {
+        /* SANDBOX_RUNTIME=1, guest-only (cuda-analisis/sandbox-runtime.md): libcuda's cuInit then tolerates that its
+         * cross-process UVM fd server (abstract AF_UNIX SOCK_SEQPACKET "cuda-uvmfd-<ns>-<pid>") cannot be mounted,
+         * which Darwin's AF_UNIX cannot do. Lost: another process fetching this process's UVM fd (debugger tools).
+         * In-process CUDA, IPC, MPS, ptrace and every validation are unchanged. A host value always wins; the host
+         * environ is never written. */
+        /* NVG_SANDBOX_RUNTIME_DEFAULT=0 (validation of the framed SEQPACKET, guest_events.c) leaves it unset, so libcuda
+         * mounts its cuda-uvmfd server on the emulated SOCK_SEQPACKET and abstract name. */
+        const char *dflt = getenv("NVG_SANDBOX_RUNTIME_DEFAULT"), *host = getenv("SANDBOX_RUNTIME");
+        if (dflt && !strcmp(dflt, "0")) note("guest SANDBOX_RUNTIME %s", host ? "kept from the host environment" : "not set (NVG_SANDBOX_RUNTIME_DEFAULT=0): cuda-uvmfd server on the framed SEQPACKET");
+        else {
+            int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
+            int er = envdef ? envdef("SANDBOX_RUNTIME", "1") : -1;
+            note("guest SANDBOX_RUNTIME %s", host ? "kept from the host environment" : er == 0 || er == 17 ? "=1 for the CUDA guest only (no cuda-uvmfd server)" : "default refused");
+        }
+    }
+    if (OSPEC[k].id == 35u) {
+        /* __NGX_DISABLE_UPDATER=1, guest-only: NGX core would otherwise fork/execvp nvidia-ngx-updater (an OTA download
+         * of model snippets), which this driver does not ship. Snippets come only from the pinned files in the driver root. */
+        int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
+        int er = envdef ? envdef("__NGX_DISABLE_UPDATER", "1") : -1;
+        note("guest __NGX_DISABLE_UPDATER %s", getenv("__NGX_DISABLE_UPDATER") ? "kept from the host environment" : er == 0 || er == 17 ? "=1 for the NGX guest only" : "default refused");
+    }
     if (map_module(m, g_dir) || relocate(m)) return optional_fail(k);
     if (m->tls_memsz) {   /* dynamic TLS only (checked by the manifest builder): a late template, blocks made on first use */
         int (*late)(unsigned, const void *, size_t, size_t, size_t) = dlsym(M.tls, "nvg_tls_register_late");
@@ -398,13 +476,32 @@ static int optional_load(unsigned id) {
     uintptr_t b = (uintptr_t)m->base;
     if (image(m->id, b, m->span, m->phdr, (unsigned)m->phnum)) { set_error("late link image"); return optional_fail(k); }
     if (dyn(m->id, b + m->dyn)) { set_error("late link dynamic"); return optional_fail(k); }
-    for (size_t k = 0; k < m->nexp; k++) {
-        struct expo *e = &m->exp[k];
+    for (size_t j = 0; j < m->nexp; j++) {
+        struct expo *e = &m->exp[j];
         if (exps(m->id, e->name, "", b + e->value, e->size) || rec(m->id, e->name, b + e->value, b + e->record)) { set_error("late link export %s", e->name); return optional_fail(k); }
     }
-    for (unsigned k = 0; k < m->nprot; k++) {
-        int prot = (m->prot[k].prot & 1 ? PROT_READ : 0) | (m->prot[k].prot & 2 ? PROT_WRITE : 0) | (m->prot[k].prot & 4 ? PROT_EXEC : 0);
-        if (mprotect(m->base + m->prot[k].off, m->prot[k].size, prot)) { set_error("mprotect %s: %s", m->name, strerror(errno)); return optional_fail(k); }
+    /* Its runtime dlvsym names become visible with the module, under its id, never before it is published:
+     * the base closure's namespace is unchanged until the vendor closure dlopen()s the optional module. */
+    for (unsigned j = 0; j < m->nvexp; j++) {
+        uint64_t addr;
+        if (resolve_target(m->vexp[j].kind, m->vexp[j].target, 0, &addr)) return optional_fail(k);
+        if (exps(m->id, m->vexp[j].name, m->vexp[j].version, (uintptr_t)addr, 0)) { set_error("late link versioned export %s", m->vexp[j].name); return optional_fail(k); }
+    }
+    for (unsigned j = 0; j < m->nprot; j++) {
+        int prot = (m->prot[j].prot & 1 ? PROT_READ : 0) | (m->prot[j].prot & 2 ? PROT_WRITE : 0) | (m->prot[j].prot & 4 ? PROT_EXEC : 0);
+        if (mprotect(m->base + m->prot[j].off, m->prot[j].size, prot)) { set_error("mprotect %s: %s", m->name, strerror(errno)); return optional_fail(k); }
+    }
+    if (OSPEC[k].id == 35u) {
+        /* The NGX core finds the driver's builtin snippets (libnvidia-ngx-builtin-dlssd, Ray Reconstruction) in its
+         * own directory, taken from dladdr's dli_fname (s148/ngx/ngx-analisis.md 2.6, step 4). glibc reports the path
+         * the object was loaded from: publish the real, hashed file's path. Only for the core: other modules keep
+         * their bare names, which is what their dlopen()s of siblings are validated against. */
+        int (*lpath)(unsigned, const char *) = dlsym(M.abi, "nvg_link_late_path");
+        char dir[PATH_MAX], full[PATH_MAX];
+        if (!lpath || !realpath(g_dir, dir) || snprintf(full, sizeof full, "%s/%s", dir, m->name) >= (int)sizeof full || lpath(m->id, full)) {
+            set_error("late link path %s", m->name); return optional_fail(k);
+        }
+        note("optional %s dladdr path %s", m->name, full);
     }
     if (publish(m->id)) { set_error("late link publish"); return optional_fail(k); }
     /* The host unwinder must see the module's frames before any of its code runs: rtcore throws and catches
@@ -421,6 +518,16 @@ static int optional_load(unsigned id) {
         init(1, argv, envp);
         note("init %s returned", m->name);
     }
+    for (uint64_t j = 0; j < m->init_count; j++) {   /* after DT_INIT, in array order, as glibc's call_init */
+        char *argv[2] = { "xnu-nvg-first-exec", NULL }; char *envp[1] = { NULL };
+        uint64_t fn; memcpy(&fn, m->base + m->init_array + 8 * j, 8);
+        int code = 0;
+        for (unsigned l = 0; l < m->nload; l++)
+            if ((m->load[l].flags & 1) && fn >= (uint64_t)(uintptr_t)m->base + m->load[l].va && fn < (uint64_t)(uintptr_t)m->base + m->load[l].va + m->load[l].memsz) code = 1;
+        if (!code) { set_error("%s init_array[%llu] outside its code", m->name, (unsigned long long)j); return optional_fail(k); }
+        ((void (*)(int, char **, char **))(uintptr_t)fn)(1, argv, envp);
+    }
+    if (m->init_count) note("init_array %s: %llu constructors returned", m->name, (unsigned long long)m->init_count);
     OS[k].load_ms = now_ms() - t0; OS[k].state = 2;
     note("optional %s loaded in %.1f ms", m->name, OS[k].load_ms);
     return 0;
@@ -428,15 +535,91 @@ static int optional_load(unsigned id) {
 /* Before the freeze: parse the optional manifest (a few hundred KB of text; the 100 MB library is not
  * read) and reserve its soname. A missing, disabled or refused manifest leaves the base closure exactly
  * as it was: the vendor's dlopen of the name then fails as before. */
+/* Stage 149: NGX's signed-snippet copy. NGX core (nvLoadSignedLibraryW) verifies a snippet's ".nvsig" signature, copies
+ * the file into an unlinked mkstemp file, zeroes the 0x180 signature bytes after the section's 8-byte header in that copy
+ * (fwrite at nvsig+8, libnvidia-ngx.so.620.70.06 VA 0xc4f2c) and dlopen()s "/proc/self/fd/N". The section is not
+ * allocated and lies outside every PT_LOAD, so the mapped image is the same either way. Returns the zeroed range
+ * [lo,hi) of a pinned image, or -1 when the image has no such section or it overlaps anything that is loaded. */
+static int nvsig_range(const unsigned char *raw, size_t len, uint64_t *lo, uint64_t *hi) {
+    if (len < 64 || memcmp(raw, "\177ELF\2\1\1", 7)) return -1;
+    uint64_t phoff, shoff; uint16_t phnum, shentsize, shnum, shstrndx;
+    memcpy(&phoff, raw + 0x20, 8); memcpy(&shoff, raw + 0x28, 8); memcpy(&phnum, raw + 0x38, 2);
+    memcpy(&shentsize, raw + 0x3a, 2); memcpy(&shnum, raw + 0x3c, 2); memcpy(&shstrndx, raw + 0x3e, 2);
+    if (shentsize != 64 || !shnum || shstrndx >= shnum || shoff > len || (uint64_t)shnum * 64 > len - shoff) return -1;
+    if (phoff > len || (uint64_t)phnum * 56 > len - phoff) return -1;
+    const unsigned char *str = raw + shoff + 64ull * shstrndx; uint64_t stroff, strsz;
+    memcpy(&stroff, str + 24, 8); memcpy(&strsz, str + 32, 8);
+    if (stroff > len || strsz > len - stroff) return -1;
+    int found = 0; uint64_t off = 0, size = 0;
+    for (unsigned i = 0; i < shnum; i++) {
+        const unsigned char *sh = raw + shoff + 64ull * i; uint32_t name, type; uint64_t flags, o, z;
+        memcpy(&name, sh, 4); memcpy(&type, sh + 4, 4); memcpy(&flags, sh + 8, 8); memcpy(&o, sh + 24, 8); memcpy(&z, sh + 32, 8);
+        if (name >= strsz || strsz - name < 7 || memcmp(raw + stroff + name, ".nvsig", 7)) continue;
+        if (found || type != 1 || (flags & 2) || z <= 8 || o > len || z > len - o) return -1;   /* one PROGBITS, not SHF_ALLOC */
+        found = 1; off = o; size = z;
+    }
+    if (!found || off < phoff + 56ull * phnum || (off < shoff + 64ull * shnum && off + size > shoff)) return -1;
+    for (unsigned i = 0; i < phnum; i++) {
+        const unsigned char *ph = raw + phoff + 56ull * i; uint32_t type; uint64_t o, fz;
+        memcpy(&type, ph, 4); memcpy(&o, ph + 8, 8); memcpy(&fz, ph + 32, 8);
+        if (type == 1 && off < o + fz && o < off + size) return -1;
+    }
+    *lo = off + 8; *hi = off + size; return 0;
+}
+/* Stage 149: the link bridge's dlopen("/proc/self/fd/N") resolver. The guest descriptor's whole content must be, byte
+ * for byte, the pinned file (its SHA-256 re-checked here) of a deferred optional module of this closure, either as it
+ * is or as NGX's signed-snippet copy (nvsig_range: only the non-loaded signature bytes zeroed). The module is then
+ * loaded from its manifest exactly as dlopen(<its name>) would, so the loaded image is the one NGX verified. No other
+ * image is accepted and nothing is mapped from the descriptor itself. */
+static int optional_fd_resolve(int gfd, char *name, size_t cap) {
+    int (*pin)(int) = dlsym(M.abi, "nvg_guest_pin_native");
+    if (!pin) return 38;
+    int fd = pin(gfd);
+    if (fd < 0) { note("dlopen /proc/self/fd/%d: not a host-backed guest descriptor", gfd); return 9; }
+    struct stat st; char sha[65] = ""; int rc = 2; const char *hit = NULL, *how = "";
+    unsigned char *img = MAP_FAILED; size_t n = 0;
+    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size <= (512ll << 20)) {
+        n = (size_t)st.st_size; img = mmap(NULL, n, PROT_READ, MAP_PRIVATE, fd, 0);
+    }
+    close(fd);
+    if (img != MAP_FAILED) {
+        unsigned char d[32]; CC_SHA256(img, (CC_LONG)n, d);
+        for (int i = 0; i < 32; i++) snprintf(sha + 2 * i, 3, "%02x", d[i]);
+        char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
+        for (unsigned k = 0; !hit && k < NOPT; k++) {
+            if (OS[k].state != 1 && OS[k].state != 2) continue;
+            char path[PATH_MAX], psha[65]; unsigned char *raw; size_t len; struct stat ps;
+            if (snprintf(path, sizeof path, "%s/%s", g_dir, OPTM[k].name) >= (int)sizeof path || stat(path, &ps) || (size_t)ps.st_size != n) continue;
+            if (file_sha256(path, psha, &raw, &len)) continue;
+            if (len == n && !strcmp(psha, OPTM[k].sha)) {
+                uint64_t lo, hi;
+                if (!memcmp(img, raw, n)) { hit = OPTM[k].name; how = "identical to the pinned file"; }
+                else if (!nvsig_range(raw, len, &lo, &hi) && !memcmp(img, raw, lo) && !memcmp(img + hi, raw + hi, n - hi)) {
+                    uint64_t z = lo; while (z < hi && !img[z]) z++;
+                    if (z == hi) { hit = OPTM[k].name; how = "pinned file with its .nvsig signature zeroed (outside every PT_LOAD)"; }
+                }
+            }
+            munmap(raw, len);
+        }
+        memcpy(g_error, saved, sizeof saved);
+        munmap(img, n);
+    }
+    if (hit && snprintf(name, cap, "%s", hit) < (int)cap) rc = 0;
+    note("dlopen /proc/self/fd/%d: %zu bytes sha256=%.16s -> %s%s%s%s", gfd, n, sha[0] ? sha : "-", rc ? "refused (not the image of an optional module of this closure)" : hit, rc ? "" : " (", how, rc ? "" : ")");
+    return rc;
+}
 static void optional_prepare(void) {
     const char *e = getenv("NVG_OPTIONAL_CUDA");
     const char *prog = getprogname();
     int off = e && !strcmp(e, "0"), ws = prog && !strcmp(prog, "WindowServer");
     if (off || ws) {
         for (unsigned k = 0; k < NOPT; k++) OS[k].state = 4;
+        NV.state = 4;
         note("optional modules disabled %s", off ? "(NVG_OPTIONAL_CUDA=0)" : "in WindowServer"); return;
     }
     int (*defer)(unsigned, const char *, const char *, int (*)(unsigned)) = dlsym(M.abi, "nvg_link_defer");
+    int (*fdres)(int (*)(int, char *, size_t)) = dlsym(M.abi, "nvg_link_fd_resolver");
+    if (!fdres || fdres(optional_fd_resolve)) note("dlopen(/proc/self/fd/N) resolver not installed");
     for (unsigned k = 0; k < NOPT; k++) {
         if (access(OS[k].manifest, R_OK)) { OS[k].state = 0; continue; }
         char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
@@ -445,6 +628,14 @@ static void optional_prepare(void) {
         OS[k].state = 1;
         note("optional %s (%s) deferred until the vendor closure dlopen()s it, manifest=%.16s", OPTM[k].soname, OPTM[k].name, OS[k].sha);
     }
+    if (access(NV.path, R_OK)) { NV.state = 0; return; }
+    char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
+    int hashed = file_sha256(NV.path, NV.sha, NULL, NULL);
+    memcpy(g_error, saved, sizeof saved);
+    if (hashed) { snprintf(NV.error, sizeof NV.error, "cannot hash %s", NV.path); NV.state = 3; return; }
+    if (!defer || defer(NVML_ID, "libnvg-nvml.so.1", "libnvidia-ml.so.1", optional_load)) { snprintf(NV.error, sizeof NV.error, "link defer refused"); NV.state = 3; return; }
+    NV.state = 1;
+    note("optional libnvidia-ml.so.1 (xnu-nvg NVML %s) deferred until the vendor closure dlopen()s it, sha256=%.16s", NV.path, NV.sha);
 }
 
 /* ---------- link registry (link_support.verify_registry + register_abi_providers) ---------- */
@@ -561,6 +752,7 @@ static void locate(void) {
     if ((e = getenv("NVG_MANIFEST")) && *e) snprintf(g_manifest, sizeof g_manifest, "%s", e);
     else snprintf(g_manifest, sizeof g_manifest, "%s/nvg-closure-620.70.06.manifest", here);
     for (unsigned k = 0; k < NOPT; k++) snprintf(OS[k].manifest, sizeof OS[k].manifest, "%s/nvg-optional-%s.manifest", here, OSPEC[k].stem);
+    snprintf(NV.path, sizeof NV.path, "%s/libnvg_nvml.dylib", here);
     if ((e = getenv("NVG_OPTIONAL_MANIFEST")) && *e) snprintf(OS[0].manifest, sizeof OS[0].manifest, "%s", e);   /* libcuda */
     if ((e = getenv("NVG_DRIVER_DIR")) && *e) snprintf(g_dir, sizeof g_dir, "%s", e);
     else snprintf(g_dir, sizeof g_dir, "%s/../vendor-local/620.70.06", here);
@@ -689,6 +881,12 @@ int nvg_inproc_optional(char *out, size_t cap) {   /* one JSON object per slot, 
                          OS[k].load_ms, OS[k].triggers, refusals, OS[k].error);
         if (w > 0) n += (size_t)w;
     }
+    char facts[2048] = "null";
+    int (*describe)(char *, size_t) = NV.dl ? (int (*)(char *, size_t))dlsym(NV.dl, "nvg_nvml_describe") : NULL;
+    if (describe && describe(facts, sizeof facts) >= (int)sizeof facts) snprintf(facts, sizeof facts, "\"truncated\"");
+    int w = snprintf(out + n, n < cap ? cap - n : 0, ",{\"slot\":\"nvml\",\"name\":\"libnvg-nvml.so.1\",\"soname\":\"libnvidia-ml.so.1\",\"state\":\"%s\",\"sha256\":\"%s\","
+                     "\"load_ms\":%.1f,\"triggers\":%u,\"nvml\":%s,\"error\":\"%s\"}", ostate[NV.state], NV.sha, NV.load_ms, NV.triggers, facts, NV.error);
+    if (w > 0) n += (size_t)w;
     return (int)n;
 }
 
@@ -702,7 +900,7 @@ int nvg_inproc_identity(char *out, size_t cap) {
     for (unsigned i = 0; i < M.nmod; i++)
         PUT("%s{\"name\":\"%s\",\"sha256\":\"%s\",\"base\":\"%p\",\"span\":%llu}", i ? "," : "", M.mod[i].name, M.mod[i].sha, (void *)M.mod[i].base, (unsigned long long)M.mod[i].span);
     PUT("]");
-    { char opt[2048]; nvg_inproc_optional(opt, sizeof opt); PUT(",\"optional\":[%s]", opt); }
+    { char opt[24576]; nvg_inproc_optional(opt, sizeof opt); PUT(",\"optional\":[%s]", opt); }
     if (g_ip.fn) PUT(",\"interpose\":{\"path\":\"%s\",\"sha256\":\"%s\",\"replaced\":%u}", g_ip.path, g_ip.sha, g_ip.replaced);
     PUT("}");
     return (int)n;

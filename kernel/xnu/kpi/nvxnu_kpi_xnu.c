@@ -18,6 +18,7 @@
 #include <sys/sysctl.h>
 #include <sys/kauth.h>
 #include <sys/proc.h>
+#include <sys/signal.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/IOLocks.h>
 #include <libkern/OSKextLib.h>
@@ -753,4 +754,47 @@ int nvxnu_kpi_k1_level(void)
     if (!PE_parse_boot_argn("xnvg", &level, sizeof(level)) || level < 0)
         return 0;
     return level;
+}
+
+/* --- K-UVM U2: what ukc needs beyond this KPI (kernel/uvm/ukc/src/ukc_internal.h; host stand-in
+ * kernel/uvm/ukc/host/ukc_kpi_host.c). Defined here, with the KPI, because only this side sees Kernel.framework. ---- */
+
+/* com.apple.kpi.unsupported on x86_64 (Unsupported.x86_64.exports): action on every CPU with interrupts disabled,
+ * returning once all have run it. Not declared by the SDK's public headers. */
+extern void mp_rendezvous_no_intrs(void (*action_func)(void *), void *arg);
+
+/* Linux's signal_pending / fatal_signal_pending of current: a signal pending for the calling process and not blocked
+ * (proc_issignal: proc_pendingsignals of the process, com.apple.kpi.bsd). A kernel thread belongs to kernproc (pid 0),
+ * which never has one. Not vfs_context_current: kmutil resolves it from kpi.private as well as kpi.unsupported. */
+int ukc_kpi_signal_pending(int fatal_only)
+{
+    sigset_t mask = fatal_only ? sigmask(SIGKILL) : (sigset_t)~0u;
+    return proc_issignal(proc_selfpid(), mask) != 0 ? 1 : 0;
+}
+
+/* on_each_cpu(fn, arg, 1): thread context, interrupts enabled (ukc checks might_sleep before calling). */
+void ukc_kpi_on_each_cpu(void (*fn)(void *arg), void *arg)
+{
+    mp_rendezvous_no_intrs(fn, arg);
+}
+
+/* yield / cond_resched: give the CPU to another runnable thread, without waiting for anything. */
+void ukc_kpi_yield(void)
+{
+    (void)thread_block(THREAD_CONTINUE_NULL);
+}
+
+/* preempt_disable nesting: called with interrupts already off, so the thread stays on this CPU until they are back on
+ * and the CPU's slot is the execution context's. Same layout as ukc's struct. */
+struct ukc_preempt_slot { int depth; int saved_irq; };
+#define UKC_KPI_MAX_CPUS 256
+static struct ukc_preempt_slot ukc_preempt_slots[UKC_KPI_MAX_CPUS];
+
+struct ukc_preempt_slot *ukc_kpi_preempt_slot(void)
+{
+    int cpu = cpu_number();
+
+    if (cpu < 0 || cpu >= UKC_KPI_MAX_CPUS)
+        panic("XnuNvgRM: ukc preempt slot for CPU %d (more than %d CPUs)", cpu, UKC_KPI_MAX_CPUS);
+    return &ukc_preempt_slots[cpu];
 }

@@ -35,6 +35,18 @@ int nvg_guest_fxstat(int ver,int fd,struct nvg_stat *out){
     int pin=nvg_guest_pin_native(fd);if(pin<0)return -1;
     int rc=nvg___fxstat(ver,pin,out);close_native(pin);return rc;
 }
+#include <pthread.h>
+static void vm_backtrace(const char *tag){
+    pthread_t self=pthread_self();
+    uintptr_t top=(uintptr_t)pthread_get_stackaddr_np(self),bottom=top-pthread_get_stacksize_np(self);
+    uintptr_t *fp=(uintptr_t*)__builtin_frame_address(0);
+    fprintf(stderr,"NVG_VM_BACKTRACE %s",tag);
+    for(int i=0;i<12&&(uintptr_t)fp>=bottom&&(uintptr_t)fp+16<=top&&!((uintptr_t)fp&7);i++){
+        fprintf(stderr," 0x%lx",(unsigned long)fp[1]);
+        uintptr_t *next=(uintptr_t*)fp[0];if(next<=fp)break;fp=next;
+    }
+    fputc('\n',stderr);
+}
 static int vm_trace(void){static int on=-1;if(on<0){const char *e=getenv("NVG_VM_TRACE");on=e&&e[0]=='1';}return on;}
 void *nvg_guest_mmap(void *p,size_t n,int prot,int flags,int fd,int64_t off){
     if(vm_trace()&&!(flags&0x20)&&nvg_guest_device_role(fd)){
@@ -44,7 +56,14 @@ void *nvg_guest_mmap(void *p,size_t n,int prot,int flags,int fd,int64_t off){
     return nvg_guest_mmap_impl(p,n,prot,flags,fd,off);
 }
 void *nvg_guest_mmap_impl(void *p,size_t n,int prot,int flags,int fd,int64_t off){
-    if(flags&0x20)return nvg_mmap(p,n,prot,flags,fd,off);
+    if(flags&0x20){
+        void *v=nvg_mmap(p,n,prot,flags,fd,off);
+        if(p&&vm_trace()){int e=*nvg_errno_location();
+            fprintf(stderr,"NVG_VM_TRACE anon hint=%p bytes=0x%zx prot=0x%x flags=0x%x -> %p errno=%d\n",p,n,prot,flags,v,v==MAP_FAILED?e:0);
+            vm_backtrace("mmap");
+            fflush(stderr);*nvg_errno_location()=e;}
+        return v;
+    }
     if(nvg_guest_device_role(fd)){
         if(p){fail(95);return MAP_FAILED;}
         uint64_t address=0;int rc=nvg_guest_map_claim(fd,n,prot,flags,off,&address);
@@ -55,12 +74,19 @@ void *nvg_guest_mmap_impl(void *p,size_t n,int prot,int flags,int fd,int64_t off
         }
         return rc?MAP_FAILED:(void*)(uintptr_t)address;
     }
-    int pin=nvg_guest_pin_native(fd);if(pin<0)return MAP_FAILED;
+    int pin=nvg_guest_pin_native(fd);
+    if(pin<0){
+        if(vm_trace()){int e=*nvg_errno_location();
+            fprintf(stderr,"NVG_VM_TRACE fd_refused fd=%d hint=%p bytes=0x%zx prot=0x%x flags=0x%x offset=0x%llx errno=%d\n",fd,p,n,prot,flags,(unsigned long long)off,e);
+            fflush(stderr);*nvg_errno_location()=e;}
+        return MAP_FAILED;
+    }
     void *v=nvg_mmap(p,n,prot,flags,pin,off);close_native(pin);return v;
 }
 int nvg_guest_munmap(void *p,size_t n){
     int rc=nvg_guest_map_munmap((uintptr_t)p,n);
     if(vm_trace()&&rc!=2){fprintf(stderr,"NVG_VM_TRACE munmap gpu %p bytes=0x%zx rc=%d\n",p,n,rc);fflush(stderr);}
+    if(vm_trace()&&rc==2&&n>=0x100000){fprintf(stderr,"NVG_VM_TRACE munmap host %p bytes=0x%zx\n",p,n);vm_backtrace("munmap");fflush(stderr);}
     return rc==2?nvg_munmap(p,n):rc?fail(rc):0;
 }
 #define LIMIT 1024

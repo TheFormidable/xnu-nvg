@@ -89,11 +89,15 @@ struct nvg_ce_pce_mask {uint32_t engine,mask;};
 _Static_assert(sizeof(struct nvg_engine_partners)==144&&sizeof(struct nvg_ce_caps_v2)==8&&sizeof(struct nvg_ce_pce_mask)==8,"engine query ABI");
 #define NVG_ADDR_SPACE_TYPE 0xd01u
 #define NVG_DEVICE_ADVANCED_FLAGS 0x100cu
+#define NVG_DEVICE_VAMODE_MULTIPLE 2u   /* NV_DEVICE_ALLOCATION_VAMODE_MULTIPLE_VASPACES */
 #define NVG_DEVICE_ADVANCED_VA UINT64_C(0x10000000000)
 struct nvg_usermode_params {uint8_t bar1,priv;};
 struct nvg_rusd_params {uint64_t mask;};
+/* NV2081_ALLOC_PARAMETERS (cl2081.h). resource_list.h gives NV2081_BINAPI RS_OPTIONAL params: RM ignores the caller's
+ * paramsSize and copies these 4 bytes whenever the pointer is non-NULL (rmapiGetClassAllocParamSize). */
+struct nvg_binapi_params {uint32_t reserved;};
 struct nvg_addr_space {uint32_t object,map_flags,type;};
-_Static_assert(sizeof(struct nvg_usermode_params)==2&&sizeof(struct nvg_rusd_params)==8&&sizeof(struct nvg_addr_space)==12,"discovery resource ABI");
+_Static_assert(sizeof(struct nvg_usermode_params)==2&&sizeof(struct nvg_rusd_params)==8&&sizeof(struct nvg_addr_space)==12&&sizeof(struct nvg_binapi_params)==4,"discovery resource ABI");
 /* Diagnostic-only Linux wrapper layouts, never forwarded as raw ioctls. */
 #define NVG_RM_REGISTER_MEMORY 0x3fu
 #define NVG_RM_LEGACY_LOCAL_USER 0x40u
@@ -132,6 +136,13 @@ static inline int nvg_worker_map_profile(uint64_t length,uint32_t flags){
         (length&&length<=NVG_WORKER_HEAP_MAX&&(!(length&4095u)||length==512)&&(flags==0||flags==0x8000u));
 }
 #define NVG_WORKER_MAP_OFFSET UINT64_C(65536)
+/* libcuda maps its USERMODE (doorbell) object with NVOS33 ACCESS=WRITE_ONLY and RESERVE_ON_UNMAP (cuInit, RTX 5050,
+ * 2026-12-03). x86 pages cannot be write-only, and the CPU range is already held as an inaccessible reservation from the RM
+ * unmap until the guest's munmap (what RESERVE_ON_UNMAP asks). RM is sent the reviewed USERMODE request (flags 0); the
+ * guest gets RM's MAPPING output with its own access bits back. */
+#define NVG_MAP_USERMODE_CUDA_FLAGS 0x80002u
+/* and its RUSD page READ_ONLY|RESERVE_ON_UNMAP: RM gets the reviewed RUSD request (flags 1) */
+#define NVG_MAP_RUSD_CUDA_FLAGS 0x80001u
 struct nvg_persistent_map {
     uint64_t linear,address,bytes;
     uint32_t rm_live,io_live,reply_flags,safe_failure,request_flags;
@@ -174,6 +185,14 @@ _Static_assert(sizeof(struct nvg_build_version_v2)==1032,"build version V2 ABI")
 /* NV0000_CTRL_CMD_CLIENT_SET_INHERITED_SHARE_POLICY (deprecated alias of SHARE_OBJECT on the client).
  * Only same-process policies are admitted: RS_SHARE_TYPE_PID with DUP_OBJECT or DEBUG, plain or COMPOSE.
  * RM ignores the target for PID policies. */
+/* NV0000_CTRL_CMD_SYNC_GPU_BOOST_GROUP_INFO: read-only list of synchronized GPU-boost groups (cuInit asks it after the
+ * UVM handshake). On this single-GPU worker RM may only report groups made of this GPU; anything else is a fault. */
+#define NVG_SYNC_BOOST_GROUP_INFO 0xa04u
+/* NV0000_CTRL_CMD_GPU_GET_MEMOP_ENABLE (ctrl0000gpu.h): RM's CUDA MemOp enablement mask, output only. Bit 0
+ * (NV0000_CTRL_GPU_FLAGS_MEMOP_ENABLE) is the only defined feature. */
+#define NVG_GPU_MEMOP_ENABLE 0x27bu
+struct nvg_sync_boost_info {uint32_t count;struct {uint32_t gpus,ids[32],group;uint8_t bridgeless,pad[3];} groups[16];};
+_Static_assert(sizeof(struct nvg_sync_boost_info)==2244,"NV0000_SYNC_GPU_BOOST_GROUP_INFO_PARAMS");
 #define NVG_CLIENT_INHERITED_SHARE 0xd04u
 struct nvg_share_policy {uint32_t target,access_mask;uint16_t type;uint8_t action,pad;};
 _Static_assert(sizeof(struct nvg_share_policy)==12,"RS_SHARE_POLICY ABI");
@@ -202,13 +221,61 @@ struct nvg_gr_route {uint32_t flags,pad;uint64_t route;};
 struct nvg_sub_gr_info {uint32_t count,pad;uint64_t pointer;struct nvg_gr_route route;};
 struct nvg_ecc_status {uint64_t units[225];uint8_t fatal,uncorrectable;uint16_t pad;uint32_t flags;struct nvg_gr_route route;};
 struct nvg_sm_order {uint16_t ids[512][10];uint16_t num_sm,num_tpc;uint32_t pad;struct nvg_gr_route route;};
+/* NV2080_CTRL_CMD_GR_GET_GPC_MASK (ctrl2080gr.h): enabled GPCs of the GR engine; only the default route (TYPE_NONE). */
+#define NVG_GR_GPC_MASK 0x2080122au
+struct nvg_gpc_mask {struct nvg_gr_route route;uint32_t mask,pad;};
+_Static_assert(sizeof(struct nvg_gpc_mask)==24,"NV2080_CTRL_GR_GET_GPC_MASK_PARAMS");
+/* NV2080_CTRL_CMD_GR_GET_TPC_MASK: enabled TPCs of one GPC (gpcId < 32, the width of the GPC mask); default route only */
+#define NVG_GR_TPC_MASK 0x2080122bu
+struct nvg_tpc_mask {struct nvg_gr_route route;uint32_t gpc,mask;};
+_Static_assert(sizeof(struct nvg_tpc_mask)==24,"NV2080_CTRL_GR_GET_TPC_MASK_PARAMS");
+/* NV2080_CTRL_CMD_GR_GET_CAPS_V2 (= NV0080_CTRL_GR_GET_CAPS_V2_PARAMS): the 23-byte GR caps table. RM fills it only when
+ * bCapsPopulated is false on entry, so the guest's table never reaches RM: zero in, populated out; default route only. */
+#define NVG_SUB_GR_CAPS_V2 0x20801227u
+struct nvg_gr_caps_v2 {uint8_t caps[23],pad;struct nvg_gr_route route;uint8_t populated,pad2[7];};
+_Static_assert(sizeof(struct nvg_gr_caps_v2)==48,"NV0080_CTRL_GR_GET_CAPS_V2_PARAMS");
+/* NV2080_CTRL_CMD_CE_GET_LCE_SHIM_INFO (ctrl2080ce.h): the shim and local LCE index of one copy engine. Only a copy
+ * engine type (NV2080_ENGINE_TYPE_IS_COPY: COPY0..9 = 0x09..0x12, COPY10..19 = 0x34..0x3d). */
+#define NVG_CE_LCE_SHIM_INFO 0x20802a0cu
+struct nvg_lce_shim {uint32_t engine,shim,local;};
+#define NVG_ENGINE_IS_COPY(e) (((e)>=0x09u&&(e)<=0x12u)||((e)>=0x34u&&(e)<=0x3du))
+/* NV2080_CTRL_CMD_GR_GET_SM_ISSUE_RATE_MODIFIER (ctrl2080gr.h): nine output speed selects (0..6 in 620.70.06's header);
+ * default route only. */
+#define NVG_GR_SM_ISSUE_RATE 0x20801230u
+struct nvg_sm_issue_rate {struct nvg_gr_route route;uint8_t rate[9],pad[7];};
+_Static_assert(sizeof(struct nvg_sm_issue_rate)==32,"NV2080_CTRL_GR_GET_SM_ISSUE_RATE_MODIFIER_PARAMS");
+/* NV2080_CTRL_CMD_GRMGR_GET_GR_FS_INFO (ctrl2080grmgr.h): up to 96 batched floorsweeping queries of 20 bytes (queryType,
+ * reserved, per-query status, a 12-byte union). Only the non-MIG queries about this GPU's own GPCs: GPC_COUNT (1),
+ * CHIPLET_GPC_MAP (2), TPC_MASK (3), PPC_MASK (4), CHIPLET_SYSPIPE_MASK (6), ROP_MASK (10) and
+ * CHIPLET_GRAPHICS_SYSPIPE_MASK (11). Partition, swizzId and profiler queries are not part of it. */
+#define NVG_GRMGR_FS_INFO 0x20803801u
+#define NVG_GRMGR_FS_MAX 96u
+struct nvg_gr_fs_query {uint16_t type;uint8_t reserved[2];uint32_t status;uint32_t data[3];};
+struct nvg_gr_fs_info {uint16_t count;uint8_t reserved[6];struct nvg_gr_fs_query q[NVG_GRMGR_FS_MAX];};
+_Static_assert(sizeof(struct nvg_gr_fs_query)==20&&sizeof(struct nvg_gr_fs_info)==1928,"NV2080_CTRL_GRMGR_GET_GR_FS_INFO_PARAMS");
 _Static_assert(sizeof(struct nvg_bus_info_v2)==420,"bus info ABI");
 _Static_assert(sizeof(struct nvg_sub_gr_info)==32,"subdevice GR info ABI");
 _Static_assert(sizeof(struct nvg_ecc_status)==1824&&offsetof(struct nvg_ecc_status,flags)==1804,"ECC ABI");
 _Static_assert(sizeof(struct nvg_sm_order)==10264&&offsetof(struct nvg_sm_order,route)==10248,"SM order ABI");
+/* NV0080_CTRL_CMD_HOST_GET_CAPS_V2: NvU8 capsTbl[3], inline */
+#define NVG_HOST_CAPS_V2 0x801402u
+/* NV2080_CTRL_CMD_GPU_GET_GID_INFO (ctrl2080gpu.h, 620.70.06): the GPU's UUID, read-only. index is ignored for the GPU
+ * UUID; flags select ASCII (0) or binary (2) SHA-1 of the whole GPU (MODE_GPU, no uGPU). */
+#define NVG_GPU_GID_INFO 0x2080014au
+#define NVG_GID_FLAGS_ASCII 0u
+#define NVG_GID_FLAGS_BINARY 2u
+struct nvg_gid_info {uint32_t index,flags,length;uint8_t data[256];};
+_Static_assert(sizeof(struct nvg_gid_info)==268,"NV2080_CTRL_GPU_GET_GID_INFO_PARAMS");
+/* NV2080_CTRL_CMD_BUS_GET_PCIE_SUPPORTED_GPU_ATOMICS (ctrl2080bus.h): which GPU atomics PCIe carries to coherent sysmem
+ * (capType 0) or GPU memory (capType 1). P2P (capType 2, with a peer dbdf) is not part of this profile. */
+#define NVG_BUS_GPU_ATOMICS 0x2080182au
+struct nvg_gpu_atomics {uint32_t cap_type,dbdf;struct {uint8_t supported,pad[3];uint32_t attributes;} op[13];};
+_Static_assert(sizeof(struct nvg_gpu_atomics)==112,"NV2080_CTRL_CMD_BUS_GET_PCIE_SUPPORTED_GPU_ATOMICS_PARAMS");
 #define NVG_DMA_CAPS 0x80180du
 #define NVG_DMA_VA_CAPS 0x801806u
 #define NVG_FB_CAPS_LEGACY 0x801301u
+/* NV0080_CTRL_CMD_FB_GET_CAPS_V2: the same 3-byte FB caps table inline (libcuda's cuInit calls it directly) */
+#define NVG_FB_CAPS_V2 0x801307u
 #define NVG_FIFO_CAPS_LEGACY 0x801701u
 #define NVG_GR_CAPS_LEGACY 0x801102u
 #define NVG_GR_INFO_LEGACY 0x801104u

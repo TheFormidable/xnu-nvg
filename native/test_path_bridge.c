@@ -36,6 +36,15 @@ int main(void){
     assert(!nvg_symlink(file,link));
     char target[512]={0};ssize_t len=nvg_readlink(link,target,sizeof(target));
     assert(len==(ssize_t)strlen(file)&&!memcmp(target,file,(size_t)len));
+#ifdef __APPLE__
+    {   /* /proc/self/exe: this test's canonical path, truncated without NUL like Linux */
+        char exe[1024]={0},self[48];ssize_t k=nvg_readlink("/proc/self/exe",exe,sizeof exe);
+        assert(k>0&&exe[0]=='/'&&strstr(exe,"test_path_bridge"));
+        snprintf(self,sizeof self,"/proc/%d/exe",(int)getpid());
+        char again[1024]={0};assert(nvg_readlink(self,again,sizeof again)==k&&!memcmp(exe,again,(size_t)k));
+        char tiny[4]={'x','x','x','x'};assert(nvg_readlink("/proc/self/exe",tiny,3)==3&&tiny[3]=='x');
+    }
+#endif
     char *a=nvg_realpath(link,NULL),*b=nvg_realpath(file,NULL);
     assert(a&&b&&!strcmp(a,b));free(a);free(b);
     int dir=nvg_guest_open(temp,0x10000,0);assert(dir>=3);

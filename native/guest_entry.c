@@ -2,9 +2,14 @@
  * The fixed-argument internal helpers are not direct substitutes for open/fcntl. */
 #include "guest_fd.h"
 #include "uvm_fd.h"
+#include "vfd.h"
 #include <stdarg.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdlib.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <errno.h>
 #include "io_trace.h"
 #ifdef __APPLE__
 #include <mach/mach.h>
@@ -264,8 +269,9 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
     if((x.cls==NVG_RM_HOPPER_USERMODE||x.cls==NVG_RM_RUSD||x.cls==NVG_RM_ZBC||x.cls==NVG_RM_BINAPI)&&
        !x.size&&!x.flags&&!x.rights&&x.root&&x.parent&&x.parent!=x.root&&x.object){
         size_t size=x.cls==NVG_RM_RUSD?sizeof(struct nvg_rusd_params):
-            x.cls==NVG_RM_HOPPER_USERMODE&&x.params?sizeof(struct nvg_usermode_params):0;
-        union {struct nvg_rusd_params rusd;struct nvg_usermode_params um;} p={0};
+            x.cls==NVG_RM_HOPPER_USERMODE&&x.params?sizeof(struct nvg_usermode_params):
+            x.cls==NVG_RM_BINAPI&&x.params?sizeof(struct nvg_binapi_params):0;
+        union {struct nvg_rusd_params rusd;struct nvg_usermode_params um;struct nvg_binapi_params bin;} p={0};
         if((size&&!x.params)||(!size&&x.params)){*nvg_errno_location()=95;return -1;}
         if(size){
 #ifdef __APPLE__
@@ -350,6 +356,42 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
                 fflush(stderr);errno=saved;
             }
         }
+        return rc;
+    }
+    /* NV50_MEMORY_VIRTUAL with NV_MEMORY_ALLOCATION_PARAMS (nvos.h, 128 bytes; NVOS64 size 0 means RM's own size):
+     * libcuda's reservation in its second VA space after UVM_REGISTER_GPU. vfd admits only that exact profile. */
+    if(x.cls==NVG_RM_VIRTUAL_MEMORY&&(!x.size||x.size==sizeof(struct nvg_mem_alloc_params))&&!x.flags&&!x.rights&&
+       x.root&&x.parent&&x.parent!=x.root&&x.object&&x.params){
+        struct nvg_mem_alloc_params m={0};
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(mach_vm_address_t)x.params,sizeof(m),(mach_vm_address_t)(uintptr_t)&m,&copied);
+        if(kr!=KERN_SUCCESS||copied!=sizeof(m)){*nvg_errno_location()=14;return -1;}
+#else
+        memcpy(&m,(const void*)(uintptr_t)x.params,sizeof(m));
+#endif
+        if(nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_MEMVIRT_INPUT owner=0x%x type=%u flags=0x%x attr=0x%x attr2=0x%x range=0x%llx-0x%llx size=0x%llx align=0x%llx offset=0x%llx va=0x%x\n",
+                    m.owner,m.type,m.flags,m.attr,m.attr2,(unsigned long long)m.range_lo,(unsigned long long)m.range_hi,
+                    (unsigned long long)m.size,(unsigned long long)m.alignment,(unsigned long long)m.offset,m.vaspace);
+            fflush(stderr);errno=saved;
+        }
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,
+            .params=(uintptr_t)&m,.size=sizeof(m),.status=x.status};
+        int rc=nvg_guest_root_alloc(fd,&a);
+        if(!rc&&!a.status){
+#ifdef __APPLE__
+            kr=mach_vm_write(mach_task_self(),(mach_vm_address_t)x.params,(vm_offset_t)(uintptr_t)&m,(mach_msg_type_number_t)sizeof(m));
+            if(kr!=KERN_SUCCESS){
+                struct nvg_rm_free f={.root=x.root,.parent=x.parent,.object=x.object};
+                (void)nvg_guest_root_free(fd,&f);*nvg_errno_location()=14;return -1;
+            }
+#else
+            memcpy((void*)(uintptr_t)x.params,&m,sizeof(m));
+#endif
+        }
+        if(!rc)arg->status=a.status;
         return rc;
     }
     if(x.cls==NVG_RM_VASPACE&&!x.size&&!x.flags&&!x.rights&&x.root&&
@@ -694,41 +736,118 @@ static int next_memory_diag(int fd,unsigned long request,void *arg){
     }
     *nvg_errno_location()=95;return -1;
 }
-/* An ioctl on /dev/nvidia-uvm: copied in and out at exactly its size and
- * answered by NVGUVM.kext. An ioctl that is not routed fails with EINVAL, as
- * the Linux driver's does. UVM_MM_INITIALIZE names the UVM descriptor in its
- * uvmFd: it goes to that descriptor's connection, and one that is not an open
- * of /dev/nvidia-uvm gets NV_ERR_INVALID_ARGUMENT like uvm_api_mm_initialize
- * answers it. */
-static int uvm_ioctl(uint32_t token,unsigned long request,void *arg){
-    long size=nvg_uvm_param_size(request);
-    if(size<0){*nvg_errno_location()=22;return -1;}
-    unsigned char p[16]={0};
-    if((size_t)size>sizeof(p)){*nvg_errno_location()=22;return -1;}
-    if(size){
-        if(!arg){*nvg_errno_location()=14;return -1;}
+/* An ioctl on /dev/nvidia-uvm: passed through to nvidia-uvm in NVGUVM.kext
+ * with the address of its parameters, which are in this process (nvidia-uvm
+ * copies them in and out itself, and answers a bad address with EFAULT).
+ * What is translated is only what names something of this process by the
+ * guest's own numbers, in a copy, with the guest's values given back:
+ *   - a uvmFd (UVM_MM_INITIALIZE, the tools' event trackers) becomes the kext
+ *     number of that descriptor's connection, or -1 when it is not a UVM
+ *     descriptor, which nvidia-uvm itself refuses (NV_ERR_INVALID_ARGUMENT);
+ *   - an RM client must be a live root of this process with its device, and
+ *     an RM object (VA space, channel, memory) is translated through vfd.c's
+ *     tracked ownership; anything else is refused here with EINVAL and
+ *     NVG_UVM_HANDLE_REFUSED, never sent;
+ *   - hSmcPartRef must be 0: there is no MIG partition on this GPU.
+ * Observed, never invented: UVM_INITIALIZE and UVM_REGISTER_GPU_VASPACE that
+ * returned 0 with rmStatus NV_OK (they gate the UVM-owned VA space in vfd.c),
+ * and UVM_UNREGISTER_GPU_VASPACE. */
+static int uvm_trace(void){
+    static int v=-1;
+    if(v<0){const char *e=getenv("NVG_OPTIONAL_TRACE");v=e&&*e&&strcmp(e,"0");}
+    return v;
+}
+static int uvm_copy(void *dst,const void *src,size_t size,int in){
 #ifdef __APPLE__
+    if(in){
         mach_vm_size_t copied=0;
-        if(mach_vm_read_overwrite(mach_task_self(),(uintptr_t)arg,(mach_vm_size_t)size,(mach_vm_address_t)(uintptr_t)p,&copied)!=KERN_SUCCESS||copied!=(mach_vm_size_t)size){*nvg_errno_location()=14;return -1;}
-#else
-        memcpy(p,arg,(size_t)size);
-#endif
+        return mach_vm_read_overwrite(mach_task_self(),(uintptr_t)src,(mach_vm_size_t)size,(mach_vm_address_t)(uintptr_t)dst,&copied)==KERN_SUCCESS&&copied==(mach_vm_size_t)size?0:14;
     }
-    int rc=0;
-    if(request==NVG_UVM_MM_INITIALIZE){
-        int32_t uvm_fd;uint32_t target=0;memcpy(&uvm_fd,p,sizeof(uvm_fd));
-        if(nvg_guest_uvm_token(uvm_fd,&target)){
-            uint32_t status=NVG_UVM_NV_ERR_INVALID_ARGUMENT;memcpy(p+4,&status,sizeof(status));
-        }else rc=nvg_uvm_call(target,(uint32_t)request,p,(size_t)size);
-    }else rc=nvg_uvm_call(token,(uint32_t)request,p,(size_t)size);
+    return mach_vm_write(mach_task_self(),(uintptr_t)dst,(vm_offset_t)(uintptr_t)src,(mach_msg_type_number_t)size)==KERN_SUCCESS?0:14;
+#else
+    (void)in;memcpy(dst,src,size);return 0;
+#endif
+}
+static uint32_t u32_at(const unsigned char *p,int32_t off){uint32_t v;memcpy(&v,p+off,4);return v;}
+static void u32_put(unsigned char *p,int32_t off,uint32_t v){memcpy(p+off,&v,4);}
+static int uvm_translated(uint32_t token,uint32_t cmd,void *arg,const struct nvg_uvm_xlat *x){
+    if(!arg)return 14;
+    unsigned char small[64],*p=x->size<=sizeof(small)?small:malloc(x->size);
+    if(!p)return 12;
+    int rc=uvm_copy(p,arg,x->size,1);
+    uint32_t guest_fd=0,guest_object=0,client=0;int restore_client=0;
+    if(!rc&&x->fd>=0){
+        int32_t kernel_fd=-1;uint32_t target=0;guest_fd=u32_at(p,x->fd);
+        if(!nvg_guest_uvm_token((int32_t)guest_fd,&target)&&nvg_uvm_kernel_fd(target,&kernel_fd))kernel_fd=-1;
+        u32_put(p,x->fd,(uint32_t)kernel_fd);
+    }
+    if(!rc&&x->client>=0){
+        client=u32_at(p,x->client);
+        /* UVM_REGISTER_GPU's hClient/hSmcPartRef name a MIG partition, and RM reads them only when MIG is in use
+         * (nv_gpu_ops.c nvGpuOpsGetGpuInfo); libcuda sends 0/0 without MIG. NVRM's UVM table still wants a client
+         * this process owns, so a 0 becomes the one client that holds nvidia-uvm's VA space (nvg_vfd_uvm_sole_client),
+         * none or several refuse it; the partition must still be 0 (x->zero below), and the guest gets its 0 back. */
+        if(cmd==NVG_UVM_REGISTER_GPU&&!client){
+            uint32_t sole=0;
+            if(nvg_vfd_uvm_sole_client(&sole)){fprintf(stderr,"NVG_UVM_HANDLE_REFUSED cmd=%u client=0x0 reason=no_sole_uvm_client\n",cmd);rc=22;}
+            else{u32_put(p,x->client,sole);restore_client=1;}
+        }
+        else if(nvg_vfd_uvm_client(client)){fprintf(stderr,"NVG_UVM_HANDLE_REFUSED cmd=%u client=0x%x reason=client\n",cmd,client);rc=22;}
+    }
+    if(!rc&&x->object>=0){
+        uint32_t native=0;guest_object=u32_at(p,x->object);
+        if(nvg_vfd_uvm_object(client,x->object_kind,guest_object,&native)){
+            fprintf(stderr,"NVG_UVM_HANDLE_REFUSED cmd=%u client=0x%x object=0x%x kind=%d\n",cmd,client,guest_object,x->object_kind);rc=22;
+        }else u32_put(p,x->object,native);
+    }
+    if(!rc&&x->zero>=0&&u32_at(p,x->zero)){
+        fprintf(stderr,"NVG_UVM_HANDLE_REFUSED cmd=%u client=0x%x smc_partition=0x%x\n",cmd,client,u32_at(p,x->zero));rc=22;
+    }
+    if(!rc){
+        rc=nvg_uvm_call(token,cmd,p);
+        if(x->fd>=0)u32_put(p,x->fd,guest_fd);
+        if(x->object>=0)u32_put(p,x->object,guest_object);
+        if(restore_client)u32_put(p,x->client,0);
+        const uint32_t status=u32_at(p,x->status);
+        if(!rc&&!status){
+            uint64_t serial=0;
+            if(cmd==NVG_UVM_INITIALIZE)nvg_uvm_note_initialized(token);
+            else if(cmd==NVG_UVM_REGISTER_GPU_VASPACE&&!nvg_uvm_serial(token,&serial))nvg_vfd_uvm_va_registered(client,guest_object,serial);
+            else if(cmd==NVG_UVM_UNREGISTER_GPU_VASPACE&&!nvg_uvm_serial(token,&serial))nvg_vfd_uvm_va_unregistered(serial);
+        }
+        if(uvm_trace()){fprintf(stderr,"NVG_UVM request=0x%x rc=%d rmStatus=0x%x\n",cmd,rc,rc?0u:status);fflush(stderr);}
+        if(!rc)rc=uvm_copy(arg,p,x->size,0);
+    }
+    if(p!=small)free(p);
+    return rc;
+}
+/* Diagnostic (NVG_VM_TRACE=1): the return addresses of the frame-pointer chain, bounded to this thread's stack. */
+__attribute__((noinline)) static void uvm_backtrace(uint32_t cmd){
+    const char *e=getenv("NVG_VM_TRACE");if(!e||e[0]!='1')return;
+    pthread_t self=pthread_self();
+    uintptr_t top=(uintptr_t)pthread_get_stackaddr_np(self),bottom=top-pthread_get_stacksize_np(self);
+    uintptr_t *fp=(uintptr_t*)__builtin_frame_address(0);
+    fprintf(stderr,"NVG_UVM_BACKTRACE request=0x%x",cmd);
+    for(int i=0;i<24&&(uintptr_t)fp>=bottom&&(uintptr_t)fp+16<=top&&!((uintptr_t)fp&7);i++){
+        fprintf(stderr," 0x%lx",(unsigned long)fp[1]);
+        uintptr_t *next=(uintptr_t*)fp[0];
+        if(next<=fp)break;
+        fp=next;
+    }
+    fputc('\n',stderr);fflush(stderr);
+}
+static int uvm_ioctl(uint32_t token,unsigned long request,void *arg){
+    const uint32_t cmd=(uint32_t)request;   /* Linux's ioctl command is an unsigned int */
+    struct nvg_uvm_xlat x;int rc;
+    int saved=errno;
+    if(cmd==0x25||cmd==0x26)uvm_backtrace(cmd);
+    if(!nvg_uvm_xlat(cmd,&x))rc=uvm_translated(token,cmd,arg,&x);
+    else{
+        rc=nvg_uvm_call(token,cmd,arg);
+        if(uvm_trace()){fprintf(stderr,"NVG_UVM request=0x%x rc=%d\n",cmd,rc);fflush(stderr);}
+    }
+    errno=saved;
     if(rc){*nvg_errno_location()=rc;return -1;}
-    if(size){
-#ifdef __APPLE__
-        if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)p,(mach_msg_type_number_t)size)!=KERN_SUCCESS){*nvg_errno_location()=14;return -1;}
-#else
-        memcpy(arg,p,(size_t)size);
-#endif
-    }
     return 0;
 }
 int nvg_guest_ioctl_abi(int fd,unsigned long request,...){

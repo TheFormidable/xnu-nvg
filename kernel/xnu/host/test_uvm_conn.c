@@ -1,0 +1,118 @@
+/*
+ * K-UVM U3: the XnuNvgUVM connection contract (src/nvxnu_uvm_conn.c) against kernel/docs/K-UVM-nvgrm.md §6 and the
+ * calls native/uvm_fd.c makes. The nvxnu_uvm_* backend here is a test-only recorder: it notes each call and returns
+ * what the test asks. It is not UVM and nothing here stands for a GPU.
+ *
+ *   cc -std=c11 -Wall -Wextra -Werror -I include src/nvxnu_uvm_conn.c host/test_uvm_conn.c -o test_uvm_conn
+ */
+#include "nvxnu_uvm.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static int open_err, bind_rc, opened, released, binds, ioctls;
+static long ioctl_rc;
+static void *bound_task;
+static int bound_fd = -1;
+static unsigned int last_cmd;
+static unsigned long long last_addr;
+static char token;
+
+int nvxnu_uvm_start(void) { return 0; }
+void nvxnu_uvm_stop(void) { }
+void *nvxnu_uvm_open(int *err)
+{
+    if (open_err) {
+        *err = open_err;
+        return 0;
+    }
+    opened++;
+    return &token;
+}
+int nvxnu_uvm_bind_fd(void *file, void *task, int fd)
+{
+    assert(file == &token);
+    binds++;
+    if (bind_rc)
+        return bind_rc;
+    bound_task = task;
+    bound_fd = fd;
+    return 0;
+}
+long nvxnu_uvm_ioctl(void *file, unsigned int cmd, unsigned long long uaddr)
+{
+    assert(file == &token);
+    ioctls++;
+    last_cmd = cmd;
+    last_addr = uaddr;
+    return ioctl_rc;
+}
+void nvxnu_uvm_release(void *file)
+{
+    assert(file == &token);
+    released++;
+}
+
+int main(void)
+{
+    struct nvxnu_uvm_conn c;
+    unsigned long long in[2] = {0, 0}, out[2] = {0, 0};
+    int task_marker;
+
+    /* open failure passes the backend's errno through and leaves nothing open */
+    open_err = -19;
+    assert(nvxnu_uvm_conn_open(&c, &task_marker) == -19 && c.file == 0);
+    assert(nvxnu_uvm_conn_call(&c, 0x30000001u, in, 1, out, 1) == NVXNU_UVMC_NOT_OPEN && ioctls == 0);
+    nvxnu_uvm_conn_close(&c);
+    assert(released == 0);
+    open_err = 0;
+
+    assert(nvxnu_uvm_conn_open(&c, &task_marker) == 0 && opened == 1 && c.fd == -1);
+
+    /* SET_FD: exactly one scalar in, none out, a non-negative int, once */
+    in[0] = 7;
+    assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_SET_FD, in, 1, out, 1) == NVXNU_UVMC_BAD_ARGUMENT);
+    assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_SET_FD, in, 0, 0, 0) == NVXNU_UVMC_BAD_ARGUMENT);
+    in[0] = 0x80000000ull;
+    assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_SET_FD, in, 1, 0, 0) == NVXNU_UVMC_BAD_ARGUMENT);
+    assert(binds == 0);
+    bind_rc = -12;
+    in[0] = 7;
+    assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_SET_FD, in, 1, 0, 0) == NVXNU_UVMC_NO_MEMORY && c.fd == -1);
+    bind_rc = -5;
+    assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_SET_FD, in, 1, 0, 0) == NVXNU_UVMC_ERROR && c.fd == -1);
+    bind_rc = 0;
+    assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_SET_FD, in, 1, 0, 0) == NVXNU_UVMC_OK);
+    assert(c.fd == 7 && bound_fd == 7 && bound_task == &task_marker);
+    in[0] = 8;
+    assert(nvxnu_uvm_conn_call(&c, NVXNU_UVM_SELECTOR_SET_FD, in, 1, 0, 0) == NVXNU_UVMC_BUSY && c.fd == 7);
+
+    /* an ioctl: the command is the selector, the address goes through untouched, the result comes back as is */
+    binds = 0;
+    in[0] = 0x7ff000001000ull;
+    ioctl_rc = 0;
+    assert(nvxnu_uvm_conn_call(&c, 0x30000001u, in, 1, out, 1) == NVXNU_UVMC_OK && out[0] == 0);
+    assert(last_cmd == 0x30000001u && last_addr == 0x7ff000001000ull && ioctls == 1);
+    ioctl_rc = -22;  /* UVM's own error is the call's result, not a transport error */
+    assert(nvxnu_uvm_conn_call(&c, 75, in, 1, out, 1) == NVXNU_UVMC_OK && (long long)out[0] == -22);
+    assert(last_cmd == 75 && ioctls == 2);
+    /* an unknown command still goes to nvidia-uvm, which answers it as Linux would */
+    ioctl_rc = -25;
+    assert(nvxnu_uvm_conn_call(&c, 0x1234u, in, 1, out, 1) == NVXNU_UVMC_OK && (long long)out[0] == -25);
+    assert(ioctls == 3);
+    /* wrong scalar counts never reach UVM */
+    assert(nvxnu_uvm_conn_call(&c, 37, in, 0, out, 1) == NVXNU_UVMC_BAD_ARGUMENT);
+    assert(nvxnu_uvm_conn_call(&c, 37, in, 2, out, 1) == NVXNU_UVMC_BAD_ARGUMENT);
+    assert(nvxnu_uvm_conn_call(&c, 37, in, 1, out, 0) == NVXNU_UVMC_BAD_ARGUMENT);
+    assert(ioctls == 3 && binds == 0);
+
+    /* release once; calls after it find no file */
+    nvxnu_uvm_conn_close(&c);
+    nvxnu_uvm_conn_close(&c);
+    assert(released == 1);
+    assert(nvxnu_uvm_conn_call(&c, 37, in, 1, out, 1) == NVXNU_UVMC_NOT_OPEN && ioctls == 3);
+
+    printf("test_uvm_conn: PASS\n");
+    return 0;
+}
