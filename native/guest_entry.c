@@ -746,7 +746,11 @@ static int uvm_translated(uint32_t token,uint32_t cmd,void *arg,const struct nvg
     }
     if(!rc&&x->client>=0){
         client=u32_at(p,x->client);
-        if(nvg_vfd_uvm_client(client)){fprintf(stderr,"NVG_UVM_HANDLE_REFUSED cmd=%u client=0x%x reason=client\n",cmd,client);rc=22;}
+        /* UVM_REGISTER_GPU's hClient/hSmcPartRef name a MIG partition and RM reads them only when MIG is in use
+         * (nv_gpu_ops.c nvGpuOpsGetGpuInfo); libcuda sends 0/0 without MIG. 0 goes through unchanged; the
+         * partition must still be 0 (x->zero below). */
+        if(cmd==NVG_UVM_REGISTER_GPU&&!client){}
+        else if(nvg_vfd_uvm_client(client)){fprintf(stderr,"NVG_UVM_HANDLE_REFUSED cmd=%u client=0x%x reason=client\n",cmd,client);rc=22;}
     }
     if(!rc&&x->object>=0){
         uint32_t native=0;guest_object=u32_at(p,x->object);

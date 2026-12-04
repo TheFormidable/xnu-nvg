@@ -983,6 +983,9 @@ int main(void){
                 unsigned char gr[40]={0};v=a.object;memcpy(gr+28,&v,4);v=5;memcpy(gr+32,&v,4);
                 assert(nvg_guest_ioctl_abi(u,NVG_UVM_REGISTER_GPU,gr)==-1&&*e==22&&uvm_calls==before+1);
                 memset(gr+32,0,4);assert(!nvg_guest_ioctl_abi(u,NVG_UVM_REGISTER_GPU,gr)&&uvm_seen_client==a.object&&uvm_calls==before+2);
+                memset(gr+28,0,4);assert(!nvg_guest_ioctl_abi(u,NVG_UVM_REGISTER_GPU,gr)&&uvm_seen_client==0&&uvm_calls==before+3);   /* no MIG: 0/0 */
+                v=5;memcpy(gr+32,&v,4);assert(nvg_guest_ioctl_abi(u,NVG_UVM_REGISTER_GPU,gr)==-1&&*e==22&&uvm_calls==before+3);
+                memset(gr+32,0,4);v=0xc1d0ffff;memcpy(gr+28,&v,4);assert(nvg_guest_ioctl_abi(u,NVG_UVM_REGISTER_GPU,gr)==-1&&*e==22&&uvm_calls==before+3);
                 assert(!nvg_guest_close(u)&&!nvg_uvm_any_initialized());
                 assert(!nvg_guest_root_free(c,&vf)&&!vf.status&&vas_freed==freed0+2);
                 assert(nvg_vfd_uvm_object(a.object,NVG_UVM_OBJ_VASPACE,vc.object,&native)==22);
