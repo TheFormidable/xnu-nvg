@@ -120,6 +120,9 @@ struct Ctx {
   unsigned amplification = 1;  // --amplification: the pipeline's vertex amplification count
   std::map<std::string, unsigned> link;
   std::vector<Metadata *> attrProps;
+  // a post-tessellation vertex function ([[patch(quad, n)]]): NVIDIA's tessellation evaluation stage
+  std::string patch; unsigned patchCP = 0;
+  std::vector<unsigned> patchInSlots;  // the control-point attribute slots it reads
   std::vector<Res> res;
   Function *entry = nullptr;
   GlobalVariable *table = nullptr, *push = nullptr;
@@ -166,6 +169,13 @@ struct Ctx {
     auto f = decl("llvm.nvvm.read.attribute." + suffix(ty), ty, {i32(), i32(), i32(), i32(), i32()});
     cast<Function>(f.getCallee())->setOnlyReadsMemory();
     return B.CreateCall(f, {B.getInt32(kind), B.getInt32(slot), B.getInt32(0), UndefValue::get(i32()), UndefValue::get(i32())});
+  }
+  // a per-control-point input of a tessellation evaluation stage, as NVIDIA's lowering reads it (n7 capture 080):
+  // llvm.nvvm.read.attribute.<ty>(i32 kind, i32 slot, i32 0, i32 vertex, i32 undef)
+  Value *readAttrAt(Type *ty, unsigned kind, unsigned slot, Value *vertex) {
+    auto f = decl("llvm.nvvm.read.attribute." + suffix(ty), ty, {i32(), i32(), i32(), i32(), i32()});
+    cast<Function>(f.getCallee())->setOnlyReadsMemory();
+    return B.CreateCall(f, {B.getInt32(kind), B.getInt32(slot), B.getInt32(0), vertex, UndefValue::get(i32())});
   }
   void writeAttr(Value *v, unsigned kind, unsigned slot) {
     auto f = decl("llvm.nvvm.write.attribute." + suffix(v->getType()), B.getVoidTy(), {i32(), i32(), i32(), i32(), i32(), v->getType()});
@@ -1533,10 +1543,12 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
     for (unsigned k = 0; k < w.size(); ++k) v = B.CreateInsertElement(v, w[k], k);
     return B.CreateBitCast(v, t);
   };
+  // in program order (not the pointer-keyed map's), so that the output is the same on every run
   std::vector<Instruction *> mem;
-  for (auto &kv : buf)
-    for (User *u : kv.first->users())
-      if ((isa<LoadInst>(u) && cast<LoadInst>(u)->getPointerOperand() == kv.first) || isa<StoreInst>(u)) mem.push_back(cast<Instruction>(u));
+  for (Instruction &I : instructions(F))
+    if ((isa<LoadInst>(&I) && buf.count(cast<LoadInst>(&I)->getPointerOperand())) ||
+        (isa<StoreInst>(&I) && buf.count(cast<StoreInst>(&I)->getPointerOperand())))
+      mem.push_back(&I);
   // storage buffers with a halfword store: retype the block { [0 x half] } (see storeHalf)
   for (Instruction *I : mem) {
     auto *st = dyn_cast<StoreInst>(I);
@@ -1664,6 +1676,11 @@ int main(int argc, char **argv) {
     stageForJson = X.stage; entryName = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue())->getName().str();
     if (X.stage != "kernel" && X.stage != "vertex" && X.stage != "fragment")
       fail("stage", X.stage + " functions are not translated yet (mesh/object/intersection/visible)");
+    if (X.stage == "vertex" && desc->getNumOperands() > 3)  // !{"air.patch", !"quad", !"air.patch_control_point", i32 4}
+      if (auto *pn = dyn_cast<MDNode>(desc->getOperand(3)); pn && has(pn, "air.patch")) {
+        X.patch = afterStr(pn, "air.patch"); X.patchCP = (unsigned)after(pn, "air.patch_control_point", 0);
+        if (X.patch != "quad") fail("metadata", "a [[patch(" + X.patch + ")]] post-tessellation vertex function (quad patches only so far)");
+      }
     X.set = setOverride >= 0 ? setOverride : X.stage == "fragment" ? 1 : 0;
     X.allSsbo = buffersArg == "ssbo";
     for (StringRef rest = ssboArg; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; if (!item.empty()) X.ssboIdx.insert(std::stoul(item.str())); }
@@ -1949,6 +1966,40 @@ int main(int argc, char **argv) {
         }
         if (et->isHalfTy()) t = B.CreateFPTrunc(t, ty);
         v = t;
+      } else if (vs && !X.patch.empty() && kind == "air.position_in_patch") {
+        // [[position_in_patch]] of a quad patch: the tessellation coordinate u, v (NVIDIA's lowering: attribute 16)
+        Type *rt = FixedVectorType::get(X.f32(), 2);
+        if (!ty->isVectorTy() || cast<FixedVectorType>(ty)->getNumElements() != 2) fail("metadata", "position_in_patch of a quad patch that is not a 2-vector");
+        v = X.readAttrAt(rt, 0, 16, B.getInt32(0));
+        if (rt != ty) v = B.CreateFPTrunc(v, ty);
+      } else if (vs && !X.patch.empty() && kind == "air.patch_control_point_input") {
+        // patch_control_point<T>: the AIR function reads control point i through an externally defined function
+        // (i32 i, ptr) -> { fields }; give it a body that reads each field's attribute of vertex i
+        auto *fn_md = dyn_cast<MDNode>(n->getOperand(2));
+        if (!fn_md || mdstr(fn_md->getOperand(0)) != "air.patch_control_point_function") fail("metadata", "patch_control_point_input without its function");
+        auto *cpf = dyn_cast_or_null<Function>(cast<ValueAsMetadata>(fn_md->getOperand(1))->getValue()->stripPointerCasts());
+        if (!cpf || !cpf->isDeclaration()) fail("metadata", "patch control point function not an external declaration");
+        auto *st = dyn_cast<StructType>(cpf->getReturnType());
+        if (!st || st->getNumElements() != n->getNumOperands() - 3) fail("metadata", "patch control point fields do not match their metadata");
+        IRBuilder<>::InsertPointGuard guard(B);
+        B.SetInsertPoint(BasicBlock::Create(C, "entry", cpf));
+        Value *r = UndefValue::get(st);
+        for (unsigned j = 0; j < st->getNumElements(); ++j) {
+          auto *fm = cast<MDNode>(n->getOperand(3 + j));
+          int loc = after(fm, "air.location_index");
+          if (loc < 0) fail("metadata", "patch control point field without location_index");
+          Type *ft = st->getElementType(j), *et = ft->getScalarType();
+          unsigned k = ft->isVectorTy() ? cast<FixedVectorType>(ft)->getNumElements() : 1;
+          Type *rt = et->isFloatingPointTy() ? X.f32() : X.i32();
+          if (k > 1) rt = FixedVectorType::get(rt, k);
+          Value *f = X.readAttrAt(rt, 0, kUserSlotBase + loc, cpf->getArg(0));
+          if (rt != ft) f = et->isFloatingPointTy() ? B.CreateFPTrunc(f, ft) : B.CreateTrunc(f, ft);
+          r = B.CreateInsertValue(r, f, j);
+          X.patchInSlots.push_back(kUserSlotBase + loc);
+        }
+        B.CreateRet(r);
+        cpf->setLinkage(GlobalValue::InternalLinkage); cpf->setSection("");
+        v = Constant::getNullValue(ty);
       } else if (kind == "air.stage_in" || kind == "air.patch_input")
         fail("metadata", "stage_in of a kernel or patch input");
       else fail("metadata", "argument kind not translated yet: " + kind);
@@ -2173,6 +2224,19 @@ int main(int argc, char **argv) {
     M.getOrInsertNamedMetadata("glvc.epi")->addOperand(MDNode::get(C, {ValueAsMetadata::get(entry)}));
     M.getOrInsertNamedMetadata("glvc.bindings")->addOperand(MDNode::get(C, binds));
     M.getOrInsertNamedMetadata("glvc.interfaces")->addOperand(MDNode::get(C, ifaces));
+    // a tessellation evaluation stage's control-point inputs: NVIDIA's props for such a slot add 4,1 and 5,1 to the
+    // slot's own (n7 capture 080: {19, 3, 2, 4, 1, 5, 1} for location 0, read per vertex and written as color)
+    for (unsigned s : X.patchInSlots) {
+      bool merged = false;
+      for (Metadata *&m : X.attrProps) {
+        auto *pn = cast<MDNode>(m);
+        if (mdint(pn->getOperand(0)) != (int64_t)s) continue;
+        SmallVector<Metadata *, 8> ops(pn->op_begin(), pn->op_end());
+        for (int x : {4, 1, 5, 1}) ops.push_back(ConstantAsMetadata::get(B.getInt32(x)));
+        m = MDNode::get(C, ops); merged = true;
+      }
+      if (!merged) X.prop({(int)s, 4, 1, 5, 1});
+    }
     if (!X.attrProps.empty())
       M.getOrInsertNamedMetadata("nvvm.annotations")->addOperand(MDNode::get(C,
           {ValueAsMetadata::get(entry), MDString::get(C, "attribute_properties"), MDNode::get(C, X.attrProps)}));
@@ -2193,7 +2257,9 @@ int main(int argc, char **argv) {
        << ",\"shared_bytes\":" << X.sharedBytes << ",\"uses\":{\"barrier\":" << (X.usesBarrier ? "true" : "false")
        << ",\"shared\":" << (X.usesShared ? "true" : "false") << ",\"num_groups\":" << (X.usesNumGroups ? "true" : "false")
        << ",\"subgroup\":" << (X.usesSubgroup ? "true" : "false") << ",\"discard\":" << (X.usesDiscard ? "true" : "false")
-       << ",\"instance\":" << (X.usesInstance ? "true" : "false") << "},\"resources\":[";
+       << ",\"instance\":" << (X.usesInstance ? "true" : "false") << "}";
+    if (!X.patch.empty()) js << ",\"patch\":\"" << X.patch << "\",\"control_points\":" << X.patchCP;
+    js << ",\"resources\":[";
     for (size_t i = 0; i < X.res.size(); ++i) {
       Res &r = X.res[i];
       js << (i ? "," : "") << "{\"kind\":\"" << r.kind << "\",\"global\":\"" << r.glob << "\",\"set\":" << r.set << ",\"binding\":" << r.binding
