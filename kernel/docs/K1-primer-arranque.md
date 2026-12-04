@@ -459,3 +459,26 @@ una CPU. Aquí `rm_isr` corre en el hilo del work loop de la GPU (D-K13), que XN
 salida, y el estado guardado en una CPU se buscaba luego en otra. Dentro de `rm_isr`, `os_get_cpu_number` devuelve
 ahora la ranura ISR del hilo: estable durante toda la llamada y única entre los hilos que están dentro de `rm_isr` a
 la vez, como lo es una CPU en Linux.
+
+## 18. Décimo (continuación) y undécimo arranque K1: primera imagen y escalera completa
+
+- 10, monitor: el menú del monitor decía 800x600 a 60 Hz por HDMI con retroiluminación. El modo, la SOR y el enlace
+  HDMI funcionaban con nuestro RM y lo escaneado era negro, patrón incluido. Causa (hilo NVGFramebuffer, 19a6499):
+  NVGFB mandaba `olutFpNormScale = 0` en cada modeset, la KAPI lo pasa siempre y `HEAD_SET_OLUT_FP_NORM_SCALE`
+  multiplicaba cada píxel por cero.
+- 10, escalera (`k1-boot10-ladder`): L1–L5 y R6 PASS. R7 falló en la segunda pasada de una ida y vuelta de 1 MiB
+  de VRAM ya creados los canales; R6 pasa la misma secuencia. En el undécimo no se reprodujo: las dos pasadas usan
+  la misma dirección BAR1 (0x7c00a00000 = BAR1 + 10 MiB, ec0bc40 la registra). Queda como intermitente.
+- 11 (14:18 hora local, build12 + display-out13 + NVGFramebuffer 19a6499 en el auxKC, `nvgfb=5`): **primera imagen
+  con la pila propia** (NVGRM + NVKMS en NVGDisplay + NVGFramebuffer). La sonda de escaneo relee por un mapeo nuevo
+  de la apertura BAR1 lo que dibujó (got == want) y cuenta 30 vblanks en 500 ms. WindowServer eligió 800x600 porque
+  IODisplay no leía el EDID (arreglado en 7f90fd8, pendiente de instalar).
+- 11, escalera: **`K1 RUN PASS up to R8`** (`k1-boot11-r8b`), 0 Xid, el escritorio siguió en pantalla.
+  - R7: un release de semáforo (39 µs), dos copias en memoria del sistema (16 KiB) y cuatro copias a VRAM (32 KiB),
+    ejecutadas por la GPU y verificadas.
+  - R8: el ICD Vulkan 620.70.06 (cinco módulos) crea el dispositivo en la RTX 5050 (Vulkan 1.4.357, heap de VRAM de
+    8546942976 bytes), asigna memoria HOST_VISIBLE | HOST_COHERENT y la GPU rellena 4 KiB: 1024/1024 palabras.
+  - Dos fallos nuestros por el camino: `nvg_vfd_submit_probe` dejaba rc en el EBADF de `find()` y nunca llamaba a
+    `submit_one` en un envío sin copia (42f80e2), y a R8 le faltaban `--full-closure --rm-query --rm-roots`
+    (7e3bf38). R8 necesita entradas locales que no están en git (vendor-local/, los inventarios .json, el runtime
+    TLS); k1-run.sh las comprueba antes y `prepare` compila el runtime TLS.
