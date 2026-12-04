@@ -104,3 +104,28 @@ SPIR-V with CAPTURE_DATA, draws, checks (x + 64*y)*3 + 1 in 4096/4096, exports e
 P12 re-creates the pipeline from those files with both stage modules VK_NULL_HANDLE and draws again. Process 2: P12
 alone, with no shader module ever created. The exports give the number of binaries per graphics pipeline, the NVuc of
 each stage and the graphics state block.
+
+pb11 (2026-12-04 03:56Z, guard clean): p2 PASS. vkGetPipelineKeyKHR on inj.comp's create info gives an 8-byte global
+key (f5a327e5bc27b8d0), not a binary key; as a binary key it gives VK_PIPELINE_COMPILE_REQUIRED, and so does x1's
+key with any one bit flipped, at byte 0, 7, 8, 15, 16 or 19. p4 (P10 over our own key) crashed at its sixth flip
+(byte 19): eglcore +0xd46d3e, in pipeline creation from binaries, which copies each binary's 16 key bytes to
+pipeline +0x2d8 + 16 * slot, with slot the key's bytes 16-19 used as an index unchecked (only 0xffffffff is skipped):
+0x01000005 wrote 256 MiB past the array. Bytes 16-19 are the stage slot (5 compute; pb12: 0 vertex, 1 fragment); a
+key must always carry the exact slot. The same loop then inserts each binary's data into a cache by its 16 bytes
+(+0xd46d92); a pipeline that would have to compile returns COMPILE_REQUIRED (pipeline +0x259 bit 0, set when binaries
+are given). What the 16 bytes are checked against is still open: a driver key of another shader worked (pb9 u3/u5/u2
+ran with s1's and s2's keys in P8's create info).
+
+pb12 (`pb-gfx-run.sh pb12 60`, 2026-12-04 03:56Z, guard clean): PB PASS in both processes. g.vert/g.frag's pipeline
+draws 4096/4096 from SPIR-V (117.8 ms), exports 2 binaries, and draws 4096/4096 from them with no shader module (0.21
+ms in the same process, 0.63 ms in a fresh one). gfx-0 is the fragment stage (NVuc stage word 2, key slot 1, 8
+instructions) and gfx-1 the vertex stage (stage word 1, slot 0); compute NVuc have stage word 5 at +0x10 (the u16 at
++0x12 is 4 in all of them, it is not the stage). Each is the compute container: NVDANVVM, the NVuc and the 748-byte
+state, which for both stages is the compute state with 0x34 and 0x38-0x44 zero (`nvg_s3_state_graphics`), plus the
+GLVC tail. The render pass, formats and blend come from the create info.
+
+pb13 (`make_h.sh`; two commands): `pb-gfx-run.sh pb13g 60 gfx h` draws from pb12's exports (control) and from h-0/h-1,
+their NVuc rebuilt by `nvg_s3_blob_build_graphics` (raw blocks, built-in graphics state, no tail) with the driver's
+keys. `pb-blob-run.sh pb13 60 k1:0:s1 k2:200000 w2+x6:200000+0 x6+w2:0+200000`: k1/k2 are binaries with a driver key
+of another shader (is the key tied to the data?); w2+x6 and x6+w2 run two binaries that share x1's key one after the
+other in one process (does the second run its own NVuc, or what the first left in the driver's cache by that key?).

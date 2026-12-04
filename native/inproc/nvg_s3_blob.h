@@ -11,8 +11,15 @@
  * state +0x2a8 and needs no GLVC tail (pb5 y2). This library writes no tail.
  *
  * The zstd frame is written with raw (stored) blocks: a valid frame for any conforming decoder, without linking a
- * compressor; the driver takes it (pb7 w2, pb9). Still open before this is a capability: the key (pb7 w3: a key of our
- * own gives VK_PIPELINE_COMPILE_REQUIRED) and an intermittent crash of the first probe process of a window (pb7, pb9).
+ * compressor; the driver takes it (pb7 w2, pb9). Still open before this is a capability: the key. A key of our own
+ * gives VK_PIPELINE_COMPILE_REQUIRED (pb7 w3), and so does any driver key with one bit flipped (pb11), while a driver
+ * key of another shader is taken (pb9 u3 with s1's key in P8's create info).
+ *
+ * A graphics pipeline exports one binary per stage (pb12: vertex and fragment), each this same container with the
+ * NVuc of that stage and a state block that is the compute one with the launch words zero; the pipeline state
+ * (render pass, formats, blend) comes from the create info. Key bytes 16-19 are the stage's slot (0 vertex,
+ * 1 fragment, 5 compute): the driver uses them unchecked as an array index when it creates a pipeline from binaries
+ * (pb11: a flipped high byte wrote 256 MiB past its array, eglcore +0xd46d3e), so they must always be exact.
  *
  * The state block either comes from a driver export of a compute pipeline of the same kind (template) or is the one
  * compute state every export seen so far has (nvg_s3_state_compute: pb2-pb8 exports), with the threadgroup bytes at
@@ -31,14 +38,19 @@
 #define NVG_S3_STATE_LOCAL 0x38u                 /* u32 x, y, z */
 #define NVG_S3_STATE_THREADGROUP 0x44u           /* u32 threadgroup memory bytes (pb8; pb9 u2: the only word it needs) */
 #define NVG_S3_STATE_HASH 0x2a8u                 /* 12 bytes the driver does not check (pb4) */
-#define NVG_S3_KEY_SIZE 20u                      /* the driver's own keys: 16 bytes + u32 5 */
+#define NVG_S3_KEY_SIZE 20u                      /* the driver's own keys: 16 bytes + u32 stage slot */
+
+/* NVuc stage word (u16 at +0x10) */
+#define NVG_S3_STAGE_VERTEX 1
+#define NVG_S3_STAGE_FRAGMENT 2
+#define NVG_S3_STAGE_COMPUTE 5
 
 enum nvg_s3_status {
     NVG_S3_OK = 0,
     NVG_S3_BAD_NVUC = 1,      /* not an NVuc, or its sections do not fit in it */
     NVG_S3_BAD_TEMPLATE = 2,  /* the template is not a 620.70.06 compute pipeline binary this library can read */
     NVG_S3_NO_SPACE = 3,      /* out buffer too small: *out_size holds the size needed */
-    NVG_S3_UNSUPPORTED = 4,   /* not a compute NVuc (shader type 4), or a section kind no export has shown */
+    NVG_S3_UNSUPPORTED = 4,   /* a stage this call does not build, or a section kind no export of that stage has shown */
 };
 
 /* The NVuc with each section pointer rewritten as an offset in the NVuc (nvuc.py normalize). An NVuc already
@@ -47,6 +59,12 @@ int nvg_s3_nvuc_normalize(uint8_t *uc, size_t len, size_t *size);
 
 /* The compute state block every compute export of 620.70.06 seen so far has, with local size x, y, z. */
 void nvg_s3_state_compute(uint8_t state[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z);
+
+/* The state block of pb12's vertex and fragment exports (hash and tail words zero). */
+void nvg_s3_state_graphics(uint8_t state[NVG_S3_STATE_SIZE]);
+
+/* NVG_S3_STAGE_* of an NVuc, or -1 when it is not an NVuc of a known stage. */
+int nvg_s3_nvuc_stage(const uint8_t *uc, size_t len);
 
 /* The state block of a driver-exported compute pipeline binary whose frame uses raw blocks or that this library wrote
  * (a compressed export needs a zstd decoder, which this library does not have: NVG_S3_BAD_TEMPLATE). */
@@ -59,6 +77,9 @@ int nvg_s3_state_from_blob(const uint8_t *blob, size_t len, uint8_t state[NVG_S3
 int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, uint32_t x, uint32_t y, uint32_t z,
                       uint32_t threadgroup_bytes, uint8_t *out, size_t *out_size);
 
+/* A vertex or fragment stage's blob: "NVDANVVM" | normalized NVuc | nvg_s3_state_graphics, raw-block zstd. */
+int nvg_s3_blob_build_graphics(const uint8_t *uc, size_t uc_len, uint8_t *out, size_t *out_size);
+
 /* Research form (pb9): the state block exactly as given (nothing set), and with NVG_S3_ANY_KIND an NVuc of any section
  * kind. Production code calls nvg_s3_blob_build. */
 #define NVG_S3_ANY_KIND 1u
@@ -68,9 +89,13 @@ int nvg_s3_blob_pack(const uint8_t *uc, size_t uc_len, const uint8_t state[NVG_S
 /* The inner bytes of a blob whose frame has only raw blocks (this library's own); NULL otherwise. *n = its size. */
 const uint8_t *nvg_s3_blob_inner(const uint8_t *blob, size_t len, uint8_t *scratch, size_t scratch_len, size_t *n);
 
-/* A pipeline binary key of the driver's shape (16 bytes + u32 5) from a 32-byte shader identity (design 03 §5:
+/* The slot a key carries in bytes 16-19 for an NVG_S3_STAGE_* (0xffffffff for anything else). */
+uint32_t nvg_s3_key_slot(int stage);
+
+/* A pipeline binary key of the driver's shape (16 bytes + u32 slot) from a 32-byte shader identity (design 03 §5:
  * SHA-256 of AIR function + constants + options + binding ABI): distinct shaders must not share a key, since the
- * driver may keep binaries by key in its internal cache. */
-void nvg_s3_key(const uint8_t identity[32], uint8_t key[NVG_S3_KEY_SIZE]);
+ * driver inserts each binary into a cache by its key (eglcore +0xd46d92). The driver refuses keys it did not make
+ * (pb7 w3, pb11), so this is not usable yet as a key the driver takes. */
+void nvg_s3_key(const uint8_t identity[32], int stage, uint8_t key[NVG_S3_KEY_SIZE]);
 
 #endif
