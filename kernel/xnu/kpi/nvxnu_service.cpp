@@ -2,9 +2,10 @@
  * XNU layer for NVIDIA's RM (K0f, second slice): the kext's own entry points and the IOService that matches the GPU.
  * XNU side of D-K17/D-K19: Kernel.framework and nvxnu_glue.h only, never an NVIDIA header. Compiles only on the Mac.
  *
- * Order, as Linux's module and PCI driver: the kext's start routine starts the module (rm_init_rm) before IOKit
- * matches any device; each matched IOPCIDevice is probed in start() and removed in stop(); the kext's stop routine
- * stops the module after every device is gone. K1 (authorised by Isaac on 2026-12-04, separate USB boot only) adds the
+ * Order, as Linux's module and PCI driver: the module (rm_init_rm) starts before the first device is probed; each
+ * matched IOPCIDevice is probed and removed in stop(); the kext's stop routine stops the module after every device is
+ * gone. Since the first K1 boot both module start and probe run on the service's own worker thread, never on the
+ * kext system's lock nor on IOKit's matching thread (see nvxnu_kext_start). K1 (authorised by Isaac on 2026-12-04, separate USB boot only) adds the
  * boot-arg gate and the breadcrumbs below; kernel/docs/K1-primer-arranque.md.
  */
 #include <IOKit/IOLib.h>
@@ -97,7 +98,7 @@ IOService *XnuNvgRM::probe(IOService *provider, SInt32 *score)
     IOPCIDevice *d = OSDynamicCast(IOPCIDevice, provider);
     const char *refusal = k1_gate_refusal();
 
-    if (refusal != nullptr || d == nullptr || !module_started)
+    if (refusal != nullptr || d == nullptr)
         return nullptr;
     if (d->configRead16(kIOPCIConfigVendorID) != 0x10de || (d->configRead32(kIOPCIConfigRevisionID) >> 24) != 0x03)
         return nullptr;
@@ -119,22 +120,79 @@ bool XnuNvgRM::start(IOService *provider)
     pci = d;
     k1_service = this;
     setProperty("xnvg-level", (unsigned long long)nvxnu_kpi_k1_level(), 32);
-    nvxnu_kpi_crumb("probe", (long long)d->configRead16(kIOPCIConfigDeviceID));
-    device = nvxnu_device_probe(d);
-    nvxnu_kpi_crumb(device != nullptr ? "probe-ok" : "probe-failed", 0);
-    if (device == nullptr) {
-        k1_service = nullptr;
-        pci->close(this);
-        pci = nullptr;
-        IOService::stop(provider);
-        return false;
+    setProperty("xnvg-state", "starting");
+    workerDone = IOLockAlloc();
+    if (workerDone == nullptr)
+        goto fail;
+    retain();  /* held by the worker until it ends */
+    if (nvxnu_kpi_thread_start(worker, this) != 0) {
+        release();
+        goto fail;
     }
-    registerService();  /* the RMT user client (third slice) is reached through this service */
-    return true;
+    return true;  /* the boot goes on; the worker publishes the service when the RM has the GPU */
+
+fail:
+    if (workerDone != nullptr) {
+        IOLockFree(workerDone);
+        workerDone = nullptr;
+    }
+    k1_service = nullptr;
+    pci->close(this);
+    pci = nullptr;
+    IOService::stop(provider);
+    return false;
+}
+
+/* The module and the device, as Linux's module init and PCI probe, on a thread of their own. Crumbs before and after
+ * each step, so a stall shows which one. registerService only when both succeeded: the RMT user client appears then. */
+void XnuNvgRM::worker(void *arg)
+{
+    XnuNvgRM *self = static_cast<XnuNvgRM *>(arg);
+    void *dev = nullptr;
+
+    nvxnu_kpi_crumb("module-begin", 0);
+    if (!module_started) {
+        if (nvxnu_module_start() != 0) {
+            nvxnu_kpi_crumb("module-failed", 0);
+            self->setProperty("xnvg-state", "module failed");
+            goto out;
+        }
+        module_started = true;
+    }
+    nvxnu_kpi_crumb("module", nvxnu_kpi_k1_level());
+    if (self->stopping) {
+        self->setProperty("xnvg-state", "stopped before probe");
+        goto out;
+    }
+    nvxnu_kpi_crumb("probe", (long long)self->pci->configRead16(kIOPCIConfigDeviceID));
+    dev = nvxnu_device_probe(self->pci);
+    nvxnu_kpi_crumb(dev != nullptr ? "probe-ok" : "probe-failed", 0);
+    if (dev == nullptr) {
+        self->setProperty("xnvg-state", "probe failed");
+        goto out;
+    }
+    IOLockLock(self->workerDone);
+    self->device = dev;
+    IOLockUnlock(self->workerDone);
+    self->setProperty("xnvg-state", "ready");
+    self->registerService();  /* the RMT user client is reached through this service */
+out:
+    IOLockLock(self->workerDone);
+    self->workerRunning = false;
+    IOLockWakeup(self->workerDone, &self->workerRunning, false);
+    IOLockUnlock(self->workerDone);
+    self->release();
 }
 
 void XnuNvgRM::stop(IOService *provider)
 {
+    stopping = true;
+    if (workerDone != nullptr) {
+        IOLockLock(workerDone);
+        while (workerRunning)
+            IOLockSleep(workerDone, &workerRunning, THREAD_UNINT);
+        IOLockUnlock(workerDone);
+    }
     if (device != nullptr) {
         nvxnu_device_remove(device);  /* waits for the last RMT connection to close */
         device = nullptr;
@@ -144,6 +202,10 @@ void XnuNvgRM::stop(IOService *provider)
     if (pci != nullptr) {
         pci->close(this);
         pci = nullptr;
+    }
+    if (workerDone != nullptr) {
+        IOLockFree(workerDone);
+        workerDone = nullptr;
     }
     IOService::stop(provider);
 }
@@ -155,17 +217,14 @@ extern "C" kern_return_t nvxnu_kext_start(kmod_info_t *ki, void *data)
 
     (void)ki;
     (void)data;
-    if (refusal != nullptr) {  /* loaded and inert: no RM, no match (D-K21) */
+    /* K1, first physical boot (2026-12-04): with the RM started here the boot never found its root disk. The kext's
+     * start routine runs while the kext system holds its lock, so any wait in rm_init_rm stops every later kext load,
+     * the storage drivers included. Nothing heavy runs here any more: the module starts on the GPU service's own
+     * thread (XnuNvgRM::start), where a stall costs the GPU and nothing else. */
+    if (refusal != nullptr)
         IOLog("XnuNvgRM: K1 gate closed (%s)\n", refusal);
-        return KERN_SUCCESS;
-    }
-    if (nvxnu_module_start() != 0) {
-        IOLog("NVRM-xnu: module start failed\n");
-        nvxnu_kpi_crumb("module-failed", 0);
-        return KERN_FAILURE;
-    }
-    module_started = true;
-    nvxnu_kpi_crumb("module", nvxnu_kpi_k1_level());
+    else
+        IOLog("XnuNvgRM: K1 gate open; the RM starts with the GPU service, off the boot path\n");
     return KERN_SUCCESS;
 }
 
