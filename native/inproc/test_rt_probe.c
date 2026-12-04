@@ -17,7 +17,12 @@
  *       Its SPIR-V is read from NVG_PROBE_RTPIPE=dir (rgen.spv, rmiss.spv, rchit.spv); without it P6 is skipped.
  *   P7  NVML 620.70.06 as the guest's libnvidia-ml.so.1, the exact calls NGX core makes before it accepts a GPU
  *       (nvmlInitWithFlags, the export table 6c3efec4..., count, handle, architecture, entry +0x808 chip id).
- * NVG_PROBE_PHASES=0123 (default all) limits the phases: 3 covers P3+P4, 4 covers P5, 5 covers P6, 6 covers P7. */
+ *   Pc  (only when NVG_PROBE_PHASES names it) CUDA driver API through the guest's libcuda.so.1: the PTX kernel of P5,
+ *       launched NVG_CUDA_REPEAT times (default 64) on the primary context, first with CU_CTX_SCHED_AUTO, then with
+ *       CU_CTX_SCHED_BLOCKING_SYNC, each submit -> cuStreamSynchronize timed on the CPU and with CUDA events on the GPU,
+ *       and the words checked. Measures how libcuda waits for its work (s148/fence-latency.md).
+ * NVG_PROBE_PHASES=0123 (default all) limits the phases: 3 covers P3+P4, 4 covers P5, 5 covers P6, 6 covers P7.
+ * NVG_NVX_REPEAT=N (1..1000) re-records and resubmits P5's kernel N times, each submit -> fence printed. */
 #define VK_NO_PROTOTYPES
 #define VK_ENABLE_BETA_EXTENSIONS
 #include <vulkan/vulkan.h>
@@ -412,6 +417,19 @@ static int binary_import(void) {
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &hb, 0, NULL, 0, NULL);
     vkEndCommandBuffer(cmd);
     submit_wait(dev, q, cmd, cubin_path ? "nvx-cubin-kernel" : "nvx-ptx-kernel");
+    int repeat = getenv("NVG_NVX_REPEAT") ? atoi(getenv("NVG_NVX_REPEAT")) : 0; if (repeat < 0 || repeat > 1000) repeat = 0;
+    if (repeat) {   /* the same launch again (same base: the words checked below stay valid); one-time buffers re-recorded */
+        PFN_vkResetCommandPool rcp = (PFN_vkResetCommandPool)gdpa(dev, "vkResetCommandPool");
+        for (int i = 0; i < repeat; i++) {
+            char label[48]; snprintf(label, sizeof label, "nvx-%s-repeat #%d", cubin_path ? "cubin" : "ptx", i);
+            rcp(dev, pool, 0);
+            vkBeginCommandBuffer(cmd, &cbi);
+            vkCmdCuLaunchKernelNVX(cmd, &li);
+            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &hb, 0, NULL, 0, NULL);
+            vkEndCommandBuffer(cmd);
+            submit_wait(dev, q, cmd, label);
+        }
+    }
     const uint32_t *o = out.map; int good = 0, want = cubin_path ? 256 : 1024;
     for (uint32_t i = 0; i < (uint32_t)want; i++) good += o[i] == (cubin_path ? i : (i ^ base));
     if (cubin_path) for (uint32_t i = 256; i < 1024; i++) good -= o[i] != 0;   /* nothing past the block */
@@ -424,6 +442,75 @@ static int binary_import(void) {
 
 /* ---------------- P7: NVML through the guest's own dlopen (what NGX core does) ---------------- */
 static void *(*g_dlopen)(const char *); static void *(*g_dlsym)(void *, const char *); static const char *(*g_dlerror)(void);
+
+/* ---------------- Pc: CUDA driver API submit -> fence (s148/fence-latency.md) ---------------- */
+static int cmp_double(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
+static double pct(const double *sorted, int n, double p) { int i = (int)(p * n); return sorted[i >= n ? n - 1 : i]; }
+static int cuda_latency(void) {
+    if (!g_dlopen || !g_dlsym) { printf("RT_PROBE FAIL facade without guest dlopen (Stage 149 build?)\n"); return 2; }
+    void *h = g_dlopen("libcuda.so.1");
+    show_optional("after_cuda_dlopen");
+    if (!h) { printf("RT_PROBE CUDA_REFUSED dlopen %s\n", g_dlerror ? g_dlerror() : "?"); return 4; }
+    typedef int (*f_u)(unsigned); typedef int (*f_dg)(int *, int); typedef int (*f_pr)(void **, int); typedef int (*f_d)(int);
+    typedef int (*f_sf)(int, unsigned); typedef int (*f_p)(void *); typedef int (*f_ml)(void **, const void *);
+    typedef int (*f_mf)(void **, void *, const char *); typedef int (*f_ma)(unsigned long long *, size_t); typedef int (*f_ull)(unsigned long long);
+    typedef int (*f_ec)(void **, unsigned); typedef int (*f_er)(void *, void *); typedef int (*f_et)(float *, void *, void *);
+    typedef int (*f_cp)(void *, unsigned long long, size_t); typedef int (*f_en)(int, const char **);
+    typedef int (*f_lk)(void *, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, void *, void **, void **);
+#define G(T, n) T n = (T)g_dlsym(h, #n); if (!n) { printf("RT_PROBE CUDA_FAIL missing %s\n", #n); return 2; }
+    G(f_u, cuInit) G(f_dg, cuDeviceGet) G(f_sf, cuDevicePrimaryCtxSetFlags_v2) G(f_pr, cuDevicePrimaryCtxRetain)
+    G(f_d, cuDevicePrimaryCtxRelease_v2) G(f_p, cuCtxSetCurrent) G(f_ml, cuModuleLoadData) G(f_mf, cuModuleGetFunction)
+    G(f_ma, cuMemAlloc_v2) G(f_ull, cuMemFree_v2) G(f_p, cuModuleUnload) G(f_ec, cuEventCreate) G(f_er, cuEventRecord)
+    G(f_p, cuEventDestroy_v2) G(f_et, cuEventElapsedTime) G(f_p, cuStreamSynchronize) G(f_cp, cuMemcpyDtoH_v2)
+    G(f_lk, cuLaunchKernel) G(f_en, cuGetErrorName)
+#undef G
+#define CU(call) do { int e_ = (call); if (e_) { const char *n_ = "?"; cuGetErrorName(e_, &n_); \
+        printf("RT_PROBE CUDA_REFUSED %s = %d (%s)\n", #call, e_, n_); fflush(stdout); return 4; } } while (0)
+    int reps = getenv("NVG_CUDA_REPEAT") ? atoi(getenv("NVG_CUDA_REPEAT")) : 64; if (reps < 1 || reps > 1000) reps = 64;
+    double t0 = now_ms();
+    CU(cuInit(0));
+    printf("cuInit(0) in %.1f ms\n", now_ms() - t0);
+    show_optional("after_cuInit");
+    int dev = -1; CU(cuDeviceGet(&dev, 0));
+    static const struct { unsigned flags; const char *name; } modes[2] = { { 0, "auto" }, { 4, "blocking" } };
+    static double cpu[1000], gpu[1000];
+    int worst = 0;
+    for (int m = 0; m < 2; m++) {
+        void *ctx = NULL, *mod = NULL, *fn = NULL, *e0 = NULL, *e1 = NULL; unsigned long long d = 0;
+        CU(cuDevicePrimaryCtxSetFlags_v2(dev, modes[m].flags));
+        CU(cuDevicePrimaryCtxRetain(&ctx, dev)); CU(cuCtxSetCurrent(ctx));
+        t0 = now_ms();
+        CU(cuModuleLoadData(&mod, k_ptx)); CU(cuModuleGetFunction(&fn, mod, "nvg_store"));
+        printf("cuda-%s module+function in %.1f ms\n", modes[m].name, now_ms() - t0);
+        CU(cuMemAlloc_v2(&d, 4096)); CU(cuEventCreate(&e0, 0)); CU(cuEventCreate(&e1, 0));
+        uint32_t base = 0;
+        for (int i = 0; i < reps; i++) {
+            base = 0x5a5a0000u + (uint32_t)i; void *params[2] = { &d, &base }; float g = -1;
+            t0 = now_ms();
+            CU(cuEventRecord(e0, NULL)); CU(cuLaunchKernel(fn, 4, 1, 1, 256, 1, 1, 0, NULL, params, NULL)); CU(cuEventRecord(e1, NULL));
+            CU(cuStreamSynchronize(NULL));
+            cpu[i] = now_ms() - t0;
+            CU(cuEventElapsedTime(&g, e0, e1)); gpu[i] = g;
+            printf("cuda-%s #%d: submit -> fence %.3f ms gpu %.3f ms\n", modes[m].name, i, cpu[i], gpu[i]);
+        }
+        static uint32_t words[1024]; int good = 0;
+        CU(cuMemcpyDtoH_v2(words, d, sizeof words));
+        for (uint32_t i = 0; i < 1024; i++) good += words[i] == (i ^ base);
+        CU(cuEventDestroy_v2(e0)); CU(cuEventDestroy_v2(e1)); CU(cuMemFree_v2(d)); CU(cuModuleUnload(mod));
+        CU(cuCtxSetCurrent(NULL)); CU(cuDevicePrimaryCtxRelease_v2(dev));
+        int slow = 0; for (int i = 0; i < reps; i++) slow += cpu[i] >= 5.0;
+        qsort(cpu, (size_t)reps, sizeof *cpu, cmp_double); qsort(gpu, (size_t)reps, sizeof *gpu, cmp_double);
+        printf("RT_PROBE CUDA_LATENCY %s %s words %d/1024 n=%d cpu_ms p50 %.3f p99 %.3f max %.3f ge5ms %d gpu_ms p50 %.3f p99 %.3f\n",
+               modes[m].name, good == 1024 ? "PASS" : "FAIL", good, reps, pct(cpu, reps, .5), pct(cpu, reps, .99), cpu[reps - 1], slow,
+               pct(gpu, reps, .5), pct(gpu, reps, .99));
+        fflush(stdout);
+        if (good != 1024) worst = 1;
+    }
+#undef CU
+    show_optional("after_cuda_latency");
+    return worst;
+}
+
 static unsigned ngx_arch(unsigned a, unsigned chip) {   /* libnvidia-ngx nvmlArchToNGX, per the cloud's disassembly */
     switch (a) { case 5: return 0x140; case 6: return 0x160; case 7: return 0x170; case 8: return 0x190; case 9: return 0x180;
     case 10: if (chip <= 0x53) return chip < 0x51 ? 0x1a0 : 0x1b0; return chip - 0x5e < 2 ? 0x1a0 : 0x1b0;
@@ -882,6 +969,7 @@ int main(int argc, char **argv) {
     if (want('4')) { int k = binary_import(); if (k > rc) rc = k; }
     if (want('5')) { int k = ray_tracing(1); if (k > rc) rc = k; }
     if (want('6')) { int k = nvml_check(); if (k > rc) rc = k; }
+    if (getenv("NVG_PROBE_PHASES") && want('c')) { int k = cuda_latency(); if (k > rc) rc = k; }
     if (want('7')) {
         /* NVG_NGX_CYCLES=K (1..20): the whole NGX stack K times (instance, device, NGX init, features, shutdown,
          * device and instance destroyed). From the second cycle on, descriptors, sockets, live RM descriptors and
