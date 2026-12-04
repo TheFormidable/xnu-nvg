@@ -1,0 +1,427 @@
+symbol,unit,kind,ret,params,variadic,header
+__bzero,,undeclared,,,0,
+libspdm_aead_aes_gcm_decrypt,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * key | size_t key_size | const uint8_t * iv | size_t iv_size | const uint8_t * a_data | size_t a_data_size | const uint8_t * data_in | size_t data_in_size | const uint8_t * tag | size_t tag_size | uint8_t * data_out | size_t * data_out_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_aead.h
+libspdm_aead_aes_gcm_decrypt_prealloc,src/kernel/gpu/conf_compute/ccsl.c,function,_Bool,void * context | const uint8_t * key | size_t key_size | const uint8_t * iv | size_t iv_size | const uint8_t * a_data | size_t a_data_size | const uint8_t * data_in | size_t data_in_size | const uint8_t * tag | size_t tag_size | uint8_t * data_out | size_t * data_out_size,0,src/nvidia/src/libraries/libspdm/nvidia/nvspdm_cryptlib_extensions.h
+libspdm_aead_aes_gcm_encrypt,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * key | size_t key_size | const uint8_t * iv | size_t iv_size | const uint8_t * a_data | size_t a_data_size | const uint8_t * data_in | size_t data_in_size | uint8_t * tag_out | size_t tag_size | uint8_t * data_out | size_t * data_out_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_aead.h
+libspdm_aead_aes_gcm_encrypt_prealloc,src/kernel/gpu/conf_compute/ccsl.c,function,_Bool,void * context | const uint8_t * key | size_t key_size | const uint8_t * iv | size_t iv_size | const uint8_t * a_data | size_t a_data_size | const uint8_t * data_in | size_t data_in_size | uint8_t * tag_out | size_t tag_size | uint8_t * data_out | size_t * data_out_size,0,src/nvidia/src/libraries/libspdm/nvidia/nvspdm_cryptlib_extensions.h
+libspdm_aead_free,src/kernel/gpu/conf_compute/ccsl.c,function,void,void * context,0,src/nvidia/src/libraries/libspdm/nvidia/nvspdm_cryptlib_extensions.h
+libspdm_aead_gcm_prealloc,src/kernel/gpu/conf_compute/ccsl.c,function,_Bool,void ** context,0,src/nvidia/src/libraries/libspdm/nvidia/nvspdm_cryptlib_extensions.h
+libspdm_asn1_get_tag,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,uint8_t ** ptr | const uint8_t * end | size_t * length | uint32_t tag,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_check_crypto_backend,src/kernel/gpu/conf_compute/ccsl.c,function,_Bool,void,0,src/nvidia/src/libraries/libspdm/nvidia/nvspdm_cryptlib_extensions.h
+libspdm_decode_base64,src/kernel/gpu/conf_compute/ccsl.c,function,_Bool,const uint8_t * src | uint8_t * dst | size_t srclen | size_t * p_dstlen,0,src/nvidia/src/libraries/libspdm/nvidia/nvspdm_cryptlib_extensions.h
+libspdm_ec_compute_key,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * ec_context | const uint8_t * peer_public | size_t peer_public_size | uint8_t * key | size_t * key_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_ec.h
+libspdm_ec_free,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,void,void * ec_context,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_ec.h
+libspdm_ec_generate_key,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * ec_context | uint8_t * public_key | size_t * public_key_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_ec.h
+libspdm_ec_get_public_key_from_x509,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert | size_t cert_size | void ** ec_context,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_ec_new_by_nid,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,void *,size_t nid,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_ec.h
+libspdm_ecdsa_sign,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * ec_context | size_t hash_nid | const uint8_t * message_hash | size_t hash_size | uint8_t * signature | size_t * sig_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_ec.h
+libspdm_ecdsa_verify,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * ec_context | size_t hash_nid | const uint8_t * message_hash | size_t hash_size | const uint8_t * signature | size_t sig_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_ec.h
+libspdm_encode_base64,src/kernel/gpu/conf_compute/ccsl.c,function,_Bool,const uint8_t * src | uint8_t * dst | size_t srclen | size_t * p_dstlen,0,src/nvidia/src/libraries/libspdm/nvidia/nvspdm_cryptlib_extensions.h
+libspdm_hkdf_sha256_expand,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * prk | size_t prk_size | const uint8_t * info | size_t info_size | uint8_t * out | size_t out_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hkdf.h
+libspdm_hkdf_sha256_extract,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * key | size_t key_size | const uint8_t * salt | size_t salt_size | uint8_t * prk_out | size_t prk_out_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hkdf.h
+libspdm_hkdf_sha384_expand,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * prk | size_t prk_size | const uint8_t * info | size_t info_size | uint8_t * out | size_t out_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hkdf.h
+libspdm_hkdf_sha384_extract,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * key | size_t key_size | const uint8_t * salt | size_t salt_size | uint8_t * prk_out | size_t prk_out_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hkdf.h
+libspdm_hmac_sha256_all,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const void * data | size_t data_size | const uint8_t * key | size_t key_size | uint8_t * hmac_value,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_hmac_sha256_duplicate,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const void * hmac_sha256_ctx | void * new_hmac_sha256_ctx,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_hmac_sha256_final,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * hmac_sha256_ctx | uint8_t * hmac_value,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_hmac_sha256_free,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,void,void * hmac_sha256_ctx,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_hmac_sha256_new,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,void *,void,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_hmac_sha256_set_key,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * hmac_sha256_ctx | const uint8_t * key | size_t key_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_hmac_sha256_update,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * hmac_sha256_ctx | const void * data | size_t data_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_hmac_sha384_all,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const void * data | size_t data_size | const uint8_t * key | size_t key_size | uint8_t * hmac_value,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_hmac_sha384_duplicate,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const void * hmac_sha384_ctx | void * new_hmac_sha384_ctx,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_hmac_sha384_final,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * hmac_sha384_ctx | uint8_t * hmac_value,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_hmac_sha384_free,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,void,void * hmac_sha384_ctx,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_hmac_sha384_new,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,void *,void,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_hmac_sha384_set_key,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * hmac_sha384_ctx | const uint8_t * key | size_t key_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_hmac_sha384_update,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * hmac_sha384_ctx | const void * data | size_t data_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_mac.h
+libspdm_random_bytes,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,uint8_t * output | size_t size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_rng.h
+libspdm_rsa_free,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,void,void * rsa_context,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_rsa.h
+libspdm_rsa_get_public_key_from_x509,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert | size_t cert_size | void ** rsa_context,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_rsa_new,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,void *,void,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_rsa.h
+libspdm_rsa_pss_sign,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * rsa_context | size_t hash_nid | const uint8_t * message_hash | size_t hash_size | uint8_t * signature | size_t * sig_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_rsa.h
+libspdm_rsa_pss_verify,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * rsa_context | size_t hash_nid | const uint8_t * message_hash | size_t hash_size | const uint8_t * signature | size_t sig_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_rsa.h
+libspdm_rsa_set_key,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * rsa_context | const libspdm_rsa_key_tag_t key_tag | const uint8_t * big_number | size_t bn_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_rsa.h
+libspdm_sha256_duplicate,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const void * sha256_context | void * new_sha256_context,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_sha256_final,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * sha256_context | uint8_t * hash_value,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_sha256_free,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,void,void * sha256_context,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_sha256_hash_all,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const void * data | size_t data_size | uint8_t * hash_value,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_sha256_init,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * sha256_context,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_sha256_new,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,void *,void,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_sha256_update,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * sha256_context | const void * data | size_t data_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_sha384_duplicate,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const void * sha384_context | void * new_sha384_context,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_sha384_final,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * sha384_context | uint8_t * hash_value,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_sha384_free,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,void,void * sha384_context,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_sha384_hash_all,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const void * data | size_t data_size | uint8_t * hash_value,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_sha384_init,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * sha384_context,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_sha384_new,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,void *,void,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_sha384_update,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,void * sha384_context | const void * data | size_t data_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_hash.h
+libspdm_x509_compare_date_time,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,int32_t,const void * date_time1 | const void * date_time2,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_get_cert_from_cert_chain,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert_chain | size_t cert_chain_length | const int32_t cert_index | const uint8_t ** cert | size_t * cert_length,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_get_extended_basic_constraints,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert | size_t cert_size | uint8_t * basic_constraints | size_t * basic_constraints_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_get_extended_key_usage,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert | size_t cert_size | uint8_t * usage | size_t * usage_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_get_extension_data,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert | size_t cert_size | const uint8_t * oid | size_t oid_size | uint8_t * extension_data | size_t * extension_data_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_get_issuer_name,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert | size_t cert_size | uint8_t * cert_issuer | size_t * issuer_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_get_key_usage,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert | size_t cert_size | size_t * usage,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_get_serial_number,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert | size_t cert_size | uint8_t * serial_number | size_t * serial_number_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_get_signature_algorithm,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert | size_t cert_size | uint8_t * oid | size_t * oid_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_get_subject_name,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert | size_t cert_size | uint8_t * cert_subject | size_t * subject_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_get_validity,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert | size_t cert_size | uint8_t * from | size_t * from_size | uint8_t * to | size_t * to_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_get_version,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert | size_t cert_size | size_t * version,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_set_date_time,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const char * date_time_str | void * date_time | size_t * date_time_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_verify_cert,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * cert | size_t cert_size | const uint8_t * ca_cert | size_t ca_cert_size,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+libspdm_x509_verify_cert_chain,src/libraries/libspdm/3.5.0/library/spdm_crypt_lib/libspdm_crypt_cert.c,function,_Bool,const uint8_t * root_cert | size_t root_cert_length | const uint8_t * cert_chain | size_t cert_chain_length,0,src/nvidia/src/libraries/libspdm/3.5.0/include/hal/library/cryptlib/cryptlib_cert.h
+nv_acpi_d3cold_dsm_for_upstream_port,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU8 * | NvU32 | NvU32 | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_acpi_ddc_method,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | void * | NvU32 * | NvBool,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_acpi_dod_method,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU32 * | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_acpi_dsm_method,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU8 * | NvU32 | NvBool | NvU32 | void * | NvU16 | NvU32 * | void * | NvU16 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_acpi_get_powersource,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_acpi_is_battery_present,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_acpi_methods_init,arch/nvalloc/unix/src/os.c,function,void,NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_acpi_methods_uninit,arch/nvalloc/unix/src/os.c,function,void,void,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_acpi_mux_method,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU32 * | NvU32 | const char *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_acpi_rom_method,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU32 * | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_acquire_fabric_mgmt_cap,arch/nvalloc/unix/src/os.c,function,NV_STATUS,int | int *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_acquire_file_va,arch/nvalloc/unix/src/os.c,function,nv_alloc_mapping_list_node_t **,nv_file_private_t * | NvBool,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_acquire_mmap_lock,arch/nvalloc/unix/src/os.c,function,void,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_alias_pages,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU32 | NvU64 | NvU32 | NvU32 | NvU64 | NvU64 * | NvBool | void **,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_alloc_kernel_mapping,arch/nvalloc/unix/src/os.c,function,void *,nv_state_t * | void * | NvU64 | NvU32 | NvU64 | void **,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_alloc_pages,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU32 | NvU64 | NvBool | NvU32 | NvBool | NvBool | NvS32 | NvU64 * | void **,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_alloc_user_mapping,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | void * | NvU64 | NvU32 | NvU64 | NvU32 | NvU64 * | void **,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_allow_runtime_suspend,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * nv,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_audio_dynamic_power,arch/nvalloc/unix/src/os.c,function,void,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_bpmp_send_mrq,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU32 | const void * | NvU32 | void * | NvU32 | NvS32 * | NvS32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_cancel_nano_timer,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | nv_nano_timer_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_control_soc_irqs,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | NvBool bEnable,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_create_nano_timer,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | void * pTmrEvent | nv_nano_timer_t **,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dec_alloc_refcount,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_destroy_nano_timer,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * nv | nv_nano_timer_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dev_vprintf,arch/nvalloc/unix/src/os.c,function,int,struct nv_state_t * | NV_LOG_LEVEL | const char * | va_list,0,src/nvidia/arch/nvalloc/unix/include/nv-dev-printf.h
+nv_disable_clk,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | TEGRASOC_WHICH_CLK,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_disallow_runtime_suspend,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * nv,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_cache_invalidate,arch/nvalloc/unix/src/os.c,function,void,nv_dma_device_t * | void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_destroy_sysmem_window_for_fabric_access,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | NvU64 | NvU64,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_get_dev_pagemap,arch/nvalloc/unix/src/os.c,function,void *,NvU64,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_import_dma_buf,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_dma_device_t * | struct dma_buf * | NvBool | NvU32 * | struct sg_table ** | nv_dma_buf_t **,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_import_from_fd,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_dma_device_t * | NvS32 | NvBool | NvU32 * | struct sg_table ** | nv_dma_buf_t **,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_import_sgt,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_dma_device_t * | struct sg_table * | struct drm_gem_object *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_init_sysmem_window_for_fabric_access,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU64 | NvU64 * | NvU64 * | NvBool *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_is_map_resource_usable,arch/nvalloc/unix/src/os.c,function,NvBool,nv_dma_device_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_map_alloc,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_dma_device_t * | NvU64 | NvU64 * | NvBool | NvBool | void **,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_map_mmio,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_dma_device_t * | NvU64 | NvU64 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_map_peer,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_dma_device_t * | nv_dma_device_t * | NvU8 | NvU64 | NvU64 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_put_dev_pagemap,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_release_dma_buf,arch/nvalloc/unix/src/os.c,function,void,nv_dma_buf_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_release_sgt,arch/nvalloc/unix/src/os.c,function,void,struct sg_table * | struct drm_gem_object *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_unmap_alloc,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_dma_device_t * | NvU64 | NvU64 * | void **,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_unmap_mmio,arch/nvalloc/unix/src/os.c,function,void,nv_dma_device_t * | NvU64 | NvU64,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dma_unmap_peer,arch/nvalloc/unix/src/os.c,function,void,nv_dma_device_t * | NvU64 | NvU64,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_dynamic_power_available,arch/nvalloc/unix/src/os.c,function,NvBool,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_emit_tracepoint_gpu_op_event,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * nv | const nv_gpu_op_event_t * op_event,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_enable_clk,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | TEGRASOC_WHICH_CLK,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_flush_coherent_cpu_cache_range,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * nv | NvU64 cpu_virtual | NvU64 size,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_free_kernel_mapping,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | void * | void * | void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_free_pages,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU32 | NvBool | NvU32 | void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_free_user_mapping,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | void * | NvU64 | void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_adapter_state,arch/nvalloc/unix/src/os.c,function,nv_state_t *,NvU32 | NvU8 | NvU8,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_all_mappings_revoked_locked,arch/nvalloc/unix/src/os.c,function,NvBool,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_carveout_info,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU64 * | NvU64 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_ctl_state,arch/nvalloc/unix/src/os.c,function,nv_state_t *,void,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_current_irq_priv_data,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_current_irq_type,arch/nvalloc/unix/src/os.c,function,nv_soc_irq_type_t,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_dev_minor,arch/nvalloc/unix/src/os.c,function,NvU32,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_device_memory_config,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU64 * | NvU64 * | NvU64 * | NvU64 * | NvU32 * | NvS32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_disp_smmu_stream_ids,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | NvU32 * | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_egm_info,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU64 * | NvU64 * | NvS32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_event,arch/nvalloc/unix/src/os.c,function,NvS32,nv_file_private_t * | nv_event_t * | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_file_private,arch/nvalloc/unix/src/os.c,function,nv_file_private_t *,NvS32 | void **,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_firmware,arch/nvalloc/unix/src/os.c,function,const void *,nv_state_t * | nv_firmware_type_t | nv_firmware_chip_family_t | const void ** | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_max_freq,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | TEGRASOC_WHICH_CLK | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_num_dpaux_instances,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * nv | NvU32 * num_instances,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_num_phys_pages,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_phys_pages,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | void * | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_screen_info,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | NvU64 * | NvU32 * | NvU32 * | NvU32 * | NvU32 * | NvU64 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_state_ptr_from_nvfp,arch/nvalloc/unix/src/os.c,function,nv_state_t *,nv_file_private_t * nvfp,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_syncpoint_aperture,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU32 | NvU64 * | NvU64 * | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_tegra_brightness_level,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_get_updated_emu_seg,arch/nvalloc/unix/src/os.c,function,void,NvU32 * start | NvU32 * end,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_grdma_pci_topology_supported,arch/nvalloc/unix/src/os.c,function,NvBool,nv_state_t * | nv_dma_device_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_i2c_add_adapter,arch/nvalloc/unix/src/os.c,function,void *,nv_state_t * | NvU32,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_i2c_bus_status,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU32 | NvS32 * | NvS32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_i2c_del_adapter,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_i2c_transfer,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU32 | NvU8 | nv_i2c_msg_t * | int,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_i2c_unregister_clients,arch/nvalloc/unix/src/os.c,function,void,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_idle_holdoff,arch/nvalloc/unix/src/os.c,function,void,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_imp_enable_disable_rfl,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * nv | NvBool bEnable,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_imp_get_import_data,arch/nvalloc/unix/src/os.c,function,NV_STATUS,TEGRA_IMP_IMPORT_DATA *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_imp_get_uefi_data,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * nv | NvU32 * iso_bw_kbps | NvU32 * floor_bw_kbps,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_imp_icc_set_bw,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * nv | NvU32 avg_bw_kbps | NvU32 floor_bw_kbps,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_inc_alloc_refcount,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_indicate_idle,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_indicate_not_idle,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_is_chassis_notebook,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_is_gpu_accessible,arch/nvalloc/unix/src/os.c,function,NvBool,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_log_error,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU32 | const char * | va_list,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_match_gpu_os_info,arch/nvalloc/unix/src/os.c,function,NvBool,nv_state_t * | void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_parms,arch/nvalloc/unix/src/os.c,variable,nv_parm_t[],,0,src/nvidia/arch/nvalloc/unix/include/nv-reg.h
+nv_pci_cxl_set_caching,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | NvBool,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_pci_read_gpu_pdi_from_dvsec,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU64 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_pci_tegra_pm_deinit,arch/nvalloc/unix/src/os.c,function,void,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_pci_tegra_pm_init,arch/nvalloc/unix/src/os.c,function,NvBool,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_platform_supports_s0ix,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_post_event,arch/nvalloc/unix/src/os.c,function,void,nv_event_t * | NvHandle | NvU32 | NvU32 | NvU16 | NvBool,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_printf,arch/nvalloc/unix/src/os.c,function,int,NvU32 debuglevel | const char * format,1,src/nvidia/inc/libraries/nvport/inline/debug_unix_kernel_os.h
+nv_put_file_private,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_put_firmware,arch/nvalloc/unix/src/os.c,function,void,const void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_register_peer_io_mem,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU64 * | NvU64 | void **,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_register_phys_pages,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU64 * | NvU64 | NvU32 | void **,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_register_sgt,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU64 * | NvU64 | NvU32 | void ** | struct sg_table * | void * | NvBool,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_register_user_pages,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU64 | NvU64 * | void * | void ** | NvBool,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_release_file_va,arch/nvalloc/unix/src/os.c,function,void,nv_file_private_t * | NvBool,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_release_mmap_lock,arch/nvalloc/unix/src/os.c,function,void,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_requires_dma_remap,arch/nvalloc/unix/src/os.c,function,NvBool,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_revoke_gpu_mappings,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_s2idle_pm_configured,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_schedule_uvm_drain_p2p,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU8 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_schedule_uvm_isr,arch/nvalloc/unix/src/os.c,function,void,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_schedule_uvm_resume_p2p,arch/nvalloc/unix/src/os.c,function,void,NvU8 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_set_dma_address_size,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | NvU32,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_set_freq,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | TEGRASOC_WHICH_CLK | NvU32,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_set_safe_to_mmap_locked,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | NvBool,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_set_tegra_brightness_level,arch/nvalloc/unix/src/os.c,function,NV_STATUS,nv_state_t * | NvU32,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_start_nano_timer,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * nv | nv_nano_timer_t * | NvU64 timens,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_start_rc_timer,arch/nvalloc/unix/src/os.c,function,NvS32,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_stop_rc_timer,arch/nvalloc/unix/src/os.c,function,NvS32,nv_state_t *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_tegra_dce_client_ipc_send_recv,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU32 | void * | NvU32,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_tegra_dce_register_ipc_client,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU32 | void * | nvTegraDceClientIpcCallback | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_tegra_dce_unregister_ipc_client,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU32,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_tegra_get_rm_interface_type,arch/nvalloc/unix/src/os.c,function,NvU32,NvU32,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_unregister_peer_io_mem,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_unregister_phys_pages,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_unregister_sgt,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | struct sg_table ** | void ** | void *,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_unregister_user_pages,arch/nvalloc/unix/src/os.c,function,void,nv_state_t * | NvU64 | void ** | void **,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nv_uvm_resume,src/kernel/vgpu/vgpu_events.c,function,NV_STATUS,void,0,src/nvidia/src/kernel/vgpu/vgpu_events.c
+nv_uvm_suspend,src/kernel/vgpu/vgpu_events.c,function,NV_STATUS,void,0,src/nvidia/src/kernel/vgpu/vgpu_events.c
+nvidia_caps_root,arch/nvalloc/unix/src/os.c,variable,nv_cap_t *,,0,src/nvidia/arch/nvalloc/unix/include/nv.h
+nvlink_acquireLock,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,void,void *,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_acquire_fabric_mgmt_cap,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,NvlStatus,void * osPrivate | NvU64 capDescriptor,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_allocLock,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,void *,void,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_assert,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,void,int expression,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_free,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,void,void *,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_freeLock,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,void,void *,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_get_platform_time,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,NvU64,void,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_is_admin,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,int,void,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_is_fabric_manager,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,int,void * osPrivate,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_malloc,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,void *,NvLength,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_memcpy,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,void *,void * | const void * | NvLength,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_memset,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,void *,void * | int | NvLength,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_releaseLock,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,void,void *,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_sleep,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,void,unsigned int ms,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_strcmp,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,int,const char * | const char *,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_strcpy,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,char *,char * | const char *,0,src/common/nvlink/interface/nvlink_os.h
+nvlink_strlen,../common/nvlink/kernel/nvlink/interface/nvlink_ioctl_entry.c,function,NvLength,const char *,0,src/common/nvlink/interface/nvlink_os.h
+nvswitch_os_acquire_fabric_mgmt_cap,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,void * osPrivate | NvU64 capDescriptor,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_add_client_event,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,void * osHandle | void * osPrivate | NvU32 eventId,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_alloc_contig_memory,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,void * os_handle | void ** virt_addr | NvU32 size | NvBool force_dma32,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_assert_log,../common/nvswitch/kernel/nvswitch.c,function,void,const char * pFormat,1,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_free,../common/nvswitch/kernel/nvswitch.c,function,void,void * pMem,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_free_contig_memory,../common/nvswitch/kernel/nvswitch.c,function,void,void * os_handle | void * virt_addr | NvU32 size,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_get_os_version,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,NvU32 * pMajorVer | NvU32 * pMinorVer | NvU32 * pBuildNum,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_get_pid,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,NvU32 * pPid,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_get_platform_time,../common/nvswitch/kernel/nvswitch.c,function,NvU64,void,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_get_platform_time_epoch,../common/nvswitch/kernel/nvswitch.c,function,NvU64,void,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_get_supported_register_events_params,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,NvBool * bSupportsManyEvents | NvBool * bUserSuppliesOsData,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_is_admin,../common/nvswitch/kernel/nvswitch.c,function,int,void,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_is_fabric_manager,../common/nvswitch/kernel/nvswitch.c,function,int,void * osPrivate,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_is_uuid_in_blacklist,../common/nvswitch/kernel/nvswitch.c,function,NvBool,NvUuid * uuid,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_malloc_trace,../common/nvswitch/kernel/nvswitch.c,function,void *,NvLength size | const char * file | NvU32 line,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_map_dma_region,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,void * os_handle | void * cpu_addr | NvU64 * dma_handle | NvU32 size | NvU32 direction,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_mem_read32,../common/nvswitch/kernel/nvswitch.c,function,NvU32,const volatile void * pAddress,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_mem_write32,../common/nvswitch/kernel/nvswitch.c,function,void,volatile void * pAddress | NvU32 data,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_memcpy,../common/nvswitch/kernel/nvswitch.c,function,void *,void * pDest | const void * pSrc | NvLength size,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_memset,../common/nvswitch/kernel/nvswitch.c,function,void *,void * pDest | int value | NvLength size,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_notify_client_event,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,void * osHandle | void * osPrivate | NvU32 eventId,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_override_platform,../common/nvswitch/kernel/nvswitch.c,function,void,void * os_handle | NvBool * rtlsim,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_print,../common/nvswitch/kernel/nvswitch.c,function,void,int log_level | const char * pFormat,1,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_read_registry_dword,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,void * os_handle | const char * name | NvU32 * data,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_remove_client_event,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,void * osHandle | void * osPrivate,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_report_error,../common/nvswitch/kernel/nvswitch.c,function,void,void * os_handle | NvU32 error_code | const char * fmt,1,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_set_dma_mask,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,void * os_handle | NvU32 dma_addr_width,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_sleep,../common/nvswitch/kernel/nvswitch.c,function,void,unsigned int ms,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_snprintf,../common/nvswitch/kernel/nvswitch.c,function,int,char * pString | NvLength size | const char * pFormat,1,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_strlen,../common/nvswitch/kernel/nvswitch.c,function,NvLength,const char * str,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_strncmp,../common/nvswitch/kernel/nvswitch.c,function,int,const char * s1 | const char * s2 | NvLength length,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_sync_dma_region_for_cpu,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,void * os_handle | NvU64 dma_handle | NvU32 size | NvU32 direction,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_sync_dma_region_for_device,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,void * os_handle | NvU64 dma_handle | NvU32 size | NvU32 direction,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_unmap_dma_region,../common/nvswitch/kernel/nvswitch.c,function,NvlStatus,void * os_handle | void * cpu_addr | NvU64 dma_handle | NvU32 size | NvU32 direction,0,src/common/nvswitch/interface/export_nvswitch.h
+nvswitch_os_vsnprintf,../common/nvswitch/kernel/nvswitch.c,function,int,char * buf | NvLength size | const char * fmt | va_list arglist,0,src/common/nvswitch/interface/export_nvswitch.h
+os_acquire_mutex,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_acquire_rwlock_read,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_acquire_rwlock_write,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_acquire_semaphore,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_acquire_spinlock,arch/nvalloc/unix/src/os.c,function,NvU64,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_add_record_for_crashLog,arch/nvalloc/unix/src/os.c,function,void,void * | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_alloc_mem,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void ** | NvU64,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_alloc_mutex,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void **,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_alloc_pages_node,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvS32 | NvU32 | NvU32 | NvU64 *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_alloc_rwlock,arch/nvalloc/unix/src/os.c,function,void *,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_alloc_semaphore,arch/nvalloc/unix/src/os.c,function,void *,NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_alloc_spinlock,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void **,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_alloc_wait_queue,arch/nvalloc/unix/src/os.c,function,NV_STATUS,os_wait_queue **,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_allocate_temporary_file,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void ** | NvU64,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_bug_check,arch/nvalloc/unix/src/os.c,function,void,NvU32 | const char *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_call_vgpu_vfio,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cc_enabled,arch/nvalloc/unix/src/os.c,variable,NvBool,,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cc_sev_snp_enabled,arch/nvalloc/unix/src/os.c,variable,NvBool,,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cc_sme_enabled,arch/nvalloc/unix/src/os.c,variable,NvBool,,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cc_snp_vtom_enabled,arch/nvalloc/unix/src/os.c,variable,NvBool,,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cc_tdx_enabled,arch/nvalloc/unix/src/os.c,variable,NvBool,,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cgroup_for_pid,arch/nvalloc/unix/src/os.c,function,void *,int pid | void * pidInfo | int impl,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cgroup_get,arch/nvalloc/unix/src/os.c,function,void,void * cgroup,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cgroup_get_from_fd,arch/nvalloc/unix/src/os.c,function,void *,NvU32 fd,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cgroup_implementation,arch/nvalloc/unix/src/os.c,function,NvU32,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cgroup_parent,arch/nvalloc/unix/src/os.c,function,void *,void * cgroup,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cgroup_put,arch/nvalloc/unix/src/os.c,function,void,void * cgroup,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_check_access,arch/nvalloc/unix/src/os.c,function,NvBool,RsAccessRight accessRight,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_close_file,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cond_acquire_mutex,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cond_acquire_rwlock_read,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cond_acquire_rwlock_write,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_cond_acquire_semaphore,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_count_tail_pages,arch/nvalloc/unix/src/os.c,function,NvU32,NvU64 address,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_dbg_breakpoint,arch/nvalloc/unix/src/os.c,function,void,void,0,src/nvidia/inc/libraries/nvport/inline/debug_unix_kernel_os.h
+os_dbg_init,arch/nvalloc/unix/src/os.c,function,void,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_dbg_set_level,arch/nvalloc/unix/src/os.c,function,void,NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_delay,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_delay_us,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_delete_record_for_crashLog,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_device_vm_present,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_disable_console_access,arch/nvalloc/unix/src/os.c,function,void,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_dma_buf_enabled,arch/nvalloc/unix/src/os.c,variable,NvBool,,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_dmem_cgroup_pool_state_put,arch/nvalloc/unix/src/os.c,function,void,void * pool,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_dmem_cgroup_register_region,arch/nvalloc/unix/src/os.c,function,void *,const char * name | NvU64 size | NvU64 precharge | void ** prechargePool,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_dmem_cgroup_state_evict_valuable,arch/nvalloc/unix/src/os.c,function,NvBool,void * limit_pool | void * test_pool | NvBool ignore_low | NvBool * ret_hit_low,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_dmem_cgroup_try_charge,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * region | NvU64 size | void ** ret_pool | void ** ret_limit_pool,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_dmem_cgroup_uncharge,arch/nvalloc/unix/src/os.c,function,void,void * pool | NvU64 size,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_dmem_cgroup_unregister_region,arch/nvalloc/unix/src/os.c,function,void,void * region | void * prechargePool | NvU64 precharge,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_dump_stack,arch/nvalloc/unix/src/os.c,function,void,void,0,src/nvidia/inc/libraries/nvport/inline/debug_unix_kernel_os.h
+os_enable_console_access,arch/nvalloc/unix/src/os.c,function,void,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_enable_pci_req_atomics,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | enum os_pci_req_atomics_type,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_find_ns_pid,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * pid_info | NvU32 * ns_pid,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_flush_cpu_cache_all,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_flush_cpu_write_combine_buffer,arch/nvalloc/unix/src/os.c,function,void,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_flush_user_cache,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_flush_work_queue,arch/nvalloc/unix/src/os.c,function,NV_STATUS,struct os_work_queue * | NvBool,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_free_mem,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_free_mutex,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_free_rwlock,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_free_semaphore,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_free_spinlock,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_free_wait_queue,arch/nvalloc/unix/src/os.c,function,void,os_wait_queue *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_acpi_rsdp_from_uefi,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_cpu_count,arch/nvalloc/unix/src/os.c,function,NvU32,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_cpu_frequency,arch/nvalloc/unix/src/os.c,function,NvU64,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_cpu_number,arch/nvalloc/unix/src/os.c,function,NvU32,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_current_process,arch/nvalloc/unix/src/os.c,function,NvU32,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_current_process_flags,arch/nvalloc/unix/src/os.c,function,NvU32,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_current_process_name,arch/nvalloc/unix/src/os.c,function,void,char * | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_current_thread,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU64 *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_euid,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_grid_csp_support,arch/nvalloc/unix/src/os.c,function,NvU32,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_is_openrm,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvBool *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_max_user_va,arch/nvalloc/unix/src/os.c,function,NvU64,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_monotonic_tick_resolution_ns,arch/nvalloc/unix/src/os.c,function,NvU64,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_monotonic_time_ns,arch/nvalloc/unix/src/os.c,function,NvU64,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_monotonic_time_ns_hr,arch/nvalloc/unix/src/os.c,function,NvU64,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_numa_node_memory_usage,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvS32 | NvU64 * | NvU64 *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_page,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU64 address,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_page_refcount,arch/nvalloc/unix/src/os.c,function,NvU32,NvU64 address,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_pid_info,arch/nvalloc/unix/src/os.c,function,void *,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_random_bytes,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU8 * | NvU16,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_reclaimable_memory_usage,arch/nvalloc/unix/src/os.c,function,NvU64,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_smbios_header,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU64 * pSmbsAddr,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_system_time,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU32 * | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_tegra_platform,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_get_version_info,arch/nvalloc/unix/src/os.c,function,NV_STATUS,os_version_info *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_imex_channel_count,arch/nvalloc/unix/src/os.c,function,NvS32,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_imex_channel_get,arch/nvalloc/unix/src/os.c,function,NvS32,NvU64,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_imex_channel_is_supported,arch/nvalloc/unix/src/os.c,variable,NvBool,,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_inject_vgx_msi,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU16 | NvU64 | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_io_read_byte,arch/nvalloc/unix/src/os.c,function,NvU8,NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_io_read_dword,arch/nvalloc/unix/src/os.c,function,NvU32,NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_io_read_word,arch/nvalloc/unix/src/os.c,function,NvU16,NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_io_write_byte,arch/nvalloc/unix/src/os.c,function,void,NvU32 | NvU8,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_io_write_dword,arch/nvalloc/unix/src/os.c,function,void,NvU32 | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_io_write_word,arch/nvalloc/unix/src/os.c,function,void,NvU32 | NvU16,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_iommu_sva_bind,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * arg | void ** handle | NvU32 * pasid,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_iommu_sva_unbind,arch/nvalloc/unix/src/os.c,function,void,void * handle,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_is_administrator,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_is_bif_reset_supported,arch/nvalloc/unix/src/os.c,function,NvBool,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_is_efi_enabled,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_is_grid_supported,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_is_init_ns,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_is_isr,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_is_nvswitch_present,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_is_queue_flush_ongoing,arch/nvalloc/unix/src/os.c,function,NvBool,struct os_work_queue *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_is_tdisp_tdi_run_state,arch/nvalloc/unix/src/os.c,function,NvBool,void * nv_state,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_is_vgx_hyper,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_lock_user_pages,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU64 | void ** | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_lookup_user_io_memory,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU64 | NvU64 **,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_map_device_paddr_range_protected,arch/nvalloc/unix/src/os.c,function,void *,NvU64 | NvU64,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_map_kernel_space,arch/nvalloc/unix/src/os.c,function,void *,NvU64 | NvU64 | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_max_page_size,arch/nvalloc/unix/src/os.c,variable,NvU64,,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_mem_cmp,arch/nvalloc/unix/src/os.c,function,NvS32,const NvU8 * | const NvU8 * | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_mem_copy,arch/nvalloc/unix/src/os.c,function,void *,void * | const void * | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_mem_set,arch/nvalloc/unix/src/os.c,function,void *,void * | NvU8 | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_memcpy_from_user,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | const void * | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_memcpy_to_user,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | const void * | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_numa_add_gpu_memory,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU64 | NvU64 | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_numa_memblock_size,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU64 *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_numa_remove_gpu_memory,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU64 | NvU64 | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_nv_cap_close_fd,arch/nvalloc/unix/src/os.c,function,void,int,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_nv_cap_create_dir_entry,arch/nvalloc/unix/src/os.c,function,nv_cap_t *,nv_cap_t * | const char * | int,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_nv_cap_create_file_entry,arch/nvalloc/unix/src/os.c,function,nv_cap_t *,nv_cap_t * | const char * | int,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_nv_cap_destroy_entry,arch/nvalloc/unix/src/os.c,function,void,nv_cap_t *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_nv_cap_validate_and_dup_fd,arch/nvalloc/unix/src/os.c,function,int,const nv_cap_t * | int,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_offline_page_at_address,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU64 address,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_page_mask,arch/nvalloc/unix/src/os.c,variable,NvU64,,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_page_shift,arch/nvalloc/unix/src/os.c,variable,NvU8,,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_page_size,arch/nvalloc/unix/src/os.c,variable,NvU64,,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_pci_init_handle,arch/nvalloc/unix/src/os.c,function,void *,NvU32 | NvU8 | NvU8 | NvU8 | NvU16 * | NvU16 *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_pci_read_byte,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU32 | NvU8 *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_pci_read_dword,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU32 | NvU32 *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_pci_read_word,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU32 | NvU16 *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_pci_remove,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_pci_remove_supported,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_pci_write_byte,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU32 | NvU8,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_pci_write_dword,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU32 | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_pci_write_word,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU32 | NvU16,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_put_page,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU64 address,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_put_pid_info,arch/nvalloc/unix/src/os.c,function,void,void * pid_info,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_queue_work_item,arch/nvalloc/unix/src/os.c,function,NV_STATUS,struct os_work_queue * | void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_read_device_cert_digests,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * nv_state | const NvU8 * pCertChain | NvU32 certChainSize | NvU8 * pTsmDigest | NvU8 * pLocalDigest | NvU32 * pDigestSize,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_read_device_certificate,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * nv_state | NvU8 * pBuffer | NvU32 * pBufferSize,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_read_file,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU8 * | NvU64 | NvU64,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_registry_init,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_release_mutex,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_release_rwlock_read,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_release_rwlock_write,arch/nvalloc/unix/src/os.c,function,void,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_release_semaphore,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_release_spinlock,arch/nvalloc/unix/src/os.c,function,void,void * | NvU64,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_schedule,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_semaphore_may_sleep,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_snprintf,arch/nvalloc/unix/src/os.c,function,NvS32,char * | NvU32 | const char *,1,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_string_compare,arch/nvalloc/unix/src/os.c,function,NvS32,const char * | const char *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_string_copy,arch/nvalloc/unix/src/os.c,function,char *,char * | const char *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_string_length,arch/nvalloc/unix/src/os.c,function,NvU32,const char *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_strtoul,arch/nvalloc/unix/src/os.c,function,NvU32,const char * | char ** | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_supports_kernel_suspend_notifiers,arch/nvalloc/unix/src/os.c,function,NvBool,void,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_tdisp_enabled,arch/nvalloc/unix/src/os.c,variable,NvBool,,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_tegra_igpu_perf_boost,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvBool | NvU32 | int,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_unlock_user_pages,arch/nvalloc/unix/src/os.c,function,NV_STATUS,NvU64 | void * | NvU32,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_unmap_kernel_space,arch/nvalloc/unix/src/os.c,function,void,void * | NvU64,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_wait_interruptible,arch/nvalloc/unix/src/os.c,function,void,os_wait_queue *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_wait_uninterruptible,arch/nvalloc/unix/src/os.c,function,void,os_wait_queue *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_wake_up,arch/nvalloc/unix/src/os.c,function,void,os_wait_queue *,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+os_write_file,arch/nvalloc/unix/src/os.c,function,NV_STATUS,void * | NvU8 * | NvU64 | NvU64,0,src/nvidia/arch/nvalloc/unix/include/os-interface.h
+out_string,arch/nvalloc/unix/src/os.c,function,void,const char * str,0,src/nvidia/inc/libraries/nvport/inline/debug_unix_kernel_os.h

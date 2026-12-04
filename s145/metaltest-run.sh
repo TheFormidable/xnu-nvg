@@ -1,5 +1,5 @@
 #!/bin/bash
-# s145/metaltest-run.sh TAG SECONDS [MetalTest args...]
+# s145/metaltest-run.sh TAG SECONDS [--metaltest DIR] [--plugin FILE] [MetalTest args...]
 #
 # Stage 145: MetalTest as an ordinary Metal process on NVIDIA's proprietary backend. Nothing is installed: the
 # development NVMTLDriver (NVMTL_PLUGIN, default ~/nvg-metal/plugin-dev/NVMTLDriver) is put in a bundle of its own
@@ -7,6 +7,12 @@
 # translator), and MetalTest loads it with --nvmtl-plugin under --require-nvidia-proprietary with xnu-nvg's in-process
 # facade (build/libnvg_vulkan.dylib) as the Vulkan driver. Records WindowServer's PID and start time and NVRM's fault
 # counters before and after; a changed WindowServer or a risen counter is a failed run whatever MetalTest says.
+# --metaltest DIR (right after SECONDS): the MetalTest build folder to run instead of $METALTEST or
+# ~/nvg-metal/metaltest/build, so a MetalTest branch built in a worktree of its own runs with no variable in front of
+# the command (the Mac's allow rule). Without it nothing changes.
+# --plugin FILE (same place, either order): the NVMTLDriver binary for this run's bundle instead of $NVMTL_PLUGIN or
+# ~/nvg-metal/plugin-dev/NVMTLDriver (e.g. a pull request built in a folder of its own). Only this MetalTest process
+# loads it (--nvmtl-plugin); /Library/GPUBundles, which WindowServer and every other app load, is never touched.
 # Results: s145/runs/TAG/{report.json,report.driver.log,run.log,env.txt}.
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
@@ -16,6 +22,17 @@ D=$X/s145/runs/$T
 P=${NVMTL_PLUGIN:-$HOME/nvg-metal/plugin-dev/NVMTLDriver}
 INST=${NVMTL_INST:-$HOME/nullmoth-claude/air2nir/w38/inst}
 MT=${METALTEST:-$HOME/nvg-metal/metaltest/build}
+while :; do
+  case "${1:-}" in
+    --metaltest) MT=${2:?--metaltest needs a folder}; shift 2 ;;
+    --metaltest=*) MT=${1#*=}; shift ;;
+    --plugin) P=${2:?--plugin needs a file}; shift 2 ;;
+    --plugin=*) P=${1#*=}; shift ;;
+    *) break ;;
+  esac
+done
+[ -f "$P" ] || { echo "metaltest-run.sh: no plugin $P"; exit 2; }
+[ -x "$MT/MetalTest" ] || { echo "metaltest-run.sh: no MetalTest in $MT"; exit 2; }
 ICD=$X/build/libnvg_vulkan.dylib
 B=$D/bundle/NVMTLDriver.bundle/Contents
 mkdir -p "$B/MacOS" "$D/tmp" || exit 2
@@ -39,12 +56,15 @@ vmfree() { vm_stat | awk '/page size of/ {ps=$8} /Pages free/ {gsub("\\.","",$3)
 ws() { pid=$(pgrep -x WindowServer | head -1); echo "$pid $(ps -o lstart= -p "$pid" 2>/dev/null)"; }
 w0=$(ws); c0=$(counters); g0=$(gauges); m0=$(vmfree)
 { echo "plugin $(shasum -a256 "$P" | cut -c1-64) $P"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64) $ICD"; echo "inst $INST"; echo "translator $(shasum -a256 "$B/MacOS/libnvmtl_translate.dylib" | cut -c1-64) ${NVMTL_TRANSLATE:-installed}"
-  echo "metaltest $(shasum -a256 "$MT/MetalTest" | cut -c1-64)"; echo "args $*"; echo "windowserver before: $w0"; echo "counters before: $c0"; echo "gauges before: $g0"; echo "host free bytes before: $m0"; } > "$D/env.txt"
+  echo "metaltest $(shasum -a256 "$MT/MetalTest" | cut -c1-64) $MT"; echo "args $*"; echo "windowserver before: $w0"; echo "counters before: $c0"; echo "gauges before: $g0"; echo "host free bytes before: $m0"; } > "$D/env.txt"
 cd "$D" || exit 2
 # NVG_MT_INSERT: a library for MetalTest alone (e.g. group E's SPI census). DYLD_* does not survive the SIP-protected
 # shells in between, so /usr/bin/env sets it at MetalTest's own exec; nothing else in the run sees it.
+# NVG_MT_AIRCACHE: a shader cache folder kept across runs (the plugin's own disk cache, as an app has it), so a second
+# run measures warm compiles. Unset, each run starts with an empty cache in its own folder.
+AC="$D/aircache"; [ -n "${NVG_MT_AIRCACHE:-}" ] && { AC="$NVG_MT_AIRCACHE"; mkdir -p "$AC"; echo "aircache $AC (shared)" >> "$D/env.txt"; }
 pre=(); [ -n "${NVG_MT_INSERT:-}" ] && { pre=(/usr/bin/env "DYLD_INSERT_LIBRARIES=$NVG_MT_INSERT"); echo "insert $(shasum -a256 "$NVG_MT_INSERT" | cut -c1-64) $NVG_MT_INSERT" >> "$D/env.txt"; }
-TMPDIR="$D/tmp" NVMTL_AIRCACHE="$D/aircache" NVG_INPROC_QUIET=${NVG_INPROC_QUIET:-} \
+TMPDIR="$D/tmp" NVMTL_AIRCACHE="$AC" NVG_INPROC_QUIET=${NVG_INPROC_QUIET:-} \
   "$X/s145/run_to.sh" "$S" ${pre[@]+"${pre[@]}"} "$MT/MetalTest" --libs "$MT" --output "$D/report.json" --nvmtl-plugin "$B/MacOS/NVMTLDriver" \
   --require-nvidia-proprietary --icd "$ICD" "$@" > "$D/run.log" 2>&1
 rc=$?

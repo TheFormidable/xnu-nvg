@@ -20,5 +20,7 @@ done
 # Stage 146 physical probe of the optional module (ray queries, VK_NVX_binary_import, capability dump).
 python3 inproc/gen_rt_probe_spv.py >/dev/null
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" -Iinproc inproc/test_rt_probe.c -o ../build/test_rt_probe
+# Sparse resources probe for the NVGMetal ASTC/sparse/tile design (metal/docs/11-astc-sparse-tile.md).
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" -I../metal/core inproc/test_sparse_probe.c ../metal/core/nvg_sparse.c ../metal/core/nvg_rules.c -o ../build/test_sparse_probe
 nm -gU ../build/libnvg_vulkan.dylib | grep -E 'vk_icd|nvg_backend' 
 echo "INPROC_BUILD PASS $(cd ../build && pwd)/libnvg_vulkan.dylib"

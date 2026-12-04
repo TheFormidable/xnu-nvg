@@ -1,0 +1,73 @@
+/* XNU layer for NVIDIA's RM (K0e): what the NVIDIA-side files share. Includes NVIDIA headers, never XNU ones. */
+#ifndef NVXNU_INTERNAL_H
+#define NVXNU_INTERNAL_H
+
+#include "nvxnu_kpi.h"
+#include "nvxnu_stub.h"
+
+/* Linux's NV_MAY_SLEEP(). D-K12 as refined in K0e: os_acquire_spinlock disables interrupts, so "a spin lock is
+ * held" is already "interrupts disabled"; what XNU cannot tell us is "inside rm_isr on the workloop" (D-K13) and
+ * "inside a timer callback", which Linux runs in softirq. The layer marks both on the thread. */
+static inline int nvxnu_may_sleep(void)
+{
+    return !nvxnu_kpi_at_interrupt() && nvxnu_kpi_interrupts_enabled() && !nvxnu_kpi_thread_in_isr() &&
+           !nvxnu_kpi_thread_in_atomic();
+}
+
+/* Linux's nv_in_hardirq(): where the RM's ISR delay limits apply (D-K13 runs rm_isr on the workloop). */
+static inline int nvxnu_in_isr(void)
+{
+    return nvxnu_kpi_at_interrupt() || nvxnu_kpi_thread_in_isr();
+}
+
+/* Layer lifetime: called by the kext start/stop, thread context. nvxnu_layer_init returns 0 or -1. */
+int  nvxnu_layer_init(void);
+void nvxnu_layer_fini(void);
+int  nvxnu_log_init(void);
+
+/* Counters the kext exposes for K1 measurements (D-K13: does the RM allocate in atomic context in practice?). */
+struct nvxnu_counters {
+    unsigned long long heap_allocs, heap_frees, heap_fail;
+    unsigned long long atomic_allocs, atomic_fail, atomic_too_big, deferred_frees;
+    unsigned long long pool_in_use_bytes, pool_high_water_bytes;
+};
+void nvxnu_get_counters(struct nvxnu_counters *out);
+
+/* Formatting and logging shared by the logging, fabric and stub files. */
+int  nvxnu_vlogf(const char *prefix, const char *fmt, __builtin_va_list ap);
+void nvxnu_logf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+/* Implemented in nvxnu_mem.c; used by the fabric helpers, which on Linux use kmalloc/kfree directly. */
+void *nvxnu_malloc(unsigned long long size);
+void  nvxnu_free(void *p);
+
+/* Work queues (nvxnu_workq.c). The global queue lives from nvxnu_layer_init to nvxnu_layer_fini; a GPU makes its
+ * own with nvxnu_workq_create. Thread context. */
+struct os_work_queue;
+typedef struct nvxnu_work {
+    struct nvxnu_work *next;
+    void             (*fn)(void *data);  /* NULL: an os_queue_work_item item */
+    void              *data;
+    int                pending;          /* queued and not yet taken off by the queue's thread */
+} nvxnu_work_t;
+struct os_work_queue *nvxnu_workq_create(void);
+void nvxnu_workq_destroy(struct os_work_queue *q);
+int  nvxnu_workq_init(void);
+void nvxnu_workq_fini(void);
+int  nvxnu_workq_schedule(struct os_work_queue *q, nvxnu_work_t *w);  /* 1 queued, 0 pending or stopping */
+
+/* The RM capability tree's root (nvxnu_caps.c), made at layer start like Linux's at module load. */
+int  nvxnu_caps_init(void);
+void nvxnu_caps_fini(void);
+
+/* The pages of an nv_alloc_pages allocation as physical ranges (consecutive pages merged), for a process mapping:
+ * pages [first, first + count) of alloc. *n is the room in out on entry and the ranges written on return. Also gives
+ * the allocation's cache mode (NVXNU_CACHE_*). NV_ERR_INVALID_LIMIT when the pages are out of range or out is too
+ * small. nvxnu_vm.c. */
+struct nvxnu_map_range;
+NV_STATUS nvxnu_alloc_ranges(void *alloc, NvU64 first, NvU64 count, struct nvxnu_map_range *out, NvU32 *n, int *cache);
+
+/* Shared busy/sleep delay with Linux's nv_sleep_ms semantics. */
+int nvxnu_sleep_ms(unsigned int ms);  /* 0 ok, -1 over the ISR limit */
+
+#endif
