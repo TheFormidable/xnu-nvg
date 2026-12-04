@@ -554,6 +554,18 @@ static void test_glvc_state(const char *path)
     CHECK(st.dead_output[0] == 0xfffffff4u && !st.unmeasured, "a read of the position's x, y keeps them live (pb30)");
     rd.frag_coord = 4; nvg_glvc_pre_raster_state(&rs, &rd, &st);
     CHECK(st.dead_output[0] == 0xfffffff3u && st.unmeasured, "a read of its z: live, unmeasured");
+    /* pb35 cprim: gp.frag reads gl_FragCoord.xy, gl_PrimitiveID and a flat uint at location 1 behind gmp.mesh; the
+     * driver's mesh GLVC: deadOutputMask [ 4294967028, 4294967295, 4294901759, 4294967295 x5 ] */
+    rd.frag_coord = 3; rd.builtins = NVG_FRAG_READS_PRIMITIVE_ID; rd.count = 1; rd.in[0].location = 1; rd.in[0].read = 1;
+    nvg_glvc_pre_raster_state(&rs, &rd, &st);
+    CHECK(st.dead_output[0] == 4294967028u && st.dead_output[1] == 0xffffffffu && st.dead_output[2] == 4294901759u &&
+          st.dead_output[7] == 0xffffffffu && !st.unmeasured, "the primitive id and a location-1 word live (pb35 cprim)");
+    char dtxt[512]; nvg_glvc_state_block(&st, NVG_GLVC_PRE_RASTER, NVG_GLVC_DEAD_OUTPUT_MASK, dtxt, sizeof dtxt);
+    CHECK(!strcmp(dtxt, "  deadOutputMask:  [ 4294967028, 4294967295, 4294901759, 4294967295, 4294967295, \n"
+                        "                     4294967295, 4294967295, 4294967295 ]\n"), "pb35 cprim deadOutputMask text");
+    rd.builtins = 1; nvg_glvc_pre_raster_state(&rs, &rd, &st);
+    CHECK(st.unmeasured, "front facing: unmeasured");
+    rd.count = 0; rd.builtins = 0;
     CHECK(nvg_color_components(by_name("RG11B10Float")->mtl) == 7 && nvg_color_components(by_name("BGR10A2Unorm")->mtl) == 15 &&
           nvg_color_components(by_name("A8Unorm")->mtl) == 8 && nvg_color_components(by_name("BC1_RGBA")->mtl) == 0 &&
           nvg_color_components(by_name("Depth32Float")->mtl) == 0 && nvg_color_components(by_name("BGR10_XR")->mtl) == 7,

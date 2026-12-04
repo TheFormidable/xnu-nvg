@@ -21,7 +21,8 @@
  *   perSampleShading     the fragment runs per sample. Changes code; it also makes the position's x and y live.
  *   deadOutputMask       the stage before the rasterizer (vertex, mesh): 256 bits, attribute slot s component c at bit
  *                        4s + c, set when the fragment does not read it. Slot 0 (position) keeps w live always and x, y,
- *                        z live as the fragment reads gl_FragCoord (x, y measured: pb30; also under per-sample shading); location L is slot
+ *                        z live as the fragment reads gl_FragCoord (x, y measured: pb30; also under per-sample shading); the
+ *                        primitive id (slot 2, component 0) live as the fragment reads it (pb35, a mesh stage); location L is slot
  *                        19 + L. With rasterization disabled, all zero. Fragment and compute: all zero.
  *   vertexMode           NVVM_VERTEX_MODE_AB for every vertex and mesh stage of a graphics pipeline (pb28, pb30, pb32).
  *
@@ -57,10 +58,12 @@ struct nvg_render_state {
 /* what the fragment reads live (air2nvvm's fragment_twin reflection, made with --output-mask = fragment_output_mask) */
 struct nvg_fragment_reads {
     uint32_t frag_coord;     /* components of the position read (x 1, y 2, z 4, w 8) */
-    uint32_t point_coord, builtins;
+    uint32_t point_coord, builtins;   /* builtins: the twin's bits (front facing 1, primitive id 2, sample id 4, ...) */
     uint32_t count;
     struct { uint32_t location, read; } in[32];
 };
+
+#define NVG_FRAG_READS_PRIMITIVE_ID 2u   /* measured (pb35); every other builtin read sets unmeasured */
 
 enum { NVG_BLENDOPT_UNUSED = 0, NVG_BLENDOPT_NONE, NVG_BLENDOPT_ALPHA_ZERO, NVG_BLENDOPT_ALPHA_AND_COLOR_ZERO };
 enum { NVG_BLENDFMT_UNUSED = 0, NVG_BLENDFMT_UNORM8, NVG_BLENDFMT_UNORM10, NVG_BLENDFMT_FP16 };
