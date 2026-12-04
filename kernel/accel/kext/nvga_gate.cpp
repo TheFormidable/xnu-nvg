@@ -33,7 +33,7 @@ static bool nvga_has_rm(IOService *provider)
         return false;
     while (OSObject *o = it->getNextObject()) {
         IOService *s = OSDynamicCast(IOService, o);
-        if (s && s->metaCast("XnuNvgRM") && s->isOpen() == false && !s->isInactive()) {
+        if (s && s->metaCast("XnuNvgRM") && !s->isInactive()) {
             found = true;
             break;
         }
