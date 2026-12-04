@@ -85,6 +85,9 @@ void      nvxnu_file_close(nvxnu_file_t *file);  /* drops the connection's refer
 /* K0f: the published GPUs, for the control device's escapes. Thread context. */
 nvxnu_gpu_t *nvxnu_gpu_by_id(NvU32 gpu_id);           /* NULL when no listed GPU has it */
 int       nvxnu_gpus_card_info(nv_ioctl_card_info_t *ci, NvU32 n);  /* entries filled, -1 when n is too small */
+/* NVGDisplay (nvxnu_modeset.c): fn on every listed GPU under the list lock (fn must not block); the count, 0 when
+ * more than n. */
+NvU32     nvxnu_gpus_each(void (*fn)(nvxnu_gpu_t *g, void *ctx, NvU32 i), void *ctx, NvU32 n);
 /* The RMT event wait (selector 6): 0 an event is queued, 1 interrupted, 2 timed out. */
 int       nvxnu_file_wait_event(nvxnu_file_t *file, NvU64 timeout_ns);
 
