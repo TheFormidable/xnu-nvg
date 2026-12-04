@@ -17,7 +17,7 @@ F=$G/air2nvvm/fixtures/metaltest
 "$A" "$F/scene.air" --entry bloom --local-size 8,8,1 -o "$t/a.bc" --glvc "$t/3.glvc" $o
 "$A" "$F/raster2.air" --entry stageInFrag --set 1 --link 'generated(5colorDv4_f)=0' -o "$t/a.bc" --glvc "$t/4.glvc" $o
 "$A" "$F/raster2.air" --entry stageInVert --link 'generated(5colorDv4_f)=0' -o "$t/a.bc" --glvc "$t/5.glvc" $o
-"$t/tc" "$L" "$t" "$t/0.glvc" "$t/1.glvc" "$t/2.glvc" "$t/3.glvc" "$t/4.glvc" "$t/5.glvc"
+NVG_S3_ROUNDS=${NVG_S3_ROUNDS:-100} "$t/tc" "$L" "$t" "$t/0.glvc" "$t/1.glvc" "$t/2.glvc" "$t/3.glvc" "$t/4.glvc" "$t/5.glvc"
 bad=0
 for i in 0 1 2 3 4 5; do
     NOTRACE=1 STAGES=reload,compile GLVCIN="$t/$i.glvc" UCOUT="$t/$i.raw.nvuc" "$P" "$L" 3 >/dev/null

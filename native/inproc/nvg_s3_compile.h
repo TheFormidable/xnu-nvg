@@ -13,9 +13,9 @@
  * (alloc, free), req+0x200 the SPIR-V compiler interface (nvGetCompilerInterface 'GLSPIRVC' v1.1), req+0x208 the
  * mode (3: SOLID complete, what air2nvvm writes). GLVDeserializeGLVC({glvc, len}, interface, {req, creq}) fills
  * req and creq from the GLVC; GLVCompileNVVMIRToUCode(req, creq, res) leaves the NVuc at *(res+0), its size at
- * NVuc+0x18. Not yet released: the compiler's own objects of each compile (the GLVDestroy* calls and their
- * arguments are to be read from the ICD's own call order under the hook's trace, not guessed); a compile result is
- * cached by the caller, so this holds one set per distinct shader. */
+ * NVuc+0x18. Each compile is wrapped as the ICD wraps its own (pb35's trace of every GLV* call):
+ * GLVCreateGLVCompilerInstance(req) first and GLVDestroyGLVCompilerInstance(req) last, on the same request; the NVuc
+ * is copied out before the destroy, and the request blocks and the GLVC copy are freed after it. */
 #ifndef NVG_S3_COMPILE_H
 #define NVG_S3_COMPILE_H
 #include <stddef.h>
