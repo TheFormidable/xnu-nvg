@@ -41,7 +41,9 @@ class Image:
             elif typ==7:
                 require(self.tls is None and 0<ms<=MAX_IMAGE and fs<=ms and off+fs<=len(raw),"invalid PT_TLS")
                 align=max(1,align)
-                require(align&(align-1)==0 and align<=MAX_IMAGE and va%align==off%align,"invalid TLS alignment")
+                # a .tbss-only segment (filesz 0) reads no file bytes: its offset need not be congruent (the DLSS
+                # snippet's linker leaves it at 4 mod 8), but its address must still be aligned
+                require(align&(align-1)==0 and align<=MAX_IMAGE and (va%align==off%align or (fs==0 and va%align==0)),"invalid TLS alignment")
                 self.tls=dict(vaddr=va,filesz=fs,memsz=ms,alignment=align,file_offset=off)
         require(self.loads and len(dynamic)==1,"missing or ambiguous load/dynamic segment")
         self.loads.sort()
@@ -49,9 +51,11 @@ class Image:
             t=self.tls
             # TBSS can overlap later non-TLS virtual data. Only the initialized
             # TLS template must have a corresponding file-backed load range.
+            # an empty template (filesz 0) has no bytes to back: its address only has to lie in a loaded range
             require(any(a<=t['vaddr'] and t['vaddr']+t['filesz']<=a+fs
                         and t['file_offset']==off+t['vaddr']-a
-                        for a,b,fl,off,fs in self.loads),"TLS template not file-backed")
+                        for a,b,fl,off,fs in self.loads) or
+                    (t['filesz']==0 and any(a<=t['vaddr']<=b for a,b,fl,off,fs in self.loads)),"TLS template not file-backed")
         require(all(a[1]<=b[0] for a,b in zip(self.loads,self.loads[1:])),"overlapping PT_LOAD bytes")
         self.span=(max(x[1] for x in self.loads)+PAGE-1)&~(PAGE-1)
         self.image=bytearray(self.span)
