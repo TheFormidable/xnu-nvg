@@ -73,6 +73,20 @@ unchanged. `s148/uvm-exp-check.sh` records the boot and runs the Stage 146 guard
 - The next step cuInit takes is outside UVM: `NV01_DEVICE_0` (0x80) on its own root client with
   `vaMode=MULTIPLE_VASPACES` and no explicit params size. The RM profile refuses it (EOPNOTSUPP), so cuInit calls
   `UVM_DEINITIALIZE` and stops. That device profile is the next work item; no UVM ioctl beyond U1 was asked yet.
+- That device profile was then added, and the boot was used to follow cuInit as far as it goes (runs `s148-u1d` to
+  `s148-u2a`). Each next RM call got an exact profile, a host fixture and a real RM answer: the multi-VA device,
+  HOST_GET_CAPS_V2, the subdevice, NV2081_BINAPI with its optional params, GPU_GET_GID_INFO, BUS_GET_PCI_BAR_INFO,
+  PCIE_SUPPORTED_GPU_ATOMICS (no P2P), FB_GET_INFO_V2 topology indices, GPU_GET_MEMOP_ENABLE, ALLOC_OS_EVENT on the
+  subdevice, GR GPC/TPC masks, GR_GET_CAPS_V2, CE_GET_ALL_CAPS, CE_GET_LCE_SHIM_INFO, GR_GET_SM_ISSUE_RATE_MODIFIER,
+  GRMGR_GET_GR_FS_INFO (non-MIG queries only), FB_GET_CAPS_V2, GET_ADDR_SPACE_TYPE with RESERVE_ON_UNMAP,
+  GSP_GET_FEATURES, and the CPU mappings of the USERMODE doorbell (WRITE_ONLY) and the RUSD page (READ_ONLY), both
+  with RESERVE_ON_UNMAP and sent to RM as the reviewed requests.
+- Still refused and tolerated by cuInit: the opaque BINAPI control 0x20810108 (GSP passthrough, no reviewed layout),
+  GET_GPU_FABRIC_PROBE_INFO and GET_SKYLINE_INFO (NVLink fabric and MIG, absent on this card).
+- Where it stops now: cuInit allocates `FERMI_VASPACE_A` with `IS_EXTERNALLY_OWNED | ENABLE_PAGE_FAULTING` (0x48) and
+  base 0x1000. That is the UVM-owned, replayable-fault address space: it needs UVM_REGISTER_GPU and
+  UVM_REGISTER_GPU_VASPACE plus fault servicing (U2 to U4). It stays refused until that exists; turning page faulting on
+  without a fault handler would leave GPU faults unserviced.
 - Guard: WindowServer unchanged, all 30 NVRM/NVAccel fault counters unchanged (Xid 0) on every run.
 - One attempt panicked at 74 s on an NVMe flush timeout of the system SSD; the same panic happened on 2026-12-01 in a
   normal boot, before any of this work, so it is not counted against the test build.
