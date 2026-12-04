@@ -216,6 +216,7 @@ void  nvxnu_kpi_crumb(const char *stage, long long value);
 
 /* --- configuration ---------------------------------------------------------------------------------------- */
 int  nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size);  /* 1 when present */
+int  nvxnu_kpi_boot_int(const char *name, int dflt);  /* a numeric boot-arg, dflt when absent */
 void nvxnu_kpi_os_version(unsigned int *major, unsigned int *minor, unsigned int *build);
 
 #endif
