@@ -261,8 +261,11 @@ int main(void)
     {
         NvU32 di = 0, mi = D.disp[0].native;
         int applies0 = F.applies;
+        CHECK(nvgfb_light_reallocates(&D, di, mi) == 1);          /* no buffer yet */
+        CHECK(nvgfb_light_reallocates(&D, di, 999) == 1 && nvgfb_light_reallocates(&D, 99, mi) == 1);
         s = nvgfb_light(&D, di, mi);
         CHECK(s == NVGFB_OK);
+        CHECK(nvgfb_light_reallocates(&D, di, mi) == 0);          /* relight at the same size keeps the buffer */
         CHECK(F.applies == applies0 + 2 && F.commits == 1 && F.last_commit_flag == 1);   /* validate, then commit */
         CHECK(D.head == 0 && D.head_on && D.active_disp == 0);
         CHECK(F.last_mem->p.type == NVKMS_KAPI_ALLOCATION_TYPE_SCANOUT && F.last_mem->p.useVideoMemory &&

@@ -233,6 +233,8 @@ enum nvgfb_status nvgfb_apply(struct nvgfb_dev *d, const struct NvKmsKapiRequest
 
 /* Light up disp[di] on a head with modes[mi], scanning out buffer 0 (allocated to the mode's size). */
 enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi);
+/* 1 when nvgfb_light(d, di, mi) would free and reallocate the scanout buffer (new size, or none yet) */
+int nvgfb_light_reallocates(const struct nvgfb_dev *d, NvU32 di, NvU32 mi);
 /* Flip the primary layer to buffer bi. NVGFB_ERR_FLIP_BUSY if a flip is pending. */
 enum nvgfb_status nvgfb_flip_to(struct nvgfb_dev *d, NvU32 bi, NvBool tearing);
 /* FLIP_OCCURRED for (head, layer). Returns 1 if it completed this core's pending flip (and, for an external
