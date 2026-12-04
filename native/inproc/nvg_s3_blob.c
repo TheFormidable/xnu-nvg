@@ -11,18 +11,20 @@ static void wr64(uint8_t *p, uint64_t v) { wr32(p, (uint32_t)v); wr32(p + 4, (ui
 
 #define UC_SECTIONS 0x20u
 #define UC_REC 0x20u
-#define UC_STAGE 0x10u     /* u16: NVG_S3_STAGE_* (pb12: 1 vertex, 2 fragment; pb2-pb8: 5 compute) */
+#define UC_STAGE 0x10u     /* u16: NVG_S3_STAGE_* (pb12: 1 vertex, 2 fragment; pb2-pb8: 5 compute; pb31: 9 mesh) */
 #define UC_FORMAT 0x12u    /* u16: 4 in every NVuc seen, of any stage */
 
 /* section kinds the exports carried, per stage. Compute (pb2-pb8: pb.comp, inj.comp, air2nvvm's inj, s1-s4): 1, 3, 33,
  * 57, 69, and 24 with threadgroup memory (pb9 u3/u5/u2 ran with it). Vertex and fragment (pb12 g.vert/g.frag, rebuilt
- * and run in pb13): 53 in both, 54/55/58/83 in the vertex shader, 44 in the fragment shader, 45 in both. */
+ * and run in pb13): 53 in both, 54/55/58/83 in the vertex shader, 44 in the fragment shader, 45 in both. Mesh (pb31
+ * mt, mt2): 0x4004b, 45, 53, 54, 55, 58, 83, and 23 in mt2 (threadgroup_position_in_grid); their fragments as pb12's. */
 static int kind_known(uint32_t stage, uint32_t k) {
     if (k == 1 || k == 3 || k == 33 || k == 57 || k == 69) return 1;
     switch (stage) {
     case NVG_S3_STAGE_COMPUTE: return k == 24;
     case NVG_S3_STAGE_VERTEX: return k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
     case NVG_S3_STAGE_FRAGMENT: return k == 44 || k == 45 || k == 53;
+    case NVG_S3_STAGE_MESH: return k == 0x4004bu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
     default: return 0;
     }
 }
@@ -82,7 +84,7 @@ int nvg_s3_nvuc_stage(const uint8_t *uc, size_t len) {
     uint32_t n, total; uint64_t base;
     if (uc_check(uc, len, &n, &total, &base) || rd16(uc + UC_FORMAT) != 4) return -1;
     uint32_t s = rd16(uc + UC_STAGE);
-    return s == NVG_S3_STAGE_VERTEX || s == NVG_S3_STAGE_FRAGMENT || s == NVG_S3_STAGE_COMPUTE ? (int)s : -1;
+    return s == NVG_S3_STAGE_VERTEX || s == NVG_S3_STAGE_FRAGMENT || s == NVG_S3_STAGE_COMPUTE || s == NVG_S3_STAGE_MESH ? (int)s : -1;
 }
 
 /* zstd frame (RFC 8878) with a 4-byte content size, single segment, no checksum, raw blocks of at most 128 KiB */
@@ -181,14 +183,21 @@ int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, ui
 
 int nvg_s3_blob_build_graphics(const uint8_t *uc, size_t uc_len, uint8_t *out, size_t *out_size) {
     int stage = nvg_s3_nvuc_stage(uc, uc_len);
-    if (stage != NVG_S3_STAGE_VERTEX && stage != NVG_S3_STAGE_FRAGMENT) return stage < 0 ? NVG_S3_BAD_NVUC : NVG_S3_UNSUPPORTED;
+    if (stage != NVG_S3_STAGE_VERTEX && stage != NVG_S3_STAGE_FRAGMENT && stage != NVG_S3_STAGE_MESH) return stage < 0 ? NVG_S3_BAD_NVUC : NVG_S3_UNSUPPORTED;
     uint8_t st[NVG_S3_STATE_SIZE];
     nvg_s3_state_graphics(st);
     return nvg_s3_blob_pack(uc, uc_len, st, 0, out, out_size);
 }
 
 uint32_t nvg_s3_key_slot(int stage) {
-    return stage == NVG_S3_STAGE_VERTEX ? 0 : stage == NVG_S3_STAGE_FRAGMENT ? 1 : stage == NVG_S3_STAGE_COMPUTE ? 5 : 0xffffffffu;
+    /* pb12: vertex 0, fragment 1; compute 5; pb31: mesh 7 (and its pipeline's fragment 1) */
+    switch (stage) {
+    case NVG_S3_STAGE_VERTEX: return 0;
+    case NVG_S3_STAGE_FRAGMENT: return 1;
+    case NVG_S3_STAGE_COMPUTE: return 5;
+    case NVG_S3_STAGE_MESH: return 7;
+    default: return 0xffffffffu;
+    }
 }
 
 void nvg_s3_key(const uint8_t identity[32], int stage, uint8_t key[NVG_S3_KEY_SIZE]) {

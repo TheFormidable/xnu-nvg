@@ -8,7 +8,8 @@
  *   compute:  nvg_s3_blob_build (state with the local size) + the compute key donated with the pipeline's own layout
  *             (pb20: the key follows the layout, not the shader)
  *   graphics: nvg_s3_blob_build_graphics per stage + the vertex and fragment keys donated with the pipeline's own
- *             create info, the donor vertex shader and the twin of the fragment's live reads (pb21-pb25)
+ *             create info, the donor vertex shader and the twin of the fragment's live reads (pb21-pb25); a mesh
+ *             pipeline the same with the mesh donor (pb31's exports: mesh slot 7, state as graphics)
  *
  * Donated keys go to a nvg_s3_kc (nvg_s3_keycache.h) under (kind, layout id, twin id), so a donation (5-120 ms,
  * pb20/pb26) happens once per layout and live fragment interface, and with a cache path once per GPU and driver
@@ -48,8 +49,10 @@ VkResult nvg_s3_compute_pipeline(struct nvg_s3_ctx *c, const VkComputePipelineCr
                                  const uint8_t *nvuc, size_t nvuc_len, const uint32_t local[3], uint32_t threadgroup_bytes,
                                  VkPipeline *out);
 
-/* ci has exactly a vertex and a fragment stage (modules ignored) and pNext NULL; layout: the id of ci->layout; twin
- * describes what the fragment NVuc reads live (air2nvvm's fragment_twin reflection) and its location-0 output. */
+/* ci has exactly a vertex (or mesh, VK_EXT_mesh_shader) and a fragment stage (modules ignored) and pNext NULL; layout:
+ * the id of ci->layout; twin describes what the fragment NVuc reads live (air2nvvm's fragment_twin reflection) and its
+ * location-0 output. vs_nvuc is the vertex or mesh NVuc (stage word 1 or 9, pb31); a mesh pipeline's keys are donated
+ * with the mesh donor and filed as NVG_S3_KC_MESH. Mesh: not yet run on the GPU through this function. */
 VkResult nvg_s3_graphics_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *layout,
                                   const uint8_t *vs_nvuc, size_t vs_len, const uint8_t *fs_nvuc, size_t fs_len,
                                   const struct nvg_s3_twin_spec *twin, VkPipeline *out);

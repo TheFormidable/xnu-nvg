@@ -8,7 +8,7 @@
  *   layout id  a 128-bit hash of the pipeline layout's canonical description (set layouts with their bindings sorted,
  *              binding flags, push constant ranges): handles do not survive a process, and pb26 showed two equal
  *              layouts created apart costing two donations when compared by handle
- *   twin id    for graphics, a 128-bit hash of the fragment twin's canonical spec (inputs sorted by location), so two
+ *   twin id    for graphics and mesh, a 128-bit hash of the fragment twin's canonical spec (inputs sorted by location), so two
  *              fragment shaders with the same live interface share one donation; zero for compute
  * and a file belongs to one device identity: vendor, device, driver version, pipelineCacheUUID and the driver's
  * global key. A file of another identity is stale and ignored (the keys are donated again).
@@ -32,12 +32,12 @@ struct nvg_s3_device_id {
     uint8_t global[NVG_S3_KEYS_GLOBAL_MAX];
 };
 
-enum nvg_s3_kc_kind { NVG_S3_KC_COMPUTE = 0, NVG_S3_KC_GRAPHICS = 1 };
+enum nvg_s3_kc_kind { NVG_S3_KC_COMPUTE = 0, NVG_S3_KC_GRAPHICS = 1, NVG_S3_KC_MESH = 2 };
 
 struct nvg_s3_kc_entry {
     uint8_t kind;
     struct nvg_s3_id layout, twin;
-    uint8_t key[2][NVG_S3_KEY_SIZE];   /* compute: [0]; graphics: [0] vertex, [1] fragment */
+    uint8_t key[2][NVG_S3_KEY_SIZE];   /* compute: [0]; graphics: [0] vertex, [1] fragment; mesh: [0] mesh, [1] fragment */
 };
 
 struct nvg_s3_kc {

@@ -112,7 +112,10 @@ static VkResult donate(struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *
     c->st.donations++;
     if (st) return keys_status(st, vr);
     if (cci) memcpy(e->key[0], k.key[NVG_S3_KEY_COMPUTE], NVG_S3_KEY_SIZE);
-    else { memcpy(e->key[0], k.key[NVG_S3_KEY_VERTEX], NVG_S3_KEY_SIZE); memcpy(e->key[1], k.key[NVG_S3_KEY_FRAGMENT], NVG_S3_KEY_SIZE); }
+    else {
+        memcpy(e->key[0], k.key[e->kind == NVG_S3_KC_MESH ? NVG_S3_KEY_MESH : NVG_S3_KEY_VERTEX], NVG_S3_KEY_SIZE);
+        memcpy(e->key[1], k.key[NVG_S3_KEY_FRAGMENT], NVG_S3_KEY_SIZE);
+    }
     return VK_SUCCESS;
 }
 
@@ -154,8 +157,10 @@ VkResult nvg_s3_compute_pipeline(struct nvg_s3_ctx *c, const VkComputePipelineCr
 VkResult nvg_s3_graphics_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *layout,
                                   const uint8_t *vs_nvuc, size_t vs_len, const uint8_t *fs_nvuc, size_t fs_len,
                                   const struct nvg_s3_twin_spec *twin, VkPipeline *out) {
-    if (ci->pNext || !layout || !twin || ci->stageCount != 2 || ci->pStages[0].stage != VK_SHADER_STAGE_VERTEX_BIT ||
-        ci->pStages[1].stage != VK_SHADER_STAGE_FRAGMENT_BIT || nvg_s3_nvuc_stage(vs_nvuc, vs_len) != NVG_S3_STAGE_VERTEX ||
+    if (ci->pNext || !layout || !twin || ci->stageCount != 2) return VK_ERROR_INITIALIZATION_FAILED;
+    int mesh = ci->pStages[0].stage == VK_SHADER_STAGE_MESH_BIT_EXT;
+    if ((ci->pStages[0].stage != VK_SHADER_STAGE_VERTEX_BIT && !mesh) || ci->pStages[1].stage != VK_SHADER_STAGE_FRAGMENT_BIT ||
+        nvg_s3_nvuc_stage(vs_nvuc, vs_len) != (mesh ? NVG_S3_STAGE_MESH : NVG_S3_STAGE_VERTEX) ||
         nvg_s3_nvuc_stage(fs_nvuc, fs_len) != NVG_S3_STAGE_FRAGMENT)
         return VK_ERROR_INITIALIZATION_FAILED;
     static const uint32_t none[3] = { 0, 0, 0 };
@@ -163,7 +168,7 @@ VkResult nvg_s3_graphics_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipeline
     VkResult r = VK_ERROR_INITIALIZATION_FAILED;
     if (blob[0] && blob[1]) {
         struct nvg_s3_kc_entry want; memset(&want, 0, sizeof want);
-        want.kind = NVG_S3_KC_GRAPHICS; want.layout = *layout; nvg_s3_twin_id(twin, &want.twin);
+        want.kind = mesh ? NVG_S3_KC_MESH : NVG_S3_KC_GRAPHICS; want.layout = *layout; nvg_s3_twin_id(twin, &want.twin);
         r = with_keys(c, &want, NULL, ci, twin, blob, n, out);
     }
     free(blob[0]); free(blob[1]);

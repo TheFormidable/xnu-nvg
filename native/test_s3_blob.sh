@@ -20,6 +20,6 @@ kc="${TMPDIR:-/tmp}/nvg_s3_kc.$$"; mkdir -p "$kc.d"
 trap 'rm -rf "$out" "$tw" "$tw.d" "$kc" "$kc.d"' EXIT
 vi=(); [[ -n "${VULKAN_INCLUDE:-}" ]] && vi=(-I"$VULKAN_INCLUDE")
 san=(-fsanitize=address,undefined); [[ $(uname -s) == Darwin ]] && san=()
-"${cc[@]}" -std=c11 -O1 -g -Wall -Wextra -Werror -Wpedantic "${san[@]}" "${vi[@]}" -I. nvg_s3_keycache.c nvg_s3_blob.c test_s3_keycache.c -o "$kc"
+"${cc[@]}" -std=c11 -O1 -g -Wall -Wextra -Werror -Wpedantic -Wno-missing-field-initializers "${san[@]}" "${vi[@]}" -I. nvg_s3_keycache.c nvg_s3_keys.c nvg_s3_blob.c test_s3_keycache.c -o "$kc"
 "$kc" "$kc.d"
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic "${vi[@]}" -I. -c nvg_s3_pipeline.c -o "$kc.d/p.o" && echo "S3 PIPELINE compiles"

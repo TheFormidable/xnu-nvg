@@ -9,13 +9,19 @@ static void wr32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v
 
 int nvg_s3_keys_index(int stage) {
     return stage == NVG_S3_STAGE_VERTEX ? NVG_S3_KEY_VERTEX : stage == NVG_S3_STAGE_FRAGMENT ? NVG_S3_KEY_FRAGMENT
-         : stage == NVG_S3_STAGE_COMPUTE ? NVG_S3_KEY_COMPUTE : -1;
+         : stage == NVG_S3_STAGE_COMPUTE ? NVG_S3_KEY_COMPUTE : stage == NVG_S3_STAGE_MESH ? NVG_S3_KEY_MESH : -1;
 }
-static const int stage_of[NVG_S3_KEY_COUNT] = { NVG_S3_STAGE_VERTEX, NVG_S3_STAGE_FRAGMENT, NVG_S3_STAGE_COMPUTE };
+static const int stage_of[NVG_S3_KEY_COUNT] = { NVG_S3_STAGE_VERTEX, NVG_S3_STAGE_FRAGMENT, NVG_S3_STAGE_COMPUTE, NVG_S3_STAGE_MESH };
+
+static int zero_key(const uint8_t *b) { for (unsigned i = 0; i < NVG_S3_KEY_SIZE; i++) if (b[i]) return 0; return 1; }
+
+int nvg_s3_keys_has(const struct nvg_s3_keys *k, int i) {
+    return i >= 0 && i < NVG_S3_KEY_COUNT && !zero_key(k->key[i]) && rd32(k->key[i] + 16) == nvg_s3_key_slot(stage_of[i]);
+}
 
 const uint8_t *nvg_s3_keys_for(const struct nvg_s3_keys *k, int stage) {
     int i = nvg_s3_keys_index(stage);
-    return i < 0 ? NULL : k->key[i];
+    return nvg_s3_keys_has(k, i) ? k->key[i] : NULL;
 }
 
 int nvg_s3_keys_global(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3_keys *k, VkResult *vk_result) {
@@ -86,7 +92,9 @@ int nvg_s3_keys_donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkC
                            const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *cs, size_t cs_size,
                            const uint32_t *vs, size_t vs_size, const uint32_t *fs, size_t fs_size,
                            struct nvg_s3_keys *k, VkResult *vk_result) {
+    int mesh = gtmpl && gtmpl->stageCount == 2 && gtmpl->pStages[0].stage == VK_SHADER_STAGE_MESH_BIT_EXT;
     if (!cs) { cs = nvg_s3_donor_c; cs_size = sizeof nvg_s3_donor_c; }
+    if (!vs && mesh) { vs = nvg_s3_donor_m; vs_size = sizeof nvg_s3_donor_m; }
     if (!vs) { vs = nvg_s3_donor_v; vs_size = sizeof nvg_s3_donor_v; }
     if (!fs) { fs = nvg_s3_donor_f; fs_size = sizeof nvg_s3_donor_f; }
     VkResult dummy; if (!vk_result) vk_result = &dummy;
@@ -102,7 +110,7 @@ int nvg_s3_keys_donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkC
         return NVG_S3_KEYS_NO_EXTENSION;
     int full = !ctmpl && !gtmpl;   /* the built-in donors: all three keys, the struct reset; templates: their stages only */
     if (full) memset(k, 0, sizeof *k);
-    if (gtmpl && (gtmpl->stageCount != 2 || gtmpl->pStages[0].stage != VK_SHADER_STAGE_VERTEX_BIT ||
+    if (gtmpl && (gtmpl->stageCount != 2 || (gtmpl->pStages[0].stage != VK_SHADER_STAGE_VERTEX_BIT && !mesh) ||
                   gtmpl->pStages[1].stage != VK_SHADER_STAGE_FRAGMENT_BIT)) return NVG_S3_KEYS_SHAPE;
     int st = nvg_s3_keys_global(dev, gdpa, k, vk_result);
     if (st) return st;
@@ -139,7 +147,8 @@ int nvg_s3_keys_donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkC
     VkRenderPassCreateInfo rpci = { VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO, NULL, 0, 1, &ad, 1, &sd, 0, NULL };
     if ((r = f.CreateRenderPass(dev, &rpci, NULL, &rp))) { *vk_result = r; st = NVG_S3_KEYS_DRIVER; goto out; }
     VkPipelineShaderStageCreateInfo stg[2] = {
-        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_VERTEX_BIT, vm, "main", NULL },
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, mesh ? VK_SHADER_STAGE_MESH_BIT_EXT : VK_SHADER_STAGE_VERTEX_BIT,
+          vm, "main", NULL },
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, fm, "main", NULL } };
     VkPipelineVertexInputStateCreateInfo vis = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
     VkPipelineInputAssemblyStateCreateInfo ia = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, NULL, 0,
@@ -161,8 +170,9 @@ int nvg_s3_keys_donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkC
 
 out:
     if (!st) {
-        unsigned want = full ? (1u << NVG_S3_KEY_COUNT) - 1
-                             : (ctmpl ? 1u << NVG_S3_KEY_COMPUTE : 0) | (gtmpl ? 1u << NVG_S3_KEY_VERTEX | 1u << NVG_S3_KEY_FRAGMENT : 0);
+        unsigned want = full ? (1u << NVG_S3_KEY_COMPUTE) | (1u << NVG_S3_KEY_VERTEX) | (1u << NVG_S3_KEY_FRAGMENT)
+                             : (ctmpl ? 1u << NVG_S3_KEY_COMPUTE : 0) |
+                               (gtmpl ? 1u << (mesh ? NVG_S3_KEY_MESH : NVG_S3_KEY_VERTEX) | 1u << NVG_S3_KEY_FRAGMENT : 0);
         if ((have & want) != want) st = NVG_S3_KEYS_SHAPE;
     }
     if (gp) f.DestroyPipeline(dev, gp, NULL);
@@ -176,24 +186,27 @@ out:
 }
 
 #define FILE_HDR 16u
+#define V1_KEYS 3u   /* version 1: vertex, fragment, compute */
 size_t nvg_s3_keys_serialize(const struct nvg_s3_keys *k, uint8_t *out, size_t cap) {
     size_t n = FILE_HDR + k->global_size + NVG_S3_KEY_COUNT * NVG_S3_KEY_SIZE;
     if (!out || cap < n || k->global_size > NVG_S3_KEYS_GLOBAL_MAX) return n;
-    memcpy(out, "NVGS3KEY", 8); wr32(out + 8, 1); wr32(out + 12, k->global_size);
+    memcpy(out, "NVGS3KEY", 8); wr32(out + 8, 2); wr32(out + 12, k->global_size);
     memcpy(out + FILE_HDR, k->global, k->global_size);
     memcpy(out + FILE_HDR + k->global_size, k->key, NVG_S3_KEY_COUNT * NVG_S3_KEY_SIZE);
     return n;
 }
 
 int nvg_s3_keys_parse(const uint8_t *p, size_t n, const struct nvg_s3_keys *want_global, struct nvg_s3_keys *k) {
-    if (n < FILE_HDR || memcmp(p, "NVGS3KEY", 8) || rd32(p + 8) != 1) return NVG_S3_KEYS_BAD_FILE;
+    if (n < FILE_HDR || memcmp(p, "NVGS3KEY", 8) || (rd32(p + 8) != 1 && rd32(p + 8) != 2)) return NVG_S3_KEYS_BAD_FILE;
+    uint32_t nk = rd32(p + 8) == 1 ? V1_KEYS : NVG_S3_KEY_COUNT;
     uint32_t gs = rd32(p + 12);
-    if (!gs || gs > NVG_S3_KEYS_GLOBAL_MAX || n != FILE_HDR + gs + NVG_S3_KEY_COUNT * NVG_S3_KEY_SIZE) return NVG_S3_KEYS_BAD_FILE;
+    if (!gs || gs > NVG_S3_KEYS_GLOBAL_MAX || n != FILE_HDR + gs + (size_t)nk * NVG_S3_KEY_SIZE) return NVG_S3_KEYS_BAD_FILE;
     struct nvg_s3_keys t; memset(&t, 0, sizeof t);
     t.global_size = gs; memcpy(t.global, p + FILE_HDR, gs);
-    memcpy(t.key, p + FILE_HDR + gs, sizeof t.key);
-    for (int i = 0; i < NVG_S3_KEY_COUNT; i++)
-        if (rd32(t.key[i] + 16) != nvg_s3_key_slot(stage_of[i])) return NVG_S3_KEYS_SHAPE;
+    memcpy(t.key, p + FILE_HDR + gs, (size_t)nk * NVG_S3_KEY_SIZE);
+    /* vertex, fragment and compute are always donated together (nvg_s3_keys_donate); the mesh key may be absent */
+    for (uint32_t i = 0; i < nk; i++)
+        if (!(i == NVG_S3_KEY_MESH && zero_key(t.key[i])) && rd32(t.key[i] + 16) != nvg_s3_key_slot(stage_of[i])) return NVG_S3_KEYS_SHAPE;
     if (want_global && (want_global->global_size != gs || memcmp(want_global->global, t.global, gs))) return NVG_S3_KEYS_STALE;
     *k = t;
     return NVG_S3_KEYS_OK;
