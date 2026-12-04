@@ -401,14 +401,14 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
         NULL, &cb, NULL, g.pl, g.rp, 0, VK_NULL_HANDLE, -1 };
     int bad = 0; uint32_t nb = 0; double t0;
     if (mode == 4) {
-        /* P14 (pb21, NVG_PB_GFX=4 NVG_PB_GKEY=<v>,<f> with v in gv, gv2, g3v, tv, dv and f in gf, gf2, g3f, tf, df): the keys of a pipeline of
+        /* P14 (pb21, NVG_PB_GFX=4 NVG_PB_GKEY=<v>,<f> with v in gv, gv2, g3v, tv, dv and f in gf, gf2, g3f, tf, tf2, tf3, df): the keys of a pipeline of
          * P11's create info with those shaders (dv/df: nvg_s3_keys' donors), never run; then P12 as mode 2 with them */
         const char *gk = getenv("NVG_PB_GKEY") ? getenv("NVG_PB_GKEY") : "dv,df";
         static const struct { const char *n; const uint32_t *p; size_t sz; } sh[] = {
             { "gv", gv_spv, sizeof gv_spv }, { "gv2", gv2_spv, sizeof gv2_spv }, { "g3v", g3v_spv, sizeof g3v_spv },
             { "tv", tvv_spv, sizeof tvv_spv }, { "dv", nvg_s3_donor_v, sizeof nvg_s3_donor_v },
             { "gf", gf_spv, sizeof gf_spv }, { "gf2", gf2_spv, sizeof gf2_spv }, { "g3f", g3f_spv, sizeof g3f_spv },
-            { "tf", tff_spv, sizeof tff_spv }, { "df", nvg_s3_donor_f, sizeof nvg_s3_donor_f } };
+            { "tf", tff_spv, sizeof tff_spv }, { "tf2", tf2f_spv, sizeof tf2f_spv }, { "tf3", tf3f_spv, sizeof tf3f_spv }, { "df", nvg_s3_donor_f, sizeof nvg_s3_donor_f } };
         const uint32_t *v = nvg_s3_donor_v, *f = nvg_s3_donor_f; size_t vn = sizeof nvg_s3_donor_v, fn = sizeof nvg_s3_donor_f;
         const char *fs_ = strchr(gk, ',') ? strchr(gk, ',') + 1 : "df";
         size_t vl = strchr(gk, ',') ? (size_t)(strchr(gk, ',') - gk) : strlen(gk);
