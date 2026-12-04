@@ -19,6 +19,8 @@
 #include <sys/kauth.h>
 #include <sys/proc.h>
 #include <IOKit/IOLib.h>
+#include <IOKit/IOLocks.h>
+#include <libkern/OSKextLib.h>
 #include <mach/vm_param.h>
 #include <pexpert/pexpert.h>
 #include <stdarg.h>
@@ -149,10 +151,15 @@ int nvxnu_kpi_spin_sleep_timeout(void *l, const void *event, int interruptible, 
     return r == THREAD_TIMED_OUT ? 2 : (r == THREAD_INTERRUPTED ? 1 : 0);
 }
 
-/* --- timers ----------------------------------------------------------------------------------------------- */
+/* --- timers: thread_call, with the "wait for the running callback" done here, because thread_call_cancel_wait is
+ * Apple-private (com.apple.kpi.private only, checked on the Mac). A cancel blocks re-arming until the running
+ * callback, if any, has returned, so a callback that re-arms itself cannot outlive the cancel. ----------------- */
 
 struct nvxnu_timer {
     thread_call_t call;
+    IOLock       *lock;
+    int           running;     /* the callback is executing */
+    int           cancelling;  /* a cancel is waiting: arming is refused */
     void (*fn)(void *);
     void *arg;
 };
@@ -160,8 +167,22 @@ struct nvxnu_timer {
 static void nvxnu_timer_trampoline(thread_call_param_t p0, thread_call_param_t p1)
 {
     struct nvxnu_timer *t = p0;
+
     (void)p1;
+    IOLockLock(t->lock);
+    if (t->cancelling) {
+        IOLockUnlock(t->lock);
+        return;
+    }
+    t->running = 1;
+    IOLockUnlock(t->lock);
+
     t->fn(t->arg);
+
+    IOLockLock(t->lock);
+    t->running = 0;
+    IOLockWakeup(t->lock, &t->running, false);
+    IOLockUnlock(t->lock);
 }
 
 void *nvxnu_kpi_timer_alloc(void (*fn)(void *arg), void *arg)
@@ -169,10 +190,16 @@ void *nvxnu_kpi_timer_alloc(void (*fn)(void *arg), void *arg)
     struct nvxnu_timer *t = IOMalloc(sizeof(*t));
     if (t == NULL)
         return NULL;
+    bzero(t, sizeof(*t));
     t->fn = fn;
     t->arg = arg;
+    t->lock = IOLockAlloc();
     t->call = thread_call_allocate_with_priority(nvxnu_timer_trampoline, t, THREAD_CALL_PRIORITY_HIGH);
-    if (t->call == NULL) {
+    if (t->call == NULL || t->lock == NULL) {
+        if (t->call != NULL)
+            thread_call_free(t->call);
+        if (t->lock != NULL)
+            IOLockFree(t->lock);
         IOFree(t, sizeof(*t));
         return NULL;
     }
@@ -186,20 +213,38 @@ void nvxnu_kpi_timer_arm(void *timer, unsigned long long delay_ns)
 
     nanoseconds_to_absolutetime(delay_ns, &abs);
     clock_absolutetime_interval_to_deadline(abs, &deadline);
-    thread_call_enter_delayed(t->call, deadline);
+    IOLockLock(t->lock);
+    if (!t->cancelling)
+        thread_call_enter_delayed(t->call, deadline);
+    IOLockUnlock(t->lock);
 }
 
 void nvxnu_kpi_timer_cancel_wait(void *timer)
 {
-    thread_call_t call = ((struct nvxnu_timer *)timer)->call;
-    thread_call_cancel_wait(call);
-    thread_call_cancel(call);  /* a shot the callback re-armed while it ran */
+    struct nvxnu_timer *t = timer;
+
+    IOLockLock(t->lock);
+    t->cancelling = 1;
+    IOLockUnlock(t->lock);
+    thread_call_cancel(t->call);       /* a pending shot */
+    IOLockLock(t->lock);
+    while (t->running)
+        IOLockSleep(t->lock, &t->running, THREAD_UNINT);
+    IOLockUnlock(t->lock);
+    thread_call_cancel(t->call);       /* a shot that started while cancelling: its trampoline returns at once */
+    IOLockLock(t->lock);
+    t->cancelling = 0;
+    IOLockUnlock(t->lock);
 }
 
 void nvxnu_kpi_timer_free(void *timer)
 {
     struct nvxnu_timer *t = timer;
-    thread_call_free(t->call);
+
+    nvxnu_kpi_timer_cancel_wait(t);
+    while (!thread_call_free(t->call))  /* FALSE while a trampoline is still on its way out */
+        IOSleep(1);
+    IOLockFree(t->lock);
     IOFree(t, sizeof(*t));
 }
 
@@ -383,3 +428,110 @@ unsigned long long nvxnu_kpi_thread_id(void) { return (unsigned long long)thread
 
 /* --- platform: the kernel's version banner ("Darwin Kernel Version ...") ------------------------------------- */
 const char *nvxnu_kpi_os_version_string(void) { return version; }
+
+/* --- firmware: OSKextRequestResource reads <bundle>/Contents/Resources/<name> in user space and hands the bytes to
+ * a callback; they live only during the callback, so they are copied. The caller waits, with a time limit, because
+ * the request needs the kext management daemon. ------------------------------------------------------------- */
+
+#define NVXNU_FW_TIMEOUT_S 60
+
+struct nvxnu_fw_req {
+    IOLock      *lock;
+    int          done;
+    OSReturn     result;
+    void        *data;
+    unsigned int size;
+};
+
+struct nvxnu_fw {
+    void        *data;
+    unsigned int size;
+};
+
+static void nvxnu_fw_callback(OSKextRequestTag tag, OSReturn result, const void *data, uint32_t size, void *context)
+{
+    struct nvxnu_fw_req *r = context;
+    void *copy = NULL;
+
+    (void)tag;
+    if (result == kOSReturnSuccess && data != NULL && size != 0) {
+        copy = IOMalloc(size);
+        if (copy != NULL)
+            memcpy(copy, data, size);
+        else
+            result = kOSReturnError;
+    }
+    IOLockLock(r->lock);
+    r->result = (result == kOSReturnSuccess && copy == NULL) ? kOSReturnError : result;
+    r->data = copy;
+    r->size = size;
+    r->done = 1;
+    IOLockWakeup(r->lock, r, false);
+    IOLockUnlock(r->lock);
+}
+
+int nvxnu_kpi_firmware_load(const char *name, const void **data, unsigned int *size, void **handle)
+{
+    struct nvxnu_fw_req *r = IOMalloc(sizeof(*r));
+    struct nvxnu_fw *fw = NULL;
+    OSKextRequestTag tag;
+    uint64_t deadline;
+    int ok = 0;
+
+    if (r == NULL)
+        return -1;
+    bzero(r, sizeof(*r));
+    r->lock = IOLockAlloc();
+    if (r->lock == NULL) {
+        IOFree(r, sizeof(*r));
+        return -1;
+    }
+    if (OSKextRequestResource(OSKextGetCurrentIdentifier(), name, nvxnu_fw_callback, r, &tag) != kOSReturnSuccess) {
+        IOLockFree(r->lock);
+        IOFree(r, sizeof(*r));
+        return -1;
+    }
+    clock_interval_to_deadline(NVXNU_FW_TIMEOUT_S, NSEC_PER_SEC, &deadline);
+    IOLockLock(r->lock);
+    while (!r->done) {
+        if (IOLockSleepDeadline(r->lock, r, deadline, THREAD_UNINT) == THREAD_TIMED_OUT && !r->done) {
+            void *ctx = NULL;
+            IOLockUnlock(r->lock);
+            if (OSKextCancelRequest(tag, &ctx) == kOSReturnSuccess) {
+                /* cancelled before the callback ran: it never will */
+                IOLockFree(r->lock);
+                IOFree(r, sizeof(*r));
+                return -1;
+            }
+            IOLockLock(r->lock);  /* the callback is running or ran: wait for it */
+            deadline = 0;
+        }
+        if (deadline == 0 && !r->done)
+            IOLockSleep(r->lock, r, THREAD_UNINT);
+    }
+    IOLockUnlock(r->lock);
+
+    if (r->result == kOSReturnSuccess && r->data != NULL)
+        fw = IOMalloc(sizeof(*fw));
+    if (fw != NULL) {
+        fw->data = r->data;
+        fw->size = r->size;
+        *data = fw->data;
+        *size = fw->size;
+        *handle = fw;
+        ok = 1;
+    } else if (r->data != NULL) {
+        IOFree(r->data, r->size);
+    }
+    IOLockFree(r->lock);
+    IOFree(r, sizeof(*r));
+    return ok ? 0 : -1;
+}
+
+void nvxnu_kpi_firmware_release(void *handle)
+{
+    struct nvxnu_fw *fw = handle;
+
+    IOFree(fw->data, fw->size);
+    IOFree(fw, sizeof(*fw));
+}

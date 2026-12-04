@@ -8,6 +8,7 @@
 #include "nvxnu_internal.h"
 #include "nvxnu_state.h"
 #include "events/gpu/gpu_event_defs.h"
+#include "nv-caps.h"
 #include <pthread.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -20,6 +21,9 @@ extern unsigned int nvxnu_host_euid;
 extern const char *nvxnu_host_registry_dwords;
 extern unsigned char nvxnu_host_pci_cfg[4096];
 extern int nvxnu_host_pci_present, nvxnu_host_notebook;
+extern unsigned long long nvxnu_host_console_phys;
+extern const char *nvxnu_host_firmware_name;
+extern int nvxnu_host_firmware_loaded;
 
 /* Test-only: the registry read os_dbg_init makes. The real one is the RM's (osapi.c). */
 NV_STATUS NV_API_CALL rm_read_registry_dword(nvidia_stack_t *sp, nv_state_t *nv, const char *k, NvU32 *d)
@@ -530,6 +534,84 @@ int main(void)
         nvxnu_gpu_fini(&gb);
         CHECK(nv_get_adapter_state(0, 2, 0) == NULL, "removed from the device list");
         nvxnu_gpu_fini(&ga);
+    }
+
+    /* firmware: nv.c request_firmware, names from nv-firmware.h */
+    {
+        static nv_state_t fnv;
+        const void *buf = NULL, *h;
+        NvU32 size = 0;
+        nvxnu_host_firmware_name = "gsp_ga10x.bin";
+        h = nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size);
+        CHECK(h != NULL && buf != NULL && size == 16 && nvxnu_host_firmware_loaded == 1,
+              "Blackwell GSP firmware by NVIDIA's own name");
+        nv_put_firmware(h);
+        CHECK(nvxnu_host_firmware_loaded == 0, "firmware released");
+        CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP_LOG, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL,
+              "missing file");
+        CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_NULL, &buf, &size) == NULL,
+              "no name for an unknown family");
+        nvxnu_kpi_set_interrupts(0);
+        CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL,
+              "never from atomic context");
+        nvxnu_kpi_set_interrupts(1);
+        CHECK(nvxnu_host_firmware_loaded == 0, "nothing left held");
+    }
+
+    /* capabilities: nv-caps.c; no descriptor can prove one on macOS yet */
+    {
+        nv_cap_t *mig, *cfg;
+        CHECK(nvidia_caps_root != NULL, "capability root made at layer start");
+        mig = os_nv_cap_create_dir_entry(nvidia_caps_root, "mig", 0555);
+        cfg = os_nv_cap_create_file_entry(mig, "config", 0400);
+        CHECK(mig != NULL && cfg != NULL, "RM capability tree");
+        CHECK(os_nv_cap_create_file_entry(NULL, "x", 0400) == NULL, "no parent, no entry");
+        CHECK(os_nv_cap_validate_and_dup_fd(cfg, 3) == -1, "no descriptor proves a capability");
+        os_nv_cap_close_fd(-1);
+        os_nv_cap_destroy_entry(cfg);
+        os_nv_cap_destroy_entry(mig);
+    }
+
+    /* boot console: nv.c nv_get_screen_info */
+    {
+        static nv_state_t snv;
+        NvU64 pa = 1, sz = 1;
+        NvU32 w = 1, h = 1, d = 1, pitch = 1;
+        snv.bars[NV_GPU_BAR_INDEX_FB].cpu_address = 0xc0000000ull;
+        nvxnu_host_console_phys = 0;
+        nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
+        CHECK(pa == 0 && w == 0 && sz == 0, "no boot console");
+        nvxnu_host_console_phys = 0xd0000000ull;
+        nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
+        CHECK(pa == 0 && sz == 0, "console on another device is not this GPU's");
+        nvxnu_host_console_phys = 0xc0000000ull;
+        nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
+        CHECK(pa == 0xc0000000ull && w == 1920 && h == 1080 && d == 32 && pitch == 7680 && sz == 1080ull * 7680,
+              "GOP console in BAR1");
+        nvxnu_host_console_phys = 0;
+    }
+
+    /* ACPI, runtime power, I2C: the Linux paths for kernels without them */
+    {
+        NvU32 present = 9, rsdp = 9, outStatus = 0;
+        NvS32 scl, sda;
+        NvU16 outSize = 0;
+        nv_acpi_methods_init(&present);
+        CHECK(present == 0, "no ACPI handles");
+        EXPECT(nv_acpi_dsm_method(NULL, NULL, 0, NV_FALSE, 0, NULL, 0, &outStatus, NULL, &outSize), NV_ERR_NOT_SUPPORTED);
+        EXPECT(nv_acpi_rom_method(NULL, NULL, NULL), NV_ERR_NOT_SUPPORTED);
+        CHECK(nv_acpi_is_battery_present() == NV_FALSE, "no battery reported");
+        EXPECT(os_get_acpi_rsdp_from_uefi(NULL), NV_ERR_INVALID_STATE);
+        EXPECT(os_get_acpi_rsdp_from_uefi(&rsdp), NV_ERR_NOT_SUPPORTED);
+        CHECK(rsdp == 0, "RSDP cleared");
+        nv_acpi_methods_uninit();
+        EXPECT(nv_indicate_idle(NULL), NV_ERR_NOT_SUPPORTED);
+        EXPECT(nv_indicate_not_idle(NULL), NV_ERR_NOT_SUPPORTED);
+        CHECK(nv_dynamic_power_available(NULL) == NV_FALSE, "no runtime PM");
+        CHECK(os_supports_kernel_suspend_notifiers() == NV_FALSE, "no suspend notifiers registered");
+        CHECK(nv_i2c_add_adapter(NULL, 0) == NULL, "no OS I2C adapter");
+        EXPECT(nv_i2c_transfer(NULL, 0, 0x50, NULL, 0), NV_OK);
+        EXPECT(nv_i2c_bus_status(NULL, 0, &scl, &sda), NV_ERR_GENERIC);
     }
 
     /* generated stubs: honest answer and one log line each */

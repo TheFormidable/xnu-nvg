@@ -49,6 +49,10 @@ void nvxnu_workq_destroy(struct os_work_queue *q);
 int  nvxnu_workq_init(void);
 void nvxnu_workq_fini(void);
 
+/* The RM capability tree's root (nvxnu_caps.c), made at layer start like Linux's at module load. */
+int  nvxnu_caps_init(void);
+void nvxnu_caps_fini(void);
+
 /* Shared busy/sleep delay with Linux's nv_sleep_ms semantics. */
 int nvxnu_sleep_ms(unsigned int ms);  /* 0 ok, -1 over the ISR limit */
 

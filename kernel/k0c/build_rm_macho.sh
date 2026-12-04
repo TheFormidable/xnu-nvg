@@ -49,6 +49,7 @@ echo "K0C compiled $(ls "$O/obj" | wc -l) failed $fail"
 if [ ${#LDR[@]} -gt 0 ]; then
   "${LDR[@]}" -o "$O/nv-kernel-macho.o" "$O"/obj/*.o
   "${NM[@]}" -u "$O/nv-kernel-macho.o" | sed 's/^ *U //; s/^_//' | sort -u > "$O/undefined.txt"
+  "${NM[@]}" --defined-only -g "$O/nv-kernel-macho.o" | awk '{print $NF}' | sed 's/^_//' | sort -u > "$O/defined.txt"
 else
   for f in "$O"/obj/*.o; do "${NM[@]}" -u "$f"; done | awk '{print $NF}' | sed 's/^_//' | sort -u > "$O/undefined-all.txt"
   for f in "$O"/obj/*.o; do "${NM[@]}" --defined-only -g "$f"; done | awk '{print $NF}' | sed 's/^_//' | sort -u > "$O/defined.txt"

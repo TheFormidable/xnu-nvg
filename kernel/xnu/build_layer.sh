@@ -36,11 +36,12 @@ for f in "$X"/gen/*.c "$X"/src/*.c; do
   then n=$((n+1)); else fail=$((fail+1)); echo "$f" >> "$O/failed.txt"; fi
 done
 if [ "$(uname -s)" = Darwin ]; then  # D-K17: the XNU side only compiles against Kernel.framework
-  if xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -mkernel -I "$X/include" -Wall -Werror \
+  KH="$(xcrun --show-sdk-path)/System/Library/Frameworks/Kernel.framework/Headers"  # -mkernel does not add it
+  if xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -mkernel -isystem "$KH" -I "$X/include" -Wall -Werror \
        -c "$X/kpi/nvxnu_kpi_xnu.c" -o "$O/obj/nvxnu_kpi_xnu.o" 2>>"$O/errors.log"
   then n=$((n+1)); else fail=$((fail+1)); echo "$X/kpi/nvxnu_kpi_xnu.c" >> "$O/failed.txt"; fi
   if xcrun clang++ -arch x86_64 -mmacosx-version-min=13.0 -mkernel -std=gnu++17 -fno-rtti -fno-exceptions \
-       -fapple-kext -I "$X/include" -Wall -Werror \
+       -fapple-kext -isystem "$KH" -I "$X/include" -Wall -Werror \
        -c "$X/kpi/nvxnu_kpi_iokit.cpp" -o "$O/obj/nvxnu_kpi_iokit.o" 2>>"$O/errors.log"
   then n=$((n+1)); else fail=$((fail+1)); echo "$X/kpi/nvxnu_kpi_iokit.cpp" >> "$O/failed.txt"; fi
 fi
@@ -50,6 +51,11 @@ for o in "$O"/obj/*.o; do "${NM[@]}" -u "$o"; done | awk '{print $NF}' | sed 's/
 comm -23 "$K/undefined.txt" "$O/layer-defined.txt" > "$O/rm-still-undefined.txt"
 comm -13 "$K/undefined.txt" "$O/layer-defined.txt" > "$O/layer-extra.txt"
 # what the layer itself needs from outside: neither the layer nor the RM defines it (nvxnu_kpi_* and libkern)
-sort -u "$O/layer-defined.txt" "$K/defined.txt" | comm -23 "$O/layer-undefined.txt" - > "$O/layer-needs.txt"
+if [ ! -f "$K/defined.txt" ] && [ -f "$K/nv-kernel-macho.o" ]; then  # K0c with ld -r (the Mac) wrote no defined.txt
+  "${NM[@]}" --defined-only -g "$K/nv-kernel-macho.o" | awk '{print $NF}' | sed 's/^_//' | sort -u > "$O/rm-defined.txt"
+else
+  cp "$K/defined.txt" "$O/rm-defined.txt"
+fi
+sort -u "$O/layer-defined.txt" "$O/rm-defined.txt" | comm -23 "$O/layer-undefined.txt" - > "$O/layer-needs.txt"
 # on the Mac the XNU side is compiled too: what is left in layer-needs.txt is what XNU must export
 echo "K0E rm_undefined $(wc -l < "$K/undefined.txt") layer_defines $(comm -12 "$K/undefined.txt" "$O/layer-defined.txt" | wc -l) still_undefined $(wc -l < "$O/rm-still-undefined.txt") layer_extra $(wc -l < "$O/layer-extra.txt") layer_needs $(wc -l < "$O/layer-needs.txt") ($(grep -c '^nvxnu_kpi_' "$O/layer-needs.txt") kpi)"

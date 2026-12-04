@@ -100,7 +100,7 @@ int nvxnu_layer_init(void)
         }
     }
     pool.ready = 1;
-    if (nvxnu_workq_init() != 0) {  /* needs the pool: the queue and its items come from os_alloc_mem */
+    if (nvxnu_workq_init() != 0 || nvxnu_caps_init() != 0) {  /* needs the pool: the queue and its items come from os_alloc_mem */
         nvxnu_layer_fini();
         return -1;
     }
@@ -111,6 +111,7 @@ void nvxnu_layer_fini(void)
 {
     NvU32 i;
 
+    nvxnu_caps_fini();
     nvxnu_workq_fini();  /* runs what is still queued */
     drain_deferred();
     pool.ready = 0;
