@@ -3,6 +3,8 @@
 #include "nvrm_backend.h"
 #include "vfd.h"
 #include "blackwell_packet.h"
+#include "../include/rmt_abi.h"
+#include <errno.h>
 #include <pthread.h>
 #include <string.h>
 #include <stdio.h>
@@ -16,6 +18,28 @@ static pthread_mutex_t lifecycle=PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t diagnostic=PTHREAD_MUTEX_INITIALIZER;
 static struct nvg_nvrm_stats stats;
 static int active;
+/* The kernel is reached through an RMT adapter (include/rmt_abi.h): fable-v0 (native/rmt_fable.c, the fork's NVRM)
+ * or, in the K1 boot where our own kernel owns the GPU, xnvg-v1 (native/rmt_xnvg.c, XnuNvgRM). The choice is made
+ * once per backend start from which service is registered; nothing else changes. Connections, client index, events,
+ * mappings and every escape go through the adapter, which checks the RMT allowlist before the kernel sees it. Only
+ * the fork's surface-share escapes (R9) bypass it, and they exist only with fable-v0. */
+static const struct rmt_adapter *rmt=&rmt_fable_v0;
+static int (*rmt_caps_word)(void*,uintptr_t,uint64_t*)=rmt_fable_caps_word;
+static void select_adapter(void){
+    if(rmt_xnvg_present()){rmt=&rmt_xnvg_v1;rmt_caps_word=rmt_xnvg_caps_word;}
+    else{rmt=&rmt_fable_v0;rmt_caps_word=rmt_fable_caps_word;}
+}
+const char *nvg_nvrm_adapter_name(void){return rmt->name;}
+static void io_status(uint32_t status){
+    pthread_mutex_lock(&diagnostic);stats.last_io_status=status;pthread_mutex_unlock(&diagnostic);
+}
+static int rm_escape(uintptr_t cookie,uint32_t escape,const void *in,void *out,size_t size){
+    struct rmt_fable_ctx f={0};
+    if(in!=out)memcpy(out,in,size);
+    int rc=rmt->rm(&f,cookie,escape,out,size);
+    if(rc){io_status(f.status);return 5;}
+    return 0;
+}
 static void record(unsigned operation,int ok,uint32_t status){
     pthread_mutex_lock(&diagnostic);
     switch(operation){
@@ -28,83 +52,44 @@ static void record(unsigned operation,int ok,uint32_t status){
 }
 static int open_type(unsigned type,uintptr_t *out){
     if(geteuid()==0){record(0,0,0);return 13;}
-    CFMutableDictionaryRef match=IOServiceMatching("NVRM");
-    if(!match){record(0,0,0);return 12;}
-    io_iterator_t it=IO_OBJECT_NULL;
-    kern_return_t kr=IOServiceGetMatchingServices(kIOMainPortDefault,match,&it);
-    if(kr!=KERN_SUCCESS){record(0,0,(uint32_t)kr);return 19;}
-    io_service_t svc=IOIteratorNext(it),extra=IOIteratorNext(it);
-    IOObjectRelease(it);
-    if(extra)IOObjectRelease(extra);
-    if(!svc||extra){
-        if(svc)IOObjectRelease(svc);
-        record(0,0,0);return 19;
-    }
-    io_connect_t conn=IO_OBJECT_NULL;
-    kr=IOServiceOpen(svc,mach_task_self(),type,&conn);
-    IOObjectRelease(svc);
-    if(kr!=KERN_SUCCESS||conn==IO_OBJECT_NULL){
-        record(0,0,(uint32_t)kr);return 13;
-    }
-    *out=(uintptr_t)conn;record(0,1,0);return 0;
+    struct rmt_fable_ctx f={0};
+    int rc=rmt->open(&f,(int)type,out);
+    if(rc){record(0,0,f.status);return rc==ENODEV?19:13;}
+    record(0,1,0);return 0;
 }
 static int open_control(void *ctx,uintptr_t *out){(void)ctx;return open_type(0,out);}
 static int open_device(void *ctx,uintptr_t *out){(void)ctx;return open_type(1,out);}
 static int query_index(void *ctx,uintptr_t cookie,uint32_t *out){
     (void)ctx;
-    uint64_t value=0;uint32_t count=1;
-    kern_return_t kr=IOConnectCallScalarMethod((io_connect_t)cookie,2,NULL,0,&value,&count);
-    if(kr!=KERN_SUCCESS||count!=1||value>INT32_MAX){
-        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
-        pthread_mutex_unlock(&diagnostic);return 5;
-    }
-    *out=(uint32_t)value;return 0;
+    struct rmt_fable_ctx f={0};
+    if(rmt->client_index(&f,cookie,out)){io_status(f.status);return 5;}
+    return 0;
 }
 /* This profile uses unbound client indices in a dedicated process.
  * Never mix with clients bound by selector 3 in the same process. */
 static int register_device(void *ctx,uintptr_t cookie,uint32_t index){
     (void)ctx;
-    const uint64_t command=NVG_ESC_REGISTER_FD;
     struct nvg_rm_register input={.ctl_fd=(int32_t)index},output={0};
-    size_t length=sizeof(output);
-    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
-        &input,sizeof(input),NULL,NULL,&output,&length);
-    if(kr!=KERN_SUCCESS||length!=sizeof(output)){
-        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
-        pthread_mutex_unlock(&diagnostic);return 5;
-    }
+    if(rm_escape(cookie,NVG_ESC_REGISTER_FD,&input,&output,sizeof(output)))return 5;
     return 0;
 }
 /* Only these two fixed root operations; all inputs built by VFD. */
 static int alloc_root(void *ctx,uintptr_t cookie,struct nvg_rm_alloc *arg){
     (void)ctx;
-    const uint64_t command=NVG_ESC_RM_ALLOC;
     struct nvg_rm_alloc response={.status=UINT32_MAX};
-    size_t length=sizeof(response);
-    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
-        arg,sizeof(*arg),NULL,NULL,&response,&length);
-    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
-        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
-        pthread_mutex_unlock(&diagnostic);return 5;
-    }
+    if(rm_escape(cookie,NVG_ESC_RM_ALLOC,arg,&response,sizeof(response)))return 5;
     *arg=response;return 0;
 }
 static int native_va_dup(void *ctx,uintptr_t cookie,struct nvg_dup55 *arg){
     (void)ctx;
-    const uint64_t command=0x34;
     struct nvg_dup55 response={.status=UINT32_MAX};
-    size_t length=sizeof(response);
-    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
-        arg,sizeof(*arg),NULL,NULL,&response,&length);
-    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
-        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
-        pthread_mutex_unlock(&diagnostic);return 5;
-    }
+    if(rm_escape(cookie,0x34,arg,&response,sizeof(response)))return 5;
     *arg=response;return 0;
 }
 /* NVRM's surface share escapes (rm_root.h): only SURF_VRAM and SURF_DIRTY, the struct as VFD built it. */
 static int native_surf_share(void *ctx,uintptr_t cookie,uint32_t escape,struct nvg_surf_share *arg){
     (void)ctx;
+    if(rmt!=&rmt_fable_v0)return 95;   /* R9 exists only in the fork's kext */
     if(escape!=NVG_ESC_SURF_VRAM&&escape!=NVG_ESC_SURF_DIRTY)return 95;
     if(arg->version!=NVG_SURF_SHARE_VERSION)return 22;
     const uint64_t command=escape;
@@ -124,121 +109,81 @@ static int native_legacy_local(void *ctx,uintptr_t cookie,struct nvg_linux_alloc
     (void)ctx;
     if(geteuid()==0||arg->cls!=NVG_RM_LEGACY_LOCAL_USER||arg->flags!=0x10000u||
        arg->fd!=-1||arg->memory||arg->limit!=UINT64_C(0xffffffff))return 95;
-    const uint64_t command=NVG_ESC_ALLOC_MEMORY_FD;
     struct nvg_linux_alloc_mem response={.status=UINT32_MAX};
-    size_t length=sizeof(response);
-    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
-        arg,sizeof(*arg),NULL,NULL,&response,&length);
-    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
-        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
-        pthread_mutex_unlock(&diagnostic);return 5;
-    }
+    if(rm_escape(cookie,NVG_ESC_ALLOC_MEMORY_FD,arg,&response,sizeof(response)))return 5;
     *arg=response;return 0;
 }
 static int native_heap(void *ctx,uintptr_t cookie,struct nvg_heap32 *arg){
     (void)ctx;
-    const uint64_t command=NVG_ESC_HEAP32;
     struct nvg_heap32 response={.status=UINT32_MAX};
-    size_t length=sizeof(response);
-    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
-        arg,sizeof(*arg),NULL,NULL,&response,&length);
-    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
-        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
-        pthread_mutex_unlock(&diagnostic);return 5;
-    }
+    if(rm_escape(cookie,NVG_ESC_HEAP32,arg,&response,sizeof(response)))return 5;
     *arg=response;return 0;
 }
 static int query_gpu_info(void *ctx,uintptr_t cookie,struct nvg_rm_control *arg){
     (void)ctx;
-    const uint64_t command=NVG_ESC_RM_CONTROL;
     struct nvg_rm_control response={.status=UINT32_MAX};
-    size_t length=sizeof(response);
-    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
-        arg,sizeof(*arg),NULL,NULL,&response,&length);
-    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
-        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
-        pthread_mutex_unlock(&diagnostic);return 5;
-    }
+    if(rm_escape(cookie,NVG_ESC_RM_CONTROL,arg,&response,sizeof(response)))return 5;
     *arg=response;return 0;
 }
 static int free_root(void *ctx,uintptr_t cookie,struct nvg_rm_free *arg){
     (void)ctx;
-    const uint64_t command=NVG_ESC_RM_FREE;
     struct nvg_rm_free response={.status=UINT32_MAX};
-    size_t length=sizeof(response);
-    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
-        arg,sizeof(*arg),NULL,NULL,&response,&length);
-    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
-        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
-        pthread_mutex_unlock(&diagnostic);return 5;
-    }
+    if(rm_escape(cookie,NVG_ESC_RM_FREE,arg,&response,sizeof(response)))return 5;
     *arg=response;return 0;
 }
 static int query_caps(void *ctx,uintptr_t cookie,uint64_t *out){
     (void)ctx;
-    uint64_t word=0;uint32_t count=1;
-    kern_return_t kr=IOConnectCallScalarMethod((io_connect_t)cookie,7,NULL,0,&word,&count);
-    if(kr!=KERN_SUCCESS||count!=1){record(1,0,(uint32_t)kr);return 5;}
+    uint64_t word=0;struct rmt_fable_ctx f={0};
+    if(rmt_caps_word(&f,cookie,&word)){record(1,0,f.status);return 5;}
     *out=word;record(1,1,0);return 0;
 }
 static int query_version(void *ctx,uintptr_t cookie,struct nvg_rm_version *out){
     (void)ctx;
     /* Fixed selector and command, exact input and output structure.
      * Never forward a caller-controlled escape number or kernel pointer. */
-    const uint64_t command=NVG_ESC_CHECK_VERSION;
     struct nvg_rm_version input={.cmd=NVG_VERSION_QUERY},response={0};
-    size_t length=sizeof(response);
-    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
-        &input,sizeof(input),NULL,NULL,&response,&length);
-    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
-        pthread_mutex_lock(&diagnostic);
-        stats.last_io_status=(uint32_t)kr;
-        pthread_mutex_unlock(&diagnostic);
-        return 5;
-    }
+    if(rm_escape(cookie,NVG_ESC_CHECK_VERSION,&input,&response,sizeof(response)))return 5;
     *out=response;return 0;
 }
 static int query_card(void *ctx,uintptr_t cookie,struct nvg_rm_card *out){
     (void)ctx;
-    const uint64_t command=NVG_ESC_CARD_INFO;
     struct nvg_rm_card input={0},response={0};
-    size_t length=sizeof(response);
-    kern_return_t kr=IOConnectCallMethod((io_connect_t)cookie,1,&command,1,
-        &input,sizeof(input),NULL,NULL,&response,&length);
-    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
-        pthread_mutex_lock(&diagnostic);
-        stats.last_io_status=(uint32_t)kr;
-        pthread_mutex_unlock(&diagnostic);
-        return 5;
-    }
+    if(rm_escape(cookie,NVG_ESC_CARD_INFO,&input,&response,sizeof(response)))return 5;
     *out=response;return 0;
 }
 static void close_control(void *ctx,uintptr_t cookie){
     (void)ctx;
-    kern_return_t kr=IOServiceClose((io_connect_t)cookie);
-    record(2,kr==KERN_SUCCESS,(uint32_t)kr);
+    struct rmt_fable_ctx f={0};
+    int rc=rmt->close(&f,cookie);
+    record(2,rc==0,f.status);
 }
 static int map_escape(io_connect_t conn,uint64_t command,const void *in,void *out,size_t size){
-    size_t length=size;
-    kern_return_t kr=IOConnectCallMethod(conn,1,&command,1,in,size,NULL,NULL,out,&length);
-    if(kr==KERN_SUCCESS&&length==size)return 0;
-    pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
-    pthread_mutex_unlock(&diagnostic);return 5;
+    return rm_escape((uintptr_t)conn,(uint32_t)command,in,out,size);
 }
 static void map_error(kern_return_t kr){
     pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;pthread_mutex_unlock(&diagnostic);
+}
+/* Token mappings go through fable-v0 (RMT R5): the adapter checks the size and undoes a mapping of any other size. */
+static int token_map(uintptr_t conn,uint32_t token,uint64_t bytes,uint32_t flags,uint64_t *address,uint32_t *status){
+    struct rmt_fable_ctx f={0};
+    int rc=rmt->map(&f,conn,token,bytes,flags,address);
+    if(status)*status=f.status;
+    if(rc){if(f.status)map_error(f.status);return rc==EOPNOTSUPP?95:5;}
+    return 0;
+}
+static int token_unmap(uintptr_t conn,uint32_t token,uint64_t address,uint64_t bytes){
+    struct rmt_fable_ctx f={0};
+    if(rmt->unmap(&f,conn,token,address,bytes)){map_error(f.status);return 5;}
+    return 0;
 }
 /* The same Fable token mapping protocol used by the verified map-only
  * probe, retained across Linux ioctl/mmap/update/unmap. One token per
  * independently opened destination device. No direct MMIO access here. */
 static int persistent_end(void *ctx,uintptr_t control,uintptr_t target,uint32_t root,uint32_t sub,uint32_t memory,struct nvg_persistent_map *p,int cpu_only,uint32_t *status){
-    (void)ctx;const uint32_t token=0x80000001u;uint64_t token_arg=token;*status=0;
+    (void)ctx;const uint32_t token=0x80000001u;*status=0;
     if(p->io_live){
-        kern_return_t kr=IOConnectUnmapMemory64((io_connect_t)target,token,mach_task_self(),p->address);
-        if(kr!=KERN_SUCCESS){map_error(kr);return 5;}
+        if(token_unmap(target,token,p->address,p->bytes))return 5;
         p->io_live=0;
-        kr=IOConnectCallScalarMethod((io_connect_t)target,8,&token_arg,1,NULL,NULL);
-        if(kr!=KERN_SUCCESS){map_error(kr);return 5;}
     }
     if(!cpu_only&&p->rm_live){
         struct nvg_unmap_request q={.root=root,.device=sub,.memory=memory,.linear=p->linear,.status=UINT32_MAX},reply={.status=UINT32_MAX};
@@ -277,13 +222,13 @@ static int persistent_start(void *ctx,uintptr_t control,uintptr_t target,uint32_
         fprintf(stderr,"NVG_MAP_REPLY_ROLLBACK rc=%d status=0x%x\n",cr,cleanup_status);
         return 5;
     }
-    mach_vm_address_t addr=0;mach_vm_size_t len=0;
-    IOOptionBits options=kIOMapAnywhere|(p->request_flags==1?kIOMapReadOnly:0);
-    kern_return_t kr=IOConnectMapMemory64((io_connect_t)target,0x80000001u,mach_task_self(),&addr,&len,options);
-    fprintf(stderr,"NVG_MAP_IOKIT_REPLY kr=0x%x bytes=%llu address_present=%u\n",(unsigned)kr,(unsigned long long)len,!!addr);
-    if(kr!=KERN_SUCCESS){map_error(kr);rc=5;}
-    else{p->address=addr;p->io_live=1;uint64_t rounded=(p->bytes+4095u)&~UINT64_C(4095);
-        if(!addr||(len!=p->bytes&&len!=rounded)||addr>UINTPTR_MAX-rounded)rc=5;}
+    uint64_t addr=0;uint32_t kr=0;
+    rc=token_map(target,0x80000001u,p->bytes,RMT_MAP_PAGE_ROUNDED|(p->request_flags==1?RMT_MAP_READ_ONLY:0),&addr,&kr);
+    /* bytes = the size the adapter accepted (the request, or it rounded to 4 KiB); 0 when it refused the mapping. */
+    fprintf(stderr,"NVG_MAP_IOKIT_REPLY kr=0x%x bytes=%llu address_present=%u\n",(unsigned)kr,
+        rc?0ull:(unsigned long long)p->bytes,!!addr);
+    if(rc)rc=5;
+    else{p->address=addr;p->io_live=1;}
     if(rc){
         uint32_t cleanup_status=0;
         int cr=persistent_end(NULL,control,target,root,sub,memory,p,0,&cleanup_status);
@@ -309,12 +254,10 @@ static int memory_pass(uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memo
                        int local,uint64_t bytes,int write,int zero,struct nvg_map_result *out,struct nvg_notification *sample,uint32_t *gp_put,int map_only,const struct nvg_release_packet *packet,int packet_mode,mapped_action action,void *action_ctx){
     uintptr_t map_cookie=0;uint32_t index=0;uint64_t caps=0;
     const uint32_t token=0x80000001u;
-    uint64_t token_arg=token;
-    mach_vm_address_t addr=0;mach_vm_size_t len=0;
+    uint64_t addr=0;
     int rc=0,rm_mapped=0,io_mapped=0;
     out->phase=1;
     if((rc=open_type(local?1:0,&map_cookie)))return rc;
-    io_connect_t conn=(io_connect_t)map_cookie;
     struct nvg_map_request request={.root=root,.device=sub,.memory=memory,.length=bytes,
         .status=UINT32_MAX,.flags=local?0:1u<<15},reply={.status=UINT32_MAX};
     if((rc=query_index(NULL,map_cookie,&index)))goto done;
@@ -330,10 +273,8 @@ static int memory_pass(uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memo
     if(reply.root!=root||reply.device!=sub||reply.memory!=memory||reply.offset||
        reply.length!=bytes||reply.fd!=request.fd){rc=5;goto done;}
     out->phase=3;
-    kern_return_t kr=IOConnectMapMemory64(conn,token,mach_task_self(),&addr,&len,kIOMapAnywhere);
-    if(kr!=KERN_SUCCESS){map_error(kr);rc=5;goto done;}
+    if(token_map(map_cookie,token,bytes,0,&addr,NULL)){rc=5;goto done;}
     io_mapped=1;
-    if(!addr||len!=bytes||addr>UINTPTR_MAX-bytes){rc=5;goto done;}
     out->phase=4;
     if(action){rc=action((volatile uint8_t*)(uintptr_t)addr,action_ctx);goto done;}
     if(map_only){if(write||sample||gp_put||!local||bytes!=NVG_USERMODE_BYTES)rc=22;goto done;}
@@ -386,14 +327,7 @@ static int memory_pass(uintptr_t cookie,uint32_t root,uint32_t sub,uint32_t memo
         out->verified++;
     }
 done:
-    if(io_mapped){
-        kern_return_t kr2=IOConnectUnmapMemory64(conn,token,mach_task_self(),addr);
-        if(kr2!=KERN_SUCCESS){map_error(kr2);rc=5;}
-        else{
-            kr2=IOConnectCallScalarMethod(conn,8,&token_arg,1,NULL,NULL);
-            if(kr2!=KERN_SUCCESS){map_error(kr2);rc=5;}
-        }
-    }
+    if(io_mapped&&token_unmap(map_cookie,token,addr,bytes))rc=5;
     if(rm_mapped){
         struct nvg_unmap_request u={.root=root,.device=sub,.memory=memory,.linear=reply.linear,.status=UINT32_MAX},ur={.status=UINT32_MAX};
         int urc=map_escape((io_connect_t)cookie,NVG_ESC_UNMAP,&u,&ur,sizeof(ur));
@@ -736,19 +670,17 @@ static int native_os_event(void *ctx,uintptr_t cookie,uint32_t cmd,struct nvg_os
 static int native_event_wait(void *ctx,uintptr_t cookie,uint32_t seen,uint32_t us,uint64_t *out){
     (void)ctx;
     if(us>NVG_EVENT_WAIT_MAX_US)return 22;
-    uint64_t in[2]={seen,us},value=0;uint32_t count=1;
-    kern_return_t kr=IOConnectCallScalarMethod((io_connect_t)cookie,6,in,2,&value,&count);
-    if(kr!=KERN_SUCCESS||count!=1){
-        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
-        pthread_mutex_unlock(&diagnostic);return 5;
-    }
-    *out=value;return 0;
+    struct rmt_fable_ctx f={0};
+    uint32_t count=0,reason=0;
+    if(rmt->event_wait(&f,cookie,seen,us,&count,&reason)){io_status(f.status);return 5;}
+    *out=(uint64_t)count|((uint64_t)reason<<32);return 0;
 }
 static int start_backend(int registration,int roots){
     if(geteuid()==0)return 13;
     pthread_mutex_lock(&lifecycle);
     int rc=16;
     if(!active){
+        select_adapter();
         struct nvg_vfd_ops ops={open_control,query_caps,close_control};
         /* Caller serializes lifecycle and starts before guest activity. */
         rc=nvg_vfd_init_dma(&ops,NULL,query_version,query_card,open_device,query_index,registration?register_device:NULL,roots?alloc_root:NULL,roots?free_root:NULL,roots>=2?query_gpu_info:NULL,roots>=3?memory_roundtrip:NULL,roots==4?bind_dma:NULL,roots==4?unbind_dma:NULL);
@@ -799,4 +731,5 @@ int nvg_nvrm_stats(struct nvg_nvrm_stats *out){
     if(!out)return 22;
     memset(out,0,sizeof(*out));return 0;
 }
+const char *nvg_nvrm_adapter_name(void){return "none";}
 #endif

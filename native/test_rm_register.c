@@ -46,7 +46,20 @@ static int card(void *p,uintptr_t c,struct nvg_rm_card *out){
     (void)p;assert(c==17);out->valid=1;out->pci.vendor_id=0x10de;
     out->pci.device_id=0x2d83;out->gpu_id=0x100;return 0;
 }
-static unsigned set_notifications,mapper_allocs,mapper_frees;static uint32_t last_event_identity;static unsigned rm_event_allocs,rm_event_frees,vblank_frees_before,vblank_closes_before;
+static unsigned set_notifications,mapper_allocs,mapper_frees;
+/* NV00FE_CTRL_SUBMIT_OPERATIONS fixture (ctrl00fe.h): 56-byte operations at offset 8, processed count at 229384. */
+static unsigned mapper_submits;static uint32_t mapper_status;static unsigned char mapper_buf[229392];
+static void mop_clear(void){memset(mapper_buf,0,sizeof(mapper_buf));}
+static unsigned char *mop(unsigned k){return mapper_buf+8+56u*k;}
+static void mop_count(uint32_t n){memcpy(mapper_buf,&n,4);}
+static uint32_t mop_processed(void){uint32_t v;memcpy(&v,mapper_buf+229384,4);return v;}
+static void mop_put(unsigned k,uint32_t type,uint32_t h,uint64_t voff,uint32_t ph,uint64_t poff,uint64_t size,uint32_t flags,uint32_t kind){
+    unsigned char *o=mop(k);memset(o,0xa5,56);   /* union padding the ICD may leave uninitialised */
+    memcpy(o,&type,4);
+    if(type==1){memcpy(o+8,&h,4);memcpy(o+16,&voff,8);memcpy(o+24,&ph,4);memcpy(o+32,&poff,8);memcpy(o+40,&size,8);memcpy(o+48,&flags,4);memcpy(o+52,&kind,4);}
+    else if(type==2){memcpy(o+8,&h,4);memcpy(o+16,&voff,8);memcpy(o+24,&size,8);memcpy(o+32,&flags,4);}
+    else{memcpy(o+8,&h,4);memcpy(o+16,&voff,8);}
+}static uint32_t last_event_identity;static unsigned rm_event_allocs,rm_event_frees,vblank_frees_before,vblank_closes_before;
 static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     (void)p;assert(c==17);
     if(a->cls==NVG_RM_OS_EVENT||a->cls==NVG_RM_EVENT){
@@ -313,6 +326,12 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x400d){assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);a->status=0;return 0;}
+    if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.type==2){   /* typed sparse residency color image */
+        assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac7&&
+               (a->data.alloc.attr==0x9020004u||a->data.alloc.attr==0x9020034u)&&a->data.alloc.attr2==4&&
+               a->data.alloc.alignment==65536&&a->data.alloc.size==0x400000&&a->data.alloc.width==1024&&a->data.alloc.height==1024);
+        a->data.alloc.offset=0x14000000;a->status=0;return 0;
+    }
     if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.attr==0x1000000u){
         assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac6&&a->data.alloc.attr2==4&&
                a->data.alloc.alignment==65536&&a->data.alloc.size==0x20000);
@@ -370,6 +389,22 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
             if(q->cmd==NVG_CHANNEL_TOKEN)p->value=0xaabb;
         }
         q->status=0;return 0;
+    }
+    if(q->cmd==0xfe0101u){
+        const unsigned char *b=(const void*)(uintptr_t)q->params;uint32_t n;memcpy(&n,b,4);
+        assert(q->client==0x1234&&q->object==0xbee09000u&&q->size==229392&&n<=4096);
+        for(unsigned k=0;k<4096;k++){
+            const unsigned char *o=b+8+56u*k;uint32_t t,h,ph,f,kind,pad;uint64_t voff,poff,size;
+            memcpy(&t,o,4);memcpy(&pad,o+4,4);assert(!pad);
+            if(k>=n){for(unsigned j=0;j<56;j++)assert(!o[j]);continue;}
+            memcpy(&h,o+8,4);memcpy(&pad,o+12,4);assert(!pad);memcpy(&voff,o+16,8);
+            if(t==1){memcpy(&ph,o+24,4);memcpy(&pad,o+28,4);memcpy(&poff,o+32,8);memcpy(&size,o+40,8);memcpy(&f,o+48,4);memcpy(&kind,o+52,4);
+                assert(h==0x9ac4&&ph==1&&!pad&&!kind&&!(f&~0x8u)&&!(voff&65535u)&&!(poff&65535u)&&size==0x10000);}
+            else if(t==2){memcpy(&size,o+24,8);memcpy(&f,o+32,4);assert(h==0x9ac4&&!f&&size==0x10000);for(unsigned j=36;j<56;j++)assert(!o[j]);}
+            else{assert(t==3||t==4);assert(!h||h<16);for(unsigned j=24;j<56;j++)assert(!o[j]);}
+        }
+        uint32_t done=mapper_status?1:n;memcpy((unsigned char*)(uintptr_t)q->params+229384,&done,4);
+        mapper_submits++;q->status=mapper_status;return 0;
     }
     if(q->cmd==0xda0002u||q->cmd==0xda0006u){
         uint32_t *p=(void*)(uintptr_t)q->params;
@@ -1304,6 +1339,26 @@ int main(void){
                 struct nvg_rm_free sp2f={.root=a.object,.parent=dc.object,.object=0x9ac6};
                 assert(!nvg_guest_root_free(c,&sp2f)&&!sp2f.status);
                 puts("RM_WORKER_ICD_SPARSE_VA_FIXTURE PASS: provided-name 32MiB sparse VA in owned range, alignment/size/VASPACE/name refusal, DMA bind refused, free");
+                /* Sparse residency color images (sparse probe, 2026-12-04): TEXTURE with the surface extent,
+                 * single-sample and 4x; virtual-coverage samples, an over-limit extent, a lone width, the
+                 * extent on an untyped reservation and samples on DEPTH are refused before RM. */
+                {
+                    struct nvg_heap32 tx=sp;tx.data.alloc.memory=0x9ac7;tx.data.alloc.offset=0;tx.data.alloc.type=2;tx.data.alloc.attr=0x9020004u;
+                    tx.data.alloc.size=0x400000;tx.data.alloc.width=1024;tx.data.alloc.height=1024;
+                    struct nvg_heap32 txbad=tx;txbad.data.alloc.attr=0x9020074u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.attr=0x9020064u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.width=40000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.height=0;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.type=0;txbad.data.alloc.attr=0x9000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.type=1;txbad.data.alloc.attr=0x1160034u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&tx)&&!tx.status&&tx.data.alloc.offset==0x14000000);
+                    struct nvg_rm_free txf={.root=a.object,.parent=dc.object,.object=0x9ac7};
+                    assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
+                    struct nvg_heap32 tx4=tx;tx4.data.alloc.offset=0;tx4.data.alloc.attr=0x9020034u;
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&tx4)&&!tx4.status&&tx4.data.alloc.offset==0x14000000);
+                    assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
+                    puts("RM_WORKER_ICD_SPARSE_TEXTURE_VA_FIXTURE PASS: typed TEXTURE sparse VA with surface extent, 1 and 4 samples; virtual/16-sample, over-limit or lone extent, untyped extent and sampled DEPTH refused; free");
+                }
                 puts("RM_WORKER_ICD_VIRTUAL_ATTR2_FIXTURE PASS: owned-range 1MiB attr 0xaa800000/attr2 5 reservation and free");
             }
             for(unsigned k=0;k<3;k++){
@@ -2043,6 +2098,49 @@ int main(void){
             mapper_p[0]=0xfade1102;mapper_p[4]=0x40000;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==22);
             mapper_p[4]=0x100;mapper_a.parent=oda.object;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)==-1&&*e==22&&!mapper_allocs);
             mapper_a.parent=osa.object;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&mapper_a)&&!mapper_a.status&&mapper_allocs==1);
+            {
+                /* vkQueueBindSparse through NV00FE_CTRL_CMD_SUBMIT_OPERATIONS (sparse probe, window 2):
+                 * owned reservation and physical memory, 64 KiB pages at nonzero physical offsets, union
+                 * padding scrubbed, every operation checked before RM, RM status and processed count
+                 * returned unchanged. */
+                struct nvg_heap32 msp={.root=oroot.object,.parent=oda.object,.function=2,.vaspace=channel_va.object};
+                msp.data.alloc.owner=0x474c0000u;msp.data.alloc.memory=0x9ac4;msp.data.alloc.flags=0x40ac10d;msp.data.alloc.attr=0x9000000u;
+                msp.data.alloc.attr2=4;msp.data.alloc.size=0x2000000;msp.data.alloc.alignment=65536;
+                msp.data.alloc.range_begin=UINT64_C(0x4000000);msp.data.alloc.range_end=UINT64_C(0xdfffffffff);
+                assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_HEAP32,&msp)&&!msp.status&&msp.data.alloc.offset==0x10000000);
+                struct nvg_rm_control sub={.client=oroot.object,.object=0xfade1120,.cmd=0xfe0101,.params=(uintptr_t)mapper_buf,.size=sizeof(mapper_buf)};
+                #define MSUB_REFUSED(err) do{mop_count(n);unsigned before=mapper_submits;assert(nvg_guest_gpu_info(oc,&sub)==-1&&*e==(err)&&mapper_submits==before);}while(0)
+                uint32_t n=4;mop_clear();
+                mop_put(0,3,0,1,0,0,0,0,0);
+                mop_put(1,1,0x9ac4,0x10000,1,0x10000,0x10000,0,0);
+                mop_put(2,1,0x9ac4,0x1ff0000,1,0,0x10000,8,0);
+                mop_put(3,4,0,2,0,0,0,0,0);
+                mop_count(n);
+                assert(!nvg_guest_gpu_info(oc,&sub)&&!sub.status&&mapper_submits==1&&mop_processed()==4);
+                mop_put(1,1,0x9ac4,0x10000,1,0x20000,0x10000,0,0);MSUB_REFUSED(95);            /* past the physical allocation */
+                mop_put(1,1,0x9ac4,0x18000,1,0x10000,0x10000,0,0);MSUB_REFUSED(95);            /* off the 64 KiB grid */
+                mop_put(1,1,0x9ac4,0x2000000,1,0,0x10000,0,0);MSUB_REFUSED(95);               /* past the reservation */
+                mop_put(1,1,1,0x10000,1,0,0x10000,0,0);MSUB_REFUSED(22);                      /* not a sparse reservation */
+                mop_put(1,1,0x9ac4,0x10000,0x9ac4,0,0x10000,0,0);MSUB_REFUSED(22);            /* reservation as physical */
+                mop_put(1,1,0x9ac4,0x10000,0xdead,0,0x10000,0,0);MSUB_REFUSED(22);            /* not owned */
+                mop_put(1,1,0x9ac4,0x10000,1,0,0x10000,0x108,0);MSUB_REFUSED(95);             /* 4 KiB page size */
+                mop_put(1,1,0x9ac4,0x10000,1,0,0x10000,0,0xfe);MSUB_REFUSED(95);              /* kind override */
+                mop_put(1,0,0,0,0,0,0,0,0);MSUB_REFUSED(95);                                   /* NOP */
+                mop_put(1,5,0,0,0,0,0,0,0);MSUB_REFUSED(95);                                   /* unknown type */
+                mop_put(1,2,0x9ac4,0x10000,0,0,0x10000,1,0);MSUB_REFUSED(95);                 /* NVOS47 flags */
+                n=4097;MSUB_REFUSED(95);n=4;
+                mop_put(1,2,0x9ac4,0x10000,0,0,0x10000,0,0);
+                sub.object=0xdead;MSUB_REFUSED(22);sub.object=0xfade1120;
+                sub.size=229384;MSUB_REFUSED(95);sub.size=sizeof(mapper_buf);
+                mop_count(n);assert(!nvg_guest_gpu_info(oc,&sub)&&!sub.status&&mapper_submits==2&&mop_processed()==4);
+                mapper_status=0x55;mop_count(n);
+                assert(!nvg_guest_gpu_info(oc,&sub)&&sub.status==0x55&&mapper_submits==3&&mop_processed()==1);
+                mapper_status=0;
+                #undef MSUB_REFUSED
+                struct nvg_rm_free mspf={.root=oroot.object,.parent=oda.object,.object=0x9ac4};
+                assert(!nvg_guest_root_free(oc,&mspf)&&!mspf.status);
+                puts("RM_WORKER_MEMORY_MAPPER_SUBMIT_FIXTURE PASS: sparse binds through NV00FE submit, nonzero physical offsets, padding scrubbed, ownership/grid/range/flags/kind/type refusal before RM, RM status and processed count preserved");
+            }
             struct nvg_context_dma notifier_p={.flags=NVG_NOTIFIER_FLAGS,.memory=1,.limit=4095};
             struct nvg_rm_alloc64 notifier_a={.root=oroot.object,.parent=oda.object,.object=0xfade1103,.cls=NVG_RM_CONTEXT_DMA,.params=(uintptr_t)&notifier_p};
             notifier_p.limit=131072;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&notifier_a)==-1&&*e==22&&!notifier_allocs);

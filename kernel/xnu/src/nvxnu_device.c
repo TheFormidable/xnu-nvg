@@ -1,0 +1,737 @@
+/*
+ * XNU layer for NVIDIA's RM (K0f): the module's and each GPU's life, from the kext's start to its stop.
+ * Linux: kernel-open/nvidia/nv.c (nvidia_init_module, nv_start_device, nv_open_device, nv_stop_device, nvidia_isr)
+ * and nv-pci.c (nv_pci_probe_body, nv_pci_remove_helper). The behaviour is observed, not copied: same rm_* calls,
+ * same order, same failure unwinding, with what macOS lacks said where it is skipped.
+ *
+ * What differs from Linux, on purpose:
+ * - No request_mem_region: IOKit gives the matched IOPCIDevice to one driver, and nothing else maps BAR0 through it.
+ * - The minor number is taken before rm_init_private_state, not after, so nv_get_dev_minor is right from the start.
+ * - No BAR resizing (nv_resize_pcie_bars) and no ATS/SVA: the firmware (OpenCore) sizes the BARs on a Mac, and
+ *   macOS has no SVA. One MSI vector, no MSI-X yet (K1 measures whether the RM needs more).
+ * - primary_vga: Linux trusts the firmware's ROM-shadow flag; here the GPU is primary when the boot console's
+ *   framebuffer lies inside one of its BARs, which is how Linux's VGA arbiter picks the default device on EFI.
+ * - The interrupt is masked and the bottom-half queue drained before the vector is released, not after.
+ * - No per-device registry strings yet (NVreg_RegistryDwordsPerDevice): their only source would be boot-args (K1).
+ * - FLR is not offered: macOS gives a kext no PCIe function reset, so a requested FLR is logged and dropped.
+ */
+#include "os-interface.h"
+#include "nv.h"
+#include "nv-reg.h"
+#include "nvxnu_internal.h"
+#include "nvxnu_state.h"
+#include "nvxnu_glue.h"
+
+extern NvU32 NVreg_GpuInitOnProbe;  /* nv-reg.h table, defined in nvxnu_registry.c */
+extern NvU32 NVreg_EnableNUMA;
+extern NvU32 NVreg_ExcludeAllGpus;
+extern char *NVreg_ExcludedGpus;
+extern char *NVreg_GpuBlacklist;
+
+static void *devices_lock;            /* semaphore of 1: LOCK_NV_LINUX_DEVICES */
+static NvU8  minor_used[NVXNU_MINOR_CONTROL];
+static NvS32 num_probed_nv_devices;
+static NvS32 num_nv_devices;
+static NvBool module_ready;
+
+static void devices_take(void) { (void)os_acquire_semaphore(devices_lock); }
+static void devices_drop(void) { (void)os_release_semaphore(devices_lock); }
+
+/* --- module ------------------------------------------------------------------------------------------------- */
+
+/* nv_lock_init_locks / nv_lock_destroy_locks: the OS locks, then the RM's event locks. */
+static NvBool lock_init_locks(nvxnu_gpu_t *g)
+{
+    g->ldata_lock = os_alloc_semaphore(1);
+    g->usage_count = 0;
+    if (g->ldata_lock == NULL)
+        return NV_FALSE;
+    if (!rm_init_event_locks(NULL, &g->nv))
+        return NV_FALSE;
+    g->locks_ready = NV_TRUE;
+    return NV_TRUE;
+}
+
+static void lock_destroy_locks(nvxnu_gpu_t *g)
+{
+    if (g->locks_ready)
+        rm_destroy_event_locks(NULL, &g->nv);
+    g->locks_ready = NV_FALSE;
+    if (g->ldata_lock != NULL)
+        os_free_semaphore(g->ldata_lock);
+    g->ldata_lock = NULL;
+}
+
+int nvxnu_module_start(void)
+{
+    nvxnu_gpu_t *ctl = nvxnu_ctl_gpu();
+
+    if (module_ready)
+        return 0;
+    if (nvxnu_layer_init() != 0)  /* logging, memory, the global work queue, the capability root */
+        return -1;
+    devices_lock = os_alloc_semaphore(1);
+    if (devices_lock == NULL)
+        goto layer_exit;
+
+    if (!rm_init_rm(NULL)) {  /* reads the registry through os_registry_init */
+        nv_printf(NV_DBG_ERRORS, "NVRM: rm_init_rm() failed!\n");
+        goto lock_exit;
+    }
+
+    /* nv_module_state_init: the control device's state and locks */
+    if (nvxnu_gpu_init(ctl, NULL, NVXNU_MINOR_CONTROL) != NV_OK)
+        goto rm_exit;
+    ctl->nv.os_state = ctl;
+    if (!lock_init_locks(ctl)) {
+        lock_destroy_locks(ctl);
+        nvxnu_gpu_fini(ctl);
+        goto rm_exit;
+    }
+    os_mem_set(minor_used, 0, sizeof(minor_used));
+    num_probed_nv_devices = 0;
+    num_nv_devices = 0;
+    module_ready = NV_TRUE;
+    nv_printf(NV_DBG_ERRORS, "NVRM: loading %s\n", "NVIDIA open RM, XNU layer");
+    return 0;
+
+rm_exit:
+    rm_shutdown_rm(NULL);
+lock_exit:
+    os_free_semaphore(devices_lock);
+    devices_lock = NULL;
+layer_exit:
+    nvxnu_layer_fini();
+    return -1;
+}
+
+void nvxnu_module_stop(void)
+{
+    nvxnu_gpu_t *ctl = nvxnu_ctl_gpu();
+
+    if (!module_ready)
+        return;
+    if (num_probed_nv_devices != 0)
+        nv_printf(NV_DBG_ERRORS, "NVRM: unloading with %d device(s) still probed\n", num_probed_nv_devices);
+    module_ready = NV_FALSE;
+    lock_destroy_locks(ctl);  /* nv_module_state_exit */
+    nvxnu_gpu_fini(ctl);
+    rm_shutdown_rm(NULL);
+    os_free_semaphore(devices_lock);
+    devices_lock = NULL;
+    nvxnu_layer_fini();
+}
+
+/* --- interrupts ----------------------------------------------------------------------------------------------- */
+
+/* nvidia_isr_bh_unlocked, on the GPU's bottom-half queue. The queue has one thread, so its runs never overlap. */
+static void isr_bh_unlocked(void *data)
+{
+    nv_state_t *nv = data;
+
+    if (NV_IS_DEVICE_INACCESSIBLE(nv)) {
+        nv_printf(NV_DBG_INFO, "NVRM: GPU is lost, skipping unlocked ISR bottom half\n");
+        return;
+    }
+    rm_isr_bh_unlocked(NULL, nv);
+}
+
+/* nvidia_isr then, when the RM asks, nvidia_isr_kthread_bh. D-K13: called on the GPU's work loop with the source
+ * masked; the top half is marked as interrupt context for the RM, the bottom half runs as Linux's threaded handler,
+ * which may sleep. */
+static void gpu_interrupt(void *arg)
+{
+    nvxnu_gpu_t *g = arg;
+    nv_state_t *nv = &g->nv;
+    NvU32 need_bh = 0, faults = 0;
+    NvBool handled;
+
+    nvxnu_kpi_isr_enter();
+    (void)rm_gpu_handle_mmu_faults(NULL, nv, &faults);
+    handled = rm_isr(NULL, nv, &need_bh);
+    nvxnu_kpi_isr_exit();
+
+    g->irq_total++;
+    if (!handled && faults == 0)
+        g->irq_unhandled++;
+
+    if (need_bh) {
+        if (NV_IS_DEVICE_INACCESSIBLE(nv))
+            nv_printf(NV_DBG_INFO, "NVRM: GPU is lost, skipping ISR bottom half\n");
+        else
+            rm_isr_bh(NULL, nv);
+    } else if (faults != 0) {
+        (void)nvxnu_workq_schedule(g->bh_q, &g->bh_item);  /* takes the GPU lock: not on the work loop */
+    }
+}
+
+static void release_irq(nvxnu_gpu_t *g)
+{
+    if (g->irq != NULL)
+        nvxnu_kpi_irq_disable(g->irq);  /* waits for a running handler */
+    if (g->bh_q != NULL) {
+        nvxnu_workq_destroy(g->bh_q);  /* runs what is queued, then stops */
+        g->bh_q = NULL;
+    }
+    if (g->irq != NULL) {
+        nvxnu_kpi_irq_detach(g->irq);
+        g->irq = NULL;
+    }
+    g->nv.flags &= ~NV_FLAG_USES_MSI;
+}
+
+/* nv.c: the RM asks for an FLR (NV_FLAG_TRIGGER_FLR, GB10B and GB10C only in 620.70.06) after a failed start or a
+ * shutdown, and the OS layer resets the function. */
+static void trigger_flr_if_requested(nvxnu_gpu_t *g)
+{
+    nv_state_t *nv = &g->nv;
+
+    if (nv->flags & NV_FLAG_TRIGGER_FLR) {
+        if (g->os_device != NULL) {
+            nv_printf(NV_DBG_INFO, "NVRM: Trigger FLR!\n");
+            os_pci_trigger_flr(g->os_device);
+        } else {
+            nv_printf(NV_DBG_ERRORS, "NVRM: FLR not supported by the device!\n");
+        }
+        nv->flags &= ~NV_FLAG_TRIGGER_FLR;
+    }
+}
+
+/* K1 (D-K25): on the first K1 boot a start failed after the GSP-RM had booted, and RmShutdownAdapter, which unloads
+ * the GSP only after GPU state init (gpuStateDestroy), left WPR2 up: every later open in that boot failed with
+ * "unexpected WPR2 already up" until a reboot. Linux behaves the same, and only resets the function when the RM asks.
+ * xnvgflr=1 (K1 boots only) asks for it after every failed rm_init_adapter, so the next open finds the GPU reset:
+ * nvxnu_kpi_k1_flr_on_failure, read in start_device below. */
+
+/* --- start and stop: rm_init_adapter and its interrupt ------------------------------------------------------- */
+
+static int start_device(nvxnu_gpu_t *g)
+{
+    nv_state_t *nv = &g->nv;
+    NvBool persistent = (nv->flags & NV_FLAG_PERSISTENT_SW_STATE) ? NV_TRUE : NV_FALSE;
+    NvU32 msi_config = 0;
+    int is_msi = 0;
+    int rc;
+
+    if (nv->pci_info.device_id == 0) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: open of non-existent GPU with minor number %u\n", g->minor);
+        return -NVXNU_ENXIO;
+    }
+    if (rm_ref_dynamic_power(NULL, nv, persistent ? NV_DYNAMIC_PM_FINE : NV_DYNAMIC_PM_COARSE) != NV_OK)
+        return -NVXNU_EINVAL;
+
+    if (!persistent) {
+        (void)rm_read_registry_dword(NULL, nv, NV_REG_ENABLE_MSI, &msi_config);
+        g->bh_item.fn = isr_bh_unlocked;
+        g->bh_item.data = nv;
+        g->bh_item.pending = 0;
+        g->bh_q = nvxnu_workq_create();
+        if (g->bh_q == NULL) {
+            rc = -NVXNU_EIO;
+            goto failed;
+        }
+        g->irq = nvxnu_kpi_irq_attach(g->os_device, msi_config == 1, gpu_interrupt, g, &is_msi);
+        if (g->irq == NULL) {
+            NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "No interrupts of any type are available. Cannot use this GPU.\n");
+            rc = -NVXNU_EIO;
+            goto failed;
+        }
+        if (is_msi)
+            nv->flags |= NV_FLAG_USES_MSI;
+        nvxnu_kpi_irq_enable(g->irq);
+    }
+
+    nvxnu_kpi_crumb("gpu-init", (long long)nv->pci_info.device_id);  /* K1: before the GSP is booted */
+    if (!rm_init_adapter(NULL, nv)) {
+        NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "rm_init_adapter failed, device minor number %u\n", g->minor);
+        nvxnu_kpi_crumb("gpu-init-failed", g->minor);
+        if (nvxnu_kpi_k1_flr_on_failure())
+            nv->flags |= NV_FLAG_TRIGGER_FLR;
+        rc = -NVXNU_EIO;
+        goto failed;
+    }
+    nvxnu_kpi_crumb("gpu-init-ok", g->minor);
+    (void)rm_get_gpu_uuid_raw(NULL, nv);  /* cache the UUID for later callers */
+    nv->flags |= NV_FLAG_INITIALIZED;
+    rm_request_dnotifier_state(NULL, nv);
+    rm_unref_dynamic_power(NULL, nv, NV_DYNAMIC_PM_FINE);  /* balanced at the start of stop_device */
+    return 0;
+
+failed:
+    if (!persistent)
+        release_irq(g);
+    trigger_flr_if_requested(g);
+    rm_unref_dynamic_power(NULL, nv, persistent ? NV_DYNAMIC_PM_FINE : NV_DYNAMIC_PM_COARSE);
+    return rc;
+}
+
+/* nv_shutdown_adapter */
+static void shutdown_adapter(nvxnu_gpu_t *g)
+{
+    rm_disable_adapter(NULL, &g->nv);
+    release_irq(g);
+    rm_shutdown_adapter(NULL, &g->nv);
+    trigger_flr_if_requested(g);
+}
+
+static void stop_device(nvxnu_gpu_t *g)
+{
+    nv_state_t *nv = &g->nv;
+
+    if (!(nv->flags & NV_FLAG_INITIALIZED))
+        return;  /* start failed, the GPU was excluded, or it was never opened */
+    nvxnu_kpi_crumb("gpu-stop", g->minor);
+    rm_ref_dynamic_power(NULL, nv, NV_DYNAMIC_PM_FINE);
+    if (!nv->removed) {
+        if (nv->flags & NV_FLAG_PERSISTENT_SW_STATE)
+            rm_disable_adapter(NULL, nv);
+        else
+            shutdown_adapter(g);
+    }
+    nv->flags &= ~NV_FLAG_INITIALIZED;
+    rm_unref_dynamic_power(NULL, nv,
+                           (nv->flags & NV_FLAG_PERSISTENT_SW_STATE) ? NV_DYNAMIC_PM_FINE : NV_DYNAMIC_PM_COARSE);
+}
+
+/* --- probe and remove ------------------------------------------------------------------------------------------- */
+
+static NvBool bar_valid(const struct nvxnu_pci_bar *b)
+{
+    return (b->phys != 0 && b->size != 0) ? NV_TRUE : NV_FALSE;
+}
+
+static NvBool bar_is_memory(const struct nvxnu_pci_bar *b)
+{
+    return (bar_valid(b) && !(b->flags & NVXNU_BAR_IO)) ? NV_TRUE : NV_FALSE;
+}
+
+/* nv_pci_validate_bars: the upper half of a 64-bit prefetchable BAR looks empty, and that is fine. */
+static NvBool validate_bars(const struct nvxnu_pci_info *pi, NvBool only_bar0)
+{
+    unsigned int i, j;
+    NvBool last_bar_64bit = NV_FALSE;
+
+    for (i = 0, j = 0; i < NVRM_PCICFG_NUM_BARS && j < NV_GPU_NUM_BARS; i++) {
+        const struct nvxnu_pci_bar *b = &pi->bar[i];
+
+        if (bar_valid(b)) {
+            if ((b->flags & NVXNU_BAR_64) && (b->flags & NVXNU_BAR_PREFETCH))
+                last_bar_64bit = NV_TRUE;
+            j++;
+            if (only_bar0)
+                return NV_TRUE;
+            continue;
+        }
+        if (last_bar_64bit) {
+            last_bar_64bit = NV_FALSE;
+            continue;
+        }
+        nv_printf(NV_DBG_ERRORS,
+                  "NVRM: This PCI I/O region assigned to your NVIDIA device is invalid:\n"
+                  "NVRM: BAR%u is %lluM @ 0x%llx (PCI:%04x:%02x:%02x.%x)\n", i, b->size >> 20, b->phys,
+                  pi->domain, pi->bus, pi->slot, pi->function);
+        return NV_FALSE;
+    }
+    return NV_TRUE;
+}
+
+static int minor_assign(nvxnu_gpu_t *g)
+{
+    NvU32 m;
+
+    for (m = 0; m < NVXNU_MINOR_CONTROL; m++) {
+        if (!minor_used[m]) {
+            minor_used[m] = 1;
+            g->minor = m;
+            return 0;
+        }
+    }
+    return -1;
+}
+
+static void minor_release(nvxnu_gpu_t *g)
+{
+    if (g->minor < NVXNU_MINOR_CONTROL)
+        minor_used[g->minor] = 0;
+}
+
+/* nv_set_init_on_probe */
+static NvBool init_on_probe_policy(nv_state_t *nv)
+{
+    const char *reason = NULL;
+
+    switch (NVreg_GpuInitOnProbe) {
+    case NV_GPU_INIT_ON_PROBE_FORCE_OFF:
+        return NV_FALSE;
+    case NV_GPU_INIT_ON_PROBE_FORCE_ON:
+        return NV_TRUE;
+    case NV_GPU_INIT_ON_PROBE_AUTO:
+        if (nv->is_tegra_pci_igpu)
+            reason = "Tegra PCI iGPU";
+        else if (NVreg_EnableNUMA)
+            reason = "NUMA platform";
+        else if (os_cc_enabled)
+            reason = "confidential computing enabled";
+        if (reason != NULL) {
+            NV_DEV_PRINTF(NV_DBG_INFO, nv, "Init-on-probe: disabled (AUTO: %s)\n", reason);
+            return NV_FALSE;
+        }
+        return NV_TRUE;
+    default:
+        NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "Init-on-probe: invalid NVreg_GpuInitOnProbe=%u; falling back to disabled\n",
+                      NVreg_GpuInitOnProbe);
+        return NV_FALSE;
+    }
+}
+
+/* nv_is_uuid_in_gpu_exclusion_list: a comma-separated list of exact "GPU-..." UUIDs; ExcludedGpus wins over the
+ * older GpuBlacklist. */
+static NvBool uuid_in_exclusion_list(const char *uuid)
+{
+    const char *input = NVreg_ExcludedGpus != NULL ? NVreg_ExcludedGpus : NVreg_GpuBlacklist;
+    char *list, *tok, *p;
+    NvBool found = NV_FALSE;
+
+    if (input == NULL || (list = rm_remove_spaces(input)) == NULL)
+        return NV_FALSE;
+    for (tok = p = list; !found; p++) {
+        if (*p == ',' || *p == '\0') {
+            NvBool last = (*p == '\0') ? NV_TRUE : NV_FALSE;
+
+            *p = '\0';
+            found = (os_string_compare(tok, uuid) == 0) ? NV_TRUE : NV_FALSE;
+            if (last)
+                break;
+            tok = p + 1;
+        }
+    }
+    os_free_mem(list);
+    return found;
+}
+
+/* nv_check_and_exclude_gpu */
+static void check_and_exclude_gpu(nv_state_t *nv)
+{
+    char *uuid;
+
+    if (NVreg_ExcludeAllGpus) {
+        NV_DEV_PRINTF(NV_DBG_INFO, nv, "Excluding all GPUs as requested\n");
+        nv->flags |= NV_FLAG_EXCLUDE;
+        return;
+    }
+    uuid = rm_get_gpu_uuid(NULL, nv);
+    if (uuid == NULL) {
+        NV_DEV_PRINTF(NV_DBG_INFO, nv, "Unable to read UUID");
+        return;
+    }
+    if (uuid_in_exclusion_list(uuid)) {
+        NV_STATUS st = rm_exclude_adapter(NULL, nv);
+
+        if (st != NV_OK) {
+            NV_DEV_PRINTF_STATUS(NV_DBG_ERRORS, nv, st, "Failed to exclude GPU %s", uuid);
+        } else {
+            nv->flags |= NV_FLAG_EXCLUDE;
+            NV_DEV_PRINTF(NV_DBG_INFO, nv, "Excluded GPU %s successfully\n", uuid);
+        }
+    }
+    os_free_mem(uuid);
+}
+
+static NvBool console_in_bars(const struct nvxnu_pci_info *pi)
+{
+    unsigned long long phys;
+    unsigned int w, h, d, p, i;
+
+    if (!nvxnu_kpi_boot_console(&phys, &w, &h, &d, &p))
+        return NV_FALSE;
+    for (i = 0; i < NVRM_PCICFG_NUM_BARS; i++) {
+        const struct nvxnu_pci_bar *b = &pi->bar[i];
+
+        if (bar_is_memory(b) && phys >= b->phys && phys - b->phys < b->size)
+            return NV_TRUE;
+    }
+    return NV_FALSE;
+}
+
+void *nvxnu_device_probe(void *os_device)
+{
+    struct nvxnu_pci_info pi;
+    nvxnu_gpu_t *g = NULL;
+    nv_state_t *nv;
+    unsigned int i, j;
+    NvBool enabled = NV_FALSE, minor_taken = NV_FALSE, gpu_ready = NV_FALSE;
+
+    if (!module_ready || !nvxnu_may_sleep() || nvxnu_kpi_pci_info(os_device, &pi) != 0)
+        return NULL;
+    nv_printf(NV_DBG_SETUP, "NVRM: probing 0x%x 0x%x, class 0x%x\n", pi.vendor, pi.device, pi.class_code);
+
+    if (!rm_wait_for_bar_firewall(NULL, pi.domain, (NvU8)pi.bus, (NvU8)pi.slot, (NvU8)pi.function, pi.device,
+                                  pi.subsystem_device)) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: failed to wait for bar firewall to lower\n");
+        return NULL;
+    }
+    if (!rm_is_supported_pci_device((pi.class_code >> 16) & 0xff, (pi.class_code >> 8) & 0xff, pi.vendor, pi.device,
+                                    pi.subsystem_vendor, pi.subsystem_device, NV_FALSE)) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: ignoring the legacy GPU %04x:%02x:%02x.%x\n", pi.domain, pi.bus, pi.slot,
+                  pi.function);
+        return NULL;
+    }
+    num_probed_nv_devices++;
+
+    if (nvxnu_kpi_pci_enable(os_device) != 0) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: pci_enable_device failed, aborting\n");
+        goto failed;
+    }
+    enabled = NV_TRUE;
+    if (pi.irq_line == 0 && !pi.has_msix && !pi.has_msi) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: Can't find an IRQ for your NVIDIA card!\n");
+        goto failed;
+    }
+    if (!validate_bars(&pi, NV_TRUE))
+        goto failed;
+
+    if (os_alloc_mem((void **)&g, sizeof(*g)) != NV_OK) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: failed to allocate memory\n");
+        g = NULL;
+        goto failed;
+    }
+    os_mem_set(g, 0, sizeof(*g));
+    nv = &g->nv;
+    os_mem_copy(nv->cached_gpu_info.vbios_version, "??.??.??.??.??", 15);
+
+    for (i = 0; i < NVRM_PCICFG_NUM_BARS; i++) {
+        if (bar_is_memory(&pi.bar[i])) {
+            nv->bars[NV_GPU_BAR_INDEX_REGS].offset = NVRM_PCICFG_BAR_OFFSET(i);
+            nv->bars[NV_GPU_BAR_INDEX_REGS].cpu_address = pi.bar[i].phys;
+            nv->bars[NV_GPU_BAR_INDEX_REGS].size = pi.bar[i].size;
+            break;
+        }
+    }
+    nv->regs = &nv->bars[NV_GPU_BAR_INDEX_REGS];
+
+    devices_take();
+    if (minor_assign(g) != 0) {
+        devices_drop();
+        goto failed;
+    }
+    devices_drop();
+    minor_taken = NV_TRUE;
+    if (nvxnu_gpu_init(g, os_device, g->minor) != NV_OK)  /* 32-bit DMA until the RM sets its width */
+        goto failed;
+    gpu_ready = NV_TRUE;
+
+    nv->pci_info.vendor_id = pi.vendor;
+    nv->pci_info.device_id = pi.device;
+    nv->subsystem_id = pi.subsystem_device;
+    nv->subsystem_vendor = pi.subsystem_vendor;
+    nv->os_state = g;
+    nv->pci_info.domain = pi.domain;
+    nv->pci_info.bus = (NvU8)pi.bus;
+    nv->pci_info.slot = (NvU8)pi.slot;
+    nv->pci_info.function = (NvU8)pi.function;
+    nv->handle = os_device;
+
+    if (!lock_init_locks(g))
+        goto err_not_supported;
+    if (rm_is_supported_device(NULL, nv) != NV_OK)
+        goto err_not_supported;
+    if (!rm_init_private_state(NULL, nv)) {
+        NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "rm_init_private_state() failed!\n");
+        goto err_not_supported;
+    }
+    if (!nv->is_tegra_pci_igpu && !validate_bars(&pi, NV_FALSE))
+        goto err_zero_dev;
+
+    if (!nv->is_tegra_pci_igpu) {
+        for (i = 0, j = 0; i < NVRM_PCICFG_NUM_BARS && j < NV_GPU_NUM_BARS; i++) {
+            if (j == NV_GPU_BAR_INDEX_REGS) {
+                j++;
+                continue;
+            }
+            if (bar_is_memory(&pi.bar[i])) {
+                nv->bars[j].offset = NVRM_PCICFG_BAR_OFFSET(i);
+                nv->bars[j].cpu_address = pi.bar[i].phys;
+                nv->bars[j].size = pi.bar[i].size;
+                j++;
+            }
+        }
+    }
+    nv->fb = &nv->bars[NV_GPU_BAR_INDEX_FB];
+    nv->interrupt_line = pi.irq_line;
+    nv->ats_support = NV_FALSE;
+
+    nvxnu_kpi_pci_set_master(os_device, 1);
+    nv->primary_vga = console_in_bars(&pi);
+
+    if (NV_IS_DEVICE_INACCESSIBLE(nv)) {
+        NV_DEV_PRINTF(NV_DBG_INFO, nv, "GPU is lost, skipping nv_pci_probe\n");
+        goto err_zero_dev;
+    }
+    nv->cpu_numa_node_id = -1;  /* NUMA_NO_NODE */
+    g->init_on_probe = init_on_probe_policy(nv);
+
+    nv_printf(NV_DBG_INFO, "NVRM: PCI:%04x:%02x:%02x.%x (%04x:%04x): BAR0 @ 0x%llx (%lluMB)\n", pi.domain, pi.bus,
+              pi.slot, pi.function, pi.vendor, pi.device, nv->regs->cpu_address, nv->regs->size >> 20);
+    nv_printf(NV_DBG_INFO, "NVRM: PCI:%04x:%02x:%02x.%x (%04x:%04x): BAR1 @ 0x%llx (%lluMB)\n", pi.domain, pi.bus,
+              pi.slot, pi.function, pi.vendor, pi.device, nv->fb->cpu_address, nv->fb->size >> 20);
+    num_nv_devices++;
+
+    rm_init_dynamic_power_management(NULL, nv, NV_FALSE);  /* no ACPI power resources (_PR3) without ACPI */
+    (void)rm_get_gpu_uuid_raw(NULL, nv);
+    rm_set_rm_firmware_requested(NULL, nv);
+    check_and_exclude_gpu(nv);
+
+    if (g->init_on_probe && !(nv->flags & NV_FLAG_EXCLUDE)) {
+        int rc = start_device(g);
+
+        if (rc != 0)  /* the device stays registered, as on Linux, and opens report the failure */
+            nv_printf(NV_DBG_ERRORS, "NVRM: GPU %04x:%02x:%02x.%x init failed during probe (ret=%d).\n", pi.domain,
+                      pi.bus, pi.slot, pi.function, rc);
+    }
+
+    /* Listed only once complete; nothing after the notification may fail. */
+    nvxnu_gpu_publish(g);
+    rm_notify_gpu_addition(NULL, nv);
+    nvxnu_modeset_probe(g);  /* NVGDisplay, when it has registered (nv-pci.c: nvidia_modeset_probe) */
+    rm_enable_dynamic_power_management(NULL, nv);  /* last: from here the GPU may be powered down */
+    return g;
+
+err_zero_dev:
+    rm_free_private_state(NULL, nv);
+err_not_supported:
+    lock_destroy_locks(g);
+failed:
+    if (gpu_ready)
+        nvxnu_gpu_fini(g);
+    if (minor_taken) {
+        devices_take();
+        minor_release(g);
+        devices_drop();
+    }
+    if (enabled)
+        nvxnu_kpi_pci_set_master(os_device, 0);  /* NV_PCI_DISABLE_DEVICE keeps memory decoding on */
+    if (g != NULL)
+        os_free_mem(g);
+    num_probed_nv_devices--;
+    return NULL;
+}
+
+void nvxnu_device_remove(void *device)
+{
+    nvxnu_gpu_t *g = device;
+    nv_state_t *nv;
+
+    if (g == NULL)
+        return;
+    nv = &g->nv;
+    nv_printf(NV_DBG_SETUP, "NVRM: removing GPU %04x:%02x:%02x.%x\n", nv->pci_info.domain, nv->pci_info.bus,
+              nv->pci_info.slot, nv->pci_info.function);
+
+    nvxnu_modeset_remove(nv->gpu_id);  /* before the device lock, as nv-pci.c calls nvidia_modeset_remove */
+    devices_take();
+    (void)os_acquire_semaphore(g->ldata_lock);
+    nvxnu_gpu_unpublish(g);
+    rm_notify_gpu_removal(NULL, nv);
+
+    if (g->usage_count != 0 && !nv->is_external_gpu) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: Attempting to remove device %04x:%02x:%02x.%x with non-zero usage count!\n",
+                  nv->pci_info.domain, nv->pci_info.bus, nv->pci_info.slot, nv->pci_info.function);
+        while (g->usage_count != 0) {  /* the user client closes its connections when its process goes */
+            (void)os_release_semaphore(g->ldata_lock);
+            devices_drop();
+            (void)os_delay(500);
+            devices_take();
+            (void)os_acquire_semaphore(g->ldata_lock);
+        }
+        nv_printf(NV_DBG_ERRORS, "NVRM: Continuing with GPU removal for device %04x:%02x:%02x.%x\n",
+                  nv->pci_info.domain, nv->pci_info.bus, nv->pci_info.slot, nv->pci_info.function);
+    }
+
+    rm_check_for_gpu_surprise_removal(NULL, nv);
+    stop_device(g);
+    rm_cleanup_dynamic_power_management(NULL, nv);
+    minor_release(g);
+    nv->removed = NV_TRUE;
+    devices_drop();
+
+    if ((nv->flags & NV_FLAG_PERSISTENT_SW_STATE) || (nv->flags & NV_FLAG_INITIALIZED)) {
+        if (nv->flags & NV_FLAG_PERSISTENT_SW_STATE)
+            rm_disable_gpu_state_persistence(NULL, nv);
+        shutdown_adapter(g);
+    }
+
+    if (g->usage_count == 0 && g->locks_ready) {  /* nv_lock_destroy_locks: the RM's event locks */
+        rm_destroy_event_locks(NULL, nv);
+        g->locks_ready = NV_FALSE;
+    }
+    num_probed_nv_devices--;
+    rm_i2c_remove_adapters(NULL, nv);
+    rm_free_private_state(NULL, nv);
+    num_nv_devices--;
+
+    /* The wait above leaves no opens, except for an external GPU, which Linux also leaves to its last close. */
+    if (g->usage_count == 0) {
+        (void)os_release_semaphore(g->ldata_lock);
+        lock_destroy_locks(g);  /* only the semaphore is left */
+        nvxnu_kpi_pci_set_master(g->os_device, 0);
+        nvxnu_gpu_fini(g);
+        os_free_mem(g);
+    } else {
+        (void)os_release_semaphore(g->ldata_lock);
+    }
+}
+
+/* --- open and close --------------------------------------------------------------------------------------------- */
+
+/* nv_open_device, under ldata_lock. */
+int nvxnu_device_open(void *device)
+{
+    nvxnu_gpu_t *g = device;
+    nv_state_t *nv;
+    int rc = 0;
+
+    if (g == NULL)
+        return 0;  /* the control device needs no start */
+    nv = &g->nv;
+    (void)os_acquire_semaphore(g->ldata_lock);
+    if (nv->flags & NV_FLAG_EXCLUDE) {
+        NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "open() not permitted for excluded GPU\n");
+        rc = -NVXNU_EPERM;
+    } else if (NV_IS_DEVICE_INACCESSIBLE(nv) || nv->removed) {
+        NV_DEV_PRINTF(NV_DBG_INFO, nv, "Device in removal process\n");
+        rc = -NVXNU_ENODEV;
+    } else if (!(nv->flags & NV_FLAG_INITIALIZED)) {
+        if (g->init_on_probe) {
+            NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "GPU failed probe-time init, open returning -EIO\n");
+            rc = -NVXNU_EIO;
+        } else if (g->usage_count != 0) {
+            NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "Minor device %u is referenced without being open!\n", g->minor);
+            rc = -NVXNU_EBUSY;
+        } else {
+            rc = start_device(g);
+        }
+    } else if (rm_is_device_sequestered(NULL, nv)) {
+        NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "Device is currently unavailable\n");
+        rc = -NVXNU_EBUSY;
+    }
+    if (rc == 0)
+        g->usage_count++;
+    (void)os_release_semaphore(g->ldata_lock);
+    return rc;
+}
+
+/* nv_close_device: the last close stops the device unless it was started at probe. */
+void nvxnu_device_close(void *device)
+{
+    nvxnu_gpu_t *g = device;
+
+    if (g == NULL)
+        return;
+    (void)os_acquire_semaphore(g->ldata_lock);
+    if (g->usage_count == 0) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: Attempting to close unopened minor device %u!\n", g->minor);
+    } else if (--g->usage_count == 0 && !g->init_on_probe) {
+        stop_device(g);
+    }
+    (void)os_release_semaphore(g->ldata_lock);
+}
