@@ -24,6 +24,22 @@ int  nvgd_gpu_id_for_os_device(void *os_device, unsigned int *gpu_id);
 /* The NVKMS/KAPI version this layer was built from ("620.70.06"), for the nub's nvg-kapi-version property. */
 const char *nvgd_kapi_version(void);
 
+/* D-D14: the firmware console back on screen through NVKMS's console restore (nvgd_console.c). Called from the
+ * nub's start once its gpu_id is known; the work (open the GPU, grab and release modeset ownership) runs on the
+ * console thread. Returns the state now: */
+#define NVGD_CONSOLE_OFF      0   /* nvgd_console=0, or the module is not started */
+#define NVGD_CONSOLE_PENDING  1   /* queued or running */
+#define NVGD_CONSOLE_RESTORED 2   /* ownership released: NVKMS ran its console restore */
+#define NVGD_CONSOLE_FAILED   3   /* allocateDevice or grabOwnership failed (logged) */
+int nvgd_console_start(unsigned int gpu_id);
+int nvgd_console_state(unsigned int gpu_id);
+
+/* D-D15: every line the layer logs is also kept in a 32 KiB ring, for the nub's nvg-log property. init and fini at
+ * kext start and stop; copy gives the newest bytes, NUL-terminated, and returns their count. */
+void         nvgd_log_init(void);
+void         nvgd_log_fini(void);
+unsigned int nvgd_log_copy(char *buf, unsigned int size);
+
 /* Counters for K1/D2 diagnostics. */
 struct nvgd_stats {
     unsigned long long timers_queued;      /* items run on the NVKMS worker for timers */

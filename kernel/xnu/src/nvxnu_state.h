@@ -42,6 +42,7 @@ typedef struct nvxnu_gpu {
     struct os_work_queue *bh_q; /* the unlocked bottom half's queue (nvl->bottom_half_q) */
     nvxnu_work_t bh_item;
     NvU64      irq_total, irq_unhandled;  /* counters for K1 */
+    NvBool     gsp_fw_given;    /* D-K27: nv_get_firmware handed the RM a GSP image during the current start */
 } nvxnu_gpu_t;
 
 typedef struct nvxnu_event_node {

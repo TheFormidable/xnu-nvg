@@ -35,6 +35,9 @@ sum() { echo "$*" | tee -a "$D/summary.txt"; }
 kmutil showloaded --list-only 2>/dev/null | grep -iE 'xnu-nvg|nvrm|nvaccel|nvgfb|nmdrm|nvidia' > "$D/kexts.txt" || true
 ioreg -r -l -w0 -c NVGDisplayDevice > "$D/ioreg-nvgdisplay.txt" 2>&1
 ioreg -r -l -w0 -c XnuNvgRM -d 1 > "$D/ioreg-nvgrm.txt" 2>&1
+# D-D15: the layer's own log ring (nvg-log), independent of the unified log
+ioreg -r -a -c NVGDisplayDevice > "$D/ioreg-nvgdisplay.plist" 2>/dev/null
+plutil -extract 0.nvg-log raw -o "$D/nvgdisplay-ring.log" "$D/ioreg-nvgdisplay.plist" 2>/dev/null || : > "$D/nvgdisplay-ring.log"
 ioreg -r -l -w0 -c NVGFramebuffer > "$D/ioreg-nvgfb.txt" 2>&1
 log show --last boot --style compact --predicate \
   'eventMessage CONTAINS "nvidia-modeset:" OR eventMessage CONTAINS "NVGDisplay" OR eventMessage CONTAINS "NVGFB:"' \
@@ -48,7 +51,10 @@ grep -q 'com.theformidable.xnu-nvg.NVGDisplay' "$D/kexts.txt" && sum "D2.1 NVGDi
 if grep -q 'NVKMS did not start' "$D/display.log"; then sum "D2.2 NVKMS started: NO"
 elif grep -q 'NVGDisplayDevice' "$D/ioreg-nvgdisplay.txt"; then sum "D2.2 NVKMS started: yes"
 else sum "D2.2 NVKMS started: unknown (no nub, no failure line)"; fi
-sum "D2.3 nub: gpu-id $(prop nvg-gpu-id) kapi $(prop nvg-kapi-version) abi $(prop nvg-display-abi)"
+sum "D2.3 nub: gpu-id $(prop nvg-gpu-id) kapi $(prop nvg-kapi-version) abi $(prop nvg-display-abi) console-at-start $(prop nvg-console) (0 off, 1 pending, 2 restored, 3 failed)"
+sum "D2.3b console (D-D14), from nvg-log: $(grep -E 'console \(GPU' "$D/nvgdisplay-ring.log" | tail -3 | sed -E 's/.*console \(GPU/(GPU/' | tr '\n' ' ')"
+sum "D2.3c nvg-log (nvgdisplay-ring.log): $(wc -l < "$D/nvgdisplay-ring.log" | tr -d ' ') lines, ERROR $(grep -c 'ERROR' "$D/nvgdisplay-ring.log"), WARNING $(grep -c 'WARNING' "$D/nvgdisplay-ring.log")"
+grep -E 'ERROR|WARNING' "$D/nvgdisplay-ring.log" | head -15 | sed 's/^/     /' | tee -a "$D/summary.txt"
 grep -q 'no NVGRM GPU' "$D/display.log" && sum "     nub refused: $(grep 'no NVGRM GPU' "$D/display.log" | head -1)"
 sum "D2.4 NVKMS lines $(grep -c 'nvidia-modeset:' "$D/display.log"), ERROR $(grep -c 'nvidia-modeset: ERROR' "$D/display.log"), WARNING $(grep -c 'nvidia-modeset: WARNING' "$D/display.log")"
 grep -E 'nvidia-modeset: (ERROR|WARNING)' "$D/display.log" | head -10 | sed 's/^/     /' | tee -a "$D/summary.txt"

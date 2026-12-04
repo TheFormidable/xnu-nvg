@@ -23,6 +23,7 @@
 #include "nv.h"
 #include "nv-firmware.h"
 #include "nvxnu_internal.h"
+#include "nvxnu_state.h"
 
 /* What NVIDIA's 620.70.06 package ships under firmware/ (measured from the .run, 2026-12-04). */
 static const struct nvxnu_fw_file nvxnu_fw_files[] = {
@@ -69,7 +70,6 @@ const void *NV_API_CALL nv_get_firmware(nv_state_t *nv, nv_firmware_type_t fw_ty
     void *h = NULL;
     int err;
 
-    (void)nv;
     if (name[0] == 0)
         return NULL;
     if (!nvxnu_may_sleep()) {  /* request_firmware sleeps; the RM only asks from thread context */
@@ -99,6 +99,9 @@ const void *NV_API_CALL nv_get_firmware(nv_state_t *nv, nv_firmware_type_t fw_ty
     }
     nv_printf(NV_DBG_INFO, "NVRM: firmware %s: %u bytes, NVIDIA 620.70.06\n", name, size);
     nvxnu_kpi_crumb("fw-ok", (long long)size);
+    /* RmFetchGspRmImages asks for the GSP image, then the ucodes; with both, the start goes on to boot the GSP-RM. */
+    if (nv != NULL && fw_type == NV_FIRMWARE_TYPE_UCODES)
+        ((nvxnu_gpu_t *)nv)->gsp_fw_given = NV_TRUE;  /* nv_state_t is nvxnu_gpu_t's first member */
     *fw_buf = data;
     *fw_size = size;
     return h;

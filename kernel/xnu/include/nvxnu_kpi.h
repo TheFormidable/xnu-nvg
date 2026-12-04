@@ -17,6 +17,7 @@ int  nvxnu_kpi_set_interrupts(int enable);  /* returns the previous state, 0 or 
 int  nvxnu_kpi_thread_in_isr(void);         /* the calling thread is inside rm_isr/rm_isr_bh (D-K13) */
 void nvxnu_kpi_isr_enter(void);
 void nvxnu_kpi_isr_exit(void);
+int   nvxnu_kpi_isr_slot(void);  /* D-K38: 0..7 while the calling thread is inside rm_isr, -1 otherwise */
 /* A thread-context section the RM must see as atomic, as Linux runs it in softirq (timer callbacks). */
 int  nvxnu_kpi_thread_in_atomic(void);
 void nvxnu_kpi_atomic_enter(void);
@@ -155,6 +156,14 @@ void  nvxnu_kpi_pci_set_master(void *os_device, int on);      /* bus mastering *
  * the saved configuration. 0 done; -1 the function has no FLR capability; -2 it did not come back within 1 s (the
  * configuration is restored anyway). Thread context, no interrupt attached. */
 int   nvxnu_kpi_pci_flr(void *os_device);
+/* D-K32: the PCI-to-PCI bridge (its IOPCIDevice) the device sits behind, NULL when none; and how many memory ranges
+ * of other PCI devices overlap [base, base + size) (0: free). Thread context. */
+void *nvxnu_kpi_pci_upstream_bridge(void *os_device);
+int   nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base, unsigned long long size);
+/* D-K35: after the layer moved a BAR, the device's IODeviceMemory entry for that BAR register (0x10 + 4 i) gets the
+ * new range, as IOPCIFamily keeps it for the BARs it assigns. 1 replaced, 0 added (there was none) or left alone
+ * (xnvgdevmem=0), -1 failed. */
+int   nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, unsigned long long phys, unsigned long long size);
 
 /* --- interrupts (D-K13): the handler runs on the device's own work loop, a kernel thread, with the source masked
  * until it returns. Attach prefers one MSI vector when want_msi and the device has one, else the line interrupt;
@@ -175,12 +184,21 @@ const char *nvxnu_kpi_os_version_string(void);
  * layout when there is one, else 0. */
 int   nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsigned int *height,
                              unsigned int *depth, unsigned int *pitch);
+/* D-K34/D-K36: when the console's physical base lies in [old_base, old_base + old_size): xnvgcons=1 (default) silences
+ * the kernel console (kPEDisableScreen), xnvgcons=2 moves it by new_base - old_base (kPEBaseAddressChange),
+ * xnvgcons=0 leaves it. 2 silenced, 1 moved, 0 not there or left, -1 the platform refused. */
+int   nvxnu_kpi_console_rebase(unsigned long long old_base, unsigned long long old_size, unsigned long long new_base);
 /* --- files on disk (K1, D-K20): read whole on a kernel thread of the layer's own, with the kernel's credentials, so
  * the calling process's sandbox plays no part. Thread context, may block. 0 ok, else a positive errno; EFBIG when the
  * file is larger than max. The bytes stay valid until nvxnu_kpi_file_release(handle). -------------------------- */
 int   nvxnu_kpi_file_read(const char *path, unsigned long long max, const void **data, unsigned int *size,
                           void **handle);
 void  nvxnu_kpi_file_release(void *handle);
+/* The same lookup without reading: 0 and the file's size, or the errno vnode_open or vnode_getattr gave. */
+int   nvxnu_kpi_file_stat(const char *path, unsigned int *size);
+/* 1 during the first minutes after boot (NVXNU_BOOT_WINDOW_S on the XNU side), when the volume that holds the firmware
+ * may not be mounted yet; 0 afterwards. */
+int   nvxnu_kpi_booting(void);
 void  nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[20]);
 
 /* --- K1 (D-K21): the boot-arg gate and the persistent breadcrumbs ------------------------------------------- */
@@ -189,12 +207,17 @@ void  nvxnu_kpi_sha1(const void *data, unsigned int size, unsigned char digest[2
 int   nvxnu_kpi_k1_level(void);
 /* xnvgflr=1 (D-K25): reset the GPU function after a start that failed. Read only when xnvg is 1 or more. */
 int   nvxnu_kpi_k1_flr_on_failure(void);
+/* D-K32: xnvgbar1=<base> (K1 boots only): where BAR1 is placed after its resize; 0 when not given. */
+unsigned long long nvxnu_kpi_k1_bar1_base(void);
+/* The CPU's physical address width (CPUID 0x80000008), 0 when unknown. */
+unsigned int nvxnu_kpi_cpu_phys_bits(void);
 /* One step reached: logged, kept as the service's "xnvg-crumb" property and, with xnvgcrumb=1, written to NVRAM
  * (xnvg-crumb) and synced at once, so the last step before a hang survives the reset. Thread context. */
 void  nvxnu_kpi_crumb(const char *stage, long long value);
 
 /* --- configuration ---------------------------------------------------------------------------------------- */
 int  nvxnu_kpi_boot_arg(const char *name, char *buf, unsigned int size);  /* 1 when present */
+int  nvxnu_kpi_boot_int(const char *name, int dflt);  /* a numeric boot-arg, dflt when absent */
 void nvxnu_kpi_os_version(unsigned int *major, unsigned int *minor, unsigned int *build);
 
 #endif
