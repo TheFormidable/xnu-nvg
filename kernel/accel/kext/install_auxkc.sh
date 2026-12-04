@@ -19,6 +19,10 @@ ID=com.theformidable.xnu-nvg.NVGAccelerator
 EXT=/Library/Extensions; KC=/Library/KernelCollections/AuxiliaryKernelExtensions.kc
 KB=/System/Library/KernelCollections/BootKernelExtensions.kc; KS=/System/Library/KernelCollections/SystemKernelExtensions.kc
 K=/System/Library/Kernels/kernel
+# Apple's own kexts outside the System KC (com.apple.nke.rvi, RemoteVirtualInterface, in this Mac's collection). macOS
+# builds the auxiliary collection from both folders; the first check (22:10Z, out3) built from /Library/Extensions alone
+# and lost rvi, and stopped there as it must.
+APPLE_EXT=/Library/Apple/System/Library/Extensions
 KARG=(--allow-missing-kdk); [ -f "$K" ] && KARG+=(--kernel "$K")
 T=""; NEWKC=""
 cleanup() { [ -n "$T" ] && rm -rf "$T"; [ -n "$NEWKC" ] && rm -f "$NEWKC"; }
@@ -30,10 +34,15 @@ MODE=${1:?usage: install_auxkc.sh check|install OUT_DIR | remove [BACKUP]}
 
 ids_of() { kmutil inspect -a x86_64 -A "$1" 2>/dev/null | grep -oE '[a-zA-Z][a-zA-Z0-9-]*(\.[a-zA-Z0-9_-]+){2,}' | sort -u; }
 
-build_collection() {   # <repository> <output>
-  kmutil create -n aux --volume-root / "${KARG[@]}" -B $KB -S $KS --repository "$1" -A "$2" -z > "$2.log" 2>&1 \
+build_collection() {   # <repository> <output>: that repository plus Apple's, as macOS builds it
+  local apple=(); [ -d "$APPLE_EXT" ] && apple=(--repository "$APPLE_EXT")
+  kmutil create -n aux --volume-root / "${KARG[@]}" -B $KB -S $KS --repository "$1" ${apple[@]+"${apple[@]}"} -A "$2" -z > "$2.log" 2>&1 \
     || { tail -20 "$2.log"; return 1; }
   [ -s "$2" ]
+}
+
+added() {   # <collection> <ids file>: bundles the collection holds that the file does not (shown, never a failure)
+  ids_of "$1" | grep -vFxf "$2" | grep -vFx "$ID" | sed 's/^/   added: /' || true
 }
 
 holds_all() {   # <collection> <ids file>: the collection holds every id of the file
@@ -81,6 +90,7 @@ chown -R root:wheel "$T/repo" && chmod -R go-w "$T/repo" || die "permissions of 
 build_collection "$T/repo" "$T/aux.kc" || die "kmutil could not build the test collection (log above); nothing changed"
 holds_all "$T/aux.kc" "$T/want.txt" || die "the test collection lost a bundle the current one has; nothing changed"
 ids_of "$T/aux.kc" | grep -Fxq "$ID" || { tail -20 "$T/aux.kc.log"; die "kmutil left NVGAccelerator out (log above); nothing changed"; }
+added "$T/aux.kc" "$T/want.txt"
 echo "   PASS: the test collection holds NVGAccelerator and every bundle of the current one"
 [ "$MODE" = check ] && { echo "CHECK PASS (nothing changed)"; exit 0; }
 [ "$MODE" = install ] || die "unknown mode $MODE"
