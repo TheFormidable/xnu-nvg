@@ -5,7 +5,8 @@
  *       research (pb9): nvg_s3_state_compute or the state file, then each u32 word set as given, nothing else
  *       changed (tail words and hash included); any = NVG_S3_ANY_KIND
  *   s3_blob_tool inner <blob.bin> <out.raw>                                  (a raw-block blob's inner bytes)
- *   s3_blob_tool key <64 hex identity> <out.key> */
+ *   s3_blob_tool gfx <ucode.nvuc> <out.bin>                                  (vertex or fragment: nvg_s3_blob_build_graphics)
+ *   s3_blob_tool key <64 hex identity> <out.key> [vertex|fragment|compute]   (default compute) */
 #include "nvg_s3_blob.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -65,12 +66,24 @@ int main(int argc, char **argv) {
         if (!in) { fprintf(stderr, "s3 inner: not a raw-block blob\n"); return 1; }
         return save(argv[3], in, m);
     }
-    if (argc == 4 && !strcmp(argv[1], "key") && strlen(argv[2]) == 64) {
+    if (argc == 4 && !strcmp(argv[1], "gfx")) {
+        size_t n, need = 0; uint8_t *uc = load(argv[2], &n);
+        if (!uc) return 2;
+        int rc = nvg_s3_blob_build_graphics(uc, n, NULL, &need);
+        if (rc != NVG_S3_NO_SPACE) { fprintf(stderr, "s3 gfx: %d\n", rc); return 1; }
+        uint8_t *out = malloc(need);
+        if (!out || (rc = nvg_s3_blob_build_graphics(uc, n, out, &need))) { fprintf(stderr, "s3 gfx: %d\n", rc); return 1; }
+        return save(argv[3], out, need);
+    }
+    if ((argc == 4 || argc == 5) && !strcmp(argv[1], "key") && strlen(argv[2]) == 64) {
         uint8_t id[32], key[NVG_S3_KEY_SIZE];
+        int stage = argc == 4 || !strcmp(argv[4], "compute") ? NVG_S3_STAGE_COMPUTE : !strcmp(argv[4], "vertex") ? NVG_S3_STAGE_VERTEX
+                  : !strcmp(argv[4], "fragment") ? NVG_S3_STAGE_FRAGMENT : -1;
+        if (stage < 0) return 2;
         for (int i = 0; i < 32; i++) { unsigned v; if (sscanf(argv[2] + 2 * i, "%2x", &v) != 1) return 2; id[i] = (uint8_t)v; }
-        nvg_s3_key(id, key);
+        nvg_s3_key(id, stage, key);
         return save(argv[3], key, sizeof key);
     }
-    fprintf(stderr, "usage: s3_blob_tool build <nvuc> <x,y,z> <out> [state] | inner <blob> <out> | key <hex64> <out>\n");
+    fprintf(stderr, "usage: s3_blob_tool build <nvuc> <x,y,z> <out> [state] | pack ... | gfx <nvuc> <out> | inner <blob> <out> | key <hex64> <out> [stage]\n");
     return 2;
 }

@@ -251,7 +251,8 @@ static const struct kern k_p9[] = { { "s1", s1_spv, sizeof s1_spv, want_s1 }, { 
 struct pbfns { PFN_vkCreatePipelineBinariesKHR create; PFN_vkGetPipelineBinaryDataKHR data;
                PFN_vkReleaseCapturedPipelineDataKHR release; PFN_vkDestroyPipelineBinaryKHR destroy;
                PFN_vkGetPipelineKeyKHR key; };
-/* P11/P12 (NVG_PB_GFX=1, alone after P0; pb12; NVG_PB_GFX=2: P12 alone from the files of an earlier process): a graphics pipeline. g.vert draws a fullscreen triangle, g.frag writes
+/* P11/P12 (NVG_PB_GFX=1, alone after P0; pb12; NVG_PB_GFX=2: P12 alone from the files of an earlier process, or
+ * from NVG_PB_GFX_IN=<prefix>-<i>.{key,bin}: pb13's blobs rebuilt by nvg_s3_blob): a graphics pipeline. g.vert draws a fullscreen triangle, g.frag writes
  * (x + 64*y)*3 + 1 into a 64x64 R32_UINT target (render pass, no vertex input, empty layout). P11: from SPIR-V with
  * CAPTURE_DATA, drawn and checked, its binaries exported as gfx-<i>.{key,bin}. P12: a pipeline from those binaries
  * re-created from the files, both stages with no module, drawn and checked: the binary format of a graphics pipeline */
@@ -357,11 +358,12 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     VkGraphicsPipelineCreateInfo gpci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 2, st, &vi, &ia, NULL, &vps, &rs, &ms,
         NULL, &cb, NULL, g.pl, g.rp, 0, VK_NULL_HANDLE, -1 };
     int bad = 0; uint32_t nb = 0; double t0;
+    const char *gin = mode == 2 && getenv("NVG_PB_GFX_IN") ? getenv("NVG_PB_GFX_IN") : "gfx";   /* pb13: <prefix>-<i> */
     if (mode == 2) {   /* P12 alone, in a process that never compiled the shaders: the files of an earlier process */
-        char path[32];
-        for (nb = 0; nb < 8; nb++) { snprintf(path, sizeof path, "gfx-%u.key", nb); if (access(path, R_OK)) break; }
+        char path[600];
+        for (nb = 0; nb < 8; nb++) { snprintf(path, sizeof path, "%s-%u.key", gin, nb); if (access(path, R_OK)) break; }
         printf("P12 binaries on disk=%u\n", nb);
-        if (!nb) FAIL("P12 no gfx-0.key");
+        if (!nb) FAIL("P12 no %s-0.key", gin);
         goto reimport;
     }
     VkPipeline pipe; t0 = now_ms();
@@ -397,10 +399,11 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
 reimport:;
     VkPipelineBinaryKeyKHR k2[8]; VkPipelineBinaryDataKHR d2[8]; void *buf2[8];
     for (uint32_t i = 0; i < nb; i++) {
-        char path[32]; size_t kn = 0, dn = 0;
-        snprintf(path, sizeof path, "gfx-%u.key", i); void *kb = load(path, &kn);
-        snprintf(path, sizeof path, "gfx-%u.bin", i); buf2[i] = load(path, &dn);
-        if (!kb || !buf2[i] || kn > VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR) FAIL("P12 read gfx-%u", i);
+        char path[600]; size_t kn = 0, dn = 0;
+        snprintf(path, sizeof path, "%s-%u.key", gin, i); void *kb = load(path, &kn);
+        snprintf(path, sizeof path, "%s-%u.bin", gin, i); buf2[i] = load(path, &dn);
+        if (!kb || !buf2[i] || kn > VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR) FAIL("P12 read %s-%u", gin, i);
+        printf("P12 binary %u from %s (%zu bytes)\n", i, path, dn);
         k2[i] = (VkPipelineBinaryKeyKHR){ VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR, NULL, (uint32_t)kn };
         memcpy(k2[i].key, kb, kn); free(kb);
         d2[i] = (VkPipelineBinaryDataKHR){ dn, buf2[i] };
@@ -731,10 +734,25 @@ int main(int argc, char **argv) {
         return bad ? 1 : 0;
     }
     if (injin) {
-        const struct kern *kk = &k_inj;   /* NVG_PB_INJ_KERN=s1..s4: the expected words of that P9 kernel */
-        for (size_t i = 0; getenv("NVG_PB_INJ_KERN") && i < sizeof k_p9 / sizeof k_p9[0]; i++)
-            if (!strcmp(getenv("NVG_PB_INJ_KERN"), k_p9[i].name)) kk = &k_p9[i];
-        bad = p7(&c, GetDeviceProcAddr, &mp, &pbfn, injin, injbias, kk);
+        /* NVG_PB_INJ_IN, NVG_PB_INJ_BIAS and NVG_PB_INJ_KERN may be comma lists (pb13): one P8 after the other in this
+         * process, e.g. two blobs with the same key, to see whether the driver keeps a binary by its key */
+        char ins[512], biases[256], kerns[256];
+        snprintf(ins, sizeof ins, "%s", injin);
+        snprintf(biases, sizeof biases, "%s", getenv("NVG_PB_INJ_BIAS") ? getenv("NVG_PB_INJ_BIAS") : "0");
+        snprintf(kerns, sizeof kerns, "%s", getenv("NVG_PB_INJ_KERN") ? getenv("NVG_PB_INJ_KERN") : "inj");
+        char *s1 = NULL, *s2 = NULL, *s3 = NULL;
+        char *bi = strtok_r(biases, ",", &s2), *kn = strtok_r(kerns, ",", &s3);
+        for (char *one = strtok_r(ins, ",", &s1); one; one = strtok_r(NULL, ",", &s1)) {
+            const struct kern *kk = &k_inj;   /* NVG_PB_INJ_KERN=s1..s4: the expected words of that P9 kernel */
+            for (size_t i = 0; kn && i < sizeof k_p9 / sizeof k_p9[0]; i++)
+                if (!strcmp(kn, k_p9[i].name)) kk = &k_p9[i];
+            injbias = bi ? (uint32_t)strtoul(bi, NULL, 0) : 0;
+            printf("P8 input %s bias %u kernel %s\n", one, injbias, kk->name);
+            bad |= p7(&c, GetDeviceProcAddr, &mp, &pbfn, one, injbias, kk);
+            char *nb = strtok_r(NULL, ",", &s2), *nk = strtok_r(NULL, ",", &s3);
+            if (nb) bi = nb;
+            if (nk) kn = nk;
+        }
         DestroyDevice(dev, NULL);
         printf("PB %s\n", bad ? "FAIL" : "PASS");
         return bad ? 1 : 0;
