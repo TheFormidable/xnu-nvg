@@ -128,3 +128,26 @@ de la VRAM a la memoria del sistema: un canal de copia propio de NVGA, como los 
 BAR1 vale para superficies pequeñas o de una sola vez. Las demás también irán por el copy engine, porque ahí la CPU
 tampoco tiene que esperar. Mientras tanto, el núcleo nvga mantiene la regla de que la copia válida de la CPU se
 conserva y solo hace page-off por desalojo o por un lock de lectura de la CPU.
+
+### 7.1 El copy engine medido (12.º arranque K1, `bench/nvga_vkcopy.c` en ccb3a8d)
+
+Para medir el camino que usará D-A12 sin escribir todavía el canal de NVGA, se usó el ICD Vulkan propietario sobre
+NVGRM: `vkCmdCopyBuffer` entre un buffer DEVICE_LOCAL y uno HOST_VISIBLE (HOST_CACHED), con 8 MiB. El dato se
+comprobó palabra por palabra y no hubo ningún Xid.
+
+Una copia suelta daba unos 790 MiB/s. Esa cifra es 8 MiB / ~10 ms, es decir, la latencia fija de cada submit con
+fence sobre NVGRM (con NullMoth era de 0,1–0,5 ms; el hilo K1 la investiga). Por eso cada tamaño se mide también con 16
+copias por submit. La pendiente entre 1 y 16 copias da el ritmo del motor y la intercepción da la latencia:
+
+| cola | page-on (pendiente) | page-off (pendiente) | latencia por submit |
+|---|---|---|---|
+| transfer (copy engine dedicado) | 11258 MiB/s | 11852 MiB/s | 9,48 / 9,48 ms |
+| graphics | 5860 MiB/s | 11728 MiB/s | 8,81 / 9,45 ms |
+
+El page-off por copy engine va a unos **11,8 GB/s, unas 1300 veces más rápido** que la lectura de la CPU por BAR1
+(9 MiB/s). Una superficie de 8 MiB sale en ~0,7 ms de motor. D-A12 queda confirmado con datos: el canal de copia de NVGA
+usará la clase de copy engine en un canal propio del cliente RM del kernel. Mientras la latencia de submit de NVGRM siga
+en ~9,5 ms, el canal debe agrupar varios page-off en un solo submit y no esperar a cada uno.
+
+Límites de esta medida: los buffers de host de más de 8 MiB y los HOST_VISIBLE|DEVICE_LOCAL los rechaza hoy la capa
+nativa (heap32 function 2, errno 95), así que no hay cifra de BAR1 desde espacio de usuario.
