@@ -29,6 +29,8 @@ T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/s148/runs/$T
 #             and record only the evaluation and the readback (libnvg_ngx_probe.so with nvg_ngx_probe_set_reuse)
 #   profile   NVG_NGX_PROFILE=1: one "[nvg_ngx_probe] PROFILE" line per NGX evaluation, CPU microseconds per step and
 #             the eval's vkAllocateMemory/vkFreeMemory/map/unmap counts and times
+#   slow=N    NVG_SLOW_US=N (1..10000000): every guest ioctl, device mmap or GPU munmap taking N microseconds or more
+#             prints one "NVG_SLOW kind=..." line (request, first argument words, us); diagnostics only
 # Phase 6 also prints NVML_PSTATE (P-state, graphics and memory clocks), read-only.
 # Phase c: cuLaunchKernel -> cuStreamSynchronize with CU_CTX_SCHED_AUTO and BLOCKING_SYNC (s148/fence-latency.md).
 for o in $(echo "${3:-}" | tr ',' ' '); do
@@ -45,6 +47,7 @@ for o in $(echo "${3:-}" | tr ',' ' '); do
     sustain=[0-9]*) export NVG_NGX_SUSTAIN=${o#sustain=} ;;
     reuse) export NVG_NGX_REUSE=1 ;;
     profile) export NVG_NGX_PROFILE=1 ;;
+    slow=[0-9]*) export NVG_SLOW_US=${o#slow=} ;;
     *) echo "k1-cuinit.sh: unknown option $o"; exit 2 ;;
   esac
 done
