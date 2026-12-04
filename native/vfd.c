@@ -3580,15 +3580,22 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
     return 0;
 }
 /* Field-decoded NVOS32 attr (nvos.h 620.70.06) for typed image VA
- * reservations: TEXTURE (color) or DEPTH, single-sample, block-linear,
- * 64 KiB pages in VIDMEM, default physicality/coherency, compression NONE
- * or ANY, no ZCULL, snoop, coverage or reserved-heap bits. Z type and
- * ZS packing are only meaningful (and only accepted) for DEPTH. Observed:
- * TEXTURE 0x1022004 (RGBA8), DEPTH 0x1160004 (D32 float, ZS_PACKING Z32). */
+ * reservations: TEXTURE (color) or DEPTH, block-linear, 64 KiB pages in
+ * VIDMEM, default physicality/coherency, compression NONE or ANY, no
+ * ZCULL, snoop, coverage or reserved-heap bits. Z type and ZS packing are
+ * only meaningful (and only accepted) for DEPTH. Observed: TEXTURE
+ * 0x1022004 (RGBA8), DEPTH 0x1160004 (D32 float, ZS_PACKING Z32); sparse
+ * residency images (sparse probe, 2026-12-04): TEXTURE 0x1020004 and
+ * 0x902000{4,5,6} (DEPTH_32/64/128 bytes per texel or block), and
+ * 0x9020034 for a 4-sample color image.
+ * AA_SAMPLES (7:4) is 1 sample for DEPTH; TEXTURE may also take the plain
+ * 2, 4, 4_ROTATED and 8 sample counts (Vulkan sparseResidency2/4/8Samples).
+ * The 6- and 16-sample and the VIRTUAL coverage modes are refused. */
 static int typed_sparse_attr(uint32_t type,uint32_t attr){
-    uint32_t compr=(attr>>12)&3u,format=(attr>>16)&3u,ztype=(attr>>18)&1u,zs=(attr>>19)&7u;
+    uint32_t aa=(attr>>4)&15u,compr=(attr>>12)&3u,format=(attr>>16)&3u,ztype=(attr>>18)&1u,zs=(attr>>19)&7u;
     if(type!=1&&type!=2)return 0;
-    if(attr&((1u<<3)|(15u<<4)|(3u<<8)|(3u<<10)|(1u<<14)|(1u<<22)))return 0;
+    if(attr&((1u<<3)|(3u<<8)|(3u<<10)|(1u<<14)|(1u<<22)))return 0;
+    if(aa&&(type!=2||(aa!=1&&aa!=2&&aa!=3&&aa!=5)))return 0;
     if((compr!=0&&compr!=2)||format!=2)return 0;
     if(type==2&&(ztype||zs))return 0;
     /* physicality DEFAULT or (Stage 145, images of 16 MiB and more: 0x9022004 observed) NONCONTIGUOUS */
@@ -3643,9 +3650,12 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
 static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg,int kind){
     const struct nvg_heap_alloc *in=&arg->data.alloc;
     int virt=kind>=2,sparse=kind>=3;
-    /* DEPTH reservations carry the surface extent (RM sizes ZCULL from
-     * it); both or neither, bounded by the Vulkan 2D image limit. */
-    int dims=kind==4&&in->type==1&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
+    /* Typed image reservations may carry the surface extent: DEPTH (RM
+     * sizes ZCULL from it) and, for sparse residency images, TEXTURE (the
+     * ICD passes it for every sparse color image; refusing it failed every
+     * such vkCreateImage with VK_ERROR_OUT_OF_DEVICE_MEMORY, sparse probe
+     * 2026-12-04). Both or neither, bounded by the Vulkan 2D image limit. */
+    int dims=kind==4&&(in->type==1||in->type==2)&&in->width&&in->height&&in->width<=32768&&in->height<=32768;
     if((kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0)||in->numa||in->format||in->compr||in->zcull||
        ((in->width||in->height)&&!dims)||in->address||in->ctag||in->offset||in->limit)return 95;
     if(sparse&&(!in->range_end||root_guest_used(r,in->memory)||root_native_used(r,in->memory)))return 22;
