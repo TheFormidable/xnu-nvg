@@ -446,6 +446,55 @@ static int nvml_check(void) {
 /* ---------------- P7: NGX core Init and DLSS SR capabilities through the guest NGX probe ---------------- */
 /* libnvg_ngx_probe.so (s148/ngx, DLSS SDK 310.9.16's libnvsdk_ngx.a) is a guest ELF module: it is dlopen()ed in the
  * guest namespace like any vendor module, and it reaches libnvidia-ngx.so.1, NVML and the DLSS snippet by itself. */
+/* Stage 149: DLSS SR on the RTX 5050 through the probe (DLSS SDK 310.9.16): CreateFeature 960x540 -> 1920x1080, then
+ * EvaluateFeature on inputs cleared to known values (colour (0.25,0.5,0.75,1), motion 0, depth 0.5, InReset=1) and a
+ * read-back of the whole output. PASS only if every output pixel was written and the centre reproduces the flat input
+ * colour within 0.02. Times are submit -> fence of this one-shot command buffer, never a frame rate. */
+static int dlss_sr_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
+#define G(T, n) T n = (T)g_dlsym(h, #n); if (!n) { printf("RT_PROBE NGX_FAIL missing %s\n", #n); return 2; }
+    typedef int (*f_cmd)(VkCommandBuffer); typedef int (*f_res)(float *, unsigned *); typedef int (*f_v)(void);
+    G(f_cmd, nvg_ngx_probe_dlss_create) G(f_cmd, nvg_ngx_probe_dlss_eval) G(f_res, nvg_ngx_probe_dlss_eval_result) G(f_v, nvg_ngx_probe_dlss_release)
+#undef G
+    PFN_vkGetDeviceProcAddr saved = gdpa; gdpa = ngdpa;
+    D(vkGetDeviceQueue) D(vkCreateCommandPool) D(vkAllocateCommandBuffers) D(vkBeginCommandBuffer) D(vkEndCommandBuffer)
+    D(vkResetCommandPool) D(vkDestroyCommandPool)
+    VkQueue q; vkGetDeviceQueue(dev, fam, 0, &q);
+    VkCommandPoolCreateInfo cpci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, 0, fam };
+    VkCommandPool pool; if (vkCreateCommandPool(dev, &cpci, NULL, &pool)) { gdpa = saved; printf("RT_PROBE NGX_FAIL command pool\n"); return 2; }
+    VkCommandBufferAllocateInfo cai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, pool, 0, 1 };
+    VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL };
+    VkCommandBuffer cmd; int rc = 0;
+    vkAllocateCommandBuffers(dev, &cai, &cmd); vkBeginCommandBuffer(cmd, &cbi);
+    double t0 = now_ms();
+    int cr = nvg_ngx_probe_dlss_create(cmd);
+    printf("DLSS SR CreateFeature 960x540->1920x1080 MaxPerf -> 0x%x (record %.1f ms)\n", cr, now_ms() - t0); fflush(stdout);
+    vkEndCommandBuffer(cmd);
+    if (cr != 1) { printf("RT_PROBE DLSS_SR_CREATE FAIL 0x%x\n", cr); rc = 1; goto out; }
+    submit_wait(dev, q, cmd, "DLSS SR create");
+    printf("RT_PROBE DLSS_SR_CREATE PASS\n");
+    float c[4] = { 0 }; unsigned nz = 0;
+    for (int it = 0; it < 3; it++) {
+        vkResetCommandPool(dev, pool, 0);
+        vkAllocateCommandBuffers(dev, &cai, &cmd); vkBeginCommandBuffer(cmd, &cbi);
+        t0 = now_ms();
+        int er = nvg_ngx_probe_dlss_eval(cmd);
+        printf("DLSS SR EvaluateFeature #%d -> 0x%x (record %.1f ms)\n", it, er, now_ms() - t0); fflush(stdout);
+        vkEndCommandBuffer(cmd);
+        if (er != 1) { printf("RT_PROBE DLSS_SR_EVAL FAIL 0x%x\n", er); rc = 1; goto out; }
+        submit_wait(dev, q, cmd, "DLSS SR clear+eval+readback copy");
+        if (nvg_ngx_probe_dlss_eval_result(c, &nz)) { printf("RT_PROBE DLSS_SR_EVAL FAIL readback\n"); rc = 1; goto out; }
+        printf("DLSS SR output #%d: %u/%u pixels written, centre=(%.4f,%.4f,%.4f,%.4f) input=(0.25,0.5,0.75,1)\n", it, nz, 1920u * 1080u, c[0], c[1], c[2], c[3]);
+    }
+    int good = nz == 1920u * 1080u && fabsf(c[0] - 0.25f) < 0.02f && fabsf(c[1] - 0.5f) < 0.02f && fabsf(c[2] - 0.75f) < 0.02f;
+    printf("RT_PROBE DLSS_SR_EVAL %s\n", good ? "PASS" : "MISMATCH");
+    if (!good) rc = 1;
+out:
+    { int rr = nvg_ngx_probe_dlss_release(); printf("NVSDK_NGX_VULKAN_ReleaseFeature -> 0x%x\n", rr); }
+    vkDestroyCommandPool(dev, pool, NULL);
+    gdpa = saved;
+    return rc;
+}
+
 static int ngx_check(void) {
     if (!g_dlopen || !g_dlsym) { printf("RT_PROBE FAIL facade without guest dlopen\n"); return 2; }
     double t0 = now_ms();
@@ -499,6 +548,7 @@ static int ngx_check(void) {
     printf("RT_PROBE NGX_INIT PASS\n");
     printf("RT_PROBE DLSS_SR_AVAILABLE %s\n", cr == 1 && avail == 1 ? "YES" : "NO");
     if (cr != 1 || avail != 1) rc = 1;
+    else if (want('8')) { int k = dlss_sr_run(h, dev, ngdpa); if (k > rc) rc = k; }
     int sr = nvg_ngx_probe_shutdown();
     printf("NVSDK_NGX_VULKAN_Shutdown1 -> 0x%x\n", sr);
 dev_out:

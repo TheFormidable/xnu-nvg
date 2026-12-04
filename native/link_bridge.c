@@ -27,6 +27,7 @@ static int frozen,worker_scope;
  * the guest dlopen()s it. Serialised by a recursive lock, like glibc's dl_load_lock, so that the
  * module's own initialiser may dlopen. Late registration is accepted only for a PENDING module. */
 static int (*deferred_loader)(unsigned);
+static int (*fd_resolver)(int,char*,size_t);   /* Stage 149, see nvg_link_fd_resolver */
 static pthread_mutex_t load_lock;
 static pthread_once_t load_once=PTHREAD_ONCE_INIT;
 static void load_lock_init(void){pthread_mutexattr_t a;pthread_mutexattr_init(&a);pthread_mutexattr_settype(&a,PTHREAD_MUTEX_RECURSIVE);pthread_mutex_init(&load_lock,&a);pthread_mutexattr_destroy(&a);}
@@ -293,14 +294,39 @@ int nvg_link_deferred_state(unsigned id){
 void nvg_link_reset(void){
     pthread_mutex_lock(&lock);for(unsigned i=1;i<=MODULES;i++)free(modules[i].phdr);
     memset(modules,0,sizeof(modules));memset(symbols,0,sizeof(symbols));
-    count=0;frozen=0;worker_scope=0;main_refs=0;deferred_loader=NULL;pthread_mutex_unlock(&lock);error[0]=0;
+    count=0;frozen=0;worker_scope=0;main_refs=0;deferred_loader=NULL;fd_resolver=NULL;pthread_mutex_unlock(&lock);error[0]=0;
 }
 static unsigned handle_id(void *handle){
     if(worker_scope&&handle==&main_refs&&main_refs)return MAIN_ID;
     for(unsigned i=1;i<=MODULES;i++)if(handle==&modules[i]&&modules[i].refs)return i;
     return 0;
 }
+/* Stage 149: dlopen("/proc/self/fd/N"). NGX copies a snippet it has verified (its .nvsig, against the system CA
+ * store) into an unlinked mkstemp file and dlopen()s that descriptor, so the image it checked is the image it loads.
+ * There is no path to load from: the host resolver (nvg_loader.c) reads the guest descriptor's content and names
+ * the registered module whose pinned SHA-256 it equals. Anything else is refused; nothing is mapped from the fd. */
+int nvg_link_fd_resolver(int (*fn)(int,char*,size_t)){
+    pthread_mutex_lock(&lock);
+    int rc=(frozen||!fn||(fd_resolver&&fd_resolver!=fn))?16:0;if(!rc)fd_resolver=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+static int proc_self_fd(const char *s){
+    if(strncmp(s,"/proc/self/fd/",14))return -1;
+    s+=14;size_t n=strlen(s);if(!n||n>9||(n>1&&*s=='0'))return -1;
+    int v=0;for(;*s;s++){if(*s<'0'||*s>'9')return -1;v=v*10+(*s-'0');}
+    return v;
+}
 void *nvg_dlopen(const char *name,int flags){
+    char via[NAME];int pfd=name?proc_self_fd(name):-1;
+    if(pfd>=0){
+        pthread_mutex_lock(&lock);int (*fn)(int,char*,size_t)=frozen?fd_resolver:NULL;pthread_mutex_unlock(&lock);
+        memset(via,0,sizeof via);
+        if(!fn||fn(pfd,via,sizeof via)||!memchr(via,0,sizeof via)||!basename_ok(via)){
+            set_error("descriptor is not the image of a registered module");trace_link("dlopen",name,NULL,(unsigned)flags,0);return NULL;
+        }
+        trace_link("dlopen_fd",name,via,(unsigned)flags,1);
+        name=via;
+    }
     /* RTLD_GLOBAL is meaningful only in the opt-in closed worker scope.
      * Every registered provider is in that scope from startup. */
     pthread_mutex_lock(&lock);

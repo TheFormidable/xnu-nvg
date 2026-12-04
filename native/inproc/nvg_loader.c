@@ -517,6 +517,79 @@ static int optional_load(unsigned id) {
 /* Before the freeze: parse the optional manifest (a few hundred KB of text; the 100 MB library is not
  * read) and reserve its soname. A missing, disabled or refused manifest leaves the base closure exactly
  * as it was: the vendor's dlopen of the name then fails as before. */
+/* Stage 149: NGX's signed-snippet copy. NGX core (nvLoadSignedLibraryW) verifies a snippet's ".nvsig" signature, copies
+ * the file into an unlinked mkstemp file, zeroes the 0x180 signature bytes after the section's 8-byte header in that copy
+ * (fwrite at nvsig+8, libnvidia-ngx.so.620.70.06 VA 0xc4f2c) and dlopen()s "/proc/self/fd/N". The section is not
+ * allocated and lies outside every PT_LOAD, so the mapped image is the same either way. Returns the zeroed range
+ * [lo,hi) of a pinned image, or -1 when the image has no such section or it overlaps anything that is loaded. */
+static int nvsig_range(const unsigned char *raw, size_t len, uint64_t *lo, uint64_t *hi) {
+    if (len < 64 || memcmp(raw, "\177ELF\2\1\1", 7)) return -1;
+    uint64_t phoff, shoff; uint16_t phnum, shentsize, shnum, shstrndx;
+    memcpy(&phoff, raw + 0x20, 8); memcpy(&shoff, raw + 0x28, 8); memcpy(&phnum, raw + 0x38, 2);
+    memcpy(&shentsize, raw + 0x3a, 2); memcpy(&shnum, raw + 0x3c, 2); memcpy(&shstrndx, raw + 0x3e, 2);
+    if (shentsize != 64 || !shnum || shstrndx >= shnum || shoff > len || (uint64_t)shnum * 64 > len - shoff) return -1;
+    if (phoff > len || (uint64_t)phnum * 56 > len - phoff) return -1;
+    const unsigned char *str = raw + shoff + 64ull * shstrndx; uint64_t stroff, strsz;
+    memcpy(&stroff, str + 24, 8); memcpy(&strsz, str + 32, 8);
+    if (stroff > len || strsz > len - stroff) return -1;
+    int found = 0; uint64_t off = 0, size = 0;
+    for (unsigned i = 0; i < shnum; i++) {
+        const unsigned char *sh = raw + shoff + 64ull * i; uint32_t name, type; uint64_t flags, o, z;
+        memcpy(&name, sh, 4); memcpy(&type, sh + 4, 4); memcpy(&flags, sh + 8, 8); memcpy(&o, sh + 24, 8); memcpy(&z, sh + 32, 8);
+        if (name >= strsz || strsz - name < 7 || memcmp(raw + stroff + name, ".nvsig", 7)) continue;
+        if (found || type != 1 || (flags & 2) || z <= 8 || o > len || z > len - o) return -1;   /* one PROGBITS, not SHF_ALLOC */
+        found = 1; off = o; size = z;
+    }
+    if (!found || off < phoff + 56ull * phnum || (off < shoff + 64ull * shnum && off + size > shoff)) return -1;
+    for (unsigned i = 0; i < phnum; i++) {
+        const unsigned char *ph = raw + phoff + 56ull * i; uint32_t type; uint64_t o, fz;
+        memcpy(&type, ph, 4); memcpy(&o, ph + 8, 8); memcpy(&fz, ph + 32, 8);
+        if (type == 1 && off < o + fz && o < off + size) return -1;
+    }
+    *lo = off + 8; *hi = off + size; return 0;
+}
+/* Stage 149: the link bridge's dlopen("/proc/self/fd/N") resolver. The guest descriptor's whole content must be, byte
+ * for byte, the pinned file (its SHA-256 re-checked here) of a deferred optional module of this closure, either as it
+ * is or as NGX's signed-snippet copy (nvsig_range: only the non-loaded signature bytes zeroed). The module is then
+ * loaded from its manifest exactly as dlopen(<its name>) would, so the loaded image is the one NGX verified. No other
+ * image is accepted and nothing is mapped from the descriptor itself. */
+static int optional_fd_resolve(int gfd, char *name, size_t cap) {
+    int (*pin)(int) = dlsym(M.abi, "nvg_guest_pin_native");
+    if (!pin) return 38;
+    int fd = pin(gfd);
+    if (fd < 0) { note("dlopen /proc/self/fd/%d: not a host-backed guest descriptor", gfd); return 9; }
+    struct stat st; char sha[65] = ""; int rc = 2; const char *hit = NULL, *how = "";
+    unsigned char *img = MAP_FAILED; size_t n = 0;
+    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size <= (512ll << 20)) {
+        n = (size_t)st.st_size; img = mmap(NULL, n, PROT_READ, MAP_PRIVATE, fd, 0);
+    }
+    close(fd);
+    if (img != MAP_FAILED) {
+        unsigned char d[32]; CC_SHA256(img, (CC_LONG)n, d);
+        for (int i = 0; i < 32; i++) snprintf(sha + 2 * i, 3, "%02x", d[i]);
+        char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
+        for (unsigned k = 0; !hit && k < NOPT; k++) {
+            if (OS[k].state != 1 && OS[k].state != 2) continue;
+            char path[PATH_MAX], psha[65]; unsigned char *raw; size_t len; struct stat ps;
+            if (snprintf(path, sizeof path, "%s/%s", g_dir, OPTM[k].name) >= (int)sizeof path || stat(path, &ps) || (size_t)ps.st_size != n) continue;
+            if (file_sha256(path, psha, &raw, &len)) continue;
+            if (len == n && !strcmp(psha, OPTM[k].sha)) {
+                uint64_t lo, hi;
+                if (!memcmp(img, raw, n)) { hit = OPTM[k].name; how = "identical to the pinned file"; }
+                else if (!nvsig_range(raw, len, &lo, &hi) && !memcmp(img, raw, lo) && !memcmp(img + hi, raw + hi, n - hi)) {
+                    uint64_t z = lo; while (z < hi && !img[z]) z++;
+                    if (z == hi) { hit = OPTM[k].name; how = "pinned file with its .nvsig signature zeroed (outside every PT_LOAD)"; }
+                }
+            }
+            munmap(raw, len);
+        }
+        memcpy(g_error, saved, sizeof saved);
+        munmap(img, n);
+    }
+    if (hit && snprintf(name, cap, "%s", hit) < (int)cap) rc = 0;
+    note("dlopen /proc/self/fd/%d: %zu bytes sha256=%.16s -> %s%s%s%s", gfd, n, sha[0] ? sha : "-", rc ? "refused (not the image of an optional module of this closure)" : hit, rc ? "" : " (", how, rc ? "" : ")");
+    return rc;
+}
 static void optional_prepare(void) {
     const char *e = getenv("NVG_OPTIONAL_CUDA");
     const char *prog = getprogname();
@@ -527,6 +600,8 @@ static void optional_prepare(void) {
         note("optional modules disabled %s", off ? "(NVG_OPTIONAL_CUDA=0)" : "in WindowServer"); return;
     }
     int (*defer)(unsigned, const char *, const char *, int (*)(unsigned)) = dlsym(M.abi, "nvg_link_defer");
+    int (*fdres)(int (*)(int, char *, size_t)) = dlsym(M.abi, "nvg_link_fd_resolver");
+    if (!fdres || fdres(optional_fd_resolve)) note("dlopen(/proc/self/fd/N) resolver not installed");
     for (unsigned k = 0; k < NOPT; k++) {
         if (access(OS[k].manifest, R_OK)) { OS[k].state = 0; continue; }
         char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
