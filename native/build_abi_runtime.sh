@@ -24,7 +24,7 @@ tmp="$out.tmp.$$"
 trap 'rm -f "$tmp"' EXIT
 echo "Building ABI runtime: $out"
 "${compiler[@]}" --version
-"${compiler[@]}" -std=c11 -O2 -fno-builtin -fno-fast-math -frounding-math -ftrapping-math -Wall -Wextra -Werror "${opts[@]}" -pthread linux_runtime.c pthread_bridge.c thread_bridge.c numeric_bridge.c fs_bridge.c stdio_bridge.c link_bridge.c fd_vm_bridge.c vfd.c guest_fd.c uvm_fd.c guest_consumers.c guest_events.c guest_entry.c signal_bridge.c sem_bridge.c text_time_bridge.c path_bridge.c system_bridge.c locale_bridge.c random_bridge.c process_bridge.c jump_bridge.c spawn_bridge.c syscall_bridge.c fault_bridge.c pending_guard.c backtrace_bridge.c fork_bridge.c optional_bridge.c unwind_bridge.c nvrm_backend.c rmt_fable.c rmt_xnvg.c rmt_table.c -lm "${iconv_lib[@]}" "${nvrm_lib[@]}" -o "$tmp"
+"${compiler[@]}" -std=c11 -O2 -fno-builtin -fno-fast-math -frounding-math -ftrapping-math -Wall -Wextra -Werror "${opts[@]}" -pthread linux_runtime.c pthread_bridge.c thread_bridge.c numeric_bridge.c fs_bridge.c stdio_bridge.c link_bridge.c fd_vm_bridge.c vfd.c guest_fd.c uvm_fd.c guest_consumers.c guest_events.c guest_entry.c signal_bridge.c sem_bridge.c text_time_bridge.c path_bridge.c system_bridge.c locale_bridge.c random_bridge.c process_bridge.c jump_bridge.c spawn_bridge.c syscall_bridge.c fault_bridge.c pending_guard.c backtrace_bridge.c fork_bridge.c fork_exec_bridge.c optional_bridge.c unwind_bridge.c nvrm_backend.c rmt_fable.c rmt_xnvg.c rmt_table.c -lm "${iconv_lib[@]}" "${nvrm_lib[@]}" -o "$tmp"
 test -s "$tmp"
 python3 - "$tmp" <<'PY'
 import ctypes
@@ -48,4 +48,6 @@ for name in ('_Unwind_RaiseException','_Unwind_Resume','_Unwind_Resume_or_Rethro
 print("ABI_RUNTIME_LOAD PASS: required native exports and guest profile")
 PY
 mv -f "$tmp" "$out"
+# Stage 149: the child of a guest fork that only execs (fork_exec_bridge.c), found next to the ABI runtime.
+"${compiler[@]}" -std=c11 -O2 -Wall -Wextra -Werror nvg_exec_child.c -o ../build/nvg-exec-child
 echo "ABI_RUNTIME_BUILD PASS: $(cd ../build && pwd)/$(basename "$out")"

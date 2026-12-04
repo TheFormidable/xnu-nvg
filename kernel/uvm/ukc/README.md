@@ -80,7 +80,7 @@ Lo demás de U2 está en `kernel/xnu`: `nvidia_dev_*`, la ISR, `nv_schedule_uvm_
 detalles están en el §9 del plan. `u2-symbols.txt` sigue siendo la lista de lo que la puerta deja para el enlace.
 `kernel/uvm/check_u2_link.sh` comprueba en la nube que el enlace completo no deja nada sin resolver.
 
-## Parámetros del módulo (K-UVM §10)
+## Parámetros del módulo (K-UVM §14)
 
 Los `module_param` de nvidia-uvm se leen de boot-args como Linux los lee de su línea de comandos:
 `nvidia_uvm.<nombre>=<valor>` (por ejemplo `nvidia_uvm.uvm_debug_prints=1`). `module_param` deja un registro

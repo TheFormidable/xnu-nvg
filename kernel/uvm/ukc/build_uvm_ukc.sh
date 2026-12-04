@@ -71,7 +71,7 @@ for f in "$U"/src/*.c; do
   sh -c "$CC $(echo $FLAGS | sed -e 's/-DKBUILD_MODNAME=\\"nvidia_uvm\\"/-DKBUILD_MODNAME=\\"ukc\\"/') -I$X -Wextra \
     -Wno-unused-parameter -Werror -c $f -o $O/ukc/$b.o" 2> "$O/err/ukc_$b.txt" || { echo "  FAIL ukc/src/$b.c"; ukc_fail=1; }
 done
-# K-UVM §10: the table of nvidia-uvm's module parameters, from the records module_param left in the objects
+# K-UVM §14: the table of nvidia-uvm's module parameters, from the records module_param left in the objects
 # (ukc/module.h); module_init applies it from boot-args (src/ukc_params.c) before uvm_init
 mkdir -p "$O/gen"
 params=($($NM -g --defined-only "$O"/obj/*.o 2>/dev/null | awk 'NF==3{print $3}' | sed 's/^_//' | grep '^ukc_param__' | sort -u))

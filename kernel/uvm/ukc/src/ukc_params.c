@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// ukc: module parameters from boot-args (ukc/module.h, K-UVM §10).
+// ukc: module parameters from boot-args (ukc/module.h, K-UVM §14).
 //
 // Linux sets nvidia-uvm's parameters from "nvidia_uvm.<name>=<value>" on its command line, or modprobe's arguments,
 // before uvm_init runs. Here the same words in boot-args do it: module_init calls ukc_params_load, the table

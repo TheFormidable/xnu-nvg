@@ -2,7 +2,15 @@
 
 ## 1. Fuga acotada: 2 descriptores (un pipe) por cada NVSDK_NGX_VULKAN_Init
 
-**Estado:** conocida y aceptada por ahora (decisión del 2026-12-04). No se parchea la librería de NVIDIA.
+**Estado:** corregida y validada físicamente (2026-12-04). El `fork` de `LaunchNGXUpdater` (core+0xaa562) recibe un
+hijo real (`nvg-exec-child`, `posix_spawn`) que intenta el `execvp` y escribe el errno en el pipe como el hijo de Linux;
+NGX sigue su camino normal y cierra el pipe. Detalle y desensamblado: [launch-ngx-updater.md](launch-ngx-updater.md).
+No se parchea la librería de NVIDIA.
+
+**Validación física (k1leak1, 12.º arranque K1 sobre NVGRM, RTX 5050, `s148/k1-cuinit.sh k1leak1 3479
+cycles=3,fdtrace`): PASS, 0 Xid.** Tres líneas `NVG_FORK_EXEC site=LaunchNGXUpdater`, ninguna `NVG_FORK_EXEC_REFUSED`
+y ya no aparece `NVG_OPTIONAL_REFUSED fork`. NGX registra «child failed to exec nvidia-ngx-updater, errno=2». Los
+descriptores quedan en 32/32/32 en los tres ciclos (antes 34/36/38) y no queda ningún pipe abierto.
 
 **Qué pasa.** En `NGXInitContext`, el core `libnvidia-ngx.so.620.70.06` intenta lanzar `nvidia-ngx-updater` para los
 «archivos independientes de la app», aunque `__NGX_DISABLE_UPDATER=1` desactiva la OTA de snippets (el log dice
@@ -19,13 +27,19 @@ order to launch nvidia-ngx-updater!» y sigue, pero su camino de error no cierra
 - Las funciones NGX pasan en los 5 ciclos: SR, DLAA, modos, RR, FG y MFG.
 - Logs: `s146/runs/s148-res1c/probe.log` y `s146/runs/s148-res1b/probe.log` (líneas `RES_FD`).
 
+**Lo mismo sobre NVGRM (k1cyc1, 12.º arranque K1, 2026-12-04, sin el RM ni el UVM de NullMoth).**
+`s148/k1-cuinit.sh k1cyc1 3479 cycles=3,fdtrace` da rc 1 solo por el detector `NGX_CYCLES LEAK`. Hay 0 Xid y los tres
+ciclos pasan enteros. Los fds suben 34, 36 y 38, y cada ciclo deja el par de `pipe2` del mismo llamador del core NGX
+(46/47, 48/49 y 50/54, las líneas `NVG_FD op=pipe2 ... caller=...f520`), mientras el otro par (42/43) se cierra.
+Sockets (5), `rm_live` (58) e hilos (3) se mantienen estables. Es la misma fuga, no una regresión de NVGRM. Datos:
+`~/nullmoth-claude/k1/cuda-gate/s146/runs/s148-k1cyc1/probe.log`.
+
 **Impacto.** 2 fds por cada NGX Init. Un juego inicializa NGX una vez por proceso. En Linux este camino no se da:
 `fork` funciona, el `exec` falla en el hijo (el updater no está instalado) y el padre cierra el pipe.
 
-**Backlog (b).** Soporte real de fork+exec para el invitado mediante `posix_spawn` del binario pedido. Como
-`nvidia-ngx-updater` no existe, el hijo fallaría el exec igual que en Linux y NGX recorrería su camino normal, que
-cierra el pipe. Sería comportamiento real, no simulado, pero exige reconocer el patrón fork→exec sin ejecutar código del
-invitado en el hijo. Es trabajo grande y con riesgo, así que queda pendiente.
+**Corrección (antes backlog b).** `native/fork_exec_bridge.c` reconoce solo ese sitio (dirección de retorno dentro
+del módulo con la SHA-256 verificada) y no ejecuta código del invitado en el hijo: ver
+[launch-ngx-updater.md](launch-ngx-updater.md). Cualquier otro `fork` del invitado se sigue rechazando igual.
 
 ## 2. DLSS UltraQuality no disponible
 

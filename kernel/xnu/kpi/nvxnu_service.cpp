@@ -93,7 +93,7 @@ extern "C" void nvxnu_kpi_crumb(const char *stage, long long value)
     k1_crumb_nvram(text);
 }
 
-/* K-UVM §10: the layer's log ring (src/nvxnu_log.c: every message of the RM, ukc and nvidia-uvm), refreshed on every read
+/* K-UVM §14: the layer's log ring (src/nvxnu_log.c: every message of the RM, ukc and nvidia-uvm), refreshed on every read
  * of the registry, so `ioreg -r -c XnuNvgRM -d 1 -a` gives the whole tail of the boot even when the unified log shows
  * none of the kernel's lines (the U4 boot). One more byte than the ring for the NUL. */
 bool XnuNvgRM::serializeProperties(OSSerialize *s) const

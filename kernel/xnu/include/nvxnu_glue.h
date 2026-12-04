@@ -79,7 +79,7 @@ struct nvg_rm_ptrs;
 void  nvxnu_rmt_set_owner(void *conn, void *task);
 int   nvxnu_rmt_ptrs_fill(struct nvg_rm_ptrs *p);  /* 0, -NVXNU_EINVAL (other abi), -NVXNU_ERANGE (too small) */
 
-/* K-UVM §10: the layer's own copy of every message nvxnu_kpi_log prints (RM, ukc, nvidia-uvm), for the service's
+/* K-UVM §14: the layer's own copy of every message nvxnu_kpi_log prints (RM, ukc, nvidia-uvm), for the service's
  * xnvg-log property. put: any context, called by nvxnu_kpi_log. copy: the oldest-first text, NUL-terminated (the
  * newest size - 1 bytes when it does not fit); returns its length. */
 #define NVXNU_LOG_RING 65536u

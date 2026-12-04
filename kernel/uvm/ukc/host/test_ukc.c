@@ -707,7 +707,7 @@ static void test_dma(void)
     note("dma ok\n");
 }
 
-/* K-UVM §10: module parameters from boot-args, as nvidia-uvm declares them */
+/* K-UVM §14: module parameters from boot-args, as nvidia-uvm declares them */
 extern const char *ukc_host_boot_args;
 static int t_int = 7;
 static unsigned int t_uint = 1;

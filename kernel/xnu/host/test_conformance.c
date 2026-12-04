@@ -277,7 +277,7 @@ int main(void)
     nv_printf(NV_DBG_ERRORS, "NVRM: error %d\n", 7);
     CHECK(strcmp(nvxnu_host_log, "NVRM: error 7\n") == 0, "nv_printf filters by level");
 
-    /* K-UVM §10: the log ring behind the service's xnvg-log (nvxnu_kpi_log feeds it on XNU) */
+    /* K-UVM §14: the log ring behind the service's xnvg-log (nvxnu_kpi_log feeds it on XNU) */
     {
         static char big[NVXNU_LOG_RING + 1], line[64];
         unsigned int i, n;

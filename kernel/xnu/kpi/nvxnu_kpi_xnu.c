@@ -367,7 +367,7 @@ int nvxnu_kpi_vsnprintf(char *buf, unsigned long size, const char *fmt, __builti
     return vsnprintf(buf, (size_t)size, fmt, ap);
 }
 
-/* K-UVM §10: the layer's ring keeps a copy for ioreg (the GPU service's xnvg-log), whatever the unified log shows. */
+/* K-UVM §14: the layer's ring keeps a copy for ioreg (the GPU service's xnvg-log), whatever the unified log shows. */
 void nvxnu_kpi_log(const char *text)
 {
     nvxnu_log_ring_put(text);

@@ -10,7 +10,7 @@
  *
  * One formatting buffer, guarded by a spin lock with interrupts disabled, as Linux does with nv_error_string.
  *
- * K-UVM §10: every message nvxnu_kpi_log prints (the RM's, and ukc's printk for nvidia-uvm) is also kept in a ring of
+ * K-UVM §14: every message nvxnu_kpi_log prints (the RM's, and ukc's printk for nvidia-uvm) is also kept in a ring of
  * NVXNU_LOG_RING bytes that the GPU service publishes as its xnvg-log property, so a K1 boot can be read back with
  * ioreg even when the unified log does not show the kernel's lines (as in the U4 boot).
  */

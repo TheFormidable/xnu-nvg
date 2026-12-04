@@ -2,7 +2,7 @@
 /* ukc: module surface (linux/module.h, moduleparam.h, init.h, export.h, version.h, utsname.h). nvidia-uvm lives
  * inside NVGRM's kext: module_init/module_exit name the functions NVGRM calls (nvxnu_uvm_start/stop, U2), symbols
  * need no export. Module parameters are read from boot-args as Linux reads them from its command line,
- * nvidia_uvm.<name>=<value> (K-UVM §10): module_param leaves a record (struct ukc_param) under a global name of its
+ * nvidia_uvm.<name>=<value> (K-UVM §14): module_param leaves a record (struct ukc_param) under a global name of its
  * own, build_uvm_ukc.sh lists those records from the compiled objects into a table, and module_init applies the
  * table (ukc_params_load) before it runs uvm_init. Without the boot-arg a parameter keeps its compiled-in default. */
 #ifndef UKC_MODULE_H

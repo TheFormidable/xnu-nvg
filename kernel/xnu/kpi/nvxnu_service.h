@@ -26,7 +26,7 @@ public:
     IOReturn callPlatformFunction(const OSSymbol *functionName, bool waitForFunction, void *param1, void *param2,
                                   void *param3, void *param4) override;
     void *rmDevice() const { return device; }  /* nvxnu_device_probe's handle, NULL once stopped */
-    bool serializeProperties(OSSerialize *s) const override;  /* K-UVM §10: refreshes xnvg-log on every read */
+    bool serializeProperties(OSSerialize *s) const override;  /* K-UVM §14: refreshes xnvg-log on every read */
 
 private:
     static void worker(void *arg);  /* module start + device probe, off the boot path */
