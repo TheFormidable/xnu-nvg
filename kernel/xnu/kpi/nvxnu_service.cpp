@@ -179,7 +179,7 @@ void XnuNvgRM::worker(void *arg)
 out:
     IOLockLock(self->workerDone);
     self->workerRunning = false;
-    IOLockWakeup(self->workerDone, &self->workerRunning, false);
+    IOLockWakeup(self->workerDone, (void *)&self->workerRunning, false);  /* the event is the address: drop volatile */
     IOLockUnlock(self->workerDone);
     self->release();
 }
@@ -190,7 +190,7 @@ void XnuNvgRM::stop(IOService *provider)
     if (workerDone != nullptr) {
         IOLockLock(workerDone);
         while (workerRunning)
-            IOLockSleep(workerDone, &workerRunning, THREAD_UNINT);
+            IOLockSleep(workerDone, (void *)&workerRunning, THREAD_UNINT);
         IOLockUnlock(workerDone);
     }
     if (device != nullptr) {
