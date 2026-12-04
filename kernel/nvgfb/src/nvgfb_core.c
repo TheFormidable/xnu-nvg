@@ -182,6 +182,18 @@ int nvgfb_mode_add(struct nvgfb_display *p, const struct NvKmsKapiDisplayMode *m
             return 0;
         }
     }
+    {   /* Two timings of one size whose refresh differs by under 50 mHz (CEA 640x480 at 25.175 MHz and DMT at
+         * 25.170 MHz, K1 boot 13) show as one duplicated entry in macOS: keep one, the EDID-preferred if either is,
+         * otherwise the first NVKMS listed. Distinct rates such as 60.000 and 59.940 Hz stay separate. */
+        const NvU32 r = nvgfb_refresh_mhz(t);
+        for (i = 0; i < p->nmodes; i++) {
+            struct nvgfb_mode *e = &p->modes[i];
+            const NvU32 d = e->refresh_mhz > r ? e->refresh_mhz - r : r - e->refresh_mhz;
+            if (e->width != t->hVisible || e->height != t->vVisible || d >= 50u) continue;
+            if (preferred && !e->preferred) { cp(&e->kmode, m, sizeof *m); e->refresh_mhz = r; e->preferred = 1; }
+            return 0;
+        }
+    }
     if (p->nmodes >= NVGFB_MAX_MODES) return 0;
     o = &p->modes[p->nmodes++];
     z(o, sizeof *o);
