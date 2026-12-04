@@ -247,7 +247,14 @@ extern "C" int nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned
 struct nvxnu_kmap {
     IOMemoryDescriptor *md;
     IOMemoryMap        *map;
+    void               *copy;       /* D-K28: a private copy of a range at physical 0 instead of md and map */
+    unsigned long long  copy_size;
 };
+
+/* osfmk's physical reads through the kernel's own physical map (com.apple.kpi.unsupported, declared). */
+extern "C" unsigned int ml_phys_read_byte_64(addr64_t paddr64);
+
+#define NVXNU_PHYS0_COPY_MAX (64u * 1024u)
 
 static IOMemoryDescriptor *nvxnu_phys_descriptor(const unsigned long long *phys, unsigned long long count,
                                                  int contiguous_hint)
@@ -287,6 +294,7 @@ static void *nvxnu_map_descriptor(IOMemoryDescriptor *md, int cache, void **map)
         md->release();
         return NULL;
     }
+    bzero(k, sizeof(*k));
     k->md = md;
     k->map = md->createMappingInTask(kernel_task, 0, kIOMapAnywhere | nvxnu_map_cache(cache));
     if (k->map == NULL) {
@@ -303,8 +311,40 @@ extern "C" void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned in
     return nvxnu_map_descriptor(nvxnu_phys_descriptor(phys, count, 0), cache, map);
 }
 
+/* K1 (D-K28), third K1 boot: IOKit cannot describe physical address 0 (getPhysicalSegment takes address 0 for "no
+ * segment"), so a cached mapping of the BIOS data area, which x86emu asks for on the primary VGA GPU, always failed.
+ * Linux hands out its direct map there. A kext has no direct map; the range at 0, cached and small, is given as a
+ * private copy read through the kernel's physical map. x86emu reads the real BIOS data; what it writes stays in the
+ * copy (on Linux it would reach RAM, which nothing in macOS reads back as BIOS data). */
+static void *nvxnu_map_phys0_copy(unsigned long long size, void **map)
+{
+    struct nvxnu_kmap *k;
+    unsigned char *buf;
+    unsigned long long i;
+
+    if (size == 0 || size > NVXNU_PHYS0_COPY_MAX)
+        return NULL;
+    k = (struct nvxnu_kmap *)IOMalloc(sizeof(*k));
+    if (k == NULL)
+        return NULL;
+    bzero(k, sizeof(*k));
+    buf = (unsigned char *)IOMalloc((vm_size_t)size);
+    if (buf == NULL) {
+        IOFree(k, sizeof(*k));
+        return NULL;
+    }
+    for (i = 0; i < size; i++)
+        buf[i] = (unsigned char)ml_phys_read_byte_64((addr64_t)i);
+    k->copy = buf;
+    k->copy_size = size;
+    *map = k;
+    return buf;
+}
+
 extern "C" void *nvxnu_kpi_map_range(unsigned long long phys, unsigned long long size, int cache, void **map)
 {
+    if (phys == 0 && cache == NVXNU_CACHE_WB)
+        return nvxnu_map_phys0_copy(size, map);
     IOMemoryDescriptor *md = IOMemoryDescriptor::withAddressRange(phys, size,
                                                                   kIODirectionInOut | kIOMemoryTypePhysical64,
                                                                   TASK_NULL);
@@ -315,6 +355,11 @@ extern "C" void nvxnu_kpi_unmap(void *map)
 {
     struct nvxnu_kmap *k = (struct nvxnu_kmap *)map;
 
+    if (k->copy != NULL) {
+        IOFree(k->copy, (vm_size_t)k->copy_size);
+        IOFree(k, sizeof(*k));
+        return;
+    }
     k->map->release();
     k->md->release();
     IOFree(k, sizeof(*k));
@@ -348,6 +393,7 @@ extern "C" void *nvxnu_kpi_map_user(void *task, const unsigned long long *pairs,
         md->release();
         return NULL;
     }
+    bzero(k, sizeof(*k));
     k->md = md;
     k->map = md->createMappingInTask((task_t)task, 0,
                                      kIOMapAnywhere | nvxnu_map_cache(cache) | (read_only ? kIOMapReadOnly : 0));
