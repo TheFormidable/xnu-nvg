@@ -23,6 +23,12 @@ int main(void){
     assert(!setenv("NVG_SYSTEM_FIXTURE","native",1));
     *e=77;errno=EBUSY;
     assert(!strcmp(nvg_getenv("NVG_SYSTEM_FIXTURE"),"native")&&*e==77&&errno==EBUSY);
+    /* guest-only defaults: never shadow the host value, never write the host environ */
+    assert(!nvg_getenv("NVG_GUEST_ONLY_FIXTURE")&&!getenv("NVG_GUEST_ONLY_FIXTURE"));
+    assert(!nvg_guest_env_default("NVG_GUEST_ONLY_FIXTURE","1")&&nvg_guest_env_default("NVG_GUEST_ONLY_FIXTURE","2")==17);
+    assert(!strcmp(nvg_getenv("NVG_GUEST_ONLY_FIXTURE"),"1")&&!getenv("NVG_GUEST_ONLY_FIXTURE"));
+    assert(!nvg_guest_env_default("NVG_SYSTEM_FIXTURE","guest")&&!strcmp(nvg_getenv("NVG_SYSTEM_FIXTURE"),"native"));
+    assert(nvg_guest_env_default("A=B","1")==22&&nvg_guest_env_default(NULL,"1")==22);
     assert(!unsetenv("NVG_SYSTEM_FIXTURE"));
     struct {uint64_t before;struct nvg_utsname u;uint64_t after;} g={.before=123,.after=456};
     struct utsname native;assert(!uname(&native)&&!nvg_uname(&g.u));

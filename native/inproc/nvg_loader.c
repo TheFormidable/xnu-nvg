@@ -431,6 +431,17 @@ static int optional_load(unsigned id) {
     optional_trace();
     struct module *m = &OPTM[k];
     note("optional %s requested by the vendor closure: mapping", m->soname);
+    if (OSPEC[k].id == 32u) {
+        /* SANDBOX_RUNTIME=1, guest-only (cuda-analisis/sandbox-runtime.md): libcuda's cuInit then tolerates that its
+         * cross-process UVM fd server (abstract AF_UNIX SOCK_SEQPACKET "cuda-uvmfd-<ns>-<pid>") cannot be mounted,
+         * which Darwin's AF_UNIX cannot do. Lost: another process fetching this process's UVM fd (debugger tools).
+         * In-process CUDA, IPC, MPS, ptrace and every validation are unchanged. A host value always wins; the host
+         * environ is never written. */
+        int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
+        int er = envdef ? envdef("SANDBOX_RUNTIME", "1") : -1;
+        const char *host = getenv("SANDBOX_RUNTIME");
+        note("guest SANDBOX_RUNTIME %s", host ? "kept from the host environment" : er == 0 || er == 17 ? "=1 for the CUDA guest only (no cuda-uvmfd server)" : "default refused");
+    }
     if (map_module(m, g_dir) || relocate(m)) return optional_fail(k);
     if (m->tls_memsz) {   /* dynamic TLS only (checked by the manifest builder): a late template, blocks made on first use */
         int (*late)(unsigned, const void *, size_t, size_t, size_t) = dlsym(M.tls, "nvg_tls_register_late");
