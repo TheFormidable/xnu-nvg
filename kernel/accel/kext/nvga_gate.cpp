@@ -9,8 +9,8 @@
 //   2. the running build is the one the family layer was generated for (kern.osversion == NVGA_IOFAM_BUILD): the
 //      vtable table is per build, and a different build must regenerate it (tools/iofam_contract.py) first;
 //   3. XnuNvgRM (NVGRM, K1) is attached to the same PCI function.
-// A3m's start() then checks NVGRM's table (nvgRmPointers) and starts the family headless; it opens no RM client (no
-// A3m slot needs one, and a GPU open at boot would come before the K1 ladder). MetalPluginName is NOT published at start: with no NVIDIA display head and no
+// A3m's start() then checks NVGRM's table (nvgRmPointers) and starts the family headless; it opens no RM client (a GPU
+// open at boot would come before the K1 ladder): A4 opens NVGA's own on the first use of its user client. MetalPluginName is NOT published at start: with no NVIDIA display head and no
 // other GPU (K1 on this machine), the fork found that WindowServer, asking the plugin for its device at its own start,
 // aborted ("Failed to create MetalDevice") and kept restarting. Root arms it after login (`nvga_ctl metal on`), and
 // only processes started after that see the Metal device.
@@ -168,8 +168,12 @@ static void nvga_publish_selectors(NVGAccelerator *a, uint64_t total)
             break;
         char k[64];
         unsigned kind = nvga_selstat_kind(key);
-        snprintf(k, sizeof(k), "%s %s%s %u", r->name, nvga_selstat_kind_name(kind), kind == NVGA_UC_OPEN ? " type" : "",
-                 nvga_selstat_selector(key));
+        uint32_t sel = nvga_selstat_selector(key);
+        if (kind == NVGA_UC_NVGA && (sel & NVGA_SELSTAT_OPEN))   // an open of NVGA's own client: its full type
+            snprintf(k, sizeof(k), "%s open type 0x4e47%04x", r->name, sel & 0xffffu);
+        else
+            snprintf(k, sizeof(k), "%s %s%s %u", r->name, nvga_selstat_kind_name(kind), kind == NVGA_UC_OPEN ? " type" : "",
+                     sel);
         if (OSNumber *n = OSNumber::withNumber(__atomic_load_n(&r->calls, __ATOMIC_RELAXED), 64)) {
             e->setObject("calls", n);
             n->release();
@@ -244,6 +248,7 @@ bool NVGAccelerator::start(IOService *provider)
     publisher_loop = nullptr;
     published_hits = 0;
     published_calls = 0;
+    a4 = nullptr;
     metal_armed = false;
 
     IOPCIDevice *pci = OSDynamicCast(IOPCIDevice, provider);
@@ -265,14 +270,20 @@ bool NVGAccelerator::start(IOService *provider)
     // boot, would put a GPU open ahead of the K1 ladder (whose L2 is exactly that) and of every test of the boot. The RM
     // is opened when a slot first needs it (VRAM resources, D-A12's copy channel), as NVGAControl does on its first
     // SELFTEST. Here only the table is checked: NVGRM answers and is the version the backend was written for.
+    // A4: NVGA's RM client opens on the first use of NVGA's own user client (nvga_surf.cpp), not here
+    if (!nvgak::a4_init(this, &ptrs, pci->getBusNumber(), pci->getDeviceNumber(), pci->getFunctionNumber())) {
+        IOLog("NVGA: A4: sin memoria para el estado de superficies\n");
+        return false;
+    }
     setProperty("nvga-rm-version", ptrs.version ? ptrs.version : "?");
-    setProperty("nvga-rm", "ptrs-ok, sin abrir (A3m no usa el RM)");
+    setProperty("nvga-rm", "ptrs-ok, sin abrir (se abre con el primer cliente de NVGA)");
     setProperty("nvga-state", "starting-family");
     __atomic_store_n(&g_accel, this, __ATOMIC_RELEASE);
     if (!IOGraphicsAccelerator2::start(provider)) {
         IOLog("NVGA: A3m: IOGraphicsAccelerator2::start falló\n");
         setProperty("nvga-state", "family-start-failed");
         __atomic_store_n(&g_accel, (NVGAccelerator *) nullptr, __ATOMIC_RELEASE);
+        nvgak::a4_stop(this);
         return false;
     }
     // what programs that walk IOAccelerator services read (as the fork publishes them); no MetalPluginName yet (above)
@@ -337,6 +348,7 @@ void NVGAccelerator::stop(IOService *provider)
         publisher = nullptr;
         publisher_loop = nullptr;
     }
+    nvgak::a4_stop(this);   // under the family's lock, which the family's stop may take down
     IOGraphicsAccelerator2::stop(provider);
     __atomic_store_n(&g_accel, (NVGAccelerator *) nullptr, __ATOMIC_RELEASE);
     for (unsigned i = 0; i < 32; i++)

@@ -1,8 +1,9 @@
 # NVGA-A4. Superficies y memoria reales sobre el RM
 
-Estado: diseño (2026-12-04). Nada implementado todavía, salvo `nvga-selectors` (§2.1 de `NVGA-A3m-metal.md`, PR #42). Por
-decisión de Isaac (22:50Z), la prueba física de A4 se hace con NVGMetal desde F2, no con el plugin del fork. Hasta entonces
-se valida en la nube y con `nvga_ctl` sobre la tarjeta, sin Metal.
+Estado (2026-12-04): incremento 1 escrito y comprobado en la nube (§6), sin probar en la tarjeta. `nvga-selectors` está en
+el PR #42 (§2.1 de `NVGA-A3m-metal.md`). Por decisión de Isaac (22:50Z), la prueba física de A4 con Metal se hace con
+NVGMetal desde F2, no con el plugin del fork. Hasta entonces se valida en la nube y con `nvga_ctl surf` sobre la tarjeta,
+sin Metal.
 
 ## 1. Qué hay ya y qué falta
 
@@ -17,7 +18,7 @@ Ya existe y está validado en la tarjeta (A3a, 11.º K1, `nvga_ctl selftest` 40/
 - `include/nvga_abi.h`: el user client propio de NVGA (`NVGA_UC_CONTROL`, tipos `0x4E47xxxx`) con `SURF_GRANT`,
   `SURF_DIRTY`, `HOLD`, `SURF_STATE` y `SURF_EXPORT`.
 
-Lo que falta es el pegamento de IOKit, que es A4:
+Lo que faltaba es el pegamento de IOKit, que es A4 (los puntos 1 a 3 son el incremento 1, §6):
 
 1. **El user client de NVGA en el acelerador.** `NVGAccelerator::newUserClient` ya pasa por NVGA (A4, contador). Para
    los tipos `0x4E47xxxx` creará el user client de NVGA en lugar de pasarlo a la familia. Las apps con sandbox solo
@@ -102,24 +103,57 @@ NVGMetal.
 
 ## 4. Prueba sin Metal (`nvga_ctl surf`)
 
-Lo que se puede validar en la tarjeta antes de NVGMetal, con `nvga_ctl` como root y sin WindowServer de por medio:
+Lo que se puede validar en la tarjeta antes de NVGMetal, con `nvga_ctl surf` (arranque K1 con `nvga=1 nvgaccel=1`; no
+necesita NVGAControl ni WindowServer de por medio). Para una IOSurface de 1920×1080 BGRA y otra de 3840×2160:
 
-1. `IOSurfaceCreate` de 1920×1080 BGRA (y una de 4K), rellena con un patrón por la CPU.
-2. Abrir `NVGA_UC_CONTROL` en NVGAccelerator. `CAPS` tiene que anunciar solo lo que esté validado.
-3. Su propio cliente RM por su conexión RMT (como en `selftest`) y `SURF_GRANT` con ese cliente: la VRAM se reserva y se
-   hace page-on desde la IOSurface. DUP, mapeo BAR1 por RMT y comparación con el patrón.
-4. Escribir otro patrón en la VRAM por el mapeo, `DIRTY`, y comprobar con `SURF_STATE` que la VRAM es la copia nueva.
-5. Revocar, cerrar el cliente y liberar la IOSurface: la VRAM se libera y `NVGAControlUserClient`, el cliente de NVGA y
-   los planos vuelven a cero.
+1. `IOSurfaceCreate`, rellena con el patrón A por la CPU. Abrir `NVGA_UC_CONTROL` en NVGAccelerator: `CAPS` no anuncia
+   nada (caps 0) hasta que esto pase en la tarjeta. Cliente RM y device propios por RMT (`CARD_INFO` y
+   `ATTACH_GPUS_TO_FD`, como `k1ladder` L1–L2).
+2. `SURF_STATE` antes de conceder: el plano no está registrado (`NO_SURFACE`). Rechazos: concesión a un cliente RM que no
+   es del proceso (`NOT_OWNER`) y de una superficie que el proceso no tiene (`NO_SURFACE`).
+3. `SURF_GRANT`: VRAM reservada y page-on desde la IOSurface. DUP, mapeo BAR1 (`MAP_MEMORY` y mapa RMT, como `k1ladder`
+   L4) y comparación con el patrón A.
+4. Patrón B escrito por ese mapeo, `SURF_DIRTY`, y `SURF_STATE` dice que la VRAM es la única copia nueva.
+5. `SURF_EXPORT` a una conexión RMT de control nueva y vacía, e `IMPORT_OBJECT_FROM_FD` en el cliente del proceso (lo que
+   hará NVGMetal con `VkImportMemoryFdInfoKHR`). Lo importado, mapeado, tiene el patrón B.
+6. Cerrar la conexión de NVGA: NVGA revoca las concesiones de la tarea, hace page-off del plano (su VRAM es la copia
+   nueva) y libera la VRAM. `IOSurfaceLock` de lectura ve el patrón B, y un DUP nuevo de la memoria de NVGA se rechaza.
 
-6. `IOSurfaceLock` de lectura en `nvga_ctl` tras el paso 4: tiene que ver el segundo patrón (page-off por la caché de
-   dispositivo de §3), y tras escribir con la CPU y desbloquear, un nuevo mapeo de la VRAM tiene que ver lo escrito.
+Incremento 2: `IOSurfaceLock` mientras hay concesión (page-off por la caché de dispositivo de §3), y tras escribir con la
+CPU y desbloquear, un mapeo nuevo de la VRAM ve lo escrito.
 
 ## 5. Orden de trabajo
 
 1. ~~Análisis de `+0xc8` y `getPhysicalSegment` en el KC~~ (§2, hecho).
-2. User client de NVGA en el acelerador, lookup de IOSurface y backend `page`, con pruebas de host del pegamento que no
-   depende de IOKit.
-3. `nvga_ctl surf` (§4).
+2. ~~User client de NVGA en el acelerador, lookup de IOSurface y backend `page`~~ (incremento 1, §6). El pegamento que
+   queda fuera del núcleo es IOKit puro; el núcleo sigue con sus 99 pruebas de host.
+3. ~~`nvga_ctl surf` (§4)~~ (escrito; falta pasarlo en la tarjeta).
 4. `NVGAResource`/`NVGAVidMemory` sobre el plano y registro como caché de dispositivo (§2, §3).
 5. Holds (PR #34) sobre el mismo user client, con `NVGA_HOLD_ARM_FD`.
+
+## 6. Incremento 1 (`kext/nvga_surf.cpp`)
+
+- **User client.** `NVGAccelerator::newUserClient` crea `NVGAUserClient` para `NVGA_UC_CONTROL` y no pasa los tipos
+  `0x4E47xxxx` a la familia (los RMT por el acelerador aún no: `kIOReturnUnsupported`). Sirve `CAPS`, `SURF_GRANT`,
+  `SURF_DIRTY`, `SURF_EXPORT` y `SURF_STATE`; `HOLD` y `PRESENT_STATS` responden `kIOReturnUnsupported` hasta el
+  incremento 2 y A5. Cada apertura y cada llamada se cuentan en `nvga-selectors` (tipo `NVGA`, y `open type 0x4e47xxxx`).
+- **RM.** El cliente RM propio de NVGA se abre en la primera llamada (como `NVGAControl::openRM`, validado en el 11.º K1),
+  no en `start()`. `nvga-rm` y `nvga-rm-open-status` lo publican en ioreg.
+- **Export.** `be_export_fd` de `rm/nvga_rm.c` hace lo que `ExportMemory` de NVKMS KAPI: `NV0000_CTRL_CMD_OS_UNIX_EXPORT_OBJECT_TO_FD`
+  desde el cliente de NVGA a la conexión de control del proceso. NVGRM ya resuelve el índice de conexión
+  (`nv_get_file_private`) y libera el export al cerrarla (`rm_cleanup_file_private`), así que no hacía falta nada más en
+  NVGRM. El RM rechaza `EMPTY_FD` en el kernel: "vacía" es una conexión de control recién abierta.
+- **Superficie → plano.** `IOSurfaceRoot::lookupSurface(id, tarea)` (la tarea tiene que tener la superficie). El plano se
+  describe con los getters de IOSurface (anchos de retorno leídos en el KC) y su lado de sistema es un
+  `IOSubMemoryDescriptor` del descriptor de la superficie, preparado solo durante cada copia.
+- **Lock.** Todo el núcleo va bajo el lock de la familia (`+0x88`, como lo toma la propia familia y el fork), que es el que
+  tendrá la familia al llamar a `NVGAResource` en el incremento 2: un solo lock y un solo orden.
+- **Vida del plano en el incremento 1.** NVGA retiene la IOSurface mientras el plano está registrado. El plano se suelta
+  (con page-off antes si la VRAM es la copia nueva; si el page-off falla, se queda) cuando no le quedan concesiones,
+  holds, locks de CPU ni scan-out: tras una concesión rechazada y al cerrarse la conexión de NVGA de una tarea. Una tarea
+  con dos conexiones de NVGA pierde las concesiones de ambas al cerrar la primera. En el incremento 2 la vida del plano
+  pasa a la IOSurface (NVGA como su caché de dispositivo, §3).
+- **Comprobado en la nube:** compila contra las cabeceras del kernel; solo símbolos KPI públicos o de IOAcceleratorFamily2
+  e IOSurface (`check_kpi.py`, que ahora acepta `IOSurface` e `IOSurfaceRoot`; `Info.plist` enlaza
+  `com.apple.iokit.IOSurface`); vtables de la familia sin cambios (`host_check.sh`); núcleo 99/99 y `nvga-selectors` bajo
+  ASan/UBSan y TSan. Falta: compilación en el Mac y `nvga_ctl surf` en la tarjeta.
