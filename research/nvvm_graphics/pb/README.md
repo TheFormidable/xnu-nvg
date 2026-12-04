@@ -35,3 +35,16 @@ Cloud self-test against lavapipe (no pipeline binaries there; P1, P4 and P6 only
   (16 instructions on the CPU), `inj.comp` is the same kernel in MetalTest's SPIR-V ABI without the + 100000. The
   hook substitutes our GLVC once (process d), the binary exported from that pipeline is then created again with no
   SPIR-V, no compiler and no hook (process e): g*3 + 100001 proves that our code ran.
+
+## pb3 (2026-12-04, guard clean): air2nvvm's NVuc through the public API
+
+- f (driver, no hook): P7 g*3 + 1, exports f/inj-0 (8144 bytes). d (hook substitutes payload/inj.glvc):
+  `SUBSTITUTE ... records(26 words)`, P7 g*3 + 100001 4096/4096, exports d/inj-0 (8035 bytes) whose NVuc is
+  air2nvvm's (byte-identical to the hook's capture, normalized). e (no hook, no SPIR-V module, new process): P8 from
+  d/inj-0 in 0.141 ms, g*3 + 100001 4096/4096, 0 lowerings. g: P8 from f/inj-0, g*3 + 1.
+- d's blob carries air2nvvm's NVuc but the driver's own lowered GLVC in the tail (its tables are the ICD's): the
+  driver serializes what it lowered from the SPIR-V, plus the NVuc the compile returned. The state blocks of f and d
+  differ only in the u32 words at 0x50, 0x64, 0x68, the 8-byte value at 0x2a8 (not FNV/xxHash/SHA of any part
+  tried) with the 2 bytes after it, and the two tail lengths at 0x2d0/0x2e0.
+- Next (pb4, `pb-blob-run.sh`): blobs composed offline (`tools/pb_blob.py`, `payload/blobs/`), to learn which parts
+  the driver uses on import.
