@@ -1,0 +1,58 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * air2nvvm as a library: what NVGMetal links so that a Metal function's AIR becomes, in its own process, the GLVC
+ * NVIDIA's compiler takes (native/inproc/nvg_s3_compile.h), with no command, no file and no SPIR-V. The translation is
+ * the command's, call for call (air2nvvm.cpp run(): the command is the same function with files), so everything the
+ * command was measured with holds: tools/check_glvc_writer.sh and the GPU rounds.
+ *
+ * Built with -DAIR2NVVM_NO_MAIN into libair2nvvm.a (build.sh lib), linked with LLVM (18 or later). Each call has its
+ * own LLVMContext; calls on different threads do not share LLVM state. */
+#ifndef AIR2NVVM_API_H
+#define AIR2NVVM_API_H
+#include <stddef.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum { AIR2NVVM_OK = 0, AIR2NVVM_REFUSED = 1, AIR2NVVM_BAD_ARGS = 2, AIR2NVVM_NO_MEMORY = 3 };
+
+enum { AIR2NVVM_KERNEL = 0, AIR2NVVM_VERTEX = 1, AIR2NVVM_FRAGMENT = 2, AIR2NVVM_MESH = 3, AIR2NVVM_OBJECT = 4 };
+
+/* The reflection's fields NVGMetal builds the pipeline from, so it parses no JSON. The fragment twin (fragment functions
+ * only, has_twin 1) is the reflection's fragment_twin: what the function reads live (after --output-mask), in the
+ * encodings of native/inproc/nvg_s3_twin.h (type: f32 0, i32 1, u32 2; interp: smooth 0, flat 1, noperspective 2; aux:
+ * centroid 1), the same values the GPU rounds passed through the probe's twin strings. */
+struct air2nvvm_twin_input { uint8_t location, size, read, type, interp, aux; };
+struct air2nvvm_info {
+    int stage;                     /* AIR2NVVM_KERNEL ... */
+    uint32_t local[3];             /* the local size compiled in (kernel: from --local-size or 1,1,1) */
+    uint32_t shared_bytes;         /* threadgroup memory of the function's own globals */
+    int has_twin;
+    unsigned n_twin;
+    struct air2nvvm_twin_input twin[32];
+    uint8_t frag_coord, point_coord;
+    uint32_t builtins;             /* front facing 1, primitive id 2, sample id 4, layer 8, viewport index 16 */
+};
+
+struct air2nvvm_out {
+    struct air2nvvm_info info;
+    uint8_t *bitcode; size_t bitcode_len;   /* the NVVM SOLID module (what -o x.bc writes) */
+    uint8_t *glvc; size_t glvc_len;         /* the GLVC (what --glvc writes), when argv gave --templates and --dp-templates */
+    char *reflect;                          /* the reflection JSON (what --reflect writes, without the newline) */
+    char *error;                            /* on AIR2NVVM_REFUSED: "[category] message", the command's refusal */
+    char *links;                            /* with --link-auto: "name=location,..." of the varyings the function uses, in
+                                               its declaration order (pass it as --link to the other stage); else NULL */
+};
+
+/* air: a metallib, a wrapped .air bitcode file, raw bitcode or LLVM text, as the command reads from a file.
+ * argv: the command's options (--entry, --local-size, --fc, --link, --templates, --dp-templates, --opt, --output-mask,
+ * ...) with no program name, input path, -o, --glvc, --reflect or --classify. Every buffer of *out is malloc'd and
+ * released by air2nvvm_out_free; *out is zeroed first, so freeing it after any return is safe. */
+int air2nvvm_translate(const void *air, size_t air_len, int argc, const char *const *argv, struct air2nvvm_out *out);
+void air2nvvm_out_free(struct air2nvvm_out *out);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

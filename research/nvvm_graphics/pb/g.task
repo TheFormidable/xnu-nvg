@@ -1,0 +1,13 @@
+#version 450
+#extension GL_EXT_mesh_shader : require
+// pb35 (P16, NVG_PB_MESH_SET=task): an object (task) stage before gmt.mesh, the reference for Metal's object functions
+// (air.object, the payload, mesh_grid_properties): one thread writes the payload from its workgroup id and launches one
+// mesh workgroup. The payload's word is 0 at the one task workgroup drawn, so the triangle and the check are g.mesh's.
+layout(local_size_x = 2) in;
+struct Payload { uint base; uint other; };
+taskPayloadSharedEXT Payload pl;
+void main() {
+  if (gl_LocalInvocationIndex == 0u) { pl.base = gl_WorkGroupID.x; pl.other = 7u; }
+  barrier();
+  EmitMeshTasksEXT(1u, 1u, 1u);
+}

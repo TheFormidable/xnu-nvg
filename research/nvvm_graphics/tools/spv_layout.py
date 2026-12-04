@@ -36,6 +36,10 @@ def layout(path):
     struct_of = dict(re.findall(r'(%\w+) = OpTypeStruct (.*)', text))
     runtime_arrays = dict(re.findall(r'(%\w+) = OpTypeRuntimeArray (%\w+)', text))
     images = set(re.findall(r'(%\w+) = OpTypeImage', text))
+    image_desc = {m.group(1): (m.group(2), m.group(3), m.group(4) == '1', m.group(5) == '1') for m in
+                  re.finditer(r'(%\w+) = OpTypeImage (%\w+) (\w+) (\d) \d \d (\d)', text)}
+    scalar = {m.group(1): m.group(2) for m in re.finditer(r'(%\w+) = OpType(Float|Int) ', text)}
+    signed = set(re.findall(r'(%\w+) = OpTypeInt \d+ 1', text))
     samplers = set(re.findall(r'(%\w+) = OpTypeSampler', text))
     out = {}
     for var, ptr, cls in re.findall(r'(%\w+) = OpVariable (%\w+) (\w+)', text):
@@ -50,7 +54,12 @@ def layout(path):
             if pointee in runtime_arrays:
                 kind += '[]'
         ro = var in nonwritable or (pointee in struct_of and pointee in member_nw)
-        out[(d.get('DescriptorSet', 0), d.get('Binding', 0))] = {'var': var, 'class': cls, 'kind': kind, 'readonly': ro}
+        e = {'var': var, 'class': cls, 'kind': kind, 'readonly': ro}
+        if cls == 'UniformConstant' and runtime_arrays.get(pointee, pointee) in image_desc:
+            t, dim, depth, sampled = image_desc[runtime_arrays.get(pointee, pointee)]
+            e['image'] = {'dim': dim, 'comp': 'f' if scalar.get(t) == 'Float' else 'i' if t in signed else 'u', 'depth': depth,
+                          'sampled': sampled}
+        out[(d.get('DescriptorSet', 0), d.get('Binding', 0))] = e
     push = bool(re.search(r'OpVariable %\w+ PushConstant', text))
     names = dict(re.findall(r'OpName (%\w+) "([^"]*)"', text))
     entry = re.search(r'OpEntryPoint \w+ (%\w+)', text)
@@ -66,8 +75,13 @@ def stage_set(model):
 
 def buffer_abi(lay, model=5):
     """air2nvvm flags for this layout, or (None, reason) when its resources need what air2nvvm does not emit yet."""
-    ssbo, table, own = [], None, stage_set(model)
+    ssbo, table, own, heap = [], None, stage_set(model), False
     for (s, b), r in sorted(lay['bindings'].items()):
+        if (s, b) == (2, 0) and r['kind'] == 'image[]':
+            heap = True  # sampled textures in the bindless heap (air2nvvm --tex-heap)
+            continue
+        if (s, b) == (2, 1) and r['kind'] == 'sampler[]':
+            continue  # samplers an argument buffer selects (air2nvvm makes nvmtl.smpheap when it needs it)
         if s != own:
             return None, (f'set {s} binding {b} ({r["kind"]}): bindless descriptor heap' if s == 2 else
                           f'set {s} binding {b} ({r["kind"]}): not the stage\'s own set {own}')
@@ -80,6 +94,8 @@ def buffer_abi(lay, model=5):
         elif b < 32:
             return None, f'buffer binding {b} is a {r["kind"]}'
     flags = ['--ssbo', ','.join(map(str, ssbo))] if ssbo else []
+    if heap:
+        flags.append('--tex-heap')
     if own:
         flags = ['--set', str(own)] + flags
     return flags, None
@@ -103,9 +119,9 @@ def fc_flags(path):
 
 
 def varyings(path, model):
-    """The user varyings of a vertex (model 0: outputs) or fragment (model 4: inputs) SPIR-V: [(location, type)] with
-    type like 'float3', sorted by location; builtins are left out."""
-    if model not in (0, 4):
+    """The user varyings of a vertex or tessellation evaluation (models 0 and 2: outputs) or fragment (model 4: inputs)
+    SPIR-V: [(location, type)] with type like 'float3', sorted by location; builtins are left out."""
+    if model not in (0, 2, 4):
         return []
     text = disassemble(path)
     loc = {v: int(n) for v, n in re.findall(r'OpDecorate (%\w+) Location (\d+)', text)}
@@ -117,7 +133,7 @@ def varyings(path, model):
     vec = {t: scalar.get(e, '?') + n for t, e, n in re.findall(r'(%\w+) = OpTypeVector (%\w+) (\d+)', text)}
     types = dict(scalar, **vec)
     ptr = dict(re.findall(r'(%\w+) = OpTypePointer (?:Input|Output) (%\w+)', text))
-    want = 'Output' if model == 0 else 'Input'
+    want = 'Input' if model == 4 else 'Output'
     out = []
     for var, p, cls in re.findall(r'(%\w+) = OpVariable (%\w+) (\w+)', text):
         if cls == want and var in loc:
@@ -130,13 +146,13 @@ def air_varyings(ll_text, entry, model):
     outputs of the return struct, fragment inputs among the arguments)."""
     md = dict(re.findall(r'^!(\d+) = (?:distinct )?!\{(.*)\}$', ll_text, re.M))
     for k, v in md.items():
-        m = re.search(r'@%s, !(\d+), !(\d+)$' % re.escape(entry), v)
+        m = re.search(r'@%s, !(\d+), !(\d+)(?:, !\d+)?$' % re.escape(entry), v)  # a third node: [[patch]]
         if m:
             break
     else:
         return None
-    lst = md[m.group(1) if model == 0 else m.group(2)]
-    tag = 'air.vertex_output' if model == 0 else 'air.fragment_input'
+    lst = md[m.group(2) if model == 4 else m.group(1)]
+    tag = 'air.fragment_input' if model == 4 else 'air.vertex_output'
     out = []
     for ref in re.findall(r'!(\d+)', lst):
         e = md.get(ref, '')
@@ -155,11 +171,51 @@ def air_varyings(ll_text, entry, model):
 ORDER_CONFIRMED = {'geometry', 'geometryFrag'}
 
 
+# a tessellation evaluation stage's pipeline state, as the SPIR-V declares it (execution modes) and the driver's GLVC
+# epi carries it: n7 capture 080 (Quads, SpacingEqual, VertexOrderCcw), and NVIDIA's lowering on the CPU of GLSL
+# evaluation shaders with the other spacings, the other order and triangles. A value not in these maps is refused.
+TESS_SPACING = {'SpacingEqual': 'NVTessSpacingEqual', 'SpacingFractionalOdd': 'NVTessSpacingFractionalOdd',
+                'SpacingFractionalEven': 'NVTessSpacingFractionalEven'}
+TESS_ORDER = {'VertexOrderCcw': 'NVVertexOrderCCW', 'VertexOrderCw': 'NVVertexOrderCW'}
+TESS_PATCH = {'Quads': 'quad', 'Triangles': 'triangle'}
+
+
+def tess_flags(spv_path, ll_text, entry):
+    """air2glvc --tess for a tessellation evaluation SPIR-V, after checking it against the AIR function: the same
+    patch kind on both sides, and the control-point inputs at the AIR fields' locations. (None, reason) otherwise."""
+    text = disassemble(spv_path)
+    modes = set(re.findall(r'OpExecutionMode %\w+ (\w+)', text))
+    kind = [TESS_PATCH[m] for m in modes if m in TESS_PATCH]
+    air_kind = re.search(r'!"air.patch", !"(\w+)"', ll_text)  # the entry's [[patch]] node (a module has one)
+    if len(kind) != 1 or not air_kind or air_kind.group(1) != kind[0]:
+        return None, f'patch kind: SPIR-V {sorted(modes)}, AIR {air_kind.group(1) if air_kind else None}'
+    sp = [TESS_SPACING[m] for m in modes if m in TESS_SPACING]
+    od = [TESS_ORDER[m] for m in modes if m in TESS_ORDER]
+    if len(sp) != 1 or len(od) != 1:
+        return None, f'tessellation spacing or vertex order not one of those measured: {sorted(modes)}'
+    loc = {v: int(n) for v, n in re.findall(r'OpDecorate (%\w+) Location (\d+)', text)}
+    ins = sorted(loc[v] for v, _ in re.findall(r'(%\w+) = OpVariable (%\w+) Input', text) if v in loc)
+    md = dict(re.findall(r'^!(\d+) = (?:distinct )?!\{(.*)\}$', ll_text, re.M))
+    cp = []
+    for k, v in md.items():
+        if re.search(r'@%s, !(\d+), !(\d+), !(\d+)$' % re.escape(entry), v):
+            for ref in re.findall(r'!(\d+)', md[re.search(r', !(\d+), !\d+$', v).group(1)]):
+                e = md.get(ref, '')
+                if '!"air.patch_control_point_input"' in e:
+                    for f in re.findall(r'!(\d+)', e):
+                        m = re.search(r'!"air.location_index", i32 (\d+)', md.get(f, ''))
+                        if m:
+                            cp.append(int(m.group(1)))
+    if sorted(cp) != ins:
+        return None, f'control-point inputs: SPIR-V locations {ins}, AIR {sorted(cp)}'
+    return ['--tess', f'{sp[0]},{od[0]}'], None
+
+
 def link_flags(spv_path, ll_text, entry, model):
     """air2nvvm --link for a vertex/fragment shader: each AIR varying gets the SPIR-V location of the one varying
     of the same type. (None, reason) when the SPIR-V cannot tell (two varyings of one type: the translator's names
     are not in the SPIR-V) or the two sides do not have the same varyings."""
-    if model not in (0, 4):
+    if model not in (0, 2, 4):
         return [], None
     sv, av = varyings(spv_path, model), air_varyings(ll_text, entry, model)
     if av is None:
@@ -182,7 +238,7 @@ def link_flags(spv_path, ll_text, entry, model):
 def check(lay, refl):
     """Every resource the GLVC binds must be one the SPIR-V (hence the pipeline layout) declares."""
     errs = []
-    want = {'ssbo': 'ssbo', 'table': 'ubo', 'image': 'image', 'texture': 'handle', 'sampler': 'sampler'}
+    want = {'ssbo': 'ssbo', 'table': 'ubo', 'image': 'image', 'texture': 'handle', 'sampler': 'sampler', 'texheap': 'image[]', 'smpheap': 'sampler[]'}
     for r in refl['resources']:
         k = r['kind']
         if k in ('push', 'shared'):
@@ -192,8 +248,14 @@ def check(lay, refl):
         got = lay['bindings'].get((r['set'], r['binding']))
         if not got:
             errs.append(f'{k} at set {r["set"]} binding {r["binding"]}: not in the SPIR-V layout')
+        elif k == 'texture' and got['kind'] == 'image' and got.get('image', {}).get('sampled') and got['image']['dim'] == 'Buffer':
+            pass  # texture_buffer read: a uniform texel buffer, OpTypeImage Buffer Sampled=1 (the driver's record: 0xb3, ours)
         elif want.get(k) != got['kind']:
             errs.append(f'{k} at set {r["set"]} binding {r["binding"]}: the SPIR-V has a {got["kind"]}')
+        elif k == 'texheap' and got.get('image') and (
+                {'2d': '2D', '3d': '3D', 'cube': 'Cube', '1d': '1D', 'buffer': 'Buffer'}.get(r['dim'].replace('array', '').replace('ms', '')) != got['image']['dim']
+                or r['comp'] != got['image']['comp']):
+            errs.append(f'texture heap of {r["dim"]} {r["comp"]}: the SPIR-V heap holds {got["image"]}')
         elif k == 'ssbo' and r.get('readonly') != got['readonly']:
             errs.append(f'ssbo at binding {r["binding"]}: readonly {r.get("readonly")} vs NonWritable {got["readonly"]}')
     return errs

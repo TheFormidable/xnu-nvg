@@ -1,0 +1,13 @@
+#version 450
+// P9 (pb8): 16 KiB of threadgroup memory: d[g] = (s[(63 - l)*64 + 1])*q[0] + q[1] with s[l*64 + k] = g + k
+layout(local_size_x = 64) in;
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(set = 0, binding = 0, std430) buffer D { uint d[]; };
+layout(set = 0, binding = 1, std430) readonly buffer Q { uint q[]; };
+shared uint s[4096];
+void main() {
+    uint g = gl_GlobalInvocationID.x + r3, l = gl_LocalInvocationID.x;
+    for (uint k = 0u; k < 64u; k++) s[l * 64u + k] = g + k;
+    barrier();
+    d[g] = s[(63u - l) * 64u + 1u] * q[0] + q[1];
+}
