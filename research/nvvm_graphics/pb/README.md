@@ -77,3 +77,11 @@ kept, filed by slot and checked, and saved with the driver's global key so anoth
 `pb-donor-run.sh pb19 60`: d1 donates and runs m1/m2 (m2 entirely air2nvvm, +200000) with the donor compute key;
 d2 and d3 read d1's file in other processes (hp graphics pair; m2 then m1); d4 donates again to see whether the keys
 are the same bytes. After a reboot, `pb-donor-run.sh pb19b 60 runs/pb19/d1/donor.keys` adds d5: keys of another boot.
+
+pb19 (2026-12-04 05:00Z, guard clean, no crash): the donation works (114 ms, three keys, the same bytes in a second
+process: deterministic) and donor.keys reads back in other processes, but every binary given a donor key fails at
+pipeline creation with VK_PIPELINE_COMPILE_REQUIRED (m1, m2 and hp). The global key is f057c96f72d63777 as in every
+run since pb2. pb13's shared keys (k1/k2) all came from kernels with inj.comp's layout, so the key follows the
+pipeline's create info (layout, and for graphics probably the state), not the shader.
+pb20 (`LIKE=1 pb-donor-run.sh pb20 60`): nvg_s3_keys_donate_like donates with the target's own create info, the donor
+shaders as its stages; e0 control (m2 with x1's key), e1 compute, e2 graphics, e3/e4 those keys in other processes.

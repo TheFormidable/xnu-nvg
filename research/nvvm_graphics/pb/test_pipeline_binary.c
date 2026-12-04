@@ -31,7 +31,8 @@
  *       CAPTURE_DATA, drawn and checked, exported as gfx-<i>.{key,bin}; P12 the same pipeline from those files, no modules
  *   P13 (NVG_PB_DONOR=1, before the other branches; pb19) nvg_s3_keys_donate: the driver's own keys for trivial compute,
  *       vertex and fragment shaders, written as donor.keys; 2: donor.keys of an earlier process, checked against the
- *       global key. P8 and P12 then give each binary the donor key of its slot instead of its file's key
+ *       global key. P8 and P12 then give each binary the donor key of its slot instead of its file's key; 3 (pb20): as
+ *       1, then P8/P12 donate again with their own pipeline's create info (nvg_s3_keys_donate_like) before loading
  *   P5  (NVG_PB_IN=<prefix>, reading <prefix>.key and <prefix>.bin) a pipeline from that binary alone (stage module
  *       VK_NULL_HANDLE when NVG_PB_NOSPIRV=1); dispatch mul 3, add 1, expecting g*3 + 1 + NVG_PB_BIAS
  *
@@ -64,7 +65,21 @@ static void hex(const char *label, const uint8_t *p, size_t n) {
 }
 /* P13 (NVG_PB_DONOR): keys donated by the driver for trivial shaders (nvg_s3_keys.c). When set, P8 and P12 hand the
  * driver each binary with the donor key of that binary's slot instead of the key in its file */
-static struct nvg_s3_keys donor_keys; static int have_donor;
+static int save(const char *path, const void *p, size_t n);
+static struct nvg_s3_keys donor_keys; static int have_donor, donor_mode;
+/* NVG_PB_DONOR=3 (pb20): before P8/P12 load a binary, donate the key of that pipeline's own create info (its layout
+ * and state, the donor shaders as stages: nvg_s3_keys_donate_like) and write donor.keys again */
+static int donate_like(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const char *ph, const VkComputePipelineCreateInfo *c,
+                       const VkGraphicsPipelineCreateInfo *g) {
+    if (donor_mode != 3) return 0;
+    VkResult vr = VK_SUCCESS; double t0 = now_ms();
+    int st = nvg_s3_keys_donate_like(dev, gdpa, c, g, &donor_keys, &vr);
+    printf("%s donate_like rc=%d vk=%d in %.3f ms\n", ph, st, vr, now_ms() - t0);
+    if (st) return 1;
+    for (int i = 0; i < NVG_S3_KEY_COUNT; i++) { char l[32]; snprintf(l, sizeof l, "%s like key %d", ph, i); hex(l, donor_keys.key[i], NVG_S3_KEY_SIZE); }
+    uint8_t file[128]; size_t fn = nvg_s3_keys_serialize(&donor_keys, file, sizeof file);
+    return fn > sizeof file || save("donor.keys", file, fn) ? 1 : 0;
+}
 static void donor_key(const char *ph, void *kb, size_t kn) {
     if (!have_donor || kn != NVG_S3_KEY_SIZE) return;
     const uint8_t *b = kb; uint32_t slot = (uint32_t)b[16] | (uint32_t)b[17] << 8 | (uint32_t)b[18] << 16 | (uint32_t)b[19] << 24;
@@ -377,6 +392,7 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
         NULL, &cb, NULL, g.pl, g.rp, 0, VK_NULL_HANDLE, -1 };
     int bad = 0; uint32_t nb = 0; double t0;
     const char *gin = mode == 2 && getenv("NVG_PB_GFX_IN") ? getenv("NVG_PB_GFX_IN") : "gfx";   /* pb13: <prefix>-<i> */
+    if (donate_like(dev, gdpa, "P12", NULL, &gpci)) FAIL("P12 donate_like");
     if (mode == 2) {   /* P12 alone, in a process that never compiled the shaders: the files of an earlier process */
         char path[600];
         for (nb = 0; nb < 8; nb++) { snprintf(path, sizeof path, "%s-%u.key", gin, nb); if (access(path, R_OK)) break; }
@@ -496,6 +512,10 @@ static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevic
         if ((r = CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cpci, NULL, &pipe))) FAIL("%s %s pipeline from SPIR-V %d", ph, k->name, r);
         printf("%s %s pipeline from SPIR-V created in %.3f ms\n", ph, k->name, now_ms() - t0);
     } else {
+        VkComputePipelineCreateInfo like = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, VK_NULL_HANDLE, "main", NULL },
+            pl, VK_NULL_HANDLE, -1 };
+        if (donate_like(dev, gdpa, "P8", &like, NULL)) FAIL("P8 donate_like");
         char path[512]; size_t kn = 0, dn = 0;
         snprintf(path, sizeof path, "%s.key", in); kb = load(path, &kn);
         snprintf(path, sizeof path, "%s.bin", in); db = load(path, &dn);
@@ -748,7 +768,8 @@ int main(int argc, char **argv) {
         int mode = atoi(getenv("NVG_PB_DONOR")); VkResult vr = VK_SUCCESS; int st;
         if (!pbok) FAIL("P13 needs pipeline binaries");
         t0 = now_ms();
-        if (mode == 1) {
+        donor_mode = mode;
+        if (mode == 1 || mode == 3) {
             st = nvg_s3_keys_donate(dev, GetDeviceProcAddr, &donor_keys, &vr);
             printf("P13 donate rc=%d vk=%d in %.3f ms\n", st, vr, now_ms() - t0);
             if (st) FAIL("P13 donate %d", st);

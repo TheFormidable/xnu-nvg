@@ -74,6 +74,11 @@ static int file_keys(VkDevice dev, const struct fns *f, VkPipeline pipe, struct 
 }
 
 int nvg_s3_keys_donate(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3_keys *k, VkResult *vk_result) {
+    return nvg_s3_keys_donate_like(dev, gdpa, NULL, NULL, k, vk_result);
+}
+
+int nvg_s3_keys_donate_like(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
+                            const VkGraphicsPipelineCreateInfo *gtmpl, struct nvg_s3_keys *k, VkResult *vk_result) {
     VkResult dummy; if (!vk_result) vk_result = &dummy;
     *vk_result = VK_SUCCESS;
     struct fns f;
@@ -85,7 +90,10 @@ int nvg_s3_keys_donate(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3
     if (!f.CreatePipelineBinariesKHR || !f.GetPipelineBinaryDataKHR || !f.ReleaseCapturedPipelineDataKHR ||
         !f.DestroyPipelineBinaryKHR || !f.CreateShaderModule || !f.CreateComputePipelines || !f.CreateGraphicsPipelines)
         return NVG_S3_KEYS_NO_EXTENSION;
-    memset(k, 0, sizeof *k);
+    int full = !ctmpl && !gtmpl;   /* the built-in donors: all three keys, the struct reset; templates: their stages only */
+    if (full) memset(k, 0, sizeof *k);
+    if (gtmpl && (gtmpl->stageCount != 2 || gtmpl->pStages[0].stage != VK_SHADER_STAGE_VERTEX_BIT ||
+                  gtmpl->pStages[1].stage != VK_SHADER_STAGE_FRAGMENT_BIT)) return NVG_S3_KEYS_SHAPE;
     int st = nvg_s3_keys_global(dev, gdpa, k, vk_result);
     if (st) return st;
 
@@ -105,8 +113,13 @@ int nvg_s3_keys_donate(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3
                                                VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR };
     VkComputePipelineCreateInfo cpci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, &fl, 0,
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, cm, "main", NULL }, pl, VK_NULL_HANDLE, -1 };
-    if ((r = f.CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cpci, NULL, &cp))) { *vk_result = r; st = NVG_S3_KEYS_DRIVER; goto out; }
-    if ((st = file_keys(dev, &f, cp, k, &have, vk_result))) goto out;
+    if (ctmpl) { cpci = *ctmpl; cpci.pNext = &fl; cpci.flags = 0; cpci.stage.module = cm; cpci.stage.pName = "main";
+                 cpci.stage.pSpecializationInfo = NULL; cpci.stage.pNext = NULL; cpci.basePipelineHandle = VK_NULL_HANDLE; cpci.basePipelineIndex = -1; }
+    if (full || ctmpl) {
+        if ((r = f.CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cpci, NULL, &cp))) { *vk_result = r; st = NVG_S3_KEYS_DRIVER; goto out; }
+        if ((st = file_keys(dev, &f, cp, k, &have, vk_result))) goto out;
+    }
+    if (!full && !gtmpl) goto out;
 
     VkAttachmentDescription ad = { 0, VK_FORMAT_R32_UINT, VK_SAMPLE_COUNT_1_BIT, VK_ATTACHMENT_LOAD_OP_DONT_CARE,
         VK_ATTACHMENT_STORE_OP_STORE, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_UNDEFINED,
@@ -131,10 +144,17 @@ int nvg_s3_keys_donate(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3
     VkPipelineColorBlendStateCreateInfo cb = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, NULL, 0, VK_FALSE, 0, 1, &ba, { 0 } };
     VkGraphicsPipelineCreateInfo gpci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 2, stg, &vis, &ia, NULL, &vps, &rs, &ms,
         NULL, &cb, NULL, pl, rp, 0, VK_NULL_HANDLE, -1 };
+    if (gtmpl) { gpci = *gtmpl; gpci.pNext = &fl; gpci.flags = 0; gpci.pStages = stg; gpci.basePipelineHandle = VK_NULL_HANDLE;
+                 gpci.basePipelineIndex = -1; }
     if ((r = f.CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &gpci, NULL, &gp))) { *vk_result = r; st = NVG_S3_KEYS_DRIVER; goto out; }
     if ((st = file_keys(dev, &f, gp, k, &have, vk_result))) goto out;
-    if (have != (1u << NVG_S3_KEY_COUNT) - 1) st = NVG_S3_KEYS_SHAPE;
+
 out:
+    if (!st) {
+        unsigned want = full ? (1u << NVG_S3_KEY_COUNT) - 1
+                             : (ctmpl ? 1u << NVG_S3_KEY_COMPUTE : 0) | (gtmpl ? 1u << NVG_S3_KEY_VERTEX | 1u << NVG_S3_KEY_FRAGMENT : 0);
+        if ((have & want) != want) st = NVG_S3_KEYS_SHAPE;
+    }
     if (gp) f.DestroyPipeline(dev, gp, NULL);
     if (cp) f.DestroyPipeline(dev, cp, NULL);
     if (rp) f.DestroyRenderPass(dev, rp, NULL);
