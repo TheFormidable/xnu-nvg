@@ -49,6 +49,39 @@ NVIDIA's disk shader cache points at a directory of each run, so a substituted N
 run. `payload/` holds the GLVCs packed by `air2nvvm` and `tools/air2glvc.py` from the MetalTest AIR fixtures
 (compiled by Apple's Metal toolchain); the reflection JSON sits next to each GLVC.
 
+### Payload round 12 (sampled textures from the bindless heap)
+
+MetalTest's translator puts every sampled texture (a `[[texture(n)]]` without write access) in the bindless heap:
+`image[]` at set 2 binding 0, indexed by the low 17 bits of address-table entry 64+n (0 selects 1), with the sampler
+handle ORed in as before (n7g: textureRead, sampleTexel; the driver's NVVM does exactly this). Eleven shaders were
+left with the driver for that reason.
+
+- `air2nvvm --tex-heap`: that ABI. One heap variable per image type (`nvmtl.heap.<dim><comp>`, `[0 x i32]`), read
+  once at the top of the entry through `nv.glv.accesschain._p4_i._p4_a0_i.2_i` as the driver writes it; the address
+  table then has 64+n+1 entries (its record says so). `--static-sampler-base b`: the binding of a constexpr sampler
+  (MetalTest: 160 in a shader without sampler arguments; NVMTL: 176).
+- `glvc_records.tex_heap`: the array record (class 0x41) and the handle element, as the driver's. `glvc_splice`
+  now also copies word 31 of a bound array (the heap array's element stride, 4).
+- `build_payload.py`/`spv_layout.py`: a layout with set 2 binding 0 `image[]` gets `--tex-heap`; the heap's image type
+  (dimension, component) must match ours. The constexpr sampler's binding is read from the layout only when exactly one
+  sampler binding is unexplained.
+- n7g rebuilt: 51 shaders compile on the CPU with the driver's NVuc sections (40 before, none lost; the 40 GLVCs are
+  byte-identical). New: textureRead, arrayMipOracle, sampleTexel, readTexelInt, readTexelUint, samplerModes,
+  sampleLevel, sampleCompare, cubeSample, volumeRead, bloom. `resolve_layout.py --check`: 51 of 51 identical to the
+  driver's words; C and Python identical on 45 cases; `dp_template.py check`: 24 of 24 compiles with the driver's
+  dp/cgopts.
+- Still with the driver: argumentOracle (a sampler heap at set 2 binding 1, argument buffers), composite (ours uses
+  local memory the driver's does not: NVuc section 21, refused), the MetalFX shaders (no AIR fixture).
+- `n12.map`: `n11.map` plus the eleven, from `payload/own`.
+
+Window n12 (compiled on the CPU is not validated: this is the first GPU run of heap textures from air2nvvm):
+
+    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS="capture n12" s145/air2nvvm-run.sh n12 900 --tests-only
+
+Expected: the suite as n11 plus the texture tests passing with substitutions of the eleven; each logs
+`state(N keys) layout(N words)`. A wrong heap index shows as wrong texels or an MMU fault (Xid), which the guard
+reports.
+
 ### Payload round 11 (air2nvvm's own dp and cgopts)
 
 After round 10, the driver's GLVC still supplied the whole dp and cgopts sections and glvOptLevel. Each key of

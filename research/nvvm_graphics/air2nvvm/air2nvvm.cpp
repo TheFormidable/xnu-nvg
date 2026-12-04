@@ -101,11 +101,11 @@ struct Res {
   bool depth = false, readonly = false;
   uint64_t words[2] = {0, 0};  // constexpr sampler state
   unsigned records() const {
-    return kind == "push" ? 1 + 12 : kind == "table" || kind == "ssbo" ? 3 : kind == "shared" ? 2 : 1;
+    return kind == "push" ? 1 + 12 : kind == "table" || kind == "ssbo" ? 3 : kind == "shared" || kind == "texheap" ? 2 : 1;
   }
 };
 
-struct TexInfo { std::string dim, comp; bool depth = false, storage = false; unsigned slot = 0; Value *handleGlobal = nullptr; };
+struct TexInfo { std::string dim, comp; bool depth = false, storage = false, heap = false; unsigned slot = 0; Value *handleGlobal = nullptr; };
 
 struct Ctx {
   Module &M; LLVMContext &C; IRBuilder<> B;
@@ -125,6 +125,15 @@ struct Ctx {
   bool allSsbo = false; std::set<unsigned> ssboIdx;
   std::map<unsigned, GlobalVariable *> ssboG;
   std::map<unsigned, GlobalVariable *> texG, imgG, smpG;
+  // --tex-heap: MetalTest's sampled-texture ABI. A [[texture(n)]] read without write access is a descriptor of the
+  // bindless heap at set 2 binding 0 (one image[] variable per image type), indexed by the low 17 bits of address-table
+  // entry 64+n (0 selects 1), exactly as its SPIR-V translator writes it (n7g: textureRead, sampleTexel). The table then
+  // covers entry 64+n: tableN entries.
+  bool texHeap = false; unsigned tableN = kTableEntries;
+  // binding of constexpr sampler k: 176+k in NVMTL; MetalTest's translator puts them elsewhere (n7g: 160 in a shader
+  // without sampler arguments), so build_payload.py passes the binding its SPIR-V declares (--static-sampler-base)
+  unsigned staticSmpBase = kStaticSmpBase;
+  std::map<std::string, GlobalVariable *> heapG; std::map<unsigned, Value *> heapH;
   std::map<int, TexInfo> resById;  // placeholder id -> texture / sampler
   Function *placeholder[8] = {};
   std::map<std::string, Value *> cache;
@@ -224,14 +233,38 @@ struct Ctx {
     auto f = decl("nv.glv.accesschain._p4_i._p4." + st->getName().str() + ".2_i", push->getType(), {push->getType(), st, i32(), i32()});
     return ldc(i32(), B.CreateCall(f, {push, UndefValue::get(st), B.getInt32(0), B.getInt32(i)}));
   }
+  void ensureTable() {
+    if (table) return;
+    auto *ty = StructType::create(C, {ArrayType::get(B.getInt64Ty(), tableN)}, "NVMTLTable");
+    table = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.table", nullptr,
+                               GlobalValue::NotThreadLocal, 4);
+    Res r; r.kind = "table"; r.glob = table->getName().str(); r.set = set; r.binding = kTableBinding; r.bytes = 8 * tableN;
+    res.push_back(r);
+  }
+  // the heap descriptor of a sampled texture (--tex-heap), read once at the top of the entry
+  Value *heapHandle(const TexInfo &t) {
+    auto it = heapH.find(t.slot);
+    if (it != heapH.end()) return it->second;
+    std::string key = t.dim + t.comp + (t.depth ? "d" : "");
+    GlobalVariable *&g = heapG[key];
+    if (!g) {
+      auto *ty = ArrayType::get(i32(), 0);
+      g = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.heap." + key, nullptr,
+                             GlobalValue::NotThreadLocal, 4);
+      Res r; r.kind = "texheap"; r.glob = g->getName().str(); r.set = 2; r.binding = 0; r.slot = t.slot;
+      r.dim = t.dim; r.comp = t.comp; r.depth = t.depth; res.push_back(r);
+    }
+    ensureTable();
+    IRBuilder<>::InsertPointGuard guard(B); B.SetInsertPoint(&*entry->getEntryBlock().getFirstInsertionPt());
+    Value *w = B.CreateTrunc(ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(64 + t.slot))), i32());
+    Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
+    idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
+    auto f = decl("nv.glv.accesschain._p4_i._p4_a0_i.2_i", g->getType(), {g->getType(), i32(), i32()});
+    return heapH[t.slot] = ldc(i32(), B.CreateCall(f, {g, B.getInt32(0), idx}));
+  }
   Value *tableEntry(unsigned n, Type *ptrTy) {
     if (n >= kTableEntries) fail("resource", "[[buffer(" + Twine(n) + ")]] beyond the 31-entry address table");
-    if (!table) {
-      auto *ty = StructType::create(C, {ArrayType::get(B.getInt64Ty(), kTableEntries)}, "NVMTLTable");
-      table = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.table", nullptr,
-                                 GlobalValue::NotThreadLocal, 4);
-      Res r; r.kind = "table"; r.glob = table->getName().str(); r.set = set; r.binding = kTableBinding; res.push_back(r);
-    }
+    ensureTable();
     bufferMask |= 1u << n;
     Value *a = ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(n)));
     return B.CreateIntToPtr(a, ptrTy);
@@ -243,7 +276,7 @@ struct Ctx {
     auto *g = new GlobalVariable(M, i32(), true, GlobalValue::InternalLinkage, UndefValue::get(i32()),
                                  "nvmtl." + kind + "." + std::to_string(slot), nullptr, GlobalValue::NotThreadLocal, 4);
     Res r; r.kind = kind; r.glob = g->getName().str(); r.set = set; r.slot = slot;
-    r.binding = (kind == "sampler" && slot >= 16) ? kStaticSmpBase + (slot - 16) : base + slot;
+    r.binding = (kind == "sampler" && slot >= 16) ? staticSmpBase + (slot - 16) : base + slot;
     if (ti) { r.dim = ti->dim; r.comp = ti->comp; r.depth = ti->depth; }
     res.push_back(r);
     return m[slot] = g;
@@ -383,6 +416,7 @@ struct Lower {
                      "buffers and dynamic selection of textures need the heap path)");
   }
   Value *handle(TexInfo &t) {
+    if (t.heap) return X.heapHandle(t);
     auto *g = cast<GlobalVariable>(t.handleGlobal);
     return X.ldc(X.i32(), g);
   }
@@ -1476,7 +1510,7 @@ static void lowerWordAccess(Ctx &X, Function *F, const std::map<Value *, WordBlo
 }
 
 int main(int argc, char **argv) {
-  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false; int setOverride = -1;
+  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
   std::map<std::string, std::string> opt;
   Ctx *Xp = nullptr;
@@ -1499,11 +1533,13 @@ int main(int argc, char **argv) {
       else if (a == "--amplification") amplification = std::stoul(next());
       else if (a == "--buffers") { std::string v = next(); if (v != "ssbo" && v != "table") fail("stage", "--buffers ssbo|table"); buffersArg = v; }
       else if (a == "--ssbo") ssboArg = next();
+      else if (a == "--tex-heap") texHeap = true;
+      else if (a == "--static-sampler-base") staticSmpBase = std::stoul(next());
       else in = a;
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
                                   "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--set s] [--classify] [--fc-default] [--amplification n] "
-                                  "[--buffers ssbo|table] [--ssbo n,..]");
+                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b]");
     static LLVMContext C;
     std::unique_ptr<Module> Mp = loadModule(in, entryName, C);
     Module &M = *Mp;
@@ -1539,6 +1575,20 @@ int main(int argc, char **argv) {
     auto *air = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue());
     MDNode *outs = X.stage == "kernel" ? nullptr : cast<MDNode>(desc->getOperand(1));
     auto *ins = cast<MDNode>(desc->getOperand(2));
+    X.texHeap = texHeap; X.staticSmpBase = staticSmpBase;
+    if (texHeap)  // the address table must cover entry 64+n of every sampled texture
+      for (const MDOperand &op : ins->operands()) {
+        auto *n = cast<MDNode>(op);
+        bool tex = false, wr = false; int loc = -1;
+        for (unsigned i = 0; i + 1 < n->getNumOperands(); ++i) {
+          auto *ms = dyn_cast<MDString>(n->getOperand(i));
+          if (!ms) continue;
+          if (ms->getString() == "air.texture") tex = true;
+          if (ms->getString() == "air.write" || ms->getString() == "air.read_write") wr = true;
+          if (ms->getString() == "air.location_index") loc = (int)mdint(n->getOperand(i + 1));
+        }
+        if (tex && !wr && loc >= 0) X.tableN = std::max(X.tableN, 64u + (unsigned)loc + 1);
+      }
 
     // ---- function constants: the value replaces every load of its initializer global ----
     if (NamedMDNode *fcs = M.getNamedMetadata("air.function_constants")) {
@@ -1669,7 +1719,8 @@ int main(int argc, char **argv) {
         TexInfo t = parseTexType(afterStr(n, "air.arg_type_name"));
         t.slot = after(n, "air.location_index");
         if (has(n, "air.write") || has(n, "air.read_write")) t.storage = true;
-        t.handleGlobal = X.handleGlobal(t.storage ? X.imgG : X.texG, t.storage ? "image" : "texture", t.slot, &t);
+        if (X.texHeap && !t.storage) t.heap = true;
+        else t.handleGlobal = X.handleGlobal(t.storage ? X.imgG : X.texG, t.storage ? "image" : "texture", t.slot, &t);
         X.resById[nextId] = t; v = X.placeholderFor(nextId++, ty);
       } else if (kind == "air.sampler") {
         TexInfo s; s.slot = after(n, "air.location_index"); s.dim = "sampler";

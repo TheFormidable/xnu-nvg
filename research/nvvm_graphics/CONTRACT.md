@@ -404,3 +404,13 @@ redistribuye) y compara instrucción por instrucción con el NVuc del driver del
   bindings de textura (32+n, 480+n) y solo difieren en 0x19, 0x1b, 0x1d y 0x1f, que MetalTest usa para buffers. La
   huella impide aplicar la regla a otro layout. P6 no la desempata: en compute sus texel buffers e imagen van al
   heap (tipo 0x30, w28 = 0), no al banco. Para otro layout (NVGMetal) hay que derivar de nuevo desde su captura.
+
+### 11k. Texturas muestreadas desde el heap bindless (2026-12-04)
+
+- El traductor de MetalTest pone toda textura muestreada en el heap: `image[]` en set 2 binding 0, con índice = 17
+  bits bajos de la entrada 64+n de la tabla de direcciones (0 selecciona 1); el handle del sampler se combina con OR.
+  El NVVM del driver hace exactamente eso (n7g: textureRead, sampleTexel).
+- `air2nvvm --tex-heap` emite ese ABI (una variable de heap por tipo de imagen, leída al inicio de la entrada con el
+  accesschain del driver). Registros: array clase 0x41 + elemento handle (`glvc_records.tex_heap`).
+- n7g: 51 shaders compilan en CPU con las secciones NVuc del driver (antes 40); palabras resueltas desde el layout 51
+  de 51 iguales al driver. Falta la validación en GPU (ventana n12).
