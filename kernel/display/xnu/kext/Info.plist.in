@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- NVGDisplay (D1): template only. The bundle build (D2, after K1) fills the @...@ values. Separate kext so the
+     first K1 boot runs NVGRM without display (D-D2). -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>English</string>
+	<key>CFBundleExecutable</key>
+	<string>NVGDisplay</string>
+	<key>CFBundleIdentifier</key>
+	<string>@DISPLAY_BUNDLE_ID@</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>NVGDisplay</string>
+	<key>CFBundlePackageType</key>
+	<string>KEXT</string>
+	<key>CFBundleShortVersionString</key>
+	<string>620.70.06</string>
+	<key>CFBundleVersion</key>
+	<string>620.70.06</string>
+	<key>OSBundleCompatibleVersion</key>
+	<string>620.70.06</string>
+	<key>IOKitPersonalities</key>
+	<dict>
+		<key>NVGDisplayDevice</key>
+		<dict>
+			<key>CFBundleIdentifier</key>
+			<string>@DISPLAY_BUNDLE_ID@</string>
+			<key>IOClass</key>
+			<string>NVGDisplayDevice</string>
+			<key>IOProviderClass</key>
+			<string>XnuNvgRM</string>
+			<key>IOMatchCategory</key>
+			<string>NVGDisplayDevice</string>
+		</dict>
+	</dict>
+	<key>OSBundleLibraries</key>
+	<dict>
+		<key>@NVGRM_BUNDLE_ID@</key>
+		<string>620.70.06</string>
+		<key>com.apple.kpi.iokit</key>
+		<string>@KPI_VERSION@</string>
+		<key>com.apple.kpi.libkern</key>
+		<string>@KPI_VERSION@</string>
+		<key>com.apple.kpi.mach</key>
+		<string>@KPI_VERSION@</string>
+	</dict>
+</dict>
+</plist>

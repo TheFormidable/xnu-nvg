@@ -67,7 +67,24 @@ void nvxnu_caps_fini(void);
 struct nvxnu_map_range;
 NV_STATUS nvxnu_alloc_ranges(void *alloc, NvU64 first, NvU64 count, struct nvxnu_map_range *out, NvU32 *n, int *cache);
 
+/* Firmware (nvxnu_firmware.c, D-K20): NVIDIA's 620.70.06 files, read from this directory and checked by size and
+ * SHA-1 against what NVIDIA's package ships. */
+#define NVXNU_FW_DIR "/Library/Application Support/xnu-nvg/firmware/620.70.06/"
+struct nvxnu_fw_file { const char *name; unsigned int size; const char *sha1; };
+const struct nvxnu_fw_file *nvxnu_fw_lookup(const char *name);  /* NULL: not in NVIDIA's package */
+int nvxnu_fw_matches(const struct nvxnu_fw_file *f, const void *data, unsigned int size);
+
 /* Shared busy/sleep delay with Linux's nv_sleep_ms semantics. */
+/* D-K31: Resizable BAR capability of one BAR (sizes: bit k = 2^k MiB). NV_FALSE when the card has none for it. */
+unsigned char nvxnu_pci_rebar(void *h, unsigned int bar, unsigned int *sizes, unsigned int *current_log2_mb);
+/* D-K32: resize BAR1 and place it at base (xnvgbar1) with the GPU's other prefetchable BARs, moving the upstream
+ * bridge's prefetchable window. 1 placed (pi updated), 0 nothing to do, -1 refused (nothing written), -2 did not take
+ * (old values written back). cpu_phys_bits 0: not checked. */
+struct nvxnu_pci_info;
+int nvxnu_pci_place_bar1(void *dev, void *bridge, struct nvxnu_pci_info *pi, unsigned long long base,
+                         unsigned int cpu_phys_bits);
+unsigned long long nvxnu_pci_bar1_translate(void *h, unsigned long long phys);  /* D-K32: console after a move */
+int nvxnu_pci_bar1_console_follow(void *h);  /* D-K34: the platform's console follows the moved BAR1 */
 int nvxnu_sleep_ms(unsigned int ms);  /* 0 ok, -1 over the ISR limit */
 
 #endif
