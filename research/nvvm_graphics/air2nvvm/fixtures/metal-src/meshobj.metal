@@ -5,7 +5,8 @@
 //   meshPrim     primitive_id and a per-primitive word read by fragPrim (gmp.mesh + gp.frag)
 // All draw pb30's fullscreen triangle; fragPrim writes (x + 64*y)*3 + 1 plus the two zero words.
 // Build (on the Mac, Xcode's toolchain): xcrun -sdk macosx metal -std=metal3.1 -c meshobj.metal -o meshobj.air
-//   then xcrun -sdk macosx metal-objdump --disassemble meshobj.air > meshobj.ll (or llvm-dis of the AIR bitcode)
+//   then xcrun -sdk macosx metal-objdump --disassemble meshobj.air > meshobj.dis (built 2026-12-04, metal 32023.883;
+//   air2nvvm reads meshobj.air)
 #include <metal_stdlib>
 using namespace metal;
 
