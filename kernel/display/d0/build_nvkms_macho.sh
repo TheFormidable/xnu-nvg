@@ -24,14 +24,14 @@ else
   CC=(clang -target x86_64-apple-macos13); CXX=(clang++ -target x86_64-apple-macos13); NM=(llvm-nm); LDR=()
 fi
 cd "$M"
-MK=(make -n -B NV_VERBOSE=1 CC=__CC__ CXX=__CXX__ TARGET_OS=Linux TARGET_ARCH=x86_64)
+# OUTPUTDIR outside NVIDIA's tree: make -n still runs the Makefile's $(shell) probes, which create OUTPUTDIR. Nothing
+# is written inside OGKM_TREE, so a tree shared between builds stays pristine.
+mkdir -p "$O/mk"
+MK=(make -n -B NV_VERBOSE=1 CC=__CC__ CXX=__CXX__ TARGET_OS=Linux TARGET_ARCH=x86_64 OUTPUTDIR="$O/mk")
 "${MK[@]}" 2>/dev/null | grep -E '^__(CC|CXX)__ .* -c [^ ]+\.(c|cpp) ' > "$O/compile-lines.txt"
-# version.h and g_nvid_string.c are written by make itself, not by a compile line
-mkdir -p _out/Linux_x86_64
+# g_nvid_string.c is written by make itself, not by a compile line; its compile line reads it from OUTPUTDIR
 v=$(sed -n 's/^NVIDIA_VERSION *= *//p' "$T/version.mk")
-[ -f _out/Linux_x86_64/version.h ] || echo "#define NVIDIA_VERSION \"$v\"" > _out/Linux_x86_64/version.h
-# (into NVIDIA's own build output directory, as make would; no source file is touched)
-printf 'const char  NV_KMS_ID[] = "nvidia id: NVIDIA UNIX Open Kernel Mode Setting Driver for x86_64  %s  Release Build  (nvgdisplay-d0)";\nconst char *const pNV_KMS_ID =  NV_KMS_ID + 11;\n' "$v" > _out/Linux_x86_64/g_nvid_string.c
+printf 'const char  NV_KMS_ID[] = "nvidia id: NVIDIA UNIX Open Kernel Mode Setting Driver for x86_64  %s  Release Build  (nvgdisplay-d0)";\nconst char *const pNV_KMS_ID =  NV_KMS_ID + 11;\n' "$v" > "$O/mk/g_nvid_string.c"
 echo "D0 sources $(wc -l < "$O/compile-lines.txt")"
 DROP='s/ -mcmodel=kernel//; s/ -mindirect-branch=[^ ]+//; s/ -mindirect-branch-register//; s/ -mfunction-return=[^ ]+//; s/ -fcf-protection=[^ ]+//; s/ -mno-3dnow//; s/ -MMD -MF [^ ]+ -MP -MT [^ ]+//'
 rm -rf "$O/obj" "$O/failed.txt"; mkdir -p "$O/obj"; : > "$O/errors.log"
