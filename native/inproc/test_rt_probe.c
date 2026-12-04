@@ -776,15 +776,20 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
             if (r != 1 || nvg_ngx_probe_fg_stats(&st) || !ngx_stats_ok("DLSS FG generated frame 1/1", &st, 0.05f)) fg_ok = 0;
         }
         if (fg_ok && sustain) {
-            /* the same 0 -> 16 step again and again: each call generates the frame between the same two inputs */
+            /* FG keeps the previous backbuffer itself: repeating 0 -> 16 makes its history 16 -> 16 and the output the current
+             * frame (k1sus1). So the scene moves on 16 px per call, as a game's would: call i is 16(i+1) -> 16(i+2), the same
+             * -16 px motion, and the reference (the 64 px periodic pattern at the midpoint) follows prev/cur. */
             int ok = 1;
             for (int i = 0; ok && i < sustain; i++) {
-                char l[64]; snprintf(l, sizeof l, "DLSS FG eval 0->16 (2x) sustain #%d", i);
-                RUN(l, nvg_ngx_probe_fg_eval(cmd, 0, 16, 1, 1, 0));
+                char l[64]; snprintf(l, sizeof l, "DLSS FG eval %d->%d (2x) sustain #%d", 16 * (i + 1), 16 * (i + 2), i);
+                RUN(l, nvg_ngx_probe_fg_eval(cmd, 16 * (i + 1), 16 * (i + 2), 1, 1, 0));
                 if (r != 1) ok = 0;
             }
             if (ok && (nvg_ngx_probe_fg_stats(&st) || !ngx_stats_ok("DLSS FG eval sustain last", &st, 0.05f))) ok = 0;
             printf("RT_PROBE DLSS_FG_SUSTAIN %s n=%d\n", ok ? "PASS" : "MISMATCH", sustain);
+            /* MFG below starts from 16 -> 32: put the history back at 16 with a reset, as the checked sequence starts with one */
+            RUN("DLSS FG eval reset (16->16) before MFG", nvg_ngx_probe_fg_eval(cmd, 16, 16, 1, 1, 1));
+            if (r != 1) mfg_ok = 0;
         }
         for (unsigned i = 1; mfg_ok && i <= 3; i++) {
             char l[64]; snprintf(l, sizeof l, "DLSS MFG eval 16->32 (4x) frame %u/3", i);
