@@ -10,6 +10,7 @@
  */
 #include <IOKit/IOService.h>
 #include <IOKit/IOLib.h>
+#include <IOKit/IOLocks.h>
 #include <mach/kmod.h>
 #include "nvgd_glue.h"
 
@@ -27,14 +28,38 @@ public:
 
 OSDefineMetaClassAndStructors(NVGDisplayDevice, IOService)
 
-static bool module_started;
+/* D-D13: NVKMS starts on the first nub start, not in the kext's start routine. kmod start runs with kext loading
+ * held (a hang there stopped the first K1 boot, D-K23), and nvKmsModuleLoad calls the RM; IOService::start runs on
+ * the matching thread instead. Once tried, never retried: a failure is logged once and every nub refuses. */
+static IOLock *module_lock;
+static volatile bool module_started;
+static bool module_tried;
+
+static bool module_ensure(void)
+{
+    bool ok;
+
+    if (module_lock == nullptr)
+        return false;
+    IOLockLock(module_lock);
+    if (!module_tried) {
+        module_tried = true;
+        if (nvgd_module_start() == 0)
+            module_started = true;
+        else
+            IOLog("NVGDisplay: NVKMS did not start\n");
+    }
+    ok = module_started;
+    IOLockUnlock(module_lock);
+    return ok;
+}
 
 bool NVGDisplayDevice::start(IOService *provider)
 {
     unsigned int gpu_id = 0;
     IOService *pci;
 
-    if (!module_started || !IOService::start(provider))
+    if (!module_ensure() || !IOService::start(provider))
         return false;
     /* XnuNvgRM's provider is the GPU's IOPCIDevice, which NVGRM reports as os_device_ptr. */
     pci = provider->getProvider();
@@ -68,18 +93,14 @@ IOReturn NVGDisplayDevice::callPlatformFunction(const OSSymbol *functionName, bo
     return IOService::callPlatformFunction(functionName, waitForFunction, param1, param2, param3, param4);
 }
 
-/* The kext's start and stop routines (kmod_info, set by the bundle build). NVKMS loads once for every GPU, as
- * nvidia-modeset.ko does; IOKit stops every NVGDisplayDevice before the kext can unload. */
+/* The kext's start and stop routines (kmod_info, set by the bundle build): only the lock here (D-D13). NVKMS loads
+ * once for every GPU, as nvidia-modeset.ko does; IOKit stops every NVGDisplayDevice before the kext can unload. */
 extern "C" kern_return_t nvgd_kext_start(kmod_info_t *ki, void *data)
 {
     (void)ki;
     (void)data;
-    if (nvgd_module_start() != 0) {
-        IOLog("NVGDisplay: NVKMS did not start\n");
-        return KERN_FAILURE;
-    }
-    module_started = true;
-    return KERN_SUCCESS;
+    module_lock = IOLockAlloc();
+    return module_lock != nullptr ? KERN_SUCCESS : KERN_FAILURE;
 }
 
 extern "C" kern_return_t nvgd_kext_stop(kmod_info_t *ki, void *data)
@@ -90,5 +111,9 @@ extern "C" kern_return_t nvgd_kext_stop(kmod_info_t *ki, void *data)
         module_started = false;
         nvgd_module_stop();
     }
+    module_tried = false;
+    if (module_lock != nullptr)
+        IOLockFree(module_lock);
+    module_lock = nullptr;
     return KERN_SUCCESS;
 }
