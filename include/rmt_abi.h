@@ -100,6 +100,13 @@ struct rmt_adapter {
 const struct rmt_ioctl *rmt_fable_escape_entry(uint32_t escape, size_t size);
 /* Optional ctx for fable-v0 calls: on a kernel failure the adapter stores the IOKit status here (diagnostics only). */
 struct rmt_fable_ctx { uint32_t status; };
+/* xnvg-v1's event count (native/rmt_xnvg.c, any host): XnuNvgRMT's wait returns 0 (an event, which the wait consumes),
+ * 1 (interrupted) or 2 (timed out) in *result; the adapter keeps fable-v0's count model over it, one count per
+ * connection. forget: on close. */
+typedef int (*rmt_xnvg_kernel_wait_fn)(void *ctx, uintptr_t conn, uint64_t timeout_ns, uint64_t *result);
+int rmt_xnvg_count_wait(void *ctx, uintptr_t conn, uint32_t seen, uint32_t timeout_us, uint32_t *count,
+                        rmt_xnvg_kernel_wait_fn wait);
+void rmt_xnvg_count_forget(uintptr_t conn);
 #ifdef __APPLE__
 extern const struct rmt_adapter rmt_fable_v0;
 /* The raw selector-7 word of the fork's kext (bit 0 token map, bit 1 event reason), which vfd hands to its callers
