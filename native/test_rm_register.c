@@ -164,7 +164,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
     if(a->object==0xbee02000u){assert(a->parent==0x6789);regmem_frees++;a->status=0;return 0;}
     if(a->object==0x9abd){assert(a->parent==0x6789);legacy_frees++;a->status=0;return 0;}
-    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4||a->object==0x9ac5||a->object==0x9ac6){assert(a->parent==0x6789);a->status=0;return 0;}
+    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4||a->object==0x9ac5||a->object==0x9ac6||a->object==0x9ac7){assert(a->parent==0x6789);a->status=0;return 0;}
     if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
     /* the imported surface memory is released with its root, under the device it was dupped into */
     if(a->object==0x7777){assert(a->parent==0x6789&&surf_dups==1);surf_dups=2;a->status=0;return 0;}
@@ -275,6 +275,12 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x400d){assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);a->status=0;return 0;}
+    if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.type==2){   /* typed sparse residency color image */
+        assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac7&&
+               (a->data.alloc.attr==0x9020004u||a->data.alloc.attr==0x9020034u)&&a->data.alloc.attr2==4&&
+               a->data.alloc.alignment==65536&&a->data.alloc.size==0x400000&&a->data.alloc.width==1024&&a->data.alloc.height==1024);
+        a->data.alloc.offset=0x14000000;a->status=0;return 0;
+    }
     if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.attr==0x1000000u){
         assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac6&&a->data.alloc.attr2==4&&
                a->data.alloc.alignment==65536&&a->data.alloc.size==0x20000);
@@ -1000,6 +1006,26 @@ int main(void){
                 struct nvg_rm_free sp2f={.root=a.object,.parent=dc.object,.object=0x9ac6};
                 assert(!nvg_guest_root_free(c,&sp2f)&&!sp2f.status);
                 puts("RM_WORKER_ICD_SPARSE_VA_FIXTURE PASS: provided-name 32MiB sparse VA in owned range, alignment/size/VASPACE/name refusal, DMA bind refused, free");
+                /* Sparse residency color images (sparse probe, 2026-12-04): TEXTURE with the surface extent,
+                 * single-sample and 4x; virtual-coverage samples, an over-limit extent, a lone width, the
+                 * extent on an untyped reservation and samples on DEPTH are refused before RM. */
+                {
+                    struct nvg_heap32 tx=sp;tx.data.alloc.memory=0x9ac7;tx.data.alloc.offset=0;tx.data.alloc.type=2;tx.data.alloc.attr=0x9020004u;
+                    tx.data.alloc.size=0x400000;tx.data.alloc.width=1024;tx.data.alloc.height=1024;
+                    struct nvg_heap32 txbad=tx;txbad.data.alloc.attr=0x9020074u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.attr=0x9020064u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.width=40000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.height=0;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.type=0;txbad.data.alloc.attr=0x9000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.type=1;txbad.data.alloc.attr=0x1160034u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&tx)&&!tx.status&&tx.data.alloc.offset==0x14000000);
+                    struct nvg_rm_free txf={.root=a.object,.parent=dc.object,.object=0x9ac7};
+                    assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
+                    struct nvg_heap32 tx4=tx;tx4.data.alloc.offset=0;tx4.data.alloc.attr=0x9020034u;
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&tx4)&&!tx4.status&&tx4.data.alloc.offset==0x14000000);
+                    assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
+                    puts("RM_WORKER_ICD_SPARSE_TEXTURE_VA_FIXTURE PASS: typed TEXTURE sparse VA with surface extent, 1 and 4 samples; virtual/16-sample, over-limit or lone extent, untyped extent and sampled DEPTH refused; free");
+                }
                 puts("RM_WORKER_ICD_VIRTUAL_ATTR2_FIXTURE PASS: owned-range 1MiB attr 0xaa800000/attr2 5 reservation and free");
             }
             for(unsigned k=0;k<2;k++){
