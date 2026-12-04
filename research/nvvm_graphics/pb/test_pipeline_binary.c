@@ -461,13 +461,24 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     VkShaderModuleCreateInfo vci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, set3 ? sizeof g3v_spv : sizeof gv_spv,
                                      set3 ? g3v_spv : gv_spv };
     if (meshm) { vci.codeSize = sizeof gm_spv; vci.pCode = gm_spv; }
+    /* pb35, NVG_PB_MESH_SET: task (g.task + gmt.mesh, three stages), clip (gmc.mesh), prim (gmp.mesh + gp.frag) */
+    const char *mset = meshm && getenv("NVG_PB_MESH_SET") ? getenv("NVG_PB_MESH_SET") : "";
+    int task = !strcmp(mset, "task");
+    if (task) { vci.codeSize = sizeof gmt_spv; vci.pCode = gmt_spv; }
+    else if (!strcmp(mset, "clip")) { vci.codeSize = sizeof gmc_spv; vci.pCode = gmc_spv; }
+    else if (!strcmp(mset, "prim")) { vci.codeSize = sizeof gmp_spv; vci.pCode = gmp_spv; }
+    else if (*mset) FAIL("P16 NVG_PB_MESH_SET %s", mset);
     VkShaderModuleCreateInfo fci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, set3 ? sizeof g3f_spv : sizeof gf_spv,
                                      set3 ? g3f_spv : gf_spv };
-    VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE;   /* mode 2: no module at all */
-    if (mode != 2 && (CreateShaderModule(dev, &vci, NULL, &vs) || CreateShaderModule(dev, &fci, NULL, &fs))) FAIL("P11 shader modules");
-    VkPipelineShaderStageCreateInfo st[2] = {
+    if (!strcmp(mset, "prim")) { fci.codeSize = sizeof gpf_spv; fci.pCode = gpf_spv; }
+    VkShaderModuleCreateInfo tci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof gtk_spv, gtk_spv };
+    VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE, ts = VK_NULL_HANDLE;   /* mode 2: no module at all */
+    if (mode != 2 && (CreateShaderModule(dev, &vci, NULL, &vs) || CreateShaderModule(dev, &fci, NULL, &fs) ||
+                      (task && CreateShaderModule(dev, &tci, NULL, &ts)))) FAIL("P11 shader modules");
+    VkPipelineShaderStageCreateInfo st[3] = {
         { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, meshm ? VK_SHADER_STAGE_MESH_BIT_EXT : VK_SHADER_STAGE_VERTEX_BIT, vs, "main", NULL },
-        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, fs, "main", NULL } };
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, fs, "main", NULL },
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_TASK_BIT_EXT, ts, "main", NULL } };
     VkPipelineVertexInputStateCreateInfo vi = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
     VkPipelineInputAssemblyStateCreateInfo ia = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, NULL, 0,
         VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_FALSE };
@@ -484,6 +495,7 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     VkGraphicsPipelineCreateInfo gpci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 2, st, &vi, &ia, NULL, &vps, &rs, &ms,
         NULL, &cb, NULL, g.pl, g.rp, 0, VK_NULL_HANDLE, -1 };
     if (meshm) { gpci.pVertexInputState = NULL; gpci.pInputAssemblyState = NULL; }   /* mesh pipelines have neither */
+    if (task) gpci.stageCount = 3;
     int bad = 0; uint32_t nb = 0; double t0;
     if (mode == 5) {
         /* P15 (pb26, NVG_PB_GFX=5): <gin>-0/-1 through nvg_s3_graphics_pipeline, twice (the second must reuse the cached
@@ -627,7 +639,7 @@ reimport:;
     VkPipelineBinaryCreateInfoKHR bc2 = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR, NULL, &kd, VK_NULL_HANDLE, NULL };
     if ((r = pb->create(dev, &bc2, NULL, &h2))) { printf("P12 binaries from data rc=%d\n", r); return 1; }
     VkPipelineBinaryInfoKHR pbi = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_INFO_KHR, NULL, nb, b2 };
-    st[0].module = st[1].module = VK_NULL_HANDLE;
+    st[0].module = st[1].module = st[2].module = VK_NULL_HANDLE;
     VkGraphicsPipelineCreateInfo g2 = gpci; g2.pNext = &pbi;
     VkPipeline p2; t0 = now_ms();
     r = CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &g2, NULL, &p2);
@@ -906,6 +918,13 @@ int main(int argc, char **argv) {
     if (getenv("NVG_PB_GFX") && (atoi(getenv("NVG_PB_GFX")) == 6 || atoi(getenv("NVG_PB_GFX")) == 7 || atoi(getenv("NVG_PB_GFX")) == 9)) {
         msf_on.pNext = (void *)dci.pNext; dci.pNext = &msf_on;
         exts[nexts++] = "VK_EXT_mesh_shader"; dci.enabledExtensionCount = nexts;
+    }
+    /* pb35 (NVG_PB_MESH_SET=task|clip|prim): the task stage, and the core features gmc.mesh (ClipDistance) and gp.frag
+     * (a fragment reading gl_PrimitiveID: Geometry) declare */
+    VkPhysicalDeviceFeatures mf_on = { 0 };
+    if (getenv("NVG_PB_MESH_SET") && *getenv("NVG_PB_MESH_SET")) {
+        msf_on.taskShader = !strcmp(getenv("NVG_PB_MESH_SET"), "task");
+        mf_on.shaderClipDistance = mf_on.geometryShader = VK_TRUE; dci.pEnabledFeatures = &mf_on;
     }
     /* P17 (NVG_PB_GFX=8) only: dynamic rendering, and the core features its configurations use */
     VkPhysicalDeviceDynamicRenderingFeatures drf_on = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES, NULL, VK_TRUE };

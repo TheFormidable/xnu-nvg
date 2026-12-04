@@ -13,11 +13,17 @@
 #   dN  under the hook, map "5268 main" -> N.glvc, NVG_AIR2NVVM_SPLICE=state: P16 must draw 4096/4096 with air2nvvm's
 #       mesh code (and P12 again from its exported binaries, which carry that code); NVuc in hook-dN/
 #   eN  no hook, NVG_PB_GFX=7: P12 alone from dN's mesh-<i> files, no SPIR-V module: 4096/4096 again
+# --sets (pb35, pb-gkey-run.sh --meshref TAG [SECONDS]): the reference for what Metal mesh functions still lack, one
+# variant of P16 per set (NVG_PB_MESH_SET), each under the hook in capture mode (c<set>) and then with no hook (n<set>):
+#   task  g.task + gmt.mesh: an object stage writing a payload the mesh reads (Metal's object functions)
+#   clip  gmc.mesh: two clip distances per vertex (Metal's clip_distance)
+#   prim  gmp.mesh + gp.frag: the primitive id and a per-primitive output read by the fragment (primitive_id)
+# each must draw 4096/4096; the driver's GLVCs, NVuc and lowering dumps of every stage land in hook-c<set>/.
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, m0/ m1/ probe.log and binaries, hook-m0/}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb
-T=${1:?tag}; S=${2:-60}; INJ=0; [ "${3:-}" = --inj ] && INJ=1
+T=${1:?tag}; S=${2:-60}; INJ=0; [ "${3:-}" = --inj ] && INJ=1; SETS=0; [ "${3:-}" = --sets ] && SETS=1
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-mesh-run.sh: $D exists"; exit 2; }
 bash "$P/build_macos.sh" || exit 2
@@ -39,7 +45,14 @@ one() {   # name, then the probe's environment
   [ $r = 0 ] || rc=$r
   return $r
 }
-if [ $INJ = 1 ]; then
+if [ $SETS = 1 ]; then
+  for m in task clip prim; do
+    one c$m NVG_PB_MESH_SET=$m NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-c$m" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
+    r=$?; [ $r = 3 ] && break
+    one n$m NVG_PB_MESH_SET=$m; r=$?; [ $r = 3 ] && break
+    ls "$D/hook-c$m" | grep -v glcache | head -12
+  done
+elif [ $INJ = 1 ]; then
   for n in mt mt2; do
     echo "5268 main $P/payload/mesh/$n.glvc" > "$D/$n.map"
     one d$n NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-d$n" NVG_AIR2NVVM_MAP="$D/$n.map" NVG_AIR2NVVM_SPLICE=state \

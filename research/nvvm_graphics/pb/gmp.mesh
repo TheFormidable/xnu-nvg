@@ -1,0 +1,13 @@
+#version 450
+#extension GL_EXT_mesh_shader : require
+// pb35 (NVG_PB_MESH_SET=prim): g.mesh writing the primitive id (0) and a per-primitive output at location 1 (0u), read
+// by gp.frag: the reference for Metal's primitive_id and mesh primitive data
+layout(local_size_x = 4) in;
+layout(triangles, max_vertices = 3, max_primitives = 1) out;
+layout(location = 1) perprimitiveEXT flat out uint pk[];
+void main() {
+  uint t = gl_LocalInvocationIndex;
+  SetMeshOutputsEXT(3, 1);
+  if (t < 3u) gl_MeshVerticesEXT[t].gl_Position = vec4(t == 1u ? 3.0 : -1.0, t == 2u ? 3.0 : -1.0, 0.0, 1.0);
+  if (t == 0u) { gl_PrimitiveTriangleIndicesEXT[0] = uvec3(0u, 1u, 2u); gl_MeshPrimitivesEXT[0].gl_PrimitiveID = 0; pk[0] = 0u; }
+}

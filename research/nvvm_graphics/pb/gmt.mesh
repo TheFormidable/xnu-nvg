@@ -1,0 +1,14 @@
+#version 450
+#extension GL_EXT_mesh_shader : require
+// pb35: g.mesh reading the task stage's payload (g.task): the base word (0) moves the triangle by nothing
+layout(local_size_x = 4) in;
+layout(triangles, max_vertices = 3, max_primitives = 1) out;
+struct Payload { uint base; uint other; };
+taskPayloadSharedEXT Payload pl;
+void main() {
+  uint t = gl_LocalInvocationIndex;
+  SetMeshOutputsEXT(3, 1);
+  float d = float(pl.base);
+  if (t < 3u) gl_MeshVerticesEXT[t].gl_Position = vec4((t == 1u ? 3.0 : -1.0) + d, t == 2u ? 3.0 : -1.0, 0.0, 1.0);
+  if (t == 0u) gl_PrimitiveTriangleIndicesEXT[0] = uvec3(0u, 1u, 2u);
+}
