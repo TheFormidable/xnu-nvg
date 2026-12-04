@@ -40,3 +40,16 @@ export. Expected: g*3 + 1 + 200000 in 4096/4096 (`pb-blob-run.sh pb6 60 z1:20000
 pb6 (2026-12-04 03:29Z, guard clean): z1 4096/4096 with g*3 + 1 + 200000, pipeline creation 0.139 ms. A kernel the
 Mac never compiled, compiled on the CPU in the cloud and wrapped there, runs on the RTX 5050 through the public
 VK_KHR_pipeline_binary API with no SPIR-V module, no hook and no driver export.
+
+pb7 (`make_w.sh`): the blob builder moves to C, `native/inproc/nvg_s3_blob.c`, the code NVGMetal links (host test
+`native/test_s3_blob.sh`: its z1 decodes, with zstandard, to pb6's z1.bin byte for byte). Three things a production
+path cannot take from a driver export, one per blob, all of z1's kernel (expect g*3 + 1 + 200000):
+
+| blob | content | question |
+|---|---|---|
+| w1 | the zstd frame in raw (stored) blocks, no compressor; x1's state and key | does the driver's decoder take raw blocks? |
+| w2 | w1 with `nvg_s3_state_compute`: the state no export was read for (hash at +0x2a8 zero) | is a state built from nothing enough? |
+| w3 | w2 with a key of our own (`nvg_s3_key`: 16 bytes of the shader identity + u32 5) | does the driver take a key it never made? |
+
+`pb-blob-run.sh pb7 60 w1:200000 w2:200000 w3:200000`. A refusal at creation is an answer; w2 and w3 only mean
+something if w1 passes.
