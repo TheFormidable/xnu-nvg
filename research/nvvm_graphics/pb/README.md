@@ -127,3 +127,7 @@ NVuc (splice of dp, cgopts, local and records from the CPU lowering of g3.vert/g
 lowering leaves at NONE: with it the vertex NVuc grew a section kind 67 nvg_s3_blob refuses), nvg_s3_blob wraps them;
 air2nvvm's reflection gives the twin (a3.twin = tw3's spec). a0 must be refused (placeholder keys), a1 (twin from the
 reflection) and a2 (tw3) must draw 4096/4096.
+
+pb25 (2026-12-04 05:23Z, guard clean): a0 refused (placeholder keys), a1 (twin from air2nvvm's reflection) and a2
+(tw3) PASS 4096/4096 with the same keys byte for byte. S3 graphics end to end: a Metal pair as AIR, NVuc made in the
+cloud, keys donated on the GPU with the donor vertex and the generated twin; no SPIR-V of the shaders, no hook.
