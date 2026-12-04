@@ -197,8 +197,8 @@ Regla de NVGA: las llamadas del user client y de la familia entran con el lock d
 
 | de | qué | por qué |
 |---|---|---|
-| NVGRM | exportar a otros kexts las operaciones RM de kernel, como `nvidia_get_rm_ops` en Linux | NVKMS y NVGA son clientes RM de kernel |
-| NVGRM | `índice de conexión → tarea` y `cliente RM → tarea` | comprobar que el descriptor y el semáforo que nombra un proceso son suyos (en Linux lo da la tabla de fds del proceso) |
+| NVGRM | exportar a otros kexts las operaciones RM de kernel, como `nvidia_get_rm_ops` en Linux. **Hecho (D-K24, `kernel/xnu/include/nvg_rm_ptrs.h`):** tabla `nvgRmPointers` pedida por `callPlatformFunction` al servicio XnuNvgRM (NVGA está en el auxKC y no enlaza contra él), ABI 1 | NVKMS y NVGA son clientes RM de kernel |
+| NVGRM | `índice de conexión → tarea` y `cliente RM → tarea`. **Hecho (D-K24):** `client_owner`, `conn_owner` y `set_close_hook` (solo encola; llama a `nvga_task_gone` desde el workloop); falta el export/import por token (equivalente a 0x3d05/0x3d06), después de validar K1 | comprobar que el descriptor y el semáforo que nombra un proceso son suyos (en Linux lo da la tabla de fds del proceso) |
 | NVGRM | crear conexiones RMT desde el acelerador (portadores) | procesos con sandbox (§2.5) |
 | NVGDisplay | `nvKmsKapiGetFunctionsTable` accesible a otros kexts y un único `NvKmsKapiDevice` compartido con NVGFramebuffer | NVGA no abre su propia propiedad de modeset |
 | NVGDisplay | `nvkms_copyin` desde la tarea que llama; callbacks de semáforo y vblank en un workloop | §3 y §6 |
