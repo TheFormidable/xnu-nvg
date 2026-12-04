@@ -1,0 +1,14 @@
+# <model> <entry | spv:name | fnv:hex | *> <glvc>; @/ is this directory (air2nvvm-run.sh rewrites it)
+# payload round 8: vertex/fragment shaders whose NVuc reads/writes the same attributes and has the same sections as the driver (capture n7g); primVert, mrt8Frag, dualFrag left out (output map differs)
+4 fnv:9710add48632b4d1 @/testFrag.glvc
+0 fnv:0530ceab499f6f26 @/testVert.glvc
+4 fnv:7ae08a57b89690d8 @/meshFrag.glvc
+4 fnv:e059fb4fd4c14472 @/stageInFrag.glvc
+0 fnv:d8b7b4d676fa77d3 @/stageInVert.glvc
+4 fnv:4af1fb13da5705e5 @/primFrag.glvc
+4 fnv:63235bbba778ead6 @/discardDepthFrag.glvc
+0 fnv:587ec76487d5ab36 @/fullTri.glvc
+4 fnv:703727d83cd94640 @/solidFrag.glvc
+4 fnv:59bd4dc69e0cf7a0 @/tessFrag.glvc
+4 fnv:aea9c4f436e31699 @/mrt8Frag.glvc
+4 fnv:1cfc456a1525470e @/dualFrag.glvc

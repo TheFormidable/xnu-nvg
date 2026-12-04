@@ -13,6 +13,9 @@
  * Integer operations return -1 and set Linux errno on failure. */
 int nvg_guest_import(int host_fd,int cloexec);
 int nvg_guest_open_control(const char *path,int flags);
+/* /dev/nvidia-uvm (uvm_fd.h). nvg_guest_uvm_token: 0, EBADF, or ENOTTY for another kind. */
+int nvg_guest_open_uvm(int flags);
+int nvg_guest_uvm_token(int fd,uint32_t *token);
 int nvg_guest_device_role(int);
 int nvg_guest_dup(int fd,int minimum,int cloexec);
 int nvg_guest_getfd(int fd);
@@ -88,4 +91,6 @@ int nvg_guest_submit_vram(int,struct nvg_submit_result *);
 #include "rm_dma.h"
 int nvg_guest_dma_map(int,struct nvg_dma_map *);
 int nvg_guest_dma_unmap(int,struct nvg_dma_unmap *);
+int nvg_guest_surface_token(uint32_t,uint32_t,uint64_t);
+int nvg_guest_surface_dirty(uint32_t,uint32_t,uint32_t,uint32_t *);
 #endif

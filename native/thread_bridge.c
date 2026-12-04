@@ -83,7 +83,7 @@ static int get_attr(const void *p,size_t *size){
     uint64_t a[7];memcpy(a,p,sizeof(a));
     if(a[0]!=ATTR_MAGIC)return 22;
     if(a[2]>1)return 22;
-    for(unsigned i=3;i<7;i++)if(a[i])return 95;
+    for(unsigned i=4;i<7;i++)if(a[i])return 95;   /* a[3]: caller stack (pthread_attr_setstack) */
     *size=(size_t)a[1];return 0;
 }
 int nvg_pthread_attr_init(void *p){
@@ -106,6 +106,18 @@ int nvg_pthread_attr_setstacksize(void *p,size_t size){
     if(rc)return err(rc);
     uint64_t n=size;memcpy((unsigned char*)p+8,&n,8);return 0;
 }
+/* Stage 146: caller-provided stack, validated by Darwin's own pthread_attr_setstack. */
+int nvg_pthread_attr_setstack(void *p,void *addr,size_t size){
+    size_t old;if(!p)return 22;
+    int rc=get_attr(p,&old);if(rc)return rc;
+    if(!addr||size<16384)return 22;
+    pthread_attr_t a;rc=pthread_attr_init(&a);if(rc)return err(rc);
+    rc=pthread_attr_setstack(&a,addr,size);
+    pthread_attr_destroy(&a);
+    if(rc)return err(rc);
+    uint64_t v[2]={size,(uint64_t)(uintptr_t)addr};
+    memcpy((unsigned char*)p+8,&v[0],8);memcpy((unsigned char*)p+24,&v[1],8);return 0;
+}
 int nvg_pthread_attr_getstacksize(const void *p,size_t *out){
     if(!p||!out)return 22;
     size_t size;int rc=get_attr(p,&size);if(!rc)*out=size;return rc;
@@ -124,11 +136,12 @@ int nvg_pthread_attr_setdetachstate(void *p,int state){
 }
 int nvg_pthread_create(uint64_t *out,const void *attr,void *(*fn)(void *),void *arg){
     if(!out||!fn)return 22;
-    size_t size=DEFAULT_STACK;int detached=0;
-    if(attr){int rc=get_attr(attr,&size);if(rc)return rc;rc=nvg_pthread_attr_getdetachstate(attr,&detached);if(rc)return rc;}
+    size_t size=DEFAULT_STACK;int detached=0;uint64_t stack=0;
+    if(attr){int rc=get_attr(attr,&size);if(rc)return rc;rc=nvg_pthread_attr_getdetachstate(attr,&detached);if(rc)return rc;
+        memcpy(&stack,(const unsigned char*)attr+24,8);}
     pthread_attr_t a;int rc=pthread_attr_init(&a);if(rc)return err(rc);
     pthread_t t;
-    rc=pthread_attr_setstacksize(&a,size);
+    rc=stack?pthread_attr_setstack(&a,(void*)(uintptr_t)stack,size):pthread_attr_setstacksize(&a,size);
     if(!rc&&detached)rc=pthread_attr_setdetachstate(&a,PTHREAD_CREATE_DETACHED);
     if(!rc)rc=pthread_create(&t,&a,fn,arg);
     pthread_attr_destroy(&a);

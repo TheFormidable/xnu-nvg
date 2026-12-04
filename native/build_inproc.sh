@@ -1,0 +1,26 @@
+#!/bin/bash
+# Stage 145: build libnvg_vulkan.dylib (in-process ICD facade) next to the bridge runtimes.
+set -euo pipefail
+cd "$(dirname "$0")"
+[[ $(uname -s) == Darwin && $(uname -m) == x86_64 ]] || { echo "Intel macOS required" >&2; exit 2; }
+bash build_abi_runtime.sh
+bash build_tls_runtime.sh
+cc=(xcrun --sdk macosx clang -arch x86_64)
+for lib in libnvg_abi libnvg_tls; do
+  install_name_tool -id "@loader_path/$lib.dylib" "../build/$lib.dylib"
+done
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-deprecated-declarations -fvisibility=hidden -dynamiclib \
+  -install_name @loader_path/libnvg_vulkan.dylib inproc/nvg_loader.c inproc/nvg_icd.c -o ../build/libnvg_vulkan.dylib
+(cd .. && python3 inproc_manifest.py --output build/nvg-closure-620.70.06.manifest)
+# Stage 146: optional libcuda.so.1, mapped only when the vendor closure dlopen()s it.
+(cd .. && python3 inproc_manifest.py --optional libcuda.so.620.70.06 --output build/nvg-optional-libcuda.manifest)
+# libnvidia-rtcore (id 33), dlopen()ed by libcuda on RT devices; its libgcc_s unwinder imports go to unwind_bridge.c.
+(cd .. && python3 inproc_manifest.py --optional libnvidia-rtcore.so.620.70.06 --output build/nvg-optional-rtcore.manifest)
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" inproc/test_inproc_icd.c -o ../build/test_inproc_icd
+# Stage 146 physical probe of the optional module (ray queries, VK_NVX_binary_import, capability dump).
+python3 inproc/gen_rt_probe_spv.py >/dev/null
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" -Iinproc inproc/test_rt_probe.c -o ../build/test_rt_probe
+# Sparse resources probe for the NVGMetal ASTC/sparse/tile design (metal/docs/11-astc-sparse-tile.md).
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}" -I../metal/core inproc/test_sparse_probe.c ../metal/core/nvg_sparse.c ../metal/core/nvg_rules.c -o ../build/test_sparse_probe
+nm -gU ../build/libnvg_vulkan.dylib | grep -E 'vk_icd|nvg_backend' 
+echo "INPROC_BUILD PASS $(cd ../build && pwd)/libnvg_vulkan.dylib"

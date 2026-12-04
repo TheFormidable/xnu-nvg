@@ -7,6 +7,7 @@
 #endif
 #include "guest_fd.h"
 #include "vfd.h"
+#include "uvm_fd.h"
 #include <pthread.h>
 #ifdef __APPLE__
 #include <mach/mach.h>
@@ -24,7 +25,7 @@
 #include "io_trace.h"
 NVG_IO_ENABLE(nvg_device_trace_enable)
 int *nvg_errno_location(void);
-enum { FREE=0, HOST=1, CONTROL=2, DEVICE=3, LIMIT=1024 };
+enum { FREE=0, HOST=1, CONTROL=2, DEVICE=3, UVM=4, LIMIT=1024 };
 struct entry {int kind,host,cloexec;nvg_vfd token;int claimed;};
 static struct entry table[LIMIT];
 static uint64_t generations[LIMIT];
@@ -42,7 +43,14 @@ static int map_error(int e){
         case EPIPE:return 32;case ENOTSUP:return 95;default:return 5;
     }
 }
-static int virtual_kind(int kind){return kind==CONTROL||kind==DEVICE;}
+/* GPU connections: never inherited, never duplicated into a fork. */
+static int virtual_kind(int kind){return kind==CONTROL||kind==DEVICE||kind==UVM;}
+/* Each kind's own token space: RM descriptors in vfd.c, UVM in uvm_fd.c. */
+static int virtual_dup(int kind,nvg_vfd token,nvg_vfd *out){
+    if(kind!=UVM)return nvg_vfd_dup(token,out);
+    uint32_t t=0;int rc=nvg_uvm_dup((uint32_t)token,&t);if(!rc)*out=(nvg_vfd)t;return rc;
+}
+static int virtual_close(int kind,nvg_vfd token){return kind==UVM?nvg_uvm_close((uint32_t)token):nvg_vfd_close(token);}
 static int live(int fd){return fd>=0&&fd<LIMIT&&table[fd].kind!=FREE;}
 static int slot(int minimum){
     for(int i=minimum;i<LIMIT;i++)if(table[i].kind==FREE)return i;
@@ -208,6 +216,45 @@ int nvg_guest_open_control(const char *path,int flags){
     nvg_io_log("device_open",path,128,result,*nvg_errno_location(),(unsigned long)flags);
     return result;
 }
+/* /dev/nvidia-uvm: ENODEV without NVGUVM.kext, as before it existed. */
+int nvg_guest_open_uvm(int flags){
+    pthread_mutex_lock(&lock);
+    int i=slot(3),rc=0;uint32_t token=0;
+    if(i<0)rc=24;
+    else if(!(rc=nvg_uvm_open(flags,&token)))
+        table[i]=(struct entry){UVM,-1,!!(flags&0x80000),(nvg_vfd)token,0};
+    pthread_mutex_unlock(&lock);
+    int result=rc?fail(rc):i;
+    nvg_io_log("device_open","/dev/nvidia-uvm",128,result,*nvg_errno_location(),(unsigned long)flags);
+    return result;
+}
+int nvg_guest_uvm_token(int fd,uint32_t *out){
+    pthread_mutex_lock(&lock);int rc=0;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=UVM)rc=25;
+    else *out=(uint32_t)table[fd].token;
+    pthread_mutex_unlock(&lock);return rc;
+}
+/* Stage 145 (zero-copy): a control descriptor that names an IOSurface plane for vkAllocateMemory's OPAQUE_FD import
+ * (vfd.c import_surface). Close-on-exec; the ICD owns it after a successful import, the caller closes it otherwise. */
+int nvg_guest_surface_token(uint32_t surface,uint32_t plane,uint64_t size){
+    pthread_mutex_lock(&lock);
+    int i=slot(3),rc=0;nvg_vfd token=0;
+    if(i<0)rc=24;
+    else if(!(rc=nvg_vfd_open("/dev/nvidiactl",2|0x80000,&token))){
+        rc=nvg_vfd_surface_token(token,surface,plane,size);
+        if(rc)(void)nvg_vfd_close(token);
+        else table[i]=(struct entry){CONTROL,-1,1,token,0};
+    }
+    pthread_mutex_unlock(&lock);
+    int result=rc?fail(rc):i;
+    nvg_io_log("surface_token",NULL,0,result,*nvg_errno_location(),(unsigned long)surface);
+    return result;
+}
+int nvg_guest_surface_dirty(uint32_t surface,uint32_t plane,uint32_t block,uint32_t *status){
+    int rc=nvg_vfd_surface_dirty(surface,plane,block,status);
+    return rc?fail(rc):0;
+}
 int nvg_guest_dup(int fd,int minimum,int cloexec){
     if(minimum<0||minimum>=LIMIT||(cloexec!=0&&cloexec!=1))return fail(22);
     pthread_mutex_lock(&lock);
@@ -216,7 +263,7 @@ int nvg_guest_dup(int fd,int minimum,int cloexec){
     else if((i=slot(minimum))<0)rc=24;
     else{
         struct entry e=table[fd];e.cloexec=cloexec;e.claimed=0;
-        if(virtual_kind(e.kind))rc=nvg_vfd_dup(e.token,&e.token);
+        if(virtual_kind(e.kind))rc=virtual_dup(e.kind,e.token,&e.token);
         else{e.host=duplicate_native(e.host);if(e.host<0)rc=*nvg_errno_location();}
         if(!rc)table[i]=e;
     }
@@ -237,7 +284,7 @@ int nvg_guest_close(int fd){
     if(!live(fd)){pthread_mutex_unlock(&lock);return fail(9);}
     if(table[fd].claimed){pthread_mutex_unlock(&lock);return fail(16);}
     struct entry e=table[fd];int rc=0;
-    if(virtual_kind(e.kind))rc=nvg_vfd_close(e.token);
+    if(virtual_kind(e.kind))rc=virtual_close(e.kind,e.token);
     else{release_records(e.host);close_native(e.host);}
     if(!rc){table[fd]=(struct entry){0};generations[fd]++;}
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
@@ -264,6 +311,13 @@ int nvg_guest_worker_close_rm(void){
 #endif
     pthread_mutex_lock(&lock);
     int rc=0;
+    /* UVM first: its VA spaces and channels sit on the RM clients below. */
+    for(int i=0;i<LIMIT;i++)if(table[i].kind==UVM){
+        if(table[i].claimed){if(!rc)rc=16;continue;}
+        int err=nvg_uvm_close((uint32_t)table[i].token);
+        if(err){if(!rc)rc=err;}
+        else{table[i]=(struct entry){0};generations[i]++;}
+    }
     for(int kind=DEVICE;kind>=CONTROL;kind--){
         for(int i=0;i<LIMIT;i++)if(table[i].kind==kind){
             struct entry *e=&table[i];
@@ -369,10 +423,11 @@ static int translate_open(int flags,int *native){
 /* Native regular files/directories only. Precheck and verify after opening.
  * This is not a filesystem sandbox: pathname races are not prevented.
  * O_TRUNC is applied after descriptor type verification. */
-int nvg_guest_openat(int dir,const char *path,int flags,unsigned mode){
+static int openat_impl(int dir,const char *path,int flags,unsigned mode){
     if(!path)return fail(14);
     if(!*path)return fail(2);
     if(!strcmp(path,"/dev/nvidiactl")||!strcmp(path,"/dev/nvidia0"))return nvg_guest_open_control(path,flags);
+    if(!strcmp(path,"/dev/nvidia-uvm"))return nvg_guest_open_uvm(flags);
     if(!strncmp(path,"/dev/",5)||!strcmp(path,"/dev"))return fail(19);
     int nf;if(translate_open(flags,&nf))return -1;
     if((flags&0x200)&&(flags&3)==0)return fail(22);
@@ -412,6 +467,10 @@ int nvg_guest_openat(int dir,const char *path,int flags,unsigned mode){
     int out=nvg_guest_import(fd,!!(flags&0x80000));
     close_native(fd);return out;
 }
+int nvg_guest_openat(int dir,const char *path,int flags,unsigned mode){
+    int rc=openat_impl(dir,path,flags,mode);
+    nvg_io_log("openat",path,512,rc,*nvg_errno_location(),(unsigned long)(unsigned)flags);return rc;
+}
 int nvg_guest_open(const char *path,int flags,unsigned mode){return nvg_guest_openat(-100,path,flags,mode);}
 int nvg_guest_dup2(int fd,int dest){
     if(dest<0||dest>=LIMIT)return fail(9);
@@ -422,14 +481,14 @@ int nvg_guest_dup2(int fd,int dest){
     else if(fd!=dest){
         struct entry e=table[fd];e.cloexec=0;e.claimed=0;
         /* Prepare alias before changing destination. */
-        if(virtual_kind(e.kind))rc=nvg_vfd_dup(e.token,&e.token);
+        if(virtual_kind(e.kind))rc=virtual_dup(e.kind,e.token,&e.token);
         else{e.host=duplicate_native(e.host);if(e.host<0)rc=*nvg_errno_location();}
         if(!rc){
             struct entry old=table[dest];
-            if(virtual_kind(old.kind))rc=nvg_vfd_close(old.token);
+            if(virtual_kind(old.kind))rc=virtual_close(old.kind,old.token);
             else if(old.kind==HOST){release_records(old.host);close_native(old.host);}
             if(!rc){table[dest]=e;generations[dest]++;}
-            else if(virtual_kind(e.kind))(void)nvg_vfd_close(e.token);
+            else if(virtual_kind(e.kind))(void)virtual_close(e.kind,e.token);
             else close_native(e.host);
         }
     }
@@ -648,7 +707,7 @@ int nvg_guest_card(int fd,struct nvg_rm_card *arg,size_t n){
 int nvg_guest_nvrm_index(int fd,uint32_t *out){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;
-    else if(!virtual_kind(table[fd].kind))rc=25;
+    else if(table[fd].kind!=CONTROL&&table[fd].kind!=DEVICE)rc=25;
     else rc=nvg_vfd_index(table[fd].token,out);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
@@ -814,6 +873,29 @@ int nvg_guest_gpu_info(int fd,struct nvg_rm_control *arg){
             else if(!live(input.fd))rc=9;
             else if(table[input.fd].kind!=CONTROL)rc=25;
             else rc=nvg_vfd_export_fd(table[fd].token,table[input.fd].token,arg,&input);
+        }
+    }
+    /* NV0000 IMPORT_OBJECT_FROM_FD: the descriptor in the parameters is a guest control fd holding an export */
+    else if(arg&&arg->cmd==NVG_IMPORT_OBJECT_FD){
+        struct nvg_import_fd input={0};
+        rc=0;
+        if(arg->flags||arg->size!=sizeof(input))rc=95;
+        else if(!arg->params)rc=14;
+        else{
+#ifdef __APPLE__
+            mach_vm_size_t copied=0;
+            kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(mach_vm_address_t)arg->params,
+                sizeof(input),(mach_vm_address_t)(uintptr_t)&input,&copied);
+            if(kr!=KERN_SUCCESS||copied!=sizeof(input))rc=14;
+#else
+            memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
+#endif
+        }
+        if(!rc){
+            if(input.type!=1)rc=95;
+            else if(!live(input.fd))rc=9;
+            else if(table[input.fd].kind!=CONTROL)rc=25;
+            else rc=nvg_vfd_import_fd(table[fd].token,table[input.fd].token,arg,&input);
         }
     }
     else rc=nvg_vfd_gpu_info(table[fd].token,arg);

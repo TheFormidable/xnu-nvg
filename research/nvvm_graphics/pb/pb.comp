@@ -1,0 +1,5 @@
+#version 450
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0, std430) buffer B { uint d[]; };
+layout(push_constant) uniform P { uint mul; uint add; };
+void main() { uint g = gl_GlobalInvocationID.x; d[g] = g * mul + add; }
