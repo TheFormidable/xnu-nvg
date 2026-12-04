@@ -64,8 +64,12 @@ KH="$(xcrun --show-sdk-path)/System/Library/Frameworks/Kernel.framework/Headers"
 xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -mkernel -DKERNEL -isystem "$KH" -Wall -Werror \
   -c "$O/kmod_info.c" -o "$O/kmod_info.o" >> "$LOG" 2>&1 || die "kmod_info.c"
 B=$O/XnuNvgRM.kext; rm -rf "$B"; mkdir -p "$B/Contents/MacOS"
+# NVIDIA's gcc_helper.c gives the Linux build memset/memcpy as jumps to os_mem_set/os_mem_copy; in a kext those names
+# must stay the kernel's (libkern exports both), because the layer's os_mem_set/os_mem_copy call memset/memcpy. Linked
+# in, memset -> os_mem_set -> memset is an endless jump loop: the first boot hung in kmod start (2026-12-04, D-K23).
+objs=(); for o in "$O"/k0c/obj/*.o; do case "$(basename "$o")" in *_gcc_helper.o) continue;; esac; objs+=("$o"); done
 xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -nostdlib -Xlinker -kext -Xlinker -export_dynamic \
-  "$O/kmod_info.o" "$O"/k0c/obj/*.o "$O"/layer/obj/*.o -lkmodc++ -lkmod -lcc_kext \
+  "$O/kmod_info.o" "${objs[@]}" "$O"/layer/obj/*.o -lkmodc++ -lkmod -lcc_kext \
   -o "$B/Contents/MacOS/XnuNvgRM" >> "$LOG" 2>&1 || die "kext link failed (build.log)"
 say "executable: $(stat -f %z "$B/Contents/MacOS/XnuNvgRM") bytes"
 
@@ -147,5 +151,19 @@ awk '{print $3}' "$O/nm-gU.txt" | sed 's/^_//' | sort -u > "$O/exports.txt"
 miss=0; for s in $need; do grep -qx "$s" "$O/exports.txt" || { say "  export missing: $s"; miss=$((miss + 1)); }; done
 say "check exports for NVGDisplay: $(echo $need | wc -w | tr -d ' ') needed, $miss missing (exports.txt)"
 [ "$miss" = 0 ] || fail=1
+# D-K23: no global the kernel also defines may be defined here (only _kmod_info): a local definition wins at link time,
+# so the kext's own calls never reach the kernel's. Against the kernel binary when present, and always against the C
+# runtime names libkern exports.
+CRT="_memset _memcpy _memmove _memcmp _bzero _bcopy _bcmp _strlen _strnlen _strcmp _strncmp _strcpy _strncpy _strlcpy
+ _strlcat _strchr _strrchr _strstr _strtol _strtoul _snprintf _vsnprintf _scnprintf _sprintf _printf _vprintf _kprintf
+ _IOLog _IOLogv _panic _PE_parse_boot_argn __os_log_internal ___stack_chk_fail ___stack_chk_guard"
+awk '{print $3}' "$O/nm-gU.txt" | sort -u > "$O/defined.txt"
+{ printf '%s\n' $CRT
+  for k in /System/Library/Kernels/kernel "${KERNEL_BIN:-}"; do if [ -f "$k" ]; then xcrun nm -gU "$k" 2>/dev/null | awk '{print $3}' || true; fi; done
+} | grep -vx _kmod_info | sort -u > "$O/kernel-defined.txt"
+comm -12 "$O/defined.txt" "$O/kernel-defined.txt" > "$O/collisions.txt"
+ncol=$(wc -l < "$O/collisions.txt" | tr -d ' ')
+say "check globals also defined by the kernel: $ncol (collisions.txt) $(head -8 "$O/collisions.txt" | tr '\n' ' ')"
+[ "$ncol" = 0 ] || fail=1
 [ "$fail" = 0 ] && say "K1 BUILD PASS" || say "K1 BUILD FAIL"
 exit $fail
