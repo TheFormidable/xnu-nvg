@@ -822,7 +822,7 @@ static int uvm_translated(uint32_t token,uint32_t cmd,void *arg,const struct nvg
     return rc;
 }
 /* Diagnostic (NVG_VM_TRACE=1): the return addresses of the frame-pointer chain, bounded to this thread's stack. */
-static void uvm_backtrace(uint32_t cmd){
+__attribute__((noinline)) static void uvm_backtrace(uint32_t cmd){
     const char *e=getenv("NVG_VM_TRACE");if(!e||e[0]!='1')return;
     pthread_t self=pthread_self();
     uintptr_t top=(uintptr_t)pthread_get_stackaddr_np(self),bottom=top-pthread_get_stacksize_np(self);
@@ -840,7 +840,7 @@ static int uvm_ioctl(uint32_t token,unsigned long request,void *arg){
     const uint32_t cmd=(uint32_t)request;   /* Linux's ioctl command is an unsigned int */
     struct nvg_uvm_xlat x;int rc;
     int saved=errno;
-    if(cmd==0x26)uvm_backtrace(cmd);
+    if(cmd==0x25||cmd==0x26)uvm_backtrace(cmd);
     if(!nvg_uvm_xlat(cmd,&x))rc=uvm_translated(token,cmd,arg,&x);
     else{
         rc=nvg_uvm_call(token,cmd,arg);
