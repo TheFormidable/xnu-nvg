@@ -357,6 +357,42 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         }
         return rc;
     }
+    /* NV50_MEMORY_VIRTUAL with NV_MEMORY_ALLOCATION_PARAMS (nvos.h, 128 bytes; NVOS64 size 0 means RM's own size):
+     * libcuda's reservation in its second VA space after UVM_REGISTER_GPU. vfd admits only that exact profile. */
+    if(x.cls==NVG_RM_VIRTUAL_MEMORY&&(!x.size||x.size==sizeof(struct nvg_mem_alloc_params))&&!x.flags&&!x.rights&&
+       x.root&&x.parent&&x.parent!=x.root&&x.object&&x.params){
+        struct nvg_mem_alloc_params m={0};
+#ifdef __APPLE__
+        mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),(mach_vm_address_t)x.params,sizeof(m),(mach_vm_address_t)(uintptr_t)&m,&copied);
+        if(kr!=KERN_SUCCESS||copied!=sizeof(m)){*nvg_errno_location()=14;return -1;}
+#else
+        memcpy(&m,(const void*)(uintptr_t)x.params,sizeof(m));
+#endif
+        if(nvg_io_take()){
+            int saved=errno;
+            fprintf(stderr,"NVG_MEMVIRT_INPUT owner=0x%x type=%u flags=0x%x attr=0x%x attr2=0x%x range=0x%llx-0x%llx size=0x%llx align=0x%llx offset=0x%llx va=0x%x\n",
+                    m.owner,m.type,m.flags,m.attr,m.attr2,(unsigned long long)m.range_lo,(unsigned long long)m.range_hi,
+                    (unsigned long long)m.size,(unsigned long long)m.alignment,(unsigned long long)m.offset,m.vaspace);
+            fflush(stderr);errno=saved;
+        }
+        struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,
+            .params=(uintptr_t)&m,.size=sizeof(m),.status=x.status};
+        int rc=nvg_guest_root_alloc(fd,&a);
+        if(!rc&&!a.status){
+#ifdef __APPLE__
+            kr=mach_vm_write(mach_task_self(),(mach_vm_address_t)x.params,(vm_offset_t)(uintptr_t)&m,(mach_msg_type_number_t)sizeof(m));
+            if(kr!=KERN_SUCCESS){
+                struct nvg_rm_free f={.root=x.root,.parent=x.parent,.object=x.object};
+                (void)nvg_guest_root_free(fd,&f);*nvg_errno_location()=14;return -1;
+            }
+#else
+            memcpy((void*)(uintptr_t)x.params,&m,sizeof(m));
+#endif
+        }
+        if(!rc)arg->status=a.status;
+        return rc;
+    }
     if(x.cls==NVG_RM_VASPACE&&!x.size&&!x.flags&&!x.rights&&x.root&&
        x.parent&&x.parent!=x.root&&x.object&&x.params){
 #ifdef __APPLE__
