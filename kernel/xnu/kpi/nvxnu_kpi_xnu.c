@@ -11,6 +11,7 @@
 #include <kern/thread.h>
 #include <kern/thread_call.h>
 #include <libkern/OSAtomic.h>
+#include <libkern/OSDebug.h>
 #include <libkern/version.h>
 #include <libkern/crypto/rand.h>
 #include <sys/systm.h>
@@ -29,8 +30,10 @@
 extern boolean_t ml_at_interrupt_context(void);
 extern boolean_t ml_get_interrupts_enabled(void);
 extern boolean_t ml_set_interrupts_enabled(boolean_t enable);
-/* Not in the SDK's public headers (kern/cpu_number.h is XNU-private); which KPI exports it is checked on the Mac. */
+/* Exported but not declared by the SDK's public headers (checked on the Mac): cpu_number in com.apple.kpi.unsupported,
+ * lck_spin_try_lock in com.apple.kpi.libkern. */
 extern int cpu_number(void);
+extern boolean_t lck_spin_try_lock(lck_spin_t *lck);
 
 static lck_grp_t *nvxnu_grp(void)
 {
