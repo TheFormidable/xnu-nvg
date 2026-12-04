@@ -563,6 +563,18 @@ static void bar1_reapply(void *h)
     (void)nvxnu_kpi_pci_cfg_write(h, 0x04, 2, cmd);
 }
 
+/* D-K34: after the move, tell the platform its console's new physical address, as IOPCIFamily does when it relocates
+ * the console's device (IOPlatformExpert::setConsoleInfo, kPEBaseAddressChange): the kernel's video console then
+ * writes through the new BAR1 into the same video memory, and every later reader of the console information
+ * (the RM through nv_get_screen_info, the framebuffers) gets an address the card decodes. 1 moved, 0 nothing to do
+ * (no move, no console, console elsewhere), -1 the platform refused. */
+int nvxnu_pci_bar1_console_follow(void *h)
+{
+    if (bar1_placed.dev == NULL || bar1_placed.dev != h)
+        return 0;
+    return nvxnu_kpi_console_rebase(bar1_placed.old_phys, bar1_placed.old_size, bar1_placed.new_phys);
+}
+
 /* D-K32: the firmware console sat in BAR1 before the move; its video memory did not move with the window, so the
  * same offset in the new BAR1 shows it. Returns the address to report for a console found at phys. */
 NvU64 nvxnu_pci_bar1_translate(void *h, NvU64 phys)

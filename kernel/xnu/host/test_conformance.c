@@ -541,6 +541,15 @@ int main(void)
                   nvxnu_pci_bar1_translate(gpu, 0x840001000ull) == 0x7c00001000ull &&
                   nvxnu_pci_bar1_translate(gpu, 0x844000000ull) == 0x844000000ull &&
                   nvxnu_pci_bar1_translate(NULL, 0x840000000ull) == 0x840000000ull, "console follows the moved BAR1");
+            nvxnu_host_console_phys = 0x840000001ull;
+            CHECK(nvxnu_pci_bar1_console_follow(NULL) == 0 && nvxnu_host_console_phys == 0x840000001ull,
+                  "console stays when this device moved nothing");
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 1 && nvxnu_host_console_phys == 0x7c00000001ull,
+                  "platform console moved with BAR1, flag bit kept (D-K34)");
+            nvxnu_host_console_phys = 0xd0000001ull;
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 0 && nvxnu_host_console_phys == 0xd0000001ull,
+                  "console elsewhere left alone");
+            nvxnu_host_console_phys = 0;
             CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 48) == 0, "already 8 GiB: nothing to do");
 #undef G32
 #undef P32
@@ -749,6 +758,9 @@ int main(void)
         nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
         CHECK(pa == 0xc0000000ull && w == 1920 && h == 1080 && d == 32 && pitch == 7680 && sz == 1080ull * 7680,
               "GOP console in BAR1");
+        nvxnu_host_console_phys = 0xc0000001ull;  /* x86 PE_Video: bit 0 flags a physical address (D-K34) */
+        nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
+        CHECK(pa == 0xc0000000ull && sz == 1080ull * 7680, "console flag bits masked: the RM sees its BAR1 base");
         nvxnu_host_console_phys = 0;
     }
 

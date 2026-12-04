@@ -179,6 +179,9 @@ const char *nvxnu_kpi_os_version_string(void);
  * layout when there is one, else 0. */
 int   nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *width, unsigned int *height,
                              unsigned int *depth, unsigned int *pitch);
+/* D-K34: when the console's physical base lies in [old_base, old_base + old_size), move it by new_base - old_base
+ * (IOPlatformExpert::setConsoleInfo, kPEBaseAddressChange). 1 moved, 0 not there or off (xnvgcons=0), -1 refused. */
+int   nvxnu_kpi_console_rebase(unsigned long long old_base, unsigned long long old_size, unsigned long long new_base);
 /* --- files on disk (K1, D-K20): read whole on a kernel thread of the layer's own, with the kernel's credentials, so
  * the calling process's sandbox plays no part. Thread context, may block. 0 ok, else a positive errno; EFBIG when the
  * file is larger than max. The bytes stay valid until nvxnu_kpi_file_release(handle). -------------------------- */
