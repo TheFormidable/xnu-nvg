@@ -109,3 +109,10 @@ fragment key works (r4, r5, r6), but no donated vertex key does: dv+tf gives the
 tf's reads (k*0, uv.x*0, gl_FragCoord.x*0) fold away; tv+tf (r7) and dv+tf (r8) fail too. So the vertex key follows
 what the fragment shader really reads after optimization, not its declarations.
 pb23 (`pb-gkey-run.sh --live pb23 60`): tf2 reads exactly g3.frag's components live, tf3 one more (uv.y).
+
+pb23 (2026-12-04 05:12Z, guard clean): a fragment that reads, live, exactly g3.frag's components gives a vertex key
+the pair takes, with the donor vertex (s1, s4) or a twin vertex (s3); g3v+tf2 gives g3v+g3f's very key (s5). One
+component more (tf3, uv.y) and it is refused (s2). The fragment key never matters.
+pb24 (`pb-gkey-run.sh --twin pb24 60`): twins generated from the interface alone by `native/inproc/nvg_s3_twin.c`
+(SPIR-V 1.0, every read component xored into one output; host test in native/test_s3_blob.sh, spirv-val clean): t1/t2
+tw3 on the g3 pair, t3/t4 twg on hp, t5 tw3 on hp (the wrong twin, which must be refused).

@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
+# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
 # compute binary takes a key donated with its own layout, but hp (the graphics pair) refuses the donor keys even with
 # its own create info (COMPILE_REQUIRED), while the stage keys come out the same. One process each (P14, NVG_PB_GFX=4):
 # the keys of P11's create info with the shaders named (gv/gf: hp's own g.vert/g.frag; gv2/gf2: same interface, other
@@ -14,12 +14,16 @@
 # --live (pb23; pb22: tf's reads were folded away, k*0 and uv.x*0, and its key came out as the donor's): r0 again, then
 # tf2 (reads exactly g3.frag's components, live) and tf3 (one more, uv.y): s1 dv,tf2 vertex only  s2 dv,tf3 vertex
 # only  s3 tv,tf2 both  s4 dv,tf2 both  s5 g3v,tf2 vertex only
+# --twin (pb24; pb23: a fragment that reads exactly the real one's components live gives a key the pair takes): the
+# twins nvg_s3_twin generates from an interface (tw3: g3.frag's, twg: g.frag's): t1 dv,tw3 vertex only  t2 dv,tw3 both
+# on r0's g3 pair; t3 dv,twg vertex only  t4 dv,twg both on hp; t5 dv,tw3 vertex only on hp (wrong twin: must fail)
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, hN/probe.log}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb
 VAR=0; [ "${1:-}" = --varyings ] && { VAR=1; shift; }
 [ "${1:-}" = --live ] && { VAR=2; shift; }
+[ "${1:-}" = --twin ] && { VAR=3; shift; }
 T=${1:?tag}; S=${2:-60}
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-gkey-run.sh: $D exists"; exit 2; }
@@ -41,11 +45,13 @@ if [ $VAR != 0 ]; then
   [ -f "$D/r0/gfx-0.bin" ] || { guard_end "$D/env.txt"; g=$?; echo "rc $rc" >> "$D/env.txt"; [ $g = 10 ] && exit 10; exit ${rc/#0/2}; }
   SPECS="r1:g3v,g3f:3 r2:dv,tf:1 r3:dv,df:1 r4:dv,df:2 r5:tv,df:2 r6:dv,tf:2 r7:tv,tf:3 r8:dv,tf:3"
   [ $VAR = 2 ] && SPECS="s1:dv,tf2:1 s2:dv,tf3:1 s3:tv,tf2:3 s4:dv,tf2:3 s5:g3v,tf2:1"
+  [ $VAR = 3 ] && SPECS="t1:dv,tw3:1 t2:dv,tw3:3 t3:dv,twg:1:hp t4:dv,twg:3:hp t5:dv,tw3:1:hp"
 fi
 for spec in $SPECS; do
-  n=${spec%%:*}; rest=${spec#*:}; gk=${rest%%:*}; sl=${rest#*:}
+  n=${spec%%:*}; rest=${spec#*:}; gk=${rest%%:*}; sl=${rest#*:}; in=$IN; set_=$SET
+  case $sl in *:hp) sl=${sl%:hp}; in=$BL/hp; set_=0 ;; esac   # :hp, pb24: hp's pair instead of r0's
   mkdir -p "$D/$n"
-  ( cd "$D/$n" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_GFX=4 NVG_PB_GFX_SET=$SET NVG_PB_GKEY=$gk NVG_PB_DONOR_SLOTS=$sl NVG_PB_GFX_IN="$IN" \
+  ( cd "$D/$n" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_GFX=4 NVG_PB_GFX_SET=$set_ NVG_PB_GKEY=$gk NVG_PB_DONOR_SLOTS=$sl NVG_PB_GFX_IN="$in" \
       "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/$n/probe.log" 2>&1 )
   r=$?
   echo "== $n $gk slots=$sl rc=$r"; grep -E '^(P14 |P12 (slot|pipeline|draw)|PB )' "$D/$n/probe.log" | cut -c1-200
