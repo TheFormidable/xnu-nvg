@@ -148,10 +148,19 @@ copias por submit. La pendiente entre 1 y 16 copias da el ritmo del motor y la i
 | transfer (copy engine dedicado) | 11258 MiB/s | 11852 MiB/s | 9,48 / 9,48 ms |
 | graphics | 5860 MiB/s | 11728 MiB/s | 8,81 / 9,45 ms |
 
-El page-off por copy engine va a unos **11,8 GB/s, unas 1300 veces más rápido** que la lectura de la CPU por BAR1
-(9 MiB/s). Una superficie de 8 MiB sale en ~0,7 ms de motor. D-A12 queda confirmado con datos: el canal de copia de NVGA
-usará la clase de copy engine en un canal propio del cliente RM del kernel. Mientras la latencia de submit de NVGRM siga
-en ~9,5 ms, el canal debe agrupar varios page-off en un solo submit y no esperar a cada uno.
+**Corrección (run5, mismo binario, ICD con el arreglo del contador de eventos de NVGRM, 4be7345):** con la latencia de
+submit ya en ~0 ms, la copia suelta de 8 MiB da directamente:
+
+| cola | page-on | page-off | page-on x16 | page-off x16 |
+|---|---|---|---|---|
+| transfer | 6140 MiB/s | 6584 MiB/s | 6116 MiB/s | 6818 MiB/s |
+| graphics | 6130 MiB/s | 6070 MiB/s | 6020 MiB/s | 6295 MiB/s |
+
+La pendiente de run4 (11–12 GB/s) estaba sobreestimada: los ~9,5 ms no eran una latencia fija que se pudiera restar,
+sino esperas que se resolvían a saltos, así que los tiempos de 1 y 16 copias no eran comparables. La cifra buena es la
+de run5: **el copy engine mueve unos 6–6,8 GB/s hacia memoria del sistema cacheada, unas 700 veces más que la lectura
+de la CPU por BAR1** (9 MiB/s). Una superficie de 8 MiB sale en ~1,2 ms. D-A12 se mantiene: el canal de copia de NVGA
+usará la clase de copy engine en un canal propio del cliente RM del kernel, y agrupará varios page-off por submit.
 
 Límites de esta medida: los buffers de host de más de 8 MiB y los HOST_VISIBLE|DEVICE_LOCAL los rechaza hoy la capa
 nativa (heap32 function 2, errno 95), así que no hay cifra de BAR1 desde espacio de usuario.
