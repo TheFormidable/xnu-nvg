@@ -616,9 +616,12 @@ void *NV_API_CALL os_map_kernel_space(NvU64 start, NvU64 size_bytes, NvU32 mode)
     void *map = NULL, *kva;
     int cache;
 
-    /* Linux hands out its direct map for address 0; macOS has no direct map a kext may use. */
-    if (start == 0) {
-        nv_printf(NV_DBG_ERRORS, "NVRM: os_map_kernel_space: won't map address 0x%0llx!\n", start);
+    /* Linux refuses address 0 uncached or write-combined, and hands out its direct map (PAGE_OFFSET) for a cached
+     * mapping of it. The RM asks for that on the primary VGA GPU: x86emu (vbioscall.c) maps the BIOS data area
+     * {0, 0x5ff} cached, and RmInitAdapter fails without it (K1, first GPU open, 2026-12-04). macOS has no direct
+     * map a kext may use, so a cached request for 0 is mapped like any other physical range. */
+    if (start == 0 && mode != NV_MEMORY_CACHED) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: os_map_kernel_space: won't map address 0x%0llx UC!\n", start);
         return NULL;
     }
     if (!nvxnu_may_sleep()) {

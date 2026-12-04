@@ -1,3 +1,4 @@
+#include <stdlib.h>
 /*
  * D-K14: run the NVIDIA side of the XNU layer on the host and compare each return code with what Linux's
  * kernel-open returns for the same call in the same context (thread, interrupts disabled, inside rm_isr).
@@ -13,6 +14,7 @@
 #include <unistd.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 extern char nvxnu_host_log[];
 extern size_t nvxnu_host_log_len;
@@ -20,10 +22,15 @@ extern int nvxnu_host_superuser;
 extern unsigned int nvxnu_host_euid;
 extern const char *nvxnu_host_registry_dwords;
 extern unsigned char nvxnu_host_pci_cfg[4096];
+extern unsigned char nvxnu_host_bridge_cfg[4096];
+extern unsigned long long nvxnu_host_used_base[4], nvxnu_host_used_size[4];
 extern int nvxnu_host_pci_present, nvxnu_host_notebook;
 extern unsigned long long nvxnu_host_console_phys;
-extern const char *nvxnu_host_firmware_name;
-extern int nvxnu_host_firmware_loaded;
+extern unsigned long long nvxnu_host_range_phys[6], nvxnu_host_range_size[6];
+extern int nvxnu_host_console_mode, nvxnu_host_console_silenced, nvxnu_host_rmcons;
+extern const char *nvxnu_host_fw_dir;
+extern int nvxnu_host_files_live;
+extern char nvxnu_host_last_crumb[96];
 extern int nvxnu_host_mem_live, nvxnu_host_maps_live, nvxnu_host_wired_live, nvxnu_host_dma_live;
 extern int nvxnu_host_mem_last_contig, nvxnu_host_mem_last_cache, nvxnu_host_mem_fail_after;
 extern unsigned long long nvxnu_host_mem_last_mask, nvxnu_host_mem_last_align, nvxnu_host_dma_offset;
@@ -118,6 +125,15 @@ static void *sema_holder;
 static void *up_later(void *arg) { (void)arg; nvxnu_kpi_sleep_ms(20); os_release_semaphore(sema_holder); return NULL; }
 static os_wait_queue *wq;
 static void *wake_later(void *arg) { (void)arg; nvxnu_kpi_sleep_ms(20); os_wake_up(wq); return NULL; }
+
+struct cancel_wait { nvxnu_file_t *f; int r; };
+static void *cancel_waiter(void *arg)
+{
+    struct cancel_wait *cw = arg;
+
+    cw->r = nvxnu_file_wait_event(cw->f, 30000000000ull);
+    return NULL;
+}
 
 int main(void)
 {
@@ -365,6 +381,25 @@ int main(void)
         nv_post_event(&ev, 0x24, 0, 0, 0, NV_FALSE);
         EXPECT(nv_get_event(&f->nvfp, &got, &pending), NV_ERR_GENERIC);  /* dataless: nothing to read */
         CHECK(nvxnu_file_wait_event(f, 5000000) == 0, "dataless event wakes the waiter");
+        {   /* the RMT close wakes a thread blocked in an event wait at once (K1 boot, 2026-12-04) */
+            pthread_t th;
+            struct cancel_wait cw = { .f = f, .r = -1 };
+            struct timespec a, b;
+
+            clock_gettime(CLOCK_MONOTONIC, &a);
+            pthread_create(&th, NULL, cancel_waiter, &cw);
+            usleep(50000);
+            nvxnu_file_cancel_waits(f);
+            pthread_join(th, NULL);
+            clock_gettime(CLOCK_MONOTONIC, &b);
+            CHECK(cw.r == 1, "a blocked wait returns interrupted when the connection closes");
+            CHECK(b.tv_sec - a.tv_sec < 5, "and long before its 30 s timeout");
+            CHECK(nvxnu_file_wait_event(f, 30000000000ull) == 1, "later waits return at once");
+            nv_post_event(&ev, 0x25, 1, 2, 3, NV_TRUE);
+            CHECK(nvxnu_file_wait_event(f, 30000000000ull) == 0, "a queued event is still delivered");
+            EXPECT(nv_get_event(&f->nvfp, &got, &pending), NV_OK);
+            CHECK(got.hObject == 0x25, "the event survives the close");
+        }
         CHECK(nv_acquire_file_va(&f->nvfp, NV_TRUE) == &f->file_mapping_list, "file va list");
         nv_release_file_va(&f->nvfp, NV_TRUE);
         nvxnu_file_close(f);
@@ -448,6 +483,90 @@ int main(void)
         EXPECT(nv_pci_read_gpu_pdi_from_dvsec(&pnv, &pdi), NV_ERR_INVALID_OFFSET);
         memset(nvxnu_host_pci_cfg + 0x100, 0, 0xf00);
         EXPECT(nv_pci_read_gpu_pdi_from_dvsec(&pnv, &pdi), NV_ERR_NOT_SUPPORTED);  /* no extended capabilities */
+
+        /* D-K31: Resizable BAR (ext cap 0x15) as the RTX 5050 shows it: AER at 0x100 -> ReBAR at 0x134, two entries */
+        {
+            unsigned int sizes = 0, cur = 0;
+            cfg_put32(0x100, 0x0001u | (1u << 16) | (0x134u << 20));
+            cfg_put32(0x134, 0x0015u | (1u << 16));
+            cfg_put32(0x138, 0x3fc0u << 4);                         /* BAR0 entry: 64 MiB..8 GiB, not asked for */
+            cfg_put32(0x13c, 0u | (2u << 5) | (6u << 8));           /* BAR0, two resizable BARs, 64 MiB */
+            cfg_put32(0x140, 0x7fc0u << 4);                         /* BAR1 entry: 64 MiB..16 GiB */
+            cfg_put32(0x144, 1u | (6u << 8));                       /* BAR1 at 64 MiB */
+            CHECK(nvxnu_pci_rebar(h, 1, &sizes, &cur) && sizes == 0x7fc0u && cur == 6, "ReBAR entry of BAR1");
+            CHECK(!nvxnu_pci_rebar(h, 3, &sizes, &cur), "no ReBAR entry for BAR3");
+            memset(nvxnu_host_pci_cfg + 0x100, 0, 0xf00);
+            CHECK(!nvxnu_pci_rebar(h, 1, &sizes, &cur), "no ReBAR capability");
+        }
+
+        /* D-K32: BAR1 resized to 8 GiB and placed at xnvgbar1, BAR3 after it, the root port's window around them */
+        {
+            static unsigned char gpu[4096];
+            struct nvxnu_pci_info bi;
+            unsigned char *br = nvxnu_host_bridge_cfg;
+            NvU32 v;
+#define G32(a, o) ((NvU32)(a)[o] | (NvU32)(a)[(o) + 1] << 8 | (NvU32)(a)[(o) + 2] << 16 | (NvU32)(a)[(o) + 3] << 24)
+#define P32(a, o, x) do { (a)[o] = (unsigned char)(x); (a)[(o) + 1] = (unsigned char)((x) >> 8); \
+                          (a)[(o) + 2] = (unsigned char)((x) >> 16); (a)[(o) + 3] = (unsigned char)((x) >> 24); } while (0)
+            memset(gpu, 0, sizeof(gpu));
+            memset(br, 0, 4096);
+            memset(&bi, 0, sizeof(bi));
+            P32(gpu, 0x04, 0x0007u);
+            P32(gpu, 0x14, 0x4000000cu); P32(gpu, 0x18, 0x8u);           /* BAR1 0x840000000, 64-bit prefetchable */
+            P32(gpu, 0x1c, 0x4400000cu); P32(gpu, 0x20, 0x8u);           /* BAR3 0x844000000 */
+            P32(gpu, 0x100, 0x0001u | (1u << 16) | (0x134u << 20));
+            P32(gpu, 0x134, 0x0015u | (1u << 16));
+            P32(gpu, 0x138, 0x3fc0u << 4); P32(gpu, 0x13c, 1u | (1u << 5) | (6u << 8));  /* BAR1: 64 MiB..8 GiB, 64 MiB */
+            P32(br, 0x04, 0x0007u); P32(br, 0x0c, 0x00010000u);           /* type 1 header */
+            P32(br, 0x24, 0x45f14001u); P32(br, 0x28, 0x8u); P32(br, 0x2c, 0x8u);
+            bi.bar[0].phys = 0xf8000000ull; bi.bar[0].size = 64ull << 20;
+            bi.bar[1].phys = 0x840000000ull; bi.bar[1].size = 64ull << 20; bi.bar[1].flags = NVXNU_BAR_64 | NVXNU_BAR_PREFETCH;
+            bi.bar[3].phys = 0x844000000ull; bi.bar[3].size = 32ull << 20; bi.bar[3].flags = NVXNU_BAR_64 | NVXNU_BAR_PREFETCH;
+
+            CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull + (1ull << 30), 48) == -1, "misaligned base refused");
+            nvxnu_host_used_base[0] = 0x7d00000000ull; nvxnu_host_used_size[0] = 1u << 20;
+            CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 48) == -1 && G32(gpu, 0x18) == 8u,
+                  "range in use refused, nothing written");
+            nvxnu_host_used_size[0] = 0;
+            CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 36) == -1, "past the CPU's address bits");
+            CHECK(nvxnu_pci_place_bar1(gpu, NULL, &bi, 0x7c00000000ull, 48) == -1, "no bridge refused");
+            CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 48) == 1, "BAR1 placed");
+            v = G32(gpu, 0x13c);
+            CHECK(((v >> 8) & 0x3fu) == 13u, "ReBAR size 8 GiB");
+            CHECK(G32(gpu, 0x14) == 0 && G32(gpu, 0x18) == 0x7cu, "BAR1 at 0x7c00000000");
+            CHECK(G32(gpu, 0x1c) == 0 && G32(gpu, 0x20) == 0x7eu, "BAR3 at 0x7e00000000");
+            CHECK(G32(br, 0x28) == 0x7cu && G32(br, 0x2c) == 0x7eu && G32(br, 0x24) == 0x01f00000u, "bridge window");
+            CHECK((G32(gpu, 0x04) & 0xffffu) == 0x0007u, "command register as it was");
+            CHECK(bi.bar[1].phys == 0x7c00000000ull && bi.bar[1].size == (8ull << 30) && bi.bar[3].phys == 0x7e00000000ull,
+                  "probe sees the new BARs");
+            CHECK(nvxnu_host_range_phys[1] == 0x7c00000000ull && nvxnu_host_range_size[1] == (8ull << 30) &&
+                  nvxnu_host_range_phys[3] == 0x7e00000000ull && nvxnu_host_range_size[3] == (32ull << 20) &&
+                  nvxnu_host_range_size[0] == 0, "IODeviceMemory follows the moved BARs, BAR0 untouched (D-K35)");
+            CHECK(nvxnu_pci_bar1_translate(gpu, 0x840000000ull) == 0x7c00000000ull &&
+                  nvxnu_pci_bar1_translate(gpu, 0x840001000ull) == 0x7c00001000ull &&
+                  nvxnu_pci_bar1_translate(gpu, 0x844000000ull) == 0x844000000ull &&
+                  nvxnu_pci_bar1_translate(NULL, 0x840000000ull) == 0x840000000ull, "console follows the moved BAR1");
+            nvxnu_host_console_phys = 0x840000001ull;
+            CHECK(nvxnu_pci_bar1_console_follow(NULL) == 0 && nvxnu_host_console_phys == 0x840000001ull,
+                  "console stays when this device moved nothing");
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 2 && nvxnu_host_console_silenced == 1 &&
+                  nvxnu_host_console_phys == 0x840000001ull, "console silenced by default, address kept (D-K36)");
+            nvxnu_host_console_mode = 2;
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 1 && nvxnu_host_console_phys == 0x7c00000001ull,
+                  "xnvgcons=2: platform console moved with BAR1, flag bit kept (D-K34)");
+            nvxnu_host_console_mode = 0;
+            nvxnu_host_console_phys = 0x840000001ull;
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 0 && nvxnu_host_console_phys == 0x840000001ull &&
+                  nvxnu_host_console_silenced == 1, "xnvgcons=0: console left alone");
+            nvxnu_host_console_mode = 1;
+            nvxnu_host_console_phys = 0xd0000001ull;
+            CHECK(nvxnu_pci_bar1_console_follow(gpu) == 0 && nvxnu_host_console_phys == 0xd0000001ull,
+                  "console elsewhere left alone");
+            nvxnu_host_console_phys = 0;
+            CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 48) == 0, "already 8 GiB: nothing to do");
+#undef G32
+#undef P32
+        }
         nvxnu_kpi_pci_release_all();
     }
 
@@ -487,6 +606,8 @@ int main(void)
         nvxnu_kpi_isr_enter();
         EXPECT(os_get_current_thread(&tid), NV_OK);
         CHECK(tid == 0 && os_is_isr() == NV_TRUE, "0 inside the ISR");
+        CHECK(os_get_cpu_number() == 0 && os_get_cpu_number() == 0,
+              "inside rm_isr the CPU number is the ISR slot, stable across migrations (D-K38)");
         nvxnu_kpi_isr_exit();
         CHECK(os_is_isr() == NV_FALSE, "not in the ISR");
         EXPECT(os_schedule(), NV_OK);
@@ -550,26 +671,76 @@ int main(void)
         nvxnu_gpu_fini(&ga);
     }
 
-    /* firmware: nv.c request_firmware, names from nv-firmware.h */
+    /* firmware (K1, D-K20): nv.c request_firmware, names from nv-firmware.h, NVIDIA's files checked by size and SHA-1 */
     {
         static nv_state_t fnv;
         const void *buf = NULL, *h;
         NvU32 size = 0;
-        nvxnu_host_firmware_name = "gsp_ga10x.bin";
-        h = nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size);
-        CHECK(h != NULL && buf != NULL && size == 16 && nvxnu_host_firmware_loaded == 1,
-              "Blackwell GSP firmware by NVIDIA's own name");
-        nv_put_firmware(h);
-        CHECK(nvxnu_host_firmware_loaded == 0, "firmware released");
+        unsigned char dg[20];
+        char dir[] = "/tmp/nvxnu-fw-XXXXXX", path[256];
+        const char *real = getenv("NVXNU_HOST_REAL_FW_DIR");  /* NVIDIA's firmware/ from the 620.70.06 .run */
+        FILE *f;
+
+        nvxnu_kpi_sha1("abc", 3, dg);
+        CHECK(dg[0] == 0xa9 && dg[1] == 0x99 && dg[19] == 0x9d, "SHA-1 of \"abc\" (FIPS 180-4 example)");
+        CHECK(nvxnu_fw_lookup("gsp_ga10x.bin") != NULL && nvxnu_fw_lookup("ucodes_ga10x.bin") != NULL &&
+              nvxnu_fw_lookup("gsp_log_ga10x.bin") == NULL && nvxnu_fw_lookup("bindata_image.bin") == NULL,
+              "only the four files NVIDIA's package ships");
+        CHECK(mkdtemp(dir) != NULL, "fixture directory");
+        nvxnu_host_fw_dir = dir;
+        CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL &&
+              nvxnu_host_files_live == 0 && strncmp(nvxnu_host_last_crumb, "fw-missing", 10) == 0,
+              "Blackwell GSP firmware absent: no file, crumb fw-missing");
+        snprintf(path, sizeof(path), "%s/gsp_ga10x.bin", dir);
+        f = fopen(path, "wb");
+        fputs("not NVIDIA's firmware", f);
+        fclose(f);
+        CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL &&
+              nvxnu_host_files_live == 0, "a file of another size is refused and released");
+        {
+            static char same[18266264];
+            f = fopen(path, "wb");
+            fwrite(same, 1, sizeof(same), f);
+            fclose(f);
+            CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL &&
+                  nvxnu_host_files_live == 0 && strncmp(nvxnu_host_last_crumb, "fw-mismatch", 11) == 0,
+                  "right size, wrong digest: refused");
+        }
+        unlink(path);
+        rmdir(dir);
         CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP_LOG, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL,
-              "missing file");
+              "gsp_log is not in the package");
         CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_NULL, &buf, &size) == NULL,
               "no name for an unknown family");
-        nvxnu_kpi_set_interrupts(0);
-        CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL,
-              "never from atomic context");
-        nvxnu_kpi_set_interrupts(1);
-        CHECK(nvxnu_host_firmware_loaded == 0, "nothing left held");
+        if (real != NULL) {
+            nvxnu_host_fw_dir = real;
+            h = nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size);
+            CHECK(h != NULL && size == 18266264u && nvxnu_host_files_live == 1, "NVIDIA's gsp_ga10x.bin accepted");
+            nv_put_firmware(h);
+            h = nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_UCODES, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size);
+            CHECK(h != NULL && size == 56128512u, "NVIDIA's ucodes_ga10x.bin accepted for GB20X");
+            nv_put_firmware(h);
+            nvxnu_kpi_set_interrupts(0);
+            CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL,
+                  "never from atomic context");
+            nvxnu_kpi_set_interrupts(1);
+        }
+        CHECK(nvxnu_host_files_live == 0, "nothing left held");
+        nvxnu_host_fw_dir = NULL;
+    }
+
+    /* K1 (D-K21): xnvg=1 initialises the GPU on its first open, never at probe */
+    {
+        extern int nvxnu_host_k1_level;
+        extern NvU32 NVreg_GpuInitOnProbe;
+        NvU32 saved = NVreg_GpuInitOnProbe;
+        nvxnu_host_k1_level = 1;
+        NVreg_GpuInitOnProbe = 2;  /* AUTO */
+        CHECK(os_registry_init() == NV_OK && NVreg_GpuInitOnProbe == 0, "xnvg=1: init-on-probe forced off");
+        nvxnu_host_k1_level = 0;
+        NVreg_GpuInitOnProbe = 2;
+        CHECK(os_registry_init() == NV_OK && NVreg_GpuInitOnProbe == 2, "without xnvg the policy stays NVIDIA's");
+        NVreg_GpuInitOnProbe = saved;
     }
 
     /* capabilities: nv-caps.c; no descriptor can prove one on macOS yet */
@@ -602,6 +773,13 @@ int main(void)
         nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
         CHECK(pa == 0xc0000000ull && w == 1920 && h == 1080 && d == 32 && pitch == 7680 && sz == 1080ull * 7680,
               "GOP console in BAR1");
+        nvxnu_host_console_phys = 0xc0000001ull;  /* x86 PE_Video: bit 0 flags a physical address (D-K34) */
+        nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
+        CHECK(pa == 0xc0000000ull && sz == 1080ull * 7680, "console flag bits masked: the RM sees its BAR1 base");
+        nvxnu_host_rmcons = 0;
+        nv_get_screen_info(&snv, &pa, &w, &h, &d, &pitch, &sz);
+        CHECK(pa == 0 && sz == 0, "xnvgrmcons=0: no console for the RM (D-K37)");
+        nvxnu_host_rmcons = -1;
         nvxnu_host_console_phys = 0;
     }
 
@@ -744,7 +922,13 @@ int main(void)
         EXPECT(os_lookup_user_io_memory(userbuf, 1, (NvU64 **)&kp), NV_ERR_INVALID_ADDRESS);
 
         /* kernel space mappings */
-        CHECK(os_map_kernel_space(0, 4096, NV_MEMORY_CACHED) == NULL, "no direct map for address 0");
+        CHECK(os_map_kernel_space(0, 4096, NV_MEMORY_UNCACHED) == NULL &&
+              os_map_kernel_space(0, 4096, NV_MEMORY_WRITECOMBINED) == NULL && nvxnu_host_maps_live == 0,
+              "address 0: never uncached or write-combined");
+        k = os_map_kernel_space(0, 0x600, NV_MEMORY_CACHED);   /* x86emu's BIOS data area, as Linux's direct map */
+        CHECK(k != NULL && nvxnu_host_maps_live == 1, "address 0 cached: mapped");
+        os_unmap_kernel_space(k, 0x600);
+        CHECK(nvxnu_host_maps_live == 0, "address 0: unmapped");
         k = os_map_kernel_space((NvU64)(NvUPtr)userbuf, 4096, NV_MEMORY_WRITECOMBINED);
         CHECK(k == userbuf && nvxnu_host_maps_live == 1, "mapped");
         CHECK(os_map_kernel_space(0x1000, 4096, 9) == NULL, "unknown mode");

@@ -185,6 +185,40 @@ extern "C" int nvxnu_kpi_boot_console(unsigned long long *phys, unsigned int *wi
     return 1;
 }
 
+/* D-K34/D-K36: the kernel console after a BAR1 move, chosen by xnvgcons:
+ *   1 (default) silence it, as NullMoth's NVRM does after placing BAR1 (setConsoleInfo(NULL, kPEDisableScreen),
+ *     "silenced until the framebuffer takes over"): nothing draws through BAR1 while the RM and the GSP bring the
+ *     card up. The seventh K1 boot, which moved the console into the new BAR1 instead (mode 2), reset the machine
+ *     with no panic right after the move (D-K36).
+ *   2 move it into the new BAR1 (kPEBaseAddressChange: initialize_screen maps the new physical base; bit 0 of
+ *     v_baseAddr says it is physical, the flag bits are kept).
+ *   0 leave it alone: it keeps writing to the old address, which nothing decodes any more (the sixth boot).
+ * The platform's console information keeps the old address in modes 0 and 1; nv_get_screen_info translates it. */
+extern "C" int nvxnu_kpi_console_rebase(unsigned long long old_base, unsigned long long old_size,
+                                        unsigned long long new_base)
+{
+    IOPlatformExpert *pe = IOService::getPlatform();
+    PE_Video v;
+    unsigned long long phys;
+    int mode = 1;
+
+    if (pe == NULL)
+        return 0;
+    (void)PE_parse_boot_argn("xnvgcons", &mode, sizeof(mode));
+    if (mode != 1 && mode != 2)
+        return 0;
+    bzero(&v, sizeof(v));
+    if (pe->getConsoleInfo(&v) != kIOReturnSuccess || v.v_baseAddr == 0 || v.v_width == 0)
+        return 0;
+    phys = (unsigned long long)v.v_baseAddr & ~3ull;
+    if (phys < old_base || phys - old_base >= old_size)
+        return 0;
+    if (mode == 1)
+        return pe->setConsoleInfo(NULL, kPEDisableScreen) == kIOReturnSuccess ? 2 : -1;
+    v.v_baseAddr = (unsigned long)(new_base + (phys - old_base)) | (v.v_baseAddr & 3ul);
+    return pe->setConsoleInfo(&v, kPEBaseAddressChange) == kIOReturnSuccess ? 1 : -1;
+}
+
 /* --- memory for the GPU ------------------------------------------------------------------------------------- */
 
 static IOOptionBits nvxnu_map_cache(int cache)
@@ -247,7 +281,14 @@ extern "C" int nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned
 struct nvxnu_kmap {
     IOMemoryDescriptor *md;
     IOMemoryMap        *map;
+    void               *copy;       /* D-K28: a private copy of a range at physical 0 instead of md and map */
+    unsigned long long  copy_size;
 };
+
+/* osfmk's physical reads through the kernel's own physical map (com.apple.kpi.unsupported, declared). */
+extern "C" unsigned int ml_phys_read_byte_64(addr64_t paddr64);
+
+#define NVXNU_PHYS0_COPY_MAX (64u * 1024u)
 
 static IOMemoryDescriptor *nvxnu_phys_descriptor(const unsigned long long *phys, unsigned long long count,
                                                  int contiguous_hint)
@@ -287,6 +328,7 @@ static void *nvxnu_map_descriptor(IOMemoryDescriptor *md, int cache, void **map)
         md->release();
         return NULL;
     }
+    bzero(k, sizeof(*k));
     k->md = md;
     k->map = md->createMappingInTask(kernel_task, 0, kIOMapAnywhere | nvxnu_map_cache(cache));
     if (k->map == NULL) {
@@ -303,8 +345,40 @@ extern "C" void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned in
     return nvxnu_map_descriptor(nvxnu_phys_descriptor(phys, count, 0), cache, map);
 }
 
+/* K1 (D-K28), third K1 boot: IOKit cannot describe physical address 0 (getPhysicalSegment takes address 0 for "no
+ * segment"), so a cached mapping of the BIOS data area, which x86emu asks for on the primary VGA GPU, always failed.
+ * Linux hands out its direct map there. A kext has no direct map; the range at 0, cached and small, is given as a
+ * private copy read through the kernel's physical map. x86emu reads the real BIOS data; what it writes stays in the
+ * copy (on Linux it would reach RAM, which nothing in macOS reads back as BIOS data). */
+static void *nvxnu_map_phys0_copy(unsigned long long size, void **map)
+{
+    struct nvxnu_kmap *k;
+    unsigned char *buf;
+    unsigned long long i;
+
+    if (size == 0 || size > NVXNU_PHYS0_COPY_MAX)
+        return NULL;
+    k = (struct nvxnu_kmap *)IOMalloc(sizeof(*k));
+    if (k == NULL)
+        return NULL;
+    bzero(k, sizeof(*k));
+    buf = (unsigned char *)IOMalloc((vm_size_t)size);
+    if (buf == NULL) {
+        IOFree(k, sizeof(*k));
+        return NULL;
+    }
+    for (i = 0; i < size; i++)
+        buf[i] = (unsigned char)ml_phys_read_byte_64((addr64_t)i);
+    k->copy = buf;
+    k->copy_size = size;
+    *map = k;
+    return buf;
+}
+
 extern "C" void *nvxnu_kpi_map_range(unsigned long long phys, unsigned long long size, int cache, void **map)
 {
+    if (phys == 0 && cache == NVXNU_CACHE_WB)
+        return nvxnu_map_phys0_copy(size, map);
     IOMemoryDescriptor *md = IOMemoryDescriptor::withAddressRange(phys, size,
                                                                   kIODirectionInOut | kIOMemoryTypePhysical64,
                                                                   TASK_NULL);
@@ -315,6 +389,11 @@ extern "C" void nvxnu_kpi_unmap(void *map)
 {
     struct nvxnu_kmap *k = (struct nvxnu_kmap *)map;
 
+    if (k->copy != NULL) {
+        IOFree(k->copy, (vm_size_t)k->copy_size);
+        IOFree(k, sizeof(*k));
+        return;
+    }
     k->map->release();
     k->md->release();
     IOFree(k, sizeof(*k));
@@ -348,6 +427,7 @@ extern "C" void *nvxnu_kpi_map_user(void *task, const unsigned long long *pairs,
         md->release();
         return NULL;
     }
+    bzero(k, sizeof(*k));
     k->md = md;
     k->map = md->createMappingInTask((task_t)task, 0,
                                      kIOMapAnywhere | nvxnu_map_cache(cache) | (read_only ? kIOMapReadOnly : 0));
@@ -541,6 +621,134 @@ extern "C" void nvxnu_kpi_pci_set_master(void *os_device, int on)
 
     if (d != NULL)
         (void)d->setBusMasterEnable(on != 0);
+}
+
+/* PCI Express capability (PCIe base spec 7.5.3): Device Capabilities at +4 (bit 28 FLR capable), Device Control at
+ * +8 (bit 15 Initiate FLR), Device Status at +0xa (bit 5 Transactions Pending). */
+#define NVXNU_PCI_CAP_EXP          0x10
+#define NVXNU_PCIE_DEVCAP_FLR      (1u << 28)
+#define NVXNU_PCIE_DEVCTL_BCR_FLR  0x8000u
+#define NVXNU_PCIE_DEVSTA_TRPND    0x0020u
+
+extern "C" int nvxnu_kpi_pci_flr(void *os_device)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+    UInt8 cap = 0;
+    unsigned int waited;
+    int rc = 0;
+
+    if (d == NULL || d->findPCICapability(NVXNU_PCI_CAP_EXP, &cap) == 0 || cap == 0)
+        return -1;
+    if ((d->configRead32((UInt8)(cap + 4)) & NVXNU_PCIE_DEVCAP_FLR) == 0)
+        return -1;
+    (void)d->saveDeviceState();
+    for (waited = 0; waited < 100 && (d->configRead16((UInt8)(cap + 0xa)) & NVXNU_PCIE_DEVSTA_TRPND); waited += 10)
+        IOSleep(10);  /* as pci_wait_for_pending_transaction; Linux goes on after its wait too */
+    d->configWrite16((UInt8)(cap + 8), (UInt16)(d->configRead16((UInt8)(cap + 8)) | NVXNU_PCIE_DEVCTL_BCR_FLR));
+    IOSleep(100);  /* PCIe: no configuration request for 100 ms after an FLR */
+    for (waited = 100; d->configRead16(kIOPCIConfigVendorID) == 0xffff; waited += 20) {
+        if (waited >= 1000) {
+            rc = -2;
+            break;
+        }
+        IOSleep(20);
+    }
+    (void)d->restoreDeviceState();
+    return rc;
+}
+
+/* D-K32: the GPU's IOPCIDevice is published by an IOPCI2PCIBridge whose own provider is the bridge's IOPCIDevice. */
+extern "C" void *nvxnu_kpi_pci_upstream_bridge(void *os_device)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+    IORegistryEntry *p;
+
+    if (d == NULL || (p = d->getParentEntry(gIOServicePlane)) == NULL ||
+        (p = p->getParentEntry(gIOServicePlane)) == NULL)
+        return NULL;
+    return OSDynamicCast(IOPCIDevice, p);
+}
+
+extern "C" int nvxnu_kpi_pci_mem_in_use(void *os_device, unsigned long long base, unsigned long long size)
+{
+    OSDictionary *match = IOService::serviceMatching("IOPCIDevice");
+    OSIterator *it;
+    OSObject *o;
+    int n = 0;
+
+    if (match == NULL)
+        return -1;
+    it = IOService::getMatchingServices(match);
+    match->release();
+    if (it == NULL)
+        return -1;
+    while ((o = it->getNextObject()) != NULL) {
+        IOPCIDevice *d = OSDynamicCast(IOPCIDevice, o);
+        unsigned int i, count;
+
+        if (d == NULL || d == (IOPCIDevice *)os_device)
+            continue;
+        count = d->getDeviceMemoryCount();
+        for (i = 0; i < count; i++) {
+            IODeviceMemory *m = d->getDeviceMemoryWithIndex(i);
+            unsigned long long p, l;
+
+            if (m == NULL)
+                continue;
+            p = m->getPhysicalAddress();
+            l = m->getLength();
+            if (l != 0 && p < base + size && base < p + l)
+                n++;
+        }
+    }
+    it->release();
+    return n;
+}
+
+/* D-K35: IOPCIFamily tags each IODeviceMemory with its BAR register (getDeviceMemoryWithRegister matches tag & 0xff);
+ * the list is the device's IODeviceMemory property, replaced whole with setDeviceMemory. */
+extern "C" int nvxnu_kpi_pci_bar_range_set(void *os_device, unsigned int reg, unsigned long long phys,
+                                           unsigned long long size)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+    OSArray *old, *arr;
+    IODeviceMemory *m;
+    IOOptionBits tag = reg;
+    unsigned int i, n;
+    int found = 0, on = 1;
+
+    if (d == NULL || size == 0)
+        return -1;
+    if (PE_parse_boot_argn("xnvgdevmem", &on, sizeof(on)) && on == 0)  /* bisection switch (seventh K1 boot) */
+        return 0;
+    old = d->getDeviceMemory();
+    n = (old != NULL) ? old->getCount() : 0;
+    arr = OSArray::withCapacity(n + 1);
+    if (arr == NULL)
+        return -1;
+    for (i = 0; i < n; i++) {
+        OSObject *o = old->getObject(i);
+        IODeviceMemory *e = OSDynamicCast(IODeviceMemory, o);
+
+        if (e != NULL && !found && (e->getTag() & 0xffu) == reg) {
+            tag = e->getTag();
+            found = 1;
+            continue;
+        }
+        if (o != NULL)
+            arr->setObject(o);
+    }
+    m = IODeviceMemory::withRange((IOPhysicalAddress)phys, (IOPhysicalLength)size);
+    if (m == NULL) {
+        arr->release();
+        return -1;
+    }
+    m->setTag(tag);
+    arr->setObject(m);
+    m->release();
+    d->setDeviceMemory(arr);
+    arr->release();
+    return found;
 }
 
 /* D-K13: each interrupt gets a work loop of its own, and its handler runs there, a kernel thread, with the source
