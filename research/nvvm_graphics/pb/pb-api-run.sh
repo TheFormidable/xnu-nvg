@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-api-run.sh TAG [SECONDS] [--cache [KEYFILE] | --gin NAME] : native/inproc/nvg_s3_pipeline (what NVGMetal
+# research/nvvm_graphics/pb/pb-api-run.sh TAG [SECONDS] [--cache [KEYFILE] | --gin NAME | --glvc NAME] : native/inproc/nvg_s3_pipeline (what NVGMetal
 # calls: NVuc in, VkPipeline out, keys donated and cached) on the blobs pb18/pb25 ran. Launched on the Mac as a mode of an
 # allowed script: pb-gkey-run.sh --api TAG [SECONDS] (pb26) and pb-gkey-run.sh --kcache TAG [SECONDS] [KEYFILE] (pb27).
 # One process each (P15):
@@ -12,6 +12,9 @@
 # only c2 and g2 run: no donation and no refusal means the keys survived; refusals mean they did not (and were donated again).
 # --gin NAME (pb28, pb-gkey-run.sh --calc): only g1, on payload/blobs/NAME-0/-1 (a3t: a3 compiled with dp and cgopts from
 # the device template, no GLVC of the driver: the GLVC computed without SPIR-V), with a3.twin.
+# --glvc NAME (pb33, pb-gkey-run.sh --inproc): --gin NAME, with NVIDIA's compiler called in the probe's own process on
+# payload/blobs/NAME-0/-1.glvc (air2nvvm --glvc; native/inproc/nvg_s3_compile): the NVuc must be the cloud's, byte for
+# byte, and the pipeline runs it.
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, s3keys.bin, c1|g1|c2|g2/probe.log}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -19,17 +22,21 @@ P=$X/research/nvvm_graphics/pb
 T=${1:?tag}; S=${2:-60}; CACHE=0; KF=; GIN=a3; GONLY=0
 if [ "${3:-}" = --cache ]; then CACHE=1; KF=${4:-}; fi
 if [ "${3:-}" = --gin ]; then GIN=${4:?blob name}; GONLY=1; fi
+GLVC=; if [ "${3:-}" = --glvc ]; then GIN=${4:?blob name}; GONLY=1; GLVC=$P/payload/blobs/$GIN; [ -f "$GLVC-0.glvc" ] && [ -f "$GLVC-1.glvc" ] || { echo "pb-api-run.sh: no $GIN-0/-1.glvc"; exit 2; }; fi
 [ -f "$P/payload/blobs/$GIN-0.bin" ] && [ -f "$P/payload/blobs/$GIN-1.bin" ] || { echo "pb-api-run.sh: no $GIN-0/-1.bin"; exit 2; }
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-api-run.sh: $D exists"; exit 2; }
 [ -n "$KF" ] && { case "$KF" in /*) ;; *) KF=$P/$KF;; esac; [ -f "$KF" ] || { echo "pb-api-run.sh: no $KF"; exit 2; }; }
 bash "$P/build_macos.sh" || exit 2
+# pb33: the ICD facade must export nvg_backend_vendor_symbol_v1 (native/inproc/nvg_icd.c): rebuilt from this checkout
+[ -n "$GLVC" ] && { mkdir -p "$P/runs"; bash "$X/native/build_inproc.sh" > "$P/runs/.build_inproc-$T.log" 2>&1 || { echo "pb-api-run.sh: build_inproc.sh failed"; tail -5 "$P/runs/.build_inproc-$T.log"; exit 2; }; }
 . "$P/guard.sh"
 B=$X/build/test_pipeline_binary; ICD=$X/build/libnvg_vulkan.dylib; BL=$P/payload/blobs
 mkdir -p "$D" || exit 2
 KC=; if [ $CACHE = 1 ]; then KC=$D/s3keys.bin; [ -n "$KF" ] && cp "$KF" "$KC"; fi
 { echo "probe $(shasum -a256 "$B" | cut -c1-64)"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64)"
   for f in m1 m2 $GIN-0 $GIN-1; do echo "blob $f $(shasum -a256 "$BL/$f.bin" | cut -c1-64)"; done
+  [ -n "$GLVC" ] && for i in 0 1; do echo "glvc $GIN-$i $(shasum -a256 "$GLVC-$i.glvc" | cut -c1-64)"; done
   [ -n "$KF" ] && echo "keyfile $KF $(shasum -a256 "$KF" | cut -c1-64)"
   echo "uptime $(sysctl -n kern.boottime 2>/dev/null)"
   echo "commit $(git -C "$X" rev-parse HEAD) $(git -C "$X" status --short | wc -l | tr -d ' ') dirty"; } > "$D/env.txt"
@@ -43,7 +50,7 @@ one() {   # name, then the probe's environment
   return $r
 }
 run_c() { one "$1" NVG_PB_API=1 NVG_PB_INJ_IN="$BL/m1,$BL/m2" NVG_PB_INJ_BIAS=0,200000 NVG_PB_INJ_KERN=s1,inj; }
-run_g() { one "$1" NVG_PB_GFX=5 NVG_PB_GFX_SET=3 NVG_PB_GFX_IN="$BL/$GIN" NVG_PB_TWIN="$(cat "$BL/a3.twin")"; }
+run_g() { one "$1" NVG_PB_GFX=5 NVG_PB_GFX_SET=3 NVG_PB_GFX_IN="$BL/$GIN" NVG_PB_TWIN="$(cat "$BL/a3.twin")" ${GLVC:+NVG_PB_GLVC_IN=$GLVC}; }
 if [ $GONLY = 1 ]; then
   run_g g1
 elif [ -z "$KF" ]; then

@@ -54,6 +54,7 @@
 #include "nvg_s3_donor_spv.h"
 #include "nvg_s3_twin.h"
 #include "nvg_s3_pipeline.h"
+#include "nvg_s3_compile.h"
 #include "nvg_s3_blob.h"
 
 #ifndef VK_KHR_pipeline_binary
@@ -107,6 +108,32 @@ static void api_report(const char *what, int idx, VkResult r, double ms) {
     struct nvg_s3_stats st; nvg_s3_ctx_stats(api_ctx, &st);
     printf("P15 %s %d rc=%d in %.3f ms, donations %u refusals %u loaded %u save_status %d\n", what, idx, r, ms, st.donations,
            st.refusals, st.loaded, st.save_status);
+}
+/* pb33 (NVG_PB_GLVC_IN=<prefix>): NVIDIA's compiler called in this process (nvg_s3_compile) through the ICD facade's
+ * vendor-symbol export, the GLVC <prefix>-<i>.glvc compiled here instead of read as NVuc from the blob */
+static void *g_icd;
+static void *load(const char *path, size_t *n);
+static uint8_t *inproc_nvuc(const char *glvc_path, const uint8_t *cloud, size_t cloud_n, size_t *n) {
+    static struct nvg_s3_compiler *cc; static int tried;
+    if (!tried) {
+        tried = 1;
+        void *(*vs)(const char *, const char *) = (void *(*)(const char *, const char *))dlsym(g_icd, "nvg_backend_vendor_symbol_v1");
+        nvg_s3_lookup_fn lk = vs ? (nvg_s3_lookup_fn)vs("libnvidia-glvkspirv.so.620.70.06", "__nvvm_p9Q27wN5qg") : NULL;
+        nvg_s3_getif_fn gi = vs ? (nvg_s3_getif_fn)vs("libnvidia-gpucomp.so.620.70.06", "nvGetCompilerInterface") : NULL;
+        double t0 = now_ms();
+        cc = nvg_s3_compiler_create(lk, gi);
+        printf("P15 inproc compiler export=%s lookup=%s getif=%s create=%s in %.3f ms\n", vs ? "yes" : "no", lk ? "yes" : "no",
+               gi ? "yes" : "no", cc ? "ok" : "refused", now_ms() - t0);
+    }
+    if (!cc) return NULL;
+    size_t gn = 0; uint8_t *g = load(glvc_path, &gn), *u = NULL;
+    if (!g) { printf("P15 inproc read %s failed\n", glvc_path); return NULL; }
+    double t0 = now_ms();
+    int rc = nvg_s3_compile(cc, g, gn, &u, n);
+    printf("P15 inproc compile %s rc=%d %zu bytes in %.3f ms, %s the cloud's NVuc\n", glvc_path, rc, rc ? 0 : *n, now_ms() - t0,
+           !rc && *n == cloud_n && !memcmp(u, cloud, cloud_n) ? "same as" : "NOT the same as");
+    free(g);
+    return rc ? NULL : u;
 }
 static const uint8_t *api_nvuc(const uint8_t *blob, size_t n, uint8_t *scratch, size_t cap, size_t *uc_len, uint32_t local[3], uint32_t *tg) {
     size_t in_n = 0; const uint8_t *in = nvg_s3_blob_inner(blob, n, scratch, cap, &in_n);
@@ -469,6 +496,12 @@ static int p11(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
             if (!u) FAIL("P15 NVuc of %s", path);
             int at = nvg_s3_nvuc_stage(u, n1) == NVG_S3_STAGE_VERTEX ? 0 : 1;   /* [0] vertex, [1] fragment */
             uc[at] = u; ucn[at] = n1;
+            if (getenv("NVG_PB_GLVC_IN")) {
+                snprintf(path, sizeof path, "%s-%d.glvc", getenv("NVG_PB_GLVC_IN"), i);
+                size_t on = 0; uint8_t *own = inproc_nvuc(path, u, n1, &on);
+                if (!own) FAIL("P15 inproc compile of %s", path);
+                uc[at] = own; ucn[at] = on;   /* the pipeline runs this process's compile, not the cloud's */
+            }
         }
         if (!uc[0] || !uc[1]) FAIL("P15 need one vertex and one fragment NVuc");
         struct nvg_s3_twin_spec tj;
@@ -800,6 +833,7 @@ int main(int argc, char **argv) {
     uint32_t bias = getenv("NVG_PB_BIAS") ? (uint32_t)strtoul(getenv("NVG_PB_BIAS"), NULL, 0) : 0;
     void *h = dlopen(lib, RTLD_NOW | RTLD_LOCAL);
     if (!h) FAIL("dlopen %s", dlerror());
+    g_icd = h;
     VkResult (*neg)(uint32_t *) = (VkResult (*)(uint32_t *))dlsym(h, "vk_icdNegotiateLoaderICDInterfaceVersion");
     PFN_icd_gipa gipa = (PFN_icd_gipa)dlsym(h, "vk_icdGetInstanceProcAddr");
     if (!neg || !gipa) FAIL("exports");
