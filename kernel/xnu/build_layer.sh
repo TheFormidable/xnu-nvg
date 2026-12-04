@@ -37,11 +37,11 @@ for f in "$X"/gen/*.c "$X"/src/*.c; do
 done
 if [ "$(uname -s)" = Darwin ]; then  # D-K17: the XNU side only compiles against Kernel.framework
   KH="$(xcrun --show-sdk-path)/System/Library/Frameworks/Kernel.framework/Headers"  # -mkernel does not add it
-  if xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -mkernel -isystem "$KH" -I "$X/include" -Wall -Werror \
+  if xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -mkernel -DKERNEL -isystem "$KH" -I "$X/include" -Wall -Werror \
        -c "$X/kpi/nvxnu_kpi_xnu.c" -o "$O/obj/nvxnu_kpi_xnu.o" 2>>"$O/errors.log"
   then n=$((n+1)); else fail=$((fail+1)); echo "$X/kpi/nvxnu_kpi_xnu.c" >> "$O/failed.txt"; fi
   if xcrun clang++ -arch x86_64 -mmacosx-version-min=13.0 -mkernel -std=gnu++17 -fno-rtti -fno-exceptions \
-       -fapple-kext -isystem "$KH" -I "$X/include" -Wall -Werror \
+       -fapple-kext -DKERNEL -isystem "$KH" -I "$X/include" -Wall -Werror \
        -c "$X/kpi/nvxnu_kpi_iokit.cpp" -o "$O/obj/nvxnu_kpi_iokit.o" 2>>"$O/errors.log"
   then n=$((n+1)); else fail=$((fail+1)); echo "$X/kpi/nvxnu_kpi_iokit.cpp" >> "$O/failed.txt"; fi
 fi
