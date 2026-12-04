@@ -112,6 +112,18 @@ xcrun nm -u "$E" | sed 's/^ *//' | sort -u > "$O/undefined.txt"
 xcrun nm -gU "$RMX" | awk '{print $NF}' | sort -u > "$O/nvgrm-exports.txt"
 comm -12 "$O/undefined.txt" "$O/nvgrm-exports.txt" > "$O/from-nvgrm.txt"
 say "from NVGRM: $(wc -l < "$O/from-nvgrm.txt" | tr -d ' ') symbols (from-nvgrm.txt)"
+# D-K23 (K1, 2026-12-04): only NVGRM's own interface may come from NVGRM. An NVGRM built before D-K23 exported NVIDIA's
+# gcc_helper memset/memcpy (an endless jump loop); anything else from NVGRM would shadow the kernel's definition too.
+grep -vE '^_(nvidia_|nvxnu_|rm_|nv_|os_|NV|nvKms)' "$O/from-nvgrm.txt" > "$O/from-nvgrm-foreign.txt" || true
+[ -s "$O/from-nvgrm-foreign.txt" ] && { say "check NVGRM symbols outside its interface: $(head -10 "$O/from-nvgrm-foreign.txt" | tr '\n' ' ')(rebuild XnuNvgRM after D-K23)"; fail=1; }
+CRT="_memset _memcpy _memmove _memcmp _bzero _bcopy _bcmp _strlen _strnlen _strcmp _strncmp _strcpy _strncpy _strlcpy
+ _strlcat _strchr _strrchr _strstr _snprintf _vsnprintf _sprintf _printf _vprintf _kprintf _IOLog _IOLogv _panic
+ _PE_parse_boot_argn"
+awk '{print $NF}' "$O/nm-exports.txt" | sort -u > "$O/defined.txt"
+printf '%s\n' $CRT | sort -u > "$O/crt.txt"
+comm -12 "$O/defined.txt" "$O/crt.txt" > "$O/collisions.txt"
+[ -s "$O/collisions.txt" ] && { say "check globals also defined by the kernel: $(tr '\n' ' ' < "$O/collisions.txt")"; fail=1; } \
+  || say "check globals also defined by the kernel: 0"
 for s in _nvidia_get_rm_ops _nvxnu_kpi_alloc; do
   grep -qx "$s" "$O/nvgrm-exports.txt" || { say "check NVGRM exports $s: NO (NVGRM built without nvxnu_modeset.c?)"; fail=1; }
 done
