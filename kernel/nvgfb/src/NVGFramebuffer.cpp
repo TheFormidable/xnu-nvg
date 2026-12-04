@@ -159,6 +159,7 @@ public:
     UInt64 getPixelFormatsForDisplayMode(IODisplayModeID, IOIndex) override { return 0; }
     IOReturn getPixelInformation(IODisplayModeID mode, IOIndex depth, IOPixelAperture ap, IOPixelInformation *pi) override;
     IOReturn getCurrentDisplayMode(IODisplayModeID *mode, IOIndex *depth) override;
+    IOReturn getStartupDisplayMode(IODisplayModeID *mode, IOIndex *depth) override;
     IOReturn setDisplayMode(IODisplayModeID mode, IOIndex depth) override;
     IOReturn getTimingInfoForDisplayMode(IODisplayModeID mode, IOTimingInformation *info) override;
     IODeviceMemory *getApertureRange(IOPixelAperture ap) override;
@@ -640,6 +641,16 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
         FBLOG("dpy %u handle 0x%x connected %u connector %u type %u signal %u phys %u heads 0x%x edid %u B modes %u native %d",
               i, p->handle, p->connected, p->connector, p->connector_type, p->signal, p->physical_index,
               p->head_mask, p->edid_len, p->nmodes, p->native == NVGFB_NO_INDEX ? -1 : (int)p->native);
+        for (NvU32 k = 0; k < p->nmodes; k++) {   /* the IOKit mode list (ID = k + 1) as WindowServer will see it */
+            const struct nvgfb_mode *md = &p->modes[k];
+            const struct NvKmsKapiDisplayModeTimings *t = &md->kmode.timings;
+            FBLOG("dpy %u mode id %u: %ux%u @ %u.%03u Hz, clock %u kHz, htotal %u vtotal %u, flags hs%c vs%c%s%s%s",
+                  i, k + 1, md->width, md->height, md->refresh_mhz / 1000, md->refresh_mhz % 1000,
+                  (unsigned)(t->pixelClockHz / 1000), t->hTotal, t->vTotal,
+                  t->flags.hSyncPos ? '+' : '-', t->flags.vSyncPos ? '+' : '-',
+                  t->flags.interlaced ? " interlaced" : "", md->preferred ? " EDID-preferred" : "",
+                  md->native ? " native(default)" : "");
+        }
     }
     NvU32 di = nvgfb_pick_display(fb->fD);
     if (di == NVGFB_NO_INDEX) { FBLOG("no connected display with a mode: staying dark, waiting for hotplug"); return kIOReturnSuccess; }
@@ -853,7 +864,8 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
     info->nominalHeight = m->height;
     info->refreshRate = (IOFixed1616)(((UInt64)m->refresh_mhz << 16) / 1000u);
     info->maxDepthIndex = 0;
-    info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag | (m->native ? kDisplayModeDefaultFlag : 0);
+    info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag |
+                  (m->native ? (kDisplayModeDefaultFlag | kDisplayModeNativeFlag) : 0);   /* native = EDID preferred */
     info->imageWidth = (UInt16)(m->kmode.timings.widthMM > 0xffff ? 0xffff : m->kmode.timings.widthMM);
     info->imageHeight = (UInt16)(m->kmode.timings.heightMM > 0xffff ? 0xffff : m->kmode.timings.heightMM);
     return kIOReturnSuccess;
@@ -885,6 +897,16 @@ IOReturn NVGFramebuffer::getCurrentDisplayMode(IODisplayModeID *mode, IOIndex *d
     const struct nvgfb_display *p = activeDisplay();
     if (!p || fD->mode == NVGFB_NO_INDEX || fD->mode >= p->nmodes) return kIOReturnNotReady;
     if (mode) *mode = (IODisplayModeID)(fD->mode + 1);
+    if (depth) *depth = 0;
+    return kIOReturnSuccess;
+}
+
+/* The mode IOFramebuffer starts in: the EDID-preferred timing (K1 boot 12 came up at 1920x1080 @ 84.9 Hz) */
+IOReturn NVGFramebuffer::getStartupDisplayMode(IODisplayModeID *mode, IOIndex *depth)
+{
+    const struct nvgfb_display *p = activeDisplay();
+    if (!p || p->native == NVGFB_NO_INDEX) return kIOReturnUnsupported;
+    if (mode) *mode = (IODisplayModeID)(p->native + 1);
     if (depth) *depth = 0;
     return kIOReturnSuccess;
 }

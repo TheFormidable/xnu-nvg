@@ -197,6 +197,7 @@ static int mode_before(const struct nvgfb_mode *a, const struct nvgfb_mode *b)
     NvU64 aa = (NvU64)a->width * a->height, bb = (NvU64)b->width * b->height;
     if (aa != bb) return aa > bb;
     if (a->width != b->width) return a->width > b->width;
+    if (a->preferred != b->preferred) return a->preferred;   /* the EDID-preferred timing first among its size */
     if (a->refresh_mhz != b->refresh_mhz) return a->refresh_mhz > b->refresh_mhz;
     return a->kmode.timings.pixelClockHz < b->kmode.timings.pixelClockHz;   /* reduced blanking first */
 }
