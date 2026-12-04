@@ -12,8 +12,9 @@
  *       to another page and checked. Bind and copies are ordered by a semaphore, as NVGMetal will split a Metal
  *       command buffer around a resource state encoder.
  *   P4  GPU: 300 tiles of a 4096x4096 image bound in ONE vkQueueBindSparse, each tile to its own 64 KiB allocation
- *       at offset 0 (the only shape vfd admits today), then checked. vfd records at most 256 sparse binds per root,
- *       so this is expected to be refused until vfd grows: the probe reports how (VkResult, vfd lines in the log).
+ *       at offset 0, then checked. The ICD sends both as NV00FE_CTRL_CMD_SUBMIT_OPERATIONS on its memory mapper
+ *       (window 2, 2026-12-04: refused by vfd then; admitted per operation since). A refusal is reported with its
+ *       VkResult; the NVG_MAPPER_* lines of the log say which operation and why.
  * A refused bind stops the GPU phases: run P3 and P4 as separate invocations (NVG_PROBE_PHASES=3, then 4).
  * Nothing is reported as supported unless it ran. Exit 0 all passed, 4 refused (honest result), 1 wrong data,
  * 3 GPU state uncertain (objects deliberately not freed), 2 setup failure. NVG_PROBE_PHASES=1234 (default). */
@@ -401,7 +402,7 @@ static int phase4(void) {
     double ms; VkResult r = bind_tiles(&s, N, tx, ty, pg, sem, &ms);
     printf("bind %u tiles in one vkQueueBindSparse -> %d in %.2f ms\n", N, r, ms);
     fflush(stdout);
-    if (r) { printf("SPARSE_PROBE P4 REFUSED bind of %u tiles: %d (vfd records 256 sparse binds per root)\n", N, r); return 4; }
+    if (r) { printf("SPARSE_PROBE P4 REFUSED bind of %u tiles: %d (see NVG_MAPPER_* lines)\n", N, r); return 4; }
     struct hostbuf pat, rb; VkDeviceSize bytes = (VkDeviceSize)s.w * s.h * 4;
     if (make_hostbuf(&pat, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT) || make_hostbuf(&rb, bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT)) {
         printf("SPARSE_PROBE FAIL host buffers\n"); return 2;
