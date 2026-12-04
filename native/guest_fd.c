@@ -1116,19 +1116,35 @@ int nvg_guest_map_prepare(int fd,struct nvg_linux_map_mem *arg){
     if(!arg)return fail(14);
     if(arg->offset||arg->linear||(!nvg_worker_map_profile(arg->length,arg->flags)&&
        !(arg->flags==NVG_MAP_USERMODE_CUDA_FLAGS&&arg->length==NVG_WORKER_MAP_BYTES)&&
-       !(arg->flags==NVG_MAP_RUSD_CUDA_FLAGS&&arg->length==NVG_WORKER_RUSD_BYTES)))return fail(95);
+       !(arg->flags==NVG_MAP_RUSD_CUDA_FLAGS&&arg->length==NVG_WORKER_RUSD_BYTES)&&
+       !(arg->flags==NVG_MAP_FIXED_CUDA_FLAGS&&nvg_worker_map_profile(arg->length,0)))){
+        /* unbudgeted: one line per refused mapping request, with everything the guest asked for */
+        fprintf(stderr,"NVG_MAP_PREPARE_REFUSED where=profile object=0x%x length=0x%llx offset=0x%llx flags=0x%x linear=0x%llx rc=95\n",
+            arg->memory,(unsigned long long)arg->length,(unsigned long long)arg->offset,arg->flags,(unsigned long long)arg->linear);
+        return fail(95);
+    }
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd)||!live(arg->fd))rc=9;
     else if(table[fd].kind!=CONTROL||(table[arg->fd].kind!=CONTROL&&table[arg->fd].kind!=DEVICE))rc=25;
     else if((arg->flags==1||arg->flags==NVG_MAP_RUSD_CUDA_FLAGS)&&table[arg->fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_map_prepare(table[fd].token,table[arg->fd].token,arg);
-    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+    pthread_mutex_unlock(&lock);
+    if(rc)fprintf(stderr,"NVG_MAP_PREPARE_REFUSED where=%s object=0x%x length=0x%llx flags=0x%x rc=%d\n",
+        rc==9||rc==25?"fd":"runtime",arg->memory,(unsigned long long)arg->length,arg->flags,rc);
+    return rc?fail(rc):0;
 }
 int nvg_guest_map_claim(int fd,size_t bytes,int prot,int flags,int64_t offset,uint64_t *out){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=DEVICE&&table[fd].kind!=CONTROL)rc=95;
     else rc=nvg_vfd_map_claim(table[fd].token,bytes,prot,flags,offset,out);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
+int nvg_guest_map_claim_fixed(int fd,size_t bytes,int prot,uint64_t fixed,int64_t offset){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=DEVICE&&table[fd].kind!=CONTROL)rc=95;
+    else rc=nvg_vfd_map_claim_fixed(table[fd].token,bytes,prot,fixed,offset);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_map_update(int fd,struct nvg_linux_update_map *arg){

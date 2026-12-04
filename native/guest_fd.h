@@ -81,6 +81,8 @@ int nvg_guest_heap(int,struct nvg_heap32 *);
 int nvg_guest_alloc_register_memory(int,struct nvg_linux_alloc_mem *);
 int nvg_guest_map_prepare(int,struct nvg_linux_map_mem *);
 int nvg_guest_map_claim(int,size_t,int,int,int64_t,uint64_t *);
+/* MAP_SHARED|MAP_FIXED at a guest address (a range the guest holds): only for a NVG_MAP_FIXED_CUDA_FLAGS mapping */
+int nvg_guest_map_claim_fixed(int,size_t,int,uint64_t,int64_t);
 int nvg_guest_map_update(int,struct nvg_linux_update_map *);
 int nvg_guest_map_unmap(int,struct nvg_linux_unmap_mem *);
 int nvg_guest_map_munmap(uint64_t,size_t);

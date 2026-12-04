@@ -20,6 +20,7 @@ int *nvg_errno_location(void);
 FILE *nvg_fdopen(int,const char *);
 int nvg_fclose(FILE *);
 void *nvg_mmap(void *,size_t,int,int,int,int64_t);
+int nvg_vm_guest_owns(const void *,size_t);
 int nvg_munmap(void *,size_t);
 void *nvg_guest_mmap_impl(void *,size_t,int,int,int,int64_t);
 static int fail(int e){*nvg_errno_location()=e;return -1;}
@@ -65,7 +66,15 @@ void *nvg_guest_mmap_impl(void *p,size_t n,int prot,int flags,int fd,int64_t off
         return v;
     }
     if(nvg_guest_device_role(fd)){
-        if(p){fail(95);return MAP_FAILED;}
+        if(p){
+            /* MAP_SHARED|MAP_FIXED inside a range the guest holds: only a CUDA MAP_FIXED mapping takes it (vfd checks) */
+            if(flags!=0x11||!nvg_vm_guest_owns(p,n)){
+                fprintf(stderr,"NVG_GPU_MMAP_FIXED_REFUSED fd=%d address=%p bytes=0x%zx prot=0x%x flags=0x%x held=%d\n",fd,p,n,prot,flags,flags==0x11&&nvg_vm_guest_owns(p,n));
+                fail(95);return MAP_FAILED;
+            }
+            int rc=nvg_guest_map_claim_fixed(fd,n,prot,(uint64_t)(uintptr_t)p,off);
+            return rc?MAP_FAILED:p;
+        }
         uint64_t address=0;int rc=nvg_guest_map_claim(fd,n,prot,flags,off,&address);
         if(nvg_io_take()){
             int saved=errno;

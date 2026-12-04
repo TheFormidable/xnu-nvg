@@ -69,6 +69,7 @@ int nvg_vfd_enable_legacy_local(nvg_legacy_local_fn);
 int nvg_vfd_enable_persistent_map(nvg_pmap_start_fn,nvg_pmap_update_fn,nvg_pmap_end_fn);
 int nvg_vfd_map_prepare(nvg_vfd,nvg_vfd,struct nvg_linux_map_mem *);
 int nvg_vfd_map_claim(nvg_vfd,size_t,int,int,int64_t,uint64_t *);
+int nvg_vfd_map_claim_fixed(nvg_vfd,size_t,int,uint64_t,int64_t);
 int nvg_vfd_map_update(nvg_vfd,struct nvg_linux_update_map *);
 int nvg_vfd_map_unmap(nvg_vfd,struct nvg_linux_unmap_mem *);
 int nvg_vfd_map_munmap(uint64_t,size_t);
