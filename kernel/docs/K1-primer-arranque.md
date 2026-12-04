@@ -290,3 +290,21 @@ veía porque su stub mapea cualquier cosa. Ahora `nvxnu_kpi_map_range(0, size, W
 privada leída con `ml_phys_read_byte_64` (kpi.unsupported, declarada), y `nvxnu_kpi_unmap` la libera. x86emu lee el
 área de datos real de la BIOS. Lo que escribe se queda en la copia; en Linux llegaría a la RAM, que macOS no vuelve a
 leer como datos de BIOS.
+
+## 12. Cuarto arranque K1 (2026-12-04 16:32Z, build9 + display-out11 + NVGAControl)
+
+D-K28 funcionó. La espera del volumen duró 2017 ms, se leyó el firmware, arrancó el GSP-RM y **x86emu pasó**. Después,
+el RM siguió hasta `memacctOneTimeSetup` y `kdispSetupAcpiEdid` (stub de `nv_acpi_ddc_method`). No apareció ningún
+"RmInitAdapter failed", Xid, assert ni FLR. El sistema llegó a loginwindow y siguió vivo dos minutos, con la pantalla
+negra. Lo más probable es que `rm_init_adapter` terminara bien, pero no se puede confirmar: los crumbs y el anillo
+nvg-log de NVGDisplay solo viven en el IORegistry del arranque. La app de Claude no puede abrirse en un arranque sin
+imagen, así que nadie los leyó.
+
+### D-K29. Instantáneas automáticas de un arranque K1
+
+`kernel/k1/autodump/install.sh install` (con sudo, una vez, desde el arranque normal) instala un LaunchDaemon de solo
+lectura. En cada arranque sin `xnvg=1` sale al momento. En un arranque K1 guarda en
+`/Users/Shared/xnvg-k1dump/<hora de arranque>/t45`, `t120` y `t300`: ioreg de XnuNvgRM (crumbs, xnvg-state),
+NVGDisplayDevice (nvg-log, nvg-console, nvg-rm-calls, nvg-bar1-live), NVGAControl, framebuffers y pantallas, las
+variables xnvg de la NVRAM y el log del kernel filtrado. No abre la GPU, no carga nada y no escribe en la NVRAM. Se
+quita con `install.sh remove`.
