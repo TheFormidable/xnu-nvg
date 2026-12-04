@@ -28,7 +28,7 @@
 NVG_IO_ENABLE(nvg_device_trace_enable)
 int *nvg_errno_location(void);
 enum { FREE=0, HOST=1, CONTROL=2, DEVICE=3, UVM=4, EVENT=5, LIMIT=1024 };
-struct entry {int kind,host,cloexec;nvg_vfd token;int claimed;};
+struct entry {int kind,host,cloexec;nvg_vfd token;int claimed;int sx;};   /* sx: socket extras slot+1 (Stage 149), 0 none */
 static struct entry table[LIMIT];
 static uint64_t generations[LIMIT];
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
@@ -185,6 +185,36 @@ static int duplicate_native(int fd){
     return v<0?fail(map_error(e)):v;
 }
 static void close_native(int fd){int old=errno;(void)close(fd);errno=old;}
+/* ---------- Stage 149: socket extras ----------
+ * State that belongs to a socket's open-file description and that Darwin's kernel cannot hold: the emulated Linux
+ * SOCK_SEQPACKET marker with its send/receive serialisation (guest_events.c frames), and the private path an emulated
+ * Linux abstract name was bound to (removed when the last guest descriptor of the binding process closes, as the
+ * abstract name disappears with its socket). Shared by dup()s; counted under the descriptor table lock. */
+#define SX_LIMIT 64
+struct sockx {int used,refs;unsigned flags;pid_t owner;dev_t dev;ino_t ino;char path[104];int lockfd;pthread_mutex_t send,recv;};
+static struct sockx sockxs[SX_LIMIT];
+static int sx_new(unsigned flags){
+    for(int i=0;i<SX_LIMIT;i++)if(!sockxs[i].used){
+        struct sockx *x=&sockxs[i];memset(x->path,0,sizeof x->path);
+        x->used=1;x->refs=1;x->flags=flags;x->owner=0;x->dev=0;x->ino=0;x->lockfd=-1;
+        pthread_mutex_init(&x->send,NULL);pthread_mutex_init(&x->recv,NULL);return i+1;
+    }
+    return 0;
+}
+static void sx_ref(int sx){if(sx>0&&sx<=SX_LIMIT)sockxs[sx-1].refs++;}
+static void sx_unref(int sx){
+    if(sx<=0||sx>SX_LIMIT)return;
+    struct sockx *x=&sockxs[sx-1];
+    if(--x->refs)return;
+    if(x->path[0]&&x->owner==getpid()){
+        struct stat st;int old=errno;
+        if(!lstat(x->path,&st)&&S_ISSOCK(st.st_mode)&&st.st_dev==x->dev&&st.st_ino==x->ino)(void)unlink(x->path);
+        errno=old;
+    }
+    if(x->lockfd>=0)close_native(x->lockfd);   /* releases the name's flock once no other copy holds it */
+    pthread_mutex_destroy(&x->send);pthread_mutex_destroy(&x->recv);
+    x->used=0;
+}
 /* A separate open-file description owns each inode's guest record locks.
  * Temporary pins and spawned child descriptors cannot retain those locks.
  * Only this closed worker namespace is emulated, not arbitrary host fcntl. */
@@ -318,12 +348,55 @@ static int import_native(int host,int cloexec,int socket_only){
     }
     pthread_mutex_lock(&lock);
     int i=slot(3);
-    if(i>=0)table[i]=(struct entry){HOST,owned,cloexec,0,0};
+    if(i>=0)table[i]=(struct entry){HOST,owned,cloexec,0,0,0};
     pthread_mutex_unlock(&lock);
     if(i<0){close_native(owned);return fail(24);}return i;
 }
 int nvg_guest_import(int host,int cloexec){return import_native(host,cloexec,0);}
 int nvg_guest_import_socket(int host,int cloexec){return import_native(host,cloexec,1);}
+/* Stage 149: a socket with socket extras (flags: NVG_SOCK_SEQPACKET). */
+int nvg_guest_import_socket_flags(int host,int cloexec,unsigned flags){
+    int g=import_native(host,cloexec,1);
+    if(g<0||!flags)return g;
+    pthread_mutex_lock(&lock);int sx=sx_new(flags);
+    if(sx)table[g].sx=sx;
+    pthread_mutex_unlock(&lock);
+    if(!sx){(void)nvg_guest_close(g);return fail(24);}
+    return g;
+}
+/* The socket extras of fd with one reference taken (0: none; -1: EBADF/ENOTSOCK-like). *flags as recorded. */
+int nvg_guest_sock_acquire(int fd,unsigned *flags){
+    pthread_mutex_lock(&lock);int sx=0;
+    if(!live(fd)){pthread_mutex_unlock(&lock);return fail(9);}
+    if(table[fd].kind==HOST&&table[fd].sx){sx=table[fd].sx;sx_ref(sx);}
+    if(flags)*flags=sx?sockxs[sx-1].flags:0;
+    pthread_mutex_unlock(&lock);return sx;
+}
+void nvg_guest_sock_release(int sx){pthread_mutex_lock(&lock);sx_unref(sx);pthread_mutex_unlock(&lock);}
+/* Per-description serialisation (which: 0 send, 1 receive); valid while a reference is held. */
+void nvg_guest_sock_lock(int sx,int which,int on){
+    if(sx<=0||sx>SX_LIMIT)return;
+    pthread_mutex_t *m=which?&sockxs[sx-1].recv:&sockxs[sx-1].send;
+    if(on)pthread_mutex_lock(m);else pthread_mutex_unlock(m);
+}
+/* Record the private path fd's emulated abstract name was bound to and take the name's lock descriptor (creates the
+ * extras if needed). On failure the caller keeps lockfd. */
+int nvg_guest_sock_bound(int fd,const char *path,int lockfd){
+    struct stat st;int old=errno,rc=lstat(path,&st),e=errno;errno=old;
+    if(rc)return fail(map_error(e));
+    if(strlen(path)>=sizeof sockxs[0].path)return fail(36);
+    pthread_mutex_lock(&lock);rc=0;
+    if(!live(fd)||table[fd].kind!=HOST)rc=9;
+    else{
+        if(!table[fd].sx&&!(table[fd].sx=sx_new(0)))rc=24;
+        if(!rc){struct sockx *x=&sockxs[table[fd].sx-1];if(x->path[0])rc=22;else{snprintf(x->path,sizeof x->path,"%s",path);x->owner=getpid();x->dev=st.st_dev;x->ino=st.st_ino;x->lockfd=lockfd;}}
+    }
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
+/* guest_events.c installs the SEQPACKET read/write paths, so read(2)/write(2) on such a socket keep message boundaries. */
+static ssize_t (*seq_io)(int,void*,size_t,int);
+void nvg_guest_seq_io_hook(ssize_t (*fn)(int,void*,size_t,int)){seq_io=fn;}
+static int seqpacket_fd(int fd){unsigned f=0;int sx=nvg_guest_sock_acquire(fd,&f);if(sx>0)nvg_guest_sock_release(sx);return sx>0&&(f&1);}
 int nvg_guest_device_role(int fd){
     pthread_mutex_lock(&lock);
     int role=live(fd)?(table[fd].kind==CONTROL?1:table[fd].kind==DEVICE?2:0):0;
@@ -334,7 +407,7 @@ int nvg_guest_open_control(const char *path,int flags){
     int i=slot(3),rc=0;nvg_vfd token=0;
     if(i<0)rc=24;
     else if(!(rc=nvg_vfd_open(path,flags,&token)))
-        table[i]=(struct entry){!strcmp(path,"/dev/nvidia0")?DEVICE:CONTROL,-1,!!(flags&0x80000),token,0};
+        table[i]=(struct entry){!strcmp(path,"/dev/nvidia0")?DEVICE:CONTROL,-1,!!(flags&0x80000),token,0,0};
     pthread_mutex_unlock(&lock);
     int result=rc?fail(rc):i;
     nvg_io_log("device_open",path,128,result,*nvg_errno_location(),(unsigned long)flags);
@@ -346,7 +419,7 @@ int nvg_guest_open_uvm(int flags){
     int i=slot(3),rc=0;uint32_t token=0;
     if(i<0)rc=24;
     else if(!(rc=nvg_uvm_open(flags,&token)))
-        table[i]=(struct entry){UVM,-1,!!(flags&0x80000),(nvg_vfd)token,0};
+        table[i]=(struct entry){UVM,-1,!!(flags&0x80000),(nvg_vfd)token,0,0};
     pthread_mutex_unlock(&lock);
     int result=rc?fail(rc):i;
     nvg_io_log("device_open","/dev/nvidia-uvm",128,result,*nvg_errno_location(),(unsigned long)flags);
@@ -359,7 +432,7 @@ int nvg_guest_eventfd(unsigned initval,int flags){
     if(rc)return fail(rc);
     pthread_mutex_lock(&lock);
     int i=slot(3);
-    if(i>=0)table[i]=(struct entry){EVENT,-1,!!(flags&0x80000),token,0};
+    if(i>=0)table[i]=(struct entry){EVENT,-1,!!(flags&0x80000),token,0,0};
     pthread_mutex_unlock(&lock);
     if(i<0){(void)efd_unref(token);return fail(24);}
     return i;
@@ -388,7 +461,7 @@ int nvg_guest_surface_token(uint32_t surface,uint32_t plane,uint64_t size){
     else if(!(rc=nvg_vfd_open("/dev/nvidiactl",2|0x80000,&token))){
         rc=nvg_vfd_surface_token(token,surface,plane,size);
         if(rc)(void)nvg_vfd_close(token);
-        else table[i]=(struct entry){CONTROL,-1,1,token,0};
+        else table[i]=(struct entry){CONTROL,-1,1,token,0,0};
     }
     pthread_mutex_unlock(&lock);
     int result=rc?fail(rc):i;
@@ -409,7 +482,7 @@ int nvg_guest_dup(int fd,int minimum,int cloexec){
         struct entry e=table[fd];e.cloexec=cloexec;e.claimed=0;
         if(virtual_kind(e.kind))rc=virtual_dup(e.kind,e.token,&e.token);
         else{e.host=duplicate_native(e.host);if(e.host<0)rc=*nvg_errno_location();}
-        if(!rc)table[i]=e;
+        if(!rc){table[i]=e;sx_ref(e.sx);}
     }
     pthread_mutex_unlock(&lock);return rc?fail(rc):i;
 }
@@ -429,7 +502,7 @@ int nvg_guest_close(int fd){
     if(table[fd].claimed){pthread_mutex_unlock(&lock);return fail(16);}
     struct entry e=table[fd];int rc=0;
     if(virtual_kind(e.kind))rc=virtual_close(e.kind,e.token);
-    else{release_records(e.host);close_native(e.host);}
+    else{release_records(e.host);close_native(e.host);sx_unref(e.sx);}
     if(!rc){table[fd]=(struct entry){0};generations[fd]++;}
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
@@ -543,6 +616,7 @@ ssize_t nvg_guest_read(int fd,void *buf,size_t n){
     nvg_vfd t;int k=event_token(fd,&t);
     if(k==9)return fail(9);
     if(!k){ssize_t v=efd_read(t,buf,n);int e=*nvg_errno_location();(void)efd_unref(t);*nvg_errno_location()=e;return v;}
+    if(seq_io&&seqpacket_fd(fd))return seq_io(fd,buf,n,0);
     int native=nvg_guest_pin_native(fd);if(native<0)return -1;
     int old=errno;ssize_t v=read(native,buf,n);int e=errno;errno=old;
     close_native(native);return v<0?fail(map_error(e)):v;
@@ -551,6 +625,7 @@ ssize_t nvg_guest_write(int fd,const void *buf,size_t n){
     nvg_vfd t;int k=event_token(fd,&t);
     if(k==9)return fail(9);
     if(!k){ssize_t v=efd_write(t,buf,n);int e=*nvg_errno_location();(void)efd_unref(t);*nvg_errno_location()=e;return v;}
+    if(seq_io&&seqpacket_fd(fd))return seq_io(fd,(void*)buf,n,1);
     int native=nvg_guest_pin_native(fd);if(native<0)return -1;
     int old=errno;ssize_t v=write(native,buf,n);int e=errno;errno=old;
     close_native(native);return v<0?fail(map_error(e)):v;
@@ -689,8 +764,8 @@ int nvg_guest_dup2(int fd,int dest){
         if(!rc){
             struct entry old=table[dest];
             if(virtual_kind(old.kind))rc=virtual_close(old.kind,old.token);
-            else if(old.kind==HOST){release_records(old.host);close_native(old.host);}
-            if(!rc){table[dest]=e;generations[dest]++;}
+            else if(old.kind==HOST){release_records(old.host);close_native(old.host);sx_unref(old.sx);}
+            if(!rc){table[dest]=e;generations[dest]++;sx_ref(e.sx);}
             else if(virtual_kind(e.kind))(void)virtual_close(e.kind,e.token);
             else close_native(e.host);
         }
@@ -818,7 +893,7 @@ int nvg_guest_claim_native(int fd){
 int nvg_guest_release_claim(int fd,int consume){
     pthread_mutex_lock(&lock);int rc=0;
     if(!live(fd)||table[fd].kind!=HOST||!table[fd].claimed)rc=9;
-    else if(consume){release_records(table[fd].host);close_native(table[fd].host);table[fd]=(struct entry){0};generations[fd]++;}
+    else if(consume){release_records(table[fd].host);close_native(table[fd].host);sx_unref(table[fd].sx);table[fd]=(struct entry){0};generations[fd]++;}
     else table[fd].claimed=0;
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
@@ -833,7 +908,7 @@ int nvg_guest_install_stdio_fd(int dest,int host){
     }
     pthread_mutex_lock(&lock);
     if(live(dest))rc=16;
-    else{table[dest]=(struct entry){HOST,owned,0,0,0};rc=0;}
+    else{table[dest]=(struct entry){HOST,owned,0,0,0,0};rc=0;}
     pthread_mutex_unlock(&lock);
     if(rc){close_native(owned);return fail(rc);}return 0;
 }

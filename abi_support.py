@@ -242,7 +242,9 @@ OPTIONAL_WRAPPED={
 # a relocation (libcuda 0x3ba050: eventfd, pipe2, accept4, sched_getcpu, bind, pthread_*affinity_np). Only
 # those with a real bridge are listed; they are exported under the optional module's id when it is
 # published (manifest V lines), so the base closure's namespace never changes before that dlopen.
-OPTIONAL_RUNTIME_LOOKUP={'libcuda':[('libc.so.6','GLIBC_2.7','eventfd')]}
+# Stage 149: accept4 for libcuda's SEQPACKET servers (cuda-uvmfd, guest_events.c framed SOCK_SEQPACKET).
+OPTIONAL_WRAPPED[('libc.so.6','GLIBC_2.10','accept4')]='nvg_guest_accept4'
+OPTIONAL_RUNTIME_LOOKUP={'libcuda':[('libc.so.6','GLIBC_2.7','eventfd'),('libc.so.6','GLIBC_2.10','accept4')]}
 # Data objects (R_X86_64_GLOB_DAT to an OBJECT): the address of the bridge's own variable.
 # libgcc_s unwinder ABI for optional modules with their own static C++ runtime (rtcore): forwarded to the host
 # unwinder (native/unwind_bridge.c), which finds the module's frames once the loader registers its eh_frame.
