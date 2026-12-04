@@ -1683,9 +1683,12 @@ static int worker_addr_space(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_addr_space))return 95;
     struct nvg_addr_space in;
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
-    /* NVOS33 access modes and direct mapping only; no fixed/skip checks. RESERVE_ON_UNMAP (bit 19, libcuda's cuInit asks
-     * with it for its USERMODE object) only describes a later unmap; this query maps nothing. */
-    if((in.map_flags&~0x88003u)||(in.map_flags&3u)==3u){
+    /* NVOS33 access modes and direct mapping only; no skip checks. RESERVE_ON_UNMAP (bit 19, libcuda's cuInit asks
+     * with it for its USERMODE object) only describes a later unmap; this query maps nothing. MAP_FIXED (bit 18, libcuda's
+     * cuDevicePrimaryCtxRetain with RESERVE_ON_UNMAP: 0xc0000, k1cuctx6) likewise: RM reads only the MAPPING field
+     * (16:15) of these flags for the address space (kbusGetEffectiveAddressSpace_GM107, kbusIsDirectMappingAllowed_GA100);
+     * the fixed address it would describe belongs to a later NVOS33 map, which is checked on its own. */
+    if((in.map_flags&~0xc8003u)||(in.map_flags&3u)==3u){
         fprintf(stderr,"NVG_ADDR_SPACE_FLAGS_REFUSED flags=0x%x\n",in.map_flags);return 95;
     }
     pthread_mutex_lock(&lock);
