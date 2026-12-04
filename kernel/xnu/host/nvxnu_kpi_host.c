@@ -597,6 +597,9 @@ int nvxnu_host_mem_live, nvxnu_host_maps_live, nvxnu_host_wired_live, nvxnu_host
 int nvxnu_host_mem_last_contig, nvxnu_host_mem_last_cache;
 unsigned long long nvxnu_host_mem_last_mask, nvxnu_host_mem_last_align;
 int nvxnu_host_mem_fail_after = -1;  /* fail the Nth next allocation (0 = the next one) */
+int nvxnu_host_mem_phys_calls;
+/* Physically contiguous runs of this many pages, each 1 MiB further on than the last (0: the host address, one run). */
+unsigned long long nvxnu_host_mem_run_pages;
 
 void *nvxnu_kpi_mem_alloc(unsigned long long size, unsigned long long align, int contiguous,
                           unsigned long long phys_mask, int cache, void **kva)
@@ -608,7 +611,7 @@ void *nvxnu_kpi_mem_alloc(unsigned long long size, unsigned long long align, int
     if (m == NULL) return NULL;
     if (align < 4096) align = 4096;
     if (posix_memalign(&m->p, align, size) != 0) { free(m); return NULL; }
-    memset(m->p, 0x5a, size);  /* not zeroed: the layer must zero when asked */
+    memset(m->p, 0, size);  /* the KPI hands out zeroed memory */
     m->size = size;
     nvxnu_host_mem_last_contig = contiguous; nvxnu_host_mem_last_cache = cache;
     nvxnu_host_mem_last_mask = phys_mask; nvxnu_host_mem_last_align = align;
@@ -617,12 +620,25 @@ void *nvxnu_kpi_mem_alloc(unsigned long long size, unsigned long long align, int
     return m;
 }
 void nvxnu_kpi_mem_free(void *mem) { struct host_mem *m = mem; free(m->p); free(m); nvxnu_host_mem_live--; }
-int nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long long *phys)
+int nvxnu_kpi_mem_phys_run(void *mem, unsigned long long offset, unsigned long long *phys, unsigned long long *run)
 {
     struct host_mem *m = mem;
+    unsigned long long rp = nvxnu_host_mem_run_pages, page = offset / 4096, len = m->size - offset;
     if (offset >= m->size) return -1;
+    nvxnu_host_mem_phys_calls++;
     *phys = (unsigned long long)(unsigned char *)m->p + offset;
+    if (rp != 0) {
+        *phys += (page / rp) << 20;
+        if ((rp - page % rp) * 4096 - (offset & 4095) < len)
+            len = (rp - page % rp) * 4096 - (offset & 4095);
+    }
+    *run = len;
     return 0;
+}
+int nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long long *phys)
+{
+    unsigned long long run;
+    return nvxnu_kpi_mem_phys_run(mem, offset, phys, &run);
 }
 
 void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned int count, int cache, void **map)
