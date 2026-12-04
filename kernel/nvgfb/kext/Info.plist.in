@@ -2,11 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   NVGFramebuffer. build_kext.sh fills the @...@ fields for one of two builds:
-   - target: provider NVGDisplayDevice (NVGDisplay on NVGRM), links against NVGDisplay;
+   - target: provider NVGDisplayDevice (NVGDisplay on NVGRM); NVGDisplay's entry points come from the nub, so no
+     OSBundleLibraries entry names it (the auxiliary collection is built where NVGDisplay does not exist);
    - bridge: provider NVRMDisplay (the fork's NVRM), only for the USB validation entry. Its probe score (900) is
      below NVRMFB's (1000), so where NVRMFB is allowed to start it always wins; it only matches when NVRMFB
      declines (no nvfb=1). Both builds refuse to start without the boot-arg nvgfb=1.
-  Neither build is ever installed in /Library/Extensions: OpenCore injects it from the USB entry only.
+  OpenCore cannot inject either build: it injects into the boot collection, and IOGraphicsFamily is only in the
+  system collection (F1, 2026-12-04: "Prelinked injection ... Invalid Parameter"). Both go to the auxiliary
+  collection (/Library/Extensions), where they stay inert: nothing starts without nvgfb=1, and on the normal boot
+  NVRMFB (probe 1000) wins the NVRMDisplay nub before the bridge (900) is tried.
 -->
 <plist version="1.0">
 <dict>
@@ -39,11 +43,13 @@
 			<key>IOProbeScore</key>
 			<integer>@PROBE@</integer>
 		</dict>
-	</dict>
+@EXTRA_PERSONALITIES@	</dict>
 	<key>OSBundleLibraries</key>
 	<dict>
 		<key>com.apple.iokit.IOGraphicsFamily</key>
 		<string>2.0</string>
+		<key>com.apple.kpi.bsd</key>
+		<string>8.0.0</string>
 		<key>com.apple.kpi.iokit</key>
 		<string>8.0.0</string>
 		<key>com.apple.kpi.libkern</key>

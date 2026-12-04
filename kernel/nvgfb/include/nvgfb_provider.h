@@ -36,12 +36,29 @@ typedef NvU64 (*nvgfb_nm_phys_for_va_t)(const void *kva);
 #else
 #define NVGFB_PROVIDER_CLASS        "NVGDisplayDevice"
 #define NVGFB_DISPLAY_ABI           1u
-/* The official entry point nvKmsKapiGetFunctionsTable is declared by nvkms-kapi.h (C linkage through the
- * extern "C" above) and defined by NVGDisplay, as nvidia-modeset-linux.c does on Linux. */
-/* NVGDisplay glue: BAR1 physical start and length of a vidmem allocation made through KAPI. NV_FALSE if the
- * memory is not vidmem or is not reachable through BAR1. */
-NvBool nvg_display_mem_bar1(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory,
-                            NvU64 *phys, NvU64 *len);
+/*
+ * NVGDisplay's entry points come through the nub, not through the linker (agreed with NVGDisplay, 2026-12-04).
+ * OpenCore injects only into the boot kernel collection, and IOGraphicsFamily lives only in the system one, so
+ * NVGFramebuffer must sit in the auxiliary collection (/Library/Extensions). That collection is built on the normal
+ * boot, where NVGDisplay (injected from the USB stick) does not exist: a link dependency on it would break the build
+ * of the whole auxiliary collection. NVGDisplayDevice answers callPlatformFunction("nvgDisplayPointers", false,
+ * &ptrs, 0, 0, 0) with kIOReturnSuccess only when ptrs.abi == NVGFB_DISPLAY_ABI.
+ *
+ *  - get_functions_table: nvKmsKapiGetFunctionsTable, the official entry point (nvidia-modeset-linux.c on Linux).
+ *  - mem_bar1 (kernel/display/xnu/include/nvgd_display.h, PR #27): BAR1 physical start and length of a vidmem
+ *    allocation made through KAPI. It maps the memory as nvidia-drm does (mapMemory USER through NVKMS's RM client,
+ *    which returns the BAR1 bus address) and holds the GC6 block KAPI requires while the mapping lives; calls on the
+ *    same memory share one refcounted mapping (16 live at most). NV_FALSE for sysmem, non-contiguous memory on a
+ *    coherent GPU, an RM refusal or a full table. Every NV_TRUE needs one mem_bar1_put, the last one before
+ *    freeMemory. Thread context only, never from a KAPI callback.
+ */
+#define NVGFB_DISPLAY_PTRS_FN       "nvgDisplayPointers"
+struct nvgfb_display_ptrs {
+    unsigned int abi;
+    NvBool (*get_functions_table)(struct NvKmsKapiFunctionsTable *table);
+    NvBool (*mem_bar1)(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory, NvU64 *phys, NvU64 *len);
+    void   (*mem_bar1_put)(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory);
+};
 #endif
 
 #ifdef __cplusplus
