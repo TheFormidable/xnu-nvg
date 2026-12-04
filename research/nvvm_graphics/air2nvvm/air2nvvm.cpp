@@ -160,7 +160,7 @@ struct Ctx {
   // a mesh function (Metal mesh<V, P, NV, NP, topology>): the attribute slot of each vertex and primitive member index
   // (air.mesh_type_info, linked by name like a vertex output), the maximum counts and the topology (point, line, triangle)
   std::map<unsigned, unsigned> meshVtxSlot, meshPrimSlot;
-  unsigned meshNV = 0, meshNP = 0; std::string meshTopo;
+  unsigned meshNV = 0, meshNP = 0, meshClip = 0; std::string meshTopo;
   std::vector<std::string> notes;
 
   Ctx(Module &m) : M(m), C(m.getContext()), B(m.getContext()) {}
@@ -1183,6 +1183,9 @@ struct Lower {
   //   set_vertex_data_mesh(m, member, vertex, v) the member's slot (19 + location), per vertex
   //   set_primitive_data_mesh(m, member, prim, v) the member's slot, per primitive
   //   set_render_target_array_index_mesh(m, prim, v)  slot 4 (Layer), per primitive
+  //   set_primitive_id_mesh(m, prim, v)          slot 2 (PrimitiveID), per primitive (pb35 cprim)
+  //   set_clip_distance_mesh(m, i, vertex, v)    write.attribute.f32 at slot 8 + i, per vertex (pb35 cclip: clip
+  //                                              distance i is slot 8 + i, component 0); i must be a constant
   //   set_index_mesh(m, i, v)                    write.mesh.index.i8(4 + i, v): Metal's flat index is NVIDIA's,
   //                                              k * primitive + corner for k = 1, 2, 3 (p/l/a.mesh)
   //   set_primitive_count_mesh(m, n)             write.mesh.index.i32(0, n), from the calling thread (NVIDIA's
@@ -1207,6 +1210,13 @@ struct Lower {
     else if (n.starts_with("air.set_primitive_data_mesh.")) X.writeAttrAt(to32(ci->getArgOperand(3)), member(X.meshPrimSlot), ci->getArgOperand(2));
     else if (n.starts_with("air.set_render_target_array_index_mesh."))
       X.writeAttrAt(B.CreateZExtOrTrunc(ci->getArgOperand(2), X.i32()), 4, ci->getArgOperand(1));
+    else if (n == "air.set_primitive_id_mesh")
+      X.writeAttrAt(B.CreateZExtOrTrunc(ci->getArgOperand(2), X.i32()), 2, ci->getArgOperand(1));
+    else if (n == "air.set_clip_distance_mesh") {
+      auto *i = dyn_cast<ConstantInt>(ci->getArgOperand(1));
+      if (!i || i->getZExtValue() >= X.meshClip) fail("intrinsic", "set_clip_distance_mesh of an index that is not a constant below the declared array size");
+      X.writeAttrAt(to32(ci->getArgOperand(3)), 8 + (unsigned)i->getZExtValue(), ci->getArgOperand(2));
+    }
     else if (n == "air.set_index_mesh") {
       Value *v = ci->getArgOperand(2);
       if (!v->getType()->isIntegerTy(8)) fail("intrinsic", "set_index_mesh of a non-uchar index");
@@ -1803,6 +1813,7 @@ static std::string fragmentTwin(Module &M, Function *entry, const std::map<unsig
       else if (kind == 4 && slot == 7) pointCoord |= m;
       else if (kind == 2 && slot == 17) builtins |= 1;
       else if (kind == 2 && slot == 4) builtins |= 8;
+      else if (kind == 2 && slot == 2) builtins |= 2;   // primitive id (NVG_S3_TWIN_PRIMITIVE_ID)
       else if (kind == 2 && slot == 5) builtins |= 16;
       else if ((kind == 0 || kind == 4) && slot >= (int64_t)kUserSlotBase) reads[(unsigned)slot] |= m;
       else fail("legalization", "fragment twin: attribute read (" + Twine(kind) + ", " + Twine(slot) + ") of no known input");
@@ -2486,6 +2497,12 @@ int main(int argc, char **argv) {
           if (k == "air.position") X.prop({0, 3, 2});
           else if (k == "air.mesh_vertex_data") {
             unsigned s = X.slotFor(mdstr(e->getOperand(2))); X.meshVtxSlot[(unsigned)mdint(e->getOperand(1))] = s; X.prop({(int)s, 3, 2});
+          } else if (k == "air.clip_distance") {
+            // pb35 cclip: clip distance i at slot 8 + i, properties (5, 1); Metal allows 8, as Vulkan's maxClipDistances
+            int ai = -1; for (unsigned q = 1; q + 1 < e->getNumOperands(); q++) if (mdstr(e->getOperand(q)) == "air.clip_distance_array_size") ai = (int)q + 1;
+            X.meshClip = ai < 0 ? 1 : (unsigned)mdint(e->getOperand(ai));
+            if (!X.meshClip || X.meshClip > 8) fail("metadata", "clip distance array size beyond 8");
+            for (unsigned q = 0; q < X.meshClip; q++) X.prop({(int)(8 + q), 5, 1});
           } else fail("metadata", "mesh vertex member not translated yet: " + k);
         }
         // a per-primitive output: NVIDIA's props add 7, 15 (a.mesh/b.mesh: perprimitiveEXT locations, PrimitiveID, Layer)
@@ -2494,6 +2511,7 @@ int main(int argc, char **argv) {
           if (k == "air.mesh_primitive_data") {
             unsigned s = X.slotFor(mdstr(e->getOperand(2))); X.meshPrimSlot[(unsigned)mdint(e->getOperand(1))] = s; X.prop({(int)s, 7, 15, 3, 2});
           } else if (k == "air.render_target_array_index") X.prop({4, 7, 15});
+          else if (k == "air.primitive_id") X.prop({2, 7, 15});   // pb35 cprim
           else fail("metadata", "mesh primitive member not translated yet: " + k);
         }
         v = Constant::getNullValue(ty);  // only the air.set_*_mesh calls use it
@@ -2526,6 +2544,7 @@ int main(int argc, char **argv) {
       else if (fs && kind == "air.front_facing") v = B.CreateTrunc(X.readAttr(X.i32(), 2, 17), ty);
       else if (fs && kind == "air.sample_id") v = asTy(X.sreg(2));
       else if (fs && kind == "air.render_target_array_index") v = asTy(X.readAttr(X.i32(), 2, 4));
+      else if (fs && kind == "air.primitive_id") v = asTy(X.readAttr(X.i32(), 2, 2));   // pb35 cprim: gp.frag's gl_PrimitiveID
       else if (fs && kind == "air.viewport_array_index") v = asTy(X.readAttr(X.i32(), 2, 5));
       else if ((vs || fs) && kind == "air.amplification_count") v = asTy(B.getInt32(X.amplification));
       else if ((vs || fs) && kind == "air.amplification_id")

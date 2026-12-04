@@ -20,11 +20,16 @@
 #   prim  gmp.mesh + gp.frag: the primitive id and a per-primitive output read by the fragment (primitive_id)
 # each must draw 4096/4096; the driver's GLVCs, NVuc and lowering dumps of every stage land in hook-c<set>/, and the
 # c runs trace every GLV* call (NVG_AIR2NVVM_TRACE: which GLVDestroy* the ICD calls on what, for nvg_s3_compile).
+# --inj2 (pb36, pb-gkey-run.sh --meshinj2 TAG [SECONDS]): Apple's AIR of meshobj.metal through air2nvvm in pb35's
+# pipelines (payload/mesh/make_mesh2.sh), under the hook with NVG_AIR2NVVM_SPLICE=state, then from binaries alone:
+#   dclip / eclip  mc.glvc (meshClip) for gmc.mesh
+#   dprim / eprim  mp.glvc (meshPrim) for gmp.mesh and fp.glvc (fragPrim) for gp.frag
+# each must draw 4096/4096 with air2nvvm's code (fragPrim adds the primitive id and pk, both 0).
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, m0/ m1/ probe.log and binaries, hook-m0/}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb
-T=${1:?tag}; S=${2:-60}; INJ=0; [ "${3:-}" = --inj ] && INJ=1; SETS=0; [ "${3:-}" = --sets ] && SETS=1
+T=${1:?tag}; S=${2:-60}; INJ=0; [ "${3:-}" = --inj ] && INJ=1; SETS=0; [ "${3:-}" = --sets ] && SETS=1; INJ2=0; [ "${3:-}" = --inj2 ] && INJ2=1
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-mesh-run.sh: $D exists"; exit 2; }
 bash "$P/build_macos.sh" || exit 2
@@ -34,6 +39,7 @@ H=$X/build/libair2nvvm_hook.dylib
 B=$X/build/test_pipeline_binary; ICD=$X/build/libnvg_vulkan.dylib
 mkdir -p "$D" || exit 2
 { echo "probe $(shasum -a256 "$B" | cut -c1-64)"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64)"; echo "hook $(shasum -a256 "$H" | cut -c1-64)"
+  [ $INJ2 = 1 ] && for n in mc mp fp; do echo "$n.glvc $(shasum -a256 "$P/payload/mesh/$n.glvc" | cut -c1-64)"; done
   [ $INJ = 1 ] && for n in mt mt2; do echo "$n.glvc $(shasum -a256 "$P/payload/mesh/$n.glvc" | cut -c1-64)"; done
   echo "commit $(git -C "$X" rev-parse HEAD) $(git -C "$X" status --short | wc -l | tr -d ' ') dirty"; } > "$D/env.txt"
 guard_begin "$D/env.txt"
@@ -46,7 +52,18 @@ one() {   # name, then the probe's environment
   [ $r = 0 ] || rc=$r
   return $r
 }
-if [ $SETS = 1 ]; then
+if [ $INJ2 = 1 ]; then
+  echo "5268 main $P/payload/mesh/mc.glvc" > "$D/clip.map"
+  { echo "5268 main $P/payload/mesh/mp.glvc"; echo "4 main $P/payload/mesh/fp.glvc"; } > "$D/prim.map"
+  for m in clip prim; do
+    one d$m NVG_PB_MESH_SET=$m NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-d$m" NVG_AIR2NVVM_MAP="$D/$m.map" \
+        NVG_AIR2NVVM_SPLICE=state NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
+    r=$?; grep -E '^AIR2NVVM (SUBSTITUTE|map)' "$D/d$m/probe.log" | cut -c1-200
+    [ $r = 3 ] && break
+    if [ -f "$D/d$m/mesh-0.bin" ]; then one e$m NVG_PB_GFX=7 NVG_PB_MESH_SET=$m NVG_PB_GFX_IN="$D/d$m/mesh"; r=$?; [ $r = 3 ] && break
+    else echo "== e$m skipped: d$m wrote no mesh-0"; fi
+  done
+elif [ $SETS = 1 ]; then
   for m in task clip prim; do
     one c$m NVG_PB_MESH_SET=$m NVG_AIR2NVVM_TRACE=1 NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-c$m" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
     r=$?; [ $r = 3 ] && break

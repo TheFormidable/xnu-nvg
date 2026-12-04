@@ -102,7 +102,9 @@ void nvg_glvc_pre_raster_state(const struct nvg_render_state *rs, const struct n
     uint32_t pos = 8u | (rs->per_sample ? 3u : 0);
     if (reads) {
         pos |= reads->frag_coord & 0xf;
-        if ((reads->frag_coord & ~3u) || reads->point_coord || reads->builtins) out->unmeasured = 1;
+        if ((reads->frag_coord & ~3u) || reads->point_coord || (reads->builtins & ~NVG_FRAG_READS_PRIMITIVE_ID)) out->unmeasured = 1;
+        /* the primitive id: slot 2 component 0 live (pb35 cprim: gp.frag behind gmp.mesh) */
+        if (reads->builtins & NVG_FRAG_READS_PRIMITIVE_ID) out->dead_output[0] &= ~(1u << 8);
         for (uint32_t i = 0; i < reads->count && i < 32; i++) {
             uint32_t slot = 19 + reads->in[i].location;                                 /* location L at slot 19 + L (c028) */
             if (slot >= 64) { out->unmeasured = 1; continue; }

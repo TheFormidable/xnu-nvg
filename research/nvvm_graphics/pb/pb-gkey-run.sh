@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin|--a3|--api|--kcache|--calc|--inproc|--meshs3|--mesh|--meshinj|--meshref|--sweep] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
+# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin|--a3|--api|--kcache|--calc|--inproc|--meshs3|--mesh|--meshinj|--meshinj2|--meshref|--sweep] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
 # compute binary takes a key donated with its own layout, but hp (the graphics pair) refuses the donor keys even with
 # its own create info (COMPILE_REQUIRED), while the stage keys come out the same. One process each (P14, NVG_PB_GFX=4):
 # the keys of P11's create info with the shaders named (gv/gf: hp's own g.vert/g.frag; gv2/gf2: same interface, other
@@ -38,6 +38,8 @@ set -u
 # --meshref TAG [SECONDS] (pb35): pb-mesh-run.sh --sets, the driver's lowering of a task stage with its payload, clip
 # distances and the primitive id (with per-primitive data), each from SPIR-V under the hook in capture mode
 [ "${1:-}" = --meshref ] && { shift; exec bash "$(dirname "$0")/pb-mesh-run.sh" "${1:?tag}" "${2:-60}" --sets; }
+# --meshinj2 TAG [SECONDS] (pb36): pb-mesh-run.sh --inj2, air2nvvm's clip distances and primitive id in pb35's pipelines
+[ "${1:-}" = --meshinj2 ] && { shift; exec bash "$(dirname "$0")/pb-mesh-run.sh" "${1:?tag}" "${2:-60}" --inj2; }
 [ "${1:-}" = --meshinj ] && { shift; exec bash "$(dirname "$0")/pb-mesh-run.sh" "${1:?tag}" "${2:-60}" --inj; }
 [ "${1:-}" = --sweep ] && { shift; exec bash "$(dirname "$0")/pb-sweep-run.sh" "${1:?tag}" "${2:-60}"; }
 [ "${1:-}" = --calc ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "${1:?tag}" "${2:-60}" --gin a3t; }
