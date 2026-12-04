@@ -9,6 +9,8 @@ typedef struct {
   uint64_t n, judged, fails, nonfinite;
   double max_ulp, max_abs;               /* over the subset */
   float worst_a, worst_b, worst_out; double worst_ref;
+  double fail_ratio;                     /* the failure furthest over its bound: error / bound */
+  float fail_a, fail_b, fail_out; double fail_ref;
 } ulp_stat;
 
 /* evaluate n outputs; st[j] per a-subset; returns total fails */
@@ -40,7 +42,11 @@ static uint64_t ulp_eval(const ulp_case *c, int is_half, int fast, uint32_t n, c
     int bad = bd.kind == 1 ? !(ae <= bd.lim) : !(ue <= bd.lim + 1e-9);
     /* correctly rounded: the output must be the representable value nearest to r */
     if (bd.kind == 2) bad = !(ue <= 0.5 + 1e-6);
-    if (bad) { s->fails++; fails++; }
+    if (bad) {
+      double q = bd.kind == 1 ? ae / bd.lim : bd.kind == 2 ? ue / 0.5 : ue / bd.lim;
+      if (!(q <= s->fail_ratio)) { s->fail_ratio = q; s->fail_a = (float)a; s->fail_b = (float)b; s->fail_out = (float)o; s->fail_ref = r; }
+      s->fails++; fails++;
+    }
   }
   return fails;
 }

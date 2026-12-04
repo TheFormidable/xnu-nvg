@@ -23,13 +23,15 @@ static void report(const char *entry, const ulp_case *c, int is_half, int fast, 
   ulp_eval(c, is_half, fast, n, d, sub, out, st);
   for (int j = 0; j < 3 && c->a[j].tag; j++) {
     ulp_stat *s = &st[j];
-    char b0[32], b1[32], b2[32], b3[32], b4[32], b5[32];
+    char b0[32], b1[32], b2[32], b3[32], b4[32], b5[32], f0[32], f1[32], f2[32], f3[32], f4[32];
     printf("{\"src\":\"%s\",\"entry\":\"%s\",\"fn\":\"%s\",\"type\":\"%s\",\"mode\":\"%s\",\"subset\":\"%s\",\"bound\":\"%s\","
            "\"n\":%llu,\"judged\":%llu,\"fails\":%llu,\"nonfinite\":%llu,\"max_ulp\":%s,\"max_abs\":%s,"
-           "\"worst\":{\"a\":%s,\"b\":%s,\"out\":%s,\"ref\":%s}}\n",
+           "\"worst\":{\"a\":%s,\"b\":%s,\"out\":%s,\"ref\":%s},"
+           "\"worst_fail\":{\"over\":%s,\"a\":%s,\"b\":%s,\"out\":%s,\"ref\":%s}}\n",
            src, entry, c->fn, is_half ? "f16" : "f32", fast ? "fast" : "precise", c->a[j].tag, ulp_bound_text(c->fn, is_half, fast),
            (unsigned long long)s->n, (unsigned long long)s->judged, (unsigned long long)s->fails, (unsigned long long)s->nonfinite,
-           jnum(b0, s->max_ulp), jnum(b1, s->max_abs), jnum(b2, s->worst_a), jnum(b3, s->worst_b), jnum(b4, s->worst_out), jnum(b5, s->worst_ref));
+           jnum(b0, s->max_ulp), jnum(b1, s->max_abs), jnum(b2, s->worst_a), jnum(b3, s->worst_b), jnum(b4, s->worst_out), jnum(b5, s->worst_ref),
+           jnum(f0, s->fail_ratio), jnum(f1, s->fail_a), jnum(f2, s->fail_b), jnum(f3, s->fail_out), jnum(f4, s->fail_ref));
   }
 }
 
