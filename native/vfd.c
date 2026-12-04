@@ -1882,7 +1882,11 @@ static int worker_context_properties(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
-/* Enable or release this client's recovery watchdog request, never disable it. */
+/* Enable, soft-disable or release this client's recovery watchdog request, never hard-disable it (0x2080220a, which
+ * blocks other clients' enables). SOFT_DISABLE (libcuda's cuInit, 2026-12-04) never overrides an enable request:
+ * kwdtWatchdogChangeState (620.70.06 kernel_watchdog.c) only counts it, and disables the watchdog only when no
+ * client holds an enable or disable request, which is the state RM initializes the watchdog to. Released with the
+ * Subdevice (RM_CLIENT_DESTRUCTION). */
 static int worker_watchdog(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->params||arg->size)return 95;
     pthread_mutex_lock(&lock);int i=find(fd),rc=9;
@@ -1931,7 +1935,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(root_discovery&&arg->cmd==NVG_GR_PREEMPTION_MODE)return worker_preemption_mode(fd,arg);
     if(root_discovery&&arg->cmd==NVG_EVENT_SET_NOTIFICATION)return worker_event_notification(fd,arg);
     if(root_discovery&&arg->cmd==NVG_EVENT_SET_TRIGGER_FIFO)return worker_event_trigger_fifo(fd,arg);
-    if(arg->cmd==0x2080220bu||arg->cmd==0x2080220cu)return worker_watchdog(fd,arg);
+    if(arg->cmd==0x2080220bu||arg->cmd==0x2080220cu||arg->cmd==0x20802210u)return worker_watchdog(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_SIZE)return worker_zbc_range(fd,arg);
     if(arg->cmd==NVG_ZBC_TABLE_ENTRY)return worker_zbc_entry(fd,arg);
     if(arg->cmd==0x90960101u||arg->cmd==0x90960102u||arg->cmd==0x90960105u)return worker_zbc_set(fd,arg);

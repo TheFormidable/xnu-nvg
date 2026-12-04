@@ -368,7 +368,7 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         assert(q->client==0x1234&&q->object==0x789a&&q->size==8&&v[0]==2&&v[1]==2);
         q->status=0;return 0;
     }
-    if(q->cmd==0x2080220bu||q->cmd==0x2080220cu){
+    if(q->cmd==0x2080220bu||q->cmd==0x2080220cu||q->cmd==0x20802210u){
         assert(q->object==0x789a&&!q->params&&!q->size);q->status=0;return 0;
     }
     if(q->cmd==0x801707u){
@@ -1278,6 +1278,9 @@ int main(void){
             puts("RM_WORKER_ICD_VIRTUAL_ARENA_FIXTURE PASS: exact range, owned VA, native reservation, DMA bind and ordered free");
             struct nvg_rm_control wd={.client=a.object,.object=sc.object,.cmd=0x2080220bu};
             assert(!nvg_guest_gpu_info(c,&wd)&&!wd.status);
+            wd.cmd=0x2080220cu;assert(!nvg_guest_gpu_info(c,&wd)&&!wd.status);
+            wd.cmd=0x20802210u;assert(!nvg_guest_gpu_info(c,&wd)&&!wd.status);   /* soft disable */
+            wd.cmd=0x2080220au;assert(nvg_guest_gpu_info(c,&wd)==-1&&*e==95);     /* never a hard disable */
             wd.cmd=0x2080220cu;assert(!nvg_guest_gpu_info(c,&wd)&&!wd.status);
             wd.object=dc.object;assert(nvg_guest_gpu_info(c,&wd)==-1&&*e==22);
             uint32_t ctxprop[3]={26,0xaaaa,0xbbbb};
