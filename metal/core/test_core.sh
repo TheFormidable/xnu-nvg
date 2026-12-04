@@ -44,6 +44,7 @@ if [ -r /usr/include/vulkan/vulkan_core.h ] && { [ -e /usr/lib/x86_64-linux-gnu/
     $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -pthread -fsanitize=address,undefined -fno-sanitize-recover=all \
         -fno-omit-frame-pointer -o "$out.device" "$here/test_device.c" "$here/nvg_device.c" "$here/nvg_queue.c" "$here/nvg_exec.c" -lvulkan
     if [ -r /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json ]; then
+        LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 \
         VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT \
             "$out.device" > "$out.device.log" 2>&1 || { cat "$out.device.log"; rm -f "$out.device" "$out.device.log"; exit 1; }
         if grep -q "Validation Error\|SYNC-HAZARD" "$out.device.log"; then
@@ -52,7 +53,7 @@ if [ -r /usr/include/vulkan/vulkan_core.h ] && { [ -e /usr/lib/x86_64-linux-gnu/
         grep "test_device" "$out.device.log"; echo "test_device: validation and synchronization validation clean"
         rm -f "$out.device.log"
     else
-        "$out.device"
+        LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 "$out.device"
     fi
     rm -f "$out.device"
 else

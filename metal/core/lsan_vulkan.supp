@@ -1,0 +1,5 @@
+# LeakSanitizer suppressions for test_device: allocations the Vulkan implementation (Mesa's lavapipe or the
+# validation layer) makes once per process inside vkCreateInstance and never frees (CI, Ubuntu 24.04: 128 B per
+# instance from a pthread_once initializer in a module the loader has unloaded by exit). Nothing of nvg-core is
+# allocated under vkCreateInstance: nvg_device_create passes no allocation callbacks to it.
+leak:vkCreateInstance
