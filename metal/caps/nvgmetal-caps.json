@@ -4,7 +4,8 @@
   "A claim is 'on' only when its test passes with NVGMetal on the RTX 5050 and 'evidence' names that run.",
   "'requires' lists driver capabilities as nvg_caps_dump reports them (extension or core feature) and optional modules (module:cuda, module:video).",
   "No MTLGPUFamilyApple* family is ever claimed; functions Apple ties to those families are claimed only through a capability query.",
-  "'reference' is what the fork's proprietary route showed (informe consolidado, MetalTest p29): a behaviour reference, not evidence for NVGMetal."
+  "'reference' is what the fork's proprietary route showed (informe consolidado, MetalTest p29): a behaviour reference, not evidence for NVGMetal.",
+  "A function the RTX 5050 lacks is 'off' and marked 'absent': true; check_caps.py fails any absent claim in another state. An optional emulation, if Isaac ever enables one, is a separate claim in state 'emulated' with 'default': 'off' and 'opt_in': 'per-app', never folded into the hardware claim and never silent."
  ],
  "claims": [
   {
@@ -82,7 +83,7 @@
    ],
    "test": "metaltest:extra:sparse",
    "state": "pending",
-   "reference": "MetalTest gates it by Apple family today (deficiency 7)"
+   "reference": "driver path proved 2026-12-04 by native/inproc/test_sparse_probe.c (windows 1-3: 64 KiB standard shapes, mip tails, binds at nonzero pool offsets, unbind reads zero, 300 tiles in one vkQueueBindSparse through NV00FE, guard clean); NVGMetal test pending. MetalTest gates it by Apple family today (deficiency 7)"
   },
   {
    "metal": "supportsTextureSampleCount:8",
@@ -100,7 +101,57 @@
    ],
    "test": "metaltest:extra:astc",
    "state": "off",
-   "reference": "measured 2026-12-03: textureCompressionASTC_LDR off (features-620.70.06.txt)"
+   "reference": "measured 2026-12-03: textureCompressionASTC_LDR off (features-620.70.06.txt); ASTC_HDR off; no ASTC format has features (n8-icd-caps.json)",
+   "absent": true,
+   "decision": "Isaac 2026-12-04: not supported; BC1-BC7 is the compressed path. No hidden decompression. Optional per-app emulation may be added later as a separate 'emulated' claim if a game needs it (metal/docs/11-astc-sparse-tile.md)."
+  },
+  {
+   "metal": "sparseTextureTier2 (getTextureAccessCounters)",
+   "requires": [],
+   "test": "metaltest:extra:sparse",
+   "state": "off",
+   "absent": true,
+   "reference": "no per-tile access counters in the hardware; textures report tier 1 (metal/docs/11-astc-sparse-tile.md)"
+  },
+  {
+   "metal": "MTLSparsePageSize16",
+   "requires": [],
+   "test": "metaltest:extra:sparse",
+   "state": "off",
+   "absent": true,
+   "reference": "GMMU sparse big page is 64 KiB; vfd refuses 4 KiB PTEs; 64 native, 256 as four 64 KiB pages"
+  },
+  {
+   "metal": "supportsFamily tile shaders / imageblocks / threadgroup memory in render passes",
+   "requires": [],
+   "test": "metaltest:extra:tile",
+   "state": "off",
+   "absent": true,
+   "reference": "immediate-mode GPU; Apple4+ only; families measured 0 (family-answers-run2-proprietary.json)"
+  },
+  {
+   "metal": "MTLStorageModeMemoryless",
+   "requires": [],
+   "test": "metaltest:extra:memoryless",
+   "state": "off",
+   "absent": true,
+   "reference": "no LAZILY_ALLOCATED memory type (memory types 0,1,6,14,7)"
+  },
+  {
+   "metal": "programmable blending ([[color(n)]] read)",
+   "requires": [],
+   "test": "metaltest:extra:programmable_blending",
+   "state": "off",
+   "absent": true,
+   "reference": "Apple-family only; dynamicRenderingLocalRead exists but cannot be announced without an Apple family"
+  },
+  {
+   "metal": "MTLTextureCompressionTypeLossy",
+   "requires": [],
+   "test": "metaltest:extra:lossy",
+   "state": "off",
+   "absent": true,
+   "reference": "family measured 0; NVIDIA lossless compression kinds are not the Metal API"
   },
   {
    "metal": "MTLPixelFormatBC*",
@@ -109,7 +160,8 @@
    ],
    "test": "metaltest:formats",
    "state": "pending",
-   "reference": "fork proprietary: 15 formats PASS"
+   "reference": "fork proprietary: 15 formats PASS; measured n8: all 16 VK BC formats 0x1D401 linear and optimal (sampled, linear filter, minmax, blit source, transfer source and destination; no storage, no attachment); sparse standard 64 KiB shapes BC7 256x256, BC1 512x256 (sparse probe window 1)",
+   "priority": "Isaac 2026-12-04: BC1-BC7 is the compressed texture path to prioritise"
   },
   {
    "metal": "MTLSharedEvent (in process)",
