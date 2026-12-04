@@ -194,7 +194,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
     if(a->object==0xbee02000u){assert(a->parent==0x6789);regmem_frees++;a->status=0;return 0;}
     if(a->object==0x9abd){assert(a->parent==0x6789);legacy_frees++;a->status=0;return 0;}
-    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4||a->object==0x9ac5||a->object==0x9ac6){assert(a->parent==0x6789);a->status=0;return 0;}
+    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4||a->object==0x9ac5||a->object==0x9ac6||a->object==0x9ac7){assert(a->parent==0x6789);a->status=0;return 0;}
     if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
     /* the imported surface memory is released with its root, under the device it was dupped into */
     if(a->object==0x7777){assert(a->parent==0x6789&&surf_dups==1);surf_dups=2;a->status=0;return 0;}
@@ -283,6 +283,11 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
                a->data.alloc.range_end==UINT64_MAX&&
                (a->data.alloc.flags==0x1c00d?a->data.alloc.size==0x78000:(a->data.alloc.size==524288||a->data.alloc.size==512)));
         a->status=0;return 0;
+    }
+    if(a->data.alloc.flags==0xa0100&&a->data.alloc.attr==0x2a800000u){
+        assert(a->vaspace==0x89ab&&a->data.alloc.attr2==9&&a->data.alloc.size==65536&&a->data.alloc.alignment==512&&
+               a->data.alloc.range_begin==0x4000000&&a->data.alloc.range_end==0xdfffffffffu);
+        a->data.alloc.memory=0x9ac7;a->data.alloc.offset=0xc000000;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xa0100&&a->data.alloc.attr==0xaa800000u){
         assert(a->vaspace==0x89ab&&a->data.alloc.attr2==5&&a->data.alloc.size==65536&&a->data.alloc.alignment==65536);
@@ -1317,6 +1322,15 @@ int main(void){
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&virtual)&&!virtual.status&&virtual.data.alloc.memory==0x9ac2);
                     struct nvg_rm_free freeva={.root=a.object,.parent=dc.object,.object=0x9ac2};
                     assert(!nvg_guest_root_free(c,&freeva)&&!freeva.status);
+                    /* libcuda: ALIGNMENT_FORCE at 512 bytes for a sysmem VA in the owned range; other alignments refused */
+                    struct nvg_heap32 cv={.root=a.object,.parent=dc.object,.function=2,.vaspace=vc.object};
+                    cv.data.alloc.owner=a.object;cv.data.alloc.flags=0xa0100;cv.data.alloc.attr=0x2a800000u;cv.data.alloc.attr2=9;
+                    cv.data.alloc.size=65536;cv.data.alloc.alignment=256;cv.data.alloc.range_begin=0x4000000;cv.data.alloc.range_end=0xdfffffffffu;
+                    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&cv)==-1);
+                    cv.data.alloc.alignment=512;
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&cv)&&!cv.status&&cv.data.alloc.memory==0x9ac7);
+                    struct nvg_rm_free freecv={.root=a.object,.parent=dc.object,.object=0x9ac7};
+                    assert(!nvg_guest_root_free(c,&freecv)&&!freecv.status);
                 }
                 struct nvg_rm_free freeph={.root=a.object,.parent=dc.object,.object=3};
                 assert(!nvg_guest_root_free(c,&freeph)&&!freeph.status);
