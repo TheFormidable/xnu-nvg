@@ -445,7 +445,7 @@ static int optional_load(unsigned id) {
          * In-process CUDA, IPC, MPS, ptrace and every validation are unchanged. A host value always wins; the host
          * environ is never written. */
         /* Over NVGRM (XnuNvgRM registered, the K1 boot) the default is not to set it (Isaac, 2026-12-04, after the
-         * regression in kernel/docs/K-UVM-nvgrm.md §12: k1cu2/k1rt1 with it, k1sbx1/k1sbx2/k1sbx3 without, identical).
+         * regression in kernel/docs/K-UVM-nvgrm.md §13: k1cu2/k1rt1 with it, k1sbx1/k1sbx2/k1sbx3 without, identical).
          * There nvidia-uvm has no mmu_notifier, answers UVM_MM_INITIALIZE with NV_WARN_NOTHING_TO_DO ("the MM FD is not
          * required"), and libcuda mounts no cuda-uvmfd server either way, so SANDBOX_RUNTIME changes nothing. Over the
          * fork's NVRM and NVGUVM (the stick) it stays =1: no run without it there. NVG_SANDBOX_RUNTIME_DEFAULT=1 or =0

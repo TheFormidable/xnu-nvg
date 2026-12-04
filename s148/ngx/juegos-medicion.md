@@ -2,7 +2,7 @@
 
 **Grupo F · 2026-12-04 · Estado: plan, nada medido aún en juegos.**
 
-Lo validado hasta hoy está en la sonda (`test_rt_probe`, K-UVM §11–§12): SR, DLAA, RR, FG y MFG son correctos contra una
+Lo validado hasta hoy está en la sonda (`test_rt_probe`, K-UVM §12–§13): SR, DLAA, RR, FG y MFG son correctos contra una
 referencia de CPU sobre NVGRM. Eso no dice nada de FPS. Este documento fija cómo se mide en juegos y qué falta para
 que un juego llegue a llamar a DLSS.
 

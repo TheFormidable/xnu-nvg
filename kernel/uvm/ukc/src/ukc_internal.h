@@ -15,6 +15,9 @@ void ukc_kpi_yield(void);
  * on XNU (nothing can move the thread then), per thread on the host stand-in. */
 struct ukc_preempt_slot { int depth; int saved_irq; };
 struct ukc_preempt_slot *ukc_kpi_preempt_slot(void);
+/* A boot-arg as text (XNU: PE_parse_boot_arg_str): 1 when present, with its value NUL-terminated in buf ("1" for a
+ * bare name), cut to size - 1 bytes; 0 when absent. */
+int ukc_kpi_boot_arg(const char *name, char *buf, unsigned int size);
 
 /* parking: a fixed table of KPI spin locks hashed by object address (src/ukc_sync.c) */
 void *ukc_park_lock(const void *obj);              /* the bucket's lock, taken */
