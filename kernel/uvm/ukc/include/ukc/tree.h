@@ -61,10 +61,12 @@ struct radix_tree_iter { unsigned long index; unsigned long next_index; };
 int   radix_tree_insert(struct radix_tree_root *root, unsigned long index, void *item);  /* 0, -EEXIST, -ENOMEM */
 void *radix_tree_lookup(const struct radix_tree_root *root, unsigned long index);
 void *radix_tree_delete(struct radix_tree_root *root, unsigned long index);
+/* the first used slot at an index >= start (sets iter->index), and the next one after iter->index */
 void **ukc_radix_tree_next_slot(const struct radix_tree_root *root, struct radix_tree_iter *iter, unsigned long start);
+void **ukc_radix_tree_next_slot_after(const struct radix_tree_root *root, struct radix_tree_iter *iter);
 #define radix_tree_for_each_slot(slot, root, iter, start) \
     for (slot = ukc_radix_tree_next_slot((root), (iter), (start)); slot; \
-         slot = ukc_radix_tree_next_slot((root), (iter), (iter)->index + 1))
+         slot = ukc_radix_tree_next_slot_after((root), (iter)))
 static inline void *radix_tree_deref_slot(void **slot) { return *slot; }
 static inline bool radix_tree_empty(const struct radix_tree_root *r) { return r->rnode == NULL; }
 

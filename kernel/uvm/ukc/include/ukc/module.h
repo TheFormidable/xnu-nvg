@@ -48,6 +48,9 @@ void ukc_module_exit(void);
 #define S_IFCHR 0020000
 #define S_IFREG 0100000
 #define S_IFLNK 0120000
+#define S_ISDIR(m) (((m) & S_IFMT) == S_IFDIR)
+#define S_ISREG(m) (((m) & S_IFMT) == S_IFREG)
+#define S_ISLNK(m) (((m) & S_IFMT) == S_IFLNK)
 
 #define LINUX_VERSION_CODE KERNEL_VERSION(6, 8, 0)   /* the API shape ukc implements (U0 measured on 6.8) */
 #define UTS_RELEASE "6.8.0-ukc"

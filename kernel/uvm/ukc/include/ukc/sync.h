@@ -224,10 +224,10 @@ __out: __ret;                                                                   
 #define wait_event_killable(wq, cond) ({ int __r = 0; if (!(cond)) \
     __r = (int)___wait_event(wq, cond, TASK_KILLABLE, 0, 0, schedule()); __r; })
 #define ___wait_cond_timeout(cond) ({ bool __c = (cond); if (__c && !__ret) __ret = 1; __c || !__ret; })
-#define wait_event_timeout(wq, cond, timeout) ({ long __ret = (timeout); if (!___wait_cond_timeout(cond)) \
-    __ret = ___wait_event(wq, ___wait_cond_timeout(cond), TASK_UNINTERRUPTIBLE, 0, timeout, __ret = schedule_timeout(__ret)); __ret; })
-#define wait_event_interruptible_timeout(wq, cond, timeout) ({ long __ret = (timeout); if (!___wait_cond_timeout(cond)) \
-    __ret = ___wait_event(wq, ___wait_cond_timeout(cond), TASK_INTERRUPTIBLE, 0, timeout, __ret = schedule_timeout(__ret)); __ret; })
+#define wait_event_timeout(wq, cond, timeout) ({ long __ret = (timeout); if (!___wait_cond_timeout(cond)) { \
+    __ret = ___wait_event(wq, ___wait_cond_timeout(cond), TASK_UNINTERRUPTIBLE, 0, timeout, __ret = schedule_timeout(__ret)); } __ret; })
+#define wait_event_interruptible_timeout(wq, cond, timeout) ({ long __ret = (timeout); if (!___wait_cond_timeout(cond)) { \
+    __ret = ___wait_event(wq, ___wait_cond_timeout(cond), TASK_INTERRUPTIBLE, 0, timeout, __ret = schedule_timeout(__ret)); } __ret; })
 
 /* ---- bit waits ------------------------------------------------------------------------------------------------ */
 int ukc_wait_on_bit_lock(unsigned long *word, int bit, unsigned int mode);

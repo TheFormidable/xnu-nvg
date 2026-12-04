@@ -163,3 +163,36 @@ Con esto U2 queda en: compilar `nv_uvm_interface.c` y `nvidia-uvm` sobre ukc, m�
 (`src/nvxnu_uvm_dev.c`) con las cinco `nvidia_dev_*` y las dos pilas, el cambio del ISR, los tres `nv_schedule_uvm_*`
 y el sustituto de `src/nvxnu_uvm_absent.c`, que llama a `uvm_init`/`uvm_exit` y a las `file_operations` de
 `/dev/nvidia-uvm`. Nada de esto está compilado ni probado.
+
+## 8. U0 y U1 hechos (nube, sin GPU)
+
+**U0.** `kernel/uvm/u0/build_uvm_linux.sh` compila `nvidia` + `nvidia-uvm` 620.70.06 contra cabeceras reales de Linux
+6.8 (`NV_KERNEL_MODULES="nvidia nvidia-uvm"`: el conftest de `nvidia-uvm` solo no sale bien) y
+`gen_uvm_inventory.py` clasifica cada símbolo indefinido. Resultado en `kernel/inventory/ogkm-620.70.06-uvm-*`: 340
+símbolos. 79 son la interfaz (`nvUvmInterface*`, que pone `nv_uvm_interface.c`), 153 los implementa ukc, 25 son inline
+de ukc, 20 los emite el compilador, 49 son de funciones que XNU no tiene (HMM, mmu_notifier, NUMA, dma-buf, SVA) y 14
+solo de pruebas.
+
+**U1.** `kernel/uvm/ukc` (README propio): cabeceras, respuestas de conftest y 17 fuentes, todo propio y Apache-2.0.
+
+- Puerta (`build_uvm_ukc.sh`): los 117 fuentes de `nvidia-uvm` más `nv_uvm_interface.c` compilan **sin modificar**
+  como objetos x86_64 de kernel macOS, y ukc compila igual. Al juntarlo todo solo quedan 143 nombres sin definir, todos
+  en `u2-symbols.txt`: el núcleo (`memcpy`, `memset`, `memcmp`, `__stack_chk_*`), la KPI de NVGRM y lo de U2. Ninguno
+  pertenece a ukc. Ningún global de ukc choca con el núcleo (D-K23). Se comprobó también contra las listas de exports
+  de XNU (`config/*.exports`): de ahí salió `msleep`, que ahora es `ukc_msleep`.
+- Pruebas en el host (`host/run_ukc_host.sh`, ASan y UBSan): árbol rojo-negro (invariantes), árbol radix, bitmaps
+  contra una referencia bit a bit, cadenas, `kstrto*`, `jhash` con los vectores de lookup3, `sort`, contexto atómico,
+  mutex, rwsem, semáforos, bits de espera y spinlocks con 6 kthreads, colas de espera con timeout y con señal,
+  workqueues, delayed work y temporizadores, kmalloc y su reserva atómica, `kmem_cache`, páginas (orden 0–4,
+  `virt_to_page`, `pfn_to_page`, referencias de cola, `lock_page`), vmalloc, vmap, mm y copias de usuario, chardev,
+  `fget` y cierre, procfs con `seq_file` grande y DMA por el dispositivo envuelto. 162 ejecuciones seguidas sin fallos,
+  también con 1 y 2 CPU.
+- Decisiones nuevas respecto a §3.A: los temporizadores son una lista propia con un hilo de ukc, no uno de XNU por
+  temporizador (así no se pierde nada si se libera la estructura, y se puede armar en contexto atómico). `CONFIG_PROC_FS`
+  está activado porque `uvm_perf_thrashing.c` no compila sin él, y su árbol procfs es real aunque no esté montado.
+
+**Lo que pasa a U2** (además de §7): las cuatro `ukc_kpi_*` en el lado XNU (`signal_pending` del proceso,
+`on_each_cpu` por IPI, `yield`, ranura de `preempt_disable` por CPU), llamar a `ukc_init`/`ukc_exit` alrededor de
+`uvm_init`/`uvm_exit`, envolver el `struct pci_dev` de la GPU con `ukc_pci_dev_wrap` para `nvidia_dev_get_pci_info`, y
+en cada llamada del user client `ukc_task_enter_user(task, pid, euid)`, luego `ukc_file_*`, luego `ukc_task_exit_user`.
+Todo esto se compila en la nube. Funcionar solo se puede comprobar en la 5050 (U4).

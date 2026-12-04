@@ -30,6 +30,8 @@ struct workqueue_struct;
 #define WQ_CPU_INTENSIVE  (1 << 5)
 #define WQ_SYSFS          (1 << 6)
 
+#define __WORK_INITIALIZER(n, f) { .data = 0, .entry = LIST_HEAD_INIT((n).entry), .func = (f), .ukc_wq = NULL }
+#define DECLARE_WORK(n, f) struct work_struct n = __WORK_INITIALIZER(n, f)
 #define INIT_WORK(w, f) do { (w)->data = 0; INIT_LIST_HEAD(&(w)->entry); (w)->func = (f); (w)->ukc_wq = NULL; } while (0)
 void delayed_work_timer_fn(struct timer_list *t);
 #define INIT_DELAYED_WORK(dw, f) do { INIT_WORK(&(dw)->work, (f)); \
@@ -64,7 +66,7 @@ struct task_struct *kthread_create_on_node(int (*fn)(void *data), void *data, in
     __printf(4, 5);
 #define kthread_create(fn, data, fmt, ...) kthread_create_on_node((fn), (data), NUMA_NO_NODE, fmt, ##__VA_ARGS__)
 #define kthread_run(fn, data, fmt, ...) ({ struct task_struct *__k = kthread_create((fn), (data), fmt, ##__VA_ARGS__); \
-    if (!IS_ERR(__k)) wake_up_process(__k); __k; })
+    if (!IS_ERR(__k)) { wake_up_process(__k); } __k; })
 int  kthread_stop(struct task_struct *k);
 bool kthread_should_stop(void);
 void kthread_bind(struct task_struct *k, unsigned int cpu);
