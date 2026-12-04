@@ -8,8 +8,9 @@
 # Nothing is installed by this script: without one it says so and exits 2.
 #
 # Then, as a check that the Mac's build is the cloud's, it translates the payload's kernel and pb38's object and mesh
-# functions and compares the SHA-256 of each GLVC with the cloud's (LLVM 20.1: the GLVC holds the bitcode LLVM writes,
-# so another LLVM major gives other bytes; then "differs" is expected and the NVuc is what to compare). objectMain's
+# functions and compares the SHA-256 of each GLVC with the cloud's (LLVM 20.1.2: the GLVC holds the bitcode LLVM writes,
+# whose identification block names the producer, "LLVM20.1.8" on the Mac; so another LLVM release gives other bytes,
+# "differs" is then expected and the NVuc is what to compare). objectMain's
 # is pb38's tk-0.glvc, the one that drew on the RTX 5050. The cloud linked the same LLVM libraries statically (Linux,
 # LLVM 20.1: no libLLVM at run time) and got the same bytes.
 set -euo pipefail
@@ -34,7 +35,17 @@ cxx="xcrun --sdk macosx clang++ -arch $(uname -m) -std=c++17 -O1 -g -fexceptions
 $cxx $("$LC" --cxxflags) -fexceptions -DAIR2NVVM_NO_MAIN -c air2nvvm.cpp -o "$o/air2nvvm.o"
 rm -f "$X/build/libair2nvvm.a"; ar rcs "$X/build/libair2nvvm.a" "$o/air2nvvm.o"
 if "$LC" --link-static --libs core bitreader bitwriter irreader passes transformutils analysis > /dev/null 2>&1; then
-  LIBS="$("$LC" --link-static --ldflags) $("$LC" --link-static --libs core bitreader bitwriter irreader passes transformutils analysis ipo) $("$LC" --link-static --system-libs)"
+  # a system library the SDK lacks (MacPorts' LLVM wants -lzstd) is linked by its full path from the LLVM's own prefix,
+  # never by adding that prefix's lib directory to the search path (it would also put MacPorts' iconv before the SDK's)
+  sdk=$(xcrun --sdk macosx --show-sdk-path); pre=$(cd "$("$LC" --prefix)/../.." && pwd); sys=
+  for l in $("$LC" --link-static --system-libs); do
+    n=${l#-l}
+    if [ "$n" != "$l" ] && ! ls "$sdk"/usr/lib/lib$n.tbd "$sdk"/usr/lib/lib$n.dylib > /dev/null 2>&1 && [ -f "$pre/lib/lib$n.dylib" ]; then
+      l=$pre/lib/lib$n.dylib
+    fi
+    sys="$sys $l"
+  done
+  LIBS="$("$LC" --link-static --ldflags) $("$LC" --link-static --libs core bitreader bitwriter irreader passes transformutils analysis ipo)$sys"
   how=static
 else
   LIBS="$("$LC" --ldflags) -lLLVM -Wl,-rpath,$("$LC" --libdir)"; how=shared
