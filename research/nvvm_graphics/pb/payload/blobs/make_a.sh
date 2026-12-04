@@ -5,6 +5,10 @@
 # compiled on the CPU by GLVCompileNVVMIRToUCode, and wrapped by nvg_s3_blob_build_graphics. Their key files are only
 # placeholders carrying the slot (hp's: 1 fragment, 0 vertex): pb25 gives the driver keys donated on the GPU with the
 # donor vertex and the twin of a3Frag's live reads, written to a3.twin from air2nvvm's reflection (fragment_twin).
+# pb28: a3t-0/a3t-1 are the same AIR compiled with no GLVC of the driver at all: dp and cgopts from the device template
+# of the Mac's own captures (interpose/dp-templates, dp_template.py apply), which the CPU lowering leaves at zero and
+# which makes the vertex shader NVVM_VERTEX_MODE_AB (the real ICD's choice, with the clip-space cull test) instead of
+# the CPU lowering's SINGLE; the fragment's code comes out the same.
 # usage: make_a.sh <air2nvvm> <probe_stages> <NVIDIA lib dir> <s3_blob_tool>
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -25,6 +29,11 @@ open('$t/$e.sp.glvc', 'wb').write(G.splice(open('$t/$e.glvc', 'rb').read(), open
   NOTRACE=1 STAGES=reload,compile GLVCIN="$t/$e.sp.glvc" UCOUT="$t/$e.nvuc" "$P" "$L" 3 | tail -1
   "$S" gfx "$t/$e.nvuc" a3-$i.bin
   cp $k.key a3-$i.key
+  m=$([ $e = a3Vert ] && echo 0 || echo 4)
+  python3 -I "$T/dp_template.py" apply ../../../interpose/dp-templates "$t/$e.glvc" $m "$t/$e.tp.glvc"
+  NOTRACE=1 STAGES=reload,compile GLVCIN="$t/$e.tp.glvc" UCOUT="$t/$e.tp.nvuc" "$P" "$L" 3 | tail -1
+  "$S" gfx "$t/$e.tp.nvuc" a3t-$i.bin
+  cp $k.key a3t-$i.key
   i=$((i + 1))
 done
 python3 - "$t/a3Frag.json" > a3.twin <<'PY'
@@ -34,4 +43,4 @@ print('%d,%d,%d;' % (t['frag_coord'], t['point_coord'], t['builtins']) +
       ','.join('%d:%d:%d:%d:%d:%d' % (i['location'], i['size'], i['read'], i['type'], i['interp'], i['aux']) for i in t['inputs']))
 PY
 rm -r "$t"
-echo "a3.twin $(cat a3.twin)"; sha256sum a3-0.bin a3-1.bin | cut -c1-16
+echo "a3.twin $(cat a3.twin)"; sha256sum a3-0.bin a3-1.bin a3t-0.bin a3t-1.bin | cut -c1-16
