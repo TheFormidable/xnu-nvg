@@ -74,13 +74,17 @@ left with the driver for that reason.
   local memory the driver's does not: NVuc section 21, refused), the MetalFX shaders (no AIR fixture).
 - `n12.map`: `n11.map` plus the eleven, from `payload/own`.
 
-Window n12 (compiled on the CPU is not validated: this is the first GPU run of heap textures from air2nvvm):
-
-    NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS="capture n12" s145/air2nvvm-run.sh n12 900 --tests-only
-
-Expected: the suite as n11 plus the texture tests passing with substitutions of the eleven; each logs
-`state(N keys) layout(N words)`. A wrong heap index shows as wrong texels or an MMU fault (Xid), which the guard
-reports.
+**Not usable yet (found after d81bdce).** The CPU compile has the driver's NVuc sections, but its SASS does not have
+the driver's semantics: the heap index is ignored. Ours loads the descriptor at `c[0][0x270] + 0` (the heap base, slot
+0) and never reads table entry 64; the driver reads `c[2][0x200]`, masks it, takes max(idx, 1), adds 0x800 and loads
+`heap + 4*(idx + 0x800)` (`sass.py dis` of both). Window n12 (launched before this was found) agrees: 5 FAIL, guard
+clean, Xid 0. What was ruled out on the CPU: the tex flag 0x2000 the driver sets (`8227` against our `35`), the load
+name `nv.glv.load_i_p4_i_i`, the order of the chain indices, a struct-wrapped heap global, a sized heap array, the
+array record's length, and the heap element's words 30/32/37 (0x2000, 1, 0x100 in the driver's record, 0 in ours;
+with them our offset becomes 0x2000 but the index is still dropped). With every heap record word equal to the
+driver's, the index is still dropped, so the difference is in how GLVCompileNVVMIRToUCode treats the heap access in
+mode 3 (ours) against mode 1 (the driver's), which the CPU harness cannot run (mode 1 GLVCs crash it). `n12.map` is
+removed; the heap GLVCs stay in `payload/` but no map names them.
 
 ### Payload round 11 (air2nvvm's own dp and cgopts)
 
