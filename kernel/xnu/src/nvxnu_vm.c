@@ -12,6 +12,7 @@
 #include "os-interface.h"
 #include "nv.h"
 #include "nvxnu_internal.h"
+#include "nvxnu_glue.h"
 #include "nvxnu_state.h"
 
 NvBool NV_API_CALL rm_disable_iomap_wc(void);
@@ -209,6 +210,32 @@ NV_STATUS NV_API_CALL nv_free_pages(nv_state_t *nv, NvU32 page_count, NvBool con
     if (__atomic_sub_fetch(&at->usage_count, 1, __ATOMIC_SEQ_CST) > 0)
         return NV_OK;
     alloc_destroy(at);
+    return NV_OK;
+}
+
+NV_STATUS nvxnu_alloc_ranges(void *alloc, NvU64 first, NvU64 count, struct nvxnu_map_range *out, NvU32 *n, int *cache)
+{
+    nvxnu_alloc_t *at = alloc;
+    NvU32 used = 0;
+    NvU64 i;
+
+    if (at == NULL || count == 0 || first + count > at->num_pages || first + count < first)
+        return NV_ERR_INVALID_LIMIT;
+    for (i = first; i < first + count; i++) {
+        NvU64 phys = at->pages[i].phys;
+
+        if (used != 0 && out[used - 1].phys + out[used - 1].size == phys) {
+            out[used - 1].size += PG;
+            continue;
+        }
+        if (used == *n)
+            return NV_ERR_INVALID_LIMIT;
+        out[used].phys = phys;
+        out[used].size = PG;
+        used++;
+    }
+    *n = used;
+    *cache = cache_of(at->cache_type);
     return NV_OK;
 }
 

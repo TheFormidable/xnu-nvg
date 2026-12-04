@@ -149,8 +149,6 @@ NV_STATUS nvxnu_gpu_init(nvxnu_gpu_t *gpu, void *os_device, NvU32 minor)
         return NV_ERR_NO_MEMORY;
     }
     if (minor != NVXNU_MINOR_CONTROL) {
-        NvU64 s;
-
         if (gpus_lock == NULL && (gpus_lock = nvxnu_kpi_spin_alloc()) == NULL) {
             nvxnu_gpu_fini(gpu);
             return NV_ERR_NO_MEMORY;
@@ -160,15 +158,24 @@ NV_STATUS nvxnu_gpu_init(nvxnu_gpu_t *gpu, void *os_device, NvU32 minor)
             nvxnu_gpu_fini(gpu);
             return NV_ERR_OPERATING_SYSTEM;
         }
-        s = gpus_take();
-        gpu->next = gpus;
-        gpus = gpu;
-        gpus_drop(s);
     }
     return NV_OK;
 }
 
-void nvxnu_gpu_fini(nvxnu_gpu_t *gpu)
+void nvxnu_gpu_publish(nvxnu_gpu_t *gpu)
+{
+    NvU64 s;
+
+    if (gpus_lock == NULL || gpu->minor == NVXNU_MINOR_CONTROL)
+        return;
+    nvxnu_gpu_unpublish(gpu);  /* never twice */
+    s = gpus_take();
+    gpu->next = gpus;
+    gpus = gpu;
+    gpus_drop(s);
+}
+
+void nvxnu_gpu_unpublish(nvxnu_gpu_t *gpu)
 {
     if (gpus_lock != NULL) {
         nvxnu_gpu_t **pp;
@@ -183,6 +190,11 @@ void nvxnu_gpu_fini(nvxnu_gpu_t *gpu)
         gpus_drop(s);
     }
     gpu->next = NULL;
+}
+
+void nvxnu_gpu_fini(nvxnu_gpu_t *gpu)
+{
+    nvxnu_gpu_unpublish(gpu);
     if (gpu->nv.queue != NULL) {
         nvxnu_workq_destroy(gpu->nv.queue);
         gpu->nv.queue = NULL;
@@ -211,6 +223,62 @@ nv_state_t *NV_API_CALL nv_get_adapter_state(NvU32 domain, NvU8 bus, NvU8 slot)
             break;
     gpus_drop(s);
     return g != NULL ? &g->nv : NULL;
+}
+
+nvxnu_gpu_t *nvxnu_gpu_by_id(NvU32 gpu_id)
+{
+    nvxnu_gpu_t *g;
+    NvU64 s;
+
+    if (gpus_lock == NULL)
+        return NULL;
+    s = gpus_take();
+    for (g = gpus; g != NULL; g = g->next)
+        if (g->nv.gpu_id == gpu_id)
+            break;
+    gpus_drop(s);
+    return g;
+}
+
+/* nvidia_read_card_info: every listed GPU but the excluded ones, newest first as the list holds them. */
+int nvxnu_gpus_card_info(nv_ioctl_card_info_t *ci, NvU32 n)
+{
+    nvxnu_gpu_t *g;
+    NvU32 count = 0, i = 0;
+    NvU64 s;
+
+    os_mem_set(ci, 0, n * sizeof(ci[0]));
+    if (gpus_lock == NULL)
+        return 0;
+    s = gpus_take();
+    for (g = gpus; g != NULL; g = g->next)
+        count++;
+    if (n < count) {
+        gpus_drop(s);
+        return -1;
+    }
+    for (g = gpus; g != NULL && i < n; g = g->next) {
+        nv_state_t *nv = &g->nv;
+
+        if (nv->flags & NV_FLAG_EXCLUDE)
+            continue;
+        ci[i].valid = NV_TRUE;
+        ci[i].pci_info.domain = nv->pci_info.domain;
+        ci[i].pci_info.bus = nv->pci_info.bus;
+        ci[i].pci_info.slot = nv->pci_info.slot;
+        ci[i].pci_info.vendor_id = nv->pci_info.vendor_id;
+        ci[i].pci_info.device_id = nv->pci_info.device_id;
+        ci[i].gpu_id = nv->gpu_id;
+        ci[i].interrupt_line = (NvU16)nv->interrupt_line;
+        ci[i].reg_address = nv->regs->cpu_address;
+        ci[i].reg_size = nv->regs->size;
+        ci[i].minor_number = g->minor;
+        ci[i].fb_address = nv->fb->cpu_address;
+        ci[i].fb_size = nv->fb->size;
+        i++;
+    }
+    gpus_drop(s);
+    return (int)i;
 }
 
 nv_state_t *NV_API_CALL nv_get_ctl_state(void)
@@ -277,15 +345,32 @@ static void files_drop(NvU64 prev)
     nvxnu_kpi_set_interrupts((int)prev);
 }
 
+/* nv_free_file_private: a post the RM started on this connection (event_posting_refcount, os.c) must finish first;
+ * then the queued events and the connection's mapping records go. */
 static void file_free(nvxnu_file_t *f)
 {
-    nvxnu_event_node_t *e = f->event_head;
+    nvxnu_event_node_t *e;
 
+    while (nv_event_posting_refcount_read(&f->nvfp) != 0) {
+        if (nvxnu_may_sleep())
+            nvxnu_kpi_sleep_ms(1);
+    }
+    e = f->event_head;
     while (e != NULL) {
         nvxnu_event_node_t *n = e->next;
         os_free_mem(e);
         e = n;
     }
+    while (f->file_mapping_list != NULL) {
+        nv_alloc_mapping_list_node_t *node = f->file_mapping_list;
+
+        f->file_mapping_list = node->pNext;
+        if (node->context.memArea.pRanges != NULL)
+            os_free_mem(node->context.memArea.pRanges);
+        os_free_mem(node);
+    }
+    if (f->attached_gpus != NULL)
+        os_free_mem(f->attached_gpus);
     if (f->file_va_lock != NULL)
         os_free_rwlock(f->file_va_lock);
     if (f->fp_lock != NULL)

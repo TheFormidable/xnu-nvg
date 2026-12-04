@@ -33,6 +33,15 @@ typedef struct nvxnu_gpu {
     void      *rc_timer;        /* kpi timer: rm_run_rc_callback once a second while enabled */
     struct nvxnu_gpu *next;     /* device list (nv_get_adapter_state), GPUs only */
     nv_dma_device_t dma_dev;    /* nv.dma_dev points here */
+
+    /* K0f, the device's life (nvxnu_device.c) */
+    void      *ldata_lock;      /* semaphore of 1, as nvl->ldata_lock: open, close and remove */
+    NvU64      usage_count;     /* opens, under ldata_lock */
+    NvBool     locks_ready;     /* rm_init_event_locks succeeded */
+    void      *irq;             /* kpi interrupt, from start to stop */
+    struct os_work_queue *bh_q; /* the unlocked bottom half's queue (nvl->bottom_half_q) */
+    nvxnu_work_t bh_item;
+    NvU64      irq_total, irq_unhandled;  /* counters for K1 */
 } nvxnu_gpu_t;
 
 typedef struct nvxnu_event_node {
@@ -54,19 +63,28 @@ typedef struct nvxnu_file {
 
     void               *file_va_lock;  /* rwlock, as nvlfp->fileVaLock, guarding file_mapping_list */
     nv_alloc_mapping_list_node_t *file_mapping_list;
+
+    NvU32              *attached_gpus;  /* NV_ESC_ATTACH_GPUS_TO_FD on a control connection (K0f) */
+    NvU32               num_attached_gpus;
 } nvxnu_file_t;
 
 static inline nvxnu_gpu_t *nvxnu_gpu_of(nv_state_t *nv) { return (nvxnu_gpu_t *)nv; }
 static inline nvxnu_file_t *nvxnu_file_of(nv_file_private_t *f) { return (nvxnu_file_t *)f; }
 
 /* Used by the kext's device and user-client glue (later slices). Thread context.
- * nvxnu_gpu_init of a GPU (minor < NVXNU_MINOR_CONTROL) adds it to the device list and gives it its own work queue;
+ * nvxnu_gpu_init of a GPU (minor < NVXNU_MINOR_CONTROL) gives it its own work queue;
  * the control device is the layer's own (nv_get_ctl_state), set up with minor NVXNU_MINOR_CONTROL. */
 NV_STATUS nvxnu_gpu_init(nvxnu_gpu_t *gpu, void *os_device, NvU32 minor);
-void      nvxnu_gpu_fini(nvxnu_gpu_t *gpu);
+void      nvxnu_gpu_fini(nvxnu_gpu_t *gpu);  /* also takes it off the device list */
+/* As Linux, a GPU joins the device list only once its probe has finished, and leaves it first on removal. */
+void      nvxnu_gpu_publish(nvxnu_gpu_t *gpu);
+void      nvxnu_gpu_unpublish(nvxnu_gpu_t *gpu);
 nvxnu_gpu_t *nvxnu_ctl_gpu(void);  /* the control device's state, for its nvxnu_gpu_init at kext start */
 nvxnu_file_t *nvxnu_file_open(nvxnu_gpu_t *gpu, NvS32 id);
 void      nvxnu_file_close(nvxnu_file_t *file);  /* drops the connection's reference */
+/* K0f: the published GPUs, for the control device's escapes. Thread context. */
+nvxnu_gpu_t *nvxnu_gpu_by_id(NvU32 gpu_id);           /* NULL when no listed GPU has it */
+int       nvxnu_gpus_card_info(nv_ioctl_card_info_t *ci, NvU32 n);  /* entries filled, -1 when n is too small */
 /* The RMT event wait (selector 6): 0 an event is queued, 1 interrupted, 2 timed out. */
 int       nvxnu_file_wait_event(nvxnu_file_t *file, NvU64 timeout_ns);
 
