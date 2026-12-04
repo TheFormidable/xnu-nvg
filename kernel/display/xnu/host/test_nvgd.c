@@ -406,6 +406,31 @@ static struct NvKmsKapiDevice *dbl_alloc(const struct NvKmsKapiAllocateDevicePar
 static void dbl_free(struct NvKmsKapiDevice *d) { (void)d; con_mark('f'); con_frees++; }
 static NvBool dbl_grab(struct NvKmsKapiDevice *d) { con_mark('g'); return (int)d->gpuId != con_grab_fail_gpu; }
 static void dbl_release(struct NvKmsKapiDevice *d) { (void)d; con_mark('r'); }
+/* report queries: one connector, two displays, the first connected with a preferred 2560x1440 at index 1 */
+static NvBool dbl_res(struct NvKmsKapiDevice *d, struct NvKmsKapiDeviceResourcesInfo *ri)
+{
+    (void)d; con_mark('i');
+    ri->numHeads = 4; ri->numConnectors = 1; ri->connectorHandles[0] = 0x11;
+    ri->vtFbBaseAddress = 0x840000000ull; ri->vtFbSize = 1920ull * 1080 * 4;
+    return NV_TRUE;
+}
+static NvBool dbl_conn(struct NvKmsKapiDevice *d, NvKmsKapiConnector h, struct NvKmsKapiConnectorInfo *ci)
+{ (void)d; ci->handle = h; ci->physicalIndex = 2; return NV_TRUE; }
+static NvBool dbl_dpys(struct NvKmsKapiDevice *d, NvU32 *n, NvKmsKapiDisplay *h)
+{ (void)d; if (*n < 2) return NV_FALSE; *n = 2; h[0] = 0x21; h[1] = 0x22; return NV_TRUE; }
+static NvBool dbl_sdi(struct NvKmsKapiDevice *d, NvKmsKapiDisplay h, struct NvKmsKapiStaticDisplayInfo *si)
+{ (void)d; si->handle = h; si->connectorHandle = 0x11; si->headMask = 0xf; return NV_TRUE; }
+static NvBool dbl_ddi(struct NvKmsKapiDevice *d, struct NvKmsKapiDynamicDisplayParams *p)
+{ (void)d; p->connected = p->handle == 0x21; p->edid.bufferSize = p->connected ? 256 : 0; return NV_TRUE; }
+static int dbl_mode(struct NvKmsKapiDevice *d, NvKmsKapiDisplay h, NvU32 i, struct NvKmsKapiDisplayMode *m,
+                    NvBool *valid, NvBool *pref)
+{
+    (void)d; (void)h;
+    if (i > 2) return 0;
+    m->timings.hVisible = i == 1 ? 2560 : 1920; m->timings.vVisible = i == 1 ? 1440 : 1080;
+    m->timings.refreshRate = 59951; *valid = NV_TRUE; *pref = i == 1;
+    return i < 2;
+}
 
 static void test_console(void)
 {
@@ -416,21 +441,30 @@ static void test_console(void)
     memset(&dbl, 0, sizeof(dbl));
     dbl.allocateDevice = dbl_alloc; dbl.freeDevice = dbl_free;
     dbl.grabOwnership = dbl_grab; dbl.releaseOwnership = dbl_release;
+    dbl.getDeviceResourcesInfo = dbl_res; dbl.getConnectorInfo = dbl_conn; dbl.getDisplays = dbl_dpys;
+    dbl.getStaticDisplayInfo = dbl_sdi; dbl.getDynamicDisplayInfo = dbl_ddi; dbl.getDisplayMode = dbl_mode;
     nvgd_console_test_set_kapi(&dbl);
+    log_reset();
     con_alloc_fail_gpu = 0x200; con_grab_fail_gpu = 0x300;
 
     CHECK(nvgd_console_start(0x100) == NVGD_CONSOLE_PENDING, "GPU 0x100: queued");
     nvgd_console_test_flush();
-    CHECK(nvgd_console_state(0x100) == NVGD_CONSOLE_RESTORED && con_n == 3 && memcmp(con_calls, "agr", 3) == 0,
-          "allocateDevice, grabOwnership, releaseOwnership, in that order, on the console thread");
-    CHECK(nvgd_console_start(0x100) == NVGD_CONSOLE_RESTORED && con_n == 3, "a second nub start does nothing");
+    CHECK(nvgd_console_state(0x100) == NVGD_CONSOLE_RESTORED && con_n == 4 && memcmp(con_calls, "agri", 4) == 0,
+          "allocateDevice, grabOwnership, releaseOwnership, then the read-only report, on the console thread");
+    CHECK(strstr(nvxnu_host_log, "vtFb base 0x840000000 size 8294400") != NULL &&
+          strstr(nvxnu_host_log, "connector 0x11 physical 2") != NULL &&
+          strstr(nvxnu_host_log, "display 0x21 connector 0x11 heads 0xf connected 1 edid 256 B") != NULL &&
+          strstr(nvxnu_host_log, "display 0x22 connector 0x11 heads 0xf connected 0 edid 0 B") != NULL &&
+          strstr(nvxnu_host_log, "display 0x21 preferred mode 2560x1440 @ 59951 mHz (index 1)") != NULL,
+          "report: console surface, connectors, displays, EDID and preferred mode");
+    CHECK(nvgd_console_start(0x100) == NVGD_CONSOLE_RESTORED && con_n == 4, "a second nub start does nothing");
     CHECK(nvgd_console_start(0x200) == NVGD_CONSOLE_PENDING, "GPU 0x200: queued");
     nvgd_console_test_flush();
-    CHECK(nvgd_console_state(0x200) == NVGD_CONSOLE_FAILED && con_n == 4, "allocateDevice failure: no grab");
+    CHECK(nvgd_console_state(0x200) == NVGD_CONSOLE_FAILED && con_n == 5, "allocateDevice failure: no grab");
     log_reset();
     CHECK(nvgd_console_start(0x300) == NVGD_CONSOLE_PENDING, "GPU 0x300: queued");
     nvgd_console_test_flush();
-    CHECK(nvgd_console_state(0x300) == NVGD_CONSOLE_FAILED && con_n == 6 && con_calls[5] == 'g',
+    CHECK(nvgd_console_state(0x300) == NVGD_CONSOLE_FAILED && con_n == 7 && con_calls[6] == 'g',
           "grabOwnership failure: no release");
     CHECK(strstr(nvxnu_host_log, "grabOwnership failed") != NULL, "the failing step is logged");
     CHECK(nvgd_console_state(0x999) == NVGD_CONSOLE_OFF, "unknown GPU: off");

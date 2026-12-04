@@ -63,6 +63,83 @@ static void console_event(const struct NvKmsKapiEvent *event)
     (void)event;   /* NVKMS handles console hotplugs itself while nobody owns the device */
 }
 
+/* D-D16: after the restore, what NVKMS knows, read only (queries need no ownership): whether the RM gave NVKMS a
+ * console surface (vtFb, from nv_get_screen_info: without it RestoreConsole has nothing to show and falls back to
+ * the RM's own restore), the connectors, which displays are connected, their EDID size and preferred mode. NVKMS's
+ * own console-restore messages are DEBUG-build only, so this is what the nvg-log ring can show of it. */
+#define NVGD_DIAG_DPYS 16
+static void console_report(struct nvgd_console *c, struct NvKmsKapiDevice *dev)
+{
+    struct NvKmsKapiDeviceResourcesInfo *ri;
+    struct NvKmsKapiDynamicDisplayParams *dp;
+    struct NvKmsKapiStaticDisplayInfo si;
+    struct NvKmsKapiConnectorInfo ci;
+    struct NvKmsKapiDisplayMode mode;
+    NvKmsKapiDisplay dpys[NVGD_DIAG_DPYS];
+    NvU32 n = NVGD_DIAG_DPYS, i, m;
+    NvBool valid, preferred;
+    char msg[200];
+    int more;
+
+    ri = nvkms_alloc(sizeof(*ri), NV_TRUE);
+    dp = nvkms_alloc(sizeof(*dp), NV_TRUE);
+    if (ri == NULL || dp == NULL)
+        goto out;
+    if (!con.kapi.getDeviceResourcesInfo(dev, ri)) {
+        con_log(NVKMS_LOG_LEVEL_WARN, c->gpu_id, "report: getDeviceResourcesInfo failed");
+        goto out;
+    }
+    nvkms_snprintf(msg, sizeof(msg), "report: heads %u connectors %u vtFb base 0x%llx size %llu%s",
+                   ri->numHeads, ri->numConnectors, (unsigned long long)ri->vtFbBaseAddress,
+                   (unsigned long long)ri->vtFbSize,
+                   ri->vtFbSize == 0 ? " (no console surface: the RM reserved none)" : "");
+    con_log(ri->vtFbSize == 0 ? NVKMS_LOG_LEVEL_WARN : NVKMS_LOG_LEVEL_INFO, c->gpu_id, msg);
+    for (i = 0; i < ri->numConnectors && i < NVKMS_KAPI_MAX_CONNECTORS; i++) {
+        nvkms_memset(&ci, 0, sizeof(ci));
+        if (!con.kapi.getConnectorInfo(dev, ri->connectorHandles[i], &ci))
+            continue;
+        nvkms_snprintf(msg, sizeof(msg), "report: connector 0x%x physical %u type %u signal %u",
+                       ci.handle, ci.physicalIndex, (unsigned)ci.type, (unsigned)ci.signalFormat);
+        con_log(NVKMS_LOG_LEVEL_INFO, c->gpu_id, msg);
+    }
+    if (!con.kapi.getDisplays(dev, &n, dpys)) {
+        con_log(NVKMS_LOG_LEVEL_WARN, c->gpu_id, "report: getDisplays failed");
+        goto out;
+    }
+    for (i = 0; i < n && i < NVGD_DIAG_DPYS; i++) {
+        nvkms_memset(&si, 0, sizeof(si));
+        nvkms_memset(dp, 0, sizeof(*dp));
+        dp->handle = dpys[i];
+        if (!con.kapi.getStaticDisplayInfo(dev, dpys[i], &si) || !con.kapi.getDynamicDisplayInfo(dev, dp))
+            continue;
+        nvkms_snprintf(msg, sizeof(msg), "report: display 0x%x connector 0x%x heads 0x%x connected %u edid %u B",
+                       dpys[i], si.connectorHandle, si.headMask, dp->connected, (unsigned)dp->edid.bufferSize);
+        con_log(NVKMS_LOG_LEVEL_INFO, c->gpu_id, msg);
+        if (!dp->connected)
+            continue;
+        for (m = 0; m < 256; m++) {
+            nvkms_memset(&mode, 0, sizeof(mode));
+            valid = preferred = NV_FALSE;
+            more = con.kapi.getDisplayMode(dev, dpys[i], m, &mode, &valid, &preferred);
+            if (more < 0)
+                break;
+            if (valid && preferred) {
+                nvkms_snprintf(msg, sizeof(msg), "report: display 0x%x preferred mode %ux%u @ %u mHz (index %u)",
+                               dpys[i], mode.timings.hVisible, mode.timings.vVisible, mode.timings.refreshRate, m);
+                con_log(NVKMS_LOG_LEVEL_INFO, c->gpu_id, msg);
+                break;
+            }
+            if (more == 0)
+                break;
+        }
+    }
+out:
+    if (ri != NULL)
+        nvkms_free(ri, sizeof(*ri));
+    if (dp != NULL)
+        nvkms_free(dp, sizeof(*dp));
+}
+
 static void console_work(void *arg)
 {
     struct nvgd_console *c = arg;
@@ -89,7 +166,8 @@ static void console_work(void *arg)
     /* NVKMS ReleaseModesetOwnership -> RestoreConsole -> nvEvoRestoreConsole */
     con.kapi.releaseOwnership(dev);
     __atomic_store_n(&c->state, NVGD_CONSOLE_RESTORED, __ATOMIC_RELEASE);
-    con_log(NVKMS_LOG_LEVEL_INFO, c->gpu_id, "ownership released: NVKMS restored the console (see its log above)");
+    con_log(NVKMS_LOG_LEVEL_INFO, c->gpu_id, "ownership released: NVKMS ran its console restore");
+    console_report(c, dev);
 }
 
 int nvgd_console_init(void)
@@ -178,6 +256,12 @@ int nvgd_console_state(unsigned int gpu_id)
 void nvgd_console_test_set_kapi(const struct NvKmsKapiFunctionsTable *t)
 {
     con.kapi.allocateDevice = t->allocateDevice;
+    con.kapi.getDeviceResourcesInfo = t->getDeviceResourcesInfo;
+    con.kapi.getConnectorInfo = t->getConnectorInfo;
+    con.kapi.getDisplays = t->getDisplays;
+    con.kapi.getStaticDisplayInfo = t->getStaticDisplayInfo;
+    con.kapi.getDynamicDisplayInfo = t->getDynamicDisplayInfo;
+    con.kapi.getDisplayMode = t->getDisplayMode;
     con.kapi.freeDevice = t->freeDevice;
     con.kapi.grabOwnership = t->grabOwnership;
     con.kapi.releaseOwnership = t->releaseOwnership;
