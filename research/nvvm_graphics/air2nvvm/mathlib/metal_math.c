@@ -252,6 +252,8 @@ INL float trig_reduce(float x, int *q) {
     *q = rnd_i(k);
     return r;
   }
+  if (!finite_(x)) { *q = 0; return x - x; }                 /* inf, NaN -> NaN through the polynomials (callers: no
+                                                                * separate test on the common path) */
   /* |x| = m * 2^E, E in [-7, 104]; bits b_i of 2/pi (2/pi = sum b_i 2^-i) with i <= E-2 only add multiples of 4 */
   uint32_t xb = bits(x);
   int E = (int)((xb >> 23) & 0xff) - 150;
@@ -278,22 +280,21 @@ INL float sin_core(float r) { float z = r * r; return FMA(r * z, POLY(SIN_P, 3, 
 INL float cos_core(float r) { float z = r * r; return FMA(z * z, POLY(COS_P, 3, z), FMA(-0.5f, z, 1.0f)); }
 
 INL float sin_p(float x) {
-  if (!finite_(x)) return x - x;                              /* inf, NaN -> NaN */
   int q; float r = trig_reduce(x, &q);
   float v = (q & 1) ? cos_core(r) : sin_core(r);
-  return (q & 2) ? -v : v;
+  v = (q & 2) ? -v : v;
+  return x == 0.0f ? x : v;                                   /* sin(-0) = -0 (the reduction gives +0) */
 }
 INL float cos_p(float x) {
-  if (!finite_(x)) return x - x;
   int q; float r = trig_reduce(x, &q);
   float v = (q & 1) ? sin_core(r) : cos_core(r);
   return ((q + 1) & 2) ? -v : v;
 }
 INL float tan_p(float x) {
-  if (!finite_(x)) return x - x;
   int q; float r = trig_reduce(x, &q);
   float z = r * r, t = FMA(r * z, POLY(TAN_P, 7, z), r);
-  return (q & 1) ? div_acc(-1.0f, t) : t;                    /* |t| in [2^-30, 1] */
+  t = (q & 1) ? div_acc(-1.0f, t) : t;                       /* |t| in [2^-30, 1] */
+  return x == 0.0f ? x : t;                                   /* tan(-0) = -0 */
 }
 
 /* ================= exp, exp2, exp10 ================= */
@@ -338,14 +339,12 @@ INL float log1p_tail(float f) { float z = f * f; return FMA(f * z, POLY(LOG_P, 9
 INL float log_special(float x) {   /* 0 / denormal -> -inf, < 0 / NaN -> NaN, inf -> inf */
   return (x == INF) ? x : (x >= 0.0f ? -INF : QNAN);
 }
-INL float log_p(float x) {
-  if (!(x >= 0x1p-126f && x < INF)) return log_special(x);
+INL float log_p_c(float x) {                            /* x normal, finite, > 0 (else garbage) */
   float f; int e = log_split(x, &f);
   float fe = (float)e;
   return FMA(fe, LN2_HI, f + FMA(fe, LN2_LO, log1p_tail(f)));
 }
-INL float log2_p(float x) {
-  if (!(x >= 0x1p-126f && x < INF)) return log_special(x);
+INL float log2_p_c(float x) {                            /* x normal, finite, > 0 (else garbage) */
   float f; int e = log_split(x, &f);
   float t = log1p_tail(f);
   /* e + (f + t)*log2(e) = FMA(f, LOG2E_HI, e + rest), rest = t*log2(e) + f*LOG2E_LO (small): e + rest rounds in the
@@ -354,8 +353,7 @@ INL float log2_p(float x) {
   float rest = FMA(t, LOG2E_HI, f * LOG2E_LO);
   return FMA(f, LOG2E_HI, (float)e + rest);
 }
-INL float log10_p(float x) {
-  if (!(x >= 0x1p-126f && x < INF)) return log_special(x);
+INL float log10_p_c(float x) {                            /* x normal, finite, > 0 (else garbage) */
   float f; int e = log_split(x, &f);
   float t = log1p_tail(f), fe = (float)e;
   /* e*log10(2) + (f + t)*log10(e): both leading products split exactly (hi + lo), the small terms summed after */
@@ -365,6 +363,12 @@ INL float log10_p(float x) {
   float s = eh + ph, err = (FABS(eh) >= FABS(ph)) ? (eh - s) + ph : (ph - s) + eh;
   return s + (err + (el + rest));
 }
+
+/* the special cases by a select on the result, not an early return (no branch on the common path) */
+INL int log_ok(float x) { return x >= 0x1p-126f && x < INF; }
+INL float log_p(float x) { float v = log_p_c(x); return log_ok(x) ? v : log_special(x); }
+INL float log2_p(float x) { float v = log2_p_c(x); return log_ok(x) ? v : log_special(x); }
+INL float log10_p(float x) { float v = log10_p_c(x); return log_ok(x) ? v : log_special(x); }
 
 /* ================= pow, powr ================= */
 /* log2(x) for normal x > 0 as a double-float (hi + lo, ~2^-40 relative), via log(1+f) = 2 atanh(f / (2 + f)) */
@@ -408,8 +412,8 @@ INL float pow_p(float x, float y) {
     if (ax == 1.0f) return 1.0f;
     return ((ax > 1.0f) == (y > 0.0f)) ? INF : 0.0f;
   }
-  int neg = x < 0.0f && is_odd(y);
-  if (x < 0.0f && !is_int(y)) return QNAN;
+  int neg = (bits(x) >> 31) && is_odd(y);                     /* -0 too: pow(-0, odd) = -0 */
+  if (x < 0.0f && ax != INF && !is_int(y)) return QNAN;        /* pow(-inf, y) is +-inf or +-0 (C99 F.9.4.4) */
   float r;
   if (ax < 0x1p-126f) r = y < 0.0f ? INF : 0.0f;              /* +-0 and flushed denormals */
   else if (ax == INF) r = y < 0.0f ? 0.0f : INF;
@@ -571,11 +575,10 @@ typedef float mm_float2 __attribute__((ext_vector_type(2)));
 /* sin and cos of the same argument (air2nvvm fuses the pair): one reduction, both polynomials */
 MM_API mm_float2 __mm_sincos_p(float x) {
   mm_float2 r;
-  if (!finite_(x)) { r.x = r.y = x - x; return r; }
   int q; float t = trig_reduce(x, &q);
   float s = sin_core(t), c = cos_core(t);
   float sv = (q & 1) ? c : s, cv = (q & 1) ? s : c;
-  r.x = (q & 2) ? -sv : sv;
+  r.x = x == 0.0f ? x : ((q & 2) ? -sv : sv);                 /* sin(-0) = -0 */
   r.y = ((q + 1) & 2) ? -cv : cv;
   return r;
 }

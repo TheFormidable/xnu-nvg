@@ -295,10 +295,48 @@ static void test_divhard(uint64_t n) {
   PERT = 0;
 }
 
+/* IEEE / C99 Annex F special values (signed zeros, infinities, NaN) on normal and special inputs; denormal inputs are
+ * left out (the GPU flushes them, this CPU does not) and a denormal result counts as its signed zero */
+static float ftz_(float v) { return (v != 0 && fabsf(v) < 0x1p-126f) ? copysignf(0, v) : v; }
+static int edge_bad;
+static void edge1(const char *n, float a, float b, float got, double ref) {
+  float e = ftz_((float)ref), g = ftz_(got);
+  int ok = (isnan(e) && isnan(g)) || (e == g && signbit(e) == signbit(g)) ||
+           (isfinite(e) && isfinite(g) && e != 0 && g != 0 && signbit(e) == signbit(g) && fabs(g - e) <= 8 * fabs(e) * 0x1p-23);
+  if (!ok) { edge_bad++; printf("edge %-6s (%g, %g) = %g, want %g\n", n, a, b, g, e); }
+}
+static double e_rsq(double x) { return 1 / sqrt(x); }
+static double e_rcp(double x) { return 1 / x; }
+static double e_ex10(double x) { return pow(10, x); }
+static double e_div(double a, double b) { return a / b; }
+static void test_edge(void) {
+  static const float v[] = {0.f, -0.f, 1.f, -1.f, 0.5f, -0.5f, 2.f, -2.f, 3.f, -3.f, 0x1p-126f, -0x1p-126f, 3.4e38f, -3.4e38f,
+                            INFINITY, -INFINITY, NAN, 0.25f, -2.5f};
+  const int nv = sizeof v / sizeof v[0];
+  struct { const char *n; float (*f)(float); double (*r)(double); } u[] = {
+    {"sin", __mm_sin_p, sin}, {"cos", __mm_cos_p, cos}, {"tan", __mm_tan_p, tan}, {"exp", __mm_exp_p, exp},
+    {"exp2", __mm_exp2_p, exp2}, {"exp10", __mm_exp10_p, e_ex10}, {"log", __mm_log_p, log}, {"log2", __mm_log2_p, log2},
+    {"log10", __mm_log10_p, log10}, {"sqrt", __mm_sqrt_p, sqrt}, {"rsqrt", __mm_rsqrt_p, e_rsq}, {"recip", __mm_recip_p, e_rcp},
+    {"asin", __mm_asin_p, asin}, {"acos", __mm_acos_p, acos}, {"atan", __mm_atan_p, atan}, {"sinh", __mm_sinh_p, sinh},
+    {"cosh", __mm_cosh_p, cosh}, {"tanh", __mm_tanh_p, tanh}};
+  struct { const char *n; float (*f)(float, float); double (*r)(double, double); } b[] = {
+    {"div", __mm_div_p, e_div}, {"pow", __mm_pow_p, pow}, {"atan2", __mm_atan2_p, atan2}, {"fmod", __mm_fmod_p, fmod}};
+  for (unsigned i = 0; i < sizeof u / sizeof u[0]; i++) for (int k = 0; k < nv; k++) edge1(u[i].n, v[k], 0, u[i].f(v[k]), u[i].r(v[k]));
+  for (unsigned i = 0; i < sizeof b / sizeof b[0]; i++) for (int k = 0; k < nv; k++) for (int l = 0; l < nv; l++)
+    edge1(b[i].n, v[k], v[l], b[i].f(v[k], v[l]), b[i].r(v[k], v[l]));
+  for (int k = 0; k < nv; k++) {
+    mm_float2 r = __mm_sincos_p(v[k]);
+    edge1("sincos", v[k], 0, r.x, sin(v[k])); edge1("sincos", v[k], 1, r.y, cos(v[k]));
+  }
+  printf("edge     special values: %d wrong\n", edge_bad);
+}
+
+
 int main(int argc, char **argv) {
   const char *t = argc > 1 ? argv[1] : "all";
   int all = !strcmp(t, "all");
   uint32_t full = argc > 2 ? (uint32_t)strtoul(argv[2], 0, 0) : 97;    /* stride of the wide sweeps */
+  if (all || !strcmp(t, "edge")) test_edge();
   if (all || !strcmp(t, "sqrt")) {
     sweep1("sqrt", t_sqrt, r_sqrt, 1.0f, 3.99999976f, 1, 0, 1);             /* every float in [1,4): scale-free */
     sweep1("sqrt", t_sqrt, r_sqrt, 0x1p-126f, 3.4e38f, full, 0, 1);
