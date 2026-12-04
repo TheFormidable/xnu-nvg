@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  NVGFramebuffer. build_kext.sh fills the @...@ fields for one of two builds:
+   - target: provider NVGDisplayDevice (NVGDisplay on NVGRM), links against NVGDisplay;
+   - bridge: provider NVRMDisplay (the fork's NVRM), only for the USB validation entry. Its probe score (900) is
+     below NVRMFB's (1000), so where NVRMFB is allowed to start it always wins; it only matches when NVRMFB
+     declines (no nvfb=1). Both builds refuse to start without the boot-arg nvgfb=1.
+  Neither build is ever installed in /Library/Extensions: OpenCore injects it from the USB entry only.
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>NVGFramebuffer</string>
+	<key>CFBundleIdentifier</key>
+	<string>@BUNDLE_ID@</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>NVGFramebuffer</string>
+	<key>CFBundlePackageType</key>
+	<string>KEXT</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@VERSION@</string>
+	<key>IOKitPersonalities</key>
+	<dict>
+		<key>NVGFramebuffer</key>
+		<dict>
+			<key>CFBundleIdentifier</key>
+			<string>@BUNDLE_ID@</string>
+			<key>IOClass</key>
+			<string>NVGFramebuffer</string>
+			<key>IOProviderClass</key>
+			<string>@PROVIDER@</string>
+			<key>IOProbeScore</key>
+			<integer>@PROBE@</integer>
+		</dict>
+	</dict>
+	<key>OSBundleLibraries</key>
+	<dict>
+		<key>com.apple.iokit.IOGraphicsFamily</key>
+		<string>2.0</string>
+		<key>com.apple.kpi.iokit</key>
+		<string>8.0.0</string>
+		<key>com.apple.kpi.libkern</key>
+		<string>8.0.0</string>
+		<key>com.apple.kpi.mach</key>
+		<string>8.0.0</string>
+		<key>com.apple.kpi.unsupported</key>
+		<string>8.0.0</string>
+@EXTRA_LIBS@	</dict>
+	<key>OSBundleRequired</key>
+	<string>Root</string>
+</dict>
+</plist>
