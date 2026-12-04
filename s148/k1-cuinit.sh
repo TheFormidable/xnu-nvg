@@ -63,6 +63,7 @@ P=$X/s146/runs/s148-$T/probe.log
   echo "--- UVM traffic"; grep -E 'nvidia-uvm|NVG_UVM' "$P" 2>/dev/null | cut -c1-300
   echo "--- cuInit"; grep -E 'cuInit|OPTIONAL|RT_PROBE' "$P" 2>/dev/null | cut -c1-300
   echo "--- resources"; grep -E '^(\[[0-9]\] )?RES' "$P" 2>/dev/null | cut -c1-300
+  echo "--- fork-for-exec (NGX updater)"; grep -E "NVG_FORK_EXEC|fork-for-exec" "$P" 2>/dev/null | cut -c1-300
   echo "--- new kernel lines"; diff <(cut -c1-400 "$D/kernel-before.log") <(cut -c1-400 "$D/kernel-after.log") | grep '^>' | tail -40
 } > "$D/summary.txt"
 cat "$D/run.txt" "$D/summary.txt"
