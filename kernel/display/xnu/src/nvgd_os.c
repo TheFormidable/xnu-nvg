@@ -26,6 +26,7 @@
 #include "nvgd_kpi.h"
 #include "nvgd_glue.h"
 #include "nvgd_q.h"
+#include "nvgd_fb.h"
 
 #define NVGD_LOG_PREFIX "nvidia-modeset: "
 
@@ -848,6 +849,7 @@ void nvgd_get_stats(struct nvgd_stats *s)
         s->ref_pool_free = ref_pool.nfree;
         nvxnu_kpi_spin_unlock(ref_pool.lock);
     }
+    s->bar1_live = nvgd_fb_live();
 }
 
 /* --- clients ------------------------------------------------------------------------------------------------
@@ -1029,6 +1031,14 @@ int nvgd_module_start(void)
         goto fail_module_load;
     }
     sema_up(&nvkms_lock);
+    if (nvgd_fb_init() != 0) {
+        sema_down(&nvkms_lock);
+        nvKmsModuleUnload();
+        sema_up(&nvkms_lock);
+        timers_drain_unfired();
+        ret = -NVGD_ENOMEM;
+        goto fail_module_load;
+    }
     started = NV_TRUE;
     return 0;
 
@@ -1044,6 +1054,7 @@ void nvgd_module_stop(void)
 {
     if (!started)
         return;
+    nvgd_fb_fini();
     sema_down(&nvkms_lock);
     nvKmsModuleUnload();
     sema_up(&nvkms_lock);
