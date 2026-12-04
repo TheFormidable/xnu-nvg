@@ -81,7 +81,14 @@ Window n13 (only after the SASS check above, as with every map):
     NVG_AIR2NVVM_SPLICE=state,local,layout AIR2NVVM_VARIANTS=n13l s145/air2nvvm-run.sh n13s 900 --scene-only \
         --frames 600 --snapshot-frames 0,240,599 --reference $PWD/s145/runs/n13s-capture/report.json
 
-Expected: the 45 of n11 plus textureRead, sampleTexel, readTexelInt/Uint, samplerModes, sampleLevel, sampleCompare,
+Window n13 (2026-12-04 03:50Z, 00844c8): guard clean.
+
+| run | result |
+|---|---|
+| n13-n13l (suite) | 45 without FAIL (UNVERIFIED only because of the interposer, 4 unsupported); 72 substitutions, all rc=0. Every heap shader ran ours: storage_texture_write_read, argument_buffer_texture_sampler, texture_array_mipmaps, texture_formats_sampling, sampler_address_lod_compare and cube_and_volume_textures pass, where n12 had 5 FAIL |
+| n13s-n13l (scene) | 334.6 FPS against the driver's 138.8; PSNR 80.69 / 74.03 / 77.42 dB, the same as n11, now with bloom (3) and composite ours; 9 substitutions, rc=0 |
+
+Before the window, the expectation was: the 45 of n11 plus textureRead, sampleTexel, readTexelInt/Uint, samplerModes, sampleLevel, sampleCompare,
 cubeSample, volumeRead and arrayMipOracle without failures. The scene should keep n11's PSNR, now with bloom and
 composite ours.
 

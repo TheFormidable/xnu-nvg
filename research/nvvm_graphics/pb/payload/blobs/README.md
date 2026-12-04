@@ -85,3 +85,15 @@ pb10: the crash and the key. `pb-blob-run.sh pb10 60 w2:200000 w2:200000::1 w2:2
 name, so p1-p4 are copies: p1 = w2, p2 = w2 with P10, p3 = w2, p4 = w3 (our own key) with P10. If p1 crashes again
 and the rest pass, it is the first process of a window; the macOS crash report (~/Library/Logs/DiagnosticReports/
 test_pipeline_binary-*.ips) gives the frame.
+
+pb10 (2026-12-04 03:51Z, guard clean): p1 and p3 PASS, p2 and p4 (both with P10) crashed. It is not the first
+process: every run with P10 crashed. The macOS crash reports put pb9's and pb10's P10 crashes at
+libnvidia-eglcore +0x2ae8d0 (`mov rax, [0x100]; ud2`), which is the driver's trap for a null pointer. P10 asked
+vkGetPipelineKeyKHR about a create info with no shader module, which is invalid usage: the fault was the probe's,
+not the driver's. P10 now asks for the key of inj.comp's own create info (its SPIR-V module).
+
+pb7's w1 crash is a different one, seen once: eglcore +0xc930a1, a loop that copies 32-byte entries into a 0xb8-byte
+stack buffer, with a count that ran past the stack. The same blob passed in pb9 and four times since (w2/p1/p3
+are byte-identical except the hash), so the count did not come from the blob. Open: watch for it again.
+
+pb11: `pb-blob-run.sh pb11 60 p2:200000::1 p4:200000::1` (the key test, now valid).
