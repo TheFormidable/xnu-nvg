@@ -34,6 +34,7 @@ struct vkd {
     PFN_vkCreateBuffer CreateBuffer;
     PFN_vkDestroyBuffer DestroyBuffer;
     PFN_vkGetBufferMemoryRequirements GetBufferMemoryRequirements;
+    PFN_vkGetDeviceBufferMemoryRequirements GetDeviceBufferMemoryRequirements;
     PFN_vkBindBufferMemory BindBufferMemory;
     PFN_vkGetBufferDeviceAddress GetBufferDeviceAddress;
     PFN_vkCreateDescriptorSetLayout CreateDescriptorSetLayout;
@@ -311,7 +312,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
     d->gdpa = d->vk.GetDeviceProcAddr;
     DPA(DestroyDevice); DPA(DeviceWaitIdle); DPA(GetDeviceQueue); DPA(AllocateMemory); DPA(FreeMemory); DPA(MapMemory);
-    DPA(CreateBuffer); DPA(DestroyBuffer); DPA(GetBufferMemoryRequirements); DPA(BindBufferMemory); DPA(GetBufferDeviceAddress);
+    DPA(CreateBuffer); DPA(DestroyBuffer); DPA(GetBufferMemoryRequirements); DPA(GetDeviceBufferMemoryRequirements); DPA(BindBufferMemory); DPA(GetBufferDeviceAddress);
     DPA(CreateDescriptorSetLayout); DPA(DestroyDescriptorSetLayout); DPA(CreatePipelineLayout); DPA(DestroyPipelineLayout);
     DPA(CreateDescriptorPool); DPA(DestroyDescriptorPool); DPA(AllocateDescriptorSets); DPA(UpdateDescriptorSets);
     DPA(DestroyPipeline); DPA(CmdBindPipeline); DPA(CmdBindDescriptorSets); DPA(CmdPushConstants); DPA(CmdDispatch);
@@ -540,6 +541,17 @@ void nvg_buffer_destroy(struct nvg_device *d, struct nvg_buffer *b)
         d->vk.DeviceWaitIdle(d->dev);   /* no memory to park it: release it once the GPU is idle */
         pthread_mutex_lock(&d->mu); buffer_release(d, b); pthread_mutex_unlock(&d->mu);
     }
+}
+
+int nvg_buffer_requirements(struct nvg_device *d, uint64_t length, uint64_t *size, uint64_t *align)
+{
+    if (!length) return -1;
+    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, length, BUFFER_USAGE, VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
+    VkDeviceBufferMemoryRequirements q = { VK_STRUCTURE_TYPE_DEVICE_BUFFER_MEMORY_REQUIREMENTS, NULL, &bi };
+    VkMemoryRequirements2 r = { VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2, NULL, { 0, 0, 0 } };
+    d->vk.GetDeviceBufferMemoryRequirements(d->dev, &q, &r);
+    *size = r.memoryRequirements.size; *align = r.memoryRequirements.alignment;
+    return 0;
 }
 
 struct nvg_buffer_stats nvg_buffer_stats(struct nvg_device *d)

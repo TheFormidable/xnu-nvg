@@ -81,6 +81,8 @@ struct nvg_buffer {
  * argument. Managed is placed as Shared (coherent): didModifyRange and synchronizeResource have nothing to copy. */
 int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, struct nvg_buffer **out);
 void nvg_buffer_destroy(struct nvg_device *d, struct nvg_buffer *b);
+/* What a buffer of this length takes in memory, as the driver says (heapBufferSizeAndAlignWithLength). */
+int nvg_buffer_requirements(struct nvg_device *d, uint64_t length, uint64_t *size, uint64_t *align);
 struct nvg_buffer_stats { uint64_t live, parked, bytes; };
 struct nvg_buffer_stats nvg_buffer_stats(struct nvg_device *d);
 

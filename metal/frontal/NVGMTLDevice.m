@@ -165,6 +165,14 @@ static uint32_t storage_of(MTLResourceOptions o)
     if (r) { NVGMTLLog("newBufferWithLength:%lu failed: %d", (unsigned long)length, r); return nil; }
     return [[NVGMTLBuffer alloc] initWithDevice:self buffer:b options:options];
 }
+- (MTLSizeAndAlign)heapBufferSizeAndAlignWithLength:(NSUInteger)length options:(MTLResourceOptions)options
+{
+    (void)options;
+    uint64_t size = 0, align = 0;
+    MTLSizeAndAlign sa = { 0, 0 };
+    if (!nvg_buffer_requirements(_core, length ? length : 1, &size, &align)) { sa.size = (NSUInteger)size; sa.align = (NSUInteger)align; }
+    return sa;
+}
 - (id<MTLBuffer>)newBufferWithBytes:(const void *)bytes length:(NSUInteger)length options:(MTLResourceOptions)options
 {
     uint32_t st = storage_of(options);

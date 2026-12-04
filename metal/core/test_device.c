@@ -107,6 +107,8 @@ static void device_tests(struct nvg_device *d)
     CHECK(zero);
     struct nvg_buffer_stats st = nvg_buffer_stats(d);
     CHECK(st.live == 4 && st.parked == 0);
+    uint64_t rs = 0, ra = 0;
+    CHECK(nvg_buffer_requirements(d, 1000, &rs, &ra) == 0 && rs >= 1000 && ra && !(ra & (ra - 1)));
     uint32_t *src = in->contents;
     for (uint32_t i = 0; i < 4096; i++) src[i] = i * 7 + 1;
 
