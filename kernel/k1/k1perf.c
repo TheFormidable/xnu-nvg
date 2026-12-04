@@ -10,6 +10,9 @@
  * call (NV2080_CTRL_CMD_CLK_PMUMON_CLK_DOMAINS_GET_SAMPLES: programmed GPC, DRAM and NVD clocks and the active GPC
  * clock). Both are NON_PRIVILEGED and ROUTE_TO_PHYSICAL in 620.70.06. One line per interval in RUN_DIR/perf.log:
  *   PERF t=<s> pstate=P<n>|status=0x<rm> samples=<n> gpc_mhz=<last> active_gpc_mhz=<last> dram_mhz=<last> nvd_mhz=<last>
+ * About once a second, the GSP's own utilization samples (NV2080_CTRL_CMD_PERF_GET_GPUMON_PERFMON_UTIL_SAMPLES_V2,
+ * what its DVFS sees), averaged over the samples newer than the previous read, in percent:
+ *   UTIL t=<s> new=<n> gr=<pct> fb=<pct> nvenc=<pct> nvdec=<pct> nvjpg=<pct> nvofa=<pct>
  * and a summary (min, median, max of the active GPC clock, P-states seen). A value the PMU reports as unsupported
  * prints as "-". Runs as the logged-in user (never root): in the K1 boot over xnvg-v1 (NVGRM), in any other boot over
  * fable-v0 (NullMoth's NVRM), so the same readings can be compared on both kernels. */
@@ -31,6 +34,7 @@
 #include "class/cl2080.h"
 #include "ctrl/ctrl2080/ctrl2080clk.h"
 #include "ctrl/ctrl2080/ctrl2080perf.h"
+#include "ctrl/ctrl2080/ctrl2080gpumon.h"
 #include "nv-ioctl.h"
 #include "nv_escape.h"
 #include "nv-unix-nvos-params-wrappers.h"
@@ -111,6 +115,36 @@ static void mhz(char *buf, size_t size, NvU32 khz) {
     if (khz == NV2080_CTRL_CLK_PMUMON_CLK_DOMAINS_SAMPLE_INVALID) snprintf(buf, size, "-");
     else snprintf(buf, size, "%u", khz / 1000u);
 }
+/* The GSP's utilization ring: the samples newer than *last_ns, averaged; prints one UTIL line. */
+static NV2080_CTRL_PERF_GET_GPUMON_PERFMON_UTIL_SAMPLES_V2_PARAMS util;
+static void util_read(uintptr_t ctl, NvHandle client, NvHandle sub, double t, NvU64 *last_ns, unsigned *failed) {
+    NvU32 status = 0;
+    memset(&util, 0, sizeof util);
+    util.type = NV2080_CTRL_GPUMON_SAMPLE_TYPE_PERFMON_UTIL;
+    util.bufSize = sizeof util.samples;
+    int rc = rm_ctrl(ctl, client, sub, NV2080_CTRL_CMD_PERF_GET_GPUMON_PERFMON_UTIL_SAMPLES_V2, &util, sizeof util,
+                     &status);
+    if (rc || status) {
+        (*failed)++;
+        LOG("UTIL t=%.3f rc=%d/status=0x%x\n", t, rc, status);
+        return;
+    }
+    NvU64 sum[6] = { 0 }, newest = *last_ns;
+    unsigned n = 0;
+    for (unsigned i = 0; i < NV2080_CTRL_PERF_GPUMON_SAMPLE_COUNT_PERFMON_UTIL; i++) {
+        const NV2080_CTRL_PERF_GPUMON_PERFMON_UTIL_SAMPLE *u = &util.samples[i];
+        if (!u->base.timeStamp || u->base.timeStamp <= *last_ns) continue;
+        sum[0] += u->gr.util; sum[1] += u->fb.util; sum[2] += u->nvenc.util;
+        sum[3] += u->nvdec.util; sum[4] += u->nvjpg.util; sum[5] += u->nvofa.util;
+        if (u->base.timeStamp > newest) newest = u->base.timeStamp;
+        n++;
+    }
+    *last_ns = newest;
+    if (!n) { LOG("UTIL t=%.3f new=0\n", t); return; }
+    /* util is percent x 100 */
+    LOG("UTIL t=%.3f new=%u gr=%.1f fb=%.1f nvenc=%.1f nvdec=%.1f nvjpg=%.1f nvofa=%.1f\n", t, n, sum[0] / 100.0 / n,
+        sum[1] / 100.0 / n, sum[2] / 100.0 / n, sum[3] / 100.0 / n, sum[4] / 100.0 / n, sum[5] / 100.0 / n);
+}
 static int cmp_u32(const void *a, const void *b) {
     NvU32 x = *(const NvU32 *)a, y = *(const NvU32 *)b;
     return x < y ? -1 : x > y;
@@ -144,7 +178,9 @@ int main(int argc, char **argv) {
     NvHandle client = 0, dev = 0, sub = 0;
     static NV2080_CTRL_CLK_PMUMON_CLK_DOMAINS_GET_SAMPLES_PARAMS clk;
     static NvU32 active[MAX_TICKS];
-    unsigned n_active = 0, pstate_seen = 0, ticks = 0, pstate_failed = 0, clk_failed = 0;
+    unsigned n_active = 0, pstate_seen = 0, ticks = 0, pstate_failed = 0, clk_failed = 0, util_failed = 0;
+    NvU64 util_last_ns = 0;
+    double util_next = 0;
 
     rc = A->open(&F, 0, &ctl);
     if (!rc) rc = A->open(&F, 1, &gpu);
@@ -196,6 +232,10 @@ int main(int argc, char **argv) {
         else
             LOG("PERF t=%.3f pstate=%s samples=%u gpc_mhz=%s active_gpc_mhz=%s dram_mhz=%s nvd_mhz=%s\n", t, pstr, ns, g,
                 a, d, v);
+        if (t >= util_next) {
+            util_read(ctl, client, sub, t, &util_last_ns, &util_failed);
+            util_next = t + 1.0;
+        }
         struct timespec delay = { .tv_sec = interval_ms / 1000, .tv_nsec = (interval_ms % 1000) * 1000000L };
         nanosleep(&delay, NULL);
     }
@@ -207,12 +247,12 @@ int main(int argc, char **argv) {
         }
     if (n_active) {
         qsort(active, n_active, sizeof active[0], cmp_u32);
-        LOG("SUMMARY ticks %u pstates %s active_gpc_mhz min %u median %u max %u (n=%u) pstate_failed %u clk_failed %u\n",
-            ticks, seen[0] ? seen : "-", active[0], active[n_active / 2], active[n_active - 1], n_active, pstate_failed,
-            clk_failed);
+        LOG("SUMMARY ticks %u pstates %s active_gpc_mhz min %u median %u max %u (n=%u) pstate_failed %u clk_failed %u "
+            "util_failed %u\n", ticks, seen[0] ? seen : "-", active[0], active[n_active / 2], active[n_active - 1], n_active,
+            pstate_failed, clk_failed, util_failed);
     } else {
-        LOG("SUMMARY ticks %u pstates %s active_gpc_mhz - (no PMU clock samples) pstate_failed %u clk_failed %u\n", ticks,
-            seen[0] ? seen : "-", pstate_failed, clk_failed);
+        LOG("SUMMARY ticks %u pstates %s active_gpc_mhz - (no PMU clock samples) pstate_failed %u clk_failed %u "
+            "util_failed %u\n", ticks, seen[0] ? seen : "-", pstate_failed, clk_failed, util_failed);
     }
     failed = pstate_failed == ticks && clk_failed == ticks;
 
