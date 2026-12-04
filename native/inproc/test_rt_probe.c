@@ -30,6 +30,8 @@
 #include <unistd.h>
 #include <sys/sysctl.h>
 #include <libproc.h>
+#include <sys/proc_info.h>
+#include <sys/socket.h>
 #include <mach/mach.h>
 #include "rt_probe_spv.h"
 
@@ -672,7 +674,35 @@ static struct res res_mark(const char *label) {
         struct proc_fdinfo *fi = malloc((size_t)bytes * 2);
         if (fi) {
             bytes = proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, fi, bytes * 2);
-            if (bytes > 0) { r.fds = bytes / (int)PROC_PIDLISTFD_SIZE; r.sockets = 0; for (int i = 0; i < r.fds; i++) if (fi[i].proc_fdtype == PROX_FDTYPE_SOCKET) r.sockets++; }
+            if (bytes > 0) {
+                r.fds = bytes / (int)PROC_PIDLISTFD_SIZE; r.sockets = 0;
+                /* which descriptors appeared or went away since the previous mark: number, kind and path */
+                static struct { int fd; uint32_t type; char what[160]; } prev[512]; static int nprev = -1;
+                static struct { int fd; uint32_t type; char what[160]; } cur[512]; int ncur = 0;
+                for (int i = 0; i < r.fds; i++) {
+                    if (fi[i].proc_fdtype == PROX_FDTYPE_SOCKET) r.sockets++;
+                    if (ncur == 512) continue;
+                    cur[ncur].fd = fi[i].proc_fd; cur[ncur].type = fi[i].proc_fdtype; snprintf(cur[ncur].what, sizeof cur[ncur].what, "-");
+                    if (fi[i].proc_fdtype == PROX_FDTYPE_VNODE) {
+                        struct vnode_fdinfowithpath vi;
+                        if (proc_pidfdinfo(getpid(), fi[i].proc_fd, PROC_PIDFDVNODEPATHINFO, &vi, sizeof vi) == (int)sizeof vi)
+                            snprintf(cur[ncur].what, sizeof cur[ncur].what, "%s", vi.pvip.vip_path);
+                    } else if (fi[i].proc_fdtype == PROX_FDTYPE_SOCKET) {
+                        struct socket_fdinfo si;
+                        if (proc_pidfdinfo(getpid(), fi[i].proc_fd, PROC_PIDFDSOCKETINFO, &si, sizeof si) == (int)sizeof si)
+                            snprintf(cur[ncur].what, sizeof cur[ncur].what, "family=%d type=%d%s%s", si.psi.soi_family, si.psi.soi_type,
+                                     si.psi.soi_family == AF_UNIX ? " path=" : "", si.psi.soi_family == AF_UNIX ? si.psi.soi_proto.pri_un.unsi_addr.ua_sun.sun_path : "");
+                    }
+                    ncur++;
+                }
+                if (nprev >= 0) {
+                    for (int a = 0; a < ncur; a++) { int seen = 0; for (int b = 0; b < nprev; b++) if (prev[b].fd == cur[a].fd && prev[b].type == cur[a].type && !strcmp(prev[b].what, cur[a].what)) seen = 1;
+                        if (!seen) printf("RES_FD %s + fd=%d type=%u %s\n", label, cur[a].fd, cur[a].type, cur[a].what); }
+                    for (int b = 0; b < nprev; b++) { int seen = 0; for (int a = 0; a < ncur; a++) if (prev[b].fd == cur[a].fd && prev[b].type == cur[a].type && !strcmp(prev[b].what, cur[a].what)) seen = 1;
+                        if (!seen) printf("RES_FD %s - fd=%d type=%u %s\n", label, prev[b].fd, prev[b].type, prev[b].what); }
+                }
+                memcpy(prev, cur, sizeof cur[0] * (size_t)ncur); nprev = ncur;
+            }
             free(fi);
         }
     }
