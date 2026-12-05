@@ -218,6 +218,13 @@ static void test_flips(void)
     CHECK(nvga_present_submit(&G, 0, 2, 0, 1) == NVGA_ST_OK && K.flips == 2);
     CHECK(nvga_pres_done(&P, 0, -1) == 0); nvga_present_flip_failed(&G, 0);
     CHECK(P.stats.done_abandoned == 1 && G.heads[0].stats.completed == 1 && G.heads[0].on_screen.surface == 1);
+
+    /* back to the framebuffer's own buffer: refused while a flip is in flight, then nothing of NVGA stays pinned */
+    CHECK(nvga_present_submit(&G, 0, 2, 0, 1) == NVGA_ST_OK && K.flips == 3);
+    CHECK(nvga_present_off(&G, 0) == NVGA_ST_BUSY);
+    nvga_present_vblank(&G, 0);
+    CHECK(G.planes[1].scanout == 1 && G.planes[0].scanout == 0);
+    CHECK(nvga_present_off(&G, 0) == NVGA_ST_OK && G.heads[0].on_screen.state == NVGA_TX_FREE && G.planes[1].scanout == 0);
 }
 
 static void test_flip_wait(void)
