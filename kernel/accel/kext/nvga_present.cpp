@@ -36,7 +36,12 @@ extern "C" {
 #include "nvga_core.h"
 #include "nvga_rm.h"
 #include "nvga_present_core.h"
+// NVKMS's headers (nv_dpy_id.h, nv_common_utils.h through nvgfb_export.h) convert signedness implicitly: theirs, as
+// shipped, so only silenced around the include
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wsign-conversion"
 #include "nvgfb_export.h"
+#pragma clang diagnostic pop
 }
 
 // struct NvKmsKapiPrivImportSemaphoreSurfaceParams of src/nvidia-modeset/kapi/interface/nvkms-kapi-private.h
@@ -384,7 +389,7 @@ static void ps_fb_invalidate(void *ctx, uint32_t gpu_id)
 // ---- the work loop ----
 
 // Without any lock. The table, once NVGFramebuffer opened its device; the device of NVGA's GPU.
-static void ps_bind(void)
+__attribute__((noinline)) static void ps_bind(void)
 {
     if (g_ps.alive || g_ps.need_invalidate || !g_ps.have_table)
         return;
@@ -414,7 +419,7 @@ static void ps_bind(void)
     g_ps.st.last_bind_status = 0;
 }
 
-static void ps_refresh_head(void)
+__attribute__((noinline)) static void ps_refresh_head(void)
 {
     struct nvga_pres_head hd;
     bzero(&hd, sizeof(hd));
@@ -438,7 +443,7 @@ static uint64_t ps_round(uint64_t v, uint64_t a)
 
 // Without any lock: pooled allocations of the sizes planes of the current mode take (BGRA8/RGBA8 and RGBA16F, page
 // rounded, and the exact sizes planes asked for), two of each; pooled ones of other sizes are freed.
-static void ps_pool(void)
+__attribute__((noinline)) static void ps_pool(void)
 {
     if (!g_ps.alive || !g_ps.armed)
         return;
@@ -454,7 +459,7 @@ static void ps_pool(void)
             if (g_ps.want[i])
                 sizes[n++] = g_ps.want[i];
     }
-    struct NvKmsKapiMemory *drop[PS_KM];
+    static struct NvKmsKapiMemory *drop[PS_KM];   // the work loop only (P8: off its stack)
     unsigned nd = 0;
     for (unsigned i = 0; i < PS_KM; i++) {   // pooled sizes no plane of this mode can take
         struct ps_km *k = &g_ps.km[i];
@@ -538,7 +543,7 @@ static bool ps_in_queue(const struct nvga *core, const struct ps_rec *r)
 
 struct ps_import { uint32_t ref, index, h_client, h_surface; uint64_t size; void *ss; };
 
-static void ps_publish(const struct nvga_pres_stats *ps)
+__attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *ps)
 {
     NVGAccelerator *a = g_ps.a;
     OSDictionary *d = a ? OSDictionary::withCapacity(40) : nullptr;
@@ -548,6 +553,18 @@ static void ps_publish(const struct nvga_pres_stats *ps)
     PUT("armed", g_ps.armed); PUT("device", g_ps.alive); PUT("table", g_ps.have_table);
     PUT("head", g_ps.head.head); PUT("width", g_ps.head.width); PUT("height", g_ps.head.height); PUT("head-ok", g_ps.head_ok);
     PUT("pitch-align", g_ps.head.pitch_align); PUT("formats", g_ps.head.formats);
+    PUT("rgb10a2-fourcc", nvga_pres_rgb10a2());
+    {   // P8: the IOSurface FourCCs this head scans out now
+        uint32_t fc[4];
+        const uint32_t nfc = nvga_pres_fourccs(g_ps.head.formats, fc, 4);
+        OSArray *arr = OSArray::withCapacity(4);
+        for (uint32_t i = 0; arr && i < nfc; i++) {
+            const char c[5] = { (char) (fc[i] >> 24), (char) (fc[i] >> 16), (char) (fc[i] >> 8), (char) fc[i], 0 };
+            OSString *str = OSString::withCString(c);
+            if (str) { arr->setObject(str); str->release(); }
+        }
+        if (arr) { d->setObject("scanout-fourccs", arr); arr->release(); }
+    }
     PUT("scan-allocs", ps->scan_allocs); PUT("scan-alloc-failed", ps->scan_alloc_failed); PUT("plain-allocs", ps->plain_allocs);
     PUT("forget-waits", ps->forget_busy); PUT("forget-retried", ps->forget_retried);
     PUT("flips", ps->flips); PUT("flip-waits", ps->flip_waits); PUT("flip-not-scanout", ps->flip_not_scanout);
@@ -576,6 +593,16 @@ static void ps_publish(const struct nvga_pres_stats *ps)
     d->release();
 }
 
+// ps_run's working set: only the work loop runs ps_run (ps_work, ps_timeout), one at a time, so it is kept here and
+// not on the work loop thread's stack (P8)
+static struct {
+    struct nvga_pres_stats snap;
+    struct ps_done dones[PS_RING];
+    struct ps_import imp[PS_IMPORTS];
+    uint32_t refs[PS_IMPORTS], idx[PS_IMPORTS];
+    struct NvKmsKapiMemory *fg[PS_KM];
+} g_run;
+
 static void ps_run(void)
 {
     NVGAccelerator *a = g_ps.a;
@@ -585,7 +612,7 @@ static void ps_run(void)
     // a wake-up after this read moves rm->gen: looked at once on_gen is set, so none is lost (see the end)
     const uint32_t gen0 = g_ps.rm ? __atomic_load_n(&g_ps.rm->gen, __ATOMIC_ACQUIRE) : 0;
     __atomic_store_n(&g_ps.on_gen, 0u, __ATOMIC_RELEASE);
-    struct nvga_pres_stats snap;
+    struct nvga_pres_stats &snap = g_run.snap;
     bzero(&snap, sizeof(snap));
     for (unsigned pass = 0; pass < 4; pass++) {
         g_ps.st.passes++;
@@ -604,13 +631,13 @@ static void ps_run(void)
         ps_refresh_head();
 
         // under the family's lock: NVGFramebuffer's answers, retried frees, the queues, finished transactions
-        struct ps_done dones[PS_RING];
+        struct ps_done *const dones = g_run.dones;
         unsigned nd = 0;
         IOLockLock(g_ps.lock);
         while (g_ps.ring_r != g_ps.ring_w)
             dones[nd++] = g_ps.ring[g_ps.ring_r++ % PS_RING];
         IOLockUnlock(g_ps.lock);
-        struct ps_import imp[PS_IMPORTS];
+        struct ps_import *const imp = g_run.imp;
         unsigned ni = 0;
         if (g_ps.attached && nvgak::fam_lock(a)) {
             struct nvga *core = nvgak::a4_core(a);
@@ -638,7 +665,7 @@ static void ps_run(void)
                 nvga_pres_reap(&g_ps.pres);
                 for (uint32_t h = 0; h < NVGA_MAX_HEADS; h++)
                     nvga_present_tick(core, h);
-                uint32_t refs[PS_IMPORTS], idx[PS_IMPORTS];
+                uint32_t *const refs = g_run.refs, *const idx = g_run.idx;
                 const uint32_t n = g_ps.alive ? nvga_pres_imports_to_do(&g_ps.pres, refs, idx, PS_IMPORTS) : 0;
                 for (uint32_t i = 0; i < n; i++) {
                     const uint32_t slot = refs[i] - 1;   // nvga_rm: sem_ref = slot + 1
@@ -697,7 +724,7 @@ static void ps_run(void)
                 more = true;
             }
         }
-        struct NvKmsKapiMemory *fg[PS_KM];
+        struct NvKmsKapiMemory **const fg = g_run.fg;
         unsigned nf = 0;
         IOLockLock(g_ps.lock);
         for (unsigned i = 0; i < PS_KM; i++)
@@ -978,10 +1005,10 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
     OSObject *surf = nvga_txn_surface(txn, 0, 0);
     if (!surf) {
         s->no_surface++;
-        return kIOReturnUnsupported;   // nothing to scan out (or a layer NVGA does not handle): the family's answer
+        return (nvga_ret_t) kIOReturnUnsupported;   // nothing to scan out (or a layer NVGA does not handle): the family's answer
     }
     if (!nvgak::fam_lock(a))
-        return kIOReturnNotReady;
+        return (nvga_ret_t) kIOReturnNotReady;
     unsigned slot = PS_RECS;
     IOLockLock(g_ps.lock);
     for (unsigned j = 0; j < PS_RECS && slot == PS_RECS; j++)
@@ -991,7 +1018,7 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
     if (slot == PS_RECS) {
         nvgak::fam_unlock(a);
         s->full++;
-        return kIOReturnNotReady;
+        return (nvga_ret_t) kIOReturnNotReady;
     }
     struct ps_rec rec;
     bzero(&rec, sizeof(rec));
@@ -1006,7 +1033,7 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
     nvgak::fam_unlock(a);
     if (st != NVGA_ST_OK) {
         s->refused++;
-        return st == NVGA_ST_LIMIT ? kIOReturnNotReady : kIOReturnUnsupported;
+        return (nvga_ret_t) (st == NVGA_ST_LIMIT ? kIOReturnNotReady : kIOReturnUnsupported);
     }
     s->ours++;
     ps_kick();
@@ -1255,13 +1282,44 @@ IOReturn nvgak::present_call(NVGAccelerator *a, task *owner, uint32_t selector, 
     return kIOReturnSuccess;
 }
 
+// P8: {"nvga-present": {"rgb10a2-fourcc": n, "armed": bool}}: the FourCC of RGB10A2 surfaces (0 forgets it), and
+// optionally arming as with a bare bool. n is a number or a four-character string.
+static IOReturn ps_set_dict(NVGAccelerator *a, OSDictionary *dict)
+{
+    OSObject *o = dict->getObject("rgb10a2-fourcc");
+    if (o) {
+        uint32_t fc = 0;
+        if (OSNumber *n = OSDynamicCast(OSNumber, o))
+            fc = n->unsigned32BitValue();
+        else if (OSString *str = OSDynamicCast(OSString, o)) {
+            if (str->getLength() != 4)
+                return kIOReturnBadArgument;
+            const char *c = str->getCStringNoCopy();
+            fc = (uint32_t) (uint8_t) c[0] << 24 | (uint32_t) (uint8_t) c[1] << 16 | (uint32_t) (uint8_t) c[2] << 8 | (uint8_t) c[3];
+        } else
+            return kIOReturnBadArgument;
+        if (nvga_pres_set_rgb10a2(fc) != NVGA_ST_OK)
+            return kIOReturnBadArgument;
+        IOLog("NVGA: P8: RGB10A2 = FourCC 0x%08x\n", fc);
+    }
+    OSBoolean *arm = OSDynamicCast(OSBoolean, dict->getObject("armed"));
+    if (arm)
+        return nvgak::present_set_property(a, arm);
+    g_ps.published_ns = 0;   // the next pass publishes it
+    ps_kick();
+    return kIOReturnSuccess;
+}
+
 IOReturn nvgak::present_set_property(NVGAccelerator *a, OSObject *value)
 {
     OSBoolean *arm = OSDynamicCast(OSBoolean, value);
-    if (!arm)
+    OSDictionary *dict = arm ? nullptr : OSDynamicCast(OSDictionary, value);
+    if (!arm && !dict)
         return kIOReturnBadArgument;
     if (IOUserClient::clientHasPrivilege(current_task(), kIOClientPrivilegeAdministrator) != kIOReturnSuccess)
         return kIOReturnNotPrivileged;
+    if (dict)
+        return ps_set_dict(a, dict);
     if (!ps_setup(a))
         return kIOReturnNoMemory;
     if (arm->isTrue()) {
