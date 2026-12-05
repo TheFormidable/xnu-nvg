@@ -26,7 +26,20 @@ struct nvga_plane_desc {
     uint64_t bytes;                                /* the plane's allocation, page rounded                              */
     uint32_t layout;                               /* enum nvga_layout; v1 shares NVGA_LAYOUT_PITCH only (NVGA-D6)      */
     uint32_t cpu_cacheable;                        /* the IOSurface asked for a cacheable CPU mapping                   */
+    uint64_t vram_min;                             /* video memory to allocate at least (0: bytes): see nvga_vram_min   */
 };
+
+/* NVGA 0.5.9 (15th K1, G4): the ICD imports a linear image with its own layout, rows aligned to 128 bytes and the
+ * height rounded up to 128 rows (1920x1080 BGRA: 7680 x 1152 = 8847360 bytes), and refuses video memory smaller than
+ * that. The copies keep the IOSurface's bytes; only the allocation (and so the grant's size) grows. */
+#define NVGA_DRV_PITCH_ALIGN 128u
+#define NVGA_DRV_ROWS_ALIGN  128u
+static inline uint64_t nvga_vram_min(uint32_t bytes_per_row, uint32_t height)
+{
+    const uint64_t pitch = ((uint64_t) bytes_per_row + NVGA_DRV_PITCH_ALIGN - 1) & ~(uint64_t) (NVGA_DRV_PITCH_ALIGN - 1);
+    const uint64_t rows = ((uint64_t) height + NVGA_DRV_ROWS_ALIGN - 1) & ~(uint64_t) (NVGA_DRV_ROWS_ALIGN - 1);
+    return (pitch * rows + 0xffffull) & ~0xffffull;
+}
 
 /* The backend. Every function returns 0 or an enum nvga_status. ctx is the backend's own. */
 struct nvga_backend {
