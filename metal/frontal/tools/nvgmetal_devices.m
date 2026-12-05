@@ -54,8 +54,8 @@ static void accelerators(void)
     }
     io_service_t s; unsigned n = 0;
     while ((s = IOIteratorNext(it))) {
-        io_name_t cls = ""; uint64_t id = 0;
-        IOObjectGetClass(s, cls); IORegistryEntryGetRegistryEntryID(s, &id);
+        io_name_t cls = ""; uint64_t rid = 0;
+        IOObjectGetClass(s, cls); IORegistryEntryGetRegistryEntryID(s, &rid);
         CFTypeRef pn = IORegistryEntryCreateCFProperty(s, CFSTR("MetalPluginName"), kCFAllocatorDefault, 0);
         CFTypeRef pc = IORegistryEntryCreateCFProperty(s, CFSTR("MetalPluginClassName"), kCFAllocatorDefault, 0);
         printf("accelerator %u: %s registry id 0x%llx MetalPluginName %s MetalPluginClassName %s\n", n++, cls,
