@@ -8,10 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifndef NVG_EXT_ICB
-#define NVG_EXT_ICB 6   /* the package's per-command-buffer slot (nvg_device_internal.h: NVG_EXT_SLOTS = 8) */
-#endif
-
 static uint32_t stage_slots(const struct nvg_icb *icb, uint32_t s) { return s < 2 ? icb->nbind[s] : 0; }
 static struct nvg_icb_bind *binds(const struct nvg_icb *icb, uint32_t i, uint32_t s)
 {
