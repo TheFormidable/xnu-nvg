@@ -3,12 +3,8 @@
  * out (rm_kernel_rmapi_op), in the caller's thread, the way NVKMS calls the RM (nvkms-rmapi-dgpu.c); the allocation
  * attributes follow NVKMS KAPI's offscreen video memory (nvkms-kapi.c, nvKmsKapiAllocateVideoMemory).
  */
-#include "nvga_rm.h"
+#include "nvga_rm_int.h"
 
-#include "nvtypes.h"
-#include "nvstatus.h"
-#include "nvos.h"
-#include "nvmisc.h"
 #include "rs_access.h"
 #include "class/cl0000.h"
 #include "class/cl0040.h"
@@ -20,72 +16,10 @@
 #include "ctrl/ctrl0000/ctrl0000unix.h"
 #include "ctrl/ctrl00da.h"
 #include "ctrl/ctrl2080/ctrl2080fb.h"
-#include "nv-kernel-rmapi-ops.h"
-#include "nv-modeset-interface.h"
 
 _Static_assert(sizeof(nvidia_modeset_rm_ops_t) <= sizeof(((struct nvga_rm *)0)->rm_ops), "rm_ops storage");
 
-#define NVGA_RM_HEAP_OWNER 0x4e564741u   /* 'NVGA': the heap owner id of NVGA's allocations */
 #define NVGA_RM_VERSION    "620.70.06"
-
-static nvidia_modeset_rm_ops_t *ops_of(struct nvga_rm *rm) { return (nvidia_modeset_rm_ops_t *) (void *) rm->rm_ops; }
-
-static void zero(void *p, unsigned long n)
-{
-    volatile unsigned char *b = p;   /* volatile: never turned into a call the kext would have to define */
-    while (n--) *b++ = 0;
-}
-
-static void lg(struct nvga_rm *rm, const char *what, uint64_t a, uint64_t b)
-{
-    if (rm->sys.log)
-        rm->sys.log(rm->sys.ctx, what, a, b);
-}
-
-static void call(struct nvga_rm *rm, nvidia_kernel_rmapi_ops_t *o)
-{
-    ops_of(rm)->op(rm->sp, o);
-}
-
-static uint32_t rm_alloc(struct nvga_rm *rm, uint32_t parent, uint32_t obj, uint32_t cls, void *params)
-{
-    nvidia_kernel_rmapi_ops_t o;
-    zero(&o, sizeof o);
-    o.op = NV04_ALLOC;
-    o.params.alloc.hRoot = rm->h_client;
-    o.params.alloc.hObjectParent = parent;
-    o.params.alloc.hObjectNew = obj;
-    o.params.alloc.hClass = cls;
-    o.params.alloc.pAllocParms = NV_PTR_TO_NvP64(params);
-    call(rm, &o);
-    return o.params.alloc.status;
-}
-
-static uint32_t rm_free(struct nvga_rm *rm, uint32_t parent, uint32_t obj)
-{
-    nvidia_kernel_rmapi_ops_t o;
-    zero(&o, sizeof o);
-    o.op = NV01_FREE;
-    o.params.free.hRoot = rm->h_client;
-    o.params.free.hObjectParent = parent;
-    o.params.free.hObjectOld = obj;
-    call(rm, &o);
-    return o.params.free.status;
-}
-
-static uint32_t rm_control(struct nvga_rm *rm, uint32_t obj, uint32_t cmd, void *params, uint32_t size)
-{
-    nvidia_kernel_rmapi_ops_t o;
-    zero(&o, sizeof o);
-    o.op = NV04_CONTROL;
-    o.params.control.hClient = rm->h_client;
-    o.params.control.hObject = obj;
-    o.params.control.cmd = cmd;
-    o.params.control.params = NV_PTR_TO_NvP64(params);
-    o.params.control.paramsSize = size;
-    call(rm, &o);
-    return o.params.control.status;
-}
 
 static struct nvga_rm_mem *mem_of(struct nvga_rm *rm, uint32_t h)
 {
@@ -93,16 +27,6 @@ static struct nvga_rm_mem *mem_of(struct nvga_rm *rm, uint32_t h)
         if (h && rm->mem[i].handle == h)
             return &rm->mem[i];
     return 0;
-}
-
-static uint32_t new_handle(struct nvga_rm *rm)
-{
-    /* 0x4e47xxxx: NVGA's objects under its own client; the RM refuses a handle already in use, so a wrap that
-     * reached a live one fails cleanly, never aliases */
-    uint32_t h = 0x4e470000u | (rm->next_handle++ & 0xffffu);
-    if ((h & 0xffffu) == 0)
-        h = 0x4e470000u | (rm->next_handle++ & 0xffffu);
-    return h;
 }
 
 /* ---- the nvga_backend entries ---- */
@@ -119,7 +43,7 @@ static uint32_t be_vram_alloc(void *ctx, uint64_t bytes, uint32_t layout, uint32
     if (layout != NVGA_LAYOUT_PITCH)
         return NV_ERR_NOT_SUPPORTED;                 /* NVGA-D6: v1 shares pitch-linear only */
     NV_MEMORY_ALLOCATION_PARAMS p;
-    zero(&p, sizeof p);
+    nvga_zero(&p, sizeof p);
     p.owner = NVGA_RM_HEAP_OWNER;
     p.type = NVOS32_TYPE_IMAGE;
     p.flags = NVOS32_ALLOC_FLAGS_NO_SCANOUT | NVOS32_ALLOC_FLAGS_FORCE_MEM_GROWS_UP;
@@ -127,11 +51,11 @@ static uint32_t be_vram_alloc(void *ctx, uint64_t bytes, uint32_t layout, uint32
     p.attr = DRF_DEF(OS32, _ATTR, _FORMAT, _PITCH) | DRF_DEF(OS32, _ATTR, _LOCATION, _VIDMEM) |
              DRF_DEF(OS32, _ATTR, _PHYSICALITY, _NONCONTIGUOUS);
     p.attr2 = DRF_DEF(OS32, _ATTR2, _GPU_CACHEABLE, _NO);
-    uint32_t h = new_handle(rm);
-    uint32_t st = rm_alloc(rm, rm->h_device, h, NV01_MEMORY_LOCAL_USER, &p);
+    uint32_t h = nvga_new_handle(rm);
+    uint32_t st = nvga_rm_alloc(rm, rm->h_device, h, NV01_MEMORY_LOCAL_USER, &p);
     rm->last_status = st;
     if (st != NV_OK) {
-        lg(rm, "vram_alloc failed", bytes, st);
+        nvga_lg(rm, "vram_alloc failed", bytes, st);
         return st;
     }
     slot->handle = h;
@@ -154,17 +78,17 @@ uint32_t nvga_rm_adopt(struct nvga_rm *rm, uint32_t h_client_src, uint32_t h_src
     if (!slot)
         return NV_ERR_INSUFFICIENT_RESOURCES;
     nvidia_kernel_rmapi_ops_t d;
-    zero(&d, sizeof d);
+    nvga_zero(&d, sizeof d);
     d.op = NV04_DUP_OBJECT;
     d.params.dupObject.hClient = rm->h_client;
     d.params.dupObject.hParent = rm->h_device;
-    d.params.dupObject.hObject = new_handle(rm);
+    d.params.dupObject.hObject = nvga_new_handle(rm);
     d.params.dupObject.hClientSrc = h_client_src;
     d.params.dupObject.hObjectSrc = h_src;
-    call(rm, &d);
+    nvga_call(rm, &d);
     rm->last_status = d.params.dupObject.status;
     if (d.params.dupObject.status != NV_OK) {
-        lg(rm, "adopt (dup) failed", ((uint64_t) h_client_src << 32) | h_src, d.params.dupObject.status);
+        nvga_lg(rm, "adopt (dup) failed", ((uint64_t) h_client_src << 32) | h_src, d.params.dupObject.status);
         return d.params.dupObject.status;
     }
     slot->handle = d.params.dupObject.hObject;
@@ -178,12 +102,13 @@ static void be_vram_free(void *ctx, uint32_t rm_memory)
     struct nvga_rm *rm = ctx;
     struct nvga_rm_mem *m = mem_of(rm, rm_memory);
     if (!m) {
-        lg(rm, "vram_free of an unknown handle", rm_memory, 0);
+        nvga_lg(rm, "vram_free of an unknown handle", rm_memory, 0);
         return;
     }
-    uint32_t st = rm_free(rm, rm->h_device, rm_memory);
+    nvga_ce_forget_mem(rm, m);                       /* its copy-engine mapping goes first */
+    uint32_t st = nvga_rm_free(rm, rm->h_device, rm_memory);
     if (st != NV_OK)
-        lg(rm, "vram_free failed", rm_memory, st);   /* the slot is kept: the object may still exist */
+        nvga_lg(rm, "vram_free failed", rm_memory, st);   /* the slot is kept: the object may still exist */
     else
         m->handle = 0, m->bytes = 0;
 }
@@ -194,7 +119,7 @@ static uint32_t be_share(void *ctx, uint32_t rm_memory, uint32_t client, int gra
     if (!mem_of(rm, rm_memory))
         return NV_ERR_INVALID_OBJECT_HANDLE;
     nvidia_kernel_rmapi_ops_t o;
-    zero(&o, sizeof o);
+    nvga_zero(&o, sizeof o);
     o.op = NV04_SHARE;
     o.params.share.hClient = rm->h_client;
     o.params.share.hObject = rm_memory;
@@ -202,10 +127,10 @@ static uint32_t be_share(void *ctx, uint32_t rm_memory, uint32_t client, int gra
     o.params.share.sharePolicy.type = RS_SHARE_TYPE_CLIENT;
     o.params.share.sharePolicy.action = grant ? 0 : RS_SHARE_ACTION_FLAG_REVOKE;
     RS_ACCESS_MASK_ADD(&o.params.share.sharePolicy.accessMask, RS_ACCESS_DUP_OBJECT);
-    call(rm, &o);
+    nvga_call(rm, &o);
     rm->last_status = o.params.share.status;
     if (o.params.share.status != NV_OK)
-        lg(rm, grant ? "share failed" : "revoke failed", rm_memory, o.params.share.status);
+        nvga_lg(rm, grant ? "share failed" : "revoke failed", rm_memory, o.params.share.status);
     return o.params.share.status;
 }
 
@@ -241,29 +166,27 @@ static uint32_t be_export_fd(void *ctx, uint32_t rm_memory, int32_t fd)
     if (!mem_of(rm, rm_memory) || fd < 0)
         return NV_ERR_INVALID_ARGUMENT;
     NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TO_FD_PARAMS p;
-    zero(&p, sizeof p);
+    nvga_zero(&p, sizeof p);
     p.fd = fd;
     p.object.type = NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TYPE_RM;
     p.object.data.rmObject.hDevice = rm->h_device;
     p.object.data.rmObject.hParent = rm->h_device;
     p.object.data.rmObject.hObject = rm_memory;
-    uint32_t st = rm_control(rm, rm->h_client, NV0000_CTRL_CMD_OS_UNIX_EXPORT_OBJECT_TO_FD, &p, sizeof p);
+    uint32_t st = nvga_rm_control(rm, rm->h_client, NV0000_CTRL_CMD_OS_UNIX_EXPORT_OBJECT_TO_FD, &p, sizeof p);
     rm->last_status = st;
     if (st != NV_OK)
-        lg(rm, "export to fd failed", ((uint64_t) (uint32_t) fd << 32) | rm_memory, st);
+        nvga_lg(rm, "export to fd failed", ((uint64_t) (uint32_t) fd << 32) | rm_memory, st);
     return st;
 }
 
-static uint32_t be_copy(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint64_t bytes, int to_vram)
+/* A3: page-on/off through short-lived BAR1 windows, the CPU copying (1.3 GB/s write, 9 MiB/s read on the RTX 5050:
+ * NVGA-A3-rm.md §7). */
+static uint32_t bar1_copy(struct nvga_rm *rm, uint32_t rm_memory, uint64_t sys_cookie, uint64_t bytes, int to_vram)
 {
-    struct nvga_rm *rm = ctx;
-    struct nvga_rm_mem *m = mem_of(rm, rm_memory);
-    if (!m || bytes > m->bytes || !rm->sys.copy)
-        return NV_ERR_INVALID_ARGUMENT;
     for (uint64_t off = 0; off < bytes; off += NVGA_RM_CHUNK) {
         uint64_t n = bytes - off < NVGA_RM_CHUNK ? bytes - off : NVGA_RM_CHUNK;
         nvidia_kernel_rmapi_ops_t o;
-        zero(&o, sizeof o);
+        nvga_zero(&o, sizeof o);
         o.op = NV04_MAP_MEMORY;
         o.params.mapMemory.hClient = rm->h_client;
         o.params.mapMemory.hDevice = rm->h_subdevice;
@@ -271,28 +194,50 @@ static uint32_t be_copy(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint
         o.params.mapMemory.offset = off;
         o.params.mapMemory.length = n;
         o.params.mapMemory.flags = DRF_DEF(OS33, _FLAGS, _ACCESS, _READ_WRITE);
-        call(rm, &o);
+        nvga_call(rm, &o);
         if (o.params.mapMemory.status != NV_OK) {
             rm->last_status = o.params.mapMemory.status;
-            lg(rm, "BAR1 map failed", off, o.params.mapMemory.status);
+            nvga_lg(rm, "BAR1 map failed", off, o.params.mapMemory.status);
             return o.params.mapMemory.status;
         }
         volatile void *va = NvP64_VALUE(o.params.mapMemory.pLinearAddress);
         uint32_t cst = rm->sys.copy(rm->sys.ctx, sys_cookie, off, va, n, to_vram);
         nvidia_kernel_rmapi_ops_t u;
-        zero(&u, sizeof u);
+        nvga_zero(&u, sizeof u);
         u.op = NV04_UNMAP_MEMORY;
         u.params.unmapMemory.hClient = rm->h_client;
         u.params.unmapMemory.hDevice = rm->h_subdevice;
         u.params.unmapMemory.hMemory = rm_memory;
         u.params.unmapMemory.pLinearAddress = o.params.mapMemory.pLinearAddress;
-        call(rm, &u);
+        nvga_call(rm, &u);
         if (u.params.unmapMemory.status != NV_OK)
-            lg(rm, "BAR1 unmap failed", off, u.params.unmapMemory.status);
+            nvga_lg(rm, "BAR1 unmap failed", off, u.params.unmapMemory.status);
         if (cst)
             return NV_ERR_OPERATING_SYSTEM;
     }
     return NV_OK;
+}
+
+/* A4 (D-A12): the copy engine first (nvga_ce.c), BAR1 when it is not up or in mode NVGA_COPY_BAR1. */
+static uint32_t be_copy(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint64_t bytes, int to_vram)
+{
+    struct nvga_rm *rm = ctx;
+    struct nvga_rm_mem *m = mem_of(rm, rm_memory);
+    if (!m || bytes > m->bytes || !rm->sys.copy)
+        return NV_ERR_INVALID_ARGUMENT;
+    if (rm->ce.mode != NVGA_COPY_BAR1) {
+        uint32_t st = nvga_ce_copy(rm, m, sys_cookie, bytes, to_vram);
+        if (st != NVGA_CE_USE_BAR1)
+            return st;
+    }
+    const uint64_t t0 = rm->sys.now_ns ? rm->sys.now_ns(rm->sys.ctx) : 0;
+    uint32_t st = bar1_copy(rm, rm_memory, sys_cookie, bytes, to_vram);
+    if (st == NV_OK) {
+        rm->ce.st.bar1_bytes += bytes;
+        rm->ce.st.bar1_ns += (rm->sys.now_ns ? rm->sys.now_ns(rm->sys.ctx) : 0) - t0;
+        rm->ce.st.bar1_copies++;
+    }
+    return st;
 }
 
 /* Kernel mapping of the page that holds byte `at` of memory h (allocated under the device), as KAPI maps semaphore
@@ -300,14 +245,14 @@ static uint32_t be_copy(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint
 static uint32_t map_page(struct nvga_rm *rm, uint32_t h, uint64_t at, uint64_t *map, uint32_t *off)
 {
     nvidia_kernel_rmapi_ops_t o;
-    zero(&o, sizeof o);
+    nvga_zero(&o, sizeof o);
     o.op = NV04_MAP_MEMORY;
     o.params.mapMemory.hClient = rm->h_client;
     o.params.mapMemory.hDevice = rm->h_device;
     o.params.mapMemory.hMemory = h;
     o.params.mapMemory.offset = at & ~0xfffull;
     o.params.mapMemory.length = 0x1000;
-    call(rm, &o);
+    nvga_call(rm, &o);
     if (o.params.mapMemory.status != NV_OK)
         return o.params.mapMemory.status;
     *map = (uint64_t) (uintptr_t) NvP64_VALUE(o.params.mapMemory.pLinearAddress);
@@ -318,15 +263,15 @@ static uint32_t map_page(struct nvga_rm *rm, uint32_t h, uint64_t at, uint64_t *
 static void unmap_page(struct nvga_rm *rm, uint32_t h, uint64_t map)
 {
     nvidia_kernel_rmapi_ops_t u;
-    zero(&u, sizeof u);
+    nvga_zero(&u, sizeof u);
     u.op = NV04_UNMAP_MEMORY;
     u.params.unmapMemory.hClient = rm->h_client;
     u.params.unmapMemory.hDevice = rm->h_device;
     u.params.unmapMemory.hMemory = h;
     u.params.unmapMemory.pLinearAddress = NV_PTR_TO_NvP64((void *) (uintptr_t) map);
-    call(rm, &u);
+    nvga_call(rm, &u);
     if (u.params.unmapMemory.status != NV_OK)
-        lg(rm, "semaphore unmap failed", h, u.params.unmapMemory.status);
+        nvga_lg(rm, "semaphore unmap failed", h, u.params.unmapMemory.status);
 }
 
 static void sem_release(struct nvga_rm *rm, struct nvga_rm_sem *e)
@@ -337,12 +282,15 @@ static void sem_release(struct nvga_rm *rm, struct nvga_rm_sem *e)
         unmap_page(rm, e->h_mem, e->map);
     /* REF_MEMORY duplicated the memories under the device (nvKmsKapiFreeSemaphoreSurface frees them there) */
     if (e->h_max && e->h_max != e->h_mem)
-        rm_free(rm, rm->h_device, e->h_max);
+        nvga_rm_free(rm, rm->h_device, e->h_max);
     if (e->h_mem)
-        rm_free(rm, rm->h_device, e->h_mem);
-    if (e->h_surface)
-        rm_free(rm, rm->h_subdevice, e->h_surface);
-    zero(e, sizeof *e);
+        nvga_rm_free(rm, rm->h_device, e->h_mem);
+    if (e->h_surface) {
+        nvga_rm_waiters_drop(rm, e->h_surface, 0);
+        nvga_rm_free(rm, rm->h_subdevice, e->h_surface);
+        nvga_rm_waiters_drop(rm, e->h_surface, 1);
+    }
+    nvga_zero(e, sizeof *e);
 }
 
 static struct nvga_rm_sem *sem_slot(struct nvga_rm *rm, uint32_t *slot)
@@ -365,10 +313,10 @@ static struct nvga_rm_sem *sem_same(struct nvga_rm *rm, const struct nvga_rm_sem
         if (o == e || !o->refs || o->index != index || !o->h_mem)
             continue;
         NV0000_CTRL_CLIENT_OBJECTS_ARE_DUPLICATES_PARAMS q;
-        zero(&q, sizeof q);
+        nvga_zero(&q, sizeof q);
         q.hObject1 = o->h_mem;
         q.hObject2 = e->h_mem;
-        if (rm_control(rm, rm->h_client, NV0000_CTRL_CMD_CLIENT_OBJECTS_ARE_DUPLICATES, &q, sizeof q) == NV_OK &&
+        if (nvga_rm_control(rm, rm->h_client, NV0000_CTRL_CMD_CLIENT_OBJECTS_ARE_DUPLICATES, &q, sizeof q) == NV_OK &&
             q.bDuplicates)
             return o;
     }
@@ -382,8 +330,8 @@ static struct nvga_rm_sem *sem_same(struct nvga_rm *rm, const struct nvga_rm_sem
 static uint32_t sem_attach(struct nvga_rm *rm, struct nvga_rm_sem *e, uint32_t slot, uint32_t index, uint32_t *sem_ref)
 {
     NV_SEMAPHORE_SURFACE_CTRL_REF_MEMORY_PARAMS ref;
-    zero(&ref, sizeof ref);
-    uint32_t st = rm_control(rm, e->h_surface, NV_SEMAPHORE_SURFACE_CTRL_CMD_REF_MEMORY, &ref, sizeof ref);
+    nvga_zero(&ref, sizeof ref);
+    uint32_t st = nvga_rm_control(rm, e->h_surface, NV_SEMAPHORE_SURFACE_CTRL_CMD_REF_MEMORY, &ref, sizeof ref);
     if (st == NV_OK) {
         e->h_mem = ref.hSemaphoreMem;
         e->h_max = ref.hMaxSubmittedMem;
@@ -401,7 +349,7 @@ static uint32_t sem_attach(struct nvga_rm *rm, struct nvga_rm_sem *e, uint32_t s
     }
     if (st != NV_OK) {
         rm->last_status = st;
-        lg(rm, "semaphore surface ref/map failed", e->h_surface, st);
+        nvga_lg(rm, "semaphore surface ref/map failed", e->h_surface, st);
         sem_release(rm, e);
         return st;
     }
@@ -422,18 +370,18 @@ static uint32_t be_sem_ref(void *ctx, uint32_t client, uint32_t object, uint32_t
         return NV_ERR_INSUFFICIENT_RESOURCES;
 
     nvidia_kernel_rmapi_ops_t d;                     /* a kernel client may DUP any client's object (rs_client.c) */
-    zero(&d, sizeof d);
+    nvga_zero(&d, sizeof d);
     d.op = NV04_DUP_OBJECT;
     d.params.dupObject.hClient = rm->h_client;
     d.params.dupObject.hParent = rm->h_subdevice;
-    d.params.dupObject.hObject = new_handle(rm);
+    d.params.dupObject.hObject = nvga_new_handle(rm);
     d.params.dupObject.hClientSrc = client;
     d.params.dupObject.hObjectSrc = object;
-    call(rm, &d);
+    nvga_call(rm, &d);
     uint32_t st = d.params.dupObject.status;
     if (st != NV_OK) {
         rm->last_status = st;
-        lg(rm, "semaphore surface dup failed", ((uint64_t) client << 32) | object, st);
+        nvga_lg(rm, "semaphore surface dup failed", ((uint64_t) client << 32) | object, st);
         return st;
     }
     e->h_surface = d.params.dupObject.hObject;
@@ -455,30 +403,30 @@ static uint32_t be_sem_ref_fd(void *ctx, int32_t fd, uint32_t index, uint32_t *s
         return NV_ERR_INSUFFICIENT_RESOURCES;
 
     NV0000_CTRL_OS_UNIX_IMPORT_OBJECT_FROM_FD_PARAMS imp;
-    zero(&imp, sizeof imp);
+    nvga_zero(&imp, sizeof imp);
     imp.fd = fd;
     imp.object.type = NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TYPE_RM;
     imp.object.data.rmObject.hDevice = rm->h_device;
     imp.object.data.rmObject.hParent = rm->h_subdevice;
-    imp.object.data.rmObject.hObject = new_handle(rm);
-    uint32_t st = rm_control(rm, rm->h_client, NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD, &imp, sizeof imp);
+    imp.object.data.rmObject.hObject = nvga_new_handle(rm);
+    uint32_t st = nvga_rm_control(rm, rm->h_client, NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD, &imp, sizeof imp);
     if (st != NV_OK) {
         rm->last_status = st;
-        lg(rm, "timeline import from fd failed", (uint32_t) fd, st);
+        nvga_lg(rm, "timeline import from fd failed", (uint32_t) fd, st);
         return st;
     }
     const uint32_t h = imp.object.data.rmObject.hObject;
     NV0000_CTRL_CLIENT_GET_HANDLE_INFO_PARAMS info;
-    zero(&info, sizeof info);
+    nvga_zero(&info, sizeof info);
     info.hObject = h;
     info.index = NV0000_CTRL_CMD_CLIENT_GET_HANDLE_INFO_INDEX_CLASSID;
-    st = rm_control(rm, rm->h_client, NV0000_CTRL_CMD_CLIENT_GET_HANDLE_INFO, &info, sizeof info);
+    st = nvga_rm_control(rm, rm->h_client, NV0000_CTRL_CMD_CLIENT_GET_HANDLE_INFO, &info, sizeof info);
     if (st != NV_OK || info.data.iResult != NV_SEMAPHORE_SURFACE) {
         /* what the ICD exports for a timeline is still to be measured: the class it was goes to the log */
-        lg(rm, "imported timeline is not a semaphore surface (class)", h, st != NV_OK ? st : info.data.iResult);
+        nvga_lg(rm, "imported timeline is not a semaphore surface (class)", h, st != NV_OK ? st : info.data.iResult);
         if (st != NV_OK)
             rm->last_status = st;
-        rm_free(rm, rm->h_subdevice, h);
+        nvga_rm_free(rm, rm->h_subdevice, h);
         return st != NV_OK ? st : NVGA_ST_UNSUPPORTED;
     }
     e->h_surface = h;
@@ -490,18 +438,7 @@ static uint32_t be_sem_read(void *ctx, uint32_t sem_ref, uint64_t *value)
     struct nvga_rm *rm = ctx;
     if (sem_ref == 0 || sem_ref > NVGA_RM_MAX_SEM || !rm->sem[sem_ref - 1].h_surface)
         return NV_ERR_INVALID_ARGUMENT;
-    struct nvga_rm_sem *e = &rm->sem[sem_ref - 1];
-    if (e->max_map) {
-        /* 32-bit GPU semaphores: max submitted first, then the value (nvidia-drm __nv_drm_get_semsurf_ctx_seqno) */
-        uint64_t max = *(volatile uint64_t *) (uintptr_t) (e->max_map + e->max_off);
-        __asm__ __volatile__("" ::: "memory");
-        uint64_t v = *(volatile uint32_t *) (uintptr_t) (e->map + e->off);
-        if ((max & 0xffffffffull) < v)
-            max -= 0x100000000ull;
-        *value = v | (max & 0xffffffff00000000ull);
-    } else {
-        *value = *(volatile uint64_t *) (uintptr_t) (e->map + e->off);
-    }
+    *value = nvga_sem_value(&rm->sem[sem_ref - 1]);
     return NV_OK;
 }
 
@@ -532,7 +469,7 @@ static void be_log(void *ctx, const char *what, uint32_t surface, uint32_t plane
 {
     struct nvga_rm *rm = ctx;
     (void) b;
-    lg(rm, what, ((uint64_t) surface << 32) | plane, a);
+    nvga_lg(rm, what, ((uint64_t) surface << 32) | plane, a);
 }
 
 /* ---- open / close ---- */
@@ -546,13 +483,13 @@ static int str_eq(const char *a, const char *b)
 uint32_t nvga_rm_open(struct nvga_rm *rm, const struct nvg_rm_ptrs *ptrs, uint32_t domain, uint32_t bus,
                       uint32_t slot, uint32_t function, const struct nvga_rm_sys *sys)
 {
-    zero(rm, sizeof *rm);
+    nvga_zero(rm, sizeof *rm);
     rm->ptrs = *ptrs;
     rm->sys = *sys;
     rm->next_handle = 1;
     if (ptrs->abi != NVG_RM_PTRS_ABI || !ptrs->get_rm_ops || !ptrs->version || !str_eq(ptrs->version, NVGA_RM_VERSION))
         return NV_ERR_NOT_SUPPORTED;
-    nvidia_modeset_rm_ops_t *o = ops_of(rm);
+    nvidia_modeset_rm_ops_t *o = nvga_ops_of(rm);
     o->version_string = NVGA_RM_VERSION;
     if (ptrs->get_rm_ops(o) != NV_OK)
         return NV_ERR_NOT_SUPPORTED;
@@ -568,7 +505,7 @@ uint32_t nvga_rm_open(struct nvga_rm *rm, const struct nvg_rm_ptrs *ptrs, uint32
             gpus[i].pci_info.function == function)
             rm->gpu_id = gpus[i].gpu_id;
     if (!rm->gpu_id) {
-        lg(rm, "no RM GPU at this PCI location", (uint64_t) bus << 8 | slot, n);
+        nvga_lg(rm, "no RM GPU at this PCI location", (uint64_t) bus << 8 | slot, n);
         nvga_rm_close(rm);
         return NV_ERR_INVALID_DEVICE;
     }
@@ -580,11 +517,11 @@ uint32_t nvga_rm_open(struct nvga_rm *rm, const struct nvg_rm_ptrs *ptrs, uint32
 
     NvHandle client = 0;
     nvidia_kernel_rmapi_ops_t a;
-    zero(&a, sizeof a);
+    nvga_zero(&a, sizeof a);
     a.op = NV04_ALLOC;
     a.params.alloc.hClass = NV01_ROOT;
     a.params.alloc.pAllocParms = NV_PTR_TO_NvP64(&client);
-    call(rm, &a);
+    nvga_call(rm, &a);
     if (a.params.alloc.status != NV_OK || !client) {
         uint32_t st = a.params.alloc.status ? a.params.alloc.status : NV_ERR_GENERIC;
         nvga_rm_close(rm);
@@ -593,25 +530,25 @@ uint32_t nvga_rm_open(struct nvga_rm *rm, const struct nvg_rm_ptrs *ptrs, uint32
     rm->h_client = client;
 
     NV0000_CTRL_GPU_GET_ID_INFO_V2_PARAMS id;
-    zero(&id, sizeof id);
+    nvga_zero(&id, sizeof id);
     id.gpuId = rm->gpu_id;
-    uint32_t st = rm_control(rm, rm->h_client, NV0000_CTRL_CMD_GPU_GET_ID_INFO_V2, &id, sizeof id);
+    uint32_t st = nvga_rm_control(rm, rm->h_client, NV0000_CTRL_CMD_GPU_GET_ID_INFO_V2, &id, sizeof id);
     if (st == NV_OK) {
         rm->device_instance = id.deviceInstance;
         NV0080_ALLOC_PARAMETERS dev;
-        zero(&dev, sizeof dev);
+        nvga_zero(&dev, sizeof dev);
         dev.deviceId = id.deviceInstance;
         dev.hClientShare = rm->h_client;
         rm->h_device = 0x4e4a0000u | (id.deviceInstance & 0xffu);
-        st = rm_alloc(rm, rm->h_client, rm->h_device, NV01_DEVICE_0, &dev);
+        st = nvga_rm_alloc(rm, rm->h_client, rm->h_device, NV01_DEVICE_0, &dev);
         if (st != NV_OK)
             rm->h_device = 0;
     }
     if (st == NV_OK) {
         NV2080_ALLOC_PARAMETERS sub;
-        zero(&sub, sizeof sub);
+        nvga_zero(&sub, sizeof sub);
         rm->h_subdevice = rm->h_device | 0x8000u;
-        st = rm_alloc(rm, rm->h_device, rm->h_subdevice, NV20_SUBDEVICE_0, &sub);
+        st = nvga_rm_alloc(rm, rm->h_device, rm->h_subdevice, NV20_SUBDEVICE_0, &sub);
         if (st != NV_OK)
             rm->h_subdevice = 0;
     }
@@ -619,42 +556,45 @@ uint32_t nvga_rm_open(struct nvga_rm *rm, const struct nvg_rm_ptrs *ptrs, uint32
     if (st == NV_OK) {
         /* semaphore-surface layout, as NVKMS KAPI asks it (nvkms-kapi.c); failing is not fatal: no holds then */
         NV2080_CTRL_FB_GET_SEMAPHORE_SURFACE_LAYOUT_PARAMS lay;
-        zero(&lay, sizeof lay);
-        if (rm_control(rm, rm->h_subdevice, NV2080_CTRL_CMD_FB_GET_SEMAPHORE_SURFACE_LAYOUT, &lay, sizeof lay) == NV_OK
+        nvga_zero(&lay, sizeof lay);
+        if (nvga_rm_control(rm, rm->h_subdevice, NV2080_CTRL_CMD_FB_GET_SEMAPHORE_SURFACE_LAYOUT, &lay, sizeof lay) == NV_OK
             && lay.size)
-            rm->sem_stride = (uint32_t) lay.size, rm->sem_max_off = (uint32_t) lay.maxSubmittedSemaphoreValueOffset;
+            rm->sem_stride = (uint32_t) lay.size, rm->sem_max_off = (uint32_t) lay.maxSubmittedSemaphoreValueOffset,
+            rm->sem_caps = lay.caps;
         else
-            lg(rm, "no semaphore-surface layout", rm->gpu_id, 0);
+            nvga_lg(rm, "no semaphore-surface layout", rm->gpu_id, 0);
     }
     if (st != NV_OK) {
-        lg(rm, "device/subdevice failed", rm->gpu_id, st);
+        nvga_lg(rm, "device/subdevice failed", rm->gpu_id, st);
         nvga_rm_close(rm);
         return st;
     }
-    lg(rm, "RM open", rm->gpu_id, rm->h_client);
+    nvga_lg(rm, "RM open", rm->gpu_id, rm->h_client);
     return NV_OK;
 }
 
 void nvga_rm_close(struct nvga_rm *rm)
 {
-    nvidia_modeset_rm_ops_t *o = ops_of(rm);
+    nvidia_modeset_rm_ops_t *o = nvga_ops_of(rm);
     for (uint32_t i = 0; i < NVGA_RM_MAX_SEM; i++)
         if (rm->sem[i].h_surface)
             sem_release(rm, &rm->sem[i]);
     for (uint32_t i = 0; i < NVGA_RM_MAX_MEM; i++)
         if (rm->mem[i].handle)
             be_vram_free(rm, rm->mem[i].handle);
+    if (rm->h_client)
+        nvga_ce_close(rm);
     if (rm->h_client) {
         /* freeing the client frees device, subdevice and anything left */
         nvidia_kernel_rmapi_ops_t f;
-        zero(&f, sizeof f);
+        nvga_zero(&f, sizeof f);
         f.op = NV01_FREE;
         f.params.free.hRoot = rm->h_client;
         f.params.free.hObjectParent = rm->h_client;
         f.params.free.hObjectOld = rm->h_client;
-        call(rm, &f);
+        nvga_call(rm, &f);
         if (f.params.free.status != NV_OK)
-            lg(rm, "client free failed", rm->h_client, f.params.free.status);
+            nvga_lg(rm, "client free failed", rm->h_client, f.params.free.status);
         rm->h_client = rm->h_device = rm->h_subdevice = 0;
     }
     if (rm->gpu_open)
@@ -666,7 +606,7 @@ void nvga_rm_close(struct nvga_rm *rm)
 
 void nvga_rm_backend(struct nvga_rm *rm, struct nvga_backend *be)
 {
-    zero(be, sizeof *be);
+    nvga_zero(be, sizeof *be);
     be->ctx = rm;
     be->client = rm->h_client;
     be->vram_alloc = be_vram_alloc;

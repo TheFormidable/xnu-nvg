@@ -9,6 +9,7 @@
  *   nvga_ctl surf                A4: real IOSurfaces through NVGAccelerator's own user client, without Metal
  *                                (docs/NVGA-A4-superficies.md §4); needs NVGAccelerator (nvga=1 nvgaccel=1), not
  *                                NVGAControl
+ *   nvga_ctl ce [MiB]            A4: the copy engine against BAR1 (nvga_ctl_ce.c, docs/NVGA-A4-copy-engine.md)
  *   nvga_ctl hold                A4: write holds (open, arm by RM handles, NVGA_HOLD_ARM_FD, cancel) on a real
  *                                IOSurface, with a semaphore surface of this process set from the CPU; same needs as surf
  *   nvga_ctl flip [frames]       A5: two IOSurfaces flipped on the display through NVGAccelerator and NVGFramebuffer,
@@ -662,8 +663,11 @@ static int surf(void)
 #include "nvga_ctl_cpulock.c"   /* A4 2b: nvga_ctl cpulock */
 #include "nvga_ctl_flip.c"      /* A5: nvga_ctl flip */
 
+int nvga_ctl_ce(int argc, char **argv);   /* nvga_ctl_ce.c (A4, copy engine) */
 int main(int argc, char **argv)
 {
+    if (argc > 1 && !strcmp(argv[1], "ce"))
+        return nvga_ctl_ce(argc, argv);
     if (argc > 2 && !strcmp(argv[1], "metal"))
         return metal(argv[2]);
     if (argc > 1 && !strcmp(argv[1], "surf"))
@@ -676,7 +680,11 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "flip"))
         return flip(argc - 2, argv + 2);   /* A5 */
     if (argc < 2 || (strcmp(argv[1], "caps") && strcmp(argv[1], "selftest"))) {
+<<<<<<< HEAD
         fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB] | metal on|off | surf | hold | cpulock | flip [frames] | publish [nvgmetal|fork|applegl|zink]\n");
+=======
+        fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB] | ce [MiB] | metal on|off | surf | hold | cpulock | publish [nvgmetal|fork|applegl|zink]\n");
+>>>>>>> origin/claude/nvga-ce
         return 2;
     }
     io_connect_t ctl = open_service(NVGA_CTL_SERVICE, NVGA_UC_CONTROL);

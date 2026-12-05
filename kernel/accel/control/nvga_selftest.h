@@ -45,4 +45,30 @@ struct nvga_selftest {
 };
 _Static_assert(sizeof(struct nvga_selftest) == 128, "nvga_selftest");
 
+/* A4 (D-A12): SELFTEST_CE, the copy engine against BAR1 on the real GPU (rm/nvga_ce.c, docs/NVGA-A4-copy-engine.md):
+ *   1. the CE channel brought up (nvga_ce_start): classes, engine, staging, callback binding, or the step that failed;
+ *   2. the callback path without the GPU: a REGISTER_WAITER on NVGA's timeline, then SET_VALUE from the CPU;
+ *   3. `mib` MiB of video memory; pattern A page-on through BAR1, page-off through BAR1 (BAR1 against itself);
+ *   4. page-off through the copy engine: must read pattern A (what BAR1 wrote);
+ *   5. pattern ~A page-on through the copy engine, page-off through BAR1: must read ~A (what the CE wrote);
+ *   6. the counters: submits, waits, and how each wait ended (callback, poll, already reached, timeout).
+ * The copy mode is forced per step (nvga_ce_set_mode) and set back to AUTO at the end. Every status is the RM's own. */
+#define NVGA_SEL_SELFTEST_CE     0x102u    /* in/out: struct nvga_selftest_ce */
+#define NVGA_SELFTEST_CE_VERSION 1u
+
+struct nvga_selftest_ce {
+    uint32_t version, mib;                 /* in                                                                      */
+    uint32_t open_status, ce_status;       /* nvga_rm_open, nvga_ce_start                                             */
+    uint32_t state, init_step, init_status, bound;   /* enum nvga_ce_state; where and why it stopped; callbacks bound */
+    uint32_t host_class, ce_class, engine, class_engine_id;
+    uint32_t callback_status, alloc_status;
+    uint32_t bar1_on_status, bar1_off_status, ce_off_status, ce_on_status, back_status;
+    uint32_t compare_bar1, compare_ce_read, compare_ce_write;   /* 1: byte for byte identical                       */
+    uint64_t stage_bytes, init_ns, callback_ns;
+    uint64_t bar1_on_ns, bar1_off_ns, ce_off_ns, ce_on_ns, back_ns;
+    uint64_t first_mismatch;               /* of the first compare that failed, ~0 otherwise                         */
+    uint64_t submits, drains, waits, wake_callback, wake_poll, already, timeouts, register_failed, orphans;
+};
+_Static_assert(sizeof(struct nvga_selftest_ce) == 232, "nvga_selftest_ce");
+
 #endif

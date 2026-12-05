@@ -1,5 +1,6 @@
 #!/bin/sh
-# NVGA A3: host test of the RM backend (nvga_rm.c) against NVIDIA's 620.70.06 headers, under ASan and UBSan.
+# NVGA A3/A4: host tests of the RM backend (nvga_rm.c) and of the copy engine and waits (nvga_ce.c) against NVIDIA's
+# 620.70.06 headers, under ASan and UBSan.
 # usage: run_rm_host.sh <open-gpu-kernel-modules 620.70.06 tree> [out-dir]
 set -eu
 A=$(cd "$(dirname "$0")/../.." && pwd)
@@ -9,5 +10,8 @@ CC=${CC:-cc}
 NV="-I $T/src/common/sdk/nvidia/inc -I $T/src/common/inc -I $T/kernel-open/common/inc -I $T/src/nvidia/arch/nvalloc/unix/include -I $T/src/common/shared/inc -I $T/src/nvidia/interface"
 FLAGS="-std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -g -O1"
 SAN="-fsanitize=address,undefined -fno-sanitize-recover=all"
-$CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/rm" $NV "$A/rm/nvga_rm.c" "$A/src/nvga_core.c" "$A/rm/host/test_nvga_rm.c" -o "$O/test_nvga_rm"
+SRC="$A/rm/nvga_rm.c $A/rm/nvga_ce.c $A/src/nvga_core.c"
+$CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/rm" $NV $SRC "$A/rm/host/test_nvga_rm.c" -o "$O/test_nvga_rm"
+$CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/rm" $NV $SRC "$A/rm/host/test_nvga_ce.c" -o "$O/test_nvga_ce"
 "$O/test_nvga_rm"
+"$O/test_nvga_ce"
