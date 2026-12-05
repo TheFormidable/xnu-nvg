@@ -14,7 +14,8 @@
  *                   is read back and checked, and the presented handler must report a presentation time for the frames.
  *                   The colours are also for the eye: one second each on the screen.
  * Each check prints a line; the last line is NVGMETAL_PRESENT PASS n/n, or FAIL with what failed.
- * GPU work: run only in a GPU window (K1 with NVGAccelerator, after login). Build: tools/nvgmetal_present_build.sh. */
+ * GPU work: run only in a GPU window (K1 with NVGAccelerator, after login). Built by metal/frontal/build_macos.sh with the
+ * other probes (it needs -framework AppKit there). */
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
 #import <IOKit/IOKitLib.h>

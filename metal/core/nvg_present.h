@@ -17,8 +17,8 @@
  *    never blocks a reader. v2 arms the hold with the physical timeline exported as an fd (NVGA_HOLD_ARM_FD, the
  *    device is made with NVG_DEV_EXPORTABLE_TIMELINE) once the first K1 with NVGMetal measured which object the ICD
  *    exports for a timeline; until then nothing here depends on it.
- *  - Which planes a command buffer wrote: every live IOSurface texture its own hazard tracker saw. Until nvg_exec can
- *    say whether a use wrote, a use counts as a write (more holds than needed, never fewer).
+ *  - Which planes a command buffer wrote: every live IOSurface texture its own hazard tracker saw written
+ *    (nvg_hz_written). A command buffer that only reads a surface asks the kernel nothing.
  *
  * Bookkeeping reused from the fork's plugin, unchanged (metal/fork-own): nvmtl_fence.h (the surfaces of one command
  * buffer and their planes) and nvmtl_plane_alias.h (which plane geometry the texture header can express).
@@ -103,10 +103,12 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
 void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_texture *st);
 
 /* ---- holds -------------------------------------------------------------------------------------------------------- */
-/* Before nvg_cb_commit of the command buffer (the frontal's commit hook): opens a hold on and marks DIRTY every
- * IOSurface plane the command buffer used, and releases the holds when it completed (or ended in error). Returns the
- * number of planes held, or -1 (no memory: nothing was opened). A refusal of the kernel is counted and logged once per
- * kind (nvg_present_stats), never retried; the frame is still drawn. */
+/* Before nvg_cb_commit of the command buffer: opens a hold on and marks DIRTY every IOSurface plane the command buffer
+ * wrote, and releases the holds when it completed (or ended in error). nvg_present_attach registers it as the device's
+ * commit hook (nvg_dev_commit_hook, slot NVG_EXT_PRESENT), so the frontal's nvg_cmd_commit_hooks runs it for every
+ * command buffer. Returns the number of planes held, or -1 (no memory: nothing was opened; the hook then fails the
+ * command buffer). A refusal of the kernel is counted and logged once per kind (nvg_present_stats), never retried; the
+ * frame is still drawn. */
 int nvg_present_commit(struct nvg_cmd *c);
 
 struct nvg_present_stats {

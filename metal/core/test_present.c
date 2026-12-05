@@ -241,7 +241,9 @@ static int submit(struct nvg_cmd *c, int *held)
     struct nvg_cb *cb = nvg_cmd_cb(c);
     nvg_cb_retain(cb);
     K.watch = cb;
-    *held = nvg_present_commit(c);
+    const uint64_t before = nvg_present_stats(K.d).holds_opened;
+    CHECK(nvg_cmd_commit_hooks(c) == 0);   /* what the frontal's -commit does: presentation's hook runs here */
+    *held = (int)(nvg_present_stats(K.d).holds_opened - before);
     CHECK(nvg_cb_commit(cb) == 0);
     nvg_cmd_release(c);
     nvg_cb_wait_completed(cb);
@@ -341,8 +343,8 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
             for (uint32_t i = 0; i < 256; i++) if (((uint8_t *)out->contents)[y * 256u + i] != (uint8_t)(y * 7 + i)) ok = 0;
         CHECK(ok);
     }
-    /* a use counts as a write until nvg_exec says which uses wrote: the read was held too (more, never fewer) */
-    CHECK(held == 1 && count(EV_OPEN, 7, -1) == 2 && count(EV_CANCEL, 7, -1) == 2);
+    /* a command buffer that only reads the surface holds nothing and marks nothing dirty */
+    CHECK(held == 0 && count(EV_OPEN, 7, -1) == 1 && count(EV_DIRTY, 7, -1) == 1 && count(EV_CANCEL, 7, -1) == 1);
 
     /* 3. NVGA moved the plane: DIRTY with the old block answers MOVED, the texture is marked stale, the hold is still
      *    opened and released (the readers wait for this command buffer anyway) */

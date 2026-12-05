@@ -15,7 +15,6 @@
 #import "NVGMTLInternal.h"
 #import <IOKit/IOKitLib.h>
 #import <IOSurface/IOSurfaceRef.h>
-#import <objc/message.h>
 #import <objc/runtime.h>
 #include <errno.h>
 #include <pthread.h>
@@ -84,22 +83,14 @@ static void k_log(void *ctx, const char *line) { (void)ctx; NVGMTLLog("presentat
 
 static const void *kPresentKey = &kPresentKey;
 
-/* the device's runtime (nvg_runtime *): NVGMTLDevice's `runtime` (the integrator's), asked by name so this file
- * builds before it exists */
-static void *device_runtime(NVGMTLDevice *d)
-{
-    SEL s = sel_registerName("runtime");
-    return [d respondsToSelector:s] ? ((void *(*)(id, SEL))objc_msgSend)(d, s) : NULL;
-}
-
 /* 0, or -1 with the reason */
 static int attach(NVGMTLDevice *d, char *why, size_t n)
 {
     @synchronized(d) {
         NVGMTLPresentKernel *pk = objc_getAssociatedObject(d, kPresentKey);
         if (pk) return 0;
-        void *rt = device_runtime(d);
-        if (!rt) { snprintf(why, n, "the device does not give its runtime (NVGMTLDevice.runtime)"); return -1; }
+        nvg_runtime *rt = d.runtime;
+        if (!rt) { snprintf(why, n, "the device has no runtime"); return -1; }
         pk = [NVGMTLPresentKernel new];
         nvg_surface_entry *e = &pk.k->rt;
         e->h = (nvg_header){ NVG_STRUCT_SURFACE_ENTRY, sizeof *e };
