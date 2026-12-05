@@ -109,6 +109,11 @@ struct nvga_plane {
     uint32_t scanout;             /* heads scanning it out, or holding it as the next flip                       */
     struct nvga_grant grants[NVGA_MAX_GRANTS];
     struct nvga_hold holds[NVGA_MAX_HOLDS];
+    /* F4: the first task that took the plane to the GPU (GRANT or EXPORT), and whether it was a compositor
+     * (nvga_compositor). The writer of a plane is the task that first renders it, which in practice is the task that
+     * created the IOSurface (an app renders its drawable before presenting it; WindowServer its own buffers). */
+    uint64_t first_writer;
+    uint32_t compositor_owned;
 };
 
 enum nvga_present_state { NVGA_TX_FREE = 0, NVGA_TX_WAITING = 1, NVGA_TX_FLIPPED = 2 };
@@ -129,7 +134,9 @@ struct nvga_stats {
     uint64_t grants, grant_refused, exports, export_refused, pageon, pageoff, moved, holds_given_up, holds_timed_out, evictions;
     uint64_t holds_armed_callback, holds_polled;   /* A4: arms the backend took (sem_arm 0), and those it did not */
     uint64_t pageoff_forced;   /* nvga_cpu_pageoff(force) copied with a write still outstanding */
+    uint64_t holds_refused_compositor;   /* F4: a non-compositor task asked for a hold on a compositor's plane */
 };
+#define NVGA_MAX_COMPOSITORS 4u
 
 struct nvga {
     const struct nvga_backend *be;
@@ -139,6 +146,7 @@ struct nvga {
     uint64_t vram_used, vram_budget;
     struct nvga_head heads[NVGA_MAX_HEADS];
     struct nvga_stats stats;
+    uint64_t compositors[NVGA_MAX_COMPOSITORS];   /* F4: tasks the IOKit side found to be the compositor */
 };
 
 void     nvga_init(struct nvga *g, const struct nvga_backend *be, struct nvga_plane *table, uint32_t n,
@@ -157,6 +165,11 @@ void     nvga_grant(struct nvga *g, uint64_t task, int task_holds_surface, struc
 void     nvga_export(struct nvga *g, uint64_t task, int task_holds_surface, struct nvga_surf_export *r);
 /* NVGA_SEL_SURF_DIRTY. */
 void     nvga_dirty(struct nvga *g, uint64_t task, int task_holds_surface, struct nvga_surf_share *r);
+/* F4: the IOKit side found task to be the compositor (WindowServer, as a system account: uid < 500), or no longer.
+ * Only a compositor may hold a plane a compositor first took to the GPU, so no other process can stall what
+ * WindowServer composites; any task with a grant may still hold its own planes (an app's drawable, also when
+ * WindowServer flips it straight to the display). nvga_task_gone forgets the task too. NVGA_ST_LIMIT when full. */
+uint32_t nvga_compositor(struct nvga *g, uint64_t task, int on);
 /* NVGA_SEL_HOLD. */
 void     nvga_hold(struct nvga *g, uint64_t task, uint32_t writer_client, struct nvga_hold_req *r);
 /* Retire finished holds and give up stale ones; 1 when the plane has no outstanding write. */

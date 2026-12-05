@@ -340,3 +340,26 @@ en la auxKC (sudo de Isaac, por el coordinador), arranque K1 con `nvga=1 nvgacce
 page-off 20815/20815, cabeceras como C++, backend RM 86/86, `host_check.sh` PASS (vtables: 54–57 de `NVGAResource` y 60 de
 `NVGAVidMemory` propios, 266/267 de `NVGAccelerator`), `nvga_cache.cpp` y `nvga_surf.cpp` compilados contra
 `Kernel.framework` de MacOSX11.3.sdk sin SSE, `nvga_ctl.c` sin errores de sintaxis contra el SDK 11.3.
+
+## 10. F4: solo el compositor retiene sus planos
+
+Petición de NVGMetal para F4 (presentación, 2026-12-05), con el criterio que fijó su hilo: se decide por **de quién es el
+plano**, no por si está en la ruta de presentación.
+
+- **Compositor:** la conexión de NVGA que abre `WindowServer` como cuenta de sistema (`proc_selfname` y
+  `kauth_getuid() < 500`: root y `_windowserver`), como las marcas de GPU del fork (`nvSurfGpuEscape`). El nombre solo
+  no basta: cualquier usuario puede llamar así a un ejecutable. `NVGAUserClient::initWithTask` lo decide en el contexto
+  del que abre; la primera llamada con el núcleo abierto lo registra (`nvga_compositor`), y `nvga_task_gone` lo olvida
+  al cerrar la conexión (un WindowServer que se reinicia se registra de nuevo).
+- **Dueño del plano:** la primera tarea que lo lleva a la GPU (GRANT o EXPORT). En la práctica es la que creó la
+  IOSurface: una app renderiza su drawable antes de presentarlo, y WindowServer sus propios búferes. La familia no
+  exporta quién creó la IOSurface (no hay KPI), por eso no se usa la tarea que registró el plano: WindowServer puede
+  registrar el drawable de una app (set_transaction_args) antes que nadie.
+- **Regla:** un `NVGA_HOLD_OPEN` sobre un plano cuyo dueño fue un compositor, pedido por una tarea que no lo es, da
+  `NVGA_ST_NOT_OWNER` (contador `holds_refused_compositor`). Así ninguna otra app puede frenar lo que WindowServer
+  compone. En el resto de planos sigue como hasta ahora: puede retener quien tenga GRANT, con el límite por plano y los
+  plazos de 2 s / 10 s. Una app sí puede retrasar el flip de sus propias superficies, incluido el direct-to-display de
+  un juego a pantalla completa: su hold es lo que evita que salga un cuadro a medio pintar.
+- **Pendiente físico (K1 de F4):** comprobar que el direct-to-display de CoreAnimation pasa por `NVGADisplayPipe` con la
+  superficie de la app, y que WindowServer registra su conexión como compositor (`NVGA: compositor (WindowServer, pid
+  N): registered` en el log).

@@ -550,11 +550,53 @@ static void test_hold_wakeups(void)
     { static const uint32_t s[] = { 16, 16, 16 }; CHECK(w_seq("ADU", s)); }
 }
 
+/* F4: only the compositor holds the planes it first took to the GPU; any task with a grant holds its own planes */
+static void test_compositor(void)
+{
+    reset(1ull << 30);
+    CHECK(nvga_compositor(&G, 0, 1) == NVGA_ST_INVALID);
+    CHECK(nvga_compositor(&G, TASK_WS, 1) == NVGA_ST_OK && nvga_compositor(&G, TASK_WS, 1) == NVGA_ST_OK);   /* once */
+    /* WindowServer's own buffer: WindowServer takes it to the GPU first; an app that also holds it cannot hold it */
+    nvga_plane_add(&G, 5, 0, TASK_WS, &D1080, 0x5000);
+    struct nvga_surf_share r = share_req(5, 0, WS_CLIENT, D1080.bytes); nvga_grant(&G, TASK_WS, 1, &r); CHECK(r.status == NVGA_ST_OK);
+    r = share_req(5, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_OK);
+    struct nvga_hold_req h = { .op = NVGA_HOLD_OPEN, .surface = 5 };
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &h); CHECK(h.status == NVGA_ST_NOT_OWNER && G.stats.holds_refused_compositor == 1);
+    CHECK(nvga_ready(&G, 5, 0));                                  /* nothing held: the compositor is not stalled */
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 5 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &h); CHECK(h.status == NVGA_ST_OK && h.hold);
+    struct nvga_hold_req c = { .op = NVGA_HOLD_CANCEL, .surface = 5, .hold = h.hold };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &c); CHECK(c.status == NVGA_ST_OK);
+    /* an app's drawable (also when WindowServer flips it straight to the display): the app took it to the GPU first,
+     * so its hold stands, and WindowServer, holding a grant too, may hold it as well */
+    nvga_plane_add(&G, 6, 0, TASK_APP, &D1080, 0x6000);
+    r = share_req(6, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_OK);
+    r = share_req(6, 0, WS_CLIENT, D1080.bytes); nvga_grant(&G, TASK_WS, 1, &r); CHECK(r.status == NVGA_ST_OK);
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 6 };
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &h); CHECK(h.status == NVGA_ST_OK && !nvga_ready(&G, 6, 0));
+    struct nvga_hold_req w = { .op = NVGA_HOLD_OPEN, .surface = 6 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &w); CHECK(w.status == NVGA_ST_OK);
+    CHECK(G.stats.holds_refused_compositor == 1);
+    /* the plane goes and its slot is reused: ownership goes with it */
+    nvga_plane_remove(&G, 5, 0);
+    nvga_plane_add(&G, 5, 0, TASK_APP, &D1080, 0x5000);
+    r = share_req(5, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r);
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 5 };
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &h); CHECK(h.status == NVGA_ST_OK);
+    /* the compositor's task goes (WindowServer restarted): forgotten; the table holds NVGA_MAX_COMPOSITORS */
+    nvga_task_gone(&G, TASK_WS);
+    CHECK(G.compositors[0] == 0);
+    for (unsigned k = 0; k < NVGA_MAX_COMPOSITORS; k++) CHECK(nvga_compositor(&G, 0x9000u + k, 1) == NVGA_ST_OK);
+    CHECK(nvga_compositor(&G, 0x9100u, 1) == NVGA_ST_LIMIT);
+    CHECK(nvga_compositor(&G, 0x9000u, 0) == NVGA_ST_OK && nvga_compositor(&G, 0x9100u, 1) == NVGA_ST_OK);
+}
+
 int main(void)
 {
     test_grant(); test_export(); test_grant_limit(); test_dirty_and_cpu(); test_holds(); test_evict(); test_cpu_pageoff(); test_present();
     test_present_a5();
     test_hold_wakeups();
+    test_compositor();
     printf("nvga core: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }
