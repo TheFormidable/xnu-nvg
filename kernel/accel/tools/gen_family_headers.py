@@ -345,7 +345,40 @@ class Gen:
             if lines:
                 w(' \\\n'.join(lines))
             w('')
+        self._emit_layout(w, order)
         return '\n'.join(o) + '\n'
+
+    def _emit_layout(self, w, order):
+        """A6, the layout guard (kext/nvga_layout.cpp): what probe() compares with the running kernel before NVGA attaches.
+        Plain constants only (no sizeof, no class), so the host test of the guard (host/test_nvga_layout.cpp) uses the very
+        same rows without the SDK. Every class NVGA's layer was generated with, from IOService up: its name, the base it
+        has in this table, its size and its vtable's slot count (header words not counted). The vtables are those of the
+        family classes whose vtable this kext may read: exported (every base of the table), checked here."""
+        t = self.t
+        rows = ['IOService', 'IOUserClient', 'IOAccelerator'] + order
+        w('// A6 layout guard (kext/nvga_layout.cpp): X(class, base, size, vtable slots) for every class of the layer, as')
+        w('// macOS %s registers it. probe() refuses to attach if the running kernel says another size for any of them.' %
+          t['build'])
+        w('#define NVGA_IOFAM_LAYOUT_ROWS(X) \\')
+        lines = []
+        for c in rows:
+            v = self.cls[c]
+            lines.append('    X(%s, %s, %s, %d)' % (c, v['super'], v['size'], len(v['names'])))
+        w(' \\\n'.join(lines))
+        w('')
+        w('// X(class, vtable symbol, vtable slots): the vtables the guard reads (length only, reported, never refuses):')
+        w('// IOService for calibration, and every family base of the table; all of them exported.')
+        w('#define NVGA_IOFAM_LAYOUT_VTABLES(X) \\')
+        lines = ['    X(IOService, "__ZTV9IOService", %d)' % len(self.cls['IOService']['names'])]
+        for c, v in t['classes'].items():
+            if v['kind'] != 'base':
+                continue
+            sym = '__ZTV%d%s' % (len(c), c)
+            if v['link_symbols'].get(sym) != 'exported':
+                raise SystemExit('%s is not exported: the layout guard may not read it' % sym)
+            lines.append('    X(%s, "%s", %d)' % (c, sym, len(self.cls[c]['names'])))
+        w(' \\\n'.join(lines))
+        w('')
 
     def _emit_class(self, w, c, body, host_root):
         v = self.cls[c]
