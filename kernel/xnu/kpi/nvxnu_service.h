@@ -50,6 +50,9 @@ public:
     void free(void) override;
     IOReturn externalMethod(uint32_t selector, IOExternalMethodArguments *args, IOExternalMethodDispatch *dispatch,
                             OSObject *target, void *reference) override;
+    /* NVGA A8 §8.1: the XnuNvgRM that made this client for NVGAccelerator ("nvgRmNewClient"), whose carrier is then
+     * the provider. Retained here, released in free, on every path (start failing included). Once, before start. */
+    void setCreator(XnuNvgRM *rm);
 
 private:
     bool enter(void);   /* false once closing */
@@ -65,6 +68,7 @@ private:
     };
     Mapping *maps = nullptr;        /* under lock */
 
+    XnuNvgRM *creator = nullptr;    /* NVGA A8 §8.1; NULL on the direct open */
     task_t   task = nullptr;
     UInt32   kind = 0;
     void    *conn = nullptr;
