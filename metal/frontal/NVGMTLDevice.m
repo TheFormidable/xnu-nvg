@@ -67,6 +67,12 @@ static NSString *key_cache_path(void)
         return nil;
     }
     _core = _f.device;
+    if (nvg_sync_device_init(_core, why, sizeof why)) {
+        NVGMTLLog("no device for %s: sync: %s", getprogname(), why);
+        nvg_frontal_close(&_f);
+        _core = NULL;
+        return nil;
+    }
     const struct nvg_device_caps *caps = nvg_device_caps(_core);
     _name = [NSString stringWithUTF8String:caps->props.deviceName];
     /* Apple's limit tables are filled from featureProfile by -initLimits, which _MTLDevice offers */
@@ -84,6 +90,7 @@ static NSString *key_cache_path(void)
 - (struct nvg_shader *)shaderCompiler { return _f.shader; }
 - (struct nvg_s3_ctx *)s3 { return _f.s3; }
 - (BOOL)computeLayoutMeasured { return _f.compute_layout != 0; }
+- (void *)runtime { return _f.runtime; }
 
 /* ---- identity and limits ----------------------------------------------------------------------------------------- */
 - (NSString *)name { return _name; }

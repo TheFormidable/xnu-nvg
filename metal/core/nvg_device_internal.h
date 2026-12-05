@@ -31,6 +31,11 @@ struct nvg_args_hook {
     /* the descriptor writes into set (their image/sampler infos must stay valid until the call returns: the device
      * applies them at once); count <= cap, or -1 after nvg_cmd_fail */
     int (*writes)(struct nvg_cmd *c, int stage, VkDescriptorSet set, VkWriteDescriptorSet *w, size_t cap);
+    /* before each dispatch (and draw, by the render package) whether or not bound() said so: bind what the hook keeps
+     * outside set 0/1 (the heap, set 2) on cb with layout and bind point; 0, or -1 after nvg_cmd_fail. Optional. */
+    int (*prepare)(struct nvg_cmd *c, int stage, VkCommandBuffer cb, VkPipelineLayout layout, VkPipelineBindPoint bp);
+    /* the encoder ended (compute: nvg_compute_end; render: nvg_cmd_args_encoder_end): forget per-encoder bindings */
+    void (*encoder_end)(struct nvg_cmd *c);
 };
 
 #define CHUNK_BYTES   (256u << 10)
@@ -44,6 +49,7 @@ struct vkd {
     PFN_vkEnumeratePhysicalDevices EnumeratePhysicalDevices;
     PFN_vkGetPhysicalDeviceProperties GetPhysicalDeviceProperties;
     PFN_vkGetPhysicalDeviceFeatures2 GetPhysicalDeviceFeatures2;
+    PFN_vkGetPhysicalDeviceProperties2 GetPhysicalDeviceProperties2;
     PFN_vkGetPhysicalDeviceMemoryProperties GetPhysicalDeviceMemoryProperties;
     PFN_vkGetPhysicalDeviceQueueFamilyProperties GetPhysicalDeviceQueueFamilyProperties;
     PFN_vkEnumerateDeviceExtensionProperties EnumerateDeviceExtensionProperties;
@@ -105,6 +111,7 @@ struct nvg_device {
     VkInstance instance;
     VkPhysicalDevice phys;
     VkDevice dev;
+    PFN_vkGetInstanceProcAddr gipa;
     PFN_vkGetDeviceProcAddr gdpa;
     struct vkd vk;
     struct nvg_vk_fns qf;
@@ -127,11 +134,18 @@ struct nvg_device {
     VkDescriptorSetLayoutCreateInfo set_info[NVG_LAYOUT_STAGES];
     VkDescriptorSetLayout set_layout[NVG_LAYOUT_STAGES];
     VkDescriptorSetLayout set0;       /* = set_layout[NVG_LAYOUT_COMPUTE]: the chunks' sets */
-    VkPipelineLayout layout;          /* compute: { set 0 = compute } */
-    VkPipelineLayout glayout;         /* graphics: { set 0 = vertex, set 1 = fragment } */
+    /* set 2, the heap (nvg_device.h), and the empty set 1 of compute */
+    VkDescriptorSetLayoutBinding heap_binding[NVG_HEAP_BINDINGS];
+    VkDescriptorBindingFlags heap_flags[NVG_HEAP_BINDINGS];
+    VkDescriptorSetLayoutBindingFlagsCreateInfo heap_flags_info;
+    VkDescriptorSetLayoutCreateInfo heap_info, empty_info;
+    VkDescriptorSetLayout heap_layout, empty_layout;
+    VkPipelineLayout layout;          /* compute: { set 0 = compute, set 1 empty, set 2 heap } */
+    VkPipelineLayout glayout;         /* graphics: { set 0 = vertex, set 1 = fragment, set 2 heap } */
     VkPushConstantRange push, gpush;
     VkDescriptorPool *free_dpools; size_t nfree_dpools, capfree_dpools;   /* reset pools for nvg_cmd_args_set */
     struct nvg_args_hook args_hook[NVG_EXT_SLOTS];
+    int (*commit_hook[NVG_EXT_SLOTS])(struct nvg_cmd *);   /* nvg_dev_commit_hook */
     /* the packages' own per-device state (nvg_dev_ext_set): destroyed with the device, after the GPU is idle and every
      * deferred release ran */
     void *ext[NVG_EXT_SLOTS];
@@ -165,6 +179,8 @@ struct nvg_cmd {
     uint64_t off[NVG_ADDRESS_TABLE_ENTRIES];
     uint32_t tg_len[NVG_TG_SLOTS];
     VkDescriptorPool *dpools; size_t ndpools, capdpools; uint32_t dpool_left;   /* nvg_cmd_args_set */
+    struct commit_hook { int (*fn)(struct nvg_cmd *, void *); void *arg; } *commits; size_t ncommits, capcommits;
+    int committed_hooks;              /* nvg_cmd_commit_hooks ran */
     /* the packages' own state of this command buffer (nvg_cmd_ext_set): freed with the command buffer */
     void *ext[NVG_EXT_SLOTS];
     void (*ext_free[NVG_EXT_SLOTS])(struct nvg_cmd *, void *);
@@ -177,6 +193,8 @@ void nvg_cmd_fail(struct nvg_cmd *c, int err, const char *fmt, ...) __attribute_
 int nvg_grow(void **p, size_t *cap, size_t need, size_t elem);
 /* a Vulkan device entry point (NULL when the driver has none) */
 PFN_vkVoidFunction nvg_dev_proc(struct nvg_device *d, const char *name);
+/* a Vulkan instance or physical-device entry point (vkGetPhysicalDeviceFormatProperties2, ...); NULL when none */
+PFN_vkVoidFunction nvg_dev_iproc(struct nvg_device *d, const char *name);
 /* a memory type with every want bit, best with pref and without avoid; -1 when none */
 int nvg_dev_pick_type(const struct nvg_device *d, uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags pref,
                       VkMemoryPropertyFlags avoid);
@@ -212,6 +230,16 @@ int nvg_cmd_args_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t
  * table written at 640 (table: the chunk buffer, dynamic offset given at bind time) and every hook's writes applied;
  * VK_NULL_HANDLE after nvg_cmd_fail */
 VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table);
+/* every hook's prepare for stage (nvg_args_hook.prepare): 0, or -1 */
+int nvg_cmd_args_prepare(struct nvg_cmd *c, int stage, VkCommandBuffer cb, VkPipelineLayout layout, VkPipelineBindPoint bp);
+/* every hook's encoder_end: the render package calls it when a render encoder ends (compute does it itself) */
+void nvg_cmd_args_encoder_end(struct nvg_cmd *c);
+/* fn(c, arg) when the command buffer is committed, before it is submitted (nvg_cmd_commit_hooks), in the order they were
+ * queued; a hook that fails calls nvg_cmd_fail and returns -1. 0, or -1 on no memory (after nvg_cmd_fail). */
+int nvg_cmd_on_commit(struct nvg_cmd *c, int (*fn)(struct nvg_cmd *, void *), void *arg);
+/* a package's hook for every command buffer of the device (any one may touch an IOSurface): nvg_cmd_commit_hooks runs
+ * these first, in slot order, then the command buffer's own; registered once before recording; NULL removes it */
+void nvg_dev_commit_hook(struct nvg_device *d, int slot, int (*fn)(struct nvg_cmd *));
 /* the VkCommandBuffer being recorded and the device's functions (nvg_cb_*: nvg_queue.h) */
 struct nvg_cb *nvg_cmd_cb(struct nvg_cmd *c);
 #endif

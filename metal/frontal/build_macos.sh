@@ -52,7 +52,7 @@ for l in $(cat "$X/build/libair2nvvm.link"); do
   libs="$libs $l"
 done
 xcrun --sdk macosx clang++ -arch $arch -mmacosx-version-min=$minos -bundle $objs "$X/build/libair2nvvm.a" $libs \
-  -framework Foundation -framework Metal -framework IOKit -o "$B/Contents/MacOS/NVGMetal"
+  -framework Foundation -framework Metal -framework IOKit -framework IOSurface -framework QuartzCore -o "$B/Contents/MacOS/NVGMetal"
 cp "$here/Info.plist" "$B/Contents/Info.plist"
 cp -R "$R/air2nvvm/templates" "$B/Contents/Resources/templates"
 cp -R "$R/interpose/dp-templates" "$B/Contents/Resources/dp-templates"
