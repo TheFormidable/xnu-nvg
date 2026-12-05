@@ -629,7 +629,9 @@ struct Lower {
         std::string base = ty.str();
         base.erase(std::remove(base.begin(), base.begin() + std::min<size_t>(base.size(), ty.starts_with("depth") ? 6 : 8), '_'),
                    base.begin() + std::min<size_t>(base.size(), ty.starts_with("depth") ? 6 : 8));
-        TexInfo p = parseTexType(base + (sfx.contains("u32") ? "<uint>" : sfx.contains("i32") ? "<int>" : "<float>"));
+        // the component type: .v4f32, .v4u32 / .v4i32 (sample), or read's .u.v4i32 / .s.v4i32 (unsigned / signed)
+        bool u = sfx.starts_with("u.") || (!sfx.starts_with("s.") && sfx.contains("u32"));
+        TexInfo p = parseTexType(base + (u ? "<uint>" : sfx.contains("i32") ? "<int>" : "<float>"));
         t.dim = p.dim; t.comp = p.comp; t.depth = p.depth;
       }
       dynLoads.push_back(ld);
@@ -748,7 +750,11 @@ struct Lower {
       return nullptr;
     }
     if (name.starts_with("air.read_texture_")) {
-      TexInfo &t = texOf(arg(0), "texture read");
+      // a handle an argument buffer holds is read through the heap of sampled images when the call's access (its last
+      // operand: 0 sample, 1 read, 2 write, 3 read_write) says the texture is not a storage one (probe_bindless)
+      auto *acc = dyn_cast<ConstantInt>(arg(n - 1));
+      bool sampledAccess = acc && acc->getZExtValue() <= 1;
+      TexInfo &t = texOf(arg(0), "texture read", sampledAccess ? name : StringRef());
       // (texture, [read sampler,] coord, [layer,] [offset,] lod, access)
       unsigned at = arg(1)->getType()->isPointerTy() ? 2 : 1;
       Value *coord = arg(at++), *layer = isArray(t.dim) ? arg(at++) : nullptr;
