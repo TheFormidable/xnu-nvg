@@ -235,3 +235,10 @@ kernel's table loads read whatever that bank holds. Round 3 (`pb-gkey-run.sh --n
 with CAPTURE_DATA, nothing of ours on the GPU) exports the driver's nvgl, nvgls and the compute donor in this layout
 (e1/<name>-0.{key,bin}); `tools/pb_blob.py split` of each against nvg_s3_state_compute gives the words a uniform buffer
 binding sets. No AIR round on this layout until nvg_s3 writes them.
+Round 3 (pb40c, 6e1bf72) passed (nvgl, nvgls 4096/4096; donor created, not dispatched) and exported the three. Against
+nvg_s3_state_compute, every pipeline of the layout has 0x34 = 0 and 0x50 = 0x100 (the donor too); the two that read the
+table add 0x30 = 1, 0x64 = 2, 0x68 = 3 and 0x2dc = 5; nvgls (256 B of threadgroup memory) 0x54 = 0x1000000 and
+0x58 = 0x100, as pb8's s1/s2. nvg_s3_state_compute_table writes them (host check: equal to each export with hash and
+tail words zeroed, all 187 words), and nvg_shader_compute_pipeline uses it for a kernel of this layout (lr_fp
+6fc0f39f6161cb8a; any other layout is refused until its state is measured), the bank words only when the kernel's
+buffer_mask is not 0. Round 2 again with that: `pb-gkey-run.sh --nvgl2 pb40d 60`.
