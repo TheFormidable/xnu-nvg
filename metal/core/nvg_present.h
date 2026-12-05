@@ -53,7 +53,8 @@
  * request reached the kernel (its answer is in the record's status), else a positive errno. */
 struct nvg_present_kernel {
     void *ctx;
-    /* A descriptor whose OPAQUE_FD import is plane `plane` of IOSurface `surface`: `bytes` of it, imported as an
+    /* A descriptor whose OPAQUE_FD import is plane `plane` of IOSurface `surface`: `bytes` of video memory (the plane's
+     * bytes, or more when the driver's image needs more: NVG_PRESENT_GRANT_ALIGN), imported as an
      * allocation of `alloc_size` bytes of memory type `memory_type` (what nvg_present computed from the image's
      * requirements). *fd belongs to the importer: the driver takes it on success, vram_fd_close on failure. */
     int (*vram_fd)(void *ctx, uint32_t surface, uint32_t plane, uint64_t bytes, uint64_t alloc_size, uint32_t memory_type,
@@ -95,8 +96,9 @@ struct nvg_surface_plane {
  * and NVGA apply: 0, or -1 with the reason (NVGMetal returns it as the NSError). */
 int nvg_present_check(const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p, char *why, size_t why_len);
 
-/* NVGA grants a plane's bytes (bytes_per_row x height) rounded up to this, never less: an IOSurface texture whose LINEAR
- * image needs more is refused before the import ("alloc X vs granted Y"). */
+/* A grant asks NVGA for the larger of the plane's bytes (bytes_per_row x height) and the driver's LINEAR image size,
+ * rounded up to this; NVGA grants at least that. A plane whose video memory an earlier grant made smaller than the
+ * image needs is refused before the import ("alloc X vs granted Y"). */
 #define NVG_PRESENT_GRANT_ALIGN 65536ull
 
 /* ---- import of an opaque fd (the part a host can prove) ----------------------------------------------------------
