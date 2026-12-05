@@ -589,6 +589,17 @@ static int control_result(int fd,struct nvg_rm_control *arg){
             fprintf(stderr,"NVG_PERF_BOOST_REFUSED_INPUT client=0x%x object=0x%x flags=0x%x duration=%u\n",arg->client,arg->object,v[0],v[1]);
         fflush(stderr);errno=saved;
     }
+    /* A refused NV2081 BINAPI control is an opaque GSP passthrough with no public layout: it stays refused, and the
+     * bytes the caller sent are shown so the request can be identified before anything is forwarded (k1pst NVML P-state). */
+    if(rc<0&&arg&&(arg->cmd>>16)==0x2081u&&arg->size&&arg->size<=16&&arg->params){
+        int saved=errno;unsigned char v[16]={0};mach_vm_size_t copied=0;
+        kern_return_t kr=mach_vm_read_overwrite(mach_task_self(),arg->params,arg->size,(mach_vm_address_t)(uintptr_t)v,&copied);
+        if(kr==KERN_SUCCESS&&copied==arg->size){
+            char hex[33]={0};for(unsigned k=0;k<arg->size;k++)snprintf(hex+2*k,3,"%02x",v[k]);
+            fprintf(stderr,"NVG_BINAPI_REFUSED_INPUT client=0x%x object=0x%x cmd=0x%x size=%u bytes=%s diagnostic_only=1\n",arg->client,arg->object,arg->cmd,arg->size,hex);
+        }
+        fflush(stderr);errno=saved;
+    }
 #endif
     if(!rc&&arg&&nvg_io_take()){
         int saved=errno;
