@@ -206,6 +206,7 @@ int main(int argc, char **argv)
         size_t page = (size_t)getpagesize(), len = 4 * page;
         void *mem = NULL;
         if (posix_memalign(&mem, page, len)) mem = NULL;
+        int nocopy_made = 0;
         if (pn && mem) {
             memset(mem, 0x11, len);
             @autoreleasepool {
@@ -213,6 +214,7 @@ int main(int argc, char **argv)
                                                    deallocator:^(void *p, NSUInteger l) { (void)l; dealloc_ran++; free(p); }];
                 printf("nocopy     buffer %s, contents %s\n", nb ? "ok" : "nil", nb && nb.contents == mem ? "the app's pages" : "other");
                 check(nb && nb.contents == mem, @"newBufferWithBytesNoCopy");
+                nocopy_made = nb != nil;
                 if (nb) {
                     id<MTLCommandBuffer> cb = [q commandBuffer];
                     id<MTLComputeCommandEncoder> c = [cb computeCommandEncoder];
@@ -227,13 +229,14 @@ int main(int argc, char **argv)
                 } else free(mem);
             }
             /* the deallocator runs once the GPU is done; the device runs it at its next completion or collection */
-            for (int i = 0; i < 100 && !dealloc_ran; i++) {
+            for (int i = 0; i < 100 && nocopy_made && !dealloc_ran; i++) {
                 id<MTLCommandBuffer> cb = [q commandBuffer];
                 [cb commit]; [cb waitUntilCompleted];
                 usleep(10000);
             }
-            printf("nocopy     deallocator ran %d time(s)\n", dealloc_ran);
-            check(dealloc_ran == 1, @"no-copy deallocator after release");
+            /* nil: Metal never took the pages (the probe freed them) and never runs the deallocator */
+            printf("nocopy     deallocator ran %d time(s)%s\n", dealloc_ran, nocopy_made ? "" : " (no buffer was made: 0 expected)");
+            check(dealloc_ran == (nocopy_made ? 1 : 0), @"no-copy deallocator: once after release, never without a buffer");
         } else if (mem) free(mem);
 
         /* ---- reflection ---- */
