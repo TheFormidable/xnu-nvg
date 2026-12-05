@@ -339,7 +339,12 @@ void nvg_args_heap_release(struct nvg_device *d, int kind, uint32_t index)
 }
 
 /* ==== per-command-buffer state ======================================================================================= */
-struct args_cmd { struct nvg_hz_use *u; size_t n, cap; };
+struct args_cmd {
+    struct nvg_hz_use *u; size_t n, cap;
+    /* where the heap was last bound, per bind point (graphics, compute): every NVGMetal layout is the device's fixed
+     * one for its bind point, so sets 0 and 1 bound since then with that layout left set 2 as it was */
+    struct { VkCommandBuffer cb; VkPipelineLayout layout; VkDescriptorSet set; } heap_at[2];
+};
 static void *cmd_make(struct nvg_cmd *c) { (void)c; return calloc(1, sizeof(struct args_cmd)); }
 static void cmd_release(struct nvg_cmd *c, void *p)
 {
@@ -358,7 +363,13 @@ int nvg_args_bind_heap(struct nvg_cmd *c, VkCommandBuffer cb, VkPipelineBindPoin
         nvg_cmd_fail(c, -1, "a pipeline needs the bindless heap and the device has none: %s", nvg_args_heap_info(d).why);
         return -1;
     }
+    struct args_cmd *x = cmd_state(c);
+    int k = bp == VK_PIPELINE_BIND_POINT_COMPUTE;
+    /* bound already in this command buffer with this layout: binding it again at every draw would only add calls
+     * (a layout switch, or another VkCommandBuffer: a new segment, a new part, binds it again) */
+    if (x && x->heap_at[k].cb == cb && x->heap_at[k].layout == layout && x->heap_at[k].set == s) return 0;
     d->vk.CmdBindDescriptorSets(cb, bp, layout, NVG_SET_HEAP, 1, &s, 0, NULL);
+    if (x) { x->heap_at[k].cb = cb; x->heap_at[k].layout = layout; x->heap_at[k].set = s; }
     return 0;
 }
 
@@ -436,7 +447,9 @@ size_t nvg_args_encoder_uses(struct nvg_cmd *c, const struct nvg_hz_use **u)
 void nvg_args_encoder_end(struct nvg_cmd *c)
 {
     struct args_cmd *x = c->ext[NVG_EXT_ARGS];
-    if (x) x->n = 0;
+    /* after a render encoder's secondary command buffers run (vkCmdExecuteCommands), the primary's bindings are
+     * undefined: the next encoder binds the heap again */
+    if (x) { x->n = 0; memset(x->heap_at, 0, sizeof x->heap_at); }
 }
 
 /* ==== argument encoders ============================================================================================= */
