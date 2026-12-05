@@ -2563,12 +2563,14 @@ static int run(int argc, const char *const *argv, Io *io) {
         for (User *u : g->users()) if (isa<LoadInst>(u)) used = true;
         if (!used) continue;
         auto it = X.fcVal.find(idx);
-        if (it == X.fcVal.end() && fcDefault) {  // classification only: an unset constant compiles as zero / false
+        if (it == X.fcVal.end()) {
+          // a constant the pipeline gives no value is not defined, as in Metal: is_function_constant_defined is false and
+          // the value reads as zero (QuartzCore's fixed_vert_lpf_gen leaves fc_perspective unset, 29th K1). --fc-default
+          // (classification) did the same; it stays accepted
           it = X.fcVal.emplace(idx, "0").first;
           fcDefaulted.insert(idx);
-          X.notes.push_back("function constant " + std::to_string(idx) + " (" + mdstr(n->getOperand(2)) + ") unset, compiled as 0 (--fc-default)");
+          X.notes.push_back("function constant " + std::to_string(idx) + " (" + mdstr(n->getOperand(2)) + ") unset: not defined, read as 0");
         }
-        if (it == X.fcVal.end()) fail("metadata", "function constant " + Twine(idx) + " (" + mdstr(n->getOperand(2)) + ") needs --fc " + Twine(idx) + "=value");
         Type *t = g->getValueType(); Constant *c;
         auto scalar = [&](Type *e, const std::string &v) -> Constant * {
           if (e->isFloatingPointTy()) return ConstantFP::get(e, std::stod(v));
@@ -2667,6 +2669,22 @@ static int run(int argc, const char *const *argv, Io *io) {
                   c = ConstantInt::getBool(C, X.fcVal.count(idx) && !fcDefaulted.count(idx));
                 } else if (cn.starts_with("air.normalize_function_constant_predicate")) {
                   if (auto *v = dyn_cast_or_null<ConstantInt>(get(ci->getArgOperand(0)))) c = ConstantInt::get(ci->getType(), v->isZero() ? 0 : 1);
+                } else if (cn.starts_with("air.convert.") && !cn.contains(".sat.")) {
+                  // a conversion of a constant (VideoToolbox's VTMTSComputeFunction: air.convert.f.f32.u.i1 of a bool
+                  // constant): the same casts convert() emits, folded; float to integer (saturating there) stays an error
+                  SmallVector<StringRef, 8> p; cn.split(p, '.');
+                  Constant *v = p.size() == 6 ? get(ci->getArgOperand(0)) : nullptr;
+                  Type *T = ci->getType();
+                  if (v && p[2] == "f") {
+                    Instruction::CastOps op = p[4] == "f" ? (T->getScalarSizeInBits() > v->getType()->getScalarSizeInBits() ? Instruction::FPExt : Instruction::FPTrunc)
+                                            : p[4] == "s" ? Instruction::SIToFP : Instruction::UIToFP;
+                    c = ConstantFoldCastOperand(op, v, T, DL);
+                  } else if (v && T->getScalarSizeInBits() == 1)
+                    c = ConstantFoldCompareInstOperands(p[4] == "f" ? CmpInst::FCMP_UNE : CmpInst::ICMP_NE, v, Constant::getNullValue(v->getType()), DL);
+                  else if (v && p[4] != "f") {
+                    unsigned tb = T->getScalarSizeInBits(), fb = v->getType()->getScalarSizeInBits();
+                    c = ConstantFoldCastOperand(tb < fb ? Instruction::Trunc : tb == fb ? Instruction::BitCast : p[4] == "s" ? Instruction::SExt : Instruction::ZExt, v, T, DL);
+                  } else fail("legalization", "a static initializer calling " + cn);
                 } else fail("legalization", "a static initializer calling " + cn);
               } else if (auto *br = dyn_cast<BranchInst>(&I)) {
                 if (br->isUnconditional()) next = br->getSuccessor(0);
