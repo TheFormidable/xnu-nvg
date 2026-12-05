@@ -19,3 +19,62 @@ $cc -std=c11 -O1 -Wall -Wextra -Werror -pedantic -o "$out.tool" "$here/glvc_stat
 g=$root/research/nvvm_graphics/pb/payload/blobs/tk-0.glvc
 "$out.tool" "$g" "$out.glvc" object > /dev/null && cmp -s "$g" "$out.glvc" && echo "glvc_state_tool PASS" || { echo "glvc_state_tool FAIL"; rm -f "$out.tool" "$out.glvc"; exit 1; }
 rm -f "$out.tool" "$out.glvc"
+# execution model (NVGMetal M3): resource ids, hazards, allocator
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o "$out.exec" "$here/test_exec.c" "$here/nvg_exec.c"
+"$out.exec"; rm -f "$out.exec"
+# Metal library containers (NVGMetal M3): synthetic fixture; pass real .metallib paths to test_metallib by hand
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-sanitize-recover=all \
+    -fno-omit-frame-pointer -o "$out.mtlb" "$here/test_metallib.c" "$here/nvg_metallib.c"
+"$out.mtlb"; rm -f "$out.mtlb"
+# queues and command buffers (NVGMetal M3), against a double of the Vulkan entry points; ASan, then TSan
+if [ -r /usr/include/vulkan/vulkan_core.h ]; then
+    for san in address thread; do
+        $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -pthread -fsanitize=$san,undefined -fno-sanitize-recover=all \
+            -fno-omit-frame-pointer -o "$out.queue" "$here/test_queue.c" "$here/nvg_queue.c" "$here/nvg_exec.c"
+        "$out.queue"; rm -f "$out.queue"
+    done
+else
+    echo "test_queue skipped: no vulkan_core.h"
+fi
+# device layer (NVGMetal M3) on a CPU Vulkan implementation through the Khronos loader (the test's choice; NVGMetal
+# uses the driver's own vkGetInstanceProcAddr). With the validation layer installed, any validation or
+# synchronization error fails the run. Without a Vulkan 1.3 device the test says so and passes.
+if [ -r /usr/include/vulkan/vulkan_core.h ] && { [ -e /usr/lib/x86_64-linux-gnu/libvulkan.so ] || [ -e /usr/lib/aarch64-linux-gnu/libvulkan.so ]; }; then
+    $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -pthread -fsanitize=address,undefined -fno-sanitize-recover=all \
+        -fno-omit-frame-pointer -o "$out.device" "$here/test_device.c" "$here/nvg_device.c" "$here/nvg_queue.c" "$here/nvg_exec.c" -lvulkan
+    if [ -r /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json ]; then
+        LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 \
+        VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT \
+            "$out.device" > "$out.device.log" 2>&1 || { cat "$out.device.log"; rm -f "$out.device" "$out.device.log"; exit 1; }
+        if grep -q "Validation Error\|SYNC-HAZARD" "$out.device.log"; then
+            cat "$out.device.log"; echo "test_device FAIL: validation errors"; rm -f "$out.device" "$out.device.log"; exit 1
+        fi
+        grep "test_device" "$out.device.log"; echo "test_device: validation and synchronization validation clean"
+        rm -f "$out.device.log"
+    else
+        LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 "$out.device"
+    fi
+    rm -f "$out.device"
+else
+    echo "test_device skipped: no Vulkan loader"
+fi
+# NVGMetal frontal, C side: compiles (it runs only on the Mac, with the runtime)
+fi_="-I$root/include -I$here -I$root/metal/shader -I$root/native/inproc -I$root/research/nvvm_graphics/air2nvvm -I$root/metal/frontal"
+if [ -r /usr/include/vulkan/vulkan_core.h ]; then
+    for f in "$root/metal/frontal/nvg_frontal.c" "$root/metal/frontal/nvg_frontal_rt.c"; do
+        $cc -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only $fi_ "$f"
+    done
+    echo "nvg_frontal: compiles"
+fi
+
+# our own code from the fork's Metal plugin (metal/fork-own, unchanged): its host tests
+n=0
+for t in "$root"/metal/fork-own/tests/test_*.c; do
+    $cc -std=c11 -D_GNU_SOURCE -O1 -g -Wall -Wextra -pthread -fsanitize=address,undefined -fno-sanitize-recover=all \
+        -I"$root/metal/fork-own" -o "$out.fork" "$t"
+    "$out.fork" > "$out.fork.log" 2>&1 || { cat "$out.fork.log"; echo "fork-own FAIL: $(basename "$t")"; rm -f "$out.fork" "$out.fork.log"; exit 1; }
+    n=$((n + 1))
+done
+rm -f "$out.fork" "$out.fork.log"
+echo "fork-own: $n tests passed"

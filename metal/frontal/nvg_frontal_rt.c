@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* NVGMetal frontal: the runtime through NGI (nvg_frontal.h). */
+#include "nvg_frontal.h"
+#include <stdio.h>
+#include "nvg_api.h"
+#include "nvg_binding_abi.h"
+
+int nvg_frontal_runtime_open(const char *app, void **runtime, PFN_vkGetInstanceProcAddr *gipa, void **glv_lookup,
+                             void **compiler_interface, char *why, size_t why_len)
+{
+    nvg_runtime *rt = NULL;
+    nvg_runtime_open_info oi = { { NVG_STRUCT_RUNTIME_OPEN_INFO, sizeof oi }, NVG_API_VERSION, NVG_BINDING_ABI_VERSION, 0, 0, app };
+    nvg_result r = nvg_runtime_open(&oi, &rt);
+    if (r) { snprintf(why, why_len, "the runtime refused (%d): %s", r, nvg_runtime_error(NULL)); return -1; }
+    nvg_vk_entry ve = { { NVG_STRUCT_VK_ENTRY, sizeof ve }, 0, 0, NULL };
+    nvg_compiler_entry ce = { { NVG_STRUCT_COMPILER_ENTRY, sizeof ce }, NULL, NULL };
+    if ((r = nvg_runtime_vk(rt, &ve))) { snprintf(why, why_len, "no Vulkan entry (%d)", r); nvg_runtime_close(rt); return -1; }
+    if ((r = nvg_runtime_compiler(rt, &ce))) { snprintf(why, why_len, "%s", nvg_runtime_error(rt)); nvg_runtime_close(rt); return -1; }
+    *runtime = rt;
+    *gipa = (PFN_vkGetInstanceProcAddr)(void *)ve.get_instance_proc_addr;
+    *glv_lookup = (void *)ce.glv_lookup;
+    *compiler_interface = (void *)ce.compiler_interface;
+    return 0;
+}
+
+void nvg_frontal_runtime_close(void *runtime) { nvg_runtime_close(runtime); }
