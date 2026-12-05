@@ -9,7 +9,8 @@ and slot names (a KC root slot the kernel left unnamed is compared by the name i
 lists (sizes_all, supers, private_slot_methods, link symbols).
 
 With --strict the exit status is 1 when anything that reaches the generated header differs (classes, supers, slots,
-sizes, exported flags, pure-slot names, roots); differences in impl_seen_in (which Apple drivers were looked at) are
+sizes, exported flags, pure-slot names, roots, and the family_fields of iofam_fields_asm.py when both tables have
+them); differences in impl_seen_in (which Apple drivers were looked at) are
 reported but never fatal.
 """
 import json, sys
@@ -87,6 +88,15 @@ def compare(a, b, brief=False):
     x, y = set(a.get('private_slot_methods', [])), set(b.get('private_slot_methods', []))
     if x != y:
         diff('private_slot_methods', 'only A %s, only B %s' % (sorted(x - y), sorted(y - x)))
+    # family_fields (iofam_fields_asm.py): compared when both tables have them; a missing section is not a difference
+    if 'family_fields' in a and 'family_fields' in b:
+        fa = {(f['class'], f['name']): f for f in a['family_fields']['fields']}
+        fb = {(f['class'], f['name']): f for f in b['family_fields']['fields']}
+        for k in sorted(set(fa) | set(fb)):
+            x, y = fa.get(k, {}), fb.get(k, {})
+            for key in ('offset', 'size', 'count', 'type'):
+                if x.get(key) != y.get(key):
+                    diff('family_fields', '%s.%s %s %s -> %s' % (k[0], k[1], key, x.get(key), y.get(key)))
     return out, fatal
 
 
