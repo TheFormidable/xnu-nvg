@@ -356,14 +356,27 @@ int nvg_event_notify(struct nvg_event *e, uint64_t value, nvg_notify_fn fn, void
 }
 
 /* the events a command buffer names, kept until it is done (slot NVG_EXT_SYNC of the command buffer) */
-struct scmd { struct nvg_event **ev; size_t n, cap; };
-static void *scmd_make(struct nvg_cmd *c) { (void)c; return calloc(1, sizeof(struct scmd)); }
+struct scmd { struct nvg_event **ev; size_t n, cap; uint64_t serial; };
+static _Atomic uint64_t cmd_serials;
+static void *scmd_make(struct nvg_cmd *c)
+{
+    (void)c;
+    struct scmd *x = calloc(1, sizeof *x);
+    if (x) x->serial = atomic_fetch_add(&cmd_serials, 1) + 1;   /* never 0, never reused (command structs are) */
+    return x;
+}
 static void scmd_free(struct nvg_cmd *c, void *p)
 {
     (void)c;
     struct scmd *x = p;
     for (size_t i = 0; i < x->n; i++) nvg_event_release(x->ev[i]);
     free(x->ev); free(x);
+}
+/* this command buffer's serial for the counters (0 without memory) */
+static uint64_t cmd_serial(struct nvg_cmd *c)
+{
+    struct scmd *x = nvg_cmd_ext(c, NVG_EXT_SYNC, scmd_make, scmd_free);
+    return x ? x->serial : 0;
 }
 static int keep_event(struct nvg_cmd *c, struct nvg_event *e)
 {
@@ -441,6 +454,7 @@ struct nvg_counter_buffer {
     VkQueryPool pool;
     uint32_t count;
     _Atomic uint8_t *reset;          /* a reset of the slot was recorded: it may be read (Vulkan: never uninitialized) */
+    _Atomic uint64_t *writer;        /* the serial of the command buffer whose last reset of the slot it also wrote */
 };
 
 struct nvg_counter_buffer *nvg_counter_buffer_create(struct nvg_device *d, uint32_t count, char *why, size_t why_len)
@@ -450,11 +464,15 @@ struct nvg_counter_buffer *nvg_counter_buffer_create(struct nvg_device *d, uint3
     if (!count) { nvg_say(why, why_len, "sampleCount 0"); return NULL; }
     if (!s->CmdCopyQueryPoolResults) { nvg_say(why, why_len, "no vkCmdCopyQueryPoolResults"); return NULL; }
     struct nvg_counter_buffer *b = calloc(1, sizeof *b);
-    if (b) b->reset = calloc(count, sizeof *b->reset);
-    if (!b || !b->reset) { if (b) free(b); nvg_say(why, why_len, "out of memory"); return NULL; }
+    if (b) { b->reset = calloc(count, sizeof *b->reset); b->writer = calloc(count, sizeof *b->writer); }
+    if (!b || !b->reset || !b->writer) {
+        if (b) { free((void *)b->reset); free((void *)b->writer); free(b); }
+        nvg_say(why, why_len, "out of memory");
+        return NULL;
+    }
     VkQueryPoolCreateInfo ci = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_TIMESTAMP, count, 0 };
     VkResult r = s->f.CreateQueryPool(d->dev, &ci, NULL, &b->pool);
-    if (r != VK_SUCCESS) { free((void *)b->reset); free(b); nvg_say(why, why_len, "vkCreateQueryPool: %d", r); return NULL; }
+    if (r != VK_SUCCESS) { free((void *)b->reset); free((void *)b->writer); free(b); nvg_say(why, why_len, "vkCreateQueryPool: %d", r); return NULL; }
     b->count = count;
     nvg_say(why, why_len, "ok");
     return b;
@@ -467,6 +485,7 @@ static void counter_free(struct nvg_device *d, void *p)
     struct sdev *s = sdev(d);
     if (s) s->f.DestroyQueryPool(d->dev, b->pool, NULL);
     free((void *)b->reset);
+    free((void *)b->writer);
     free(b);
 }
 void nvg_counter_buffer_destroy(struct nvg_device *d, struct nvg_counter_buffer *b)
@@ -482,6 +501,7 @@ int nvg_cmd_reset_counter(struct nvg_cmd *c, struct nvg_counter_buffer *b, uint3
     if (!s || index >= b->count) { nvg_cmd_fail(c, -1, "counter sample index %u of %u", index, b ? b->count : 0); return -1; }
     s->f.CmdResetQueryPool(nvg_cb_vk(c->cb), b->pool, index, 1);
     atomic_store(&b->reset[index], 1);
+    atomic_store(&b->writer[index], 0);          /* reset, not written yet */
     return 0;
 }
 int nvg_cmd_write_counter(struct nvg_cmd *c, struct nvg_counter_buffer *b, uint32_t index, VkPipelineStageFlags2 stage)
@@ -493,6 +513,7 @@ int nvg_cmd_write_counter(struct nvg_cmd *c, struct nvg_counter_buffer *b, uint3
         return -1;
     }
     s->f.CmdWriteTimestamp2(nvg_cb_vk(c->cb), stage ? stage : VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, b->pool, index);
+    atomic_store(&b->writer[index], cmd_serial(c));
     return 0;
 }
 int nvg_cmd_sample_counter(struct nvg_cmd *c, struct nvg_counter_buffer *b, uint32_t index, int barrier)
@@ -518,23 +539,23 @@ int nvg_cmd_resolve_counters(struct nvg_cmd *c, struct nvg_counter_buffer *b, ui
     if (nvg_cmd_point(c, &u, 1)) return -1;
     c->d->vk.CmdFillBuffer(nvg_cb_vk(c->cb), dst->buffer, offset, (uint64_t)count * 8, 0xffffffffu);
     if (nvg_cmd_point(c, &u, 1)) return -1;      /* the second write of the same range: the tracker's WAW barrier */
-    /* the copy sees a sample as available only after its timestamp write executed: an execution dependency from every
-     * earlier command (the writes' stages) to the copy. Without it the GPU copies before the writes land and every
-     * sample stays MTLCounterErrorValue (seen on the RTX 5050, 13th K1; lavapipe runs in order and hid it). */
-    int any = 0;
-    for (uint32_t i = 0; i < count && !any; i++) any = atomic_load(&b->reset[first + i]) != 0;
-    if (any) {
-        VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0,
-                                VK_PIPELINE_STAGE_2_COPY_BIT, 0 };
-        VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &mb, 0, NULL, 0, NULL };
-        c->d->qf.CmdPipelineBarrier2(nvg_cb_vk(c->cb), &di);
-    }
-    for (uint32_t i = 0; i < count;) {           /* runs of slots that were ever reset (others were never sampled) */
-        if (!atomic_load(&b->reset[first + i])) { i++; continue; }
-        uint32_t j = i;
-        while (j < count && atomic_load(&b->reset[first + j])) j++;
+    /* Samples written earlier in THIS command buffer are copied with WAIT: the GPU waits for their availability (on
+     * the RTX 5050 a copy without WAIT, even after an ALL_COMMANDS -> COPY barrier, found them unavailable: 13th K1).
+     * That cannot hang: their writes precede the copy in this command buffer's order. Any other slot (written by
+     * another command buffer, which may be held or never run) is copied without WAIT: what is available by then. */
+    VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0,
+                            VK_PIPELINE_STAGE_2_COPY_BIT, 0 };
+    VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &mb, 0, NULL, 0, NULL };
+    int barrier = 0;
+    uint64_t me = cmd_serial(c);
+    for (uint32_t i = 0; i < count;) {
+        if (!atomic_load(&b->reset[first + i])) { i++; continue; }   /* never sampled: stays MTLCounterErrorValue */
+        int own = me && atomic_load(&b->writer[first + i]) == me;
+        uint32_t j = i + 1;
+        while (j < count && atomic_load(&b->reset[first + j]) && (me && atomic_load(&b->writer[first + j]) == me) == own) j++;
+        if (!barrier) { c->d->qf.CmdPipelineBarrier2(nvg_cb_vk(c->cb), &di); barrier = 1; }
         s->CmdCopyQueryPoolResults(nvg_cb_vk(c->cb), b->pool, first + i, j - i, dst->buffer, offset + (uint64_t)i * 8, 8,
-                                   VK_QUERY_RESULT_64_BIT);
+                                   VK_QUERY_RESULT_64_BIT | (own ? VK_QUERY_RESULT_WAIT_BIT : 0));
         i = j;
     }
     return 0;

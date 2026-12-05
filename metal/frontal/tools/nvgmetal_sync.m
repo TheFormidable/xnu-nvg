@@ -200,6 +200,19 @@ static void counters(id<MTLDevice> d, id<MTLCommandQueue> q)
     check(g[0] != MTLCounterErrorValue && g[1] != MTLCounterErrorValue && g[0] < g[1], @"counters: samples 0 < 1 on the GPU");
     check(g[2] == MTLCounterErrorValue && g[3] == MTLCounterErrorValue, @"counters: samples never taken are not the error value");
     check(v && v[0] == g[0] && v[1] == g[1] && v[2] == MTLCounterErrorValue, @"counters: CPU resolve differs from the GPU's");
+    /* a resolve in a later command buffer: samples another command buffer wrote (NVGMetal copies them without WAIT) */
+    id<MTLBuffer> r2 = need([d newBufferWithLength:64 options:MTLResourceStorageModeShared], "newBuffer 64 B Shared (counters, later)");
+    id<MTLCommandBuffer> c2 = need([q commandBuffer], "commandBuffer");
+    id<MTLBlitCommandEncoder> e3 = need([c2 blitCommandEncoder], "blitCommandEncoder");
+    [e3 resolveCounters:sb inRange:NSMakeRange(0, 4) destinationBuffer:r2 destinationOffset:0];
+    [e3 endEncoding];
+    [c2 commit];
+    [c2 waitUntilCompleted];
+    const uint64_t *g2 = r2.contents;
+    printf("counters later resolve %llx %llx %llx %llx\n", (unsigned long long)g2[0], (unsigned long long)g2[1],
+           (unsigned long long)g2[2], (unsigned long long)g2[3]);
+    check(c2.status == MTLCommandBufferStatusCompleted && v && g2[0] == v[0] && g2[1] == v[1] && g2[2] == MTLCounterErrorValue,
+          @"counters: a later command buffer's GPU resolve differs from the CPU's");
 }
 
 int main(int argc, char **argv)
