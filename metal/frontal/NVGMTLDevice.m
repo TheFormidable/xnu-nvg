@@ -92,6 +92,7 @@ static NSString *key_cache_path(void)
     /* Apple's limit tables are filled from featureProfile by -initLimits, which _MTLDevice offers */
     SEL il = sel_registerName("initLimits");
     if ([self respondsToSelector:il]) ((void (*)(id, SEL))objc_msgSend)(self, il);
+    NVGMTLCapsLog(self);   /* what this device announces and why (NVGMTLCaps.m) */
     NVGMTLLog("device %s on accelerator port %u for %s: %llu MiB VRAM, keys %s, compute layout %s", caps->props.deviceName, port,
               getprogname(), (unsigned long long)(caps->device_local_bytes >> 20), kc ? kc.UTF8String : "not cached",
               _f.compute_layout ? "measured" : "NOT measured (compute pipelines refused)");
@@ -126,22 +127,11 @@ static NSString *key_cache_path(void)
 }
 - (NSUInteger)maxThreadgroupMemoryLength { return nvg_device_caps(_core)->max_threadgroup_memory; }
 - (NSUInteger)maxComputeThreadgroupMemory { return nvg_device_caps(_core)->max_threadgroup_memory; }
-- (NSUInteger)maxBufferLength { return (NSUInteger)nvg_device_caps(_core)->props.limits.maxStorageBufferRange; }
 - (uint64_t)recommendedMaxWorkingSetSize { return nvg_device_caps(_core)->device_local_bytes; }
 - (NSUInteger)currentAllocatedSize { return (NSUInteger)nvg_buffer_stats(_core).bytes; }
 - (BOOL)supportsInt64 { return YES; }   /* nvg_device_create refuses a device without shaderInt64 */
 - (NSUInteger)featureProfile { return 10002; }   /* Apple's profile value for a discrete Mac GPU (MetalTest's census) */
-- (BOOL)supportsFamily:(MTLGPUFamily)family
-{
-    /* what M3 can honour; families grow with what is validated, never ahead of it (render and textures: F2) */
-    switch (family) {
-    case MTLGPUFamilyCommon1:
-    case MTLGPUFamilyMac2:
-        return YES;
-    default:
-        return NO;
-    }
-}
+/* supportsFamily, maxBufferLength and the other capability answers: package P6, NVGMTLCaps.m (nvg_caps) */
 
 /* ---- queues -------------------------------------------------------------------------------------------------------- */
 - (id<MTLCommandQueue>)newCommandQueue { return [self newCommandQueueWithMaxCommandBufferCount:64]; }

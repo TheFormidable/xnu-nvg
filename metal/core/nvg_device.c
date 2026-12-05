@@ -206,10 +206,15 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     {   /* the heap's counts against the update-after-bind limits (the bands of set 0/1 count in the same stage) */
         VkPhysicalDeviceVulkan12Properties p12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES };
         VkPhysicalDeviceExternalMemoryHostPropertiesEXT ph = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_MEMORY_HOST_PROPERTIES_EXT };
-        if (d->caps.external_memory_host) p12.pNext = &ph;
+        VkPhysicalDeviceVulkan13Properties p13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_PROPERTIES };
+        VkPhysicalDeviceVulkan11Properties p11 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_PROPERTIES, .pNext = &p13 };
+        p12.pNext = &p11;
+        if (d->caps.external_memory_host) p13.pNext = &ph;
         VkPhysicalDeviceProperties2 p2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &p12 };
         d->vk.GetPhysicalDeviceProperties2(d->phys, &p2);
         d->caps.host_pointer_alignment = d->caps.external_memory_host ? ph.minImportedHostPointerAlignment : 0;
+        d->caps.max_buffer_size = p13.maxBufferSize;
+        d->caps.max_allocation_size = p11.maxMemoryAllocationSize;
         const uint64_t sampled = NVG_BIND_TEXTURE_COUNT + (uint64_t)NVG_HEAP_SAMPLED_IMAGES + NVG_HEAP_UNIFORM_TEXELS;
         const uint64_t storage = NVG_BIND_STORAGE_COUNT + (uint64_t)NVG_HEAP_STORAGE_IMAGES + NVG_HEAP_STORAGE_TEXELS;
         const uint64_t samplers = NVG_BIND_SAMPLER_COUNT + (uint64_t)NVG_HEAP_SAMPLERS;
@@ -357,6 +362,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         int tu = nvg_dev_pick_type(d, mr.memoryTypeBits, HV, 0, VK_MEMORY_PROPERTY_HOST_CACHED_BIT);   /* write-combined upload */
         if (tp < 0 || ts < 0 || tu < 0) { nvg_say(why, why_len, "no memory type for %s buffers", tp < 0 ? "Private" : "Shared"); goto fail; }
         d->type_private = (uint32_t)tp; d->type_shared = (uint32_t)ts; d->type_upload = (uint32_t)tu;
+        d->caps.private_heap_bytes = d->mem.memoryHeaps[d->mem.memoryTypes[tp].heapIndex].size;
+        d->caps.shared_heap_bytes = d->mem.memoryHeaps[d->mem.memoryTypes[ts].heapIndex].size;
     }
     if (!(d->alloc = nvg_allocator_create(block_alloc, block_free, d)) || !(d->rids = nvg_rid_table_create(1u << 20))) {
         nvg_say(why, why_len, "out of memory"); goto fail;
@@ -538,13 +545,29 @@ void nvg_device_destroy(struct nvg_device *d)
         collect_locked(d, UINT64_MAX);
         pthread_mutex_unlock(&d->mu);
         run_ready(d);
-        /* the packages' state, without d->mu (their destroy may free memory); then their releases it queued */
-        for (int i = NVG_EXT_SLOTS; i-- > 0;)
-            if (d->ext[i] && d->ext_destroy[i]) { d->ext_destroy[i](d, d->ext[i]); d->ext[i] = NULL; }
-        pthread_mutex_lock(&d->mu);
-        collect_locked(d, UINT64_MAX);
-        pthread_mutex_unlock(&d->mu);
-        run_ready(d);
+        /* the packages' state, without d->mu (their destroy may free memory), users before what they use: apps and
+         * presentation hold textures, textures and samplers hold heap slots (arguments), everything may hold events
+         * (sync). After each one, the releases it queued run while the packages they return to still exist. A
+         * package whose state was made again by a later release is destroyed in a further pass. */
+        static const int order[] = { NVG_EXT_APPS, NVG_EXT_PRESENT, NVG_EXT_RENDER, NVG_EXT_TEXTURE, NVG_EXT_ARGS,
+                                     NVG_EXT_SYNC, 6, 7 };
+        _Static_assert(sizeof order / sizeof *order == NVG_EXT_SLOTS, "every slot in the destruction order");
+        for (int pass = 0; pass < 4; pass++) {
+            int any = 0;
+            for (int j = 0; j < NVG_EXT_SLOTS; j++) {
+                int i = order[j];
+                if (!d->ext[i]) continue;
+                /* the slot stays set while it is destroyed: the package's own calls find their state */
+                if (d->ext_destroy[i]) d->ext_destroy[i](d, d->ext[i]);
+                d->ext[i] = NULL;
+                any = 1;
+                pthread_mutex_lock(&d->mu);
+                collect_locked(d, UINT64_MAX);
+                pthread_mutex_unlock(&d->mu);
+                run_ready(d);
+            }
+            if (!any) break;
+        }
         pthread_mutex_lock(&d->mu);
         while (d->free_chunks) { struct chunk *k = d->free_chunks; d->free_chunks = k->next; chunk_destroy(d, k); }
         pthread_mutex_unlock(&d->mu);

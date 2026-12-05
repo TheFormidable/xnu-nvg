@@ -221,6 +221,12 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
     if (stage == AIR2NVVM_KERNEL) {   /* a compute GLVC keeps the template's state keys (pb28, pb33) */
         const char *bm = t.reflect ? strstr(t.reflect, "\"buffer_mask\":") : NULL;
         out->reads_table = bm && strtoul(bm + 14, NULL, 10) != 0;
+        const char *rs = t.reflect ? strstr(t.reflect, "\"resources\":[") : NULL;
+        const char *re = rs ? strstr(rs, "],\"") : NULL;
+        for (const char *k = rs; k && re && (k = strstr(k, "{\"kind\":\"")) && k < re; k += 9) {
+            const char *v = k + 9;
+            if (strncmp(v, "table\"", 6) && strncmp(v, "push\"", 5) && strncmp(v, "shared\"", 7)) out->binds_more = 1;
+        }
         out->glvc = t.glvc; out->glvc_len = t.glvc_len; t.glvc = NULL;
         if (s->has_layout) {   /* the records' resolved words from the compute layout (CONTRACT §11e) */
             const uint8_t *z = out->glvc_len > 24 ? memchr(out->glvc + 24, 0, out->glvc_len - 24) : NULL;
@@ -355,11 +361,18 @@ VkResult nvg_shader_compute_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c,
         /* the state block of the compute layout (pb40b: the storage-buffer state on the table layout faulted, Xid 13;
          * pb40c measured the table layout's): only a layout whose state an export has shown */
         uint64_t fp = lr_fp(&s->layout);
-        if (fp != NVG_S3_TABLE_LAYOUT_FP) {
-            if (error) *error = fmt("nvg_shader: no measured S3 compute state for layout %016llx (pb40c measured %016llx)",
-                                    (unsigned long long)fp, (unsigned long long)NVG_S3_TABLE_LAYOUT_FP);
+        if (fp != NVG_S3_TABLE_LAYOUT_FP && fp != NVG_S3_ARGS_LAYOUT_FP) {
+            if (error) *error = fmt("nvg_shader: no measured S3 compute state for layout %016llx (measured: %016llx pb40c, "
+                                    "%016llx pb41)", (unsigned long long)fp, (unsigned long long)NVG_S3_TABLE_LAYOUT_FP,
+                                    (unsigned long long)NVG_S3_ARGS_LAYOUT_FP);
             nvg_shader_stage_free(&k);
             return VK_ERROR_INITIALIZATION_FAILED;
+        }
+        if (k.binds_more) {   /* pb41: the state words of textures, samplers, storage textures and the heap vary */
+            if (error) *error = fmt("nvg_shader: the S3 compute state of a kernel with textures, samplers, storage textures or "
+                                    "the heap is not measured yet (pb41 has one export of each; pb42 sweeps them)");
+            nvg_shader_stage_free(&k);
+            return VK_ERROR_FEATURE_NOT_PRESENT;
         }
         uint8_t st[NVG_S3_STATE_SIZE];
         nvg_s3_state_compute_table(st, k.info.local[0], k.info.local[1], k.info.local[2], k.info.shared_bytes, k.reads_table);
