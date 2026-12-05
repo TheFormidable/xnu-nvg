@@ -706,7 +706,7 @@ struct Lower {
       TexInfo &t = texOf(arg(0), "is_null_texture");
       if (t.null) return B.getTrue();
       // NVGMetal's runtime writes the heap's index-0 descriptor (NVG_HEAP_NULL_INDEX, "no resource": a valid 1x1
-      // placeholder view) into every sampled-texture binding with nothing bound (nvg_device.c args_fill_nulls), so a
+      // placeholder view) into every sampled-texture binding with nothing bound (nvg_device.c args_null_writes), so a
       // nil [[texture(n)]] carries the same view, and its handle, as heap entry 0
       if (!X.heapRaw) fail("resource", "is_null_texture of a bound texture: only NVGMetal's heap (--heap-index raw) has index 0 as the null descriptor");
       if (t.storage || t.heap || t.dyn) fail("resource", "is_null_texture of a storage texture or of an argument buffer's texture: no null descriptor to compare with yet");
