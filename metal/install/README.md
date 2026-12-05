@@ -17,7 +17,8 @@ WindowServer y cualquier app sandboxed no pueden depender de eso. `make_bundle.s
 | `Contents/MacOS/libnvg_{abi,tls,nvml}.dylib` | runtimes puente, NVML propio | la fachada, por `@loader_path` (`nvg_loader.c` `load`) |
 | `Contents/MacOS/nvg-closure-<drv>.manifest`, `nvg-optional-*.manifest` | manifiestos revisados del enlace | la fachada, junto a sí misma (`locate`) |
 | `Contents/vendor-local/<drv>/` | el cierre ELF de NVIDIA | la fachada: `../vendor-local/<drv>` (`locate`) |
-| `Contents/Resources/` | templates, dp-templates, compute-layout | el frontal |
+| `Contents/Resources/` | templates, dp-templates, compute-layout, graphics-layout | el frontal (sin los layouts rechaza cómputo y render) |
+| `Contents/Resources/probe-claims.txt` | solo variante de validación: claims pendientes que responden YES | `NVGMTLCaps.m` |
 | `Contents/Resources/nvgmetal-install.txt` | de dónde salió cada parte y sus SHA-256 | quien lea un bundle instalado |
 
 Comprobaciones (`nvgmetal_bundle.sh` `nvgb_verify`, las mismas en `make_bundle.sh`, `check`, `install` y `status`):
@@ -26,6 +27,8 @@ Comprobaciones (`nvgmetal_bundle.sh` `nvgb_verify`, las mismas en `make_bundle.s
 - Están la fachada y sus puentes.
 - Cada manifiesto cuadra con su línea `END`, y cada módulo que nombra está en `vendor-local/<drv>` con ese SHA-256 (lo mismo que comprueba el cargador).
 - `otool -L` de cada Mach-O solo nombra `/usr/lib`, `/System` o hermanos por `@loader_path`.
+- Están `compute-layout/{rules,layout}.txt` y `graphics-layout/{rules,vertex,fragment}.txt`.
+- Si hay `probe-claims.txt`, solo tiene ids.
 - `codesign --verify --strict` pasa.
 
 ## Uso en el Mac
@@ -42,6 +45,27 @@ sudo metal/install/nvgmetal_install.sh restore [BACKUP]
 
 `make_bundle.sh OUT RUNTIME_DIR` toma la fachada de otra carpeta. Si no se indica, usa la carpeta real del enlace del
 bundle de desarrollo.
+
+## Instalación de validación (D7, K1)
+
+`make_bundle.sh --validation OUT [RUNTIME_DIR]` deja `OUT/install-validation/NVGMetal.bundle`: el mismo bundle más
+`Contents/Resources/probe-claims.txt` con los ids de `probe-claims-validation.txt` (lo fija P6, `README-caps.md`:
+`FAMILY_COMMON1 FAMILY_COMMON2 ICB ICB_GPU FAMILY_COMMON3 BC FAMILY_MAC2`). Así WindowServer, que nadie lanza a mano,
+ve Mac2/Common en el K1; el log del dispositivo dice "NOT validated" por proceso. Un id que la tabla no tiene, o uno OFF,
+se rechaza al empaquetar. La instalación normal nunca lleva ese fichero. `check`, `status` y el registro
+`nvgmetal-install.txt` dicen la variante y el hash de los dos layouts.
+
+`nvgmetal_install.sh ws [BUNDLE]` (sin root) comprueba lo que hará Metal.framework en WindowServer:
+1. `MetalPluginName` `../../../Library/GPUBundles/NVGMetal`, resuelto desde `/System/Library/Extensions`, da
+   `/Library/GPUBundles/NVGMetal.bundle`;
+2. el bundle pasa `nvgb_verify`, `nm -U` encuentra `_OBJC_CLASS_$_NVGMTLDevice` y `lipo` da `x86_64`;
+3. las carpetas del camino son accesibles para `_windowserver`;
+4. lo que publica `NVGAccelerator` en ioreg (`MetalPluginName`, `MetalPluginClassName`): nada da `NVGMETAL_WS READY`
+   (falta `sudo nvga_ctl metal on`), lo esperado da `NVGMETAL_WS PASS` (lo carga en el próximo relogin), otro valor
+   (p. ej. el plugin del fork) da `FAIL`.
+
+Vuelta atrás si WindowServer sale en negro: `sudo nvga_ctl metal off` (quita las tres propiedades), luego
+`sudo metal/install/nvgmetal_install.sh restore` (o el `restore.sh` de la copia que imprimió `install`) y relogin.
 
 ## El camino de vuelta
 
@@ -80,7 +104,10 @@ Cubre:
 - `uninstall`;
 - el `restore.sh` de una copia;
 - un bundle roto rechazado sin cambios;
-- que el bundle del fork queda intacto y que no se borra ninguna copia.
+- que el bundle del fork queda intacto y que no se borra ninguna copia;
+- D7: layouts en Resources y su rechazo, variante de validación (ids, claim desconocido u OFF rechazado), `ws` sin
+  publicar (READY), publicado (PASS), plugin del fork publicado, clase y arquitectura equivocadas (FAIL), y restore de la
+  variante.
 
 En el Mac, la prueba real sin root es `make_bundle.sh` más `check` sobre una compilación. Primera vez (05-dic, 779247b
 sobre c1b5b4a): `NVGMETAL_PACK PASS` y `NVGMETAL_CHECK PASS`, 1,6 GB (el cierre entero, `32/` incluido), ningún enlace,

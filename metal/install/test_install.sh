@@ -31,7 +31,20 @@ if [ "$1" = --verify ]; then x=${!#}; [ -f "$x/Contents/_CodeSignature/CodeResou
   [ "$(seal "$x")" = "$(cat "$x/Contents/_CodeSignature/CodeResources")" ] || { echo "$x: a sealed resource is missing or invalid" >&2; exit 1; }; exit 0; fi
 exit 2
 EOF
-chmod +x "$T/bin/otool" "$T/bin/codesign"
+# nm -U / lipo -archs / ioreg: what the fake Mach-O carries ("SYM", "ARCH" lines), and what NVGAccelerator publishes
+cat > "$T/bin/nm" <<'EOF2'
+#!/bin/bash
+grep -a '^SYM ' "${!#}" | sed 's/^SYM /0000000000000000 S /'
+EOF2
+cat > "$T/bin/lipo" <<'EOF2'
+#!/bin/bash
+[ "$1" = -archs ] || exit 2; grep -a '^ARCH ' "$2" | awk '{print $2}' | tr '\n' ' ' | sed 's/ $//'; echo
+EOF2
+cat > "$T/bin/ioreg" <<EOF2
+#!/bin/bash
+[ -f "$T/ioreg.out" ] && cat "$T/ioreg.out"; exit 0
+EOF2
+chmod +x "$T/bin/otool" "$T/bin/codesign" "$T/bin/nm" "$T/bin/lipo" "$T/bin/ioreg"
 export PATH="$T/bin:$PATH"
 
 # ---- a runtime build and a vendor closure, as native/build_inproc.sh leaves them -----------------------------------
@@ -65,7 +78,8 @@ frontal() {   # frontal OUT VERSION
   local B=$1/NVGMetal.bundle
   mkdir -p "$B/Contents/MacOS" "$B/Contents/Resources/templates"
   cp "$here/../frontal/Info.plist" "$B/Contents/Info.plist"
-  printf 'MACHO NVGMetal %s\nDEP /System/Library/Frameworks/Metal.framework/Versions/A/Metal\nDEP /usr/lib/libc++.1.dylib\n' "$2" > "$B/Contents/MacOS/NVGMetal"
+  printf 'MACHO NVGMetal %s\nDEP /System/Library/Frameworks/Metal.framework/Versions/A/Metal\nDEP /usr/lib/libc++.1.dylib\nSYM _OBJC_CLASS_$_NVGMTLDevice\nARCH x86_64\n' "$2" > "$B/Contents/MacOS/NVGMetal"
+  cp -R "$here/../frontal/compute-layout" "$here/../frontal/graphics-layout" "$B/Contents/Resources/"
   printf 'template\n' > "$B/Contents/Resources/templates/t.glvc"
   ln -s "$T/checkout/build/libnvg_vulkan.dylib" "$B/Contents/MacOS/libnvg_vulkan.dylib"
 }
@@ -83,6 +97,28 @@ ok "linked closure file copied as a file" '[ -f "$B1/Contents/vendor-local/$D/li
 ok "packed bundle readable by every process" '[ -z "$(find "$B1" ! -perm -004 -type f)" ] && [ -z "$(find "$B1" -type d ! -perm -005)" ] && [ -f "$B1/Contents/vendor-local/$D/32/libGL.so.1" ]'
 ok "pack record" 'grep -q "^driver $D" "$B1/Contents/Resources/nvgmetal-install.txt" && grep -q "^runtime $R/build" "$B1/Contents/Resources/nvgmetal-install.txt"'
 ok "build output untouched" '[ -L "$O1/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib" ]'
+ok "layouts in Resources" '[ -s "$B1/Contents/Resources/compute-layout/layout.txt" ] && [ -s "$B1/Contents/Resources/graphics-layout/fragment.txt" ] && grep -q "^graphics_layout_sha256 " "$B1/Contents/Resources/nvgmetal-install.txt"'
+ok "normal variant: no probe claims" '[ ! -e "$B1/Contents/Resources/probe-claims.txt" ] && [[ $out == *"PASS"*" normal driver"* ]]'
+. "$here/nvgmetal_bundle.sh"
+# D7: the validation variant, next to the normal one
+out=$("$here/make_bundle.sh" --validation "$O1" 2>&1) || true
+BV=$O1/install-validation/NVGMetal.bundle
+ok "pack validation" '[[ $out == *"NVGMETAL_PACK PASS $BV validation (FAMILY_COMMON1 FAMILY_COMMON2 ICB ICB_GPU FAMILY_COMMON3 BC FAMILY_MAC2)"* ]]'
+ok "probe-claims.txt: ids only, one per line" '[ "$(cat "$BV/Contents/Resources/probe-claims.txt")" = "$(printf "FAMILY_COMMON1\nFAMILY_COMMON2\nICB\nICB_GPU\nFAMILY_COMMON3\nBC\nFAMILY_MAC2")" ]'
+ok "validation sealed and recorded" 'nvgb_verify "$BV" > /dev/null && grep -q "^variant validation" "$BV/Contents/Resources/nvgmetal-install.txt"'
+ok "normal pack untouched by the validation one" '[ ! -e "$B1/Contents/Resources/probe-claims.txt" ] && [ -f "$B1/Contents/MacOS/NVGMetal" ]'
+# a claim the table does not have, or one that is off, is refused before anything is packed (a copy of the scripts)
+mkdir -p "$T/alt/install" "$T/alt/core"; cp "$here"/*.sh "$T/alt/install/"; cp "$here/../core/nvg_caps_claims.h" "$T/alt/core/"
+printf 'FAMILY_MAC2\nFAMILY_MAC9\n' > "$T/alt/install/probe-claims-validation.txt"
+out=$("$T/alt/install/make_bundle.sh" --validation "$O1" 2>&1) && rc=0 || rc=$?
+ok "unknown claim refused" '[ $rc -ne 0 ] && [[ $out == *"BAD_CLAIM: FAMILY_MAC9 is not in the claim table"* ]]'
+off=$(grep -oE '\{ "[A-Z0-9_]+",.*NVG_CLAIM_OFF' "$here/../core/nvg_caps_claims.h" | head -1 | sed -E 's/^\{ "([A-Z0-9_]+)".*/\1/')
+printf '%s\n' "$off" > "$T/alt/install/probe-claims-validation.txt"
+out=$("$T/alt/install/make_bundle.sh" --validation "$O1" 2>&1) && rc=0 || rc=$?
+ok "off claim refused ($off)" '[ -n "$off" ] && [ $rc -ne 0 ] && [[ $out == *"BAD_CLAIM: $off is off"* ]]'
+rm -rf "$T/nolayout"; mkdir -p "$T/nolayout"; cp -R "$O1/NVGMetal.bundle" "$T/nolayout/"; rm -rf "$T/nolayout/NVGMetal.bundle/Contents/Resources/graphics-layout"
+out=$("$here/make_bundle.sh" "$T/nolayout" 2>&1) && rc=0 || rc=$?
+ok "pack refuses a build without graphics-layout" '[ $rc -ne 0 ] && [[ $out == *"NO_LAYOUT"*"graphics-layout/rules.txt"* ]]'
 "$here/make_bundle.sh" "$O2" > /dev/null; B2=$O2/install/NVGMetal.bundle
 . "$here/nvgmetal_bundle.sh"
 
@@ -102,6 +138,8 @@ bad plist 'sed -i "s/NVGMTLDevice/NVMTLDevice/" "$X/Contents/Info.plist"' "NSPri
 bad private 'chmod 700 "$X/Contents/vendor-local/$D"' "not readable by every process"
 bad writable 'chmod o+w "$X/Contents/Resources/templates/t.glvc"' "writable by others"
 bad seal 'printf x >> "$X/Contents/Resources/templates/t.glvc"' "codesign --verify --strict fails"
+bad layout 'rm "$X/Contents/Resources/compute-layout/layout.txt"' "no Contents/Resources/compute-layout/layout.txt"
+bad claims 'printf "FAMILY_MAC2 # yes\n" > "$X/Contents/Resources/probe-claims.txt"' "not a claim id"
 ok "good bundle passes" 'nvgb_verify "$B1" > /dev/null'
 
 # ---- install, restore, uninstall under a scratch root -----------------------------------------------------------
@@ -133,7 +171,20 @@ rm -rf "$T/broken"; cp -R "$B1" "$T/broken"; printf x >> "$T/broken/Contents/ven
 out=$("$I" install "$T/broken" 2>&1) && rc=0 || rc=$?
 ok "a broken bundle is refused, nothing changes" '[ $rc -ne 0 ] && [[ $out == *"nothing changed"* ]] && [ "$(v)" = v2 ]'
 ok "the fork bundle untouched" '[ "$(cat "$T/root/Library/GPUBundles/NVMTLDriver.bundle/x")" = fork ]'
-out=$("$I" status); ok "status" '[[ $out == *"installed"*"check: PASS"*"backups"* ]]'
+out=$("$I" status); ok "status" '[[ $out == *"installed"*"normal"*"check: PASS"*"backups"* ]]'
+
+# ---- ws: will WindowServer load it (D7) -----------------------------------------------------------------------------
+mkdir -p "$T/root/System/Library/Extensions"
+out=$("$I" ws "$BV"); ok "ws on a bundle, nothing published: READY" '[[ $out == *"PASS  MetalPluginName ../../../Library/GPUBundles/NVGMetal -> "*"/Library/GPUBundles/NVGMetal.bundle"* && $out == *"PASS  NVGMetal defines NVGMTLDevice"* && $out == *"PASS  arch x86_64"* && $out == *"INFO  variant validation"* && $out == *"publishes no Metal plugin yet"* && $out == *"NVGMETAL_WS READY"* ]]'
+out=$("$I" install "$BV"); ok "install the validation variant" '[[ $out == *"NVGMETAL_INSTALL PASS"* ]] && [ -f "$TG/Contents/Resources/probe-claims.txt" ]'
+printf '+-o NVGAccelerator  <class NVGAccelerator>\n    {\n      "MetalPluginName" = "../../../Library/GPUBundles/NVGMetal"\n      "MetalPluginClassName" = "NVGMTLDevice"\n      "IOGLBundleName" = "AppleMetalOpenGLRenderer"\n    }\n' > "$T/ioreg.out"
+out=$("$I" ws); ok "ws on the installed one, published: PASS" '[[ $out == *"PASS  NVGAccelerator publishes MetalPluginName"* && $out == *"NVGMETAL_WS PASS"* ]]'
+sed -i 's/NVGMetal"$/NVMTLDriver"/; s/"NVGMTLDevice"/"NVMTLDevice"/' "$T/ioreg.out"
+out=$("$I" ws) && rc=0 || rc=$?; ok "ws: the fork's plugin published is a FAIL" '[ $rc -ne 0 ] && [[ $out == *"nvga_ctl publish nvgmetal"* && $out == *"NVGMETAL_WS FAIL"* ]]'
+rm "$T/ioreg.out"
+rm -rf "$T/arm"; cp -R "$BV" "$T/arm"; sed -i 's/^ARCH x86_64/ARCH arm64/; s/^SYM .*/SYM _OBJC_CLASS_$_Other/' "$T/arm/Contents/MacOS/NVGMetal"
+out=$("$I" ws "$T/arm") && rc=0 || rc=$?; ok "ws: wrong class and arch" '[ $rc -ne 0 ] && [[ $out == *"does not define _OBJC_CLASS_\$_NVGMTLDevice"* && $out == *"arch '"'"'arm64'"'"'"* ]]'
+out=$("$I" restore) ; ok "restore back to v2 after the validation install" '[ "$(v)" = v2 ] && [ ! -e "$TG/Contents/Resources/probe-claims.txt" ]'
 ok "nothing was deleted: every backup still there" '[ $(ls -d "$BKD"/*/ | wc -l) -ge 6 ]'
 
 echo "test_install: $pass checks, $fail failures"
