@@ -105,4 +105,5 @@ int nvg_guest_dma_map(int,struct nvg_dma_map *);
 int nvg_guest_dma_unmap(int,struct nvg_dma_unmap *);
 int nvg_guest_surface_token(uint32_t,uint32_t,uint64_t);
 int nvg_guest_surface_dirty(uint32_t,uint32_t,uint32_t,uint32_t *);
+int nvg_guest_surface_refresh(uint32_t,uint32_t,uint64_t,uint32_t *,uint32_t *);
 #endif
