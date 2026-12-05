@@ -1608,3 +1608,56 @@ static_assert(sizeof(IOAccelCommandQueue) == 0x6a8, "IOAccelCommandQueue size on
 
 #define NVGA_IOFAM_PURE_IOAccelCommandQueue
 
+// A6 layout guard (kext/nvga_layout.cpp): X(class, base, size, vtable slots) for every class of the layer, as
+// macOS 25G342 registers it. probe() refuses to attach if the running kernel says another size for any of them.
+#define NVGA_IOFAM_LAYOUT_ROWS(X) \
+    X(IOService, IORegistryEntry, 0x88, 266) \
+    X(IOUserClient, IOService, 0xd8, 300) \
+    X(IOAccelerator, IOService, 0x88, 266) \
+    X(IOGraphicsAccelerator2, IOAccelerator, 0xdd8, 350) \
+    X(IOAccelResource2, OSObject, 0x180, 79) \
+    X(IOAccelMemory, OSObject, 0xb0, 60) \
+    X(IOAccelVidMemory, IOAccelMemory, 0x110, 69) \
+    X(IOAccelSysMemory, IOAccelMemory, 0x198, 66) \
+    X(IOAccelMemoryMap, OSObject, 0x118, 57) \
+    X(IOAccelTask, OSObject, 0x258, 51) \
+    X(IOAccelEventMachine2, OSObject, 0xf0, 84) \
+    X(IOAccelEventMachineFast2, IOAccelEventMachine2, 0xd30, 95) \
+    X(IOAccelDisplayMachine, IOService, 0x178, 284) \
+    X(IOAccelLegacyDisplayMachine, IOAccelDisplayMachine, 0x1f8, 298) \
+    X(IOAccelDisplayPipe, IOService, 0x318, 306) \
+    X(IOAccelLegacyDisplayPipe, IOAccelDisplayPipe, 0x380, 318) \
+    X(IOAccelSurface, IOUserClient, 0x1338, 327) \
+    X(IOAccelLegacySurface, IOAccelSurface, 0x13b0, 334) \
+    X(IOAccelSubmitter2, IOUserClient, 0x568, 316) \
+    X(IOAccelContext2, IOAccelSubmitter2, 0x10a8, 360) \
+    X(IOAccelGLContext2, IOAccelContext2, 0x1238, 373) \
+    X(IOAccel2DContext2, IOAccelContext2, 0x1100, 368) \
+    X(IOAccelCLContext2, IOAccelContext2, 0x10e8, 366) \
+    X(IOAccelVideoContext2, IOAccelContext2, 0x10e8, 366) \
+    X(IOAccelDevice2, IOUserClient, 0x188, 309) \
+    X(IOAccelSharedUserClient2, IOUserClient, 0x168, 308) \
+    X(IOAccelCommandQueue, IOAccelSubmitter2, 0x6a8, 337)
+
+// X(class, vtable symbol, vtable slots): the vtables the guard reads (length only, reported, never refuses):
+// IOService for calibration, and every family base of the table; all of them exported.
+#define NVGA_IOFAM_LAYOUT_VTABLES(X) \
+    X(IOService, "__ZTV9IOService", 266) \
+    X(IOGraphicsAccelerator2, "__ZTV22IOGraphicsAccelerator2", 350) \
+    X(IOAccelResource2, "__ZTV16IOAccelResource2", 79) \
+    X(IOAccelVidMemory, "__ZTV16IOAccelVidMemory", 69) \
+    X(IOAccelSysMemory, "__ZTV16IOAccelSysMemory", 66) \
+    X(IOAccelMemoryMap, "__ZTV16IOAccelMemoryMap", 57) \
+    X(IOAccelTask, "__ZTV11IOAccelTask", 51) \
+    X(IOAccelEventMachineFast2, "__ZTV24IOAccelEventMachineFast2", 95) \
+    X(IOAccelLegacyDisplayMachine, "__ZTV27IOAccelLegacyDisplayMachine", 298) \
+    X(IOAccelLegacyDisplayPipe, "__ZTV24IOAccelLegacyDisplayPipe", 318) \
+    X(IOAccelLegacySurface, "__ZTV20IOAccelLegacySurface", 334) \
+    X(IOAccelGLContext2, "__ZTV17IOAccelGLContext2", 373) \
+    X(IOAccel2DContext2, "__ZTV17IOAccel2DContext2", 368) \
+    X(IOAccelCLContext2, "__ZTV17IOAccelCLContext2", 366) \
+    X(IOAccelVideoContext2, "__ZTV20IOAccelVideoContext2", 366) \
+    X(IOAccelDevice2, "__ZTV14IOAccelDevice2", 309) \
+    X(IOAccelSharedUserClient2, "__ZTV24IOAccelSharedUserClient2", 308) \
+    X(IOAccelCommandQueue, "__ZTV19IOAccelCommandQueue", 337)
+

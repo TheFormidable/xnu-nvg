@@ -11,6 +11,7 @@ python3 "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-25G342.json" "$A/kext/
 clang++ -target x86_64-apple-macos13 -fapple-kext -mkernel -fno-rtti -fno-exceptions -std=gnu++17 -O2 \
     -DNVGA_HOST_STUBS=1 -Wall -Werror -Wno-inconsistent-missing-override -Wno-overloaded-virtual -Wno-unused-parameter \
     -I "$A/kext" -I "$A/include" -c "$A/kext/NVGAccelerator.cpp" -o "$T/NVGAccelerator.o"
+clang++ -target x86_64-apple-macos13 -fapple-kext -mkernel -fno-rtti -fno-exceptions -std=gnu++17 -O2 -DNVGA_HOST_STUBS=1 -Wall -Werror -Wno-inconsistent-missing-override -Wno-overloaded-virtual -Wno-unused-parameter -I "$A/kext" -I "$A/include" -c "$A/kext/nvga_wsurf.cpp" -o "$T/nvga_wsurf.o"   # A6
 # D-K23: only C++ symbols may be defined (no memset/memcpy/strlen/printf... that the kernel also defines)
 BAD=$(python3 -c "
 import importlib.util, sys

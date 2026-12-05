@@ -6,9 +6,12 @@
 // only if all of these hold, so that on the normal boot and on any boot without NVGRM it never attaches:
 //   1. boot-args nvga=1 and nvgaccel=1 (opt-in; the K1 USB entry adds it, the internal disk never does). The kext itself sits in the
 //      auxiliary KC, which every boot sees (Info.plist.in), so this gate is what keeps the normal boot unaffected;
-//   2. the running build is the one the family layer was generated for (kern.osversion == NVGA_IOFAM_BUILD): the
+//   2. A6: the running kernel lays out every class of the generated layer as the table says (nvga_layout.cpp: a class
+//      size that differs, or a class that is not registered, refuses); the verdict is published on the PCI device as
+//      "nvga-layout" whatever it is, also on a build that the next gate turns away;
+//   3. the running build is the one the family layer was generated for (kern.osversion == NVGA_IOFAM_BUILD): the
 //      vtable table is per build, and a different build must regenerate it (tools/iofam_contract.py) first;
-//   3. XnuNvgRM (NVGRM, K1) is attached to the same PCI function.
+//   4. XnuNvgRM (NVGRM, K1) is attached to the same PCI function.
 // A3m's start() then checks NVGRM's table (nvgRmPointers) and starts the family headless; it opens no RM client (a GPU
 // open at boot would come before the K1 ladder): A4 opens NVGA's own on the first use of its user client. MetalPluginName is NOT published at start: with no NVIDIA display head and no
 // other GPU (K1 on this machine), the fork found that WindowServer, asking the plugin for its device at its own start,
@@ -16,6 +19,8 @@
 // only processes started after that see the Metal device.
 #include "NVGAccelerator.h"
 #include "nvga_selstat.h"
+#include "nvga_layout.h"
+#include "nvga_wsurf.h"
 #include <IOKit/IOLib.h>
 #include <IOKit/IOBufferMemoryDescriptor.h>
 #include <IOKit/IORangeAllocator.h>
@@ -25,6 +30,9 @@
 #include <IOKit/pci/IOPCIDevice.h>
 #include <kern/clock.h>
 #include <kern/task.h>
+#include <libkern/OSKextLib.h>
+#include <libkern/version.h>
+#include <mach/kmod.h>
 #include <libkern/c++/OSBoolean.h>
 #include <libkern/c++/OSDictionary.h>
 #include <libkern/c++/OSNumber.h>
@@ -38,6 +46,7 @@ extern "C" {
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"   // IOPCIDevice accessors, as NVGRM uses them
 
+extern "C" kmod_info_t kmod_info;   // build_kext.sh's kmod_info.c
 extern "C" boolean_t PE_parse_boot_argn(const char *arg_string, void *arg_ptr, int max_arg);
 
 static bool nvga_build_matches(char *seen, size_t len)
@@ -77,6 +86,8 @@ IOService *NVGAccelerator::probe(IOService *provider, SInt32 *score)
     on = 0;
     if (!PE_parse_boot_argn("nvgaccel", &on, sizeof(on)) || on != 1)
         return nullptr;
+    if (!nvgak::layout_allows(provider))   // A6: logged and published by the guard
+        return nullptr;
     if (!nvga_build_matches(build, sizeof(build))) {
         IOLog("NVGA: macOS %s no es la build de la tabla (%s); regenerar la capa de la familia\n", build,
               NVGA_IOFAM_BUILD);
@@ -91,8 +102,50 @@ IOService *NVGAccelerator::probe(IOService *provider, SInt32 *score)
 
 // ---- A3m ----
 
-#define NVGA_METAL_PLUGIN "../../../Library/GPUBundles/NVMTLDriver"   // the fork's plugin until NVGMetal (NVGA-0 §4.6)
-#define NVGA_METAL_CLASS "NVMTLDevice"
+// A6: the Metal plugins `nvga_ctl metal on` may publish, a closed list (no path from user space ever reaches the
+// registry). NVGMetal is the default (its thread, 2026-12-05 00:20Z: bundle NVGMetal.bundle, executable NVGMetal, id
+// com.theformidable.xnu-nvg.NVGMetal, principal class NVGMTLDevice). The fork's plugin stays selectable for diagnostics
+// only (Isaac 2026-12-04 22:50Z: never as the harness of A4-A6). MetalPluginName is relative to /System/Library/Extensions,
+// as Metal.framework resolves it. Published only after login, by root (A3m), until NVGMetal's thread says otherwise.
+struct nvga_metal_plugin {
+    const char *key, *name, *cls;
+};
+static const struct nvga_metal_plugin nvga_metal_plugins[] = {
+    { "nvgmetal", "../../../Library/GPUBundles/NVGMetal", "NVGMTLDevice" },
+    { "fork", "../../../Library/GPUBundles/NVMTLDriver", "NVMTLDevice" },   // diagnostics only
+};
+static const struct nvga_metal_plugin *volatile g_metal_plugin = &nvga_metal_plugins[0];
+// OpenGL with the Metal device: IOGLBundleName, published with MetalPluginName and withdrawn with it (without a Metal
+// device Apple's renderer has nothing to run on, and the Zink bundle forwards every other GLD call to Apple's). A closed
+// list again. Apple's OpenGL over Metal is the default. Zink as OpenGL is the fork's (84ac9b66, acfd65c6, written in this
+// project; Isaac 2026-12-05 00:06Z: reuse it), selectable as in the fork but not the default here (coordinator 00:34Z):
+// the fork's NVKZinkGLDriver.bundle runs Mesa's Zink on its own private Vulkan driver (NVK), not on NVIDIA's ICD, so
+// until a Zink over the proprietary ICD exists it is a diagnostic choice. Chosen by the boot-arg nvzink=1 (the fork's
+// switch, read once at the first start, macOS 15.5 / Darwin 24.5 or later as in the fork) or by root at run time
+// ({"nvga-gl": "apple" | "zink"}, nvga_ctl publish zink|applegl).
+struct nvga_gl_bundle {
+    const char *key, *name;
+};
+static const struct nvga_gl_bundle nvga_gl_bundles[] = {
+    { "apple", "AppleMetalOpenGLRenderer" },
+    { "zink", "NVKZinkGLDriver" },   // the fork's bundle: /Library/GPUBundles/NVKZinkGLDriver.bundle
+};
+static const struct nvga_gl_bundle *volatile g_gl_bundle = &nvga_gl_bundles[0];
+static bool g_gl_family;   // the family's start set IOGLBundleName itself: NVGA then leaves it alone
+static void nvga_read_zink(void)   // the fork's nvaccelReadZink, with the default turned round
+{
+    static volatile UInt32 once;
+    if (!OSCompareAndSwap(0, 1, &once))
+        return;
+    uint32_t v = 0;
+    const bool given = PE_parse_boot_argn("nvzink", &v, sizeof v);
+    const bool os_ok = version_major > 24 || (version_major == 24 && version_minor >= 5);
+    if (os_ok && given && v == 1)
+        __atomic_store_n(&g_gl_bundle, &nvga_gl_bundles[1], __ATOMIC_RELEASE);
+    IOLog("NVGA: A6: OpenGL %s (%s, Darwin %d.%d)\n", __atomic_load_n(&g_gl_bundle, __ATOMIC_ACQUIRE)->name,
+          given && v == 1 ? (os_ok ? "nvzink=1" : "nvzink=1 antes de macOS 15.5: ignorado") : "por defecto",
+          version_major, version_minor);
+}
 #define NVGA_STAMP_BYTES 16384u
 
 static NVGAccelerator *volatile g_accel;   // one GPU on this machine
@@ -203,6 +256,49 @@ static void nvga_publish_selectors(NVGAccelerator *a, uint64_t total)
     a->setProperty("nvga-selectors-dropped", __atomic_load_n(&g_selstat.dropped, __ATOMIC_RELAXED), 64);
 }
 
+// A6, "nvga-wsurf": what WindowServer asked of the legacy surface and 2D context (nvga_wsurf.h). Plain numbers; a
+// resource type is the family's word at +0x14 (0xc0: an IOSurface), absent while no such resource was seen.
+static uint64_t nvga_wsurf_sum(const struct nvga_wsurf_stat *w)
+{
+    return w->swap + w->blit_copy + w->blit_fill + w->copy_from + w->copy_to + w->shape + w->dirty_bits + w->slot327 +
+           w->slot333;
+}
+
+static void nvga_publish_wsurf(NVGAccelerator *a, const struct nvga_wsurf_stat *w)
+{
+    OSDictionary *d = OSDictionary::withCapacity(32);
+    if (!d)
+        return;
+    struct { const char *k; uint64_t v; } n[] = {
+        { "swap", w->swap }, { "swap-no-resource", w->swap_no_resource }, { "swap-presented", w->swap_presented },
+        { "swap-refused", w->swap_refused }, { "swap-no-sink", w->swap_no_sink },
+        { "blit-copy", w->blit_copy }, { "blit-copy-rects", w->blit_copy_rects }, { "blit-fill", w->blit_fill },
+        { "blit-fill-rects", w->blit_fill_rects }, { "blit-rects-max", w->blit_rects_max },
+        { "copy-from-buffer", w->copy_from }, { "copy-to-buffer", w->copy_to }, { "shape", w->shape },
+        { "dirty-bits", w->dirty_bits }, { "slot327", w->slot327 }, { "slot333", w->slot333 },
+        { "blit-rect0", w->blit_rect0 }, { "fill-color", w->fill_color }, { "shape-mask", w->shape_mask },
+        { "shape-w", w->shape_w }, { "shape-h", w->shape_h },
+    };
+    for (auto &e : n)
+        if (OSNumber *o = OSNumber::withNumber(e.v, 64)) {
+            d->setObject(e.k, o);
+            o->release();
+        }
+    struct { const char *k; uint32_t v1; } t[] = {
+        { "swap-a-type", w->swap_a_type1 }, { "swap-b-type", w->swap_b_type1 }, { "blit-src-type", w->blit_src_type1 },
+        { "blit-dst-type", w->blit_dst_type1 },
+    };
+    for (auto &e : t)
+        if (e.v1)
+            if (OSNumber *o = OSNumber::withNumber((uint64_t) (e.v1 - 1u), 32)) {
+                d->setObject(e.k, o);
+                o->release();
+            }
+    a->setProperty("nvga-wsurf", d);
+    d->release();
+}
+static uint64_t g_wsurf_published = ~0ULL;
+
 // "nvga-slots": {slot name: calls}, refreshed every 2 s while the total changes, from a timer on NVGA's own work loop
 // (not the family's). IOTimerEventSource, because thread_call_cancel_wait, the safe way to stop a thread call, is a
 // private kernel symbol that kmutil refuses to link (13th K1 preparation, 2026-12-04).
@@ -231,8 +327,34 @@ static void nvga_publish(OSObject *owner, IOTimerEventSource *timer)
         nvga_publish_selectors(a, calls);
         a->published_calls = calls;
     }
+    const struct nvga_wsurf_stat *w = nvgak::wsurf_stat();
+    uint64_t ws = nvga_wsurf_sum(w);
+    if (ws != g_wsurf_published) {
+        nvga_publish_wsurf(a, w);
+        g_wsurf_published = ws;
+    }
     if (timer)
         timer->setTimeoutMS(2000);
+}
+
+// A6, as the fork's NVAccel since b03ad413 (written in this project): once the family has started, the kext holds one
+// reference on itself and never gives it back, so neither the kernel (which unloads a kext about a minute after its last
+// instance is gone) nor `kmutil unload` can take its code away while something registered elsewhere still points into
+// it: the static records of nvga-slots and nvga-selectors that user clients still closing after stop() write, the
+// layout verdict, and from A4/A5 on the callbacks NVGA hands to NVGRM and NVGFramebuffer. A kext whose accelerator was
+// declined in probe or before the family's start unloads as before. "nvga-stay-loaded" says which.
+static volatile SInt32 g_stay_loaded;   // 0 nothing yet; 1 the reference is held; 2 wanted, not obtained
+static void nvga_stay_loaded(NVGAccelerator *a)
+{
+    if (OSCompareAndSwap(0, 2, &g_stay_loaded)) {
+        // kmod_info.id is this kext's load tag (what libkmod's OSKextGetCurrentLoadTag() returns), as the fork does
+        OSReturn r = OSKextRetainKextWithLoadTag((OSKextLoadTag) kmod_info.id);
+        if (r == kOSReturnSuccess)
+            OSCompareAndSwap(2, 1, &g_stay_loaded);
+        else
+            IOLog("NVGA: no se pudo retener el kext (0x%x)\n", r);
+    }
+    a->setProperty("nvga-stay-loaded", g_stay_loaded == 1 ? "held" : "not-obtained");
 }
 
 bool NVGAccelerator::start(IOService *provider)
@@ -308,29 +430,81 @@ bool NVGAccelerator::start(IOService *provider)
             wl->release();
         }
     }
+    nvga_stay_loaded(this);
+    setProperty("nvga-layout", nvgak::layout_text());
+    g_gl_family = getProperty("IOGLBundleName") != nullptr;
+    nvga_read_zink();
+    setProperty("nvga-gl", __atomic_load_n(&g_gl_bundle, __ATOMIC_ACQUIRE)->key);
+    setProperty("nvga-metal-plugin", __atomic_load_n(&g_metal_plugin, __ATOMIC_ACQUIRE)->key);
     IOLog("NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM %s; Metal sin armar\n",
           ptrs.version ? ptrs.version : "?");
     registerService();
     return true;
 }
 
-// Root only: {"nvga-metal": true} publishes MetalPluginName (processes started afterwards get the Metal device);
-// false withdraws it. Everything else goes to the family.
+static void nvga_publish_metal(NVGAccelerator *a, bool on)
+{
+    const struct nvga_metal_plugin *p = __atomic_load_n(&g_metal_plugin, __ATOMIC_ACQUIRE);
+    if (on) {
+        a->setProperty("MetalPluginName", p->name);
+        a->setProperty("MetalPluginClassName", p->cls);
+        if (!g_gl_family)
+            a->setProperty("IOGLBundleName", __atomic_load_n(&g_gl_bundle, __ATOMIC_ACQUIRE)->name);
+    } else {
+        a->removeProperty("MetalPluginName");
+        a->removeProperty("MetalPluginClassName");
+        if (!g_gl_family)
+            a->removeProperty("IOGLBundleName");
+    }
+}
+
+// Root only: {"nvga-metal": true} publishes MetalPluginName, MetalPluginClassName and IOGLBundleName (processes started
+// afterwards get the Metal device); false withdraws them. A6: {"nvga-metal-plugin": "nvgmetal" | "fork"} chooses the
+// plugin from the closed list above, and {"nvga-gl": "apple" | "zink"} the OpenGL bundle (both republished at once if
+// Metal is armed). Everything else goes to the family.
 IOReturn NVGAccelerator::setProperties(OSObject *properties)
 {
     OSDictionary *d = OSDynamicCast(OSDictionary, properties);
     OSBoolean *arm = d ? OSDynamicCast(OSBoolean, d->getObject("nvga-metal")) : nullptr;
-    if (!arm)
+    OSString *which = d ? OSDynamicCast(OSString, d->getObject("nvga-metal-plugin")) : nullptr;
+    OSString *gl = d ? OSDynamicCast(OSString, d->getObject("nvga-gl")) : nullptr;
+    if (!arm && !which && !gl)
         return IOGraphicsAccelerator2::setProperties(properties);
     if (IOUserClient::clientHasPrivilege(current_task(), kIOClientPrivilegeAdministrator) != kIOReturnSuccess)
         return kIOReturnNotPrivileged;
-    if (arm->isTrue()) {
-        setProperty("MetalPluginName", NVGA_METAL_PLUGIN);
-        setProperty("MetalPluginClassName", NVGA_METAL_CLASS);
-    } else {
-        removeProperty("MetalPluginName");
-        removeProperty("MetalPluginClassName");
+    if (gl) {
+        const struct nvga_gl_bundle *g = nullptr;
+        for (const struct nvga_gl_bundle &c : nvga_gl_bundles)
+            if (gl->isEqualTo(c.key))
+                g = &c;
+        if (!g)
+            return kIOReturnBadArgument;
+        __atomic_store_n(&g_gl_bundle, g, __ATOMIC_RELEASE);
+        setProperty("nvga-gl", g->key);
+        IOLog("NVGA: A6: OpenGL %s\n", g->name);
+        if (!arm && !which) {
+            if (metal_armed)
+                nvga_publish_metal(this, true);
+            return kIOReturnSuccess;
+        }
     }
+    if (which) {
+        const struct nvga_metal_plugin *p = nullptr;
+        for (const struct nvga_metal_plugin &c : nvga_metal_plugins)
+            if (which->isEqualTo(c.key))
+                p = &c;
+        if (!p)
+            return kIOReturnBadArgument;
+        __atomic_store_n(&g_metal_plugin, p, __ATOMIC_RELEASE);
+        setProperty("nvga-metal-plugin", p->key);
+        IOLog("NVGA: A6: plugin Metal %s (%s)\n", p->key, p->cls);
+        if (!arm) {
+            if (metal_armed)
+                nvga_publish_metal(this, true);
+            return kIOReturnSuccess;
+        }
+    }
+    nvga_publish_metal(this, arm->isTrue());
     metal_armed = arm->isTrue();
     setProperty("nvga-metal", arm);
     IOLog("NVGA: A3m: Metal %s\n", metal_armed ? "armado (procesos nuevos)" : "desarmado");
