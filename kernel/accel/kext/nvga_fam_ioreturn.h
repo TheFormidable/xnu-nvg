@@ -5,7 +5,7 @@
  * names an exact IOReturn for every refusal of these paths (spec 02 §2, 08 §4.3), and the kext returns it unchanged,
  * so the cores speak IOReturn too. They are plain C with no Apple header (host tests), hence the numbers here: Apple's
  * own values (IOKit/IOReturn.h, iokit_common_err(n) = 0xe0000000 | n). The kext layer checks each one against the SDK
- * with a static_assert (nvga_fam_rmc.cpp).
+ * with a static_assert (nvga_fam_rmc_kext.cpp).
  */
 #ifndef NVGA_FAM_IORETURN_H
 #define NVGA_FAM_IORETURN_H

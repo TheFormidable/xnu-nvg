@@ -15,7 +15,7 @@
  * This file holds what can be decided without IOKit: which client types are RMT ones, the carrier table and its
  * round robin, the order of spec 02 §2 with the exact result of each failure and the unwinding of what was done, and
  * the life of the table (no open may still be using a carrier when the accelerator stops and lets the carriers go).
- * IOKit is behind struct nvga_rmc_ops: the kext (nvga_fam_rmc.cpp) fills it with IOLock, IOService and NVGRM, the host
+ * IOKit is behind struct nvga_rmc_ops: the kext (nvga_fam_rmc_kext.cpp) fills it with IOLock, IOService and NVGRM, the host
  * test (host/test_nvga_fam_rmc.c) with doubles. Plain C, valid C++, no Apple header, no libc.
  *
  * Ownership. The RM client is made for the task IOKit names as the opener (newUserClient's owningTask), with its
