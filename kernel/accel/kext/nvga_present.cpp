@@ -29,6 +29,7 @@
 #include <libkern/c++/OSBoolean.h>
 #include <libkern/c++/OSSymbol.h>
 #include <kern/clock.h>
+#include <sys/proc.h>
 #include <string.h>
 
 extern "C" {
@@ -137,6 +138,7 @@ struct nvga_ps {
     struct nvga_pres pres;
     bool attached;
     volatile bool armed, stopping;
+    struct nvga_pres_arming arming;        // P8: who armed or disarmed it last (setProperties, present_stop)
     // NVGFramebuffer and NVKMS
     struct nvgfb_export_table fbt;
     volatile bool have_table;
@@ -550,7 +552,19 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
     if (!d)
         return;
 #define PUT(k, v) do { OSNumber *n_ = OSNumber::withNumber((unsigned long long) (v), 64); if (n_) { d->setObject(k, n_); n_->release(); } } while (0)
-    PUT("armed", g_ps.armed); PUT("device", g_ps.alive); PUT("table", g_ps.have_table);
+    PUT("armed", g_ps.armed); PUT("arms", g_ps.arming.arms); PUT("disarms", g_ps.arming.disarms);
+    {   // P8: "name (pid n)" of the last arming or disarming; "stop (kernel)" for present_stop
+        char by[64];
+        if (!g_ps.arming.arms && !g_ps.arming.disarms)
+            snprintf(by, sizeof(by), "-");
+        else if (g_ps.arming.pid >= 0)
+            snprintf(by, sizeof(by), "%s (pid %d)", g_ps.arming.by, g_ps.arming.pid);
+        else
+            snprintf(by, sizeof(by), "%s (kernel)", g_ps.arming.by[0] ? g_ps.arming.by : "-");
+        OSString *str = OSString::withCString(by);
+        if (str) { d->setObject("armed-by", str); str->release(); }
+    }
+    PUT("device", g_ps.alive); PUT("table", g_ps.have_table);
     PUT("head", g_ps.head.head); PUT("width", g_ps.head.width); PUT("height", g_ps.head.height); PUT("head-ok", g_ps.head_ok);
     PUT("pitch-align", g_ps.head.pitch_align); PUT("formats", g_ps.head.formats);
     PUT("rgb10a2-fourcc", nvga_pres_rgb10a2());
@@ -1346,8 +1360,13 @@ IOReturn nvgak::present_set_property(NVGAccelerator *a, OSObject *value)
     }
     g_ps.armed = arm->isTrue();
     a->setProperty("nvga-present-armed", arm);
-    IOLog("NVGA: A5: pantalla %s (tabla de NVGFramebuffer: %s)\n", g_ps.armed ? "armada" : "desarmada",
-          g_ps.have_table ? "sí" : "no");
+    // P8: it stays so until the next change or present_stop, whatever happens to the process that set it
+    char who[32];
+    proc_selfname(who, (int) sizeof(who));
+    const int changed = nvga_pres_set_armed(&g_ps.arming, g_ps.armed, proc_selfpid(), who);
+    IOLog("NVGA: A5: pantalla %s (tabla de NVGFramebuffer: %s) por %s (pid %d)%s\n", g_ps.armed ? "armada" : "desarmada",
+          g_ps.have_table ? "sí" : "no", who, proc_selfpid(), changed ? "" : ", ya lo estaba");
+    g_ps.published_ns = 0;   // the next pass publishes who
     ps_kick();
     return kIOReturnSuccess;
 }
@@ -1358,6 +1377,7 @@ void nvgak::present_stop(NVGAccelerator *a)
     if (!g_ps.lock)
         return;
     g_ps.armed = false;
+    nvga_pres_set_armed(&g_ps.arming, 0, -1, "stop");
     // every head NVGA flipped goes back to the framebuffer's own buffer; done() within 100 ms or not at all
     if (g_ps.alive && g_ps.have_table) {
         uint32_t head = 0;
