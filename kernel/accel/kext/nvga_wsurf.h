@@ -28,6 +28,8 @@ struct nvga_wsurf_stat {
     volatile uint64_t blit_copy, blit_copy_rects, blit_fill, blit_fill_rects;
     volatile uint32_t blit_rects_max;
     volatile uint64_t copy_from, copy_to, shape, dirty_bits, slot327, slot333;
+    volatile uint64_t slot327_presented;   // slot 327 (scanout swap copy) shown by the sink
+    volatile uint32_t slot327_a_type1, slot327_b_type1;
     // the resource type word (+0x14 of IOAccelResource2 on 25G342, NVGA-A4-superficies §7: 0xc0 is an IOSurface) of the
     // last resources seen, +1 so that 0 means "none seen"
     volatile uint32_t swap_a_type1, swap_b_type1, blit_src_type1, blit_dst_type1;

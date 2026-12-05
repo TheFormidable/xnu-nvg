@@ -282,7 +282,7 @@ static void nvga_publish_wsurf(NVGAccelerator *a, const struct nvga_wsurf_stat *
         { "blit-copy", w->blit_copy }, { "blit-copy-rects", w->blit_copy_rects }, { "blit-fill", w->blit_fill },
         { "blit-fill-rects", w->blit_fill_rects }, { "blit-rects-max", w->blit_rects_max },
         { "copy-from-buffer", w->copy_from }, { "copy-to-buffer", w->copy_to }, { "shape", w->shape },
-        { "dirty-bits", w->dirty_bits }, { "slot327", w->slot327 }, { "slot333", w->slot333 },
+        { "dirty-bits", w->dirty_bits }, { "slot327", w->slot327 }, { "slot327-presented", w->slot327_presented }, { "slot333", w->slot333 },
         { "blit-rect0", w->blit_rect0 }, { "fill-color", w->fill_color }, { "shape-mask", w->shape_mask },
         { "shape-w", w->shape_w }, { "shape-h", w->shape_h },
         // P7 (nvgawsurf=1): the blits NVGA did, and why it refused the others (nvga_wsurf.h)
@@ -299,7 +299,8 @@ static void nvga_publish_wsurf(NVGAccelerator *a, const struct nvga_wsurf_stat *
         }
     struct { const char *k; uint32_t v1; } t[] = {
         { "swap-a-type", w->swap_a_type1 }, { "swap-b-type", w->swap_b_type1 }, { "blit-src-type", w->blit_src_type1 },
-        { "blit-dst-type", w->blit_dst_type1 },
+        { "blit-dst-type", w->blit_dst_type1 }, { "slot327-a-type", w->slot327_a_type1 },
+        { "slot327-b-type", w->slot327_b_type1 },
     };
     for (auto &e : t)
         if (e.v1)
