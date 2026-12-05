@@ -32,9 +32,9 @@
 #include "nvg_device.h"
 
 /* ---- set 2: the bindless heap -------------------------------------------------------------------------------------- */
-enum {
+enum {   /* bindings of set 2 (nvg_device.h: the integrator's heap layout, NVG_HEAP_BINDINGS of them) */
     NVG_HEAP_BIND_SAMPLED = 0, NVG_HEAP_BIND_SAMPLERS = 1, NVG_HEAP_BIND_STORAGE = 2, NVG_HEAP_BIND_UNIFORM_TEXELS = 3,
-    NVG_HEAP_BIND_STORAGE_TEXELS = 4, NVG_HEAP_BINDINGS = 5
+    NVG_HEAP_BIND_STORAGE_TEXELS = 4
 };
 enum { NVG_ARGS_HEAP_TEXTURE = 0, NVG_ARGS_HEAP_SAMPLER = 1 };
 #define NVG_ARGS_TEXTURE_INDEX_MASK 0x1ffffu   /* what air2nvvm reads of a texture handle */
@@ -47,8 +47,10 @@ struct nvg_args_heap_info {
     uint32_t live_textures, live_samplers;
     char why[160];                        /* when !ok: why the device has no heap */
 };
-/* The heap's set layout (made on first call); VK_NULL_HANDLE when the device cannot have one (info.why says why). */
-VkDescriptorSetLayout nvg_args_heap_layout(struct nvg_device *d);
+/* The heap's descriptor set (pool and set made on first call, on the device's heap layout nvg_device_heap_layout,
+ * with a valid placeholder descriptor at index 0 of every binding); VK_NULL_HANDLE when it could not be made
+ * (info.why says why). The first call also registers the package's nvg_args_hook: from then on every dispatch and
+ * draw binds the heap at set 2 and adds the encoder's useResource/useHeap uses to its barrier point. */
 VkDescriptorSet nvg_args_heap_set(struct nvg_device *d);
 struct nvg_args_heap_info nvg_args_heap_info(struct nvg_device *d);
 /* A texture's index: sampled (or VK_NULL_HANDLE) at binding 0, storage (or VK_NULL_HANDLE) at binding 2. 0 on failure,
@@ -59,13 +61,12 @@ uint32_t nvg_args_heap_texel_buffer(struct nvg_device *d, VkBufferView uniform, 
 uint32_t nvg_args_heap_sampler(struct nvg_device *d, VkSampler s, char *why, size_t why_len);
 /* The index dies now; it is handed out again once the GPU finished everything submitted until this call. */
 void nvg_args_heap_release(struct nvg_device *d, int kind, uint32_t index);
-/* Binds set 2 in cb for a pipeline layout that has it (the device's layouts once the integrator adds it). Skipped
- * when cb already has it bound for that bind point and layout. -1 (and the command buffer's error) without a heap. */
+/* Binds set 2 in cb (every NVGMetal pipeline layout has the heap at set 2). -1 (and the command buffer's
+ * error) without a heap. The hook's prepare calls it before each dispatch and draw (binding set 0 does not disturb it,
+ * but a pipeline layout switch can, so it is bound every time). */
 int nvg_args_bind_heap(struct nvg_cmd *c, VkCommandBuffer cb, VkPipelineBindPoint bp, VkPipelineLayout layout);
-/* The integrator says which of the device's pipeline layouts have set 2 (so nvg_args_dispatch_indirect binds it with
- * the compute layout). */
-void nvg_args_layout_has_heap(struct nvg_device *d, VkPipelineLayout layout);
-int nvg_args_layout_heap(struct nvg_device *d, VkPipelineLayout layout);
+/* Registers the package's hook now (otherwise done by the first heap call). */
+void nvg_args_attach(struct nvg_device *d);
 
 /* ---- useResource / useHeap --------------------------------------------------------------------------------------- */
 enum { NVG_USAGE_READ = 1, NVG_USAGE_WRITE = 2, NVG_USAGE_SAMPLE = 4 };   /* MTLResourceUsage */
@@ -135,12 +136,16 @@ int nvg_args_draw_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const struct n
 int nvg_args_draw_indexed_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off);
 
 /* ---- no-copy buffers ------------------------------------------------------------------------------------------- */
-/* A Shared buffer over the app's own pages (newBufferWithBytesNoCopy). p and length multiples of the driver's
- * minImportedHostPointerAlignment (a page). done(ctx) runs once the buffer is destroyed and the GPU finished with it
- * (Metal's deallocator); never when creation fails. 0, or a VkResult, or -1 with the reason. Destroy with
- * nvg_buffer_destroy. */
-int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, void (*done)(void *ctx), void *ctx,
-                           struct nvg_buffer **out, char *why, size_t why_len);
+/* A Shared buffer over the app's own pages (newBufferWithBytesNoCopy): the pages imported as VkDeviceMemory, the
+ * buffer created for that import and placed on it (a foreign buffer: nvg_buffer_destroy never frees its memory).
+ * p and length multiples of the driver's minImportedHostPointerAlignment (a page). 0, or a VkResult, or -1 with the
+ * reason; *nc is the import, given back to nvg_args_nocopy_destroy. */
+struct nvg_nocopy;
+int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struct nvg_buffer **out, struct nvg_nocopy **nc,
+                           char *why, size_t why_len);
+/* Destroys the buffer, then, once the GPU finished with it, frees the import and runs done(ctx) (Metal's deallocator,
+ * on no particular thread, without nvg-core's locks). done may be NULL. */
+void nvg_args_nocopy_destroy(struct nvg_device *d, struct nvg_buffer *b, struct nvg_nocopy *nc, void (*done)(void *ctx), void *ctx);
 
 /* ---- reflection (air2nvvm --reflect "arguments") ---------------------------------------------------------------- */
 enum { NVG_ARG_BUFFER = 0, NVG_ARG_THREADGROUP = 1, NVG_ARG_TEXTURE = 2, NVG_ARG_SAMPLER = 3, NVG_ARG_DATA = 4 };   /* MTLBindingType, + data */
