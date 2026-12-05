@@ -165,6 +165,11 @@ void     nvga_rm_sem_disarm(struct nvga_rm *rm, uint32_t sem_ref, uint64_t value
 /* Sleep until the writer's semaphore reaches `value` (callback wake, polled every poll_ns as a backstop), at most
  * timeout_ns. 0, NV_ERR_TIMEOUT, or the status of a bad reference. */
 uint32_t nvga_rm_sem_wait(struct nvga_rm *rm, uint32_t sem_ref, uint64_t value, uint64_t timeout_ns, uint64_t poll_ns);
+/* P5: one more reference to a sem_ref's entry (the family's events keep the semaphore they mirror), given back with
+ * nvga_rm_sem_unref; the entry and its mappings go with the last reference, whoever holds it. 0, or
+ * NV_ERR_INVALID_ARGUMENT for a sem_ref that is not live. Under the same serialisation as the backend's sem_ref. */
+uint32_t nvga_rm_sem_retain(struct nvga_rm *rm, uint32_t sem_ref);
+void     nvga_rm_sem_unref(struct nvga_rm *rm, uint32_t sem_ref);
 /* Self-test of the callback path without the GPU: a waiter on NVGA's own timeline surface, index 1, then
  * NV_SEMAPHORE_SURFACE_CTRL_CMD_SET_VALUE from the CPU. 0 when the callback ran; *ns is the time it took. */
 uint32_t nvga_ce_test_callback(struct nvga_rm *rm, uint64_t *ns);

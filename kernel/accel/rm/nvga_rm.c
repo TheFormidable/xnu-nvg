@@ -475,6 +475,22 @@ static void be_sem_unref(void *ctx, uint32_t sem_ref)
     sem_release(rm, e);
 }
 
+/* P5 (kext/nvga_event.cpp): the family's events mirror a writer's semaphore past the hold that named it, so they keep
+ * a reference of their own to the same entry, and give it back with nvga_rm_sem_unref (be->sem_unref without the
+ * display layer of nvga_present_core.c, which counts only the holds' references). */
+uint32_t nvga_rm_sem_retain(struct nvga_rm *rm, uint32_t sem_ref)
+{
+    if (sem_ref == 0 || sem_ref > NVGA_RM_MAX_SEM || !rm->sem[sem_ref - 1].h_surface)
+        return NV_ERR_INVALID_ARGUMENT;
+    rm->sem[sem_ref - 1].refs++;
+    return NV_OK;
+}
+
+void nvga_rm_sem_unref(struct nvga_rm *rm, uint32_t sem_ref)
+{
+    be_sem_unref(rm, sem_ref);
+}
+
 static uint32_t be_flip(void *ctx, uint32_t head, uint32_t rm_memory, const struct nvga_plane_desc *d)
 {
     (void) ctx; (void) head; (void) rm_memory; (void) d;
