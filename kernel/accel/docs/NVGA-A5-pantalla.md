@@ -45,6 +45,13 @@ devuelva `NVGFB_ERR_SURFACE_BUSY`, es decir, mientras la memoria esté en pantal
 `freeMemory` de KAPI. El forget también se difiere: `op_forget` responde busy la primera vez, el work loop llama a
 `nvgfb_forget` y marca la entrada `forget=2`, y `nvga_pres_reap` la libera en la pasada siguiente.
 
+**0.5.9 (bucle del 15.º K1):** un flip aceptado por NVGFB cuyo done nunca llegó dejó `nvgfb_forget` en busy para siempre.
+Como `nvga_pres_reap` corre en cada pasada y tanto `forget_or_wait` como `op_forget` hacían `kick` en cada reintento busy,
+el work loop giró a ~1,7 M pasadas/s (fail-safe de 1 s a prioridad fija). Ahora solo despierta la primera petición, que entra
+en FORGETTING o pasa a `forget=1`. Si NVGFB dice busy, la entrada queda aparcada (`forget=3`). Se vuelve a preguntar tras un done, o con
+el temporizador cada `PS_FORGET_RETRY_MS` (100 ms), nunca por un kick propio. ioreg: `nvgfb-forget-parked`. La memoria en pantalla
+no se libera sin el sí de NVGFB.
+
 ## 3. Formatos
 
 | IOSurface | NVKMS (opaco primero, luego con alfa) | bytes/px |
