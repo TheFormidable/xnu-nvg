@@ -550,8 +550,8 @@ VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, 
             goto done;
         }
         uint8_t vst[NVG_S3_STATE_SIZE], fst[NVG_S3_STATE_SIZE];
-        nvg_s3_state_graphics_used(vst, mv.global_load, 0);
-        nvg_s3_state_graphics_used(fst, mf.global_load, mf.surface_store);
+        nvg_s3_state_graphics_mem(vst, 0, &mv);
+        nvg_s3_state_graphics_mem(fst, 1, &mf);
         res = nvg_s3_graphics_pipeline_state(c, ci, layout, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, vst, fst, out);
     } else res = nvg_s3_graphics_pipeline(c, ci, layout, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, out);
     if (res && error) {
