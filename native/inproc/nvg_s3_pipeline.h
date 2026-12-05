@@ -63,6 +63,11 @@ VkResult nvg_s3_compute_pipeline_state(struct nvg_s3_ctx *c, const VkComputePipe
 VkResult nvg_s3_graphics_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *layout,
                                   const uint8_t *vs_nvuc, size_t vs_len, const uint8_t *fs_nvuc, size_t fs_len,
                                   const struct nvg_s3_twin_spec *twin, VkPipeline *out);
+/* The same with each stage's state block (nvg_s3_blob.h nvg_s3_state_graphics_used); NULL: nvg_s3_state_graphics. */
+VkResult nvg_s3_graphics_pipeline_state(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *layout,
+                                        const uint8_t *vs_nvuc, size_t vs_len, const uint8_t *fs_nvuc, size_t fs_len,
+                                        const struct nvg_s3_twin_spec *twin, const uint8_t *vs_state, const uint8_t *fs_state,
+                                        VkPipeline *out);
 
 /* A task (Metal object) + mesh + fragment pipeline: ci's stages exactly task, mesh, fragment (VK_EXT_mesh_shader with
  * taskShader), the NVuc of each (stage words 10, 9, 2: pb35 ctask's exports), keys donated with the task and mesh donors
