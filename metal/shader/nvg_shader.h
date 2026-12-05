@@ -57,6 +57,8 @@ struct nvg_shader_stage {
     struct air2nvvm_info info;
     char *links;                       /* the varyings' locations ("name=loc,..."), or NULL */
     int reads_table;                   /* a kernel that loads the address table (its reflection's buffer_mask is not 0) */
+    int binds_more;                    /* a kernel whose reflection lists a resource beyond the table, push constants and
+                                          threadgroup memory (textures, samplers, storage textures, the heap) */
     char *error;                       /* on any error: what failed */
 };
 void nvg_shader_stage_free(struct nvg_shader_stage *st);

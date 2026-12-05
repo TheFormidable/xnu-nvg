@@ -423,8 +423,8 @@ uint64_t NVGMTLArgsRenderStages(MTLRenderStages s)
 
 /* ==== the device =================================================================================================== */
 @implementation NVGMTLDevice (Arguments)
-/* Tier 2 (gpuResourceID and gpuAddress written by the app) is implemented; it is announced once the GPU probe passes */
-- (MTLArgumentBuffersTier)argumentBuffersSupport { return MTLArgumentBuffersTier1; }
+/* Tier 2 (gpuResourceID and gpuAddress written by the app) is implemented; it is announced once the GPU probe passes.
+ * argumentBuffersSupport is package P6's (NVGMTLCaps.m): Tier 2 when the claim ARGBUF_TIER2 has that run. */
 - (BOOL)supportsDynamicLibraries { return NO; }
 - (BOOL)supportsRenderDynamicLibraries { return NO; }
 - (BOOL)supportsFunctionPointers { return NO; }
