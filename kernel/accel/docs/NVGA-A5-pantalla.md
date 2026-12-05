@@ -56,9 +56,15 @@ devuelva `NVGFB_ERR_SURFACE_BUSY`, es decir, mientras la memoria esté en pantal
 Se elige la variante que la cabeza anuncia en `formats` (bitmask de NVKMS que da `nvgfb_head_info`). Un plano es de
 scan-out si es pitch-linear, del tamaño exacto del modo, con `bytes_per_row ≥ width × bpp` y múltiplo de `pitch-align`.
 
-**RGB10A2 [P].** `'l10r'` (ARGB2101010 LE, rojo en los bits altos) no tiene equivalente en NVKMS 620.70.06, que solo
-ofrece A2B10G10R10/X2B10G10R10 (rojo en los bits bajos). Queda rechazado (`NVGA_ST_UNSUPPORTED`) hasta saber qué FourCC
-de IOSurface usa WindowServer para 10 bits en esta máquina; si es una variante con rojo abajo, es una línea en la tabla.
+**RGB10A2 (P8).** Metal `RGB10A2Unorm` (palabra LE de 32 bits, rojo en los bits 0–9, alfa en 30–31) es
+A2B10G10R10/X2B10G10R10 de NVKMS, y la tabla ya lo mapea (opaco primero, 4 B/px). Lo que falta saber [P] es qué FourCC
+de IOSurface le da CoreAnimation en esta máquina; la sonda `nvgmetal_present` de NVGMetal lo imprime (línea
+`layer-format`). Hasta entonces no se adivina: root lo nombra con `setProperties {"nvga-present": {"rgb10a2-fourcc":
+"XXXX"}}` (número o cadena de 4 caracteres; 0 lo olvida; se rechaza una FourCC que la tabla ya usa y `'l10r'`).
+`'l10r'` (ARGB2101010 LE, rojo arriba, Metal `BGR10A2Unorm`) sigue sin equivalente en NVKMS 620.70.06 y se rechaza.
+**RGBA16F** (`'RGhA'`, 8 B/px) ya estaba en la tabla y en el pool; P8 añade las pruebas de pitch.
+`plane_geometry` (nvga_surf.cpp) no filtra formatos: copia la FourCC de la IOSurface; el filtro de scan-out es
+`nvga_pres_scanout_plane`.
 Los `static_assert` de `nvga_present.cpp` fijan los valores de NVKMS que usa la tabla.
 
 ## 4. Locks: lo que se leyó en el KC y el diseño que sale de ahí
@@ -87,6 +93,12 @@ pide bajo `fam_lock` (`op_flip`, `op_forget`, `op_kalloc`, importaciones) solo e
 3. sin locks: flips (home con memoria NULL), forgets, importaciones; luego `fam_lock → nvga_pres_imported`; luego pool;
    luego señalar a los pipes;
 4. timer de 1 ms mientras algo espere; publicar `nvga-present` en ioreg como mucho cada 500 ms.
+
+**P8, `nvgace=1` (`nvga-hold-wakeups` = callback):** si cada frame en espera espera solo a holds armados con waiter
+del RM (`nvga_pres_waits_woken`), el worker no mira cada 1 ms: marca `on_gen` y pone un timer de respaldo de 16 ms;
+`sys_wake` de nvga_surf.cpp llama a `nvgak::present_wake`, que despierta al worker. Lee `rm->gen` antes de la pasada
+para no perder un despertar que llegue durante ella. Con un hold sin armar o sondeado, o sin `nvgace`, el bucle de 1 ms
+de siempre. El estado de `ps_run` vive en estático (solo lo ejecuta el work loop): su marco baja de ~1,5 KiB a <200 B.
 
 Los callbacks de NVGFB (`done`, `home_done`, `invalidate`) solo meten en un anillo de 32 entradas y despiertan.
 Un flip que NVGFB rechaza vuelve como done sintético con estado -1 (abandonado). La pila más grande es `ps_run`, ~1,5 KiB.
@@ -140,11 +152,15 @@ arrancar: después de armar hace falta cerrar sesión y volver a entrar [P]. Al 
 `pool-failed`, `pool-dropped`, `pool-misses`, `scan-allocs`, `scan-alloc-failed`, `plain-allocs`, `nvgfb-flips`,
 `nvgfb-flip-refused`, `nvgfb-last-flip-status`, `nvgfb-dones`, `nvgfb-homes`, `nvgfb-forgets`, `nvgfb-forget-busy`,
 `forget-retried`, `forget-waits`, `done-ok`, `done-abandoned`, `flip-waits`, `flip-wait-not-ready`, `flip-not-scanout`,
-`flip-wrong-size`, `sem-imports`, `sem-import-failed`, `kapi-imports`, `kapi-import-failed`, `pipe-transactions`,
+`flip-wrong-size`, `rgb10a2-fourcc`, `scanout-fourccs` (las FourCC que la cabeza saca ahora), `wl-gen-sleeps`,
+`wl-gen-wakes`, `sem-imports`, `sem-import-failed`, `kapi-imports`, `kapi-import-failed`, `pipe-transactions`,
 `pipe-base`, `pipe-refused`, `swap-presented`, `swap-refused`, `root-submits`, `wl-kicks`, `wl-passes`, `wl-timer`.
 Por cabeza, `PRESENT_STATS` da las estadísticas del núcleo.
 
-## 9. `nvga_ctl flip [frames]` (root, 240 por defecto)
+## 9. `nvga_ctl flip [frames] [BGRA|RGhA|rgb10a2:XXXX]` (root, 240 por defecto, BGRA por defecto)
+
+`RGhA` pinta en media precisión; `rgb10a2:XXXX` nombra XXXX como FourCC de RGB10A2 (se queda tras la prueba) y pinta
+con rojo en los bits bajos. Un formato que la cabeza no ofrece se para en el paso 2.
 
 Sin WindowServer ni Metal:
 
