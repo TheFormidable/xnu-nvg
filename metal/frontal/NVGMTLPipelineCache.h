@@ -14,6 +14,12 @@
 struct nvg_shader_cache *NVGMTLAppCacheOpen(struct nvg_device *core, NSString *templates, NSString *dp_templates,
                                             NSString *compute_layout, struct nvg_sc_id *identity, BOOL *has_identity);
 
+/* D1: the app's stage recipes (metal/shader/nvg_shader_recipes.h). Every stage this process translates and compiles is
+ * recorded once in <user cache>/com.theformidable.nvgmetal/pipelines/<app>/recipes.nvgrc (it outlives the identity
+ * directories), and the recipes a previous run left are compiled again now, in the background, one at a time between
+ * the app's own compiles: after a new NVGMetal or driver, WindowServer's pipelines are ready before it asks. The
+ * device is kept until that is done. Call once the app cache is set on the device's shader. */
+void NVGMTLRecipesStart(id device, struct nvg_shader *shader);
 /* The pipeline's binary archives for the stages compiled on this thread between Begin and End (nvg_shader_scope).
  * NO with *error when an archive is not one of this device's. Always pair a YES with End. */
 typedef struct {

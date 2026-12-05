@@ -19,6 +19,11 @@
  *    exports for a timeline; until then nothing here depends on it.
  *  - Which planes a command buffer wrote: every live IOSurface texture its own hazard tracker saw written
  *    (nvg_hz_written). A command buffer that only reads a surface asks the kernel nothing, unless the CPU wrote it.
+ *  - Readers in another process (an app's drawable that WindowServer samples, or the other way round): at commit, every
+ *    IOSurface plane the command buffer uses on which this device has no hold of its own is asked of NVGA
+ *    (NVGA_SEL_SURF_STATE); while it is not ready (another task's write hold is out, or a CPU lock is writing) the
+ *    commit waits, with a growing pause, up to struct nvg_present_kernel.reader_timeout_ns. v1 does this on the CPU of the
+ *    committing thread; v2 (holds armed with the writer's timeline) lets NVGA and the display wait instead.
  *  - CPU writes (NVGA-A4-superficies.md §9.3): NVGA does not hear of them; the next grant uploads them. So at commit,
  *    before anything else, every IOSurface plane the command buffer reads or writes whose seed (IOSurfaceGetSeed)
  *    moved since its last grant is granted again (struct nvg_present_kernel.refresh). A refused refresh fails the
@@ -64,6 +69,9 @@ struct nvg_present_kernel {
      * the runtime's nvg_surface_refresh_v1 (SURF_VRAM on the client the import granted to). */
     int (*refresh)(void *ctx, uint32_t surface, uint32_t plane, uint64_t bytes, uint32_t *status, uint32_t *block);
     void (*log)(void *ctx, const char *line);                  /* optional: one line per kind of refusal */
+    /* How long a command buffer waits, at commit, for another task's writes to a plane it uses (SURF_STATE not ready)
+     * before it goes ahead and says so: 0 is NVGA_HOLD_OPEN_TIMEOUT_NS + 500 ms (NVGA gives up an open hold by then). */
+    uint64_t reader_timeout_ns;
 };
 /* The device's kernel side: once, before any IOSurface texture (a second call with other functions is refused, -1).
  * Without it every IOSurface texture is refused ("no NVGAccelerator"). 0, or -1 (no memory). */
@@ -86,6 +94,10 @@ struct nvg_surface_plane {
 /* Whether a texture of this descriptor can live in the plane's video memory, by the same rules the texture header
  * and NVGA apply: 0, or -1 with the reason (NVGMetal returns it as the NSError). */
 int nvg_present_check(const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p, char *why, size_t why_len);
+
+/* NVGA grants a plane's bytes (bytes_per_row x height) rounded up to this, never less: an IOSurface texture whose LINEAR
+ * image needs more is refused before the import ("alloc X vs granted Y"). */
+#define NVG_PRESENT_GRANT_ALIGN 65536ull
 
 /* ---- import of an opaque fd (the part a host can prove) ----------------------------------------------------------
  * VkImportMemoryFdInfoKHR(OPAQUE_FD) of `size` bytes of `memory_type`: 0, or a VkResult. The driver owns fd on success
@@ -138,6 +150,9 @@ struct nvg_present_stats {
     uint64_t holds_not_owner;      /* NVGA_ST_NOT_OWNER: a grant that is gone (or, before NVGA ABI 1.3, WindowServer's plane) */
     uint64_t dirty, dirty_refused, moved, overflow_records;
     uint64_t refreshed, refresh_refused;   /* grants again after a CPU write (seed moved) */
+    uint64_t reader_waits;         /* planes a commit waited for: another task's write was still out (app -> WindowServer) */
+    uint64_t reader_wait_ns;       /* total time those waits took */
+    uint64_t reader_timeouts;      /* waits that gave up at reader_timeout_ns (the commit went ahead, logged) */
     uint32_t last_status;          /* the last NVGA status that was not OK */
 };
 struct nvg_present_stats nvg_present_stats(struct nvg_device *d);
