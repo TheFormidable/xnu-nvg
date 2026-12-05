@@ -189,6 +189,29 @@ salen del KDK. bpp = bits 16–19 + 1, 4 fuera de 4..16; pitch = w·bpp redondea
 | `kext/host_check.sh` | PASS (generador al día; vtables del probe, de `NVGAccelerator.o` y de `nvga_fam_ctx.o` iguales a las de la familia; C de kernel freestanding) |
 | Modo SDK (MacOSX11.3.sdk, `clang -target x86_64-apple-macos13 -mkernel -DKERNEL -nostdinc -isystem …/Kernel.framework/Headers`, mismas banderas que `build_kext.sh`) | compilan con `-Wall -Werror` todos los `.c`/`.cpp` de A8 y `NVGAccelerator.cpp`, `nvga_gate.cpp`, `nvga_surf.cpp`, `nvga_wsurf.cpp`, `nvga_layout.cpp`, `nvga_cache.cpp`; `check_vtable_obj.py --obj` PASS sobre los objetos del SDK; 0 instrucciones x87/SSE; `check_kpi.py`: todo KPI salvo `___cxa_atexit`/`___dso_handle`, que ya salían con esta compilación de la nube y no en el Mac (A6 §7) |
 
+### 7.1 Comparación con el original (similitud)
+
+Hecha después de terminar el código, con el original clonado aparte y borrado al acabar
+(`tools/clean_room_similarity.py`, sin comentarios; *norm* = nombres, números y cadenas normalizados). Calibración: el
+código de NVGA escrito antes sin spec (`nvga_surf.cpp`, `nvga_present.cpp`, `nvga_cache.cpp`, `nvga_wsurf.cpp`).
+
+| Fichero | raw k=8 | norm k=16 | norm k=24 |
+|---|---|---|---|
+| `nvga_fam_ctx.cpp`, `nvga_fam_geom.h`, `nvga_fam_pixconv.h`, `nvga_fam_rmc.h` | 0 % | 0 % | 0 % |
+| `nvga_fam_rmc.c` | 0,7 % | 0,2 % | 0 % |
+| `nvga_fam_pixconv.c` | 4,9 % | 4,8 % | 2,9 % |
+| `nvga_fam_rmc_kext.cpp` | 4,1 % | 9,3 % | 4,2 % |
+| `nvga_fam_geom.c` (148 k-gramas) | 10,9 % | 16,2 % | 5,7 % |
+| pruebas de host `test_nvga_fam_*` | ≤ 0,9 % | ≤ 1,5 % | ≤ 0,3 % |
+| calibración (NVGA previo) | 0,6–2,3 % | 1,6–3,3 % | 0,1–0,6 % |
+
+Las coincidencias de k=20 son, todas, idioma estándar o regla fijada por la interfaz: recorrer los hijos del PCI con
+`getChildIterator`/`OSDynamicCast`/`metaCast` para encontrar el servicio de NVGRM, crear objetos con `OSTypeAlloc`,
+decodificar un half float (signo, exponente 31, denormales a 0, ≥ 1,0 satura), replicar 8 → 10 bits
+(`c << 2 | c >> 6`) y los bits 16–19 + 1 del modo privado como bytes por píxel (spec 08 §10). Identificadores
+compartidos que no explican el SDK ni NVGA: `carrier`, `height`, `locked`, `started`. Ninguna función, comentario ni
+nombre interno del original aparece en el código nuevo.
+
 Falta: `build_kext.sh` en el Mac y las pruebas de aceptación de las specs 02, 03 y 08 en un arranque K1.
 
 ## 8. Propuestas aditivas para otros dueños
