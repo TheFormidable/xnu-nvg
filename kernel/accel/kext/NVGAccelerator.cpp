@@ -7,6 +7,7 @@
 #include "nvga_selstat.h"
 #include "nvga_abi.h"
 #include "nvga_event_core.h"
+#include "nvga_fam.h"
 
 OSDefineMetaClassAndStructors(NVGAccelerator, IOGraphicsAccelerator2)
 OSDefineMetaClassAndStructors(NVGAEventMachine, IOAccelEventMachineFast2)
@@ -96,16 +97,17 @@ nvga_ret_t NVGAccelerator::newDisplayMachine()   // slot 320
     return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGADisplayMachine);
 }
 
+// A8 (spec 03 §8, D-A10): contexts with no work instead of NULL (nvga_fam.h, nvga_fam_ctx.cpp)
 nvga_ret_t NVGAccelerator::newGLContext()   // slot 324
 {
-    NVGA_NOT_YET("NVGAccelerator::newGLContext (D-A10)");
-    return 0;
+    NVGA_SLOT("NVGAccelerator::newGLContext");
+    return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGAGLContext);
 }
 
 nvga_ret_t NVGAccelerator::newCLContext()   // slot 325
 {
-    NVGA_NOT_YET("NVGAccelerator::newCLContext (D-A10)");
-    return 0;
+    NVGA_SLOT("NVGAccelerator::newCLContext");
+    return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGACLContext);
 }
 
 nvga_ret_t NVGAccelerator::newSurface()   // slot 326
@@ -174,8 +176,8 @@ NVGA_COUNTED(NVGA2DContext, IOAccel2DContext2, NVGA_UC_2D)
 
 nvga_ret_t NVGAccelerator::newVideoContext()   // slot 328
 {
-    NVGA_NOT_YET("NVGAccelerator::newVideoContext (D-A10)");
-    return 0;
+    NVGA_SLOT("NVGAccelerator::newVideoContext");
+    return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGAVideoContext);
 }
 
 nvga_ret_t NVGAccelerator::newSysMemory()   // slot 332
