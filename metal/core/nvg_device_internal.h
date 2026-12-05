@@ -197,6 +197,10 @@ void nvg_cmd_fail(struct nvg_cmd *c, int err, const char *fmt, ...) __attribute_
 int nvg_grow(void **p, size_t *cap, size_t need, size_t elem);
 /* a Vulkan device entry point (NULL when the driver has none) */
 PFN_vkVoidFunction nvg_dev_proc(struct nvg_device *d, const char *name);
+/* registers a buffer the caller made and bound itself (buffer, address, length, storage, contents, foreign = 1 and al
+ * describing its memory): its rid and hazard entry. On failure (VK_ERROR_OUT_OF_HOST_MEMORY) the VkBuffer is destroyed
+ * and b freed. nvg_buffer_destroy releases it like any other (foreign memory is left to the caller). */
+int nvg_dev_buffer_register(struct nvg_device *d, struct nvg_buffer *b);
 /* a Vulkan instance or physical-device entry point (vkGetPhysicalDeviceFormatProperties2, ...); NULL when none */
 PFN_vkVoidFunction nvg_dev_iproc(struct nvg_device *d, const char *name);
 /* a memory type with every want bit, best with pref and without avoid; -1 when none */
