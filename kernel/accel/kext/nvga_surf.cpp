@@ -162,6 +162,7 @@ static void sys_wake(void *ctx, volatile uint32_t *gen)
 {
     (void) ctx;
     thread_wakeup_prim((event_t) gen, FALSE, THREAD_AWAKENED);
+    nvgak::present_wake();   // P8: the display's worker, when it sleeps until a hold is reached (nvga_present.cpp)
 }
 
 static void sys_sleep(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t ns)
