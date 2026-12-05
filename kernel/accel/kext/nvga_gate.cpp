@@ -439,6 +439,7 @@ bool NVGAccelerator::start(IOService *provider)
     setProperty("nvga-metal", kOSBooleanFalse);
     setProperty("nvga-state", "started");
     nvgak::rmc_start(this);   // A8: the carriers of RMT clients (spec 02 §3), before registerService lets anyone open
+    nvgak::perf_start(this, &ptrs, pci->getBusNumber(), pci->getDeviceNumber(), pci->getFunctionNumber());   // A8: spec 09 §2
     if (IOWorkLoop *wl = IOWorkLoop::workLoop()) {
         IOTimerEventSource *t = IOTimerEventSource::timerEventSource(this, nvga_publish);
         if (t && wl->addEventSource(t) == kIOReturnSuccess) {
@@ -536,6 +537,7 @@ IOReturn NVGAccelerator::setProperties(OSObject *properties)
 
 void NVGAccelerator::stop(IOService *provider)
 {
+    nvgak::perf_stop(this);   // A8: PerformanceStatistics' timers and RM client, before NVGA's own client (a4_stop)
     nvgak::rmc_stop(this);   // A8: no RMT open enters any more; the carriers are let go
     if (publisher) {   // removeEventSource takes the work loop's gate: no timeout runs after it returns
         IOTimerEventSource *t = (IOTimerEventSource *) publisher;

@@ -6,6 +6,7 @@
 // host_check.sh checks their vtables against the family's, slot for slot.
 #include "NVGAccelerator.h"
 #include "nvga_fam.h"
+#include "nvga_fam_ioreturn.h"
 
 OSDefineMetaClassAndStructors(NVGAGLContext, IOAccelGLContext2)
 OSDefineMetaClassAndStructors(NVGACLContext, IOAccelCLContext2)
@@ -27,12 +28,17 @@ nvga_ret_t NVGAGLContext::removeDrawableFromChannel(IOAccelDrawable2*)   // slot
 
 nvga_ret_t NVGAGLContext::setCompatibleSurfaceMode(unsigned long long*, unsigned long long, int)   // slot 362
 {
+    // Nothing is set, so success would be a lie: unsupported (integrator's review of #92).
     NVGA_NOT_YET("NVGAGLContext::setCompatibleSurfaceMode");
-    return 0;
+    return NVGA_IOR_UNSUPPORTED;
 }
 
-nvga_ret_t NVGAGLContext::get_temp_allocation_info(IOAccelDrawable2*, unsigned int*, unsigned int*)   // slot 365
+nvga_ret_t NVGAGLContext::get_temp_allocation_info(IOAccelDrawable2*, unsigned int *a, unsigned int *b)   // slot 365
 {
+    // No temporary allocation exists: both outputs are zeroed and the call is refused, so no caller reads garbage
+    // after a success (integrator's review of #92).
+    if (a) *a = 0;
+    if (b) *b = 0;
     NVGA_NOT_YET("NVGAGLContext::get_temp_allocation_info");
-    return 0;
+    return NVGA_IOR_UNSUPPORTED;
 }
