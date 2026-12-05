@@ -65,6 +65,7 @@ void NVGMTLCompileUnlock(void);
 
 @interface NVGMTLComputePipelineState : NSObject <MTLComputePipelineState>
 @property (nonatomic, readonly) struct nvg_kernel *kernel;
+@property (nonatomic, readwrite) BOOL supportIndirectCommandBuffers;   /* the descriptor's (NVGMTLIndirect.m) */
 @end
 NVGMTLComputePipelineState *NVGMTLMakeComputePipeline(NVGMTLDevice *device, NVGMTLFunction *function, NSString *label,
                                                       NSUInteger maxThreads, NSError **error);

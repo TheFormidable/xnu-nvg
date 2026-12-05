@@ -84,11 +84,16 @@ static VkResult from_binaries(struct nvg_s3_ctx *c, uint32_t n, const uint8_t (*
     if (r) return r;
     VkPipelineBinaryInfoKHR pbi = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_INFO_KHR, NULL, n, b };
     if (cci) {
+        /* the entry name the keys were donated with (nvg_s3_keys_donate_*: "main"): the pipeline key covers it, so a
+         * caller's own name (NVGMetal passes the Metal function's) made the driver refuse the fresh keys
+         * (VK_PIPELINE_COMPILE_REQUIRED, 13th K1 nvgmetal_compute); the binary has no SPIR-V to look the name up in */
         VkComputePipelineCreateInfo ci = *cci; ci.pNext = &pbi; ci.stage.module = VK_NULL_HANDLE; ci.stage.pSpecializationInfo = NULL;
+        ci.stage.pName = "main";
         r = c->create_compute(c->dev, VK_NULL_HANDLE, 1, &ci, NULL, out);
     } else {
         VkPipelineShaderStageCreateInfo st[3];
-        for (uint32_t i = 0; i < gci->stageCount && i < 3; i++) { st[i] = gci->pStages[i]; st[i].module = VK_NULL_HANDLE; st[i].pSpecializationInfo = NULL; }
+        for (uint32_t i = 0; i < gci->stageCount && i < 3; i++) { st[i] = gci->pStages[i]; st[i].module = VK_NULL_HANDLE; st[i].pSpecializationInfo = NULL;
+                                                              st[i].pName = "main"; }
         VkGraphicsPipelineCreateInfo ci = *gci; ci.pNext = &pbi; ci.pStages = st;
         r = c->create_graphics(c->dev, VK_NULL_HANDLE, 1, &ci, NULL, out);
     }

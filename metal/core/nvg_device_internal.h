@@ -16,7 +16,7 @@
 #include <stdatomic.h>
 
 /* one slot per package (struct nvg_device.ext, struct nvg_cmd.ext) */
-enum { NVG_EXT_TEXTURE = 0, NVG_EXT_RENDER = 1, NVG_EXT_SYNC = 2, NVG_EXT_PRESENT = 3, NVG_EXT_ARGS = 4, NVG_EXT_APPS = 5,
+enum { NVG_EXT_TEXTURE = 0, NVG_EXT_RENDER = 1, NVG_EXT_SYNC = 2, NVG_EXT_PRESENT = 3, NVG_EXT_ARGS = 4, NVG_EXT_APPS = 5, NVG_EXT_ICB = 6,
        NVG_EXT_SLOTS = 8 };
 
 struct nvg_cmd;
