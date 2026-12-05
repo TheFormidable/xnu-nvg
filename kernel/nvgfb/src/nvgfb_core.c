@@ -806,7 +806,11 @@ enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *me
 
     d->flip.waited_vblanks = 0; d->flip.cancelled = 0;
     d->flip.queued = NVGFB_EXT_BUF;              /* before commit: FLIP_OCCURRED may beat the return */
-    s = nvgfb_apply(d, cfg, 0);
+    {
+        enum NvKmsFlipResult fr = NV_KMS_FLIP_RESULT_INVALID_PARAMS;
+        s = nvgfb_apply(d, cfg, &fr);
+        d->flip.last_flip_result = (NvU32)fr;
+    }
     if (s != NVGFB_OK) {
         d->flip.queued = NVGFB_NO_INDEX;
         d->ext.done = 0;                         /* the caller learns it from the return value, not from done() */

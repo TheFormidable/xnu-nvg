@@ -639,6 +639,15 @@ IOReturn NVGFramebuffer::gFlipExt(OSObject *o, void *args, void *, void *, void 
     a->result = (int)nvgfb_flip_ext(fb->fD, a->mem, a->w, a->h, a->pitch, (enum NvKmsSurfaceMemoryFormat)a->format,
                                     (enum NvKmsSurfaceMemoryLayout)a->layout, a->sem, a->sem_index, a->value,
                                     a->done, a->ctx, NV_FALSE);
+    static uint32_t logged;   /* K1 boot 17: external flips accepted but never latched; what was asked and answered */
+    if (logged < 8 || !(logged & 63))
+        FBLOG("flip_ext #%u: head %u mem %p %ux%u pitch %u format %u layout %u sem %p/%llu/%llu -> %d (%s), flipResult %u, "
+              "surface %p, mode %ux%u", logged, a->head, a->mem, a->w, a->h, a->pitch, a->format, a->layout, a->sem,
+              (unsigned long long)a->sem_index, (unsigned long long)a->value, a->result,
+              nvgfb_status_name((enum nvgfb_status)a->result), fb->fD->flip.last_flip_result, fb->fD->ext.surf,
+              fb->fD->disp[fb->fD->active_disp].modes[fb->fD->mode].width,
+              fb->fD->disp[fb->fD->active_disp].modes[fb->fD->mode].height);
+    logged++;
     return kIOReturnSuccess;
 }
 
