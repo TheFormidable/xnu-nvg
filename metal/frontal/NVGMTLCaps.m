@@ -6,7 +6,9 @@
  * another file answers them or a capability selector anywhere answers YES without nvg_caps or a reviewed reason.
  *
  * A validation run that needs a pending claim answered (MetalTest gates tests by family) names it in
- * NVGMETAL_PROBE_CLAIMS for its own process; the device's log says so. OFF claims (ASTC...) are never probed. */
+ * NVGMETAL_PROBE_CLAIMS for its own process, or, for WindowServer in a K1 validation boot, in the bundle's
+ * Resources/probe-claims.txt (one id per line; only a validation install puts it there). The device's log says so,
+ * per process. OFF claims (ASTC...) are never probed; the driver gate still applies. */
 #import "NVGMTLInternal.h"
 #include <stdlib.h>
 #include <string.h>
@@ -19,12 +21,19 @@ static const struct nvg_claims *claims(void)
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         nvg_claims_default(&k);
-        const char *p = getenv("NVGMETAL_PROBE_CLAIMS");
-        if (p && *p) {
+        /* the process's environment, or (for processes nobody launches by hand, WindowServer in a K1 validation boot)
+         * Resources/probe-claims.txt, which only a validation install puts in the bundle */
+        NSString *f = [[NSBundle bundleForClass:[NVGMTLDevice class]] pathForResource:@"probe-claims" ofType:@"txt"];
+        NSString *fromFile = f ? [NSString stringWithContentsOfFile:f encoding:NSUTF8StringEncoding error:NULL] : nil;
+        const char *lists[2] = { getenv("NVGMETAL_PROBE_CLAIMS"),
+                                 [[fromFile stringByReplacingOccurrencesOfString:@"\n" withString:@","] UTF8String] };
+        for (int i = 0; i < 2; i++) {
+            if (!lists[i] || !*lists[i]) continue;
             char log[2048];
-            nvg_claims_probe(&k, p, log, sizeof log);
+            nvg_claims_probe(&k, lists[i], log, sizeof log);
             char *sp = NULL;
-            for (char *line = strtok_r(log, "\n", &sp); line; line = strtok_r(NULL, "\n", &sp)) NVGMTLLog("caps: %s", line);
+            for (char *line = strtok_r(log, "\n", &sp); line; line = strtok_r(NULL, "\n", &sp))
+                NVGMTLLog("caps: %s (%s)", line, i ? "Resources/probe-claims.txt" : "NVGMETAL_PROBE_CLAIMS");
         }
     });
     return &k;
