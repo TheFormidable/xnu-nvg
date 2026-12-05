@@ -12,6 +12,9 @@
  *   nvga_ctl ce [MiB]            A4: the copy engine against BAR1 (nvga_ctl_ce.c, docs/NVGA-A4-copy-engine.md)
  *   nvga_ctl hold                A4: write holds (open, arm by RM handles, NVGA_HOLD_ARM_FD, cancel) on a real
  *                                IOSurface, with a semaphore surface of this process set from the CPU; same needs as surf
+ *   nvga_ctl all [options]       P9: publish, surf, hold, cpulock, ce and flip one after another, each in its own
+ *                                process, with a verdict per stage and stop conditions (Xid, WindowServer, timeout);
+ *                                nvga_ctl_all.c. With sudo for ce and flip
  *   nvga_ctl flip [frames]       A5: two IOSurfaces flipped on the display through NVGAccelerator and NVGFramebuffer,
  *                                then frames released by a semaphore, then back to WindowServer (nvga_ctl_flip.c); root
  *   nvga_ctl present on|off      P8: NVGA's display side armed or disarmed and left so (WindowServer's next login); root
@@ -665,8 +668,13 @@ static int surf(void)
 #include "nvga_ctl_flip.c"      /* A5: nvga_ctl flip */
 
 int nvga_ctl_ce(int argc, char **argv);   /* nvga_ctl_ce.c (A4, copy engine) */
+int nvga_ctl_all(int argc, char **argv);  /* nvga_ctl_all.c (P9: every stage, with verdicts) */
 int main(int argc, char **argv)
 {
+    /* line by line also into a pipe: `nvga_ctl all` reads each stage's output as it comes (its idle timeout) */
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    if (argc > 1 && !strcmp(argv[1], "all"))
+        return nvga_ctl_all(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "ce"))
         return nvga_ctl_ce(argc, argv);
     if (argc > 2 && !strcmp(argv[1], "metal"))
@@ -683,7 +691,7 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "flip"))
         return flip(argc - 2, argv + 2);   /* A5 */
     if (argc < 2 || (strcmp(argv[1], "caps") && strcmp(argv[1], "selftest"))) {
-        fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB] | ce [MiB] | metal on|off | surf | hold | cpulock | flip [frames] [BGRA|RGhA|rgb10a2:XXXX] | present on|off | publish [nvgmetal|fork|applegl|zink]\n");
+        fprintf(stderr, "usage: nvga_ctl all [--only ..] [--skip ..] [--ce MiB,..] [--frames N] [--idle S] [--max S] [--log DIR] | caps | selftest [MiB] | ce [MiB] | metal on|off | surf | hold | cpulock | flip [frames] [BGRA|RGhA|rgb10a2:XXXX] | present on|off | publish [nvgmetal|fork|applegl|zink]\n");
         return 2;
     }
     io_connect_t ctl = open_service(NVGA_CTL_SERVICE, NVGA_UC_CONTROL);
