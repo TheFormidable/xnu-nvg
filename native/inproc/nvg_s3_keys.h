@@ -64,7 +64,8 @@ int nvg_s3_keys_donate(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3
 /* pb19: a donor key is refused (VK_PIPELINE_COMPILE_REQUIRED at pipeline creation) for a pipeline whose create info
  * differs from the donor's: the key follows the pipeline layout (and, for graphics, likely the fixed state), not the
  * shader (pb13 k1/k2 shared keys between kernels of one layout). So donate per create-info shape: the template's
- * layout and state with the donor shaders in place of its stages (ctmpl: the compute key; gtmpl, vertex+fragment only:
+ * layout and state with the donor shaders in place of its stages (a gtmpl's pNext, VkPipelineRenderingCreateInfo for
+ * dynamic rendering, is kept behind the capture flags; ctmpl: the compute key; gtmpl, vertex+fragment only:
  * those two keys; a mesh+fragment gtmpl: the mesh and fragment keys, with the mesh donor; a task+mesh+fragment gtmpl:
  * the task, mesh and fragment keys, with the task and mesh donors). Other keys in *k are kept. */
 int nvg_s3_keys_donate_like(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
