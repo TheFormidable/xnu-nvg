@@ -241,6 +241,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->caps.alpha_to_one = f2.features.alphaToOne;
     d->caps.multi_viewport = f2.features.multiViewport;
     d->caps.draw_indirect_first_instance = f2.features.drawIndirectFirstInstance;
+    d->caps.fragment_stores = f2.features.fragmentStoresAndAtomics;
+    d->caps.vertex_stores = f2.features.vertexPipelineStoresAndAtomics;
     if (divisor && fdiv.vertexAttributeInstanceRateDivisor) {
         d->caps.vertex_divisor = divisor;
         d->caps.vertex_divisor_zero = fdiv.vertexAttributeInstanceRateZeroDivisor;
@@ -299,6 +301,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     e2.features.alphaToOne = f2.features.alphaToOne;
     e2.features.multiViewport = f2.features.multiViewport;
     e2.features.drawIndirectFirstInstance = f2.features.drawIndirectFirstInstance;
+    e2.features.fragmentStoresAndAtomics = f2.features.fragmentStoresAndAtomics;
+    e2.features.vertexPipelineStoresAndAtomics = f2.features.vertexPipelineStoresAndAtomics;
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e2, 0, 1, &qci, 0, NULL, nw, want, NULL };
     if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
     d->gdpa = d->vk.GetDeviceProcAddr;
