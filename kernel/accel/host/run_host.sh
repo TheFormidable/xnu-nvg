@@ -37,3 +37,15 @@ tail -n 1 "$O/test_layout_pure.txt"
 $XX -std=c++17 -Wall -Wextra -Werror -Wno-overloaded-virtual -g -O1 $SAN -I "$A/kext" "$A/host/test_nvga_layout.cpp" -o "$O/test_nvga_layout"
 "$O/test_nvga_layout" > "$O/test_nvga_layout.txt" || { cat "$O/test_nvga_layout.txt"; exit 1; }
 tail -n 1 "$O/test_nvga_layout.txt"
+# A4 increment 2b (IOSurface device cache): the family lock's owner with its pin (kext/nvga_lock_owner.h), with
+# threads and under TSan, and the pure page-off decision with its bounded waits (kext/nvga_cache_model.h) on a
+# scripted clock; both headers also compile as C++, as the kext includes them
+$CC $FLAGS $SAN -pthread -I "$A/kext" "$A/host/test_lock_owner.c" -o "$O/test_lock_owner"
+"$O/test_lock_owner"
+$CC $FLAGS -fsanitize=thread -pthread -I "$A/kext" "$A/host/test_lock_owner.c" -o "$O/test_lock_owner_tsan"
+"$O/test_lock_owner_tsan"
+$CC $FLAGS $SAN -I "$A/kext" "$A/host/test_cache_model.c" -o "$O/test_cache_model"
+"$O/test_cache_model"
+printf '#include "nvga_lock_owner.h"\n#include "nvga_cache_model.h"\nint main(void) { return 0; }\n' > "$O/cache_headers.cpp"
+${CXX:-clang++} -std=c++17 -Wall -Wextra -Werror -Wconversion -I "$A/kext" -fsyntax-only "$O/cache_headers.cpp"
+echo "cache headers as C++: PASS"

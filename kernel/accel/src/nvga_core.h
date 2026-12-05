@@ -102,6 +102,7 @@ struct nvga_head {
 
 struct nvga_stats {
     uint64_t grants, grant_refused, exports, export_refused, pageon, pageoff, moved, holds_given_up, holds_timed_out, evictions;
+    uint64_t pageoff_forced;   /* nvga_cpu_pageoff(force) copied with a write still outstanding */
 };
 
 struct nvga {
@@ -141,6 +142,13 @@ void     nvga_task_gone(struct nvga *g, uint64_t task);
 /* CPU access (IOSurfaceLock through the family's surface lock): NVGA_ST_BUSY while a writer is outstanding. */
 uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int write);
 uint32_t nvga_cpu_unlock(struct nvga *g, uint32_t surface, uint32_t plane);
+/* The device cache's page-off (IOAccelResource2::pageoff): bring system memory up to date without taking a CPU lock.
+ * force 0 is the page-off of nvga_cpu_lock (NVGA_ST_BUSY while a writer is outstanding); force 1 copies anyway once
+ * the caller's wait for the holds ran out (stats.pageoff_forced, logged with the writer's pid), but never while the
+ * plane is scanned out. Nothing to copy (system memory already newest) is NVGA_ST_OK. */
+uint32_t nvga_cpu_pageoff(struct nvga *g, uint32_t surface, uint32_t plane, int force);
+/* Video memory holding the newest content (allocated within the budget, evicting others, and paged on). */
+uint32_t nvga_plane_vram(struct nvga *g, uint32_t surface, uint32_t plane);
 
 /* Memory pressure: give back the video memory of planes nobody holds (no grant, hold, CPU lock or scanout),
  * paging them off first. Returns the bytes freed. */

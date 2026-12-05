@@ -657,6 +657,8 @@ static int surf(void)
     return failed ? 1 : 0;
 }
 
+#include "nvga_ctl_cpulock.c"   /* A4 2b: nvga_ctl cpulock */
+
 int main(int argc, char **argv)
 {
     if (argc > 2 && !strcmp(argv[1], "metal"))
@@ -666,8 +668,10 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "hold"))
         return hold();
     if (argc > 1 && !strcmp(argv[1], "publish")) { extern int nvga_ctl_publish(int, char **); return nvga_ctl_publish(argc - 2, argv + 2); }   /* A6 */
+    if (argc > 1 && !strcmp(argv[1], "cpulock"))
+        return cpulock();
     if (argc < 2 || (strcmp(argv[1], "caps") && strcmp(argv[1], "selftest"))) {
-        fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB] | metal on|off | surf | hold | publish [nvgmetal|fork|applegl|zink]\n");
+        fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB] | metal on|off | surf | hold | cpulock | publish [nvgmetal|fork|applegl|zink]\n");
         return 2;
     }
     io_connect_t ctl = open_service(NVGA_CTL_SERVICE, NVGA_UC_CONTROL);
