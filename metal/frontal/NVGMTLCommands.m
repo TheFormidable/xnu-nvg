@@ -1,33 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* NVGMetal frontal: command queues, command buffers, compute and blit encoders, fences (NVGMetal.h). The recording is
+/* NVGMetal frontal: command queues, command buffers, compute and blit encoders (NVGMetal.h). Textures, render,
+ * events and fences, presentation and indirect work are categories in their packages' files (NVGMTLInternal.h). The recording is
  * nvg-core's (nvg_device: nvg_cmd, nvg_compute_*, nvg_blit_*); the queue model is nvg_queue's (Metal's enqueue order,
  * one timeline per MTLCommandQueue, completion in submission order). */
-#import "NVGMetal.h"
-
-/* ==== fences ======================================================================================================== */
-/* Every resource is tracked (MTLHazardTrackingModeTracked): nvg-core already orders all work of a queue that touches
- * the same resource, so a fence inside one queue has nothing left to order. Fences across queues come with events. */
-@implementation NVGMTLFence {
-    __weak id<MTLDevice> _device;
-    NSString *_label;
-}
-@synthesize label = _label;
-- (instancetype)initWithDevice:(id<MTLDevice>)device { if ((self = [super init])) _device = device; return self; }
-- (id<MTLDevice>)device { return _device; }
-@end
-
-@interface NVGMTLCommandBuffer : NSObject <MTLCommandBuffer>
-- (instancetype)initWithQueue:(NVGMTLCommandQueue *)queue device:(NVGMTLDevice *)device cq:(struct nvg_cq *)cq retained:(BOOL)retained;
-- (struct nvg_cmd *)cmd;
-- (void)keep:(id)object;
-- (BOOL)beginEncoder:(id)encoder;
-- (void)endEncoder:(id)encoder;
-@end
-
-/* ==== compute encoder =============================================================================================== */
-@interface NVGMTLComputeCommandEncoder : NSObject <MTLComputeCommandEncoder>
-- (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb dispatchType:(MTLDispatchType)type;
-@end
+#import "NVGMTLInternal.h"
 
 @implementation NVGMTLComputeCommandEncoder {
     NVGMTLCommandBuffer *_cb;
@@ -43,6 +19,8 @@
     nvg_compute_begin(_c);
     return self;
 }
+- (struct nvg_cmd *)core { return _c; }
+- (NVGMTLCommandBuffer *)nvgCommandBuffer { return _cb; }
 - (id<MTLDevice>)device { return _cb.device; }
 - (MTLDispatchType)dispatchType { return _type; }   /* concurrent runs serially: correct, not faster (yet) */
 - (void)setComputePipelineState:(id<MTLComputePipelineState>)state
@@ -93,21 +71,6 @@
 - (void)memoryBarrierWithResources:(const id<MTLResource> __unsafe_unretained *)r count:(NSUInteger)n { (void)r; (void)n; }
 - (void)updateFence:(id<MTLFence>)fence { (void)fence; }
 - (void)waitForFence:(id<MTLFence>)fence { (void)fence; }
-- (void)setTexture:(id<MTLTexture>)texture atIndex:(NSUInteger)index
-{
-    (void)texture;
-    NVGMTLLog("compute textures are not supported yet (index %lu)", (unsigned long)index);
-}
-- (void)setSamplerState:(id<MTLSamplerState>)sampler atIndex:(NSUInteger)index
-{
-    (void)sampler;
-    NVGMTLLog("samplers are not supported yet (index %lu)", (unsigned long)index);
-}
-- (void)dispatchThreadgroupsWithIndirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o threadsPerThreadgroup:(MTLSize)tg
-{
-    (void)b; (void)o; (void)tg;
-    NVGMTLLog("indirect dispatch is not supported yet");
-}
 - (void)insertDebugSignpost:(NSString *)s { (void)s; }
 - (void)pushDebugGroup:(NSString *)s { (void)s; }
 - (void)popDebugGroup {}
@@ -119,10 +82,6 @@
 @end
 
 /* ==== blit encoder ================================================================================================== */
-@interface NVGMTLBlitCommandEncoder : NSObject <MTLBlitCommandEncoder>
-- (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb;
-@end
-
 @implementation NVGMTLBlitCommandEncoder {
     NVGMTLCommandBuffer *_cb;
     NSString *_label;
@@ -134,6 +93,8 @@
     _cb = cb;
     return self;
 }
+- (struct nvg_cmd *)core { return _cb.cmd; }
+- (NVGMTLCommandBuffer *)nvgCommandBuffer { return _cb; }
 - (id<MTLDevice>)device { return _cb.device; }
 - (void)copyFromBuffer:(id<MTLBuffer>)src sourceOffset:(NSUInteger)so toBuffer:(id<MTLBuffer>)dst destinationOffset:(NSUInteger)dof
                   size:(NSUInteger)size
@@ -190,6 +151,9 @@
 }
 - (struct nvg_cmd *)cmd { return _nvcmd; }
 - (void)keep:(id)object { if (_retained && object) [_kept addObject:object]; }
+- (void)endEncoder:(id)encoder { if (_encoder == encoder) _encoder = nil; }
+- (void)failEncoding:(NSError *)error { if (!_encodeError) _encodeError = error; }
+- (NVGMTLDevice *)nvgDevice { return _device; }
 - (BOOL)beginEncoder:(id)encoder
 {
     if (_committed || _encoder) {
@@ -199,17 +163,12 @@
     _encoder = encoder;
     return YES;
 }
-- (void)endEncoder:(id)encoder { if (_encoder == encoder) _encoder = nil; }
 
 - (id<MTLDevice>)device { return _device; }
 - (id<MTLCommandQueue>)commandQueue { return _queue; }
 - (BOOL)retainedReferences { return _retained; }
 - (MTLCommandBufferErrorOption)errorOptions { return MTLCommandBufferErrorOptionNone; }
 - (id<MTLLogContainer>)logs { return nil; }
-- (CFTimeInterval)kernelStartTime { return 0; }
-- (CFTimeInterval)kernelEndTime { return 0; }
-- (CFTimeInterval)GPUStartTime { return 0; }   /* GPU timestamps: not measured yet, so not reported */
-- (CFTimeInterval)GPUEndTime { return 0; }
 
 - (id<MTLComputeCommandEncoder>)computeCommandEncoderWithDispatchType:(MTLDispatchType)type
 {
@@ -227,23 +186,6 @@
     return [self beginEncoder:e] ? e : nil;
 }
 - (id<MTLBlitCommandEncoder>)blitCommandEncoderWithDescriptor:(MTLBlitPassDescriptor *)d { (void)d; return [self blitCommandEncoder]; }
-- (id<MTLRenderCommandEncoder>)renderCommandEncoderWithDescriptor:(MTLRenderPassDescriptor *)d
-{
-    (void)d;
-    _encodeError = NVGMTLError(MTLCommandBufferErrorNotPermitted, @"render encoders are not supported yet (F2)");
-    return nil;
-}
-- (void)encodeWaitForEvent:(id<MTLEvent>)event value:(uint64_t)value
-{
-    (void)event;
-    _encodeError = NVGMTLError(MTLCommandBufferErrorNotPermitted, @"events are not supported yet (wait %llu)", value);
-}
-- (void)encodeSignalEvent:(id<MTLEvent>)event value:(uint64_t)value
-{
-    (void)event;
-    _encodeError = NVGMTLError(MTLCommandBufferErrorNotPermitted, @"events are not supported yet (signal %llu)", value);
-}
-- (void)presentDrawable:(id<MTLDrawable>)d { (void)d; _encodeError = NVGMTLError(MTLCommandBufferErrorNotPermitted, @"presentation is not supported yet (F3)"); }
 - (void)pushDebugGroup:(NSString *)s { (void)s; }
 - (void)popDebugGroup {}
 

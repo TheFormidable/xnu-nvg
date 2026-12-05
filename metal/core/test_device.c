@@ -5,7 +5,7 @@
  * SPIR-V stand-in that reads exactly what an air2nvvm kernel reads (testdata/device_kernel.comp), so the address
  * table, setBytes, the push words and the edge regions of dispatchThreads are checked thread by thread.
  * Without any Vulkan 1.3 device the test says so and passes (the CI images have none); test_core.sh installs none. */
-#include "nvg_device.h"
+#include "nvg_device_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -289,6 +289,46 @@ static void device_tests(struct nvg_device *d)
     nvg_buffer_destroy(d, tq);
 }
 
+/* the packages' extension points (nvg_device_internal.h) */
+static int ext_made, ext_destroyed, cmd_ext_made, cmd_ext_freed, deferred_ran;
+static void *ext_make(struct nvg_device *d) { (void)d; ext_made++; return malloc(16); }
+static void ext_destroy(struct nvg_device *d, void *e)
+{
+    /* runs without d->mu: memory can be freed from here */
+    struct nvg_allocation al;
+    CHECK(nvg_dev_alloc_memory(d, nvg_dev_storage_type(d, NVG_STORAGE_PRIVATE), 4096, 256, &al, NULL) == 0);
+    nvg_dev_free_memory(d, &al);
+    ext_destroyed++; free(e);
+}
+static void *cmd_ext_make(struct nvg_cmd *c) { (void)c; cmd_ext_made++; return malloc(8); }
+static void cmd_ext_free(struct nvg_cmd *c, void *e) { (void)c; cmd_ext_freed++; free(e); }
+static void deferred(struct nvg_device *d, void *arg)
+{
+    nvg_dev_free_memory(d, arg);   /* takes d->mu: proves the release runs without it */
+    free(arg);
+    deferred_ran++;
+}
+static void ext_tests(struct nvg_device *d, struct nvg_cq *q)
+{
+    void *e = nvg_dev_ext(d, NVG_EXT_TEXTURE, ext_make, ext_destroy);
+    CHECK(e && nvg_dev_ext(d, NVG_EXT_TEXTURE, ext_make, ext_destroy) == e && ext_made == 1);
+    CHECK(nvg_dev_ext(d, NVG_EXT_SLOTS, ext_make, ext_destroy) == NULL);
+    CHECK(nvg_dev_proc(d, "vkCmdDraw") != NULL);
+    struct nvg_cmd *c = nvg_cmd_create(d, q);
+    void *ce = nvg_cmd_ext(c, NVG_EXT_RENDER, cmd_ext_make, cmd_ext_free);
+    CHECK(ce && nvg_cmd_ext(c, NVG_EXT_RENDER, cmd_ext_make, cmd_ext_free) == ce);
+    void *cpu = NULL; VkBuffer vb = VK_NULL_HANDLE; uint64_t off = 1; VkDeviceAddress va = 0;
+    CHECK(nvg_cmd_upload(c, 1000, 256, &cpu, &vb, &off, &va) == 0 && cpu && vb && off % 256 == 0 && va % 256 == 0);
+    CHECK(nvg_cmd_upload(c, 16, 3, &cpu, &vb, &off, &va) != 0);
+    struct nvg_allocation *al = malloc(sizeof *al);
+    CHECK(al && nvg_dev_alloc_memory(d, nvg_dev_storage_type(d, NVG_STORAGE_SHARED), 65536, 256, al, &cpu) == 0 && cpu);
+    run(d, q, c);
+    CHECK(cmd_ext_freed == 1 || cmd_ext_freed == 0);   /* freed when the completion handler drops the last reference */
+    CHECK(nvg_dev_defer_fn(d, deferred, al) == 0);
+    nvg_device_collect(d);
+    CHECK(deferred_ran == 1);
+}
+
 int main(void)
 {
     regions();
@@ -305,7 +345,14 @@ int main(void)
         return failures != 0;
     }
     device_tests(d);
+    {
+        VkResult vr;
+        struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
+        CHECK(q != NULL);
+        if (q) { ext_tests(d, q); nvg_cq_destroy(q); }
+    }
     nvg_device_destroy(d);
+    CHECK(ext_destroyed == 1 && cmd_ext_made == 1 && cmd_ext_freed == 1);
     /* refusals are reasons, never a fallback */
     struct nvg_device_info none = { vkGetInstanceProcAddr, 0x1234, 0, "test_device" };
     CHECK(nvg_device_create(&none, why, sizeof why) == NULL && strstr(why, "0x1234"));
