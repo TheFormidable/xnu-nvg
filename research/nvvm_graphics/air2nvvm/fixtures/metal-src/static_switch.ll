@@ -1,11 +1,14 @@
-; static_switch: special.air with a switch in air.static_init (VideoToolbox's VTMTSComputeFunction, 28th K1)
+; static_switch: special.air with a switch in air.static_init (VideoToolbox's VTMTSComputeFunction, 28th K1); the
+; switch reads @_ZL3src, which the second initializer writes from the function constant (as VTMetalTransferSessionShaders
+; reads _FC_src0CVFourCC), listed first so it has to wait for the writer
 source_filename = "static_switch.metal"
 target datalayout = "e-p:64:64:64-i1:8:8-i8:8:8-i16:16:16-i32:32:32-i64:64:64-f32:32:32-f64:64:64-v16:16:16-v24:32:32-v32:32:32-v48:64:64-v64:64:64-v96:128:128-v128:128:128-v192:256:256-v256:256:256-v512:512:512-v1024:1024:1024-n8:16:32"
 target triple = "air64_v28-apple-macosx26.0.0"
 
 @_ZL10multiplier = internal unnamed_addr addrspace(2) global i32 undef, align 4
 @_Z10multiplier.MTL_FC_INIT_0_j = linkonce_odr hidden local_unnamed_addr addrspace(2) externally_initialized constant i32 undef, section "air.fc_initializer", align 4
-@llvm.global_ctors = appending global [1 x { i32, ptr, ptr }] [{ i32, ptr, ptr } { i32 65535, ptr @_GLOBAL__sub_I_special.metal, ptr null }]
+@_ZL3src = internal unnamed_addr addrspace(2) global i32 undef, align 4
+@llvm.global_ctors = appending global [2 x { i32, ptr, ptr }] [{ i32, ptr, ptr } { i32 65535, ptr @_GLOBAL__sub_I_special.metal, ptr null }, { i32, ptr, ptr } { i32 65535, ptr @_GLOBAL__sub_I_src.metal, ptr null }]
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn
 define void @specialize(ptr addrspace(1) nocapture noundef writeonly "air-buffer-no-alias" %0, i32 noundef %1) local_unnamed_addr #0 {
@@ -20,7 +23,7 @@ define void @specialize(ptr addrspace(1) nocapture noundef writeonly "air-buffer
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(write)
 define internal void @_GLOBAL__sub_I_special.metal() #1 section "air.static_init" {
-  %1 = load i32, ptr addrspace(2) @_Z10multiplier.MTL_FC_INIT_0_j, align 4
+  %1 = load i32, ptr addrspace(2) @_ZL3src, align 4
   switch i32 %1, label %d [
     i32 1, label %a
     i32 2, label %b
@@ -34,6 +37,12 @@ d:
 e:
   %v = phi i32 [ 3, %a ], [ 5, %b ], [ 7, %d ]
   store i32 %v, ptr addrspace(2) @_ZL10multiplier, align 4
+  ret void
+}
+
+define internal void @_GLOBAL__sub_I_src.metal() #1 section "air.static_init" {
+  %1 = load i32, ptr addrspace(2) @_Z10multiplier.MTL_FC_INIT_0_j, align 4
+  store i32 %1, ptr addrspace(2) @_ZL3src, align 4
   ret void
 }
 
