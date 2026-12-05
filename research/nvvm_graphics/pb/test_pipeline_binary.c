@@ -895,6 +895,165 @@ static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevic
     return ok == N ? 0 : 1;
 }
 
+/* P19 (pb40, NVG_PB_NVGL=1 | 2): NVGMetal's compute pipeline layout exactly as metal/core/nvg_device.c makes it (claude/
+ * nvgmetal-m3 790f0fc): set 0 = { binding 640, UNIFORM_BUFFER_DYNAMIC, count 1, COMPUTE }, one push range { COMPUTE, 0,
+ * 48 }; the device with timelineSemaphore, synchronization2, bufferDeviceAddress, shaderInt64 and pipelineBinaries. The
+ * table lives in a host-visible upload buffer, range 256, at a dynamic offset of max(256, minUniformBufferOffsetAlignment);
+ * entries 0, 1, 2 are the device addresses of i (i[g] = 7g + 3), o and {mul, add} = {3, 11}; the push words are the
+ * dispatch region (threads per grid 4096,1,1; bases 0; threadgroups per grid 64,1,1). Each pipeline is dispatched once
+ * and every word of o checked.
+ *   1: nvgl.comp and nvgls.comp from SPIR-V (the oracle: under the air2nvvm hook with NVG_AIR2NVVM_LOWERDUMP=1 the round
+ *      captures the driver's GLVC and Lower's layout entries of this layout, for tools/derive_resolved.py)
+ *   2: (NVG_PB_SHADER build) the kernels NVG_PB_ENTRIES of NVG_PB_AIR through nvg_shader_compute_pipeline, with the
+ *      resolved record words from NVG_PB_LR_RULES and NVG_PB_LR_LAYOUT (nvg_shader_set_compute_layout), twice (the second
+ *      must reuse the cached key); entry names ending in "Shared" are checked as nvgls.comp, the others as nvgl.comp */
+struct nvgl { VkPipelineLayout pl; VkDescriptorSet set; uint32_t dyn; uint32_t *io; };
+static int nvgl_run(struct ctx *c, const struct nvgl *v, const char *ph, VkPipeline pipe, int shared) {
+    VkResult r;
+    uint32_t *in = v->io, *o = v->io + N;
+    for (uint32_t i = 0; i < N; i++) { in[i] = 7 * i + 3; o[i] = 0x5a5a5a5au; }
+    VkCommandBufferAllocateInfo cai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, c->pool, 0, 1 };
+    VkCommandBuffer cmd; if (c->AllocateCommandBuffers(c->dev, &cai, &cmd)) FAIL("%s command buffer", ph);
+    VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, 1, NULL };
+    c->BeginCommandBuffer(cmd, &cbi);
+    c->CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    c->CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, v->pl, 0, 1, &v->set, 1, &v->dyn);
+    uint32_t pc[12] = { N, 1, 1, 0, 0, 0, 0, 0, 0, N / 64, 1, 1 };
+    c->CmdPushConstants(cmd, v->pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, pc);
+    c->CmdDispatch(cmd, N / 64, 1, 1);
+    VkMemoryBarrier mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT };
+    c->CmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+    c->EndCommandBuffer(cmd);
+    VkFenceCreateInfo fci = { VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+    VkFence fence; if (c->CreateFence(c->dev, &fci, NULL, &fence)) FAIL("%s fence", ph);
+    VkSubmitInfo si = { VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL, 0, NULL, NULL, 1, &cmd, 0, NULL };
+    if ((r = c->QueueSubmit(c->q, 1, &si, fence))) UNCERTAIN("%s submit %d", ph, r);
+    if ((r = c->WaitForFences(c->dev, 1, &fence, VK_TRUE, 5000000000ull))) UNCERTAIN("%s fence %d", ph, r);
+    c->DestroyFence(c->dev, fence, NULL); c->FreeCommandBuffers(c->dev, c->pool, 1, &cmd);
+    uint32_t ok = 0, first_bad = UINT32_MAX;
+    for (uint32_t g = 0; g < N; g++) {
+        uint32_t src = shared ? (g & ~63u) + 63 - (g & 63) : g;
+        if (o[g] == in[src] * 3 + 11) ok++; else if (first_bad == UINT32_MAX) first_bad = g;
+    }
+    printf("%s dispatch (%s): %u/%u words", ph, shared ? "i[reversed in the group]*3 + 11" : "i[g]*3 + 11", ok, N);
+    if (first_bad != UINT32_MAX) printf(" (first wrong word %u = 0x%08x)", first_bad, o[first_bad]);
+    printf("\n");
+    return ok == N ? 0 : 1;
+}
+static int p19(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDeviceMemoryProperties *mp, int mode) {
+    VkDevice dev = c->dev; VkResult r;
+#define E(n) PFN_vk##n n = (PFN_vk##n)gdpa(dev, "vk" #n); if (!n) FAIL("missing vk" #n);
+    E(CreateBuffer) E(GetBufferMemoryRequirements) E(AllocateMemory) E(BindBufferMemory) E(MapMemory) E(GetBufferDeviceAddress)
+    E(CreateDescriptorSetLayout) E(CreatePipelineLayout) E(CreateDescriptorPool) E(AllocateDescriptorSets) E(UpdateDescriptorSets)
+    E(CreateShaderModule) E(CreateComputePipelines) E(DestroyPipeline)
+#undef E
+    /* i, o and {mul, add}: one buffer by device address (SHADER_DEVICE_ADDRESS, memory DEVICE_ADDRESS, as NVGMetal) */
+    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, 2 * N * 4 + 256,
+        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, 0, 0, NULL };
+    VkBuffer buf; if (CreateBuffer(dev, &bi, NULL, &buf)) FAIL("P19 buffer");
+    VkMemoryRequirements req; GetBufferMemoryRequirements(dev, buf, &req);
+    uint32_t mt = UINT32_MAX;
+    for (uint32_t i = 0; i < mp->memoryTypeCount; i++)
+        if ((req.memoryTypeBits & (1u << i)) && (mp->memoryTypes[i].propertyFlags & 6) == 6) { mt = i; break; }
+    VkMemoryAllocateFlagsInfo maf = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, NULL, VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT, 0 };
+    VkMemoryAllocateInfo mai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &maf, req.size, mt };
+    VkDeviceMemory mem; uint32_t *io;
+    if (mt == UINT32_MAX || AllocateMemory(dev, &mai, NULL, &mem) || BindBufferMemory(dev, buf, mem, 0) ||
+        MapMemory(dev, mem, 0, bi.size, 0, (void **)&io)) FAIL("P19 buffer memory");
+    VkBufferDeviceAddressInfo bda = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, buf };
+    VkDeviceAddress base = GetBufferDeviceAddress(dev, &bda);
+    io[2 * N] = 3; io[2 * N + 1] = 11;
+    /* the upload buffer: the table at the dynamic offset, range 256 */
+    uint32_t dyn = (uint32_t)api_props.limits.minUniformBufferOffsetAlignment;
+    if (dyn < 256) dyn = 256;
+    VkBufferCreateInfo ui = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, (VkDeviceSize)dyn + 256, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, 0, 0, NULL };
+    VkBuffer ub; if (CreateBuffer(dev, &ui, NULL, &ub)) FAIL("P19 upload buffer");
+    GetBufferMemoryRequirements(dev, ub, &req);
+    uint32_t ut = UINT32_MAX;
+    for (uint32_t i = 0; i < mp->memoryTypeCount; i++)
+        if ((req.memoryTypeBits & (1u << i)) && (mp->memoryTypes[i].propertyFlags & 6) == 6) { ut = i; break; }
+    VkMemoryAllocateInfo uai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, req.size, ut };
+    VkDeviceMemory umem; uint8_t *up;
+    if (ut == UINT32_MAX || AllocateMemory(dev, &uai, NULL, &umem) || BindBufferMemory(dev, ub, umem, 0) ||
+        MapMemory(dev, umem, 0, ui.size, 0, (void **)&up)) FAIL("P19 upload memory");
+    memset(up, 0, ui.size);
+    uint64_t table[31] = { base, base + N * 4, base + 2 * N * 4 };
+    memcpy(up + dyn, table, sizeof table);
+    printf("P19 table at dynamic offset %u: i 0x%llx o 0x%llx p 0x%llx\n", dyn, (unsigned long long)table[0],
+           (unsigned long long)table[1], (unsigned long long)table[2]);
+    VkDescriptorSetLayoutBinding b = { 640, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL };
+    VkDescriptorSetLayoutCreateInfo dlci = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, 1, &b };
+    VkDescriptorSetLayout dsl; if (CreateDescriptorSetLayout(dev, &dlci, NULL, &dsl)) FAIL("P19 set layout");
+    VkPushConstantRange pcr = { VK_SHADER_STAGE_COMPUTE_BIT, 0, 48 };
+    VkPipelineLayoutCreateInfo plci = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 1, &dsl, 1, &pcr };
+    struct nvgl v = { VK_NULL_HANDLE, VK_NULL_HANDLE, dyn, io };
+    if (CreatePipelineLayout(dev, &plci, NULL, &v.pl)) FAIL("P19 pipeline layout");
+    VkDescriptorPoolSize ps = { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1 };
+    VkDescriptorPoolCreateInfo dpci = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, 1, 1, &ps };
+    VkDescriptorPool dpool; if (CreateDescriptorPool(dev, &dpci, NULL, &dpool)) FAIL("P19 descriptor pool");
+    VkDescriptorSetAllocateInfo dsai = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, dpool, 1, &dsl };
+    if (AllocateDescriptorSets(dev, &dsai, &v.set)) FAIL("P19 descriptor set");
+    VkDescriptorBufferInfo dbi = { ub, 0, 256 };
+    VkWriteDescriptorSet w = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, v.set, 640, 0, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, NULL, &dbi, NULL };
+    UpdateDescriptorSets(dev, 1, &w, 0, NULL);
+    int bad = 0; double t0;
+    if (mode == 1) {
+        static const struct { const char *name; const uint32_t *spv; size_t size; int shared; } k[2] = {
+            { "nvgl", nvgl_spv, sizeof nvgl_spv, 0 }, { "nvgls", nvgls_spv, sizeof nvgls_spv, 1 } };
+        for (int i = 0; i < 2; i++) {
+            VkShaderModuleCreateInfo smci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, k[i].size, k[i].spv };
+            VkShaderModule sm; if (CreateShaderModule(dev, &smci, NULL, &sm)) FAIL("P19 shader module");
+            VkComputePipelineCreateInfo cpci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
+                { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, sm, "main", NULL }, v.pl, VK_NULL_HANDLE, -1 };
+            VkPipeline pipe; t0 = now_ms();
+            if ((r = CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cpci, NULL, &pipe))) FAIL("P19 %s pipeline %d", k[i].name, r);
+            char ph[32]; snprintf(ph, sizeof ph, "P19 %s", k[i].name);
+            printf("%s pipeline from SPIR-V created in %.3f ms\n", ph, now_ms() - t0);
+            bad |= nvgl_run(c, &v, ph, pipe, k[i].shared);
+            DestroyPipeline(dev, pipe, NULL);
+        }
+        return bad;
+    }
+#ifdef NVG_PB_SHADER
+    const char *ap = getenv("NVG_PB_AIR"), *ents = getenv("NVG_PB_ENTRIES");
+    size_t an = 0; uint8_t *air = ap ? load(ap, &an) : NULL;
+    if (!air || !ents || !*ents) FAIL("P19 NVG_PB_AIR / NVG_PB_ENTRIES");
+    struct nvg_s3_compiler *cc = inproc_cc();
+    struct nvg_shader *sh = cc ? nvg_shader_create(cc, getenv("NVG_PB_TEMPLATES"), getenv("NVG_PB_DP_TEMPLATES"), 2) : NULL;
+    if (!sh) FAIL("P19 nvg_shader_create (NVG_PB_TEMPLATES, NVG_PB_DP_TEMPLATES)");
+    if (nvg_shader_set_compute_layout(sh, getenv("NVG_PB_LR_RULES"), getenv("NVG_PB_LR_LAYOUT")))
+        FAIL("P19 nvg_shader_set_compute_layout (NVG_PB_LR_RULES, NVG_PB_LR_LAYOUT)");
+    printf("P19 compute layout rules=%s entries=%s\n", getenv("NVG_PB_LR_RULES") ? getenv("NVG_PB_LR_RULES") : "none",
+           getenv("NVG_PB_LR_LAYOUT") ? getenv("NVG_PB_LR_LAYOUT") : "none");
+    if (!api_create(dev, gdpa)) FAIL("P15 context");
+    const VkDescriptorSetLayoutCreateInfo *sets[1] = { &dlci };
+    struct nvg_s3_id lid; nvg_s3_layout_id(1, sets, 1, &pcr, &lid);
+    VkComputePipelineCreateInfo cpci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, VK_NULL_HANDLE, "main", NULL }, v.pl,
+        VK_NULL_HANDLE, -1 };
+    char list[512]; snprintf(list, sizeof list, "%s", ents);
+    for (char *save_p = NULL, *e = strtok_r(list, ",", &save_p); e; e = strtok_r(NULL, ",", &save_p)) {
+        size_t el = strlen(e); int shared = el > 6 && !strcmp(e + el - 6, "Shared");
+        struct nvg_shader_fn kf = { air, an, e, { 64, 1, 1 }, 0, NULL };
+        for (int round = 0; round < 2; round++) {
+            VkPipeline pipe; char *err = NULL; t0 = now_ms();
+            r = nvg_shader_compute_pipeline(sh, api_ctx, &cpci, &lid, &kf, &pipe, &err);
+            printf("P19 %s from AIR round %d rc=%d in %.3f ms%s%s\n", e, round, r, now_ms() - t0, err ? ": " : "", err ? err : "");
+            free(err);
+            api_report("shader compute pipeline", round, r, now_ms() - t0);
+            if (r) { bad = 1; break; }
+            char ph[160]; snprintf(ph, sizeof ph, "P19 %s round %d", e, round);
+            bad |= nvgl_run(c, &v, ph, pipe, shared);
+            DestroyPipeline(dev, pipe, NULL);
+        }
+    }
+    nvg_shader_destroy(sh); free(air);
+    return bad;
+#else
+    FAIL("P19 mode 2 needs a build with NVG_PB_SHADER (libair2nvvm)");
+#endif
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);   /* phase lines and the hook's stderr lines interleave in the order they happen */
     const char *lib = argc > 1 ? argv[1] : "build/libnvg_vulkan.dylib";
@@ -993,6 +1152,15 @@ int main(int argc, char **argv) {
         drf_on.pNext = (void *)dci.pNext; dci.pNext = &drf_on;
         cf_on.independentBlend = cf_on.logicOp = cf_on.sampleRateShading = VK_TRUE; dci.pEnabledFeatures = &cf_on;
     }
+    /* P19 (NVG_PB_NVGL, pb40) only: the features NVGMetal's device enables (metal/core/nvg_device.c) */
+    VkPhysicalDeviceVulkan13Features v13_on = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
+    VkPhysicalDeviceVulkan12Features v12_on = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, &v13_on };
+    VkPhysicalDeviceFeatures nf_on = { 0 };
+    if (getenv("NVG_PB_NVGL") && atoi(getenv("NVG_PB_NVGL"))) {
+        v12_on.timelineSemaphore = v12_on.bufferDeviceAddress = VK_TRUE; v13_on.synchronization2 = VK_TRUE;
+        v13_on.pNext = (void *)dci.pNext; dci.pNext = &v12_on;
+        nf_on.shaderInt64 = VK_TRUE; dci.pEnabledFeatures = &nf_on;
+    }
     struct ctx c = {0};
     if ((r = CreateDevice(pd, &dci, NULL, &c.dev)) || !c.dev) FAIL("vkCreateDevice %d", r);
     VkDevice dev = c.dev;
@@ -1082,6 +1250,12 @@ int main(int argc, char **argv) {
         hex("P13 global", donor_keys.global, donor_keys.global_size);
         for (int i = 0; i < NVG_S3_KEY_COUNT; i++) { char l[32]; snprintf(l, sizeof l, "P13 key %d", i); hex(l, donor_keys.key[i], NVG_S3_KEY_SIZE); }
         have_donor = 1;
+    }
+    if (getenv("NVG_PB_NVGL") && atoi(getenv("NVG_PB_NVGL"))) {   /* pb40: NVGMetal's compute layout only */
+        bad = p19(&c, GetDeviceProcAddr, &mp, atoi(getenv("NVG_PB_NVGL")));
+        DestroyDevice(dev, NULL);
+        printf("PB %s\n", bad ? "FAIL" : "PASS");
+        return bad ? 1 : 0;
     }
     if (getenv("NVG_PB_GFX") && atoi(getenv("NVG_PB_GFX"))) {   /* pb12: graphics pipeline binaries only */
         bad = atoi(getenv("NVG_PB_GFX")) == 8 ? p17(&c, GetDeviceProcAddr) : p11(&c, GetDeviceProcAddr, &mp, &pbfn, atoi(getenv("NVG_PB_GFX")));
