@@ -9,6 +9,48 @@
    "refuses": [],
    "class_selectors": []
   },
+  "NVGMTLArchitecture": {
+   "super": "MTLArchitecture",
+   "protocols": [],
+   "files": [
+    "NVGMTLDevice.m"
+   ],
+   "selectors": [
+    "copyWithZone:",
+    "initWithName:",
+    "name"
+   ],
+   "refuses": [],
+   "class_selectors": []
+  },
+  "NVGMTLArgument": {
+   "super": "MTLArgument",
+   "protocols": [],
+   "files": [
+    "NVGMTLArguments.m"
+   ],
+   "selectors": [
+    "access",
+    "arrayLength",
+    "bufferAlignment",
+    "bufferDataSize",
+    "bufferDataType",
+    "bufferPointerType",
+    "bufferStructType",
+    "index",
+    "initWithBinding:",
+    "isActive",
+    "isDepthTexture",
+    "name",
+    "textureDataType",
+    "textureType",
+    "threadgroupMemoryAlignment",
+    "threadgroupMemoryDataSize",
+    "type"
+   ],
+   "refuses": [],
+   "class_selectors": []
+  },
   "NVGMTLArgumentEncoder": {
    "super": "NSObject",
    "protocols": [
@@ -60,6 +102,57 @@
     "setRenderPipelineStates:withRange:",
     "setVisibleFunctionTable:atIndex:",
     "setVisibleFunctionTables:withRange:"
+   ],
+   "class_selectors": []
+  },
+  "NVGMTLArrayType": {
+   "super": "MTLArrayType",
+   "protocols": [],
+   "files": [
+    "NVGMTLArguments.m"
+   ],
+   "selectors": [
+    "argumentIndexStride",
+    "arrayLength",
+    "dataType",
+    "elementArrayType",
+    "elementPointerType",
+    "elementStructType",
+    "elementTextureReferenceType",
+    "elementType",
+    "initWithMember:",
+    "stride"
+   ],
+   "refuses": [],
+   "class_selectors": []
+  },
+  "NVGMTLBinaryArchive": {
+   "super": "NSObject",
+   "protocols": [
+    "MTLBinaryArchive"
+   ],
+   "files": [
+    "NVGMTLPipelineCache.m"
+   ],
+   "selectors": [
+    "addComputePipelineFunctionsWithDescriptor:error:",
+    "addFunctionWithDescriptor:library:error:",
+    "addLibraryWithDescriptor:error:",
+    "addMeshRenderPipelineFunctionsWithDescriptor:error:",
+    "addRenderPipelineFunctionsWithDescriptor:error:",
+    "addTileRenderPipelineFunctionsWithDescriptor:error:",
+    "core",
+    "dealloc",
+    "device",
+    "initWithDevice:descriptor:error:",
+    "label",
+    "serializeToURL:error:",
+    "setLabel:"
+   ],
+   "refuses": [
+    "addFunctionWithDescriptor:library:error:",
+    "addLibraryWithDescriptor:error:",
+    "addTileRenderPipelineFunctionsWithDescriptor:error:"
    ],
    "class_selectors": []
   },
@@ -194,6 +287,7 @@
    ],
    "files": [
     "NVGMTLCommands.m",
+    "NVGMTLParallelRender.m",
     "NVGMTLPresent.m",
     "NVGMTLRender.m",
     "NVGMTLSync.m"
@@ -216,6 +310,7 @@
     "device",
     "encodeSignalEvent:value:",
     "encodeWaitForEvent:value:",
+    "encoderInfosForDriverError:",
     "endEncoder:",
     "enqueue",
     "error",
@@ -227,8 +322,11 @@
     "kernelStartTime",
     "label",
     "logs",
+    "noteFault:",
     "nvgDevice",
     "nvgSetErrorOptions:",
+    "nvgSignpost:",
+    "openInfo",
     "parallelRenderCommandEncoderWithDescriptor:",
     "popDebugGroup",
     "presentDrawable:",
@@ -237,14 +335,17 @@
     "pushDebugGroup:",
     "queueCB",
     "renderCommandEncoderWithDescriptor:",
+    "resourceStateCommandEncoder",
+    "resourceStateCommandEncoderWithDescriptor:",
     "retainedReferences",
     "setLabel:",
     "status",
     "waitUntilCompleted",
-    "waitUntilScheduled"
+    "waitUntilScheduled",
+    "withInfos:driver:"
    ],
    "refuses": [
-    "parallelRenderCommandEncoderWithDescriptor:"
+    "resourceStateCommandEncoder"
    ],
    "class_selectors": []
   },
@@ -310,6 +411,8 @@
     "setSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
     "setSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
     "setSamplerStates:withRange:",
+    "setStageInRegion:",
+    "setStageInRegionWithIndirectBuffer:indirectBufferOffset:",
     "setTexture:atIndex:",
     "setTextures:withRange:",
     "setThreadgroupMemoryLength:atIndex:",
@@ -324,6 +427,8 @@
    "refuses": [
     "executeCommandsInBuffer:indirectBuffer:indirectBufferOffset:",
     "executeCommandsInBuffer:withRange:",
+    "setStageInRegion:",
+    "setStageInRegionWithIndirectBuffer:indirectBufferOffset:",
     "setVisibleFunctionTable:atBufferIndex:",
     "setVisibleFunctionTables:withBufferRange:"
    ],
@@ -345,6 +450,7 @@
     "kernel",
     "label",
     "maxTotalThreadsPerThreadgroup",
+    "setSupportIndirectCommandBuffers:",
     "shaderValidation",
     "staticThreadgroupMemoryLength",
     "supportIndirectCommandBuffers",
@@ -362,7 +468,7 @@
    "selectors": [
     "arguments",
     "bindings",
-    "initWithBindings:"
+    "initWithBindings:arguments:"
    ],
    "refuses": [],
    "class_selectors": []
@@ -444,12 +550,14 @@
     "NVGMTLArguments.m",
     "NVGMTLCaps.m",
     "NVGMTLDevice.m",
+    "NVGMTLPipelineCache.m",
     "NVGMTLPresent.m",
     "NVGMTLRender.m",
     "NVGMTLSync.m",
     "NVGMTLTextures.m"
    ],
    "selectors": [
+    "architecture",
     "areProgrammableSamplePositionsSupported",
     "areRasterOrderGroupsSupported",
     "argumentBuffersSupport",
@@ -473,6 +581,7 @@
     "maxTextureLayers",
     "maxThreadgroupMemoryLength",
     "maxThreadsPerThreadgroup",
+    "maximumConcurrentCompilationTaskCount",
     "minimumLinearTextureAlignmentForPixelFormat:",
     "minimumTextureBufferAlignmentForPixelFormat:",
     "name",
@@ -484,9 +593,11 @@
     "newBufferWithLength:options:",
     "newCommandQueue",
     "newCommandQueueWithMaxCommandBufferCount:",
+    "newComputePipelineStateWithDescriptor:options:completionHandler:",
     "newComputePipelineStateWithDescriptor:options:reflection:error:",
     "newComputePipelineStateWithFunction:completionHandler:",
     "newComputePipelineStateWithFunction:error:",
+    "newComputePipelineStateWithFunction:options:completionHandler:",
     "newComputePipelineStateWithFunction:options:reflection:error:",
     "newCounterSampleBufferWithDescriptor:error:",
     "newDefaultLibrary",
@@ -502,12 +613,17 @@
     "newLibraryWithFile:error:",
     "newLibraryWithSource:options:completionHandler:",
     "newLibraryWithSource:options:error:",
+    "newLibraryWithStitchedDescriptor:completionHandler:",
+    "newLibraryWithStitchedDescriptor:error:",
     "newLibraryWithURL:error:",
+    "newRasterizationRateMapWithDescriptor:",
     "newRenderPipelineStateWithDescriptor:completionHandler:",
     "newRenderPipelineStateWithDescriptor:error:",
     "newRenderPipelineStateWithDescriptor:options:completionHandler:",
     "newRenderPipelineStateWithDescriptor:options:reflection:error:",
+    "newRenderPipelineStateWithMeshDescriptor:options:completionHandler:",
     "newRenderPipelineStateWithMeshDescriptor:options:reflection:error:",
+    "newRenderPipelineStateWithTileDescriptor:options:completionHandler:",
     "newRenderPipelineStateWithTileDescriptor:options:reflection:error:",
     "newSamplerStateWithDescriptor:",
     "newSharedEvent",
@@ -517,25 +633,35 @@
     "newTextureWithDescriptor:",
     "newTextureWithDescriptor:iosurface:plane:",
     "nvgTimestamps",
+    "pipelineCacheIdentity",
     "readWriteTextureSupport",
     "recommendedMaxWorkingSetSize",
+    "registryID",
     "respondsToSelector:",
     "runtime",
     "s3",
     "sampleTimestamps:gpuTimestamp:",
+    "setShouldMaximizeConcurrentCompilation:",
     "shaderCompiler",
+    "shouldMaximizeConcurrentCompilation",
+    "sparseTileSizeInBytes",
+    "sparseTileSizeInBytesForSparsePageSize:",
+    "sparseTileSizeWithTextureType:pixelFormat:sampleCount:",
+    "sparseTileSizeWithTextureType:pixelFormat:sampleCount:sparsePageSize:",
     "supports32BitFloatFiltering",
     "supports32BitMSAA",
     "supportsBCTextureCompression",
     "supportsCounterSampling:",
     "supportsDynamicLibraries",
     "supportsFamily:",
+    "supportsFeatureSet:",
     "supportsFunctionPointers",
     "supportsFunctionPointersFromRender",
     "supportsInt64",
     "supportsPrimitiveMotionBlur",
     "supportsPullModelInterpolation",
     "supportsQueryTextureLOD",
+    "supportsRasterizationRateMapWithLayerCount:",
     "supportsRaytracing",
     "supportsRaytracingFromRender",
     "supportsRenderDynamicLibraries",
@@ -546,16 +672,39 @@
     "vendorName"
    ],
    "refuses": [
-    "newBinaryArchiveWithDescriptor:error:",
     "newDynamicLibrary:error:",
     "newDynamicLibraryWithURL:error:",
     "newIndirectCommandBufferWithDescriptor:maxCommandCount:options:",
+    "newLibraryWithStitchedDescriptor:error:",
+    "newRasterizationRateMapWithDescriptor:",
     "newRenderPipelineStateWithMeshDescriptor:options:reflection:error:",
     "newRenderPipelineStateWithTileDescriptor:options:reflection:error:",
     "newSharedEventWithHandle:",
     "newSharedTextureWithDescriptor:",
     "newSharedTextureWithHandle:"
    ],
+   "class_selectors": []
+  },
+  "NVGMTLEncoderInfo": {
+   "super": "NSObject",
+   "protocols": [
+    "MTLCommandBufferEncoderInfo"
+   ],
+   "files": [
+    "NVGMTLCommands.m"
+   ],
+   "selectors": [
+    "debugSignposts",
+    "encoder",
+    "errorState",
+    "label",
+    "setEncoder:",
+    "setErrorState:",
+    "setLabel:",
+    "setSignposts:",
+    "signposts"
+   ],
+   "refuses": [],
    "class_selectors": []
   },
   "NVGMTLEvent": {
@@ -708,6 +857,7 @@
     "MTLLibrary"
    ],
    "files": [
+    "NVGMTLPipelineCache.m",
     "NVGMTLResources.m"
    ],
    "selectors": [
@@ -718,14 +868,19 @@
     "initWithDevice:data:error:",
     "installName",
     "label",
+    "newFunctionWithDescriptor:completionHandler:",
     "newFunctionWithDescriptor:error:",
     "newFunctionWithName:",
     "newFunctionWithName:constantValues:completionHandler:",
     "newFunctionWithName:constantValues:error:",
+    "newIntersectionFunctionWithDescriptor:completionHandler:",
+    "newIntersectionFunctionWithDescriptor:error:",
     "setLabel:",
     "type"
    ],
-   "refuses": [],
+   "refuses": [
+    "newIntersectionFunctionWithDescriptor:error:"
+   ],
    "class_selectors": []
   },
   "NVGMTLLogContainer": {
@@ -780,8 +935,37 @@
     "setPurgeableState:",
     "storageMode"
    ],
+   "refuses": [],
+   "class_selectors": []
+  },
+  "NVGMTLParallelRenderCommandEncoder": {
+   "super": "NSObject",
+   "protocols": [
+    "MTLParallelRenderCommandEncoder"
+   ],
+   "files": [
+    "NVGMTLParallelRender.m"
+   ],
+   "selectors": [
+    "device",
+    "endEncoding",
+    "initWithCommandBuffer:encoder:",
+    "insertDebugSignpost:",
+    "label",
+    "popDebugGroup",
+    "pushDebugGroup:",
+    "renderCommandEncoder",
+    "setColorStoreAction:atIndex:",
+    "setColorStoreActionOptions:atIndex:",
+    "setDepthStoreAction:",
+    "setDepthStoreActionOptions:",
+    "setLabel:",
+    "setStencilStoreAction:",
+    "setStencilStoreActionOptions:",
+    "subFail:"
+   ],
    "refuses": [
-    "newTextureWithDescriptor:offset:bytesPerRow:"
+    "subFail:"
    ],
    "class_selectors": []
   },
@@ -818,15 +1002,20 @@
    "files": [
     "NVGMTLArguments.m",
     "NVGMTLRender.m",
+    "NVGMTLSync.m",
     "NVGMTLTextures.m"
    ],
    "selectors": [
     "core",
     "device",
+    "drawIndexedPatches:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawIndexedPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance:",
     "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:",
     "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:",
     "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:baseVertex:baseInstance:",
     "drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawPatches:patchIndexBuffer:patchIndexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:",
     "drawPrimitives:indirectBuffer:indirectBufferOffset:",
     "drawPrimitives:vertexStart:vertexCount:",
     "drawPrimitives:vertexStart:vertexCount:instanceCount:",
@@ -842,6 +1031,7 @@
     "popDebugGroup",
     "pushDebugGroup:",
     "refuse:",
+    "sampleCountersInBuffer:atSampleIndex:withBarrier:",
     "setBlendColorRed:green:blue:alpha:",
     "setColorStoreAction:atIndex:",
     "setColorStoreActionOptions:atIndex:",
@@ -870,6 +1060,8 @@
     "setStencilReferenceValue:",
     "setStencilStoreAction:",
     "setStencilStoreActionOptions:",
+    "setTessellationFactorBuffer:offset:instanceStride:",
+    "setTessellationFactorScale:",
     "setTriangleFillMode:",
     "setVertexAmplificationCount:viewMappings:",
     "setVertexBuffer:offset:atIndex:",
@@ -887,6 +1079,7 @@
     "setViewports:count:",
     "setVisibilityResultMode:offset:",
     "textureBarrier",
+    "updateFence:afterStages:",
     "useHeap:",
     "useHeap:stages:",
     "useHeaps:count:",
@@ -894,9 +1087,14 @@
     "useResource:usage:",
     "useResource:usage:stages:",
     "useResources:count:usage:",
-    "useResources:count:usage:stages:"
+    "useResources:count:usage:stages:",
+    "waitForFence:beforeStages:"
    ],
    "refuses": [
+    "drawIndexedPatches:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawIndexedPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance:",
+    "drawPatches:patchIndexBuffer:patchIndexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:",
     "executeCommandsInBuffer:withRange:",
     "refuse:",
     "setColorStoreActionOptions:atIndex:",
@@ -926,6 +1124,54 @@
     "setLabel:",
     "supportIndirectCommandBuffers",
     "threadgroupSizeMatchesTileSize"
+   ],
+   "refuses": [],
+   "class_selectors": []
+  },
+  "NVGMTLRenderReflection": {
+   "super": "MTLRenderPipelineReflection",
+   "protocols": [],
+   "files": [
+    "NVGMTLRender.m"
+   ],
+   "selectors": [
+    "fragmentArguments",
+    "fragmentBindings",
+    "initWithVertexBindings:fragmentBindings:vertexArguments:fragmentArguments:",
+    "meshBindings",
+    "objectBindings",
+    "tileArguments",
+    "tileBindings",
+    "vertexArguments",
+    "vertexBindings"
+   ],
+   "refuses": [],
+   "class_selectors": []
+  },
+  "NVGMTLRenderSubEncoder": {
+   "super": "NSProxy",
+   "protocols": [
+    "MTLRenderCommandEncoder"
+   ],
+   "files": [
+    "NVGMTLParallelRender.m"
+   ],
+   "selectors": [
+    "conformsToProtocol:",
+    "description",
+    "device",
+    "endEncoding",
+    "fail:",
+    "forwardInvocation:",
+    "initWithParent:device:index:",
+    "isKindOfClass:",
+    "isMemberOfClass:",
+    "label",
+    "methodSignatureForSelector:",
+    "nvgEnded",
+    "nvgReplayInto:",
+    "respondsToSelector:",
+    "setLabel:"
    ],
    "refuses": [],
    "class_selectors": []
@@ -963,6 +1209,55 @@
     "setSignaledValue:",
     "signaledValue",
     "waitUntilSignaledValue:timeoutMS:"
+   ],
+   "refuses": [],
+   "class_selectors": []
+  },
+  "NVGMTLStaticSamplers": {
+   "super": "NSObject",
+   "protocols": [],
+   "files": [
+    "NVGMTLTextures.m"
+   ],
+   "selectors": [
+    "dealloc",
+    "device",
+    "setDevice:"
+   ],
+   "refuses": [],
+   "class_selectors": []
+  },
+  "NVGMTLStructMember": {
+   "super": "MTLStructMember",
+   "protocols": [],
+   "files": [
+    "NVGMTLArguments.m"
+   ],
+   "selectors": [
+    "argumentIndex",
+    "arrayType",
+    "dataType",
+    "initWithMember:",
+    "name",
+    "offset",
+    "pointerType",
+    "structType",
+    "textureReferenceType"
+   ],
+   "refuses": [],
+   "class_selectors": []
+  },
+  "NVGMTLStructType": {
+   "super": "MTLStructType",
+   "protocols": [],
+   "files": [
+    "NVGMTLArguments.m"
+   ],
+   "selectors": [
+    "dataType",
+    "initWithMembers:count:",
+    "memberByName:",
+    "members"
    ],
    "refuses": [],
    "class_selectors": []
@@ -1108,6 +1403,31 @@
     "setVisibleFunctionTables:withRange:"
    ]
   },
+  "MTLBinaryArchive": {
+   "classes": [
+    "NVGMTLBinaryArchive"
+   ],
+   "selectors": [
+    "addComputePipelineFunctionsWithDescriptor:error:",
+    "addFunctionWithDescriptor:library:error:",
+    "addLibraryWithDescriptor:error:",
+    "addMeshRenderPipelineFunctionsWithDescriptor:error:",
+    "addRenderPipelineFunctionsWithDescriptor:error:",
+    "addTileRenderPipelineFunctionsWithDescriptor:error:",
+    "core",
+    "dealloc",
+    "device",
+    "initWithDevice:descriptor:error:",
+    "label",
+    "serializeToURL:error:",
+    "setLabel:"
+   ],
+   "refuses": [
+    "addFunctionWithDescriptor:library:error:",
+    "addLibraryWithDescriptor:error:",
+    "addTileRenderPipelineFunctionsWithDescriptor:error:"
+   ]
+  },
   "MTLBlitCommandEncoder": {
    "classes": [
     "NVGMTLBlitCommandEncoder"
@@ -1188,9 +1508,7 @@
     "setPurgeableState:",
     "storageMode"
    ],
-   "refuses": [
-    "newTextureWithDescriptor:offset:bytesPerRow:"
-   ]
+   "refuses": []
   },
   "MTLBufferBinding": {
    "classes": [
@@ -1241,6 +1559,7 @@
     "device",
     "encodeSignalEvent:value:",
     "encodeWaitForEvent:value:",
+    "encoderInfosForDriverError:",
     "endEncoder:",
     "enqueue",
     "error",
@@ -1252,8 +1571,11 @@
     "kernelStartTime",
     "label",
     "logs",
+    "noteFault:",
     "nvgDevice",
     "nvgSetErrorOptions:",
+    "nvgSignpost:",
+    "openInfo",
     "parallelRenderCommandEncoderWithDescriptor:",
     "popDebugGroup",
     "presentDrawable:",
@@ -1262,15 +1584,35 @@
     "pushDebugGroup:",
     "queueCB",
     "renderCommandEncoderWithDescriptor:",
+    "resourceStateCommandEncoder",
+    "resourceStateCommandEncoderWithDescriptor:",
     "retainedReferences",
     "setLabel:",
     "status",
     "waitUntilCompleted",
-    "waitUntilScheduled"
+    "waitUntilScheduled",
+    "withInfos:driver:"
    ],
    "refuses": [
-    "parallelRenderCommandEncoderWithDescriptor:"
+    "resourceStateCommandEncoder"
    ]
+  },
+  "MTLCommandBufferEncoderInfo": {
+   "classes": [
+    "NVGMTLEncoderInfo"
+   ],
+   "selectors": [
+    "debugSignposts",
+    "encoder",
+    "errorState",
+    "label",
+    "setEncoder:",
+    "setErrorState:",
+    "setLabel:",
+    "setSignposts:",
+    "signposts"
+   ],
+   "refuses": []
   },
   "MTLCommandQueue": {
    "classes": [
@@ -1322,6 +1664,8 @@
     "setSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
     "setSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
     "setSamplerStates:withRange:",
+    "setStageInRegion:",
+    "setStageInRegionWithIndirectBuffer:indirectBufferOffset:",
     "setTexture:atIndex:",
     "setTextures:withRange:",
     "setThreadgroupMemoryLength:atIndex:",
@@ -1336,6 +1680,8 @@
    "refuses": [
     "executeCommandsInBuffer:indirectBuffer:indirectBufferOffset:",
     "executeCommandsInBuffer:withRange:",
+    "setStageInRegion:",
+    "setStageInRegionWithIndirectBuffer:indirectBufferOffset:",
     "setVisibleFunctionTable:atBufferIndex:",
     "setVisibleFunctionTables:withBufferRange:"
    ]
@@ -1352,6 +1698,7 @@
     "kernel",
     "label",
     "maxTotalThreadsPerThreadgroup",
+    "setSupportIndirectCommandBuffers:",
     "shaderValidation",
     "staticThreadgroupMemoryLength",
     "supportIndirectCommandBuffers",
@@ -1412,6 +1759,7 @@
     "NVGMTLDevice"
    ],
    "selectors": [
+    "architecture",
     "areProgrammableSamplePositionsSupported",
     "areRasterOrderGroupsSupported",
     "argumentBuffersSupport",
@@ -1435,6 +1783,7 @@
     "maxTextureLayers",
     "maxThreadgroupMemoryLength",
     "maxThreadsPerThreadgroup",
+    "maximumConcurrentCompilationTaskCount",
     "minimumLinearTextureAlignmentForPixelFormat:",
     "minimumTextureBufferAlignmentForPixelFormat:",
     "name",
@@ -1446,9 +1795,11 @@
     "newBufferWithLength:options:",
     "newCommandQueue",
     "newCommandQueueWithMaxCommandBufferCount:",
+    "newComputePipelineStateWithDescriptor:options:completionHandler:",
     "newComputePipelineStateWithDescriptor:options:reflection:error:",
     "newComputePipelineStateWithFunction:completionHandler:",
     "newComputePipelineStateWithFunction:error:",
+    "newComputePipelineStateWithFunction:options:completionHandler:",
     "newComputePipelineStateWithFunction:options:reflection:error:",
     "newCounterSampleBufferWithDescriptor:error:",
     "newDefaultLibrary",
@@ -1464,12 +1815,17 @@
     "newLibraryWithFile:error:",
     "newLibraryWithSource:options:completionHandler:",
     "newLibraryWithSource:options:error:",
+    "newLibraryWithStitchedDescriptor:completionHandler:",
+    "newLibraryWithStitchedDescriptor:error:",
     "newLibraryWithURL:error:",
+    "newRasterizationRateMapWithDescriptor:",
     "newRenderPipelineStateWithDescriptor:completionHandler:",
     "newRenderPipelineStateWithDescriptor:error:",
     "newRenderPipelineStateWithDescriptor:options:completionHandler:",
     "newRenderPipelineStateWithDescriptor:options:reflection:error:",
+    "newRenderPipelineStateWithMeshDescriptor:options:completionHandler:",
     "newRenderPipelineStateWithMeshDescriptor:options:reflection:error:",
+    "newRenderPipelineStateWithTileDescriptor:options:completionHandler:",
     "newRenderPipelineStateWithTileDescriptor:options:reflection:error:",
     "newSamplerStateWithDescriptor:",
     "newSharedEvent",
@@ -1479,25 +1835,35 @@
     "newTextureWithDescriptor:",
     "newTextureWithDescriptor:iosurface:plane:",
     "nvgTimestamps",
+    "pipelineCacheIdentity",
     "readWriteTextureSupport",
     "recommendedMaxWorkingSetSize",
+    "registryID",
     "respondsToSelector:",
     "runtime",
     "s3",
     "sampleTimestamps:gpuTimestamp:",
+    "setShouldMaximizeConcurrentCompilation:",
     "shaderCompiler",
+    "shouldMaximizeConcurrentCompilation",
+    "sparseTileSizeInBytes",
+    "sparseTileSizeInBytesForSparsePageSize:",
+    "sparseTileSizeWithTextureType:pixelFormat:sampleCount:",
+    "sparseTileSizeWithTextureType:pixelFormat:sampleCount:sparsePageSize:",
     "supports32BitFloatFiltering",
     "supports32BitMSAA",
     "supportsBCTextureCompression",
     "supportsCounterSampling:",
     "supportsDynamicLibraries",
     "supportsFamily:",
+    "supportsFeatureSet:",
     "supportsFunctionPointers",
     "supportsFunctionPointersFromRender",
     "supportsInt64",
     "supportsPrimitiveMotionBlur",
     "supportsPullModelInterpolation",
     "supportsQueryTextureLOD",
+    "supportsRasterizationRateMapWithLayerCount:",
     "supportsRaytracing",
     "supportsRaytracingFromRender",
     "supportsRenderDynamicLibraries",
@@ -1508,10 +1874,11 @@
     "vendorName"
    ],
    "refuses": [
-    "newBinaryArchiveWithDescriptor:error:",
     "newDynamicLibrary:error:",
     "newDynamicLibraryWithURL:error:",
     "newIndirectCommandBufferWithDescriptor:maxCommandCount:options:",
+    "newLibraryWithStitchedDescriptor:error:",
+    "newRasterizationRateMapWithDescriptor:",
     "newRenderPipelineStateWithMeshDescriptor:options:reflection:error:",
     "newRenderPipelineStateWithTileDescriptor:options:reflection:error:",
     "newSharedEventWithHandle:",
@@ -1626,14 +1993,19 @@
     "initWithDevice:data:error:",
     "installName",
     "label",
+    "newFunctionWithDescriptor:completionHandler:",
     "newFunctionWithDescriptor:error:",
     "newFunctionWithName:",
     "newFunctionWithName:constantValues:completionHandler:",
     "newFunctionWithName:constantValues:error:",
+    "newIntersectionFunctionWithDescriptor:completionHandler:",
+    "newIntersectionFunctionWithDescriptor:error:",
     "setLabel:",
     "type"
    ],
-   "refuses": []
+   "refuses": [
+    "newIntersectionFunctionWithDescriptor:error:"
+   ]
   },
   "MTLLogContainer": {
    "classes": [
@@ -1644,32 +2016,75 @@
    ],
    "refuses": []
   },
-  "MTLRenderCommandEncoder": {
+  "MTLParallelRenderCommandEncoder": {
    "classes": [
-    "NVGMTLRenderCommandEncoder"
+    "NVGMTLParallelRenderCommandEncoder"
    ],
    "selectors": [
-    "core",
     "device",
+    "endEncoding",
+    "initWithCommandBuffer:encoder:",
+    "insertDebugSignpost:",
+    "label",
+    "popDebugGroup",
+    "pushDebugGroup:",
+    "renderCommandEncoder",
+    "setColorStoreAction:atIndex:",
+    "setColorStoreActionOptions:atIndex:",
+    "setDepthStoreAction:",
+    "setDepthStoreActionOptions:",
+    "setLabel:",
+    "setStencilStoreAction:",
+    "setStencilStoreActionOptions:",
+    "subFail:"
+   ],
+   "refuses": [
+    "subFail:"
+   ]
+  },
+  "MTLRenderCommandEncoder": {
+   "classes": [
+    "NVGMTLRenderCommandEncoder",
+    "NVGMTLRenderSubEncoder"
+   ],
+   "selectors": [
+    "conformsToProtocol:",
+    "core",
+    "description",
+    "device",
+    "drawIndexedPatches:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawIndexedPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance:",
     "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:",
     "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:",
     "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:baseVertex:baseInstance:",
     "drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawPatches:patchIndexBuffer:patchIndexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:",
     "drawPrimitives:indirectBuffer:indirectBufferOffset:",
     "drawPrimitives:vertexStart:vertexCount:",
     "drawPrimitives:vertexStart:vertexCount:instanceCount:",
     "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:",
     "endEncoding",
     "executeCommandsInBuffer:withRange:",
+    "fail:",
+    "forwardInvocation:",
     "initWithCommandBuffer:",
+    "initWithParent:device:index:",
     "insertDebugSignpost:",
+    "isKindOfClass:",
+    "isMemberOfClass:",
     "label",
     "memoryBarrierWithResources:count:afterStages:beforeStages:",
     "memoryBarrierWithScope:afterStages:beforeStages:",
+    "methodSignatureForSelector:",
     "nvgCommandBuffer",
+    "nvgEnded",
+    "nvgReplayInto:",
     "popDebugGroup",
     "pushDebugGroup:",
     "refuse:",
+    "respondsToSelector:",
+    "sampleCountersInBuffer:atSampleIndex:withBarrier:",
     "setBlendColorRed:green:blue:alpha:",
     "setColorStoreAction:atIndex:",
     "setColorStoreActionOptions:atIndex:",
@@ -1698,6 +2113,8 @@
     "setStencilReferenceValue:",
     "setStencilStoreAction:",
     "setStencilStoreActionOptions:",
+    "setTessellationFactorBuffer:offset:instanceStride:",
+    "setTessellationFactorScale:",
     "setTriangleFillMode:",
     "setVertexAmplificationCount:viewMappings:",
     "setVertexBuffer:offset:atIndex:",
@@ -1715,6 +2132,7 @@
     "setViewports:count:",
     "setVisibilityResultMode:offset:",
     "textureBarrier",
+    "updateFence:afterStages:",
     "useHeap:",
     "useHeap:stages:",
     "useHeaps:count:",
@@ -1722,9 +2140,14 @@
     "useResource:usage:",
     "useResource:usage:stages:",
     "useResources:count:usage:",
-    "useResources:count:usage:stages:"
+    "useResources:count:usage:stages:",
+    "waitForFence:beforeStages:"
    ],
    "refuses": [
+    "drawIndexedPatches:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawIndexedPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance:",
+    "drawPatches:patchIndexBuffer:patchIndexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:",
     "executeCommandsInBuffer:withRange:",
     "refuse:",
     "setColorStoreActionOptions:atIndex:",
@@ -1943,9 +2366,7 @@
     "setPurgeableState:",
     "storageMode"
    ],
-   "refuses": [
-    "newTextureWithDescriptor:offset:bytesPerRow:"
-   ]
+   "refuses": []
   }
  }
 }

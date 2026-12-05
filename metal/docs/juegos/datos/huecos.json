@@ -48,7 +48,7 @@
   "selector": "architecture",
   "dueno": "protocolo:MTLDevice",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "sí",
   "paquete": "P6 capacidades",
   "juegos": [
    "angry"
@@ -406,7 +406,7 @@
   "selector": "drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:",
   "dueno": "protocolo:MTLRenderCommandEncoder",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "rechaza",
   "paquete": "P2 render",
   "juegos": [
    "angry"
@@ -485,7 +485,7 @@
   "selector": "errorState",
   "dueno": "protocolo:MTLCommandBufferEncoderInfo",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "sí",
   "paquete": "P3 sincronización/tiempos",
   "juegos": [
    "angry"
@@ -1052,7 +1052,7 @@
   "selector": "newTextureWithDescriptor:offset:bytesPerRow:",
   "dueno": "protocolo:MTLBuffer",
   "tipo": "driver",
-  "estado": "rechaza",
+  "estado": "sí",
   "paquete": "P1 texturas/samplers/heaps",
   "juegos": [
    "angry"
@@ -1086,7 +1086,7 @@
   "selector": "parallelRenderCommandEncoderWithDescriptor:",
   "dueno": "protocolo:MTLCommandBuffer",
   "tipo": "driver",
-  "estado": "rechaza",
+  "estado": "sí",
   "paquete": "integrador (núcleo)",
   "juegos": [
    "angry"
@@ -1267,7 +1267,7 @@
   "selector": "registryID",
   "dueno": "protocolo:MTLDevice",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "sí",
   "paquete": "P6 capacidades",
   "juegos": [
    "angry"
@@ -1278,7 +1278,7 @@
   "selector": "renderCommandEncoder",
   "dueno": "protocolo:MTLParallelRenderCommandEncoder",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "sí",
   "paquete": "P2 render",
   "juegos": [
    "angry"
@@ -1369,7 +1369,7 @@
   "selector": "resourceStateCommandEncoder",
   "dueno": "protocolo:MTLCommandBuffer",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "rechaza",
   "paquete": "integrador (núcleo)",
   "juegos": [
    "angry"
@@ -1424,7 +1424,7 @@
   "selector": "sampleCountersInBuffer:atSampleIndex:withBarrier:",
   "dueno": "protocolo:MTLRenderCommandEncoder",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "sí",
   "paquete": "P3 sincronización/tiempos",
   "juegos": [
    "angry"
@@ -2456,7 +2456,7 @@
   "selector": "setStageInRegion:",
   "dueno": "protocolo:MTLComputeCommandEncoder",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "rechaza",
   "paquete": "integrador (núcleo)",
   "juegos": [
    "angry"
@@ -2632,7 +2632,7 @@
   "selector": "setTessellationFactorBuffer:offset:instanceStride:",
   "dueno": "protocolo:MTLRenderCommandEncoder",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "sí",
   "paquete": "P2 render",
   "juegos": [
    "angry"
@@ -2654,7 +2654,7 @@
   "selector": "setTessellationFactorScale:",
   "dueno": "protocolo:MTLRenderCommandEncoder",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "sí",
   "paquete": "P2 render",
   "juegos": [
    "angry"
@@ -2907,7 +2907,7 @@
   "selector": "sparseTileSizeInBytes",
   "dueno": "protocolo:MTLDevice",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "sí",
   "paquete": "sparse (core-sparse)",
   "juegos": [
    "angry"
@@ -2918,7 +2918,7 @@
   "selector": "sparseTileSizeWithTextureType:pixelFormat:sampleCount:",
   "dueno": "protocolo:MTLDevice",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "sí",
   "paquete": "sparse (core-sparse)",
   "juegos": [
    "angry"
@@ -3097,7 +3097,7 @@
   "selector": "supportsFeatureSet:",
   "dueno": "protocolo:MTLDevice",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "sí",
   "paquete": "P6 capacidades",
   "juegos": [
    "angry"
@@ -3119,7 +3119,7 @@
   "selector": "supportsRasterizationRateMapWithLayerCount:",
   "dueno": "protocolo:MTLDevice",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "sí",
   "paquete": "P6 capacidades",
   "juegos": [
    "angry"
@@ -3233,7 +3233,7 @@
   "selector": "updateFence:afterStages:",
   "dueno": "protocolo:MTLRenderCommandEncoder",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "sí",
   "paquete": "P3 sincronización/tiempos",
   "juegos": [
    "angry"
@@ -3344,7 +3344,7 @@
   "selector": "waitForFence:beforeStages:",
   "dueno": "protocolo:MTLRenderCommandEncoder",
   "tipo": "driver",
-  "estado": "no",
+  "estado": "sí",
   "paquete": "P3 sincronización/tiempos",
   "juegos": [
    "angry"

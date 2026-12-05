@@ -9,6 +9,7 @@
 #import "NVGMTLPipelineCache.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <IOKit/IOKitLib.h>
 #include <stdarg.h>
 #include <syslog.h>
 #include <unistd.h>
@@ -49,6 +50,18 @@ static NSString *key_cache_path(void)
     return [d stringByAppendingPathComponent:@"s3keys.bin"];
 }
 
+/* MTLDevice.architecture: the GPU's name as the driver gives it (VkPhysicalDeviceProperties.deviceName). Apple's own
+ * names (applegpu_g13p...) are Apple GPUs'; NVIDIA has no such identifier in what the driver reports, and NVGMetal
+ * does not make one up from device ids. */
+@interface NVGMTLArchitecture : MTLArchitecture
+- (instancetype)initWithName:(NSString *)name;
+@end
+@implementation NVGMTLArchitecture { NSString *_nvgName; }
+- (instancetype)initWithName:(NSString *)name { if ((self = [super init])) _nvgName = [name copy]; return self; }
+- (NSString *)name { return _nvgName; }
+- (id)copyWithZone:(NSZone *)zone { (void)zone; return self; }   /* immutable */
+@end
+
 @implementation NVGMTLDevice {
     struct nvg_frontal _f;
     struct nvg_device *_core;
@@ -56,6 +69,8 @@ static NSString *key_cache_path(void)
     struct nvg_shader_cache *_appCache;   /* package 7: every stage compiled, kept for the app's next launch */
     struct nvg_sc_id _cacheId;
     BOOL _hasCacheId;
+    uint64_t _registryID;                 /* the accelerator's IORegistry entry id, 0 when the port did not give one */
+    NVGMTLArchitecture *_arch;
 }
 
 - (instancetype)initWithAcceleratorPort:(mach_port_t)port
@@ -87,13 +102,16 @@ static NSString *key_cache_path(void)
     }
     const struct nvg_device_caps *caps = nvg_device_caps(_core);
     _name = [NSString stringWithUTF8String:caps->props.deviceName];
+    _arch = [[NVGMTLArchitecture alloc] initWithName:_name];
+    if (IORegistryEntryGetRegistryEntryID(port, &_registryID) != KERN_SUCCESS) _registryID = 0;
     /* the pipeline cache (NVGMTLPipelineCache.m): without it pipelines are compiled every time, nothing else changes */
     if ((_appCache = NVGMTLAppCacheOpen(_core, tpl, dpt, cl, &_cacheId, &_hasCacheId))) nvg_shader_set_cache(_f.shader, _appCache);
     /* Apple's limit tables are filled from featureProfile by -initLimits, which _MTLDevice offers */
     SEL il = sel_registerName("initLimits");
     if ([self respondsToSelector:il]) ((void (*)(id, SEL))objc_msgSend)(self, il);
     NVGMTLCapsLog(self);   /* what this device announces and why (NVGMTLCaps.m) */
-    NVGMTLLog("device %s on accelerator port %u for %s: %llu MiB VRAM, keys %s, compute layout %s, graphics layout %s", caps->props.deviceName, port,
+    NVGMTLLog("device %s on accelerator port %u (registry id 0x%llx%s) for %s: %llu MiB VRAM, keys %s, compute layout %s, graphics layout %s",
+              caps->props.deviceName, port, (unsigned long long)_registryID, _registryID ? "" : ": the port is no registry entry, Metal's base answers",
               getprogname(), (unsigned long long)(caps->device_local_bytes >> 20), kc ? kc.UTF8String : "not cached",
               _f.compute_layout ? "measured" : "NOT measured (compute pipelines refused)",
               _f.graphics_layout ? "measured" : "NOT measured (render pipelines refused)");
@@ -116,6 +134,16 @@ static NSString *key_cache_path(void)
 
 /* ---- identity and limits ----------------------------------------------------------------------------------------- */
 - (NSString *)name { return _name; }
+- (MTLArchitecture *)architecture { return _arch; }
+/* the IOAccelerator service's registry entry id (what MTLCopyAllDevices matches displays and IOKit with); when the
+ * port Metal gave is not a registry entry, MTLIOAccelDevice's own answer */
+- (uint64_t)registryID
+{
+    if (_registryID) return _registryID;
+    struct objc_super sup = { self, class_getSuperclass([NVGMTLDevice class]) };
+    if (![sup.super_class instancesRespondToSelector:_cmd]) return 0;
+    return ((uint64_t (*)(struct objc_super *, SEL))objc_msgSendSuper)(&sup, _cmd);
+}
 - (NSString *)vendorName { return @"NVIDIA"; }
 - (BOOL)hasUnifiedMemory { return NO; }
 - (BOOL)isLowPower { return NO; }
@@ -270,6 +298,9 @@ static uint32_t storage_of(MTLResourceOptions o)
         return nil;
     }
     NSString *refused = NVGMTLComputeLinkingRefusal(desc);
+    for (NSUInteger i = 0; !refused && i < 31; i++)   /* MTLStageInputOutputDescriptor: up to 31 attributes */
+        if (desc.stageInputDescriptor.attributes[i].format != MTLAttributeFormatInvalid)
+            refused = [NSString stringWithFormat:@"stageInputDescriptor (attribute %lu): stage-in is not supported", (unsigned long)i];
     if (refused) {
         if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"compute pipeline %@: %@", desc.label ?: f.name, refused);
         return nil;

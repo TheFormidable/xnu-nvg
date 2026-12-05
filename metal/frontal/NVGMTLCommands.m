@@ -75,7 +75,20 @@
 /* a serial encoder orders every dispatch already (each is a barrier point of everything bound) */
 - (void)memoryBarrierWithScope:(MTLBarrierScope)scope { (void)scope; }
 - (void)memoryBarrierWithResources:(const id<MTLResource> __unsafe_unretained *)r count:(NSUInteger)n { (void)r; (void)n; }
-- (void)insertDebugSignpost:(NSString *)s { (void)s; }
+/* stage-in (a kernel's [[stage_in]] fed by MTLStageInputOutputDescriptor): not supported, the pipeline is refused */
+- (void)setStageInRegion:(MTLRegion)region
+{
+    (void)region;
+    NVGMTLLog("compute encoder: setStageInRegion: stage-in is not supported");
+    [_cb failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"compute encoder: setStageInRegion: stage-in is not supported")];
+}
+- (void)setStageInRegionWithIndirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o
+{
+    (void)b; (void)o;
+    NVGMTLLog("compute encoder: setStageInRegionWithIndirectBuffer: stage-in is not supported");
+    [_cb failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"compute encoder: setStageInRegionWithIndirectBuffer: stage-in is not supported")];
+}
+- (void)insertDebugSignpost:(NSString *)s { [_cb nvgSignpost:s]; }
 - (void)pushDebugGroup:(NSString *)s { (void)s; }
 - (void)popDebugGroup {}
 - (void)endEncoding
@@ -113,10 +126,27 @@
 }
 /* Managed buffers are coherent (nvg_buffer_create): nothing to copy back */
 - (void)synchronizeResource:(id<MTLResource>)resource { (void)resource; }
-- (void)insertDebugSignpost:(NSString *)s { (void)s; }
+- (void)insertDebugSignpost:(NSString *)s { [_cb nvgSignpost:s]; }
 - (void)pushDebugGroup:(NSString *)s { (void)s; }
 - (void)popDebugGroup {}
 - (void)endEncoding { [_cb endEncoder:self]; }
+@end
+
+/* ==== encoder infos (MTLCommandBufferErrorOptionEncoderExecutionStatus) ============================================== */
+/* One per encoder of a command buffer whose descriptor asked for the encoders' execution status: its label (taken when
+ * it ends), its signposts, and its state once the command buffer ended in error. The states say only what NVGMetal
+ * knows: the encoder where the error was recorded is Faulted; with an encoding error the queue still ran what was
+ * recorded, so encoders before it are Completed, and so are those after it unless the error stopped the recording
+ * (an nvg-core error), then Pending; after an error the driver reported, which NVGMetal cannot place in an encoder,
+ * every state is Unknown. */
+@interface NVGMTLEncoderInfo : NSObject <MTLCommandBufferEncoderInfo>
+@property (nonatomic, strong) id encoder;               /* until it ends */
+@property (nonatomic, strong) NSString *label;            /* the protocol's attributes; set from a copy */
+@property (nonatomic, strong) NSMutableArray<NSString *> *signposts;
+@property (nonatomic) MTLCommandEncoderErrorState errorState;
+@end
+@implementation NVGMTLEncoderInfo
+- (NSArray<NSString *> *)debugSignposts { return [self.signposts copy] ?: @[]; }
 @end
 
 /* ==== command buffers =============================================================================================== */
@@ -131,6 +161,9 @@
     id _encoder;
     NSString *_label;
     NSError *_encodeError;
+    NSMutableArray<NVGMTLEncoderInfo *> *_infos;   /* with MTLCommandBufferErrorOptionEncoderExecutionStatus only */
+    NSInteger _faulted;                            /* index in _infos of the encoder the error was recorded in, or -1 */
+    BOOL _faultStopsRecording;                     /* an nvg-core error: nothing after it was recorded */
 }
 @synthesize label = _label;
 
@@ -144,6 +177,7 @@
     _kept = [NSMutableArray new];
     _scheduled = [NSMutableArray new];
     _completed = [NSMutableArray new];
+    _faulted = -1;
     return self;
 }
 - (void)dealloc
@@ -154,8 +188,37 @@
 - (struct nvg_cmd *)cmd { return _nvcmd; }
 - (struct nvg_cb *)queueCB { return _cb; }
 - (void)keep:(id)object { if (_retained && object) [_kept addObject:object]; }
-- (void)endEncoder:(id)encoder { if (_encoder == encoder) _encoder = nil; }
-- (void)failEncoding:(NSError *)error { if (!_encodeError) _encodeError = error; }
+/* the open encoder's info, when infos are kept */
+- (NVGMTLEncoderInfo *)openInfo
+{
+    NVGMTLEncoderInfo *i = _infos.lastObject;
+    return i && i.encoder ? i : nil;
+}
+/* the first error recorded while an encoder is open is that encoder's fault */
+- (void)noteFault:(BOOL)core
+{
+    if (_faulted >= 0 || !_infos) return;
+    if ([self openInfo]) { _faulted = (NSInteger)_infos.count - 1; _faultStopsRecording = core; }
+}
+- (void)endEncoder:(id)encoder
+{
+    if (_encoder != encoder) return;
+    if (_nvcmd && nvg_cmd_error(_nvcmd)) [self noteFault:YES];
+    NVGMTLEncoderInfo *i = [self openInfo];
+    if (i) { i.label = [[encoder label] copy]; i.encoder = nil; }
+    _encoder = nil;
+}
+- (void)failEncoding:(NSError *)error
+{
+    if (_encodeError) return;
+    _encodeError = error;
+    [self noteFault:NO];
+}
+- (void)nvgSignpost:(NSString *)s
+{
+    NVGMTLEncoderInfo *i = [self openInfo];
+    if (i && s) [i.signposts addObject:[s copy]];
+}
 - (NVGMTLDevice *)nvgDevice { return _device; }
 - (BOOL)beginEncoder:(id)encoder
 {
@@ -164,6 +227,13 @@
         return NO;
     }
     _encoder = encoder;
+    if (self.errorOptions & MTLCommandBufferErrorOptionEncoderExecutionStatus) {
+        if (!_infos) _infos = [NSMutableArray new];
+        NVGMTLEncoderInfo *i = [NVGMTLEncoderInfo new];
+        i.encoder = encoder;
+        i.signposts = [NSMutableArray new];
+        [_infos addObject:i];
+    }
     return YES;
 }
 
@@ -187,6 +257,18 @@
     return [self beginEncoder:e] ? e : nil;
 }
 - (id<MTLBlitCommandEncoder>)blitCommandEncoderWithDescriptor:(MTLBlitPassDescriptor *)d { (void)d; return [self blitCommandEncoder]; }
+/* sparse textures: none (sparseTileSizeInBytes is 0, no family with them is claimed): nothing to map */
+- (id<MTLResourceStateCommandEncoder>)resourceStateCommandEncoder
+{
+    NVGMTLLog("resourceStateCommandEncoder: sparse textures are not supported");
+    [self failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"resourceStateCommandEncoder: sparse textures are not supported")];
+    return nil;
+}
+- (id<MTLResourceStateCommandEncoder>)resourceStateCommandEncoderWithDescriptor:(MTLResourceStatePassDescriptor *)d
+{
+    (void)d;
+    return [self resourceStateCommandEncoder];
+}
 - (void)pushDebugGroup:(NSString *)s { (void)s; }
 - (void)popDebugGroup {}
 
@@ -248,12 +330,38 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
     default: return MTLCommandBufferStatusError;
     }
 }
+/* the encoders' infos with their states (MTLCommandBufferEncoderInfoErrorKey), see NVGMTLEncoderInfo */
+- (NSArray<id<MTLCommandBufferEncoderInfo>> *)encoderInfosForDriverError:(BOOL)driver
+{
+    BOOL done = nvg_cb_status(_cb) == NVG_CB_COMPLETED;
+    NSUInteger k = 0;
+    for (NVGMTLEncoderInfo *i in _infos) {
+        MTLCommandEncoderErrorState st = MTLCommandEncoderErrorStateUnknown;
+        if (!driver) {
+            if ((NSInteger)k == _faulted) st = MTLCommandEncoderErrorStateFaulted;
+            else if (!done) st = MTLCommandEncoderErrorStatePending;
+            else if (_faulted >= 0 && (NSInteger)k > _faulted && _faultStopsRecording) st = MTLCommandEncoderErrorStatePending;
+            else st = MTLCommandEncoderErrorStateCompleted;
+        }
+        i.errorState = st;
+        k++;
+    }
+    return [_infos copy];
+}
+- (NSError *)withInfos:(NSError *)e driver:(BOOL)driver
+{
+    if (!_infos.count) return e;
+    NSMutableDictionary *u = [e.userInfo mutableCopy] ?: [NSMutableDictionary new];
+    u[MTLCommandBufferEncoderInfoErrorKey] = [self encoderInfosForDriverError:driver];
+    return [NSError errorWithDomain:e.domain code:e.code userInfo:u];
+}
 - (NSError *)error
 {
-    if (_encodeError) return _encodeError;
+    if (_encodeError) return [self withInfos:_encodeError driver:NO];
     if (nvg_cb_status(_cb) == NVG_CB_ERROR)
-        return [NSError errorWithDomain:MTLCommandBufferErrorDomain code:MTLCommandBufferErrorInternal
-                               userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"the driver reported %d", nvg_cb_error(_cb)] }];
+        return [self withInfos:[NSError errorWithDomain:MTLCommandBufferErrorDomain code:MTLCommandBufferErrorInternal
+                                               userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"the driver reported %d", nvg_cb_error(_cb)] }]
+                        driver:YES];
     return nil;
 }
 @end
