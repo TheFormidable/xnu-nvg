@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+#define _POSIX_C_SOURCE 200809L   /* clock_gettime (nvg_queue.h) */
 /* nvg-core, package "argumentos" (nvg_args.h). */
 #include "nvg_args.h"
 #include "nvg_device_internal.h"
@@ -568,15 +569,16 @@ int nvg_args_dispatch_indirect(struct nvg_cmd *c, const struct nvg_buffer *b, ui
     if (r) { nvg_cmd_fail(c, r, "kernel for threadgroup %ux%ux%u: %d", tg[0], tg[1], tg[2], r); return -1; }
     /* hazards: the bound buffers (read and written, as nvg_compute_dispatch_*), what the packages bound (with this
      * package's useResource/useHeap set) and the indirect arguments, read by the dispatch itself */
-    struct nvg_hz_use u[NVG_ADDRESS_TABLE_ENTRIES + NVG_ARGS_BINDINGS + 1];
+    struct nvg_hz_use *u = nvg_cmd_uses(c);
+    if (!u) return -1;
     size_t nu = 0;
     int extra = nvg_cmd_args_bound(c, NVG_LAYOUT_COMPUTE);
     for (unsigned i = 0; i < NVG_ADDRESS_TABLE_ENTRIES; i++)
         if (c->buf[i])
             u[nu++] = (struct nvg_hz_use){ c->buf[i]->rid, 0, 0, 0, 0, NVG_STAGE_COMPUTE_SHADER,
                                            NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE, 0 };
-    if (extra) {
-        int n2 = nvg_cmd_args_uses(c, NVG_LAYOUT_COMPUTE, u, nu, sizeof u / sizeof u[0] - 1);
+    {
+        int n2 = nvg_cmd_args_uses(c, NVG_LAYOUT_COMPUTE, u, nu, NVG_CMD_USES - 1);   /* one left for the arguments */
         if (n2 < 0) return -1;
         nu = (size_t)n2;
     }
@@ -712,24 +714,10 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struc
     b->storage = NVG_STORAGE_SHARED;
     b->foreign = 1;
     b->al.memory = (uint64_t)n->memory; b->al.offset = 0; b->al.size = length; b->al.memory_type = (uint32_t)type;
-    /* the rid and hazard entry, as the device's buffer_register does */
-    pthread_mutex_lock(&d->mu);
-    b->rid = nvg_rid_alloc(d->rids, b);
-    if (b->rid) { d->live_buffers++; d->live_bytes += length; }
-    pthread_mutex_unlock(&d->mu);
-    int hz = -1;
-    if (b->rid) {
-        struct nvg_hz *h = nvg_pq_hazards_lock(d->pq);
-        hz = nvg_hz_add_buffer(h, b->rid);
-        nvg_pq_hazards_unlock(d->pq);
-    }
-    if (hz) {
-        pthread_mutex_lock(&d->mu);
-        if (b->rid) { nvg_rid_free(d->rids, b->rid, 0); d->live_buffers--; d->live_bytes -= length; }
-        pthread_mutex_unlock(&d->mu);
-        d->vk.DestroyBuffer(d->dev, b->buffer, NULL); d->vk.FreeMemory(d->dev, n->memory, NULL); free(n); free(b);
+    if ((r = nvg_dev_buffer_register(d, b))) {   /* on failure it destroyed the VkBuffer and freed b */
+        d->vk.FreeMemory(d->dev, n->memory, NULL); free(n);
         nvg_say(why, why_len, "out of resource ids");
-        return VK_ERROR_OUT_OF_HOST_MEMORY;
+        return r;
     }
     *out = b; *nc = n;
     nvg_say(why, why_len, "ok");
