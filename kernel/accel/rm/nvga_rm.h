@@ -35,11 +35,18 @@ struct nvga_rm_sys {
     uint32_t (*copy)(void *ctx, uint64_t sys_cookie, uint64_t off, volatile void *va, uint64_t bytes, int to_vram);
     void (*log)(void *ctx, const char *what, uint64_t a, uint64_t b);
     uint64_t (*now_ns)(void *ctx);
+    /* A4 (D-A12), at the end so that positional initialisers stay valid; both or neither (NULL: no copy engine and
+     * no waits by callback, everything as in A3). wake runs in the RM's notification context (the semaphore
+     * surface's waiter callback): it may only wake (thread_wakeup on gen). sleep blocks the calling thread until
+     * wake(gen) or `ns` elapsed, and returns at once when *gen != seen. */
+    void (*wake)(void *ctx, volatile uint32_t *gen);
+    void (*sleep)(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t ns);
 };
 
 struct nvga_rm_mem {
     uint32_t handle;   /* 0: free slot */
     uint64_t bytes;
+    uint64_t gpu_va;   /* the copy engine's mapping of it in NVGA's VA space (0: none yet); unmapped before free */
 };
 
 /* One writer's semaphore-surface entry, as NVKMS KAPI imports it (nvKmsKapiImportSemaphoreSurface): the surface
@@ -50,8 +57,59 @@ struct nvga_rm_sem {
     uint32_t h_mem, h_max;          /* the semaphore memory, and the max-submitted memory (32-bit semaphores) */
     uint64_t map, max_map;          /* kernel mappings of the entry's page (pLinearAddress as returned)       */
     uint32_t off, max_off;          /* the entry's byte offset inside those mappings                          */
-    uint32_t index, refs;           /* the semaphore index, and the holds that share this entry (A5: one
-                                     * sem_ref per timeline and index, so NVKMS imports it once)             */
+    uint32_t index, refs;           /* the semaphore index (for REGISTER_WAITER), and the holds that share this
+                                     * entry (A5: one sem_ref per timeline and index, so NVKMS imports it once) */
+};
+
+/* ---- A4 (D-A12): NVGA's own copy-engine channel (rm/nvga_ce.c) ----
+ * NVKMS's kernel CE channel (nvidia-push-init.c, nvkms-difr.c) built through the same RM ops: a GPFIFO channel on a
+ * copy engine of NVGA's device, its CE object, a pushbuffer and notifiers in system memory, and a timeline semaphore
+ * surface bound to the channel so that waits wake by REGISTER_WAITER callback instead of polling. Page-on/off copy
+ * between the plane's video memory and two RM-owned system-memory staging buffers; the kext copies staging <-> the
+ * IOSurface pages with its existing sys.copy (the CE never sees the surface's pages, as in the fork's staging). */
+#define NVGA_CE_STAGE_MAX   (8ull << 20)  /* one staging buffer; two of them, pipelined                          */
+#define NVGA_CE_STAGE_MIN   (1ull << 20)  /* what is tried when 8 MiB of system memory is not there              */
+#define NVGA_CE_PB_BYTES    0x10000u      /* pushbuffer ring                                                      */
+#define NVGA_CE_GP_ENTRIES  512u          /* GPFIFO entries (power of 2), right after the ring                     */
+#define NVGA_RM_WAITERS     16u           /* REGISTER_WAITER registrations NVGA may have outstanding at once      */
+#define NVGA_CE_WAIT_NS     (2000ull * 1000 * 1000)   /* one chunk; past it the channel is taken for hung       */
+
+enum nvga_copy_mode { NVGA_COPY_AUTO = 0, NVGA_COPY_BAR1 = 1, NVGA_COPY_CE = 2 };
+enum nvga_ce_state  { NVGA_CE_OFF = 0, NVGA_CE_READY = 1, NVGA_CE_UNAVAILABLE = 2, NVGA_CE_BROKEN = 3 };
+
+struct nvga_ce_buf {
+    uint32_t h, pad;
+    uint64_t bytes, cpu, gpu;       /* kernel mapping, GPU VA                                                  */
+};
+
+/* One REGISTER_WAITER registration. cb is the NVOS10_EVENT_KERNEL_CALLBACK_EX the RM keeps a pointer to: it stays
+ * here (never on a stack) until the RM has called it or unregistered it. */
+struct nvga_rm_waiter {
+    volatile uint32_t state;        /* enum in nvga_ce.c: free, busy, armed, fired, orphan                    */
+    uint32_t h_surface;
+    uint64_t index, value;
+    void *rm;
+    void *cb[2];                    /* { func, arg }                                                           */
+};
+
+struct nvga_ce_stats {
+    uint64_t ce_bytes, ce_ns, ce_copies, bar1_bytes, bar1_ns, bar1_copies;
+    uint64_t submits, drains, waits, wake_callback, wake_poll, already, timeouts, register_failed, orphans;
+    uint64_t init_ns;
+};
+
+struct nvga_ce {
+    uint32_t state, mode;           /* enum nvga_ce_state, enum nvga_copy_mode                               */
+    uint32_t init_status, init_step;/* why it is unavailable or broke: the RM status, and the bring-up step  */
+    uint32_t host_class, ce_class, usermode_class, engine, ce_index, class_engine_id, userd_size, coherent;
+    uint32_t h_va, h_pb_va, h_usermode, h_userd, h_error, h_channel, h_ce, h_semsurf, bound;
+    struct nvga_ce_buf pb, notif, sem, stage[2];
+    uint64_t usermode, userd;       /* kernel mappings                                                         */
+    uint64_t stage_bytes;
+    uint32_t gp_put, pb_put, kicks;
+    uint64_t submitted;             /* last timeline value pushed; the GPU writes it at sem.cpu + 0          */
+    struct nvga_ce_stats st;
+    uint32_t scratch[256];          /* large RM control parameters (class list, engine list): off the stack  */
 };
 
 struct nvga_rm {
@@ -67,6 +125,10 @@ struct nvga_rm {
     uint32_t sem_stride, sem_max_off; /* NV2080_CTRL_CMD_FB_GET_SEMAPHORE_SURFACE_LAYOUT; stride 0: no support */
     struct nvga_rm_sem sem[NVGA_RM_MAX_SEM];
     uint32_t last_status;           /* last RM status, for the log and the caps of the user client */
+    uint32_t sem_caps;              /* NV2080_CTRL_FB_GET_SEMAPHORE_SURFACE_LAYOUT_CAPS_*                         */
+    volatile uint32_t gen;          /* bumped by every waiter callback; sys.sleep/wake sleep and wake on it      */
+    struct nvga_rm_waiter waiter[NVGA_RM_WAITERS];
+    struct nvga_ce ce;
 };
 
 /* Open NVGA's side of the RM for the GPU at that PCI location: version check of the rm ops, GPU open, client,
@@ -80,6 +142,27 @@ void     nvga_rm_backend(struct nvga_rm *rm, struct nvga_backend *be);
  * under NVGA's device. *handle then works with every backend entry (share, export_fd, copy, vram_free) as memory NVGA
  * allocated. NV_ERR_INSUFFICIENT_RESOURCES when the table is full; otherwise the RM's status (nothing kept on failure). */
 uint32_t nvga_rm_adopt(struct nvga_rm *rm, uint32_t h_client_src, uint32_t h_src, uint64_t bytes, uint32_t *handle);
+
+/* ---- A4 (D-A12) ---- */
+/* Bring the copy-engine channel up now (the first page-on/off in mode AUTO or CE otherwise does). 0 or the RM status;
+ * rm->ce.init_step says which step. Needs sys.wake and sys.sleep. */
+uint32_t nvga_ce_start(struct nvga_rm *rm);
+/* enum nvga_copy_mode: AUTO (copy engine when it is up, BAR1 otherwise), BAR1 only, or copy engine only. */
+void     nvga_ce_set_mode(struct nvga_rm *rm, uint32_t mode);
+/* Hold waits: a REGISTER_WAITER on the writer's semaphore (sem_ref from sem_ref/sem_ref_fd) for `value`; its callback
+ * bumps rm->gen and calls sys.wake. 0: armed; NV_ERR_ALREADY_SIGNALLED: reached already; else the RM's status (the
+ * caller polls). Disarmed by nvga_rm_sem_disarm with the same value, or when the entry goes with its last reference.
+ * Holds share one sem_ref per semaphore (refs), so a hold disarms its own value before its sem_unref: a waiter left
+ * armed by a shared entry stays registered until the writer reaches its value. */
+uint32_t nvga_rm_sem_arm(struct nvga_rm *rm, uint32_t sem_ref, uint64_t value);
+/* Unregisters one armed waiter of sem_ref for `value` (one per call: two holds may arm the same value). */
+void     nvga_rm_sem_disarm(struct nvga_rm *rm, uint32_t sem_ref, uint64_t value);
+/* Sleep until the writer's semaphore reaches `value` (callback wake, polled every poll_ns as a backstop), at most
+ * timeout_ns. 0, NV_ERR_TIMEOUT, or the status of a bad reference. */
+uint32_t nvga_rm_sem_wait(struct nvga_rm *rm, uint32_t sem_ref, uint64_t value, uint64_t timeout_ns, uint64_t poll_ns);
+/* Self-test of the callback path without the GPU: a waiter on NVGA's own timeline surface, index 1, then
+ * NV_SEMAPHORE_SURFACE_CTRL_CMD_SET_VALUE from the CPU. 0 when the callback ran; *ns is the time it took. */
+uint32_t nvga_ce_test_callback(struct nvga_rm *rm, uint64_t *ns);
 
 #ifdef __cplusplus
 }
