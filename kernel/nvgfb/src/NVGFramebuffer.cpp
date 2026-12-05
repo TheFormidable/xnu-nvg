@@ -81,6 +81,8 @@ class NVGFramebuffer : public IOFramebuffer {
     volatile UInt64 fVblStampNs = 0;
     struct NvKmsKapiVblankIntrCallback *fVblCb = nullptr;
     bool fOpened = false, fLit = false;
+    unsigned fNotReadyLogs = 0;                     /* K1 boot 23: answers with no display, logged a few times */
+    void logNotReady(const char *who);
     bool fPMWoken = false;   /* IOFramebuffer has reached wake (2) once: doze before that is boot, not display sleep */
     bool fWait = false;                        /* nvgfb&2: no framebuffer (and no GPU open) until debug.nvgfb_open=1 */
     volatile bool fOpenWanted = false;
@@ -344,6 +346,12 @@ bool NVGFramebuffer::start(IOService *provider)
     if (!IOFramebuffer::start(provider)) return false;           /* registers; IOFBController opens us later */
     fFbStarted = true;
     FBLOG("started on %s (gpu 0x%x)", provider->getName(), gid ? gid->unsigned32BitValue() : 0u);
+    /* K1 boot 23: WindowServer (with Metal) asked for the current mode with no display behind it ("Setting mode 0x0
+     * ... displayID 0x0") and CoreDisplay never made the accelerator's display pipe. Open the GPU and light the native
+     * mode now, off this thread, as debug.nvgfb_open does, so a display is there before WindowServer's first look.
+     * enableController still opens (or retries) through the gate if this has not finished or failed. */
+    fOpenWanted = true;
+    kick(fHotplugCall);
     return true;
 }
 
@@ -522,8 +530,8 @@ IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *, void *, void *, void *)
     if (fb->fStopping) return kIOReturnNotReady;
     if (!fb->fOpened) {
         if (!fb->fOpenWanted) return kIOReturnNotReady;
-        IOReturn r = gEnable(o, nullptr, nullptr, nullptr, nullptr);   /* debug.nvgfb_open=1 */
-        FBLOG("open on request: 0x%x, lit %d", r, fb->fLit);
+        IOReturn r = gEnable(o, nullptr, nullptr, nullptr, nullptr);   /* debug.nvgfb_open=1, or early from start() */
+        FBLOG("open %s: 0x%x, lit %d", fb->fWait ? "on request" : "early (start)", r, fb->fLit);
         if (fb->fConnOn && fb->fConnProc) fb->fConnProc(fb->fConnTarget, fb->fConnRef);
         return r;
     }
@@ -827,6 +835,10 @@ IOReturn NVGFramebuffer::enableController()
 IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    if (fb->fOpened) {   /* opened early from start(): IOFramebuffer::open finds it ready */
+        FBLOG("enable: GPU already open, lit %d", fb->fLit);
+        return kIOReturnSuccess;
+    }
     IOService *prov = fb->getProvider();
     OSNumber *gid = OSDynamicCast(OSNumber, prov->getProperty(NVGFB_GPU_ID_KEY));
     if (!gid) { FBLOG("provider has no gpu id"); return kIOReturnNoDevice; }
@@ -1049,6 +1061,14 @@ NvU32 NVGFramebuffer::modeIndex(IODisplayModeID id) const
 
 const char *NVGFramebuffer::getPixelFormats() { static const char f[] = IO32BitDirectPixels "\0"; return f; }
 
+void NVGFramebuffer::logNotReady(const char *who)
+{
+    if (fNotReadyLogs >= 8) return;
+    fNotReadyLogs++;
+    FBLOG("%s: no display yet (opened %d, lit %d, active dpy %d, mode %d)", who, fOpened, fLit,
+          fD ? (int)fD->active_disp : -2, fD ? (int)fD->mode : -2);
+}
+
 IOItemCount NVGFramebuffer::getDisplayModeCount()
 {
     const struct nvgfb_display *p = activeDisplay();
@@ -1104,7 +1124,7 @@ IOReturn NVGFramebuffer::getCurrentDisplayMode(IODisplayModeID *mode, IOIndex *d
 {
     /* the last mode set, also while a hotplug relights it: CoreDisplay otherwise asks for mode 0 */
     const struct nvgfb_display *p = activeDisplay();
-    if (!p || fD->mode == NVGFB_NO_INDEX || fD->mode >= p->nmodes) return kIOReturnNotReady;
+    if (!p || fD->mode == NVGFB_NO_INDEX || fD->mode >= p->nmodes) { logNotReady("getCurrentDisplayMode"); return kIOReturnNotReady; }
     if (mode) *mode = (IODisplayModeID)(fD->mode + 1);
     if (depth) *depth = 0;
     return kIOReturnSuccess;
@@ -1253,6 +1273,7 @@ IOReturn NVGFramebuffer::getAttributeForConnection(IOIndex c, IOSelect a, uintpt
     case kConnectionEnable:
     case kConnectionCheckEnable:
         if (!v) return kIOReturnBadArgument;
+        if (!p) logNotReady("kConnectionEnable");
         *v = p ? 1 : 0; return kIOReturnSuccess;
     case kConnectionSupportsHLDDCSense:
         return hasDDCConnect(c) ? kIOReturnSuccess : kIOReturnUnsupported;
