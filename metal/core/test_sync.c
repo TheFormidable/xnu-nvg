@@ -271,6 +271,17 @@ static void counters(struct nvg_device *d, struct nvg_cq *q)
         printf("counter samples around an 4 MiB fill: %.1f us\n", (double)(h1 - h0) * 1e-3);
     }
     nvg_cb_release(k);
+    /* a later command buffer resolves what the first one wrote (copied without WAIT: available by then) */
+    struct nvg_buffer *r2 = mk(d, 64);
+    struct nvg_cmd *c2 = nvg_cmd_create(d, q);
+    CHECK(nvg_cmd_resolve_counters(c2, cb, 0, 6, r2, 0) == 0, "later resolve");
+    struct nvg_cb *k2 = commit(c2);
+    CHECK(done_ok(k2), "later resolve done");
+    const uint64_t *v2 = (const uint64_t *)r2->contents;
+    CHECK(v2[0] == v[1] && v2[1] == v[2] && v2[2] == NVG_COUNTER_ERROR && v2[3] == v[4] && v2[5] == NVG_COUNTER_ERROR,
+          "a later command buffer's resolve equals the first one's");
+    nvg_cb_release(k2);
+    nvg_buffer_destroy(d, r2);
     /* refusals: a sample index out of range fails the command buffer with the reason */
     struct nvg_cmd *bad = nvg_cmd_create(d, q);
     CHECK(nvg_cmd_sample_counter(bad, cb, 6, 1) == -1 && nvg_cmd_error(bad) && strstr(nvg_cmd_error_text(bad), "index"), "refused");
