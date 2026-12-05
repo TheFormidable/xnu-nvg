@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin|--a3|--api|--kcache|--calc|--inproc|--meshs3|--mesh|--meshinj|--meshinj2|--meshobj|--meshobjs3|--shaders3|--meshref|--sweep] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
+# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin|--a3|--api|--kcache|--calc|--inproc|--meshs3|--mesh|--meshinj|--meshinj2|--meshobj|--meshobjs3|--shaders3|--nvgl|--nvgl2|--meshref|--sweep] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
 # compute binary takes a key donated with its own layout, but hp (the graphics pair) refuses the donor keys even with
 # its own create info (COMPILE_REQUIRED), while the stage keys come out the same. One process each (P14, NVG_PB_GFX=4):
 # the keys of P11's create info with the shaders named (gv/gf: hp's own g.vert/g.frag; gv2/gf2: same interface, other
@@ -54,6 +54,12 @@ set -u
 # --shaders3 TAG [SECONDS] (pb39): pb-api-run.sh --shader, NVGMetal's shader compiler in the probe's process from Apple's
 # AIR to the pipeline (libair2nvvm built on the Mac with MacPorts LLVM 20, nvg_shader, NVIDIA's compiler, S3)
 [ "${1:-}" = --shaders3 ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "${1:?tag}" "${2:-60}" --shader; }
+# --nvgl TAG [SECONDS] (pb40 round 1): pb-nvgl-run.sh, NVGMetal's compute layout (table at binding 640 as a dynamic uniform
+# buffer, 48 B push) from SPIR-V under the hook in capture mode with the layout dump: the oracle for its record words
+[ "${1:-}" = --nvgl ] && { shift; exec bash "$(dirname "$0")/pb-nvgl-run.sh" "${1:?tag}" "${2:-60}"; }
+# --nvgl2 TAG [SECONDS] (pb40 round 2): pb-nvgl-run.sh --table, Metal kernels through nvg_shader_compute_pipeline on that
+# layout with the record words resolved from round 1's rules
+[ "${1:-}" = --nvgl2 ] && { shift; exec bash "$(dirname "$0")/pb-nvgl-run.sh" "${1:?tag}" "${2:-60}" --table; }
 [ "${1:-}" = --inproc ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "${1:?tag}" "${2:-60}" --glvc a3t; }
 [ "${1:-}" = --kcache ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "${1:?tag}" "${2:-60}" --cache ${3:+"$3"}; }
 X=$(cd "$(dirname "$0")/../../.." && pwd)

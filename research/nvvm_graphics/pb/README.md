@@ -214,3 +214,15 @@ write.mesh.task.i32 4/8/12/16 writes, zeroed by thread 0 then set by whichever t
 On the CPU the compiled SASS equals the driver's for pb35's task (payload ISBEWR [0x20]/[0x24], header [0x4]-[0x10]),
 and the mesh reads ISBERD [0x20] as the driver's once meshUsesTaskShader is true (which the state splice and
 nvg_glvc_state give).
+
+pb40 (`pb-gkey-run.sh --nvgl pb40 60`, then `--nvgl2 pb40b 60`; pb-nvgl-run.sh, P19, NVG_PB_NVGL=1|2): NVGMetal's
+compute pipeline layout as metal/core/nvg_device.c makes it (set 0 = binding 640 uniform buffer dynamic, the 31-entry
+u64 address table at a dynamic offset; 48 B of push constants, the dispatch region; timelineSemaphore, synchronization2,
+bufferDeviceAddress, shaderInt64, pipelineBinaries). Without the resolved record words of that layout (CONTRACT §11e)
+NVIDIA's compiler drops every table access: on the CPU nvglTable compiles to an empty kernel, and with MetalTest's n9
+rules on n9's layout to LDG.E.64 of the table entries, LDG/IMAD/STG (nvg_shader_set_compute_layout = resolve_layout.py
+byte for byte). Round 1 is the oracle under the hook (nvgl.comp, nvgls.comp from SPIR-V with LOWERDUMP): the driver's
+GLVC and Lower's layout entries, from which `derive_resolved.py --no-lower --c-rules` gives payload/nvgl/rules.txt and
+one lower.txt becomes payload/nvgl/layout.txt. Round 2 runs fixtures/metal-src/nvgl.ll's nvglTable and nvglTableShared
+through nvg_shader_compute_pipeline with them: every dispatch must be 4096/4096. P19 mode 1 passes on lavapipe
+(NVG_PB_ANY_DEVICE=1: 4096/4096 both).
