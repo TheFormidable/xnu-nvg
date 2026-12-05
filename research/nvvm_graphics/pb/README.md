@@ -254,3 +254,10 @@ storage texture when the device has fragmentStoresAndAtomics; the compute and gr
 exports every binary; nothing is dispatched or drawn. From it: rules per model (derive_resolved.py), each layout's
 layout.txt and S3 state block, for nvg_shader. Self-test: LAYOUT_ORACLE_ANY_DEVICE=1 on lavapipe creates every pipeline
 (no exports there).
+
+pb42 (`pb-gkey-run.sh --oracle-sweep pb42 60`, then `--oracle-derive pb42`): pb41 showed state words that follow a
+kernel's resources (0x30, 0x34, 0x64, 0x68, 0x2dc; 0x5c in a fragment stage), one export each. layout_oracle's sweep
+mode creates and exports oracle/sweep's variants (gen_sweep.py: push-only and table buffers, 1/2/4 sampled textures
+with and without samplers, a high band index, storage textures, each heap binding alone, a mix; fragment stages with
+table, buffer device address, texture, storage texture) on NVGMetal's fixed layouts, with no hook and nothing run;
+s3_states.py gives each one's words, to fit the rule nvg_s3 needs before nvg_shader takes such kernels.
