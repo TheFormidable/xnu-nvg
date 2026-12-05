@@ -489,6 +489,10 @@ int nvg_guest_surface_dirty(uint32_t surface,uint32_t plane,uint32_t block,uint3
     int rc=nvg_vfd_surface_dirty(surface,plane,block,status);
     return rc?fail(rc):0;
 }
+int nvg_guest_surface_refresh(uint32_t surface,uint32_t plane,uint64_t size,uint32_t *status,uint32_t *block){
+    int rc=nvg_vfd_surface_refresh(surface,plane,size,status,block);
+    return rc?fail(rc):0;
+}
 int nvg_guest_dup(int fd,int minimum,int cloexec){
     if(minimum<0||minimum>=LIMIT||(cloexec!=0&&cloexec!=1))return fail(22);
     pthread_mutex_lock(&lock);

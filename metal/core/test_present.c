@@ -23,6 +23,8 @@ static int checks, failures;
 
 /* ---- the rules (no device) ---------------------------------------------------------------------------------------- */
 enum { BGRA8 = 80, RGBA16F = 115, R8 = 10, RG8 = 30, DEPTH32F = 252 };
+/* the double's IOSurface: surface and plane in a pointer (the frontal passes the IOSurfaceRef) */
+#define OWNER(s, p) ((void *)(uintptr_t)(((uintptr_t)(s) << 8) | (p)))
 static struct nvg_texture_desc tdesc(uint32_t fmt, uint32_t w, uint32_t h)
 {
     struct nvg_texture_desc t = { NVG_TEX_2D, fmt, w, h, 1, 1, 1, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET,
@@ -32,6 +34,7 @@ static struct nvg_texture_desc tdesc(uint32_t fmt, uint32_t w, uint32_t h)
 static struct nvg_surface_plane one_plane(uint32_t id, uint32_t w, uint32_t h, uint32_t row, uint32_t bpe)
 {
     struct nvg_surface_plane p = { 0 };
+    p.owner = OWNER(id, 0);
     p.surface = id; p.plane = 0; p.planes = 0; p.width = w; p.height = h; p.bytes_per_row = row; p.bytes_per_element = bpe;
     p.element_w = p.element_h = 1; p.offset = 0; p.alloc = (uint64_t)row * h;
     return p;
@@ -41,6 +44,7 @@ static struct nvg_surface_plane nv12(uint32_t id, uint32_t plane)
     /* 128 x 64 '420v' as IOSurface lays it out: luma at 0, chroma after it, rows of 128 bytes */
     struct nvg_surface_plane p = { 0 };
     const uint32_t yw = 128, yh = 64, row = 128;
+    p.owner = OWNER(id, plane);
     p.surface = id; p.planes = 2; p.plane = plane; p.alloc = (uint64_t)row * yh + (uint64_t)row * (yh / 2);
     p.element_w = p.element_h = 1;
     if (plane == 0) {
@@ -96,13 +100,14 @@ static void rules(void)
 }
 
 /* ---- the kernel double -------------------------------------------------------------------------------------------- */
-enum { EV_GRANT = 1, EV_STATE, EV_DIRTY, EV_OPEN, EV_CANCEL };
+enum { EV_GRANT = 1, EV_STATE, EV_DIRTY, EV_OPEN, EV_CANCEL, EV_REFRESH };
 struct event { int kind; uint32_t surface, plane, status; enum nvg_cb_status cb_status; };
 struct plane_k {
     uint32_t surface, plane;
     VkDeviceMemory memory;       /* the plane's video memory (the device's own, exported) */
     uint64_t size; uint32_t type;
     uint32_t block, granted, dirty, holds[8], valid_vram;
+    uint32_t seed, refreshed;    /* IOSurfaceGetSeed (a CPU write moves it); grants again */
 };
 static struct {
     struct nvg_device *d;
@@ -111,6 +116,7 @@ static struct {
     struct nvg_cb *watch;        /* the command buffer whose status each event records */
     unsigned hold_limit;         /* holds a plane takes (NVGA_MAX_HOLDS; lowered by a test) */
     uint32_t next_block, next_hold;
+    uint32_t refresh_status;     /* what a refresh answers (a test sets a refusal) */
     unsigned closed_fds, logs;
     pthread_mutex_t mu;
 } K = { .hold_limit = 8, .mu = PTHREAD_MUTEX_INITIALIZER };
@@ -205,6 +211,36 @@ static int k_hold(void *ctx, struct nvga_hold_req *r)
     pthread_mutex_unlock(&K.mu);
     return 0;
 }
+static int k_seed(void *ctx, void *owner, uint32_t *seed)
+{
+    (void)ctx;
+    const uintptr_t o = (uintptr_t)owner;
+    pthread_mutex_lock(&K.mu);
+    struct plane_k *x = find((uint32_t)(o >> 8), (uint32_t)(o & 0xff));
+    *seed = x ? x->seed : 0;     /* IOSurfaceGetSeed answers for any surface */
+    pthread_mutex_unlock(&K.mu);
+    return 0;
+}
+static int k_refresh(void *ctx, uint32_t s, uint32_t p, uint64_t bytes, uint32_t *status, uint32_t *block)
+{
+    (void)ctx;
+    pthread_mutex_lock(&K.mu);
+    struct plane_k *x = find(s, p);
+    *block = 0;
+    if (!x || !x->memory) *status = NVGA_ST_NO_SURFACE;
+    else if (!bytes || bytes > x->size) *status = NVGA_ST_INVALID;
+    else if (K.refresh_status) *status = K.refresh_status;
+    else { *status = NVGA_ST_OK; *block = x->block; x->refreshed++; }
+    note(EV_REFRESH, s, p, *status);
+    pthread_mutex_unlock(&K.mu);
+    return 0;
+}
+static void cpu_write(uint32_t s, uint32_t p)   /* IOSurfaceUnlock after a write: the seed moves */
+{
+    pthread_mutex_lock(&K.mu);
+    find(s, p)->seed++;
+    pthread_mutex_unlock(&K.mu);
+}
 static void k_log(void *ctx, const char *line) { (void)ctx; K.logs++; fprintf(stderr, "test_present: log: %s\n", line); }
 static unsigned holds_out(uint32_t s, uint32_t p)
 {
@@ -277,11 +313,13 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     struct nvg_surface_plane s7 = one_plane(7, 64, 32, 256, 4), s8 = one_plane(8, 64, 32, 256, 4), s9 = one_plane(9, 64, 32, 256, 4);
     struct nvg_surface_texture *a = NULL, *b = NULL, *x = NULL;
     CHECK(nvg_present_texture_create(d, &t64, &s7, &a, why, sizeof why) == -1 && strstr(why, "NVGAccelerator") && !a);
-    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_log };
+    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log };
     CHECK(nvg_present_attach(d, &k) == 0);
     CHECK(nvg_present_attach(d, &k) == 0);                     /* the same functions again: fine */
     struct nvg_present_kernel other = k; other.hold = NULL;
     CHECK(nvg_present_attach(d, &other) == -1);
+    other = k; other.refresh = NULL;
+    CHECK(nvg_present_attach(d, &other) == -1);                /* no way to bring CPU writes up: refused */
     k_surface(7, 0); k_surface(8, 0);
 
     /* a plane the kernel does not know: the descriptor is refused, the texture with it */
@@ -313,6 +351,7 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     CHECK(count(EV_CANCEL, 7, NVG_CB_COMPLETED) == 1);         /* released once the GPU was done */
     CHECK(count(EV_OPEN, 8, -1) == 0 && count(EV_DIRTY, 8, -1) == 0);
     CHECK(holds_out(7, 0) == 0 && find(7, 0)->dirty == 1);
+    CHECK(count(EV_REFRESH, 7, -1) == 0);                       /* the seed did not move: no grant again */
     {
         void *m = NULL;
         CHECK(map(nvg_device_vk(d), find(7, 0)->memory, 0, VK_WHOLE_SIZE, 0, &m) == 0 && m);
@@ -327,6 +366,7 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
         for (uint32_t y = 0; m && y < 32; y++)
             for (uint32_t i = 0; i < 256; i++) ((uint8_t *)m)[y * 256u + i] = (uint8_t)(y * 7 + i);
         if (m) unmap(nvg_device_vk(d), find(7, 0)->memory);
+        cpu_write(7, 0);
     }
     struct nvg_buffer *out = NULL;
     CHECK(nvg_buffer_create(d, 256u * 32, NVG_STORAGE_SHARED, &out) == 0 && out);
@@ -343,8 +383,17 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
             for (uint32_t i = 0; i < 256; i++) if (((uint8_t *)out->contents)[y * 256u + i] != (uint8_t)(y * 7 + i)) ok = 0;
         CHECK(ok);
     }
-    /* a command buffer that only reads the surface holds nothing and marks nothing dirty */
+    /* a command buffer that only reads the surface holds nothing and marks nothing dirty; the CPU wrote it, so it was
+     * granted again (NVGA uploads the CPU's writes) before the submission, once */
     CHECK(held == 0 && count(EV_OPEN, 7, -1) == 1 && count(EV_DIRTY, 7, -1) == 1 && count(EV_CANCEL, 7, -1) == 1);
+    CHECK(count(EV_REFRESH, 7, NVG_CB_NOT_ENQUEUED) == 1 && find(7, 0)->refreshed == 1 && nvg_present_stats(d).refreshed == 1);
+    CHECK(a->seed == find(7, 0)->seed);
+    /* again without a CPU write: no grant */
+    c = nvg_cmd_create(d, q);
+    use_image(c, a->tex, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC);
+    use_buffer(c, out, NVG_ACCESS_TRANSFER_WRITE);
+    to_buffer(nvg_cb_vk(nvg_cmd_cb(c)), a->tex->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, out->buffer, 1, &region);
+    CHECK(submit(c, &held) == NVG_CB_COMPLETED && held == 0 && count(EV_REFRESH, 7, -1) == 1);
 
     /* 3. NVGA moved the plane: DIRTY with the old block answers MOVED, the texture is marked stale, the hold is still
      *    opened and released (the readers wait for this command buffer anyway) */
@@ -366,7 +415,8 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     CHECK(nvg_present_stats(d).holds_refused == 1 && nvg_present_stats(d).last_status == NVGA_ST_LIMIT && K.logs == logs + 1);
     K.hold_limit = 8;
 
-    /* 5. a command buffer with no IOSurface texture asks the kernel nothing */
+    /* 5. a command buffer with no IOSurface texture asks the kernel nothing, even after a CPU write of a surface */
+    cpu_write(8, 0);
     const unsigned events = K.nev;
     c = nvg_cmd_create(d, q);
     use_buffer(c, out, NVG_ACCESS_TRANSFER_WRITE);
@@ -380,7 +430,8 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     clear(nvg_cb_vk(nvg_cmd_cb(c2)), b->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &red, 1, &all);
     struct nvg_cb *cb1 = nvg_cmd_cb(c1), *cb2 = nvg_cmd_cb(c2);
     nvg_cb_retain(cb1); nvg_cb_retain(cb2);
-    CHECK(nvg_present_commit(c1) == 1 && nvg_present_commit(c2) == 1);
+    CHECK(nvg_present_commit(c1, why, sizeof why) == 1 && nvg_present_commit(c2, why, sizeof why) == 1);
+    CHECK(count(EV_REFRESH, 8, -1) == 1);                       /* surface 8's CPU write, granted again by c1 only */
     CHECK(holds_out(8, 0) == 2);
     CHECK(nvg_cb_commit(cb1) == 0 && nvg_cb_commit(cb2) == 0);
     nvg_cmd_release(c1); nvg_cmd_release(c2);
@@ -388,6 +439,27 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     wait_released(8, 0);
     CHECK(holds_out(8, 0) == 0 && nvg_cb_status(cb1) == NVG_CB_COMPLETED);
     nvg_cb_release(cb1); nvg_cb_release(cb2);
+
+    /* 7. NVGA refuses to bring a CPU write up (no video memory left): the command buffer fails with the reason, opens no
+     *    hold and is not run; the texture keeps its old seed, so the next commit asks again */
+    cpu_write(8, 0);
+    K.refresh_status = NVGA_ST_NO_VRAM;
+    const uint64_t opened = nvg_present_stats(d).holds_opened;
+    c = nvg_cmd_create(d, q);
+    use_image(c, b->tex, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
+    clear(nvg_cb_vk(nvg_cmd_cb(c)), b->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &red, 1, &all);
+    const int hr = nvg_cmd_commit_hooks(c);
+    if (nvg_cmd_error(c)) fprintf(stderr, "  refused: %s\n", nvg_cmd_error_text(c));
+    CHECK(hr == -1 && nvg_cmd_error(c) && strstr(nvg_cmd_error_text(c), "old pixels") &&
+          strstr(nvg_cmd_error_text(c), "0x80000006"));
+    CHECK(nvg_present_stats(d).holds_opened == opened && nvg_present_stats(d).refresh_refused == 1 && b->seed != find(8, 0)->seed);
+    nvg_cmd_release(c);
+    K.refresh_status = 0;
+    c = nvg_cmd_create(d, q);
+    use_image(c, b->tex, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC);
+    use_buffer(c, out, NVG_ACCESS_TRANSFER_WRITE);
+    to_buffer(nvg_cb_vk(nvg_cmd_cb(c)), b->tex->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, out->buffer, 1, &region);
+    CHECK(submit(c, &held) == NVG_CB_COMPLETED && b->seed == find(8, 0)->seed && find(8, 0)->refreshed == 2);
 
     struct nvg_present_stats st = nvg_present_stats(d);
     CHECK(st.holds_opened == st.holds_released && st.release_refused == 0 && st.dirty_refused == 0);
