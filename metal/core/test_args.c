@@ -161,6 +161,34 @@ static void pure_tests(void)
     CHECK(nvg_reflect_arg_layout(&r, 1, why, sizeof why) == NULL && strstr(why, "not an argument buffer"));
     CHECK(nvg_reflect_arg_layout(&r, 7, why, sizeof why) == NULL && strstr(why, "no [[buffer(7)]]"));
     nvg_reflect_free(&r);
+    /* a plain constant buffer with its struct's members (render reflection: Asphalt 8+'s `cb`, looked up by name), in
+     * air2nvvm's "members" form, with a nested struct */
+    static const char cbj[] =
+        "{\"status\":\"ok\",\"stage\":\"vertex\",\"arguments\":[{\"name\":\"cb\",\"kind\":\"buffer\",\"index\":2,\"count\":1,"
+        "\"access\":\"read\",\"type_name\":\"ConstantBuffer\",\"address_space\":2,\"data_size\":112,\"alignment\":16,"
+        "\"buffer_size\":112,\"indirect\":false,\"members\":["
+        "{\"name\":\"WorldViewProj\",\"offset\":0,\"type_name\":\"float4x4\",\"size\":64,\"count\":1,\"array\":false},"
+        "{\"name\":\"Lights\",\"offset\":64,\"type_name\":\"float4\",\"size\":16,\"count\":2,\"array\":true},"
+        "{\"name\":\"fog\",\"offset\":96,\"type_name\":\"Fog\",\"size\":16,\"count\":1,\"array\":false,\"members\":["
+        "{\"name\":\"color\",\"offset\":0,\"type_name\":\"half4\",\"size\":8,\"count\":1,\"array\":false},"
+        "{\"name\":\"density\",\"offset\":8,\"type_name\":\"float\",\"size\":4,\"count\":1,\"array\":false}]}]}]}";
+    CHECK(nvg_reflect_parse(cbj, sizeof cbj - 1, &r, why, sizeof why) == 0 && r.nargs == 1);
+    if (r.nargs == 1) {
+        const struct nvg_reflect_arg *a = &r.args[0];
+        CHECK(!a->indirect && a->index == 2 && a->data_size == 112 && a->nmembers == 3);
+        if (a->nmembers == 3) {
+            CHECK(!strcmp(a->members[0].name, "WorldViewProj") && a->members[0].data_type == 15 && !a->members[0].array &&
+                  a->members[0].kind == NVG_ARG_DATA && a->members[0].id == -1);
+            CHECK(a->members[1].offset == 64 && a->members[1].array && a->members[1].count == 2 && a->members[1].size == 16 &&
+                  a->members[1].data_type == 6);
+            CHECK(a->members[2].offset == 96 && a->members[2].nmembers == 2 && a->members[2].data_type == 0);
+            if (a->members[2].nmembers == 2)
+                CHECK(!strcmp(a->members[2].members[1].name, "density") && a->members[2].members[1].offset == 8 &&
+                      a->members[2].members[1].data_type == 3 && a->members[2].members[0].data_type == 19);
+        }
+    }
+    CHECK(nvg_reflect_arg_layout(&r, 2, why, sizeof why) == NULL && strstr(why, "not an argument buffer"));
+    nvg_reflect_free(&r);
     /* older reflection without "arguments", and malformed input */
     static const char old[] = "{\"status\":\"ok\",\"stage\":\"kernel\",\"local_size\":[64,1,1],\"buffer_mask\":1}";
     CHECK(nvg_reflect_parse(old, sizeof old - 1, &r, why, sizeof why) == 0 && !r.has_arguments && r.local[0] == 64);

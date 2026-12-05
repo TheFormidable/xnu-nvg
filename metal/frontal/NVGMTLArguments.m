@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* NVGMetal frontal, package "argumentos": argument encoders, useResource/useHeap, indirect dispatch, no-copy buffers,
- * reflection, and the refusals of what NVGMetal does not offer (indirect command buffers, binary archives, dynamic
- * libraries, function pointers). The work is nvg-core's (metal/core/nvg_args.h); design and limits: README-args.md.
+ * reflection, and the refusals of what NVGMetal does not offer (indirect command buffers, dynamic libraries, function
+ * pointers). Binary archives are package 7's (NVGMTLPipelineCache.m). The work is nvg-core's (metal/core/nvg_args.h); design and limits: README-args.md.
  *
  * Capability answers stay those of M3 until the GPU probe (tools/nvgmetal_args.m) passes on the RTX: argument buffers
  * Tier 1, no function pointers, no dynamic libraries, no indirect command buffers. */
@@ -277,6 +277,89 @@ static MTLDataType texture_data_type(const char *t)
     return MTLDataTypeNone;
 }
 
+/* ---- the members of a buffer's struct (MTLStructType, MTLStructMember, MTLArrayType) ------------------------------ */
+/* Apple gives these classes no public initializer: subclasses that answer every getter from air2nvvm's reflection
+ * (air.struct_type_info of every buffer: name, offset, type, element size and array length of each member, and the
+ * members of a member that is itself a struct). */
+@interface NVGMTLStructType : MTLStructType
+- (instancetype)initWithMembers:(const struct nvg_reflect_member *)m count:(uint32_t)n;
+@end
+
+@interface NVGMTLArrayType : MTLArrayType
+- (instancetype)initWithMember:(const struct nvg_reflect_member *)m;
+@end
+@implementation NVGMTLArrayType { MTLDataType _element; NSUInteger _length, _stride; MTLStructType *_struct; }
+- (instancetype)initWithMember:(const struct nvg_reflect_member *)m
+{
+    if (!(self = [super init])) return nil;
+    if (m->nmembers) { _element = MTLDataTypeStruct; _struct = [[NVGMTLStructType alloc] initWithMembers:m->members count:m->nmembers]; }
+    else _element = m->data_type ? (MTLDataType)m->data_type : MTLDataTypeNone;
+    _length = m->count; _stride = m->size;
+    return self;
+}
+- (MTLDataType)dataType { return MTLDataTypeArray; }
+- (MTLDataType)elementType { return _element; }
+- (NSUInteger)arrayLength { return _length; }
+- (NSUInteger)stride { return _stride; }
+- (NSUInteger)argumentIndexStride { return 0; }
+- (MTLStructType *)elementStructType { return _struct; }
+- (MTLArrayType *)elementArrayType { return nil; }
+- (MTLTextureReferenceType *)elementTextureReferenceType { return nil; }
+- (MTLPointerType *)elementPointerType { return nil; }
+@end
+
+@interface NVGMTLStructMember : MTLStructMember
+- (instancetype)initWithMember:(const struct nvg_reflect_member *)m;
+@end
+@implementation NVGMTLStructMember { NSString *_name; NSUInteger _offset, _index; MTLDataType _type; NVGMTLArrayType *_array; MTLStructType *_struct; }
+- (instancetype)initWithMember:(const struct nvg_reflect_member *)m
+{
+    if (!(self = [super init])) return nil;
+    _name = [NSString stringWithUTF8String:m->name];
+    _offset = m->offset;
+    _index = m->id >= 0 ? (NSUInteger)m->id : 0;
+    if (m->array) { _type = MTLDataTypeArray; _array = [[NVGMTLArrayType alloc] initWithMember:m]; }
+    else if (m->nmembers) { _type = MTLDataTypeStruct; _struct = [[NVGMTLStructType alloc] initWithMembers:m->members count:m->nmembers]; }
+    else if (m->kind == NVG_ARG_TEXTURE) _type = MTLDataTypeTexture;
+    else if (m->kind == NVG_ARG_SAMPLER) _type = MTLDataTypeSampler;
+    else if (m->kind == NVG_ARG_BUFFER) _type = MTLDataTypePointer;
+    else _type = m->data_type ? (MTLDataType)m->data_type : MTLDataTypeNone;
+    return self;
+}
+- (NSString *)name { return _name; }
+- (NSUInteger)offset { return _offset; }
+- (MTLDataType)dataType { return _type; }
+- (NSUInteger)argumentIndex { return _index; }
+- (MTLStructType *)structType { return _struct; }
+- (MTLArrayType *)arrayType { return _array; }
+- (MTLTextureReferenceType *)textureReferenceType { return nil; }
+- (MTLPointerType *)pointerType { return nil; }
+@end
+
+@implementation NVGMTLStructType { NSArray<MTLStructMember *> *_members; }
+- (instancetype)initWithMembers:(const struct nvg_reflect_member *)m count:(uint32_t)n
+{
+    if (!(self = [super init])) return nil;
+    NSMutableArray<MTLStructMember *> *a = [NSMutableArray arrayWithCapacity:n];
+    for (uint32_t i = 0; i < n; i++) [a addObject:[[NVGMTLStructMember alloc] initWithMember:&m[i]]];
+    _members = a;
+    return self;
+}
+- (MTLDataType)dataType { return MTLDataTypeStruct; }
+- (NSArray<MTLStructMember *> *)members { return _members; }
+- (MTLStructMember *)memberByName:(NSString *)name
+{
+    for (MTLStructMember *m in _members) if ([m.name isEqualToString:name]) return m;
+    return nil;
+}
+@end
+
+/* the struct of a buffer argument with members, else nil */
+static MTLStructType *buffer_struct(const struct nvg_reflect_arg *a)
+{
+    return a->kind == NVG_ARG_BUFFER && a->nmembers ? [[NVGMTLStructType alloc] initWithMembers:a->members count:a->nmembers] : nil;
+}
+
 /* One binding of a function (MTLBinding and the protocol of its kind). Argument buffers keep their function, so
  * newArgumentEncoderWithBufferBinding: can make their encoder. */
 @interface NVGMTLBinding : NSObject <MTLBufferBinding, MTLTextureBinding, MTLThreadgroupBinding>
@@ -292,6 +375,7 @@ static MTLDataType texture_data_type(const char *t)
     MTLTextureType _textureType;
     BOOL _depth;
     NVGMTLFunction *_fn;
+    MTLStructType *_struct;
 }
 - (instancetype)initWithArgument:(const struct nvg_reflect_arg *)a function:(NVGMTLFunction *)f
 {
@@ -307,6 +391,7 @@ static MTLDataType texture_data_type(const char *t)
         _depth = !strncmp(a->type_name, "depth", 5);
     }
     if (a->kind == NVG_ARG_BUFFER && a->indirect) _fn = f;
+    _struct = buffer_struct(a);
     return self;
 }
 - (NVGMTLFunction *)function { return _fn; }
@@ -319,7 +404,7 @@ static MTLDataType texture_data_type(const char *t)
 - (NSUInteger)bufferAlignment { return _alignment; }
 - (NSUInteger)bufferDataSize { return _size; }
 - (MTLDataType)bufferDataType { return _dataType; }
-- (MTLStructType *)bufferStructType { return nil; }    /* not offered: Metal gives no way to build one */
+- (MTLStructType *)bufferStructType { return _struct; }
 - (MTLPointerType *)bufferPointerType { return nil; }
 - (MTLTextureType)textureType { return _textureType; }
 - (MTLDataType)textureDataType { return _dataType; }
@@ -346,27 +431,75 @@ NSArray<id<MTLBinding>> *NVGMTLArgsBindings(NVGMTLFunction *function, NSError **
     return b;
 }
 
-@interface NVGMTLComputeReflection : MTLComputePipelineReflection
-- (instancetype)initWithBindings:(NSArray<id<MTLBinding>> *)bindings;
+/* One argument as the deprecated MTLArgument (vertexArguments, fragmentArguments, MTLComputePipelineReflection.arguments):
+ * what older engines read (Asphalt 8+ looks its uniforms up by name in bufferStructType.members). */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+@interface NVGMTLArgument : MTLArgument
+- (instancetype)initWithBinding:(NVGMTLBinding *)b;
 @end
-@implementation NVGMTLComputeReflection { NSArray<id<MTLBinding>> *_bindingList; }
-- (instancetype)initWithBindings:(NSArray<id<MTLBinding>> *)bindings
+@implementation NVGMTLArgument { NVGMTLBinding *_b; }
+- (instancetype)initWithBinding:(NVGMTLBinding *)b
 {
     if (!(self = [super init])) return nil;
-    _bindingList = bindings;
+    _b = b;
+    return self;
+}
+- (NSString *)name { return _b.name; }
+- (MTLArgumentType)type { return (MTLArgumentType)_b.type; }        /* Buffer, ThreadgroupMemory, Texture, Sampler: the same values */
+- (MTLArgumentAccess)access { return (MTLArgumentAccess)_b.access; }  /* ReadOnly, ReadWrite, WriteOnly: the same values */
+- (NSUInteger)index { return _b.index; }
+- (BOOL)isActive { return YES; }
+- (NSUInteger)bufferAlignment { return _b.bufferAlignment; }
+- (NSUInteger)bufferDataSize { return _b.bufferDataSize; }
+- (MTLDataType)bufferDataType { return _b.bufferDataType; }
+- (MTLStructType *)bufferStructType { return _b.bufferStructType; }
+- (MTLPointerType *)bufferPointerType { return nil; }
+- (NSUInteger)threadgroupMemoryAlignment { return _b.threadgroupMemoryAlignment; }
+- (NSUInteger)threadgroupMemoryDataSize { return _b.threadgroupMemoryDataSize; }
+- (MTLTextureType)textureType { return _b.textureType; }
+- (MTLDataType)textureDataType { return _b.textureDataType; }
+- (BOOL)isDepthTexture { return [_b isDepthTexture]; }
+- (NSUInteger)arrayLength { return _b.arrayLength; }
+@end
+
+NSArray<MTLArgument *> *NVGMTLArgsArguments(NVGMTLFunction *function, NSError **error)
+{
+    NSArray<id<MTLBinding>> *b = NVGMTLArgsBindings(function, error);
+    if (!b) return nil;
+    NSMutableArray<MTLArgument *> *a = [NSMutableArray arrayWithCapacity:b.count];
+    for (id<MTLBinding> x in b) [a addObject:[[NVGMTLArgument alloc] initWithBinding:(NVGMTLBinding *)x]];
+    return a;
+}
+#pragma clang diagnostic pop
+
+@interface NVGMTLComputeReflection : MTLComputePipelineReflection
+- (instancetype)initWithBindings:(NSArray<id<MTLBinding>> *)bindings arguments:(NSArray *)arguments;
+@end
+@implementation NVGMTLComputeReflection { NSArray<id<MTLBinding>> *_bindingList; NSArray *_args; }
+- (instancetype)initWithBindings:(NSArray<id<MTLBinding>> *)bindings arguments:(NSArray *)arguments
+{
+    if (!(self = [super init])) return nil;
+    _bindingList = bindings; _args = arguments;
     return self;
 }
 - (NSArray<id<MTLBinding>> *)bindings { return _bindingList; }
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-- (NSArray<MTLArgument *> *)arguments { return nil; }   /* MTLArgument (deprecated) is not offered: use bindings */
+- (NSArray<MTLArgument *> *)arguments { return _args; }   /* the same bindings as MTLArgument (NVGMTLArgsArguments) */
 #pragma clang diagnostic pop
 @end
 
 MTLComputePipelineReflection *NVGMTLArgsComputeReflection(NVGMTLFunction *function, NSError **error)
 {
     NSArray<id<MTLBinding>> *b = NVGMTLArgsBindings(function, error);
-    return b ? [[NVGMTLComputeReflection alloc] initWithBindings:b] : nil;
+    if (!b) return nil;
+    NSMutableArray *a = [NSMutableArray arrayWithCapacity:b.count];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    for (id<MTLBinding> x in b) [a addObject:[[NVGMTLArgument alloc] initWithBinding:(NVGMTLBinding *)x]];
+#pragma clang diagnostic pop
+    return [[NVGMTLComputeReflection alloc] initWithBindings:b arguments:a];
 }
 
 /* ==== useResource / useHeap ======================================================================================== */
@@ -432,7 +565,7 @@ uint64_t NVGMTLArgsRenderStages(MTLRenderStages s)
 - (BOOL)supportsRaytracing { return NO; }
 - (BOOL)supportsRaytracingFromRender { return NO; }
 - (BOOL)supportsPrimitiveMotionBlur { return NO; }
-- (id)targetDeviceArchitecture { return nil; }   /* binary archives are not offered */
+- (id)targetDeviceArchitecture { return nil; }   /* no Apple GPU architecture: NVGMetal's archives are its own (package 7) */
 
 - (id<MTLArgumentEncoder>)newArgumentEncoderWithArguments:(NSArray<MTLArgumentDescriptor *> *)arguments
 {
@@ -483,15 +616,6 @@ uint64_t NVGMTLArgsRenderStages(MTLRenderStages s)
 {
     (void)d; (void)o;
     NVGMTLLog("newIndirectCommandBufferWithDescriptor (%lu commands): indirect command buffers are not supported", (unsigned long)n);
-    return nil;
-}
-- (id<MTLBinaryArchive>)newBinaryArchiveWithDescriptor:(MTLBinaryArchiveDescriptor *)d error:(NSError **)error
-{
-    (void)d;
-    if (error) *error = [NSError errorWithDomain:MTLBinaryArchiveDomain code:MTLBinaryArchiveErrorUnexpectedElement
-                                        userInfo:@{ NSLocalizedDescriptionKey: @"NVGMetal offers no binary archives: pipelines are "
-                                                                                 "compiled from AIR (its own key cache keeps them)" }];
-    log_once("newBinaryArchiveWithDescriptor: binary archives are not supported", nil);
     return nil;
 }
 - (id<MTLDynamicLibrary>)newDynamicLibrary:(id<MTLLibrary>)library error:(NSError **)error

@@ -18,7 +18,10 @@
  *
  * Each pipeline is announced with "ORACLE <layout> <name> <stages>" before it is created and the layout ids
  * (nvg_s3_layout_id(3, sets, 1, push)) are printed; the hook's state.txt files carry each module's FNV-1a.
- * usage: layout_oracle <ICD library>    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
+ * pb42 (second argument "sweep"): instead, oracle/sweep's variants (gen_sweep.py: one resource factor at a time,
+ * compute on the compute layout, gv.vert + a fragment variant on the graphics layout), created and exported only, so
+ * the state words that follow a kernel's resources can be fitted (tools/s3_states.py).
+ * usage: layout_oracle <ICD library> [sweep]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
  * without pipeline binaries the pipelines are created and nothing is exported) */
 #include <dlfcn.h>
 #include <stdint.h>
@@ -30,6 +33,7 @@
 #include "nvg_s3_keycache.h"
 #include "nvg_s3_donor_spv.h"
 #include "oracle/oracle_spv.h"
+#include "oracle/sweep/sweep_spv.h"
 
 typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
 #define FAIL(...) do { printf("ORACLE FAIL "); printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
@@ -191,6 +195,16 @@ int main(int argc, char **argv) {
                gs[s] ? gs[s]->bindingCount : 0);
 
     int bad = 0;
+    if (argc > 2 && !strcmp(argv[2], "sweep")) {
+        for (size_t i = 0; i < sizeof sweep_variants / sizeof sweep_variants[0]; i++) {
+            const struct sweep_variant *v = &sweep_variants[i];
+            bad |= v->graphics ? graphics(gl, v->name, sw_gv_vert, sizeof sw_gv_vert, v->spv, v->size)
+                               : compute(cl, v->name, v->spv, v->size);
+        }
+        nvg_device_destroy(d);
+        printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
+        return bad ? 3 : 0;
+    }
 #define C(name, a) bad |= compute(cl, name, a, sizeof a)
     C("nvgl", or_nvgl_comp); C("nvgls", or_nvgls_comp); C("otex", or_otex_comp); C("oimg", or_oimg_comp);
     C("oheap", or_oheap_comp); C("donor", nvg_s3_donor_c);

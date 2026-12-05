@@ -10,19 +10,20 @@ set -euo pipefail
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 RA=$X/research/nvvm_graphics
 T=${1:?tag}; D=$RA/pb/runs/$T; O=$D/derived
-[ -d "$D/hook-o1" ] && [ -d "$D/o1" ] || { echo "pb-oracle-derive.sh: no $D/hook-o1 and $D/o1 (pb-oracle-run.sh)"; exit 2; }
+[ -d "$D/o1" ] || { echo "pb-oracle-derive.sh: no $D/o1 (pb-oracle-run.sh)"; exit 2; }
 rm -rf "$O"; mkdir -p "$O"
-python3 "$RA/tools/derive_resolved.py" --no-lower "$D/hook-o1" "$D/hook-o1" --c-rules "$O/rules.txt" > "$O/derive.log" 2>&1 \
+HK=0; [ -d "$D/hook-o1" ] && HK=1   # a --sweep run has no hook capture: states only
+[ $HK = 0 ] || python3 "$RA/tools/derive_resolved.py" --no-lower "$D/hook-o1" "$D/hook-o1" --c-rules "$O/rules.txt" > "$O/derive.log" 2>&1 \
   || { echo "DERIVE FAIL derive_resolved.py"; tail -5 "$O/derive.log"; exit 3; }
 python3 "$RA/tools/s3_states.py" "$D/o1" "$O/states.txt" > /dev/null || { echo "DERIVE FAIL s3_states.py"; exit 3; }
 : > "$O/map.txt"
-for f in "$D"/hook-o1/*.lower.txt; do
+for f in $([ $HK = 1 ] && ls "$D"/hook-o1/*.lower.txt); do
   n=$(basename "$f" .lower.txt); h=$(shasum -a256 "$f" | cut -c1-16)
   [ -f "$O/layout-$h.name" ] || { cp "$f" "$O/layout-$n.txt"; echo "$n" > "$O/layout-$h.name"; }
   echo "$n $h layout-$(cat "$O/layout-$h.name").txt" >> "$O/map.txt"
 done
 rm -f "$O"/layout-*.name
-head -1 "$O/derive.log"; grep -c '^[0-9a-f]' "$O/rules.txt" | sed 's/^/rules /'; grep '^#layout' "$O/rules.txt"
+[ $HK = 0 ] || { head -1 "$O/derive.log"; grep -c '^[0-9a-f]' "$O/rules.txt" | sed 's/^/rules /'; grep '^#layout' "$O/rules.txt"; }
 cat "$O/map.txt"; cat "$O/states.txt"
 tar -C "$D" -cJf "$D/derived.tar.xz" derived
 base64 < "$D/derived.tar.xz" > "$D/derived.b64"

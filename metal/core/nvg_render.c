@@ -952,6 +952,58 @@ int nvg_render_set_bytes(struct nvg_cmd *c, uint32_t stage, uint32_t i, const vo
     st->table_dirty = 1;
     return 0;
 }
+/* ---- saved state (indirect command buffers) -------------------------------------------------------------------------- */
+struct nvg_render_saved {
+    struct nvg_render_pipeline *pipe;
+    struct saved_stage {
+        uint64_t addr[NVG_ADDRESS_TABLE_ENTRIES];
+        const struct nvg_buffer *buf[NVG_ADDRESS_TABLE_ENTRIES];
+        uint64_t off[NVG_ADDRESS_TABLE_ENTRIES];
+        VkBuffer bytes_buf[NVG_ADDRESS_TABLE_ENTRIES];
+        uint64_t bytes_off[NVG_ADDRESS_TABLE_ENTRIES];
+    } s[NSTAGES];
+};
+struct nvg_render_saved *nvg_render_save(struct nvg_cmd *c)
+{
+    struct rcmd *x = enc(c, "executeCommandsInBuffer");
+    if (!x) return NULL;
+    struct nvg_render_saved *v = malloc(sizeof *v);
+    if (!v) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "saving the render encoder's state"); return NULL; }
+    v->pipe = x->pipe;
+    for (int i = 0; i < NSTAGES; i++) {
+        const struct stage *st = &x->s[i];
+        memcpy(v->s[i].addr, st->addr, sizeof st->addr);
+        memcpy(v->s[i].buf, st->buf, sizeof st->buf);
+        memcpy(v->s[i].off, st->off, sizeof st->off);
+        memcpy(v->s[i].bytes_buf, st->bytes_buf, sizeof st->bytes_buf);
+        memcpy(v->s[i].bytes_off, st->bytes_off, sizeof st->bytes_off);
+    }
+    return v;
+}
+void nvg_render_restore(struct nvg_cmd *c, struct nvg_render_saved *v)
+{
+    if (!v) return;
+    struct rcmd *x = enc(c, "executeCommandsInBuffer");
+    if (x) {
+        if (x->pipe != v->pipe) x->pipe_checked = 0;
+        x->pipe = v->pipe;
+        for (int i = 0; i < NSTAGES; i++) {
+            struct stage *st = &x->s[i];
+            if (!memcmp(st->addr, v->s[i].addr, sizeof st->addr) && !memcmp(st->buf, v->s[i].buf, sizeof st->buf) &&
+                !memcmp(st->bytes_buf, v->s[i].bytes_buf, sizeof st->bytes_buf) &&
+                !memcmp(st->bytes_off, v->s[i].bytes_off, sizeof st->bytes_off) && !memcmp(st->off, v->s[i].off, sizeof st->off))
+                continue;   /* unchanged: the table already bound stays */
+            memcpy(st->addr, v->s[i].addr, sizeof st->addr);
+            memcpy(st->buf, v->s[i].buf, sizeof st->buf);
+            memcpy(st->off, v->s[i].off, sizeof st->off);
+            memcpy(st->bytes_buf, v->s[i].bytes_buf, sizeof st->bytes_buf);
+            memcpy(st->bytes_off, v->s[i].bytes_off, sizeof st->bytes_off);
+            st->table_dirty = st->uses_dirty = 1;
+        }
+    }
+    free(v);
+}
+
 /* ---- draws -------------------------------------------------------------------------------------------------------------- */
 /* the stage's table and argument set, bound in the segment, and the uses of what the stage may touch */
 static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)

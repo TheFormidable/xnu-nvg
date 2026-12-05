@@ -1,0 +1,283 @@
+{
+ "formato": 8,
+ "generador": "5.x.x",
+ "motor": "6000.0.64f1",
+ "talla": 436448552,
+ "flags": 579,
+ "compresion_tabla": 3,
+ "bloques": 18906,
+ "compresion_bloques": [
+  0,
+  3
+ ],
+ "talla_descomprimida": 2477950184,
+ "nodos": [
+  {
+   "nombre": "globalgamemanagers",
+   "offset": 0,
+   "talla": 4979844,
+   "flags": 4
+  },
+  {
+   "nombre": "Resources/unity_builtin_extra",
+   "offset": 4979844,
+   "talla": 358308,
+   "flags": 4
+  },
+  {
+   "nombre": "globalgamemanagers.assets",
+   "offset": 5338152,
+   "talla": 363964,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets0.assets",
+   "offset": 5702116,
+   "talla": 81512,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets0.assets.resS",
+   "offset": 5783628,
+   "talla": 12588384,
+   "flags": 0
+  },
+  {
+   "nombre": "level0",
+   "offset": 18372012,
+   "talla": 7592,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets1.assets",
+   "offset": 18379604,
+   "talla": 761328,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets1.assets.resS",
+   "offset": 19140932,
+   "talla": 23573888,
+   "flags": 0
+  },
+  {
+   "nombre": "level1",
+   "offset": 42714820,
+   "talla": 6552,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets2.assets",
+   "offset": 42721372,
+   "talla": 283696,
+   "flags": 4
+  },
+  {
+   "nombre": "level2",
+   "offset": 43005068,
+   "talla": 2864,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets3.assets",
+   "offset": 43007932,
+   "talla": 283593,
+   "flags": 4
+  },
+  {
+   "nombre": "level3",
+   "offset": 43291525,
+   "talla": 2912,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets4.assets",
+   "offset": 43294437,
+   "talla": 292444,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets4.assets.resS",
+   "offset": 43586881,
+   "talla": 8480,
+   "flags": 0
+  },
+  {
+   "nombre": "level4",
+   "offset": 43595361,
+   "talla": 12952,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets5.assets",
+   "offset": 43608313,
+   "talla": 283605,
+   "flags": 4
+  },
+  {
+   "nombre": "level5",
+   "offset": 43891918,
+   "talla": 2940,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets6.assets",
+   "offset": 43894858,
+   "talla": 301,
+   "flags": 4
+  },
+  {
+   "nombre": "level6",
+   "offset": 43895159,
+   "talla": 2032,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets7.assets",
+   "offset": 43897191,
+   "talla": 404,
+   "flags": 4
+  },
+  {
+   "nombre": "level7",
+   "offset": 43897595,
+   "talla": 1968,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets8.assets",
+   "offset": 43899563,
+   "talla": 289,
+   "flags": 4
+  },
+  {
+   "nombre": "level8",
+   "offset": 43899852,
+   "talla": 1788,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets9.assets",
+   "offset": 43901640,
+   "talla": 361,
+   "flags": 4
+  },
+  {
+   "nombre": "level9",
+   "offset": 43902001,
+   "talla": 1968,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets10.assets",
+   "offset": 43903969,
+   "talla": 477,
+   "flags": 4
+  },
+  {
+   "nombre": "level10",
+   "offset": 43904446,
+   "talla": 2228,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets11.assets",
+   "offset": 43906674,
+   "talla": 361,
+   "flags": 4
+  },
+  {
+   "nombre": "level11",
+   "offset": 43907035,
+   "talla": 1968,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets12.assets",
+   "offset": 43909003,
+   "talla": 361,
+   "flags": 4
+  },
+  {
+   "nombre": "level12",
+   "offset": 43909364,
+   "talla": 1968,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets13.assets",
+   "offset": 43911332,
+   "talla": 361,
+   "flags": 4
+  },
+  {
+   "nombre": "level13",
+   "offset": 43911693,
+   "talla": 1968,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets14.assets",
+   "offset": 43913661,
+   "talla": 361,
+   "flags": 4
+  },
+  {
+   "nombre": "level14",
+   "offset": 43914022,
+   "talla": 1968,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets15.assets",
+   "offset": 43915990,
+   "talla": 361,
+   "flags": 4
+  },
+  {
+   "nombre": "level15",
+   "offset": 43916351,
+   "talla": 1984,
+   "flags": 4
+  },
+  {
+   "nombre": "sharedassets16.assets",
+   "offset": 43918335,
+   "talla": 283593,
+   "flags": 4
+  },
+  {
+   "nombre": "level16",
+   "offset": 44201928,
+   "talla": 2832,
+   "flags": 4
+  },
+  {
+   "nombre": "resources.assets",
+   "offset": 44204760,
+   "talla": 309616416,
+   "flags": 4
+  },
+  {
+   "nombre": "resources.assets.resS",
+   "offset": 353821176,
+   "talla": 2124129008,
+   "flags": 0
+  }
+ ],
+ "marcas_en_claro": {
+  "metal_stdlib": 81,
+  "xlatMtlMain": 72,
+  "MTLB": 0,
+  "using namespace metal": 0,
+  "compressedBlob": 0,
+  "m_ParsedForm": 0,
+  "UnityFS": 0
+ },
+ "xlatMtlMain_por_nodo": {
+  "Resources/unity_builtin_extra": 35,
+  "sharedassets4.assets": 1,
+  "resources.assets": 36
+ },
+ "bytes_examinados": 318111744
+}

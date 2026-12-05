@@ -1,0 +1,8635 @@
+[
+ {
+  "juego": "angry",
+  "biblioteca": "007d8037b33e157099a043cac2c05b82e0f81e34bf028a8798acec44d7c57ff5",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "0835e7e5c87eeb8c0e21db0f76aaa094a90eb14a1c00339cd219eba0e011a036",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "11196372a2b947fb42865b36ed684feb74a01efe40774d819793b674d7b36531",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "136bf0c7cb57bb00642afcf827b861a6033ee290464e4e9d72118a7fa55791c3",
+  "funcion": "clear_fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [],
+  "recursos": []
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "214ff37eb310d19b75cb86013041fc48a8328e7a5b66bf207bf9263f09e570e2",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "365f97bfa6fafbb76ae7186bdd55093f0dd0ca791f8fbf8397fa128f85511387",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "3cabe11fb6b858f54d5a799b07f862a26a8552ee03e4a21fe623a2eec683926d",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "3e37d7e3c1138d9590c792ffdf8855b1310773c4bf7924fd0fd4894229913089",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "4dd03d683ddab63c6ebd1f1cf9c2275cdbca98cb6066f47e0d99eaf4794d3d35",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "57c4abd36031404128ea7a27b833f19026e741f1de94a614a2ffa0f6d9578560",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "60ad2aaade110ac236f60ebeb295f4fff80068462ab7496732f2da606d6546a0",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "72af2f7ca0628e24ccc7501a0f4a22b8a2ecf2ee7100a1ba8cb28661a833bc4c",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "780849b7ef8155c3ed8e0d40f9cd0937617724c15a5f18b905a9b7d01146102b",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "8834785df3c2d23b1464be0460e7c569363200e4db4349d79c4a8f4983087c8b",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "90460b9e6840dbc53cae37ef7a3c55820e0d09abda91783cec6afbbd486670af",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "9547f365dba436a065577031e7f015a00a695f5a5e4b6edf53054cde8e99d66b",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "9837d17ab3075ccd45aa7bcbb74ebb6ba266f77840d956304ca121ea2553151d",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "ad50f3ef36a03dd56354d3547e32e3ca8168acf4db235316b5d17d3e2b9c8486",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "b55766eb50abe3b5a0d1056eb416e8d91a3569b815f65ab2dd3b6107f5051229",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "b8bf7e2e97a7885d775314059499503d5f27cb5498bafda561b8c3661dcd0968",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "bfed99710a4db03ba49e7d5e5bc8197a861cd1ada24ac5d38509c8a7eef086d9",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "ce7f8e3827b473820c2e7d20b85023748c026522d8a79a26dcd82f269b4fec01",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "d69825e3eafa95310c21c545df0a4fe91f8bc10207ad3823b021228c676f57cb",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "d90a1310ff01abddb9eef8aad0ddded3bdcc08f7baec5e72c3753b7d5cc29745",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "de2d814f947411ad2967125ed2fb1e2adf859b1430a8d99d16d0b648e3d1e7ab",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "e25b72acdc70d75f30dfd42b8bac25ff293dff7fb71e167d10a766b48874e752",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "f87724cbb2b85644c0ede5ac4bf75eae0986ed4ea6df2777fd1eee3beab22f06",
+  "funcion": "xlatMtlMain",
+  "etapa": "fragment",
+  "clase": "metadata",
+  "motivo": "expected integer metadata",
+  "etapa_air2nvvm": "fragment"
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "036d059b2462bbdf64d26b1caed516aa365809fe1a98d6b6de2f239d0a3144ea",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "136bf0c7cb57bb00642afcf827b861a6033ee290464e4e9d72118a7fa55791c3",
+  "funcion": "clear_vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": []
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "26f2efaf89792d4ad3d12ba65236008890d1548681a646e750e5c15bd6977603",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "28b0b7e614bdafb7e62ed82e6c02f0eb06a0729c11b20d3e23edfeb0c0639676",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.v4f32",
+   "air.fma.v2f32",
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "372ce51ef4387078083195c386d3b4effc16ea86619bc070ea43055de65f9037",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fma.v2f32",
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "3fe1ae0ea2e16b01dd172d0ac8859317e22d78f63c609443bc315b42b5558e3e",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fma.v2f32",
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "4aec063732325b8e381a2d362a63cd9514ef4ce6372c4cd13fd132a046cb2cc6",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v2f32",
+   "air.dot.v3f32",
+   "air.fast_fabs.f32",
+   "air.fast_fabs.v2f32",
+   "air.fast_fmax.v2f32",
+   "air.fast_fmax.v4f32",
+   "air.fast_fmin.f32",
+   "air.fast_fmin.v4f32",
+   "air.fast_rsqrt.f32",
+   "air.fast_sqrt.f32",
+   "air.fma.f32",
+   "air.fma.v2f32",
+   "air.fma.v3f32",
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "51a1cc627f7667b24e2e6160bdaa151656771acdb9446b9abd38038eee23749e",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_fmax.f32",
+   "air.fast_fmin.f32",
+   "air.fma.f32",
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "6ce93f6c8a88160f2317c2b26d1c42b8658e36dfa3a52ad16ae506c26171df21",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_exp2.v3f32",
+   "air.fast_fmax.v3f32",
+   "air.fast_log2.v3f32",
+   "air.fast_rsqrt.f32",
+   "air.fma.f32",
+   "air.fma.v2f32",
+   "air.fma.v3f32",
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "779b884b8d2fbb282008fe51c7feabbc76f3dd86fe856104526563bc6f6a110b",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_fabs.v2f32",
+   "air.fast_fmax.v4f32",
+   "air.fast_fmin.v4f32",
+   "air.fma.v2f32",
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "7d1f21099f42914e5ee6525d73bea85a445e1962c5f2e18384c25053c4196b38",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "8359d35b7f666d499d29f095e9af971200d6b43346a55dd5e726f73dcd79a949",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "9ac7542ec27d1fe9eb4e823dc3e0d78577e2f42d2ac03051faf0d0e3ea7688b5",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fma.v2f32",
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "9b7ecf208fd2ec2a761556dc8434d6be3568af7207daf3748f3bf52a4e425282",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_floor.f32",
+   "air.fast_fmax.f32",
+   "air.fast_fmin.f32",
+   "air.fast_rsqrt.f32",
+   "air.fast_sqrt.f32",
+   "air.fma.f32",
+   "air.fma.v2f32",
+   "air.fma.v3f32",
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "a34b2801aadc2504440fbe946026c22e21b6e377f5702ed3295a0d1c0d3c6919",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "b2c080399040fdb902af57e6ef248268efd65ffd987834e6324b4cda4e2cf879",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "b71d35a1a151f94fd99ae2d34812839df4c842b597369408934edaaf8274381c",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fma.v2f32",
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "c23d6d14271a7042aef502806940893dafef73f4d70e3582788318a60c7cd95a",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fma.v2f32",
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "cfd5c788492fd944724365e546fb0009dd23e5fe3e4393d45948339d441ccc40",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v2f32",
+   "air.dot.v3f32",
+   "air.fast_fabs.f32",
+   "air.fast_fabs.v2f32",
+   "air.fast_fmax.v2f32",
+   "air.fast_fmax.v4f32",
+   "air.fast_fmin.f32",
+   "air.fast_fmin.v4f32",
+   "air.fast_rsqrt.f32",
+   "air.fast_sqrt.f32",
+   "air.fma.f32",
+   "air.fma.v2f32",
+   "air.fma.v3f32",
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "angry",
+  "biblioteca": "f8543ea487c9166802662dfd12a79ae36ffb23befefb6b8276e2ee9b700d5a58",
+  "funcion": "xlatMtlMain",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.f32.s.i32",
+   "air.fma.v2f32",
+   "air.fma.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "012660ebe5a7db551560637989eea067c87ad19e3750a088ae081cd5ad2fbd0f",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "03bb4495c95d68367c63f32deccf5a01b4d933c71513d908fbedb97e0781efb9",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "0468fedcd65addbb740e285ebedc9fe0202f6b754791142786a2394a6c5b6de4",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.fast_fabs.f32",
+   "air.fast_pow.f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32",
+   "air.sqrt.f16"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "0691b30d6d70044be8aeef51c9b3bc6ddd77b9bf570922245e431ce9b82985cc",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "07f104c020acf1d46c819573c46965b70b5f93546aa7f3c90ca8d08337a8d5a4",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.clamp.f16",
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f16",
+   "air.fmax.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "085bcaed166573ef15ed10b1f17c03e20980b838028d6e504b07541f9e794868",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "09603ab038b5ae8403d9025cc953820b7ae6aa9a5d4a9fccac8949461dcaaff4",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "09fc89e9ee4732dabc9fb0cbabb7d0d13b028bc31296f3705eaef004a2a4609e",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fmin.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "0aecccff4ce9fd2f29ef12b4b8cc21ae13f35e975e64b490e70215802e428419",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.floor.f16",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "0f520e6b0331581f41e12d4d6d552212ba04f3b3a044f86f0004c38cb040a616",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_fmin.f32",
+   "air.fast_rsqrt.f32",
+   "air.fmax.f16",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "10697c6ed777c7d4ac16167310559f3d184b129b5cd4c79bea5391c26c468af8",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fmin.v4f16",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "10d76954894ad3d23b854f20fa4a5040867f8caee9c4d10e2eab3cd85117320e",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v2f32",
+   "air.fast_sqrt.f32",
+   "air.fmax.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "1152c487790b87e5f6fde057774edb69a8808a37be4baa9a005e05760af2aab3",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "11c98c585206255680a4e50ca91dcb7c5ac5e63a229900579accc8888b606a1b",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "142216936b8fa5f103709632981e5f8b810c3156ad0d91b0cb0a247c26188221",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "1783d6677e9bdf3beb121514da6cda504debd10e3c17e511554002d31db57d3c",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "19474095e8c85406b080d3562fee184c90da4e82d8e4d718d261704df154b9a1",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fmin.v4f16",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "1a630fdef9a107c8ad8c7c8fc597b70a266a4cdb00c22be484bddeca6b8bf079",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "1aa0c8b013ed0e2a75a5808982201d42030e7a971b93a8b715bc6740e7ac5854",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "1abfdd010cd9b313bc30dc20dc1251fe84a52b8a460c592b1d1ce19974ce4459",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v3f32.f.v3f16",
+   "air.fast_floor.f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "1ce54e84133d7c47dc71e44b8522273a277eecec8bf1750e0a7b2ffe5ae9e5cd",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "208fef63579e59f1c2768173bb5313b280051b6cce07355ec43659886b572d18",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2140d5c7938e73284d0c54217fe0b9a25195572262e492291f24ac6d87b723f1",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v3f32.f.v3f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.mix.v4f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "21d0a4f308beeb800156c40a549580658da93b1d791c805d1f9ed5fd131fec4f",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "224cba36e2fb1b7625609e670aebb81db5c412a35401e706931015f518043959",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "22a2c5ff39c8ce536387ec75145d6211246d4fb1b2440c5480de786c818f0424",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_rsqrt.f32",
+   "air.fmax.f16",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2402eef3023b83f1c4630c92aead60f2c4fce5d52cc9b2a42d059992f186a44b",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "28d03ecb22e961a54da2026e83c2d98eef6ca1abd396a7e9528e5b53b8bb3bfe",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "28e2ed930b4a66f34ef8be0c1e50e036c97ee28441ac77531084c6a9260d4c7b",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.mix.v3f16",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2a18ed448a6862e882cf74c692cea5778d0c3e2a99a97dee882e94a635779177",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.clamp.f16",
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f16",
+   "air.fmax.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2a23b8c32b8aaf0c13c9244e428a0db361fa4f3df90cc25275d790aa742e97b5",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2a9548bda0d4bf69802809870fbd8caa95a476d9ac28cc2e476b7e408cbc7224",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2b56b03db7850f3a1a9746fb7a05ea8aa0f6e432fb0560c1bf5351fb7b8d91c0",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2c214625f4e0b5e80dfa3f2fed2ba22a8fb2ee016c465c893bc616b6042d4f57",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2df77f493b166b1bce8a52c9143d47d4bb648fd7aa91f6d526eba91154531583",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2e738b22dfb73ebebe71b206f2993c8efa3e9190ead924adc5bc46eae5dd9669",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.fmax.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2ff172437ac6141e294ce04b11fee043e3357a477543f8c04d53ac0a09f1a90b",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "3028902f4026e32a8e5a7385a81a79bc86cc417f5e4eb87e24f5e46be9ab5a37",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.clamp.f16",
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.fmax.f16",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.mix.v4f16",
+   "air.pow.f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "319cb9d3d1bb9ee5867c4acd27b45d4bc6d0901d67a72095eea6962d35264efa",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.f16",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "34eb374a00cbf7d7adf0a77ce175c4bafc47f01e85ddad7091587414443f393b",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "371307e5a896fbf9a018aec3534ce67c7c39861b848d943252a04e8a35a6bda9",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "39d15c71aab7bfe7744ce42d7d3b5a1e26d1ca12b7b59cf98d08e47623e0269a",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "39d77daa8ecec6e245f32a380774c9a4d75dac5b116a4f5482f83f5aaaa38b8e",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.mix.v4f16",
+   "air.pow.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "3d71b1638740cc19ef238b2184f615fe2e6bc7853249f866aa7fc0c9d5209831",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "3d809a3165e5def58a9604a3ea287fc6fb7d9a4d5e5e06366f7e94b9a8a56022",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "3e5029e607b4d5921eaea6760ab916fbca66d8b7ec8bfba7701b8dc8fe205a33",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.fmax.f16",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "41765a77844c6e7e9db1913065eca909175da5277e6c82de8f33754a467b8ac5",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "45b0a18aa56274bad9e17feaf8613cb811a226f0d5ff5e2f1b9cbec3a4a3b900",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "49ee3ea532634860d88a68aca65167c0ac501b4cb79d26294e355128c1bfa7d2",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "4b9e7756f8db9cfeb00749bc6013020b526746db206fc27d5e5424bf68abffcf",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "4c0a6748bc6cb3e2c1838c961018aec145aa97915e585f97db2ed0f1f44a4968",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "4cb1057497d65bcfcf1d0c823f7f15a5898273e6bf96868bd6b161c849ec2d43",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fmin.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "4f44ed8a212de3fc03bfb0bb80df1523cf05d9e7588245a97b6e77ede37d2409",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "4f638fac692306943e3d09e972a11262149076dd4f2b9a35cf9e3b4484290787",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.fmax.f16",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "562725d14c9f0c4a2856cd5f751628cda165405657be3307e105e5b5a9e31b06",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "595b5cae8ed96589db32395988cf0cbf6c5aaa5d7d325b329df5168ce33bb70c",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.clamp.v3f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    6
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    6
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "59b3645b84b1843fae9b06e7bc20b429a72c77f2e7285ca2a9ed896af66f0292",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_rsqrt.f32",
+   "air.fmax.f16",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "5a510397c1fd55b5ce99e7ee45204d5a49fb1d7e4b7aaceae3dab7272aa6b069",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "5b2515117a5aaa42e70b55fbac782ecde168727f68f1939534027e1f10a22eda",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "60c2bd36609532cc239b30c5acb5d972442292423290e061a2be1cb8f2dd3162",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v2f32",
+   "air.fast_sqrt.f32",
+   "air.fmax.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "63d67f709c51b3746f2f557ff95cca64d06bc4d23c4afceb52e5f2c33f8ec8c2",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "6531640ad9387887c26dc86af9910038040e1fce388959d1f2c45668714ff470",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "680be1948ba95b8ef8ded8646ea52e64d5f2b5c6957e87cd044751687fb5fb3c",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "6b590fe60102bde38a27a3c3f3d2b0f4853c6b786f43032451aab8e4c2340f69",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.clamp.f16",
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f16",
+   "air.fmax.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32",
+   "air.sample_texture_cube.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "6cced1e9a6f0b50f63d64a9e783336f22f870f33bec54ba67a1693450ca27e50",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "6cf471cf97758c275af105bb49dfca9b0e31820e78ddac354708a18b7fccd769",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "7401ad68fd981f76f0a8a8ca2c4baf9c5b13111b4ec479b12ae0f841f9de26e0",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v3f32.f.v3f16",
+   "air.fast_floor.f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "74b4b9b068a8081d6a0e07c0fa63fa0d0e3601f6d3446b9e7f646c8dbbf4a6d7",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.clamp.f16",
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.fmax.f16",
+   "air.fmin.f16",
+   "air.mix.v4f16",
+   "air.pow.f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "74dc6f8929e45ef863046dbc22c9e44e3700963a04772c827a0f52058c19f63b",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "76bb34f5774f799261b66f60e5106360de093d44a7c8662af0a7ffb1eb067d5c",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "76c7b0b5ebf317291fe7e76d8b3364b2c97881207203cef8775b1a14808f48e2",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "7a3132a6b59396e00a6cd89262ae03853b3d7acf4be10a9839e30810daa57493",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "7a40259b073da4d74144029a631d0751a0378a8f042c7bb550f3280f24987d59",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "7e040ca7fc555c2cae24619c90912f4c1a01bae0845a0eb88dd0e0e4926c1ae0",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "7ed882db88e0da4dbfe0c268aefea3d14b3f9f5cb5e530a1de424755f05ff32c",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "8216c812a15e7e4c0d28dd6a834ad64c1e3823f6b4ea9339b7bde86f50a66c8a",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.fast_floor.f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "82b2bc7ffa999e71aef09ed7e9142e6949b50c9dc1634468f07d975565240570",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "832d14ccc6d2eac027f75a7f4819b49ff4605e08c636c173a47e5464bace3e0a",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_fmin.f32",
+   "air.fast_rsqrt.f32",
+   "air.fmax.f16",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    6
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    6
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "85e9e881a5d6a652092c4f145329cf7a8ddc98b096272e3cfd06d3d926f183bb",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "8604ad5a2b7c8f471d68d84f8a12d2c0bfe104997c1422d5d9b86be436688702",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "89b4b669aa09c392d55c2bbf8bab12aa6fe13413f2841cf352c6426944b0724c",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.fmax.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "8c6a2570918b7730a0101b9ac659ffc7ef157e9481732857ba8d551f3e437e2d",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    6
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    6
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "8c7f84d24c55f08532cb2f196bfee7906fe129b1f0d8e4dc18f3d5cadc9e0323",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "8d570e0642b1673ac21d8b328ae036bd7cef8e940b5c63c03beaa3247aac3126",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "8e4c84ed59a21cfd7335d39e1b4e1c6c8c68d335aef44195b93224fa960967a1",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f16",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "8f04f8c9670066256bf2fc2f9739aabe35192d6bae97258e041ff96af89485dc",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "903ff5c576c2bb0b1de3569618fa4e4d03eded3e7bc2c048ec8ed58ff8f9cc93",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "90a83469fcc5166604e8b1c06562a8c62a9dc4c69352bd0b2b2902c9b2601086",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "92194f95466403020552667ab7f2412e3457343ffa9d94076f7252ba042e5db1",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.fast_fabs.f32",
+   "air.fast_pow.f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32",
+   "air.sqrt.f16"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "92cea49f617364f8d2b39a290145d84b5173329af68936c31925ee56c5604caa",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.fmax.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "92ed0f5d5939f193b37dc274ccaf365725ba9f338db45fb75b678e623b12c2cd",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "949da7180430629550511df5557f47fedf0d5821fb897e3d6929a21ed8638281",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "94c3181c6abee5da1ca5328b59d4448f685cc913bc4f0fafbc934c515f4a42a3",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fmin.f16",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "96b2ad6d7c53f9a7ced8031971775b87283e12c632ae0208b4af64c66914227c",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "9747295aa724b4e3e7a4a402cb360753c31af51562e8283978fce60478f48dca",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "990155c5ddd9951f8bc8e42795b5c067d1769393766db183b1f30d1edb616661",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.clamp.v4f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fabs.v4f16",
+   "air.fmin.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "99cccaa91330ecbc798cb0d7cb033e0727a2e8aaaa0697de944d814c8bb2381c",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "9b51c92d6e86abd461f908b863f740afaac4aa48075e95d56e6ebf676322c1dc",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "9d182a173a7e7edfcef93f5d0e55047834e01876e33d095619b6b6743faa3f76",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "9de666517088fc2b8d0326b7a6fe59cc14b9223a1931a875b1e39751d8113970",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "a4331964350e95076a2ed039cab2b9adaafdc668cc9adfd849b52cb55a05edb2",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fmin.v4f16",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "a733bff7ad7000aca8764a4cbb269fdc928ffc13cd52710f441425e85689446d",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ab89690f17e1d87f08657cbc3371346fb105fc2ed9ac8913a8b10823d62d68a2",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.fast_floor.f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ad73a34f26095c91777289a433af231b32206bf28bb66b53eed8adc36a28a718",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "adda08b0bd94b3acb2b9c1865de77c24751ec1e987a78e70a436d904c8fa31ad",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "b6683bf9fe522f4d7268c186e1ed513cee096cbb781a7cfefaafe661f73b5260",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32",
+   "air.fast_fmax.v2f32",
+   "air.fast_fmin.v2f32",
+   "air.fast_rsqrt.f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "b7cf006a9701691590aa014de9160ba65bb442602a133b439741c7ef9134e282",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_fmin.f32",
+   "air.fast_rsqrt.f32",
+   "air.fmax.f16",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "b8d0ada2a03c1f8a6f011d18112b2992c020e58425fff4f2a231c9023c1232bc",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "b9e7cd9a39df11450983aaf7d032e1a582ed6a0d870fb1851135ea8496875768",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fast_fmin.f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ba7f7f44b71e04a81c1eb22199001a0eb47c870d1e7c7cbbe6a909ee0dc8155f",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "bb009933081bff4c67772c9bce2ffea1cca00240e88d9f89ff4665b70216395a",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fmin.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "bb059d05aa6303436e0353e25fc20f5a9c1d0f2749da024e38e0e917ee123a6d",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fmin.v4f16",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32",
+   "air.sample_texture_cube.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "bba65fec18b3b61274f262216a87bf5c2724df43a808b87cea29df591081b48a",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "bf956b9990641a9ed1534ae5e5da9e88a1b8bdd8a4f957866cc6a2f9d85ef596",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.clamp.f16",
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.fmax.f16",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.mix.v4f16",
+   "air.pow.f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c325c6dfd26ecae1225533e016da71694f43c06aca60dfa615546da2c66897ba",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c3bfd095528b4e41f1bfebe968209ceb1724d3a169a698dc1f7ee8620e77b8f1",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c43c717f57b8e4671083c7db77924a7a9dde2ea65ab487c01aa3a57f8de5af8a",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c44892fc37ab26fa5f51adcd4e0d8e8a5395c2e2de9444afb418cb08f3a91723",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c4b15fefeeb00173d15c871202da690150a9796164688278f4af2bcef67b4840",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.fmax.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c4ed287de2aa4efad702ae4f4db930121e4a3795d9250275e5430ddb8cb928e4",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c51f2388de9577d8953993c162045b319d113bf0762774f41d239149fb51fbaf",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c60aaca407b5cba7f8ff242a412af0203f244c0e72578225d7d85ec72d754443",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c61ad3103fd2c02bf0ac9ebc54afd3d6eea1960a9b42b896cc9d3efb7b4800eb",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c7abebb4a347e4411ec10cf69c6475d5726534048c58ba1edd75dd625ad8b297",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ca3513267942606791026c49d8860c011d3bac1d70b1f68bd8faa6920ce2dc9a",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.fmax.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "cbc6e42535f5aa74437628aea950f7abba5343e3387db945c35dd3758c098658",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "cc9f8f9c09f06d268c0fa5f08b0a5df1b63084254aeea4b90bcd0d5db2216e97",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "cd8b7f48c5d53dd485f9dfd6ad517231b8f8c945bbc4b02b3e62361141c7f93a",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.fmax.f16",
+   "air.mix.v3f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ce7365353a5300d4710e2da28f668bb05c6517ba199881e604ab6bcda0500c87",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "cf4fe72b768a40f049e03a966e0fa239368bebae9cfe09b0871f46da36bf4003",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v3f32.f.v3f16",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_sqrt.f32",
+   "air.mix.v3f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "d202ad11c18af38918ffff97e9885517a275743b7be4f5ecf4c3aae9a65d45d5",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "d36a3d2ce3e1c0db7a008065e0e433e5870c1ff6ea811e56c02ed86368fd3cfa",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "d49a7e6ee22801ba2eb1b6a7df5811a5da211f75209da800f6b13c0f074f23aa",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "d65332ae6fd3ebca09f9e90bb92d4bd186e7b47b94ae2b07c5bd64b3c15484a5",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "d901360374b6af24a9bb4585687a70f2aee8652083a916c67827d19c2cd95f94",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "d9eee047b87181b540a357f50d95fb4276549a7c6cd3e357a3e06a949b279199",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "dac635f1f9d222a13275cb70f4f979482a6292340619b764094830ba5ac87409",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "db104b49f024836d690c710fbf964bfeebeeadd985552a2ee569354e0005b258",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v3f32.f.v3f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.mix.v4f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "dfc0feae6191e70c3868dfb2f0b9f390824b088e389a57c7b589e525bef71c41",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_fmin.f32",
+   "air.fast_rsqrt.f32",
+   "air.fmax.f16",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    6
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    6
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e0353fb31ce87a0175efdcd41ffc2533d10580879f351250a73ea206a6990542",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fmin.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e0c14170bee80064866788ec6970a6a402f5e0bd640ea25579f36617c59616b1",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e263f9482c619da7ef24a6b589211521f839056335ce3e0618e1fc3eb02f8fb7",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e39add7f5635e628fff3e3eb996e07b4f037e1305a4148e713fc2f349fca35a0",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_rsqrt.f32",
+   "air.fmax.f16",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e4d65f43849ac5e50b7867660a7b250ba0a4f7fdc8dda51b01530a062d7fda69",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.fmin.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e5919318152bc6b51600558aae924b22aafb73ca60b2f9fad0e48cbd11d01476",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fmin.f16",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e8aebc85e068cb9a85148221a024fc53cd7ec8e2c6b6c4bfc291c16972217a35",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.mix.v4f16",
+   "air.pow.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ea0037e7cbe757e83fd8967581de7fef887860764985cde54cd8eb3e0c20697a",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.mix.v3f16",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ea07233e404c5c3f5db0e99b0227978981fe1a7f32d35351b4c4c06e348521c0",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ec30081f5411cf5558ef279a5edfaa182b9653500e432b1587d97bb622867765",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.discard_fragment",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ec3ac619dedf651ad1cd66786a7cf09952f5a9c9695df5d1de4cdd74ba5138f4",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_rsqrt.f32",
+   "air.fmax.f16",
+   "air.fmin.f16",
+   "air.mix.v3f16",
+   "air.pow.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    4
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    4
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "f0d273963c26d118fcb13d9526219e9bc5bae91721ac9b008c9e3eeb3f7a1fdd",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    3
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    3
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "f112349c8630d8a1809b12046bbcf70aace6abfa6f41c6a4f9617b3544f6a180",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "f29ac4dc8fd727decedf455c2707124732930587cc735483e17a11f22dcf5991",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.clamp.f16",
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.fmax.f16",
+   "air.fmin.f16",
+   "air.mix.v4f16",
+   "air.pow.f16",
+   "air.rsqrt.f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "f3092e4bd07406251eca76e8cb7663e7cd61f16b9c6d35b114857feec2408e6d",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    2
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    2
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "f4613bda6e54dc02af5be1b078f9703bf0f461e13593dcf7c71ee792361aa508",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v2f32.f.v2f16",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.mix.v3f16",
+   "air.mix.v4f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "f55c95c5fcafda48d0e89152a236d8171ebc61a8d739965a8319891d8be5768c",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "f8aa780073071d29d912d83b5c72313ae11f86773971f4d7a0bb12b189159169",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "fb06f5aae8f12c4cdccb4657d0f7202bf6ed80d41663c31d45aa0d7e25f1b81d",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "fc1d06b3b2bdc128dee6923bf2c406270b2632017270341ef1e41ef140fe4add",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ff618f65b7c1955afee947fad6769b053a815e8d7b727733f9031a96cf05e8f3",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    5
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    5
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ffa4e83818cf7e56f39775a51d0826274562fc0a19756e68f3ba4efb87632eaa",
+  "funcion": "fs",
+  "etapa": "fragment",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "fragment",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.mix.v3f16",
+   "air.sample_texture_2d.v4f32"
+  ],
+  "recursos": [
+   [
+    "sampler",
+    1
+   ],
+   [
+    "table",
+    1
+   ],
+   [
+    "texture",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "0139e3e77888e113ce98cfd89901c0e645da035b6b80fd8a848aae1e2347081f",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "0189be8b48272926cebcb1e534ed22db7d6e0223c5d104182e4d9fd6e6014457",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "064984a3932f4c8ca8dbb934eae983c82fce456e5458d2dbf20f36a9440b3505",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v4f32",
+   "air.fast_fract.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "08065520aa5b1d48eb0f1b10cbd483111f998845a2d9c2e7a9c1faae375ccac6",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fabs.f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "087a4f45334bac9d7dba1bb70a26110fad53cb253ebda610a9a03e59aa71be87",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.mix.v3f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "0a240f06e3b555a3c5aee70973ee1fe01b3a48cc6f7066d0394bed5446732eeb",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "0d5a229f69bdf3b154d7e0f3d33f3e35213c1bbfe54e3c3345d5f157bedc10df",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "0d705aa0013bca18546fe7180ef868e8150e55b967a960dbfd053d416add8d4b",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "0e81b1ce7001d41ec5119eb0874c2504f66072ef33cd2f033732d088a453036a",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "1196bbe833818191d23168950d7573e11d0bf5bd2aa010ee113a6d57c5476777",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "13cb36a4e1946774efa0478bff4c4dce1459da4f13dc82c4f1193e607cec7681",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "186cde7cb3c7f7b7905464e97ab268c63285b896aa1f443d03caa3aa980f3169",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32",
+   "air.fast_fract.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "18ae27f0befff456b0ee22d7f677760c393bd0d363fc97c12ee375ce39014a17",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_fabs.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "1a866c9420aa05338b2c43e68c4bc2f55c86371c5c1a5160c20915bb6cc79183",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v4f32",
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "1b8acf10c0e346605872f3e0cf4878436686546414ce126f6cb2d568097e5ed0",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "1c0b921911f52bd28900d33e5b251900711cc766b200cc5409122865d7d5392f",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_fabs.f32",
+   "air.fast_fract.v2f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "1d90ceb86608d66d7f42acf2043cea6f628324386038309cc36ed8d76db3a710",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "1e00af9d5d3d4ac9655426740256f247b31e96ece63d8b9bd2e2e6ac9973e8f4",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "1f1ea443ffda10ddb338ff0b5ddc5e1ae249925240e9398460500c4a03e446a7",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_fabs.f32",
+   "air.fast_fract.v2f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2014555ca49f9eb8085056d51c28ad064fdea0283c228991567b67d1fcc11595",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_sqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "207140d369659d965ba23fd82ffe60d4d64c52640d3103af0ec70beaa941a8d8",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fabs.f32",
+   "air.fast_fmax.f32",
+   "air.fast_fract.v2f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "21fa0aeae0df453bfce4caf204eeb92af35cafe02f029f3ca0f2fefe3532f5d0",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_fabs.f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "262f940a402a36e1ec050a7266254fbe9337c3860f14ae701e4d00644a7dd1bb",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "28dc9641271881f5ea5e57fe007212e8764ef88dc92467daf85acc1438355499",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "28fdd9af6d29996ef53b224d59a8bec40f54c79b5aed6b920432e8af441c4301",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "29184a366bd63e2e38cfbb92046d5be865e78a9b6bd2f0c2bae7310bcbdc0a40",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2b72220ad10efdab9ccdd51eb8c6b507a4a319baecada6eba4d7e4313b9ad50d",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2ded374ace8d72310a39eb803ffbc47d95407d06b3d32a7cbe1c99aef1715052",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_fract.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "2e005c9fd450d4a0fc4d4c3110b707500451f8f1a87254ebb57a8221d8363b01",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "332683433033011f5bef19260b741329ef9630c8dc695e7ad8d1c69f786a3252",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "3644283a0423d76e7b06e7f2a702fdeec10c0ce766f7c27def763536bd2bc365",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": []
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "36aeaac1f9488204ffb14bf78ba91a8197446a0a398336879e92107e9b76b312",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "377099d29ae08c17f26d910a1469ddd56423dc23de0559a31c6765c31cd727c6",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_pow.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "3800c12b7f5054b93408aa21ff169a5151138330b6034f8d824e0c1f80424d94",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "38db1691248c4b7f2ff1ce7e988e8c8075581efee7f9cf29cf73e25bea71355e",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "396d224761bb44ee04ec8a94e0844e897756f62ac88f8b82234c7c4b919de1a4",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.f32.u.i1",
+   "air.dot.v2f32",
+   "air.fast_clamp.f32",
+   "air.fast_floor.f32",
+   "air.fast_fmax.f32",
+   "air.fast_fmin.f32",
+   "air.fast_fmod.f32",
+   "air.fast_fmod.v2f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.mix.f32",
+   "air.mix.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "3c9b50aca47949686c930f277212ca3f3cefde504bc8dcce1cd3cbcddbdace6c",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "3cfd3e5e24ac406d069a9849627832cc91e65c98e31f6738dc98627fab0f4805",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "3e2285463201357bf8877c5339f47d14dd89d4acc4ebdbe48892edfa0326b99d",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "4100117600e10fbea6b94cbbb849ea3a5c2bdbc5f69698e358e92bc8038549ea",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "42853d3ad117e33ba3675f295492b3249250aa688032a21be97db113f09c3255",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_cos.v3f32",
+   "air.fast_fabs.f32",
+   "air.fast_fract.v2f32",
+   "air.fast_rsqrt.f32",
+   "air.fast_sin.v3f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "4499e94cf547aed9dd4e21a644b0c9af9972fcf3a6c3c9d9765729e205755788",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.mix.v3f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "4576a80634bac75819eb5f77eec6ad5ad27cab61a3b3e9eb9cff3406c3065127",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f32",
+   "air.fast_fabs.f32",
+   "air.fast_fmax.f32",
+   "air.fast_rsqrt.f32",
+   "air.fast_sin.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "45b1dca1b05661755f7b10b6b9d857ade4a8e9e2386de7bc41ad0a2acce6a9da",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fabs.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "4694e58385b927804f29628bbc63be76a65d0f43de81e4454ced374406e7cbd9",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "47e99531bca1196b437113cab73cd3fbeea8dbc966fe27adf9ccbbe28b43b83b",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_fract.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "47eeafd08492ff14bffc4277b8f78a9f6ab3a0b54788713413c15572bf3f9581",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "499387e1f519d4ecd7f35b7df7b384efb12948121b949ff91a1e954a9af16a6e",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "4d119209ba4423ec61fbedc58fc4fcb75d152c705e513a496110b6c706061d89",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "50bffaca8815af1fffea4915dac7d17346cf8adb7759653b5966e9b333d3b5c0",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fabs.f32",
+   "air.fast_fmax.f32",
+   "air.fast_fract.v2f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "5457d778fa3b1e2263a40653ab81921c6b6f9788a4831dc4331dd238c9f053c9",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "5574c17517a6707b50f7f1571a80f46b7140238d9a2006a12c95aa19bb100fbf",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "562f52da675e8b485ea3e54c7767e747712bbc576c6cf5969277a79248d4b21e",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "56c068757636dfb80c24fee1b17ee8414ca5f81079429a37d00caba1d6c46533",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_fabs.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "5797ab59f5e2900aaca64d7130242e8b53f21b22abb4f5d55d34780cf0a83b28",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.dot.v3f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "579e1a08e30bd1d85f3ba26b6ceec1b9ff6ddcaed0310bcb2d2ada6411d9add8",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "59318ae76cb286aa6ad4b5f16e7bfb16a0ca1621d0c1aeb1d49c1a6fc4417398",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "5a7eafc4c817f5e729514f21f1f420c09f28d3e130353b20a245229cf053c065",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fabs.f16",
+   "air.fast_fract.v2f32",
+   "air.fast_rsqrt.f32",
+   "air.fmax.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "5aac72f229856ed3ef14e287985b27b37f95c1533d76d93cc188736206436312",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "5bcb9c5f8efc2a46552eb9dd42f975ae0a6835f46023020a545b126f524908d6",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "5cc001cfb79af5de006318cbcd07566ea9b1a52de9a5ef05e6e078039ce44a1a",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "5def163aa38c9ddc0f4d599c689849c6608645d9e3e5c06c5cbef67ae39b15fb",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "62adf235d515dbb5afc54fe2a6490d5b2f09baf67a4c55ecd7407bdb8b834a2c",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_fract.v2f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "64426ccf9512e8caa2b1a7bc2c43e6562621ac3248063c80a53835aa8a262fea",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "644dcc0129973eb621ae70581b8a0b0d0b7e5561529d3f1eaf580ebe71fd6b80",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "64fb925cb42acf917f3ad3688d79ae46edd1044d4577f0afc96d1b391d25b54c",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32",
+   "air.fmax.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "674b4a5615e8a2684567854cee4ab2894cba2f72bd551f7bb8a911f4e099dead",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.fast_fract.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "680aef773f033926323e941dd117d4872eca7ba0a0f6f5c85a878360fcdab74b",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "68d661120955e5cd30054d839570d171829505709b95be96007ecef03da96574",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32",
+   "air.fast_fmax.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "693a32bc97ce865c499476f795cb800cebb807cf4adc984b91eab7911a83f32b",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "6cd9f7ec8a09eb8ba7aa9e41801f826c108aa70b219f9bb388b30ff1391f1de3",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "6df482d824b088752f7b3a50e90887a393dd5a87c2cf79dc8e86170d8b611add",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "6e97e7b237415ac762c08fcbc3c34854a427d3097570042d6deb42fa1c0ff2f0",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "70d04ebe40f43f8464ea2c8d61b3bb30621f7792bea9ac46cca4d14b49dfcbff",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "720cdef01fd551c1c81ae0f9cdea4d2d971bcada442a66096200ed18c60c9021",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "728c1ef6b8d7795ebbfa4112a59ce4c91c8bfec8d01bee0284c2494cdc146a8e",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fabs.f32",
+   "air.fast_fract.v2f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "73819707013431d033a7dfb39da7f31382857261fce9ef9189c3cd087cc40348",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.f32.u.i1",
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v3f16.f.v3f32",
+   "air.mix.v3f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "738987fca03aa0196bba57d049f90ea293c5b5f052088e7e32e1045cdcba62fa",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "7575a2a45d4d18a527fc37c930266fb6ffb502e3165090b2b7584802c47375d1",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "761d6c17f338d2d5819183f18776422047b925487810376080fface1c7fd4640",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_fract.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "7699a107e09cfa13df4ae9a2c5d430d2389924509de4934f162f1ad6a5efea9a",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "7a0c0b0061f1c9c164fdcc06229736895bd18354a8374c85ee1f7af8edc0ecd3",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "7c410a3790800695c4ca952df7ea5fe1111c7cd212d53861407b01846e65f8b7",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "7d0bff5f3061d790e462cb2a5861bf25badcdeac9971a16683ac666f21195ad6",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v2f32",
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_cos.f32",
+   "air.fast_fract.f32",
+   "air.fast_rsqrt.f32",
+   "air.fast_sin.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "8100f3e6cac465397bfcb8f03f42e0e3f262979ac3d9488447df355a522f7e94",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "82bd30e3a1637e5a6eaeee92909e6f8cde659845c601ab1ae130f8e0600d86c7",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "8a2aeb3e770f7754ea47a382b0a611e05773a69f631cbf44fc6cdbd414b172ce",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "8b2e5bb54df9e1563e2295a61da99c88224d4cf6e81f287d0af10c8abed82ede",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_fract.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "8c1afb715fb1dbcff88c7ddc84c4a38317911bef2ead7f18b74f448eae417576",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_cos.v3f32",
+   "air.fast_sin.v3f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "8df26811319d5b5da619d8904d9bcb2f03a9c924b40478bc8a1805a4470b5be2",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fast_fract.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "91ca172d819c7f80bc1a52532cc055f12ffa4e6e82a91f790cef009395edec64",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "92b10195ff22f0abb27c405c89ff380b3cf3e723e60f5602beb418de6f4f6131",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "96581a8d7fca75c25b8fd3c0ec5a6ca15c6f773f727884e2b93205b709b82937",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "9b7b244dda4958c46fbcc0566298b550b0f2cd77926b49d42787f4c2ff3d9cc2",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "9c0da6efeace2dde8301d4b5553b7fbcc1d4ad57b11797de5a3874a675294dfc",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32",
+   "air.fmax.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "9c736a32aa2da4201e37c3c2d7069e1e6433cee715c9480493db08eec1726e28",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32",
+   "air.fast_fabs.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "9e1dc692da835434290c4d2253f676177f9a0d7b26154792235aa36eab9d614c",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fabs.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "9ea640279fda7a34d4f50d58ee64bae4608a3c6fce6086b4a37a12278b241589",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_cos.v3f32",
+   "air.fast_pow.f32",
+   "air.fast_sin.v3f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "9ef5b2ba94b619753ac65aaef5ac2b19f70b4e84e5337f73725e584c39740fcd",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "a0e394e6f671bd11c2a59af730850f7a746f0f3df61c56526f776be87d5303d7",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "a153504528a1fee37a67cdf5eaa31228eb4d0125e9c433f57a98b22361e8540c",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_fract.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "a1b7caafd1dff9a73b8a32e748f262bf53b6bb16c379ceec59cba8acbfeb77ea",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "a512263734678eae3eb92216d360a035361a5ba54adae24660728a541dac06a7",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "a65529ed14eff4387cec16002dafa3ff5904eef8ef1db7fe5a0841d321ddb869",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32",
+   "air.fast_fmax.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "a68b352009bc3ce4847f6f79cbe55270ec62f2541abfcf28490e1f4c0b00b154",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "a87ccc4ccdbfcde4440fbce8a128c48c167e9a29b583cfeeca0e6aabc76178bc",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "a8fd69e7dc23e368d14a9c8a62e3765d10b9df52f63d773b500b7bfc54747c8f",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ab87e87a09b310d8a0eedb5040b0680ec8f3f6621e4de3b1f745ef43ea123318",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "abd2a0b38785ff18f265beb32f462c6bb53f8c280959748e43fc115be19f120f",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ac74f6c9cf4b3a7785d4f2d189eed5051cf89e8bb3c76d593d77186d4a075d2f",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "b02a89583fe8eef5227180559fd38a26dbd235e83356dcf778f50745f04a29a4",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_fract.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "b2d6c2706a32239b35ee5fc4062b74c5792938499c28c3615d3d3b6e3f4e396b",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "b59309262c5b28a5bf52402ad092b8f190c234f5540a00fcd66894a790672eb9",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "b739d98738d82b761b6aa32fd1da0ede5a83f0b9d944d52929729a4c6fc70475",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "b88627ffe21fde351430d9299f1c5e8998a57ee9d1005c4a57d369613950192d",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "b9b9bde7eabac015854ceea1f4aeef708beb3fe5d29032a521a974e65e7620f0",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "b9ff2e017d7dec7657b1ce75d08b485742bbb2ac4f54a340f6a7b78f8a1c1f83",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_fract.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ba33f91eced914a2d87dbbb8eb358f41bcdc52b12116b8b9854b3f11c0207bc5",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "bac3e3f919231e4582ece60dc920a8cb6ea6bf2c4ed31f24d2b121f34e76ca13",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.f32.u.i1",
+   "air.dot.v2f32",
+   "air.fast_clamp.f32",
+   "air.fast_floor.f32",
+   "air.fast_fmax.f32",
+   "air.fast_fmin.f32",
+   "air.fast_fmod.f32",
+   "air.fast_fmod.v2f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32",
+   "air.mix.f32",
+   "air.mix.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "bc3db33e1f0de449f1e5e4c1ec1f8633f2a0433e02d7e60a424a3ccf3ff0e06f",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_fmax.f32",
+   "air.fast_fract.v2f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "bc64351b2ea60a177f71cdb51f6445c58bce3b92f46b2185ac5dba0cda1312dd",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32",
+   "air.fmax.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "bc9c2a9451785c931a84d08aec2433ea96e3b1b61994ec34568418795e5dcb46",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_fract.v2f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "bce684a23d748b76a1644f506247be3c64f2b80654d05ad2c5106e9c51cfb81f",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "be62b8dbd6b903851c9723875a41c12175183ed8d9d1602c68e9e68348dac516",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "beef0ffb61426ab62c47308e9d406bfa06d07edf2dc54d8ad02559049c4ecb24",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "bf914c1142e3930285229c4f9f44c414368c0b04d135ba0c13795e00ac7e0823",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.dot.v3f32",
+   "air.fast_fabs.f32",
+   "air.fast_fmax.f32",
+   "air.fast_fract.v2f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "bfe8b12fe25934974e690d660d5b7a728e7b1ca2c96616a436c95a28610649a1",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c02d02fdeb9d5becff5cd045043a084646041bf89e576f3858a79de6e79904fe",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_fract.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c0e22361b2d3f180a5b55d731efabe4b8aa69c2fa82b5eb406d6ca56e98051e6",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c30605543366890367b3c59121ac138fe5d93b0cf3edf86a09b8db349d73c986",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c5d78ff39d7e23f6aa1aa2eeb9833d17596b17f3401971da374e12030d6254dd",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c69e5fc690a1628de56476d439d5bf6c4a48388d2b64b2bedfd8be54f24cf4f6",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_cos.f32",
+   "air.fast_fmin.f32",
+   "air.fast_fmin.v3f32",
+   "air.fast_fmod.v3f32",
+   "air.fast_rsqrt.f32",
+   "air.fast_sin.f32",
+   "air.mix.f32",
+   "air.mix.v2f32",
+   "air.mix.v3f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "c6bd356654180b27577d1707c8e48d86760eb695f9bd578cbcc5167f10017912",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ca56cb65473fd29f3610037b8ca1744163c6f2fcc59fea2b267051def28af9fc",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "cc30d955a87ead02e030c4594092d4fa8acc907a1ed0e743da33ec85c7b54632",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ccb0fe94bdad52d9101eba6dd85b4120f9cfda134b0fe00d4ca1819a0d040d6f",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ce3b25da89592178800d244bb6175c92563b874c45fd696a3ea7ecd5997cfbc7",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "d0339286db0683c718b07f24d593cbe63592092128c34869292308c5904a245b",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "d0377269a2b7e5ace9bbf5c667807531ccbfd08978867db957f9ac1d1494bf6c",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "d1f5355b9e75045a6743f1077fa8590f2567fdcacbfc7f784f1a383e3591afd4",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.cos.f16",
+   "air.dot.v3f32",
+   "air.fast_cos.f32",
+   "air.fast_rsqrt.f32",
+   "air.fast_sin.f32",
+   "air.sin.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "d4a98af2dd810f2f3563d18ecb6ad4c5a7805f03d19513409cb2098e654f5cdf",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "d6277a7fff6c561bca0c32eaa0ce4880d0a9ca8d056252d7d10401ebb4764ee5",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "da18a6abc71488f070ce074edc8735eb8230579bfe4ac67482cef0eb122e6cd0",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "dd40fceec2176aa93df404b594c60e2fd0c2aca1d96cf6b12d60fdf38c79c0fa",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e08fb4a203c72c5be32cc90d6ddf4d3f163eecdddbb46050737611f4d54dc711",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_fract.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e10e51d636494920510483464c502a153e353477755f68b761695f6a86a2dace",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.dot.v4f32",
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e170462d2cb5d6acf32d04855a3fce1aeeb7e7e47fe6f4e429a8a5ae6f8fb175",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32",
+   "air.fast_fmax.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e3d7420e8e292a645aaa0b2784ba334aecc5241ef9b54c54cb358c3b65c7a3af",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v3f16.f.v3f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f16",
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_fract.f32",
+   "air.fast_rsqrt.f32",
+   "air.rsqrt.f16"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e55f9272a4b7c4f8dfbd7d2e787e624326b4681d777d75be133be2f769e07c95",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e6664823fe24c7f4d8526ad28c787d13a27e5a486bb675823c7909c8061b0edd",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_clamp.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "e877f69ab39263f117c754ff60f95f5609ca606d4337bd6cf8f7af51a2fe3931",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ee8dda3295da7d5d9e1d833e26b007cfec81346623374d5efa9475a4b06d673b",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "ef07d2ad1ee380c8f601edd238f1b1539225856361e3534f53103a378cf1e12f",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v4f16.f.v4f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "f0a841a8b42d719a3750f2189e2bf880d1684e81d8959cd7238415c306645cb2",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": []
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "f1c5ca1d6cb36c504c80e97cbc1f7c0a804c9c48d4dde3be2350cecf508b0775",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.convert.f.v2f16.f.v2f32",
+   "air.convert.f.v4f16.f.v4f32",
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_fract.v2f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "f4a5182407c77a4b2e8f99d86a8ca38d81907947e896a1c56d27223bcab67f85",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_fract.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "f7c43c974ffa6b3901bdc69daffad6bf5623a2a650a761f0ef942debf8c69e69",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "fa12287326a34dbf11d516a5140b326cfb9c727b403381b954e332b71bf87685",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "fab0f4f4431330cb7f1988c492eb8969cc65e3070aa5e46149e1643a82c36a80",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_fract.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "fb870ca9ec1aeb3303f7b63c7432c8939889d007a524af5fa6d6d75a2b8cf18a",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_clamp.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "fd076d286f7974332a169947f6cd46273cecabab68afa74b8fffd2e224adb077",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.dot.v3f32",
+   "air.fast_fmax.f32",
+   "air.fast_pow.f32",
+   "air.fast_rsqrt.f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "fd878127d66aa45bccfe3000707061628c9076cb2674d9bbd0a2ee3ad819b43d",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ },
+ {
+  "juego": "asphalt",
+  "biblioteca": "fda14153535b004273410fa6d946d2cfcbd1df7a65dc75d67ab9b47f364359af",
+  "funcion": "vs",
+  "etapa": "vertex",
+  "clase": "traducida",
+  "motivo": "",
+  "etapa_air2nvvm": "vertex",
+  "intrinsecos": [
+   "air.fast_fract.v2f32"
+  ],
+  "recursos": [
+   [
+    "table",
+    1
+   ]
+  ]
+ }
+]
