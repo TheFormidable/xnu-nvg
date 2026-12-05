@@ -73,6 +73,12 @@ static NSString *key_cache_path(void)
         _core = NULL;
         return nil;
     }
+    if (nvg_texture_package_init(_core)) {
+        NVGMTLLog("no device for %s: textures: no memory for the package's state", getprogname());
+        nvg_frontal_close(&_f);
+        _core = NULL;
+        return nil;
+    }
     const struct nvg_device_caps *caps = nvg_device_caps(_core);
     _name = [NSString stringWithUTF8String:caps->props.deviceName];
     /* Apple's limit tables are filled from featureProfile by -initLimits, which _MTLDevice offers */
