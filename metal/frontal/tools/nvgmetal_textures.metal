@@ -97,3 +97,22 @@ kernel void tex_rw_ng(texture2d<uint, access::read_write> t [[texture(0)]], devi
     out[gid.y * 16u + gid.x] = v;
     t.write(uint4(v * 3u + 1u), gid);
 }
+
+// rw-buf, fstore-buf: tex_rw (with its size guard) and tex_fstore_ng, each also writing a buffer. A kernel with no
+// buffer does not read the address table and gets another S3 state; when these pass and tex_rw / tex_fstore_ng fail,
+// the state of the kernels without a table is what is wrong, not the image store
+kernel void tex_rw_buf(texture2d<uint, access::read_write> t [[texture(0)]], device uint *out [[buffer(0)]],
+                       uint2 gid [[thread_position_in_grid]])
+{
+    if (gid.x >= t.get_width() || gid.y >= t.get_height()) return;
+    uint v = t.read(gid).r;
+    out[gid.y * 16u + gid.x] = v;
+    t.write(uint4(v * 3u + 1u), gid);
+}
+kernel void tex_fstore_ng_buf(texture2d<float, access::write> dst [[texture(0)]], device uint *out [[buffer(0)]],
+                              uint2 gid [[thread_position_in_grid]])
+{
+    uint v = gid.x | gid.y << 8 | 0x33u << 24 | 0x80000000u;
+    dst.write(float4(float(v & 0xffu), float((v >> 8) & 0xffu), float((v >> 16) & 0xffu), float(v >> 24)) / 255.0, gid);
+    out[gid.y * 16u + gid.x] = v;
+}
