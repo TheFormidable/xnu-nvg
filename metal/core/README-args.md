@@ -25,7 +25,7 @@ sonda GPU: `metal/frontal/tools/nvgmetal_args.{m,metal}`.
 
 - `argumentBuffersSupport` responde **Tier 1** hasta que `nvgmetal_args --tier2` pase en GPU; entonces se sube a Tier 2.
 - Indirect command buffers (`newIndirectCommandBufferWithDescriptor` → nil; `executeCommandsInBuffer` → error del command buffer).
-- Binary archives (`newBinaryArchiveWithDescriptor` → nil + `MTLBinaryArchiveDomain`), dynamic libraries (nil + error), function pointers y tablas de funciones (`supportsFunctionPointers` = NO; `setVisibleFunctionTable` → error).
+- Binary archives: paquete 7 (`metal/frontal/NVGMTLPipelineCache.m`, `metal/shader/README-pipeline-cache.md`); dynamic libraries (nil + error), function pointers y tablas de funciones (`supportsFunctionPointers` = NO; `setVisibleFunctionTable` → error).
 - En argument buffers: pipelines, ICB, tablas de funciones, estructuras de aceleración, structs/arrays inline sin tamaño (en descriptores; la reflexión sí los ubica).
 - `dispatchThreadsWithIndirectBuffer` (sus bordes solo se conocen en la GPU).
 - No-copy sin la extensión, con puntero o longitud no alineados a `minImportedHostPointerAlignment`, o en Private.

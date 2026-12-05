@@ -47,11 +47,13 @@ void nvg_shader_destroy(struct nvg_shader *s);
 
 enum { NVG_SHADER_OK = 0, NVG_SHADER_REFUSED = 1 /* air2nvvm refused the function: error says why */,
        NVG_SHADER_WRONG_STAGE = 2, NVG_SHADER_STATE = 3, NVG_SHADER_COMPILE = 4, NVG_SHADER_NO_MEMORY = 5,
-       NVG_SHADER_PIPELINE = 6 /* nvg_s3_* returned an error */ };
+       NVG_SHADER_PIPELINE = 6 /* nvg_s3_* returned an error */,
+       NVG_SHADER_ARCHIVE_MISS = 7 /* the pipeline's archives lack the stage and it asked to fail then (nvg_shader_cache.h) */ };
 
 struct nvg_shader_stage {
     uint8_t *nvuc; size_t nvuc_len;    /* normalized NVuc (nvg_s3_compile) */
-    uint8_t *glvc; size_t glvc_len;    /* the GLVC compiled, state keys set */
+    uint8_t *glvc; size_t glvc_len;    /* the GLVC compiled, state keys set; NULL when the result came from the pipeline
+                                          cache (nvg_shader_cache.h: nvg_shader_set_cache, nvg_shader_scope_push) */
     struct air2nvvm_info info;
     char *links;                       /* the varyings' locations ("name=loc,..."), or NULL */
     int reads_table;                   /* a kernel that loads the address table (its reflection's buffer_mask is not 0) */
@@ -64,6 +66,12 @@ void nvg_shader_stage_free(struct nvg_shader_stage *st);
  * varyings already placed (NULL: none), every other varying placed by --link-auto. */
 int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int stage, const struct nvg_render_state *rs,
                           const struct nvg_fragment_reads *reads, const char *link, struct nvg_shader_stage *out);
+
+/* A function's reflection alone (air2nvvm without templates: no GLVC, no compiler), as a compute pipeline reads its own
+ * threadgroup memory and [[max_total_threads_per_threadgroup]] before it compiles: from the pipeline cache when it holds
+ * it (nvg_shader_cache.h), else translated and stored. fn->local is not used. 0, or an NVG_SHADER_* code with *error
+ * malloc'd. */
+int nvg_shader_function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, struct air2nvvm_info *info, char **error);
 
 /* the fragment's live reads (for the stage before the rasterizer) and its twin (for the keys), from its reflection */
 void nvg_shader_fragment_reads(const struct air2nvvm_info *frag, struct nvg_fragment_reads *out);
