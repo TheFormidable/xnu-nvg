@@ -275,7 +275,7 @@ static VkResult build_variant(void *ctx, VkPipelineLayout layout, const uint32_t
 - (NSUInteger)maxTotalThreadsPerThreadgroup { return _max; }
 - (NSUInteger)threadExecutionWidth { return 32; }   /* a warp */
 - (NSUInteger)staticThreadgroupMemoryLength { return _staticTG; }   /* the kernel's own threadgroup globals */
-- (BOOL)supportIndirectCommandBuffers { return NO; }
+@synthesize supportIndirectCommandBuffers = _icb;
 - (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = (uint64_t)(uintptr_t)_kernel; return r; }
 - (NSUInteger)imageblockMemoryLengthForDimensions:(MTLSize)d { (void)d; return 0; }
 - (MTLShaderValidation)shaderValidation { return MTLShaderValidationDefault; }
