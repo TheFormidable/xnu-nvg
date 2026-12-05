@@ -19,6 +19,8 @@
 #include <unistd.h>
 #include "nvg_shader.h"
 #include "nvg_shader_cache.h"
+#include "nvg_s3_blob.h"
+#include "nvg_s3_compile.h"
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -67,8 +69,10 @@ void air2nvvm_out_free(struct air2nvvm_out *o) {
     free(o->bitcode); free(o->glvc); free(o->reflect); free(o->error); free(o->links);
     memset(o, 0, sizeof *o);
 }
-int nvg_s3_compile(struct nvg_s3_compiler *c, const uint8_t *glvc, size_t len, uint8_t **nvuc, size_t *nvuc_len) {
+int nvg_s3_compile_info(struct nvg_s3_compiler *c, const uint8_t *glvc, size_t len, uint8_t **nvuc, size_t *nvuc_len,
+                        struct nvg_s3_compile_info *info) {
     (void)c;
+    if (info) info->bank0_16 = 3;
     n_compile++;
     struct nvg_sha256 s;
     nvg_sha256_init(&s); nvg_sha256_update(&s, glvc, len);
@@ -90,7 +94,13 @@ VkResult nvg_s3_task_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCrea
                               const uint8_t *a, size_t al, const uint8_t *m, size_t ml, const uint8_t *f, size_t fl,
                               const struct nvg_s3_twin_spec *t, VkPipeline *o) NEVER()
 void nvg_s3_ctx_stats(const struct nvg_s3_ctx *c, struct nvg_s3_stats *s) NEVER()
-void nvg_s3_state_compute_table(uint8_t st[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z, uint32_t sh, int rt) NEVER()
+void nvg_s3_state_compute_used(uint8_t st[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z, uint32_t sh,
+                               const struct nvg_s3_use *u) NEVER()
+void nvg_s3_state_graphics_used(uint8_t st[NVG_S3_STATE_SIZE], int g, int s) NEVER()
+int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m) NEVER()
+VkResult nvg_s3_graphics_pipeline_state(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *l,
+                                        const uint8_t *v, size_t vl, const uint8_t *f, size_t fl, const struct nvg_s3_twin_spec *t,
+                                        const uint8_t *vs, const uint8_t *fs, VkPipeline *o) NEVER()
 #pragma GCC diagnostic pop
 
 /* ==== helpers ======================================================================================================= */
@@ -198,7 +208,7 @@ int main(int argc, char **argv) {
     CHECK(n_compile == 1 && n_translate == 1);   /* a hit: neither translated nor compiled */
     CHECK(!b.glvc && b.nvuc_len == a.nvuc_len && !memcmp(a.nvuc, b.nvuc, a.nvuc_len));
     CHECK(!memcmp(&a.info.local, &b.info.local, sizeof a.info.local) && a.info.shared_bytes == b.info.shared_bytes);
-    CHECK(a.reads_table == 1 && b.reads_table == 1);
+    CHECK(a.reads_table == 1 && b.reads_table == 1 && a.use == b.use);
     nvg_shader_stage_free(&b);
     CHECK(stage(s, "0 kernel A", AIR2NVVM_KERNEL, NULL, NULL, "0=1", &b) == NVG_SHADER_OK);
     CHECK(n_compile == 2 && n_translate == 2);   /* other constants: another key, translated and compiled again */

@@ -57,11 +57,20 @@ struct nvg_shader_stage {
     struct air2nvvm_info info;
     char *links;                       /* the varyings' locations ("name=loc,..."), or NULL */
     int reads_table;                   /* a kernel that loads the address table (its reflection's buffer_mask is not 0) */
-    int binds_more;                    /* a kernel whose reflection lists a resource beyond the table, push constants and
-                                          threadgroup memory (textures, samplers, storage textures, the heap) */
+    uint32_t use;                      /* a kernel of the compute layout: what its S3 state follows (NVG_SHADER_USE_*,
+                                          nvg_s3_blob.h nvg_s3_state_compute_used); kept in the pipeline cache */
     char *error;                       /* on any error: what failed */
 };
 void nvg_shader_stage_free(struct nvg_shader_stage *st);
+/* stage.use: the descriptor banks the kernel binds past the address table (from its reflection's resources and each
+ * binding's descriptor kind in the compute layout), one bit for a binding whose bank no export has shown, and in the
+ * high half the compiler's bank-0 extent in 16-byte units (nvg_s3_compile_info) */
+#define NVG_SHADER_USE_TABLE 0x1u
+#define NVG_SHADER_USE_BANK0 0x2u
+#define NVG_SHADER_USE_BANK3 0x4u
+#define NVG_SHADER_USE_BANK4 0x8u
+#define NVG_SHADER_USE_UNMEASURED 0x10u
+#define NVG_SHADER_USE_BANK0_16(u) ((u) >> 16)
 
 /* One function to NVuc. stage: the AIR2NVVM_* the caller expects (refused otherwise). rs: the render pipeline (graphics
  * stages; NULL for a kernel); reads: the fragment's live reads (vertex and mesh stages); link: the --link of the
