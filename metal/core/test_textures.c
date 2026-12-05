@@ -379,6 +379,46 @@ static void linear(struct nvg_device *d, struct nvg_cq *q)
     nvg_buffer_destroy(d, b); nvg_buffer_destroy(d, out);
 }
 
+#ifdef TEST_WITH_ARGS
+#include "nvg_args.h"
+/* a linear texture over a no-copy buffer (the app's pages imported as host memory): the image is made for that
+ * handle type, as Vulkan requires to bind it to imported memory; the app's pages hold what the GPU writes */
+static void linear_nocopy(struct nvg_device *d, struct nvg_cq *q)
+{
+    char why[256];
+    const struct nvg_device_caps *caps = nvg_device_caps(d);
+    if (!caps->external_memory_host) { printf("test_textures: no-copy linear texture skipped (no external_memory_host)\n"); return; }
+    uint64_t al = nvg_texture_linear_alignment(d, RGBA8);
+    uint64_t bpr = (20 * 4 + al - 1) / al * al;
+    size_t pal = (size_t)caps->host_pointer_alignment, len = (size_t)((bpr * 16 + pal - 1) / pal * pal);
+    uint8_t *mem = aligned_alloc(pal, len);
+    CHECK(mem != NULL);
+    if (!mem) return;
+    memset(mem, 0, len);
+    struct nvg_buffer *b = NULL, *src = NULL;
+    struct nvg_nocopy *nc = NULL;
+    CHECK(nvg_args_buffer_nocopy(d, mem, len, &b, &nc, why, sizeof why) == 0 && b);
+    CHECK(nvg_buffer_create(d, 20 * 16 * 4, NVG_STORAGE_SHARED, &src) == 0 && src);
+    if (!b || !src) { free(mem); return; }
+    struct nvg_texture *t = NULL;
+    struct nvg_texture_desc ld = desc2(NVG_TEX_2D, RGBA8, 20, 16, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_SHARED);
+    int r = nvg_texture_create_on_buffer_ex(d, &ld, b, 0, bpr, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, &t, why, sizeof why);
+    if (r) printf("test_textures: no-copy linear texture refused here: %s\n", why);
+    else {
+        uint32_t *a = src->contents;
+        for (uint32_t i = 0; i < 20 * 16; i++) a[i] = px(i % 20, i / 20, 0, 0x5a);
+        uint32_t o0[3] = { 0, 0, 0 }, sz[3] = { 20, 16, 1 };
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        nvg_blit_buffer_to_texture(c, src, 0, 80, 0, sz, t, 0, 0, o0);   /* the GPU writes the app's pages */
+        run(c);
+        CHECK(((const uint32_t *)mem)[bpr / 4 * 7 + 11] == px(11, 7, 0, 0x5a));
+        nvg_texture_destroy(d, t);
+    }
+    nvg_buffer_destroy(d, src);
+    nvg_args_nocopy_destroy(d, b, nc, free, mem);
+}
+#endif
+
 static void samplers(struct nvg_device *d)
 {
     char why[256];
@@ -754,7 +794,11 @@ int main(int argc, char **argv)
         /* every section, or the ones named on the command line */
         static const struct { const char *name; void (*fn)(struct nvg_device *, struct nvg_cq *); } sec[] = {
             { "refusals", refusals_q }, { "types", types_q }, { "optional", optional }, { "blits", blits }, { "views", views },
-            { "linear", linear }, { "samplers", samplers_q }, { "heaps", heaps }, { "compute", compute },
+            { "linear", linear },
+#ifdef TEST_WITH_ARGS
+            { "linear_nocopy", linear_nocopy },
+#endif
+            { "samplers", samplers_q }, { "heaps", heaps }, { "compute", compute },
             { "constexpr", constexpr_samplers } };
         for (size_t i = 0; i < sizeof sec / sizeof *sec; i++) {
             int on = argc < 2;

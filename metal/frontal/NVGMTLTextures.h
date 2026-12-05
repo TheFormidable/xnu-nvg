@@ -22,6 +22,12 @@ BOOL NVGMTLTextureDesc(MTLTextureDescriptor *d, struct nvg_texture_desc *out, NS
 - (void)destroyCore;
 @end
 
+/* MTLBuffer newTextureWithDescriptor:offset:bytesPerRow: for a buffer of this device whose nvg_buffer is core:
+ * handle_types says how its memory was imported (0: the device's own memory; a no-copy buffer:
+ * VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT). The texture keeps the buffer. nil with the reason logged. */
+id<MTLTexture> NVGMTLTextureOnBuffer(id<MTLBuffer> buffer, struct nvg_buffer *core, MTLTextureDescriptor *d, NSUInteger offset,
+                                     NSUInteger bpr, VkExternalMemoryHandleTypeFlags handle_types);
+
 @interface NVGMTLSamplerState : NSObject <MTLSamplerState>
 - (instancetype)initWithDevice:(NVGMTLDevice *)device sampler:(struct nvg_sampler *)s label:(NSString *)label;
 - (struct nvg_sampler *)core;

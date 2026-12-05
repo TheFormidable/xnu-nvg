@@ -105,6 +105,25 @@ Métodos que el juego llama y que NVGMetal no define (o que solo rechazan). List
 | sparse | `sparseTileSizeInBytes`, `sparseTileSizeWithTextureType:pixelFormat:sampleCount:`, `resourceStateCommandEncoder`, `updateTextureMapping(s):…` | Texturas dispersas (rama `claude/nvgmetal-core-sparse`). Unity los consulta solo si el dispositivo dice soportarlos: con `supportsFamily` honesto no deberían hacer falta. |
 | integrador | `setStageInRegion:` (compute), `setStageInputDescriptor:` (MTLComputePipelineDescriptor) | Stage-in de cómputo. |
 
+### Estado tras el paquete "Angry Birds" (rama `claude/nvgmetal-angrybirds`)
+
+Todos los métodos de la tabla anterior que son del driver están ya hechos o se rechazan con su motivo. Nada se ha
+probado aún en la GPU; las partes de nvg-core tienen pruebas de host en lavapipe con validación y syncval.
+
+| hueco | ahora |
+|---|---|
+| `parallelRenderCommandEncoderWithDescriptor:`, `renderCommandEncoder` | Hecho (`NVGMTLParallelRender.m`). Cada sub-encoder graba sus llamadas en el hilo de la app (copia los arrays y bytes de sus punteros) y el `endEncoding` del parallel las reproduce en orden de creación en un único render encoder, cada una desde el estado por defecto (`nvg_render_reset_state`). Un solo pase en la GPU. Lo que no es paralelo es la grabación en Vulkan, que ocurre en el hilo que cierra el parallel. |
+| `updateFence:afterStages:`, `waitForFence:beforeStages:`, `sampleCountersInBuffer:…` (render) | Hecho. Los draws previos cierran su segmento (`nvg_render_break`), la barrera o el timestamp van al command buffer primario y el pase sigue con sus attachments cargados. `supportsCounterSampling:` dice SÍ también a AtDrawBoundary. |
+| `errorState` (`MTLCommandBufferEncoderInfo`) | Hecho con `MTLCommandBufferErrorOptionEncoderExecutionStatus`: una info por encoder (label, signposts). Faulted = el encoder donde se registró el error; con un error de codificación los anteriores son Completed y los posteriores Completed o Pending (Pending si el error de nvg-core cortó la grabación); con un error del driver, Unknown en todos (no se sabe en qué encoder ocurrió). |
+| `registryID`, `architecture`, `supportsFeatureSet:` | Hecho. `registryID` = entrada del IORegistry del puerto del acelerador (si el puerto no lo es, responde la base); `architecture.name` = `deviceName` del driver (NVIDIA no da un identificador de arquitectura y no se inventa); `supportsFeatureSet:` = la familia o el tier en que se convirtió cada conjunto de macOS (`nvg_caps_supports_feature_set`), hoy NO en todos hasta validar Mac2 en la GPU. |
+| `newTextureWithDescriptor:offset:bytesPerRow:` | Ya funcionaba en `MTLBuffer` normales; ahora también en buffers no-copy (imagen creada para memoria HOST_ALLOCATION). Si el driver pone otro pitch de fila, se rechaza con el pitch que pone. |
+| teselado | Rechazado con motivo: `drawPatches…`/`drawIndexedPatches…` (4 variantes) fallan el command buffer; una función de vértice post-teselado (`patchType`) rechaza el pipeline. `setTessellationFactorBuffer…`/`Scale:` son estado que Metal deja fijar sin dibujar parches: no fallan, se registran una vez en el log. |
+| ¿lo usa Angry Birds? | No en su ruta normal, con lo que se ha podido ver: los selectores de teselado están enlazados en UnityPlayer.dylib (código genérico del motor), pero la caché de shaders de una partida real (29-nov) tiene 47 funciones, 20 vertex y 27 fragment, ninguna post-teselado (sin metadata `air.patch` en `reflexion.json`) y ningún kernel, y el teselado de Unity en Metal necesita las dos cosas (un kernel que escribe los factores y una función de vértice de parche). Pendiente para cerrarlo del todo: buscar `[[patch(` / `patch_control_point` en los 72 MSL de `data.unity3d`, que siguen comprimidos con LZ4 dentro de cada Shader. Si apareciera en la ruta normal, el teselado real sobre el Vulkan propietario sería el paquete siguiente. |
+| rasterization rate maps | `supportsRasterizationRateMapWithLayerCount:` NO y `newRasterizationRateMapWithDescriptor:` nil con motivo: nunca existe un mapa, así que `copyParameterDataToBuffer:offset:`, `parameterBufferSizeAndAlign` y `physicalSizeForLayer:` no se alcanzan. |
+| sparse | `sparseTileSizeInBytes` 0 y tamaños de tile 0; `resourceStateCommandEncoder(WithDescriptor:)` nil y command buffer en error con motivo, así que `updateTextureMapping(s)` no se alcanzan. |
+| stage-in de cómputo | `setStageInRegion:` y `setStageInRegionWithIndirectBuffer:…` fallan el command buffer; un `stageInputDescriptor` con atributos rechaza el pipeline. |
+| `present` (MTLDrawable) | Sigue siendo de QuartzCore (el drawable de CAMetalLayer), no un método de NVGMetal: depende de P4 + NVGA. |
+
 ## Orden recomendado
 
 1. AIR→NVVM: miembros de `struct_type_info` también para `air.buffer` normales en la reflexión `arguments` (la
@@ -112,8 +131,8 @@ Métodos que el juego llama y que NVGMetal no define (o que solo rechazan). List
 2. P5 + P2: `MTLRenderPipelineReflection` real en `newRenderPipelineStateWithDescriptor:options:reflection:error:`.
 3. Compilar en CPU, por el compilador de NVIDIA, los 324 shaders de Asphalt y los 47 de Angry Birds (Mac o nube).
 4. P4 con NVGA ≥ A4 2b: `nvgmetal_present`, y luego Angry Birds de humo en K1.
-5. P3: fences en el render encoder. P6: `registryID` y `supportsFeatureSet:`. P2: rechazo explícito de teselado y
-   `renderCommandEncoder` del parallel encoder.
+5. Hecho en el paquete "Angry Birds": fences y contadores en el render encoder, `registryID`, `supportsFeatureSet:`,
+   rechazo explícito de teselado y el parallel encoder con `renderCommandEncoder`.
 6. P7 (PR #78): caché de pipelines por app, para que Asphalt no recompile 300 o más pipelines en cada arranque.
 
 ## Cómo se rehace

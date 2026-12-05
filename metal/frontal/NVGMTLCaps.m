@@ -64,4 +64,25 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 - (BOOL)supportsTextureSampleCount:(NSUInteger)n { return nvg_caps_supports_sample_count(nvg_device_caps(self.core), claims(), n); }
 - (BOOL)supportsBCTextureCompression { return nvg_caps_supports_bc(nvg_device_caps(self.core), claims()); }
 - (NSUInteger)maxBufferLength { return (NSUInteger)nvg_caps_max_buffer_length(nvg_device_caps(self.core)); }
+/* package Angry Birds: what Unity asks besides the families. MTLFeatureSet is deprecated but still asked: answered as
+ * the family or tier each macOS set became (nvg_caps_supports_feature_set), never more. */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"   /* MTLFeatureSet: deprecated since macOS 13, still asked */
+- (BOOL)supportsFeatureSet:(MTLFeatureSet)fs { return nvg_caps_supports_feature_set(nvg_device_caps(self.core), claims(), (int64_t)fs); }
+#pragma clang diagnostic pop
+/* no variable rate shading in nvg_render: no rasterization rate map is made (NVGMTLRender.m) */
+- (BOOL)supportsRasterizationRateMapWithLayerCount:(NSUInteger)n { (void)n; return NO; }
+/* sparse textures: none (no family that has them is claimed, resourceStateCommandEncoder is refused): no tile */
+- (NSUInteger)sparseTileSizeInBytes { return 0; }
+- (NSUInteger)sparseTileSizeInBytesForSparsePageSize:(MTLSparsePageSize)ps { (void)ps; return 0; }
+- (MTLSize)sparseTileSizeWithTextureType:(MTLTextureType)t pixelFormat:(MTLPixelFormat)f sampleCount:(NSUInteger)n
+{
+    (void)t; (void)f; (void)n;
+    return MTLSizeMake(0, 0, 0);
+}
+- (MTLSize)sparseTileSizeWithTextureType:(MTLTextureType)t pixelFormat:(MTLPixelFormat)f sampleCount:(NSUInteger)n sparsePageSize:(MTLSparsePageSize)ps
+{
+    (void)t; (void)f; (void)n; (void)ps;
+    return MTLSizeMake(0, 0, 0);
+}
 @end

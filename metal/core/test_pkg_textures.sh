@@ -14,7 +14,7 @@ fi
 src="$here/test_textures.c $here/nvg_texture.c $here/nvg_texture_blit.c $here/nvg_texture_fmt.c $here/nvg_sampler.c $here/nvg_heap.c
      $here/nvg_rules.c $here/nvg_sparse.c $here/nvg_device.c $here/nvg_queue.c $here/nvg_exec.c"
 # also against package "argumentos" (set 2 heap indices) when its nvg_args.c is in the tree
-[ -e "$here/nvg_args.c" ] && src="$src $here/nvg_args.c"
+[ -e "$here/nvg_args.c" ] && src="$src $here/nvg_args.c -DTEST_WITH_ARGS"
 # shellcheck disable=SC2086
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -pthread -fsanitize=address,undefined -fno-sanitize-recover=all \
     -fno-omit-frame-pointer -I"$root/include" -o "$out" $src -lvulkan
