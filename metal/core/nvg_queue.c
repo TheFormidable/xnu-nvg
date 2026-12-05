@@ -52,6 +52,7 @@ struct nvg_cb {
     int committed;                   /* written once by -commit (the caller's thread); read by it and under cq->mu */
     int run_prologue;                /* the submit thread's: run the prologue first */
     int settled;                     /* under pq->mu: completed handlers ran and the commit reference is dropped */
+    int taken;                       /* under pq->mu: the submit thread has it (its place in the queue is fixed) */
     struct handler *sched, *done;
     uint32_t nsched, ndone, capsched, capdone;
     struct nvg_hz *hz;               /* local tracker, created on first use */
@@ -569,6 +570,8 @@ static void *submit_main(void *arg)
         pq->kicked = 0;
         int lost = pq->lost, stop = pq->stop;
         uint64_t base = pq->submitted;
+        for (struct nvg_cb *t = nw; t; t = t->next_cb) t->taken = 1;
+        if (nw) pthread_cond_broadcast(&pq->state);
         pthread_mutex_unlock(&pq->mu);
         while (nw) { struct nvg_cb *nx = nw->next_cb; push(&held, &held_tail, nw); nw = nx; }
         if (!held) { if (stop) break; continue; }
@@ -1044,7 +1047,7 @@ struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
     atomic_store(&cb->refs, 1);
     cb->error = VK_SUCCESS;
     cb->value = cb->pvalue = 0;
-    cb->committed = cb->run_prologue = cb->settled = 0;
+    cb->committed = cb->run_prologue = cb->settled = cb->taken = 0;
     cb->next = cb->inbatch = 0;
     cb->split = cb->ready0 = 0;
     cb->ticks_ok = 0;
@@ -1249,6 +1252,13 @@ static void wait_for(struct nvg_cb *cb, int target)
     pthread_mutex_unlock(&pq->mu);
 }
 void nvg_cb_wait_scheduled(struct nvg_cb *cb) { wait_for(cb, NVG_CB_SCHEDULED); }
+void nvg_cb_wait_submitted(struct nvg_cb *cb)
+{
+    struct nvg_pq *pq = cb->cq->pq;
+    pthread_mutex_lock(&pq->mu);
+    while (!cb->taken && atomic_load(&cb->status) < NVG_CB_SCHEDULED) pthread_cond_wait(&pq->state, &pq->mu);
+    pthread_mutex_unlock(&pq->mu);
+}
 void nvg_cb_wait_completed(struct nvg_cb *cb) { wait_for(cb, NVG_CB_COMPLETED); }
 void nvg_cb_retain(struct nvg_cb *cb) { atomic_fetch_add(&cb->refs, 1); }
 void nvg_cb_release(struct nvg_cb *cb) { cb_unref(cb); }
