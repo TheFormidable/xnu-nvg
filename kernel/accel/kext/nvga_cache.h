@@ -17,6 +17,7 @@ struct nvga_cache_res {
     uint32_t plane;                 // the device cache's plane index
     uint32_t id;                    // the core plane's surface id while bound (nvga_surf.cpp side table), 0 otherwise
     uint64_t bytes, bpr;            // slot 62's answer: video memory bytes and bytes per row of the plane
+    uint64_t sys_off;               // P6: the plane's offset in the IOSurface's memory (getBackingLevelOffset)
     nvaccel_pageoff_copies copies;  // fork/nvaccel_pageoff_recheck.h: this resource's page-off copies
     uint64_t seen;                  // the IOSurface's CPU counters when NVGA last made its video memory current
     uint32_t seen_valid;
@@ -34,6 +35,9 @@ namespace nvgak {
 // The plane geometry NVGA registers (the IOSurface's own, page rounded within its memory): bytes, 0 when NVGA cannot
 // use the plane; *bpr its bytes per row. Takes no lock.
 uint64_t a4_plane_bytes(OSObject *surf, uint32_t plane, uint64_t *bpr);
+// P6: the plane's offset in the IOSurface's memory descriptor (what the family's system memory of the resource covers),
+// 0 when NVGA cannot use the plane. Takes no lock.
+uint64_t a4_plane_offset(OSObject *surf, uint32_t plane);
 // Under the family's lock: plane `plane` of `surf` registered in the core (NVGA's RM opened if needed), without
 // retaining the IOSurface, and bound to `res`: from now on the resource owns the plane's life. NVGA_ST_OK and *id.
 uint32_t a4_bind(NVGAccelerator *a, OSObject *surf, uint32_t plane, NVGAResource *res, uint32_t *id);
