@@ -45,6 +45,9 @@ static uint32_t r_sref(void *c, uint32_t cl, uint32_t o, uint32_t i, uint32_t *r
 static uint32_t r_sread(void *c, uint32_t r, uint64_t *v) { (void) c; *v = R.sem[r - 100]; return 0; }
 static void r_sunref(void *c, uint32_t r) { (void) c; say("rm_sem_unref:%u", r); }
 static uint32_t r_flip(void *c, uint32_t h, uint32_t m, const struct nvga_plane_desc *d) { (void) c; (void) h; (void) m; (void) d; return 0x56; }
+static struct { uint32_t arms, disarms, bad_ctx, ref; uint64_t value; } W;
+static uint32_t r_arm(void *c, uint32_t r, uint64_t v) { if (c != (void *) 0x1234) W.bad_ctx++; W.arms++; W.ref = r; W.value = v; return 0; }
+static void r_disarm(void *c, uint32_t r, uint64_t v) { if (c != (void *) 0x1234) W.bad_ctx++; W.disarms++; (void) r; (void) v; }
 static uint64_t r_now(void *c) { (void) c; return R.t; }
 static void r_log(void *c, const char *w, uint32_t s, uint32_t p, uint64_t a, uint64_t b)
 { (void) c; if (getenv("NVGA_TEST_LOG")) fprintf(stderr, "  log: %s (%u %u %llu %llu)\n", w, s, p, (unsigned long long) a, (unsigned long long) b); }
@@ -52,7 +55,8 @@ static void r_log(void *c, const char *w, uint32_t s, uint32_t p, uint64_t a, ui
 static const struct nvga_backend RMBE = {
     .ctx = (void *) 0x1234, .client = KCLIENT, .vram_alloc = r_alloc, .vram_free = r_free, .share = r_share,
     .client_of_task = r_owner, .fd_of_task = r_fd_owner, .export_fd = r_export, .copy = r_copy, .sem_ref = r_sref,
-    .sem_read = r_sread, .sem_unref = r_sunref, .sem_ref_fd = 0, .flip = r_flip, .now_ns = r_now, .log = r_log };
+    .sem_read = r_sread, .sem_unref = r_sunref, .sem_ref_fd = 0, .flip = r_flip, .now_ns = r_now, .log = r_log,
+    .sem_arm = r_arm, .sem_disarm = r_disarm };
 
 /* ---- NVGFramebuffer + NVKMS double ---- */
 struct kmem { int live; uint32_t h; uint64_t bytes; };
@@ -93,7 +97,7 @@ static struct nvga_backend BE;
 
 static void reset(void)
 {
-    memset(&R, 0, sizeof R); memset(&K, 0, sizeof K); memset(&P, 0, sizeof P); LOG[0] = 0;
+    memset(&R, 0, sizeof R); memset(&W, 0, sizeof W); memset(&K, 0, sizeof K); memset(&P, 0, sizeof P); LOG[0] = 0;
     R.t = 1000;
     K.head = (struct nvga_pres_head){ 0, 1920, 1080, 256, (1ull << NVGA_NVKMS_X8R8G8B8) | (1ull << NVGA_NVKMS_A8R8G8B8) | (1ull << NVGA_NVKMS_RF16GF16BF16AF16) };
     BE = RMBE;
@@ -356,9 +360,30 @@ static void test_invalidate(void)
     CHECK(P.stats.scan_allocs == 2 && R.allocs == 1);
 }
 
+/* The core's hold wake-ups (sem_arm/sem_disarm) reach the RM backend with the RM's ctx, not this layer's. */
+static void test_sem_arm_forwarded(void)
+{
+    reset();
+    nvga_plane_add(&G, 1, 0, TASK_WS, &D1080, 1);
+    grant(1);
+    struct nvga_hold_req h = { .op = NVGA_HOLD_OPEN, .surface = 1 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h);
+    struct nvga_hold_req a = { .op = NVGA_HOLD_ARM, .surface = 1, .hold = h.hold, .sem_client = WS_CLIENT, .sem_object = 7, .sem_index = 3, .value = 5 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a);
+    CHECK(a.status == NVGA_ST_OK);
+    CHECK(W.arms == 1 && W.ref == 107 && W.value == 5 && W.bad_ctx == 0);
+    CHECK(G.stats.holds_armed_callback == 1 && G.stats.holds_polled == 0);
+    R.sem[7] = 5; CHECK(nvga_ready(&G, 1, 0));
+    CHECK(W.disarms == 1 && W.bad_ctx == 0);
+    /* a backend without wake-ups keeps none: the core polls */
+    struct nvga_backend rm = RMBE; rm.sem_arm = 0; rm.sem_disarm = 0;
+    struct nvga_pres p2; memset(&p2, 0, sizeof p2);
+    nvga_pres_attach(&p2, &OPS, &rm);
+    CHECK(rm.sem_arm == 0 && rm.sem_disarm == 0);
+}
+
 int main(void)
 {
-    test_formats(); test_alloc_and_free(); test_flips(); test_flip_wait(); test_sem_shared(); test_invalidate();
+    test_formats(); test_sem_arm_forwarded(); test_alloc_and_free(); test_flips(); test_flip_wait(); test_sem_shared(); test_invalidate();
     printf("nvga present: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

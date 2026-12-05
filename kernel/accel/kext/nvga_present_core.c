@@ -291,6 +291,13 @@ static uint32_t fw_sem_read(void *c, uint32_t r, uint64_t *v) { return RM(c)->rm
 static uint64_t fw_now(void *c) { return RM(c)->rm.now_ns ? RM(c)->rm.now_ns(RM(c)->rm.ctx) : 0; }
 static void fw_log(void *c, const char *w, uint32_t s, uint32_t pl, uint64_t a, uint64_t b)
 { if (RM(c)->rm.log) RM(c)->rm.log(RM(c)->rm.ctx, w, s, pl, a, b); }
+static uint32_t fw_sem_arm(void *c, uint32_t r, uint64_t v) { return RM(c)->rm.sem_arm(RM(c)->rm.ctx, r, v); }
+static void fw_sem_disarm(void *c, uint32_t r, uint64_t v) { RM(c)->rm.sem_disarm(RM(c)->rm.ctx, r, v); }
+
+/* Every entry of struct nvga_backend that takes ctx must be forwarded below (or replaced by this layer): be->ctx is
+ * this layer's from here on. A new entry changes the size and stops the build here until it is. */
+_Static_assert(sizeof(struct nvga_backend) == sizeof(void *) * 20,
+               "struct nvga_backend changed: forward its new entries in nvga_pres_attach");
 
 void nvga_pres_attach(struct nvga_pres *p, const struct nvga_pres_ops *ops, struct nvga_backend *be)
 {
@@ -306,6 +313,8 @@ void nvga_pres_attach(struct nvga_pres *p, const struct nvga_pres_ops *ops, stru
     be->sem_read = fw_sem_read;
     be->now_ns = p->rm.now_ns ? fw_now : 0;
     be->log = p->rm.log ? fw_log : 0;
+    be->sem_arm = p->rm.sem_arm ? fw_sem_arm : 0;
+    be->sem_disarm = p->rm.sem_disarm ? fw_sem_disarm : 0;
     be->vram_alloc_plane = pres_vram_alloc_plane;
     be->vram_free = pres_vram_free;
     be->flip = pres_flip;
