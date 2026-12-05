@@ -27,10 +27,12 @@
  *             sampled sRGB and BGRA order), ws-size (BGRA8, RGBA16Float, Depth32Float Private from 64 to 8192 and 5K/6K:
  *             64x64 tiles at the corners and centre), ws-linear (BGRA8 over a buffer), ws-mip (generateMipmaps),
  *             ws-smp (nearest/linear, clamp, mip filters, anisotropy 1), ws-ios (BGRA, RGhA, l10r, L008, 2C08, 420v
- *             planes -> Private copy), ws-perf
+ *             planes -> Private copy), ws-req (the driver's linear image requirements for IOSurface planes:
+ *             size and row pitch per format, width, height and pitch alignment, printed; NVGMetal's diagnostic
+ *             NVGMTLLinearRequirementsReport), ws-perf
  *             (replaceRegion / getBytes times, printed only)
  * --only runs the sections named (cpu refuse blit ds d32 view bc sample sample-ng fstore-buf read-array read-3d rw rw-ng
- * rw-buf store store-ng size linear heap ws-fmt ws-view ws-size ws-linear ws-mip ws-smp ws-ios ws-perf) and prints SKIP for every other one; only their pipelines are made.
+ * rw-buf store store-ng size linear heap ws-fmt ws-view ws-size ws-linear ws-mip ws-smp ws-ios ws-perf ws-req) and prints SKIP for every other one; only their pipelines are made.
  * read-array and read-3d also run cpu-2darr / cpu-3d, which write what they read.
  * Last line: NVGMETAL_TEXTURES PASS n/n, or FAIL. Capability answers (supportsBCTextureCompression,
  * readWriteTextureSupport, ...) flip only after this passes on the GPU. GPU work: run only in a GPU window. */
@@ -38,6 +40,7 @@
 #import <Metal/Metal.h>
 #import <IOKit/IOKitLib.h>
 #import <IOSurface/IOSurface.h>
+#include <dlfcn.h>
 
 static int checks, failed;
 static void check(int ok, NSString *what)
@@ -99,7 +102,7 @@ static BOOL section(NSString *n)
     printf("%-10s SKIP (--only)\n", n.UTF8String);
     return NO;
 }
-static NSString *const kSections = @"cpu,refuse,blit,ds,d32,view,bc,sample,sample-ng,fstore-buf,read-array,read-3d,rw,rw-ng,rw-buf,store,store-ng,size,linear,heap,ws-fmt,ws-view,ws-size,ws-linear,ws-mip,ws-smp,ws-ios,ws-perf";
+static NSString *const kSections = @"cpu,refuse,blit,ds,d32,view,bc,sample,sample-ng,fstore-buf,read-array,read-3d,rw,rw-ng,rw-buf,store,store-ng,size,linear,heap,ws-fmt,ws-view,ws-size,ws-linear,ws-mip,ws-smp,ws-ios,ws-perf,ws-req";
 
 static id<MTLComputePipelineState> mkpipe(id<MTLDevice> d, id<MTLLibrary> lib, NSString *n)
 {
@@ -135,6 +138,7 @@ static BOOL near_rgba(uint32_t got, uint32_t want, uint32_t tol)
     return YES;
 }
 
+static const char *g_bundle_exec;   /* NVGMetal's executable, for ws-req's dlsym */
 static void ws_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLLibrary> lib)
 {
     const MTLTextureUsage CA = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget | MTLTextureUsagePixelFormatView;
@@ -420,6 +424,15 @@ static void ws_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLLibrary> l
             CFRelease(sf);
         }
     }
+    /* ws-req: NVGMetal's own report of the driver's linear requirements (no GPU work; printed, not checked) */
+    if (section(@"ws-req")) {
+        void *h = g_bundle_exec ? dlopen(g_bundle_exec, RTLD_LAZY | RTLD_NOLOAD) : NULL;   /* the bundle is loaded RTLD_LOCAL */
+        NSString *(*report)(id<MTLDevice>) = h ? (NSString *(*)(id<MTLDevice>))dlsym(h, "NVGMTLLinearRequirementsReport") : NULL;
+        check(report != NULL, @"ws-req: NVGMetal has no NVGMTLLinearRequirementsReport");
+        NSString *r = report ? report(d) : nil;
+        if (r) printf("%s", r.UTF8String);
+        else printf("ws-req    no report\n");
+    }
     /* ws-perf: replaceRegion of 256x256 and getBytes of 1920x1080 BGRA8 (Shared), mean times; printed, not checked */
     if (section(@"ws-perf")) {
         id<MTLTexture> t = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatBGRA8Unorm, 1920, 1080, 1, 1, 1, CA, MTLStorageModeShared)];
@@ -463,6 +476,7 @@ int main(int argc, char **argv)
         NSBundle *b = [NSBundle bundleWithPath:@(pos[0])];
         NSError *err = nil;
         if (!b || ![b loadAndReturnError:&err]) { printf("NVGMETAL_TEXTURES FAIL bundle: %s\n", err.localizedDescription.UTF8String); return 1; }
+        g_bundle_exec = strdup(b.executablePath.fileSystemRepresentation);
         io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(svc_name));
         if (!svc) { printf("NVGMETAL_TEXTURES FAIL no %s service\n", svc_name); return 1; }
         id<MTLDevice> d = [[b.principalClass alloc] performSelector:@selector(initWithAcceleratorPort:) withObject:(__bridge id)(void *)(uintptr_t)svc];
