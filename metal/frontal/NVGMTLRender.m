@@ -162,6 +162,12 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
 
     NVGMTLRenderPipelineState *p = [NVGMTLRenderPipelineState new];
     p->_device = device; p->_label = label; p->_vertex = vf; p->_fragment = ff; p->_icb = d.supportIndirectCommandBuffers;
+    /* the stages' constexpr samplers (package "texturas"): one that Vulkan cannot express refuses the pipeline */
+    NSError *se = nil;
+    if (!NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_VERTEX, device, vf, &se) || !NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_FRAGMENT, device, ff, &se)) {
+        if (error) *error = pipe_error(label, @"%@", se.localizedDescription);
+        return nil;
+    }
     struct render_src *k = &p->_src;
     k->shader = device.shaderCompiler; k->s3 = device.s3;
     k->vair = vf.air.bytes; k->vair_len = vf.air.length;
@@ -460,6 +466,8 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
 {
     [_cb keep:state];
     nvg_render_set_pipeline(_c, state ? ((NVGMTLRenderPipelineState *)state).core : NULL);
+    NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_VERTEX, state);
+    NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_FRAGMENT, state);
 }
 - (void)setDepthStencilState:(id<MTLDepthStencilState>)state
 {
