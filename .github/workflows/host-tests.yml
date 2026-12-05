@@ -19,6 +19,7 @@ jobs:
           git -C /tmp/ogkm620 sparse-checkout set src/common/sdk/nvidia/inc src/common/inc kernel-open/common/inc \
             src/nvidia/arch/nvalloc/unix/include src/common/shared/inc src/nvidia/interface
       - run: sh kernel/accel/rm/host/run_rm_host.sh /tmp/ogkm620
+      - run: sh kernel/accel/host/ctl/run_ctl_host.sh /tmp/ogkm620
       - run: python3 nvprovk.py --host-only --output /tmp/host.json
       - run: bash -n native/build.sh
 

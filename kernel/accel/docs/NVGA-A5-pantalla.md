@@ -207,4 +207,10 @@ instalación en el auxKC solo con sudo de Isaac, a través del coordinador.
    entrar, y mirar `pipe-transactions` y `nvgfb-flips` (si WindowServer usa NVGADisplayPipe); `sudo nvga_ctl present off`
    y otro cierre de sesión lo devuelven.
 
+Desde el 15.º K1, el paso 5 puede ir dentro de `sudo nvga_ctl all` (flip es la última etapa, con `--frames 240` por
+defecto, porque quita la pantalla a WindowServer unos segundos); si una etapa anterior deja un Xid, flip no corre. El
+paso 6 sigue aparte (`sudo nvga_ctl flip 2000`). La ruta de flip contra el núcleo (scan-out por `vram_alloc_plane`,
+`nvga_present_submit`, holds liberados por el semáforo, vuelta con superficie 0 y memoria olvidada al soltar las
+IOSurfaces) se prueba en el host con `host/ctl/run_ctl_host.sh`, con una pantalla falsa que engancha un flip cada 4 ms.
+
 Nota: el mensaje de un commit anterior decía "156/156" para el núcleo; era una errata, el núcleo da 160/160.
