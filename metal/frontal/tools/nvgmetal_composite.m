@@ -104,11 +104,6 @@ static int readback(id<MTLCommandQueue> q, id<MTLTexture> t, const struct cfmt *
     if (raw) *raw = [NSData dataWithBytes:p length:row * H];
     return 1;
 }
-static int near4(const float *a, const float *b, float tol)
-{
-    for (int k = 0; k < 4; k++) if (!(fabsf(a[k] - b[k]) <= tol)) return 0;
-    return 1;
-}
 /* what the format holds of want: unorm targets clamp and round (BGR10A2's alpha has 2 bits), float ones do neither */
 static void quantize(const struct cfmt *f, const float *want, float *q)
 {
@@ -118,7 +113,22 @@ static void quantize(const struct cfmt *f, const float *want, float *q)
         q[k] = steps ? roundf(v * steps) / steps : v;
     }
 }
-static int px_ok(const struct cfmt *f, int x, int y, const float *want) { float q[4]; quantize(f, want, q); return near4(PX[y * W + x], q, f->tol); }
+/* the rounded value, or the other neighbour step: Vulkan and Metal round to nearest but allow either of the two (15th K1:
+ * the RTX 5050 stores BGR10A2's 2-bit alpha 0.5 as 1/3, lavapipe as 2/3) */
+static int px_ok(const struct cfmt *f, int x, int y, const float *want)
+{
+    const float *g = PX[y * W + x];
+    float q[4];
+    quantize(f, want, q);
+    for (int k = 0; k < 4; k++) {
+        float steps = f->f == MTLPixelFormatBGR10A2Unorm ? (k == 3 ? 3.f : 1023.f) : f->f == MTLPixelFormatBGRA8Unorm ? 255.f : 0;
+        float v = steps && want[k] > 1 ? 1 : steps && want[k] < 0 ? 0 : want[k];
+        if (fabsf(g[k] - q[k]) <= f->tol) continue;
+        if (steps && (fabsf(g[k] - floorf(v * steps) / steps) <= f->tol || fabsf(g[k] - ceilf(v * steps) / steps) <= f->tol)) continue;
+        return 0;
+    }
+    return 1;
+}
 static void cpx(const struct cfmt *f, NSString *where, int x, int y, const float *want, const char *what)
 {
     checks++;
