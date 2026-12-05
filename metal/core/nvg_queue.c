@@ -49,7 +49,8 @@ struct nvg_cb {
     uint64_t value;                  /* logical timeline value */
     uint64_t pvalue;                 /* physical timeline value */
     atomic_int refs;
-    int committed;
+    int committed;                   /* written once by -commit (the caller's thread); read by it and under cq->mu */
+    int run_prologue;                /* the submit thread's: run the prologue first */
     struct handler *sched, *done;
     uint32_t nsched, ndone, capsched, capdone;
     struct nvg_hz *hz;               /* local tracker, created on first use */
@@ -577,7 +578,7 @@ static void *submit_main(void *arg)
                     if (p == 0 && !cb->ready0) {
                         int pro = prepare(pq, cb);
                         if (cb->prep != VK_SUCCESS) break;
-                        cb->committed = pro ? 2 : 1;          /* 2: run the prologue first */
+                        cb->run_prologue = pro;
                         cb->ready0 = 1;
                     }
                     if (growz((void **)&s.e, &s.cape, s.ne, sizeof *s.e)) break;
@@ -632,7 +633,7 @@ static void *submit_main(void *arg)
                             pq->timeline, cb->pvalue, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0 };
                     }
                     VkCommandBufferSubmitInfo *c = &s.cbis[kc];
-                    if (s.e[i].part == 0 && cb->committed == 2)
+                    if (s.e[i].part == 0 && cb->run_prologue)
                         s.cbis[kc++] = (VkCommandBufferSubmitInfo){ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, NULL,
                                                                     cb->prologue, 0 };
                     s.cbis[kc++] = (VkCommandBufferSubmitInfo){ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, NULL, pt->vk, 0 };
@@ -1003,7 +1004,7 @@ struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
     atomic_store(&cb->refs, 1);
     cb->error = VK_SUCCESS;
     cb->value = cb->pvalue = 0;
-    cb->committed = 0;
+    cb->committed = cb->run_prologue = 0;
     cb->next = cb->inbatch = 0;
     cb->split = cb->ready0 = 0;
     cb->ticks_ok = 0;

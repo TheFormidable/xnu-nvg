@@ -4,6 +4,7 @@
 #include "vfd.h"
 #include "blackwell_packet.h"
 #include "../include/rmt_abi.h"
+#include "../kernel/accel/include/nvga_abi.h"
 #include <errno.h>
 #include <pthread.h>
 #include <string.h>
@@ -86,12 +87,44 @@ static int native_va_dup(void *ctx,uintptr_t cookie,struct nvg_dup55 *arg){
     if(rm_escape(cookie,0x34,arg,&response,sizeof(response)))return 5;
     *arg=response;return 0;
 }
+/* Under NVGRM (xnvg-v1) the surface share is NVGAccelerator's (kernel/accel/include/nvga_abi.h): NVGA_SEL_SURF_GRANT
+ * and NVGA_SEL_SURF_DIRTY take NVRMSurfShareEsc v2's 40-byte record unchanged (GRANT = the fork's SURF_VRAM). One
+ * NVGA_UC_CONTROL per process, opened on first use on the NVGAccelerator service and kept: closing it revokes the
+ * task's grants. Refused (95) when there is no NVGAccelerator; nothing falls back to another path. */
+_Static_assert(sizeof(struct nvga_surf_share)==sizeof(struct nvg_surf_share)&&
+               offsetof(struct nvga_surf_share,size)==offsetof(struct nvg_surf_share,size)&&
+               offsetof(struct nvga_surf_share,block)==offsetof(struct nvg_surf_share,block)&&
+               NVGA_SURF_SHARE_VERSION==NVG_SURF_SHARE_VERSION,"NVGA's surface record is NVRMSurfShareEsc v2");
+static pthread_mutex_t nvga_mu=PTHREAD_MUTEX_INITIALIZER;
+static io_connect_t nvga_conn;
+static int nvga_tried;
+static int nvga_surf_share(uint32_t escape,struct nvg_surf_share *arg){
+    pthread_mutex_lock(&nvga_mu);
+    if(!nvga_tried){
+        nvga_tried=1;
+        io_service_t s=IOServiceGetMatchingService(kIOMainPortDefault,IOServiceMatching("NVGAccelerator"));
+        if(s){if(IOServiceOpen(s,mach_task_self(),NVGA_UC_CONTROL,&nvga_conn)!=KERN_SUCCESS)nvga_conn=0;IOObjectRelease(s);}
+    }
+    io_connect_t c=nvga_conn;
+    pthread_mutex_unlock(&nvga_mu);
+    if(!c)return 95;
+    struct nvg_surf_share response={.status=UINT32_MAX};
+    size_t length=sizeof(response);
+    kern_return_t kr=IOConnectCallStructMethod(c,escape==NVG_ESC_SURF_VRAM?NVGA_SEL_SURF_GRANT:NVGA_SEL_SURF_DIRTY,
+        arg,sizeof(*arg),&response,&length);
+    if(kr!=KERN_SUCCESS||length!=sizeof(response)){
+        pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;
+        pthread_mutex_unlock(&diagnostic);return 5;
+    }
+    *arg=response;return 0;
+}
 /* NVRM's surface share escapes (rm_root.h): only SURF_VRAM and SURF_DIRTY, the struct as VFD built it. */
 static int native_surf_share(void *ctx,uintptr_t cookie,uint32_t escape,struct nvg_surf_share *arg){
     (void)ctx;
-    if(rmt!=&rmt_fable_v0)return 95;   /* R9 exists only in the fork's kext */
     if(escape!=NVG_ESC_SURF_VRAM&&escape!=NVG_ESC_SURF_DIRTY)return 95;
     if(arg->version!=NVG_SURF_SHARE_VERSION)return 22;
+    if(rmt==&rmt_xnvg_v1)return nvga_surf_share(escape,arg);
+    if(rmt!=&rmt_fable_v0)return 95;   /* R9 of the fork's kext, or NVGAccelerator's surfaces under NVGRM */
     const uint64_t command=escape;
     struct nvg_surf_share response={.status=UINT32_MAX};
     size_t length=sizeof(response);
