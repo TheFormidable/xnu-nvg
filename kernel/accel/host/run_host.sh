@@ -81,3 +81,9 @@ $CC $FLAGS -fsanitize=thread -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga
 # utilization ring and its age, VRAM, keys withdrawn instead of made up
 $CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_fam_perf_core.c" "$A/host/test_nvga_fam_perf.c" -o "$O/test_nvga_fam_perf"
 "$O/test_nvga_fam_perf"
+# A8 (spec 08 §1-§3): late registration of framebuffers (kext/nvga_fam_fbreg_core.c): the head table, the walk and its
+# stops, giving the count back after a NULL pipe, the arming levels; the header also as C++, as the kext includes it
+$CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_fam_fbreg_core.c" "$A/host/test_nvga_fam_fbreg.c" -o "$O/test_nvga_fam_fbreg"
+"$O/test_nvga_fam_fbreg"
+printf '#include "nvga_fam_fbreg_core.h"\nint main(void) { return 0; }\n' > "$O/fbreg_core.cpp"
+${CXX:-clang++} -std=c++17 -Wall -Wextra -Werror -Wconversion -I "$A/kext" -fsyntax-only "$O/fbreg_core.cpp"

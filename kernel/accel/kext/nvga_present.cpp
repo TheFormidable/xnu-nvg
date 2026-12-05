@@ -18,6 +18,7 @@
 //  - Nothing is published (IOAccelDisplayPipeCapabilities) until armed, and arming waits for `nvga_ctl flip` on the
 //    card (D-A8). Nothing here is declared working until it ran there.
 #include "NVGAccelerator.h"
+#include "nvga_fam.h"   // A8: late framebuffer registration and enableAccelerator (nvga_fam_fbreg.cpp)
 #include <IOKit/IOLib.h>
 #include <IOKit/IOLocks.h>
 #include <IOKit/IOWorkLoop.h>
@@ -1089,6 +1090,7 @@ nvga_ret_t NVGADisplayMachine::displayModeDidChange()   // slot 270: the head's 
 {
     NVGA_SLOT("NVGADisplayMachine::displayModeDidChange");
     ps_kick();
+    nvgak::fbreg_enable("displayModeDidChange");   // A8 (spec 08 §3): enableAccelerator on every mode change
     return 1;
 }
 
@@ -1316,6 +1318,8 @@ static IOReturn ps_set_dict(NVGAccelerator *a, OSDictionary *dict)
             return kIOReturnBadArgument;
         IOLog("NVGA: P8: RGB10A2 = FourCC 0x%08x\n", fc);
     }
+    if (OSObject *level = dict->getObject("fbreg"))   // A8 (spec 08 §2): arming level 1..4 (nvga_fam_fbreg.cpp)
+        return nvgak::fbreg_set_property(a, level);
     OSBoolean *arm = OSDynamicCast(OSBoolean, dict->getObject("armed"));
     if (arm)
         return nvgak::present_set_property(a, arm);
@@ -1368,6 +1372,8 @@ IOReturn nvgak::present_set_property(NVGAccelerator *a, OSObject *value)
           g_ps.have_table ? "sí" : "no", who, proc_selfpid(), changed ? "" : ", ya lo estaba");
     g_ps.published_ns = 0;   // the next pass publishes who
     ps_kick();
+    if (g_ps.armed)   // A8 (spec 08 §2): NVGA's arming is level 3's scan-out gate; registration and mode change follow
+        nvgak::fbreg_present_armed(a);
     return kIOReturnSuccess;
 }
 

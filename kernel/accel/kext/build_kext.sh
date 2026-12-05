@@ -22,7 +22,7 @@ PATH=/usr/bin:/bin:/usr/sbin:/sbin
 T=$(cd "${1:?OGKM_TREE}" && pwd) || exit 2
 mkdir -p "${2:?OUT_DIR}" && O=$(cd "$2" && pwd) || exit 2
 X=$(cd "$(dirname "$0")" && pwd); A=$(cd "$X/.." && pwd)
-ID=com.theformidable.xnu-nvg.NVGAccelerator; VER=0.5.4
+ID=com.theformidable.xnu-nvg.NVGAccelerator; VER=0.5.5
 LOG=$O/build.log; SUM=$O/nvga-a3m-build.txt
 : > "$LOG"; : > "$SUM"
 say() { echo "$*" | tee -a "$SUM"; }
@@ -56,10 +56,10 @@ rm -rf "$O/obj"; mkdir -p "$O/obj"
 "${CXX[@]}" "${NV[@]}" -c "$X/nvga_present.cpp" -o "$O/obj/nvga_present.o" >> "$LOG" 2>&1 || die "nvga_present.cpp (build.log)"
 "${CXX[@]}" -c "$X/nvga_event.cpp" -o "$O/obj/nvga_event.o" >> "$LOG" 2>&1 || die "nvga_event.cpp (build.log)"
 # A8 (docs/NVGA-A8-sala-limpia.md): the clean-room pieces, pure C cores and their kext layers
-for c in nvga_fam_pixconv nvga_fam_geom nvga_fam_rmc nvga_fam_perf_core; do
+for c in nvga_fam_pixconv nvga_fam_geom nvga_fam_rmc nvga_fam_perf_core nvga_fam_fbreg_core; do
   "${KCC[@]}" -std=gnu11 "${INC[@]}" -c "$X/$c.c" -o "$O/obj/$c.o" >> "$LOG" 2>&1 || die "$c.c (build.log)"
 done
-for c in nvga_fam_ctx nvga_fam_rmc_kext nvga_fam_perf; do
+for c in nvga_fam_ctx nvga_fam_rmc_kext nvga_fam_perf nvga_fam_fbreg; do
   "${CXX[@]}" -c "$X/$c.cpp" -o "$O/obj/$c.o" >> "$LOG" 2>&1 || die "$c.cpp (build.log)"
 done
 cat > "$O/kmod_info.c" <<EOC
