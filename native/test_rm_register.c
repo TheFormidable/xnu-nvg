@@ -95,6 +95,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     if(a->cls==NVG_RM_COPY||a->cls==NVG_RM_2D||a->cls==NVG_RM_3D||a->cls==NVG_RM_COMPUTE||a->cls==0x9072u||a->cls==0xcd40u){
         assert(a->root==0x1234&&a->parent==0xbee04000u);
         if(a->cls==NVG_RM_3D){uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==16&&p[0]==2&&!p[1]&&p[2]==16&&!p[3]);p[3]=0x12;}
+        else if(a->cls==NVG_RM_COMPUTE&&a->params){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==16&&!p[0]&&!p[1]&&p[2]==0xbd932a20u&&p[3]==0x7ff7);}   /* libcuda's, unchanged */
         else if(a->cls==0x9072u){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==12&&p[0]==1&&!p[1]&&!p[2]);}
         else assert(!a->params&&!a->size);
         a->object=0xbee10000u+a->cls;engine_allocs++;a->status=0;return 0;
@@ -2362,6 +2363,13 @@ int main(void){
                         assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&early)&&!early.status&&engine_allocs==ea+1);
                         struct nvg_rm_free ef1={.root=oroot.object,.parent=channel_a.object,.object=early.object};
                         assert(!nvg_guest_root_free(oc,&ef1)&&!ef1.status&&engine_frees==ef+1);
+                        /* libcuda's form: version 0, flags 0, stack bytes in size/caps, sent and returned as they are */
+                        uint32_t lp[4]={0,0,0xbd932a20u,0x7ff7};struct nvg_rm_alloc64 lc={.root=oroot.object,.parent=channel_a.object,.object=0xfade12f1,.cls=NVG_RM_COMPUTE,.params=(uintptr_t)lp};
+                        lp[0]=1;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&lc)==-1&&*e==95);lp[0]=0;
+                        lp[1]=4;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&lc)==-1&&*e==95);lp[1]=0;
+                        assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&lc)&&!lc.status&&!lp[0]&&!lp[1]&&lp[2]==0xbd932a20u&&lp[3]==0x7ff7);
+                        struct nvg_rm_free ef2={.root=oroot.object,.parent=channel_a.object,.object=lc.object};
+                        assert(!nvg_guest_root_free(oc,&ef2)&&!ef2.status);
                         engine_allocs=ea;engine_frees=ef;   /* the counts below are the bound channel's */
                     }
                 }

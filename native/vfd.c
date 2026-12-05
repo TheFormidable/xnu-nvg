@@ -2944,8 +2944,14 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
              * Native RM validates the actual head and active display mask.
              * Allocation only; no display modesetting controls. */
             if(p[0]>=32||p[2])return 95;
-        }else if(p[0]!=2||p[1]||p[2]!=16||p[3])return 95;
+        }else if(!(p[0]==2&&!p[1]&&p[2]==16&&!p[3])&&!(arg->cls==NVG_RM_COMPUTE&&!p[0]&&!p[1])){
+            fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=gr_params\n",arg->cls,arg->parent);return 95;
+        }
     }else if(size||arg->cls==0x9072u)return 95;
+    /* libcuda's compute object (k1cuctx18): NV_GR_ALLOCATION_PARAMETERS with version 0 and flags 0, and whatever its stack
+     * held in size and caps. kgrobjConstruct does not read them; they reach the GSP in the alloc RPC as on Linux, where
+     * RM copies the class's 16 bytes in and back out unchanged. So they go as they are and RM's 16 bytes come back. */
+    const int gr_unversioned=size==16&&arg->cls==NVG_RM_COMPUTE&&!p[0]&&!p[1];
     unsigned k=0;while(k<DISCOVERY_ENGINE_MAX&&c->engines[k].native)k++;
     if(k==DISCOVERY_ENGINE_MAX)return 28;
     struct nvg_rm_alloc q={.root=r->handle,.parent=c->native,.cls=arg->cls,.params=size?(uintptr_t)p:0,.size=size,.status=UINT32_MAX};
@@ -2954,8 +2960,8 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
        q.size!=size||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc)o->root_uncertain=1;
     else{if(!q.status)c->engines[k]=(struct discovery_engine){.guest=arg->object,.native=q.object,.cls=arg->cls};arg->status=q.status;
-        if(!q.status&&size==16){uint32_t result[4]={2,0,16,p[3]};rc=caps_copyout(arg->params,result,sizeof(result));}}
-    fprintf(stderr,"NVG_ICD_ENGINE_NATIVE class=0x%x rc=%d status=0x%x\n",arg->cls,rc,q.status);
+        if(!q.status&&size==16){uint32_t result[4]={2,0,16,p[3]};rc=caps_copyout(arg->params,gr_unversioned?p:result,sizeof(result));}}
+    fprintf(stderr,"NVG_ICD_ENGINE_NATIVE class=0x%x rc=%d status=0x%x%s\n",arg->cls,rc,q.status,gr_unversioned?" gr_params=unversioned":"");
     return rc;
 }
 static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
