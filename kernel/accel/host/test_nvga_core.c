@@ -446,10 +446,115 @@ static void test_present_a5(void)
     CHECK(F.sem_unrefs == before + 1 && G.heads[0].q[0].state == NVGA_TX_FREE);
 }
 
+/* A4 (D-A12): holds ask the backend for a wake-up (sem_arm) and take it back (sem_disarm) before the reference goes,
+ * also when the reference is lent to a flip. Events: 'A' arm, 'D' disarm, 'U' unref, with the sem_ref. */
+static struct { uint32_t ev[64], n, refuse_arm; uint64_t val[64]; } W;
+static void w_ev(uint32_t kind, uint32_t r, uint64_t v) { if (W.n < 64) { W.val[W.n] = v; W.ev[W.n++] = kind << 24 | r; } }
+static uint32_t w_arm(void *c, uint32_t r, uint64_t v) { (void)c; if (W.refuse_arm) return 0x56; w_ev('A', r, v); return 0; }
+static void w_disarm(void *c, uint32_t r, uint64_t v) { (void)c; w_ev('D', r, v); }
+static void w_unref(void *c, uint32_t r) { f_sunref(c, r); w_ev('U', r, 0); }
+static int w_seq(const char *kinds, const uint32_t *refs)
+{
+    uint32_t i = 0;
+    for (; kinds[i]; i++) if (i >= W.n || W.ev[i] != ((uint32_t) kinds[i] << 24 | refs[i])) return 0;
+    return i == W.n;
+}
+static void test_hold_wakeups(void)
+{
+    /* no sem_arm in the backend: holds are polled, as before */
+    reset(1ull << 30);
+    nvga_plane_add(&G, 4, 0, TASK_APP, &D1080, 0x5000);
+    struct nvga_surf_share r = share_req(4, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r);
+    struct nvga_hold_req h = { .op = NVGA_HOLD_OPEN, .surface = 4 }; nvga_hold(&G, TASK_APP, APP_CLIENT, &h);
+    struct nvga_hold_req a = { .op = NVGA_HOLD_ARM, .surface = 4, .hold = h.hold, .sem_client = APP_CLIENT, .sem_object = 1, .sem_index = 2, .value = 10 };
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &a);
+    CHECK(a.status == NVGA_ST_OK && G.stats.holds_polled == 1 && G.stats.holds_armed_callback == 0);
+    F.sem[2] = 10; CHECK(nvga_ready(&G, 4, 0) && F.sem_unrefs == 1);
+
+    struct nvga_backend bw = BE;
+    bw.sem_arm = w_arm; bw.sem_disarm = w_disarm; bw.sem_unref = w_unref;
+    bw.vram_alloc_plane = f_alloc_plane; bw.flip_wait = f_flip_wait;
+    memset(&W, 0, sizeof W); memset(&F, 0, sizeof F); F.t = 1000; nvga_init(&G, &bw, T, 16, 1ull << 30);
+    nvga_plane_add(&G, 4, 0, TASK_APP, &D1080, 0x5000);
+    r = share_req(4, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r);
+
+    /* ARM: armed at its value; reached: disarmed, then unreferenced */
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 4 }; nvga_hold(&G, TASK_APP, APP_CLIENT, &h);
+    a = (struct nvga_hold_req){ .op = NVGA_HOLD_ARM, .surface = 4, .hold = h.hold, .sem_client = APP_CLIENT, .sem_object = 1, .sem_index = 2, .value = 10 };
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &a);
+    CHECK(a.status == NVGA_ST_OK && W.n == 1 && W.val[0] == 10 && G.stats.holds_armed_callback == 1);
+    F.sem[2] = 9; CHECK(!nvga_ready(&G, 4, 0) && W.n == 1);          /* the wake-up says when to look, not more   */
+    F.sem[2] = 10; CHECK(nvga_ready(&G, 4, 0));
+    { static const uint32_t s[] = { 3, 3, 3 }; CHECK(w_seq("ADU", s) && W.val[1] == 10); }
+
+    /* ARM_FD: the same; CANCEL disarms too */
+    memset(&W, 0, sizeof W);
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 4 }; nvga_hold(&G, TASK_APP, APP_CLIENT, &h);
+    a = (struct nvga_hold_req){ .op = NVGA_HOLD_ARM_FD, .surface = 4, .hold = h.hold, .sem_client = 5, .sem_index = 4, .value = 20 };
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &a); CHECK(a.status == NVGA_ST_OK);
+    h.op = NVGA_HOLD_CANCEL; nvga_hold(&G, TASK_APP, APP_CLIENT, &h); CHECK(h.status == NVGA_ST_OK);
+    { static const uint32_t s[] = { 5, 5, 5 }; CHECK(w_seq("ADU", s) && W.val[0] == 20 && W.val[1] == 20); }
+
+    /* the backend cannot arm (reached already, no free waiter): polled, and nothing to disarm */
+    memset(&W, 0, sizeof W); W.refuse_arm = 1;
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 4 }; nvga_hold(&G, TASK_APP, APP_CLIENT, &h);
+    a = (struct nvga_hold_req){ .op = NVGA_HOLD_ARM, .surface = 4, .hold = h.hold, .sem_client = APP_CLIENT, .sem_object = 1, .sem_index = 6, .value = 1 };
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &a); CHECK(a.status == NVGA_ST_OK && G.stats.holds_polled == 1);
+    F.sem[6] = 1; CHECK(nvga_ready(&G, 4, 0));
+    { static const uint32_t s[] = { 7 }; CHECK(w_seq("U", s)); }
+    W.refuse_arm = 0;
+
+    /* armed and never reached: the timeout disarms; the writer's process going disarms */
+    memset(&W, 0, sizeof W);
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 4 }; nvga_hold(&G, TASK_APP, APP_CLIENT, &h);
+    a = (struct nvga_hold_req){ .op = NVGA_HOLD_ARM, .surface = 4, .hold = h.hold, .sem_client = APP_CLIENT, .sem_object = 1, .sem_index = 8, .value = 4 };
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &a);
+    F.t += NVGA_HOLD_ARMED_TIMEOUT_NS + 1; CHECK(nvga_ready(&G, 4, 0) && G.stats.holds_timed_out == 1);
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 4 }; nvga_hold(&G, TASK_APP, APP_CLIENT, &h);
+    a.hold = h.hold; a.sem_index = 9; nvga_hold(&G, TASK_APP, APP_CLIENT, &a);
+    nvga_task_gone(&G, TASK_APP);
+    { static const uint32_t s[] = { 9, 9, 9, 10, 10, 10 }; CHECK(w_seq("ADUADU", s)); }
+    CHECK(G.stats.holds_armed_callback == 4);
+
+    /* lent to a flip_wait flip: the hold's waiter goes when the hold ends, the flip drops the reference later */
+    memset(&W, 0, sizeof W);
+    nvga_plane_add(&G, 1, 0, TASK_WS, &D1080, 1);
+    r = share_req(1, 0, WS_CLIENT, D1080.bytes); nvga_grant(&G, TASK_WS, 1, &r);
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 1 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h);
+    a = (struct nvga_hold_req){ .op = NVGA_HOLD_ARM, .surface = 1, .hold = h.hold, .sem_client = WS_CLIENT, .sem_object = 1, .sem_index = 11, .value = 7 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a);
+    CHECK(nvga_present_submit(&G, 0, 1, 0, 1) == NVGA_ST_OK && F.flip_waits == 1 && F.last_wait_sem == 12);
+    CHECK(W.n == 1);                                                 /* lending does not disarm: the hold lives    */
+    F.sem[11] = 7; CHECK(nvga_ready(&G, 1, 0));
+    { static const uint32_t s[] = { 12, 12 }; CHECK(w_seq("AD", s)); }   /* disarmed, the flip keeps the reference */
+    nvga_present_vblank(&G, 0);
+    { static const uint32_t s[] = { 12, 12, 12 }; CHECK(w_seq("ADU", s)); }
+
+    /* the writer dies while its flip waits: disarmed at once, unreferenced when the flip ends */
+    memset(&W, 0, sizeof W);
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 1 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h);
+    a.hold = h.hold; a.sem_index = 13; a.value = 2; nvga_hold(&G, TASK_WS, WS_CLIENT, &a);
+    CHECK(nvga_present_submit(&G, 0, 1, 0, 1) == NVGA_ST_OK && F.last_wait_sem == 14);
+    nvga_task_gone(&G, TASK_WS);
+    { static const uint32_t s[] = { 14, 14 }; CHECK(w_seq("AD", s)); }
+    nvga_present_flip_failed(&G, 0);
+    { static const uint32_t s[] = { 14, 14, 14 }; CHECK(w_seq("ADU", s)); }
+
+    /* a plane removed with an armed hold: disarmed, then unreferenced */
+    memset(&W, 0, sizeof W);
+    r = share_req(4, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r);
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 4 }; nvga_hold(&G, TASK_APP, APP_CLIENT, &h);
+    a = (struct nvga_hold_req){ .op = NVGA_HOLD_ARM, .surface = 4, .hold = h.hold, .sem_client = APP_CLIENT, .sem_object = 1, .sem_index = 15, .value = 3 };
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &a);
+    nvga_plane_remove(&G, 4, 0);
+    { static const uint32_t s[] = { 16, 16, 16 }; CHECK(w_seq("ADU", s)); }
+}
+
 int main(void)
 {
     test_grant(); test_export(); test_grant_limit(); test_dirty_and_cpu(); test_holds(); test_evict(); test_cpu_pageoff(); test_present();
     test_present_a5();
+    test_hold_wakeups();
     printf("nvga core: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

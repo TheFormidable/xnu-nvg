@@ -442,6 +442,26 @@ static uint32_t be_sem_read(void *ctx, uint32_t sem_ref, uint64_t *value)
     return NV_OK;
 }
 
+/* A4 (D-A12): the core's hold wake-ups, once nvga_rm_sem_wakeups turned them on. Without sys.wake nobody would be
+ * woken. Not offered: the core polls. */
+static uint32_t be_sem_arm(void *ctx, uint32_t sem_ref, uint64_t value)
+{
+    struct nvga_rm *rm = ctx;
+    if (!rm->sem_wakeups || !rm->sys.wake)
+        return NV_ERR_NOT_SUPPORTED;
+    return nvga_rm_sem_arm(rm, sem_ref, value);
+}
+
+void nvga_rm_sem_wakeups(struct nvga_rm *rm, int on)
+{
+    rm->sem_wakeups = on ? 1 : 0;
+}
+
+static void be_sem_disarm(void *ctx, uint32_t sem_ref, uint64_t value)
+{
+    nvga_rm_sem_disarm(ctx, sem_ref, value);
+}
+
 static void be_sem_unref(void *ctx, uint32_t sem_ref)
 {
     struct nvga_rm *rm = ctx;
@@ -623,4 +643,6 @@ void nvga_rm_backend(struct nvga_rm *rm, struct nvga_backend *be)
     be->flip = be_flip;
     be->now_ns = be_now;
     be->log = be_log;
+    be->sem_arm = be_sem_arm;
+    be->sem_disarm = be_sem_disarm;
 }

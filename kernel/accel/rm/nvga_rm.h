@@ -127,6 +127,7 @@ struct nvga_rm {
     uint32_t last_status;           /* last RM status, for the log and the caps of the user client */
     uint32_t sem_caps;              /* NV2080_CTRL_FB_GET_SEMAPHORE_SURFACE_LAYOUT_CAPS_*                         */
     volatile uint32_t gen;          /* bumped by every waiter callback; sys.sleep/wake sleep and wake on it      */
+    uint32_t sem_wakeups;           /* A4: the backend's sem_arm registers waiters (nvga_rm_sem_wakeups); 0: off */
     struct nvga_rm_waiter waiter[NVGA_RM_WAITERS];
     struct nvga_ce ce;
 };
@@ -149,6 +150,10 @@ uint32_t nvga_rm_adopt(struct nvga_rm *rm, uint32_t h_client_src, uint32_t h_src
 uint32_t nvga_ce_start(struct nvga_rm *rm);
 /* enum nvga_copy_mode: AUTO (copy engine when it is up, BAR1 otherwise), BAR1 only, or copy engine only. */
 void     nvga_ce_set_mode(struct nvga_rm *rm, uint32_t mode);
+/* The core's hold wake-ups through the backend (sem_arm/sem_disarm): off until set, so a kernel that has not
+ * validated REGISTER_WAITER on the card (docs/NVGA-A4-copy-engine.md §7) keeps polling holds. The direct
+ * nvga_rm_sem_arm/wait calls do not look at it. */
+void     nvga_rm_sem_wakeups(struct nvga_rm *rm, int on);
 /* Hold waits: a REGISTER_WAITER on the writer's semaphore (sem_ref from sem_ref/sem_ref_fd) for `value`; its callback
  * bumps rm->gen and calls sys.wake. 0: armed; NV_ERR_ALREADY_SIGNALLED: reached already; else the RM's status (the
  * caller polls). Disarmed by nvga_rm_sem_disarm with the same value, or when the entry goes with its last reference.
