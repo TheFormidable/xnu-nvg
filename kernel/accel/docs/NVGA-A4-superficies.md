@@ -356,7 +356,8 @@ plano**, no por si está en la ruta de presentación.
   exporta quién creó la IOSurface (no hay KPI), por eso no se usa la tarea que registró el plano: WindowServer puede
   registrar el drawable de una app (set_transaction_args) antes que nadie.
 - **Regla:** un `NVGA_HOLD_OPEN` sobre un plano cuyo dueño fue un compositor, pedido por una tarea que no lo es, da
-  `NVGA_ST_NOT_OWNER` (contador `holds_refused_compositor`). Así ninguna otra app puede frenar lo que WindowServer
+  `NVGA_ST_COMPOSITOR` (ABI 1.3; `NVGA_ST_NOT_OWNER` sigue siendo "sin grant"), contado en `holds_refused_compositor`
+  y publicado en ioreg como `nvga-holds-refused-compositor`. Así ninguna otra app puede frenar lo que WindowServer
   compone. En el resto de planos sigue como hasta ahora: puede retener quien tenga GRANT, con el límite por plano y los
   plazos de 2 s / 10 s. Una app sí puede retrasar el flip de sus propias superficies, incluido el direct-to-display de
   un juego a pantalla completa: su hold es lo que evita que salga un cuadro a medio pintar.

@@ -630,6 +630,11 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                 h.status = NVGA_ST_NO_SURFACE;   // nothing granted yet on this boot
             family_unlock(accel_);
         }
+        if (h.status == NVGA_ST_COMPOSITOR) {
+            // F4: a hold refused on a compositor's plane; read without the lock (a count, published for K1 checks)
+            const uint64_t n = __atomic_load_n(&s->core.stats.holds_refused_compositor, __ATOMIC_RELAXED);
+            accel_->setProperty("nvga-holds-refused-compositor", n, 64);
+        }
         if (h.status != NVGA_ST_OK && h.op == NVGA_HOLD_OPEN)
             h.hold = 0;
         bcopy(&h, args->structureOutput, sizeof(h));
