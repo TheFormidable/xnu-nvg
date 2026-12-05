@@ -4,6 +4,8 @@
  *
  *   nvga_ctl caps
  *   nvga_ctl selftest [MiB]      default 40 (two full 16 MiB BAR1 windows and a partial one)
+ *   nvga_ctl metal on|off        A3m: publish (or withdraw) MetalPluginName on NVGAccelerator, after login
+ *                                (docs/NVGA-A3m-metal.md); only processes started afterwards see the Metal device
  *
  * selftest, in order (every result is the RM's or NVGA's own status; nothing is assumed):
  *   1. CAPS of NVGAControl.
@@ -23,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/IOKitLib.h>
 #include "nvtypes.h"
 #include "nvstatus.h"
@@ -126,10 +129,38 @@ static int caps(io_connect_t ctl)
 
 static double mbps(uint64_t mib, uint64_t ns) { return ns ? (double) mib * 1e9 / (double) ns : 0; }
 
+/* A3m: NVGAccelerator takes {"nvga-metal": bool} from an administrator (NVGAccelerator::setProperties) */
+static int metal(const char *how)
+{
+    int on = !strcmp(how, "on");
+    if (!on && strcmp(how, "off")) {
+        fprintf(stderr, "usage: nvga_ctl metal on|off\n");
+        return 2;
+    }
+    io_service_t s = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
+    if (!s) {
+        printf("FAIL  NVGAccelerator no está (¿instalado en el auxKC?, ¿arranque K1 con nvga=1?)\n");
+        return 1;
+    }
+    CFStringRef key = CFStringCreateWithCString(kCFAllocatorDefault, "nvga-metal", kCFStringEncodingUTF8);
+    kern_return_t kr = IORegistryEntrySetCFProperty(s, key, on ? kCFBooleanTrue : kCFBooleanFalse);
+    CFRelease(key);
+    CFTypeRef name = IORegistryEntryCreateCFProperty(s, CFSTR("MetalPluginName"), kCFAllocatorDefault, 0);
+    int published = name != NULL;
+    if (name)
+        CFRelease(name);
+    IOObjectRelease(s);
+    int ok = kr == KERN_SUCCESS && published == on;
+    printf("%s  metal %s: 0x%x, MetalPluginName %s\n", ok ? "PASS" : "FAIL", how, kr, published ? "publicado" : "ausente");
+    return ok ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 2 && !strcmp(argv[1], "metal"))
+        return metal(argv[2]);
     if (argc < 2 || (strcmp(argv[1], "caps") && strcmp(argv[1], "selftest"))) {
-        fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB]\n");
+        fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB] | metal on|off\n");
         return 2;
     }
     io_connect_t ctl = open_service(NVGA_CTL_SERVICE, NVGA_UC_CONTROL);
