@@ -42,6 +42,7 @@ int nvg_vfd_import_fd(nvg_vfd,nvg_vfd,struct nvg_rm_control *,const struct nvg_i
 int nvg_vfd_enable_surface_share(nvg_surf_share_fn);
 int nvg_vfd_surface_token(nvg_vfd,uint32_t surface,uint32_t plane,uint64_t size);
 int nvg_vfd_surface_dirty(uint32_t surface,uint32_t plane,uint32_t block,uint32_t *status);
+int nvg_vfd_surface_refresh(uint32_t surface,uint32_t plane,uint64_t size,uint32_t *status,uint32_t *block);
 int nvg_vfd_numa_info(nvg_vfd,struct nvg_numa_info *);
 int nvg_vfd_init_roots(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn,nvg_device_open_fn,nvg_index_fn,nvg_register_fn,nvg_root_alloc_fn,nvg_root_free_fn);
 int nvg_vfd_root_alloc(nvg_vfd,struct nvg_rm_alloc *);

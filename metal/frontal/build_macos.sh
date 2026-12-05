@@ -36,7 +36,7 @@ for f in $(cd "$here" && ls NVGMTL*.m); do   # the integrator's files and one pe
   ob=$o/$(basename "$f" .m).o
   # protocol methods NVGMetal does not offer yet are left out on purpose (logged when asked): not an error here
   # ...but a warning that means wrong code (an ivar hidden by self/_cmd, a pointer of another type) is an error
-  $cc -Wno-error -Werror=shadow-ivar -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=objc-method-access -fobjc-arc -Wno-protocol -Wno-incomplete-implementation -Wno-objc-protocol-property-synthesis -Wno-unused-parameter \
+  $cc -Wno-error -Werror=shadow-ivar -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=objc-method-access -fobjc-arc -Wno-protocol -Wno-incomplete-implementation -Wno-objc-protocol-method-implementation -Wno-objc-protocol-property-synthesis -Wno-unused-parameter \
     $inc -c "$here/$f" -o "$ob" 2>> "$OUT/objc-warnings.txt"; objs="$objs $ob"
 done
 B=$OUT/NVGMetal.bundle; rm -rf "$B"
