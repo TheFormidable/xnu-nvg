@@ -68,4 +68,10 @@ echo "cache headers as C++: PASS"
 # A8 (docs/NVGA-A8-sala-limpia.md): the copy path's checks and pixel rules (kext/nvga_fam_pixconv.c), every half float
 # and channel value against a reference, both scan-out layouts, padding and unaligned mappings
 $CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/kext" "$A/kext/nvga_fam_pixconv.c" "$A/host/test_nvga_fam_pixconv.c" -o "$O/test_nvga_fam_pixconv"
+# A8: a resource's level offsets and a legacy surface's buffer shape (kext/nvga_fam_geom.c)
+$CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_fam_geom.c" "$A/host/test_nvga_fam_geom.c" -o "$O/test_nvga_fam_geom"
+"$O/test_nvga_fam_geom"
 "$O/test_nvga_fam_pixconv"
+# A8: a resource's level offsets and a legacy surface's buffer shape (kext/nvga_fam_geom.c)
+$CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_fam_geom.c" "$A/host/test_nvga_fam_geom.c" -o "$O/test_nvga_fam_geom"
+"$O/test_nvga_fam_geom"

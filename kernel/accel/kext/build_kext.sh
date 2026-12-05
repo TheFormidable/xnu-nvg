@@ -55,7 +55,7 @@ rm -rf "$O/obj"; mkdir -p "$O/obj"
 "${CXX[@]}" "${NV[@]}" -c "$X/nvga_present.cpp" -o "$O/obj/nvga_present.o" >> "$LOG" 2>&1 || die "nvga_present.cpp (build.log)"
 "${CXX[@]}" -c "$X/nvga_event.cpp" -o "$O/obj/nvga_event.o" >> "$LOG" 2>&1 || die "nvga_event.cpp (build.log)"
 # A8 (docs/NVGA-A8-sala-limpia.md): the clean-room pieces, pure C cores and their kext layers
-for c in nvga_fam_pixconv; do
+for c in nvga_fam_pixconv nvga_fam_geom; do
   "${KCC[@]}" -std=gnu11 "${INC[@]}" -c "$X/$c.c" -o "$O/obj/$c.o" >> "$LOG" 2>&1 || die "$c.c (build.log)"
 done
 cat > "$O/kmod_info.c" <<EOC
