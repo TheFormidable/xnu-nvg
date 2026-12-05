@@ -963,7 +963,7 @@ IODeviceMemory *NVGFramebuffer::getVRAMRange() { return getApertureRange(kIOFBSy
 /* ---- power management (IONDRVFramebuffer's three states: sleep, doze, wake) ------------------------------------
  * Without a power driver IOFramebuffer never becomes usable (isUsable) and its IODisplay stays at power state 0
  * (K1 boot 10: CurrentPowerState 0, AppleDisplay 0 of 3). IOFramebuffer drives the transitions and calls
- * setAttribute(kIOPowerAttribute, state) (gPower: head on for doze and wake, off for sleep). System sleep is
+ * setAttribute(kIOPowerAttribute, state) (gPower: head on for wake, off for doze and sleep). System sleep is
  * refused in every state: the K1 RM/GSP has no suspend/resume path yet, so sleeping would lose the GPU. */
 enum { kNVGFBSleep = 0, kNVGFBDoze = 1, kNVGFBWake = 2, kNVGFBPowerStates = 3 };
 
@@ -1008,10 +1008,12 @@ IOReturn NVGFramebuffer::getAttribute(IOSelect a, uintptr_t *v)
 
 IOReturn NVGFramebuffer::setAttribute(IOSelect a, uintptr_t v)
 {
-    if (a == kIOPowerAttribute) {   /* IOFramebuffer's power state: 0 sleep, 1 doze, 2 wake (head on for 1 and 2) */
+    if (a == kIOPowerAttribute) {   /* IOFramebuffer's power state: 0 sleep, 1 doze, 2 wake (head on for 2 only) */
         FBLOG("power state %lu", (unsigned long)v);
         if (!fGate) return kIOReturnNotReady;
-        return fGate->runAction(gPower, (void *)(uintptr_t)(v ? 1 : 0));
+        /* head on only when usable (wake); doze is display sleep (IONDRVFramebuffer blanks the display there).
+         * K1 boot 13: displaysleepnow sent 1 and caffeinate -u sent 2, with no other state in between. */
+        return fGate->runAction(gPower, (void *)(uintptr_t)(v >= kNVGFBWake ? 1 : 0));
     }
     return IOFramebuffer::setAttribute(a, v);
 }
