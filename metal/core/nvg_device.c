@@ -605,7 +605,6 @@ static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type
                       VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | \
                       VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT)
 
-static int buffer_register(struct nvg_device *d, struct nvg_buffer *b);
 int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, struct nvg_buffer **out)
 {
     *out = NULL;
@@ -618,7 +617,7 @@ int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, s
     if (r) { free(b); return r; }
     if (storage == NVG_STORAGE_PRIVATE) b->contents = NULL;   /* mapped on a unified-memory device; Metal gives none */
     if (b->contents) memset(b->contents, 0, length);   /* suballocated: an earlier buffer's bytes may be there */
-    if ((r = buffer_register(d, b))) return r;
+    if ((r = nvg_dev_buffer_register(d, b))) return r;
     /* Private memory is not mapped: a range reused from an earlier buffer of this process keeps its bytes. Metal does
      * not promise zeroed Private buffers, and nothing of another process can be there (new driver memory is zero). */
     *out = b;
@@ -626,7 +625,7 @@ int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, s
 }
 
 /* the rid and hazard entry of a new buffer; on failure the buffer and (unless foreign) its memory are released */
-static int buffer_register(struct nvg_device *d, struct nvg_buffer *b)
+int nvg_dev_buffer_register(struct nvg_device *d, struct nvg_buffer *b)
 {
     uint64_t length = b->length;
     pthread_mutex_lock(&d->mu);
@@ -672,7 +671,7 @@ int nvg_buffer_create_on_memory(struct nvg_device *d, VkDeviceMemory memory, uin
     VkBufferDeviceAddressInfo ai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b->buffer };
     b->address = d->vk.GetBufferDeviceAddress(d->dev, &ai);
     b->contents = storage == NVG_STORAGE_PRIVATE ? NULL : map;
-    if ((r = buffer_register(d, b))) return r;
+    if ((r = nvg_dev_buffer_register(d, b))) return r;
     *out = b;
     return 0;
 }

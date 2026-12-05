@@ -98,6 +98,73 @@ static std::string afterStr(const MDNode *n, StringRef key) {
     if (mdstr(n->getOperand(i)) == key) return mdstr(n->getOperand(i + 1));
   return "";
 }
+static std::string jsonEsc(const std::string &s);
+// "arguments" of the reflection: the entry's resource arguments as Apple's AIR declares them, for MTLFunction.arguments
+// and newArgumentEncoderWithBufferIndex: (NVGMetal). Builtins and stage_in are left out. Types are AIR's own spellings
+// (type_name); mapping them to MTLDataType / MTLTextureType is the runtime's, with the SDK's enums. An argument buffer
+// (air.struct_type_info) lists its members: struct_type_info is (offset, element size, array length or 0, type, name)
+// per member, then its attributes; a member with air.indirect_argument is a resource whose [[id(n)]] is that node's
+// air.location_index, a plain data member has id -1.
+static std::string argReflection(const MDNode *args) {
+  std::string j = "[";
+  bool first = true;
+  for (const MDOperand &op : args->operands()) {
+    auto *n = dyn_cast<MDNode>(op);
+    if (!n || n->getNumOperands() < 2) continue;
+    std::string k = mdstr(n->getOperand(1)), kind;
+    int64_t as = after(n, "air.address_space", -1);
+    if (k == "air.buffer" || k == "air.indirect_buffer") kind = as == 3 ? "threadgroup" : "buffer";
+    else if (k == "air.threadgroup") kind = "threadgroup";
+    else if (k == "air.texture") kind = "texture";
+    else if (k == "air.sampler") kind = "sampler";
+    else continue;
+    int64_t loc = after(n, "air.location_index", -1), count = 1;
+    for (unsigned i = 0; i + 2 < n->getNumOperands(); ++i)
+      if (mdstr(n->getOperand(i)) == "air.location_index" && isInt(n->getOperand(i + 2))) count = mdint(n->getOperand(i + 2));
+    std::string access = has(n, "air.read_write") ? "read_write" : has(n, "air.write") ? "write" : "read";
+    j += std::string(first ? "" : ",") + "{\"name\":\"" + jsonEsc(afterStr(n, "air.arg_name")) + "\",\"kind\":\"" + kind +
+         "\",\"index\":" + std::to_string(loc) + ",\"count\":" + std::to_string(count) + ",\"access\":\"" + access +
+         "\",\"type_name\":\"" + jsonEsc(afterStr(n, "air.arg_type_name")) + "\",\"address_space\":" + std::to_string(as) +
+         ",\"data_size\":" + std::to_string(after(n, "air.arg_type_size", 0)) +
+         ",\"alignment\":" + std::to_string(after(n, "air.arg_type_align_size", 0)) +
+         ",\"buffer_size\":" + std::to_string(after(n, "air.buffer_size", 0)) +
+         ",\"indirect\":" + (k == "air.indirect_buffer" ? "true" : "false");
+    first = false;
+    const MDNode *st = nullptr;
+    for (unsigned i = 0; i + 1 < n->getNumOperands(); ++i)
+      if (mdstr(n->getOperand(i)) == "air.struct_type_info") st = dyn_cast<MDNode>(n->getOperand(i + 1));
+    if (st && k == "air.indirect_buffer") {
+      j += ",\"argbuf\":[";
+      bool f2 = true;
+      for (unsigned i = 0; i + 4 < st->getNumOperands();) {
+        if (!isInt(st->getOperand(i)) || !isInt(st->getOperand(i + 1)) || !isInt(st->getOperand(i + 2))) { ++i; continue; }
+        int64_t off = mdint(st->getOperand(i)), esz = mdint(st->getOperand(i + 1)), alen = mdint(st->getOperand(i + 2));
+        std::string ty = mdstr(st->getOperand(i + 3)), nm = mdstr(st->getOperand(i + 4)), mk;
+        int64_t id = -1; std::string macc;
+        i += 5;
+        while (i + 1 < st->getNumOperands() && !isInt(st->getOperand(i))) {   // this member's attributes
+          std::string a = mdstr(st->getOperand(i));
+          if (a == "air.indirect_argument")
+            if (auto *ia = dyn_cast<MDNode>(st->getOperand(i + 1))) {
+              id = after(ia, "air.location_index", -1);
+              std::string ik = ia->getNumOperands() > 1 ? mdstr(ia->getOperand(1)) : "";
+              mk = ik == "air.buffer" ? "buffer" : ik == "air.texture" ? "texture" : ik == "air.sampler" ? "sampler" : ik;
+              if (ik != "air.sampler") macc = has(ia, "air.read_write") ? "read_write" : has(ia, "air.write") ? "write" : "read";
+            }
+          i += 2;
+        }
+        j += std::string(f2 ? "" : ",") + "{\"name\":\"" + jsonEsc(nm) + "\",\"id\":" + std::to_string(id) + ",\"kind\":\"" +
+             (mk.empty() ? "data" : mk) + "\",\"access\":\"" + (macc.empty() ? "read" : macc) + "\",\"offset\":" + std::to_string(off) + ",\"type_name\":\"" + jsonEsc(ty) +
+             "\",\"count\":" + std::to_string(alen ? alen : 1) + ",\"array\":" + (alen ? "true" : "false") +
+             ",\"size\":" + std::to_string(esz) + "}";
+        f2 = false;
+      }
+      j += "]";
+    }
+    j += "}";
+  }
+  return j + "]";
+}
 static std::string jsonEsc(const std::string &s) {
   std::string o;
   for (char c : s) { if (c == '"' || c == '\\') o += '\\'; if ((unsigned char)c >= 0x20) o += c; }
@@ -152,6 +219,9 @@ struct Ctx {
   // entry 64+n (0 selects 1), exactly as its SPIR-V translator writes it (n7g: textureRead, sampleTexel). The table then
   // covers entry 64+n: tableN entries.
   bool texHeap = false; unsigned tableN = kTableEntries;
+  // --heap-index raw (NVG Binding ABI v2, NVGMetal): a heap index is used as read, 0 being "no resource" that the heap
+  // never writes (a handle 0 is the application's error, as in Metal). Default: MetalTest's form, where 0 selects 1.
+  bool heapRaw = false;
   // binding of constexpr sampler k: 176+k in NVMTL; MetalTest's translator puts them elsewhere (n7g: 160 in a shader
   // without sampler arguments), so build_payload.py passes the binding its SPIR-V declares (--static-sampler-base)
   unsigned staticSmpBase = kStaticSmpBase;
@@ -318,7 +388,7 @@ struct Ctx {
     IRBuilder<>::InsertPointGuard guard(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
     Value *w = B.CreateTrunc(ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(64 + t.slot))), i32());
     Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
-    idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
+    if (!heapRaw) idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
     return heapH[t.slot] = heapAt(g, idx);
   }
   // a handle an argument buffer holds (TexInfo::dyn), at the current insertion point: the low word of the 64-bit
@@ -337,7 +407,7 @@ struct Ctx {
       return heapAt(smpHeap, B.CreateAnd(w, B.getInt32(0x7ff)));
     }
     Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
-    idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
+    if (!heapRaw) idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
     return heapAt(heapGlobal(t), idx);
   }
   Value *tableEntry(unsigned n, Type *ptrTy) {
@@ -2246,7 +2316,7 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
 static int run(int argc, const char *const *argv, Io *io) {
   std::unique_ptr<LLVMContext> ownC = std::make_unique<LLVMContext>();
   bool linkAuto = false;
-  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
+  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false, heapRaw = false; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
   std::map<std::string, std::string> opt;
   Ctx *Xp = nullptr;
@@ -2279,6 +2349,11 @@ static int run(int argc, const char *const *argv, Io *io) {
       else if (a == "--buffers") { std::string v = next(); if (v != "ssbo" && v != "table") fail("stage", "--buffers ssbo|table"); buffersArg = v; }
       else if (a == "--ssbo") ssboArg = next();
       else if (a == "--tex-heap") texHeap = true;
+      else if (a == "--heap-index") {
+        std::string v = next();
+        if (v != "raw" && v != "metaltest") fail("stage", "--heap-index raw|metaltest");
+        heapRaw = v == "raw";
+      }
       else if (a == "--static-sampler-base") staticSmpBase = std::stoul(next());
       else if (a == "--visible") visibleArg = next();
       else in = a;
@@ -2290,7 +2365,7 @@ static int run(int argc, const char *const *argv, Io *io) {
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
                                   "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx|name=value,.. (a vector: idx=x:y:z:w)] [--link key=loc,..] [--link-auto] [--set s] [--classify] [--fc-default] [--amplification n] [--output-mask m] "
-                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] [--visible f,..] "
+                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--heap-index raw|metaltest] [--static-sampler-base b] [--visible f,..] "
                                   "[--glvc out.glvc --templates dir --dp-templates dir [--opt n] [--tess spacing,order]]");
     LLVMContext &C = *ownC;
     std::unique_ptr<Module> Mp = loadModule(in, entryName, C, io);
@@ -2338,7 +2413,7 @@ static int run(int argc, const char *const *argv, Io *io) {
     auto *air = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue());
     MDNode *outs = X.stage == "kernel" ? nullptr : cast<MDNode>(desc->getOperand(1));
     auto *ins = cast<MDNode>(desc->getOperand(2));
-    X.texHeap = texHeap; X.staticSmpBase = staticSmpBase;
+    X.texHeap = texHeap; X.heapRaw = heapRaw; X.staticSmpBase = staticSmpBase;
     if (texHeap)  // the address table must cover entry 64+n of every sampled texture
       for (const MDOperand &op : ins->operands()) {
         auto *n = cast<MDNode>(op);
@@ -3278,7 +3353,8 @@ static int run(int argc, const char *const *argv, Io *io) {
          << ",\"slot\":" << r.slot << ",\"bytes\":" << r.bytes << ",\"dim\":\"" << r.dim << "\",\"comp\":\"" << r.comp << "\",\"depth\":"
          << (r.depth ? "true" : "false") << ",\"readonly\":" << (r.readonly ? "true" : "false") << ",\"words\":[" << r.words[0] << "," << r.words[1] << "]}";
     }
-    js << "],\"air_intrinsics\":[";
+    js << "],\"arguments\":" << argReflection(cast<MDNode>(desc->getOperand(2)));
+    js << ",\"air_intrinsics\":[";
     { size_t i = 0; for (auto &s : airNames) js << (i++ ? "," : "") << "\"" << s << "\""; }
     js << "]";
     if (linkAuto) {   // the locations of the varyings this function uses, in the order it declares them
