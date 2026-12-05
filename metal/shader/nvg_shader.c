@@ -6,11 +6,14 @@
 #include <string.h>
 #include "nvg_core.h"
 #include "nvg_shader.h"
+#include "../../research/nvvm_graphics/interpose/layout_resolve.h"   /* lr_load, lr_resolve (the hook's own) */
 
 struct nvg_shader {
     struct nvg_s3_compiler *cc;
     char *templates, *dp_templates;
     char opt[12];
+    /* nvg_shader_set_compute_layout: the resolved record words of kernels (CONTRACT §11e) */
+    struct lr_rules rules; struct lr_layout layout; uint32_t *layout_mem[32]; int has_layout;
 };
 
 static char *dup_str(const char *s) {
@@ -21,6 +24,49 @@ static char *dup_str(const char *s) {
 }
 
 static char *fmt(const char *f, ...) __attribute__((format(printf, 1, 2)));
+
+static void layout_free(struct nvg_shader *s) {
+    for (unsigned i = 0; i < 32; i++) { free(s->layout_mem[i]); s->layout_mem[i] = NULL; }
+    free(s->rules.r);
+    memset(&s->rules, 0, sizeof s->rules); memset(&s->layout, 0, sizeof s->layout);
+    s->has_layout = 0;
+}
+
+/* the ICD's descriptor layout entries as the air2nvvm hook's NVG_AIR2NVVM_LOWERDUMP wrote them (N-5-main.lower.txt):
+ * "layout set S count C", then "layout set S binding B: <36 hex words>" for every entry that is not all zero */
+static int layout_parse(struct nvg_shader *s, const char *path) {
+    FILE *f = fopen(path, "r");
+    if (!f) return -1;
+    char line[1024]; int ok = 1;
+    while (ok && fgets(line, sizeof line, f)) {
+        unsigned set, cnt, b; int used = 0;
+        if (sscanf(line, "layout set %u count %u", &set, &cnt) == 2 && !strstr(line, "binding")) {
+            if (set >= 32 || cnt > 4096 || s->layout_mem[set]) { ok = 0; break; }
+            s->layout_mem[set] = calloc(cnt ? (size_t)cnt * 36 : 1, sizeof(uint32_t));
+            if (!s->layout_mem[set]) { ok = 0; break; }
+            s->layout.count[set] = cnt; s->layout.entries[set] = s->layout_mem[set];
+            if (set + 1 > s->layout.nsets) s->layout.nsets = set + 1;
+        } else if (sscanf(line, "layout set %u binding %u:%n", &set, &b, &used) == 2 && used) {
+            if (set >= 32 || !s->layout_mem[set] || b >= s->layout.count[set]) { ok = 0; break; }
+            const char *q = line + used;
+            for (unsigned k = 0; k < 36; k++) {
+                char *e; unsigned long v = strtoul(q, &e, 16);
+                if (e == q) { ok = 0; break; }
+                s->layout_mem[set][36u * b + k] = (uint32_t)v; q = e;
+            }
+        }
+    }
+    fclose(f);
+    return ok && s->layout.nsets ? 0 : -1;
+}
+
+int nvg_shader_set_compute_layout(struct nvg_shader *s, const char *rules, const char *lowerdump) {
+    layout_free(s);
+    if (!rules || !lowerdump) return 0;
+    if (lr_load(rules, &s->rules) || !s->rules.n || layout_parse(s, lowerdump)) { layout_free(s); return -1; }
+    s->has_layout = 1;
+    return 0;
+}
 static char *fmt(const char *f, ...) {
     va_list a, b;
     va_start(a, f); va_copy(b, a);
@@ -44,6 +90,7 @@ struct nvg_shader *nvg_shader_create(struct nvg_s3_compiler *cc, const char *tem
 
 void nvg_shader_destroy(struct nvg_shader *s) {
     if (!s) return;
+    layout_free(s);
     free(s->templates); free(s->dp_templates); free(s);
 }
 
@@ -104,6 +151,26 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
     }
     if (stage == AIR2NVVM_KERNEL) {   /* a compute GLVC keeps the template's state keys (pb28, pb33) */
         out->glvc = t.glvc; out->glvc_len = t.glvc_len; t.glvc = NULL;
+        if (s->has_layout) {   /* the records' resolved words from the compute layout (CONTRACT §11e) */
+            const uint8_t *z = out->glvc_len > 24 ? memchr(out->glvc + 24, 0, out->glvc_len - 24) : NULL;
+            uint32_t nrec = 0;
+            if (z) memcpy(&nrec, out->glvc + 4, 4);
+            size_t at = z ? (size_t)(z - out->glvc) + 1 : 0;
+            char note[200] = "";
+            uint32_t *rec = z && at + 264u * (size_t)nrec <= out->glvc_len ? malloc(264u * (size_t)nrec + 4) : NULL;   /* aligned */
+            int k = -1;
+            if (rec) {
+                memcpy(rec, out->glvc + at, 264u * (size_t)nrec);
+                k = lr_resolve(rec, nrec, 5, &s->layout, &s->rules, note, sizeof note);
+                if (k >= 0) memcpy(out->glvc + at, rec, 264u * (size_t)nrec);
+                free(rec);
+            }
+            if (k < 0) {
+                out->error = fmt("nvg_shader: resolved record words: %s", note[0] ? note : "no record table in the GLVC");
+                air2nvvm_out_free(&t);
+                return NVG_SHADER_STATE;
+            }
+        }
     } else {
         size_t cap = t.glvc_len + 65536;
         out->glvc = malloc(cap);

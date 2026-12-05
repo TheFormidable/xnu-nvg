@@ -1,0 +1,18 @@
+#version 450
+// P19 (pb40) of test_pipeline_binary.c, second kernel: nvgl.comp plus threadgroup memory and a barrier, so the round
+// also has a compute record of shared memory under NVGMetal's layout. o[g] = i[reversed within the group]*mul + add.
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_scalar_block_layout : require
+layout(local_size_x = 64) in;
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(set = 0, binding = 640, scalar) uniform T { uint64_t t[31]; };
+layout(buffer_reference, scalar) buffer U { uint v[]; };
+shared uint s[64];
+void main() {
+    uint g = gl_GlobalInvocationID.x + r3, l = gl_LocalInvocationID.x;
+    U i = U(t[0]), o = U(t[1]), p = U(t[2]);
+    s[l] = i.v[g];
+    barrier();
+    if (g < r0) o.v[g] = s[63u - l] * p.v[0] + p.v[1];
+}
