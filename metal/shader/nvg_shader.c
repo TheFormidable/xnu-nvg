@@ -6,6 +6,7 @@
 #include <string.h>
 #include "nvg_core.h"
 #include "nvg_shader.h"
+#include "nvg_shader_cache.h"
 #include "../../research/nvvm_graphics/interpose/layout_resolve.h"   /* lr_load, lr_resolve (the hook's own) */
 #include "nvg_s3_blob.h"   /* nvg_s3_state_compute_table */
 
@@ -17,7 +18,20 @@ struct nvg_shader {
     struct lr_rules rules; struct lr_layout layout; uint32_t *layout_mem[32]; int has_layout;
     /* nvg_shader_set_graphics_layout: the same for vertex ([0], model 0) and fragment ([1], model 4) stages (pb41) */
     struct lr_rules grules; struct lr_layout glayout[2]; uint32_t *glayout_mem[2][32]; int has_glayout;
+    uint8_t glayout_sum[32];          /* SHA-256 of the three files: part of a vertex or fragment stage's cache key */
+    struct nvg_shader_cache *cache;   /* the app cache (nvg_shader_set_cache), or NULL */
 };
+
+void nvg_shader_set_cache(struct nvg_shader *s, struct nvg_shader_cache *c) { s->cache = c; }
+
+/* the archives of the pipeline being made on this thread (nvg_shader_cache.h) */
+static _Thread_local struct nvg_shader_scope *scope_top;
+void nvg_shader_scope_push(struct nvg_shader_scope *sc) {
+    sc->prev = scope_top;
+    if (!sc->record && scope_top) sc->record = scope_top->record;
+    scope_top = sc;
+}
+void nvg_shader_scope_pop(struct nvg_shader_scope *sc) { if (scope_top == sc) scope_top = (struct nvg_shader_scope *)sc->prev; }
 
 static char *dup_str(const char *s) {
     size_t n = strlen(s) + 1;
@@ -79,11 +93,30 @@ int nvg_shader_set_compute_layout(struct nvg_shader *s, const char *rules, const
     return 0;
 }
 
+/* a file's name-free contents into h (length-prefixed); -1 when it cannot be read */
+static int sha256_file(struct nvg_sha256 *h, const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return -1;
+    struct nvg_sha256 fh; nvg_sha256_init(&fh);
+    unsigned char buf[16384]; size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) nvg_sha256_update(&fh, buf, n);
+    int bad = ferror(f); fclose(f);
+    if (bad) return -1;
+    uint8_t d[32]; nvg_sha256_final(&fh, d);
+    nvg_sha256_field(h, d, sizeof d);
+    return 0;
+}
+
 int nvg_shader_set_graphics_layout(struct nvg_shader *s, const char *rules, const char *vertex, const char *fragment) {
     glayout_free(s);
     if (!rules || !vertex || !fragment) return 0;
     if (lr_load(rules, &s->grules) || !s->grules.n || layout_parse(&s->glayout[0], s->glayout_mem[0], vertex) ||
         layout_parse(&s->glayout[1], s->glayout_mem[1], fragment)) { glayout_free(s); return -1; }
+    /* the cache identity hashes the compute layout's directory but not this one: its contents go in the stage key */
+    struct nvg_sha256 h; nvg_sha256_init(&h);
+    nvg_sha256_field(&h, "nvg_shader graphics layout 1", 28);
+    if (sha256_file(&h, rules) || sha256_file(&h, vertex) || sha256_file(&h, fragment)) { glayout_free(s); return -1; }
+    nvg_sha256_final(&h, s->glayout_sum);
     s->has_glayout = 1;
     return 0;
 }
@@ -138,6 +171,43 @@ void nvg_shader_stage_free(struct nvg_shader_stage *st) {
 
 static const char *const stage_name[] = { "kernel", "vertex", "fragment", "mesh", "object" };
 
+/* The key of one stage's result: everything nvg_shader_stage_nvuc's output depends on besides the identity (the
+ * templates' and compute layout's contents, the binary, the driver: nvg_shader_cache_identity). The template paths are
+ * left out (their contents are in the identity, so moving the bundle keeps the cache). */
+static void stage_key(const struct nvg_shader *s, int stage, int gstage, const struct nvg_glvc_state *gs, int argc,
+                      const char *const *argv, const void *air, size_t air_len, uint8_t key[32]) {
+    struct nvg_sha256 h;
+    nvg_sha256_init(&h);
+    nvg_sha256_field(&h, "nvg_shader stage 1", 18);
+    nvg_sha256_u32(&h, (uint32_t)stage);
+    nvg_sha256_u32(&h, (uint32_t)(stage == AIR2NVVM_KERNEL ? s->has_layout : 0));
+    if (stage != AIR2NVVM_KERNEL) {   /* the GLVC's state keys, field by field (no padding bytes) */
+        nvg_sha256_u32(&h, (uint32_t)gstage);
+        nvg_sha256_u32(&h, gs->fragment_output_mask);
+        nvg_sha256_u32(&h, (uint32_t)gs->per_sample_shading); nvg_sha256_u32(&h, (uint32_t)gs->has_depth_stencil_writes);
+        nvg_sha256_field(&h, gs->blend_mode, sizeof gs->blend_mode); nvg_sha256_field(&h, gs->blend_format, sizeof gs->blend_format);
+        for (unsigned i = 0; i < 8; i++) nvg_sha256_u32(&h, gs->dead_output[i]);
+        nvg_sha256_u32(&h, (uint32_t)gs->mesh_uses_task_shader); nvg_sha256_u32(&h, (uint32_t)gs->unmeasured);
+        /* the graphics layout's resolved words (nvg_shader_set_graphics_layout): with or without, and which */
+        nvg_sha256_u32(&h, (uint32_t)s->has_glayout);
+        if (s->has_glayout) nvg_sha256_field(&h, s->glayout_sum, sizeof s->glayout_sum);
+    }
+    nvg_sha256_u32(&h, (uint32_t)argc);
+    for (int i = 0; i < argc; i++) {
+        nvg_sha256_field(&h, argv[i], strlen(argv[i]));
+        if ((!strcmp(argv[i], "--templates") || !strcmp(argv[i], "--dp-templates")) && i + 1 < argc) i++;
+    }
+    nvg_sha256_field(&h, air, air_len);
+    nvg_sha256_final(&h, key);
+}
+
+/* a stored result into out (taking the entry's buffers) */
+static void from_entry(struct nvg_shader_stage *out, struct nvg_sc_entry *e) {
+    out->info = e->info; out->reads_table = (int)e->reads_table;
+    out->links = e->links; out->nvuc = e->nvuc; out->nvuc_len = e->nvuc_len;
+    e->links = NULL; e->nvuc = NULL;
+}
+
 int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int stage, const struct nvg_render_state *rs,
                           const struct nvg_fragment_reads *reads, const char *link, struct nvg_shader_stage *out) {
     memset(out, 0, sizeof *out);
@@ -172,6 +242,26 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
     a[n++] = "--heap-index"; a[n++] = "raw";   /* NVGMetal's heap: index 0 is "no resource" (Binding ABI v2) */
     if (fn->argc > (int)(sizeof a / sizeof *a) - n) { out->error = dup_str("nvg_shader: too many air2nvvm options"); return NVG_SHADER_WRONG_STAGE; }
     for (int i = 0; i < fn->argc; i++) a[n++] = fn->argv[i];
+
+    /* the pipeline's archives first, then the app cache: a stage compiled before is neither translated nor compiled */
+    uint8_t key[32];
+    struct nvg_shader_scope *sc = scope_top;
+    if (s->cache || sc) stage_key(s, stage, gstage, &gs, n, a, fn->air, fn->air_len, key);
+    struct nvg_sc_entry e;
+    int found = 0;
+    for (unsigned i = 0; sc && i < sc->n_archives && !found; i++) found = nvg_shader_cache_get(sc->archives[i], key, &e) == NVG_SC_OK;
+    if (!found && sc && sc->fail_on_miss) {
+        out->error = fmt("nvg_shader: %s function %s is not in the pipeline's binary archives (FailOnBinaryArchiveMiss)",
+                         stage_name[stage], fn->entry ? fn->entry : "(the entry)");
+        return NVG_SHADER_ARCHIVE_MISS;
+    }
+    if (!found && s->cache) found = nvg_shader_cache_get(s->cache, key, &e) == NVG_SC_OK;
+    if (found && (e.info.stage != stage || !e.nvuc_len)) { nvg_sc_entry_free(&e); found = 0; }   /* cannot happen with a sound key */
+    if (found) {
+        if (sc && sc->record) nvg_shader_cache_put(sc->record, key, &e);
+        from_entry(out, &e);
+        return NVG_SHADER_OK;
+    }
 
     struct air2nvvm_out t;
     int r = air2nvvm_translate(fn->air, fn->air_len, n, a, &t);
@@ -229,6 +319,56 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
     air2nvvm_out_free(&t);
     int c = nvg_s3_compile(s->cc, out->glvc, out->glvc_len, &out->nvuc, &out->nvuc_len);
     if (c) { out->error = fmt("nvg_s3_compile %d", c); return c == NVG_S3_COMPILE_NO_MEMORY ? NVG_SHADER_NO_MEMORY : NVG_SHADER_COMPILE; }
+    if (s->cache || (sc && sc->record)) {   /* a store that fails (disk full, sandbox) only costs the next compile */
+        struct nvg_sc_entry ne = { out->info, (uint32_t)out->reads_table, out->links, out->nvuc, out->nvuc_len };
+        if (s->cache) nvg_shader_cache_put(s->cache, key, &ne);
+        if (sc && sc->record) nvg_shader_cache_put(sc->record, key, &ne);
+    }
+    return NVG_SHADER_OK;
+}
+
+int nvg_shader_function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, struct air2nvvm_info *info, char **error) {
+    if (error) *error = NULL;
+    const char *a[64]; int n = 0;
+    if (fn->entry) { a[n++] = "--entry"; a[n++] = fn->entry; }
+    if (fn->argc < 0 || fn->argc > 62) { if (error) *error = dup_str("nvg_shader: too many air2nvvm options"); return NVG_SHADER_WRONG_STAGE; }
+    for (int i = 0; i < fn->argc; i++) a[n++] = fn->argv[i];
+    uint8_t key[32];
+    struct nvg_shader_scope *sc = scope_top;
+    if (s->cache || sc) {
+        struct nvg_sha256 h;
+        nvg_sha256_init(&h);
+        nvg_sha256_field(&h, "nvg_shader info 1", 17);
+        nvg_sha256_u32(&h, (uint32_t)n);
+        for (int i = 0; i < n; i++) nvg_sha256_field(&h, a[i], strlen(a[i]));
+        nvg_sha256_field(&h, fn->air, fn->air_len);
+        nvg_sha256_final(&h, key);
+    }
+    struct nvg_sc_entry e;
+    int found = 0;
+    for (unsigned i = 0; sc && i < sc->n_archives && !found; i++) found = nvg_shader_cache_get(sc->archives[i], key, &e) == NVG_SC_OK;
+    if (!found && s->cache) found = nvg_shader_cache_get(s->cache, key, &e) == NVG_SC_OK;
+    if (found && e.nvuc_len) { nvg_sc_entry_free(&e); found = 0; }
+    if (found) {
+        *info = e.info;
+        if (sc && sc->record) nvg_shader_cache_put(sc->record, key, &e);
+        nvg_sc_entry_free(&e);
+        return NVG_SHADER_OK;
+    }
+    struct air2nvvm_out t;
+    int r = air2nvvm_translate(fn->air, fn->air_len, n, a, &t);
+    if (r) {
+        if (error) *error = r == AIR2NVVM_REFUSED && t.error ? fmt("air2nvvm: %s", t.error) : fmt("air2nvvm_translate %d", r);
+        air2nvvm_out_free(&t);
+        return r == AIR2NVVM_NO_MEMORY ? NVG_SHADER_NO_MEMORY : NVG_SHADER_REFUSED;
+    }
+    *info = t.info;
+    air2nvvm_out_free(&t);
+    if (s->cache || (sc && sc->record)) {
+        struct nvg_sc_entry ne = { *info, 0, NULL, NULL, 0 };
+        if (s->cache) nvg_shader_cache_put(s->cache, key, &ne);
+        if (sc && sc->record) nvg_shader_cache_put(sc->record, key, &ne);
+    }
     return NVG_SHADER_OK;
 }
 
