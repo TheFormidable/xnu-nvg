@@ -116,3 +116,14 @@ kernel void tex_fstore_ng_buf(texture2d<float, access::write> dst [[texture(0)]]
     dst.write(float4(float(v & 0xffu), float((v >> 8) & 0xffu), float((v >> 16) & 0xffu), float(v >> 24)) / 255.0, gid);
     out[gid.y * 16u + gid.x] = v;
 }
+
+// ws-smp: one sample per thread at (x, y) and explicit level z, packed to RGBA8 in a buffer (the sampler states and
+// views CoreAnimation uses: nearest/linear, clamp to edge, mip filters, an sRGB view)
+kernel void tex_sample_pts(texture2d<float> src [[texture(0)]], sampler s [[sampler(0)]], device const float4 *pts [[buffer(0)]],
+                           device uint *out [[buffer(1)]], uint i [[thread_position_in_grid]])
+{
+    float4 p = pts[i];
+    float4 c = src.sample(s, p.xy, level(p.z));
+    uint4 u = uint4(round(clamp(c, 0.0, 1.0) * 255.0));
+    out[i] = u.x | u.y << 8 | u.z << 16 | u.w << 24;
+}
