@@ -31,7 +31,7 @@ Cambios en ficheros de otros dueños, cada uno en su commit: `NVGAccelerator.cpp
 
 La spec 99 no asigna ningún fragmento de `propio/` a estas piezas. Los más cercanos son los de
 `performTransaction` (líneas 1625–1626 y 1631–1632 del original: lectura de ancho, alto y pitch de respaldo de un
-recurso como origen), que pertenecen al enganche de la ruta de copia en `nvga_present.cpp` (otro dueño): §5 dice qué
+recurso como origen), que pertenecen al enganche de la ruta de copia de P7 (otro dueño): §5 dice qué
 valores debe pasar ese enganche. No se ha portado ningún fragmento.
 
 ## 2. Event machine (spec 03 §4)
@@ -112,7 +112,7 @@ no tienen ranuras puras. `host_check.sh` y `build_kext.sh` comparan sus vtables 
 D-A10 dice además que GL, CL y vídeo "rechazan cualquier envío con `kIOReturnUnsupported`". La spec no identifica
 la entrada de envío de esos contextos, así que no se ha añadido ningún rechazo fuera de las ranuras puras (hueco H5).
 
-## 5. Conversión de píxeles de la ruta de copia (spec 08 §4.3–§8): API para `nvga_present.cpp`
+## 5. Conversión de píxeles de la ruta de copia (spec 08 §4.3–§8): API para P7
 
 `#include "nvga_fam_pixconv.h"` (C puro con `extern "C"`; usa `NVGA_FOURCC_*` de `nvga_present_core.h`). Cada
 función devuelve el `IOReturn` exacto de la spec (`NVGA_IOR_*` = `kIOReturn*`), que el enganche devuelve tal cual.
