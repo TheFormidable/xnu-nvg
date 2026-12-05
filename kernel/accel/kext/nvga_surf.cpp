@@ -29,6 +29,7 @@
 #include <IOKit/IOUserClient.h>
 #include <kern/clock.h>
 #include <sys/proc.h>
+#include <sys/kauth.h>
 #include <kern/sched_prim.h>
 #include <libkern/OSAtomic.h>
 #include <libkern/c++/OSDictionary.h>
@@ -481,6 +482,8 @@ private:
     task_t task_;
     NVGAccelerator *accel_;
     bool closed_;
+    bool compositor_, compositor_known_;   // F4: WindowServer as a system account; told to the core once it is open
+    void compositor_once(struct nvga_a4 *s);
     IOReturn call(uint32_t selector, IOExternalMethodArguments *args);
 };
 
@@ -515,6 +518,13 @@ bool NVGAUserClient::initWithTask(task_t owningTask, void *securityID, UInt32 ty
     task_ = owningTask;
     accel_ = nullptr;
     closed_ = false;
+    // F4 (as the fork's GPU marks): the compositor is WindowServer running as a system account (uid < 500: root and
+    // _windowserver). The name alone never counts: any user can name an executable WindowServer. Opening runs in the
+    // caller's context, so these are the opener's.
+    char name[32] = { 0 };
+    proc_selfname(name, (int) sizeof(name));
+    compositor_ = !strcmp(name, "WindowServer") && kauth_getuid() < 500;
+    compositor_known_ = false;
     return true;
 }
 
@@ -522,6 +532,16 @@ bool NVGAUserClient::start(IOService *provider)
 {
     accel_ = OSDynamicCast(NVGAccelerator, provider);
     return accel_ && IOUserClient::start(provider);
+}
+
+// Under the family's lock, with the core open: a compositor's connection registers its task (nvga_task_gone forgets it).
+void NVGAUserClient::compositor_once(struct nvga_a4 *s)
+{
+    if (!compositor_ || compositor_known_ || !s->rm_open)
+        return;
+    const uint32_t st = nvga_compositor(&s->core, (uint64_t) (uintptr_t) task_, 1);
+    compositor_known_ = st == NVGA_ST_OK;
+    IOLog("NVGA: compositor (WindowServer, pid %d): %s\n", proc_selfpid(), compositor_known_ ? "registered" : "table full");
 }
 
 IOReturn NVGAUserClient::clientClose(void)
@@ -592,6 +612,7 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
         if (!family_lock(accel_)) {
             h.status = NVGA_ST_BUSY;
         } else {
+            compositor_once(s);
             if (s->rm_open)
                 nvga_hold(&s->core, (uint64_t) (uintptr_t) task_, (uint32_t) proc_selfpid(), &h);
             else
@@ -647,6 +668,7 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
         if (!a4_open(accel_, s)) {
             fail = NVGA_ST_RM;
         } else {
+            compositor_once(s);
             uint32_t idx = plane & 0xffffu;
             switch (selector) {
             case NVGA_SEL_SURF_GRANT:
