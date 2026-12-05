@@ -965,6 +965,7 @@ IOReturn NVGFramebuffer::gDiag(OSObject *o, void *, void *, void *, void *)
     FBLOG("500 ms after modeset: head %u flip pending %d (query %d), flips completed %llu", fb->fD->head, (int)pending,
           (int)ok, (unsigned long long)fb->fD->flip.completed);
     fb->scanoutProbe("+500 ms");
+    fb->publishFlipStats();   /* ioreg nvgfb-flips exists from the first modeset on */
     return kIOReturnSuccess;
 }
 
