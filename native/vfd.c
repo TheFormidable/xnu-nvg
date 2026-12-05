@@ -3136,7 +3136,7 @@ static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uin
  * - MAP: the virtual handle is an owned sparse reservation and the physical
  *   one an owned physical allocation of the same root; offsets and size are
  *   64 KiB-granular and inside both (a nonzero physical offset is legal
- *   here, unlike the single-bind NVOS46 path); dmaFlags follow the NVOS46
+ *   here, as on the single-bind NVOS46 path); dmaFlags follow the NVOS46
  *   sparse rule of worker_sparse_map_locked; kindOverride must be 0.
  * - UNMAP: an owned sparse reservation, 64 KiB-granular range inside it,
  *   dmaFlags 0.
@@ -5174,9 +5174,17 @@ int nvg_vfd_zero_memory(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){r
  * pairs. The already proven native RM backend performs the actual bind.
  * No arbitrary GPU address, kernel mapping, fixed-offset override,
  * encryption, peer memory, or undocumented flag forwarding. */
-/* NVOS46 into an owned sparse reservation: one whole owned physical
- * allocation (64 KiB granular, offset 0), ordinary access, page kind and
- * page size only; no kernel mapping, P2P, cache or encryption overrides.
+/* NVOS46 into an owned sparse reservation: a 64 KiB-granular range of one
+ * owned physical allocation, ordinary access, page kind and page size only;
+ * no kernel mapping, P2P, cache or encryption overrides.
+ * 14th K1 (2026-12-05, nvgmetal_render depth-*@128/@256, nvgmetal_caps
+ * msaa-4/8): an image NVGMetal places inside a shared VkDeviceMemory block
+ * is bound into its typed reservation with NVOS46 offset = its place in the
+ * block (0x10000, 0x20000 and 0x40000 observed, flags 8 = PAGE_KIND_VIRTUAL).
+ * Refusing a nonzero offset left the image's VA unbacked: the GPU read
+ * depth 0 and dropped every write. RM (dmaAllocMapping) maps offset..
+ * offset+length of hMemory; the range is checked here inside the owned
+ * allocation, on the 64 KiB grid, and RM's reply must echo it.
  * A fixed offset must lie in the reservation; RM's chosen offset is checked
  * against the reservation and the binding is recorded so the physical
  * memory cannot be freed while mapped. */
@@ -5195,7 +5203,8 @@ int nvg_vfd_zero_memory(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){r
 static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,struct discovery_heap_extra *sp,struct discovery_heap_extra *phys,struct nvg_dma_map *arg){
     int fixed=(arg->flags&0x8000u)!=0;
     unsigned page=(arg->flags>>8)&15u;
-    if(arg->offset||arg->flags2||arg->kind||!arg->length||(arg->length&65535u)||arg->length>phys->size||
+    if((arg->offset&65535u)||arg->offset>=phys->size||arg->flags2||arg->kind||!arg->length||(arg->length&65535u)||
+       arg->length>phys->size-arg->offset||
        (arg->flags&~0x40008f0bu)||(arg->flags&3u)==3||page==1||page==3||page>6||
        /* nvos.h: ENABLE_FORCE_COMPRESSED_MAP (bit 30) only affects
         * PAGE_KIND_VIRTUAL mappings of compressed physical memory; RM
@@ -5217,10 +5226,10 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
     for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++)if(!r->sparse_binds[k].sparse){slot=k;break;}
     if(slot==DISCOVERY_SPARSE_BIND_MAX)return 28;
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=sp->handle,.memory=phys->handle,
-        .length=arg->length,.flags=arg->flags,.dma_offset=arg->dma_offset,.status=UINT32_MAX};
+        .offset=arg->offset,.length=arg->length,.flags=arg->flags,.dma_offset=arg->dma_offset,.status=UINT32_MAX};
     int rc=dma_map(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=sp->handle||q.memory!=phys->handle||
-        q.offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
+        q.offset!=arg->offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
     if(!rc&&!q.status){
         uint64_t rel=q.dma_offset-sp->offset;
         if(q.dma_offset<sp->offset||rel>=sp->size||q.length>sp->size-rel||(q.dma_offset&65535u)||((fixed||relative)&&q.dma_offset!=want))rc=5;
@@ -5245,7 +5254,7 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
     }
     if(rc)o->root_uncertain=1;
     else{arg->status=q.status;arg->dma_offset=q.dma_offset;}
-    fprintf(stderr,"NVG_WORKER_SPARSE_MAP_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x offset=0x%llx\n",rc,q.status,(unsigned long long)arg->length,arg->flags,(unsigned long long)q.dma_offset);
+    fprintf(stderr,"NVG_WORKER_SPARSE_MAP_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x offset=0x%llx phys_offset=0x%llx\n",rc,q.status,(unsigned long long)arg->length,arg->flags,(unsigned long long)q.dma_offset,(unsigned long long)arg->offset);
     return rc;
 }
 /* Blackwell compute (0xcec0) objects are NVOS46-mapped into the client's

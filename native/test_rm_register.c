@@ -265,7 +265,10 @@ static int worker_bind(void *p,uintptr_t c,struct nvg_dma_map *a){
         a->dma_offset=0x7f000000;engine_maps++;a->status=0;return 0;
     }
     if(a->dma==0x9ac4){
-        assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->memory==2&&a->length==0x10000&&!a->offset&&!a->flags2&&
+        /* physical offset 0, or (14th K1, an image NVGMetal placed inside a shared block) 0x10000 for 64 KiB
+         * and 0x20000 for 128 KiB: the depth@128 and msaa-8 forms */
+        assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->memory==2&&!a->flags2&&
+               ((!a->offset&&a->length==0x10000)||(a->offset==0x10000&&a->length==0x10000)||(a->offset==0x20000&&a->length==0x20000))&&
                ((a->flags==8&&!a->dma_offset)||(a->flags==0x8008&&a->dma_offset==0x10020000)));
         if(a->flags==8)a->dma_offset=sparse_misalign?0x10001000:0x10000000;
         sparse_binds++;a->status=0;return 0;
@@ -280,7 +283,7 @@ static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
         engine_unmaps++;a->status=0;return 0;
     }
     if(a->dma==0x9ac4&&a->memory&&a->dma_offset==0x10001000){assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->memory==2&&!a->flags&&a->size==0x10000);sparse_rollbacks++;a->status=0;return 0;}
-    if(a->dma==0x9ac4&&a->memory){assert(c==17&&a->memory==2&&!a->flags&&(a->dma_offset==0x10000000||a->dma_offset==0x10020000)&&a->size==0x10000);sparse_unbinds++;a->status=0;return 0;}
+    if(a->dma==0x9ac4&&a->memory){assert(c==17&&a->memory==2&&!a->flags&&(a->dma_offset==0x10000000||a->dma_offset==0x10020000)&&(a->size==0x10000||a->size==0x20000));sparse_unbinds++;a->status=0;return 0;}
     /* Ranges RM takes over the reservation's own mappings without a 64 KiB grid or an end inside it (rs_server.c
      * serverInterUnmapInternal); the depth form the ICD sends is 0x800 into a 64 KiB reservation (13th K1). */
     if(a->dma==0x9ac4&&!a->memory&&a->dma_offset!=0x10010000){
@@ -1371,11 +1374,35 @@ int main(void){
                 struct nvg_dma_unmap sbu={.root=a.object,.device=dc.object,.dma=0x9ac4,.dma_offset=0x10000000,.memory=3};
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&sbu)==-1&&*e==95);
                 sbu.memory=0;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&sbu)&&!sbu.status&&sparse_unbinds==2);
+                {
+                    /* 14th K1 (nvgmetal_render depth-*@128/@256, nvgmetal_caps msaa-4/8): an image placed inside a shared
+                     * VkDeviceMemory block is bound with NVOS46 offset = its place in the block; refusing it left the
+                     * image's VA unbacked (depth read 0, writes dropped). Physical memory 2 is 256 KiB here. */
+                    struct nvg_dma_map po=sm;po.offset=0x10000;po.dma_offset=0;po.status=0;
+                    struct nvg_dma_map pobad=po;pobad.offset=0x18000;
+                    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&pobad)==-1&&*e==95);           /* off the 64 KiB grid */
+                    pobad=po;pobad.offset=0x40000;
+                    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&pobad)==-1&&*e==95);           /* at the end of the memory */
+                    pobad=po;pobad.offset=0x30000;pobad.length=0x20000;
+                    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&pobad)==-1&&*e==95);           /* runs past the end */
+                    pobad=po;pobad.offset=UINT64_C(0xffffffffffff0000);
+                    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&pobad)==-1&&*e==95&&sparse_binds==2); /* overflow */
+                    /* the depth@128 form: offset 0x10000, 64 KiB, RM-chosen address; then the msaa-8 form at a fixed address */
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&po)&&!po.status&&po.dma_offset==0x10000000&&sparse_binds==3);
+                    struct nvg_dma_map p8=po;p8.offset=0x20000;p8.length=0x20000;p8.flags=0x8008;p8.dma_offset=0x10020000;
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&p8)&&!p8.status&&p8.dma_offset==0x10020000&&sparse_binds==4);
+                    struct nvg_rm_free busy={.root=a.object,.parent=dc.object,.object=2};
+                    assert(nvg_guest_root_free(c,&busy)==-1&&*e==16);                               /* still pinned */
+                    struct nvg_dma_unmap pu={.root=a.object,.device=dc.object,.dma=0x9ac4,.dma_offset=0x10000000};
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&pu)&&!pu.status&&sparse_unbinds==3);
+                    pu.dma_offset=0x10020000;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&pu)&&!pu.status&&sparse_unbinds==4);
+                    puts("RM_WORKER_ICD_SPARSE_PHYS_OFFSET_FIXTURE PASS: a 64 KiB-granular range of the physical memory (depth@128 and msaa-8 forms) binds and unbinds; off-grid, at or past the end, overflow refused");
+                }
                 puts("RM_WORKER_ICD_SPARSE_BIND_FIXTURE PASS: whole owned memory into sparse reservation, RM/fixed offsets in range, overlap and flag refusal, 4KB/BOTH page size refused, misaligned RM reply rolled back with root still usable, pinned memory, exact unbind, ranged teardown unmap of whole binds");
                 puts("RM_WORKER_ICD_ALIGNED_VA_FIXTURE PASS: 64KiB-aligned 0xaa800000/attr2 5 VA in owned range, 512-byte variant refused");
                 puts("RM_WORKER_ICD_SPARSE_UNMAP_FIXTURE PASS: no-memory range over the reservation's own mappings as RM takes it (off-grid, the ICD's depth form, tail past the end), start outside, overflow, flags, memory and a cut bind refused");
                 struct nvg_rm_free spf={.root=a.object,.parent=dc.object,.object=0x9ac4},sppf={.root=a.object,.parent=dc.object,.object=2};
-                assert(!nvg_guest_root_free(c,&spf)&&!spf.status&&sparse_unbinds==2&&!nvg_guest_root_free(c,&sppf)&&!sppf.status);
+                assert(!nvg_guest_root_free(c,&spf)&&!spf.status&&sparse_unbinds==4&&!nvg_guest_root_free(c,&sppf)&&!sppf.status);
                 struct nvg_heap32 sp2=sp;sp2.data.alloc.memory=0x9ac6;sp2.data.alloc.offset=0;sp2.data.alloc.attr=0x1000000u;sp2.data.alloc.size=0x20000;
                 struct nvg_heap32 sp2bad=sp2;sp2bad.data.alloc.attr=0x11000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sp2bad)==-1);
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sp2)&&!sp2.status&&sp2.data.alloc.offset==0x12000000);
