@@ -87,6 +87,11 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 {
     return (BOOL)ws("supportsTextureSampleCount", (long long)n, nvg_caps_supports_sample_count(nvg_device_caps(self.core), claims(), n));
 }
+/* MTLDeviceSPI (required since the device conforms to it, m3 8b8f74a): the same answer as supportsTextureSampleCount: */
+- (BOOL)supportsSampleCount:(NSUInteger)n
+{
+    return (BOOL)ws("supportsSampleCount", (long long)n, nvg_caps_supports_sample_count(nvg_device_caps(self.core), claims(), n));
+}
 - (BOOL)supportsBCTextureCompression { return (BOOL)ws("supportsBCTextureCompression", 0, nvg_caps_supports_bc(nvg_device_caps(self.core), claims())); }
 - (NSUInteger)maxBufferLength { return (NSUInteger)ws("maxBufferLength", 0, (long long)nvg_caps_max_buffer_length(nvg_device_caps(self.core))); }
 /* package Angry Birds: what Unity asks besides the families. MTLFeatureSet is deprecated but still asked: answered as

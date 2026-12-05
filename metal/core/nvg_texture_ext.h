@@ -54,6 +54,9 @@ uint64_t nvg_texture_linear_alignment(struct nvg_device *d, uint32_t pixel_forma
 int nvg_texture_import_requirements(struct nvg_device *d, const struct nvg_texture_desc *desc, uint64_t row_bytes,
                                     VkExternalMemoryHandleTypeFlags ht, uint64_t *size, uint32_t *type_bits,
                                     uint64_t *row_pitch, char *why, size_t n);
+/* Whether linear images are made with VK_EXT_image_drm_format_modifier (the pitch given explicitly): 1, 0, or -1 when
+ * the package has no device state. */
+int nvg_texture_drm_modifier(struct nvg_device *d);
 /* A linear 2D texture over a buffer's memory (MTLBuffer newTextureWithDescriptor:offset:bytesPerRow:). The buffer must
  * outlive the texture (the frontal keeps it). Shares nothing with the buffer's hazard tracking: Metal leaves the
  * order between the two views of the memory to the app. */
