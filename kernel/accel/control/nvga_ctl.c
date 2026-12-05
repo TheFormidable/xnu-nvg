@@ -14,6 +14,7 @@
  *                                IOSurface, with a semaphore surface of this process set from the CPU; same needs as surf
  *   nvga_ctl flip [frames]       A5: two IOSurfaces flipped on the display through NVGAccelerator and NVGFramebuffer,
  *                                then frames released by a semaphore, then back to WindowServer (nvga_ctl_flip.c); root
+ *   nvga_ctl present on|off      P8: NVGA's display side armed or disarmed and left so (WindowServer's next login); root
  *
  * selftest, in order (every result is the RM's or NVGA's own status; nothing is assumed):
  *   1. CAPS of NVGAControl.
@@ -677,10 +678,12 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "publish")) { extern int nvga_ctl_publish(int, char **); return nvga_ctl_publish(argc - 2, argv + 2); }   /* A6 */
     if (argc > 1 && !strcmp(argv[1], "cpulock"))
         return cpulock();
+    if (argc > 1 && !strcmp(argv[1], "present"))
+        return present_cmd(argc - 2, argv + 2);
     if (argc > 1 && !strcmp(argv[1], "flip"))
         return flip(argc - 2, argv + 2);   /* A5 */
     if (argc < 2 || (strcmp(argv[1], "caps") && strcmp(argv[1], "selftest"))) {
-        fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB] | ce [MiB] | metal on|off | surf | hold | cpulock | flip [frames] [BGRA|RGhA|rgb10a2:XXXX] | publish [nvgmetal|fork|applegl|zink]\n");
+        fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB] | ce [MiB] | metal on|off | surf | hold | cpulock | flip [frames] [BGRA|RGhA|rgb10a2:XXXX] | present on|off | publish [nvgmetal|fork|applegl|zink]\n");
         return 2;
     }
     io_connect_t ctl = open_service(NVGA_CTL_SERVICE, NVGA_UC_CONTROL);
