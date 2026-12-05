@@ -27,12 +27,14 @@
 //    taken with the family's lock held, nor from a family callback (the notification takes it only around the table).
 //    Order: registration lock -> family lock -> kapi_lock -> lock. Nothing here calls NVGFramebuffer.
 //  - The family's fields. The display machine's framebuffer count and pipe table, and the framebuffer of a pipe, are
-//    data members of IOAcceleratorFamily2, which has no dSYM: kext/gen/iofam2_25G342_fields.h has only the roots and
-//    kext/gen/iofam2_25G342.h only sizes and slots. TODO(spec 08 §1): until a table gives their offsets (macros
-//    below), the count reads as unknown, found_framebuffer is never called and nothing is written: registration
-//    stops at "count-unknown" (level 3 still delivers the mode change, which touches no table of NVGA's).
+//    data members of IOAcceleratorFamily2, which has no dSYM. tools/iofam_fields_asm.py recovers them from the
+//    family's code in the build's KDK (the table's family_fields, A8 §11 H7) and kext/gen/iofam2_<build>_fields.h
+//    gives them as the macros below. Without them (a build whose table has none), the count reads as unknown,
+//    found_framebuffer is never called and nothing is written: registration stops at "count-unknown" (level 3 still
+//    delivers the mode change, which touches no table of NVGA's).
 #include "NVGAccelerator.h"
 #include "nvga_fam.h"
+#include "gen/iofam2_25G342_fields.h"   // the build of nvga_env.h's gen/iofam2_25G342.h (checked below)
 #include <IOKit/IOLib.h>
 #include <IOKit/IOLocks.h>
 #include <IOKit/pci/IOPCIDevice.h>
@@ -61,7 +63,11 @@ void nvga_fam_enable_accelerator(void *accel) __asm__("__ZN22IOGraphicsAccelerat
 #define NVGA_FBREG_FB_CLASS "NVGFramebuffer"       // NVGFramebuffer's IOClass
 #define NVGA_FBREG_INDEX_KEY "IOFBDependentIndex"   // IOFramebuffer.h kIOFBDependentIndexKey
 
-// TODO(spec 08 §1): the family's fields, from a table, never guessed. Each one with the type the reader uses:
+static constexpr bool fr_same(const char *x, const char *y) { return *x == *y && (!*x || fr_same(x + 1, y + 1)); }
+static_assert(fr_same(NVGA_IOFAM_FIELDS_BUILD, NVGA_IOFAM_BUILD), "the fields header is the family layer's build");
+
+// Spec 08 §1: the family's fields, from the table (iofam_fields_asm.py), never guessed. Each one with the type the
+// reader uses:
 //   NVGA_IOFAM_DM_FB_COUNT_OFF   uint32_t, the display machine's framebuffer count (what getFramebufferCount gives)
 //   NVGA_IOFAM_DM_PIPES_OFF      IOAccelDisplayPipe *[NVGA_IOFAM_DM_PIPES_N], the machine's pipe table, by position
 //   NVGA_IOFAM_PIPE_FB_OFF       IOFramebuffer *, the framebuffer a pipe drives
@@ -76,6 +82,15 @@ static_assert(NVGA_IOFAM_DM_PIPES_OFF % 8 == 0 && NVGA_IOFAM_DM_PIPES_N > 0 &&
               "pipe table inside the machine");
 static_assert(NVGA_IOFAM_PIPE_FB_OFF % 8 == 0 && NVGA_IOFAM_PIPE_FB_OFF + 8 <= sizeof(IOAccelLegacyDisplayPipe),
               "framebuffer inside the pipe");
+// the table's classes (iofam_fields_asm.py): IOAccelDisplayMachine's and IOAccelDisplayPipe's own parts, no overlap
+static_assert(NVGA_IOFAM_DM_FB_COUNT_OFF >= sizeof(IOService) && NVGA_IOFAM_DM_PIPES_OFF >= sizeof(IOService) &&
+              NVGA_IOFAM_DM_FB_COUNT_OFF + 4 <= sizeof(IOAccelDisplayMachine) &&
+              NVGA_IOFAM_DM_PIPES_OFF + 8 * NVGA_IOFAM_DM_PIPES_N <= sizeof(IOAccelDisplayMachine),
+              "count and pipe table in IOAccelDisplayMachine's own part");
+static_assert(NVGA_IOFAM_DM_PIPES_OFF + 8 * NVGA_IOFAM_DM_PIPES_N <= NVGA_IOFAM_DM_FB_COUNT_OFF ||
+              NVGA_IOFAM_DM_FB_COUNT_OFF + 4 <= NVGA_IOFAM_DM_PIPES_OFF, "the count is not in the pipe table");
+static_assert(NVGA_IOFAM_PIPE_FB_OFF >= sizeof(IOService) && NVGA_IOFAM_PIPE_FB_OFF + 8 <= sizeof(IOAccelDisplayPipe),
+              "framebuffer in IOAccelDisplayPipe's own part");
 #else
 #define NVGA_FBREG_FIELDS 0
 #endif
