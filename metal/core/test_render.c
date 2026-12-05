@@ -1073,21 +1073,31 @@ static int cnear(const float *got, const float *want, float tol)
 }
 /* one pixel (x, y from the top) against want; prints the first few misses of a section */
 static unsigned cmiss;
+/* got holds want as the format can: unorm targets clamp (float ones do not) and then take either of the two nearest
+ * steps (Vulkan and Metal round to nearest but allow the other neighbour: the RTX 5050 stores BGR10A2's 2-bit alpha 0.5
+ * as 1/3, lavapipe as 2/3); f->tol covers the rest */
+static int unorm_ok(const struct cfmt *f, const float *got, const float *want, float *q)
+{
+    int ok = 1;
+    for (int k = 0; k < 4; k++) {
+        float steps = f->mtl == BGR10A2 ? (k == 3 ? 3.f : 1023.f) : f->mtl == BGRA8 ? 255.f : 0;
+        float v = steps && want[k] > 1 ? 1 : steps && want[k] < 0 ? 0 : want[k];
+        q[k] = steps ? roundf(v * steps) / steps : v;
+        if (fabsf(got[k] - q[k]) <= f->tol) continue;
+        if (steps && (fabsf(got[k] - floorf(v * steps) / steps) <= f->tol || fabsf(got[k] - ceilf(v * steps) / steps) <= f->tol)) continue;
+        ok = 0;
+    }
+    return ok;
+}
 static void cpx(const struct cfmt *f, float (*px)[4], int x, int y, const float *want, const char *what)
 {
     checks++;
-    float q[4];   /* what the format can hold: BGR10A2's alpha has 2 bits */
-    for (int k = 0; k < 4; k++) {
-        float steps = f->mtl == BGR10A2 ? (k == 3 ? 3.f : 1023.f) : f->mtl == BGRA8 ? 255.f : 0;
-        float v = steps && want[k] > 1 ? 1 : steps && want[k] < 0 ? 0 : want[k];   /* unorm targets clamp, float ones do not */
-        q[k] = steps ? roundf(v * steps) / steps : v;
-    }
-    want = q;
-    if (cnear(px[y * W + x], want, f->tol)) return;
+    float q[4];
+    if (unorm_ok(f, px[y * W + x], want, q)) return;
     failures++;
     if (cmiss++ < 6)
         fprintf(stderr, "FAIL composite %s %s (%d,%d) = %.4f %.4f %.4f %.4f, want %.4f %.4f %.4f %.4f\n", f->name, what, x, y,
-                px[y * W + x][0], px[y * W + x][1], px[y * W + x][2], px[y * W + x][3], want[0], want[1], want[2], want[3]);
+                px[y * W + x][0], px[y * W + x][1], px[y * W + x][2], px[y * W + x][3], q[0], q[1], q[2], q[3]);
 }
 /* Core Animation's blend modes on premultiplied colors: (src factor, dst factor) as MTLBlendFactor, and the CPU's result */
 struct camode { const char *name; uint32_t sf, df; };
