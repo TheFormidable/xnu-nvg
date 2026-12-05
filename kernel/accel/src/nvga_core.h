@@ -60,6 +60,18 @@ struct nvga_backend {
     uint32_t (*sem_ref_fd)(void *ctx, int32_t fd, uint32_t index, uint32_t *sem_ref);
     /* Display: flip head to the plane's video memory (NVKMS KAPI applyModeSetConfig through NVGDisplay). */
     uint32_t (*flip)(void *ctx, uint32_t head, uint32_t rm_memory, const struct nvga_plane_desc *desc);
+    /* A5, optional (NULL: not offered). The plane's video memory, allocated knowing what the plane is: the display
+     * layer allocates a plane that can be scanned out as scan-out memory from the start (NVKMS KAPI allocateMemory
+     * SCANOUT: contiguous, ISO), because a plane already imported by a process cannot move later. Same contract as
+     * vram_alloc, which the core uses instead when this is NULL. */
+    uint32_t (*vram_alloc_plane)(void *ctx, const struct nvga_plane_desc *desc, uint64_t bytes, uint32_t layout,
+                                 uint32_t *rm_memory, uint64_t *granted);
+    /* A5, optional. Flip head now, and let the display wait in hardware until the semaphore of sem_ref (a sem_ref of
+     * this backend, the plane's only outstanding writer) reaches value (NVGA-0 §4.5, §7): no CPU wait in the frame's
+     * path. From a nonzero return the core falls back to flipping once the plane is ready. While the flip is pending
+     * the core does not sem_unref sem_ref (see struct nvga_tx). */
+    uint32_t (*flip_wait)(void *ctx, uint32_t head, uint32_t rm_memory, const struct nvga_plane_desc *desc,
+                          uint32_t sem_ref, uint64_t value);
     uint64_t (*now_ns)(void *ctx);
     void     (*log)(void *ctx, const char *what, uint32_t surface, uint32_t plane, uint64_t a, uint64_t b);
 };
@@ -70,6 +82,7 @@ struct nvga_hold {
     uint64_t task;
     uint32_t armed, sem_ref;
     uint64_t value, t_open, t_arm;
+    uint32_t lent;         /* A5: a flip_wait flip uses sem_ref; the flip's end drops it, not the hold          */
 };
 
 struct nvga_grant { uint32_t client; int32_t fd; uint64_t task; };   /* client: DUP grant; fd: export (client 0) */
@@ -93,6 +106,9 @@ enum nvga_present_state { NVGA_TX_FREE = 0, NVGA_TX_WAITING = 1, NVGA_TX_FLIPPED
 struct nvga_tx {
     uint32_t state, surface, plane, vsync;
     uint64_t t_commit, t_ready, t_flip;
+    /* A5: flipped with flip_wait on this backend sem_ref (0: none). sem_owner 1 once the hold that lent it is gone:
+     * the transaction's end then drops the reference (sem_unref); while the hold lives, the hold keeps it. */
+    uint32_t sem_ref, sem_owner;
 };
 struct nvga_head {
     struct nvga_tx q[NVGA_PRESENT_Q];   /* q[0] is the oldest                                                     */
@@ -158,5 +174,11 @@ uint64_t nvga_evict(struct nvga *g, uint64_t want);
 uint32_t nvga_present_submit(struct nvga *g, uint32_t head, uint32_t surface, uint32_t plane, int vsync);
 void     nvga_present_tick(struct nvga *g, uint32_t head);   /* after a write completes, or on a timer      */
 void     nvga_present_vblank(struct nvga *g, uint32_t head); /* the head latched the last flip               */
+/* A5: the flip in flight on head will never latch (the display abandoned it: device closing, head gone). It leaves
+ * the queue uncounted as completed; the frame on screen stays what it was. */
+void     nvga_present_flip_failed(struct nvga *g, uint32_t head);
+/* A5: the head went back to the framebuffer's own buffer (NVGA_SEL_PRESENT_SUBMIT with surface 0, latched): nothing of
+ * NVGA is on screen any more. Frames still waiting are dropped. NVGA_ST_BUSY while a flip is in flight. */
+uint32_t nvga_present_off(struct nvga *g, uint32_t head);
 
 #endif

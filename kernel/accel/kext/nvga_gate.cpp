@@ -465,6 +465,8 @@ static void nvga_publish_metal(NVGAccelerator *a, bool on)
 IOReturn NVGAccelerator::setProperties(OSObject *properties)
 {
     OSDictionary *d = OSDynamicCast(OSDictionary, properties);
+    if (d && d->getObject("nvga-present"))   // A5: the display pipes (nvga_present.cpp)
+        return nvgak::present_set_property(this, d->getObject("nvga-present"));
     OSBoolean *arm = d ? OSDynamicCast(OSBoolean, d->getObject("nvga-metal")) : nullptr;
     OSString *which = d ? OSDynamicCast(OSString, d->getObject("nvga-metal-plugin")) : nullptr;
     OSString *gl = d ? OSDynamicCast(OSString, d->getObject("nvga-gl")) : nullptr;
@@ -522,7 +524,9 @@ void NVGAccelerator::stop(IOService *provider)
         publisher = nullptr;
         publisher_loop = nullptr;
     }
+    nvgak::present_stop(this);     // A5: heads back to the framebuffer's own buffer, display work loop stopped
     nvgak::a4_stop(this);   // under the family's lock, which the family's stop may take down
+    nvgak::present_finish(this);   // A5: the NVKMS memory a4_stop's frees left waiting
     IOGraphicsAccelerator2::stop(provider);
     __atomic_store_n(&g_accel, (NVGAccelerator *) nullptr, __ATOMIC_RELEASE);
     for (unsigned i = 0; i < 32; i++)

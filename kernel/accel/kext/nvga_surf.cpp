@@ -4,8 +4,8 @@
 // like nvga_gate.cpp.
 //
 //  - The user client serves CAPS, SURF_GRANT, SURF_DIRTY, SURF_EXPORT, SURF_STATE and HOLD (increment 2a: open, arm by
-//    RM handles or from an exported timeline with NVGA_HOLD_ARM_FD, cancel). PRESENT_STATS answers kIOReturnUnsupported
-//    until A5. CAPS announces nothing (caps 0) until each capability has been validated on the card (nvga_ctl surf, §4).
+//    RM handles or from an exported timeline with NVGA_HOLD_ARM_FD, cancel). PRESENT_STATS and PRESENT_SUBMIT
+//    are nvga_present.cpp's (A5). CAPS announces nothing (caps 0) until each capability has been validated on the card (nvga_ctl surf, §4).
 //  - A surface is looked up for the calling task (IOSurfaceRoot::lookupSurface: the task must hold it). Its plane is
 //    registered in the nvga core on first use, with the IOSurface's own properties and a sub-range of its memory
 //    descriptor as the system-memory side of page-on/page-off (rm/nvga_rm.c copies it through BAR1 in 16 MiB chunks).
@@ -200,6 +200,7 @@ static bool a4_open(NVGAccelerator *a, struct nvga_a4 *s)
         nvga_rm_backend(&s->rm, &s->be);
         s->rm_copy = s->be.copy;
         s->be.copy = a4_copy;
+        nvgak::present_attach(a, &s->rm, &s->be);   // A5: scan-out memory and flips (nvga_present.cpp)
         nvga_init(&s->core, &s->be, s->planes, NVGA_A4_PLANES, NVGA_A4_BUDGET);
     }
     IOLog("NVGA: A4: RM %s (0x%x), gpu 0x%x, cliente 0x%x\n", s->rm_open ? "abierto" : "no abierto", s->open_status,
@@ -542,6 +543,9 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
         return kIOReturnSuccess;
     }
 
+    if (selector == NVGA_SEL_PRESENT_STATS || selector == NVGA_SEL_PRESENT_SUBMIT)
+        return nvgak::present_call(accel_, task_, selector, args);   // A5 (nvga_present.cpp)
+
     if (selector == NVGA_SEL_HOLD) {
         // Write holds (NVGA_HOLD_OPEN/ARM/ARM_FD/CANCEL): on a plane the task holds a grant of, so no IOSurface lookup;
         // the writer is logged by pid.
@@ -582,7 +586,7 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
         size = sizeof(r.state);
         break;
     default:
-        return kIOReturnUnsupported;   // PRESENT_STATS (A5)
+        return kIOReturnUnsupported;
     }
     if (!sizes(args, size, size))
         return kIOReturnBadArgument;

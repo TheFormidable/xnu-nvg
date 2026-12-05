@@ -25,6 +25,9 @@ struct fake {
     uint32_t refuse_alloc, refuse_flip, refuse_copy, last_flip_mem, last_flip_head;
     uint64_t sem[16];          /* semaphore values by sem_ref - 1 */
     uint32_t sem_refs, sem_unrefs, exports, exported6, sem_ref_fds;
+    /* A5 */
+    uint32_t plane_allocs, last_plane_w, flip_waits, refuse_flip_wait, last_wait_sem, unref_log[16], nunref;
+    uint64_t last_wait_value;
 };
 static struct fake F;
 
@@ -39,7 +42,7 @@ static uint32_t f_sref(void *c, uint32_t cl, uint32_t o, uint32_t i, uint32_t *r
 static uint32_t f_sref_fd(void *c, int32_t fd, uint32_t i, uint32_t *r)
 { (void)c; F.sem_ref_fds++; if (fd == 6) return NVGA_ST_UNSUPPORTED; if (i >= 16) return 0x65; *r = i + 1; F.sem_refs++; return 0; }
 static uint32_t f_sread(void *c, uint32_t r, uint64_t *v) { (void)c; *v = F.sem[r - 1]; return 0; }
-static void f_sunref(void *c, uint32_t r) { (void)c; (void)r; F.sem_unrefs++; }
+static void f_sunref(void *c, uint32_t r) { (void)c; F.sem_unrefs++; if (F.nunref < 16) F.unref_log[F.nunref++] = r; }
 static uint32_t f_flip(void *c, uint32_t h, uint32_t m, const struct nvga_plane_desc *d)
 { (void)c; (void)d; if (F.refuse_flip) return NVGA_ST_RM; F.flips++; F.last_flip_head = h; F.last_flip_mem = m; return 0; }
 static uint64_t f_now(void *c) { (void)c; return F.t; }
@@ -54,6 +57,11 @@ static const struct nvga_backend BE = {
     .ctx = 0, .client = KCLIENT, .vram_alloc = f_alloc, .vram_free = f_free, .share = f_share, .client_of_task = f_owner,
     .fd_of_task = f_fd_owner, .export_fd = f_export, .copy = f_copy, .sem_ref = f_sref, .sem_read = f_sread,
     .sem_unref = f_sunref, .sem_ref_fd = f_sref_fd, .flip = f_flip, .now_ns = f_now, .log = f_log };
+/* A5: the optional display operations */
+static uint32_t f_alloc_plane(void *c, const struct nvga_plane_desc *d, uint64_t b, uint32_t l, uint32_t *m, uint64_t *got)
+{ F.plane_allocs++; F.last_plane_w = d->width; return f_alloc(c, b, l, m, got); }
+static uint32_t f_flip_wait(void *c, uint32_t h, uint32_t m, const struct nvga_plane_desc *d, uint32_t sem, uint64_t v)
+{ (void)c; (void)d; if (F.refuse_flip_wait) return NVGA_ST_RM; F.flip_waits++; F.last_flip_head = h; F.last_flip_mem = m; F.last_wait_sem = sem; F.last_wait_value = v; return 0; }
 static const struct nvga_plane_desc D1080 = { 1920, 1080, 7680, 0x42475241u /* 'BGRA' */, 7680ull * 1080, NVGA_LAYOUT_PITCH, 0 };
 
 static struct nvga G;
@@ -359,9 +367,89 @@ static void test_cpu_pageoff(void)
     CHECK(nvga_plane_vram(&G, 1, 0) == NVGA_ST_NO_VRAM);                           /* plane 2 is granted */
 }
 
+/* A5 (docs/NVGA-A5-pantalla.md): vram_alloc_plane, flip_wait with the hold's semaphore, flip_failed */
+static int unrefd(uint32_t r) { for (uint32_t i = 0; i < F.nunref; i++) if (F.unref_log[i] == r) return 1; return 0; }
+static void test_present_a5(void)
+{
+    struct nvga_backend be5 = BE;
+    be5.vram_alloc_plane = f_alloc_plane; be5.flip_wait = f_flip_wait;
+    memset(&F, 0, sizeof F); F.t = 1000; nvga_init(&G, &be5, T, 16, 1ull << 30);
+    for (uint32_t s = 1; s <= 3; s++) nvga_plane_add(&G, s, 0, TASK_WS, &D1080, s);
+    struct nvga_surf_share r;
+    for (uint32_t s = 1; s <= 3; s++) { r = share_req(s, 0, WS_CLIENT, D1080.bytes); nvga_grant(&G, TASK_WS, 1, &r); }
+    CHECK(F.plane_allocs == 3 && F.allocs == 3 && F.last_plane_w == 1920);   /* the plane-aware allocator, with the plane */
+
+    /* one armed writer: the flip goes out at once, the display waits on its semaphore */
+    struct nvga_hold_req h = { .op = NVGA_HOLD_OPEN, .surface = 1 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h);
+    struct nvga_hold_req a = { .op = NVGA_HOLD_ARM, .surface = 1, .hold = h.hold, .sem_client = WS_CLIENT, .sem_object = 1, .sem_index = 2, .value = 7 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a); CHECK(a.status == NVGA_ST_OK);
+    CHECK(nvga_present_submit(&G, 0, 1, 0, 1) == NVGA_ST_OK);
+    CHECK(F.flip_waits == 1 && F.flips == 0 && F.last_wait_sem == 3 && F.last_wait_value == 7 && G.heads[0].stats.flipped == 1);
+    CHECK(!nvga_ready(&G, 1, 0));                                    /* the hold still guards CPU readers           */
+    CHECK(nvga_cpu_lock(&G, 1, 0, 0) == NVGA_ST_BUSY);
+    F.sem[2] = 7; CHECK(nvga_ready(&G, 1, 0));                        /* the writer finished before the vblank...    */
+    CHECK(!unrefd(3));                                               /* ...but the pending flip keeps the reference */
+    nvga_present_vblank(&G, 0);
+    CHECK(unrefd(3) && G.heads[0].stats.completed == 1 && F.sem_unrefs == 1);
+
+    /* the vblank first: the reference goes back to the hold, which drops it when it retires */
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 2 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h);
+    a = (struct nvga_hold_req){ .op = NVGA_HOLD_ARM, .surface = 2, .hold = h.hold, .sem_client = WS_CLIENT, .sem_object = 1, .sem_index = 4, .value = 9 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a);
+    CHECK(nvga_present_submit(&G, 0, 2, 0, 1) == NVGA_ST_OK && F.flip_waits == 2 && F.last_wait_sem == 5);
+    nvga_present_vblank(&G, 0);
+    CHECK(!unrefd(5) && G.heads[0].stats.completed == 2);
+    F.sem[4] = 9; CHECK(nvga_ready(&G, 2, 0) && unrefd(5) && F.sem_unrefs == 2);
+
+    /* two writers, or one never armed: no early flip, it waits for the plane to be ready */
+    struct nvga_hold_req h1 = { .op = NVGA_HOLD_OPEN, .surface = 3 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h1);
+    CHECK(nvga_present_submit(&G, 0, 3, 0, 1) == NVGA_ST_OK && F.flip_waits == 2 && F.flips == 0);
+    a = (struct nvga_hold_req){ .op = NVGA_HOLD_ARM, .surface = 3, .hold = h1.hold, .sem_client = WS_CLIENT, .sem_object = 1, .sem_index = 6, .value = 1 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a);
+    struct nvga_hold_req h2 = { .op = NVGA_HOLD_OPEN, .surface = 3 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h2);
+    nvga_present_tick(&G, 0); CHECK(F.flip_waits == 2 && F.flips == 0);
+    h2.op = NVGA_HOLD_CANCEL; nvga_hold(&G, TASK_WS, WS_CLIENT, &h2);
+    F.refuse_flip_wait = 1; nvga_present_tick(&G, 0);                /* refused: still queued, waits for ready      */
+    CHECK(F.flips == 0 && G.heads[0].q[0].state == NVGA_TX_WAITING);
+    F.refuse_flip_wait = 0; F.sem[6] = 1; nvga_present_tick(&G, 0);
+    CHECK(F.flips == 1 && F.flip_waits == 2 && G.heads[0].q[0].sem_ref == 0);
+
+    /* the display abandons the flip: out of the queue, not completed, the next transaction goes */
+    CHECK(nvga_present_submit(&G, 0, 1, 0, 1) == NVGA_ST_OK && F.flips == 1);
+    nvga_present_flip_failed(&G, 0);
+    CHECK(G.heads[0].stats.completed == 2 && F.flips == 2 && G.heads[0].q[0].surface == 1);
+    struct nvga_surf_state s3 = { .surface = 3 }; nvga_state(&G, &s3); CHECK(s3.scanout == 0);   /* never latched     */
+    CHECK(G.heads[0].on_screen.surface == 2);                                                    /* the screen keeps 2 */
+
+    /* the writer's process dies while its flip waits: the flip keeps the reference until it ends */
+    nvga_present_vblank(&G, 0);
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 2 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h);
+    a = (struct nvga_hold_req){ .op = NVGA_HOLD_ARM, .surface = 2, .hold = h.hold, .sem_client = WS_CLIENT, .sem_object = 1, .sem_index = 8, .value = 3 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a);
+    CHECK(nvga_present_submit(&G, 0, 2, 0, 1) == NVGA_ST_OK && F.last_wait_sem == 9);
+    uint32_t before = F.sem_unrefs;
+    nvga_task_gone(&G, TASK_WS);
+    CHECK(F.sem_unrefs == before && G.heads[0].q[0].sem_owner == 1);
+    nvga_present_flip_failed(&G, 0);
+    CHECK(F.sem_unrefs == before + 1 && unrefd(9));
+
+    /* a plane removed while its flip waits on a lent semaphore: the hold drops it, once */
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 1 };
+    r = share_req(1, 0, WS_CLIENT, D1080.bytes); nvga_grant(&G, TASK_WS, 1, &r);
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &h);
+    a = (struct nvga_hold_req){ .op = NVGA_HOLD_ARM, .surface = 1, .hold = h.hold, .sem_client = WS_CLIENT, .sem_object = 1, .sem_index = 10, .value = 3 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a);
+    nvga_present_vblank(&G, 0);
+    CHECK(nvga_present_submit(&G, 0, 1, 0, 1) == NVGA_ST_OK && F.last_wait_sem == 11);
+    before = F.sem_unrefs;
+    nvga_plane_remove(&G, 1, 0);
+    CHECK(F.sem_unrefs == before + 1 && G.heads[0].q[0].state == NVGA_TX_FREE);
+}
+
 int main(void)
 {
     test_grant(); test_export(); test_grant_limit(); test_dirty_and_cpu(); test_holds(); test_evict(); test_cpu_pageoff(); test_present();
+    test_present_a5();
     printf("nvga core: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }
