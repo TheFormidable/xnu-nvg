@@ -115,7 +115,8 @@ which `MTLDevice` selectors WindowServer, SkyLight, QuartzCore, CoreImage and Me
 | SkyLight (device of a display) | `acceleratorPort` / `registryID` | the NVGA service the device was opened on | the same accelerator that scans out the display |
 | SkyLight (device list) | `isLowPower` (YES devices are dropped when another exists) | NO | discrete GPU |
 | new_compositor | `isRemovable`, `name`, `registryID` | NO, the RTX's name (nvg_device_caps), the accelerator's IORegistry entry | the device the port opened |
-| new_compositor (SPI and base class) | `recommendedMaxWorkingSetSize`, `supportPriorityBand`, `compilerPropagatesThreadPriority:`, `peerGroupID`, `maxTextureWidth2D/Height2D`, `supportsMemorylessRenderTargets`, `supportsYCBCRFormats12` | Apple's base class (MTLIOAccelDevice) from `featureProfile` and `initLimits` in NVGMTLDevice.m | **to review** by the integrator: memoryless must be NO (claim MEMORYLESS is OFF), max 2D ≤ maxImageDimension2D, YCbCr 12-bit only if the textures package imports it |
+| new_compositor (SPI) | `supportsMemorylessRenderTargets`, `supportsYCBCRFormats12`, `supportPriorityBand`, `peerGroupID`, `maxTextureWidth2D/Height2D` | NO, NO, NO, 0, maxImageDimension2D (NVGMTLDevice.m) | reviewed by the integrator: memoryless claim OFF, only 8-bit YCbCr planes imported, no priority bands, one GPU, the driver's 2D limit |
+| new_compositor (SPI and base class) | `recommendedMaxWorkingSetSize`, `compilerPropagatesThreadPriority:` | device-local bytes (NVGMTLDevice.m); Apple's base class | the RTX's VRAM |
 | QuartzCore | `supportsFamily:` with Apple families only | NO (no claim: never) | not an Apple GPU, same as AMD/Intel Macs |
 | CoreImage | `supportsFamily:Mac2` together with `supportsFunctionPointers`, only to pick its uber shader | NO (pending) | CoreImage falls back to its per-filter kernels |
 

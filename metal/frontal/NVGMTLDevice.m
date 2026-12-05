@@ -164,6 +164,14 @@ static NSString *key_cache_path(void)
 - (NSUInteger)currentAllocatedSize { return (NSUInteger)nvg_buffer_stats(_core).bytes; }
 - (BOOL)supportsInt64 { return YES; }   /* nvg_device_create refuses a device without shaderInt64 */
 - (NSUInteger)featureProfile { return 10002; }   /* Apple's profile value for a discrete Mac GPU (MetalTest's census) */
+/* SPI that new_compositor reads (P6, README-caps.md): answered here instead of from Apple's featureProfile/initLimits
+ * tables, so nothing the base class assumes for its own GPUs reaches WindowServer */
+- (BOOL)supportsMemorylessRenderTargets { return NO; }   /* claim MEMORYLESS is OFF; nvg_texfmt_check refuses it */
+- (BOOL)supportsYCBCRFormats12 { return NO; }            /* the textures package imports 8-bit 420v/420f planes only */
+- (BOOL)supportPriorityBand { return NO; }               /* no queue priority bands on the NVGA command path */
+- (uint64_t)peerGroupID { return 0; }                    /* no peer group: one discrete GPU */
+- (NSUInteger)maxTextureWidth2D { return nvg_device_caps(_core)->props.limits.maxImageDimension2D; }
+- (NSUInteger)maxTextureHeight2D { return nvg_device_caps(_core)->props.limits.maxImageDimension2D; }
 /* supportsFamily, maxBufferLength and the other capability answers: package P6, NVGMTLCaps.m (nvg_caps) */
 
 /* ---- queues -------------------------------------------------------------------------------------------------------- */
