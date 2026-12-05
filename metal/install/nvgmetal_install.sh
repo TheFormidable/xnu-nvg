@@ -93,7 +93,7 @@ WS_CLASS=NVGMTLDevice
 ws_fail=0
 wsl() { echo "$1  $2"; [ "$1" = FAIL ] && ws_fail=$((ws_fail + 1)); return 0; }
 acc_prop() {   # the NVGAccelerator's string property $1, "" if absent
-  ioreg -r -c NVGAccelerator -d 1 -w 0 2>/dev/null | sed -n "s/^[[:space:]|]*\"$1\" = \"\(.*\)\"\$/\1/p" | head -1
+  ioreg -r -c NVGAccelerator -d 1 -w 0 2>/dev/null | sed -n "s/^[[:space:]|]*\"$1\" = \"\(.*\)\"\$/\1/p" | awk 'NR == 1'
 }
 ws_check() {
   local B=$1 r
@@ -104,7 +104,9 @@ ws_check() {
   # 2. the bundle itself: checks, principal class and executable, the class in the binary, x86_64, the layouts
   local probs
   if probs=$(nvgb_verify "$B"); then wsl PASS "bundle $B: check"; else wsl FAIL "bundle $B: $(echo "$probs" | head -3 | tr '\n' ' ')"; fi
-  nm -U "$B/Contents/MacOS/NVGMetal" 2>/dev/null | grep -q "_OBJC_CLASS_\$_$WS_CLASS\$" \
+  # nm's whole output first: with pipefail, grep -q stopping early would kill nm by SIGPIPE (141) on a large binary
+  local syms; syms=$(nm -U "$B/Contents/MacOS/NVGMetal" 2>/dev/null || true)
+  grep -q "_OBJC_CLASS_\$_$WS_CLASS\$" <<< "$syms" \
     && wsl PASS "NVGMetal defines $WS_CLASS (nm)" || wsl FAIL "NVGMetal does not define _OBJC_CLASS_\$_$WS_CLASS (nm -U)"
   local a; a=$(lipo -archs "$B/Contents/MacOS/NVGMetal" 2>/dev/null || true)
   [[ " $a " == *" x86_64 "* ]] && wsl PASS "arch $a" || wsl FAIL "arch '$a': WindowServer here is x86_64"

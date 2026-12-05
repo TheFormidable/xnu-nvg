@@ -35,6 +35,7 @@ EOF
 cat > "$T/bin/nm" <<'EOF2'
 #!/bin/bash
 grep -a '^SYM ' "${!#}" | sed 's/^SYM /0000000000000000 S /'
+seq -f '0000000000000000 t _filler%g' 1 200000   # the real one lists ~80,000 symbols after the class: a reader that stops early must not fail
 EOF2
 cat > "$T/bin/lipo" <<'EOF2'
 #!/bin/bash
