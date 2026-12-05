@@ -237,6 +237,36 @@ static void surface_tests(id<MTLDevice> d, id<MTLCommandQueue> q)
 }
 @end
 
+/* Informative, no check: which IOSurface FourCC CoreAnimation gives each CAMetalLayer pixel format, so the
+ * display side (NVGA A5) can map the formats it scans out without copy. A layer outside any window still vends
+ * drawables. */
+static void layer_formats(id<MTLDevice> d)
+{
+    static const struct { MTLPixelFormat f; const char *name; } fmts[] = {
+        { MTLPixelFormatBGRA8Unorm, "BGRA8Unorm" }, { MTLPixelFormatBGRA8Unorm_sRGB, "BGRA8Unorm_sRGB" },
+        { MTLPixelFormatRGBA16Float, "RGBA16Float" }, { MTLPixelFormatRGB10A2Unorm, "RGB10A2Unorm" },
+        { MTLPixelFormatBGR10A2Unorm, "BGR10A2Unorm" },
+    };
+    for (size_t i = 0; i < sizeof fmts / sizeof fmts[0]; i++) {
+        @autoreleasepool {
+            CAMetalLayer *l = [CAMetalLayer layer];
+            l.device = d;
+            @try { l.pixelFormat = fmts[i].f; } @catch (NSException *e) { (void)e; }
+            if (l.pixelFormat != fmts[i].f) { printf("layer-format %s: the layer does not take it\n", fmts[i].name); continue; }
+            l.framebufferOnly = NO;
+            l.drawableSize = CGSizeMake(64, 64);
+            id<CAMetalDrawable> dr = [l nextDrawable];
+            IOSurfaceRef s = dr.texture.iosurface;
+            if (!dr) { printf("layer-format %s: no drawable (see the NVGMetal log)\n", fmts[i].name); continue; }
+            if (!s) { printf("layer-format %s: drawable without IOSurface\n", fmts[i].name); continue; }
+            uint32_t fc = IOSurfaceGetPixelFormat(s);
+            char c[5] = { (char)(fc >> 24), (char)(fc >> 16), (char)(fc >> 8), (char)fc, 0 };
+            printf("layer-format %s: IOSurface '%s' (0x%08x) bpe %zu bytesPerRow %zu planes %zu\n", fmts[i].name, c, fc,
+                   IOSurfaceGetBytesPerElement(s), IOSurfaceGetBytesPerRow(s), IOSurfaceGetPlaneCount(s));
+        }
+    }
+}
+
 static void window_test(id<MTLDevice> d, id<MTLCommandQueue> q, NSUInteger frames)
 {
     [NSApplication sharedApplication];
@@ -294,6 +324,7 @@ int main(int argc, char **argv)
         printf("device %s on %s\n", d.name.UTF8String, svc_name);
         id<MTLCommandQueue> q = [d newCommandQueue];
         surface_tests(d, q);
+        layer_formats(d);
         if (window && frames) window_test(d, q, frames);
         if (failed) printf("NVGMETAL_PRESENT FAIL %d/%d failed\n", failed, checks);
         else printf("NVGMETAL_PRESENT PASS %d/%d\n", checks, checks);
