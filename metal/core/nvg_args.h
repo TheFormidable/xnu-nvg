@@ -1,0 +1,179 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvg-core, package "argumentos" (NVGMetal F2-F4): argument buffers tier 2, useResource/useHeap, indirect work,
+ * no-copy buffers and pipeline reflection. Design: metal/docs/02-modelo-ejecucion.md §2.2 and §3; README-args.md.
+ *
+ *  - Set 2, the device's bindless heap (Binding ABI v2): one descriptor set per device, created once and never moved,
+ *    UPDATE_AFTER_BIND | PARTIALLY_BOUND | UPDATE_UNUSED_WHILE_PENDING on every binding. Binding 0 sampled images,
+ *    1 samplers, 2 storage images, 3 uniform texel buffers, 4 storage texel buffers. A texture has ONE index (its
+ *    MTLResourceID, gpuResourceID) valid in bindings 0, 2, 3 and 4 alike; a sampler has one in binding 1. Index 0 is
+ *    "no resource" in both spaces. air2nvvm reads the low 17 bits of a texture handle and the low 11 bits of a
+ *    sampler handle that an argument buffer holds. Image descriptors are written with VK_IMAGE_LAYOUT_GENERAL: every
+ *    shader access to a texture is declared GENERAL by the textures package. An index released waits for the GPU to
+ *    finish everything submitted until then before it is handed out again.
+ *  - Argument buffers: memory of the app holding GPU addresses (buffers) and MTLResourceID values (textures,
+ *    samplers), 8 bytes each, read by the shader as they are. MTLArgumentEncoder only computes the layout and writes
+ *    those values; nothing is translated at draw or dispatch time.
+ *  - useResource/useResources/useHeap: the resources become uses of every barrier point of the encoder until it ends
+ *    (Metal's rule for resources reached through argument buffers). Images are used in GENERAL.
+ *  - Indirect work: dispatchThreadgroupsWithIndirectBuffer (the grid comes from the GPU: the push words carry air2nvvm's
+ *    bit-31 encoding, so threads_per_grid and threadgroups_per_grid are computed from the hardware's group count),
+ *    drawPrimitives/drawIndexedPrimitives with an indirect buffer (MTLDraw*IndirectArguments have the layout of
+ *    VkDraw*IndirectCommand). dispatchThreadsWithIndirectBuffer is refused: its edges are only known on the GPU.
+ *  - newBufferWithBytesNoCopy: the app's pages imported with VK_EXT_external_memory_host, nothing copied. Without the
+ *    extension, or with a pointer or length the driver cannot import, it is refused with the reason (a copy would
+ *    break Metal's shared-memory contract).
+ *  - Reflection: air2nvvm's --reflect JSON read into C (nvg_args_reflect_parse).
+ * Everything NVGMetal does not support fails visibly: -1 with the reason, or the command buffer's error. */
+#ifndef NVG_ARGS_H
+#define NVG_ARGS_H
+#include <stddef.h>
+#include <stdint.h>
+#include <vulkan/vulkan_core.h>
+#include "nvg_device.h"
+
+/* ---- set 2: the bindless heap -------------------------------------------------------------------------------------- */
+enum {
+    NVG_HEAP_BIND_SAMPLED = 0, NVG_HEAP_BIND_SAMPLERS = 1, NVG_HEAP_BIND_STORAGE = 2, NVG_HEAP_BIND_UNIFORM_TEXELS = 3,
+    NVG_HEAP_BIND_STORAGE_TEXELS = 4, NVG_HEAP_BINDINGS = 5
+};
+enum { NVG_ARGS_HEAP_TEXTURE = 0, NVG_ARGS_HEAP_SAMPLER = 1 };
+#define NVG_ARGS_TEXTURE_INDEX_MASK 0x1ffffu   /* what air2nvvm reads of a texture handle */
+#define NVG_ARGS_SAMPLER_INDEX_MASK 0x7ffu     /* and of a sampler handle */
+
+struct nvg_args_heap_info {
+    uint32_t ok;                          /* the heap exists */
+    uint32_t count[NVG_HEAP_BINDINGS];    /* descriptors per binding: the ABI's, within the device's limits */
+    uint32_t textures, samplers;          /* usable indices of each space (index 0 excluded) */
+    uint32_t live_textures, live_samplers;
+    char why[160];                        /* when !ok: why the device has no heap */
+};
+/* The heap's set layout (made on first call); VK_NULL_HANDLE when the device cannot have one (info.why says why). */
+VkDescriptorSetLayout nvg_args_heap_layout(struct nvg_device *d);
+VkDescriptorSet nvg_args_heap_set(struct nvg_device *d);
+struct nvg_args_heap_info nvg_args_heap_info(struct nvg_device *d);
+/* A texture's index: sampled (or VK_NULL_HANDLE) at binding 0, storage (or VK_NULL_HANDLE) at binding 2. 0 on failure,
+ * with the reason. */
+uint32_t nvg_args_heap_texture(struct nvg_device *d, VkImageView sampled, VkImageView storage, char *why, size_t why_len);
+/* A texture buffer's index (same space as textures): uniform texel view at 3, storage texel view at 4. */
+uint32_t nvg_args_heap_texel_buffer(struct nvg_device *d, VkBufferView uniform, VkBufferView storage, char *why, size_t why_len);
+uint32_t nvg_args_heap_sampler(struct nvg_device *d, VkSampler s, char *why, size_t why_len);
+/* The index dies now; it is handed out again once the GPU finished everything submitted until this call. */
+void nvg_args_heap_release(struct nvg_device *d, int kind, uint32_t index);
+/* Binds set 2 in cb for a pipeline layout that has it (the device's layouts once the integrator adds it). Skipped
+ * when cb already has it bound for that bind point and layout. -1 (and the command buffer's error) without a heap. */
+int nvg_args_bind_heap(struct nvg_cmd *c, VkCommandBuffer cb, VkPipelineBindPoint bp, VkPipelineLayout layout);
+/* The integrator says which of the device's pipeline layouts have set 2 (so nvg_args_dispatch_indirect binds it with
+ * the compute layout). */
+void nvg_args_layout_has_heap(struct nvg_device *d, VkPipelineLayout layout);
+int nvg_args_layout_heap(struct nvg_device *d, VkPipelineLayout layout);
+
+/* ---- useResource / useHeap --------------------------------------------------------------------------------------- */
+enum { NVG_USAGE_READ = 1, NVG_USAGE_WRITE = 2, NVG_USAGE_SAMPLE = 4 };   /* MTLResourceUsage */
+/* The resource (a buffer, a texture, a tracked heap: any rid the queue's tracker knows) is used by every barrier
+ * point of the current encoder until nvg_args_encoder_end, at stages (NVG_STAGE_*) with usage. Untracked resources
+ * (rid 0) are accepted and ignored, as Metal does. -1 (command buffer's error) for a rid the tracker does not know. */
+int nvg_args_use(struct nvg_cmd *c, nvg_rid rid, uint32_t usage, uint64_t stages);
+/* The current encoder's uses (valid until the next nvg_args_use or nvg_args_encoder_end); their count. */
+size_t nvg_args_encoder_uses(struct nvg_cmd *c, const struct nvg_hz_use **u);
+void nvg_args_encoder_end(struct nvg_cmd *c);
+
+/* ---- argument encoders ------------------------------------------------------------------------------------------- */
+/* MTLDataType values the layout needs */
+enum {
+    NVG_DT_STRUCT = 1, NVG_DT_ARRAY = 2, NVG_DT_FLOAT = 3, NVG_DT_HALF = 16, NVG_DT_INT = 29, NVG_DT_UINT = 33,
+    NVG_DT_SHORT = 37, NVG_DT_USHORT = 41, NVG_DT_CHAR = 45, NVG_DT_UCHAR = 49, NVG_DT_BOOL = 53, NVG_DT_TEXTURE = 58,
+    NVG_DT_SAMPLER = 59, NVG_DT_POINTER = 60, NVG_DT_R8UNORM = 62, NVG_DT_RGB9E5FLOAT = 77, NVG_DT_RENDER_PIPELINE = 78,
+    NVG_DT_COMPUTE_PIPELINE = 79, NVG_DT_INDIRECT_COMMAND_BUFFER = 80, NVG_DT_LONG = 81, NVG_DT_ULONG = 85,
+    NVG_DT_VISIBLE_FUNCTION_TABLE = 115, NVG_DT_INTERSECTION_FUNCTION_TABLE = 116,
+    NVG_DT_PRIMITIVE_ACCELERATION_STRUCTURE = 117, NVG_DT_INSTANCE_ACCELERATION_STRUCTURE = 118, NVG_DT_BFLOAT = 121
+};
+/* Size and alignment of a constant of an MTLDataType as Metal lays it out (float3 takes 16); 0 for a type that is not
+ * a plain constant (handles, structs, arrays, tables). */
+uint32_t nvg_args_type_size(uint32_t data_type, uint32_t *align);
+
+struct nvg_arg_desc {                   /* MTLArgumentDescriptor */
+    uint32_t data_type, index, array_length, access, texture_type;
+    uint32_t constant_block_alignment;
+};
+struct nvg_arg_member {                 /* one argument of an encoder: indices [index, index + count) */
+    uint32_t index, count;
+    uint32_t data_type;
+    uint32_t offset, stride, size;      /* element k at offset + k * stride, size bytes */
+};
+struct nvg_arg_layout {
+    uint32_t length, alignment;         /* encodedLength, alignment */
+    uint32_t count;
+    struct nvg_arg_member m[];
+};
+/* The layout of newArgumentEncoderWithArguments: (Metal's rule: arguments in index order, each at its natural
+ * alignment, handles 8 bytes). NULL with the reason for what Metal or NVGMetal refuses (overlapping indices, inline
+ * structs whose size a descriptor does not give, pipelines and function or intersection tables, acceleration
+ * structures). Free with free(). */
+struct nvg_arg_layout *nvg_args_layout(const struct nvg_arg_desc *a, uint32_t n, char *why, size_t why_len);
+/* The member holding [[id(index)]] and the element's offset; NULL when no member does. */
+const struct nvg_arg_member *nvg_args_find(const struct nvg_arg_layout *l, uint32_t index, uint32_t *offset);
+/* What an encoder writes for each kind of element (as the shader reads it) */
+static inline void nvg_args_put64(void *base, uint32_t offset, uint64_t v)
+{
+    uint8_t *p = (uint8_t *)base + offset;
+    for (int i = 0; i < 8; i++) p[i] = (uint8_t)(v >> (8 * i));
+}
+
+/* ---- indirect work ----------------------------------------------------------------------------------------------- */
+/* dispatchThreadgroupsWithIndirectBuffer: b holds MTLDispatchThreadgroupsIndirectArguments (3 x u32) at off (a
+ * multiple of 4). Uses the compute encoder's state like nvg_compute_dispatch_groups. -1 on a refused use (the command
+ * buffer's error says why). */
+int nvg_args_dispatch_indirect(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, const uint32_t tg[3]);
+/* the push words of an indirect dispatch (air2nvvm's bit-31 encoding) */
+void nvg_args_indirect_push(const uint32_t tg[3], uint32_t w[12]);
+/* The use an indirect draw's buffer adds to the render encoder's barrier point. */
+struct nvg_hz_use nvg_args_indirect_use(const struct nvg_buffer *b);
+/* drawPrimitives:indirectBuffer: and drawIndexedPrimitives:...:indirectBuffer: recorded into cb (the render
+ * package's command buffer, with pipeline, state, vertex and index buffers bound). 16 bytes (draw) or 20 bytes
+ * (indexed) at off, a multiple of 4. -1 on a refused use (command buffer's error). */
+int nvg_args_draw_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off);
+int nvg_args_draw_indexed_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off);
+
+/* ---- no-copy buffers ------------------------------------------------------------------------------------------- */
+/* A Shared buffer over the app's own pages (newBufferWithBytesNoCopy). p and length multiples of the driver's
+ * minImportedHostPointerAlignment (a page). done(ctx) runs once the buffer is destroyed and the GPU finished with it
+ * (Metal's deallocator); never when creation fails. 0, or a VkResult, or -1 with the reason. Destroy with
+ * nvg_buffer_destroy. */
+int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, void (*done)(void *ctx), void *ctx,
+                           struct nvg_buffer **out, char *why, size_t why_len);
+
+/* ---- reflection (air2nvvm --reflect "arguments") ---------------------------------------------------------------- */
+enum { NVG_ARG_BUFFER = 0, NVG_ARG_THREADGROUP = 1, NVG_ARG_TEXTURE = 2, NVG_ARG_SAMPLER = 3, NVG_ARG_DATA = 4 };   /* MTLBindingType, + data */
+enum { NVG_BIND_READ = 0, NVG_BIND_READ_WRITE = 1, NVG_BIND_WRITE = 2 };                                     /* MTLBindingAccess */
+struct nvg_reflect_member {             /* a member of an argument buffer (air.struct_type_info) */
+    char name[64], type_name[64];
+    int32_t id;                         /* [[id(n)]] of a resource member, -1 for plain data */
+    uint32_t kind, access, offset, count, size, array;   /* count elements of size bytes from offset */
+    uint32_t data_type, texture_type;   /* MTLDataType / MTLTextureType from type_name (0 / UINT32_MAX when unknown) */
+};
+struct nvg_reflect_arg {
+    char name[64], type_name[96];
+    uint32_t kind, index, count, access, address_space, data_size, alignment, buffer_size, indirect;
+    uint32_t data_type, texture_type;
+    uint32_t nmembers;                  /* argument buffer: its members */
+    struct nvg_reflect_member *members;
+};
+struct nvg_reflect {
+    char stage[16];
+    uint32_t local[3], buffer_mask, shared_bytes, own_shared_bytes, max_total_threads;
+    uint32_t has_arguments;             /* the JSON has "arguments" (air2nvvm 8677801 and later) */
+    uint32_t nargs;
+    struct nvg_reflect_arg *args;
+};
+/* Parses the JSON; 0, or -1 with the reason for malformed or not "ok" input. Free with nvg_reflect_free. */
+int nvg_reflect_parse(const char *json, size_t len, struct nvg_reflect *out, char *why, size_t why_len);
+void nvg_reflect_free(struct nvg_reflect *r);
+/* MTLDataType of an AIR scalar/vector/matrix spelling ("float4", "half", "uint2", "float4x4", "bool"); 0 when none */
+uint32_t nvg_reflect_data_type(const char *type_name);
+/* MTLTextureType of an AIR texture spelling ("texture2d<float, sample>", "depthcube_array<float>"); UINT32_MAX when none */
+uint32_t nvg_reflect_texture_type(const char *type_name);
+/* The layout an encoder of argument buffer [[buffer(index)]] has, from its members as the compiler placed them
+ * (newArgumentEncoderWithBufferIndex:). NULL with the reason when the function has no such argument buffer or the
+ * reflection has no "arguments". Free with free(). */
+struct nvg_arg_layout *nvg_reflect_arg_layout(const struct nvg_reflect *r, uint32_t buffer_index, char *why, size_t why_len);
+#endif
