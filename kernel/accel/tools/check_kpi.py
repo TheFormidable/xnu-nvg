@@ -24,7 +24,8 @@ import sys
 PUBLIC = ('BSDKernel', 'IOKit', 'Libkern', 'Mach', 'Unsupported', 'MACFramework')
 OTHER_FAMILY_CLASSES = {'IOPCIDevice', 'IOPCIBridge', 'IOFramebuffer', 'IOGraphicsDevice', 'IOAccelerator',
                         'IOSurface', 'IOSurfaceRoot',   # com.apple.iokit.IOSurface (A4)
-                        'IOSurfaceDeviceCache'}   # A4 2b: setCurrent (N_EXT in the boot KC; kmutil to confirm)
+                        'IOSurfaceDeviceCache',   # A4 2b: setCurrent (N_EXT in the boot KC; kmutil to confirm)
+                        'IOAccelDisplayPipeTransaction2'}   # IOAcceleratorFamily2's, exported, not in FAMILY_JSON (A5)
 
 
 def make(config, out):
