@@ -590,6 +590,26 @@ id<MTLTexture> NVGMTLTextureOnBuffer(id<MTLBuffer> buffer, struct nvg_buffer *co
 {
     return NVGMTLTextureOnBuffer(self, self.core, d, offset, bpr, 0);
 }
+/* MTLBufferSPI (QuartzCore copy_image_to_texture): a linear texture on the buffer. bytesPerImage only matters for more
+ * than one image; the texture on a buffer is a single 2D image here, so any other spacing is refused, not ignored. */
+- (id<MTLTexture>)newLinearTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)offset bytesPerRow:(NSUInteger)bpr
+                                   bytesPerImage:(NSUInteger)bpi
+{
+    if (d.depth > 1 || d.arrayLength > 1) {
+        NVGMTLLog("newLinearTextureWithDescriptor: %lux%lux%lu, %lu layers: only one image on a buffer (bytesPerImage %lu)",
+                  (unsigned long)d.width, (unsigned long)d.height, (unsigned long)d.depth, (unsigned long)d.arrayLength, (unsigned long)bpi);
+        return nil;
+    }
+    return NVGMTLTextureOnBuffer(self, self.core, d, offset, bpr, 0);
+}
+/* MTLBufferSPI (SkyLight MetalTiledBacking): Apple GPU tiled layouts; NVGMetal makes linear textures only */
+- (id<MTLTexture>)newTiledTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)offset bytesPerRow:(NSUInteger)bpr
+{
+    NVGMTLLog("newTiledTextureWithDescriptor: %lux%lu at %lu: tiled textures on a buffer are not supported (linear only)",
+              (unsigned long)d.width, (unsigned long)d.height, (unsigned long)offset);
+    (void)bpr;
+    return nil;
+}
 @end
 
 /* ---- encoders ------------------------------------------------------------------------------------------------------- */
@@ -704,6 +724,12 @@ static void set_sampler_lod(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stag
 }
 - (void)setVertexSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i { set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s, i); }
 - (void)setFragmentSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i { set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, s, i); }
+/* MTLRenderCommandEncoderSPI (QuartzCore CA::OGL::MetalContext::draw, no respondsToSelector:): both bindings at once */
+- (void)setFragmentTexture:(id<MTLTexture>)t atTextureIndex:(NSUInteger)ti samplerState:(id<MTLSamplerState>)s atSamplerIndex:(NSUInteger)si
+{
+    set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, t, ti);
+    set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, s, si);
+}
 - (void)setVertexSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)s withRange:(NSRange)r
 {
     for (NSUInteger i = 0; i < r.length; i++) set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s[i], r.location + i);
