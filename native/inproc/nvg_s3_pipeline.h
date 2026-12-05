@@ -50,6 +50,11 @@ void nvg_s3_ctx_stats(const struct nvg_s3_ctx *c, struct nvg_s3_stats *s);
 VkResult nvg_s3_compute_pipeline(struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *ci, const struct nvg_s3_id *layout,
                                  const uint8_t *nvuc, size_t nvuc_len, const uint32_t local[3], uint32_t threadgroup_bytes,
                                  VkPipeline *out);
+/* The same with the state block given (NVG_S3_STATE_SIZE bytes: nvg_s3_state_compute_table for NVGMetal's table
+ * layout), its local size set to local and its tail words zeroed; threadgroup bytes as the state holds them. */
+VkResult nvg_s3_compute_pipeline_state(struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *ci, const struct nvg_s3_id *layout,
+                                       const uint8_t *nvuc, size_t nvuc_len, const uint32_t local[3], const uint8_t *state,
+                                       VkPipeline *out);
 
 /* ci has exactly a vertex (or mesh, VK_EXT_mesh_shader) and a fragment stage (modules ignored) and pNext NULL; layout:
  * the id of ci->layout; twin describes what the fragment NVuc reads live (air2nvvm's fragment_twin reflection) and its

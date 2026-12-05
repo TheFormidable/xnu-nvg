@@ -25,6 +25,9 @@
 /* the queue's command buffer: status, waits and handlers; valid for the object's life, also after commit */
 - (struct nvg_cb *)queueCB;
 @end
+/* package Sync (NVGMTLSync.m): the core fence of an MTLFence (NULL for one that is not NVGMetal's) */
+struct nvg_fence;
+struct nvg_fence *NVGMTLFenceCore(id<MTLFence> fence);
 /* package Sync (NVGMTLSync.m): the descriptor's error options (errorOptions, logs) */
 @interface NVGMTLCommandBuffer (Sync)
 - (void)nvgSetErrorOptions:(MTLCommandBufferErrorOption)options;

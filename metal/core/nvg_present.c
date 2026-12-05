@@ -48,7 +48,8 @@ static void pd_destroy(struct nvg_device *d, void *p)
 }
 static struct present_dev *pd_of(struct nvg_device *d, int make) { return nvg_dev_ext(d, NVG_EXT_PRESENT, make ? pd_make : NULL, pd_destroy); }
 
-enum { LOG_IMPORT = 1, LOG_OPEN = 2, LOG_DIRTY = 4, LOG_MOVED = 8, LOG_RELEASE = 16, LOG_STATE = 32 };
+enum { LOG_IMPORT = 1, LOG_OPEN = 2, LOG_DIRTY = 4, LOG_MOVED = 8, LOG_RELEASE = 16, LOG_STATE = 32, LOG_SEED = 64,
+       LOG_REFRESH_MOVED = 128 };
 /* one line per kind of refusal, so a frame loop that keeps failing does not flood the log */
 static void say_once(struct present_dev *pd, uint32_t kind, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static void say_once(struct present_dev *pd, uint32_t kind, const char *fmt, ...)
@@ -65,15 +66,19 @@ static void say_once(struct present_dev *pd, uint32_t kind, const char *fmt, ...
 
 static int commit_hook(struct nvg_cmd *c)
 {
-    if (nvg_present_commit(c) >= 0) return 0;
-    nvg_cmd_fail(c, -1, "presentation: no memory for the IOSurface write holds");
+    char why[256] = "";
+    const int r = nvg_present_commit(c, why, sizeof why);
+    if (r >= 0) return 0;
+    if (r == -2) nvg_cmd_fail(c, -1, "presentation: %s", why);
+    else nvg_cmd_fail(c, -1, "presentation: no memory for the IOSurface write holds");
     return -1;
 }
 
 int nvg_present_attach(struct nvg_device *d, const struct nvg_present_kernel *k)
 {
     struct present_dev *pd = pd_of(d, 1);
-    if (!pd || !k || !k->vram_fd || !k->vram_fd_close || !k->surf_state || !k->surf_dirty || !k->hold) return -1;
+    if (!pd || !k || !k->vram_fd || !k->vram_fd_close || !k->surf_state || !k->surf_dirty || !k->hold || !k->seed ||
+        !k->refresh) return -1;
     pthread_mutex_lock(&pd->mu);
     int rc = 0;
     if (pd->attached && memcmp(&pd->k, k, sizeof *k)) rc = -1;
@@ -222,6 +227,13 @@ __attribute__((weak)) int nvg_texture_create_on_memory_ex(struct nvg_device *d, 
     return -1;
 }
 
+/* Its pair: reached only for a texture the call above made, so never while the weak definition refuses; with the
+ * textures package, nvg_texture.c's replaces it. */
+__attribute__((weak)) void nvg_texture_destroy(struct nvg_device *d, struct nvg_texture *t)
+{
+    (void)d; (void)t;
+}
+
 /* ---- IOSurface textures --------------------------------------------------------------------------------------------- */
 int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p,
                                struct nvg_surface_texture **out, char *why, size_t why_len)
@@ -239,6 +251,11 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
     uint64_t alloc = 0; uint32_t type = 0;
     if (nvg_present_import_shape(d, desc, p->bytes_per_row, &alloc, &type, why, why_len)) return -1;
     const uint64_t bytes = (uint64_t)p->bytes_per_row * p->height;
+    /* the seed before the grant: a CPU write that races with it is granted again at the next commit */
+    uint32_t seed = 0;
+    if (!p->owner) { nvg_say(why, why_len, "IOSurface %u plane %u: no surface to read its seed from", p->surface, p->plane); return -1; }
+    const int se0 = k.seed(k.ctx, p->owner, &seed);
+    if (se0) { nvg_say(why, why_len, "IOSurface %u plane %u: its seed cannot be read (errno %d)", p->surface, p->plane, se0); return -1; }
     int fd = -1;
     int e = k.vram_fd(k.ctx, p->surface, p->plane, bytes, alloc, type, &fd);
     if (e || fd < 0) {
@@ -265,6 +282,7 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
     struct nvg_surface_texture *st = calloc(1, sizeof *st);
     if (!st) { nvg_texture_destroy(d, t); d->vk.FreeMemory(d->dev, mem, NULL); nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
     st->tex = t; st->memory = mem; st->surface = p->surface; st->plane = p->plane; st->bytes = bytes;
+    st->owner = p->owner; st->seed = seed;
     /* the name of the video memory now: a later DIRTY that names it says MOVED once NVGA moved the plane */
     struct nvga_surf_state s = { .surface = p->surface, .plane = p->plane };
     if (!k.surf_state(k.ctx, &s) && s.status == NVGA_ST_OK) st->block = s.block;
@@ -385,7 +403,61 @@ static void mark_stale(struct present_dev *pd, uint32_t surface, uint32_t plane)
     pthread_mutex_unlock(&pd->mu);
 }
 
-int nvg_present_commit(struct nvg_cmd *c)
+/* CPU writes since a plane's last grant reach its video memory only by another grant (NVGA §9.3): every plane the
+ * command buffer uses whose seed moved is granted again, once per (surface, plane). 0, -1 (no memory) or -2 (why). */
+struct stale_seed { void *owner; uint32_t surface, plane, block, seed; uint64_t bytes; };
+static int refresh_used(struct present_dev *pd, struct nvg_hz *local, char *why, size_t why_len)
+{
+    struct stale_seed *v = NULL; size_t n = 0, cap = 0;
+    int rc = 0, seed_err = 0;
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
+        if (st->stale || nvg_hz_written(local, st->tex->rid) < 0) continue;   /* not used by this command buffer */
+        size_t i = 0;
+        while (i < n && !(v[i].surface == st->surface && v[i].plane == st->plane)) i++;
+        if (i < n) continue;
+        uint32_t now = 0;
+        const int e = pd->k.seed(pd->k.ctx, st->owner, &now);
+        if (e) { seed_err = e; now = st->seed + 1; }   /* unknown: grant again, always right (nothing changed: nothing uploaded) */
+        if (now == st->seed) continue;
+        if (nvg_grow((void **)&v, &cap, n + 1, sizeof *v)) { rc = -1; break; }
+        v[n++] = (struct stale_seed){ st->owner, st->surface, st->plane, st->block, now, st->bytes };
+    }
+    pthread_mutex_unlock(&pd->mu);
+    if (seed_err) say_once(pd, LOG_SEED, "an IOSurface's seed could not be read (errno %d): its planes are granted again at every "
+                           "commit that uses them", seed_err);
+    uint64_t done = 0, refused = 0; uint32_t last = 0;
+    for (size_t i = 0; !rc && i < n; i++) {
+        uint32_t status = UINT32_MAX, block = 0;
+        const int e = pd->k.refresh(pd->k.ctx, v[i].surface, v[i].plane, v[i].bytes, &status, &block);
+        if (e || status != NVGA_ST_OK) {
+            refused++; if (!e) last = status;
+            nvg_say(why, why_len, "IOSurface %u plane %u written by the CPU: NVGA did not update its VRAM (errno %d, status 0x%x), "
+                    "the GPU would read old pixels", v[i].surface, v[i].plane, e, e ? 0u : status);
+            rc = -2;
+            break;
+        }
+        done++;
+        if (v[i].block && block != v[i].block) {
+            mark_stale(pd, v[i].surface, v[i].plane);
+            say_once(pd, LOG_REFRESH_MOVED, "IOSurface %u plane %u: NVGA moved the plane's video memory (block %u, now %u): "
+                     "its textures read memory that is no longer the surface; they must be made again", v[i].surface,
+                     v[i].plane, v[i].block, block);
+            continue;
+        }
+        pthread_mutex_lock(&pd->mu);
+        for (struct nvg_surface_texture *st = pd->list; st; st = st->next)
+            if (st->surface == v[i].surface && st->plane == v[i].plane) st->seed = v[i].seed;
+        pthread_mutex_unlock(&pd->mu);
+    }
+    pthread_mutex_lock(&pd->mu);
+    pd->st.refreshed += done; pd->st.refresh_refused += refused; if (last) pd->st.last_status = last;
+    pthread_mutex_unlock(&pd->mu);
+    free(v);
+    return rc;
+}
+
+int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
 {
     struct nvg_device *d = c->d;
     struct present_dev *pd = pd_of(d, 0);
@@ -397,6 +469,8 @@ int nvg_present_commit(struct nvg_cmd *c)
     struct nvg_cb *cb = nvg_cmd_cb(c);
     struct nvg_hz *local = nvg_cb_hazards(cb);
     if (!local) return -1;
+    const int fr = refresh_used(pd, local, why, why_len);
+    if (fr) return fr;
     nvmtl_fence_hold *recs = NULL; size_t nrecs = 0, n = 0;
     struct held *h = NULL; uint32_t *blocks = NULL;
     if (collect(pd, local, &recs, &nrecs, &h, &blocks, &n)) { free(recs); return -1; }

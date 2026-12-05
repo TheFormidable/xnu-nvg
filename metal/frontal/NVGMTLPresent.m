@@ -7,9 +7,12 @@
  *    doc 10 §3) places the texture on the plane's own video memory: the runtime's surface token, granted by
  *    NVGAccelerator (NGI nvg_runtime_surface), imported as OPAQUE_FD. A plane that cannot be placed exactly is refused
  *    with the reason (nil + NSError); there is no private image and no copy behind the app's back.
- *  - The kernel side of the holds (NVGA_SEL_HOLD, NVGA_SEL_SURF_DIRTY, NVGA_SEL_SURF_STATE) goes through this process's
- *    own NVGA_UC_CONTROL connection on the NVGAccelerator service, opened on first use and kept for the process (closing
- *    it would revoke the task's grants).
+ *  - The kernel side of the holds (NVGA_SEL_HOLD, NVGA_SEL_SURF_DIRTY, NVGA_SEL_SURF_STATE) goes through one
+ *    NVGA_UC_CONTROL connection of the process on the NVGAccelerator service, opened on first use and never closed:
+ *    closing any NVGA connection of a task revokes all of the task's grants and holds (NVGA-A4-superficies.md), the
+ *    runtime's included. The runtime's grants go through its own connection, also kept for the process.
+ *  - CPU writes (NVGA §9.3): nvg-core grants a plane again (the runtime's nvg_surface_refresh_v1) when a command buffer
+ *    uses it and its IOSurfaceGetSeed moved since the last grant; NVGA uploads what the CPU wrote before answering.
  *  - presentDrawable: Metal's rule: the drawable is presented once the command buffer is scheduled, so after its holds
  *    were opened (nvg_present_commit, before the submission). atTime / afterMinimumDuration ask the drawable the same. */
 #import "NVGMTLInternal.h"
@@ -25,31 +28,34 @@
 #define NVGMTL_HAVE_TEXTURES 1
 #endif
 
+#ifdef NVGMTL_HAVE_TEXTURES   /* without the textures package there is no IOSurface texture, so nothing below is used */
 /* ==== the kernel side (struct nvg_present_kernel) ===================================================================== */
 struct present_kernel {
     nvg_surface_entry rt;              /* the runtime's surface token */
-    pthread_mutex_t mu;
-    io_connect_t nvga;                 /* NVGA_UC_CONTROL, opened on first use */
-    int tried;
 };
 
-static io_connect_t nvga_conn(struct present_kernel *k)
+/* the process's NVGA_UC_CONTROL connection: opened once, never closed (a close revokes the task's grants) */
+static pthread_mutex_t nvga_mu = PTHREAD_MUTEX_INITIALIZER;
+static io_connect_t nvga_connection;
+static int nvga_tried;
+static io_connect_t nvga_conn(void)
 {
-    pthread_mutex_lock(&k->mu);
-    if (!k->tried) {
-        k->tried = 1;
+    pthread_mutex_lock(&nvga_mu);
+    if (!nvga_tried) {
+        nvga_tried = 1;
         io_service_t s = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
-        kern_return_t kr = s ? IOServiceOpen(s, mach_task_self(), NVGA_UC_CONTROL, &k->nvga) : KERN_FAILURE;
+        kern_return_t kr = s ? IOServiceOpen(s, mach_task_self(), NVGA_UC_CONTROL, &nvga_connection) : KERN_FAILURE;
         if (s) IOObjectRelease(s);
-        if (kr != KERN_SUCCESS) { k->nvga = 0; NVGMTLLog("presentation: no NVGA_UC_CONTROL on NVGAccelerator (0x%x)", kr); }
+        if (kr != KERN_SUCCESS) { nvga_connection = 0; NVGMTLLog("presentation: no NVGA_UC_CONTROL on NVGAccelerator (0x%x)", kr); }
     }
-    io_connect_t c = k->nvga;
-    pthread_mutex_unlock(&k->mu);
+    io_connect_t c = nvga_connection;
+    pthread_mutex_unlock(&nvga_mu);
     return c;
 }
 static int nvga_call(struct present_kernel *k, uint32_t sel, void *rec, size_t size)
 {
-    io_connect_t c = nvga_conn(k);
+    (void)k;
+    io_connect_t c = nvga_conn();
     if (!c) return ENODEV;
     size_t n = size;
     kern_return_t kr = IOConnectCallStructMethod(c, sel, rec, size, rec, &n);
@@ -69,6 +75,14 @@ static void k_vram_close(void *ctx, int fd) { ((struct present_kernel *)ctx)->rt
 static int k_state(void *ctx, struct nvga_surf_state *s) { return nvga_call(ctx, NVGA_SEL_SURF_STATE, s, sizeof *s); }
 static int k_dirty(void *ctx, struct nvga_surf_share *r) { return nvga_call(ctx, NVGA_SEL_SURF_DIRTY, r, sizeof *r); }
 static int k_hold(void *ctx, struct nvga_hold_req *r) { return nvga_call(ctx, NVGA_SEL_HOLD, r, sizeof *r); }
+static int k_seed(void *ctx, void *owner, uint32_t *seed) { (void)ctx; *seed = IOSurfaceGetSeed((IOSurfaceRef)owner); return 0; }
+static int k_refresh(void *ctx, uint32_t surface, uint32_t plane, uint64_t bytes, uint32_t *status, uint32_t *block)
+{
+    struct present_kernel *k = ctx;
+    if (!k->rt.refresh(surface, plane, bytes, status, block)) return 0;
+    const int e = k->rt.error();
+    return e > 0 ? e : EIO;
+}
 static void k_log(void *ctx, const char *line) { (void)ctx; NVGMTLLog("presentation: %s", line); }
 
 /* one per device, kept with it (associated object), attached to nvg-core on the first IOSurface texture */
@@ -76,9 +90,7 @@ static void k_log(void *ctx, const char *line) { (void)ctx; NVGMTLLog("presentat
 @property (nonatomic, readonly) struct present_kernel *k;
 @end
 @implementation NVGMTLPresentKernel { struct present_kernel _k; }
-- (instancetype)init { if ((self = [super init])) pthread_mutex_init(&_k.mu, NULL); return self; }
 - (struct present_kernel *)k { return &_k; }
-- (void)dealloc { if (_k.nvga) IOServiceClose(_k.nvga); pthread_mutex_destroy(&_k.mu); }
 @end
 
 static const void *kPresentKey = &kPresentKey;
@@ -96,7 +108,7 @@ static int attach(NVGMTLDevice *d, char *why, size_t n)
         e->h = (nvg_header){ NVG_STRUCT_SURFACE_ENTRY, sizeof *e };
         nvg_result r = nvg_runtime_surface(rt, e);
         if (r) { snprintf(why, n, "the runtime has no IOSurface entry points (%d): %s", r, nvg_runtime_error(rt)); return -1; }
-        struct nvg_present_kernel k = { pk.k, k_vram_fd, k_vram_close, k_state, k_dirty, k_hold, k_log };
+        struct nvg_present_kernel k = { pk.k, k_vram_fd, k_vram_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log };
         if (nvg_present_attach(d.core, &k)) { snprintf(why, n, "nvg-core refused the presentation kernel side"); return -1; }
         objc_setAssociatedObject(d, kPresentKey, pk, OBJC_ASSOCIATION_RETAIN);
     }
@@ -122,6 +134,7 @@ static struct nvg_texture_desc tex_desc(MTLTextureDescriptor *t)
 static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
 {
     struct nvg_surface_plane p = { 0 };
+    p.owner = (void *)s;   /* for IOSurfaceGetSeed; the texture retains the surface */
     const size_t planes = IOSurfaceGetPlaneCount(s);
     p.surface = IOSurfaceGetID(s); p.plane = (uint32_t)plane; p.planes = (uint32_t)planes;
     p.alloc = IOSurfaceGetAllocSize(s);
@@ -147,7 +160,6 @@ static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
     return p;
 }
 
-#ifdef NVGMTL_HAVE_TEXTURES
 /* A texture over an IOSurface plane: the textures package's texture whose memory is the plane's video memory. */
 @interface NVGMTLSurfaceTexture : NVGMTLTexture
 - (instancetype)initWithDevice:(NVGMTLDevice *)device surface:(struct nvg_surface_texture *)st descriptor:(MTLTextureDescriptor *)desc
@@ -171,20 +183,21 @@ static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
 /* the textures package calls this from its dealloc instead of nvg_texture_destroy: the texture and the imported memory
  * go together, the memory after the image */
 - (void)destroyCore { nvg_present_texture_destroy(_dev.core, _st); _st = NULL; }
-- (void)dealloc { if (_surface) CFRelease(_surface); }
+/* the core texture goes before the surface it reads the seed of (the superclass's dealloc then finds nothing left) */
+- (void)dealloc { [self destroyCore]; if (_surface) CFRelease(_surface); }
 @end
 #endif
 
 @implementation NVGMTLDevice (Present)
 - (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)desc iosurface:(IOSurfaceRef)surface plane:(NSUInteger)plane
 {
-    char why[320];
     if (!desc || !surface) { NVGMTLLog("newTextureWithDescriptor:iosurface:plane: without a descriptor or a surface"); return nil; }
 #ifndef NVGMTL_HAVE_TEXTURES
     (void)plane;
     NVGMTLError(MTLCommandBufferErrorNotPermitted, @"IOSurface textures: the textures package is not in this build");
     return nil;
 #else
+    char why[320];
     if (attach(self, why, sizeof why)) { NVGMTLError(MTLCommandBufferErrorNotPermitted, @"IOSurface %u: %s", IOSurfaceGetID(surface), why); return nil; }
     const struct nvg_texture_desc d = tex_desc(desc);
     const struct nvg_surface_plane p = surface_plane(surface, plane);
