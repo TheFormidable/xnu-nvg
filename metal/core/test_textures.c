@@ -617,6 +617,31 @@ static void compute(struct nvg_device *d, struct nvg_cq *q)
             ok2 &= in && ((const uint32_t *)in->contents)[i] == e;
         }
         CHECK(ok && ok2);
+#ifdef TEST_WITH_ARGS
+        /* a binding nothing is bound to holds the heap's null descriptor (a 1x1 zero placeholder): a new encoder that
+         * never sets [[texture(0)]] / [[sampler(0)]], and setTexture:nil after a texture, sample zero (Metal's nil);
+         * each after an encoder that wrote dst with src bound, so a zero comes from the null descriptor */
+        CHECK(d->null_view != VK_NULL_HANDLE && d->null_sampler != VK_NULL_HANDLE);
+        for (int pass = 0; pass < 2; pass++) {
+            c = nvg_cmd_create(d, q);
+            CHECK(nvg_compute_begin(c) == 0);
+            nvg_compute_set_kernel(c, k);
+            nvg_compute_set_texture(c, 0, src); nvg_compute_set_texture(c, 1, dst); nvg_compute_set_sampler(c, 0, smp);
+            CHECK(nvg_compute_dispatch_groups(c, groups, tg) == 0);
+            nvg_compute_end(c);
+            CHECK(nvg_compute_begin(c) == 0);
+            nvg_compute_set_kernel(c, k);
+            if (pass) { nvg_compute_set_texture(c, 0, src); nvg_compute_set_texture(c, 0, NULL); }   /* nil after a texture */
+            nvg_compute_set_texture(c, 1, dst);
+            CHECK(nvg_compute_dispatch_groups(c, groups, tg) == 0);
+            nvg_compute_end(c);
+            run(c);
+            CHECK(nvg_texture_read(d, dst, 0, 0, o0, s, r, 64, 0, why, sizeof why) == 0);
+            int zero = 1;
+            for (uint32_t i = 0; i < 256; i++) zero &= r[i] == 0;
+            CHECK(zero);
+        }
+#endif
         /* a stage index or table index outside the ABI fails the command buffer with the reason */
         c = nvg_cmd_create(d, q);
         nvg_stage_set_texture(c, NVG_LAYOUT_FRAGMENT, 128, src);
