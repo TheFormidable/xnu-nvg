@@ -141,7 +141,7 @@
  * every state is Unknown. */
 @interface NVGMTLEncoderInfo : NSObject <MTLCommandBufferEncoderInfo>
 @property (nonatomic, strong) id encoder;               /* until it ends */
-@property (nonatomic, copy) NSString *label;
+@property (nonatomic, strong) NSString *label;            /* the protocol's attributes; set from a copy */
 @property (nonatomic, strong) NSMutableArray<NSString *> *signposts;
 @property (nonatomic) MTLCommandEncoderErrorState errorState;
 @end
@@ -205,7 +205,7 @@
     if (_encoder != encoder) return;
     if (_nvcmd && nvg_cmd_error(_nvcmd)) [self noteFault:YES];
     NVGMTLEncoderInfo *i = [self openInfo];
-    if (i) { i.label = [encoder label]; i.encoder = nil; }
+    if (i) { i.label = [[encoder label] copy]; i.encoder = nil; }
     _encoder = nil;
 }
 - (void)failEncoding:(NSError *)error
