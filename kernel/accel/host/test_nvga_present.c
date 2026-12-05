@@ -45,8 +45,8 @@ static uint32_t r_sref(void *c, uint32_t cl, uint32_t o, uint32_t i, uint32_t *r
 static uint32_t r_sread(void *c, uint32_t r, uint64_t *v) { (void) c; *v = R.sem[r - 100]; return 0; }
 static void r_sunref(void *c, uint32_t r) { (void) c; say("rm_sem_unref:%u", r); }
 static uint32_t r_flip(void *c, uint32_t h, uint32_t m, const struct nvga_plane_desc *d) { (void) c; (void) h; (void) m; (void) d; return 0x56; }
-static struct { uint32_t arms, disarms, bad_ctx, ref; uint64_t value; } W;
-static uint32_t r_arm(void *c, uint32_t r, uint64_t v) { if (c != (void *) 0x1234) W.bad_ctx++; W.arms++; W.ref = r; W.value = v; return 0; }
+static struct { uint32_t arms, disarms, bad_ctx, ref, refuse; uint64_t value; } W;
+static uint32_t r_arm(void *c, uint32_t r, uint64_t v) { if (c != (void *) 0x1234) W.bad_ctx++; W.arms++; W.ref = r; W.value = v; return W.refuse; }
 static void r_disarm(void *c, uint32_t r, uint64_t v) { if (c != (void *) 0x1234) W.bad_ctx++; W.disarms++; (void) r; (void) v; }
 static uint64_t r_now(void *c) { (void) c; return R.t; }
 static void r_log(void *c, const char *w, uint32_t s, uint32_t p, uint64_t a, uint64_t b)
@@ -381,9 +381,32 @@ static void test_sem_arm_forwarded(void)
     CHECK(rm.sem_arm == 0 && rm.sem_disarm == 0);
 }
 
+/* P8: the present worker sleeps until a wake-up only while every waiting frame waits for woken holds alone. */
+static void test_waits_woken(void)
+{
+    reset();
+    nvga_plane_add(&G, 1, 0, TASK_WS, &D1080, 1);
+    nvga_plane_add(&G, 2, 0, TASK_WS, &D1080, 2);
+    grant(1); grant(2);
+    CHECK(nvga_pres_waits_woken(&G) == 1);                    /* nothing waits */
+    struct nvga_hold_req h = { .op = NVGA_HOLD_OPEN, .surface = 1 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h);
+    CHECK(nvga_present_submit(&G, 0, 1, 0, 1) == NVGA_ST_OK);
+    CHECK(G.heads[0].q[0].state == NVGA_TX_WAITING && nvga_pres_waits_woken(&G) == 0);   /* opened, not armed */
+    struct nvga_hold_req a = { .op = NVGA_HOLD_ARM, .surface = 1, .hold = h.hold, .sem_client = WS_CLIENT, .sem_object = 7, .sem_index = 3, .value = 5 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a);
+    CHECK(nvga_pres_waits_woken(&G) == 1);                    /* armed with a waiter */
+    struct nvga_hold_req h2 = { .op = NVGA_HOLD_OPEN, .surface = 1 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h2);
+    W.refuse = 0x55;                                          /* the RM took no waiter: polled */
+    struct nvga_hold_req a2 = { .op = NVGA_HOLD_ARM, .surface = 1, .hold = h2.hold, .sem_client = WS_CLIENT, .sem_object = 8, .sem_index = 0, .value = 2 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a2);
+    CHECK(a2.status == NVGA_ST_OK && G.stats.holds_polled == 1 && nvga_pres_waits_woken(&G) == 0);
+    R.sem[8] = 2; nvga_present_tick(&G, 0);                   /* the polled one is reached and goes */
+    CHECK(G.heads[0].q[0].state == NVGA_TX_WAITING && nvga_pres_waits_woken(&G) == 1);
+}
+
 int main(void)
 {
-    test_formats(); test_sem_arm_forwarded(); test_alloc_and_free(); test_flips(); test_flip_wait(); test_sem_shared(); test_invalidate();
+    test_formats(); test_sem_arm_forwarded(); test_waits_woken(); test_alloc_and_free(); test_flips(); test_flip_wait(); test_sem_shared(); test_invalidate();
     printf("nvga present: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }
