@@ -5,11 +5,14 @@
 // Plain types only, as NVGAccelerator.h: the host check compiles this header without IOKit.
 //   - the GL, CL and video contexts the accelerator's factories make instead of NULL (nvga_fam_ctx.cpp, spec 03 §8);
 //   - RM clients opened through the accelerator under its carriers (nvga_fam_rmc_kext.cpp over nvga_fam_rmc.c, spec 02).
+//   - PerformanceStatistics from RM controls (nvga_fam_perf.cpp over nvga_fam_perf_core.c and rm/nvga_fam_perf_rm.c,
+//     spec 09 §2).
 // NVGAEventMachine (spec 03 §4) is P5's (nvga_event.cpp): not here.
 #pragma once
 #include "nvga_env.h"
 
 class NVGAccelerator;
+struct nvg_rm_ptrs;
 
 // Spec 03 §8 and D-A10: contexts with no work. Nobody has been seen to open them on 25G342 (NVGA-0 §2.6), and no GPU
 // work ever goes through a family context in NVGA (Metal's goes through Vulkan over RMT). They exist so that an app
@@ -53,4 +56,11 @@ void rmc_stop(NVGAccelerator *a);
 // Whether RMT opens can succeed: carriers exist and NVGRM answered the probe of its nvgRmNewClient at start (for
 // NVGA_CAP_RMT in NVGA_SEL_CAPS, nvga_surf.cpp's owner). Advisory: each open still asks NVGRM.
 bool rmc_available();
+
+// nvga_fam_perf.cpp (spec 09 §2): NVGA's keys of PerformanceStatistics, from RM controls only.
+// From start(), once the family has started: the sampler (private work loop) and the merge (the accelerator's work
+// loop), both first 5 s later. No RM call here; the telemetry's RM client opens only after NVGA's own is open.
+void perf_start(NVGAccelerator *a, const struct nvg_rm_ptrs *ptrs, uint32_t bus, uint32_t slot, uint32_t function);
+// From stop(), before a4_stop: the timers stopped (a read in flight finishes first), the client closed, the keys gone.
+void perf_stop(NVGAccelerator *a);
 }
