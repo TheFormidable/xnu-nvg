@@ -29,6 +29,7 @@
 #include <IOKit/IOUserClient.h>
 #include <kern/clock.h>
 #include <sys/proc.h>
+#include <kern/sched_prim.h>
 #include <libkern/OSAtomic.h>
 #include <libkern/c++/OSDictionary.h>
 #include <string.h>
@@ -152,6 +153,30 @@ static uint64_t sys_now(void *ctx)
     return ns;
 }
 
+// A4 (D-A12), as NVGAControl.cpp: the copy engine's and the holds' waits. wake runs in the RM's notification context
+// (the semaphore surface's waiter callback): thread_wakeup only. sleep asserts the wait first and then looks at gen, so
+// no wakeup is lost; when gen already moved, the thread wakes its own wait and thread_block returns at once.
+extern "C" boolean_t PE_parse_boot_argn(const char *arg_string, void *arg_ptr, int max_arg);
+
+static void sys_wake(void *ctx, volatile uint32_t *gen)
+{
+    (void) ctx;
+    thread_wakeup_prim((event_t) gen, FALSE, THREAD_AWAKENED);
+}
+
+static void sys_sleep(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t ns)
+{
+    (void) ctx;
+    if (*gen != seen)
+        return;
+    uint64_t us = ns / 1000;
+    assert_wait_timeout((event_t) gen, THREAD_UNINT, (uint32_t) (us ? (us < 0xffffffffull ? us : 0xffffffffull) : 1),
+                        NSEC_PER_USEC);
+    if (*gen != seen)
+        thread_wakeup_prim((event_t) gen, FALSE, THREAD_AWAKENED);
+    thread_block(THREAD_CONTINUE_NULL);
+}
+
 static struct nvga_a4 *g_a4;   // one accelerator: a4_copy finds the wrapped copy here
 
 // The core's page-on/page-off: the IOSurface's pages are wired (prepare) for the copy and only for it.
@@ -193,10 +218,17 @@ static bool a4_open(NVGAccelerator *a, struct nvga_a4 *s)
 {
     if (s->rm_open)
         return true;
-    struct nvga_rm_sys sys = { nullptr, sys_copy, sys_log, sys_now };
+    struct nvga_rm_sys sys = { nullptr, sys_copy, sys_log, sys_now, sys_wake, sys_sleep };
     s->open_status = nvga_rm_open(&s->rm, &s->ptrs, 0, s->bus, s->slot, s->function, &sys);
     s->rm_open = s->open_status == 0;
     if (s->rm_open) {
+        // D-A12: the family's page-on/off stays on BAR1 (validated in the 11th K1) until the copy engine has passed its
+        // K1 through NVGAControl (`nvga_ctl ce`, docs/NVGA-A4-copy-engine.md §7); nvgace=1 lets it try the copy
+        // engine first (mode AUTO: BAR1 whenever the channel is not up or breaks).
+        uint32_t ce = 0;
+        const bool try_ce = PE_parse_boot_argn("nvgace", &ce, sizeof ce) && ce == 1;
+        nvga_ce_set_mode(&s->rm, try_ce ? NVGA_COPY_AUTO : NVGA_COPY_BAR1);
+        a->setProperty("nvga-copy-mode", try_ce ? "auto" : "bar1");
         nvga_rm_backend(&s->rm, &s->be);
         s->rm_copy = s->be.copy;
         s->be.copy = a4_copy;
