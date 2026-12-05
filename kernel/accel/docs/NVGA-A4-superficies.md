@@ -356,8 +356,8 @@ cliente de NVGAccelerator y el lock de CPU de la IOSurface enrutados como en `nv
 semáforo = el valor del modelo del RM) y el registro de SELFTEST_CE. Comprueba: (1) las seis etapas dan PASS; (2) los
 criterios pillan lo que deben: un page-off que no copia hace fallar surf y cpulock (y no hold), un semáforo que no avanza
 hace fallar hold (y no surf), una guardia de layout que rechaza hace fallar publish, una espera del CE con timeout hace
-fallar ce, flip sin root falla; (3) `all`: resumen, `--log`, sin sudo (salida 3), Xid, WindowServer reiniciado, TIMEOUT
-por SIGINT y por SIGKILL, CRASH y uso. 60/60 con ASan y UBSan, ~55 s (cpulock espera de verdad sus 2 s). En CI
+fallar ce, flip sin root falla; flip en RGhA y `present on` pasan; (3) `all`: resumen, `--log`, sin sudo (salida 3), Xid, WindowServer reiniciado, TIMEOUT
+por SIGINT y por SIGKILL, CRASH y uso. 64/64 con ASan y UBSan, ~55 s (cpulock espera de verdad sus 2 s). En CI
 (`host-tests.yml`). Lo que no prueba: el kext, IOKit de verdad ni la GPU; eso es el K1.
 
 **Comprobado en la nube:** núcleo 135/135 (con `test_cpu_pageoff`), dueño del lock 22/22 (ASan/UBSan y TSan), modelo del

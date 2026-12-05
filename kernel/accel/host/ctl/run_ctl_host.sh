@@ -45,6 +45,8 @@ expect 0 "" hold hold;       has hold '^PASS  HOLD CANCEL: ready'
 expect 0 "" cpulock cpulock; has cpulock 'allocPhysical \+1,.* forzadas \+1'
 expect 0 "" ce ce 40;        has ce '^PASS  esperas sin timeout'
 expect 0 "" flip flip 20;    has flip '^PASS  todos los fotogramas en pantalla'; has flip '^PASS  memoria de pantalla olvidada'
+expect 0 "" flip-rgha flip 20 RGhA; has flip-rgha '^PASS  todos los fotogramas en pantalla'
+expect 0 "" present-on present on;   has present-on '^PASS  pantalla de NVGA armada'
 # 2
 expect 1 copy-drop surf-copydrop surf;       has surf-copydrop '^FAIL  tras cerrar: la IOSurface tiene el patrón B'
 expect 1 copy-drop cpulock-copydrop cpulock; has cpulock-copydrop '^FAIL  2\. DIRTY e IOSurfaceLock'

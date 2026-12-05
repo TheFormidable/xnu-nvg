@@ -323,6 +323,15 @@ void CFDictionarySetValue(CFMutableDictionaryRef d, const void *k, const void *v
     d->k[d->nd] = CFRetain(k), d->v[d->nd++] = v;
 }
 
+CFDictionaryRef CFDictionaryCreate(CFAllocatorRef a, const void **keys, const void **values, CFIndex n,
+                                   const CFDictionaryKeyCallBacks *k, const CFDictionaryValueCallBacks *v)
+{
+    CFMutableDictionaryRef d = CFDictionaryCreateMutable(a, n, k, v);
+    for (CFIndex i = 0; i < n; i++)
+        CFDictionarySetValue(d, keys[i], values[i]);
+    return d;
+}
+
 static void dset(CFMutableDictionaryRef d, const char *k, CFTypeRef v)   /* consumes v */
 {
     CFDictionarySetValue(d, CFSTR(k), v);
@@ -371,6 +380,8 @@ static uint32_t user_clients[8], next_client = 0xc1e00000u, next_kh = 0x4e470100
 /* the display: counters of "nvga-present" */
 static struct {
     int armed, thread;
+    uint64_t arms, disarms;
+    char rgb10a2[8];
     uint64_t scan_allocs, plain_allocs, forgets, homes, flips, not_scanout;
 } D;
 #define MODE_W 1280u
@@ -650,7 +661,7 @@ static void core_up(void)
 
 struct surf {
     struct nvga_fake_cf *cf;
-    uint32_t id, w, h, bpr;
+    uint32_t id, w, h, bpr, format;
     uint64_t bytes, seed, seen;
     int seen_valid, bound;
     uint8_t *mem;
@@ -687,6 +698,7 @@ IOSurfaceRef IOSurfaceCreate(CFDictionaryRef props)
     s->w = (uint32_t) dnum(props, kIOSurfaceWidth), s->h = (uint32_t) dnum(props, kIOSurfaceHeight);
     const uint32_t bpe = (uint32_t) dnum(props, kIOSurfaceBytesPerElement);
     s->bpr = (uint32_t) dnum(props, kIOSurfaceBytesPerRow);
+    s->format = (uint32_t) dnum(props, kIOSurfacePixelFormat);
     if (!s->bpr)
         s->bpr = (s->w * bpe + 63) & ~63u;
     s->bytes = ((uint64_t) s->bpr * s->h + 4095) & ~4095ull;
@@ -734,7 +746,7 @@ static uint32_t cache_get(struct surf *s)
 {
     if (s->bound)
         return NVGA_ST_OK;
-    struct nvga_plane_desc d = { s->w, s->h, s->bpr, 0x42475241u, s->bytes, NVGA_LAYOUT_PITCH, 1 };
+    struct nvga_plane_desc d = { s->w, s->h, s->bpr, s->format, s->bytes, NVGA_LAYOUT_PITCH, 1 };
     uint32_t st = nvga_plane_add(&core, s->id, 0, TASK, &d, (uint64_t) (uintptr_t) s->mem);
     if (st)
         return st;
@@ -1300,10 +1312,14 @@ static CFDictionaryRef present_dict(void)
         { "nvgfb-flip-refused", 0 }, { "flip-not-scanout", (long long) D.not_scanout }, { "done-abandoned", 0 },
         { "nvgfb-last-flip-status", 0 }, { "flip-waits", 0 }, { "kapi-imports", 0 }, { "kapi-import-failed", 0 },
         { "nvgfb-homes", (long long) D.homes }, { "nvgfb-forgets", (long long) D.forgets }, { "nvgfb-forget-busy", 0 },
-        { "forget-retried", 0 },
+        { "forget-retried", 0 }, { "armed", D.armed }, { "arms", (long long) D.arms }, { "disarms", (long long) D.disarms },
+        { "formats", 3 },
     };
     for (unsigned i = 0; i < sizeof kv / sizeof kv[0]; i++)
         dset(d, kv[i].k, num(kv[i].v));
+    dset(d, "armed-by", CFStringCreateWithCString(NULL, "nvga_ctl (uid 0)", 0));
+    if (D.rgb10a2[0])
+        dset(d, "rgb10a2-fourcc", CFStringCreateWithCString(NULL, D.rgb10a2, 0));
     return d;
 }
 
@@ -1365,6 +1381,7 @@ kern_return_t IORegistryEntrySetCFProperty(io_registry_entry_t e, CFStringRef ke
     if (!strcmp(k, "nvga-present") && CFGetTypeID(v) == T_BOOL) {
         core_up();
         D.armed = CFBooleanGetValue(v);
+        D.arms += D.armed, D.disarms += !D.armed;
         if (D.armed && !D.thread) {
             pthread_t t;
             D.thread = !pthread_create(&t, NULL, vblank, NULL);
@@ -1373,6 +1390,12 @@ kern_return_t IORegistryEntrySetCFProperty(io_registry_entry_t e, CFStringRef ke
         } else if (!D.armed) {
             D.thread = 0;
         }
+    } else if (!strcmp(k, "nvga-present") && CFGetTypeID(v) == T_DICT) {   /* P8: {"rgb10a2-fourcc": "XXXX"} */
+        const struct nvga_fake_cf *f = CFDictionaryGetValue(v, CFSTR("rgb10a2-fourcc"));
+        if (f && f->type == T_STR && strlen(f->s) == 4)
+            snprintf(D.rgb10a2, sizeof D.rgb10a2, "%s", f->s);
+        else
+            kr = kIOReturnBadArgument;
     } else if (!strcmp(k, "nvga-metal") && CFGetTypeID(v) == T_BOOL) {
         P.metal = CFBooleanGetValue(v);
     } else {
