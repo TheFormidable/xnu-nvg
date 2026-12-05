@@ -623,7 +623,8 @@ VkDescriptorSetLayout nvg_device_set_layout(const struct nvg_device *d, int stag
 }
 
 /* ---- buffers ------------------------------------------------------------------------------------------------------- */
-static int args_fill_nulls(struct nvg_device *d, VkDescriptorSet set);
+static uint32_t args_null_writes(struct nvg_device *d, VkDescriptorSet set, VkWriteDescriptorSet w[3],
+                                 VkDescriptorImageInfo tex[NVG_BIND_TEXTURE_COUNT], VkDescriptorImageInfo smp[NVG_BIND_SAMPLER_COUNT]);
 static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type, VkBufferUsageFlags usage, VkBuffer *buf,
                             struct nvg_allocation *al, void **map, VkDeviceAddress *addr)
 {
@@ -937,7 +938,11 @@ static int upload(struct nvg_cmd *c, uint32_t size, uint32_t align, struct chunk
             d->vk.UpdateDescriptorSets(d->dev, 1, &w, 0, NULL);
         }
         /* a chunk taken by this command buffer is not bound in it yet: its set can still be written */
-        if (!k->nulls) k->nulls = !args_fill_nulls(d, k->set);
+        if (!k->nulls) {
+            VkWriteDescriptorSet nw[3]; VkDescriptorImageInfo nt[NVG_BIND_TEXTURE_COUNT], ns[NVG_BIND_SAMPLER_COUNT];
+            uint32_t nn = args_null_writes(d, k->set, nw, nt, ns);
+            if (nn) { d->vk.UpdateDescriptorSets(d->dev, nn, nw, 0, NULL); k->nulls = 1; }
+        }
         k->used = 0;
         k->next = c->chunks;
         c->chunks = k;
@@ -1056,25 +1061,24 @@ static VkDescriptorPool make_pool(struct nvg_device *d)
     return p;
 }
 /* a new argument set of the command buffer's pools (one more pool when the last is used up) */
-/* the null descriptors (the heap's index-0 placeholders) in every texture, sampler and storage binding of a new set,
- * before anything is written to it: what a package binds then replaces them, and what nothing binds stays a valid
- * null descriptor (Metal's nil). 0 when written, -1 when the device has no placeholders yet (no heap). */
-static int args_fill_nulls(struct nvg_device *d, VkDescriptorSet set)
+/* the null descriptors (the heap's index-0 placeholders) for every texture, sampler and storage binding of a new set,
+ * as 3 writes into w (tex and smp their infos), to go before anything else written to the set in the same update:
+ * what a package binds then replaces them, and what nothing binds stays a valid null descriptor (Metal's nil).
+ * 0 writes when the device has no placeholders yet (no heap). */
+static uint32_t args_null_writes(struct nvg_device *d, VkDescriptorSet set, VkWriteDescriptorSet w[3],
+                                 VkDescriptorImageInfo tex[NVG_BIND_TEXTURE_COUNT], VkDescriptorImageInfo smp[NVG_BIND_SAMPLER_COUNT])
 {
     pthread_mutex_lock(&d->mu);
     VkImageView v = d->null_view; VkSampler s = d->null_sampler;
     pthread_mutex_unlock(&d->mu);
-    if (!v || !s) return -1;
-    VkDescriptorImageInfo tex[NVG_BIND_TEXTURE_COUNT], smp[NVG_BIND_SAMPLER_COUNT];
+    if (!v || !s) return 0;
     for (unsigned i = 0; i < NVG_BIND_TEXTURE_COUNT; i++) tex[i] = (VkDescriptorImageInfo){ VK_NULL_HANDLE, v, VK_IMAGE_LAYOUT_GENERAL };
     for (unsigned i = 0; i < NVG_BIND_SAMPLER_COUNT; i++) smp[i] = (VkDescriptorImageInfo){ s, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED };
     /* one write per band: the bindings of a band are consecutive, of one type, one descriptor each, same stages */
-    const VkWriteDescriptorSet w[3] = {
-        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_TEXTURE_FIRST, 0, NVG_BIND_TEXTURE_COUNT, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, tex, NULL, NULL },
-        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_SAMPLER_FIRST, 0, NVG_BIND_SAMPLER_COUNT, VK_DESCRIPTOR_TYPE_SAMPLER, smp, NULL, NULL },
-        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_STORAGE_FIRST, 0, NVG_BIND_STORAGE_COUNT, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, tex, NULL, NULL } };
-    d->vk.UpdateDescriptorSets(d->dev, 3, w, 0, NULL);
-    return 0;
+    w[0] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_TEXTURE_FIRST, 0, NVG_BIND_TEXTURE_COUNT, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, tex, NULL, NULL };
+    w[1] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_SAMPLER_FIRST, 0, NVG_BIND_SAMPLER_COUNT, VK_DESCRIPTOR_TYPE_SAMPLER, smp, NULL, NULL };
+    w[2] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_STORAGE_FIRST, 0, NVG_BIND_STORAGE_COUNT, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, tex, NULL, NULL };
+    return 3;
 }
 static VkDescriptorSet args_set_alloc(struct nvg_cmd *c, int stage)
 {
@@ -1097,7 +1101,6 @@ static VkDescriptorSet args_set_alloc(struct nvg_cmd *c, int stage)
     VkResult r = d->vk.AllocateDescriptorSets(d->dev, &ai, &set);
     if (r) { nvg_cmd_fail(c, r, "argument set: %d", r); return VK_NULL_HANDLE; }
     c->dpool_left--;
-    (void)args_fill_nulls(d, set);
     return set;
 }
 static uint64_t mix(uint64_t h, uint64_t v) { h ^= v; h *= 0x9e3779b97f4a7c15ull; return h ^ h >> 29; }
@@ -1118,7 +1121,7 @@ VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table)
 {
     struct nvg_device *d = c->d;
     if (stage < 0 || stage >= NVG_LAYOUT_STAGES) { nvg_cmd_fail(c, -1, "argument set of stage %d", stage); return VK_NULL_HANDLE; }
-    VkWriteDescriptorSet w[NVG_ARGS_BINDINGS];
+    VkWriteDescriptorSet w[NVG_ARGS_BINDINGS + 3];
     struct args_set_write sw[NVG_ARGS_BINDINGS];
     VkDescriptorImageInfo ii[NVG_ARGS_BINDINGS];
     VkDescriptorBufferInfo bi = { table, 0, TABLE_BYTES };
@@ -1148,9 +1151,13 @@ VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table)
     }
     VkDescriptorSet set = args_set_alloc(c, stage);
     if (!set) return VK_NULL_HANDLE;
-    w[0] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_ADDRESS_TABLE, 0, 1,
-                                   VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, NULL, &bi, NULL };
+    /* the null descriptors first, in the same update as the table (bench_frame's budget of updates per frame) */
+    VkWriteDescriptorSet nw[4]; VkDescriptorImageInfo nt[NVG_BIND_TEXTURE_COUNT], ns[NVG_BIND_SAMPLER_COUNT];
+    uint32_t nn = args_null_writes(d, set, nw, nt, ns);
+    nw[nn] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_ADDRESS_TABLE, 0, 1,
+                                     VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, NULL, &bi, NULL };
     if (!plain) {
+        d->vk.UpdateDescriptorSets(d->dev, nn + 1, nw, 0, NULL);   /* before the hooks' writes, which replace them */
         /* a write the content above does not describe: the hooks write into the set itself, as they always did */
         for (int i = 0; i < NVG_EXT_SLOTS; i++) {
             const struct nvg_args_hook *h = &d->args_hook[i];
@@ -1160,16 +1167,16 @@ VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table)
             /* each hook applies its own writes before the next one reuses its info storage */
             d->vk.UpdateDescriptorSets(d->dev, (uint32_t)k, w + 1, 0, NULL);
         }
-        d->vk.UpdateDescriptorSets(d->dev, 1, w, 0, NULL);
         return set;
     }
-    /* 3. one update with the table and every write */
+    /* 3. one update with the null descriptors, the table and every write, in that order */
+    for (uint32_t i = 0; i <= nn; i++) w[i] = nw[i];
     for (size_t i = 0; i < n; i++) {
         ii[i] = (VkDescriptorImageInfo){ (VkSampler)sw[i].sampler, (VkImageView)sw[i].view, (VkImageLayout)sw[i].layout };
-        w[1 + i] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, sw[i].binding, 0, 1,
-                                           (VkDescriptorType)sw[i].type, &ii[i], NULL, NULL };
+        w[nn + 1 + i] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, sw[i].binding, 0, 1,
+                                                (VkDescriptorType)sw[i].type, &ii[i], NULL, NULL };
     }
-    d->vk.UpdateDescriptorSets(d->dev, (uint32_t)(1 + n), w, 0, NULL);
+    d->vk.UpdateDescriptorSets(d->dev, (uint32_t)(nn + 1 + n), w, 0, NULL);
     /* 4. remembered (the oldest entry gives way; the content memory starts over when full, forgetting every entry) */
     if (c->nasw + n > NVG_ARGS_SET_WRITES) { c->nasw = 0; c->naset = 0; c->aset_next = 0; }
     if (n && nvg_grow((void **)&c->asw, &c->capasw, c->nasw + n, sizeof *c->asw)) return set;   /* not remembered */
