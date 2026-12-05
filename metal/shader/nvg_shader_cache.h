@@ -57,7 +57,7 @@ int nvg_shader_cache_identity(const void *build_id, size_t build_id_len, const c
 /* ---- entries ------------------------------------------------------------------------------------------------------ */
 struct nvg_sc_entry {                /* a stage: its NVuc and reflection; a function's reflection alone: nvuc_len 0 */
     struct air2nvvm_info info;
-    uint32_t reads_table;
+    uint32_t use;                 /* nvg_shader_stage.use (NVG_SHADER_USE_TABLE: reads_table) */
     char *links;                  /* NUL-terminated, or NULL */
     uint8_t *nvuc; size_t nvuc_len;
 };

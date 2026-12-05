@@ -109,11 +109,11 @@ static VkResult keys_status(int st, VkResult vr) {
 static uint8_t *blob_of(struct nvg_s3_ctx *c, const uint8_t *nvuc, size_t len, int graphics, const uint32_t local[3], uint32_t tg,
                         const uint8_t *state, size_t *size) {
     *size = 0;
-    int st = graphics ? nvg_s3_blob_build_graphics(nvuc, len, NULL, size)
+    int st = graphics ? nvg_s3_blob_build_graphics_state(nvuc, len, state, NULL, size)
                       : nvg_s3_blob_build(nvuc, len, state, local[0], local[1], local[2], tg, NULL, size);
     uint8_t *b = st == NVG_S3_NO_SPACE && *size ? malloc(*size) : NULL;
     if (b) {
-        st = graphics ? nvg_s3_blob_build_graphics(nvuc, len, b, size)
+        st = graphics ? nvg_s3_blob_build_graphics_state(nvuc, len, state, b, size)
                       : nvg_s3_blob_build(nvuc, len, state, local[0], local[1], local[2], tg, b, size);
         if (!st) return b;
         free(b);
@@ -209,6 +209,13 @@ static VkResult compute_pipeline(struct nvg_s3_ctx *c, const VkComputePipelineCr
 VkResult nvg_s3_graphics_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *layout,
                                   const uint8_t *vs_nvuc, size_t vs_len, const uint8_t *fs_nvuc, size_t fs_len,
                                   const struct nvg_s3_twin_spec *twin, VkPipeline *out) {
+    return nvg_s3_graphics_pipeline_state(c, ci, layout, vs_nvuc, vs_len, fs_nvuc, fs_len, twin, NULL, NULL, out);
+}
+
+VkResult nvg_s3_graphics_pipeline_state(struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_s3_id *layout,
+                                        const uint8_t *vs_nvuc, size_t vs_len, const uint8_t *fs_nvuc, size_t fs_len,
+                                        const struct nvg_s3_twin_spec *twin, const uint8_t *vs_state, const uint8_t *fs_state,
+                                        VkPipeline *out) {
     if (ci->pNext || !layout || !twin || ci->stageCount != 2)
         return refuse(c, VK_ERROR_INITIALIZATION_FAILED, "graphics: pNext, layout, twin or a stage count other than 2");
     int mesh = ci->pStages[0].stage == VK_SHADER_STAGE_MESH_BIT_EXT;
@@ -218,7 +225,8 @@ VkResult nvg_s3_graphics_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipeline
         return refuse(c, VK_ERROR_INITIALIZATION_FAILED, "graphics: stages %s + %s for create-info stages 0x%x + 0x%x",
                       sname(vs_nvuc, vs_len), sname(fs_nvuc, fs_len), (unsigned)ci->pStages[0].stage, (unsigned)ci->pStages[1].stage);
     static const uint32_t none[3] = { 0, 0, 0 };
-    size_t n[2]; uint8_t *blob[2] = { blob_of(c, vs_nvuc, vs_len, 1, none, 0, NULL, &n[0]), blob_of(c, fs_nvuc, fs_len, 1, none, 0, NULL, &n[1]) };
+    size_t n[2]; uint8_t *blob[2] = { blob_of(c, vs_nvuc, vs_len, 1, none, 0, vs_state, &n[0]),
+                         blob_of(c, fs_nvuc, fs_len, 1, none, 0, fs_state, &n[1]) };
     VkResult r = VK_ERROR_INITIALIZATION_FAILED;
     if (blob[0] && blob[1]) {
         struct nvg_s3_kc_entry want; memset(&want, 0, sizeof want);
