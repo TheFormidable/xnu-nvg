@@ -772,6 +772,12 @@ struct nvga *nvgak::a4_core(NVGAccelerator *a)
     return s && s->rm_open ? &s->core : nullptr;
 }
 
+struct nvga_rm *nvgak::a4_rm(NVGAccelerator *a)
+{
+    struct nvga_a4 *s = a ? a->a4 : nullptr;
+    return s && s->rm_open ? &s->rm : nullptr;
+}
+
 uint32_t nvgak::a4_plane_of(NVGAccelerator *a, OSObject *surf, uint32_t plane, uint32_t *surface_id)
 {
     struct nvga_a4 *s = a ? a->a4 : nullptr;
