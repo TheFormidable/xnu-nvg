@@ -707,6 +707,16 @@ struct Lower {
       if (t.null) return B.getTrue();
       fail("resource", "is_null_texture of a bound texture: needs the handle a null descriptor gives on NVIDIA, not measured yet");
     }
+    // An access through a texture known here to be Metal's null texture (texture2d<T>(), what QuartzCore's
+    // [[function_constant(fc_has_*)]] textures fold to when the constant is false): no descriptor exists for it, so none
+    // is read. Every result is zero and a write is dropped, as Vulkan's nullDescriptor (robustness2) defines for a null
+    // descriptor; the code that does it is the one the constant turned off, which CoreAnimation does not reach.
+    if (auto *c0 = dyn_cast<CallInst>(arg(0)->stripPointerCasts());
+        c0 && c0->getCalledFunction() && c0->getCalledFunction()->getName().starts_with("air2nvvm.res.") &&
+        X.resById.at((int)cast<ConstantInt>(c0->getArgOperand(0))->getSExtValue()).null) {
+      if (ci->getType()->isVoidTy()) return nullptr;
+      return Constant::getNullValue(ci->getType());
+    }
     if (name.starts_with("air.get_width_") || name.starts_with("air.get_height_") || name.starts_with("air.get_depth_") ||
         name.starts_with("air.get_array_size_") || name.starts_with("air.get_num_mip_levels_") || name.starts_with("air.get_num_samples_")) {
       TexInfo &t = texOf(arg(0), "texture query");
