@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* NVGMTLDevice: the MTLDevice of NVGMetal (NVGMetal.h). Metal creates it with -initWithAcceleratorPort:; the
  * selectors here are MetalTest's census contract for the device (spec/spi-census.md §2-§3) that M3 covers: limits,
- * buffers, queues, libraries and compute pipelines. Render, textures, heaps and events come with F2. */
-#import "NVGMetal.h"
+ * buffers, queues, libraries and compute pipelines. Each package of the parallel build answers its own selectors in its
+ * own file (NVGMTLTextures.m, NVGMTLRender.m, NVGMTLSync.m, NVGMTLPresent.m, NVGMTLArguments.m: categories of the
+ * same classes); this file and the shared headers belong to the integrator. */
+#import "NVGMTLInternal.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <stdarg.h>
@@ -114,30 +116,6 @@ static NSString *key_cache_path(void)
         return NO;
     }
 }
-- (MTLArgumentBuffersTier)argumentBuffersSupport { return MTLArgumentBuffersTier1; }
-- (MTLReadWriteTextureTier)readWriteTextureSupport { return MTLReadWriteTextureTierNone; }   /* textures: F2 */
-- (BOOL)supportsDynamicLibraries { return NO; }
-- (BOOL)supportsRenderDynamicLibraries { return NO; }
-- (BOOL)supportsFunctionPointers { return NO; }
-- (BOOL)supportsFunctionPointersFromRender { return NO; }
-- (BOOL)supportsRaytracing { return NO; }
-- (BOOL)supportsRaytracingFromRender { return NO; }
-- (BOOL)supportsPrimitiveMotionBlur { return NO; }
-- (BOOL)supportsBCTextureCompression { return NO; }
-- (BOOL)supports32BitFloatFiltering { return NO; }
-- (BOOL)supports32BitMSAA { return NO; }
-- (BOOL)supportsQueryTextureLOD { return NO; }
-- (BOOL)supportsPullModelInterpolation { return NO; }
-- (BOOL)supportsShaderBarycentricCoordinates { return NO; }
-- (BOOL)areProgrammableSamplePositionsSupported { return NO; }
-- (BOOL)areRasterOrderGroupsSupported { return NO; }
-- (BOOL)isDepth24Stencil8PixelFormatSupported { return NO; }
-- (BOOL)supportsTextureSampleCount:(NSUInteger)n { return n == 1; }
-- (BOOL)supportsVertexAmplificationCount:(NSUInteger)n { return n == 1; }
-- (BOOL)supportsCounterSampling:(MTLCounterSamplingPoint)p { (void)p; return NO; }
-- (NSArray<id<MTLCounterSet>> *)counterSets { return @[]; }
-- (NSUInteger)maxTextureLayers { return nvg_device_caps(_core)->props.limits.maxImageArrayLayers; }
-- (id)targetDeviceArchitecture { return nil; }   /* binary archives are not offered */
 
 /* ---- queues -------------------------------------------------------------------------------------------------------- */
 - (id<MTLCommandQueue>)newCommandQueue { return [self newCommandQueueWithMaxCommandBufferCount:64]; }
@@ -146,7 +124,6 @@ static NSString *key_cache_path(void)
     return [[NVGMTLCommandQueue alloc] initWithDevice:self maxCommandBufferCount:n];
 }
 
-- (id<MTLFence>)newFence { return [[NVGMTLFence alloc] initWithDevice:self]; }
 
 /* ---- buffers ------------------------------------------------------------------------------------------------------- */
 static uint32_t storage_of(MTLResourceOptions o)
@@ -185,13 +162,6 @@ static uint32_t storage_of(MTLResourceOptions o)
     NVGMTLBuffer *b = (NVGMTLBuffer *)[self newBufferWithLength:length options:options];
     if (b) memcpy(b.contents, bytes, length);
     return b;
-}
-- (id<MTLBuffer>)newBufferWithBytesNoCopy:(void *)p length:(NSUInteger)length options:(MTLResourceOptions)options
-                              deallocator:(void (^)(void *, NSUInteger))deallocator
-{
-    (void)p; (void)options; (void)deallocator;
-    NVGMTLLog("newBufferWithBytesNoCopy (%lu bytes) is not supported yet (needs host memory import)", (unsigned long)length);
-    return nil;
 }
 
 /* ---- libraries ----------------------------------------------------------------------------------------------------- */

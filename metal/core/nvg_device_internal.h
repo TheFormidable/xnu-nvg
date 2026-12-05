@@ -1,0 +1,186 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvg-core device layer, internal: the types and helpers nvg_device.c shares with the other files of nvg-core that
+ * extend the device (textures, render, sync, presentation, arguments). Not for the frontal: it uses nvg_device.h.
+ *
+ * Ownership while NVGMetal is built in parallel: this header and nvg_device.c belong to the integrator (the thread
+ * "Arrancar escritorio acelerado y juego Metal"); a package that needs a change here asks for it. A package keeps its
+ * own state in its slot (NVG_EXT_*) instead of adding fields to struct nvg_device or struct nvg_cmd.
+ *
+ * Locks: d->mu (allocator, rid table, mappings, deferred list, chunk pool, descriptor pools), then the physical queue's
+ * hazard lock. Completion handlers run without locks. */
+#ifndef NVG_DEVICE_INTERNAL_H
+#define NVG_DEVICE_INTERNAL_H
+#include "nvg_device.h"
+#include "../../include/nvg_binding_abi.h"
+#include <pthread.h>
+#include <stdatomic.h>
+
+/* one slot per package (struct nvg_device.ext, struct nvg_cmd.ext) */
+enum { NVG_EXT_TEXTURE = 0, NVG_EXT_RENDER = 1, NVG_EXT_SYNC = 2, NVG_EXT_PRESENT = 3, NVG_EXT_ARGS = 4, NVG_EXT_APPS = 5,
+       NVG_EXT_SLOTS = 8 };
+
+#define CHUNK_BYTES   (256u << 10)
+#define TABLE_BYTES   256u           /* 31 x u64, rounded to the descriptor's range */
+#define MAX_BYTES_ARG 4096u
+#define MAX_VARIANTS  16u
+#define SETS_PER_POOL 64u
+
+struct vkd {
+    PFN_vkDestroyInstance DestroyInstance;
+    PFN_vkEnumeratePhysicalDevices EnumeratePhysicalDevices;
+    PFN_vkGetPhysicalDeviceProperties GetPhysicalDeviceProperties;
+    PFN_vkGetPhysicalDeviceFeatures2 GetPhysicalDeviceFeatures2;
+    PFN_vkGetPhysicalDeviceMemoryProperties GetPhysicalDeviceMemoryProperties;
+    PFN_vkGetPhysicalDeviceQueueFamilyProperties GetPhysicalDeviceQueueFamilyProperties;
+    PFN_vkEnumerateDeviceExtensionProperties EnumerateDeviceExtensionProperties;
+    PFN_vkCreateDevice CreateDevice;
+    PFN_vkGetDeviceProcAddr GetDeviceProcAddr;
+    PFN_vkDestroyDevice DestroyDevice;
+    PFN_vkDeviceWaitIdle DeviceWaitIdle;
+    PFN_vkGetDeviceQueue GetDeviceQueue;
+    PFN_vkAllocateMemory AllocateMemory;
+    PFN_vkFreeMemory FreeMemory;
+    PFN_vkMapMemory MapMemory;
+    PFN_vkCreateBuffer CreateBuffer;
+    PFN_vkDestroyBuffer DestroyBuffer;
+    PFN_vkGetBufferMemoryRequirements GetBufferMemoryRequirements;
+    PFN_vkGetDeviceBufferMemoryRequirements GetDeviceBufferMemoryRequirements;
+    PFN_vkBindBufferMemory BindBufferMemory;
+    PFN_vkGetBufferDeviceAddress GetBufferDeviceAddress;
+    PFN_vkCreateDescriptorSetLayout CreateDescriptorSetLayout;
+    PFN_vkDestroyDescriptorSetLayout DestroyDescriptorSetLayout;
+    PFN_vkCreatePipelineLayout CreatePipelineLayout;
+    PFN_vkDestroyPipelineLayout DestroyPipelineLayout;
+    PFN_vkCreateDescriptorPool CreateDescriptorPool;
+    PFN_vkDestroyDescriptorPool DestroyDescriptorPool;
+    PFN_vkAllocateDescriptorSets AllocateDescriptorSets;
+    PFN_vkUpdateDescriptorSets UpdateDescriptorSets;
+    PFN_vkDestroyPipeline DestroyPipeline;
+    PFN_vkCmdBindPipeline CmdBindPipeline;
+    PFN_vkCmdBindDescriptorSets CmdBindDescriptorSets;
+    PFN_vkCmdPushConstants CmdPushConstants;
+    PFN_vkCmdDispatch CmdDispatch;
+    PFN_vkCmdCopyBuffer CmdCopyBuffer;
+    PFN_vkCmdFillBuffer CmdFillBuffer;
+};
+
+struct mapping { uint64_t memory; void *ptr; };
+
+struct chunk {
+    VkBuffer buffer;
+    struct nvg_allocation al;
+    uint8_t *map;
+    VkDeviceAddress address;
+    VkDescriptorSet set;
+    uint32_t used;
+    struct chunk *next;
+};
+
+enum { DEFER_BUFFER = 1, DEFER_PIPELINE = 2, DEFER_FN = 3 };
+struct deferred {
+    int kind;
+    uint64_t until;
+    struct nvg_buffer *buffer;
+    VkPipeline pipeline;
+    void (*fn)(struct nvg_device *, void *);   /* DEFER_FN */
+    void *arg;
+};
+
+struct nvg_device {
+    VkInstance instance;
+    VkPhysicalDevice phys;
+    VkDevice dev;
+    PFN_vkGetDeviceProcAddr gdpa;
+    struct vkd vk;
+    struct nvg_vk_fns qf;
+    struct nvg_pq *pq;
+    struct nvg_device_caps caps;
+    VkPhysicalDeviceMemoryProperties mem;
+    uint32_t type_private, type_shared, type_upload;
+    uint64_t ubo_align;
+    pthread_mutex_t mu;               /* allocator, rid table, mappings, deferred list, chunk pool, descriptor pools */
+    struct nvg_allocator *alloc;
+    struct nvg_rid_table *rids;
+    struct mapping *maps; size_t nmaps, capmaps;
+    struct deferred *def; size_t ndef, capdef;
+    struct deferred *ready; size_t nready, capready;   /* DEFER_FN entries done, run without d->mu (run_ready) */
+    uint64_t live_buffers, live_bytes;
+    struct chunk *free_chunks;
+    VkDescriptorPool *pools; size_t npools, cappools; uint32_t pool_left;
+    VkDescriptorSetLayout set0;
+    VkPipelineLayout layout;
+    VkDescriptorSetLayoutBinding set0_binding;
+    VkDescriptorSetLayoutCreateInfo set0_info;
+    VkPushConstantRange push;
+    /* the packages' own per-device state (nvg_dev_ext_set): destroyed with the device, after the GPU is idle and every
+     * deferred release ran */
+    void *ext[NVG_EXT_SLOTS];
+    void (*ext_destroy[NVG_EXT_SLOTS])(struct nvg_device *, void *);
+};
+
+struct variant { uint32_t local[3], tg[NVG_TG_SLOTS]; VkPipeline pipe; };
+struct nvg_kernel {
+    struct nvg_device *d;
+    nvg_kernel_build_fn build;
+    void *ctx;
+    uint32_t static_tg;
+    pthread_mutex_t mu;
+    struct variant v[MAX_VARIANTS];
+    unsigned n;
+};
+
+struct nvg_cmd {
+    struct nvg_device *d;
+    struct nvg_cb *cb;
+    struct chunk *chunks;             /* chunks[0] is the one being filled */
+    atomic_int refs;                  /* the caller and, once committed, the completion handler */
+    int error;
+    char text[160];
+    /* compute state */
+    int in_compute;
+    struct nvg_kernel *kernel;
+    VkPipeline bound;
+    uint64_t addr[NVG_ADDRESS_TABLE_ENTRIES];
+    const struct nvg_buffer *buf[NVG_ADDRESS_TABLE_ENTRIES];
+    uint64_t off[NVG_ADDRESS_TABLE_ENTRIES];
+    uint32_t tg_len[NVG_TG_SLOTS];
+    /* the packages' own state of this command buffer (nvg_cmd_ext_set): freed with the command buffer */
+    void *ext[NVG_EXT_SLOTS];
+    void (*ext_free[NVG_EXT_SLOTS])(struct nvg_cmd *, void *);
+};
+
+/* ---- helpers (nvg_device.c) ----------------------------------------------------------------------------------------- */
+void nvg_say(char *why, size_t n, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+/* the command buffer's first error (later ones are dropped): it ends in MTLCommandBufferStatusError with this text */
+void nvg_cmd_fail(struct nvg_cmd *c, int err, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+int nvg_grow(void **p, size_t *cap, size_t need, size_t elem);
+/* a Vulkan device entry point (NULL when the driver has none) */
+PFN_vkVoidFunction nvg_dev_proc(struct nvg_device *d, const char *name);
+/* a memory type with every want bit, best with pref and without avoid; -1 when none */
+int nvg_dev_pick_type(const struct nvg_device *d, uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags pref,
+                      VkMemoryPropertyFlags avoid);
+/* the memory types nvg_buffer_create uses per storage mode (NVG_STORAGE_*) and for upload chunks */
+uint32_t nvg_dev_storage_type(const struct nvg_device *d, int storage);
+/* memory from the device's allocator (VkDeviceMemory al->memory at al->offset; *map the CPU address when the type is
+ * host visible, else NULL), and its release; nvg_dev_free_memory only once the GPU is done (nvg_dev_defer_fn) */
+int nvg_dev_alloc_memory(struct nvg_device *d, uint32_t type, uint64_t size, uint64_t align, struct nvg_allocation *al, void **map);
+void nvg_dev_free_memory(struct nvg_device *d, const struct nvg_allocation *al);
+/* fn(d, arg) once the physical queue completed everything submitted so far (at once if nothing is in flight), run
+ * without d->mu held (fn may free memory). 0, or -1 on no memory (fn was not queued). */
+int nvg_dev_defer_fn(struct nvg_device *d, void (*fn)(struct nvg_device *, void *), void *arg);
+/* a package's per-device state, made on first use under d->mu by make (which must not take d->mu or allocate through
+ * nvg_dev_alloc_memory; NULL: no memory); destroy runs at device destruction, without d->mu, after the GPU is idle and
+ * every deferred release ran. Returns the slot's state. */
+void *nvg_dev_ext(struct nvg_device *d, int slot, void *(*make)(struct nvg_device *), void (*destroy)(struct nvg_device *, void *));
+/* a package's per-command-buffer state (no lock: a command buffer is encoded by one thread at a time) */
+void *nvg_cmd_ext(struct nvg_cmd *c, int slot, void *(*make)(struct nvg_cmd *), void (*release)(struct nvg_cmd *, void *));
+/* size bytes of this command buffer's upload memory (host visible, coherent, kept until it completes), aligned to align
+ * (a power of two up to 256): its CPU address, buffer and offset, and GPU address. 0, or a VkResult. */
+int nvg_cmd_upload(struct nvg_cmd *c, uint32_t size, uint32_t align, void **cpu, VkBuffer *buffer, uint64_t *offset,
+                   VkDeviceAddress *address);
+/* the barriers the uses need against what this command buffer and the queue's earlier work did with the same resources,
+ * recorded now (nvg_exec hazards); -1 after nvg_cmd_fail */
+int nvg_cmd_point(struct nvg_cmd *c, const struct nvg_hz_use *u, size_t n);
+/* the VkCommandBuffer being recorded and the device's functions (nvg_cb_*: nvg_queue.h) */
+struct nvg_cb *nvg_cmd_cb(struct nvg_cmd *c);
+#endif

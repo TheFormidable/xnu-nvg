@@ -24,14 +24,15 @@ inc="-I$X/metal/frontal -I$VK -I$X/include -I$X/metal/core -I$X/metal/shader -I$
 cc="xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O2 -g -Wall -Wextra -Werror -Wno-missing-field-initializers"
 rm -f "$OUT/objc-warnings.txt"
 objs=
-for f in metal/core/nvg_exec.c metal/core/nvg_queue.c metal/core/nvg_device.c metal/core/nvg_metallib.c \
-         metal/core/nvg_glvc_state.c metal/core/nvg_rules.c metal/core/nvg_sparse.c metal/shader/nvg_shader.c \
+# every nvg-core source (each package adds its own metal/core/nvg_*.c), the shader compiler, NGI and S3
+core=$(cd "$X" && ls metal/core/nvg_*.c)
+for f in $core metal/shader/nvg_shader.c \
          native/inproc/nvg_ngi.c native/inproc/nvg_s3_pipeline.c native/inproc/nvg_s3_keys.c native/inproc/nvg_s3_keycache.c \
          native/inproc/nvg_s3_twin.c native/inproc/nvg_s3_blob.c native/inproc/nvg_s3_compile.c \
          metal/frontal/nvg_frontal.c metal/frontal/nvg_frontal_rt.c; do
   ob=$o/$(basename "$f" .c).o; $cc -std=c11 $inc -c "$X/$f" -o "$ob"; objs="$objs $ob"
 done
-for f in NVGMTLDevice.m NVGMTLResources.m NVGMTLCommands.m; do
+for f in $(cd "$here" && ls NVGMTL*.m); do   # the integrator's files and one per package
   ob=$o/$(basename "$f" .m).o
   # protocol methods NVGMetal does not offer yet are left out on purpose (logged when asked): not an error here
   # ...but a warning that means wrong code (an ivar hidden by self/_cmd, a pointer of another type) is an error

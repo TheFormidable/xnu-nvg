@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* NVGMetal frontal, internal: the classes the packages extend with categories in their own files.
+ *   NVGMTLTextures.m   textures, samplers, heaps, texture blits, compute setTexture/setSamplerState
+ *   NVGMTLRender.m     render pipelines, depth-stencil state, render passes and the render encoder
+ *   NVGMTLSync.m       fences, events and shared events, GPU timestamps and counters
+ *   NVGMTLPresent.m    IOSurface textures, drawables and presentDrawable
+ *   NVGMTLArguments.m  argument buffers, indirect command buffers and indirect work, no-copy buffers, reflection
+ * Each file belongs to its package; this header, NVGMetal.h, NVGMTLDevice.m, NVGMTLCommands.m and NVGMTLResources.m
+ * belong to the integrator: a package that needs something here asks for it. A category never redefines a method of
+ * another file (Objective-C would pick one of them silently). */
+#ifndef NVGMTL_INTERNAL_H
+#define NVGMTL_INTERNAL_H
+#import "NVGMetal.h"
+
+/* ==== command buffers and encoders (NVGMTLCommands.m) ================================================================ */
+@interface NVGMTLCommandBuffer : NSObject <MTLCommandBuffer>
+- (instancetype)initWithQueue:(NVGMTLCommandQueue *)queue device:(NVGMTLDevice *)device cq:(struct nvg_cq *)cq retained:(BOOL)retained;
+- (struct nvg_cmd *)cmd;
+- (void)keep:(id)object;
+- (BOOL)beginEncoder:(id)encoder;
+- (void)endEncoder:(id)encoder;
+/* the command buffer ends in MTLCommandBufferStatusError with this error at commit (the first one is kept) */
+- (void)failEncoding:(NSError *)error;
+- (NVGMTLDevice *)nvgDevice;
+@end
+
+/* ==== compute encoder =============================================================================================== */
+@interface NVGMTLComputeCommandEncoder : NSObject <MTLComputeCommandEncoder>
+- (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb dispatchType:(MTLDispatchType)type;
+@end
+
+@interface NVGMTLComputeCommandEncoder : NSObject <MTLComputeCommandEncoder>
+- (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb dispatchType:(MTLDispatchType)type;
+- (struct nvg_cmd *)core;
+- (NVGMTLCommandBuffer *)nvgCommandBuffer;
+@end
+
+@interface NVGMTLBlitCommandEncoder : NSObject <MTLBlitCommandEncoder>
+- (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb;
+- (struct nvg_cmd *)core;
+- (NVGMTLCommandBuffer *)nvgCommandBuffer;
+@end
+#endif

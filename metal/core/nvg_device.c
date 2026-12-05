@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvg-core device layer (nvg_device.h). */
-#include "nvg_device.h"
+#include "nvg_device_internal.h"
 #include "../../include/nvg_binding_abi.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -9,139 +9,21 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CHUNK_BYTES   (256u << 10)
-#define TABLE_BYTES   256u           /* 31 x u64, rounded to the descriptor's range */
-#define MAX_BYTES_ARG 4096u
-#define MAX_VARIANTS  16u
-#define SETS_PER_POOL 64u
-
-struct vkd {
-    PFN_vkDestroyInstance DestroyInstance;
-    PFN_vkEnumeratePhysicalDevices EnumeratePhysicalDevices;
-    PFN_vkGetPhysicalDeviceProperties GetPhysicalDeviceProperties;
-    PFN_vkGetPhysicalDeviceFeatures2 GetPhysicalDeviceFeatures2;
-    PFN_vkGetPhysicalDeviceMemoryProperties GetPhysicalDeviceMemoryProperties;
-    PFN_vkGetPhysicalDeviceQueueFamilyProperties GetPhysicalDeviceQueueFamilyProperties;
-    PFN_vkEnumerateDeviceExtensionProperties EnumerateDeviceExtensionProperties;
-    PFN_vkCreateDevice CreateDevice;
-    PFN_vkGetDeviceProcAddr GetDeviceProcAddr;
-    PFN_vkDestroyDevice DestroyDevice;
-    PFN_vkDeviceWaitIdle DeviceWaitIdle;
-    PFN_vkGetDeviceQueue GetDeviceQueue;
-    PFN_vkAllocateMemory AllocateMemory;
-    PFN_vkFreeMemory FreeMemory;
-    PFN_vkMapMemory MapMemory;
-    PFN_vkCreateBuffer CreateBuffer;
-    PFN_vkDestroyBuffer DestroyBuffer;
-    PFN_vkGetBufferMemoryRequirements GetBufferMemoryRequirements;
-    PFN_vkGetDeviceBufferMemoryRequirements GetDeviceBufferMemoryRequirements;
-    PFN_vkBindBufferMemory BindBufferMemory;
-    PFN_vkGetBufferDeviceAddress GetBufferDeviceAddress;
-    PFN_vkCreateDescriptorSetLayout CreateDescriptorSetLayout;
-    PFN_vkDestroyDescriptorSetLayout DestroyDescriptorSetLayout;
-    PFN_vkCreatePipelineLayout CreatePipelineLayout;
-    PFN_vkDestroyPipelineLayout DestroyPipelineLayout;
-    PFN_vkCreateDescriptorPool CreateDescriptorPool;
-    PFN_vkDestroyDescriptorPool DestroyDescriptorPool;
-    PFN_vkAllocateDescriptorSets AllocateDescriptorSets;
-    PFN_vkUpdateDescriptorSets UpdateDescriptorSets;
-    PFN_vkDestroyPipeline DestroyPipeline;
-    PFN_vkCmdBindPipeline CmdBindPipeline;
-    PFN_vkCmdBindDescriptorSets CmdBindDescriptorSets;
-    PFN_vkCmdPushConstants CmdPushConstants;
-    PFN_vkCmdDispatch CmdDispatch;
-    PFN_vkCmdCopyBuffer CmdCopyBuffer;
-    PFN_vkCmdFillBuffer CmdFillBuffer;
-};
-
-struct mapping { uint64_t memory; void *ptr; };
-
-struct chunk {
-    VkBuffer buffer;
-    struct nvg_allocation al;
-    uint8_t *map;
-    VkDeviceAddress address;
-    VkDescriptorSet set;
-    uint32_t used;
-    struct chunk *next;
-};
-
-enum { DEFER_BUFFER = 1, DEFER_PIPELINE = 2 };
-struct deferred {
-    int kind;
-    uint64_t until;
-    struct nvg_buffer *buffer;
-    VkPipeline pipeline;
-};
-
-struct nvg_device {
-    VkInstance instance;
-    VkPhysicalDevice phys;
-    VkDevice dev;
-    PFN_vkGetDeviceProcAddr gdpa;
-    struct vkd vk;
-    struct nvg_vk_fns qf;
-    struct nvg_pq *pq;
-    struct nvg_device_caps caps;
-    VkPhysicalDeviceMemoryProperties mem;
-    uint32_t type_private, type_shared, type_upload;
-    uint64_t ubo_align;
-    pthread_mutex_t mu;               /* allocator, rid table, mappings, deferred list, chunk pool, descriptor pools */
-    struct nvg_allocator *alloc;
-    struct nvg_rid_table *rids;
-    struct mapping *maps; size_t nmaps, capmaps;
-    struct deferred *def; size_t ndef, capdef;
-    uint64_t live_buffers, live_bytes;
-    struct chunk *free_chunks;
-    VkDescriptorPool *pools; size_t npools, cappools; uint32_t pool_left;
-    VkDescriptorSetLayout set0;
-    VkPipelineLayout layout;
-    VkDescriptorSetLayoutBinding set0_binding;
-    VkDescriptorSetLayoutCreateInfo set0_info;
-    VkPushConstantRange push;
-};
-
-struct variant { uint32_t local[3], tg[NVG_TG_SLOTS]; VkPipeline pipe; };
-struct nvg_kernel {
-    struct nvg_device *d;
-    nvg_kernel_build_fn build;
-    void *ctx;
-    uint32_t static_tg;
-    pthread_mutex_t mu;
-    struct variant v[MAX_VARIANTS];
-    unsigned n;
-};
-
-struct nvg_cmd {
-    struct nvg_device *d;
-    struct nvg_cb *cb;
-    struct chunk *chunks;             /* chunks[0] is the one being filled */
-    atomic_int refs;                  /* the caller and, once committed, the completion handler */
-    int error;
-    char text[160];
-    /* compute state */
-    int in_compute;
-    struct nvg_kernel *kernel;
-    VkPipeline bound;
-    uint64_t addr[NVG_ADDRESS_TABLE_ENTRIES];
-    const struct nvg_buffer *buf[NVG_ADDRESS_TABLE_ENTRIES];
-    uint64_t off[NVG_ADDRESS_TABLE_ENTRIES];
-    uint32_t tg_len[NVG_TG_SLOTS];
-};
+/* types shared with the other nvg-core files: nvg_device_internal.h */
 
 /* ---- small helpers ------------------------------------------------------------------------------------------------ */
-static void say(char *why, size_t n, const char *fmt, ...)
+void nvg_say(char *why, size_t n, const char *fmt, ...)
 {
     if (!why || !n) return;
     va_list a; va_start(a, fmt); vsnprintf(why, n, fmt, a); va_end(a);
 }
-static void cmd_fail(struct nvg_cmd *c, int err, const char *fmt, ...)
+void nvg_cmd_fail(struct nvg_cmd *c, int err, const char *fmt, ...)
 {
     if (c->error) return;
     c->error = err ? err : -1;
     va_list a; va_start(a, fmt); vsnprintf(c->text, sizeof c->text, fmt, a); va_end(a);
 }
-static int grow(void **p, size_t *cap, size_t need, size_t elem)
+int nvg_grow(void **p, size_t *cap, size_t need, size_t elem)
 {
     if (need <= *cap) return 0;
     size_t n = *cap ? *cap * 2 : 16;
@@ -155,7 +37,7 @@ static int grow(void **p, size_t *cap, size_t need, size_t elem)
 /* ---- memory -------------------------------------------------------------------------------------------------------- */
 static int map_put(struct nvg_device *d, uint64_t memory, void *ptr)
 {
-    if (grow((void **)&d->maps, &d->capmaps, d->nmaps + 1, sizeof *d->maps)) return -1;
+    if (nvg_grow((void **)&d->maps, &d->capmaps, d->nmaps + 1, sizeof *d->maps)) return -1;
     d->maps[d->nmaps++] = (struct mapping){ memory, ptr };
     return 0;
 }
@@ -199,7 +81,7 @@ static void block_free(void *ctx, uint32_t type, uint64_t h)
     d->vk.FreeMemory(d->dev, (VkDeviceMemory)h, NULL);   /* unmaps */
 }
 /* the lowest-numbered type in bits with all of want; prefer one that also has pref */
-static int pick_type(const struct nvg_device *d, uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags pref,
+int nvg_dev_pick_type(const struct nvg_device *d, uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags pref,
                      VkMemoryPropertyFlags avoid)
 {
     int best = -1, score = -1;
@@ -225,10 +107,10 @@ static int has_ext(const VkExtensionProperties *e, uint32_t n, const char *name)
 
 struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *why, size_t why_len)
 {
-    say(why, why_len, "ok");
-    if (!info || !info->gipa) { say(why, why_len, "no vkGetInstanceProcAddr"); return NULL; }
+    nvg_say(why, why_len, "ok");
+    if (!info || !info->gipa) { nvg_say(why, why_len, "no vkGetInstanceProcAddr"); return NULL; }
     struct nvg_device *d = calloc(1, sizeof *d);
-    if (!d) { say(why, why_len, "out of memory"); return NULL; }
+    if (!d) { nvg_say(why, why_len, "out of memory"); return NULL; }
     pthread_mutex_init(&d->mu, NULL);
     PFN_vkCreateInstance CreateInstance = (PFN_vkCreateInstance)info->gipa(NULL, "vkCreateInstance");
     PFN_vkEnumerateInstanceVersion EnumerateInstanceVersion =
@@ -236,26 +118,26 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     /* an ICD reached without a loader may not answer vkEnumerateInstanceVersion; the device's apiVersion decides */
     uint32_t iv = VK_API_VERSION_1_3;
     if (!CreateInstance || (EnumerateInstanceVersion && (EnumerateInstanceVersion(&iv) || iv < VK_API_VERSION_1_3))) {
-        say(why, why_len, "the driver offers no Vulkan 1.3 instance (version 0x%x)", iv);
+        nvg_say(why, why_len, "the driver offers no Vulkan 1.3 instance (version 0x%x)", iv);
         goto fail;
     }
     VkApplicationInfo app = { VK_STRUCTURE_TYPE_APPLICATION_INFO, NULL, info->app ? info->app : "nvgmetal", 1, "nvgmetal", 1,
                               VK_API_VERSION_1_3 };
     VkInstanceCreateInfo ici = { VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, NULL, 0, &app, 0, NULL, 0, NULL };
     VkResult r = CreateInstance(&ici, NULL, &d->instance);
-    if (r) { say(why, why_len, "vkCreateInstance: %d", r); d->instance = VK_NULL_HANDLE; goto fail; }
+    if (r) { nvg_say(why, why_len, "vkCreateInstance: %d", r); d->instance = VK_NULL_HANDLE; goto fail; }
     IPA(DestroyInstance); IPA(EnumeratePhysicalDevices); IPA(GetPhysicalDeviceProperties); IPA(GetPhysicalDeviceFeatures2);
     IPA(GetPhysicalDeviceMemoryProperties); IPA(GetPhysicalDeviceQueueFamilyProperties); IPA(EnumerateDeviceExtensionProperties);
     IPA(CreateDevice); IPA(GetDeviceProcAddr);
     if (!d->vk.DestroyInstance || !d->vk.EnumeratePhysicalDevices || !d->vk.CreateDevice || !d->vk.GetDeviceProcAddr ||
         !d->vk.GetPhysicalDeviceFeatures2) {
-        say(why, why_len, "the driver's instance lacks a core entry point"); goto fail;
+        nvg_say(why, why_len, "the driver's instance lacks a core entry point"); goto fail;
     }
     uint32_t np = 0;
     d->vk.EnumeratePhysicalDevices(d->instance, &np, NULL);
     VkPhysicalDevice pds[16];
     if (np > 16) np = 16;
-    if (!np || d->vk.EnumeratePhysicalDevices(d->instance, &np, pds) < 0) { say(why, why_len, "no physical device"); goto fail; }
+    if (!np || d->vk.EnumeratePhysicalDevices(d->instance, &np, pds) < 0) { nvg_say(why, why_len, "no physical device"); goto fail; }
     for (uint32_t i = 0; i < np && !d->phys; i++) {
         VkPhysicalDeviceProperties p;
         d->vk.GetPhysicalDeviceProperties(pds[i], &p);
@@ -263,7 +145,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
             d->phys = pds[i]; d->caps.props = p;
         }
     }
-    if (!d->phys) { say(why, why_len, "no Vulkan 1.3 device of vendor 0x%04x", info->require_vendor); goto fail; }
+    if (!d->phys) { nvg_say(why, why_len, "no Vulkan 1.3 device of vendor 0x%04x", info->require_vendor); goto fail; }
 
     /* required features, as the driver reports them */
     VkPhysicalDeviceVulkan13Features f13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
@@ -272,18 +154,18 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->vk.GetPhysicalDeviceFeatures2(d->phys, &f2);
     const char *missing = !f12.timelineSemaphore ? "timelineSemaphore" : !f13.synchronization2 ? "synchronization2"
                         : !f12.bufferDeviceAddress ? "bufferDeviceAddress" : !f2.features.shaderInt64 ? "shaderInt64" : NULL;
-    if (missing) { say(why, why_len, "the device lacks %s", missing); goto fail; }
+    if (missing) { nvg_say(why, why_len, "the device lacks %s", missing); goto fail; }
     uint32_t ne = 0;
     d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, NULL);
     VkExtensionProperties *ext = calloc(ne ? ne : 1, sizeof *ext);
-    if (!ext || d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, ext) < 0) { free(ext); say(why, why_len, "extensions"); goto fail; }
+    if (!ext || d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, ext) < 0) { free(ext); nvg_say(why, why_len, "extensions"); goto fail; }
     const char *want[4]; uint32_t nw = 0;
     if ((d->caps.pipeline_binary = has_ext(ext, ne, "VK_KHR_pipeline_binary"))) want[nw++] = "VK_KHR_pipeline_binary";
     if ((d->caps.external_memory_fd = has_ext(ext, ne, "VK_KHR_external_memory_fd"))) want[nw++] = "VK_KHR_external_memory_fd";
     if ((d->caps.external_semaphore_fd = has_ext(ext, ne, "VK_KHR_external_semaphore_fd"))) want[nw++] = "VK_KHR_external_semaphore_fd";
     free(ext);
     if ((info->flags & NVG_DEV_EXPORTABLE_TIMELINE) && !d->caps.external_semaphore_fd) {
-        say(why, why_len, "an exportable timeline was asked for and the device lacks VK_KHR_external_semaphore_fd"); goto fail;
+        nvg_say(why, why_len, "an exportable timeline was asked for and the device lacks VK_KHR_external_semaphore_fd"); goto fail;
     }
 
     /* one queue that does graphics and compute (Metal's queues are logical: nvg_cq) */
@@ -295,7 +177,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     for (uint32_t i = 0; i < nq && family == UINT32_MAX; i++)
         if ((qp[i].queueFlags & (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT)) == (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT))
             family = i;
-    if (family == UINT32_MAX) { say(why, why_len, "no graphics and compute queue family"); goto fail; }
+    if (family == UINT32_MAX) { nvg_say(why, why_len, "no graphics and compute queue family"); goto fail; }
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, family, 1, &prio };
     VkPhysicalDeviceVulkan13Features e13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
@@ -309,7 +191,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
                                      .pNext = d->caps.pipeline_binary ? (void *)&epb : (void *)&e12 };
     e2.features.shaderInt64 = VK_TRUE;
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e2, 0, 1, &qci, 0, NULL, nw, want, NULL };
-    if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
+    if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
     d->gdpa = d->vk.GetDeviceProcAddr;
     DPA(DestroyDevice); DPA(DeviceWaitIdle); DPA(GetDeviceQueue); DPA(AllocateMemory); DPA(FreeMemory); DPA(MapMemory);
     DPA(CreateBuffer); DPA(DestroyBuffer); DPA(GetBufferMemoryRequirements); DPA(GetDeviceBufferMemoryRequirements); DPA(BindBufferMemory); DPA(GetBufferDeviceAddress);
@@ -321,14 +203,14 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     QPA(CreateCommandPool); QPA(DestroyCommandPool); QPA(AllocateCommandBuffers); QPA(ResetCommandBuffer);
     QPA(BeginCommandBuffer); QPA(EndCommandBuffer); QPA(CmdPipelineBarrier2);
     for (void **p = (void **)&d->vk; p < (void **)(&d->vk + 1); p++)
-        if (!*p) { say(why, why_len, "the device lacks a core entry point"); goto fail; }
+        if (!*p) { nvg_say(why, why_len, "the device lacks a core entry point"); goto fail; }
     for (void **p = (void **)&d->qf; p < (void **)(&d->qf + 1); p++)
-        if (!*p) { say(why, why_len, "the device lacks a core entry point"); goto fail; }
+        if (!*p) { nvg_say(why, why_len, "the device lacks a core entry point"); goto fail; }
 
     VkQueue q;
     d->vk.GetDeviceQueue(d->dev, family, 0, &q);
     d->pq = nvg_pq_create(d->dev, &d->qf, q, family, (info->flags & NVG_DEV_EXPORTABLE_TIMELINE) ? NVG_PQ_EXPORTABLE : 0, &r);
-    if (!d->pq) { say(why, why_len, "physical queue: %d", r); goto fail; }
+    if (!d->pq) { nvg_say(why, why_len, "physical queue: %d", r); goto fail; }
 
     /* memory: limits and the three kinds of buffer memory */
     d->vk.GetPhysicalDeviceMemoryProperties(d->phys, &d->mem);
@@ -353,18 +235,18 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
                                   VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
                                   VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
         VkBuffer b; VkMemoryRequirements mr;
-        if ((r = d->vk.CreateBuffer(d->dev, &bi, NULL, &b))) { say(why, why_len, "probe buffer: %d", r); goto fail; }
+        if ((r = d->vk.CreateBuffer(d->dev, &bi, NULL, &b))) { nvg_say(why, why_len, "probe buffer: %d", r); goto fail; }
         d->vk.GetBufferMemoryRequirements(d->dev, b, &mr);
         d->vk.DestroyBuffer(d->dev, b, NULL);
         const VkMemoryPropertyFlags HV = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-        int tp = pick_type(d, mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
-        int ts = pick_type(d, mr.memoryTypeBits, HV, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        int tu = pick_type(d, mr.memoryTypeBits, HV, 0, VK_MEMORY_PROPERTY_HOST_CACHED_BIT);   /* write-combined upload */
-        if (tp < 0 || ts < 0 || tu < 0) { say(why, why_len, "no memory type for %s buffers", tp < 0 ? "Private" : "Shared"); goto fail; }
+        int tp = nvg_dev_pick_type(d, mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
+        int ts = nvg_dev_pick_type(d, mr.memoryTypeBits, HV, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        int tu = nvg_dev_pick_type(d, mr.memoryTypeBits, HV, 0, VK_MEMORY_PROPERTY_HOST_CACHED_BIT);   /* write-combined upload */
+        if (tp < 0 || ts < 0 || tu < 0) { nvg_say(why, why_len, "no memory type for %s buffers", tp < 0 ? "Private" : "Shared"); goto fail; }
         d->type_private = (uint32_t)tp; d->type_shared = (uint32_t)ts; d->type_upload = (uint32_t)tu;
     }
     if (!(d->alloc = nvg_allocator_create(block_alloc, block_free, d)) || !(d->rids = nvg_rid_table_create(1u << 20))) {
-        say(why, why_len, "out of memory"); goto fail;
+        nvg_say(why, why_len, "out of memory"); goto fail;
     }
 
     /* the compute layout of Binding ABI v2 (buffers through the address table) */
@@ -372,9 +254,9 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
                                                       VK_SHADER_STAGE_COMPUTE_BIT, NULL };
     d->set0_info = (VkDescriptorSetLayoutCreateInfo){ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, 1, &d->set0_binding };
     d->push = (VkPushConstantRange){ VK_SHADER_STAGE_COMPUTE_BIT, 0, NVG_PUSH_CONSTANT_BYTES };
-    if ((r = d->vk.CreateDescriptorSetLayout(d->dev, &d->set0_info, NULL, &d->set0))) { say(why, why_len, "set layout: %d", r); goto fail; }
+    if ((r = d->vk.CreateDescriptorSetLayout(d->dev, &d->set0_info, NULL, &d->set0))) { nvg_say(why, why_len, "set layout: %d", r); goto fail; }
     VkPipelineLayoutCreateInfo pli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 1, &d->set0, 1, &d->push };
-    if ((r = d->vk.CreatePipelineLayout(d->dev, &pli, NULL, &d->layout))) { say(why, why_len, "pipeline layout: %d", r); goto fail; }
+    if ((r = d->vk.CreatePipelineLayout(d->dev, &pli, NULL, &d->layout))) { nvg_say(why, why_len, "pipeline layout: %d", r); goto fail; }
     return d;
 fail:
     nvg_device_destroy(d);
@@ -405,10 +287,27 @@ static void collect_locked(struct nvg_device *d, uint64_t done)
         struct deferred *x = &d->def[i];
         if (x->until > done) { d->def[w++] = *x; continue; }
         if (x->kind == DEFER_BUFFER) buffer_release(d, x->buffer);
+        else if (x->kind == DEFER_FN) {   /* run by run_ready, after d->mu is released */
+            if (nvg_grow((void **)&d->ready, &d->capready, d->nready + 1, sizeof *d->ready)) { d->def[w++] = *x; continue; }
+            d->ready[d->nready++] = *x;
+        }
         else d->vk.DestroyPipeline(d->dev, x->pipeline, NULL);
     }
     d->ndef = w;
     nvg_rid_retire(d->rids, done);
+}
+/* the package releases collect_locked found done, each run without d->mu (they may free memory, which takes it) */
+static void run_ready(struct nvg_device *d)
+{
+    for (;;) {
+        pthread_mutex_lock(&d->mu);
+        struct deferred x = { 0 };
+        int have = d->nready > 0;
+        if (have) x = d->ready[--d->nready];
+        pthread_mutex_unlock(&d->mu);
+        if (!have) return;
+        x.fn(d, x.arg);
+    }
 }
 void nvg_device_collect(struct nvg_device *d)
 {
@@ -416,16 +315,62 @@ void nvg_device_collect(struct nvg_device *d)
     pthread_mutex_lock(&d->mu);
     collect_locked(d, done);
     pthread_mutex_unlock(&d->mu);
+    run_ready(d);
 }
 static int defer(struct nvg_device *d, struct deferred x)
 {
     x.until = nvg_pq_submitted(d->pq);
     pthread_mutex_lock(&d->mu);
-    int r = grow((void **)&d->def, &d->capdef, d->ndef + 1, sizeof *d->def);
+    int r = nvg_grow((void **)&d->def, &d->capdef, d->ndef + 1, sizeof *d->def);
     if (!r) d->def[d->ndef++] = x;
     collect_locked(d, nvg_pq_completed(d->pq));
     pthread_mutex_unlock(&d->mu);
+    run_ready(d);
     return r;
+}
+
+/* ---- what the other nvg-core files extend the device with (nvg_device_internal.h) ------------------------------------ */
+PFN_vkVoidFunction nvg_dev_proc(struct nvg_device *d, const char *name) { return d->gdpa(d->dev, name); }
+uint32_t nvg_dev_storage_type(const struct nvg_device *d, int storage)
+{
+    return storage == NVG_STORAGE_PRIVATE ? d->type_private : storage < 0 ? d->type_upload : d->type_shared;
+}
+int nvg_dev_alloc_memory(struct nvg_device *d, uint32_t type, uint64_t size, uint64_t align, struct nvg_allocation *al, void **map)
+{
+    pthread_mutex_lock(&d->mu);
+    int e = nvg_alloc(d->alloc, type, size, align, al);
+    uint8_t *base = e ? NULL : map_get(d, al->memory);
+    pthread_mutex_unlock(&d->mu);
+    if (e) return e < 0 ? e : VK_ERROR_OUT_OF_DEVICE_MEMORY;
+    if (map) *map = base ? base + al->offset : NULL;
+    return 0;
+}
+void nvg_dev_free_memory(struct nvg_device *d, const struct nvg_allocation *al)
+{
+    pthread_mutex_lock(&d->mu);
+    nvg_free(d->alloc, al);
+    pthread_mutex_unlock(&d->mu);
+}
+int nvg_dev_defer_fn(struct nvg_device *d, void (*fn)(struct nvg_device *, void *), void *arg)
+{
+    struct deferred x = { 0 };
+    x.kind = DEFER_FN; x.fn = fn; x.arg = arg;
+    return defer(d, x);
+}
+void *nvg_dev_ext(struct nvg_device *d, int slot, void *(*make)(struct nvg_device *), void (*destroy)(struct nvg_device *, void *))
+{
+    if (slot < 0 || slot >= NVG_EXT_SLOTS) return NULL;
+    pthread_mutex_lock(&d->mu);
+    if (!d->ext[slot] && make && (d->ext[slot] = make(d))) d->ext_destroy[slot] = destroy;
+    void *e = d->ext[slot];
+    pthread_mutex_unlock(&d->mu);
+    return e;
+}
+void *nvg_cmd_ext(struct nvg_cmd *c, int slot, void *(*make)(struct nvg_cmd *), void (*release)(struct nvg_cmd *, void *))
+{
+    if (slot < 0 || slot >= NVG_EXT_SLOTS) return NULL;
+    if (!c->ext[slot] && make && (c->ext[slot] = make(c))) c->ext_free[slot] = release;
+    return c->ext[slot];
 }
 
 void nvg_device_destroy(struct nvg_device *d)
@@ -435,6 +380,16 @@ void nvg_device_destroy(struct nvg_device *d)
     if (d->pq) {
         pthread_mutex_lock(&d->mu);
         collect_locked(d, UINT64_MAX);
+        pthread_mutex_unlock(&d->mu);
+        run_ready(d);
+        /* the packages' state, without d->mu (their destroy may free memory); then their releases it queued */
+        for (int i = NVG_EXT_SLOTS; i-- > 0;)
+            if (d->ext[i] && d->ext_destroy[i]) { d->ext_destroy[i](d, d->ext[i]); d->ext[i] = NULL; }
+        pthread_mutex_lock(&d->mu);
+        collect_locked(d, UINT64_MAX);
+        pthread_mutex_unlock(&d->mu);
+        run_ready(d);
+        pthread_mutex_lock(&d->mu);
         while (d->free_chunks) { struct chunk *k = d->free_chunks; d->free_chunks = k->next; chunk_destroy(d, k); }
         pthread_mutex_unlock(&d->mu);
         nvg_pq_destroy(d->pq);
@@ -448,7 +403,7 @@ void nvg_device_destroy(struct nvg_device *d)
     if (d->rids) nvg_rid_table_destroy(d->rids);
     if (d->dev) d->vk.DestroyDevice(d->dev, NULL);
     if (d->instance) d->vk.DestroyInstance(d->instance, NULL);
-    free(d->pools); free(d->maps); free(d->def);
+    free(d->pools); free(d->maps); free(d->def); free(d->ready);
     pthread_mutex_destroy(&d->mu);
     free(d);
 }
@@ -537,7 +492,7 @@ int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, s
 void nvg_buffer_destroy(struct nvg_device *d, struct nvg_buffer *b)
 {
     if (!b) return;
-    if (defer(d, (struct deferred){ DEFER_BUFFER, 0, b, VK_NULL_HANDLE })) {
+    if (defer(d, (struct deferred){ .kind = DEFER_BUFFER, .buffer = b })) {
         d->vk.DeviceWaitIdle(d->dev);   /* no memory to park it: release it once the GPU is idle */
         pthread_mutex_lock(&d->mu); buffer_release(d, b); pthread_mutex_unlock(&d->mu);
     }
@@ -576,7 +531,7 @@ void nvg_kernel_destroy(struct nvg_device *d, struct nvg_kernel *k)
 {
     if (!k) return;
     for (unsigned i = 0; i < k->n; i++)
-        if (defer(d, (struct deferred){ DEFER_PIPELINE, 0, NULL, k->v[i].pipe })) {
+        if (defer(d, (struct deferred){ .kind = DEFER_PIPELINE, .pipeline = k->v[i].pipe })) {
             d->vk.DeviceWaitIdle(d->dev);
             d->vk.DestroyPipeline(d->dev, k->v[i].pipe, NULL);
         }
@@ -649,6 +604,7 @@ void nvg_dispatch_push(const struct nvg_region *r, const uint32_t threads[3], co
 static void cmd_free(struct nvg_cmd *c)
 {
     struct nvg_device *d = c->d;
+    for (int i = NVG_EXT_SLOTS; i-- > 0;) if (c->ext[i] && c->ext_free[i]) c->ext_free[i](c, c->ext[i]);
     pthread_mutex_lock(&d->mu);
     while (c->chunks) { struct chunk *k = c->chunks; c->chunks = k->next; k->used = 0; k->next = d->free_chunks; d->free_chunks = k; }
     pthread_mutex_unlock(&d->mu);
@@ -711,7 +667,7 @@ static int upload(struct nvg_cmd *c, uint32_t size, uint32_t align, struct chunk
                 VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, SETS_PER_POOL, 1, &ps };
                 VkDescriptorPool p;
                 if ((r = d->vk.CreateDescriptorPool(d->dev, &pi, NULL, &p)) == VK_SUCCESS) {
-                    if (!grow((void **)&d->pools, &d->cappools, d->npools + 1, sizeof *d->pools)) {
+                    if (!nvg_grow((void **)&d->pools, &d->cappools, d->npools + 1, sizeof *d->pools)) {
                         d->pools[d->npools++] = p; d->pool_left = SETS_PER_POOL;
                     } else { d->vk.DestroyDescriptorPool(d->dev, p, NULL); r = VK_ERROR_OUT_OF_HOST_MEMORY; }
                 }
@@ -737,6 +693,20 @@ static int upload(struct nvg_cmd *c, uint32_t size, uint32_t align, struct chunk
     return 0;
 }
 
+int nvg_cmd_upload(struct nvg_cmd *c, uint32_t size, uint32_t align, void **cpu, VkBuffer *buffer, uint64_t *offset,
+                   VkDeviceAddress *address)
+{
+    if (!align || (align & (align - 1)) || align > 256 || size > CHUNK_BYTES) return VK_ERROR_FEATURE_NOT_PRESENT;
+    struct chunk *k; uint32_t off;
+    int r = upload(c, size, align, &k, &off);
+    if (r) return r;
+    if (cpu) *cpu = k->map + off;
+    if (buffer) *buffer = k->buffer;
+    if (offset) *offset = off;
+    if (address) *address = k->address + off;
+    return 0;
+}
+
 /* ---- compute encoder ----------------------------------------------------------------------------------------------- */
 int nvg_compute_begin(struct nvg_cmd *c)
 {
@@ -751,21 +721,21 @@ void nvg_compute_end(struct nvg_cmd *c) { c->in_compute = 0; c->kernel = NULL; }
 void nvg_compute_set_kernel(struct nvg_cmd *c, struct nvg_kernel *k) { c->kernel = k; }
 void nvg_compute_set_buffer(struct nvg_cmd *c, uint32_t i, const struct nvg_buffer *b, uint64_t offset)
 {
-    if (i >= NVG_ADDRESS_TABLE_ENTRIES) { cmd_fail(c, -1, "buffer index %u is past the table (%u entries)", i, NVG_ADDRESS_TABLE_ENTRIES); return; }
+    if (i >= NVG_ADDRESS_TABLE_ENTRIES) { nvg_cmd_fail(c, -1, "buffer index %u is past the table (%u entries)", i, NVG_ADDRESS_TABLE_ENTRIES); return; }
     c->buf[i] = b; c->off[i] = offset;
     c->addr[i] = b ? b->address + offset : 0;
 }
 void nvg_compute_set_offset(struct nvg_cmd *c, uint32_t i, uint64_t offset)
 {
-    if (i >= NVG_ADDRESS_TABLE_ENTRIES || !c->buf[i]) { cmd_fail(c, -1, "setBufferOffset on index %u with no buffer", i); return; }
+    if (i >= NVG_ADDRESS_TABLE_ENTRIES || !c->buf[i]) { nvg_cmd_fail(c, -1, "setBufferOffset on index %u with no buffer", i); return; }
     c->off[i] = offset; c->addr[i] = c->buf[i]->address + offset;
 }
 int nvg_compute_set_bytes(struct nvg_cmd *c, uint32_t i, const void *data, size_t len)
 {
-    if (i >= NVG_ADDRESS_TABLE_ENTRIES || len > MAX_BYTES_ARG || !len) { cmd_fail(c, -1, "setBytes of %zu bytes at index %u", len, i); return -1; }
+    if (i >= NVG_ADDRESS_TABLE_ENTRIES || len > MAX_BYTES_ARG || !len) { nvg_cmd_fail(c, -1, "setBytes of %zu bytes at index %u", len, i); return -1; }
     struct chunk *k; uint32_t off;
     int r = upload(c, (uint32_t)len, 16, &k, &off);
-    if (r) { cmd_fail(c, r, "upload memory for setBytes: %d", r); return -1; }
+    if (r) { nvg_cmd_fail(c, r, "upload memory for setBytes: %d", r); return -1; }
     memcpy(k->map + off, data, len);
     c->buf[i] = NULL; c->off[i] = 0;
     c->addr[i] = k->address + off;
@@ -773,25 +743,25 @@ int nvg_compute_set_bytes(struct nvg_cmd *c, uint32_t i, const void *data, size_
 }
 void nvg_compute_set_threadgroup_bytes(struct nvg_cmd *c, uint32_t i, uint32_t len)
 {
-    if (i >= NVG_TG_SLOTS) { cmd_fail(c, -1, "threadgroup memory index %u", i); return; }
+    if (i >= NVG_TG_SLOTS) { nvg_cmd_fail(c, -1, "threadgroup memory index %u", i); return; }
     c->tg_len[i] = (len + 15) & ~15u;   /* Metal: a multiple of 16 */
 }
 
-static int point(struct nvg_cmd *c, const struct nvg_hz_use *u, size_t n)
+int nvg_cmd_point(struct nvg_cmd *c, const struct nvg_hz_use *u, size_t n)
 {
     struct nvg_hz *h = nvg_cb_hazards(c->cb);
-    if (!h) { cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "hazard tracker"); return -1; }
+    if (!h) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "hazard tracker"); return -1; }
     struct nvg_hz_barriers b = { 0 };
     int r = nvg_hz_point(h, u, n, &b);
-    if (r) { cmd_fail(c, -1, "hazards: a resource the device does not know (%d)", r); return -1; }
-    if (nvg_cb_barrier(c->cb, &b)) { cmd_fail(c, -1, "barrier"); return -1; }
+    if (r) { nvg_cmd_fail(c, -1, "hazards: a resource the device does not know (%d)", r); return -1; }
+    if (nvg_cb_barrier(c->cb, &b)) { nvg_cmd_fail(c, -1, "barrier"); return -1; }
     return 0;
 }
 
 static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t tg[3], const uint32_t groups_total[3])
 {
     struct nvg_device *d = c->d;
-    if (!c->in_compute || !c->kernel) { cmd_fail(c, -1, "dispatch with no compute pipeline"); return -1; }
+    if (!c->in_compute || !c->kernel) { nvg_cmd_fail(c, -1, "dispatch with no compute pipeline"); return -1; }
     if (c->error) return -1;
     struct nvg_region reg[8];
     unsigned nr = nvg_dispatch_regions(threads, tg, reg);
@@ -800,7 +770,7 @@ static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t
     for (unsigned i = 0; i < nr; i++) {
         VkResult r = nvg_kernel_variant(c->kernel, reg[i].local, c->tg_len, &pipe[i]);
         if (r) {
-            cmd_fail(c, r, "kernel for threadgroup %ux%ux%u: %d", reg[i].local[0], reg[i].local[1], reg[i].local[2], r);
+            nvg_cmd_fail(c, r, "kernel for threadgroup %ux%ux%u: %d", reg[i].local[0], reg[i].local[1], reg[i].local[2], r);
             return -1;
         }
     }
@@ -812,10 +782,10 @@ static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t
             u[nu++] = (struct nvg_hz_use){ c->buf[i]->rid, 0, 0, 0, 0, NVG_STAGE_COMPUTE_SHADER,
                                            NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE, 0 };
         }
-    if (point(c, u, nu)) return -1;
+    if (nvg_cmd_point(c, u, nu)) return -1;
     struct chunk *k; uint32_t off;
     int r = upload(c, TABLE_BYTES, (uint32_t)d->ubo_align, &k, &off);
-    if (r) { cmd_fail(c, r, "upload memory for the address table: %d", r); return -1; }
+    if (r) { nvg_cmd_fail(c, r, "upload memory for the address table: %d", r); return -1; }
     memcpy(k->map + off, c->addr, sizeof c->addr);
     VkCommandBuffer cb = nvg_cb_vk(c->cb);
     d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, d->layout, NVG_SET_ARGS, 1, &k->set, 1, &off);
@@ -832,7 +802,7 @@ int nvg_compute_dispatch_groups(struct nvg_cmd *c, const uint32_t groups[3], con
 {
     uint32_t threads[3];
     for (int i = 0; i < 3; i++) {
-        if ((uint64_t)groups[i] * tg[i] > UINT32_MAX) { cmd_fail(c, -1, "grid larger than 2^32 threads"); return -1; }
+        if ((uint64_t)groups[i] * tg[i] > UINT32_MAX) { nvg_cmd_fail(c, -1, "grid larger than 2^32 threads"); return -1; }
         threads[i] = groups[i] * tg[i];
     }
     return dispatch(c, threads, tg, groups);
@@ -850,12 +820,12 @@ int nvg_blit_copy_buffer(struct nvg_cmd *c, const struct nvg_buffer *src, uint64
 {
     if (c->error) return -1;
     if (!src || !dst || so > src->length || size > src->length - so || dof > dst->length || size > dst->length - dof) {
-        cmd_fail(c, -1, "copy of %llu bytes outside a buffer", (unsigned long long)size); return -1;
+        nvg_cmd_fail(c, -1, "copy of %llu bytes outside a buffer", (unsigned long long)size); return -1;
     }
     if (!size) return 0;
     struct nvg_hz_use u[2] = { { src->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, 0 },
                                { dst->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 } };
-    if (point(c, u, 2)) return -1;
+    if (nvg_cmd_point(c, u, 2)) return -1;
     VkBufferCopy r = { so, dof, size };
     c->d->vk.CmdCopyBuffer(nvg_cb_vk(c->cb), src->buffer, dst->buffer, 1, &r);
     return 0;
@@ -864,13 +834,13 @@ int nvg_blit_fill_buffer(struct nvg_cmd *c, const struct nvg_buffer *dst, uint64
 {
     if (c->error) return -1;
     if (!dst || (off & 3) || (size & 3) || off > dst->length || size > dst->length - off) {
-        cmd_fail(c, -1, "fill of %llu bytes at %llu: outside the buffer or not a multiple of 4", (unsigned long long)size,
+        nvg_cmd_fail(c, -1, "fill of %llu bytes at %llu: outside the buffer or not a multiple of 4", (unsigned long long)size,
                  (unsigned long long)off);
         return -1;
     }
     if (!size) return 0;
     struct nvg_hz_use u = { dst->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 };
-    if (point(c, &u, 1)) return -1;
+    if (nvg_cmd_point(c, &u, 1)) return -1;
     c->d->vk.CmdFillBuffer(nvg_cb_vk(c->cb), dst->buffer, off, size, value * 0x01010101u);
     return 0;
 }

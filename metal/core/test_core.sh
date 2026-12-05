@@ -78,3 +78,10 @@ for t in "$root"/metal/fork-own/tests/test_*.c; do
 done
 rm -f "$out.fork" "$out.fork.log"
 echo "fork-own: $n tests passed"
+
+# the packages of the parallel build: each adds metal/core/test_pkg_<package>.sh (same rules as test_device: lavapipe,
+# ASan/UBSan, the validation layer with synchronization validation when installed; exit 0 only when every check passed)
+for t in "$here"/test_pkg_*.sh; do
+    [ -e "$t" ] || continue
+    sh "$t" || { echo "$(basename "$t") FAIL"; exit 1; }
+done
