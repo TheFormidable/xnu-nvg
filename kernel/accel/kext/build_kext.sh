@@ -43,6 +43,7 @@ rm -rf "$O/obj"; mkdir -p "$O/obj"
 "${KCC[@]}" -std=gnu11 "${INC[@]}" "${NV[@]}" -c "$A/rm/nvga_rm.c" -o "$O/obj/nvga_rm.o" >> "$LOG" 2>&1 || die "nvga_rm.c (build.log)"
 "${KCC[@]}" -std=gnu11 "${INC[@]}" "${NV[@]}" -c "$A/rm/nvga_ce.c" -o "$O/obj/nvga_ce.o" >> "$LOG" 2>&1 || die "nvga_ce.c (build.log)"
 "${KCC[@]}" -std=gnu11 "${INC[@]}" "${NV[@]}" -c "$A/rm/nvga_vamap.c" -o "$O/obj/nvga_vamap.o" >> "$LOG" 2>&1 || die "nvga_vamap.c (build.log)"
+"${KCC[@]}" -std=gnu11 "${INC[@]}" "${NV[@]}" -c "$A/rm/nvga_fam_perf_rm.c" -o "$O/obj/nvga_fam_perf_rm.o" >> "$LOG" 2>&1 || die "nvga_fam_perf_rm.c (build.log)"   # A8: spec 09 §2
 "${KCC[@]}" -std=gnu11 "${INC[@]}" -c "$A/src/nvga_core.c" -o "$O/obj/nvga_core.o" >> "$LOG" 2>&1 || die "nvga_core.c (build.log)"
 "${KCC[@]}" -std=gnu11 "${INC[@]}" -c "$X/nvga_event_core.c" -o "$O/obj/nvga_event_core.o" >> "$LOG" 2>&1 || die "nvga_event_core.c (build.log)"
 "${CXX[@]}" -c "$X/NVGAccelerator.cpp" -o "$O/obj/NVGAccelerator.o" >> "$LOG" 2>&1 || die "NVGAccelerator.cpp (build.log)"
@@ -55,10 +56,10 @@ rm -rf "$O/obj"; mkdir -p "$O/obj"
 "${CXX[@]}" "${NV[@]}" -c "$X/nvga_present.cpp" -o "$O/obj/nvga_present.o" >> "$LOG" 2>&1 || die "nvga_present.cpp (build.log)"
 "${CXX[@]}" -c "$X/nvga_event.cpp" -o "$O/obj/nvga_event.o" >> "$LOG" 2>&1 || die "nvga_event.cpp (build.log)"
 # A8 (docs/NVGA-A8-sala-limpia.md): the clean-room pieces, pure C cores and their kext layers
-for c in nvga_fam_pixconv nvga_fam_geom nvga_fam_rmc; do
+for c in nvga_fam_pixconv nvga_fam_geom nvga_fam_rmc nvga_fam_perf_core; do
   "${KCC[@]}" -std=gnu11 "${INC[@]}" -c "$X/$c.c" -o "$O/obj/$c.o" >> "$LOG" 2>&1 || die "$c.c (build.log)"
 done
-for c in nvga_fam_ctx nvga_fam_rmc_kext; do
+for c in nvga_fam_ctx nvga_fam_rmc_kext nvga_fam_perf; do
   "${CXX[@]}" -c "$X/$c.cpp" -o "$O/obj/$c.o" >> "$LOG" 2>&1 || die "$c.cpp (build.log)"
 done
 cat > "$O/kmod_info.c" <<EOC

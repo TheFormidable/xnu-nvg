@@ -77,3 +77,7 @@ $CC $FLAGS $SAN -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga_fam_rmc.c" "
 "$O/test_nvga_fam_rmc"
 $CC $FLAGS -fsanitize=thread -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga_fam_rmc.c" "$A/host/test_nvga_fam_rmc.c" -o "$O/test_nvga_fam_rmc_tsan"
 "$O/test_nvga_fam_rmc_tsan"
+# A8 (§11): PerformanceStatistics from the RM's raw answers (kext/nvga_fam_perf_core.c): sensor choice, ranges, the
+# utilization ring and its age, VRAM, keys withdrawn instead of made up
+$CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_fam_perf_core.c" "$A/host/test_nvga_fam_perf.c" -o "$O/test_nvga_fam_perf"
+"$O/test_nvga_fam_perf"
