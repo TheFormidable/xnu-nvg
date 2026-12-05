@@ -46,6 +46,9 @@ struct nvg_args_hook {
 #define SETS_PER_POOL 64u
 /* the hazard uses one dispatch or draw can declare: its table and bands plus the hooks' (useResource/useHeap) */
 #define NVG_CMD_USES  (NVG_ADDRESS_TABLE_ENTRIES + NVG_ARGS_BINDINGS + 8192u)
+#define NVG_FREE_USES 8u
+#define NVG_ARGS_SET_CACHE 32u      /* argument sets remembered per command buffer (nvg_cmd_args_set) */
+#define NVG_ARGS_SET_WRITES 8192u   /* writes they may hold together before the memory starts over */
 
 struct vkd {
     PFN_vkDestroyInstance DestroyInstance;
@@ -131,6 +134,10 @@ struct nvg_device {
     struct deferred *ready; size_t nready, capready;   /* DEFER_FN entries done, run without d->mu (run_ready) */
     uint64_t live_buffers, live_bytes;
     struct chunk *free_chunks;
+    /* uses arrays of finished command buffers (NVG_CMD_USES entries each, ~400 KB: malloc'd and freed per command
+     * buffer they cost a heap trim and fresh pages every frame); linked through their first bytes, at most
+     * NVG_FREE_USES kept */
+    void *free_uses; unsigned nfree_uses;
     VkDescriptorPool *pools; size_t npools, cappools; uint32_t pool_left;
     /* the fixed layouts (nvg_device.h, NVG_ARGS_*): one argument set per stage, every band of the Binding ABI */
     VkDescriptorSetLayoutBinding args_binding[NVG_LAYOUT_STAGES][NVG_ARGS_BINDINGS];
@@ -182,6 +189,12 @@ struct nvg_cmd {
     uint64_t off[NVG_ADDRESS_TABLE_ENTRIES];
     uint32_t tg_len[NVG_TG_SLOTS];
     VkDescriptorPool *dpools; size_t ndpools, capdpools; uint32_t dpool_left;   /* nvg_cmd_args_set */
+    /* argument sets already written in this command buffer, by content (stage, table, the hooks' writes): a draw or
+     * dispatch whose bindings are those of an earlier one binds the same set (written once, never updated after) */
+    struct args_set_entry { VkDescriptorSet set; VkBuffer table; uint64_t hash; uint32_t stage, n; size_t first; }
+        aset[NVG_ARGS_SET_CACHE];
+    unsigned naset, aset_next;
+    struct args_set_write { uint32_t binding, type, layout, pad; uint64_t sampler, view; } *asw; size_t nasw, capasw;
     struct commit_hook { int (*fn)(struct nvg_cmd *, void *); void *arg; } *commits; size_t ncommits, capcommits;
     int committed_hooks;              /* nvg_cmd_commit_hooks ran */
     struct nvg_hz_use *uses;          /* NVG_CMD_USES entries, made at the first dispatch/draw (nvg_cmd_uses) */
