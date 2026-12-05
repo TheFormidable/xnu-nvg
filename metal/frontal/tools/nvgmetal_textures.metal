@@ -44,3 +44,31 @@ kernel void tex_rw(texture2d<uint, access::read_write> t [[texture(0)]], uint2 g
     uint v = t.read(gid).r;
     t.write(uint4(v * 3u + 1u), gid);
 }
+
+// a write-only integer texture and a buffer written by the same thread: when the buffer has the values and the texture
+// not, the kernel ran and only the image store was lost
+kernel void tex_store(texture2d<uint, access::write> t [[texture(0)]], device uint *out [[buffer(0)]], uint2 gid [[thread_position_in_grid]])
+{
+    if (gid.x >= t.get_width() || gid.y >= t.get_height()) return;
+    uint v = gid.y * 16u + gid.x + 0x5000u;
+    t.write(uint4(v), gid);
+    out[gid.y * t.get_width() + gid.x] = v;
+}
+
+// tex_store without the size guard (dispatched with exactly the texture's size): when this one writes and tex_store
+// does not, the size query of a storage texture is what fails
+kernel void tex_store_ng(texture2d<uint, access::write> t [[texture(0)]], device uint *out [[buffer(0)]], uint2 gid [[thread_position_in_grid]])
+{
+    uint v = gid.y * 16u + gid.x + 0x6000u;
+    t.write(uint4(v), gid);
+    out[gid.y * 16u + gid.x] = v;
+}
+
+// the size queries themselves: a write-only, a read_write and a sampled texture
+kernel void tex_size(texture2d<uint, access::write> w [[texture(0)]], texture2d<uint, access::read_write> rw [[texture(1)]],
+                     texture2d<uint> r [[texture(2)]], device uint *out [[buffer(0)]])
+{
+    out[0] = w.get_width(); out[1] = w.get_height();
+    out[2] = rw.get_width(); out[3] = rw.get_height();
+    out[4] = r.get_width(); out[5] = r.get_height();
+}
