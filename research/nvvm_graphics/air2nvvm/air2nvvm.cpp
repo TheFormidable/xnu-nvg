@@ -2671,6 +2671,12 @@ static int run(int argc, const char *const *argv, Io *io) {
                   next = br->getSuccessor(cond->isZero() ? 1 : 0);
                 }
                 break;
+              } else if (auto *sw = dyn_cast<SwitchInst>(&I)) {
+                // a switch on a value the constants decide (VideoToolbox's VTMTSComputeFunction): its case, else default
+                auto *cond = dyn_cast_or_null<ConstantInt>(get(sw->getCondition()));
+                if (!cond) fail("legalization", "a static initializer switching on a value that is not constant");
+                next = sw->findCaseValue(cond)->getCaseSuccessor();
+                break;
               } else if (isa<ReturnInst>(&I)) {
                 break;
               } else if (auto *sel = dyn_cast<SelectInst>(&I)) {
