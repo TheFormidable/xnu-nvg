@@ -49,6 +49,21 @@ struct nvga_rm *a4_rm(NVGAccelerator *a);
 // registered in the core, NVGA's RM opened if needed. NVGA_ST_OK and *surface_id, or the refusal.
 uint32_t a4_plane_of(NVGAccelerator *a, OSObject *surf, uint32_t plane, uint32_t *surface_id);
 
+// P5: under the family's lock, NVGA's RM client (rm/nvga_rm.h), NULL while it is not open (nvga_surf.cpp)
+struct nvga_rm *a4_rm(NVGAccelerator *a);
+// P5: whether the current thread holds the family's lock (nvga_cache.cpp, nvga_lock_owner.h)
+bool fam_held();
+
+// nvga_event.cpp (P5, docs/NVGA-A4-superficies.md §12): the family's events over the writers' semaphores, and its GPU
+// page tables over NVGA's video memory
+// Under the family's lock, after NVGA_HOLD_ARM/ARM_FD armed a hold on plane `plane` of surface `id`: the plane's armed
+// holds become pairs of mirror stamps in the gartEvent of res (the plane's device cache resource; NULL: none).
+void ev_hold_armed(NVGAccelerator *a, uint32_t id, uint32_t plane, NVGAResource *res);
+// stop(), before present_stop and a4_stop: the pump stopped, every mirror unbound, every family mapping gone
+void ev_stop(NVGAccelerator *a);
+// from the publisher timer: "nvga-events" (takes only the event lock)
+void ev_publish(NVGAccelerator *a);
+
 // nvga_present.cpp (A5, docs/NVGA-A5-pantalla.md): IOSurfaces on screen through NVGFramebuffer's flips
 // From a4_open, under the family's lock, after nvga_rm_backend and before nvga_init: be then goes through NVGA's display
 // side (scan-out memory, flips, semaphore imports); NVGA's work loop for the display is made here.
@@ -105,9 +120,15 @@ public:
     bool metal_armed;
 };
 
+// P5 (nvga_event.cpp): init binds the family's stamp address table to NVGA's stamp memory; stamps from NVGA_EV_FIRST
+// mirror the writers' semaphores, their waiters counted by enable/disableStampInterrupt.
 class NVGAEventMachine final : public IOAccelEventMachineFast2 {
     OSDeclareDefaultStructors(NVGAEventMachine)
 public:
+    void free() override;                                                       // slot 18
+    nvga_ret_t init(IOGraphicsAccelerator2 *, unsigned int, int) override;      // slot 35
+    nvga_ret_t enableStampInterrupt(int) override;                              // slot 72
+    nvga_ret_t disableStampInterrupt(int) override;                             // slot 73
     NVGA_IOFAM_PURE_IOAccelEventMachineFast2
     NVGA_IOFAM_FORWARD_IOAccelEventMachineFast2
 };
@@ -185,11 +206,20 @@ public:
     NVGA_IOFAM_FORWARD_IOAccelSysMemory
 };
 
+// P5 (nvga_event.cpp): what commitIntoGPUPageTable mapped in NVGA's RM VA space (rm/nvga_vamap.c)
+struct nvga_map_state {
+    uint32_t h_memory;              // the plane's RM video memory mapped, while committed
+    uint32_t committed;
+    uint64_t va, bytes;
+};
+
 class NVGAMemoryMap final : public IOAccelMemoryMap {
     OSDeclareDefaultStructors(NVGAMemoryMap)
 public:
+    void free() override;           // slot 18
     NVGA_IOFAM_PURE_IOAccelMemoryMap
     NVGA_IOFAM_FORWARD_IOAccelMemoryMap
+    struct nvga_map_state nv = {};
 };
 
 class NVGATask final : public IOAccelTask {
