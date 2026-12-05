@@ -320,6 +320,38 @@ otro problema. `IOGraphicsAccelerator2::find_vram_descriptor` recorre los frameb
 cada uno su rango de VRAM (`getVRAMRange`, vtable +0x9b0). En 0.5.2 la display machine no tiene ninguno. El registro
 tardío de A8 (#98, 0.5.5) se los da, y NVGFramebuffer devuelve su apertura.
 
+### 9.2.2 Corrección tras el 15.º K1 (05-dic): sin wire no hay page-off
+
+Con 0.5.7, el grant ya funcionaba ("cache: bound at grant/export"), pero el page-off a la IOSurface no llegaba:
+`nvga_ctl surf` paso 6 y `cpulock` pasos 2–5. La causa está en el KDK 25G342:
+
+- `deviceCacheForIOSurface` sí llama a `allocMemory(NULL)` (ranura 36), y crea `NVGAVidMemory` en el recurso +0x88. Lo
+  que no hace es fijar esa VRAM.
+- `IOAccelResource2::pageoffIfNeeded` (0x25270) mira los flags de esa memoria (+0xc). Si es VRAM (0x4) sin fijar (sin
+  0x2), escribe en el log y vuelve sin hacer page-off.
+
+Desde 0.5.8, después de `cache_bind` el grant o export llama a `nvgak::cache_wire`. Este hace `IOAccelVidMemory::wire`
+(ranura 54), que es lo que haría el uso de GPU de la familia: `allocPhysical` encuentra el plano ya enlazado, pone el flag
+0x2 y la familia lleva la cuenta en `vidmem_wired`. Al liberar el recurso, `IOAccelVidMemory::free` lo desfija.
+nvga-slots: "cache: wired at grant/export".
+
+### 9.2.3 0.5.9: la VRAM cubre el layout del ICD (15.º K1, G4)
+
+El ICD importa la imagen lineal de una IOSurface con su propio layout: filas alineadas a 128 B y altura redondeada a 128
+filas (1920x1080 BGRA: 7680 × 1152 = 8 847 360 B; RGhA 17 694 720 B). Con 0.5.8 la VRAM del plano medía bpr × alto
+redondeado a 64 KiB, y el import se rechazaba (-2, luego 0x80000002). Desde 0.5.9:
+
+- `nvga_plane_desc.vram_min = nvga_vram_min(bpr, alto)` (src/nvga_core.h). `ensure_vram` reserva max(bytes, vram_min).
+  `calculateIOSurfaceDeviceCacheVRAMBytes` devuelve ese mismo tamaño a la familia.
+- GRANT/EXPORT sin rango aceptan un `size` mayor que el plano, hasta el doble de lo que NVGA reservaría. Antes de la
+  primera reserva fija la reserva. Después, pedir más de lo ya compartido es LIMIT. Con rango, todo sigue dentro de
+  `desc.bytes`. `size` devuelve lo reservado.
+- Page-on y page-off copian solo `desc.bytes`, el layout de la IOSurface.
+
+Queda del lado del ICD (D1): el pitch. La IOSurface alinea las filas a 64 B, y el ICD a 128 (832 → 896 a 200 px). El
+contenido de la VRAM lleva el pitch de la IOSurface. Los bytes por fila de una IOSurface no los decide ningún kext (no
+hay propiedad de alineación en IOSurface.kext de 25G342), así que el import debe usar el bpr de la IOSurface.
+
 ### 9.3 Contrato con NVGMetal (y con quien lea un plano)
 
 - **Píxeles viejos:** un lector que importó la VRAM y no vuelve a pedirla no ve lo que la CPU escribió después. NVGMetal
@@ -355,6 +387,30 @@ en la auxKC (sudo de Isaac, por el coordinador), arranque K1 con `nvga=1 nvgacce
    (E), la IOSurface se va y el recurso suelta el plano; lee los contadores de `nvga-slots`.
 4. `ioreg -r -c NVGAccelerator -l | grep -A80 nvga-slots` y `log show --last 5m --predicate 'eventMessage CONTAINS "NVGA"'`
    para guardar contadores y avisos.
+
+**Todo de una vez (P9, 15.º K1 en adelante):** `nvga_ctl all` (`control/nvga_ctl_all.c`) corre publish, surf, hold,
+cpulock, ce (40 y 256 MiB) y flip, por ese orden y cada uno en su propio proceso (el mismo binario relanzado con su
+subcomando), y da un veredicto por etapa: PASS (salida 0), FAIL (salida distinta de 0), SKIP (necesita sudo, o una etapa
+anterior paró la prueba), TIMEOUT (60 s sin salida o 300 s en total: SIGINT y, 5 s después, SIGKILL) o CRASH (señal).
+Tras cada etapa lee el log unificado buscando líneas `NVRM: Xid` desde que empezó (sin contar el registro que `log` hace de su propia consulta) y el pid de WindowServer (por la información BSD corta, legible sin root): un Xid nuevo, un
+WindowServer caído o reiniciado, un TIMEOUT o un CRASH paran la prueba y todo lo que queda sale SKIP. Un FAIL normal no
+la para. Salida: 0 si todo PASS, 1 si algo falló o se paró, 3 si no falló nada pero algo se saltó (sin sudo), 2 uso.
+Opciones: `--only`, `--skip`, `--ce 40,256`, `--frames 240`, `--idle 60`, `--max 300` y `--log DIR` (cada etapa en
+`DIR/<n>-<etapa>.txt` y el resumen en `DIR/resumen.txt`). Sin sudo corre publish, surf, hold y cpulock; con sudo, las
+seis.
+
+**Pruebas de host de nvga_ctl (P9):** `host/ctl/run_ctl_host.sh OGKM` compila `nvga_ctl.c`, `nvga_ctl_ce.c`,
+`nvga_ctl_publish.c` y `nvga_ctl_all.c` sin cambios contra un Mac falso (`host/ctl/fake_mac.c`, con cabeceras falsas de
+CoreFoundation, IOKit e IOSurface en `host/ctl/sys/`): las conexiones RMT de XnuNvgRM sobre un modelo pequeño del RM, y el
+cliente de NVGAccelerator y el lock de CPU de la IOSurface enrutados como en `nvga_surf.cpp`, `nvga_cache.cpp` y
+`nvga_present.cpp`, llamando al **núcleo real** (`src/nvga_core.c`) y a la **decisión real del page-off**
+(`kext/nvga_cache_model.h`). Solo es falso el `struct nvga_backend` de debajo (VRAM = memoria del host, copia = memcpy,
+semáforo = el valor del modelo del RM) y el registro de SELFTEST_CE. Comprueba: (1) las seis etapas dan PASS; (2) los
+criterios pillan lo que deben: un page-off que no copia hace fallar surf y cpulock (y no hold), un semáforo que no avanza
+hace fallar hold (y no surf), una guardia de layout que rechaza hace fallar publish, una espera del CE con timeout hace
+fallar ce, flip sin root falla; flip en RGhA y `present on` pasan; (3) `all`: resumen, `--log`, sin sudo (salida 3), Xid, WindowServer reiniciado, TIMEOUT
+por SIGINT y por SIGKILL, CRASH y uso. 64/64 con ASan y UBSan, ~55 s (cpulock espera de verdad sus 2 s). En CI
+(`host-tests.yml`). Lo que no prueba: el kext, IOKit de verdad ni la GPU; eso es el K1.
 
 **Comprobado en la nube:** núcleo 135/135 (con `test_cpu_pageoff`), dueño del lock 22/22 (ASan/UBSan y TSan), modelo del
 page-off 20815/20815, cabeceras como C++, backend RM 86/86, `host_check.sh` PASS (vtables: 54–57 de `NVGAResource` y 60 de

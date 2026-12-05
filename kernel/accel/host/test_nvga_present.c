@@ -87,8 +87,8 @@ static void k_ssfree(void *c, void *ss) { (void) c; *(int *) ss = 0; say("ss_fre
 static void k_kick(void *c) { (void) c; K.kicks++; }
 static const struct nvga_pres_ops OPS = { (void *) 0x99, k_head, k_alloc, k_free, k_memrm, k_adopt, k_forget, k_flip, k_ssfree, k_kick };
 
-static const struct nvga_plane_desc D1080 = { 1920, 1080, 7680, NVGA_FOURCC_BGRA, 7680ull * 1080, NVGA_LAYOUT_PITCH, 0 };
-static const struct nvga_plane_desc D720 = { 1280, 720, 5120, NVGA_FOURCC_BGRA, 5120ull * 720, NVGA_LAYOUT_PITCH, 0 };
+static const struct nvga_plane_desc D1080 = { 1920, 1080, 7680, NVGA_FOURCC_BGRA, 7680ull * 1080, NVGA_LAYOUT_PITCH, 0, 0 };
+static const struct nvga_plane_desc D720 = { 1280, 720, 5120, NVGA_FOURCC_BGRA, 5120ull * 720, NVGA_LAYOUT_PITCH, 0, 0 };
 
 static struct nvga G;
 static struct nvga_plane T[16];
@@ -140,12 +140,12 @@ static void test_formats(void)
     CHECK(nvga_pres_fourccs((1ull << NVGA_NVKMS_X8R8G8B8) | (1ull << NVGA_NVKMS_X2B10G10R10) | (1ull << NVGA_NVKMS_RF16GF16BF16AF16), fc, 4) == 3
           && fc[0] == NVGA_FOURCC_BGRA && fc[1] == NVGA_FOURCC_RGHA && fc[2] == R10);
     struct nvga_pres_head hd10 = { 0, 1920, 1080, 256, 1ull << NVGA_NVKMS_X2B10G10R10 };
-    struct nvga_plane_desc d10 = { 1920, 1080, 7680, R10, 7680ull * 1080, NVGA_LAYOUT_PITCH, 0 };
+    struct nvga_plane_desc d10 = { 1920, 1080, 7680, R10, 7680ull * 1080, NVGA_LAYOUT_PITCH, 0, 0 };
     CHECK(nvga_pres_scanout_plane(&d10, &hd10, &f) == 1 && f == NVGA_NVKMS_X2B10G10R10);
     d10.bytes_per_row = 7000; CHECK(nvga_pres_scanout_plane(&d10, &hd10, &f) == 0);   /* < width x 4 */
     /* RGBA16F: 8 bytes a pixel, a pitch of the head's alignment */
     struct nvga_pres_head hdh = { 0, 1920, 1080, 256, 1ull << NVGA_NVKMS_RF16GF16BF16AF16 };
-    struct nvga_plane_desc dh = { 1920, 1080, 15360, NVGA_FOURCC_RGHA, 15360ull * 1080, NVGA_LAYOUT_PITCH, 0 };
+    struct nvga_plane_desc dh = { 1920, 1080, 15360, NVGA_FOURCC_RGHA, 15360ull * 1080, NVGA_LAYOUT_PITCH, 0, 0 };
     CHECK(nvga_pres_scanout_plane(&dh, &hdh, &f) == 1 && f == NVGA_NVKMS_RF16GF16BF16AF16);
     dh.bytes_per_row = 7680; CHECK(nvga_pres_scanout_plane(&dh, &hdh, &f) == 0);       /* a BGRA pitch */
     CHECK(nvga_pres_set_rgb10a2(0) == NVGA_ST_OK && nvga_pres_format(R10, ~0ull, &f, &bpp) == NVGA_ST_UNSUPPORTED);
@@ -190,8 +190,11 @@ static void test_alloc_and_free(void)
     CHECK(K.km[1].live && P.stats.forget_busy == 1 && K.kicks == kicks + 1);
     CHECK(strstr(LOG, "rm_free") == LOG);          /* NVGA's duplicate went first anyway */
     CHECK(nvga_pres_reap(&P) == 1 && K.km[1].live && P.stats.forget_busy == 1);
+    /* 0.5.9: a retry that is still busy does not kick (15th K1: the work loop spun on it) */
+    for (int i = 0; i < 5; i++) CHECK(nvga_pres_reap(&P) == 1);
+    CHECK(K.kicks == kicks + 1 && P.stats.forget_busy == 1);
     K.forget_busy = 0;
-    CHECK(nvga_pres_reap(&P) == 0 && !K.km[1].live && P.stats.forget_retried == 2);
+    CHECK(nvga_pres_reap(&P) == 0 && !K.km[1].live && P.stats.forget_retried == 7);
     CHECK(nvga_pres_reap(&P) == 0);
 
     /* failures on the way: NVKMS's memory freed, the plane gets ordinary memory */

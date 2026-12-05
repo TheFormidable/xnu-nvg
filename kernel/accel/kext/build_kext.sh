@@ -22,7 +22,7 @@ PATH=/usr/bin:/bin:/usr/sbin:/sbin
 T=$(cd "${1:?OGKM_TREE}" && pwd) || exit 2
 mkdir -p "${2:?OUT_DIR}" && O=$(cd "$2" && pwd) || exit 2
 X=$(cd "$(dirname "$0")" && pwd); A=$(cd "$X/.." && pwd)
-ID=com.theformidable.xnu-nvg.NVGAccelerator; VER=0.5.7
+ID=com.theformidable.xnu-nvg.NVGAccelerator; VER=0.6.0
 LOG=$O/build.log; SUM=$O/nvga-a3m-build.txt
 : > "$LOG"; : > "$SUM"
 say() { echo "$*" | tee -a "$SUM"; }
@@ -139,6 +139,11 @@ python3 -I "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-25G342.json" "$X/ge
     --obj "$O/obj/nvga_fam_ctx.o" "${ARGS[@]}" > "$O/check-fam-ctx.txt" 2>&1 \
   && say "check vtables (A8 contexts): $(tail -1 "$O/check-fam-ctx.txt")" \
   || { say "check vtables (A8 contexts): FAIL (check-fam-ctx.txt)"; fail=1; }
+# 0.6.0: the RMT front for sandboxed openers (nvga_fam_rmc_kext.cpp), an IOAccelSharedUserClient2 by class
+python3 -I "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-25G342.json" "$X/gen/iofam2_25G342.h" \
+    --obj "$O/obj/nvga_fam_rmc_kext.o" --class NVGARMTClient=IOAccelSharedUserClient2 > "$O/check-rmt.txt" 2>&1 \
+  && say "check vtables (RMT front): $(tail -1 "$O/check-rmt.txt")" \
+  || { say "check vtables (RMT front): FAIL (check-rmt.txt)"; fail=1; }
 (cd "$O" && shasum -a 256 NVGAccelerator.kext/Contents/MacOS/NVGAccelerator NVGAccelerator.kext/Contents/Info.plist > SHA256SUMS)
 [ "$fail" = 0 ] && say "NVGA A3m BUILD PASS" || say "NVGA A3m BUILD FAIL"
 exit $fail

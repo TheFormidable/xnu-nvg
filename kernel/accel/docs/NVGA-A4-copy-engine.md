@@ -104,6 +104,11 @@ quede antes de liberar la superficie.
 callback (`wake_callback` > 0, `timeouts` 0). Solo con eso el integrador cambia `NVGA_CAP_HOLDS_POLLED` por
 `NVGA_CAP_HOLDS` en la familia.
 
+Desde el 15.º K1 las dos rondas de `ce` van dentro de `sudo nvga_ctl all` (`--ce 40,256` por defecto; ver
+NVGA-A4-superficies.md §9.5): mismo criterio por ronda, y un Xid o un TIMEOUT en `ce` dejan `flip` sin correr. El
+registro de SELFTEST_CE y los criterios de `nvga_ctl ce` se prueban en el host con `host/ctl/run_ctl_host.sh` (un
+`timeouts` distinto de 0 da FAIL); el copy engine en sí solo en la tarjeta.
+
 ## 8. Integración en la familia y despertar de holds en el núcleo
 
 - **d724ab7 (integrador):** `kext/nvga_surf.cpp` ya trae `wake`/`sleep`. La familia copia por **BAR1 por defecto**
