@@ -128,6 +128,17 @@ logged once per selector and argument:
 
     log show --last boot --predicate 'process == "WindowServer" AND eventMessage CONTAINS "NVGMetal: ws caps"'
 
+## MTLDeviceSPI (19th K1)
+
+MTLAddDevice asserts `[newDevice conformsToProtocol:@protocol(MTLDeviceSPI)]` (line 1055 of its assertions); NVGMTLDevice
+gets the protocol in `+load` (NVGMTLDevice.m). Of its 561 required methods, 10 were answered by nobody in the class chain
+(Mac census `~/nullmoth-claude/k1/caps-addev1/spi_gap.txt`, none of them called on the device by WindowServer, SkyLight,
+QuartzCore, AppKit, CoreImage, MetalKit or CoreGraphics). `NVGMTLSPI.m` answers them honestly or refuses:
+`supportsSampleCount:` = `supportsTextureSampleCount:` (NVGMTLCaps.m, nvg_caps); `single/half/doubleFPConfig` = 0 (no
+float behaviour validated on the GPU yet); `metalAssertionsEnabled` keeps what is set, default NO; the
+`maxCount:` ICB constructor is the public one; GPU-encoded ICB encoders and visible/intersection function tables return
+nil with the reason logged once. `check_frontal_caps.py` fails if one of them stops being defined.
+
 ## Tests
 
 `metal/core/test_pkg_caps.sh` (run by `test_core.sh` and the CI): generator in sync, table rules, the frontal lint
