@@ -39,6 +39,7 @@ rm -rf "$O/obj"; mkdir -p "$O/obj"
 # 1 -------------------------------------------------------------------------------------------------------------------
 "${KCC[@]}" -std=gnu11 "${INC[@]}" -c "$A/src/nvga_core.c" -o "$O/obj/nvga_core.o" >> "$LOG" 2>&1 || die "nvga_core.c (build.log)"
 "${KCC[@]}" -std=gnu11 "${INC[@]}" "${NV[@]}" -c "$A/rm/nvga_rm.c" -o "$O/obj/nvga_rm.o" >> "$LOG" 2>&1 || die "nvga_rm.c (build.log)"
+"${KCC[@]}" -std=gnu11 "${INC[@]}" "${NV[@]}" -c "$A/rm/nvga_ce.c" -o "$O/obj/nvga_ce.o" >> "$LOG" 2>&1 || die "nvga_ce.c (build.log)"
 "${KCC[@]/clang/clang++}" -std=gnu++17 -fno-rtti -fno-exceptions -fapple-kext "${INC[@]}" \
   -c "$X/NVGAControl.cpp" -o "$O/obj/NVGAControl.o" >> "$LOG" 2>&1 || die "NVGAControl.cpp (build.log)"
 cat > "$O/kmod_info.c" <<EOC
@@ -78,6 +79,12 @@ if kmutil libraries -p "$B" -a x86_64 --undef-symbols > "$O/libraries.txt" 2>&1;
 else
   say "check libraries (kmutil): unresolved symbols (libraries.txt): $(grep -m5 '_' "$O/libraries.txt" | tr '\n' ' ')"; fail=1
 fi
+# kmutil libraries also resolves symbols only com.apple.kpi.private exports, which kmutil then refuses to link into
+# the auxiliary collection (thread_call_cancel_wait, 13th K1 preparation): every undefined symbol must be a public KPI
+# (xnu's exports, interop/xnu-12377.1.9-kpi-x86_64.txt) or a class of the families in OSBundleLibraries.
+if python3 -I "$A/tools/check_kpi.py" "$A/interop/xnu-12377.1.9-kpi-x86_64.txt" "$A/interop/iofam2-25G342.json" \
+     "$O/undefined.txt" > "$O/kpi.txt" 2>&1; then say "check public KPI only: $(tail -1 "$O/kpi.txt")"
+else say "check public KPI only: FAIL (kpi.txt): $(grep -m5 'NOT A KPI' "$O/kpi.txt" | tr '\n' ' ')"; fail=1; fi
 kmutil print-diagnostics -p "$B" -a x86_64 > "$O/diagnostics.txt" 2>&1; rc=$?
 say "check kmutil print-diagnostics: rc $rc (diagnostics.txt, no staging, no load)"
 [ "$rc" = 0 ] || fail=1
@@ -99,7 +106,8 @@ say "largest stack frames (bytes): $(tr '\n' ' ' < "$O/frames.txt")"
 
 # 4 -------------------------------------------------------------------------------------------------------------------
 xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -O2 -Wall -Werror -I "$X" -I "$A/include" "${NV[@]}" \
-  "$X/nvga_ctl.c" -framework IOKit -framework CoreFoundation -o "$O/nvga_ctl" >> "$LOG" 2>&1 || die "nvga_ctl (build.log)"
+  "$X/nvga_ctl_publish.c" "$X/nvga_ctl_ce.c" \
+  "$X/nvga_ctl.c" -framework IOKit -framework CoreFoundation -framework IOSurface -o "$O/nvga_ctl" >> "$LOG" 2>&1 || die "nvga_ctl (build.log)"
 (cd "$O" && shasum -a 256 NVGAControl.kext/Contents/MacOS/NVGAControl NVGAControl.kext/Contents/Info.plist nvga_ctl > SHA256SUMS)
 say "nvga_ctl: built"
 [ "$fail" = 0 ] && say "NVGA A3a BUILD PASS" || say "NVGA A3a BUILD FAIL"

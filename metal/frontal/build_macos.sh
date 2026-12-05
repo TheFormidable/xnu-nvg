@@ -1,0 +1,73 @@
+#!/bin/bash
+# Build NVGMetal.bundle on the Mac (CPU only: nothing is loaded, installed or run on the GPU).
+#   metal/frontal/build_macos.sh OUT_DIR
+# Writes OUT_DIR/NVGMetal.bundle: the frontal (Objective-C, ARC), nvg-core, the shader compiler (nvg_shader, NVIDIA's
+# compiler reached through NGI, libair2nvvm with LLVM linked in) and NGI; Resources/templates and Resources/dp-templates
+# (air2nvvm's GLVC templates and the device templates); Contents/MacOS/libnvg_vulkan.dylib, a link to this checkout's
+# build/libnvg_vulkan.dylib (NGI opens it by its real path, next to its manifest and vendor closure).
+# Needs build/libair2nvvm.a (research/nvvm_graphics/air2nvvm/build_macos.sh) and Vulkan headers (NVG_VULKAN_INCLUDE, or
+# the path the other Mac scripts use). Installing the bundle (/Library/GPUBundles) is a separate step that needs sudo.
+set -euo pipefail
+[[ $(uname -s) == Darwin ]] || { echo "macOS only" >&2; exit 2; }
+[ $# -eq 1 ] || { echo "usage: $0 OUT_DIR" >&2; exit 2; }
+here=$(cd "$(dirname "$0")" && pwd); X=$(cd "$here/../.." && pwd); R=$X/research/nvvm_graphics
+OUT=$1; mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
+VK=${NVG_VULKAN_INCLUDE:-$HOME/nullmoth-claude/build2/build/gpu-src/mesa/include}
+[ -r "$VK/vulkan/vulkan_core.h" ] || { echo "NVGMETAL_BUILD NO_VULKAN_HEADERS: $VK"; exit 2; }
+[ -f "$X/build/libair2nvvm.a" ] && [ -f "$X/build/libair2nvvm.link" ] || { echo "NVGMETAL_BUILD NO_AIR2NVVM: run research/nvvm_graphics/air2nvvm/build_macos.sh first"; exit 2; }
+[ -f "$X/build/libnvg_vulkan.dylib" ] || echo "note: build/libnvg_vulkan.dylib is missing; the bundle's link will dangle until it is built"
+o=$(mktemp -d); trap 'rm -rf "$o"' EXIT
+arch=$(uname -m)
+# the macOS this bundle runs on (25G342 = macOS 26): the SDK libraries and the LLVM are built for it
+minos=26.0
+inc="-I$X/metal/frontal -I$VK -I$X/include -I$X/metal/core -I$X/metal/shader -I$X/native/inproc -I$R/air2nvvm"
+cc="xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O2 -g -Wall -Wextra -Werror -Wno-missing-field-initializers"
+rm -f "$OUT/objc-warnings.txt"
+objs=
+for f in metal/core/nvg_exec.c metal/core/nvg_queue.c metal/core/nvg_device.c metal/core/nvg_metallib.c \
+         metal/core/nvg_glvc_state.c metal/core/nvg_rules.c metal/core/nvg_sparse.c metal/shader/nvg_shader.c \
+         native/inproc/nvg_ngi.c native/inproc/nvg_s3_pipeline.c native/inproc/nvg_s3_keys.c native/inproc/nvg_s3_keycache.c \
+         native/inproc/nvg_s3_twin.c native/inproc/nvg_s3_blob.c native/inproc/nvg_s3_compile.c \
+         metal/frontal/nvg_frontal.c metal/frontal/nvg_frontal_rt.c; do
+  ob=$o/$(basename "$f" .c).o; $cc -std=c11 $inc -c "$X/$f" -o "$ob"; objs="$objs $ob"
+done
+for f in NVGMTLDevice.m NVGMTLResources.m NVGMTLCommands.m; do
+  ob=$o/$(basename "$f" .m).o
+  # protocol methods NVGMetal does not offer yet are left out on purpose (logged when asked): not an error here
+  # ...but a warning that means wrong code (an ivar hidden by self/_cmd, a pointer of another type) is an error
+  $cc -Wno-error -Werror=shadow-ivar -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=objc-method-access -fobjc-arc -Wno-protocol -Wno-incomplete-implementation -Wno-objc-protocol-property-synthesis -Wno-unused-parameter \
+    $inc -c "$here/$f" -o "$ob" 2>> "$OUT/objc-warnings.txt"; objs="$objs $ob"
+done
+B=$OUT/NVGMetal.bundle; rm -rf "$B"
+[ -s "$OUT/objc-warnings.txt" ] && echo "note: $(grep -c "warning:" "$OUT/objc-warnings.txt") Objective-C warnings in $OUT/objc-warnings.txt"; mkdir -p "$B/Contents/MacOS" "$B/Contents/Resources"
+# the bundle is loaded into every Metal process (sandboxed apps, WindowServer): it may depend only on the system.
+# A library the link names outside /usr/lib and /System (MacPorts' libzstd for LLVM) is linked from its static archive.
+libs=
+for l in $(cat "$X/build/libair2nvvm.link"); do
+  case $l in
+  /usr/lib/*|/System/*) ;;
+  /*.dylib) a=${l%.dylib}.a; [ -f "$a" ] || { echo "NVGMETAL_BUILD NON_SYSTEM_DYLIB: $l has no static archive"; exit 2; }; l=$a ;;
+  esac
+  libs="$libs $l"
+done
+xcrun --sdk macosx clang++ -arch $arch -mmacosx-version-min=$minos -bundle $objs "$X/build/libair2nvvm.a" $libs \
+  -framework Foundation -framework Metal -framework IOKit -o "$B/Contents/MacOS/NVGMetal"
+cp "$here/Info.plist" "$B/Contents/Info.plist"
+cp -R "$R/air2nvvm/templates" "$B/Contents/Resources/templates"
+cp -R "$R/interpose/dp-templates" "$B/Contents/Resources/dp-templates"
+# the compute layout's resolved words, once measured on the GPU (metal/frontal/compute-layout: rules.txt + layout.txt)
+if [ -f "$here/compute-layout/rules.txt" ]; then cp -R "$here/compute-layout" "$B/Contents/Resources/compute-layout"
+else echo "note: no metal/frontal/compute-layout yet: the bundle refuses compute pipelines"; fi
+ln -s "$X/build/libnvg_vulkan.dylib" "$B/Contents/MacOS/libnvg_vulkan.dylib"
+bad=$(otool -L "$B/Contents/MacOS/NVGMetal" | tail -n +2 | awk '{print $1}' | grep -v -E '^(/usr/lib/|/System/)' || true)
+[ -z "$bad" ] || { echo "NVGMETAL_BUILD NON_SYSTEM_DEPENDENCY: $bad"; exit 2; }
+codesign -s - --force "$B" > /dev/null 2>&1 || echo "note: ad-hoc signature failed"
+# the F1 probe (tools/nvgmetal_compute.m): its kernels compiled by Apple's Metal compiler (CPU), the program against
+# public Metal only; it loads the bundle by path, nothing is installed
+xcrun -sdk macosx metal -c "$here/tools/nvgmetal_compute.metal" -o "$o/probe.air" && \
+  xcrun -sdk macosx metallib "$o/probe.air" -o "$OUT/nvgmetal_compute.metallib" || { echo "NVGMETAL_BUILD PROBE_METALLIB failed"; exit 2; }
+xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O1 -g -fobjc-arc -Wall -Wno-deprecated-declarations \
+  "$here/tools/nvgmetal_compute.m" -framework Foundation -framework Metal -framework IOKit -o "$OUT/nvgmetal_compute" \
+  2>> "$OUT/objc-warnings.txt" || { echo "NVGMETAL_BUILD PROBE failed"; exit 2; }
+und=$(nm -u "$B/Contents/MacOS/NVGMetal" | grep -c '_OBJC_CLASS_\$_MTLIOAccelDevice' || true)
+echo "NVGMETAL_BUILD PASS $(shasum -a256 "$B/Contents/MacOS/NVGMetal" | cut -c1-16) $B (MTLIOAccelDevice import: $und)"

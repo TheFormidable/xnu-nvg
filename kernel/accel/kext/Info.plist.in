@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  NVGAccelerator (fase A2). build_kext.sh fills @BUNDLE_ID@ and @VERSION@.
+  NVGAccelerator (fases A2 y A3m). build_kext.sh fills @BUNDLE_ID@ and @VERSION@.
   Personality: the NVIDIA display function, in the IOAccelerator match category (so it sits beside XnuNvgRM, which
   matches the same function in the default category). IOProbeScore 3000 is above the fork's NVAccel (100). probe()
-  still declines unless boot-args carry nvga=1, the running build is the table's and XnuNvgRM is attached to the same
-  function (nvga_gate.cpp); in A2 start() then declines too. Its libraries (IOAcceleratorFamily2, IOGraphicsFamily,
-  IOPCIFamily) live in the System KC, and OpenCore only injects into the Boot KC, so this kext can only load from the
+  still declines unless boot-args carry nvga=1 and nvgaccel=1, every family class has the table's size in the running
+  kernel (A6 layout guard, nvga_layout.cpp; its verdict is the PCI device's "nvga-layout"), the running build is the
+  table's and XnuNvgRM is attached to the same function (nvga_gate.cpp); A3m's start() then starts the family headless on NVGRM. Its libraries (IOAcceleratorFamily2, IOGraphicsFamily,
+  IOPCIFamily; IOSurface, in the Boot KC, for A4's surface lookups) live in the System KC, and OpenCore only injects into the Boot KC, so this kext can only load from the
   auxiliary KC (/Library/Extensions), like NVGFramebuffer (PR #29, F1). It names no NVGRM or NVGDisplay bundle: those
   do not exist on the normal boot where the auxKC is built; XnuNvgRM is found at run time by class name. On the normal
   boot the probe gates decline (no nvga=1), so the fork's NVAccel keeps the IOAccelerator category.
-  No MetalPluginName yet: NVGMetal is named in A6, when there is something to open.
+  No MetalPluginName and no IOGLBundleName here: root arms both after login (nvga_ctl metal on, docs/NVGA-A3m-metal.md;
+  A6: NVGMetal and Apple's OpenGL by default, Zink selectable with nvzink=1, docs/NVGA-A6-publicacion.md), so that WindowServer, at its own start on a K1 boot with no
+  other GPU, never asks a headless accelerator for its Metal device.
 -->
 <plist version="1.0">
 <dict>
@@ -58,6 +61,8 @@
 		<string>2.0</string>
 		<key>com.apple.iokit.IOPCIFamily</key>
 		<string>2.9</string>
+		<key>com.apple.iokit.IOSurface</key>
+		<string>1.0</string>
 		<key>com.apple.kpi.bsd</key>
 		<string>8.0.0</string>
 		<key>com.apple.kpi.iokit</key>
