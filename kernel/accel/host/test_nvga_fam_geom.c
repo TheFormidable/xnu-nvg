@@ -1,44 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0
  * Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md), written from the clean-room specification only.
  *
- * Host test of kext/nvga_fam_geom.c: a resource's level offsets (spec 04 §3, with its acceptance tests 2 and 3) and a
- * legacy surface's buffer shape (spec 08 §10, acceptance test 12), at their limits. Exit 0 when every check passed.
+ * Host test of kext/nvga_fam_geom.c: a legacy surface's buffer shape (spec 08 §10, acceptance test 12), at their limits. Exit 0 when every check passed.
  */
 #include <stdio.h>
 #include "nvga_fam_geom.h"
 
 static int checks, failures;
 #define CHECK(c) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
-
-static void test_level_offset(void)
-{
-    const uint32_t bpr = 7680, backing = 8192;
-    const uint64_t face = 8294400;
-    int32_t p = -1;
-    /* spec 04, acceptance 2: base level -> offset 0, pitch = bytes per row; base + 2 -> a quarter; face 1 -> face size */
-    CHECK(nvga_geom_level_offset(0, 0, 0, bpr, face, &p) == 0 && p == 7680);
-    CHECK(nvga_geom_level_offset(0, 2, 0, bpr, face, &p) == 0 && p == 1920);
-    CHECK(nvga_geom_level_offset(1, 0, 0, bpr, face, &p) == face && p == 7680);
-    CHECK(nvga_geom_level_offset(0, 3, 1, bpr, face, &p) == 0 && p == 1920);   /* relative to the base level */
-    CHECK(nvga_geom_level_offset(0, 1, 1, bpr, face, &p) == 0 && p == 7680);
-    /* below the base level: the pitch unshifted */
-    CHECK(nvga_geom_level_offset(0, 0, 2, bpr, face, &p) == 0 && p == 7680);
-    CHECK(nvga_geom_level_offset(2, 1, 5, bpr, face, &p) == 2 * face && p == 7680);
-    /* spec 04, acceptance 3: the backing pitch is what the caller passes for slot 61 */
-    CHECK(nvga_geom_level_offset(0, 0, 0, backing, face, &p) == 0 && p == 8192);
-    CHECK(nvga_geom_level_offset(0, 1, 0, backing, face, &p) == 0 && p == 4096);
-    /* shifts that empty the pitch, and one past what a 32-bit shift allows */
-    CHECK(nvga_geom_level_offset(0, 13, 0, bpr, face, &p) == 0 && p == 0);      /* 7680 >> 13 = 0 */
-    CHECK(nvga_geom_level_offset(0, 31, 0, 0x7fffffffu, face, &p) == 0 && p == 0);
-    CHECK(nvga_geom_level_offset(0, 30, 0, 0x7fffffffu, face, &p) == 0 && p == 1);
-    CHECK(nvga_geom_level_offset(0, 32, 0, 0x7fffffffu, face, &p) == 0 && p == 0);
-    CHECK(nvga_geom_level_offset(0, 255, 0, 0x7fffffffu, face, &p) == 0 && p == 0);
-    /* no pitch pointer: only the offset */
-    CHECK(nvga_geom_level_offset(3, 9, 0, bpr, face, NULL) == 3 * face);
-    /* the largest face index and a large face: 64-bit offset */
-    CHECK(nvga_geom_level_offset(255, 0, 0, bpr, 1ull << 40, &p) == 255ull << 40);
-    CHECK(nvga_geom_level_offset(0, 0, 0, bpr, 0, &p) == 0 && p == 7680);
-}
 
 static uint32_t mode_bpp(uint32_t field) { return (field & 0xfu) << 16; }
 
@@ -95,7 +64,6 @@ static void test_buffers(void)
 
 int main(void)
 {
-    test_level_offset();
     test_shape();
     test_buffers();
     printf("test_nvga_fam_geom: %d/%d\n", checks - failures, checks);

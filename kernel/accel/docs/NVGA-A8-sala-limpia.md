@@ -1,6 +1,6 @@
 # NVGA A8: piezas de NVAccel reimplementadas en sala limpia
 
-Rama `claude/nvaccel-cr`, sobre NVGA `0c3144d`. Licencia de todo lo nuevo: Apache-2.0 (`SPDX-License-Identifier`
+Rama `claude/nvaccel-cr`, sobre la base de NVGA `6536c62` (0.5.3). Licencia de todo lo nuevo: Apache-2.0 (`SPDX-License-Identifier`
 y línea de procedencia en cada fichero).
 
 A8 implementa, a partir **solo** de la especificación de comportamiento de NVAccel
@@ -9,19 +9,22 @@ A8 implementa, a partir **solo** de la especificación de comportamiento de NVAc
 
 | § | Pieza | Spec | Ficheros | Enganchado |
 |---|---|---|---|---|
-| 2 | Event machine que nunca declara la GPU colgada | 03 §4 | `kext/nvga_fam_evm.cpp` | sí |
 | 3 | Clientes RM por el acelerador, con portadores | 02 | `kext/nvga_fam_rmc.{c,h}` (núcleo), `kext/nvga_fam_rmc_kext.cpp` (kext) | sí; NVGRM debe añadir su parte (§8.1) |
 | 4 | Contextos GL/CL/vídeo vacíos en vez de NULL | 03 §8, D-A10 | `kext/nvga_fam.h`, `kext/nvga_fam_ctx.cpp` | sí |
-| 4 | Ranuras NOT_YET de `NVGAMemoryMap` y de `NVGAccelerator` | 03 §7, §8 | `kext/NVGAccelerator.cpp` | sí |
-| 5 | Conversión de píxeles de la ruta de copia | 08 §4.3–§8 | `kext/nvga_fam_pixconv.{c,h}` | no: API para el dueño de `nvga_present.cpp` |
-| 6 | `getLevelOffset`/`getBackingLevelOffset` y `shapeSurface` | 04 §3, 08 §10 | `kext/nvga_fam_geom.{c,h}` | no: API para los dueños de `nvga_cache.cpp` y `nvga_wsurf.cpp` |
+| 4 | Ranuras NOT_YET de `NVGAccelerator` (las tres fábricas de contextos) | 03 §8 | `kext/NVGAccelerator.cpp` | sí |
+| 5 | Conversión de píxeles de la ruta de copia | 08 §4.3–§8 | `kext/nvga_fam_pixconv.{c,h}` | no: API para P7 (ruta de copia de la superficie heredada) |
+| 6 | Forma de los búferes de `shapeSurface` | 08 §10 | `kext/nvga_fam_geom.{c,h}` | no: API para P7 (`nvga_wsurf.cpp`) |
 
 `kext/nvga_fam_ioreturn.h` da a los núcleos en C los valores de `IOReturn` que la spec exige en cada rechazo;
 `nvga_fam_rmc_kext.cpp` los comprueba contra el SDK con `static_assert`.
 
-Cambios en ficheros de otros dueños, cada uno en su commit: `NVGAccelerator.h` (3 declaraciones de
-`NVGAEventMachine`), `NVGAccelerator.cpp` (fábricas de contextos; `newUserClient` manda los tipos RMT a §3; dos
-ranuras de `NVGAMemoryMap`) y `nvga_gate.cpp` (`rmc_start` en `start()`, `rmc_stop` en `stop()`). Ninguno toca
+Reparto (05-dic 01:26Z, integrador de NVGA): la event machine y `NVGAMemoryMap` (spec 03 §4, §5, §7) son de P5
+(`nvga_event.cpp`, con stamps reales sobre los semáforos y mapas reales en la VA de NVGA), que recibe la spec 03 como
+entrada; `getLevelOffset`/`getBackingLevelOffset` (spec 04 §3) son de P6 (`nvga_level_offset`); la ruta de copia y
+`shapeSurface` (spec 08) son de P7, que engancha §5 y §6. Por eso A8 no toca esas ranuras.
+
+Cambios en ficheros de otros dueños, cada uno en su commit: `NVGAccelerator.cpp` (fábricas de contextos;
+`newUserClient` manda los tipos RMT a §3) y `nvga_gate.cpp` (`rmc_start` en `start()`, `rmc_stop` en `stop()`). Ninguno toca
 `nvga_abi.h`, `src/nvga_core.*` ni `struct nvga_backend`.
 
 ## 1. Fragmentos de `propio/`
@@ -33,21 +36,8 @@ valores debe pasar ese enganche. No se ha portado ningún fragmento.
 
 ## 2. Event machine (spec 03 §4)
 
-`NVGAEventMachine` (ya existía, con las ranuras 84–87) sobrescribe ahora:
-
-| Ranura | Método | Respuesta |
-|---|---|---|
-| 66 | `checkGPUProgress` | true |
-| 67 | `checkChannelProgress(ch)` | true |
-| 68 | `eventTimeout(stamp)` | NULL, sin hacer nada |
-
-Las tres se cuentan en `nvga-slots`. No es un éxito falso: en NVGA ningún canal de la familia lleva trabajo de GPU
-(Metal trabaja por Vulkan sobre RMT) y cada stamp lo escribe la CPU al emitirse (`writeStamp`, ranura 84), así que
-nunca hay trabajo de la familia pendiente que pueda atascarse. Con la implementación de la base, la familia veía
-canales parados y podía declarar la GPU colgada y lanzar su recuperación.
-
-**TODO(D-A12)**: cuando el canal de copia de NVGA escriba stamps de la familia, estas ranuras tendrán que consultar
-su semáforo.
+No está en A8: es de P5 (`nvga_event.cpp`). La spec 03 §4 le sirve de entrada; con stamps reales sobre los semáforos
+de los escritores, P5 no necesita responder "sin progreso pendiente" a ciegas.
 
 ## 3. Clientes RM por el acelerador, con portadores (spec 02)
 
@@ -105,15 +95,13 @@ resto del bloque llega a NVGRM, que lo rechaza con su propio código (prueba de 
 `XnuNvgRMT::start` exige `XnuNvgRM` como proveedor. Hasta que NVGRM añada §8.1, cada apertura RMT devuelve lo que
 responda la llamada (`kIOReturnUnsupported` de la cadena de proveedores), nunca un éxito falso.
 
-## 4. Contextos y ranuras NOT_YET (spec 03 §7–§8, D-A10)
+## 4. Contextos y ranuras NOT_YET (spec 03 §8, D-A10)
 
 | Ranura | Antes | Ahora | Por qué |
 |---|---|---|---|
 | `NVGAccelerator::newGLContext` (324) | NULL, NOT_YET | `NVGAGLContext` | spec 03 §8 |
 | `NVGAccelerator::newCLContext` (325) | NULL, NOT_YET | `NVGACLContext` | ídem |
 | `NVGAccelerator::newVideoContext` (328) | NULL, NOT_YET | `NVGAVideoContext` | ídem |
-| `NVGAMemoryMap::updateGPUPageTable` (48) | 0, NOT_YET | 0 contado como implementado | "¿está mapeado?": en NVGA nunca lo está, así que "no" es la respuesta verdadera |
-| `NVGAMemoryMap::commitIntoGPUPageTable` (46) | 0, NOT_YET | 0, NOT_YET (sigue rechazando) | la spec 03 §7 exige una VA de GPU reservada en el RM y ninguna la tiene (D-A3m, D-A4); la spec 03 §5 dice mantenerlo así salvo que se active §7 (secundario, ~150 líneas) |
 
 Los contextos son subclases de la familia sin estado propio. Las ranuras puras del contexto GL (360
 `addDrawableToChannel`, 361 `removeDrawableFromChannel`, 362 `setCompatibleSurfaceMode`, 365
@@ -165,27 +153,14 @@ RGhA 38–50 ms; en 1080p, la cuarta parte. Es la ruta de respaldo (los flips so
 Dependencia: el enganche necesita la descripción del scanout vivo (kva, tamaño, pitch, bit de 30 bits) de
 NVGFramebuffer, que la spec 08 §7 marca como **parcial** en NVGA.
 
-## 6. Geometría (spec 04 §3, 08 §10): API para `nvga_cache.cpp` y `nvga_wsurf.cpp`
+## 6. Geometría de `shapeSurface` (spec 08 §10): API para P7 (`nvga_wsurf.cpp`)
 
 `#include "nvga_fam_geom.h"`.
 
-### 6.1 Ranuras 60 y 61 de `NVGAResource`
-
-```c
-/* getLevelOffset */        return nvga_geom_level_offset(face, level, base_level, pitch,         face_bytes, pitch_out);
-/* getBackingLevelOffset */ return nvga_geom_level_offset(face, level, base_level, backing_pitch, face_bytes, pitch_out);
-```
-
-Devuelve cara × tamaño de cara; si `pitch_out` no es NULL escribe el pitch desplazado `nivel − nivel base` bits
-(sin desplazar si nivel < base; 0 si el desplazamiento llega a 32). Valores: en el modelo de NVGA (spec 04 §3 [H])
-pitch = bytes por fila del plano (`nv.bpr`), tamaño de cara = bytes del plano, nivel base 0 (un plano es un nivel);
-pitch de respaldo = bytes por fila de la IOSurface (el mismo `bpr`). Si se prefieren los campos de la familia
-(nivel base, pitch, pitch de respaldo, tamaño de cara del recurso), sus offsets salen del KDK.
-
-Diferencia con lo que hay (P6, `nvga_level_offset` en `nvga_cache_model.h`): hoy se rechaza cara ≠ 0 o nivel ≠ 0
-(0 y pitch 0) y `getBackingLevelOffset` devuelve el desplazamiento del plano en la memoria de la IOSurface. La spec
-calcula cualquier cara y nivel y devuelve cara × tamaño de cara en ambas. Decide el dueño de `nvga_cache.cpp`
-(P6 anota que la familia no llama a estas ranuras en 25G342).
+Nota para P6 (`nvga_level_offset`, ranuras 60/61): la spec 04 §3 calcula cualquier cara y nivel (cara × tamaño de
+cara, pitch desplazado `nivel − nivel base` bits, sin desplazar por debajo del nivel base y 0 a partir de 32) y
+devuelve lo mismo en las dos ranuras; hoy NVGA rechaza cara ≠ 0 o nivel ≠ 0 y la de respaldo da el desplazamiento del
+plano en la IOSurface. Lo decide P6 (que anota que la familia no llama a estas ranuras en 25G342).
 
 ### 6.2 Ranura 306 de `NVGASurface` (`shapeSurface(mask, w, h)`)
 
@@ -209,9 +184,9 @@ salen del KDK. bpp = bits 16–19 + 1, 4 fuera de 4..16; pitch = w·bpp redondea
 |---|---|
 | `host/run_host.sh` (todas, ASan/UBSan; rmc también con TSan) | verde |
 | `host/test_nvga_fam_pixconv.c` | 165/165: los 65536 half float, los 1024 y 256 valores de canal contra referencias independientes, 2×200 000 píxeles aleatorios, cada formato en ambos layouts con R ≠ B, límites y uno más de cada comprobación y su orden, pitch con relleno y mapeos desalineados, muestreo de frame en blanco |
-| `host/test_nvga_fam_geom.c` | 71/71: aceptación 2 y 3 de la spec 04 y 12 de la spec 08, desplazamientos límite, los 16 bpp, redondeos, límite 2^32 |
+| `host/test_nvga_fam_geom.c` | 54/54: aceptación 12 de la spec 08, los 16 bpp, redondeos, límite 2^32 |
 | `host/test_nvga_fam_rmc.c` | 764/764: orden de llamadas y resultado de cada camino, rutas de tipos, turno (32, 3 tras fallo, 0, vuelta de 2^32), aceptación 3 como cuenta (50 000 aperturas, 30 000 a la vez, máximo 938 por portador), cierre con un hilo en vuelo |
-| `kext/host_check.sh` | PASS (generador al día; vtables del probe, de `NVGAccelerator.o` con las ranuras 66–68 y de `nvga_fam_ctx.o` iguales a las de la familia; C de kernel freestanding) |
+| `kext/host_check.sh` | PASS (generador al día; vtables del probe, de `NVGAccelerator.o` y de `nvga_fam_ctx.o` iguales a las de la familia; C de kernel freestanding) |
 | Modo SDK (MacOSX11.3.sdk, `clang -target x86_64-apple-macos13 -mkernel -DKERNEL -nostdinc -isystem …/Kernel.framework/Headers`, mismas banderas que `build_kext.sh`) | compilan con `-Wall -Werror` todos los `.c`/`.cpp` de A8 y `NVGAccelerator.cpp`, `nvga_gate.cpp`, `nvga_surf.cpp`, `nvga_wsurf.cpp`, `nvga_layout.cpp`, `nvga_cache.cpp`; `check_vtable_obj.py --obj` PASS sobre los objetos del SDK; 0 instrucciones x87/SSE; `check_kpi.py`: todo KPI salvo `___cxa_atexit`/`___dso_handle`, que ya salían con esta compilación de la nube y no en el Mac (A6 §7) |
 
 Falta: `build_kext.sh` en el Mac y las pruebas de aceptación de las specs 02, 03 y 08 en un arranque K1.
@@ -228,8 +203,8 @@ Falta: `build_kext.sh` en el Mac y las pruebas de aceptación de las specs 02, 0
 2. **`nvga_abi.h`** (aditiva, sin subir el ABI): documentar el bloque `NVGA_UC_RMT_CTL + k` (k = tipo RM, 0..255) y
    una macro `NVGA_UC_RMT_KIND(t)`; hoy viven en `nvga_fam_rmc.h` (`NVGA_RMC_RMT_FIRST`/`COUNT`).
 3. **`nvga_surf.cpp`**: anunciar `NVGA_CAP_RMT` en `NVGA_SEL_CAPS` solo si `nvgak::rmc_available()`.
-4. **`nvga_present.cpp`**: enganchar §5; **NVGFramebuffer**: descripción del scanout vivo (spec 08 §7).
-5. **`nvga_cache.cpp`** y **`nvga_wsurf.cpp`**: enganchar §6.1 y §6.2.
+4. **P7**: enganchar §5 en la ruta de copia y §6 en `nvga_wsurf.cpp`; **NVGFramebuffer**: descripción del scanout vivo (spec 08 §7).
+5. **P6**: revisar la nota de §6 sobre `getLevelOffset`.
 6. **`nvga_gate.cpp`** (opcional): publicar `struct nvga_rmc_stats` en el temporizador de `nvga-slots`.
 
 ## 9. Huecos de la especificación (TODO)
@@ -241,7 +216,7 @@ Falta: `build_kext.sh` en el Mac y las pruebas de aceptación de las specs 02, 0
 | H3 | spec 08 §8: "round" en half → unorm10 no fija los empates | redondeo de la mitad hacia arriba (0,5 → 512) |
 | H4 | spec 08 §4.3 paso 14: no dice si el muestreo de "frame en blanco" es del origen o del scanout | `nvga_px_uniform` toma cualquier imagen de 32 bits; se sugiere el scanout tras convertir |
 | H5 | D-A10 pide que GL/CL/vídeo rechacen envíos con `kIOReturnUnsupported`; la spec 03 §8 no nombra la entrada de envío | contextos vacíos según la spec; ningún rechazo inventado |
-| H6 | spec 03 §4 con stamps de GPU (D-A12) | TODO en `nvga_fam_evm.cpp` |
+| H6 | spec 03 §4 con stamps de GPU (D-A12) | pasa a P5 con la event machine |
 
 ## 10. Declaración de procedencia
 

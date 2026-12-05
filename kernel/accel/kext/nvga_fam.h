@@ -5,7 +5,7 @@
 // Plain types only, as NVGAccelerator.h: the host check compiles this header without IOKit.
 //   - the GL, CL and video contexts the accelerator's factories make instead of NULL (nvga_fam_ctx.cpp, spec 03 §8);
 //   - RM clients opened through the accelerator under its carriers (nvga_fam_rmc_kext.cpp over nvga_fam_rmc.c, spec 02).
-// NVGAEventMachine's slots 66-68 (spec 03 §4) are in nvga_fam_evm.cpp; the class is NVGAccelerator.h's.
+// NVGAEventMachine (spec 03 §4) is P5's (nvga_event.cpp): not here.
 #pragma once
 #include "nvga_env.h"
 

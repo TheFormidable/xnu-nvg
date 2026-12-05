@@ -1,12 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 04 §3 and
- * 08 §10) and NVGA's own code only.
+ * Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 08 §10) and NVGA's own code only.
  *
- * Two pieces of the family's geometry as pure functions, so that the host test (host/test_nvga_fam_geom.c) runs them:
- *  - a resource's level offset (IOAccelResource2 slots 60 getLevelOffset and 61 getBackingLevelOffset, spec 04 §3);
- *  - the shape of a legacy surface's buffers (IOAccelSurface slot 306 shapeSurface, spec 08 §10).
- * Neither is wired yet: nvga_cache.cpp (slots 60/61) and nvga_wsurf.cpp (slot 306) belong to other owners. What they
- * read from the family's objects and pass in is in docs/NVGA-A8-sala-limpia.md §6. Plain C, valid C++, no header but
+ * The shape of a legacy surface's buffers (IOAccelSurface slot 306 shapeSurface, spec 08 §10) as pure functions, so
+ * that the host test (host/test_nvga_fam_geom.c) runs them. Not wired yet: nvga_wsurf.cpp (slot 306) belongs to P7.
+ * What it reads from the family's objects and passes in is in docs/NVGA-A8-sala-limpia.md §6. The level offsets of
+ * spec 04 §3 (slots 60/61) are P6's nvga_level_offset (nvga_cache_model.h). Plain C, valid C++, no header but
  * <stdint.h>, no libc.
  */
 #ifndef NVGA_FAM_GEOM_H
@@ -16,13 +14,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-/* Spec 04 §3, slots 60 and 61. `pitch` is the resource's pitch for getLevelOffset and its backing pitch for
- * getBackingLevelOffset; `base_level` its base mipmap level; `face_bytes` its face size. When pitch_out is not NULL,
- * *pitch_out = pitch >> (level - base_level) if level >= base_level (0 once the shift reaches 32), else the pitch
- * unshifted. Returns face * face_bytes. */
-uint64_t nvga_geom_level_offset(uint32_t face, uint32_t level, uint32_t base_level, uint32_t pitch,
-                                uint64_t face_bytes, int32_t *pitch_out);
 
 /* Spec 08 §10, slot 306: the geometry every buffer of the mask gets. */
 struct nvga_geom_shape {
