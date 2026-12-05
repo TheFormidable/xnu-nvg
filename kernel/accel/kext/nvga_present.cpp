@@ -18,6 +18,7 @@
 //  - Nothing is published (IOAccelDisplayPipeCapabilities) until armed, and arming waits for `nvga_ctl flip` on the
 //    card (D-A8). Nothing here is declared working until it ran there.
 #include "NVGAccelerator.h"
+#include "nvga_fam.h"   // A8: late framebuffer registration and enableAccelerator (nvga_fam_fbreg.cpp)
 #include <IOKit/IOLib.h>
 #include <IOKit/IOLocks.h>
 #include <IOKit/IOWorkLoop.h>
@@ -1089,6 +1090,7 @@ nvga_ret_t NVGADisplayMachine::displayModeDidChange()   // slot 270: the head's 
 {
     NVGA_SLOT("NVGADisplayMachine::displayModeDidChange");
     ps_kick();
+    nvgak::fbreg_enable("displayModeDidChange");   // A8 (spec 08 §3): enableAccelerator on every mode change
     return 1;
 }
 
