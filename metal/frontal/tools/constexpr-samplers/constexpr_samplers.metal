@@ -1,3 +1,7 @@
+// One function per constexpr sampler value, to read AIR's __air_sampler_state encoding off Apple's compiler:
+//   xcrun -sdk macosx metal -c constexpr_samplers.metal -o cs.air && llvm-dis cs.air
+// Measured on 25G342 (05-dic): the table in metal/core/nvg_sampler.c (nvg_sampler_desc_from_air) and the test
+// "constexpr" of metal/core/test_textures.c. MSL has no compare_func::none: a sampler without one gets never (8).
 #include <metal_stdlib>
 using namespace metal;
 
@@ -80,10 +84,6 @@ kernel void k_bc_ow(texture2d<float> t [[texture(0)]], device float4 *o [[buffer
 kernel void k_default(texture2d<float> t [[texture(0)]], device float4 *o [[buffer(0)]]) {
     constexpr sampler s(filter::nearest);
     o[0] = t.sample(s, float2(0.5));
-}
-kernel void c_none(depth2d<float> t [[texture(0)]], device float *o [[buffer(0)]]) {
-    constexpr sampler s(compare_func::none);
-    o[0] = t.sample_compare(s, float2(0.5), 0.5);
 }
 kernel void c_less(depth2d<float> t [[texture(0)]], device float *o [[buffer(0)]]) {
     constexpr sampler s(compare_func::less);

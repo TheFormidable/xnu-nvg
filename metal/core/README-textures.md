@@ -46,6 +46,13 @@ Objective-C (`metal/frontal/NVGMTLTextures.{h,m}`), GPU probe `metal/frontal/too
 - **Samplers**: every field of `MTLSamplerDescriptor` (`lodBias` and `reductionMode` where the SDK has them);
   `ClampToZero` is clamp-to-border transparent black; "not mipmapped" reads the base level only; pixel coordinates
   with Metal's restrictions. Equal descriptors share one `VkSampler`.
+- **Constexpr samplers** (the samplers a shader declares; they never come through the API): air2nvvm binds
+  constexpr sampler k at slot 16+k of the stage's sampler band (binding 176+k) and lists AIR's packed state in the
+  reflection. `nvg_sampler_desc_from_air` reads it as a `MTLSamplerDescriptor` (the encoding measured with Apple's
+  compiler, `tools/constexpr-samplers`), `nvg_static_samplers_from_reflection` makes the samplers, and
+  `nvg_stage_set_static_samplers` binds them when the pipeline is set (compute, vertex, fragment). The frontal makes
+  them once per function (`NVGMTLAttachStaticSamplers` at pipeline creation, `NVGMTLBindStaticSamplers` in
+  `setComputePipelineState` / `setRenderPipelineState`). The app's `setSamplerState` takes Metal's 16 slots (0-15).
 - **Heaps**: automatic (first fit at the driver's alignment, ranges back when the GPU is done or at once on
   `makeAliasable`) and placement (the app's offsets, aliasing allowed); `usedSize`, `maxAvailableSizeWithAlignment:`,
   `heapTextureSizeAndAlignWithDescriptor:`. Heap buffers are `nvg_buffer_create_on_memory` buffers.
@@ -62,11 +69,15 @@ Objective-C (`metal/frontal/NVGMTLTextures.{h,m}`), GPU probe `metal/frontal/too
   `samplerFilterMinmax`.
 - Metal's own invalid cases: CPU access to Private or multisample textures, a combined depth-stencil texture's CPU
   access, regions outside the level, views of incompatible types or sizes, sRGB storage, a comparison sampler with
-  min/max reduction, ClampToZero with a non-transparent border color on another axis.
+  min/max reduction, ClampToZero with a non-transparent border color on another axis, `setSamplerState` past index 15.
+- A constexpr sampler with a value nobody measured (bicubic filter, an unknown address mode or compare function, any
+  bit above 57, a second word that is not 0): the pipeline is refused with the value. `compare_func::never` is what
+  every constexpr sampler without a comparison carries (MSL has no `none`), and it means no comparison, as `Never`
+  does for an API sampler.
 
 ## Pending GPU validation
 
-The host test runs on lavapipe (Mesa) with ASan/UBSan, the validation layer and synchronization validation: 188 checks,
+The host test runs on lavapipe (Mesa) with ASan/UBSan, the validation layer and synchronization validation: 262 checks,
 clean. Nothing here has run on the RTX 5050 yet. The probe `tools/nvgmetal_textures` (built by `build_macos.sh`)
 covers CPU access of every type, the refusals, blits, generateMipmaps, depth-stencil aspects, views, BC1/BC7, sampling,
 read / read_write access, 1D/2D/array/3D reads, linear textures over a buffer and heaps:

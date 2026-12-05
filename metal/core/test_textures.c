@@ -18,6 +18,8 @@
 #include <string.h>
 #include <vulkan/vulkan.h>
 #include "testdata/test_textures_spv.h"
+#include "testdata/test_constexpr_spv.h"
+#include <float.h>
 
 static int checks, failures;
 #define CHECK(c) do { checks++; if (!(c)) { failures++; fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -560,6 +562,134 @@ static void compute(struct nvg_device *d, struct nvg_cq *q)
     DestroyShaderModule(dev, kc.module, NULL);
 }
 
+/* constexpr samplers: AIR's packed state of every case measured with Apple's compiler (tools/constexpr-samplers), each
+ * as the MTLSamplerDescriptor it means; the reflection's list; and a kernel that samples through two of them, bound by
+ * the package at slots 16 and 17 as air2nvvm puts them */
+static void constexpr_samplers(struct nvg_device *d, struct nvg_cq *q)
+{
+    static const struct { uint64_t w; uint32_t s, t, r, mag, min, mip, norm, cmp, an, border; float lo, hi; } m[] = {
+        { 34901797601017856ull, 4, 4, 4, 0, 0, 0, 1, 0, 1, 0, 0, FLT_MAX },   /* clamp_to_zero (and clamp_to_border) */
+        { 34901797601017929ull, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, FLT_MAX },   /* clamp_to_edge: the default; compare never */
+        { 34901797601018002ull, 2, 2, 2, 0, 0, 0, 1, 0, 1, 0, 0, FLT_MAX },   /* repeat */
+        { 34901797601018075ull, 3, 3, 3, 0, 0, 0, 1, 0, 1, 0, 0, FLT_MAX },   /* mirrored_repeat */
+        { 34901797601017930ull, 2, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, FLT_MAX },   /* s_address::repeat */
+        { 34901797601017937ull, 0, 2, 0, 0, 0, 0, 1, 0, 1, 0, 0, FLT_MAX },   /* t_address::repeat */
+        { 34901797601017993ull, 0, 0, 2, 0, 0, 0, 1, 0, 1, 0, 0, FLT_MAX },   /* r_address::repeat */
+        { 34901797601018441ull, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, FLT_MAX },   /* mag_filter::linear */
+        { 34901797601019977ull, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, FLT_MAX },   /* min_filter::linear */
+        { 34901797601026121ull, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, FLT_MAX },   /* mip_filter::nearest */
+        { 34901797601034313ull, 0, 0, 0, 0, 0, 2, 1, 0, 1, 0, 0, FLT_MAX },   /* mip_filter::linear */
+        { 34901797601050697ull, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, FLT_MAX },   /* coord::pixel */
+        { 34901797602066505ull, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0, FLT_MAX },   /* max_anisotropy(2) */
+        { 34901797616746569ull, 0, 0, 0, 0, 0, 0, 1, 0, 16, 0, 0, FLT_MAX },  /* max_anisotropy(16) */
+        { 20055358379130953ull, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1.5f, 7.25f },  /* lod_clamp(1.5, 7.25) */
+        { 106959391638945792ull, 5, 5, 5, 0, 0, 0, 1, 0, 1, 1, 0, FLT_MAX },  /* clamp_to_border, opaque_black */
+        { 179016985676873728ull, 5, 5, 5, 0, 0, 0, 1, 0, 1, 2, 0, FLT_MAX },  /* clamp_to_border, opaque_white */
+        { 34901797600559177ull, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, FLT_MAX },   /* compare_func::less */
+        { 34901797600624713ull, 0, 0, 0, 0, 0, 0, 1, 3, 1, 0, 0, FLT_MAX },   /* less_equal */
+        { 34901797600690249ull, 0, 0, 0, 0, 0, 0, 1, 4, 1, 0, 0, FLT_MAX },   /* greater */
+        { 34901797600755785ull, 0, 0, 0, 0, 0, 0, 1, 6, 1, 0, 0, FLT_MAX },   /* greater_equal */
+        { 34901797600821321ull, 0, 0, 0, 0, 0, 0, 1, 2, 1, 0, 0, FLT_MAX },   /* equal */
+        { 34901797600886857ull, 0, 0, 0, 0, 0, 0, 1, 5, 1, 0, 0, FLT_MAX },   /* not_equal */
+        { 34901797600952393ull, 0, 0, 0, 0, 0, 0, 1, 7, 1, 0, 0, FLT_MAX },   /* always */
+    };
+    char why[256];
+    for (size_t i = 0; i < sizeof m / sizeof *m; i++) {
+        struct nvg_sampler_desc x;
+        int r = nvg_sampler_desc_from_air(m[i].w, 0, &x, why, sizeof why);
+        int ok = r == 0 && x.s == m[i].s && x.t == m[i].t && x.r == m[i].r && x.mag_filter == m[i].mag && x.min_filter == m[i].min &&
+                 x.mip_filter == m[i].mip && x.normalized == m[i].norm && x.compare == m[i].cmp && x.max_anisotropy == m[i].an &&
+                 x.border == m[i].border && x.lod_min == m[i].lo && x.lod_max == m[i].hi && !x.lod_bias && !x.reduction;
+        if (!ok) fprintf(stderr, "  constexpr sampler %zu (0x%016llx): %s\n", i, (unsigned long long)m[i].w, why);
+        CHECK(ok);
+        struct nvg_sampler *sm = NULL;   /* every measured one makes a sampler, or says which feature it lacks */
+        r = nvg_sampler_from_metal(d, &x, &sm, why, sizeof why);
+        CHECK(r == 0 ? sm != NULL : strstr(why, "samplerAnisotropy") != NULL);
+        nvg_sampler_destroy(d, sm);
+    }
+    /* what nobody measured is refused, with the reason */
+    struct nvg_sampler_desc x;
+    CHECK(nvg_sampler_desc_from_air(34901797601017929ull, 1, &x, why, sizeof why) == -1 && strstr(why, "measured"));
+    CHECK(nvg_sampler_desc_from_air(34901797601017929ull | (1ull << 60), 0, &x, why, sizeof why) == -1 && strstr(why, "measured"));
+    CHECK(nvg_sampler_desc_from_air(34901797601017856ull | 4, 0, &x, why, sizeof why) == -1 && strstr(why, "address"));
+    CHECK(nvg_sampler_desc_from_air(34901797601017929ull | (2u << 9), 0, &x, why, sizeof why) == -1 && strstr(why, "bicubic"));
+    CHECK(nvg_sampler_desc_from_air(34901797601017929ull | (3u << 13), 0, &x, why, sizeof why) == -1 && strstr(why, "mip"));
+    CHECK(nvg_sampler_desc_from_air(34901797601017929ull & ~(15ull << 16), 0, &x, why, sizeof why) == -1 && strstr(why, "compare"));
+    CHECK(nvg_sampler_desc_from_air(34901797601017856ull | (3ull << 56), 0, &x, why, sizeof why) == -1 && strstr(why, "border"));
+
+    /* the reflection as air2nvvm writes it: an argument sampler (slot 0, the app's) and two constexpr ones */
+    static const char refl[] =
+        "{\"status\":\"ok\",\"entry\":\"k\",\"stage\":\"kernel\",\"set\":0,\"local_size\":[8,8,1],\"buffer_mask\":0,\"resources\":["
+        "{\"kind\":\"texture\",\"global\":\"nvmtl.texture.0\",\"set\":0,\"binding\":32,\"slot\":0,\"bytes\":0,\"dim\":\"2d\",\"comp\":\"float\",\"depth\":false,\"readonly\":true,\"words\":[0,0]},"
+        "{\"kind\":\"sampler\",\"global\":\"nvmtl.sampler.0\",\"set\":0,\"binding\":160,\"slot\":0,\"bytes\":0,\"dim\":\"sampler\",\"comp\":\"\",\"depth\":false,\"readonly\":false,\"words\":[0,0]},"
+        "{\"kind\":\"sampler\",\"global\":\"nvmtl.sampler.16\",\"set\":0,\"binding\":176,\"slot\":16,\"bytes\":0,\"dim\":\"sampler\",\"comp\":\"\",\"depth\":false,\"readonly\":false,\"words\":[34901797601018002,0]},"
+        "{\"kind\":\"sampler\",\"global\":\"nvmtl.sampler.17\",\"set\":0,\"binding\":177,\"slot\":17,\"bytes\":0,\"dim\":\"sampler\",\"comp\":\"\",\"depth\":false,\"readonly\":false,\"words\":[34901797601017856,0]}"
+        "],\"arguments\":[]}";
+    struct nvg_static_samplers ss, none;
+    CHECK(nvg_static_samplers_from_reflection(d, refl, &ss, why, sizeof why) == 0 && ss.n == 2 && ss.e[0].slot == 16 &&
+          ss.e[1].slot == 17 && ss.e[0].s && ss.e[1].s && ss.e[0].s != ss.e[1].s);
+    CHECK(nvg_static_samplers_from_reflection(d, "{\"status\":\"ok\",\"resources\":[],\"arguments\":[]}", &none, why, sizeof why) == 0 && none.n == 0);
+    struct nvg_static_samplers bad;
+    char moved[sizeof refl];
+    memcpy(moved, refl, sizeof refl);
+    char *b176 = strstr(moved, "\"binding\":176");
+    if (b176) memcpy(b176, "\"binding\":171", 13);   /* not 160 + its slot */
+    CHECK(nvg_static_samplers_from_reflection(d, moved, &bad, why, sizeof why) == -1 && strstr(why, "binding 171") && bad.n == 0);
+    memcpy(moved, refl, sizeof refl);
+    char *w = strstr(moved, "[34901797601017856,0]");
+    if (w) memcpy(w, "[34901797601017856,1]", 21);
+    CHECK(nvg_static_samplers_from_reflection(d, moved, &bad, why, sizeof why) == -1 && strstr(why, "measured") && bad.n == 0);
+    CHECK(nvg_static_samplers_from_reflection(d, "{\"status\":\"ok\"}", &bad, why, sizeof why) == -1);
+
+    /* the kernel: [[texture(0)]] sampled one width to the right through slot 16 (repeat: the texel itself) and slot 17
+     * (clamp_to_zero: 0), written to [[texture(1)]] and [[texture(2)]] */
+    VkDevice dev = nvg_device_vk(d);
+    PFN_vkGetDeviceProcAddr g = nvg_device_gdpa(d);
+    PFN_vkCreateShaderModule CreateShaderModule = (PFN_vkCreateShaderModule)g(dev, "vkCreateShaderModule");
+    PFN_vkDestroyShaderModule DestroyShaderModule = (PFN_vkDestroyShaderModule)g(dev, "vkDestroyShaderModule");
+    struct kctx kc = { d, VK_NULL_HANDLE };
+    VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof constexpr_kernel_spv, constexpr_kernel_spv };
+    CHECK(CreateShaderModule(dev, &mi, NULL, &kc.module) == VK_SUCCESS);
+    struct nvg_kernel *k = nvg_kernel_create(d, build, &kc, 0);
+    struct nvg_texture *src = mk(d, desc2(NVG_TEX_2D, RGBA8, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_SHARED));
+    struct nvg_texture *dst = mk(d, desc2(NVG_TEX_2D, RGBA8, 16, 16, 1, 1, 1, NVG_TEX_USAGE_WRITE, NVG_STORAGE_SHARED));
+    struct nvg_texture *dst2 = mk(d, desc2(NVG_TEX_2D, RGBA8, 16, 16, 1, 1, 1, NVG_TEX_USAGE_WRITE, NVG_STORAGE_SHARED));
+    if (k && src && dst && dst2 && ss.n == 2) {
+        uint32_t o0[3] = { 0, 0, 0 }, sz[3] = { 16, 16, 1 }, a[256], r[256], r2[256];
+        for (uint32_t i = 0; i < 256; i++) a[i] = px(i % 16, i / 16, 0, 0x33) | 0x80000000u;
+        CHECK(nvg_texture_replace(d, src, 0, 0, o0, sz, a, 64, 0, why, sizeof why) == 0);
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        CHECK(nvg_compute_begin(c) == 0);
+        nvg_compute_set_kernel(c, k);
+        nvg_stage_set_static_samplers(c, NVG_LAYOUT_COMPUTE, &ss);   /* setComputePipelineState */
+        nvg_compute_set_texture(c, 0, src);
+        nvg_compute_set_texture(c, 1, dst);
+        nvg_compute_set_texture(c, 2, dst2);
+        uint32_t groups[3] = { 2, 2, 1 }, tg[3] = { 8, 8, 1 };
+        CHECK(nvg_compute_dispatch_groups(c, groups, tg) == 0);
+        nvg_stage_set_static_samplers(c, NVG_LAYOUT_COMPUTE, NULL);   /* another pipeline without them: slots 16-31 clear */
+        nvg_compute_set_texture(c, 0, NULL); nvg_compute_set_texture(c, 1, NULL); nvg_compute_set_texture(c, 2, NULL);
+        CHECK(!nvg_cmd_args_bound(c, NVG_LAYOUT_COMPUTE));
+        nvg_compute_end(c);
+        run(c);
+        CHECK(nvg_texture_read(d, dst, 0, 0, o0, sz, r, 64, 0, why, sizeof why) == 0);
+        CHECK(nvg_texture_read(d, dst2, 0, 0, o0, sz, r2, 64, 0, why, sizeof why) == 0);
+        int ok = 1, ok2 = 1;
+        for (uint32_t i = 0; i < 256; i++) {
+            uint32_t v = a[i];   /* bytes R G B A -> B G R A */
+            ok &= r[i] == (((v >> 16) & 0xff) | (v & 0xff00) | ((v & 0xff) << 16) | (v & 0xff000000u));
+            ok2 &= r2[i] == 0;
+        }
+        if (!ok || !ok2) fprintf(stderr, "  constexpr kernel: [0] 0x%08x (want texel), 0x%08x (want 0)\n", r[0], r2[0]);
+        CHECK(ok && ok2);
+    }
+    nvg_texture_destroy(d, src); nvg_texture_destroy(d, dst); nvg_texture_destroy(d, dst2);
+    nvg_kernel_destroy(d, k);
+    nvg_static_samplers_release(d, &ss);
+    nvg_device_collect(d);
+    if (kc.module) DestroyShaderModule(dev, kc.module, NULL);
+}
+
 static void refusals_q(struct nvg_device *d, struct nvg_cq *q) { (void)q; refusals(d); }
 static void types_q(struct nvg_device *d, struct nvg_cq *q) { (void)q; types_and_cpu(d); }
 static void samplers_q(struct nvg_device *d, struct nvg_cq *q) { (void)q; samplers(d); }
@@ -585,7 +715,8 @@ int main(int argc, char **argv)
         /* every section, or the ones named on the command line */
         static const struct { const char *name; void (*fn)(struct nvg_device *, struct nvg_cq *); } sec[] = {
             { "refusals", refusals_q }, { "types", types_q }, { "optional", optional }, { "blits", blits }, { "views", views },
-            { "linear", linear }, { "samplers", samplers_q }, { "heaps", heaps }, { "compute", compute } };
+            { "linear", linear }, { "samplers", samplers_q }, { "heaps", heaps }, { "compute", compute },
+            { "constexpr", constexpr_samplers } };
         for (size_t i = 0; i < sizeof sec / sizeof *sec; i++) {
             int on = argc < 2;
             for (int a = 1; a < argc; a++) on |= !strcmp(argv[a], sec[i].name);
