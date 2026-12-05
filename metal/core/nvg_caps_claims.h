@@ -10,6 +10,8 @@ enum nvg_claim_state { NVG_CLAIM_OFF = 0, NVG_CLAIM_PENDING = 1, NVG_CLAIM_ON = 
 enum nvg_claim {
     NVG_CLAIM_FAMILY_COMMON1,
     NVG_CLAIM_FAMILY_COMMON2,
+    NVG_CLAIM_ICB,
+    NVG_CLAIM_ICB_GPU,
     NVG_CLAIM_FAMILY_COMMON3,
     NVG_CLAIM_FAMILY_MAC2,
     NVG_CLAIM_FAMILY_METAL3,
@@ -26,6 +28,8 @@ enum nvg_claim {
 
 #define NVG_CLAIM_STATE_FAMILY_COMMON1 NVG_CLAIM_PENDING
 #define NVG_CLAIM_STATE_FAMILY_COMMON2 NVG_CLAIM_PENDING
+#define NVG_CLAIM_STATE_ICB NVG_CLAIM_PENDING
+#define NVG_CLAIM_STATE_ICB_GPU NVG_CLAIM_PENDING
 #define NVG_CLAIM_STATE_FAMILY_COMMON3 NVG_CLAIM_PENDING
 #define NVG_CLAIM_STATE_FAMILY_MAC2 NVG_CLAIM_PENDING
 #define NVG_CLAIM_STATE_FAMILY_METAL3 NVG_CLAIM_PENDING
@@ -40,6 +44,8 @@ enum nvg_claim {
 
 #define NVG_CLAIM_ABSENT_FAMILY_COMMON1 0
 #define NVG_CLAIM_ABSENT_FAMILY_COMMON2 0
+#define NVG_CLAIM_ABSENT_ICB 0
+#define NVG_CLAIM_ABSENT_ICB_GPU 0
 #define NVG_CLAIM_ABSENT_FAMILY_COMMON3 0
 #define NVG_CLAIM_ABSENT_FAMILY_MAC2 0
 #define NVG_CLAIM_ABSENT_FAMILY_METAL3 0
@@ -62,7 +68,9 @@ struct nvg_claim_row {
 #define NVG_CLAIM_ROWS { \
     { "FAMILY_COMMON1", "supportsFamily:MTLGPUFamilyCommon1", "metaltest:tests", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
     { "FAMILY_COMMON2", "supportsFamily:MTLGPUFamilyCommon2", "metaltest:tests", "", NVG_CLAIM_PENDING, 0, { NVG_CLAIM_FAMILY_COMMON1, -1 } }, \
-    { "FAMILY_COMMON3", "supportsFamily:MTLGPUFamilyCommon3", "metaltest:tests", "", NVG_CLAIM_PENDING, 0, { NVG_CLAIM_FAMILY_COMMON2, -1 } }, \
+    { "ICB", "indirect command buffers encoded by the CPU (render + compute, executeCommandsInBuffer:withRange:, reset/copy/optimize in blit)", "nvgmetal_icb:cpu", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
+    { "ICB_GPU", "indirect command buffers encoded by the GPU (command_buffer in shaders, ICB gpuResourceID) and executeCommandsInBuffer:indirectBuffer:", "nvgmetal_icb:gpu", "", NVG_CLAIM_PENDING, 0, { NVG_CLAIM_ICB, -1 } }, \
+    { "FAMILY_COMMON3", "supportsFamily:MTLGPUFamilyCommon3", "metaltest:tests", "", NVG_CLAIM_PENDING, 0, { NVG_CLAIM_FAMILY_COMMON2, NVG_CLAIM_ICB, NVG_CLAIM_ICB_GPU, -1 } }, \
     { "FAMILY_MAC2", "supportsFamily:MTLGPUFamilyMac2", "metaltest:tests", "", NVG_CLAIM_PENDING, 0, { NVG_CLAIM_FAMILY_COMMON3, NVG_CLAIM_BC, -1 } }, \
     { "FAMILY_METAL3", "supportsFamily:MTLGPUFamilyMetal3", "metaltest:mesh", "", NVG_CLAIM_PENDING, 0, { NVG_CLAIM_FAMILY_MAC2, -1 } }, \
     { "ARGBUF_TIER2", "argumentBuffersSupport=Tier2", "metaltest:argument_buffer_texture_sampler", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
