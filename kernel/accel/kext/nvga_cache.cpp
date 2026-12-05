@@ -70,6 +70,7 @@ nvga_ret_t NVGAccelerator::acceleratorWillUnlock(char const *who, int line)   //
 
 void nvgak::owner_pin() { nvga_owner_pin(&g_owner, self_thread()); }
 void nvgak::owner_unpin() { nvga_owner_unpin(&g_owner, self_thread()); }
+bool nvgak::owner_held() { return nvga_owner_held(&g_owner, self_thread()) != 0; }
 
 // The lock for a slot the family may call with it held or not: taken (pinned, NVGA's own path) only when this thread
 // does not hold it. false: there is no lock (the family is not started or is going away).

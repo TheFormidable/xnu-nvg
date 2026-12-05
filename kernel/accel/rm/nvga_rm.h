@@ -96,6 +96,7 @@ struct nvga_ce_stats {
     uint64_t ce_bytes, ce_ns, ce_copies, bar1_bytes, bar1_ns, bar1_copies;
     uint64_t submits, drains, waits, wake_callback, wake_poll, already, timeouts, register_failed, orphans;
     uint64_t init_ns;
+    uint64_t blit_ce, blit_bar1, blit_lines;   /* P7: nvga_rm_blit by the copy engine, by BAR1, and their lines */
 };
 
 struct nvga_ce {
@@ -168,6 +169,23 @@ uint32_t nvga_rm_sem_wait(struct nvga_rm *rm, uint32_t sem_ref, uint64_t value, 
 /* Self-test of the callback path without the GPU: a waiter on NVGA's own timeline surface, index 1, then
  * NV_SEMAPHORE_SURFACE_CTRL_CMD_SET_VALUE from the CPU. 0 when the callback ran; *ns is the time it took. */
 uint32_t nvga_ce_test_callback(struct nvga_rm *rm, uint64_t *ns);
+
+/* ---- P7 (docs/NVGA-P7-legado.md): WindowServer's legacy blits, inside NVGA's video memory ----
+ * A 2D pitch-linear copy (src != 0) or fill (src == 0): `lines` lines of `width_bytes` bytes, the first at byte dst_off
+ * of dst (src_off of src), each line dst_pitch (src_pitch) bytes after the one before. src may be dst: an overlapping
+ * copy then needs equal pitches and is done as memmove would. A fill writes `fill` as `bpp`-byte pixels (1, 2 or 4;
+ * width_bytes a multiple of bpp). Through the copy engine as be_copy does (mode AUTO: when it is up, BAR1 otherwise or
+ * when it breaks before writing an overlapping copy; mode BAR1: BAR1 only; mode CE: the copy engine only), and
+ * synchronous. 0, NV_ERR_INVALID_ARGUMENT (a memory NVGA does not hold, a range outside it, a bad size), or the RM's
+ * status. */
+struct nvga_rm_blit {
+    uint32_t dst, src;              /* video memory handles of NVGA's table; src 0: a fill                       */
+    uint64_t dst_off, src_off;
+    uint32_t dst_pitch, src_pitch;
+    uint32_t width_bytes, lines;
+    uint32_t fill, bpp;
+};
+uint32_t nvga_rm_blit(struct nvga_rm *rm, const struct nvga_rm_blit *b);
 
 #ifdef __cplusplus
 }

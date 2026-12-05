@@ -16,6 +16,12 @@ $CC $FLAGS $SAN -I "$A/include" -I "$A/src" "$A/src/nvga_core.c" "$A/host/test_n
 # A5: the display side over the core (kext/nvga_present_core.c): formats, scan-out memory, free order, semaphore imports
 $CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/kext" "$A/src/nvga_core.c" "$A/kext/nvga_present_core.c" "$A/host/test_nvga_present.c" -o "$O/test_nvga_present"
 "$O/test_nvga_present"
+# P7: WindowServer's legacy blit rectangles in plane bytes (kext/nvga_wsurf_plan.h), also as C++ as the kext includes it
+$CC $FLAGS $SAN -I "$A/kext" "$A/host/test_nvga_wsurf_plan.c" -o "$O/test_nvga_wsurf_plan"
+"$O/test_nvga_wsurf_plan" > "$O/test_nvga_wsurf_plan.txt" || { cat "$O/test_nvga_wsurf_plan.txt"; exit 1; }
+tail -n 1 "$O/test_nvga_wsurf_plan.txt"
+printf '#include "nvga_wsurf_plan.h"\nint main(void) { return 0; }\n' > "$O/wsurf_plan.cpp"
+${CXX:-clang++} -std=c++17 -Wall -Wextra -Werror -Wconversion -I "$A/kext" -fsyntax-only "$O/wsurf_plan.cpp"
 # A4: the user client selector counter of the kext (kext/nvga_selstat.h), with threads
 $CC $FLAGS $SAN -pthread -I "$A/kext" "$A/host/test_nvga_selstat.c" -o "$O/test_nvga_selstat"
 "$O/test_nvga_selstat"

@@ -261,7 +261,8 @@ static void nvga_publish_selectors(NVGAccelerator *a, uint64_t total)
 static uint64_t nvga_wsurf_sum(const struct nvga_wsurf_stat *w)
 {
     return w->swap + w->blit_copy + w->blit_fill + w->copy_from + w->copy_to + w->shape + w->dirty_bits + w->slot327 +
-           w->slot333;
+           w->slot333 + w->blit_done_rects + w->blit_clipped + w->blit_empty + w->blit_unbound + w->blit_no_core +
+           w->blit_unlocked + w->blit_busy + w->blit_access + w->blit_format + w->blit_geometry + w->blit_failed;
 }
 
 static void nvga_publish_wsurf(NVGAccelerator *a, const struct nvga_wsurf_stat *w)
@@ -278,6 +279,12 @@ static void nvga_publish_wsurf(NVGAccelerator *a, const struct nvga_wsurf_stat *
         { "dirty-bits", w->dirty_bits }, { "slot327", w->slot327 }, { "slot333", w->slot333 },
         { "blit-rect0", w->blit_rect0 }, { "fill-color", w->fill_color }, { "shape-mask", w->shape_mask },
         { "shape-w", w->shape_w }, { "shape-h", w->shape_h },
+        // P7 (nvgawsurf=1): the blits NVGA did, and why it refused the others (nvga_wsurf.h)
+        { "blit-done", w->blit_done }, { "blit-done-rects", w->blit_done_rects }, { "blit-clipped", w->blit_clipped },
+        { "blit-empty", w->blit_empty }, { "blit-unbound", w->blit_unbound }, { "blit-no-core", w->blit_no_core },
+        { "blit-unlocked", w->blit_unlocked }, { "blit-busy", w->blit_busy }, { "blit-access", w->blit_access },
+        { "blit-format", w->blit_format }, { "blit-geometry", w->blit_geometry }, { "blit-failed", w->blit_failed },
+        { "blit-last-access", w->blit_last_access }, { "blit-last-rm", w->blit_last_rm },
     };
     for (auto &e : n)
         if (OSNumber *o = OSNumber::withNumber(e.v, 64)) {
@@ -294,6 +301,12 @@ static void nvga_publish_wsurf(NVGAccelerator *a, const struct nvga_wsurf_stat *
                 d->setObject(e.k, o);
                 o->release();
             }
+    // "on" with nvgawsurf=1, "off" without; absent until the first blit read the boot-arg
+    if (w->blit_gate)
+        if (OSString *o = OSString::withCStringNoCopy(w->blit_gate == 1 ? "on" : "off")) {
+            d->setObject("blits", o);
+            o->release();
+        }
     a->setProperty("nvga-wsurf", d);
     d->release();
 }

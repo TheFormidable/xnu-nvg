@@ -2,6 +2,12 @@
 // NVGAccelerator, A6: WindowServer's legacy path, the slots of NVGASurface (IOAccelLegacySurface) and NVGA2DContext
 // (IOAccel2DContext2) (nvga_wsurf.cpp, docs/NVGA-A6-publicacion.md §4).
 //
+// P7 (docs/NVGA-P7-legado.md): with the boot-arg nvgawsurf=1, blitCopy and blitFill write NVGA's video memory when both
+// resources are core planes of NVGA's, through the copy engine with BAR1 as fallback (nvga_rm_blit); off by default,
+// and every other slot is as A6 left it. copyFromBuffer stays false on purpose: on false the family copies by CPU
+// itself (IOAccelSurface::surface_read and IOAccelGLContext2::read_buffer call copyFromBufferWithCPU), and copyToBuffer
+// has no caller on 25G342.
+//
 // What WindowServer does with them on 25G342 has never been seen (NVGA-0 §2.6, pending): under the fork's NVAccel it
 // opened 7 surfaces and one 2D context, and on Tahoe the fork's 2D context implemented neither blit (they only logged)
 // while the desktop worked. So A6 implements no guess. Every slot is counted (nvga-slots) and refuses as before, and the
@@ -25,9 +31,21 @@ struct nvga_wsurf_stat {
     // the resource type word (+0x14 of IOAccelResource2 on 25G342, NVGA-A4-superficies §7: 0xc0 is an IOSurface) of the
     // last resources seen, +1 so that 0 means "none seen"
     volatile uint32_t swap_a_type1, swap_b_type1, blit_src_type1, blit_dst_type1;
-    volatile uint64_t blit_rect0;          // the first 8 bytes of the first rectangle of the last blit (layout unknown)
+    volatile uint64_t blit_rect0;          // the first 8 bytes of the first rectangle of the last blit (src x, y, dst x, y as int16)
     volatile uint32_t fill_color;          // the colour of the last fill
     volatile uint32_t shape_mask, shape_w, shape_h;   // the last shapeSurface
+    // P7 (docs/NVGA-P7-legado.md), only with the boot-arg nvgawsurf=1: the blits NVGA did in its video memory. A call
+    // is done when at least one of its rectangles was written; a rectangle is clipped when it was cut to the planes,
+    // empty when nothing of it was inside them. A call is refused, and nothing written, for: a resource that is not a
+    // core plane of NVGA's (unbound), no core or RM client open (no-core), the family's lock not held by the caller
+    // (unlocked), the plane busy with a writer or a CPU lock (busy), another refusal of nvga_kernel_access (access, its
+    // status in last-access), a pixel format P7 does not copy or fill (format), a plane whose pitch and bytes do not
+    // hold it (geometry). failed: nvga_rm_blit refused a rectangle (its status in last-rm); the call stops there.
+    volatile uint32_t blit_gate;           // 1: nvgawsurf=1 was read at the first blit, 2: it was not (off)
+    volatile uint64_t blit_done, blit_done_rects, blit_clipped, blit_empty;
+    volatile uint64_t blit_unbound, blit_no_core, blit_unlocked, blit_busy, blit_access, blit_format, blit_geometry;
+    volatile uint64_t blit_failed;
+    volatile uint32_t blit_last_access, blit_last_rm;
 };
 
 // The legacy swap's consumer: present(ctx, surface, a, b) shows the content of the swap (a and b as the family passes
