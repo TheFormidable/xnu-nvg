@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Data members of the family layer's roots on macOS 25G342, from the DWARF of its Kernel Debug Kit
 // (Kernel_Debug_Kit_26.7.3_build_25G342.dmg sha256 219f27c7e039b6ab...).
-// IOAcceleratorFamily2 has no dSYM in the KDK: its classes are opaque (sizes only).
+// IOAcceleratorFamily2 has no dSYM in the KDK: its classes are opaque (sizes only), but for the members at the end.
 #pragma once
 #define NVGA_IOFAM_FIELDS_BUILD "25G342"
 
@@ -89,3 +89,17 @@
 #define NVGA_IOFAM_OFF_IOUserClient_filterLock 0xc0
 #define NVGA_IOFAM_OFF_IOUserClient___reserved 0xd0
 #define NVGA_IOFAM_OFF_IOUserClient___opaque_end 0xd8
+
+// IOAcceleratorFamily2: data members recovered from its code by tools/iofam_fields_asm.py (llvm-objdump of the
+// KDK's binary, sha256 da76e6bc76f9a6b7...). Each one is used the same way by at least two of its methods; the
+// table's family_fields lists them, function and address. Names are NVGA's: there is no DWARF for them.
+// X(class, member, byte offset, byte size, element count (1 unless an array), class size, element type)
+#define NVGA_IOFAM_FAMILY_FIELD_ROWS(X) \
+    X(IOAccelDisplayMachine, framebuffer_count, 0x108, 0x4, 1, 0x178, "uint32_t") \
+    X(IOAccelDisplayMachine, display_pipes, 0x88, 0x80, 16, 0x178, "IOAccelDisplayPipe *") \
+    X(IOAccelDisplayPipe, framebuffer, 0x98, 0x8, 1, 0x318, "IOFramebuffer *")
+
+#define NVGA_IOFAM_DM_FB_COUNT_OFF 0x108   // IOAccelDisplayMachine::framebuffer_count
+#define NVGA_IOFAM_DM_PIPES_OFF 0x88   // IOAccelDisplayMachine::display_pipes
+#define NVGA_IOFAM_DM_PIPES_N 16
+#define NVGA_IOFAM_PIPE_FB_OFF 0x98   // IOAccelDisplayPipe::framebuffer
