@@ -105,6 +105,28 @@ static std::string jsonEsc(const std::string &s);
 // (air.struct_type_info) lists its members: struct_type_info is (offset, element size, array length or 0, type, name)
 // per member, then its attributes; a member with air.indirect_argument is a resource whose [[id(n)]] is that node's
 // air.location_index, a plain data member has id -1.
+// the members of an air.struct_type_info node: groups (offset, element size, array length or 0, type name, name) each
+// followed by attribute pairs; a member that is itself a struct carries its own air.struct_type_info (nested members)
+static std::string structMembers(const MDNode *st, int depth = 0) {
+  std::string j = "[";
+  bool f = true;
+  for (unsigned i = 0; st && i + 4 < st->getNumOperands();) {
+    if (!isInt(st->getOperand(i)) || !isInt(st->getOperand(i + 1)) || !isInt(st->getOperand(i + 2))) { ++i; continue; }
+    int64_t off = mdint(st->getOperand(i)), esz = mdint(st->getOperand(i + 1)), alen = mdint(st->getOperand(i + 2));
+    std::string ty = mdstr(st->getOperand(i + 3)), nm = mdstr(st->getOperand(i + 4)), nested;
+    i += 5;
+    while (i + 1 < st->getNumOperands() && !isInt(st->getOperand(i))) {
+      if (mdstr(st->getOperand(i)) == "air.struct_type_info" && depth < 16)
+        if (auto *sn = dyn_cast<MDNode>(st->getOperand(i + 1))) nested = structMembers(sn, depth + 1);
+      i += 2;
+    }
+    j += std::string(f ? "" : ",") + "{\"name\":\"" + jsonEsc(nm) + "\",\"offset\":" + std::to_string(off) + ",\"type_name\":\"" +
+         jsonEsc(ty) + "\",\"size\":" + std::to_string(esz) + ",\"count\":" + std::to_string(alen ? alen : 1) + ",\"array\":" +
+         (alen ? "true" : "false") + (nested.empty() ? "" : ",\"members\":" + nested) + "}";
+    f = false;
+  }
+  return j + "]";
+}
 static std::string argReflection(const MDNode *args) {
   std::string j = "[";
   bool first = true;
@@ -133,6 +155,7 @@ static std::string argReflection(const MDNode *args) {
     const MDNode *st = nullptr;
     for (unsigned i = 0; i + 1 < n->getNumOperands(); ++i)
       if (mdstr(n->getOperand(i)) == "air.struct_type_info") st = dyn_cast<MDNode>(n->getOperand(i + 1));
+    if (st) j += ",\"members\":" + structMembers(st);   // any buffer's struct layout (MTLStructType)
     if (st && k == "air.indirect_buffer") {
       j += ",\"argbuf\":[";
       bool f2 = true;
