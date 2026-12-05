@@ -239,8 +239,8 @@ static NVGMTLReflectBox *reflect(NVGMTLFunction *f, NSString **why)
     const char *entry = f.name.UTF8String, *fc = f.fcArgument.UTF8String;
     /* --link-auto: a vertex, mesh or fragment function's varyings get locations as the pipeline gives them (nvg_shader);
      * without it air2nvvm refuses any varying that is not [[user(...)]]-linked ("no --link location") */
-    const char *argv[5] = { "--entry", entry, "--link-auto" };
-    int argc = 3;
+    const char *argv[7] = { "--entry", entry, "--link-auto", "--heap-index", "raw" };   /* NVGMetal's heap (as nvg_shader) */
+    int argc = 5;
     if (fc) { argv[argc++] = "--fc"; argv[argc++] = fc; }
     struct air2nvvm_out o;
     int rr = air2nvvm_translate(f.air.bytes, f.air.length, argc, argv, &o);

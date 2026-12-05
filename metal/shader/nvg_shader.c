@@ -383,7 +383,8 @@ int nvg_shader_function_info(struct nvg_shader *s, const struct nvg_shader_fn *f
     if (error) *error = NULL;
     const char *a[64]; int n = 0;
     if (fn->entry) { a[n++] = "--entry"; a[n++] = fn->entry; }
-    if (fn->argc < 0 || fn->argc > 62) { if (error) *error = dup_str("nvg_shader: too many air2nvvm options"); return NVG_SHADER_WRONG_STAGE; }
+    a[n++] = "--heap-index"; a[n++] = "raw";   /* NVGMetal's heap, as the compile above: is_null_texture needs it */
+    if (fn->argc < 0 || fn->argc > 60) { if (error) *error = dup_str("nvg_shader: too many air2nvvm options"); return NVG_SHADER_WRONG_STAGE; }
     for (int i = 0; i < fn->argc; i++) a[n++] = fn->argv[i];
     uint8_t key[32];
     struct nvg_shader_scope *sc = scope_top;
