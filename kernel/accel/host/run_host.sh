@@ -65,3 +65,7 @@ $CC $FLAGS $SAN -I "$A/kext" "$A/host/test_cache_model.c" -o "$O/test_cache_mode
 printf '#include "nvga_lock_owner.h"\n#include "nvga_cache_model.h"\nint main(void) { return 0; }\n' > "$O/cache_headers.cpp"
 ${CXX:-clang++} -std=c++17 -Wall -Wextra -Werror -Wconversion -I "$A/kext" -fsyntax-only "$O/cache_headers.cpp"
 echo "cache headers as C++: PASS"
+# A8 (docs/NVGA-A8-sala-limpia.md): the copy path's checks and pixel rules (kext/nvga_fam_pixconv.c), every half float
+# and channel value against a reference, both scan-out layouts, padding and unaligned mappings
+$CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/kext" "$A/kext/nvga_fam_pixconv.c" "$A/host/test_nvga_fam_pixconv.c" -o "$O/test_nvga_fam_pixconv"
+"$O/test_nvga_fam_pixconv"
