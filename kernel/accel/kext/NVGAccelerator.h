@@ -58,6 +58,8 @@ IOReturn present_set_property(NVGAccelerator *a, OSObject *value);
 // memory still waiting for its free is freed
 void present_stop(NVGAccelerator *a);
 void present_finish(NVGAccelerator *a);
+// P8: nvga_surf.cpp's sys_wake (a hold's or the copy engine's RM wake-up): kicks the display's worker if it sleeps for it
+void present_wake(void);
 }
 
 // The externalMethod of every user client NVGA subclasses: the family's own, unchanged, counted by selector and result.
