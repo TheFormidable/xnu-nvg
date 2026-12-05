@@ -549,7 +549,9 @@ static int att_setup(struct rcmd *x, const struct nvg_render_attachment *a, stru
     static const char *const kn[3] = { "color", "depth", "stencil" };
     struct nvg_texture *t = a->texture;
     memset(o, 0, sizeof *o);
-    if (!(t->desc.usage & NVG_TEX_USAGE_RENDER_TARGET)) REFUSE("%s attachment: the texture's usage lacks RenderTarget", kn[kind]);
+    /* usage 0 is MTLTextureUsageUnknown: any use (CoreAnimation's drawables and WindowServer's surfaces come so; the
+     * textures package made the image with every usage its format allows) */
+    if (t->desc.usage && !(t->desc.usage & NVG_TEX_USAGE_RENDER_TARGET)) REFUSE("%s attachment: the texture's usage lacks RenderTarget", kn[kind]);
     if (a->level >= t->mips) REFUSE("%s attachment: level %u of a texture with %u", kn[kind], a->level, t->mips);
     int is3d = t->desc.type == NVG_TEX_3D;
     uint32_t base = is3d ? a->depth_plane : a->slice;
