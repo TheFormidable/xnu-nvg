@@ -543,3 +543,40 @@ uint64_t NVGMTLArgsRenderStages(MTLRenderStages s)
     [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"function tables are not supported (no function pointers)")];
 }
 @end
+
+/* ==== the render encoder (package "render", NVGMTLRender.h): its draws ask every hook, both stages ================= */
+#if __has_include("NVGMTLRender.h")
+#import "NVGMTLRender.h"
+@implementation NVGMTLRenderCommandEncoder (Arguments)
+static const MTLRenderStages kBothStages = MTLRenderStageVertex | MTLRenderStageFragment;
+- (void)useResource:(id<MTLResource>)r usage:(MTLResourceUsage)usage { [self useResource:r usage:usage stages:kBothStages]; }
+- (void)useResource:(id<MTLResource>)r usage:(MTLResourceUsage)usage stages:(MTLRenderStages)stages
+{
+    NVGMTLArgsUseResource(self.nvgCommandBuffer, r, usage, NVGMTLArgsRenderStages(stages));
+}
+- (void)useResources:(const id<MTLResource> __unsafe_unretained *)r count:(NSUInteger)n usage:(MTLResourceUsage)usage
+{
+    for (NSUInteger i = 0; i < n; i++) [self useResource:r[i] usage:usage stages:kBothStages];
+}
+- (void)useResources:(const id<MTLResource> __unsafe_unretained *)r count:(NSUInteger)n usage:(MTLResourceUsage)usage
+              stages:(MTLRenderStages)stages
+{
+    for (NSUInteger i = 0; i < n; i++) [self useResource:r[i] usage:usage stages:stages];
+}
+- (void)useHeap:(id<MTLHeap>)heap { [self useHeap:heap stages:kBothStages]; }
+- (void)useHeap:(id<MTLHeap>)heap stages:(MTLRenderStages)stages
+{
+    NVGMTLArgsUseHeap(self.nvgCommandBuffer, heap, NVGMTLArgsRenderStages(stages));
+}
+- (void)useHeaps:(const id<MTLHeap> __unsafe_unretained *)h count:(NSUInteger)n { for (NSUInteger i = 0; i < n; i++) [self useHeap:h[i] stages:kBothStages]; }
+- (void)useHeaps:(const id<MTLHeap> __unsafe_unretained *)h count:(NSUInteger)n stages:(MTLRenderStages)stages
+{
+    for (NSUInteger i = 0; i < n; i++) [self useHeap:h[i] stages:stages];
+}
+- (void)executeCommandsInBuffer:(id<MTLIndirectCommandBuffer>)icb withRange:(NSRange)range
+{
+    (void)icb; (void)range;
+    [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"indirect command buffers are not supported")];
+}
+@end
+#endif
