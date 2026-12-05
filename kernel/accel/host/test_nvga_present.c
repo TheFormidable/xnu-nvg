@@ -426,9 +426,20 @@ static void test_waits_woken(void)
     CHECK(G.heads[0].q[0].state == NVGA_TX_WAITING && nvga_pres_waits_woken(&G) == 1);
 }
 
+/* P8: arming persists until changed; the record names who changed it */
+static void test_arming(void)
+{
+    struct nvga_pres_arming s; memset(&s, 0, sizeof s);
+    CHECK(nvga_pres_set_armed(&s, 1, 412, "nvga_ctl") == 1 && s.armed == 1 && s.pid == 412 && !strcmp(s.by, "nvga_ctl") && s.arms == 1);
+    CHECK(nvga_pres_set_armed(&s, 1, 900, "nvga_ctl") == 0 && s.pid == 412 && s.arms == 1);   /* already armed: kept */
+    CHECK(nvga_pres_set_armed(&s, 0, -1, "stop") == 1 && s.armed == 0 && s.pid == -1 && !strcmp(s.by, "stop") && s.disarms == 1);
+    CHECK(nvga_pres_set_armed(&s, 0, 5, "x") == 0 && s.disarms == 1);
+    CHECK(nvga_pres_set_armed(&s, 1, 7, "a-process-name-much-longer-than-thirty-two-bytes") == 1 && strlen(s.by) == sizeof s.by - 1);
+}
+
 int main(void)
 {
-    test_formats(); test_sem_arm_forwarded(); test_waits_woken(); test_alloc_and_free(); test_flips(); test_flip_wait(); test_sem_shared(); test_invalidate();
+    test_formats(); test_arming(); test_sem_arm_forwarded(); test_waits_woken(); test_alloc_and_free(); test_flips(); test_flip_wait(); test_sem_shared(); test_invalidate();
     printf("nvga present: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

@@ -376,3 +376,16 @@ int nvga_pres_waits_woken(const struct nvga *g)
     }
     return 1;
 }
+
+int nvga_pres_set_armed(struct nvga_pres_arming *s, int on, int32_t pid, const char *by)
+{
+    const uint32_t want = on ? 1u : 0u;
+    if (s->armed == want) return 0;
+    s->armed = want;
+    s->pid = pid;
+    unsigned i = 0;
+    for (; by && by[i] && i + 1 < sizeof s->by; i++) s->by[i] = by[i];
+    s->by[i] = 0;
+    if (want) s->arms++; else s->disarms++;
+    return 1;
+}

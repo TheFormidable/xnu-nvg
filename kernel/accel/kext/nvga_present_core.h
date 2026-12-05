@@ -114,6 +114,17 @@ uint32_t nvga_pres_set_rgb10a2(uint32_t fourcc);
 uint32_t nvga_pres_rgb10a2(void);
 /* P8: the FourCCs the head can scan out now (formats mask), in the order nvga_pres_format tries them; at most n. */
 uint32_t nvga_pres_fourccs(uint64_t formats, uint32_t *out, uint32_t n);
+
+/* P8: the display side's arming ({"nvga-present": true|false}, root; present_stop disarms). It stays as set until
+ * the next change: no process's exit disarms it (`nvga_ctl present on` for WindowServer's next login). */
+struct nvga_pres_arming {
+    uint32_t armed;
+    int32_t pid;          /* the last change's process; -1: the kernel (present_stop)                          */
+    char by[32];          /* its name                                                                            */
+    uint64_t arms, disarms;
+};
+/* 1 when it changed (pid and name then recorded); 0 when it already was so (the record kept). */
+int nvga_pres_set_armed(struct nvga_pres_arming *s, int on, int32_t pid, const char *by);
 /* 1 when the plane can be scanned out on that head as it is: pitch layout, exactly the mode, mapped format, pitch a
  * multiple of the head's alignment and at least width * bpp, the allocation covering pitch * height. */
 int      nvga_pres_scanout_plane(const struct nvga_plane_desc *d, const struct nvga_pres_head *hd, uint32_t *nvkms_format);
