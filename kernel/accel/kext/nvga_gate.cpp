@@ -461,6 +461,7 @@ bool NVGAccelerator::start(IOService *provider)
     IOLog("NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM %s; Metal sin armar\n",
           ptrs.version ? ptrs.version : "?");
     registerService();
+    nvgak::fbreg_start(this);   // A8 (spec 01 §3 7.10-7.13, 08 §1-§3): enableAccelerator, late framebuffer registration
     return true;
 }
 
@@ -539,6 +540,7 @@ void NVGAccelerator::stop(IOService *provider)
 {
     nvgak::perf_stop(this);   // A8: PerformanceStatistics' timers and RM client, before NVGA's own client (a4_stop)
     nvgak::rmc_stop(this);   // A8: no RMT open enters any more; the carriers are let go
+    nvgak::fbreg_stop(this);   // A8 (spec 08 §1): no more framebuffer notifications; framebuffers and machine let go
     if (publisher) {   // removeEventSource takes the work loop's gate: no timeout runs after it returns
         IOTimerEventSource *t = (IOTimerEventSource *) publisher;
         t->cancelTimeout();

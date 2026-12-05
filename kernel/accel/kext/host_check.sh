@@ -17,7 +17,7 @@ for c in nvga_fam_ctx; do   # A8: on the host stubs, as NVGAccelerator.cpp
 done
 clang -target x86_64-apple-macos13 -std=gnu11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -I "$A/kext" -I "$A/src" -I "$A/include" -c "$A/kext/nvga_present_core.c" -o "$T/nvga_present_core.o"   # A5: kernel C, no libc
 clang -target x86_64-apple-macos13 -std=gnu11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -I "$A/kext" -c "$A/kext/nvga_event_core.c" -o "$T/nvga_event_core.o"   # P5: kernel C, no libc
-for c in nvga_fam_pixconv nvga_fam_geom nvga_fam_rmc nvga_fam_perf_core; do   # A8: kernel C, no libc
+for c in nvga_fam_pixconv nvga_fam_geom nvga_fam_rmc nvga_fam_perf_core nvga_fam_fbreg_core; do   # A8: kernel C, no libc
     clang -target x86_64-apple-macos13 -std=gnu11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -I "$A/kext" -I "$A/src" -I "$A/include" -c "$A/kext/$c.c" -o "$T/$c.o"
 done
 # D-K23: only C++ symbols may be defined (no memset/memcpy/strlen/printf... that the kernel also defines)
@@ -57,6 +57,16 @@ for J in 24G517:iofam2-24G517 25G342:iofam2-25G342-kdk; do
         "${J%%:*}" > "$T/fields_${J%%:*}.c"
     clang -std=c11 -Wall -Werror -I "$A/kext" -fsyntax-only "$T/fields_${J%%:*}.c"
     clang++ -x c++ -std=c++17 -Wall -Werror -I "$A/kext" -fsyntax-only "$T/fields_${J%%:*}.c"
+    # A8 H7: IOAcceleratorFamily2's members from its code (iofam_fields_asm.py, the table's family_fields): the four
+    # macros nvga_fam_fbreg.cpp needs exist, and each row sits in its class's own part (after IOService, inside the
+    # class's size, which must be the vtable header's sizeof), with the pipe table and the count apart
+    printf '#include "gen/iofam2_%s.h"\n#include "gen/iofam2_%s_fields.h"\n#if !defined(NVGA_IOFAM_DM_FB_COUNT_OFF) || !defined(NVGA_IOFAM_DM_PIPES_OFF) || !defined(NVGA_IOFAM_DM_PIPES_N) || !defined(NVGA_IOFAM_PIPE_FB_OFF)\n#error "fbreg fields missing"\n#endif\n#define G(c, m, o, s, n, cs, t) static_assert(sizeof(c) == (cs) && (o) >= sizeof(IOService) && (o) + (s) <= sizeof(c) && (s) %% (n) == 0, #c "::" #m);\nNVGA_IOFAM_FAMILY_FIELD_ROWS(G)\nstatic_assert(NVGA_IOFAM_DM_PIPES_OFF + 8 * NVGA_IOFAM_DM_PIPES_N <= NVGA_IOFAM_DM_FB_COUNT_OFF || NVGA_IOFAM_DM_FB_COUNT_OFF + 4 <= NVGA_IOFAM_DM_PIPES_OFF, "pipe table and count overlap");\n' \
+        "${J%%:*}" "${J%%:*}" > "$T/famfields_${J%%:*}.cpp"
+    clang++ -std=c++17 -DNVGA_HOST_STUBS=1 -Wall -Werror -Wno-inconsistent-missing-override -Wno-overloaded-virtual \
+        -I "$A/kext" -fsyntax-only "$T/famfields_${J%%:*}.cpp"
+done
+for B in 24G517 25G342; do
+    echo "A8 H7 family fields $B: $(grep '^#define NVGA_IOFAM_\(DM\|PIPE\)_' "$A/kext/gen/iofam2_${B}_fields.h" | awk '{printf "%s=%s ", $2, $3}')"
 done
 python3 -I "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-24G517.json" "$A/kext/gen/iofam2_24G517.h" | tail -n 1
 echo "A7 KDK tables and headers: PASS"

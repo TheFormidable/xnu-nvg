@@ -5,7 +5,9 @@
 NVGA-A7: the data members of the layer's roots (OSObject .. IOUserClient from the kernel, IOAccelerator from
 IOGraphicsFamily) as the DWARF of one build's Kernel Debug Kit lays them out (kdk_contract.py: kernel.dSYM,
 IOGraphicsFamily.kext.dSYM). IOAcceleratorFamily2 ships no dSYM, so its classes have no rows here: the family layer
-keeps them opaque, with only their sizes (iofam2_<build>.h).
+keeps them opaque, with only their sizes (iofam2_<build>.h). The few of its data members that NVGA reads, recovered from
+the family's machine code by iofam_fields_asm.py (the table's 'family_fields'), come at the end, as the macros their
+users expect (MACROS below); each one is checked against its class's size here.
 
 Plain constants only (no class, no sizeof): the header compiles in host and SDK mode alike and can be included next to
 iofam2_<build>.h or alone. check_fields_sdk.py compares the same rows with the layout the SDK's headers give.
@@ -13,6 +15,13 @@ iofam2_<build>.h or alone. check_fields_sdk.py compares the same rows with the l
 import json, sys
 
 ORDER = ['OSMetaClassBase', 'OSObject', 'IORegistryEntry', 'IOService', 'IOUserClient', 'IOAccelerator']
+
+# family_fields (class, name) -> (macro of its offset, macro of its element count or None): nvga_fam_fbreg.cpp's names
+MACROS = {
+    ('IOAccelDisplayMachine', 'framebuffer_count'): ('NVGA_IOFAM_DM_FB_COUNT_OFF', None),
+    ('IOAccelDisplayMachine', 'display_pipes'): ('NVGA_IOFAM_DM_PIPES_OFF', 'NVGA_IOFAM_DM_PIPES_N'),
+    ('IOAccelDisplayPipe', 'framebuffer'): ('NVGA_IOFAM_PIPE_FB_OFF', None),
+}
 
 
 def ident(name):
@@ -34,7 +43,8 @@ def main():
     w('// SPDX-License-Identifier: Apache-2.0')
     w('// Data members of the family layer\'s roots on macOS %s, from the DWARF of its Kernel Debug Kit' % b)
     w('// (%s sha256 %s...).' % (t.get('kdk_dmg', '?'), t.get('kdk_dmg_sha256', '?')[:16]))
-    w('// IOAcceleratorFamily2 has no dSYM in the KDK: its classes are opaque (sizes only).')
+    w('// IOAcceleratorFamily2 has no dSYM in the KDK: its classes are opaque (sizes only)%s.' % (
+        ', but for the members at the end' if 'family_fields' in t else ''))
     w('#pragma once')
     w('#define NVGA_IOFAM_FIELDS_BUILD "%s"' % b)
     w('')
@@ -64,6 +74,34 @@ def main():
         for f in roots[r].get('fields', []):
             if f['name'] != '<base>' and 'bit_size' not in f and not f['name'].startswith('_vptr'):
                 w('#define NVGA_IOFAM_OFF_%s_%s %#x' % (r, ident(f['name']), f['offset']))
+    ff = t.get('family_fields')
+    if ff:
+        sizes = t['sizes_all']
+        w('')
+        w('// IOAcceleratorFamily2: data members recovered from its code by tools/iofam_fields_asm.py (%s of the' % (
+            ff['disassembler'].split()[0]))
+        w('// KDK\'s binary, sha256 %s...). Each one is used the same way by at least two of its methods; the' % (
+            ff['binary_sha256'][:16]))
+        w('// table\'s family_fields lists them, function and address. Names are NVGA\'s: there is no DWARF for them.')
+        w('// X(class, member, byte offset, byte size, element count (1 unless an array), class size, element type)')
+        w('#define NVGA_IOFAM_FAMILY_FIELD_ROWS(X) \\')
+        rows, defs = [], []
+        for f in ff['fields']:
+            off, size, n = int(f['offset'], 16), f['size'], f.get('count', 1)
+            csize = int(sizes[f['class']], 16)
+            if off + size > csize or size % n or off % (size // n):
+                raise SystemExit('%s.%s at %#x (%d bytes) does not fit %s (%#x)' % (
+                    f['class'], f['name'], off, size, f['class'], csize))
+            rows.append('    X(%s, %s, %#x, %#x, %d, %#x, "%s")' % (f['class'], f['name'], off, size, n, csize,
+                                                                   f['type']))
+            m = MACROS.get((f['class'], f['name']))
+            if m:
+                defs.append('#define %s %#x   // %s::%s' % (m[0], off, f['class'], f['name']))
+                if m[1]:
+                    defs.append('#define %s %d' % (m[1], n))
+        w(' \\\n'.join(rows))
+        w('')
+        o.extend(defs)
     text = '\n'.join(o) + '\n'
     open(sys.argv[2], 'w').write(text)
     print('%s: %d lines, %d field rows' % (sys.argv[2], text.count('\n'), len(rows)))

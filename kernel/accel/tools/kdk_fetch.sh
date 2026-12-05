@@ -8,7 +8,8 @@
 # BUILD is one of the builds below. WORKDIR must not exist yet: the download and everything unpacked from it (Apple's
 # binaries, untrusted data) go there and nowhere else; nothing in it is executed. OUT_DIR (default: WORKDIR/out) gets
 #   iofam2-BUILD.json, iofam2_BUILD.h and iofam2_BUILD_fields.h.
-# Needs curl, sha256sum, 7z (p7zip: the HFS+ image and the xar package), cpio, python3, c++filt and llvm-dwarfdump.
+# Needs curl, sha256sum, 7z (p7zip: the HFS+ image and the xar package), cpio, python3, c++filt, llvm-dwarfdump and
+# llvm-objdump (iofam_fields_asm.py: the family's data members that NVGA reads, A8 §11 H7).
 # Nothing from a KDK goes into git.
 set -eu
 A=$(cd "$(dirname "$0")/.." && pwd)
@@ -34,6 +35,9 @@ PKG=$(find "$W/dmg" -name KernelDebugKit.pkg -type f | head -n 1)
 python3 -I "$A/tools/kdk_pbzx.py" "$W/pkg/KDK.pkg/Payload" "$W/KDK.cpio"
 (cd "$W/KDK" && cpio -idm --no-absolute-filenames --quiet < "$W/KDK.cpio")
 python3 -I "$A/tools/kdk_contract.py" "$W/KDK" "$B" "$O/iofam2-$B.json" --dmg "$W/dl/$DMG"
+python3 -I "$A/tools/iofam_fields_asm.py" \
+    "$W/KDK/System/Library/Extensions/IOAcceleratorFamily2.kext/Contents/MacOS/IOAcceleratorFamily2" \
+    "$O/iofam2-$B.json" --write | tail -n 1
 python3 -I "$A/tools/gen_family_headers.py" "$O/iofam2-$B.json" "$O/iofam2_$B.h"
 python3 -I "$A/tools/gen_fields_header.py" "$O/iofam2-$B.json" "$O/iofam2_${B}_fields.h"
 python3 -I "$A/tools/check_vtable_obj.py" "$O/iofam2-$B.json" "$O/iofam2_$B.h" | tail -n 1
