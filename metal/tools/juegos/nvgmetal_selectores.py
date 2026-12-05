@@ -40,7 +40,7 @@ def prop_selectors(decl):
 
 # un método que solo rechaza (motivo + nil/NO) sin llamar a nvg-core ni delegar en otro método propio
 REFUSE = re.compile(r'refuse|NVGMTLError|not supported|not offered|unsupported', re.I)
-WORK = re.compile(r'\bnvg_\w+\s*\(|NVGMTLMake|\[\s*self\s+(?!refuse)\w+:|\[\s*super\b|objc_msgSendSuper|alloc\]')
+WORK = re.compile(r'\bnvg_\w+\s*\(|NVGMTLMake|\[\s*self\s+(?!refuse|failEncoding|fail)\w+:|\[\s*super\b|objc_msgSendSuper|alloc\]')
 
 classes = {}   # name -> {super, protocols, selectors:set, refuses:set, files:set}
 def cls(n):
