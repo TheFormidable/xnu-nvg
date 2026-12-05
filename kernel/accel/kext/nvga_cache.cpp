@@ -68,6 +68,7 @@ nvga_ret_t NVGAccelerator::acceleratorWillUnlock(char const *who, int line)   //
     return IOGraphicsAccelerator2::acceleratorWillUnlock(who, line);
 }
 
+bool nvgak::fam_held() { return nvga_owner_held(&g_owner, self_thread()) != 0; }
 void nvgak::owner_pin() { nvga_owner_pin(&g_owner, self_thread()); }
 void nvgak::owner_unpin() { nvga_owner_unpin(&g_owner, self_thread()); }
 

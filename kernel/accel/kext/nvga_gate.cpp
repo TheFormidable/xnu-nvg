@@ -338,6 +338,7 @@ static void nvga_publish(OSObject *owner, IOTimerEventSource *timer)
         nvga_publish_wsurf(a, w);
         g_wsurf_published = ws;
     }
+    nvgak::ev_publish(a);   // P5: "nvga-events"
     if (timer)
         timer->setTimeoutMS(2000);
 }
@@ -529,6 +530,7 @@ void NVGAccelerator::stop(IOService *provider)
         publisher = nullptr;
         publisher_loop = nullptr;
     }
+    nvgak::ev_stop(this);          // P5: the event pump stopped, mirrors and family mappings given back to the RM
     nvgak::present_stop(this);     // A5: heads back to the framebuffer's own buffer, display work loop stopped
     nvgak::a4_stop(this);   // under the family's lock, which the family's stop may take down
     nvgak::present_finish(this);   // A5: the NVKMS memory a4_stop's frees left waiting
