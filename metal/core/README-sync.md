@@ -9,11 +9,14 @@ devuelve `nil` con el motivo en el log, o deja el command buffer en `MTLCommandB
 
 | Metal | Cómo |
 |---|---|
-| `MTLEvent`, `MTLSharedEvent` | Un semáforo timeline de Vulkan por evento (`nvg_event`). El compartido se crea exportable (`OPAQUE_FD`) si el ICD lo permite. |
+| `MTLEvent` | Un semáforo timeline de Vulkan por evento (`nvg_event`), solo GPU. |
+| `MTLSharedEvent` | El de Apple: `newSharedEvent`, `newSharedEventWithHandle:` y `newSharedEventWithMachPort:` son los de Metal.framework (`_MTLSharedEvent`, subclase de `IOSurfaceSharedEvent`: objeto del kernel de IOSurfaceRoot, no de la GPU). Handles, puertos Mach, `signaledValue`, `waitUntilSignaledValue`, listeners y el paso entre procesos funcionan como en cualquier Mac. Señal y espera en GPU: puente por el host (ver abajo). |
 | `encodeWaitForEvent` / `encodeSignalEvent` | En cualquier punto del command buffer. Una espera tras comandos (o tras una señal) abre una «parte» nueva: cada parte es un `VkSubmitInfo2` del mismo `vkQueueSubmit2`. Lo anterior a la espera corre aunque la espera no se cumpla. |
 | Espera antes de señal (otra cola, el host, otro proceso) | Una parte solo se envía si su espera ya está entregada (señal enviada a la cola o hecha por el host) o cumplida. Si no, esa parte y lo que viene detrás en su cola lógica quedan retenidos; las demás colas siguen. Nunca se bloquea el `VkQueue` ni hay deadlock de «esperar antes de señalar». |
 | Valor creciente de Metal | Una señal (GPU o host) no mayor que el valor actual no cambia nada (documentación de Apple). Vulkan exige señales crecientes: las de GPU no crecientes se omiten y una señal de host con señales GPU pendientes va por la cola. |
-| `signaledValue` (get/set), `waitUntilSignaledValue:timeoutMS:` | `vkGetSemaphoreCounterValue`, `vkSignalSemaphore` (o por la cola, ver arriba) y `vkWaitSemaphores`. |
+| `encodeSignalEvent` / `encodeWaitForEvent` sobre un evento compartido (de Apple, de este u otro dispositivo o proceso) | Puente por el host, sin suponer nada. Señal: un timeline propio que el command buffer señala en ese punto; cuando el vigía de la cola ve que llegó, llama a `setSignaledValue:`. Espera: un timeline propio que el command buffer espera (retenido sin parar otras colas); lo señala el listener del evento al alcanzar el valor (si ya lo tiene, no se espera). Coste: la latencia del vigía y del listener, no una espera en la GPU. |
+| `commitAndWaitUntilSubmitted` (SPI que usa SkyLight) | `commit` y vuelve cuando el hilo de envío tiene el command buffer (su sitio en la cola queda fijo); uno retenido por una espera cuenta como enviado, como cuando lo retiene el kernel de Apple. |
+| `signaledValue` (get/set), `waitUntilSignaledValue:timeoutMS:` del núcleo (`nvg_event`) | `vkGetSemaphoreCounterValue`, `vkSignalSemaphore` (o por la cola, ver arriba) y `vkWaitSemaphores`. |
 | `notifyListener:atValue:block:` | Un hilo vigía por cola física con `vkWaitSemaphores` ANY sobre los valores pedidos más un semáforo propio para despertarlo; sin sondeo. El bloque va a la `dispatchQueue` del listener. Con el dispositivo perdido o destruido no se llama (como Metal). |
 | Timeline importado de otro proceso | `nvg_event_import_fd`: las esperas sobre él se resuelven por contador con el mismo vigía. |
 | `MTLFence` (`updateFence` / `waitForFence`) | Barrera de memoria en la espera, desde las etapas que actualizaron la fence (todas si no se vio actualización) hasta las del encoder que espera. Correcto porque todas las colas lógicas van en orden por una sola `VkQueue`. Vale también con recursos untracked y heaps. Render: `nvg_fence_barrier` + `nvg_render_stages` (paquete de render). |
@@ -33,16 +36,14 @@ punto medio de dos lecturas y la desviación crece en consecuencia. Se recalibra
 
 ## Qué rechaza (visiblemente)
 
-- `newSharedEventHandle` y `newSharedEventWithHandle:` devuelven `nil` con el motivo en el log. El núcleo exporta e
-  importa la carga del evento como fd, pero `MTLSharedEventHandle` es una clase de Apple con codificación privada (un
-  puerto Mach por XPC) y el paso del fd entre procesos tiene que ir por el kernel (`metal/docs/04` §4.5). Ambas cosas
-  están abiertas.
+- Un `MTLEvent` (no compartido) de otro dispositivo: no tiene lado CPU por el que hacer el puente, así que el command
+  buffer acaba en error con el motivo.
 - Muestreo de contadores en límites de draw y de stage: `supportsCounterSampling` dice NO hasta que el paquete de render
   los conecte (`nvg_cmd_reset_counter` antes de la pasada + `nvg_cmd_write_counter` dentro).
 - Información por encoder de `MTLCommandBufferErrorOptionEncoderExecutionStatus`: no se ofrece (la opción se guarda
   pero el `userInfo` del error no lleva estados por encoder).
 - `resolveCounterRange:` de un sample buffer `Private` (como Metal: solo en GPU).
-- Un evento, fence o sample buffer de otro dispositivo o clase: el command buffer acaba en error con el motivo.
+- Una fence o un sample buffer de otro dispositivo o clase: el command buffer acaba en error con el motivo.
 
 ## Pruebas
 
@@ -68,8 +69,27 @@ punto medio de dos lecturas y la desviación crece en consecuencia. Se recalibra
   da las queries por no disponibles) y en uno posterior (sin `WAIT`), y resolve en CPU: los tres coinciden; las
   ranuras no muestreadas quedan en `MTLCounterErrorValue`.
 
+## Sincronización con WindowServer (D6)
+
+Censo del 05-dic (25G342, solo CPU, `~/nullmoth-claude/k1/d6-sync-census/` en el Mac):
+- La sincronización de GPU entre una app y el compositor va por eventos compartidos del kernel de IOSurface atados a
+  cada superficie. CoreAnimation los añade con `CAMetalDrawable signalOnCommandQueue:` → `CASurfaceAppendSharedEvent`
+  → `IOSurfaceAppendTransaction`. SkyLight (`MetalContext::discover_shared_event`) los encuentra con
+  `IOSurfaceQueryTransactionList` → `newSharedEventWithMachPort:`, codifica `encodeWaitForEvent:value:` antes de leer la
+  superficie y `encodeSignalEvent:value:` al terminar. `MetalContext::Flush` usa además `setSignaledValue:`,
+  `commitAndWaitUntilSubmitted`, `waitUntilScheduled` y `addCompletedHandler:`.
+- `CAFence` / fence ports son otra cosa: sincronizan transacciones de CoreAnimation en CPU (puertos Mach, MIG), sin GPU.
+- `MTLIOAccelDevice` solo implementa `newEvent`, `newEventWithOptions:`, `newFence` y `releaseFenceIndex:`; los
+  `newSharedEvent*` son de `_MTLDevice` y no tocan el acelerador. En el kernel de Apple, la señal y la espera de GPU
+  van como opcodes del command buffer del kernel (señal 4, espera 5, con timeout 11).
+- NVGMetal: eventos compartidos de Apple + puente por el host (arriba) + `commitAndWaitUntilSubmitted`. Las IOSurface
+  siguen protegidas además por los holds de NVGA (paquete de presentación): un lector no ve un cuadro a medias aunque
+  la app no use eventos.
+
 ## Falta validar en GPU
 
+- El puente de eventos compartidos y `commitAndWaitUntilSubmitted` (sonda `nvgmetal_sync`, sección apple) y luego con
+  WindowServer en F4.
 - Qué dominio de host da el ICD en macOS para la calibración y si coincide con `mach_absolute_time` (si no, la
   desviación de `GPUStartTime` será la de la ventana de lectura).
 - Que el ICD exporte el timeline con `OPAQUE_FD` en el runtime invitado y qué objeto RM es (también lo necesita

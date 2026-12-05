@@ -292,19 +292,18 @@
    "requires": [
     "timelineSemaphore"
    ],
-   "test": "metaltest:shared_event",
+   "test": "metaltest:shared_event, nvgmetal_sync",
    "state": "pending",
-   "reference": "fork proprietary: PASS"
+   "reference": "fork proprietary: PASS. NVGMetal (D6): the event is Apple's (_MTLSharedEvent = IOSurfaceSharedEvent, a kernel object of IOSurfaceRoot, made by Metal.framework); GPU signal/wait bridged through the host with NVGMetal's own timelines. NVGMetal's earlier Vulkan-only shared event passed 37/37 on the RTX 5050 (13th K1); the bridge awaits its GPU run"
   },
   {
    "metal": "newSharedEventHandle (cross process)",
    "requires": [
-    "VK_KHR_external_semaphore_fd",
-    "rmt:object_share"
+    "timelineSemaphore"
    ],
-   "test": "pending",
-   "state": "off",
-   "reference": "VK_KHR_external_semaphore_fd announced; RMT has no cross-process share yet (docs/04 §4.5)"
+   "test": "nvgmetal_sync (handle round trip in process), WindowServer F4",
+   "state": "pending",
+   "reference": "D6 census (25G342): handles carry the IOSurfaceSharedEvent's Mach port (NSXPCCoder keys Port, Label); Metal.framework's own newSharedEventHandle / newSharedEventWithHandle: / newSharedEventWithMachPort:, no RM object crosses processes; CoreAnimation attaches the events to IOSurfaces (IOSurfaceAppendTransaction) and SkyLight waits on and signals them on the compositor's command buffers"
   },
   {
    "metal": "MTLFXSpatialScaler",
