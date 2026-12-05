@@ -825,6 +825,12 @@ int nvg_texture_import_requirements(struct nvg_device *d, const struct nvg_textu
     return 0;
 }
 
+int nvg_texture_drm_modifier(struct nvg_device *d)
+{
+    struct tdev *td = nvg_tex_dev(d);
+    return td ? td->drm_modifier : -1;
+}
+
 /* ---- CPU access ---------------------------------------------------------------------------------------------------- */
 /* the bytes of a region in the texture's format: rows of blocks, block rows, depth */
 static int region_ok(const struct nvg_texture *t, uint32_t mip, uint32_t slice, const uint32_t o[3], const uint32_t s[3],
