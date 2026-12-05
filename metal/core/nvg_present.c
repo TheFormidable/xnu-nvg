@@ -1,0 +1,440 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvg-core presentation (nvg_present.h): IOSurface textures over NVGA's video memory and the write holds. */
+#define _POSIX_C_SOURCE 200809L
+#include "nvg_present.h"
+#include "nvg_device_internal.h"
+#include "../fork-own/nvmtl_fence.h"
+#include "../fork-own/nvmtl_plane_alias.h"
+#include <stdarg.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int nvg_present_format(uint32_t mtl, uint32_t *vk, uint32_t *bytes, uint32_t *block_w, uint32_t *block_h, const char **name);
+
+/* ---- the device's presentation state (slot NVG_EXT_PRESENT) ------------------------------------------------------- */
+struct present_dev {
+    atomic_int refs;                   /* the device, and every command buffer whose holds are still out */
+    pthread_mutex_t mu;                /* everything below */
+    int attached;
+    struct nvg_present_kernel k;
+    struct nvg_surface_texture *list;
+    struct nvg_present_stats st;
+    uint32_t logged;                   /* kinds of refusal already logged (one line each) */
+};
+
+static void pd_unref(struct present_dev *pd)
+{
+    if (atomic_fetch_sub(&pd->refs, 1) != 1) return;
+    pthread_mutex_destroy(&pd->mu);
+    free(pd);
+}
+static void *pd_make(struct nvg_device *d)
+{
+    (void)d;
+    struct present_dev *pd = calloc(1, sizeof *pd);
+    if (!pd) return NULL;
+    atomic_init(&pd->refs, 1);
+    pthread_mutex_init(&pd->mu, NULL);
+    return pd;
+}
+static void pd_destroy(struct nvg_device *d, void *p)
+{
+    struct present_dev *pd = p;
+    /* textures the frontal never destroyed: their images and memory go with the device (the GPU is idle) */
+    while (pd->list) nvg_present_texture_destroy(d, pd->list);
+    pd_unref(pd);
+}
+static struct present_dev *pd_of(struct nvg_device *d, int make) { return nvg_dev_ext(d, NVG_EXT_PRESENT, make ? pd_make : NULL, pd_destroy); }
+
+enum { LOG_IMPORT = 1, LOG_OPEN = 2, LOG_DIRTY = 4, LOG_MOVED = 8, LOG_RELEASE = 16, LOG_STATE = 32 };
+/* one line per kind of refusal, so a frame loop that keeps failing does not flood the log */
+static void say_once(struct present_dev *pd, uint32_t kind, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+static void say_once(struct present_dev *pd, uint32_t kind, const char *fmt, ...)
+{
+    int first;
+    pthread_mutex_lock(&pd->mu);
+    first = !(pd->logged & kind); pd->logged |= kind;
+    pthread_mutex_unlock(&pd->mu);
+    if (!first || !pd->k.log) return;
+    char t[256];
+    va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
+    pd->k.log(pd->k.ctx, t);
+}
+
+int nvg_present_attach(struct nvg_device *d, const struct nvg_present_kernel *k)
+{
+    struct present_dev *pd = pd_of(d, 1);
+    if (!pd || !k || !k->vram_fd || !k->vram_fd_close || !k->surf_state || !k->surf_dirty || !k->hold) return -1;
+    pthread_mutex_lock(&pd->mu);
+    int rc = 0;
+    if (pd->attached && memcmp(&pd->k, k, sizeof *k)) rc = -1;
+    else { pd->k = *k; pd->attached = 1; }
+    pthread_mutex_unlock(&pd->mu);
+    return rc;
+}
+
+struct nvg_present_stats nvg_present_stats(struct nvg_device *d)
+{
+    struct nvg_present_stats s = { 0 };
+    struct present_dev *pd = pd_of(d, 0);
+    if (!pd) return s;
+    pthread_mutex_lock(&pd->mu); s = pd->st; pthread_mutex_unlock(&pd->mu);
+    return s;
+}
+
+/* ---- the rules ------------------------------------------------------------------------------------------------------ */
+int nvg_present_check(const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p, char *why, size_t why_len)
+{
+    uint32_t vk = 0, bytes = 0, bw = 0, bh = 0;
+    const char *name = NULL;
+    if (!desc || !p) { nvg_say(why, why_len, "no descriptor or no plane"); return -1; }
+    if (!p->surface) { nvg_say(why, why_len, "IOSurface without an ID"); return -1; }
+    const uint32_t planes = p->planes ? p->planes : 1;
+    if (planes > 2) { nvg_say(why, why_len, "IOSurface with %u planes: only one or two planes are placed in video memory", planes); return -1; }
+    if (p->plane >= planes) { nvg_say(why, why_len, "plane %u of an IOSurface with %u plane(s)", p->plane, planes); return -1; }
+    if (desc->type != NVG_TEX_2D) { nvg_say(why, why_len, "an IOSurface texture must be MTLTextureType2D (got %u)", desc->type); return -1; }
+    if (desc->mip_levels > 1 || desc->array_length > 1 || desc->sample_count > 1 || desc->depth > 1) {
+        nvg_say(why, why_len, "an IOSurface texture has one mip level, one slice, one sample and depth 1"); return -1;
+    }
+    if (desc->storage > NVG_STORAGE_PRIVATE) { nvg_say(why, why_len, "an IOSurface texture cannot be memoryless"); return -1; }
+    if (nvg_present_format(desc->pixel_format, &vk, &bytes, &bw, &bh, &name)) {
+        nvg_say(why, why_len, "unknown pixel format %u", desc->pixel_format); return -1;
+    }
+    if (!vk || bw != 1 || bh != 1) { nvg_say(why, why_len, "pixel format %s cannot be placed on an IOSurface plane", name); return -1; }
+    if (!desc->width || !desc->height) { nvg_say(why, why_len, "a texture of size %ux%u", desc->width, desc->height); return -1; }
+    /* the fork's rules of what the texture header expresses (metal/fork-own/nvmtl_plane_alias.h), unchanged */
+    nvmtl_pa_surface s = { .alloc = p->alloc, .planes = planes };
+    s.p[0] = (nvmtl_pa_plane){ p->offset, p->bytes_per_row, p->width, p->height, p->bytes_per_element,
+                               p->element_w ? p->element_w : 1, p->element_h ? p->element_h : 1 };
+    int r;
+    if (planes == 2) {
+        /* a two-plane surface is in video memory as a whole, and its texture is exactly its plane (the fork's rule) */
+        s.p[1] = (nvmtl_pa_plane){ p->other_offset, p->other_bytes_per_row, p->other_width, p->other_height,
+                                   p->other_bytes_per_element, 1, 1 };
+        if (p->plane == 1) { nvmtl_pa_plane t = s.p[0]; s.p[0] = s.p[1]; s.p[1] = t; }
+        r = nvmtl_pa_eligible(&s, p->plane, desc->width, desc->height, bytes);
+    } else {
+        r = nvmtl_pa_plane_ok(&s.p[0], s.alloc);
+        if (!r && bytes != s.p[0].bpe) r = NVMTL_PA_FORMAT;
+        if (!r && (desc->width > s.p[0].w || desc->height > s.p[0].h)) r = NVMTL_PA_SIZE;
+    }
+    if (r) {
+        nvg_say(why, why_len, "IOSurface %u plane %u (%ux%u, %u bytes a row, %u per element) for %s %ux%u: %s", p->surface,
+                p->plane, p->width, p->height, p->bytes_per_row, p->bytes_per_element, name, desc->width, desc->height,
+                nvmtl_pa_reason(r));
+        return -1;
+    }
+    return 0;
+}
+
+/* ---- import --------------------------------------------------------------------------------------------------------- */
+int nvg_present_import_fd(struct nvg_device *d, int fd, uint64_t size, uint32_t memory_type, VkDeviceMemory *out)
+{
+    if (fd < 0 || !size || !out) return VK_ERROR_INVALID_EXTERNAL_HANDLE;
+    if (!d->caps.external_memory_fd) return VK_ERROR_EXTENSION_NOT_PRESENT;
+    VkImportMemoryFdInfoKHR imp = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT, fd };
+    VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &imp, size, memory_type };
+    *out = VK_NULL_HANDLE;
+    return d->vk.AllocateMemory(d->dev, &ai, NULL, out);
+}
+
+static VkImageUsageFlags usage_of(uint32_t u)
+{
+    VkImageUsageFlags v = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    if (u & NVG_TEX_USAGE_READ) v |= VK_IMAGE_USAGE_SAMPLED_BIT;
+    if (u & NVG_TEX_USAGE_WRITE) v |= VK_IMAGE_USAGE_STORAGE_BIT;
+    if (u & NVG_TEX_USAGE_RENDER_TARGET) v |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    return v;
+}
+
+int nvg_present_import_shape(struct nvg_device *d, const struct nvg_texture_desc *desc, uint32_t row_bytes,
+                             uint64_t *alloc_size, uint32_t *memory_type, char *why, size_t why_len)
+{
+    uint32_t vk = 0, bytes = 0, bw = 0, bh = 0;
+    const char *name = NULL;
+    if (nvg_present_format(desc->pixel_format, &vk, &bytes, &bw, &bh, &name) || !vk) {
+        nvg_say(why, why_len, "pixel format %u cannot be placed on an IOSurface plane", desc->pixel_format); return -1;
+    }
+    PFN_vkGetPhysicalDeviceImageFormatProperties2 ifp =
+        (PFN_vkGetPhysicalDeviceImageFormatProperties2)nvg_device_gdpa(d)(VK_NULL_HANDLE, "vkGetPhysicalDeviceImageFormatProperties2");
+    PFN_vkGetDeviceImageMemoryRequirements dir = (PFN_vkGetDeviceImageMemoryRequirements)nvg_dev_proc(d, "vkGetDeviceImageMemoryRequirements");
+    if (!dir) { nvg_say(why, why_len, "the driver has no vkGetDeviceImageMemoryRequirements"); return -1; }
+    const VkImageUsageFlags usage = usage_of(desc->usage);
+    /* the driver says whether a LINEAR image of this format and use can be imported from an opaque fd */
+    if (ifp) {
+        VkPhysicalDeviceExternalImageFormatInfo ei = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO, NULL,
+                                                       VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
+        VkPhysicalDeviceImageFormatInfo2 fi = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2, &ei, (VkFormat)vk,
+                                                VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_LINEAR, usage, 0 };
+        VkExternalImageFormatProperties ep;
+        VkImageFormatProperties2 fp;
+        memset(&ep, 0, sizeof ep); memset(&fp, 0, sizeof fp);
+        ep.sType = VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES;
+        fp.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2; fp.pNext = &ep;
+        VkResult r = ifp(nvg_device_physical(d), &fi, &fp);
+        if (r) { nvg_say(why, why_len, "the driver has no LINEAR %s image with this use for an opaque fd (%d)", name, r); return -1; }
+        if (!(ep.externalMemoryProperties.externalMemoryFeatures & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT)) {
+            nvg_say(why, why_len, "the driver cannot import a LINEAR %s image from an opaque fd", name); return -1;
+        }
+        if (desc->width > fp.imageFormatProperties.maxExtent.width || desc->height > fp.imageFormatProperties.maxExtent.height) {
+            nvg_say(why, why_len, "LINEAR %s images go up to %ux%u", name, fp.imageFormatProperties.maxExtent.width,
+                    fp.imageFormatProperties.maxExtent.height);
+            return -1;
+        }
+    }
+    (void)row_bytes;   /* the texture package places the rows at row_bytes exactly or refuses; the size follows below */
+    VkExternalMemoryImageCreateInfo em = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
+    VkImageCreateInfo ci = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, &em, 0, VK_IMAGE_TYPE_2D, (VkFormat)vk,
+                             { desc->width, desc->height, 1 }, 1, 1, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_LINEAR, usage,
+                             VK_SHARING_MODE_EXCLUSIVE, 0, NULL, VK_IMAGE_LAYOUT_UNDEFINED };
+    VkDeviceImageMemoryRequirements q = { VK_STRUCTURE_TYPE_DEVICE_IMAGE_MEMORY_REQUIREMENTS, NULL, &ci, 0 };
+    VkMemoryRequirements2 mr = { VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2, NULL, { 0, 0, 0 } };
+    dir(d->dev, &q, &mr);
+    if (!mr.memoryRequirements.size || !mr.memoryRequirements.memoryTypeBits) {
+        nvg_say(why, why_len, "the driver gave no memory requirements for a LINEAR %s %ux%u", name, desc->width, desc->height);
+        return -1;
+    }
+    int t = nvg_dev_pick_type(d, mr.memoryRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, 0);
+    if (t < 0) { nvg_say(why, why_len, "no device-local memory type for a LINEAR %s image", name); return -1; }
+    *alloc_size = mr.memoryRequirements.size;
+    *memory_type = (uint32_t)t;
+    return 0;
+}
+
+/* Until the textures package is merged, this weak definition refuses (it is replaced by nvg_texture.c's). */
+__attribute__((weak)) int nvg_texture_create_on_memory_ex(struct nvg_device *d, const struct nvg_texture_desc *desc,
+                                                          VkDeviceMemory memory, uint64_t offset, uint64_t row_bytes,
+                                                          VkExternalMemoryHandleTypeFlags handle_types, struct nvg_texture **out,
+                                                          char *why, size_t why_len)
+{
+    (void)d; (void)desc; (void)memory; (void)offset; (void)row_bytes; (void)handle_types; (void)out;
+    nvg_say(why, why_len, "textures are not in this build (the textures package is not merged)");
+    return -1;
+}
+
+/* ---- IOSurface textures --------------------------------------------------------------------------------------------- */
+int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p,
+                               struct nvg_surface_texture **out, char *why, size_t why_len)
+{
+    *out = NULL;
+    struct present_dev *pd = pd_of(d, 1);
+    if (!pd) { nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    pthread_mutex_lock(&pd->mu);
+    const int attached = pd->attached;
+    const struct nvg_present_kernel k = pd->k;
+    pthread_mutex_unlock(&pd->mu);
+    if (!attached) { nvg_say(why, why_len, "no NVGAccelerator: IOSurface video memory is reached only through it"); return -1; }
+    if (!d->caps.external_memory_fd) { nvg_say(why, why_len, "the driver lacks VK_KHR_external_memory_fd"); return -1; }
+    if (nvg_present_check(desc, p, why, why_len)) return -1;
+    uint64_t alloc = 0; uint32_t type = 0;
+    if (nvg_present_import_shape(d, desc, p->bytes_per_row, &alloc, &type, why, why_len)) return -1;
+    const uint64_t bytes = (uint64_t)p->bytes_per_row * p->height;
+    int fd = -1;
+    int e = k.vram_fd(k.ctx, p->surface, p->plane, bytes, alloc, type, &fd);
+    if (e || fd < 0) {
+        pthread_mutex_lock(&pd->mu); pd->st.import_refused++; pthread_mutex_unlock(&pd->mu);
+        nvg_say(why, why_len, "IOSurface %u plane %u: no descriptor for its video memory (errno %d)", p->surface, p->plane, e);
+        return -1;
+    }
+    VkDeviceMemory mem = VK_NULL_HANDLE;
+    VkResult r = (VkResult)nvg_present_import_fd(d, fd, alloc, type, &mem);
+    if (r) {
+        k.vram_fd_close(k.ctx, fd);
+        /* the grant happens inside the import: NVGA's view of the plane says why it was refused, when it has one */
+        struct nvga_surf_state s = { .surface = p->surface, .plane = p->plane };
+        const int se = k.surf_state(k.ctx, &s);
+        pthread_mutex_lock(&pd->mu); pd->st.import_refused++; if (!se && s.status) pd->st.last_status = s.status; pthread_mutex_unlock(&pd->mu);
+        nvg_say(why, why_len, "IOSurface %u plane %u: the driver refused the import of its video memory (%d; NVGA status 0x%x)",
+                p->surface, p->plane, r, se ? 0u : s.status);
+        return r;
+    }
+    struct nvg_texture *t = NULL;
+    int tr = nvg_texture_create_on_memory_ex(d, desc, mem, 0, p->bytes_per_row, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT,
+                                             &t, why, why_len);
+    if (tr || !t) { d->vk.FreeMemory(d->dev, mem, NULL); return tr ? tr : -1; }
+    struct nvg_surface_texture *st = calloc(1, sizeof *st);
+    if (!st) { nvg_texture_destroy(d, t); d->vk.FreeMemory(d->dev, mem, NULL); nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    st->tex = t; st->memory = mem; st->surface = p->surface; st->plane = p->plane; st->bytes = bytes;
+    /* the name of the video memory now: a later DIRTY that names it says MOVED once NVGA moved the plane */
+    struct nvga_surf_state s = { .surface = p->surface, .plane = p->plane };
+    if (!k.surf_state(k.ctx, &s) && s.status == NVGA_ST_OK) st->block = s.block;
+    else say_once(pd, LOG_STATE, "IOSurface %u plane %u: NVGA gave no block after the import (status 0x%x)", p->surface, p->plane, s.status);
+    pthread_mutex_lock(&pd->mu);
+    st->next = pd->list; pd->list = st;
+    pd->st.textures++; pd->st.imports++;
+    pthread_mutex_unlock(&pd->mu);
+    *out = st;
+    return 0;
+}
+
+static void free_memory(struct nvg_device *d, void *arg) { d->vk.FreeMemory(d->dev, (VkDeviceMemory)arg, NULL); }
+
+void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_texture *st)
+{
+    if (!st) return;
+    struct present_dev *pd = pd_of(d, 0);
+    if (pd) {
+        pthread_mutex_lock(&pd->mu);
+        for (struct nvg_surface_texture **pp = &pd->list; *pp; pp = &(*pp)->next)
+            if (*pp == st) { *pp = st->next; pd->st.textures--; break; }
+        pthread_mutex_unlock(&pd->mu);
+    }
+    nvg_texture_destroy(d, st->tex);   /* its image and views by the textures package's deferred release */
+    /* queued after the texture's release, so it runs after it: the memory outlives the image bound to it */
+    if (nvg_dev_defer_fn(d, free_memory, (void *)st->memory)) {
+        /* no memory for the entry: the GPU may still use the memory, so it goes once the device is idle */
+        d->vk.DeviceWaitIdle(d->dev);
+        free_memory(d, (void *)st->memory);
+    }
+    free(st);
+}
+
+/* ---- holds ---------------------------------------------------------------------------------------------------------- */
+struct held { uint32_t surface, plane, hold; };
+struct hold_rec {
+    struct present_dev *pd;
+    size_t n;
+    struct held h[];
+};
+
+static void release_holds(void *ctx, struct nvg_cb *cb)
+{
+    (void)cb;
+    struct hold_rec *rec = ctx;
+    struct present_dev *pd = rec->pd;
+    uint64_t released = 0, refused = 0; uint32_t last = 0;
+    for (size_t i = 0; i < rec->n; i++) {
+        if (!rec->h[i].hold) continue;
+        struct nvga_hold_req q = { .op = NVGA_HOLD_CANCEL, .surface = rec->h[i].surface, .plane = rec->h[i].plane,
+                                   .hold = rec->h[i].hold, .status = UINT32_MAX };
+        const int e = pd->k.hold(pd->k.ctx, &q);
+        if (!e && q.status == NVGA_ST_OK) { released++; continue; }
+        refused++; last = e ? 0 : q.status;
+        say_once(pd, LOG_RELEASE, "IOSurface %u plane %u: NVGA refused to release hold %u (errno %d, status 0x%x); NVGA gives it up "
+                 "by itself after %llu ms", q.surface, q.plane, q.hold, e, q.status, NVGA_HOLD_OPEN_TIMEOUT_NS / 1000000ull);
+    }
+    pthread_mutex_lock(&pd->mu);
+    pd->st.holds_released += released; pd->st.release_refused += refused; if (last) pd->st.last_status = last;
+    pthread_mutex_unlock(&pd->mu);
+    free(rec);
+    pd_unref(pd);
+}
+
+/* every IOSurface plane the command buffer's own tracker saw, once per (surface, plane) with the plane's block */
+static int collect(struct present_dev *pd, struct nvg_hz *local, nvmtl_fence_hold **recs, size_t *nrecs, struct held **out,
+                   uint32_t **blocks, size_t *n)
+{
+    size_t cap = 0; uint64_t overflow = 0;
+    *out = NULL; *blocks = NULL; *n = 0; *recs = NULL; *nrecs = 0;
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
+        uint32_t mips = 0, layers = 0;
+        if (nvg_hz_shape(local, st->tex->rid, &mips, &layers)) continue;   /* not used by this command buffer */
+        /* the fork's record of one command buffer's surfaces (16 a record): a 17th surface starts another record */
+        size_t r = 0;
+        for (; r < *nrecs; r++) {
+            nvmtl_fence_hold *h = &(*recs)[r];
+            nvmtl_fence_hold_note(h, st->surface, st->plane, 0);
+            if (!h->overflow) break;
+            h->overflow = 0;
+        }
+        if (r == *nrecs) {
+            if (nvg_grow((void **)recs, &cap, *nrecs + 1, sizeof **recs)) { pthread_mutex_unlock(&pd->mu); return -1; }
+            nvmtl_fence_hold_reset(&(*recs)[*nrecs]);
+            nvmtl_fence_hold_note(&(*recs)[*nrecs], st->surface, st->plane, 0);
+            if (*nrecs) overflow++;
+            (*nrecs)++;
+        }
+    }
+    size_t total = 0;
+    for (size_t r = 0; r < *nrecs; r++)
+        for (uint32_t i = 0; i < (*recs)[r].n; i++) total += (size_t)__builtin_popcount((*recs)[r].planes[i]);
+    if (total && (!(*out = calloc(total, sizeof **out)) || !(*blocks = calloc(total, sizeof **blocks)))) {
+        pthread_mutex_unlock(&pd->mu); free(*out); *out = NULL; return -1;
+    }
+    for (size_t r = 0; r < *nrecs; r++)
+        for (uint32_t i = 0; i < (*recs)[r].n; i++)
+            for (uint32_t pl = 0; pl < 8; pl++) {
+                if (!((*recs)[r].planes[i] & (1u << pl))) continue;
+                struct held *h = &(*out)[*n];
+                h->surface = (*recs)[r].sid[i]; h->plane = pl; h->hold = 0;
+                for (struct nvg_surface_texture *st = pd->list; st; st = st->next)
+                    if (st->surface == h->surface && st->plane == pl && !st->stale) { (*blocks)[*n] = st->block; break; }
+                (*n)++;
+            }
+    pd->st.overflow_records += overflow;
+    pthread_mutex_unlock(&pd->mu);
+    return 0;
+}
+
+static void mark_stale(struct present_dev *pd, uint32_t surface, uint32_t plane)
+{
+    pthread_mutex_lock(&pd->mu);
+    for (struct nvg_surface_texture *st = pd->list; st; st = st->next)
+        if (st->surface == surface && st->plane == plane) st->stale = 1;
+    pd->st.moved++;
+    pthread_mutex_unlock(&pd->mu);
+}
+
+int nvg_present_commit(struct nvg_cmd *c)
+{
+    struct nvg_device *d = c->d;
+    struct present_dev *pd = pd_of(d, 0);
+    if (!pd) return 0;
+    pthread_mutex_lock(&pd->mu);
+    const int any = pd->attached && pd->list;
+    pthread_mutex_unlock(&pd->mu);
+    if (!any) return 0;
+    struct nvg_cb *cb = nvg_cmd_cb(c);
+    struct nvg_hz *local = nvg_cb_hazards(cb);
+    if (!local) return -1;
+    nvmtl_fence_hold *recs = NULL; size_t nrecs = 0, n = 0;
+    struct held *h = NULL; uint32_t *blocks = NULL;
+    if (collect(pd, local, &recs, &nrecs, &h, &blocks, &n)) { free(recs); return -1; }
+    free(recs);
+    if (!n) { free(h); free(blocks); return 0; }
+    struct hold_rec *rec = malloc(sizeof *rec + n * sizeof rec->h[0]);
+    if (!rec) { free(h); free(blocks); return -1; }
+    rec->pd = pd; rec->n = n;
+    memcpy(rec->h, h, n * sizeof *h);
+    free(h);
+    uint64_t opened = 0, refused = 0, dirty = 0, dirty_refused = 0; uint32_t last = 0;
+    for (size_t i = 0; i < n; i++) {
+        struct held *x = &rec->h[i];
+        /* the hold first: from here a reader of the plane waits for this command buffer */
+        struct nvga_hold_req q = { .op = NVGA_HOLD_OPEN, .surface = x->surface, .plane = x->plane, .status = UINT32_MAX };
+        int e = pd->k.hold(pd->k.ctx, &q);
+        if (!e && q.status == NVGA_ST_OK && q.hold) { x->hold = q.hold; opened++; }
+        else {
+            refused++; if (!e) last = q.status;
+            say_once(pd, LOG_OPEN, "IOSurface %u plane %u: NVGA refused a write hold (errno %d, status 0x%x): its readers may see "
+                     "the frame before the GPU finished it", x->surface, x->plane, e, q.status);
+        }
+        /* then the newest copy is the video memory (a CPU lock waits for the hold, then pages it off) */
+        struct nvga_surf_share s = { .version = NVGA_SURF_SHARE_VERSION, .surface = x->surface, .plane = x->plane,
+                                     .block = blocks[i], .status = UINT32_MAX };
+        e = pd->k.surf_dirty(pd->k.ctx, &s);
+        if (!e && s.status == NVGA_ST_OK) dirty++;
+        else if (!e && s.status == NVGA_ST_MOVED) {
+            mark_stale(pd, x->surface, x->plane);
+            say_once(pd, LOG_MOVED, "IOSurface %u plane %u: NVGA moved the plane's video memory (block %u is gone): this command "
+                     "buffer's writes do not reach the surface; its textures must be made again", x->surface, x->plane, blocks[i]);
+        } else {
+            dirty_refused++; if (!e) last = s.status;
+            say_once(pd, LOG_DIRTY, "IOSurface %u plane %u: NVGA refused DIRTY (errno %d, status 0x%x)", x->surface, x->plane, e, s.status);
+        }
+    }
+    free(blocks);
+    pthread_mutex_lock(&pd->mu);
+    pd->st.holds_opened += opened; pd->st.holds_refused += refused; pd->st.dirty += dirty; pd->st.dirty_refused += dirty_refused;
+    if (last) pd->st.last_status = last;
+    pthread_mutex_unlock(&pd->mu);
+    atomic_fetch_add(&pd->refs, 1);
+    if (nvg_cb_on_completed(cb, release_holds, rec)) {
+        release_holds(rec, cb);   /* the command buffer takes no more handlers: let go of the holds now */
+        return -1;
+    }
+    return (int)opened;
+}
