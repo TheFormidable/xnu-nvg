@@ -36,6 +36,11 @@
 #include "nvg_device.h"
 #include "nvg_texture.h"
 #include "../../kernel/accel/include/nvga_abi.h"
+/* NVGA ABI 1.3 (claude/nvga-a4-fork-reuse): the F4 refusal of a hold on WindowServer's plane. Until that header reaches
+ * this tree the value is spelled here; an older NVGA never answers it (it says NOT_OWNER, handled too). */
+#ifndef NVGA_ST_COMPOSITOR
+#define NVGA_ST_COMPOSITOR   0x8000000au
+#endif
 
 /* ---- the kernel side, as the frontal reaches it ----------------------------------------------------------------------
  * NVGMetal: NVGAccelerator's NVGA_UC_CONTROL user client (IOKit) and the runtime's surface token. Host tests: a double
@@ -129,6 +134,8 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len);
 struct nvg_present_stats {
     uint64_t textures, imports, import_refused;
     uint64_t holds_opened, holds_refused, holds_released, release_refused;
+    uint64_t holds_compositor;     /* NVGA_ST_COMPOSITOR (ABI 1.3): WindowServer's plane, held only by it (NVGA F4) */
+    uint64_t holds_not_owner;      /* NVGA_ST_NOT_OWNER: a grant that is gone (or, before NVGA ABI 1.3, WindowServer's plane) */
     uint64_t dirty, dirty_refused, moved, overflow_records;
     uint64_t refreshed, refresh_refused;   /* grants again after a CPU write (seed moved) */
     uint32_t last_status;          /* the last NVGA status that was not OK */

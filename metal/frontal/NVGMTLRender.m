@@ -11,6 +11,7 @@
 #include "nvg_shader.h"
 #if __has_include("NVGMTLTextures.h")
 #import "NVGMTLTextures.h"
+#import "NVGMTLPipelineCache.h"
 #define NVGMTL_HAVE_TEXTURES 1
 #endif
 
@@ -134,7 +135,8 @@ static NSString *pipeline_desc(MTLRenderPipelineDescriptor *d, struct nvg_render
     return nil;
 }
 
-static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPipelineDescriptor *d, NSError **error)
+static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPipelineDescriptor *d, MTLPipelineOption options,
+                                              NSError **error)
 {
     NSString *label = d.label;
     NVGMTLFunction *vf = (NVGMTLFunction *)d.vertexFunction, *ff = (NVGMTLFunction *)d.fragmentFunction;
@@ -151,7 +153,8 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
         if (error) *error = pipe_error(label, @"the bundle has no measured graphics layout (Resources/graphics-layout/rules.txt, vertex.txt, fragment.txt)");
         return nil;
     }
-    if (d.binaryArchives.count) NVGMTLLog("render pipeline %s: binary archives are ignored (compiled from AIR)", (label ?: @"").UTF8String);
+    NSString *linking = NVGMTLRenderLinkingRefusal(d);   /* package 7 (NVGMTLPipelineCache.m) */
+    if (linking) { if (error) *error = pipe_error(label, @"%@", linking); return nil; }
     struct nvg_render_pipeline_desc pd;
     NSString *bad = pipeline_desc(d, &pd);
     if (bad) { if (error) *error = pipe_error(label, @"%@", bad); return nil; }
@@ -172,7 +175,11 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
     nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &k->layout_id);
     /* checks the descriptor and builds the default variant now: a pipeline refused fails here, not at its first draw */
     char why[512];
+    /* the descriptor's binary archives first, then the app cache (package 7); later variants use the app cache */
+    NVGMTLArchiveScope as;
+    if (!NVGMTLArchiveScopeBegin(&as, device, d.binaryArchives, options, error)) return nil;
     int r = nvg_render_pipeline_create(device.core, &pd, build_render, k, &p->_p, why, sizeof why);
+    NVGMTLArchiveScopeEnd(&as);
     if (r) { if (error) *error = pipe_error(label, @"%s (%d)", why, r); return nil; }
     return p;
 }
@@ -181,7 +188,7 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
 @implementation NVGMTLDevice (RenderPipelines)
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d error:(NSError **)error
 {
-    return make_render(self, d, error);
+    return make_render(self, d, MTLPipelineOptionNone, error);
 }
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
                                                         reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error
@@ -192,25 +199,25 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
         if (options & (MTLPipelineOptionBindingInfo | MTLPipelineOptionBufferTypeInfo))
             NVGMTLLog("render pipeline %s: reflection was asked for and is not available yet", (d.label ?: @"").UTF8String);
     }
-    return make_render(self, d, error);
+    return make_render(self, d, options, error);
 }
 - (void)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d completionHandler:(MTLNewRenderPipelineStateCompletionHandler)handler
 {
     MTLRenderPipelineDescriptor *dc = [d copy];
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    NVGMTLCompileAsync(^{   /* NVGMTLPipelineCache.h: compile queue, handler on a global queue */
         NSError *e = nil;
-        id<MTLRenderPipelineState> p = make_render(self, dc, &e);
-        handler(p, e);
+        id<MTLRenderPipelineState> p = make_render(self, dc, MTLPipelineOptionNone, &e);
+        NVGMTLDeliver(^{ handler(p, e); });
     });
 }
 - (void)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
                            completionHandler:(MTLNewRenderPipelineStateWithReflectionCompletionHandler)handler
 {
     MTLRenderPipelineDescriptor *dc = [d copy];
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    NVGMTLCompileAsync(^{
         NSError *e = nil;
         id<MTLRenderPipelineState> p = [self newRenderPipelineStateWithDescriptor:dc options:options reflection:NULL error:&e];
-        handler(p, nil, e);
+        NVGMTLDeliver(^{ handler(p, nil, e); });
     });
 }
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithTileDescriptor:(MTLTileRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
