@@ -227,9 +227,16 @@ struct tstage {
 struct tcmd {
     struct tstage st[NVG_LAYOUT_STAGES];
     VkDescriptorImageInfo ii[NVG_BIND_TEXTURE_COUNT * 2 + NVG_BIND_SAMPLER_COUNT];   /* infos of the last writes */
+    struct nvg_sampler **kept; size_t nkept, capkept;   /* nvg_cmd_keep_sampler: released when the GPU is done */
 };
 static void *tcmd_make(struct nvg_cmd *c) { (void)c; return calloc(1, sizeof(struct tcmd)); }
-static void tcmd_free(struct nvg_cmd *c, void *p) { (void)c; free(p); }
+static void tcmd_free(struct nvg_cmd *c, void *p)
+{
+    struct tcmd *s = p;
+    for (size_t i = 0; i < s->nkept; i++) nvg_sampler_destroy(c->d, s->kept[i]);
+    free(s->kept);
+    free(s);
+}
 static struct tcmd *tcmd(struct nvg_cmd *c, int make)
 {
     struct tcmd *s = nvg_cmd_ext(c, NVG_EXT_TEXTURE, make ? tcmd_make : NULL, tcmd_free);
@@ -265,6 +272,17 @@ void nvg_stage_set_sampler(struct nvg_cmd *c, int stage, uint32_t index, const s
     st->smp[index] = sm;
     if (sm && index >= st->nsmp) st->nsmp = index + 1;
     while (st->nsmp && !st->smp[st->nsmp - 1]) st->nsmp--;
+}
+void nvg_cmd_keep_sampler(struct nvg_cmd *c, struct nvg_sampler *sm)
+{
+    if (!sm) return;
+    struct tcmd *s = tcmd(c, 1);
+    if (!s || nvg_grow((void **)&s->kept, &s->capkept, s->nkept + 1, sizeof *s->kept)) {
+        if (s) nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "sampler list");
+        nvg_sampler_destroy(c->d, sm);   /* the command buffer fails: it never reaches the GPU */
+        return;
+    }
+    s->kept[s->nkept++] = sm;
 }
 void nvg_compute_set_texture(struct nvg_cmd *c, uint32_t index, struct nvg_texture *t)
 {

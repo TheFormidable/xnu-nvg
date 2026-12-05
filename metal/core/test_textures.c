@@ -523,7 +523,10 @@ static void compute(struct nvg_device *d, struct nvg_cq *q)
         nvg_compute_set_kernel(c, k);
         nvg_compute_set_texture(c, 0, src);
         nvg_compute_set_texture(c, 1, dst);
-        nvg_compute_set_sampler(c, 0, smp);
+        struct nvg_sampler *lc = NULL;   /* setSamplerState:lodMinClamp:lodMaxClamp: (the command buffer keeps it) */
+        CHECK(nvg_sampler_with_lod_clamp(d, smp, 0, 0, &lc, why, sizeof why) == 0 && lc);
+        nvg_cmd_keep_sampler(c, lc);
+        nvg_compute_set_sampler(c, 0, lc);
         CHECK(nvg_cmd_args_bound(c, NVG_LAYOUT_COMPUTE) && !nvg_cmd_args_bound(c, NVG_LAYOUT_FRAGMENT));
         struct nvg_hz_use u[4];
         int nu = nvg_cmd_args_uses(c, NVG_LAYOUT_COMPUTE, u, 0, 4);
