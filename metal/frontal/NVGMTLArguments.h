@@ -33,4 +33,10 @@ id<MTLArgumentEncoder> NVGMTLArgsFunctionEncoder(NVGMTLFunction *function, NSUIn
 MTLComputePipelineReflection *NVGMTLArgsComputeReflection(NVGMTLFunction *function, NSError **error);
 /* The bindings of one function, for the render package's MTLRenderPipelineReflection (vertexBindings, ...). */
 NSArray<id<MTLBinding>> *NVGMTLArgsBindings(NVGMTLFunction *function, NSError **error);
+/* The same arguments as MTLArgument (deprecated, still read by older engines: vertexArguments, fragmentArguments), with
+ * bufferStructType for buffers whose struct air2nvvm lists. */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+NSArray<MTLArgument *> *NVGMTLArgsArguments(NVGMTLFunction *function, NSError **error);
+#pragma clang diagnostic pop
 #endif

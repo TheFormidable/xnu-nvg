@@ -9,6 +9,7 @@
 #include "nvg_render.h"
 #include "nvg_s3_pipeline.h"
 #include "nvg_shader.h"
+#import "NVGMTLArguments.h"
 #if __has_include("NVGMTLTextures.h")
 #import "NVGMTLTextures.h"
 #import "NVGMTLPipelineCache.h"
@@ -185,6 +186,66 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
 }
 @end
 
+/* ==== reflection ===================================================================================================== */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+@interface NVGMTLRenderReflection : MTLRenderPipelineReflection
+- (instancetype)initWithVertexBindings:(NSArray<id<MTLBinding>> *)vb fragmentBindings:(NSArray<id<MTLBinding>> *)fb
+                       vertexArguments:(NSArray<MTLArgument *> *)va fragmentArguments:(NSArray<MTLArgument *> *)fa;
+@end
+@implementation NVGMTLRenderReflection {
+    NSArray<id<MTLBinding>> *_vb, *_fb;
+    NSArray<MTLArgument *> *_va, *_fa;
+}
+- (instancetype)initWithVertexBindings:(NSArray<id<MTLBinding>> *)vb fragmentBindings:(NSArray<id<MTLBinding>> *)fb
+                       vertexArguments:(NSArray<MTLArgument *> *)va fragmentArguments:(NSArray<MTLArgument *> *)fa
+{
+    if (!(self = [super init])) return nil;
+    _vb = vb; _fb = fb; _va = va; _fa = fa;
+    return self;
+}
+- (NSArray<id<MTLBinding>> *)vertexBindings { return _vb; }
+- (NSArray<id<MTLBinding>> *)fragmentBindings { return _fb; }
+- (NSArray<id<MTLBinding>> *)tileBindings { return @[]; }     /* no tile, object or mesh functions in these pipelines */
+- (NSArray<id<MTLBinding>> *)objectBindings { return @[]; }
+- (NSArray<id<MTLBinding>> *)meshBindings { return @[]; }
+- (NSArray<MTLArgument *> *)vertexArguments { return _va; }
+- (NSArray<MTLArgument *> *)fragmentArguments { return _fa; }
+- (NSArray<MTLArgument *> *)tileArguments { return nil; }
+@end
+
+/* The pipeline's reflection, built from both functions' AIR (air2nvvm --reflect): bindings and the same arguments as
+ * MTLArgument, buffers with their struct members. Without it the pipeline is refused: an app that asked for reflection
+ * would otherwise look its uniforms up in nothing. */
+static NVGMTLRenderReflection *render_reflection(MTLRenderPipelineDescriptor *d, NSError **error)
+{
+    NVGMTLFunction *vf = (NVGMTLFunction *)d.vertexFunction, *ff = (NVGMTLFunction *)d.fragmentFunction;
+    NSError *e = nil;
+    NSArray<MTLArgument *> *va = NVGMTLArgsArguments(vf, &e);
+    NSArray<MTLArgument *> *fa = va ? NVGMTLArgsArguments(ff, &e) : nil;
+    NSArray<id<MTLBinding>> *vb = fa ? NVGMTLArgsBindings(vf, &e) : nil;
+    NSArray<id<MTLBinding>> *fb = vb ? NVGMTLArgsBindings(ff, &e) : nil;
+    if (!fb) {
+        if (error) *error = pipe_error(d.label, @"reflection was asked for and cannot be made: %@", e.localizedDescription ?: @"no reason");
+        return nil;
+    }
+    return [[NVGMTLRenderReflection alloc] initWithVertexBindings:vb fragmentBindings:fb vertexArguments:va fragmentArguments:fa];
+}
+#pragma clang diagnostic pop
+
+/* the pipeline and, when asked for (BindingInfo = ArgumentInfo, BufferTypeInfo), its reflection */
+static id<MTLRenderPipelineState> make_with_reflection(NVGMTLDevice *device, MTLRenderPipelineDescriptor *d, MTLPipelineOption options,
+                                                       MTLRenderPipelineReflection **reflection, NSError **error)
+{
+    if (reflection) *reflection = nil;
+    id<MTLRenderPipelineState> p = make_render(device, d, options, error);
+    if (!p || !reflection || !(options & (MTLPipelineOptionBindingInfo | MTLPipelineOptionBufferTypeInfo))) return p;
+    NVGMTLRenderReflection *r = render_reflection(d, error);
+    if (!r) return nil;   /* the pipeline object is released: refused as a whole */
+    *reflection = r;
+    return p;
+}
+
 @implementation NVGMTLDevice (RenderPipelines)
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d error:(NSError **)error
 {
@@ -193,13 +254,10 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
                                                         reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error
 {
-    /* reflection (BindingInfo, BufferTypeInfo) is the arguments package's (nvg_reflect): until then none is given, and the log says so */
-    if (reflection) {
-        *reflection = nil;
-        if (options & (MTLPipelineOptionBindingInfo | MTLPipelineOptionBufferTypeInfo))
-            NVGMTLLog("render pipeline %s: reflection was asked for and is not available yet", (d.label ?: @"").UTF8String);
-    }
-    return make_render(self, d, options, error);
+    MTLRenderPipelineReflection *r = nil;
+    id<MTLRenderPipelineState> p = make_with_reflection(self, d, options, reflection ? &r : NULL, error);
+    if (reflection) *reflection = r;
+    return p;
 }
 - (void)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d completionHandler:(MTLNewRenderPipelineStateCompletionHandler)handler
 {
@@ -216,8 +274,9 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
     MTLRenderPipelineDescriptor *dc = [d copy];
     NVGMTLCompileAsync(^{
         NSError *e = nil;
-        id<MTLRenderPipelineState> p = [self newRenderPipelineStateWithDescriptor:dc options:options reflection:NULL error:&e];
-        NVGMTLDeliver(^{ handler(p, nil, e); });
+        MTLRenderPipelineReflection *r = nil;
+        id<MTLRenderPipelineState> p = make_with_reflection(self, dc, options, &r, &e);
+        NVGMTLDeliver(^{ handler(p, r, e); });
     });
 }
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithTileDescriptor:(MTLTileRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
