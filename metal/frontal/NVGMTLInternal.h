@@ -6,6 +6,7 @@
  *   NVGMTLPresent.m    IOSurface textures, drawables and presentDrawable
  *   NVGMTLArguments.m  argument buffers, indirect command buffers and indirect work, no-copy buffers, reflection
  *   NVGMTLCaps.m       capability answers (families, tiers, sample counts, BC, maxBufferLength) through nvg_caps
+ *   NVGMTLWindowServer.m  P10 (F4): what WindowServer asks of the device, logged once per request
  * Each file belongs to its package; this header, NVGMetal.h, NVGMTLDevice.m, NVGMTLCommands.m and NVGMTLResources.m
  * belong to the integrator: a package that needs something here asks for it. A category never redefines a method of
  * another file (Objective-C would pick one of them silently). */
@@ -48,4 +49,10 @@ struct nvg_fence *NVGMTLFenceCore(id<MTLFence> fence);
 - (struct nvg_cmd *)core;
 - (NVGMTLCommandBuffer *)nvgCommandBuffer;
 @end
+/* ==== P10, WindowServer (NVGMTLWindowServer.m) ======================================================================== */
+/* YES in WindowServer running as a system account (uid < 500), the compositor NVGAccelerator also recognises */
+BOOL NVGMTLIsCompositor(void);
+/* a function the compositor asked a library for, with its function constants (air2nvvm --fc text, nil for none): logged
+ * once per name and values, only in the compositor */
+void NVGMTLNoteFunction(NSString *name, NSString *fc, BOOL found);
 #endif
