@@ -741,7 +741,8 @@ static struct nvga_plane *plane_of(uint32_t id)
     return NULL;
 }
 
-/* kext/nvga_surf.cpp a4_bind + NVGAResource allocPhysical (pageon_bound): the device cache made on first use */
+/* kext/nvga_cache.cpp cache_bind (0.5.6, a3fcaed): the first grant or export binds the plane under the family lock
+ * and gives it video memory; on 25G342 allocPhysical never comes without wire, which the 14.º K1 found (0x80000008) */
 static uint32_t cache_get(struct surf *s)
 {
     if (s->bound)
