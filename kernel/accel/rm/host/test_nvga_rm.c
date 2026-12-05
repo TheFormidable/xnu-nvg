@@ -43,17 +43,22 @@ static struct {
     unsigned char vram[64 << 20];          /* what BAR1 maps */
     /* semaphore surfaces */
     uint32_t sem_layout_size, sem_layout_max, sem_has_max, fail_dup;
-    uint32_t dups, dup_parent, dup_src_client, dup_src_obj, dup_new;
-    uint32_t sem_maps, sem_unmaps, freed[16], nfreed;
+    uint32_t dups, dup_parent, dup_src_client, dup_src_obj, dup_new, dup_client;
+    uint32_t sem_maps, sem_unmaps, freed[16], nfreed, free_parent;
     /* export to fd: the last request, and the client and object it was sent on */
     NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TO_FD_PARAMS last_export;
     uint32_t exports, export_client, export_object, fail_export;
     /* import from fd: which fd holds an exported object, and its class (0: nothing exported to it) */
     int32_t import_fd; uint32_t import_class, imports, import_parent, imported;
+    /* REF_MEMORY hands out new memory handles each time (SEM_MEM/MAX_MEM | seq << 8); src[seq] is the semaphore
+     * surface they come from, what OBJECTS_ARE_DUPLICATES compares (the memdesc, in the RM) */
+    uint32_t import_src, refmems, src[64], dupq, fail_dupq, gen;   /* gen: the writer reused a freed handle */
     _Alignas(8) unsigned char semmem[2][8192];   /* [0] semaphore memory, [1] max-submitted memory */
 } R;
 #define SEM_MEM 0x5e000001u
 #define MAX_MEM 0x5e000002u
+#define IS_MEM(h, m) (((h) & 0xffff00ffu) == (m))
+#define MEM_SEQ(h) (((h) >> 8) & 0xffu)
 
 /* NV01_ROOT is class 0: "no failure" has to be a class that does not exist */
 static void reset(void) { memset(&R, 0, sizeof R); R.fail_map_at = ~0u; R.fail_alloc_class = ~0u; }
@@ -86,6 +91,7 @@ static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
         R.objects++; a->status = NV_OK; return;
     }
     case NV01_FREE:
+        R.free_parent = o->params.free.hObjectParent;
         if (R.nfreed < 16) R.freed[R.nfreed++] = o->params.free.hObjectOld;
         if (o->params.free.hObjectOld == KCLIENT) { R.client_freed++; R.objects = 0; }
         else R.objects--;
@@ -114,6 +120,7 @@ static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
             R.import_parent = p->object.data.rmObject.hParent;
             R.imported = p->object.data.rmObject.hObject;
             R.dup_new = R.imported;               /* REF_MEMORY answers on it, as on a duplicated surface */
+            R.dup_src_obj = R.import_src;         /* the timeline behind the fd */
             R.objects++;
         } else if (o->params.control.cmd == NV0000_CTRL_CMD_CLIENT_GET_HANDLE_INFO) {
             NV0000_CTRL_CLIENT_GET_HANDLE_INFO_PARAMS *p = NvP64_VALUE(o->params.control.params);
@@ -121,10 +128,19 @@ static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
                 o->params.control.status = NV_ERR_INVALID_OBJECT_HANDLE; return;
             }
             p->data.iResult = R.import_class;
+        } else if (o->params.control.cmd == NV0000_CTRL_CMD_CLIENT_OBJECTS_ARE_DUPLICATES) {
+            NV0000_CTRL_CLIENT_OBJECTS_ARE_DUPLICATES_PARAMS *p = NvP64_VALUE(o->params.control.params);
+            R.dupq++;
+            if (R.fail_dupq || o->params.control.hClient != KCLIENT || !IS_MEM(p->hObject1, SEM_MEM) || !IS_MEM(p->hObject2, SEM_MEM)) {
+                o->params.control.status = NV_ERR_INVALID_OBJECT_HANDLE; return;
+            }
+            p->bDuplicates = R.src[MEM_SEQ(p->hObject1)] == R.src[MEM_SEQ(p->hObject2)];
         } else if (o->params.control.cmd == NV_SEMAPHORE_SURFACE_CTRL_CMD_REF_MEMORY) {
             NV_SEMAPHORE_SURFACE_CTRL_REF_MEMORY_PARAMS *p = NvP64_VALUE(o->params.control.params);
             if (o->params.control.hObject != R.dup_new) { o->params.control.status = NV_ERR_INVALID_OBJECT; return; }
-            p->hSemaphoreMem = SEM_MEM; p->hMaxSubmittedMem = R.sem_has_max ? MAX_MEM : 0;
+            uint32_t q = R.refmems++ & 63;
+            R.src[q] = R.dup_src_obj + (R.gen << 16);
+            p->hSemaphoreMem = SEM_MEM | q << 8; p->hMaxSubmittedMem = R.sem_has_max ? (MAX_MEM | q << 8) : 0;
             R.objects += R.sem_has_max ? 2 : 1;
         }
         o->params.control.status = NV_OK; return;
@@ -132,16 +148,16 @@ static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
         NVOS55_PARAMETERS *d = &o->params.dupObject;
         R.dups++;
         if (R.fail_dup) { d->status = NV_ERR_INSUFFICIENT_PERMISSIONS; return; }
-        R.dup_parent = d->hParent; R.dup_src_client = d->hClientSrc; R.dup_src_obj = d->hObjectSrc; R.dup_new = d->hObject;
+        R.dup_client = d->hClient; R.dup_parent = d->hParent; R.dup_src_client = d->hClientSrc; R.dup_src_obj = d->hObjectSrc; R.dup_new = d->hObject;
         R.objects++; d->status = NV_OK; return;
     }
     case NV04_SHARE: R.last_share = o->params.share; o->params.share.status = NV_OK; return;
     case NV04_MAP_MEMORY:
-        if (o->params.mapMemory.hMemory == SEM_MEM || o->params.mapMemory.hMemory == MAX_MEM) {
+        if (IS_MEM(o->params.mapMemory.hMemory, SEM_MEM) || IS_MEM(o->params.mapMemory.hMemory, MAX_MEM)) {
             NvU64 off = o->params.mapMemory.offset;
             if ((off & 0xfff) || o->params.mapMemory.length != 0x1000 || off + 0x1000 > 8192) { o->params.mapMemory.status = NV_ERR_INVALID_LIMIT; return; }
             R.sem_maps++;
-            o->params.mapMemory.pLinearAddress = NV_PTR_TO_NvP64(R.semmem[o->params.mapMemory.hMemory == MAX_MEM] + off);
+            o->params.mapMemory.pLinearAddress = NV_PTR_TO_NvP64(R.semmem[IS_MEM(o->params.mapMemory.hMemory, MAX_MEM)] + off);
             o->params.mapMemory.status = NV_OK; return;
         }
         if (R.maps == R.fail_map_at) { R.maps++; o->params.mapMemory.status = NV_ERR_NO_MEMORY; return; }
@@ -150,7 +166,7 @@ static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
         o->params.mapMemory.pLinearAddress = NV_PTR_TO_NvP64(R.vram + (o->params.mapMemory.offset % (32u << 20)));
         o->params.mapMemory.status = NV_OK; return;
     case NV04_UNMAP_MEMORY:
-        if (o->params.unmapMemory.hMemory == SEM_MEM || o->params.unmapMemory.hMemory == MAX_MEM) { R.sem_unmaps++; o->params.unmapMemory.status = NV_OK; return; }
+        if (IS_MEM(o->params.unmapMemory.hMemory, SEM_MEM) || IS_MEM(o->params.unmapMemory.hMemory, MAX_MEM)) { R.sem_unmaps++; o->params.unmapMemory.status = NV_OK; return; }
         R.unmaps++; o->params.unmapMemory.status = NV_OK; return;
     }
 }
@@ -317,7 +333,7 @@ static void test_semaphores(void)
     CHECK(be.sem_read(be.ctx, ref, &v) == NV_OK && v == 0x0000123400000009ull);
     R.nfreed = 0;
     be.sem_unref(be.ctx, ref);
-    CHECK(R.sem_unmaps == 1 && R.nfreed == 2 && R.freed[0] == SEM_MEM && R.freed[1] == R.dup_new);
+    CHECK(R.sem_unmaps == 1 && R.nfreed == 2 && IS_MEM(R.freed[0], SEM_MEM) && R.freed[1] == R.dup_new);
     CHECK(be.sem_read(be.ctx, ref, &v) == NV_ERR_INVALID_ARGUMENT);
     be.sem_unref(be.ctx, ref);                      /* twice: nothing */
     CHECK(R.nfreed == 2);
@@ -343,7 +359,7 @@ static void test_semaphores(void)
     /* close releases the 32-bit entry still referenced: two unmaps, max, mem, surface */
     R.nfreed = 0; um = R.sem_unmaps;
     nvga_rm_close(&RM);
-    CHECK(R.sem_unmaps == um + 2 && R.nfreed >= 4 && R.freed[0] == MAX_MEM && R.freed[1] == SEM_MEM);
+    CHECK(R.sem_unmaps == um + 2 && R.nfreed >= 4 && IS_MEM(R.freed[0], MAX_MEM) && IS_MEM(R.freed[1], SEM_MEM));
     CHECK(R.client_freed == 1 && R.stacks == 0);
 }
 
@@ -367,7 +383,7 @@ static void test_semaphore_fd(void)
     CHECK(be.sem_read(be.ctx, ref, &v) == NV_OK && v == 42);
     R.nfreed = 0;
     be.sem_unref(be.ctx, ref);
-    CHECK(R.nfreed == 2 && R.freed[0] == SEM_MEM && R.freed[1] == R.imported && R.objects == live);
+    CHECK(R.nfreed == 2 && IS_MEM(R.freed[0], SEM_MEM) && R.freed[1] == R.imported && R.objects == live);
 
     /* something else exported to the fd (a memory, a channel): freed again, NVGA_ST_UNSUPPORTED, nothing kept */
     R.import_class = 0x3e;                           /* NV01_MEMORY_SYSTEM */
@@ -389,6 +405,113 @@ static void test_semaphore_fd(void)
     nvga_rm_close(&RM);
 }
 
+static void test_semaphore_share(void)
+{
+    /* A5: holds on the same semaphore (same timeline, same index) share one entry and one sem_ref */
+    reset(); R.sem_layout_size = 16;
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSI) == NV_OK);
+    struct nvga_backend be; nvga_rm_backend(&RM, &be);
+    uint32_t a = 0, b = 0, c = 0, d = 0, e = 0; uint64_t v = 0;
+    unsigned live = R.objects;
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x77, 4, &a) == NV_OK && a && R.dupq == 0 && R.sem_maps == 1);
+    R.nfreed = 0;
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x77, 4, &b) == NV_OK && b == a);
+    CHECK(R.dupq == 1 && R.sem_maps == 1 && R.nfreed == 2 && IS_MEM(R.freed[0], SEM_MEM) && R.objects == live + 2);
+    /* another index of the same surface, another surface at the same index: entries of their own */
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x77, 5, &c) == NV_OK && c != a && R.sem_maps == 2);
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x78, 4, &d) == NV_OK && d != a && d != c && R.sem_maps == 3);
+    /* the writer freed 0x77 and got the handle again for another surface: not the old entry */
+    R.gen = 1;
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x77, 4, &e) == NV_OK && e != a && R.sem_maps == 4);
+    R.gen = 0;
+    /* the shared entry goes only with its last hold */
+    *(uint64_t *) (R.semmem[0] + 4 * 16) = 11;
+    R.nfreed = 0;
+    be.sem_unref(be.ctx, a);
+    CHECK(R.nfreed == 0 && be.sem_read(be.ctx, b, &v) == NV_OK && v == 11);
+    be.sem_unref(be.ctx, b);
+    CHECK(R.nfreed == 2 && be.sem_read(be.ctx, a, &v) == NV_ERR_INVALID_ARGUMENT);
+    /* a query the RM refuses: no sharing, a new entry (never a guess) */
+    R.fail_dupq = 1;
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x78, 4, &a) == NV_OK && a != d);
+    R.fail_dupq = 0;
+    be.sem_unref(be.ctx, a); be.sem_unref(be.ctx, c); be.sem_unref(be.ctx, d); be.sem_unref(be.ctx, e);
+    CHECK(R.objects == live);
+
+    /* P5: the family's events retain the entry past its holds; it goes with the last reference, whichever it is */
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x77, 4, &a) == NV_OK && a);
+    CHECK(nvga_rm_sem_retain(&RM, a) == NV_OK && RM.sem[a - 1].refs == 2);
+    CHECK(nvga_rm_sem_retain(&RM, 0) == NV_ERR_INVALID_ARGUMENT && nvga_rm_sem_retain(&RM, NVGA_RM_MAX_SEM + 1) == NV_ERR_INVALID_ARGUMENT);
+    R.nfreed = 0;
+    be.sem_unref(be.ctx, a);                        /* the hold goes: the event's reference keeps it mapped */
+    CHECK(R.nfreed == 0 && be.sem_read(be.ctx, a, &v) == NV_OK);
+    nvga_rm_sem_unref(&RM, a);                      /* the last one */
+    CHECK(R.nfreed == 2 && R.objects == live && be.sem_read(be.ctx, a, &v) == NV_ERR_INVALID_ARGUMENT);
+    CHECK(nvga_rm_sem_retain(&RM, a) == NV_ERR_INVALID_ARGUMENT);   /* a freed entry is not revived */
+    nvga_rm_sem_unref(&RM, a);                      /* nor freed twice */
+    CHECK(R.nfreed == 2 && R.objects == live);
+    /* the other order: the event lets go first, the hold keeps it */
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x77, 4, &a) == NV_OK && nvga_rm_sem_retain(&RM, a) == NV_OK);
+    nvga_rm_sem_unref(&RM, a);
+    CHECK(be.sem_read(be.ctx, a, &v) == NV_OK);
+    be.sem_unref(be.ctx, a);
+    CHECK(R.objects == live && RM.sem[a - 1].h_surface == 0);
+
+    /* ARM_FD: the same timeline exported once and armed every frame keeps its sem_ref; the import goes again */
+    R.import_fd = 7; R.import_class = NV_SEMAPHORE_SURFACE; R.import_src = 0x900;
+    CHECK(be.sem_ref_fd(be.ctx, 7, 2, &a) == NV_OK && a);
+    unsigned imports = R.imports, maps = R.sem_maps;
+    R.nfreed = 0;
+    CHECK(be.sem_ref_fd(be.ctx, 7, 2, &b) == NV_OK && b == a && R.imports == imports + 1 && R.sem_maps == maps);
+    CHECK(R.nfreed == 2 && R.objects == live + 2);
+    /* and a hold through the client handle on the same surface shares it too */
+    R.dup_src_obj = 0;
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x900, 2, &c) == NV_OK && c == a);
+    be.sem_unref(be.ctx, a); be.sem_unref(be.ctx, b);
+    CHECK(R.objects == live + 2);
+    be.sem_unref(be.ctx, c);
+    CHECK(R.objects == live);
+    nvga_rm_close(&RM);
+    CHECK(R.client_freed == 1 && R.stacks == 0);
+}
+
+static void test_adopt(void)
+{
+    /* A5: NVKMS's scanout memory (another kernel client) taken into NVGA's table by DUP under NVGA's device */
+    reset();
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSI) == NV_OK);
+    struct nvga_backend be; nvga_rm_backend(&RM, &be);
+    uint32_t h = 0;
+    unsigned live = R.objects;
+    CHECK(nvga_rm_adopt(&RM, 0xc1d0cafe, 0xbeef0001, 8u << 20, &h) == NV_OK && h);
+    CHECK(R.dups == 1 && R.dup_client == KCLIENT && R.dup_parent == RM.h_device);
+    CHECK(R.dup_src_client == 0xc1d0cafe && R.dup_src_obj == 0xbeef0001 && R.dup_new == h && (h >> 16) == 0x4e47u);
+    CHECK(R.objects == live + 1);
+    /* in the table: share and BAR1 copies work on it, bounded by the bytes given */
+    CHECK(be.share(be.ctx, h, 0xc1d0aaaa, 1) == NV_OK && R.last_share.hObject == h);
+    for (unsigned i = 0; i < (8u << 20); i++) SYS[i] = (unsigned char) (i * 13 + 1);
+    CHECK(be.copy(be.ctx, h, 0x5000, 8u << 20, 1) == NV_OK);
+    CHECK(be.copy(be.ctx, h, 0x5000, (8u << 20) + 4096, 1) == NV_ERR_INVALID_ARGUMENT);
+    /* vram_free frees the duplicate under NVGA's device, once */
+    R.nfreed = 0;
+    be.vram_free(be.ctx, h);
+    CHECK(R.nfreed == 1 && R.freed[0] == h && R.free_parent == RM.h_device && R.objects == live);
+    be.vram_free(be.ctx, h);
+    CHECK(R.nfreed == 1);
+    /* a DUP the RM refuses: its status, nothing in the table */
+    R.fail_dup = 1; h = 0;
+    CHECK(nvga_rm_adopt(&RM, 0xc1d0cafe, 0xbeef0002, 4096, &h) == NV_ERR_INSUFFICIENT_PERMISSIONS && h == 0);
+    CHECK(RM.last_status == NV_ERR_INSUFFICIENT_PERMISSIONS);
+    R.fail_dup = 0;
+    /* a full table: refused before any RM call */
+    for (uint32_t i = 0; i < NVGA_RM_MAX_MEM; i++) RM.mem[i].handle = 0x7000 + i;
+    unsigned dups = R.dups;
+    CHECK(nvga_rm_adopt(&RM, 0xc1d0cafe, 0xbeef0003, 4096, &h) == NV_ERR_INSUFFICIENT_RESOURCES && R.dups == dups);
+    for (uint32_t i = 0; i < NVGA_RM_MAX_MEM; i++) RM.mem[i].handle = 0;
+    nvga_rm_close(&RM);
+    CHECK(R.client_freed == 1 && R.stacks == 0);
+}
+
 int main(void)
 {
     test_open_close();
@@ -396,6 +519,8 @@ int main(void)
     test_core_grant();
     test_semaphores();
     test_semaphore_fd();
+    test_semaphore_share();
+    test_adopt();
     printf("nvga rm: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

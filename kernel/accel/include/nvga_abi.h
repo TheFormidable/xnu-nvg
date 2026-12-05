@@ -28,7 +28,8 @@
 #include <stdint.h>
 
 #define NVGA_ABI_MAJOR 1u
-#define NVGA_ABI_MINOR 1u   /* 1: NVGA_HOLD_ARM_FD */
+#define NVGA_ABI_MINOR 4u   /* 1: NVGA_HOLD_ARM_FD; 2: NVGA_SEL_PRESENT_SUBMIT; 3: NVGA_ST_COMPOSITOR;
+                               4: NVGA_UC_RMT_KIND block */
 
 /* IOServiceOpen types: 'N' 'G' in the high half keeps clear of the family's small numbers and the fork's 'N' 'V'. */
 #define NVGA_UC_TYPE_MASK 0xffff0000u
@@ -36,6 +37,10 @@
 #define NVGA_UC_CONTROL   0x4e470001u
 #define NVGA_UC_RMT_CTL   0x4e470100u
 #define NVGA_UC_RMT_GPU   0x4e470101u
+/* ABI 1.4: the RMT block, NVGA_UC_RMT_CTL + RM kind for kinds 0..255 (CTL is kind 0, GPU kind 1). NVGA hands every
+ * kind of the block to NVGRM, which answers for the kinds it knows. */
+#define NVGA_UC_RMT_COUNT 0x100u
+#define NVGA_UC_RMT_KIND(k) (NVGA_UC_RMT_CTL + (uint32_t) (k))
 
 /* NVGA_UC_CONTROL selectors (IOConnectCallMethod). */
 enum nvga_selector {
@@ -46,6 +51,7 @@ enum nvga_selector {
     NVGA_SEL_SURF_STATE = 4,  /* in/out: struct nvga_surf_state (readiness, residency, block; for tests too) */
     NVGA_SEL_PRESENT_STATS = 5, /* in: head; out: struct nvga_present_stats                                  */
     NVGA_SEL_SURF_EXPORT = 6, /* in/out: struct nvga_surf_export (RM object export to an fd, NVGA-D3)       */
+    NVGA_SEL_PRESENT_SUBMIT = 7, /* root only; in/out: struct nvga_present_submit (A5: flip a plane, no WS) */
     NVGA_SEL_COUNT
 };
 
@@ -60,6 +66,7 @@ enum nvga_selector {
 #define NVGA_ST_LIMIT        0x80000007u  /* a per-surface or per-task limit (grants, holds, bytes)                  */
 #define NVGA_ST_UNSUPPORTED  0x80000008u  /* layout, format or plane this version cannot share                       */
 #define NVGA_ST_RM           0x80000009u  /* the RM failed an operation that should not fail; logged with its code  */
+#define NVGA_ST_COMPOSITOR   0x8000000au  /* F4 (ABI 1.3): a hold on a plane the compositor owns, from another task  */
 
 #define NVGA_CAP_SURF_GRANT    0x0001u  /* NVGA_SEL_SURF_GRANT / DIRTY                                     */
 #define NVGA_CAP_HOLDS         0x0002u  /* NVGA_SEL_HOLD with semaphore-surface wake-ups (no polling)      */
@@ -163,5 +170,17 @@ struct nvga_present_stats {
     uint64_t last_commit_ns, last_ready_ns, last_flip_ns, last_vblank_ns;
 };
 _Static_assert(sizeof(struct nvga_present_stats) == 80, "nvga_present_stats");
+
+/* NVGA_SEL_PRESENT_SUBMIT (ABI 1.2, A5): queue one plane of an IOSurface the caller holds for scan-out on a display
+ * head, as WindowServer's display pipe transactions do (docs/NVGA-A5-pantalla.md). Root only: it takes the screen
+ * from WindowServer. For nvga_ctl flip. surface 0 hands the head back to the framebuffer's own buffer. */
+struct nvga_present_submit {
+    uint32_t head;             /* in: display head (nvgfb head_info)                                         */
+    uint32_t surface, plane;   /* in: IOSurface id and plane index                                           */
+    uint32_t vsync;            /* in: 1 FIFO, 0 mailbox (a newer frame replaces one still waiting)            */
+    uint32_t status;           /* out: NVGA_ST_*                                                              */
+    uint32_t pad;              /* 0                                                                           */
+};
+_Static_assert(sizeof(struct nvga_present_submit) == 24, "nvga_present_submit");
 
 #endif
