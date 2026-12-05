@@ -89,11 +89,16 @@ OSObject *nvga_ios_lookup2(IOService *root, uint32_t id, task_t task) __asm__("_
 #define PS_IMPORTS 8u
 #define PS_SLACK   (1ull << 20)            // a pooled allocation serves a plane up to 1 MiB smaller
 #define PS_GEN_BACKSTOP_MS 16u             // P8: sleeping for a hold's wake-up, looked at again after this anyway
+#define PS_FLIP_CANCEL_MS  1000u           // 0.5.10: a flip NVGFramebuffer took without done after this is cancelled
+#define PS_FORGET_RETRY_MS 100u            // 0.5.9: a forget NVGFramebuffer called busy is asked again after a done, or this
+#define PS_FORGET_ASKED  1u                // ps_km.forget: the core asked, the work loop asks NVGFramebuffer next
+#define PS_FORGET_DONE   2u                // nvgfb_forget agreed
+#define PS_FORGET_PARKED 3u                // nvgfb_forget said busy: no kick until a done or PS_FORGET_RETRY_MS
 
 enum { KM_FREE = 0, KM_POOL = 1, KM_TAKEN = 2 };
 struct ps_km {                             // one NVKMS scan-out allocation NVGA made
     uint32_t state;
-    uint32_t forget;                       // 1: the core asked to forget it; 2: nvgfb_forget agreed
+    uint32_t forget;                       // PS_FORGET_ASKED, PS_FORGET_DONE, PS_FORGET_PARKED (0: not asked)
     struct NvKmsKapiMemory *mem;
     uint32_t h_client, h_memory;           // NVKMS's handles (nvgfb_memory_rm), for nvga_rm_adopt
     uint64_t bytes;
@@ -130,6 +135,8 @@ struct ps_stats {
     uint64_t pool_made, pool_failed, pool_dropped, pool_misses, imports, import_failed, invalidations, binds;
     uint64_t sink_presented, sink_refused, submits_root;
     uint64_t gen_sleeps, gen_wakes;        // P8: passes that slept until a hold's wake-up, and the wake-ups that came
+    uint64_t forget_parked;                // 0.5.9: forgets NVGFramebuffer called busy, parked until a done or the timer
+    uint64_t flip_cancels, flip_cancel_failed;   // 0.5.10: nvgfb_cancel after PS_FLIP_CANCEL_MS without done
     uint32_t last_flip_status, last_bind_status;
 };
 
@@ -165,6 +172,9 @@ struct nvga_ps {
     IOInterruptEventSource *kick;
     IOTimerEventSource *timer;
     uint64_t published_ns;
+    uint64_t forget_retry_ns;              // 0.5.9: the last time the parked forgets were asked again
+    uint64_t flight_ns[NVGA_MAX_HEADS];    // 0.5.10: when NVGFramebuffer took the flip in flight (0: none)
+    uint8_t flight_cancelled[NVGA_MAX_HEADS];
     struct ps_stats st;
     volatile uint32_t stop_home_done;
     // P8: the worker sleeps until a hold's wake-up (nvga-hold-wakeups callback): present_wake kicks while on_gen;
@@ -238,8 +248,9 @@ static void *op_kalloc(void *ctx, uint64_t bytes)
             }
     }
     IOLockUnlock(g_ps.lock);
-    if (!best)
-        ps_kick();   // the pool makes one for the next plane of that size
+    // a miss: the pool makes one for the next plane of that size. A hit (0.5.12, 19th K1): the pool refills, and the
+    // pass publishes scan-allocs (the grant runs on the caller's thread; without a pass ioreg kept the old count)
+    ps_kick();
     return best ? best->mem : nullptr;
 }
 
@@ -285,15 +296,17 @@ static uint32_t op_adopt(void *ctx, uint32_t h_client, uint32_t h_memory, uint64
 static int op_forget(void *ctx, void *kmem)
 {
     (void) ctx;
-    int busy = 1;
+    int busy = 1, first = 0;
     IOLockLock(g_ps.lock);
     struct ps_km *k = km_of((struct NvKmsKapiMemory *) kmem);
-    if (!k || k->forget == 2)
+    if (!k || k->forget == PS_FORGET_DONE)
         busy = 0;            // forgotten, or not NVGA's any more (the device went away with it)
-    else
-        k->forget = 1;
+    else if (!k->forget)
+        k->forget = PS_FORGET_ASKED, first = 1;
     IOLockUnlock(g_ps.lock);
-    if (busy)
+    // 0.5.9: only the first ask kicks. The core's retry (nvga_pres_reap) runs on every pass; kicking from it again
+    // while NVGFramebuffer still says busy spun the work loop without end (15th K1: a flip that never gave its done)
+    if (first)
         ps_kick();
     return busy;
 }
@@ -446,7 +459,16 @@ static uint64_t ps_round(uint64_t v, uint64_t a)
 
 // Without any lock: pooled allocations of the sizes planes of the current mode take (BGRA8/RGBA8 and RGBA16F, page
 // rounded, and the exact sizes planes asked for), two of each; pooled ones of other sizes are freed.
-__attribute__((noinline)) static void ps_pool(void)
+__attribute__((noinline)) // 0.5.11: a scan-out plane of the mode, as the core sizes its video memory (src/nvga_core.c ensure_vram)
+static uint64_t ps_pool_size(const struct nvga_pres_head *h, uint32_t bpp)
+{
+    const uint64_t pitch = ps_round((uint64_t) h->width * bpp, h->pitch_align);
+    const uint64_t plain = ps_round(pitch * h->height, 4096);
+    const uint64_t padded = nvga_vram_min((uint32_t) pitch, h->height);
+    return padded > plain ? padded : plain;
+}
+
+static void ps_pool(void)
 {
     if (!g_ps.alive || !g_ps.armed)
         return;
@@ -455,9 +477,11 @@ __attribute__((noinline)) static void ps_pool(void)
     IOLockLock(g_ps.lock);
     if (g_ps.head_ok) {
         const struct nvga_pres_head *h = &g_ps.head;
-        sizes[n++] = ps_round(ps_round((uint64_t) h->width * 4, h->pitch_align) * h->height, 4096);
+        // 0.5.11 (16th K1): what the core asks for, max(plane, nvga_vram_min) since 0.5.9 (the ICD's 1152 rows for
+        // 1080); sized to the bare mode, every plane missed the pool and fell back to ordinary video memory
+        sizes[n++] = ps_pool_size(h, 4);
         if (h->formats & ((1ull << NVGA_NVKMS_RF16GF16BF16AF16) | (1ull << NVGA_NVKMS_RF16GF16BF16XF16)))
-            sizes[n++] = ps_round(ps_round((uint64_t) h->width * 8, h->pitch_align) * h->height, 4096);
+            sizes[n++] = ps_pool_size(h, 8);
         for (unsigned i = 0; i < PS_WANT; i++)
             if (g_ps.want[i])
                 sizes[n++] = g_ps.want[i];
@@ -591,6 +615,8 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
     PUT("nvgfb-flips", g_ps.st.flips); PUT("nvgfb-homes", g_ps.st.homes); PUT("nvgfb-flip-refused", g_ps.st.flip_refused);
     PUT("nvgfb-last-flip-status", g_ps.st.last_flip_status); PUT("nvgfb-dones", g_ps.st.dones);
     PUT("nvgfb-forgets", g_ps.st.forgets); PUT("nvgfb-forget-busy", g_ps.st.forget_busy);
+    PUT("nvgfb-forget-parked", g_ps.st.forget_parked);
+    PUT("nvgfb-flip-cancels", g_ps.st.flip_cancels); PUT("nvgfb-flip-cancel-failed", g_ps.st.flip_cancel_failed);
     PUT("pool-made", g_ps.st.pool_made); PUT("pool-failed", g_ps.st.pool_failed); PUT("pool-dropped", g_ps.st.pool_dropped);
     PUT("pool-misses", g_ps.st.pool_misses); PUT("kapi-imports", g_ps.st.imports); PUT("kapi-import-failed", g_ps.st.import_failed);
     PUT("invalidations", g_ps.st.invalidations); PUT("binds", g_ps.st.binds); PUT("bind-status", g_ps.st.last_bind_status);
@@ -637,6 +663,7 @@ static void ps_run(void)
             nvga_pres_invalidate(&g_ps.pres);
             IOLockLock(g_ps.lock);
             bzero(g_ps.km, sizeof(g_ps.km));   // NVKMS freed them with the device
+            bzero(g_ps.flight_ns, sizeof(g_ps.flight_ns));   // 0.5.10: and the flips in flight with it
             IOLockUnlock(g_ps.lock);
             g_ps.need_invalidate = false;
             nvgak::fam_unlock(a);
@@ -664,6 +691,7 @@ static void ps_run(void)
                         continue;
                     if (dones[i].home) {
                         g_ps.st.home_dones++;
+                        g_ps.flight_ns[h] = 0, g_ps.flight_cancelled[h] = 0;   // 0.5.11: the return home is watched too
                         IOLockLock(g_ps.lock);
                         g_ps.home_pending[h] = 0;
                         IOLockUnlock(g_ps.lock);
@@ -672,6 +700,7 @@ static void ps_run(void)
                         continue;
                     }
                     g_ps.st.dones++;
+                    g_ps.flight_ns[h] = 0, g_ps.flight_cancelled[h] = 0;   // 0.5.10: on screen, refused or cancelled
                     if (nvga_pres_done(&g_ps.pres, h, dones[i].status))
                         nvga_present_vblank(core, h);
                     else
@@ -732,6 +761,8 @@ static void ps_run(void)
                                    f.value, ps_fb_done, &g_ps);
                 g_ps.st.flips++;
             }
+            if (!rc)   // 0.5.10: watched for its done; 0.5.11: a return home too (16th K1: one waited for ever)
+                g_ps.flight_ns[h] = ps_now(), g_ps.flight_cancelled[h] = 0;
             if (rc) {   // refused: done() will not come; the core learns it as abandoned
                 g_ps.st.flip_refused++;
                 g_ps.st.last_flip_status = (uint32_t) rc;
@@ -739,24 +770,47 @@ static void ps_run(void)
                 more = true;
             }
         }
+        // 0.5.10: a flip without done for PS_FLIP_CANCEL_MS is cancelled once (15th K1: none came, NVGFB waited for
+        // ever). The done follows from NVGFramebuffer (-2, or -1 after 120 vblanks); nothing is freed on cancel alone.
+        for (uint32_t h = 0; h < NVGA_MAX_HEADS; h++) {
+            const uint64_t t0 = g_ps.flight_ns[h];
+            if (!t0 || g_ps.flight_cancelled[h] || ps_now() - t0 < PS_FLIP_CANCEL_MS * 1000ull * 1000 || !g_ps.fbt.cancel)
+                continue;
+            g_ps.flight_cancelled[h] = 1;
+            if (g_ps.fbt.cancel(h))
+                g_ps.st.flip_cancel_failed++;
+            else
+                g_ps.st.flip_cancels++;
+            IOLog("NVGA: A5: flip del head %u sin done tras %u ms: cancelado en NVGFramebuffer\n", h, PS_FLIP_CANCEL_MS);
+        }
         struct NvKmsKapiMemory **const fg = g_run.fg;
         unsigned nf = 0;
+        // 0.5.9: a parked forget is asked again only after a done (the plane may have left the screen) or every
+        // PS_FORGET_RETRY_MS; never from a kick of its own, so a flip whose done never comes cannot spin the loop
+        const uint64_t fnow = ps_now();
+        const bool unpark = nd || fnow - g_ps.forget_retry_ns >= PS_FORGET_RETRY_MS * 1000ull * 1000;
         IOLockLock(g_ps.lock);
         for (unsigned i = 0; i < PS_KM; i++)
-            if (g_ps.km[i].state == KM_TAKEN && g_ps.km[i].forget == 1)
+            if (g_ps.km[i].state == KM_TAKEN &&
+                (g_ps.km[i].forget == PS_FORGET_ASKED || (unpark && g_ps.km[i].forget == PS_FORGET_PARKED)))
                 fg[nf++] = g_ps.km[i].mem;
         IOLockUnlock(g_ps.lock);
+        if (unpark)
+            g_ps.forget_retry_ns = fnow;
         for (unsigned i = 0; i < nf; i++) {
             g_ps.st.forgets++;
-            if (g_ps.fbt.forget(fg[i])) {
-                g_ps.st.forget_busy++;   // on screen or pending: asked again after the next done
-                continue;
-            }
+            const int busy = g_ps.fbt.forget(fg[i]);
             IOLockLock(g_ps.lock);
             struct ps_km *k = km_of(fg[i]);
+            if (k && busy && k->forget != PS_FORGET_PARKED)
+                g_ps.st.forget_parked++;
             if (k)
-                k->forget = 2;
+                k->forget = busy ? PS_FORGET_PARKED : PS_FORGET_DONE;
             IOLockUnlock(g_ps.lock);
+            if (busy) {
+                g_ps.st.forget_busy++;   // on screen or pending: parked until the next done or the retry timer
+                continue;
+            }
             more = true;   // the core's retry frees it now
         }
         for (unsigned i = 0; i < ni; i++) {
@@ -820,6 +874,21 @@ static void ps_run(void)
         ps_publish(&snap);
     } else if (!waiting && g_ps.timer) {
         g_ps.timer->setTimeoutMS(500);   // what changed now is published by that pass
+    }
+    if (!waiting && g_ps.timer) {   // 0.5.9: a parked forget is asked again by the timer, not by kicks
+        bool parked = false;
+        IOLockLock(g_ps.lock);
+        for (unsigned i = 0; i < PS_KM && !parked; i++)
+            parked = g_ps.km[i].state == KM_TAKEN && g_ps.km[i].forget == PS_FORGET_PARKED;
+        IOLockUnlock(g_ps.lock);
+        if (parked)
+            g_ps.timer->setTimeoutMS(PS_FORGET_RETRY_MS);
+        else
+            for (uint32_t h = 0; h < NVGA_MAX_HEADS; h++)
+                if (g_ps.flight_ns[h] && !g_ps.flight_cancelled[h]) {   // 0.5.10: looked at for the cancel
+                    g_ps.timer->setTimeoutMS(PS_FLIP_CANCEL_MS / 4);
+                    break;
+                }
     }
 }
 
@@ -931,13 +1000,22 @@ static void ps_ask_table(struct nvga_pipe_state *s)   // without any lock (callP
     if (!s->fb)
         return;
     struct nvgfb_export_table t;
-    bzero(&t, sizeof(t));
-    t.abi = NVGFB_EXPORT_TABLE_ABI;
-    t.size = sizeof(t);
     const OSSymbol *fn = OSSymbol::withCString(NVGFB_EXPORT_PTRS_FN);
-    const IOReturn r = fn ? s->fb->callPlatformFunction(fn, false, &t, nullptr, nullptr, nullptr) : kIOReturnNoMemory;
+    IOReturn r = kIOReturnNoMemory;
+    // 0.5.10: the table with cancel (PR #142) first; an NVGFramebuffer built before it answers only the abi 2 size
+    static const uint32_t sizes[2] = { (uint32_t) sizeof(t), (uint32_t) NVGFB_EXPORT_TABLE_SIZE_V2 };
+    for (unsigned i = 0; fn && i < 2; i++) {
+        bzero(&t, sizeof(t));
+        t.abi = NVGFB_EXPORT_TABLE_ABI;
+        t.size = sizes[i];
+        r = s->fb->callPlatformFunction(fn, false, &t, nullptr, nullptr, nullptr);
+        if (r != kIOReturnUnsupported)
+            break;
+    }
     if (fn)
         fn->release();
+    if (r == kIOReturnSuccess && t.size == NVGFB_EXPORT_TABLE_SIZE_V2)
+        t.cancel = nullptr;   // not filled by that NVGFramebuffer
     if (r != kIOReturnSuccess || !t.kapi_device || !t.kapi_table || !t.set_invalidate || !t.flip || !t.forget ||
         !t.memory_rm || !t.head_info)
         return;   // not NVGFramebuffer (unsupported), or its device not open yet (not ready): asked again when armed

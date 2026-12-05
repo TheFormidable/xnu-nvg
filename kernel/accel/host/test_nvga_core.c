@@ -62,7 +62,7 @@ static uint32_t f_alloc_plane(void *c, const struct nvga_plane_desc *d, uint64_t
 { F.plane_allocs++; F.last_plane_w = d->width; return f_alloc(c, b, l, m, got); }
 static uint32_t f_flip_wait(void *c, uint32_t h, uint32_t m, const struct nvga_plane_desc *d, uint32_t sem, uint64_t v)
 { (void)c; (void)d; if (F.refuse_flip_wait) return NVGA_ST_RM; F.flip_waits++; F.last_flip_head = h; F.last_flip_mem = m; F.last_wait_sem = sem; F.last_wait_value = v; return 0; }
-static const struct nvga_plane_desc D1080 = { 1920, 1080, 7680, 0x42475241u /* 'BGRA' */, 7680ull * 1080, NVGA_LAYOUT_PITCH, 0 };
+static const struct nvga_plane_desc D1080 = { 1920, 1080, 7680, 0x42475241u /* 'BGRA' */, 7680ull * 1080, NVGA_LAYOUT_PITCH, 0, 0 };
 
 static struct nvga G;
 static struct nvga_plane T[16];
@@ -91,7 +91,8 @@ static void test_grant(void)
     r = share_req(8, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_NO_SURFACE);
     r = share_req(7, 0, WS_CLIENT, D1080.bytes);  nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_NOT_OWNER);
     r = share_req(7, 0, APP_CLIENT, D1080.bytes); r.version = 1; nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_INVALID);
-    r = share_req(7, 0, APP_CLIENT, D1080.bytes + 1); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_INVALID);
+    /* 0.5.9: a whole-plane request may exceed the plane (the importer's padding), not the memory already shared */
+    r = share_req(7, 0, APP_CLIENT, 2 * D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_LIMIT);
     r = share_req(7, NVGA_PLANE_RANGED, APP_CLIENT, (4096ull << 32) | 4096); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_OK);
     r = share_req(7, NVGA_PLANE_RANGED, APP_CLIENT, ((D1080.bytes - 10) << 32) | 4096); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_INVALID);
     CHECK(G.stats.grant_refused == 6);
@@ -122,8 +123,9 @@ static void test_export(void)
     nvga_export(&G, TASK_WS, 1, &e); CHECK(e.status == NVGA_ST_NOT_OWNER);    /* someone else's descriptor */
     nvga_export(&G, TASK_APP, 0, &e); CHECK(e.status == NVGA_ST_NO_SURFACE);
     e.fd = -1; nvga_export(&G, TASK_APP, 1, &e); CHECK(e.status == NVGA_ST_INVALID);
-    e.fd = 5; e.size = D1080.bytes * 2; nvga_export(&G, TASK_APP, 1, &e); CHECK(e.status == NVGA_ST_INVALID);
-    CHECK(G.stats.exports == 1 && G.stats.export_refused == 5);
+    e.fd = 5; e.size = D1080.bytes * 2; nvga_export(&G, TASK_APP, 1, &e); CHECK(e.status == NVGA_ST_LIMIT);   /* 0.5.9 */
+    e.size = D1080.bytes * 3; nvga_export(&G, TASK_APP, 1, &e); CHECK(e.status == NVGA_ST_INVALID);
+    CHECK(G.stats.exports == 1 && G.stats.export_refused == 6);
     /* an exported plane is pinned in video memory, and the exporter may mark it dirty and hold it */
     struct nvga_surf_share d = { .version = NVGA_SURF_SHARE_VERSION, .surface = 11 };
     nvga_dirty(&G, TASK_APP, 1, &d); CHECK(d.status == NVGA_ST_OK);
@@ -646,8 +648,36 @@ static void test_kernel_access(void)
     F.refuse_copy = 0;
 }
 
+/* 0.5.9: the ICD's padded layout (15th K1, G4): rows to 128 B, height to 128 rows; the grant covers it, copies don't */
+static void test_vram_min(void)
+{
+    CHECK(nvga_vram_min(7680, 1080) == 8847360ull && nvga_vram_min(15360, 1080) == 17694720ull);
+    CHECK(nvga_vram_min(832, 200) == ((896ull * 256 + 0xffff) & ~0xffffull));
+    reset(1ull << 30);
+    struct nvga_plane_desc d = D1080; d.vram_min = nvga_vram_min(d.bytes_per_row, d.height);
+    CHECK(nvga_plane_add(&G, 9, 0, TASK_APP, &d, 0x5000) == NVGA_ST_OK);
+    struct nvga_surf_share r = share_req(9, 0, APP_CLIENT, d.bytes);
+    nvga_grant(&G, TASK_APP, 1, &r);
+    CHECK(r.status == NVGA_ST_OK && r.size >= 8847360ull && F.copies_on == 1);
+    /* the importer asks for its padded size itself (NVGMetal #136): first grant sets it, later ones cannot grow it */
+    reset(1ull << 30);
+    CHECK(nvga_plane_add(&G, 10, 0, TASK_APP, &D1080, 0x5000) == NVGA_ST_OK);
+    r = share_req(10, 0, APP_CLIENT, 3 * D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r);
+    CHECK(r.status == NVGA_ST_INVALID);                                   /* more than twice the plane */
+    r = share_req(10, 0, APP_CLIENT, 8847360ull); nvga_grant(&G, TASK_APP, 1, &r);
+    CHECK(r.status == NVGA_ST_OK && r.size >= 8847360ull);
+    const uint64_t got = r.size;
+    r = share_req(10, 0, WS_CLIENT, got + 0x10000); nvga_grant(&G, TASK_WS, 1, &r);
+    CHECK(r.status == NVGA_ST_LIMIT);
+    r = share_req(10, 0, WS_CLIENT, got); nvga_grant(&G, TASK_WS, 1, &r);
+    CHECK(r.status == NVGA_ST_OK && r.size == got);
+    r = share_req(10, 0 | NVGA_PLANE_RANGED, WS_CLIENT, D1080.bytes + 1); nvga_grant(&G, TASK_WS, 1, &r);
+    CHECK(r.status == NVGA_ST_INVALID);                                   /* a range stays inside the plane */
+}
+
 int main(void)
 {
+    test_vram_min();
     test_grant(); test_export(); test_grant_limit(); test_dirty_and_cpu(); test_holds(); test_evict(); test_cpu_pageoff(); test_present();
     test_present_a5();
     test_hold_wakeups();

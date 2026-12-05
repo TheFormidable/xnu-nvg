@@ -190,13 +190,14 @@ static uint32_t ensure_vram(struct nvga *g, struct nvga_plane *p)
 {
     if (!p->rm_memory) {
         if (p->desc.layout != NVGA_LAYOUT_PITCH) return NVGA_ST_UNSUPPORTED;
-        if (g->vram_used + p->desc.bytes > g->vram_budget) nvga_evict(g, g->vram_used + p->desc.bytes - g->vram_budget);
-        if (g->vram_used + p->desc.bytes > g->vram_budget) { lg(g, "budget: no video memory left for surfaces", p, g->vram_used, g->vram_budget); return NVGA_ST_NO_VRAM; }
+        const uint64_t want = p->desc.vram_min > p->desc.bytes ? p->desc.vram_min : p->desc.bytes;   /* 0.5.9 */
+        if (g->vram_used + want > g->vram_budget) nvga_evict(g, g->vram_used + want - g->vram_budget);
+        if (g->vram_used + want > g->vram_budget) { lg(g, "budget: no video memory left for surfaces", p, g->vram_used, g->vram_budget); return NVGA_ST_NO_VRAM; }
         uint32_t h = 0; uint64_t got = 0;
         uint32_t st = g->be->vram_alloc_plane
-                    ? g->be->vram_alloc_plane(g->be->ctx, &p->desc, p->desc.bytes, p->desc.layout, &h, &got)
-                    : g->be->vram_alloc(g->be->ctx, p->desc.bytes, p->desc.layout, &h, &got);
-        if (st || !h || got < p->desc.bytes) {
+                    ? g->be->vram_alloc_plane(g->be->ctx, &p->desc, want, p->desc.layout, &h, &got)
+                    : g->be->vram_alloc(g->be->ctx, want, p->desc.layout, &h, &got);
+        if (st || !h || got < want) {
             if (!st && h) g->be->vram_free(g->be->ctx, h);
             lg(g, "vram_alloc refused", p, p->desc.bytes, st);
             return NVGA_ST_NO_VRAM;
@@ -209,6 +210,27 @@ static uint32_t ensure_vram(struct nvga *g, struct nvga_plane *p)
         if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 1)) { lg(g, "page-on failed", p, 0, 0); return NVGA_ST_RM; }
         p->valid |= NVGA_VALID_VRAM; g->stats.pageon++;
     }
+    return NVGA_ST_OK;
+}
+
+/* The size a grant or an export asks for. Ranged: a range of the plane's bytes. Whole plane (0.5.9, 15th K1): the
+ * importer's own layout may pad the rows and the height (the ICD's linear image, 7680 x 1152 for 1920x1080), so more
+ * than the plane is accepted, up to twice what NVGA would allocate. Before the first allocation it sets the allocation;
+ * after it, more than was allocated is LIMIT (the memory is shared already and cannot grow). Copies stay desc.bytes. */
+static uint32_t request_size(struct nvga *g, struct nvga_plane *p, uint32_t plane, uint64_t size)
+{
+    const int ranged = (plane & NVGA_PLANE_RANGED) != 0;
+    const uint64_t off = ranged ? size >> 32 : 0, len = ranged ? (size & 0xffffffffu) : size;
+    if (!len || off + len < off) return NVGA_ST_INVALID;
+    if (ranged || len <= p->desc.bytes) return off + len > p->desc.bytes ? NVGA_ST_INVALID : NVGA_ST_OK;
+    const uint64_t want = p->desc.vram_min > p->desc.bytes ? p->desc.vram_min : p->desc.bytes;
+    if (len > 2 * want) { lg(g, "size: more than twice the plane's video memory", p, len, want); return NVGA_ST_INVALID; }
+    if (p->rm_memory) {
+        if (len <= p->vram_bytes) return NVGA_ST_OK;
+        lg(g, "size: more than the video memory already shared", p, len, p->vram_bytes);
+        return NVGA_ST_LIMIT;
+    }
+    if (len > p->desc.vram_min) p->desc.vram_min = (len + 0xffffull) & ~0xffffull;
     return NVGA_ST_OK;
 }
 
@@ -225,11 +247,7 @@ void nvga_grant(struct nvga *g, uint64_t task, int holds_surface, struct nvga_su
     if (r->version != NVGA_SURF_SHARE_VERSION || !r->surface || !r->client || !r->size) { r->status = NVGA_ST_INVALID; goto out; }
     if (!holds_surface || !(p = find(g, r->surface, r->plane))) { r->status = NVGA_ST_NO_SURFACE; goto out; }
     if (!g->be->client_of_task(g->be->ctx, r->client, task)) { r->status = NVGA_ST_NOT_OWNER; goto out; }
-    {
-        const int ranged = (r->plane & NVGA_PLANE_RANGED) != 0;
-        const uint64_t off = ranged ? r->size >> 32 : 0, len = ranged ? (r->size & 0xffffffffu) : r->size;
-        if (!len || off + len > p->desc.bytes || off + len < off) { r->status = NVGA_ST_INVALID; goto out; }
-    }
+    if ((r->status = request_size(g, p, r->plane, r->size))) goto out;
     if ((r->status = ensure_vram(g, p))) goto out;
     {
         unsigned k, free_k = NVGA_MAX_GRANTS;
@@ -259,11 +277,7 @@ void nvga_export(struct nvga *g, uint64_t task, int holds_surface, struct nvga_s
     if (!r->surface || r->fd < 0 || !r->size) { r->status = NVGA_ST_INVALID; goto out; }
     if (!holds_surface || !(p = find(g, r->surface, r->plane))) { r->status = NVGA_ST_NO_SURFACE; goto out; }
     if (!g->be->fd_of_task(g->be->ctx, r->fd, task)) { r->status = NVGA_ST_NOT_OWNER; goto out; }
-    {
-        const int ranged = (r->plane & NVGA_PLANE_RANGED) != 0;
-        const uint64_t off = ranged ? r->size >> 32 : 0, len = ranged ? (r->size & 0xffffffffu) : r->size;
-        if (!len || off + len > p->desc.bytes || off + len < off) { r->status = NVGA_ST_INVALID; goto out; }
-    }
+    if ((r->status = request_size(g, p, r->plane, r->size))) goto out;
     if ((r->status = ensure_vram(g, p))) goto out;
     {
         unsigned k = 0;
