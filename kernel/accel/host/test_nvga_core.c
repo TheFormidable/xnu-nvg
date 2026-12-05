@@ -22,7 +22,7 @@ static int fails, checks;
 struct fake {
     uint64_t t;
     uint32_t next_mem, allocs, frees, shares, revokes, copies_on, copies_off, flips;
-    uint32_t refuse_alloc, refuse_flip, last_flip_mem, last_flip_head;
+    uint32_t refuse_alloc, refuse_flip, refuse_copy, last_flip_mem, last_flip_head;
     uint64_t sem[16];          /* semaphore values by sem_ref - 1 */
     uint32_t sem_refs, sem_unrefs, exports, exported6, sem_ref_fds;
 };
@@ -34,7 +34,7 @@ static void f_free(void *c, uint32_t m) { (void)c; (void)m; F.frees++; }
 static uint32_t f_share(void *c, uint32_t m, uint32_t cl, int g) { (void)c; (void)m; (void)cl; if (g) F.shares++; else F.revokes++; return 0; }
 static int f_owner(void *c, uint32_t cl, uint64_t task)
 { (void)c; return (cl == APP_CLIENT && task == TASK_APP) || (cl == WS_CLIENT && task == TASK_WS) || ((cl >> 8) == (APP_CLIENT >> 8) + 1 && task == TASK_OTHER); }
-static uint32_t f_copy(void *c, uint32_t m, uint64_t s, uint64_t b, int on) { (void)c; (void)m; (void)s; (void)b; if (on) F.copies_on++; else F.copies_off++; return 0; }
+static uint32_t f_copy(void *c, uint32_t m, uint64_t s, uint64_t b, int on) { (void)c; (void)m; (void)s; (void)b; if (F.refuse_copy) return NVGA_ST_RM; if (on) F.copies_on++; else F.copies_off++; return 0; }
 static uint32_t f_sref(void *c, uint32_t cl, uint32_t o, uint32_t i, uint32_t *r) { (void)c; (void)cl; (void)o; if (i >= 16) return NVGA_ST_RM; *r = i + 1; F.sem_refs++; return 0; }
 static uint32_t f_sref_fd(void *c, int32_t fd, uint32_t i, uint32_t *r)
 { (void)c; F.sem_ref_fds++; if (fd == 6) return NVGA_ST_UNSUPPORTED; if (i >= 16) return 0x65; *r = i + 1; F.sem_refs++; return 0; }
@@ -297,9 +297,71 @@ static void test_present(void)
     CHECK(nvga_present_submit(&G, 9, 3, 0, 1) == NVGA_ST_INVALID && nvga_present_submit(&G, 0, 99, 0, 1) == NVGA_ST_NO_SURFACE);
 }
 
+/* The device cache's page-off (nvga_cpu_pageoff): force 0 is nvga_cpu_lock's page-off, force 1 copies past the
+ * caller's wait but never under scan-out; neither takes a CPU lock. */
+static void test_cpu_pageoff(void)
+{
+    reset(1ull << 30);
+    nvga_plane_add(&G, 5, 0, TASK_APP, &D1080, 0x5000);
+    CHECK(nvga_cpu_pageoff(&G, 6, 0, 0) == NVGA_ST_NO_SURFACE && nvga_plane_vram(&G, 6, 0) == NVGA_ST_NO_SURFACE);
+    CHECK(nvga_cpu_pageoff(&G, 5, 0, 0) == NVGA_ST_OK && F.copies_off == 0);       /* system memory only: nothing */
+    CHECK(nvga_plane_vram(&G, 5, 0) == NVGA_ST_OK && F.allocs == 1 && F.copies_on == 1);
+    CHECK(nvga_plane_vram(&G, 5, 0) == NVGA_ST_OK && F.allocs == 1 && F.copies_on == 1);   /* already there */
+    struct nvga_surf_share r = share_req(5, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r);
+    CHECK(r.status == NVGA_ST_OK && F.allocs == 1);
+    struct nvga_surf_share d = { .version = NVGA_SURF_SHARE_VERSION, .surface = 5, .block = r.block }; nvga_dirty(&G, TASK_APP, 1, &d);
+    CHECK(nvga_cpu_pageoff(&G, 5, 0, 0) == NVGA_ST_OK && F.copies_off == 1);
+    CHECK(nvga_cpu_pageoff(&G, 5, 0, 0) == NVGA_ST_OK && F.copies_off == 1);       /* both valid: nothing */
+    struct nvga_surf_state s = { .surface = 5 }; nvga_state(&G, &s);
+    CHECK(s.valid == (NVGA_VALID_VRAM | NVGA_VALID_SYS));
+    CHECK(nvga_cpu_unlock(&G, 5, 0) == NVGA_ST_INVALID);                            /* no CPU lock was taken */
+
+    /* a writer outstanding: force 0 waits (BUSY), force 1 copies, counted */
+    nvga_dirty(&G, TASK_APP, 1, &d);
+    struct nvga_hold_req h = { .op = NVGA_HOLD_OPEN, .surface = 5 }; nvga_hold(&G, TASK_APP, 4242, &h); CHECK(h.status == NVGA_ST_OK);
+    CHECK(nvga_cpu_pageoff(&G, 5, 0, 0) == NVGA_ST_BUSY && F.copies_off == 1 && G.stats.pageoff_forced == 0);
+    CHECK(nvga_cpu_lock(&G, 5, 0, 0) == NVGA_ST_BUSY);
+    struct nvga_plane *p = 0;
+    for (unsigned i = 0; i < 16; i++) if (T[i].surface == 5) p = &T[i];
+    CHECK(p != 0);
+    if (!p) return;
+    p->scanout = 1;                                                                 /* never under scan-out */
+    CHECK(nvga_cpu_pageoff(&G, 5, 0, 1) == NVGA_ST_BUSY && F.copies_off == 1 && G.stats.pageoff_forced == 0);
+    p->scanout = 0;
+    CHECK(nvga_cpu_pageoff(&G, 5, 0, 1) == NVGA_ST_OK && F.copies_off == 2 && G.stats.pageoff_forced == 1);
+    CHECK(!nvga_ready(&G, 5, 0));                                                   /* the hold is still there */
+    CHECK(nvga_cpu_pageoff(&G, 5, 0, 1) == NVGA_ST_OK && F.copies_off == 2 && G.stats.pageoff_forced == 1);
+    h.op = NVGA_HOLD_CANCEL; nvga_hold(&G, TASK_APP, 4242, &h); CHECK(h.status == NVGA_ST_OK);
+
+    /* force 0 with no writer is the page-off nvga_cpu_lock does: the same copies and counters */
+    nvga_dirty(&G, TASK_APP, 1, &d);
+    const uint64_t po = G.stats.pageoff;
+    CHECK(nvga_cpu_pageoff(&G, 5, 0, 0) == NVGA_ST_OK && G.stats.pageoff == po + 1 && F.copies_off == 3);
+    nvga_dirty(&G, TASK_APP, 1, &d);
+    CHECK(nvga_cpu_lock(&G, 5, 0, 0) == NVGA_ST_OK && G.stats.pageoff == po + 2 && F.copies_off == 4);
+    CHECK(nvga_cpu_unlock(&G, 5, 0) == NVGA_ST_OK);
+
+    /* the copy engine refuses: system memory stays stale and says so */
+    nvga_dirty(&G, TASK_APP, 1, &d);
+    F.refuse_copy = 1;
+    CHECK(nvga_cpu_pageoff(&G, 5, 0, 0) == NVGA_ST_RM);
+    F.refuse_copy = 0;
+    s = (struct nvga_surf_state){ .surface = 5 }; nvga_state(&G, &s); CHECK(s.valid == NVGA_VALID_VRAM);
+
+    /* the budget: nvga_plane_vram evicts what nobody holds and refuses when nothing can go */
+    const uint64_t one = (D1080.bytes + 0xffff) & ~0xffffull;
+    reset(one);
+    nvga_plane_add(&G, 1, 0, TASK_APP, &D1080, 1);
+    nvga_plane_add(&G, 2, 0, TASK_APP, &D1080, 2);
+    CHECK(nvga_plane_vram(&G, 1, 0) == NVGA_ST_OK);
+    CHECK(nvga_plane_vram(&G, 2, 0) == NVGA_ST_OK && G.stats.evictions == 1 && G.vram_used == one);
+    r = share_req(2, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r);
+    CHECK(nvga_plane_vram(&G, 1, 0) == NVGA_ST_NO_VRAM);                           /* plane 2 is granted */
+}
+
 int main(void)
 {
-    test_grant(); test_export(); test_grant_limit(); test_dirty_and_cpu(); test_holds(); test_evict(); test_present();
+    test_grant(); test_export(); test_grant_limit(); test_dirty_and_cpu(); test_holds(); test_evict(); test_cpu_pageoff(); test_present();
     printf("nvga core: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

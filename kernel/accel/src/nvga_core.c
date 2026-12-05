@@ -315,15 +315,44 @@ void nvga_task_gone(struct nvga *g, uint64_t task)
     }
 }
 
+/* Bring system memory up to date. Without force a writer still outstanding makes it NVGA_ST_BUSY; with force the
+ * copy goes ahead anyway (the caller waited its bound for the holds), which is counted and logged with the writer,
+ * but never while a head scans the plane out or holds it as the next flip. */
+static uint32_t pageoff(struct nvga *g, struct nvga_plane *p, int force)
+{
+    if (p->valid & NVGA_VALID_SYS) return NVGA_ST_OK;
+    if (!p->rm_memory) { lg(g, "page-off: no copy is valid", p, p->valid, 0); return NVGA_ST_INVALID; }
+    if (!plane_ready(g, p)) {
+        if (!force) return NVGA_ST_BUSY;
+        if (p->scanout) return NVGA_ST_BUSY;
+        for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++)
+            if (p->holds[k].id) { lg(g, "page-off forced with a write outstanding (writer pid, armed)", p, p->holds[k].writer, p->holds[k].armed); break; }
+        g->stats.pageoff_forced++;
+    }
+    if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 0)) { lg(g, "page-off failed", p, 0, 0); return NVGA_ST_RM; }
+    p->valid |= NVGA_VALID_SYS; g->stats.pageoff++;
+    return NVGA_ST_OK;
+}
+
+uint32_t nvga_cpu_pageoff(struct nvga *g, uint32_t surface, uint32_t plane, int force)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    return p ? pageoff(g, p, force) : NVGA_ST_NO_SURFACE;
+}
+
+uint32_t nvga_plane_vram(struct nvga *g, uint32_t surface, uint32_t plane)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    return p ? ensure_vram(g, p) : NVGA_ST_NO_SURFACE;
+}
+
 uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int write)
 {
     struct nvga_plane *p = find(g, surface, plane);
     if (!p) return NVGA_ST_NO_SURFACE;
     if (!plane_ready(g, p)) return NVGA_ST_BUSY;
-    if (!(p->valid & NVGA_VALID_SYS)) {
-        if (g->be->copy(g->be->ctx, p->rm_memory, p->sys_cookie, p->desc.bytes, 0)) { lg(g, "page-off failed", p, 0, 0); return NVGA_ST_RM; }
-        p->valid |= NVGA_VALID_SYS; g->stats.pageoff++;
-    }
+    uint32_t st = pageoff(g, p, 0);
+    if (st) return st;
     p->cpu_locks++;
     if (write) p->cpu_write++;
     return NVGA_ST_OK;

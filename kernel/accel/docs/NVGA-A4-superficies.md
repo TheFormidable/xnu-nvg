@@ -240,3 +240,103 @@ la GPU vuelve a usar el recurso), y qué hace la ranura 78. Se puede ver sin Met
   la exportación y la importación, el rechazo de una clase ajena y que el hueco queda libre), kext compilado contra las
   cabeceras del kernel, `host_check.sh` PASS, `nvga_ctl` sin errores de sintaxis con stubs de los frameworks.
 - **Sin medir:** qué objeto exporta el ICD para un timeline `VkSemaphore` y si su semáforo es el índice 0 del surface.
+
+## 9. Incremento 2b: NVGA como caché de dispositivo de la IOSurface (paquete 1)
+
+Rama `claude/nvga-cache` sobre `claude/nvga-a4-fork-reuse`. Código: `kext/nvga_cache.cpp` (ranuras de `NVGAResource` y
+`NVGAVidMemory`, y 266/267 de `NVGAccelerator`), `kext/nvga_cache.h`, `kext/nvga_lock_owner.h`, `kext/nvga_cache_model.h`,
+`kext/nvga_surf.cpp` (grant, export y dirty por la caché), núcleo `nvga_cpu_pageoff`/`nvga_plane_vram`,
+`control/nvga_ctl_cpulock.c`. Nada de esto se declara operativo hasta pasar `nvga_ctl cpulock` en la tarjeta.
+
+### 9.1 Lo que dice el KC (25G342; direcciones del SystemKC para IOAcceleratorFamily2, del BootKC para IOSurface)
+
+Corrige y completa §7 (que tenía las ops 2 y 3 cambiadas y suponía que todas van bajo el lock).
+
+| Qué | Dónde | Lo que hace |
+|---|---|---|
+| `IOGraphicsAccelerator2::deviceCacheForIOSurface` | `0x14ba3c58` | `IOSurface::deviceCacheForAccelerator(surf, accel, accel+0x178, plano)` (retenida). Si `cache+0x20` está vacío: `newResourceWithIOSurfaceDeviceCache`, `retain` del recurso, `setControlFunc(res, deviceCacheControl)`, ranura 40 del recurso y luego `allocMemory(NULL)` (ranura 36); si falla, lo registra y suelta caché y recurso. Devuelve la caché retenida. **No toma el lock de la familia.** La llaman también `newResourceWithIOSurface` (`0x14b87a0c`), `IOAccelDisplayPipeTransaction2::set_transaction_args` (`0x14bb0886`), `IOAccelDisplayPipe::copySurface` y `IOAccelSurfaceMTL::signal_shared_event`. |
+| `IOAccelResource2::newResourceWithIOSurfaceDeviceCache` | `0x14b8777c` | `+0x80` memoria de sistema sobre el descriptor de la IOSurface, `+0xd0` su longitud, `+0xe0` la caché; para tipo `0xc0` llama a la ranura 62 (`0x14b87893`) con `(&+0xc8, &+0xb8)` y no lee el resultado. `+0x88` (memoria de vídeo) queda vacío. `+0xc8` se suma a `accel+0x1c4`. |
+| `IOAccelResource2::allocMemory` | `0x14b88918` | tipo `&0x40` y bit 21 de `accel+0xc90` a 0: `getMemoryAllocParameter` (59) y `createVidMemory(shared, res, +0xc8, param)` (`accel` vtable `+0x8c0`) en `+0x88`, que acaba en `NVGAVidMemory::allocPhysical`. |
+| `deviceCacheControl` | `0x14ba3d8c`, tabla en `0x14ba422c` | op 0 `0x14ba3dc1` page-off: toma el lock (`+0x90`++, `IOLockLock(+0x88)`, `+0x158`++, `acceleratorDidLock` `+0x850`), `retain` del recurso, `requirePageoff` y `acceleratorWaitEnabled` → `pageoffIfNeeded(0x3f, ~0)` (`0x14ba3e42`). op 1 nada. op 2 `0x14ba3f1e` espera **sin lock**: `gartEvent` (78) y espera en la máquina de eventos (`+0x178`). op 3 `0x14ba3e4d` con lock: `requirePageoff`, `acceleratorWaitEnabled`, `release` de la caché. op 4 `0x14ba4021` la caché se va, **sin lock**: si `requirePageoff`, `accel+0xc78 & 2` y la comprobación de la IOSurface → `pageoffIfNeeded` (`0x14ba4057`); `gartEvent`; `+0xe0 = 0`; `release` del recurso. op 5 purga (palabras a 0, bit 0 de `+0x1c`), 6 unpurge, 7 setPurgeable, 8 testPurgeable, 9 valla de evento compartido. |
+| `IOAccelResource2::pageoffIfNeeded` (76) | `0x14b8a1ea` | vuelve para tipos 0, 4, 0x80, 0x82; necesita `+0x88` y `vidmem+0xc & 6 != 4`; bit 15 de `+0xc` → vuelve; busca `w[i+6] & ~w[i] & bits` con `i < +0xac`; solo sigue con `accel+0xdc8 == 0`; si `accel+0xccc` llama a `pageoffWithCPU`, si no a la ranura 57 (`0x14b8a60b`) con `done` en la pila; `+0xc` bit 7 = `done`; para tipos que no son 0xa hace **siempre** `w[i] |= w[i+6]` (`0x14b8a78f`), haya copiado o no. |
+| `IOAccelResource2::pageonIfNeeded` (77) | `0x14b89c40` | ranura 55 (`0x14b89e15`) si algún `w[i] & ~w[i+6]`. Solo la llaman `load` (`0x14b89761`), `lockForCPUAccess` (`0x14b8b448`) y `pageoffInLinear` (`0x14b8b197`): **la familia nunca hace page-on tras un lock de CPU de la IOSurface.** |
+| `pageon` 54 / `pageoff` 56 de la familia | `0x140e9008` / `0x140e900e` | vacías. 55 (`0x14b8d0be`) y 57 (`0x14b8d0d6`) reenvían por la vtable a 54 y 56. |
+| `requirePageoff` | `0x14b8a0e4` | bit 14 de `+0xc`: algún `w[i+6] != 0`; si no, algún `w[i+6] & ~w[i]`. Palabras: puntero en `+0x30`, `uint16_t`, cuenta (byte) en `+0xac` (1 para una caché). |
+| `gartEvent` | `0x14b89fc2` | tipo `&0xf == 0` (0xc0) → `+0x38`. |
+| `IOSurface::synchronize_device_caches` (BootKC) | `0xffffff8002b8e2b4` | desde `lockSurface` y `bind_accel`: si la caché actual (`+0x38`) no es la de (acelerador, plano) pedidos, op 0, op 2, op 3 sobre la actual y la borra. **Solo la caché actual pasa por page-off**, y tras un lock de CPU deja de serlo. |
+| `IOSurface::set_current_device_cache` | `0xffffff8002b8e8fe` | sin actual o la misma: `shared(+0x178)+0xc`++ y `+0x10`++ si eran distintas, y la pone; si hay otra actual no hace nada. `unlockSurface` sube `+0x10`; `processorDataUpdated` sube `+0xc`. No hay seed en el kernel: el seed que ve el usuario es esa página. |
+| `IOSurfaceDeviceCache` | BootKC | `+0x10` IOSurface, `+0x18` acelerador, `+0x20` contexto (el recurso), `+0x28` función de control, `+0x48` índice del acelerador, `+0x50` resultado de `setCurrent`, `+0x54` plano. |
+
+Exportados (N_EXT) que usa NVGA: `IOGraphicsAccelerator2::deviceCacheForIOSurface`, `IOSurfaceDeviceCache::setCurrent`,
+`acceleratorDidLock`/`acceleratorWillUnlock`. `tools/check_kpi.py` admite ya `IOSurfaceDeviceCache` como clase de familia;
+que kmutil enlace `__ZN20IOSurfaceDeviceCache10setCurrentEv` en la auxKC se comprueba con `kext/build_kext.sh` en el Mac.
+
+### 9.2 Lo que hace NVGA
+
+- **Grant y export** piden primero (sin el lock de la familia) `deviceCacheForIOSurface(superficie, plano)`. La primera vez
+  la familia crea `NVGAResource`: la ranura 62 mide el plano (`+0xc8` = bytes redondeados a 64 KiB, `+0xb8` = bytes por
+  fila; el fork escribía 1 en el segundo) y `NVGAVidMemory::allocPhysical` registra el plano en el núcleo **sin retener la
+  IOSurface**, lo ata al recurso y le da VRAM con `nvga_plane_vram` (presupuesto, desalojo y page-on). Desde entonces el
+  plano vive con el recurso: `NVGAResource::free` lo quita (con page-off si su VRAM es la copia nueva). Un grant sin caché
+  de NVGA se rechaza (si `allocPhysical` la rechazó, con su estado, p. ej. `NVGA_ST_NO_VRAM`; si no, `NVGA_ST_UNSUPPORTED`) y se cuenta.
+- **Palabras de validez** según el núcleo tras grant, export, dirty, page-on y page-off: `w[0]` sistema, `w[6]` VRAM, con
+  el bit del plano. Tras grant, export y dirty NVGA hace su caché la actual (`setCurrent`, fuera del lock).
+- **Page-off** (56/57; `nvga_cache_model.h`): si la memoria de sistema está al día, nada. Si hay holds: con el lock de la
+  familia soltado hasta 2 s cuando el hilo lo tiene a un nivel y NVGA no lo fijó (op 0 desde `lockSurface`; op 4 sin
+  lock, que NVGA toma), o con él tomado hasta 100 ms (caminos de NVGA, que lo fijan). Tras la espera, la numeración de
+  copias del fork decide si otra copia ya hizo la suya. Copia con `nvga_cpu_pageoff` (copy engine); si el plazo se acabó,
+  copia forzada (`pageoff_forced`, registrada con el pid del escritor), nunca con el plano en scan-out. `*done` es el
+  resultado de la copia, pero la familia marca la memoria de sistema al día de todos modos: un fallo se registra.
+- **Page-on** (54/55): `nvga_plane_vram`.
+- **Escritura de CPU:** la familia no avisa. NVGA guarda los contadores de la IOSurface (`+0x178` → `+0xc`, `+0x10`) tras
+  cada `setCurrent` y, en el siguiente grant o export, si se movieron y el plano tiene VRAM, sube la memoria de sistema
+  (`nvga_cpu_lock(1)` + `nvga_cpu_unlock`). Un lock de solo lectura también mueve `+0x10`: cuesta una copia de más.
+- **Lock de la familia:** no es recursivo. 266/267 apuntan qué hilo lo tiene (`nvga_lock_owner.h`); las ranuras que la
+  familia puede llamar con o sin él (`free`, `pageon`, `pageoff`, `allocPhysical`) solo lo toman si este hilo no lo tiene.
+  Los caminos de NVGA lo fijan (pin) para que un page-off que provoquen no lo suelte debajo de ellos. Las IOSurfaces que
+  NVGA suelta bajo el lock se liberan después (`a4_drain`): su último `release` llama a la familia desde IOSurface, que
+  toma sus locks antes que el de la familia.
+- **Contadores** en `nvga-slots`: `cache: …`, `NVGAResource::pageoff: …` (copiado, forzado, esperas con y sin lock, ya
+  copiado por otro, plano cambiado), `NVGAVidMemory::allocPhysical (IOSurface plane)`, `NVGAResource::free (bound plane
+  dropped)`.
+
+### 9.3 Contrato con NVGMetal (y con quien lea un plano)
+
+- **Píxeles viejos:** un lector que importó la VRAM y no vuelve a pedirla no ve lo que la CPU escribió después. NVGMetal
+  tiene que volver a hacer `SURF_GRANT`/`SURF_EXPORT` cuando cambie `IOSurfaceGetSeed` (el bloque no cambia; el grant
+  sube lo escrito antes de responder).
+- **Escritor:** abrir y armar el hold antes de escribir, y `SURF_DIRTY` cuando la VRAM sea la copia nueva: sin dirty, las
+  palabras dicen que la memoria de sistema está al día y `IOSurfaceLock` no pasa por NVGA.
+
+### 9.4 Límites conocidos
+
+- Una caché actual por IOSurface: en una superficie de dos planos solo el plano cuya caché es la actual pasa por page-off
+  en un lock de CPU (el otro conserva lo que tenía la memoria de sistema).
+- Tabla de 256 planos: los planos con caché quedan registrados mientras viva la IOSurface (su VRAM se desaloja si hace
+  falta).
+- `set_transaction_args` de la familia (flips, paquete 3) también crea la caché: esos planos quedan atados y con VRAM por
+  `allocPhysical`; `a4_plane_of` los encuentra ya registrados.
+- Supuestos del KC que se miden en la tarjeta por los contadores: `accel+0xccc` a 0 (si no, la familia usa su
+  `pageoffWithCPU` y NVGA no ve el page-off), bit 21 de `accel+0xc90` a 0 (si no, no hay `allocPhysical`),
+  `accel+0xdc8` a 0 y `acceleratorWaitEnabled` verdadero. Los offsets privados (`+0x30`, `+0xac`, `+0xe0`, `cache+0x10`,
+  `+0x20`, `+0x54`, `IOSurface+0x178`) son de 25G342.
+- `getPhysicalSegment` sigue rechazando: NVGA no da direcciones de GPU por la familia (NVGMetal usa handles del RM).
+- `CAPS` sigue en 0 hasta validar en la tarjeta.
+
+### 9.5 Lo que necesita la tarjeta (K1)
+
+Kext de esta rama compilado en el Mac (`kext/build_kext.sh`, que también dice si kmutil acepta `setCurrent`) e instalado
+en la auxKC (sudo de Isaac, por el coordinador), arranque K1 con `nvga=1 nvgaccel=1`, y sin sudo:
+
+1. `nvga_ctl surf` (incremento 1; el paso 6 pasa ahora por el page-off de la caché, no por el barrido).
+2. `nvga_ctl hold` (2a, sin cambios esperados).
+3. `nvga_ctl cpulock`: grant por la caché (VRAM con el patrón A), dirty + `IOSurfaceLock` ve B, lock que espera a un hold
+   armado y ve C (≥ 250 ms), hold que nunca llega (≈ 2 s, forzado, ve D), escritura de CPU subida por el grant siguiente
+   (E), la IOSurface se va y el recurso suelta el plano; lee los contadores de `nvga-slots`.
+4. `ioreg -r -c NVGAccelerator -l | grep -A80 nvga-slots` y `log show --last 5m --predicate 'eventMessage CONTAINS "NVGA"'`
+   para guardar contadores y avisos.
+
+**Comprobado en la nube:** núcleo 135/135 (con `test_cpu_pageoff`), dueño del lock 22/22 (ASan/UBSan y TSan), modelo del
+page-off 20815/20815, cabeceras como C++, backend RM 86/86, `host_check.sh` PASS (vtables: 54–57 de `NVGAResource` y 60 de
+`NVGAVidMemory` propios, 266/267 de `NVGAccelerator`), `nvga_cache.cpp` y `nvga_surf.cpp` compilados contra
+`Kernel.framework` de MacOSX11.3.sdk sin SSE, `nvga_ctl.c` sin errores de sintaxis contra el SDK 11.3.

@@ -9,6 +9,7 @@
 // nvga_gate.cpp (Mac SDK only); this file stays compilable on the cloud's host stubs (host_check.sh).
 #pragma once
 #include "nvga_env.h"
+#include "nvga_cache.h"
 
 struct nvga_rm;
 struct nvga;
@@ -63,6 +64,9 @@ public:
     nvga_ret_t newDevice() override;
     nvga_ret_t newSharedUserClient() override;
     nvga_ret_t newCommandQueue() override;
+    // A4 2b (nvga_cache.cpp): the family's own, and which thread holds the family's lock (nvga_lock_owner.h)
+    nvga_ret_t acceleratorDidLock(char const *, int) override;
+    nvga_ret_t acceleratorWillUnlock(char const *, int) override;
     NVGA_IOFAM_PURE_IOGraphicsAccelerator2
     NVGA_IOFAM_FORWARD_IOGraphicsAccelerator2
 
@@ -111,11 +115,20 @@ public:
     NVGA_IOFAM_FORWARD_IOAccel2DContext2
 };
 
+// A4 2b (nvga_cache.cpp): an IOSurface's device cache resource is NVGA's page-off and page-on of a core plane, so
+// slots 54 to 57 are NVGA's own, not NVGA_IOFAM_FORWARD_IOAccelResource2's forwards (its other two are kept below).
 class NVGAResource final : public IOAccelResource2 {
     OSDeclareDefaultStructors(NVGAResource)
 public:
     NVGA_IOFAM_PURE_IOAccelResource2
-    NVGA_IOFAM_FORWARD_IOAccelResource2
+    int getRetainCount() const override { return IOAccelResource2::getRetainCount(); } /* slot 3 */
+    nvga_ret_t getMemoryAllocParameter() override { return IOAccelResource2::getMemoryAllocParameter(); } /* slot 59 */
+    void free() override;                                                                       // slot 18
+    nvga_ret_t pageon(IOAccelEvent *, bool) override;                                           // slot 54
+    nvga_ret_t pageon(IOAccelEvent *, bool, unsigned long long) override;                       // slot 55
+    nvga_ret_t pageoff(IOAccelEvent *, bool, bool *) override;                                  // slot 56
+    nvga_ret_t pageoff(IOAccelEvent *, bool, bool *, unsigned long long) override;              // slot 57
+    struct nvga_cache_res nv = {};
 };
 
 class NVGAVidMemory final : public IOAccelVidMemory {
@@ -123,6 +136,8 @@ class NVGAVidMemory final : public IOAccelVidMemory {
 public:
     NVGA_IOFAM_PURE_IOAccelVidMemory
     NVGA_IOFAM_FORWARD_IOAccelVidMemory
+    nvga_ret_t init(IOGraphicsAccelerator2 *, IOAccelShared2 *, IOAccelResource2 *, unsigned long long, void *) override;   // slot 60
+    struct nvga_cache_vid nv = {};
 };
 
 class NVGASysMemory final : public IOAccelSysMemory {
