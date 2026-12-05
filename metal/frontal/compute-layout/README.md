@@ -1,10 +1,21 @@
 # compute-layout: the resolved words of NVGMetal's compute pipeline layout
 
-`rules.txt` and `layout.txt` are copies of `research/nvvm_graphics/pb/payload/nvgl/` (AIR -> NVVM thread, commit
-31fd8f1), measured on the RTX 5050 in the 13th K1 boot (round 1: 4096/4096 with and without the hook, 0 Xid) for the
-layout nvg-core makes (set 0 binding 640 dynamic uniform buffer, 48 bytes of push; fingerprint 6fc0f39f6161cb8a).
-Any other layout is refused. `build_macos.sh` puts this directory in the bundle as `Resources/compute-layout`; the
-device hands it to `nvg_shader_set_compute_layout`.
+This directory holds `rules.txt` and `layout.txt` from the AIR -> NVVM thread's GPU measurement of the layout nvg-core
+makes. `build_macos.sh` puts it in the bundle as `Resources/compute-layout`; the device hands it to
+`nvg_shader_set_compute_layout`. Without both files NVGMetal refuses compute pipelines (the device says
+"compute layout NOT measured"), and one file without the other refuses the device.
 
-Not validated end to end until round 2 (`--nvgl2`: kernels through `nvg_shader_compute_pipeline`) gives 4096/4096.
-If nvg-core's compute layout changes, these files must be measured again.
+**Empty now (05-dic).** The files of round 1 (13th K1, fingerprint 6fc0f39f6161cb8a: only set 0 binding 640 and
+48 bytes of push) belong to a layout nvg-core no longer makes. The fixed layouts are described in
+`metal/core/nvg_device.h`:
+
+- compute: set 0 (every band: 32+n SAMPLED_IMAGE n<128, 160+n SAMPLER n<32, 480+n STORAGE_IMAGE n<128,
+  640 UNIFORM_BUFFER_DYNAMIC; stage COMPUTE, no flags), set 1 empty, set 2 heap; push 48 bytes COMPUTE
+- graphics: set 0 vertex, set 1 fragment (the same bands with stage VERTEX / FRAGMENT), set 2 heap; push 48 bytes
+  VERTEX|FRAGMENT
+- heap (set 2, both): 0 SAMPLED_IMAGE[131072], 1 SAMPLER[2048], 2 STORAGE_IMAGE[131072], 3 UNIFORM_TEXEL_BUFFER[131072],
+  4 STORAGE_TEXEL_BUFFER[131072]; stage COMPUTE|VERTEX|FRAGMENT; UPDATE_AFTER_BIND|PARTIALLY_BOUND on each binding;
+  layout flag UPDATE_AFTER_BIND_POOL. Index 0 of each array is "no resource" (a valid null descriptor).
+
+They must be measured again, per GPU model, before NVGMetal runs compute on the GPU (and after the S3 fix for
+constant bank 2 of the dynamic uniform buffer, the cause of the Xid 13 of pb40b).
