@@ -622,14 +622,68 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
     PUT("invalidations", g_ps.st.invalidations); PUT("binds", g_ps.st.binds); PUT("bind-status", g_ps.st.last_bind_status);
     PUT("swap-presented", g_ps.st.sink_presented); PUT("swap-refused", g_ps.st.sink_refused);
     PUT("root-submits", g_ps.st.submits_root);
-    uint64_t ours = 0, base = 0, refused = 0;
+    uint64_t ours = 0, base = 0, refused = 0, no_surface = 0, full = 0;
+    IOService *fbs[PS_PIPES] = {};
     IOLockLock(g_ps.lock);
     for (unsigned i = 0; i < PS_PIPES; i++)
-        if (g_ps.pipes[i])
+        if (g_ps.pipes[i]) {
             ours += g_ps.pipes[i]->ours, base += g_ps.pipes[i]->base, refused += g_ps.pipes[i]->refused;
+            no_surface += g_ps.pipes[i]->no_surface, full += g_ps.pipes[i]->full;
+            if ((fbs[i] = g_ps.pipes[i]->fb))
+                fbs[i]->retain();   // read below without the lock
+        }
     IOLockUnlock(g_ps.lock);
     PUT("pipe-transactions", ours); PUT("pipe-base", base); PUT("pipe-refused", refused);
+    PUT("pipe-no-surface", no_surface); PUT("pipe-full", full);
 #undef PUT
+    // 0.6.3 (23.º K1, "Unable to find display pipe for IOFB service"): what the family's IOAccelDisplayPipe::init
+    // writes on the framebuffer (IOAccelTypes = the accelerator's path, IOAccelIndex, IOAccelRevision), as it reads
+    // now, beside the accelerator's own path and the framebuffer's class and provider. Only read here.
+    if (OSArray *arr = OSArray::withCapacity(PS_PIPES)) {
+        for (unsigned i = 0; i < PS_PIPES; i++) {
+            OSDictionary *pd = fbs[i] ? OSDictionary::withCapacity(8) : nullptr;
+            if (!pd)
+                continue;
+            static const char *const keys[] = { "IOAccelTypes", "IOAccelIndex", "IOAccelRevision", "IOFBDependentIndex",
+                                                "IOFBDependentID" };
+            for (const char *k : keys)
+                if (OSObject *o = fbs[i]->copyProperty(k)) {
+                    pd->setObject(k, o);
+                    o->release();
+                }
+            if (const OSString *c = OSString::withCString(fbs[i]->getMetaClass()->getClassName())) {
+                pd->setObject("class", c);
+                c->release();
+            }
+            if (IOService *pv = fbs[i]->getProvider())
+                if (const OSString *c = OSString::withCString(pv->getMetaClass()->getClassName())) {
+                    pd->setObject("provider", c);
+                    c->release();
+                }
+            if (OSNumber *n = OSNumber::withNumber(fbs[i]->getRegistryEntryID(), 64)) {
+                pd->setObject("regid", n);
+                n->release();
+            }
+            arr->setObject(pd);
+            pd->release();
+            fbs[i]->release();
+        }
+        d->setObject("pipes", arr);
+        arr->release();
+    } else {
+        for (unsigned i = 0; i < PS_PIPES; i++)
+            if (fbs[i])
+                fbs[i]->release();
+    }
+    {
+        char path[512];
+        int len = (int) sizeof(path);
+        if (a->getPath(path, &len, gIOServicePlane))
+            if (OSString *str = OSString::withCString(path)) {
+                d->setObject("accel-path", str);
+                str->release();
+            }
+    }
     a->setProperty("nvga-present", d);
     d->release();
 }

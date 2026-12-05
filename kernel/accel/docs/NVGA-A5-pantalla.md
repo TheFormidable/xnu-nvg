@@ -63,6 +63,13 @@ que un SET_VALUE sobre el objeto original dispara el waiter que NVKMS registra s
 NVKMS seguía dimensionado con el modo (8294400). Así ningún plano tomaba reserva (`scan-allocs` 0, `pool-misses` 2) y flip no tenía
 scanout. Ahora `ps_pool_size` dimensiona el pool igual que `ensure_vram`. Además, la vuelta a casa (flip home) también se cancela tras 1 s sin done (en el 16.º una quedó pendiente más de 2700 vblanks).
 
+**0.6.3 (23.º K1):** WindowServer compone pero CoreDisplay dice "Unable to find display pipe for IOFB service" y no abre
+ningún cliente de display pipe. La pipe de la familia no es un IOService (no sale en ioreg); `IOAccelDisplayPipe::init`
+(25G342 0x49358, al que llama el init heredado) escribe en el IOFramebuffer `IOAccelTypes` (ruta del acelerador en el plano
+IOService), `IOAccelIndex` (índice de la pipe) e `IOAccelRevision` 2, y copia `IOCFPlugInTypes` del acelerador. `nvga-present`
+publica ahora `pipes` (por pipe: clase, proveedor y regid del framebuffer y esas propiedades tal como están), `accel-path`,
+`pipe-no-surface` y `pipe-full`. Solo lectura.
+
 ## 3. Formatos
 
 | IOSurface | NVKMS (opaco primero, luego con alfa) | bytes/px |
