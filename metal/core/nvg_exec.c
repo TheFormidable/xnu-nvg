@@ -233,6 +233,24 @@ int nvg_hz_shape(const struct nvg_hz *h, nvg_rid rid, uint32_t *mips, uint32_t *
     return 0;
 }
 
+int nvg_hz_written(const struct nvg_hz *h, nvg_rid rid)
+{
+    const struct hz_res *r = hz_find(h, rid);
+    if (!r) return -1;
+    size_t n = r->mips ? (size_t)r->mips * r->layers : 1;
+    for (size_t i = 0; i < n; i++)
+        if (r->sub[i].has_write || (r->sub[i].first_access & NVG_ACCESS_WRITE_MASK)) return 1;
+    return 0;
+}
+uint64_t nvg_hz_access(const struct nvg_hz *h, nvg_rid rid)
+{
+    const struct hz_res *r = hz_find(h, rid);
+    if (!r) return 0;
+    uint64_t a = 0;
+    size_t n = r->mips ? (size_t)r->mips * r->layers : 1;
+    for (size_t i = 0; i < n; i++) a |= r->sub[i].w_access | r->sub[i].vis_access | r->sub[i].first_access;
+    return a;
+}
 uint32_t nvg_hz_layout(const struct nvg_hz *h, nvg_rid rid, uint32_t mip, uint32_t layer)
 {
     const struct hz_res *r = hz_find(h, rid);

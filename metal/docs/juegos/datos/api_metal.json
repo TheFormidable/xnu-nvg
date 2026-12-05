@@ -1,0 +1,5684 @@
+{
+ "angry:AngryBirdsReloaded": {
+  "arm64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 0,
+   "selectores_ambiguos": {},
+   "selectores_metal": {},
+   "selrefs_distintos": 0,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 0
+  },
+  "x86_64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 0,
+   "selectores_ambiguos": {},
+   "selectores_metal": {},
+   "selrefs_distintos": 0,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 0
+  }
+ },
+ "angry:AppleCoreNativeMac": {
+  "arm64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 76,
+   "selectores_ambiguos": {
+    "copyWithZone:": [
+     "clase:MPSImageDescriptor",
+     "clase:MPSPolygonBuffer"
+    ],
+    "count": [
+     "clase:MPSMatrixSum",
+     "clase:MTL4CounterHeapDescriptor",
+     "protocolo:MTL4CounterHeap"
+    ],
+    "length": [
+     "clase:MPSVector",
+     "clase:MPSVectorDescriptor",
+     "clase:MTKMeshBuffer",
+     "protocolo:MTLBuffer"
+    ],
+    "name": [
+     "clase:MTKMesh",
+     "clase:MTKSubmesh",
+     "clase:MTL4BinaryFunctionDescriptor",
+     "clase:MTL4LibraryDescriptor",
+     "clase:MTL4LibraryFunctionDescriptor",
+     "clase:MTLArchitecture",
+     "clase:MTLArgument",
+     "clase:MTLAttribute",
+     "clase:MTLFunctionConstant",
+     "clase:MTLFunctionDescriptor",
+     "clase:MTLFunctionStitchingFunctionNode",
+     "clase:MTLStructMember",
+     "clase:MTLVertexAttribute",
+     "protocolo:MTL4BinaryFunction",
+     "protocolo:MTLBinding",
+     "protocolo:MTLCounter",
+     "protocolo:MTLCounterSet",
+     "protocolo:MTLDevice",
+     "protocolo:MTLFunction",
+     "protocolo:MTLFunctionHandle"
+    ],
+    "objectAtIndexedSubscript:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLAttributeDescriptorArray",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLBufferLayoutDescriptorArray",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLPipelineBufferDescriptorArray",
+     "clase:MTLRasterizationRateLayerArray",
+     "clase:MTLRasterizationRateSampleArray",
+     "clase:MTLRenderPassColorAttachmentDescriptorArray",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLVertexAttributeDescriptorArray",
+     "clase:MTLVertexBufferLayoutDescriptorArray"
+    ]
+   },
+   "selectores_metal": {},
+   "selrefs_distintos": 76,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 76
+  },
+  "x86_64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 76,
+   "selectores_ambiguos": {
+    "count": [
+     "clase:MPSMatrixSum",
+     "clase:MTL4CounterHeapDescriptor",
+     "protocolo:MTL4CounterHeap"
+    ],
+    "length": [
+     "clase:MPSVector",
+     "clase:MPSVectorDescriptor",
+     "clase:MTKMeshBuffer",
+     "protocolo:MTLBuffer"
+    ],
+    "name": [
+     "clase:MTKMesh",
+     "clase:MTKSubmesh",
+     "clase:MTL4BinaryFunctionDescriptor",
+     "clase:MTL4LibraryDescriptor",
+     "clase:MTL4LibraryFunctionDescriptor",
+     "clase:MTLArchitecture",
+     "clase:MTLArgument",
+     "clase:MTLAttribute",
+     "clase:MTLFunctionConstant",
+     "clase:MTLFunctionDescriptor",
+     "clase:MTLFunctionStitchingFunctionNode",
+     "clase:MTLStructMember",
+     "clase:MTLVertexAttribute",
+     "protocolo:MTL4BinaryFunction",
+     "protocolo:MTLBinding",
+     "protocolo:MTLCounter",
+     "protocolo:MTLCounterSet",
+     "protocolo:MTLDevice",
+     "protocolo:MTLFunction",
+     "protocolo:MTLFunctionHandle"
+    ],
+    "objectAtIndexedSubscript:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLAttributeDescriptorArray",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLBufferLayoutDescriptorArray",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLPipelineBufferDescriptorArray",
+     "clase:MTLRasterizationRateLayerArray",
+     "clase:MTLRasterizationRateSampleArray",
+     "clase:MTLRenderPassColorAttachmentDescriptorArray",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLVertexAttributeDescriptorArray",
+     "clase:MTLVertexBufferLayoutDescriptorArray"
+    ]
+   },
+   "selectores_metal": {},
+   "selrefs_distintos": 75,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 75
+  }
+ },
+ "angry:CloudKitBridgeMac": {
+  "arm64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 156,
+   "selectores_ambiguos": {
+    "count": [
+     "clase:MPSMatrixSum",
+     "clase:MTL4CounterHeapDescriptor",
+     "protocolo:MTL4CounterHeap"
+    ],
+    "init": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSAccelerationStructureGroup",
+     "clase:MPSCNNArithmeticGradientState",
+     "clase:MPSCNNDropoutGradientState",
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MPSCNNLossDescriptor",
+     "clase:MPSCNNLossLabels",
+     "clase:MPSCNNNeuronGradientNode",
+     "clase:MPSCNNNeuronNode",
+     "clase:MPSCNNYOLOLossDescriptor",
+     "clase:MPSCommandBuffer",
+     "clase:MPSImage",
+     "clase:MPSKeyedUnarchiver",
+     "clase:MPSMatrix",
+     "clase:MPSMatrixCopyDescriptor",
+     "clase:MPSNDArray",
+     "clase:MPSNDArrayAffineQuantizationDescriptor",
+     "clase:MPSNDArrayDescriptor",
+     "clase:MPSNNFilterNode",
+     "clase:MPSNNImageNode",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSNNStateNode",
+     "clase:MPSPolygonBuffer",
+     "clase:MPSRayIntersector",
+     "clase:MPSState",
+     "clase:MPSStateResourceList",
+     "clase:MPSVector",
+     "clase:MTKMesh",
+     "clase:MTKMeshBuffer",
+     "clase:MTKMeshBufferAllocator",
+     "clase:MTKSubmesh",
+     "clase:MTKTextureLoader",
+     "clase:MTLCaptureManager",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLSharedEventListener"
+    ],
+    "objectAtIndexedSubscript:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLAttributeDescriptorArray",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLBufferLayoutDescriptorArray",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLPipelineBufferDescriptorArray",
+     "clase:MTLRasterizationRateLayerArray",
+     "clase:MTLRasterizationRateSampleArray",
+     "clase:MTLRenderPassColorAttachmentDescriptorArray",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLVertexAttributeDescriptorArray",
+     "clase:MTLVertexBufferLayoutDescriptorArray"
+    ]
+   },
+   "selectores_metal": {},
+   "selrefs_distintos": 136,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 136
+  },
+  "x86_64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 156,
+   "selectores_ambiguos": {
+    "count": [
+     "clase:MPSMatrixSum",
+     "clase:MTL4CounterHeapDescriptor",
+     "protocolo:MTL4CounterHeap"
+    ],
+    "init": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSAccelerationStructureGroup",
+     "clase:MPSCNNArithmeticGradientState",
+     "clase:MPSCNNDropoutGradientState",
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MPSCNNLossDescriptor",
+     "clase:MPSCNNLossLabels",
+     "clase:MPSCNNNeuronGradientNode",
+     "clase:MPSCNNNeuronNode",
+     "clase:MPSCNNYOLOLossDescriptor",
+     "clase:MPSCommandBuffer",
+     "clase:MPSImage",
+     "clase:MPSKeyedUnarchiver",
+     "clase:MPSMatrix",
+     "clase:MPSMatrixCopyDescriptor",
+     "clase:MPSNDArray",
+     "clase:MPSNDArrayAffineQuantizationDescriptor",
+     "clase:MPSNDArrayDescriptor",
+     "clase:MPSNNFilterNode",
+     "clase:MPSNNImageNode",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSNNStateNode",
+     "clase:MPSPolygonBuffer",
+     "clase:MPSRayIntersector",
+     "clase:MPSState",
+     "clase:MPSStateResourceList",
+     "clase:MPSVector",
+     "clase:MTKMesh",
+     "clase:MTKMeshBuffer",
+     "clase:MTKMeshBufferAllocator",
+     "clase:MTKSubmesh",
+     "clase:MTKTextureLoader",
+     "clase:MTLCaptureManager",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLSharedEventListener"
+    ],
+    "objectAtIndexedSubscript:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLAttributeDescriptorArray",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLBufferLayoutDescriptorArray",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLPipelineBufferDescriptorArray",
+     "clase:MTLRasterizationRateLayerArray",
+     "clase:MTLRasterizationRateSampleArray",
+     "clase:MTLRenderPassColorAttachmentDescriptorArray",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLVertexAttributeDescriptorArray",
+     "clase:MTLVertexBufferLayoutDescriptorArray"
+    ]
+   },
+   "selectores_metal": {},
+   "selrefs_distintos": 136,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 136
+  }
+ },
+ "angry:FairPlayBundleWrapper": {
+  "arm64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 5,
+   "selectores_ambiguos": {},
+   "selectores_metal": {},
+   "selrefs_distintos": 5,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 5
+  },
+  "x86_64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 5,
+   "selectores_ambiguos": {},
+   "selectores_metal": {},
+   "selrefs_distintos": 5,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 5
+  }
+ },
+ "angry:GameControllerWrapperMac": {
+  "arm64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 64,
+   "selectores_ambiguos": {
+    "length": [
+     "clase:MPSVector",
+     "clase:MPSVectorDescriptor",
+     "clase:MTKMeshBuffer",
+     "protocolo:MTLBuffer"
+    ],
+    "size": [
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MTLHeapDescriptor",
+     "protocolo:MTLAccelerationStructure",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIndirectCommandBuffer"
+    ]
+   },
+   "selectores_metal": {},
+   "selrefs_distintos": 60,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 60
+  },
+  "x86_64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 64,
+   "selectores_ambiguos": {
+    "length": [
+     "clase:MPSVector",
+     "clase:MPSVectorDescriptor",
+     "clase:MTKMeshBuffer",
+     "protocolo:MTLBuffer"
+    ],
+    "size": [
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MTLHeapDescriptor",
+     "protocolo:MTLAccelerationStructure",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIndirectCommandBuffer"
+    ]
+   },
+   "selectores_metal": {},
+   "selrefs_distintos": 60,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 60
+  }
+ },
+ "angry:GameKitWrapper": {
+  "arm64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 366,
+   "selectores_ambiguos": {
+    "data": [
+     "clase:MPSCNNNeuron",
+     "clase:MPSCNNNeuronGradient",
+     "clase:MPSMatrix",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSVector",
+     "clase:MTLMotionKeyframeData"
+    ],
+    "delegate": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "init": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSAccelerationStructureGroup",
+     "clase:MPSCNNArithmeticGradientState",
+     "clase:MPSCNNDropoutGradientState",
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MPSCNNLossDescriptor",
+     "clase:MPSCNNLossLabels",
+     "clase:MPSCNNNeuronGradientNode",
+     "clase:MPSCNNNeuronNode",
+     "clase:MPSCNNYOLOLossDescriptor",
+     "clase:MPSCommandBuffer",
+     "clase:MPSImage",
+     "clase:MPSKeyedUnarchiver",
+     "clase:MPSMatrix",
+     "clase:MPSMatrixCopyDescriptor",
+     "clase:MPSNDArray",
+     "clase:MPSNDArrayAffineQuantizationDescriptor",
+     "clase:MPSNDArrayDescriptor",
+     "clase:MPSNNFilterNode",
+     "clase:MPSNNImageNode",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSNNStateNode",
+     "clase:MPSPolygonBuffer",
+     "clase:MPSRayIntersector",
+     "clase:MPSState",
+     "clase:MPSStateResourceList",
+     "clase:MPSVector",
+     "clase:MTKMesh",
+     "clase:MTKMeshBuffer",
+     "clase:MTKMeshBufferAllocator",
+     "clase:MTKSubmesh",
+     "clase:MTKTextureLoader",
+     "clase:MTLCaptureManager",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLSharedEventListener"
+    ],
+    "isActive": [
+     "clase:MTLArgument",
+     "clase:MTLAttribute",
+     "clase:MTLVertexAttribute"
+    ],
+    "location": [
+     "protocolo:MTLDevice"
+    ],
+    "name": [
+     "clase:MTKMesh",
+     "clase:MTKSubmesh",
+     "clase:MTL4BinaryFunctionDescriptor",
+     "clase:MTL4LibraryDescriptor",
+     "clase:MTL4LibraryFunctionDescriptor",
+     "clase:MTLArchitecture",
+     "clase:MTLArgument",
+     "clase:MTLAttribute",
+     "clase:MTLFunctionConstant",
+     "clase:MTLFunctionDescriptor",
+     "clase:MTLFunctionStitchingFunctionNode",
+     "clase:MTLStructMember",
+     "clase:MTLVertexAttribute",
+     "protocolo:MTL4BinaryFunction",
+     "protocolo:MTLBinding",
+     "protocolo:MTLCounter",
+     "protocolo:MTLCounterSet",
+     "protocolo:MTLDevice",
+     "protocolo:MTLFunction",
+     "protocolo:MTLFunctionHandle"
+    ],
+    "rank": [
+     "clase:MTLTensorExtents"
+    ],
+    "setDelegate:": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "setSize:": [
+     "clase:MTLHeapDescriptor"
+    ],
+    "size": [
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MTLHeapDescriptor",
+     "protocolo:MTLAccelerationStructure",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIndirectCommandBuffer"
+    ],
+    "status": [
+     "clase:MPSAccelerationStructure",
+     "protocolo:MTL4CompilerTask",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "type": [
+     "clase:MTKMeshBuffer",
+     "clase:MTL4CounterHeapDescriptor",
+     "clase:MTLArgument",
+     "clase:MTLFunctionConstant",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLIOCommandQueueDescriptor",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTLBinding",
+     "protocolo:MTLFunctionLog",
+     "protocolo:MTLHeap",
+     "protocolo:MTLLibrary"
+    ],
+    "zone": [
+     "clase:MTKMeshBuffer"
+    ]
+   },
+   "selectores_metal": {},
+   "selrefs_distintos": 366,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 366
+  },
+  "x86_64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 366,
+   "selectores_ambiguos": {
+    "data": [
+     "clase:MPSCNNNeuron",
+     "clase:MPSCNNNeuronGradient",
+     "clase:MPSMatrix",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSVector",
+     "clase:MTLMotionKeyframeData"
+    ],
+    "delegate": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "init": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSAccelerationStructureGroup",
+     "clase:MPSCNNArithmeticGradientState",
+     "clase:MPSCNNDropoutGradientState",
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MPSCNNLossDescriptor",
+     "clase:MPSCNNLossLabels",
+     "clase:MPSCNNNeuronGradientNode",
+     "clase:MPSCNNNeuronNode",
+     "clase:MPSCNNYOLOLossDescriptor",
+     "clase:MPSCommandBuffer",
+     "clase:MPSImage",
+     "clase:MPSKeyedUnarchiver",
+     "clase:MPSMatrix",
+     "clase:MPSMatrixCopyDescriptor",
+     "clase:MPSNDArray",
+     "clase:MPSNDArrayAffineQuantizationDescriptor",
+     "clase:MPSNDArrayDescriptor",
+     "clase:MPSNNFilterNode",
+     "clase:MPSNNImageNode",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSNNStateNode",
+     "clase:MPSPolygonBuffer",
+     "clase:MPSRayIntersector",
+     "clase:MPSState",
+     "clase:MPSStateResourceList",
+     "clase:MPSVector",
+     "clase:MTKMesh",
+     "clase:MTKMeshBuffer",
+     "clase:MTKMeshBufferAllocator",
+     "clase:MTKSubmesh",
+     "clase:MTKTextureLoader",
+     "clase:MTLCaptureManager",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLSharedEventListener"
+    ],
+    "isActive": [
+     "clase:MTLArgument",
+     "clase:MTLAttribute",
+     "clase:MTLVertexAttribute"
+    ],
+    "location": [
+     "protocolo:MTLDevice"
+    ],
+    "name": [
+     "clase:MTKMesh",
+     "clase:MTKSubmesh",
+     "clase:MTL4BinaryFunctionDescriptor",
+     "clase:MTL4LibraryDescriptor",
+     "clase:MTL4LibraryFunctionDescriptor",
+     "clase:MTLArchitecture",
+     "clase:MTLArgument",
+     "clase:MTLAttribute",
+     "clase:MTLFunctionConstant",
+     "clase:MTLFunctionDescriptor",
+     "clase:MTLFunctionStitchingFunctionNode",
+     "clase:MTLStructMember",
+     "clase:MTLVertexAttribute",
+     "protocolo:MTL4BinaryFunction",
+     "protocolo:MTLBinding",
+     "protocolo:MTLCounter",
+     "protocolo:MTLCounterSet",
+     "protocolo:MTLDevice",
+     "protocolo:MTLFunction",
+     "protocolo:MTLFunctionHandle"
+    ],
+    "rank": [
+     "clase:MTLTensorExtents"
+    ],
+    "setDelegate:": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "setSize:": [
+     "clase:MTLHeapDescriptor"
+    ],
+    "size": [
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MTLHeapDescriptor",
+     "protocolo:MTLAccelerationStructure",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIndirectCommandBuffer"
+    ],
+    "status": [
+     "clase:MPSAccelerationStructure",
+     "protocolo:MTL4CompilerTask",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "type": [
+     "clase:MTKMeshBuffer",
+     "clase:MTL4CounterHeapDescriptor",
+     "clase:MTLArgument",
+     "clase:MTLFunctionConstant",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLIOCommandQueueDescriptor",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTLBinding",
+     "protocolo:MTLFunctionLog",
+     "protocolo:MTLHeap",
+     "protocolo:MTLLibrary"
+    ]
+   },
+   "selectores_metal": {},
+   "selrefs_distintos": 307,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 307
+  }
+ },
+ "angry:UnityPlayer.dylib": {
+  "arm64": {
+   "cadenas_tipo_metal": [
+    "MTLBlitCommandEncoder",
+    "MTLCaptureDescriptor",
+    "MTLCommandBufferDescriptor",
+    "MTLCommandEncoder",
+    "MTLComputeCommandEncoder",
+    "MTLCounterSampleBufferDescriptor",
+    "MTLRasterizationRateLayerDescriptor",
+    "MTLRasterizationRateMapDescriptor",
+    "MTLRenderCommandEncoder",
+    "MTLRenderPassSampleBufferAttachmentDescriptor",
+    "MTLResource",
+    "MTLTexture"
+   ],
+   "chained_fixups": false,
+   "clases_importadas": [
+    "CAMetalLayer",
+    "MTLAttributeDescriptor",
+    "MTLBufferLayoutDescriptor",
+    "MTLCaptureManager",
+    "MTLCompileOptions",
+    "MTLComputePipelineDescriptor",
+    "MTLDepthStencilDescriptor",
+    "MTLFunctionConstantValues",
+    "MTLHeapDescriptor",
+    "MTLRenderPassColorAttachmentDescriptor",
+    "MTLRenderPassDepthAttachmentDescriptor",
+    "MTLRenderPassDescriptor",
+    "MTLRenderPassStencilAttachmentDescriptor",
+    "MTLRenderPipelineColorAttachmentDescriptor",
+    "MTLRenderPipelineDescriptor",
+    "MTLSamplerDescriptor",
+    "MTLStageInputOutputDescriptor",
+    "MTLStencilDescriptor",
+    "MTLTextureDescriptor",
+    "MTLVertexAttributeDescriptor",
+    "MTLVertexBufferLayoutDescriptor",
+    "MTLVertexDescriptor"
+   ],
+   "funciones_c": [
+    "MTLCopyAllDevices",
+    "MTLCreateSystemDefaultDevice"
+   ],
+   "methname_metal_no_referenciados": [
+    "allocatedSize",
+    "allowGPUOptimizedContents",
+    "buffer",
+    "bufferBytesPerRow",
+    "bufferOffset",
+    "compressionType",
+    "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:options:",
+    "copyFromTexture:sourceSlice:sourceLevel:toTexture:destinationSlice:destinationLevel:sliceCount:levelCount:",
+    "copyFromTexture:toTexture:",
+    "copyIndirectCommandBuffer:sourceRange:destination:destinationIndex:",
+    "dispatchThreads:threadsPerThreadgroup:",
+    "dispatchThreadsPerTile:",
+    "dispatchType",
+    "drawIndexedPatches:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawIndexedPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance:",
+    "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:baseVertex:baseInstance:",
+    "drawMeshThreadgroups:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:",
+    "drawMeshThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:",
+    "drawMeshThreads:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:",
+    "drawPatches:patchIndexBuffer:patchIndexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawPrimitives:vertexStart:vertexCount:",
+    "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:",
+    "executeCommandsInBuffer:indirectBuffer:indirectBufferOffset:",
+    "executeCommandsInBuffer:withRange:",
+    "fillBuffer:range:value:",
+    "framebufferOnly",
+    "getBytes:bytesPerRow:bytesPerImage:fromRegion:mipmapLevel:slice:",
+    "getTextureAccessCounters:region:mipLevel:slice:resetCounters:countersBuffer:countersBufferOffset:",
+    "gpuResourceID",
+    "hazardTrackingMode",
+    "heapOffset",
+    "insertDebugSignpost:",
+    "iosurface",
+    "iosurfacePlane",
+    "isAliasable",
+    "isShareable",
+    "isSparse",
+    "memoryBarrierWithResources:count:afterStages:beforeStages:",
+    "memoryBarrierWithScope:",
+    "memoryBarrierWithScope:afterStages:beforeStages:",
+    "newRemoteTextureViewForDevice:",
+    "newSharedTextureHandle",
+    "newTextureViewWithPixelFormat:textureType:levels:slices:swizzle:",
+    "optimizeContentsForCPUAccess:",
+    "optimizeContentsForCPUAccess:slice:level:",
+    "optimizeContentsForGPUAccess:slice:level:",
+    "optimizeIndirectCommandBuffer:withRange:",
+    "parentRelativeLevel",
+    "parentRelativeSlice",
+    "parentTexture",
+    "remoteStorageTexture",
+    "resetCommandsInBuffer:withRange:",
+    "resetTextureAccessCounters:region:mipLevel:slice:",
+    "resolveCounters:inRange:destinationBuffer:destinationOffset:",
+    "rootResource",
+    "setAccelerationStructure:atBufferIndex:",
+    "setBlendColorRed:green:blue:alpha:",
+    "setBytes:length:atIndex:",
+    "setColorStoreActionOptions:atIndex:",
+    "setDepthStoreActionOptions:",
+    "setFragmentAccelerationStructure:atBufferIndex:",
+    "setFragmentBytes:length:atIndex:",
+    "setFragmentIntersectionFunctionTable:atBufferIndex:",
+    "setFragmentIntersectionFunctionTables:withBufferRange:",
+    "setFragmentSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
+    "setFragmentSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
+    "setFragmentVisibleFunctionTable:atBufferIndex:",
+    "setFragmentVisibleFunctionTables:withBufferRange:",
+    "setImageblockWidth:height:",
+    "setIntersectionFunctionTable:atBufferIndex:",
+    "setIntersectionFunctionTables:withBufferRange:",
+    "setMeshBuffer:offset:atIndex:",
+    "setMeshBufferOffset:atIndex:",
+    "setMeshBuffers:offsets:withRange:",
+    "setMeshBytes:length:atIndex:",
+    "setMeshSamplerState:atIndex:",
+    "setMeshSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
+    "setMeshSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
+    "setMeshSamplerStates:withRange:",
+    "setMeshTexture:atIndex:",
+    "setMeshTextures:withRange:",
+    "setObjectBuffer:offset:atIndex:",
+    "setObjectBufferOffset:atIndex:",
+    "setObjectBuffers:offsets:withRange:",
+    "setObjectBytes:length:atIndex:",
+    "setObjectSamplerState:atIndex:",
+    "setObjectSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
+    "setObjectSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
+    "setObjectSamplerStates:withRange:",
+    "setObjectTexture:atIndex:",
+    "setObjectTextures:withRange:",
+    "setObjectThreadgroupMemoryLength:atIndex:",
+    "setSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
+    "setSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
+    "setScissorRects:count:",
+    "setStageInRegionWithIndirectBuffer:indirectBufferOffset:",
+    "setStencilFrontReferenceValue:backReferenceValue:",
+    "setStencilStoreActionOptions:",
+    "setThreadgroupMemoryLength:atIndex:",
+    "setThreadgroupMemoryLength:offset:atIndex:",
+    "setTileAccelerationStructure:atBufferIndex:",
+    "setTileBuffer:offset:atIndex:",
+    "setTileBufferOffset:atIndex:",
+    "setTileBuffers:offsets:withRange:",
+    "setTileBytes:length:atIndex:",
+    "setTileIntersectionFunctionTable:atBufferIndex:",
+    "setTileIntersectionFunctionTables:withBufferRange:",
+    "setTileSamplerState:atIndex:",
+    "setTileSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
+    "setTileSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
+    "setTileSamplerStates:withRange:",
+    "setTileTexture:atIndex:",
+    "setTileTextures:withRange:",
+    "setTileVisibleFunctionTable:atBufferIndex:",
+    "setTileVisibleFunctionTables:withBufferRange:",
+    "setVertexAccelerationStructure:atBufferIndex:",
+    "setVertexAmplificationCount:viewMappings:",
+    "setVertexBytes:length:atIndex:",
+    "setVertexIntersectionFunctionTable:atBufferIndex:",
+    "setVertexIntersectionFunctionTables:withBufferRange:",
+    "setVertexSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
+    "setVertexSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
+    "setVertexVisibleFunctionTable:atBufferIndex:",
+    "setVertexVisibleFunctionTables:withBufferRange:",
+    "setViewports:count:",
+    "setVisibilityResultMode:offset:",
+    "setVisibleFunctionTable:atBufferIndex:",
+    "setVisibleFunctionTables:withBufferRange:",
+    "swizzle",
+    "synchronizeTexture:slice:level:",
+    "tailSizeInBytes",
+    "textureBarrier",
+    "tileHeight",
+    "tileWidth",
+    "useHeap:",
+    "useHeap:stages:",
+    "useHeaps:count:",
+    "useHeaps:count:stages:",
+    "useResource:usage:",
+    "useResource:usage:stages:",
+    "useResources:count:usage:",
+    "useResources:count:usage:stages:"
+   ],
+   "methname_total": 1357,
+   "selectores_ambiguos": {
+    "architecture": [
+     "protocolo:MTLDevice"
+    ],
+    "attributeType": [
+     "clase:MTLAttribute",
+     "clase:MTLVertexAttribute"
+    ],
+    "attributes": [
+     "clase:MTLFunctionStitchingGraph",
+     "clase:MTLStageInputOutputDescriptor",
+     "clase:MTLVertexDescriptor"
+    ],
+    "commit": [
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer",
+     "protocolo:MTLResidencySet"
+    ],
+    "contents": [
+     "protocolo:MTLBuffer"
+    ],
+    "copyWithZone:": [
+     "clase:MPSImageDescriptor",
+     "clase:MPSPolygonBuffer"
+    ],
+    "count": [
+     "clase:MPSMatrixSum",
+     "clase:MTL4CounterHeapDescriptor",
+     "protocolo:MTL4CounterHeap"
+    ],
+    "data": [
+     "clase:MPSCNNNeuron",
+     "clase:MPSCNNNeuronGradient",
+     "clase:MPSMatrix",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSVector",
+     "clase:MTLMotionKeyframeData"
+    ],
+    "delegate": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "depth": [
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture"
+    ],
+    "device": [
+     "clase:CAMetalLayer",
+     "clase:MPSAccelerationStructureGroup",
+     "clase:MPSImage",
+     "clase:MPSKernel",
+     "clase:MPSMatrix",
+     "clase:MPSNDArray",
+     "clase:MPSSVGFDefaultTextureAllocator",
+     "clase:MPSVector",
+     "clase:MTKMeshBufferAllocator",
+     "clase:MTKTextureLoader",
+     "clase:MTKView",
+     "clase:MTLSharedTextureHandle",
+     "protocolo:MTL4ArgumentTable",
+     "protocolo:MTL4CommandAllocator",
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandQueue",
+     "protocolo:MTL4Compiler",
+     "protocolo:MTL4MachineLearningPipelineState",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLBinaryArchive",
+     "protocolo:MTLCaptureScope",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLComputePipelineState",
+     "protocolo:MTLCounterSampleBuffer",
+     "protocolo:MTLDepthStencilState",
+     "protocolo:MTLDynamicLibrary",
+     "protocolo:MTLEvent",
+     "protocolo:MTLFence",
+     "protocolo:MTLFunction",
+     "protocolo:MTLFunctionHandle",
+     "protocolo:MTLHeap",
+     "protocolo:MTLLibrary",
+     "protocolo:MTLRasterizationRateMap",
+     "protocolo:MTLRenderPipelineState",
+     "protocolo:MTLResidencySet",
+     "protocolo:MTLResource",
+     "protocolo:MTLResourceViewPool",
+     "protocolo:MTLSamplerState"
+    ],
+    "error": [
+     "protocolo:MTL4CommitFeedback",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "height": [
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture"
+    ],
+    "init": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSAccelerationStructureGroup",
+     "clase:MPSCNNArithmeticGradientState",
+     "clase:MPSCNNDropoutGradientState",
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MPSCNNLossDescriptor",
+     "clase:MPSCNNLossLabels",
+     "clase:MPSCNNNeuronGradientNode",
+     "clase:MPSCNNNeuronNode",
+     "clase:MPSCNNYOLOLossDescriptor",
+     "clase:MPSCommandBuffer",
+     "clase:MPSImage",
+     "clase:MPSKeyedUnarchiver",
+     "clase:MPSMatrix",
+     "clase:MPSMatrixCopyDescriptor",
+     "clase:MPSNDArray",
+     "clase:MPSNDArrayAffineQuantizationDescriptor",
+     "clase:MPSNDArrayDescriptor",
+     "clase:MPSNNFilterNode",
+     "clase:MPSNNImageNode",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSNNStateNode",
+     "clase:MPSPolygonBuffer",
+     "clase:MPSRayIntersector",
+     "clase:MPSState",
+     "clase:MPSStateResourceList",
+     "clase:MPSVector",
+     "clase:MTKMesh",
+     "clase:MTKMeshBuffer",
+     "clase:MTKMeshBufferAllocator",
+     "clase:MTKSubmesh",
+     "clase:MTKTextureLoader",
+     "clase:MTLCaptureManager",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLSharedEventListener"
+    ],
+    "invalidate": [
+     "clase:CAMetalDisplayLink"
+    ],
+    "isActive": [
+     "clase:MTLArgument",
+     "clase:MTLAttribute",
+     "clase:MTLVertexAttribute"
+    ],
+    "isRemovable": [
+     "protocolo:MTLDevice"
+    ],
+    "label": [
+     "clase:MPSImage",
+     "clase:MPSKernel",
+     "clase:MPSNDArray",
+     "clase:MPSNNDefaultPadding",
+     "clase:MPSNNFilterNode",
+     "clase:MPSState",
+     "clase:MTL4AccelerationStructureGeometryDescriptor",
+     "clase:MTL4ArgumentTableDescriptor",
+     "clase:MTL4CommandAllocatorDescriptor",
+     "clase:MTL4CommandQueueDescriptor",
+     "clase:MTL4CompilerDescriptor",
+     "clase:MTL4MachineLearningPipelineDescriptor",
+     "clase:MTL4PipelineDescriptor",
+     "clase:MTLAccelerationStructureGeometryDescriptor",
+     "clase:MTLComputePipelineDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLDepthStencilDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRasterizationRateMapDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLResidencySetDescriptor",
+     "clase:MTLResourceViewPoolDescriptor",
+     "clase:MTLSamplerDescriptor",
+     "clase:MTLSharedEventHandle",
+     "clase:MTLSharedTextureHandle",
+     "clase:MTLTileRenderPipelineDescriptor",
+     "protocolo:MPSCNNBatchNormalizationDataSource",
+     "protocolo:MPSCNNConvolutionDataSource",
+     "protocolo:MPSCNNGroupNormalizationDataSource",
+     "protocolo:MPSCNNInstanceNormalizationDataSource",
+     "protocolo:MPSHandle",
+     "protocolo:MPSNNPadding",
+     "protocolo:MTL4Archive",
+     "protocolo:MTL4ArgumentTable",
+     "protocolo:MTL4CommandAllocator",
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTL4CommandQueue",
+     "protocolo:MTL4Compiler",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTL4MachineLearningPipelineState",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLBinaryArchive",
+     "protocolo:MTLCaptureScope",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandBufferEncoderInfo",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLComputePipelineState",
+     "protocolo:MTLCounterSampleBuffer",
+     "protocolo:MTLDepthStencilState",
+     "protocolo:MTLDynamicLibrary",
+     "protocolo:MTLEvent",
+     "protocolo:MTLFence",
+     "protocolo:MTLFunction",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIOCommandBuffer",
+     "protocolo:MTLIOCommandQueue",
+     "protocolo:MTLIOFileHandle",
+     "protocolo:MTLLibrary",
+     "protocolo:MTLRasterizationRateMap",
+     "protocolo:MTLRenderPipelineState",
+     "protocolo:MTLResidencySet",
+     "protocolo:MTLResource",
+     "protocolo:MTLResourceViewPool",
+     "protocolo:MTLSamplerState"
+    ],
+    "layer": [
+     "protocolo:CAMetalDrawable"
+    ],
+    "length": [
+     "clase:MPSVector",
+     "clase:MPSVectorDescriptor",
+     "clase:MTKMeshBuffer",
+     "protocolo:MTLBuffer"
+    ],
+    "load": [
+     "protocolo:MPSCNNBatchNormalizationDataSource",
+     "protocolo:MPSCNNConvolutionDataSource",
+     "protocolo:MPSCNNInstanceNormalizationDataSource"
+    ],
+    "name": [
+     "clase:MTKMesh",
+     "clase:MTKSubmesh",
+     "clase:MTL4BinaryFunctionDescriptor",
+     "clase:MTL4LibraryDescriptor",
+     "clase:MTL4LibraryFunctionDescriptor",
+     "clase:MTLArchitecture",
+     "clase:MTLArgument",
+     "clase:MTLAttribute",
+     "clase:MTLFunctionConstant",
+     "clase:MTLFunctionDescriptor",
+     "clase:MTLFunctionStitchingFunctionNode",
+     "clase:MTLStructMember",
+     "clase:MTLVertexAttribute",
+     "protocolo:MTL4BinaryFunction",
+     "protocolo:MTLBinding",
+     "protocolo:MTLCounter",
+     "protocolo:MTLCounterSet",
+     "protocolo:MTLDevice",
+     "protocolo:MTLFunction",
+     "protocolo:MTLFunctionHandle"
+    ],
+    "objectAtIndexedSubscript:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLAttributeDescriptorArray",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLBufferLayoutDescriptorArray",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLPipelineBufferDescriptorArray",
+     "clase:MTLRasterizationRateLayerArray",
+     "clase:MTLRasterizationRateSampleArray",
+     "clase:MTLRenderPassColorAttachmentDescriptorArray",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLVertexAttributeDescriptorArray",
+     "clase:MTLVertexBufferLayoutDescriptorArray"
+    ],
+    "offset": [
+     "clase:MPSCNNKernel",
+     "clase:MPSMatrix",
+     "clase:MPSNNReduceUnary",
+     "clase:MPSUnaryImageKernel",
+     "clase:MPSVector",
+     "clase:MTKMeshBuffer",
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLMotionKeyframeData",
+     "clase:MTLStructMember",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "pixelFormat": [
+     "clase:CAMetalLayer",
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor",
+     "clase:MTLTextureDescriptor",
+     "clase:MTLTextureViewDescriptor",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptor",
+     "protocolo:MTLTexture"
+    ],
+    "rank": [
+     "clase:MTLTensorExtents"
+    ],
+    "setColorspace:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setCullMode:": [
+     "clase:MPSRayIntersector",
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDelegate:": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "setDestination:": [
+     "clase:MTLCaptureDescriptor"
+    ],
+    "setFormat:": [
+     "clase:MPSNNGraph",
+     "clase:MPSNNImageNode",
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setHeight:": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setLabel:": [
+     "clase:MPSImage",
+     "clase:MPSKernel",
+     "clase:MPSNDArray",
+     "clase:MPSNNFilterNode",
+     "clase:MPSState",
+     "clase:MTL4AccelerationStructureGeometryDescriptor",
+     "clase:MTL4ArgumentTableDescriptor",
+     "clase:MTL4CommandAllocatorDescriptor",
+     "clase:MTL4CommandQueueDescriptor",
+     "clase:MTL4CompilerDescriptor",
+     "clase:MTL4MachineLearningPipelineDescriptor",
+     "clase:MTL4PipelineDescriptor",
+     "clase:MTLAccelerationStructureGeometryDescriptor",
+     "clase:MTLComputePipelineDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLDepthStencilDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRasterizationRateMapDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLResidencySetDescriptor",
+     "clase:MTLResourceViewPoolDescriptor",
+     "clase:MTLSamplerDescriptor",
+     "clase:MTLTileRenderPipelineDescriptor",
+     "protocolo:MTL4Archive",
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLBinaryArchive",
+     "protocolo:MTLCaptureScope",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLDynamicLibrary",
+     "protocolo:MTLEvent",
+     "protocolo:MTLFence",
+     "protocolo:MTLFunction",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIOCommandBuffer",
+     "protocolo:MTLIOCommandQueue",
+     "protocolo:MTLIOFileHandle",
+     "protocolo:MTLLibrary",
+     "protocolo:MTLResource"
+    ],
+    "setLevel:": [
+     "clase:MTLLogStateDescriptor",
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setMaxAnisotropy:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setMipFilter:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setObject:atIndexedSubscript:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLAttributeDescriptorArray",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLBufferLayoutDescriptorArray",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLPipelineBufferDescriptorArray",
+     "clase:MTLRasterizationRateLayerArray",
+     "clase:MTLRasterizationRateSampleArray",
+     "clase:MTLRenderPassColorAttachmentDescriptorArray",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLVertexAttributeDescriptorArray",
+     "clase:MTLVertexBufferLayoutDescriptorArray"
+    ],
+    "setOffset:": [
+     "clase:MPSCNNKernel",
+     "clase:MPSNNReduceUnary",
+     "clase:MPSUnaryImageKernel",
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLMotionKeyframeData",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setOpaque:": [
+     "clase:MTL4AccelerationStructureGeometryDescriptor",
+     "clase:MTLAccelerationStructureGeometryDescriptor"
+    ],
+    "setPixelFormat:": [
+     "clase:CAMetalLayer",
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor",
+     "clase:MTLTextureDescriptor",
+     "clase:MTLTextureViewDescriptor",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setPresentsWithTransaction:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setSize:": [
+     "clase:MTLHeapDescriptor"
+    ],
+    "setTessellationFactorScale:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setTessellationPartitionMode:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setTexture:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setType:": [
+     "clase:MTL4CounterHeapDescriptor",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLIOCommandQueueDescriptor"
+    ],
+    "setWantsExtendedDynamicRangeContent:": [
+     "clase:CAMetalLayer"
+    ],
+    "setWidth:": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "size": [
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MTLHeapDescriptor",
+     "protocolo:MTLAccelerationStructure",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIndirectCommandBuffer"
+    ],
+    "status": [
+     "clase:MPSAccelerationStructure",
+     "protocolo:MTL4CompilerTask",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "texture": [
+     "clase:MPSImage",
+     "clase:MTLRenderPassAttachmentDescriptor",
+     "protocolo:CAMetalDrawable"
+    ],
+    "type": [
+     "clase:MTKMeshBuffer",
+     "clase:MTL4CounterHeapDescriptor",
+     "clase:MTLArgument",
+     "clase:MTLFunctionConstant",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLIOCommandQueueDescriptor",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTLBinding",
+     "protocolo:MTLFunctionLog",
+     "protocolo:MTLHeap",
+     "protocolo:MTLLibrary"
+    ],
+    "width": [
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture"
+    ]
+   },
+   "selectores_metal": {
+    "GPUEndTime": [
+     "protocolo:MTL4CommitFeedback",
+     "protocolo:MTLCommandBuffer"
+    ],
+    "GPUStartTime": [
+     "protocolo:MTL4CommitFeedback",
+     "protocolo:MTLCommandBuffer"
+    ],
+    "addCompletedHandler:": [
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "addScheduledHandler:": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "areProgrammableSamplePositionsSupported": [
+     "protocolo:MTLDevice"
+    ],
+    "arrayLength": [
+     "clase:MTLArgument",
+     "clase:MTLArgumentDescriptor",
+     "clase:MTLArrayType",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture",
+     "protocolo:MTLTextureBinding"
+    ],
+    "attributeIndex": [
+     "clase:MTLAttribute",
+     "clase:MTLVertexAttribute"
+    ],
+    "blitCommandEncoder": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "colorAttachments": [
+     "clase:MTL4MeshRenderPipelineDescriptor",
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTL4TileRenderPipelineDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPassDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLTileRenderPipelineDescriptor"
+    ],
+    "commandBuffer": [
+     "clase:MPSCommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLIOCommandQueue"
+    ],
+    "commandBufferWithDescriptor:": [
+     "protocolo:MTLCommandQueue"
+    ],
+    "computeCommandEncoder": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTLCommandBuffer"
+    ],
+    "copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:options:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "copyParameterDataToBuffer:offset:": [
+     "protocolo:MTLRasterizationRateMap"
+    ],
+    "counterSets": [
+     "protocolo:MTLDevice"
+    ],
+    "cpuCacheMode": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLHeap",
+     "protocolo:MTLResource"
+    ],
+    "depthAttachment": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "didModifyRange:": [
+     "protocolo:MTLBuffer"
+    ],
+    "dispatchThreadgroups:threadsPerThreadgroup:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "dispatchThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerThreadgroup:": [
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawPrimitives:indirectBuffer:indirectBufferOffset:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawPrimitives:vertexStart:vertexCount:instanceCount:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawableSize": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "endEncoding": [
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandEncoder"
+    ],
+    "enqueue": [
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "errorState": [
+     "protocolo:MTLCommandBufferEncoderInfo"
+    ],
+    "firstMipmapInTail": [
+     "protocolo:MTLTexture"
+    ],
+    "generateMipmapsForTexture:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "getBytes:bytesPerRow:fromRegion:mipmapLevel:": [
+     "protocolo:MTLTexture"
+    ],
+    "heap": [
+     "protocolo:MTLResource"
+    ],
+    "heapBufferSizeAndAlignWithLength:options:": [
+     "protocolo:MTLDevice"
+    ],
+    "heapTextureSizeAndAlignWithDescriptor:": [
+     "protocolo:MTLDevice"
+    ],
+    "isCapturing": [
+     "clase:MTLCaptureManager"
+    ],
+    "isFramebufferOnly": [
+     "protocolo:MTLTexture"
+    ],
+    "isLowPower": [
+     "protocolo:MTLDevice"
+    ],
+    "isPatchControlPointData": [
+     "clase:MTLAttribute",
+     "clase:MTLVertexAttribute"
+    ],
+    "isPatchData": [
+     "clase:MTLAttribute",
+     "clase:MTLVertexAttribute"
+    ],
+    "layouts": [
+     "clase:MTLStageInputOutputDescriptor",
+     "clase:MTLVertexDescriptor"
+    ],
+    "loadAction": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "makeAliasable": [
+     "protocolo:MTLResource"
+    ],
+    "maxAvailableSizeWithAlignment:": [
+     "protocolo:MTLHeap"
+    ],
+    "maxBufferLength": [
+     "protocolo:MTLDevice"
+    ],
+    "maxTotalThreadsPerThreadgroup": [
+     "clase:MTL4ComputePipelineDescriptor",
+     "clase:MTL4TileRenderPipelineDescriptor",
+     "clase:MTLCompileOptions",
+     "clase:MTLComputePipelineDescriptor",
+     "clase:MTLTileRenderPipelineDescriptor",
+     "protocolo:MTLComputePipelineState",
+     "protocolo:MTLRenderPipelineState"
+    ],
+    "memoryBarrierWithResources:count:": [
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "mipmapLevelCount": [
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture"
+    ],
+    "newBufferWithBytes:length:options:": [
+     "protocolo:MTLDevice"
+    ],
+    "newBufferWithLength:options:": [
+     "protocolo:MTLDevice",
+     "protocolo:MTLHeap"
+    ],
+    "newCommandQueueWithMaxCommandBufferCount:": [
+     "protocolo:MTLDevice"
+    ],
+    "newComputePipelineStateWithDescriptor:options:reflection:error:": [
+     "protocolo:MTLDevice"
+    ],
+    "newCounterSampleBufferWithDescriptor:error:": [
+     "protocolo:MTLDevice"
+    ],
+    "newDepthStencilStateWithDescriptor:": [
+     "protocolo:MTLDevice"
+    ],
+    "newFence": [
+     "protocolo:MTLDevice"
+    ],
+    "newFunctionWithName:": [
+     "protocolo:MTLLibrary"
+    ],
+    "newFunctionWithName:constantValues:error:": [
+     "protocolo:MTLLibrary"
+    ],
+    "newHeapWithDescriptor:": [
+     "protocolo:MPSHeapProvider",
+     "protocolo:MTLDevice"
+    ],
+    "newLibraryWithData:error:": [
+     "protocolo:MTLDevice"
+    ],
+    "newLibraryWithSource:options:error:": [
+     "protocolo:MTLDevice"
+    ],
+    "newRenderPipelineStateWithDescriptor:error:": [
+     "protocolo:MTL4Archive",
+     "protocolo:MTLDevice"
+    ],
+    "newSamplerStateWithDescriptor:": [
+     "protocolo:MTLDevice"
+    ],
+    "newTextureViewWithPixelFormat:": [
+     "protocolo:MTLTexture"
+    ],
+    "newTextureViewWithPixelFormat:textureType:levels:slices:": [
+     "protocolo:MTLTexture"
+    ],
+    "newTextureWithDescriptor:": [
+     "protocolo:MTLDevice",
+     "protocolo:MTLHeap"
+    ],
+    "newTextureWithDescriptor:iosurface:plane:": [
+     "protocolo:MTLDevice"
+    ],
+    "newTextureWithDescriptor:offset:bytesPerRow:": [
+     "protocolo:MTLBuffer"
+    ],
+    "nextDrawable": [
+     "clase:CAMetalLayer"
+    ],
+    "optimizeContentsForGPUAccess:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "parallelRenderCommandEncoderWithDescriptor:": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "parameterBufferSizeAndAlign": [
+     "protocolo:MTLRasterizationRateMap"
+    ],
+    "patchControlPointCount": [
+     "protocolo:MTLFunction"
+    ],
+    "patchType": [
+     "protocolo:MTLFunction"
+    ],
+    "physicalSizeForLayer:": [
+     "protocolo:MTLRasterizationRateMap"
+    ],
+    "popDebugGroup": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "present": [
+     "protocolo:MTLDrawable"
+    ],
+    "pushDebugGroup:": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "rasterizationRateMap": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "readWriteTextureSupport": [
+     "protocolo:MTLDevice"
+    ],
+    "recommendedMaxWorkingSetSize": [
+     "protocolo:MTLDevice"
+    ],
+    "registryID": [
+     "protocolo:MTLDevice"
+    ],
+    "renderCommandEncoder": [
+     "protocolo:MTLParallelRenderCommandEncoder"
+    ],
+    "renderCommandEncoderWithDescriptor:": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTLCommandBuffer"
+    ],
+    "replaceRegion:mipmapLevel:slice:withBytes:bytesPerRow:bytesPerImage:": [
+     "protocolo:MTLTexture"
+    ],
+    "replaceRegion:mipmapLevel:withBytes:bytesPerRow:": [
+     "protocolo:MTLTexture"
+    ],
+    "resolveCounterRange:": [
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTLCounterSampleBuffer"
+    ],
+    "resolveTexture": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "resourceOptions": [
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLHeap",
+     "protocolo:MTLResource"
+    ],
+    "resourceStateCommandEncoder": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "sampleBufferAttachments": [
+     "clase:MTLAccelerationStructurePassDescriptor",
+     "clase:MTLBlitPassDescriptor",
+     "clase:MTLComputePassDescriptor",
+     "clase:MTLRenderPassDescriptor",
+     "clase:MTLResourceStatePassDescriptor"
+    ],
+    "sampleCount": [
+     "clase:MTKView",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLCounterSampleBuffer",
+     "protocolo:MTLTexture"
+    ],
+    "sampleCountersInBuffer:atSampleIndex:withBarrier:": [
+     "protocolo:MTLAccelerationStructureCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder",
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "sampleTimestamps:gpuTimestamp:": [
+     "protocolo:MTLDevice"
+    ],
+    "setAlphaBlendOperation:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setAlphaToCoverageEnabled:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setArrayLength:": [
+     "clase:MTLArgumentDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setBackFaceStencil:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setBlendingEnabled:": [
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setBuffer:offset:atIndex:": [
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLIntersectionFunctionTable"
+    ],
+    "setBufferIndex:": [
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setBufferOffset:atIndex:": [
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "setBuffers:offsets:withRange:": [
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLIntersectionFunctionTable"
+    ],
+    "setCaptureObject:": [
+     "clase:MTLCaptureDescriptor"
+    ],
+    "setClearColor:": [
+     "clase:MTKView",
+     "clase:MTLRenderPassColorAttachmentDescriptor"
+    ],
+    "setClearDepth:": [
+     "clase:MTKView",
+     "clase:MTLRenderPassDepthAttachmentDescriptor"
+    ],
+    "setClearStencil:": [
+     "clase:MTKView",
+     "clase:MTLRenderPassStencilAttachmentDescriptor"
+    ],
+    "setColorStoreAction:atIndex:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLParallelRenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setCompareFunction:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setComputeFunction:": [
+     "clase:MTLComputePipelineDescriptor"
+    ],
+    "setComputePipelineState:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLIndirectComputeCommand"
+    ],
+    "setConstantValue:type:atIndex:": [
+     "clase:MTLFunctionConstantValues"
+    ],
+    "setCounterSet:": [
+     "clase:MTLCounterSampleBufferDescriptor"
+    ],
+    "setCpuCacheMode:": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setDepth:": [
+     "clase:MTLTextureDescriptor"
+    ],
+    "setDepthAttachment:": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "setDepthAttachmentPixelFormat:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setDepthBias:slopeScale:clamp:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDepthClipMode:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDepthCompareFunction:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setDepthFailureOperation:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setDepthPlane:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setDepthStencilPassOperation:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setDepthStencilState:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDepthStoreAction:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLParallelRenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDepthWriteEnabled:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setDestinationAlphaBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setDestinationRGBBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setDevice:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setDisplaySyncEnabled:": [
+     "clase:CAMetalLayer"
+    ],
+    "setDrawableSize:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setEDRMetadata:": [
+     "clase:CAMetalLayer"
+    ],
+    "setErrorOptions:": [
+     "clase:MTLCommandBufferDescriptor"
+    ],
+    "setFastMathEnabled:": [
+     "clase:MTLCompileOptions"
+    ],
+    "setFragmentBuffer:offset:atIndex:": [
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentBufferOffset:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentBuffers:offsets:withRange:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentFunction:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setFragmentSamplerState:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentSamplerStates:withRange:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentTexture:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentTextures:withRange:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFramebufferOnly:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setFrontFaceStencil:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setFrontFacingWinding:": [
+     "clase:MPSRayIntersector",
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setHazardTrackingMode:": [
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setIndexBufferIndex:": [
+     "clase:MTLStageInputOutputDescriptor"
+    ],
+    "setIndexType:": [
+     "clase:MPSPolygonAccelerationStructure",
+     "clase:MTL4AccelerationStructureCurveGeometryDescriptor",
+     "clase:MTL4AccelerationStructureMotionCurveGeometryDescriptor",
+     "clase:MTL4AccelerationStructureMotionTriangleGeometryDescriptor",
+     "clase:MTL4AccelerationStructureTriangleGeometryDescriptor",
+     "clase:MTLAccelerationStructureCurveGeometryDescriptor",
+     "clase:MTLAccelerationStructureMotionCurveGeometryDescriptor",
+     "clase:MTLAccelerationStructureMotionTriangleGeometryDescriptor",
+     "clase:MTLAccelerationStructureTriangleGeometryDescriptor",
+     "clase:MTLStageInputOutputDescriptor"
+    ],
+    "setInputPrimitiveTopology:": [
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setLoadAction:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setMagFilter:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setMaxTessellationFactor:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setMaxTotalThreadsPerThreadgroup:": [
+     "clase:MTL4ComputePipelineDescriptor",
+     "clase:MTL4TileRenderPipelineDescriptor",
+     "clase:MTLCompileOptions",
+     "clase:MTLComputePipelineDescriptor",
+     "clase:MTLTileRenderPipelineDescriptor"
+    ],
+    "setMinFilter:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setMipmapLevelCount:": [
+     "clase:MTLTextureDescriptor"
+    ],
+    "setOutputURL:": [
+     "clase:MTLCaptureDescriptor"
+    ],
+    "setPreprocessorMacros:": [
+     "clase:MTLCompileOptions"
+    ],
+    "setPreserveInvariance:": [
+     "clase:MTLCompileOptions"
+    ],
+    "setPurgeableState:": [
+     "clase:MPSImage",
+     "protocolo:MTLHeap",
+     "protocolo:MTLResource"
+    ],
+    "setRAddressMode:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setRasterizationEnabled:": [
+     "clase:MTL4MeshRenderPipelineDescriptor",
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setRasterizationRateMap:": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "setReadMask:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setRenderPipelineState:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setRenderTargetArrayLength:": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "setResolveSlice:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setResolveTexture:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setResourceOptions:": [
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setRgbBlendOperation:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setSAddressMode:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setSampleBuffer:": [
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptor",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptor",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptor",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptor",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptor"
+    ],
+    "setSampleCount:": [
+     "clase:MTKView",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setSamplerState:atIndex:": [
+     "protocolo:MTL4ArgumentTable",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "setSamplerStates:withRange:": [
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "setScissorRect:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setSlice:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setSourceAlphaBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setSourceRGBBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setStageInRegion:": [
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLIndirectComputeCommand"
+    ],
+    "setStageInputDescriptor:": [
+     "clase:MTLComputePipelineDescriptor"
+    ],
+    "setStencilAttachment:": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "setStencilAttachmentPixelFormat:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setStencilCompareFunction:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setStencilFailureOperation:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setStencilReferenceValue:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setStencilStoreAction:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLParallelRenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setStepFunction:": [
+     "clase:MTLBufferLayoutDescriptor",
+     "clase:MTLVertexBufferLayoutDescriptor"
+    ],
+    "setStepRate:": [
+     "clase:MTLBufferLayoutDescriptor",
+     "clase:MTLVertexBufferLayoutDescriptor"
+    ],
+    "setStorageMode:": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setStoreAction:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setStride:": [
+     "clase:MTLBufferLayoutDescriptor",
+     "clase:MTLVertexBufferLayoutDescriptor"
+    ],
+    "setTAddressMode:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setTessellationControlPointIndexType:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setTessellationFactorBuffer:offset:instanceStride:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setTessellationFactorFormat:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setTessellationFactorScaleEnabled:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setTessellationFactorStepFunction:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setTessellationOutputWindingOrder:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setTexture:atIndex:": [
+     "protocolo:MTL4ArgumentTable",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "setTextureType:": [
+     "clase:MTLArgumentDescriptor",
+     "clase:MTLTextureDescriptor",
+     "clase:MTLTextureViewDescriptor"
+    ],
+    "setTextures:withRange:": [
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "setTriangleFillMode:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setUsage:": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSImageDescriptor",
+     "clase:MTLAccelerationStructureDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setVertexBuffer:offset:atIndex:": [
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexBufferOffset:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexBuffers:offsets:withRange:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexDescriptor:": [
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setVertexFunction:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setVertexSamplerState:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexSamplerStates:withRange:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexTexture:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexTextures:withRange:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setViewport:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setWriteMask:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor",
+     "clase:MTLStencilDescriptor"
+    ],
+    "sharedCaptureManager": [
+     "clase:MTLCaptureManager"
+    ],
+    "slice": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "sparseTileSizeInBytes": [
+     "protocolo:MTLDevice"
+    ],
+    "sparseTileSizeWithTextureType:pixelFormat:sampleCount:": [
+     "protocolo:MTLDevice"
+    ],
+    "stageInputAttributes": [
+     "protocolo:MTLFunction"
+    ],
+    "stageInputOutputDescriptor": [
+     "clase:MTLStageInputOutputDescriptor"
+    ],
+    "startCaptureWithDescriptor:error:": [
+     "clase:MTLCaptureManager"
+    ],
+    "stencilAttachment": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "stopCapture": [
+     "clase:MTLCaptureManager"
+    ],
+    "storageMode": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLHeap",
+     "protocolo:MTLResource"
+    ],
+    "storeAction": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "supports32BitFloatFiltering": [
+     "protocolo:MTLDevice"
+    ],
+    "supports32BitMSAA": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsBCTextureCompression": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsCounterSampling:": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsDestination:": [
+     "clase:MTLCaptureManager"
+    ],
+    "supportsFamily:": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsFeatureSet:": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsQueryTextureLOD": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsRasterizationRateMapWithLayerCount:": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsTextureSampleCount:": [
+     "protocolo:MTLDevice"
+    ],
+    "synchronizeResource:": [
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "texture2DDescriptorWithPixelFormat:width:height:mipmapped:": [
+     "clase:MTLTextureDescriptor"
+    ],
+    "textureType": [
+     "clase:MPSImage",
+     "clase:MTLArgument",
+     "clase:MTLArgumentDescriptor",
+     "clase:MTLTextureDescriptor",
+     "clase:MTLTextureReferenceType",
+     "clase:MTLTextureViewDescriptor",
+     "protocolo:MTLTexture",
+     "protocolo:MTLTextureBinding"
+    ],
+    "updateFence:": [
+     "protocolo:MTLAccelerationStructureCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder",
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLResourceStateCommandEncoder"
+    ],
+    "updateFence:afterStages:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "updateTextureMapping:mode:region:mipLevel:slice:": [
+     "protocolo:MTLResourceStateCommandEncoder"
+    ],
+    "updateTextureMappings:mode:regions:mipLevels:slices:numRegions:": [
+     "protocolo:MTLResourceStateCommandEncoder"
+    ],
+    "usage": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTLAccelerationStructureDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTensor",
+     "protocolo:MTLTexture"
+    ],
+    "usedSize": [
+     "protocolo:MTLHeap"
+    ],
+    "vertexAttributes": [
+     "protocolo:MTLFunction"
+    ],
+    "vertexDescriptor": [
+     "clase:MTKMesh",
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLVertexDescriptor"
+    ],
+    "waitForFence:": [
+     "protocolo:MTLAccelerationStructureCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder",
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLResourceStateCommandEncoder"
+    ],
+    "waitForFence:beforeStages:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "waitUntilCompleted": [
+     "protocolo:MTL4CompilerTask",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "waitUntilScheduled": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "writeMask": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor",
+     "clase:MTLStencilDescriptor"
+    ]
+   },
+   "selrefs_distintos": 1006,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 1006
+  },
+  "x86_64": {
+   "cadenas_tipo_metal": [
+    "MTLBlitCommandEncoder",
+    "MTLCaptureDescriptor",
+    "MTLCommandBufferDescriptor",
+    "MTLCommandEncoder",
+    "MTLComputeCommandEncoder",
+    "MTLCounterSampleBufferDescriptor",
+    "MTLRasterizationRateLayerDescriptor",
+    "MTLRasterizationRateMapDescriptor",
+    "MTLRenderCommandEncoder",
+    "MTLRenderPassSampleBufferAttachmentDescriptor",
+    "MTLResource",
+    "MTLTexture"
+   ],
+   "chained_fixups": false,
+   "clases_importadas": [
+    "CAMetalLayer",
+    "MTLAttributeDescriptor",
+    "MTLBufferLayoutDescriptor",
+    "MTLCaptureManager",
+    "MTLCompileOptions",
+    "MTLComputePipelineDescriptor",
+    "MTLDepthStencilDescriptor",
+    "MTLFunctionConstantValues",
+    "MTLHeapDescriptor",
+    "MTLRenderPassColorAttachmentDescriptor",
+    "MTLRenderPassDepthAttachmentDescriptor",
+    "MTLRenderPassDescriptor",
+    "MTLRenderPassStencilAttachmentDescriptor",
+    "MTLRenderPipelineColorAttachmentDescriptor",
+    "MTLRenderPipelineDescriptor",
+    "MTLSamplerDescriptor",
+    "MTLStageInputOutputDescriptor",
+    "MTLStencilDescriptor",
+    "MTLTextureDescriptor",
+    "MTLVertexAttributeDescriptor",
+    "MTLVertexBufferLayoutDescriptor",
+    "MTLVertexDescriptor"
+   ],
+   "funciones_c": [
+    "MTLCopyAllDevices",
+    "MTLCreateSystemDefaultDevice"
+   ],
+   "methname_metal_no_referenciados": [
+    "allocatedSize",
+    "allowGPUOptimizedContents",
+    "buffer",
+    "bufferBytesPerRow",
+    "bufferOffset",
+    "compressionType",
+    "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:options:",
+    "copyFromTexture:sourceSlice:sourceLevel:toTexture:destinationSlice:destinationLevel:sliceCount:levelCount:",
+    "copyFromTexture:toTexture:",
+    "copyIndirectCommandBuffer:sourceRange:destination:destinationIndex:",
+    "dispatchThreads:threadsPerThreadgroup:",
+    "dispatchThreadsPerTile:",
+    "dispatchType",
+    "drawIndexedPatches:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawIndexedPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance:",
+    "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:baseVertex:baseInstance:",
+    "drawMeshThreadgroups:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:",
+    "drawMeshThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:",
+    "drawMeshThreads:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:",
+    "drawPatches:patchIndexBuffer:patchIndexBufferOffset:indirectBuffer:indirectBufferOffset:",
+    "drawPrimitives:vertexStart:vertexCount:",
+    "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:",
+    "executeCommandsInBuffer:indirectBuffer:indirectBufferOffset:",
+    "executeCommandsInBuffer:withRange:",
+    "fillBuffer:range:value:",
+    "framebufferOnly",
+    "getBytes:bytesPerRow:bytesPerImage:fromRegion:mipmapLevel:slice:",
+    "getTextureAccessCounters:region:mipLevel:slice:resetCounters:countersBuffer:countersBufferOffset:",
+    "gpuResourceID",
+    "hazardTrackingMode",
+    "heapOffset",
+    "insertDebugSignpost:",
+    "iosurface",
+    "iosurfacePlane",
+    "isAliasable",
+    "isShareable",
+    "isSparse",
+    "memoryBarrierWithResources:count:afterStages:beforeStages:",
+    "memoryBarrierWithScope:",
+    "memoryBarrierWithScope:afterStages:beforeStages:",
+    "newRemoteTextureViewForDevice:",
+    "newSharedTextureHandle",
+    "newTextureViewWithPixelFormat:textureType:levels:slices:swizzle:",
+    "optimizeContentsForCPUAccess:",
+    "optimizeContentsForCPUAccess:slice:level:",
+    "optimizeContentsForGPUAccess:slice:level:",
+    "optimizeIndirectCommandBuffer:withRange:",
+    "parentRelativeLevel",
+    "parentRelativeSlice",
+    "parentTexture",
+    "remoteStorageTexture",
+    "resetCommandsInBuffer:withRange:",
+    "resetTextureAccessCounters:region:mipLevel:slice:",
+    "resolveCounters:inRange:destinationBuffer:destinationOffset:",
+    "rootResource",
+    "setAccelerationStructure:atBufferIndex:",
+    "setBlendColorRed:green:blue:alpha:",
+    "setBytes:length:atIndex:",
+    "setColorStoreActionOptions:atIndex:",
+    "setDepthStoreActionOptions:",
+    "setFragmentAccelerationStructure:atBufferIndex:",
+    "setFragmentBytes:length:atIndex:",
+    "setFragmentIntersectionFunctionTable:atBufferIndex:",
+    "setFragmentIntersectionFunctionTables:withBufferRange:",
+    "setFragmentSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
+    "setFragmentSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
+    "setFragmentVisibleFunctionTable:atBufferIndex:",
+    "setFragmentVisibleFunctionTables:withBufferRange:",
+    "setImageblockWidth:height:",
+    "setIntersectionFunctionTable:atBufferIndex:",
+    "setIntersectionFunctionTables:withBufferRange:",
+    "setMeshBuffer:offset:atIndex:",
+    "setMeshBufferOffset:atIndex:",
+    "setMeshBuffers:offsets:withRange:",
+    "setMeshBytes:length:atIndex:",
+    "setMeshSamplerState:atIndex:",
+    "setMeshSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
+    "setMeshSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
+    "setMeshSamplerStates:withRange:",
+    "setMeshTexture:atIndex:",
+    "setMeshTextures:withRange:",
+    "setObjectBuffer:offset:atIndex:",
+    "setObjectBufferOffset:atIndex:",
+    "setObjectBuffers:offsets:withRange:",
+    "setObjectBytes:length:atIndex:",
+    "setObjectSamplerState:atIndex:",
+    "setObjectSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
+    "setObjectSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
+    "setObjectSamplerStates:withRange:",
+    "setObjectTexture:atIndex:",
+    "setObjectTextures:withRange:",
+    "setObjectThreadgroupMemoryLength:atIndex:",
+    "setSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
+    "setSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
+    "setScissorRects:count:",
+    "setStageInRegionWithIndirectBuffer:indirectBufferOffset:",
+    "setStencilFrontReferenceValue:backReferenceValue:",
+    "setStencilStoreActionOptions:",
+    "setThreadgroupMemoryLength:atIndex:",
+    "setThreadgroupMemoryLength:offset:atIndex:",
+    "setTileAccelerationStructure:atBufferIndex:",
+    "setTileBuffer:offset:atIndex:",
+    "setTileBufferOffset:atIndex:",
+    "setTileBuffers:offsets:withRange:",
+    "setTileBytes:length:atIndex:",
+    "setTileIntersectionFunctionTable:atBufferIndex:",
+    "setTileIntersectionFunctionTables:withBufferRange:",
+    "setTileSamplerState:atIndex:",
+    "setTileSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
+    "setTileSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
+    "setTileSamplerStates:withRange:",
+    "setTileTexture:atIndex:",
+    "setTileTextures:withRange:",
+    "setTileVisibleFunctionTable:atBufferIndex:",
+    "setTileVisibleFunctionTables:withBufferRange:",
+    "setVertexAccelerationStructure:atBufferIndex:",
+    "setVertexAmplificationCount:viewMappings:",
+    "setVertexBytes:length:atIndex:",
+    "setVertexIntersectionFunctionTable:atBufferIndex:",
+    "setVertexIntersectionFunctionTables:withBufferRange:",
+    "setVertexSamplerState:lodMinClamp:lodMaxClamp:atIndex:",
+    "setVertexSamplerStates:lodMinClamps:lodMaxClamps:withRange:",
+    "setVertexVisibleFunctionTable:atBufferIndex:",
+    "setVertexVisibleFunctionTables:withBufferRange:",
+    "setViewports:count:",
+    "setVisibilityResultMode:offset:",
+    "setVisibleFunctionTable:atBufferIndex:",
+    "setVisibleFunctionTables:withBufferRange:",
+    "swizzle",
+    "synchronizeTexture:slice:level:",
+    "tailSizeInBytes",
+    "textureBarrier",
+    "tileHeight",
+    "tileWidth",
+    "useHeap:",
+    "useHeap:stages:",
+    "useHeaps:count:",
+    "useHeaps:count:stages:",
+    "useResource:usage:",
+    "useResource:usage:stages:",
+    "useResources:count:usage:",
+    "useResources:count:usage:stages:"
+   ],
+   "methname_total": 1371,
+   "selectores_ambiguos": {
+    "architecture": [
+     "protocolo:MTLDevice"
+    ],
+    "attributeType": [
+     "clase:MTLAttribute",
+     "clase:MTLVertexAttribute"
+    ],
+    "attributes": [
+     "clase:MTLFunctionStitchingGraph",
+     "clase:MTLStageInputOutputDescriptor",
+     "clase:MTLVertexDescriptor"
+    ],
+    "commit": [
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer",
+     "protocolo:MTLResidencySet"
+    ],
+    "contents": [
+     "protocolo:MTLBuffer"
+    ],
+    "copyWithZone:": [
+     "clase:MPSImageDescriptor",
+     "clase:MPSPolygonBuffer"
+    ],
+    "count": [
+     "clase:MPSMatrixSum",
+     "clase:MTL4CounterHeapDescriptor",
+     "protocolo:MTL4CounterHeap"
+    ],
+    "data": [
+     "clase:MPSCNNNeuron",
+     "clase:MPSCNNNeuronGradient",
+     "clase:MPSMatrix",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSVector",
+     "clase:MTLMotionKeyframeData"
+    ],
+    "delegate": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "depth": [
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture"
+    ],
+    "device": [
+     "clase:CAMetalLayer",
+     "clase:MPSAccelerationStructureGroup",
+     "clase:MPSImage",
+     "clase:MPSKernel",
+     "clase:MPSMatrix",
+     "clase:MPSNDArray",
+     "clase:MPSSVGFDefaultTextureAllocator",
+     "clase:MPSVector",
+     "clase:MTKMeshBufferAllocator",
+     "clase:MTKTextureLoader",
+     "clase:MTKView",
+     "clase:MTLSharedTextureHandle",
+     "protocolo:MTL4ArgumentTable",
+     "protocolo:MTL4CommandAllocator",
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandQueue",
+     "protocolo:MTL4Compiler",
+     "protocolo:MTL4MachineLearningPipelineState",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLBinaryArchive",
+     "protocolo:MTLCaptureScope",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLComputePipelineState",
+     "protocolo:MTLCounterSampleBuffer",
+     "protocolo:MTLDepthStencilState",
+     "protocolo:MTLDynamicLibrary",
+     "protocolo:MTLEvent",
+     "protocolo:MTLFence",
+     "protocolo:MTLFunction",
+     "protocolo:MTLFunctionHandle",
+     "protocolo:MTLHeap",
+     "protocolo:MTLLibrary",
+     "protocolo:MTLRasterizationRateMap",
+     "protocolo:MTLRenderPipelineState",
+     "protocolo:MTLResidencySet",
+     "protocolo:MTLResource",
+     "protocolo:MTLResourceViewPool",
+     "protocolo:MTLSamplerState"
+    ],
+    "error": [
+     "protocolo:MTL4CommitFeedback",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "height": [
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture"
+    ],
+    "init": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSAccelerationStructureGroup",
+     "clase:MPSCNNArithmeticGradientState",
+     "clase:MPSCNNDropoutGradientState",
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MPSCNNLossDescriptor",
+     "clase:MPSCNNLossLabels",
+     "clase:MPSCNNNeuronGradientNode",
+     "clase:MPSCNNNeuronNode",
+     "clase:MPSCNNYOLOLossDescriptor",
+     "clase:MPSCommandBuffer",
+     "clase:MPSImage",
+     "clase:MPSKeyedUnarchiver",
+     "clase:MPSMatrix",
+     "clase:MPSMatrixCopyDescriptor",
+     "clase:MPSNDArray",
+     "clase:MPSNDArrayAffineQuantizationDescriptor",
+     "clase:MPSNDArrayDescriptor",
+     "clase:MPSNNFilterNode",
+     "clase:MPSNNImageNode",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSNNStateNode",
+     "clase:MPSPolygonBuffer",
+     "clase:MPSRayIntersector",
+     "clase:MPSState",
+     "clase:MPSStateResourceList",
+     "clase:MPSVector",
+     "clase:MTKMesh",
+     "clase:MTKMeshBuffer",
+     "clase:MTKMeshBufferAllocator",
+     "clase:MTKSubmesh",
+     "clase:MTKTextureLoader",
+     "clase:MTLCaptureManager",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLSharedEventListener"
+    ],
+    "invalidate": [
+     "clase:CAMetalDisplayLink"
+    ],
+    "isActive": [
+     "clase:MTLArgument",
+     "clase:MTLAttribute",
+     "clase:MTLVertexAttribute"
+    ],
+    "isRemovable": [
+     "protocolo:MTLDevice"
+    ],
+    "label": [
+     "clase:MPSImage",
+     "clase:MPSKernel",
+     "clase:MPSNDArray",
+     "clase:MPSNNDefaultPadding",
+     "clase:MPSNNFilterNode",
+     "clase:MPSState",
+     "clase:MTL4AccelerationStructureGeometryDescriptor",
+     "clase:MTL4ArgumentTableDescriptor",
+     "clase:MTL4CommandAllocatorDescriptor",
+     "clase:MTL4CommandQueueDescriptor",
+     "clase:MTL4CompilerDescriptor",
+     "clase:MTL4MachineLearningPipelineDescriptor",
+     "clase:MTL4PipelineDescriptor",
+     "clase:MTLAccelerationStructureGeometryDescriptor",
+     "clase:MTLComputePipelineDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLDepthStencilDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRasterizationRateMapDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLResidencySetDescriptor",
+     "clase:MTLResourceViewPoolDescriptor",
+     "clase:MTLSamplerDescriptor",
+     "clase:MTLSharedEventHandle",
+     "clase:MTLSharedTextureHandle",
+     "clase:MTLTileRenderPipelineDescriptor",
+     "protocolo:MPSCNNBatchNormalizationDataSource",
+     "protocolo:MPSCNNConvolutionDataSource",
+     "protocolo:MPSCNNGroupNormalizationDataSource",
+     "protocolo:MPSCNNInstanceNormalizationDataSource",
+     "protocolo:MPSHandle",
+     "protocolo:MPSNNPadding",
+     "protocolo:MTL4Archive",
+     "protocolo:MTL4ArgumentTable",
+     "protocolo:MTL4CommandAllocator",
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTL4CommandQueue",
+     "protocolo:MTL4Compiler",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTL4MachineLearningPipelineState",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLBinaryArchive",
+     "protocolo:MTLCaptureScope",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandBufferEncoderInfo",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLComputePipelineState",
+     "protocolo:MTLCounterSampleBuffer",
+     "protocolo:MTLDepthStencilState",
+     "protocolo:MTLDynamicLibrary",
+     "protocolo:MTLEvent",
+     "protocolo:MTLFence",
+     "protocolo:MTLFunction",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIOCommandBuffer",
+     "protocolo:MTLIOCommandQueue",
+     "protocolo:MTLIOFileHandle",
+     "protocolo:MTLLibrary",
+     "protocolo:MTLRasterizationRateMap",
+     "protocolo:MTLRenderPipelineState",
+     "protocolo:MTLResidencySet",
+     "protocolo:MTLResource",
+     "protocolo:MTLResourceViewPool",
+     "protocolo:MTLSamplerState"
+    ],
+    "layer": [
+     "protocolo:CAMetalDrawable"
+    ],
+    "length": [
+     "clase:MPSVector",
+     "clase:MPSVectorDescriptor",
+     "clase:MTKMeshBuffer",
+     "protocolo:MTLBuffer"
+    ],
+    "load": [
+     "protocolo:MPSCNNBatchNormalizationDataSource",
+     "protocolo:MPSCNNConvolutionDataSource",
+     "protocolo:MPSCNNInstanceNormalizationDataSource"
+    ],
+    "name": [
+     "clase:MTKMesh",
+     "clase:MTKSubmesh",
+     "clase:MTL4BinaryFunctionDescriptor",
+     "clase:MTL4LibraryDescriptor",
+     "clase:MTL4LibraryFunctionDescriptor",
+     "clase:MTLArchitecture",
+     "clase:MTLArgument",
+     "clase:MTLAttribute",
+     "clase:MTLFunctionConstant",
+     "clase:MTLFunctionDescriptor",
+     "clase:MTLFunctionStitchingFunctionNode",
+     "clase:MTLStructMember",
+     "clase:MTLVertexAttribute",
+     "protocolo:MTL4BinaryFunction",
+     "protocolo:MTLBinding",
+     "protocolo:MTLCounter",
+     "protocolo:MTLCounterSet",
+     "protocolo:MTLDevice",
+     "protocolo:MTLFunction",
+     "protocolo:MTLFunctionHandle"
+    ],
+    "objectAtIndexedSubscript:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLAttributeDescriptorArray",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLBufferLayoutDescriptorArray",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLPipelineBufferDescriptorArray",
+     "clase:MTLRasterizationRateLayerArray",
+     "clase:MTLRasterizationRateSampleArray",
+     "clase:MTLRenderPassColorAttachmentDescriptorArray",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLVertexAttributeDescriptorArray",
+     "clase:MTLVertexBufferLayoutDescriptorArray"
+    ],
+    "offset": [
+     "clase:MPSCNNKernel",
+     "clase:MPSMatrix",
+     "clase:MPSNNReduceUnary",
+     "clase:MPSUnaryImageKernel",
+     "clase:MPSVector",
+     "clase:MTKMeshBuffer",
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLMotionKeyframeData",
+     "clase:MTLStructMember",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "pixelFormat": [
+     "clase:CAMetalLayer",
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor",
+     "clase:MTLTextureDescriptor",
+     "clase:MTLTextureViewDescriptor",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptor",
+     "protocolo:MTLTexture"
+    ],
+    "rank": [
+     "clase:MTLTensorExtents"
+    ],
+    "setArguments:": [
+     "clase:MTLFunctionStitchingFunctionNode"
+    ],
+    "setColorspace:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setCullMode:": [
+     "clase:MPSRayIntersector",
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDelegate:": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "setDestination:": [
+     "clase:MTLCaptureDescriptor"
+    ],
+    "setFormat:": [
+     "clase:MPSNNGraph",
+     "clase:MPSNNImageNode",
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setHeight:": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setLabel:": [
+     "clase:MPSImage",
+     "clase:MPSKernel",
+     "clase:MPSNDArray",
+     "clase:MPSNNFilterNode",
+     "clase:MPSState",
+     "clase:MTL4AccelerationStructureGeometryDescriptor",
+     "clase:MTL4ArgumentTableDescriptor",
+     "clase:MTL4CommandAllocatorDescriptor",
+     "clase:MTL4CommandQueueDescriptor",
+     "clase:MTL4CompilerDescriptor",
+     "clase:MTL4MachineLearningPipelineDescriptor",
+     "clase:MTL4PipelineDescriptor",
+     "clase:MTLAccelerationStructureGeometryDescriptor",
+     "clase:MTLComputePipelineDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLDepthStencilDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRasterizationRateMapDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLResidencySetDescriptor",
+     "clase:MTLResourceViewPoolDescriptor",
+     "clase:MTLSamplerDescriptor",
+     "clase:MTLTileRenderPipelineDescriptor",
+     "protocolo:MTL4Archive",
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLBinaryArchive",
+     "protocolo:MTLCaptureScope",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLDynamicLibrary",
+     "protocolo:MTLEvent",
+     "protocolo:MTLFence",
+     "protocolo:MTLFunction",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIOCommandBuffer",
+     "protocolo:MTLIOCommandQueue",
+     "protocolo:MTLIOFileHandle",
+     "protocolo:MTLLibrary",
+     "protocolo:MTLResource"
+    ],
+    "setLevel:": [
+     "clase:MTLLogStateDescriptor",
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setMaxAnisotropy:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setMipFilter:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setObject:atIndexedSubscript:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLAttributeDescriptorArray",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLBufferLayoutDescriptorArray",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLPipelineBufferDescriptorArray",
+     "clase:MTLRasterizationRateLayerArray",
+     "clase:MTLRasterizationRateSampleArray",
+     "clase:MTLRenderPassColorAttachmentDescriptorArray",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLVertexAttributeDescriptorArray",
+     "clase:MTLVertexBufferLayoutDescriptorArray"
+    ],
+    "setOffset:": [
+     "clase:MPSCNNKernel",
+     "clase:MPSNNReduceUnary",
+     "clase:MPSUnaryImageKernel",
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLMotionKeyframeData",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setOpaque:": [
+     "clase:MTL4AccelerationStructureGeometryDescriptor",
+     "clase:MTLAccelerationStructureGeometryDescriptor"
+    ],
+    "setPixelFormat:": [
+     "clase:CAMetalLayer",
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor",
+     "clase:MTLTextureDescriptor",
+     "clase:MTLTextureViewDescriptor",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setPresentsWithTransaction:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setSize:": [
+     "clase:MTLHeapDescriptor"
+    ],
+    "setTessellationFactorScale:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setTessellationPartitionMode:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setTexture:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setType:": [
+     "clase:MTL4CounterHeapDescriptor",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLIOCommandQueueDescriptor"
+    ],
+    "setWantsExtendedDynamicRangeContent:": [
+     "clase:CAMetalLayer"
+    ],
+    "setWidth:": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "size": [
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MTLHeapDescriptor",
+     "protocolo:MTLAccelerationStructure",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIndirectCommandBuffer"
+    ],
+    "status": [
+     "clase:MPSAccelerationStructure",
+     "protocolo:MTL4CompilerTask",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "texture": [
+     "clase:MPSImage",
+     "clase:MTLRenderPassAttachmentDescriptor",
+     "protocolo:CAMetalDrawable"
+    ],
+    "type": [
+     "clase:MTKMeshBuffer",
+     "clase:MTL4CounterHeapDescriptor",
+     "clase:MTLArgument",
+     "clase:MTLFunctionConstant",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLIOCommandQueueDescriptor",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTLBinding",
+     "protocolo:MTLFunctionLog",
+     "protocolo:MTLHeap",
+     "protocolo:MTLLibrary"
+    ],
+    "width": [
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture"
+    ]
+   },
+   "selectores_metal": {
+    "GPUEndTime": [
+     "protocolo:MTL4CommitFeedback",
+     "protocolo:MTLCommandBuffer"
+    ],
+    "GPUStartTime": [
+     "protocolo:MTL4CommitFeedback",
+     "protocolo:MTLCommandBuffer"
+    ],
+    "addCompletedHandler:": [
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "addScheduledHandler:": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "areProgrammableSamplePositionsSupported": [
+     "protocolo:MTLDevice"
+    ],
+    "arrayLength": [
+     "clase:MTLArgument",
+     "clase:MTLArgumentDescriptor",
+     "clase:MTLArrayType",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture",
+     "protocolo:MTLTextureBinding"
+    ],
+    "attributeIndex": [
+     "clase:MTLAttribute",
+     "clase:MTLVertexAttribute"
+    ],
+    "blitCommandEncoder": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "colorAttachments": [
+     "clase:MTL4MeshRenderPipelineDescriptor",
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTL4TileRenderPipelineDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPassDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLTileRenderPipelineDescriptor"
+    ],
+    "commandBuffer": [
+     "clase:MPSCommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLIOCommandQueue"
+    ],
+    "commandBufferWithDescriptor:": [
+     "protocolo:MTLCommandQueue"
+    ],
+    "computeCommandEncoder": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTLCommandBuffer"
+    ],
+    "copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:options:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "copyParameterDataToBuffer:offset:": [
+     "protocolo:MTLRasterizationRateMap"
+    ],
+    "counterSets": [
+     "protocolo:MTLDevice"
+    ],
+    "cpuCacheMode": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLHeap",
+     "protocolo:MTLResource"
+    ],
+    "depthAttachment": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "didModifyRange:": [
+     "protocolo:MTLBuffer"
+    ],
+    "dispatchThreadgroups:threadsPerThreadgroup:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "dispatchThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerThreadgroup:": [
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawPrimitives:indirectBuffer:indirectBufferOffset:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawPrimitives:vertexStart:vertexCount:instanceCount:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawableSize": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "endEncoding": [
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandEncoder"
+    ],
+    "enqueue": [
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "errorState": [
+     "protocolo:MTLCommandBufferEncoderInfo"
+    ],
+    "firstMipmapInTail": [
+     "protocolo:MTLTexture"
+    ],
+    "generateMipmapsForTexture:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "getBytes:bytesPerRow:fromRegion:mipmapLevel:": [
+     "protocolo:MTLTexture"
+    ],
+    "heap": [
+     "protocolo:MTLResource"
+    ],
+    "heapBufferSizeAndAlignWithLength:options:": [
+     "protocolo:MTLDevice"
+    ],
+    "heapTextureSizeAndAlignWithDescriptor:": [
+     "protocolo:MTLDevice"
+    ],
+    "isCapturing": [
+     "clase:MTLCaptureManager"
+    ],
+    "isFramebufferOnly": [
+     "protocolo:MTLTexture"
+    ],
+    "isLowPower": [
+     "protocolo:MTLDevice"
+    ],
+    "isPatchControlPointData": [
+     "clase:MTLAttribute",
+     "clase:MTLVertexAttribute"
+    ],
+    "isPatchData": [
+     "clase:MTLAttribute",
+     "clase:MTLVertexAttribute"
+    ],
+    "layouts": [
+     "clase:MTLStageInputOutputDescriptor",
+     "clase:MTLVertexDescriptor"
+    ],
+    "loadAction": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "makeAliasable": [
+     "protocolo:MTLResource"
+    ],
+    "maxAvailableSizeWithAlignment:": [
+     "protocolo:MTLHeap"
+    ],
+    "maxBufferLength": [
+     "protocolo:MTLDevice"
+    ],
+    "maxTotalThreadsPerThreadgroup": [
+     "clase:MTL4ComputePipelineDescriptor",
+     "clase:MTL4TileRenderPipelineDescriptor",
+     "clase:MTLCompileOptions",
+     "clase:MTLComputePipelineDescriptor",
+     "clase:MTLTileRenderPipelineDescriptor",
+     "protocolo:MTLComputePipelineState",
+     "protocolo:MTLRenderPipelineState"
+    ],
+    "memoryBarrierWithResources:count:": [
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "mipmapLevelCount": [
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture"
+    ],
+    "newBufferWithBytes:length:options:": [
+     "protocolo:MTLDevice"
+    ],
+    "newBufferWithLength:options:": [
+     "protocolo:MTLDevice",
+     "protocolo:MTLHeap"
+    ],
+    "newCommandQueueWithMaxCommandBufferCount:": [
+     "protocolo:MTLDevice"
+    ],
+    "newComputePipelineStateWithDescriptor:options:reflection:error:": [
+     "protocolo:MTLDevice"
+    ],
+    "newCounterSampleBufferWithDescriptor:error:": [
+     "protocolo:MTLDevice"
+    ],
+    "newDepthStencilStateWithDescriptor:": [
+     "protocolo:MTLDevice"
+    ],
+    "newFence": [
+     "protocolo:MTLDevice"
+    ],
+    "newFunctionWithName:": [
+     "protocolo:MTLLibrary"
+    ],
+    "newFunctionWithName:constantValues:error:": [
+     "protocolo:MTLLibrary"
+    ],
+    "newHeapWithDescriptor:": [
+     "protocolo:MPSHeapProvider",
+     "protocolo:MTLDevice"
+    ],
+    "newLibraryWithData:error:": [
+     "protocolo:MTLDevice"
+    ],
+    "newLibraryWithSource:options:error:": [
+     "protocolo:MTLDevice"
+    ],
+    "newRenderPipelineStateWithDescriptor:error:": [
+     "protocolo:MTL4Archive",
+     "protocolo:MTLDevice"
+    ],
+    "newSamplerStateWithDescriptor:": [
+     "protocolo:MTLDevice"
+    ],
+    "newTextureViewWithPixelFormat:": [
+     "protocolo:MTLTexture"
+    ],
+    "newTextureViewWithPixelFormat:textureType:levels:slices:": [
+     "protocolo:MTLTexture"
+    ],
+    "newTextureWithDescriptor:": [
+     "protocolo:MTLDevice",
+     "protocolo:MTLHeap"
+    ],
+    "newTextureWithDescriptor:iosurface:plane:": [
+     "protocolo:MTLDevice"
+    ],
+    "newTextureWithDescriptor:offset:bytesPerRow:": [
+     "protocolo:MTLBuffer"
+    ],
+    "nextDrawable": [
+     "clase:CAMetalLayer"
+    ],
+    "optimizeContentsForGPUAccess:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "parallelRenderCommandEncoderWithDescriptor:": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "parameterBufferSizeAndAlign": [
+     "protocolo:MTLRasterizationRateMap"
+    ],
+    "patchControlPointCount": [
+     "protocolo:MTLFunction"
+    ],
+    "patchType": [
+     "protocolo:MTLFunction"
+    ],
+    "physicalSizeForLayer:": [
+     "protocolo:MTLRasterizationRateMap"
+    ],
+    "popDebugGroup": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "present": [
+     "protocolo:MTLDrawable"
+    ],
+    "presentDrawable:": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "pushDebugGroup:": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "rasterizationRateMap": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "readWriteTextureSupport": [
+     "protocolo:MTLDevice"
+    ],
+    "recommendedMaxWorkingSetSize": [
+     "protocolo:MTLDevice"
+    ],
+    "registryID": [
+     "protocolo:MTLDevice"
+    ],
+    "renderCommandEncoder": [
+     "protocolo:MTLParallelRenderCommandEncoder"
+    ],
+    "renderCommandEncoderWithDescriptor:": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTLCommandBuffer"
+    ],
+    "replaceRegion:mipmapLevel:slice:withBytes:bytesPerRow:bytesPerImage:": [
+     "protocolo:MTLTexture"
+    ],
+    "replaceRegion:mipmapLevel:withBytes:bytesPerRow:": [
+     "protocolo:MTLTexture"
+    ],
+    "resolveCounterRange:": [
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTLCounterSampleBuffer"
+    ],
+    "resolveTexture": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "resourceOptions": [
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLHeap",
+     "protocolo:MTLResource"
+    ],
+    "resourceStateCommandEncoder": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "sampleBufferAttachments": [
+     "clase:MTLAccelerationStructurePassDescriptor",
+     "clase:MTLBlitPassDescriptor",
+     "clase:MTLComputePassDescriptor",
+     "clase:MTLRenderPassDescriptor",
+     "clase:MTLResourceStatePassDescriptor"
+    ],
+    "sampleCount": [
+     "clase:MTKView",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLCounterSampleBuffer",
+     "protocolo:MTLTexture"
+    ],
+    "sampleCountersInBuffer:atSampleIndex:withBarrier:": [
+     "protocolo:MTLAccelerationStructureCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder",
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "sampleTimestamps:gpuTimestamp:": [
+     "protocolo:MTLDevice"
+    ],
+    "setAlphaBlendOperation:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setAlphaToCoverageEnabled:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setArrayLength:": [
+     "clase:MTLArgumentDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setBackFaceStencil:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setBlendingEnabled:": [
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setBuffer:offset:atIndex:": [
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLIntersectionFunctionTable"
+    ],
+    "setBufferIndex:": [
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setBufferOffset:atIndex:": [
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "setBuffers:offsets:withRange:": [
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLIntersectionFunctionTable"
+    ],
+    "setCaptureObject:": [
+     "clase:MTLCaptureDescriptor"
+    ],
+    "setClearColor:": [
+     "clase:MTKView",
+     "clase:MTLRenderPassColorAttachmentDescriptor"
+    ],
+    "setClearDepth:": [
+     "clase:MTKView",
+     "clase:MTLRenderPassDepthAttachmentDescriptor"
+    ],
+    "setClearStencil:": [
+     "clase:MTKView",
+     "clase:MTLRenderPassStencilAttachmentDescriptor"
+    ],
+    "setColorStoreAction:atIndex:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLParallelRenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setCompareFunction:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setComputeFunction:": [
+     "clase:MTLComputePipelineDescriptor"
+    ],
+    "setComputePipelineState:": [
+     "protocolo:MTL4ComputeCommandEncoder",
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLIndirectComputeCommand"
+    ],
+    "setConstantValue:type:atIndex:": [
+     "clase:MTLFunctionConstantValues"
+    ],
+    "setCounterSet:": [
+     "clase:MTLCounterSampleBufferDescriptor"
+    ],
+    "setCpuCacheMode:": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setDepth:": [
+     "clase:MTLTextureDescriptor"
+    ],
+    "setDepthAttachment:": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "setDepthAttachmentPixelFormat:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setDepthBias:slopeScale:clamp:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDepthClipMode:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDepthCompareFunction:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setDepthFailureOperation:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setDepthPlane:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setDepthStencilPassOperation:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setDepthStencilState:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDepthStoreAction:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLParallelRenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDepthWriteEnabled:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setDestinationAlphaBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setDestinationRGBBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setDevice:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setDisplaySyncEnabled:": [
+     "clase:CAMetalLayer"
+    ],
+    "setDrawableSize:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setEDRMetadata:": [
+     "clase:CAMetalLayer"
+    ],
+    "setErrorOptions:": [
+     "clase:MTLCommandBufferDescriptor"
+    ],
+    "setFastMathEnabled:": [
+     "clase:MTLCompileOptions"
+    ],
+    "setFragmentBuffer:offset:atIndex:": [
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentBufferOffset:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentBuffers:offsets:withRange:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentFunction:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setFragmentSamplerState:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentSamplerStates:withRange:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentTexture:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentTextures:withRange:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFramebufferOnly:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setFrontFaceStencil:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setFrontFacingWinding:": [
+     "clase:MPSRayIntersector",
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setHazardTrackingMode:": [
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setIndexBufferIndex:": [
+     "clase:MTLStageInputOutputDescriptor"
+    ],
+    "setIndexType:": [
+     "clase:MPSPolygonAccelerationStructure",
+     "clase:MTL4AccelerationStructureCurveGeometryDescriptor",
+     "clase:MTL4AccelerationStructureMotionCurveGeometryDescriptor",
+     "clase:MTL4AccelerationStructureMotionTriangleGeometryDescriptor",
+     "clase:MTL4AccelerationStructureTriangleGeometryDescriptor",
+     "clase:MTLAccelerationStructureCurveGeometryDescriptor",
+     "clase:MTLAccelerationStructureMotionCurveGeometryDescriptor",
+     "clase:MTLAccelerationStructureMotionTriangleGeometryDescriptor",
+     "clase:MTLAccelerationStructureTriangleGeometryDescriptor",
+     "clase:MTLStageInputOutputDescriptor"
+    ],
+    "setInputPrimitiveTopology:": [
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setLoadAction:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setMagFilter:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setMaxTessellationFactor:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setMaxTotalThreadsPerThreadgroup:": [
+     "clase:MTL4ComputePipelineDescriptor",
+     "clase:MTL4TileRenderPipelineDescriptor",
+     "clase:MTLCompileOptions",
+     "clase:MTLComputePipelineDescriptor",
+     "clase:MTLTileRenderPipelineDescriptor"
+    ],
+    "setMinFilter:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setMipmapLevelCount:": [
+     "clase:MTLTextureDescriptor"
+    ],
+    "setOutputURL:": [
+     "clase:MTLCaptureDescriptor"
+    ],
+    "setPreprocessorMacros:": [
+     "clase:MTLCompileOptions"
+    ],
+    "setPreserveInvariance:": [
+     "clase:MTLCompileOptions"
+    ],
+    "setPurgeableState:": [
+     "clase:MPSImage",
+     "protocolo:MTLHeap",
+     "protocolo:MTLResource"
+    ],
+    "setRAddressMode:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setRasterizationEnabled:": [
+     "clase:MTL4MeshRenderPipelineDescriptor",
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setRasterizationRateMap:": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "setReadMask:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setRenderPipelineState:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setRenderTargetArrayLength:": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "setResolveSlice:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setResolveTexture:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setResourceOptions:": [
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setRgbBlendOperation:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setSAddressMode:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setSampleBuffer:": [
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptor",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptor",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptor",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptor",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptor"
+    ],
+    "setSampleCount:": [
+     "clase:MTKView",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setSamplerState:atIndex:": [
+     "protocolo:MTL4ArgumentTable",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "setSamplerStates:withRange:": [
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "setScissorRect:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setSlice:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setSourceAlphaBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setSourceRGBBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setStageInRegion:": [
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLIndirectComputeCommand"
+    ],
+    "setStageInputDescriptor:": [
+     "clase:MTLComputePipelineDescriptor"
+    ],
+    "setStencilAttachment:": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "setStencilAttachmentPixelFormat:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setStencilCompareFunction:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setStencilFailureOperation:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setStencilReferenceValue:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setStencilStoreAction:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLParallelRenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setStepFunction:": [
+     "clase:MTLBufferLayoutDescriptor",
+     "clase:MTLVertexBufferLayoutDescriptor"
+    ],
+    "setStepRate:": [
+     "clase:MTLBufferLayoutDescriptor",
+     "clase:MTLVertexBufferLayoutDescriptor"
+    ],
+    "setStorageMode:": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setStoreAction:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setStride:": [
+     "clase:MTLBufferLayoutDescriptor",
+     "clase:MTLVertexBufferLayoutDescriptor"
+    ],
+    "setTAddressMode:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setTessellationControlPointIndexType:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setTessellationFactorBuffer:offset:instanceStride:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setTessellationFactorFormat:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setTessellationFactorScaleEnabled:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setTessellationFactorStepFunction:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setTessellationOutputWindingOrder:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setTexture:atIndex:": [
+     "protocolo:MTL4ArgumentTable",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "setTextureType:": [
+     "clase:MTLArgumentDescriptor",
+     "clase:MTLTextureDescriptor",
+     "clase:MTLTextureViewDescriptor"
+    ],
+    "setTextures:withRange:": [
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLComputeCommandEncoder"
+    ],
+    "setTriangleFillMode:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setUsage:": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSImageDescriptor",
+     "clase:MTLAccelerationStructureDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setVertexBuffer:offset:atIndex:": [
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexBufferOffset:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexBuffers:offsets:withRange:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexDescriptor:": [
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setVertexFunction:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setVertexSamplerState:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexSamplerStates:withRange:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexTexture:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexTextures:withRange:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setViewport:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setWriteMask:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor",
+     "clase:MTLStencilDescriptor"
+    ],
+    "sharedCaptureManager": [
+     "clase:MTLCaptureManager"
+    ],
+    "slice": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "sparseTileSizeInBytes": [
+     "protocolo:MTLDevice"
+    ],
+    "sparseTileSizeWithTextureType:pixelFormat:sampleCount:": [
+     "protocolo:MTLDevice"
+    ],
+    "stageInputAttributes": [
+     "protocolo:MTLFunction"
+    ],
+    "stageInputOutputDescriptor": [
+     "clase:MTLStageInputOutputDescriptor"
+    ],
+    "startCaptureWithDescriptor:error:": [
+     "clase:MTLCaptureManager"
+    ],
+    "stencilAttachment": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "stopCapture": [
+     "clase:MTLCaptureManager"
+    ],
+    "storageMode": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLHeap",
+     "protocolo:MTLResource"
+    ],
+    "storeAction": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "supports32BitFloatFiltering": [
+     "protocolo:MTLDevice"
+    ],
+    "supports32BitMSAA": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsBCTextureCompression": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsCounterSampling:": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsDestination:": [
+     "clase:MTLCaptureManager"
+    ],
+    "supportsFamily:": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsFeatureSet:": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsQueryTextureLOD": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsRasterizationRateMapWithLayerCount:": [
+     "protocolo:MTLDevice"
+    ],
+    "supportsTextureSampleCount:": [
+     "protocolo:MTLDevice"
+    ],
+    "synchronizeResource:": [
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "texture2DDescriptorWithPixelFormat:width:height:mipmapped:": [
+     "clase:MTLTextureDescriptor"
+    ],
+    "textureType": [
+     "clase:MPSImage",
+     "clase:MTLArgument",
+     "clase:MTLArgumentDescriptor",
+     "clase:MTLTextureDescriptor",
+     "clase:MTLTextureReferenceType",
+     "clase:MTLTextureViewDescriptor",
+     "protocolo:MTLTexture",
+     "protocolo:MTLTextureBinding"
+    ],
+    "updateFence:": [
+     "protocolo:MTLAccelerationStructureCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder",
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLResourceStateCommandEncoder"
+    ],
+    "updateFence:afterStages:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "updateTextureMapping:mode:region:mipLevel:slice:": [
+     "protocolo:MTLResourceStateCommandEncoder"
+    ],
+    "updateTextureMappings:mode:regions:mipLevels:slices:numRegions:": [
+     "protocolo:MTLResourceStateCommandEncoder"
+    ],
+    "usage": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTLAccelerationStructureDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTensor",
+     "protocolo:MTLTexture"
+    ],
+    "usedSize": [
+     "protocolo:MTLHeap"
+    ],
+    "vertexAttributes": [
+     "protocolo:MTLFunction"
+    ],
+    "vertexDescriptor": [
+     "clase:MTKMesh",
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLVertexDescriptor"
+    ],
+    "waitForFence:": [
+     "protocolo:MTLAccelerationStructureCommandEncoder",
+     "protocolo:MTLBlitCommandEncoder",
+     "protocolo:MTLComputeCommandEncoder",
+     "protocolo:MTLResourceStateCommandEncoder"
+    ],
+    "waitForFence:beforeStages:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "waitUntilCompleted": [
+     "protocolo:MTL4CompilerTask",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "waitUntilScheduled": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "writeMask": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor",
+     "clase:MTLStencilDescriptor"
+    ]
+   },
+   "selrefs_distintos": 1020,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 1020
+  }
+ },
+ "angry:lib_burst_generated": {
+  "arm64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 0,
+   "selectores_ambiguos": {},
+   "selectores_metal": {},
+   "selrefs_distintos": 0,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 0
+  },
+  "x86_64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 0,
+   "selectores_ambiguos": {},
+   "selectores_metal": {},
+   "selrefs_distintos": 0,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 0
+  }
+ },
+ "angry:libmonobdwgc": {
+  "arm64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 0,
+   "selectores_ambiguos": {},
+   "selectores_metal": {},
+   "selrefs_distintos": 0,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 0
+  },
+  "x86_64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [],
+   "funciones_c": [],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 0,
+   "selectores_ambiguos": {},
+   "selectores_metal": {},
+   "selrefs_distintos": 0,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 0
+  }
+ },
+ "asphalt:Asphalt8": {
+  "arm64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [
+    "CAMetalLayer",
+    "MTLCaptureDescriptor",
+    "MTLCaptureManager",
+    "MTLCompileOptions",
+    "MTLDepthStencilDescriptor",
+    "MTLRenderPassColorAttachmentDescriptor",
+    "MTLRenderPassDepthAttachmentDescriptor",
+    "MTLRenderPassDescriptor",
+    "MTLRenderPassStencilAttachmentDescriptor",
+    "MTLRenderPipelineColorAttachmentDescriptor",
+    "MTLRenderPipelineDescriptor",
+    "MTLSamplerDescriptor",
+    "MTLStencilDescriptor",
+    "MTLTextureDescriptor",
+    "MTLVertexAttributeDescriptor",
+    "MTLVertexBufferLayoutDescriptor",
+    "MTLVertexDescriptor"
+   ],
+   "funciones_c": [
+    "MTLCreateSystemDefaultDevice"
+   ],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 845,
+   "selectores_ambiguos": {
+    "attributes": [
+     "clase:MTLFunctionStitchingGraph",
+     "clase:MTLStageInputOutputDescriptor",
+     "clase:MTLVertexDescriptor"
+    ],
+    "commit": [
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer",
+     "protocolo:MTLResidencySet"
+    ],
+    "contents": [
+     "protocolo:MTLBuffer"
+    ],
+    "count": [
+     "clase:MPSMatrixSum",
+     "clase:MTL4CounterHeapDescriptor",
+     "protocolo:MTL4CounterHeap"
+    ],
+    "data": [
+     "clase:MPSCNNNeuron",
+     "clase:MPSCNNNeuronGradient",
+     "clase:MPSMatrix",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSVector",
+     "clase:MTLMotionKeyframeData"
+    ],
+    "delegate": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "height": [
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture"
+    ],
+    "index": [
+     "clase:MTLArgument",
+     "clase:MTLArgumentDescriptor",
+     "clase:MTLFunctionConstant",
+     "protocolo:MTLBinding"
+    ],
+    "init": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSAccelerationStructureGroup",
+     "clase:MPSCNNArithmeticGradientState",
+     "clase:MPSCNNDropoutGradientState",
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MPSCNNLossDescriptor",
+     "clase:MPSCNNLossLabels",
+     "clase:MPSCNNNeuronGradientNode",
+     "clase:MPSCNNNeuronNode",
+     "clase:MPSCNNYOLOLossDescriptor",
+     "clase:MPSCommandBuffer",
+     "clase:MPSImage",
+     "clase:MPSKeyedUnarchiver",
+     "clase:MPSMatrix",
+     "clase:MPSMatrixCopyDescriptor",
+     "clase:MPSNDArray",
+     "clase:MPSNDArrayAffineQuantizationDescriptor",
+     "clase:MPSNDArrayDescriptor",
+     "clase:MPSNNFilterNode",
+     "clase:MPSNNImageNode",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSNNStateNode",
+     "clase:MPSPolygonBuffer",
+     "clase:MPSRayIntersector",
+     "clase:MPSState",
+     "clase:MPSStateResourceList",
+     "clase:MPSVector",
+     "clase:MTKMesh",
+     "clase:MTKMeshBuffer",
+     "clase:MTKMeshBufferAllocator",
+     "clase:MTKSubmesh",
+     "clase:MTKTextureLoader",
+     "clase:MTLCaptureManager",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLSharedEventListener"
+    ],
+    "initWithCoder:": [
+     "clase:MPSCNNConvolutionDescriptor",
+     "clase:MPSKernel",
+     "clase:MPSPolygonBuffer",
+     "clase:MTKView",
+     "protocolo:MPSCNNBatchNormalizationDataSource",
+     "protocolo:MPSCNNGroupNormalizationDataSource",
+     "protocolo:MPSCNNInstanceNormalizationDataSource"
+    ],
+    "isPaused": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "label": [
+     "clase:MPSImage",
+     "clase:MPSKernel",
+     "clase:MPSNDArray",
+     "clase:MPSNNDefaultPadding",
+     "clase:MPSNNFilterNode",
+     "clase:MPSState",
+     "clase:MTL4AccelerationStructureGeometryDescriptor",
+     "clase:MTL4ArgumentTableDescriptor",
+     "clase:MTL4CommandAllocatorDescriptor",
+     "clase:MTL4CommandQueueDescriptor",
+     "clase:MTL4CompilerDescriptor",
+     "clase:MTL4MachineLearningPipelineDescriptor",
+     "clase:MTL4PipelineDescriptor",
+     "clase:MTLAccelerationStructureGeometryDescriptor",
+     "clase:MTLComputePipelineDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLDepthStencilDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRasterizationRateMapDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLResidencySetDescriptor",
+     "clase:MTLResourceViewPoolDescriptor",
+     "clase:MTLSamplerDescriptor",
+     "clase:MTLSharedEventHandle",
+     "clase:MTLSharedTextureHandle",
+     "clase:MTLTileRenderPipelineDescriptor",
+     "protocolo:MPSCNNBatchNormalizationDataSource",
+     "protocolo:MPSCNNConvolutionDataSource",
+     "protocolo:MPSCNNGroupNormalizationDataSource",
+     "protocolo:MPSCNNInstanceNormalizationDataSource",
+     "protocolo:MPSHandle",
+     "protocolo:MPSNNPadding",
+     "protocolo:MTL4Archive",
+     "protocolo:MTL4ArgumentTable",
+     "protocolo:MTL4CommandAllocator",
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTL4CommandQueue",
+     "protocolo:MTL4Compiler",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTL4MachineLearningPipelineState",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLBinaryArchive",
+     "protocolo:MTLCaptureScope",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandBufferEncoderInfo",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLComputePipelineState",
+     "protocolo:MTLCounterSampleBuffer",
+     "protocolo:MTLDepthStencilState",
+     "protocolo:MTLDynamicLibrary",
+     "protocolo:MTLEvent",
+     "protocolo:MTLFence",
+     "protocolo:MTLFunction",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIOCommandBuffer",
+     "protocolo:MTLIOCommandQueue",
+     "protocolo:MTLIOFileHandle",
+     "protocolo:MTLLibrary",
+     "protocolo:MTLRasterizationRateMap",
+     "protocolo:MTLRenderPipelineState",
+     "protocolo:MTLResidencySet",
+     "protocolo:MTLResource",
+     "protocolo:MTLResourceViewPool",
+     "protocolo:MTLSamplerState"
+    ],
+    "layer": [
+     "protocolo:CAMetalDrawable"
+    ],
+    "length": [
+     "clase:MPSVector",
+     "clase:MPSVectorDescriptor",
+     "clase:MTKMeshBuffer",
+     "protocolo:MTLBuffer"
+    ],
+    "name": [
+     "clase:MTKMesh",
+     "clase:MTKSubmesh",
+     "clase:MTL4BinaryFunctionDescriptor",
+     "clase:MTL4LibraryDescriptor",
+     "clase:MTL4LibraryFunctionDescriptor",
+     "clase:MTLArchitecture",
+     "clase:MTLArgument",
+     "clase:MTLAttribute",
+     "clase:MTLFunctionConstant",
+     "clase:MTLFunctionDescriptor",
+     "clase:MTLFunctionStitchingFunctionNode",
+     "clase:MTLStructMember",
+     "clase:MTLVertexAttribute",
+     "protocolo:MTL4BinaryFunction",
+     "protocolo:MTLBinding",
+     "protocolo:MTLCounter",
+     "protocolo:MTLCounterSet",
+     "protocolo:MTLDevice",
+     "protocolo:MTLFunction",
+     "protocolo:MTLFunctionHandle"
+    ],
+    "objectAtIndexedSubscript:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLAttributeDescriptorArray",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLBufferLayoutDescriptorArray",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLPipelineBufferDescriptorArray",
+     "clase:MTLRasterizationRateLayerArray",
+     "clase:MTLRasterizationRateSampleArray",
+     "clase:MTLRenderPassColorAttachmentDescriptorArray",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLVertexAttributeDescriptorArray",
+     "clase:MTLVertexBufferLayoutDescriptorArray"
+    ],
+    "offset": [
+     "clase:MPSCNNKernel",
+     "clase:MPSMatrix",
+     "clase:MPSNNReduceUnary",
+     "clase:MPSUnaryImageKernel",
+     "clase:MPSVector",
+     "clase:MTKMeshBuffer",
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLMotionKeyframeData",
+     "clase:MTLStructMember",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setCullMode:": [
+     "clase:MPSRayIntersector",
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDelegate:": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "setDestination:": [
+     "clase:MTLCaptureDescriptor"
+    ],
+    "setFormat:": [
+     "clase:MPSNNGraph",
+     "clase:MPSNNImageNode",
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setLabel:": [
+     "clase:MPSImage",
+     "clase:MPSKernel",
+     "clase:MPSNDArray",
+     "clase:MPSNNFilterNode",
+     "clase:MPSState",
+     "clase:MTL4AccelerationStructureGeometryDescriptor",
+     "clase:MTL4ArgumentTableDescriptor",
+     "clase:MTL4CommandAllocatorDescriptor",
+     "clase:MTL4CommandQueueDescriptor",
+     "clase:MTL4CompilerDescriptor",
+     "clase:MTL4MachineLearningPipelineDescriptor",
+     "clase:MTL4PipelineDescriptor",
+     "clase:MTLAccelerationStructureGeometryDescriptor",
+     "clase:MTLComputePipelineDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLDepthStencilDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRasterizationRateMapDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLResidencySetDescriptor",
+     "clase:MTLResourceViewPoolDescriptor",
+     "clase:MTLSamplerDescriptor",
+     "clase:MTLTileRenderPipelineDescriptor",
+     "protocolo:MTL4Archive",
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLBinaryArchive",
+     "protocolo:MTLCaptureScope",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLDynamicLibrary",
+     "protocolo:MTLEvent",
+     "protocolo:MTLFence",
+     "protocolo:MTLFunction",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIOCommandBuffer",
+     "protocolo:MTLIOCommandQueue",
+     "protocolo:MTLIOFileHandle",
+     "protocolo:MTLLibrary",
+     "protocolo:MTLResource"
+    ],
+    "setLength:": [
+     "clase:MPSVectorDescriptor"
+    ],
+    "setMaxAnisotropy:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setMipFilter:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setObject:atIndexedSubscript:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLAttributeDescriptorArray",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLBufferLayoutDescriptorArray",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLPipelineBufferDescriptorArray",
+     "clase:MTLRasterizationRateLayerArray",
+     "clase:MTLRasterizationRateSampleArray",
+     "clase:MTLRenderPassColorAttachmentDescriptorArray",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLVertexAttributeDescriptorArray",
+     "clase:MTLVertexBufferLayoutDescriptorArray"
+    ],
+    "setOffset:": [
+     "clase:MPSCNNKernel",
+     "clase:MPSNNReduceUnary",
+     "clase:MPSUnaryImageKernel",
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLMotionKeyframeData",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setOpaque:": [
+     "clase:MTL4AccelerationStructureGeometryDescriptor",
+     "clase:MTLAccelerationStructureGeometryDescriptor"
+    ],
+    "setPaused:": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "setPixelFormat:": [
+     "clase:CAMetalLayer",
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor",
+     "clase:MTLTextureDescriptor",
+     "clase:MTLTextureViewDescriptor",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setPresentsWithTransaction:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setTexture:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "texture": [
+     "clase:MPSImage",
+     "clase:MTLRenderPassAttachmentDescriptor",
+     "protocolo:CAMetalDrawable"
+    ],
+    "type": [
+     "clase:MTKMeshBuffer",
+     "clase:MTL4CounterHeapDescriptor",
+     "clase:MTLArgument",
+     "clase:MTLFunctionConstant",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLIOCommandQueueDescriptor",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTLBinding",
+     "protocolo:MTLFunctionLog",
+     "protocolo:MTLHeap",
+     "protocolo:MTLLibrary"
+    ],
+    "width": [
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture"
+    ],
+    "zone": [
+     "clase:MTKMeshBuffer"
+    ]
+   },
+   "selectores_metal": {
+    "addCompletedHandler:": [
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "blitCommandEncoder": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "bufferDataSize": [
+     "clase:MTLArgument",
+     "protocolo:MTLBufferBinding"
+    ],
+    "bufferStructType": [
+     "clase:MTLArgument",
+     "protocolo:MTLBufferBinding"
+    ],
+    "colorAttachments": [
+     "clase:MTL4MeshRenderPipelineDescriptor",
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTL4TileRenderPipelineDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPassDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLTileRenderPipelineDescriptor"
+    ],
+    "commandBuffer": [
+     "clase:MPSCommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLIOCommandQueue"
+    ],
+    "currentDrawable": [
+     "clase:MTKView"
+    ],
+    "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawPrimitives:vertexStart:vertexCount:instanceCount:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "endEncoding": [
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandEncoder"
+    ],
+    "fragmentArguments": [
+     "clase:MTLRenderPipelineReflection"
+    ],
+    "getBytes:bytesPerRow:fromRegion:mipmapLevel:": [
+     "protocolo:MTLTexture"
+    ],
+    "isCapturing": [
+     "clase:MTLCaptureManager"
+    ],
+    "layouts": [
+     "clase:MTLStageInputOutputDescriptor",
+     "clase:MTLVertexDescriptor"
+    ],
+    "members": [
+     "clase:MTLStructType"
+    ],
+    "newBufferWithBytes:length:options:": [
+     "protocolo:MTLDevice"
+    ],
+    "newBufferWithLength:options:": [
+     "protocolo:MTLDevice",
+     "protocolo:MTLHeap"
+    ],
+    "newCommandQueue": [
+     "protocolo:MTLDevice"
+    ],
+    "newDepthStencilStateWithDescriptor:": [
+     "protocolo:MTLDevice"
+    ],
+    "newFunctionWithName:": [
+     "protocolo:MTLLibrary"
+    ],
+    "newLibraryWithSource:options:error:": [
+     "protocolo:MTLDevice"
+    ],
+    "newRenderPipelineStateWithDescriptor:options:reflection:error:": [
+     "protocolo:MTLDevice"
+    ],
+    "newSamplerStateWithDescriptor:": [
+     "protocolo:MTLDevice"
+    ],
+    "newTextureWithDescriptor:": [
+     "protocolo:MTLDevice",
+     "protocolo:MTLHeap"
+    ],
+    "nextDrawable": [
+     "clase:CAMetalLayer"
+    ],
+    "popDebugGroup": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "presentDrawable:afterMinimumDuration:": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "pushDebugGroup:": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "renderCommandEncoderWithDescriptor:": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTLCommandBuffer"
+    ],
+    "renderPassDescriptor": [
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "replaceRegion:mipmapLevel:slice:withBytes:bytesPerRow:bytesPerImage:": [
+     "protocolo:MTLTexture"
+    ],
+    "replaceRegion:mipmapLevel:withBytes:bytesPerRow:": [
+     "protocolo:MTLTexture"
+    ],
+    "setAlphaBlendOperation:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setBackFaceStencil:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setBlendingEnabled:": [
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setBufferIndex:": [
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setCaptureObject:": [
+     "clase:MTLCaptureDescriptor"
+    ],
+    "setClearColor:": [
+     "clase:MTKView",
+     "clase:MTLRenderPassColorAttachmentDescriptor"
+    ],
+    "setClearDepth:": [
+     "clase:MTKView",
+     "clase:MTLRenderPassDepthAttachmentDescriptor"
+    ],
+    "setClearStencil:": [
+     "clase:MTKView",
+     "clase:MTLRenderPassStencilAttachmentDescriptor"
+    ],
+    "setDepthAttachment:": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "setDepthAttachmentPixelFormat:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setDepthBias:slopeScale:clamp:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDepthCompareFunction:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setDepthFailureOperation:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setDepthStencilPassOperation:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setDepthStencilState:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDepthWriteEnabled:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setDestinationAlphaBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setDestinationRGBBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setDevice:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setDrawableSize:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setFragmentBuffer:offset:atIndex:": [
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentFunction:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setFragmentSamplerState:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentTexture:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFramebufferOnly:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setFrontFaceStencil:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setFrontFacingWinding:": [
+     "clase:MPSRayIntersector",
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setLoadAction:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setLodMaxClamp:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setLodMinClamp:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setMagFilter:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setMinFilter:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setNormalizedCoordinates:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setOutputURL:": [
+     "clase:MTLCaptureDescriptor"
+    ],
+    "setRAddressMode:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setReadMask:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setRenderPipelineState:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setResolveTexture:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setRgbBlendOperation:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setSAddressMode:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setSampleCount:": [
+     "clase:MTKView",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setScissorRect:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setSourceAlphaBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setSourceRGBBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setStencilAttachment:": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "setStencilAttachmentPixelFormat:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setStencilCompareFunction:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setStencilFailureOperation:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setStencilReferenceValue:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setStepFunction:": [
+     "clase:MTLBufferLayoutDescriptor",
+     "clase:MTLVertexBufferLayoutDescriptor"
+    ],
+    "setStepRate:": [
+     "clase:MTLBufferLayoutDescriptor",
+     "clase:MTLVertexBufferLayoutDescriptor"
+    ],
+    "setStorageMode:": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setStoreAction:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setStride:": [
+     "clase:MTLBufferLayoutDescriptor",
+     "clase:MTLVertexBufferLayoutDescriptor"
+    ],
+    "setTAddressMode:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setTextureType:": [
+     "clase:MTLArgumentDescriptor",
+     "clase:MTLTextureDescriptor",
+     "clase:MTLTextureViewDescriptor"
+    ],
+    "setTriangleFillMode:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setUsage:": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSImageDescriptor",
+     "clase:MTLAccelerationStructureDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setVertexBuffer:offset:atIndex:": [
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexDescriptor:": [
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setVertexFunction:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setVertexSamplerState:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexTexture:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setViewport:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setWriteMask:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor",
+     "clase:MTLStencilDescriptor"
+    ],
+    "sharedCaptureManager": [
+     "clase:MTLCaptureManager"
+    ],
+    "startCaptureWithDescriptor:error:": [
+     "clase:MTLCaptureManager"
+    ],
+    "stopCapture": [
+     "clase:MTLCaptureManager"
+    ],
+    "supportsDestination:": [
+     "clase:MTLCaptureManager"
+    ],
+    "synchronizeResource:": [
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "texture2DDescriptorWithPixelFormat:width:height:mipmapped:": [
+     "clase:MTLTextureDescriptor"
+    ],
+    "textureCubeDescriptorWithPixelFormat:size:mipmapped:": [
+     "clase:MTLTextureDescriptor"
+    ],
+    "usage": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTLAccelerationStructureDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTensor",
+     "protocolo:MTLTexture"
+    ],
+    "vertexArguments": [
+     "clase:MTLRenderPipelineReflection"
+    ],
+    "waitUntilCompleted": [
+     "protocolo:MTL4CompilerTask",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ]
+   },
+   "selrefs_distintos": 755,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 755
+  },
+  "x86_64": {
+   "cadenas_tipo_metal": [],
+   "chained_fixups": false,
+   "clases_importadas": [
+    "CAMetalLayer",
+    "MTLCaptureDescriptor",
+    "MTLCaptureManager",
+    "MTLCompileOptions",
+    "MTLDepthStencilDescriptor",
+    "MTLRenderPassColorAttachmentDescriptor",
+    "MTLRenderPassDepthAttachmentDescriptor",
+    "MTLRenderPassDescriptor",
+    "MTLRenderPassStencilAttachmentDescriptor",
+    "MTLRenderPipelineColorAttachmentDescriptor",
+    "MTLRenderPipelineDescriptor",
+    "MTLSamplerDescriptor",
+    "MTLStencilDescriptor",
+    "MTLTextureDescriptor",
+    "MTLVertexAttributeDescriptor",
+    "MTLVertexBufferLayoutDescriptor",
+    "MTLVertexDescriptor"
+   ],
+   "funciones_c": [
+    "MTLCreateSystemDefaultDevice"
+   ],
+   "methname_metal_no_referenciados": [],
+   "methname_total": 849,
+   "selectores_ambiguos": {
+    "attributes": [
+     "clase:MTLFunctionStitchingGraph",
+     "clase:MTLStageInputOutputDescriptor",
+     "clase:MTLVertexDescriptor"
+    ],
+    "commit": [
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer",
+     "protocolo:MTLResidencySet"
+    ],
+    "contents": [
+     "protocolo:MTLBuffer"
+    ],
+    "count": [
+     "clase:MPSMatrixSum",
+     "clase:MTL4CounterHeapDescriptor",
+     "protocolo:MTL4CounterHeap"
+    ],
+    "data": [
+     "clase:MPSCNNNeuron",
+     "clase:MPSCNNNeuronGradient",
+     "clase:MPSMatrix",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSVector",
+     "clase:MTLMotionKeyframeData"
+    ],
+    "delegate": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "height": [
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture"
+    ],
+    "index": [
+     "clase:MTLArgument",
+     "clase:MTLArgumentDescriptor",
+     "clase:MTLFunctionConstant",
+     "protocolo:MTLBinding"
+    ],
+    "init": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSAccelerationStructureGroup",
+     "clase:MPSCNNArithmeticGradientState",
+     "clase:MPSCNNDropoutGradientState",
+     "clase:MPSCNNLossDataDescriptor",
+     "clase:MPSCNNLossDescriptor",
+     "clase:MPSCNNLossLabels",
+     "clase:MPSCNNNeuronGradientNode",
+     "clase:MPSCNNNeuronNode",
+     "clase:MPSCNNYOLOLossDescriptor",
+     "clase:MPSCommandBuffer",
+     "clase:MPSImage",
+     "clase:MPSKeyedUnarchiver",
+     "clase:MPSMatrix",
+     "clase:MPSMatrixCopyDescriptor",
+     "clase:MPSNDArray",
+     "clase:MPSNDArrayAffineQuantizationDescriptor",
+     "clase:MPSNDArrayDescriptor",
+     "clase:MPSNNFilterNode",
+     "clase:MPSNNImageNode",
+     "clase:MPSNNNeuronDescriptor",
+     "clase:MPSNNStateNode",
+     "clase:MPSPolygonBuffer",
+     "clase:MPSRayIntersector",
+     "clase:MPSState",
+     "clase:MPSStateResourceList",
+     "clase:MPSVector",
+     "clase:MTKMesh",
+     "clase:MTKMeshBuffer",
+     "clase:MTKMeshBufferAllocator",
+     "clase:MTKSubmesh",
+     "clase:MTKTextureLoader",
+     "clase:MTLCaptureManager",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLSharedEventListener"
+    ],
+    "initWithCoder:": [
+     "clase:MPSCNNConvolutionDescriptor",
+     "clase:MPSKernel",
+     "clase:MPSPolygonBuffer",
+     "clase:MTKView",
+     "protocolo:MPSCNNBatchNormalizationDataSource",
+     "protocolo:MPSCNNGroupNormalizationDataSource",
+     "protocolo:MPSCNNInstanceNormalizationDataSource"
+    ],
+    "label": [
+     "clase:MPSImage",
+     "clase:MPSKernel",
+     "clase:MPSNDArray",
+     "clase:MPSNNDefaultPadding",
+     "clase:MPSNNFilterNode",
+     "clase:MPSState",
+     "clase:MTL4AccelerationStructureGeometryDescriptor",
+     "clase:MTL4ArgumentTableDescriptor",
+     "clase:MTL4CommandAllocatorDescriptor",
+     "clase:MTL4CommandQueueDescriptor",
+     "clase:MTL4CompilerDescriptor",
+     "clase:MTL4MachineLearningPipelineDescriptor",
+     "clase:MTL4PipelineDescriptor",
+     "clase:MTLAccelerationStructureGeometryDescriptor",
+     "clase:MTLComputePipelineDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLDepthStencilDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRasterizationRateMapDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLResidencySetDescriptor",
+     "clase:MTLResourceViewPoolDescriptor",
+     "clase:MTLSamplerDescriptor",
+     "clase:MTLSharedEventHandle",
+     "clase:MTLSharedTextureHandle",
+     "clase:MTLTileRenderPipelineDescriptor",
+     "protocolo:MPSCNNBatchNormalizationDataSource",
+     "protocolo:MPSCNNConvolutionDataSource",
+     "protocolo:MPSCNNGroupNormalizationDataSource",
+     "protocolo:MPSCNNInstanceNormalizationDataSource",
+     "protocolo:MPSHandle",
+     "protocolo:MPSNNPadding",
+     "protocolo:MTL4Archive",
+     "protocolo:MTL4ArgumentTable",
+     "protocolo:MTL4CommandAllocator",
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTL4CommandQueue",
+     "protocolo:MTL4Compiler",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTL4MachineLearningPipelineState",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLBinaryArchive",
+     "protocolo:MTLCaptureScope",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandBufferEncoderInfo",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLComputePipelineState",
+     "protocolo:MTLCounterSampleBuffer",
+     "protocolo:MTLDepthStencilState",
+     "protocolo:MTLDynamicLibrary",
+     "protocolo:MTLEvent",
+     "protocolo:MTLFence",
+     "protocolo:MTLFunction",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIOCommandBuffer",
+     "protocolo:MTLIOCommandQueue",
+     "protocolo:MTLIOFileHandle",
+     "protocolo:MTLLibrary",
+     "protocolo:MTLRasterizationRateMap",
+     "protocolo:MTLRenderPipelineState",
+     "protocolo:MTLResidencySet",
+     "protocolo:MTLResource",
+     "protocolo:MTLResourceViewPool",
+     "protocolo:MTLSamplerState"
+    ],
+    "layer": [
+     "protocolo:CAMetalDrawable"
+    ],
+    "length": [
+     "clase:MPSVector",
+     "clase:MPSVectorDescriptor",
+     "clase:MTKMeshBuffer",
+     "protocolo:MTLBuffer"
+    ],
+    "name": [
+     "clase:MTKMesh",
+     "clase:MTKSubmesh",
+     "clase:MTL4BinaryFunctionDescriptor",
+     "clase:MTL4LibraryDescriptor",
+     "clase:MTL4LibraryFunctionDescriptor",
+     "clase:MTLArchitecture",
+     "clase:MTLArgument",
+     "clase:MTLAttribute",
+     "clase:MTLFunctionConstant",
+     "clase:MTLFunctionDescriptor",
+     "clase:MTLFunctionStitchingFunctionNode",
+     "clase:MTLStructMember",
+     "clase:MTLVertexAttribute",
+     "protocolo:MTL4BinaryFunction",
+     "protocolo:MTLBinding",
+     "protocolo:MTLCounter",
+     "protocolo:MTLCounterSet",
+     "protocolo:MTLDevice",
+     "protocolo:MTLFunction",
+     "protocolo:MTLFunctionHandle"
+    ],
+    "objectAtIndexedSubscript:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLAttributeDescriptorArray",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLBufferLayoutDescriptorArray",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLPipelineBufferDescriptorArray",
+     "clase:MTLRasterizationRateLayerArray",
+     "clase:MTLRasterizationRateSampleArray",
+     "clase:MTLRenderPassColorAttachmentDescriptorArray",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLVertexAttributeDescriptorArray",
+     "clase:MTLVertexBufferLayoutDescriptorArray"
+    ],
+    "offset": [
+     "clase:MPSCNNKernel",
+     "clase:MPSMatrix",
+     "clase:MPSNNReduceUnary",
+     "clase:MPSUnaryImageKernel",
+     "clase:MPSVector",
+     "clase:MTKMeshBuffer",
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLMotionKeyframeData",
+     "clase:MTLStructMember",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setCullMode:": [
+     "clase:MPSRayIntersector",
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDelegate:": [
+     "clase:CAMetalDisplayLink",
+     "clase:MTKView"
+    ],
+    "setDestination:": [
+     "clase:MTLCaptureDescriptor"
+    ],
+    "setFormat:": [
+     "clase:MPSNNGraph",
+     "clase:MPSNNImageNode",
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setLabel:": [
+     "clase:MPSImage",
+     "clase:MPSKernel",
+     "clase:MPSNDArray",
+     "clase:MPSNNFilterNode",
+     "clase:MPSState",
+     "clase:MTL4AccelerationStructureGeometryDescriptor",
+     "clase:MTL4ArgumentTableDescriptor",
+     "clase:MTL4CommandAllocatorDescriptor",
+     "clase:MTL4CommandQueueDescriptor",
+     "clase:MTL4CompilerDescriptor",
+     "clase:MTL4MachineLearningPipelineDescriptor",
+     "clase:MTL4PipelineDescriptor",
+     "clase:MTLAccelerationStructureGeometryDescriptor",
+     "clase:MTLComputePipelineDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLDepthStencilDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRasterizationRateMapDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLResidencySetDescriptor",
+     "clase:MTLResourceViewPoolDescriptor",
+     "clase:MTLSamplerDescriptor",
+     "clase:MTLTileRenderPipelineDescriptor",
+     "protocolo:MTL4Archive",
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTLArgumentEncoder",
+     "protocolo:MTLBinaryArchive",
+     "protocolo:MTLCaptureScope",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLDynamicLibrary",
+     "protocolo:MTLEvent",
+     "protocolo:MTLFence",
+     "protocolo:MTLFunction",
+     "protocolo:MTLHeap",
+     "protocolo:MTLIOCommandBuffer",
+     "protocolo:MTLIOCommandQueue",
+     "protocolo:MTLIOFileHandle",
+     "protocolo:MTLLibrary",
+     "protocolo:MTLResource"
+    ],
+    "setLength:": [
+     "clase:MPSVectorDescriptor"
+    ],
+    "setMaxAnisotropy:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setMipFilter:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setObject:atIndexedSubscript:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLAccelerationStructurePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLAttributeDescriptorArray",
+     "clase:MTLBlitPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLBufferLayoutDescriptorArray",
+     "clase:MTLComputePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLPipelineBufferDescriptorArray",
+     "clase:MTLRasterizationRateLayerArray",
+     "clase:MTLRasterizationRateSampleArray",
+     "clase:MTLRenderPassColorAttachmentDescriptorArray",
+     "clase:MTLRenderPassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLResourceStatePassSampleBufferAttachmentDescriptorArray",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptorArray",
+     "clase:MTLVertexAttributeDescriptorArray",
+     "clase:MTLVertexBufferLayoutDescriptorArray"
+    ],
+    "setOffset:": [
+     "clase:MPSCNNKernel",
+     "clase:MPSNNReduceUnary",
+     "clase:MPSUnaryImageKernel",
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLMotionKeyframeData",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setOpaque:": [
+     "clase:MTL4AccelerationStructureGeometryDescriptor",
+     "clase:MTLAccelerationStructureGeometryDescriptor"
+    ],
+    "setPixelFormat:": [
+     "clase:CAMetalLayer",
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor",
+     "clase:MTLTextureDescriptor",
+     "clase:MTLTextureViewDescriptor",
+     "clase:MTLTileRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setPresentsWithTransaction:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setTexture:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "texture": [
+     "clase:MPSImage",
+     "clase:MTLRenderPassAttachmentDescriptor",
+     "protocolo:CAMetalDrawable"
+    ],
+    "type": [
+     "clase:MTKMeshBuffer",
+     "clase:MTL4CounterHeapDescriptor",
+     "clase:MTLArgument",
+     "clase:MTLFunctionConstant",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLIOCommandQueueDescriptor",
+     "protocolo:MTL4CounterHeap",
+     "protocolo:MTLBinding",
+     "protocolo:MTLFunctionLog",
+     "protocolo:MTLHeap",
+     "protocolo:MTLLibrary"
+    ],
+    "width": [
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTexture"
+    ]
+   },
+   "selectores_metal": {
+    "addCompletedHandler:": [
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "blitCommandEncoder": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "bufferDataSize": [
+     "clase:MTLArgument",
+     "protocolo:MTLBufferBinding"
+    ],
+    "bufferStructType": [
+     "clase:MTLArgument",
+     "protocolo:MTLBufferBinding"
+    ],
+    "colorAttachments": [
+     "clase:MTL4MeshRenderPipelineDescriptor",
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTL4TileRenderPipelineDescriptor",
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPassDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLTileRenderPipelineDescriptor"
+    ],
+    "commandBuffer": [
+     "clase:MPSCommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandQueue",
+     "protocolo:MTLIOCommandQueue"
+    ],
+    "currentDrawable": [
+     "clase:MTKView"
+    ],
+    "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "drawPrimitives:vertexStart:vertexCount:instanceCount:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "endEncoding": [
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandEncoder"
+    ],
+    "fragmentArguments": [
+     "clase:MTLRenderPipelineReflection"
+    ],
+    "getBytes:bytesPerRow:fromRegion:mipmapLevel:": [
+     "protocolo:MTLTexture"
+    ],
+    "isCapturing": [
+     "clase:MTLCaptureManager"
+    ],
+    "layouts": [
+     "clase:MTLStageInputOutputDescriptor",
+     "clase:MTLVertexDescriptor"
+    ],
+    "members": [
+     "clase:MTLStructType"
+    ],
+    "newBufferWithBytes:length:options:": [
+     "protocolo:MTLDevice"
+    ],
+    "newBufferWithLength:options:": [
+     "protocolo:MTLDevice",
+     "protocolo:MTLHeap"
+    ],
+    "newCommandQueue": [
+     "protocolo:MTLDevice"
+    ],
+    "newDepthStencilStateWithDescriptor:": [
+     "protocolo:MTLDevice"
+    ],
+    "newFunctionWithName:": [
+     "protocolo:MTLLibrary"
+    ],
+    "newLibraryWithSource:options:error:": [
+     "protocolo:MTLDevice"
+    ],
+    "newRenderPipelineStateWithDescriptor:options:reflection:error:": [
+     "protocolo:MTLDevice"
+    ],
+    "newSamplerStateWithDescriptor:": [
+     "protocolo:MTLDevice"
+    ],
+    "newTextureWithDescriptor:": [
+     "protocolo:MTLDevice",
+     "protocolo:MTLHeap"
+    ],
+    "nextDrawable": [
+     "clase:CAMetalLayer"
+    ],
+    "popDebugGroup": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "presentDrawable:": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "presentDrawable:afterMinimumDuration:": [
+     "protocolo:MTLCommandBuffer"
+    ],
+    "pushDebugGroup:": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTL4CommandEncoder",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLCommandEncoder",
+     "protocolo:MTLIOCommandBuffer"
+    ],
+    "renderCommandEncoderWithDescriptor:": [
+     "protocolo:MTL4CommandBuffer",
+     "protocolo:MTLCommandBuffer"
+    ],
+    "renderPassDescriptor": [
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "replaceRegion:mipmapLevel:slice:withBytes:bytesPerRow:bytesPerImage:": [
+     "protocolo:MTLTexture"
+    ],
+    "replaceRegion:mipmapLevel:withBytes:bytesPerRow:": [
+     "protocolo:MTLTexture"
+    ],
+    "setAlphaBlendOperation:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setBackFaceStencil:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setBlendingEnabled:": [
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setBufferIndex:": [
+     "clase:MTLAttributeDescriptor",
+     "clase:MTLVertexAttributeDescriptor"
+    ],
+    "setCaptureObject:": [
+     "clase:MTLCaptureDescriptor"
+    ],
+    "setClearColor:": [
+     "clase:MTKView",
+     "clase:MTLRenderPassColorAttachmentDescriptor"
+    ],
+    "setClearDepth:": [
+     "clase:MTKView",
+     "clase:MTLRenderPassDepthAttachmentDescriptor"
+    ],
+    "setClearStencil:": [
+     "clase:MTKView",
+     "clase:MTLRenderPassStencilAttachmentDescriptor"
+    ],
+    "setDepthAttachment:": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "setDepthAttachmentPixelFormat:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setDepthBias:slopeScale:clamp:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDepthCompareFunction:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setDepthFailureOperation:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setDepthStencilPassOperation:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setDepthStencilState:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setDepthWriteEnabled:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setDestinationAlphaBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setDestinationRGBBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setDevice:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setDrawableSize:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setFragmentBuffer:offset:atIndex:": [
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentFunction:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setFragmentSamplerState:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFragmentTexture:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setFramebufferOnly:": [
+     "clase:CAMetalLayer",
+     "clase:MTKView"
+    ],
+    "setFrontFaceStencil:": [
+     "clase:MTLDepthStencilDescriptor"
+    ],
+    "setFrontFacingWinding:": [
+     "clase:MPSRayIntersector",
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setLoadAction:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setLodMaxClamp:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setLodMinClamp:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setMagFilter:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setMinFilter:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setNormalizedCoordinates:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setOutputURL:": [
+     "clase:MTLCaptureDescriptor"
+    ],
+    "setRAddressMode:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setReadMask:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setRenderPipelineState:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setResolveTexture:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setRgbBlendOperation:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setSAddressMode:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setSampleCount:": [
+     "clase:MTKView",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLRasterizationRateLayerDescriptor",
+     "clase:MTLRenderPipelineDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setScissorRect:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setSourceAlphaBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setSourceRGBBlendFactor:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor"
+    ],
+    "setStencilAttachment:": [
+     "clase:MTL4RenderPassDescriptor",
+     "clase:MTLRenderPassDescriptor"
+    ],
+    "setStencilAttachmentPixelFormat:": [
+     "clase:MTLMeshRenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setStencilCompareFunction:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setStencilFailureOperation:": [
+     "clase:MTLStencilDescriptor"
+    ],
+    "setStencilReferenceValue:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setStepFunction:": [
+     "clase:MTLBufferLayoutDescriptor",
+     "clase:MTLVertexBufferLayoutDescriptor"
+    ],
+    "setStepRate:": [
+     "clase:MTLBufferLayoutDescriptor",
+     "clase:MTLVertexBufferLayoutDescriptor"
+    ],
+    "setStorageMode:": [
+     "clase:MPSImageDescriptor",
+     "clase:MTLCounterSampleBufferDescriptor",
+     "clase:MTLHeapDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setStoreAction:": [
+     "clase:MTLRenderPassAttachmentDescriptor"
+    ],
+    "setStride:": [
+     "clase:MTLBufferLayoutDescriptor",
+     "clase:MTLVertexBufferLayoutDescriptor"
+    ],
+    "setTAddressMode:": [
+     "clase:MTLSamplerDescriptor"
+    ],
+    "setTextureType:": [
+     "clase:MTLArgumentDescriptor",
+     "clase:MTLTextureDescriptor",
+     "clase:MTLTextureViewDescriptor"
+    ],
+    "setTriangleFillMode:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setUsage:": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSImageDescriptor",
+     "clase:MTLAccelerationStructureDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor"
+    ],
+    "setVertexBuffer:offset:atIndex:": [
+     "protocolo:MTLIndirectRenderCommand",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexDescriptor:": [
+     "clase:MTL4RenderPipelineDescriptor",
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setVertexFunction:": [
+     "clase:MTLRenderPipelineDescriptor"
+    ],
+    "setVertexSamplerState:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setVertexTexture:atIndex:": [
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setViewport:": [
+     "protocolo:MTL4RenderCommandEncoder",
+     "protocolo:MTLRenderCommandEncoder"
+    ],
+    "setWriteMask:": [
+     "clase:MTL4RenderPipelineColorAttachmentDescriptor",
+     "clase:MTLRenderPipelineColorAttachmentDescriptor",
+     "clase:MTLStencilDescriptor"
+    ],
+    "sharedCaptureManager": [
+     "clase:MTLCaptureManager"
+    ],
+    "startCaptureWithDescriptor:error:": [
+     "clase:MTLCaptureManager"
+    ],
+    "startCaptureWithDevice:": [
+     "clase:MTLCaptureManager"
+    ],
+    "stopCapture": [
+     "clase:MTLCaptureManager"
+    ],
+    "supportsDestination:": [
+     "clase:MTLCaptureManager"
+    ],
+    "synchronizeResource:": [
+     "protocolo:MTLBlitCommandEncoder"
+    ],
+    "texture2DDescriptorWithPixelFormat:width:height:mipmapped:": [
+     "clase:MTLTextureDescriptor"
+    ],
+    "textureCubeDescriptorWithPixelFormat:size:mipmapped:": [
+     "clase:MTLTextureDescriptor"
+    ],
+    "usage": [
+     "clase:MPSAccelerationStructure",
+     "clase:MPSImage",
+     "clase:MPSImageDescriptor",
+     "clase:MTLAccelerationStructureDescriptor",
+     "clase:MTLTensorDescriptor",
+     "clase:MTLTextureDescriptor",
+     "protocolo:MTLTensor",
+     "protocolo:MTLTexture"
+    ],
+    "vertexArguments": [
+     "clase:MTLRenderPipelineReflection"
+    ],
+    "waitUntilCompleted": [
+     "protocolo:MTL4CompilerTask",
+     "protocolo:MTLCommandBuffer",
+     "protocolo:MTLIOCommandBuffer"
+    ]
+   },
+   "selrefs_distintos": 627,
+   "selrefs_sin_resolver": 0,
+   "selrefs_total": 627
+  }
+ }
+}

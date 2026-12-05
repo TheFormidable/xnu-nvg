@@ -6,7 +6,10 @@
 #include <string.h>
 #include "nvg_core.h"
 #include "nvg_shader.h"
+#include "nvg_shader_cache.h"
 #include "../../research/nvvm_graphics/interpose/layout_resolve.h"   /* lr_load, lr_resolve (the hook's own) */
+#include "nvg_s3_blob.h"   /* nvg_s3_state_compute_used, nvg_s3_state_graphics_used, nvg_s3_nvuc_memory */
+#include "nvg_s3_compile.h"
 
 struct nvg_shader {
     struct nvg_s3_compiler *cc;
@@ -14,7 +17,24 @@ struct nvg_shader {
     char opt[12];
     /* nvg_shader_set_compute_layout: the resolved record words of kernels (CONTRACT §11e) */
     struct lr_rules rules; struct lr_layout layout; uint32_t *layout_mem[32]; int has_layout;
+    /* nvg_shader_set_graphics_layout: the same for vertex ([0], model 0) and fragment ([1], model 4) stages (pb41) */
+    struct lr_rules grules; struct lr_layout glayout[2]; uint32_t *glayout_mem[2][32]; int has_glayout;
+    uint8_t glayout_sum[32];          /* SHA-256 of the three files: part of a vertex or fragment stage's cache key */
+    struct nvg_shader_cache *cache;   /* the app cache (nvg_shader_set_cache), or NULL */
+    nvg_shader_compiled_fn on_compiled; void *on_compiled_ctx;   /* nvg_shader_on_compiled */
 };
+
+void nvg_shader_set_cache(struct nvg_shader *s, struct nvg_shader_cache *c) { s->cache = c; }
+void nvg_shader_on_compiled(struct nvg_shader *s, nvg_shader_compiled_fn fn, void *ctx) { s->on_compiled = fn; s->on_compiled_ctx = ctx; }
+
+/* the archives of the pipeline being made on this thread (nvg_shader_cache.h) */
+static _Thread_local struct nvg_shader_scope *scope_top;
+void nvg_shader_scope_push(struct nvg_shader_scope *sc) {
+    sc->prev = scope_top;
+    if (!sc->record && scope_top) sc->record = scope_top->record;
+    scope_top = sc;
+}
+void nvg_shader_scope_pop(struct nvg_shader_scope *sc) { if (scope_top == sc) scope_top = (struct nvg_shader_scope *)sc->prev; }
 
 static char *dup_str(const char *s) {
     size_t n = strlen(s) + 1;
@@ -32,40 +52,141 @@ static void layout_free(struct nvg_shader *s) {
     s->has_layout = 0;
 }
 
+static void glayout_free(struct nvg_shader *s) {
+    for (unsigned k = 0; k < 2; k++)
+        for (unsigned i = 0; i < 32; i++) { free(s->glayout_mem[k][i]); s->glayout_mem[k][i] = NULL; }
+    free(s->grules.r);
+    memset(&s->grules, 0, sizeof s->grules); memset(s->glayout, 0, sizeof s->glayout);
+    s->has_glayout = 0;
+}
+
 /* the ICD's descriptor layout entries as the air2nvvm hook's NVG_AIR2NVVM_LOWERDUMP wrote them (N-5-main.lower.txt):
  * "layout set S count C", then "layout set S binding B: <36 hex words>" for every entry that is not all zero */
-static int layout_parse(struct nvg_shader *s, const char *path) {
+static int layout_parse(struct lr_layout *lay, uint32_t **mem, const char *path) {
     FILE *f = fopen(path, "r");
     if (!f) return -1;
     char line[1024]; int ok = 1;
     while (ok && fgets(line, sizeof line, f)) {
         unsigned set, cnt, b; int used = 0;
         if (sscanf(line, "layout set %u count %u", &set, &cnt) == 2 && !strstr(line, "binding")) {
-            if (set >= 32 || cnt > 4096 || s->layout_mem[set]) { ok = 0; break; }
-            s->layout_mem[set] = calloc(cnt ? (size_t)cnt * 36 : 1, sizeof(uint32_t));
-            if (!s->layout_mem[set]) { ok = 0; break; }
-            s->layout.count[set] = cnt; s->layout.entries[set] = s->layout_mem[set];
-            if (set + 1 > s->layout.nsets) s->layout.nsets = set + 1;
+            if (set >= 32 || cnt > 4096 || mem[set]) { ok = 0; break; }
+            mem[set] = calloc(cnt ? (size_t)cnt * 36 : 1, sizeof(uint32_t));
+            if (!mem[set]) { ok = 0; break; }
+            lay->count[set] = cnt; lay->entries[set] = mem[set];
+            if (set + 1 > lay->nsets) lay->nsets = set + 1;
         } else if (sscanf(line, "layout set %u binding %u:%n", &set, &b, &used) == 2 && used) {
-            if (set >= 32 || !s->layout_mem[set] || b >= s->layout.count[set]) { ok = 0; break; }
+            if (set >= 32 || !mem[set] || b >= lay->count[set]) { ok = 0; break; }
             const char *q = line + used;
             for (unsigned k = 0; k < 36; k++) {
                 char *e; unsigned long v = strtoul(q, &e, 16);
                 if (e == q) { ok = 0; break; }
-                s->layout_mem[set][36u * b + k] = (uint32_t)v; q = e;
+                mem[set][36u * b + k] = (uint32_t)v; q = e;
             }
         }
     }
     fclose(f);
-    return ok && s->layout.nsets ? 0 : -1;
+    return ok && lay->nsets ? 0 : -1;
 }
 
 int nvg_shader_set_compute_layout(struct nvg_shader *s, const char *rules, const char *lowerdump) {
     layout_free(s);
     if (!rules || !lowerdump) return 0;
-    if (lr_load(rules, &s->rules) || !s->rules.n || layout_parse(s, lowerdump)) { layout_free(s); return -1; }
+    if (lr_load(rules, &s->rules) || !s->rules.n || layout_parse(&s->layout, s->layout_mem, lowerdump)) { layout_free(s); return -1; }
     s->has_layout = 1;
     return 0;
+}
+
+/* a file's name-free contents into h (length-prefixed); -1 when it cannot be read */
+static int sha256_file(struct nvg_sha256 *h, const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return -1;
+    struct nvg_sha256 fh; nvg_sha256_init(&fh);
+    unsigned char buf[16384]; size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) nvg_sha256_update(&fh, buf, n);
+    int bad = ferror(f); fclose(f);
+    if (bad) return -1;
+    uint8_t d[32]; nvg_sha256_final(&fh, d);
+    nvg_sha256_field(h, d, sizeof d);
+    return 0;
+}
+
+int nvg_shader_set_graphics_layout(struct nvg_shader *s, const char *rules, const char *vertex, const char *fragment) {
+    glayout_free(s);
+    if (!rules || !vertex || !fragment) return 0;
+    if (lr_load(rules, &s->grules) || !s->grules.n || layout_parse(&s->glayout[0], s->glayout_mem[0], vertex) ||
+        layout_parse(&s->glayout[1], s->glayout_mem[1], fragment)) { glayout_free(s); return -1; }
+    /* the cache identity hashes the compute layout's directory but not this one: its contents go in the stage key */
+    struct nvg_sha256 h; nvg_sha256_init(&h);
+    nvg_sha256_field(&h, "nvg_shader graphics layout 1", 28);
+    if (sha256_file(&h, rules) || sha256_file(&h, vertex) || sha256_file(&h, fragment)) { glayout_free(s); return -1; }
+    nvg_sha256_final(&h, s->glayout_sum);
+    s->has_glayout = 1;
+    return 0;
+}
+
+/* the resolved words of a GLVC's type records (CONTRACT §11e): records right after the YAML's NUL, their count the
+ * u32 at +4, 66 u32 each; -1 with the reason in note */
+/* The NVG_SHADER_USE_* bits of one resource of a kernel's reflection in the compute layout: its binding's descriptor
+ * kind there (entry word 1 + model, model 5: word 6) names its constant bank (nvg_s3_blob.h nvg_s3_use) */
+static uint32_t res_bank(const struct lr_layout *lay, const char *kind, size_t kind_len, uint32_t set, uint32_t binding) {
+#define IS(k) (kind_len == sizeof k - 1 && !memcmp(kind, k, kind_len))
+    if (IS("push") || IS("shared")) return 0;
+    if (IS("table")) return NVG_SHADER_USE_TABLE;
+#undef IS
+    if (set >= lay->nsets || !lay->entries[set] || binding >= lay->count[set]) return NVG_SHADER_USE_UNMEASURED;
+    const uint32_t *e = lay->entries[set] + 36u * binding;
+    switch (e[0] == 1 ? e[6] : 0) {
+    case 0x30: return NVG_SHADER_USE_BANK0;
+    case 1: return NVG_SHADER_USE_BANK3;
+    case 2: return NVG_SHADER_USE_BANK4;
+    default: return NVG_SHADER_USE_UNMEASURED;
+    }
+}
+/* the banks of every resource a kernel's reflection lists ({"kind":"K","global":"G","set":S,"binding":B,...}) */
+static uint32_t reflect_banks(const struct lr_layout *lay, const char *reflect) {
+    const char *rs = reflect ? strstr(reflect, "\"resources\":[") : NULL;
+    const char *re = rs ? strstr(rs, "],\"") : NULL;
+    if (!rs || !re) return NVG_SHADER_USE_UNMEASURED;
+    uint32_t u = 0;
+    for (const char *k = rs; (k = strstr(k, "{\"kind\":\"")) && k < re; k += 9) {
+        const char *v = k + 9, *q = strchr(v, '"');
+        const char *ss = strstr(v, "\"set\":"), *bs = strstr(v, "\"binding\":");
+        if (!q || !ss || !bs || ss > re || bs > re) return u | NVG_SHADER_USE_UNMEASURED;
+        u |= res_bank(lay, v, (size_t)(q - v), (uint32_t)strtoul(ss + 6, NULL, 10), (uint32_t)strtoul(bs + 10, NULL, 10));
+    }
+    return u;
+}
+
+/* Threadgroup arrays (records of class 0x20000: the array, then its element): each at its own byte offset, element
+ * word 29, 16-byte aligned, in record order. The rules leave word 29 0 (pb41 measured one array per kernel), and with
+ * two arrays at 0 the compiler merges them: nvgm-c5 (13th K1) probe_shared's static own[64] and its [[threadgroup(0)]]
+ * read the same words (out = 2 * dyn[63 - tid]). Returns the bytes they span. */
+static uint32_t place_shared(uint32_t *rec, uint32_t nrec) {
+    uint32_t off = 0;
+    for (uint32_t i = 0; i + 1 < nrec; i++) {
+        uint32_t *a = rec + 66u * i, *e = a + 66;
+        if (a[1] != 2 || (a[2] & 0x3ffffu) != 0x20000u || (e[2] & 0x3ffffu) != 0x20000u) continue;
+        e[29] = off;
+        off = (off + a[22] + 15u) & ~15u;
+        i++;
+    }
+    return off;
+}
+
+static int resolve_records(uint8_t *glvc, size_t len, uint32_t model, const struct lr_layout *lay, const struct lr_rules *rules,
+                           char *note, size_t cap, uint32_t *shared_span) {
+    const uint8_t *z = len > 24 ? memchr(glvc + 24, 0, len - 24) : NULL;
+    uint32_t nrec = 0;
+    if (z) memcpy(&nrec, glvc + 4, 4);
+    size_t at = z ? (size_t)(z - glvc) + 1 : 0;
+    uint32_t *rec = z && at + 264u * (size_t)nrec <= len ? malloc(264u * (size_t)nrec + 4) : NULL;   /* aligned */
+    if (!rec) { snprintf(note, cap, "no record table in the GLVC"); return -1; }
+    memcpy(rec, glvc + at, 264u * (size_t)nrec);
+    int k = lr_resolve(rec, nrec, model, lay, rules, note, cap);
+    if (k >= 0 && shared_span) *shared_span = place_shared(rec, nrec);
+    if (k >= 0) memcpy(glvc + at, rec, 264u * (size_t)nrec);
+    free(rec);
+    return k < 0 ? -1 : 0;
 }
 static char *fmt(const char *f, ...) {
     va_list a, b;
@@ -90,7 +211,7 @@ struct nvg_shader *nvg_shader_create(struct nvg_s3_compiler *cc, const char *tem
 
 void nvg_shader_destroy(struct nvg_shader *s) {
     if (!s) return;
-    layout_free(s);
+    layout_free(s); glayout_free(s);
     free(s->templates); free(s->dp_templates); free(s);
 }
 
@@ -100,6 +221,43 @@ void nvg_shader_stage_free(struct nvg_shader_stage *st) {
 }
 
 static const char *const stage_name[] = { "kernel", "vertex", "fragment", "mesh", "object" };
+
+/* The key of one stage's result: everything nvg_shader_stage_nvuc's output depends on besides the identity (the
+ * templates' and compute layout's contents, the binary, the driver: nvg_shader_cache_identity). The template paths are
+ * left out (their contents are in the identity, so moving the bundle keeps the cache). */
+static void stage_key(const struct nvg_shader *s, int stage, int gstage, const struct nvg_glvc_state *gs, int argc,
+                      const char *const *argv, const void *air, size_t air_len, uint8_t key[32]) {
+    struct nvg_sha256 h;
+    nvg_sha256_init(&h);
+    nvg_sha256_field(&h, "nvg_shader stage 1", 18);
+    nvg_sha256_u32(&h, (uint32_t)stage);
+    nvg_sha256_u32(&h, (uint32_t)(stage == AIR2NVVM_KERNEL ? s->has_layout : 0));
+    if (stage != AIR2NVVM_KERNEL) {   /* the GLVC's state keys, field by field (no padding bytes) */
+        nvg_sha256_u32(&h, (uint32_t)gstage);
+        nvg_sha256_u32(&h, gs->fragment_output_mask);
+        nvg_sha256_u32(&h, (uint32_t)gs->per_sample_shading); nvg_sha256_u32(&h, (uint32_t)gs->has_depth_stencil_writes);
+        nvg_sha256_field(&h, gs->blend_mode, sizeof gs->blend_mode); nvg_sha256_field(&h, gs->blend_format, sizeof gs->blend_format);
+        for (unsigned i = 0; i < 8; i++) nvg_sha256_u32(&h, gs->dead_output[i]);
+        nvg_sha256_u32(&h, (uint32_t)gs->mesh_uses_task_shader); nvg_sha256_u32(&h, (uint32_t)gs->unmeasured);
+        /* the graphics layout's resolved words (nvg_shader_set_graphics_layout): with or without, and which */
+        nvg_sha256_u32(&h, (uint32_t)s->has_glayout);
+        if (s->has_glayout) nvg_sha256_field(&h, s->glayout_sum, sizeof s->glayout_sum);
+    }
+    nvg_sha256_u32(&h, (uint32_t)argc);
+    for (int i = 0; i < argc; i++) {
+        nvg_sha256_field(&h, argv[i], strlen(argv[i]));
+        if ((!strcmp(argv[i], "--templates") || !strcmp(argv[i], "--dp-templates")) && i + 1 < argc) i++;
+    }
+    nvg_sha256_field(&h, air, air_len);
+    nvg_sha256_final(&h, key);
+}
+
+/* a stored result into out (taking the entry's buffers) */
+static void from_entry(struct nvg_shader_stage *out, struct nvg_sc_entry *e) {
+    out->info = e->info; out->use = e->use; out->reads_table = (e->use & NVG_SHADER_USE_TABLE) != 0;
+    out->links = e->links; out->nvuc = e->nvuc; out->nvuc_len = e->nvuc_len;
+    e->links = NULL; e->nvuc = NULL;
+}
 
 int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int stage, const struct nvg_render_state *rs,
                           const struct nvg_fragment_reads *reads, const char *link, struct nvg_shader_stage *out) {
@@ -132,8 +290,29 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
     }
     a[n++] = "--templates"; a[n++] = s->templates; a[n++] = "--dp-templates"; a[n++] = s->dp_templates;
     a[n++] = "--opt"; a[n++] = s->opt;
+    a[n++] = "--heap-index"; a[n++] = "raw";   /* NVGMetal's heap: index 0 is "no resource" (Binding ABI v2) */
     if (fn->argc > (int)(sizeof a / sizeof *a) - n) { out->error = dup_str("nvg_shader: too many air2nvvm options"); return NVG_SHADER_WRONG_STAGE; }
     for (int i = 0; i < fn->argc; i++) a[n++] = fn->argv[i];
+
+    /* the pipeline's archives first, then the app cache: a stage compiled before is neither translated nor compiled */
+    uint8_t key[32];
+    struct nvg_shader_scope *sc = scope_top;
+    if (s->cache || sc) stage_key(s, stage, gstage, &gs, n, a, fn->air, fn->air_len, key);
+    struct nvg_sc_entry e;
+    int found = 0;
+    for (unsigned i = 0; sc && i < sc->n_archives && !found; i++) found = nvg_shader_cache_get(sc->archives[i], key, &e) == NVG_SC_OK;
+    if (!found && sc && sc->fail_on_miss) {
+        out->error = fmt("nvg_shader: %s function %s is not in the pipeline's binary archives (FailOnBinaryArchiveMiss)",
+                         stage_name[stage], fn->entry ? fn->entry : "(the entry)");
+        return NVG_SHADER_ARCHIVE_MISS;
+    }
+    if (!found && s->cache) found = nvg_shader_cache_get(s->cache, key, &e) == NVG_SC_OK;
+    if (found && (e.info.stage != stage || !e.nvuc_len)) { nvg_sc_entry_free(&e); found = 0; }   /* cannot happen with a sound key */
+    if (found) {
+        if (sc && sc->record) nvg_shader_cache_put(sc->record, key, &e);
+        from_entry(out, &e);
+        return NVG_SHADER_OK;
+    }
 
     struct air2nvvm_out t;
     int r = air2nvvm_translate(fn->air, fn->air_len, n, a, &t);
@@ -150,26 +329,20 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
         return NVG_SHADER_WRONG_STAGE;
     }
     if (stage == AIR2NVVM_KERNEL) {   /* a compute GLVC keeps the template's state keys (pb28, pb33) */
+        const char *bm = t.reflect ? strstr(t.reflect, "\"buffer_mask\":") : NULL;
+        out->reads_table = bm && strtoul(bm + 14, NULL, 10) != 0;
+        if (out->reads_table) out->use |= NVG_SHADER_USE_TABLE;
+        if (s->has_layout) out->use |= reflect_banks(&s->layout, t.reflect);
         out->glvc = t.glvc; out->glvc_len = t.glvc_len; t.glvc = NULL;
         if (s->has_layout) {   /* the records' resolved words from the compute layout (CONTRACT §11e) */
-            const uint8_t *z = out->glvc_len > 24 ? memchr(out->glvc + 24, 0, out->glvc_len - 24) : NULL;
-            uint32_t nrec = 0;
-            if (z) memcpy(&nrec, out->glvc + 4, 4);
-            size_t at = z ? (size_t)(z - out->glvc) + 1 : 0;
             char note[200] = "";
-            uint32_t *rec = z && at + 264u * (size_t)nrec <= out->glvc_len ? malloc(264u * (size_t)nrec + 4) : NULL;   /* aligned */
-            int k = -1;
-            if (rec) {
-                memcpy(rec, out->glvc + at, 264u * (size_t)nrec);
-                k = lr_resolve(rec, nrec, 5, &s->layout, &s->rules, note, sizeof note);
-                if (k >= 0) memcpy(out->glvc + at, rec, 264u * (size_t)nrec);
-                free(rec);
-            }
-            if (k < 0) {
+            uint32_t span = 0;
+            if (resolve_records(out->glvc, out->glvc_len, 5, &s->layout, &s->rules, note, sizeof note, &span)) {
                 out->error = fmt("nvg_shader: resolved record words: %s", note[0] ? note : "no record table in the GLVC");
                 air2nvvm_out_free(&t);
                 return NVG_SHADER_STATE;
             }
+            if (span > out->info.shared_bytes) out->info.shared_bytes = span;   /* the state's threadgroup size covers the padding */
         }
     } else {
         size_t cap = t.glvc_len + 65536;
@@ -181,10 +354,74 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
             return out->glvc ? NVG_SHADER_STATE : NVG_SHADER_NO_MEMORY;
         }
         out->glvc_len = gn;
+        /* vertex and fragment stages: the resolved words from the graphics layout (pb41, models 0 and 4) */
+        if (s->has_glayout && (stage == AIR2NVVM_VERTEX || stage == AIR2NVVM_FRAGMENT)) {
+            char note[200] = "";
+            int fs = stage == AIR2NVVM_FRAGMENT;
+            if (resolve_records(out->glvc, out->glvc_len, fs ? 4 : 0, &s->glayout[fs], &s->grules, note, sizeof note, NULL)) {
+                out->error = fmt("nvg_shader: resolved record words (%s): %s", fs ? "fragment" : "vertex", note);
+                air2nvvm_out_free(&t);
+                return NVG_SHADER_STATE;
+            }
+        }
     }
     air2nvvm_out_free(&t);
-    int c = nvg_s3_compile(s->cc, out->glvc, out->glvc_len, &out->nvuc, &out->nvuc_len);
+    struct nvg_s3_compile_info ci;
+    int c = nvg_s3_compile_info(s->cc, out->glvc, out->glvc_len, &out->nvuc, &out->nvuc_len, &ci);
     if (c) { out->error = fmt("nvg_s3_compile %d", c); return c == NVG_S3_COMPILE_NO_MEMORY ? NVG_SHADER_NO_MEMORY : NVG_SHADER_COMPILE; }
+    if (stage == AIR2NVVM_KERNEL) out->use |= (ci.bank0_16 > 0xffffu ? 0xffffu : ci.bank0_16) << 16;
+    if (s->cache || (sc && sc->record)) {   /* a store that fails (disk full, sandbox) only costs the next compile */
+        struct nvg_sc_entry ne = { out->info, out->use, out->links, out->nvuc, out->nvuc_len };
+        if (s->cache) nvg_shader_cache_put(s->cache, key, &ne);
+        if (sc && sc->record) nvg_shader_cache_put(sc->record, key, &ne);
+    }
+    if (s->on_compiled) s->on_compiled(s->on_compiled_ctx, stage, fn, rs, reads, link);
+    return NVG_SHADER_OK;
+}
+
+int nvg_shader_function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, struct air2nvvm_info *info, char **error) {
+    if (error) *error = NULL;
+    const char *a[64]; int n = 0;
+    if (fn->entry) { a[n++] = "--entry"; a[n++] = fn->entry; }
+    a[n++] = "--heap-index"; a[n++] = "raw";   /* NVGMetal's heap, as the compile above: is_null_texture needs it */
+    if (fn->argc < 0 || fn->argc > 60) { if (error) *error = dup_str("nvg_shader: too many air2nvvm options"); return NVG_SHADER_WRONG_STAGE; }
+    for (int i = 0; i < fn->argc; i++) a[n++] = fn->argv[i];
+    uint8_t key[32];
+    struct nvg_shader_scope *sc = scope_top;
+    if (s->cache || sc) {
+        struct nvg_sha256 h;
+        nvg_sha256_init(&h);
+        nvg_sha256_field(&h, "nvg_shader info 1", 17);
+        nvg_sha256_u32(&h, (uint32_t)n);
+        for (int i = 0; i < n; i++) nvg_sha256_field(&h, a[i], strlen(a[i]));
+        nvg_sha256_field(&h, fn->air, fn->air_len);
+        nvg_sha256_final(&h, key);
+    }
+    struct nvg_sc_entry e;
+    int found = 0;
+    for (unsigned i = 0; sc && i < sc->n_archives && !found; i++) found = nvg_shader_cache_get(sc->archives[i], key, &e) == NVG_SC_OK;
+    if (!found && s->cache) found = nvg_shader_cache_get(s->cache, key, &e) == NVG_SC_OK;
+    if (found && e.nvuc_len) { nvg_sc_entry_free(&e); found = 0; }
+    if (found) {
+        *info = e.info;
+        if (sc && sc->record) nvg_shader_cache_put(sc->record, key, &e);
+        nvg_sc_entry_free(&e);
+        return NVG_SHADER_OK;
+    }
+    struct air2nvvm_out t;
+    int r = air2nvvm_translate(fn->air, fn->air_len, n, a, &t);
+    if (r) {
+        if (error) *error = r == AIR2NVVM_REFUSED && t.error ? fmt("air2nvvm: %s", t.error) : fmt("air2nvvm_translate %d", r);
+        air2nvvm_out_free(&t);
+        return r == AIR2NVVM_NO_MEMORY ? NVG_SHADER_NO_MEMORY : NVG_SHADER_REFUSED;
+    }
+    *info = t.info;
+    air2nvvm_out_free(&t);
+    if (s->cache || (sc && sc->record)) {
+        struct nvg_sc_entry ne = { *info, 0, NULL, NULL, 0 };
+        if (s->cache) nvg_shader_cache_put(s->cache, key, &ne);
+        if (sc && sc->record) nvg_shader_cache_put(sc->record, key, &ne);
+    }
     return NVG_SHADER_OK;
 }
 
@@ -222,20 +459,113 @@ static VkResult fail_with(char **error, struct nvg_shader_stage *st, int code) {
     return VK_ERROR_INITIALIZATION_FAILED;
 }
 
+VkResult nvg_shader_compute_plan(struct nvg_shader *s, const struct nvg_shader_fn *kernel, struct nvg_shader_stage *k,
+                                 uint8_t state[NVG_S3_STATE_SIZE], int *has_state, char **error) {
+    if (error) *error = NULL;
+    *has_state = 0;
+    int r = nvg_shader_stage_nvuc(s, kernel, AIR2NVVM_KERNEL, NULL, NULL, NULL, k);
+    if (r) { VkResult v = fail_with(error, k, r); nvg_shader_stage_free(k); return v; }
+    if (!s->has_layout) return VK_SUCCESS;
+    /* the state block of the compute layout (pb40b: the storage-buffer state on the table layout faulted, Xid 13;
+     * pb40c measured the table layout's): only a layout whose state an export has shown */
+    uint64_t fp = lr_fp(&s->layout);
+    if (fp != NVG_S3_TABLE_LAYOUT_FP && fp != NVG_S3_ARGS_LAYOUT_FP) {
+        if (error) *error = fmt("nvg_shader: no measured S3 compute state for layout %016llx (measured: %016llx pb40c, "
+                                "%016llx pb41)", (unsigned long long)fp, (unsigned long long)NVG_S3_TABLE_LAYOUT_FP,
+                                (unsigned long long)NVG_S3_ARGS_LAYOUT_FP);
+        nvg_shader_stage_free(k);
+        return VK_ERROR_INITIALIZATION_FAILED;
+    }
+    if (k->use & NVG_SHADER_USE_UNMEASURED) {
+        if (error) *error = fmt("nvg_shader: the kernel binds a resource whose constant bank no S3 export of this layout "
+                                "has shown (reflection resources against the layout's descriptor kinds)");
+        nvg_shader_stage_free(k);
+        return VK_ERROR_FEATURE_NOT_PRESENT;
+    }
+    struct nvg_s3_mem m;
+    int mr = nvg_s3_nvuc_memory(k->nvuc, k->nvuc_len, &m);
+    if (mr || m.generic) {   /* an opcode nvdisasm never named for us, or generic LD/ST: its class is not known */
+        if (error) *error = fmt(mr == NVG_S3_UNSUPPORTED ? "nvg_shader: the kernel's code has opcode 0x%03x, which no "
+                                                            "disassembled NVuc has shown (nvg_s3_opclass.h): its memory class decides S3 state +0x2dc"
+                                                          : "nvg_shader: kernel NVuc unreadable or with generic memory instructions (%x)",
+                                mr == NVG_S3_UNSUPPORTED ? m.unknown_op : (unsigned)mr);
+        nvg_shader_stage_free(k);
+        return VK_ERROR_FEATURE_NOT_PRESENT;
+    }
+    /* pb40c, pb41, pb42: the words that follow what the kernel uses (nvg_s3_blob.h nvg_s3_state_compute_used) */
+    struct nvg_s3_use u = { NVG_SHADER_USE_BANK0_16(k->use), (k->use & NVG_SHADER_USE_TABLE) != 0, (k->use & NVG_SHADER_USE_BANK0) != 0,
+                            (k->use & NVG_SHADER_USE_BANK3) != 0, (k->use & NVG_SHADER_USE_BANK4) != 0,
+                            m.global_load || m.global_store };
+    /* a kernel that reads no address table (no device buffer: 0x30 without bit 0, 0x2dc = 2, pb42's cimgonly) ran on
+     * the GPU and its image stores were lost: 14th K1, tex_rw / tex_fstore_ng / tex_sample 0/256 while the same
+     * kernels writing a buffer too (rw-buf, fstore-buf, sample-buf) gave 256/256, the code otherwise the same. Such a
+     * kernel takes the words of the configuration the GPU has run (table bound, 0x2dc = 5), whatever it reads. */
+    if (!u.table) { u.table = 1; u.global = 1; }
+    nvg_s3_state_compute_used(state, k->info.local[0], k->info.local[1], k->info.local[2], k->info.shared_bytes, &u);
+    *has_state = 1;
+    return VK_SUCCESS;
+}
+
 VkResult nvg_shader_compute_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *ci,
                                      const struct nvg_s3_id *layout, const struct nvg_shader_fn *kernel, VkPipeline *out,
                                      char **error) {
-    if (error) *error = NULL;
     struct nvg_shader_stage k;
-    int r = nvg_shader_stage_nvuc(s, kernel, AIR2NVVM_KERNEL, NULL, NULL, NULL, &k);
-    if (r) { VkResult v = fail_with(error, &k, r); nvg_shader_stage_free(&k); return v; }
-    VkResult v = nvg_s3_compute_pipeline(c, ci, layout, k.nvuc, k.nvuc_len, k.info.local, k.info.shared_bytes, out);
+    uint8_t st[NVG_S3_STATE_SIZE];
+    int has_state;
+    VkResult v = nvg_shader_compute_plan(s, kernel, &k, st, &has_state, error);
+    if (v) return v;
+    if (has_state) v = nvg_s3_compute_pipeline_state(c, ci, layout, k.nvuc, k.nvuc_len, k.info.local, st, out);
+    else v = nvg_s3_compute_pipeline(c, ci, layout, k.nvuc, k.nvuc_len, k.info.local, k.info.shared_bytes, out);
     if (v && error) {
         struct nvg_s3_stats sst; nvg_s3_ctx_stats(c, &sst);
         *error = fmt("nvg_s3_compute_pipeline %d: %s", (int)v, sst.why ? sst.why : "?");
     }
     nvg_shader_stage_free(&k);
     return v;
+}
+
+VkResult nvg_shader_render_plan(struct nvg_shader *s, const struct nvg_render_state *rs, const struct nvg_shader_fn *vertex,
+                                const struct nvg_shader_fn *fragment, struct nvg_shader_stage *v, struct nvg_shader_stage *f,
+                                struct nvg_s3_twin_spec *twin, uint8_t vstate[NVG_S3_STATE_SIZE],
+                                uint8_t fstate[NVG_S3_STATE_SIZE], int *has_state, char **error) {
+    if (error) *error = NULL;
+    *has_state = 0;
+    memset(v, 0, sizeof *v); memset(f, 0, sizeof *f);
+    if (rs->object_stage) {
+        if (error) *error = dup_str("nvg_shader: a vertex render pipeline has no object stage");
+        return VK_ERROR_INITIALIZATION_FAILED;
+    }
+    VkResult res = VK_ERROR_INITIALIZATION_FAILED;
+    int r = nvg_shader_stage_nvuc(s, fragment, AIR2NVVM_FRAGMENT, rs, NULL, NULL, f);
+    if (r) { res = fail_with(error, f, r); goto fail; }
+    struct nvg_fragment_reads reads;
+    nvg_shader_fragment_reads(&f->info, &reads);
+    r = nvg_shader_stage_nvuc(s, vertex, AIR2NVVM_VERTEX, rs, &reads, f->links, v);
+    if (r) { res = fail_with(error, v, r); goto fail; }
+    nvg_shader_twin(&f->info, rs, twin);
+    if (!s->has_glayout) return VK_SUCCESS;
+    /* NVGMetal's graphics layout: each stage's state words (pb41, pb42: nvg_s3_blob.h nvg_s3_state_graphics_used),
+     * from the memory instructions of its code; what no export has shown is refused, not guessed */
+    struct nvg_s3_mem mv, mf;
+    int a = nvg_s3_nvuc_memory(v->nvuc, v->nvuc_len, &mv), b = nvg_s3_nvuc_memory(f->nvuc, f->nvuc_len, &mf);
+    const char *why = a || b ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
+                    : mv.generic || mf.generic ? "generic memory instructions"
+                    : mv.global_store || mv.surface_store || mv.surface_load ? "a vertex stage that stores or reads storage textures"
+                    : mf.global_store ? "a fragment stage that stores to device memory"
+                    : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
+    if (why) {
+        if (error) *error = a || b ? fmt("nvg_shader: graphics S3 state: %s, 0x%03x", why, a ? mv.unknown_op : mf.unknown_op)
+                                   : fmt("nvg_shader: no S3 export has shown the graphics state of %s", why);
+        res = VK_ERROR_FEATURE_NOT_PRESENT;
+        goto fail;
+    }
+    nvg_s3_state_graphics_mem(vstate, 0, &mv);
+    nvg_s3_state_graphics_mem(fstate, 1, &mf);
+    *has_state = 1;
+    return VK_SUCCESS;
+fail:
+    nvg_shader_stage_free(f); nvg_shader_stage_free(v);
+    return res;
 }
 
 VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, const VkGraphicsPipelineCreateInfo *ci,
@@ -248,19 +578,29 @@ VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, 
         return VK_ERROR_INITIALIZATION_FAILED;
     }
     struct nvg_shader_stage f, v, o;
-    memset(&v, 0, sizeof v); memset(&o, 0, sizeof o);
+    memset(&f, 0, sizeof f); memset(&v, 0, sizeof v); memset(&o, 0, sizeof o);
     VkResult res = VK_ERROR_INITIALIZATION_FAILED;
-    int r = nvg_shader_stage_nvuc(s, fragment, AIR2NVVM_FRAGMENT, rs, NULL, NULL, &f);
-    if (r) { res = fail_with(error, &f, r); goto done; }
-    struct nvg_fragment_reads reads;
-    nvg_shader_fragment_reads(&f.info, &reads);
-    r = nvg_shader_stage_nvuc(s, vertex_or_mesh, mesh ? AIR2NVVM_MESH : AIR2NVVM_VERTEX, rs, &reads, f.links, &v);
-    if (r) { res = fail_with(error, &v, r); goto done; }
-    if (object && (r = nvg_shader_stage_nvuc(s, object, AIR2NVVM_OBJECT, rs, NULL, NULL, &o))) { res = fail_with(error, &o, r); goto done; }
     struct nvg_s3_twin_spec twin;
-    nvg_shader_twin(&f.info, rs, &twin);
-    res = object ? nvg_s3_task_pipeline(c, ci, layout, o.nvuc, o.nvuc_len, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, out)
-                 : nvg_s3_graphics_pipeline(c, ci, layout, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, out);
+    if (!mesh) {
+        /* vertex + fragment: the same plan the CPU check of WindowServer's pipelines runs (tools/ws_pipelines.c) */
+        uint8_t vst[NVG_S3_STATE_SIZE], fst[NVG_S3_STATE_SIZE];
+        int has_state;
+        res = nvg_shader_render_plan(s, rs, vertex_or_mesh, fragment, &v, &f, &twin, vst, fst, &has_state, error);
+        if (res) return res;
+        if (has_state) res = nvg_s3_graphics_pipeline_state(c, ci, layout, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, vst, fst, out);
+        else res = nvg_s3_graphics_pipeline(c, ci, layout, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, out);
+    } else {
+        int r = nvg_shader_stage_nvuc(s, fragment, AIR2NVVM_FRAGMENT, rs, NULL, NULL, &f);
+        if (r) { res = fail_with(error, &f, r); goto done; }
+        struct nvg_fragment_reads reads;
+        nvg_shader_fragment_reads(&f.info, &reads);
+        r = nvg_shader_stage_nvuc(s, vertex_or_mesh, AIR2NVVM_MESH, rs, &reads, f.links, &v);
+        if (r) { res = fail_with(error, &v, r); goto done; }
+        if (object && (r = nvg_shader_stage_nvuc(s, object, AIR2NVVM_OBJECT, rs, NULL, NULL, &o))) { res = fail_with(error, &o, r); goto done; }
+        nvg_shader_twin(&f.info, rs, &twin);
+        if (object) res = nvg_s3_task_pipeline(c, ci, layout, o.nvuc, o.nvuc_len, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, out);
+        else res = nvg_s3_graphics_pipeline(c, ci, layout, v.nvuc, v.nvuc_len, f.nvuc, f.nvuc_len, &twin, out);
+    }
     if (res && error) {
         struct nvg_s3_stats sst; nvg_s3_ctx_stats(c, &sst);
         *error = fmt("%s %d: %s", object ? "nvg_s3_task_pipeline" : "nvg_s3_graphics_pipeline", (int)res, sst.why ? sst.why : "?");

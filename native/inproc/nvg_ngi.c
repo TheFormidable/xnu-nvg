@@ -190,6 +190,17 @@ EXPORT nvg_result nvg_runtime_compiler(nvg_runtime *rt, nvg_compiler_entry *out)
     return NVG_OK;
 }
 
+EXPORT nvg_result nvg_runtime_surface(nvg_runtime *rt, nvg_surface_entry *out) {
+    if (!rt || !header_ok(out, NVG_STRUCT_SURFACE_ENTRY, sizeof *out)) return -EINVAL;
+    out->vram_fd = (int (*)(uint32_t, uint32_t, uint64_t))dlsym(rt->lib, "nvg_surface_vram_fd_v1");
+    out->vram_close = (int (*)(int))dlsym(rt->lib, "nvg_surface_vram_close_v1");
+    out->error = (int (*)(void))dlsym(rt->lib, "nvg_backend_errno_v1");
+    out->refresh = (int (*)(uint32_t, uint32_t, uint64_t, uint32_t *, uint32_t *))dlsym(rt->lib, "nvg_surface_refresh_v1");
+    if (!out->vram_fd || !out->vram_close || !out->error || !out->refresh)
+        return fail(rt, NVG_E_UNSUPPORTED, "the facade does not export the IOSurface entry points%s", NULL);
+    return NVG_OK;
+}
+
 EXPORT nvg_result nvg_runtime_identity(nvg_runtime *rt, nvg_identity *out) {
     if (!rt || !header_ok(out, NVG_STRUCT_IDENTITY, sizeof *out)) return -EINVAL;
     uint32_t size = out->h.size;

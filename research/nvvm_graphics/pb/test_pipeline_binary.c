@@ -904,6 +904,7 @@ static int p7(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevic
  * and every word of o checked.
  *   1: nvgl.comp and nvgls.comp from SPIR-V (the oracle: under the air2nvvm hook with NVG_AIR2NVVM_LOWERDUMP=1 the round
  *      captures the driver's GLVC and Lower's layout entries of this layout, for tools/derive_resolved.py)
+ *   3: 1 with each pipeline exported (pb40c, p19_export), and the compute donor on this layout
  *   2: (NVG_PB_SHADER build) the kernels NVG_PB_ENTRIES of NVG_PB_AIR through nvg_shader_compute_pipeline, with the
  *      resolved record words from NVG_PB_LR_RULES and NVG_PB_LR_LAYOUT (nvg_shader_set_compute_layout), twice (the second
  *      must reuse the cached key); entry names ending in "Shared" are checked as nvgls.comp, the others as nvgl.comp */
@@ -940,7 +941,32 @@ static int nvgl_run(struct ctx *c, const struct nvgl *v, const char *ph, VkPipel
     printf("\n");
     return ok == N ? 0 : 1;
 }
-static int p19(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDeviceMemoryProperties *mp, int mode) {
+/* P19 mode 3 (pb40c): mode 1 with CAPTURE_DATA, each pipeline exported as <name>-0.{key,bin} after its dispatch, plus
+ * nvg_s3_keys' compute donor on the same layout (created and exported, never dispatched): the driver's own state block
+ * for a pipeline that reads the dynamic uniform buffer's bank, which nvg_s3_state_compute (pb2-pb8: storage buffers
+ * only) may not reproduce. pb40b's nvglTable from AIR faulted (Xid 13, MMU) with that state block. */
+static int p19_export(VkDevice dev, const struct pbfns *pb, const char *name, VkPipeline pipe) {
+    VkResult r; VkPipelineBinaryKHR bin = VK_NULL_HANDLE;
+    VkPipelineBinaryHandlesInfoKHR hi = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_HANDLES_INFO_KHR, NULL, 1, NULL };
+    VkPipelineBinaryCreateInfoKHR bci = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR, NULL, NULL, pipe, NULL };
+    if ((r = pb->create(dev, &bci, NULL, &hi)) || hi.pipelineBinaryCount != 1) FAIL("P19 %s binaries rc=%d count %u", name, r, hi.pipelineBinaryCount);
+    hi.pPipelineBinaries = &bin;
+    if ((r = pb->create(dev, &bci, NULL, &hi))) FAIL("P19 %s create binary %d", name, r);
+    VkPipelineBinaryDataInfoKHR di = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_DATA_INFO_KHR, NULL, bin };
+    VkPipelineBinaryKeyKHR key = { VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR };
+    size_t sz = 0; void *data = NULL;
+    if ((r = pb->data(dev, &di, &key, &sz, NULL)) || !(data = malloc(sz)) || (r = pb->data(dev, &di, &key, &sz, data)))
+        FAIL("P19 %s binary data %d", name, r);
+    char kn[64], bn[64]; snprintf(kn, sizeof kn, "%s-0.key", name); snprintf(bn, sizeof bn, "%s-0.bin", name);
+    printf("P19 %s exported %zu bytes ", name, sz); hex("key", key.key, key.keySize);
+    if (save(kn, key.key, key.keySize) || save(bn, data, sz)) FAIL("P19 write %s", bn);
+    free(data);
+    VkReleaseCapturedPipelineDataInfoKHR rel = { VK_STRUCTURE_TYPE_RELEASE_CAPTURED_PIPELINE_DATA_INFO_KHR, NULL, pipe };
+    pb->release(dev, &rel, NULL);
+    pb->destroy(dev, bin, NULL);
+    return 0;
+}
+static int p19(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDeviceMemoryProperties *mp, const struct pbfns *pb, int mode) {
     VkDevice dev = c->dev; VkResult r;
 #define E(n) PFN_vk##n n = (PFN_vk##n)gdpa(dev, "vk" #n); if (!n) FAIL("missing vk" #n);
     E(CreateBuffer) E(GetBufferMemoryRequirements) E(AllocateMemory) E(BindBufferMemory) E(MapMemory) E(GetBufferDeviceAddress)
@@ -997,19 +1023,25 @@ static int p19(struct ctx *c, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDevi
     VkWriteDescriptorSet w = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, v.set, 640, 0, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, NULL, &dbi, NULL };
     UpdateDescriptorSets(dev, 1, &w, 0, NULL);
     int bad = 0; double t0;
-    if (mode == 1) {
-        static const struct { const char *name; const uint32_t *spv; size_t size; int shared; } k[2] = {
-            { "nvgl", nvgl_spv, sizeof nvgl_spv, 0 }, { "nvgls", nvgls_spv, sizeof nvgls_spv, 1 } };
-        for (int i = 0; i < 2; i++) {
+    if (mode == 3 && (!pb->create || !pb->data || !pb->release || !pb->destroy))
+        FAIL("P19 mode 3 needs VK_KHR_pipeline_binary");
+    if (mode == 1 || mode == 3) {
+        static const struct { const char *name; const uint32_t *spv; size_t size; int shared; } k[3] = {
+            { "nvgl", nvgl_spv, sizeof nvgl_spv, 0 }, { "nvgls", nvgls_spv, sizeof nvgls_spv, 1 },
+            { "donor", nvg_s3_donor_c, sizeof nvg_s3_donor_c, -1 } };
+        VkPipelineCreateFlags2CreateInfoKHR fl = { VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR, NULL,
+                                                   VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR };
+        for (int i = 0; i < (mode == 3 ? 3 : 2); i++) {
             VkShaderModuleCreateInfo smci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, k[i].size, k[i].spv };
             VkShaderModule sm; if (CreateShaderModule(dev, &smci, NULL, &sm)) FAIL("P19 shader module");
-            VkComputePipelineCreateInfo cpci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
+            VkComputePipelineCreateInfo cpci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, mode == 3 ? &fl : NULL, 0,
                 { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, sm, "main", NULL }, v.pl, VK_NULL_HANDLE, -1 };
             VkPipeline pipe; t0 = now_ms();
             if ((r = CreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cpci, NULL, &pipe))) FAIL("P19 %s pipeline %d", k[i].name, r);
             char ph[32]; snprintf(ph, sizeof ph, "P19 %s", k[i].name);
             printf("%s pipeline from SPIR-V created in %.3f ms\n", ph, now_ms() - t0);
-            bad |= nvgl_run(c, &v, ph, pipe, k[i].shared);
+            if (k[i].shared >= 0) bad |= nvgl_run(c, &v, ph, pipe, k[i].shared);
+            if (mode == 3 && p19_export(dev, pb, k[i].name, pipe)) bad = 1;
             DestroyPipeline(dev, pipe, NULL);
         }
         return bad;
@@ -1252,7 +1284,7 @@ int main(int argc, char **argv) {
         have_donor = 1;
     }
     if (getenv("NVG_PB_NVGL") && atoi(getenv("NVG_PB_NVGL"))) {   /* pb40: NVGMetal's compute layout only */
-        bad = p19(&c, GetDeviceProcAddr, &mp, atoi(getenv("NVG_PB_NVGL")));
+        bad = p19(&c, GetDeviceProcAddr, &mp, &pbfn, atoi(getenv("NVG_PB_NVGL")));
         DestroyDevice(dev, NULL);
         printf("PB %s\n", bad ? "FAIL" : "PASS");
         return bad ? 1 : 0;

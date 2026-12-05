@@ -1,0 +1,20 @@
+#version 450
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_scalar_block_layout : require
+#extension GL_EXT_nonuniform_qualifier : require
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 64) in;
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(buffer_reference, scalar) buffer U { uint v[]; };
+layout(set = 0, binding = 640, scalar) uniform T { uint64_t t[31]; };
+layout(set = 2, binding = 4, r32ui) uniform uimageBuffer hb[];
+void main() {
+    uint g = gl_GlobalInvocationID.x + r3;
+    if (g >= r0) return;
+    uint acc = g;
+    acc += uint(t[2]);
+    imageStore(hb[r5], int(g), uvec4(acc));
+    U o = U(t[1]);
+    o.v[g] = acc;
+}

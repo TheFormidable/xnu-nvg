@@ -1,0 +1,458 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* NVGMetal frontal, package 7 "caché de pipelines" (NVGMTLPipelineCache.h): the app's pipeline cache, MTLBinaryArchive,
+ * pipeline creation with completion handlers, and the refusals of code linked across libraries.
+ *
+ * Every pipeline NVGMetal makes goes AIR -> NVVM (air2nvvm) -> NVIDIA's compiler -> S3 (nvg_shader). The pipeline cache
+ * keeps each stage's NVuc and reflection, so a stage made once is neither translated nor compiled again: across the
+ * app's launches (the app cache, always on) and wherever the app ships or builds an MTLBinaryArchive. A cached stage
+ * is exactly the output of the same compile (nvg_shader_cache.h: key and identity), so nothing is assumed: on any
+ * doubt (another NVGMetal build, other templates, another driver, a damaged file) it is a miss and the stage is
+ * compiled. The pipeline itself (S3 keys, VkPipeline) is still made at every creation, from the cached NVuc. */
+#import "NVGMTLPipelineCache.h"
+#import <objc/runtime.h>
+#include <dlfcn.h>
+#include <mach-o/loader.h>
+#include <unistd.h>
+#include "nvg_shader.h"
+#include "nvg_shader_recipes.h"
+#include <time.h>
+
+static void log_once(NSString *what)
+{
+    static NSMutableSet<NSString *> *seen;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ seen = [NSMutableSet new]; });
+    BOOL first;
+    @synchronized(seen) { first = ![seen containsObject:what]; if (first) [seen addObject:what]; }
+    if (first) NVGMTLLog("%s", what.UTF8String);
+}
+
+/* ==== the app cache ================================================================================================= */
+/* the LC_UUID of the image that holds NVGMetal's compiler: it changes with every link of the bundle */
+static BOOL image_uuid(const void *addr, uint8_t out[16])
+{
+    Dl_info di;
+    if (!dladdr(addr, &di) || !di.dli_fbase) return NO;
+    const struct mach_header_64 *h = di.dli_fbase;
+    if (h->magic != MH_MAGIC_64) return NO;
+    const uint8_t *p = (const uint8_t *)(h + 1);
+    for (uint32_t i = 0; i < h->ncmds; i++) {
+        const struct load_command *lc = (const struct load_command *)p;
+        if (lc->cmd == LC_UUID) { memcpy(out, ((const struct uuid_command *)lc)->uuid, 16); return YES; }
+        if (lc->cmdsize < sizeof *lc) return NO;
+        p += lc->cmdsize;
+    }
+    return NO;
+}
+
+static NSString *app_id(void)
+{
+    NSString *b = [NSBundle mainBundle].bundleIdentifier;
+    NSString *n = b.length ? b : [NSString stringWithUTF8String:getprogname()];
+    NSMutableString *s = [NSMutableString stringWithCapacity:n.length];
+    for (NSUInteger i = 0; i < n.length && i < 128; i++) {
+        unichar c = [n characterAtIndex:i];
+        BOOL ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_';
+        [s appendFormat:@"%C", (unichar)(ok ? c : '_')];
+    }
+    return s.length && ![s isEqualToString:@"."] && ![s isEqualToString:@".."] ? s : @"_";
+}
+
+struct nvg_shader_cache *NVGMTLAppCacheOpen(struct nvg_device *core, NSString *templates, NSString *dp_templates,
+                                            NSString *compute_layout, struct nvg_sc_id *identity, BOOL *has_identity)
+{
+    *has_identity = NO;
+    uint8_t uuid[16];
+    if (!image_uuid((const void *)nvg_shader_function_info, uuid)) {
+        NVGMTLLog("pipeline cache off: NVGMetal's image has no LC_UUID (nothing tells its builds apart)");
+        return NULL;
+    }
+    const struct nvg_device_caps *caps = nvg_device_caps(core);
+    if (nvg_shader_cache_identity(uuid, sizeof uuid, templates.fileSystemRepresentation, dp_templates.fileSystemRepresentation,
+                                  compute_layout ? compute_layout.fileSystemRepresentation : NULL, caps->props.vendorID,
+                                  caps->props.deviceID, caps->props.driverVersion, caps->props.pipelineCacheUUID, identity)) {
+        NVGMTLLog("pipeline cache off: the bundle's resources could not be read");
+        return NULL;
+    }
+    *has_identity = YES;
+    char dir[PATH_MAX];
+    size_t n = confstr(_CS_DARWIN_USER_CACHE_DIR, dir, sizeof dir);
+    if (!n || n > sizeof dir) { NVGMTLLog("pipeline cache off: no user cache directory"); return NULL; }
+    NSString *base = [[[NSString stringWithUTF8String:dir] stringByAppendingPathComponent:@"com.theformidable.nvgmetal/pipelines"]
+                      stringByAppendingPathComponent:app_id()];
+    char app[PATH_MAX];
+    if (nvg_shader_cache_app_dir(base.fileSystemRepresentation, identity, app, sizeof app)) {
+        NVGMTLLog("pipeline cache off: cannot make %s", base.UTF8String);
+        return NULL;
+    }
+    struct nvg_shader_cache *c = nvg_shader_cache_create(identity, app, 0);
+    if (!c) { NVGMTLLog("pipeline cache off: cannot open %s", app); return NULL; }
+    struct nvg_sc_stats st;
+    nvg_shader_cache_stats(c, &st);
+    NVGMTLLog("pipeline cache %s: %llu KiB", app, (unsigned long long)(st.bytes >> 10));
+    return c;
+}
+
+/* ==== recipes (D1) =================================================================================================== */
+static struct nvg_recipes *recipes;   /* one journal per process, kept for its life */
+static NSString *recipes_path(void)
+{
+    char dir[PATH_MAX];
+    size_t n = confstr(_CS_DARWIN_USER_CACHE_DIR, dir, sizeof dir);
+    if (!n || n > sizeof dir) return nil;
+    NSString *base = [[[NSString stringWithUTF8String:dir] stringByAppendingPathComponent:@"com.theformidable.nvgmetal/pipelines"]
+                      stringByAppendingPathComponent:app_id()];
+    return [base stringByAppendingPathComponent:@"recipes.nvgrc"];
+}
+/* the app's own compiles go first: after each recipe the lock is left free for a moment */
+static void warm_lock(void) { NVGMTLCompileLock(); }
+static void warm_unlock(void) { NVGMTLCompileUnlock(); usleep(1000); }
+void NVGMTLRecipesStart(id device, struct nvg_shader *shader)
+{
+    static dispatch_once_t once;
+    static NSString *path;
+    dispatch_once(&once, ^{
+        path = recipes_path();
+        if (path && (recipes = nvg_recipes_open(path.fileSystemRepresentation)))
+            NVGMTLLog("pipeline recipes %s: %u", path.UTF8String, nvg_recipes_count(recipes));
+        else NVGMTLLog("pipeline recipes off: %s cannot be opened", path ? path.UTF8String : "the user cache directory");
+    });
+    if (!recipes) return;
+    nvg_shader_on_compiled(shader, nvg_recipes_note, recipes);
+    if (!nvg_recipes_count(recipes)) return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        id keep = device;   /* the shader is the device's: it stays until the warm-up is done */
+        const uint64_t t0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+        struct nvg_recipes_warm_stats st;
+        if (nvg_recipes_warm(path.fileSystemRepresentation, shader, warm_lock, warm_unlock, NULL, NULL, &st))
+            NVGMTLLog("pipeline recipes: %s cannot be read", path.UTF8String);
+        else
+            NVGMTLLog("pipeline recipes: %u of %u ready in %.0f ms (%u refused, %u of another build)", st.done, st.recipes,
+                      (double)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - t0) / 1e6, st.failed, st.skipped);
+        (void)keep;
+    });
+}
+
+/* ==== archives ======================================================================================================= */
+static NSError *archive_error(MTLBinaryArchiveError code, NSString *fmt, ...) NS_FORMAT_FUNCTION(2, 3);
+static NSError *archive_error(MTLBinaryArchiveError code, NSString *fmt, ...)
+{
+    va_list a; va_start(a, fmt);
+    NSString *s = [[NSString alloc] initWithFormat:fmt arguments:a];
+    va_end(a);
+    NVGMTLLog("binary archive: %s", s.UTF8String);
+    return [NSError errorWithDomain:MTLBinaryArchiveDomain code:code userInfo:@{ NSLocalizedDescriptionKey: s }];
+}
+
+@implementation NVGMTLBinaryArchive {
+    NVGMTLDevice *_device;
+    struct nvg_shader_cache *_c;
+    NSString *_label;
+}
+@synthesize label = _label;
+
+- (instancetype)initWithDevice:(NVGMTLDevice *)device descriptor:(MTLBinaryArchiveDescriptor *)d error:(NSError **)error
+{
+    if (!(self = [super init])) return nil;
+    _device = device;
+    const struct nvg_sc_id *id = device.pipelineCacheIdentity;
+    if (!id) {
+        if (error) *error = archive_error(MTLBinaryArchiveErrorInternalError, @"no identity for this NVGMetal build (see the device's log)");
+        return nil;
+    }
+    if (!(_c = nvg_shader_cache_create(id, NULL, 0))) {
+        if (error) *error = archive_error(MTLBinaryArchiveErrorInternalError, @"no memory");
+        return nil;
+    }
+    if (!d.url) return self;
+    NSError *e = nil;
+    NSData *data = [NSData dataWithContentsOfURL:d.url options:NSDataReadingMappedIfSafe error:&e];
+    if (!data) {
+        if (error) *error = archive_error(MTLBinaryArchiveErrorInvalidFile, @"%@: %@", d.url.path, e.localizedDescription);
+        return nil;
+    }
+    switch (nvg_shader_cache_load(_c, data.bytes, data.length)) {
+    case NVG_SC_OK: break;
+    case NVG_SC_STALE:   /* sound, but made by another NVGMetal build, other templates or another driver: every lookup
+                            misses (as an archive of another GPU does), and add* fills it again */
+        NVGMTLLog("binary archive %s: made for another NVGMetal build or driver; its pipelines are compiled again", d.url.path.UTF8String);
+        break;
+    case NVG_SC_NO_MEMORY:
+        if (error) *error = archive_error(MTLBinaryArchiveErrorInternalError, @"%@: no memory", d.url.path);
+        return nil;
+    default:
+        if (error) *error = archive_error(MTLBinaryArchiveErrorInvalidFile, @"%@ is not an NVGMetal binary archive, or it is damaged", d.url.path);
+        return nil;
+    }
+    return self;
+}
+- (void)dealloc { nvg_shader_cache_destroy(_c); }
+- (struct nvg_shader_cache *)core { return _c; }
+- (id<MTLDevice>)device { return _device; }
+
+/* add*: the pipeline is made as the app would make it (the same compile, so the archive holds exactly what a creation
+ * looks up), with this archive recording every stage; the pipeline object is then dropped */
+- (BOOL)addComputePipelineFunctionsWithDescriptor:(MTLComputePipelineDescriptor *)d error:(NSError **)error
+{
+    NVGMTLArchiveScope s = { { NULL, 0, _c, 0, NULL }, NULL };
+    nvg_shader_scope_push(&s.sc);
+    id<MTLComputePipelineState> p = [_device newComputePipelineStateWithDescriptor:d options:MTLPipelineOptionNone reflection:NULL error:error];
+    nvg_shader_scope_pop(&s.sc);
+    return p != nil;
+}
+- (BOOL)addRenderPipelineFunctionsWithDescriptor:(MTLRenderPipelineDescriptor *)d error:(NSError **)error
+{
+    NVGMTLArchiveScope s = { { NULL, 0, _c, 0, NULL }, NULL };
+    nvg_shader_scope_push(&s.sc);
+    id<MTLRenderPipelineState> p = [_device newRenderPipelineStateWithDescriptor:d error:error];
+    nvg_shader_scope_pop(&s.sc);
+    return p != nil;
+}
+- (BOOL)addMeshRenderPipelineFunctionsWithDescriptor:(MTLMeshRenderPipelineDescriptor *)d error:(NSError **)error
+{
+    NVGMTLArchiveScope s = { { NULL, 0, _c, 0, NULL }, NULL };
+    nvg_shader_scope_push(&s.sc);
+    id<MTLRenderPipelineState> p = [_device newRenderPipelineStateWithMeshDescriptor:d options:MTLPipelineOptionNone reflection:NULL error:error];
+    nvg_shader_scope_pop(&s.sc);
+    return p != nil;
+}
+- (BOOL)addTileRenderPipelineFunctionsWithDescriptor:(MTLTileRenderPipelineDescriptor *)d error:(NSError **)error
+{
+    if (error) *error = archive_error(MTLBinaryArchiveErrorCompilationFailure, @"tile pipeline %@: tile memory is not supported", d.label ?: @"");
+    return NO;
+}
+- (BOOL)addFunctionWithDescriptor:(MTLFunctionDescriptor *)d library:(id<MTLLibrary>)library error:(NSError **)error
+{
+    (void)library;
+    if (error) *error = archive_error(MTLBinaryArchiveErrorCompilationFailure, @"function %@: binary functions (function pointers, "
+                                      "visible functions) are not supported: supportsFunctionPointers is NO", d.name ?: @"");
+    return NO;
+}
+- (BOOL)addLibraryWithDescriptor:(MTLStitchedLibraryDescriptor *)d error:(NSError **)error
+{
+    (void)d;
+    if (error) *error = archive_error(MTLBinaryArchiveErrorCompilationFailure, @"stitched libraries are not supported (their functions "
+                                      "are visible functions, called through function pointers, which NVGMetal does not offer)");
+    return NO;
+}
+- (BOOL)serializeToURL:(NSURL *)url error:(NSError **)error
+{
+    size_t n = nvg_shader_cache_serialize(_c, NULL, 0);
+    NSMutableData *data = [NSMutableData dataWithLength:n];
+    /* entries added between the two calls make the second one refuse (size): measured again then */
+    for (int i = 0; data && nvg_shader_cache_serialize(_c, data.mutableBytes, data.length) != data.length && i < 4; i++)
+        data = [NSMutableData dataWithLength:nvg_shader_cache_serialize(_c, NULL, 0)];
+    if (!data || nvg_shader_cache_serialize(_c, NULL, 0) != data.length) {
+        if (error) *error = archive_error(MTLBinaryArchiveErrorInternalError, @"serialize: no memory, or the archive kept changing");
+        return NO;
+    }
+    NSError *e = nil;
+    if (![data writeToURL:url options:NSDataWritingAtomic error:&e]) {
+        if (error) *error = archive_error(MTLBinaryArchiveErrorInternalError, @"%@: %@", url.path, e.localizedDescription);
+        return NO;
+    }
+    return YES;
+}
+@end
+
+BOOL NVGMTLArchiveScopeBegin(NVGMTLArchiveScope *s, id<MTLDevice> device, NSArray<id<MTLBinaryArchive>> *archives,
+                             MTLPipelineOption options, NSError **error)
+{
+    memset(s, 0, sizeof *s);
+    NSUInteger n = archives.count;
+    if (n && !(s->arr = calloc(n, sizeof *s->arr))) {
+        if (error) *error = NVGMTLError(MTLLibraryErrorInternal, @"binary archives: no memory");
+        return NO;
+    }
+    for (NSUInteger i = 0; i < n; i++) {
+        id a = archives[i];
+        if (![a isKindOfClass:[NVGMTLBinaryArchive class]] || ((NVGMTLBinaryArchive *)a).device != device) {
+            if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"binary archive %lu (%s) is not one of this device's",
+                                            (unsigned long)i, object_getClassName(a));
+            free(s->arr); s->arr = NULL;
+            return NO;
+        }
+        s->arr[i] = ((NVGMTLBinaryArchive *)a).core;
+    }
+    s->sc.archives = s->arr;
+    s->sc.n_archives = (unsigned)n;
+    s->sc.fail_on_miss = (options & MTLPipelineOptionFailOnBinaryArchiveMiss) != 0;
+    nvg_shader_scope_push(&s->sc);
+    return YES;
+}
+
+void NVGMTLArchiveScopeEnd(NVGMTLArchiveScope *s)
+{
+    nvg_shader_scope_pop(&s->sc);
+    free(s->arr);
+    s->arr = NULL;
+}
+
+/* ==== asynchronous creation =========================================================================================== */
+static dispatch_queue_t compile_queue(void)
+{
+    static dispatch_queue_t q;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        q = dispatch_queue_create("com.theformidable.nvgmetal.compile",
+                                  dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0));
+    });
+    return q;
+}
+void NVGMTLCompileAsync(dispatch_block_t work)
+{
+    dispatch_async(compile_queue(), ^{ @autoreleasepool { work(); } });
+}
+void NVGMTLDeliver(dispatch_block_t handler)
+{
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ @autoreleasepool { handler(); } });
+}
+
+/* ==== refusals of linked code ========================================================================================= */
+static NSString *linked_refusal(MTLLinkedFunctions *l, NSString *stage)
+{
+    if (!l) return nil;
+    if (l.functions.count || l.binaryFunctions.count || l.privateFunctions.count || l.groups.count)
+        return [NSString stringWithFormat:@"%@linked functions (%lu visible, %lu binary, %lu private, %lu groups) are not supported: "
+                                           "they are called through function pointers, and supportsFunctionPointers is NO",
+                                          stage, (unsigned long)l.functions.count, (unsigned long)l.binaryFunctions.count,
+                                          (unsigned long)l.privateFunctions.count, (unsigned long)l.groups.count];
+    return nil;
+}
+static NSString *preloaded_refusal(NSArray *libs, NSString *stage)
+{
+    return libs.count ? [NSString stringWithFormat:@"%@preloaded libraries (%lu) are dynamic libraries, which are not supported "
+                                                    "(supportsDynamicLibraries is NO)", stage, (unsigned long)libs.count] : nil;
+}
+
+NSString *NVGMTLComputeLinkingRefusal(MTLComputePipelineDescriptor *d)
+{
+    NSString *r = linked_refusal(d.linkedFunctions, @"");
+    if (!r) r = preloaded_refusal(d.preloadedLibraries, @"");
+    if (!r && d.supportAddingBinaryFunctions)
+        r = @"supportAddingBinaryFunctions: binary functions are called through function pointers, which are not supported";
+    return r;
+}
+
+NSString *NVGMTLRenderLinkingRefusal(MTLRenderPipelineDescriptor *d)
+{
+    NSString *r = linked_refusal(d.vertexLinkedFunctions, @"vertex ");
+    if (!r) r = linked_refusal(d.fragmentLinkedFunctions, @"fragment ");
+    if (!r) r = preloaded_refusal(d.vertexPreloadedLibraries, @"vertex ");
+    if (!r) r = preloaded_refusal(d.fragmentPreloadedLibraries, @"fragment ");
+    if (!r && (d.supportAddingVertexBinaryFunctions || d.supportAddingFragmentBinaryFunctions))
+        r = @"supportAdding{Vertex,Fragment}BinaryFunctions: binary functions are called through function pointers, which are not supported";
+    return r;
+}
+
+NSString *NVGMTLCompileOptionsRefusal(MTLCompileOptions *o)
+{
+    if (!o) return nil;
+    if (o.libraryType == MTLLibraryTypeDynamic)
+        return @"MTLLibraryTypeDynamic: dynamic libraries are not supported (supportsDynamicLibraries is NO)";
+    if (o.libraries.count)
+        return [NSString stringWithFormat:@"the source links %lu dynamic libraries, which are not supported (supportsDynamicLibraries is NO)",
+                                          (unsigned long)o.libraries.count];
+    return nil;
+}
+
+/* ==== the device ======================================================================================================= */
+@implementation NVGMTLDevice (PipelineCache)
+- (id<MTLBinaryArchive>)newBinaryArchiveWithDescriptor:(MTLBinaryArchiveDescriptor *)d error:(NSError **)error
+{
+    return [[NVGMTLBinaryArchive alloc] initWithDevice:self descriptor:d error:error];
+}
+
+/* one compile at a time (NVGMTLCompileLock): said as it is */
+- (NSUInteger)maximumConcurrentCompilationTaskCount { return 1; }
+- (BOOL)shouldMaximizeConcurrentCompilation
+{
+    NSNumber *v = objc_getAssociatedObject(self, @selector(shouldMaximizeConcurrentCompilation));
+    return v.boolValue;
+}
+- (void)setShouldMaximizeConcurrentCompilation:(BOOL)v
+{
+    objc_setAssociatedObject(self, @selector(shouldMaximizeConcurrentCompilation), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (v) log_once(@"shouldMaximizeConcurrentCompilation: NVGMetal compiles one pipeline at a time (maximumConcurrentCompilationTaskCount is 1)");
+}
+
+- (void)newComputePipelineStateWithFunction:(id<MTLFunction>)function options:(MTLPipelineOption)options
+                          completionHandler:(MTLNewComputePipelineStateWithReflectionCompletionHandler)handler
+{
+    NVGMTLCompileAsync(^{
+        NSError *e = nil;
+        MTLAutoreleasedComputePipelineReflection r = nil;
+        id<MTLComputePipelineState> p = [self newComputePipelineStateWithFunction:function options:options reflection:&r error:&e];
+        MTLComputePipelineReflection *refl = r;
+        NVGMTLDeliver(^{ handler(p, refl, e); });
+    });
+}
+- (void)newComputePipelineStateWithDescriptor:(MTLComputePipelineDescriptor *)d options:(MTLPipelineOption)options
+                            completionHandler:(MTLNewComputePipelineStateWithReflectionCompletionHandler)handler
+{
+    MTLComputePipelineDescriptor *dc = [d copy];
+    NVGMTLCompileAsync(^{
+        NSError *e = nil;
+        MTLAutoreleasedComputePipelineReflection r = nil;
+        id<MTLComputePipelineState> p = [self newComputePipelineStateWithDescriptor:dc options:options reflection:&r error:&e];
+        MTLComputePipelineReflection *refl = r;
+        NVGMTLDeliver(^{ handler(p, refl, e); });
+    });
+}
+- (void)newRenderPipelineStateWithTileDescriptor:(MTLTileRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
+                               completionHandler:(MTLNewRenderPipelineStateWithReflectionCompletionHandler)handler
+{
+    MTLTileRenderPipelineDescriptor *dc = [d copy];
+    NVGMTLCompileAsync(^{
+        NSError *e = nil;
+        id<MTLRenderPipelineState> p = [self newRenderPipelineStateWithTileDescriptor:dc options:options reflection:NULL error:&e];
+        NVGMTLDeliver(^{ handler(p, nil, e); });
+    });
+}
+- (void)newRenderPipelineStateWithMeshDescriptor:(MTLMeshRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
+                               completionHandler:(MTLNewRenderPipelineStateWithReflectionCompletionHandler)handler
+{
+    MTLMeshRenderPipelineDescriptor *dc = [d copy];
+    NVGMTLCompileAsync(^{
+        NSError *e = nil;
+        id<MTLRenderPipelineState> p = [self newRenderPipelineStateWithMeshDescriptor:dc options:options reflection:NULL error:&e];
+        NVGMTLDeliver(^{ handler(p, nil, e); });
+    });
+}
+
+- (id<MTLLibrary>)newLibraryWithStitchedDescriptor:(MTLStitchedLibraryDescriptor *)d error:(NSError **)error
+{
+    (void)d;
+    if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"stitched libraries are not supported (their functions are visible "
+                                    "functions, called through function pointers: supportsFunctionPointers is NO)");
+    return nil;
+}
+- (void)newLibraryWithStitchedDescriptor:(MTLStitchedLibraryDescriptor *)d completionHandler:(MTLNewLibraryCompletionHandler)handler
+{
+    NSError *e = nil;
+    id<MTLLibrary> l = [self newLibraryWithStitchedDescriptor:d error:&e];
+    NVGMTLDeliver(^{ handler(l, e); });
+}
+@end
+
+/* ==== the library ====================================================================================================== */
+@implementation NVGMTLLibrary (PipelineCache)
+- (void)newFunctionWithDescriptor:(MTLFunctionDescriptor *)d completionHandler:(void (^)(id<MTLFunction>, NSError *))handler
+{
+    NSError *e = nil;
+    id<MTLFunction> f = [self newFunctionWithDescriptor:d error:&e];   /* reads the container only: nothing is compiled here */
+    NVGMTLDeliver(^{ handler(f, e); });
+}
+- (id<MTLFunction>)newIntersectionFunctionWithDescriptor:(MTLIntersectionFunctionDescriptor *)d error:(NSError **)error
+{
+    if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"intersection function %@: ray tracing is not supported", d.name ?: @"");
+    return nil;
+}
+- (void)newIntersectionFunctionWithDescriptor:(MTLIntersectionFunctionDescriptor *)d
+                            completionHandler:(void (^)(id<MTLFunction>, NSError *))handler
+{
+    NSError *e = nil;
+    id<MTLFunction> f = [self newIntersectionFunctionWithDescriptor:d error:&e];
+    NVGMTLDeliver(^{ handler(f, e); });
+}
+@end

@@ -1,0 +1,106 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvg-core textures package, internal: what nvg_texture.c, nvg_texture_blit.c, nvg_sampler.c and nvg_heap.c share.
+ * Not for the other packages (they use nvg_texture.h and nvg_texture_ext.h) nor for the frontal. Owner: package
+ * "texturas". */
+#ifndef NVG_TEXTURE_PKG_H
+#define NVG_TEXTURE_PKG_H
+#include "nvg_device_internal.h"
+#include "nvg_texture_ext.h"
+#include "nvg_texture_fmt.h"
+#include <pthread.h>
+#include <stdatomic.h>
+
+/* the set 2 heap belongs to package "argumentos" (nvg_args.h); until its header is in the tree, textures and samplers
+ * have no heap index (gpuResourceID 0) and nothing is written to set 2 */
+#if defined(__has_include)
+#if __has_include("nvg_args.h")
+#include "nvg_args.h"
+#define NVG_TEX_HAVE_ARGS 1
+#endif
+#endif
+
+struct tvk {
+    PFN_vkCreateImage CreateImage;
+    PFN_vkDestroyImage DestroyImage;
+    PFN_vkGetImageMemoryRequirements GetImageMemoryRequirements;
+    PFN_vkGetDeviceImageMemoryRequirements GetDeviceImageMemoryRequirements;
+    PFN_vkBindImageMemory BindImageMemory;
+    PFN_vkGetImageSubresourceLayout GetImageSubresourceLayout;
+    PFN_vkCreateImageView CreateImageView;
+    PFN_vkDestroyImageView DestroyImageView;
+    PFN_vkCreateSampler CreateSampler;
+    PFN_vkDestroySampler DestroySampler;
+    PFN_vkCmdCopyImage CmdCopyImage;
+    PFN_vkCmdCopyBufferToImage CmdCopyBufferToImage;
+    PFN_vkCmdCopyImageToBuffer CmdCopyImageToBuffer;
+    PFN_vkCmdBlitImage CmdBlitImage;
+};
+
+/* optional device features the package depends on, as nvg_device_caps reports them enabled: without one, every
+ * function that needs it is refused with the reason, never approximated. */
+struct tfeat { int anisotropy, cube_array, mirror_clamp, minmax, storage_ms, bc; };
+
+struct imap_e { nvg_rid rid; VkImage image; VkImageAspectFlags aspect; };
+struct samp;
+struct linal { uint32_t mtl; uint64_t align; };
+
+/* per device (slot NVG_EXT_TEXTURE) */
+struct tdev {
+    struct tvk vk;
+    struct tfeat feat;
+    int drm_modifier;                 /* VK_EXT_image_drm_format_modifier enabled: explicit linear pitches */
+    VkDeviceSize granularity;         /* bufferImageGranularity */
+    pthread_mutex_t mu;               /* leaf lock: image map, samplers, attachment views, linear alignments */
+    struct imap_e *map; size_t mcap, mused;
+    struct samp *samplers;
+    struct linal *lin; size_t nlin, caplin;
+    pthread_mutex_t xmu;              /* CPU copies through the GPU (replace / read of optimal textures) */
+    struct nvg_cq *cq;
+    struct nvg_buffer *stage;         /* their staging buffer (Shared), grown by powers of two */
+    atomic_int hooked;                /* the argument hook is registered */
+};
+extern const struct nvg_args_hook nvg_tex_args_hook;
+
+struct att { uint32_t mip, layer, layers; VkImageView view; };
+
+/* per texture (struct nvg_texture.package) */
+struct tpkg {
+    struct nvg_texfmt fmt;            /* of this texture's pixel format (a view's own) */
+    VkImageUsageFlags usage;          /* the image's */
+    VkImageView storage;              /* identity view for storage, or the main view, or VK_NULL_HANDLE */
+    int storage_own;                  /* storage is a view of its own (the main one has a swizzle) */
+    uint32_t base_mip, base_layer;    /* where this texture starts in its root's image (views) */
+    struct nvg_texture *root;         /* the texture that owns the image (itself when not a view) */
+    atomic_int refs;                  /* 1 + the views made of it */
+    int linear;                       /* linear tiling */
+    uint64_t row_pitch, array_pitch, depth_pitch;   /* linear: the driver's layout */
+    void *cpu;                        /* linear: CPU address of texel (0, 0) or NULL */
+    uint32_t heap_index;              /* set 2 heap index (gpuResourceID), 0 = none */
+    uint64_t bytes;                   /* memory the image takes */
+    struct att *att; size_t natt, capatt;
+    void (*on_release)(struct nvg_device *, void *);   /* a heap's range, given back once the GPU is done */
+    void *on_release_arg;
+};
+static inline struct tpkg *tpkg(const struct nvg_texture *t) { return (struct tpkg *)t->package; }
+
+struct tdev *nvg_tex_dev(struct nvg_device *d);   /* NULL: no memory, or the driver lacks an image entry point */
+struct tfeat nvg_tex_features(struct nvg_device *d);
+
+/* A texture on memory (own == 0) or with its own (own == 1: memory, offset ignored). limit: the bytes available at
+ * offset (0 = not checked). */
+int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int own, VkDeviceMemory memory, uint64_t offset,
+                uint64_t limit, uint64_t row_bytes, VkExternalMemoryHandleTypeFlags handle_types, struct nvg_texture **out,
+                char *why, size_t why_len);
+void nvg_tex_on_release(struct nvg_texture *t, void (*fn)(struct nvg_device *, void *), void *arg);
+
+/* aspect for copies of the texture's format: color, depth, stencil, or both */
+VkImageAspectFlags nvg_tex_aspect(const struct nvg_texture *t);
+/* this texture's mip / slice in its root's image */
+static inline uint32_t nvg_tex_mip(const struct nvg_texture *t, uint32_t mip) { return tpkg(t)->base_mip + mip; }
+static inline uint32_t nvg_tex_layer(const struct nvg_texture *t, uint32_t slice)
+{
+    return t->desc.type == NVG_TEX_3D ? 0 : tpkg(t)->base_layer + slice;
+}
+/* the size of a mip level in texels */
+static inline uint32_t nvg_tex_dim(uint32_t base, uint32_t mip) { uint32_t v = base >> mip; return v ? v : 1; }
+#endif
