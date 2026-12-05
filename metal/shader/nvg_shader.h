@@ -54,6 +54,7 @@ struct nvg_shader_stage {
     uint8_t *glvc; size_t glvc_len;    /* the GLVC compiled, state keys set */
     struct air2nvvm_info info;
     char *links;                       /* the varyings' locations ("name=loc,..."), or NULL */
+    int reads_table;                   /* a kernel that loads the address table (its reflection's buffer_mask is not 0) */
     char *error;                       /* on any error: what failed */
 };
 void nvg_shader_stage_free(struct nvg_shader_stage *st);
