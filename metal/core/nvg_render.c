@@ -1,0 +1,1158 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvg-core render (nvg_render.h). */
+#include "nvg_render.h"
+#include "nvg_device_internal.h"
+#include "nvg_texture.h"
+#include "../fork-own/nvmtl_draw_cache.h"
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define NSTAGES 2
+#define MAX_RVARIANTS 12u
+static const int stage_layout[NSTAGES] = { NVG_LAYOUT_VERTEX, NVG_LAYOUT_FRAGMENT };
+
+/* ---- vertex formats -------------------------------------------------------------------------------------------------- */
+static const struct { uint16_t vk; uint8_t bytes; } vfmt[56] = {
+    [1] = { VK_FORMAT_R8G8_UINT, 2 },          [2] = { VK_FORMAT_R8G8B8_UINT, 3 },        [3] = { VK_FORMAT_R8G8B8A8_UINT, 4 },
+    [4] = { VK_FORMAT_R8G8_SINT, 2 },          [5] = { VK_FORMAT_R8G8B8_SINT, 3 },        [6] = { VK_FORMAT_R8G8B8A8_SINT, 4 },
+    [7] = { VK_FORMAT_R8G8_UNORM, 2 },         [8] = { VK_FORMAT_R8G8B8_UNORM, 3 },       [9] = { VK_FORMAT_R8G8B8A8_UNORM, 4 },
+    [10] = { VK_FORMAT_R8G8_SNORM, 2 },        [11] = { VK_FORMAT_R8G8B8_SNORM, 3 },      [12] = { VK_FORMAT_R8G8B8A8_SNORM, 4 },
+    [13] = { VK_FORMAT_R16G16_UINT, 4 },       [14] = { VK_FORMAT_R16G16B16_UINT, 6 },    [15] = { VK_FORMAT_R16G16B16A16_UINT, 8 },
+    [16] = { VK_FORMAT_R16G16_SINT, 4 },       [17] = { VK_FORMAT_R16G16B16_SINT, 6 },    [18] = { VK_FORMAT_R16G16B16A16_SINT, 8 },
+    [19] = { VK_FORMAT_R16G16_UNORM, 4 },      [20] = { VK_FORMAT_R16G16B16_UNORM, 6 },   [21] = { VK_FORMAT_R16G16B16A16_UNORM, 8 },
+    [22] = { VK_FORMAT_R16G16_SNORM, 4 },      [23] = { VK_FORMAT_R16G16B16_SNORM, 6 },   [24] = { VK_FORMAT_R16G16B16A16_SNORM, 8 },
+    [25] = { VK_FORMAT_R16G16_SFLOAT, 4 },     [26] = { VK_FORMAT_R16G16B16_SFLOAT, 6 },  [27] = { VK_FORMAT_R16G16B16A16_SFLOAT, 8 },
+    [28] = { VK_FORMAT_R32_SFLOAT, 4 },        [29] = { VK_FORMAT_R32G32_SFLOAT, 8 },     [30] = { VK_FORMAT_R32G32B32_SFLOAT, 12 },
+    [31] = { VK_FORMAT_R32G32B32A32_SFLOAT, 16 },
+    [32] = { VK_FORMAT_R32_SINT, 4 },          [33] = { VK_FORMAT_R32G32_SINT, 8 },       [34] = { VK_FORMAT_R32G32B32_SINT, 12 },
+    [35] = { VK_FORMAT_R32G32B32A32_SINT, 16 },
+    [36] = { VK_FORMAT_R32_UINT, 4 },          [37] = { VK_FORMAT_R32G32_UINT, 8 },       [38] = { VK_FORMAT_R32G32B32_UINT, 12 },
+    [39] = { VK_FORMAT_R32G32B32A32_UINT, 16 },
+    [40] = { VK_FORMAT_A2B10G10R10_SNORM_PACK32, 4 }, [41] = { VK_FORMAT_A2B10G10R10_UNORM_PACK32, 4 },
+    [42] = { VK_FORMAT_B8G8R8A8_UNORM, 4 },
+    [45] = { VK_FORMAT_R8_UINT, 1 },           [46] = { VK_FORMAT_R8_SINT, 1 },           [47] = { VK_FORMAT_R8_UNORM, 1 },
+    [48] = { VK_FORMAT_R8_SNORM, 1 },          [49] = { VK_FORMAT_R16_UINT, 2 },          [50] = { VK_FORMAT_R16_SINT, 2 },
+    [51] = { VK_FORMAT_R16_UNORM, 2 },         [52] = { VK_FORMAT_R16_SNORM, 2 },         [53] = { VK_FORMAT_R16_SFLOAT, 2 },
+    [54] = { VK_FORMAT_B10G11R11_UFLOAT_PACK32, 4 }, [55] = { VK_FORMAT_E5B9G9R9_UFLOAT_PACK32, 4 },
+};
+VkFormat nvg_vertex_format(uint32_t f, uint32_t *bytes)
+{
+    if (bytes) *bytes = 0;
+    if (f >= sizeof vfmt / sizeof *vfmt || !vfmt[f].vk) return VK_FORMAT_UNDEFINED;
+    if (bytes) *bytes = vfmt[f].bytes;
+    return (VkFormat)vfmt[f].vk;
+}
+/* 8- and 16-bit three-component vertex formats are optional in Vulkan; the driver's buffer features are not read yet */
+static int vertex_format_unmeasured(uint32_t f)
+{
+    return (f >= 2 && f <= 23 && (f - 2) % 3 == 0) || f == 26;
+}
+
+/* ---- per device: entry points, the graphics layout (the integrator's) and the secondary command pools ------------------- */
+struct rdev {
+    pthread_mutex_t mu;
+    VkPipelineLayout layout;          /* nvg_device_graphics_layout */
+    uint32_t family, max_divisor;
+    VkCommandPool *cpools; size_t ncpools, capcpools;
+    PFN_vkCreateCommandPool CreateCommandPool;
+    PFN_vkDestroyCommandPool DestroyCommandPool;
+    PFN_vkResetCommandPool ResetCommandPool;
+    PFN_vkAllocateCommandBuffers AllocateCommandBuffers;
+    PFN_vkBeginCommandBuffer BeginCommandBuffer;
+    PFN_vkEndCommandBuffer EndCommandBuffer;
+    PFN_vkCmdBeginRendering CmdBeginRendering;
+    PFN_vkCmdEndRendering CmdEndRendering;
+    PFN_vkCmdExecuteCommands CmdExecuteCommands;
+    PFN_vkCmdBindVertexBuffers CmdBindVertexBuffers;
+    PFN_vkCmdBindIndexBuffer CmdBindIndexBuffer;
+    PFN_vkCmdDraw CmdDraw;
+    PFN_vkCmdDrawIndexed CmdDrawIndexed;
+    PFN_vkCmdSetViewport CmdSetViewport;
+    PFN_vkCmdSetScissor CmdSetScissor;
+    PFN_vkCmdSetCullMode CmdSetCullMode;
+    PFN_vkCmdSetFrontFace CmdSetFrontFace;
+    PFN_vkCmdSetDepthBias CmdSetDepthBias;
+    PFN_vkCmdSetDepthBiasEnable CmdSetDepthBiasEnable;
+    PFN_vkCmdSetBlendConstants CmdSetBlendConstants;
+    PFN_vkCmdSetStencilReference CmdSetStencilReference;
+    PFN_vkCmdSetStencilCompareMask CmdSetStencilCompareMask;
+    PFN_vkCmdSetStencilWriteMask CmdSetStencilWriteMask;
+    PFN_vkCmdSetDepthTestEnable CmdSetDepthTestEnable;
+    PFN_vkCmdSetDepthWriteEnable CmdSetDepthWriteEnable;
+    PFN_vkCmdSetDepthCompareOp CmdSetDepthCompareOp;
+    PFN_vkCmdSetStencilTestEnable CmdSetStencilTestEnable;
+    PFN_vkCmdSetStencilOp CmdSetStencilOp;
+    PFN_vkCmdSetPrimitiveTopology CmdSetPrimitiveTopology;
+    PFN_vkCmdSetPrimitiveRestartEnable CmdSetPrimitiveRestartEnable;
+};
+
+#define RPA(name) (r->name = (PFN_vk##name)nvg_dev_proc(d, "vk" #name))
+/* runs under d->mu (nvg_dev_ext): no nvg_dev_alloc_memory, no d->mu */
+static void *rdev_make(struct nvg_device *d)
+{
+    struct rdev *r = calloc(1, sizeof *r);
+    if (!r) return NULL;
+    pthread_mutex_init(&r->mu, NULL);
+    RPA(CreateCommandPool); RPA(DestroyCommandPool); RPA(ResetCommandPool); RPA(AllocateCommandBuffers);
+    RPA(BeginCommandBuffer); RPA(EndCommandBuffer);
+    RPA(CmdBeginRendering); RPA(CmdEndRendering); RPA(CmdExecuteCommands); RPA(CmdBindVertexBuffers); RPA(CmdBindIndexBuffer);
+    RPA(CmdDraw); RPA(CmdDrawIndexed); RPA(CmdSetViewport); RPA(CmdSetScissor); RPA(CmdSetCullMode); RPA(CmdSetFrontFace);
+    RPA(CmdSetDepthBias); RPA(CmdSetDepthBiasEnable); RPA(CmdSetBlendConstants); RPA(CmdSetStencilReference);
+    RPA(CmdSetStencilCompareMask); RPA(CmdSetStencilWriteMask); RPA(CmdSetDepthTestEnable); RPA(CmdSetDepthWriteEnable);
+    RPA(CmdSetDepthCompareOp); RPA(CmdSetStencilTestEnable); RPA(CmdSetStencilOp); RPA(CmdSetPrimitiveTopology);
+    RPA(CmdSetPrimitiveRestartEnable);
+    for (void **p = (void **)&r->CreateCommandPool; p <= (void **)&r->CmdSetPrimitiveRestartEnable; p++)
+        if (!*p) return r;   /* layout stays VK_NULL_HANDLE: the render package reports it */
+    r->family = d->caps.queue_family;
+    /* the largest instance step rate an attribute divisor takes (VK_KHR/EXT_vertex_attribute_divisor) */
+    if (d->caps.vertex_divisor) {
+        PFN_vkGetPhysicalDeviceProperties2 gp2 = (PFN_vkGetPhysicalDeviceProperties2)nvg_dev_iproc(d, "vkGetPhysicalDeviceProperties2");
+        VkPhysicalDeviceVertexAttributeDivisorPropertiesEXT dv = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ATTRIBUTE_DIVISOR_PROPERTIES_EXT };
+        VkPhysicalDeviceProperties2 p2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &dv };
+        if (gp2) { gp2(d->phys, &p2); r->max_divisor = dv.maxVertexAttribDivisor; }
+    }
+    r->layout = nvg_device_graphics_layout(d, NULL, NULL);
+    return r;
+}
+static void rdev_destroy(struct nvg_device *d, void *e)
+{
+    struct rdev *r = e;
+    for (size_t i = 0; i < r->ncpools; i++) r->DestroyCommandPool(d->dev, r->cpools[i], NULL);
+    free(r->cpools);
+    pthread_mutex_destroy(&r->mu);
+    free(r);
+}
+static struct rdev *rdev(struct nvg_device *d)
+{
+    struct rdev *r = nvg_dev_ext(d, NVG_EXT_RENDER, rdev_make, rdev_destroy);
+    return r && r->layout ? r : NULL;
+}
+VkPipelineLayout nvg_render_layout(struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS],
+                                   const VkPushConstantRange **push)
+{
+    return nvg_device_graphics_layout(d, sets, push);
+}
+
+/* ---- render pipelines ------------------------------------------------------------------------------------------------ */
+struct rvariant { uint32_t key; VkPipeline pipe; };
+struct nvg_render_pipeline {
+    struct nvg_device *d;
+    nvg_render_build_fn build;
+    void *ctx;
+    struct nvg_render_pipeline_desc desc;
+    struct nvg_render_state rs;
+    uint32_t ncolor;
+    VkFormat color_vk[8], depth_vk, stencil_vk;
+    VkSampleCountFlagBits samples;
+    VkVertexInputBindingDescription vb[NVG_RENDER_VERTEX_BUFFERS]; uint32_t nvb;
+    VkVertexInputBindingDivisorDescriptionEXT div[NVG_RENDER_VERTEX_BUFFERS]; uint32_t ndiv;
+    VkVertexInputAttributeDescription va[31]; uint32_t nva;
+    uint32_t vb_mask;                  /* the [[buffer(n)]] the vertex descriptor reads */
+    VkPipelineColorBlendAttachmentState blend[8];
+    pthread_mutex_t mu;
+    struct rvariant v[MAX_RVARIANTS]; unsigned n;
+};
+
+static VkBlendFactor blend_factor(uint32_t f)
+{
+    static const uint8_t m[19] = { VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_SRC_COLOR, VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR,
+        VK_BLEND_FACTOR_SRC_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, VK_BLEND_FACTOR_DST_COLOR, VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR,
+        VK_BLEND_FACTOR_DST_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA, VK_BLEND_FACTOR_SRC_ALPHA_SATURATE,
+        VK_BLEND_FACTOR_CONSTANT_COLOR, VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR, VK_BLEND_FACTOR_CONSTANT_ALPHA,
+        VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA, VK_BLEND_FACTOR_SRC1_COLOR, VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR,
+        VK_BLEND_FACTOR_SRC1_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA };
+    return (VkBlendFactor)m[f < 19 ? f : 0];
+}
+static VkColorComponentFlags write_mask(uint32_t m)   /* MTLColorWriteMask: red 8, green 4, blue 2, alpha 1 */
+{
+    return (m & 8 ? VK_COLOR_COMPONENT_R_BIT : 0) | (m & 4 ? VK_COLOR_COMPONENT_G_BIT : 0) |
+           (m & 2 ? VK_COLOR_COMPONENT_B_BIT : 0) | (m & 1 ? VK_COLOR_COMPONENT_A_BIT : 0);
+}
+static int samples_ok(uint32_t n, VkSampleCountFlags have) { return n && !(n & (n - 1)) && n <= 64 && (have & n); }
+
+#define REFUSE(...) do { nvg_say(why, why_len, __VA_ARGS__); return -1; } while (0)
+
+static int pipeline_check(struct nvg_device *d, struct nvg_render_pipeline *p, char *why, size_t why_len)
+{
+    const struct nvg_render_pipeline_desc *ds = &p->desc;
+    const VkPhysicalDeviceLimits *lim = &d->caps.props.limits;
+    uint32_t samples = ds->samples ? ds->samples : 1;
+    const struct nvg_device_caps *cp = &d->caps;
+    if (ds->alpha_to_one && !cp->alpha_to_one) REFUSE("alphaToOneEnabled: the device has no alphaToOne feature");
+    if (ds->max_vertex_amplification > 1) REFUSE("vertex amplification %u: not supported", ds->max_vertex_amplification);
+    if (ds->topology_class > NVG_TOPO_TRIANGLE) REFUSE("inputPrimitiveTopology %u is not a Metal topology class", ds->topology_class);
+    if (!samples_ok(samples, lim->framebufferColorSampleCounts)) REFUSE("rasterSampleCount %u: the device does not render it", samples);
+    p->samples = (VkSampleCountFlagBits)samples;
+    /* color attachments */
+    int first = -1;
+    for (uint32_t i = 0; i < 8; i++) {
+        const struct nvg_render_color_desc *a = &ds->color[i];
+        if (!a->pixel_format) { p->color_vk[i] = VK_FORMAT_UNDEFINED; continue; }
+        struct nvg_render_format f;
+        if (nvg_render_pixel_format(a->pixel_format, &f) || !f.vk) REFUSE("color attachment %u: pixel format %u has no format on this device", i, a->pixel_format);
+        if (f.depth || f.stencil) REFUSE("color attachment %u: %s is a depth or stencil format", i, f.name);
+        if (!(f.features & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT)) REFUSE("color attachment %u: %s is not renderable on this device", i, f.name);
+        if (a->blending) {
+            if (f.integer || !(f.features & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT)) REFUSE("color attachment %u: %s cannot be blended", i, f.name);
+            if (a->rgb_op > 4 || a->alpha_op > 4 || a->src_rgb > 18 || a->dst_rgb > 18 || a->src_alpha > 18 || a->dst_alpha > 18)
+                REFUSE("color attachment %u: a blend factor or operation Metal does not have", i);
+            if (a->src_rgb >= 15 || a->dst_rgb >= 15 || a->src_alpha >= 15 || a->dst_alpha >= 15) {
+                if (!cp->dual_src_blend) REFUSE("color attachment %u: dual-source blending: the device has no dualSrcBlend feature", i);
+                if (i >= lim->maxFragmentDualSrcAttachments) REFUSE("color attachment %u: dual-source blending past the device's %u attachments", i, lim->maxFragmentDualSrcAttachments);
+            }
+        }
+        p->color_vk[i] = (VkFormat)f.vk;
+        p->ncolor = i + 1;
+        p->blend[i] = (VkPipelineColorBlendAttachmentState){ a->blending ? VK_TRUE : VK_FALSE, blend_factor(a->src_rgb), blend_factor(a->dst_rgb),
+            (VkBlendOp)a->rgb_op, blend_factor(a->src_alpha), blend_factor(a->dst_alpha), (VkBlendOp)a->alpha_op, write_mask(a->write_mask) };
+        if (!a->blending) {   /* factors and operations of a disabled blend are not compared below */
+            VkColorComponentFlags m = p->blend[i].colorWriteMask;
+            p->blend[i] = (VkPipelineColorBlendAttachmentState){ 0 };
+            p->blend[i].colorWriteMask = m;
+        }
+        if (first < 0) first = (int)i;
+    }
+    /* without the independentBlend feature every attachment's state must be the same (unused ones take the first's) */
+    for (uint32_t i = 0; i < p->ncolor; i++) {
+        if (!ds->color[i].pixel_format) { p->blend[i] = p->blend[first]; continue; }
+        if (!cp->independent_blend && memcmp(&p->blend[i], &p->blend[first], sizeof p->blend[i]))
+            REFUSE("color attachments %d and %u blend or mask differently: the device has no independentBlend feature", first, i);
+    }
+    /* depth and stencil */
+    p->depth_vk = p->stencil_vk = VK_FORMAT_UNDEFINED;
+    if (ds->depth_format) {
+        struct nvg_render_format f;
+        if (nvg_render_pixel_format(ds->depth_format, &f) || !f.vk || !f.depth) REFUSE("depthAttachmentPixelFormat %u is not a depth format", ds->depth_format);
+        if (!(f.features & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)) REFUSE("depth format %s is not renderable on this device", f.name);
+        p->depth_vk = (VkFormat)f.vk;
+    }
+    if (ds->stencil_format) {
+        struct nvg_render_format f;
+        if (nvg_render_pixel_format(ds->stencil_format, &f) || !f.vk || !f.stencil) REFUSE("stencilAttachmentPixelFormat %u is not a stencil format", ds->stencil_format);
+        if (!(f.features & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)) REFUSE("stencil format %s is not renderable on this device", f.name);
+        p->stencil_vk = (VkFormat)f.vk;
+    }
+    if (p->depth_vk && p->stencil_vk && p->depth_vk != p->stencil_vk)
+        REFUSE("separate depth and stencil formats: Vulkan renders depth and stencil from one image");
+    /* vertex descriptor */
+    if (ds->has_vertex_descriptor) {
+        for (uint32_t i = 0; i < 31; i++) {
+            const struct nvg_vertex_attribute_desc *a = &ds->attr[i];
+            if (!a->format) continue;
+            uint32_t bytes;
+            VkFormat vf = nvg_vertex_format(a->format, &bytes);
+            if (!vf) REFUSE("vertex attribute %u: format %u is not a Metal vertex format", i, a->format);
+            if (vertex_format_unmeasured(a->format)) REFUSE("vertex attribute %u: format %u (three 8- or 16-bit components): the driver's vertex buffer features are not read yet", i, a->format);
+            if (a->buffer_index >= NVG_RENDER_VERTEX_BUFFERS || a->buffer_index >= lim->maxVertexInputBindings)
+                REFUSE("vertex attribute %u reads buffer %u, past the device's %u vertex buffers", i, a->buffer_index, lim->maxVertexInputBindings);
+            if (a->offset > lim->maxVertexInputAttributeOffset) REFUSE("vertex attribute %u: offset %u past the device's limit", i, a->offset);
+            const struct nvg_vertex_layout_desc *l = &ds->layout[a->buffer_index];
+            if (l->stride && a->offset + bytes > l->stride) REFUSE("vertex attribute %u (offset %u, %u bytes) is outside its buffer's stride %u", i, a->offset, bytes, l->stride);
+            p->va[p->nva++] = (VkVertexInputAttributeDescription){ i, a->buffer_index, vf, a->offset };
+            p->vb_mask |= 1u << a->buffer_index;
+        }
+        for (uint32_t b = 0; b < NVG_RENDER_VERTEX_BUFFERS; b++) {
+            if (!(p->vb_mask >> b & 1)) continue;
+            const struct nvg_vertex_layout_desc *l = &ds->layout[b];
+            VkVertexInputRate rate = VK_VERTEX_INPUT_RATE_VERTEX;
+            uint32_t stride = l->stride;
+            switch (l->step_function) {
+            case NVG_STEP_PER_VERTEX:
+                if (l->step_rate > 1) REFUSE("vertex buffer %u: per-vertex step rate %u", b, l->step_rate);
+                break;
+            case NVG_STEP_CONSTANT: stride = 0; break;   /* every vertex and instance reads the same element */
+            case NVG_STEP_PER_INSTANCE:
+                rate = VK_VERTEX_INPUT_RATE_INSTANCE;
+                if (l->step_rate == 1) break;
+                if (!cp->vertex_divisor) REFUSE("vertex buffer %u: instance step rate %u: the device has no vertex attribute divisor", b, l->step_rate);
+                if (l->step_rate == 0 && !cp->vertex_divisor_zero) REFUSE("vertex buffer %u: instance step rate 0: the device has no zero divisor", b);
+                if (l->step_rate > rdev(d)->max_divisor) REFUSE("vertex buffer %u: instance step rate %u past the device's %u", b, l->step_rate, rdev(d)->max_divisor);
+                p->div[p->ndiv++] = (VkVertexInputBindingDivisorDescriptionEXT){ b, l->step_rate };
+                break;
+            default: REFUSE("vertex buffer %u: step function %u (tessellation): not supported", b, l->step_function);
+            }
+            if (stride > lim->maxVertexInputBindingStride) REFUSE("vertex buffer %u: stride %u past the device's limit", b, stride);
+            if (stride % 4) REFUSE("vertex buffer %u: stride %u is not a multiple of 4", b, stride);
+            p->vb[p->nvb++] = (VkVertexInputBindingDescription){ b, stride, rate };
+        }
+    }
+    /* the GLVC's pipeline-state keys (nvg_glvc_state.h); depth and stencil writes are encoder state in Metal, so a
+     * depth or stencil format counts as writing (the keys' conservative side) */
+    struct nvg_render_state *rs = &p->rs;
+    memset(rs, 0, sizeof *rs);
+    rs->color_count = p->ncolor;
+    for (uint32_t i = 0; i < p->ncolor; i++) {
+        const struct nvg_render_color_desc *a = &ds->color[i];
+        rs->color[i] = (struct nvg_color_attachment_state){ a->pixel_format, a->write_mask, a->blending, a->rgb_op, a->alpha_op,
+                                                            a->src_rgb, a->dst_rgb, a->src_alpha, a->dst_alpha };
+    }
+    rs->depth_write = ds->depth_format != 0;
+    rs->stencil_write = ds->stencil_format != 0;
+    rs->samples = samples;
+    rs->alpha_to_coverage = ds->alpha_to_coverage;
+    rs->per_sample = ds->per_sample;
+    rs->rasterization = ds->rasterization;
+    return 0;
+}
+
+/* key: topology class (1-3) | fill << 2 | clamp << 3 */
+static VkResult build_variant(struct nvg_render_pipeline *p, uint32_t key, VkPipeline *out, char *why, size_t why_len)
+{
+    static const VkPrimitiveTopology topo[4] = { VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_PRIMITIVE_TOPOLOGY_POINT_LIST,
+                                                 VK_PRIMITIVE_TOPOLOGY_LINE_LIST, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST };
+    struct rdev *r = rdev(p->d);
+    if (!r) { nvg_say(why, why_len, "the graphics layout could not be made"); return VK_ERROR_INITIALIZATION_FAILED; }
+    VkPipelineVertexInputDivisorStateCreateInfoEXT dv = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_DIVISOR_STATE_CREATE_INFO_EXT, NULL, p->ndiv, p->div };
+    VkPipelineVertexInputStateCreateInfo vi = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO, p->ndiv ? &dv : NULL, 0, p->nvb, p->vb, p->nva, p->va };
+    VkPipelineInputAssemblyStateCreateInfo ia = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, NULL, 0, topo[key & 3], VK_FALSE };
+    VkPipelineViewportStateCreateInfo vp = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, NULL, 0, 1, NULL, 1, NULL };
+    VkPipelineRasterizationStateCreateInfo rz = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO, NULL, 0,
+        key >> 3 & 1 ? VK_TRUE : VK_FALSE, p->desc.rasterization ? VK_FALSE : VK_TRUE, key >> 2 & 1 ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL,
+        VK_CULL_MODE_NONE, VK_FRONT_FACE_CLOCKWISE, VK_FALSE, 0, 0, 0, 1.0f };
+    VkPipelineMultisampleStateCreateInfo ms = { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, NULL, 0, p->samples, VK_FALSE, 0, NULL,
+                                                p->desc.alpha_to_coverage ? VK_TRUE : VK_FALSE, p->desc.alpha_to_one ? VK_TRUE : VK_FALSE };
+    VkPipelineDepthStencilStateCreateInfo dss = { .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
+    dss.minDepthBounds = 0; dss.maxDepthBounds = 1;
+    VkPipelineColorBlendStateCreateInfo cb = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, NULL, 0, VK_FALSE, VK_LOGIC_OP_COPY,
+                                               p->ncolor, p->blend, { 0, 0, 0, 0 } };
+    static const VkDynamicState dyn[] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_CULL_MODE,
+        VK_DYNAMIC_STATE_FRONT_FACE, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE, VK_DYNAMIC_STATE_BLEND_CONSTANTS,
+        VK_DYNAMIC_STATE_STENCIL_REFERENCE, VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK,
+        VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_COMPARE_OP,
+        VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP, VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY,
+        VK_DYNAMIC_STATE_PRIMITIVE_RESTART_ENABLE };
+    VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, sizeof dyn / sizeof *dyn, dyn };
+    VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, p->ncolor, p->color_vk,
+                                         p->depth_vk, p->stencil_vk };
+    VkGraphicsPipelineCreateInfo ci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri, 0, 0, NULL, &vi, &ia, NULL, &vp, &rz, &ms,
+                                        (p->depth_vk || p->stencil_vk) ? &dss : NULL, &cb, &dy, r->layout, VK_NULL_HANDLE, 0,
+                                        VK_NULL_HANDLE, -1 };
+    nvg_say(why, why_len, "ok");
+    return p->build(p->ctx, &ci, &p->rs, out, why, why_len);
+}
+
+static VkResult variant(struct nvg_render_pipeline *p, uint32_t key, VkPipeline *out, char *why, size_t why_len)
+{
+    pthread_mutex_lock(&p->mu);
+    for (unsigned i = 0; i < p->n; i++)
+        if (p->v[i].key == key) { *out = p->v[i].pipe; pthread_mutex_unlock(&p->mu); return VK_SUCCESS; }
+    VkResult r = VK_ERROR_TOO_MANY_OBJECTS;
+    if (p->n < MAX_RVARIANTS && !(r = build_variant(p, key, out, why, why_len))) p->v[p->n++] = (struct rvariant){ key, *out };
+    pthread_mutex_unlock(&p->mu);
+    return r;
+}
+
+int nvg_render_pipeline_create(struct nvg_device *d, const struct nvg_render_pipeline_desc *desc, nvg_render_build_fn build,
+                               void *ctx, struct nvg_render_pipeline **out, char *why, size_t why_len)
+{
+    *out = NULL;
+    nvg_say(why, why_len, "ok");
+    if (!desc || !build) REFUSE("no descriptor or build callback");
+    if (!rdev(d)) REFUSE("the graphics layout could not be made (a Vulkan 1.3 entry point is missing, or no memory)");
+    struct nvg_render_pipeline *p = calloc(1, sizeof *p);
+    if (!p) REFUSE("out of memory");
+    p->d = d; p->build = build; p->ctx = ctx; p->desc = *desc;
+    pthread_mutex_init(&p->mu, NULL);
+    if (pipeline_check(d, p, why, why_len)) { pthread_mutex_destroy(&p->mu); free(p); return -1; }
+    uint32_t cls = desc->topology_class ? desc->topology_class : NVG_TOPO_TRIANGLE;
+    VkPipeline v;
+    VkResult r = variant(p, cls, &v, why, why_len);
+    if (r) { pthread_mutex_destroy(&p->mu); free(p); return r; }
+    *out = p;
+    return 0;
+}
+
+struct pipes { size_t n; VkPipeline v[MAX_RVARIANTS]; };
+static void destroy_pipes(struct nvg_device *d, void *arg)
+{
+    struct pipes *x = arg;
+    for (size_t i = 0; i < x->n; i++) d->vk.DestroyPipeline(d->dev, x->v[i], NULL);
+    free(x);
+}
+void nvg_render_pipeline_destroy(struct nvg_device *d, struct nvg_render_pipeline *p)
+{
+    if (!p) return;
+    struct pipes *x = calloc(1, sizeof *x);
+    if (x) {
+        for (unsigned i = 0; i < p->n; i++) x->v[x->n++] = p->v[i].pipe;
+        if (nvg_dev_defer_fn(d, destroy_pipes, x)) x = NULL;
+    }
+    if (!x) {   /* no memory to park them: once the GPU is idle */
+        d->vk.DeviceWaitIdle(d->dev);
+        for (unsigned i = 0; i < p->n; i++) d->vk.DestroyPipeline(d->dev, p->v[i].pipe, NULL);
+    }
+    pthread_mutex_destroy(&p->mu);
+    free(p);
+}
+const struct nvg_render_state *nvg_render_pipeline_state(const struct nvg_render_pipeline *p) { return &p->rs; }
+unsigned nvg_render_pipeline_variant_count(const struct nvg_render_pipeline *p) { return p->n; }
+
+void nvg_depth_stencil_default(struct nvg_depth_stencil_desc *ds)
+{
+    memset(ds, 0, sizeof *ds);
+    ds->depth_compare = 7;   /* Always */
+    ds->front = ds->back = (struct nvg_stencil_desc){ 7, 0, 0, 0, 0xff, 0xff };
+}
+
+/* ---- per command buffer ------------------------------------------------------------------------------------------------ */
+struct stage {
+    uint64_t addr[NVG_ADDRESS_TABLE_ENTRIES];
+    const struct nvg_buffer *buf[NVG_ADDRESS_TABLE_ENTRIES];
+    uint64_t off[NVG_ADDRESS_TABLE_ENTRIES];
+    VkBuffer bytes_buf[NVG_ADDRESS_TABLE_ENTRIES];   /* setBytes: the upload chunk and offset (vertex fetch) */
+    uint64_t bytes_off[NVG_ADDRESS_TABLE_ENTRIES];
+    int table_dirty, bind_dirty, uses_dirty;
+    VkDescriptorSet set;              /* the table's set when no package binds anything in the stage */
+    VkBuffer set_buffer;              /* the chunk that set points at */
+    uint32_t dyn_off;
+};
+struct att {   /* one attachment of the pass as Vulkan begins it */
+    struct nvg_texture *tex, *res;
+    VkImageView view, res_view;
+    uint32_t load, store;
+    VkClearValue clear;
+    VkResolveModeFlagBits mode;
+    struct nvg_hz_use use, res_use;
+};
+struct use_slot { uint64_t key; uint32_t index; };
+struct rcmd {
+    struct nvg_cmd *c;
+    struct rdev *r;
+    VkCommandPool pool;
+    struct nvg_render_stats st;
+    /* the encoder */
+    int active;
+    struct att color[8], depth, stencil;   /* stencil.tex set only when it is not the depth texture */
+    int ds_combined;
+    uint32_t ncolor, layers, samples;
+    VkExtent2D extent;
+    uint32_t pass_fmt[8], pass_depth_fmt, pass_stencil_fmt;   /* MTLPixelFormat, for the pipeline match */
+    VkFormat color_vk[8], depth_vk, stencil_vk;
+    VkCommandBuffer seg;
+    unsigned segment;
+    struct nvg_hz_use *uses; size_t nuses, capuses;
+    struct use_slot *hash; size_t caphash;
+    /* state */
+    struct nvg_render_pipeline *pipe;
+    VkPipeline bound;
+    int pipe_checked;
+    struct nvg_depth_stencil_desc ds;
+    VkViewport viewport; VkRect2D scissor;
+    uint32_t cull, winding, fill, clip, ref_front, ref_back;
+    float bias, slope, bias_clamp, blend[4];
+    int dyn_dirty;
+    nvmtl_draw_cache dc;
+    struct stage s[NSTAGES];
+};
+
+static void *rcmd_make(struct nvg_cmd *c)
+{
+    struct rcmd *x = calloc(1, sizeof *x);
+    if (x) { x->c = c; x->r = rdev(c->d); }
+    if (x && !x->r) { free(x); x = NULL; }
+    return x;
+}
+static void rcmd_free(struct nvg_cmd *c, void *e)
+{
+    struct rcmd *x = e;
+    struct nvg_device *d = c->d;
+    struct rdev *r = x->r;
+    /* the GPU is done with this command buffer (or it was never committed): its pool goes back for reuse */
+    if (x->pool) {
+        r->ResetCommandPool(d->dev, x->pool, 0);
+        pthread_mutex_lock(&r->mu);
+        int full = nvg_grow((void **)&r->cpools, &r->capcpools, r->ncpools + 1, sizeof *r->cpools);
+        if (!full) r->cpools[r->ncpools++] = x->pool;
+        pthread_mutex_unlock(&r->mu);
+        if (full) r->DestroyCommandPool(d->dev, x->pool, NULL);
+    }
+    free(x->uses); free(x->hash);
+    free(x);
+}
+static struct rcmd *rcmd(struct nvg_cmd *c) { return nvg_cmd_ext(c, NVG_EXT_RENDER, rcmd_make, rcmd_free); }
+/* the encoder's state, NULL (and the command buffer failed) when no render encoder is open */
+static struct rcmd *enc(struct nvg_cmd *c, const char *what)
+{
+    struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
+    if (!x || !x->active) { nvg_cmd_fail(c, -1, "%s outside a render encoder", what); return NULL; }
+    return x;
+}
+
+/* ---- uses of the current segment (one barrier point when it ends) --------------------------------------------------- */
+static uint64_t use_key(const struct nvg_hz_use *u)
+{
+    uint64_t k = u->rid * 0x9e3779b97f4a7c15ull ^ ((uint64_t)u->base_mip << 48 | (uint64_t)u->mip_count << 32 |
+                                                   (uint64_t)u->base_layer << 16 | u->layer_count);
+    return k ? k : 1;
+}
+static int use_add(struct rcmd *x, const struct nvg_hz_use *u)
+{
+    if (!u->rid) return 0;
+    if (x->nuses * 2 >= x->caphash) {   /* grow and rehash */
+        size_t cap = x->caphash ? x->caphash * 2 : 64;
+        struct use_slot *h = calloc(cap, sizeof *h);
+        if (!h) return -1;
+        for (size_t i = 0; i < x->nuses; i++) {
+            uint64_t k = use_key(&x->uses[i]);
+            size_t j = k & (cap - 1);
+            while (h[j].key) j = (j + 1) & (cap - 1);
+            h[j] = (struct use_slot){ k, (uint32_t)i };
+        }
+        free(x->hash); x->hash = h; x->caphash = cap;
+    }
+    uint64_t k = use_key(u);
+    size_t j = k & (x->caphash - 1);
+    for (; x->hash[j].key; j = (j + 1) & (x->caphash - 1)) {
+        struct nvg_hz_use *e = &x->uses[x->hash[j].index];
+        if (x->hash[j].key == k && e->rid == u->rid && e->base_mip == u->base_mip && e->mip_count == u->mip_count &&
+            e->base_layer == u->base_layer && e->layer_count == u->layer_count && e->layout == u->layout) {
+            e->stages |= u->stages; e->access |= u->access;
+            return 0;
+        }
+    }
+    if (nvg_grow((void **)&x->uses, &x->capuses, x->nuses + 1, sizeof *x->uses)) return -1;
+    x->hash[j] = (struct use_slot){ k, (uint32_t)x->nuses };
+    x->uses[x->nuses++] = *u;
+    return 0;
+}
+static void uses_reset(struct rcmd *x)
+{
+    x->nuses = 0;
+    if (x->hash) memset(x->hash, 0, x->caphash * sizeof *x->hash);
+}
+int nvg_render_use(struct nvg_cmd *c, const struct nvg_hz_use *u, size_t n)
+{
+    struct rcmd *x = enc(c, "useResource");
+    if (!x) return -1;
+    for (size_t i = 0; i < n; i++)
+        if (use_add(x, &u[i])) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "render encoder uses"); return -1; }
+    return 0;
+}
+
+/* ---- render pass -------------------------------------------------------------------------------------------------------- */
+/* one attachment of the descriptor: its view, its extent at the level, and its use */
+static int att_setup(struct rcmd *x, const struct nvg_render_attachment *a, struct att *o, int kind, uint32_t layers,
+                     VkExtent2D *ext, uint32_t *samples, char *why, size_t why_len)
+{
+    struct nvg_device *d = x->c->d;
+    static const char *const kn[3] = { "color", "depth", "stencil" };
+    struct nvg_texture *t = a->texture;
+    memset(o, 0, sizeof *o);
+    if (!(t->desc.usage & NVG_TEX_USAGE_RENDER_TARGET)) REFUSE("%s attachment: the texture's usage lacks RenderTarget", kn[kind]);
+    if (a->level >= t->mips) REFUSE("%s attachment: level %u of a texture with %u", kn[kind], a->level, t->mips);
+    int is3d = t->desc.type == NVG_TEX_3D;
+    uint32_t base = is3d ? a->depth_plane : a->slice;
+    uint32_t avail = is3d ? ((t->desc.depth >> a->level) ? (t->desc.depth >> a->level) : 1) : t->layers;
+    if (base + layers > avail) REFUSE("%s attachment: slice %u + %u layers outside the texture", kn[kind], base, layers);
+    if (a->load > NVG_LOAD_CLEAR || a->store > NVG_STORE_CUSTOM_RESOLVE) REFUSE("%s attachment: load or store action out of range", kn[kind]);
+    if (a->store == NVG_STORE_CUSTOM_RESOLVE) REFUSE("%s attachment: MTLStoreActionCustomSampleDepthStore: programmable sample positions are not supported", kn[kind]);
+    o->tex = t; o->load = a->load; o->store = a->store;
+    o->view = nvg_texture_attachment_view(d, t, a->level, base, layers);
+    if (!o->view) REFUSE("%s attachment: no view of level %u, slice %u", kn[kind], a->level, base);
+    uint32_t w = t->desc.width >> a->level, h = t->desc.height >> a->level;
+    w = w ? w : 1; h = h ? h : 1;
+    if (!ext->width || w < ext->width) ext->width = w;
+    if (!ext->height || h < ext->height) ext->height = h;
+    uint32_t s = t->desc.sample_count ? t->desc.sample_count : 1;
+    if (*samples && *samples != s) REFUSE("%s attachment: %u samples where another attachment has %u", kn[kind], s, *samples);
+    *samples = s;
+    struct nvg_render_format f;
+    nvg_render_pixel_format(t->desc.pixel_format, &f);
+    if (kind == 0) {
+        o->clear.color.float32[0] = (float)a->clear[0]; o->clear.color.float32[1] = (float)a->clear[1];
+        o->clear.color.float32[2] = (float)a->clear[2]; o->clear.color.float32[3] = (float)a->clear[3];
+        if (f.integer) {   /* integer formats clear with integer values (Metal's MTLClearColor holds them as doubles) */
+            for (int i = 0; i < 4; i++) o->clear.color.int32[i] = (int32_t)a->clear[i];
+            if (strstr(f.name, "Uint")) for (int i = 0; i < 4; i++) o->clear.color.uint32[i] = (uint32_t)a->clear[i];
+        }
+    } else {
+        o->clear.depthStencil.depth = (float)a->clear[0];
+        o->clear.depthStencil.stencil = a->clear_stencil;
+    }
+    uint32_t lc = is3d ? 1 : layers, bl = is3d ? 0 : base;
+    o->use = (struct nvg_hz_use){ t->rid, a->level, 1, bl, lc, 0, 0, 0 };
+    if (kind == 0) {
+        o->use.stages = NVG_STAGE_COLOR_ATTACHMENT_OUT;
+        o->use.access = NVG_ACCESS_COLOR_ATTACHMENT_READ | NVG_ACCESS_COLOR_ATTACHMENT_WRITE;
+        o->use.layout = NVG_LAYOUT_COLOR_ATTACHMENT;
+    } else {
+        o->use.stages = NVG_STAGE_EARLY_FRAGMENT_TESTS | NVG_STAGE_LATE_FRAGMENT_TESTS;
+        o->use.access = NVG_ACCESS_DEPTH_STENCIL_READ | NVG_ACCESS_DEPTH_STENCIL_WRITE;
+        o->use.layout = NVG_LAYOUT_DEPTH_STENCIL;
+    }
+    /* resolve */
+    int resolving = a->store == NVG_STORE_RESOLVE || a->store == NVG_STORE_STORE_AND_RESOLVE;
+    if (!resolving) return 0;
+    struct nvg_texture *rt = a->resolve;
+    if (!rt) REFUSE("%s attachment: a resolve store action with no resolve texture", kn[kind]);
+    if (s < 2) REFUSE("%s attachment: a resolve store action on a texture with one sample", kn[kind]);
+    if (rt->desc.sample_count > 1) REFUSE("%s attachment: the resolve texture has %u samples", kn[kind], rt->desc.sample_count);
+    if (rt->desc.pixel_format != t->desc.pixel_format) REFUSE("%s attachment: the resolve texture's format differs", kn[kind]);
+    if (a->resolve_level >= rt->mips) REFUSE("%s attachment: resolve level %u of a texture with %u", kn[kind], a->resolve_level, rt->mips);
+    int r3d = rt->desc.type == NVG_TEX_3D;
+    uint32_t rb = r3d ? a->resolve_depth_plane : a->resolve_slice;
+    o->res = rt;
+    o->res_view = nvg_texture_attachment_view(d, rt, a->resolve_level, rb, layers);
+    if (!o->res_view) REFUSE("%s attachment: no view of the resolve texture", kn[kind]);
+    if (kind == 0) {
+        if (f.integer) REFUSE("color attachment: %s is an integer format, which Metal does not resolve", f.name);
+        o->mode = VK_RESOLVE_MODE_AVERAGE_BIT;
+    } else if (kind == 1) {
+        if (a->resolve_filter != NVG_DEPTH_RESOLVE_SAMPLE0) REFUSE("depth resolve filter %u: only Sample0 until the driver's depth resolve modes are read", a->resolve_filter);
+        o->mode = VK_RESOLVE_MODE_SAMPLE_ZERO_BIT;
+    } else {
+        if (a->resolve_filter != NVG_STENCIL_RESOLVE_SAMPLE0) REFUSE("stencil resolve filter %u: only Sample0", a->resolve_filter);
+        o->mode = VK_RESOLVE_MODE_SAMPLE_ZERO_BIT;
+    }
+    /* resolves run in the color attachment output stage, for depth and stencil too */
+    o->res_use = (struct nvg_hz_use){ rt->rid, a->resolve_level, 1, r3d ? 0 : rb, r3d ? 1 : layers, NVG_STAGE_COLOR_ATTACHMENT_OUT,
+                                      NVG_ACCESS_COLOR_ATTACHMENT_WRITE, kind ? NVG_LAYOUT_DEPTH_STENCIL : NVG_LAYOUT_COLOR_ATTACHMENT };
+    if (kind) {
+        o->res_use.stages |= NVG_STAGE_LATE_FRAGMENT_TESTS | NVG_STAGE_EARLY_FRAGMENT_TESTS;
+        o->res_use.access |= NVG_ACCESS_DEPTH_STENCIL_WRITE | NVG_ACCESS_DEPTH_STENCIL_READ;
+        o->use.stages |= NVG_STAGE_COLOR_ATTACHMENT_OUT;
+        o->use.access |= NVG_ACCESS_COLOR_ATTACHMENT_READ;
+    }
+    return 0;
+}
+
+static void state_defaults(struct rcmd *x)
+{
+    x->pipe = NULL; x->pipe_checked = 0;
+    nvg_depth_stencil_default(&x->ds);
+    x->viewport = (VkViewport){ 0, 0, (float)x->extent.width, (float)x->extent.height, 0, 1 };
+    x->scissor = (VkRect2D){ { 0, 0 }, x->extent };
+    x->cull = NVG_CULL_NONE; x->winding = NVG_WINDING_CLOCKWISE; x->fill = NVG_FILL_FILL; x->clip = NVG_DEPTH_CLIP;
+    x->bias = x->slope = x->bias_clamp = 0; x->ref_front = x->ref_back = 0;
+    memset(x->blend, 0, sizeof x->blend);
+    memset(x->s, 0, sizeof x->s);
+    for (int s = 0; s < NSTAGES; s++) x->s[s].table_dirty = x->s[s].uses_dirty = 1;
+}
+
+int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *p, char *why, size_t why_len)
+{
+    nvg_say(why, why_len, "ok");
+    struct rcmd *x = rcmd(c);
+    if (!x) REFUSE("render encoder: the graphics layout could not be made, or no memory");
+    if (x->active || c->in_compute) REFUSE("an encoder is already open on this command buffer");
+    if (p->visibility_buffer) REFUSE("visibilityResultBuffer: occlusion queries are not implemented yet");
+    uint32_t layers = p->layers ? p->layers : 1;
+    VkExtent2D ext = { 0, 0 };
+    uint32_t samples = 0;
+    memset(x->color, 0, sizeof x->color); memset(&x->depth, 0, sizeof x->depth); memset(&x->stencil, 0, sizeof x->stencil);
+    memset(x->pass_fmt, 0, sizeof x->pass_fmt);
+    x->ncolor = 0; x->ds_combined = 0;
+    x->pass_depth_fmt = x->pass_stencil_fmt = 0;
+    x->depth_vk = x->stencil_vk = VK_FORMAT_UNDEFINED;
+    for (uint32_t i = 0; i < 8; i++) {
+        x->color_vk[i] = VK_FORMAT_UNDEFINED;
+        if (!p->color[i].texture) continue;
+        struct nvg_render_format f;
+        if (nvg_render_pixel_format(p->color[i].texture->desc.pixel_format, &f) || f.depth || f.stencil)
+            REFUSE("color attachment %u: the texture's format is not a color format", i);
+        if (att_setup(x, &p->color[i], &x->color[i], 0, layers, &ext, &samples, why, why_len)) return -1;
+        x->color_vk[i] = p->color[i].texture->format;
+        x->pass_fmt[i] = p->color[i].texture->desc.pixel_format;
+        x->ncolor = i + 1;
+    }
+    struct nvg_texture *dt = p->depth.texture, *st = p->stencil.texture;
+    if (dt && st && dt != st) REFUSE("depth and stencil attachments are different textures: Vulkan renders both from one image");
+    if (dt) {
+        struct nvg_render_format f;
+        if (nvg_render_pixel_format(dt->desc.pixel_format, &f) || !f.depth) REFUSE("depth attachment: the texture has no depth");
+        if (att_setup(x, &p->depth, &x->depth, 1, layers, &ext, &samples, why, why_len)) return -1;
+        x->depth_vk = dt->format; x->pass_depth_fmt = dt->desc.pixel_format;
+    }
+    if (st) {
+        struct nvg_render_format f;
+        if (nvg_render_pixel_format(st->desc.pixel_format, &f) || !f.stencil) REFUSE("stencil attachment: the texture has no stencil");
+        if (dt) {   /* one image: the stencil's load, store and clear join the depth's view */
+            if (p->stencil.level != p->depth.level || p->stencil.slice != p->depth.slice) REFUSE("depth and stencil attachments name different levels or slices");
+            struct att tmp;
+            if (att_setup(x, &p->stencil, &tmp, 2, layers, &ext, &samples, why, why_len)) return -1;
+            x->stencil = tmp; x->stencil.view = x->depth.view; x->ds_combined = 1;
+        } else if (att_setup(x, &p->stencil, &x->stencil, 2, layers, &ext, &samples, why, why_len)) return -1;
+        x->stencil_vk = st->format; x->pass_stencil_fmt = st->desc.pixel_format;
+    }
+    if (!x->ncolor && !dt && !st) {
+        if (!p->width || !p->height) REFUSE("a render pass without attachments needs renderTargetWidth and renderTargetHeight");
+        samples = p->default_samples ? p->default_samples : 1;
+        if (!samples_ok(samples, c->d->caps.props.limits.framebufferNoAttachmentsSampleCounts)) REFUSE("defaultRasterSampleCount %u", samples);
+    }
+    if (p->width && (!ext.width || p->width < ext.width)) ext.width = p->width;
+    if (p->height && (!ext.height || p->height < ext.height)) ext.height = p->height;
+    const VkPhysicalDeviceLimits *lim = &c->d->caps.props.limits;
+    if (ext.width > lim->maxFramebufferWidth || ext.height > lim->maxFramebufferHeight || layers > lim->maxFramebufferLayers)
+        REFUSE("render target %ux%u x %u layers past the device's limits", ext.width, ext.height, layers);
+    x->extent = ext; x->layers = layers; x->samples = samples;
+    x->active = 1; x->segment = 0; x->seg = VK_NULL_HANDLE;
+    uses_reset(x);
+    state_defaults(x);
+    return 0;
+}
+
+void nvg_render_set_store_action(struct nvg_cmd *c, uint32_t i, uint32_t store)
+{
+    struct rcmd *x = enc(c, "setStoreAction");
+    if (!x) return;
+    struct att *a = i < 8 ? &x->color[i] : i == NVG_RENDER_ATTACHMENT_DEPTH ? &x->depth : i == NVG_RENDER_ATTACHMENT_STENCIL ? &x->stencil : NULL;
+    if (!a || !a->tex) { nvg_cmd_fail(c, -1, "setStoreAction on attachment %u, which the pass does not have", i); return; }
+    if (a->store != NVG_STORE_UNKNOWN) { nvg_cmd_fail(c, -1, "setStoreAction on attachment %u, whose store action is not Unknown", i); return; }
+    if (store == NVG_STORE_RESOLVE || store == NVG_STORE_STORE_AND_RESOLVE) {
+        if (!a->res) { nvg_cmd_fail(c, -1, "setStoreAction resolve on attachment %u, which has no resolve texture", i); return; }
+    } else if (store != NVG_STORE_DONT_CARE && store != NVG_STORE_STORE) { nvg_cmd_fail(c, -1, "setStoreAction %u", store); return; }
+    a->store = store;
+}
+
+/* begins the segment's secondary command buffer */
+static VkCommandBuffer segment(struct rcmd *x)
+{
+    if (x->seg) return x->seg;
+    struct nvg_cmd *c = x->c;
+    struct nvg_device *d = c->d;
+    struct rdev *r = x->r;
+    VkResult res;
+    if (!x->pool) {
+        pthread_mutex_lock(&r->mu);
+        if (r->ncpools) x->pool = r->cpools[--r->ncpools];
+        pthread_mutex_unlock(&r->mu);
+        if (!x->pool) {
+            VkCommandPoolCreateInfo pi = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, VK_COMMAND_POOL_CREATE_TRANSIENT_BIT, r->family };
+            if ((res = r->CreateCommandPool(d->dev, &pi, NULL, &x->pool))) { x->pool = VK_NULL_HANDLE; nvg_cmd_fail(c, res, "command pool for render: %d", res); return VK_NULL_HANDLE; }
+        }
+    }
+    VkCommandBufferAllocateInfo ai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, x->pool, VK_COMMAND_BUFFER_LEVEL_SECONDARY, 1 };
+    VkCommandBuffer cb;
+    if ((res = r->AllocateCommandBuffers(d->dev, &ai, &cb))) { nvg_cmd_fail(c, res, "secondary command buffer: %d", res); return VK_NULL_HANDLE; }
+    VkCommandBufferInheritanceRenderingInfo ir = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_RENDERING_INFO, NULL, 0, 0, x->ncolor,
+        x->color_vk, x->ds_combined || x->depth.tex ? x->depth_vk : VK_FORMAT_UNDEFINED, x->stencil_vk, (VkSampleCountFlagBits)x->samples };
+    VkCommandBufferInheritanceInfo ii = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_INFO, &ir, VK_NULL_HANDLE, 0, VK_NULL_HANDLE, VK_FALSE, 0, 0 };
+    VkCommandBufferBeginInfo bi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL,
+                                    VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT | VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT, &ii };
+    if ((res = r->BeginCommandBuffer(cb, &bi))) { nvg_cmd_fail(c, res, "secondary command buffer begin: %d", res); return VK_NULL_HANDLE; }
+    x->seg = cb;
+    /* nothing carries over from another command buffer: every binding and dynamic state is recorded again */
+    x->bound = VK_NULL_HANDLE;
+    x->dyn_dirty = 1;
+    nvmtl_dc_invalidate(&x->dc);
+    for (int s = 0; s < NSTAGES; s++) x->s[s].bind_dirty = 1;
+    x->st.segments++;
+    return cb;
+}
+
+static void fill_att(const struct att *a, VkRenderingAttachmentInfo *o, int first, int last, VkImageLayout layout)
+{
+    *o = (VkRenderingAttachmentInfo){ .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+    if (!a->tex) return;
+    o->imageView = a->view;
+    o->imageLayout = layout;
+    o->loadOp = !first ? VK_ATTACHMENT_LOAD_OP_LOAD : a->load == NVG_LOAD_LOAD ? VK_ATTACHMENT_LOAD_OP_LOAD
+              : a->load == NVG_LOAD_CLEAR ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    int store = !last || a->store == NVG_STORE_STORE || a->store == NVG_STORE_STORE_AND_RESOLVE || a->store == NVG_STORE_UNKNOWN;
+    o->storeOp = store ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    o->clearValue = a->clear;
+    if (last && a->res && (a->store == NVG_STORE_RESOLVE || a->store == NVG_STORE_STORE_AND_RESOLVE)) {
+        o->resolveMode = a->mode;
+        o->resolveImageView = a->res_view;
+        o->resolveImageLayout = layout;
+    }
+}
+
+/* ends the segment: its barriers, then the pass around the secondary */
+static void segment_end(struct rcmd *x, int last)
+{
+    struct nvg_cmd *c = x->c;
+    struct rdev *r = x->r;
+    VkCommandBuffer seg = x->seg;
+    x->seg = VK_NULL_HANDLE;
+    if (seg) {
+        VkResult res = r->EndCommandBuffer(seg);
+        if (res) nvg_cmd_fail(c, res, "secondary command buffer end: %d", res);
+    }
+    int first = x->segment == 0;
+    x->segment++;
+    if (c->error) { uses_reset(x); return; }
+    /* the attachments' uses join the draws' */
+    for (uint32_t i = 0; i < x->ncolor; i++) {
+        if (!x->color[i].tex) continue;
+        if (use_add(x, &x->color[i].use)) goto oom;
+        if (last && x->color[i].res && use_add(x, &x->color[i].res_use)) goto oom;
+    }
+    struct att *dsa[2] = { &x->depth, x->ds_combined ? NULL : &x->stencil };
+    for (int i = 0; i < 2; i++) {
+        if (!dsa[i] || !dsa[i]->tex) continue;
+        if (use_add(x, &dsa[i]->use)) goto oom;
+    }
+    struct att *res_ds[2] = { &x->depth, &x->stencil };
+    for (int i = 0; i < 2; i++)
+        if (last && res_ds[i]->res && (res_ds[i]->store == NVG_STORE_RESOLVE || res_ds[i]->store == NVG_STORE_STORE_AND_RESOLVE) &&
+            use_add(x, &res_ds[i]->res_use)) goto oom;
+    if (nvg_cmd_point(c, x->uses, x->nuses)) { uses_reset(x); return; }
+    uses_reset(x);
+    VkRenderingAttachmentInfo col[8], dep, sten;
+    for (uint32_t i = 0; i < x->ncolor; i++) fill_att(&x->color[i], &col[i], first, last, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+    fill_att(&x->depth, &dep, first, last, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+    fill_att(&x->stencil, &sten, first, last, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+    if (x->ds_combined) sten.imageView = x->depth.view;
+    VkRenderingInfo ri = { VK_STRUCTURE_TYPE_RENDERING_INFO, NULL, seg ? VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT : 0,
+                           { { 0, 0 }, x->extent }, x->layers, 0, x->ncolor, col,
+                           dep.imageView ? &dep : NULL, sten.imageView ? &sten : NULL };
+    VkCommandBuffer pcb = nvg_cb_vk(c->cb);
+    r->CmdBeginRendering(pcb, &ri);
+    if (seg) r->CmdExecuteCommands(pcb, 1, &seg);
+    r->CmdEndRendering(pcb);
+    return;
+oom:
+    uses_reset(x);
+    nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "render encoder uses");
+}
+
+void nvg_render_memory_barrier(struct nvg_cmd *c)
+{
+    struct rcmd *x = enc(c, "memoryBarrier");
+    if (x) segment_end(x, 0);
+}
+void nvg_render_end(struct nvg_cmd *c)
+{
+    struct rcmd *x = enc(c, "endEncoding");
+    if (!x) return;
+    segment_end(x, 1);
+    x->active = 0;
+    x->pipe = NULL;
+    nvg_cmd_args_encoder_end(c);
+}
+
+/* ---- state -------------------------------------------------------------------------------------------------------------- */
+void nvg_render_set_pipeline(struct nvg_cmd *c, struct nvg_render_pipeline *p)
+{
+    struct rcmd *x = enc(c, "setRenderPipelineState");
+    if (!x) return;
+    if (x->pipe != p) x->pipe_checked = 0;
+    x->pipe = p;
+}
+void nvg_render_set_depth_stencil(struct nvg_cmd *c, const struct nvg_depth_stencil_desc *ds)
+{
+    struct rcmd *x = enc(c, "setDepthStencilState");
+    if (!x) return;
+    if (ds) x->ds = *ds; else nvg_depth_stencil_default(&x->ds);
+    x->dyn_dirty = 1;
+}
+void nvg_render_set_viewport(struct nvg_cmd *c, double vx, double vy, double w, double h, double zn, double zf)
+{
+    struct rcmd *x = enc(c, "setViewport");
+    if (!x) return;
+    if (!(w > 0) || !(h > 0)) { nvg_cmd_fail(c, -1, "setViewport with width %g and height %g", w, h); return; }
+    x->viewport = (VkViewport){ (float)vx, (float)vy, (float)w, (float)h, (float)zn, (float)zf };
+    x->dyn_dirty = 1;
+}
+void nvg_render_set_scissor(struct nvg_cmd *c, uint32_t sx, uint32_t sy, uint32_t w, uint32_t h)
+{
+    struct rcmd *x = enc(c, "setScissorRect");
+    if (!x) return;
+    if ((uint64_t)sx + w > x->extent.width || (uint64_t)sy + h > x->extent.height) {
+        nvg_cmd_fail(c, -1, "setScissorRect (%u, %u, %u, %u) outside the %ux%u render target", sx, sy, w, h, x->extent.width, x->extent.height);
+        return;
+    }
+    x->scissor = (VkRect2D){ { (int32_t)sx, (int32_t)sy }, { w, h } };
+    x->dyn_dirty = 1;
+}
+void nvg_render_set_cull(struct nvg_cmd *c, uint32_t m)
+{
+    struct rcmd *x = enc(c, "setCullMode");
+    if (!x) return;
+    if (m > NVG_CULL_BACK) { nvg_cmd_fail(c, -1, "setCullMode %u", m); return; }
+    x->cull = m; x->dyn_dirty = 1;
+}
+void nvg_render_set_winding(struct nvg_cmd *c, uint32_t w)
+{
+    struct rcmd *x = enc(c, "setFrontFacingWinding");
+    if (!x) return;
+    if (w > NVG_WINDING_COUNTER_CLOCKWISE) { nvg_cmd_fail(c, -1, "setFrontFacingWinding %u", w); return; }
+    x->winding = w; x->dyn_dirty = 1;
+}
+void nvg_render_set_fill(struct nvg_cmd *c, uint32_t m)
+{
+    struct rcmd *x = enc(c, "setTriangleFillMode");
+    if (!x) return;
+    if (m == NVG_FILL_LINES && !c->d->caps.fill_mode_non_solid) { nvg_cmd_fail(c, -1, "setTriangleFillMode Lines: the device has no fillModeNonSolid feature"); return; }
+    if (m > NVG_FILL_LINES) { nvg_cmd_fail(c, -1, "setTriangleFillMode %u", m); return; }
+    x->fill = m;
+}
+void nvg_render_set_depth_clip(struct nvg_cmd *c, uint32_t m)
+{
+    struct rcmd *x = enc(c, "setDepthClipMode");
+    if (!x) return;
+    if (m == NVG_DEPTH_CLAMP && !c->d->caps.depth_clamp) { nvg_cmd_fail(c, -1, "setDepthClipMode Clamp: the device has no depthClamp feature"); return; }
+    if (m > NVG_DEPTH_CLAMP) { nvg_cmd_fail(c, -1, "setDepthClipMode %u", m); return; }
+    x->clip = m;
+}
+void nvg_render_set_depth_bias(struct nvg_cmd *c, float bias, float slope, float clamp)
+{
+    struct rcmd *x = enc(c, "setDepthBias");
+    if (!x) return;
+    if (clamp != 0 && !c->d->caps.depth_bias_clamp) { nvg_cmd_fail(c, -1, "setDepthBias with clamp %g: the device has no depthBiasClamp feature", clamp); return; }
+    x->bias = bias; x->slope = slope; x->bias_clamp = clamp; x->dyn_dirty = 1;
+}
+void nvg_render_set_blend_color(struct nvg_cmd *c, float r, float g, float b, float a)
+{
+    struct rcmd *x = enc(c, "setBlendColor");
+    if (!x) return;
+    x->blend[0] = r; x->blend[1] = g; x->blend[2] = b; x->blend[3] = a; x->dyn_dirty = 1;
+}
+void nvg_render_set_stencil_ref(struct nvg_cmd *c, uint32_t front, uint32_t back)
+{
+    struct rcmd *x = enc(c, "setStencilReferenceValue");
+    if (!x) return;
+    x->ref_front = front; x->ref_back = back; x->dyn_dirty = 1;
+}
+
+static int stage_index(struct nvg_cmd *c, uint32_t stage)
+{
+    if (stage == NVG_RENDER_STAGE_VERTEX) return 0;
+    if (stage == NVG_RENDER_STAGE_FRAGMENT) return 1;
+    nvg_cmd_fail(c, -1, "render stage %u", stage);
+    return -1;
+}
+void nvg_render_set_buffer(struct nvg_cmd *c, uint32_t stage, uint32_t i, const struct nvg_buffer *b, uint64_t offset)
+{
+    struct rcmd *x = enc(c, "setBuffer");
+    int s = x ? stage_index(c, stage) : -1;
+    if (s < 0) return;
+    if (i >= NVG_ADDRESS_TABLE_ENTRIES) { nvg_cmd_fail(c, -1, "buffer index %u is past the table (%u entries)", i, NVG_ADDRESS_TABLE_ENTRIES); return; }
+    struct stage *st = &x->s[s];
+    st->buf[i] = b; st->off[i] = offset; st->bytes_buf[i] = VK_NULL_HANDLE;
+    st->addr[i] = b ? b->address + offset : 0;
+    st->table_dirty = st->uses_dirty = 1;
+}
+void nvg_render_set_offset(struct nvg_cmd *c, uint32_t stage, uint32_t i, uint64_t offset)
+{
+    struct rcmd *x = enc(c, "setBufferOffset");
+    int s = x ? stage_index(c, stage) : -1;
+    if (s < 0) return;
+    struct stage *st = &x->s[s];
+    if (i >= NVG_ADDRESS_TABLE_ENTRIES || !st->buf[i]) { nvg_cmd_fail(c, -1, "setBufferOffset on index %u with no buffer", i); return; }
+    st->off[i] = offset; st->addr[i] = st->buf[i]->address + offset;
+    st->table_dirty = 1;
+}
+int nvg_render_set_bytes(struct nvg_cmd *c, uint32_t stage, uint32_t i, const void *data, size_t len)
+{
+    struct rcmd *x = enc(c, "setBytes");
+    int s = x ? stage_index(c, stage) : -1;
+    if (s < 0) return -1;
+    if (i >= NVG_ADDRESS_TABLE_ENTRIES || !len || len > MAX_BYTES_ARG) { nvg_cmd_fail(c, -1, "setBytes of %zu bytes at index %u", len, i); return -1; }
+    void *cpu; VkBuffer vb; uint64_t off; VkDeviceAddress va;
+    int r = nvg_cmd_upload(c, (uint32_t)len, 16, &cpu, &vb, &off, &va);
+    if (r) { nvg_cmd_fail(c, r, "upload memory for setBytes: %d", r); return -1; }
+    memcpy(cpu, data, len);
+    struct stage *st = &x->s[s];
+    st->buf[i] = NULL; st->off[i] = 0; st->addr[i] = va;
+    st->bytes_buf[i] = vb; st->bytes_off[i] = off;
+    st->table_dirty = 1;
+    return 0;
+}
+/* ---- draws -------------------------------------------------------------------------------------------------------------- */
+/* the stage's table and argument set, bound in the segment, and the uses of what the stage may touch */
+static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
+{
+    struct nvg_cmd *c = x->c;
+    struct nvg_device *d = c->d;
+    struct stage *st = &x->s[s];
+    int L = stage_layout[s];
+    int extra = nvg_cmd_args_bound(c, L);   /* textures, samplers ... that another package keeps for this stage */
+    if (st->table_dirty) {
+        void *cpu; VkBuffer buf; uint64_t off;
+        int r = nvg_cmd_upload(c, TABLE_BYTES, (uint32_t)d->ubo_align, &cpu, &buf, &off, NULL);
+        if (r) { nvg_cmd_fail(c, r, "upload memory for the address table: %d", r); return -1; }
+        memcpy(cpu, st->addr, sizeof st->addr);
+        if (buf != st->set_buffer) { st->set_buffer = buf; st->set = VK_NULL_HANDLE; }
+        st->dyn_off = (uint32_t)off;
+        st->table_dirty = 0; st->bind_dirty = 1;
+    }
+    if (extra) {
+        /* the packages' bindings may have changed since the last draw (they keep no version): a set of its own */
+        VkDescriptorSet set = nvg_cmd_args_set(c, L, st->set_buffer);
+        if (!set) return -1;
+        d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, x->r->layout, (uint32_t)s, 1, &set, 1, &st->dyn_off);
+        st->set = VK_NULL_HANDLE;   /* the next draw without extra bindings makes a plain one again */
+        st->bind_dirty = 0;
+        x->st.sets++;
+    } else {
+        if (!st->set) {
+            if (!(st->set = nvg_cmd_args_set(c, L, st->set_buffer))) return -1;
+            st->bind_dirty = 1;
+            x->st.sets++;
+        }
+        if (st->bind_dirty) {
+            d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, x->r->layout, (uint32_t)s, 1, &st->set, 1, &st->dyn_off);
+            st->bind_dirty = 0;
+        }
+    }
+    if (nvg_cmd_args_prepare(c, L, cb, x->r->layout, VK_PIPELINE_BIND_POINT_GRAPHICS)) return -1;
+    if (st->uses_dirty) {   /* what the stage's shader may touch through its table */
+        uint64_t stage_bit = s ? NVG_STAGE_FRAGMENT_SHADER : NVG_STAGE_VERTEX_SHADER;
+        for (uint32_t i = 0; i < NVG_ADDRESS_TABLE_ENTRIES; i++) {
+            if (!st->buf[i]) continue;
+            struct nvg_hz_use u = { st->buf[i]->rid, 0, 0, 0, 0, stage_bit, NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE, 0 };
+            if (use_add(x, &u)) goto oom;
+        }
+        st->uses_dirty = 0;
+    }
+    {   /* what the packages bound for the stage, and what the encoder declared (useResource/useHeap): every draw */
+        struct nvg_hz_use *u = nvg_cmd_uses(c);
+        int n = u ? nvg_cmd_args_uses(c, L, u, 0, NVG_CMD_USES) : -1;
+        if (n < 0) return -1;
+        for (int i = 0; i < n; i++) if (use_add(x, &u[i])) goto oom;
+    }
+    return 0;
+oom:
+    nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "render encoder uses");
+    return -1;
+}
+
+static void dynamic_state(struct rcmd *x, VkCommandBuffer cb)
+{
+    struct rdev *r = x->r;
+    /* Metal's clip space has y up: the viewport is flipped (negative height, Vulkan 1.1) so the image is Metal's */
+    VkViewport v = x->viewport;
+    v.y = x->viewport.y + x->viewport.height;
+    v.height = -x->viewport.height;
+    r->CmdSetViewport(cb, 0, 1, &v);
+    r->CmdSetScissor(cb, 0, 1, &x->scissor);
+    r->CmdSetCullMode(cb, (VkCullModeFlags)x->cull);
+    /* Metal's winding is the one seen in its y-up clip space, which the flipped viewport keeps on screen */
+    r->CmdSetFrontFace(cb, x->winding == NVG_WINDING_CLOCKWISE ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE);
+    int bias = x->bias != 0 || x->slope != 0 || x->bias_clamp != 0;
+    r->CmdSetDepthBiasEnable(cb, bias ? VK_TRUE : VK_FALSE);
+    if (bias) r->CmdSetDepthBias(cb, x->bias, x->bias_clamp, x->slope);
+    r->CmdSetBlendConstants(cb, x->blend);
+    const struct nvg_depth_stencil_desc *ds = &x->ds;
+    int dt = ds->depth_compare != 7 || ds->depth_write;
+    r->CmdSetDepthTestEnable(cb, dt ? VK_TRUE : VK_FALSE);
+    r->CmdSetDepthWriteEnable(cb, ds->depth_write ? VK_TRUE : VK_FALSE);
+    r->CmdSetDepthCompareOp(cb, (VkCompareOp)(ds->depth_compare & 7));
+    int stencil = ds->front_enabled || ds->back_enabled;
+    r->CmdSetStencilTestEnable(cb, stencil ? VK_TRUE : VK_FALSE);
+    const struct nvg_stencil_desc *f = &ds->front, *b = &ds->back;
+    struct nvg_stencil_desc def = { 7, 0, 0, 0, 0xff, 0xff };
+    if (!ds->front_enabled) f = &def;
+    if (!ds->back_enabled) b = &def;
+    r->CmdSetStencilOp(cb, VK_STENCIL_FACE_FRONT_BIT, (VkStencilOp)(f->stencil_fail & 7), (VkStencilOp)(f->pass & 7),
+                       (VkStencilOp)(f->depth_fail & 7), (VkCompareOp)(f->compare & 7));
+    r->CmdSetStencilOp(cb, VK_STENCIL_FACE_BACK_BIT, (VkStencilOp)(b->stencil_fail & 7), (VkStencilOp)(b->pass & 7),
+                       (VkStencilOp)(b->depth_fail & 7), (VkCompareOp)(b->compare & 7));
+    r->CmdSetStencilCompareMask(cb, VK_STENCIL_FACE_FRONT_BIT, f->read_mask);
+    r->CmdSetStencilCompareMask(cb, VK_STENCIL_FACE_BACK_BIT, b->read_mask);
+    r->CmdSetStencilWriteMask(cb, VK_STENCIL_FACE_FRONT_BIT, f->write_mask);
+    r->CmdSetStencilWriteMask(cb, VK_STENCIL_FACE_BACK_BIT, b->write_mask);
+    r->CmdSetStencilReference(cb, VK_STENCIL_FACE_FRONT_BIT, x->ref_front);
+    r->CmdSetStencilReference(cb, VK_STENCIL_FACE_BACK_BIT, x->ref_back);
+    x->dyn_dirty = 0;
+}
+
+static const VkPrimitiveTopology prim_topo[5] = { VK_PRIMITIVE_TOPOLOGY_POINT_LIST, VK_PRIMITIVE_TOPOLOGY_LINE_LIST,
+    VK_PRIMITIVE_TOPOLOGY_LINE_STRIP, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP };
+static const uint8_t prim_class[5] = { NVG_TOPO_POINT, NVG_TOPO_LINE, NVG_TOPO_LINE, NVG_TOPO_TRIANGLE, NVG_TOPO_TRIANGLE };
+
+VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t prim, const struct nvg_buffer *ib, uint64_t ib_off, uint32_t itype)
+{
+    struct rcmd *x = enc(c, "draw");
+    if (!x || c->error) return VK_NULL_HANDLE;
+    struct nvg_render_pipeline *p = x->pipe;
+    if (!p) { nvg_cmd_fail(c, -1, "draw with no render pipeline"); return VK_NULL_HANDLE; }
+    if (prim > NVG_PRIM_TRIANGLE_STRIP) { nvg_cmd_fail(c, -1, "draw with primitive type %u", prim); return VK_NULL_HANDLE; }
+    if (!x->pipe_checked) {   /* Metal's rule: the pipeline's attachment formats and sample count are the pass's */
+        for (uint32_t i = 0; i < 8; i++)
+            if (p->desc.color[i].pixel_format != x->pass_fmt[i]) {
+                nvg_cmd_fail(c, -1, "color attachment %u: the pipeline's pixel format %u is not the pass's %u", i, p->desc.color[i].pixel_format, x->pass_fmt[i]);
+                return VK_NULL_HANDLE;
+            }
+        if (p->desc.depth_format != x->pass_depth_fmt || p->desc.stencil_format != x->pass_stencil_fmt) {
+            nvg_cmd_fail(c, -1, "the pipeline's depth or stencil format (%u, %u) is not the pass's (%u, %u)", p->desc.depth_format,
+                         p->desc.stencil_format, x->pass_depth_fmt, x->pass_stencil_fmt);
+            return VK_NULL_HANDLE;
+        }
+        if ((uint32_t)p->samples != x->samples) { nvg_cmd_fail(c, -1, "the pipeline's sample count %u is not the pass's %u", (unsigned)p->samples, x->samples); return VK_NULL_HANDLE; }
+        x->pipe_checked = 1;
+    }
+    uint32_t cls = prim_class[prim];
+    if (p->desc.topology_class && p->desc.topology_class != cls) {
+        nvg_cmd_fail(c, -1, "primitive type %u is not of the pipeline's topology class %u", prim, p->desc.topology_class);
+        return VK_NULL_HANDLE;
+    }
+    char why[160];
+    VkPipeline vp;
+    VkResult res = variant(p, cls | x->fill << 2 | x->clip << 3, &vp, why, sizeof why);
+    if (res) { nvg_cmd_fail(c, res, "render pipeline variant: %s", why); return VK_NULL_HANDLE; }
+    VkCommandBuffer cb = segment(x);
+    if (!cb) return VK_NULL_HANDLE;
+    struct nvg_device *d = c->d;
+    struct rdev *r = x->r;
+    if (vp != x->bound) { d->vk.CmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, vp); x->bound = vp; }
+    if (x->dyn_dirty) dynamic_state(x, cb);
+    int er;
+    uint32_t restart = ib && (prim == NVG_PRIM_LINE_STRIP || prim == NVG_PRIM_TRIANGLE_STRIP);   /* Metal: always on for strips */
+    if (nvmtl_dc_topo(&x->dc, 1, prim_topo[prim], restart, &er)) r->CmdSetPrimitiveTopology(cb, prim_topo[prim]);
+    else x->st.binds_skipped++;
+    if (er) r->CmdSetPrimitiveRestartEnable(cb, restart ? VK_TRUE : VK_FALSE);
+    for (int s = 0; s < NSTAGES; s++) if (stage_bind(x, s, cb)) return VK_NULL_HANDLE;
+    /* vertex buffers the vertex descriptor reads: the vertex stage's [[buffer(n)]] */
+    struct stage *vs = &x->s[0];
+    for (uint32_t m = p->vb_mask; m; m &= m - 1) {
+        uint32_t b = (uint32_t)__builtin_ctz(m);
+        VkBuffer vb; uint64_t off;
+        if (vs->buf[b]) { vb = vs->buf[b]->buffer; off = vs->off[b]; }
+        else if (vs->bytes_buf[b]) {
+            vb = vs->bytes_buf[b]; off = vs->bytes_off[b];
+        } else { nvg_cmd_fail(c, -1, "the vertex descriptor reads buffer %u, which is not set", b); return VK_NULL_HANDLE; }
+        if (nvmtl_dc_vb(&x->dc, 1, b, (uint64_t)vb, off, 0)) r->CmdBindVertexBuffers(cb, b, 1, &vb, &off);
+        else x->st.binds_skipped++;
+        if (vs->buf[b]) {
+            struct nvg_hz_use u = { vs->buf[b]->rid, 0, 0, 0, 0, NVG_STAGE_VERTEX_INPUT, NVG_ACCESS_VERTEX_ATTRIBUTE_READ, 0 };
+            if (use_add(x, &u)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "render encoder uses"); return VK_NULL_HANDLE; }
+        }
+    }
+    if (ib) {
+        VkIndexType it = itype == NVG_INDEX_UINT32 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16;
+        if (nvmtl_dc_ib(&x->dc, 1, (uint64_t)ib->buffer, ib_off, it)) r->CmdBindIndexBuffer(cb, ib->buffer, ib_off, it);
+        else x->st.binds_skipped++;
+        struct nvg_hz_use u = { ib->rid, 0, 0, 0, 0, NVG_STAGE_VERTEX_INPUT, NVG_ACCESS_INDEX_READ, 0 };
+        if (use_add(x, &u)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "render encoder uses"); return VK_NULL_HANDLE; }
+    }
+    x->st.draws++;
+    return cb;
+}
+
+int nvg_render_draw(struct nvg_cmd *c, uint32_t prim, uint32_t start, uint32_t count, uint32_t instances, uint32_t base_instance)
+{
+    if (!count || !instances) return 0;   /* Metal draws nothing */
+    VkCommandBuffer cb = nvg_render_prepare_draw(c, prim, NULL, 0, 0);
+    if (!cb) return -1;
+    struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
+    x->r->CmdDraw(cb, count, instances, start, base_instance);
+    return 0;
+}
+
+int nvg_render_draw_indexed(struct nvg_cmd *c, uint32_t prim, uint32_t count, uint32_t itype, const struct nvg_buffer *ib,
+                            uint64_t ib_off, uint32_t instances, int32_t base_vertex, uint32_t base_instance)
+{
+    if (!ib) { nvg_cmd_fail(c, -1, "drawIndexedPrimitives with no index buffer"); return -1; }
+    if (itype > NVG_INDEX_UINT32) { nvg_cmd_fail(c, -1, "index type %u", itype); return -1; }
+    uint32_t isz = itype == NVG_INDEX_UINT32 ? 4 : 2;
+    if (ib_off % isz) { nvg_cmd_fail(c, -1, "index buffer offset %llu is not a multiple of %u", (unsigned long long)ib_off, isz); return -1; }
+    if (ib_off + (uint64_t)count * isz > ib->length) { nvg_cmd_fail(c, -1, "%u indices at offset %llu read past the index buffer", count, (unsigned long long)ib_off); return -1; }
+    if (!count || !instances) return 0;
+    VkCommandBuffer cb = nvg_render_prepare_draw(c, prim, ib, ib_off, itype);
+    if (!cb) return -1;
+    struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
+    x->r->CmdDrawIndexed(cb, count, instances, 0, base_vertex, base_instance);
+    return 0;
+}
+
+struct nvg_render_stats nvg_render_stats(struct nvg_cmd *c)
+{
+    struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
+    struct nvg_render_stats s = { 0 };
+    return x ? x->st : s;
+}

@@ -1,0 +1,203 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvg-core render (NVGMetal F2, package "render"): render pipelines, depth-stencil state, render passes and the render
+ * command encoder, in C, over the proprietary driver's Vulkan 1.3 (dynamic rendering, synchronization2, extended dynamic
+ * state). What MTLRenderPipelineState, MTLDepthStencilState and MTLRenderCommandEncoder of the frontal call.
+ *
+ *  - Pipelines: an MTLRenderPipelineDescriptor (vertex descriptor, color attachments with blending and write masks,
+ *    depth and stencil formats, sample count, alpha to coverage, rasterization enabled, input primitive topology) is
+ *    checked against Metal's rules and the device's, then built by the caller's callback (NVGMetal:
+ *    nvg_shader_render_pipeline, AIR -> NVVM -> S3; host tests: SPIR-V stand-ins) against the graphics layout. The
+ *    pipeline-state keys of the GLVC come with it (struct nvg_render_state, nvg_glvc_state.h). A pipeline has variants
+ *    for what Vulkan bakes and Metal sets on the encoder: the topology class (when Metal's is Unspecified), the fill mode
+ *    and the depth clip mode.
+ *  - Everything else Metal sets on the encoder is Vulkan 1.3 dynamic state: viewport (negative height: Metal's clip
+ *    space has y up, its framebuffer y down, as Vulkan's), scissor, cull mode, front face, depth bias, blend color,
+ *    stencil reference, the whole depth-stencil state (MTLDepthStencilState is plain data here), topology, primitive
+ *    restart (Metal: always on for strips, indexed draws).
+ *  - Graphics layout: the integrator's (nvg_device_graphics_layout): set 0 = vertex function, set 1 = fragment function
+ *    (air2nvvm's sets), each with every band of nvg_binding_abi.h and the address table at 640 (uniform buffer,
+ *    dynamic), set 2 the argument-buffer heap. Textures, samplers and the heap are bound by their packages through the
+ *    device's argument hooks; this package asks them at each draw, for both stages. Vertex attributes come through
+ *    Vulkan's vertex input: location = Metal attribute index (air2nvvm reads slot 19 + location), binding = the
+ *    [[buffer(n)]] index.
+ *  - Encoder: recorded into a secondary VkCommandBuffer per segment, so that the barriers for everything the encoder
+ *    uses (attachments, vertex, index and shader buffers, textures, what useResource names) are recorded before
+ *    vkCmdBeginRendering, as Metal tracks hazards per encoder. memoryBarrier ends a segment: the pass is ended, the
+ *    barriers recorded and the pass begun again with its attachments loaded (load actions apply to the first segment,
+ *    store and resolve actions to the last one).
+ *
+ * Optional features (dual-source blending, independent blending of different attachments, Lines fill, depth clamp,
+ * alpha to one, depth bias clamp, instance step rates other than 1) are used when the device has them
+ * (nvg_device_caps) and refused with a reason when it does not. Refused with a reason (never emulated): more than one
+ * viewport (not implemented yet), tessellation (patch step
+ * functions), visibility results (occlusion queries), separate depth and stencil textures (Vulkan needs one image),
+ * Memoryless attachments, programmable sample positions, vertex amplification above 1. */
+#ifndef NVG_RENDER_H
+#define NVG_RENDER_H
+#include <stddef.h>
+#include <stdint.h>
+#include <vulkan/vulkan_core.h>
+#include "nvg_device.h"
+#include "nvg_glvc_state.h"
+#include "nvg_render_fmt.h"
+
+struct nvg_texture;
+
+/* ---- Metal enumerations (Apple metal-cpp) ------------------------------------------------------------------------- */
+enum { NVG_PRIM_POINT = 0, NVG_PRIM_LINE = 1, NVG_PRIM_LINE_STRIP = 2, NVG_PRIM_TRIANGLE = 3, NVG_PRIM_TRIANGLE_STRIP = 4 };
+enum { NVG_TOPO_UNSPECIFIED = 0, NVG_TOPO_POINT = 1, NVG_TOPO_LINE = 2, NVG_TOPO_TRIANGLE = 3 };   /* MTLPrimitiveTopologyClass */
+enum { NVG_STEP_CONSTANT = 0, NVG_STEP_PER_VERTEX = 1, NVG_STEP_PER_INSTANCE = 2, NVG_STEP_PER_PATCH = 3,
+       NVG_STEP_PER_PATCH_CONTROL_POINT = 4 };                                                       /* MTLVertexStepFunction */
+enum { NVG_INDEX_UINT16 = 0, NVG_INDEX_UINT32 = 1 };                                                 /* MTLIndexType */
+enum { NVG_CULL_NONE = 0, NVG_CULL_FRONT = 1, NVG_CULL_BACK = 2 };                                   /* MTLCullMode */
+enum { NVG_WINDING_CLOCKWISE = 0, NVG_WINDING_COUNTER_CLOCKWISE = 1 };                               /* MTLWinding */
+enum { NVG_FILL_FILL = 0, NVG_FILL_LINES = 1 };                                                      /* MTLTriangleFillMode */
+enum { NVG_DEPTH_CLIP = 0, NVG_DEPTH_CLAMP = 1 };                                                     /* MTLDepthClipMode */
+enum { NVG_LOAD_DONT_CARE = 0, NVG_LOAD_LOAD = 1, NVG_LOAD_CLEAR = 2 };                               /* MTLLoadAction */
+enum { NVG_STORE_DONT_CARE = 0, NVG_STORE_STORE = 1, NVG_STORE_RESOLVE = 2, NVG_STORE_STORE_AND_RESOLVE = 3,
+       NVG_STORE_UNKNOWN = 4, NVG_STORE_CUSTOM_RESOLVE = 5 };                                        /* MTLStoreAction */
+enum { NVG_DEPTH_RESOLVE_SAMPLE0 = 0, NVG_DEPTH_RESOLVE_MIN = 1, NVG_DEPTH_RESOLVE_MAX = 2 };          /* MTLMultisampleDepthResolveFilter */
+enum { NVG_STENCIL_RESOLVE_SAMPLE0 = 0, NVG_STENCIL_RESOLVE_DEPTH_RESOLVED_SAMPLE = 1 };              /* MTLMultisampleStencilResolveFilter */
+enum { NVG_RENDER_STAGE_VERTEX = 1, NVG_RENDER_STAGE_FRAGMENT = 2 };                                 /* MTLRenderStages */
+/* MTLVertexFormat values are Apple's (1 UChar2 ... 55 FloatRGB9E5); MTLBlendFactor, MTLBlendOperation, MTLCompareFunction,
+ * MTLStencilOperation and MTLColorWriteMask too. */
+
+/* VkFormat of an MTLVertexFormat, VK_FORMAT_UNDEFINED for Invalid or an unknown value; *bytes its size */
+VkFormat nvg_vertex_format(uint32_t mtl_vertex_format, uint32_t *bytes);
+
+
+/* ---- graphics layout ------------------------------------------------------------------------------------------------ */
+#define NVG_RENDER_SET_VERTEX   0u
+#define NVG_RENDER_SET_FRAGMENT 1u
+#define NVG_RENDER_VERTEX_BUFFERS 31u
+/* The layout every render pipeline is built against: the integrator's nvg_device_graphics_layout (set 0 vertex, set 1
+ * fragment, set 2 the argument-buffer heap, 48 bytes of push), with its create infos for nvg_s3_layout_id. */
+VkPipelineLayout nvg_render_layout(struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS],
+                                   const VkPushConstantRange **push);
+
+/* ---- render pipelines --------------------------------------------------------------------------------------------- */
+struct nvg_render_color_desc {
+    uint32_t pixel_format;            /* MTLPixelFormat, 0 = no attachment */
+    uint32_t write_mask;              /* MTLColorWriteMask (red 8, green 4, blue 2, alpha 1) */
+    int blending;
+    uint32_t rgb_op, alpha_op, src_rgb, dst_rgb, src_alpha, dst_alpha;
+};
+struct nvg_vertex_attribute_desc { uint32_t format, offset, buffer_index; };   /* format 0: unused attribute */
+struct nvg_vertex_layout_desc { uint32_t stride, step_function, step_rate; };
+struct nvg_render_pipeline_desc {
+    struct nvg_render_color_desc color[8];
+    uint32_t depth_format, stencil_format;   /* MTLPixelFormat, 0 = none */
+    uint32_t samples;                        /* rasterSampleCount (0 = 1) */
+    int alpha_to_coverage, alpha_to_one;
+    int rasterization;                       /* rasterizationEnabled */
+    int has_fragment;                        /* a fragment function was given */
+    uint32_t topology_class;                 /* inputPrimitiveTopology */
+    int has_vertex_descriptor;
+    struct nvg_vertex_attribute_desc attr[31];
+    struct nvg_vertex_layout_desc layout[31];
+    int per_sample;                          /* the fragment runs per sample (from its reflection; 0 when unknown) */
+    uint32_t max_vertex_amplification;       /* 0 or 1 */
+};
+
+/* Builds one variant. ci is complete except its stages (stageCount 0): the callback adds the vertex and fragment
+ * stages (NVGMetal: nvg_shader_render_pipeline with rs) and creates the pipeline. Returns a VkResult; why (may be NULL)
+ * takes the callback's reason. */
+typedef VkResult (*nvg_render_build_fn)(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs,
+                                        VkPipeline *out, char *why, size_t why_len);
+
+struct nvg_render_pipeline;
+/* Checks the descriptor and builds the default variant now, so a pipeline Metal or the device refuses fails here.
+ * 0, or a VkResult (< 0) from the build, or -1 for a descriptor refused (why). The callback and ctx stay the caller's
+ * until nvg_render_pipeline_destroy. */
+int nvg_render_pipeline_create(struct nvg_device *d, const struct nvg_render_pipeline_desc *desc, nvg_render_build_fn build,
+                               void *ctx, struct nvg_render_pipeline **out, char *why, size_t why_len);
+/* pipelines are destroyed after the command buffers using them completed */
+void nvg_render_pipeline_destroy(struct nvg_device *d, struct nvg_render_pipeline *p);
+const struct nvg_render_state *nvg_render_pipeline_state(const struct nvg_render_pipeline *p);
+unsigned nvg_render_pipeline_variant_count(const struct nvg_render_pipeline *p);
+
+/* ---- depth-stencil state (plain data: Vulkan 1.3 sets all of it dynamically) --------------------------------------- */
+struct nvg_stencil_desc {
+    uint32_t compare;                         /* MTLCompareFunction */
+    uint32_t stencil_fail, depth_fail, pass;  /* MTLStencilOperation: stencilFailure, depthFailure, depthStencilPass */
+    uint32_t read_mask, write_mask;
+};
+struct nvg_depth_stencil_desc {
+    uint32_t depth_compare;                   /* MTLCompareFunction (Always and no write: no depth test) */
+    int depth_write;
+    int front_enabled, back_enabled;          /* frontFaceStencil / backFaceStencil given */
+    struct nvg_stencil_desc front, back;
+};
+/* Metal's defaults: Always, no write, no stencil (Always, Keep x3, masks 0xff) */
+void nvg_depth_stencil_default(struct nvg_depth_stencil_desc *ds);
+
+/* ---- render passes ---------------------------------------------------------------------------------------------------- */
+struct nvg_render_attachment {
+    struct nvg_texture *texture;              /* NULL: none */
+    uint32_t level, slice, depth_plane;
+    uint32_t load, store;                     /* NVG_LOAD_*, NVG_STORE_* */
+    struct nvg_texture *resolve;
+    uint32_t resolve_level, resolve_slice, resolve_depth_plane;
+    uint32_t resolve_filter;                  /* depth: NVG_DEPTH_RESOLVE_*, stencil: NVG_STENCIL_RESOLVE_* */
+    double clear[4];                          /* color; depth in clear[0] */
+    uint32_t clear_stencil;
+};
+struct nvg_render_pass_desc {
+    struct nvg_render_attachment color[8], depth, stencil;
+    uint32_t width, height;                   /* renderTargetWidth/Height: 0 = from the attachments */
+    uint32_t layers;                          /* renderTargetArrayLength: 0 = 1 */
+    uint32_t default_samples;                 /* defaultRasterSampleCount, for a pass without attachments */
+    int visibility_buffer;                    /* visibilityResultBuffer given (refused until occlusion queries exist) */
+};
+
+/* Begins a render encoder: checks the descriptor (why on failure; the command buffer is not failed: Metal returns nil
+ * from renderCommandEncoderWithDescriptor:). 0, -1 refused, or a VkResult. */
+int nvg_render_begin(struct nvg_cmd *c, const struct nvg_render_pass_desc *pass, char *why, size_t why_len);
+/* endEncoding: the last segment runs with the store and resolve actions */
+void nvg_render_end(struct nvg_cmd *c);
+/* memoryBarrierWithScope / memoryBarrierWithResources: ends the segment, so the next one's barriers order after it */
+void nvg_render_memory_barrier(struct nvg_cmd *c);
+/* setColorStoreAction:atIndex: (0-7), setDepthStoreAction: (8), setStencilStoreAction: (9): for an attachment begun
+ * with NVG_STORE_UNKNOWN (an Unknown still there at endEncoding stores) */
+#define NVG_RENDER_ATTACHMENT_DEPTH 8u
+#define NVG_RENDER_ATTACHMENT_STENCIL 9u
+void nvg_render_set_store_action(struct nvg_cmd *c, uint32_t attachment, uint32_t store);
+
+/* state */
+void nvg_render_set_pipeline(struct nvg_cmd *c, struct nvg_render_pipeline *p);
+void nvg_render_set_depth_stencil(struct nvg_cmd *c, const struct nvg_depth_stencil_desc *ds);   /* NULL: Metal's default */
+void nvg_render_set_viewport(struct nvg_cmd *c, double x, double y, double w, double h, double znear, double zfar);
+void nvg_render_set_scissor(struct nvg_cmd *c, uint32_t x, uint32_t y, uint32_t w, uint32_t h);
+void nvg_render_set_cull(struct nvg_cmd *c, uint32_t mode);
+void nvg_render_set_winding(struct nvg_cmd *c, uint32_t winding);
+void nvg_render_set_fill(struct nvg_cmd *c, uint32_t mode);
+void nvg_render_set_depth_clip(struct nvg_cmd *c, uint32_t mode);
+void nvg_render_set_depth_bias(struct nvg_cmd *c, float bias, float slope, float clamp);
+void nvg_render_set_blend_color(struct nvg_cmd *c, float r, float g, float b, float a);
+void nvg_render_set_stencil_ref(struct nvg_cmd *c, uint32_t front, uint32_t back);
+/* per stage (NVG_RENDER_STAGE_VERTEX or _FRAGMENT): [[buffer(n)]], also a vertex buffer binding n when the pipeline's
+ * vertex descriptor reads buffer n */
+void nvg_render_set_buffer(struct nvg_cmd *c, uint32_t stage, uint32_t index, const struct nvg_buffer *b, uint64_t offset);
+void nvg_render_set_offset(struct nvg_cmd *c, uint32_t stage, uint32_t index, uint64_t offset);
+int nvg_render_set_bytes(struct nvg_cmd *c, uint32_t stage, uint32_t index, const void *data, size_t len);
+/* Textures and samplers of a stage are the textures package's (it binds them through the device's argument hooks,
+ * nvg_device_internal.h); every draw asks the hooks of both stages for their writes, uses and set 2. */
+/* useResource:usage:stages: (argument buffers' resources): the uses join the current segment's barrier point */
+int nvg_render_use(struct nvg_cmd *c, const struct nvg_hz_use *u, size_t n);
+
+/* draws: -1 when refused or after an error recorded in the command buffer (nvg_cmd_error) */
+int nvg_render_draw(struct nvg_cmd *c, uint32_t primitive, uint32_t vertex_start, uint32_t vertex_count,
+                    uint32_t instance_count, uint32_t base_instance);
+int nvg_render_draw_indexed(struct nvg_cmd *c, uint32_t primitive, uint32_t index_count, uint32_t index_type,
+                            const struct nvg_buffer *index_buffer, uint64_t index_offset, uint32_t instance_count,
+                            int32_t base_vertex, uint32_t base_instance);
+/* For the indirect draws of the arguments package: everything a draw binds (pipeline, state, tables, vertex and index
+ * buffers, their uses), then the secondary command buffer to record the draw into; VK_NULL_HANDLE after nvg_cmd_fail.
+ * index_buffer NULL for a non-indexed draw. */
+VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t primitive, const struct nvg_buffer *index_buffer,
+                                        uint64_t index_offset, uint32_t index_type);
+
+/* the render package's statistics for tests: segments begun, argument sets made, draws, bindings not recorded again */
+struct nvg_render_stats { uint64_t segments, sets, draws, binds_skipped; };
+struct nvg_render_stats nvg_render_stats(struct nvg_cmd *c);
+#endif
