@@ -3,26 +3,34 @@
  * and NVGA's own code only.
  *
  * The copy path's checks and pixel rules (nvga_fam_pixconv.h). Integer arithmetic only (the kext has no FPU state to
- * use), byte loads and stores in little-endian order (no alignment is assumed of either mapping), no libc.
+ * use), 32-bit loads and stores at any alignment (none is assumed of either mapping), no libc.
  */
 #include "nvga_fam_pixconv.h"
 
+/* The kext is x86_64 only, and the host tests run on x86_64: little-endian, and a 32-bit access at any byte address
+ * is one instruction. __builtin_memcpy of a constant 4 or 2 bytes is that one load or store, also under
+ * -ffreestanding -fno-builtin (the kernel's flags), and is defined at any alignment. */
+#if !defined(__BYTE_ORDER__) || __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
+#error "nvga_fam_pixconv.c reads and writes little-endian words in host order"
+#endif
+
 static inline uint32_t ld32(const uint8_t *p)
 {
-    return (uint32_t) p[0] | (uint32_t) p[1] << 8 | (uint32_t) p[2] << 16 | (uint32_t) p[3] << 24;
+    uint32_t v;
+    __builtin_memcpy(&v, p, sizeof v);
+    return v;
 }
 
 static inline uint16_t ld16(const uint8_t *p)
 {
-    return (uint16_t) ((uint32_t) p[0] | (uint32_t) p[1] << 8);
+    uint16_t v;
+    __builtin_memcpy(&v, p, sizeof v);
+    return v;
 }
 
 static inline void st32(uint8_t *p, uint32_t v)
 {
-    p[0] = (uint8_t) v;
-    p[1] = (uint8_t) (v >> 8);
-    p[2] = (uint8_t) (v >> 16);
-    p[3] = (uint8_t) (v >> 24);
+    __builtin_memcpy(p, &v, sizeof v);
 }
 
 uint32_t nvga_px_bpp(uint32_t fourcc)
@@ -106,41 +114,61 @@ uint32_t nvga_px_unorm8_to_10(uint32_t c)
     return (c << 2) | (c >> 6);
 }
 
+static inline uint32_t pack30(uint32_t r, uint32_t g, uint32_t b)
+{
+    return 0xc0000000u | b << 20 | g << 10 | r;
+}
+
+/* 'BGRA': as it is for X8R8G8B8, alpha byte included; each channel replicated to 10 bits for the 30-bit scan-out */
+static inline uint32_t from_bgra(uint32_t w, int bits30)
+{
+    if (!bits30)
+        return w;
+    return pack30(nvga_px_unorm8_to_10((w >> 16) & 0xff), nvga_px_unorm8_to_10((w >> 8) & 0xff),
+                  nvga_px_unorm8_to_10(w & 0xff));
+}
+
+/* 'l10r': the 8 high bits of each channel, opaque; or R and B change places for the 30-bit scan-out */
+static inline uint32_t from_l10r(uint32_t w, int bits30)
+{
+    const uint32_t r = (w >> 20) & 0x3ff, g = (w >> 10) & 0x3ff, b = w & 0x3ff;
+    if (!bits30)
+        return 0xff000000u | (r >> 2) << 16 | (g >> 2) << 8 | (b >> 2);
+    return pack30(r, g, b);
+}
+
+/* 'RGhA': each channel to unorm10, then to 8 bits for X8R8G8B8, opaque; alpha (src + 6) is not shown */
+static inline uint32_t from_rgha(const uint8_t *src, int bits30)
+{
+    const uint32_t r = nvga_px_half_to_unorm10(ld16(src));
+    const uint32_t g = nvga_px_half_to_unorm10(ld16(src + 2));
+    const uint32_t b = nvga_px_half_to_unorm10(ld16(src + 4));
+    if (!bits30)
+        return 0xff000000u | nvga_px_unorm10_to_8(r) << 16 | nvga_px_unorm10_to_8(g) << 8 | nvga_px_unorm10_to_8(b);
+    return pack30(r, g, b);
+}
+
 uint32_t nvga_px_pixel(uint32_t fourcc, const uint8_t *src, int bits30)
 {
-    uint32_t r, g, b;   /* 10-bit channels for the 30-bit scan-out, 8-bit ones for X8R8G8B8 */
     switch (fourcc) {
-    case NVGA_FOURCC_BGRA: {
-        const uint32_t w = ld32(src);
-        if (!bits30)
-            return w;                                               /* as it is, alpha byte included */
-        b = nvga_px_unorm8_to_10(w & 0xff);
-        g = nvga_px_unorm8_to_10((w >> 8) & 0xff);
-        r = nvga_px_unorm8_to_10((w >> 16) & 0xff);
-        break;
-    }
-    case NVGA_FOURCC_L10R: {
-        const uint32_t w = ld32(src);
-        b = w & 0x3ff;
-        g = (w >> 10) & 0x3ff;
-        r = (w >> 20) & 0x3ff;
-        if (!bits30)
-            return 0xff000000u | (r >> 2) << 16 | (g >> 2) << 8 | (b >> 2);   /* the 8 high bits of each */
-        break;                                                              /* R and B change places */
-    }
+    case NVGA_FOURCC_BGRA:
+        return from_bgra(ld32(src), bits30 != 0);
+    case NVGA_FOURCC_L10R:
+        return from_l10r(ld32(src), bits30 != 0);
     case NVGA_FOURCC_RGHA:
-        r = nvga_px_half_to_unorm10(ld16(src));
-        g = nvga_px_half_to_unorm10(ld16(src + 2));
-        b = nvga_px_half_to_unorm10(ld16(src + 4));                         /* alpha (src + 6) is not shown */
-        if (!bits30)
-            return 0xff000000u | nvga_px_unorm10_to_8(r) << 16 | nvga_px_unorm10_to_8(g) << 8 |
-                   nvga_px_unorm10_to_8(b);
-        break;
+        return from_rgha(src, bits30 != 0);
     default:
         return 0;
     }
-    return 0xc0000000u | b << 20 | g << 10 | r;
 }
+
+/* One loop per format and layout, so that the choice is made once per frame, not per pixel. */
+#define NVGA_PX_ROWS(expr, bpp) \
+    for (uint32_t y = 0; y < h; y++, s += src->pitch, d += so->pitch) \
+        for (uint32_t x = 0; x < w; x++) { \
+            const uint8_t *p = s + (uint64_t) (bpp) * x; \
+            st32(d + 4 * (uint64_t) x, (expr)); \
+        }
 
 uint32_t nvga_px_convert(const struct nvga_px_source *src, const struct nvga_px_scanout *so)
 {
@@ -154,18 +182,28 @@ uint32_t nvga_px_convert(const struct nvga_px_source *src, const struct nvga_px_
         return NVGA_IOR_BAD_ARGUMENT;
     if (src->pitch < (uint64_t) bpp * w || so->pitch < 4ull * w)   /* the second is step 12 */
         return NVGA_IOR_BAD_ARGUMENT;
-    const int bits30 = so->bits30 != 0;
     const uint8_t *s = (const uint8_t *) src->base;
     uint8_t *d = (uint8_t *) so->kva;
-    if (src->fourcc == NVGA_FOURCC_BGRA && !bits30) {
-        for (uint32_t y = 0; y < h; y++, s += src->pitch, d += so->pitch)   /* the word as it is */
-            for (uint32_t x = 0; x < 4 * w; x++)
-                d[x] = s[x];
-        return NVGA_IOR_SUCCESS;
+    switch (src->fourcc) {
+    case NVGA_FOURCC_BGRA:
+        if (so->bits30)
+            NVGA_PX_ROWS(from_bgra(ld32(p), 1), 4)
+        else
+            NVGA_PX_ROWS(ld32(p), 4)
+        break;
+    case NVGA_FOURCC_L10R:
+        if (so->bits30)
+            NVGA_PX_ROWS(from_l10r(ld32(p), 1), 4)
+        else
+            NVGA_PX_ROWS(from_l10r(ld32(p), 0), 4)
+        break;
+    default:   /* NVGA_FOURCC_RGHA */
+        if (so->bits30)
+            NVGA_PX_ROWS(from_rgha(p, 1), 8)
+        else
+            NVGA_PX_ROWS(from_rgha(p, 0), 8)
+        break;
     }
-    for (uint32_t y = 0; y < h; y++, s += src->pitch, d += so->pitch)
-        for (uint32_t x = 0; x < w; x++)
-            st32(d + 4 * (uint64_t) x, nvga_px_pixel(src->fourcc, s + (uint64_t) bpp * x, bits30));
     return NVGA_IOR_SUCCESS;
 }
 
