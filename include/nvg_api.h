@@ -46,7 +46,7 @@ typedef struct nvg_module nvg_module;
 enum nvg_struct_type {
     NVG_STRUCT_RUNTIME_OPEN_INFO = 1, NVG_STRUCT_VK_ENTRY = 2, NVG_STRUCT_IDENTITY = 3, NVG_STRUCT_CAPS = 4,
     NVG_STRUCT_SHADER_BLOB = 5, NVG_STRUCT_SHADER_STAGE = 6, NVG_STRUCT_MEM_TOKEN = 7, NVG_STRUCT_SURFACE_IMPORT = 8,
-    NVG_STRUCT_HEALTH = 9, NVG_STRUCT_TELEMETRY = 10
+    NVG_STRUCT_HEALTH = 9, NVG_STRUCT_TELEMETRY = 10, NVG_STRUCT_COMPILER_ENTRY = 11
 };
 typedef struct nvg_header { uint32_t type, size; } nvg_header;
 
@@ -99,6 +99,16 @@ const char *nvg_runtime_error(const nvg_runtime *rt);
 nvg_result nvg_runtime_vk(nvg_runtime *rt, nvg_vk_entry *out);
 nvg_result nvg_runtime_identity(nvg_runtime *rt, nvg_identity *out);
 nvg_result nvg_runtime_caps(nvg_runtime *rt, nvg_caps *out);
+
+/* NVIDIA's own shader compiler, from the runtime's ELF closure, for AIR -> NVVM -> S3 in the caller's process
+ * (native/inproc/nvg_s3_compile.h): exactly the two entry points nvg_s3_compiler_create takes, typed, never a generic
+ * symbol lookup. NVG_E_UNSUPPORTED when the facade does not export them (an older facade). */
+typedef struct nvg_compiler_entry {
+    nvg_header h;
+    void *(*glv_lookup)(const char *name);                                       /* glvkspirv __nvvm_p9Q27wN5qg */
+    int (*compiler_interface)(uint64_t id, const uint64_t *version, void **iface); /* gpucomp nvGetCompilerInterface */
+} nvg_compiler_entry;
+nvg_result nvg_runtime_compiler(nvg_runtime *rt, nvg_compiler_entry *out);
 
 /* ---- 4.2 shaders (design §5): AIR -> NVVM into NVIDIA's compiler -------------------------------------------------- */
 enum nvg_shader_stage { NVG_STAGE_VERTEX = 0, NVG_STAGE_FRAGMENT = 1, NVG_STAGE_COMPUTE = 2, NVG_STAGE_OBJECT = 3,
