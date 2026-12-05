@@ -1,0 +1,12 @@
+# NVGMetal D7: the claims a K1 validation install answers YES in every process (WindowServer included) through
+# Contents/Resources/probe-claims.txt, logged "NOT validated" (NVGMTLCaps.m). Set by P6 (metal/core/README-caps.md
+# "Validation on the RTX"): until FAMILY_MAC2 is ON, F3/F4 boots need WindowServer to see Mac2/Common.
+# make_bundle.sh --validation copies the ids (one per line, no comments) and refuses an id the claim table does not
+# have, or one that is off. A normal install never carries this file.
+FAMILY_COMMON1
+FAMILY_COMMON2
+ICB
+ICB_GPU
+FAMILY_COMMON3
+BC
+FAMILY_MAC2

@@ -19,6 +19,10 @@
 
 NVGB_FACADE="libnvg_vulkan.dylib libnvg_abi.dylib libnvg_tls.dylib"   # required next to NVGMetal
 NVGB_FACADE_OPTIONAL="libnvg_nvml.dylib"
+# metal/frontal/compute-layout and graphics-layout (build_macos.sh copies them into Resources)
+NVGB_LAYOUTS="compute-layout/rules.txt compute-layout/layout.txt graphics-layout/rules.txt graphics-layout/vertex.txt graphics-layout/fragment.txt"
+# what a validation install adds (make_bundle.sh --validation), and where its ids come from
+nvgb_variant() { [ -f "$1/Contents/Resources/probe-claims.txt" ] && echo "validation ($(tr '\n' ' ' < "$1/Contents/Resources/probe-claims.txt" | sed 's/ $//'))" || echo normal; }
 
 nvgb_sha() { shasum -a 256 "$1" | awk '{print $1}'; }
 
@@ -59,8 +63,13 @@ nvgb_verify() {
   local priv
   priv=$( { find "$B" -type f ! -perm -004 -print; find "$B" -type d ! -perm -005 -print; find "$B" -perm -002 -print; } | head -5)
   [ -z "$priv" ] || bad "not readable by every process, or writable by others: $(echo "$priv" | tr '\n' ' ')"
-  # 3. the frontal, the facade and the closure manifest
+  # 3. the frontal, the facade and the closure manifest; the layouts without which it refuses compute and render
   [ -f "$M/NVGMetal" ] || bad "no Contents/MacOS/NVGMetal"
+  for f in $NVGB_LAYOUTS; do [ -s "$B/Contents/Resources/$f" ] || bad "no Contents/Resources/$f"; done
+  # 3b. a validation install's probe claims: ids only (NVGMTLCaps.m reads every word as an id)
+  if [ -e "$B/Contents/Resources/probe-claims.txt" ]; then
+    grep -qvE '^[A-Z0-9_]+$' "$B/Contents/Resources/probe-claims.txt" && bad "Resources/probe-claims.txt: a line that is not a claim id"
+  fi
   for f in $NVGB_FACADE; do [ -f "$M/$f" ] || bad "no Contents/MacOS/$f"; done
   local closure drv
   closure=$(ls "$M"/nvg-closure-*.manifest 2>/dev/null | head -1)
