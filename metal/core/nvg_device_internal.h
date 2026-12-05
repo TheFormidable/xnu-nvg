@@ -100,6 +100,7 @@ struct chunk {
     VkDeviceAddress address;
     VkDescriptorSet set;
     uint32_t used;
+    int nulls;                     /* set's texture, sampler and storage bindings hold the null descriptors */
     struct chunk *next;
 };
 
@@ -155,6 +156,11 @@ struct nvg_device {
     VkPushConstantRange push, gpush;
     VkDescriptorPool *free_dpools; size_t nfree_dpools, capfree_dpools;   /* reset pools for nvg_cmd_args_set */
     struct nvg_args_hook args_hook[NVG_EXT_SLOTS];
+    /* the heap's index-0 placeholders (NVG_HEAP_NULL_INDEX), once package "argumentos" has written them (under mu):
+     * every argument set gets them in the bindings nothing is bound to, so a nil [[texture(n)]] / [[sampler(n)]] is a
+     * valid null descriptor and is_null_texture compares its handle with heap entry 0 */
+    VkImageView null_view;
+    VkSampler null_sampler;
     int (*commit_hook[NVG_EXT_SLOTS])(struct nvg_cmd *);   /* nvg_dev_commit_hook */
     /* the packages' own per-device state (nvg_dev_ext_set): destroyed with the device, after the GPU is idle and every
      * deferred release ran */
