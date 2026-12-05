@@ -97,6 +97,26 @@ resto del bloque llega a NVGRM, que lo rechaza con su propio código (prueba de 
 `XnuNvgRMT::start` exige `XnuNvgRM` como proveedor. Hasta que NVGRM añada §8.1, cada apertura RMT devuelve lo que
 responda la llamada (`kIOReturnUnsupported` de la cadena de proveedores), nunca un éxito falso.
 
+### 3.1 0.6.0: la puerta para procesos con sandbox (`NVGARMTClient`)
+
+El 19.º K1 mostró `Sandbox: NotificationCenter deny(1) iokit-open-user-client XnuNvgRMT`. Los perfiles de sandbox
+admiten los user clients de la familia IOAccel y sus subclases (NVGADevice y NVGASharedUserClient pasan), pero no
+XnuNvgRMT. El sandbox mira la clase del cliente que se devuelve, así que no basta con devolver el XnuNvgRMT a través de
+NVGA. Desde 0.6.0, una apertura RMT de NVGAccelerator (`NVGA_UC_RMT_KIND(k)`: 0x4e470100 es control y 0x4e470101 es
+GPU) funciona así:
+
+1. El XnuNvgRMT real se crea con `nvgRmNewClient` y queda bajo un portador, igual que antes (§3).
+2. El que abre recibe un `NVGARMTClient`, que es un `IOAccelSharedUserClient2` solo por clase. No crea ni usa estado
+   de la familia: start, stop, free y la terminación van a los de IOUserClient, y `connectClient` y
+   `getTargetAndMethodForIndex` se rechazan.
+3. `externalMethod` se reenvía tal cual al XnuNvgRMT. Sus selectores solo llevan escalares: caps, rm, index (el
+   índice RMT del cliente interno) y map/unmap, que mapean en la task que creó el cliente, es decir, la del que abre.
+   `clientClose` cierra el cliente interno una vez y termina el frontal. `free` cierra lo que quede abierto.
+
+El RM es el mismo, solo cambia la puerta: no se traduce ni se responde nada en NVGA. Hace falta un NVGRM con #100
+(`nvgRmNewClient`). Sin él la apertura devuelve lo que responda NVGRM (Unsupported), ioreg `nvga-rmc-rm` dice "sin
+nvgRmNewClient" y el arranque no cambia. El build comprueba la vtable del frontal (`check-rmt.txt`).
+
 ## 4. Contextos y ranuras NOT_YET (spec 03 §8, D-A10)
 
 | Ranura | Antes | Ahora | Por qué |

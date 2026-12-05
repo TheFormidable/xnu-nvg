@@ -371,6 +371,7 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
     NVGMTLDevice *_device;
     struct nvg_cq *_cq;
     NSString *_label;
+    unsigned int _gpuPriority, _bgGpuPriority;
 }
 @synthesize label = _label;
 - (instancetype)initWithDevice:(NVGMTLDevice *)device maxCommandBufferCount:(NSUInteger)n
@@ -401,4 +402,11 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
     return cb;
 }
 - (void)insertDebugCaptureBoundary {}
+/* MTLCommandQueueSPI priorities (RenderBox: RB::Device::command_queue reads both right after newCommandQueue; 21st K1
+ * crashed SecurityAgent on the missing selector). The NVGA command path has no priority bands
+ * (supportPriorityBand = NO): the value a caller sets is kept and returned, and changes no scheduling. */
+- (unsigned int)getGPUPriority { return _gpuPriority; }
+- (void)setGPUPriority:(unsigned int)p { _gpuPriority = p; }
+- (unsigned int)getBackgroundGPUPriority { return _bgGpuPriority; }
+- (void)setBackgroundGPUPriority:(unsigned int)p { _bgGpuPriority = p; }
 @end

@@ -36,3 +36,6 @@ $CC $SAN -o "$O/test_conformance" "${objs[@]}" "$O/nvxnu_kpi_host.o" -lpthread
 # K-UVM U3: the XnuNvgUVM connection contract (no NVIDIA header, no GPU)
 $CC $SAN -std=c11 -Wall -Wextra -Werror -I "$X/include" "$X/src/nvxnu_uvm_conn.c" "$X/host/test_uvm_conn.c" -o "$O/test_uvm_conn"
 "$O/test_uvm_conn"
+# NVGA A8 §8.1: XnuNvgRM's "nvgRmNewClient" decision (no NVIDIA header, no IOKit)
+$CC $SAN -std=c11 -Wall -Wextra -Werror -I "$X/include" "$X/src/nvxnu_rmt_new.c" "$X/host/test_rmt_new.c" -o "$O/test_rmt_new"
+"$O/test_rmt_new"

@@ -34,6 +34,8 @@ extern int nvxnu_host_files_live;
 extern char nvxnu_host_last_crumb[96];
 extern int nvxnu_host_mem_live, nvxnu_host_maps_live, nvxnu_host_wired_live, nvxnu_host_dma_live;
 extern int nvxnu_host_mem_last_contig, nvxnu_host_mem_last_cache, nvxnu_host_mem_fail_after;
+extern int nvxnu_host_mem_phys_calls;
+extern unsigned long long nvxnu_host_mem_run_pages;
 extern unsigned long long nvxnu_host_mem_last_mask, nvxnu_host_mem_last_align, nvxnu_host_dma_offset;
 NvBool NV_API_CALL rm_disable_iomap_wc(void) { return NV_FALSE; }  /* test-only: the RM's answer (osapi.c) */
 
@@ -847,7 +849,7 @@ int main(void)
               nvxnu_host_mem_last_mask == 0xffffffffull && nvxnu_host_mem_last_align == 16384, "contiguous chunk");
         k = nv_alloc_kernel_mapping(&mg.nv, at, 0, 16, 3 * 4096 - 16, &kp);
         CHECK(k != NULL && kp == NULL && (NvU64)(NvUPtr)k == pte[0] + 16, "the layer's own mapping is reused");
-        CHECK(k[0] == 0 && k[3 * 4096 - 17] == 0, "zeroed when asked");
+        CHECK(k[0] == 0 && k[3 * 4096 - 17] == 0, "zeroed when asked (by the KPI)");
         CHECK(nv_alloc_kernel_mapping(&mg.nv, at, 2, 0, 8192, &kp) == NULL, "past the end");
         EXPECT(nv_get_num_phys_pages(at, &n), NV_OK);
         CHECK(n == 3, "page count");
@@ -864,10 +866,21 @@ int main(void)
         /* discontiguous 4 KiB pages: one chunk, per-page addresses; wider device: no mask */
         nv_set_dma_address_size(&mg.nv, 47);
         CHECK(mg.dma_dev.addressable_range.limit == 0x7fffffffffffull, "DMA window from the RM's width");
+        /* D-K40: one physical lookup per contiguous run; runs of 3 pages, 1 MiB apart */
+        nvxnu_host_mem_run_pages = 3;
+        nvxnu_host_mem_phys_calls = 0;
+        EXPECT(nv_alloc_pages(&mg.nv, 8, 4096, NV_FALSE, NV_MEMORY_UNCACHED, NV_TRUE, NV_FALSE, 0, pte, &at), NV_OK);
+        CHECK(nvxnu_host_mem_phys_calls == 3 &&
+              pte[1] == pte[0] + 4096 && pte[2] == pte[0] + 2 * 4096 && pte[3] == pte[0] + 3 * 4096 + (1ull << 20) &&
+              pte[5] == pte[3] + 2 * 4096 && pte[6] == pte[0] + 6 * 4096 + (2ull << 20) && pte[7] == pte[6] + 4096,
+              "physical runs: one lookup each, every page's address");
+        EXPECT(nv_free_pages(&mg.nv, 8, NV_FALSE, NV_MEMORY_UNCACHED, at), NV_OK);
+        nvxnu_host_mem_run_pages = 0;
+        nvxnu_host_mem_phys_calls = 0;
         EXPECT(nv_alloc_pages(&mg.nv, 4, 4096, NV_FALSE, NV_MEMORY_CACHED, NV_FALSE, NV_FALSE, 0, pte, &at), NV_OK);
         CHECK(nvxnu_host_mem_live == 1 && nvxnu_host_mem_last_contig == 0 && nvxnu_host_mem_last_mask == ~0ull,
               "one discontiguous chunk, any address");
-        CHECK(pte[3] == pte[0] + 3 * 4096, "per-page physical addresses");
+        CHECK(pte[3] == pte[0] + 3 * 4096 && nvxnu_host_mem_phys_calls == 1, "per-page physical addresses, one lookup");
         /* 64 KiB pages: one contiguous chunk per page */
         EXPECT(nv_alloc_pages(&mg.nv, 40, 65536, NV_FALSE, NV_MEMORY_UNCACHED, NV_FALSE, NV_FALSE, -1, va, &at2) == NV_OK
                ? NV_OK : NV_ERR_GENERIC, NV_OK);

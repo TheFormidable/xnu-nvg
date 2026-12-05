@@ -18,7 +18,11 @@ enum nvg_texture_type {   /* MTLTextureType */
     NVG_TEX_CUBE_ARRAY = 6, NVG_TEX_3D = 7, NVG_TEX_2D_MS_ARRAY = 8, NVG_TEX_BUFFER = 9
 };
 enum {                    /* MTLTextureUsage bits */
-    NVG_TEX_USAGE_READ = 1, NVG_TEX_USAGE_WRITE = 2, NVG_TEX_USAGE_RENDER_TARGET = 4, NVG_TEX_USAGE_PIXEL_FORMAT_VIEW = 16
+    NVG_TEX_USAGE_READ = 1, NVG_TEX_USAGE_WRITE = 2, NVG_TEX_USAGE_RENDER_TARGET = 4, NVG_TEX_USAGE_PIXEL_FORMAT_VIEW = 16,
+    /* not Metal's: a linear texture may be block-compressed (newTextureWithBytesNoCopy, images handed over as they
+     * are); Metal's buffer textures (newTextureWithDescriptor:offset:bytesPerRow:) stay uncompressed. The frontal
+     * never passes this bit from an app's descriptor. */
+    NVG_TEX_USAGE_LINEAR_BLOCKS = (int)0x80000000u
 };
 
 struct nvg_texture_desc {

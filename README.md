@@ -6,7 +6,7 @@ macOS a través de una capa XNU propia y de un runtime ELF/glibc propio, con Met
 compilador de NVIDIA. El objetivo es el máximo rendimiento en juegos con el driver propietario y sin depender de
 NullMoth.
 
-**Estado de `main`: [docs/ESTADO-MAIN.md](docs/ESTADO-MAIN.md).** Ese documento dice qué está aquí, qué se validó en
+**Estado de `main`: [docs/ESTADO-MAIN.md](docs/ESTADO-MAIN.md).** Plan para ver el escritorio acelerado en el monitor: [docs/PLAN-ESCRITORIO.md](docs/PLAN-ESCRITORIO.md). Ese documento dice qué está aquí, qué se validó en
 la tarjeta, cómo se activa cada pieza y qué quedó fuera y por qué. El historial de stages 0.1–144 está en
 [docs/HISTORIAL-STAGES.md](docs/HISTORIAL-STAGES.md).
 

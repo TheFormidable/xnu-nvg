@@ -265,12 +265,12 @@ static id<MTLRenderPipelineState> make_with_reflection(NVGMTLDevice *device, MTL
 
 @implementation NVGMTLDevice (RenderPipelines)
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d error:(NSError **)error
-{
+{ if (error) *error = nil;
     return make_render(self, d, MTLPipelineOptionNone, error);
 }
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
                                                         reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error
-{
+{ if (error) *error = nil;
     MTLRenderPipelineReflection *r = nil;
     id<MTLRenderPipelineState> p = make_with_reflection(self, d, options, reflection ? &r : NULL, error);
     if (reflection) *reflection = r;
@@ -298,7 +298,7 @@ static id<MTLRenderPipelineState> make_with_reflection(NVGMTLDevice *device, MTL
 }
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithTileDescriptor:(MTLTileRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
                                                             reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error
-{
+{ if (error) *error = nil;
     (void)options;
     if (reflection) *reflection = nil;
     if (error) *error = pipe_error(d.label, @"tile pipelines: tile memory is not supported");
@@ -306,7 +306,7 @@ static id<MTLRenderPipelineState> make_with_reflection(NVGMTLDevice *device, MTL
 }
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithMeshDescriptor:(MTLMeshRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
                                                             reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error
-{
+{ if (error) *error = nil;
     (void)options;
     if (reflection) *reflection = nil;
     if (error) *error = pipe_error(d.label, @"mesh render pipelines are not supported yet");

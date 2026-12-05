@@ -1,4 +1,4 @@
-/* COPY of kernel/nvgfb/include/nvgfb_export.h, branch claude/nvgfb-export2 at 55debb5 (PR #52), unchanged below this
+/* COPY of kernel/nvgfb/include/nvgfb_export.h, branch claude/nvgfb-flip-cancel at 9fbc31f (PR #142), unchanged below this
  * comment. NVGAccelerator does not link against NVGFramebuffer: it asks the IOFramebuffer for the table
  * (NVGFB_EXPORT_PTRS_FN). Keep it byte-identical to the original; once both are in one tree, include the original. */
 /*
@@ -19,6 +19,7 @@
 #define NVGFB_EXPORT_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -47,6 +48,16 @@ typedef void (*nvgfb_export_done_fn)(void *ctx, uint32_t head, uint64_t vblank_n
 int nvgfb_flip(uint32_t head, struct NvKmsKapiMemory *mem, uint32_t width, uint32_t height, uint32_t pitch,
                uint32_t format, uint32_t layout, struct NvKmsKapiSemaphoreSurface *sem, uint64_t sem_index,
                uint64_t value, nvgfb_export_done_fn done, void *ctx);
+
+/*
+ * Stop waiting for the producer of the pending flip on head (K1 boot 15: a flip that never reported done). The
+ * producer callback is unregistered and the display semaphore released, so the display latches the surface it
+ * already has at the next vblank: unfinished pixels at worst, never freed memory. done() follows with status
+ * NVGFB_DONE_CANCELLED (-2) when it latches. If nothing witnesses the latch within 120 vblanks, the flip is dropped
+ * with done(-1) and its memory stays busy for nvgfb_forget until another flip (a return home) latches. 0 also when
+ * nothing is pending; NVGFB_ERR_ARGS for another head. Then flip(head, NULL, ...) to go home.
+ */
+int nvgfb_cancel(uint32_t head);
 
 /* mem == NULL: stop presenting. The head flips back to the framebuffer's own buffer (what WindowServer draws into)
  * in the current mode, which may differ from the one the external surfaces had; done() as for any flip. */
@@ -86,7 +97,11 @@ struct nvgfb_export_table {
     int (*forget)(struct NvKmsKapiMemory *mem);
     int (*memory_rm)(struct NvKmsKapiMemory *mem, uint32_t *h_client, uint32_t *h_memory);
     int (*head_info)(uint32_t *head, uint32_t *width, uint32_t *height, uint32_t *pitch_align, uint64_t *primary_formats);
+    /* Added after abi 2 shipped (K1 boot 15): a caller built without it passes the shorter size and gets the rest. */
+    int (*cancel)(uint32_t head);
 };
+/* The size of the table as abi 2 first shipped (NVGA 0.5.x): still answered, without cancel. */
+#define NVGFB_EXPORT_TABLE_SIZE_V2  offsetof(struct nvgfb_export_table, cancel)
 
 #ifdef __cplusplus
 }

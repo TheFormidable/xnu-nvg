@@ -772,9 +772,32 @@ static void locate(void) {
     else snprintf(g_dir, sizeof g_dir, "%s/../vendor-local/620.70.06", here);
 }
 
+/* The one process allowed a real uid of root (Isaac, 05-dic 07:00Z): Apple's WindowServer, the compositor, which
+ * starts as root and runs with the effective uid of _windowserver. All three must hold: the effective uid is
+ * _windowserver's, the executable is SkyLight's WindowServer, and the kernel marks the process a platform binary.
+ * Any other process with real uid 0, or any process with effective uid 0, is still refused. */
+#ifdef __APPLE__
+#include <libproc.h>
+#include <pwd.h>
+int csops(pid_t pid, unsigned int ops, void *useraddr, size_t usersize);
+static int windowserver_dropped(void) {
+    static const char ws[] = "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer";
+    struct passwd *pw = getpwnam("_windowserver");
+    if (!pw || pw->pw_uid == 0 || geteuid() != pw->pw_uid) return 0;
+    char path[PROC_PIDPATHINFO_MAXSIZE];
+    if (proc_pidpath(getpid(), path, sizeof path) <= 0 || strcmp(path, ws)) return 0;
+    uint32_t flags = 0;
+    if (csops(getpid(), 0 /* CS_OPS_STATUS */, &flags, sizeof flags)) return 0;
+    return (flags & 0x04000000u /* CS_PLATFORM_BINARY */) != 0;
+}
+#else
+static int windowserver_dropped(void) { return 0; }
+#endif
+
 static int load(void) {
     locate();
-    if (getuid() == 0 || geteuid() == 0) REFUSE("refusing to host the vendor closure as root");
+    if (geteuid() == 0 || (getuid() == 0 && !windowserver_dropped()))
+        REFUSE("refusing to host the vendor closure as root");
     if (sysconf(_SC_PAGESIZE) != PAGE) REFUSE("page size");
     if (parse_manifest(g_manifest, -1)) return -1;
     char here[PATH_MAX]; Dl_info info;

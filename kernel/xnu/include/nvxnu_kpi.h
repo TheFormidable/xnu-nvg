@@ -99,11 +99,16 @@ unsigned long long nvxnu_kpi_max_user_va(void);
 #define NVXNU_CACHE_UC 1
 #define NVXNU_CACHE_WC 2
 /* Wired memory below phys_mask, mapped in the kernel with that cache mode: the handle, and *kva. contiguous: one
- * physically contiguous run aligned to align. NULL on failure. */
+ * physically contiguous run aligned to align. The memory reads as zero: it is zeroed before the cache mode applies
+ * (Linux: __GFP_ZERO, then set_memory_uc/wc), so callers never zero it through an uncached or write-combined
+ * mapping (D-K40). NULL on failure. */
 void *nvxnu_kpi_mem_alloc(unsigned long long size, unsigned long long align, int contiguous,
                           unsigned long long phys_mask, int cache, void **kva);
 void  nvxnu_kpi_mem_free(void *mem);
 int   nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long long *phys);  /* CPU physical; 0 ok */
+/* The same, and in *run how many bytes from offset are physically contiguous within the memory: ask once per run,
+ * not per page (D-K40). 0 ok. */
+int   nvxnu_kpi_mem_phys_run(void *mem, unsigned long long offset, unsigned long long *phys, unsigned long long *run);
 /* Physical pages (RAM or device) mapped virtually contiguous in the kernel: the address, and *map to unmap. */
 void *nvxnu_kpi_map_pages(const unsigned long long *phys, unsigned int count, int cache, void **map);
 void *nvxnu_kpi_map_range(unsigned long long phys, unsigned long long size, int cache, void **map);

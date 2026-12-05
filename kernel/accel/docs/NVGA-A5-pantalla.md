@@ -45,6 +45,24 @@ devuelva `NVGFB_ERR_SURFACE_BUSY`, es decir, mientras la memoria esté en pantal
 `freeMemory` de KAPI. El forget también se difiere: `op_forget` responde busy la primera vez, el work loop llama a
 `nvgfb_forget` y marca la entrada `forget=2`, y `nvga_pres_reap` la libera en la pasada siguiente.
 
+**0.5.9 (bucle del 15.º K1):** un flip aceptado por NVGFB cuyo done nunca llegó dejó `nvgfb_forget` en busy para siempre.
+Como `nvga_pres_reap` corre en cada pasada y tanto `forget_or_wait` como `op_forget` hacían `kick` en cada reintento busy,
+el work loop giró a ~1,7 M pasadas/s (fail-safe de 1 s a prioridad fija). Ahora solo despierta la primera petición, que entra
+en FORGETTING o pasa a `forget=1`. Si NVGFB dice busy, la entrada queda aparcada (`forget=3`). Se vuelve a preguntar tras un done, o con
+el temporizador cada `PS_FORGET_RETRY_MS` (100 ms), nunca por un kick propio. ioreg: `nvgfb-forget-parked`. La memoria en pantalla
+no se libera sin el sí de NVGFB.
+
+**0.5.10 (NVGFB PR #142):** NVGA pide la tabla de NVGFB con el tamaño nuevo, que trae `cancel`. Si NVGFB es anterior y
+responde Unsupported, la pide con `NVGFB_EXPORT_TABLE_SIZE_V2` y se queda sin cancel. Un flip que NVGFB aceptó y que no da done en
+`PS_FLIP_CANCEL_MS` (1 s) se cancela una vez. El done llega después desde NVGFB, con -2, o con -1 si pasan 120 vblanks. No se libera
+nada solo por cancelar: el forget sigue aparcado hasta que NVGFB lo suelte. ioreg: `nvgfb-flip-cancels` y `nvgfb-flip-cancel-failed`.
+En el 15.º la causa más probable es la espera del semáforo del productor, porque el timeline de nvga_ctl murió. Queda pendiente comprobar
+que un SET_VALUE sobre el objeto original dispara el waiter que NVKMS registra sobre su import (`producer-callbacks` en `nvgfb-flips`).
+
+**0.5.11 (16.º K1):** desde 0.5.9 el núcleo pide max(plano, `nvga_vram_min`), que a 1080p son 8847360 B, pero el pool de reservas de
+NVKMS seguía dimensionado con el modo (8294400). Así ningún plano tomaba reserva (`scan-allocs` 0, `pool-misses` 2) y flip no tenía
+scanout. Ahora `ps_pool_size` dimensiona el pool igual que `ensure_vram`. Además, la vuelta a casa (flip home) también se cancela tras 1 s sin done (en el 16.º una quedó pendiente más de 2700 vblanks).
+
 ## 3. Formatos
 
 | IOSurface | NVKMS (opaco primero, luego con alfa) | bytes/px |
@@ -206,5 +224,11 @@ instalación en el auxKC solo con sudo de Isaac, a través del coordinador.
 7. WindowServer por el pipe (F4): `sudo nvga_ctl present on`, comprobar `armed-by` en ioreg, cerrar sesión y volver a
    entrar, y mirar `pipe-transactions` y `nvgfb-flips` (si WindowServer usa NVGADisplayPipe); `sudo nvga_ctl present off`
    y otro cierre de sesión lo devuelven.
+
+Desde el 15.º K1, el paso 5 puede ir dentro de `sudo nvga_ctl all` (flip es la última etapa, con `--frames 240` por
+defecto, porque quita la pantalla a WindowServer unos segundos); si una etapa anterior deja un Xid, flip no corre. El
+paso 6 sigue aparte (`sudo nvga_ctl flip 2000`). La ruta de flip contra el núcleo (scan-out por `vram_alloc_plane`,
+`nvga_present_submit`, holds liberados por el semáforo, vuelta con superficie 0 y memoria olvidada al soltar las
+IOSurfaces) se prueba en el host con `host/ctl/run_ctl_host.sh`, con una pantalla falsa que engancha un flip cada 4 ms.
 
 Nota: el mensaje de un commit anterior decía "156/156" para el núcleo; era una errata, el núcleo da 160/160.
