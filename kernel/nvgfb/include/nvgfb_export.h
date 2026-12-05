@@ -2,8 +2,10 @@
  * NVGFramebuffer: kernel interface for NVGAccelerator (F3). Agreed with the NVGAccelerator thread, 2026-12-04.
  * SPDX-License-Identifier: Apache-2.0
  *
- * Link: OSBundleLibraries com.theformidable.xnu-nvg.NVGFramebuffer. All calls take the framebuffer's work loop
- * gate; none may be called from interrupt context or with a lock the framebuffer could need.
+ * Reach: either link (OSBundleLibraries com.theformidable.xnu-nvg.NVGFramebuffer) and call the functions below, or,
+ * with no link dependency, ask the IOFramebuffer itself for the table (struct nvgfb_export_table, at the end; agreed
+ * with the NVGA flips thread, 2026-12-05). All calls take the framebuffer's work loop gate; none may be called
+ * from interrupt context or with a lock the framebuffer could need.
  *
  * Ownership: NVGFramebuffer owns the single NvKmsKapiDevice per GPU (grabOwnership + mode sets). NVGAccelerator
  * allocates scanout-capable memory on that device (table->allocateMemory) and passes the NvKmsKapiMemory here.
@@ -43,8 +45,45 @@ int nvgfb_flip(uint32_t head, struct NvKmsKapiMemory *mem, uint32_t width, uint3
                uint32_t format, uint32_t layout, struct NvKmsKapiSemaphoreSurface *sem, uint64_t sem_index,
                uint64_t value, nvgfb_export_done_fn done, void *ctx);
 
+/* mem == NULL: stop presenting. The head flips back to the framebuffer's own buffer (what WindowServer draws into)
+ * in the current mode, which may differ from the one the external surfaces had; done() as for any flip. */
+
 /* Before freeing mem: drops cached surfaces. Returns NVGFB_ERR_SURFACE_BUSY while it is on screen or pending. */
 int nvgfb_forget(struct NvKmsKapiMemory *mem);
+
+/*
+ * The RM handles of KAPI memory, for NV04_DUP_OBJECT into the accelerator's own RM client: NVKMS's client and the
+ * memory's handle in it. 0 or NVGFB_ERR_ARGS (no device, mem NULL), NVGFB_ERR_UNSUPPORTED (bridge build, or an
+ * NVGDisplay without nvgDisplayMemRM). The dup must be freed before freeMemory of mem, after nvgfb_forget.
+ */
+int nvgfb_memory_rm(struct NvKmsKapiMemory *mem, uint32_t *h_client, uint32_t *h_memory);
+
+/* The head being driven and its mode: what a surface must match for nvgfb_flip. pitch_align: pitch multiple in
+ * bytes; primary_formats: bit n set when enum NvKmsSurfaceMemoryFormat n is accepted. NVGFB_ERR_ARGS when dark. */
+int nvgfb_head_info(uint32_t *head, uint32_t *width, uint32_t *height, uint32_t *pitch_align, uint64_t *primary_formats);
+
+/*
+ * Without linking: fb->callPlatformFunction(OSSymbol NVGFB_EXPORT_PTRS_FN, false, &t, 0, 0, 0) on the framebuffer
+ * (the IOFramebuffer behind the display pipe). The caller sets abi = NVGFB_EXPORT_TABLE_ABI and size = sizeof t;
+ * NVGFramebuffer fills the rest and returns kIOReturnSuccess, or kIOReturnUnsupported (nothing written) when abi
+ * or size differ. Any other IOFramebuffer answers unsupported too. gpu_id is the framebuffer's GPU. The pointers
+ * stay valid while NVGFramebuffer is loaded (it is in the auxiliary collection and never unloads).
+ */
+#define NVGFB_EXPORT_PTRS_FN    "nvgfbExportPointers"
+#define NVGFB_EXPORT_TABLE_ABI  2u
+struct nvgfb_export_table {
+    uint32_t abi, size;
+    uint32_t gpu_id;
+    struct NvKmsKapiDevice *(*kapi_device)(uint32_t gpu_id);
+    const struct NvKmsKapiFunctionsTable *(*kapi_table)(void);
+    int (*set_invalidate)(void (*invalidate)(void *ctx, uint32_t gpu_id), void *ctx);
+    int (*flip)(uint32_t head, struct NvKmsKapiMemory *mem, uint32_t width, uint32_t height, uint32_t pitch,
+                uint32_t format, uint32_t layout, struct NvKmsKapiSemaphoreSurface *sem, uint64_t sem_index,
+                uint64_t value, nvgfb_export_done_fn done, void *ctx);
+    int (*forget)(struct NvKmsKapiMemory *mem);
+    int (*memory_rm)(struct NvKmsKapiMemory *mem, uint32_t *h_client, uint32_t *h_memory);
+    int (*head_info)(uint32_t *head, uint32_t *width, uint32_t *height, uint32_t *pitch_align, uint64_t *primary_formats);
+};
 
 #ifdef __cplusplus
 }
