@@ -52,6 +52,13 @@ en FORGETTING o pasa a `forget=1`. Si NVGFB dice busy, la entrada queda aparcada
 el temporizador cada `PS_FORGET_RETRY_MS` (100 ms), nunca por un kick propio. ioreg: `nvgfb-forget-parked`. La memoria en pantalla
 no se libera sin el sí de NVGFB.
 
+**0.5.10 (NVGFB PR #142):** NVGA pide la tabla de NVGFB con el tamaño nuevo, que trae `cancel`. Si NVGFB es anterior y
+responde Unsupported, la pide con `NVGFB_EXPORT_TABLE_SIZE_V2` y se queda sin cancel. Un flip que NVGFB aceptó y que no da done en
+`PS_FLIP_CANCEL_MS` (1 s) se cancela una vez. El done llega después desde NVGFB, con -2, o con -1 si pasan 120 vblanks. No se libera
+nada solo por cancelar: el forget sigue aparcado hasta que NVGFB lo suelte. ioreg: `nvgfb-flip-cancels` y `nvgfb-flip-cancel-failed`.
+En el 15.º la causa más probable es la espera del semáforo del productor, porque el timeline de nvga_ctl murió. Queda pendiente comprobar
+que un SET_VALUE sobre el objeto original dispara el waiter que NVKMS registra sobre su import (`producer-callbacks` en `nvgfb-flips`).
+
 ## 3. Formatos
 
 | IOSurface | NVKMS (opaco primero, luego con alfa) | bytes/px |
