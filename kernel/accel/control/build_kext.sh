@@ -106,7 +106,7 @@ say "largest stack frames (bytes): $(tr '\n' ' ' < "$O/frames.txt")"
 
 # 4 -------------------------------------------------------------------------------------------------------------------
 xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -O2 -Wall -Werror -I "$X" -I "$A/include" "${NV[@]}" \
-  "$X/nvga_ctl_publish.c" "$X/nvga_ctl_ce.c" \
+  "$X/nvga_ctl_publish.c" "$X/nvga_ctl_ce.c" "$X/nvga_ctl_all.c" \
   "$X/nvga_ctl.c" -framework IOKit -framework CoreFoundation -framework IOSurface -o "$O/nvga_ctl" >> "$LOG" 2>&1 || die "nvga_ctl (build.log)"
 (cd "$O" && shasum -a 256 NVGAControl.kext/Contents/MacOS/NVGAControl NVGAControl.kext/Contents/Info.plist nvga_ctl > SHA256SUMS)
 say "nvga_ctl: built"
