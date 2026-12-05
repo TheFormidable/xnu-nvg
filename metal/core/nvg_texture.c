@@ -863,13 +863,20 @@ static int cpu_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip,
     }
     struct nvg_buffer *st = td->stage;
     uint8_t *sp = st->contents;
-    if (upload)
-        for (uint32_t z = 0; z < s[2]; z++)
-            for (uint64_t y = 0; y < rows; y++) memcpy(sp + (z * rows + y) * row, app + z * bpi + y * bpr, row);
+    int packed = bpr == row && (s[2] == 1 || bpi == row * rows);   /* the app's rows are the staging layout: one copy */
+    if (upload) {
+        if (packed) memcpy(sp, app, total);
+        else
+            for (uint32_t z = 0; z < s[2]; z++)
+                for (uint64_t y = 0; y < rows; y++) memcpy(sp + (z * rows + y) * row, app + z * bpi + y * bpr, row);
+    }
     int r = via_gpu(d, t, mip, slice, o, s, upload, st, row, row * rows, why, n);
-    if (!r && !upload)
-        for (uint32_t z = 0; z < s[2]; z++)
-            for (uint64_t y = 0; y < rows; y++) memcpy(app + z * bpi + y * bpr, sp + (z * rows + y) * row, row);
+    if (!r && !upload) {
+        if (packed) memcpy(app, sp, total);
+        else
+            for (uint32_t z = 0; z < s[2]; z++)
+                for (uint64_t y = 0; y < rows; y++) memcpy(app + z * bpi + y * bpr, sp + (z * rows + y) * row, row);
+    }
     pthread_mutex_unlock(&td->xmu);
     return r;
 }
