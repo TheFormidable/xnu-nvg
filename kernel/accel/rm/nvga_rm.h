@@ -76,6 +76,10 @@ uint32_t nvga_rm_open(struct nvga_rm *rm, const struct nvg_rm_ptrs *ptrs, uint32
 void     nvga_rm_close(struct nvga_rm *rm);
 /* Fill the nvga core's backend with this RM (be->ctx = rm). */
 void     nvga_rm_backend(struct nvga_rm *rm, struct nvga_backend *be);
+/* Take another kernel client's video memory (h_client_src, h_src; `bytes` long) into NVGA's table: NV04_DUP_OBJECT
+ * under NVGA's device. *handle then works with every backend entry (share, export_fd, copy, vram_free) as memory NVGA
+ * allocated. NV_ERR_INSUFFICIENT_RESOURCES when the table is full; otherwise the RM's status (nothing kept on failure). */
+uint32_t nvga_rm_adopt(struct nvga_rm *rm, uint32_t h_client_src, uint32_t h_src, uint64_t bytes, uint32_t *handle);
 
 #ifdef __cplusplus
 }
