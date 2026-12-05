@@ -7,6 +7,8 @@
  * else a log line and nil; a refused encoder call ends the command buffer in MTLCommandBufferStatusError with the
  * reason); capability answers say YES only for what was validated on the GPU (the probe tools/nvgmetal_textures.m). */
 #import "NVGMTLTextures.h"
+#import <objc/runtime.h>
+#include "air2nvvm_api.h"
 #if defined(__has_include)
 #if __has_include("NVGMTLRender.h")
 #import "NVGMTLRender.h"
@@ -563,6 +565,10 @@ static void set_texture(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stage, i
 }
 static void set_sampler(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stage, id<MTLSamplerState> s, NSUInteger index)
 {
+    if (index >= NVG_STATIC_SAMPLER_FIRST) {   /* Metal's 16; slots 16-31 hold the pipeline's constexpr samplers */
+        [cb failEncoding:NVGMTLError(22, @"setSamplerState at index %lu: Metal has %u sampler slots", (unsigned long)index, NVG_STATIC_SAMPLER_FIRST)];
+        return;
+    }
     const struct nvg_sampler *cs = core_sampler(cb, s, "setSamplerState");
     if (s && !cs) return;
     nvg_stage_set_sampler(c, stage, (uint32_t)index, cs);
@@ -572,6 +578,11 @@ static void set_sampler(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stage, i
 static void set_sampler_lod(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stage, id<MTLSamplerState> s, float lo, float hi,
                             NSUInteger index)
 {
+    if (index >= NVG_STATIC_SAMPLER_FIRST) {
+        [cb failEncoding:NVGMTLError(22, @"setSamplerState:lodMinClamp:lodMaxClamp: at index %lu: Metal has %u sampler slots",
+                                     (unsigned long)index, NVG_STATIC_SAMPLER_FIRST)];
+        return;
+    }
     const struct nvg_sampler *cs = core_sampler(cb, s, "setSamplerState:lodMinClamp:lodMaxClamp:");
     if (!cs) { if (!s) nvg_stage_set_sampler(c, stage, (uint32_t)index, NULL); return; }
     struct nvg_sampler *l = NULL;
@@ -756,3 +767,65 @@ static uint32_t blit_options(MTLBlitOption o)
     [self.nvgCommandBuffer failEncoding:NVGMTLError(23, @"texture access counters (sparse textures) are not supported")];
 }
 @end
+
+/* ---- constexpr samplers ------------------------------------------------------------------------------------------- */
+@interface NVGMTLStaticSamplers : NSObject {
+@public
+    struct nvg_static_samplers ss;
+}
+@property (nonatomic, strong) NVGMTLDevice *device;
+@end
+@implementation NVGMTLStaticSamplers
+- (void)dealloc { nvg_static_samplers_release(_device.core, &ss); }
+@end
+
+static const void *kStaticSamplersKey = &kStaticSamplersKey;
+static const char kStageKey[3];   /* the pipeline's samplers of each NVG_LAYOUT_* stage */
+
+/* the function's constexpr samplers from its reflection (air2nvvm without templates, as the pipeline will compile it:
+ * its entry and function constants), made once and kept with the function */
+static NVGMTLStaticSamplers *static_samplers(NVGMTLDevice *device, NVGMTLFunction *f, NSError **error)
+{
+    NVGMTLStaticSamplers *box = objc_getAssociatedObject(f, kStaticSamplersKey);
+    if (box) return box;
+    const char *fc = f.fcArgument.UTF8String;
+    const char *argv[4] = { "--entry", f.name.UTF8String };
+    int argc = 2;
+    if (fc) { argv[argc++] = "--fc"; argv[argc++] = fc; }
+    struct air2nvvm_out o;
+    int r = air2nvvm_translate(f.air.bytes, f.air.length, argc, argv, &o);
+    if (r != AIR2NVVM_OK || !o.reflect) {
+        if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"%@: air2nvvm: %s", f.name, o.error ? o.error : "no reflection");
+        air2nvvm_out_free(&o);
+        return nil;
+    }
+    box = [NVGMTLStaticSamplers new];
+    box.device = device;
+    char why[256];
+    int pe = nvg_static_samplers_from_reflection(device.core, o.reflect, &box->ss, why, sizeof why);
+    air2nvvm_out_free(&o);
+    if (pe) {
+        NVGMTLLog("%s: %s", f.name.UTF8String, why);
+        if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"%@: %s", f.name, why);
+        return nil;
+    }
+    objc_setAssociatedObject(f, kStaticSamplersKey, box, OBJC_ASSOCIATION_RETAIN);   /* two threads may both make it: same result */
+    return box;
+}
+
+BOOL NVGMTLAttachStaticSamplers(id pipeline, int stage, NVGMTLDevice *device, NVGMTLFunction *function, NSError **error)
+{
+    if (!pipeline || !function || stage < 0 || stage > 2) return YES;
+    NVGMTLStaticSamplers *box = static_samplers(device, function, error);
+    if (!box) return NO;
+    if (box->ss.n) objc_setAssociatedObject(pipeline, &kStageKey[stage], box, OBJC_ASSOCIATION_RETAIN);
+    return YES;
+}
+
+void NVGMTLBindStaticSamplers(struct nvg_cmd *c, int stage, id pipeline)
+{
+    if (stage < 0 || stage > 2) return;
+    NVGMTLStaticSamplers *box = pipeline ? objc_getAssociatedObject(pipeline, &kStageKey[stage]) : nil;
+    nvg_stage_set_static_samplers(c, stage, box ? &box->ss : NULL);
+}
+

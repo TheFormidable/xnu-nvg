@@ -7,6 +7,7 @@
  *   NVGMTLArguments.m  argument buffers, indirect command buffers and indirect work, no-copy buffers, reflection
  *   NVGMTLCaps.m       capability answers (families, tiers, sample counts, BC, maxBufferLength) through nvg_caps
  *   NVGMTLWindowServer.m  P10 (F4): what WindowServer asks of the device, logged once per request
+ *   NVGMTLIndirect.m   indirect command buffers: ICB, commands, executeCommandsInBuffer, blit reset/copy/optimize (package argumentos)
  *   NVGMTLPipelineCache.m  the app's pipeline cache, binary archives, creation with completion handlers, refusals of
  *                      linked code (package 7)
  *   NVGMTLParallelRender.m  the parallel render encoder: sub-encoders recorded on the app's threads, replayed into one

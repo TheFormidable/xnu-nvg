@@ -150,17 +150,20 @@ void nvg_args_nocopy_destroy(struct nvg_device *d, struct nvg_buffer *b, struct 
 /* ---- reflection (air2nvvm --reflect "arguments") ---------------------------------------------------------------- */
 enum { NVG_ARG_BUFFER = 0, NVG_ARG_THREADGROUP = 1, NVG_ARG_TEXTURE = 2, NVG_ARG_SAMPLER = 3, NVG_ARG_DATA = 4 };   /* MTLBindingType, + data */
 enum { NVG_BIND_READ = 0, NVG_BIND_READ_WRITE = 1, NVG_BIND_WRITE = 2 };                                     /* MTLBindingAccess */
-struct nvg_reflect_member {             /* a member of an argument buffer (air.struct_type_info) */
+struct nvg_reflect_member {             /* a member of a buffer's struct (air.struct_type_info): argument buffers
+                                           ("argbuf") and plain buffers ("members") */
     char name[64], type_name[64];
     int32_t id;                         /* [[id(n)]] of a resource member, -1 for plain data */
     uint32_t kind, access, offset, count, size, array;   /* count elements of size bytes from offset */
     uint32_t data_type, texture_type;   /* MTLDataType / MTLTextureType from type_name (0 / UINT32_MAX when unknown) */
+    uint32_t nmembers;                  /* a member that is itself a struct: its members (offsets within it) */
+    struct nvg_reflect_member *members;
 };
 struct nvg_reflect_arg {
     char name[64], type_name[96];
     uint32_t kind, index, count, access, address_space, data_size, alignment, buffer_size, indirect;
     uint32_t data_type, texture_type;
-    uint32_t nmembers;                  /* argument buffer: its members */
+    uint32_t nmembers;                  /* its struct's members: an argument buffer's, or a plain buffer's */
     struct nvg_reflect_member *members;
 };
 struct nvg_reflect {
