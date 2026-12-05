@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvg-core textures package: what it offers beyond nvg_texture.h (the integrator's shared interface). Owner: package
  * "texturas" (nvg_texture.c, nvg_texture_fmt.c, nvg_heap.c). Users: the frontal (NVGMTLTextures.m), presentation
- * (nvg_texture_create_on_memory_ex), render (nvg_texture_use), the integrator's compute dispatch (nvg_texture_compute_*).
+ * (nvg_texture_create_on_memory_ex), render (nvg_texture_use, nvg_stage_set_*), the device's dispatch (through the
+ * argument hook the package registers).
  *
  * Rules:
  *  - Every texture with its own image is declared to the queue's hazard tracker under its rid. A view texture
@@ -98,6 +99,9 @@ void nvg_compute_set_sampler(struct nvg_cmd *c, uint32_t index, const struct nvg
  * frontal keeps it in the command buffer's retained objects). */
 int nvg_sampler_with_lod_clamp(struct nvg_device *d, const struct nvg_sampler *s, float lod_min, float lod_max,
                                struct nvg_sampler **out, char *why, size_t why_len);
+/* the command buffer takes over one reference of s and gives it back (nvg_sampler_destroy) once the GPU is done with
+ * it, or when it is freed without having been committed (setSamplerState:lodMinClamp:lodMaxClamp:'s samplers) */
+void nvg_cmd_keep_sampler(struct nvg_cmd *c, struct nvg_sampler *s);
 /* make the device's texture state now (and so register the argument hook): the frontal calls it when the device opens */
 int nvg_texture_package_init(struct nvg_device *d);
 #endif
