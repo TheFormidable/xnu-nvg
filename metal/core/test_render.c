@@ -709,6 +709,32 @@ static void t_features(struct nvg_buffer *zero)
         }
     }
     CHECK(nvg_render_pipeline_variant_count(p) == 1u + (cp->fill_mode_non_solid != 0) + (cp->depth_clamp != 0));
+    {   /* setVertexBytes as the vertex descriptor's buffer: the upload memory is a vertex buffer too */
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, p);
+        bind_common(c, vf, zero);   /* the clipped triangle first: the bytes replace it */
+        CHECK(nvg_render_set_bytes(c, NVG_RENDER_STAGE_VERTEX, 0, TRI, sizeof TRI) == 0);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == 0);
+        nvg_render_end(c);
+        run(c);
+        uint32_t px[W * H];
+        readback(rt, px);
+        CHECK_PX(px, 32, 38, RED);
+        CHECK_PX(px, 32, 10, BLACK);
+    }
+    {   /* an indirect draw without the arguments package linked: the command buffer fails with the reason */
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, p);
+        bind_common(c, vb, zero);
+        CHECK(nvg_render_draw_indirect(c, NVG_PRIM_TRIANGLE, zero, 0) == -1);
+        CHECK(strstr(nvg_cmd_error_text(c), "arguments package") != NULL);
+        nvg_render_end(c);
+        nvg_cmd_release(c);
+    }
     nvg_buffer_destroy(D, vb); nvg_buffer_destroy(D, vf);
     nvg_render_pipeline_destroy(D, p);
 }

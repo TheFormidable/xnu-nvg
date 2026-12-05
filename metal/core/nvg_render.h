@@ -197,6 +197,14 @@ int nvg_render_draw_indexed(struct nvg_cmd *c, uint32_t primitive, uint32_t inde
 VkCommandBuffer nvg_render_prepare_draw(struct nvg_cmd *c, uint32_t primitive, const struct nvg_buffer *index_buffer,
                                         uint64_t index_offset, uint32_t index_type);
 
+/* drawPrimitives:indirectBuffer:indirectBufferOffset: and drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:
+ * indirectBuffer:indirectBufferOffset:: the indirect buffer's use joins the segment, then nvg_render_prepare_draw and
+ * the arguments package's nvg_args_draw_indirect / nvg_args_draw_indexed_indirect (nvg_args.h). Without that package
+ * linked the command buffer fails with the reason. -1 when refused. */
+int nvg_render_draw_indirect(struct nvg_cmd *c, uint32_t primitive, const struct nvg_buffer *indirect, uint64_t offset);
+int nvg_render_draw_indexed_indirect(struct nvg_cmd *c, uint32_t primitive, uint32_t index_type, const struct nvg_buffer *index_buffer,
+                                     uint64_t index_offset, const struct nvg_buffer *indirect, uint64_t offset);
+
 /* the render package's statistics for tests: segments begun, argument sets made, draws, bindings not recorded again */
 struct nvg_render_stats { uint64_t segments, sets, draws, binds_skipped; };
 struct nvg_render_stats nvg_render_stats(struct nvg_cmd *c);
