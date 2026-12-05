@@ -1,0 +1,3388 @@
+[
+ {
+  "selector": "GPUEndTime",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "GPUStartTime",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "addCompletedHandler:",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "addScheduledHandler:",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "architecture",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P6 capacidades",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "areProgrammableSamplePositionsSupported",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P6 capacidades",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "arrayLength",
+  "dueno": "protocolo:MTLTexture",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "attributeIndex",
+  "dueno": "clase:MTLAttribute,clase:MTLVertexAttribute",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "blitCommandEncoder",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "bufferDataSize",
+  "dueno": "clase:MTLArgument,protocolo:MTLBufferBinding",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P5 argumentos/indirecto/reflexión",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "bufferStructType",
+  "dueno": "clase:MTLArgument,protocolo:MTLBufferBinding",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P5 argumentos/indirecto/reflexión",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "colorAttachments",
+  "dueno": "clase:MTLRenderPassDescriptor,clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "commandBuffer",
+  "dueno": "protocolo:MTLCommandQueue",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "commandBufferWithDescriptor:",
+  "dueno": "protocolo:MTLCommandQueue",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "commit",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "computeCommandEncoder",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "contents",
+  "dueno": "protocolo:MTLBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:",
+  "dueno": "protocolo:MTLBlitCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:options:",
+  "dueno": "protocolo:MTLBlitCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:",
+  "dueno": "protocolo:MTLBlitCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:",
+  "dueno": "protocolo:MTLBlitCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:",
+  "dueno": "protocolo:MTLBlitCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "copyParameterDataToBuffer:offset:",
+  "dueno": "protocolo:MTLRasterizationRateMap",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "counterSets",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "cpuCacheMode",
+  "dueno": "protocolo:MTLResource",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "currentDrawable",
+  "dueno": "clase:MTKView",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P4 presentación",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "depth",
+  "dueno": "protocolo:MTLTexture",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "depthAttachment",
+  "dueno": "clase:MTLRenderPassDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "device",
+  "dueno": "protocolo:MTLCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "device",
+  "dueno": "protocolo:MTLResource",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "didModifyRange:",
+  "dueno": "protocolo:MTLBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "dispatchThreadgroups:threadsPerThreadgroup:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "dispatchThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerThreadgroup:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P5 argumentos/indirecto/reflexión",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P5 argumentos/indirecto/reflexión",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "drawPrimitives:indirectBuffer:indirectBufferOffset:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P5 argumentos/indirecto/reflexión",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "drawPrimitives:vertexStart:vertexCount:instanceCount:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "drawableSize",
+  "dueno": "clase:CAMetalLayer",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P4 presentación",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "endEncoding",
+  "dueno": "protocolo:MTLCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "enqueue",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "error",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "errorState",
+  "dueno": "protocolo:MTLCommandBufferEncoderInfo",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "firstMipmapInTail",
+  "dueno": "protocolo:MTLTexture",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "fragmentArguments",
+  "dueno": "clase:MTLRenderPipelineReflection",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P5 argumentos/indirecto/reflexión",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "generateMipmapsForTexture:",
+  "dueno": "protocolo:MTLBlitCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "getBytes:bytesPerRow:fromRegion:mipmapLevel:",
+  "dueno": "protocolo:MTLTexture",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "heap",
+  "dueno": "protocolo:MTLResource",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "heapBufferSizeAndAlignWithLength:options:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "heapTextureSizeAndAlignWithDescriptor:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "isCapturing",
+  "dueno": "clase:MTLCaptureManager",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "depuración/captura",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "isFramebufferOnly",
+  "dueno": "protocolo:MTLTexture",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "isLowPower",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P6 capacidades",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "isPatchControlPointData",
+  "dueno": "clase:MTLAttribute,clase:MTLVertexAttribute",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "isPatchData",
+  "dueno": "clase:MTLAttribute,clase:MTLVertexAttribute",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "isRemovable",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P6 capacidades",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "layouts",
+  "dueno": "clase:MTLVertexDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "length",
+  "dueno": "protocolo:MTLBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "loadAction",
+  "dueno": "clase:MTLRenderPassAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "makeAliasable",
+  "dueno": "protocolo:MTLResource",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "maxAvailableSizeWithAlignment:",
+  "dueno": "protocolo:MTLHeap",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "maxBufferLength",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P6 capacidades",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "maxTotalThreadsPerThreadgroup",
+  "dueno": "clase:MTLCompileOptions,clase:MTLComputePipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "members",
+  "dueno": "clase:MTLStructType",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P5 argumentos/indirecto/reflexión",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "memoryBarrierWithResources:count:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "mipmapLevelCount",
+  "dueno": "protocolo:MTLTexture",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "name",
+  "dueno": "protocolo:MTLCounter",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "name",
+  "dueno": "protocolo:MTLCounterSet",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "name",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P6 capacidades",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "name",
+  "dueno": "protocolo:MTLFunction",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "newBufferWithBytes:length:options:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newBufferWithLength:options:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newBufferWithLength:options:",
+  "dueno": "protocolo:MTLHeap",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newCommandQueue",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newCommandQueueWithMaxCommandBufferCount:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newComputePipelineStateWithDescriptor:options:reflection:error:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P5 argumentos/indirecto/reflexión",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newCounterSampleBufferWithDescriptor:error:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newDepthStencilStateWithDescriptor:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newFence",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newFunctionWithName:",
+  "dueno": "protocolo:MTLLibrary",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newFunctionWithName:constantValues:error:",
+  "dueno": "protocolo:MTLLibrary",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newHeapWithDescriptor:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newLibraryWithData:error:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newLibraryWithSource:options:error:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newRenderPipelineStateWithDescriptor:error:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newRenderPipelineStateWithDescriptor:options:reflection:error:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P5 argumentos/indirecto/reflexión",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newSamplerStateWithDescriptor:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newTextureViewWithPixelFormat:",
+  "dueno": "protocolo:MTLTexture",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newTextureViewWithPixelFormat:textureType:levels:slices:",
+  "dueno": "protocolo:MTLTexture",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newTextureWithDescriptor:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newTextureWithDescriptor:",
+  "dueno": "protocolo:MTLHeap",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newTextureWithDescriptor:iosurface:plane:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P4 presentación",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "newTextureWithDescriptor:offset:bytesPerRow:",
+  "dueno": "protocolo:MTLBuffer",
+  "tipo": "driver",
+  "estado": "rechaza",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "nextDrawable",
+  "dueno": "clase:CAMetalLayer",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P4 presentación",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "optimizeContentsForGPUAccess:",
+  "dueno": "protocolo:MTLBlitCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "parallelRenderCommandEncoderWithDescriptor:",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "rechaza",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "parameterBufferSizeAndAlign",
+  "dueno": "protocolo:MTLRasterizationRateMap",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "patchControlPointCount",
+  "dueno": "protocolo:MTLFunction",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "patchType",
+  "dueno": "protocolo:MTLFunction",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "physicalSizeForLayer:",
+  "dueno": "protocolo:MTLRasterizationRateMap",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "pixelFormat",
+  "dueno": "protocolo:MTLTexture",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "popDebugGroup",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "depuración/captura",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "popDebugGroup",
+  "dueno": "protocolo:MTLCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "depuración/captura",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "present",
+  "dueno": "protocolo:MTLDrawable",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P4 presentación",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "presentDrawable:",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P4 presentación",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "presentDrawable:afterMinimumDuration:",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P4 presentación",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "pushDebugGroup:",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "depuración/captura",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "pushDebugGroup:",
+  "dueno": "protocolo:MTLCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "depuración/captura",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "rasterizationRateMap",
+  "dueno": "clase:MTLRenderPassDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "readWriteTextureSupport",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "recommendedMaxWorkingSetSize",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P6 capacidades",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "registryID",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P6 capacidades",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "renderCommandEncoder",
+  "dueno": "protocolo:MTLParallelRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "renderCommandEncoderWithDescriptor:",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "renderPassDescriptor",
+  "dueno": "clase:MTLRenderPassDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "replaceRegion:mipmapLevel:slice:withBytes:bytesPerRow:bytesPerImage:",
+  "dueno": "protocolo:MTLTexture",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "replaceRegion:mipmapLevel:withBytes:bytesPerRow:",
+  "dueno": "protocolo:MTLTexture",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "resolveCounterRange:",
+  "dueno": "protocolo:MTLCounterSampleBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "resolveTexture",
+  "dueno": "clase:MTLRenderPassAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "resourceOptions",
+  "dueno": "protocolo:MTLResource",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "resourceStateCommandEncoder",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "sampleBufferAttachments",
+  "dueno": "clase:MTLRenderPassDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "sampleCount",
+  "dueno": "protocolo:MTLTexture",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "sampleCountersInBuffer:atSampleIndex:withBarrier:",
+  "dueno": "protocolo:MTLBlitCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "sampleCountersInBuffer:atSampleIndex:withBarrier:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "sampleCountersInBuffer:atSampleIndex:withBarrier:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "sampleTimestamps:gpuTimestamp:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setAlphaBlendOperation:",
+  "dueno": "clase:MTLRenderPipelineColorAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setAlphaToCoverageEnabled:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setArrayLength:",
+  "dueno": "clase:MTLTextureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setBackFaceStencil:",
+  "dueno": "clase:MTLDepthStencilDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setBlendingEnabled:",
+  "dueno": "clase:MTLRenderPipelineColorAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setBuffer:offset:atIndex:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setBufferIndex:",
+  "dueno": "clase:MTLVertexAttributeDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setBufferOffset:atIndex:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setBuffers:offsets:withRange:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setCaptureObject:",
+  "dueno": "clase:MTLCaptureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "depuración/captura",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setClearColor:",
+  "dueno": "clase:MTLRenderPassColorAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setClearDepth:",
+  "dueno": "clase:MTLRenderPassDepthAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setClearStencil:",
+  "dueno": "clase:MTLRenderPassStencilAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setColorStoreAction:atIndex:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setCompareFunction:",
+  "dueno": "clase:MTLSamplerDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setComputeFunction:",
+  "dueno": "clase:MTLComputePipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setComputePipelineState:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setConstantValue:type:atIndex:",
+  "dueno": "clase:MTLFunctionConstantValues",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setCounterSet:",
+  "dueno": "clase:MTLCounterSampleBufferDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setCpuCacheMode:",
+  "dueno": "clase:MTLHeapDescriptor,clase:MTLTextureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setCullMode:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "setDepth:",
+  "dueno": "clase:MTLTextureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDepthAttachment:",
+  "dueno": "clase:MTLRenderPassDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDepthAttachmentPixelFormat:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDepthBias:slopeScale:clamp:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDepthClipMode:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDepthCompareFunction:",
+  "dueno": "clase:MTLDepthStencilDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDepthFailureOperation:",
+  "dueno": "clase:MTLStencilDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDepthPlane:",
+  "dueno": "clase:MTLRenderPassAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDepthStencilPassOperation:",
+  "dueno": "clase:MTLStencilDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDepthStencilState:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDepthStoreAction:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDepthWriteEnabled:",
+  "dueno": "clase:MTLDepthStencilDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDestinationAlphaBlendFactor:",
+  "dueno": "clase:MTLRenderPipelineColorAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDestinationRGBBlendFactor:",
+  "dueno": "clase:MTLRenderPipelineColorAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDevice:",
+  "dueno": "clase:CAMetalLayer",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P4 presentación",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDisplaySyncEnabled:",
+  "dueno": "clase:CAMetalLayer",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P4 presentación",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setDrawableSize:",
+  "dueno": "clase:CAMetalLayer",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P4 presentación",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setEDRMetadata:",
+  "dueno": "clase:CAMetalLayer",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P4 presentación",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setErrorOptions:",
+  "dueno": "clase:MTLCommandBufferDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setFastMathEnabled:",
+  "dueno": "clase:MTLCompileOptions",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setFragmentBuffer:offset:atIndex:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setFragmentBufferOffset:atIndex:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setFragmentBuffers:offsets:withRange:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setFragmentFunction:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setFragmentSamplerState:atIndex:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setFragmentSamplerStates:withRange:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setFragmentTexture:atIndex:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setFragmentTextures:withRange:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setFramebufferOnly:",
+  "dueno": "clase:CAMetalLayer",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P4 presentación",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setFrontFaceStencil:",
+  "dueno": "clase:MTLDepthStencilDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setFrontFacingWinding:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setHazardTrackingMode:",
+  "dueno": "clase:MTLHeapDescriptor,clase:MTLTextureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setIndexBufferIndex:",
+  "dueno": "clase:MTLStageInputOutputDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setIndexType:",
+  "dueno": "clase:MTLStageInputOutputDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setInputPrimitiveTopology:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setLoadAction:",
+  "dueno": "clase:MTLRenderPassAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setLodMaxClamp:",
+  "dueno": "clase:MTLSamplerDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setLodMinClamp:",
+  "dueno": "clase:MTLSamplerDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setMagFilter:",
+  "dueno": "clase:MTLSamplerDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setMaxTessellationFactor:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setMaxTotalThreadsPerThreadgroup:",
+  "dueno": "clase:MTLCompileOptions,clase:MTLComputePipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setMinFilter:",
+  "dueno": "clase:MTLSamplerDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setMipmapLevelCount:",
+  "dueno": "clase:MTLTextureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setNormalizedCoordinates:",
+  "dueno": "clase:MTLSamplerDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setOutputURL:",
+  "dueno": "clase:MTLCaptureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "depuración/captura",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setPreprocessorMacros:",
+  "dueno": "clase:MTLCompileOptions",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setPreserveInvariance:",
+  "dueno": "clase:MTLCompileOptions",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setPurgeableState:",
+  "dueno": "protocolo:MTLResource",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setRAddressMode:",
+  "dueno": "clase:MTLSamplerDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setRasterizationEnabled:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setRasterizationRateMap:",
+  "dueno": "clase:MTLRenderPassDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setReadMask:",
+  "dueno": "clase:MTLStencilDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setRenderPipelineState:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setRenderTargetArrayLength:",
+  "dueno": "clase:MTLRenderPassDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setResolveSlice:",
+  "dueno": "clase:MTLRenderPassAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setResolveTexture:",
+  "dueno": "clase:MTLRenderPassAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setResourceOptions:",
+  "dueno": "clase:MTLHeapDescriptor,clase:MTLTextureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setRgbBlendOperation:",
+  "dueno": "clase:MTLRenderPipelineColorAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setSAddressMode:",
+  "dueno": "clase:MTLSamplerDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setSampleBuffer:",
+  "dueno": "clase:MTLRenderPassSampleBufferAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setSampleCount:",
+  "dueno": "clase:MTLRenderPipelineDescriptor,clase:MTLTextureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setSamplerState:atIndex:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setSamplerStates:withRange:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setScissorRect:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setSlice:",
+  "dueno": "clase:MTLRenderPassAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setSourceAlphaBlendFactor:",
+  "dueno": "clase:MTLRenderPipelineColorAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setSourceRGBBlendFactor:",
+  "dueno": "clase:MTLRenderPipelineColorAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setStageInRegion:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setStageInputDescriptor:",
+  "dueno": "clase:MTLComputePipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setStencilAttachment:",
+  "dueno": "clase:MTLRenderPassDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setStencilAttachmentPixelFormat:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setStencilCompareFunction:",
+  "dueno": "clase:MTLStencilDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setStencilFailureOperation:",
+  "dueno": "clase:MTLStencilDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setStencilReferenceValue:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setStencilStoreAction:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setStepFunction:",
+  "dueno": "clase:MTLVertexBufferLayoutDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setStepRate:",
+  "dueno": "clase:MTLVertexBufferLayoutDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setStorageMode:",
+  "dueno": "clase:MTLTextureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setStoreAction:",
+  "dueno": "clase:MTLRenderPassAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setStride:",
+  "dueno": "clase:MTLVertexBufferLayoutDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setTAddressMode:",
+  "dueno": "clase:MTLSamplerDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setTessellationControlPointIndexType:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setTessellationFactorBuffer:offset:instanceStride:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setTessellationFactorFormat:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setTessellationFactorScale:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "setTessellationFactorScaleEnabled:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setTessellationFactorStepFunction:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setTessellationOutputWindingOrder:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setTexture:atIndex:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setTextureType:",
+  "dueno": "clase:MTLTextureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setTextures:withRange:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setTriangleFillMode:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setUsage:",
+  "dueno": "clase:MTLTextureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setVertexBuffer:offset:atIndex:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setVertexBufferOffset:atIndex:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setVertexBuffers:offsets:withRange:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setVertexDescriptor:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setVertexFunction:",
+  "dueno": "clase:MTLRenderPipelineDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setVertexSamplerState:atIndex:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setVertexSamplerStates:withRange:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setVertexTexture:atIndex:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setVertexTextures:withRange:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setViewport:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "setWriteMask:",
+  "dueno": "clase:MTLRenderPipelineColorAttachmentDescriptor,clase:MTLStencilDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "sharedCaptureManager",
+  "dueno": "clase:MTLCaptureManager",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "depuración/captura",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "slice",
+  "dueno": "clase:MTLRenderPassAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "sparseTileSizeInBytes",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "sparse (core-sparse)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "sparseTileSizeWithTextureType:pixelFormat:sampleCount:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "sparse (core-sparse)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "stageInputAttributes",
+  "dueno": "protocolo:MTLFunction",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "stageInputOutputDescriptor",
+  "dueno": "clase:MTLStageInputOutputDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "startCaptureWithDescriptor:error:",
+  "dueno": "clase:MTLCaptureManager",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "depuración/captura",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "startCaptureWithDevice:",
+  "dueno": "clase:MTLCaptureManager",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "depuración/captura",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "status",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "stencilAttachment",
+  "dueno": "clase:MTLRenderPassDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "stopCapture",
+  "dueno": "clase:MTLCaptureManager",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "depuración/captura",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "storageMode",
+  "dueno": "protocolo:MTLResource",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "storeAction",
+  "dueno": "clase:MTLRenderPassAttachmentDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "supports32BitFloatFiltering",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P6 capacidades",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "supports32BitMSAA",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P6 capacidades",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "supportsBCTextureCompression",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "supportsCounterSampling:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "supportsDestination:",
+  "dueno": "clase:MTLCaptureManager",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "depuración/captura",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "supportsFamily:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P6 capacidades",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "supportsFeatureSet:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P6 capacidades",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "supportsQueryTextureLOD",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "supportsRasterizationRateMapWithLayerCount:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P6 capacidades",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "supportsTextureSampleCount:",
+  "dueno": "protocolo:MTLDevice",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "synchronizeResource:",
+  "dueno": "protocolo:MTLBlitCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "integrador (núcleo)",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "texture2DDescriptorWithPixelFormat:width:height:mipmapped:",
+  "dueno": "clase:MTLTextureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "textureCubeDescriptorWithPixelFormat:size:mipmapped:",
+  "dueno": "clase:MTLTextureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "textureType",
+  "dueno": "protocolo:MTLTexture",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "type",
+  "dueno": "protocolo:MTLHeap",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "type",
+  "dueno": "protocolo:MTLLibrary",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": true
+ },
+ {
+  "selector": "updateFence:",
+  "dueno": "protocolo:MTLBlitCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "updateFence:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "updateFence:afterStages:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "updateTextureMapping:mode:region:mipLevel:slice:",
+  "dueno": "protocolo:MTLResourceStateCommandEncoder",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "sparse (core-sparse)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "updateTextureMappings:mode:regions:mipLevels:slices:numRegions:",
+  "dueno": "protocolo:MTLResourceStateCommandEncoder",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "sparse (core-sparse)",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "usage",
+  "dueno": "clase:MTLTextureDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "usedSize",
+  "dueno": "protocolo:MTLHeap",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P1 texturas/samplers/heaps",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "vertexArguments",
+  "dueno": "clase:MTLRenderPipelineReflection",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P5 argumentos/indirecto/reflexión",
+  "juegos": [
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "vertexAttributes",
+  "dueno": "protocolo:MTLFunction",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P7 bibliotecas y caché",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "vertexDescriptor",
+  "dueno": "clase:MTLRenderPipelineDescriptor,clase:MTLVertexDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "waitForFence:",
+  "dueno": "protocolo:MTLBlitCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "waitForFence:",
+  "dueno": "protocolo:MTLComputeCommandEncoder",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "waitForFence:beforeStages:",
+  "dueno": "protocolo:MTLRenderCommandEncoder",
+  "tipo": "driver",
+  "estado": "no",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "waitUntilCompleted",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry",
+   "asphalt"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "waitUntilScheduled",
+  "dueno": "protocolo:MTLCommandBuffer",
+  "tipo": "driver",
+  "estado": "sí",
+  "paquete": "P3 sincronización/tiempos",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ },
+ {
+  "selector": "writeMask",
+  "dueno": "clase:MTLRenderPipelineColorAttachmentDescriptor,clase:MTLStencilDescriptor",
+  "tipo": "rasgo (clase de Apple)",
+  "estado": null,
+  "paquete": "P2 render",
+  "juegos": [
+   "angry"
+  ],
+  "ambiguo": false
+ }
+]

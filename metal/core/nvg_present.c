@@ -170,8 +170,10 @@ int nvg_present_import_shape(struct nvg_device *d, const struct nvg_texture_desc
     if (nvg_present_format(desc->pixel_format, &vk, &bytes, &bw, &bh, &name) || !vk) {
         nvg_say(why, why_len, "pixel format %u cannot be placed on an IOSurface plane", desc->pixel_format); return -1;
     }
+    /* an instance-level command: through the instance (vkGetDeviceProcAddr with a null device dereferences it in
+     * NVIDIA's ICD: SIGSEGV at [0x108] in the 13th K1's nvgmetal_present; the loader on lavapipe returned NULL) */
     PFN_vkGetPhysicalDeviceImageFormatProperties2 ifp =
-        (PFN_vkGetPhysicalDeviceImageFormatProperties2)nvg_device_gdpa(d)(VK_NULL_HANDLE, "vkGetPhysicalDeviceImageFormatProperties2");
+        (PFN_vkGetPhysicalDeviceImageFormatProperties2)nvg_dev_iproc(d, "vkGetPhysicalDeviceImageFormatProperties2");
     PFN_vkGetDeviceImageMemoryRequirements dir = (PFN_vkGetDeviceImageMemoryRequirements)nvg_dev_proc(d, "vkGetDeviceImageMemoryRequirements");
     if (!dir) { nvg_say(why, why_len, "the driver has no vkGetDeviceImageMemoryRequirements"); return -1; }
     const VkImageUsageFlags usage = usage_of(desc->usage);
