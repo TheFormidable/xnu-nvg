@@ -1,4 +1,4 @@
-# Estado de `main` (actualizado 2026-12-04, 23:30 UTC)
+# Estado de `main` (actualizado 2026-12-05, 05:40 UTC)
 
 Isaac pidió (2026-12-04 22:03 UTC) traer a `main` todo lo que funciona de forma estable. Este documento dice qué
 entró, en qué commit de cada rama, con qué validación, cómo se activa y qué quedó fuera.
@@ -8,7 +8,27 @@ las pruebas de host en verde. El código del kernel entra en la versión exacta 
 herramientas y los documentos, en la versión que se ejecutó. Lo que aún falla no entra. El inventario de partida es la
 sección 7 del tercer informe consolidado (grupos A–H).
 
-## Lo que entró
+**Nombres cortos** (solo en la documentación; el código y los bundles no cambian de nombre): **NVG-RMP** = NVGRM (RM
+oficial como kext), **NVG-DSP** = NVGDisplay (NVKMS), **NVG-FBR** = NVGFramebuffer, **NVG-ACC** = NVGAccelerator
+(y NVGAControl), **NVG-MTL** = NVGMetal, **NVG-AIR** = compilador AIR → NVVM → S3.
+
+## Segunda integración (2026-12-05, PR `claude/main-auto-2`)
+
+Isaac (05:22 UTC): seguir llevando a `main` lo validado y actualizar la documentación. Entra lo validado en la tarjeta
+en el 14.º y 15.º arranque K1:
+
+| alias | contenido | rama @ commit | validación en la tarjeta | cómo se activa |
+|---|---|---|---|---|
+| NVG-MTL + NVG-AIR | NVGMetal M3 (F1) y lo fusionado encima (#72–#143): modelo de ejecución, colas y command buffers, sincronización, texturas, render, ICB, composición de Core Animation, presentación de WindowServer (D1–D8), caché de pipelines, arreglos de air2nvvm y S3 | `claude/nvgmetal-m3` (PR #43) | 15.º K1: sync 37/37, cómputo 20/20, texturas 82/82 + WS 190/190, render 231/231, ICB 39/39, composición 1733/1738 | NVGMetal se instala aparte con vuelta atrás (`metal/`); no toca el sistema por sí mismo |
+| NVG-RMP (vfd) | bind de imagen dentro de un bloque de memoria compartido (NVOS46 con desplazamiento físico) | #125, dentro de `claude/nvgmetal-m3` | 15.º K1 con NVGMetal | runtime de usuario |
+| NVG-ACC | NVGAccelerator 0.5.7: A3m, A4 (superficies, holds), A8 en sala limpia, P5/P9, copy engine para page-off (D-A12) | 1bc1664 | `nvga_ctl all`, etapa `ce` PASS en el 14.º y 15.º K1 | auxKC; inerte salvo `nvga=1` y `nvgaccel=1` |
+| NVG-FBR | apagar el head en reposo de pantalla (doze) y encenderlo al despertar | `claude/nvgfb-dpms` 14a93cd (PR #51) | reposo/despertar en la tarjeta | auxKC + `nvgfb=N` |
+| NVG-AIR | cobertura de los shaders de WindowServer y `--fc` por nombre | `claude/air2nvvm-cobertura` (PR #49, fusionado 00:20 UTC) | solo pruebas de host (122/0) | herramienta de compilación |
+
+Queda fuera hasta el 16.º K1: NVGA 0.5.10, NVGFB #142 (testigo del flip y `nvgfb_cancel`), F4 (relogin de
+WindowServer sobre NVGA) y NVGRM D-K40 (#30).
+
+## Primera integración (2026-12-04, PR #41): lo que entró
 
 | grupo | contenido | rama @ commit (PR) | validación en la tarjeta | cómo se activa |
 |---|---|---|---|---|
