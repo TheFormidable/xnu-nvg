@@ -61,7 +61,7 @@ que un SET_VALUE sobre el objeto original dispara el waiter que NVKMS registra s
 
 **0.5.11 (16.º K1):** desde 0.5.9 el núcleo pide max(plano, `nvga_vram_min`), que a 1080p son 8847360 B, pero el pool de reservas de
 NVKMS seguía dimensionado con el modo (8294400). Así ningún plano tomaba reserva (`scan-allocs` 0, `pool-misses` 2) y flip no tenía
-scanout. Ahora `ps_pool_size` dimensiona el pool igual que `ensure_vram`.
+scanout. Ahora `ps_pool_size` dimensiona el pool igual que `ensure_vram`. Además, la vuelta a casa (flip home) también se cancela tras 1 s sin done (en el 16.º una quedó pendiente más de 2700 vblanks).
 
 ## 3. Formatos
 
