@@ -1156,3 +1156,47 @@ struct nvg_render_stats nvg_render_stats(struct nvg_cmd *c)
     struct nvg_render_stats s = { 0 };
     return x ? x->st : s;
 }
+
+/* ---- indirect draws (the arguments package records them: nvg_args.h) ------------------------------------------------ */
+/* Until nvg_args.c is linked, these weak definitions stand in: the use is the one an indirect buffer has, the draws fail
+ * the command buffer with the reason (never a draw that silently does nothing). nvg_args.c's own replace them. */
+__attribute__((weak)) struct nvg_hz_use nvg_args_indirect_use(const struct nvg_buffer *b);
+__attribute__((weak)) int nvg_args_draw_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off);
+__attribute__((weak)) int nvg_args_draw_indexed_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off);
+__attribute__((weak)) struct nvg_hz_use nvg_args_indirect_use(const struct nvg_buffer *b)
+{
+    return (struct nvg_hz_use){ b->rid, 0, 0, 0, 0, NVG_STAGE_DRAW_INDIRECT, NVG_ACCESS_INDIRECT_COMMAND_READ, 0 };
+}
+__attribute__((weak)) int nvg_args_draw_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off)
+{
+    (void)cb; (void)b; (void)off;
+    nvg_cmd_fail(c, -1, "drawPrimitives:indirectBuffer: needs the arguments package (nvg_args.c), not linked");
+    return -1;
+}
+__attribute__((weak)) int nvg_args_draw_indexed_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off)
+{
+    (void)cb; (void)b; (void)off;
+    nvg_cmd_fail(c, -1, "drawIndexedPrimitives:indirectBuffer: needs the arguments package (nvg_args.c), not linked");
+    return -1;
+}
+static int indirect_draw(struct nvg_cmd *c, uint32_t prim, uint32_t itype, const struct nvg_buffer *ib, uint64_t ib_off,
+                         const struct nvg_buffer *b, uint64_t off)
+{
+    if (!enc(c, ib ? "drawIndexedPrimitives:indirectBuffer:" : "drawPrimitives:indirectBuffer:")) return -1;
+    if (!b) { nvg_cmd_fail(c, -1, "an indirect draw without an indirect buffer"); return -1; }
+    struct nvg_hz_use u = nvg_args_indirect_use(b);
+    if (nvg_render_use(c, &u, 1)) return -1;
+    VkCommandBuffer cb = nvg_render_prepare_draw(c, prim, ib, ib_off, itype);
+    if (!cb) return -1;
+    return ib ? nvg_args_draw_indexed_indirect(c, cb, b, off) : nvg_args_draw_indirect(c, cb, b, off);
+}
+int nvg_render_draw_indirect(struct nvg_cmd *c, uint32_t primitive, const struct nvg_buffer *indirect, uint64_t offset)
+{
+    return indirect_draw(c, primitive, 0, NULL, 0, indirect, offset);
+}
+int nvg_render_draw_indexed_indirect(struct nvg_cmd *c, uint32_t primitive, uint32_t index_type, const struct nvg_buffer *index_buffer,
+                                     uint64_t index_offset, const struct nvg_buffer *indirect, uint64_t offset)
+{
+    if (!index_buffer) { nvg_cmd_fail(c, -1, "drawIndexedPrimitives:indirectBuffer: without an index buffer"); return -1; }
+    return indirect_draw(c, primitive, index_type, index_buffer, index_offset, indirect, offset);
+}
