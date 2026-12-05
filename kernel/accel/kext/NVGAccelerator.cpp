@@ -232,17 +232,7 @@ nvga_ret_t NVGAEventMachine::writeBarrierElement(vendevtBarrierRec*, int, unsign
     return 0;
 }
 
-nvga_ret_t NVGADisplayMachine::displayModeWillChange()   // slot 269: no display driven (A5)
-{
-    NVGA_SLOT("NVGADisplayMachine::displayModeWillChange");
-    return 1;
-}
-
-nvga_ret_t NVGADisplayMachine::displayModeDidChange()   // slot 270
-{
-    NVGA_SLOT("NVGADisplayMachine::displayModeDidChange");
-    return 1;
-}
+// NVGADisplayMachine's slots: nvga_present.cpp (A5)
 
 nvga_ret_t NVGAMemoryMap::commitIntoGPUPageTable()   // slot 46
 {
