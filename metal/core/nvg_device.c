@@ -538,13 +538,29 @@ void nvg_device_destroy(struct nvg_device *d)
         collect_locked(d, UINT64_MAX);
         pthread_mutex_unlock(&d->mu);
         run_ready(d);
-        /* the packages' state, without d->mu (their destroy may free memory); then their releases it queued */
-        for (int i = NVG_EXT_SLOTS; i-- > 0;)
-            if (d->ext[i] && d->ext_destroy[i]) { d->ext_destroy[i](d, d->ext[i]); d->ext[i] = NULL; }
-        pthread_mutex_lock(&d->mu);
-        collect_locked(d, UINT64_MAX);
-        pthread_mutex_unlock(&d->mu);
-        run_ready(d);
+        /* the packages' state, without d->mu (their destroy may free memory), users before what they use: apps and
+         * presentation hold textures, textures and samplers hold heap slots (arguments), everything may hold events
+         * (sync). After each one, the releases it queued run while the packages they return to still exist. A
+         * package whose state was made again by a later release is destroyed in a further pass. */
+        static const int order[] = { NVG_EXT_APPS, NVG_EXT_PRESENT, NVG_EXT_RENDER, NVG_EXT_TEXTURE, NVG_EXT_ARGS,
+                                     NVG_EXT_SYNC, 6, 7 };
+        _Static_assert(sizeof order / sizeof *order == NVG_EXT_SLOTS, "every slot in the destruction order");
+        for (int pass = 0; pass < 4; pass++) {
+            int any = 0;
+            for (int j = 0; j < NVG_EXT_SLOTS; j++) {
+                int i = order[j];
+                if (!d->ext[i]) continue;
+                /* the slot stays set while it is destroyed: the package's own calls find their state */
+                if (d->ext_destroy[i]) d->ext_destroy[i](d, d->ext[i]);
+                d->ext[i] = NULL;
+                any = 1;
+                pthread_mutex_lock(&d->mu);
+                collect_locked(d, UINT64_MAX);
+                pthread_mutex_unlock(&d->mu);
+                run_ready(d);
+            }
+            if (!any) break;
+        }
         pthread_mutex_lock(&d->mu);
         while (d->free_chunks) { struct chunk *k = d->free_chunks; d->free_chunks = k->next; chunk_destroy(d, k); }
         pthread_mutex_unlock(&d->mu);
