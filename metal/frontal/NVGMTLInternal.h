@@ -5,6 +5,8 @@
  *   NVGMTLSync.m       fences, events and shared events, GPU timestamps and counters
  *   NVGMTLPresent.m    IOSurface textures, drawables and presentDrawable
  *   NVGMTLArguments.m  argument buffers, indirect command buffers and indirect work, no-copy buffers, reflection
+ *   NVGMTLPipelineCache.m  the app's pipeline cache, binary archives, creation with completion handlers, refusals of
+ *                      linked code (package 7)
  * Each file belongs to its package; this header, NVGMetal.h, NVGMTLDevice.m, NVGMTLCommands.m and NVGMTLResources.m
  * belong to the integrator: a package that needs something here asks for it. A category never redefines a method of
  * another file (Objective-C would pick one of them silently). */

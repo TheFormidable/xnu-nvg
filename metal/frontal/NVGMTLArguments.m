@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* NVGMetal frontal, package "argumentos": argument encoders, useResource/useHeap, indirect dispatch, no-copy buffers,
- * reflection, and the refusals of what NVGMetal does not offer (indirect command buffers, binary archives, dynamic
- * libraries, function pointers). The work is nvg-core's (metal/core/nvg_args.h); design and limits: README-args.md.
+ * reflection, and the refusals of what NVGMetal does not offer (indirect command buffers, dynamic libraries, function
+ * pointers). Binary archives are package 7's (NVGMTLPipelineCache.m). The work is nvg-core's (metal/core/nvg_args.h); design and limits: README-args.md.
  *
  * Capability answers stay those of M3 until the GPU probe (tools/nvgmetal_args.m) passes on the RTX: argument buffers
  * Tier 1, no function pointers, no dynamic libraries, no indirect command buffers. */
@@ -432,7 +432,7 @@ uint64_t NVGMTLArgsRenderStages(MTLRenderStages s)
 - (BOOL)supportsRaytracing { return NO; }
 - (BOOL)supportsRaytracingFromRender { return NO; }
 - (BOOL)supportsPrimitiveMotionBlur { return NO; }
-- (id)targetDeviceArchitecture { return nil; }   /* binary archives are not offered */
+- (id)targetDeviceArchitecture { return nil; }   /* no Apple GPU architecture: NVGMetal's archives are its own (package 7) */
 
 - (id<MTLArgumentEncoder>)newArgumentEncoderWithArguments:(NSArray<MTLArgumentDescriptor *> *)arguments
 {
@@ -483,15 +483,6 @@ uint64_t NVGMTLArgsRenderStages(MTLRenderStages s)
 {
     (void)d; (void)o;
     NVGMTLLog("newIndirectCommandBufferWithDescriptor (%lu commands): indirect command buffers are not supported", (unsigned long)n);
-    return nil;
-}
-- (id<MTLBinaryArchive>)newBinaryArchiveWithDescriptor:(MTLBinaryArchiveDescriptor *)d error:(NSError **)error
-{
-    (void)d;
-    if (error) *error = [NSError errorWithDomain:MTLBinaryArchiveDomain code:MTLBinaryArchiveErrorUnexpectedElement
-                                        userInfo:@{ NSLocalizedDescriptionKey: @"NVGMetal offers no binary archives: pipelines are "
-                                                                                 "compiled from AIR (its own key cache keeps them)" }];
-    log_once("newBinaryArchiveWithDescriptor: binary archives are not supported", nil);
     return nil;
 }
 - (id<MTLDynamicLibrary>)newDynamicLibrary:(id<MTLLibrary>)library error:(NSError **)error
