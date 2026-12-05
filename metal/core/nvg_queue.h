@@ -38,6 +38,9 @@
  * retried on another path. Vulkan entry points come from the caller (nvg_runtime_vk), never from a loader. */
 #ifndef NVG_QUEUE_H
 #define NVG_QUEUE_H
+#ifdef __APPLE__
+#include <mach/mach_time.h>
+#endif
 #include <stdint.h>
 #include <vulkan/vulkan_core.h>
 #include <stdatomic.h>
@@ -82,13 +85,18 @@ struct nvg_timeline {
  * CACurrentMediaTime and Metal's GPUStartTime use; CLOCK_MONOTONIC elsewhere (host tests). */
 static inline uint64_t nvg_host_ns(void)
 {
-    struct timespec t;
 #ifdef __APPLE__
-    clock_gettime(CLOCK_UPTIME_RAW, &t);
+    /* mach_absolute_time is CLOCK_UPTIME_RAW's source and needs no feature macro (a unit with _POSIX_C_SOURCE hides
+     * CLOCK_UPTIME_RAW in the macOS SDK) */
+    static mach_timebase_info_data_t tb;
+    if (!tb.denom) mach_timebase_info(&tb);
+    uint64_t t = mach_absolute_time();
+    return tb.numer == tb.denom ? t : (uint64_t)((__uint128_t)t * tb.numer / tb.denom);
 #else
+    struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
-#endif
     return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec;
+#endif
 }
 
 /* The frontal tells nvg-core which VkImage and aspect mask a resource id is (for image barriers). */
