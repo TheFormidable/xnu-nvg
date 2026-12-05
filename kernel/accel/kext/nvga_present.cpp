@@ -542,6 +542,7 @@ static void ps_publish(const struct nvga_pres_stats *ps)
 #define PUT(k, v) do { OSNumber *n_ = OSNumber::withNumber((unsigned long long) (v), 64); if (n_) { d->setObject(k, n_); n_->release(); } } while (0)
     PUT("armed", g_ps.armed); PUT("device", g_ps.alive); PUT("table", g_ps.have_table);
     PUT("head", g_ps.head.head); PUT("width", g_ps.head.width); PUT("height", g_ps.head.height); PUT("head-ok", g_ps.head_ok);
+    PUT("pitch-align", g_ps.head.pitch_align); PUT("formats", g_ps.head.formats);
     PUT("scan-allocs", ps->scan_allocs); PUT("scan-alloc-failed", ps->scan_alloc_failed); PUT("plain-allocs", ps->plain_allocs);
     PUT("forget-waits", ps->forget_busy); PUT("forget-retried", ps->forget_retried);
     PUT("flips", ps->flips); PUT("flip-waits", ps->flip_waits); PUT("flip-not-scanout", ps->flip_not_scanout);
@@ -754,9 +755,11 @@ static void ps_run(void)
     if (waiting && g_ps.timer)
         g_ps.timer->setTimeoutUS(1000);
     const uint64_t now = ps_now();
-    if (now - g_ps.published_ns > 500ull * 1000 * 1000) {
+    if (now - g_ps.published_ns >= 500ull * 1000 * 1000) {   // ioreg "nvga-present", at most twice a second
         g_ps.published_ns = now;
         ps_publish(&snap);
+    } else if (!waiting && g_ps.timer) {
+        g_ps.timer->setTimeoutMS(500);   // what changed now is published by that pass
     }
 }
 
