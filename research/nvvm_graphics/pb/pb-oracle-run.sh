@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-oracle-run.sh TAG [SECONDS] [--sweep] (pb-gkey-run.sh --oracle | --oracle-sweep): pb41, the oracle of NVGMetal's
+# research/nvvm_graphics/pb/pb-oracle-run.sh TAG [SECONDS] [--sweep|--render] (pb-gkey-run.sh --oracle | --oracle-sweep): pb41, the oracle of NVGMetal's
 # fixed pipeline layouts (metal/core/nvg_device.h: compute {args, empty, heap}, graphics {vertex args, fragment args,
 # heap}, 48 B of push constants). layout_oracle.c creates the driver's own SPIR-V pipelines against the device's layouts
 # with CAPTURE_DATA and exports every stage's binary; nothing is dispatched or drawn.
@@ -7,13 +7,15 @@
 #       hook-o1/ gets each compile's driver GLVC, NVuc, state and Lower's layout entries; o1/ the exports
 #   --sweep (pb42): o1 runs layout_oracle's sweep variants (oracle/sweep/gen_sweep.py) with no hook: exports only, for
 #   the state words that follow a kernel's resources
+#   --render (pb43): the same with layout_oracle's render variants (nvg_render's create info: depth, MSAA; and the
+#   vertex features of caps_quad_vertex), exports only
 # In the cloud: derive_resolved.py --no-lower --c-rules per model gives the rules of each layout, a lower.txt of each
 # layout its layout.txt, and the exports each layout's S3 state block.
 # Under the guard of guard.sh. Results: research/nvvm_graphics/pb/runs/TAG/{env.txt, o1/probe.log, o1/*.{key,bin}, hook-o1/}.
 set -u
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 P=$X/research/nvvm_graphics/pb; RA=$X/research/nvvm_graphics
-T=${1:?tag}; S=${2:-60}; SW=0; [ "${3:-}" = --sweep ] && SW=1
+T=${1:?tag}; S=${2:-60}; SW=0; MODE=sweep; [ "${3:-}" = --sweep ] && SW=1; [ "${3:-}" = --render ] && { SW=1; MODE=render; }
 D=$P/runs/$T
 [ -e "$D" ] && { echo "pb-oracle-run.sh: $D exists"; exit 2; }
 bash "$P/build_oracle_macos.sh" || exit 2
@@ -28,7 +30,7 @@ mkdir -p "$D/o1" || exit 2; [ $SW = 1 ] || mkdir -p "$D/hook-o1" || exit 2
 guard_begin "$D/env.txt"
 if [ $SW = 1 ]; then
   ( cd "$D/o1" && env __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH="$D/o1/glcache" \
-      "$X/s145/run_to.sh" "$S" "$B" "$ICD" sweep > "$D/o1/probe.log" 2>&1 )
+      "$X/s145/run_to.sh" "$S" "$B" "$ICD" "$MODE" > "$D/o1/probe.log" 2>&1 )
 else
   ( cd "$D/o1" && env __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH="$D/o1/glcache" NVG_LINK_INTERPOSE="$H" \
       NVG_AIR2NVVM_DIR="$D/hook-o1" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET= \
