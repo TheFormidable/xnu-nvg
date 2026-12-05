@@ -20,6 +20,7 @@
 #import <IOSurface/IOSurfaceRef.h>
 #import <objc/runtime.h>
 #include <errno.h>
+#include <stdatomic.h>
 #include <pthread.h>
 #include "nvg_present.h"
 #include "nvg_api.h"
@@ -200,6 +201,13 @@ static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
     char why[320];
     if (attach(self, why, sizeof why)) { NVGMTLError(MTLCommandBufferErrorNotPermitted, @"IOSurface %u: %s", IOSurfaceGetID(surface), why); return nil; }
     const struct nvg_texture_desc d = tex_desc(desc);
+    {   /* which usage CoreAnimation and WindowServer ask for (0 = MTLTextureUsageUnknown, any use): once per value */
+        static _Atomic uint32_t seen;   /* bit per usage value below 32 */
+        const uint32_t bit = d.usage < 32 ? 1u << d.usage : 0;
+        if (!bit || !(atomic_fetch_or(&seen, bit) & bit))
+            NVGMTLLog("IOSurface texture usage 0x%x (%s), pixel format %u, %ux%u, storage %u", d.usage,
+                      d.usage ? "as asked" : "Unknown: any use", d.pixel_format, d.width, d.height, d.storage);
+    }
     const struct nvg_surface_plane p = surface_plane(surface, plane);
     struct nvg_surface_texture *st = NULL;
     int r = nvg_present_texture_create(self.core, &d, &p, &st, why, sizeof why);

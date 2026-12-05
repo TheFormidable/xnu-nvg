@@ -330,6 +330,31 @@ static void t_triangle(struct nvg_buffer *zero)
         CHECK_PX(px, 32, 52, BLACK);          /* below the base */
         CHECK_PX(px, 32, 10, BLACK);          /* above the apex */
     }
+    /* MTLTextureUsageUnknown (0: any use), what CoreAnimation's drawables carry (16th K1): a color attachment like any
+     * other (the textures package made the image with every usage its format allows) */
+    {
+        struct nvg_texture *any = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+        any->desc.usage = 0;
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp = pass1(any, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, p);
+        bind_common(c, vb, zero);
+        nvg_render_set_cull(c, NVG_CULL_NONE);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == 0);
+        nvg_render_end(c);
+        run(c);
+        uint32_t px[W * H];
+        readback(any, px);
+        CHECK_PX(px, 32, 20, RED);
+        CHECK_PX(px, 20, 20, BLACK);
+        /* a usage that names other uses and not RenderTarget is still refused */
+        any->desc.usage = NVG_TEX_USAGE_READ;
+        c = nvg_cmd_create(D, Q);
+        pp = pass1(any, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) != 0 && strstr(why, "lacks RenderTarget"));
+        nvg_cmd_release(c);
+    }
     nvg_buffer_destroy(D, vb);
     nvg_render_pipeline_destroy(D, p);
 }
