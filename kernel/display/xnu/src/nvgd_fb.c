@@ -15,6 +15,8 @@
 #include "nvkms-kapi.h"
 #include "nvkms-kapi-internal.h"
 #include "nvUnixVersion.h"
+#include "nvkms-kapi-notifiers.h"
+#include "nvkms-sync.h"
 #include "nvgd_display.h"
 #include "nvgd_fb.h"
 
@@ -83,6 +85,33 @@ static struct nvgd_fb_map *fb_find(struct NvKmsKapiDevice *device, struct NvKmsK
             fb.map[i].hRmHandle == memory->hRmHandle)
             return &fb.map[i];
     return NULL;
+}
+
+int nvg_display_flip_notifier(void *ctx, struct NvKmsKapiDevice *device, NvU32 head, NvU32 layer, int op, NvU64 *ts)
+{
+    struct nvKmsParsedNotifier n;
+    NvU32 cur;
+
+    (void)ctx;
+    if (ts != NULL)
+        *ts = 0;
+    if (device == NULL || head >= NVKMS_KAPI_MAX_HEADS || layer >= NVKMS_MAX_LAYERS_PER_HEAD ||
+        layer >= NVKMS_KAPI_LAYER_MAX || device->notifier.pLinearAddress == NULL)
+        return -1;
+    cur = device->layerState[head][layer].currFlipNotifierIndex;
+    if (op == 0) {
+        nvKmsResetNotifier(NVKMS_KAPI_NOTIFIER_INDEX(head, layer, NVKMS_KAPI_INC_NOTIFIER_INDEX(cur)),
+                           device->notifier.pLinearAddress);
+        return 0;
+    }
+    if (op != 1)
+        return -1;
+    nvKmsParseNotifier(NVKMS_KAPI_NOTIFIER_INDEX(head, layer, cur), device->notifier.pLinearAddress, &n);
+    if (n.status != NVKMS_NOTIFIER_STATUS_FINISHED)
+        return 0;
+    if (ts != NULL && n.timeStampValid)
+        *ts = n.timeStamp;
+    return 1;
 }
 
 NvBool nvg_display_mem_rm(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory,

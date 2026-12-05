@@ -77,6 +77,16 @@ struct nvgd_display_mem_rm {
 };
 int nvgd_display_mem_rm_fill(struct nvgd_display_mem_rm *a);
 
+/* callPlatformFunction("nvgDisplayFlipNotifier", false, struct nvgd_display_flip_notifier *, 0, 0, 0): the
+ * notifier reader nvg_display_flip_notifier for NVGFramebuffer (same layout as its
+ * struct nvgfb_display_flip_notifier). 1 and fn filled when abi is 1, 0 otherwise. */
+#define NVGD_DISPLAY_FLIP_NOTIFIER_ABI 1u
+struct nvgd_display_flip_notifier {
+    unsigned int abi;
+    void        *fn;
+};
+int nvgd_display_flip_notifier_fill(struct nvgd_display_flip_notifier *n);
+
 #ifdef __cplusplus
 }
 #endif

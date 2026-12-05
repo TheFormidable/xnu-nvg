@@ -39,6 +39,16 @@ void   nvg_display_mem_bar1_put(struct NvKmsKapiDevice *device, struct NvKmsKapi
  * surfaces it renders into memory NVKMS allocated). Reads the two handles; no RM call, nothing held. The duplicate
  * must be freed before freeMemory. NV_FALSE when an argument is NULL or a handle is 0.
  */
+/*
+ * KAPI's completion notifier of the primary (or any) layer of head: the display writes it when a flip latches,
+ * independently of the awaken interrupt that becomes FLIP_OCCURRED. 620.70.06's KAPI keeps two slots per layer and
+ * resets them only at device allocation, and getFlipPendingStatus is not in its table, so NVGFramebuffer asks here.
+ * op 0 (arm): reset the slot the next commit on (head, layer) will use; call before that commit. op 1 (query): 1 if
+ * the slot of the last commit says finished (*ts its timestamp when valid, else 0), 0 if not. -1 for bad arguments
+ * or no notifier surface. Reads device state only; the caller serialises it with its own commits.
+ */
+int nvg_display_flip_notifier(void *ctx, struct NvKmsKapiDevice *device, NvU32 head, NvU32 layer, int op, NvU64 *ts);
+
 NvBool nvg_display_mem_rm(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory,
                           NvU32 *hClient, NvU32 *hMemory);
 

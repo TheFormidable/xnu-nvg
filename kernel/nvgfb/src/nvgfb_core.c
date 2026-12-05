@@ -542,6 +542,12 @@ enum nvgfb_status nvgfb_apply(struct nvgfb_dev *d, const struct NvKmsKapiRequest
         return fail(d, NVGFB_ERR_VALIDATE, "applyModeSetConfig(validate)");
     }
     z(reply, sizeof *reply);
+    if (d->notif) {   /* the slot this commit will use reads "not begun" until the display writes it */
+        NvU32 h;
+        for (h = 0; h < NVKMS_KAPI_MAX_HEADS; h++)
+            if (cfg->headsMask & (1u << h))
+                d->notif(d->notif_ctx, d->dev, h, NVKMS_KAPI_LAYER_PRIMARY_IDX, NVGFB_NOTIF_ARM, 0);
+    }
     if (!d->k->applyModeSetConfig(d->dev, cfg, reply, NV_TRUE)) {
         if (flip_result) *flip_result = reply->flipResult;
         return fail(d, NVGFB_ERR_COMMIT, "applyModeSetConfig(commit)");
@@ -616,6 +622,7 @@ enum nvgfb_status nvgfb_flip_to(struct nvgfb_dev *d, NvU32 bi, NvBool tearing)
         if (b->width < m->width || b->height < m->height) return fail(d, NVGFB_ERR_SIZE, "flip: buffer smaller than mode");
         nvgfb_build_flip(cfg, d->head, b->surf, m->width, m->height, tearing);
     }
+    d->flip.waited_vblanks = 0; d->flip.cancelled = 0;
     d->flip.queued = bi;                                 /* before commit: the event may beat the return */
     s = nvgfb_apply(d, cfg, 0);
     if (s != NVGFB_OK) { d->flip.queued = NVGFB_NO_INDEX; return s; }
@@ -628,21 +635,24 @@ int nvgfb_flip_occurred(struct nvgfb_dev *d, NvU32 head, NvU32 layer, NvU64 vbla
     if (!d || head != d->head || layer != NVKMS_KAPI_LAYER_PRIMARY_IDX) return 0;
     d->flip.completed++;
     if (d->flip.queued == NVGFB_NO_INDEX) return 0;
+    const int st = d->flip.cancelled ? NVGFB_DONE_CANCELLED : 0;
     d->flip.front = d->flip.queued;
     d->flip.queued = NVGFB_NO_INDEX;
+    d->flip.cancelled = 0; d->flip.waited_vblanks = 0;
     if (d->flip.front == NVGFB_EXT_BUF) {
         nvgfb_flip_done_fn done = d->ext.done;
         void *ctx = d->ext.ctx;
         d->ext_front = d->ext.surf;
         d->ext.cbh = 0;                  /* the producer callback fired before the plane could latch */
         d->ext.done = 0;
-        if (done) done(ctx, head, vblank_ns, 0);
+        d->ext.sem_used = 0;             /* the display released it (DONE): a late producer callback is stale */
+        if (done) done(ctx, head, vblank_ns, st);
     } else {
         nvgfb_flip_done_fn hd = d->home.done;
         void *hctx = d->home.ctx;
         d->ext_front = 0;
         d->home.done = 0; d->home.ctx = 0;
-        if (hd) hd(hctx, head, vblank_ns, 0);   /* NVGAccelerator's return to buffer 0 latched */
+        if (hd) hd(hctx, head, vblank_ns, st);   /* NVGAccelerator's return to buffer 0 latched */
     }
     return 1;
 }
@@ -777,6 +787,7 @@ enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *me
         case NVKMS_KAPI_REG_WAITER_ALREADY_SIGNALLED:
             d->ext.cbh = 0;
             nvgfb_sem_signal(d, d->ext.sem_index);   /* producer already done: release before the commit */
+            d->ext.sem_released = 1;
             break;
         default:
             d->ext.cbh = 0; d->ext.done = 0;
@@ -785,6 +796,7 @@ enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *me
         }
     }
 
+    d->flip.waited_vblanks = 0; d->flip.cancelled = 0;
     d->flip.queued = NVGFB_EXT_BUF;              /* before commit: FLIP_OCCURRED may beat the return */
     s = nvgfb_apply(d, cfg, 0);
     if (s != NVGFB_OK) {
@@ -795,6 +807,81 @@ enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *me
     }
     d->flip.submitted++;
     return NVGFB_OK;
+}
+
+static int notif_query(struct nvgfb_dev *d, NvU64 *ts)
+{
+    *ts = 0;
+    return d->notif ? d->notif(d->notif_ctx, d->dev, d->head, NVKMS_KAPI_LAYER_PRIMARY_IDX, NVGFB_NOTIF_QUERY, ts) : -1;
+}
+
+int nvgfb_flip_event(struct nvgfb_dev *d, NvU64 vblank_ns)
+{
+    NvU64 ts;
+    if (!d) return 0;
+    d->flip.events++;
+    if (d->flip.queued == NVGFB_NO_INDEX) return 0;   /* already completed by the notifier */
+    if (notif_query(d, &ts) == 0) { d->flip.stale_events++; return 0; }
+    d->flip.by_event++;
+    return nvgfb_flip_occurred(d, d->head, NVKMS_KAPI_LAYER_PRIMARY_IDX, vblank_ns);
+}
+
+int nvgfb_flip_vblank(struct nvgfb_dev *d, NvU64 vblank_ns)
+{
+    NvU64 ts;
+    if (!d || d->flip.queued == NVGFB_NO_INDEX) return 0;
+    d->flip.waited_vblanks++;
+    if (notif_query(d, &ts) == 1) {
+        d->flip.by_notifier++;
+        return nvgfb_flip_occurred(d, d->head, NVKMS_KAPI_LAYER_PRIMARY_IDX, ts ? ts : vblank_ns);
+    }
+    if (!d->flip.cancelled || d->flip.waited_vblanks < NVGFB_CANCEL_VBLANKS) return 0;
+    /* cancelled and still no witness: drop it in software. The surface may still be scanned out or latch later, so an
+     * external one stays on ext_front (forget answers busy) until another flip latches. */
+    d->flip.hard_abandons++;
+    if (d->flip.queued == NVGFB_EXT_BUF) {
+        nvgfb_flip_done_fn done = d->ext.done;
+        void *ctx = d->ext.ctx;
+        d->ext_front = d->ext.surf;
+        z(&d->ext, sizeof d->ext);           /* waits already released by the cancel */
+        if (done) done(ctx, d->head, 0, -1);
+    } else {
+        home_abandon(d, -1);
+    }
+    d->flip.queued = NVGFB_NO_INDEX;
+    d->flip.cancelled = 0; d->flip.waited_vblanks = 0;
+    return 1;
+}
+
+enum nvgfb_status nvgfb_flip_cancel(struct nvgfb_dev *d)
+{
+    if (!d) return NVGFB_ERR_ARGS;
+    if (d->flip.queued == NVGFB_NO_INDEX) return NVGFB_OK;
+    d->flip.cancels++;
+    if (d->flip.queued == NVGFB_EXT_BUF) {
+        if (d->ext.cbh && d->k->unregisterSemaphoreSurfaceCallback)
+            d->k->unregisterSemaphoreSurfaceCallback(d->dev, d->ext.ss, d->ext.ss_index, d->ext.wait_value, d->ext.cbh);
+        d->ext.cbh = 0;
+        if (d->ext.sem_used && !d->ext.sem_released) {   /* the display stops waiting for the producer */
+            nvgfb_sem_signal(d, d->ext.sem_index);
+            d->ext.sem_released = 1;
+        }
+    }
+    if (!d->flip.cancelled) d->flip.waited_vblanks = 0;
+    d->flip.cancelled = 1;
+    return NVGFB_OK;
+}
+
+void nvgfb_sem_deferred(struct nvgfb_dev *d, NvU32 sem_index)
+{
+    if (!d) return;
+    if (d->flip.queued != NVGFB_EXT_BUF || !d->ext.sem_used || d->ext.sem_released || d->ext.sem_index != sem_index) {
+        d->flip.sem_stale++;
+        return;
+    }
+    nvgfb_sem_signal(d, sem_index);
+    d->ext.sem_released = 1;
+    d->flip.sem_signals++;
 }
 
 void nvgfb_flip_abandon(struct nvgfb_dev *d)

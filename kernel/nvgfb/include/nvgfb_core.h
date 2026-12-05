@@ -120,6 +120,7 @@ struct nvgfb_scache {                     /* KAPI surfaces made for external mem
 
 struct nvgfb_ext {                        /* the external flip in flight (one per head) */
     NvU8   sem_used;
+    NvU8   sem_released;                  /* signalDisplaySemaphore done for sem_index */
     NvU32  sem_index;                     /* NVKMS display semaphore the plane waits on */
     struct NvKmsKapiSemaphoreSurface *ss; /* producer's semaphore surface (0x00da) */
     NvU64  ss_index, wait_value;
@@ -132,10 +133,32 @@ struct nvgfb_ext {                        /* the external flip in flight (one pe
 /* Flip bookkeeping for one head and its primary layer. Pure state, driven by the IOKit side. */
 struct nvgfb_flip {
     NvU64 submitted;             /* flips NVKMS accepted */
-    NvU64 completed;             /* FLIP_OCCURRED events seen for (head, primary) */
+    NvU64 completed;             /* flips seen latched (event or notifier) for (head, primary) */
     NvU32 front;                 /* buffer index on screen after the last completed flip */
     NvU32 queued;                /* buffer index of the pending flip, NVGFB_NO_INDEX if none */
+    /* K1 boot 15: an accepted flip never reported done. Completion has two witnesses: NVKMS's FLIP_OCCURRED event
+     * (the window channel's awaken interrupt through the RM) and the flip's completion notifier, which the display
+     * writes itself and NVGDisplay reads (nvgfb_notif_fn), polled on every vblank while a flip is pending. */
+    NvU64 events;                /* FLIP_OCCURRED events delivered */
+    NvU64 by_event, by_notifier; /* completions credited to each witness */
+    NvU64 stale_events;          /* events while the pending flip's notifier was not finished (an older flip's) */
+    NvU64 sem_signals, sem_stale;/* producer callbacks that released the display semaphore / that came too late */
+    NvU64 cancels, hard_abandons;
+    NvU32 waited_vblanks;        /* vblanks seen with the current flip pending */
+    NvU8  cancelled;             /* nvgfb_flip_cancel ran on the pending flip: done() reports NVGFB_DONE_CANCELLED */
 };
+
+/* done() status of a flip that latched after nvgfb_flip_cancel released its waits. */
+#define NVGFB_DONE_CANCELLED  (-2)
+/* After a cancel, vblanks to wait for a witness before the flip is dropped in software (its surface kept busy). */
+#define NVGFB_CANCEL_VBLANKS  120u
+
+/* NVGDisplay's reading of KAPI's per-layer completion notifiers (620.70.06 has no getFlipPendingStatus).
+ * op NVGFB_NOTIF_ARM: reset the slot the next commit on (head, layer) will use, before that commit.
+ * op NVGFB_NOTIF_QUERY: 1 when the slot of the last commit says finished (*ts: its timestamp, 0 if none), 0 when
+ * not yet, -1 when it cannot be read. */
+enum { NVGFB_NOTIF_ARM = 0, NVGFB_NOTIF_QUERY = 1 };
+typedef int (*nvgfb_notif_fn)(void *ctx, struct NvKmsKapiDevice *dev, NvU32 head, NvU32 layer, int op, NvU64 *ts);
 
 struct nvgfb_dev {
     const struct NvKmsKapiFunctionsTable *k;
@@ -167,6 +190,8 @@ struct nvgfb_dev {
     NvU32  num_disp_sems, next_sem;
     nvgfb_defer_fn defer;
     void  *defer_ctx;
+    nvgfb_notif_fn notif;                 /* NULL: FLIP_OCCURRED events are the only witness */
+    void  *notif_ctx;
     enum nvgfb_status last;
     const char *last_step;
     /* KAPI request/answer buffers (tens of KB): never on a kernel stack. One set per device; the work loop
@@ -248,6 +273,20 @@ enum nvgfb_status nvgfb_flip_to(struct nvgfb_dev *d, NvU32 bi, NvBool tearing);
 /* FLIP_OCCURRED for (head, layer). Returns 1 if it completed this core's pending flip (and, for an external
  * flip, has called its done callback with vblank_ns). */
 int  nvgfb_flip_occurred(struct nvgfb_dev *d, NvU32 head, NvU32 layer, NvU64 vblank_ns);
+/* A FLIP_OCCURRED event for the driven head's primary layer. With a notifier it is checked first: an event whose
+ * flip is not the pending one (its notifier not finished) is counted stale and completes nothing. */
+int  nvgfb_flip_event(struct nvgfb_dev *d, NvU64 vblank_ns);
+/* Every vblank while a flip is pending: completes it when its notifier says finished. After a cancel, drops it
+ * in software once NVGFB_CANCEL_VBLANKS pass with no witness (done(-1); an external surface stays on ext_front, so
+ * nvgfb_forget_memory keeps answering busy until a later flip latches). 1 when something completed or dropped. */
+int  nvgfb_flip_vblank(struct nvgfb_dev *d, NvU64 vblank_ns);
+/* Stop waiting for the pending flip's producer: unregister its callback and release the display semaphore, so the
+ * display latches the surface at the next vblank (it may show unfinished pixels; it never shows freed memory).
+ * done() then reports NVGFB_DONE_CANCELLED. NVGFB_OK also when nothing is pending. */
+enum nvgfb_status nvgfb_flip_cancel(struct nvgfb_dev *d);
+/* The work-loop half of a producer callback: releases the display semaphore only if it still belongs to the
+ * pending external flip (a callback that lost the race with cancel or completion is counted in sem_stale). */
+void nvgfb_sem_deferred(struct nvgfb_dev *d, NvU32 sem_index);
 static inline int nvgfb_flip_pending(const struct nvgfb_dev *d) { return d->flip.queued != NVGFB_NO_INDEX; }
 enum nvgfb_status nvgfb_head_power(struct nvgfb_dev *d, NvBool on);
 
