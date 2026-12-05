@@ -6,7 +6,7 @@
  *   cpu       replaceRegion / getBytes of 1D, 1D array, 2D (with mips), 2D array, cube, 3D; Shared and Managed
  *   refuse    ASTC, Memoryless, getBytes of a Private texture (nil or a logged refusal, never data)
  *   blit      buffer -> Private texture -> texture -> buffer, copyFromTexture:toTexture:, generateMipmaps (exact on a
- *             2x2-block pattern), depth-stencil aspects
+ *             2x2-block pattern), depth and stencil of a Depth32Float_Stencil8 up from a buffer and back, compared
  *   views     a level and slice view, an sRGB view, a swizzled view (through tex_sample)
  *   bc        BC1 and BC7 blocks copied as they are (when the device makes BC textures)
  *   sample    tex_sample: nearest sampler, write-only texture
@@ -158,16 +158,35 @@ int main(int argc, char **argv)
             [pb getBytes:sentinel bytesPerRow:16 fromRegion:MTLRegionMake2D(0, 0, 4, 1) mipmapLevel:0];
             check(sentinel[0] == 0xabababab, @"refuse: getBytes of a Private texture gave data");
         }
+        /* depth-stencil: each aspect up from a buffer and back, compared (the runtime log puts this line before the
+         * driver's work for the image, so what the driver does for a depth-stencil image lands after it) */
+        printf("ds-create  Depth32Float_Stencil8 8x8 Private\n");
         id<MTLTexture> ds = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatDepth32Float_Stencil8, 8, 8, 1, 1, 1, R | RT, MTLStorageModePrivate)];
-        if (ds && out) {
+        id<MTLBuffer> dsin = [d newBufferWithLength:1024 options:MTLResourceStorageModeShared];
+        id<MTLBuffer> dsout = [d newBufferWithLength:1024 options:MTLResourceStorageModeShared];
+        check(ds != nil, @"blit-ds: Depth32Float_Stencil8 refused");
+        if (ds && dsin && dsout) {
+            float *dv = dsin.contents;
+            uint8_t *sv = (uint8_t *)dsin.contents + 512;
+            uint32_t wantd[64], wants[16];
+            for (uint32_t i = 0; i < 64; i++) { dv[i] = (float)i / 64.0f; sv[i] = (uint8_t)(i * 3 + 1); memcpy(&wantd[i], &dv[i], 4); }
+            memcpy(wants, sv, 64);
+            memset(dsout.contents, 0xcd, 1024);
             id<MTLCommandBuffer> cb = [q commandBuffer];
             id<MTLBlitCommandEncoder> e = [cb blitCommandEncoder];
-            [e copyFromTexture:ds sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(8, 8, 1) toBuffer:out
+            [e copyFromBuffer:dsin sourceOffset:0 sourceBytesPerRow:32 sourceBytesPerImage:256 sourceSize:MTLSizeMake(8, 8, 1) toTexture:ds
+             destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0) options:MTLBlitOptionDepthFromDepthStencil];
+            [e copyFromBuffer:dsin sourceOffset:512 sourceBytesPerRow:8 sourceBytesPerImage:64 sourceSize:MTLSizeMake(8, 8, 1) toTexture:ds
+             destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0) options:MTLBlitOptionStencilFromDepthStencil];
+            [e copyFromTexture:ds sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(8, 8, 1) toBuffer:dsout
              destinationOffset:0 destinationBytesPerRow:32 destinationBytesPerImage:256 options:MTLBlitOptionDepthFromDepthStencil];
-            [e copyFromTexture:ds sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(8, 8, 1) toBuffer:out
-             destinationOffset:1024 destinationBytesPerRow:8 destinationBytesPerImage:64 options:MTLBlitOptionStencilFromDepthStencil];
+            [e copyFromTexture:ds sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(8, 8, 1) toBuffer:dsout
+             destinationOffset:512 destinationBytesPerRow:8 destinationBytesPerImage:64 options:MTLBlitOptionStencilFromDepthStencil];
             [e endEncoding];
-            commit(cb, @"blit-ds");
+            if (commit(cb, @"blit-ds")) {
+                compare(dsout.contents, wantd, 64, @"ds-depth");
+                compare((const uint32_t *)((const uint8_t *)dsout.contents + 512), wants, 16, @"ds-stencil");
+            }
         }
 
         /* ---- views ---- */
