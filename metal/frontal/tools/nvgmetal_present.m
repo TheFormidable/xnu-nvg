@@ -46,7 +46,7 @@ static IOSurfaceRef make_nv12(uint32_t w, uint32_t h)
                          (id)kIOSurfacePlaneBytesPerRow: @(r0), (id)kIOSurfacePlaneOffset: @0, (id)kIOSurfacePlaneSize: @(s0) };
     NSDictionary *c = @{ (id)kIOSurfacePlaneWidth: @(w / 2), (id)kIOSurfacePlaneHeight: @(h / 2), (id)kIOSurfacePlaneBytesPerElement: @2,
                          (id)kIOSurfacePlaneBytesPerRow: @(r1), (id)kIOSurfacePlaneOffset: @(s0), (id)kIOSurfacePlaneSize: @(s1) };
-    NSDictionary *p = @{ (id)kIOSurfaceWidth: @(w), (id)kIOSurfaceHeight: @(h), (id)kIOSurfacePixelFormat: @('420v'),
+    NSDictionary *p = @{ (id)kIOSurfaceWidth: @(w), (id)kIOSurfaceHeight: @(h), (id)kIOSurfacePixelFormat: @((uint32_t)'420v'),
                          (id)kIOSurfacePlaneInfo: @[ y, c ], (id)kIOSurfaceAllocSize: @(s0 + s1) };
     return IOSurfaceCreate((__bridge CFDictionaryRef)p);
 }
@@ -220,7 +220,10 @@ static void surface_tests(id<MTLDevice> d, id<MTLCommandQueue> q)
     }
     __weak Presenter *me = self;
     [dr addPresentedHandler:^(id<MTLDrawable> drawable) { Presenter *p = me; if (p && drawable.presentedTime > 0) @synchronized(p) { p.presented++; } }];
-    const uint8_t want[4] = { (uint8_t)(c[2] * 255), (uint8_t)(c[1] * 255), (uint8_t)(c[0] * 255), 255 };
+    /* a block cannot capture an array: the expected BGRA bytes as one word */
+    const uint8_t want_b[4] = { (uint8_t)(c[2] * 255), (uint8_t)(c[1] * 255), (uint8_t)(c[0] * 255), 255 };
+    uint32_t want_w; memcpy(&want_w, want_b, 4);
+    const uint32_t want = want_w;
     const NSUInteger w = dr.texture.width, h = dr.texture.height;
     [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
         Presenter *p = me;
@@ -229,7 +232,7 @@ static void surface_tests(id<MTLDevice> d, id<MTLCommandQueue> q)
         @synchronized(p) { p.completed++; }
         if (!rb) return;
         int ok = 1;
-        for (NSUInteger k = 0; k < w * h * 4; k += 4) if (memcmp((const uint8_t *)rb.contents + k, want, 4)) { ok = 0; break; }
+        for (NSUInteger k = 0; k < w * h * 4; k += 4) { uint32_t px; memcpy(&px, (const uint8_t *)rb.contents + k, 4); if (px != want) { ok = 0; break; } }
         @synchronized(p) { p.checked++; if (ok) p.checkedOK++; }
     }];
     [cb presentDrawable:dr];

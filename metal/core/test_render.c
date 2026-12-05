@@ -1,0 +1,945 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#define _POSIX_C_SOURCE 200809L
+/* Host test of nvg_render (package "render") on a CPU Vulkan implementation (Mesa lavapipe through the Khronos loader:
+ * the test's choice; NVGMetal takes the driver's vkGetInstanceProcAddr). The shaders are SPIR-V stand-ins that read
+ * what air2nvvm's functions read (testdata/render_*.{vert,frag}): attributes through the vertex input, [[buffer(n)]]
+ * through each stage's address table, [[texture(0)]] and [[sampler(0)]] at the graphics layout's bindings.
+ * Textures are made here behind nvg_texture.h (the textures package is built in parallel): VkImages registered in the
+ * hazard tracker with the same shape rules, and nvg_texture_attachment_view as that interface states it.
+ * Every image is read back and checked pixel by pixel against Metal's semantics: y up in clip space, clockwise front
+ * faces by default, Less depth test, source-over blending, instance steps, constant attributes, base vertex and base
+ * instance, MSAA resolve, stencil, load/store across memoryBarrier segments, texture sampling. */
+#include "nvg_render.h"
+#include "nvg_device_internal.h"
+#include "nvg_texture.h"
+#include <dlfcn.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <vulkan/vulkan.h>
+#include "testdata/test_render_spv.h"
+
+static int checks, failures;
+#define CHECK(c) do { checks++; if (!(c)) { failures++; fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
+
+#define W 64
+#define H 64
+/* MTLPixelFormat */
+enum { RGBA8 = 70, BGRA8 = 80, R32UINT = 53, D32F = 252, D32FS8 = 260 };
+
+static struct nvg_device *D;
+static PFN_vkGetDeviceProcAddr gdpa;
+#define DF(name) ((PFN_vk##name)gdpa(nvg_device_vk(D), "vk" #name))
+
+/* ---- textures behind nvg_texture.h (the textures package's stand-in) -------------------------------------------------- */
+struct tview { uint32_t mip, base, n; VkImageView v; };
+struct ttex { struct nvg_texture t; struct tview views[8]; int nviews; };
+static struct ttex *texs[64]; static int ntex;
+static pthread_mutex_t tex_mu = PTHREAD_MUTEX_INITIALIZER;
+
+static int lookup(void *ctx, nvg_rid rid, VkImage *image, VkImageAspectFlags *aspect)
+{
+    (void)ctx;
+    pthread_mutex_lock(&tex_mu);
+    for (int i = 0; i < ntex; i++)
+        if (texs[i] && texs[i]->t.rid == rid) { *image = texs[i]->t.image; *aspect = texs[i]->t.aspect; pthread_mutex_unlock(&tex_mu); return 0; }
+    pthread_mutex_unlock(&tex_mu);
+    return -1;
+}
+
+static struct nvg_texture *mk_tex(uint32_t mtl, VkFormat vf, uint32_t samples, uint32_t usage)
+{
+    struct ttex *x = calloc(1, sizeof *x);
+    struct nvg_texture *t = &x->t;
+    int ds = vf == VK_FORMAT_D32_SFLOAT || vf == VK_FORMAT_D32_SFLOAT_S8_UINT;
+    t->desc = (struct nvg_texture_desc){ samples > 1 ? NVG_TEX_2D_MS : NVG_TEX_2D, mtl, W, H, 1, 1, 1, samples, usage, NVG_STORAGE_PRIVATE, 0 };
+    t->format = vf;
+    t->aspect = vf == VK_FORMAT_D32_SFLOAT ? VK_IMAGE_ASPECT_DEPTH_BIT
+              : vf == VK_FORMAT_D32_SFLOAT_S8_UINT ? VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
+    t->mips = 1; t->layers = 1; t->owns_memory = 1;
+    VkImageUsageFlags u = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    if (usage & NVG_TEX_USAGE_RENDER_TARGET) u |= ds ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    if (usage & NVG_TEX_USAGE_READ) u |= VK_IMAGE_USAGE_SAMPLED_BIT;
+    VkImageCreateInfo ii = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, vf, { W, H, 1 }, 1, 1,
+                             (VkSampleCountFlagBits)samples, VK_IMAGE_TILING_OPTIMAL, u, VK_SHARING_MODE_EXCLUSIVE, 0, NULL,
+                             VK_IMAGE_LAYOUT_UNDEFINED };
+    CHECK(DF(CreateImage)(nvg_device_vk(D), &ii, NULL, &t->image) == VK_SUCCESS);
+    VkMemoryRequirements mr;
+    DF(GetImageMemoryRequirements)(nvg_device_vk(D), t->image, &mr);
+    int type = nvg_dev_pick_type(D, mr.memoryTypeBits, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0);
+    CHECK(type >= 0);
+    CHECK(nvg_dev_alloc_memory(D, (uint32_t)type, mr.size, mr.alignment, &t->al, NULL) == 0);
+    CHECK(DF(BindImageMemory)(nvg_device_vk(D), t->image, (VkDeviceMemory)t->al.memory, t->al.offset) == VK_SUCCESS);
+    VkImageViewCreateInfo vi = { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, t->image, VK_IMAGE_VIEW_TYPE_2D, vf, { 0, 0, 0, 0 },
+                                 { ds ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+    CHECK(DF(CreateImageView)(nvg_device_vk(D), &vi, NULL, &t->view) == VK_SUCCESS);
+    pthread_mutex_lock(&D->mu);
+    t->rid = nvg_rid_alloc(D->rids, t);
+    pthread_mutex_unlock(&D->mu);
+    struct nvg_hz *h = nvg_pq_hazards_lock(nvg_device_queue(D));
+    CHECK(nvg_hz_add_image(h, t->rid, 1, 1, NVG_LAYOUT_UNDEFINED) == 0);
+    nvg_pq_hazards_unlock(nvg_device_queue(D));
+    pthread_mutex_lock(&tex_mu);
+    texs[ntex++] = x;
+    pthread_mutex_unlock(&tex_mu);
+    return t;
+}
+
+VkImageView nvg_texture_attachment_view(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, uint32_t base, uint32_t layers)
+{
+    (void)d;
+    struct ttex *x = (struct ttex *)t;
+    for (int i = 0; i < x->nviews; i++)
+        if (x->views[i].mip == mip && x->views[i].base == base && x->views[i].n == layers) return x->views[i].v;
+    if (x->nviews == 8) return VK_NULL_HANDLE;
+    VkImageViewCreateInfo vi = { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, t->image,
+                                 layers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D, t->format, { 0, 0, 0, 0 },
+                                 { t->aspect, mip, 1, base, layers } };
+    VkImageView v;
+    if (DF(CreateImageView)(nvg_device_vk(D), &vi, NULL, &v)) return VK_NULL_HANDLE;
+    x->views[x->nviews++] = (struct tview){ mip, base, layers, v };
+    return v;
+}
+
+/* the textures package's argument hook (nvg_device_internal.h), as the render package sees it: what it bound for the
+ * fragment stage of the command buffer being encoded */
+static struct { struct nvg_cmd *c; struct nvg_texture *t; VkSampler s; VkDescriptorImageInfo ii[2]; unsigned ends; } hookst;
+static int hook_bound(struct nvg_cmd *c, int stage) { return hookst.c == c && stage == NVG_LAYOUT_FRAGMENT && hookst.t; }
+static int hook_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t cap)
+{
+    if (!hook_bound(c, stage) || cap < 1) return 0;
+    u[0] = (struct nvg_hz_use){ hookst.t->rid, 0, hookst.t->mips, 0, hookst.t->layers, NVG_STAGE_FRAGMENT_SHADER, NVG_ACCESS_SHADER_READ, NVG_LAYOUT_GENERAL };
+    return 1;
+}
+static int hook_writes(struct nvg_cmd *c, int stage, VkDescriptorSet set, VkWriteDescriptorSet *w, size_t cap)
+{
+    if (!hook_bound(c, stage) || cap < 2) return 0;
+    hookst.ii[0] = (VkDescriptorImageInfo){ VK_NULL_HANDLE, hookst.t->view, VK_IMAGE_LAYOUT_GENERAL };
+    hookst.ii[1] = (VkDescriptorImageInfo){ hookst.s, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED };
+    w[0] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_TEXTURE_FIRST, 0, 1, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, &hookst.ii[0], NULL, NULL };
+    w[1] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_SAMPLER_FIRST, 0, 1, VK_DESCRIPTOR_TYPE_SAMPLER, &hookst.ii[1], NULL, NULL };
+    return 2;
+}
+static void hook_end(struct nvg_cmd *c) { if (hookst.c == c) { hookst.t = NULL; hookst.ends++; } }
+static const struct nvg_args_hook HOOK = { hook_bound, hook_uses, hook_writes, NULL, hook_end };
+static void bind_tex(struct nvg_cmd *c, struct nvg_texture *t, VkSampler s) { hookst.c = c; hookst.t = t; hookst.s = s; }
+
+static void free_texs(void)
+{
+    VkDevice dev = nvg_device_vk(D);
+    for (int i = 0; i < ntex; i++) {
+        struct ttex *x = texs[i];
+        struct nvg_hz *h = nvg_pq_hazards_lock(nvg_device_queue(D));
+        nvg_hz_remove(h, x->t.rid);
+        nvg_pq_hazards_unlock(nvg_device_queue(D));
+        pthread_mutex_lock(&D->mu);
+        nvg_rid_free(D->rids, x->t.rid, 0);
+        pthread_mutex_unlock(&D->mu);
+        for (int j = 0; j < x->nviews; j++) DF(DestroyImageView)(dev, x->views[j].v, NULL);
+        DF(DestroyImageView)(dev, x->t.view, NULL);
+        DF(DestroyImage)(dev, x->t.image, NULL);
+        nvg_dev_free_memory(D, &x->t.al);
+        free(x);
+    }
+    ntex = 0;
+}
+
+/* ---- pipelines from the SPIR-V stand-ins -------------------------------------------------------------------------------- */
+struct shaders { VkShaderModule vert, color, tex; };
+static struct shaders SH;
+struct build_ctx { VkShaderModule frag; unsigned builds; struct nvg_render_state rs; };
+static VkResult build(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs, VkPipeline *out,
+                      char *why, size_t why_len)
+{
+    struct build_ctx *b = ctx;
+    VkPipelineShaderStageCreateInfo st[2] = {
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_VERTEX_BIT, SH.vert, "main", NULL },
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, b->frag, "main", NULL } };
+    VkGraphicsPipelineCreateInfo c = *ci;
+    CHECK(c.stageCount == 0 && c.layout != VK_NULL_HANDLE);
+    c.stageCount = 2; c.pStages = st;
+    b->builds++; b->rs = *rs;
+    VkResult r = DF(CreateGraphicsPipelines)(nvg_device_vk(D), VK_NULL_HANDLE, 1, &c, NULL, out);
+    if (r) snprintf(why, why_len, "vkCreateGraphicsPipelines %d", r);
+    return r;
+}
+
+/* the vertex layout every pipeline here has: buffer 0 float4 position + float4 color (32 bytes per vertex), buffer 1
+ * float2 per-instance offset (or Constant zero) */
+static void vertex_desc(struct nvg_render_pipeline_desc *p, uint32_t inst_step)
+{
+    p->has_vertex_descriptor = 1;
+    p->attr[0] = (struct nvg_vertex_attribute_desc){ 31, 0, 0 };    /* Float4 */
+    p->attr[1] = (struct nvg_vertex_attribute_desc){ 31, 16, 0 };
+    p->attr[2] = (struct nvg_vertex_attribute_desc){ 29, 0, 1 };    /* Float2 */
+    p->layout[0] = (struct nvg_vertex_layout_desc){ 32, NVG_STEP_PER_VERTEX, 1 };
+    p->layout[1] = (struct nvg_vertex_layout_desc){ 8, inst_step, inst_step == NVG_STEP_PER_INSTANCE ? 1 : 0 };
+}
+static struct nvg_render_pipeline_desc color_desc(uint32_t fmt)
+{
+    struct nvg_render_pipeline_desc p;
+    memset(&p, 0, sizeof p);
+    p.color[0] = (struct nvg_render_color_desc){ fmt, 0xf, 0, 0, 0, 1, 0, 1, 0 };
+    p.samples = 1; p.rasterization = 1; p.has_fragment = 1;
+    vertex_desc(&p, NVG_STEP_CONSTANT);
+    return p;
+}
+
+/* ---- buffers and command buffers ---------------------------------------------------------------------------------------- */
+static struct nvg_buffer *mkbuf(const void *data, uint64_t len)
+{
+    struct nvg_buffer *b = NULL;
+    CHECK(nvg_buffer_create(D, len, NVG_STORAGE_SHARED, &b) == 0 && b);
+    if (data) memcpy(b->contents, data, len);
+    return b;
+}
+static int run(struct nvg_cmd *c)
+{
+    if (nvg_cmd_error(c)) fprintf(stderr, "  command buffer error: %s\n", nvg_cmd_error_text(c));
+    CHECK(nvg_cmd_error(c) == 0);
+    struct nvg_cb *cb = nvg_cmd_cb(c);
+    nvg_cb_retain(cb);
+    CHECK(nvg_cb_commit(cb) == 0);
+    nvg_cmd_release(c);
+    nvg_cb_wait_completed(cb);
+    int ok = nvg_cb_status(cb) == NVG_CB_COMPLETED;
+    nvg_cb_release(cb);
+    CHECK(ok);
+    return ok;
+}
+
+static struct nvg_cq *Q;
+static struct nvg_buffer *RB;   /* one readback buffer: the tracker orders its copies */
+/* the texture's pixels (4 bytes each), copied on the device's queue */
+static void readback(struct nvg_texture *t, uint32_t *px)
+{
+    struct nvg_buffer *b = RB;
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_hz_use u[2] = { { t->rid, 0, 1, 0, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC },
+                               { b->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 } };
+    CHECK(nvg_cmd_point(c, u, 2) == 0);
+    VkBufferImageCopy r = { 0, 0, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { W, H, 1 } };
+    DF(CmdCopyImageToBuffer)(nvg_cb_vk(nvg_cmd_cb(c)), t->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, b->buffer, 1, &r);
+    run(c);
+    memcpy(px, b->contents, W * H * 4);
+}
+/* fills an RGBA8 texture with a pattern: left half red, right half green (for sampling) */
+static void upload_pattern(struct nvg_texture *t)
+{
+    uint32_t px[W * H];
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) px[y * W + x] = x < W / 2 ? 0xff0000ffu : 0xff00ff00u;
+    struct nvg_buffer *b = mkbuf(px, sizeof px);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_hz_use u[2] = { { t->rid, 0, 1, 0, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST },
+                               { b->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, 0 } };
+    CHECK(nvg_cmd_point(c, u, 2) == 0);
+    VkBufferImageCopy r = { 0, 0, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { W, H, 1 } };
+    DF(CmdCopyBufferToImage)(nvg_cb_vk(nvg_cmd_cb(c)), b->buffer, t->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+    run(c);
+    nvg_buffer_destroy(D, b);
+}
+
+#define PX(p, x, y) ((p)[(y) * W + (x)])
+static int near(uint32_t got, uint32_t want, int tol)
+{
+    for (int i = 0; i < 32; i += 8) {
+        int a = (int)(got >> i & 0xff), b = (int)(want >> i & 0xff);
+        if (abs(a - b) > tol) return 0;
+    }
+    return 1;
+}
+#define CHECK_PX(p, x, y, want) do { uint32_t g_ = PX(p, x, y); checks++; if (!near(g_, want, 2)) { failures++; \
+    fprintf(stderr, "FAIL %s:%d pixel (%d,%d) = %08x, want %08x\n", __FILE__, __LINE__, x, y, g_, (uint32_t)(want)); } } while (0)
+
+/* RGBA8 in memory: r | g << 8 | b << 16 | a << 24 */
+#define RED   0xff0000ffu
+#define GREEN 0xff00ff00u
+#define BLUE  0xffff0000u
+#define BLACK 0xff000000u
+#define WHITE 0xffffffffu
+
+struct vtx { float x, y, z, w, r, g, b, a; };
+static const float ONE[4] = { 1, 1, 1, 1 };
+static const float SCALE1 = 1.0f;
+
+/* Apple's "Hello Triangle" winding: clockwise in Metal's y-up clip space */
+static const struct vtx TRI[3] = { { 0.5f, -0.5f, 0.5f, 1, 1, 0, 0, 1 }, { -0.5f, -0.5f, 0.5f, 1, 1, 0, 0, 1 }, { 0.0f, 0.5f, 0.5f, 1, 1, 0, 0, 1 } };
+/* a rectangle as two triangles (clockwise), x0..x1, y0..y1 in clip space, at depth z, in color */
+static void rect(struct vtx *v, float x0, float y0, float x1, float y1, float z, float r, float g, float b, float a)
+{
+    struct vtx q[6] = { { x0, y1, z, 1, r, g, b, a }, { x1, y1, z, 1, r, g, b, a }, { x1, y0, z, 1, r, g, b, a },
+                        { x0, y1, z, 1, r, g, b, a }, { x1, y0, z, 1, r, g, b, a }, { x0, y0, z, 1, r, g, b, a } };
+    memcpy(v, q, sizeof q);
+}
+
+static struct nvg_render_pass_desc pass1(struct nvg_texture *t, uint32_t load, const double clear[4])
+{
+    struct nvg_render_pass_desc p;
+    memset(&p, 0, sizeof p);
+    p.color[0].texture = t; p.color[0].load = load; p.color[0].store = NVG_STORE_STORE;
+    if (clear) memcpy(p.color[0].clear, clear, sizeof p.color[0].clear);
+    return p;
+}
+static const double CLEAR_BLACK[4] = { 0, 0, 0, 1 };
+
+/* buffers every draw binds: vertices at 0, zero instance offsets at 1 (Constant), scale at 2, tint at fragment 0 */
+static void bind_common(struct nvg_cmd *c, struct nvg_buffer *vb, struct nvg_buffer *zero)
+{
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, vb, 0);
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 1, zero, 0);
+    CHECK(nvg_render_set_bytes(c, NVG_RENDER_STAGE_VERTEX, 2, &SCALE1, sizeof SCALE1) == 0);
+    CHECK(nvg_render_set_bytes(c, NVG_RENDER_STAGE_FRAGMENT, 0, ONE, sizeof ONE) == 0);
+}
+
+/* 1. a triangle: Metal's orientation (y up), the winding and the cull mode */
+static void t_triangle(struct nvg_buffer *zero)
+{
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    struct nvg_render_pipeline *p;
+    char why[200];
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    if (!p) { fprintf(stderr, "  %s\n", why); return; }
+    CHECK(bc.builds == 1 && nvg_render_pipeline_variant_count(p) == 1);
+    CHECK(bc.rs.color_count == 1 && bc.rs.color[0].pixel_format == RGBA8 && bc.rs.samples == 1 && bc.rs.rasterization == 1);
+    struct nvg_buffer *vb = mkbuf(TRI, sizeof TRI);
+    for (int mode = 0; mode < 4; mode++) {
+        /* 0: cull back, winding cw (front): drawn; 1: cull front: culled; 2: winding ccw, cull back: culled; 3: no cull */
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, p);
+        bind_common(c, vb, zero);
+        nvg_render_set_cull(c, mode == 1 ? NVG_CULL_FRONT : mode == 3 ? NVG_CULL_NONE : NVG_CULL_BACK);
+        nvg_render_set_winding(c, mode == 2 ? NVG_WINDING_COUNTER_CLOCKWISE : NVG_WINDING_CLOCKWISE);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == 0);
+        nvg_render_end(c);
+        run(c);
+        uint32_t px[W * H];
+        readback(rt, px);
+        int drawn = mode == 0 || mode == 3;
+        /* apex at clip (0, 0.5): framebuffer row 16; base at clip y -0.5: row 48. Metal's y is up. */
+        CHECK_PX(px, 32, 20, drawn ? RED : BLACK);
+        CHECK_PX(px, 20, 45, drawn ? RED : BLACK);
+        CHECK_PX(px, 44, 45, drawn ? RED : BLACK);
+        CHECK_PX(px, 20, 20, BLACK);          /* beside the apex: outside */
+        CHECK_PX(px, 32, 52, BLACK);          /* below the base */
+        CHECK_PX(px, 32, 10, BLACK);          /* above the apex */
+    }
+    nvg_buffer_destroy(D, vb);
+    nvg_render_pipeline_destroy(D, p);
+}
+
+/* 2. depth (Less, write) and 3. blending (source over) */
+static void t_depth_blend(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct nvg_texture *dt = mk_tex(D32F, VK_FORMAT_D32_SFLOAT, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    pd.depth_format = D32F;
+    struct nvg_render_pipeline *p;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    CHECK(bc.rs.depth_write == 1);
+    struct vtx v[18];
+    rect(v, -1, -1, 0.5f, 0.5f, 0.8f, 1, 0, 0, 1);     /* far red */
+    rect(v + 6, -0.5f, -0.5f, 1, 1, 0.2f, 0, 1, 0, 1); /* near green, drawn later */
+    rect(v + 12, -1, -1, 1, 1, 0.5f, 0, 0, 1, 1);      /* blue between them, drawn last */
+    struct nvg_buffer *vb = mkbuf(v, sizeof v);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    pp.depth.texture = dt; pp.depth.load = NVG_LOAD_CLEAR; pp.depth.store = NVG_STORE_DONT_CARE; pp.depth.clear[0] = 1.0;
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    struct nvg_depth_stencil_desc ds;
+    nvg_depth_stencil_default(&ds);
+    ds.depth_compare = 1; ds.depth_write = 1;   /* Less */
+    nvg_render_set_depth_stencil(c, &ds);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 18, 1, 0) == 0);
+    nvg_render_end(c);
+    run(c);
+    uint32_t px[W * H];
+    readback(rt, px);
+    /* clip x -1..0.5, y -1..0.5 (red, z .8) = columns 0..48, rows 16..64; green z .2 = columns 16..64, rows 0..48 */
+    CHECK_PX(px, 5, 60, BLUE);     /* red only, then blue (z .5 < .8) wins */
+    CHECK_PX(px, 30, 30, GREEN);   /* red and green: green nearest; blue loses */
+    CHECK_PX(px, 60, 5, GREEN);
+    CHECK_PX(px, 5, 5, BLUE);      /* only blue */
+    nvg_buffer_destroy(D, vb);
+    nvg_render_pipeline_destroy(D, p);
+
+    /* blending: SourceAlpha, OneMinusSourceAlpha, Add over a blue clear */
+    pd = color_desc(RGBA8);
+    pd.color[0] = (struct nvg_render_color_desc){ RGBA8, 0xf, 1, 0, 0, 4, 5, 4, 5 };
+    bc.builds = 0;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    CHECK(bc.rs.color[0].blending == 1 && bc.rs.color[0].src_rgb == 4);
+    struct vtx q[6];
+    rect(q, -1, -1, 0, 1, 0.5f, 1, 0, 0, 0.5f);   /* left half, red at alpha .5 */
+    vb = mkbuf(q, sizeof q);
+    static const double CLEAR_BLUE[4] = { 0, 0, 1, 1 };
+    c = nvg_cmd_create(D, Q);
+    pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLUE);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+    nvg_render_end(c);
+    run(c);
+    readback(rt, px);
+    CHECK_PX(px, 10, 30, 0xbf80007fu);   /* rgb = .5 red + .5 blue; a = .5*.5 + .5*1 = .75 */
+    CHECK_PX(px, 50, 30, BLUE);
+    nvg_buffer_destroy(D, vb);
+    nvg_render_pipeline_destroy(D, p);
+}
+
+/* 4. indexed, instanced: per-instance offsets, base vertex, base instance, uint16 and uint32 indices, a strip */
+static void t_indexed(void)
+{
+    char why[200];
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    vertex_desc(&pd, NVG_STEP_PER_INSTANCE);
+    struct nvg_render_pipeline *p;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    /* 8 dummy vertices, then a small white quad at the top-left of clip space (base vertex 8) */
+    struct vtx v[12];
+    memset(v, 0, sizeof v);
+    v[8] = (struct vtx){ -1, 1, 0.5f, 1, 1, 1, 1, 1 };       v[9] = (struct vtx){ -0.75f, 1, 0.5f, 1, 1, 1, 1, 1 };
+    v[10] = (struct vtx){ -1, 0.75f, 0.5f, 1, 1, 1, 1, 1 };  v[11] = (struct vtx){ -0.75f, 0.75f, 0.5f, 1, 1, 1, 1, 1 };
+    struct nvg_buffer *vb = mkbuf(v, sizeof v);
+    /* instance offsets: one bogus, then four that move the quad right/down by half the target */
+    const float off[10] = { 9, 9, 0, 0, 1, 0, 0, -1, 1, -1 };
+    struct nvg_buffer *ob = mkbuf(off, sizeof off);
+    const uint16_t idx16[6] = { 0, 1, 2, 2, 1, 3 };
+    const uint32_t idx32[8] = { 7, 7, 0, 1, 2, 3, 0xffffffffu, 0 };   /* a strip after two skipped words (offset 8) */
+    struct nvg_buffer *ib16 = mkbuf(idx16, sizeof idx16), *ib32 = mkbuf(idx32, sizeof idx32);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, vb, 0);
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 1, ob, 0);
+    CHECK(nvg_render_set_bytes(c, NVG_RENDER_STAGE_VERTEX, 2, &SCALE1, sizeof SCALE1) == 0);
+    CHECK(nvg_render_set_bytes(c, NVG_RENDER_STAGE_FRAGMENT, 0, ONE, sizeof ONE) == 0);
+    /* instances 1 and 2 (base instance 1): offsets (0,0) and (1,0) */
+    CHECK(nvg_render_draw_indexed(c, NVG_PRIM_TRIANGLE, 6, NVG_INDEX_UINT16, ib16, 0, 2, 8, 1) == 0);
+    /* instances 3 and 4 as a strip of uint32 indices at offset 8 */
+    CHECK(nvg_render_draw_indexed(c, NVG_PRIM_TRIANGLE_STRIP, 4, NVG_INDEX_UINT32, ib32, 8, 2, 8, 3) == 0);
+    /* refused: misaligned offset, reads past the buffer */
+    nvg_render_end(c);
+    struct nvg_render_stats st = nvg_render_stats(c);
+    CHECK(st.draws == 2 && st.segments == 1);
+    run(c);
+    uint32_t px[W * H];
+    readback(rt, px);
+    /* the quad covers columns 0..8, rows 0..8; instance offsets move it by 32 columns / 32 rows */
+    CHECK_PX(px, 4, 4, WHITE);
+    CHECK_PX(px, 36, 4, WHITE);
+    CHECK_PX(px, 4, 36, WHITE);
+    CHECK_PX(px, 36, 36, WHITE);
+    CHECK_PX(px, 20, 20, BLACK);
+    CHECK_PX(px, 60, 60, BLACK);
+    struct nvg_cmd *e = nvg_cmd_create(D, Q);
+    CHECK(nvg_render_begin(e, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(e, p);
+    CHECK(nvg_render_draw_indexed(e, NVG_PRIM_TRIANGLE, 6, NVG_INDEX_UINT32, ib32, 2, 1, 0, 0) == -1);
+    CHECK(nvg_cmd_error(e) != 0 && strstr(nvg_cmd_error_text(e), "multiple of 4"));
+    nvg_render_end(e);
+    nvg_cmd_release(e);
+    e = nvg_cmd_create(D, Q);
+    CHECK(nvg_render_begin(e, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(e, p);
+    CHECK(nvg_render_draw_indexed(e, NVG_PRIM_TRIANGLE, 60, NVG_INDEX_UINT16, ib16, 0, 1, 0, 0) == -1);
+    CHECK(strstr(nvg_cmd_error_text(e), "past the index buffer") != NULL);
+    nvg_render_end(e);
+    nvg_cmd_release(e);
+    e = nvg_cmd_create(D, Q);   /* the vertex descriptor's buffer not set */
+    CHECK(nvg_render_begin(e, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(e, p);
+    CHECK(nvg_render_draw(e, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == -1);
+    CHECK(strstr(nvg_cmd_error_text(e), "not set") != NULL);
+    nvg_render_end(e);
+    nvg_cmd_release(e);
+    nvg_buffer_destroy(D, vb); nvg_buffer_destroy(D, ob); nvg_buffer_destroy(D, ib16); nvg_buffer_destroy(D, ib32);
+    nvg_render_pipeline_destroy(D, p);
+}
+
+/* 5. MSAA: 4 samples resolved into a one-sample texture */
+static void t_msaa(struct nvg_buffer *zero)
+{
+    char why[200];
+    VkSampleCountFlags have = nvg_device_caps(D)->props.limits.framebufferColorSampleCounts;
+    if (!(have & 4)) { printf("test_render: no 4x MSAA here, skipped\n"); return; }
+    struct nvg_texture *ms = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 4, NVG_TEX_USAGE_RENDER_TARGET);
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    pd.samples = 4;
+    struct nvg_render_pipeline *p;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    CHECK(bc.rs.samples == 4);
+    struct vtx tri[3] = { { -1, -1, 0.5f, 1, 1, 1, 1, 1 }, { -1, 1, 0.5f, 1, 1, 1, 1, 1 }, { 1, 1, 0.5f, 1, 1, 1, 1, 1 } };   /* upper-left half */
+    struct nvg_buffer *vb = mkbuf(tri, sizeof tri);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(ms, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    pp.color[0].store = NVG_STORE_RESOLVE; pp.color[0].resolve = rt;
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == 0);
+    nvg_render_end(c);
+    run(c);
+    uint32_t px[W * H];
+    readback(rt, px);
+    CHECK_PX(px, 5, 5, WHITE);     /* above the anti-diagonal (x + y = 64 in pixels): inside */
+    CHECK_PX(px, 60, 60, BLACK);
+    int partial = 0;
+    for (int i = 0; i < W; i++) { uint32_t g = PX(px, i, W - 1 - i) & 0xff; partial += g > 10 && g < 245; }
+    CHECK(partial > W / 2);   /* the diagonal's pixels are averaged samples */
+    /* refused: resolve without a resolve texture, resolve of one sample */
+    struct nvg_cmd *e = nvg_cmd_create(D, Q);
+    pp.color[0].resolve = NULL;
+    CHECK(nvg_render_begin(e, &pp, why, sizeof why) == -1 && strstr(why, "no resolve texture"));
+    pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    pp.color[0].store = NVG_STORE_RESOLVE; pp.color[0].resolve = rt;
+    CHECK(nvg_render_begin(e, &pp, why, sizeof why) == -1 && strstr(why, "one sample"));
+    nvg_cmd_release(e);
+    nvg_buffer_destroy(D, vb);
+    nvg_render_pipeline_destroy(D, p);
+}
+
+/* 6. stencil: a quad marks stencil 1 (color writes off), then a full-target draw passes only where stencil == 1 */
+static void t_stencil(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct nvg_texture *ds = mk_tex(D32FS8, VK_FORMAT_D32_SFLOAT_S8_UINT, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    pd.depth_format = D32FS8; pd.stencil_format = D32FS8;
+    struct nvg_render_pipeline *p, *pm;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    pd.color[0].write_mask = 0;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &pm, why, sizeof why) == 0);
+    CHECK(bc.rs.color[0].write_mask == 0 && bc.rs.stencil_write == 1);
+    struct vtx v[12];
+    rect(v, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f, 1, 0, 0, 1);
+    rect(v + 6, -1, -1, 1, 1, 0.5f, 0, 1, 0, 1);
+    struct nvg_buffer *vb = mkbuf(v, sizeof v);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    pp.depth.texture = ds; pp.depth.load = NVG_LOAD_CLEAR; pp.depth.store = NVG_STORE_DONT_CARE; pp.depth.clear[0] = 1;
+    pp.stencil.texture = ds; pp.stencil.load = NVG_LOAD_CLEAR; pp.stencil.store = NVG_STORE_DONT_CARE; pp.stencil.clear_stencil = 0;
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    bind_common(c, vb, zero);
+    struct nvg_depth_stencil_desc d1, d2;
+    nvg_depth_stencil_default(&d1);
+    d1.front_enabled = d1.back_enabled = 1;
+    d1.front = d1.back = (struct nvg_stencil_desc){ 7, 0, 0, 2, 0xff, 0xff };   /* Always, pass: Replace */
+    d2 = d1;
+    d2.front = d2.back = (struct nvg_stencil_desc){ 2, 0, 0, 0, 0xff, 0 };      /* Equal, keep */
+    nvg_render_set_pipeline(c, pm);
+    nvg_render_set_depth_stencil(c, &d1);
+    nvg_render_set_stencil_ref(c, 1, 1);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+    nvg_render_set_pipeline(c, p);
+    nvg_render_set_depth_stencil(c, &d2);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 6, 6, 1, 0) == 0);
+    nvg_render_end(c);
+    run(c);
+    uint32_t px[W * H];
+    readback(rt, px);
+    CHECK_PX(px, 32, 32, GREEN);
+    CHECK_PX(px, 5, 5, BLACK);
+    CHECK_PX(px, 60, 32, BLACK);
+    nvg_buffer_destroy(D, vb);
+    nvg_render_pipeline_destroy(D, p);
+    nvg_render_pipeline_destroy(D, pm);
+}
+
+/* 7. memoryBarrier: the pass ends and begins again with its contents loaded; clear and store apply once */
+static void t_segments(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    struct nvg_render_pipeline *p;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    struct vtx v[12];
+    rect(v, -1, -1, 0, 1, 0.5f, 1, 0, 0, 1);
+    rect(v + 6, 0, -1, 1, 1, 0.5f, 0, 1, 0, 1);
+    struct nvg_buffer *vb = mkbuf(v, sizeof v);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    pp.color[0].store = NVG_STORE_UNKNOWN;
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+    nvg_render_memory_barrier(c);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 6, 6, 1, 0) == 0);
+    nvg_render_set_store_action(c, 0, NVG_STORE_STORE);
+    nvg_render_end(c);
+    struct nvg_render_stats st = nvg_render_stats(c);
+    CHECK(st.segments == 2 && st.draws == 2);
+    run(c);
+    uint32_t px[W * H];
+    readback(rt, px);
+    CHECK_PX(px, 10, 30, RED);
+    CHECK_PX(px, 50, 30, GREEN);
+    /* a pass with no draws clears and stores */
+    static const double CLEAR_WHITE[4] = { 1, 1, 1, 1 };
+    c = nvg_cmd_create(D, Q);
+    pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_WHITE);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_end(c);
+    run(c);
+    readback(rt, px);
+    CHECK_PX(px, 10, 30, WHITE);
+    nvg_buffer_destroy(D, vb);
+    nvg_render_pipeline_destroy(D, p);
+}
+
+/* 8. sampling a texture in the fragment stage, after it was a render target in an earlier pass of the same command buffer */
+static void t_texture(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct nvg_texture *src = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET);
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    upload_pattern(src);
+    VkSamplerCreateInfo si = { VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, NULL, 0, VK_FILTER_NEAREST, VK_FILTER_NEAREST,
+                               VK_SAMPLER_MIPMAP_MODE_NEAREST, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                               VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, 0, VK_FALSE, 1, VK_FALSE, VK_COMPARE_OP_NEVER, 0, 0,
+                               VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK, VK_FALSE };
+    struct { VkSampler sampler; } smp = { VK_NULL_HANDLE };
+    CHECK(DF(CreateSampler)(nvg_device_vk(D), &si, NULL, &smp.sampler) == VK_SUCCESS);
+    struct build_ctx bc = { SH.tex, 0, { 0 } }, bcc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    struct nvg_render_pipeline *p, *pc;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bcc, &pc, why, sizeof why) == 0);
+    struct vtx v[12];
+    rect(v, -1, -1, 1, 1, 0.5f, 0, 0, 0, 1);
+    rect(v + 6, -1, -1, 1, 0, 0.5f, 0, 0, 1, 1);   /* blue over the lower half of the source */
+    struct nvg_buffer *vb = mkbuf(v, sizeof v);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    /* pass 1: draw blue into the lower half of src (it is loaded: the pattern stays above) */
+    struct nvg_render_pass_desc pp = pass1(src, NVG_LOAD_LOAD, NULL);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, pc);
+    bind_common(c, vb, zero);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 6, 6, 1, 0) == 0);
+    nvg_render_end(c);
+    /* pass 2: sample src over the whole target */
+    pp = pass1(rt, NVG_LOAD_DONT_CARE, NULL);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    bind_tex(c, src, smp.sampler);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+    nvg_render_end(c);
+    run(c);
+    uint32_t px[W * H];
+    readback(rt, px);
+    CHECK_PX(px, 10, 10, RED);
+    CHECK_PX(px, 50, 10, GREEN);
+    CHECK_PX(px, 10, 50, BLUE);
+    CHECK_PX(px, 50, 50, BLUE);
+    /* a texture that is the pass's attachment and sampled in it: refused by the hazard rules (two layouts) */
+    c = nvg_cmd_create(D, Q);
+    pp = pass1(src, NVG_LOAD_LOAD, NULL);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    bind_tex(c, src, smp.sampler);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+    nvg_render_end(c);
+    CHECK(nvg_cmd_error(c) != 0);
+    nvg_cmd_release(c);
+    nvg_buffer_destroy(D, vb);
+    nvg_render_pipeline_destroy(D, p);
+    nvg_render_pipeline_destroy(D, pc);
+    DF(DeviceWaitIdle)(nvg_device_vk(D));
+    DF(DestroySampler)(nvg_device_vk(D), smp.sampler, NULL);
+}
+
+/* 8b. optional features the device has: wireframe triangles (fillModeNonSolid) and depth clamping (depthClamp) */
+static void t_features(struct nvg_buffer *zero)
+{
+    char why[200];
+    const struct nvg_device_caps *cp = nvg_device_caps(D);
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    struct nvg_render_pipeline *p;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    if (!p) return;
+    struct vtx far[3];   /* the test triangle pushed past the far plane (z 1.5): clipped, unless clamped */
+    memcpy(far, TRI, sizeof far);
+    for (int i = 0; i < 3; i++) far[i].z = 1.5f;
+    struct nvg_buffer *vb = mkbuf(TRI, sizeof TRI), *vf = mkbuf(far, sizeof far);
+    for (int mode = 0; mode < 3; mode++) {
+        /* 0: Lines fill: only the edges; 1: past the far plane, clipped; 2: the same, clamped */
+        if (mode == 0 && !cp->fill_mode_non_solid) continue;
+        if (mode == 2 && !cp->depth_clamp) continue;
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, p);
+        bind_common(c, mode ? vf : vb, zero);
+        if (mode == 0) nvg_render_set_fill(c, NVG_FILL_LINES);
+        if (mode == 2) nvg_render_set_depth_clip(c, NVG_DEPTH_CLAMP);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == 0);
+        nvg_render_end(c);
+        run(c);
+        uint32_t px[W * H];
+        readback(rt, px);
+        if (mode == 0) {
+            CHECK_PX(px, 32, 38, BLACK);                               /* inside the triangle: not filled */
+            CHECK(PX(px, 32, 47) == RED || PX(px, 32, 48) == RED);     /* its base, row 48 */
+        } else {
+            CHECK_PX(px, 32, 38, mode == 2 ? RED : BLACK);
+        }
+    }
+    CHECK(nvg_render_pipeline_variant_count(p) == 1u + (cp->fill_mode_non_solid != 0) + (cp->depth_clamp != 0));
+    {   /* setVertexBytes as the vertex descriptor's buffer: the upload memory is a vertex buffer too */
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, p);
+        bind_common(c, vf, zero);   /* the clipped triangle first: the bytes replace it */
+        CHECK(nvg_render_set_bytes(c, NVG_RENDER_STAGE_VERTEX, 0, TRI, sizeof TRI) == 0);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == 0);
+        nvg_render_end(c);
+        run(c);
+        uint32_t px[W * H];
+        readback(rt, px);
+        CHECK_PX(px, 32, 38, RED);
+        CHECK_PX(px, 32, 10, BLACK);
+    }
+    {   /* an indirect draw without the arguments package linked: the command buffer fails with the reason */
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, p);
+        bind_common(c, vb, zero);
+        CHECK(nvg_render_draw_indirect(c, NVG_PRIM_TRIANGLE, zero, 0) == -1);
+        CHECK(strstr(nvg_cmd_error_text(c), "arguments package") != NULL);
+        nvg_render_end(c);
+        nvg_cmd_release(c);
+    }
+    nvg_buffer_destroy(D, vb); nvg_buffer_destroy(D, vf);
+    nvg_render_pipeline_destroy(D, p);
+}
+
+/* 9. what is refused, with its reason */
+static void t_refusals(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline *p = NULL;
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    /* optional device features: refused when the device lacks them (the caps say so), taken when it has them */
+    struct nvg_device_caps saved = D->caps;
+    D->caps.independent_blend = D->caps.dual_src_blend = D->caps.alpha_to_one = 0;
+    D->caps.vertex_divisor = D->caps.vertex_divisor_zero = 0;
+    for (int have = 0; have < 2; have++) {
+        if (have) D->caps = saved;
+        unsigned b0 = bc.builds;
+        pd.color[0] = (struct nvg_render_color_desc){ RGBA8, 0xf, 1, 0, 0, 15, 16, 1, 0 };
+        int r = nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why);
+        CHECK(have && D->caps.dual_src_blend ? r == 0 && p : r == -1 && strstr(why, "dualSrcBlend") && !p);
+        nvg_render_pipeline_destroy(D, p); p = NULL;
+        pd = color_desc(RGBA8);
+        pd.color[1] = (struct nvg_render_color_desc){ RGBA8, 0x8, 0, 0, 0, 1, 0, 1, 0 };
+        r = nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why);
+        CHECK(have && D->caps.independent_blend ? r == 0 : r == -1 && strstr(why, "independentBlend"));
+        nvg_render_pipeline_destroy(D, p); p = NULL;
+        pd = color_desc(RGBA8); pd.alpha_to_one = 1;
+        r = nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why);
+        CHECK(have && D->caps.alpha_to_one ? r == 0 : r == -1 && strstr(why, "alphaToOne"));
+        nvg_render_pipeline_destroy(D, p); p = NULL;
+        pd = color_desc(RGBA8); pd.layout[1] = (struct nvg_vertex_layout_desc){ 8, NVG_STEP_PER_INSTANCE, 2 };
+        r = nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why);
+        CHECK(have && D->caps.vertex_divisor ? r == 0 : r == -1 && strstr(why, "step rate 2"));
+        nvg_render_pipeline_destroy(D, p); p = NULL;
+        if (!have) CHECK(bc.builds == b0);   /* nothing reached the compiler */
+        pd = color_desc(RGBA8);
+    }
+    printf("test_render: features here: independentBlend %u dualSrcBlend %u alphaToOne %u fillModeNonSolid %u depthClamp %u depthBiasClamp %u divisor %u\n",
+           D->caps.independent_blend, D->caps.dual_src_blend, D->caps.alpha_to_one, D->caps.fill_mode_non_solid, D->caps.depth_clamp,
+           D->caps.depth_bias_clamp, D->caps.vertex_divisor);
+    unsigned builds0 = bc.builds;
+    pd = color_desc(R32UINT);
+    pd.color[0].blending = 1;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "cannot be blended"));
+    pd = color_desc(RGBA8); pd.layout[1] = (struct nvg_vertex_layout_desc){ 8, NVG_STEP_PER_PATCH, 1 };
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "tessellation"));
+    pd = color_desc(RGBA8); pd.attr[3] = (struct nvg_vertex_attribute_desc){ 2, 0, 0 };   /* UChar3 */
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "three 8- or 16-bit"));
+    pd = color_desc(RGBA8); pd.attr[3] = (struct nvg_vertex_attribute_desc){ 31, 24, 0 };  /* past the stride */
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "stride"));
+    pd = color_desc(RGBA8); pd.depth_format = D32F; pd.stencil_format = 253;   /* Stencil8 */
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "separate depth and stencil"));
+    pd = color_desc(D32F);
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == -1 && strstr(why, "depth or stencil format"));
+    CHECK(bc.builds == builds0);   /* nothing reached the compiler */
+    CHECK(nvg_vertex_format(31, NULL) == VK_FORMAT_R32G32B32A32_SFLOAT && nvg_vertex_format(42, NULL) == VK_FORMAT_B8G8R8A8_UNORM);
+    CHECK(nvg_vertex_format(43, NULL) == VK_FORMAT_UNDEFINED && nvg_vertex_format(0, NULL) == VK_FORMAT_UNDEFINED);
+
+    /* the pass */
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct nvg_texture *bg = mk_tex(BGRA8, VK_FORMAT_B8G8R8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct nvg_texture *ro = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_READ);
+    struct nvg_texture *dt = mk_tex(D32F, VK_FORMAT_D32_SFLOAT, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct nvg_texture *ds = mk_tex(D32FS8, VK_FORMAT_D32_SFLOAT_S8_UINT, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(ro, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "RenderTarget"));
+    pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK); pp.visibility_buffer = 1;
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "occlusion"));
+    pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK); pp.depth.texture = dt; pp.stencil.texture = ds;
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "different textures"));
+    memset(&pp, 0, sizeof pp);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "renderTargetWidth"));
+    /* a pipeline whose format is not the pass's: the command buffer fails with Metal's reason */
+    pd = color_desc(RGBA8);
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    pp = pass1(bg, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == -1 && strstr(why, "already open"));
+    nvg_render_set_pipeline(c, p);
+    nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 1, zero, 0);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == -1);
+    CHECK(strstr(nvg_cmd_error_text(c), "is not the pass's") != NULL);
+    nvg_render_end(c);
+    nvg_cmd_release(c);
+    c = nvg_cmd_create(D, Q);
+    pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    D->caps.fill_mode_non_solid = 0;
+    nvg_render_set_fill(c, NVG_FILL_LINES);
+    CHECK(strstr(nvg_cmd_error_text(c), "fillModeNonSolid") != NULL);
+    D->caps = saved;
+    nvg_render_end(c);
+    nvg_cmd_release(c);
+    c = nvg_cmd_create(D, Q);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_scissor(c, 60, 0, 10, 10);
+    CHECK(strstr(nvg_cmd_error_text(c), "outside") != NULL);
+    nvg_render_end(c);
+    nvg_cmd_release(c);
+    c = nvg_cmd_create(D, Q);   /* a draw with no pipeline, a draw outside an encoder */
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == -1 && strstr(nvg_cmd_error_text(c), "outside a render encoder"));
+    nvg_cmd_release(c);
+    c = nvg_cmd_create(D, Q);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 3, 1, 0) == -1 && strstr(nvg_cmd_error_text(c), "no render pipeline"));
+    nvg_render_end(c);
+    nvg_cmd_release(c);
+    nvg_render_pipeline_destroy(D, p);
+}
+
+/* 10. many draws in one encoder: bindings the secondary already holds are not recorded again, tables are reused */
+static void t_many(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct nvg_texture *rt = mk_tex(RGBA8, VK_FORMAT_R8G8B8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct build_ctx bc = { SH.color, 0, { 0 } };
+    struct nvg_render_pipeline_desc pd = color_desc(RGBA8);
+    struct nvg_render_pipeline *p;
+    CHECK(nvg_render_pipeline_create(D, &pd, build, &bc, &p, why, sizeof why) == 0);
+    struct vtx v[6 * 64];
+    for (int i = 0; i < 64; i++) {
+        float x0 = -1 + (i % 8) * 0.25f, y0 = -1 + (i / 8) * 0.25f;
+        rect(v + 6 * i, x0, y0, x0 + 0.25f, y0 + 0.25f, 0.5f, (i & 1) ? 1.f : 0.f, (i & 2) ? 1.f : 0.f, (i & 4) ? 1.f : 0.f, 1);
+    }
+    struct nvg_buffer *vb = mkbuf(v, sizeof v);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    nvg_render_set_pipeline(c, p);
+    bind_common(c, vb, zero);
+    for (int i = 0; i < 64; i++) CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 6 * (uint32_t)i, 6, 1, 0) == 0);
+    nvg_render_end(c);
+    struct nvg_render_stats st = nvg_render_stats(c);
+    CHECK(st.draws == 64 && st.sets == 2 && st.binds_skipped >= 63 * 3);
+    run(c);
+    uint32_t px[W * H];
+    readback(rt, px);
+    for (int i = 0; i < 64; i++) {
+        int cx = (i % 8) * 8 + 4, cy = 63 - ((i / 8) * 8 + 4);
+        uint32_t want = 0xff000000u | ((i & 1) ? 0xffu : 0) | ((i & 2) ? 0xff00u : 0) | ((i & 4) ? 0xff0000u : 0);
+        CHECK_PX(px, cx, cy, want);
+    }
+    nvg_buffer_destroy(D, vb);
+    nvg_render_pipeline_destroy(D, p);
+}
+
+int main(void)
+{
+    char why[256];
+    /* Mesa's lavapipe keeps per-thread state of its rasterizer threads in globals of its own module, which the
+     * loader unloads at vkDestroyInstance: LeakSanitizer then no longer sees the pointers and reports that state
+     * (2 x 56 B, unsymbolized frames) as leaked. Keeping the module loaded leaves it reachable; elsewhere this is
+     * a no-op. Nothing of nvg-core is involved (the same run reports nothing with the module kept). */
+    (void)dlopen("libvulkan_lvp.so", RTLD_NOW | RTLD_NODELETE);
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_render" };
+    D = nvg_device_create(&info, why, sizeof why);
+    if (!D) {
+        printf("test_render: no Vulkan 1.3 device here (%s): render tests skipped\n", why);
+        return 0;
+    }
+    gdpa = nvg_device_gdpa(D);
+    printf("test_render: %s\n", nvg_device_caps(D)->props.deviceName);
+    const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS] = { NULL };
+    const VkPushConstantRange *push = NULL;
+    CHECK(nvg_render_layout(D, sets, &push) != VK_NULL_HANDLE && sets[0] && sets[1] && sets[2] && push);
+    CHECK(sets[0]->pBindings[0].stageFlags == VK_SHADER_STAGE_VERTEX_BIT && sets[1]->pBindings[0].stageFlags == VK_SHADER_STAGE_FRAGMENT_BIT);
+    nvg_dev_set_args_hook(D, NVG_EXT_TEXTURE, &HOOK);
+    nvg_pq_set_image_lookup(nvg_device_queue(D), lookup, NULL);
+    VkResult vr;
+    Q = nvg_cq_create(nvg_device_queue(D), 0, &vr);
+    CHECK(Q != NULL);
+    VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof render_vert_spv, render_vert_spv };
+    CHECK(DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &SH.vert) == VK_SUCCESS);
+    mi.codeSize = sizeof render_color_spv; mi.pCode = render_color_spv;
+    CHECK(DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &SH.color) == VK_SUCCESS);
+    mi.codeSize = sizeof render_tex_spv; mi.pCode = render_tex_spv;
+    CHECK(DF(CreateShaderModule)(nvg_device_vk(D), &mi, NULL, &SH.tex) == VK_SUCCESS);
+    const float zeros[2] = { 0, 0 };
+    struct nvg_buffer *zero = mkbuf(zeros, sizeof zeros);
+    RB = mkbuf(NULL, W * H * 4);
+
+    t_triangle(zero);
+    t_depth_blend(zero);
+    t_indexed();
+    t_msaa(zero);
+    t_stencil(zero);
+    t_segments(zero);
+    t_texture(zero);
+    t_features(zero);
+    t_refusals(zero);
+    t_many(zero);
+
+    CHECK(hookst.ends > 0);   /* the render encoder told the argument hooks it ended */
+    nvg_buffer_destroy(D, zero);
+    nvg_buffer_destroy(D, RB);
+    nvg_cq_destroy(Q);
+    DF(DeviceWaitIdle)(nvg_device_vk(D));
+    nvg_device_collect(D);
+    free_texs();
+    DF(DestroyShaderModule)(nvg_device_vk(D), SH.vert, NULL);
+    DF(DestroyShaderModule)(nvg_device_vk(D), SH.color, NULL);
+    DF(DestroyShaderModule)(nvg_device_vk(D), SH.tex, NULL);
+    nvg_device_destroy(D);
+    printf("test_render: %d checks, %d failures\n", checks, failures);
+    return failures != 0;
+}
