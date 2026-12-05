@@ -18,6 +18,7 @@
 #include <pexpert/pexpert.h>
 #include "nvxnu_service.h"
 #include "nvxnu_uvm_service.h"
+#include "nvxnu_rmt_new.h"
 
 extern "C" {
 #include "nvxnu_kpi.h"
@@ -249,6 +250,32 @@ IOReturn XnuNvgRM::callPlatformFunction(const OSSymbol *functionName, bool waitF
         if (rc == -NVXNU_ERANGE)
             return kIOReturnBadArgument;
         return rc == 0 ? kIOReturnSuccess : kIOReturnNoMemory;
+    }
+    /* NVGA A8 §8.1 (include/nvxnu_rmt_new.h): an XnuNvgRMT for NVGAccelerator to attach under its carrier and start.
+     * param1 task, param2 kind, param3 IOUserClient **out, param4 securityID. The reference in *out is the caller's. */
+    if (functionName != nullptr && functionName->isEqualTo(NVG_RM_NEW_CLIENT_FUNCTION)) {
+        IOUserClient **out = (IOUserClient **)param3;
+        XnuNvgRMT *c;
+
+        switch (nvxnu_rmt_new_decide(out, param1, (unsigned long)(uintptr_t)param2, stopping, device != nullptr)) {
+        case NVXNU_RMT_NEW_BAD_ARGUMENT:
+            return kIOReturnBadArgument;
+        case NVXNU_RMT_NEW_NOT_READY:
+            return kIOReturnNotReady;
+        case NVXNU_RMT_NEW_CREATE:
+            break;
+        }
+        *out = nullptr;
+        c = OSTypeAlloc(XnuNvgRMT);
+        if (c == nullptr)
+            return kIOReturnNoMemory;
+        if (!c->initWithTask((task_t)param1, param4, (UInt32)(uintptr_t)param2, nullptr)) {
+            c->release();      /* the kind was checked above: only its lock allocation can fail here */
+            return kIOReturnNoMemory;
+        }
+        c->setCreator(this);
+        *out = c;
+        return kIOReturnSuccess;
     }
     return IOService::callPlatformFunction(functionName, waitForFunction, param1, param2, param3, param4);
 }

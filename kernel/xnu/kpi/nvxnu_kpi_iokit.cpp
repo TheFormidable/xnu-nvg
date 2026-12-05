@@ -232,6 +232,12 @@ static IOOptionBits nvxnu_map_cache(int cache)
 
 /* IOBufferMemoryDescriptor: wired, mapped in the kernel with the cache mode in its options. The physical mask also
  * carries the alignment: its low clear bits. */
+/* Zero-filled: IOBufferMemoryDescriptor zeroes every wired buffer it makes, before initWithOptions gives the memory
+ * entry its cache mode (xnu IOBufferMemoryDescriptor::initWithPhysicalMask: IOKernelAllocateWithPhysicalRestrict and
+ * kernel_memory_allocate with KMA_ZERO, iopa_alloc then bzero, IOMalloc with Z_ZERO). The zeroes are written through
+ * the write-back mapping, and the pmap flushes a page's lines when it turns it uncached or write-combined. Zeroing
+ * again through *kva would write through that mapping: one bus write per byte when uncached (rep stos takes no fast
+ * path on UC memory), ~0.4 ms per 4 KiB page on the K1 13th boot (k1alloc sysuc_*). D-K40. */
 extern "C" void *nvxnu_kpi_mem_alloc(unsigned long long size, unsigned long long align, int contiguous,
                                      unsigned long long phys_mask, int cache, void **kva)
 {
@@ -262,18 +268,29 @@ extern "C" void nvxnu_kpi_mem_free(void *mem)
     ((IOBufferMemoryDescriptor *)mem)->release();
 }
 
-extern "C" int nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long long *phys)
+/* getPhysicalSegment walks the page list to the end of the physically contiguous run at offset on every call, so
+ * the caller asks once per run (per page, a contiguous run of n pages costs n^2/2 steps). */
+extern "C" int nvxnu_kpi_mem_phys_run(void *mem, unsigned long long offset, unsigned long long *phys,
+                                      unsigned long long *run)
 {
     IOBufferMemoryDescriptor *bmd = (IOBufferMemoryDescriptor *)mem;
+    IOByteCount len = 0;
     addr64_t pa;
 
     if (offset >= bmd->getLength())
         return -1;
-    pa = bmd->getPhysicalSegment(offset, NULL, kIOMemoryMapperNone);
-    if (pa == 0)
+    pa = bmd->getPhysicalSegment(offset, &len, kIOMemoryMapperNone);
+    if (pa == 0 || len == 0)
         return -1;
     *phys = pa;
+    *run = len;
     return 0;
+}
+
+extern "C" int nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long long *phys)
+{
+    unsigned long long run;
+    return nvxnu_kpi_mem_phys_run(mem, offset, phys, &run);
 }
 
 /* --- kernel mappings of physical pages ----------------------------------------------------------------------- */

@@ -172,6 +172,9 @@ NV_STATUS NV_API_CALL nv_alloc_pages(nv_state_t *nv, NvU32 page_count, NvU64 pag
         void *kva = NULL;
 
         chunk_bytes = n * PG;
+        /* Always zeroed by the XNU side before the cache mode applies, as Linux's __GFP_ZERO before
+         * set_memory_uc/wc (so `zeroed` holds): a memset here would go through the uncached or write-combined
+         * mapping (D-K40). */
         at->chunks[c] = nvxnu_kpi_mem_alloc(chunk_bytes,
                                             contiguous ? pow2_at_least(chunk_bytes) : (contig_chunk ? (PG << at->order) : PG),
                                             contig_chunk, mask, cache, &kva);
@@ -180,15 +183,17 @@ NV_STATUS NV_API_CALL nv_alloc_pages(nv_state_t *nv, NvU32 page_count, NvU64 pag
             alloc_destroy(at);
             return NV_ERR_NO_MEMORY;
         }
-        if (zeroed)
-            __builtin_memset(kva, 0, chunk_bytes);
-        for (i = 0; i < n; i++) {
-            nvxnu_pte_t *p = &at->pages[first + i];
-            if (nvxnu_kpi_mem_phys(at->chunks[c], (NvU64)i * PG, &p->phys) != 0) {
+        /* One physical lookup per contiguous run, not per page (D-K40). */
+        for (i = 0; i < n; ) {
+            NvU64 phys = 0, run = 0;
+            if (nvxnu_kpi_mem_phys_run(at->chunks[c], (NvU64)i * PG, &phys, &run) != 0 || run < PG || (phys & (PG - 1))) {
                 alloc_destroy(at);
                 return NV_ERR_OPERATING_SYSTEM;
             }
-            p->virt = (NvU8 *)kva + (NvU64)i * PG;
+            for (; run >= PG && i < n; run -= PG, phys += PG, i++) {
+                at->pages[first + i].phys = phys;
+                at->pages[first + i].virt = (NvU8 *)kva + (NvU64)i * PG;
+            }
         }
     }
 
