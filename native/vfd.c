@@ -4323,7 +4323,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     }
     if(rc)o->root_uncertain=1;
     else{arg->status=q.status;if(!q.status){arg->total=q.total;arg->free=q.free;memset(&arg->data,0,sizeof(arg->data));arg->data.alloc=q.data.alloc;arg->data.alloc.pad=arg->data.alloc.pad2=0;}}
-    fprintf(stderr,"NVG_HEAP_EXTRA_NATIVE kind=%d rc=%d status=0x%x size=0x%llx\n",kind,rc,q.status,(unsigned long long)q.data.alloc.size);
+    fprintf(stderr,"NVG_HEAP_EXTRA_NATIVE kind=%d rc=%d status=0x%x size=0x%llx offset=0x%llx\n",kind,rc,q.status,(unsigned long long)q.data.alloc.size,(unsigned long long)q.data.alloc.offset);
     return rc;
 }
 static int free_extra_heaps(struct object *o,struct discovery_root *r,uint32_t *status){
@@ -5383,11 +5383,21 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
             fprintf(stderr,"NVG_WORKER_SPARSE_UNBIND_NATIVE rc=%d status=0x%x offset=0x%llx\n",rc,arg->status,(unsigned long long)arg->dma_offset);
             return rc;
         }
-        /* NVOS47 on a sparse reservation with no memory: RM invalidates
-         * that 64 KiB-granular subrange of the owned reservation. */
-        uint64_t rel=arg->dma_offset-virt->offset;
-        if(arg->memory||arg->flags||!arg->size||(arg->size&65535u)||(arg->dma_offset&65535u)||
-           arg->dma_offset<virt->offset||rel>=virt->size||arg->size>virt->size-rel)return 95;
+        /* NVOS47 on a sparse reservation with no memory. In RM (620.70.06: _rmapiRmUnmapMemoryDma ->
+         * serverInterUnmapInternal, virtmemUnmapFrom) a nonzero size is a range over this hDma's own mappings only:
+         * hMemory is not passed down, there is no alignment or extent requirement, and a range that holds none of
+         * them is NV_OK with nothing done. The ICD sends that right after reserving a DEPTH image (texture probe,
+         * 13th K1, 2026-12-05: 64 KiB kind-4 reservation, then dma_offset 0x...0800 size 0x10000, for
+         * Depth32Float and Depth32Float_Stencil8); the 64 KiB grid and tail checks this had refused it (95) and
+         * the depth uploads that followed read back 0. What stays ours to check: no memory, no flags, a nonzero
+         * size without overflow, a start inside this reservation, and (below) no bind of ours cut in two. */
+        uint64_t rel=arg->dma_offset-virt->offset,end=arg->dma_offset+arg->size;
+        if(arg->memory||arg->flags||!arg->size||end<arg->dma_offset||arg->dma_offset<virt->offset||rel>=virt->size){
+            fprintf(stderr,"NVG_WORKER_SPARSE_UNMAP_REFUSED dma=0x%x memory=0x%x flags=0x%x offset=0x%llx size=0x%llx reservation=0x%llx+0x%llx\n",
+                arg->dma,arg->memory,arg->flags,(unsigned long long)arg->dma_offset,(unsigned long long)arg->size,
+                (unsigned long long)virt->offset,(unsigned long long)virt->size);
+            return 95;
+        }
         /* A bind only partly inside the range stays refused (EBUSY). Binds wholly inside it (the ICD's teardown
          * unmaps everything it bound in one call: eight binds, 8 MiB, observed 2026-12-04) are first unbound one by
          * one with their own memory, exactly as their single unmaps; the range then holds nothing of ours and is
