@@ -2,6 +2,7 @@
 /* NVGMetal frontal: buffers, libraries, functions and compute pipelines (NVGMetal.h). */
 #import "NVGMetal.h"
 #import "NVGMTLArguments.h"
+#import "NVGMTLTextures.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <pthread.h>
@@ -295,6 +296,8 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
     }
     NVGMTLComputePipelineState *p = [NVGMTLComputePipelineState new];
     p->_device = device; p->_function = function; p->_label = label;
+    /* its constexpr samplers (package "texturas"): one that Vulkan cannot express refuses the pipeline */
+    if (!NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_COMPUTE, device, function, error)) return nil;
     struct kernel_src *k = &p->_src;
     k->shader = device.shaderCompiler; k->s3 = device.s3;
     k->air = function.air.bytes; k->air_len = function.air.length;
