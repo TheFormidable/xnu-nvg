@@ -29,7 +29,9 @@
  *             ws-smp (nearest/linear, clamp, mip filters, anisotropy 1), ws-ios (BGRA, RGhA, l10r, L008, 2C08, 420v
  *             planes -> Private copy), ws-perf
  *             (replaceRegion / getBytes times, printed only)
- * --only runs the sections named (cpu refuse blit ds d32 view bc sample sample-ng fstore-buf read-array read-3d rw rw-ng
+ *   nil       tex_nil: is_null_texture of a [[texture]] never set, set to nil after a texture, and set (PR #143: the
+ *             binding's handle against heap entry 0's); nil-never 1 0 0, nil-reset 1 1 0, nil-set 0 0 x
+ * --only runs the sections named (cpu refuse blit ds d32 view bc sample sample-ng nil fstore-buf read-array read-3d rw rw-ng
  * rw-buf store store-ng size linear heap ws-fmt ws-view ws-size ws-linear ws-mip ws-smp ws-ios ws-perf) and prints SKIP for every other one; only their pipelines are made.
  * read-array and read-3d also run cpu-2darr / cpu-3d, which write what they read.
  * Last line: NVGMETAL_TEXTURES PASS n/n, or FAIL. Capability answers (supportsBCTextureCompression,
@@ -99,7 +101,7 @@ static BOOL section(NSString *n)
     printf("%-10s SKIP (--only)\n", n.UTF8String);
     return NO;
 }
-static NSString *const kSections = @"cpu,refuse,blit,ds,d32,view,bc,sample,sample-ng,fstore-buf,read-array,read-3d,rw,rw-ng,rw-buf,store,store-ng,size,linear,heap,ws-fmt,ws-view,ws-size,ws-linear,ws-mip,ws-smp,ws-ios,ws-perf";
+static NSString *const kSections = @"cpu,refuse,blit,ds,d32,view,bc,sample,sample-ng,nil,fstore-buf,read-array,read-3d,rw,rw-ng,rw-buf,store,store-ng,size,linear,heap,ws-fmt,ws-view,ws-size,ws-linear,ws-mip,ws-smp,ws-ios,ws-perf";
 
 static id<MTLComputePipelineState> mkpipe(id<MTLDevice> d, id<MTLLibrary> lib, NSString *n)
 {
@@ -688,6 +690,31 @@ int main(int argc, char **argv)
                 compare(ob.contents, a, 256, @"sample-buf");
                 [fdst getBytes:r bytesPerRow:64 fromRegion:MTLRegionMake2D(0, 0, 16, 16) mipmapLevel:0];
                 compare(r, want, 256, @"fstore-ng");
+            }
+        }
+        /* nil: is_null_texture of a binding never set, set to nil after a texture, and set (after sample-ng: ssrc holds
+         * 0x11 pixels with alpha 0x80) */
+        id<MTLComputePipelineState> pnil = wants(@"nil") ? mkpipe(d, lib, @"tex_nil") : nil;
+        if (section(@"nil") && pnil && smp && ssrc && ob) {
+            for (int k = 0; k < 3; k++) {
+                static const char *const nm[3] = { "nil-never", "nil-reset", "nil-set" };
+                memset(ob.contents, 0xcd, 16);
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+                [e setComputePipelineState:pnil];
+                [e setSamplerState:smp atIndex:0]; [e setBuffer:ob offset:0 atIndex:0];
+                if (k == 0) [e setTexture:ssrc atIndex:1];
+                if (k == 1) { [e setTexture:ssrc atIndex:0]; [e setTexture:nil atIndex:0]; }
+                if (k == 2) { [e setTexture:ssrc atIndex:0]; [e setTexture:ssrc atIndex:1]; }
+                [e dispatchThreads:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+                [e endEncoding];
+                if (commit(cb, @(nm[k]))) {
+                    const uint32_t *o = ob.contents;
+                    int ok = k == 0 ? o[0] == 1 && o[1] == 0 && o[2] == 0 : k == 1 ? o[0] == 1 && o[1] == 1 && o[2] == 0
+                                    : o[0] == 0 && o[1] == 0 && o[2] != 0 && o[2] != 0xcdcdcdcdu;
+                    printf("%-10s %s (null %u %u, sample bits 0x%08x)\n", nm[k], ok ? "PASS" : "FAIL", o[0], o[1], o[2]);
+                    check(ok, [NSString stringWithFormat:@"%s: null %u %u, sample bits 0x%08x", nm[k], o[0], o[1], o[2]]);
+                }
             }
         }
         /* fstore-buf: tex_fstore_ng with a buffer */

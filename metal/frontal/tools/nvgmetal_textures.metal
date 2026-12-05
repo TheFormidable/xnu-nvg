@@ -127,3 +127,16 @@ kernel void tex_sample_pts(texture2d<float> src [[texture(0)]], sampler s [[samp
     uint4 u = uint4(round(clamp(c, 0.0, 1.0) * 255.0));
     out[i] = u.x | u.y << 8 | u.z << 16 | u.w << 24;
 }
+
+// nil: is_null_texture of a bound [[texture]]. NVGMetal writes heap entry 0's placeholder (a 1x1 zero RGBA8 view) into
+// every binding nothing is bound to, and air2nvvm compares the binding's handle with heap entry 0's (PR #143): out[0]
+// is texture(0)'s answer, out[1] texture(1)'s, out[2] the bits of texture(0)'s sample summed (0 for the placeholder)
+kernel void tex_nil(texture2d<float> a [[texture(0)]], texture2d<float> b [[texture(1)]], sampler s [[sampler(0)]],
+                    device uint *out [[buffer(0)]], uint gid [[thread_position_in_grid]])
+{
+    if (gid != 0u) return;
+    out[0] = is_null_texture(a) ? 1u : 0u;
+    out[1] = is_null_texture(b) ? 1u : 0u;
+    float4 c = a.sample(s, float2(0.5));
+    out[2] = as_type<uint>(c.x + c.y + c.z + c.w);
+}
