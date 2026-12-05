@@ -690,6 +690,7 @@ static void ps_run(void)
                         continue;
                     if (dones[i].home) {
                         g_ps.st.home_dones++;
+                        g_ps.flight_ns[h] = 0, g_ps.flight_cancelled[h] = 0;   // 0.5.11: the return home is watched too
                         IOLockLock(g_ps.lock);
                         g_ps.home_pending[h] = 0;
                         IOLockUnlock(g_ps.lock);
@@ -759,8 +760,8 @@ static void ps_run(void)
                                    f.value, ps_fb_done, &g_ps);
                 g_ps.st.flips++;
             }
-            if (!rc && !f.home)
-                g_ps.flight_ns[h] = ps_now(), g_ps.flight_cancelled[h] = 0;   // 0.5.10: watched for its done
+            if (!rc)   // 0.5.10: watched for its done; 0.5.11: a return home too (16th K1: one waited for ever)
+                g_ps.flight_ns[h] = ps_now(), g_ps.flight_cancelled[h] = 0;
             if (rc) {   // refused: done() will not come; the core learns it as abandoned
                 g_ps.st.flip_refused++;
                 g_ps.st.last_flip_status = (uint32_t) rc;
