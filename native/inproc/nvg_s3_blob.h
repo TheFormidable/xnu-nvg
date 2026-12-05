@@ -77,6 +77,13 @@ void nvg_s3_state_compute(uint8_t state[NVG_S3_STATE_SIZE], uint32_t x, uint32_t
  *   threadgroup memory             0x44 = bytes, 0x54 = 0x1000000, 0x58 = 0x100 (nvgls; pb8's s1 and s2 the same)
  * reads_table: the kernel loads the address table (air2nvvm's buffer_mask is not 0). */
 #define NVG_S3_TABLE_LAYOUT_FP 0x6fc0f39f6161cb8aull
+/* NVGMetal's fixed compute layout (metal/core/nvg_device.h: set 0 with every band of nvg_binding_abi.h, set 1 empty,
+ * set 2 the heap; pb41). Its nvgl/nvgls/donor exports carry the same words as the table layout's, so a kernel that
+ * reads only the table, push constants and threadgroup memory takes nvg_s3_state_compute_table here too. Kernels with
+ * textures, samplers, storage textures or the heap do not: pb41's otex (0x30 = 1, 0x34 = 0x10000, 0x68 = 0xe), oimg
+ * (0x30 = 3, 0x68 = 4, 0x2dc = 2) and oheap (0x30 = 5, 0x34 = 0x10000, 0x68 = 0x28) show words that follow what the
+ * kernel uses, one export each, not enough to write them yet. */
+#define NVG_S3_ARGS_LAYOUT_FP 0x0d2611a5200dfc98ull
 void nvg_s3_state_compute_table(uint8_t state[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z, uint32_t threadgroup_bytes,
                                 int reads_table);
 
