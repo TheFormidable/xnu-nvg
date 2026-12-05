@@ -3671,8 +3671,12 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
          * (1 MiB and 16 KiB observed), as the 0x42/0x22 families already do. */
         /* Stage 145: the same sysmem write-back family with PHYSICALITY_NONCONTIGUOUS (0xaa...), which the ICD
          * asks for large host-visible buffers (16 MiB observed); RM decides the pages. */
+        /* 13th K1 (2026-12-05, nvgmetal_sync): the cached sysmem family (COHERENCY_CACHED, 0x22...) with
+         * PHYSICALITY_NONCONTIGUOUS too (0x2a...), which the ICD asks for HOST_CACHED host-visible memory
+         * (NVGMetal's Shared pool, 16 MiB observed); RM decides the pages, as for 0xaa. */
         return ((a->attr==0xa2000000u||a->attr==0xa2800000u||a->attr==0xaa000000u||a->attr==0xaa800000u)&&(a->attr2==4||a->attr2==8))||
-               ((a->attr==0x42000000u||a->attr==0x42800000u||a->attr==0x22800000u||a->attr==0x22000000u)&&
+               ((a->attr==0x42000000u||a->attr==0x42800000u||a->attr==0x22800000u||a->attr==0x22000000u||
+                 a->attr==0x2a000000u||a->attr==0x2a800000u)&&
                 (a->attr2==4||a->attr2==8))||
                (a->attr==0x800000u&&a->attr2==4)||
                /* Stage 144: CPU-mappable VIDMEM with default page size

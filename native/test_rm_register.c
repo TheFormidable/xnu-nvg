@@ -279,7 +279,8 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
                (a->data.alloc.attr==0x22800000u&&a->data.alloc.attr2==4&&a->data.alloc.size==8448)||
                (a->data.alloc.attr==0xa2800000u&&a->data.alloc.attr2==8&&a->data.alloc.size==16384)||
                (a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==4&&a->data.alloc.size==1048576&&a->data.alloc.memory==2)||
-               (a->data.alloc.attr==0xa2800000u&&a->data.alloc.attr2==4&&a->data.alloc.size==16384&&a->data.alloc.memory==2));
+               (a->data.alloc.attr==0xa2800000u&&a->data.alloc.attr2==4&&a->data.alloc.size==16384&&a->data.alloc.memory==2)||
+               (a->data.alloc.attr==0x2a000000u&&a->data.alloc.attr2==4&&a->data.alloc.size==16777216));
         if(a->data.alloc.size==8448)a->data.alloc.size=12288;
         a->status=0;return 0;
     }
@@ -910,11 +911,12 @@ int main(void){
                 struct nvg_rm_free pf={.root=a.object,.parent=dc.object,.object=1+k},vf2={.root=a.object,.parent=dc.object,.object=0x9ac0+k};
                 assert(!nvg_guest_root_free(c,&vf2)&&!vf2.status);assert(!nvg_guest_root_free(c,&pf)&&!pf.status);
             }
-            for(unsigned k=0;k<3;k++){
+            for(unsigned k=0;k<4;k++){
                 struct nvg_heap32 hp={.root=a.object,.parent=dc.object,.function=2};
                 hp.data.alloc.owner=0x474c0000u;hp.data.alloc.memory=1;hp.data.alloc.flags=0x400d;
-                hp.data.alloc.attr=k==2?0xa2800000u:k?0x22800000u:0xa2000000u;hp.data.alloc.attr2=k==1?4:8;
-                hp.data.alloc.size=k==2?16384:k?8448:131072;hp.data.alloc.range_end=UINT64_MAX;
+                /* k 3: the 13th K1's HOST_CACHED Shared pool, sysmem CACHED|NONCONTIGUOUS, 16 MiB */
+                hp.data.alloc.attr=k==3?0x2a000000u:k==2?0xa2800000u:k?0x22800000u:0xa2000000u;hp.data.alloc.attr2=k==1||k==3?4:8;
+                hp.data.alloc.size=k==3?16777216:k==2?16384:k?8448:131072;hp.data.alloc.range_end=UINT64_MAX;
                 struct nvg_heap32 bad=hp;bad.data.alloc.range_end=UINT64_MAX-1;
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&bad)==-1);
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hp)&&!hp.status);
