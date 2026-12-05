@@ -9,6 +9,7 @@
 #include "NVGAccelerator.h"
 #include "nvga_wsurf.h"
 #include "nvga_wsurf_plan.h"
+#include "nvga_fam_geom.h"
 #if !NVGA_HOST_STUBS
 #include "nvga_cache.h"
 extern "C" {
@@ -227,21 +228,47 @@ nvga_ret_t NVGASurface::submitSwapCopy(IOAccelEvent*, IOAccelResource2 *a, IOAcc
     return 0;
 }
 
+// 0.6.1 (21st K1: WindowServer asked for a legacy surface). Spec 08 §10, through nvga_fam_geom (A8 §6.2). The caller
+// is IOAccelLegacySurface::update_shape (25G342 0x17cf4): it has just detached the old buffers of `mask` and attached
+// a new, empty resource for each (this+0x11c0, 13 of them), then calls this slot with the surface's new size; the new
+// private mode is the qword at this+0x11b0 (bits 16-19: bytes per pixel - 1; update_shape tests 0x11b2 & 0x70 on it).
+// Each buffer then gets its storage from the family: IOAccelResource2::initSurfaceBuffer (slot 35). The answer is not
+// read by update_shape.
+#define WSURF_PRIVATE_MODE 0x11b0
+#define WSURF_BUFFERS      0x11c0
+#define WSURF_BUFFER_COUNT 13u
 nvga_ret_t NVGASurface::shapeSurface(unsigned int mask, unsigned short w, unsigned short h)   // slot 306
 {
-    NVGA_NOT_YET("NVGASurface::shapeSurface");
     bump(&g_wsurf.shape);
     put32(&g_wsurf.shape_mask, mask);
     put32(&g_wsurf.shape_w, w);
     put32(&g_wsurf.shape_h, h);
+    const uint64_t mode = *(volatile uint64_t *) ((uint8_t *) this + WSURF_PRIVATE_MODE);
+    struct nvga_geom_shape g;
+    if (!nvga_geom_shape((uint32_t) mode, w, h, &g)) {   // pitch * h >= 2^32: never truncated (A8 §6.2, H2)
+        NVGA_NOT_YET("NVGASurface::shapeSurface: size does not fit 32 bits, buffers left unshaped");
+        return 0;
+    }
+    uint32_t shaped = 0;
+    for (uint32_t i = nvga_geom_next_buffer(mask, 0); i < WSURF_BUFFER_COUNT; i = nvga_geom_next_buffer(mask, i + 1)) {
+        OSObject *o = *(OSObject *volatile *) ((uint8_t *) this + WSURF_BUFFERS + 8u * i);
+        IOAccelResource2 *r = OSDynamicCast(IOAccelResource2, o);
+        if (!r)
+            continue;
+        r->initSurfaceBuffer(this, w, h, (unsigned int) g.size, g.pitch, 0);
+        shaped++;
+    }
+    if (shaped)
+        NVGA_SLOT("NVGASurface::shapeSurface (spec 08 §10)");
     return 0;
 }
 
 nvga_ret_t NVGASurface::getDirtyBufferBitsFromPrivateModeBits(unsigned long long)   // slot 307
 {
-    NVGA_NOT_YET("NVGASurface::getDirtyBufferBitsFromPrivateModeBits");
+    // spec 08 §10: no buffer is dirtied by a private mode change beyond what update_shape already takes (0x1190)
+    NVGA_SLOT("NVGASurface::getDirtyBufferBitsFromPrivateModeBits (0, spec 08 §10)");
     bump(&g_wsurf.dirty_bits);
-    return 0;   // no bits
+    return 0;
 }
 
 // Slot 327 (unnamed in the 25G342 KDK). IOAccelLegacySurface::submit_swap (0x1586f) calls it when the swap's back
