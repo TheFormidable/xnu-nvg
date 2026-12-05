@@ -181,10 +181,10 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
                                                         reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error
 {
-    /* reflection is the arguments package's (nvg_reflect): until then none is given, and the log says so */
+    /* reflection (BindingInfo, BufferTypeInfo) is the arguments package's (nvg_reflect): until then none is given, and the log says so */
     if (reflection) {
         *reflection = nil;
-        if (options & (MTLPipelineOptionArgumentInfo | MTLPipelineOptionBufferTypeInfo))
+        if (options & (MTLPipelineOptionBindingInfo | MTLPipelineOptionBufferTypeInfo))
             NVGMTLLog("render pipeline %s: reflection was asked for and is not available yet", (d.label ?: @"").UTF8String);
     }
     return make_render(self, d, error);
