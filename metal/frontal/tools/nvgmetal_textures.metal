@@ -44,3 +44,13 @@ kernel void tex_rw(texture2d<uint, access::read_write> t [[texture(0)]], uint2 g
     uint v = t.read(gid).r;
     t.write(uint4(v * 3u + 1u), gid);
 }
+
+// a write-only integer texture and a buffer written by the same thread: when the buffer has the values and the texture
+// not, the kernel ran and only the image store was lost
+kernel void tex_store(texture2d<uint, access::write> t [[texture(0)]], device uint *out [[buffer(0)]], uint2 gid [[thread_position_in_grid]])
+{
+    if (gid.x >= t.get_width() || gid.y >= t.get_height()) return;
+    uint v = gid.y * 16u + gid.x + 0x5000u;
+    t.write(uint4(v), gid);
+    out[gid.y * t.get_width() + gid.x] = v;
+}

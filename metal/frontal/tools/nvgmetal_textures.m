@@ -11,7 +11,8 @@
  *   bc        BC1 and BC7 blocks copied as they are (when the device makes BC textures)
  *   sample    tex_sample: nearest sampler, write-only texture
  *   read      tex_read_u32, tex_read_array (slice and level), tex_read_3d
- *   rw        tex_rw (read_write access)
+ *   rw        tex_rw (read_write access), read back by getBytes and by tex_read_u32 (rw-gpu)
+ *   store     tex_store: a write-only texture and a buffer from the same thread (store-buf, store-tex)
  *   linear    a texture over a buffer, read by tex_read_u32 and written by replaceRegion straight into the buffer
  *   heap      automatic heap: a texture and a buffer, copies between them; placement heap at offset 0
  * Last line: NVGMETAL_TEXTURES PASS n/n, or FAIL. Capability answers (supportsBCTextureCompression,
@@ -298,6 +299,37 @@ int main(int argc, char **argv)
             if (commit(cb, @"rw")) {
                 [rw getBytes:r bytesPerRow:64 fromRegion:MTLRegionMake2D(0, 0, 16, 16) mipmapLevel:0];
                 compare(r, want, 256, @"rw");
+            }
+            /* the same texture read back by a kernel (the sampled view at 32+n, which read-u32 shows works): tells a
+             * lost image store from a getBytes that reads stale data */
+            if (pr && ob) {
+                memset(ob.contents, 0xcd, 1024);
+                cb = [q commandBuffer];
+                e = [cb computeCommandEncoder];
+                [e setComputePipelineState:pr];
+                [e setTexture:rw atIndex:0]; [e setBuffer:ob offset:0 atIndex:0];
+                [e dispatchThreads:MTLSizeMake(16, 16, 1) threadsPerThreadgroup:MTLSizeMake(16, 16, 1)];
+                [e endEncoding];
+                if (commit(cb, @"rw-gpu")) compare(ob.contents, want, 256, @"rw-gpu");
+            }
+        }
+        /* store: a write-only R32Uint texture and a buffer from the same thread */
+        id<MTLComputePipelineState> pst = mkpipe(d, lib, @"tex_store");
+        id<MTLTexture> st = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatR32Uint, 16, 16, 1, 1, 1, R | W, MTLStorageModeShared)];
+        if (pst && st && ob) {
+            uint32_t r[256], want[256];
+            for (uint32_t i = 0; i < 256; i++) want[i] = i + 0x5000u;
+            memset(ob.contents, 0xcd, 1024);
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            [e setComputePipelineState:pst];
+            [e setTexture:st atIndex:0]; [e setBuffer:ob offset:0 atIndex:0];
+            [e dispatchThreads:MTLSizeMake(16, 16, 1) threadsPerThreadgroup:MTLSizeMake(16, 16, 1)];
+            [e endEncoding];
+            if (commit(cb, @"store")) {
+                compare(ob.contents, want, 256, @"store-buf");
+                [st getBytes:r bytesPerRow:64 fromRegion:MTLRegionMake2D(0, 0, 16, 16) mipmapLevel:0];
+                compare(r, want, 256, @"store-tex");
             }
         }
         /* linear: a texture over a buffer, written by replaceRegion (straight into the buffer) and read by a kernel */
