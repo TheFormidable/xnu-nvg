@@ -134,6 +134,11 @@ void     nvga_pres_invalidate(struct nvga_pres *p);
 
 /* Is rm_memory scan-out memory this layer can flip? */
 int      nvga_pres_is_scanout(const struct nvga_pres *p, uint32_t rm_memory);
+/* P8: 1 when every head whose next frame waits (NVGA_TX_WAITING) waits only for holds the backend will wake the
+ * present worker for (armed, and sem_arm took them: nvga_hold.waiting), so the worker may sleep until that wake-up;
+ * 0 when a waiting frame has to be looked at again (an unarmed or polled hold, or no hold at all). 1 with nothing
+ * waiting. Under the family's lock. */
+int      nvga_pres_waits_woken(const struct nvga *g);
 
 #ifdef __cplusplus
 }

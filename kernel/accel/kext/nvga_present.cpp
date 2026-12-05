@@ -81,6 +81,7 @@ OSObject *nvga_ios_lookup2(IOService *root, uint32_t id, task_t task) __asm__("_
 #define PS_RING    32u
 #define PS_IMPORTS 8u
 #define PS_SLACK   (1ull << 20)            // a pooled allocation serves a plane up to 1 MiB smaller
+#define PS_GEN_BACKSTOP_MS 16u             // P8: sleeping for a hold's wake-up, looked at again after this anyway
 
 enum { KM_FREE = 0, KM_POOL = 1, KM_TAKEN = 2 };
 struct ps_km {                             // one NVKMS scan-out allocation NVGA made
@@ -121,6 +122,7 @@ struct ps_stats {
     uint64_t passes, kicks, timer_ticks, flips, homes, flip_refused, dones, home_dones, forgets, forget_busy;
     uint64_t pool_made, pool_failed, pool_dropped, pool_misses, imports, import_failed, invalidations, binds;
     uint64_t sink_presented, sink_refused, submits_root;
+    uint64_t gen_sleeps, gen_wakes;        // P8: passes that slept until a hold's wake-up, and the wake-ups that came
     uint32_t last_flip_status, last_bind_status;
 };
 
@@ -157,6 +159,9 @@ struct nvga_ps {
     uint64_t published_ns;
     struct ps_stats st;
     volatile uint32_t stop_home_done;
+    // P8: the worker sleeps until a hold's wake-up (nvga-hold-wakeups callback): present_wake kicks while on_gen;
+    // wake_inflight keeps the kick source alive for a wake-up running while present_stop takes it away
+    volatile uint32_t on_gen, wake_inflight;
 };
 
 static struct nvga_ps g_ps;   // one accelerator; NVGA stays loaded once started, so this lives as long as the kext
@@ -550,6 +555,7 @@ static void ps_publish(const struct nvga_pres_stats *ps)
     PUT("sem-imports", ps->sem_imports); PUT("sem-import-failed", ps->sem_import_failed);
     PUT("done-ok", ps->done_ok); PUT("done-abandoned", ps->done_abandoned);
     PUT("wl-passes", g_ps.st.passes); PUT("wl-kicks", g_ps.st.kicks); PUT("wl-timer", g_ps.st.timer_ticks);
+    PUT("wl-gen-sleeps", g_ps.st.gen_sleeps); PUT("wl-gen-wakes", g_ps.st.gen_wakes);
     PUT("nvgfb-flips", g_ps.st.flips); PUT("nvgfb-homes", g_ps.st.homes); PUT("nvgfb-flip-refused", g_ps.st.flip_refused);
     PUT("nvgfb-last-flip-status", g_ps.st.last_flip_status); PUT("nvgfb-dones", g_ps.st.dones);
     PUT("nvgfb-forgets", g_ps.st.forgets); PUT("nvgfb-forget-busy", g_ps.st.forget_busy);
@@ -575,7 +581,10 @@ static void ps_run(void)
     NVGAccelerator *a = g_ps.a;
     if (!a || g_ps.stopping)
         return;
-    bool waiting = false;
+    bool waiting = false, woken = false;
+    // a wake-up after this read moves rm->gen: looked at once on_gen is set, so none is lost (see the end)
+    const uint32_t gen0 = g_ps.rm ? __atomic_load_n(&g_ps.rm->gen, __ATOMIC_ACQUIRE) : 0;
+    __atomic_store_n(&g_ps.on_gen, 0u, __ATOMIC_RELEASE);
     struct nvga_pres_stats snap;
     bzero(&snap, sizeof(snap));
     for (unsigned pass = 0; pass < 4; pass++) {
@@ -655,6 +664,7 @@ static void ps_run(void)
                 IOLockUnlock(g_ps.lock);
                 for (uint32_t h = 0; h < NVGA_MAX_HEADS; h++)
                     waiting |= core->heads[h].q[0].state == NVGA_TX_WAITING;
+                woken = waiting && g_ps.rm && g_ps.rm->sem_wakeups && nvga_pres_waits_woken(core);
                 snap = g_ps.pres.stats;
             }
             nvgak::fam_unlock(a);
@@ -751,9 +761,17 @@ static void ps_run(void)
         if (pass == 3)
             ps_kick();
     }
-    // without the writer's semaphore in NVKMS, a frame waits for its writer: looked at again each millisecond
-    if (waiting && g_ps.timer)
+    // without the writer's semaphore in NVKMS, a frame waits for its writer: looked at again each millisecond, or
+    // (P8, nvgace=1) when the RM wakes the holds' waiters, with a 16 ms backstop for a wake-up that never comes
+    if (waiting && woken && g_ps.timer) {
+        g_ps.st.gen_sleeps++;
+        __atomic_store_n(&g_ps.on_gen, 1u, __ATOMIC_SEQ_CST);
+        g_ps.timer->setTimeoutMS(PS_GEN_BACKSTOP_MS);
+        if (__atomic_load_n(&g_ps.rm->gen, __ATOMIC_SEQ_CST) != gen0)
+            ps_kick();   // a wake-up came during the pass
+    } else if (waiting && g_ps.timer) {
         g_ps.timer->setTimeoutUS(1000);
+    }
     const uint64_t now = ps_now();
     if (now - g_ps.published_ns >= 500ull * 1000 * 1000) {   // ioreg "nvga-present", at most twice a second
         g_ps.published_ns = now;
@@ -761,6 +779,20 @@ static void ps_run(void)
     } else if (!waiting && g_ps.timer) {
         g_ps.timer->setTimeoutMS(500);   // what changed now is published by that pass
     }
+}
+
+// P8: from nvga_surf.cpp's sys_wake, in the RM's notification context (a semaphore waiter's callback; the copy
+// engine's too): only a kick, and only while the worker sleeps for it.
+void nvgak::present_wake(void)
+{
+    if (!__atomic_load_n(&g_ps.on_gen, __ATOMIC_ACQUIRE))
+        return;
+    __atomic_add_fetch(&g_ps.wake_inflight, 1u, __ATOMIC_SEQ_CST);
+    if (__atomic_exchange_n(&g_ps.on_gen, 0u, __ATOMIC_SEQ_CST)) {
+        g_ps.st.gen_wakes++;
+        ps_kick();
+    }
+    __atomic_sub_fetch(&g_ps.wake_inflight, 1u, __ATOMIC_SEQ_CST);
 }
 
 static void ps_work(OSObject *owner, IOInterruptEventSource *src, int count)
@@ -1284,7 +1316,10 @@ void nvgak::present_stop(NVGAccelerator *a)
                 IOSleep(5);
     }
     g_ps.stopping = true;
-    IOInterruptEventSource *k = __atomic_exchange_n(&g_ps.kick, (IOInterruptEventSource *) nullptr, __ATOMIC_ACQ_REL);
+    IOInterruptEventSource *k = __atomic_exchange_n(&g_ps.kick, (IOInterruptEventSource *) nullptr, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&g_ps.on_gen, 0u, __ATOMIC_SEQ_CST);
+    while (__atomic_load_n(&g_ps.wake_inflight, __ATOMIC_SEQ_CST))   // a present_wake that may still use k
+        IODelay(10);
     if (g_ps.wl) {   // removeEventSource takes the work loop's gate: no pass runs after it returns
         if (g_ps.timer) {
             g_ps.timer->cancelTimeout();

@@ -324,3 +324,25 @@ void nvga_pres_attach(struct nvga_pres *p, const struct nvga_pres_ops *ops, stru
     be->sem_unref = pres_sem_unref;
     /* be->client (the RM client grants name as their source) is the RM's and stays */
 }
+
+int nvga_pres_waits_woken(const struct nvga *g)
+{
+    for (uint32_t h = 0; h < NVGA_MAX_HEADS; h++) {
+        const struct nvga_tx *t = &g->heads[h].q[0];
+        if (t->state != NVGA_TX_WAITING) continue;
+        const struct nvga_plane *p = 0;
+        for (uint32_t i = 0; i < g->nplanes && !p; i++)
+            if (g->planes[i].surface && g->planes[i].surface == t->surface && g->planes[i].plane == t->plane)
+                p = &g->planes[i];
+        if (!p) return 0;
+        unsigned n = 0;
+        for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) {
+            const struct nvga_hold *x = &p->holds[k];
+            if (!x->id) continue;
+            if (!x->armed || !x->waiting) return 0;
+            n++;
+        }
+        if (!n) return 0;
+    }
+    return 1;
+}
