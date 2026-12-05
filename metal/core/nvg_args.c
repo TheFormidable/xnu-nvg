@@ -3,6 +3,7 @@
 #include "nvg_args.h"
 #include "nvg_device_internal.h"
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,13 +15,17 @@ struct space {                     /* one index space of the heap: 1..limit, fre
 };
 struct args_dev {
     pthread_mutex_t mu;            /* the heap's descriptor set (vkUpdateDescriptorSets is externally synchronized) */
-    int tried;
-    VkDescriptorSetLayout layout;
+    pthread_mutex_t init_mu;       /* the placeholders' first contents (a submission: never under mu) */
+    int tried, initialized;
+    atomic_int hooked;
     VkDescriptorPool pool;
     VkDescriptorSet set;
     struct nvg_args_heap_info info;
     struct space tex, smp;
-    VkPipelineLayout heap_layouts[8]; unsigned nheap_layouts;
+    /* index 0 of every binding: valid placeholder descriptors, never given to a resource */
+    VkImage ph_image; VkDeviceMemory ph_image_mem; VkImageView ph_view;
+    VkBuffer ph_buffer; VkDeviceMemory ph_buffer_mem; VkBufferView ph_texels;
+    VkSampler ph_sampler;
     PFN_vkCmdDispatchIndirect CmdDispatchIndirect;
     PFN_vkCmdDrawIndirect CmdDrawIndirect;
     PFN_vkCmdDrawIndexedIndirect CmdDrawIndexedIndirect;
@@ -32,6 +37,8 @@ static void *dev_make(struct nvg_device *d)
     struct args_dev *a = calloc(1, sizeof *a);
     if (!a) return NULL;
     pthread_mutex_init(&a->mu, NULL);
+    pthread_mutex_init(&a->init_mu, NULL);
+    atomic_init(&a->hooked, 0);
     a->CmdDispatchIndirect = (PFN_vkCmdDispatchIndirect)d->gdpa(d->dev, "vkCmdDispatchIndirect");
     a->CmdDrawIndirect = (PFN_vkCmdDrawIndirect)d->gdpa(d->dev, "vkCmdDrawIndirect");
     a->CmdDrawIndexedIndirect = (PFN_vkCmdDrawIndexedIndirect)d->gdpa(d->dev, "vkCmdDrawIndexedIndirect");
@@ -39,16 +46,36 @@ static void *dev_make(struct nvg_device *d)
         a->GetMemoryHostPointerProperties = (PFN_vkGetMemoryHostPointerPropertiesEXT)d->gdpa(d->dev, "vkGetMemoryHostPointerPropertiesEXT");
     return a;
 }
+#define DEVFN(d, name) ((PFN_vk##name)(d)->gdpa((d)->dev, "vk" #name))
+static void placeholders_destroy(struct nvg_device *d, struct args_dev *a)
+{
+    if (a->ph_texels) DEVFN(d, DestroyBufferView)(d->dev, a->ph_texels, NULL);
+    if (a->ph_buffer) d->vk.DestroyBuffer(d->dev, a->ph_buffer, NULL);
+    if (a->ph_buffer_mem) d->vk.FreeMemory(d->dev, a->ph_buffer_mem, NULL);
+    if (a->ph_view) DEVFN(d, DestroyImageView)(d->dev, a->ph_view, NULL);
+    if (a->ph_image) DEVFN(d, DestroyImage)(d->dev, a->ph_image, NULL);
+    if (a->ph_image_mem) d->vk.FreeMemory(d->dev, a->ph_image_mem, NULL);
+    if (a->ph_sampler) DEVFN(d, DestroySampler)(d->dev, a->ph_sampler, NULL);
+    a->ph_texels = VK_NULL_HANDLE; a->ph_buffer = VK_NULL_HANDLE; a->ph_buffer_mem = VK_NULL_HANDLE;
+    a->ph_view = VK_NULL_HANDLE; a->ph_image = VK_NULL_HANDLE; a->ph_image_mem = VK_NULL_HANDLE; a->ph_sampler = VK_NULL_HANDLE;
+}
 static void dev_destroy(struct nvg_device *d, void *p)
 {
     struct args_dev *a = p;
+    nvg_dev_set_args_hook(d, NVG_EXT_ARGS, NULL);
     if (a->pool) d->vk.DestroyDescriptorPool(d->dev, a->pool, NULL);
-    if (a->layout) d->vk.DestroyDescriptorSetLayout(d->dev, a->layout, NULL);
+    placeholders_destroy(d, a);
     free(a->tex.free); free(a->smp.free);
     pthread_mutex_destroy(&a->mu);
+    pthread_mutex_destroy(&a->init_mu);
     free(a);
 }
-static struct args_dev *dev_state(struct nvg_device *d) { return nvg_dev_ext(d, NVG_EXT_ARGS, dev_make, dev_destroy); }
+static void hook_register(struct nvg_device *d, struct args_dev *a);
+static struct args_dev *dev_state(struct nvg_device *d)
+{
+    struct args_dev *a = nvg_dev_ext(d, NVG_EXT_ARGS, dev_make, dev_destroy);
+    return a;
+}
 
 /* ==== set 2: the bindless heap ====================================================================================== */
 static const VkDescriptorType heap_type[NVG_HEAP_BINDINGS] = {
@@ -60,95 +87,157 @@ static const uint32_t heap_abi[NVG_HEAP_BINDINGS] = {
 };
 static uint32_t min32(uint32_t a, uint32_t b) { return a < b ? a : b; }
 
+/* the placeholders of index 0: a 1x1 RGBA8 image (sampled and storage), a 64-byte R32_UINT texel buffer, a sampler */
+static int placeholders_make(struct nvg_device *d, struct args_dev *a, char *why, size_t n)
+{
+    VkResult r;
+    VkImageCreateInfo ii = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, { 1, 1, 1 }, 1, 1,
+                             VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
+                             VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+                             VK_SHARING_MODE_EXCLUSIVE, 0, NULL, VK_IMAGE_LAYOUT_UNDEFINED };
+    if ((r = DEVFN(d, CreateImage)(d->dev, &ii, NULL, &a->ph_image))) { a->ph_image = VK_NULL_HANDLE; snprintf(why, n, "placeholder image: %d", r); return -1; }
+    VkMemoryRequirements mr;
+    DEVFN(d, GetImageMemoryRequirements)(d->dev, a->ph_image, &mr);
+    int t = nvg_dev_pick_type(d, mr.memoryTypeBits, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0);
+    VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, (uint32_t)(t < 0 ? 0 : t) };
+    if (t < 0 || (r = d->vk.AllocateMemory(d->dev, &ai, NULL, &a->ph_image_mem)) ||
+        (r = DEVFN(d, BindImageMemory)(d->dev, a->ph_image, a->ph_image_mem, 0))) {
+        snprintf(why, n, "placeholder image memory: %d", r); return -1;
+    }
+    VkImageViewCreateInfo vi = { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, a->ph_image, VK_IMAGE_VIEW_TYPE_2D,
+                                 VK_FORMAT_R8G8B8A8_UNORM, { 0, 0, 0, 0 }, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+    if ((r = DEVFN(d, CreateImageView)(d->dev, &vi, NULL, &a->ph_view))) { a->ph_view = VK_NULL_HANDLE; snprintf(why, n, "placeholder view: %d", r); return -1; }
+    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, 64,
+                              VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                              VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
+    if ((r = d->vk.CreateBuffer(d->dev, &bi, NULL, &a->ph_buffer))) { a->ph_buffer = VK_NULL_HANDLE; snprintf(why, n, "placeholder buffer: %d", r); return -1; }
+    d->vk.GetBufferMemoryRequirements(d->dev, a->ph_buffer, &mr);
+    t = nvg_dev_pick_type(d, mr.memoryTypeBits, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0);
+    ai.allocationSize = mr.size; ai.memoryTypeIndex = (uint32_t)(t < 0 ? 0 : t);
+    if (t < 0 || (r = d->vk.AllocateMemory(d->dev, &ai, NULL, &a->ph_buffer_mem)) ||
+        (r = d->vk.BindBufferMemory(d->dev, a->ph_buffer, a->ph_buffer_mem, 0))) {
+        snprintf(why, n, "placeholder buffer memory: %d", r); return -1;
+    }
+    VkBufferViewCreateInfo bv = { VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO, NULL, 0, a->ph_buffer, VK_FORMAT_R32_UINT, 0, 64 };
+    if ((r = DEVFN(d, CreateBufferView)(d->dev, &bv, NULL, &a->ph_texels))) { a->ph_texels = VK_NULL_HANDLE; snprintf(why, n, "placeholder texels: %d", r); return -1; }
+    VkSamplerCreateInfo si = { .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, .magFilter = VK_FILTER_NEAREST, .minFilter = VK_FILTER_NEAREST,
+                               .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                               .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE };
+    if ((r = DEVFN(d, CreateSampler)(d->dev, &si, NULL, &a->ph_sampler))) { a->ph_sampler = VK_NULL_HANDLE; snprintf(why, n, "placeholder sampler: %d", r); return -1; }
+    return 0;
+}
+
 /* under a->mu: makes the heap once; its absence is remembered with the reason */
 static int heap_ensure(struct nvg_device *d, struct args_dev *a)
 {
     if (a->tried) return a->info.ok ? 0 : -1;
     a->tried = 1;
     struct nvg_args_heap_info *in = &a->info;
-    const struct nvg_device_caps *c = &d->caps;
-    if (!c->descriptor_indexing) {
-        snprintf(in->why, sizeof in->why, "the device lacks the descriptor indexing features of a bindless heap");
-        return -1;
-    }
-    /* the ABI's counts, within the device's update-after-bind limits: uniform texel buffers count as sampled images and
-     * storage texel buffers as storage images, so each pair shares its limit */
-    uint32_t n[NVG_HEAP_BINDINGS];
-    for (int i = 0; i < NVG_HEAP_BINDINGS; i++) n[i] = heap_abi[i];
-    n[NVG_HEAP_BIND_SAMPLED] = min32(n[NVG_HEAP_BIND_SAMPLED], c->uab_sampled_images / 2);
-    n[NVG_HEAP_BIND_UNIFORM_TEXELS] = min32(n[NVG_HEAP_BIND_UNIFORM_TEXELS], c->uab_sampled_images / 2);
-    n[NVG_HEAP_BIND_STORAGE] = min32(n[NVG_HEAP_BIND_STORAGE], c->uab_storage_images / 2);
-    n[NVG_HEAP_BIND_STORAGE_TEXELS] = min32(n[NVG_HEAP_BIND_STORAGE_TEXELS], c->uab_storage_images / 2);
-    n[NVG_HEAP_BIND_SAMPLERS] = min32(n[NVG_HEAP_BIND_SAMPLERS], c->uab_samplers);
-    uint64_t total = 0;
-    for (int i = 0; i < NVG_HEAP_BINDINGS; i++) total += n[i];
-    if (total > c->uab_resources) {   /* scale every binding down to the device's total */
-        for (int i = 0; i < NVG_HEAP_BINDINGS; i++) n[i] = (uint32_t)((uint64_t)n[i] * c->uab_resources / total);
-    }
-    for (int i = 0; i < NVG_HEAP_BINDINGS; i++)
-        if (n[i] < 2) {
-            snprintf(in->why, sizeof in->why, "the device's update-after-bind limits leave binding %d of the heap empty", i);
-            return -1;
-        }
-    VkDescriptorSetLayoutBinding b[NVG_HEAP_BINDINGS];
-    VkDescriptorBindingFlags f[NVG_HEAP_BINDINGS];
+    VkDescriptorSetLayout layout = nvg_device_heap_layout(d);
+    if (!layout) { snprintf(in->why, sizeof in->why, "the device has no heap layout (set 2)"); return -1; }
     VkDescriptorPoolSize ps[NVG_HEAP_BINDINGS];
-    for (uint32_t i = 0; i < NVG_HEAP_BINDINGS; i++) {
-        b[i] = (VkDescriptorSetLayoutBinding){ i, heap_type[i], n[i], VK_SHADER_STAGE_ALL, NULL };
-        f[i] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT |
-               VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT;
-        ps[i] = (VkDescriptorPoolSize){ heap_type[i], n[i] };
-    }
-    VkDescriptorSetLayoutBindingFlagsCreateInfo fi = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO, NULL,
-                                                       NVG_HEAP_BINDINGS, f };
-    VkDescriptorSetLayoutCreateInfo li = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, &fi,
-                                           VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT, NVG_HEAP_BINDINGS, b };
-    VkResult r = d->vk.CreateDescriptorSetLayout(d->dev, &li, NULL, &a->layout);
-    if (r) { a->layout = VK_NULL_HANDLE; snprintf(in->why, sizeof in->why, "heap set layout: %d", r); return -1; }
+    for (uint32_t i = 0; i < NVG_HEAP_BINDINGS; i++) { ps[i] = (VkDescriptorPoolSize){ heap_type[i], heap_abi[i] }; in->count[i] = heap_abi[i]; }
     VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL,
                                       VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT, 1, NVG_HEAP_BINDINGS, ps };
+    VkResult r;
     if ((r = d->vk.CreateDescriptorPool(d->dev, &pi, NULL, &a->pool))) {
         a->pool = VK_NULL_HANDLE; snprintf(in->why, sizeof in->why, "heap descriptor pool: %d", r); return -1;
     }
-    VkDescriptorSetAllocateInfo ai = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, a->pool, 1, &a->layout };
+    VkDescriptorSetAllocateInfo ai = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, a->pool, 1, &layout };
     if ((r = d->vk.AllocateDescriptorSets(d->dev, &ai, &a->set))) { snprintf(in->why, sizeof in->why, "heap descriptor set: %d", r); return -1; }
-    memcpy(in->count, n, sizeof n);
+    if (placeholders_make(d, a, in->why, sizeof in->why)) { placeholders_destroy(d, a); return -1; }
+    VkDescriptorImageInfo ii = { VK_NULL_HANDLE, a->ph_view, VK_IMAGE_LAYOUT_GENERAL };
+    VkDescriptorImageInfo si = { a->ph_sampler, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED };
+    VkWriteDescriptorSet w[NVG_HEAP_BINDINGS] = {
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_SAMPLED, 0, 1, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, &ii, NULL, NULL },
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_SAMPLERS, 0, 1, VK_DESCRIPTOR_TYPE_SAMPLER, &si, NULL, NULL },
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_STORAGE, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &ii, NULL, NULL },
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_UNIFORM_TEXELS, 0, 1, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, NULL, NULL, &a->ph_texels },
+        { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_STORAGE_TEXELS, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, NULL, NULL, &a->ph_texels } };
+    d->vk.UpdateDescriptorSets(d->dev, NVG_HEAP_BINDINGS, w, 0, NULL);
     /* a texture's one index is valid in bindings 0, 2, 3 and 4; the mask is what the shader reads of a handle */
-    uint32_t t = min32(min32(n[0], n[2]), min32(n[3], n[4]));
+    uint32_t t = min32(min32(heap_abi[0], heap_abi[2]), min32(heap_abi[3], heap_abi[4]));
     a->tex.limit = min32(t - 1, NVG_ARGS_TEXTURE_INDEX_MASK);
-    a->smp.limit = min32(n[1] - 1, NVG_ARGS_SAMPLER_INDEX_MASK);
-    a->tex.next = a->smp.next = 1;   /* index 0 is "no resource" */
+    a->smp.limit = min32(heap_abi[1] - 1, NVG_ARGS_SAMPLER_INDEX_MASK);
+    a->tex.next = a->smp.next = 1;   /* index 0 is "no resource" (NVG_HEAP_NULL_INDEX) */
     in->textures = a->tex.limit; in->samplers = a->smp.limit;
     in->ok = 1;
     snprintf(in->why, sizeof in->why, "ok");
     return 0;
 }
 
-VkDescriptorSetLayout nvg_args_heap_layout(struct nvg_device *d)
+/* the placeholders' contents (zero) and layout (GENERAL), once, before the heap is handed out: a submission of its
+ * own on the device's queue, followed by a barrier to everything after it */
+static int placeholders_init(struct nvg_device *d, struct args_dev *a)
+{
+    pthread_mutex_lock(&a->init_mu);
+    if (a->initialized) { pthread_mutex_unlock(&a->init_mu); return a->initialized > 0 ? 0 : -1; }
+    a->initialized = -1;
+    VkResult vr;
+    struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
+    struct nvg_cmd *c = q ? nvg_cmd_create(d, q) : NULL;
+    if (c) {
+        VkCommandBuffer cb = nvg_cb_vk(c->cb);
+        VkImageMemoryBarrier2 ib = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_NONE, 0,
+                                     VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+                                     VK_IMAGE_LAYOUT_GENERAL, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, a->ph_image,
+                                     { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+        VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 0, NULL, 0, NULL, 1, &ib };
+        d->qf.CmdPipelineBarrier2(cb, &di);
+        VkClearColorValue zero = { .uint32 = { 0, 0, 0, 0 } };
+        VkImageSubresourceRange rr = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        DEVFN(d, CmdClearColorImage)(cb, a->ph_image, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &rr);
+        d->vk.CmdFillBuffer(cb, a->ph_buffer, 0, VK_WHOLE_SIZE, 0);
+        VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
+                                VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                                VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT };
+        VkDependencyInfo d2 = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &mb, 0, NULL, 0, NULL };
+        d->qf.CmdPipelineBarrier2(cb, &d2);
+        struct nvg_cb *qcb = nvg_cmd_cb(c);
+        nvg_cb_retain(qcb);
+        int e = nvg_cmd_commit_hooks(c) || nvg_cb_commit(qcb);
+        nvg_cmd_release(c);
+        if (!e) nvg_cb_wait_completed(qcb);
+        if (!e && nvg_cb_status(qcb) == NVG_CB_COMPLETED) a->initialized = 1;
+        nvg_cb_release(qcb);
+    }
+    if (q) nvg_cq_destroy(q);
+    pthread_mutex_unlock(&a->init_mu);
+    return a->initialized > 0 ? 0 : -1;
+}
+
+/* the heap, made and initialized; NULL (reason in a->info.why) when it cannot be */
+static struct args_dev *heap(struct nvg_device *d)
 {
     struct args_dev *a = dev_state(d);
-    if (!a) return VK_NULL_HANDLE;
+    if (!a) return NULL;
     pthread_mutex_lock(&a->mu);
-    VkDescriptorSetLayout l = heap_ensure(d, a) ? VK_NULL_HANDLE : a->layout;
+    int e = heap_ensure(d, a);
     pthread_mutex_unlock(&a->mu);
-    return l;
+    if (e) return NULL;
+    if (placeholders_init(d, a)) {
+        pthread_mutex_lock(&a->mu);
+        if (a->info.ok) { a->info.ok = 0; snprintf(a->info.why, sizeof a->info.why, "the placeholders of index 0 could not be written"); }
+        pthread_mutex_unlock(&a->mu);
+        return NULL;
+    }
+    hook_register(d, a);
+    return a;
 }
+
 VkDescriptorSet nvg_args_heap_set(struct nvg_device *d)
 {
-    struct args_dev *a = dev_state(d);
-    if (!a) return VK_NULL_HANDLE;
-    pthread_mutex_lock(&a->mu);
-    VkDescriptorSet s = heap_ensure(d, a) ? VK_NULL_HANDLE : a->set;
-    pthread_mutex_unlock(&a->mu);
-    return s;
+    struct args_dev *a = heap(d);
+    return a ? a->set : VK_NULL_HANDLE;
 }
+void nvg_args_attach(struct nvg_device *d) { (void)heap(d); }
 struct nvg_args_heap_info nvg_args_heap_info(struct nvg_device *d)
 {
     struct nvg_args_heap_info in = { 0 };
     struct args_dev *a = dev_state(d);
     if (!a) { snprintf(in.why, sizeof in.why, "out of memory"); return in; }
+    (void)heap(d);
     pthread_mutex_lock(&a->mu);
-    heap_ensure(d, a);
     in = a->info;
     in.live_textures = a->tex.live; in.live_samplers = a->smp.live;
     pthread_mutex_unlock(&a->mu);
@@ -170,14 +259,18 @@ static int space_give(struct space *s, uint32_t i)
     return 0;
 }
 
-/* writes the views of one index under a->mu; kind 0 images, 1 texel buffers, 2 sampler */
+/* writes the views of one index; kind 0 images, 1 texel buffers, 2 sampler */
 static uint32_t heap_put(struct nvg_device *d, int kind, VkImageView v0, VkImageView v1, VkBufferView t0, VkBufferView t1,
                          VkSampler smp, char *why, size_t why_len)
 {
-    struct args_dev *a = dev_state(d);
-    if (!a) { nvg_say(why, why_len, "out of memory"); return 0; }
+    struct args_dev *a = heap(d);
+    if (!a) {
+        struct args_dev *x = dev_state(d);
+        nvg_say(why, why_len, "no bindless heap: %s", x ? x->info.why : "out of memory");
+        return 0;
+    }
+    if (kind == 0 ? !v0 && !v1 : kind == 1 ? !t0 && !t1 : !smp) { nvg_say(why, why_len, "no view to put in the heap"); return 0; }
     pthread_mutex_lock(&a->mu);
-    if (heap_ensure(d, a)) { nvg_say(why, why_len, "no bindless heap: %s", a->info.why); pthread_mutex_unlock(&a->mu); return 0; }
     struct space *s = kind == 2 ? &a->smp : &a->tex;
     uint32_t i = space_take(s);
     if (!i) {
@@ -204,12 +297,6 @@ static uint32_t heap_put(struct nvg_device *d, int kind, VkImageView v0, VkImage
         w[nw++] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, a->set, NVG_HEAP_BIND_SAMPLERS, i, 1,
                                           VK_DESCRIPTOR_TYPE_SAMPLER, &si, NULL, NULL };
     }
-    if (!nw) {
-        s->live--; space_give(s, i);
-        nvg_say(why, why_len, "no view to put in the heap");
-        pthread_mutex_unlock(&a->mu);
-        return 0;
-    }
     d->vk.UpdateDescriptorSets(d->dev, nw, w, 0, NULL);
     pthread_mutex_unlock(&a->mu);
     return i;
@@ -224,7 +311,6 @@ uint32_t nvg_args_heap_texel_buffer(struct nvg_device *d, VkBufferView uniform, 
 }
 uint32_t nvg_args_heap_sampler(struct nvg_device *d, VkSampler s, char *why, size_t why_len)
 {
-    if (!s) { nvg_say(why, why_len, "no sampler"); return 0; }
     return heap_put(d, 2, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, s, why, why_len);
 }
 
@@ -243,17 +329,12 @@ void nvg_args_heap_release(struct nvg_device *d, int kind, uint32_t index)
 {
     if (!index || (kind != NVG_ARGS_HEAP_TEXTURE && kind != NVG_ARGS_HEAP_SAMPLER)) return;
     uint32_t v = index | (kind == NVG_ARGS_HEAP_SAMPLER ? REL_SAMPLER : 0);
-    if (nvg_dev_defer_fn(d, heap_reuse, (void *)(uintptr_t)v)) {
-        /* no memory to park it: the index stays taken (a leak of one slot, never a reuse while the GPU reads it) */
-    }
+    /* no memory to park it: the index stays taken (a leak of one slot, never a reuse while the GPU reads it) */
+    (void)nvg_dev_defer_fn(d, heap_reuse, (void *)(uintptr_t)v);
 }
 
 /* ==== per-command-buffer state ======================================================================================= */
-struct bound { VkCommandBuffer cb; VkPipelineBindPoint bp; VkPipelineLayout layout; };
-struct args_cmd {
-    struct nvg_hz_use *u; size_t n, cap;
-    struct bound b[16]; unsigned nb;
-};
+struct args_cmd { struct nvg_hz_use *u; size_t n, cap; };
 static void *cmd_make(struct nvg_cmd *c) { (void)c; return calloc(1, sizeof(struct args_cmd)); }
 static void cmd_release(struct nvg_cmd *c, void *p)
 {
@@ -264,40 +345,61 @@ static void cmd_release(struct nvg_cmd *c, void *p)
 }
 static struct args_cmd *cmd_state(struct nvg_cmd *c) { return nvg_cmd_ext(c, NVG_EXT_ARGS, cmd_make, cmd_release); }
 
-void nvg_args_layout_has_heap(struct nvg_device *d, VkPipelineLayout layout)
-{
-    struct args_dev *a = dev_state(d);
-    if (!a) return;
-    pthread_mutex_lock(&a->mu);
-    if (a->nheap_layouts < sizeof a->heap_layouts / sizeof a->heap_layouts[0]) a->heap_layouts[a->nheap_layouts++] = layout;
-    pthread_mutex_unlock(&a->mu);
-}
-int nvg_args_layout_heap(struct nvg_device *d, VkPipelineLayout layout)
-{
-    struct args_dev *a = dev_state(d);
-    if (!a) return 0;
-    int r = 0;
-    pthread_mutex_lock(&a->mu);
-    for (unsigned i = 0; i < a->nheap_layouts; i++) r |= a->heap_layouts[i] == layout;
-    pthread_mutex_unlock(&a->mu);
-    return r;
-}
-
 int nvg_args_bind_heap(struct nvg_cmd *c, VkCommandBuffer cb, VkPipelineBindPoint bp, VkPipelineLayout layout)
 {
     struct nvg_device *d = c->d;
-    struct args_cmd *x = cmd_state(c);
-    if (!x) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "argument state"); return -1; }
-    for (unsigned i = 0; i < x->nb; i++)
-        if (x->b[i].cb == cb && x->b[i].bp == bp && x->b[i].layout == layout) return 0;
     VkDescriptorSet s = nvg_args_heap_set(d);
     if (!s) {
         nvg_cmd_fail(c, -1, "a pipeline needs the bindless heap and the device has none: %s", nvg_args_heap_info(d).why);
         return -1;
     }
     d->vk.CmdBindDescriptorSets(cb, bp, layout, NVG_SET_HEAP, 1, &s, 0, NULL);
-    if (x->nb < sizeof x->b / sizeof x->b[0]) x->b[x->nb++] = (struct bound){ cb, bp, layout };
     return 0;
+}
+
+/* ---- the package's hook in every dispatch and draw (nvg_device_internal.h nvg_args_hook) ---- */
+static uint64_t stage_bits(int stage)
+{
+    return stage == NVG_LAYOUT_COMPUTE ? NVG_STAGE_COMPUTE_SHADER : stage == NVG_LAYOUT_VERTEX
+         ? NVG_STAGE_VERTEX_SHADER | NVG_STAGE_TASK_SHADER | NVG_STAGE_MESH_SHADER : NVG_STAGE_FRAGMENT_SHADER;
+}
+static int hk_bound(struct nvg_cmd *c, int stage)
+{
+    struct args_cmd *x = c->ext[NVG_EXT_ARGS];
+    if (!x) return 0;
+    uint64_t m = stage_bits(stage);
+    for (size_t i = 0; i < x->n; i++) if (x->u[i].stages & m) return 1;
+    return 0;
+}
+static int hk_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t cap)
+{
+    struct args_cmd *x = c->ext[NVG_EXT_ARGS];
+    uint64_t m = stage_bits(stage);
+    size_t n = 0;
+    for (size_t i = 0; x && i < x->n; i++) {
+        if (!(x->u[i].stages & m)) continue;
+        if (n == cap) { nvg_cmd_fail(c, -1, "more resources in use (useResource/useHeap) than a barrier point holds (%zu)", cap); return -1; }
+        u[n] = x->u[i];
+        u[n++].stages &= m;
+    }
+    return (int)n;
+}
+static int hk_writes(struct nvg_cmd *c, int stage, VkDescriptorSet set, VkWriteDescriptorSet *w, size_t cap)
+{
+    (void)c; (void)stage; (void)set; (void)w; (void)cap;
+    return 0;   /* nothing of this package lives in sets 0 and 1 */
+}
+static int hk_prepare(struct nvg_cmd *c, int stage, VkCommandBuffer cb, VkPipelineLayout layout, VkPipelineBindPoint bp)
+{
+    (void)stage;
+    return nvg_args_bind_heap(c, cb, bp, layout);
+}
+static void hk_encoder_end(struct nvg_cmd *c) { nvg_args_encoder_end(c); }
+static void hook_register(struct nvg_device *d, struct args_dev *a)
+{
+    if (atomic_exchange(&a->hooked, 1)) return;
+    const struct nvg_args_hook h = { hk_bound, hk_uses, hk_writes, hk_prepare, hk_encoder_end };
+    nvg_dev_set_args_hook(d, NVG_EXT_ARGS, &h);
 }
 
 /* ==== useResource / useHeap ========================================================================================= */
@@ -464,35 +566,35 @@ int nvg_args_dispatch_indirect(struct nvg_cmd *c, const struct nvg_buffer *b, ui
     VkPipeline pipe;
     VkResult r = nvg_kernel_variant(c->kernel, tg, c->tg_len, &pipe);
     if (r) { nvg_cmd_fail(c, r, "kernel for threadgroup %ux%ux%u: %d", tg[0], tg[1], tg[2], r); return -1; }
-    /* hazards: the bound buffers (read and written, as nvg_compute_dispatch_*), the encoder's useResource set, and the
-     * indirect arguments read by the dispatch itself */
-    const struct nvg_hz_use *eu;
-    size_t ne = nvg_args_encoder_uses(c, &eu);
-    struct nvg_hz_use *u = malloc((NVG_ADDRESS_TABLE_ENTRIES + ne + 1) * sizeof *u);
-    if (!u) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "indirect dispatch"); return -1; }
+    /* hazards: the bound buffers (read and written, as nvg_compute_dispatch_*), what the packages bound (with this
+     * package's useResource/useHeap set) and the indirect arguments, read by the dispatch itself */
+    struct nvg_hz_use u[NVG_ADDRESS_TABLE_ENTRIES + NVG_ARGS_BINDINGS + 1];
     size_t nu = 0;
+    int extra = nvg_cmd_args_bound(c, NVG_LAYOUT_COMPUTE);
     for (unsigned i = 0; i < NVG_ADDRESS_TABLE_ENTRIES; i++)
         if (c->buf[i])
             u[nu++] = (struct nvg_hz_use){ c->buf[i]->rid, 0, 0, 0, 0, NVG_STAGE_COMPUTE_SHADER,
                                            NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE, 0 };
-    for (size_t i = 0; i < ne; i++) {
-        u[nu] = eu[i];
-        u[nu++].stages = (eu[i].stages & NVG_STAGE_COMPUTE_SHADER) ? eu[i].stages : NVG_STAGE_COMPUTE_SHADER;
+    if (extra) {
+        int n2 = nvg_cmd_args_uses(c, NVG_LAYOUT_COMPUTE, u, nu, sizeof u / sizeof u[0] - 1);
+        if (n2 < 0) return -1;
+        nu = (size_t)n2;
     }
     u[nu++] = nvg_args_indirect_use(b);
-    int e = nvg_cmd_point(c, u, nu);
-    free(u);
-    if (e) return -1;
+    if (nvg_cmd_point(c, u, nu)) return -1;
     if (d->ubo_align > 256) { nvg_cmd_fail(c, -1, "uniform offset alignment %llu above 256", (unsigned long long)d->ubo_align); return -1; }
     void *cpu; VkBuffer tb; uint64_t toff; VkDeviceAddress ta;
+    int e;
     if ((e = nvg_cmd_upload(c, TABLE_BYTES, (uint32_t)d->ubo_align, &cpu, &tb, &toff, &ta))) {
         nvg_cmd_fail(c, e, "upload memory for the address table: %d", e); return -1;
     }
     memcpy(cpu, c->addr, sizeof c->addr);
     VkCommandBuffer cb = nvg_cb_vk(c->cb);
+    VkDescriptorSet set = c->chunks->set;   /* the chunk nvg_cmd_upload just used: its set's binding 640 is that buffer */
+    if (extra && !(set = nvg_cmd_args_set(c, NVG_LAYOUT_COMPUTE, tb))) return -1;
     uint32_t dyn = (uint32_t)toff;
-    d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, d->layout, NVG_SET_ARGS, 1, &c->chunks->set, 1, &dyn);
-    if (nvg_args_layout_heap(d, d->layout) && nvg_args_bind_heap(c, cb, VK_PIPELINE_BIND_POINT_COMPUTE, d->layout)) return -1;
+    d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, d->layout, NVG_SET_ARGS, 1, &set, 1, &dyn);
+    if (nvg_cmd_args_prepare(c, NVG_LAYOUT_COMPUTE, cb, d->layout, VK_PIPELINE_BIND_POINT_COMPUTE)) return -1;
     if (pipe != c->bound) { d->vk.CmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, pipe); c->bound = pipe; }
     uint32_t w[12];
     nvg_args_indirect_push(tg, w);
@@ -525,43 +627,39 @@ int nvg_args_draw_indexed_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const 
 }
 
 /* ==== no-copy buffers ================================================================================================ */
-struct nocopy { struct nvg_buffer b; VkDeviceMemory memory; void (*done)(void *); void *ctx; };
+struct nvg_nocopy { VkDeviceMemory memory; void (*done)(void *); void *ctx; };
 
 static void nocopy_free(struct nvg_device *d, void *arg)
 {
-    struct nocopy *n = arg;
-    struct nvg_hz *h = nvg_pq_hazards_lock(d->pq);
-    nvg_hz_remove(h, n->b.rid);
-    nvg_pq_hazards_unlock(d->pq);
-    pthread_mutex_lock(&d->mu);
-    nvg_rid_free(d->rids, n->b.rid, 0);
-    d->live_buffers--; d->live_bytes -= n->b.length;
-    pthread_mutex_unlock(&d->mu);
-    d->vk.DestroyBuffer(d->dev, n->b.buffer, NULL);
+    struct nvg_nocopy *n = arg;
     d->vk.FreeMemory(d->dev, n->memory, NULL);
     if (n->done) n->done(n->ctx);   /* the app's deallocator: its pages are no longer the GPU's */
     free(n);
 }
-static void nocopy_release(struct nvg_device *d, struct nvg_buffer *b)
+void nvg_args_nocopy_destroy(struct nvg_device *d, struct nvg_buffer *b, struct nvg_nocopy *nc, void (*done)(void *), void *ctx)
 {
-    struct nocopy *n = (struct nocopy *)b;
-    if (nvg_dev_defer_fn(d, nocopy_free, n)) {
+    if (b) nvg_buffer_destroy(d, b);   /* foreign: its release leaves the imported memory alone */
+    if (!nc) { if (done) done(ctx); return; }
+    nc->done = done; nc->ctx = ctx;
+    /* after the buffer's own release (queued first, same completion), once the GPU is done with the pages */
+    if (nvg_dev_defer_fn(d, nocopy_free, nc)) {
         d->vk.DeviceWaitIdle(d->dev);   /* no memory to park it: release it once the GPU is idle */
-        nocopy_free(d, n);
+        nvg_device_collect(d);
+        nocopy_free(d, nc);
     }
 }
 
-int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, void (*done)(void *ctx), void *ctx,
-                           struct nvg_buffer **out, char *why, size_t why_len)
+int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struct nvg_buffer **out, struct nvg_nocopy **nc,
+                           char *why, size_t why_len)
 {
-    *out = NULL;
+    *out = NULL; *nc = NULL;
     const struct nvg_device_caps *c = &d->caps;
     struct args_dev *a = dev_state(d);
     if (!a) { nvg_say(why, why_len, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
-    if (!c->external_memory_host || !a->GetMemoryHostPointerProperties) {
+    if (!c->external_memory_host || !a->GetMemoryHostPointerProperties || !c->host_pointer_alignment) {
         nvg_say(why, why_len, "the device cannot import host memory (VK_EXT_external_memory_host)"); return -1;
     }
-    uint64_t al = c->host_pointer_align;
+    uint64_t al = c->host_pointer_alignment;
     if (!p || !length || ((uintptr_t)p % al) || (length % al)) {
         nvg_say(why, why_len, "pointer %p and length %llu must be multiples of %llu bytes (a page)", p,
                 (unsigned long long)length, (unsigned long long)al);
@@ -570,8 +668,11 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, void 
     VkMemoryHostPointerPropertiesEXT hp = { VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT, NULL, 0 };
     VkResult r = a->GetMemoryHostPointerProperties(d->dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, p, &hp);
     if (r || !hp.memoryTypeBits) { nvg_say(why, why_len, "the driver cannot import this pointer (%d)", r); return r ? r : -1; }
-    struct nocopy *n = calloc(1, sizeof *n);
-    if (!n) { nvg_say(why, why_len, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    struct nvg_nocopy *n = calloc(1, sizeof *n);
+    struct nvg_buffer *b = calloc(1, sizeof *b);   /* freed by the device's buffer release (foreign) */
+    if (!n || !b) { free(n); free(b); nvg_say(why, why_len, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    /* the buffer must name the handle type it will be bound to (VUID-vkBindBufferMemory-memory-02985): that is why
+     * this is not nvg_buffer_create_on_memory */
     VkExternalMemoryBufferCreateInfo eb = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO, NULL,
                                             VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT };
     VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, &eb, 0, length,
@@ -579,14 +680,16 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, void 
                               VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
                               VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
                               VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
-    if ((r = d->vk.CreateBuffer(d->dev, &bi, NULL, &n->b.buffer))) { free(n); nvg_say(why, why_len, "vkCreateBuffer: %d", r); return r; }
+    if ((r = d->vk.CreateBuffer(d->dev, &bi, NULL, &b->buffer))) {
+        free(n); free(b); nvg_say(why, why_len, "vkCreateBuffer: %d", r); return r;
+    }
     VkMemoryRequirements mr;
-    d->vk.GetBufferMemoryRequirements(d->dev, n->b.buffer, &mr);
+    d->vk.GetBufferMemoryRequirements(d->dev, b->buffer, &mr);
     int type = nvg_dev_pick_type(d, mr.memoryTypeBits & hp.memoryTypeBits,
                                  VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                                  VK_MEMORY_PROPERTY_HOST_CACHED_BIT, 0);
     if (type < 0 || mr.size > length || (mr.alignment && (uintptr_t)p % mr.alignment)) {
-        d->vk.DestroyBuffer(d->dev, n->b.buffer, NULL); free(n);
+        d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(n); free(b);
         nvg_say(why, why_len, "no coherent memory type can hold this buffer over the imported pages");
         return -1;
     }
@@ -595,40 +698,40 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, void 
     VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, &im, VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT, 0 };
     VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &fl, length, (uint32_t)type };
     if ((r = d->vk.AllocateMemory(d->dev, &ai, NULL, &n->memory))) {
-        d->vk.DestroyBuffer(d->dev, n->b.buffer, NULL); free(n);
+        d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(n); free(b);
         nvg_say(why, why_len, "importing the pages: %d", r); return r;
     }
-    if ((r = d->vk.BindBufferMemory(d->dev, n->b.buffer, n->memory, 0))) {
-        d->vk.DestroyBuffer(d->dev, n->b.buffer, NULL); d->vk.FreeMemory(d->dev, n->memory, NULL); free(n);
+    if ((r = d->vk.BindBufferMemory(d->dev, b->buffer, n->memory, 0))) {
+        d->vk.DestroyBuffer(d->dev, b->buffer, NULL); d->vk.FreeMemory(d->dev, n->memory, NULL); free(n); free(b);
         nvg_say(why, why_len, "vkBindBufferMemory: %d", r); return r;
     }
-    VkBufferDeviceAddressInfo bai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, n->b.buffer };
-    n->b.address = d->vk.GetBufferDeviceAddress(d->dev, &bai);
-    n->b.contents = p;
-    n->b.length = length;
-    n->b.storage = NVG_STORAGE_SHARED;
-    n->b.al = (struct nvg_allocation){ (uint64_t)n->memory, 0, length, (uint32_t)type, 1, 0, 0 };
-    n->b.release = nocopy_release;
-    n->done = done; n->ctx = ctx;
+    VkBufferDeviceAddressInfo bai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b->buffer };
+    b->address = d->vk.GetBufferDeviceAddress(d->dev, &bai);
+    b->contents = p;
+    b->length = length;
+    b->storage = NVG_STORAGE_SHARED;
+    b->foreign = 1;
+    b->al.memory = (uint64_t)n->memory; b->al.offset = 0; b->al.size = length; b->al.memory_type = (uint32_t)type;
+    /* the rid and hazard entry, as the device's buffer_register does */
     pthread_mutex_lock(&d->mu);
-    n->b.rid = nvg_rid_alloc(d->rids, &n->b);
-    if (n->b.rid) { d->live_buffers++; d->live_bytes += length; }
+    b->rid = nvg_rid_alloc(d->rids, b);
+    if (b->rid) { d->live_buffers++; d->live_bytes += length; }
     pthread_mutex_unlock(&d->mu);
     int hz = -1;
-    if (n->b.rid) {
+    if (b->rid) {
         struct nvg_hz *h = nvg_pq_hazards_lock(d->pq);
-        hz = nvg_hz_add_buffer(h, n->b.rid);
+        hz = nvg_hz_add_buffer(h, b->rid);
         nvg_pq_hazards_unlock(d->pq);
     }
     if (hz) {
         pthread_mutex_lock(&d->mu);
-        if (n->b.rid) { nvg_rid_free(d->rids, n->b.rid, 0); d->live_buffers--; d->live_bytes -= length; }
+        if (b->rid) { nvg_rid_free(d->rids, b->rid, 0); d->live_buffers--; d->live_bytes -= length; }
         pthread_mutex_unlock(&d->mu);
-        d->vk.DestroyBuffer(d->dev, n->b.buffer, NULL); d->vk.FreeMemory(d->dev, n->memory, NULL); free(n);
+        d->vk.DestroyBuffer(d->dev, b->buffer, NULL); d->vk.FreeMemory(d->dev, n->memory, NULL); free(n); free(b);
         nvg_say(why, why_len, "out of resource ids");
         return VK_ERROR_OUT_OF_HOST_MEMORY;
     }
-    *out = &n->b;
+    *out = b; *nc = n;
     nvg_say(why, why_len, "ok");
     return 0;
 }

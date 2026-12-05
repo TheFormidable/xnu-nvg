@@ -283,7 +283,7 @@ static void heap_tests(struct nvg_device *d, struct nvg_cq *q)
            in.ok, in.count[0], in.count[1], in.count[2], in.count[3], in.count[4], in.textures, in.samplers, in.why);
     CHECK(in.ok && in.textures >= 1000 && in.samplers >= 100);
     CHECK(in.textures <= NVG_ARGS_TEXTURE_INDEX_MASK && in.samplers <= NVG_ARGS_SAMPLER_INDEX_MASK);
-    CHECK(nvg_args_heap_layout(d) != VK_NULL_HANDLE && nvg_args_heap_set(d) != VK_NULL_HANDLE);
+    CHECK(nvg_device_heap_layout(d) != VK_NULL_HANDLE && nvg_args_heap_set(d) != VK_NULL_HANDLE);
     struct img *t = mk_image(d, VK_FORMAT_R8G8B8A8_UNORM, 4, 4, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, 0);
     uint32_t i1 = nvg_args_heap_texture(d, t->view, VK_NULL_HANDLE, why, sizeof why);
     uint32_t i2 = nvg_args_heap_texture(d, t->view, VK_NULL_HANDLE, why, sizeof why);
@@ -314,17 +314,8 @@ static void argument_dispatch_tests(struct nvg_device *d, struct nvg_cq *q)
 {
     char why[200];
     VkDevice dev = nvg_device_vk(d);
-    /* the compute layout with set 2, as the integrator's R2 makes it: set 0 as today, set 1 empty, set 2 the heap */
-    VkDescriptorSetLayoutCreateInfo ei = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, 0, NULL };
-    VkDescriptorSetLayout empty;
-    CHECK(GDPA(d, CreateDescriptorSetLayout)(dev, &ei, NULL, &empty) == VK_SUCCESS);
-    VkDescriptorSetLayout sets[3] = { d->set0, empty, nvg_args_heap_layout(d) };
-    VkPipelineLayoutCreateInfo pli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 3, sets, 1, &d->push };
-    VkPipelineLayout l2, l0 = d->layout;
-    CHECK(GDPA(d, CreatePipelineLayout)(dev, &pli, NULL, &l2) == VK_SUCCESS);
-    d->layout = l2;
-    nvg_args_layout_has_heap(d, l2);
-    CHECK(nvg_args_layout_heap(d, l2) && !nvg_args_layout_heap(d, l0));
+    /* the device's compute layout: set 0 the stage's arguments, set 1 empty, set 2 the heap */
+    VkPipelineLayout l2 = d->layout;
 
     struct img *tex = mk_image(d, VK_FORMAT_R8G8B8A8_UNORM, 4, 4, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, 1);
     struct img *sto = mk_image(d, VK_FORMAT_R32_UINT, 1, 1, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, 1);
@@ -391,7 +382,6 @@ static void argument_dispatch_tests(struct nvg_device *d, struct nvg_cq *q)
     CHECK(eu[0].mip_count == 1 && eu[0].layer_count == 1 && eu[0].layout == NVG_LAYOUT_GENERAL && eu[2].mip_count == 0);
     CHECK(nvg_args_dispatch_indirect(c, ind, 8, tg) == 0);
     nvg_compute_end(c);
-    nvg_args_encoder_end(c);
     CHECK(nvg_args_encoder_uses(c, &eu) == 0);
     run(c);
     const uint32_t *o = out->contents;
@@ -402,6 +392,26 @@ static void argument_dispatch_tests(struct nvg_device *d, struct nvg_cq *q)
         good &= o[4 * i + 2] == (12u | 4u << 16);          /* threads_per_grid from the GPU's group count */
         good &= o[4 * i + 3] == (3u | 9u << 16);           /* threadgroups_per_grid and the argument buffer's constant */
         if (!good) { fprintf(stderr, "  thread %u: %08x %u %08x %08x\n", i, o[4 * i], o[4 * i + 1], o[4 * i + 2], o[4 * i + 3]); break; }
+    }
+    CHECK(good);
+
+    /* the same work by a direct dispatch: the uses reach the barrier point through the package's hook */
+    memset(out->contents, 0, n * 16);
+    c = nvg_cmd_create(d, q);
+    CHECK(nvg_compute_begin(c) == 0);
+    nvg_compute_set_kernel(c, kern);
+    nvg_compute_set_buffer(c, 0, ab, 0);
+    CHECK(nvg_args_use(c, tex->rid, NVG_USAGE_SAMPLE, NVG_STAGE_COMPUTE_SHADER) == 0);
+    CHECK(nvg_args_use(c, sto->rid, NVG_USAGE_READ, NVG_STAGE_COMPUTE_SHADER) == 0);
+    CHECK(nvg_args_use(c, out->rid, NVG_USAGE_WRITE, NVG_STAGE_COMPUTE_SHADER) == 0);
+    CHECK(nvg_compute_dispatch_groups(c, groups, tg) == 0);
+    nvg_compute_end(c);
+    CHECK(nvg_args_encoder_uses(c, &eu) == 0);   /* nvg_compute_end ran the hook's encoder_end */
+    run(c);
+    good = 1;
+    for (uint32_t i = 0; i < n; i++) {
+        good &= o[4 * i] == 0xffbf8040u && o[4 * i + 1] == 1234 && o[4 * i + 2] == (12u | 4u << 16) && o[4 * i + 3] == (3u | 9u << 16);
+        if (!good) { fprintf(stderr, "  direct, thread %u: %08x %u %08x %08x\n", i, o[4 * i], o[4 * i + 1], o[4 * i + 2], o[4 * i + 3]); break; }
     }
     CHECK(good);
 
@@ -433,9 +443,6 @@ static void argument_dispatch_tests(struct nvg_device *d, struct nvg_cq *q)
     nvg_device_collect(d);
     GDPA(d, DestroySampler)(dev, smp, NULL);
     free_images(d);
-    d->layout = l0;
-    GDPA(d, DestroyPipelineLayout)(dev, l2, NULL);
-    GDPA(d, DestroyDescriptorSetLayout)(dev, empty, NULL);
 }
 
 /* indirect draws, recorded as the render package does: barriers first, then the pass, then the draws */
@@ -557,18 +564,19 @@ static void nocopy_tests(struct nvg_device *d, struct nvg_cq *q)
     char why[200];
     const struct nvg_device_caps *caps = nvg_device_caps(d);
     struct nvg_buffer *b = NULL;
+    struct nvg_nocopy *nc = NULL;
     if (!caps->external_memory_host) {
-        CHECK(nvg_args_buffer_nocopy(d, why, 4096, NULL, NULL, &b, why, sizeof why) == -1 && strstr(why, "external_memory_host") && !b);
+        CHECK(nvg_args_buffer_nocopy(d, why, 4096, &b, &nc, why, sizeof why) == -1 && strstr(why, "external_memory_host") && !b);
         printf("no-copy: the device cannot import host memory: refusal checked\n");
         return;
     }
-    size_t al = (size_t)caps->host_pointer_align, len = 4 * al;
+    size_t al = (size_t)caps->host_pointer_alignment, len = 4 * al;
     uint8_t *mem = aligned_alloc(al, len);
     CHECK(mem != NULL);
     memset(mem, 0x11, len);
-    CHECK(nvg_args_buffer_nocopy(d, mem + 1, len - al, NULL, NULL, &b, why, sizeof why) == -1 && strstr(why, "multiples"));
-    CHECK(nvg_args_buffer_nocopy(d, mem, len - 1, NULL, NULL, &b, why, sizeof why) == -1 && !b);
-    CHECK(nvg_args_buffer_nocopy(d, mem, len, dealloc, mem, &b, why, sizeof why) == 0 && b);
+    CHECK(nvg_args_buffer_nocopy(d, mem + 1, len - al, &b, &nc, why, sizeof why) == -1 && strstr(why, "multiples"));
+    CHECK(nvg_args_buffer_nocopy(d, mem, len - 1, &b, &nc, why, sizeof why) == -1 && !b);
+    CHECK(nvg_args_buffer_nocopy(d, mem, len, &b, &nc, why, sizeof why) == 0 && b && nc);
     if (!b) { free(mem); return; }
     CHECK(b->contents == mem && b->length == len && b->address && b->storage == NVG_STORAGE_SHARED);
     struct nvg_buffer *other = mk(d, len, NVG_STORAGE_SHARED);
@@ -587,7 +595,7 @@ static void nocopy_tests(struct nvg_device *d, struct nvg_cq *q)
     nvg_cb_retain(cb);
     CHECK(nvg_cb_commit(cb) == 0);
     nvg_cmd_release(c);
-    nvg_buffer_destroy(d, b);
+    nvg_args_nocopy_destroy(d, b, nc, dealloc, mem);
     nvg_cb_wait_completed(cb);
     nvg_cb_release(cb);
     nvg_device_collect(d);
@@ -606,20 +614,15 @@ int main(void)
         return failures != 0;
     }
     const struct nvg_device_caps *caps = nvg_device_caps(d);
-    printf("device: %s, descriptor indexing %u, external host memory %u (align %llu), drawIndirectFirstInstance %u\n",
-           caps->props.deviceName, caps->descriptor_indexing, caps->external_memory_host,
-           (unsigned long long)caps->host_pointer_align, caps->draw_indirect_first_instance);
+    printf("device: %s, external host memory %u (align %llu), drawIndirectFirstInstance %u\n",
+           caps->props.deviceName, caps->external_memory_host,
+           (unsigned long long)caps->host_pointer_alignment, caps->draw_indirect_first_instance);
     VkResult vr;
     struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
     CHECK(q != NULL);
     if (q) {
-        if (caps->descriptor_indexing) {
-            heap_tests(d, q);
-            argument_dispatch_tests(d, q);
-        } else {
-            CHECK(!nvg_args_heap_info(d).ok && nvg_args_heap_layout(d) == VK_NULL_HANDLE);
-            printf("heap: %s\n", nvg_args_heap_info(d).why);
-        }
+        heap_tests(d, q);   /* descriptor indexing is part of every NVGMetal device */
+        argument_dispatch_tests(d, q);
         if (!getenv("NVG_ARGS_SKIP_DRAW")) draw_tests(d, q);
         nocopy_tests(d, q);
         nvg_cq_destroy(q);

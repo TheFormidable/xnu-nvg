@@ -43,12 +43,7 @@
 - (void)didModifyRange:(NSRange)range { (void)range; }
 - (void)addDebugMarker:(NSString *)marker range:(NSRange)range { (void)marker; (void)range; }
 - (void)removeAllDebugMarkers {}
-- (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)o bytesPerRow:(NSUInteger)bpr
-{
-    (void)d; (void)o; (void)bpr;
-    NVGMTLLog("buffer textures are not supported yet (F2)");
-    return nil;
-}
+/* newTextureWithDescriptor:offset:bytesPerRow: is the textures package's (NVGMTLTextures.m) */
 - (id<MTLBuffer>)newRemoteBufferViewForDevice:(id<MTLDevice>)device { (void)device; return nil; }
 - (id<MTLBuffer>)remoteStorageBuffer { return nil; }
 @end
@@ -301,9 +296,9 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
         if (error) *error = NVGMTLError(6, @"no memory for %@", function.name);
         return nil;
     }
-    const VkDescriptorSetLayoutCreateInfo *set0; const VkPushConstantRange *push;
-    nvg_device_compute_layout(device.core, &set0, &push);
-    nvg_s3_layout_id(1, &set0, 1, push, &k->layout_id);
+    const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS]; const VkPushConstantRange *push;
+    nvg_device_compute_layout(device.core, sets, &push);
+    nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &k->layout_id);
     /* the function's reflection: its own threadgroup memory and [[max_total_threads_per_threadgroup]] (a translation
      * without templates: AIR to NVVM only, no GLVC, no compiler) */
     const char *ra[4] = { "--entry", k->entry }; int rn = 2;

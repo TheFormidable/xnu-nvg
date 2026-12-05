@@ -129,6 +129,13 @@ struct nvg_hz *nvg_hz_create_local(nvg_hz_shape_fn shape, void *ctx);
 int nvg_hz_resolve(struct nvg_hz *queue, const struct nvg_hz *cb, struct nvg_hz_barriers *out);
 /* The shape a tracker knows for a resource (mips, layers; 0, 0 for a buffer); -1 when unknown. */
 int nvg_hz_shape(const struct nvg_hz *h, nvg_rid rid, uint32_t *mips, uint32_t *layers);
+/* 1 when any subresource of rid was written in this tracker (a command buffer's local tracker: by this command
+ * buffer), 0 when only read, -1 when the tracker does not know rid. Presentation: hold and mark dirty only what the
+ * GPU wrote. */
+int nvg_hz_written(const struct nvg_hz *h, nvg_rid rid);
+/* Union of the NVG_ACCESS_* bits this tracker saw for rid over all its subresources (last write, visible access and,
+ * in a local tracker, the first use); 0 when the tracker does not know rid. */
+uint64_t nvg_hz_access(const struct nvg_hz *h, nvg_rid rid);
 /* The layout an image subresource has now (for presentation and for tests); UINT32_MAX when unknown. */
 uint32_t nvg_hz_layout(const struct nvg_hz *h, nvg_rid rid, uint32_t mip, uint32_t layer);
 

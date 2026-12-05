@@ -22,7 +22,19 @@
 - (id<MTLFence>)newFence { return [[NVGMTLFence alloc] initWithDevice:self]; }
 @end
 
+@implementation NVGMTLComputeCommandEncoder (Sync)
+- (void)updateFence:(id<MTLFence>)fence { (void)fence; }
+- (void)waitForFence:(id<MTLFence>)fence { (void)fence; }
+@end
+@implementation NVGMTLBlitCommandEncoder (Sync)
+- (void)updateFence:(id<MTLFence>)fence { (void)fence; }
+- (void)waitForFence:(id<MTLFence>)fence { (void)fence; }
+@end
+
 @implementation NVGMTLCommandBuffer (Sync)
+- (void)nvgSetErrorOptions:(MTLCommandBufferErrorOption)options { (void)options; }
+- (MTLCommandBufferErrorOption)errorOptions { return MTLCommandBufferErrorOptionNone; }
+- (id<MTLLogContainer>)logs { return nil; }
 - (CFTimeInterval)kernelStartTime { return 0; }
 - (CFTimeInterval)kernelEndTime { return 0; }
 - (CFTimeInterval)GPUStartTime { return 0; }   /* GPU timestamps: not measured yet, so not reported */
