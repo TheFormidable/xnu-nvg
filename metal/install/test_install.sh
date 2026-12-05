@@ -7,6 +7,11 @@
 # files and --verify recomputes it, so any change after signing is caught the way codesign catches it.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
+# the shims and the tampering use GNU tools (sha256sum, xargs -d, sed -i): the host test runs where they are (CI, the
+# cloud); on the Mac the real check is make_bundle.sh + nvgmetal_install.sh check on a build
+if ! command -v sha256sum > /dev/null || ! xargs -d '\n' true < /dev/null 2> /dev/null; then
+  echo "test_install: skipped, it needs GNU coreutils (sha256sum, xargs -d); NVGMETAL_INSTALL_TEST SKIP"; exit 0
+fi
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 pass=0; fail=0
 ok() { if eval "$2"; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL $1: $2"; fi; }
@@ -36,6 +41,7 @@ printf 'ELF glcore\n' > "$R/vendor-local/$D/libnvidia-glcore.so.$D"
 printf 'ELF icd\n' > "$R/vendor-local/$D/libnvidia-vulkan.so.$D"
 printf 'ELF cuda\n' > "$T/elsewhere/libcuda.so.$D"
 ln -s "$T/elsewhere/libcuda.so.$D" "$R/vendor-local/$D/libcuda.so.$D"        # a link in the closure: copied as a file
+mkdir -p "$R/vendor-local/$D/32"; printf 'ELF 32\n' > "$R/vendor-local/$D/32/libGL.so.1"
 printf 'snippet\n' > "$R/vendor-local/$D/nvngx_dlss.bin"                       # a file no manifest names: copied too
 sha() { sha256sum "$1" | cut -c1-64; }
 manifest() {   # manifest FILE HEADER MODULE...  (M lines with the modules' real SHA-256, END = digest of the lines)
@@ -44,6 +50,7 @@ manifest() {   # manifest FILE HEADER MODULE...  (M lines with the modules' real
     echo "ICD 1 0 0"; } > "$f.body"
   { cat "$f.body"; echo "END $(sha "$f.body")"; } > "$f"; rm "$f.body"
 }
+chmod 700 "$R/vendor-local/$D"; chmod 600 "$R/vendor-local/$D/libnvidia-glcore.so.$D"   # private, as on the Mac
 manifest "$R/build/nvg-closure-$D.manifest" "NVGM 1 $D 2" "libnvidia-glcore.so.$D" "libnvidia-vulkan.so.$D"
 manifest "$R/build/nvg-optional-libcuda.manifest" "NVGO 1 $D base 32" "libcuda.so.$D"
 printf 'MACHO facade\nDEP @loader_path/libnvg_abi.dylib\nDEP @loader_path/libnvg_tls.dylib\nDEP /usr/lib/libSystem.B.dylib\n' > "$R/build/libnvg_vulkan.dylib"
@@ -73,6 +80,7 @@ ok "facade copied" '[ -f "$B1/Contents/MacOS/libnvg_vulkan.dylib" ] && grep -q "
 ok "bridges, nvml, manifests" '[ -f "$B1/Contents/MacOS/libnvg_abi.dylib" ] && [ -f "$B1/Contents/MacOS/libnvg_nvml.dylib" ] && [ -f "$B1/Contents/MacOS/nvg-closure-$D.manifest" ] && [ -f "$B1/Contents/MacOS/nvg-optional-libcuda.manifest" ]'
 ok "closure where the facade looks" '[ -f "$B1/Contents/vendor-local/$D/libnvidia-glcore.so.$D" ] && [ -f "$B1/Contents/vendor-local/$D/nvngx_dlss.bin" ]'
 ok "linked closure file copied as a file" '[ -f "$B1/Contents/vendor-local/$D/libcuda.so.$D" ] && [ ! -L "$B1/Contents/vendor-local/$D/libcuda.so.$D" ]'
+ok "packed bundle readable by every process" '[ -z "$(find "$B1" ! -perm -004 -type f)" ] && [ -z "$(find "$B1" -type d ! -perm -005)" ] && [ -f "$B1/Contents/vendor-local/$D/32/libGL.so.1" ]'
 ok "pack record" 'grep -q "^driver $D" "$B1/Contents/Resources/nvgmetal-install.txt" && grep -q "^runtime $R/build" "$B1/Contents/Resources/nvgmetal-install.txt"'
 ok "build output untouched" '[ -L "$O1/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib" ]'
 "$here/make_bundle.sh" "$O2" > /dev/null; B2=$O2/install/NVGMetal.bundle
@@ -91,6 +99,8 @@ bad dep 'printf "DEP /opt/local/lib/libzstd.1.dylib\n" >> "$X/Contents/MacOS/NVG
 bad sibling 'rm "$X/Contents/MacOS/libnvg_tls.dylib"' "no Contents/MacOS/libnvg_tls.dylib"
 bad digest 'sed -i "s/^ICD 1 0 0/ICD 1 0 1/" "$X/Contents/MacOS/nvg-closure-$D.manifest"' "digest (END line)"
 bad plist 'sed -i "s/NVGMTLDevice/NVMTLDevice/" "$X/Contents/Info.plist"' "NSPrincipalClass"
+bad private 'chmod 700 "$X/Contents/vendor-local/$D"' "not readable by every process"
+bad writable 'chmod o+w "$X/Contents/Resources/templates/t.glvc"' "writable by others"
 bad seal 'printf x >> "$X/Contents/Resources/templates/t.glvc"' "codesign --verify --strict fails"
 ok "good bundle passes" 'nvgb_verify "$B1" > /dev/null'
 
