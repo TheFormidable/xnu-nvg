@@ -150,6 +150,7 @@ struct nvgfb_flip {
                                     no update then (no notifier write, no event), so none was committed: it completes
                                     at the next vblank */
     NvU64 nocommits;
+    NvU32 last_flip_result;      /* reply.flipResult of the last flip commit (enum NvKmsFlipResult) */
 };
 
 /* done() status of a flip that latched after nvgfb_flip_cancel released its waits. */
