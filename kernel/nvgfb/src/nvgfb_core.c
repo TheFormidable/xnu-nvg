@@ -54,6 +54,7 @@ const char *nvgfb_status_name(enum nvgfb_status s)
     case NVGFB_ERR_FLIP_BUSY: return "flip pending";
     case NVGFB_ERR_SEMAPHORE: return "display semaphore unavailable";
     case NVGFB_ERR_SURFACE_BUSY: return "surface on screen or pending";
+    case NVGFB_ERR_UNSUPPORTED: return "unsupported by the display layer";
     }
     return "?";
 }
@@ -129,11 +130,20 @@ enum nvgfb_status nvgfb_open(struct nvgfb_dev *d, const struct NvKmsKapiFunction
 
 static void ext_abandon(struct nvgfb_dev *d, int status);
 
+static void home_abandon(struct nvgfb_dev *d, int status)
+{
+    nvgfb_flip_done_fn done = d->home.done;
+    void *ctx = d->home.ctx;
+    d->home.done = 0; d->home.ctx = 0;
+    if (done) done(ctx, d->head, 0, status);
+}
+
 void nvgfb_close(struct nvgfb_dev *d)
 {
     unsigned i;
     if (!d || !d->k) return;
     if (d->flip.queued == NVGFB_EXT_BUF) { ext_abandon(d, -1); d->flip.queued = NVGFB_NO_INDEX; }
+    home_abandon(d, -1);
     for (i = 0; i < NVGFB_SURF_CACHE; i++) {
         if (d->scache[i].surf) d->k->destroySurface(d->dev, d->scache[i].surf);
         z(&d->scache[i], sizeof d->scache[i]);
@@ -628,7 +638,11 @@ int nvgfb_flip_occurred(struct nvgfb_dev *d, NvU32 head, NvU32 layer, NvU64 vbla
         d->ext.done = 0;
         if (done) done(ctx, head, vblank_ns, 0);
     } else {
+        nvgfb_flip_done_fn hd = d->home.done;
+        void *hctx = d->home.ctx;
         d->ext_front = 0;
+        d->home.done = 0; d->home.ctx = 0;
+        if (hd) hd(hctx, head, vblank_ns, 0);   /* NVGAccelerator's return to buffer 0 latched */
     }
     return 1;
 }
@@ -787,7 +801,19 @@ void nvgfb_flip_abandon(struct nvgfb_dev *d)
 {
     if (!d || d->flip.queued == NVGFB_NO_INDEX) return;
     if (d->flip.queued == NVGFB_EXT_BUF) ext_abandon(d, -1);
+    else home_abandon(d, -1);
     d->flip.queued = NVGFB_NO_INDEX;
+}
+
+enum nvgfb_status nvgfb_flip_home(struct nvgfb_dev *d, nvgfb_flip_done_fn done, void *ctx, NvBool tearing)
+{
+    enum nvgfb_status s;
+    if (!d || !d->buf[0].surf) return NVGFB_ERR_ARGS;
+    if (nvgfb_flip_pending(d)) return fail(d, NVGFB_ERR_FLIP_BUSY, "flip_home: pending");
+    d->home.done = done; d->home.ctx = ctx;   /* before the commit: the event may beat the return */
+    s = nvgfb_flip_to(d, 0, tearing);
+    if (s != NVGFB_OK) { d->home.done = 0; d->home.ctx = 0; }
+    return s;
 }
 
 enum nvgfb_status nvgfb_forget_memory(struct nvgfb_dev *d, struct NvKmsKapiMemory *mem)

@@ -59,6 +59,17 @@ struct nvgfb_display_ptrs {
     NvBool (*mem_bar1)(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory, NvU64 *phys, NvU64 *len);
     void   (*mem_bar1_put)(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory);
 };
+
+/* A separate function, so that the pointers' ABI does not change (agreed with the NVGA flips thread, 2026-12-05):
+ * NVGDisplayDevice answers callPlatformFunction("nvgDisplayMemRM", false, &a, 0, 0, 0) with kIOReturnSuccess and
+ * a.h_client = NVKMS's RM client of device, a.h_memory = memory's handle in it; kIOReturnBadArgument for NULLs.
+ * An NVGDisplay without it answers kIOReturnUnsupported (IOService's default). */
+#define NVGFB_DISPLAY_MEMRM_FN      "nvgDisplayMemRM"
+struct nvgfb_display_mem_rm {
+    struct NvKmsKapiDevice *device;
+    struct NvKmsKapiMemory *memory;
+    NvU32 h_client, h_memory;
+};
 #endif
 
 #ifdef __cplusplus
