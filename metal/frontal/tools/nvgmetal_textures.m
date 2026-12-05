@@ -26,7 +26,8 @@
  *             R16Float, RG16Float: CPU round trip and Shared -> Private -> buffer), ws-view (pixel format views read back,
  *             sampled sRGB and BGRA order), ws-size (BGRA8, RGBA16Float, Depth32Float Private from 64 to 8192 and 5K/6K:
  *             64x64 tiles at the corners and centre), ws-linear (BGRA8 over a buffer), ws-mip (generateMipmaps),
- *             ws-smp (nearest/linear, clamp, mip filters, anisotropy 1), ws-ios (IOSurface -> Private copy), ws-perf
+ *             ws-smp (nearest/linear, clamp, mip filters, anisotropy 1), ws-ios (BGRA, RGhA, l10r, L008, 2C08, 420v
+ *             planes -> Private copy), ws-perf
  *             (replaceRegion / getBytes times, printed only)
  * --only runs the sections named (cpu refuse blit ds d32 view bc sample sample-ng fstore-buf read-array read-3d rw rw-ng
  * rw-buf store store-ng size linear heap ws-fmt ws-view ws-size ws-linear ws-mip ws-smp ws-ios ws-perf) and prints SKIP for every other one; only their pipelines are made.
@@ -359,41 +360,65 @@ static void ws_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLLibrary> l
             [be endEncoding];
             if (commit(cb, nm)) same_bytes(o.contents, want.bytes, 32 * 32 * bpp, nm);
         }
-    /* ws-ios: a BGRA8 IOSurface written by the CPU, copied to a Private texture and read back through a buffer */
+    /* ws-ios: the IOSurfaces WindowServer composes (BGRA, its sRGB view, RGhA, l10r, L008, 2C08 and both planes of 420v):
+     * each plane written by the CPU, made a texture by newTextureWithDescriptor:iosurface:plane:, copied to a Private
+     * texture and read back whole through a buffer */
     if (section(@"ws-ios")) {
-        NSUInteger w = 1920, h = 1080;
-        NSDictionary *props = @{ (id)kIOSurfaceWidth: @(w), (id)kIOSurfaceHeight: @(h), (id)kIOSurfaceBytesPerElement: @4,
-                                 (id)kIOSurfacePixelFormat: @((uint32_t)'BGRA') };
-        IOSurfaceRef sf = IOSurfaceCreate((__bridge CFDictionaryRef)props);
-        id<MTLTexture> it = sf ? [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatBGRA8Unorm, w, h, 1, 1, 1, CA, MTLStorageModeShared)
-                                                  iosurface:sf plane:0] : nil;
-        id<MTLTexture> pv = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatBGRA8Unorm, w, h, 1, 1, 1, CA, MTLStorageModePrivate)];
-        id<MTLBuffer> ob = [d newBufferWithLength:5 * 64 * 64 * 4 options:MTLResourceStorageModeShared];
-        printf("ws-ios    surface %s texture %s\n", sf ? "ok" : "refused", it ? "ok" : "refused (see the NVGMetal lines of the log)");
-        check(sf && it && pv && ob, @"ws-ios: IOSurface texture refused");
-        if (sf && it && pv && ob) {
-            IOSurfaceLock(sf, 0, NULL);
-            uint8_t *base = IOSurfaceGetBaseAddress(sf);
-            NSUInteger sbpr = IOSurfaceGetBytesPerRow(sf);
-            for (NSUInteger y = 0; y < h; y++)
-                for (NSUInteger x = 0; x < w; x++) ((uint32_t *)(base + y * sbpr))[x] = (uint32_t)(x | (y << 12) | (0x5au << 24));
-            IOSurfaceUnlock(sf, 0, NULL);
-            const NSUInteger at[5][2] = { { 0, 0 }, { w - 64, 0 }, { 0, h - 64 }, { w - 64, h - 64 }, { w / 2 - 32, h / 2 - 32 } };
-            NSMutableData *want = [NSMutableData dataWithLength:5 * 64 * 64 * 4];
-            for (NSUInteger j = 0; j < 5; j++)
-                for (NSUInteger y = 0; y < 64; y++)
-                    for (NSUInteger x = 0; x < 64; x++)
-                        ((uint32_t *)want.mutableBytes)[j * 4096 + y * 64 + x] = (uint32_t)((at[j][0] + x) | ((at[j][1] + y) << 12) | (0x5au << 24));
-            id<MTLCommandBuffer> cb = [q commandBuffer];
-            id<MTLBlitCommandEncoder> be = [cb blitCommandEncoder];
-            [be copyFromTexture:it toTexture:pv];
-            for (NSUInteger j = 0; j < 5; j++)
-                [be copyFromTexture:pv sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(at[j][0], at[j][1], 0) sourceSize:MTLSizeMake(64, 64, 1)
-                           toBuffer:ob destinationOffset:j * 16384 destinationBytesPerRow:256 destinationBytesPerImage:16384];
-            [be endEncoding];
-            if (commit(cb, @"ws-ios")) same_bytes(ob.contents, want.bytes, 5 * 64 * 64 * 4, @"ws-ios");
+        static const struct { uint32_t fourcc; const char *name; NSUInteger planes; MTLPixelFormat f[2]; NSUInteger bpe[2], sub[2]; } io[] = {
+            { 'BGRA', "BGRA", 1, { MTLPixelFormatBGRA8Unorm }, { 4 }, { 1 } },
+            { 'BGRA', "BGRA-srgb", 1, { MTLPixelFormatBGRA8Unorm_sRGB }, { 4 }, { 1 } },
+            { 'RGhA', "RGhA", 1, { MTLPixelFormatRGBA16Float }, { 8 }, { 1 } },
+            { 'l10r', "l10r", 1, { MTLPixelFormatBGR10A2Unorm }, { 4 }, { 1 } },
+            { 'L008', "L008", 1, { MTLPixelFormatR8Unorm }, { 1 }, { 1 } },
+            { '2C08', "2C08", 1, { MTLPixelFormatRG8Unorm }, { 2 }, { 1 } },
+            { '420v', "420v", 2, { MTLPixelFormatR8Unorm, MTLPixelFormatRG8Unorm }, { 1, 2 }, { 1, 2 } } };
+        const NSUInteger W = 1920, H = 1080;
+        for (size_t i = 0; i < sizeof io / sizeof *io; i++) {
+            NSMutableDictionary *props = [@{ (id)kIOSurfaceWidth: @(W), (id)kIOSurfaceHeight: @(H), (id)kIOSurfacePixelFormat: @(io[i].fourcc) } mutableCopy];
+            if (io[i].planes == 1) {
+                props[(id)kIOSurfaceBytesPerElement] = @(io[i].bpe[0]);
+                props[(id)kIOSurfaceBytesPerRow] = @((W * io[i].bpe[0] + 255) / 256 * 256);
+            } else {
+                NSMutableArray *pl = [NSMutableArray array];
+                NSUInteger off = 0;
+                for (NSUInteger k = 0; k < io[i].planes; k++) {
+                    NSUInteger pw = W / io[i].sub[k], ph = H / io[i].sub[k], bpr = (pw * io[i].bpe[k] + 255) / 256 * 256;
+                    [pl addObject:@{ (id)kIOSurfacePlaneWidth: @(pw), (id)kIOSurfacePlaneHeight: @(ph), (id)kIOSurfacePlaneBytesPerElement: @(io[i].bpe[k]),
+                                     (id)kIOSurfacePlaneBytesPerRow: @(bpr), (id)kIOSurfacePlaneOffset: @(off), (id)kIOSurfacePlaneSize: @(bpr * ph) }];
+                    off += (bpr * ph + 4095) / 4096 * 4096;
+                }
+                props[(id)kIOSurfacePlaneInfo] = pl;
+                props[(id)kIOSurfaceAllocSize] = @(off);
+            }
+            IOSurfaceRef sf = IOSurfaceCreate((__bridge CFDictionaryRef)props);
+            if (!sf) { printf("ws-ios %-9s surface refused by IOSurfaceCreate\n", io[i].name); check(NO, @"ws-ios: IOSurfaceCreate"); continue; }
+            for (NSUInteger k = 0; k < io[i].planes; k++) {
+                NSString *nm = [NSString stringWithFormat:@"ws-ios %s.%lu", io[i].name, (unsigned long)k];
+                NSUInteger pw = W / io[i].sub[k], ph = H / io[i].sub[k], bpe = io[i].bpe[k], row = pw * bpe;
+                IOSurfaceLock(sf, 0, NULL);
+                uint8_t *base = io[i].planes > 1 ? IOSurfaceGetBaseAddressOfPlane(sf, k) : IOSurfaceGetBaseAddress(sf);
+                NSUInteger sbpr = io[i].planes > 1 ? IOSurfaceGetBytesPerRowOfPlane(sf, k) : IOSurfaceGetBytesPerRow(sf);
+                NSMutableData *want = [NSMutableData dataWithLength:row * ph];
+                fill_bytes(want.mutableBytes, row * ph, (uint32_t)(i * 5 + k), bpe == 8);
+                for (NSUInteger y = 0; y < ph; y++) memcpy(base + y * sbpr, (const uint8_t *)want.bytes + y * row, row);
+                IOSurfaceUnlock(sf, 0, NULL);
+                id<MTLTexture> it = [d newTextureWithDescriptor:desc(MTLTextureType2D, io[i].f[k], pw, ph, 1, 1, 1, CA, MTLStorageModeShared)
+                                                      iosurface:sf plane:k];
+                id<MTLTexture> pv = [d newTextureWithDescriptor:desc(MTLTextureType2D, io[i].f[k], pw, ph, 1, 1, 1, CA, MTLStorageModePrivate)];
+                id<MTLBuffer> ob = [d newBufferWithLength:row * ph options:MTLResourceStorageModeShared];
+                printf("%-10s texture %s (surface bytesPerRow %lu)\n", nm.UTF8String, it ? "ok" : "refused (see the NVGMetal lines of the log)", (unsigned long)sbpr);
+                check(it && pv && ob, [NSString stringWithFormat:@"%@: refused", nm]);
+                if (!it || !pv || !ob) continue;
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLBlitCommandEncoder> be = [cb blitCommandEncoder];
+                [be copyFromTexture:it toTexture:pv];
+                [be copyFromTexture:pv sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(pw, ph, 1)
+                           toBuffer:ob destinationOffset:0 destinationBytesPerRow:row destinationBytesPerImage:row * ph];
+                [be endEncoding];
+                if (commit(cb, nm)) same_bytes(ob.contents, want.bytes, row * ph, nm);
+            }
+            CFRelease(sf);
         }
-        if (sf) CFRelease(sf);
     }
     /* ws-perf: replaceRegion of 256x256 and getBytes of 1920x1080 BGRA8 (Shared), mean times; printed, not checked */
     if (section(@"ws-perf")) {
