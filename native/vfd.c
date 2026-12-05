@@ -2980,6 +2980,7 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
         struct discovery_channel *c=worker_find_channel(r,arg->object);
         uint32_t guest_object=0,cls=0;
+        const int tsg_channel=r&&c&&c->parent_guest!=r->device_guest;
         if(o->device)rc=25;
         else if(o->root_uncertain)rc=16;
         else if(!root_discovery||!r||!c||!root_access(r))rc=22;
@@ -2994,15 +2995,24 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
                 break;
             case NVG_CHANNEL_TOKEN_INDEX:{
                 /* NvNotification is 16 bytes; slot zero is the RC error slot.
-                 * The bound error Context DMA determines the legal range. */
+                 * The error Context DMA, or the error memory of a TSG channel, determines the legal range
+                 * (kchannelUpdateWorkSubmitTokenNotifIndex: Limit >= (index+1)*16-1, or Length >= (index+1)*16). */
                 struct discovery_notifier *n=worker_find_notifier(r,c->error);
-                if(!c->bound||!n||!p.w.value||n->limit<n->offset||
-                   ((uint64_t)p.w.value+1)*16>n->limit-n->offset+1)rc=95;
-                if(rc)fprintf(stderr,"NVG_ICD_TOKEN_INDEX_REFUSED index=%u notifier=0x%x\n",p.w.value,c->error);
+                struct discovery_heap_extra *m=!n&&tsg_channel?worker_heap(r,c->error):NULL;
+                if(m&&(m->virt||m->sparse))m=NULL;
+                if((!c->bound&&!tsg_channel)||!p.w.value||(!n&&!m)||
+                   (n&&(n->limit<n->offset||((uint64_t)p.w.value+1)*16>n->limit-n->offset+1))||
+                   (m&&((uint64_t)p.w.value+1)*16>m->size))rc=95;
+                if(rc)fprintf(stderr,"NVG_ICD_TOKEN_INDEX_REFUSED index=%u notifier=0x%x error=%s tsg=%u bound=%u\n",
+                              p.w.value,c->error,n?"context_dma":m?"memory":"none",tsg_channel,c->bound);
                 break;
             }
             case NVG_CHANNEL_TOKEN:
-                if(!c->bound)rc=22;else p.w.value=0;
+                /* RM composes the token from the TSG's runlist and the ChID; it needs the channel group, not a bind
+                 * (kchannelCtrlCmdGpfifoGetWorkSubmitToken -> kfifoGenerateWorkSubmitTokenHal_GB202). A Device
+                 * channel still has to be bound first: it has no runlist before that. libcuda's order (k1cuctx20). */
+                if(!c->bound&&!tsg_channel){rc=22;fprintf(stderr,"NVG_ICD_TOKEN_REFUSED reason=unbound_device_channel\n");}
+                else p.w.value=0;
                 break;
             case NVG_GR_LG_SECTOR_PROMOTION:
                 /* Input-only enum on the owned channel's graphics context. */

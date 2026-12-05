@@ -89,7 +89,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         struct nvg_channel_params *p=(void*)(uintptr_t)a->params;
         assert(a->root==0x1234&&a->size==376&&!a->object);
         assert(a->parent==(p->context?0xbee03000u:0x6789u)&&(!p->context||p->context==0xbee03001u));
-        assert(p->engine==1&&p->flags==(p->context?0:NVG_CHANNEL_DELAY_SCHEDULE)&&p->fifo_entries==512&&p->fifo_offset==0x8000000&&p->handle_vaspace==0x89ab&&p->userd[0]==1&&p->error==0xbee07000u);
+        assert(p->engine==1&&p->flags==(p->context?0:NVG_CHANNEL_DELAY_SCHEDULE)&&p->fifo_entries==512&&p->fifo_offset==0x8000000&&p->handle_vaspace==0x89ab&&p->userd[0]==1&&p->error==(p->context?1u:0xbee07000u));   /* the TSG channel's error is memory, libcuda's form */
         a->object=0xbee04000u+channel_allocs++;p->cid=7;p->subdevice_id=1;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_COPY||a->cls==NVG_RM_2D||a->cls==NVG_RM_3D||a->cls==NVG_RM_COMPUTE||a->cls==0x9072u||a->cls==0xcd40u){
@@ -2344,7 +2344,7 @@ int main(void){
             puts("RM_WORKER_CONTEXT_DMA39_FIXTURE PASS: Linux client-parent translation, foreign memory and selector refusal");
             for(unsigned n=0;n<2;n++){
                 struct nvg_channel_params channel_p={ .fifo_offset=0x8000000,.fifo_entries=512,.flags=n?NVG_CHANNEL_DELAY_SCHEDULE:0,
-                    .context=n?0:context_a.object,.handle_vaspace=channel_va.object,.userd={1},.engine=1,.error=notifier_a.object};
+                    .context=n?0:context_a.object,.handle_vaspace=channel_va.object,.userd={1},.engine=1,.error=n?notifier_a.object:1};
                 struct nvg_rm_alloc64 channel_a={.root=oroot.object,.parent=n?oda.object:group_a.object,.object=0xfade1200+n,.cls=NVG_RM_GPFIFO,.params=(uintptr_t)&channel_p};
                 channel_p.flags|=0x20;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)==-1&&*e==95);
                 channel_p.flags=n?NVG_CHANNEL_DELAY_SCHEDULE:0;channel_p.fifo_offset=0x4000000;
@@ -2355,7 +2355,7 @@ int main(void){
                 channel_a.cls=NVG_RM_GPFIFO_A;   /* GPFIFO_A only when this root's class list names it (this one does not) */
                 assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)==-1&&*e==22&&!channel_a.status);
                 channel_a.cls=NVG_RM_GPFIFO;
-                assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)&&!channel_a.status&&channel_p.cid==7&&channel_p.error==notifier_a.object);
+                assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)&&!channel_a.status&&channel_p.cid==7&&channel_p.error==(n?notifier_a.object:1u));
                 {   /* an engine object before BIND: on a TSG channel (n 0) as RM allows, never on a Device channel (n 1) */
                     struct nvg_rm_alloc64 early={.root=oroot.object,.parent=channel_a.object,.object=0xfade12f0,.cls=NVG_RM_COMPUTE};
                     if(n){
@@ -2391,16 +2391,29 @@ int main(void){
                     gl.list=(uintptr_t)&gl;assert(nvg_guest_gpu_info(oc,&lq)==-1&&*e==22);gl.list=(uintptr_t)lc;   /* over its own params */
                     assert(!nvg_guest_gpu_info(oc,&lq)&&!lq.status&&lc[0]==0x20+n&&lc[1]==0xffffffffu&&lh[0]==channel_a.object&&lh[1]==0xdead);
                 }
-                struct nvg_rm_free blocked_notifier={.root=oroot.object,.parent=oda.object,.object=notifier_a.object};
-                assert(nvg_guest_root_free(oc,&blocked_notifier)==-1&&*e==16&&!notifier_frees);
+                if(n){struct nvg_rm_free blocked_notifier={.root=oroot.object,.parent=oda.object,.object=notifier_a.object};
+                    assert(nvg_guest_root_free(oc,&blocked_notifier)==-1&&*e==16&&!notifier_frees);}
                 struct nvg_channel_control_word w={1};
-                struct nvg_rm_control cq={.client=oroot.object,.object=channel_a.object,.cmd=NVG_CHANNEL_BIND,.params=(uintptr_t)&w,.size=4};
+                struct nvg_rm_control cq={.client=oroot.object,.object=channel_a.object,.cmd=NVG_CHANNEL_TOKEN,.params=(uintptr_t)&w,.size=4};
+                {   /* before BIND: a TSG channel's token and notifier index go to RM (k1cuctx20), a Device channel's do not */
+                    w.value=0;
+                    if(n)assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==22);
+                    else assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status&&w.value==0xaabb);
+                    cq.cmd=NVG_CHANNEL_TOKEN_INDEX;w.value=1;
+                    if(n)assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==95);
+                    else{
+                        w.value=0;assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==95);         /* the RC error slot */
+                        w.value=8192;assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==95);      /* past the 128 KiB error memory */
+                        w.value=1;assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status);
+                    }
+                    cq.cmd=NVG_CHANNEL_BIND;w.value=1;
+                }
                 assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status);
                 struct nvg_channel_schedule sch={.enable=1};cq.cmd=NVG_CHANNEL_SCHEDULE;cq.params=(uintptr_t)&sch;cq.size=3;
                 assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status);
                 cq.cmd=NVG_CHANNEL_TOKEN_INDEX;cq.params=(uintptr_t)&w;cq.size=4;
                 w.value=0;assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==95);
-                w.value=256;assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==95);
+                w.value=n?256:8192;assert(nvg_guest_gpu_info(oc,&cq)==-1&&*e==95);
                 w.value=n?2:1;assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status);
                 cq.cmd=NVG_CHANNEL_TOKEN;w.value=0;
                 assert(!nvg_guest_gpu_info(oc,&cq)&&!cq.status&&w.value==0xaabb);
