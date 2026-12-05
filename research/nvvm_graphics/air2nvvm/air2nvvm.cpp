@@ -253,6 +253,10 @@ struct Ctx {
   // --heap-index raw (NVG Binding ABI v2, NVGMetal): a heap index is used as read, 0 being "no resource" that the heap
   // never writes (a handle 0 is the application's error, as in Metal). Default: MetalTest's form, where 0 selects 1.
   bool heapRaw = false;
+  // a library call without templates: reflection only, no GLVC (NVGMetal's static samplers, argument reflection, function
+  // info); a texture an argument buffer holds takes the heap path there too, whichever ABI compiles it later (14th K1:
+  // probe_argbuf_tex failed in NVGMTLTextures' reflection call, which passes no --heap-index)
+  bool reflectOnly = false;
   // binding of constexpr sampler k: 176+k in NVMTL; MetalTest's translator puts them elsewhere (n7g: 160 in a shader
   // without sampler arguments), so build_payload.py passes the binding its SPIR-V declares (--static-sampler-base)
   unsigned staticSmpBase = kStaticSmpBase;
@@ -616,7 +620,7 @@ struct Lower {
     // sampled images, binding 1 the samplers, index 0 no resource), whose direct textures keep their own bindings
     // (14th K1: probe_argbuf_tex). Only sample passes the AIR name, so a texture an argument buffer holds is sampled
     // here; read / write of one still stop below, never read binding 0 as a storage image.
-    if (auto *ld = dyn_cast<LoadInst>(v); ld && (sampler || !fn.empty()) && (X.texHeap || X.heapRaw)) {
+    if (auto *ld = dyn_cast<LoadInst>(v); ld && (sampler || !fn.empty()) && (X.texHeap || X.heapRaw || X.reflectOnly)) {
       auto it = dyn.find(ld);
       if (it != dyn.end()) return it->second;
       TexInfo t; t.dyn = ld; t.heap = !sampler;
@@ -629,7 +633,9 @@ struct Lower {
         std::string base = ty.str();
         base.erase(std::remove(base.begin(), base.begin() + std::min<size_t>(base.size(), ty.starts_with("depth") ? 6 : 8), '_'),
                    base.begin() + std::min<size_t>(base.size(), ty.starts_with("depth") ? 6 : 8));
-        TexInfo p = parseTexType(base + (sfx.contains("u32") ? "<uint>" : sfx.contains("i32") ? "<int>" : "<float>"));
+        // the component type: .v4f32, .v4u32 / .v4i32 (sample), or read's .u.v4i32 / .s.v4i32 (unsigned / signed)
+        bool u = sfx.starts_with("u.") || (!sfx.starts_with("s.") && sfx.contains("u32"));
+        TexInfo p = parseTexType(base + (u ? "<uint>" : sfx.contains("i32") ? "<int>" : "<float>"));
         t.dim = p.dim; t.comp = p.comp; t.depth = p.depth;
       }
       dynLoads.push_back(ld);
@@ -751,7 +757,11 @@ struct Lower {
       return nullptr;
     }
     if (name.starts_with("air.read_texture_")) {
-      TexInfo &t = texOf(arg(0), "texture read");
+      // a handle an argument buffer holds is read through the heap of sampled images when the call's access (its last
+      // operand: 0 sample, 1 read, 2 write, 3 read_write) says the texture is not a storage one (probe_bindless)
+      auto *acc = dyn_cast<ConstantInt>(arg(n - 1));
+      bool sampledAccess = acc && acc->getZExtValue() <= 1;
+      TexInfo &t = texOf(arg(0), "texture read", sampledAccess ? name : StringRef());
       // (texture, [read sampler,] coord, [layer,] [offset,] lod, access)
       unsigned at = arg(1)->getType()->isPointerTy() ? 2 : 1;
       Value *coord = arg(at++), *layer = isArray(t.dim) ? arg(at++) : nullptr;
@@ -2431,7 +2441,8 @@ static int run(int argc, const char *const *argv, Io *io) {
     // reflection, function info): varying locations exist only in the GLVC, so the ones no --link gives are placed as
     // --link-auto would, not refused (14th K1: caps' quads pipeline, "no --link location for varying
     // generated(5colorDv4_f)", from such a call on its vertex function)
-    X.linkAuto = linkAuto || (io && glvcOpts.templates.empty());
+    X.reflectOnly = io && glvcOpts.templates.empty();
+    X.linkAuto = linkAuto || X.reflectOnly;
     splitList(tgArg, [&](std::string k, std::string v) { X.tgLen[std::stoul(k)] = std::stoul(v); });
     std::map<std::string, std::string> fcByName;   // --fc name=value (Metal's named constants): resolved below by air.function_constants
     splitList(fcArg, [&](std::string k, std::string v) {
