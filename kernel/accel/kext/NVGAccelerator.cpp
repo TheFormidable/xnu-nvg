@@ -10,6 +10,7 @@
 OSDefineMetaClassAndStructors(NVGAccelerator, IOGraphicsAccelerator2)
 OSDefineMetaClassAndStructors(NVGAEventMachine, IOAccelEventMachineFast2)
 OSDefineMetaClassAndStructors(NVGADisplayMachine, IOAccelLegacyDisplayMachine)
+OSDefineMetaClassAndStructors(NVGADisplayPipe, IOAccelLegacyDisplayPipe)   // slots in nvga_present.cpp (A5)
 OSDefineMetaClassAndStructors(NVGASurface, IOAccelLegacySurface)
 OSDefineMetaClassAndStructors(NVGA2DContext, IOAccel2DContext2)
 OSDefineMetaClassAndStructors(NVGAResource, IOAccelResource2)
