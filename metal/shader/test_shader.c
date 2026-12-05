@@ -11,7 +11,8 @@
  *   pair <air> <fragment entry> <vertex|mesh> <entry> <x,y,z|->
  *       the render pipeline's order: the fragment (its links and live reads), then the other stage with them:
  *       <prefix>-f.* and <prefix>-v.*, and <prefix>.twin (the twin spec nvg_s3 gets)
- * NVG_SHADER_LR_RULES and NVG_SHADER_LR_LAYOUT (rules, lower.txt): a kernel's resolved record words from that layout */
+ * NVG_SHADER_LR_RULES and NVG_SHADER_LR_LAYOUT (rules, lower.txt): a kernel's resolved record words from that layout;
+ * NVG_SHADER_GLR_RULES, _VERTEX, _FRAGMENT: the same for vertex and fragment stages */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -71,6 +72,12 @@ int main(int argc, char **argv) {
     /* NVG_SHADER_LR_RULES + NVG_SHADER_LR_LAYOUT: nvg_shader_set_compute_layout (kernels' resolved record words) */
     if (getenv("NVG_SHADER_LR_RULES") && nvg_shader_set_compute_layout(s, getenv("NVG_SHADER_LR_RULES"), getenv("NVG_SHADER_LR_LAYOUT"))) {
         fprintf(stderr, "nvg_shader_set_compute_layout %s %s\n", getenv("NVG_SHADER_LR_RULES"), getenv("NVG_SHADER_LR_LAYOUT") ? getenv("NVG_SHADER_LR_LAYOUT") : "-");
+        return 2;
+    }
+    /* NVG_SHADER_GLR_RULES + _VERTEX + _FRAGMENT: nvg_shader_set_graphics_layout (vertex and fragment stages) */
+    if (getenv("NVG_SHADER_GLR_RULES") && nvg_shader_set_graphics_layout(s, getenv("NVG_SHADER_GLR_RULES"), getenv("NVG_SHADER_GLR_VERTEX"),
+                                                                         getenv("NVG_SHADER_GLR_FRAGMENT"))) {
+        fprintf(stderr, "nvg_shader_set_graphics_layout failed\n");
         return 2;
     }
     const char *prefix = argv[4], *mode = argv[5];
