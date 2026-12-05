@@ -9,6 +9,8 @@
 #   sudo metal/install/nvgmetal_install.sh uninstall       the installed bundle -> a backup
 #   sudo metal/install/nvgmetal_install.sh restore [DIR]   back to what DIR saved (default: the last backup)
 #   metal/install/nvgmetal_install.sh status               what is installed, and the backups
+#   metal/install/nvgmetal_install.sh ws [BUNDLE]          no root: will WindowServer load the installed bundle (or
+#                                                          BUNDLE, as if installed) through what NVGAccelerator publishes
 #
 # Backups: /Library/Application Support/xnu-nvg/nvgmetal-backups/<UTC time>/ with state (bundle|absent), the bundle
 # that was in place (if any), tools/ (this script and nvgmetal_bundle.sh) and restore.sh, which runs
@@ -84,13 +86,55 @@ stage() {   # copy bundle $1 next to the target, owned and checked; prints the s
   echo "$s"
 }
 
+# ws: what Metal.framework does with NVGAccelerator's properties, checked step by step. MetalPluginName is a path
+# relative to /System/Library/Extensions, without ".bundle"; MetalPluginClassName is the class it instantiates.
+WS_NAME=../../../Library/GPUBundles/NVGMetal
+WS_CLASS=NVGMTLDevice
+ws_fail=0
+wsl() { echo "$1  $2"; [ "$1" = FAIL ] && ws_fail=$((ws_fail + 1)); return 0; }
+acc_prop() {   # the NVGAccelerator's string property $1, "" if absent
+  ioreg -r -c NVGAccelerator -d 1 -w 0 2>/dev/null | sed -n "s/^[[:space:]|]*\"$1\" = \"\(.*\)\"\$/\1/p" | awk 'NR == 1'
+}
+ws_check() {
+  local B=$1 r
+  # 1. the name resolves to the place install puts the bundle (and to a real folder, through every link)
+  r=$(cd "$ROOT/System/Library/Extensions" 2>/dev/null && cd "$(dirname "$WS_NAME")" 2>/dev/null && pwd -P)/$(basename "$WS_NAME").bundle
+  [ "$r" = "$(cd "$GPUB" 2>/dev/null && pwd -P)/NVGMetal.bundle" ] && wsl PASS "MetalPluginName $WS_NAME -> $r" \
+    || wsl FAIL "MetalPluginName $WS_NAME resolves to $r, not $TARGET"
+  # 2. the bundle itself: checks, principal class and executable, the class in the binary, x86_64, the layouts
+  local probs
+  if probs=$(nvgb_verify "$B"); then wsl PASS "bundle $B: check"; else wsl FAIL "bundle $B: $(echo "$probs" | head -3 | tr '\n' ' ')"; fi
+  # nm's whole output first: with pipefail, grep -q stopping early would kill nm by SIGPIPE (141) on a large binary
+  local syms; syms=$(nm -U "$B/Contents/MacOS/NVGMetal" 2>/dev/null || true)
+  grep -q "_OBJC_CLASS_\$_$WS_CLASS\$" <<< "$syms" \
+    && wsl PASS "NVGMetal defines $WS_CLASS (nm)" || wsl FAIL "NVGMetal does not define _OBJC_CLASS_\$_$WS_CLASS (nm -U)"
+  local a; a=$(lipo -archs "$B/Contents/MacOS/NVGMetal" 2>/dev/null || true)
+  [[ " $a " == *" x86_64 "* ]] && wsl PASS "arch $a" || wsl FAIL "arch '$a': WindowServer here is x86_64"
+  wsl INFO "variant $(nvgb_variant "$B")"
+  # 3. _windowserver reaches it: every folder on the way searchable by others
+  local d=$GPUB
+  while [ -n "$d" ] && [ "$d" != "$ROOT" ] && [ "$d" != / ]; do
+    [ -d "$d" ] && [ -z "$(find "$d" -maxdepth 0 ! -perm -001)" ] || { wsl FAIL "$d is not searchable by other users"; break; }
+    d=$(dirname "$d")
+  done
+  # 4. what NVGAccelerator publishes now (nvga_ctl metal on; nvga_ctl publish nvgmetal)
+  local name cls
+  name=$(acc_prop MetalPluginName); cls=$(acc_prop MetalPluginClassName)
+  if [ -z "$name" ] && [ -z "$cls" ]; then
+    wsl INFO "NVGAccelerator publishes no Metal plugin yet (sudo nvga_ctl metal on)"; return 0
+  fi
+  [ "$name" = "$WS_NAME" ] && [ "$cls" = "$WS_CLASS" ] && wsl PASS "NVGAccelerator publishes MetalPluginName \"$name\", MetalPluginClassName \"$cls\"" \
+    || wsl FAIL "NVGAccelerator publishes MetalPluginName \"$name\", MetalPluginClassName \"$cls\" (want \"$WS_NAME\", \"$WS_CLASS\": nvga_ctl publish nvgmetal)"
+  return 1
+}
+
 cmd=${1:-status}
 case $cmd in
 check)
   [ $# -eq 2 ] || { echo "usage: $0 check BUNDLE"; exit 2; }
   B=$(cd "$2" && pwd)
   if probs=$(nvgb_verify "$B"); then
-    echo "NVGMETAL_CHECK PASS $B frontal $(frontal_sha "$B") $(du -sk "$B" | awk '{print int($1 / 1024)}') MiB"
+    echo "NVGMETAL_CHECK PASS $B $(nvgb_variant "$B") frontal $(frontal_sha "$B") $(du -sk "$B" | awk '{print int($1 / 1024)}') MiB"
   else echo "$probs"; echo "NVGMETAL_CHECK FAIL $B"; exit 1; fi
   if [ -e "$TARGET" ]; then echo "install would replace $TARGET (frontal $(frontal_sha "$TARGET")), saving it in $BK"
   else echo "install would create $TARGET (nothing there now; the backup records that)"; fi
@@ -134,9 +178,21 @@ restore)
   [ -n "$s" ] && swap_in "$s" "$now"
   echo "NVGMETAL_RESTORE PASS $TARGET is now: $( [ "$st" = bundle ] && echo "frontal $(frontal_sha "$TARGET")" || echo absent ) (from $b); what was in place before: $(cat "$now/state"), undo: sudo \"$now/restore.sh\""
   ;;
+ws)
+  B=${2:-$TARGET}
+  [ -d "$B" ] || { echo "NVGMETAL_WS FAIL nothing at $B (install it, or name a bundle)"; exit 1; }
+  B=$(cd "$B" && pwd)
+  [ "$B" = "$(cd "$TARGET" 2>/dev/null && pwd)" ] || wsl INFO "checking $B as if it were $TARGET"
+  if ws_check "$B"; then published=0; else published=1; fi
+  if [ $ws_fail -ne 0 ]; then echo "NVGMETAL_WS FAIL $ws_fail"; exit 1; fi
+  if [ $published = 1 ] && [ "$B" = "$(cd "$TARGET" 2>/dev/null && pwd)" ]; then echo "NVGMETAL_WS PASS: WindowServer loads it at its next start (relogin)"
+  elif [ $published = 1 ]; then echo "NVGMETAL_WS READY: NVGAccelerator publishes NVGMetal; install $B for WindowServer to load it"
+  elif [ "$B" = "$(cd "$TARGET" 2>/dev/null && pwd)" ]; then echo "NVGMETAL_WS READY: the bundle is in place; WindowServer loads it once NVGAccelerator publishes it and WindowServer restarts"
+  else echo "NVGMETAL_WS READY: $B is loadable once installed and NVGAccelerator publishes it; nothing installed is checked"; fi
+  ;;
 status)
   if [ -e "$TARGET" ]; then
-    echo "installed $TARGET frontal $(frontal_sha "$TARGET")"
+    echo "installed $TARGET frontal $(frontal_sha "$TARGET"), $(nvgb_variant "$TARGET")"
     [ -f "$TARGET/Contents/Resources/nvgmetal-install.txt" ] && sed 's/^/  /' "$TARGET/Contents/Resources/nvgmetal-install.txt"
     if probs=$(nvgb_verify "$TARGET"); then echo "  check: PASS"; else echo "$probs" | sed 's/^/  /'; fi
   else echo "nothing installed at $TARGET"; fi
@@ -145,5 +201,5 @@ status)
     for d in "$BK"/*/; do [ -f "$d/state" ] && echo "  $(basename "$d") $(cat "$d/state") frontal $(frontal_sha "${d%/}/NVGMetal.bundle")"; done
   fi
   ;;
-*) echo "usage: $0 check BUNDLE | install BUNDLE | uninstall | restore [BACKUP] | status"; exit 2 ;;
+*) echo "usage: $0 check BUNDLE | install BUNDLE | uninstall | restore [BACKUP] | status | ws [BUNDLE]"; exit 2 ;;
 esac
