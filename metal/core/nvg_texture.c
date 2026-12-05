@@ -18,6 +18,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* package "argumentos" (nvg_args.h), weak: this package is also built without it */
+void nvg_args_attach(struct nvg_device *d) __attribute__((weak));
+
 /* ---- device state ------------------------------------------------------------------------------------------------- */
 static int lookup(void *ctx, nvg_rid rid, VkImage *image, VkImageAspectFlags *aspect);
 
@@ -54,7 +57,12 @@ struct tdev *nvg_tex_dev(struct nvg_device *d)
 {
     struct tdev *td = nvg_dev_ext(d, NVG_EXT_TEXTURE, td_make, td_destroy);
     /* the argument hook, once (not in td_make: nvg_dev_ext holds d->mu, which nvg_dev_set_args_hook takes) */
-    if (td && !atomic_load(&td->hooked) && !atomic_exchange(&td->hooked, 1)) nvg_dev_set_args_hook(d, NVG_EXT_TEXTURE, &nvg_tex_args_hook);
+    if (td && !atomic_load(&td->hooked) && !atomic_exchange(&td->hooked, 1)) {
+        nvg_dev_set_args_hook(d, NVG_EXT_TEXTURE, &nvg_tex_args_hook);
+        /* the heap's null descriptors for the bindings nothing is bound to (nvg_device.c args_fill_nulls), when package
+         * "argumentos" is linked in */
+        if (nvg_args_attach) nvg_args_attach(d);
+    }
     return td;
 }
 int nvg_texture_package_init(struct nvg_device *d) { return nvg_tex_dev(d) ? 0 : -1; }

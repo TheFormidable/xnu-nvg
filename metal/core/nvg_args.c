@@ -223,6 +223,9 @@ static struct args_dev *heap(struct nvg_device *d)
         return NULL;
     }
     hook_register(d, a);
+    pthread_mutex_lock(&d->mu);
+    d->null_view = a->ph_view; d->null_sampler = a->ph_sampler;
+    pthread_mutex_unlock(&d->mu);
     return a;
 }
 

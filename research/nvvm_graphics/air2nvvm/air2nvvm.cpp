@@ -705,7 +705,12 @@ struct Lower {
     if (name.starts_with("air.is_null_texture_")) {
       TexInfo &t = texOf(arg(0), "is_null_texture");
       if (t.null) return B.getTrue();
-      fail("resource", "is_null_texture of a bound texture: needs the handle a null descriptor gives on NVIDIA, not measured yet");
+      // NVGMetal's runtime writes the heap's index-0 descriptor (NVG_HEAP_NULL_INDEX, "no resource": a valid 1x1
+      // placeholder view) into every sampled-texture binding with nothing bound (nvg_device.c args_null_writes), so a
+      // nil [[texture(n)]] carries the same view, and its handle, as heap entry 0
+      if (!X.heapRaw) fail("resource", "is_null_texture of a bound texture: only NVGMetal's heap (--heap-index raw) has index 0 as the null descriptor");
+      if (t.storage || t.heap || t.dyn) fail("resource", "is_null_texture of a storage texture or of an argument buffer's texture: no null descriptor to compare with yet");
+      return B.CreateICmpEQ(handle(t), X.heapAt(X.heapGlobal(t), B.getInt32(0)));
     }
     // An access through a texture known here to be Metal's null texture (texture2d<T>(), what QuartzCore's
     // [[function_constant(fc_has_*)]] textures fold to when the constant is false): no descriptor exists for it, so none
