@@ -84,6 +84,9 @@ static int driver_gate(const struct nvg_device_caps *c, int id, char *why, size_
     case NVG_CLAIM_FAMILY_COMMON3:
     case NVG_CLAIM_FAMILY_MAC2:
         return 1;   /* what they add over the claims they need is proved by their own test */
+    case NVG_CLAIM_ICB:       /* encoded by the CPU, replayed through the normal paths */
+    case NVG_CLAIM_ICB_GPU:   /* encoded by the GPU (phase 2): its test proves it; the table requires the driver's DGC */
+        return 1;
     case NVG_CLAIM_FAMILY_METAL3:
         say(why, why_len, "nvg_device does not enable VK_EXT_mesh_shader (Metal 3 mesh shaders)");
         return 0;

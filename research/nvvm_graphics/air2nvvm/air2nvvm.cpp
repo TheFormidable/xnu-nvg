@@ -81,6 +81,14 @@ static bool isInt(const Metadata *m) {
 }
 static int64_t mdint(const Metadata *m) {
   if (isInt(m)) return cast<ConstantInt>(cast<ConstantAsMetadata>(m)->getValue())->getSExtValue();
+  // an attribute given by an expression ([[color(fc & 15)]]): Metal names a global its static initializer fills,
+  // constant once the initializers have run over the function constants
+  if (auto *c = dyn_cast_or_null<ConstantAsMetadata>(m))
+    if (auto *g = dyn_cast<GlobalVariable>(c->getValue()->stripPointerCasts())) {
+      if (g->isConstant() && g->hasDefinitiveInitializer())
+        if (auto *ci = dyn_cast<ConstantInt>(g->getInitializer())) return ci->getSExtValue();
+      fail("metadata", "an attribute given by " + g->getName() + ", which no static initializer made constant (a function constant it needs without --fc?)");
+    }
   fail("metadata", "expected integer metadata");
 }
 static bool has(const MDNode *n, StringRef s) {
@@ -105,6 +113,28 @@ static std::string jsonEsc(const std::string &s);
 // (air.struct_type_info) lists its members: struct_type_info is (offset, element size, array length or 0, type, name)
 // per member, then its attributes; a member with air.indirect_argument is a resource whose [[id(n)]] is that node's
 // air.location_index, a plain data member has id -1.
+// the members of an air.struct_type_info node: groups (offset, element size, array length or 0, type name, name) each
+// followed by attribute pairs; a member that is itself a struct carries its own air.struct_type_info (nested members)
+static std::string structMembers(const MDNode *st, int depth = 0) {
+  std::string j = "[";
+  bool f = true;
+  for (unsigned i = 0; st && i + 4 < st->getNumOperands();) {
+    if (!isInt(st->getOperand(i)) || !isInt(st->getOperand(i + 1)) || !isInt(st->getOperand(i + 2))) { ++i; continue; }
+    int64_t off = mdint(st->getOperand(i)), esz = mdint(st->getOperand(i + 1)), alen = mdint(st->getOperand(i + 2));
+    std::string ty = mdstr(st->getOperand(i + 3)), nm = mdstr(st->getOperand(i + 4)), nested;
+    i += 5;
+    while (i + 1 < st->getNumOperands() && !isInt(st->getOperand(i))) {
+      if (mdstr(st->getOperand(i)) == "air.struct_type_info" && depth < 16)
+        if (auto *sn = dyn_cast<MDNode>(st->getOperand(i + 1))) nested = structMembers(sn, depth + 1);
+      i += 2;
+    }
+    j += std::string(f ? "" : ",") + "{\"name\":\"" + jsonEsc(nm) + "\",\"offset\":" + std::to_string(off) + ",\"type_name\":\"" +
+         jsonEsc(ty) + "\",\"size\":" + std::to_string(esz) + ",\"count\":" + std::to_string(alen ? alen : 1) + ",\"array\":" +
+         (alen ? "true" : "false") + (nested.empty() ? "" : ",\"members\":" + nested) + "}";
+    f = false;
+  }
+  return j + "]";
+}
 static std::string argReflection(const MDNode *args) {
   std::string j = "[";
   bool first = true;
@@ -133,6 +163,7 @@ static std::string argReflection(const MDNode *args) {
     const MDNode *st = nullptr;
     for (unsigned i = 0; i + 1 < n->getNumOperands(); ++i)
       if (mdstr(n->getOperand(i)) == "air.struct_type_info") st = dyn_cast<MDNode>(n->getOperand(i + 1));
+    if (st) j += ",\"members\":" + structMembers(st);   // any buffer's struct layout (MTLStructType)
     if (st && k == "air.indirect_buffer") {
       j += ",\"argbuf\":[";
       bool f2 = true;
@@ -674,10 +705,24 @@ struct Lower {
         return B.CreateCall(X.decl("llvm.nvvm.tex.query", I32, {I32, I64, I32}), {B.getInt32(48 | dimCode(t.dim)), h, B.getInt32(0)});
       if (name.starts_with("air.get_num_samples_"))
         return B.CreateCall(X.decl("llvm.nvvm.tex.query", I32, {I32, I64, I32}), {B.getInt32(64 | dimCode(t.dim)), h, B.getInt32(0)});
-      Value *lod = n > 1 ? toI32(arg(1)) : B.getInt32(0);
-      Value *q = B.CreateCall(X.decl("llvm.nvvm.tex.query.composite", FixedVectorType::get(I32, 4), {I32, I64, I32}), {B.getInt32(0), h, lod});
       unsigned c = name.starts_with("air.get_width_") ? 0 : name.starts_with("air.get_height_") ? 1 :
                    name.starts_with("air.get_depth_") ? 2 : spatial(t.dim) == 1 ? 1 : 2;  // array size after the spatial size
+      if (t.storage && t.dim != "buffer") {
+        // a write / read_write texture's size is the image's, as NVIDIA lowers GLSL imageSize: nv.glv.image.size on the
+        // storage handle with 0x90000000 | array 0x40000 | multisample 0x100 | dimension (the driver's lowering of
+        // unformatted images, CPU 05-dic). TXQ on a storage descriptor gave 0: nvgm-s3c/d (13th K1), every thread of
+        // tex_store / tex_rw / sample left at the get_width guard and nothing was written. Levels other than 0 cannot be
+        // written (write_texture refuses them), so the lod is not asked.
+        unsigned k = (t.dim == "cube" || t.dim == "cubearray" ? 2 : spatial(t.dim)) + (isArray(t.dim) ? 1 : 0);
+        Type *rt = k == 1 ? (Type *)I32 : FixedVectorType::get(I32, k);
+        uint32_t code = 0x90000000u | (isArray(t.dim) ? 0x40000u : 0) | (StringRef(t.dim).starts_with("2dms") ? 0x100u : 0) | dimCode(t.dim);
+        Value *q = B.CreateCall(X.decl(std::string("nv.glv.image.size_") + (k == 1 ? "i" : k == 2 ? "v2i" : "v3i"), rt, {I64, I32, I32, I32}),
+                                {h, B.getInt32((int32_t)code), B.getInt32(0), B.getInt32(0)});
+        if (c >= k) fail("resource", "texture query of a component the storage texture does not have");
+        return B.CreateZExtOrTrunc(k == 1 ? q : B.CreateExtractElement(q, c), ci->getType());
+      }
+      Value *lod = n > 1 ? toI32(arg(1)) : B.getInt32(0);
+      Value *q = B.CreateCall(X.decl("llvm.nvvm.tex.query.composite", FixedVectorType::get(I32, 4), {I32, I64, I32}), {B.getInt32(0), h, lod});
       return B.CreateZExtOrTrunc(B.CreateExtractElement(q, c), ci->getType());
     }
     if (name.starts_with("air.write_texture_")) {
@@ -2480,12 +2525,22 @@ static int run(int argc, const char *const *argv, Io *io) {
       for (MDNode *n : fcs->operands())
         if (auto *g = dyn_cast_or_null<GlobalVariable>(cast<ValueAsMetadata>(n->getOperand(0))->getValue())) fcIndex[g] = mdint(n->getOperand(3));
     std::vector<Function *> ctorFns;
-    if (GlobalVariable *ctors = M.getGlobalVariable("llvm.global_ctors")) {
-      if (auto *arr = dyn_cast<ConstantArray>(ctors->getInitializer())) {
-        for (Use &u : arr->operands()) {
-          auto *f = dyn_cast<Function>(cast<ConstantStruct>(u.get())->getOperand(1)->stripPointerCasts());
-          if (!f) continue;
-          ctorFns.push_back(f);
+    GlobalVariable *ctors = M.getGlobalVariable("llvm.global_ctors");
+    if (ctors)
+      if (auto *arr = dyn_cast<ConstantArray>(ctors->getInitializer()))
+        for (Use &u : arr->operands())
+          if (auto *f = dyn_cast<Function>(cast<ConstantStruct>(u.get())->getOperand(1)->stripPointerCasts())) ctorFns.push_back(f);
+    // Metal also lists them in !air.static_init: Unity's [[color(rp_output_remap_mask & 15)]] gives the render target
+    // index as a global (@__metal_implicit_attr_int_expr_0) that _GLOBAL__sub_I_program_source fills from the constant
+    NamedMDNode *staticInit = M.getNamedMetadata("air.static_init");
+    if (staticInit)
+      for (MDNode *n : staticInit->operands())
+        for (const MDOperand &op : n->operands())
+          if (auto *vm = dyn_cast_or_null<ValueAsMetadata>(op.get()))
+            if (auto *f = dyn_cast<Function>(vm->getValue()->stripPointerCasts()); f && !is_contained(ctorFns, f)) ctorFns.push_back(f);
+    if (!ctorFns.empty()) {
+      {
+        for (Function *f : ctorFns) {
           // run the initializer: the function constants are constants by now, so every branch and every stored value
           // is one (QuartzCore's ogl_metal_uber derives its feature flags over several blocks); each global it stores
           // then holds that value from the start
@@ -2581,7 +2636,8 @@ static int run(int argc, const char *const *argv, Io *io) {
           for (auto &[g, c] : mem) g->removeDeadConstantUsers();
         }
       }
-      ctors->eraseFromParent();
+      if (ctors) ctors->eraseFromParent();
+      if (staticInit) staticInit->eraseFromParent();
       for (Function *f : ctorFns) { f->removeDeadConstantUsers(); if (f->use_empty()) f->eraseFromParent(); }
     }
 

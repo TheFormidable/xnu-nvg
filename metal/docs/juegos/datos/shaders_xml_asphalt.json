@@ -1,0 +1,6120 @@
+{
+ "xml": 239,
+ "xml_con_aviso": [
+  {
+   "fichero": "staticlm.xml",
+   "error": "not well-formed (invalid token): line 37, column 87",
+   "leido_con_amp_escapado": true
+  },
+  {
+   "fichero": "staticlm_ch3decal.xml",
+   "error": "not well-formed (invalid token): line 39, column 87",
+   "leido_con_amp_escapado": true
+  },
+  {
+   "fichero": "staticlm_lodbias.xml",
+   "error": "not well-formed (invalid token): line 41, column 87",
+   "leido_con_amp_escapado": true
+  },
+  {
+   "fichero": "staticlm_ndis.xml",
+   "error": "not well-formed (invalid token): line 42, column 89",
+   "leido_con_amp_escapado": true
+  },
+  {
+   "fichero": "staticlm_ndis_dubai.xml",
+   "error": "not well-formed (invalid token): line 42, column 89",
+   "leido_con_amp_escapado": true
+  },
+  {
+   "fichero": "staticlm_ndis_dubai_withvcolor.xml",
+   "error": "not well-formed (invalid token): line 44, column 89",
+   "leido_con_amp_escapado": true
+  },
+  {
+   "fichero": "staticlm_ndis_refraction.xml",
+   "error": "not well-formed (invalid token): line 42, column 87",
+   "leido_con_amp_escapado": true
+  },
+  {
+   "fichero": "staticlm_snowcovered.xml",
+   "error": "not well-formed (invalid token): line 44, column 87",
+   "leido_con_amp_escapado": true
+  },
+  {
+   "fichero": "staticlm_snowcovered_vc_mix.xml",
+   "error": "not well-formed (invalid token): line 42, column 87",
+   "leido_con_amp_escapado": true
+  }
+ ],
+ "otros_ficheros": [
+  "_inc_dynobjuber.fs",
+  "_inc_dynobjuber.vs",
+  "_inc_dynobjuberfs.hlsl",
+  "_inc_dynobjubervs.hlsl",
+  "_inc_staticobjuber.fs",
+  "_inc_staticobjuber.fsh",
+  "_inc_staticobjuber.vs",
+  "_inc_staticobjuber.vsh",
+  "_inc_staticobjuber_withvc.fs",
+  "_inc_staticobjuber_withvc.fsh",
+  "_inc_staticobjuber_withvc.vs",
+  "_inc_staticobjuber_withvc.vsh",
+  "_predefine.h",
+  "colorcorrection.fsh",
+  "depthpack.h",
+  "df_nm_sm_spec_fres_refl.fs",
+  "df_nm_sm_spec_fres_refl.vs",
+  "df_vl_spec_fres.fs",
+  "df_vl_spec_fres.vs",
+  "lighting.fsh",
+  "paraboloid.vsh",
+  "paraboloidhlsl.vsh",
+  "shadowmap.xsh"
+ ],
+ "tecnicas": 239,
+ "pasadas": 288,
+ "bloques_por_destino": {
+  "GLES2.0": 286,
+  "Metal": 286,
+  "DX11": 286,
+  "null": 1
+ },
+ "pasadas_sin_metal": [
+  "invisible.xml:pass0",
+  "postfx_fxaa.xml:pass0"
+ ],
+ "lineas_metal_total": 10710,
+ "detalle": [
+  {
+   "fichero": "_achievement_line.xml",
+   "tecnica": "_achievement_line",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 11
+     },
+     "uniforms": 3,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_achievement_text.xml",
+   "tecnica": "_achievement_text",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_circleglow.xml",
+   "tecnica": "circleglow",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 22
+     },
+     "uniforms": 8,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "_cl_text.xml",
+   "tecnica": "_cl_text",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 9
+     },
+     "uniforms": 1,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_cl_text_3d_desat.xml",
+   "tecnica": "_cl_text_3d_desat",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 11
+     },
+     "uniforms": 3,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_cl_text_alphagradient.xml",
+   "tecnica": "_cl_text_desat",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 18
+     },
+     "uniforms": 4,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "_cl_text_desat.xml",
+   "tecnica": "_cl_text_desat",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 12
+     },
+     "uniforms": 2,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_cl_text_gradient.xml",
+   "tecnica": "_cl_text_gradient",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 9
+     },
+     "uniforms": 2,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_cl_text_special.xml",
+   "tecnica": "_cl_text_special",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 18
+     },
+     "uniforms": 1,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "_default2d.xml",
+   "tecnica": "default2d",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 8
+     },
+     "uniforms": 2,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_default2d_alphagradient.xml",
+   "tecnica": "default2d_alphaGradient",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 17
+     },
+     "uniforms": 4,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "_default2d_desat.xml",
+   "tecnica": "default2d_desat",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_default2d_fullscreen.xml",
+   "tecnica": "default2d",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 7
+     },
+     "uniforms": 2,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_default2d_gradient.xml",
+   "tecnica": "default2d_gradient",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 9
+     },
+     "uniforms": 4,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "_default3d.xml",
+   "tecnica": "default3d",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 8
+     },
+     "uniforms": 3,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "_default3d_desat.xml",
+   "tecnica": "_default3d_desat",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_default3d_desat_acrylic.xml",
+   "tecnica": "_default3d_desat_acrylic",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 13
+     },
+     "uniforms": 4,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_depthoffield.xml",
+   "tecnica": "depthoffield",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 11
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "pass1",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 11
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "combineBlurs",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 22
+     },
+     "uniforms": 6,
+     "attributes": 2,
+     "samplers": 4,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "_fx_placeholder.xml",
+   "tecnica": "_fx_placeholder",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 9
+     },
+     "uniforms": 9,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_hudtextbackground.xml",
+   "tecnica": "_hudTextBackground",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 11
+     },
+     "uniforms": 1,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_imgui_text.xml",
+   "tecnica": "_cl_text",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 9
+     },
+     "uniforms": 1,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_isoblur.xml",
+   "tecnica": "isoblur",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "pass1",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "pass2",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "pass3",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "combineBlurs",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 21
+     },
+     "uniforms": 5,
+     "attributes": 2,
+     "samplers": 4,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "_isoblurhigh.xml",
+   "tecnica": "isoblur",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "pass1",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "pass2",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "pass3",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "combineBlurs",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 21
+     },
+     "uniforms": 5,
+     "attributes": 2,
+     "samplers": 4,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "_isoblurlq.xml",
+   "tecnica": "isoblur",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 8
+     },
+     "uniforms": 3,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    },
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 7
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "_isoblurstill.xml",
+   "tecnica": "isoblurstill",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 7
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "_nitro_brake.xml",
+   "tecnica": "nitro_brake",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 7
+     },
+     "uniforms": 2,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_nitrobar.xml",
+   "tecnica": "_nitrobar",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 9
+     },
+     "uniforms": 2,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "_postfx_copyprevious.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "downsample",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 6
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "_postfx_depth.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "downsample",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 9
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "_postfx_drawprevious.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "draw",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 6
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "_postfx_shadow.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "horizontalPass",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 17,
+      "fshader": 12
+     },
+     "uniforms": 0,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 5
+    },
+    {
+     "nombre": "verticalPass",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 17,
+      "fshader": 12
+     },
+     "uniforms": 0,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "_primitive.xml",
+   "tecnica": "_primitive",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 7
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 0,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "_setalphaone.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 6
+     },
+     "uniforms": 1,
+     "attributes": 1,
+     "samplers": 0,
+     "vertexOutputs": 0
+    }
+   ]
+  },
+  {
+   "fichero": "_vtxcolor3d.xml",
+   "tecnica": "_vtxColor3D",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 6
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 0,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "_vtxmatcolor3d.xml",
+   "tecnica": "vtxmatcolor3d",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 6,
+      "fshader": 6
+     },
+     "uniforms": 2,
+     "attributes": 1,
+     "samplers": 0,
+     "vertexOutputs": 0
+    }
+   ]
+  },
+  {
+   "fichero": "anamorphic_light.xml",
+   "tecnica": "anamorphic_light",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 7
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "arrows.xml",
+   "tecnica": "arrows",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 9
+     },
+     "uniforms": 6,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "basic.xml",
+   "tecnica": "basic",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 17
+     },
+     "uniforms": 10,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "basic_light.xml",
+   "tecnica": "basic_light",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 1,
+      "fshader": 1
+     },
+     "uniforms": 15,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 6
+    }
+   ]
+  },
+  {
+   "fichero": "basic_nitro.xml",
+   "tecnica": "basic_nitro",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 10
+     },
+     "uniforms": 8,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "basic_shadow.xml",
+   "tecnica": "basic_shadow",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 15,
+      "fshader": 21
+     },
+     "uniforms": 11,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "bike_paint_ui_thumbnail.xml",
+   "tecnica": "default2d_gradient",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 8
+     },
+     "uniforms": 3,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "bikeparts_col_craft.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 52,
+      "fshader": 84
+     },
+     "uniforms": 22,
+     "attributes": 4,
+     "samplers": 7,
+     "vertexOutputs": 16
+    }
+   ]
+  },
+  {
+   "fichero": "bikeparts_col_decal_craft.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 53,
+      "fshader": 85
+     },
+     "uniforms": 24,
+     "attributes": 5,
+     "samplers": 8,
+     "vertexOutputs": 17
+    },
+    {
+     "nombre": "GenerateDecal",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 15
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "bikeparts_col_decal_matte_linear_craft.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 53,
+      "fshader": 87
+     },
+     "uniforms": 24,
+     "attributes": 5,
+     "samplers": 9,
+     "vertexOutputs": 17
+    },
+    {
+     "nombre": "GenerateDecal",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 15
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "bikeparts_col_nm_craft.xml",
+   "tecnica": "carparts_col_nm",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 50,
+      "fshader": 80
+     },
+     "uniforms": 22,
+     "attributes": 5,
+     "samplers": 8,
+     "vertexOutputs": 12
+    }
+   ]
+  },
+  {
+   "fichero": "bump.xml",
+   "tecnica": "bump",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 2,
+      "fshader": 2
+     },
+     "uniforms": 19,
+     "attributes": 4,
+     "samplers": 2,
+     "vertexOutputs": 7
+    }
+   ]
+  },
+  {
+   "fichero": "car_morph.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 47,
+      "fshader": 54
+     },
+     "uniforms": 21,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 10
+    }
+   ]
+  },
+  {
+   "fichero": "car_reflecting.xml",
+   "tecnica": "car_reflecting",
+   "pasadas": [
+    {
+     "nombre": "RoadReflectionPass",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 8
+     },
+     "uniforms": 3,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 35,
+      "fshader": 69
+     },
+     "uniforms": 16,
+     "attributes": 4,
+     "samplers": 4,
+     "vertexOutputs": 11
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_carbon.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 35,
+      "fshader": 69
+     },
+     "uniforms": 17,
+     "attributes": 4,
+     "samplers": 4,
+     "vertexOutputs": 11
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_craft.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 52,
+      "fshader": 84
+     },
+     "uniforms": 22,
+     "attributes": 4,
+     "samplers": 7,
+     "vertexOutputs": 16
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_decal.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 36,
+      "fshader": 70
+     },
+     "uniforms": 17,
+     "attributes": 5,
+     "samplers": 5,
+     "vertexOutputs": 12
+    },
+    {
+     "nombre": "GenerateDecal",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 15
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_decal_carbon.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 36,
+      "fshader": 70
+     },
+     "uniforms": 18,
+     "attributes": 5,
+     "samplers": 5,
+     "vertexOutputs": 12
+    },
+    {
+     "nombre": "GenerateDecal",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 15
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_decal_craft.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 53,
+      "fshader": 85
+     },
+     "uniforms": 24,
+     "attributes": 5,
+     "samplers": 8,
+     "vertexOutputs": 17
+    },
+    {
+     "nombre": "GenerateDecal",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 15
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_decal_matte_linear.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 36,
+      "fshader": 72
+     },
+     "uniforms": 18,
+     "attributes": 5,
+     "samplers": 6,
+     "vertexOutputs": 12
+    },
+    {
+     "nombre": "GenerateDecal",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 15
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_decal_matte_linear_craft.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 53,
+      "fshader": 87
+     },
+     "uniforms": 24,
+     "attributes": 5,
+     "samplers": 9,
+     "vertexOutputs": 17
+    },
+    {
+     "nombre": "GenerateDecal",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 15
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_decal_uvanim.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 38,
+      "fshader": 75
+     },
+     "uniforms": 23,
+     "attributes": 6,
+     "samplers": 6,
+     "vertexOutputs": 13
+    },
+    {
+     "nombre": "GenerateDecal",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 15
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_helmet.xml",
+   "tecnica": "carparts_col_nm",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 33,
+      "fshader": 59
+     },
+     "uniforms": 16,
+     "attributes": 5,
+     "samplers": 5,
+     "vertexOutputs": 7
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_matte_linear.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 35,
+      "fshader": 71
+     },
+     "uniforms": 17,
+     "attributes": 4,
+     "samplers": 5,
+     "vertexOutputs": 11
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_nm.xml",
+   "tecnica": "carparts_col_nm",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 33,
+      "fshader": 59
+     },
+     "uniforms": 16,
+     "attributes": 5,
+     "samplers": 5,
+     "vertexOutputs": 7
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_nm_carbon.xml",
+   "tecnica": "carparts_col_nm",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 33,
+      "fshader": 59
+     },
+     "uniforms": 18,
+     "attributes": 5,
+     "samplers": 5,
+     "vertexOutputs": 7
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_nm_craft.xml",
+   "tecnica": "carparts_col_nm",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 50,
+      "fshader": 80
+     },
+     "uniforms": 22,
+     "attributes": 5,
+     "samplers": 8,
+     "vertexOutputs": 12
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_nm_with_alpha.xml",
+   "tecnica": "carparts_col_nm",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 33,
+      "fshader": 59
+     },
+     "uniforms": 17,
+     "attributes": 5,
+     "samplers": 5,
+     "vertexOutputs": 7
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_r_channel.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 35,
+      "fshader": 69
+     },
+     "uniforms": 16,
+     "attributes": 4,
+     "samplers": 3,
+     "vertexOutputs": 11
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_col_with_apha_mask.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 35,
+      "fshader": 68
+     },
+     "uniforms": 16,
+     "attributes": 4,
+     "samplers": 4,
+     "vertexOutputs": 11
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_rubber_plastic.xml",
+   "tecnica": "wheel",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 25,
+      "fshader": 42
+     },
+     "uniforms": 11,
+     "attributes": 5,
+     "samplers": 4,
+     "vertexOutputs": 6
+    }
+   ]
+  },
+  {
+   "fichero": "carparts_wireframe.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 8
+     },
+     "uniforms": 3,
+     "attributes": 1,
+     "samplers": 0,
+     "vertexOutputs": 0
+    }
+   ]
+  },
+  {
+   "fichero": "character_body.xml",
+   "tecnica": "character_body",
+   "pasadas": [
+    {
+     "nombre": "Normal Pass",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 4,
+      "fshader": 4
+     },
+     "uniforms": 20,
+     "attributes": 4,
+     "samplers": 5,
+     "vertexOutputs": 7
+    }
+   ]
+  },
+  {
+   "fichero": "df_paraboloid_reflecting.xml",
+   "tecnica": "df_paraboloid_reflecting",
+   "pasadas": [
+    {
+     "nombre": "ParaboloidReflection",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 27,
+      "fshader": 11
+     },
+     "uniforms": 3,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "df_reflecting.xml",
+   "tecnica": "df_reflecting",
+   "pasadas": [
+    {
+     "nombre": "RoadReflectionPass",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 8
+     },
+     "uniforms": 3,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "dyn_ndis.xml",
+   "tecnica": "dyn_Ndis.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 10
+     },
+     "uniforms": 24,
+     "attributes": 4,
+     "samplers": 5,
+     "vertexOutputs": 10
+    }
+   ]
+  },
+  {
+   "fichero": "dyn_ndis_cars.xml",
+   "tecnica": "dyn_Ndis_cars.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 9
+     },
+     "uniforms": 9,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "dyn_ndis_clothenhancer.xml",
+   "tecnica": "dyn_ndis_clothenhancer.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 36,
+      "fshader": 44
+     },
+     "uniforms": 21,
+     "attributes": 5,
+     "samplers": 5,
+     "vertexOutputs": 8
+    }
+   ]
+  },
+  {
+   "fichero": "dyn_ndis_underwater.xml",
+   "tecnica": "dyn_ndis_underwater.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 34,
+      "fshader": 43
+     },
+     "uniforms": 22,
+     "attributes": 4,
+     "samplers": 4,
+     "vertexOutputs": 6
+    }
+   ]
+  },
+  {
+   "fichero": "dyn_object.xml",
+   "tecnica": "dyn_object.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 14
+     },
+     "uniforms": 16,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "dyn_objectintrack.xml",
+   "tecnica": "dyn_objectInTrack.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 29,
+      "fshader": 26
+     },
+     "uniforms": 18,
+     "attributes": 4,
+     "samplers": 3,
+     "vertexOutputs": 6
+    }
+   ]
+  },
+  {
+   "fichero": "dyn_objectintrack_new.xml",
+   "tecnica": "dyn_objectInTrack_new",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 29,
+      "fshader": 29
+     },
+     "uniforms": 19,
+     "attributes": 4,
+     "samplers": 3,
+     "vertexOutputs": 7
+    }
+   ]
+  },
+  {
+   "fichero": "dyn_objectintrack_vertexlit.xml",
+   "tecnica": "dyn_objectInTrack.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 16,
+      "fshader": 19
+     },
+     "uniforms": 14,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fur.xml",
+   "tecnica": "fur",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 26,
+      "fshader": 30
+     },
+     "uniforms": 16,
+     "attributes": 4,
+     "samplers": 3,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_alpha_double_uvanim.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 9
+     },
+     "uniforms": 10,
+     "attributes": 3,
+     "samplers": 3,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_alphasmoke_distortion_fog.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 21,
+      "fshader": 9
+     },
+     "uniforms": 17,
+     "attributes": 4,
+     "samplers": 2,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_alphasmoke_fog.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 9
+     },
+     "uniforms": 14,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_background.xml",
+   "tecnica": "Fx_Background.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 15,
+      "fshader": 15
+     },
+     "uniforms": 10,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_battle_shield.xml",
+   "tecnica": "default3d",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 23,
+      "fshader": 19
+     },
+     "uniforms": 13,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_bubbles_meshdistorsion.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 12
+     },
+     "uniforms": 8,
+     "attributes": 2,
+     "samplers": 3,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_conecookie.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 52
+     },
+     "uniforms": 7,
+     "attributes": 1,
+     "samplers": 2,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_conelight.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 6,
+      "fshader": 42
+     },
+     "uniforms": 8,
+     "attributes": 1,
+     "samplers": 1,
+     "vertexOutputs": 0
+    }
+   ]
+  },
+  {
+   "fichero": "fx_diffuse_lm_overbright.xml",
+   "tecnica": "Fx_diffuse_lm_Overbright.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 16,
+      "fshader": 16
+     },
+     "uniforms": 10,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_diffusedistortion.xml",
+   "tecnica": "Fx_sea.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 17,
+      "fshader": 20
+     },
+     "uniforms": 19,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "fx_diffusemoving_vc.xml",
+   "tecnica": "Fx_diffuseMoving_VC.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 17,
+      "fshader": 16
+     },
+     "uniforms": 17,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "fx_diffuseonly_overbright.xml",
+   "tecnica": "Fx_diffuseOnly_Overbright.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 15,
+      "fshader": 21
+     },
+     "uniforms": 10,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_distortion_emissive_lm.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 21,
+      "fshader": 17
+     },
+     "uniforms": 15,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_dynskydome.xml",
+   "tecnica": "fx_dynSkydome.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 19
+     },
+     "uniforms": 8,
+     "attributes": 5,
+     "samplers": 2,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_fishes_wavingdistorsion.xml",
+   "tecnica": "static_LM_underwater.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 10
+     },
+     "uniforms": 7,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_fountainstream.xml",
+   "tecnica": "static_LM_underwater.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 12
+     },
+     "uniforms": 9,
+     "attributes": 3,
+     "samplers": 3,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_glowfadeinout.xml",
+   "tecnica": "00Demo_glowSmoke.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 8
+     },
+     "uniforms": 8,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_glowflicker.xml",
+   "tecnica": "00Demo_glowSmoke.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 8
+     },
+     "uniforms": 8,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_glows_nfade.xml",
+   "tecnica": "Fx_glows_nFade.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 8
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_glows_nfade_proximityfade.xml",
+   "tecnica": "Fx_glows_nFade.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 9
+     },
+     "uniforms": 9,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_glows_nfade_proximityfade_controls.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 8
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_glows_nfade_proximityfade_controls_invert.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 8
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_glows_nfade_proximityfade_invert.xml",
+   "tecnica": "Fx_glows_nFade.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 9
+     },
+     "uniforms": 9,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_glowsmoke.xml",
+   "tecnica": "00Demo_glowSmoke.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 9
+     },
+     "uniforms": 9,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_glowsmoke_nfade.xml",
+   "tecnica": "FxGlow_Smoke_NFade.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 10
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_glowsmoke_nfade2.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 9
+     },
+     "uniforms": 11,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_glowsmoke_nfade_alpha.xml",
+   "tecnica": "FxGlow_Smoke_NFade.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 10
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_glowsmoke_nofade.xml",
+   "tecnica": "00Demo_glowSmoke.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 9
+     },
+     "uniforms": 8,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_glowsmoving_nofade.xml",
+   "tecnica": "Fx_glowsMoving_noFade.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 7
+     },
+     "uniforms": 9,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "fx_gpuparticles_ambient_frustum.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 43,
+      "fshader": 8
+     },
+     "uniforms": 17,
+     "attributes": 4,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_gpuparticles_ambient_frustum_rotate.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 55,
+      "fshader": 8
+     },
+     "uniforms": 19,
+     "attributes": 6,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_gpuparticles_screenspacedroplets.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 58,
+      "fshader": 16
+     },
+     "uniforms": 27,
+     "attributes": 6,
+     "samplers": 3,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "fx_gpuparticles_screenspacedroplets_snowflakes.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 58,
+      "fshader": 17
+     },
+     "uniforms": 27,
+     "attributes": 6,
+     "samplers": 3,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "fx_gpuparticles_screenspacedropletssnow.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 58,
+      "fshader": 18
+     },
+     "uniforms": 27,
+     "attributes": 6,
+     "samplers": 3,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "fx_gpuparticles_speedaligned_frustum.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 50,
+      "fshader": 8
+     },
+     "uniforms": 16,
+     "attributes": 4,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_lightportal_add.xml",
+   "tecnica": "Fx_lightportal_add.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 8
+     },
+     "uniforms": 4,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_lightportal_multiply.xml",
+   "tecnica": "Fx_lightportal_multiply.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 8
+     },
+     "uniforms": 4,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_menureflectingground.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 17,
+      "fshader": 23
+     },
+     "uniforms": 12,
+     "attributes": 2,
+     "samplers": 4,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_menureflectingground_withlm.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 18,
+      "fshader": 23
+     },
+     "uniforms": 12,
+     "attributes": 3,
+     "samplers": 4,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "fx_menureflectingground_withlm_normals.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 18,
+      "fshader": 23
+     },
+     "uniforms": 12,
+     "attributes": 3,
+     "samplers": 5,
+     "vertexOutputs": 6
+    }
+   ]
+  },
+  {
+   "fichero": "fx_nitro_envelope.xml",
+   "tecnica": "fx_nitro_envelope.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 13
+     },
+     "uniforms": 12,
+     "attributes": 2,
+     "samplers": 3,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_nitro_fire.xml",
+   "tecnica": "Fx_nitro_fire.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 11
+     },
+     "uniforms": 11,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_nitro_flames.xml",
+   "tecnica": "00Demo_glowSmoke.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 9
+     },
+     "uniforms": 9,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_nitro_trail.xml",
+   "tecnica": "00Demo_glowSmoke.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 8
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_nitroshadow.xml",
+   "tecnica": "00Demo_glowSmoke.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 15,
+      "fshader": 10
+     },
+     "uniforms": 9,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_puddles.xml",
+   "tecnica": "Fx_puddles.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 22,
+      "fshader": 18
+     },
+     "uniforms": 16,
+     "attributes": 5,
+     "samplers": 4,
+     "vertexOutputs": 7
+    }
+   ]
+  },
+  {
+   "fichero": "fx_puddles_paraboloid.xml",
+   "tecnica": "Fx_puddles_paraboloid.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 23,
+      "fshader": 24
+     },
+     "uniforms": 17,
+     "attributes": 5,
+     "samplers": 5,
+     "vertexOutputs": 8
+    }
+   ]
+  },
+  {
+   "fichero": "fx_reflecting.xml",
+   "tecnica": "Fx_reflecting",
+   "pasadas": [
+    {
+     "nombre": "RoadReflectionPass",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 8
+     },
+     "uniforms": 4,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "fx_reflectingfog.xml",
+   "tecnica": "Fx_reflectingFog",
+   "pasadas": [
+    {
+     "nombre": "RoadReflectionPass",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 9
+     },
+     "uniforms": 5,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_ring.xml",
+   "tecnica": "fx_ring",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 11
+     },
+     "uniforms": 6,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_sea.xml",
+   "tecnica": "Fx_sea.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 32,
+      "fshader": 39
+     },
+     "uniforms": 19,
+     "attributes": 4,
+     "samplers": 5,
+     "vertexOutputs": 8
+    }
+   ]
+  },
+  {
+   "fichero": "fx_sea_underwater_fog_vc.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 28,
+      "fshader": 26
+     },
+     "uniforms": 18,
+     "attributes": 4,
+     "samplers": 4,
+     "vertexOutputs": 7
+    }
+   ]
+  },
+  {
+   "fichero": "fx_seaicealand.xml",
+   "tecnica": "Fx_sea.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 33,
+      "fshader": 35
+     },
+     "uniforms": 19,
+     "attributes": 5,
+     "samplers": 5,
+     "vertexOutputs": 9
+    }
+   ]
+  },
+  {
+   "fichero": "fx_seashore.xml",
+   "tecnica": "Fx_seaShore.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 15,
+      "fshader": 17
+     },
+     "uniforms": 10,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_seaspecial.xml",
+   "tecnica": "Fx_seaSpecial.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 32,
+      "fshader": 38
+     },
+     "uniforms": 20,
+     "attributes": 5,
+     "samplers": 5,
+     "vertexOutputs": 8
+    }
+   ]
+  },
+  {
+   "fichero": "fx_seaspecial_lm.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 39,
+      "fshader": 52
+     },
+     "uniforms": 26,
+     "attributes": 6,
+     "samplers": 5,
+     "vertexOutputs": 8
+    }
+   ]
+  },
+  {
+   "fichero": "fx_seaspecial_lm2.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 43,
+      "fshader": 56
+     },
+     "uniforms": 31,
+     "attributes": 6,
+     "samplers": 6,
+     "vertexOutputs": 7
+    }
+   ]
+  },
+  {
+   "fichero": "fx_seaspecial_lm3.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 43,
+      "fshader": 56
+     },
+     "uniforms": 31,
+     "attributes": 6,
+     "samplers": 6,
+     "vertexOutputs": 7
+    }
+   ]
+  },
+  {
+   "fichero": "fx_shadow.xml",
+   "tecnica": "Fx_shadow.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 6
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "fx_spectrum_visualizer.xml",
+   "tecnica": "fx_spectrum_visualizer.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 22
+     },
+     "uniforms": 5,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "fx_spectrum_visualizer_reflecting.xml",
+   "tecnica": "fx_spectrum_visualizer_reflecting.xml",
+   "pasadas": [
+    {
+     "nombre": "RoadReflectionPass",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 22
+     },
+     "uniforms": 5,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "fx_splash_river.xml",
+   "tecnica": "fx_splash_river",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 9
+     },
+     "uniforms": 5,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fx_trail_additive.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 16,
+      "fshader": 14
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_trail_refraction.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 16
+     },
+     "uniforms": 12,
+     "attributes": 3,
+     "samplers": 3,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_vegetation_wind.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 25,
+      "fshader": 15
+     },
+     "uniforms": 14,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fx_volumefog_nfade.xml",
+   "tecnica": "FxGlow_Smoke_NFade.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 10
+     },
+     "uniforms": 9,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "fx_water.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 32,
+      "fshader": 41
+     },
+     "uniforms": 19,
+     "attributes": 3,
+     "samplers": 3,
+     "vertexOutputs": 8
+    }
+   ]
+  },
+  {
+   "fichero": "fxparticle_alpha.xml",
+   "tecnica": "particle_alpha",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 14
+     },
+     "uniforms": 4,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fxparticle_alpha_exposure.xml",
+   "tecnica": "particle_alpha_exposure",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 14
+     },
+     "uniforms": 4,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "fxparticle_alpha_exposure_over.xml",
+   "tecnica": "particle_alpha_exposure",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 14
+     },
+     "uniforms": 5,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "fxparticle_alpha_over.xml",
+   "tecnica": "particle_alpha",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 14
+     },
+     "uniforms": 5,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "fxparticle_premult_r_diffuse_g_alpha.xml",
+   "tecnica": "fxparticle_premult_r_diffuse_g_alpha",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 7
+     },
+     "uniforms": 2,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "fxparticle_smokecloud_vc.xml",
+   "tecnica": "Fx_particle_smokeCloud.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 17,
+      "fshader": 21
+     },
+     "uniforms": 11,
+     "attributes": 3,
+     "samplers": 3,
+     "vertexOutputs": 6
+    }
+   ]
+  },
+  {
+   "fichero": "fxparticle_smokecloudcomplex.xml",
+   "tecnica": "Fx_particle_smokeCloud_complex.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 18,
+      "fshader": 20
+     },
+     "uniforms": 14,
+     "attributes": 2,
+     "samplers": 4,
+     "vertexOutputs": 6
+    }
+   ]
+  },
+  {
+   "fichero": "gimap.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 33,
+      "fshader": 60
+     },
+     "uniforms": 15,
+     "attributes": 3,
+     "samplers": 4,
+     "vertexOutputs": 11
+    }
+   ]
+  },
+  {
+   "fichero": "glass.xml",
+   "tecnica": "glass",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 18,
+      "fshader": 12
+     },
+     "uniforms": 7,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "glass_vtx_color.xml",
+   "tecnica": "glass",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 18,
+      "fshader": 17
+     },
+     "uniforms": 7,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "hud_map.xml",
+   "tecnica": "hud_map",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 12
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "hud_map_icon.xml",
+   "tecnica": "hud_map",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 13
+     },
+     "uniforms": 1,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "invisible.xml",
+   "tecnica": "invisible",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [],
+     "lineas_metal": {},
+     "uniforms": 0,
+     "attributes": 0,
+     "samplers": 0,
+     "vertexOutputs": 0
+    }
+   ]
+  },
+  {
+   "fichero": "light_ray.xml",
+   "tecnica": "light_ray",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 7
+     },
+     "uniforms": 6,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "light_ray_inv.xml",
+   "tecnica": "light_ray",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 7
+     },
+     "uniforms": 5,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "lightmap.xml",
+   "tecnica": "lightmap",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 15,
+      "fshader": 19
+     },
+     "uniforms": 11,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "lightmap_background.xml",
+   "tecnica": "lightmap",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 16,
+      "fshader": 19
+     },
+     "uniforms": 10,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "lightmap_nofog.xml",
+   "tecnica": "lightmap",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 18
+     },
+     "uniforms": 8,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "lutinterpolator.xml",
+   "tecnica": "lutinterpolator",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 9
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "paraboloiddebug.xml",
+   "tecnica": "ParaboloidReflectionDebug",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 6
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "paraboloiddiffuse.xml",
+   "tecnica": "ParaboloidDiffuse",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 39
+     },
+     "uniforms": 3,
+     "attributes": 3,
+     "samplers": 3,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_bloom_bokeh_lut.xml",
+   "tecnica": "postfx_bloom_bokeh_lut",
+   "pasadas": [
+    {
+     "nombre": "highPassFilter",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 14
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    },
+    {
+     "nombre": "horizontalBlur",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 11
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 5
+    },
+    {
+     "nombre": "verticalBlur",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 11
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 5
+    },
+    {
+     "nombre": "combine",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 38
+     },
+     "uniforms": 8,
+     "attributes": 2,
+     "samplers": 5,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_bloom_bokeh_lut_tokyo.xml",
+   "tecnica": "postfx_bloom_bokeh_lut_tokyo",
+   "pasadas": [
+    {
+     "nombre": "highPassFilter",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 15
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    },
+    {
+     "nombre": "horizontalBlur",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 11
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 5
+    },
+    {
+     "nombre": "verticalBlur",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 11
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 5
+    },
+    {
+     "nombre": "combine",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 37
+     },
+     "uniforms": 8,
+     "attributes": 2,
+     "samplers": 5,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_bloom_lut.xml",
+   "tecnica": "postfx_bloom_lut",
+   "pasadas": [
+    {
+     "nombre": "highPassFilter",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 12
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    },
+    {
+     "nombre": "horizontalBlur",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 11
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 5
+    },
+    {
+     "nombre": "verticalBlur",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 11
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 5
+    },
+    {
+     "nombre": "combine",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 37
+     },
+     "uniforms": 3,
+     "attributes": 2,
+     "samplers": 4,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_droplets_distorsion.xml",
+   "tecnica": "postfx_droplets_distorsion",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 13
+     },
+     "uniforms": 7,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_fxaa.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      null
+     ],
+     "lineas_metal": {},
+     "uniforms": 4,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 0
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_lightshaft.xml",
+   "tecnica": "postfx_lightshaft",
+   "pasadas": [
+    {
+     "nombre": "downsample",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 7
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    },
+    {
+     "nombre": "generate",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 26
+     },
+     "uniforms": 9,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    },
+    {
+     "nombre": "combine",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 8
+     },
+     "uniforms": 4,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_lightshaft_colorkey.xml",
+   "tecnica": "postfx_lightshaft_colorkey",
+   "pasadas": [
+    {
+     "nombre": "downsample",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 7
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    },
+    {
+     "nombre": "generate",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 26
+     },
+     "uniforms": 9,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    },
+    {
+     "nombre": "combine",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 10
+     },
+     "uniforms": 4,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_lightshaft_depth.xml",
+   "tecnica": "postfx_lightshaft_depth",
+   "pasadas": [
+    {
+     "nombre": "downsample",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 7
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    },
+    {
+     "nombre": "generate",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 23
+     },
+     "uniforms": 7,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 2
+    },
+    {
+     "nombre": "combine",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 10
+     },
+     "uniforms": 4,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_linearz.xml",
+   "tecnica": "postfx_linearz",
+   "pasadas": [
+    {
+     "nombre": "postfx_linearz",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 14
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_lut.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 26
+     },
+     "uniforms": 4,
+     "attributes": 2,
+     "samplers": 3,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_lut_bokeh.xml",
+   "tecnica": "postfx_LUT_bokeh.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 31
+     },
+     "uniforms": 8,
+     "attributes": 2,
+     "samplers": 4,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_lut_bokeh_chromaberration.xml",
+   "tecnica": "postfx_LUT_bokeh_chromAberration",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 25
+     },
+     "uniforms": 6,
+     "attributes": 2,
+     "samplers": 4,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_lut_dof.xml",
+   "tecnica": "postfx_LUT_DOF",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 11
+     },
+     "uniforms": 3,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "combineBlurs",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 52
+     },
+     "uniforms": 7,
+     "attributes": 2,
+     "samplers": 5,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_lut_dof_bokeh.xml",
+   "tecnica": "postfx_LUT_DOF_bokeh",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 11
+     },
+     "uniforms": 3,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "combineBlurs",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 16,
+      "fshader": 53
+     },
+     "uniforms": 11,
+     "attributes": 2,
+     "samplers": 6,
+     "vertexOutputs": 6
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_lut_dofbw.xml",
+   "tecnica": "postfx_LUT_DOFBW",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 14,
+      "fshader": 52
+     },
+     "uniforms": 9,
+     "attributes": 2,
+     "samplers": 5,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_lut_menu.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 26
+     },
+     "uniforms": 4,
+     "attributes": 2,
+     "samplers": 3,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_lut_rain.xml",
+   "tecnica": "postfx_LUT_rain.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 28
+     },
+     "uniforms": 6,
+     "attributes": 2,
+     "samplers": 4,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_radialblur.xml",
+   "tecnica": "postfx_radialblur",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 17,
+      "fshader": 13
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 5
+    },
+    {
+     "nombre": "combineBlurs",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 11
+     },
+     "uniforms": 3,
+     "attributes": 2,
+     "samplers": 3,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_radialblur_nitro.xml",
+   "tecnica": "postfx_radialblur_nitro",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 17,
+      "fshader": 12
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 5
+    },
+    {
+     "nombre": "combineBlurs",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 12
+     },
+     "uniforms": 4,
+     "attributes": 2,
+     "samplers": 3,
+     "vertexOutputs": 3
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_ssao.xml",
+   "tecnica": "postfx_ssao",
+   "pasadas": [
+    {
+     "nombre": "postfx_ssao_generate",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 62
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 1
+    },
+    {
+     "nombre": "separable_horizontal_blur_pass",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 12,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "separable_vertical_blur_pass",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    },
+    {
+     "nombre": "postfx_ssao_combine",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 13
+     },
+     "uniforms": 3,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_tone_mapping_apply.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass_adaptativeTonemapper",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 40
+     },
+     "uniforms": 5,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_tone_mapping_compute.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass_blurBufferSmallest",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 12
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "postfx_tone_mapping_store.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass_adaptativeTonemapperStore",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 17
+     },
+     "uniforms": 1,
+     "attributes": 1,
+     "samplers": 2,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "postfxsample_bloom_radial.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass_filterBuffer",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 11
+     },
+     "uniforms": 5,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    },
+    {
+     "nombre": "pass_bloomRadial",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 19
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    },
+    {
+     "nombre": "pass_bloomRadial2",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 19
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    },
+    {
+     "nombre": "combine",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 23
+     },
+     "uniforms": 5,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "postfxsample_bloom_radial_fringe.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass_filterBuffer",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 11
+     },
+     "uniforms": 5,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    },
+    {
+     "nombre": "pass_bloomRadial",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 16,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 5
+    },
+    {
+     "nombre": "pass_bloomRadial2",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 16,
+      "fshader": 11
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 5
+    },
+    {
+     "nombre": "combine",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 25,
+      "fshader": 17
+     },
+     "uniforms": 6,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 8
+    }
+   ]
+  },
+  {
+   "fichero": "ramp_static_lm_ndis.xml",
+   "tecnica": "ramp_static_lm_ndis.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 19,
+      "fshader": 25
+     },
+     "uniforms": 15,
+     "attributes": 4,
+     "samplers": 5,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "road_df_spec_nm_rf.xml",
+   "tecnica": "road_df_spec_nm_rf",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 32,
+      "fshader": 40
+     },
+     "uniforms": 13,
+     "attributes": 3,
+     "samplers": 6,
+     "vertexOutputs": 6
+    }
+   ]
+  },
+  {
+   "fichero": "screendirtalpha.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 7
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "screendirtmultiply.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 9,
+      "fshader": 8
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "screenoil.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 10,
+      "fshader": 9
+     },
+     "uniforms": 3,
+     "attributes": 2,
+     "samplers": 2,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "sea.xml",
+   "tecnica": "sea",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 73,
+      "fshader": 30
+     },
+     "uniforms": 20,
+     "attributes": 1,
+     "samplers": 2,
+     "vertexOutputs": 7
+    }
+   ]
+  },
+  {
+   "fichero": "shadowmap.xml",
+   "tecnica": "ShadowMapTechnique",
+   "pasadas": [
+    {
+     "nombre": "_ShadowMapPass",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 6,
+      "fshader": 6
+     },
+     "uniforms": 1,
+     "attributes": 1,
+     "samplers": 0,
+     "vertexOutputs": 0
+    }
+   ]
+  },
+  {
+   "fichero": "shadowsplotch.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 8
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "simple.xml",
+   "tecnica": "simple",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 11,
+      "fshader": 14
+     },
+     "uniforms": 6,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "skybox.xml",
+   "tecnica": "skybox",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 17,
+      "fshader": 13
+     },
+     "uniforms": 6,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "sprite3d.xml",
+   "tecnica": "sprite3d",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 7
+     },
+     "uniforms": 2,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "sprite3d_acrylic.xml",
+   "tecnica": "sprite3d_acrylic",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 10
+     },
+     "uniforms": 3,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "static_lm_cubemap.xml",
+   "tecnica": "static_LM_cubemap.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 20,
+      "fshader": 23
+     },
+     "uniforms": 13,
+     "attributes": 4,
+     "samplers": 4,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "static_lm_ndis.xml",
+   "tecnica": "static_LM_Ndis.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 19,
+      "fshader": 25
+     },
+     "uniforms": 16,
+     "attributes": 4,
+     "samplers": 5,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "static_lm_ndis_lum.xml",
+   "tecnica": null,
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 18,
+      "fshader": 26
+     },
+     "uniforms": 15,
+     "attributes": 4,
+     "samplers": 4,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "static_lm_underwater_animated.xml",
+   "tecnica": "static_LM_underwater.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 17,
+      "fshader": 22
+     },
+     "uniforms": 18,
+     "attributes": 4,
+     "samplers": 4,
+     "vertexOutputs": 6
+    }
+   ]
+  },
+  {
+   "fichero": "static_lm_vspec.xml",
+   "tecnica": "static_LM_Vspec.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 22,
+      "fshader": 27
+     },
+     "uniforms": 16,
+     "attributes": 5,
+     "samplers": 5,
+     "vertexOutputs": 5
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm.xml",
+   "tecnica": "staticLM.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 2,
+      "fshader": 2
+     },
+     "uniforms": 10,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 11
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_ch3decal.xml",
+   "tecnica": "staticLM_ch3Decal.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 3,
+      "fshader": 3
+     },
+     "uniforms": 10,
+     "attributes": 4,
+     "samplers": 3,
+     "vertexOutputs": 11
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_dual_vc_mix.xml",
+   "tecnica": "staticLM_dual_VC_mix.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 16,
+      "fshader": 18
+     },
+     "uniforms": 9,
+     "attributes": 5,
+     "samplers": 3,
+     "vertexOutputs": 6
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_dual_vc_mix_emissive.xml",
+   "tecnica": "staticLM_dual_VC_mix_emissive.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 16,
+      "fshader": 19
+     },
+     "uniforms": 10,
+     "attributes": 5,
+     "samplers": 3,
+     "vertexOutputs": 6
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_lodbias.xml",
+   "tecnica": "staticlm_lodbias.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 2,
+      "fshader": 3
+     },
+     "uniforms": 11,
+     "attributes": 3,
+     "samplers": 2,
+     "vertexOutputs": 11
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_ndis.xml",
+   "tecnica": "staticLM_Ndis.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 3,
+      "fshader": 5
+     },
+     "uniforms": 13,
+     "attributes": 4,
+     "samplers": 4,
+     "vertexOutputs": 11
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_ndis_dubai.xml",
+   "tecnica": "staticLM_Ndis.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 5,
+      "fshader": 7
+     },
+     "uniforms": 13,
+     "attributes": 4,
+     "samplers": 4,
+     "vertexOutputs": 11
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_ndis_dubai_withvcolor.xml",
+   "tecnica": "staticLM_Ndis_Dubai_withVColor.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 5,
+      "fshader": 7
+     },
+     "uniforms": 13,
+     "attributes": 5,
+     "samplers": 4,
+     "vertexOutputs": 12
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_ndis_refraction.xml",
+   "tecnica": "staticLM_Ndis_refraction.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 4,
+      "fshader": 6
+     },
+     "uniforms": 13,
+     "attributes": 4,
+     "samplers": 5,
+     "vertexOutputs": 11
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_snowcovered.xml",
+   "tecnica": "staticLM_snowCovered.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 3,
+      "fshader": 3
+     },
+     "uniforms": 13,
+     "attributes": 6,
+     "samplers": 4,
+     "vertexOutputs": 11
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_snowcovered2.xml",
+   "tecnica": "staticLM_snowCovered2.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 13
+     },
+     "uniforms": 10,
+     "attributes": 4,
+     "samplers": 4,
+     "vertexOutputs": 6
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_snowcovered_vc_mix.xml",
+   "tecnica": "staticLM_snowCovered_VC_mix.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 34,
+      "fshader": 42
+     },
+     "uniforms": 13,
+     "attributes": 5,
+     "samplers": 4,
+     "vertexOutputs": 10
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_sparklingsnow_vc_mix.xml",
+   "tecnica": "staticlm_terrainAsphalt_VC_mix.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 25,
+      "fshader": 37
+     },
+     "uniforms": 18,
+     "attributes": 6,
+     "samplers": 6,
+     "vertexOutputs": 9
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_terrain_ice_vc_mix.xml",
+   "tecnica": "staticlm_terrain_VC_mix.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 19,
+      "fshader": 26
+     },
+     "uniforms": 14,
+     "attributes": 6,
+     "samplers": 8,
+     "vertexOutputs": 8
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_terrain_vc_mix.xml",
+   "tecnica": "staticlm_terrain_VC_mix.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 19,
+      "fshader": 26
+     },
+     "uniforms": 12,
+     "attributes": 6,
+     "samplers": 6,
+     "vertexOutputs": 8
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_terrain_vc_mix_background.xml",
+   "tecnica": "staticlm_terrain_VC_mix.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 21,
+      "fshader": 26
+     },
+     "uniforms": 12,
+     "attributes": 6,
+     "samplers": 6,
+     "vertexOutputs": 8
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_terrain_vc_mix_brightburn.xml",
+   "tecnica": "staticlm_terrain_VC_mix.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 19,
+      "fshader": 26
+     },
+     "uniforms": 13,
+     "attributes": 6,
+     "samplers": 6,
+     "vertexOutputs": 8
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_terrain_vc_mix_reflection_b.xml",
+   "tecnica": "staticlm_terrain_VC_mix.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 24,
+      "fshader": 31
+     },
+     "uniforms": 15,
+     "attributes": 7,
+     "samplers": 8,
+     "vertexOutputs": 9
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_terrainasphalt_simple.xml",
+   "tecnica": "staticlm_terrainAsphalt_simple.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 22,
+      "fshader": 34
+     },
+     "uniforms": 15,
+     "attributes": 4,
+     "samplers": 3,
+     "vertexOutputs": 8
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_terrainasphalt_simple_vc.xml",
+   "tecnica": "staticlm_terrainAsphalt_simple_VC.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 22,
+      "fshader": 35
+     },
+     "uniforms": 15,
+     "attributes": 4,
+     "samplers": 2,
+     "vertexOutputs": 8
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_terrainasphalt_simple_vcalpha.xml",
+   "tecnica": "staticlm_terrainAsphalt_simple.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 23,
+      "fshader": 36
+     },
+     "uniforms": 15,
+     "attributes": 5,
+     "samplers": 3,
+     "vertexOutputs": 9
+    }
+   ]
+  },
+  {
+   "fichero": "staticlm_terrainasphalt_vc_mix.xml",
+   "tecnica": "staticlm_terrainAsphalt_VC_mix.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 25,
+      "fshader": 37
+     },
+     "uniforms": 15,
+     "attributes": 6,
+     "samplers": 5,
+     "vertexOutputs": 9
+    }
+   ]
+  },
+  {
+   "fichero": "staticvc.xml",
+   "tecnica": "static_VColor.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 15
+     },
+     "uniforms": 9,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "staticvc_nodepth.xml",
+   "tecnica": "static_VColor_foliage.xml",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 13,
+      "fshader": 15
+     },
+     "uniforms": 9,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "tire_marks.xml",
+   "tecnica": "trail",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 8,
+      "fshader": 7
+     },
+     "uniforms": 1,
+     "attributes": 3,
+     "samplers": 1,
+     "vertexOutputs": 2
+    }
+   ]
+  },
+  {
+   "fichero": "tree_lightmap.xml",
+   "tecnica": "tree_lightmap",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 18,
+      "fshader": 19
+     },
+     "uniforms": 14,
+     "attributes": 4,
+     "samplers": 2,
+     "vertexOutputs": 4
+    }
+   ]
+  },
+  {
+   "fichero": "ui_downsampleprevious.xml",
+   "tecnica": "ui_downsample",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 6
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "ui_drawprevious.xml",
+   "tecnica": "ui_drawprevious",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 6
+     },
+     "uniforms": 1,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  },
+  {
+   "fichero": "ui_gaussian_blur.xml",
+   "tecnica": "ui_gaussian_blur",
+   "pasadas": [
+    {
+     "nombre": "pass0",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 34
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    },
+    {
+     "nombre": "pass1",
+     "destinos": [
+      "GLES2.0",
+      "Metal",
+      "DX11"
+     ],
+     "lineas_metal": {
+      "vshader": 7,
+      "fshader": 34
+     },
+     "uniforms": 2,
+     "attributes": 2,
+     "samplers": 1,
+     "vertexOutputs": 1
+    }
+   ]
+  }
+ ]
+}

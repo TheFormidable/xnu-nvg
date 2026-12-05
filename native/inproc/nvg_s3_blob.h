@@ -80,16 +80,49 @@ void nvg_s3_state_compute(uint8_t state[NVG_S3_STATE_SIZE], uint32_t x, uint32_t
 /* NVGMetal's fixed compute layout (metal/core/nvg_device.h: set 0 with every band of nvg_binding_abi.h, set 1 empty,
  * set 2 the heap; pb41). Its nvgl/nvgls/donor exports carry the same words as the table layout's, so a kernel that
  * reads only the table, push constants and threadgroup memory takes nvg_s3_state_compute_table here too. Kernels with
- * textures, samplers, storage textures or the heap do not: pb41's otex (0x30 = 1, 0x34 = 0x10000, 0x68 = 0xe), oimg
- * (0x30 = 3, 0x68 = 4, 0x2dc = 2) and oheap (0x30 = 5, 0x34 = 0x10000, 0x68 = 0x28) show words that follow what the
- * kernel uses, one export each, not enough to write them yet. */
+ * textures, samplers, storage textures or the heap do not: pb41's otex, oimg and oheap show words that follow what the
+ * kernel uses, which pb42 swept: nvg_s3_state_compute_used (below), which nvg_shader uses for both layouts. */
 #define NVG_S3_ARGS_LAYOUT_FP 0x0d2611a5200dfc98ull
 void nvg_s3_state_compute_table(uint8_t state[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z, uint32_t threadgroup_bytes,
                                 int reads_table);
 
+/* What a compute pipeline of NVGMetal's layouts uses, which the words below follow. pb42 swept them one at a time
+ * against NVGMetal's compute layout (19 driver exports: push, table, textures with and without samplers, texelFetch,
+ * textures past the bank-0 band, storage textures with and without the table or global memory, each heap binding,
+ * a mix); with pb40c's (table layout: nvgl, nvgls, donor) and pb41's (otex, oimg, oheap) all 28 compute exports fit:
+ *   0x30  = table | bank3 << 1 | bank4 << 2   (the descriptor banks past bank 0 the pipeline binds)
+ *   0x34  = 0x10000 with a descriptor in bank 0, else 0
+ *   0x50  = 0x100                               (every pipeline of these layouts)
+ *   0x64  = 2 and 0x68 = bank0_16              when the code reads bank 0 (0 and 0: the donor, which reads nothing)
+ *   0x2dc = 5 with global memory instructions, else 2 (cimgonly, oimg: storage textures and push only)
+ *   0x44 = threadgroup bytes, and with any: 0x54 = 0x1000000, 0x58 = 0x100
+ * A binding's bank is its descriptor kind in the layout the driver lowers with (layout entry word 1 + model, model 5:
+ * word 6; layout_resolve.h): 0x30 bank 0 (textures 32..127 at c[0x0][0xd0 + 4n], samplers at c[0x0][0x50 + 4n], heap
+ * bindings 0, 2, 3, 4), 1 bank 3 (storage textures 480+n, textures 128..159), 2 bank 4 (the heap's samplers); the
+ * address table (binding 640, uniform buffer dynamic) is bank 2. */
+struct nvg_s3_use {
+    uint32_t bank0_16;   /* nvg_s3_compile_info */
+    int table, bank0, bank3, bank4;
+    int global;          /* nvg_s3_nvuc_memory: global load, store or atomic */
+};
+void nvg_s3_state_compute_used(uint8_t state[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z, uint32_t threadgroup_bytes,
+                               const struct nvg_s3_use *use);
+
 /* The state block of pb12's vertex and fragment exports (hash and tail words zero); pb31's mesh exports (mt, mt2) and
  * the fragment exports of their pipelines have it too. */
 void nvg_s3_state_graphics(uint8_t state[NVG_S3_STATE_SIZE]);
+/* A vertex or fragment stage of NVGMetal's graphics layout (pb41 otab/ostor/gdonor, pb42's seven fragment variants):
+ * nvg_s3_state_graphics with 0x2dc = 5 when the stage has global memory instructions (fbda, fpush, otab: loads only)
+ * and 0x5c = 1 when a fragment stage stores to a storage texture (fimg, fimgbda, ostor). Textures, samplers, the table
+ * read alone and push constants change no word of a graphics stage (ftex, fubo). What a stage storing to global
+ * memory, or a vertex stage storing anything, carries is not measured: nvg_shader refuses those. */
+void nvg_s3_state_graphics_used(uint8_t state[NVG_S3_STATE_SIZE], int global, int fragment_surface_store);
+
+/* The memory instructions of an NVuc's code, from the opcode classes nvdisasm named (nvg_s3_opclass.h). Returns
+ * NVG_S3_OK, NVG_S3_BAD_NVUC, or NVG_S3_UNSUPPORTED with the first opcode the table has never seen in *unknown_op
+ * (its class cannot be told, so no state is guessed for it). */
+struct nvg_s3_mem { int global_load, global_store, surface_load, surface_store, generic; uint32_t unknown_op; };
+int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m);
 
 /* 1 and the first section kind no export of the NVuc's stage has shown (what makes the builders return
  * NVG_S3_UNSUPPORTED), 0 when every kind is known or the NVuc is not one */
@@ -111,6 +144,8 @@ int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, ui
 
 /* A vertex, mesh or fragment stage's blob: "NVDANVVM" | normalized NVuc | nvg_s3_state_graphics, raw-block zstd. */
 int nvg_s3_blob_build_graphics(const uint8_t *uc, size_t uc_len, uint8_t *out, size_t *out_size);
+/* The same with a state block of the caller's (nvg_s3_state_graphics_used); NULL: nvg_s3_state_graphics. */
+int nvg_s3_blob_build_graphics_state(const uint8_t *uc, size_t uc_len, const uint8_t *state, uint8_t *out, size_t *out_size);
 
 /* Research form (pb9): the state block exactly as given (nothing set), and with NVG_S3_ANY_KIND an NVuc of any section
  * kind. Production code calls nvg_s3_blob_build. */

@@ -79,10 +79,17 @@ static void forced_on(void)
     struct nvg_device_caps c = full_caps();
     struct nvg_claims k;
     all_on(&k);
-    CHECK(nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON1) && nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON2) &&
-          nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON3) && nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_MAC2) &&
-          nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_MAC1), "families with every claim on");
     char why[256];
+    CHECK(nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON1) && nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON2),
+          "Common1 and Common2 with every claim on");
+    CHECK(nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON3) && nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_MAC2) &&
+          nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_MAC1), "Common3 and Mac2 with every claim on");
+    /* Common3 needs ICBs encoded by the CPU and by the GPU */
+    k.state[NVG_CLAIM_ICB_GPU] = NVG_CLAIM_PENDING;
+    CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_ICB, NULL, 0) && !nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON3) &&
+          !nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_MAC2), "CPU-encoded ICBs alone are not Common3");
+    CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_FAMILY_MAC2, why, sizeof why) && strstr(why, "ICB_GPU"), "Mac2 reason: %s", why);
+    all_on(&k);
     CHECK(!nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_METAL3) &&
           !nvg_caps_claim(&c, &k, NVG_CLAIM_FAMILY_METAL3, why, sizeof why) && strstr(why, "VK_EXT_mesh_shader"), "Metal3: %s", why);
     for (int64_t f = 1001; f <= 1010; f++) CHECK(!nvg_caps_supports_family(&c, &k, f), "Apple family %lld", (long long)f);
@@ -124,7 +131,9 @@ static void forced_on(void)
     k.state[NVG_CLAIM_RW_TEXTURE_TIER1] = NVG_CLAIM_PENDING;
     CHECK(nvg_caps_read_write_texture_tier(&c, &k) == 0, "Tier 2 needs Tier 1");
     all_on(&k); k.state[NVG_CLAIM_FAMILY_COMMON1] = NVG_CLAIM_PENDING;
-    CHECK(!nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_MAC2), "Mac2 needs Common1 through Common3 and Common2");
+    CHECK(!nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON2), "Common2 needs Common1");
+    all_on(&k); k.state[NVG_CLAIM_ICB] = NVG_CLAIM_PENDING;
+    CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_ICB_GPU, why, sizeof why) && strstr(why, "ICB:"), "ICB_GPU needs ICB: %s", why);
 }
 
 static uint64_t rng = 0x9e3779b97f4a7c15ull;

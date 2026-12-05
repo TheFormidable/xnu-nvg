@@ -17,7 +17,9 @@ compressed path.
 |---|---|---|---|
 | `supportsFamily:` Common1 | FAMILY_COMMON1 | Vulkan 1.3 | NO (pending) |
 | Common2 | FAMILY_COMMON2, needs Common1 | drawIndirectFirstInstance | NO |
-| Common3 | FAMILY_COMMON3, needs Common2 | (its test) | NO |
+| Common3 | FAMILY_COMMON3, needs Common2 + ICB + ICB_GPU | (its test) | NO |
+| (part of Common3) | ICB: indirect command buffers encoded by the CPU | (its test) | NO (pending) |
+| (part of Common3) | ICB_GPU: encoded by the GPU + executeCommandsInBuffer:indirectBuffer:, needs ICB | (its test; the table requires VK_EXT_device_generated_commands) | NO (pending) |
 | Mac2 (also Mac1, MacCatalyst1/2) | FAMILY_MAC2, needs Common3 + BC | (its test) | NO |
 | Metal3 | FAMILY_METAL3, needs Mac2 | nvg_device does not enable VK_EXT_mesh_shader | NO |
 | Apple1–10, Metal4, others | none | never | NO |
@@ -60,13 +62,21 @@ in a normal run). The `evidence` written in the table names the run (boot, probe
 | SAMPLES_2/4/8 | `nvgmetal_caps` section `msaa` (render at N samples, resolve, compare with the CPU) + MetalTest `msaa` | yes, with `nvgmetal_caps` |
 | RW_TEXTURE_TIER1 | `nvgmetal_caps` section `rw1` (read_write R32Float/R32Uint/R32Sint in compute and fragment) + MetalTest `read_write_texture` | yes, with `nvgmetal_caps` |
 | RW_TEXTURE_TIER2 | Tier 1 + `nvgmetal_caps` section `rw2` (RGBA8Unorm, RGBA16Float, RGBA32Float, RGBA32Uint ... read_write) | yes, with `nvgmetal_caps` |
-| FAMILY_COMMON3 | Common2 + indirect command buffers (Apple's family tables of 2019-2022 put them in Common3: to confirm) | **no**: package 5 refuses ICBs today |
+| ICB | `nvgmetal_icb` sections of CPU encoding (render and compute ICBs, executeCommandsInBuffer:withRange:, reset/copy/optimize) + MetalTest ICB tests | when the ICB thread's phase 1 lands |
+| ICB_GPU | `nvgmetal_icb` sections of GPU encoding (command_buffer in a kernel, ICB gpuResourceID) and of executeCommandsInBuffer:indirectBuffer: | **no**: phase 2 (VK_EXT_device_generated_commands + air2nvvm) |
+| FAMILY_COMMON3 | Common2 + ICB + ICB_GPU. Apple's family queries on a Mac2 device answer familySupportsGFXIndirectCommandBuffers and familySupportsCMPIndirectCommandBuffers = 1 and have no separate query for GPU encoding or the GPU-read range, so an app on Common3 may use both | **no** until ICB_GPU |
 | FAMILY_MAC2 | Common3 + BC + MetalTest `tests` with the probe set | **no** until Common3 |
 | FAMILY_METAL3 | Mac2 + mesh shaders (needs VK_EXT_mesh_shader enabled in nvg_device) | no |
 
 So after the first window Common1, Common2, BC, Tier 2 argument buffers, MSAA and read-write textures can be ON; Mac2
-waits for indirect command buffers. Until then F3/F4 validation boots use `probe-claims.txt` with
-`FAMILY_COMMON1 FAMILY_COMMON2 FAMILY_COMMON3 BC FAMILY_MAC2`, logged as not validated.
+waits for indirect command buffers encoded by the CPU and by the GPU (ICB, ICB_GPU).
+
+Evidence format of a probe (nvgmetal_caps, nvgmetal_icb...): one line per section `section <name> PASS|FAIL k/n`, last
+line `NVGMETAL_<PROBE> PASS|FAIL k/n`; the claim's `evidence` is `<boot> <probe> <section(s)> <output folder> <last
+line>`, for example `K1-14 nvgmetal_icb cpu-render,cpu-compute ~/nullmoth-claude/k1/<out> NVGMETAL_ICB PASS 40/40`.
+
+Until Mac2 is ON, F3/F4 validation boots use `probe-claims.txt` with `FAMILY_COMMON1 FAMILY_COMMON2 ICB ICB_GPU
+FAMILY_COMMON3 BC FAMILY_MAC2` (one per line), logged as not validated.
 
 ## Tests
 

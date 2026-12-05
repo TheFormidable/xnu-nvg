@@ -102,6 +102,26 @@ int nvg_sampler_with_lod_clamp(struct nvg_device *d, const struct nvg_sampler *s
 /* the command buffer takes over one reference of s and gives it back (nvg_sampler_destroy) once the GPU is done with
  * it, or when it is freed without having been committed (setSamplerState:lodMinClamp:lodMaxClamp:'s samplers) */
 void nvg_cmd_keep_sampler(struct nvg_cmd *c, struct nvg_sampler *s);
+/* ---- constexpr samplers (samplers a shader declares; they do not come through the Metal API) ----------------------
+ * air2nvvm puts constexpr sampler k of a function at slot 16 + k of its stage's sampler band (binding 160 + 16 + k) and
+ * lists it in the reflection's "resources" (kind "sampler", "words": AIR's __air_sampler_state). Slots 0-15 are the
+ * app's [[sampler(n)]] (Metal allows 16), so the two never meet. */
+#define NVG_STATIC_SAMPLER_FIRST 16u
+/* AIR's packed sampler state as a MTLSamplerDescriptor; -1 with the reason for anything not measured (nvg_sampler.c) */
+int nvg_sampler_desc_from_air(uint64_t word0, uint64_t word1, struct nvg_sampler_desc *out, char *why, size_t why_len);
+struct nvg_static_samplers {
+    uint32_t n;
+    struct { uint32_t slot; struct nvg_sampler *s; uint64_t air; } e[32 - NVG_STATIC_SAMPLER_FIRST];
+};
+/* the constexpr samplers of one function from its reflection JSON (air2nvvm_out.reflect), made now: n 0 when it has
+ * none; -1 with the reason when one cannot be expressed (nothing is kept then). Release with nvg_static_samplers_release
+ * once no command buffer uses them (the frontal keeps them with the pipeline state). */
+int nvg_static_samplers_from_reflection(struct nvg_device *d, const char *json, struct nvg_static_samplers *out, char *why,
+                                        size_t why_len);
+void nvg_static_samplers_release(struct nvg_device *d, struct nvg_static_samplers *ss);
+/* setComputePipelineState / setRenderPipelineState: a stage's slots 16-31 become the pipeline's constexpr samplers
+ * (NULL or none: cleared), until the next pipeline or the end of the encoder */
+void nvg_stage_set_static_samplers(struct nvg_cmd *c, int stage, const struct nvg_static_samplers *ss);
 /* make the device's texture state now (and so register the argument hook): the frontal calls it when the device opens */
 int nvg_texture_package_init(struct nvg_device *d);
 #endif
