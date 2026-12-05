@@ -70,6 +70,13 @@ IOService), `IOAccelIndex` (índice de la pipe) e `IOAccelRevision` 2, y copia `
 publica ahora `pipes` (por pipe: clase, proveedor y regid del framebuffer y esas propiedades tal como están), `accel-path`,
 `pipe-no-surface` y `pipe-full`. Solo lectura.
 
+**0.6.4 (23.º K1, causa del blanco):** WindowServer construye su GPU una sola vez, al arrancar (en el 23.º, a las 02:16, sin pipe
+ni capacidades), y CoreDisplay solo entonces mapea cada IOFramebuffer a su display pipe: "Unable to find display pipe for IOFB
+service" para la pipe creada después por `present on`. Un relogin no reinicia WindowServer. Con el boot-arg `nvgadesk=1`, la
+primera publicación de NVGFramebuffer arma Metal y la pantalla desde el kernel (thread call, una vez por arranque): el mismo
+camino que `nvga_ctl metal on` y `present on` sin la comprobación de root, con la tabla de NVGFramebuffer pedida otra vez hasta
+30 s. ioreg `nvga-desk` en el acelerador. Sin el boot-arg no cambia nada.
+
 ## 3. Formatos
 
 | IOSurface | NVKMS (opaco primero, luego con alfa) | bytes/px |

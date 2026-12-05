@@ -37,6 +37,7 @@
 #include "gen/iofam2_25G342_fields.h"   // the build of nvga_env.h's gen/iofam2_25G342.h (checked below)
 #include <IOKit/IOLib.h>
 #include <IOKit/IOLocks.h>
+#include <kern/thread_call.h>
 #include <IOKit/pci/IOPCIDevice.h>
 #include <libkern/c++/OSBoolean.h>
 #include <libkern/c++/OSDictionary.h>
@@ -246,6 +247,47 @@ static void fr_publish(NVGAccelerator *a, const struct nvga_fbreg *r, bool machi
     d->release();
 }
 
+// ---- 0.6.4: boot-arg nvgadesk=1 ----
+// WindowServer builds its GPU once, at its own start, and CoreDisplay maps each IOFramebuffer to its display pipe only
+// then (23.º K1: "Unable to find display pipe for IOFB service" for a pipe made at `present on`, after WindowServer's
+// start; a relogin does not restart it). With nvgadesk=1, NVGFramebuffer's first stored publication arms the display
+// and Metal from the kernel, on a thread call (not in the notification), once per boot.
+
+extern "C" boolean_t PE_parse_boot_argn(const char *arg_string, void *arg_ptr, int max_arg);
+static volatile uint32_t g_desk_once;
+
+static void fr_desk_call(thread_call_param_t, thread_call_param_t)
+{
+    NVGAccelerator *a = nullptr;
+    IOLockLock(g_fr.lock);
+    if (!g_fr.stopping && g_fr.a) {
+        a = g_fr.a;
+        a->retain();
+    }
+    IOLockUnlock(g_fr.lock);
+    if (!a)
+        return;
+    nvgak::metal_arm_kernel(a);   // first: the processes WindowServer starts get NVGMetal
+    (void) nvgak::present_arm_kernel(a);   // arms, registers the framebuffer (level 3) and publishes the capabilities
+    a->setProperty("nvga-desk", "armed at boot (nvgadesk=1)");
+    a->release();
+}
+
+static void fr_desk_maybe(void)
+{
+    uint32_t v = 0;
+    if (!PE_parse_boot_argn("nvgadesk", &v, sizeof v) || v != 1)
+        return;
+    uint32_t no = 0;
+    if (!__atomic_compare_exchange_n(&g_desk_once, &no, 1u, false, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED))
+        return;
+    thread_call_t c = thread_call_allocate(fr_desk_call, nullptr);
+    if (!c || !thread_call_enter(c))
+        IOLog("NVGA: 0.6.4 nvgadesk: %s\n", c ? "ya en cola" : "sin memoria para el thread call");
+    else
+        IOLog("NVGA: 0.6.4 nvgadesk: armando pantalla y Metal desde el kernel\n");
+}
+
 // ---- spec 08 §1.1: first publication of an NVGFramebuffer ----
 
 static bool fr_published(void *target, void *ref, IOService *fb, IONotifier *notifier)
@@ -271,6 +313,8 @@ static bool fr_published(void *target, void *ref, IOService *fb, IONotifier *not
     IOLockUnlock(g_fr.lock);
     if (res != NVGA_FBREG_PUB_STORED)
         fb->release();
+    else
+        fr_desk_maybe();
     static const char *const what[] = { "guardado", "sin pipe (índice fuera de rango)", "repetido (se queda el primero)",
                                         "ya estaba", "ignorado (parando)" };
     IOLog("NVGA: A8 fbreg: framebuffer %s publicado, cabeza %llu: %s; cabezas publicadas 0x%x\n", fb->getName(),

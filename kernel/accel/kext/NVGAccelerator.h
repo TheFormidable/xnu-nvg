@@ -78,6 +78,12 @@ void present_stop(NVGAccelerator *a);
 void present_finish(NVGAccelerator *a);
 // P8: nvga_surf.cpp's sys_wake (a hold's or the copy engine's RM wake-up): kicks the display's worker if it sleeps for it
 void present_wake(void);
+// 0.6.4, boot-arg nvgadesk=1 (nvga_fam_fbreg.cpp, at NVGFramebuffer's first publication): the same arming as
+// {"nvga-present": true} and {"nvga-metal": true}, from the kernel, so that WindowServer finds the pipe and the
+// capabilities when it builds its GPU at its own start (CoreDisplay maps the IOFramebuffer to its pipe only then;
+// a relogin does not restart WindowServer, 23.º K1). The Metal half is nvga_gate.cpp's.
+IOReturn present_arm_kernel(NVGAccelerator *a);
+void metal_arm_kernel(NVGAccelerator *a);
 }
 
 // The externalMethod of every user client NVGA subclasses: the family's own, unchanged, counted by selector and result.

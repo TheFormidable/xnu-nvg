@@ -184,6 +184,7 @@ struct nvga_ps {
 
 static struct nvga_ps g_ps;   // one accelerator; NVGA stays loaded once started, so this lives as long as the kext
 static bool ps_setup(NVGAccelerator *a);
+static IOReturn ps_arm(NVGAccelerator *a, OSBoolean *arm);
 static bool ps_setup_loop(NVGAccelerator *a);
 
 static uint64_t ps_now(void)
@@ -1470,6 +1471,38 @@ IOReturn nvgak::present_set_property(NVGAccelerator *a, OSObject *value)
         return kIOReturnNotPrivileged;
     if (dict)
         return ps_set_dict(a, dict);
+    return ps_arm(a, arm);
+}
+
+// 0.6.4 (nvgadesk=1): armed from the kernel; NVGFramebuffer may open its device after its publication, so its table is
+// asked again for up to 30 s (from a thread call: sleeping is allowed)
+IOReturn nvgak::present_arm_kernel(NVGAccelerator *a)
+{
+    const IOReturn r = ps_arm(a, kOSBooleanTrue);
+    for (unsigned t = 0; r == kIOReturnSuccess && t < 300 && !__atomic_load_n(&g_ps.have_table, __ATOMIC_ACQUIRE) &&
+                         !g_ps.stopping; t++) {
+        IOSleep(100);
+        IOLockLock(g_ps.lock);
+        struct nvga_pipe_state *ask[PS_PIPES];
+        unsigned n = 0;
+        for (unsigned i = 0; i < PS_PIPES; i++)
+            if (g_ps.pipes[i] && !g_ps.pipes[i]->nvgfb)
+                ask[n++] = g_ps.pipes[i];
+        IOLockUnlock(g_ps.lock);
+        for (unsigned i = 0; i < n; i++)
+            ps_ask_table(ask[i]);
+        if (__atomic_load_n(&g_ps.have_table, __ATOMIC_ACQUIRE)) {
+            g_ps.published_ns = 0;
+            ps_kick();
+        }
+    }
+    IOLog("NVGA: 0.6.4 nvgadesk: pantalla armada desde el kernel (%#x), tabla de NVGFramebuffer: %s\n", r,
+          g_ps.have_table ? "sí" : "no");
+    return r;
+}
+
+static IOReturn ps_arm(NVGAccelerator *a, OSBoolean *arm)
+{
     if (!ps_setup(a))
         return kIOReturnNoMemory;
     if (arm->isTrue()) {
