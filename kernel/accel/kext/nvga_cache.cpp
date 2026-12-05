@@ -68,8 +68,10 @@ nvga_ret_t NVGAccelerator::acceleratorWillUnlock(char const *who, int line)   //
     return IOGraphicsAccelerator2::acceleratorWillUnlock(who, line);
 }
 
+bool nvgak::fam_held() { return nvga_owner_held(&g_owner, self_thread()) != 0; }
 void nvgak::owner_pin() { nvga_owner_pin(&g_owner, self_thread()); }
 void nvgak::owner_unpin() { nvga_owner_unpin(&g_owner, self_thread()); }
+bool nvgak::owner_held() { return nvga_owner_held(&g_owner, self_thread()) != 0; }
 
 // The lock for a slot the family may call with it held or not: taken (pinned, NVGA's own path) only when this thread
 // does not hold it. false: there is no lock (the family is not started or is going away).
@@ -492,6 +494,31 @@ nvga_ret_t NVGAVidMemory::init(IOGraphicsAccelerator2 *a, IOAccelShared2 *shared
     return IOAccelVidMemory::init(a, shared, res, bytes, param);
 }
 
+// Under the family's lock: the resource bound to its core plane (registered first if needed) and the plane given video
+// memory within the budget, with its content paged on; the validity words follow. A resource already bound only gets
+// its video memory again (after a deallocPhysical). `surf` is the device cache's IOSurface, held by the caller.
+// 25G342 (A4 §9.1): newResourceWithIOSurfaceDeviceCache does not call allocMemory, so allocPhysical runs only when the
+// family wires the video memory (IOAccelVidMemory::wire); a grant or an export binds here first (nvga_surf.cpp).
+uint32_t nvgak::cache_bind(NVGAccelerator *a, NVGAResource *res, OSObject *surf)
+{
+    if (!res || !res->nv.bytes || (!res->nv.id && !surf))
+        return NVGA_ST_UNSUPPORTED;
+    uint32_t id = res->nv.id;
+    uint32_t st = id ? NVGA_ST_OK : nvgak::a4_bind(a, surf, res->nv.plane, res, &id);
+    struct nvga *g = nvgak::a4_core(a);
+    if (st == NVGA_ST_OK)
+        st = nvga_plane_vram(g, id, res->nv.plane);
+    struct nvga_plane *p = st == NVGA_ST_OK ? core_plane(g, id, res->nv.plane) : nullptr;
+    if (!p)
+        return st ? st : (uint32_t) NVGA_ST_INVALID;
+    if (surf) {
+        res->nv.seen = ios_counters(surf);
+        res->nv.seen_valid = 1;
+    }
+    nvgak::cache_words(a, res);
+    return NVGA_ST_OK;
+}
+
 // The video memory of an IOSurface device cache resource of NVGA is its core plane's: the plane is registered and
 // bound to the resource here (the resource owns its life from now on), and given video memory now, within the
 // budget, with the plane's content paged on. Any other video memory through the family is refused, as in A3m (§4).
@@ -499,7 +526,11 @@ nvga_ret_t NVGAVidMemory::init(IOGraphicsAccelerator2 *a, IOAccelShared2 *shared
 nvga_ret_t NVGAVidMemory::allocPhysical()   // slot 61
 {
     NVGAResource *res = OSDynamicCast(NVGAResource, (OSObject *) nv.res);
-    if (!res || *at(res, RES_TYPE) != 0xc0 || (!res->nv.id && !res->nv.surf) || !res->nv.bytes) {
+    // The device cache's IOSurface, read from the resource's cache now: allocPhysical runs when the family wires the
+    // video memory (IOAccelVidMemory::wire), long after slot 62, so slot 62's pointer is never used here.
+    OSObject *cache = res ? *(OSObject *volatile *) at(res, RES_CACHE) : nullptr;
+    OSObject *surf = cache ? *(OSObject *volatile *) at(cache, CACHE_SURF) : nullptr;
+    if (!res || *at(res, RES_TYPE) != 0xc0 || (!res->nv.id && !surf) || !res->nv.bytes) {
         // P6, §11: video memory for any other resource of the family (new_resource, data buffers) is refused by
         // design: nothing NVGA runs reads it (the family's channels and page tables carry no GPU work, A3m §4; Metal's
         // memory is NVGMetal's, through the RM). createVidMemory then fails and allocMemory logs it.
@@ -512,23 +543,13 @@ nvga_ret_t NVGAVidMemory::allocPhysical()   // slot 61
         NVGA_NOT_YET("NVGAVidMemory::allocPhysical (no family lock)");
         return 0;
     }
-    uint32_t id = res->nv.id;   // bound already: video memory again after a deallocPhysical
-    uint32_t st = id ? NVGA_ST_OK : nvgak::a4_bind(a, res->nv.surf, res->nv.plane, res, &id);
-    struct nvga *g = nvgak::a4_core(a);
-    if (st == NVGA_ST_OK)
-        st = nvga_plane_vram(g, id, res->nv.plane);
-    struct nvga_plane *p = st == NVGA_ST_OK ? core_plane(g, id, res->nv.plane) : nullptr;
-    if (p) {
+    uint32_t st = nvgak::cache_bind(a, res, surf);
+    const uint32_t id = res->nv.id;
+    struct nvga_plane *p = st == NVGA_ST_OK ? core_plane(nvgak::a4_core(a), id, res->nv.plane) : nullptr;
+    if (p)
         nv.backed = p->vram_bytes;
-        if (res->nv.surf) {
-            res->nv.seen = ios_counters(res->nv.surf);
-            res->nv.seen_valid = 1;
-        }
-        nvgak::cache_words(a, res);
-    }
     if (took)
         nvgak::fam_unlock(a);
-    res->nv.surf = nullptr;   // not retained: not to be used after deviceCacheForIOSurface returns
     if (!p) {
         __atomic_store_n(&g_refusal, st ? st : (uint32_t) NVGA_ST_INVALID, __ATOMIC_RELAXED);
         NVGA_NOT_YET("NVGAVidMemory::allocPhysical refused for an IOSurface plane");

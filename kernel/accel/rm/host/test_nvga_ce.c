@@ -88,7 +88,8 @@ static struct {
     NV_SEMAPHORE_SURFACE_ALLOC_PARAMETERS ssp; uint32_t h_semsurf, ss_parent;
     uint32_t bind_engine, scheduled, token_index, bound_channel, bound_index, unbound, ceid_queries;
     /* the GPU */
-    uint32_t gp_get, ext_base, subch4_obj, ce_in_hi, ce_in_lo, ce_out_hi, ce_out_lo, ce_len;
+    uint32_t gp_get, ext_base, subch4_obj, ce_in_hi, ce_in_lo, ce_out_hi, ce_out_lo, ce_len, remap_b, remap_comp;
+    unsigned fills;
     uint32_t sem_lo, sem_hi, pay_lo, pay_hi;
     unsigned launches, releases, nonstall, kicks_seen, gpu_errors;
     uint64_t copied;
@@ -216,7 +217,19 @@ static void gpu_step(void)
                     if (addr == 0x400) R.ce_in_hi = d; else if (addr == 0x404) R.ce_in_lo = d;
                     else if (addr == 0x408) R.ce_out_hi = d; else if (addr == 0x40c) R.ce_out_lo = d;
                     else if (addr == 0x418) R.ce_len = d;
-                    else if (addr == 0x300) {
+                    else if (addr == 0x704) R.remap_b = d;   /* P7: SET_REMAP_CONST_B, SET_REMAP_COMPONENTS */
+                    else if (addr == 0x708) R.remap_comp = d;
+                    else if (addr == 0x300 && d == 0x04000586u) {   /* P7: the same with REMAP_ENABLE: a fill */
+                        if ((R.remap_comp & 0x7u) != 5u || (R.remap_comp >> 24) != 0u || (R.remap_comp & ~0x00030007u))
+                            { gpu_error("SET_REMAP_COMPONENTS (DST_X = CONST_B, one component)", R.remap_comp); return; }
+                        const uint32_t size = ((R.remap_comp >> 16) & 3u) + 1u;
+                        if (size == 3u) { gpu_error("remap component size 3", R.remap_comp); return; }
+                        uint64_t dst = ((uint64_t) R.ce_out_hi << 32) | R.ce_out_lo;
+                        unsigned char *t = translate(dst, (uint64_t) R.ce_len * size);
+                        if (!t) { gpu_error("CE fill outside a mapping", dst); return; }
+                        for (uint32_t e = 0; e < R.ce_len; e++) memcpy(t + (uint64_t) e * size, &R.remap_b, size);
+                        R.copied += (uint64_t) R.ce_len * size; R.launches++; R.fills++; has_launch = 1;
+                    } else if (addr == 0x300) {
                         if (d != 0x04000186u) gpu_error("LAUNCH_DMA (non-pipelined, flush sys, pitch, virtual, no PLC)", d);
                         uint64_t src = ((uint64_t) R.ce_in_hi << 32) | R.ce_in_lo, dst = ((uint64_t) R.ce_out_hi << 32) | R.ce_out_lo;
                         unsigned char *s = translate(src, R.ce_len), *t = translate(dst, R.ce_len);
@@ -826,6 +839,159 @@ static void test_holds(void)
     CHECK(R.gpu_errors == 0);
 }
 
+/* ---- P7: nvga_rm_blit ---- */
+#define BW 256u          /* pixels of a line                                  */
+#define BH 64u           /* lines                                             */
+#define BP 1280u         /* pitch: 1024 bytes of pixels and 256 bytes of pad  */
+static unsigned char REF[BP * BH], REF2[BP * BH];
+static void bpattern(unsigned char *m, unsigned seed) { for (unsigned i = 0; i < BP * BH; i++) m[i] = (unsigned char) (i * 7 + seed + (i >> 9)); }
+/* what nvga_rm_blit must leave: a row-wise memmove, in the order memmove would use when in place */
+static void ref_copy(unsigned char *d, const unsigned char *s, uint64_t doff, uint64_t soff, uint32_t w, uint32_t lines)
+{
+    if (d == s && doff > soff) { for (uint32_t i = lines; i--; ) memmove(d + doff + (uint64_t) i * BP, s + soff + (uint64_t) i * BP, w); }
+    else for (uint32_t i = 0; i < lines; i++) memmove(d + doff + (uint64_t) i * BP, s + soff + (uint64_t) i * BP, w);
+}
+static void ref_fill(unsigned char *d, uint64_t off, uint32_t w, uint32_t lines, uint32_t v, uint32_t bpp)
+{
+    for (uint32_t i = 0; i < lines; i++) for (uint32_t x = 0; x < w; x += bpp) memcpy(d + off + (uint64_t) i * BP + x, &v, bpp);
+}
+static struct nvga_rm_blit bcopy_req(uint32_t d, uint32_t s, uint64_t doff, uint64_t soff, uint32_t w, uint32_t lines)
+{ return (struct nvga_rm_blit){ .dst = d, .src = s, .dst_off = doff, .src_off = soff, .dst_pitch = BP, .src_pitch = BP, .width_bytes = w, .lines = lines }; }
+
+static void blit_cases(uint32_t h1, uint32_t h2, int ce)
+{
+    unsigned char *m1 = obj(h1)->mem, *m2 = obj(h2)->mem;
+    const unsigned l0 = R.launches;
+    /* between two memories: a 100x40 rectangle from (3, 5) to (17, 9) */
+    bpattern(m1, 1); bpattern(m2, 2); memcpy(REF, m2, sizeof REF);
+    struct nvga_rm_blit b = bcopy_req(h2, h1, 9 * BP + 17 * 4, 5 * BP + 3 * 4, 100 * 4, 40);
+    CHECK(nvga_rm_blit(&RM, &b) == NV_OK);
+    ref_copy(REF, m1, b.dst_off, b.src_off, b.width_bytes, b.lines);
+    CHECK(memcmp(m2, REF, sizeof REF) == 0);
+    CHECK(ce ? R.launches == l0 + 40 : R.launches == l0);
+    /* in place, down and right (a scroll): lines from the bottom up */
+    bpattern(m1, 3); memcpy(REF, m1, sizeof REF);
+    b = bcopy_req(h1, h1, 12 * BP + 40 * 4, 2 * BP + 0, 200 * 4, 50);
+    CHECK(nvga_rm_blit(&RM, &b) == NV_OK);
+    ref_copy(REF, REF, b.dst_off, b.src_off, b.width_bytes, b.lines);
+    CHECK(memcmp(m1, REF, sizeof REF) == 0);
+    /* in place, up */
+    bpattern(m1, 4); memcpy(REF, m1, sizeof REF);
+    b = bcopy_req(h1, h1, 1 * BP + 8, 7 * BP + 8, 128 * 4, 50);
+    CHECK(nvga_rm_blit(&RM, &b) == NV_OK);
+    ref_copy(REF, REF, b.dst_off, b.src_off, b.width_bytes, b.lines);
+    CHECK(memcmp(m1, REF, sizeof REF) == 0);
+    /* in place, the same lines shifted right by 3 pixels: each line overlaps itself (the copy engine stages it) */
+    bpattern(m1, 5); memcpy(REF, m1, sizeof REF);
+    b = bcopy_req(h1, h1, 4 * BP + 12, 4 * BP, 200 * 4, 30);
+    const unsigned l1 = R.launches;
+    CHECK(nvga_rm_blit(&RM, &b) == NV_OK);
+    ref_copy(REF, REF, b.dst_off, b.src_off, b.width_bytes, b.lines);
+    CHECK(memcmp(m1, REF, sizeof REF) == 0);
+    CHECK(ce ? R.launches == l1 + 60 : R.launches == l1);
+    /* and shifted left */
+    bpattern(m1, 6); memcpy(REF, m1, sizeof REF);
+    b = bcopy_req(h1, h1, 4 * BP, 4 * BP + 20, 200 * 4, 30);
+    CHECK(nvga_rm_blit(&RM, &b) == NV_OK);
+    ref_copy(REF, REF, b.dst_off, b.src_off, b.width_bytes, b.lines);
+    CHECK(memcmp(m1, REF, sizeof REF) == 0);
+    /* fills: 4, 2 and 1-byte pixels; the colour is cut to the pixel */
+    bpattern(m2, 7); memcpy(REF, m2, sizeof REF);
+    struct nvga_rm_blit f = { .dst = h2, .dst_off = 3 * BP + 16, .dst_pitch = BP, .width_bytes = 64 * 4, .lines = 20, .fill = 0xff336699u, .bpp = 4 };
+    CHECK(nvga_rm_blit(&RM, &f) == NV_OK);
+    ref_fill(REF, f.dst_off, f.width_bytes, f.lines, f.fill, 4);
+    f = (struct nvga_rm_blit){ .dst = h2, .dst_off = 30 * BP + 2, .dst_pitch = BP, .width_bytes = 50 * 2, .lines = 10, .fill = 0xabcd1234u, .bpp = 2 };
+    CHECK(nvga_rm_blit(&RM, &f) == NV_OK);
+    ref_fill(REF, f.dst_off, f.width_bytes, f.lines, 0x1234u, 2);
+    f = (struct nvga_rm_blit){ .dst = h2, .dst_off = 50 * BP + 1, .dst_pitch = BP, .width_bytes = 77, .lines = 5, .fill = 0x5au, .bpp = 1 };
+    CHECK(nvga_rm_blit(&RM, &f) == NV_OK);
+    ref_fill(REF, f.dst_off, f.width_bytes, f.lines, 0x5au, 1);
+    CHECK(memcmp(m2, REF, sizeof REF) == 0);
+    /* onto itself: nothing to do */
+    b = bcopy_req(h1, h1, BP, BP, 64, 4);
+    const unsigned l2 = R.launches;
+    CHECK(nvga_rm_blit(&RM, &b) == NV_OK && R.launches == l2);
+}
+
+static void test_blit(void)
+{
+    reset(); open_rm();
+    uint32_t h1 = vram(BP * BH), h2 = vram(BP * BH);
+    /* through the copy engine */
+    blit_cases(h1, h2, 1);
+    CHECK(RM.ce.state == NVGA_CE_READY && RM.ce.st.blit_ce == 8 && RM.ce.st.blit_bar1 == 0 && R.fills == 35 && R.gpu_errors == 0);
+    /* through BAR1 */
+    nvga_ce_set_mode(&RM, NVGA_COPY_BAR1);
+    const unsigned maps = R.cpu_maps, unmaps = R.cpu_unmaps;
+    blit_cases(h1, h2, 0);
+    CHECK(RM.ce.st.blit_bar1 == 8 && R.cpu_maps > maps && R.cpu_maps - maps == R.cpu_unmaps - unmaps);
+    nvga_ce_set_mode(&RM, NVGA_COPY_AUTO);
+    /* what is refused before anything is touched */
+    struct nvga_rm_blit b = bcopy_req(h2, h1, 0, 0, 64, 4);
+    b.dst = 0x1234; CHECK(nvga_rm_blit(&RM, &b) == NV_ERR_INVALID_ARGUMENT);
+    b = bcopy_req(h2, h1, 200 * BP, 0, 64, 4); CHECK(nvga_rm_blit(&RM, &b) == NV_ERR_INVALID_ARGUMENT);   /* past the end */
+    b = bcopy_req(h2, h1, 0, 0, 64, 0); CHECK(nvga_rm_blit(&RM, &b) == NV_ERR_INVALID_ARGUMENT);
+    b = bcopy_req(h2, h1, 0, 0, 64, 4); b.src_pitch = 32; CHECK(nvga_rm_blit(&RM, &b) == NV_ERR_INVALID_ARGUMENT);   /* pitch < width */
+    b = bcopy_req(h1, h1, BP + 4, BP, 64, 4); b.src_pitch = BP * 2; CHECK(nvga_rm_blit(&RM, &b) == NV_ERR_INVALID_ARGUMENT);   /* in place, two pitches */
+    struct nvga_rm_blit f = { .dst = h2, .dst_pitch = BP, .width_bytes = 6, .lines = 1, .bpp = 4 };
+    CHECK(nvga_rm_blit(&RM, &f) == NV_ERR_INVALID_ARGUMENT);
+    f.bpp = 3; f.width_bytes = 6; CHECK(nvga_rm_blit(&RM, &f) == NV_ERR_INVALID_ARGUMENT);
+    CHECK(nvga_rm_blit(&RM, 0) == NV_ERR_INVALID_ARGUMENT);
+    /* the copy engine hangs during a copy between two memories: BAR1 redoes it */
+    unsigned char *m1 = obj(h1)->mem, *m2 = obj(h2)->mem;
+    R.hang = 1;
+    bpattern(m1, 8); bpattern(m2, 9); memcpy(REF, m2, sizeof REF);
+    b = bcopy_req(h2, h1, 2 * BP, 0, 512, 20);
+    CHECK(nvga_rm_blit(&RM, &b) == NV_OK && RM.ce.state == NVGA_CE_BROKEN && RM.ce.st.blit_bar1 == 9);
+    ref_copy(REF, m1, b.dst_off, b.src_off, b.width_bytes, b.lines);
+    CHECK(memcmp(m2, REF, sizeof REF) == 0);
+    /* from then on BAR1, in place too */
+    memcpy(REF2, m1, sizeof REF2);
+    b = bcopy_req(h1, h1, 6 * BP, 2 * BP, 512, 20);
+    CHECK(nvga_rm_blit(&RM, &b) == NV_OK && RM.ce.st.blit_bar1 == 10);
+    ref_copy(REF2, REF2, b.dst_off, b.src_off, b.width_bytes, b.lines);
+    CHECK(memcmp(m1, REF2, sizeof REF2) == 0);
+    nvga_rm_close(&RM);
+    /* an in-place copy whose push was sent when the copy engine hung is not redone through BAR1 (it would read lines
+       the GPU may already have moved): the timeout */
+    reset(); open_rm();
+    h1 = vram(BP * BH);
+    CHECK(nvga_ce_start(&RM) == NV_OK);
+    R.hang = 1;
+    b = bcopy_req(h1, h1, 6 * BP, 2 * BP, 512, 20);
+    CHECK(nvga_rm_blit(&RM, &b) == NV_ERR_TIMEOUT && RM.ce.st.blit_bar1 == 0);
+    nvga_rm_close(&RM);
+    /* BAR1 over more than one 16 MiB window: an in-place scroll of 1200 lines of 16 KiB, down then up */
+    reset(); open_rm();
+    nvga_ce_set_mode(&RM, NVGA_COPY_BAR1);
+    const uint32_t P = 16384, L = 1300;
+    h1 = vram((uint64_t) P * L);
+    unsigned char *big = obj(h1)->mem, *ref = malloc((size_t) P * L);
+    for (uint64_t i = 0; i < (uint64_t) P * L; i++) big[i] = (unsigned char) (i * 13 + (i >> 14));
+    memcpy(ref, big, (size_t) P * L);
+    b = (struct nvga_rm_blit){ .dst = h1, .src = h1, .dst_off = 100ull * P + 64, .src_off = 64, .dst_pitch = P, .src_pitch = P, .width_bytes = P - 128, .lines = 1200 };
+    const unsigned w0 = R.cpu_maps;
+    CHECK(nvga_rm_blit(&RM, &b) == NV_OK && R.cpu_maps - w0 >= 2);
+    for (uint32_t i = 1200; i--; ) memmove(ref + b.dst_off + (uint64_t) i * P, ref + b.src_off + (uint64_t) i * P, b.width_bytes);
+    CHECK(memcmp(big, ref, (size_t) P * L) == 0);
+    b.dst_off = 64; b.src_off = 90ull * P + 64;
+    CHECK(nvga_rm_blit(&RM, &b) == NV_OK);
+    for (uint32_t i = 0; i < 1200; i++) memmove(ref + b.dst_off + (uint64_t) i * P, ref + b.src_off + (uint64_t) i * P, b.width_bytes);
+    CHECK(memcmp(big, ref, (size_t) P * L) == 0 && R.cpu_maps == R.cpu_unmaps);
+    free(ref);
+    nvga_rm_close(&RM);
+    /* mode CE without a channel: the error, no BAR1 */
+    reset(); R.coherent = 0; open_rm();
+    h1 = vram(BP * BH); h2 = vram(BP * BH);
+    nvga_ce_set_mode(&RM, NVGA_COPY_CE);
+    b = bcopy_req(h2, h1, 0, 0, 64, 4);
+    CHECK(nvga_rm_blit(&RM, &b) == NV_ERR_NOT_SUPPORTED && RM.ce.st.blit_bar1 == 0);
+    nvga_ce_set_mode(&RM, NVGA_COPY_AUTO);
+    CHECK(nvga_rm_blit(&RM, &b) == NV_OK && RM.ce.st.blit_bar1 == 1);
+    nvga_rm_close(&RM);
+    CHECK(R.gpu_errors == 0);
+}
+
 int main(void)
 {
     test_bringup();
@@ -835,6 +1001,7 @@ int main(void)
     test_broken();
     test_unavailable();
     test_holds();
+    test_blit();
     reset();
     printf("nvga ce: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;

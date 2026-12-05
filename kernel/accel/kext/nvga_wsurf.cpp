@@ -8,6 +8,16 @@
 // work), counted in nvga-slots and logged once. The recording never changes what a slot answers.
 #include "NVGAccelerator.h"
 #include "nvga_wsurf.h"
+#include "nvga_wsurf_plan.h"
+#if !NVGA_HOST_STUBS
+#include "nvga_cache.h"
+extern "C" {
+#include "nvga_abi.h"
+#include "nvga_core.h"
+#include "nvga_rm.h"
+}
+extern "C" boolean_t PE_parse_boot_argn(const char *arg_string, void *arg_ptr, int max_arg);
+#endif
 
 static struct nvga_wsurf_stat g_wsurf;
 static const struct nvga_swap_sink *volatile g_swap_sink;
@@ -41,6 +51,142 @@ static void note_rects(IOAccel2DBlitRectStruc *rects, unsigned int n, volatile u
     if (rects && n)
         __atomic_store_n(&g_wsurf.blit_rect0, *(const volatile uint64_t *) rects, __ATOMIC_RELAXED);
 }
+
+// ---- P7 (docs/NVGA-P7-legado.md): the legacy blits in NVGA's video memory, behind nvgawsurf=1 ----
+// The family calls blitCopy and blitFill from IOAccel2DContext2::blit with its lock held (lock_busy, acceleratorDidLock),
+// on resources it found for the command: a legacy surface's resource or the display machine's framebuffer resource.
+// Only those that are NVGA resources bound to a core plane (an IOSurface's device cache, NVGA-A4 §6) are NVGA's to
+// write; any other is refused and counted, which is what every blit did before P7 (and what AppleParavirtGPU does). The
+// slots return void to the family: the IOAccelEvent is not signalled by NVGA, and the copy is finished when the slot
+// returns (nvga_rm_blit waits for the copy engine), so nothing after it can see the old content.
+static bool wsurf_on()
+{
+    uint32_t g = __atomic_load_n(&g_wsurf.blit_gate, __ATOMIC_RELAXED);
+#if !NVGA_HOST_STUBS
+    if (!g) {
+        uint32_t v = 0;
+        g = PE_parse_boot_argn("nvgawsurf", &v, sizeof v) && v == 1 ? 1u : 2u;
+        put32(&g_wsurf.blit_gate, g);
+        if (g == 1)
+            IOLog("NVGA: P7: blits heredados de WindowServer activos (nvgawsurf=1)\n");
+    }
+#endif
+    return g == 1;
+}
+
+#if !NVGA_HOST_STUBS
+// The core plane of a family resource: an NVGA resource bound to the core, else NULL.
+static NVGAResource *bound(IOAccelResource2 *r)
+{
+    NVGAResource *n = OSDynamicCast(NVGAResource, r);
+    return n && n->nv.id ? n : nullptr;
+}
+
+struct ws_side {
+    NVGAResource *res;
+    uint32_t rm_memory;
+    struct nvga_ws_plane p;
+};
+
+// nvga_kernel_access for one side; false (counted) when the call may not go on.
+static bool ws_access(struct nvga *g, struct ws_side *x, int write)
+{
+    struct nvga_plane_desc d = {};
+    const uint32_t st = nvga_kernel_access(g, x->res->nv.id, x->res->nv.plane, write, &x->rm_memory, &d);
+    if (st == NVGA_ST_BUSY) {
+        bump(&g_wsurf.blit_busy);
+        return false;
+    }
+    if (st != NVGA_ST_OK) {
+        bump(&g_wsurf.blit_access);
+        put32(&g_wsurf.blit_last_access, st);
+        return false;
+    }
+    x->p.width = d.width, x->p.height = d.height, x->p.pitch = d.bytes_per_row, x->p.format = d.format;
+    x->p.bytes = d.bytes;
+    return true;
+}
+
+// One blitCopy or blitFill (fill: no source, color is the pixel): the contract of nvga_kernel_access (nvga_core.h) under the family's hold
+// the caller already has: access, the blits, then wrote only if something was written.
+static void ws_blit(bool fill, IOAccelResource2 *src_r, IOAccelResource2 *dst_r, const IOAccel2DBlitRectStruc *rects,
+                    unsigned int n, uint32_t color)
+{
+    struct ws_side s = { fill ? nullptr : bound(src_r), 0, {} }, d = { bound(dst_r), 0, {} };
+    if (!d.res || (!fill && !s.res)) {
+        bump(&g_wsurf.blit_unbound);
+        return;
+    }
+    if (!rects || !n)
+        return;
+    if (!nvgak::owner_held()) {
+        bump(&g_wsurf.blit_unlocked);
+        return;
+    }
+    NVGAccelerator *a = nvgak::accelerator();
+    struct nvga *g = nvgak::a4_core(a);
+    struct nvga_rm *rm = nvgak::a4_rm(a);
+    if (!g || !rm) {
+        bump(&g_wsurf.blit_no_core);
+        return;
+    }
+    nvgak::owner_pin();   // a page-on that access causes may not let the family's lock go under this call
+    const bool same = !fill && s.res->nv.id == d.res->nv.id && s.res->nv.plane == d.res->nv.plane;
+    bool ok = ws_access(g, &d, 1);
+    if (ok && !fill) {
+        if (same)
+            s.rm_memory = d.rm_memory, s.p = d.p;
+        else
+            ok = ws_access(g, &s, 0);
+    }
+    uint64_t done = 0;
+    if (ok) {
+        const int16_t *r = (const int16_t *) (const void *) rects;   // six int16 per rectangle (nvga_wsurf_plan.h)
+        for (unsigned int i = 0; i < n; i++, r += 6) {
+            struct nvga_ws_op op = {};
+            int clipped = 0;
+            const enum nvga_ws_plan pl = fill ? nvga_ws_fill(r, &d.p, &op, &clipped) : nvga_ws_copy(r, &s.p, &d.p, &op, &clipped);
+            if (pl == NVGA_WS_EMPTY) {
+                bump(&g_wsurf.blit_empty);
+                continue;
+            }
+            if (pl != NVGA_WS_OK) {   // a property of the planes: every rectangle would be refused the same way
+                bump(pl == NVGA_WS_FORMAT ? &g_wsurf.blit_format : &g_wsurf.blit_geometry);
+                break;
+            }
+            if (clipped)
+                bump(&g_wsurf.blit_clipped);
+            struct nvga_rm_blit b = {};
+            b.dst = d.rm_memory, b.dst_off = op.dst_off, b.dst_pitch = d.p.pitch;
+            b.src = fill ? 0 : s.rm_memory, b.src_off = op.src_off, b.src_pitch = fill ? 0 : s.p.pitch;
+            b.width_bytes = op.width_bytes, b.lines = op.lines;
+            b.fill = color, b.bpp = fill ? 4 : 0;
+            const uint32_t st = nvga_rm_blit(rm, &b);
+            if (st) {
+                bump(&g_wsurf.blit_failed);
+                put32(&g_wsurf.blit_last_rm, st);
+                break;
+            }
+            done++;
+        }
+    }
+    // Video memory written: the newest copy of the destination is there now. A rectangle that failed after others were
+    // written leaves them written, so they are marked too; one that failed alone marks nothing (contract of
+    // nvga_kernel_wrote).
+    if (done) {
+        nvga_kernel_wrote(g, d.res->nv.id, d.res->nv.plane);
+        bump(&g_wsurf.blit_done);
+        bump(&g_wsurf.blit_done_rects, done);
+    }
+    // access may have paged either side on: the family's validity words follow the core
+    nvgak::cache_words(a, d.res);
+    if (s.res && !same)
+        nvgak::cache_words(a, s.res);
+    nvgak::owner_unpin();
+}
+#else
+static void ws_blit(bool, IOAccelResource2 *, IOAccelResource2 *, const IOAccel2DBlitRectStruc *, unsigned int, uint32_t) {}
+#endif
 
 nvga_ret_t NVGASurface::copyFromBuffer(int, int, int, int, unsigned int, unsigned int, IOAccelEvent*, IOAccelResource2*, IOAccelSysMemory*, unsigned int, unsigned long long, unsigned int)   // slot 300
 {
@@ -114,20 +260,34 @@ nvga_ret_t NVGASurface::nvga_unnamed_slot333(void *, void *, void *, void *, uin
 
 nvga_ret_t NVGA2DContext::blitCopy(IOAccelEvent*, IOAccelResource2 *src, IOAccelResource2 *dst, IOAccel2DBlitRectStruc *rects, unsigned int n)   // slot 360
 {
-    NVGA_NOT_YET("NVGA2DContext::blitCopy");
+    // one record per boot: the gate does not change once read (refused, and logged once, while it is off)
+    const bool on = wsurf_on();
+    if (on)
+        NVGA_SLOT("NVGA2DContext::blitCopy");
+    else
+        NVGA_NOT_YET("NVGA2DContext::blitCopy");
     bump(&g_wsurf.blit_copy);
     put32(&g_wsurf.blit_src_type1, resource_type1(src));
     put32(&g_wsurf.blit_dst_type1, resource_type1(dst));
     note_rects(rects, n, &g_wsurf.blit_copy_rects);
+    if (on)
+        ws_blit(false, src, dst, rects, n, 0);
     return 0;
 }
 
 nvga_ret_t NVGA2DContext::blitFill(IOAccelEvent*, unsigned int color, IOAccelResource2 *dst, IOAccel2DBlitRectStruc *rects, unsigned int n)   // slot 361
 {
-    NVGA_NOT_YET("NVGA2DContext::blitFill");
+    // one record per boot: the gate does not change once read (refused, and logged once, while it is off)
+    const bool on = wsurf_on();
+    if (on)
+        NVGA_SLOT("NVGA2DContext::blitFill");
+    else
+        NVGA_NOT_YET("NVGA2DContext::blitFill");
     bump(&g_wsurf.blit_fill);
     put32(&g_wsurf.fill_color, color);
     put32(&g_wsurf.blit_dst_type1, resource_type1(dst));
     note_rects(rects, n, &g_wsurf.blit_fill_rects);
+    if (on)
+        ws_blit(true, nullptr, dst, rects, n, color);
     return 0;
 }

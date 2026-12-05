@@ -591,12 +591,68 @@ static void test_compositor(void)
     CHECK(nvga_compositor(&G, 0x9000u, 0) == NVGA_ST_OK && nvga_compositor(&G, 0x9100u, 1) == NVGA_ST_OK);
 }
 
+/* P7: the kext's own access to a plane's video memory (WindowServer's legacy blits) */
+static void test_kernel_access(void)
+{
+    reset(1ull << 30);
+    nvga_plane_add(&G, 7, 0, TASK_WS, &D1080, 0x7000);
+    uint32_t mem = 0; struct nvga_plane_desc d = { 0 };
+    CHECK(nvga_kernel_access(&G, 8, 0, 0, &mem, &d) == NVGA_ST_NO_SURFACE);
+    /* a source: video memory allocated and paged on, its handle and geometry given back, the validity both copies */
+    CHECK(nvga_kernel_access(&G, 7, 0, 0, &mem, &d) == NVGA_ST_OK && F.allocs == 1 && F.copies_on == 1);
+    CHECK(mem == 0xbeef0001u && d.width == 1920 && d.bytes_per_row == 7680 && d.format == 0x42475241u);
+    struct nvga_surf_state s = { .surface = 7 }; nvga_state(&G, &s);
+    CHECK(s.valid == (NVGA_VALID_VRAM | NVGA_VALID_SYS));
+    /* an access without nvga_kernel_wrote leaves the validity as it was, and pages on nothing more */
+    CHECK(nvga_kernel_access(&G, 7, 0, 1, &mem, 0) == NVGA_ST_OK && F.copies_on == 1);
+    s = (struct nvga_surf_state){ .surface = 7 }; nvga_state(&G, &s);
+    CHECK(s.valid == (NVGA_VALID_VRAM | NVGA_VALID_SYS) && G.stats.kernel_writes == 0);
+    /* the mark: video memory only; the next CPU lock pages off */
+    nvga_kernel_wrote(&G, 7, 0);
+    s = (struct nvga_surf_state){ .surface = 7 }; nvga_state(&G, &s);
+    CHECK(s.valid == NVGA_VALID_VRAM && G.stats.kernel_writes == 1);
+    CHECK(nvga_cpu_lock(&G, 7, 0, 0) == NVGA_ST_OK && F.copies_off == 1);
+    /* a CPU read lock: a source is fine, a destination is busy */
+    CHECK(nvga_kernel_access(&G, 7, 0, 0, &mem, 0) == NVGA_ST_OK);
+    CHECK(nvga_kernel_access(&G, 7, 0, 1, &mem, 0) == NVGA_ST_BUSY);
+    CHECK(nvga_cpu_unlock(&G, 7, 0) == NVGA_ST_OK);
+    /* a CPU write lock: both busy; after it, the plane is paged on again for the kext */
+    CHECK(nvga_cpu_lock(&G, 7, 0, 1) == NVGA_ST_OK);
+    CHECK(nvga_kernel_access(&G, 7, 0, 0, &mem, 0) == NVGA_ST_BUSY && nvga_kernel_access(&G, 7, 0, 1, &mem, 0) == NVGA_ST_BUSY);
+    CHECK(nvga_cpu_unlock(&G, 7, 0) == NVGA_ST_OK);
+    const uint32_t on = F.copies_on;
+    CHECK(nvga_kernel_access(&G, 7, 0, 1, &mem, 0) == NVGA_ST_OK && F.copies_on == on);   /* the unlock paged it on */
+    /* an outstanding writer: busy both ways, until its semaphore gets there */
+    struct nvga_surf_share r = share_req(7, 0, WS_CLIENT, D1080.bytes); nvga_grant(&G, TASK_WS, 1, &r);
+    struct nvga_hold_req h = { .op = NVGA_HOLD_OPEN, .surface = 7 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h);
+    struct nvga_hold_req a = { .op = NVGA_HOLD_ARM, .surface = 7, .hold = h.hold, .sem_client = WS_CLIENT, .sem_object = 1, .sem_index = 5, .value = 3 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a); CHECK(a.status == NVGA_ST_OK);
+    CHECK(nvga_kernel_access(&G, 7, 0, 0, &mem, 0) == NVGA_ST_BUSY && nvga_kernel_access(&G, 7, 0, 1, &mem, 0) == NVGA_ST_BUSY);
+    F.sem[5] = 3;
+    CHECK(nvga_kernel_access(&G, 7, 0, 1, &mem, 0) == NVGA_ST_OK);
+    /* no video memory to be had: the refusal, nothing marked */
+    nvga_plane_add(&G, 9, 0, TASK_WS, &D1080, 0x9000);
+    F.refuse_alloc = 1;
+    CHECK(nvga_kernel_access(&G, 9, 0, 1, &mem, 0) == NVGA_ST_NO_VRAM);
+    nvga_kernel_wrote(&G, 9, 0);   /* without video memory the mark does nothing */
+    s = (struct nvga_surf_state){ .surface = 9 }; nvga_state(&G, &s);
+    CHECK(s.valid == NVGA_VALID_SYS && G.stats.kernel_writes == 1);
+    F.refuse_alloc = 0;
+    /* a page-on that fails: the RM's refusal, the system memory still the newest */
+    F.refuse_copy = 1;
+    CHECK(nvga_kernel_access(&G, 9, 0, 0, &mem, 0) == NVGA_ST_RM);
+    s = (struct nvga_surf_state){ .surface = 9 }; nvga_state(&G, &s);
+    CHECK(s.valid == NVGA_VALID_SYS);
+    F.refuse_copy = 0;
+}
+
 int main(void)
 {
     test_grant(); test_export(); test_grant_limit(); test_dirty_and_cpu(); test_holds(); test_evict(); test_cpu_pageoff(); test_present();
     test_present_a5();
     test_hold_wakeups();
     test_compositor();
+    test_kernel_access();
     printf("nvga core: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

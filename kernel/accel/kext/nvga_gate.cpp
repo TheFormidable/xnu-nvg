@@ -21,6 +21,7 @@
 #include "nvga_selstat.h"
 #include "nvga_layout.h"
 #include "nvga_wsurf.h"
+#include "nvga_fam.h"
 #include <IOKit/IOLib.h>
 #include <IOKit/IOBufferMemoryDescriptor.h>
 #include <IOKit/IORangeAllocator.h>
@@ -171,16 +172,21 @@ uint64_t nvgak::stamp_memory(NVGAccelerator *a, unsigned int *count)
     return (uint64_t) (uintptr_t) a->stamps;
 }
 
-// As the fork's NVAccel::newGPUTask: one set of 32 GPU address ranges (1 TiB each, the first MiB kept out), shared by
-// every task. The family hands out addresses from them; in A3m none is ever mapped (commitIntoGPUPageTable refuses,
-// and says so), because no family channel runs GPU work.
+// As the fork's NVAccel::newGPUTask: one set of 32 GPU address ranges, shared by every task, from which the family
+// hands out the addresses of its memory maps (IOAccelTask::allocate 0x14b9e2a2: range map +0x78). P5: range i is
+// [NVGA_VA_BASE + i 2^40, +2^40) (rm/nvga_rm.h), one window each of NVGA's RM VA space where commitIntoGPUPageTable
+// maps the memory for real (rm/nvga_vamap.c), so the ranges never overlap one another (the fork's all started at 0)
+// and never reach the RM's own low addresses. withRange(0) is empty; deallocate() gives it the free range.
+static_assert(NVGA_VA_WINDOWS == 32, "one window per family range");
+static_assert(NVGA_VA_BASE % NVGA_VA_WINDOW == 0 && NVGA_VA_BASE >= NVGA_VA_WINDOWS * NVGA_VA_WINDOW,
+              "the ranges are aligned windows above the 32 TiB they would otherwise overlap");
 OSObject *nvgak::new_task(NVGAccelerator *a)
 {
-    for (unsigned i = 0; i < 32; i++)
+    for (unsigned i = 0; i < NVGA_VA_WINDOWS; i++)
         if (!a->ranges[i]) {
-            IORangeAllocator *r = IORangeAllocator::withRange(1ULL << 40, 4096);
+            IORangeAllocator *r = IORangeAllocator::withRange(0, 4096);
             if (r)
-                r->allocateRange(0, 0x100000);
+                r->deallocate(NVGA_VA_BASE + (IORangeScalar) i * NVGA_VA_WINDOW, NVGA_VA_WINDOW);
             a->ranges[i] = r;
         }
     NVGATask *t = OSTypeAlloc(NVGATask);
@@ -261,7 +267,8 @@ static void nvga_publish_selectors(NVGAccelerator *a, uint64_t total)
 static uint64_t nvga_wsurf_sum(const struct nvga_wsurf_stat *w)
 {
     return w->swap + w->blit_copy + w->blit_fill + w->copy_from + w->copy_to + w->shape + w->dirty_bits + w->slot327 +
-           w->slot333;
+           w->slot333 + w->blit_done_rects + w->blit_clipped + w->blit_empty + w->blit_unbound + w->blit_no_core +
+           w->blit_unlocked + w->blit_busy + w->blit_access + w->blit_format + w->blit_geometry + w->blit_failed;
 }
 
 static void nvga_publish_wsurf(NVGAccelerator *a, const struct nvga_wsurf_stat *w)
@@ -278,6 +285,12 @@ static void nvga_publish_wsurf(NVGAccelerator *a, const struct nvga_wsurf_stat *
         { "dirty-bits", w->dirty_bits }, { "slot327", w->slot327 }, { "slot333", w->slot333 },
         { "blit-rect0", w->blit_rect0 }, { "fill-color", w->fill_color }, { "shape-mask", w->shape_mask },
         { "shape-w", w->shape_w }, { "shape-h", w->shape_h },
+        // P7 (nvgawsurf=1): the blits NVGA did, and why it refused the others (nvga_wsurf.h)
+        { "blit-done", w->blit_done }, { "blit-done-rects", w->blit_done_rects }, { "blit-clipped", w->blit_clipped },
+        { "blit-empty", w->blit_empty }, { "blit-unbound", w->blit_unbound }, { "blit-no-core", w->blit_no_core },
+        { "blit-unlocked", w->blit_unlocked }, { "blit-busy", w->blit_busy }, { "blit-access", w->blit_access },
+        { "blit-format", w->blit_format }, { "blit-geometry", w->blit_geometry }, { "blit-failed", w->blit_failed },
+        { "blit-last-access", w->blit_last_access }, { "blit-last-rm", w->blit_last_rm },
     };
     for (auto &e : n)
         if (OSNumber *o = OSNumber::withNumber(e.v, 64)) {
@@ -294,6 +307,12 @@ static void nvga_publish_wsurf(NVGAccelerator *a, const struct nvga_wsurf_stat *
                 d->setObject(e.k, o);
                 o->release();
             }
+    // "on" with nvgawsurf=1, "off" without; absent until the first blit read the boot-arg
+    if (w->blit_gate)
+        if (OSString *o = OSString::withCStringNoCopy(w->blit_gate == 1 ? "on" : "off")) {
+            d->setObject("blits", o);
+            o->release();
+        }
     a->setProperty("nvga-wsurf", d);
     d->release();
 }
@@ -333,6 +352,7 @@ static void nvga_publish(OSObject *owner, IOTimerEventSource *timer)
         nvga_publish_wsurf(a, w);
         g_wsurf_published = ws;
     }
+    nvgak::ev_publish(a);   // P5: "nvga-events"
     if (timer)
         timer->setTimeoutMS(2000);
 }
@@ -418,6 +438,8 @@ bool NVGAccelerator::start(IOService *provider)
     setProperty("nvga-phase", "A3m");
     setProperty("nvga-metal", kOSBooleanFalse);
     setProperty("nvga-state", "started");
+    nvgak::rmc_start(this);   // A8: the carriers of RMT clients (spec 02 §3), before registerService lets anyone open
+    nvgak::perf_start(this, &ptrs, pci->getBusNumber(), pci->getDeviceNumber(), pci->getFunctionNumber());   // A8: spec 09 §2
     if (IOWorkLoop *wl = IOWorkLoop::workLoop()) {
         IOTimerEventSource *t = IOTimerEventSource::timerEventSource(this, nvga_publish);
         if (t && wl->addEventSource(t) == kIOReturnSuccess) {
@@ -439,6 +461,7 @@ bool NVGAccelerator::start(IOService *provider)
     IOLog("NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM %s; Metal sin armar\n",
           ptrs.version ? ptrs.version : "?");
     registerService();
+    nvgak::fbreg_start(this);   // A8 (spec 01 §3 7.10-7.13, 08 §1-§3): enableAccelerator, late framebuffer registration
     return true;
 }
 
@@ -515,6 +538,9 @@ IOReturn NVGAccelerator::setProperties(OSObject *properties)
 
 void NVGAccelerator::stop(IOService *provider)
 {
+    nvgak::perf_stop(this);   // A8: PerformanceStatistics' timers and RM client, before NVGA's own client (a4_stop)
+    nvgak::rmc_stop(this);   // A8: no RMT open enters any more; the carriers are let go
+    nvgak::fbreg_stop(this);   // A8 (spec 08 §1): no more framebuffer notifications; framebuffers and machine let go
     if (publisher) {   // removeEventSource takes the work loop's gate: no timeout runs after it returns
         IOTimerEventSource *t = (IOTimerEventSource *) publisher;
         t->cancelTimeout();
@@ -524,6 +550,7 @@ void NVGAccelerator::stop(IOService *provider)
         publisher = nullptr;
         publisher_loop = nullptr;
     }
+    nvgak::ev_stop(this);          // P5: the event pump stopped, mirrors and family mappings given back to the RM
     nvgak::present_stop(this);     // A5: heads back to the framebuffer's own buffer, display work loop stopped
     nvgak::a4_stop(this);   // under the family's lock, which the family's stop may take down
     nvgak::present_finish(this);   // A5: the NVKMS memory a4_stop's frees left waiting

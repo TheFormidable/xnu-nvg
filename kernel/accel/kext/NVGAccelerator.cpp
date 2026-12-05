@@ -6,6 +6,8 @@
 #include "NVGAccelerator.h"
 #include "nvga_selstat.h"
 #include "nvga_abi.h"
+#include "nvga_event_core.h"
+#include "nvga_fam.h"
 
 OSDefineMetaClassAndStructors(NVGAccelerator, IOGraphicsAccelerator2)
 OSDefineMetaClassAndStructors(NVGAEventMachine, IOAccelEventMachineFast2)
@@ -56,7 +58,7 @@ nvga_ret_t NVGAccelerator::populateAccelConfig(IOAccelConfig *c)   // slot 310
     *(uint64_t *) (p + 0x00) = (uint64_t) (uintptr_t) kName;
     *(uint32_t *) (p + 0x08) = 0x30844300u;
     *(uint32_t *) (p + 0x0c) = 15u;
-    *(uint32_t *) (p + 0x18) = 8u;
+    *(uint32_t *) (p + 0x18) = NVGA_EV_NUM_STAMPS;   // P5: stamps; the family keeps 8, the rest mirror semaphores
     *(uint32_t *) (p + 0x28) = 1u;            // display heads: none driven in A3m; the fork writes its head count
     *(uint32_t *) (p + 0x30) = 0x40004000u;   // 16384 x 16384
     *(uint32_t *) (p + 0x34) = 0x00008000u;
@@ -92,19 +94,22 @@ nvga_ret_t NVGAccelerator::createKernelGPUTask()   // slot 314
 nvga_ret_t NVGAccelerator::newDisplayMachine()   // slot 320
 {
     NVGA_SLOT("NVGAccelerator::newDisplayMachine");
-    return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGADisplayMachine);
+    NVGADisplayMachine *m = OSTypeAlloc(NVGADisplayMachine);
+    nvgak::fbreg_machine(this, m);   // A8 (spec 08 §1): where late framebuffers are registered (nvga_fam_fbreg.cpp)
+    return (nvga_ret_t) (uintptr_t) m;
 }
 
+// A8 (spec 03 §8, D-A10): contexts with no work instead of NULL (nvga_fam.h, nvga_fam_ctx.cpp)
 nvga_ret_t NVGAccelerator::newGLContext()   // slot 324
 {
-    NVGA_NOT_YET("NVGAccelerator::newGLContext (D-A10)");
-    return 0;
+    NVGA_SLOT("NVGAccelerator::newGLContext");
+    return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGAGLContext);
 }
 
 nvga_ret_t NVGAccelerator::newCLContext()   // slot 325
 {
-    NVGA_NOT_YET("NVGAccelerator::newCLContext (D-A10)");
-    return 0;
+    NVGA_SLOT("NVGAccelerator::newCLContext");
+    return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGACLContext);
 }
 
 nvga_ret_t NVGAccelerator::newSurface()   // slot 326
@@ -128,7 +133,9 @@ nvga_ret_t NVGAccelerator::new2DContext()   // slot 327
 IOReturn NVGAccelerator::newUserClient(task *owner, void *security, unsigned int type, IOUserClient **handler)   // slot 239
 {
     if ((type & NVGA_UC_TYPE_MASK) == NVGA_UC_TYPE_BASE) {
-        IOReturn n = nvgak::new_client(this, owner, security, type, handler);
+        // A8 (spec 02): the RMT types are NVGRM's clients under the accelerator's carriers (nvga_fam_rmc_kext.cpp)
+        IOReturn n = nvgak::rmc_type(type) ? nvgak::rmc_new_client(this, owner, security, type, handler)
+                                           : nvgak::new_client(this, owner, security, type, handler);
         nvgak::count_call(NVGA_UC_NVGA, NVGA_SELSTAT_OPEN | (type & 0xffffu), n);
         return n;
     }
@@ -173,8 +180,8 @@ NVGA_COUNTED(NVGA2DContext, IOAccel2DContext2, NVGA_UC_2D)
 
 nvga_ret_t NVGAccelerator::newVideoContext()   // slot 328
 {
-    NVGA_NOT_YET("NVGAccelerator::newVideoContext (D-A10)");
-    return 0;
+    NVGA_SLOT("NVGAccelerator::newVideoContext");
+    return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGAVideoContext);
 }
 
 nvga_ret_t NVGAccelerator::newSysMemory()   // slot 332
@@ -201,53 +208,5 @@ nvga_ret_t NVGAccelerator::newMemoryMap()   // slot 337
     return (nvga_ret_t) (uintptr_t) OSTypeAlloc(NVGAMemoryMap);
 }
 
-// The stamp of a family event, written by the CPU. That is right only because no family channel carries GPU work in
-// A3m (the family has no work of NVGA's to wait for); when NVGA's copy channel exists (D-A12), its stamps will be
-// written by that channel's semaphore release, after the work.
-nvga_ret_t NVGAEventMachine::writeStamp(int index, vendevtCommandRec*, unsigned int value)   // slot 84
-{
-    NVGA_SLOT("NVGAEventMachine::writeStamp");
-    NVGAccelerator *a = nvgak::accelerator();
-    if (!a || !a->stamp_base || index < 0 || (uint32_t) index >= a->stamp_count)
-        return 0;
-    a->stamp_base[index] = value;
-    return 0;
-}
-
-nvga_ret_t NVGAEventMachine::prepareBarrier(vendevtBarrierRec*)   // slot 85
-{
-    NVGA_SLOT("NVGAEventMachine::prepareBarrier");   // no GPU work to order in A3m
-    return 0;
-}
-
-nvga_ret_t NVGAEventMachine::completeBarrier(vendevtBarrierRec*)   // slot 86
-{
-    NVGA_SLOT("NVGAEventMachine::completeBarrier");   // no GPU work to order in A3m
-    return 0;
-}
-
-nvga_ret_t NVGAEventMachine::writeBarrierElement(vendevtBarrierRec*, int, unsigned int)   // slot 87
-{
-    NVGA_SLOT("NVGAEventMachine::writeBarrierElement");   // no GPU work to order in A3m
-    return 0;
-}
-
+// NVGAEventMachine's and NVGAMemoryMap's slots: nvga_event.cpp (P5)
 // NVGADisplayMachine's slots: nvga_present.cpp (A5)
-
-nvga_ret_t NVGAMemoryMap::commitIntoGPUPageTable()   // slot 46
-{
-    NVGA_NOT_YET("NVGAMemoryMap::commitIntoGPUPageTable");
-    return 0;
-}
-
-nvga_ret_t NVGAMemoryMap::releaseFromGPUPageTable()   // slot 47
-{
-    NVGA_SLOT("NVGAMemoryMap::releaseFromGPUPageTable");   // nothing is ever committed in A3m
-    return 0;
-}
-
-nvga_ret_t NVGAMemoryMap::updateGPUPageTable()   // slot 48
-{
-    NVGA_NOT_YET("NVGAMemoryMap::updateGPUPageTable");
-    return 0;
-}
