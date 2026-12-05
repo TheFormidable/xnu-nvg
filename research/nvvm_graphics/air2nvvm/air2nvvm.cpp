@@ -1135,13 +1135,23 @@ struct Lower {
     if (base == "sin") return trig(Intrinsic::sin, "llvm.nvvm.sin.approx.f32");
     if (base == "cos") return trig(Intrinsic::cos, "llvm.nvvm.cos.approx.f32");
     if (base == "tan") return B.CreateFDiv(trig(Intrinsic::sin, "llvm.nvvm.sin.approx.f32"), trig(Intrinsic::cos, "llvm.nvvm.cos.approx.f32"));
+    // half log2: NVIDIA's 620.70.06 compiler traps (SIGILL in _nv002nvvm) on llvm.log2.f16 in a fragment shader
+    // (QuartzCore's variable_blur_frag_lph and glass_background*_lph; the same NVVM with llvm.log2.f32 between an
+    // fpext and an fptrunc compiles). Its own GLSL lowering of a float16_t log2 is llvm.nvvm.lg2.approx.f16; the float
+    // log2 rounded to half is at least as accurate as Metal's half log2, so that is what half gets.
+    auto lg2 = [&](Value *x) -> Value * {
+      Type *xt = x->getType();
+      if (!xt->getScalarType()->isHalfTy()) return B.CreateUnaryIntrinsic(Intrinsic::log2, x);
+      Type *ft = xt->isVectorTy() ? (Type *)VectorType::get(B.getFloatTy(), cast<VectorType>(xt)->getElementCount()) : B.getFloatTy();
+      return B.CreateFPTrunc(B.CreateUnaryIntrinsic(Intrinsic::log2, B.CreateFPExt(x, ft)), xt);
+    };
     if (base == "exp2") return un(Intrinsic::exp2);
-    if (base == "log2") return un(Intrinsic::log2);
+    if (base == "log2") return lg2(a(0));
     if (base == "exp") return expE(B, a(0));
     if (base == "exp10") return B.CreateUnaryIntrinsic(Intrinsic::exp2, B.CreateFMul(a(0), ConstantFP::get(t, M_LN10 / M_LN2)));
-    if (base == "log") return B.CreateFMul(un(Intrinsic::log2), ConstantFP::get(t, M_LN2));
-    if (base == "log10") return B.CreateFMul(un(Intrinsic::log2), ConstantFP::get(t, M_LN2 / M_LN10));
-    if (base == "pow" || base == "powr") return B.CreateUnaryIntrinsic(Intrinsic::exp2, B.CreateFMul(a(1), B.CreateUnaryIntrinsic(Intrinsic::log2, a(0))));
+    if (base == "log") return B.CreateFMul(lg2(a(0)), ConstantFP::get(t, M_LN2));
+    if (base == "log10") return B.CreateFMul(lg2(a(0)), ConstantFP::get(t, M_LN2 / M_LN10));
+    if (base == "pow" || base == "powr") return B.CreateUnaryIntrinsic(Intrinsic::exp2, B.CreateFMul(a(1), lg2(a(0))));
     if (base == "fmin") return bin(Intrinsic::minnum);
     if (base == "fmax") return bin(Intrinsic::maxnum);
     if (base == "fmin3") return B.CreateBinaryIntrinsic(Intrinsic::minnum, bin(Intrinsic::minnum), a(2));
