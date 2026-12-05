@@ -1,0 +1,239 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* CPU check of the pipelines WindowServer makes (NVGMetal P10, F4 "D2"): every function of the system's Metal libraries
+ * through the same plan NVGMetal runs before it calls the driver (nvg_shader_compute_plan / nvg_shader_render_plan:
+ * AIR -> NVVM -> GLVC with the state keys -> NVIDIA's compiler -> NVuc -> the measured S3 state of the bundle's
+ * layouts), then the S3 blob each would be (nvg_s3_blob_build, nvg_s3_blob_build_graphics_state: what
+ * nvg_s3_pipeline hands the driver). Linux, the unmodified 620.70.06 libraries, no GPU.
+ * Driven by ws_pipelines.py, which picks the function constants, the render states and the vertex/fragment pairs.
+ *
+ * usage:
+ *   ws_pipelines list <metallib> <out dir>
+ *       one line per function: "<index>\t<type>\t<name>\t<out dir>/<index>.air" (type: vertex, fragment, kernel, other),
+ *       with each function's wrapped AIR written out (nvg_metallib, the frontal's reader)
+ *   ws_pipelines run <lib dir> <templates> <dp templates> <compute layout dir> <graphics layout dir> < jobs
+ *       one job per line, tab separated:
+ *         K <id> <air> <entry> <fc|-|default>   (fc: air2nvvm --fc text; default: --fc-default)
+ *         R <id> <vertex air> <vertex entry> <vertex fc> <fragment air> <fragment entry> <fragment fc> <render state>
+ *       render state: "<MTLPixelFormat>:<blend 0|1>[,<format>:<blend>...]" (blend 1: Metal's premultiplied source over,
+ *       one / one minus source alpha, add, as CoreAnimation composites); every attachment writes all channels.
+ *       one result per job on stdout: "<id>\tOK\t<detail>" or "<id>\tFAIL\t<stage>\t<reason>"
+ *   ws_pipelines run ... <dump dir> < jobs
+ *       the same, and for each job that fails after its stages compiled (S3 state or blob), each stage's NVuc and GLVC
+ *       written as <dump dir>/<id>.<stage>.{nvuc,glvc} (id with every character but [A-Za-z0-9._-] as '_'), compiled
+ *       again by nvg_shader_stage_nvuc the way the plan does, for whoever measures the missing S3 export */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <dlfcn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "nvg_shader.h"
+#include "nvg_s3_blob.h"
+#include "nvg_metallib.h"
+
+static uint8_t *slurp(const char *p, size_t *n)
+{
+    FILE *f = fopen(p, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END); long l = ftell(f); fseek(f, 0, SEEK_SET);
+    uint8_t *b = l > 0 ? malloc((size_t)l) : NULL;
+    if (b && fread(b, 1, (size_t)l, f) != (size_t)l) { free(b); b = NULL; }
+    fclose(f);
+    *n = (size_t)l;
+    return b;
+}
+
+static void put(const char *dir, const char *id, const char *stage, const char *ext, const uint8_t *b, size_t n)
+{
+    if (!b || !n) return;
+    char name[512], p[1024]; size_t i = 0;
+    for (; id[i] && i < sizeof name - 1; i++) {
+        char c = id[i];
+        name[i] = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' ? c : '_';
+    }
+    name[i] = 0;
+    snprintf(p, sizeof p, "%s/%s.%s.%s", dir, name, stage, ext);
+    FILE *o = fopen(p, "wb");
+    if (!o || fwrite(b, 1, n, o) != n || fclose(o)) fprintf(stderr, "write %s\n", p);
+}
+
+static void put_stage(const char *dir, const char *id, const char *stage, const struct nvg_shader_stage *st)
+{
+    put(dir, id, stage, "nvuc", st->nvuc, st->nvuc_len);
+    put(dir, id, stage, "glvc", st->glvc, st->glvc_len);
+}
+
+/* a failed job's stages again, as the plan compiles them (it frees them when the S3 state is refused) */
+static void dump_kernel(struct nvg_shader *s, const char *dir, const char *id, const struct nvg_shader_fn *fn)
+{
+    struct nvg_shader_stage k; memset(&k, 0, sizeof k);
+    if (!nvg_shader_stage_nvuc(s, fn, AIR2NVVM_KERNEL, NULL, NULL, NULL, &k)) put_stage(dir, id, "kernel", &k);
+    nvg_shader_stage_free(&k);
+}
+
+static void dump_render(struct nvg_shader *s, const char *dir, const char *id, const struct nvg_render_state *rs,
+                        const struct nvg_shader_fn *vfn, const struct nvg_shader_fn *ffn)
+{
+    struct nvg_shader_stage v, f; memset(&v, 0, sizeof v); memset(&f, 0, sizeof f);
+    if (!nvg_shader_stage_nvuc(s, ffn, AIR2NVVM_FRAGMENT, rs, NULL, NULL, &f)) {
+        put_stage(dir, id, "fragment", &f);
+        struct nvg_fragment_reads reads;
+        nvg_shader_fragment_reads(&f.info, &reads);
+        if (!nvg_shader_stage_nvuc(s, vfn, AIR2NVVM_VERTEX, rs, &reads, f.links, &v)) put_stage(dir, id, "vertex", &v);
+    }
+    nvg_shader_stage_free(&v); nvg_shader_stage_free(&f);
+}
+
+static int list(const char *lib, const char *dir)
+{
+    size_t n = 0; uint8_t *b = slurp(lib, &n);
+    if (!b) { fprintf(stderr, "read %s\n", lib); return 2; }
+    struct nvg_mtlb m; const char *why = NULL;
+    if (nvg_mtlb_parse(b, n, &m, &why)) { fprintf(stderr, "%s: %s\n", lib, why ? why : "?"); free(b); return 2; }
+    for (uint32_t i = 0; i < m.count; i++) {
+        const struct nvg_mtlb_function *f = &m.fn[i];
+        uint32_t t = nvg_mtlb_function_type(f->kind);
+        const char *tn = t == 1 ? "vertex" : t == 2 ? "fragment" : t == 3 ? "kernel" : "other";
+        char p[1024]; snprintf(p, sizeof p, "%s/%05u.air", dir, i);
+        FILE *o = fopen(p, "wb");
+        if (!o || fwrite(f->air, 1, f->air_size, o) != f->air_size || fclose(o)) { fprintf(stderr, "write %s\n", p); return 2; }
+        printf("%u\t%s\t%s\t%s\n", i, tn, f->name, p);
+    }
+    nvg_mtlb_free(&m);
+    free(b);
+    return 0;
+}
+
+static void one_line(char *s) { for (; *s; s++) if (*s == '\n' || *s == '\t') *s = ' '; }
+
+static int render_state(const char *spec, struct nvg_render_state *rs)
+{
+    memset(rs, 0, sizeof *rs);
+    rs->samples = 1; rs->rasterization = 1;
+    const char *p = spec;
+    while (*p && rs->color_count < 8) {
+        unsigned fmt = 0; int blend = 0, used = 0;
+        if (sscanf(p, "%u:%d%n", &fmt, &blend, &used) != 2) return -1;
+        struct nvg_color_attachment_state *a = &rs->color[rs->color_count++];
+        a->pixel_format = fmt; a->write_mask = 0xf; a->blending = blend;
+        if (blend) {   /* MTLBlendOperationAdd 0; MTLBlendFactorOne 1, OneMinusSourceAlpha 5 */
+            a->rgb_op = a->alpha_op = 0;
+            a->src_rgb = a->src_alpha = 1; a->dst_rgb = a->dst_alpha = 5;
+        }
+        p += used;
+        if (*p == ',') p++;
+    }
+    return rs->color_count ? 0 : -1;
+}
+
+static int fc_args(char *fc, const char **argv)
+{
+    if (!strcmp(fc, "-")) return 0;
+    if (!strcmp(fc, "default")) { argv[0] = "--fc-default"; return 1; }   /* every unset constant as 0 (classification) */
+    argv[0] = "--fc"; argv[1] = fc;
+    return 2;
+}
+
+static int run(int argc, char **argv)
+{
+    if (argc < 7) return 2;
+    const char *dump = argc == 8 ? argv[7] : NULL;
+    char p[1024];
+    snprintf(p, sizeof p, "%s/libnvidia-gpucomp.so.620.70.06", argv[2]);
+    void *gc = dlopen(p, RTLD_NOW | RTLD_LOCAL);
+    snprintf(p, sizeof p, "%s/libnvidia-glvkspirv.so.620.70.06", argv[2]);
+    void *gv = dlopen(p, RTLD_NOW | RTLD_LOCAL);
+    if (!gc || !gv) { fprintf(stderr, "dlopen: %s\n", dlerror()); return 2; }
+    struct nvg_s3_compiler *cc = nvg_s3_compiler_create((nvg_s3_lookup_fn)dlsym(gv, "__nvvm_p9Q27wN5qg"),
+                                                        (nvg_s3_getif_fn)dlsym(gc, "nvGetCompilerInterface"));
+    struct nvg_shader *s = cc ? nvg_shader_create(cc, argv[3], argv[4], 2) : NULL;
+    if (!s) { fprintf(stderr, "compiler refused\n"); return 2; }
+    /* the bundle's layouts, as nvg_frontal_open sets them (Resources/compute-layout, Resources/graphics-layout) */
+    char r1[1024], r2[1024], r3[1024];
+    snprintf(r1, sizeof r1, "%s/rules.txt", argv[5]); snprintf(r2, sizeof r2, "%s/layout.txt", argv[5]);
+    if (nvg_shader_set_compute_layout(s, r1, r2)) { fprintf(stderr, "compute layout %s\n", argv[5]); return 2; }
+    snprintf(r1, sizeof r1, "%s/rules.txt", argv[6]); snprintf(r2, sizeof r2, "%s/vertex.txt", argv[6]);
+    snprintf(r3, sizeof r3, "%s/fragment.txt", argv[6]);
+    if (nvg_shader_set_graphics_layout(s, r1, r2, r3)) { fprintf(stderr, "graphics layout %s\n", argv[6]); return 2; }
+
+    char *line = NULL; size_t cap = 0;
+    while (getline(&line, &cap, stdin) > 0) {
+        line[strcspn(line, "\n")] = 0;
+        char *f[10]; int nf = 0;
+        for (char *t = line, *sv = NULL; nf < 10 && (t = strtok_r(nf ? NULL : t, "\t", &sv)); ) f[nf++] = t;
+        if (nf < 5) continue;
+        char *err = NULL; VkResult v; size_t bn = 0;
+        static uint8_t blob[1 << 22];   /* 4 MiB: the largest S3 blob of these libraries is far below */
+        if (!strcmp(f[0], "K")) {
+            size_t an = 0; uint8_t *air = slurp(f[2], &an);
+            if (!air) { printf("%s\tFAIL\tinput\tread %s\n", f[1], f[2]); fflush(stdout); continue; }
+            const char *a[2]; int na = fc_args(f[4], a);
+            struct nvg_shader_fn fn = { air, an, f[3], { 0, 0, 0 }, na, a };
+            struct nvg_shader_stage k; uint8_t st[NVG_S3_STATE_SIZE]; int has = 0;
+            v = nvg_shader_compute_plan(s, &fn, &k, st, &has, &err);
+            if (v) {
+                if (err) one_line(err);
+                printf("%s\tFAIL\tplan\t%s\n", f[1], err ? err : "?");
+                if (dump && v == VK_ERROR_FEATURE_NOT_PRESENT) dump_kernel(s, dump, f[1], &fn);
+            }
+            else {
+                bn = sizeof blob;
+                int br = has ? nvg_s3_blob_build(k.nvuc, k.nvuc_len, st, k.info.local[0], k.info.local[1], k.info.local[2], k.info.shared_bytes, blob, &bn) : -1;
+                uint32_t kind = 0;
+                if (br == NVG_S3_UNSUPPORTED && nvg_s3_nvuc_unknown_kind(k.nvuc, k.nvuc_len, &kind))
+                    printf("%s\tFAIL\tblob\tkernel NVuc has section kind 0x%x, which no S3 export of compute has shown\n", f[1], kind);
+                else if (br) printf("%s\tFAIL\tblob\tnvg_s3_blob_build %d%s\n", f[1], br, has ? "" : " (no measured state)");
+                else printf("%s\tOK\tnvuc %zu blob %zu local %u,%u,%u tg %u use 0x%x\n", f[1], k.nvuc_len, bn, k.info.local[0],
+                            k.info.local[1], k.info.local[2], k.info.shared_bytes, k.use);
+                if (br && dump) put_stage(dump, f[1], "kernel", &k);
+                nvg_shader_stage_free(&k);
+            }
+            free(air);
+        } else if (!strcmp(f[0], "R") && nf >= 9) {
+            size_t vn = 0, fnn = 0; uint8_t *va = slurp(f[2], &vn), *fa = slurp(f[5], &fnn);
+            struct nvg_render_state rs;
+            if (!va || !fa || render_state(f[8], &rs)) { printf("%s\tFAIL\tinput\tbad job\n", f[1]); free(va); free(fa); fflush(stdout); continue; }
+            const char *av[2], *af[2]; int nav = fc_args(f[4], av), naf = fc_args(f[7], af);
+            struct nvg_shader_fn vfn = { va, vn, f[3], { 0, 0, 0 }, nav, av }, ffn = { fa, fnn, f[6], { 0, 0, 0 }, naf, af };
+            struct nvg_shader_stage vs, fs; struct nvg_s3_twin_spec tw; uint8_t vst[NVG_S3_STATE_SIZE], fst[NVG_S3_STATE_SIZE];
+            int has = 0;
+            v = nvg_shader_render_plan(s, &rs, &vfn, &ffn, &vs, &fs, &tw, vst, fst, &has, &err);
+            if (v) {
+                if (err) one_line(err);
+                printf("%s\tFAIL\tplan\t%s\n", f[1], err ? err : "?");
+                if (dump && v == VK_ERROR_FEATURE_NOT_PRESENT) dump_render(s, dump, f[1], &rs, &vfn, &ffn);
+            }
+            else {
+                size_t b1 = sizeof blob;
+                int br = has ? nvg_s3_blob_build_graphics_state(vs.nvuc, vs.nvuc_len, vst, blob, &b1) : -1;
+                bn = sizeof blob;
+                const char *which = "vertex";
+                if (!br) { which = "fragment"; br = nvg_s3_blob_build_graphics_state(fs.nvuc, fs.nvuc_len, fst, blob, &bn); }
+                uint32_t kind = 0;
+                int uk = br == NVG_S3_UNSUPPORTED && nvg_s3_nvuc_unknown_kind(!strcmp(which, "vertex") ? vs.nvuc : fs.nvuc,
+                                                                            !strcmp(which, "vertex") ? vs.nvuc_len : fs.nvuc_len, &kind);
+                if (br && uk) printf("%s\tFAIL\tblob\t%s NVuc has section kind 0x%x, which no S3 export of that stage has shown\n", f[1], which, kind);
+                else if (br) printf("%s\tFAIL\tblob\t%s nvg_s3_blob_build_graphics_state %d%s\n", f[1], which, br, has ? "" : " (no measured state)");
+                else printf("%s\tOK\tvertex nvuc %zu blob %zu fragment nvuc %zu blob %zu links %s\n", f[1], vs.nvuc_len, b1, fs.nvuc_len, bn,
+                            fs.links && *fs.links ? fs.links : "-");
+                if (br && dump) { put_stage(dump, f[1], "vertex", &vs); put_stage(dump, f[1], "fragment", &fs); }
+                nvg_shader_stage_free(&vs); nvg_shader_stage_free(&fs);
+            }
+            free(va); free(fa);
+        } else printf("%s\tFAIL\tinput\tunknown job %s\n", f[1], f[0]);
+        free(err);
+        fflush(stdout);
+    }
+    free(line);
+    nvg_shader_destroy(s); nvg_s3_compiler_destroy(cc);
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 4 && !strcmp(argv[1], "list")) return list(argv[2], argv[3]);
+    if ((argc == 7 || argc == 8) && !strcmp(argv[1], "run")) return run(argc, argv);
+    fprintf(stderr, "usage: ws_pipelines list <metallib> <dir> | run <lib dir> <templates> <dp templates> <compute layout> <graphics layout> [dump dir] < jobs\n");
+    return 2;
+}

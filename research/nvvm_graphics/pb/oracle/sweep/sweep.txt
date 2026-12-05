@@ -1,0 +1,26 @@
+cpush compute ubo=0 bda=1
+cubo compute ubo=1 bda=1
+cubo16 compute ubo=1 bda=1 local=16
+cfetch1 compute tex=1
+ctex1 compute tex=1 smp=1
+ctex2 compute tex=2 smp=2
+ctex4 compute tex=4 smp=1
+ctex1hi compute tex=1 smp=1 base=100
+ctexnoubo compute ubo=0 tex=1 smp=1
+cimg1 compute img=1
+cimg2 compute img=2
+cimgonly compute ubo=0 bda=0 img=1
+cimgbda compute ubo=0 img=1
+cheap01 compute heap=(0, 1)
+cheap0 compute heap=(0,)
+cheap2 compute heap=(2,)
+cheap3 compute heap=(3,)
+cheap4 compute heap=(4,)
+cmix compute tex=1 smp=1 img=1
+fnone graphics gv.vert + fnone.frag 
+fubo graphics gv.vert + fubo.frag ubo=1
+fbda graphics gv.vert + fbda.frag ubo=1 bda=1
+fpush graphics gv.vert + fpush.frag bda=1
+ftex graphics gv.vert + ftex.frag tex=1
+fimg graphics gv.vert + fimg.frag img=1
+fimgbda graphics gv.vert + fimgbda.frag ubo=1 bda=1 img=1

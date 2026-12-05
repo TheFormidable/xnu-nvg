@@ -20,7 +20,9 @@ Rules (exit 1 when broken):
   - every 'requires' entry that looks like a driver name must resolve (no typos silently reading as 'unknown');
   - a claim marked 'absent' (the hardware lacks it: ASTC, tile memory, sparse tier 2...) must be 'off';
   - a claim 'emulated' must not be 'absent', must say 'default': 'off' and 'opt_in': 'per-app', and must name an
-    'evidence' run: emulation is never on by default and never stands in for a hardware claim."""
+    'evidence' run: emulation is never on by default and never stands in for a hardware claim;
+  - 'frontal' ids (what NVGMetal's MTLDevice reads, metal/core/nvg_caps_claims.h) are unique, every 'needs' entry
+    names one of them, and a claim 'on' needs every claim it 'needs' to be 'on'."""
 import json
 import pathlib
 import re
@@ -61,6 +63,12 @@ def main():
     api, exts, feats = load_driver()
     table = json.load(open(HERE / 'nvgmetal-caps.json'))
     errors = 0
+    frontal = {}
+    for c in table['claims']:
+        if 'frontal' in c:
+            if c['frontal'] in frontal:
+                print(f"FAIL frontal id {c['frontal']} used twice"); errors += 1
+            frontal[c['frontal']] = c
     for c in table['claims']:
         res = {r: resolve(r, api, exts, feats) for r in c['requires']}
         driver = 'no' if 'no' in res.values() else ('yes' if all(v == 'yes' for v in res.values()) else 'partial')
@@ -76,6 +84,11 @@ def main():
         if c['state'] == 'emulated' and (c.get('absent') or c.get('default') != 'off' or
                                          c.get('opt_in') != 'per-app' or not c.get('evidence')):
             problems.append("state 'emulated' needs default 'off', opt_in 'per-app', an evidence run and no 'absent'")
+        for n in c.get('needs', []):
+            if n not in frontal:
+                problems.append(f'needs {n}, which no claim has as its frontal id')
+            elif c['state'] == 'on' and frontal[n]['state'] != 'on':
+                problems.append(f"state 'on' but it needs {n}, which is {frontal[n]['state']}")
         print(f"{'FAIL' if problems else 'ok  '} {c['state']:8s} driver={driver:8s} {c['metal']}" +
               ''.join(f'\n       {p}' for p in problems))
         errors += bool(problems)

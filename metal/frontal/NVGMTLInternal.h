@@ -1,0 +1,66 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* NVGMetal frontal, internal: the classes the packages extend with categories in their own files.
+ *   NVGMTLTextures.m   textures, samplers, heaps, texture blits, compute setTexture/setSamplerState
+ *   NVGMTLRender.m     render pipelines, depth-stencil state, render passes and the render encoder
+ *   NVGMTLSync.m       fences, events and shared events, GPU timestamps and counters
+ *   NVGMTLPresent.m    IOSurface textures, drawables and presentDrawable
+ *   NVGMTLArguments.m  argument buffers, indirect command buffers and indirect work, no-copy buffers, reflection
+ *   NVGMTLCaps.m       capability answers (families, tiers, sample counts, BC, maxBufferLength) through nvg_caps
+ *   NVGMTLWindowServer.m  P10 (F4): what WindowServer asks of the device, logged once per request
+ *   NVGMTLIndirect.m   indirect command buffers: ICB, commands, executeCommandsInBuffer, blit reset/copy/optimize (package argumentos)
+ *   NVGMTLPipelineCache.m  the app's pipeline cache, binary archives, creation with completion handlers, refusals of
+ *                      linked code (package 7)
+ *   NVGMTLParallelRender.m  the parallel render encoder: sub-encoders recorded on the app's threads, replayed into one
+ *                      render encoder (package Angry Birds)
+ * Each file belongs to its package; this header, NVGMetal.h, NVGMTLDevice.m, NVGMTLCommands.m and NVGMTLResources.m
+ * belong to the integrator: a package that needs something here asks for it. A category never redefines a method of
+ * another file (Objective-C would pick one of them silently). */
+#ifndef NVGMTL_INTERNAL_H
+#define NVGMTL_INTERNAL_H
+#import "NVGMetal.h"
+
+/* package P6 (NVGMTLCaps.m): logs what the device announces and why, one line per claim */
+void NVGMTLCapsLog(NVGMTLDevice *device);
+
+/* ==== command buffers and encoders (NVGMTLCommands.m) ================================================================ */
+@interface NVGMTLCommandBuffer : NSObject <MTLCommandBuffer>
+- (instancetype)initWithQueue:(NVGMTLCommandQueue *)queue device:(NVGMTLDevice *)device cq:(struct nvg_cq *)cq retained:(BOOL)retained;
+- (struct nvg_cmd *)cmd;
+- (void)keep:(id)object;
+- (BOOL)beginEncoder:(id)encoder;
+- (void)endEncoder:(id)encoder;
+/* the command buffer ends in MTLCommandBufferStatusError with this error at commit (the first one is kept) */
+- (void)failEncoding:(NSError *)error;
+/* insertDebugSignpost: of the open encoder (its MTLCommandBufferEncoderInfo.debugSignposts, when the descriptor's
+ * errorOptions ask for the encoders' execution status) */
+- (void)nvgSignpost:(NSString *)signpost;
+- (NVGMTLDevice *)nvgDevice;
+/* the queue's command buffer: status, waits and handlers; valid for the object's life, also after commit */
+- (struct nvg_cb *)queueCB;
+@end
+/* package Sync (NVGMTLSync.m): the core fence of an MTLFence (NULL for one that is not NVGMetal's) */
+struct nvg_fence;
+struct nvg_fence *NVGMTLFenceCore(id<MTLFence> fence);
+/* package Sync (NVGMTLSync.m): the descriptor's error options (errorOptions, logs) */
+@interface NVGMTLCommandBuffer (Sync)
+- (void)nvgSetErrorOptions:(MTLCommandBufferErrorOption)options;
+@end
+
+@interface NVGMTLComputeCommandEncoder : NSObject <MTLComputeCommandEncoder>
+- (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb dispatchType:(MTLDispatchType)type;
+- (struct nvg_cmd *)core;
+- (NVGMTLCommandBuffer *)nvgCommandBuffer;
+@end
+
+@interface NVGMTLBlitCommandEncoder : NSObject <MTLBlitCommandEncoder>
+- (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb;
+- (struct nvg_cmd *)core;
+- (NVGMTLCommandBuffer *)nvgCommandBuffer;
+@end
+/* ==== P10, WindowServer (NVGMTLWindowServer.m) ======================================================================== */
+/* YES in WindowServer running as a system account (uid < 500), the compositor NVGAccelerator also recognises */
+BOOL NVGMTLIsCompositor(void);
+/* a function the compositor asked a library for, with its function constants (air2nvvm --fc text, nil for none): logged
+ * once per name and values, only in the compositor */
+void NVGMTLNoteFunction(NSString *name, NSString *fc, BOOL found);
+#endif

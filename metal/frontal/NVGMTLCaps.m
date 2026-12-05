@@ -1,0 +1,116 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* NVGMetal frontal, package P6 "capacidades": what the MTLDevice announces about families, tiers, sample counts,
+ * compressed formats and buffer length. Every answer is nvg_caps (metal/core/nvg_caps.h): the claim table
+ * metal/caps/nvgmetal-caps.json (ON only after a GPU run with NVGMetal on the RTX) AND the driver gate on
+ * nvg_device_caps. These selectors live only here; metal/caps/check_frontal_caps.py fails the build's host test if
+ * another file answers them or a capability selector anywhere answers YES without nvg_caps or a reviewed reason.
+ *
+ * A validation run that needs a pending claim answered (MetalTest gates tests by family) names it in
+ * NVGMETAL_PROBE_CLAIMS for its own process, or, for WindowServer in a K1 validation boot, in the bundle's
+ * Resources/probe-claims.txt (one id per line; only a validation install puts it there). The device's log says so,
+ * per process. OFF claims (ASTC...) are never probed; the driver gate still applies. */
+#import "NVGMTLInternal.h"
+#include <stdlib.h>
+#include <string.h>
+#include "nvg_caps.h"
+
+/* the process's claims: the table's, plus the probes of a validation run (read once) */
+static const struct nvg_claims *claims(void)
+{
+    static struct nvg_claims k;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        nvg_claims_default(&k);
+        /* the process's environment, or (for processes nobody launches by hand, WindowServer in a K1 validation boot)
+         * Resources/probe-claims.txt, which only a validation install puts in the bundle */
+        NSString *f = [[NSBundle bundleForClass:[NVGMTLDevice class]] pathForResource:@"probe-claims" ofType:@"txt"];
+        NSString *fromFile = f ? [NSString stringWithContentsOfFile:f encoding:NSUTF8StringEncoding error:NULL] : nil;
+        const char *lists[2] = { getenv("NVGMETAL_PROBE_CLAIMS"),
+                                 [[fromFile stringByReplacingOccurrencesOfString:@"\n" withString:@","] UTF8String] };
+        for (int i = 0; i < 2; i++) {
+            if (!lists[i] || !*lists[i]) continue;
+            char log[2048];
+            nvg_claims_probe(&k, lists[i], log, sizeof log);
+            char *sp = NULL;
+            for (char *line = strtok_r(log, "\n", &sp); line; line = strtok_r(NULL, "\n", &sp))
+                NVGMTLLog("caps: %s (%s)", line, i ? "Resources/probe-claims.txt" : "NVGMETAL_PROBE_CLAIMS");
+        }
+    });
+    return &k;
+}
+
+/* D8: what the compositor asks. In WindowServer (NVGMTLIsCompositor) each capability question is logged once per
+ * argument with the answer given, so the K1 boot that runs WindowServer on NVGMetal shows which answers it read:
+ *   log show --last boot --predicate 'process == "WindowServer" AND eventMessage CONTAINS "NVGMetal: ws caps"' */
+static long long ws(const char *sel, long long arg, long long answer)
+{
+    if (!NVGMTLIsCompositor()) return answer;
+    static NSMutableSet<NSString *> *seen;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ seen = [NSMutableSet new]; });
+    NSString *key = [NSString stringWithFormat:@"%s(%lld)", sel, arg];
+    BOOL first = NO;
+    @synchronized (seen) { if (seen.count < 1024 && ![seen containsObject:key]) { [seen addObject:key]; first = YES; } }
+    if (first) NVGMTLLog("ws caps %s = %lld", key.UTF8String, answer);
+    return answer;
+}
+
+void NVGMTLCapsLog(NVGMTLDevice *device)
+{
+    char rep[4096];
+    nvg_caps_report(nvg_device_caps(device.core), claims(), rep, sizeof rep);
+    char *sp = NULL;
+    for (char *line = strtok_r(rep, "\n", &sp); line; line = strtok_r(NULL, "\n", &sp)) NVGMTLLog("caps: %s", line);
+}
+
+@implementation NVGMTLDevice (Caps)
+- (BOOL)supportsFamily:(MTLGPUFamily)family
+{
+    return (BOOL)ws("supportsFamily", (long long)family, nvg_caps_supports_family(nvg_device_caps(self.core), claims(), (int64_t)family));
+}
+- (MTLArgumentBuffersTier)argumentBuffersSupport
+{
+    int t2 = nvg_caps_argument_buffers_tier(nvg_device_caps(self.core), claims());
+    return (MTLArgumentBuffersTier)ws("argumentBuffersSupport", 0, t2 ? MTLArgumentBuffersTier2 : MTLArgumentBuffersTier1);
+}
+- (MTLReadWriteTextureTier)readWriteTextureSupport
+{
+    MTLReadWriteTextureTier t;
+    switch (nvg_caps_read_write_texture_tier(nvg_device_caps(self.core), claims())) {
+    case 2: t = MTLReadWriteTextureTier2; break;
+    case 1: t = MTLReadWriteTextureTier1; break;
+    default: t = MTLReadWriteTextureTierNone; break;
+    }
+    return (MTLReadWriteTextureTier)ws("readWriteTextureSupport", 0, t);
+}
+- (BOOL)supportsTextureSampleCount:(NSUInteger)n
+{
+    return (BOOL)ws("supportsTextureSampleCount", (long long)n, nvg_caps_supports_sample_count(nvg_device_caps(self.core), claims(), n));
+}
+- (BOOL)supportsBCTextureCompression { return (BOOL)ws("supportsBCTextureCompression", 0, nvg_caps_supports_bc(nvg_device_caps(self.core), claims())); }
+- (NSUInteger)maxBufferLength { return (NSUInteger)ws("maxBufferLength", 0, (long long)nvg_caps_max_buffer_length(nvg_device_caps(self.core))); }
+/* package Angry Birds: what Unity asks besides the families. MTLFeatureSet is deprecated but still asked: answered as
+ * the family or tier each macOS set became (nvg_caps_supports_feature_set), never more. */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"   /* MTLFeatureSet: deprecated since macOS 13, still asked */
+- (BOOL)supportsFeatureSet:(MTLFeatureSet)fs
+{
+    return (BOOL)ws("supportsFeatureSet", (long long)fs, nvg_caps_supports_feature_set(nvg_device_caps(self.core), claims(), (int64_t)fs));
+}
+#pragma clang diagnostic pop
+/* no variable rate shading in nvg_render: no rasterization rate map is made (NVGMTLRender.m) */
+- (BOOL)supportsRasterizationRateMapWithLayerCount:(NSUInteger)n { (void)n; return NO; }
+/* sparse textures: none (no family that has them is claimed, resourceStateCommandEncoder is refused): no tile */
+- (NSUInteger)sparseTileSizeInBytes { return 0; }
+- (NSUInteger)sparseTileSizeInBytesForSparsePageSize:(MTLSparsePageSize)ps { (void)ps; return 0; }
+- (MTLSize)sparseTileSizeWithTextureType:(MTLTextureType)t pixelFormat:(MTLPixelFormat)f sampleCount:(NSUInteger)n
+{
+    (void)t; (void)f; (void)n;
+    return MTLSizeMake(0, 0, 0);
+}
+- (MTLSize)sparseTileSizeWithTextureType:(MTLTextureType)t pixelFormat:(MTLPixelFormat)f sampleCount:(NSUInteger)n sparsePageSize:(MTLSparsePageSize)ps
+{
+    (void)t; (void)f; (void)n; (void)ps;
+    return MTLSizeMake(0, 0, 0);
+}
+@end

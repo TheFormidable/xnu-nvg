@@ -70,6 +70,15 @@ void nvg_s3_layout_id(uint32_t set_count, const VkDescriptorSetLayoutCreateInfo 
     h_out(&h, out);
 }
 
+void nvg_s3_binary_id(const struct nvg_s3_id *base, unsigned n, const uint8_t *const *blobs, const size_t *sizes,
+                      struct nvg_s3_id *out) {
+    struct h128 h; h_init(&h);
+    h_bytes(&h, "NVG S3 binary id 1", 18);
+    if (base) h_bytes(&h, base->b, sizeof base->b);
+    for (unsigned i = 0; i < n; i++) { h_u32(&h, (uint32_t)sizes[i]); h_u32(&h, (uint32_t)((uint64_t)sizes[i] >> 32)); h_bytes(&h, blobs[i], sizes[i]); }
+    h_out(&h, out);
+}
+
 void nvg_s3_twin_id(const struct nvg_s3_twin_spec *t, struct nvg_s3_id *out) {
     unsigned n = t->n_inputs > NVG_S3_TWIN_MAX_INPUTS ? NVG_S3_TWIN_MAX_INPUTS : t->n_inputs;
     struct nvg_s3_twin_input in[NVG_S3_TWIN_MAX_INPUTS];

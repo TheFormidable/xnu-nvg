@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* NVGMetal frontal, package "render": the classes other packages extend with categories in their own files.
+ * Owner: the render package (NVGMTLRender.m). Textures adds NVGMTLRenderCommandEncoder (Textures) with the
+ * set{Vertex,Fragment}{Texture,SamplerState} selectors; the render package defines none of those. */
+#ifndef NVGMTL_RENDER_H
+#define NVGMTL_RENDER_H
+#import "NVGMTLInternal.h"
+
+struct nvg_render_pipeline;
+
+@interface NVGMTLRenderPipelineState : NSObject <MTLRenderPipelineState>
+@property (nonatomic, readonly) struct nvg_render_pipeline *core;
+@end
+
+@interface NVGMTLDepthStencilState : NSObject <MTLDepthStencilState>
+@end
+
+@interface NVGMTLRenderCommandEncoder : NSObject <MTLRenderCommandEncoder>
+- (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb;
+- (struct nvg_cmd *)core;
+- (NVGMTLCommandBuffer *)nvgCommandBuffer;
+@end
+#endif

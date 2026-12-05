@@ -1,0 +1,101 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvg-core, package "argumentos" (indirect command buffers): MTLIndirectCommandBuffer for render and compute.
+ * Design and limits: README-icb.md.
+ *
+ *  - The commands live in host memory, written through MTLIndirectRenderCommand / MTLIndirectComputeCommand (CPU
+ *    encoding) and by the blit encoder's reset, copy and optimize. executeCommandsInBuffer:withRange: replays the
+ *    range into the encoder when it is encoded, through the same paths as the encoder's own draws and dispatches
+ *    (nvg_render_*, nvg_compute_*): same barriers, same validation, same pipelines. The encoder's state is put back
+ *    afterwards.
+ *  - Metal reads an ICB when the GPU executes it. A CPU write to an ICB after one of its executions was encoded and
+ *    before that command buffer is committed would be lost here, so the commit fails with the reason instead
+ *    (never a stale command run silently). Writes after the commit change nothing already recorded.
+ *  - Refused with the reason: encoding from the GPU (command_buffer in shaders, the ICB's gpuResourceID), a range read
+ *    by the GPU (executeCommandsInBuffer:indirectBuffer:), patches, mesh draws, stage-in regions, imageblocks,
+ *    attribute strides and raster state in the ICB. */
+#ifndef NVG_ICB_H
+#define NVG_ICB_H
+#include <stddef.h>
+#include <stdint.h>
+#include "nvg_device.h"
+
+/* MTLIndirectCommandType */
+enum {
+    NVG_ICB_DRAW = 1, NVG_ICB_DRAW_INDEXED = 2, NVG_ICB_DRAW_PATCHES = 4, NVG_ICB_DRAW_INDEXED_PATCHES = 8,
+    NVG_ICB_DISPATCH = 32, NVG_ICB_DISPATCH_THREADS = 64, NVG_ICB_DRAW_MESH = 128, NVG_ICB_DRAW_MESH_THREADS = 256
+};
+#define NVG_ICB_RENDER_TYPES (NVG_ICB_DRAW | NVG_ICB_DRAW_INDEXED | NVG_ICB_DRAW_PATCHES | NVG_ICB_DRAW_INDEXED_PATCHES | \
+                              NVG_ICB_DRAW_MESH | NVG_ICB_DRAW_MESH_THREADS)
+#define NVG_ICB_COMPUTE_TYPES (NVG_ICB_DISPATCH | NVG_ICB_DISPATCH_THREADS)
+#define NVG_ICB_MAX_EXECUTE 16384u   /* Metal's limit on one execution's range */
+
+struct nvg_icb_desc {                   /* MTLIndirectCommandBufferDescriptor */
+    uint32_t types;                     /* NVG_ICB_*: render types or compute types, not both */
+    uint32_t inherit_pipeline, inherit_buffers;
+    uint32_t max_vertex_buffers, max_fragment_buffers, max_kernel_buffers;   /* each <= 31 */
+    uint32_t count;                     /* maxCommandCount */
+};
+
+/* the kinds of a recorded command */
+enum { NVG_ICB_K_NONE = 0, NVG_ICB_K_DRAW = 1, NVG_ICB_K_DRAW_INDEXED = 2, NVG_ICB_K_GROUPS = 3, NVG_ICB_K_THREADS = 4 };
+enum { NVG_ICB_STAGE_VERTEX = 0, NVG_ICB_STAGE_FRAGMENT = 1, NVG_ICB_STAGE_KERNEL = 0 };
+
+struct nvg_icb_bind { const struct nvg_buffer *b; uint64_t off; };
+struct nvg_icb_cmd {
+    uint32_t kind, barrier;
+    void *pipeline;                     /* struct nvg_render_pipeline * or struct nvg_kernel *; NULL: not set */
+    uint32_t set[2];                    /* buffers set: bit i of stage s */
+    /* draws */
+    uint32_t primitive, vertex_start, vertex_count, instance_count, base_instance, index_count, index_type;
+    int32_t base_vertex;
+    const struct nvg_buffer *index_buffer;
+    uint64_t index_offset;
+    /* dispatches */
+    uint32_t size[3], tg[3];
+    uint32_t tg_len[NVG_TG_SLOTS];      /* setThreadgroupMemoryLength (0: not set) */
+};
+
+struct nvg_icb {
+    struct nvg_icb_desc desc;
+    uint32_t nbind[2];                  /* binding slots per stage (vertex/kernel, fragment) */
+    struct nvg_icb_cmd *cmd;            /* desc.count */
+    struct nvg_icb_bind *bind;          /* desc.count x (nbind[0] + nbind[1]) */
+    uint64_t version;                   /* CPU writes (atomic): checked at commit against every encoded execution */
+};
+
+/* 0, or -1 with the reason (types mixing render and compute, a type NVGMetal refuses, more than 31 buffers, no
+ * commands), or VK_ERROR_OUT_OF_HOST_MEMORY. Every command starts reset. */
+int nvg_icb_create(const struct nvg_icb_desc *desc, struct nvg_icb **out, char *why, size_t why_len);
+void nvg_icb_destroy(struct nvg_icb *icb);
+
+/* CPU encoding (MTLIndirectRenderCommand / MTLIndirectComputeCommand at index i): 0, or -1 with the reason (index out
+ * of range, a setting the descriptor does not allow, a command type the ICB was not made for). Each write counts as
+ * a CPU write (nvg_icb.version). */
+int nvg_icb_reset_command(struct nvg_icb *icb, uint32_t i);
+int nvg_icb_set_pipeline(struct nvg_icb *icb, uint32_t i, void *pipeline, char *why, size_t why_len);
+int nvg_icb_set_buffer(struct nvg_icb *icb, uint32_t i, uint32_t stage, uint32_t index, const struct nvg_buffer *b, uint64_t off,
+                       char *why, size_t why_len);
+int nvg_icb_set_barrier(struct nvg_icb *icb, uint32_t i, uint32_t on);
+int nvg_icb_set_threadgroup_length(struct nvg_icb *icb, uint32_t i, uint32_t slot, uint32_t length, char *why, size_t why_len);
+int nvg_icb_draw(struct nvg_icb *icb, uint32_t i, uint32_t primitive, uint32_t vertex_start, uint32_t vertex_count,
+                 uint32_t instance_count, uint32_t base_instance, char *why, size_t why_len);
+int nvg_icb_draw_indexed(struct nvg_icb *icb, uint32_t i, uint32_t primitive, uint32_t index_count, uint32_t index_type,
+                         const struct nvg_buffer *index_buffer, uint64_t index_offset, uint32_t instance_count,
+                         int32_t base_vertex, uint32_t base_instance, char *why, size_t why_len);
+/* threads: 0 concurrentDispatchThreadgroups (size = groups), 1 concurrentDispatchThreads (size = threads) */
+int nvg_icb_dispatch(struct nvg_icb *icb, uint32_t i, int threads, const uint32_t size[3], const uint32_t tg[3],
+                     char *why, size_t why_len);
+
+/* The blit encoder's commands, applied when they are encoded (in the command buffer's order, like the executions):
+ * not CPU writes. 0, or -1 with the reason in the command buffer's error. */
+int nvg_icb_blit_reset(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n);
+int nvg_icb_blit_copy(struct nvg_cmd *c, const struct nvg_icb *src, uint32_t first, uint32_t n, struct nvg_icb *dst, uint32_t dst_first);
+/* optimizeIndirectCommandBuffer: the contents keep their meaning (Metal's contract); the replay already skips empty
+ * commands and the render and compute paths skip bindings that do not change. Checks the range. */
+int nvg_icb_blit_optimize(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n);
+
+/* executeCommandsInBuffer:withRange: inside a render encoder (nvg_render_begin) or a compute encoder
+ * (nvg_compute_begin). -1 when refused (the command buffer's error says why). */
+int nvg_icb_execute_render(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n);
+int nvg_icb_execute_compute(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n);
+#endif

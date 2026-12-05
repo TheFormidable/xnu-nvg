@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* NVGMetal frontal: buffers, libraries, functions and compute pipelines (NVGMetal.h). */
 #import "NVGMetal.h"
+#import "NVGMTLArguments.h"
+#import "NVGMTLTextures.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <pthread.h>
@@ -9,6 +11,11 @@
 #include "nvg_shader.h"
 
 /* ==== buffers ====================================================================================================== */
+/* one compilation at a time per process: nvg_shader and nvg_s3_ctx are shared by compute and render pipelines */
+static pthread_mutex_t compile_mu = PTHREAD_MUTEX_INITIALIZER;
+void NVGMTLCompileLock(void) { pthread_mutex_lock(&compile_mu); }
+void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
+
 @implementation NVGMTLBuffer {
     NVGMTLDevice *_device;
     struct nvg_buffer *_b;
@@ -43,12 +50,7 @@
 - (void)didModifyRange:(NSRange)range { (void)range; }
 - (void)addDebugMarker:(NSString *)marker range:(NSRange)range { (void)marker; (void)range; }
 - (void)removeAllDebugMarkers {}
-- (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)o bytesPerRow:(NSUInteger)bpr
-{
-    (void)d; (void)o; (void)bpr;
-    NVGMTLLog("buffer textures are not supported yet (F2)");
-    return nil;
-}
+/* newTextureWithDescriptor:offset:bytesPerRow: is the textures package's (NVGMTLTextures.m) */
 - (id<MTLBuffer>)newRemoteBufferViewForDevice:(id<MTLDevice>)device { (void)device; return nil; }
 - (id<MTLBuffer>)remoteStorageBuffer { return nil; }
 @end
@@ -79,11 +81,7 @@
 - (NSArray<MTLVertexAttribute *> *)vertexAttributes { return nil; }
 - (NSArray<MTLAttribute *> *)stageInputAttributes { return nil; }
 - (NSDictionary<NSString *, MTLFunctionConstant *> *)functionConstantsDictionary { return @{}; }
-- (id<MTLArgumentEncoder>)newArgumentEncoderWithBufferIndex:(NSUInteger)i
-{
-    NVGMTLLog("argument encoders are not supported yet (buffer %lu of %s)", (unsigned long)i, _name.UTF8String);
-    return nil;
-}
+- (id<MTLArgumentEncoder>)newArgumentEncoderWithBufferIndex:(NSUInteger)i { return NVGMTLArgsFunctionEncoder(self, i); }
 /* MTLFunction still declares this method with the deprecated MTLArgument type */
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -129,6 +127,7 @@
 {
     const struct nvg_mtlb_function *f = nvg_mtlb_find(&_m, name.UTF8String);
     uint32_t t = f ? nvg_mtlb_function_type(f->kind) : 0;
+    NVGMTLNoteFunction(name, fc, t != 0);   /* P10: WindowServer's census, nothing in any other process */
     if (!t) return nil;
     NSData *air = [_data subdataWithRange:NSMakeRange((NSUInteger)(f->air - (const uint8_t *)_data.bytes), f->air_size)];
     return [[NVGMTLFunction alloc] initWithDevice:_device name:name type:(MTLFunctionType)t air:air fc:fc];
@@ -209,6 +208,11 @@ static NSString *fc_argument(MTLFunctionConstantValues *values, NSString **why)
 }
 - (id<MTLFunction>)newFunctionWithDescriptor:(MTLFunctionDescriptor *)d error:(NSError **)error
 {
+    if (d.options & MTLFunctionOptionCompileToBinary) {   /* package 7: a binary function is called through a function pointer */
+        if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"function %@: MTLFunctionOptionCompileToBinary (binary functions, "
+                                        "called through function pointers) is not supported: supportsFunctionPointers is NO", d.name);
+        return nil;
+    }
     if (d.constantValues) return [self newFunctionWithName:d.name constantValues:d.constantValues error:error];
     id<MTLFunction> f = [self newFunctionWithName:d.name];
     if (!f && error) *error = NVGMTLError(MTLLibraryErrorFunctionNotFound, @"no function %@ in the library", d.name);
@@ -246,10 +250,9 @@ static VkResult build_variant(void *ctx, VkPipelineLayout layout, const uint32_t
                                        layout, VK_NULL_HANDLE, 0 };
     char *err = NULL;
     /* one compile at a time per process: the compiler and the S3 key cache are shared by every pipeline */
-    static pthread_mutex_t compile_mu = PTHREAD_MUTEX_INITIALIZER;
-    pthread_mutex_lock(&compile_mu);
+    NVGMTLCompileLock();
     VkResult r = nvg_shader_compute_pipeline(k->shader, k->s3, &ci, &k->layout_id, &fn, out, &err);
-    pthread_mutex_unlock(&compile_mu);
+    NVGMTLCompileUnlock();
     if (r) {
         snprintf(k->error, sizeof k->error, "%s (%ux%ux%u): %s", k->entry, local[0], local[1], local[2], err ? err : "no reason");
         NVGMTLLog("kernel %s", k->error);
@@ -273,7 +276,7 @@ static VkResult build_variant(void *ctx, VkPipelineLayout layout, const uint32_t
 - (NSUInteger)maxTotalThreadsPerThreadgroup { return _max; }
 - (NSUInteger)threadExecutionWidth { return 32; }   /* a warp */
 - (NSUInteger)staticThreadgroupMemoryLength { return _staticTG; }   /* the kernel's own threadgroup globals */
-- (BOOL)supportIndirectCommandBuffers { return NO; }
+@synthesize supportIndirectCommandBuffers = _icb;
 - (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = (uint64_t)(uintptr_t)_kernel; return r; }
 - (NSUInteger)imageblockMemoryLengthForDimensions:(MTLSize)d { (void)d; return 0; }
 - (MTLShaderValidation)shaderValidation { return MTLShaderValidationDefault; }
@@ -293,6 +296,8 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
     }
     NVGMTLComputePipelineState *p = [NVGMTLComputePipelineState new];
     p->_device = device; p->_function = function; p->_label = label;
+    /* its constexpr samplers (package "texturas"): one that Vulkan cannot express refuses the pipeline */
+    if (!NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_COMPUTE, device, function, error)) return nil;
     struct kernel_src *k = &p->_src;
     k->shader = device.shaderCompiler; k->s3 = device.s3;
     k->air = function.air.bytes; k->air_len = function.air.length;
@@ -301,23 +306,22 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
         if (error) *error = NVGMTLError(6, @"no memory for %@", function.name);
         return nil;
     }
-    const VkDescriptorSetLayoutCreateInfo *set0; const VkPushConstantRange *push;
-    nvg_device_compute_layout(device.core, &set0, &push);
-    nvg_s3_layout_id(1, &set0, 1, push, &k->layout_id);
+    const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS]; const VkPushConstantRange *push;
+    nvg_device_compute_layout(device.core, sets, &push);
+    nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &k->layout_id);
     /* the function's reflection: its own threadgroup memory and [[max_total_threads_per_threadgroup]] (a translation
-     * without templates: AIR to NVVM only, no GLVC, no compiler) */
-    const char *ra[4] = { "--entry", k->entry }; int rn = 2;
-    if (k->fc) { ra[rn++] = "--fc"; ra[rn++] = k->fc; }
-    struct air2nvvm_out ro;
-    int rr = air2nvvm_translate(k->air, k->air_len, rn, ra, &ro);
-    if (rr != AIR2NVVM_OK) {
+     * without templates: AIR to NVVM only, no GLVC, no compiler; from the pipeline cache when it holds it) */
+    const char *ra[2] = { "--fc", k->fc };
+    struct nvg_shader_fn rf = { k->air, k->air_len, k->entry, { 0, 0, 0 }, k->fc ? 2 : 0, ra };
+    struct air2nvvm_info ri;
+    char *rerr = NULL;
+    if (nvg_shader_function_info(k->shader, &rf, &ri, &rerr)) {
         if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"compute pipeline %@: %s", function.name,
-                                        ro.error ? ro.error : "air2nvvm refused the function");
-        air2nvvm_out_free(&ro);
+                                        rerr ? rerr : "air2nvvm refused the function");
+        free(rerr);
         return nil;
     }
-    uint32_t own_tg = ro.info.own_shared_bytes, fn_max = ro.info.max_total_threads;
-    air2nvvm_out_free(&ro);
+    uint32_t own_tg = ri.own_shared_bytes, fn_max = ri.max_total_threads;
     const struct nvg_device_caps *caps = nvg_device_caps(device.core);
     if (own_tg > caps->max_threadgroup_memory) {
         if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"compute pipeline %@: %u bytes of threadgroup memory, the device has %u",

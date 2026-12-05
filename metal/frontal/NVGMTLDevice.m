@@ -1,14 +1,20 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* NVGMTLDevice: the MTLDevice of NVGMetal (NVGMetal.h). Metal creates it with -initWithAcceleratorPort:; the
  * selectors here are MetalTest's census contract for the device (spec/spi-census.md §2-§3) that M3 covers: limits,
- * buffers, queues, libraries and compute pipelines. Render, textures, heaps and events come with F2. */
-#import "NVGMetal.h"
+ * buffers, queues, libraries and compute pipelines. Each package of the parallel build answers its own selectors in its
+ * own file (NVGMTLTextures.m, NVGMTLRender.m, NVGMTLSync.m, NVGMTLPresent.m, NVGMTLArguments.m: categories of the
+ * same classes); this file and the shared headers belong to the integrator. */
+#import "NVGMTLInternal.h"
+#import "NVGMTLArguments.h"
+#import "NVGMTLPipelineCache.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <IOKit/IOKitLib.h>
 #include <stdarg.h>
 #include <syslog.h>
 #include <unistd.h>
 #include "nvg_frontal.h"
+#include "nvg_shader_cache.h"
 
 void NVGMTLLog(const char *fmt, ...)
 {
@@ -44,10 +50,27 @@ static NSString *key_cache_path(void)
     return [d stringByAppendingPathComponent:@"s3keys.bin"];
 }
 
+/* MTLDevice.architecture: the GPU's name as the driver gives it (VkPhysicalDeviceProperties.deviceName). Apple's own
+ * names (applegpu_g13p...) are Apple GPUs'; NVIDIA has no such identifier in what the driver reports, and NVGMetal
+ * does not make one up from device ids. */
+@interface NVGMTLArchitecture : MTLArchitecture
+- (instancetype)initWithName:(NSString *)name;
+@end
+@implementation NVGMTLArchitecture { NSString *_nvgName; }
+- (instancetype)initWithName:(NSString *)name { if ((self = [super init])) _nvgName = [name copy]; return self; }
+- (NSString *)name { return _nvgName; }
+- (id)copyWithZone:(NSZone *)zone { (void)zone; return self; }   /* immutable */
+@end
+
 @implementation NVGMTLDevice {
     struct nvg_frontal _f;
     struct nvg_device *_core;
     NSString *_name;
+    struct nvg_shader_cache *_appCache;   /* package 7: every stage compiled, kept for the app's next launch */
+    struct nvg_sc_id _cacheId;
+    BOOL _hasCacheId;
+    uint64_t _registryID;                 /* the accelerator's IORegistry entry id, 0 when the port did not give one */
+    NVGMTLArchitecture *_arch;
 }
 
 - (instancetype)initWithAcceleratorPort:(mach_port_t)port
@@ -56,35 +79,74 @@ static NSString *key_cache_path(void)
      * builder then crashes); after it, nil is a clean refusal and Metal lists no device */
     self = [super initWithAcceleratorPort:port];
     if (!self) { NVGMTLLog("MTLIOAccelDevice refused accelerator port %u", port); return nil; }
-    NSString *tpl = resource(@"templates"), *dpt = resource(@"dp-templates"), *cl = resource(@"compute-layout"), *kc = key_cache_path();
+    NSString *tpl = resource(@"templates"), *dpt = resource(@"dp-templates"), *cl = resource(@"compute-layout"), *gl = resource(@"graphics-layout"), *kc = key_cache_path();
     if (!tpl || !dpt) { NVGMTLLog("no device: the bundle lacks templates or dp-templates"); return nil; }
     char why[256];
     if (nvg_frontal_open(getprogname(), tpl.fileSystemRepresentation, dpt.fileSystemRepresentation, kc.fileSystemRepresentation,
-                         cl.fileSystemRepresentation, &_f, why, sizeof why)) {
+                         cl.fileSystemRepresentation, gl.fileSystemRepresentation, &_f, why, sizeof why)) {
         NVGMTLLog("no device for %s: %s", getprogname(), why);
         return nil;
     }
     _core = _f.device;
+    if (nvg_sync_device_init(_core, why, sizeof why)) {
+        NVGMTLLog("no device for %s: sync: %s", getprogname(), why);
+        nvg_frontal_close(&_f);
+        _core = NULL;
+        return nil;
+    }
+    if (nvg_texture_package_init(_core)) {
+        NVGMTLLog("no device for %s: textures: no memory for the package's state", getprogname());
+        nvg_frontal_close(&_f);
+        _core = NULL;
+        return nil;
+    }
     const struct nvg_device_caps *caps = nvg_device_caps(_core);
     _name = [NSString stringWithUTF8String:caps->props.deviceName];
+    _arch = [[NVGMTLArchitecture alloc] initWithName:_name];
+    if (IORegistryEntryGetRegistryEntryID(port, &_registryID) != KERN_SUCCESS) _registryID = 0;
+    /* the pipeline cache (NVGMTLPipelineCache.m): without it pipelines are compiled every time, nothing else changes */
+    if ((_appCache = NVGMTLAppCacheOpen(_core, tpl, dpt, cl, &_cacheId, &_hasCacheId))) {
+        nvg_shader_set_cache(_f.shader, _appCache);
+        NVGMTLRecipesStart(self, _f.shader);   /* D1: last run's stages compiled again before the app asks */
+    }
     /* Apple's limit tables are filled from featureProfile by -initLimits, which _MTLDevice offers */
     SEL il = sel_registerName("initLimits");
     if ([self respondsToSelector:il]) ((void (*)(id, SEL))objc_msgSend)(self, il);
-    NVGMTLLog("device %s on accelerator port %u for %s: %llu MiB VRAM, keys %s, compute layout %s", caps->props.deviceName, port,
+    NVGMTLCapsLog(self);   /* what this device announces and why (NVGMTLCaps.m) */
+    NVGMTLLog("device %s on accelerator port %u (registry id 0x%llx%s) for %s: %llu MiB VRAM, keys %s, compute layout %s, graphics layout %s",
+              caps->props.deviceName, port, (unsigned long long)_registryID, _registryID ? "" : ": the port is no registry entry, Metal's base answers",
               getprogname(), (unsigned long long)(caps->device_local_bytes >> 20), kc ? kc.UTF8String : "not cached",
-              _f.compute_layout ? "measured" : "NOT measured (compute pipelines refused)");
+              _f.compute_layout ? "measured" : "NOT measured (compute pipelines refused)",
+              _f.graphics_layout ? "measured" : "NOT measured (render pipelines refused)");
     return self;
 }
 
-- (void)dealloc { nvg_frontal_close(&_f); }
+- (void)dealloc
+{
+    nvg_frontal_close(&_f);
+    nvg_shader_cache_destroy(_appCache);   /* after the compiler that used it */
+}
 
 - (struct nvg_device *)core { return _core; }
 - (struct nvg_shader *)shaderCompiler { return _f.shader; }
 - (struct nvg_s3_ctx *)s3 { return _f.s3; }
 - (BOOL)computeLayoutMeasured { return _f.compute_layout != 0; }
+- (BOOL)graphicsLayoutMeasured { return _f.graphics_layout != 0; }
+- (void *)runtime { return _f.runtime; }
+- (const struct nvg_sc_id *)pipelineCacheIdentity { return _hasCacheId ? &_cacheId : NULL; }
 
 /* ---- identity and limits ----------------------------------------------------------------------------------------- */
 - (NSString *)name { return _name; }
+- (MTLArchitecture *)architecture { return _arch; }
+/* the IOAccelerator service's registry entry id (what MTLCopyAllDevices matches displays and IOKit with); when the
+ * port Metal gave is not a registry entry, MTLIOAccelDevice's own answer */
+- (uint64_t)registryID
+{
+    if (_registryID) return _registryID;
+    struct objc_super sup = { self, class_getSuperclass([NVGMTLDevice class]) };
+    if (![sup.super_class instancesRespondToSelector:_cmd]) return 0;
+    return ((uint64_t (*)(struct objc_super *, SEL))objc_msgSendSuper)(&sup, _cmd);
+}
 - (NSString *)vendorName { return @"NVIDIA"; }
 - (BOOL)hasUnifiedMemory { return NO; }
 - (BOOL)isLowPower { return NO; }
@@ -98,46 +160,19 @@ static NSString *key_cache_path(void)
 }
 - (NSUInteger)maxThreadgroupMemoryLength { return nvg_device_caps(_core)->max_threadgroup_memory; }
 - (NSUInteger)maxComputeThreadgroupMemory { return nvg_device_caps(_core)->max_threadgroup_memory; }
-- (NSUInteger)maxBufferLength { return (NSUInteger)nvg_device_caps(_core)->props.limits.maxStorageBufferRange; }
 - (uint64_t)recommendedMaxWorkingSetSize { return nvg_device_caps(_core)->device_local_bytes; }
 - (NSUInteger)currentAllocatedSize { return (NSUInteger)nvg_buffer_stats(_core).bytes; }
 - (BOOL)supportsInt64 { return YES; }   /* nvg_device_create refuses a device without shaderInt64 */
 - (NSUInteger)featureProfile { return 10002; }   /* Apple's profile value for a discrete Mac GPU (MetalTest's census) */
-- (BOOL)supportsFamily:(MTLGPUFamily)family
-{
-    /* what M3 can honour; families grow with what is validated, never ahead of it (render and textures: F2) */
-    switch (family) {
-    case MTLGPUFamilyCommon1:
-    case MTLGPUFamilyMac2:
-        return YES;
-    default:
-        return NO;
-    }
-}
-- (MTLArgumentBuffersTier)argumentBuffersSupport { return MTLArgumentBuffersTier1; }
-- (MTLReadWriteTextureTier)readWriteTextureSupport { return MTLReadWriteTextureTierNone; }   /* textures: F2 */
-- (BOOL)supportsDynamicLibraries { return NO; }
-- (BOOL)supportsRenderDynamicLibraries { return NO; }
-- (BOOL)supportsFunctionPointers { return NO; }
-- (BOOL)supportsFunctionPointersFromRender { return NO; }
-- (BOOL)supportsRaytracing { return NO; }
-- (BOOL)supportsRaytracingFromRender { return NO; }
-- (BOOL)supportsPrimitiveMotionBlur { return NO; }
-- (BOOL)supportsBCTextureCompression { return NO; }
-- (BOOL)supports32BitFloatFiltering { return NO; }
-- (BOOL)supports32BitMSAA { return NO; }
-- (BOOL)supportsQueryTextureLOD { return NO; }
-- (BOOL)supportsPullModelInterpolation { return NO; }
-- (BOOL)supportsShaderBarycentricCoordinates { return NO; }
-- (BOOL)areProgrammableSamplePositionsSupported { return NO; }
-- (BOOL)areRasterOrderGroupsSupported { return NO; }
-- (BOOL)isDepth24Stencil8PixelFormatSupported { return NO; }
-- (BOOL)supportsTextureSampleCount:(NSUInteger)n { return n == 1; }
-- (BOOL)supportsVertexAmplificationCount:(NSUInteger)n { return n == 1; }
-- (BOOL)supportsCounterSampling:(MTLCounterSamplingPoint)p { (void)p; return NO; }
-- (NSArray<id<MTLCounterSet>> *)counterSets { return @[]; }
-- (NSUInteger)maxTextureLayers { return nvg_device_caps(_core)->props.limits.maxImageArrayLayers; }
-- (id)targetDeviceArchitecture { return nil; }   /* binary archives are not offered */
+/* SPI that new_compositor reads (P6, README-caps.md): answered here instead of from Apple's featureProfile/initLimits
+ * tables, so nothing the base class assumes for its own GPUs reaches WindowServer */
+- (BOOL)supportsMemorylessRenderTargets { return NO; }   /* claim MEMORYLESS is OFF; nvg_texfmt_check refuses it */
+- (BOOL)supportsYCBCRFormats12 { return NO; }            /* the textures package imports 8-bit 420v/420f planes only */
+- (BOOL)supportPriorityBand { return NO; }               /* no queue priority bands on the NVGA command path */
+- (uint64_t)peerGroupID { return 0; }                    /* no peer group: one discrete GPU */
+- (NSUInteger)maxTextureWidth2D { return nvg_device_caps(_core)->props.limits.maxImageDimension2D; }
+- (NSUInteger)maxTextureHeight2D { return nvg_device_caps(_core)->props.limits.maxImageDimension2D; }
+/* supportsFamily, maxBufferLength and the other capability answers: package P6, NVGMTLCaps.m (nvg_caps) */
 
 /* ---- queues -------------------------------------------------------------------------------------------------------- */
 - (id<MTLCommandQueue>)newCommandQueue { return [self newCommandQueueWithMaxCommandBufferCount:64]; }
@@ -146,7 +181,6 @@ static NSString *key_cache_path(void)
     return [[NVGMTLCommandQueue alloc] initWithDevice:self maxCommandBufferCount:n];
 }
 
-- (id<MTLFence>)newFence { return [[NVGMTLFence alloc] initWithDevice:self]; }
 
 /* ---- buffers ------------------------------------------------------------------------------------------------------- */
 static uint32_t storage_of(MTLResourceOptions o)
@@ -186,13 +220,6 @@ static uint32_t storage_of(MTLResourceOptions o)
     if (b) memcpy(b.contents, bytes, length);
     return b;
 }
-- (id<MTLBuffer>)newBufferWithBytesNoCopy:(void *)p length:(NSUInteger)length options:(MTLResourceOptions)options
-                              deallocator:(void (^)(void *, NSUInteger))deallocator
-{
-    (void)p; (void)options; (void)deallocator;
-    NVGMTLLog("newBufferWithBytesNoCopy (%lu bytes) is not supported yet (needs host memory import)", (unsigned long)length);
-    return nil;
-}
 
 /* ---- libraries ----------------------------------------------------------------------------------------------------- */
 - (id<MTLLibrary>)newLibraryWithData:(dispatch_data_t)data error:(NSError **)error
@@ -221,6 +248,8 @@ static uint32_t storage_of(MTLResourceOptions o)
 /* Metal source: Apple's compiler (through _MTLDevice) makes the AIR; its container is what NVGMetal reads */
 - (id<MTLLibrary>)newLibraryWithSource:(NSString *)source options:(MTLCompileOptions *)options error:(NSError **)error
 {
+    NSString *refused = NVGMTLCompileOptionsRefusal(options);
+    if (refused) { if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"newLibraryWithSource: %@", refused); return nil; }
     struct objc_super sup = { self, [MTLIOAccelDevice class] };
     id apple = ((id (*)(struct objc_super *, SEL, id, id, NSError **))objc_msgSendSuper)(&sup, _cmd, source, options, error);
     if (!apple) return nil;
@@ -254,37 +283,55 @@ static uint32_t storage_of(MTLResourceOptions o)
                                                         reflection:(MTLAutoreleasedComputePipelineReflection *)reflection
                                                              error:(NSError **)error
 {
-    (void)options;
-    if (reflection) *reflection = nil;   /* reflection objects: not offered in M3 */
+    if (reflection) *reflection = nil;
     if (![(id)function isKindOfClass:[NVGMTLFunction class]]) {
         if (error) *error = NVGMTLError(3, @"function %@ is not one of this device's", function.name);
         return nil;
     }
-    return NVGMTLMakeComputePipeline(self, (NVGMTLFunction *)function, nil, 0, error);
+    /* no archives here: with MTLPipelineOptionFailOnBinaryArchiveMiss every stage misses, as Metal does */
+    NVGMTLArchiveScope as;
+    if (!NVGMTLArchiveScopeBegin(&as, self, nil, options, error)) return nil;
+    id<MTLComputePipelineState> p = NVGMTLMakeComputePipeline(self, (NVGMTLFunction *)function, nil, 0, error);
+    NVGMTLArchiveScopeEnd(&as);
+    /* BindingInfo and ArgumentInfo are the same bit; nil when air2nvvm gives no arguments */
+    if (p && reflection && (options & MTLPipelineOptionBindingInfo))
+        *reflection = NVGMTLArgsComputeReflection((NVGMTLFunction *)function, NULL);
+    return p;
 }
 - (id<MTLComputePipelineState>)newComputePipelineStateWithDescriptor:(MTLComputePipelineDescriptor *)desc options:(MTLPipelineOption)options
                                                           reflection:(MTLAutoreleasedComputePipelineReflection *)reflection
                                                                error:(NSError **)error
 {
-    (void)options;
     if (reflection) *reflection = nil;
     id<MTLFunction> f = desc.computeFunction;
     if (![(id)f isKindOfClass:[NVGMTLFunction class]]) {
         if (error) *error = NVGMTLError(3, @"function %@ is not one of this device's", f.name);
         return nil;
     }
-    if (desc.linkedFunctions.functions.count || desc.preloadedLibraries.count) {
-        if (error) *error = NVGMTLError(4, @"linked functions and preloaded libraries are not supported yet");
+    NSString *refused = NVGMTLComputeLinkingRefusal(desc);
+    for (NSUInteger i = 0; !refused && i < 31; i++)   /* MTLStageInputOutputDescriptor: up to 31 attributes */
+        if (desc.stageInputDescriptor.attributes[i].format != MTLAttributeFormatInvalid)
+            refused = [NSString stringWithFormat:@"stageInputDescriptor (attribute %lu): stage-in is not supported", (unsigned long)i];
+    if (refused) {
+        if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"compute pipeline %@: %@", desc.label ?: f.name, refused);
         return nil;
     }
-    return NVGMTLMakeComputePipeline(self, (NVGMTLFunction *)f, desc.label, desc.maxTotalThreadsPerThreadgroup, error);
+    /* the descriptor's binary archives first (package 7), then the app cache */
+    NVGMTLArchiveScope as;
+    if (!NVGMTLArchiveScopeBegin(&as, self, desc.binaryArchives, options, error)) return nil;
+    id<MTLComputePipelineState> p = NVGMTLMakeComputePipeline(self, (NVGMTLFunction *)f, desc.label, desc.maxTotalThreadsPerThreadgroup, error);
+    NVGMTLArchiveScopeEnd(&as);
+    if (p) ((NVGMTLComputePipelineState *)p).supportIndirectCommandBuffers = desc.supportIndirectCommandBuffers;
+    if (p && reflection && (options & MTLPipelineOptionBindingInfo))
+        *reflection = NVGMTLArgsComputeReflection((NVGMTLFunction *)f, NULL);
+    return p;
 }
 - (void)newComputePipelineStateWithFunction:(id<MTLFunction>)function completionHandler:(MTLNewComputePipelineStateCompletionHandler)handler
 {
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    NVGMTLCompileAsync(^{   /* NVGMTLPipelineCache.h: compile queue, handler on a global queue */
         NSError *e = nil;
         id<MTLComputePipelineState> p = [self newComputePipelineStateWithFunction:function error:&e];
-        handler(p, e);
+        NVGMTLDeliver(^{ handler(p, e); });
     });
 }
 

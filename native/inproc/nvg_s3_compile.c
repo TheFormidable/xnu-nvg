@@ -63,7 +63,14 @@ void nvg_s3_compiler_destroy(struct nvg_s3_compiler *c)
 
 int nvg_s3_compile(struct nvg_s3_compiler *c, const uint8_t *glvc, size_t len, uint8_t **nvuc, size_t *nvuc_len)
 {
+    return nvg_s3_compile_info(c, glvc, len, nvuc, nvuc_len, NULL);
+}
+
+int nvg_s3_compile_info(struct nvg_s3_compiler *c, const uint8_t *glvc, size_t len, uint8_t **nvuc, size_t *nvuc_len,
+                        struct nvg_s3_compile_info *info)
+{
     *nvuc = NULL; *nvuc_len = 0;
+    if (info) memset(info, 0, sizeof *info);
     if (len < 28 || glvc[0] != 4) return NVG_S3_COMPILE_BAD_GLVC;
     uint8_t *req = calloc(1, REGION), *creq = calloc(1, REGION), *res = calloc(1, REGION), *blob = malloc(len);
     int rc = NVG_S3_COMPILE_NO_MEMORY;
@@ -92,6 +99,7 @@ int nvg_s3_compile(struct nvg_s3_compiler *c, const uint8_t *glvc, size_t len, u
     size_t total;
     if (nvg_s3_nvuc_normalize(*nvuc, n, &total) || total != n) { free(*nvuc); *nvuc = NULL; rc = NVG_S3_COMPILE_NO_NVUC; goto destroy; }
     *nvuc_len = n;
+    if (info) memcpy(&info->bank0_16, creq + 0x90, 4);   /* the compiler's bank-0 extent (nvg_s3_compile.h) */
     rc = NVG_S3_COMPILE_OK;
 destroy:
     c->destroy(req);

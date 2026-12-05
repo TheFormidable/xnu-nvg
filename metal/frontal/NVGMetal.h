@@ -31,12 +31,22 @@ NSError *NVGMTLError(NSInteger code, NSString *fmt, ...) NS_FORMAT_FUNCTION(2, 3
 /* one per device: the compiler and the S3 pipeline context, shared by every pipeline (nvg_frontal.h) */
 struct nvg_shader;
 struct nvg_s3_ctx;
+struct nvg_sc_id;
+
+/* Serializes every use of the device's nvg_shader and nvg_s3_ctx (compute and render pipeline creation). */
+void NVGMTLCompileLock(void);
+void NVGMTLCompileUnlock(void);
 
 @interface NVGMTLDevice : MTLIOAccelDevice <MTLDevice>
 @property (nonatomic, readonly) struct nvg_device *core;
 @property (nonatomic, readonly) struct nvg_shader *shaderCompiler;
 @property (nonatomic, readonly) struct nvg_s3_ctx *s3;
 @property (nonatomic, readonly) BOOL computeLayoutMeasured;   /* nvg_frontal.compute_layout */
+@property (nonatomic, readonly) BOOL graphicsLayoutMeasured;  /* nvg_frontal.graphics_layout */
+@property (nonatomic, readonly) void *runtime;                /* nvg_frontal.runtime (nvg_runtime, NGI accessors) */
+/* the pipeline cache's identity (this build, its resources, the GPU and driver: nvg_shader_cache.h), NULL when it
+ * could not be computed (then no app cache and no binary archives) */
+@property (nonatomic, readonly) const struct nvg_sc_id *pipelineCacheIdentity;
 @end
 
 @interface NVGMTLBuffer : NSObject <MTLBuffer>
@@ -55,6 +65,7 @@ struct nvg_s3_ctx;
 
 @interface NVGMTLComputePipelineState : NSObject <MTLComputePipelineState>
 @property (nonatomic, readonly) struct nvg_kernel *kernel;
+@property (nonatomic, readwrite) BOOL supportIndirectCommandBuffers;   /* the descriptor's (NVGMTLIndirect.m) */
 @end
 NVGMTLComputePipelineState *NVGMTLMakeComputePipeline(NVGMTLDevice *device, NVGMTLFunction *function, NSString *label,
                                                       NSUInteger maxThreads, NSError **error);

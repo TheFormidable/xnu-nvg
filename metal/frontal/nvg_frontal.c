@@ -7,7 +7,7 @@
 #include "nvg_shader.h"
 
 int nvg_frontal_open(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
-                     const char *compute_layout, struct nvg_frontal *f, char *why, size_t why_len)
+                     const char *compute_layout, const char *graphics_layout, struct nvg_frontal *f, char *why, size_t why_len)
 {
     memset(f, 0, sizeof *f);
     PFN_vkGetInstanceProcAddr gipa = NULL;
@@ -32,6 +32,20 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
             f->compute_layout = 1;
         }
     }
+    if (graphics_layout) {
+        char rules[1024], vert[1024], frag[1024];
+        snprintf(rules, sizeof rules, "%s/rules.txt", graphics_layout);
+        snprintf(vert, sizeof vert, "%s/vertex.txt", graphics_layout);
+        snprintf(frag, sizeof frag, "%s/fragment.txt", graphics_layout);
+        int n = (access(rules, R_OK) == 0) + (access(vert, R_OK) == 0) + (access(frag, R_OK) == 0);
+        if (n && n != 3) { snprintf(why, why_len, "graphics layout: %s needs rules.txt, vertex.txt and fragment.txt together", graphics_layout); goto fail; }
+        if (n == 3) {
+            if (nvg_shader_set_graphics_layout(f->shader, rules, vert, frag)) {
+                snprintf(why, why_len, "graphics layout: %s/{rules,vertex,fragment}.txt does not parse", graphics_layout); goto fail;
+            }
+            f->graphics_layout = 1;
+        }
+    }
     if (!(f->s3 = nvg_s3_ctx_create(nvg_device_vk(f->device), nvg_device_gdpa(f->device), &caps->props, key_cache))) {
         snprintf(why, why_len, "S3 pipeline context refused (pipeline binary entry points or the global key)"); goto fail;
     }
@@ -49,4 +63,11 @@ void nvg_frontal_close(struct nvg_frontal *f)
     if (f->device) nvg_device_destroy(f->device);
     if (f->runtime) nvg_frontal_runtime_close(f->runtime);
     memset(f, 0, sizeof *f);
+}
+
+/* replaced by the Sync package's definition (metal/core) when it is linked */
+__attribute__((weak)) int nvg_sync_device_init(struct nvg_device *d, char *why, size_t why_len)
+{
+    (void)d; (void)why; (void)why_len;
+    return 0;
 }
