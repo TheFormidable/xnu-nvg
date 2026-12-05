@@ -23,32 +23,40 @@ static void check(int ok, NSString *what)
     checks++;
     if (!ok) { failed++; printf("FAIL %s\n", what.UTF8String); }
 }
+/* a nil object ends the probe at once with the reason (a nil buffer would crash it in word()) */
+static id need(id o, const char *what)
+{
+    if (!o) {
+        printf("FAIL %s: nil (see the NVGMetal lines of the log)\n", what);
+        printf("NVGMETAL_SYNC FAIL %d/%d (%s nil)\n", checks - failed, checks + 1, what);
+        exit(1);
+    }
+    return o;
+}
 static void sleep_ms(int ms) { usleep((useconds_t)ms * 1000); }
 static uint32_t word(id<MTLBuffer> b, NSUInteger i) { return __atomic_load_n(&((volatile uint32_t *)b.contents)[i], __ATOMIC_ACQUIRE); }
 
 static void events(id<MTLDevice> d, id<MTLCommandQueue> q1, id<MTLCommandQueue> q2)
 {
     const NSUInteger N = 16u << 20;
-    id<MTLBuffer> x = [d newBufferWithLength:N options:MTLResourceStorageModeShared];
-    id<MTLBuffer> y = [d newBufferWithLength:N options:MTLResourceStorageModeShared];
-    id<MTLEvent> e = [d newEvent];
-    check(e != nil, @"newEvent");
-    if (!e || !x || !y) return;
+    id<MTLBuffer> x = need([d newBufferWithLength:N options:MTLResourceStorageModeShared], "newBuffer 16 MiB Shared (events)");
+    id<MTLBuffer> y = need([d newBufferWithLength:N options:MTLResourceStorageModeShared], "newBuffer 16 MiB Shared (events)");
+    id<MTLEvent> e = need([d newEvent], "newEvent");
     /* 1. B waits for E=1 on q2 and copies; A fills on q1 and signals. B is committed first. */
-    id<MTLCommandBuffer> b = [q2 commandBuffer];
+    id<MTLCommandBuffer> b = need([q2 commandBuffer], "commandBuffer");
     [b encodeWaitForEvent:e value:1];
-    id<MTLBlitCommandEncoder> be = [b blitCommandEncoder];
+    id<MTLBlitCommandEncoder> be = need([b blitCommandEncoder], "blitCommandEncoder");
     [be copyFromBuffer:x sourceOffset:0 toBuffer:y destinationOffset:0 size:N];
     [be endEncoding];
     [b commit];
     sleep_ms(20);
     check(b.status == MTLCommandBufferStatusCommitted, [NSString stringWithFormat:@"events: B not held (status %ld)", (long)b.status]);
-    id<MTLCommandBuffer> o = [q1 commandBuffer];
+    id<MTLCommandBuffer> o = need([q1 commandBuffer], "commandBuffer");
     [o commit];
     [o waitUntilCompleted];
     check(o.status == MTLCommandBufferStatusCompleted, @"events: another queue stopped by the hold");
-    id<MTLCommandBuffer> a = [q1 commandBuffer];
-    id<MTLBlitCommandEncoder> ae = [a blitCommandEncoder];
+    id<MTLCommandBuffer> a = need([q1 commandBuffer], "commandBuffer");
+    id<MTLBlitCommandEncoder> ae = need([a blitCommandEncoder], "blitCommandEncoder");
     [ae fillBuffer:x range:NSMakeRange(0, N) value:0x5a];
     [ae endEncoding];
     [a encodeSignalEvent:e value:1];
@@ -60,15 +68,14 @@ static void events(id<MTLDevice> d, id<MTLCommandQueue> q1, id<MTLCommandQueue> 
     printf("events   held %s, data %08x\n", b.status == MTLCommandBufferStatusCompleted ? "then released" : "?", word(y, 0));
 
     /* 2. a wait in the middle, released by the host */
-    id<MTLSharedEvent> s = [d newSharedEvent];
-    check(s != nil && s.signaledValue == 0, @"newSharedEvent starts at 0");
-    if (!s) return;
-    id<MTLCommandBuffer> c = [q1 commandBuffer];
-    id<MTLBlitCommandEncoder> c1 = [c blitCommandEncoder];
+    id<MTLSharedEvent> s = need([d newSharedEvent], "newSharedEvent");
+    check(s.signaledValue == 0, @"newSharedEvent starts at 0");
+    id<MTLCommandBuffer> c = need([q1 commandBuffer], "commandBuffer");
+    id<MTLBlitCommandEncoder> c1 = need([c blitCommandEncoder], "blitCommandEncoder");
     [c1 fillBuffer:x range:NSMakeRange(0, N) value:0x11];
     [c1 endEncoding];
     [c encodeWaitForEvent:s value:5];
-    id<MTLBlitCommandEncoder> c2 = [c blitCommandEncoder];
+    id<MTLBlitCommandEncoder> c2 = need([c blitCommandEncoder], "blitCommandEncoder");
     [c2 copyFromBuffer:x sourceOffset:0 toBuffer:y destinationOffset:0 size:N];
     [c2 endEncoding];
     [c commit];
@@ -91,7 +98,7 @@ static void events(id<MTLDevice> d, id<MTLCommandQueue> q1, id<MTLCommandQueue> 
     /* Metal's growing value */
     s.signaledValue = 4;
     check(s.signaledValue == 5, @"host: a smaller value changed the event");
-    id<MTLCommandBuffer> lo = [q2 commandBuffer];
+    id<MTLCommandBuffer> lo = need([q2 commandBuffer], "commandBuffer");
     [lo encodeSignalEvent:s value:2];
     [lo commit];
     [lo waitUntilCompleted];
@@ -103,15 +110,15 @@ static void events(id<MTLDevice> d, id<MTLCommandQueue> q1, id<MTLCommandQueue> 
 
 static void fences(id<MTLDevice> d, id<MTLCommandQueue> q)
 {
-    id<MTLBuffer> x = [d newBufferWithLength:1 << 20 options:MTLResourceStorageModeShared];
-    id<MTLBuffer> y = [d newBufferWithLength:1 << 20 options:MTLResourceStorageModeShared];
-    id<MTLFence> f = [d newFence];
-    id<MTLCommandBuffer> c = [q commandBuffer];
-    id<MTLBlitCommandEncoder> e1 = [c blitCommandEncoder];
+    id<MTLBuffer> x = need([d newBufferWithLength:1 << 20 options:MTLResourceStorageModeShared], "newBuffer 1 MiB Shared (fences)");
+    id<MTLBuffer> y = need([d newBufferWithLength:1 << 20 options:MTLResourceStorageModeShared], "newBuffer 1 MiB Shared (fences)");
+    id<MTLFence> f = need([d newFence], "newFence");
+    id<MTLCommandBuffer> c = need([q commandBuffer], "commandBuffer");
+    id<MTLBlitCommandEncoder> e1 = need([c blitCommandEncoder], "blitCommandEncoder");
     [e1 fillBuffer:x range:NSMakeRange(0, 1 << 20) value:0x44];
     [e1 updateFence:f];
     [e1 endEncoding];
-    id<MTLBlitCommandEncoder> e2 = [c blitCommandEncoder];
+    id<MTLBlitCommandEncoder> e2 = need([c blitCommandEncoder], "blitCommandEncoder");
     [e2 waitForFence:f];
     [e2 copyFromBuffer:x sourceOffset:0 toBuffer:y destinationOffset:0 size:1 << 20];
     [e2 endEncoding];
@@ -124,12 +131,12 @@ static void fences(id<MTLDevice> d, id<MTLCommandQueue> q)
 static void times(id<MTLDevice> d, id<MTLCommandQueue> q)
 {
     const NSUInteger N = 64u << 20;
-    id<MTLBuffer> x = [d newBufferWithLength:N options:MTLResourceStorageModePrivate];
+    id<MTLBuffer> x = need([d newBufferWithLength:N options:MTLResourceStorageModePrivate], "newBuffer 64 MiB Private (times)");
     double prev_end = 0;
     for (int i = 0; i < 4; i++) {
         double before = CACurrentMediaTime();
-        id<MTLCommandBuffer> c = [q commandBuffer];
-        id<MTLBlitCommandEncoder> e = [c blitCommandEncoder];
+        id<MTLCommandBuffer> c = need([q commandBuffer], "commandBuffer");
+        id<MTLBlitCommandEncoder> e = need([c blitCommandEncoder], "blitCommandEncoder");
         [e fillBuffer:x range:NSMakeRange(0, N) value:(uint8_t)i];
         [e endEncoding];
         [c commit];
@@ -169,15 +176,15 @@ static void counters(id<MTLDevice> d, id<MTLCommandQueue> q)
     id<MTLCounterSampleBuffer> sb = [d newCounterSampleBufferWithDescriptor:sd error:&err];
     check(sb != nil, [NSString stringWithFormat:@"counters: sample buffer: %@", err.localizedDescription]);
     if (!sb) return;
-    id<MTLBuffer> x = [d newBufferWithLength:32u << 20 options:MTLResourceStorageModePrivate];
-    id<MTLBuffer> r = [d newBufferWithLength:64 options:MTLResourceStorageModeShared];
-    id<MTLCommandBuffer> c = [q commandBuffer];
-    id<MTLBlitCommandEncoder> e = [c blitCommandEncoder];
+    id<MTLBuffer> x = need([d newBufferWithLength:32u << 20 options:MTLResourceStorageModePrivate], "newBuffer 32 MiB Private (counters)");
+    id<MTLBuffer> r = need([d newBufferWithLength:64 options:MTLResourceStorageModeShared], "newBuffer 64 B Shared (counters)");
+    id<MTLCommandBuffer> c = need([q commandBuffer], "commandBuffer");
+    id<MTLBlitCommandEncoder> e = need([c blitCommandEncoder], "blitCommandEncoder");
     [e sampleCountersInBuffer:sb atSampleIndex:0 withBarrier:YES];
     [e fillBuffer:x range:NSMakeRange(0, 32u << 20) value:1];
     [e sampleCountersInBuffer:sb atSampleIndex:1 withBarrier:YES];
     [e endEncoding];
-    id<MTLBlitCommandEncoder> e2 = [c blitCommandEncoder];
+    id<MTLBlitCommandEncoder> e2 = need([c blitCommandEncoder], "blitCommandEncoder");
     [e2 resolveCounters:sb inRange:NSMakeRange(0, 4) destinationBuffer:r destinationOffset:0];
     [e2 endEncoding];
     [c commit];
@@ -198,6 +205,7 @@ static void counters(id<MTLDevice> d, id<MTLCommandQueue> q)
 int main(int argc, char **argv)
 {
     @autoreleasepool {
+        setvbuf(stdout, NULL, _IOLBF, 0);         /* every line reaches the log, also when the probe crashes */
         if (argc < 2) { fprintf(stderr, "usage: %s NVGMetal.bundle [service]\n", argv[0]); return 2; }
         const char *svc_name = argc > 2 ? argv[2] : "NVGAccelerator";
         NSBundle *b = [NSBundle bundleWithPath:@(argv[1])];
@@ -210,7 +218,7 @@ int main(int argc, char **argv)
         IOObjectRelease(svc);
         if (!d) { printf("NVGMETAL_SYNC FAIL NVGMTLDevice refused (see the NVGMetal lines of the log)\n"); return 1; }
         printf("device %s on %s\n", d.name.UTF8String, svc_name);
-        id<MTLCommandQueue> q1 = [d newCommandQueue], q2 = [d newCommandQueue];
+        id<MTLCommandQueue> q1 = need([d newCommandQueue], "newCommandQueue"), q2 = need([d newCommandQueue], "newCommandQueue");
         events(d, q1, q2);
         fences(d, q1);
         times(d, q1);
