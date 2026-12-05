@@ -14,8 +14,7 @@ fi
 # the textures package's sources once it is merged; until then the test's own two texture functions
 tex="$here/test_present_texture.c"
 [ -e "$here/nvg_texture.c" ] && tex="$here/nvg_texture.c $here/nvg_texture_blit.c $here/nvg_texture_fmt.c $here/nvg_sampler.c $here/nvg_heap.c"
-# the textures package takes its heap indices from package "argumentos" (set 2) when its nvg_args.c is in the tree
-[ -e "$here/nvg_texture.c" ] && [ -e "$here/nvg_args.c" ] && tex="$tex $here/nvg_args.c"
+[ -e "$here/nvg_args.c" ] && tex="$tex $here/nvg_args.c"   # samplers and heaps register in the argument heap
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -pthread -fsanitize=address,undefined -fno-sanitize-recover=all \
     -fno-omit-frame-pointer -o "$out" "$here/test_present.c" "$here/nvg_present.c" "$here/nvg_present_fmt.c" $tex \
     "$here/nvg_rules.c" "$here/nvg_sparse.c" "$here/nvg_device.c" "$here/nvg_queue.c" "$here/nvg_exec.c" -lvulkan
