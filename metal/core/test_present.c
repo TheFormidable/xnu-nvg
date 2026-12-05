@@ -415,12 +415,10 @@ int main(void)
 {
     rules();
     char why[256];
-    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, NVG_DEV_EXPORTABLE_TIMELINE, "test_present" };
+    /* Holds v1 (OPEN + CANCEL) do not need the physical timeline as an fd, and lavapipe does not always offer a
+     * timeline semaphore exportable as OPAQUE_FD: asking for one there is a validation error, so do not ask. */
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present" };
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
-    if (!d) {
-        info.flags = 0;
-        d = nvg_device_create(&info, why, sizeof why);
-    }
     if (!d || !nvg_device_caps(d)->external_memory_fd) {
         printf("test_present: no Vulkan 1.3 device with VK_KHR_external_memory_fd here (%s): device tests skipped, %d checks, "
                "%d failures\n", d ? "no external memory" : why, checks, failures);
