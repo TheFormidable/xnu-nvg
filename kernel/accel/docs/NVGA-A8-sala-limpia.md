@@ -249,3 +249,10 @@ limpia (`nvaccel-sala-limpia/spec/` 00–09 y 99); (b) el código y los document
 del MacOSX11.3.sdk, solo para compilar. No se ha leído, buscado ni descargado código de NullMoth ni del fork
 (`nvidia-macos-driver`, `nvrm-accel.cpp`, `iofam/`, `re/`), ni se ha usado el Mac. De `propio/` solo se leyeron el
 índice y los marcadores para decidir que ningún fragmento correspondía a estas piezas (§1).
+
+### Decisión del integrador (ABI 1.4)
+
+El bloque RMT pasa a `include/nvga_abi.h` como ABI 1.4: `NVGA_UC_RMT_KIND(k) = NVGA_UC_RMT_CTL + k` para
+k 0..255 (`NVGA_UC_RMT_COUNT`); `NVGA_UC_RMT_CTL` y `NVGA_UC_RMT_GPU` no cambian. `NVGA_CAP_RMT` sigue sin
+anunciarse en `NVGA_SEL_CAPS` (caps = 0 en A4) hasta que un arranque K1 valide una apertura RMT real con
+`nvgRmNewClient` de NVGRM; `rmc_available()` es la condición necesaria, no suficiente.

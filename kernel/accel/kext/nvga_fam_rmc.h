@@ -42,7 +42,7 @@ extern "C" {
  * RM, which answers with its own refusal (spec 02, acceptance 4). Additive proposal for nvga_abi.h:
  * docs/NVGA-A8-sala-limpia.md §8. */
 #define NVGA_RMC_RMT_FIRST NVGA_UC_RMT_CTL
-#define NVGA_RMC_RMT_COUNT 0x100u
+#define NVGA_RMC_RMT_COUNT NVGA_UC_RMT_COUNT
 
 /* Where newUserClient sends a type (spec 02 §1). */
 #define NVGA_RMC_FAMILY 0u   /* not NVGA's prefix: IOGraphicsAccelerator2::newUserClient, untouched */

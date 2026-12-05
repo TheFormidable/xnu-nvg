@@ -28,7 +28,8 @@
 #include <stdint.h>
 
 #define NVGA_ABI_MAJOR 1u
-#define NVGA_ABI_MINOR 3u   /* 1: NVGA_HOLD_ARM_FD; 2: NVGA_SEL_PRESENT_SUBMIT; 3: NVGA_ST_COMPOSITOR */
+#define NVGA_ABI_MINOR 4u   /* 1: NVGA_HOLD_ARM_FD; 2: NVGA_SEL_PRESENT_SUBMIT; 3: NVGA_ST_COMPOSITOR;
+                               4: NVGA_UC_RMT_KIND block */
 
 /* IOServiceOpen types: 'N' 'G' in the high half keeps clear of the family's small numbers and the fork's 'N' 'V'. */
 #define NVGA_UC_TYPE_MASK 0xffff0000u
@@ -36,6 +37,10 @@
 #define NVGA_UC_CONTROL   0x4e470001u
 #define NVGA_UC_RMT_CTL   0x4e470100u
 #define NVGA_UC_RMT_GPU   0x4e470101u
+/* ABI 1.4: the RMT block, NVGA_UC_RMT_CTL + RM kind for kinds 0..255 (CTL is kind 0, GPU kind 1). NVGA hands every
+ * kind of the block to NVGRM, which answers for the kinds it knows. */
+#define NVGA_UC_RMT_COUNT 0x100u
+#define NVGA_UC_RMT_KIND(k) (NVGA_UC_RMT_CTL + (uint32_t) (k))
 
 /* NVGA_UC_CONTROL selectors (IOConnectCallMethod). */
 enum nvga_selector {
