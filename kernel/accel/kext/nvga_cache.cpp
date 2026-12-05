@@ -1,9 +1,383 @@
 // SPDX-License-Identifier: Apache-2.0
-// NVGAccelerator A4, increment 2b (docs/NVGA-A4-superficies.md §9): the slots of NVGA's IOAccelResource2 and
-// IOAccelVidMemory, which make NVGA the device cache of an IOSurface (page-off on a CPU lock, video memory from the
-// nvga core's planes). Moved here from NVGAccelerator.cpp unchanged; their vtables stay in NVGAccelerator.o, where
-// OSDefineMetaClassAndStructors puts them (check_vtable_obj.py --obj).
+// NVGAccelerator A4, increment 2b (docs/NVGA-A4-superficies.md §9): NVGA as the device cache of an IOSurface. Mac SDK
+// only, like nvga_surf.cpp. Read in the 25G342 kernel collections (§9 has the addresses):
+//
+//  - IOGraphicsAccelerator2::deviceCacheForIOSurface(surface, plane) makes, on first use, the IOSurface's device cache
+//    for this accelerator and plane, and its resource: newResource (NVGAResource, type 0xc0), slot 62 for the video
+//    memory size, then allocMemory, which makes NVGAVidMemory and calls its allocPhysical. NVGA binds the resource to
+//    the core plane there: from then on the resource owns the plane's life (its free drops the plane).
+//  - IOSurface pages off only its current device cache on a CPU lock (lockSurface -> synchronize_device_caches ->
+//    deviceCacheControl op 0, with the family's lock held), and only when the resource's validity words say the video
+//    memory is newer (requirePageoff). NVGA keeps those words after the core's state and makes its cache current
+//    (IOSurfaceDeviceCache::setCurrent) after each grant, export and dirty mark.
+//  - The family never pages the cache on after a CPU write (pageonIfNeeded is reached from load, lockForCPUAccess and
+//    pageoffInLinear only). NVGA sees a CPU write by the IOSurface's own counters (shared page +0xc, +0x10) and pages
+//    on at the next grant or export: a reader that imported earlier must grant again when IOSurfaceGetSeed changes.
+//  - The page-off waits for the plane's holds (nvga_cache_model.h): with the family's lock let go for 2 s at most when
+//    the thread holds it at one level and NVGA did not pin it, or with it held for 100 ms; then it copies by the core
+//    (nvga_cpu_pageoff), forced and counted if the bound ran out.
+// The family's lock is not recursive: every slot here takes it only when this thread does not hold it already
+// (acceleratorDidLock/WillUnlock, slots 266/267, record the owner). Every path is counted in nvga-slots.
 #include "NVGAccelerator.h"
+#include "nvga_lock_owner.h"
+#include <IOKit/IOLib.h>
+#include <kern/clock.h>
+#include <kern/thread.h>
+
+extern "C" {
+#include "nvga_abi.h"
+#include "nvga_core.h"
+}
+
+// Exported (N_EXT) by IOAcceleratorFamily2 and com.apple.iokit.IOSurface on 25G342, declared by no SDK header.
+extern "C" {
+OSObject *nvga_fam_device_cache(void *accel, OSObject *surf, uint32_t plane)
+    __asm__("__ZN22IOGraphicsAccelerator223deviceCacheForIOSurfaceEP9IOSurfacej");
+void nvga_ios_cache_set_current(OSObject *cache) __asm__("__ZN20IOSurfaceDeviceCache10setCurrentEv");
+}
+
+// Fields read in the 25G342 KCs (§9). IOAccelResource2: the validity words, their count, the type, the device cache.
+#define RES_WORDS   0x30    // uint16_t *: w[i] system memory current, w[i + 6] video memory current
+#define RES_NWORDS  0xac    // uint8_t
+#define RES_TYPE    0x14    // uint8_t: 0xc0 for an IOSurface device cache
+#define RES_CACHE   0xe0    // IOSurfaceDeviceCache *
+// IOSurfaceDeviceCache: its IOSurface, its control context (the resource), its plane.
+#define CACHE_SURF  0x10
+#define CACHE_CTX   0x20
+#define CACHE_PLANE 0x54
+// IOSurface: its shared page; +0xc counts processorDataUpdated and set_current_device_cache, +0x10 unlockSurface.
+#define IOS_SHARED  0x178
+
+static inline uint8_t *at(const void *o, unsigned off) { return (uint8_t *) o + off; }
+
+// ---- the family's lock: who holds it (slots 266/267) ----
+
+static struct nvga_lock_owner g_owner;
+static inline void *self_thread() { return (void *) current_thread(); }
+
+nvga_ret_t NVGAccelerator::acceleratorDidLock(char const *who, int line)   // slot 266
+{
+    nvga_ret_t r = IOGraphicsAccelerator2::acceleratorDidLock(who, line);
+    nvga_owner_did_lock(&g_owner, self_thread());
+    return r;
+}
+
+nvga_ret_t NVGAccelerator::acceleratorWillUnlock(char const *who, int line)   // slot 267
+{
+    nvga_owner_will_unlock(&g_owner, self_thread());
+    return IOGraphicsAccelerator2::acceleratorWillUnlock(who, line);
+}
+
+void nvgak::owner_pin() { nvga_owner_pin(&g_owner, self_thread()); }
+void nvgak::owner_unpin() { nvga_owner_unpin(&g_owner, self_thread()); }
+
+// The lock for a slot the family may call with it held or not: taken (pinned, NVGA's own path) only when this thread
+// does not hold it. false: there is no lock (the family is not started or is going away).
+static bool lock_if_needed(NVGAccelerator *a, bool *took)
+{
+    *took = false;
+    if (nvga_owner_held(&g_owner, self_thread()))
+        return true;
+    if (!a || !nvgak::fam_lock(a))
+        return false;
+    *took = true;
+    return true;
+}
+
+// ---- helpers ----
+
+static struct nvga_plane *core_plane(struct nvga *g, uint32_t id, uint32_t plane)
+{
+    if (!g || !id)
+        return nullptr;
+    for (uint32_t i = 0; i < g->nplanes; i++)
+        if (g->planes[i].surface == id && g->planes[i].plane == plane)
+            return &g->planes[i];
+    return nullptr;
+}
+
+static uint64_t ios_counters(OSObject *surf)
+{
+    const uint8_t *sh = surf ? *(const uint8_t *const volatile *) at(surf, IOS_SHARED) : nullptr;
+    if (!sh)
+        return 0;
+    return (uint64_t) *(const volatile uint32_t *) (sh + 0xc) | (uint64_t) *(const volatile uint32_t *) (sh + 0x10) << 32;
+}
+
+static volatile uint16_t *res_words(NVGAResource *r)
+{
+    if (*at(r, RES_NWORDS) < 1)
+        return nullptr;
+    return *(volatile uint16_t *volatile *) at(r, RES_WORDS);
+}
+
+static uint64_t now_ns()
+{
+    uint64_t ns = 0;
+    absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+    return ns;
+}
+
+// Under the family's lock: the family's words for the plane after the core's state.
+void nvgak::cache_words(NVGAccelerator *a, NVGAResource *res)
+{
+    struct nvga_plane *p = res ? core_plane(nvgak::a4_core(a), res->nv.id, res->nv.plane) : nullptr;
+    volatile uint16_t *w = p ? res_words(res) : nullptr;
+    if (!w)
+        return;
+    if (!res->nv.bit) {
+        res->nv.bit = nvga_po_valid_bit(w[0], w[6]);
+        if (!res->nv.bit) {   // the family set more than one bit: the plane is level 0, bit 0 (its first own write
+            res->nv.bit = 1;  // merges the rest: pageoffIfNeeded ORs w[i + 6] into w[i])
+            NVGA_SLOT("cache: validity words with more than one bit (bit 0 used)");
+        }
+    }
+    nvga_po_words(w, res->nv.bit, p->valid);
+}
+
+// ---- the device cache, for nvga_surf.cpp ----
+
+static volatile uint32_t g_refusal;   // allocPhysical's last refusal, for cache_refusal
+
+uint32_t nvgak::cache_refusal()
+{
+    const uint32_t st = __atomic_load_n(&g_refusal, __ATOMIC_RELAXED);
+    return st ? st : NVGA_ST_UNSUPPORTED;
+}
+
+OSObject *nvgak::cache_get(NVGAccelerator *a, OSObject *surf, uint32_t plane)
+{
+    __atomic_store_n(&g_refusal, 0u, __ATOMIC_RELAXED);
+    OSObject *c = a && surf ? nvga_fam_device_cache(a, surf, plane) : nullptr;   // retained
+    if (c)
+        NVGA_SLOT("cache: deviceCacheForIOSurface");
+    else
+        NVGA_NOT_YET("cache: deviceCacheForIOSurface refused (the family logs why)");
+    return c;
+}
+
+NVGAResource *nvgak::cache_resource(OSObject *cache)
+{
+    return cache ? OSDynamicCast(NVGAResource, *(OSObject *volatile *) at(cache, CACHE_CTX)) : nullptr;
+}
+
+// Under the family's lock. The IOSurface that the caller holds keeps its device caches alive.
+OSObject *nvgak::cache_of(NVGAResource *res)
+{
+    OSObject *c = res ? *(OSObject *volatile *) at(res, RES_CACHE) : nullptr;
+    if (c)
+        c->retain();
+    return c;
+}
+
+uint32_t nvgak::cache_acquire(NVGAccelerator *a, NVGAResource *res, OSObject *surf)
+{
+    struct nvga *g = nvgak::a4_core(a);
+    struct nvga_plane *p = res ? core_plane(g, res->nv.id, res->nv.plane) : nullptr;
+    if (!p)
+        return NVGA_ST_NO_SURFACE;
+    // A CPU writer can only have written after a page-off (the words make every CPU lock page off while the video
+    // memory is newer), so system memory is current; the video memory is brought up to it.
+    const uint64_t now = ios_counters(surf);
+    if (p->rm_memory && (p->valid & NVGA_VALID_SYS) &&
+        nvga_po_cpu_may_have_written(res->nv.seen, (int) res->nv.seen_valid, now)) {
+        uint32_t st = nvga_cpu_lock(g, res->nv.id, res->nv.plane, 1);
+        if (st == NVGA_ST_OK)
+            st = nvga_cpu_unlock(g, res->nv.id, res->nv.plane);
+        if (st == NVGA_ST_BUSY) {
+            // the CPU wrote while a GPU write is outstanding: the writer's hold decides what the plane holds
+            NVGA_NOT_YET("cache: CPU write while a GPU write is outstanding (video memory kept)");
+        } else if (st != NVGA_ST_OK) {
+            IOLog("NVGA: A4: superficie %u plano %u: page-on tras escritura de CPU 0x%x\n", res->nv.id, res->nv.plane, st);
+            return st;
+        } else {
+            NVGA_SLOT("cache: page-on after a CPU write");
+        }
+    }
+    nvgak::cache_words(a, res);
+    return NVGA_ST_OK;
+}
+
+void nvgak::cache_current(OSObject *cache, OSObject *surf)
+{
+    if (!cache)
+        return;
+    nvga_ios_cache_set_current(cache);
+    NVGA_SLOT("cache: IOSurfaceDeviceCache::setCurrent");
+    NVGAResource *res = nvgak::cache_resource(cache);
+    if (res && surf) {
+        __atomic_store_n(&res->nv.seen, ios_counters(surf), __ATOMIC_RELAXED);
+        __atomic_store_n(&res->nv.seen_valid, 1u, __ATOMIC_RELEASE);
+    }
+}
+
+// ---- NVGAResource: the device cache's resource ----
+
+void NVGAResource::free()   // slot 18
+{
+    if (nv.id) {
+        NVGA_SLOT("NVGAResource::free (bound plane dropped)");
+        NVGAccelerator *a = nvgak::accelerator();
+        bool took;
+        if (lock_if_needed(a, &took)) {
+            nvgak::a4_unbind(a, this);
+            if (took)
+                nvgak::fam_unlock(a);
+        }
+    }
+    IOAccelResource2::free();
+}
+
+static void pageon_bound(NVGAResource *r)
+{
+    NVGAccelerator *a = nvgak::accelerator();
+    bool took;
+    if (!lock_if_needed(a, &took)) {
+        NVGA_NOT_YET("NVGAResource::pageon (no family lock)");
+        return;
+    }
+    uint32_t st = r->nv.id ? nvga_plane_vram(nvgak::a4_core(a), r->nv.id, r->nv.plane) : NVGA_ST_OK;
+    nvgak::cache_words(a, r);
+    if (took)
+        nvgak::fam_unlock(a);
+    if (st) {
+        NVGA_NOT_YET("NVGAResource::pageon refused");
+        IOLog("NVGA: A4: page-on de la caché 0x%x\n", st);
+    }
+}
+
+nvga_ret_t NVGAResource::pageon(IOAccelEvent *ev, bool b)   // slot 54
+{
+    if (!nv.id)
+        return IOAccelResource2::pageon(ev, b);
+    NVGA_SLOT("NVGAResource::pageon");
+    pageon_bound(this);
+    return 0;
+}
+
+nvga_ret_t NVGAResource::pageon(IOAccelEvent *ev, bool b, unsigned long long trace)   // slot 55
+{
+    if (!nv.id)
+        return IOAccelResource2::pageon(ev, b, trace);   // the family's forwards to slot 54
+    NVGA_SLOT("NVGAResource::pageon");
+    pageon_bound(this);
+    return 0;
+}
+
+// What nvga_po_decide reads and does through the kext (nvga_cache_model.h).
+struct po_ctx {
+    NVGAccelerator *a;
+    NVGAResource *r;
+    uint32_t id, plane, block;
+};
+
+static struct nvga_plane *po_plane(po_ctx *c) { return core_plane(nvgak::a4_core(c->a), c->id, c->plane); }
+static int po_ready(void *x)
+{
+    po_ctx *c = (po_ctx *) x;
+    return nvga_ready(nvgak::a4_core(c->a), c->id, c->plane);
+}
+static int po_sys_current(void *x)
+{
+    struct nvga_plane *p = po_plane((po_ctx *) x);
+    return !p || (p->valid & NVGA_VALID_SYS);
+}
+static int po_same(void *x)
+{
+    po_ctx *c = (po_ctx *) x;
+    struct nvga_plane *p = po_plane(c);
+    return c->r->nv.id == c->id && p && p->block == c->block;
+}
+static void po_unlock(void *x) { nvgak::fam_unlock_unpinned(((po_ctx *) x)->a); }
+static void po_lock(void *x)
+{
+    if (!nvgak::fam_lock_unpinned(((po_ctx *) x)->a))
+        IOLog("NVGA: A4: page-off: el lock de la familia ya no existe\n");   // only while the family goes away
+}
+static void po_pause(void *x, int locked) { (void) x, (void) locked; IOSleep(1); }
+static uint64_t po_now(void *x) { (void) x; return now_ns(); }
+
+static struct nvga_po_stats g_po;   // under the family's lock
+
+static bool pageoff_bound(NVGAResource *r)
+{
+    NVGAccelerator *a = nvgak::accelerator();
+    void *me = self_thread();
+    bool took = false;
+    if (!nvga_owner_held(&g_owner, me)) {
+        if (!a || !nvgak::fam_lock_unpinned(a)) {
+            NVGA_NOT_YET("NVGAResource::pageoff (no family lock)");
+            return false;
+        }
+        took = true;
+    }
+    bool ok = true;
+    for (int round = 0; round < 4 && r->nv.id; round++) {
+        struct nvga_plane *p = core_plane(nvgak::a4_core(a), r->nv.id, r->nv.plane);
+        if (!p)
+            break;
+        po_ctx c = { a, r, r->nv.id, r->nv.plane, p->block };
+        const struct nvga_po_ops ops = { &c, po_ready, po_sys_current, po_same, po_unlock, po_lock, po_pause, po_now };
+        const uint64_t unlocked0 = g_po.unlocked_waits, locked0 = g_po.locked_pinned + g_po.locked_not_owner;
+        const enum nvga_po_path path = nvga_po_decide(&ops, &r->nv.copies, nvga_owner_may_release(&g_owner, me),
+                                                      nvga_owner_pinned_by(&g_owner, me), &g_po);
+        if (g_po.unlocked_waits != unlocked0)
+            NVGA_SLOT("NVGAResource::pageoff: waited for the holds with the family's lock let go (2 s at most)");
+        if (g_po.locked_pinned + g_po.locked_not_owner != locked0)
+            NVGA_SLOT("NVGAResource::pageoff: waited for the holds with the family's lock held (100 ms at most)");
+        if (path == NVGA_PO_GONE) {   // the plane moved or went while the lock was free: read it again
+            NVGA_SLOT("NVGAResource::pageoff: plane changed during the wait");
+            continue;
+        }
+        if (path == NVGA_PO_NOTHING) {
+            NVGA_SLOT("NVGAResource::pageoff: system memory already current");
+        } else if (path == NVGA_PO_DONE_BY_OTHER) {
+            NVGA_SLOT("NVGAResource::pageoff: copied by another page-off during the wait");
+        } else {
+            const unsigned long long n = nvaccel_pageoff_copy_begin(&r->nv.copies);
+            const uint32_t st = nvga_cpu_pageoff(nvgak::a4_core(a), c.id, c.plane, path == NVGA_PO_FORCED);
+            if (st == NVGA_ST_OK) {
+                nvaccel_pageoff_copy_end(&r->nv.copies, n);
+                if (path == NVGA_PO_FORCED)
+                    NVGA_NOT_YET("NVGAResource::pageoff: forced after the wait for the holds ran out");
+                else
+                    NVGA_SLOT("NVGAResource::pageoff: copied");
+            } else {
+                ok = false;
+                NVGA_NOT_YET("NVGAResource::pageoff: copy refused (CPU reads stale pixels)");
+                IOLog("NVGA: A4: superficie %u plano %u: page-off 0x%x (%s)\n", c.id, c.plane, st,
+                      path == NVGA_PO_FORCED ? "forzado" : "sin escritor");
+            }
+        }
+        break;
+    }
+    nvgak::cache_words(a, r);
+    if (took)
+        nvgak::fam_unlock_unpinned(a);
+    return ok;
+}
+
+nvga_ret_t NVGAResource::pageoff(IOAccelEvent *ev, bool b, bool *done)   // slot 56
+{
+    if (!nv.id)
+        return IOAccelResource2::pageoff(ev, b, done);
+    NVGA_SLOT("NVGAResource::pageoff");
+    const bool ok = pageoff_bound(this);
+    if (done)
+        *done = ok;
+    return 0;
+}
+
+nvga_ret_t NVGAResource::pageoff(IOAccelEvent *ev, bool b, bool *done, unsigned long long trace)   // slot 57
+{
+    if (!nv.id)
+        return IOAccelResource2::pageoff(ev, b, done, trace);   // the family's forwards to slot 56
+    NVGA_SLOT("NVGAResource::pageoff");
+    const bool ok = pageoff_bound(this);
+    if (done)
+        *done = ok;
+    return 0;
+}
 
 nvga_ret_t NVGAResource::rebuildPagingBuffer()   // slot 58
 {
@@ -23,9 +397,28 @@ nvga_ret_t NVGAResource::getBackingLevelOffset(unsigned char, unsigned char, int
     return 0;
 }
 
-nvga_ret_t NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes(unsigned long long*, unsigned long long*)   // slot 62
+// newResourceWithIOSurfaceDeviceCache, for type 0xc0 only, with (&+0xc8, &+0xb8): the video memory size that
+// allocMemory then asks createVidMemory for, and the bytes per row (getLevelOffset's pitch). Its result is not read.
+// No lock is held and none is taken: the plane is only measured here, and bound in allocPhysical.
+nvga_ret_t NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes(unsigned long long *vram, unsigned long long *pitch)   // slot 62
 {
-    NVGA_NOT_YET("NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes");
+    OSObject *cache = *(OSObject *volatile *) at(this, RES_CACHE);
+    OSObject *surf = cache ? *(OSObject *volatile *) at(cache, CACHE_SURF) : nullptr;
+    const uint32_t plane = cache ? *(volatile uint32_t *) at(cache, CACHE_PLANE) : 0;
+    uint64_t bpr = 0;
+    const uint64_t bytes = surf ? nvgak::a4_plane_bytes(surf, plane, &bpr) : 0;
+    nv.surf = surf;
+    nv.plane = plane;
+    nv.bytes = (bytes + 0xffffull) & ~0xffffull;   // the core's video memory is a 64 KiB multiple
+    nv.bpr = bpr;
+    if (vram)
+        *vram = nv.bytes;
+    if (pitch)
+        *pitch = bpr;
+    if (bytes)
+        NVGA_SLOT("NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes");
+    else
+        NVGA_NOT_YET("NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes (a plane NVGA cannot use)");
     return 0;
 }
 
@@ -47,20 +440,70 @@ nvga_ret_t NVGAResource::getApertureMemoryDescriptor(unsigned long long*)   // s
     return 0;
 }
 
+// No GPU address through the family: NVGA's planes are reached by RM handle (grant, export), and the family's own GPU
+// page tables are not used (NVGAMemoryMap refuses, A3m §4).
 nvga_ret_t NVGAVidMemory::getPhysicalSegment(unsigned long long, unsigned long long*)   // slot 43
 {
     NVGA_NOT_YET("NVGAVidMemory::getPhysicalSegment");
     return 0;
 }
 
-nvga_ret_t NVGAVidMemory::allocPhysical()   // slot 61
+nvga_ret_t NVGAVidMemory::init(IOGraphicsAccelerator2 *a, IOAccelShared2 *shared, IOAccelResource2 *res,
+                                unsigned long long bytes, void *param)   // slot 60
 {
-    NVGA_NOT_YET("NVGAVidMemory::allocPhysical");   // no VRAM through the family in A3m (§4)
-    return 0;
+    nv.res = res;
+    nv.backed = 0;
+    return IOAccelVidMemory::init(a, shared, res, bytes, param);
 }
 
+// The video memory of an IOSurface device cache resource of NVGA is its core plane's: the plane is registered and
+// bound to the resource here (the resource owns its life from now on), and given video memory now, within the
+// budget, with the plane's content paged on. Any other video memory through the family is refused, as in A3m (§4).
+// deviceCacheForIOSurface calls this without the family's lock; another caller may hold it.
+nvga_ret_t NVGAVidMemory::allocPhysical()   // slot 61
+{
+    NVGAResource *res = OSDynamicCast(NVGAResource, (OSObject *) nv.res);
+    if (!res || *at(res, RES_TYPE) != 0xc0 || (!res->nv.id && !res->nv.surf) || !res->nv.bytes) {
+        NVGA_NOT_YET("NVGAVidMemory::allocPhysical");   // no other video memory through the family (§4)
+        return 0;
+    }
+    NVGAccelerator *a = nvgak::accelerator();
+    bool took;
+    if (!lock_if_needed(a, &took)) {
+        NVGA_NOT_YET("NVGAVidMemory::allocPhysical (no family lock)");
+        return 0;
+    }
+    uint32_t id = res->nv.id;   // bound already: video memory again after a deallocPhysical
+    uint32_t st = id ? NVGA_ST_OK : nvgak::a4_bind(a, res->nv.surf, res->nv.plane, res, &id);
+    struct nvga *g = nvgak::a4_core(a);
+    if (st == NVGA_ST_OK)
+        st = nvga_plane_vram(g, id, res->nv.plane);
+    struct nvga_plane *p = st == NVGA_ST_OK ? core_plane(g, id, res->nv.plane) : nullptr;
+    if (p) {
+        nv.backed = p->vram_bytes;
+        if (res->nv.surf) {
+            res->nv.seen = ios_counters(res->nv.surf);
+            res->nv.seen_valid = 1;
+        }
+        nvgak::cache_words(a, res);
+    }
+    if (took)
+        nvgak::fam_unlock(a);
+    res->nv.surf = nullptr;   // not retained: not to be used after deviceCacheForIOSurface returns
+    if (!p) {
+        __atomic_store_n(&g_refusal, st ? st : (uint32_t) NVGA_ST_INVALID, __ATOMIC_RELAXED);
+        NVGA_NOT_YET("NVGAVidMemory::allocPhysical refused for an IOSurface plane");
+        IOLog("NVGA: A4: VRAM para la caché de la superficie %u plano %u: 0x%x\n", id, res->nv.plane, st);
+        return 0;
+    }
+    NVGA_SLOT("NVGAVidMemory::allocPhysical (IOSurface plane)");
+    return 1;
+}
+
+// The core plane keeps its video memory (it is freed with the plane, or evicted under the budget).
 nvga_ret_t NVGAVidMemory::deallocPhysical()   // slot 62
 {
-    NVGA_SLOT("NVGAVidMemory::deallocPhysical");   // nothing is ever allocated (allocPhysical refuses, §4)
+    NVGA_SLOT("NVGAVidMemory::deallocPhysical");
+    nv.backed = 0;
     return 0;
 }
