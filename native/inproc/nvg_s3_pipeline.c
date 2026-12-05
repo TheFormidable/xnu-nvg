@@ -39,6 +39,20 @@ static VkResult graphics_next(struct nvg_s3_ctx *c, const VkGraphicsPipelineCrea
     return VK_SUCCESS;
 }
 
+/* The attachments that enter the driver's keys into the cache entry's id (pb43: the fragment key changes with a depth
+ * attachment, D32 and D32S8 alike; not with the sample count). Without them a pipeline with depth reused the keys a
+ * pipeline without depth donated for the same shaders (one entry per twin and binaries). Nothing is mixed in when the
+ * pipeline has neither depth nor stencil, so the entries of such pipelines keep their ids. */
+static void attachments_id(const VkGraphicsPipelineCreateInfo *ci, struct nvg_s3_id *id) {
+    const VkPipelineRenderingCreateInfo *r = ci->pNext;   /* graphics_next: NULL or exactly this */
+    if (!r || (r->depthAttachmentFormat == VK_FORMAT_UNDEFINED && r->stencilAttachmentFormat == VK_FORMAT_UNDEFINED)) return;
+    uint8_t b[16] = { 'd', 's', 'f', 'm', 't', '1' };
+    uint32_t df = (uint32_t)r->depthAttachmentFormat, sf = (uint32_t)r->stencilAttachmentFormat;
+    for (int i = 0; i < 4; i++) { b[8 + i] = (uint8_t)(df >> (8 * i)); b[12 + i] = (uint8_t)(sf >> (8 * i)); }
+    const uint8_t *blob = b; size_t size = sizeof b;
+    nvg_s3_binary_id(id, 1, &blob, &size, id);
+}
+
 struct nvg_s3_ctx *nvg_s3_ctx_create(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkPhysicalDeviceProperties *props,
                                      const char *cache_path) {
     struct nvg_s3_ctx *c = calloc(1, sizeof *c);
@@ -264,6 +278,7 @@ VkResult nvg_s3_graphics_pipeline_state(struct nvg_s3_ctx *c, const VkGraphicsPi
         struct nvg_s3_kc_entry want; memset(&want, 0, sizeof want);
         want.kind = mesh ? NVG_S3_KC_MESH : NVG_S3_KC_GRAPHICS; want.layout = *layout; nvg_s3_twin_id(twin, &want.twin);
         nvg_s3_binary_id(&want.twin, 2, (const uint8_t *const *)blob, n, &want.twin);
+        attachments_id(ci, &want.twin);
         r = with_keys(c, &want, NULL, ci, twin, blob, n, out);
     }
     free(blob[0]); free(blob[1]);
@@ -288,6 +303,7 @@ VkResult nvg_s3_task_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCrea
         struct nvg_s3_kc_entry want; memset(&want, 0, sizeof want);
         want.kind = NVG_S3_KC_TASK; want.layout = *layout; nvg_s3_twin_id(twin, &want.twin);
         nvg_s3_binary_id(&want.twin, 3, (const uint8_t *const *)blob, n, &want.twin);
+        attachments_id(ci, &want.twin);
         r = with_keys(c, &want, NULL, ci, twin, blob, n, out);
     }
     free(blob[0]); free(blob[1]); free(blob[2]);
