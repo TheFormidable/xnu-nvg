@@ -273,6 +273,15 @@ void nvg_stage_set_sampler(struct nvg_cmd *c, int stage, uint32_t index, const s
     if (sm && index >= st->nsmp) st->nsmp = index + 1;
     while (st->nsmp && !st->smp[st->nsmp - 1]) st->nsmp--;
 }
+void nvg_stage_set_static_samplers(struct nvg_cmd *c, int stage, const struct nvg_static_samplers *ss)
+{
+    if (!stage_ok(c, stage)) return;
+    for (uint32_t i = NVG_STATIC_SAMPLER_FIRST; i < NVG_BIND_SAMPLER_COUNT; i++) {
+        const struct nvg_sampler *sm = NULL;
+        for (uint32_t k = 0; ss && k < ss->n; k++) if (ss->e[k].slot == i) sm = ss->e[k].s;
+        nvg_stage_set_sampler(c, stage, i, sm);
+    }
+}
 void nvg_cmd_keep_sampler(struct nvg_cmd *c, struct nvg_sampler *sm)
 {
     if (!sm) return;
