@@ -229,6 +229,18 @@ static void trace_address(const void *ptr,int flag,int found,const void *caller)
             ptr,flag,found,provider,name,owner,(unsigned long long)offset,source,(unsigned long long)caller_offset);
     fflush(stderr);errno=saved;
 }
+/* For fatal reports from the ABI runtime (guest heap provenance in linux_runtime.c): the
+ * registered module holding addr and its offset. Never blocks, since the caller is about to
+ * abort: a registry lock held elsewhere (or by this thread) answers "not found". */
+int nvg_link_name_address(uintptr_t addr,char *name,size_t len,uintptr_t *offset){
+    if(!name||!len||!offset||pthread_mutex_trylock(&lock))return 0;
+    int found=0;
+    for(unsigned i=1;i<=MODULES&&!found;i++){
+        const struct module *m=&modules[i];
+        if(m->phdr&&addr>=m->base&&addr-m->base<m->span){snprintf(name,len,"%s",m->name);*offset=addr-m->base;found=1;}
+    }
+    pthread_mutex_unlock(&lock);return found;
+}
 int nvg_dladdr(const void *ptr,struct nvg_dl_info *out){
     int rc=address_info(ptr,out,NULL,0);trace_address(ptr,0,rc,__builtin_return_address(0));return rc;
 }
