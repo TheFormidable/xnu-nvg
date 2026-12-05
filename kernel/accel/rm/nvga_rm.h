@@ -50,6 +50,8 @@ struct nvga_rm_sem {
     uint32_t h_mem, h_max;          /* the semaphore memory, and the max-submitted memory (32-bit semaphores) */
     uint64_t map, max_map;          /* kernel mappings of the entry's page (pLinearAddress as returned)       */
     uint32_t off, max_off;          /* the entry's byte offset inside those mappings                          */
+    uint32_t index, refs;           /* the semaphore index, and the holds that share this entry (A5: one
+                                     * sem_ref per timeline and index, so NVKMS imports it once)             */
 };
 
 struct nvga_rm {

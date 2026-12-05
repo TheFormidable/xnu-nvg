@@ -323,8 +323,30 @@ static struct nvga_rm_sem *sem_slot(struct nvga_rm *rm, uint32_t *slot)
     return 0;
 }
 
+/* A live entry for the same semaphore: same index, and a memory the RM says is a duplicate of `h_mem` (both
+ * REF_MEMORY duplicates of one semaphore surface share its memory descriptor, memIsDuplicate). Handles are not
+ * compared: the writer may free its object and reuse the handle for another surface while a hold still has the old. */
+static struct nvga_rm_sem *sem_same(struct nvga_rm *rm, const struct nvga_rm_sem *e, uint32_t index)
+{
+    for (uint32_t i = 0; i < NVGA_RM_MAX_SEM; i++) {
+        struct nvga_rm_sem *o = &rm->sem[i];
+        if (o == e || !o->refs || o->index != index || !o->h_mem)
+            continue;
+        NV0000_CTRL_CLIENT_OBJECTS_ARE_DUPLICATES_PARAMS q;
+        zero(&q, sizeof q);
+        q.hObject1 = o->h_mem;
+        q.hObject2 = e->h_mem;
+        if (rm_control(rm, rm->h_client, NV0000_CTRL_CMD_CLIENT_OBJECTS_ARE_DUPLICATES, &q, sizeof q) == NV_OK &&
+            q.bDuplicates)
+            return o;
+    }
+    return 0;
+}
+
 /* e->h_surface is a semaphore surface in NVGA's client, under its subdevice: reference its memory and map the page of
- * semaphore `index` (nvKmsKapiImportSemaphoreSurface). On failure everything is undone and the slot is free again. */
+ * semaphore `index` (nvKmsKapiImportSemaphoreSurface). If a live entry already holds that semaphore, the new handles
+ * go and the entry gains a reference, so one timeline and index keep one sem_ref. On failure everything is undone
+ * and the slot is free again. */
 static uint32_t sem_attach(struct nvga_rm *rm, struct nvga_rm_sem *e, uint32_t slot, uint32_t index, uint32_t *sem_ref)
 {
     NV_SEMAPHORE_SURFACE_CTRL_REF_MEMORY_PARAMS ref;
@@ -333,6 +355,13 @@ static uint32_t sem_attach(struct nvga_rm *rm, struct nvga_rm_sem *e, uint32_t s
     if (st == NV_OK) {
         e->h_mem = ref.hSemaphoreMem;
         e->h_max = ref.hMaxSubmittedMem;
+        struct nvga_rm_sem *o = sem_same(rm, e, index);
+        if (o) {
+            sem_release(rm, e);
+            o->refs++;
+            *sem_ref = (uint32_t) (o - rm->sem) + 1;
+            return NV_OK;
+        }
         uint64_t at = (uint64_t) index * rm->sem_stride;
         st = map_page(rm, e->h_mem, at, &e->map, &e->off);
         if (st == NV_OK && e->h_max)
@@ -344,6 +373,8 @@ static uint32_t sem_attach(struct nvga_rm *rm, struct nvga_rm_sem *e, uint32_t s
         sem_release(rm, e);
         return st;
     }
+    e->index = index;
+    e->refs = 1;
     *sem_ref = slot + 1;
     return NV_OK;
 }
@@ -447,7 +478,12 @@ static void be_sem_unref(void *ctx, uint32_t sem_ref)
     struct nvga_rm *rm = ctx;
     if (sem_ref == 0 || sem_ref > NVGA_RM_MAX_SEM || !rm->sem[sem_ref - 1].h_surface)
         return;
-    sem_release(rm, &rm->sem[sem_ref - 1]);
+    struct nvga_rm_sem *e = &rm->sem[sem_ref - 1];
+    if (e->refs > 1) {
+        e->refs--;                                   /* another hold still waits on this semaphore */
+        return;
+    }
+    sem_release(rm, e);
 }
 
 static uint32_t be_flip(void *ctx, uint32_t head, uint32_t rm_memory, const struct nvga_plane_desc *d)
