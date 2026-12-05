@@ -105,7 +105,10 @@ static NSString *key_cache_path(void)
     _arch = [[NVGMTLArchitecture alloc] initWithName:_name];
     if (IORegistryEntryGetRegistryEntryID(port, &_registryID) != KERN_SUCCESS) _registryID = 0;
     /* the pipeline cache (NVGMTLPipelineCache.m): without it pipelines are compiled every time, nothing else changes */
-    if ((_appCache = NVGMTLAppCacheOpen(_core, tpl, dpt, cl, &_cacheId, &_hasCacheId))) nvg_shader_set_cache(_f.shader, _appCache);
+    if ((_appCache = NVGMTLAppCacheOpen(_core, tpl, dpt, cl, &_cacheId, &_hasCacheId))) {
+        nvg_shader_set_cache(_f.shader, _appCache);
+        NVGMTLRecipesStart(self, _f.shader);   /* D1: last run's stages compiled again before the app asks */
+    }
     /* Apple's limit tables are filled from featureProfile by -initLimits, which _MTLDevice offers */
     SEL il = sel_registerName("initLimits");
     if ([self respondsToSelector:il]) ((void (*)(id, SEL))objc_msgSend)(self, il);

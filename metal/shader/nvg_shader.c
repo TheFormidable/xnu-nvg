@@ -21,9 +21,11 @@ struct nvg_shader {
     struct lr_rules grules; struct lr_layout glayout[2]; uint32_t *glayout_mem[2][32]; int has_glayout;
     uint8_t glayout_sum[32];          /* SHA-256 of the three files: part of a vertex or fragment stage's cache key */
     struct nvg_shader_cache *cache;   /* the app cache (nvg_shader_set_cache), or NULL */
+    nvg_shader_compiled_fn on_compiled; void *on_compiled_ctx;   /* nvg_shader_on_compiled */
 };
 
 void nvg_shader_set_cache(struct nvg_shader *s, struct nvg_shader_cache *c) { s->cache = c; }
+void nvg_shader_on_compiled(struct nvg_shader *s, nvg_shader_compiled_fn fn, void *ctx) { s->on_compiled = fn; s->on_compiled_ctx = ctx; }
 
 /* the archives of the pipeline being made on this thread (nvg_shader_cache.h) */
 static _Thread_local struct nvg_shader_scope *scope_top;
@@ -373,6 +375,7 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
         if (s->cache) nvg_shader_cache_put(s->cache, key, &ne);
         if (sc && sc->record) nvg_shader_cache_put(sc->record, key, &ne);
     }
+    if (s->on_compiled) s->on_compiled(s->on_compiled_ctx, stage, fn, rs, reads, link);
     return NVG_SHADER_OK;
 }
 
