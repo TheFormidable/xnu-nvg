@@ -14,6 +14,7 @@
 struct nvga_rm;
 struct nvga;
 struct nvga_a4;
+struct nvga_backend;
 struct nvg_rm_ptrs;
 class NVGAccelerator;
 
@@ -44,6 +45,19 @@ struct nvga *a4_core(NVGAccelerator *a);
 // Under the family's lock: the plane `plane` of an IOSurface object (not looked up for a task: the family handed it)
 // registered in the core, NVGA's RM opened if needed. NVGA_ST_OK and *surface_id, or the refusal.
 uint32_t a4_plane_of(NVGAccelerator *a, OSObject *surf, uint32_t plane, uint32_t *surface_id);
+
+// nvga_present.cpp (A5, docs/NVGA-A5-pantalla.md): IOSurfaces on screen through NVGFramebuffer's flips
+// From a4_open, under the family's lock, after nvga_rm_backend and before nvga_init: be then goes through NVGA's display
+// side (scan-out memory, flips, semaphore imports); NVGA's work loop for the display is made here.
+void present_attach(NVGAccelerator *a, struct nvga_rm *rm, struct nvga_backend *be);
+// NVGA_SEL_PRESENT_STATS and NVGA_SEL_PRESENT_SUBMIT of NVGA's user client (without the family's lock)
+IOReturn present_call(NVGAccelerator *a, task *owner, uint32_t selector, IOExternalMethodArguments *args);
+// setProperties {"nvga-present": true/false} (root only): arms the display pipes and publishes their capabilities
+IOReturn present_set_property(NVGAccelerator *a, OSObject *value);
+// stop(): before a4_stop, every head back to the framebuffer's own buffer and the work loop stopped; after it, the NVKMS
+// memory still waiting for its free is freed
+void present_stop(NVGAccelerator *a);
+void present_finish(NVGAccelerator *a);
 }
 
 // The externalMethod of every user client NVGA subclasses: the family's own, unchanged, counted by selector and result.
@@ -67,6 +81,7 @@ public:
     // A4 2b (nvga_cache.cpp): the family's own, and which thread holds the family's lock (nvga_lock_owner.h)
     nvga_ret_t acceleratorDidLock(char const *, int) override;
     nvga_ret_t acceleratorWillUnlock(char const *, int) override;
+    nvga_ret_t newDisplayPipe() override;   // A5: NVGADisplayPipe (nvga_present.cpp)
     NVGA_IOFAM_PURE_IOGraphicsAccelerator2
     NVGA_IOFAM_FORWARD_IOGraphicsAccelerator2
 
@@ -97,6 +112,24 @@ class NVGADisplayMachine final : public IOAccelLegacyDisplayMachine {
 public:
     NVGA_IOFAM_PURE_IOAccelLegacyDisplayMachine
     NVGA_IOFAM_FORWARD_IOAccelLegacyDisplayMachine
+};
+
+// A5 (nvga_present.cpp): the display pipe of each framebuffer the family finds. On NVGFramebuffer, once armed
+// ({"nvga-present": true}), WindowServer's transactions put IOSurfaces on screen with NVGFramebuffer's flips; on any
+// other framebuffer, and until then, it is the family's own pipe.
+struct nvga_pipe_state;
+class NVGADisplayPipe final : public IOAccelLegacyDisplayPipe {
+    OSDeclareDefaultStructors(NVGADisplayPipe)
+public:
+    void free() override;
+    nvga_ret_t init(IOGraphicsAccelerator2 *, IOAccelDisplayMachine *, IOFramebuffer *, unsigned int) override;
+    nvga_ret_t performTransaction(IOAccelDisplayPipeTransaction2 *) override;
+    nvga_ret_t isTransactionComplete(IOAccelDisplayPipeTransaction2 *) override;
+    nvga_ret_t framebuffer_terminated() override;
+    NVGA_IOFAM_PURE_IOAccelLegacyDisplayPipe
+    NVGA_IOFAM_FORWARD_IOAccelLegacyDisplayPipe
+
+    struct nvga_pipe_state *ps;   // nvga_present.cpp
 };
 
 class NVGASurface final : public IOAccelLegacySurface {
@@ -190,7 +223,8 @@ public:
 // class name = family base, for check_vtable_obj.py --obj and build_kext.sh
 #define NVGA_KEXT_CLASSES \
     "NVGAccelerator=IOGraphicsAccelerator2 NVGAEventMachine=IOAccelEventMachineFast2 " \
-    "NVGADisplayMachine=IOAccelLegacyDisplayMachine NVGASurface=IOAccelLegacySurface NVGA2DContext=IOAccel2DContext2 " \
+    "NVGADisplayMachine=IOAccelLegacyDisplayMachine NVGADisplayPipe=IOAccelLegacyDisplayPipe " \
+    "NVGASurface=IOAccelLegacySurface NVGA2DContext=IOAccel2DContext2 " \
     "NVGAResource=IOAccelResource2 NVGAVidMemory=IOAccelVidMemory NVGASysMemory=IOAccelSysMemory " \
     "NVGAMemoryMap=IOAccelMemoryMap NVGATask=IOAccelTask NVGADevice=IOAccelDevice2 " \
     "NVGASharedUserClient=IOAccelSharedUserClient2 NVGACommandQueue=IOAccelCommandQueue"
