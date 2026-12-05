@@ -319,7 +319,11 @@ uint32_t nvg_args_heap_sampler(struct nvg_device *d, VkSampler s, char *why, siz
 static void heap_reuse(struct nvg_device *d, void *arg)
 {
     uint32_t v = (uint32_t)(uintptr_t)arg;
-    struct args_dev *a = dev_state(d);
+    /* look up, never make: an index can only come from a heap this state made. When the device is being destroyed
+     * the slots go from the last one down, so a texture another package still held (NVG_EXT_PRESENT keeps the
+     * IOSurface textures the frontal never destroyed) is released after this state is gone; making it again here
+     * leaked it (ASan in test_pkg_present). With the heap gone the index means nothing. */
+    struct args_dev *a = nvg_dev_ext(d, NVG_EXT_ARGS, NULL, NULL);
     if (!a) return;
     pthread_mutex_lock(&a->mu);
     struct space *s = (v & REL_SAMPLER) ? &a->smp : &a->tex;
