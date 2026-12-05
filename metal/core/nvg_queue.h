@@ -78,18 +78,27 @@ struct nvg_timeline {
     uint32_t foreign;           /* also signaled outside this device (imported): only its counter is known */
 };
 
-/* The host clock of every time nvg-core reports, in ns: mach_absolute_time's (CLOCK_UPTIME_RAW) on macOS, the one
- * CACurrentMediaTime and Metal's GPUStartTime use; CLOCK_MONOTONIC elsewhere (host tests). */
+/* The host clock of every time nvg-core reports, in ns: mach_absolute_time's on macOS (the one CACurrentMediaTime and
+ * Metal's GPUStartTime use; read through <mach/mach_time.h>, which a unit's _POSIX_C_SOURCE does not hide, unlike
+ * CLOCK_UPTIME_RAW); CLOCK_MONOTONIC elsewhere (host tests). */
+#ifdef __APPLE__
+#include <mach/mach_time.h>
+static inline uint64_t nvg_host_ns(void)
+{
+    static mach_timebase_info_data_t tb;          /* per unit; 1/1 on x86_64 */
+    if (!tb.denom) mach_timebase_info(&tb);
+    uint64_t t = mach_absolute_time();
+    if (tb.numer == tb.denom) return t;
+    return t / tb.denom * tb.numer + t % tb.denom * tb.numer / tb.denom;   /* no overflow for 32-bit numer/denom */
+}
+#else
 static inline uint64_t nvg_host_ns(void)
 {
     struct timespec t;
-#ifdef __APPLE__
-    clock_gettime(CLOCK_UPTIME_RAW, &t);
-#else
     clock_gettime(CLOCK_MONOTONIC, &t);
-#endif
     return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec;
 }
+#endif
 
 /* The frontal tells nvg-core which VkImage and aspect mask a resource id is (for image barriers). */
 typedef int (*nvg_image_lookup_fn)(void *ctx, nvg_rid rid, VkImage *image, VkImageAspectFlags *aspect);
