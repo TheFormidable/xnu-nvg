@@ -81,6 +81,9 @@ void nvg_shader_twin_output(const struct nvg_render_state *rs, uint8_t *type, ui
  * guessed. Both NULL: records keep air2nvvm's words (no buffer through the table reaches the GPU then). -1 when a
  * file cannot be read or parsed. */
 int nvg_shader_set_compute_layout(struct nvg_shader *s, const char *rules, const char *lowerdump);
+/* The same for vertex and fragment stages: rules (pb41's carry models 0 and 4) and the graphics layout's entries as each
+ * stage's compile got them (payload/nvgmetal/layout-vertex.txt, layout-fragment.txt). All NULL: as before. */
+int nvg_shader_set_graphics_layout(struct nvg_shader *s, const char *rules, const char *vertex, const char *fragment);
 
 /* A compute pipeline from a kernel: ci's stage module is ignored, ci->pNext NULL; layout: the id of ci->layout. */
 VkResult nvg_shader_compute_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *ci,
