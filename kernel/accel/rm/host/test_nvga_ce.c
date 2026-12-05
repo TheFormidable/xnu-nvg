@@ -800,6 +800,21 @@ static void test_holds(void)
     nvga_rm_sem_disarm(&RM, ref, 22);
     CHECK(R.unregisters == unreg + 3);
     for (unsigned i = 0; i < NVGA_RM_WAITERS; i++) CHECK(RM.waiter[i].state == 0);
+    /* the same through the core's backend ops: off until nvga_rm_sem_wakeups, and never without sys.wake */
+    unsigned regs = R.registers;
+    CHECK(BE.sem_arm && BE.sem_disarm && BE.sem_arm(BE.ctx, ref, 30) == NV_ERR_NOT_SUPPORTED && R.registers == regs);
+    nvga_rm_sem_wakeups(&RM, 1);
+    CHECK(BE.sem_arm(BE.ctx, ref, 30) == NV_OK);
+    unreg = R.unregisters;
+    BE.sem_disarm(BE.ctx, ref, 30);
+    CHECK(R.unregisters == unreg + 1);
+    void (*wake)(void *, volatile uint32_t *) = RM.sys.wake;
+    RM.sys.wake = 0;
+    regs = R.registers;
+    CHECK(BE.sem_arm(BE.ctx, ref, 31) == NV_ERR_NOT_SUPPORTED && R.registers == regs);
+    RM.sys.wake = wake;
+    nvga_rm_sem_wakeups(&RM, 0);
+    for (unsigned i = 0; i < NVGA_RM_WAITERS; i++) CHECK(RM.waiter[i].state == 0);
     /* armed, then the reference dropped: unregistered before the surface goes */
     CHECK(nvga_rm_sem_arm(&RM, ref, 21) == NV_OK);
     unreg = R.unregisters;
