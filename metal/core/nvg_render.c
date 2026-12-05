@@ -814,6 +814,31 @@ void nvg_render_memory_barrier(struct nvg_cmd *c)
     struct rcmd *x = enc(c, "memoryBarrier");
     if (x) segment_end(x, 0);
 }
+/* waitForFence:beforeStages: and sampleCountersInBuffer: inside the pass: the draws recorded so far run first (their
+ * segment ends), so what the caller records next into the primary command buffer (a barrier, a timestamp) orders
+ * after them and before the draws that follow. A segment with nothing recorded yet is not ended: the primary's next
+ * command already comes before its pass. */
+int nvg_render_break(struct nvg_cmd *c, const char *what)
+{
+    struct rcmd *x = enc(c, what);
+    if (!x) return -1;
+    if (x->seg) segment_end(x, 0);
+    if (c->error) return -1;
+    x->st.breaks++;
+    return 0;
+}
+/* a sub-encoder of a parallel render encoder starts as a new encoder does: Metal's default state and no bindings,
+ * in the same pass (and segment) as the one before it */
+void nvg_render_reset_state(struct nvg_cmd *c)
+{
+    struct rcmd *x = enc(c, "renderCommandEncoder (parallel)");
+    if (!x) return;
+    state_defaults(x);
+    x->dyn_dirty = 1;
+    nvmtl_dc_invalidate(&x->dc);
+    for (int s = 0; s < NSTAGES; s++) x->s[s].bind_dirty = 1;
+    nvg_cmd_args_encoder_end(c);   /* textures, samplers, useResource/useHeap of the packages: per encoder */
+}
 void nvg_render_end(struct nvg_cmd *c)
 {
     struct rcmd *x = enc(c, "endEncoding");

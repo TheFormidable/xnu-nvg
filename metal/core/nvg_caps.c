@@ -161,6 +161,16 @@ int nvg_caps_supports_family(const struct nvg_device_caps *c, const struct nvg_c
     }
 }
 
+int nvg_caps_supports_feature_set(const struct nvg_device_caps *c, const struct nvg_claims *k, int64_t fs)
+{
+    switch (fs) {
+    case 10000: case 10001: case 10003: case 10004: return nvg_caps_supports_family(c, k, NVG_MTL_FAMILY_MAC1);
+    case 10005: return nvg_caps_supports_family(c, k, NVG_MTL_FAMILY_MAC2);
+    case 10002: return nvg_caps_read_write_texture_tier(c, k) == 2;
+    default: return 0;   /* iOS (0-16), tvOS (30000-30004) and anything else */
+    }
+}
+
 int nvg_caps_argument_buffers_tier(const struct nvg_device_caps *c, const struct nvg_claims *k)
 {
     return nvg_caps_claim(c, k, NVG_CLAIM_ARGBUF_TIER2, NULL, 0) ? 1 : 0;

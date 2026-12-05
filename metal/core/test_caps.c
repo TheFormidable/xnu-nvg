@@ -63,6 +63,7 @@ static void table_as_shipped(void)
      * update this list with the run that proved it) */
     for (unsigned i = 0; i < NFAM; i++)
         CHECK(!nvg_caps_supports_family(&c, &k, families[i]), "family %lld announced before a GPU run", (long long)families[i]);
+    for (int64_t f = 10000; f <= 10005; f++) CHECK(!nvg_caps_supports_feature_set(&c, &k, f), "feature set %lld before a GPU run", (long long)f);
     CHECK(nvg_caps_argument_buffers_tier(&c, &k) == 0, "argument buffers above Tier 1");
     CHECK(nvg_caps_read_write_texture_tier(&c, &k) == 0, "read-write textures above None");
     CHECK(nvg_caps_supports_sample_count(&c, &k, 1), "sample count 1");
@@ -94,6 +95,11 @@ static void forced_on(void)
           !nvg_caps_claim(&c, &k, NVG_CLAIM_FAMILY_METAL3, why, sizeof why) && strstr(why, "VK_EXT_mesh_shader"), "Metal3: %s", why);
     for (int64_t f = 1001; f <= 1010; f++) CHECK(!nvg_caps_supports_family(&c, &k, f), "Apple family %lld", (long long)f);
     CHECK(!nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_METAL4), "Metal4");
+    /* the deprecated feature sets follow the families and tiers they became */
+    for (int64_t f = 10000; f <= 10005; f++) CHECK(nvg_caps_supports_feature_set(&c, &k, f), "macOS feature set %lld with claims on", (long long)f);
+    for (int64_t f = 0; f <= 16; f++) CHECK(!nvg_caps_supports_feature_set(&c, &k, f), "iOS feature set %lld", (long long)f);
+    for (int64_t f = 30000; f <= 30004; f++) CHECK(!nvg_caps_supports_feature_set(&c, &k, f), "tvOS feature set %lld", (long long)f);
+    CHECK(!nvg_caps_supports_feature_set(&c, &k, 10006), "unknown feature set");
     CHECK(nvg_caps_argument_buffers_tier(&c, &k) == 1 && nvg_caps_read_write_texture_tier(&c, &k) == 2, "tiers with claims on");
     CHECK(nvg_caps_supports_sample_count(&c, &k, 2) && nvg_caps_supports_sample_count(&c, &k, 4) &&
           nvg_caps_supports_sample_count(&c, &k, 8) && !nvg_caps_supports_sample_count(&c, &k, 16) &&

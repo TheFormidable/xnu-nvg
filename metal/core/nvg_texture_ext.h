@@ -53,6 +53,12 @@ uint64_t nvg_texture_linear_alignment(struct nvg_device *d, uint32_t pixel_forma
  * order between the two views of the memory to the app. */
 int nvg_texture_create_on_buffer(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_buffer *b,
                                  uint64_t offset, uint64_t bytes_per_row, struct nvg_texture **out, char *why, size_t why_len);
+/* The same over a buffer whose memory was imported (handle_types: how, e.g. VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_
+ * ALLOCATION_BIT_EXT for a no-copy buffer): Vulkan binds an image to imported memory only when the image was made for
+ * that handle type; the driver's refusal comes back with its reason. */
+int nvg_texture_create_on_buffer_ex(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_buffer *b,
+                                    uint64_t offset, uint64_t bytes_per_row, VkExternalMemoryHandleTypeFlags handle_types,
+                                    struct nvg_texture **out, char *why, size_t why_len);
 
 /* Blit options (MTLBlitOption) for the buffer <-> texture copies of a depth-stencil format. */
 enum { NVG_BLIT_DEPTH_FROM_DEPTH_STENCIL = 1, NVG_BLIT_STENCIL_FROM_DEPTH_STENCIL = 2 };
