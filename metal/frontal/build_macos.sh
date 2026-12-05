@@ -75,7 +75,7 @@ for m in "$here"/tools/nvgmetal_*.m; do
       xcrun -sdk macosx metallib "$o/$n.air" -o "$OUT/$n.metallib" || { echo "NVGMETAL_BUILD PROBE_METALLIB $n failed"; exit 2; }
   fi
   xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O1 -g -fobjc-arc -Wall -Wno-deprecated-declarations \
-    "$m" -framework Foundation -framework Metal -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit -o "$OUT/$n" \
+    -I"$X/include" "$m" -framework Foundation -framework Metal -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit -o "$OUT/$n" \
     2>> "$OUT/objc-warnings.txt" || { echo "NVGMETAL_BUILD PROBE $n failed"; exit 2; }
 done
 und=$(nm -u "$B/Contents/MacOS/NVGMetal" | grep -c '_OBJC_CLASS_\$_MTLIOAccelDevice' || true)
