@@ -692,10 +692,12 @@ int main(int argc, char **argv)
                 compare(r, want, 256, @"fstore-ng");
             }
         }
-        /* nil: is_null_texture of a binding never set, set to nil after a texture, and set (after sample-ng: ssrc holds
-         * 0x11 pixels with alpha 0x80) */
+        /* nil: is_null_texture of a binding never set, set to nil after a texture, and set (ssrc: 0x11 pixels, alpha 0x80) */
         id<MTLComputePipelineState> pnil = wants(@"nil") ? mkpipe(d, lib, @"tex_nil") : nil;
         if (section(@"nil") && pnil && smp && ssrc && ob) {
+            uint32_t a[256];   /* its own contents (--only nil runs without sample-ng, which fills ssrc otherwise) */
+            for (uint32_t i = 0; i < 256; i++) a[i] = px(i % 16, i / 16, 0, 0x11) | 0x80000000u;
+            [ssrc replaceRegion:MTLRegionMake2D(0, 0, 16, 16) mipmapLevel:0 withBytes:a bytesPerRow:64];
             for (int k = 0; k < 3; k++) {
                 static const char *const nm[3] = { "nil-never", "nil-reset", "nil-set" };
                 memset(ob.contents, 0xcd, 16);
