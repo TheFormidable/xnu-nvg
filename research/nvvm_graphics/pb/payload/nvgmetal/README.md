@@ -19,4 +19,11 @@ SPIR-V pipelines on them under the air2nvvm hook (capture, LOWERDUMP), exporting
 - On the CPU, nvglTable and nvglTableShared with these rules and layout-compute.txt compile to NVuc byte-identical to
   pb40's (the code pb40d ran 4096/4096 on the GPU).
 
+- Correction (05-dic, nvgm-s3c T7/T8): pb41 had one storage texture (oimg, binding 482), so derive_resolved.py gave its
+  offset words (model 5, desc 0x1, w29 and w42) as `const 288`, binding 482's slot, for every 480+n. Every write or
+  read_write texture then read the descriptor of binding 482: get_width/get_height 0 and lost stores in T7, and with
+  the header read of image.size (PR #99) a stale handle sent the constant cache to an unmapped address in T8 (Xid 31
+  FAULT_PDE in GCC, after a 109). Both words are now `layout 14`, as the sampled textures (desc 0x30) of this layout
+  and the storage textures of n9's model 5 (interpose/rules-n9.txt): 480 at c[0x3][0x280], 481 at 0x284, 482 still 0x288.
+
 metal/frontal/compute-layout/{rules.txt, layout.txt} are rules.txt and layout-compute.txt.

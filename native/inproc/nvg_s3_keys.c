@@ -2,6 +2,7 @@
  * S3 keys donated by the driver: see nvg_s3_keys.h. */
 #include "nvg_s3_keys.h"
 #include "nvg_s3_donor_spv.h"
+#include <stdlib.h>
 #include <string.h>
 
 static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -90,10 +91,67 @@ int nvg_s3_keys_donate_like(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const Vk
     return nvg_s3_keys_donate_spv(dev, gdpa, ctmpl, gtmpl, NULL, 0, NULL, 0, NULL, 0, k, vk_result);
 }
 
+static int donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
+                      const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *cs, size_t cs_size,
+                      const uint32_t *vs, size_t vs_size, const uint32_t *fs, size_t fs_size,
+                      const uint32_t *ts, size_t ts_size, struct nvg_s3_keys *k, VkResult *vk_result);
 int nvg_s3_keys_donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
                            const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *cs, size_t cs_size,
                            const uint32_t *vs, size_t vs_size, const uint32_t *fs, size_t fs_size,
                            struct nvg_s3_keys *k, VkResult *vk_result) {
+    return donate_spv(dev, gdpa, ctmpl, gtmpl, cs, cs_size, vs, vs_size, fs, fs_size, NULL, 0, k, vk_result);
+}
+
+size_t nvg_s3_spv_salt(const uint32_t *in, size_t words, uint64_t salt, uint32_t *out, size_t cap) {
+    if (words < 5 || in[0] != 0x07230203u) return 0;
+    uint32_t bound = in[3], uint_id = 0;
+    size_t at = 5, fn = 0;
+    while (at < words) {   /* the 32-bit unsigned integer type if there is one, and where the first function starts */
+        uint32_t wc = in[at] >> 16, op = in[at] & 0xffffu;
+        if (!wc || at + wc > words) return 0;
+        if (op == 21 && wc == 4 && in[at + 2] == 32 && in[at + 3] == 0) uint_id = in[at + 1];   /* OpTypeInt 32 0 */
+        if (op == 54) { fn = at; break; }                                                       /* OpFunction */
+        at += wc;
+    }
+    if (!fn) return 0;
+    size_t need = words + (uint_id ? 0 : 4) + 8;
+    if (!out || cap < need) return need;
+    memcpy(out, in, fn * 4);
+    size_t o = fn;
+    if (!uint_id) { uint_id = bound++; out[o++] = 4u << 16 | 21; out[o++] = uint_id; out[o++] = 32; out[o++] = 0; }
+    out[o++] = 4u << 16 | 43; out[o++] = uint_id; out[o++] = bound++; out[o++] = (uint32_t)salt;           /* OpConstant */
+    out[o++] = 4u << 16 | 43; out[o++] = uint_id; out[o++] = bound++; out[o++] = (uint32_t)(salt >> 32);
+    memcpy(out + o, in + fn, (words - fn) * 4);
+    out[3] = bound;
+    return need;
+}
+
+int nvg_s3_keys_donate_salted(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
+                              const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *fs, size_t fs_size, uint64_t salt,
+                              struct nvg_s3_keys *k, VkResult *vk_result) {
+    if (!ctmpl == !gtmpl) return NVG_S3_KEYS_SHAPE;
+    int task = gtmpl && gtmpl->stageCount == 3 && gtmpl->pStages[0].stage == VK_SHADER_STAGE_TASK_BIT_EXT;
+    int mesh = gtmpl && (task || gtmpl->pStages[0].stage == VK_SHADER_STAGE_MESH_BIT_EXT);
+    const uint32_t *src[4] = { nvg_s3_donor_c, mesh ? nvg_s3_donor_m : nvg_s3_donor_v, fs ? fs : nvg_s3_donor_f, nvg_s3_donor_t };
+    size_t len[4] = { sizeof nvg_s3_donor_c / 4, (mesh ? sizeof nvg_s3_donor_m : sizeof nvg_s3_donor_v) / 4,
+                      fs ? fs_size / 4 : sizeof nvg_s3_donor_f / 4, sizeof nvg_s3_donor_t / 4 };
+    uint32_t *s[4] = { NULL, NULL, NULL, NULL }; size_t n[4] = { 0, 0, 0, 0 };
+    int st = NVG_S3_KEYS_OK;
+    for (int i = 0; i < 4 && !st; i++) {
+        if (ctmpl ? i != 0 : i == 0 || (i == 3 && !task)) continue;
+        size_t need = nvg_s3_spv_salt(src[i], len[i], salt, NULL, 0);
+        if (!need || !(s[i] = malloc(need * 4)) || nvg_s3_spv_salt(src[i], len[i], salt, s[i], need) != need) st = NVG_S3_KEYS_SHAPE;
+        n[i] = need * 4;
+    }
+    if (!st) st = donate_spv(dev, gdpa, ctmpl, gtmpl, s[0], n[0], s[1], n[1], s[2], n[2], s[3], n[3], k, vk_result);
+    for (int i = 0; i < 4; i++) free(s[i]);
+    return st;
+}
+
+static int donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
+                      const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *cs, size_t cs_size,
+                      const uint32_t *vs, size_t vs_size, const uint32_t *fs, size_t fs_size,
+                      const uint32_t *ts, size_t ts_size, struct nvg_s3_keys *k, VkResult *vk_result) {
     int task = gtmpl && gtmpl->stageCount == 3 && gtmpl->pStages[0].stage == VK_SHADER_STAGE_TASK_BIT_EXT &&
                gtmpl->pStages[1].stage == VK_SHADER_STAGE_MESH_BIT_EXT && gtmpl->pStages[2].stage == VK_SHADER_STAGE_FRAGMENT_BIT;
     int mesh = task || (gtmpl && gtmpl->stageCount == 2 && gtmpl->pStages[0].stage == VK_SHADER_STAGE_MESH_BIT_EXT);
@@ -101,6 +159,7 @@ int nvg_s3_keys_donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkC
     if (!vs && mesh) { vs = nvg_s3_donor_m; vs_size = sizeof nvg_s3_donor_m; }
     if (!vs) { vs = nvg_s3_donor_v; vs_size = sizeof nvg_s3_donor_v; }
     if (!fs) { fs = nvg_s3_donor_f; fs_size = sizeof nvg_s3_donor_f; }
+    if (!ts) { ts = nvg_s3_donor_t; ts_size = sizeof nvg_s3_donor_t; }
     VkResult dummy; if (!vk_result) vk_result = &dummy;
     *vk_result = VK_SUCCESS;
     struct fns f;
@@ -126,7 +185,7 @@ int nvg_s3_keys_donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkC
     VkShaderModuleCreateInfo ci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, cs_size, cs };
     VkShaderModuleCreateInfo vi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, vs_size, vs };
     VkShaderModuleCreateInfo fi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, fs_size, fs };
-    VkShaderModuleCreateInfo ti = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof nvg_s3_donor_t, nvg_s3_donor_t };
+    VkShaderModuleCreateInfo ti = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, ts_size, ts };
     VkPipelineLayoutCreateInfo plci = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 0, NULL, 0, NULL };
     if ((r = f.CreateShaderModule(dev, &ci, NULL, &cm)) || (r = f.CreateShaderModule(dev, &vi, NULL, &vm)) ||
         (r = f.CreateShaderModule(dev, &fi, NULL, &fm)) || (task && (r = f.CreateShaderModule(dev, &ti, NULL, &tm))) ||

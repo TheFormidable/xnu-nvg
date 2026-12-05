@@ -6,12 +6,14 @@
  *   cpu       replaceRegion / getBytes of 1D, 1D array, 2D (with mips), 2D array, cube, 3D; Shared and Managed
  *   refuse    ASTC, Memoryless, getBytes of a Private texture (nil or a logged refusal, never data)
  *   blit      buffer -> Private texture -> texture -> buffer, copyFromTexture:toTexture:, generateMipmaps (exact on a
- *             2x2-block pattern), depth-stencil aspects
+ *             2x2-block pattern), depth and stencil of a Depth32Float_Stencil8 up from a buffer and back, compared
  *   views     a level and slice view, an sRGB view, a swizzled view (through tex_sample)
  *   bc        BC1 and BC7 blocks copied as they are (when the device makes BC textures)
  *   sample    tex_sample: nearest sampler, write-only texture
  *   read      tex_read_u32, tex_read_array (slice and level), tex_read_3d
- *   rw        tex_rw (read_write access)
+ *   rw        tex_rw (read_write access), read back by getBytes and by tex_read_u32 (rw-gpu)
+ *   store     tex_store: a write-only texture and a buffer from the same thread (store-buf, store-tex); tex_store_ng
+ *             without the size guard (store-ng-*); tex_size: get_width/get_height of write, read_write and sampled
  *   linear    a texture over a buffer, read by tex_read_u32 and written by replaceRegion straight into the buffer
  *   heap      automatic heap: a texture and a buffer, copies between them; placement heap at offset 0
  * Last line: NVGMETAL_TEXTURES PASS n/n, or FAIL. Capability answers (supportsBCTextureCompression,
@@ -83,6 +85,7 @@ static id<MTLComputePipelineState> mkpipe(id<MTLDevice> d, id<MTLLibrary> lib, N
 
 int main(int argc, char **argv)
 {
+    setvbuf(stdout, NULL, _IOLBF, 0);   /* line-buffered: the log interleaves the probe with the runtime's stderr, also on a crash */
     @autoreleasepool {
         if (argc < 3) { fprintf(stderr, "usage: %s NVGMetal.bundle nvgmetal_textures.metallib [service]\n", argv[0]); return 2; }
         const char *svc_name = argc > 3 ? argv[3] : "NVGAccelerator";
@@ -157,16 +160,57 @@ int main(int argc, char **argv)
             [pb getBytes:sentinel bytesPerRow:16 fromRegion:MTLRegionMake2D(0, 0, 4, 1) mipmapLevel:0];
             check(sentinel[0] == 0xabababab, @"refuse: getBytes of a Private texture gave data");
         }
+        /* depth-stencil: each aspect up from a buffer and back, compared (the runtime log puts this line before the
+         * driver's work for the image, so what the driver does for a depth-stencil image lands after it) */
+        printf("ds-create  Depth32Float_Stencil8 8x8 Private\n");
         id<MTLTexture> ds = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatDepth32Float_Stencil8, 8, 8, 1, 1, 1, R | RT, MTLStorageModePrivate)];
-        if (ds && out) {
+        id<MTLBuffer> dsin = [d newBufferWithLength:1024 options:MTLResourceStorageModeShared];
+        id<MTLBuffer> dsout = [d newBufferWithLength:1024 options:MTLResourceStorageModeShared];
+        check(ds != nil, @"blit-ds: Depth32Float_Stencil8 refused");
+        if (ds && dsin && dsout) {
+            float *dv = dsin.contents;
+            uint8_t *sv = (uint8_t *)dsin.contents + 512;
+            uint32_t wantd[64], wants[16];
+            for (uint32_t i = 0; i < 64; i++) { dv[i] = (float)i / 64.0f; sv[i] = (uint8_t)(i * 3 + 1); memcpy(&wantd[i], &dv[i], 4); }
+            memcpy(wants, sv, 64);
+            memset(dsout.contents, 0xcd, 1024);
             id<MTLCommandBuffer> cb = [q commandBuffer];
             id<MTLBlitCommandEncoder> e = [cb blitCommandEncoder];
-            [e copyFromTexture:ds sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(8, 8, 1) toBuffer:out
+            [e copyFromBuffer:dsin sourceOffset:0 sourceBytesPerRow:32 sourceBytesPerImage:256 sourceSize:MTLSizeMake(8, 8, 1) toTexture:ds
+             destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0) options:MTLBlitOptionDepthFromDepthStencil];
+            [e copyFromBuffer:dsin sourceOffset:512 sourceBytesPerRow:8 sourceBytesPerImage:64 sourceSize:MTLSizeMake(8, 8, 1) toTexture:ds
+             destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0) options:MTLBlitOptionStencilFromDepthStencil];
+            [e copyFromTexture:ds sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(8, 8, 1) toBuffer:dsout
              destinationOffset:0 destinationBytesPerRow:32 destinationBytesPerImage:256 options:MTLBlitOptionDepthFromDepthStencil];
-            [e copyFromTexture:ds sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(8, 8, 1) toBuffer:out
-             destinationOffset:1024 destinationBytesPerRow:8 destinationBytesPerImage:64 options:MTLBlitOptionStencilFromDepthStencil];
+            [e copyFromTexture:ds sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(8, 8, 1) toBuffer:dsout
+             destinationOffset:512 destinationBytesPerRow:8 destinationBytesPerImage:64 options:MTLBlitOptionStencilFromDepthStencil];
             [e endEncoding];
-            commit(cb, @"blit-ds");
+            if (commit(cb, @"blit-ds")) {
+                compare(dsout.contents, wantd, 64, @"ds-depth");
+                compare((const uint32_t *)((const uint8_t *)dsout.contents + 512), wants, 16, @"ds-stencil");
+            }
+        }
+
+        /* the same with a Depth32Float texture (no stencil plane): when this one keeps its data and the
+         * Depth32Float_Stencil8 does not, the loss is the combined format's (the runtime's refused unmap comes with it) */
+        printf("d32-create Depth32Float 8x8 Private\n");
+        id<MTLTexture> d32 = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatDepth32Float, 8, 8, 1, 1, 1, R | RT, MTLStorageModePrivate)];
+        id<MTLBuffer> d32in = [d newBufferWithLength:256 options:MTLResourceStorageModeShared];
+        id<MTLBuffer> d32out = [d newBufferWithLength:256 options:MTLResourceStorageModeShared];
+        check(d32 != nil, @"blit-d32: Depth32Float refused");
+        if (d32 && d32in && d32out) {
+            float *dv = d32in.contents;
+            uint32_t want[64];
+            for (uint32_t i = 0; i < 64; i++) { dv[i] = (float)(i + 1) / 128.0f; memcpy(&want[i], &dv[i], 4); }
+            memset(d32out.contents, 0xcd, 256);
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLBlitCommandEncoder> e = [cb blitCommandEncoder];
+            [e copyFromBuffer:d32in sourceOffset:0 sourceBytesPerRow:32 sourceBytesPerImage:256 sourceSize:MTLSizeMake(8, 8, 1) toTexture:d32
+             destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
+            [e copyFromTexture:d32 sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(8, 8, 1) toBuffer:d32out
+             destinationOffset:0 destinationBytesPerRow:32 destinationBytesPerImage:256];
+            [e endEncoding];
+            if (commit(cb, @"blit-d32")) compare(d32out.contents, want, 64, @"d32-depth");
         }
 
         /* ---- views ---- */
@@ -278,6 +322,72 @@ int main(int argc, char **argv)
             if (commit(cb, @"rw")) {
                 [rw getBytes:r bytesPerRow:64 fromRegion:MTLRegionMake2D(0, 0, 16, 16) mipmapLevel:0];
                 compare(r, want, 256, @"rw");
+            }
+            /* the same texture read back by a kernel (the sampled view at 32+n, which read-u32 shows works): tells a
+             * lost image store from a getBytes that reads stale data */
+            if (pr && ob) {
+                memset(ob.contents, 0xcd, 1024);
+                cb = [q commandBuffer];
+                e = [cb computeCommandEncoder];
+                [e setComputePipelineState:pr];
+                [e setTexture:rw atIndex:0]; [e setBuffer:ob offset:0 atIndex:0];
+                [e dispatchThreads:MTLSizeMake(16, 16, 1) threadsPerThreadgroup:MTLSizeMake(16, 16, 1)];
+                [e endEncoding];
+                if (commit(cb, @"rw-gpu")) compare(ob.contents, want, 256, @"rw-gpu");
+            }
+        }
+        /* store: a write-only R32Uint texture and a buffer from the same thread */
+        id<MTLComputePipelineState> pst = mkpipe(d, lib, @"tex_store");
+        id<MTLTexture> st = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatR32Uint, 16, 16, 1, 1, 1, R | W, MTLStorageModeShared)];
+        if (pst && st && ob) {
+            uint32_t r[256], want[256];
+            for (uint32_t i = 0; i < 256; i++) want[i] = i + 0x5000u;
+            memset(ob.contents, 0xcd, 1024);
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            [e setComputePipelineState:pst];
+            [e setTexture:st atIndex:0]; [e setBuffer:ob offset:0 atIndex:0];
+            [e dispatchThreads:MTLSizeMake(16, 16, 1) threadsPerThreadgroup:MTLSizeMake(16, 16, 1)];
+            [e endEncoding];
+            if (commit(cb, @"store")) {
+                compare(ob.contents, want, 256, @"store-buf");
+                [st getBytes:r bytesPerRow:64 fromRegion:MTLRegionMake2D(0, 0, 16, 16) mipmapLevel:0];
+                compare(r, want, 256, @"store-tex");
+            }
+        }
+        /* store without the size guard, and the size queries */
+        id<MTLComputePipelineState> png = mkpipe(d, lib, @"tex_store_ng"), psz = mkpipe(d, lib, @"tex_size");
+        id<MTLTexture> st2 = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatR32Uint, 16, 16, 1, 1, 1, R | W, MTLStorageModeShared)];
+        if (png && st2 && ob) {
+            uint32_t r[256], want[256];
+            for (uint32_t i = 0; i < 256; i++) want[i] = i + 0x6000u;
+            memset(ob.contents, 0xcd, 1024);
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            [e setComputePipelineState:png];
+            [e setTexture:st2 atIndex:0]; [e setBuffer:ob offset:0 atIndex:0];
+            [e dispatchThreads:MTLSizeMake(16, 16, 1) threadsPerThreadgroup:MTLSizeMake(16, 16, 1)];
+            [e endEncoding];
+            if (commit(cb, @"store-ng")) {
+                compare(ob.contents, want, 256, @"store-ng-buf");
+                [st2 getBytes:r bytesPerRow:64 fromRegion:MTLRegionMake2D(0, 0, 16, 16) mipmapLevel:0];
+                compare(r, want, 256, @"store-ng-tex");
+            }
+        }
+        id<MTLTexture> szw = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatR32Uint, 24, 8, 1, 1, 1, W, MTLStorageModeShared)];
+        id<MTLTexture> szrw = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatR32Uint, 12, 20, 1, 1, 1, R | W, MTLStorageModeShared)];
+        id<MTLTexture> szr = [d newTextureWithDescriptor:desc(MTLTextureType2D, MTLPixelFormatR32Uint, 40, 4, 1, 1, 1, R, MTLStorageModeShared)];
+        if (psz && szw && szrw && szr && ob) {
+            memset(ob.contents, 0xcd, 64);
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            [e setComputePipelineState:psz];
+            [e setTexture:szw atIndex:0]; [e setTexture:szrw atIndex:1]; [e setTexture:szr atIndex:2]; [e setBuffer:ob offset:0 atIndex:0];
+            [e dispatchThreads:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+            [e endEncoding];
+            if (commit(cb, @"size")) {
+                const uint32_t want[6] = { 24, 8, 12, 20, 40, 4 };
+                compare(ob.contents, want, 6, @"size");   /* write w,h; read_write w,h; sampled w,h */
             }
         }
         /* linear: a texture over a buffer, written by replaceRegion (straight into the buffer) and read by a kernel */

@@ -77,6 +77,18 @@ int nvg_s3_keys_donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkC
                            const uint32_t *vs, size_t vs_size, const uint32_t *fs, size_t fs_size,
                            struct nvg_s3_keys *k, VkResult *vk_result);
 
+/* A copy of a SPIR-V module with salt as two unused 32-bit constants before its first function (and the 32-bit unsigned
+ * type, when it has none). Returns the words it takes (written only when cap is enough), 0 for a module it cannot read.
+ * nvgm-c3 (13th K1): pipelines whose binaries share a key run the binary of the first one alive with it, so every
+ * distinct binary needs keys of its own; a salted donor gives the driver's key for a module of its own. */
+size_t nvg_s3_spv_salt(const uint32_t *in, size_t words, uint64_t salt, uint32_t *out, size_t cap);
+
+/* nvg_s3_keys_donate_like (ctmpl or gtmpl, one of them) with every donor stage salted (nvg_s3_spv_salt); fs, when not
+ * NULL, is the fragment to salt in place of the donor (the twin of nvg_s3_twin.c). */
+int nvg_s3_keys_donate_salted(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
+                              const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *fs, size_t fs_size, uint64_t salt,
+                              struct nvg_s3_keys *k, VkResult *vk_result);
+
 /* File form: "NVGS3KEY" | u32 3 | u32 global_size | global | 5 x 20-byte keys (vertex, fragment, compute, mesh, task;
  * an absent key all zero). Version 1 (3 keys, no mesh) and 2 (4 keys, no task) files still parse. */
 size_t nvg_s3_keys_serialize(const struct nvg_s3_keys *k, uint8_t *out, size_t cap);

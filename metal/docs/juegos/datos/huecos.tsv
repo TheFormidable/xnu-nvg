@@ -1,0 +1,299 @@
+selector	dueno	tipo	estado_nvgmetal	paquete	juegos	ambiguo
+GPUEndTime	protocolo:MTLCommandBuffer	driver	sí	P3 sincronización/tiempos	angry	no
+GPUStartTime	protocolo:MTLCommandBuffer	driver	sí	P3 sincronización/tiempos	angry	no
+addCompletedHandler:	protocolo:MTLCommandBuffer	driver	sí	P3 sincronización/tiempos	angry,asphalt	no
+addScheduledHandler:	protocolo:MTLCommandBuffer	driver	sí	P3 sincronización/tiempos	angry	no
+architecture	protocolo:MTLDevice	driver	no	P6 capacidades	angry	sí
+areProgrammableSamplePositionsSupported	protocolo:MTLDevice	driver	sí	P6 capacidades	angry	no
+arrayLength	protocolo:MTLTexture	driver	sí	P1 texturas/samplers/heaps	angry	no
+attributeIndex	clase:MTLAttribute,clase:MTLVertexAttribute	rasgo (clase de Apple)	-	P2 render	angry	no
+blitCommandEncoder	protocolo:MTLCommandBuffer	driver	sí	integrador (núcleo)	angry,asphalt	no
+bufferDataSize	clase:MTLArgument,protocolo:MTLBufferBinding	rasgo (clase de Apple)	-	P5 argumentos/indirecto/reflexión	asphalt	no
+bufferStructType	clase:MTLArgument,protocolo:MTLBufferBinding	rasgo (clase de Apple)	-	P5 argumentos/indirecto/reflexión	asphalt	no
+colorAttachments	clase:MTLRenderPassDescriptor,clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+commandBuffer	protocolo:MTLCommandQueue	driver	sí	integrador (núcleo)	angry,asphalt	no
+commandBufferWithDescriptor:	protocolo:MTLCommandQueue	driver	sí	integrador (núcleo)	angry	no
+commit	protocolo:MTLCommandBuffer	driver	sí	integrador (núcleo)	angry,asphalt	sí
+computeCommandEncoder	protocolo:MTLCommandBuffer	driver	sí	integrador (núcleo)	angry	no
+contents	protocolo:MTLBuffer	driver	sí	integrador (núcleo)	angry,asphalt	sí
+copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:	protocolo:MTLBlitCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry	no
+copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:options:	protocolo:MTLBlitCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry	no
+copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:	protocolo:MTLBlitCommandEncoder	driver	sí	integrador (núcleo)	angry	no
+copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:	protocolo:MTLBlitCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry	no
+copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:	protocolo:MTLBlitCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry	no
+copyParameterDataToBuffer:offset:	protocolo:MTLRasterizationRateMap	driver	no	P2 render	angry	no
+counterSets	protocolo:MTLDevice	driver	sí	integrador (núcleo)	angry	no
+cpuCacheMode	protocolo:MTLResource	driver	sí	integrador (núcleo)	angry	no
+currentDrawable	clase:MTKView	rasgo (clase de Apple)	-	P4 presentación	asphalt	no
+depth	protocolo:MTLTexture	driver	sí	P1 texturas/samplers/heaps	angry	sí
+depthAttachment	clase:MTLRenderPassDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+device	protocolo:MTLCommandEncoder	driver	sí	integrador (núcleo)	angry	sí
+device	protocolo:MTLResource	driver	sí	integrador (núcleo)	angry	sí
+didModifyRange:	protocolo:MTLBuffer	driver	sí	integrador (núcleo)	angry	no
+dispatchThreadgroups:threadsPerThreadgroup:	protocolo:MTLComputeCommandEncoder	driver	sí	integrador (núcleo)	angry	no
+dispatchThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerThreadgroup:	protocolo:MTLComputeCommandEncoder	driver	sí	P5 argumentos/indirecto/reflexión	angry	no
+drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry	no
+drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry,asphalt	no
+drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:	protocolo:MTLRenderCommandEncoder	driver	sí	P5 argumentos/indirecto/reflexión	angry	no
+drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:	protocolo:MTLRenderCommandEncoder	driver	no	P2 render	angry	no
+drawPrimitives:indirectBuffer:indirectBufferOffset:	protocolo:MTLRenderCommandEncoder	driver	sí	P5 argumentos/indirecto/reflexión	angry	no
+drawPrimitives:vertexStart:vertexCount:instanceCount:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry,asphalt	no
+drawableSize	clase:CAMetalLayer	rasgo (clase de Apple)	-	P4 presentación	angry	no
+endEncoding	protocolo:MTLCommandEncoder	driver	sí	integrador (núcleo)	angry,asphalt	no
+enqueue	protocolo:MTLCommandBuffer	driver	sí	integrador (núcleo)	angry	no
+error	protocolo:MTLCommandBuffer	driver	sí	P3 sincronización/tiempos	angry	sí
+errorState	protocolo:MTLCommandBufferEncoderInfo	driver	no	P3 sincronización/tiempos	angry	no
+firstMipmapInTail	protocolo:MTLTexture	driver	sí	P1 texturas/samplers/heaps	angry	no
+fragmentArguments	clase:MTLRenderPipelineReflection	rasgo (clase de Apple)	-	P5 argumentos/indirecto/reflexión	asphalt	no
+generateMipmapsForTexture:	protocolo:MTLBlitCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry	no
+getBytes:bytesPerRow:fromRegion:mipmapLevel:	protocolo:MTLTexture	driver	sí	P1 texturas/samplers/heaps	angry,asphalt	no
+heap	protocolo:MTLResource	driver	sí	integrador (núcleo)	angry	no
+heapBufferSizeAndAlignWithLength:options:	protocolo:MTLDevice	driver	sí	integrador (núcleo)	angry	no
+heapTextureSizeAndAlignWithDescriptor:	protocolo:MTLDevice	driver	sí	P1 texturas/samplers/heaps	angry	no
+isCapturing	clase:MTLCaptureManager	rasgo (clase de Apple)	-	depuración/captura	angry,asphalt	no
+isFramebufferOnly	protocolo:MTLTexture	driver	sí	P1 texturas/samplers/heaps	angry	no
+isLowPower	protocolo:MTLDevice	driver	sí	P6 capacidades	angry	no
+isPatchControlPointData	clase:MTLAttribute,clase:MTLVertexAttribute	rasgo (clase de Apple)	-	P2 render	angry	no
+isPatchData	clase:MTLAttribute,clase:MTLVertexAttribute	rasgo (clase de Apple)	-	P2 render	angry	no
+isRemovable	protocolo:MTLDevice	driver	sí	P6 capacidades	angry	sí
+layouts	clase:MTLVertexDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+length	protocolo:MTLBuffer	driver	sí	integrador (núcleo)	angry,asphalt	sí
+loadAction	clase:MTLRenderPassAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+makeAliasable	protocolo:MTLResource	driver	sí	P1 texturas/samplers/heaps	angry	no
+maxAvailableSizeWithAlignment:	protocolo:MTLHeap	driver	sí	P1 texturas/samplers/heaps	angry	no
+maxBufferLength	protocolo:MTLDevice	driver	sí	P6 capacidades	angry	no
+maxTotalThreadsPerThreadgroup	clase:MTLCompileOptions,clase:MTLComputePipelineDescriptor	rasgo (clase de Apple)	-	P7 bibliotecas y caché	angry	no
+members	clase:MTLStructType	rasgo (clase de Apple)	-	P5 argumentos/indirecto/reflexión	asphalt	no
+memoryBarrierWithResources:count:	protocolo:MTLComputeCommandEncoder	driver	sí	integrador (núcleo)	angry	no
+mipmapLevelCount	protocolo:MTLTexture	driver	sí	P1 texturas/samplers/heaps	angry	no
+name	protocolo:MTLCounter	driver	sí	P3 sincronización/tiempos	angry,asphalt	sí
+name	protocolo:MTLCounterSet	driver	sí	P3 sincronización/tiempos	angry,asphalt	sí
+name	protocolo:MTLDevice	driver	sí	P6 capacidades	angry,asphalt	sí
+name	protocolo:MTLFunction	driver	sí	P7 bibliotecas y caché	angry,asphalt	sí
+newBufferWithBytes:length:options:	protocolo:MTLDevice	driver	sí	integrador (núcleo)	angry,asphalt	no
+newBufferWithLength:options:	protocolo:MTLDevice	driver	sí	integrador (núcleo)	angry,asphalt	no
+newBufferWithLength:options:	protocolo:MTLHeap	driver	sí	P1 texturas/samplers/heaps	angry,asphalt	no
+newCommandQueue	protocolo:MTLDevice	driver	sí	integrador (núcleo)	asphalt	no
+newCommandQueueWithMaxCommandBufferCount:	protocolo:MTLDevice	driver	sí	integrador (núcleo)	angry	no
+newComputePipelineStateWithDescriptor:options:reflection:error:	protocolo:MTLDevice	driver	sí	P5 argumentos/indirecto/reflexión	angry	no
+newCounterSampleBufferWithDescriptor:error:	protocolo:MTLDevice	driver	sí	P3 sincronización/tiempos	angry	no
+newDepthStencilStateWithDescriptor:	protocolo:MTLDevice	driver	sí	P2 render	angry,asphalt	no
+newFence	protocolo:MTLDevice	driver	sí	P3 sincronización/tiempos	angry	no
+newFunctionWithName:	protocolo:MTLLibrary	driver	sí	P7 bibliotecas y caché	angry,asphalt	no
+newFunctionWithName:constantValues:error:	protocolo:MTLLibrary	driver	sí	P7 bibliotecas y caché	angry	no
+newHeapWithDescriptor:	protocolo:MTLDevice	driver	sí	P1 texturas/samplers/heaps	angry	no
+newLibraryWithData:error:	protocolo:MTLDevice	driver	sí	P7 bibliotecas y caché	angry	no
+newLibraryWithSource:options:error:	protocolo:MTLDevice	driver	sí	P7 bibliotecas y caché	angry,asphalt	no
+newRenderPipelineStateWithDescriptor:error:	protocolo:MTLDevice	driver	sí	P2 render	angry	no
+newRenderPipelineStateWithDescriptor:options:reflection:error:	protocolo:MTLDevice	driver	sí	P5 argumentos/indirecto/reflexión	asphalt	no
+newSamplerStateWithDescriptor:	protocolo:MTLDevice	driver	sí	P1 texturas/samplers/heaps	angry,asphalt	no
+newTextureViewWithPixelFormat:	protocolo:MTLTexture	driver	sí	P1 texturas/samplers/heaps	angry	no
+newTextureViewWithPixelFormat:textureType:levels:slices:	protocolo:MTLTexture	driver	sí	P1 texturas/samplers/heaps	angry	no
+newTextureWithDescriptor:	protocolo:MTLDevice	driver	sí	P1 texturas/samplers/heaps	angry,asphalt	no
+newTextureWithDescriptor:	protocolo:MTLHeap	driver	sí	P1 texturas/samplers/heaps	angry,asphalt	no
+newTextureWithDescriptor:iosurface:plane:	protocolo:MTLDevice	driver	sí	P4 presentación	angry	no
+newTextureWithDescriptor:offset:bytesPerRow:	protocolo:MTLBuffer	driver	rechaza	P1 texturas/samplers/heaps	angry	no
+nextDrawable	clase:CAMetalLayer	rasgo (clase de Apple)	-	P4 presentación	angry,asphalt	no
+optimizeContentsForGPUAccess:	protocolo:MTLBlitCommandEncoder	driver	sí	integrador (núcleo)	angry	no
+parallelRenderCommandEncoderWithDescriptor:	protocolo:MTLCommandBuffer	driver	rechaza	integrador (núcleo)	angry	no
+parameterBufferSizeAndAlign	protocolo:MTLRasterizationRateMap	driver	no	P2 render	angry	no
+patchControlPointCount	protocolo:MTLFunction	driver	sí	P7 bibliotecas y caché	angry	no
+patchType	protocolo:MTLFunction	driver	sí	P7 bibliotecas y caché	angry	no
+physicalSizeForLayer:	protocolo:MTLRasterizationRateMap	driver	no	P2 render	angry	no
+pixelFormat	protocolo:MTLTexture	driver	sí	P1 texturas/samplers/heaps	angry	sí
+popDebugGroup	protocolo:MTLCommandBuffer	driver	sí	depuración/captura	angry,asphalt	no
+popDebugGroup	protocolo:MTLCommandEncoder	driver	sí	depuración/captura	angry,asphalt	no
+present	protocolo:MTLDrawable	driver	no	P4 presentación	angry	no
+presentDrawable:	protocolo:MTLCommandBuffer	driver	sí	P4 presentación	angry,asphalt	no
+presentDrawable:afterMinimumDuration:	protocolo:MTLCommandBuffer	driver	sí	P4 presentación	asphalt	no
+pushDebugGroup:	protocolo:MTLCommandBuffer	driver	sí	depuración/captura	angry,asphalt	no
+pushDebugGroup:	protocolo:MTLCommandEncoder	driver	sí	depuración/captura	angry,asphalt	no
+rasterizationRateMap	clase:MTLRenderPassDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+readWriteTextureSupport	protocolo:MTLDevice	driver	sí	P1 texturas/samplers/heaps	angry	no
+recommendedMaxWorkingSetSize	protocolo:MTLDevice	driver	sí	P6 capacidades	angry	no
+registryID	protocolo:MTLDevice	driver	no	P6 capacidades	angry	no
+renderCommandEncoder	protocolo:MTLParallelRenderCommandEncoder	driver	no	P2 render	angry	no
+renderCommandEncoderWithDescriptor:	protocolo:MTLCommandBuffer	driver	sí	integrador (núcleo)	angry,asphalt	no
+renderPassDescriptor	clase:MTLRenderPassDescriptor	rasgo (clase de Apple)	-	P2 render	asphalt	no
+replaceRegion:mipmapLevel:slice:withBytes:bytesPerRow:bytesPerImage:	protocolo:MTLTexture	driver	sí	P1 texturas/samplers/heaps	angry,asphalt	no
+replaceRegion:mipmapLevel:withBytes:bytesPerRow:	protocolo:MTLTexture	driver	sí	P1 texturas/samplers/heaps	angry,asphalt	no
+resolveCounterRange:	protocolo:MTLCounterSampleBuffer	driver	sí	P3 sincronización/tiempos	angry	no
+resolveTexture	clase:MTLRenderPassAttachmentDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry	no
+resourceOptions	protocolo:MTLResource	driver	sí	integrador (núcleo)	angry	no
+resourceStateCommandEncoder	protocolo:MTLCommandBuffer	driver	no	integrador (núcleo)	angry	no
+sampleBufferAttachments	clase:MTLRenderPassDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+sampleCount	protocolo:MTLTexture	driver	sí	P1 texturas/samplers/heaps	angry	no
+sampleCountersInBuffer:atSampleIndex:withBarrier:	protocolo:MTLBlitCommandEncoder	driver	sí	P3 sincronización/tiempos	angry	no
+sampleCountersInBuffer:atSampleIndex:withBarrier:	protocolo:MTLComputeCommandEncoder	driver	sí	P3 sincronización/tiempos	angry	no
+sampleCountersInBuffer:atSampleIndex:withBarrier:	protocolo:MTLRenderCommandEncoder	driver	no	P3 sincronización/tiempos	angry	no
+sampleTimestamps:gpuTimestamp:	protocolo:MTLDevice	driver	sí	P3 sincronización/tiempos	angry	no
+setAlphaBlendOperation:	clase:MTLRenderPipelineColorAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setAlphaToCoverageEnabled:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setArrayLength:	clase:MTLTextureDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry	no
+setBackFaceStencil:	clase:MTLDepthStencilDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setBlendingEnabled:	clase:MTLRenderPipelineColorAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setBuffer:offset:atIndex:	protocolo:MTLComputeCommandEncoder	driver	sí	integrador (núcleo)	angry	no
+setBufferIndex:	clase:MTLVertexAttributeDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setBufferOffset:atIndex:	protocolo:MTLComputeCommandEncoder	driver	sí	integrador (núcleo)	angry	no
+setBuffers:offsets:withRange:	protocolo:MTLComputeCommandEncoder	driver	sí	integrador (núcleo)	angry	no
+setCaptureObject:	clase:MTLCaptureDescriptor	rasgo (clase de Apple)	-	depuración/captura	angry,asphalt	no
+setClearColor:	clase:MTLRenderPassColorAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setClearDepth:	clase:MTLRenderPassDepthAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setClearStencil:	clase:MTLRenderPassStencilAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setColorStoreAction:atIndex:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry	no
+setCompareFunction:	clase:MTLSamplerDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setComputeFunction:	clase:MTLComputePipelineDescriptor	rasgo (clase de Apple)	-	P7 bibliotecas y caché	angry	no
+setComputePipelineState:	protocolo:MTLComputeCommandEncoder	driver	sí	P7 bibliotecas y caché	angry	no
+setConstantValue:type:atIndex:	clase:MTLFunctionConstantValues	rasgo (clase de Apple)	-	P7 bibliotecas y caché	angry	no
+setCounterSet:	clase:MTLCounterSampleBufferDescriptor	rasgo (clase de Apple)	-	P3 sincronización/tiempos	angry	no
+setCpuCacheMode:	clase:MTLHeapDescriptor,clase:MTLTextureDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry	no
+setCullMode:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry,asphalt	sí
+setDepth:	clase:MTLTextureDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry	no
+setDepthAttachment:	clase:MTLRenderPassDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setDepthAttachmentPixelFormat:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setDepthBias:slopeScale:clamp:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry,asphalt	no
+setDepthClipMode:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry	no
+setDepthCompareFunction:	clase:MTLDepthStencilDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setDepthFailureOperation:	clase:MTLStencilDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setDepthPlane:	clase:MTLRenderPassAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setDepthStencilPassOperation:	clase:MTLStencilDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setDepthStencilState:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry,asphalt	no
+setDepthStoreAction:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry	no
+setDepthWriteEnabled:	clase:MTLDepthStencilDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setDestinationAlphaBlendFactor:	clase:MTLRenderPipelineColorAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setDestinationRGBBlendFactor:	clase:MTLRenderPipelineColorAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setDevice:	clase:CAMetalLayer	rasgo (clase de Apple)	-	P4 presentación	angry,asphalt	no
+setDisplaySyncEnabled:	clase:CAMetalLayer	rasgo (clase de Apple)	-	P4 presentación	angry	no
+setDrawableSize:	clase:CAMetalLayer	rasgo (clase de Apple)	-	P4 presentación	angry,asphalt	no
+setEDRMetadata:	clase:CAMetalLayer	rasgo (clase de Apple)	-	P4 presentación	angry	no
+setErrorOptions:	clase:MTLCommandBufferDescriptor	rasgo (clase de Apple)	-	integrador (núcleo)	angry	no
+setFastMathEnabled:	clase:MTLCompileOptions	rasgo (clase de Apple)	-	P7 bibliotecas y caché	angry	no
+setFragmentBuffer:offset:atIndex:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry,asphalt	no
+setFragmentBufferOffset:atIndex:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry	no
+setFragmentBuffers:offsets:withRange:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry	no
+setFragmentFunction:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setFragmentSamplerState:atIndex:	protocolo:MTLRenderCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry,asphalt	no
+setFragmentSamplerStates:withRange:	protocolo:MTLRenderCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry	no
+setFragmentTexture:atIndex:	protocolo:MTLRenderCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry,asphalt	no
+setFragmentTextures:withRange:	protocolo:MTLRenderCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry	no
+setFramebufferOnly:	clase:CAMetalLayer	rasgo (clase de Apple)	-	P4 presentación	angry,asphalt	no
+setFrontFaceStencil:	clase:MTLDepthStencilDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setFrontFacingWinding:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry,asphalt	no
+setHazardTrackingMode:	clase:MTLHeapDescriptor,clase:MTLTextureDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry	no
+setIndexBufferIndex:	clase:MTLStageInputOutputDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setIndexType:	clase:MTLStageInputOutputDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setInputPrimitiveTopology:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setLoadAction:	clase:MTLRenderPassAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setLodMaxClamp:	clase:MTLSamplerDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	asphalt	no
+setLodMinClamp:	clase:MTLSamplerDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	asphalt	no
+setMagFilter:	clase:MTLSamplerDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry,asphalt	no
+setMaxTessellationFactor:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setMaxTotalThreadsPerThreadgroup:	clase:MTLCompileOptions,clase:MTLComputePipelineDescriptor	rasgo (clase de Apple)	-	P7 bibliotecas y caché	angry	no
+setMinFilter:	clase:MTLSamplerDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry,asphalt	no
+setMipmapLevelCount:	clase:MTLTextureDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry	no
+setNormalizedCoordinates:	clase:MTLSamplerDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	asphalt	no
+setOutputURL:	clase:MTLCaptureDescriptor	rasgo (clase de Apple)	-	depuración/captura	angry,asphalt	no
+setPreprocessorMacros:	clase:MTLCompileOptions	rasgo (clase de Apple)	-	P7 bibliotecas y caché	angry	no
+setPreserveInvariance:	clase:MTLCompileOptions	rasgo (clase de Apple)	-	P7 bibliotecas y caché	angry	no
+setPurgeableState:	protocolo:MTLResource	driver	sí	integrador (núcleo)	angry	no
+setRAddressMode:	clase:MTLSamplerDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry,asphalt	no
+setRasterizationEnabled:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setRasterizationRateMap:	clase:MTLRenderPassDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setReadMask:	clase:MTLStencilDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setRenderPipelineState:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry,asphalt	no
+setRenderTargetArrayLength:	clase:MTLRenderPassDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setResolveSlice:	clase:MTLRenderPassAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setResolveTexture:	clase:MTLRenderPassAttachmentDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry,asphalt	no
+setResourceOptions:	clase:MTLHeapDescriptor,clase:MTLTextureDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry	no
+setRgbBlendOperation:	clase:MTLRenderPipelineColorAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setSAddressMode:	clase:MTLSamplerDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry,asphalt	no
+setSampleBuffer:	clase:MTLRenderPassSampleBufferAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setSampleCount:	clase:MTLRenderPipelineDescriptor,clase:MTLTextureDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setSamplerState:atIndex:	protocolo:MTLComputeCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry	no
+setSamplerStates:withRange:	protocolo:MTLComputeCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry	no
+setScissorRect:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry,asphalt	no
+setSlice:	clase:MTLRenderPassAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setSourceAlphaBlendFactor:	clase:MTLRenderPipelineColorAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setSourceRGBBlendFactor:	clase:MTLRenderPipelineColorAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setStageInRegion:	protocolo:MTLComputeCommandEncoder	driver	no	integrador (núcleo)	angry	no
+setStageInputDescriptor:	clase:MTLComputePipelineDescriptor	rasgo (clase de Apple)	-	integrador (núcleo)	angry	no
+setStencilAttachment:	clase:MTLRenderPassDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setStencilAttachmentPixelFormat:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setStencilCompareFunction:	clase:MTLStencilDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setStencilFailureOperation:	clase:MTLStencilDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setStencilReferenceValue:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry,asphalt	no
+setStencilStoreAction:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry	no
+setStepFunction:	clase:MTLVertexBufferLayoutDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setStepRate:	clase:MTLVertexBufferLayoutDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setStorageMode:	clase:MTLTextureDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry,asphalt	no
+setStoreAction:	clase:MTLRenderPassAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setStride:	clase:MTLVertexBufferLayoutDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setTAddressMode:	clase:MTLSamplerDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry,asphalt	no
+setTessellationControlPointIndexType:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setTessellationFactorBuffer:offset:instanceStride:	protocolo:MTLRenderCommandEncoder	driver	no	P2 render	angry	no
+setTessellationFactorFormat:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setTessellationFactorScale:	protocolo:MTLRenderCommandEncoder	driver	no	P2 render	angry	sí
+setTessellationFactorScaleEnabled:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setTessellationFactorStepFunction:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setTessellationOutputWindingOrder:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+setTexture:atIndex:	protocolo:MTLComputeCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry	no
+setTextureType:	clase:MTLTextureDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry,asphalt	no
+setTextures:withRange:	protocolo:MTLComputeCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry	no
+setTriangleFillMode:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry,asphalt	no
+setUsage:	clase:MTLTextureDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry,asphalt	no
+setVertexBuffer:offset:atIndex:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry,asphalt	no
+setVertexBufferOffset:atIndex:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry	no
+setVertexBuffers:offsets:withRange:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry	no
+setVertexDescriptor:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setVertexFunction:	clase:MTLRenderPipelineDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+setVertexSamplerState:atIndex:	protocolo:MTLRenderCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry,asphalt	no
+setVertexSamplerStates:withRange:	protocolo:MTLRenderCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry	no
+setVertexTexture:atIndex:	protocolo:MTLRenderCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry,asphalt	no
+setVertexTextures:withRange:	protocolo:MTLRenderCommandEncoder	driver	sí	P1 texturas/samplers/heaps	angry	no
+setViewport:	protocolo:MTLRenderCommandEncoder	driver	sí	P2 render	angry,asphalt	no
+setWriteMask:	clase:MTLRenderPipelineColorAttachmentDescriptor,clase:MTLStencilDescriptor	rasgo (clase de Apple)	-	P2 render	angry,asphalt	no
+sharedCaptureManager	clase:MTLCaptureManager	rasgo (clase de Apple)	-	depuración/captura	angry,asphalt	no
+slice	clase:MTLRenderPassAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+sparseTileSizeInBytes	protocolo:MTLDevice	driver	no	sparse (core-sparse)	angry	no
+sparseTileSizeWithTextureType:pixelFormat:sampleCount:	protocolo:MTLDevice	driver	no	sparse (core-sparse)	angry	no
+stageInputAttributes	protocolo:MTLFunction	driver	sí	P7 bibliotecas y caché	angry	no
+stageInputOutputDescriptor	clase:MTLStageInputOutputDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+startCaptureWithDescriptor:error:	clase:MTLCaptureManager	rasgo (clase de Apple)	-	depuración/captura	angry,asphalt	no
+startCaptureWithDevice:	clase:MTLCaptureManager	rasgo (clase de Apple)	-	depuración/captura	asphalt	no
+status	protocolo:MTLCommandBuffer	driver	sí	P3 sincronización/tiempos	angry	sí
+stencilAttachment	clase:MTLRenderPassDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+stopCapture	clase:MTLCaptureManager	rasgo (clase de Apple)	-	depuración/captura	angry,asphalt	no
+storageMode	protocolo:MTLResource	driver	sí	integrador (núcleo)	angry	no
+storeAction	clase:MTLRenderPassAttachmentDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+supports32BitFloatFiltering	protocolo:MTLDevice	driver	sí	P6 capacidades	angry	no
+supports32BitMSAA	protocolo:MTLDevice	driver	sí	P6 capacidades	angry	no
+supportsBCTextureCompression	protocolo:MTLDevice	driver	sí	P1 texturas/samplers/heaps	angry	no
+supportsCounterSampling:	protocolo:MTLDevice	driver	sí	P3 sincronización/tiempos	angry	no
+supportsDestination:	clase:MTLCaptureManager	rasgo (clase de Apple)	-	depuración/captura	angry,asphalt	no
+supportsFamily:	protocolo:MTLDevice	driver	sí	P6 capacidades	angry	no
+supportsFeatureSet:	protocolo:MTLDevice	driver	no	P6 capacidades	angry	no
+supportsQueryTextureLOD	protocolo:MTLDevice	driver	sí	P1 texturas/samplers/heaps	angry	no
+supportsRasterizationRateMapWithLayerCount:	protocolo:MTLDevice	driver	no	P6 capacidades	angry	no
+supportsTextureSampleCount:	protocolo:MTLDevice	driver	sí	P1 texturas/samplers/heaps	angry	no
+synchronizeResource:	protocolo:MTLBlitCommandEncoder	driver	sí	integrador (núcleo)	angry,asphalt	no
+texture2DDescriptorWithPixelFormat:width:height:mipmapped:	clase:MTLTextureDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry,asphalt	no
+textureCubeDescriptorWithPixelFormat:size:mipmapped:	clase:MTLTextureDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	asphalt	no
+textureType	protocolo:MTLTexture	driver	sí	P1 texturas/samplers/heaps	angry	no
+type	protocolo:MTLHeap	driver	sí	P1 texturas/samplers/heaps	angry,asphalt	sí
+type	protocolo:MTLLibrary	driver	sí	P7 bibliotecas y caché	angry,asphalt	sí
+updateFence:	protocolo:MTLBlitCommandEncoder	driver	sí	P3 sincronización/tiempos	angry	no
+updateFence:	protocolo:MTLComputeCommandEncoder	driver	sí	P3 sincronización/tiempos	angry	no
+updateFence:afterStages:	protocolo:MTLRenderCommandEncoder	driver	no	P3 sincronización/tiempos	angry	no
+updateTextureMapping:mode:region:mipLevel:slice:	protocolo:MTLResourceStateCommandEncoder	driver	no	sparse (core-sparse)	angry	no
+updateTextureMappings:mode:regions:mipLevels:slices:numRegions:	protocolo:MTLResourceStateCommandEncoder	driver	no	sparse (core-sparse)	angry	no
+usage	clase:MTLTextureDescriptor	rasgo (clase de Apple)	-	P1 texturas/samplers/heaps	angry,asphalt	no
+usedSize	protocolo:MTLHeap	driver	sí	P1 texturas/samplers/heaps	angry	no
+vertexArguments	clase:MTLRenderPipelineReflection	rasgo (clase de Apple)	-	P5 argumentos/indirecto/reflexión	asphalt	no
+vertexAttributes	protocolo:MTLFunction	driver	sí	P7 bibliotecas y caché	angry	no
+vertexDescriptor	clase:MTLRenderPipelineDescriptor,clase:MTLVertexDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no
+waitForFence:	protocolo:MTLBlitCommandEncoder	driver	sí	P3 sincronización/tiempos	angry	no
+waitForFence:	protocolo:MTLComputeCommandEncoder	driver	sí	P3 sincronización/tiempos	angry	no
+waitForFence:beforeStages:	protocolo:MTLRenderCommandEncoder	driver	no	P3 sincronización/tiempos	angry	no
+waitUntilCompleted	protocolo:MTLCommandBuffer	driver	sí	P3 sincronización/tiempos	angry,asphalt	no
+waitUntilScheduled	protocolo:MTLCommandBuffer	driver	sí	P3 sincronización/tiempos	angry	no
+writeMask	clase:MTLRenderPipelineColorAttachmentDescriptor,clase:MTLStencilDescriptor	rasgo (clase de Apple)	-	P2 render	angry	no

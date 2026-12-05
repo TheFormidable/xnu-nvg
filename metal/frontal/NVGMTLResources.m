@@ -2,6 +2,7 @@
 /* NVGMetal frontal: buffers, libraries, functions and compute pipelines (NVGMetal.h). */
 #import "NVGMetal.h"
 #import "NVGMTLArguments.h"
+#import "NVGMTLTextures.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <pthread.h>
@@ -275,7 +276,7 @@ static VkResult build_variant(void *ctx, VkPipelineLayout layout, const uint32_t
 - (NSUInteger)maxTotalThreadsPerThreadgroup { return _max; }
 - (NSUInteger)threadExecutionWidth { return 32; }   /* a warp */
 - (NSUInteger)staticThreadgroupMemoryLength { return _staticTG; }   /* the kernel's own threadgroup globals */
-- (BOOL)supportIndirectCommandBuffers { return NO; }
+@synthesize supportIndirectCommandBuffers = _icb;
 - (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = (uint64_t)(uintptr_t)_kernel; return r; }
 - (NSUInteger)imageblockMemoryLengthForDimensions:(MTLSize)d { (void)d; return 0; }
 - (MTLShaderValidation)shaderValidation { return MTLShaderValidationDefault; }
@@ -295,6 +296,8 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
     }
     NVGMTLComputePipelineState *p = [NVGMTLComputePipelineState new];
     p->_device = device; p->_function = function; p->_label = label;
+    /* its constexpr samplers (package "texturas"): one that Vulkan cannot express refuses the pipeline */
+    if (!NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_COMPUTE, device, function, error)) return nil;
     struct kernel_src *k = &p->_src;
     k->shader = device.shaderCompiler; k->s3 = device.s3;
     k->air = function.air.bytes; k->air_len = function.air.length;

@@ -22,7 +22,7 @@ devuelve `nil` con el motivo en el log, o deja el command buffer en `MTLCommandB
 | `sampleTimestamps:gpuTimestamp:` | `vkGetCalibratedTimestampsKHR/EXT`: CPU en ns del reloj de host, GPU en ticks del dispositivo. 0 y un log si el dispositivo no tiene calibración. |
 | `counterSets`, `newCounterSampleBufferWithDescriptor:` | Solo el conjunto `timestamp` (ticks del dispositivo), si la familia de cola tiene `timestampValidBits`. |
 | `sampleCountersInBuffer:` (cómputo y blit) | Reset + escritura de la ranura; con barrera espera a que termine lo anterior. |
-| `resolveCounters:` (blit, GPU) | Relleno con `MTLCounterErrorValue` (~0) y copia sin esperar de las muestras disponibles. |
+| `resolveCounters:` (blit, GPU) | Relleno con `MTLCounterErrorValue` (~0). Las muestras de este command buffer se copian con `WAIT` (no puede colgarse: su escritura va antes); las de otros, sin `WAIT` (las disponibles). |
 | `resolveCounterRange:` (CPU) | `vkGetQueryPoolResults` con disponibilidad; las ranuras nunca escritas no se consultan y dan `MTLCounterErrorValue`. |
 | `errorOptions`, `logs` | Las opciones del descriptor se guardan y se devuelven. `logs` siempre vacío: NVGMetal no ofrece registro desde shaders. |
 | Presentación | `nvg_pq_export_timeline` (fd del timeline físico) y `nvg_cb_physical_value` para `NVGA_HOLD_ARM_FD`, sin cambios. |
@@ -56,9 +56,20 @@ punto medio de dos lecturas y la desviación crece en consecuencia. Se recalibra
 - GPU: `metal/frontal/tools/nvgmetal_sync.m` (`nvgmetal_sync NVGMetal.bundle [SERVICIO]`), solo Metal público y blits;
   última línea `NVGMETAL_SYNC PASS n/n`.
 
+## Validado en GPU
+
+13.º K1 (RTX 5050, ICD propietario), `nvgmetal_sync` en 3040f60: **NVGMETAL_SYNC PASS 37/37**, sin Xid.
+- Eventos: espera antes de la señal en otra cola (retenida y liberada), espera a mitad liberada por el host,
+  `waitUntilSignaledValue` (con timeout y alcanzado), `notifyListener` y valor creciente.
+- Fences entre encoders blit.
+- `kernelStart/EndTime` (10-20 us) y `GPUStart/EndTime` (fill de 64 MiB en ~190-210 us), dentro de commit..completado y
+  monótonos en una cola; `sampleTimestamps` con ratio 1.0000-1.0001.
+- Contadores `timestamp`: resolve en GPU en el mismo command buffer (con `WAIT`: sin él, y aun con barrera, la RTX 5050
+  da las queries por no disponibles) y en uno posterior (sin `WAIT`), y resolve en CPU: los tres coinciden; las
+  ranuras no muestreadas quedan en `MTLCounterErrorValue`.
+
 ## Falta validar en GPU
 
-- Todo lo anterior sobre el ICD propietario (la sonda `nvgmetal_sync`), en una ventana GPU del integrador.
 - Qué dominio de host da el ICD en macOS para la calibración y si coincide con `mach_absolute_time` (si no, la
   desviación de `GPUStartTime` será la de la ventana de lectura).
 - Que el ICD exporte el timeline con `OPAQUE_FD` en el runtime invitado y qué objeto RM es (también lo necesita
