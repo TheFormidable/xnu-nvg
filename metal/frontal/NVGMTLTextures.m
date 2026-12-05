@@ -484,14 +484,12 @@ static struct nvg_heap_info heap_info(MTLHeapDescriptor *d)
     return a ? a : [self minimumLinearTextureAlignmentForPixelFormat:pf];
 }
 
-/* capability answers: YES only for what the GPU probe validated (README-textures.md); the host test is not enough */
-- (MTLReadWriteTextureTier)readWriteTextureSupport { return MTLReadWriteTextureTierNone; }
-- (BOOL)supportsBCTextureCompression { return NO; }
+/* capability answers: YES only for what the GPU probe validated (README-textures.md); the host test is not enough.
+ * readWriteTextureSupport, supportsBCTextureCompression and supportsTextureSampleCount: package P6, NVGMTLCaps.m */
 - (BOOL)supports32BitFloatFiltering { return NO; }
 - (BOOL)supports32BitMSAA { return NO; }
 - (BOOL)supportsQueryTextureLOD { return NO; }
 - (BOOL)isDepth24Stencil8PixelFormatSupported { return NO; }
-- (BOOL)supportsTextureSampleCount:(NSUInteger)n { return n == 1; }
 - (NSUInteger)maxTextureLayers { return nvg_device_caps(self.core)->props.limits.maxImageArrayLayers; }
 @end
 
