@@ -120,8 +120,9 @@
     "shaderStorageImageReadWithoutFormat",
     "shaderStorageImageWriteWithoutFormat"
    ],
-   "test": "metaltest:read_write_texture",
-   "state": "pending",
+   "test": "nvgmetal_caps:rw1",
+   "state": "on",
+   "evidence": "nvgm14-44 (14th K1 boot, 05-dic ~04:00Z): nvgmetal_caps from out35 = m3 756fa4c on the RTX 5050, section rw1 PASS 24/24 (read_write R32Float/R32Uint/R32Sint in a kernel and R32Float in a fragment function, every texel of 32x32 compared), 0 Xid; first seen in nvgm14-32",
    "reference": "textures package (PR #63) does storage textures in GENERAL; GPU probe tools/nvgmetal_textures not run"
   },
   {
@@ -135,8 +136,9 @@
    "needs": [
     "RW_TEXTURE_TIER1"
    ],
-   "test": "metaltest:read_write_texture",
-   "state": "pending",
+   "test": "nvgmetal_caps:rw2",
+   "state": "on",
+   "evidence": "nvgm14-44 (14th K1 boot, 05-dic ~04:00Z): nvgmetal_caps from out35 = m3 756fa4c on the RTX 5050, section rw2 PASS 78/78 (read_write in a kernel of RGBA32/RGBA16/RGBA8, R16 and R8 in float/unorm, uint and sint, every texel of 32x32 compared), 0 Xid",
    "reference": "tier 2 formats (RGBA8, RGBA16F, RGBA32F...) need their storage formats measured on the GPU"
   },
   {

@@ -60,16 +60,29 @@ static void table_as_shipped(void)
         CHECK(yes || why[0], "%s: NO without a reason", r->id);
     }
     /* ON in the shipped table, each with the GPU run that proved it (fails here the day another claim is validated:
-     * update this list with that run). ICB: nvgm14-35, nvgmetal_icb 39/39 on the RTX 5050. */
+     * update this list with that run). ICB: nvgm14-35, nvgmetal_icb 39/39 on the RTX 5050. RW_TEXTURE_TIER1/2:
+     * nvgm14-44, nvgmetal_caps rw1 24/24 and rw2 78/78 on the RTX 5050. */
     CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_ICB, NULL, 0), "ICB (phase 1, CPU encoding) validated in nvgm14-35");
+    CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_RW_TEXTURE_TIER1, NULL, 0) && nvg_caps_claim(&c, &k, NVG_CLAIM_RW_TEXTURE_TIER2, NULL, 0),
+          "read-write textures tier 1 and 2 validated in nvgm14-44");
     for (int i = 0; i < NVG_CLAIM_COUNT; i++)
-        CHECK(i == NVG_CLAIM_ICB || nvg_claim_row(i)->state != NVG_CLAIM_ON, "%s is ON: add its run here", nvg_claim_row(i)->id);
+        CHECK(i == NVG_CLAIM_ICB || i == NVG_CLAIM_RW_TEXTURE_TIER1 || i == NVG_CLAIM_RW_TEXTURE_TIER2 ||
+              nvg_claim_row(i)->state != NVG_CLAIM_ON, "%s is ON: add its run here", nvg_claim_row(i)->id);
+    CHECK(nvg_caps_read_write_texture_tier(&c, &k) == 2, "readWriteTextureSupport Tier2 (nvgm14-44)");
+    CHECK(nvg_caps_supports_feature_set(&c, &k, 10002), "macOS_ReadWriteTextureTier2 follows the tier 2 claim");
+    /* tier 2 still follows the driver gate: without storage read/write without format it is None */
+    {
+        struct nvg_device_caps nf = c;
+        nf.storage_read_without_format = 0;
+        CHECK(nvg_caps_read_write_texture_tier(&nf, &k) == 0 && !nvg_caps_supports_feature_set(&nf, &k, 10002),
+              "read-write tier without the driver features");
+    }
     /* everything else answers the floor */
     for (unsigned i = 0; i < NFAM; i++)
         CHECK(!nvg_caps_supports_family(&c, &k, families[i]), "family %lld announced before a GPU run", (long long)families[i]);
-    for (int64_t f = 10000; f <= 10005; f++) CHECK(!nvg_caps_supports_feature_set(&c, &k, f), "feature set %lld before a GPU run", (long long)f);
+    for (int64_t f = 10000; f <= 10005; f++)
+        if (f != 10002) CHECK(!nvg_caps_supports_feature_set(&c, &k, f), "feature set %lld before a GPU run", (long long)f);
     CHECK(nvg_caps_argument_buffers_tier(&c, &k) == 0, "argument buffers above Tier 1");
-    CHECK(nvg_caps_read_write_texture_tier(&c, &k) == 0, "read-write textures above None");
     CHECK(nvg_caps_supports_sample_count(&c, &k, 1), "sample count 1");
     for (uint64_t n = 0; n <= 64; n++)
         if (n != 1) CHECK(!nvg_caps_supports_sample_count(&c, &k, n), "sample count %llu announced", (unsigned long long)n);
@@ -235,8 +248,12 @@ static void real_device(void)
     nvg_caps_report(c, &k, rep, sizeof rep);
     printf("test_caps on %s:\n%s", c->props.deviceName, rep);
     for (unsigned i = 0; i < NFAM; i++) CHECK(!nvg_caps_supports_family(c, &k, families[i]), "family %lld on a real device", (long long)families[i]);
-    CHECK(nvg_caps_argument_buffers_tier(c, &k) == 0 && nvg_caps_read_write_texture_tier(c, &k) == 0 && !nvg_caps_supports_bc(c, &k) &&
-          !nvg_caps_supports_astc(c, &k), "real device: no claim on");
+    CHECK(nvg_caps_argument_buffers_tier(c, &k) == 0 && !nvg_caps_supports_bc(c, &k) && !nvg_caps_supports_astc(c, &k),
+          "real device: pending claims stay NO");
+    /* read-write textures are ON in the table (nvgm14-44): the answer is the driver's gate */
+    int rw_gate = c->fragment_stores && c->storage_read_without_format && c->storage_write_without_format;
+    CHECK(nvg_caps_read_write_texture_tier(c, &k) == (rw_gate ? 2 : 0), "real device: readWriteTextureSupport %d with driver gate %d",
+          nvg_caps_read_write_texture_tier(c, &k), rw_gate);
     uint64_t m = nvg_caps_max_buffer_length(c);
     CHECK(m && m <= c->max_buffer_size && m <= c->max_allocation_size && m <= c->private_heap_bytes && m <= c->shared_heap_bytes,
           "maxBufferLength %llu", (unsigned long long)m);
