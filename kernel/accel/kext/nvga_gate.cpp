@@ -171,16 +171,21 @@ uint64_t nvgak::stamp_memory(NVGAccelerator *a, unsigned int *count)
     return (uint64_t) (uintptr_t) a->stamps;
 }
 
-// As the fork's NVAccel::newGPUTask: one set of 32 GPU address ranges (1 TiB each, the first MiB kept out), shared by
-// every task. The family hands out addresses from them; in A3m none is ever mapped (commitIntoGPUPageTable refuses,
-// and says so), because no family channel runs GPU work.
+// As the fork's NVAccel::newGPUTask: one set of 32 GPU address ranges, shared by every task, from which the family
+// hands out the addresses of its memory maps (IOAccelTask::allocate 0x14b9e2a2: range map +0x78). P5: range i is
+// [NVGA_VA_BASE + i 2^40, +2^40) (rm/nvga_rm.h), one window each of NVGA's RM VA space where commitIntoGPUPageTable
+// maps the memory for real (rm/nvga_vamap.c), so the ranges never overlap one another (the fork's all started at 0)
+// and never reach the RM's own low addresses. withRange(0) is empty; deallocate() gives it the free range.
+static_assert(NVGA_VA_WINDOWS == 32, "one window per family range");
+static_assert(NVGA_VA_BASE % NVGA_VA_WINDOW == 0 && NVGA_VA_BASE >= NVGA_VA_WINDOWS * NVGA_VA_WINDOW,
+              "the ranges are aligned windows above the 32 TiB they would otherwise overlap");
 OSObject *nvgak::new_task(NVGAccelerator *a)
 {
-    for (unsigned i = 0; i < 32; i++)
+    for (unsigned i = 0; i < NVGA_VA_WINDOWS; i++)
         if (!a->ranges[i]) {
-            IORangeAllocator *r = IORangeAllocator::withRange(1ULL << 40, 4096);
+            IORangeAllocator *r = IORangeAllocator::withRange(0, 4096);
             if (r)
-                r->allocateRange(0, 0x100000);
+                r->deallocate(NVGA_VA_BASE + (IORangeScalar) i * NVGA_VA_WINDOW, NVGA_VA_WINDOW);
             a->ranges[i] = r;
         }
     NVGATask *t = OSTypeAlloc(NVGATask);
