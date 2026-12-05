@@ -118,7 +118,7 @@ static int count_files(const char *dir, const char *suffix) {
     closedir(d);
     return n;
 }
-static void hexs(const uint8_t *b, char *o) { for (int i = 0; i < 32; i++) sprintf(o + 2 * i, "%02x", b[i]); }
+static void hexs(const uint8_t *b, char *o) { for (int i = 0; i < 32; i++) snprintf(o + 2 * i, 3, "%02x", b[i]); }
 
 static void test_sha256(void) {
     static const struct { const char *in; const char *hex; } v[] = {
