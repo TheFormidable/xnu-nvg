@@ -15,6 +15,7 @@ typedef int CFNumberType;
 typedef struct { int unused; } CFDictionaryKeyCallBacks, CFDictionaryValueCallBacks;
 #define kCFAllocatorDefault ((CFAllocatorRef) 0)
 #define kCFStringEncodingUTF8 0x08000100u
+#define kCFStringEncodingASCII 0x0600u
 enum { kCFNumberSInt32Type = 3, kCFNumberSInt64Type = 4, kCFNumberLongLongType = 11 };
 extern const CFDictionaryKeyCallBacks kCFTypeDictionaryKeyCallBacks;
 extern const CFDictionaryValueCallBacks kCFTypeDictionaryValueCallBacks;
@@ -28,6 +29,8 @@ bool CFNumberGetValue(CFNumberRef n, CFNumberType t, void *v);
 bool CFBooleanGetValue(CFBooleanRef b);
 CFMutableDictionaryRef CFDictionaryCreateMutable(CFAllocatorRef a, CFIndex cap, const CFDictionaryKeyCallBacks *k,
                                                  const CFDictionaryValueCallBacks *v);
+CFDictionaryRef CFDictionaryCreate(CFAllocatorRef a, const void **keys, const void **values, CFIndex n,
+                                   const CFDictionaryKeyCallBacks *k, const CFDictionaryValueCallBacks *v);
 void CFDictionarySetValue(CFMutableDictionaryRef d, const void *k, const void *v);
 const void *CFDictionaryGetValue(CFDictionaryRef d, const void *k);
 CFIndex CFDictionaryGetCount(CFDictionaryRef d);
