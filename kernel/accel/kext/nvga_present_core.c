@@ -75,11 +75,12 @@ static struct nvga_pres_sem *sem_of(struct nvga_pres *p, uint32_t sem_ref)
 static void sem_note(struct nvga_pres *p, uint32_t sem_ref, uint32_t index)
 {
     struct nvga_pres_sem *e = sem_of(p, sem_ref);
+    if (e && e->index == index && e->state != NVGA_PRES_SEM_FAILED) { e->refs++; return; }   /* the same timeline again: its import stays */
     for (unsigned i = 0; !e && i < NVGA_PRES_SEMS; i++)
         if (p->sems[i].state == NVGA_PRES_SEM_FREE) e = &p->sems[i];
     if (!e) return;   /* full: this reference cannot be waited on in hardware; flips wait for ready instead */
     if (e->state == NVGA_PRES_SEM_READY && e->ss && p->ops.sem_free) p->ops.sem_free(p->ops.ctx, e->ss);
-    e->state = NVGA_PRES_SEM_KNOWN; e->sem_ref = sem_ref; e->index = index; e->ss = 0;
+    e->state = NVGA_PRES_SEM_KNOWN; e->sem_ref = sem_ref; e->index = index; e->ss = 0; e->refs = 1;
 }
 
 /* ---- the backend entries (ctx = struct nvga_pres *) ---- */
@@ -210,7 +211,8 @@ static void pres_sem_unref(void *ctx, uint32_t sem_ref)
 {
     struct nvga_pres *p = (struct nvga_pres *) ctx;
     struct nvga_pres_sem *e = sem_of(p, sem_ref);
-    if (e) {
+    if (e && e->refs > 1) e->refs--;   /* another holder of the same reference keeps the import */
+    else if (e) {
         if (e->state == NVGA_PRES_SEM_IMPORTING) {
             e->state = NVGA_PRES_SEM_FAILED; e->sem_ref = 0;   /* nvga_pres_imported frees what arrives */
         } else {

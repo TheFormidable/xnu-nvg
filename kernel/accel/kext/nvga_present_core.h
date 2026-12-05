@@ -84,6 +84,7 @@ struct nvga_pres_sem {
     uint32_t sem_ref;     /* the RM backend's reference                                                       */
     uint32_t index;       /* semaphore index inside its surface                                               */
     void *ss;             /* READY: the NVKMS import                                                          */
+    uint32_t refs;        /* the RM gave this reference that many times (it may hand one timeline's back)       */
 };
 
 struct nvga_pres_stats {
