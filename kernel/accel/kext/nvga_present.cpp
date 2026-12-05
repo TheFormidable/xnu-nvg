@@ -458,7 +458,16 @@ static uint64_t ps_round(uint64_t v, uint64_t a)
 
 // Without any lock: pooled allocations of the sizes planes of the current mode take (BGRA8/RGBA8 and RGBA16F, page
 // rounded, and the exact sizes planes asked for), two of each; pooled ones of other sizes are freed.
-__attribute__((noinline)) static void ps_pool(void)
+__attribute__((noinline)) // 0.5.11: a scan-out plane of the mode, as the core sizes its video memory (src/nvga_core.c ensure_vram)
+static uint64_t ps_pool_size(const struct nvga_pres_head *h, uint32_t bpp)
+{
+    const uint64_t pitch = ps_round((uint64_t) h->width * bpp, h->pitch_align);
+    const uint64_t plain = ps_round(pitch * h->height, 4096);
+    const uint64_t padded = nvga_vram_min((uint32_t) pitch, h->height);
+    return padded > plain ? padded : plain;
+}
+
+static void ps_pool(void)
 {
     if (!g_ps.alive || !g_ps.armed)
         return;
@@ -467,9 +476,11 @@ __attribute__((noinline)) static void ps_pool(void)
     IOLockLock(g_ps.lock);
     if (g_ps.head_ok) {
         const struct nvga_pres_head *h = &g_ps.head;
-        sizes[n++] = ps_round(ps_round((uint64_t) h->width * 4, h->pitch_align) * h->height, 4096);
+        // 0.5.11 (16th K1): what the core asks for, max(plane, nvga_vram_min) since 0.5.9 (the ICD's 1152 rows for
+        // 1080); sized to the bare mode, every plane missed the pool and fell back to ordinary video memory
+        sizes[n++] = ps_pool_size(h, 4);
         if (h->formats & ((1ull << NVGA_NVKMS_RF16GF16BF16AF16) | (1ull << NVGA_NVKMS_RF16GF16BF16XF16)))
-            sizes[n++] = ps_round(ps_round((uint64_t) h->width * 8, h->pitch_align) * h->height, 4096);
+            sizes[n++] = ps_pool_size(h, 8);
         for (unsigned i = 0; i < PS_WANT; i++)
             if (g_ps.want[i])
                 sizes[n++] = g_ps.want[i];
