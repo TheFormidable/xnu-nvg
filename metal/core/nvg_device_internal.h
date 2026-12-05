@@ -19,6 +19,20 @@
 enum { NVG_EXT_TEXTURE = 0, NVG_EXT_RENDER = 1, NVG_EXT_SYNC = 2, NVG_EXT_PRESENT = 3, NVG_EXT_ARGS = 4, NVG_EXT_APPS = 5,
        NVG_EXT_SLOTS = 8 };
 
+struct nvg_cmd;
+/* What a package binds in a stage's argument set besides the address table (textures, samplers, ...). The device asks
+ * every registered hook at each dispatch (and the render package at each draw): when one has something bound, the
+ * work gets an argument set of its own (nvg_cmd_args_set) with the table at 640 plus the hooks' writes; otherwise
+ * the command buffer's shared table set is used as before. stage: NVG_LAYOUT_*. */
+struct nvg_args_hook {
+    int (*bound)(struct nvg_cmd *c, int stage);                                         /* 0: nothing bound */
+    /* hazard uses of what is bound (count <= cap, or -1 after nvg_cmd_fail) */
+    int (*uses)(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t cap);
+    /* the descriptor writes into set (their image/sampler infos must stay valid until the call returns: the device
+     * applies them at once); count <= cap, or -1 after nvg_cmd_fail */
+    int (*writes)(struct nvg_cmd *c, int stage, VkDescriptorSet set, VkWriteDescriptorSet *w, size_t cap);
+};
+
 #define CHUNK_BYTES   (256u << 10)
 #define TABLE_BYTES   256u           /* 31 x u64, rounded to the descriptor's range */
 #define MAX_BYTES_ARG 4096u
@@ -55,6 +69,7 @@ struct vkd {
     PFN_vkDestroyDescriptorPool DestroyDescriptorPool;
     PFN_vkAllocateDescriptorSets AllocateDescriptorSets;
     PFN_vkUpdateDescriptorSets UpdateDescriptorSets;
+    PFN_vkResetDescriptorPool ResetDescriptorPool;
     PFN_vkDestroyPipeline DestroyPipeline;
     PFN_vkCmdBindPipeline CmdBindPipeline;
     PFN_vkCmdBindDescriptorSets CmdBindDescriptorSets;
@@ -107,11 +122,16 @@ struct nvg_device {
     uint64_t live_buffers, live_bytes;
     struct chunk *free_chunks;
     VkDescriptorPool *pools; size_t npools, cappools; uint32_t pool_left;
-    VkDescriptorSetLayout set0;
-    VkPipelineLayout layout;
-    VkDescriptorSetLayoutBinding set0_binding;
-    VkDescriptorSetLayoutCreateInfo set0_info;
-    VkPushConstantRange push;
+    /* the fixed layouts (nvg_device.h, NVG_ARGS_*): one argument set per stage, every band of the Binding ABI */
+    VkDescriptorSetLayoutBinding args_binding[NVG_LAYOUT_STAGES][NVG_ARGS_BINDINGS];
+    VkDescriptorSetLayoutCreateInfo set_info[NVG_LAYOUT_STAGES];
+    VkDescriptorSetLayout set_layout[NVG_LAYOUT_STAGES];
+    VkDescriptorSetLayout set0;       /* = set_layout[NVG_LAYOUT_COMPUTE]: the chunks' sets */
+    VkPipelineLayout layout;          /* compute: { set 0 = compute } */
+    VkPipelineLayout glayout;         /* graphics: { set 0 = vertex, set 1 = fragment } */
+    VkPushConstantRange push, gpush;
+    VkDescriptorPool *free_dpools; size_t nfree_dpools, capfree_dpools;   /* reset pools for nvg_cmd_args_set */
+    struct nvg_args_hook args_hook[NVG_EXT_SLOTS];
     /* the packages' own per-device state (nvg_dev_ext_set): destroyed with the device, after the GPU is idle and every
      * deferred release ran */
     void *ext[NVG_EXT_SLOTS];
@@ -144,6 +164,7 @@ struct nvg_cmd {
     const struct nvg_buffer *buf[NVG_ADDRESS_TABLE_ENTRIES];
     uint64_t off[NVG_ADDRESS_TABLE_ENTRIES];
     uint32_t tg_len[NVG_TG_SLOTS];
+    VkDescriptorPool *dpools; size_t ndpools, capdpools; uint32_t dpool_left;   /* nvg_cmd_args_set */
     /* the packages' own state of this command buffer (nvg_cmd_ext_set): freed with the command buffer */
     void *ext[NVG_EXT_SLOTS];
     void (*ext_free[NVG_EXT_SLOTS])(struct nvg_cmd *, void *);
@@ -181,6 +202,16 @@ int nvg_cmd_upload(struct nvg_cmd *c, uint32_t size, uint32_t align, void **cpu,
 /* the barriers the uses need against what this command buffer and the queue's earlier work did with the same resources,
  * recorded now (nvg_exec hazards); -1 after nvg_cmd_fail */
 int nvg_cmd_point(struct nvg_cmd *c, const struct nvg_hz_use *u, size_t n);
+/* a package registers its hook once (at its first use, before recording); NULL removes it */
+void nvg_dev_set_args_hook(struct nvg_device *d, int slot, const struct nvg_args_hook *h);
+/* 1 when a registered hook has something bound for stage in this command buffer */
+int nvg_cmd_args_bound(struct nvg_cmd *c, int stage);
+/* the hazard uses (appended at u[n..cap)) and descriptor writes of every hook for stage: the new n, or -1 */
+int nvg_cmd_args_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t n, size_t cap);
+/* a fresh argument set of stage (NVG_LAYOUT_*) for this command buffer, kept until it completes, with the address
+ * table written at 640 (table: the chunk buffer, dynamic offset given at bind time) and every hook's writes applied;
+ * VK_NULL_HANDLE after nvg_cmd_fail */
+VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table);
 /* the VkCommandBuffer being recorded and the device's functions (nvg_cb_*: nvg_queue.h) */
 struct nvg_cb *nvg_cmd_cb(struct nvg_cmd *c);
 #endif

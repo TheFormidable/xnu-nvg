@@ -27,3 +27,12 @@
     NVGMTLLog("samplers are not supported yet (index %lu)", (unsigned long)index);
 }
 @end
+
+@implementation NVGMTLBuffer (Textures)
+- (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)o bytesPerRow:(NSUInteger)bpr
+{
+    (void)d; (void)o; (void)bpr;
+    NVGMTLLog("buffer textures are not supported yet (F2)");
+    return nil;
+}
+@end
