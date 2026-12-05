@@ -2420,7 +2420,11 @@ static int run(int argc, const char *const *argv, Io *io) {
       for (StringRef rest = s; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; auto [k, v] = item.rsplit('='); fn(k.str(), v.str()); }
     };
     splitList(linkArg, [&](std::string k, std::string v) { X.link[k] = std::stoul(v); });
-    X.linkAuto = linkAuto;
+    // a library call without templates writes no GLVC, only the reflection (NVGMetal's static samplers, argument
+    // reflection, function info): varying locations exist only in the GLVC, so the ones no --link gives are placed as
+    // --link-auto would, not refused (14th K1: caps' quads pipeline, "no --link location for varying
+    // generated(5colorDv4_f)", from such a call on its vertex function)
+    X.linkAuto = linkAuto || (io && glvcOpts.templates.empty());
     splitList(tgArg, [&](std::string k, std::string v) { X.tgLen[std::stoul(k)] = std::stoul(v); });
     std::map<std::string, std::string> fcByName;   // --fc name=value (Metal's named constants): resolved below by air.function_constants
     splitList(fcArg, [&](std::string k, std::string v) {
