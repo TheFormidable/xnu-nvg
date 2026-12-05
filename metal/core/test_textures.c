@@ -106,6 +106,15 @@ static void types_and_cpu(struct nvg_device *d)
     ms.sample_count = 4;
     struct nvg_texture *tms = mk(d, ms);
     struct nvg_texture *td = mk(d, desc2(NVG_TEX_2D, D32F, 32, 32, 1, 1, 1, NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE));
+    /* a multisample depth attachment (the MSAA path of render), with and without shader read */
+    for (uint32_t k = 0; k < 2; k++) {
+        struct nvg_texture_desc dms = desc2(NVG_TEX_2D_MS, D32F, 32, 32, 1, 1, 1,
+                                            NVG_TEX_USAGE_RENDER_TARGET | (k ? NVG_TEX_USAGE_READ : 0), NVG_STORAGE_PRIVATE);
+        dms.sample_count = 4;
+        struct nvg_texture *x = mk(d, dms);
+        CHECK(x != NULL);
+        if (x) nvg_texture_destroy(d, x);
+    }
     if (!t1 || !t1a || !t2 || !t2a || !tc || !t3 || !tms || !td) return;
     CHECK(t2->mips == 7 && t2->layers == 1 && tc->layers == 6 && t3->layers == 1 && t1a->layers == 4 && t2a->layers == 3);
     CHECK(t2->rid && t2->rid != tc->rid && t2->view && nvg_texture_storage_view(t2) && !nvg_texture_storage_view(tc));
