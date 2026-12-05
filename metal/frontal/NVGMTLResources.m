@@ -43,12 +43,7 @@
 - (void)didModifyRange:(NSRange)range { (void)range; }
 - (void)addDebugMarker:(NSString *)marker range:(NSRange)range { (void)marker; (void)range; }
 - (void)removeAllDebugMarkers {}
-- (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)o bytesPerRow:(NSUInteger)bpr
-{
-    (void)d; (void)o; (void)bpr;
-    NVGMTLLog("buffer textures are not supported yet (F2)");
-    return nil;
-}
+/* newTextureWithDescriptor:offset:bytesPerRow: is the textures package's (NVGMTLTextures.m) */
 - (id<MTLBuffer>)newRemoteBufferViewForDevice:(id<MTLDevice>)device { (void)device; return nil; }
 - (id<MTLBuffer>)remoteStorageBuffer { return nil; }
 @end
