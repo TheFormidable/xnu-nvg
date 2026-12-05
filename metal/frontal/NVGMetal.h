@@ -77,6 +77,7 @@ NVGMTLComputePipelineState *NVGMTLMakeComputePipeline(NVGMTLDevice *device, NVGM
 
 @interface NVGMTLCommandQueue : NSObject <MTLCommandQueue>
 - (instancetype)initWithDevice:(NVGMTLDevice *)device maxCommandBufferCount:(NSUInteger)n;
+- (dispatch_queue_t)nvgCompletionQueue;   /* MTLCommandQueueSPI completionQueue, or nil */
 @end
 
 #endif

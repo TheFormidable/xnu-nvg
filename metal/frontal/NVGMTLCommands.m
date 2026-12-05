@@ -287,14 +287,19 @@ static void on_scheduled(void *ctx, struct nvg_cb *cb)
 {
     (void)cb;
     NVGMTLCommandBuffer *me = (__bridge NVGMTLCommandBuffer *)ctx;
-    for (MTLCommandBufferHandler h in me->_scheduled) h(me);
+    dispatch_queue_t q = [me->_queue nvgCompletionQueue];
+    if (!q) { for (MTLCommandBufferHandler h in me->_scheduled) h(me); return; }
+    /* MTLCommandQueueSPI completionQueue: the handlers run on the caller's queue (SkyLight CompositorMetal sets one) */
+    NVGMTLCommandBuffer *keep = me;
+    dispatch_async(q, ^{ for (MTLCommandBufferHandler h in keep->_scheduled) h(keep); });
 }
 static void on_completed(void *ctx, struct nvg_cb *cb)
 {
     (void)cb;
     NVGMTLCommandBuffer *me = (__bridge_transfer NVGMTLCommandBuffer *)ctx;   /* the reference commit took */
-    for (MTLCommandBufferHandler h in me->_completed) h(me);
-    [me->_kept removeAllObjects];
+    dispatch_queue_t q = [me->_queue nvgCompletionQueue];
+    if (!q) { for (MTLCommandBufferHandler h in me->_completed) h(me); [me->_kept removeAllObjects]; return; }
+    dispatch_async(q, ^{ for (MTLCommandBufferHandler h in me->_completed) h(me); [me->_kept removeAllObjects]; });
 }
 
 - (void)enqueue { if (!_committed) nvg_cb_enqueue(_cb); }
@@ -372,6 +377,7 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
     struct nvg_cq *_cq;
     NSString *_label;
     unsigned int _gpuPriority, _bgGpuPriority;
+    dispatch_queue_t _completionQueue;   /* MTLCommandQueueSPI: where scheduled/completed handlers run (nil: our own thread) */
 }
 @synthesize label = _label;
 - (instancetype)initWithDevice:(NVGMTLDevice *)device maxCommandBufferCount:(NSUInteger)n
@@ -409,4 +415,10 @@ static void on_completed(void *ctx, struct nvg_cb *cb)
 - (void)setGPUPriority:(unsigned int)p { _gpuPriority = p; }
 - (unsigned int)getBackgroundGPUPriority { return _bgGpuPriority; }
 - (void)setBackgroundGPUPriority:(unsigned int)p { _bgGpuPriority = p; }
+/* MTLCommandQueueSPI completionQueue (26th K1: SkyLight CompositorMetal::new_compositor sets it, WindowServer aborted
+ * on the missing selector). The command buffers of this queue deliver their scheduled and completed handlers there, in
+ * order (dispatch_async from the queue's completion thread); nil restores delivery on that thread. */
+- (dispatch_queue_t)completionQueue { @synchronized(self) { return _completionQueue; } }
+- (void)setCompletionQueue:(dispatch_queue_t)q { @synchronized(self) { _completionQueue = q; } }
+- (dispatch_queue_t)nvgCompletionQueue { return [self completionQueue]; }
 @end
