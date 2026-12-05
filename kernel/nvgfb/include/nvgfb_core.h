@@ -49,6 +49,7 @@ enum nvgfb_status {
     NVGFB_ERR_FLIP_BUSY,        /* a flip is still pending on the head */
     NVGFB_ERR_SEMAPHORE,        /* no display semaphore free, or the producer's semaphore could not be watched */
     NVGFB_ERR_SURFACE_BUSY,     /* the memory is on screen or in the pending flip */
+    NVGFB_ERR_UNSUPPORTED,      /* the display layer does not offer it (bridge build, older NVGDisplay) */
 };
 
 const char *nvgfb_status_name(enum nvgfb_status s);
@@ -119,6 +120,7 @@ struct nvgfb_scache {                     /* KAPI surfaces made for external mem
 
 struct nvgfb_ext {                        /* the external flip in flight (one per head) */
     NvU8   sem_used;
+    NvU8   sem_released;                  /* signalDisplaySemaphore done for sem_index */
     NvU32  sem_index;                     /* NVKMS display semaphore the plane waits on */
     struct NvKmsKapiSemaphoreSurface *ss; /* producer's semaphore surface (0x00da) */
     NvU64  ss_index, wait_value;
@@ -131,10 +133,40 @@ struct nvgfb_ext {                        /* the external flip in flight (one pe
 /* Flip bookkeeping for one head and its primary layer. Pure state, driven by the IOKit side. */
 struct nvgfb_flip {
     NvU64 submitted;             /* flips NVKMS accepted */
-    NvU64 completed;             /* FLIP_OCCURRED events seen for (head, primary) */
+    NvU64 completed;             /* flips seen latched (event or notifier) for (head, primary) */
     NvU32 front;                 /* buffer index on screen after the last completed flip */
     NvU32 queued;                /* buffer index of the pending flip, NVGFB_NO_INDEX if none */
+    /* K1 boot 15: an accepted flip never reported done. Completion has two witnesses: NVKMS's FLIP_OCCURRED event
+     * (the window channel's awaken interrupt through the RM) and the flip's completion notifier, which the display
+     * writes itself and NVGDisplay reads (nvgfb_notif_fn), polled on every vblank while a flip is pending. */
+    NvU64 events;                /* FLIP_OCCURRED events delivered */
+    NvU64 by_event, by_notifier; /* completions credited to each witness */
+    NvU64 stale_events;          /* events while the pending flip's notifier did not read finished */
+    NvU64 event_only;            /* K1 boot 18: completions witnessed by the event alone, the notifier never reading
+                                    finished (the CPU view of KAPI's sysmem notifier surface stays at "not begun") */
+    NvU64 sem_signals, sem_stale;/* producer callbacks that released the display semaphore / that came too late */
+    NvU64 cancels, hard_abandons;
+    NvU32 waited_vblanks;        /* vblanks seen with the current flip pending */
+    NvU8  ev_seen;               /* an event came before the first vblank poll of this flip: complete at that poll */
+    NvU8  cancelled;             /* nvgfb_flip_cancel ran on the pending flip: done() reports NVGFB_DONE_CANCELLED */
+    NvU8  nocommit;              /* K1 boot 16: the pending "flip" asked for what is already on screen. NVKMS sends
+                                    no update then (no notifier write, no event), so none was committed: it completes
+                                    at the next vblank */
+    NvU64 nocommits;
+    NvU32 last_flip_result;      /* reply.flipResult of the last flip commit (enum NvKmsFlipResult) */
 };
+
+/* done() status of a flip that latched after nvgfb_flip_cancel released its waits. */
+#define NVGFB_DONE_CANCELLED  (-2)
+/* After a cancel, vblanks to wait for a witness before the flip is dropped in software (its surface kept busy). */
+#define NVGFB_CANCEL_VBLANKS  120u
+
+/* NVGDisplay's reading of KAPI's per-layer completion notifiers (620.70.06 has no getFlipPendingStatus).
+ * op NVGFB_NOTIF_ARM: reset the slot the next commit on (head, layer) will use, before that commit.
+ * op NVGFB_NOTIF_QUERY: 1 when the slot of the last commit says finished (*ts: its timestamp, 0 if none), 0 when
+ * not yet, -1 when it cannot be read. */
+enum { NVGFB_NOTIF_ARM = 0, NVGFB_NOTIF_QUERY = 1 };
+typedef int (*nvgfb_notif_fn)(void *ctx, struct NvKmsKapiDevice *dev, NvU32 head, NvU32 layer, int op, NvU64 *ts);
 
 struct nvgfb_dev {
     const struct NvKmsKapiFunctionsTable *k;
@@ -155,6 +187,10 @@ struct nvgfb_dev {
     struct nvgfb_scache scache[NVGFB_SURF_CACHE];
     NvU64  stick;
     struct nvgfb_ext ext;                 /* pending external flip (flip.queued == NVGFB_EXT_BUF) */
+    struct {                              /* NVGAccelerator's return to buffer 0 (nvgfb_flip_home) in flight */
+        nvgfb_flip_done_fn done;
+        void  *ctx;
+    } home;
     NvBool no_kernel_map;                 /* scanout not mapped through KAPI KERNEL: on NVGRM a KERNEL mapping is a
                                              second BAR1 mapping beside the aperture's, and BAR1 may be only 64 MiB
                                              (RTX 5050 under K1, 2026-12-04); the caller clears through the aperture */
@@ -162,6 +198,8 @@ struct nvgfb_dev {
     NvU32  num_disp_sems, next_sem;
     nvgfb_defer_fn defer;
     void  *defer_ctx;
+    nvgfb_notif_fn notif;                 /* NULL: FLIP_OCCURRED events are the only witness */
+    void  *notif_ctx;
     enum nvgfb_status last;
     const char *last_step;
     /* KAPI request/answer buffers (tens of KB): never on a kernel stack. One set per device; the work loop
@@ -220,8 +258,12 @@ void nvgfb_buffer_free(struct nvgfb_dev *d, struct nvgfb_buffer *b);
 void nvgfb_build_modeset(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, NvKmsKapiDisplay display,
                          const struct NvKmsKapiDisplayMode *mode, struct NvKmsKapiSurface *surf,
                          NvU32 src_w, NvU32 src_h, NvBool active);
-/* Primary layer surface change only; vsync'd (minPresentInterval 1) unless tearing is asked for. */
-void nvgfb_build_flip(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, struct NvKmsKapiSurface *surf,
+/* Primary layer surface change only; vsync'd (minPresentInterval 1) unless tearing is asked for. The head's current
+ * state (display, mode, active) goes along without any head "changed" flag: KAPI's KmsFlip skips a head whose
+ * modeSetConfig has no display or is not active, and still answers success (K1 boots 15-17: every flip accepted,
+ * none ever programmed), as nvidia-drm always passes the CRTC's whole state. */
+void nvgfb_build_flip(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, NvKmsKapiDisplay display,
+                      const struct NvKmsKapiDisplayMode *mode, struct NvKmsKapiSurface *surf,
                       NvU32 src_w, NvU32 src_h, NvBool tearing);
 /* Head off (DPMS off keeps the display list: enabled, not active). */
 void nvgfb_build_head_off(struct NvKmsKapiRequestedModeSetConfig *cfg, NvU32 head, NvKmsKapiDisplay display,
@@ -243,6 +285,20 @@ enum nvgfb_status nvgfb_flip_to(struct nvgfb_dev *d, NvU32 bi, NvBool tearing);
 /* FLIP_OCCURRED for (head, layer). Returns 1 if it completed this core's pending flip (and, for an external
  * flip, has called its done callback with vblank_ns). */
 int  nvgfb_flip_occurred(struct nvgfb_dev *d, NvU32 head, NvU32 layer, NvU64 vblank_ns);
+/* A FLIP_OCCURRED event for the driven head's primary layer. With a notifier it is checked first: an event whose
+ * flip is not the pending one (its notifier not finished) is counted stale and completes nothing. */
+int  nvgfb_flip_event(struct nvgfb_dev *d, NvU64 vblank_ns);
+/* Every vblank while a flip is pending: completes it when its notifier says finished. After a cancel, drops it
+ * in software once NVGFB_CANCEL_VBLANKS pass with no witness (done(-1); an external surface stays on ext_front, so
+ * nvgfb_forget_memory keeps answering busy until a later flip latches). 1 when something completed or dropped. */
+int  nvgfb_flip_vblank(struct nvgfb_dev *d, NvU64 vblank_ns);
+/* Stop waiting for the pending flip's producer: unregister its callback and release the display semaphore, so the
+ * display latches the surface at the next vblank (it may show unfinished pixels; it never shows freed memory).
+ * done() then reports NVGFB_DONE_CANCELLED. NVGFB_OK also when nothing is pending. */
+enum nvgfb_status nvgfb_flip_cancel(struct nvgfb_dev *d);
+/* The work-loop half of a producer callback: releases the display semaphore only if it still belongs to the
+ * pending external flip (a callback that lost the race with cancel or completion is counted in sem_stale). */
+void nvgfb_sem_deferred(struct nvgfb_dev *d, NvU32 sem_index);
 static inline int nvgfb_flip_pending(const struct nvgfb_dev *d) { return d->flip.queued != NVGFB_NO_INDEX; }
 enum nvgfb_status nvgfb_head_power(struct nvgfb_dev *d, NvBool on);
 
@@ -269,6 +325,12 @@ enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *me
                                  enum NvKmsSurfaceMemoryFormat fmt, enum NvKmsSurfaceMemoryLayout layout,
                                  struct NvKmsKapiSemaphoreSurface *ss, NvU64 ss_index, NvU64 wait_value,
                                  nvgfb_flip_done_fn done, void *ctx, NvBool tearing);
+/* NVGAccelerator stops presenting: flip the primary layer back to buffer 0 (the framebuffer WindowServer draws
+ * into) in the current mode. done(ctx, head, vblank_ns, 0) when it latches, done(..., -1) if abandoned; not called
+ * when an error is returned; never from inside this call. When buffer 0 is already on screen nothing is committed
+ * (NVKMS would send no update, so neither notifier nor event would ever come: K1 boot 16) and done follows at the
+ * next vblank. */
+enum nvgfb_status nvgfb_flip_home(struct nvgfb_dev *d, nvgfb_flip_done_fn done, void *ctx, NvBool tearing);
 /* The work-loop half of the producer callback: releases the display semaphore. */
 void nvgfb_sem_signal(struct nvgfb_dev *d, NvU32 sem_index);
 /* The driven display went away: a pending flip will never latch. Abandons it (external: done(status -1)). */
