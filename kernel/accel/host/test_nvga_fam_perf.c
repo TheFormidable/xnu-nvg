@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md §11), written from the clean-room specification (spec 09 §2) and
+ * Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md §12), written from the clean-room specification (spec 09 §2) and
  * NVIDIA's public 620.70.06 control headers only.
  *
  * Host test of kext/nvga_fam_perf_core.c: which PerformanceStatistics keys NVGA publishes from the raw answers of the

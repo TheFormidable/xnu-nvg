@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md §11), written from the clean-room specification (spec 09 §2),
+// Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md §12), written from the clean-room specification (spec 09 §2),
 // NVIDIA's public open-gpu-kernel-modules 620.70.06 control headers and NVGA's own code only.
 //
 // NVGA A8: PerformanceStatistics (spec 09 §2), the kext's side. Mac SDK only, like nvga_gate.cpp: it uses IOKit beyond
