@@ -111,6 +111,11 @@ class NVGFramebuffer : public IOFramebuffer {
 public:   /* F3 exports (nvgfb_export.h) run these on the gate */
     static IOReturn gFlipExt(OSObject *o, void *args, void *, void *, void *);
     static IOReturn gForget(OSObject *o, void *mem, void *, void *, void *);
+    static IOReturn gMemRM(OSObject *o, void *args, void *, void *, void *);
+    static IOReturn gHeadInfo(OSObject *o, void *args, void *, void *, void *);
+    /* NVGFB_EXPORT_PTRS_FN: the export table for a client that does not link against us (nvgfb_export.h) */
+    IOReturn callPlatformFunction(const OSSymbol *functionName, bool waitForFunction,
+                                  void *p1, void *p2, void *p3, void *p4) APPLE_KEXT_OVERRIDE;
     IOCommandGate *gate() const { return fGate; }
     struct nvgfb_dev *core() const { return fD; }
     const struct NvKmsKapiFunctionsTable *table() const { return &fTable; }
@@ -555,6 +560,10 @@ IOReturn NVGFramebuffer::gFlipExt(OSObject *o, void *args, void *, void *, void 
     struct nvgfb_flip_args *a = (struct nvgfb_flip_args *)args;
     if (!fb->fOpened || !fb->fLit) { a->result = NVGFB_ERR_ARGS; return kIOReturnSuccess; }
     if (a->head != fb->fD->head) { a->result = NVGFB_ERR_ARGS; return kIOReturnSuccess; }
+    if (!a->mem) {   /* NVGAccelerator stops presenting: back to buffer 0, in whatever mode is current now */
+        a->result = (int)nvgfb_flip_home(fb->fD, a->done, a->ctx, NV_FALSE);
+        return kIOReturnSuccess;
+    }
     a->result = (int)nvgfb_flip_ext(fb->fD, a->mem, a->w, a->h, a->pitch, (enum NvKmsSurfaceMemoryFormat)a->format,
                                     (enum NvKmsSurfaceMemoryLayout)a->layout, a->sem, a->sem_index, a->value,
                                     a->done, a->ctx, NV_FALSE);
@@ -566,6 +575,48 @@ IOReturn NVGFramebuffer::gForget(OSObject *o, void *mem, void *, void *, void *)
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
     if (!fb->fOpened) return kIOReturnSuccess;   /* device closed: nothing cached any more */
     return nvgfb_forget_memory(fb->fD, (struct NvKmsKapiMemory *)mem) == NVGFB_OK ? kIOReturnSuccess : kIOReturnBusy;
+}
+
+struct nvgfb_mem_rm_args { struct NvKmsKapiMemory *mem; uint32_t h_client, h_memory; int result; };
+
+IOReturn NVGFramebuffer::gMemRM(OSObject *o, void *args, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    struct nvgfb_mem_rm_args *a = (struct nvgfb_mem_rm_args *)args;
+    if (!fb->fOpened || !a->mem) { a->result = NVGFB_ERR_ARGS; return kIOReturnSuccess; }
+#if NVGFB_KAPI_ABI_NULLMOTH
+    a->result = NVGFB_ERR_UNSUPPORTED;   /* the fork's NVRM has no such entry */
+#else
+    struct nvgfb_display_mem_rm m = {};
+    m.device = fb->fD->dev; m.memory = a->mem;
+    const OSSymbol *fn = OSSymbol::withCString(NVGFB_DISPLAY_MEMRM_FN);
+    IOService *prov = fb->getProvider();
+    IOReturn r = (fn && prov) ? prov->callPlatformFunction(fn, false, &m, nullptr, nullptr, nullptr) : kIOReturnNoMemory;
+    if (fn) fn->release();
+    if (r == kIOReturnSuccess && m.h_client && m.h_memory) {
+        a->h_client = m.h_client; a->h_memory = m.h_memory; a->result = 0;
+    } else {
+        FBLOG(NVGFB_DISPLAY_MEMRM_FN " 0x%x", r);
+        a->result = (r == kIOReturnBadArgument) ? NVGFB_ERR_ARGS : NVGFB_ERR_UNSUPPORTED;
+    }
+#endif
+    return kIOReturnSuccess;
+}
+
+struct nvgfb_head_info_args { uint32_t head, w, h, pitch_align; uint64_t formats; int result; };
+
+IOReturn NVGFramebuffer::gHeadInfo(OSObject *o, void *args, void *, void *, void *)
+{
+    NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    struct nvgfb_head_info_args *a = (struct nvgfb_head_info_args *)args;
+    const struct nvgfb_dev *d = fb->fD;
+    if (!fb->fOpened || !fb->fLit || d->active_disp == NVGFB_NO_INDEX || d->mode == NVGFB_NO_INDEX ||
+        d->mode >= d->disp[d->active_disp].nmodes) { a->result = NVGFB_ERR_ARGS; return kIOReturnSuccess; }
+    const struct nvgfb_mode *m = &d->disp[d->active_disp].modes[d->mode];
+    a->head = d->head; a->w = m->width; a->h = m->height;
+    a->pitch_align = d->caps.pitch_align; a->formats = d->caps.primary_formats;
+    a->result = 0;
+    return kIOReturnSuccess;
 }
 
 extern "C" struct NvKmsKapiDevice *nvgfb_kapi_device(uint32_t gpu_id)
@@ -603,6 +654,54 @@ extern "C" int nvgfb_forget(struct NvKmsKapiMemory *mem)
     NVGFramebuffer *fb = gFB;
     if (!fb || !fb->gate()) return 0;
     return fb->gate()->runAction(NVGFramebuffer::gForget, mem) == kIOReturnSuccess ? 0 : NVGFB_ERR_SURFACE_BUSY;
+}
+
+extern "C" int nvgfb_memory_rm(struct NvKmsKapiMemory *mem, uint32_t *h_client, uint32_t *h_memory)
+{
+    NVGFramebuffer *fb = gFB;
+    if (!fb || !fb->gate() || !h_client || !h_memory) return NVGFB_ERR_ARGS;
+    struct nvgfb_mem_rm_args a = { mem, 0, 0, NVGFB_ERR_ARGS };
+    fb->gate()->runAction(NVGFramebuffer::gMemRM, &a);
+    if (a.result == 0) { *h_client = a.h_client; *h_memory = a.h_memory; }
+    return a.result;
+}
+
+extern "C" int nvgfb_head_info(uint32_t *head, uint32_t *width, uint32_t *height, uint32_t *pitch_align,
+                               uint64_t *primary_formats)
+{
+    NVGFramebuffer *fb = gFB;
+    if (!fb || !fb->gate()) return NVGFB_ERR_ARGS;
+    struct nvgfb_head_info_args a = {};
+    a.result = NVGFB_ERR_ARGS;
+    fb->gate()->runAction(NVGFramebuffer::gHeadInfo, &a);
+    if (a.result != 0) return a.result;
+    if (head) *head = a.head;
+    if (width) *width = a.w;
+    if (height) *height = a.h;
+    if (pitch_align) *pitch_align = a.pitch_align;
+    if (primary_formats) *primary_formats = a.formats;
+    return 0;
+}
+
+/* The table answers only for the framebuffer the exports drive (gFB): one per system in F1-F3. */
+IOReturn NVGFramebuffer::callPlatformFunction(const OSSymbol *functionName, bool waitForFunction,
+                                              void *p1, void *p2, void *p3, void *p4)
+{
+    if (functionName && functionName->isEqualTo(NVGFB_EXPORT_PTRS_FN)) {
+        struct nvgfb_export_table *t = (struct nvgfb_export_table *)p1;
+        if (!t || t->abi != NVGFB_EXPORT_TABLE_ABI || t->size != sizeof *t) return kIOReturnUnsupported;
+        if (gFB != this) return kIOReturnNotReady;   /* not opened yet, or another GPU's framebuffer */
+        t->gpu_id = fD->gpu_id;
+        t->kapi_device = nvgfb_kapi_device;
+        t->kapi_table = nvgfb_kapi_table;
+        t->set_invalidate = nvgfb_set_invalidate;
+        t->flip = nvgfb_flip;
+        t->forget = nvgfb_forget;
+        t->memory_rm = nvgfb_memory_rm;
+        t->head_info = nvgfb_head_info;
+        return kIOReturnSuccess;
+    }
+    return IOFramebuffer::callPlatformFunction(functionName, waitForFunction, p1, p2, p3, p4);
 }
 
 /* ---- bring-up -------------------------------------------------------------------------------------------------- */

@@ -392,6 +392,21 @@ int main(void)
         S.init_ok[1] = 0; S.init_ok[2] = 0;
         CHECK(nvgfb_flip_ext(&D, acc, 2560, 1440, 10240, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutPitch,
                              ss, 7, 45, ext_done, &dc, NV_FALSE) == NVGFB_ERR_SEMAPHORE);
+        /* NVGAccelerator stops presenting (nvgfb_flip(head, NULL)): back to buffer 0, done() when it latches */
+        CHECK(nvgfb_flip_ext(&D, acc, 2560, 1440, 10240, NvKmsSurfaceMemoryFormatX8R8G8B8, NvKmsSurfaceMemoryLayoutPitch,
+                             NULL, 0, 0, ext_done, &dc, NV_FALSE) == NVGFB_OK);
+        CHECK(nvgfb_flip_home(&D, ext_done, &dc, NV_FALSE) == NVGFB_ERR_FLIP_BUSY);   /* one flip in flight */
+        CHECK(nvgfb_flip_occurred(&D, 0, 0, 7) == 1 && dones == 4 && D.flip.front == NVGFB_EXT_BUF && D.ext_front);
+        CHECK(nvgfb_flip_home(&D, ext_done, &dc, NV_FALSE) == NVGFB_OK && nvgfb_flip_pending(&D) && dones == 4);
+        CHECK(F.last_cfg.headRequestedConfig[0].layerRequestedConfig[0].config.surface == D.buf[0].surf);
+        CHECK(nvgfb_flip_occurred(&D, 0, 0, 99) == 1 && dones == 5 && last_status == 0 && last_ns == 99);
+        CHECK(D.flip.front == 0 && D.ext_front == NULL && D.home.done == NULL);
+        CHECK(nvgfb_flip_home(&D, ext_done, &dc, NV_FALSE) == NVGFB_OK);   /* already home: still a real flip */
+        nvgfb_flip_abandon(&D);                                             /* display gone before it latched */
+        CHECK(!nvgfb_flip_pending(&D) && dones == 6 && last_status == -1 && D.home.done == NULL);
+        F.refuse_commit = 1;                                                /* refused: error, done() not called */
+        CHECK(nvgfb_flip_home(&D, ext_done, &dc, NV_FALSE) == NVGFB_ERR_COMMIT && dones == 6 && D.home.done == NULL);
+        F.refuse_commit = 0;
         /* back to our own buffer; then the accelerator's memory can be forgotten */
         CHECK(nvgfb_flip_to(&D, 0, NV_FALSE) == NVGFB_OK && nvgfb_flip_occurred(&D, 0, 0, 0) == 1 && D.ext_front == NULL);
         CHECK(nvgfb_forget_memory(&D, acc) == NVGFB_OK && F.surf_live == surfs0);

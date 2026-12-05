@@ -285,6 +285,21 @@ static void test_module_start(void)
               "ABI 1: the three entry points");
         CHECK(nvgd_display_ptrs_fill(NULL) == 0, "NULL refused");
     }
+    {   /* nvgDisplayMemRM: NVKMS's client and the memory's handle, for NVGAccelerator's NV04_DUP_OBJECT */
+        struct NvKmsKapiDevice dev;
+        struct NvKmsKapiMemory mem;
+        struct nvgd_display_mem_rm a;
+        memset(&dev, 0, sizeof(dev)); memset(&mem, 0, sizeof(mem)); memset(&a, 0, sizeof(a));
+        dev.hRmClient = 0xc1d00001u; mem.hRmHandle = 0xcaf00042u;
+        a.device = &dev; a.memory = &mem;
+        CHECK(nvgd_display_mem_rm_fill(&a) == 1 && a.h_client == 0xc1d00001u && a.h_memory == 0xcaf00042u,
+              "mem_rm: client and memory handles");
+        a.h_client = a.h_memory = 0; a.memory = NULL;
+        CHECK(nvgd_display_mem_rm_fill(&a) == 0 && a.h_client == 0 && nvgd_display_mem_rm_fill(NULL) == 0,
+              "mem_rm: NULLs refused, nothing written");
+        a.memory = &mem; mem.hRmHandle = 0;
+        CHECK(nvgd_display_mem_rm_fill(&a) == 0, "mem_rm: a 0 handle is refused");
+    }
 }
 
 /* nvg_display_mem_bar1 (nvgd_fb.c): the table's bookkeeping. The four KAPI calls it makes are replaced by these

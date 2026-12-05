@@ -49,6 +49,7 @@ enum nvgfb_status {
     NVGFB_ERR_FLIP_BUSY,        /* a flip is still pending on the head */
     NVGFB_ERR_SEMAPHORE,        /* no display semaphore free, or the producer's semaphore could not be watched */
     NVGFB_ERR_SURFACE_BUSY,     /* the memory is on screen or in the pending flip */
+    NVGFB_ERR_UNSUPPORTED,      /* the display layer does not offer it (bridge build, older NVGDisplay) */
 };
 
 const char *nvgfb_status_name(enum nvgfb_status s);
@@ -155,6 +156,10 @@ struct nvgfb_dev {
     struct nvgfb_scache scache[NVGFB_SURF_CACHE];
     NvU64  stick;
     struct nvgfb_ext ext;                 /* pending external flip (flip.queued == NVGFB_EXT_BUF) */
+    struct {                              /* NVGAccelerator's return to buffer 0 (nvgfb_flip_home) in flight */
+        nvgfb_flip_done_fn done;
+        void  *ctx;
+    } home;
     NvBool no_kernel_map;                 /* scanout not mapped through KAPI KERNEL: on NVGRM a KERNEL mapping is a
                                              second BAR1 mapping beside the aperture's, and BAR1 may be only 64 MiB
                                              (RTX 5050 under K1, 2026-12-04); the caller clears through the aperture */
@@ -269,6 +274,11 @@ enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *me
                                  enum NvKmsSurfaceMemoryFormat fmt, enum NvKmsSurfaceMemoryLayout layout,
                                  struct NvKmsKapiSemaphoreSurface *ss, NvU64 ss_index, NvU64 wait_value,
                                  nvgfb_flip_done_fn done, void *ctx, NvBool tearing);
+/* NVGAccelerator stops presenting: flip the primary layer back to buffer 0 (the framebuffer WindowServer draws
+ * into) in the current mode. done(ctx, head, vblank_ns, 0) when it latches, done(..., -1) if abandoned; not called
+ * when an error is returned. Always a real flip, even if buffer 0 is already on screen, so done is never called
+ * from inside this call. */
+enum nvgfb_status nvgfb_flip_home(struct nvgfb_dev *d, nvgfb_flip_done_fn done, void *ctx, NvBool tearing);
 /* The work-loop half of the producer callback: releases the display semaphore. */
 void nvgfb_sem_signal(struct nvgfb_dev *d, NvU32 sem_index);
 /* The driven display went away: a pending flip will never latch. Abandons it (external: done(status -1)). */

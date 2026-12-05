@@ -33,6 +33,15 @@ NvBool nvg_display_mem_bar1(struct NvKmsKapiDevice *device, struct NvKmsKapiMemo
                             NvU64 *phys, NvU64 *len);
 void   nvg_display_mem_bar1_put(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory);
 
+/*
+ * The RM handles behind KAPI memory: NVKMS's RM client for device and the memory's handle in that client, for a
+ * kernel client that duplicates the allocation into its own RM client (NV04_DUP_OBJECT: NVGAccelerator presents
+ * surfaces it renders into memory NVKMS allocated). Reads the two handles; no RM call, nothing held. The duplicate
+ * must be freed before freeMemory. NV_FALSE when an argument is NULL or a handle is 0.
+ */
+NvBool nvg_display_mem_rm(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory,
+                          NvU32 *hClient, NvU32 *hMemory);
+
 #ifdef __cplusplus
 }
 #endif

@@ -85,6 +85,17 @@ static struct nvgd_fb_map *fb_find(struct NvKmsKapiDevice *device, struct NvKmsK
     return NULL;
 }
 
+NvBool nvg_display_mem_rm(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory,
+                          NvU32 *hClient, NvU32 *hMemory)
+{
+    if (device == NULL || memory == NULL || hClient == NULL || hMemory == NULL ||
+        device->hRmClient == 0 || memory->hRmHandle == 0)
+        return NV_FALSE;
+    *hClient = device->hRmClient;
+    *hMemory = memory->hRmHandle;
+    return NV_TRUE;
+}
+
 NvBool nvg_display_mem_bar1(struct NvKmsKapiDevice *device, struct NvKmsKapiMemory *memory,
                             NvU64 *phys, NvU64 *len)
 {
