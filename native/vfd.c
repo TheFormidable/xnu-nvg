@@ -4223,7 +4223,11 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
         if(a->attr2==9&&(a->attr==0xaa800000u||a->attr==0x4a800000u||a->attr==0x2a800000u))return 2;
         /* Stage 145: the VA of an imported host pointer (ALLOC_OS_DESCRIPTOR, system memory): attr PAGE_SIZE_4KB|
          * LOCATION_PCI|NONCONTIGUOUS|WRITE_BACK, attr2 GPU_CACHEABLE_YES, whole 4 KiB pages (1080p BGRA8: 0x7e9000). */
-        if(a->attr2==4&&a->attr==0xaa800000u)return 2;
+        /* 14th K1 (2026-12-05, nvgmetal_args nocopy): the same VA for a host pointer imported into HOST_CACHED memory
+         * (newBufferWithBytesNoCopy, Shared): COHERENCY_CACHED instead of WRITE_BACK (0x2a800000, the cached family the
+         * Shared pool already uses), attr2 4, one 16 KiB page observed. A VA in the owned VASPACE only; RM maps the
+         * OS descriptor's pages with the coherency it records for them. */
+        if(a->attr2==4&&(a->attr==0xaa800000u||a->attr==0x2a800000u))return 2;
         /* Stage 144: VA for the 2 MiB VIDMEM pool with huge pages: attr
          * PAGE_SIZE_HUGE|PHYSICALITY_CONTIGUOUS, attr2 PAGE_SIZE_HUGE_2MB|
          * GPU_CACHEABLE|PREFER_NO_ZBC, whole 2 MiB pages only. */
