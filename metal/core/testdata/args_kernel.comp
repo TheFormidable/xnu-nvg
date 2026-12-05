@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: Apache-2.0
+// Host test of nvg_args (test_args.c): a stand-in for a kernel air2nvvm builds against Binding ABI v2 that reads an
+// argument buffer, so the bindless heap of set 2, MTLArgumentEncoder's layout, useResource and indirect dispatch run on
+// a CPU Vulkan implementation. It reads what the NVuc reads:
+//   [[buffer(0)]] = entry 0 of the address table (set 0 binding 640): the argument buffer
+//     { texture2d<float> t [[id(0)]]; sampler s [[id(1)]]; device uint *out [[id(2)]];
+//       texture2d<uint, access::read> img [[id(3)]]; float4 k [[id(4)]]; }   (offsets 0, 8, 16, 24, 32)
+//   a texture handle's low 17 bits index set 2 binding 0 (and binding 2 for storage), a sampler's low 11 bits binding 1
+//   push words as air2nvvm decodes them: bit 31 set = from the hardware's group count (indirect dispatch)
+//   out[4i..4i+3] = sampled colour (unorm8x4), storage texel, threads_per_grid.x | .y << 16, groups.x | k.x << 16
+// Regenerate test_args_spv.h:
+//   glslangValidator -V --target-env vulkan1.2 --vn args_kernel_spv -o args_kernel_spv.h args_kernel.comp
+#version 460
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_nonuniform_qualifier : require
+layout(local_size_x_id = 0, local_size_y_id = 1, local_size_z_id = 2) in;
+layout(set = 0, binding = 640, std140) uniform Table { uvec4 a[16]; } table;
+layout(push_constant, std430) uniform Push { uint w[12]; } pc;
+layout(set = 2, binding = 0) uniform texture2D heapTex[];
+layout(set = 2, binding = 1) uniform sampler heapSmp[];
+layout(set = 2, binding = 2, r32ui) uniform readonly uimage2D heapImg[];
+layout(buffer_reference, std430, buffer_reference_align = 8) buffer Args { uint64_t tex; uint64_t smp; uint64_t outp; uint64_t img; vec4 k; };
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer U32 { uint v[]; };
+
+uint64_t entry(uint n) {
+    uvec4 q = table.a[n >> 1];
+    uvec2 h = (n & 1u) == 0u ? q.xy : q.zw;
+    return packUint2x32(h);
+}
+
+void main() {
+    uvec3 tpg, gpg;
+    for (int i = 0; i < 3; i++) {
+        uint w = pc.w[i], g = pc.w[9 + i];
+        tpg[i] = (w & 0x80000000u) != 0u ? gl_NumWorkGroups[i] * (w & 0x7fffffffu) : w;
+        gpg[i] = (g & 0x80000000u) != 0u ? gl_NumWorkGroups[i] : g;
+    }
+    uvec3 pos = gl_WorkGroupID * gl_WorkGroupSize + gl_LocalInvocationID + uvec3(pc.w[3], pc.w[4], pc.w[5]);
+    uint lin = pos.x + pos.y * tpg.x + pos.z * tpg.x * tpg.y;
+    Args a = Args(entry(0));
+    uint ti = uint(a.tex) & 0x1ffffu, si = uint(a.smp) & 0x7ffu, ii = uint(a.img) & 0x1ffffu;
+    vec4 c = textureLod(sampler2D(heapTex[nonuniformEXT(ti)], heapSmp[nonuniformEXT(si)]), vec2(0.5), 0.0);
+    uint s = imageLoad(heapImg[nonuniformEXT(ii)], ivec2(0, 0)).x;
+    U32 o = U32(a.outp);
+    o.v[lin * 4u + 0u] = packUnorm4x8(c);
+    o.v[lin * 4u + 1u] = s;
+    o.v[lin * 4u + 2u] = tpg.x | (tpg.y << 16);
+    o.v[lin * 4u + 3u] = gpg.x | (uint(a.k.x) << 16);
+}
