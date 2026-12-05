@@ -155,7 +155,22 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     const char *want[12]; uint32_t nw = 0;
     if ((d->caps.pipeline_binary = has_ext(ext, ne, "VK_KHR_pipeline_binary"))) want[nw++] = "VK_KHR_pipeline_binary";
     if ((d->caps.external_memory_fd = has_ext(ext, ne, "VK_KHR_external_memory_fd"))) want[nw++] = "VK_KHR_external_memory_fd";
-    if ((d->caps.external_semaphore_fd = has_ext(ext, ne, "VK_KHR_external_semaphore_fd"))) want[nw++] = "VK_KHR_external_semaphore_fd";
+    if (has_ext(ext, ne, "VK_KHR_external_semaphore_fd")) {
+        /* only when a timeline semaphore (the only kind nvg-core makes) can be exported and imported as OPAQUE_FD:
+         * some implementations have the extension for binary semaphores alone */
+        PFN_vkGetPhysicalDeviceExternalSemaphoreProperties esp = (PFN_vkGetPhysicalDeviceExternalSemaphoreProperties)
+            info->gipa(d->instance, "vkGetPhysicalDeviceExternalSemaphoreProperties");
+        VkSemaphoreTypeCreateInfo ty = { VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, NULL, VK_SEMAPHORE_TYPE_TIMELINE, 0 };
+        VkPhysicalDeviceExternalSemaphoreInfo ei = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO, &ty,
+                                                     VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT };
+        VkExternalSemaphoreProperties ep = { .sType = VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES };
+        if (esp) esp(d->phys, &ei, &ep);
+        const VkExternalSemaphoreFeatureFlags both = VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT | VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT;
+        if ((ep.externalSemaphoreFeatures & both) == both && (ep.exportFromImportedHandleTypes & VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT)) {
+            d->caps.external_semaphore_fd = 1;
+            want[nw++] = "VK_KHR_external_semaphore_fd";
+        }
+    }
     if ((d->caps.external_memory_host = has_ext(ext, ne, "VK_EXT_external_memory_host"))) want[nw++] = "VK_EXT_external_memory_host";
     if ((d->caps.drm_format_modifier = has_ext(ext, ne, "VK_EXT_image_drm_format_modifier"))) want[nw++] = "VK_EXT_image_drm_format_modifier";
     if (has_ext(ext, ne, "VK_KHR_calibrated_timestamps")) { d->caps.calibrated_timestamps = 1; want[nw++] = "VK_KHR_calibrated_timestamps"; }
@@ -226,6 +241,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->caps.alpha_to_one = f2.features.alphaToOne;
     d->caps.multi_viewport = f2.features.multiViewport;
     d->caps.draw_indirect_first_instance = f2.features.drawIndirectFirstInstance;
+    d->caps.fragment_stores = f2.features.fragmentStoresAndAtomics;
+    d->caps.vertex_stores = f2.features.vertexPipelineStoresAndAtomics;
     if (divisor && fdiv.vertexAttributeInstanceRateDivisor) {
         d->caps.vertex_divisor = divisor;
         d->caps.vertex_divisor_zero = fdiv.vertexAttributeInstanceRateZeroDivisor;
@@ -284,6 +301,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     e2.features.alphaToOne = f2.features.alphaToOne;
     e2.features.multiViewport = f2.features.multiViewport;
     e2.features.drawIndirectFirstInstance = f2.features.drawIndirectFirstInstance;
+    e2.features.fragmentStoresAndAtomics = f2.features.fragmentStoresAndAtomics;
+    e2.features.vertexPipelineStoresAndAtomics = f2.features.vertexPipelineStoresAndAtomics;
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e2, 0, 1, &qci, 0, NULL, nw, want, NULL };
     if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
     d->gdpa = d->vk.GetDeviceProcAddr;
