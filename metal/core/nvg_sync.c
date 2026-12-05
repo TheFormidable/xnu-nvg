@@ -39,8 +39,19 @@ static void *sdev_make(struct nvg_device *d)
     s->f.GetQueryPoolResults = (PFN_vkGetQueryPoolResults)nvg_dev_proc(d, "vkGetQueryPoolResults");
     s->CmdCopyQueryPoolResults = (PFN_vkCmdCopyQueryPoolResults)nvg_dev_proc(d, "vkCmdCopyQueryPoolResults");
     if (d->caps.external_semaphore_fd) {
-        s->GetSemaphoreFd = (PFN_vkGetSemaphoreFdKHR)nvg_dev_proc(d, "vkGetSemaphoreFdKHR");
-        s->ImportSemaphoreFd = (PFN_vkImportSemaphoreFdKHR)nvg_dev_proc(d, "vkImportSemaphoreFdKHR");
+        /* the extension is not enough: the driver must export and import a TIMELINE semaphore as OPAQUE_FD (CI's
+         * lavapipe offers the extension for binary semaphores only) */
+        PFN_vkGetPhysicalDeviceExternalSemaphoreProperties gp = (PFN_vkGetPhysicalDeviceExternalSemaphoreProperties)
+            nvg_dev_iproc(d, "vkGetPhysicalDeviceExternalSemaphoreProperties");
+        VkSemaphoreTypeCreateInfo t = { VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, NULL, VK_SEMAPHORE_TYPE_TIMELINE, 0 };
+        VkPhysicalDeviceExternalSemaphoreInfo qi = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO, &t,
+                                                     VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT };
+        VkExternalSemaphoreProperties ep = { VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES, NULL, 0, 0, 0 };
+        if (gp) gp(d->phys, &qi, &ep);
+        if (ep.externalSemaphoreFeatures & VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT)
+            s->GetSemaphoreFd = (PFN_vkGetSemaphoreFdKHR)nvg_dev_proc(d, "vkGetSemaphoreFdKHR");
+        if (ep.externalSemaphoreFeatures & VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT)
+            s->ImportSemaphoreFd = (PFN_vkImportSemaphoreFdKHR)nvg_dev_proc(d, "vkImportSemaphoreFdKHR");
     }
     if (d->caps.calibrated_timestamps)
         s->GetCalibratedTimestamps = (PFN_vkGetCalibratedTimestampsKHR)nvg_dev_proc(d,
@@ -264,13 +275,14 @@ struct nvg_event *nvg_event_import_fd(struct nvg_device *d, int fd, char *why, s
 {
     struct sdev *s = sdev(d);
     if (!s || !s->ImportSemaphoreFd) {
-        nvg_say(why, why_len, "the device cannot import semaphores (VK_KHR_external_semaphore_fd)");
+        nvg_say(why, why_len, "the device cannot import a timeline semaphore as OPAQUE_FD (VK_KHR_external_semaphore_fd)");
         return NULL;
     }
     if (fd < 0) { nvg_say(why, why_len, "no fd"); return NULL; }
     /* the payload is imported into a timeline semaphore of our own (exportable again, as Metal's handles are) */
     VkResult r;
-    VkSemaphore sem = timeline_sem(d, 1, &r);
+    int exportable = s->GetSemaphoreFd != NULL;
+    VkSemaphore sem = timeline_sem(d, exportable, &r);
     if (!sem) { nvg_say(why, why_len, "timeline semaphore: %d", r); return NULL; }
     VkImportSemaphoreFdInfoKHR ii = { VK_STRUCTURE_TYPE_IMPORT_SEMAPHORE_FD_INFO_KHR, NULL, sem, 0,
                                       VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT, fd };
@@ -279,7 +291,7 @@ struct nvg_event *nvg_event_import_fd(struct nvg_device *d, int fd, char *why, s
         nvg_say(why, why_len, "vkImportSemaphoreFdKHR: %d", r);
         return NULL;
     }
-    struct nvg_event *e = event_new(d, sem, 1, 1);
+    struct nvg_event *e = event_new(d, sem, exportable, 1);
     if (!e) { d->qf.DestroySemaphore(d->dev, sem, NULL); nvg_say(why, why_len, "out of memory"); return NULL; }
     nvg_say(why, why_len, "ok");
     return e;
