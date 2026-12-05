@@ -69,4 +69,6 @@ void cache_current(OSObject *cache, OSObject *surf);
 // The family's lock: NVGA's own paths pin it (a page-off they cause may not let it go under them).
 void owner_pin();
 void owner_unpin();
+// Whether the calling thread holds the family's lock (P7: the legacy blits run only inside the family's own hold).
+bool owner_held();
 }

@@ -42,6 +42,9 @@ bool fam_lock(NVGAccelerator *a);
 void fam_unlock(NVGAccelerator *a);
 // Under the family's lock: the nvga core of the accelerator, NULL while NVGA's RM client is not open.
 struct nvga *a4_core(NVGAccelerator *a);
+// Under the family's lock: NVGA's RM client, whose video memory handles the core's planes hold; NULL while it is not
+// open (P7: the legacy blits, nvga_wsurf.cpp).
+struct nvga_rm *a4_rm(NVGAccelerator *a);
 // Under the family's lock: the plane `plane` of an IOSurface object (not looked up for a task: the family handed it)
 // registered in the core, NVGA's RM opened if needed. NVGA_ST_OK and *surface_id, or the refusal.
 uint32_t a4_plane_of(NVGAccelerator *a, OSObject *surf, uint32_t plane, uint32_t *surface_id);
