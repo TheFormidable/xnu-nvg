@@ -1,16 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * nvga_ctl publish [nvgmetal|fork]     A6 (docs/NVGA-A6-publicacion.md §6): what NVGAccelerator publishes for
- *                                      WindowServer, read from ioreg, without root. With an argument (root), choose the
- *                                      Metal plugin that `metal on` publishes, from NVGA's closed list.
+ * nvga_ctl publish [nvgmetal|fork|applegl|zink]
+ *     A6 (docs/NVGA-A6-publicacion.md §6): what NVGAccelerator publishes for WindowServer, read from ioreg, without
+ *     root. With an argument (root), choose from NVGA's closed lists the Metal plugin (nvgmetal, fork) or the OpenGL
+ *     bundle (applegl: Apple's over Metal, the default; zink: the fork's NVKZinkGLDriver) that `metal on` publishes.
  *
  * Read and checked, each line PASS / FAIL / INFO:
  *   1. The PCI device of the RTX 5050 (the provider): "nvga-layout" must start with "ok:" (the guard ran and let NVGA
  *      attach), and "nvga-layout-vtables" is shown (reported only).
  *   2. NVGAccelerator: "nvga-state" = started, "nvga-layout" = the provider's, "nvga-stay-loaded" = held,
- *      IOAccelRevision 2, "nvga-metal-plugin" one of the list.
- *   3. Metal and OpenGL together: with "nvga-metal" true, MetalPluginName, MetalPluginClassName and IOGLBundleName =
- *      AppleMetalOpenGLRenderer are all present and name the chosen plugin; with it false, none of the three.
+ *      IOAccelRevision 2, "nvga-metal-plugin" and "nvga-gl" each one of its list.
+ *   3. Metal and OpenGL together: with "nvga-metal" true, MetalPluginName, MetalPluginClassName and IOGLBundleName are
+ *      all present and name the chosen plugin and bundle; with it false, none of the three.
  *   4. "nvga-wsurf" (what WindowServer asked of the legacy surface and 2D context): shown whole, INFO only.
  * Exit status 0 only when no line says FAIL. A K1 boot runs it once before login and once after `metal on`.
  */
@@ -99,18 +100,23 @@ static void show_dict(io_registry_entry_t e, const char *key)
 
 static int choose(io_service_t s, const char *which)
 {
-    if (strcmp(which, "nvgmetal") && strcmp(which, "fork")) {
-        fprintf(stderr, "usage: nvga_ctl publish [nvgmetal|fork]\n");
-        return 2;
+    const int gl = !strcmp(which, "applegl") || !strcmp(which, "zink");
+    if (!gl && strcmp(which, "nvgmetal") && strcmp(which, "fork")) {
+        fprintf(stderr, "usage: nvga_ctl publish [nvgmetal|fork|applegl|zink]\n");
+        return 0;
     }
-    CFStringRef v = CFStringCreateWithCString(kCFAllocatorDefault, which, kCFStringEncodingUTF8);
-    kern_return_t kr = IORegistryEntrySetCFProperty(s, CFSTR("nvga-metal-plugin"), v);
+    const char *key = gl ? "nvga-gl" : "nvga-metal-plugin";
+    const char *want = !strcmp(which, "applegl") ? "apple" : which;
+    CFStringRef k = CFStringCreateWithCString(kCFAllocatorDefault, key, kCFStringEncodingUTF8);
+    CFStringRef v = CFStringCreateWithCString(kCFAllocatorDefault, want, kCFStringEncodingUTF8);
+    kern_return_t kr = IORegistryEntrySetCFProperty(s, k, v);
     CFRelease(v);
+    CFRelease(k);
     char got[64], d[128];
-    str_prop(s, "nvga-metal-plugin", got, sizeof got);
-    snprintf(d, sizeof d, "0x%x, nvga-metal-plugin = %s%s", kr, got, kr == kIOReturnNotPrivileged ? " (hace falta root)" : "");
-    line(kr == KERN_SUCCESS && !strcmp(got, which), "elegir plugin", d);
-    return kr == KERN_SUCCESS && !strcmp(got, which);
+    str_prop(s, key, got, sizeof got);
+    snprintf(d, sizeof d, "0x%x, %s = %s%s", kr, key, got, kr == kIOReturnNotPrivileged ? " (hace falta root)" : "");
+    line(kr == KERN_SUCCESS && !strcmp(got, want), gl ? "elegir OpenGL" : "elegir plugin", d);
+    return kr == KERN_SUCCESS && !strcmp(got, want);
 }
 
 int nvga_ctl_publish(int argc, char **argv)
@@ -161,6 +167,9 @@ int nvga_ctl_publish(int argc, char **argv)
     str_prop(s, "nvga-metal-plugin", b, sizeof b);
     int nvgmetal = !strcmp(b, "nvgmetal"), fork = !strcmp(b, "fork");
     line(nvgmetal || fork, "nvga-metal-plugin", b[0] ? b : "ausente");
+    str_prop(s, "nvga-gl", b, sizeof b);
+    int zink = !strcmp(b, "zink");
+    line(zink || !strcmp(b, "apple"), "nvga-gl", b[0] ? b : "ausente");
 
     /* 3 */
     long long armed = num_prop(s, "nvga-metal");
@@ -173,7 +182,8 @@ int nvga_ctl_publish(int argc, char **argv)
     if (armed == 1) {
         const char *want_name = nvgmetal ? "../../../Library/GPUBundles/NVGMetal" : "../../../Library/GPUBundles/NVMTLDriver";
         const char *want_cls = nvgmetal ? "NVGMTLDevice" : "NVMTLDevice";
-        line(!strcmp(name, want_name) && !strcmp(cls, want_cls) && !strcmp(gl, "AppleMetalOpenGLRenderer"),
+        const char *want_gl = zink ? "NVKZinkGLDriver" : "AppleMetalOpenGLRenderer";
+        line(!strcmp(name, want_name) && !strcmp(cls, want_cls) && !strcmp(gl, want_gl),
              "Metal + OpenGL publicados juntos", d);
     } else {
         line(!name[0] && !cls[0] && !gl[0], "sin Metal ni OpenGL publicados", d);

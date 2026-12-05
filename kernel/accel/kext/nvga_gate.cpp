@@ -31,6 +31,7 @@
 #include <kern/clock.h>
 #include <kern/task.h>
 #include <libkern/OSKextLib.h>
+#include <libkern/version.h>
 #include <mach/kmod.h>
 #include <libkern/c++/OSBoolean.h>
 #include <libkern/c++/OSDictionary.h>
@@ -114,11 +115,37 @@ static const struct nvga_metal_plugin nvga_metal_plugins[] = {
     { "fork", "../../../Library/GPUBundles/NVMTLDriver", "NVMTLDevice" },   // diagnostics only
 };
 static const struct nvga_metal_plugin *volatile g_metal_plugin = &nvga_metal_plugins[0];
-// OpenGL with the Metal device: Apple's renderer over Metal (AppleMetalOpenGLRenderer), published with MetalPluginName
-// and withdrawn with it, because without a Metal device it has nothing to run on. Zink over NVIDIA's ICD (the fork's
-// NVKZinkGLDriver ran Zink over NVK) waits for Isaac's decision through NVGMetal's thread: not published until then.
-#define NVGA_GL_BUNDLE "AppleMetalOpenGLRenderer"
+// OpenGL with the Metal device: IOGLBundleName, published with MetalPluginName and withdrawn with it (without a Metal
+// device Apple's renderer has nothing to run on, and the Zink bundle forwards every other GLD call to Apple's). A closed
+// list again. Apple's OpenGL over Metal is the default. Zink as OpenGL is the fork's (84ac9b66, acfd65c6, written in this
+// project; Isaac 2026-12-05 00:06Z: reuse it), selectable as in the fork but not the default here (coordinator 00:34Z):
+// the fork's NVKZinkGLDriver.bundle runs Mesa's Zink on its own private Vulkan driver (NVK), not on NVIDIA's ICD, so
+// until a Zink over the proprietary ICD exists it is a diagnostic choice. Chosen by the boot-arg nvzink=1 (the fork's
+// switch, read once at the first start, macOS 15.5 / Darwin 24.5 or later as in the fork) or by root at run time
+// ({"nvga-gl": "apple" | "zink"}, nvga_ctl publish zink|applegl).
+struct nvga_gl_bundle {
+    const char *key, *name;
+};
+static const struct nvga_gl_bundle nvga_gl_bundles[] = {
+    { "apple", "AppleMetalOpenGLRenderer" },
+    { "zink", "NVKZinkGLDriver" },   // the fork's bundle: /Library/GPUBundles/NVKZinkGLDriver.bundle
+};
+static const struct nvga_gl_bundle *volatile g_gl_bundle = &nvga_gl_bundles[0];
 static bool g_gl_family;   // the family's start set IOGLBundleName itself: NVGA then leaves it alone
+static void nvga_read_zink(void)   // the fork's nvaccelReadZink, with the default turned round
+{
+    static volatile UInt32 once;
+    if (!OSCompareAndSwap(0, 1, &once))
+        return;
+    uint32_t v = 0;
+    const bool given = PE_parse_boot_argn("nvzink", &v, sizeof v);
+    const bool os_ok = version_major > 24 || (version_major == 24 && version_minor >= 5);
+    if (os_ok && given && v == 1)
+        __atomic_store_n(&g_gl_bundle, &nvga_gl_bundles[1], __ATOMIC_RELEASE);
+    IOLog("NVGA: A6: OpenGL %s (%s, Darwin %d.%d)\n", __atomic_load_n(&g_gl_bundle, __ATOMIC_ACQUIRE)->name,
+          given && v == 1 ? (os_ok ? "nvzink=1" : "nvzink=1 antes de macOS 15.5: ignorado") : "por defecto",
+          version_major, version_minor);
+}
 #define NVGA_STAMP_BYTES 16384u
 
 static NVGAccelerator *volatile g_accel;   // one GPU on this machine
@@ -406,6 +433,8 @@ bool NVGAccelerator::start(IOService *provider)
     nvga_stay_loaded(this);
     setProperty("nvga-layout", nvgak::layout_text());
     g_gl_family = getProperty("IOGLBundleName") != nullptr;
+    nvga_read_zink();
+    setProperty("nvga-gl", __atomic_load_n(&g_gl_bundle, __ATOMIC_ACQUIRE)->key);
     setProperty("nvga-metal-plugin", __atomic_load_n(&g_metal_plugin, __ATOMIC_ACQUIRE)->key);
     IOLog("NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM %s; Metal sin armar\n",
           ptrs.version ? ptrs.version : "?");
@@ -420,7 +449,7 @@ static void nvga_publish_metal(NVGAccelerator *a, bool on)
         a->setProperty("MetalPluginName", p->name);
         a->setProperty("MetalPluginClassName", p->cls);
         if (!g_gl_family)
-            a->setProperty("IOGLBundleName", NVGA_GL_BUNDLE);
+            a->setProperty("IOGLBundleName", __atomic_load_n(&g_gl_bundle, __ATOMIC_ACQUIRE)->name);
     } else {
         a->removeProperty("MetalPluginName");
         a->removeProperty("MetalPluginClassName");
@@ -431,16 +460,34 @@ static void nvga_publish_metal(NVGAccelerator *a, bool on)
 
 // Root only: {"nvga-metal": true} publishes MetalPluginName, MetalPluginClassName and IOGLBundleName (processes started
 // afterwards get the Metal device); false withdraws them. A6: {"nvga-metal-plugin": "nvgmetal" | "fork"} chooses the
-// plugin from the closed list above (republished at once if Metal is armed). Everything else goes to the family.
+// plugin from the closed list above, and {"nvga-gl": "apple" | "zink"} the OpenGL bundle (both republished at once if
+// Metal is armed). Everything else goes to the family.
 IOReturn NVGAccelerator::setProperties(OSObject *properties)
 {
     OSDictionary *d = OSDynamicCast(OSDictionary, properties);
     OSBoolean *arm = d ? OSDynamicCast(OSBoolean, d->getObject("nvga-metal")) : nullptr;
     OSString *which = d ? OSDynamicCast(OSString, d->getObject("nvga-metal-plugin")) : nullptr;
-    if (!arm && !which)
+    OSString *gl = d ? OSDynamicCast(OSString, d->getObject("nvga-gl")) : nullptr;
+    if (!arm && !which && !gl)
         return IOGraphicsAccelerator2::setProperties(properties);
     if (IOUserClient::clientHasPrivilege(current_task(), kIOClientPrivilegeAdministrator) != kIOReturnSuccess)
         return kIOReturnNotPrivileged;
+    if (gl) {
+        const struct nvga_gl_bundle *g = nullptr;
+        for (const struct nvga_gl_bundle &c : nvga_gl_bundles)
+            if (gl->isEqualTo(c.key))
+                g = &c;
+        if (!g)
+            return kIOReturnBadArgument;
+        __atomic_store_n(&g_gl_bundle, g, __ATOMIC_RELEASE);
+        setProperty("nvga-gl", g->key);
+        IOLog("NVGA: A6: OpenGL %s\n", g->name);
+        if (!arm && !which) {
+            if (metal_armed)
+                nvga_publish_metal(this, true);
+            return kIOReturnSuccess;
+        }
+    }
     if (which) {
         const struct nvga_metal_plugin *p = nullptr;
         for (const struct nvga_metal_plugin &c : nvga_metal_plugins)

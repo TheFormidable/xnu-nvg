@@ -85,12 +85,24 @@ integrador:
 
   `{"nvga-metal-plugin": "nvgmetal" | "fork"}` (root; `nvga_ctl publish fork`) cambia la elección y, si Metal está
   armado, la vuelve a publicar en el acto. El acelerador publica la clave elegida en `nvga-metal-plugin`.
-- **OpenGL:** `IOGLBundleName = AppleMetalOpenGLRenderer` (el OpenGL de Apple sobre Metal), publicado y retirado junto
-  con MetalPluginName, porque sin dispositivo Metal no tiene dónde correr. Si la familia pusiera su propio
-  `IOGLBundleName` en `start`, NVGA no lo toca. Hoy NVGMetal es solo cómputo (F1): una app que pida render recibe su
-  `NSError`, y el OpenGL no será útil de verdad hasta F2.
-- **Zink** (el fork publicaba `NVKZinkGLDriver`, Zink sobre NVK): en xnu-nvg sería Zink sobre el ICD propietario. No se
-  publica hasta que Isaac decida bundle y momento; el hilo de NVGMetal lo plantea cuando F2 esté en marcha.
+- **OpenGL:** `IOGLBundleName`, publicado y retirado junto con MetalPluginName, de otra lista cerrada:
+
+  | clave | IOGLBundleName | uso |
+  |---|---|---|
+  | `apple` (por defecto) | `AppleMetalOpenGLRenderer` | el OpenGL de Apple sobre Metal, es decir, sobre NVGMetal |
+  | `zink` | `NVKZinkGLDriver` | Zink como OpenGL, como en el fork (commits 84ac9b66 y acfd65c6, nuestros) |
+
+  Isaac (00:06Z) pidió reutilizar Zink como OpenGL; el coordinador (00:34Z): incluirlo sin sustituir de entrada el
+  OpenGL de Apple, seleccionable como en el fork. Se elige igual que allí, con la diferencia de que el valor por
+  defecto es Apple: boot-arg `nvzink=1` (leído una vez en `start`; el fork lo exige con macOS 15.5 o posterior, y aquí
+  también), o `{"nvga-gl": "apple" | "zink"}` por root en caliente (`nvga_ctl publish zink` / `applegl`), que vuelve a
+  publicar si Metal está armado. El acelerador publica la elección en `nvga-gl`. Si la familia pusiera su propio
+  `IOGLBundleName` en `start`, NVGA no lo toca.
+
+  Ojo con `zink`: el `NVKZinkGLDriver.bundle` del fork ejecuta Zink sobre su Vulkan NVK privado, no sobre el ICD
+  propietario ni sobre NVGMetal, así que hoy es una opción de diagnóstico. Zink sobre el ICD propietario necesita un
+  bundle nuevo; lo plantea el hilo de NVGMetal en F2. Hoy NVGMetal es solo cómputo (F1): con `apple`, una app que pida
+  render recibe su `NSError`, y el OpenGL de Apple no será útil de verdad hasta F2.
 
 ## 5. El camino legado de WindowServer
 
@@ -121,9 +133,9 @@ D-A10 y D-A12).
 
 1. Dispositivo PCI: `nvga-layout` empieza por `ok:`; `nvga-layout-vtables` (INFO).
 2. NVGAccelerator: `nvga-state` = `started`, `nvga-layout` igual a la del PCI, `nvga-stay-loaded` = `held`,
-   `IOAccelRevision` = 2, `nvga-metal-plugin` de la lista.
-3. Con `nvga-metal` armado, MetalPluginName, MetalPluginClassName e IOGLBundleName presentes y del plugin elegido; sin
-   armar, ninguno de los tres.
+   `IOAccelRevision` = 2, `nvga-metal-plugin` y `nvga-gl` de sus listas.
+3. Con `nvga-metal` armado, MetalPluginName, MetalPluginClassName e IOGLBundleName presentes y del plugin y el OpenGL
+   elegidos; sin armar, ninguno de los tres.
 4. `nvga-wsurf` entero (INFO).
 
 Si NVGAccelerator no está, busca el veredicto que dejó un `probe` rechazado en el dispositivo PCI.
@@ -139,6 +151,8 @@ Isaac; sudo solo lo ejecuta Isaac; todo pasa por el coordinador y el hilo de arr
    publish` y `ioreg -r -c NVGAccelerator -l` para `nvga-wsurf`, `nvga-slots` y `nvga-selectors`; guardar la salida.
 4. `sudo nvga_ctl metal off` → PASS "sin Metal ni OpenGL publicados".
 5. Solo si el hilo de NVGMetal lo pide: `sudo nvga_ctl publish fork` para diagnóstico, y volver a `nvgmetal` al acabar.
+   Igual con Zink: `sudo nvga_ctl publish zink` (o arrancar con `nvzink=1`) y volver con `sudo nvga_ctl publish
+   applegl`; requiere el `NVKZinkGLDriver.bundle` del fork instalado, y corre sobre NVK, no sobre nuestra pila.
 6. Si `nvga-layout` dice `refused:`, NVGA no está: guardar `ioreg -l -p IOService -r -n` del dispositivo PCI de la GPU y
    `log show --last boot --predicate 'eventMessage CONTAINS "NVGA"'`.
 
@@ -168,3 +182,5 @@ propio"), y la secuencia del §6 en un K1.
 - `IOAccelDisplayPipeCapabilities`: solo cuando el display pipe de A5 haga flips de verdad (paquete 3).
 - La regla "solo WindowServer con uid < 500 retrasa al compositor": del integrador.
 - `MetalPluginName` desde el arranque: cuando el hilo de NVGMetal lo diga (F4).
+- Zink sobre el ICD propietario (un bundle nuevo, no el del fork): hilo de NVGMetal, F2. La clave `zink` de NVGA ya
+  existe; solo cambiaría el nombre del bundle en la lista.
