@@ -1370,6 +1370,8 @@ IOReturn nvgak::present_set_property(NVGAccelerator *a, OSObject *value)
           g_ps.have_table ? "sí" : "no", who, proc_selfpid(), changed ? "" : ", ya lo estaba");
     g_ps.published_ns = 0;   // the next pass publishes who
     ps_kick();
+    if (g_ps.armed)   // A8 (spec 08 §2): NVGA's arming is level 3's scan-out gate; registration and mode change follow
+        nvgak::fbreg_present_armed(a);
     return kIOReturnSuccess;
 }
 
