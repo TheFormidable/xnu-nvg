@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: Apache-2.0
+// pb46 (layout_oracle switch): a switch over 11 cases, which NVIDIA's compiler makes a BRX jump table (NVuc sections 0x10
+// and 4624, the table read from c[0x1]; QuartzCore's fixed_frag with fc_generic)
+#version 450
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+layout(local_size_x = 64) in;
+layout(push_constant) uniform R { uint64_t out_addr; uint r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(buffer_reference, std430) buffer U { vec4 v[]; };
+void main() {
+    uint g = gl_GlobalInvocationID.x;
+    int op = int(g ^ r2);
+    vec4 r = vec4(float(g));
+    for (int i = 0; i < 4; i++) {
+        switch ((op >> (i * 4)) & 15) {
+        case 0: r = r * 1.5; break;      case 1: r = r.yzwx; break;        case 2: r = sqrt(abs(r)); break;
+        case 3: r = r + 0.25; break;     case 4: r = exp2(r); break;       case 5: r = r.wzyx * r; break;
+        case 6: r = sin(r); break;       case 7: r = 1.0 / (r + 2.0); break; case 8: r = fract(r * 3.0); break;
+        case 9: r = r * r * r; break;    default: r = -r;
+        }
+    }
+    U(out_addr).v[g] = r;
+}
