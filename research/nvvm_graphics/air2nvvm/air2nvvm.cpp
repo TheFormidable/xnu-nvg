@@ -36,6 +36,10 @@
 #include "llvm/Support/SourceMgr.h"
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/Analysis/ConstantFolding.h"
+#include "llvm/Analysis/ValueTracking.h"
+#include "llvm/IR/ReplaceConstant.h"
+#include "llvm/Transforms/Utils/Local.h"
+#include "llvm/Transforms/Utils/BasicBlockUtils.h"
 #include "llvm/Analysis/Utils/Local.h"
 #include "llvm/IR/CFG.h"
 #include "llvm/IR/ReplaceConstant.h"
@@ -115,7 +119,7 @@ struct Res {
 
 // dyn: a texture or sampler handle loaded from memory (an argument buffer): its heap index is read at run time from
 // the low word the handle was loaded from (MetalTest's argument-buffer ABI, n7g argumentOracle)
-struct TexInfo { std::string dim, comp; bool depth = false, storage = false, heap = false; unsigned slot = 0; Value *handleGlobal = nullptr;
+struct TexInfo { std::string dim, comp; bool depth = false, storage = false, heap = false, null = false; unsigned slot = 0; Value *handleGlobal = nullptr;
                  LoadInst *dyn = nullptr; };
 
 struct Ctx {
@@ -216,7 +220,7 @@ struct Ctx {
   Value *sreg3(unsigned base, const char *adjust) {
     std::string key = std::string("sreg3.") + std::to_string(base);
     if (cache.count(key)) return cache[key];
-    IRBuilder<>::InsertPointGuard g(B); B.SetInsertPoint(&*entry->getEntryBlock().getFirstInsertionPt());
+    IRBuilder<>::InsertPointGuard g(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
     Value *v = UndefValue::get(FixedVectorType::get(i32(), 3));
     for (unsigned i = 0; i < 3; ++i) v = B.CreateInsertElement(v, sreg(base + i), i);
     if (adjust) v = B.CreateCall(decl(adjust, v->getType(), {v->getType()}), {v});
@@ -311,7 +315,7 @@ struct Ctx {
     if (it != heapH.end()) return it->second;
     GlobalVariable *g = heapGlobal(t);
     ensureTable();
-    IRBuilder<>::InsertPointGuard guard(B); B.SetInsertPoint(&*entry->getEntryBlock().getFirstInsertionPt());
+    IRBuilder<>::InsertPointGuard guard(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
     Value *w = B.CreateTrunc(ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(64 + t.slot))), i32());
     Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
     idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
@@ -530,6 +534,8 @@ struct Lower {
                      "buffers and dynamic selection of textures need the heap path)");
   }
   Value *handle(TexInfo &t) {
+    // Metal's null texture (texture2d<T>()): what a null descriptor's handle is on NVIDIA has not been measured
+    if (t.null) fail("resource", "a null texture (air.get_null_texture_*) used for more than is_null_texture: the null-descriptor handle is not measured yet");
     if (t.dyn) return X.dynHandle(t);
     if (t.heap) return X.heapHandle(t);
     auto *g = cast<GlobalVariable>(t.handleGlobal);
@@ -579,6 +585,17 @@ struct Lower {
     auto arg = [&](unsigned i) { return ci->getArgOperand(i); };
     unsigned n = ci->arg_size();
     Type *I32 = X.i32(), *F32 = X.f32(), *I64 = B.getInt64Ty();
+    if (name.starts_with("air.get_null_texture_")) {
+      TexInfo t; t.null = true; t.dim = name.drop_front(strlen("air.get_null_texture_")).str();
+      int id = -1; while (X.resById.count(id)) --id;   // below the argument ids, which count up from 0
+      X.resById[id] = t;
+      return X.placeholderFor(id, ci->getType());
+    }
+    if (name.starts_with("air.is_null_texture_")) {
+      TexInfo &t = texOf(arg(0), "is_null_texture");
+      if (t.null) return B.getTrue();
+      fail("resource", "is_null_texture of a bound texture: needs the handle a null descriptor gives on NVIDIA, not measured yet");
+    }
     if (name.starts_with("air.get_width_") || name.starts_with("air.get_height_") || name.starts_with("air.get_depth_") ||
         name.starts_with("air.get_array_size_") || name.starts_with("air.get_num_mip_levels_") || name.starts_with("air.get_num_samples_")) {
       TexInfo &t = texOf(arg(0), "texture query");
@@ -670,7 +687,10 @@ struct Lower {
         gatherComp = c ? (int)c->getZExtValue() : 0;
       }
       if (offset && isa<Constant>(offset) && cast<Constant>(offset)->isZeroValue()) offset = nullptr;
-      if (offset && !isa<Constant>(offset)) fail("intrinsic", "sample with a run-time offset");
+      // a run-time offset (QuartzCore's simple_rim: from a uniform) takes the same intrinsic as a constant one: NVIDIA's
+      // frontend lowers OpImageSampleImplicitLod with a non-constant Offset to tex.fetch.offset with the offset in
+      // registers (CPU oracle, 2026-12-04; Vulkan's validation allows Offset only on gathers, the driver's lowering
+      // does not care), and gathers likewise (textureGatherOffset with a uniform offset)
       unsigned mode = 64 | dimCode(t.dim);
       if (lod && !isLod && X.stage != "fragment") { isLod = true; lod = cf(B, X.f32(), 0.0); }  // no derivatives outside fragments
       if (lod && isLod) mode |= 32;
@@ -690,7 +710,15 @@ struct Lower {
         std::vector<Type *> ty = {I32, I64, I64, F32, F32, F32, I32, I32};
         std::string fn = "llvm.nvvm.tex.gather." + sfx;
         if (ref) { a.push_back(B.CreateFPExt(ref, F32)); ty.push_back(F32); fn = "llvm.nvvm.tex.gather.compare." + sfx; a[7] = B.getInt32(0); }
-        if (offset) fail("intrinsic", "gather with an offset");
+        if (offset) {
+          // NVIDIA's own lowering of textureGatherOffset (CPU oracle, 2026-12-04: a constant and a run-time offset
+          // alike): llvm.nvvm.tex.gather.offset.<ty>(mode, h, 0, u, v, w, layer, ox, oy, oz, component)
+          if (ref) fail("intrinsic", "compare gather with an offset");
+          a.pop_back(); ty.pop_back();
+          for (unsigned c = 0; c < 3; ++c) { a.push_back(c < spatial(t.dim) ? icomp(offset, c) : UndefValue::get(I32)); ty.push_back(I32); }
+          a.push_back(B.getInt32(gatherComp)); ty.push_back(I32);
+          fn = "llvm.nvvm.tex.gather.offset." + sfx;
+        }
         r = B.CreateCall(X.decl(fn, rt, ty), a);
       } else if (grad) {
         std::vector<Value *> a = {B.getInt32(64 | dimCode(t.dim)), h, B.getInt64(0), u, v, w, li};
@@ -922,6 +950,10 @@ struct Lower {
     Value *v = ci->getArgOperand(0); Type *T = ci->getType();
     if (to == "f" && from == "f") return T->getScalarSizeInBits() > v->getType()->getScalarSizeInBits() ? B.CreateFPExt(v, T) : B.CreateFPTrunc(v, T);
     if (to == "f") return from == "s" ? B.CreateSIToFP(v, T) : B.CreateUIToFP(v, T);
+    // to bool: Metal follows C++, bool(x) is x != 0 (NaN is true), never the low bit; and NVIDIA's NVVM has no
+    // llvm.fptoui.sat.i1 (its compiler aborts on one: CoreImage solverConstraints, 2026-12-04)
+    if (T->getScalarSizeInBits() == 1)
+      return from == "f" ? B.CreateFCmpUNE(v, Constant::getNullValue(v->getType())) : B.CreateICmpNE(v, Constant::getNullValue(v->getType()));
     if (from == "f") return B.CreateIntrinsic(to == "s" ? Intrinsic::fptosi_sat : Intrinsic::fptoui_sat, {T, v->getType()}, {v});
     if (sat) {
       unsigned tb = T->getScalarSizeInBits(), fb = v->getType()->getScalarSizeInBits();
@@ -1297,7 +1329,8 @@ struct Lower {
       else r = B.CreateFAdd(B.CreateUnaryIntrinsic(Intrinsic::fabs, d("dfdx", v)), B.CreateUnaryIntrinsic(Intrinsic::fabs, d("dfdy", v)));
     } else if (n.starts_with("air.sample_") || n.starts_with("air.read_") || n.starts_with("air.write_") || n.starts_with("air.gather_") ||
                n.starts_with("air.get_width_") || n.starts_with("air.get_height_") || n.starts_with("air.get_depth_") ||
-               n.starts_with("air.get_array_size_") || n.starts_with("air.get_num_mip_levels_") || n.starts_with("air.get_num_samples_"))
+               n.starts_with("air.get_array_size_") || n.starts_with("air.get_num_mip_levels_") || n.starts_with("air.get_num_samples_") ||
+               n.starts_with("air.get_null_texture_") || n.starts_with("air.is_null_texture_"))
       r = texture(ci, n);
     else if (n == "air.get_read_sampler") r = Constant::getNullValue(ci->getType());
     else if (n.ends_with("_mesh") || n.contains("_mesh.")) mesh(ci, n);
@@ -1452,12 +1485,42 @@ static void gepAggregateAllocas(Function *F) {
   }
 }
 
+// agg with v written at byte offset off (a static initializer storing one field of a struct global); NULL when v does
+// not land on one element exactly
+static Constant *insertAt(Constant *agg, uint64_t off, Constant *v, const DataLayout &DL) {
+  Type *t = agg->getType();
+  if (t == v->getType()) return off == 0 ? v : nullptr;
+  SmallVector<Constant *, 16> el; uint64_t at = 0; unsigned i = 0;
+  if (auto *st = dyn_cast<StructType>(t)) {
+    const StructLayout *sl = DL.getStructLayout(st);
+    if (off >= sl->getSizeInBytes()) return nullptr;
+    i = sl->getElementContainingOffset(off); at = sl->getElementOffset(i);
+  } else if (isa<ArrayType>(t) || isa<FixedVectorType>(t)) {
+    Type *e = isa<ArrayType>(t) ? t->getArrayElementType() : cast<FixedVectorType>(t)->getElementType();
+    uint64_t es = DL.getTypeAllocSize(e);
+    if (!es) return nullptr;
+    i = (unsigned)(off / es); at = (uint64_t)i * es;
+  } else return nullptr;
+  unsigned n = isa<StructType>(t) ? t->getStructNumElements() : isa<ArrayType>(t) ? (unsigned)t->getArrayNumElements() : cast<FixedVectorType>(t)->getNumElements();
+  if (i >= n) return nullptr;
+  for (unsigned k = 0; k < n; ++k) el.push_back(agg->getAggregateElement(k));
+  Constant *ne = insertAt(el[i], off - at, v, DL);
+  if (!ne) return nullptr;
+  el[i] = ne;
+  if (auto *st = dyn_cast<StructType>(t)) return ConstantStruct::get(st, el);
+  if (auto *at2 = dyn_cast<ArrayType>(t)) return ConstantArray::get(at2, el);
+  return ConstantVector::get(el);
+}
+
 // move the uses of an as2 pointer to a private (as0) one, retyping the pointer arithmetic that follows it
 static void retarget(Value *old, Value *nw) {
   auto *p0 = nw->getType();
   for (Use &U : make_early_inc_range(old->uses())) {
     auto *I = dyn_cast<Instruction>(U.getUser());
-    if (!I) fail("legalization", "constant data used by a constant expression");
+    if (!I) {
+      std::string u; raw_string_ostream os(u); U.getUser()->print(os);
+      fail("legalization", "constant data " + old->getName() + " used by a constant expression: " + StringRef(u).trim().substr(0, 160));
+    }
     U.set(nw);
     if ((isa<GetElementPtrInst>(I) || isa<CastInst>(I) || isa<PHINode>(I) || isa<SelectInst>(I)) && I->getType()->isPointerTy() &&
         I->getType()->getPointerAddressSpace() == 2) {
@@ -2226,7 +2289,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       in = "<air>";
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
-                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx=value,..] [--link key=loc,..] [--link-auto] [--set s] [--classify] [--fc-default] [--amplification n] [--output-mask m] "
+                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx|name=value,.. (a vector: idx=x:y:z:w)] [--link key=loc,..] [--link-auto] [--set s] [--classify] [--fc-default] [--amplification n] [--output-mask m] "
                                   "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] [--visible f,..] "
                                   "[--glvc out.glvc --templates dir --dp-templates dir [--opt n] [--tess spacing,order]]");
     LLVMContext &C = *ownC;
@@ -2239,7 +2302,10 @@ static int run(int argc, const char *const *argv, Io *io) {
     splitList(linkArg, [&](std::string k, std::string v) { X.link[k] = std::stoul(v); });
     X.linkAuto = linkAuto;
     splitList(tgArg, [&](std::string k, std::string v) { X.tgLen[std::stoul(k)] = std::stoul(v); });
-    splitList(fcArg, [&](std::string k, std::string v) { X.fcVal[std::stoul(k)] = v; });
+    std::map<std::string, std::string> fcByName;   // --fc name=value (Metal's named constants): resolved below by air.function_constants
+    splitList(fcArg, [&](std::string k, std::string v) {
+      if (!k.empty() && k.find_first_not_of("0123456789") == std::string::npos) X.fcVal[std::stoul(k)] = v; else fcByName[k] = v;
+    });
     X.amplification = amplification;
     if (!localArg.empty()) { unsigned i = 0; for (StringRef r = localArg; !r.empty() && i < 3; ++i) { auto [a, b] = r.split(','); X.local[i] = std::stoul(a.str()); r = b; } }
 
@@ -2288,6 +2354,18 @@ static int run(int argc, const char *const *argv, Io *io) {
       }
 
     // ---- function constants: the value replaces every load of its initializer global ----
+    // a name given to --fc is the constant's name in air.function_constants (operand 2; operand 3 is its index)
+    for (auto &[name, v] : fcByName) {
+      bool found = false;
+      if (NamedMDNode *fcs = M.getNamedMetadata("air.function_constants"))
+        for (MDNode *n : fcs->operands())
+          if (n->getNumOperands() > 3 && mdstr(n->getOperand(2)) == name) {
+            unsigned idx = mdint(n->getOperand(3));
+            if (X.fcVal.count(idx) && X.fcVal[idx] != v) fail("metadata", "function constant " + name + " given twice, by name and as " + Twine(idx));
+            X.fcVal[idx] = v; found = true;
+          }
+      if (!found) fail("metadata", "--fc " + name + ": the module has no function constant of that name");
+    }
     if (NamedMDNode *fcs = M.getNamedMetadata("air.function_constants")) {
       for (MDNode *n : fcs->operands()) {
         auto *g = dyn_cast_or_null<GlobalVariable>(cast<ValueAsMetadata>(n->getOperand(0))->getValue());
@@ -2304,9 +2382,19 @@ static int run(int argc, const char *const *argv, Io *io) {
         }
         if (it == X.fcVal.end()) fail("metadata", "function constant " + Twine(idx) + " (" + mdstr(n->getOperand(2)) + ") needs --fc " + Twine(idx) + "=value");
         Type *t = g->getValueType(); Constant *c;
-        if (t->isFloatingPointTy()) c = ConstantFP::get(t, std::stod(it->second));
-        else if (t->isIntegerTy()) c = ConstantInt::get(t, std::stoll(it->second, nullptr, 0));
-        else fail("metadata", "function constant " + Twine(idx) + " of a vector/struct type");
+        auto scalar = [&](Type *e, const std::string &v) -> Constant * {
+          if (e->isFloatingPointTy()) return ConstantFP::get(e, std::stod(v));
+          if (e->isIntegerTy()) return ConstantInt::get(e, std::stoll(v, nullptr, 0));
+          fail("metadata", "function constant " + Twine(idx) + " of a struct or array type");
+        };
+        if (auto *vt = dyn_cast<FixedVectorType>(t)) {
+          // a vector constant (QuartzCore's uchar4 fc_color_opcodes0): --fc idx=x:y:z:w, or one value for every component
+          SmallVector<Constant *, 4> parts;
+          for (StringRef rest = it->second; !rest.empty();) { auto [a, b] = rest.split(':'); parts.push_back(scalar(vt->getElementType(), a.str())); rest = b; }
+          if (parts.size() == 1) c = ConstantVector::getSplat(vt->getElementCount(), parts[0]);
+          else if (parts.size() == vt->getNumElements()) c = ConstantVector::get(parts);
+          else fail("metadata", "function constant " + Twine(idx) + " has " + Twine(vt->getNumElements()) + " components, --fc gives " + Twine(parts.size()));
+        } else c = scalar(t, it->second);
         for (User *u : make_early_inc_range(g->users())) if (auto *li = dyn_cast<LoadInst>(u)) { li->replaceAllUsesWith(c); li->eraseFromParent(); }
       }
     }
@@ -2323,35 +2411,99 @@ static int run(int argc, const char *const *argv, Io *io) {
           auto *f = dyn_cast<Function>(cast<ConstantStruct>(u.get())->getOperand(1)->stripPointerCasts());
           if (!f) continue;
           ctorFns.push_back(f);
-          if (f->size() != 1) fail("legalization", "a static initializer with control flow");
+          // run the initializer: the function constants are constants by now, so every branch and every stored value
+          // is one (QuartzCore's ogl_metal_uber derives its feature flags over several blocks); each global it stores
+          // then holds that value from the start
           const DataLayout &DL = M.getDataLayout();
-          for (Instruction &I : make_early_inc_range(instructions(f))) {
-            Constant *c = nullptr;
-            if (auto *ci = dyn_cast<CallInst>(&I)) {
-              Function *cf = ci->getCalledFunction();
-              StringRef cn = cf ? cf->getName() : "";
-              if (cn == "air.is_function_constant_defined") {
-                auto *g = dyn_cast<GlobalVariable>(ci->getArgOperand(0)->stripPointerCasts());
-                if (!g || !fcIndex.count(g)) fail("legalization", "is_function_constant_defined of a value that is not a function constant");
-                unsigned idx = fcIndex[g];
-                c = ConstantInt::getBool(C, X.fcVal.count(idx) && !fcDefaulted.count(idx));
-              } else if (cn.starts_with("air.normalize_function_constant_predicate")) {
-                if (auto *v = dyn_cast<ConstantInt>(ci->getArgOperand(0))) c = ConstantInt::get(ci->getType(), v->isZero() ? 0 : 1);
+          std::map<Value *, Constant *> val; std::map<GlobalVariable *, Constant *> mem;
+          auto get = [&](Value *v) -> Constant * {
+            if (auto *c = dyn_cast<Constant>(v)) return c;
+            auto it = val.find(v);
+            return it == val.end() ? nullptr : it->second;
+          };
+          BasicBlock *bb = &f->getEntryBlock(), *prev = nullptr;
+          for (unsigned steps = 0; bb; ++steps) {
+            if (steps > 100000) fail("legalization", "a static initializer that does not finish");
+            BasicBlock *next = nullptr;
+            for (Instruction &I : *bb) {
+              Constant *c = nullptr;
+              if (auto *phi = dyn_cast<PHINode>(&I)) {
+                if (!prev || phi->getBasicBlockIndex(prev) < 0) fail("legalization", "a static initializer phi without its predecessor");
+                c = get(phi->getIncomingValueForBlock(prev));
+              } else if (auto *li = dyn_cast<LoadInst>(&I)) {
+                if (auto *pc = dyn_cast_or_null<Constant>(get(li->getPointerOperand()))) {
+                  APInt off(DL.getIndexTypeSizeInBits(pc->getType()), 0);
+                  auto *g = dyn_cast<GlobalVariable>(pc->stripAndAccumulateConstantOffsets(DL, off, true));
+                  if (g && mem.count(g)) c = ConstantFoldLoadFromConst(mem[g], li->getType(), off, DL);
+                  else if (g && g->hasDefinitiveInitializer()) c = ConstantFoldLoadFromConstPtr(pc, li->getType(), DL);
+                }
+                if (c && c->getType() != li->getType()) c = nullptr;
+                if (!c) continue;   // a load nothing here can know: an error only if a use needs it
+              } else if (auto *si = dyn_cast<StoreInst>(&I)) {
+                auto *pc = dyn_cast_or_null<Constant>(get(si->getPointerOperand()));
+                Constant *v = get(si->getValueOperand());
+                APInt off(64, 0); GlobalVariable *g = nullptr;
+                if (pc) { off = APInt(DL.getIndexTypeSizeInBits(pc->getType()), 0); g = dyn_cast<GlobalVariable>(pc->stripAndAccumulateConstantOffsets(DL, off, true)); }
+                Constant *now = nullptr;
+                if (g && v && !off.isNegative()) {
+                  Constant *was = mem.count(g) ? mem[g] : g->hasInitializer() && !isa<UndefValue>(g->getInitializer()) ? g->getInitializer()
+                                                                                       : Constant::getNullValue(g->getValueType());
+                  now = insertAt(was, off.getZExtValue(), v, DL);
+                }
+                if (!now) {
+                  std::string t; raw_string_ostream os(t); si->print(os);
+                  fail("legalization", "a static initializer store that is not a constant to a global: " + StringRef(t).trim().substr(0, 160));
+                }
+                mem[g] = now; continue;
+              } else if (auto *ci = dyn_cast<CallInst>(&I)) {
+                Function *cf = ci->getCalledFunction();
+                StringRef cn = cf ? cf->getName() : "";
+                if (cn == "air.is_function_constant_defined") {
+                  auto *g = dyn_cast<GlobalVariable>(ci->getArgOperand(0)->stripPointerCasts());
+                  if (!g || !fcIndex.count(g)) fail("legalization", "is_function_constant_defined of a value that is not a function constant");
+                  unsigned idx = fcIndex[g];
+                  c = ConstantInt::getBool(C, X.fcVal.count(idx) && !fcDefaulted.count(idx));
+                } else if (cn.starts_with("air.normalize_function_constant_predicate")) {
+                  if (auto *v = dyn_cast_or_null<ConstantInt>(get(ci->getArgOperand(0)))) c = ConstantInt::get(ci->getType(), v->isZero() ? 0 : 1);
+                } else fail("legalization", "a static initializer calling " + cn);
+              } else if (auto *br = dyn_cast<BranchInst>(&I)) {
+                if (br->isUnconditional()) next = br->getSuccessor(0);
+                else {
+                  auto *cond = dyn_cast_or_null<ConstantInt>(get(br->getCondition()));
+                  if (!cond) fail("legalization", "a static initializer branching on a value that is not constant");
+                  next = br->getSuccessor(cond->isZero() ? 1 : 0);
+                }
+                break;
+              } else if (isa<ReturnInst>(&I)) {
+                break;
+              } else if (auto *sel = dyn_cast<SelectInst>(&I)) {
+                auto *cond = dyn_cast_or_null<ConstantInt>(get(sel->getCondition()));
+                if (cond) c = get(cond->isZero() ? sel->getFalseValue() : sel->getTrueValue());
+              } else {
+                SmallVector<Constant *, 4> ops;
+                for (Value *o : I.operands()) { Constant *oc = get(o); if (!oc) { ops.clear(); break; } ops.push_back(oc); }
+                if (ops.size() == I.getNumOperands()) {
+                  if (auto *cmp = dyn_cast<CmpInst>(&I)) c = ConstantFoldCompareInstOperands(cmp->getPredicate(), ops[0], ops[1], DL);
+                  else c = ConstantFoldInstOperands(&I, ops, DL);
+                }
               }
-            } else if (isa<LoadInst>(&I) || isa<StoreInst>(&I) || isa<ReturnInst>(&I)) {
-              continue;
-            } else c = ConstantFoldInstruction(&I, DL);
-            if (c) { I.replaceAllUsesWith(c); I.eraseFromParent(); }
+              if (!c) {
+                std::string t; raw_string_ostream os(t); I.print(os);
+                fail("legalization", "a static initializer value that is not constant: " + StringRef(t).trim().substr(0, 160));
+              }
+              val[&I] = c;
+            }
+            prev = bb; bb = next;
           }
-          for (Instruction &I : instructions(f)) {
-            if (auto *si = dyn_cast<StoreInst>(&I)) {
-              auto *g = dyn_cast<GlobalVariable>(si->getPointerOperand());
-              auto *c = dyn_cast<Constant>(si->getValueOperand());
-              if (!g || !c) fail("legalization", "a static initializer that is not a function-constant copy");
-              g->setInitializer(c); g->setConstant(true);
-            } else if (!isa<ReturnInst>(&I) && !isa<LoadInst>(&I))
-              fail("legalization", "a static initializer that is not a function-constant copy");
-          }
+          for (auto &[g, c] : mem) { g->setInitializer(c); g->setConstant(true); }
+          // and every load of them, also through a constant GEP (a flag array indexed by a constant), is that value
+          for (Function &fn : M)
+            for (Instruction &I : make_early_inc_range(instructions(fn)))
+              if (auto *li = dyn_cast<LoadInst>(&I))
+                if (auto *pc = dyn_cast<Constant>(li->getPointerOperand()))
+                  if (auto *g = dyn_cast<GlobalVariable>(getUnderlyingObject(pc)); g && mem.count(g))
+                    if (Constant *c = ConstantFoldLoadFromConstPtr(pc, li->getType(), DL)) { li->replaceAllUsesWith(c); li->eraseFromParent(); }
+          for (auto &[g, c] : mem) g->removeDeadConstantUsers();
         }
       }
       ctors->eraseFromParent();
@@ -2520,7 +2672,10 @@ static int run(int argc, const char *const *argv, Io *io) {
         Value *s = B.CreateShuffleVector(x, m);
         return et->isIntegerTy(32) ? s : B.CreateZExtOrTrunc(s, ty);
       };
-      if (kind == "air.buffer" || kind == "air.indirect_buffer" || kind == "air.visible_function_table") {
+      // a [[threadgroup(n)]] argument: Apple's compiler writes it as an air.buffer in address space 3 (maxthreads.air,
+      // metal 32023.883); air.threadgroup is the older form
+      bool tgArg = kind == "air.threadgroup" || (kind == "air.buffer" && ty->isPointerTy() && cast<PointerType>(ty)->getAddressSpace() == 3);
+      if (!tgArg && (kind == "air.buffer" || kind == "air.indirect_buffer" || kind == "air.visible_function_table")) {
         int loc = after(n, "air.location_index");
         if (loc < 0) fail("metadata", "buffer without location_index");
         if (!ty->isPointerTy()) fail("resource", "a buffer argument passed by value");
@@ -2537,7 +2692,7 @@ static int run(int argc, const char *const *argv, Io *io) {
         TexInfo s; s.slot = after(n, "air.location_index"); s.dim = "sampler";
         s.handleGlobal = X.handleGlobal(X.smpG, "sampler", s.slot, nullptr);
         X.resById[nextId] = s; v = X.placeholderFor(nextId++, ty);
-      } else if (kind == "air.threadgroup") {
+      } else if (tgArg) {
         int loc = after(n, "air.location_index");
         unsigned bytes = X.tgLen.count(loc) ? X.tgLen[loc] : 0;
         if (!bytes) {
@@ -2902,12 +3057,8 @@ static int run(int argc, const char *const *argv, Io *io) {
       AllocaInst *a = eb.CreateAlloca(g.getValueType(), nullptr, g.getName());
       a->setAlignment(g.getAlign().valueOrOne());
       eb.CreateStore(g.getInitializer(), a);
-      std::vector<ConstantExpr *> ces;
-      for (User *u : g.users()) if (auto *ce = dyn_cast<ConstantExpr>(u)) ces.push_back(ce);
-      for (ConstantExpr *ce : ces) {
-        for (Use &u : make_early_inc_range(ce->uses()))
-          if (auto *I = dyn_cast<Instruction>(u.getUser())) { Instruction *ni = ce->getAsInstruction(); ni->insertBefore(I); u.set(ni); }
-      }
+      // constant expressions over it (a GEP into the table, nested ones, ones a phi takes) as instructions first
+      convertUsersOfConstantsToInstructions({&g});
       retarget(&g, a);
     }
     if (X.payload) retypePayload(X.payload);
@@ -2920,6 +3071,35 @@ static int run(int argc, const char *const *argv, Io *io) {
         X.usesShared = true; X.sharedBytes += M.getDataLayout().getTypeAllocSize(g.getValueType());
         Res r; r.kind = "shared"; r.glob = g.getName().str(); r.bytes = M.getDataLayout().getTypeAllocSize(g.getValueType()); X.res.push_back(r);
       }
+    }
+
+    // branches the function constants decided: fold them and drop the blocks they leave unreachable, so a texture
+    // chosen by a constant (QuartzCore's fixed_frag: an attachment or Metal's null texture through a phi) is one value
+    // before the texture lowering looks for its argument
+    // (only where function constants exist: every other shader keeps the exact IR it was validated with)
+    for (bool again = (bool)M.getNamedMetadata("air.function_constants"); again;) {
+      again = false;
+      for (BasicBlock &bb : *entry) again |= ConstantFoldTerminator(&bb, true);
+      {   // blocks no branch reaches (not removeUnreachableBlocks: it also turns what follows a noreturn call, the
+          // object stage's llvm.nvvm.exit, into unreachable, which changes every validated object stage)
+        SmallPtrSet<BasicBlock *, 32> seen; SmallVector<BasicBlock *, 32> work{&entry->getEntryBlock()};
+        while (!work.empty()) { BasicBlock *bb = work.pop_back_val(); if (seen.insert(bb).second) for (BasicBlock *s : successors(bb)) work.push_back(s); }
+        SmallVector<BasicBlock *, 8> dead;
+        for (BasicBlock &bb : *entry) if (!seen.count(&bb)) dead.push_back(&bb);
+        if (!dead.empty()) { DeleteDeadBlocks(dead); again = true; }
+      }
+      for (BasicBlock &bb : *entry)
+        for (PHINode &phi : make_early_inc_range(bb.phis()))
+          if (Value *v = phi.hasConstantValue(); v && v != &phi) { phi.replaceAllUsesWith(v); phi.eraseFromParent(); again = true; }
+      for (Instruction &I : make_early_inc_range(instructions(entry)))
+        // not pointers: the buffer and push lowerings walk the GEPs and casts the arguments became
+        if (!isa<PHINode>(I) && !I.mayHaveSideEffects() && !isa<CallInst>(I) && !I.getType()->isPtrOrPtrVectorTy())
+          if (Constant *c = ConstantFoldInstruction(&I, M.getDataLayout())) { I.replaceAllUsesWith(c); I.eraseFromParent(); again = true; }
+      for (Instruction &I : make_early_inc_range(instructions(entry)))
+        if (auto *sel = dyn_cast<SelectInst>(&I))
+          if (auto *c = dyn_cast<ConstantInt>(sel->getCondition())) {
+            sel->replaceAllUsesWith(c->isZero() ? sel->getFalseValue() : sel->getTrueValue()); sel->eraseFromParent(); again = true;
+          }
     }
 
     // ---- lower air.* calls; refuse everything else that is not NVVM ----
@@ -3014,6 +3194,13 @@ static int run(int argc, const char *const *argv, Io *io) {
 
     // !glvc.bindings: one entry per GLVC type record, the global at a variable's first record
     std::vector<Metadata *> binds, ifaces;
+    // a texture, image or sampler argument the function never uses (QuartzCore's variable_blur_downsample takes a
+    // sampler and samples with a constexpr one): its handle global is gone with its uses, and there is nothing to bind
+    X.res.erase(std::remove_if(X.res.begin(), X.res.end(), [&](const Res &r) {
+      if ((r.kind != "texture" && r.kind != "image" && r.kind != "sampler") || M.getGlobalVariable(r.glob, true)) return false;
+      X.notes.push_back(r.kind + " " + std::to_string(r.slot) + " is never used: not bound");
+      return true;
+    }), X.res.end());
     for (Res &r : X.res) {
       GlobalVariable *g = M.getGlobalVariable(r.glob, true);
       if (!g) fail("legalization", "lost global " + r.glob);
@@ -3064,12 +3251,21 @@ static int run(int argc, const char *const *argv, Io *io) {
       if (ec) fail("stage", "cannot write " + glvcPath);
       os << g;
     }
+    // threadgroup memory of the function's own globals, without its [[threadgroup(n)]] arguments (Metal's
+    // staticThreadgroupMemoryLength), and the kernel's [[max_total_threads_per_threadgroup]] (0 when it has none)
+    uint64_t ownShared = 0;
+    for (const Res &r : X.res) if (r.kind == "shared" && !StringRef(r.glob).starts_with("nvmtl.tg.")) ownShared += r.bytes;
+    int64_t maxTotalThreads = 0;
+    for (unsigned i = 3; i < desc->getNumOperands(); ++i)
+      if (auto *pn = dyn_cast_or_null<MDNode>(desc->getOperand(i)); pn && has(pn, "air.max_work_group_size"))   // maxthreads.air
+        maxTotalThreads = after(pn, "air.max_work_group_size", 0);
     // ---- reflection ----
     std::string j;
     raw_string_ostream js(j);
     js << "{\"status\":\"ok\",\"entry\":\"" << jsonEsc(entryName) << "\",\"stage\":\"" << X.stage << "\",\"set\":" << X.set
        << ",\"local_size\":[" << X.local[0] << "," << X.local[1] << "," << X.local[2] << "],\"buffer_mask\":" << X.bufferMask
-       << ",\"shared_bytes\":" << X.sharedBytes << ",\"uses\":{\"barrier\":" << (X.usesBarrier ? "true" : "false")
+       << ",\"shared_bytes\":" << X.sharedBytes << ",\"own_shared_bytes\":" << ownShared
+       << ",\"max_total_threads_per_threadgroup\":" << maxTotalThreads << ",\"uses\":{\"barrier\":" << (X.usesBarrier ? "true" : "false")
        << ",\"shared\":" << (X.usesShared ? "true" : "false") << ",\"num_groups\":" << (X.usesNumGroups ? "true" : "false")
        << ",\"subgroup\":" << (X.usesSubgroup ? "true" : "false") << ",\"discard\":" << (X.usesDiscard ? "true" : "false")
        << ",\"instance\":" << (X.usesInstance ? "true" : "false") << "}";
@@ -3098,6 +3294,8 @@ static int run(int argc, const char *const *argv, Io *io) {
       io->info.stage = sk.at(X.stage);
       for (int i = 0; i < 3; ++i) io->info.local[i] = X.local[i];
       io->info.shared_bytes = X.sharedBytes;
+      io->info.own_shared_bytes = ownShared;
+      io->info.max_total_threads = maxTotalThreads;
     }
     js << ",\"notes\":[";
     for (size_t i = 0; i < X.notes.size(); ++i) js << (i ? "," : "") << "\"" << jsonEsc(X.notes[i]) << "\"";
