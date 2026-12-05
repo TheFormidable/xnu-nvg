@@ -340,3 +340,31 @@ en la auxKC (sudo de Isaac, por el coordinador), arranque K1 con `nvga=1 nvgacce
 page-off 20815/20815, cabeceras como C++, backend RM 86/86, `host_check.sh` PASS (vtables: 54–57 de `NVGAResource` y 60 de
 `NVGAVidMemory` propios, 266/267 de `NVGAccelerator`), `nvga_cache.cpp` y `nvga_surf.cpp` compilados contra
 `Kernel.framework` de MacOSX11.3.sdk sin SSE, `nvga_ctl.c` sin errores de sintaxis contra el SDK 11.3.
+
+## 10. P6: las ranuras de `NVGAResource` y `NVGAVidMemory` que quedaban rechazadas
+
+Rama `claude/nvga-p6-slots` sobre `claude/nvga-a4-fork-reuse` 391bd15 (0.5.0). Solo toca `kext/nvga_cache.cpp`,
+`nvga_cache.h`, `nvga_cache_model.h` (con su prueba) y una función nueva en `nvga_surf.cpp`; ni ABI ni núcleo ni
+backend. Cada ranura queda implementada o rechazada **por diseño**: el rechazo se cuenta en `nvga-slots` con su motivo
+en el nombre (`… refused (…)`) y ya no se anota como "sin implementar". Quién llama a cada una, leído en el SystemKC de
+25G342 (búsqueda de todas las llamadas indirectas a ese desplazamiento de la vtable y del receptor en cada una):
+
+| Ranura | Quién la llama en la familia | Qué hace NVGA |
+|---|---|---|
+| 58 `rebuildPagingBuffer` (`+0x1d0`) | `IOAccelResource2::lockForCPUAccess` (`0x14b8b58d`), justo antes de `pageoffIfNeeded(1, 1)` cuando el bit 6 de `+0xc` está a 0 | **Implementada (nada que rehacer).** El proveedor rehace ahí el búfer de paginación de GPU con el que copia. El page-off de NVGA no lo tiene: copia por su propio canal de copy engine (o BAR1), que monta el backend en cada copia. Contada. |
+| 60 `getLevelOffset` (`+0x1e0`) | Nadie en la familia (las llamadas a `+0x1e0` son `IOAccelVidMemory::init` desde `createVidMemory` y otras clases). Son del proveedor, para sus propios comandos de GPU. | **Implementada** para los planos de NVGA: un plano es una cara y un nivel, pitch-linear. Cara 0 y nivel 0 dan offset 0 y `*pitch` = bytes por fila. Cualquier otra cara o nivel, o un recurso sin plano, se rechaza con offset 0 y pitch 0. Regla pura `nvga_level_offset` en `nvga_cache_model.h`, probada en `test_cache_model`. |
+| 61 `getBackingLevelOffset` (`+0x1e8`) | Nadie en la familia (`IOAccelResource2::complete` llama a `+0x1e8` sobre el objeto de `+0xe0` de un recurso de tipo 3, no sobre el recurso). | **Implementada** igual que la 60, pero en la memoria de sistema: la de la familia (`+0x80`) cubre toda la IOSurface, así que el offset es el del plano en su descriptor (`a4_plane_offset`, anotado en la ranura 62). |
+| 62 con un plano inservible | `newResourceWithIOSurfaceDeviceCache` | **Rechazo por diseño** (ya estaba hecha la ranura): un plano fuera del descriptor, o sin tamaño, no tiene VRAM. Sin VRAM no hay caché, y por tanto tampoco grant. |
+| 63 `addToAperture`, 65 `getApertureMemoryDescriptor`, 64 `removeFromAperture` | Solo `IOAccelResource2::lock_vidmem` (`0x14b887be`): `addToAperture`, y luego `getApertureMemoryDescriptor(&offset)`, cuyo descriptor mapea en la tarea con `+0xc8` bytes. Si falla, `removeFromAperture`. A `lock_vidmem` lo llaman `lockForCPUAccess`, `allocDataBufferMemory`, `pageoffWithCPU` y `pageonWithCPU`. | **Rechazo por diseño.** La CPU lee el plano en la memoria de sistema, adonde lo baja el copy engine. Por BAR1 la CPU leyó a 9 MiB/s en la tarjeta (D-A12), y en K1 la BAR1 tiene 64 MiB, poco para dejar planos mapeados. El rechazo es la vía alternativa de la propia familia: si `lock_vidmem` no da nada (`0x14b8b3fe`), `lockForCPUAccess` sigue hacia `pageoffIfNeeded`, que llega al page-off de NVGA. `pageoffWithCPU` y `pageonWithCPU` solo corren con `accel+0xccc` puesto, y NVGA lo deja a 0. `allocDataBufferMemory` es para recursos a los que NVGA no da VRAM (fila 61 de VidMemory). La 64 se cuenta (nunca hay nada añadido). La 65 pone `*offset = 0`. |
+| VidMemory 43 `getPhysicalSegment` (`+0x158`) | `IOAccelMemory::createMappingInTaskAtAddressLength` y `IOAccelMemoryMap::getGPUVirtualAddress` (tablas de páginas de GPU de la familia). También `IOAccelResource2::getPhysicalOffset`, que llama `IOAccelSharedUserClient2::get_resource_offset` y que devuelve la dirección al proceso. | **Rechazo por diseño, con `*length = 0`.** Los espacios de direcciones de GPU de la familia no llevan trabajo de NVGA (`NVGAMemoryMap` rechaza los commits, A3m §4). La VRAM de un plano se alcanza por handle del RM (grant, export) en el espacio de quien la lee. Además, NVGA no da a un proceso la disposición física de la VRAM. |
+| VidMemory 61 `allocPhysical` de algo que no es un plano de IOSurface | `IOAccelVidMemory::init` desde `createVidMemory`, para cualquier recurso de tipo `&0x40` (`new_resource`, búferes de datos) | **Rechazo por diseño.** Nada que corra NVGA leería esa VRAM: los canales y las tablas de páginas de la familia no llevan trabajo de GPU (A3m §4), y la memoria de Metal es la de NVGMetal, por el RM. `createVidMemory` falla y `allocMemory` lo registra (no tiene alternativa en memoria de sistema: `0x14b889c3`). Si un camino de `MTLIOAccelDevice` que NVGMetal no sobrescriba pidiera VRAM a la familia, este contador lo dirá. |
+| VidMemory 62 `deallocPhysical` | `IOAccelVidMemory` | Ya implementada (el plano conserva su VRAM). |
+
+Los `NVGA_NOT_YET` que quedan en `nvga_cache.cpp` no son ranuras sin hacer. Son caminos de fallo en tiempo de ejecución
+(sin lock de la familia, copia rechazada, page-off forzado, `deviceCacheForIOSurface` rechazado) y se registran para que
+el K1 los vea.
+
+**Comprobado en la nube:** `nvga_cache.cpp` y `nvga_surf.cpp` contra `Kernel.framework` de MacOSX11.3.sdk,
+`host_check.sh` PASS y `run_host.sh` (modelo 20823/20823, con `nvga_level_offset`). **En la tarjeta:** las ranuras
+60 y 61 no tienen llamador en la familia. Las demás se ven en `nvga-slots` durante `nvga_ctl surf`, `hold` y `cpulock`
+(§9.5).
