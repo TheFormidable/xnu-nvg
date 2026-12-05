@@ -31,8 +31,14 @@ Dos entornos de arranque:
 | CUDA por PTX, ray query, `VK_KHR_ray_tracing_pipeline`, NVML propia | normal y K1 | PTX 1024/1024, regresión k1all2 rc 0 |
 | NGX: DLSS SR, DLAA, RR, FG y MFG | normal y K1 | sonda PASS; fuga del actualizador cerrada (fds 32/32/32) |
 | Latencia submit → fence en NVGRM | K1 | p90 de 10,17 a 0,037 ms |
+| NVG-MTL: NVGMetal (sync, cómputo, texturas, render, ICB, composición) | K1 | 15.º: 37/37, 20/20, 82/82 + 190/190, 231/231, 39/39, 1733/1738 |
+| NVG-ACC: copy engine de NVGAccelerator 0.5.7 | K1 | `nvga_ctl all` etapa ce PASS (14.º y 15.º) |
+| NVG-FBR: reposo y despertar de pantalla | K1 | head apagado en doze y encendido al despertar |
 
-Lo que **todavía no** funciona: escritorio acelerado (NVGAccelerator A3m sin probar en la tarjeta), MetalTest en K1,
+Nombres cortos en la documentación: NVG-RMP (NVGRM), NVG-DSP (NVGDisplay), NVG-FBR (NVGFramebuffer), NVG-ACC
+(NVGAccelerator), NVG-MTL (NVGMetal) y NVG-AIR (AIR → NVVM → S3).
+
+Lo que **todavía no** funciona: escritorio acelerado completo (WindowServer sobre NVG-ACC tras relogin, F4, pendiente del 16.º K1),
 el contexto primario de CUDA en NVGRM (`cuDevicePrimaryCtxRetain` da 304) y juegos medidos con nuestra pila.
 
 ## Estructura
