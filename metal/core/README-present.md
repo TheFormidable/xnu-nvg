@@ -27,6 +27,13 @@ NVGA lee la geometría de cada plano de la propia IOSurface: solo viajan el índ
 (`bytesPerRow × alto`). Las superficies de dos planos (NV12/'420v') van en VRAM enteras: cada textura es exactamente su
 plano (regla del fork).
 
+Flip sin copia (acordado con NVGA A5): NVGA decide en el **primer** GRANT/EXPORT de un plano si su VRAM es memoria de
+scanout (contigua, KAPI `SCANOUT`). Solo lo es si en ese momento el plano mide exactamente el modo activo de la cabeza,
+es pitch con `bytesPerRow` múltiplo de 256 y su formato es 'BGRA', 'RGBA' o 'RGhA' (el 10 bits solo con el rojo en los
+bits bajos, RGB10A2Unorm; 'l10r' es BGR10A2 y no se escanea). La memoria ya importada no se mueve, así que la textura de
+una superficie de pantalla completa se crea cuando ya tiene su tamaño final. NVGMetal no espera nada antes del flip:
+los holds los espera NVGA o la pantalla.
+
 ### Holds (v1)
 
 `nvg_present_attach` registra `nvg_present_commit` como gancho de commit del dispositivo (`NVG_EXT_PRESENT`). En cada
@@ -35,6 +42,10 @@ rastreador local): `NVGA_HOLD_OPEN` y luego `NVGA_SEL_SURF_DIRTY` con el `block`
 compleción de la cola ve el timeline terminado (despertado, no sondeo): `NVGA_HOLD_CANCEL`, que deja el plano listo.
 Un command buffer que solo lee no pregunta nada al kernel. `presentDrawable` presenta al quedar el command buffer
 *scheduled*, es decir, con los holds ya abiertos.
+
+CANCEL vale como «escritura terminada» para NVGA (A5): el plano queda listo y el flip sale en el siguiente tick. Por eso
+v1 añade al frame la latencia del hilo de compleción. v2 armará el hold (`NVGA_HOLD_ARM_FD` con el timeline) para que la
+pantalla espere al semáforo en hardware, sin CPU en el camino; con un único hold armado NVGA hace el flip enseguida.
 
 Duplicados y planos por superficie: `nvmtl_fence_hold` del fork (16 superficies por registro; la 17.ª abre otro).
 
@@ -71,7 +82,9 @@ por tipo; el frame se dibuja igual. `MOVED` en `DIRTY` marca las texturas de ese
 (necesita `-framework AppKit`). Comprueba byte a byte: `surface-read` (la GPU ve lo que escribió la CPU),
 `surface-write` (un lock ve lo que escribió la GPU), `render-clear` (paquete 2), `nv12` (dos planos) y una ventana con
 `CAMetalLayer` que presenta rojo, verde, azul y blanco (un segundo cada uno a 60 fps), lee uno de cada 30 frames y exige
-`presentedTime > 0` en al menos el 90 %. Última línea `NVGMETAL_PRESENT PASS n/n` o `FAIL`. Necesita los paquetes 1
+`presentedTime > 0` en al menos el 90 %. Antes de la ventana imprime, sin comprobar, la línea `layer-format` de cada
+formato de `CAMetalLayer` (FourCC, bpe y `bytesPerRow` de la IOSurface que da CoreAnimation) para que NVGA mapee qué
+formatos escanea sin copia. Última línea `NVGMETAL_PRESENT PASS n/n` o `FAIL`. Necesita los paquetes 1
 (texturas y blits) y 2 (render pass) fusionados; solo en una ventana GPU con NVGAccelerator (K1, tras el login).
 
 ## Pruebas de host
