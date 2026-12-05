@@ -791,8 +791,8 @@ static NVGMTLStaticSamplers *static_samplers(NVGMTLDevice *device, NVGMTLFunctio
     const char *fc = f.fcArgument.UTF8String;
     /* --link-auto: a vertex or fragment function's varyings need locations to translate; only the sampler entries of
      * the reflection are read here, so whichever locations air2nvvm picks do not matter (nvg_shader links for real) */
-    const char *argv[5] = { "--entry", f.name.UTF8String, "--link-auto" };
-    int argc = 3;
+    const char *argv[7] = { "--entry", f.name.UTF8String, "--link-auto", "--heap-index", "raw" };   /* NVGMetal's heap (as nvg_shader) */
+    int argc = 5;
     if (fc) { argv[argc++] = "--fc"; argv[argc++] = fc; }
     struct air2nvvm_out o;
     int r = air2nvvm_translate(f.air.bytes, f.air.length, argc, argv, &o);
