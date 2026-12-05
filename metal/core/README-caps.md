@@ -40,6 +40,34 @@ A validation run that needs a pending claim answered to run at all (MetalTest ga
 `NVGMETAL_PROBE_CLAIMS=FAMILY_MAC2,BC` (ids) for its own process. Probed claims answer YES only there, the log says
 "NOT validated", the driver gate still applies, and OFF claims (ASTC) are refused.
 
+For processes nobody launches by hand (WindowServer and apps in F3/F4 of a K1 validation boot), the same ids go one per
+line in `NVGMetal.bundle/Contents/Resources/probe-claims.txt`. Only a validation install puts that file in the bundle;
+the normal install never does. Every process that opens the device logs `caps: probe ... NOT validated
+(Resources/probe-claims.txt)`. This is how F3/F4 can run before Mac2 is validated without the normal answer being YES.
+
+## Validation on the RTX: what each claim needs (first GPU window)
+
+Every run is on the RTX 5050 with NVGMetal (never the fork's plugin), 0 Xid, WindowServer unchanged. After each probe,
+`/usr/bin/log show --last 5m --predicate 'eventMessage CONTAINS "NVGMetal: caps"'` must show the device's answers (all NO
+in a normal run). The `evidence` written in the table names the run (boot, probe, output folder, PASS line).
+
+| Claim | Runs that must PASS | Ready for the 1st window? |
+|---|---|---|
+| FAMILY_COMMON1 | `nvgmetal_compute`, `nvgmetal_render`, `nvgmetal_textures` (without `bc`), `nvgmetal_sync`, `nvgmetal_present`; then MetalTest `tests` with `NVGMETAL_PROBE_CLAIMS=FAMILY_COMMON1`, no failure caused by NVGMetal | yes |
+| BC | `nvgmetal_textures` section `bc` (BC1, BC7) + MetalTest `formats` with the 15 BC formats sampled and filtered | yes |
+| ARGBUF_TIER2 | `nvgmetal_args --tier2` (section `tier2`) + MetalTest `argument_buffer_texture_sampler` | yes |
+| FAMILY_COMMON2 | Common1 + `nvgmetal_args` section `indirect` (indirect dispatch) + indirect draws (`nvgmetal_caps` section `indirect-draw`) + MetalTest `tests` with the probe | yes, with `nvgmetal_caps` |
+| SAMPLES_2/4/8 | `nvgmetal_caps` section `msaa` (render at N samples, resolve, compare with the CPU) + MetalTest `msaa` | yes, with `nvgmetal_caps` |
+| RW_TEXTURE_TIER1 | `nvgmetal_caps` section `rw1` (read_write R32Float/R32Uint/R32Sint in compute and fragment) + MetalTest `read_write_texture` | yes, with `nvgmetal_caps` |
+| RW_TEXTURE_TIER2 | Tier 1 + `nvgmetal_caps` section `rw2` (RGBA8Unorm, RGBA16Float, RGBA32Float, RGBA32Uint ... read_write) | yes, with `nvgmetal_caps` |
+| FAMILY_COMMON3 | Common2 + indirect command buffers (Apple's family tables of 2019-2022 put them in Common3: to confirm) | **no**: package 5 refuses ICBs today |
+| FAMILY_MAC2 | Common3 + BC + MetalTest `tests` with the probe set | **no** until Common3 |
+| FAMILY_METAL3 | Mac2 + mesh shaders (needs VK_EXT_mesh_shader enabled in nvg_device) | no |
+
+So after the first window Common1, Common2, BC, Tier 2 argument buffers, MSAA and read-write textures can be ON; Mac2
+waits for indirect command buffers. Until then F3/F4 validation boots use `probe-claims.txt` with
+`FAMILY_COMMON1 FAMILY_COMMON2 FAMILY_COMMON3 BC FAMILY_MAC2`, logged as not validated.
+
 ## Tests
 
 `metal/core/test_pkg_caps.sh` (run by `test_core.sh` and the CI): generator in sync, table rules, the frontal lint
