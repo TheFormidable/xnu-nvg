@@ -146,6 +146,11 @@ lleva SSE).
 arrancar: después de armar hace falta cerrar sesión y volver a entrar [P]. Al parar (`stop`), NVGA pide un flip a home
 (el buffer propio de NVGFB), espera ≤100 ms, desmonta el work loop y, tras `a4_stop`, hace forget y libera lo que quede.
 
+**Armado persistente (P8).** `sudo nvga_ctl present on|off` arma o desarma y lo deja así: el armado es estado del
+kernel y no depende del proceso que lo pidió; solo `off` o `present_stop` lo quitan. `nvga_ctl flip` no desarma lo que
+encontró armado. ioreg: `armed`, `armed-by` ("nombre (pid n)" del último cambio, "stop (kernel)" tras parar), `arms`,
+`disarms`.
+
 ## 8. Claves de ioreg
 
 `nvga-present` (diccionario, cada ≥500 ms): `bind-status`, `head-ok`, `pitch-align`, `formats`, `pool-made`,
@@ -198,6 +203,8 @@ instalación en el auxKC solo con sudo de Isaac, a través del coordinador.
 4. `ioreg -l | grep -A3 nvga-present` (sin sudo): `bind-status` 0 y `head-ok`;
 5. `sudo nvga_ctl flip` (Isaac): PASS y el cuadro alternando sin cortes; guardar la salida y `ioreg` antes y después;
 6. si 5 pasa: `sudo nvga_ctl flip 2000` para medir pérdidas a lo largo;
-7. opcional: armar, cerrar sesión, entrar, y mirar `pipe-transactions` (si WindowServer usa el pipe).
+7. WindowServer por el pipe (F4): `sudo nvga_ctl present on`, comprobar `armed-by` en ioreg, cerrar sesión y volver a
+   entrar, y mirar `pipe-transactions` y `nvgfb-flips` (si WindowServer usa NVGADisplayPipe); `sudo nvga_ctl present off`
+   y otro cierre de sesión lo devuelven.
 
 Nota: el mensaje de un commit anterior decía "156/156" para el núcleo; era una errata, el núcleo da 160/160.
