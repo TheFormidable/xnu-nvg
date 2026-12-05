@@ -52,6 +52,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -2606,8 +2607,12 @@ static int run(int argc, const char *const *argv, Io *io) {
           if (auto *vm = dyn_cast_or_null<ValueAsMetadata>(op.get()))
             if (auto *f = dyn_cast<Function>(vm->getValue()->stripPointerCasts()); f && !is_contained(ctorFns, f)) ctorFns.push_back(f);
     if (!ctorFns.empty()) {
-      {
-        for (Function *f : ctorFns) {
+      // an initializer may read a global another one writes (VideoToolbox's VTMetalTransferSessionShaders reads
+      // _FC_src0CVFourCC, which another initializer fills): one that cannot finish yet waits for the others, and
+      // only a round in which none finishes is an error (the first one's)
+      for (std::vector<Function *> todo = ctorFns; !todo.empty();) {
+        std::vector<Function *> later; std::optional<Fail> first;
+        for (Function *f : todo) try {
           // run the initializer: the function constants are constants by now, so every branch and every stored value
           // is one (QuartzCore's ogl_metal_uber derives its feature flags over several blocks); each global it stores
           // then holds that value from the start
@@ -2707,7 +2712,9 @@ static int run(int argc, const char *const *argv, Io *io) {
                   if (auto *g = dyn_cast<GlobalVariable>(getUnderlyingObject(pc)); g && mem.count(g))
                     if (Constant *c = ConstantFoldLoadFromConstPtr(pc, li->getType(), DL)) { li->replaceAllUsesWith(c); li->eraseFromParent(); }
           for (auto &[g, c] : mem) g->removeDeadConstantUsers();
-        }
+        } catch (Fail &e) { later.push_back(f); if (!first) first = e; }
+        if (later.size() == todo.size()) throw *first;
+        todo = later;
       }
       if (ctors) ctors->eraseFromParent();
       if (staticInit) staticInit->eraseFromParent();
