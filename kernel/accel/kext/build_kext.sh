@@ -58,7 +58,7 @@ rm -rf "$O/obj"; mkdir -p "$O/obj"
 for c in nvga_fam_pixconv nvga_fam_geom nvga_fam_rmc; do
   "${KCC[@]}" -std=gnu11 "${INC[@]}" -c "$X/$c.c" -o "$O/obj/$c.o" >> "$LOG" 2>&1 || die "$c.c (build.log)"
 done
-for c in nvga_fam_evm nvga_fam_ctx; do
+for c in nvga_fam_evm nvga_fam_ctx nvga_fam_rmc_kext; do
   "${CXX[@]}" -c "$X/$c.cpp" -o "$O/obj/$c.o" >> "$LOG" 2>&1 || die "$c.cpp (build.log)"
 done
 cat > "$O/kmod_info.c" <<EOC

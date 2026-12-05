@@ -4,7 +4,7 @@
 // NVGA A8: the family objects and entry points the clean-room pieces add, for NVGAccelerator.cpp and nvga_gate.cpp.
 // Plain types only, as NVGAccelerator.h: the host check compiles this header without IOKit.
 //   - the GL, CL and video contexts the accelerator's factories make instead of NULL (nvga_fam_ctx.cpp, spec 03 §8);
-//   - RM clients opened through the accelerator under its carriers (nvga_fam_rmc.cpp over nvga_fam_rmc.c, spec 02).
+//   - RM clients opened through the accelerator under its carriers (nvga_fam_rmc_kext.cpp over nvga_fam_rmc.c, spec 02).
 // NVGAEventMachine's slots 66-68 (spec 03 §4) are in nvga_fam_evm.cpp; the class is NVGAccelerator.h's.
 #pragma once
 #include "nvga_env.h"
@@ -41,7 +41,7 @@ public:
     "NVGAGLContext=IOAccelGLContext2 NVGACLContext=IOAccelCLContext2 NVGAVideoContext=IOAccelVideoContext2"
 
 namespace nvgak {
-// nvga_fam_rmc.cpp (spec 02). Whether newUserClient's `type` is an RMT one (NVGA_UC_RMT_CTL, NVGA_UC_RMT_GPU and the
+// nvga_fam_rmc_kext.cpp (spec 02). Whether newUserClient's `type` is an RMT one (NVGA_UC_RMT_CTL, NVGA_UC_RMT_GPU and the
 // rest of their block, nvga_fam_rmc.h); NVGA's other own types stay nvga_surf.cpp's new_client.
 bool rmc_type(unsigned int type);
 // An RMT client for `owner`, made by NVGRM and attached under one of the accelerator's carriers: spec 02 §2's IOReturn.
