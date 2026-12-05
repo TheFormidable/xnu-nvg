@@ -80,8 +80,8 @@ Pendiente de shaders, sin nada que ver con imageblocks:
 2. F3: `nvgmetal_present` PASS en tarjeta (apps con `CAMetalLayer` compuestas por WindowServer por CPU).
 3. A5: `sudo nvga_ctl flip` PASS (NVGA-A5 §11).
 4. A6: `nvga_ctl publish` PASS con NVGMetal publicado.
-5. **Armado persistente de la pantalla de NVGA [P, pedido a NVGA; lo hace el hilo de flips (P8)]:** hoy solo `nvga_ctl flip` arma `nvga-present` y lo
-   desarma al acabar. F4 necesita armarlo y dejarlo armado antes de cerrar sesión (`nvga_ctl present on|off`).
+5. Armado persistente de la pantalla de NVGA: `sudo nvga_ctl present on|off` (NVGA 0c3144d, PR #74; ioreg `nvga-present`
+   da `armed`, `armed-by`, `arms`, `disarms`; solo `off` o la parada del kext lo quitan). Paso F4 en NVGA-A5 §11.
 6. NVGMetal instalado en `/Library/GPUBundles/NVGMetal.bundle` (hilo "Instalar NVGMetal en GPUBundles").
 
 ## 4. Secuencia K1 de F4 (la ejecuta el coordinador; sudo solo Isaac)
@@ -89,7 +89,7 @@ Pendiente de shaders, sin nada que ver con imageblocks:
 Arranque K1 desde el stick con `nvga=1 nvgaccel=1 nvgfb=1` y `-v`. El arranque normal no se toca.
 
 1. Antes del login, por SSH: `nvga_ctl publish` y `ioreg -r -c NVGAccelerator -l | grep -E 'nvga-|Metal|IOGL'` (guardar).
-2. Login. `sudo nvga_ctl metal on`; armado persistente de la pantalla (§3.5); `nvga_ctl publish` → PASS en 3.
+2. Login. `sudo nvga_ctl metal on` y `sudo nvga_ctl present on`; `nvga_ctl publish` → PASS en 3; `nvga-present` con `armed`.
 3. Cerrar sesión y volver a entrar (WindowServer lee el plugin y `IOAccelDisplayPipeCapabilities` al arrancar).
 4. Usar el escritorio 2 minutos: mover ventanas, abrir el Dock y una ventana con blur (Centro de control).
 5. Recoger, sin tocar WindowServer:
@@ -100,7 +100,7 @@ Arranque K1 desde el stick con `nvga=1 nvgaccel=1 nvgfb=1` y `-v`. El arranque n
    - `ioreg -r -c NVGAccelerator -l` (`nvga-present`: `pipe-transactions`, `swap-presented`, `flip-waits`,
      `flip-not-scanout`, `pool-misses`; `nvga-holds-refused-compositor` en el acelerador);
    - PID de WindowServer antes y después (`pgrep WindowServer`) y Xid del kernel.
-6. Salida: `sudo nvga_ctl metal off`, desarmar, cerrar sesión. Si WindowServer cae en bucle, reiniciar al disco normal.
+6. Salida: `sudo nvga_ctl metal off`, `sudo nvga_ctl present off`, cerrar sesión. Si WindowServer cae en bucle, reiniciar al disco normal.
 
 **PASS de F4:** WindowServer con el mismo PID desde el paso 3, escritorio visible y fluido, `pipe-transactions` y
 `swap-presented` creciendo, `flip-not-scanout` = 0 con el búfer del modo, 0 Xid, ningún rechazo de NVGMetal en
