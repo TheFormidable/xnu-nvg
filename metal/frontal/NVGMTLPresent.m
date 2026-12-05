@@ -1,9 +1,226 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* NVGMetal frontal, package "presentación": IOSurface-backed textures, drawables and presentDrawable (with NVGAccelerator's surfaces and holds).
- * This file belongs to that package (NVGMTLInternal.h). What is here now is what M3 answered before the package began:
- * refusals that fail visibly and capability answers that promise nothing. */
+/* NVGMetal frontal, package "presentación": IOSurface-backed textures, drawables and presentDrawable, with
+ * NVGAccelerator's surfaces and write holds (nvg-core: metal/core/nvg_present.h). This file belongs to that package
+ * (NVGMTLInternal.h).
+ *
+ *  - newTextureWithDescriptor:iosurface:plane: (also how CAMetalLayer makes its drawables' textures: MetalTest's census,
+ *    doc 10 §3) places the texture on the plane's own video memory: the runtime's surface token, granted by
+ *    NVGAccelerator (NGI nvg_runtime_surface), imported as OPAQUE_FD. A plane that cannot be placed exactly is refused
+ *    with the reason (nil + NSError); there is no private image and no copy behind the app's back.
+ *  - The kernel side of the holds (NVGA_SEL_HOLD, NVGA_SEL_SURF_DIRTY, NVGA_SEL_SURF_STATE) goes through this process's
+ *    own NVGA_UC_CONTROL connection on the NVGAccelerator service, opened on first use and kept for the process (closing
+ *    it would revoke the task's grants).
+ *  - presentDrawable: Metal's rule: the drawable is presented once the command buffer is scheduled, so after its holds
+ *    were opened (nvg_present_commit, before the submission). atTime / afterMinimumDuration ask the drawable the same. */
 #import "NVGMTLInternal.h"
+#import <IOKit/IOKitLib.h>
+#import <IOSurface/IOSurfaceRef.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
+#include <errno.h>
+#include <pthread.h>
+#include "nvg_present.h"
+#include "nvg_api.h"
+#if __has_include("NVGMTLTextures.h")
+#import "NVGMTLTextures.h"
+#define NVGMTL_HAVE_TEXTURES 1
+#endif
+
+/* ==== the kernel side (struct nvg_present_kernel) ===================================================================== */
+struct present_kernel {
+    nvg_surface_entry rt;              /* the runtime's surface token */
+    pthread_mutex_t mu;
+    io_connect_t nvga;                 /* NVGA_UC_CONTROL, opened on first use */
+    int tried;
+};
+
+static io_connect_t nvga_conn(struct present_kernel *k)
+{
+    pthread_mutex_lock(&k->mu);
+    if (!k->tried) {
+        k->tried = 1;
+        io_service_t s = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
+        kern_return_t kr = s ? IOServiceOpen(s, mach_task_self(), NVGA_UC_CONTROL, &k->nvga) : KERN_FAILURE;
+        if (s) IOObjectRelease(s);
+        if (kr != KERN_SUCCESS) { k->nvga = 0; NVGMTLLog("presentation: no NVGA_UC_CONTROL on NVGAccelerator (0x%x)", kr); }
+    }
+    io_connect_t c = k->nvga;
+    pthread_mutex_unlock(&k->mu);
+    return c;
+}
+static int nvga_call(struct present_kernel *k, uint32_t sel, void *rec, size_t size)
+{
+    io_connect_t c = nvga_conn(k);
+    if (!c) return ENODEV;
+    size_t n = size;
+    kern_return_t kr = IOConnectCallStructMethod(c, sel, rec, size, rec, &n);
+    if (kr != KERN_SUCCESS || n != size) { NVGMTLLog("presentation: NVGA selector %u failed (0x%x)", sel, kr); return EIO; }
+    return 0;
+}
+static int k_vram_fd(void *ctx, uint32_t surface, uint32_t plane, uint64_t bytes, uint64_t alloc, uint32_t type, int *fd)
+{
+    (void)alloc; (void)type;   /* the grant decides the memory; the import sizes it from the image's requirements */
+    struct present_kernel *k = ctx;
+    *fd = k->rt.vram_fd(surface, plane, bytes);
+    if (*fd >= 0) return 0;
+    const int e = k->rt.error();
+    return e > 0 ? e : EIO;
+}
+static void k_vram_close(void *ctx, int fd) { ((struct present_kernel *)ctx)->rt.vram_close(fd); }
+static int k_state(void *ctx, struct nvga_surf_state *s) { return nvga_call(ctx, NVGA_SEL_SURF_STATE, s, sizeof *s); }
+static int k_dirty(void *ctx, struct nvga_surf_share *r) { return nvga_call(ctx, NVGA_SEL_SURF_DIRTY, r, sizeof *r); }
+static int k_hold(void *ctx, struct nvga_hold_req *r) { return nvga_call(ctx, NVGA_SEL_HOLD, r, sizeof *r); }
+static void k_log(void *ctx, const char *line) { (void)ctx; NVGMTLLog("presentation: %s", line); }
+
+/* one per device, kept with it (associated object), attached to nvg-core on the first IOSurface texture */
+@interface NVGMTLPresentKernel : NSObject
+@property (nonatomic, readonly) struct present_kernel *k;
+@end
+@implementation NVGMTLPresentKernel { struct present_kernel _k; }
+- (instancetype)init { if ((self = [super init])) pthread_mutex_init(&_k.mu, NULL); return self; }
+- (struct present_kernel *)k { return &_k; }
+- (void)dealloc { if (_k.nvga) IOServiceClose(_k.nvga); pthread_mutex_destroy(&_k.mu); }
+@end
+
+static const void *kPresentKey = &kPresentKey;
+
+/* the device's runtime (nvg_runtime *): NVGMTLDevice's `runtime` (the integrator's), asked by name so this file
+ * builds before it exists */
+static void *device_runtime(NVGMTLDevice *d)
+{
+    SEL s = sel_registerName("runtime");
+    return [d respondsToSelector:s] ? ((void *(*)(id, SEL))objc_msgSend)(d, s) : NULL;
+}
+
+/* 0, or -1 with the reason */
+static int attach(NVGMTLDevice *d, char *why, size_t n)
+{
+    @synchronized(d) {
+        NVGMTLPresentKernel *pk = objc_getAssociatedObject(d, kPresentKey);
+        if (pk) return 0;
+        void *rt = device_runtime(d);
+        if (!rt) { snprintf(why, n, "the device does not give its runtime (NVGMTLDevice.runtime)"); return -1; }
+        pk = [NVGMTLPresentKernel new];
+        nvg_surface_entry *e = &pk.k->rt;
+        e->h = (nvg_header){ NVG_STRUCT_SURFACE_ENTRY, sizeof *e };
+        nvg_result r = nvg_runtime_surface(rt, e);
+        if (r) { snprintf(why, n, "the runtime has no IOSurface entry points (%d): %s", r, nvg_runtime_error(rt)); return -1; }
+        struct nvg_present_kernel k = { pk.k, k_vram_fd, k_vram_close, k_state, k_dirty, k_hold, k_log };
+        if (nvg_present_attach(d.core, &k)) { snprintf(why, n, "nvg-core refused the presentation kernel side"); return -1; }
+        objc_setAssociatedObject(d, kPresentKey, pk, OBJC_ASSOCIATION_RETAIN);
+    }
+    return 0;
+}
+
+/* MTLTextureDescriptor -> nvg_texture_desc (the fields nvg_present checks; the textures package reads the rest) */
+static struct nvg_texture_desc tex_desc(MTLTextureDescriptor *t)
+{
+    struct nvg_texture_desc d = { 0 };
+    d.type = (uint32_t)t.textureType; d.pixel_format = (uint32_t)t.pixelFormat;
+    d.width = (uint32_t)t.width; d.height = (uint32_t)t.height; d.depth = (uint32_t)t.depth;
+    d.mip_levels = (uint32_t)t.mipmapLevelCount; d.array_length = (uint32_t)t.arrayLength; d.sample_count = (uint32_t)t.sampleCount;
+    d.usage = (uint32_t)t.usage; d.storage = (uint32_t)t.storageMode;
+    const MTLTextureSwizzleChannels s = t.swizzle;
+    d.swizzle = (uint32_t)s.red | (uint32_t)s.green << 8 | (uint32_t)s.blue << 16 | (uint32_t)s.alpha << 24;
+    if (d.swizzle == (MTLTextureSwizzleRed | MTLTextureSwizzleGreen << 8 | MTLTextureSwizzleBlue << 16 | (uint32_t)MTLTextureSwizzleAlpha << 24))
+        d.swizzle = 0;
+    return d;
+}
+
+/* the plane as IOSurface's getters describe it */
+static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
+{
+    struct nvg_surface_plane p = { 0 };
+    const size_t planes = IOSurfaceGetPlaneCount(s);
+    p.surface = IOSurfaceGetID(s); p.plane = (uint32_t)plane; p.planes = (uint32_t)planes;
+    p.alloc = IOSurfaceGetAllocSize(s);
+    const uintptr_t base = (uintptr_t)IOSurfaceGetBaseAddress(s);
+    if (!planes) {
+        p.width = (uint32_t)IOSurfaceGetWidth(s); p.height = (uint32_t)IOSurfaceGetHeight(s);
+        p.bytes_per_row = (uint32_t)IOSurfaceGetBytesPerRow(s); p.bytes_per_element = (uint32_t)IOSurfaceGetBytesPerElement(s);
+        p.element_w = (uint32_t)IOSurfaceGetElementWidth(s); p.element_h = (uint32_t)IOSurfaceGetElementHeight(s);
+        p.offset = 0;
+        return p;
+    }
+    const size_t i = plane < planes ? plane : 0, o = planes == 2 ? 1 - i : i;
+    p.width = (uint32_t)IOSurfaceGetWidthOfPlane(s, i); p.height = (uint32_t)IOSurfaceGetHeightOfPlane(s, i);
+    p.bytes_per_row = (uint32_t)IOSurfaceGetBytesPerRowOfPlane(s, i);
+    p.bytes_per_element = (uint32_t)IOSurfaceGetBytesPerElementOfPlane(s, i);
+    p.element_w = (uint32_t)IOSurfaceGetElementWidthOfPlane(s, i); p.element_h = (uint32_t)IOSurfaceGetElementHeightOfPlane(s, i);
+    const uintptr_t pb = (uintptr_t)IOSurfaceGetBaseAddressOfPlane(s, i), ob = (uintptr_t)IOSurfaceGetBaseAddressOfPlane(s, o);
+    p.offset = (base && pb >= base) ? pb - base : UINT64_MAX;
+    p.other_width = (uint32_t)IOSurfaceGetWidthOfPlane(s, o); p.other_height = (uint32_t)IOSurfaceGetHeightOfPlane(s, o);
+    p.other_bytes_per_row = (uint32_t)IOSurfaceGetBytesPerRowOfPlane(s, o);
+    p.other_bytes_per_element = (uint32_t)IOSurfaceGetBytesPerElementOfPlane(s, o);
+    p.other_offset = (base && ob >= base) ? ob - base : UINT64_MAX;
+    return p;
+}
+
+#ifdef NVGMTL_HAVE_TEXTURES
+/* A texture over an IOSurface plane: the textures package's texture whose memory is the plane's video memory. */
+@interface NVGMTLSurfaceTexture : NVGMTLTexture
+- (instancetype)initWithDevice:(NVGMTLDevice *)device surface:(struct nvg_surface_texture *)st descriptor:(MTLTextureDescriptor *)desc
+                     iosurface:(IOSurfaceRef)surface plane:(NSUInteger)plane;
+@end
+@implementation NVGMTLSurfaceTexture {
+    NVGMTLDevice *_dev;
+    struct nvg_surface_texture *_st;
+    IOSurfaceRef _surface;
+    NSUInteger _plane;
+}
+- (instancetype)initWithDevice:(NVGMTLDevice *)device surface:(struct nvg_surface_texture *)st descriptor:(MTLTextureDescriptor *)desc
+                     iosurface:(IOSurfaceRef)surface plane:(NSUInteger)plane
+{
+    if (!(self = [super initWithDevice:device texture:st->tex descriptor:desc])) return nil;
+    _dev = device; _st = st; _surface = (IOSurfaceRef)CFRetain(surface); _plane = plane;
+    return self;
+}
+- (IOSurfaceRef)iosurface { return _surface; }
+- (NSUInteger)iosurfacePlane { return _plane; }
+/* the textures package calls this from its dealloc instead of nvg_texture_destroy: the texture and the imported memory
+ * go together, the memory after the image */
+- (void)destroyCore { nvg_present_texture_destroy(_dev.core, _st); _st = NULL; }
+- (void)dealloc { if (_surface) CFRelease(_surface); }
+@end
+#endif
+
+@implementation NVGMTLDevice (Present)
+- (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)desc iosurface:(IOSurfaceRef)surface plane:(NSUInteger)plane
+{
+    char why[320];
+    if (!desc || !surface) { NVGMTLLog("newTextureWithDescriptor:iosurface:plane: without a descriptor or a surface"); return nil; }
+#ifndef NVGMTL_HAVE_TEXTURES
+    (void)plane;
+    NVGMTLError(MTLCommandBufferErrorNotPermitted, @"IOSurface textures: the textures package is not in this build");
+    return nil;
+#else
+    if (attach(self, why, sizeof why)) { NVGMTLError(MTLCommandBufferErrorNotPermitted, @"IOSurface %u: %s", IOSurfaceGetID(surface), why); return nil; }
+    const struct nvg_texture_desc d = tex_desc(desc);
+    const struct nvg_surface_plane p = surface_plane(surface, plane);
+    struct nvg_surface_texture *st = NULL;
+    int r = nvg_present_texture_create(self.core, &d, &p, &st, why, sizeof why);
+    if (r || !st) { NVGMTLError(MTLCommandBufferErrorNotPermitted, @"IOSurface %u plane %lu: %s", p.surface, (unsigned long)plane, why); return nil; }
+    NVGMTLSurfaceTexture *t = [[NVGMTLSurfaceTexture alloc] initWithDevice:self surface:st descriptor:desc iosurface:surface plane:plane];
+    if (!t) nvg_present_texture_destroy(self.core, st);
+    return t;
+#endif
+}
+@end
 
 @implementation NVGMTLCommandBuffer (Present)
-- (void)presentDrawable:(id<MTLDrawable>)d { (void)d; [self failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"presentation is not supported yet (F3)")]; }
+- (void)presentDrawable:(id<MTLDrawable>)drawable
+{
+    if (!drawable) return;
+    [self addScheduledHandler:^(id<MTLCommandBuffer> cb) { (void)cb; [drawable present]; }];
+}
+- (void)presentDrawable:(id<MTLDrawable>)drawable atTime:(CFTimeInterval)t
+{
+    if (!drawable) return;
+    [self addScheduledHandler:^(id<MTLCommandBuffer> cb) { (void)cb; [drawable presentAtTime:t]; }];
+}
+- (void)presentDrawable:(id<MTLDrawable>)drawable afterMinimumDuration:(CFTimeInterval)duration
+{
+    if (!drawable) return;
+    [self addScheduledHandler:^(id<MTLCommandBuffer> cb) { (void)cb; [drawable presentAfterMinimumDuration:duration]; }];
+}
 @end
