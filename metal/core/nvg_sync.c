@@ -518,6 +518,17 @@ int nvg_cmd_resolve_counters(struct nvg_cmd *c, struct nvg_counter_buffer *b, ui
     if (nvg_cmd_point(c, &u, 1)) return -1;
     c->d->vk.CmdFillBuffer(nvg_cb_vk(c->cb), dst->buffer, offset, (uint64_t)count * 8, 0xffffffffu);
     if (nvg_cmd_point(c, &u, 1)) return -1;      /* the second write of the same range: the tracker's WAW barrier */
+    /* the copy sees a sample as available only after its timestamp write executed: an execution dependency from every
+     * earlier command (the writes' stages) to the copy. Without it the GPU copies before the writes land and every
+     * sample stays MTLCounterErrorValue (seen on the RTX 5050, 13th K1; lavapipe runs in order and hid it). */
+    int any = 0;
+    for (uint32_t i = 0; i < count && !any; i++) any = atomic_load(&b->reset[first + i]) != 0;
+    if (any) {
+        VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0,
+                                VK_PIPELINE_STAGE_2_COPY_BIT, 0 };
+        VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &mb, 0, NULL, 0, NULL };
+        c->d->qf.CmdPipelineBarrier2(nvg_cb_vk(c->cb), &di);
+    }
     for (uint32_t i = 0; i < count;) {           /* runs of slots that were ever reset (others were never sampled) */
         if (!atomic_load(&b->reset[first + i])) { i++; continue; }
         uint32_t j = i;
