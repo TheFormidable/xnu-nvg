@@ -161,4 +161,18 @@ static inline int nvga_po_cpu_may_have_written(uint64_t seen, int seen_valid, ui
     return !seen_valid || seen != now;
 }
 
+/* P6: getLevelOffset (slot 60) and getBackingLevelOffset (61) of a plane NVGA owns. A plane is one face and one
+ * level, pitch-linear: face 0, level 0 starts at 0 in the video memory and at sys_off in the IOSurface's memory, with
+ * bpr bytes per row. Anything else, or no plane (bound 0), is refused: offset 0, *pitch 0. ok says which. */
+static inline uint64_t nvga_level_offset(int bound, uint64_t bpr, uint64_t sys_off, unsigned face, unsigned level,
+                                         int backing, int32_t *pitch, int *ok)
+{
+    const int good = bound && bpr && bpr <= 0x7fffffffull && face == 0 && level == 0;
+    if (pitch)
+        *pitch = good ? (int32_t) bpr : 0;
+    if (ok)
+        *ok = good;
+    return good && backing ? sys_off : 0;
+}
+
 #endif

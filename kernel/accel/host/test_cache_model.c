@@ -225,9 +225,25 @@ static void words(void)
     CHECK(nvga_po_cpu_may_have_written(0x500000004ull, 1, 0x600000004ull));
 }
 
+/* P6: the level offsets of a plane NVGA owns */
+static void levels(void)
+{
+    int32_t pitch = -1;
+    int ok = -1;
+    CHECK(nvga_level_offset(1, 7680, 0x40000, 0, 0, 0, &pitch, &ok) == 0 && pitch == 7680 && ok == 1);
+    CHECK(nvga_level_offset(1, 7680, 0x40000, 0, 0, 1, &pitch, &ok) == 0x40000 && pitch == 7680 && ok == 1);
+    CHECK(nvga_level_offset(1, 7680, 0x40000, 1, 0, 1, &pitch, &ok) == 0 && pitch == 0 && ok == 0);   /* face 1 */
+    CHECK(nvga_level_offset(1, 7680, 0x40000, 0, 1, 0, &pitch, &ok) == 0 && pitch == 0 && ok == 0);   /* level 1 */
+    CHECK(nvga_level_offset(0, 7680, 0x40000, 0, 0, 1, &pitch, &ok) == 0 && pitch == 0 && ok == 0);   /* unbound */
+    CHECK(nvga_level_offset(1, 0, 0, 0, 0, 0, &pitch, &ok) == 0 && pitch == 0 && ok == 0);            /* no pitch */
+    CHECK(nvga_level_offset(1, 0x80000000ull, 0, 0, 0, 0, &pitch, &ok) == 0 && pitch == 0 && ok == 0);   /* > int */
+    CHECK(nvga_level_offset(1, 64, 0, 0, 0, 0, 0, 0) == 0);                                           /* NULL outs */
+}
+
 int main(void)
 {
     paths();
+    levels();
     rechecks();
     words();
     printf("test_cache_model: %d/%d\n", checks - failures, checks);
