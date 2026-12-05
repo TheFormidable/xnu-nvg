@@ -9,6 +9,9 @@ FLAGS="-std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wno-sign-conversion -Werr
 SAN="-fsanitize=address,undefined -fno-sanitize-recover=all"
 $CC $FLAGS $SAN -I "$A/include" -I "$A/src" "$A/src/nvga_core.c" "$A/host/test_nvga_core.c" -o "$O/test_nvga_core"
 "$O/test_nvga_core"
+# A5: the display side over the core (kext/nvga_present_core.c): formats, scan-out memory, free order, semaphore imports
+$CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/kext" "$A/src/nvga_core.c" "$A/kext/nvga_present_core.c" "$A/host/test_nvga_present.c" -o "$O/test_nvga_present"
+"$O/test_nvga_present"
 # A4: the user client selector counter of the kext (kext/nvga_selstat.h), with threads
 $CC $FLAGS $SAN -pthread -I "$A/kext" "$A/host/test_nvga_selstat.c" -o "$O/test_nvga_selstat"
 "$O/test_nvga_selstat"
