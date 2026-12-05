@@ -13,6 +13,9 @@ FLAGS="-std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wno-sign-conversion -Werr
 SAN="-fsanitize=address,undefined -fno-sanitize-recover=all"
 $CC $FLAGS $SAN -I "$A/include" -I "$A/src" "$A/src/nvga_core.c" "$A/host/test_nvga_core.c" -o "$O/test_nvga_core"
 "$O/test_nvga_core"
+# P5: the family's events over the writers' semaphores (kext/nvga_event_core.c): mirrors, pairs, wrap, abandon, unbind
+$CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_event_core.c" "$A/host/test_nvga_event.c" -o "$O/test_nvga_event"
+"$O/test_nvga_event"
 # A5: the display side over the core (kext/nvga_present_core.c): formats, scan-out memory, free order, semaphore imports
 $CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/kext" "$A/src/nvga_core.c" "$A/kext/nvga_present_core.c" "$A/host/test_nvga_present.c" -o "$O/test_nvga_present"
 "$O/test_nvga_present"
