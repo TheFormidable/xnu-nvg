@@ -9,6 +9,11 @@
 #include "nvg_shader.h"
 
 /* ==== buffers ====================================================================================================== */
+/* one compilation at a time per process: nvg_shader and nvg_s3_ctx are shared by compute and render pipelines */
+static pthread_mutex_t compile_mu = PTHREAD_MUTEX_INITIALIZER;
+void NVGMTLCompileLock(void) { pthread_mutex_lock(&compile_mu); }
+void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
+
 @implementation NVGMTLBuffer {
     NVGMTLDevice *_device;
     struct nvg_buffer *_b;
@@ -241,10 +246,9 @@ static VkResult build_variant(void *ctx, VkPipelineLayout layout, const uint32_t
                                        layout, VK_NULL_HANDLE, 0 };
     char *err = NULL;
     /* one compile at a time per process: the compiler and the S3 key cache are shared by every pipeline */
-    static pthread_mutex_t compile_mu = PTHREAD_MUTEX_INITIALIZER;
-    pthread_mutex_lock(&compile_mu);
+    NVGMTLCompileLock();
     VkResult r = nvg_shader_compute_pipeline(k->shader, k->s3, &ci, &k->layout_id, &fn, out, &err);
-    pthread_mutex_unlock(&compile_mu);
+    NVGMTLCompileUnlock();
     if (r) {
         snprintf(k->error, sizeof k->error, "%s (%ux%ux%u): %s", k->entry, local[0], local[1], local[2], err ? err : "no reason");
         NVGMTLLog("kernel %s", k->error);
