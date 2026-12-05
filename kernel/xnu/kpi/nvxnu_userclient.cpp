@@ -45,12 +45,24 @@ bool XnuNvgRMT::initWithTask(task_t owningTask, void *securityID, UInt32 type, O
     return true;
 }
 
-/* Linux's open: /dev/nvidiactl and /dev/nvidiaN are world-accessible (0666), so no entitlement is asked here. */
+void XnuNvgRMT::setCreator(XnuNvgRM *rm)
+{
+    if (rm == nullptr || creator != nullptr)
+        return;
+    rm->retain();
+    creator = rm;
+}
+
+/* Linux's open: /dev/nvidiactl and /dev/nvidiaN are world-accessible (0666), so no entitlement is asked here.
+ * The direct open has XnuNvgRM as provider. A client made by "nvgRmNewClient" (NVGA A8 §8.1) has NVGAccelerator's
+ * carrier as provider and uses the XnuNvgRM that made it, which must still be active; everything after is the same. */
 bool XnuNvgRMT::start(IOService *provider)
 {
     XnuNvgRM *rm = OSDynamicCast(XnuNvgRM, provider);
     int err = 0;
 
+    if (rm == nullptr && creator != nullptr && provider != nullptr && !creator->isInactive())
+        rm = creator;
     if (rm == nullptr || !IOUserClient::start(provider))
         return false;
     if (kind == RMT_KIND_DEVICE && rm->rmDevice() == nullptr) {
@@ -126,6 +138,10 @@ void XnuNvgRMT::free(void)
     if (conn != nullptr) {  /* never started its close (start failed after the open) */
         nvxnu_rmt_close(conn);
         conn = nullptr;
+    }
+    if (creator != nullptr) {  /* NVGA A8 §8.1: setCreator's reference, whether start ran, failed or never came */
+        creator->release();
+        creator = nullptr;
     }
     if (lock != nullptr)
         IOLockFree(lock);

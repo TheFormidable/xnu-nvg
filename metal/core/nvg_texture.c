@@ -233,7 +233,8 @@ static int build(struct nvg_device *d, struct tdev *td, const struct nvg_texture
     if (nvg_texfmt_get(desc->pixel_format, &o->fmt)) { nvg_say(why, n, "unknown MTLPixelFormat %u", desc->pixel_format); return -1; }
     const struct nvg_texfmt *f = &o->fmt;
     if (desc->storage > 3) { nvg_say(why, n, "unknown MTLStorageMode %u", desc->storage); return -1; }
-    struct nvg_texfmt_query q = { desc->type, desc->pixel_format, desc->storage, desc->usage, desc->width, desc->height,
+    const uint32_t app_usage = desc->usage & ~(uint32_t)NVG_TEX_USAGE_LINEAR_BLOCKS;   /* Metal's bits only */
+    struct nvg_texfmt_query q = { desc->type, desc->pixel_format, desc->storage, app_usage, desc->width, desc->height,
                                   desc->depth, desc->mip_levels, desc->array_length, desc->sample_count };
     const char *rw = NULL;
     int v = nvg_texfmt_check(&q, &rw);
@@ -263,7 +264,7 @@ static int build(struct nvg_device *d, struct tdev *td, const struct nvg_texture
                 desc->depth, layers, maxdim, lim->maxImageArrayLayers);
         return -1;
     }
-    uint32_t mu = desc->usage ? desc->usage : (NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE | NVG_TEX_USAGE_RENDER_TARGET);
+    uint32_t mu = app_usage ? app_usage : (NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE | NVG_TEX_USAGE_RENDER_TARGET);
     VkImageUsageFlags u = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     if ((mu & NVG_TEX_USAGE_READ) && (f->features & FEAT_SAMPLED)) u |= VK_IMAGE_USAGE_SAMPLED_BIT;
     if ((mu & NVG_TEX_USAGE_WRITE) && (f->features & FEAT_STORAGE)) u |= VK_IMAGE_USAGE_STORAGE_BIT;
@@ -293,13 +294,33 @@ static int build(struct nvg_device *d, struct tdev *td, const struct nvg_texture
     }
     VkImageTiling tiling = VK_IMAGE_TILING_OPTIMAL;
     if (row_bytes) {
-        if (desc->type != NVG_TEX_2D || desc->mip_levels > 1 || samples > 1 || (f->flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL | NVG_TEXFMT_COMPRESSED))) {
+        int blocks = (f->flags & NVG_TEXFMT_COMPRESSED) && (desc->usage & (uint32_t)NVG_TEX_USAGE_LINEAR_BLOCKS);
+        if (desc->type != NVG_TEX_2D || desc->mip_levels > 1 || samples > 1 || (f->flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL)) ||
+            ((f->flags & NVG_TEXFMT_COMPRESSED) && !blocks)) {
             nvg_say(why, n, "a linear texture is 2D, one mip level, one sample and an uncompressed color format");
             return -1;
         }
-        if (row_bytes % f->bytes_per_block || row_bytes < (uint64_t)desc->width * f->bytes_per_block) {
-            nvg_say(why, n, "bytesPerRow %llu for %u texels of %u bytes", (unsigned long long)row_bytes, desc->width, f->bytes_per_block);
+        uint64_t row = (uint64_t)((desc->width + f->block_w - 1) / f->block_w) * f->bytes_per_block;
+        if (row_bytes % f->bytes_per_block || row_bytes < row) {
+            nvg_say(why, n, "bytesPerRow %llu for a row of %llu bytes (%u texels, %ux%u blocks of %u bytes)", (unsigned long long)row_bytes,
+                    (unsigned long long)row, desc->width, f->block_w, f->block_h, f->bytes_per_block);
             return -1;
+        }
+        if (blocks) {   /* what the driver does with a LINEAR image of a compressed format (the table has optimal only) */
+            PFN_vkGetPhysicalDeviceFormatProperties fpp =
+                (PFN_vkGetPhysicalDeviceFormatProperties)nvg_dev_iproc(d, "vkGetPhysicalDeviceFormatProperties");
+            VkFormatProperties fp = { 0, 0, 0 };
+            if (fpp) fpp(nvg_device_physical(d), (VkFormat)f->vk, &fp);
+            if (!(fp.linearTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) ||
+                !(fp.linearTilingFeatures & VK_FORMAT_FEATURE_TRANSFER_SRC_BIT)) {
+                nvg_say(why, n, "the driver cannot sample a linear %s image (linearTilingFeatures 0x%x)", f->name, fp.linearTilingFeatures);
+                return -1;
+            }
+            if (u & ~(VkImageUsageFlags)(VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT)) {
+                nvg_say(why, n, "a linear %s texture is only read (no render target or shader write)", f->name);
+                return -1;
+            }
+            if (!(fp.linearTilingFeatures & VK_FORMAT_FEATURE_TRANSFER_DST_BIT)) u &= ~(VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         }
         tiling = VK_IMAGE_TILING_LINEAR;
         if (td->drm_modifier) {
@@ -511,8 +532,17 @@ int nvg_texture_create_on_buffer_ex(struct nvg_device *d, const struct nvg_textu
     *out = NULL;
     if (!b || offset > b->length) { nvg_say(why, why_len, "offset %llu past the buffer", (unsigned long long)offset); return -1; }
     if (!bytes_per_row) { nvg_say(why, why_len, "bytesPerRow 0"); return -1; }
-    uint64_t need = bytes_per_row * (desc->height ? desc->height - 1 : 0) + (uint64_t)desc->width * 1;
-    if (need > b->length - offset) { nvg_say(why, why_len, "the texture's rows run past the buffer"); return -1; }
+    struct nvg_texfmt f;
+    if (nvg_texfmt_get(desc->pixel_format, &f) || !f.block_w || !f.block_h) {
+        nvg_say(why, why_len, "unknown MTLPixelFormat %u", desc->pixel_format); return -1;
+    }
+    uint64_t rows = (desc->height + f.block_h - 1) / f.block_h, row = (uint64_t)((desc->width + f.block_w - 1) / f.block_w) * f.bytes_per_block;
+    uint64_t need = bytes_per_row * (rows ? rows - 1 : 0) + row;
+    if (need > b->length - offset) {
+        nvg_say(why, why_len, "the texture's rows run past the buffer (%llu bytes needed from offset %llu, %llu there)",
+                (unsigned long long)need, (unsigned long long)offset, (unsigned long long)(b->length - offset));
+        return -1;
+    }
     int r = nvg_tex_new(d, desc, 0, (VkDeviceMemory)b->al.memory, b->al.offset + offset, b->length - offset, bytes_per_row,
                         handle_types, out, why, why_len);
     if (!r && b->contents) nvg_texture_set_cpu(*out, (uint8_t *)b->contents + offset);
@@ -831,6 +861,12 @@ int nvg_texture_import_requirements(struct nvg_device *d, const struct nvg_textu
     }
     if (!mr.size || !mr.memoryTypeBits) { nvg_say(why, n, "the driver gave no memory requirements for a linear %s", ic.fmt.name); return -1; }
     return 0;
+}
+
+int nvg_texture_drm_modifier(struct nvg_device *d)
+{
+    struct tdev *td = nvg_tex_dev(d);
+    return td ? td->drm_modifier : -1;
 }
 
 /* ---- CPU access ---------------------------------------------------------------------------------------------------- */

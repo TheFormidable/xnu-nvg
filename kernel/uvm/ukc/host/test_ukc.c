@@ -8,7 +8,8 @@ void ukc_host_fail(const char *file, int line, const char *what) __noreturn;
 void ukc_host_note(const char *text);
 extern int ukc_host_signal_pending;
 extern int nvxnu_host_mem_live, nvxnu_host_dma_live, nvxnu_host_maps_live;
-extern unsigned long long nvxnu_host_dma_offset;
+extern unsigned long long nvxnu_host_dma_offset, nvxnu_host_mem_run_pages;
+extern int nvxnu_host_mem_phys_calls;
 extern char nvxnu_host_log[65536];
 extern size_t nvxnu_host_log_len;
 
@@ -482,6 +483,18 @@ static void test_pages(void)
         CHECK(q && page_address(q) == v + i * PAGE_SIZE && v[i * PAGE_SIZE + 9] == 0);
     }
     CHECK(vmalloc_to_page(NULL) == NULL && !is_vmalloc_addr(NULL));
+    vfree(v);
+    /* D-K40: one physical lookup per contiguous run (runs of 4 pages, 1 MiB apart), every page's address */
+    nvxnu_host_mem_run_pages = 4;
+    nvxnu_host_mem_phys_calls = 0;
+    v = vzalloc(10 * PAGE_SIZE + 1);
+    CHECK(v && nvxnu_host_mem_phys_calls == 3);
+    for (i = 0; v && i < 11; i++) {
+        struct page *q = vmalloc_to_page(v + i * PAGE_SIZE);
+        CHECK(q && page_to_phys(q) == page_to_phys(vmalloc_to_page(v)) + i * PAGE_SIZE + ((i / 4) << 20) &&
+              v[i * PAGE_SIZE + 9] == 0);
+    }
+    nvxnu_host_mem_run_pages = 0;
     vfree(v);
     CHECK(!is_vmalloc_addr(v));
     vfree(NULL);

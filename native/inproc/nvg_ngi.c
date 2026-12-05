@@ -130,8 +130,16 @@ EXPORT nvg_result nvg_runtime_open(const nvg_runtime_open_info *info, nvg_runtim
         free(rt); return fail(NULL, NVG_E_REFUSED, "strict open: facade state is not ready (%s)", v);
     }
     rt->icd_interface = 5;
-    if (neg(&rt->icd_interface) != VK_SUCCESS || rt->icd_interface < 5) {
-        free(rt); return fail(NULL, NVG_E_REFUSED, "ICD interface negotiation failed%s", NULL);
+    VkResult nr = neg(&rt->icd_interface);
+    if (nr != VK_SUCCESS || rt->icd_interface < 5) {
+        /* the facade's own reason (nvg_inproc_error: manifest, vendor closure, RM bridge...), so a process that
+         * cannot load the runtime (WindowServer: another user, sandbox) says why */
+        const char *(*ferr)(void) = (const char *(*)(void))dlsym(rt->lib, "nvg_backend_error_v1");
+        const char *why = ferr ? ferr() : NULL;
+        char detail[480];
+        snprintf(detail, sizeof detail, " (VkResult %d, interface %u, facade %s: %s)", (int)nr, rt->icd_interface, path,
+                 why && *why ? why : "no reason given");
+        free(rt); return fail(NULL, NVG_E_REFUSED, "ICD interface negotiation failed%s", detail);
     }
     PFN_vkCreateInstance ci = (PFN_vkCreateInstance)rt->gipa(NULL, "vkCreateInstance");
     VkApplicationInfo app = { VK_STRUCTURE_TYPE_APPLICATION_INFO, NULL, info->client ? info->client : "ngi", 1, "nvg-ngi", 1,

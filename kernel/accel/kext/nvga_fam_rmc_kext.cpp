@@ -41,6 +41,62 @@ static_assert(NVGA_IOR_OVERRUN == (uint32_t) kIOReturnOverrun, "IOReturn");
 
 #define NVGA_RMC_RM_FUNCTION "nvgRmNewClient"
 
+// NVGA 0.6.0 (19th K1, F4): what the opener gets. The sandbox profiles allow a task to open the IOAccel family's user
+// clients (and their subclasses: NVGADevice, NVGASharedUserClient pass), not NVGRM's XnuNvgRMT: "deny(1)
+// iokit-open-user-client XnuNvgRMT" for WindowServer and NotificationCenter. So the RMT client NVGRM made stays under
+// its carrier, and the opener holds this one, an IOAccelSharedUserClient2 by class only: none of the family's state is
+// made or used (start, stop, free and the termination calls go straight to IOUserClient's), and every call is the
+// XnuNvgRMT's own, forwarded as it came (its selectors take scalars only and resolve pointers in the opener's task,
+// which made it). The same RM through another door; nothing is translated or answered here.
+class NVGARMTClient final : public IOAccelSharedUserClient2 {
+    OSDeclareDefaultStructors(NVGARMTClient)
+public:
+    bool start(IOService *provider) override { return IOUserClient::start(provider); }
+    void stop(IOService *provider) override { IOUserClient::stop(provider); }
+    bool requestTerminate(IOService *provider, IOOptionBits options) override
+    {
+        return IOUserClient::requestTerminate(provider, options);
+    }
+    bool didTerminate(IOService *provider, IOOptionBits options, bool *defer) override
+    {
+        return IOUserClient::didTerminate(provider, options, defer);
+    }
+    IOReturn externalMethod(uint32_t selector, IOExternalMethodArguments *args, IOExternalMethodDispatch *dispatch,
+                            OSObject *target, void *reference) override
+    {
+        if (__atomic_load_n(&closed_, __ATOMIC_ACQUIRE) || !inner_)
+            return kIOReturnNotOpen;
+        return inner_->externalMethod(selector, args, dispatch, target, reference);   // the XnuNvgRMT's own answer
+    }
+    IOReturn clientClose() override
+    {
+        close_inner();
+        terminate();
+        return kIOReturnSuccess;
+    }
+    IOReturn connectClient(IOUserClient *) override { return kIOReturnUnsupported; }
+    IOExternalMethod *getTargetAndMethodForIndex(IOService **, UInt32) override { return nullptr; }
+    void free() override
+    {
+        close_inner();   // a client never closed (the opener's death without clientDied) still closes its RM file
+        if (inner_)
+            inner_->release();
+        inner_ = nullptr;
+        IOUserClient::free();
+    }
+    void set_inner(IOUserClient *uc) { inner_ = uc; }   // the reference nvga_rmc_open handed over, kept until free
+
+private:
+    void close_inner()
+    {
+        if (inner_ && !__atomic_exchange_n(&closed_, true, __ATOMIC_ACQ_REL))
+            inner_->clientClose();   // NVGRM's close: calls in flight finish, mappings go, then the connection
+    }
+    IOUserClient *inner_;
+    bool closed_;
+};
+OSDefineMetaClassAndStructors(NVGARMTClient, IOAccelSharedUserClient2)
+
 // A carrier: an IOService with nothing of its own, child of the accelerator, parent of RMT clients (spec 02 §3).
 class NVGARMCarrier final : public IOService {
     OSDeclareDefaultStructors(NVGARMCarrier)
@@ -135,7 +191,24 @@ IOReturn nvgak::rmc_new_client(NVGAccelerator *a, task *owner, void *security, u
     const uint32_t r = nvga_rmc_open(&g_rmc, &ops, owner, security, type, &uc);
     if (r == NVGA_IOR_SUCCESS) {
         NVGA_SLOT("rmc: RMT client under a carrier");
-        *handler = (IOUserClient *) uc;
+        IOUserClient *inner = (IOUserClient *) uc;
+        NVGARMTClient *front = OSTypeAlloc(NVGARMTClient);
+        bool ok = front && front->initWithTask(owner, security, type, nullptr) && front->attach(a);
+        if (ok && !front->start(a)) {
+            front->detach(a);
+            ok = false;
+        }
+        if (!ok) {   // the RM file is closed again: nothing is left open behind a refused open
+            NVGA_NOT_YET("rmc: NVGARMTClient could not be made");
+            inner->clientClose();
+            inner->release();
+            if (front)
+                front->release();
+            return kIOReturnNoMemory;
+        }
+        front->set_inner(inner);
+        NVGA_SLOT("rmc: RMT client opened through NVGARMTClient");
+        *handler = front;
     } else {
         NVGA_NOT_YET("rmc: RMT open refused");
         if (__atomic_fetch_add(&g_logged, 1, __ATOMIC_RELAXED) < 16)

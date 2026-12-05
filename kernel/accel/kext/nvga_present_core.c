@@ -147,9 +147,13 @@ static void forget_or_wait(struct nvga_pres *p, struct nvga_pres_scan *s)
 {
     if (!s->kmem) { zero(s, sizeof *s); return; }   /* the device went away with it */
     if (p->ops.forget(p->ops.ctx, s->kmem)) {       /* on screen or pending: retried from the work loop */
-        if (s->state != NVGA_PRES_FORGETTING) p->stats.forget_busy++;
-        s->state = NVGA_PRES_FORGETTING;
-        if (p->ops.kick) p->ops.kick(p->ops.ctx);
+        /* only on entering FORGETTING: nvga_pres_reap runs on every pass of the work loop, and a kick from each retry
+         * spun it without end while NVGFramebuffer kept the plane (15th K1); the backend asks again after a done */
+        if (s->state != NVGA_PRES_FORGETTING) {
+            p->stats.forget_busy++;
+            s->state = NVGA_PRES_FORGETTING;
+            if (p->ops.kick) p->ops.kick(p->ops.ctx);
+        }
         return;
     }
     p->ops.kfree(p->ops.ctx, s->kmem);
