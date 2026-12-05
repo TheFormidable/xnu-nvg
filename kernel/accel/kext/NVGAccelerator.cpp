@@ -5,6 +5,7 @@
 // channels carry no GPU work at all: Metal's GPU work goes through NVIDIA's Vulkan driver over RMT.
 #include "NVGAccelerator.h"
 #include "nvga_selstat.h"
+#include "nvga_abi.h"
 
 OSDefineMetaClassAndStructors(NVGAccelerator, IOGraphicsAccelerator2)
 OSDefineMetaClassAndStructors(NVGAEventMachine, IOAccelEventMachineFast2)
@@ -120,8 +121,16 @@ nvga_ret_t NVGAccelerator::new2DContext()   // slot 327
 // A4, "nvga-selectors" (nvga_selstat.h). The family's newUserClient makes every client of the accelerator, by type:
 // counted with its result, whoever opens it (the display pipe, SurfaceMTL, GL drawable and memory info clients, which
 // the family allocates itself, are seen only here). Nothing is changed: the family's own call, its own result.
+// NVGA's own types (0x4e47xxxx, nvga_abi.h) never reach the family: NVGA makes its own user client (nvga_surf.cpp).
+// They live here, in the accelerator, because a sandboxed app may open a client of an IOAccelerator and of nothing
+// else (NVGA-0 §2.5).
 IOReturn NVGAccelerator::newUserClient(task *owner, void *security, unsigned int type, IOUserClient **handler)   // slot 239
 {
+    if ((type & NVGA_UC_TYPE_MASK) == NVGA_UC_TYPE_BASE) {
+        IOReturn n = nvgak::new_client(this, owner, security, type, handler);
+        nvgak::count_call(NVGA_UC_NVGA, NVGA_SELSTAT_OPEN | (type & 0xffffu), n);
+        return n;
+    }
     IOReturn r = IOGraphicsAccelerator2::newUserClient(owner, security, type, handler);
     nvgak::count_call(NVGA_UC_OPEN, type, r);
     return r;

@@ -15,7 +15,9 @@
 #include "class/cl0080.h"
 #include "class/cl2080.h"
 #include "class/cl00da.h"
+#include "ctrl/ctrl0000/ctrl0000client.h"
 #include "ctrl/ctrl0000/ctrl0000gpu.h"
+#include "ctrl/ctrl0000/ctrl0000unix.h"
 #include "ctrl/ctrl00da.h"
 #include "ctrl/ctrl2080/ctrl2080fb.h"
 #include "nv-kernel-rmapi-ops.h"
@@ -196,10 +198,28 @@ static int be_fd_of_task(void *ctx, int32_t fd, uint64_t task)
     return (uint64_t) (uintptr_t) owner == task;
 }
 
+/* NVKMS KAPI's ExportMemory (nvkms-kapi.c), from NVGA's client: the RM exports the memory (RmExportObject) into the
+ * control connection `fd` (NVGRM's nv_get_file_private: the RMT connection with that index, which must be a control
+ * connection and not hold an export yet). The process then imports it into its own client with
+ * NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD; the export handle goes when that connection closes
+ * (rm_cleanup_file_private). The core checked first that the connection is the caller's (fd_of_task). */
 static uint32_t be_export_fd(void *ctx, uint32_t rm_memory, int32_t fd)
 {
-    (void) ctx; (void) rm_memory; (void) fd;
-    return NV_ERR_NOT_SUPPORTED;                     /* NVGRM point 2 (export token) is not there yet */
+    struct nvga_rm *rm = ctx;
+    if (!mem_of(rm, rm_memory) || fd < 0)
+        return NV_ERR_INVALID_ARGUMENT;
+    NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TO_FD_PARAMS p;
+    zero(&p, sizeof p);
+    p.fd = fd;
+    p.object.type = NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TYPE_RM;
+    p.object.data.rmObject.hDevice = rm->h_device;
+    p.object.data.rmObject.hParent = rm->h_device;
+    p.object.data.rmObject.hObject = rm_memory;
+    uint32_t st = rm_control(rm, rm->h_client, NV0000_CTRL_CMD_OS_UNIX_EXPORT_OBJECT_TO_FD, &p, sizeof p);
+    rm->last_status = st;
+    if (st != NV_OK)
+        lg(rm, "export to fd failed", ((uint64_t) (uint32_t) fd << 32) | rm_memory, st);
+    return st;
 }
 
 static uint32_t be_copy(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint64_t bytes, int to_vram)
@@ -293,16 +313,48 @@ static void sem_release(struct nvga_rm *rm, struct nvga_rm_sem *e)
     zero(e, sizeof *e);
 }
 
+static struct nvga_rm_sem *sem_slot(struct nvga_rm *rm, uint32_t *slot)
+{
+    for (uint32_t i = 0; i < NVGA_RM_MAX_SEM; i++)
+        if (!rm->sem[i].h_surface) {
+            *slot = i;
+            return &rm->sem[i];
+        }
+    return 0;
+}
+
+/* e->h_surface is a semaphore surface in NVGA's client, under its subdevice: reference its memory and map the page of
+ * semaphore `index` (nvKmsKapiImportSemaphoreSurface). On failure everything is undone and the slot is free again. */
+static uint32_t sem_attach(struct nvga_rm *rm, struct nvga_rm_sem *e, uint32_t slot, uint32_t index, uint32_t *sem_ref)
+{
+    NV_SEMAPHORE_SURFACE_CTRL_REF_MEMORY_PARAMS ref;
+    zero(&ref, sizeof ref);
+    uint32_t st = rm_control(rm, e->h_surface, NV_SEMAPHORE_SURFACE_CTRL_CMD_REF_MEMORY, &ref, sizeof ref);
+    if (st == NV_OK) {
+        e->h_mem = ref.hSemaphoreMem;
+        e->h_max = ref.hMaxSubmittedMem;
+        uint64_t at = (uint64_t) index * rm->sem_stride;
+        st = map_page(rm, e->h_mem, at, &e->map, &e->off);
+        if (st == NV_OK && e->h_max)
+            st = map_page(rm, e->h_max, at + rm->sem_max_off, &e->max_map, &e->max_off);
+    }
+    if (st != NV_OK) {
+        rm->last_status = st;
+        lg(rm, "semaphore surface ref/map failed", e->h_surface, st);
+        sem_release(rm, e);
+        return st;
+    }
+    *sem_ref = slot + 1;
+    return NV_OK;
+}
+
 static uint32_t be_sem_ref(void *ctx, uint32_t client, uint32_t object, uint32_t index, uint32_t *sem_ref)
 {
     struct nvga_rm *rm = ctx;
     if (!rm->sem_stride)
         return NV_ERR_NOT_SUPPORTED;                 /* the RM reported no semaphore-surface layout */
-    struct nvga_rm_sem *e = 0;
     uint32_t slot = 0;
-    for (uint32_t i = 0; !e && i < NVGA_RM_MAX_SEM; i++)
-        if (!rm->sem[i].h_surface)
-            e = &rm->sem[i], slot = i;
+    struct nvga_rm_sem *e = sem_slot(rm, &slot);
     if (!e)
         return NV_ERR_INSUFFICIENT_RESOURCES;
 
@@ -322,25 +374,52 @@ static uint32_t be_sem_ref(void *ctx, uint32_t client, uint32_t object, uint32_t
         return st;
     }
     e->h_surface = d.params.dupObject.hObject;
-    NV_SEMAPHORE_SURFACE_CTRL_REF_MEMORY_PARAMS ref;
-    zero(&ref, sizeof ref);
-    st = rm_control(rm, e->h_surface, NV_SEMAPHORE_SURFACE_CTRL_CMD_REF_MEMORY, &ref, sizeof ref);
-    if (st == NV_OK) {
-        e->h_mem = ref.hSemaphoreMem;
-        e->h_max = ref.hMaxSubmittedMem;
-        uint64_t at = (uint64_t) index * rm->sem_stride;
-        st = map_page(rm, e->h_mem, at, &e->map, &e->off);
-        if (st == NV_OK && e->h_max)
-            st = map_page(rm, e->h_max, at + rm->sem_max_off, &e->max_map, &e->max_off);
-    }
+    return sem_attach(rm, e, slot, index, sem_ref);
+}
+
+/* NVGA_HOLD_ARM_FD: the writer exported its timeline to RMT connection `fd`; import that object under NVGA's
+ * subdevice (the parent of a semaphore surface), and keep it only if it is one. */
+static uint32_t be_sem_ref_fd(void *ctx, int32_t fd, uint32_t index, uint32_t *sem_ref)
+{
+    struct nvga_rm *rm = ctx;
+    if (fd < 0)
+        return NV_ERR_INVALID_ARGUMENT;
+    if (!rm->sem_stride)
+        return NV_ERR_NOT_SUPPORTED;
+    uint32_t slot = 0;
+    struct nvga_rm_sem *e = sem_slot(rm, &slot);
+    if (!e)
+        return NV_ERR_INSUFFICIENT_RESOURCES;
+
+    NV0000_CTRL_OS_UNIX_IMPORT_OBJECT_FROM_FD_PARAMS imp;
+    zero(&imp, sizeof imp);
+    imp.fd = fd;
+    imp.object.type = NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TYPE_RM;
+    imp.object.data.rmObject.hDevice = rm->h_device;
+    imp.object.data.rmObject.hParent = rm->h_subdevice;
+    imp.object.data.rmObject.hObject = new_handle(rm);
+    uint32_t st = rm_control(rm, rm->h_client, NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD, &imp, sizeof imp);
     if (st != NV_OK) {
         rm->last_status = st;
-        lg(rm, "semaphore surface ref/map failed", e->h_surface, st);
-        sem_release(rm, e);
+        lg(rm, "timeline import from fd failed", (uint32_t) fd, st);
         return st;
     }
-    *sem_ref = slot + 1;
-    return NV_OK;
+    const uint32_t h = imp.object.data.rmObject.hObject;
+    NV0000_CTRL_CLIENT_GET_HANDLE_INFO_PARAMS info;
+    zero(&info, sizeof info);
+    info.hObject = h;
+    info.index = NV0000_CTRL_CMD_CLIENT_GET_HANDLE_INFO_INDEX_CLASSID;
+    st = rm_control(rm, rm->h_client, NV0000_CTRL_CMD_CLIENT_GET_HANDLE_INFO, &info, sizeof info);
+    if (st != NV_OK || info.data.iResult != NV_SEMAPHORE_SURFACE) {
+        /* what the ICD exports for a timeline is still to be measured: the class it was goes to the log */
+        lg(rm, "imported timeline is not a semaphore surface (class)", h, st != NV_OK ? st : info.data.iResult);
+        if (st != NV_OK)
+            rm->last_status = st;
+        rm_free(rm, rm->h_subdevice, h);
+        return st != NV_OK ? st : NVGA_ST_UNSUPPORTED;
+    }
+    e->h_surface = h;
+    return sem_attach(rm, e, slot, index, sem_ref);
 }
 
 static uint32_t be_sem_read(void *ctx, uint32_t sem_ref, uint64_t *value)
@@ -532,6 +611,7 @@ void nvga_rm_backend(struct nvga_rm *rm, struct nvga_backend *be)
     be->sem_ref = be_sem_ref;
     be->sem_read = be_sem_read;
     be->sem_unref = be_sem_unref;
+    be->sem_ref_fd = be_sem_ref_fd;
     be->flip = be_flip;
     be->now_ns = be_now;
     be->log = be_log;

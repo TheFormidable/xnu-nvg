@@ -48,7 +48,15 @@ static void test_basic(void)
     CHECK(op && op->calls == 1 && rc_count(op, 0xe00002beu) == 1);
     CHECK(op && nvga_selstat_kind(op->key) == NVGA_UC_OPEN && nvga_selstat_selector(op->key) == 4);
     CHECK(strcmp(nvga_selstat_kind_name(NVGA_UC_QUEUE), "CommandQueue") == 0);
-    CHECK(t->total == 6 && t->dropped == 0);
+    // NVGA's own client: an open keeps its type's low half under NVGA_SELSTAT_OPEN, apart from selector 1
+    nvga_selstat_hit(t, NVGA_UC_NVGA, NVGA_SELSTAT_OPEN | 0x0001u, "nvga_ctl", 0);
+    nvga_selstat_hit(t, NVGA_UC_NVGA, 1, "nvga_ctl", 0);
+    struct nvga_selstat_rec *no = find(t, NVGA_UC_NVGA, NVGA_SELSTAT_OPEN | 0x0001u, "nvga_ctl");
+    struct nvga_selstat_rec *nc = find(t, NVGA_UC_NVGA, 1, "nvga_ctl");
+    CHECK(no && nc && no != nc && no->calls == 1 && nc->calls == 1);
+    CHECK(no && nvga_selstat_selector(no->key) == (NVGA_SELSTAT_OPEN | 1u));
+    CHECK(strcmp(nvga_selstat_kind_name(NVGA_UC_NVGA), "NVGA") == 0);
+    CHECK(t->total == 8 && t->dropped == 0);
     free(t);
 }
 

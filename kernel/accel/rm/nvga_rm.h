@@ -7,8 +7,9 @@
  * table; page-on/off through short-lived BAR1 kernel mappings, in chunks (the RTX 5050 here has a 64 MiB BAR1).
  *
  * Semaphore surfaces (A4 groundwork): a writer's entry is read the way nvidia-drm reads it (64-bit, or 32-bit with
- * the max-submitted word); waking on it without polling (REGISTER_WAITER) is A4. Not yet: export to a descriptor
- * (NVGRM point 2) and flips (A5): those entries return NV_ERR_NOT_SUPPORTED and the caps say so. Plain C; no Apple header (the kext supplies the
+ * the max-submitted word); waking on it without polling (REGISTER_WAITER) is A4. Export to a descriptor (A4) is
+ * NVKMS KAPI's: an export into one of the process's RMT control connections, found by NVGRM's nv_get_file_private. Not
+ * yet: flips (A5), which return NV_ERR_NOT_SUPPORTED and the caps say so. Plain C; no Apple header (the kext supplies the
  * system-memory side through struct nvga_rm_sys).
  */
 #ifndef NVGA_RM_H

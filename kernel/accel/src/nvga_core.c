@@ -240,6 +240,17 @@ void nvga_hold(struct nvga *g, uint64_t task, uint32_t writer, struct nvga_hold_
         if (g->be->sem_ref(g->be->ctx, r->sem_client, r->sem_object, r->sem_index, &h->sem_ref)) { r->status = NVGA_ST_RM; return; }
         h->armed = 1; h->value = r->value; h->t_arm = now(g);
         r->status = NVGA_ST_OK; return;
+    case NVGA_HOLD_ARM_FD: {
+        if (!(h = hold_find(p, r->hold, task)) || h->armed) { r->status = NVGA_ST_INVALID; return; }
+        const int32_t fd = (int32_t) r->sem_client;
+        if (fd < 0 || r->sem_object) { r->status = NVGA_ST_INVALID; return; }
+        if (!g->be->fd_of_task(g->be->ctx, fd, task)) { r->status = NVGA_ST_NOT_OWNER; return; }
+        if (!g->be->sem_ref_fd) { r->status = NVGA_ST_UNSUPPORTED; return; }
+        uint32_t st = g->be->sem_ref_fd(g->be->ctx, fd, r->sem_index, &h->sem_ref);
+        if (st) { r->status = st == NVGA_ST_UNSUPPORTED ? NVGA_ST_UNSUPPORTED : NVGA_ST_RM; return; }
+        h->armed = 1; h->value = r->value; h->t_arm = now(g);
+        r->status = NVGA_ST_OK; return;
+    }
     case NVGA_HOLD_CANCEL:
         if (!(h = hold_find(p, r->hold, task))) { r->status = NVGA_ST_INVALID; return; }
         hold_free(g, h); r->status = NVGA_ST_OK; return;

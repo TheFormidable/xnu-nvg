@@ -11,6 +11,8 @@
 #include "nvga_env.h"
 
 struct nvga_rm;
+struct nvga_a4;
+struct nvg_rm_ptrs;
 class NVGAccelerator;
 
 // nvga_gate.cpp
@@ -23,6 +25,14 @@ OSObject *new_task(NVGAccelerator *a);
 NVGAccelerator *accelerator();
 // A4: count one user client call or open in "nvga-selectors" (nvga_selstat.h), under the calling process's name
 void count_call(unsigned kind, uint32_t selector, IOReturn rc);
+
+// nvga_surf.cpp (A4, docs/NVGA-A4-superficies.md): NVGA's own user client and IOSurface planes in video memory
+// state of A4 at start (no RM call, no GPU open): NVGRM's table and the PCI function; false: no memory
+bool a4_init(NVGAccelerator *a, const struct nvg_rm_ptrs *ptrs, uint32_t bus, uint32_t slot, uint32_t function);
+// before the family stops: every plane paged off if its video memory is the newest copy, then freed; RM closed
+void a4_stop(NVGAccelerator *a);
+// an IOServiceOpen of a type 0x4e47xxxx (nvga_abi.h): NVGA_UC_CONTROL is served, the RMT types are not yet
+IOReturn new_client(NVGAccelerator *a, task *owner, void *security, unsigned int type, IOUserClient **handler);
 }
 
 // The externalMethod of every user client NVGA subclasses: the family's own, unchanged, counted by selector and result.
@@ -57,6 +67,7 @@ public:
     void *publisher_loop;            // IOWorkLoop *: NVGA's own, for that timer
     uint64_t published_hits;
     uint64_t published_calls;        // nvga-selectors: g_selstat.total when last published
+    struct nvga_a4 *a4;              // A4: NVGA's RM client, the nvga core and its planes (nvga_surf.cpp)
     bool metal_armed;
 };
 

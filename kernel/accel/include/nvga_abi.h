@@ -28,7 +28,7 @@
 #include <stdint.h>
 
 #define NVGA_ABI_MAJOR 1u
-#define NVGA_ABI_MINOR 0u
+#define NVGA_ABI_MINOR 1u   /* 1: NVGA_HOLD_ARM_FD */
 
 /* IOServiceOpen types: 'N' 'G' in the high half keeps clear of the family's small numbers and the fork's 'N' 'V'. */
 #define NVGA_UC_TYPE_MASK 0xffff0000u
@@ -115,16 +115,24 @@ _Static_assert(sizeof(struct nvga_surf_export) == 32, "nvga_surf_export");
  * with the value its semaphore surface will reach when that work is done. Readers (WindowServer, a capture, a CPU
  * lock, the display pipe) see the plane ready when every armed hold has reached its value. An open hold that is
  * never armed is given up after NVGA_HOLD_OPEN_TIMEOUT_NS, counted, and logged with the writer's pid: a reader is
- * never blocked forever by a process that died or forgot. */
-enum nvga_hold_op { NVGA_HOLD_OPEN = 1, NVGA_HOLD_ARM = 2, NVGA_HOLD_CANCEL = 3 };
+ * never blocked forever by a process that died or forgot.
+ *
+ * NVGA_HOLD_ARM_FD arms a hold from a timeline the writer exported (NVGMetal: VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD
+ * of its physical timeline) instead of naming RM handles it does not know: sem_client is the caller's RMT connection
+ * index the timeline was exported to (int32), sem_object must be 0, sem_index and value as for NVGA_HOLD_ARM. The
+ * kernel imports the object into its own RM client (NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD) and accepts it only
+ * if it is an NV_SEMAPHORE_SURFACE (class 0x00da); anything else is NVGA_ST_UNSUPPORTED, and the class it found is
+ * logged. The connection keeps its export: the caller closes it when it wants. */
+enum nvga_hold_op { NVGA_HOLD_OPEN = 1, NVGA_HOLD_ARM = 2, NVGA_HOLD_CANCEL = 3, NVGA_HOLD_ARM_FD = 4 };
 #define NVGA_HOLD_OPEN_TIMEOUT_NS  2000000000ull   /* 2 s: longer than any frame, shorter than a user's patience */
 #define NVGA_HOLD_ARMED_TIMEOUT_NS 10000000000ull  /* 10 s: the GPU did not reach the value (hang or Xid)         */
 struct nvga_hold_req {
     uint32_t op;               /* enum nvga_hold_op                                                      */
     uint32_t surface, plane;
     uint32_t hold;             /* out of OPEN, in of ARM/CANCEL                                          */
-    uint32_t sem_client;       /* ARM: the caller's RM client holding the semaphore surface             */
-    uint32_t sem_object;       /* ARM: its NV_SEMAPHORE_SURFACE (class 0x00da) object                   */
+    uint32_t sem_client;       /* ARM: the caller's RM client holding the semaphore surface; ARM_FD: the   */
+                               /* caller's RMT connection index holding the exported timeline              */
+    uint32_t sem_object;       /* ARM: its NV_SEMAPHORE_SURFACE (class 0x00da) object; ARM_FD: 0        */
     uint32_t sem_index;        /* ARM: which semaphore of the surface                                   */
     uint32_t status;
     uint64_t value;            /* ARM: the value that means "written"                                    */

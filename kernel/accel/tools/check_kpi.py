@@ -12,8 +12,8 @@ reaches kmutil.
 
 A symbol passes when it is in KPI_LIST (xnu's public exports for x86_64: BSDKernel, IOKit, Libkern, Mach,
 Unsupported, MACFramework; never Private), or when it is a C++ symbol of a class of the families the kext names in
-OSBundleLibraries (IOAcceleratorFamily2: the classes of FAMILY_JSON; IOPCIFamily and IOGraphicsFamily: the classes
-listed below). Exit 1 and the list of the others otherwise.
+OSBundleLibraries (IOAcceleratorFamily2: the classes of FAMILY_JSON; IOPCIFamily, IOGraphicsFamily and IOSurface: the
+classes listed below). Exit 1 and the list of the others otherwise.
 """
 import glob
 import json
@@ -22,7 +22,8 @@ import re
 import sys
 
 PUBLIC = ('BSDKernel', 'IOKit', 'Libkern', 'Mach', 'Unsupported', 'MACFramework')
-OTHER_FAMILY_CLASSES = {'IOPCIDevice', 'IOPCIBridge', 'IOFramebuffer', 'IOGraphicsDevice', 'IOAccelerator'}
+OTHER_FAMILY_CLASSES = {'IOPCIDevice', 'IOPCIBridge', 'IOFramebuffer', 'IOGraphicsDevice', 'IOAccelerator',
+                        'IOSurface', 'IOSurfaceRoot'}   # com.apple.iokit.IOSurface (A4)
 
 
 def make(config, out):
