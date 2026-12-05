@@ -201,7 +201,7 @@ static void surface_tests(id<MTLDevice> d, id<MTLCommandQueue> q)
 @property (nonatomic) id<MTLCommandQueue> queue;
 @property (nonatomic) CAMetalLayer *layer;
 @property (nonatomic) NSUInteger frames, done, checkedOK, checked, noSurface;
-@property (atomic) NSUInteger presented, completed, errors;
+@property (atomic) NSUInteger presented, completed, errors, handled;
 @end
 @implementation Presenter
 - (void)frame:(NSTimer *)timer
@@ -231,7 +231,7 @@ static void surface_tests(id<MTLDevice> d, id<MTLCommandQueue> q)
         [b endEncoding];
     }
     __weak Presenter *me = self;
-    [dr addPresentedHandler:^(id<MTLDrawable> drawable) { Presenter *p = me; if (p && drawable.presentedTime > 0) @synchronized(p) { p.presented++; } }];
+    [dr addPresentedHandler:^(id<MTLDrawable> drawable) { Presenter *p = me; if (!p) return; @synchronized(p) { p.handled++; if (drawable.presentedTime > 0) p.presented++; } }];
     /* a block cannot capture an array: the expected BGRA bytes as one word */
     const uint8_t want_b[4] = { (uint8_t)(c[2] * 255), (uint8_t)(c[1] * 255), (uint8_t)(c[0] * 255), 255 };
     uint32_t want_w; memcpy(&want_w, want_b, 4);
@@ -306,8 +306,9 @@ static void window_test(id<MTLDevice> d, id<MTLCommandQueue> q, NSUInteger frame
     /* let the last frames complete and be presented */
     for (int i = 0; i < 100 && p.completed + p.errors < p.done; i++) [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
     [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
-    printf("window: %lu frames, %lu completed, %lu errors, %lu presented, %lu/%lu read back right, %lu drawables without IOSurface\n",
-           (unsigned long)p.done, (unsigned long)p.completed, (unsigned long)p.errors, (unsigned long)p.presented,
+    /* handled counts CoreAnimation's presented handlers; a handler with presentedTime 0 is a frame CA dropped */
+    printf("window: %lu frames, %lu completed, %lu errors, %lu presented handlers, %lu presented, %lu/%lu read back right, %lu drawables without IOSurface\n",
+           (unsigned long)p.done, (unsigned long)p.completed, (unsigned long)p.errors, (unsigned long)p.handled, (unsigned long)p.presented,
            (unsigned long)p.checkedOK, (unsigned long)p.checked, (unsigned long)p.noSurface);
     check(p.done == frames && p.completed == frames && !p.errors, @"window: every frame's command buffer completed");
     check(!p.noSurface, @"window: every drawable's texture is an IOSurface texture");
