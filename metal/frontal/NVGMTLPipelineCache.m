@@ -14,6 +14,8 @@
 #include <mach-o/loader.h>
 #include <unistd.h>
 #include "nvg_shader.h"
+#include "nvg_shader_recipes.h"
+#include <time.h>
 
 static void log_once(NSString *what)
 {
@@ -89,6 +91,46 @@ struct nvg_shader_cache *NVGMTLAppCacheOpen(struct nvg_device *core, NSString *t
     nvg_shader_cache_stats(c, &st);
     NVGMTLLog("pipeline cache %s: %llu KiB", app, (unsigned long long)(st.bytes >> 10));
     return c;
+}
+
+/* ==== recipes (D1) =================================================================================================== */
+static struct nvg_recipes *recipes;   /* one journal per process, kept for its life */
+static NSString *recipes_path(void)
+{
+    char dir[PATH_MAX];
+    size_t n = confstr(_CS_DARWIN_USER_CACHE_DIR, dir, sizeof dir);
+    if (!n || n > sizeof dir) return nil;
+    NSString *base = [[[NSString stringWithUTF8String:dir] stringByAppendingPathComponent:@"com.theformidable.nvgmetal/pipelines"]
+                      stringByAppendingPathComponent:app_id()];
+    return [base stringByAppendingPathComponent:@"recipes.nvgrc"];
+}
+/* the app's own compiles go first: after each recipe the lock is left free for a moment */
+static void warm_lock(void) { NVGMTLCompileLock(); }
+static void warm_unlock(void) { NVGMTLCompileUnlock(); usleep(1000); }
+void NVGMTLRecipesStart(id device, struct nvg_shader *shader)
+{
+    static dispatch_once_t once;
+    static NSString *path;
+    dispatch_once(&once, ^{
+        path = recipes_path();
+        if (path && (recipes = nvg_recipes_open(path.fileSystemRepresentation)))
+            NVGMTLLog("pipeline recipes %s: %u", path.UTF8String, nvg_recipes_count(recipes));
+        else NVGMTLLog("pipeline recipes off: %s cannot be opened", path ? path.UTF8String : "the user cache directory");
+    });
+    if (!recipes) return;
+    nvg_shader_on_compiled(shader, nvg_recipes_note, recipes);
+    if (!nvg_recipes_count(recipes)) return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        id keep = device;   /* the shader is the device's: it stays until the warm-up is done */
+        const uint64_t t0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+        struct nvg_recipes_warm_stats st;
+        if (nvg_recipes_warm(path.fileSystemRepresentation, shader, warm_lock, warm_unlock, NULL, NULL, &st))
+            NVGMTLLog("pipeline recipes: %s cannot be read", path.UTF8String);
+        else
+            NVGMTLLog("pipeline recipes: %u of %u ready in %.0f ms (%u refused, %u of another build)", st.done, st.recipes,
+                      (double)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - t0) / 1e6, st.failed, st.skipped);
+        (void)keep;
+    });
 }
 
 /* ==== archives ======================================================================================================= */
