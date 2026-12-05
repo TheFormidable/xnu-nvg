@@ -640,6 +640,26 @@ static void constexpr_samplers(struct nvg_device *d, struct nvg_cq *q)
     if (w) memcpy(w, "[34901797601017856,1]", 21);
     CHECK(nvg_static_samplers_from_reflection(d, moved, &bad, why, sizeof why) == -1 && strstr(why, "measured") && bad.n == 0);
     CHECK(nvg_static_samplers_from_reflection(d, "{\"status\":\"ok\"}", &bad, why, sizeof why) == -1);
+    /* air2nvvm's own reflection of k_lod (constexpr_samplers.metal, Apple's compiler, 25G342), as the Mac printed it */
+    static const char real[] =
+        "{\"status\":\"ok\",\"entry\":\"k_lod\",\"stage\":\"kernel\",\"set\":0,\"local_size\":[1,1,1],\"buffer_mask\":1"
+        ",\"shared_bytes\":0,\"own_shared_bytes\":0,\"max_total_threads_per_threadgroup\":0,\"uses\":{\"barrier\":false"
+        ",\"shared\":false,\"num_groups\":false,\"subgroup\":false,\"discard\":false,\"instance\":false},\"resources\":"
+        "[{\"kind\":\"texture\",\"global\":\"nvmtl.texture.0\",\"set\":0,\"binding\":32,\"slot\":0,\"bytes\":0,\"dim\":"
+        "\"2d\",\"comp\":\"f\",\"depth\":false,\"readonly\":false,\"words\":[0,0]},{\"kind\":\"table\",\"global\":\"nvm"
+        "tl.table\",\"set\":0,\"binding\":640,\"slot\":0,\"bytes\":248,\"dim\":\"\",\"comp\":\"\",\"depth\":false,\"rea"
+        "donly\":false,\"words\":[0,0]},{\"kind\":\"sampler\",\"global\":\"nvmtl.sampler.16\",\"set\":0,\"binding\":176"
+        ",\"slot\":16,\"bytes\":0,\"dim\":\"\",\"comp\":\"\",\"depth\":false,\"readonly\":false,\"words\":[200553583791"
+        "30953,0]}],\"arguments\":[{\"name\":\"t\",\"kind\":\"texture\",\"index\":0,\"count\":1,\"access\":\"read\",\"t"
+        "ype_name\":\"texture2d<float, sample>\",\"address_space\":-1,\"data_size\":0,\"alignment\":0,\"buffer_size\":0"
+        ",\"indirect\":false},{\"name\":\"o\",\"kind\":\"buffer\",\"index\":0,\"count\":1,\"access\":\"read_write\",\"t"
+        "ype_name\":\"float4\",\"address_space\":1,\"data_size\":16,\"alignment\":16,\"buffer_size\":0,\"indirect\":fal"
+        "se}],\"air_intrinsics\":[\"air.sample_texture_2d.v4f32\"],\"notes\":[]}";
+    struct nvg_static_samplers lod;
+    CHECK(nvg_static_samplers_from_reflection(d, real, &lod, why, sizeof why) == 0 && lod.n == 1 && lod.e[0].slot == 16 &&
+          lod.e[0].air == 20055358379130953ull && lod.e[0].s);
+    nvg_static_samplers_release(d, &lod);
+    nvg_static_samplers_release(d, &none);
 
     /* the kernel: [[texture(0)]] sampled one width to the right through slot 16 (repeat: the texel itself) and slot 17
      * (clamp_to_zero: 0), written to [[texture(1)]] and [[texture(2)]] */

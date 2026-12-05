@@ -77,7 +77,7 @@ Objective-C (`metal/frontal/NVGMTLTextures.{h,m}`), GPU probe `metal/frontal/too
 
 ## Pending GPU validation
 
-The host test runs on lavapipe (Mesa) with ASan/UBSan, the validation layer and synchronization validation: 262 checks,
+The host test runs on lavapipe (Mesa) with ASan/UBSan, the validation layer and synchronization validation: 263 checks,
 clean. Nothing here has run on the RTX 5050 yet. The probe `tools/nvgmetal_textures` (built by `build_macos.sh`)
 covers CPU access of every type, the refusals, blits, generateMipmaps, depth-stencil aspects, views, BC1/BC7, sampling,
 read / read_write access, 1D/2D/array/3D reads, linear textures over a buffer and heaps:
