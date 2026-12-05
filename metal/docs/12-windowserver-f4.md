@@ -35,10 +35,11 @@ es de la app, que sí puede retenerlo: su hold es lo que impide que salga un cua
   por nombre y constantes de función: `NVGMetal: ws function NOMBRE fc=VALORES` (o `: NOT IN THE LIBRARY`). Los rechazos
   ya salen con su motivo (`NVGMTLError`). En cualquier otro proceso no registra nada. Se lee con
   `log show --last boot --predicate 'process == "WindowServer" AND eventMessage CONTAINS "NVGMetal: ws "'`.
-- **NOT_OWNER en los holds** (`core/nvg_present.c`): un hold que NVGA responde con `NVGA_ST_NOT_OWNER` (plano de
-  WindowServer pedido por otra tarea, o un grant que ya no está) se cuenta en `holds_not_owner`, aparte de los demás
-  rechazos, con una línea de log propia. La escritura se hace igual. Prueba de host 4b en `test_present.c`.
-  Pedido a NVGA: un estado propio para el caso del compositor, para no confundirlo con un grant perdido.
+- **Holds en planos del compositor** (`core/nvg_present.c`): NVGA ABI 1.3 responde `NVGA_ST_COMPOSITOR` (0x8000000a) a un
+  hold de otra tarea sobre un plano de WindowServer; NVGMetal lo cuenta en `holds_compositor`, con su línea de log, y la
+  escritura se hace igual. `NVGA_ST_NOT_OWNER` (grant perdido, o el caso del compositor en un NVGA anterior a 1.3) va
+  aparte a `holds_not_owner`. Prueba de host 4b en `test_present.c` (los dos casos). En ioreg, NVGA publica
+  `nvga-holds-refused-compositor` desde el primer rechazo (sin la clave, 0).
 
 ## 2. Shaders del sistema
 
@@ -79,7 +80,7 @@ Pendiente de shaders, sin nada que ver con imageblocks:
 2. F3: `nvgmetal_present` PASS en tarjeta (apps con `CAMetalLayer` compuestas por WindowServer por CPU).
 3. A5: `sudo nvga_ctl flip` PASS (NVGA-A5 §11).
 4. A6: `nvga_ctl publish` PASS con NVGMetal publicado.
-5. **Armado persistente de la pantalla de NVGA [P, pedido a NVGA]:** hoy solo `nvga_ctl flip` arma `nvga-present` y lo
+5. **Armado persistente de la pantalla de NVGA [P, pedido a NVGA; lo hace el hilo de flips (P8)]:** hoy solo `nvga_ctl flip` arma `nvga-present` y lo
    desarma al acabar. F4 necesita armarlo y dejarlo armado antes de cerrar sesión (`nvga_ctl present on|off`).
 6. NVGMetal instalado en `/Library/GPUBundles/NVGMetal.bundle` (hilo "Instalar NVGMetal en GPUBundles").
 
@@ -97,7 +98,7 @@ Arranque K1 desde el stick con `nvga=1 nvgaccel=1 nvgfb=1` y `-v`. El arranque n
    - `log show --last boot --predicate 'eventMessage CONTAINS "NVGA: compositor"'` (WindowServer registrado como
      compositor);
    - `ioreg -r -c NVGAccelerator -l` (`nvga-present`: `pipe-transactions`, `swap-presented`, `flip-waits`,
-     `flip-not-scanout`, `pool-misses`; `holds_refused_compositor`);
+     `flip-not-scanout`, `pool-misses`; `nvga-holds-refused-compositor` en el acelerador);
    - PID de WindowServer antes y después (`pgrep WindowServer`) y Xid del kernel.
 6. Salida: `sudo nvga_ctl metal off`, desarmar, cerrar sesión. Si WindowServer cae en bucle, reiniciar al disco normal.
 
