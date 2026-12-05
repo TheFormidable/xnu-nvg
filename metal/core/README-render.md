@@ -12,6 +12,8 @@ Pipelines de render, estado de profundidad y stencil, pases de render y el encod
 | frontal | `metal/frontal/NVGMTLRender.{h,m}` | `newRenderPipelineStateWithDescriptor:` (y sus variantes con opciones y asíncronas), `newDepthStencilStateWithDescriptor:`, `renderCommandEncoderWithDescriptor:`, la clase `NVGMTLRenderCommandEncoder` |
 | pruebas | `metal/core/test_pkg_render.sh`, `test_render.c`, `testdata/render_*.{vert,frag}` | lavapipe + ASan/UBSan + capa de validación con validación de sincronización; 11 grupos, 607 comprobaciones píxel a píxel |
 | sonda GPU | `metal/frontal/tools/nvgmetal_render.{m,metal}` | triángulo con y sin blending y cubo con profundidad y culling, a textura, cada píxel comprobado en la CPU |
+| sonda GPU de composición | `metal/frontal/tools/nvgmetal_composite.{m,metal}` | lo que pide el compositor de Core Animation: targets IOSurface y Private en BGRA8, RGBA16F y BGR10A2, Load/Clear/DontCare, 5 modos de blend premultiplicado, scissor y viewport por draw, 1024 draws por pase, capas con textura por draw; mide la codificación por draw |
+| coste CPU | `metal/core/bench_render.sh` | `test_render.c` con -O2 y 7 repeticiones: ns por draw codificando como Core Animation |
 
 ### Pipelines
 
@@ -46,6 +48,15 @@ Pipelines de render, estado de profundidad y stencil, pases de render y el encod
 - `setVertexBytes`/`setFragmentBytes` van a la memoria de subida del command buffer. También sirven de vertex buffer.
 - Los bindings que el secundario ya tiene no se graban otra vez (`fork-own/nvmtl_draw_cache.h`). Con 64 draws del mismo
   estado salen 2 sets de argumentos y unos 190 binds ahorrados (`t_many`).
+- Coste CPU por draw (WindowServer compone con cientos de draws a 60–120 Hz). El estado dinámico va por grupos
+  (viewport, scissor, raster, blend color, depth-stencil, referencias de stencil) y solo se graba el grupo que cambió;
+  un scissor o viewport igual al actual no ensucia nada. El set de una etapa con texturas o samplers de los ganchos se
+  reutiliza mientras la firma de lo enlazado (sampler, vista, layout; buffer, offset, rango) no cambie, y no se vuelve
+  a enlazar si es el mismo. En el frontal, `setRenderPipelineState:`/`setDepthStencilState:` con el objeto ya puesto no
+  hacen nada (el encoder lo retiene, así que el puntero no se reutiliza). Medido en lavapipe con `bench_render.sh`
+  (pipeline de tres + setVertexBytes + setFragmentBytes + scissor por draw): de 837 a ~510 ns por draw, y con una
+  textura enlazada de 9,4 µs (un set nuevo por draw) a ~500 ns (12 sets para 2000 draws). En GPU lo mide la sonda
+  `nvgmetal_composite` (secciones `many` y `layers`).
 
 ## Qué rechaza (falla visible, nunca se emula)
 
@@ -88,6 +99,10 @@ Pipelines de render, estado de profundidad y stencil, pases de render y el encod
 metal/frontal/build_macos.sh ~/nullmoth-claude/k1/nvgmetal-render-outN
 ~/nullmoth-claude/k1/nvgmetal-render-outN/nvgmetal_render ~/nullmoth-claude/k1/nvgmetal-render-outN/NVGMetal.bundle ~/nullmoth-claude/k1/nvgmetal-render-outN/nvgmetal_render.metallib
 ```
+
+La de composición: `~/.../nvgmetal_composite ~/.../NVGMetal.bundle ~/.../nvgmetal_composite.metallib`, última línea
+`NVGMETAL_COMPOSITE PASS n/n`; cada target sale como `FORMATO-surface`/`FORMATO-private` con PASS o FAIL, así que un
+fallo de import de IOSurface se distingue de uno de render.
 
 La última línea es `NVGMETAL_RENDER PASS n/n` o `FAIL` con lo que falló. Necesita el paquete de texturas (targets y
 blit de lectura). Solo se ejecuta en una ventana GPU que agenda el integrador.
