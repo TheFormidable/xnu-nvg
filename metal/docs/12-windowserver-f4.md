@@ -71,6 +71,9 @@ Pendiente de shaders, sin nada que ver con imageblocks:
 - **Layouts fijos [P].** Los pipelines de NVGMetal usan los layouts fijos (cómputo {bandas, vacío, heap}, gráficos
   {vértice, fragmento, heap}); sus reglas, `layout.txt` y estado S3 salen de la ronda pb41 (PASS en el 13.º K1) y los
   deriva el hilo AIR→NVVM. Sin ellos NVGMetal rechaza los pipelines (con motivo): es requisito de F4.
+- **pb42 y layout gráfico [P, AIR→NVVM].** El estado S3 de cómputo con texturas, samplers y heap (hoy m3 solo acepta
+  kernels de tabla, push y threadgroup) sale de la ronda pb42, y nvg_shader tiene que resolver el layout gráfico.
+  Ambos son requisito de F4.
 - CoreImage: `is_null_texture` (6) y atómicos threadgroup (3) siguen en AIR→NVVM; WindowServer usa CoreImage solo en
   filtros concretos.
 
