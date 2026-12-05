@@ -181,6 +181,48 @@ static int present_stats(io_connect_t nv, uint32_t head, struct nvga_present_sta
     return !surf_call(nv, NVGA_SEL_PRESENT_STATS, st, sizeof *st) && st->status == NVGA_ST_OK;
 }
 
+/* One string of "nvga-present" into out ("" when absent). */
+static void pv_str(const char *key, char *out, size_t n)
+{
+    out[0] = 0;
+    CFDictionaryRef d = present_dict(NULL);
+    if (!d)
+        return;
+    CFStringRef k = CFStringCreateWithCString(kCFAllocatorDefault, key, kCFStringEncodingUTF8);
+    CFStringRef v = k ? CFDictionaryGetValue(d, k) : NULL;
+    if (v && CFGetTypeID(v) == CFStringGetTypeID())
+        CFStringGetCString(v, out, (CFIndex) n, kCFStringEncodingUTF8);
+    if (k)
+        CFRelease(k);
+    CFRelease(d);
+}
+
+/* nvga_ctl present on|off (P8): NVGA's display side armed or disarmed and left so (WindowServer reads the pipes'
+ * capabilities when it starts: log out and in after `on`). Root. */
+static int present_cmd(int argc, char **argv)
+{
+    if (argc < 1 || (strcmp(argv[0], "on") && strcmp(argv[0], "off"))) {
+        fprintf(stderr, "usage: nvga_ctl present on|off\n");
+        return 2;
+    }
+    if (geteuid() != 0) {
+        printf("FAIL  nvga_ctl present necesita root (sudo)\n");
+        return 1;
+    }
+    const int on = !strcmp(argv[0], "on");
+    kern_return_t kr = present_arm(on);
+    pv_settle();
+    char by[64];
+    pv_str("armed-by", by, sizeof by);
+    const int armed = present_armed();
+    step(on ? "pantalla de NVGA armada (se queda así)" : "pantalla de NVGA desarmada", kr == KERN_SUCCESS && armed == on,
+         "kr 0x%x, armed %llu, armed-by %s, armados %llu, desarmados %llu", kr, (unsigned long long) pv("armed"), by,
+         (unsigned long long) pv("arms"), (unsigned long long) pv("disarms"));
+    if (on && kr == KERN_SUCCESS)
+        printf("INFO  WindowServer lee IOAccelDisplayPipeCapabilities al arrancar: cierra sesión y vuelve a entrar\n");
+    return kr == KERN_SUCCESS && armed == on ? 0 : 1;
+}
+
 static int flip(int argc, char **argv)
 {
     const uint32_t frames = argc > 0 ? (uint32_t) strtoul(argv[0], NULL, 0) : 240;
