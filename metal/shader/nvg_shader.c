@@ -133,6 +133,7 @@ int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, 
     }
     a[n++] = "--templates"; a[n++] = s->templates; a[n++] = "--dp-templates"; a[n++] = s->dp_templates;
     a[n++] = "--opt"; a[n++] = s->opt;
+    a[n++] = "--heap-index"; a[n++] = "raw";   /* NVGMetal's heap: index 0 is "no resource" (Binding ABI v2) */
     if (fn->argc > (int)(sizeof a / sizeof *a) - n) { out->error = dup_str("nvg_shader: too many air2nvvm options"); return NVG_SHADER_WRONG_STAGE; }
     for (int i = 0; i < fn->argc; i++) a[n++] = fn->argv[i];
 
