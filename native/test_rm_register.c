@@ -207,7 +207,7 @@ static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     if(a->object==0xbeef0013){assert(a->parent==0x6789);fb_frees++;a->status=0;return 0;}
     if(a->object==0xbee02000u){assert(a->parent==0x6789);regmem_frees++;a->status=0;return 0;}
     if(a->object==0x9abd){assert(a->parent==0x6789);legacy_frees++;a->status=0;return 0;}
-    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4||a->object==0x9ac5||a->object==0x9ac6||a->object==0x9ac7){assert(a->parent==0x6789);a->status=0;return 0;}
+    if(a->object==1||a->object==2||a->object==3||a->object==0x9ac0||a->object==0x9ac1||a->object==0x9ac2||a->object==0x9ac3||a->object==0x9ac4||a->object==0x9ac5||a->object==0x9ac6||a->object==0x9ac7||a->object==0x9ac8){assert(a->parent==0x6789);a->status=0;return 0;}
     if(a->object==0x9abe){assert(a->parent==0x6789);a->status=0;return 0;}
     /* the imported surface memory is released with its root, under the device it was dupped into */
     if(a->object==0x7777){assert(a->parent==0x6789&&surf_dups==1);surf_dups=2;a->status=0;return 0;}
@@ -265,14 +265,17 @@ static int worker_bind(void *p,uintptr_t c,struct nvg_dma_map *a){
         a->dma_offset=0x7f000000;engine_maps++;a->status=0;return 0;
     }
     if(a->dma==0x9ac4){
-        assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->memory==2&&a->length==0x10000&&!a->offset&&!a->flags2&&
+        /* physical offset 0, or (14th K1, an image NVGMetal placed inside a shared block) 0x10000 for 64 KiB
+         * and 0x20000 for 128 KiB: the depth@128 and msaa-8 forms */
+        assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->memory==2&&!a->flags2&&
+               ((!a->offset&&a->length==0x10000)||(a->offset==0x10000&&a->length==0x10000)||(a->offset==0x20000&&a->length==0x20000))&&
                ((a->flags==8&&!a->dma_offset)||(a->flags==0x8008&&a->dma_offset==0x10020000)));
         if(a->flags==8)a->dma_offset=sparse_misalign?0x10001000:0x10000000;
         sparse_binds++;a->status=0;return 0;
     }assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->length==131072&&((a->flags==24&&!a->flags2)||(a->flags==0x118&&a->flags2==2)||((a->flags==0x130||a->flags==0x30)&&!a->flags2)));
     worker_dma_binds++;a->dma_offset=0x8000000;a->status=0;return 0;
 }
-static unsigned sparse_unmaps;
+static unsigned sparse_unmaps,sparse_ranges;
 static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
     (void)p;
     if(a->dma==0x9abd){
@@ -280,7 +283,15 @@ static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
         engine_unmaps++;a->status=0;return 0;
     }
     if(a->dma==0x9ac4&&a->memory&&a->dma_offset==0x10001000){assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->memory==2&&!a->flags&&a->size==0x10000);sparse_rollbacks++;a->status=0;return 0;}
-    if(a->dma==0x9ac4&&a->memory){assert(c==17&&a->memory==2&&!a->flags&&(a->dma_offset==0x10000000||a->dma_offset==0x10020000)&&a->size==0x10000);sparse_unbinds++;a->status=0;return 0;}
+    if(a->dma==0x9ac4&&a->memory){assert(c==17&&a->memory==2&&!a->flags&&(a->dma_offset==0x10000000||a->dma_offset==0x10020000)&&(a->size==0x10000||a->size==0x20000));sparse_unbinds++;a->status=0;return 0;}
+    /* Ranges RM takes over the reservation's own mappings without a 64 KiB grid or an end inside it (rs_server.c
+     * serverInterUnmapInternal); the depth form the ICD sends is 0x800 into a 64 KiB reservation (13th K1). */
+    if(a->dma==0x9ac4&&!a->memory&&a->dma_offset!=0x10010000){
+        assert(c==17&&a->root==0x1234&&a->device==0x6789&&!a->flags&&
+               ((a->dma_offset==0x10008000&&a->size==0x20000)||(a->dma_offset==0x10000800&&a->size==0x10000)||
+                (a->dma_offset==0x10000000+0x2000000-0x10000&&a->size==0x20000)));
+        sparse_ranges++;a->status=0;return 0;
+    }
     if(a->dma==0x9ac4){assert(c==17&&a->root==0x1234&&a->device==0x6789&&!a->memory&&!a->flags&&a->dma_offset==0x10010000&&a->size==0x20000);sparse_unmaps++;a->status=0;return 0;}assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->dma_offset==0x8000000&&!a->flags);
     worker_dma_unbinds++;a->status=0;return 0;
 }
@@ -317,7 +328,8 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
                (a->data.alloc.attr==0x22800000u&&a->data.alloc.attr2==4&&a->data.alloc.size==8448)||
                (a->data.alloc.attr==0xa2800000u&&a->data.alloc.attr2==8&&a->data.alloc.size==16384)||
                (a->data.alloc.attr==0xa2000000u&&a->data.alloc.attr2==4&&a->data.alloc.size==1048576&&a->data.alloc.memory==2)||
-               (a->data.alloc.attr==0xa2800000u&&a->data.alloc.attr2==4&&a->data.alloc.size==16384&&a->data.alloc.memory==2));
+               (a->data.alloc.attr==0xa2800000u&&a->data.alloc.attr2==4&&a->data.alloc.size==16384&&a->data.alloc.memory==2)||
+               (a->data.alloc.attr==0x2a000000u&&a->data.alloc.attr2==4&&a->data.alloc.size==16777216));
         if(a->data.alloc.size==8448)a->data.alloc.size=12288;
         a->status=0;return 0;
     }
@@ -331,6 +343,12 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
                (a->data.alloc.attr==0x9020004u||a->data.alloc.attr==0x9020034u)&&a->data.alloc.attr2==4&&
                a->data.alloc.alignment==65536&&a->data.alloc.size==0x400000&&a->data.alloc.width==1024&&a->data.alloc.height==1024);
         a->data.alloc.offset=0x14000000;a->status=0;return 0;
+    }
+    if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.type==1){   /* typed multisample DEPTH attachment (14th K1) */
+        assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac7&&
+               (a->data.alloc.attr==0x1160014u||a->data.alloc.attr==0x1160024u||a->data.alloc.attr==0x1160054u)&&a->data.alloc.attr2==4&&
+               a->data.alloc.alignment==65536&&a->data.alloc.size==0x10000&&a->data.alloc.width==64&&a->data.alloc.height==64);
+        a->data.alloc.offset=0x15000000;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.attr==0x1000000u){
         assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac6&&a->data.alloc.attr2==4&&
@@ -347,6 +365,11 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         assert(a->vaspace==0x89ab&&((a->data.alloc.attr2==9&&a->data.alloc.size==131072)||(a->data.alloc.attr2==5&&a->data.alloc.size==1048576))&&
                a->data.alloc.range_begin==UINT64_C(0x4000000)&&a->data.alloc.range_end==UINT64_C(0xdfffffffff));
         a->data.alloc.memory=a->data.alloc.attr2==5?0x9ac3:0x9ac0;a->data.alloc.offset=0x8000000;a->status=0;return 0;
+    }
+    if(a->data.alloc.flags==0xa0000&&a->data.alloc.attr==0x2a800000u){   /* 14th K1: host pointer VA, HOST_CACHED */
+        assert(a->vaspace==0x89ab&&a->data.alloc.attr2==4&&a->data.alloc.size==0x4000&&
+               a->data.alloc.range_begin==UINT64_C(0x4000000)&&a->data.alloc.range_end==UINT64_C(0xdfffffffff));
+        a->data.alloc.memory=0x9ac8;a->data.alloc.offset=0xd000000;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xa0000){assert(a->vaspace==0x89ab&&a->data.alloc.attr==0x4a800000u&&a->data.alloc.attr2==9);a->data.alloc.memory=a->data.alloc.size==131072?0x9ac0:0x9ac1;a->data.alloc.offset=a->data.alloc.size==131072?0x8000000:0x9000000;a->status=0;return 0;}
     if(a->data.alloc.flags==0x80110){assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x1234&&a->data.alloc.size==65536&&a->data.alloc.alignment==65536&&!a->data.alloc.attr&&a->data.alloc.offset==0x4000000);a->data.alloc.memory=0x9abe;a->status=0;return 0;}
@@ -1212,11 +1235,12 @@ int main(void){
                 struct nvg_rm_free pf={.root=a.object,.parent=dc.object,.object=1+k},vf2={.root=a.object,.parent=dc.object,.object=0x9ac0+k};
                 assert(!nvg_guest_root_free(c,&vf2)&&!vf2.status);assert(!nvg_guest_root_free(c,&pf)&&!pf.status);
             }
-            for(unsigned k=0;k<3;k++){
+            for(unsigned k=0;k<4;k++){
                 struct nvg_heap32 hp={.root=a.object,.parent=dc.object,.function=2};
                 hp.data.alloc.owner=0x474c0000u;hp.data.alloc.memory=1;hp.data.alloc.flags=0x400d;
-                hp.data.alloc.attr=k==2?0xa2800000u:k?0x22800000u:0xa2000000u;hp.data.alloc.attr2=k==1?4:8;
-                hp.data.alloc.size=k==2?16384:k?8448:131072;hp.data.alloc.range_end=UINT64_MAX;
+                /* k 3: the 13th K1's HOST_CACHED Shared pool, sysmem CACHED|NONCONTIGUOUS, 16 MiB */
+                hp.data.alloc.attr=k==3?0x2a000000u:k==2?0xa2800000u:k?0x22800000u:0xa2000000u;hp.data.alloc.attr2=k==1||k==3?4:8;
+                hp.data.alloc.size=k==3?16777216:k==2?16384:k?8448:131072;hp.data.alloc.range_end=UINT64_MAX;
                 struct nvg_heap32 bad=hp;bad.data.alloc.range_end=UINT64_MAX-1;
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&bad)==-1);
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hp)&&!hp.status);
@@ -1232,6 +1256,18 @@ int main(void){
             invalid_ih=ih;invalid_ih.vaspace=0x89ab;
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&invalid_ih)==-1&&*e==95);
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&ih)&&!ih.status&&ih.data.alloc.memory==0x9ac0&&ih.data.alloc.offset==0x8000000);
+            {   /* 14th K1 (nvgmetal_args nocopy): the VA of a host pointer imported into HOST_CACHED memory, CACHED instead of
+                 * WRITE_BACK with attr2 4, one 16 KiB page; the other attr2 4 coherencies stay refused */
+                struct nvg_heap32 hc=ih;hc.data.alloc.memory=0;hc.data.alloc.offset=0;hc.data.alloc.attr=0x2a800000u;hc.data.alloc.attr2=4;hc.data.alloc.size=0x4000;
+                struct nvg_heap32 hcbad=hc;hcbad.data.alloc.attr=0x4a800000u;
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hcbad)==-1&&*e==95);
+                hcbad=hc;hcbad.data.alloc.size=0x4800;
+                assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hcbad)==-1&&*e==95);
+                assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&hc)&&!hc.status&&hc.data.alloc.memory==0x9ac8&&hc.data.alloc.offset==0xd000000);
+                struct nvg_rm_free hcf={.root=a.object,.parent=dc.object,.object=hc.data.alloc.memory};
+                assert(!nvg_guest_root_free(c,&hcf)&&!hcf.status);
+                puts("RM_WORKER_HOSTPTR_CACHED_VA_FIXTURE PASS: 0xa0000 VA with attr 0x2a800000 attr2 4 (16 KiB), WRITE_COMBINE and partial pages refused");
+            }
             struct nvg_heap32 iph={.root=a.object,.parent=dc.object,.function=2};
             iph.data.alloc.owner=0x474c0000u;iph.data.alloc.memory=1;iph.data.alloc.flags=0x400d;
             iph.data.alloc.attr=0xa2000000u;iph.data.alloc.attr2=8;iph.data.alloc.size=131072;
@@ -1289,10 +1325,17 @@ int main(void){
                 struct nvg_dma_map spm={.root=a.object,.device=dc.object,.dma=0x9ac4,.memory=2,.length=131072,.flags=24};
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&spm)==-1&&*e==95);
                 struct nvg_dma_unmap su={.root=a.object,.device=dc.object,.dma=0x9ac4,.dma_offset=0x10010000,.size=0x20000};
-                struct nvg_dma_unmap subad=su;subad.dma_offset=0x10008000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&subad)==-1&&*e==95);
+                /* off the 64 KiB grid, the ICD's depth form (0x800 in, 64 KiB) and a tail past the reservation:
+                 * RM takes all three over this reservation's own mappings (none here), so they reach it */
+                struct nvg_dma_unmap subad=su;subad.dma_offset=0x10008000;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&subad)&&!subad.status&&sparse_ranges==1);
+                subad=su;subad.dma_offset=0x10000800;subad.size=0x10000;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&subad)&&!subad.status&&sparse_ranges==2);
+                subad=su;subad.dma_offset=0x10000000+0x2000000-0x10000;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&subad)&&!subad.status&&sparse_ranges==3);
+                /* still refused before RM: a start outside the reservation, an overflowing end, memory or flags */
                 subad=su;subad.dma_offset=0x0fff0000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&subad)==-1&&*e==95);
-                subad=su;subad.dma_offset=0x10000000+0x2000000-0x10000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&subad)==-1&&*e==95);
-                subad=su;subad.memory=2;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&subad)==-1&&*e==95&&!sparse_unmaps);
+                subad=su;subad.dma_offset=0x10000000+0x2000000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&subad)==-1&&*e==95);
+                subad=su;subad.size=UINT64_MAX;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&subad)==-1&&*e==95);
+                subad=su;subad.flags=1;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&subad)==-1&&*e==95);
+                subad=su;subad.memory=2;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&subad)==-1&&*e==95&&!sparse_unmaps&&sparse_ranges==3);
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&su)&&!su.status&&sparse_unmaps==1);
                 struct nvg_heap32 fv=ih;fv.data.alloc.memory=0;fv.data.alloc.offset=0;fv.data.alloc.flags=0xa0100;fv.data.alloc.attr2=5;
                 fv.data.alloc.size=65536;fv.data.alloc.alignment=65536;
@@ -1315,6 +1358,9 @@ int main(void){
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&smbad)==-1&&*e==5&&sparse_binds==1&&sparse_rollbacks==1);
                 sparse_misalign=0;sparse_binds=0;
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&sm)&&!sm.status&&sm.dma_offset==0x10000000&&sparse_binds==1);
+                /* with the bind in place: the ICD's depth form, a range that cuts the bind at 0x10000000 in two stays refused (EBUSY) */
+                {struct nvg_dma_unmap cut={.root=a.object,.device=dc.object,.dma=0x9ac4,.dma_offset=0x10000800,.size=0x10000};
+                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&cut)==-1&&*e==16&&sparse_ranges==3);}
                 struct nvg_rm_free pinned={.root=a.object,.parent=dc.object,.object=2};
                 assert(nvg_guest_root_free(c,&pinned)==-1&&*e==16);
                 struct nvg_dma_map sf=sm;sf.flags=0x8008;sf.dma_offset=0x10000000;
@@ -1328,11 +1374,35 @@ int main(void){
                 struct nvg_dma_unmap sbu={.root=a.object,.device=dc.object,.dma=0x9ac4,.dma_offset=0x10000000,.memory=3};
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&sbu)==-1&&*e==95);
                 sbu.memory=0;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&sbu)&&!sbu.status&&sparse_unbinds==2);
+                {
+                    /* 14th K1 (nvgmetal_render depth-*@128/@256, nvgmetal_caps msaa-4/8): an image placed inside a shared
+                     * VkDeviceMemory block is bound with NVOS46 offset = its place in the block; refusing it left the
+                     * image's VA unbacked (depth read 0, writes dropped). Physical memory 2 is 256 KiB here. */
+                    struct nvg_dma_map po=sm;po.offset=0x10000;po.dma_offset=0;po.status=0;
+                    struct nvg_dma_map pobad=po;pobad.offset=0x18000;
+                    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&pobad)==-1&&*e==95);           /* off the 64 KiB grid */
+                    pobad=po;pobad.offset=0x40000;
+                    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&pobad)==-1&&*e==95);           /* at the end of the memory */
+                    pobad=po;pobad.offset=0x30000;pobad.length=0x20000;
+                    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&pobad)==-1&&*e==95);           /* runs past the end */
+                    pobad=po;pobad.offset=UINT64_C(0xffffffffffff0000);
+                    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&pobad)==-1&&*e==95&&sparse_binds==2); /* overflow */
+                    /* the depth@128 form: offset 0x10000, 64 KiB, RM-chosen address; then the msaa-8 form at a fixed address */
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&po)&&!po.status&&po.dma_offset==0x10000000&&sparse_binds==3);
+                    struct nvg_dma_map p8=po;p8.offset=0x20000;p8.length=0x20000;p8.flags=0x8008;p8.dma_offset=0x10020000;
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&p8)&&!p8.status&&p8.dma_offset==0x10020000&&sparse_binds==4);
+                    struct nvg_rm_free busy={.root=a.object,.parent=dc.object,.object=2};
+                    assert(nvg_guest_root_free(c,&busy)==-1&&*e==16);                               /* still pinned */
+                    struct nvg_dma_unmap pu={.root=a.object,.device=dc.object,.dma=0x9ac4,.dma_offset=0x10000000};
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&pu)&&!pu.status&&sparse_unbinds==3);
+                    pu.dma_offset=0x10020000;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&pu)&&!pu.status&&sparse_unbinds==4);
+                    puts("RM_WORKER_ICD_SPARSE_PHYS_OFFSET_FIXTURE PASS: a 64 KiB-granular range of the physical memory (depth@128 and msaa-8 forms) binds and unbinds; off-grid, at or past the end, overflow refused");
+                }
                 puts("RM_WORKER_ICD_SPARSE_BIND_FIXTURE PASS: whole owned memory into sparse reservation, RM/fixed offsets in range, overlap and flag refusal, 4KB/BOTH page size refused, misaligned RM reply rolled back with root still usable, pinned memory, exact unbind, ranged teardown unmap of whole binds");
                 puts("RM_WORKER_ICD_ALIGNED_VA_FIXTURE PASS: 64KiB-aligned 0xaa800000/attr2 5 VA in owned range, 512-byte variant refused");
-                puts("RM_WORKER_ICD_SPARSE_UNMAP_FIXTURE PASS: 64KiB-granular in-range sparse invalidation, no memory, bounds and alignment refusal");
+                puts("RM_WORKER_ICD_SPARSE_UNMAP_FIXTURE PASS: no-memory range over the reservation's own mappings as RM takes it (off-grid, the ICD's depth form, tail past the end), start outside, overflow, flags, memory and a cut bind refused");
                 struct nvg_rm_free spf={.root=a.object,.parent=dc.object,.object=0x9ac4},sppf={.root=a.object,.parent=dc.object,.object=2};
-                assert(!nvg_guest_root_free(c,&spf)&&!spf.status&&sparse_unbinds==2&&!nvg_guest_root_free(c,&sppf)&&!sppf.status);
+                assert(!nvg_guest_root_free(c,&spf)&&!spf.status&&sparse_unbinds==4&&!nvg_guest_root_free(c,&sppf)&&!sppf.status);
                 struct nvg_heap32 sp2=sp;sp2.data.alloc.memory=0x9ac6;sp2.data.alloc.offset=0;sp2.data.alloc.attr=0x1000000u;sp2.data.alloc.size=0x20000;
                 struct nvg_heap32 sp2bad=sp2;sp2bad.data.alloc.attr=0x11000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sp2bad)==-1);
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sp2)&&!sp2.status&&sp2.data.alloc.offset==0x12000000);
@@ -1350,14 +1420,22 @@ int main(void){
                     txbad=tx;txbad.data.alloc.width=40000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
                     txbad=tx;txbad.data.alloc.height=0;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
                     txbad=tx;txbad.data.alloc.type=0;txbad.data.alloc.attr=0x9000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
-                    txbad=tx;txbad.data.alloc.type=1;txbad.data.alloc.attr=0x1160034u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.type=1;txbad.data.alloc.attr=0x1160074u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.type=1;txbad.data.alloc.attr=0x1160044u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&tx)&&!tx.status&&tx.data.alloc.offset==0x14000000);
                     struct nvg_rm_free txf={.root=a.object,.parent=dc.object,.object=0x9ac7};
                     assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
                     struct nvg_heap32 tx4=tx;tx4.data.alloc.offset=0;tx4.data.alloc.attr=0x9020034u;
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&tx4)&&!tx4.status&&tx4.data.alloc.offset==0x14000000);
                     assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
-                    puts("RM_WORKER_ICD_SPARSE_TEXTURE_VA_FIXTURE PASS: typed TEXTURE sparse VA with surface extent, 1 and 4 samples; virtual/16-sample, over-limit or lone extent, untyped extent and sampled DEPTH refused; free");
+                    /* 14th K1 (nvgmetal_caps msaa-2/4/8): the multisample depth attachment, DEPTH 2, 4 and 8 samples, 64 KiB */
+                    for(unsigned k=0;k<3;k++){
+                        struct nvg_heap32 dm=tx;dm.data.alloc.offset=0;dm.data.alloc.type=1;dm.data.alloc.attr=k==0?0x1160014u:k==1?0x1160024u:0x1160054u;
+                        dm.data.alloc.size=0x10000;dm.data.alloc.width=64;dm.data.alloc.height=64;
+                        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&dm)&&!dm.status&&dm.data.alloc.offset==0x15000000);
+                        assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
+                    }
+                    puts("RM_WORKER_ICD_SPARSE_TEXTURE_VA_FIXTURE PASS: typed TEXTURE sparse VA with surface extent, 1 and 4 samples; multisample DEPTH 2/4/8; virtual/6-sample, over-limit or lone extent and untyped extent refused; free");
                 }
                 puts("RM_WORKER_ICD_VIRTUAL_ATTR2_FIXTURE PASS: owned-range 1MiB attr 0xaa800000/attr2 5 reservation and free");
             }
@@ -1737,8 +1815,13 @@ int main(void){
                 im.object=0x7778;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&iq)==-1&&*e==22&&surf_grants==2&&surf_dups==1);
                 /* an export from a token holds nothing to export: refused as any non-export */
                 uint32_t st=UINT32_MAX;assert(!nvg_guest_surface_dirty(77,0,0,&st)&&!st&&surf_dirties==1);
+                /* a reader's refresh: the grant again on the same root, no token and no dup; a refusal carries no block */
+                uint32_t blk=UINT32_MAX;st=UINT32_MAX;
+                assert(!nvg_guest_surface_refresh(77,0,0x7e9000,&st,&blk)&&!st&&blk==9&&surf_grants==3&&surf_dups==1);
+                assert(!nvg_guest_surface_refresh(78,0,0x7e9000,&st,&blk)&&st==0x80000003u&&!blk&&surf_grants==4);
+                assert(nvg_guest_surface_refresh(77,0,0,&st,&blk)==-1&&*e==22&&surf_grants==4);
                 assert(!nvg_guest_close(t1)&&!nvg_guest_close(t2));
-                puts("RM_WORKER_SURFACE_IMPORT_FIXTURE PASS: token, SURF_VRAM grant, translated dup, one import per token, kernel refusal, SURF_DIRTY");
+                puts("RM_WORKER_SURFACE_IMPORT_FIXTURE PASS: token, SURF_VRAM grant, translated dup, one import per token, kernel refusal, SURF_DIRTY, refresh");
             }
             calls=1;closes=0;
             puts("RM_WORKER_ATTACH_FD_FIXTURE PASS: native device pin, exact GPU, alias lifetime, final close");

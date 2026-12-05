@@ -81,6 +81,14 @@ static bool isInt(const Metadata *m) {
 }
 static int64_t mdint(const Metadata *m) {
   if (isInt(m)) return cast<ConstantInt>(cast<ConstantAsMetadata>(m)->getValue())->getSExtValue();
+  // an attribute given by an expression ([[color(fc & 15)]]): Metal names a global its static initializer fills,
+  // constant once the initializers have run over the function constants
+  if (auto *c = dyn_cast_or_null<ConstantAsMetadata>(m))
+    if (auto *g = dyn_cast<GlobalVariable>(c->getValue()->stripPointerCasts())) {
+      if (g->isConstant() && g->hasDefinitiveInitializer())
+        if (auto *ci = dyn_cast<ConstantInt>(g->getInitializer())) return ci->getSExtValue();
+      fail("metadata", "an attribute given by " + g->getName() + ", which no static initializer made constant (a function constant it needs without --fc?)");
+    }
   fail("metadata", "expected integer metadata");
 }
 static bool has(const MDNode *n, StringRef s) {
@@ -97,6 +105,96 @@ static std::string afterStr(const MDNode *n, StringRef key) {
   for (unsigned i = 0; i + 1 < n->getNumOperands(); ++i)
     if (mdstr(n->getOperand(i)) == key) return mdstr(n->getOperand(i + 1));
   return "";
+}
+static std::string jsonEsc(const std::string &s);
+// "arguments" of the reflection: the entry's resource arguments as Apple's AIR declares them, for MTLFunction.arguments
+// and newArgumentEncoderWithBufferIndex: (NVGMetal). Builtins and stage_in are left out. Types are AIR's own spellings
+// (type_name); mapping them to MTLDataType / MTLTextureType is the runtime's, with the SDK's enums. An argument buffer
+// (air.struct_type_info) lists its members: struct_type_info is (offset, element size, array length or 0, type, name)
+// per member, then its attributes; a member with air.indirect_argument is a resource whose [[id(n)]] is that node's
+// air.location_index, a plain data member has id -1.
+// the members of an air.struct_type_info node: groups (offset, element size, array length or 0, type name, name) each
+// followed by attribute pairs; a member that is itself a struct carries its own air.struct_type_info (nested members)
+static std::string structMembers(const MDNode *st, int depth = 0) {
+  std::string j = "[";
+  bool f = true;
+  for (unsigned i = 0; st && i + 4 < st->getNumOperands();) {
+    if (!isInt(st->getOperand(i)) || !isInt(st->getOperand(i + 1)) || !isInt(st->getOperand(i + 2))) { ++i; continue; }
+    int64_t off = mdint(st->getOperand(i)), esz = mdint(st->getOperand(i + 1)), alen = mdint(st->getOperand(i + 2));
+    std::string ty = mdstr(st->getOperand(i + 3)), nm = mdstr(st->getOperand(i + 4)), nested;
+    i += 5;
+    while (i + 1 < st->getNumOperands() && !isInt(st->getOperand(i))) {
+      if (mdstr(st->getOperand(i)) == "air.struct_type_info" && depth < 16)
+        if (auto *sn = dyn_cast<MDNode>(st->getOperand(i + 1))) nested = structMembers(sn, depth + 1);
+      i += 2;
+    }
+    j += std::string(f ? "" : ",") + "{\"name\":\"" + jsonEsc(nm) + "\",\"offset\":" + std::to_string(off) + ",\"type_name\":\"" +
+         jsonEsc(ty) + "\",\"size\":" + std::to_string(esz) + ",\"count\":" + std::to_string(alen ? alen : 1) + ",\"array\":" +
+         (alen ? "true" : "false") + (nested.empty() ? "" : ",\"members\":" + nested) + "}";
+    f = false;
+  }
+  return j + "]";
+}
+static std::string argReflection(const MDNode *args) {
+  std::string j = "[";
+  bool first = true;
+  for (const MDOperand &op : args->operands()) {
+    auto *n = dyn_cast<MDNode>(op);
+    if (!n || n->getNumOperands() < 2) continue;
+    std::string k = mdstr(n->getOperand(1)), kind;
+    int64_t as = after(n, "air.address_space", -1);
+    if (k == "air.buffer" || k == "air.indirect_buffer") kind = as == 3 ? "threadgroup" : "buffer";
+    else if (k == "air.threadgroup") kind = "threadgroup";
+    else if (k == "air.texture") kind = "texture";
+    else if (k == "air.sampler") kind = "sampler";
+    else continue;
+    int64_t loc = after(n, "air.location_index", -1), count = 1;
+    for (unsigned i = 0; i + 2 < n->getNumOperands(); ++i)
+      if (mdstr(n->getOperand(i)) == "air.location_index" && isInt(n->getOperand(i + 2))) count = mdint(n->getOperand(i + 2));
+    std::string access = has(n, "air.read_write") ? "read_write" : has(n, "air.write") ? "write" : "read";
+    j += std::string(first ? "" : ",") + "{\"name\":\"" + jsonEsc(afterStr(n, "air.arg_name")) + "\",\"kind\":\"" + kind +
+         "\",\"index\":" + std::to_string(loc) + ",\"count\":" + std::to_string(count) + ",\"access\":\"" + access +
+         "\",\"type_name\":\"" + jsonEsc(afterStr(n, "air.arg_type_name")) + "\",\"address_space\":" + std::to_string(as) +
+         ",\"data_size\":" + std::to_string(after(n, "air.arg_type_size", 0)) +
+         ",\"alignment\":" + std::to_string(after(n, "air.arg_type_align_size", 0)) +
+         ",\"buffer_size\":" + std::to_string(after(n, "air.buffer_size", 0)) +
+         ",\"indirect\":" + (k == "air.indirect_buffer" ? "true" : "false");
+    first = false;
+    const MDNode *st = nullptr;
+    for (unsigned i = 0; i + 1 < n->getNumOperands(); ++i)
+      if (mdstr(n->getOperand(i)) == "air.struct_type_info") st = dyn_cast<MDNode>(n->getOperand(i + 1));
+    if (st) j += ",\"members\":" + structMembers(st);   // any buffer's struct layout (MTLStructType)
+    if (st && k == "air.indirect_buffer") {
+      j += ",\"argbuf\":[";
+      bool f2 = true;
+      for (unsigned i = 0; i + 4 < st->getNumOperands();) {
+        if (!isInt(st->getOperand(i)) || !isInt(st->getOperand(i + 1)) || !isInt(st->getOperand(i + 2))) { ++i; continue; }
+        int64_t off = mdint(st->getOperand(i)), esz = mdint(st->getOperand(i + 1)), alen = mdint(st->getOperand(i + 2));
+        std::string ty = mdstr(st->getOperand(i + 3)), nm = mdstr(st->getOperand(i + 4)), mk;
+        int64_t id = -1; std::string macc;
+        i += 5;
+        while (i + 1 < st->getNumOperands() && !isInt(st->getOperand(i))) {   // this member's attributes
+          std::string a = mdstr(st->getOperand(i));
+          if (a == "air.indirect_argument")
+            if (auto *ia = dyn_cast<MDNode>(st->getOperand(i + 1))) {
+              id = after(ia, "air.location_index", -1);
+              std::string ik = ia->getNumOperands() > 1 ? mdstr(ia->getOperand(1)) : "";
+              mk = ik == "air.buffer" ? "buffer" : ik == "air.texture" ? "texture" : ik == "air.sampler" ? "sampler" : ik;
+              if (ik != "air.sampler") macc = has(ia, "air.read_write") ? "read_write" : has(ia, "air.write") ? "write" : "read";
+            }
+          i += 2;
+        }
+        j += std::string(f2 ? "" : ",") + "{\"name\":\"" + jsonEsc(nm) + "\",\"id\":" + std::to_string(id) + ",\"kind\":\"" +
+             (mk.empty() ? "data" : mk) + "\",\"access\":\"" + (macc.empty() ? "read" : macc) + "\",\"offset\":" + std::to_string(off) + ",\"type_name\":\"" + jsonEsc(ty) +
+             "\",\"count\":" + std::to_string(alen ? alen : 1) + ",\"array\":" + (alen ? "true" : "false") +
+             ",\"size\":" + std::to_string(esz) + "}";
+        f2 = false;
+      }
+      j += "]";
+    }
+    j += "}";
+  }
+  return j + "]";
 }
 static std::string jsonEsc(const std::string &s) {
   std::string o;
@@ -152,6 +250,13 @@ struct Ctx {
   // entry 64+n (0 selects 1), exactly as its SPIR-V translator writes it (n7g: textureRead, sampleTexel). The table then
   // covers entry 64+n: tableN entries.
   bool texHeap = false; unsigned tableN = kTableEntries;
+  // --heap-index raw (NVG Binding ABI v2, NVGMetal): a heap index is used as read, 0 being "no resource" that the heap
+  // never writes (a handle 0 is the application's error, as in Metal). Default: MetalTest's form, where 0 selects 1.
+  bool heapRaw = false;
+  // a library call without templates: reflection only, no GLVC (NVGMetal's static samplers, argument reflection, function
+  // info); a texture an argument buffer holds takes the heap path there too, whichever ABI compiles it later (14th K1:
+  // probe_argbuf_tex failed in NVGMTLTextures' reflection call, which passes no --heap-index)
+  bool reflectOnly = false;
   // binding of constexpr sampler k: 176+k in NVMTL; MetalTest's translator puts them elsewhere (n7g: 160 in a shader
   // without sampler arguments), so build_payload.py passes the binding its SPIR-V declares (--static-sampler-base)
   unsigned staticSmpBase = kStaticSmpBase;
@@ -318,7 +423,7 @@ struct Ctx {
     IRBuilder<>::InsertPointGuard guard(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
     Value *w = B.CreateTrunc(ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(64 + t.slot))), i32());
     Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
-    idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
+    if (!heapRaw) idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
     return heapH[t.slot] = heapAt(g, idx);
   }
   // a handle an argument buffer holds (TexInfo::dyn), at the current insertion point: the low word of the 64-bit
@@ -337,7 +442,7 @@ struct Ctx {
       return heapAt(smpHeap, B.CreateAnd(w, B.getInt32(0x7ff)));
     }
     Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
-    idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
+    if (!heapRaw) idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
     return heapAt(heapGlobal(t), idx);
   }
   Value *tableEntry(unsigned n, Type *ptrTy) {
@@ -511,7 +616,11 @@ struct Lower {
     if (auto *ci = dyn_cast<CallInst>(v))
       if (ci->getCalledFunction() && ci->getCalledFunction()->getName().starts_with("air2nvvm.res."))
         return X.resById.at((int)cast<ConstantInt>(ci->getArgOperand(0))->getZExtValue());
-    if (auto *ld = dyn_cast<LoadInst>(v); ld && (sampler || !fn.empty()) && X.texHeap) {
+    // the heap path: MetalTest's ABI (--tex-heap) and NVGMetal's (--heap-index raw, nvg_args.h: set 2, binding 0 the
+    // sampled images, binding 1 the samplers, index 0 no resource), whose direct textures keep their own bindings
+    // (14th K1: probe_argbuf_tex). Only sample passes the AIR name, so a texture an argument buffer holds is sampled
+    // here; read / write of one still stop below, never read binding 0 as a storage image.
+    if (auto *ld = dyn_cast<LoadInst>(v); ld && (sampler || !fn.empty()) && (X.texHeap || X.heapRaw || X.reflectOnly)) {
       auto it = dyn.find(ld);
       if (it != dyn.end()) return it->second;
       TexInfo t; t.dyn = ld; t.heap = !sampler;
@@ -524,7 +633,9 @@ struct Lower {
         std::string base = ty.str();
         base.erase(std::remove(base.begin(), base.begin() + std::min<size_t>(base.size(), ty.starts_with("depth") ? 6 : 8), '_'),
                    base.begin() + std::min<size_t>(base.size(), ty.starts_with("depth") ? 6 : 8));
-        TexInfo p = parseTexType(base + (sfx.contains("u32") ? "<uint>" : sfx.contains("i32") ? "<int>" : "<float>"));
+        // the component type: .v4f32, .v4u32 / .v4i32 (sample), or read's .u.v4i32 / .s.v4i32 (unsigned / signed)
+        bool u = sfx.starts_with("u.") || (!sfx.starts_with("s.") && sfx.contains("u32"));
+        TexInfo p = parseTexType(base + (u ? "<uint>" : sfx.contains("i32") ? "<int>" : "<float>"));
         t.dim = p.dim; t.comp = p.comp; t.depth = p.depth;
       }
       dynLoads.push_back(ld);
@@ -594,7 +705,22 @@ struct Lower {
     if (name.starts_with("air.is_null_texture_")) {
       TexInfo &t = texOf(arg(0), "is_null_texture");
       if (t.null) return B.getTrue();
-      fail("resource", "is_null_texture of a bound texture: needs the handle a null descriptor gives on NVIDIA, not measured yet");
+      // NVGMetal's runtime writes the heap's index-0 descriptor (NVG_HEAP_NULL_INDEX, "no resource": a valid 1x1
+      // placeholder view) into every sampled-texture binding with nothing bound (nvg_device.c args_null_writes), so a
+      // nil [[texture(n)]] carries the same view, and its handle, as heap entry 0
+      if (!X.heapRaw) fail("resource", "is_null_texture of a bound texture: only NVGMetal's heap (--heap-index raw) has index 0 as the null descriptor");
+      if (t.storage || t.heap || t.dyn) fail("resource", "is_null_texture of a storage texture or of an argument buffer's texture: no null descriptor to compare with yet");
+      return B.CreateICmpEQ(handle(t), X.heapAt(X.heapGlobal(t), B.getInt32(0)));
+    }
+    // An access through a texture known here to be Metal's null texture (texture2d<T>(), what QuartzCore's
+    // [[function_constant(fc_has_*)]] textures fold to when the constant is false): no descriptor exists for it, so none
+    // is read. Every result is zero and a write is dropped, as Vulkan's nullDescriptor (robustness2) defines for a null
+    // descriptor; the code that does it is the one the constant turned off, which CoreAnimation does not reach.
+    if (auto *c0 = dyn_cast<CallInst>(arg(0)->stripPointerCasts());
+        c0 && c0->getCalledFunction() && c0->getCalledFunction()->getName().starts_with("air2nvvm.res.") &&
+        X.resById.at((int)cast<ConstantInt>(c0->getArgOperand(0))->getSExtValue()).null) {
+      if (ci->getType()->isVoidTy()) return nullptr;
+      return Constant::getNullValue(ci->getType());
     }
     if (name.starts_with("air.get_width_") || name.starts_with("air.get_height_") || name.starts_with("air.get_depth_") ||
         name.starts_with("air.get_array_size_") || name.starts_with("air.get_num_mip_levels_") || name.starts_with("air.get_num_samples_")) {
@@ -604,10 +730,27 @@ struct Lower {
         return B.CreateCall(X.decl("llvm.nvvm.tex.query", I32, {I32, I64, I32}), {B.getInt32(48 | dimCode(t.dim)), h, B.getInt32(0)});
       if (name.starts_with("air.get_num_samples_"))
         return B.CreateCall(X.decl("llvm.nvvm.tex.query", I32, {I32, I64, I32}), {B.getInt32(64 | dimCode(t.dim)), h, B.getInt32(0)});
-      Value *lod = n > 1 ? toI32(arg(1)) : B.getInt32(0);
-      Value *q = B.CreateCall(X.decl("llvm.nvvm.tex.query.composite", FixedVectorType::get(I32, 4), {I32, I64, I32}), {B.getInt32(0), h, lod});
       unsigned c = name.starts_with("air.get_width_") ? 0 : name.starts_with("air.get_height_") ? 1 :
                    name.starts_with("air.get_depth_") ? 2 : spatial(t.dim) == 1 ? 1 : 2;  // array size after the spatial size
+      // 14th K1 (out22, the right slot after PR #101): the image.size form below gave 1 for every write / read_write
+      // texture (header words 0 at c[0x0][0x2d0] + handle * 32), so a storage texture's size takes TXQ on its own slot
+      // again, as sampled textures do (right in every run); the old 0 was the slot of binding 482 (PR #101).
+      if (false && t.storage && t.dim != "buffer") {
+        // a write / read_write texture's size is the image's, as NVIDIA lowers GLSL imageSize: nv.glv.image.size on the
+        // storage handle with 0x90000000 | array 0x40000 | multisample 0x100 | dimension (the driver's lowering of
+        // unformatted images, CPU 05-dic). TXQ on a storage descriptor gave 0: nvgm-s3c/d (13th K1), every thread of
+        // tex_store / tex_rw / sample left at the get_width guard and nothing was written. Levels other than 0 cannot be
+        // written (write_texture refuses them), so the lod is not asked.
+        unsigned k = (t.dim == "cube" || t.dim == "cubearray" ? 2 : spatial(t.dim)) + (isArray(t.dim) ? 1 : 0);
+        Type *rt = k == 1 ? (Type *)I32 : FixedVectorType::get(I32, k);
+        uint32_t code = 0x90000000u | (isArray(t.dim) ? 0x40000u : 0) | (StringRef(t.dim).starts_with("2dms") ? 0x100u : 0) | dimCode(t.dim);
+        Value *q = B.CreateCall(X.decl(std::string("nv.glv.image.size_") + (k == 1 ? "i" : k == 2 ? "v2i" : "v3i"), rt, {I64, I32, I32, I32}),
+                                {h, B.getInt32((int32_t)code), B.getInt32(0), B.getInt32(0)});
+        if (c >= k) fail("resource", "texture query of a component the storage texture does not have");
+        return B.CreateZExtOrTrunc(k == 1 ? q : B.CreateExtractElement(q, c), ci->getType());
+      }
+      Value *lod = n > 1 ? toI32(arg(1)) : B.getInt32(0);
+      Value *q = B.CreateCall(X.decl("llvm.nvvm.tex.query.composite", FixedVectorType::get(I32, 4), {I32, I64, I32}), {B.getInt32(0), h, lod});
       return B.CreateZExtOrTrunc(B.CreateExtractElement(q, c), ci->getType());
     }
     if (name.starts_with("air.write_texture_")) {
@@ -629,7 +772,11 @@ struct Lower {
       return nullptr;
     }
     if (name.starts_with("air.read_texture_")) {
-      TexInfo &t = texOf(arg(0), "texture read");
+      // a handle an argument buffer holds is read through the heap of sampled images when the call's access (its last
+      // operand: 0 sample, 1 read, 2 write, 3 read_write) says the texture is not a storage one (probe_bindless)
+      auto *acc = dyn_cast<ConstantInt>(arg(n - 1));
+      bool sampledAccess = acc && acc->getZExtValue() <= 1;
+      TexInfo &t = texOf(arg(0), "texture read", sampledAccess ? name : StringRef());
       // (texture, [read sampler,] coord, [layer,] [offset,] lod, access)
       unsigned at = arg(1)->getType()->isPointerTy() ? 2 : 1;
       Value *coord = arg(at++), *layer = isArray(t.dim) ? arg(at++) : nullptr;
@@ -954,7 +1101,27 @@ struct Lower {
     // llvm.fptoui.sat.i1 (its compiler aborts on one: CoreImage solverConstraints, 2026-12-04)
     if (T->getScalarSizeInBits() == 1)
       return from == "f" ? B.CreateFCmpUNE(v, Constant::getNullValue(v->getType())) : B.CreateICmpNE(v, Constant::getNullValue(v->getType()));
-    if (from == "f") return B.CreateIntrinsic(to == "s" ? Intrinsic::fptosi_sat : Intrinsic::fptoui_sat, {T, v->getType()}, {v});
+    if (from == "f") {
+      if (X.stage != "vertex") return B.CreateIntrinsic(to == "s" ? Intrinsic::fptosi_sat : Intrinsic::fptoui_sat, {T, v->getType()}, {v});
+      // vertex shaders: NVIDIA's compiler returns success without an NVuc for llvm.fpto[su]i.sat (any width: QuartzCore's
+      // path_stroke_curve_vert, reduced to its one llvm.fptoui.sat.i16.f32; the same with i8, i16 and i32, unsigned or
+      // signed), as for llvm.sin/cos there. The same saturation, spelled out: NaN gives 0, below the range its minimum,
+      // at or above 2^N (2^(N-1) signed) its maximum; half is widened to float first so the bounds stay exact.
+      bool sg = to == "s";
+      unsigned n = T->getScalarSizeInBits();
+      if (v->getType()->getScalarType()->isHalfTy()) {
+        Type *ft = B.getFloatTy();
+        if (auto *vt = dyn_cast<VectorType>(v->getType())) ft = VectorType::get(ft, vt->getElementCount());
+        v = B.CreateFPExt(v, ft);
+      }
+      Type *F = v->getType();
+      Constant *lo = ConstantFP::get(F, sg ? -std::ldexp(1.0, (int)n - 1) : 0.0), *hi = ConstantFP::get(F, std::ldexp(1.0, sg ? (int)n - 1 : (int)n));
+      Value *c = B.CreateBinaryIntrinsic(Intrinsic::maxnum, v, lo);   // NaN -> lo
+      Value *r = sg ? B.CreateFPToSI(B.CreateSelect(B.CreateFCmpOGE(c, hi), lo, c), T) : B.CreateFPToUI(B.CreateSelect(B.CreateFCmpOGE(c, hi), lo, c), T);
+      r = B.CreateSelect(B.CreateFCmpOGE(v, hi), ConstantInt::get(T, sg ? APInt::getSignedMaxValue(n) : APInt::getMaxValue(n)), r);
+      if (sg) r = B.CreateSelect(B.CreateFCmpUNO(v, v), Constant::getNullValue(T), r);
+      return r;
+    }
     if (sat) {
       unsigned tb = T->getScalarSizeInBits(), fb = v->getType()->getScalarSizeInBits();
       bool ss = from == "s", ts = to == "s";
@@ -1003,13 +1170,23 @@ struct Lower {
     if (base == "sin") return trig(Intrinsic::sin, "llvm.nvvm.sin.approx.f32");
     if (base == "cos") return trig(Intrinsic::cos, "llvm.nvvm.cos.approx.f32");
     if (base == "tan") return B.CreateFDiv(trig(Intrinsic::sin, "llvm.nvvm.sin.approx.f32"), trig(Intrinsic::cos, "llvm.nvvm.cos.approx.f32"));
+    // half log2: NVIDIA's 620.70.06 compiler traps (SIGILL in _nv002nvvm) on llvm.log2.f16 in a fragment shader
+    // (QuartzCore's variable_blur_frag_lph and glass_background*_lph; the same NVVM with llvm.log2.f32 between an
+    // fpext and an fptrunc compiles). Its own GLSL lowering of a float16_t log2 is llvm.nvvm.lg2.approx.f16; the float
+    // log2 rounded to half is at least as accurate as Metal's half log2, so that is what half gets.
+    auto lg2 = [&](Value *x) -> Value * {
+      Type *xt = x->getType();
+      if (!xt->getScalarType()->isHalfTy()) return B.CreateUnaryIntrinsic(Intrinsic::log2, x);
+      Type *ft = xt->isVectorTy() ? (Type *)VectorType::get(B.getFloatTy(), cast<VectorType>(xt)->getElementCount()) : B.getFloatTy();
+      return B.CreateFPTrunc(B.CreateUnaryIntrinsic(Intrinsic::log2, B.CreateFPExt(x, ft)), xt);
+    };
     if (base == "exp2") return un(Intrinsic::exp2);
-    if (base == "log2") return un(Intrinsic::log2);
+    if (base == "log2") return lg2(a(0));
     if (base == "exp") return expE(B, a(0));
     if (base == "exp10") return B.CreateUnaryIntrinsic(Intrinsic::exp2, B.CreateFMul(a(0), ConstantFP::get(t, M_LN10 / M_LN2)));
-    if (base == "log") return B.CreateFMul(un(Intrinsic::log2), ConstantFP::get(t, M_LN2));
-    if (base == "log10") return B.CreateFMul(un(Intrinsic::log2), ConstantFP::get(t, M_LN2 / M_LN10));
-    if (base == "pow" || base == "powr") return B.CreateUnaryIntrinsic(Intrinsic::exp2, B.CreateFMul(a(1), B.CreateUnaryIntrinsic(Intrinsic::log2, a(0))));
+    if (base == "log") return B.CreateFMul(lg2(a(0)), ConstantFP::get(t, M_LN2));
+    if (base == "log10") return B.CreateFMul(lg2(a(0)), ConstantFP::get(t, M_LN2 / M_LN10));
+    if (base == "pow" || base == "powr") return B.CreateUnaryIntrinsic(Intrinsic::exp2, B.CreateFMul(a(1), lg2(a(0))));
     if (base == "fmin") return bin(Intrinsic::minnum);
     if (base == "fmax") return bin(Intrinsic::maxnum);
     if (base == "fmin3") return B.CreateBinaryIntrinsic(Intrinsic::minnum, bin(Intrinsic::minnum), a(2));
@@ -2246,7 +2423,7 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
 static int run(int argc, const char *const *argv, Io *io) {
   std::unique_ptr<LLVMContext> ownC = std::make_unique<LLVMContext>();
   bool linkAuto = false;
-  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
+  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false, heapRaw = false; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
   std::map<std::string, std::string> opt;
   Ctx *Xp = nullptr;
@@ -2279,6 +2456,11 @@ static int run(int argc, const char *const *argv, Io *io) {
       else if (a == "--buffers") { std::string v = next(); if (v != "ssbo" && v != "table") fail("stage", "--buffers ssbo|table"); buffersArg = v; }
       else if (a == "--ssbo") ssboArg = next();
       else if (a == "--tex-heap") texHeap = true;
+      else if (a == "--heap-index") {
+        std::string v = next();
+        if (v != "raw" && v != "metaltest") fail("stage", "--heap-index raw|metaltest");
+        heapRaw = v == "raw";
+      }
       else if (a == "--static-sampler-base") staticSmpBase = std::stoul(next());
       else if (a == "--visible") visibleArg = next();
       else in = a;
@@ -2290,7 +2472,7 @@ static int run(int argc, const char *const *argv, Io *io) {
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
                                   "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx|name=value,.. (a vector: idx=x:y:z:w)] [--link key=loc,..] [--link-auto] [--set s] [--classify] [--fc-default] [--amplification n] [--output-mask m] "
-                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] [--visible f,..] "
+                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--heap-index raw|metaltest] [--static-sampler-base b] [--visible f,..] "
                                   "[--glvc out.glvc --templates dir --dp-templates dir [--opt n] [--tess spacing,order]]");
     LLVMContext &C = *ownC;
     std::unique_ptr<Module> Mp = loadModule(in, entryName, C, io);
@@ -2300,7 +2482,12 @@ static int run(int argc, const char *const *argv, Io *io) {
       for (StringRef rest = s; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; auto [k, v] = item.rsplit('='); fn(k.str(), v.str()); }
     };
     splitList(linkArg, [&](std::string k, std::string v) { X.link[k] = std::stoul(v); });
-    X.linkAuto = linkAuto;
+    // a library call without templates writes no GLVC, only the reflection (NVGMetal's static samplers, argument
+    // reflection, function info): varying locations exist only in the GLVC, so the ones no --link gives are placed as
+    // --link-auto would, not refused (14th K1: caps' quads pipeline, "no --link location for varying
+    // generated(5colorDv4_f)", from such a call on its vertex function)
+    X.reflectOnly = io && glvcOpts.templates.empty();
+    X.linkAuto = linkAuto || X.reflectOnly;
     splitList(tgArg, [&](std::string k, std::string v) { X.tgLen[std::stoul(k)] = std::stoul(v); });
     std::map<std::string, std::string> fcByName;   // --fc name=value (Metal's named constants): resolved below by air.function_constants
     splitList(fcArg, [&](std::string k, std::string v) {
@@ -2338,7 +2525,7 @@ static int run(int argc, const char *const *argv, Io *io) {
     auto *air = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue());
     MDNode *outs = X.stage == "kernel" ? nullptr : cast<MDNode>(desc->getOperand(1));
     auto *ins = cast<MDNode>(desc->getOperand(2));
-    X.texHeap = texHeap; X.staticSmpBase = staticSmpBase;
+    X.texHeap = texHeap; X.heapRaw = heapRaw; X.staticSmpBase = staticSmpBase;
     if (texHeap)  // the address table must cover entry 64+n of every sampled texture
       for (const MDOperand &op : ins->operands()) {
         auto *n = cast<MDNode>(op);
@@ -2405,12 +2592,22 @@ static int run(int argc, const char *const *argv, Io *io) {
       for (MDNode *n : fcs->operands())
         if (auto *g = dyn_cast_or_null<GlobalVariable>(cast<ValueAsMetadata>(n->getOperand(0))->getValue())) fcIndex[g] = mdint(n->getOperand(3));
     std::vector<Function *> ctorFns;
-    if (GlobalVariable *ctors = M.getGlobalVariable("llvm.global_ctors")) {
-      if (auto *arr = dyn_cast<ConstantArray>(ctors->getInitializer())) {
-        for (Use &u : arr->operands()) {
-          auto *f = dyn_cast<Function>(cast<ConstantStruct>(u.get())->getOperand(1)->stripPointerCasts());
-          if (!f) continue;
-          ctorFns.push_back(f);
+    GlobalVariable *ctors = M.getGlobalVariable("llvm.global_ctors");
+    if (ctors)
+      if (auto *arr = dyn_cast<ConstantArray>(ctors->getInitializer()))
+        for (Use &u : arr->operands())
+          if (auto *f = dyn_cast<Function>(cast<ConstantStruct>(u.get())->getOperand(1)->stripPointerCasts())) ctorFns.push_back(f);
+    // Metal also lists them in !air.static_init: Unity's [[color(rp_output_remap_mask & 15)]] gives the render target
+    // index as a global (@__metal_implicit_attr_int_expr_0) that _GLOBAL__sub_I_program_source fills from the constant
+    NamedMDNode *staticInit = M.getNamedMetadata("air.static_init");
+    if (staticInit)
+      for (MDNode *n : staticInit->operands())
+        for (const MDOperand &op : n->operands())
+          if (auto *vm = dyn_cast_or_null<ValueAsMetadata>(op.get()))
+            if (auto *f = dyn_cast<Function>(vm->getValue()->stripPointerCasts()); f && !is_contained(ctorFns, f)) ctorFns.push_back(f);
+    if (!ctorFns.empty()) {
+      {
+        for (Function *f : ctorFns) {
           // run the initializer: the function constants are constants by now, so every branch and every stored value
           // is one (QuartzCore's ogl_metal_uber derives its feature flags over several blocks); each global it stores
           // then holds that value from the start
@@ -2506,7 +2703,8 @@ static int run(int argc, const char *const *argv, Io *io) {
           for (auto &[g, c] : mem) g->removeDeadConstantUsers();
         }
       }
-      ctors->eraseFromParent();
+      if (ctors) ctors->eraseFromParent();
+      if (staticInit) staticInit->eraseFromParent();
       for (Function *f : ctorFns) { f->removeDeadConstantUsers(); if (f->use_empty()) f->eraseFromParent(); }
     }
 
@@ -3278,7 +3476,8 @@ static int run(int argc, const char *const *argv, Io *io) {
          << ",\"slot\":" << r.slot << ",\"bytes\":" << r.bytes << ",\"dim\":\"" << r.dim << "\",\"comp\":\"" << r.comp << "\",\"depth\":"
          << (r.depth ? "true" : "false") << ",\"readonly\":" << (r.readonly ? "true" : "false") << ",\"words\":[" << r.words[0] << "," << r.words[1] << "]}";
     }
-    js << "],\"air_intrinsics\":[";
+    js << "],\"arguments\":" << argReflection(cast<MDNode>(desc->getOperand(2)));
+    js << ",\"air_intrinsics\":[";
     { size_t i = 0; for (auto &s : airNames) js << (i++ ? "," : "") << "\"" << s << "\""; }
     js << "]";
     if (linkAuto) {   // the locations of the varyings this function uses, in the order it declares them

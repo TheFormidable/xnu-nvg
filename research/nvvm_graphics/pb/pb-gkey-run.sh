@@ -1,5 +1,5 @@
 #!/bin/bash
-# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin|--a3|--api|--kcache|--calc|--inproc|--meshs3|--mesh|--meshinj|--meshinj2|--meshobj|--meshobjs3|--shaders3|--nvgl|--nvgl2|--meshref|--sweep] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
+# research/nvvm_graphics/pb/pb-gkey-run.sh [--varyings|--live|--twin|--a3|--api|--kcache|--calc|--inproc|--meshs3|--mesh|--meshinj|--meshinj2|--meshobj|--meshobjs3|--shaders3|--nvgl|--nvgl2|--nvgl3|--oracle|--oracle-sweep|--oracle-render|--oracle-ca|--oracle-local|--oracle-switch|--oracle-derive|--meshref|--sweep] TAG [SECONDS] : pb21, which keys a graphics pipeline binary takes. pb20: a
 # compute binary takes a key donated with its own layout, but hp (the graphics pair) refuses the donor keys even with
 # its own create info (COMPILE_REQUIRED), while the stage keys come out the same. One process each (P14, NVG_PB_GFX=4):
 # the keys of P11's create info with the shaders named (gv/gf: hp's own g.vert/g.frag; gv2/gf2: same interface, other
@@ -60,6 +60,30 @@ set -u
 # --nvgl2 TAG [SECONDS] (pb40 round 2): pb-nvgl-run.sh --table, Metal kernels through nvg_shader_compute_pipeline on that
 # layout with the record words resolved from round 1's rules
 [ "${1:-}" = --nvgl2 ] && { shift; exec bash "$(dirname "$0")/pb-nvgl-run.sh" "${1:?tag}" "${2:-60}" --table; }
+# --nvgl3 TAG [SECONDS] (pb40c, round 3): pb-nvgl-run.sh --export, the driver's nvgl/nvgls/donor pipelines of that layout
+# exported (state block of a dynamic uniform buffer layout, after pb40b's Xid 13); nothing of ours on the GPU
+[ "${1:-}" = --nvgl3 ] && { shift; exec bash "$(dirname "$0")/pb-nvgl-run.sh" "${1:?tag}" "${2:-60}" --export; }
+# --oracle TAG [SECONDS] (pb41): pb-oracle-run.sh, NVGMetal's fixed layouts (metal/core/nvg_device.h) measured: the
+# driver's SPIR-V pipelines on them under the hook in capture mode with LOWERDUMP, every binary exported, nothing run
+[ "${1:-}" = --oracle ] && { shift; exec bash "$(dirname "$0")/pb-oracle-run.sh" "${1:?tag}" "${2:-60}"; }
+# --oracle-derive TAG (pb41, no GPU): pb-oracle-derive.sh, the rules, layouts and state words of an --oracle run as
+# small text (runs/TAG/derived.tar.xz and .b64), so no binary of the driver leaves the Mac
+# --oracle-sweep TAG [SECONDS] (pb42): pb-oracle-run.sh --sweep, layout_oracle's sweep variants exported (no hook, no
+# dispatch), for the state words that follow a kernel's resources; then --oracle-derive TAG
+[ "${1:-}" = --oracle-sweep ] && { shift; exec bash "$(dirname "$0")/pb-oracle-run.sh" "${1:?tag}" "${2:-60}" --sweep; }
+# --oracle-render TAG [SECONDS] (pb43): pb-oracle-run.sh --render, nvg_render-shaped pipelines (depth, MSAA, caps quads'
+# vertex features) exported (no hook, no draw); then --oracle-derive TAG
+[ "${1:-}" = --oracle-render ] && { shift; exec bash "$(dirname "$0")/pb-oracle-run.sh" "${1:?tag}" "${2:-60}" --render; }
+# --oracle-ca TAG [SECONDS] (pb44): pb-oracle-run.sh --ca, the same pipelines with Core Animation's color formats, premultiplied
+# blending and write masks (layout_oracle "ca"); then --oracle-derive TAG
+[ "${1:-}" = --oracle-ca ] && { shift; exec bash "$(dirname "$0")/pb-oracle-run.sh" "${1:?tag}" "${2:-60}" --ca; }
+# --oracle-local TAG [SECONDS] (pb45): pb-oracle-run.sh --local, local memory in a fragment, a vertex and a kernel
+# (layout_oracle "local"); then --oracle-derive TAG
+[ "${1:-}" = --oracle-local ] && { shift; exec bash "$(dirname "$0")/pb-oracle-run.sh" "${1:?tag}" "${2:-60}" --local; }
+# --oracle-switch TAG [SECONDS] (pb46): pb-oracle-run.sh --switch, a jump-table switch in a fragment, a vertex and a
+# kernel (layout_oracle "switch"); then --oracle-derive TAG
+[ "${1:-}" = --oracle-switch ] && { shift; exec bash "$(dirname "$0")/pb-oracle-run.sh" "${1:?tag}" "${2:-60}" --switch; }
+[ "${1:-}" = --oracle-derive ] && { shift; exec bash "$(dirname "$0")/pb-oracle-derive.sh" "${1:?tag}"; }
 [ "${1:-}" = --inproc ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "${1:?tag}" "${2:-60}" --glvc a3t; }
 [ "${1:-}" = --kcache ] && { shift; exec bash "$(dirname "$0")/pb-api-run.sh" "${1:?tag}" "${2:-60}" --cache ${3:+"$3"}; }
 X=$(cd "$(dirname "$0")/../../.." && pwd)

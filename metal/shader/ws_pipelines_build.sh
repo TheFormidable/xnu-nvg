@@ -1,0 +1,18 @@
+#!/bin/bash
+# Builds ws_pipelines (the CPU check of WindowServer's pipelines, ws_pipelines.c) into OUT, as check_shader.sh builds
+# test_shader: libair2nvvm, nvg_shader, nvg_s3, nvg_metallib. Linux.  usage: ws_pipelines_build.sh OUT [llvm-config]
+set -euo pipefail
+O=$1; LC=${2:-${LLVM_CONFIG:-llvm-config-18}}
+here=$(cd "$(dirname "$0")" && pwd); X=$(cd "$here/../.." && pwd); A2=$X/research/nvvm_graphics/air2nvvm
+VK=${VULKAN_INCLUDE:-/usr/include}
+mkdir -p "$O"
+LLVM_CONFIG=$LC sh "$A2/build.sh" --lib "$O" 2> "$O/air2nvvm-build.log"
+cf="-std=c11 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -D_GNU_SOURCE -I$VK -I$X/native/inproc -I$X/metal/core -I$X/metal/shader -I$A2"
+objs=
+for f in metal/shader/ws_pipelines.c metal/shader/nvg_shader.c metal/shader/nvg_shader_cache.c native/inproc/nvg_s3_pipeline.c \
+         native/inproc/nvg_s3_keys.c native/inproc/nvg_s3_keycache.c native/inproc/nvg_s3_twin.c native/inproc/nvg_s3_blob.c \
+         native/inproc/nvg_s3_compile.c metal/core/nvg_glvc_state.c metal/core/nvg_rules.c metal/core/nvg_sparse.c metal/core/nvg_metallib.c; do
+  o=$O/$(basename "$f" .c).o; cc $cf -c "$X/$f" -o "$o"; objs="$objs $o"
+done
+c++ $objs "$O/libair2nvvm.a" -o "$O/ws_pipelines" $($LC --ldflags) -lLLVM-$($LC --version | cut -d. -f1) -ldl -lpthread
+echo "WS_PIPELINES_BUILD PASS $O/ws_pipelines"

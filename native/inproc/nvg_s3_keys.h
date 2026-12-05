@@ -64,7 +64,8 @@ int nvg_s3_keys_donate(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, struct nvg_s3
 /* pb19: a donor key is refused (VK_PIPELINE_COMPILE_REQUIRED at pipeline creation) for a pipeline whose create info
  * differs from the donor's: the key follows the pipeline layout (and, for graphics, likely the fixed state), not the
  * shader (pb13 k1/k2 shared keys between kernels of one layout). So donate per create-info shape: the template's
- * layout and state with the donor shaders in place of its stages (ctmpl: the compute key; gtmpl, vertex+fragment only:
+ * layout and state with the donor shaders in place of its stages (a gtmpl's pNext, VkPipelineRenderingCreateInfo for
+ * dynamic rendering, is kept behind the capture flags; ctmpl: the compute key; gtmpl, vertex+fragment only:
  * those two keys; a mesh+fragment gtmpl: the mesh and fragment keys, with the mesh donor; a task+mesh+fragment gtmpl:
  * the task, mesh and fragment keys, with the task and mesh donors). Other keys in *k are kept. */
 int nvg_s3_keys_donate_like(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
@@ -76,6 +77,18 @@ int nvg_s3_keys_donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkC
                            const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *cs, size_t cs_size,
                            const uint32_t *vs, size_t vs_size, const uint32_t *fs, size_t fs_size,
                            struct nvg_s3_keys *k, VkResult *vk_result);
+
+/* A copy of a SPIR-V module with salt as two unused 32-bit constants before its first function (and the 32-bit unsigned
+ * type, when it has none). Returns the words it takes (written only when cap is enough), 0 for a module it cannot read.
+ * nvgm-c3 (13th K1): pipelines whose binaries share a key run the binary of the first one alive with it, so every
+ * distinct binary needs keys of its own; a salted donor gives the driver's key for a module of its own. */
+size_t nvg_s3_spv_salt(const uint32_t *in, size_t words, uint64_t salt, uint32_t *out, size_t cap);
+
+/* nvg_s3_keys_donate_like (ctmpl or gtmpl, one of them) with every donor stage salted (nvg_s3_spv_salt); fs, when not
+ * NULL, is the fragment to salt in place of the donor (the twin of nvg_s3_twin.c). */
+int nvg_s3_keys_donate_salted(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
+                              const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *fs, size_t fs_size, uint64_t salt,
+                              struct nvg_s3_keys *k, VkResult *vk_result);
 
 /* File form: "NVGS3KEY" | u32 3 | u32 global_size | global | 5 x 20-byte keys (vertex, fragment, compute, mesh, task;
  * an absent key all zero). Version 1 (3 keys, no mesh) and 2 (4 keys, no task) files still parse. */

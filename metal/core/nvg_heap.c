@@ -1,0 +1,278 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvg-core heaps (nvg_heap.h). */
+#include "nvg_heap.h"
+#include "nvg_texture_pkg.h"
+#include <stdlib.h>
+#include <string.h>
+
+#define HEAP_GRAIN 65536ull           /* a heap's size and memory alignment: the GMMU's big page */
+
+struct range { uint64_t off, size; };
+struct nvg_heap {
+    struct nvg_device *d;
+    struct nvg_heap_info info;
+    struct nvg_allocation al;
+    uint8_t *map;                     /* CPU address of the heap (Shared), else NULL */
+    uint32_t type;                    /* memory type */
+    int textures_ok;                  /* optimal images can live in this memory type */
+    pthread_mutex_t mu;
+    struct range *free; size_t nfree, capfree;   /* automatic: free ranges, by offset */
+    uint64_t used;
+    atomic_int refs;                  /* the owner + every live resource */
+};
+struct hres { struct nvg_heap *h; uint64_t off, size; int aliasable; };
+
+/* ---- the automatic heap's ranges ------------------------------------------------------------------------------------ */
+static int range_take(struct nvg_heap *h, uint64_t size, uint64_t align, uint64_t *off)
+{
+    for (size_t i = 0; i < h->nfree; i++) {
+        struct range *r = &h->free[i];
+        uint64_t o = (r->off + align - 1) / align * align;
+        if (o < r->off || o - r->off > r->size || r->size - (o - r->off) < size) continue;
+        uint64_t head = o - r->off, tail = r->size - head - size;
+        if (head && tail) {
+            if (nvg_grow((void **)&h->free, &h->capfree, h->nfree + 1, sizeof *h->free)) return -1;
+            r = &h->free[i];
+            memmove(&h->free[i + 2], &h->free[i + 1], (h->nfree - i - 1) * sizeof *h->free);
+            h->free[i + 1] = (struct range){ o + size, tail };
+            r->size = head;
+            h->nfree++;
+        } else if (head) r->size = head;
+        else if (tail) { r->off = o + size; r->size = tail; }
+        else { memmove(&h->free[i], &h->free[i + 1], (h->nfree - i - 1) * sizeof *h->free); h->nfree--; }
+        *off = o;
+        return 0;
+    }
+    return 1;
+}
+static void range_give(struct nvg_heap *h, uint64_t off, uint64_t size)
+{
+    size_t i = 0;
+    while (i < h->nfree && h->free[i].off < off) i++;
+    int prev = i > 0 && h->free[i - 1].off + h->free[i - 1].size == off;
+    int next = i < h->nfree && off + size == h->free[i].off;
+    if (prev && next) {
+        h->free[i - 1].size += size + h->free[i].size;
+        memmove(&h->free[i], &h->free[i + 1], (h->nfree - i - 1) * sizeof *h->free);
+        h->nfree--;
+    } else if (prev) h->free[i - 1].size += size;
+    else if (next) { h->free[i].off = off; h->free[i].size += size; }
+    else if (!nvg_grow((void **)&h->free, &h->capfree, h->nfree + 1, sizeof *h->free)) {
+        memmove(&h->free[i + 1], &h->free[i], (h->nfree - i) * sizeof *h->free);
+        h->free[i] = (struct range){ off, size };
+        h->nfree++;
+    }   /* no memory: the range stays lost until the heap goes, which is only less room */
+}
+
+/* ---- life ---------------------------------------------------------------------------------------------------------- */
+static void heap_free(struct nvg_device *d, void *arg)
+{
+    struct nvg_heap *h = arg;
+    nvg_dev_free_memory(d, &h->al);
+    pthread_mutex_destroy(&h->mu);
+    free(h->free);
+    free(h);
+}
+/* called once the GPU is done with whatever held the reference (or by the owner) */
+static void heap_unref(struct nvg_device *d, struct nvg_heap *h, int gpu_done)
+{
+    if (atomic_fetch_sub(&h->refs, 1) != 1) return;
+    if (gpu_done) { heap_free(d, h); return; }
+    if (nvg_dev_defer_fn(d, heap_free, h)) { d->vk.DeviceWaitIdle(d->dev); heap_free(d, h); }
+}
+
+int nvg_heap_create(struct nvg_device *d, const struct nvg_heap_info *info, struct nvg_heap **out, char *why, size_t n)
+{
+    *out = NULL;
+    nvg_say(why, n, "ok");
+    struct tdev *td = nvg_tex_dev(d);
+    if (!td) { nvg_say(why, n, "the driver lacks an image entry point, or no memory"); return VK_ERROR_INITIALIZATION_FAILED; }
+    if (info->type == NVG_HEAP_SPARSE) {
+        nvg_say(why, n, "MTLHeapTypeSparse: the tile binds exist (nvg_sparse.c), the queue has no vkQueueBindSparse path yet; not implemented");
+        return -1;
+    }
+    if (info->type > NVG_HEAP_SPARSE) { nvg_say(why, n, "unknown MTLHeapType %u", info->type); return -1; }
+    if (info->storage == NVG_STORAGE_MANAGED) { nvg_say(why, n, "a heap cannot be MTLStorageModeManaged (Metal's rule)"); return -1; }
+    if (info->storage > NVG_STORAGE_PRIVATE) { nvg_say(why, n, "MTLStorageModeMemoryless heaps need tile memory, which this GPU does not have"); return -1; }
+    if (!info->size) { nvg_say(why, n, "heap size 0"); return -1; }
+    struct nvg_heap *h = calloc(1, sizeof *h);
+    if (!h) { nvg_say(why, n, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    h->d = d; h->info = *info;
+    h->info.size = (info->size + HEAP_GRAIN - 1) / HEAP_GRAIN * HEAP_GRAIN;
+    h->type = nvg_dev_storage_type(d, (int)info->storage);
+    {   /* can optimal images live in it? asked of the driver with a typical image */
+        VkImageCreateInfo ci = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, { 64, 64, 1 },
+                                 1, 1, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
+                                 VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE, 0, NULL,
+                                 VK_IMAGE_LAYOUT_UNDEFINED };
+        VkDeviceImageMemoryRequirements q = { VK_STRUCTURE_TYPE_DEVICE_IMAGE_MEMORY_REQUIREMENTS, NULL, &ci, 0 };
+        VkMemoryRequirements2 r = { VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2, NULL, { 0, 0, 0 } };
+        td->vk.GetDeviceImageMemoryRequirements(d->dev, &q, &r);
+        h->textures_ok = (r.memoryRequirements.memoryTypeBits >> h->type) & 1;
+    }
+    void *map = NULL;
+    int r = nvg_dev_alloc_memory(d, h->type, h->info.size, HEAP_GRAIN, &h->al, &map);
+    if (r) { nvg_say(why, n, "heap memory of %llu bytes: %d", (unsigned long long)h->info.size, r); free(h); return r; }
+    h->map = info->storage == NVG_STORAGE_PRIVATE ? NULL : map;
+    pthread_mutex_init(&h->mu, NULL);
+    atomic_init(&h->refs, 1);
+    if (info->type == NVG_HEAP_AUTOMATIC) {
+        if (nvg_grow((void **)&h->free, &h->capfree, 1, sizeof *h->free)) {
+            nvg_dev_free_memory(d, &h->al); pthread_mutex_destroy(&h->mu); free(h);
+            nvg_say(why, n, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY;
+        }
+        h->free[0] = (struct range){ 0, h->info.size };
+        h->nfree = 1;
+    }
+    *out = h;
+    return 0;
+}
+void nvg_heap_destroy(struct nvg_device *d, struct nvg_heap *h) { if (h) heap_unref(d, h, 0); }
+uint64_t nvg_heap_size(const struct nvg_heap *h) { return h->info.size; }
+uint32_t nvg_heap_type(const struct nvg_heap *h) { return h->info.type; }
+uint32_t nvg_heap_storage(const struct nvg_heap *h) { return h->info.storage; }
+uint64_t nvg_heap_used(struct nvg_heap *h)
+{
+    pthread_mutex_lock(&h->mu); uint64_t u = h->used; pthread_mutex_unlock(&h->mu);
+    return u;
+}
+uint64_t nvg_heap_max_available(struct nvg_heap *h, uint64_t align)
+{
+    if (!align || (align & (align - 1))) return 0;
+    uint64_t best = 0;
+    pthread_mutex_lock(&h->mu);
+    if (h->info.type == NVG_HEAP_PLACEMENT) best = h->info.size > h->used ? h->info.size - h->used : 0;
+    for (size_t i = 0; i < h->nfree; i++) {
+        uint64_t o = (h->free[i].off + align - 1) / align * align, skip = o - h->free[i].off;
+        if (skip < h->free[i].size && h->free[i].size - skip > best) best = h->free[i].size - skip;
+    }
+    pthread_mutex_unlock(&h->mu);
+    return best;
+}
+
+/* a range for a resource: automatic (offset NVG_HEAP_AUTO_OFFSET) or the placement heap's offset. 0, or -1 (why) */
+static int place(struct nvg_heap *h, uint64_t size, uint64_t align, uint64_t offset, uint64_t *off, char *why, size_t n)
+{
+    if (h->info.type == NVG_HEAP_AUTOMATIC) {
+        if (offset != NVG_HEAP_AUTO_OFFSET) { nvg_say(why, n, "an offset in an automatic heap (Metal places resources there)"); return -1; }
+        pthread_mutex_lock(&h->mu);
+        int r = range_take(h, size, align, off);
+        if (!r) h->used += size;
+        pthread_mutex_unlock(&h->mu);
+        if (r) { nvg_say(why, n, "the heap has no free range of %llu bytes at alignment %llu", (unsigned long long)size, (unsigned long long)align); return -1; }
+        return 0;
+    }
+    if (offset == NVG_HEAP_AUTO_OFFSET) { nvg_say(why, n, "a placement heap needs the resource's offset"); return -1; }
+    if (offset % align || offset > h->info.size || size > h->info.size - offset) {
+        nvg_say(why, n, "offset %llu (alignment %llu, %llu bytes) does not fit the heap of %llu", (unsigned long long)offset,
+                (unsigned long long)align, (unsigned long long)size, (unsigned long long)h->info.size);
+        return -1;
+    }
+    pthread_mutex_lock(&h->mu); h->used += size; pthread_mutex_unlock(&h->mu);
+    *off = offset;
+    return 0;
+}
+/* the resource's range back (automatic heaps) and its count */
+static void unplace(struct nvg_heap *h, uint64_t off, uint64_t size, int give)
+{
+    pthread_mutex_lock(&h->mu);
+    if (give && h->info.type == NVG_HEAP_AUTOMATIC) range_give(h, off, size);
+    h->used = h->used > size ? h->used - size : 0;
+    pthread_mutex_unlock(&h->mu);
+}
+
+/* ---- textures ------------------------------------------------------------------------------------------------------ */
+static void texture_gone(struct nvg_device *d, void *arg)   /* inside the texture's deferred release: the GPU is done */
+{
+    struct hres *r = arg;
+    if (!r->aliasable) unplace(r->h, r->off, r->size, 1);   /* an aliasable one gave its range back already */
+    heap_unref(d, r->h, 1);
+    free(r);
+}
+
+int nvg_heap_new_texture(struct nvg_device *d, struct nvg_heap *h, const struct nvg_texture_desc *desc, uint64_t offset,
+                         struct nvg_texture **out, uint64_t *offset_out, char *why, size_t n)
+{
+    *out = NULL;
+    if (!h->textures_ok) { nvg_say(why, n, "the driver keeps optimal images out of this heap's memory type (%s heap)",
+                                   h->info.storage == NVG_STORAGE_PRIVATE ? "Private" : "Shared"); return -1; }
+    if (desc->storage != h->info.storage) { nvg_say(why, n, "a texture's storage mode must be its heap's"); return -1; }
+    uint64_t size, align, off;
+    if (nvg_texture_requirements(d, desc, &size, &align, why, n)) return -1;
+    if (place(h, size, align, offset, &off, why, n)) return -1;
+    struct hres *r = calloc(1, sizeof *r);
+    if (!r) { unplace(h, off, size, 1); nvg_say(why, n, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    *r = (struct hres){ h, off, size, 0 };
+    int e = nvg_tex_new(d, desc, 0, (VkDeviceMemory)h->al.memory, h->al.offset + off, size, 0, 0, out, why, n);
+    if (e) { unplace(h, off, size, 1); free(r); return e; }
+    atomic_fetch_add(&h->refs, 1);
+    nvg_tex_on_release(*out, texture_gone, r);
+    tpkg(*out)->bytes = size;
+    if (offset_out) *offset_out = off;
+    return 0;
+}
+void nvg_heap_texture_make_aliasable(struct nvg_texture *t)
+{
+    struct tpkg *p = tpkg(tpkg(t)->root);
+    if (p->on_release != texture_gone) return;
+    struct hres *r = p->on_release_arg;
+    if (r->aliasable) return;
+    r->aliasable = 1;
+    nvg_heap_make_aliasable(r->h, r->off, r->size);
+}
+int nvg_heap_texture_is_aliasable(const struct nvg_texture *t)
+{
+    const struct tpkg *p = tpkg(tpkg(t)->root);
+    return p->on_release == texture_gone && ((const struct hres *)p->on_release_arg)->aliasable;
+}
+
+/* ---- buffers ------------------------------------------------------------------------------------------------------- */
+uint64_t nvg_heap_buffer_size(struct nvg_device *d, uint64_t length)
+{
+    uint64_t size = 0, align = 0;
+    if (nvg_buffer_requirements(d, length ? length : 1, &size, &align)) return 0;
+    return size;
+}
+
+/* The buffer is a struct nvg_buffer like any other (rid, hazards, address), released by nvg_buffer_destroy; it lives
+ * on the heap's memory (nvg_buffer_create_on_memory: its release never frees that memory), and its range goes back to
+ * the heap through nvg_heap_buffer_release, once the GPU is done. */
+int nvg_heap_new_buffer(struct nvg_device *d, struct nvg_heap *h, uint64_t length, uint64_t offset, struct nvg_buffer **out,
+                        uint64_t *offset_out, char *why, size_t n)
+{
+    *out = NULL;
+    uint64_t size = 0, align = 0, off;
+    if (!length || nvg_buffer_requirements(d, length, &size, &align)) { nvg_say(why, n, "buffer of %llu bytes", (unsigned long long)length); return -1; }
+    if (place(h, size, align, offset, &off, why, n)) return -1;
+    struct nvg_buffer *b = NULL;
+    int r = nvg_buffer_create_on_memory(d, (VkDeviceMemory)h->al.memory, h->al.offset + off, length, h->info.storage,
+                                        h->map ? h->map + off : NULL, &b);
+    if (r) { unplace(h, off, size, 1); nvg_say(why, n, "heap buffer: %d", r); return r; }
+    atomic_fetch_add(&h->refs, 1);
+    *out = b;
+    if (offset_out) *offset_out = off;
+    return 0;
+}
+
+struct bgone { struct nvg_heap *h; uint64_t off, size; int give; };
+static void buffer_gone(struct nvg_device *d, void *arg)
+{
+    struct bgone *g = arg;
+    if (g->give) unplace(g->h, g->off, g->size, 1);
+    heap_unref(d, g->h, 1);
+    free(g);
+}
+void nvg_heap_buffer_release(struct nvg_device *d, struct nvg_heap *h, uint64_t offset, uint64_t size, int aliasable)
+{
+    struct bgone *g = malloc(sizeof *g);
+    if (!g) { d->vk.DeviceWaitIdle(d->dev); if (!aliasable) unplace(h, offset, size, 1); heap_unref(d, h, 1); return; }
+    *g = (struct bgone){ h, offset, size, !aliasable };
+    if (nvg_dev_defer_fn(d, buffer_gone, g)) { d->vk.DeviceWaitIdle(d->dev); buffer_gone(d, g); }
+}
+void nvg_heap_make_aliasable(struct nvg_heap *h, uint64_t offset, uint64_t size)
+{
+    pthread_mutex_lock(&h->mu);
+    if (h->info.type == NVG_HEAP_AUTOMATIC) range_give(h, offset, size);
+    h->used = h->used > size ? h->used - size : 0;
+    pthread_mutex_unlock(&h->mu);
+}

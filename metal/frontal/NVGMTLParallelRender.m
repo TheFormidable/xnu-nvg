@@ -1,0 +1,290 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* NVGMetal frontal, package "Angry Birds" (the Metal methods Angry Birds Reloaded calls that NVGMetal lacked): the
+ * parallel render encoder (MTLParallelRenderCommandEncoder). Unity records one pass on several threads with it.
+ *
+ * nvg-core records a render pass into one nvg_cmd from one thread (nvg_render). So each sub-encoder that
+ * -renderCommandEncoder hands out records its calls (NSInvocation, arguments retained, the arrays and bytes its pointers
+ * name copied at the call, as Metal lets the app reuse them as soon as the call returns), on whatever thread the app
+ * uses, without locks between sub-encoders. -endEncoding of the parallel encoder replays them into the one real render
+ * encoder it began with the pass descriptor, in the order the sub-encoders were created (Metal's execution order),
+ * each from Metal's default state (nvg_render_reset_state). One pass, the same load, store and resolve actions as a
+ * serial encoder with the same draws; the draws run on the GPU exactly as recorded. What is not parallel is the
+ * recording into Vulkan: it happens on the thread that ends the parallel encoder.
+ *
+ * Refused with a reason (the command buffer ends in error, as for any refusal of the render encoder):
+ *  - a call through a pointer the copy table below does not describe (the pointed-at data could not be kept), and a
+ *    call that returns a value (it cannot wait for the replay);
+ *  - -endEncoding of the parallel encoder while a sub-encoder is still open, a sub-encoder asked for after it ended,
+ *    and calls on a sub-encoder after its -endEncoding.
+ * A selector the render encoder does not have raises, as on the render encoder itself. */
+#import "NVGMTLRender.h"
+#import <objc/runtime.h>
+#include "nvg_render.h"
+
+@class NVGMTLParallelRenderCommandEncoder;
+
+/* ==== what a call's pointers point at, per selector ================================================================== */
+enum { P_BYTES = 1, P_IDS, P_ELEMS };
+struct ptr_arg {
+    uint8_t arg;        /* argument index (2 = the first after self and _cmd) */
+    uint8_t kind;       /* P_BYTES: count bytes; P_IDS: count objects; P_ELEMS: count elements of elem bytes */
+    uint8_t count_arg;  /* the argument holding the count */
+    uint8_t range;      /* the count is that argument's NSRange.length (else an NSUInteger) */
+    uint16_t elem;
+};
+struct ptr_spec { const char *sel; struct ptr_arg a[4]; };
+#define BYTES(i, n)   { i, P_BYTES, n, 0, 1 }
+#define IDS(i, n)     { i, P_IDS, n, 0, sizeof(id) }
+#define IDSR(i, n)    { i, P_IDS, n, 1, sizeof(id) }
+#define ELEMS(i, n, t) { i, P_ELEMS, n, 0, sizeof(t) }
+#define ELEMSR(i, n, t) { i, P_ELEMS, n, 1, sizeof(t) }
+/* every MTLRenderCommandEncoder selector of the macOS 26 SDK that takes a pointer */
+static const struct ptr_spec SPECS[] = {
+    { "setVertexBytes:length:atIndex:", { BYTES(2, 3) } },
+    { "setVertexBytes:length:attributeStride:atIndex:", { BYTES(2, 3) } },
+    { "setFragmentBytes:length:atIndex:", { BYTES(2, 3) } },
+    { "setTileBytes:length:atIndex:", { BYTES(2, 3) } },
+    { "setObjectBytes:length:atIndex:", { BYTES(2, 3) } },
+    { "setMeshBytes:length:atIndex:", { BYTES(2, 3) } },
+    { "setVertexBuffers:offsets:withRange:", { IDSR(2, 4), ELEMSR(3, 4, NSUInteger) } },
+    { "setVertexBuffers:offsets:attributeStrides:withRange:", { IDSR(2, 5), ELEMSR(3, 5, NSUInteger), ELEMSR(4, 5, NSUInteger) } },
+    { "setFragmentBuffers:offsets:withRange:", { IDSR(2, 4), ELEMSR(3, 4, NSUInteger) } },
+    { "setTileBuffers:offsets:withRange:", { IDSR(2, 4), ELEMSR(3, 4, NSUInteger) } },
+    { "setObjectBuffers:offsets:withRange:", { IDSR(2, 4), ELEMSR(3, 4, NSUInteger) } },
+    { "setMeshBuffers:offsets:withRange:", { IDSR(2, 4), ELEMSR(3, 4, NSUInteger) } },
+    { "setVertexTextures:withRange:", { IDSR(2, 3) } },
+    { "setFragmentTextures:withRange:", { IDSR(2, 3) } },
+    { "setTileTextures:withRange:", { IDSR(2, 3) } },
+    { "setObjectTextures:withRange:", { IDSR(2, 3) } },
+    { "setMeshTextures:withRange:", { IDSR(2, 3) } },
+    { "setVertexSamplerStates:withRange:", { IDSR(2, 3) } },
+    { "setFragmentSamplerStates:withRange:", { IDSR(2, 3) } },
+    { "setTileSamplerStates:withRange:", { IDSR(2, 3) } },
+    { "setObjectSamplerStates:withRange:", { IDSR(2, 3) } },
+    { "setMeshSamplerStates:withRange:", { IDSR(2, 3) } },
+    { "setVertexSamplerStates:lodMinClamps:lodMaxClamps:withRange:", { IDSR(2, 5), ELEMSR(3, 5, float), ELEMSR(4, 5, float) } },
+    { "setFragmentSamplerStates:lodMinClamps:lodMaxClamps:withRange:", { IDSR(2, 5), ELEMSR(3, 5, float), ELEMSR(4, 5, float) } },
+    { "setTileSamplerStates:lodMinClamps:lodMaxClamps:withRange:", { IDSR(2, 5), ELEMSR(3, 5, float), ELEMSR(4, 5, float) } },
+    { "setObjectSamplerStates:lodMinClamps:lodMaxClamps:withRange:", { IDSR(2, 5), ELEMSR(3, 5, float), ELEMSR(4, 5, float) } },
+    { "setMeshSamplerStates:lodMinClamps:lodMaxClamps:withRange:", { IDSR(2, 5), ELEMSR(3, 5, float), ELEMSR(4, 5, float) } },
+    { "setVertexVisibleFunctionTables:withBufferRange:", { IDSR(2, 3) } },
+    { "setFragmentVisibleFunctionTables:withBufferRange:", { IDSR(2, 3) } },
+    { "setTileVisibleFunctionTables:withBufferRange:", { IDSR(2, 3) } },
+    { "setVertexIntersectionFunctionTables:withBufferRange:", { IDSR(2, 3) } },
+    { "setFragmentIntersectionFunctionTables:withBufferRange:", { IDSR(2, 3) } },
+    { "setTileIntersectionFunctionTables:withBufferRange:", { IDSR(2, 3) } },
+    { "setViewports:count:", { ELEMS(2, 3, MTLViewport) } },
+    { "setScissorRects:count:", { ELEMS(2, 3, MTLScissorRect) } },
+    { "setVertexAmplificationCount:viewMappings:", { ELEMS(3, 2, MTLVertexAmplificationViewMapping) } },
+    { "useResources:count:usage:", { IDS(2, 3) } },
+    { "useResources:count:usage:stages:", { IDS(2, 3) } },
+    { "useHeaps:count:", { IDS(2, 3) } },
+    { "useHeaps:count:stages:", { IDS(2, 3) } },
+    { "memoryBarrierWithResources:count:afterStages:beforeStages:", { IDS(2, 3) } },
+};
+
+static const struct ptr_spec *spec_of(SEL sel)
+{
+    static NSDictionary<NSString *, NSValue *> *bySel;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableDictionary *m = [NSMutableDictionary new];
+        for (size_t i = 0; i < sizeof SPECS / sizeof SPECS[0]; i++)
+            m[@(SPECS[i].sel)] = [NSValue valueWithPointer:&SPECS[i]];
+        bySel = m;
+    });
+    return [bySel[NSStringFromSelector(sel)] pointerValue];
+}
+
+/* the type of argument i without its qualifiers (r const, n in, N inout, o out, O bycopy, R byref, V oneway) */
+static const char *arg_type(NSMethodSignature *sig, NSUInteger i)
+{
+    const char *t = [sig getArgumentTypeAtIndex:i];
+    while (*t && strchr("rnNoORV", *t)) t++;
+    return t;
+}
+static BOOL is_pointer(const char *t) { return *t == '^' || *t == '*' || *t == '['; }
+
+/* ==== the parallel encoder ============================================================================================ */
+@interface NVGMTLParallelRenderCommandEncoder : NSObject <MTLParallelRenderCommandEncoder>
+- (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb encoder:(NVGMTLRenderCommandEncoder *)real;
+- (void)subFail:(NSString *)why;
+@end
+
+/* ==== a sub-encoder: records, replays at the parallel encoder's end ================================================== */
+@interface NVGMTLRenderSubEncoder : NSProxy <MTLRenderCommandEncoder>
+- (instancetype)initWithParent:(NVGMTLParallelRenderCommandEncoder *)parent device:(id<MTLDevice>)device index:(NSUInteger)index;
+- (BOOL)nvgEnded;
+- (void)nvgReplayInto:(NVGMTLRenderCommandEncoder *)real;
+@end
+
+@implementation NVGMTLRenderSubEncoder {
+    __weak NVGMTLParallelRenderCommandEncoder *_parent;
+    __weak id<MTLDevice> _device;
+    NSUInteger _index;
+    NSMutableArray<NSInvocation *> *_calls;
+    NSMutableArray *_kept;          /* the copies the recorded pointers point at, and the objects of copied id arrays */
+    NSString *_label;
+    BOOL _ended;
+}
+@synthesize label = _label;
+- (instancetype)initWithParent:(NVGMTLParallelRenderCommandEncoder *)parent device:(id<MTLDevice>)device index:(NSUInteger)index
+{
+    _parent = parent; _device = device; _index = index;
+    _calls = [NSMutableArray new];
+    _kept = [NSMutableArray new];
+    return self;
+}
+- (id<MTLDevice>)device { return _device; }
+- (BOOL)nvgEnded { return _ended; }
+- (void)endEncoding { _ended = YES; }
+
+/* NSProxy forwards everything: these say what the sub-encoder is (a render encoder's interface, not its class) */
+- (BOOL)respondsToSelector:(SEL)sel
+{
+    return [NVGMTLRenderCommandEncoder instancesRespondToSelector:sel] || class_respondsToSelector([self class], sel);
+}
+- (BOOL)conformsToProtocol:(Protocol *)p { return [NVGMTLRenderCommandEncoder conformsToProtocol:p]; }
+- (BOOL)isKindOfClass:(Class)c { return [[self class] isSubclassOfClass:c]; }
+- (BOOL)isMemberOfClass:(Class)c { return [self class] == c; }
+- (NSString *)description { return [NSString stringWithFormat:@"<NVGMTLRenderSubEncoder %lu of a parallel render encoder: %@>", (unsigned long)_index, _label ?: @""]; }
+
+- (NSMethodSignature *)methodSignatureForSelector:(SEL)sel
+{
+    return [NVGMTLRenderCommandEncoder instanceMethodSignatureForSelector:sel];   /* nil: raises, as the render encoder */
+}
+
+- (void)fail:(NSString *)why
+{
+    NVGMTLLog("parallel render encoder, sub-encoder %lu: %s", (unsigned long)_index, why.UTF8String);
+    [_parent subFail:[NSString stringWithFormat:@"sub-encoder %lu: %@", (unsigned long)_index, why]];
+}
+
+- (void)forwardInvocation:(NSInvocation *)inv
+{
+    NSMethodSignature *sig = inv.methodSignature;
+    NSString *name = NSStringFromSelector(inv.selector);
+    if (_ended) { [self fail:[NSString stringWithFormat:@"%@ after its endEncoding", name]]; return; }
+    if (sig.methodReturnLength && *sig.methodReturnType != 'v') {
+        [self fail:[NSString stringWithFormat:@"%@ returns a value, which a recorded call cannot give", name]];
+        NSMutableData *zero = [NSMutableData dataWithLength:sig.methodReturnLength];
+        [inv setReturnValue:zero.mutableBytes];
+        return;
+    }
+    BOOL pointers = NO;
+    for (NSUInteger i = 2; i < sig.numberOfArguments; i++) pointers |= is_pointer(arg_type(sig, i));
+    if (pointers) {
+        const struct ptr_spec *sp = spec_of(inv.selector);
+        if (!sp) { [self fail:[NSString stringWithFormat:@"%@ takes a pointer the parallel encoder does not know how to keep", name]]; return; }
+        for (int k = 0; k < 4 && sp->a[k].kind; k++) {
+            const struct ptr_arg *a = &sp->a[k];
+            NSUInteger n = 0;
+            if (a->range) { NSRange r; [inv getArgument:&r atIndex:a->count_arg]; n = r.length; }
+            else [inv getArgument:&n atIndex:a->count_arg];
+            const void *p = NULL;
+            [inv getArgument:&p atIndex:a->arg];
+            if (!p || !n) continue;
+            if (n > ((NSUInteger)1 << 40) / a->elem) { [self fail:[NSString stringWithFormat:@"%@: a count of %lu", name, (unsigned long)n]]; return; }
+            NSData *copy = [NSData dataWithBytes:p length:n * a->elem];
+            if (a->kind == P_IDS) {   /* the objects stay alive until the replay */
+                const __unsafe_unretained id *objs = (const __unsafe_unretained id *)p;
+                for (NSUInteger j = 0; j < n; j++) if (objs[j]) [_kept addObject:objs[j]];
+            }
+            [_kept addObject:copy];
+            const void *np = copy.bytes;
+            [inv setArgument:&np atIndex:a->arg];
+        }
+    }
+    [inv retainArguments];
+    [_calls addObject:inv];
+}
+
+- (void)nvgReplayInto:(NVGMTLRenderCommandEncoder *)real
+{
+    for (NSInvocation *inv in _calls) [inv invokeWithTarget:real];
+    [_calls removeAllObjects];
+    [_kept removeAllObjects];
+}
+@end
+
+/* ==== the parallel encoder ============================================================================================ */
+@implementation NVGMTLParallelRenderCommandEncoder {
+    NVGMTLCommandBuffer *_cb;
+    NVGMTLRenderCommandEncoder *_real;     /* begun with the pass descriptor; nil once ended */
+    NSMutableArray<NVGMTLRenderSubEncoder *> *_subs;
+    NSString *_label;
+    BOOL _ended;
+}
+@synthesize label = _label;
+- (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb encoder:(NVGMTLRenderCommandEncoder *)real
+{
+    if (!(self = [super init])) return nil;
+    _cb = cb; _real = real;
+    _subs = [NSMutableArray new];
+    return self;
+}
+- (id<MTLDevice>)device { return _cb.device; }
+- (void)subFail:(NSString *)why
+{
+    @synchronized(self) {   /* sub-encoders record on the app's threads */
+        [_cb failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"parallel render encoder: %@", why)];
+    }
+}
+- (id<MTLRenderCommandEncoder>)renderCommandEncoder
+{
+    @synchronized(self) {
+        if (_ended) {
+            NVGMTLLog("parallel render encoder: renderCommandEncoder after endEncoding");
+            [_cb failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"parallel render encoder: a sub-encoder asked for after endEncoding")];
+            return nil;
+        }
+        NVGMTLRenderSubEncoder *s = [[NVGMTLRenderSubEncoder alloc] initWithParent:self device:_cb.device index:_subs.count];
+        [_subs addObject:s];
+        return s;
+    }
+}
+/* store actions of the pass (Unknown at the descriptor): the real encoder keeps them until its end */
+- (void)setColorStoreAction:(MTLStoreAction)a atIndex:(NSUInteger)i { @synchronized(self) { [_real setColorStoreAction:a atIndex:i]; } }
+- (void)setDepthStoreAction:(MTLStoreAction)a { @synchronized(self) { [_real setDepthStoreAction:a]; } }
+- (void)setStencilStoreAction:(MTLStoreAction)a { @synchronized(self) { [_real setStencilStoreAction:a]; } }
+- (void)setColorStoreActionOptions:(MTLStoreActionOptions)o atIndex:(NSUInteger)i { @synchronized(self) { [_real setColorStoreActionOptions:o atIndex:i]; } }
+- (void)setDepthStoreActionOptions:(MTLStoreActionOptions)o { @synchronized(self) { [_real setDepthStoreActionOptions:o]; } }
+- (void)setStencilStoreActionOptions:(MTLStoreActionOptions)o { @synchronized(self) { [_real setStencilStoreActionOptions:o]; } }
+- (void)insertDebugSignpost:(NSString *)s { @synchronized(self) { [_real insertDebugSignpost:s]; } }
+- (void)pushDebugGroup:(NSString *)s { (void)s; }
+- (void)popDebugGroup {}
+- (void)endEncoding
+{
+    NSArray<NVGMTLRenderSubEncoder *> *subs;
+    NVGMTLRenderCommandEncoder *real;
+    @synchronized(self) {
+        if (_ended) { NVGMTLLog("parallel render encoder: endEncoding twice"); return; }
+        _ended = YES;
+        subs = _subs; _subs = nil;
+        real = _real; _real = nil;
+    }
+    for (NVGMTLRenderSubEncoder *s in subs)
+        if (![s nvgEnded]) {
+            NVGMTLLog("parallel render encoder: endEncoding with a sub-encoder still open");
+            [_cb failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"parallel render encoder: endEncoding with a sub-encoder still open")];
+            break;
+        }
+    NSUInteger i = 0;
+    for (NVGMTLRenderSubEncoder *s in subs) {
+        if (i++) nvg_render_reset_state(real.core);   /* each sub-encoder starts from Metal's defaults */
+        [s nvgReplayInto:real];
+    }
+    [real endEncoding];
+}
+@end
+
+/* ==== the command buffer's side ======================================================================================== */
+@implementation NVGMTLCommandBuffer (ParallelRender)
+- (id<MTLParallelRenderCommandEncoder>)parallelRenderCommandEncoderWithDescriptor:(MTLRenderPassDescriptor *)d
+{
+    /* the real encoder checks the descriptor and begins the pass now: a refused pass is refused here, as Metal does */
+    NVGMTLRenderCommandEncoder *real = (NVGMTLRenderCommandEncoder *)[self renderCommandEncoderWithDescriptor:d];
+    if (!real) return nil;
+    return [[NVGMTLParallelRenderCommandEncoder alloc] initWithCommandBuffer:self encoder:real];
+}
+@end

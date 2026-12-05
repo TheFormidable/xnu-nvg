@@ -5,9 +5,73 @@
   "'requires' lists driver capabilities as nvg_caps_dump reports them (extension or core feature) and optional modules (module:cuda, module:video).",
   "No MTLGPUFamilyApple* family is ever claimed; functions Apple ties to those families are claimed only through a capability query.",
   "'reference' is what the fork's proprietary route showed (informe consolidado, MetalTest p29): a behaviour reference, not evidence for NVGMetal.",
-  "A function the RTX 5050 lacks is 'off' and marked 'absent': true; check_caps.py fails any absent claim in another state. An optional emulation, if Isaac ever enables one, is a separate claim in state 'emulated' with 'default': 'off' and 'opt_in': 'per-app', never folded into the hardware claim and never silent."
+  "A function the RTX 5050 lacks is 'off' and marked 'absent': true; check_caps.py fails any absent claim in another state. An optional emulation, if Isaac ever enables one, is a separate claim in state 'emulated' with 'default': 'off' and 'opt_in': 'per-app', never folded into the hardware claim and never silent.",
+  "A claim with a 'frontal' id is what NVGMetal's MTLDevice answers (metal/core/nvg_caps.c, through nvg_caps_claims.h, which gen_claims.py writes from this file): the answer is YES only when the state is 'on' AND the driver gate of nvg_caps.c passes on nvg_device_caps. 'pending' and 'off' answer NO; a validation run may name pending claims in NVGMETAL_PROBE_CLAIMS to answer them for its own process only, logged, never 'off' ones."
  ],
  "claims": [
+  {
+   "metal": "supportsFamily:MTLGPUFamilyCommon1",
+   "frontal": "FAMILY_COMMON1",
+   "requires": [
+    "core:1.3"
+   ],
+   "test": "metaltest:tests",
+   "state": "pending",
+   "reference": "M3 answered YES before P6 without a GPU run; NVGMetal has not run on the RTX yet (compute waits for pb40c)"
+  },
+  {
+   "metal": "supportsFamily:MTLGPUFamilyCommon2",
+   "frontal": "FAMILY_COMMON2",
+   "requires": [
+    "core:1.3",
+    "drawIndirectFirstInstance"
+   ],
+   "needs": [
+    "FAMILY_COMMON1"
+   ],
+   "test": "metaltest:tests",
+   "state": "pending",
+   "reference": "indirect draws and dispatch: package 5 (PR #62) and render (PR #61), not run on the GPU"
+  },
+  {
+   "metal": "indirect command buffers encoded by the CPU (render + compute, executeCommandsInBuffer:withRange:, reset/copy/optimize in blit)",
+   "frontal": "ICB",
+   "requires": [
+    "core:1.3"
+   ],
+   "test": "nvgmetal_icb:cpu",
+   "state": "on",
+   "evidence": "nvgm14-35 (14th K1 boot, 05-dic 03:34Z): nvgmetal_icb from out30 = m3 f2d9e12 + runtime rt-109 on the RTX 5050, NVGMETAL_ICB PASS 39/39 (cpu-render 8/8 with pixel readback, cpu-compute 6/6, cpu-range 7/7, blit-reset-copy-optimize 12/12, cpu-modified-after-encode 3/3, refusals 3/3), rc 0, 0 Xid",
+   "reference": "ICB thread, phase 1: replayed at encode through the normal draw/dispatch paths; CPU changes after encoding and before commit fail the command buffer"
+  },
+  {
+   "metal": "indirect command buffers encoded by the GPU (command_buffer in shaders, ICB gpuResourceID) and executeCommandsInBuffer:indirectBuffer:",
+   "frontal": "ICB_GPU",
+   "requires": [
+    "VK_EXT_device_generated_commands"
+   ],
+   "needs": [
+    "ICB"
+   ],
+   "test": "nvgmetal_icb:gpu",
+   "state": "pending",
+   "reference": "VK_EXT_device_generated_commands is announced by the 620.70.06 ICD (phase 2 of the ICB thread, needs air2nvvm); refused with a reason until then"
+  },
+  {
+   "metal": "supportsFamily:MTLGPUFamilyCommon3",
+   "frontal": "FAMILY_COMMON3",
+   "requires": [
+    "core:1.3"
+   ],
+   "needs": [
+    "FAMILY_COMMON2",
+    "ICB",
+    "ICB_GPU"
+   ],
+   "test": "metaltest:tests",
+   "state": "pending",
+   "reference": "indirect command buffers: Apple's family queries on Mac2 report familySupportsGFXIndirectCommandBuffers and familySupportsCMPIndirectCommandBuffers = 1 with no separate query for GPU encoding or the GPU-read range (family-answers-run2-proprietary.json), so an app on Common3/Mac2 may use both: both are needed"
+  },
   {
    "metal": "supportsFamily:MTLGPUFamilyMac2",
    "requires": [
@@ -15,7 +79,12 @@
    ],
    "test": "metaltest:tests",
    "state": "pending",
-   "reference": "fork proprietary: claimed, 45 PASS"
+   "reference": "fork proprietary: claimed, 45 PASS",
+   "frontal": "FAMILY_MAC2",
+   "needs": [
+    "FAMILY_COMMON3",
+    "BC"
+   ]
   },
   {
    "metal": "supportsFamily:MTLGPUFamilyMetal3",
@@ -25,7 +94,12 @@
    ],
    "test": "metaltest:mesh",
    "state": "pending",
-   "reference": "fork lowers mesh shaders to compute (NVK legacy); NVGMetal uses the driver's mesh shaders or does not claim them; VK_EXT_mesh_shader is announced (features-620.70.06.txt)"
+   "reference": "fork lowers mesh shaders to compute (NVK legacy); NVGMetal uses the driver's mesh shaders or does not claim them; VK_EXT_mesh_shader is announced (features-620.70.06.txt)",
+   "frontal": "FAMILY_METAL3",
+   "needs": [
+    "FAMILY_MAC2"
+   ],
+   "gate": "nvg_device does not enable VK_EXT_mesh_shader: NO until it does and the mesh test passes"
   },
   {
    "metal": "argumentBuffersSupport=Tier2",
@@ -35,7 +109,37 @@
    ],
    "test": "metaltest:argument_buffer_texture_sampler",
    "state": "pending",
-   "reference": "fork proprietary: PASS"
+   "reference": "fork proprietary: PASS",
+   "frontal": "ARGBUF_TIER2"
+  },
+  {
+   "metal": "readWriteTextureSupport=Tier1",
+   "frontal": "RW_TEXTURE_TIER1",
+   "requires": [
+    "fragmentStoresAndAtomics",
+    "shaderStorageImageReadWithoutFormat",
+    "shaderStorageImageWriteWithoutFormat"
+   ],
+   "test": "nvgmetal_caps:rw1",
+   "state": "on",
+   "evidence": "nvgm14-44 (14th K1 boot, 05-dic ~04:00Z): nvgmetal_caps from out35 = m3 756fa4c on the RTX 5050, section rw1 PASS 24/24 (read_write R32Float/R32Uint/R32Sint in a kernel and R32Float in a fragment function, every texel of 32x32 compared), 0 Xid; first seen in nvgm14-32",
+   "reference": "textures package (PR #63) does storage textures in GENERAL; GPU probe tools/nvgmetal_textures not run"
+  },
+  {
+   "metal": "readWriteTextureSupport=Tier2",
+   "frontal": "RW_TEXTURE_TIER2",
+   "requires": [
+    "fragmentStoresAndAtomics",
+    "shaderStorageImageReadWithoutFormat",
+    "shaderStorageImageWriteWithoutFormat"
+   ],
+   "needs": [
+    "RW_TEXTURE_TIER1"
+   ],
+   "test": "nvgmetal_caps:rw2",
+   "state": "on",
+   "evidence": "nvgm14-44 (14th K1 boot, 05-dic ~04:00Z): nvgmetal_caps from out35 = m3 756fa4c on the RTX 5050, section rw2 PASS 78/78 (read_write in a kernel of RGBA32/RGBA16/RGBA8, R16 and R8 in float/unorm, uint and sint, every texel of 32x32 compared), 0 Xid",
+   "reference": "tier 2 formats (RGBA8, RGBA16F, RGBA32F...) need their storage formats measured on the GPU"
   },
   {
    "metal": "supportsShaderBarycentricCoordinates",
@@ -86,13 +190,34 @@
    "reference": "driver path proved 2026-12-04 by native/inproc/test_sparse_probe.c (windows 1-3: 64 KiB standard shapes, mip tails, binds at nonzero pool offsets, unbind reads zero, 300 tiles in one vkQueueBindSparse through NV00FE, guard clean); NVGMetal test pending. MetalTest gates it by Apple family today (deficiency 7)"
   },
   {
+   "metal": "supportsTextureSampleCount:2",
+   "frontal": "SAMPLES_2",
+   "requires": [
+    "framebufferColorSampleCounts>=2"
+   ],
+   "test": "metaltest:msaa",
+   "state": "pending",
+   "reference": "not measured"
+  },
+  {
+   "metal": "supportsTextureSampleCount:4",
+   "frontal": "SAMPLES_4",
+   "requires": [
+    "framebufferColorSampleCounts>=4"
+   ],
+   "test": "metaltest:msaa",
+   "state": "pending",
+   "reference": "not measured"
+  },
+  {
    "metal": "supportsTextureSampleCount:8",
    "requires": [
     "framebufferColorSampleCounts>=8"
    ],
    "test": "metaltest:msaa",
    "state": "pending",
-   "reference": "not measured"
+   "reference": "not measured",
+   "frontal": "SAMPLES_8"
   },
   {
    "metal": "MTLPixelFormatASTC*",
@@ -103,7 +228,8 @@
    "state": "off",
    "reference": "measured 2026-12-03: textureCompressionASTC_LDR off (features-620.70.06.txt); ASTC_HDR off; no ASTC format has features (n8-icd-caps.json)",
    "absent": true,
-   "decision": "Isaac 2026-12-04: not supported; BC1-BC7 is the compressed path. No hidden decompression. Optional per-app emulation may be added later as a separate 'emulated' claim if a game needs it (metal/docs/11-astc-sparse-tile.md)."
+   "decision": "Isaac 2026-12-04: not supported; BC1-BC7 is the compressed path. No hidden decompression. Optional per-app emulation may be added later as a separate 'emulated' claim if a game needs it (metal/docs/11-astc-sparse-tile.md).",
+   "frontal": "ASTC"
   },
   {
    "metal": "sparseTextureTier2 (getTextureAccessCounters)",
@@ -161,26 +287,26 @@
    "test": "metaltest:formats",
    "state": "pending",
    "reference": "fork proprietary: 15 formats PASS; measured n8: all 16 VK BC formats 0x1D401 linear and optimal (sampled, linear filter, minmax, blit source, transfer source and destination; no storage, no attachment); sparse standard 64 KiB shapes BC7 256x256, BC1 512x256 (sparse probe window 1)",
-   "priority": "Isaac 2026-12-04: BC1-BC7 is the compressed texture path to prioritise"
+   "priority": "Isaac 2026-12-04: BC1-BC7 is the compressed texture path to prioritise",
+   "frontal": "BC"
   },
   {
    "metal": "MTLSharedEvent (in process)",
    "requires": [
     "timelineSemaphore"
    ],
-   "test": "metaltest:shared_event",
+   "test": "metaltest:shared_event, nvgmetal_sync",
    "state": "pending",
-   "reference": "fork proprietary: PASS"
+   "reference": "fork proprietary: PASS. NVGMetal (D6): the event is Apple's (_MTLSharedEvent = IOSurfaceSharedEvent, a kernel object of IOSurfaceRoot, made by Metal.framework); GPU signal/wait bridged through the host with NVGMetal's own timelines. NVGMetal's earlier Vulkan-only shared event passed 37/37 on the RTX 5050 (13th K1); the bridge awaits its GPU run"
   },
   {
    "metal": "newSharedEventHandle (cross process)",
    "requires": [
-    "VK_KHR_external_semaphore_fd",
-    "rmt:object_share"
+    "timelineSemaphore"
    ],
-   "test": "pending",
-   "state": "off",
-   "reference": "VK_KHR_external_semaphore_fd announced; RMT has no cross-process share yet (docs/04 §4.5)"
+   "test": "nvgmetal_sync (handle round trip in process), WindowServer F4",
+   "state": "pending",
+   "reference": "D6 census (25G342): handles carry the IOSurfaceSharedEvent's Mach port (NSXPCCoder keys Port, Label); Metal.framework's own newSharedEventHandle / newSharedEventWithHandle: / newSharedEventWithMachPort:, no RM object crosses processes; CoreAnimation attaches the events to IOSurfaces (IOSurfaceAppendTransaction) and SkyLight waits on and signals them on the compositor's command buffers"
   },
   {
    "metal": "MTLFXSpatialScaler",
