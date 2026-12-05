@@ -97,6 +97,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         if(a->cls==NVG_RM_3D){uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==16&&p[0]==2&&!p[1]&&p[2]==16&&!p[3]);p[3]=0x12;}
         else if(a->cls==NVG_RM_COMPUTE&&a->params){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==16&&!p[0]&&!p[1]&&p[2]==0xbd932a20u&&p[3]==0x7ff7);}   /* libcuda's, unchanged */
         else if(a->cls==0x9072u){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==12&&p[0]==1&&!p[1]&&!p[2]);}
+        else if(a->cls==NVG_RM_COPY&&a->params){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==8&&!p[0]&&!p[1]);}   /* libcuda's, unchanged */
         else assert(!a->params&&!a->size);
         a->object=0xbee10000u+a->cls;engine_allocs++;a->status=0;return 0;
     }
@@ -2357,7 +2358,9 @@ int main(void){
                 assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&channel_a)&&!channel_a.status&&channel_p.cid==7&&channel_p.error==notifier_a.object);
                 {   /* an engine object before BIND: on a TSG channel (n 0) as RM allows, never on a Device channel (n 1) */
                     struct nvg_rm_alloc64 early={.root=oroot.object,.parent=channel_a.object,.object=0xfade12f0,.cls=NVG_RM_COMPUTE};
-                    if(n){assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&early)==-1&&*e==22);}
+                    if(n){
+                        assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&early)==-1&&*e==22);
+                    }
                     else{
                         const unsigned ea=engine_allocs,ef=engine_frees;
                         assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&early)&&!early.status&&engine_allocs==ea+1);
@@ -2370,6 +2373,12 @@ int main(void){
                         assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&lc)&&!lc.status&&!lp[0]&&!lp[1]&&lp[2]==0xbd932a20u&&lp[3]==0x7ff7);
                         struct nvg_rm_free ef2={.root=oroot.object,.parent=channel_a.object,.object=lc.object};
                         assert(!nvg_guest_root_free(oc,&ef2)&&!ef2.status);
+                        /* and its copy object: {version 0, engineType 0}, RM takes the GR channel's partner CE */
+                        uint32_t cp[2]={0,0};struct nvg_rm_alloc64 cc={.root=oroot.object,.parent=channel_a.object,.object=0xfade12f2,.cls=NVG_RM_COPY,.params=(uintptr_t)cp};
+                        cp[1]=9;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&cc)==-1&&*e==95);cp[1]=0;   /* version 0 with an engine: neither form */
+                        assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&cc)&&!cc.status);
+                        struct nvg_rm_free ef3={.root=oroot.object,.parent=channel_a.object,.object=cc.object};
+                        assert(!nvg_guest_root_free(oc,&ef3)&&!ef3.status);
                         engine_allocs=ea;engine_frees=ef;   /* the counts below are the bound channel's */
                     }
                 }

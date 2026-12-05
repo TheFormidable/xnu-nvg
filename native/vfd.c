@@ -2937,7 +2937,13 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
         int rc=caps_copyin(p,arg->params,size);if(rc)return rc;
         /* unbudgeted: what the engine object asked, so a refused form names itself */
         fprintf(stderr,"NVG_ICD_ENGINE_INPUT class=0x%x parent=0x%x size=%u p=0x%x,0x%x,0x%x,0x%x\n",arg->cls,arg->parent,size,p[0],p[1],p[2],p[3]);
-        if(arg->cls==NVG_RM_COPY){if(p[0]!=1||!worker_engine_known(r,p[1]))return 95;}
+        /* the ICD's {version 1, engineType}; or libcuda's {0, 0} on a TSG channel (k1cuctx19): RM ignores the parameters
+         * there and takes the GR channel's partner CE (channel_descendant.c, per-runlist CHRAM), so they go as they are */
+        if(arg->cls==NVG_RM_COPY){
+            if(!(p[0]==1&&worker_engine_known(r,p[1]))&&!(tsg_channel&&!p[0]&&!p[1])){
+                fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=copy_params tsg=%u\n",arg->cls,arg->parent,tsg_channel);return 95;
+            }
+        }
         else if(arg->cls==0x9072u){
             fprintf(stderr,"NVG_ICD_DISPLAY_SW_INPUT head=%u mask=0x%x caps=0x%x\n",p[0],p[1],p[2]);
             /* NV9072 allocation: logicalHeadId, displayMask, caps.
