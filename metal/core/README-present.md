@@ -34,6 +34,18 @@ bits bajos, RGB10A2Unorm; 'l10r' es BGR10A2 y no se escanea). La memoria ya impo
 una superficie de pantalla completa se crea cuando ya tiene su tamaño final. NVGMetal no espera nada antes del flip:
 los holds los espera NVGA o la pantalla.
 
+### Escrituras de la CPU (contrato NVGA §9.3)
+
+NVGA no se entera de lo que la CPU escribe en una IOSurface; lo sube a la VRAM en el siguiente grant. Por eso, en cada
+commit y antes de todo lo demás, cada plano que el command buffer **usa** (lee o escribe) cuyo `IOSurfaceGetSeed` cambió
+desde su último grant se vuelve a conceder (`nvg_surface_refresh_v1` del runtime: `SURF_VRAM` otra vez sobre el mismo
+cliente RM, que NVGA responde sin un segundo share). El seed se lee antes de cada grant, así que una escritura que se
+cruza con él se sube en el commit siguiente. Si NVGA lo rechaza, el command buffer falla con el motivo (leería píxeles
+viejos) y no abre ningún hold. Si el bloque cambió, la textura queda obsoleta y se registra.
+
+Una sola conexión `NVGA_UC_CONTROL` por proceso en el frontal, que no se cierra nunca: cerrar cualquier conexión NVGA de
+una tarea revoca todos sus grants y holds, también los del runtime (que usa la suya, también de por vida).
+
 ### Holds (v1)
 
 `nvg_present_attach` registra `nvg_present_commit` como gancho de commit del dispositivo (`NVG_EXT_PRESENT`). En cada
@@ -42,6 +54,10 @@ rastreador local): `NVGA_HOLD_OPEN` y luego `NVGA_SEL_SURF_DIRTY` con el `block`
 compleción de la cola ve el timeline terminado (despertado, no sondeo): `NVGA_HOLD_CANCEL`, que deja el plano listo.
 Un command buffer que solo lee no pregunta nada al kernel. `presentDrawable` presenta al quedar el command buffer
 *scheduled*, es decir, con los holds ya abiertos.
+
+El contrato de NVGA pide abrir **y armar** el hold antes de escribir. v1 lo abre sin armar: NVGA lo da por perdido a
+los 2 s, así que un command buffer que tarde más deja que un lock de CPU copie antes de tiempo (copia forzada,
+registrada por NVGA). Armar exige v2.
 
 CANCEL vale como «escritura terminada» para NVGA (A5): el plano queda listo y el flip sale en el siguiente tick. Por eso
 v1 añade al frame la latencia del hilo de compleción. v2 armará el hold (`NVGA_HOLD_ARM_FD` con el timeline) para que la
