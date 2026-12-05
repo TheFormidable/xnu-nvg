@@ -78,6 +78,7 @@ class NVGFramebuffer : public IOFramebuffer {
     volatile UInt64 fVblStampNs = 0;
     struct NvKmsKapiVblankIntrCallback *fVblCb = nullptr;
     bool fOpened = false, fLit = false;
+    bool fPMWoken = false;   /* IOFramebuffer has reached wake (2) once: doze before that is boot, not display sleep */
     bool fWait = false;                        /* nvgfb&2: no framebuffer (and no GPU open) until debug.nvgfb_open=1 */
     volatile bool fOpenWanted = false;
     bool fFbStarted = false;                   /* IOFramebuffer::start ran: we are registered with IOGraphics */
@@ -123,7 +124,7 @@ private:
     static IOReturn gHotplug(OSObject *o, void *, void *, void *, void *);
     static IOReturn gFlipDone(OSObject *o, void *, void *, void *, void *);
     static IOReturn gSetMode(OSObject *o, void *mode, void *, void *, void *);
-    static IOReturn gPower(OSObject *o, void *on, void *, void *, void *);
+    static IOReturn gPower(OSObject *o, void *st, void *, void *, void *);
     static IOReturn gEdid(OSObject *o, void *args, void *, void *, void *);
     static IOReturn gDiag(OSObject *o, void *, void *, void *, void *);
     static void diagFire(thread_call_param_t p, thread_call_param_t);
@@ -1012,17 +1013,22 @@ IOReturn NVGFramebuffer::setAttribute(IOSelect a, uintptr_t v)
         FBLOG("power state %lu", (unsigned long)v);
         if (!fGate) return kIOReturnNotReady;
         /* head on only when usable (wake); doze is display sleep (IONDRVFramebuffer blanks the display there).
-         * K1 boot 13: displaysleepnow sent 1 and caffeinate -u sent 2, with no other state in between. */
-        return fGate->runAction(gPower, (void *)(uintptr_t)(v >= kNVGFBWake ? 1 : 0));
+         * K1 boot 13: displaysleepnow sent 1 and caffeinate -u sent 2, with no other state in between.
+         * initForPM asks for doze from enableController and the head is lit right after, so a 1 can arrive before
+         * the first 2: only a doze after wake turns the head off, never the boot console or the login screen. */
+        return fGate->runAction(gPower, (void *)v);
     }
     return IOFramebuffer::setAttribute(a, v);
 }
 
-IOReturn NVGFramebuffer::gPower(OSObject *o, void *on, void *, void *, void *)
+IOReturn NVGFramebuffer::gPower(OSObject *o, void *st, void *, void *, void *)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
+    uintptr_t state = (uintptr_t)st;
+    if (state >= kNVGFBWake) fb->fPMWoken = true;
+    else if (!fb->fPMWoken) { FBLOG("power state %lu before first wake: head left on", (unsigned long)state); return kIOReturnSuccess; }
     if (!fb->fLit) return kIOReturnSuccess;
-    bool want = on != nullptr;
+    bool want = state >= kNVGFBWake;
     if ((bool)fb->fD->head_on == want) return kIOReturnSuccess;
     enum nvgfb_status s = nvgfb_head_power(fb->fD, want ? NV_TRUE : NV_FALSE);
     FBLOG("DPMS %s: %s", want ? "on" : "off", nvgfb_status_name(s));
