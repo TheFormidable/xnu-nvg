@@ -25,7 +25,9 @@ static int kind_known(uint32_t stage, uint32_t k) {
     if (k == 1 || k == 3 || k == 33 || k == 57 || k == 69) return 1;
     switch (stage) {
     case NVG_S3_STAGE_COMPUTE: return k == 24;
-    case NVG_S3_STAGE_VERTEX: return k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
+    /* 23 in a vertex stage: pb43 v_quad (BSSY/BSYNC around gl_InstanceIndex branches), whose state words were those of
+     * the instance index alone (nvg_s3_state_graphics_mem) */
+    case NVG_S3_STAGE_VERTEX: return k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
     case NVG_S3_STAGE_FRAGMENT: return k == 44 || k == 45 || k == 53;
     case NVG_S3_STAGE_MESH: return k == 0x4004bu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 77 ||
                                    k == 83;
@@ -108,6 +110,12 @@ void nvg_s3_state_graphics_used(uint8_t st[NVG_S3_STATE_SIZE], int global, int f
     if (fragment_surface_store) wr32(st + 0x5c, 1);
 }
 
+void nvg_s3_state_graphics_mem(uint8_t st[NVG_S3_STATE_SIZE], int fragment, const struct nvg_s3_mem *m) {
+    nvg_s3_state_graphics_used(st, m->global_load, fragment && m->surface_store);
+    if (!fragment && m->instance_id) wr32(st + 0x000, 0x10000);
+    if (fragment && m->flat_input) wr32(st + 0x028, 1);
+}
+
 int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m) {
     uint32_t n, total; uint64_t base;
     memset(m, 0, sizeof *m);
@@ -120,6 +128,10 @@ int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m) {
         const uint8_t *c = uc + (p - base);
         for (uint64_t at = 0; at + 16 <= sz; at += 16) {
             uint32_t op = rd32(c + at) & 0xfffu;
+            /* ALD (0x321) with no index register (RZ in bits 24-31) and attribute a[0x2f8]: the instance index;
+             * IPA (0x326) with mode 4 in bits 12-15 of its third word: IPA.CONSTANT (pb43, nvdisasm) */
+            if (op == 0x321u && (rd32(c + at) >> 24) == 0xffu && ((rd32(c + at + 4) >> 8) & 0xffffu) == 0x2f8u) m->instance_id = 1;
+            if (op == 0x326u && ((rd32(c + at + 8) >> 12) & 0xfu) == 4u) m->flat_input = 1;
             size_t lo = 0, hi = sizeof nvg_s3_opclass / sizeof nvg_s3_opclass[0];
             while (lo < hi) { size_t mid = (lo + hi) / 2; if (nvg_s3_opclass[mid].op < op) lo = mid + 1; else hi = mid; }
             if (lo == sizeof nvg_s3_opclass / sizeof nvg_s3_opclass[0] || nvg_s3_opclass[lo].op != op) {
