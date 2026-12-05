@@ -183,7 +183,7 @@
 - (void)dealloc
 {
     if (_nvcmd) nvg_cmd_release(_nvcmd);   /* never committed */
-    nvg_cb_release(_cb);
+    if (_cb) nvg_cb_release(_cb);          /* NULL when init failed before the queue made it (29th K1, SecurityAgent) */
 }
 - (struct nvg_cmd *)cmd { return _nvcmd; }
 - (struct nvg_cb *)queueCB { return _cb; }
