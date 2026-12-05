@@ -59,11 +59,11 @@ static NSString *key_cache_path(void)
      * builder then crashes); after it, nil is a clean refusal and Metal lists no device */
     self = [super initWithAcceleratorPort:port];
     if (!self) { NVGMTLLog("MTLIOAccelDevice refused accelerator port %u", port); return nil; }
-    NSString *tpl = resource(@"templates"), *dpt = resource(@"dp-templates"), *cl = resource(@"compute-layout"), *kc = key_cache_path();
+    NSString *tpl = resource(@"templates"), *dpt = resource(@"dp-templates"), *cl = resource(@"compute-layout"), *gl = resource(@"graphics-layout"), *kc = key_cache_path();
     if (!tpl || !dpt) { NVGMTLLog("no device: the bundle lacks templates or dp-templates"); return nil; }
     char why[256];
     if (nvg_frontal_open(getprogname(), tpl.fileSystemRepresentation, dpt.fileSystemRepresentation, kc.fileSystemRepresentation,
-                         cl.fileSystemRepresentation, &_f, why, sizeof why)) {
+                         cl.fileSystemRepresentation, gl.fileSystemRepresentation, &_f, why, sizeof why)) {
         NVGMTLLog("no device for %s: %s", getprogname(), why);
         return nil;
     }
@@ -85,9 +85,11 @@ static NSString *key_cache_path(void)
     /* Apple's limit tables are filled from featureProfile by -initLimits, which _MTLDevice offers */
     SEL il = sel_registerName("initLimits");
     if ([self respondsToSelector:il]) ((void (*)(id, SEL))objc_msgSend)(self, il);
-    NVGMTLLog("device %s on accelerator port %u for %s: %llu MiB VRAM, keys %s, compute layout %s", caps->props.deviceName, port,
+    NVGMTLCapsLog(self);   /* what this device announces and why (NVGMTLCaps.m) */
+    NVGMTLLog("device %s on accelerator port %u for %s: %llu MiB VRAM, keys %s, compute layout %s, graphics layout %s", caps->props.deviceName, port,
               getprogname(), (unsigned long long)(caps->device_local_bytes >> 20), kc ? kc.UTF8String : "not cached",
-              _f.compute_layout ? "measured" : "NOT measured (compute pipelines refused)");
+              _f.compute_layout ? "measured" : "NOT measured (compute pipelines refused)",
+              _f.graphics_layout ? "measured" : "NOT measured (render pipelines refused)");
     return self;
 }
 
@@ -97,6 +99,7 @@ static NSString *key_cache_path(void)
 - (struct nvg_shader *)shaderCompiler { return _f.shader; }
 - (struct nvg_s3_ctx *)s3 { return _f.s3; }
 - (BOOL)computeLayoutMeasured { return _f.compute_layout != 0; }
+- (BOOL)graphicsLayoutMeasured { return _f.graphics_layout != 0; }
 - (void *)runtime { return _f.runtime; }
 
 /* ---- identity and limits ----------------------------------------------------------------------------------------- */
@@ -114,22 +117,11 @@ static NSString *key_cache_path(void)
 }
 - (NSUInteger)maxThreadgroupMemoryLength { return nvg_device_caps(_core)->max_threadgroup_memory; }
 - (NSUInteger)maxComputeThreadgroupMemory { return nvg_device_caps(_core)->max_threadgroup_memory; }
-- (NSUInteger)maxBufferLength { return (NSUInteger)nvg_device_caps(_core)->props.limits.maxStorageBufferRange; }
 - (uint64_t)recommendedMaxWorkingSetSize { return nvg_device_caps(_core)->device_local_bytes; }
 - (NSUInteger)currentAllocatedSize { return (NSUInteger)nvg_buffer_stats(_core).bytes; }
 - (BOOL)supportsInt64 { return YES; }   /* nvg_device_create refuses a device without shaderInt64 */
 - (NSUInteger)featureProfile { return 10002; }   /* Apple's profile value for a discrete Mac GPU (MetalTest's census) */
-- (BOOL)supportsFamily:(MTLGPUFamily)family
-{
-    /* what M3 can honour; families grow with what is validated, never ahead of it (render and textures: F2) */
-    switch (family) {
-    case MTLGPUFamilyCommon1:
-    case MTLGPUFamilyMac2:
-        return YES;
-    default:
-        return NO;
-    }
-}
+/* supportsFamily, maxBufferLength and the other capability answers: package P6, NVGMTLCaps.m (nvg_caps) */
 
 /* ---- queues -------------------------------------------------------------------------------------------------------- */
 - (id<MTLCommandQueue>)newCommandQueue { return [self newCommandQueueWithMaxCommandBufferCount:64]; }

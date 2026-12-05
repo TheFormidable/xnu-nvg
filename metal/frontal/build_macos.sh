@@ -59,6 +59,9 @@ cp -R "$R/interpose/dp-templates" "$B/Contents/Resources/dp-templates"
 # the compute layout's resolved words, once measured on the GPU (metal/frontal/compute-layout: rules.txt + layout.txt)
 if [ -f "$here/compute-layout/rules.txt" ]; then cp -R "$here/compute-layout" "$B/Contents/Resources/compute-layout"
 else echo "note: no metal/frontal/compute-layout yet: the bundle refuses compute pipelines"; fi
+# the graphics layout's resolved words (pb41: rules.txt + the vertex and fragment stages' layout entries)
+if [ -f "$here/graphics-layout/rules.txt" ]; then cp -R "$here/graphics-layout" "$B/Contents/Resources/graphics-layout"
+else echo "note: no metal/frontal/graphics-layout yet: the bundle refuses render pipelines"; fi
 ln -s "$X/build/libnvg_vulkan.dylib" "$B/Contents/MacOS/libnvg_vulkan.dylib"
 bad=$(otool -L "$B/Contents/MacOS/NVGMetal" | tail -n +2 | awk '{print $1}' | grep -v -E '^(/usr/lib/|/System/)' || true)
 [ -z "$bad" ] || { echo "NVGMETAL_BUILD NON_SYSTEM_DEPENDENCY: $bad"; exit 2; }

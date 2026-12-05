@@ -1,0 +1,16 @@
+#version 450
+// pb41 oracle: a storage texture (read_write) at set 0 binding 480+n, as air2nvvm binds a written [[texture(n)]]
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_scalar_block_layout : require
+#extension GL_EXT_nonuniform_qualifier : require
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(set = 0, binding = 640, scalar) uniform T { uint64_t t[31]; };
+layout(set = 0, binding = 482, r32ui) uniform uimage2D im;
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy) + ivec2(r3, r4);
+    if (p.x >= int(r0) || p.y >= int(r1)) return;
+    uint v = imageLoad(im, p).x;
+    imageStore(im, p, uvec4(v * 3u + uint(t[0]), 0, 0, 0));
+}
