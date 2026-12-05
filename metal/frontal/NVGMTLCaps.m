@@ -66,7 +66,10 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 - (NSUInteger)maxBufferLength { return (NSUInteger)nvg_caps_max_buffer_length(nvg_device_caps(self.core)); }
 /* package Angry Birds: what Unity asks besides the families. MTLFeatureSet is deprecated but still asked: answered as
  * the family or tier each macOS set became (nvg_caps_supports_feature_set), never more. */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"   /* MTLFeatureSet: deprecated since macOS 13, still asked */
 - (BOOL)supportsFeatureSet:(MTLFeatureSet)fs { return nvg_caps_supports_feature_set(nvg_device_caps(self.core), claims(), (int64_t)fs); }
+#pragma clang diagnostic pop
 /* no variable rate shading in nvg_render: no rasterization rate map is made (NVGMTLRender.m) */
 - (BOOL)supportsRasterizationRateMapWithLayerCount:(NSUInteger)n { (void)n; return NO; }
 /* sparse textures: none (no family that has them is claimed, resourceStateCommandEncoder is refused): no tile */
