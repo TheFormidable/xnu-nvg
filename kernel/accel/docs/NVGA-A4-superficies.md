@@ -300,6 +300,26 @@ que kmutil enlace `__ZN20IOSurfaceDeviceCache10setCurrentEv` en la auxKC se comp
   copiado por otro, plano cambiado), `NVGAVidMemory::allocPhysical (IOSurface plane)`, `NVGAResource::free (bound plane
   dropped)`.
 
+### 9.2.1 Corrección tras el 14.º K1 (05-dic): la VRAM no se asigna al crear la caché
+
+En la tarjeta (0.5.2), `SURF_GRANT` devolvía 0x80000008 con el log "cache: the device cache's resource is not bound to
+this plane". Por los contadores, la familia creaba `NVGAResource` y medía el plano (slot 62), pero nunca llamaba a
+`NVGAVidMemory::allocPhysical`. El desensamblado del KDK 25G342 lo confirma:
+`IOAccelResource2::newResourceWithIOSurfaceDeviceCache` llama a newResource, newSysMemory,
+`IOAccelSysMemory::withMemoryDescriptor` y al slot 62, pero no a `allocMemory`. `allocPhysical` (slot 61, vtable +0x1e8)
+solo se llama desde `IOAccelVidMemory::wire`, es decir, cuando la familia fija la VRAM para trabajo de GPU. El primer
+párrafo de §9.1 suponía otra cosa.
+
+Desde 0.5.6, `nvgak::cache_bind` (nvga_cache.cpp) hace bajo el lock de la familia lo que antes hacía `allocPhysical`:
+`a4_bind`, `nvga_plane_vram` y las palabras de validez. Lo llaman el primer grant o export del plano, con la IOSurface
+que retiene el llamante (nvga-slots: "cache: bound at grant/export"), y `allocPhysical` si la familia llega a fijar la
+VRAM. En ese caso toma la IOSurface de la caché del recurso, porque el puntero del slot 62 ya no es válido.
+
+El fallo de WindowServer del mismo arranque ("IOAccelSurface::surfaceStart(): failed to get the vram descriptors") es
+otro problema. `IOGraphicsAccelerator2::find_vram_descriptor` recorre los framebuffers de la display machine y pide a
+cada uno su rango de VRAM (`getVRAMRange`, vtable +0x9b0). En 0.5.2 la display machine no tiene ninguno. El registro
+tardío de A8 (#98, 0.5.5) se los da, y NVGFramebuffer devuelve su apertura.
+
 ### 9.3 Contrato con NVGMetal (y con quien lea un plano)
 
 - **Píxeles viejos:** un lector que importó la VRAM y no vuelve a pedirla no ve lo que la CPU escribió después. NVGMetal

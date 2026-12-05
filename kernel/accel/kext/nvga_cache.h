@@ -12,8 +12,8 @@ class NVGAResource;
 
 // An IOSurface device cache resource of NVGA (type 0xc0): the plane of the core it stands for.
 struct nvga_cache_res {
-    OSObject *surf;                 // the device cache's IOSurface, read in slot 62; not retained: used only until
-                                    // deviceCacheForIOSurface returns (allocPhysical), never after
+    OSObject *surf;                 // the device cache's IOSurface, read in slot 62; not retained: used only inside
+                                    // slot 62 (cache_bind takes the IOSurface from its caller)
     uint32_t plane;                 // the device cache's plane index
     uint32_t id;                    // the core plane's surface id while bound (nvga_surf.cpp side table), 0 otherwise
     uint64_t bytes, bpr;            // slot 62's answer: video memory bytes and bytes per row of the plane
@@ -63,6 +63,10 @@ OSObject *cache_of(NVGAResource *res);
 // IOSurface's counters moved since NVGA last made its video memory current: page on). NVGA_ST_OK or the refusal.
 uint32_t cache_acquire(NVGAccelerator *a, NVGAResource *res, OSObject *surf);
 void cache_words(NVGAccelerator *a, NVGAResource *res);
+// Under the family's lock: the resource bound to its core plane and the plane given video memory (allocPhysical's
+// work). On 25G342 the family wires the video memory only on GPU use, so a grant or an export binds first. `surf` is
+// the device cache's IOSurface, held by the caller (NULL only for a resource bound already). NVGA_ST_OK or why not.
+uint32_t cache_bind(NVGAccelerator *a, NVGAResource *res, OSObject *surf);
 // Without the family's lock: make NVGA's cache the IOSurface's current one, so that the next CPU lock of the
 // IOSurface pages it off (IOSurfaceDeviceCache::setCurrent), and remember the IOSurface's counters after it.
 void cache_current(OSObject *cache, OSObject *surf);

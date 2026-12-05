@@ -697,9 +697,20 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                 // Only a plane a device cache of NVGA owns is granted: without it a CPU lock of the IOSurface would
                 // never page off what the GPU wrote. The refusal is counted (nvga-slots) and the family logs why.
                 NVGAResource *res = nvgak::cache_resource(cache);
+                // 25G342 (A4 §9.1): the family gives the device cache its video memory only when it wires it for GPU
+                // work, never in deviceCacheForIOSurface, so the first grant or export binds the plane here.
+                uint32_t bind = NVGA_ST_OK;
+                if (res && surf && !res->nv.id) {
+                    bind = nvgak::cache_bind(accel_, res, surf);
+                    if (bind == NVGA_ST_OK)
+                        NVGA_SLOT("cache: bound at grant/export");
+                    else
+                        NVGA_NOT_YET("cache: bind at grant/export refused");
+                }
                 const int k = plane_slot(s, id, idx);
                 uint32_t st = !surf ? NVGA_ST_NO_SURFACE
                             : !cache ? nvgak::cache_refusal()
+                            : bind != NVGA_ST_OK ? bind
                             : !res || !res->nv.id || res->nv.id != id || k < 0 || s->side[k].res != res ? NVGA_ST_UNSUPPORTED
                             : nvgak::cache_acquire(accel_, res, surf);
                 if (st == NVGA_ST_UNSUPPORTED && cache)
