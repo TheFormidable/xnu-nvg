@@ -70,8 +70,28 @@ echo "cache headers as C++: PASS"
 $CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/kext" "$A/kext/nvga_fam_pixconv.c" "$A/host/test_nvga_fam_pixconv.c" -o "$O/test_nvga_fam_pixconv"
 # A8: a resource's level offsets and a legacy surface's buffer shape (kext/nvga_fam_geom.c)
 $CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_fam_geom.c" "$A/host/test_nvga_fam_geom.c" -o "$O/test_nvga_fam_geom"
+# A8: RM clients through the accelerator (kext/nvga_fam_rmc.c): order and results of spec 02, carriers, close, threads
+$CC $FLAGS $SAN -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga_fam_rmc.c" "$A/host/test_nvga_fam_rmc.c" -o "$O/test_nvga_fam_rmc"
+"$O/test_nvga_fam_rmc"
+$CC $FLAGS -fsanitize=thread -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga_fam_rmc.c" "$A/host/test_nvga_fam_rmc.c" -o "$O/test_nvga_fam_rmc_tsan"
+"$O/test_nvga_fam_rmc_tsan"
 "$O/test_nvga_fam_geom"
+# A8: RM clients through the accelerator (kext/nvga_fam_rmc.c): order and results of spec 02, carriers, close, threads
+$CC $FLAGS $SAN -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga_fam_rmc.c" "$A/host/test_nvga_fam_rmc.c" -o "$O/test_nvga_fam_rmc"
+"$O/test_nvga_fam_rmc"
+$CC $FLAGS -fsanitize=thread -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga_fam_rmc.c" "$A/host/test_nvga_fam_rmc.c" -o "$O/test_nvga_fam_rmc_tsan"
+"$O/test_nvga_fam_rmc_tsan"
 "$O/test_nvga_fam_pixconv"
 # A8: a resource's level offsets and a legacy surface's buffer shape (kext/nvga_fam_geom.c)
 $CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_fam_geom.c" "$A/host/test_nvga_fam_geom.c" -o "$O/test_nvga_fam_geom"
+# A8: RM clients through the accelerator (kext/nvga_fam_rmc.c): order and results of spec 02, carriers, close, threads
+$CC $FLAGS $SAN -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga_fam_rmc.c" "$A/host/test_nvga_fam_rmc.c" -o "$O/test_nvga_fam_rmc"
+"$O/test_nvga_fam_rmc"
+$CC $FLAGS -fsanitize=thread -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga_fam_rmc.c" "$A/host/test_nvga_fam_rmc.c" -o "$O/test_nvga_fam_rmc_tsan"
+"$O/test_nvga_fam_rmc_tsan"
 "$O/test_nvga_fam_geom"
+# A8: RM clients through the accelerator (kext/nvga_fam_rmc.c): order and results of spec 02, carriers, close, threads
+$CC $FLAGS $SAN -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga_fam_rmc.c" "$A/host/test_nvga_fam_rmc.c" -o "$O/test_nvga_fam_rmc"
+"$O/test_nvga_fam_rmc"
+$CC $FLAGS -fsanitize=thread -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga_fam_rmc.c" "$A/host/test_nvga_fam_rmc.c" -o "$O/test_nvga_fam_rmc_tsan"
+"$O/test_nvga_fam_rmc_tsan"

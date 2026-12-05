@@ -16,6 +16,7 @@ clang -target x86_64-apple-macos13 -std=gnu11 -ffreestanding -fno-builtin -Wall 
 clang -target x86_64-apple-macos13 -std=gnu11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -I "$A/kext" -c "$A/kext/nvga_event_core.c" -o "$T/nvga_event_core.o"   # P5: kernel C, no libc
 for c in nvga_fam_pixconv; do   # A8: kernel C, no libc
 for c in nvga_fam_pixconv nvga_fam_geom; do   # A8: kernel C, no libc
+for c in nvga_fam_pixconv nvga_fam_geom nvga_fam_rmc; do   # A8: kernel C, no libc
     clang -target x86_64-apple-macos13 -std=gnu11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -I "$A/kext" -I "$A/src" -I "$A/include" -c "$A/kext/$c.c" -o "$T/$c.o"
 done
 # D-K23: only C++ symbols may be defined (no memset/memcpy/strlen/printf... that the kernel also defines)
