@@ -54,6 +54,7 @@ private:
 
     void openRM(void);
     void selftest(task_t task, struct nvga_selftest *t);
+    void selftestCE(struct nvga_selftest_ce *t);   // A4: the copy engine against BAR1
     void selftestEnd(void);
     void taskGone(task_t task);
 };
