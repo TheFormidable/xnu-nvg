@@ -65,9 +65,29 @@ static struct nvga_tx *tx_with_sem(struct nvga *g, uint32_t sem_ref)
     return NULL;
 }
 
+/* A4: the hold's backend waiter goes back before anything else happens to its sem_ref. */
+static void hold_disarm(struct nvga *g, struct nvga_hold *h)
+{
+    if (h->waiting && g->be->sem_disarm) g->be->sem_disarm(g->be->ctx, h->sem_ref, h->value);
+    h->waiting = 0;
+}
+
+/* A4: an armed hold asks the backend for a wake-up at its value; if the backend cannot, the hold is only polled. */
+static void hold_wait_on(struct nvga *g, struct nvga_hold *h)
+{
+    if (g->be->sem_arm && g->be->sem_arm(g->be->ctx, h->sem_ref, h->value) == 0) {
+        h->waiting = 1; g->stats.holds_armed_callback++;
+    } else {
+        g->stats.holds_polled++;
+    }
+}
+
+/* The waiter goes first, also when sem_ref is lent to a flip: the flip's end may drop sem_ref later, but the waiter
+ * is the hold's (it wakes the present worker for this hold's value), so it never outlives the hold. */
 static void hold_free(struct nvga *g, struct nvga_hold *h)
 {
     struct nvga_tx *t;
+    hold_disarm(g, h);
     if (h->armed && h->lent && (t = tx_with_sem(g, h->sem_ref)) != NULL) t->sem_owner = 1;   /* the flip drops it */
     else if (h->armed && g->be->sem_unref) g->be->sem_unref(g->be->ctx, h->sem_ref);
     memset(h, 0, sizeof *h);
@@ -272,6 +292,7 @@ void nvga_hold(struct nvga *g, uint64_t task, uint32_t writer, struct nvga_hold_
         if (!g->be->client_of_task(g->be->ctx, r->sem_client, task)) { r->status = NVGA_ST_NOT_OWNER; return; }
         if (g->be->sem_ref(g->be->ctx, r->sem_client, r->sem_object, r->sem_index, &h->sem_ref)) { r->status = NVGA_ST_RM; return; }
         h->armed = 1; h->value = r->value; h->t_arm = now(g);
+        hold_wait_on(g, h);
         r->status = NVGA_ST_OK; return;
     case NVGA_HOLD_ARM_FD: {
         if (!(h = hold_find(p, r->hold, task)) || h->armed) { r->status = NVGA_ST_INVALID; return; }
@@ -282,6 +303,7 @@ void nvga_hold(struct nvga *g, uint64_t task, uint32_t writer, struct nvga_hold_
         uint32_t st = g->be->sem_ref_fd(g->be->ctx, fd, r->sem_index, &h->sem_ref);
         if (st) { r->status = st == NVGA_ST_UNSUPPORTED ? NVGA_ST_UNSUPPORTED : NVGA_ST_RM; return; }
         h->armed = 1; h->value = r->value; h->t_arm = now(g);
+        hold_wait_on(g, h);
         r->status = NVGA_ST_OK; return;
     }
     case NVGA_HOLD_CANCEL:

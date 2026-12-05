@@ -104,17 +104,31 @@ quede antes de liberar la superficie.
 callback (`wake_callback` > 0, `timeouts` 0). Solo con eso el integrador cambia `NVGA_CAP_HOLDS_POLLED` por
 `NVGA_CAP_HOLDS` en la familia.
 
-## 8. Lo que queda para el integrador
+## 8. Integración en la familia y despertar de holds en el núcleo
 
-- `kext/nvga_surf.cpp`: la tabla `sys` de la familia tiene que traer `wake` y `sleep` (como `NVGAControl.cpp`); sin
-  ellos el copy engine queda UNAVAILABLE en la familia.
-- Un op aditivo del backend para holds (`sem_arm`/`sem_disarm`, que ya existen como `nvga_rm_sem_*`) y la llamada del
-  núcleo al armar un hold. Opcional: una copia en dos fases para no bloquear el lock de la familia durante la copia.
+- **d724ab7 (integrador):** `kext/nvga_surf.cpp` ya trae `wake`/`sleep`. La familia copia por **BAR1 por defecto**
+  (lo validado). AUTO solo se activa con el boot-arg `nvgace=1` hasta que pase el K1 de §7. ioreg `nvga-copy-mode`
+  dice qué modo hay.
+- **Ops `sem_arm`/`sem_disarm` del backend** (aditivos, al final de `struct nvga_backend`, opcionales):
+  - El núcleo arma al aceptar ARM y ARM_FD (`hold_wait_on`). Si el backend dice que no (ya alcanzado, sin callback,
+    sin waiter libre), el hold solo se sondea como antes.
+  - Lo que decide si está listo sigue siendo `sem_read`: el despertar solo dice cuándo mirar.
+  - `hold_free` desarma por valor antes de cualquier otra cosa: listo, CANCEL, timeouts, `nvga_task_gone` y la
+    retirada del plano. También desarma si `sem_ref` está prestado a un flip de `flip_wait`: el waiter es del hold, y
+    el flip suelta la referencia después.
+  - Contadores `holds_armed_callback` y `holds_polled` en `nvga_stats`.
+- **En el backend RM**, `be_sem_arm` está apagado hasta `nvga_rm_sem_wakeups(rm, 1)` y nunca funciona sin
+  `sys.wake`. Así el kernel que no ha validado REGISTER_WAITER en la tarjeta sigue sondeando. La familia lo enciende
+  con el mismo criterio que el copy engine.
+- Quién duerme sobre `rm->gen` (el present worker) es del paquete 3.
+- La copia en dos fases queda aparcada: con BAR1 por defecto, los 2 s por trozo no afectan a la familia.
 
 ## 9. Pruebas de host
 
 `rm/host/test_nvga_ce.c` es un doble del RM que también hace de GPU: decodifica el GPFIFO y los métodos al tocar el
 doorbell. Comprueba los parámetros exactos de cada paso de §3, las 17 palabras del primer push, 1500 copias con vuelta
 del anillo, el sondeo sin callbacks, BROKEN por cuelgue y por notifier de error, UNAVAILABLE en cada paso, y los holds
-(armar, desarmar por valor, huérfanos). `sh kernel/accel/rm/host/run_rm_host.sh /tmp/ogkm620`: rm 118/118, ce
-3318/3318.
+(armar, desarmar por valor, huérfanos, y los ops del backend con y sin `nvga_rm_sem_wakeups`).
+`sh kernel/accel/rm/host/run_rm_host.sh /tmp/ogkm620`: rm 118/118, ce 3338/3338. En el núcleo, `test_hold_wakeups`
+(`host/test_nvga_core.c`) comprueba con un backend falso el orden armar → desarmar → soltar en cada salida del hold,
+incluido el préstamo a un flip. `run_host.sh`: núcleo 184/184.
