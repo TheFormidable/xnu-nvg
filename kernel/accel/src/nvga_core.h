@@ -26,7 +26,20 @@ struct nvga_plane_desc {
     uint64_t bytes;                                /* the plane's allocation, page rounded                              */
     uint32_t layout;                               /* enum nvga_layout; v1 shares NVGA_LAYOUT_PITCH only (NVGA-D6)      */
     uint32_t cpu_cacheable;                        /* the IOSurface asked for a cacheable CPU mapping                   */
+    uint64_t vram_min;                             /* video memory to allocate at least (0: bytes): see nvga_vram_min   */
 };
+
+/* NVGA 0.5.9 (15th K1, G4): the ICD imports a linear image with its own layout, rows aligned to 128 bytes and the
+ * height rounded up to 128 rows (1920x1080 BGRA: 7680 x 1152 = 8847360 bytes), and refuses video memory smaller than
+ * that. The copies keep the IOSurface's bytes; only the allocation (and so the grant's size) grows. */
+#define NVGA_DRV_PITCH_ALIGN 128u
+#define NVGA_DRV_ROWS_ALIGN  128u
+static inline uint64_t nvga_vram_min(uint32_t bytes_per_row, uint32_t height)
+{
+    const uint64_t pitch = ((uint64_t) bytes_per_row + NVGA_DRV_PITCH_ALIGN - 1) & ~(uint64_t) (NVGA_DRV_PITCH_ALIGN - 1);
+    const uint64_t rows = ((uint64_t) height + NVGA_DRV_ROWS_ALIGN - 1) & ~(uint64_t) (NVGA_DRV_ROWS_ALIGN - 1);
+    return (pitch * rows + 0xffffull) & ~0xffffull;
+}
 
 /* The backend. Every function returns 0 or an enum nvga_status. ctx is the backend's own. */
 struct nvga_backend {
@@ -60,8 +73,28 @@ struct nvga_backend {
     uint32_t (*sem_ref_fd)(void *ctx, int32_t fd, uint32_t index, uint32_t *sem_ref);
     /* Display: flip head to the plane's video memory (NVKMS KAPI applyModeSetConfig through NVGDisplay). */
     uint32_t (*flip)(void *ctx, uint32_t head, uint32_t rm_memory, const struct nvga_plane_desc *desc);
+    /* A5, optional (NULL: not offered). The plane's video memory, allocated knowing what the plane is: the display
+     * layer allocates a plane that can be scanned out as scan-out memory from the start (NVKMS KAPI allocateMemory
+     * SCANOUT: contiguous, ISO), because a plane already imported by a process cannot move later. Same contract as
+     * vram_alloc, which the core uses instead when this is NULL. */
+    uint32_t (*vram_alloc_plane)(void *ctx, const struct nvga_plane_desc *desc, uint64_t bytes, uint32_t layout,
+                                 uint32_t *rm_memory, uint64_t *granted);
+    /* A5, optional. Flip head now, and let the display wait in hardware until the semaphore of sem_ref (a sem_ref of
+     * this backend, the plane's only outstanding writer) reaches value (NVGA-0 §4.5, §7): no CPU wait in the frame's
+     * path. From a nonzero return the core falls back to flipping once the plane is ready. While the flip is pending
+     * the core does not sem_unref sem_ref (see struct nvga_tx). */
+    uint32_t (*flip_wait)(void *ctx, uint32_t head, uint32_t rm_memory, const struct nvga_plane_desc *desc,
+                          uint32_t sem_ref, uint64_t value);
     uint64_t (*now_ns)(void *ctx);
     void     (*log)(void *ctx, const char *what, uint32_t surface, uint32_t plane, uint64_t a, uint64_t b);
+    /* A4 (D-A12), optional (NULL: holds are only polled). Ask the backend to wake whoever waits for the core (rm->gen
+     * and sys.wake in the RM backend) when the semaphore of sem_ref reaches value, by an RM callback. 0: armed;
+     * nonzero (reached already, no callback, no free waiter): not armed, and the core polls as it always did.
+     * Readiness is still decided by sem_read: the wake-up only says when to look. sem_disarm takes one armed
+     * waiter of sem_ref for value back; the core calls it when the hold ends, before its sem_unref, also when
+     * sem_ref is lent to a flip_wait flip that drops it later (the waiter belongs to the hold, not to the flip). Disarming a waiter that already fired is a no-op. */
+    uint32_t (*sem_arm)(void *ctx, uint32_t sem_ref, uint64_t value);
+    void     (*sem_disarm)(void *ctx, uint32_t sem_ref, uint64_t value);
 };
 
 struct nvga_hold {
@@ -70,6 +103,8 @@ struct nvga_hold {
     uint64_t task;
     uint32_t armed, sem_ref;
     uint64_t value, t_open, t_arm;
+    uint32_t lent;         /* A5: a flip_wait flip uses sem_ref; the flip's end drops it, not the hold          */
+    uint32_t waiting;      /* A4: sem_arm took it: the backend's waiter for value is registered until sem_disarm */
 };
 
 struct nvga_grant { uint32_t client; int32_t fd; uint64_t task; };   /* client: DUP grant; fd: export (client 0) */
@@ -87,12 +122,20 @@ struct nvga_plane {
     uint32_t scanout;             /* heads scanning it out, or holding it as the next flip                       */
     struct nvga_grant grants[NVGA_MAX_GRANTS];
     struct nvga_hold holds[NVGA_MAX_HOLDS];
+    /* F4: the first task that took the plane to the GPU (GRANT or EXPORT), and whether it was a compositor
+     * (nvga_compositor). The writer of a plane is the task that first renders it, which in practice is the task that
+     * created the IOSurface (an app renders its drawable before presenting it; WindowServer its own buffers). */
+    uint64_t first_writer;
+    uint32_t compositor_owned;
 };
 
 enum nvga_present_state { NVGA_TX_FREE = 0, NVGA_TX_WAITING = 1, NVGA_TX_FLIPPED = 2 };
 struct nvga_tx {
     uint32_t state, surface, plane, vsync;
     uint64_t t_commit, t_ready, t_flip;
+    /* A5: flipped with flip_wait on this backend sem_ref (0: none). sem_owner 1 once the hold that lent it is gone:
+     * the transaction's end then drops the reference (sem_unref); while the hold lives, the hold keeps it. */
+    uint32_t sem_ref, sem_owner;
 };
 struct nvga_head {
     struct nvga_tx q[NVGA_PRESENT_Q];   /* q[0] is the oldest                                                     */
@@ -102,7 +145,12 @@ struct nvga_head {
 
 struct nvga_stats {
     uint64_t grants, grant_refused, exports, export_refused, pageon, pageoff, moved, holds_given_up, holds_timed_out, evictions;
+    uint64_t holds_armed_callback, holds_polled;   /* A4: arms the backend took (sem_arm 0), and those it did not */
+    uint64_t pageoff_forced;   /* nvga_cpu_pageoff(force) copied with a write still outstanding */
+    uint64_t holds_refused_compositor;   /* F4: a non-compositor task asked for a hold on a compositor's plane */
+    uint64_t kernel_writes;    /* P7: nvga_kernel_wrote, the kext's own writes into a plane's video memory */
 };
+#define NVGA_MAX_COMPOSITORS 4u
 
 struct nvga {
     const struct nvga_backend *be;
@@ -112,6 +160,7 @@ struct nvga {
     uint64_t vram_used, vram_budget;
     struct nvga_head heads[NVGA_MAX_HEADS];
     struct nvga_stats stats;
+    uint64_t compositors[NVGA_MAX_COMPOSITORS];   /* F4: tasks the IOKit side found to be the compositor */
 };
 
 void     nvga_init(struct nvga *g, const struct nvga_backend *be, struct nvga_plane *table, uint32_t n,
@@ -130,6 +179,12 @@ void     nvga_grant(struct nvga *g, uint64_t task, int task_holds_surface, struc
 void     nvga_export(struct nvga *g, uint64_t task, int task_holds_surface, struct nvga_surf_export *r);
 /* NVGA_SEL_SURF_DIRTY. */
 void     nvga_dirty(struct nvga *g, uint64_t task, int task_holds_surface, struct nvga_surf_share *r);
+/* F4: the IOKit side found task to be the compositor (WindowServer, as a system account: uid < 500), or no longer.
+ * Only a compositor may hold a plane a compositor first took to the GPU, so no other process can stall what
+ * WindowServer composites; any task with a grant may still hold its own planes (an app's drawable, also when
+ * WindowServer flips it straight to the display); the refusal is NVGA_ST_COMPOSITOR (NOT_OWNER stays "no grant").
+ * nvga_task_gone forgets the task too. NVGA_ST_LIMIT when full. */
+uint32_t nvga_compositor(struct nvga *g, uint64_t task, int on);
 /* NVGA_SEL_HOLD. */
 void     nvga_hold(struct nvga *g, uint64_t task, uint32_t writer_client, struct nvga_hold_req *r);
 /* Retire finished holds and give up stale ones; 1 when the plane has no outstanding write. */
@@ -141,6 +196,27 @@ void     nvga_task_gone(struct nvga *g, uint64_t task);
 /* CPU access (IOSurfaceLock through the family's surface lock): NVGA_ST_BUSY while a writer is outstanding. */
 uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int write);
 uint32_t nvga_cpu_unlock(struct nvga *g, uint32_t surface, uint32_t plane);
+/* The device cache's page-off (IOAccelResource2::pageoff): bring system memory up to date without taking a CPU lock.
+ * force 0 is the page-off of nvga_cpu_lock (NVGA_ST_BUSY while a writer is outstanding); force 1 copies anyway once
+ * the caller's wait for the holds ran out (stats.pageoff_forced, logged with the writer's pid), but never while the
+ * plane is scanned out. Nothing to copy (system memory already newest) is NVGA_ST_OK. */
+uint32_t nvga_cpu_pageoff(struct nvga *g, uint32_t surface, uint32_t plane, int force);
+/* Video memory holding the newest content (allocated within the budget, evicting others, and paged on). */
+uint32_t nvga_plane_vram(struct nvga *g, uint32_t surface, uint32_t plane);
+
+/* P7 (docs/NVGA-P7-legado.md): the kext's own access to a plane's video memory, for WindowServer's legacy blits.
+ * Contract: nvga_kernel_access, the kext's copy into or out of rm_memory, and nvga_kernel_wrote all happen under ONE
+ * hold of the family's lock, so that nobody evicts, moves or pages the plane in between; a blit that failed before
+ * writing anything is not followed by nvga_kernel_wrote, so the plane's validity stays what it was.
+ * nvga_kernel_access: write 1 (destination) is NVGA_ST_BUSY while a writer is outstanding or any CPU lock is held;
+ * write 0 (source) while a writer is outstanding or a CPU lock writes. Otherwise the video memory holds the newest
+ * content (allocated within the budget and paged on, as for a grant) and *rm_memory and *desc say where and what it is.
+ * A plane on screen (scanout) may be either: as a destination the display may show the frame while it is written,
+ * which is what WindowServer asks for with these slots.
+ * nvga_kernel_wrote: the video memory is now the only newest copy (NVGA_VALID_VRAM), counted in kernel_writes. */
+uint32_t nvga_kernel_access(struct nvga *g, uint32_t surface, uint32_t plane, int write, uint32_t *rm_memory,
+                            struct nvga_plane_desc *desc);
+void     nvga_kernel_wrote(struct nvga *g, uint32_t surface, uint32_t plane);
 
 /* Memory pressure: give back the video memory of planes nobody holds (no grant, hold, CPU lock or scanout),
  * paging them off first. Returns the bytes freed. */
@@ -150,5 +226,11 @@ uint64_t nvga_evict(struct nvga *g, uint64_t want);
 uint32_t nvga_present_submit(struct nvga *g, uint32_t head, uint32_t surface, uint32_t plane, int vsync);
 void     nvga_present_tick(struct nvga *g, uint32_t head);   /* after a write completes, or on a timer      */
 void     nvga_present_vblank(struct nvga *g, uint32_t head); /* the head latched the last flip               */
+/* A5: the flip in flight on head will never latch (the display abandoned it: device closing, head gone). It leaves
+ * the queue uncounted as completed; the frame on screen stays what it was. */
+void     nvga_present_flip_failed(struct nvga *g, uint32_t head);
+/* A5: the head went back to the framebuffer's own buffer (NVGA_SEL_PRESENT_SUBMIT with surface 0, latched): nothing of
+ * NVGA is on screen any more. Frames still waiting are dropped. NVGA_ST_BUSY while a flip is in flight. */
+uint32_t nvga_present_off(struct nvga *g, uint32_t head);
 
 #endif

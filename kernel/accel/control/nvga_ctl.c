@@ -9,8 +9,15 @@
  *   nvga_ctl surf                A4: real IOSurfaces through NVGAccelerator's own user client, without Metal
  *                                (docs/NVGA-A4-superficies.md §4); needs NVGAccelerator (nvga=1 nvgaccel=1), not
  *                                NVGAControl
+ *   nvga_ctl ce [MiB]            A4: the copy engine against BAR1 (nvga_ctl_ce.c, docs/NVGA-A4-copy-engine.md)
  *   nvga_ctl hold                A4: write holds (open, arm by RM handles, NVGA_HOLD_ARM_FD, cancel) on a real
  *                                IOSurface, with a semaphore surface of this process set from the CPU; same needs as surf
+ *   nvga_ctl all [options]       P9: publish, surf, hold, cpulock, ce and flip one after another, each in its own
+ *                                process, with a verdict per stage and stop conditions (Xid, WindowServer, timeout);
+ *                                nvga_ctl_all.c. With sudo for ce and flip
+ *   nvga_ctl flip [frames]       A5: two IOSurfaces flipped on the display through NVGAccelerator and NVGFramebuffer,
+ *                                then frames released by a semaphore, then back to WindowServer (nvga_ctl_flip.c); root
+ *   nvga_ctl present on|off      P8: NVGA's display side armed or disarmed and left so (WindowServer's next login); root
  *
  * selftest, in order (every result is the RM's or NVGA's own status; nothing is assumed):
  *   1. CAPS of NVGAControl.
@@ -178,20 +185,27 @@ static uint32_t conn_index(io_connect_t c)
 }
 
 /* CPU mapping of an RM memory object as k1ladder maps VRAM: MAP_MEMORY on the control connection naming the GPU
- * connection by its index, then the RMT map on the GPU connection. 0 or the failing status. */
-struct cpu_map { NvP64 linear; uint64_t addr, bytes; };
-static uint32_t map_cpu(io_connect_t ctl, io_connect_t gpu, NvHandle client, NvHandle dev, NvHandle mem, uint64_t bytes,
-                        struct cpu_map *m)
+ * connection by its index, then the RMT map on the GPU connection. 0 or the failing status.
+ * Each mapping gets a GPU connection of its own, closed by unmap_cpu: as in Linux 620.70.06, a file keeps the one
+ * mapping context MAP_MEMORY leaves on it until it is closed (os.c _osAddMappingContext; a second one is
+ * NV_ERR_STATE_IN_USE, 0x63, 15th K1), and libnvidia opens a new fd for every mapping. The gpu argument is unused. */
+struct cpu_map { NvP64 linear; uint64_t addr, bytes; io_connect_t conn; };
+static uint32_t map_cpu(io_connect_t ctl, io_connect_t gpu_unused, NvHandle client, NvHandle dev, NvHandle mem,
+                        uint64_t bytes, struct cpu_map *m)
 {
+    (void) gpu_unused;
+    io_connect_t gpu = open_service("XnuNvgRM", RMT_KIND_DEVICE);
+    if (!gpu)
+        return 0xe0000001u;
     nv_ioctl_nvos33_parameters_with_fd p;
     memset(&p, 0, sizeof p);
     p.params.hClient = client, p.params.hDevice = dev, p.params.hMemory = mem, p.params.length = bytes;
     p.fd = (int) conn_index(gpu);
     uint64_t e = rmt(ctl, NV_ESC_RM_MAP_MEMORY, &p, sizeof p);
-    if (e)
-        return 0xe0000000u | (uint32_t) e;
-    if (p.params.status)
-        return p.params.status;
+    if (e || p.params.status) {
+        IOServiceClose(gpu);
+        return e ? 0xe0000000u | (uint32_t) e : p.params.status;
+    }
     uint64_t in[2] = { bytes, RMT_MAP_PAGE_ROUNDED }, out[2] = { 0, 0 };
     uint32_t n = 2;
     kern_return_t kr = IOConnectCallScalarMethod(gpu, RMT_SEL_MAP, in, 2, out, &n);
@@ -200,21 +214,27 @@ static uint32_t map_cpu(io_connect_t ctl, io_connect_t gpu, NvHandle client, NvH
         memset(&u, 0, sizeof u);
         u.hClient = client, u.hDevice = dev, u.hMemory = mem, u.pLinearAddress = p.params.pLinearAddress;
         rmt(ctl, NV_ESC_RM_UNMAP_MEMORY, &u, sizeof u);
+        IOServiceClose(gpu);
         return kr != KERN_SUCCESS ? 0xe1000000u | (kr & 0xffffffu) : 0xe0000000u | (uint32_t) (out[0] ? out[0] : 5);
     }
-    m->linear = p.params.pLinearAddress, m->addr = out[1], m->bytes = bytes;
+    m->linear = p.params.pLinearAddress, m->addr = out[1], m->bytes = bytes, m->conn = gpu;
     return 0;
 }
 
-static void unmap_cpu(io_connect_t ctl, io_connect_t gpu, NvHandle client, NvHandle dev, NvHandle mem, struct cpu_map *m)
+static void unmap_cpu(io_connect_t ctl, io_connect_t gpu_unused, NvHandle client, NvHandle dev, NvHandle mem,
+                      struct cpu_map *m)
 {
+    (void) gpu_unused;
     uint64_t in = m->addr, err = 0;
     uint32_t n = 1;
-    IOConnectCallScalarMethod(gpu, RMT_SEL_UNMAP, &in, 1, &err, &n);
+    if (m->conn)
+        IOConnectCallScalarMethod(m->conn, RMT_SEL_UNMAP, &in, 1, &err, &n);
     NVOS34_PARAMETERS u;
     memset(&u, 0, sizeof u);
     u.hClient = client, u.hDevice = dev, u.hMemory = mem, u.pLinearAddress = m->linear;
     rmt(ctl, NV_ESC_RM_UNMAP_MEMORY, &u, sizeof u);
+    if (m->conn)
+        IOServiceClose(m->conn);   /* the file's mapping context goes with it */
     memset(m, 0, sizeof *m);
 }
 
@@ -657,16 +677,34 @@ static int surf(void)
     return failed ? 1 : 0;
 }
 
+#include "nvga_ctl_cpulock.c"   /* A4 2b: nvga_ctl cpulock */
+#include "nvga_ctl_flip.c"      /* A5: nvga_ctl flip */
+
+int nvga_ctl_ce(int argc, char **argv);   /* nvga_ctl_ce.c (A4, copy engine) */
+int nvga_ctl_all(int argc, char **argv);  /* nvga_ctl_all.c (P9: every stage, with verdicts) */
 int main(int argc, char **argv)
 {
+    /* line by line also into a pipe: `nvga_ctl all` reads each stage's output as it comes (its idle timeout) */
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    if (argc > 1 && !strcmp(argv[1], "all"))
+        return nvga_ctl_all(argc, argv);
+    if (argc > 1 && !strcmp(argv[1], "ce"))
+        return nvga_ctl_ce(argc, argv);
     if (argc > 2 && !strcmp(argv[1], "metal"))
         return metal(argv[2]);
     if (argc > 1 && !strcmp(argv[1], "surf"))
         return surf();
     if (argc > 1 && !strcmp(argv[1], "hold"))
         return hold();
+    if (argc > 1 && !strcmp(argv[1], "publish")) { extern int nvga_ctl_publish(int, char **); return nvga_ctl_publish(argc - 2, argv + 2); }   /* A6 */
+    if (argc > 1 && !strcmp(argv[1], "cpulock"))
+        return cpulock();
+    if (argc > 1 && !strcmp(argv[1], "present"))
+        return present_cmd(argc - 2, argv + 2);
+    if (argc > 1 && !strcmp(argv[1], "flip"))
+        return flip(argc - 2, argv + 2);   /* A5 */
     if (argc < 2 || (strcmp(argv[1], "caps") && strcmp(argv[1], "selftest"))) {
-        fprintf(stderr, "usage: nvga_ctl caps | selftest [MiB] | metal on|off | surf | hold\n");
+        fprintf(stderr, "usage: nvga_ctl all [--only ..] [--skip ..] [--ce MiB,..] [--frames N] [--idle S] [--max S] [--log DIR] | caps | selftest [MiB] | ce [MiB] | metal on|off | surf | hold | cpulock | flip [frames] [BGRA|RGhA|rgb10a2:XXXX] | present on|off | publish [nvgmetal|fork|applegl|zink]\n");
         return 2;
     }
     io_connect_t ctl = open_service(NVGA_CTL_SERVICE, NVGA_UC_CONTROL);
