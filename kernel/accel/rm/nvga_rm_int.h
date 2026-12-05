@@ -106,6 +106,9 @@ static inline uint64_t nvga_sem_value(const struct nvga_rm_sem *e)
 /* nvga_ce.c, for nvga_rm.c */
 uint32_t nvga_ce_copy(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t sys_cookie, uint64_t bytes, int to_vram);
 void     nvga_ce_forget_mem(struct nvga_rm *rm, struct nvga_rm_mem *m);   /* unmap its GPU VA, before the free */
+/* P7: nvga_rm_blit through the copy engine (arguments already checked; s NULL for a fill). NVGA_CE_USE_BAR1 when the
+ * caller should blit through BAR1 instead. */
+uint32_t nvga_ce_blit(struct nvga_rm *rm, struct nvga_rm_mem *d, struct nvga_rm_mem *s, const struct nvga_rm_blit *b);
 void     nvga_ce_close(struct nvga_rm *rm);
 /* Disarm NVGA's waiters on semaphore surface h before it is freed (after_free 0), and forget the orphans the RM
  * deleted with it (after_free 1). */

@@ -1039,6 +1039,128 @@ uint32_t nvga_ce_copy(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t cookie
     return st;
 }
 
+/* ---- P7: WindowServer's legacy blits (nvga_rm_blit) ----
+ * One line is one LAUNCH_DMA, non-pipelined, so each waits for the one before: lines that overlap are copied in the
+ * order memmove would use, and a line whose source and destination overlap goes through stage[0]. A fill line is UVM's
+ * memset_{1,2,4} (uvm_hopper_ce.c: SET_REMAP_CONST_B, SET_REMAP_COMPONENTS DST_X = CONST_B, one component of bpp bytes,
+ * LINE_LENGTH_IN in pixels, REMAP_ENABLE). Lines are batched into pushes of at most NVGA_CE_BLIT_WORDS method words. */
+#define NVGA_CE_BLIT_WORDS 8000u
+
+static uint32_t launch_flags(int remap)
+{
+    return DRF_DEF(C7B5, _LAUNCH_DMA, _DATA_TRANSFER_TYPE, _NON_PIPELINED) |
+           DRF_DEF(C7B5, _LAUNCH_DMA, _FLUSH_ENABLE, _TRUE) | DRF_DEF(C7B5, _LAUNCH_DMA, _FLUSH_TYPE, _SYS) |
+           DRF_DEF(C7B5, _LAUNCH_DMA, _SEMAPHORE_TYPE, _NONE) | DRF_DEF(C7B5, _LAUNCH_DMA, _INTERRUPT_TYPE, _NONE) |
+           DRF_DEF(C7B5, _LAUNCH_DMA, _SRC_MEMORY_LAYOUT, _PITCH) |
+           DRF_DEF(C7B5, _LAUNCH_DMA, _DST_MEMORY_LAYOUT, _PITCH) |
+           DRF_DEF(C7B5, _LAUNCH_DMA, _MULTI_LINE_ENABLE, _FALSE) |
+           (remap ? DRF_DEF(C7B5, _LAUNCH_DMA, _REMAP_ENABLE, _TRUE) : DRF_DEF(C7B5, _LAUNCH_DMA, _REMAP_ENABLE, _FALSE)) |
+           DRF_DEF(C7B5, _LAUNCH_DMA, _SRC_TYPE, _VIRTUAL) | DRF_DEF(C7B5, _LAUNCH_DMA, _DST_TYPE, _VIRTUAL) |
+           DRF_DEF(C7B5, _LAUNCH_DMA, _DISABLE_PLC, _TRUE);
+}
+
+static uint32_t put_copy(volatile uint32_t *p, uint32_t n, uint64_t dst, uint64_t src, uint32_t bytes)
+{
+    p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_OFFSET_IN_UPPER, 4);
+    p[n++] = hi32(src);
+    p[n++] = lo32(src);
+    p[n++] = hi32(dst);
+    p[n++] = lo32(dst);
+    p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_LINE_LENGTH_IN, 1);
+    p[n++] = bytes;
+    p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_LAUNCH_DMA, 1);
+    p[n++] = launch_flags(0);
+    return n;
+}
+
+static uint32_t put_fill(volatile uint32_t *p, uint32_t n, uint64_t dst, uint32_t pixels)
+{
+    p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_OFFSET_OUT_UPPER, 2);
+    p[n++] = hi32(dst);
+    p[n++] = lo32(dst);
+    p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_LINE_LENGTH_IN, 1);
+    p[n++] = pixels;
+    p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_LAUNCH_DMA, 1);
+    p[n++] = launch_flags(1);
+    return n;
+}
+
+uint32_t nvga_ce_blit(struct nvga_rm *rm, struct nvga_rm_mem *d, struct nvga_rm_mem *s, const struct nvga_rm_blit *b)
+{
+    struct nvga_ce *ce = &rm->ce;
+    const int forced = ce->mode == NVGA_COPY_CE;
+    if (ce->state == NVGA_CE_OFF)
+        nvga_ce_start(rm);
+    if (ce->state != NVGA_CE_READY)
+        return forced ? (ce->init_status ? ce->init_status : NV_ERR_NOT_SUPPORTED) : NVGA_CE_USE_BAR1;
+    uint32_t st = vram_va(rm, d);
+    if (st == NV_OK && s && s != d)
+        st = vram_va(rm, s);
+    if (st != NV_OK)
+        return forced ? st : NVGA_CE_USE_BAR1;
+    const uint64_t dbase = d->gpu_va + b->dst_off, sbase = s ? s->gpu_va + b->src_off : 0;
+    /* the same memory, overlapping: from the last line up when the destination is after the source (memmove) */
+    const int up = s == d && b->dst_off > b->src_off;
+    /* a line overlaps itself when source and destination are the same line's bytes shifted by less than a line */
+    const uint64_t shift = s != d ? ~0ull : b->dst_off > b->src_off ? b->dst_off - b->src_off : b->src_off - b->dst_off;
+    const int via_stage = s == d && shift < b->width_bytes && b->width_bytes <= ce->stage_bytes;
+    if (s == d && shift < b->width_bytes && !via_stage)
+        return NV_ERR_INVALID_ARGUMENT;
+    const uint32_t per_line = !s ? 7u : via_stage ? 18u : 9u;
+    const int overlapping = s == d;   /* redoing a partly done in-place copy through BAR1 would read moved lines */
+    const uint64_t t0 = now(rm);
+    uint64_t done_pushes = 0;
+    for (uint32_t first = 0; first < b->lines;) {
+        uint32_t k = (NVGA_CE_BLIT_WORDS - 8u) / per_line;
+        if (k > b->lines - first)
+            k = b->lines - first;
+        volatile uint32_t *p = push_begin(rm, (s ? 0u : 5u) + k * per_line + 8u);
+        if (!p) {
+            st = NV_ERR_INVALID_STATE;
+            break;
+        }
+        uint32_t n = 0;
+        if (!s) {
+            const uint32_t size = b->bpp == 4 ? NVC7B5_SET_REMAP_COMPONENTS_COMPONENT_SIZE_FOUR
+                                : b->bpp == 2 ? NVC7B5_SET_REMAP_COMPONENTS_COMPONENT_SIZE_TWO
+                                              : NVC7B5_SET_REMAP_COMPONENTS_COMPONENT_SIZE_ONE;
+            p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_SET_REMAP_CONST_B, 2);
+            p[n++] = b->fill;
+            p[n++] = DRF_DEF(C7B5, _SET_REMAP_COMPONENTS, _DST_X, _CONST_B) |
+                     DRF_NUM(C7B5, _SET_REMAP_COMPONENTS, _COMPONENT_SIZE, size) |
+                     DRF_DEF(C7B5, _SET_REMAP_COMPONENTS, _NUM_DST_COMPONENTS, _ONE);
+        }
+        for (uint32_t i = 0; i < k; i++) {
+            const uint32_t line = up ? b->lines - 1u - (first + i) : first + i;
+            const uint64_t dl = dbase + (uint64_t) line * b->dst_pitch;
+            if (!s)
+                n = put_fill(p, n, dl, b->width_bytes / b->bpp);
+            else if (via_stage) {
+                n = put_copy(p, n, ce->stage[0].gpu, sbase + (uint64_t) line * b->src_pitch, b->width_bytes);
+                n = put_copy(p, n, dl, ce->stage[0].gpu, b->width_bytes);
+            } else
+                n = put_copy(p, n, dl, sbase + (uint64_t) line * b->src_pitch, b->width_bytes);
+        }
+        if (!push_end(rm, p, n)) {
+            st = NV_ERR_INVALID_STATE;
+            break;
+        }
+        done_pushes++;
+        first += k;
+    }
+    if (st == NV_OK)
+        st = wait_timeline(rm, ce->submitted);
+    if (st == NV_OK) {
+        ce->st.blit_ce++;
+        ce->st.blit_lines += b->lines;
+        ce->st.ce_ns += now(rm) - t0;
+        return NV_OK;
+    }
+    if (ce->state != NVGA_CE_READY && !forced && (!overlapping || !done_pushes))
+        return NVGA_CE_USE_BAR1;
+    return st;
+}
+
 /* ---- the callback self-test ---- */
 
 static int index1_reached(struct nvga_rm *rm, uint32_t arg, uint64_t value, uint32_t *err)

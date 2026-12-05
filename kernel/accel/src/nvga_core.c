@@ -434,6 +434,28 @@ uint32_t nvga_plane_vram(struct nvga *g, uint32_t surface, uint32_t plane)
     return p ? ensure_vram(g, p) : NVGA_ST_NO_SURFACE;
 }
 
+uint32_t nvga_kernel_access(struct nvga *g, uint32_t surface, uint32_t plane, int write, uint32_t *rm_memory,
+                            struct nvga_plane_desc *desc)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    if (!p) return NVGA_ST_NO_SURFACE;
+    if (!plane_ready(g, p)) return NVGA_ST_BUSY;
+    if (write ? p->cpu_locks != 0 : p->cpu_write != 0) return NVGA_ST_BUSY;
+    uint32_t st = ensure_vram(g, p);
+    if (st) return st;
+    if (rm_memory) *rm_memory = p->rm_memory;
+    if (desc) *desc = p->desc;
+    return NVGA_ST_OK;
+}
+
+void nvga_kernel_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    if (!p || !p->rm_memory) return;
+    p->valid = NVGA_VALID_VRAM;   /* the kext's copy engine (or BAR1) wrote it: the system-memory copy is stale */
+    g->stats.kernel_writes++;
+}
+
 uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int write)
 {
     struct nvga_plane *p = find(g, surface, plane);
