@@ -100,6 +100,9 @@ bool NVGAControl::start(IOService *provider)
     pci_function = pci->getFunctionNumber();
     IOLog("NVGA: control (A3a) sobre XnuNvgRM en %02x:%02x.%x %04x:%04x, RM %s; la GPU se abre en el primer SELFTEST\n",
           pci_bus, pci_slot, pci_function, pci_vendor, pci_device, ptrs.version ? ptrs.version : "?");
+    // State readable without root or the kernel log (ioreg -r -c NVGAControl): the K1 boots read it remotely
+    setProperty("nvga-state", "ptrs-ok");
+    setProperty("nvga-rm-version", ptrs.version ? ptrs.version : "?");
     registerService();
     return true;
 }
@@ -119,6 +122,10 @@ void NVGAControl::openRM(void)
     }
     IOLog("NVGA: control: RM %s (0x%x), gpu 0x%x, cliente 0x%x\n", rm_open ? "abierto" : "no abierto", open_status,
           rm->gpu_id, rm->h_client);
+    setProperty("nvga-state", rm_open ? "rm-open" : "rm-open-failed");
+    setProperty("nvga-rm-open-status", open_status, 32);
+    setProperty("nvga-gpu-id", rm->gpu_id, 32);
+    setProperty("nvga-sem-stride", rm->sem_stride, 32);
 }
 
 void NVGAControl::stop(IOService *provider)
