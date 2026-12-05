@@ -4190,14 +4190,18 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
  * residency images (sparse probe, 2026-12-04): TEXTURE 0x1020004 and
  * 0x902000{4,5,6} (DEPTH_32/64/128 bytes per texel or block), and
  * 0x9020034 for a 4-sample color image.
- * AA_SAMPLES (7:4) is 1 sample for DEPTH; TEXTURE may also take the plain
- * 2, 4, 4_ROTATED and 8 sample counts (Vulkan sparseResidency2/4/8Samples).
+ * AA_SAMPLES (7:4): TEXTURE and DEPTH may take the plain 2, 4, 4_ROTATED
+ * and 8 sample counts (Vulkan sparseResidency2/4/8Samples; multisample
+ * depth attachments, DEPTH 0x1160014 for 2 samples).
  * The 6- and 16-sample and the VIRTUAL coverage modes are refused. */
 static int typed_sparse_attr(uint32_t type,uint32_t attr){
     uint32_t aa=(attr>>4)&15u,compr=(attr>>12)&3u,format=(attr>>16)&3u,ztype=(attr>>18)&1u,zs=(attr>>19)&7u;
     if(type!=1&&type!=2)return 0;
     if(attr&((1u<<3)|(3u<<8)|(3u<<10)|(1u<<14)|(1u<<22)))return 0;
-    if(aa&&(type!=2||(aa!=1&&aa!=2&&aa!=3&&aa!=5)))return 0;
+    /* 14th K1 (2026-12-05, nvgmetal_caps msaa-2/4/8): DEPTH takes the same sample counts, for a multisample
+     * depth attachment (Depth32Float 2DMultisample Private: 0x1160014 for 2 samples, refused here before, so
+     * vkBindImageMemory failed with -2 and the pass had no depth target). RM sizes and places it. */
+    if(aa&&aa!=1&&aa!=2&&aa!=3&&aa!=5)return 0;
     if((compr!=0&&compr!=2)||format!=2)return 0;
     if(type==2&&(ztype||zs))return 0;
     /* physicality DEFAULT or (Stage 145, images of 16 MiB and more: 0x9022004 observed) NONCONTIGUOUS */
