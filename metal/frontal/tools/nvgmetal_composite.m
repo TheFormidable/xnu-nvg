@@ -12,8 +12,8 @@
  *   many       1024 draws of 2x2 pixels in one pass, two pipelines alternating, a scissor and a color per draw; prints
  *              the CPU time to encode them (setRenderPipelineState + setVertexBytes + setFragmentBytes +
  *              setScissorRect + draw) and to commit
- *   store      Load + store DontCare: the command buffer completes
- *   surface    (IOSurface targets) an IOSurface lock reads the same bytes the GPU copy did
+ *   lock       (IOSurface targets) after many, an IOSurface lock reads the same bytes the GPU copy did
+ *   store      Load + store DontCare: the command buffer completes (it draws over the target, so it comes after lock)
  *   layers     BGRA8 IOSurface target: 256 layers of 4x4 pixels, each a texture (two alternating, setFragmentTexture per
  *              draw) sampled times an opacity (setFragmentBytes) and blended source-over; prints the encode time per draw
  * Last line: NVGMETAL_COMPOSITE PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
@@ -332,19 +332,7 @@ static void target_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLFuncti
     printf("%-28s %u wrong of 4096; encode 1024 draws %.3f ms (%.0f ns/draw), commit+wait+readback %.3f ms\n", name.UTF8String, bad, enc,
            enc * 1e6 / 1024, now_ms() - t0);
 
-    /* store DontCare: the work runs and completes */
-    name = [where stringByAppendingString:@" store"];
-    cb = [q commandBuffer];
-    e = [cb renderCommandEncoderWithDescriptor:pass(rt, MTLLoadActionLoad, MTLStoreActionDontCare, NULL)];
-    [e setRenderPipelineState:pm[2]];
-    [e setVertexBuffer:quad offset:0 atIndex:0];
-    [e setVertexBytes:XF_FULL length:16 atIndex:1];
-    [e setFragmentBytes:SRC length:16 atIndex:0];
-    [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
-    [e endEncoding];
-    printf("%-28s %s\n", name.UTF8String, commit(cb, name) ? "ok" : "FAIL");
-
-    /* surface: an IOSurface lock reads what the GPU copy read after many */
+    /* surface: an IOSurface lock reads what the GPU copy read after many (before store, which draws over it: 16th K1) */
     if (s && raw) {
         name = [where stringByAppendingString:@" lock"];
         IOSurfaceLock(s, kIOSurfaceLockReadOnly, NULL);
@@ -358,6 +346,18 @@ static void target_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLFuncti
         check(first < 0, [NSString stringWithFormat:@"%@: an IOSurface lock reads other bytes than the GPU copy (first at %ld)", name, first]);
         printf("%-28s %s\n", name.UTF8String, first < 0 ? "ok" : "FAIL");
     }
+    /* store DontCare: the work runs and completes */
+    name = [where stringByAppendingString:@" store"];
+    cb = [q commandBuffer];
+    e = [cb renderCommandEncoderWithDescriptor:pass(rt, MTLLoadActionLoad, MTLStoreActionDontCare, NULL)];
+    [e setRenderPipelineState:pm[2]];
+    [e setVertexBuffer:quad offset:0 atIndex:0];
+    [e setVertexBytes:XF_FULL length:16 atIndex:1];
+    [e setFragmentBytes:SRC length:16 atIndex:0];
+    [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+    [e endEncoding];
+    printf("%-28s %s\n", name.UTF8String, commit(cb, name) ? "ok" : "FAIL");
+
     printf("%-28s %s\n", where.UTF8String, failed == fails ? "PASS" : "FAIL");
     if (s) CFRelease(s);
 }
