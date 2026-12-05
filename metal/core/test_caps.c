@@ -59,8 +59,12 @@ static void table_as_shipped(void)
         CHECK(!yes || r->state == NVG_CLAIM_ON, "%s answered YES while the table says %d", r->id, r->state);
         CHECK(yes || why[0], "%s: NO without a reason", r->id);
     }
-    /* the shipped table has no ON claim yet: the device answers the floor (fails here the day a claim is validated:
-     * update this list with the run that proved it) */
+    /* ON in the shipped table, each with the GPU run that proved it (fails here the day another claim is validated:
+     * update this list with that run). ICB: nvgm14-35, nvgmetal_icb 39/39 on the RTX 5050. */
+    CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_ICB, NULL, 0), "ICB (phase 1, CPU encoding) validated in nvgm14-35");
+    for (int i = 0; i < NVG_CLAIM_COUNT; i++)
+        CHECK(i == NVG_CLAIM_ICB || nvg_claim_row(i)->state != NVG_CLAIM_ON, "%s is ON: add its run here", nvg_claim_row(i)->id);
+    /* everything else answers the floor */
     for (unsigned i = 0; i < NFAM; i++)
         CHECK(!nvg_caps_supports_family(&c, &k, families[i]), "family %lld announced before a GPU run", (long long)families[i]);
     for (int64_t f = 10000; f <= 10005; f++) CHECK(!nvg_caps_supports_feature_set(&c, &k, f), "feature set %lld before a GPU run", (long long)f);
@@ -73,6 +77,9 @@ static void table_as_shipped(void)
     CHECK(!nvg_caps_supports_astc(&c, &k), "ASTC");
     char why[256];
     CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_FAMILY_MAC2, why, sizeof why) && strstr(why, "pending"), "Mac2 reason: %s", why);
+    /* GPU encoding of ICBs is phase 2: Common3 stays NO with ICB on */
+    CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_ICB_GPU, NULL, 0) && !nvg_caps_supports_family(&c, &k, NVG_MTL_FAMILY_COMMON3),
+          "ICB_GPU and Common3 stay NO until phase 2");
 }
 
 static void forced_on(void)
