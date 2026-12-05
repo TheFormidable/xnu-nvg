@@ -32,6 +32,10 @@ NSError *NVGMTLError(NSInteger code, NSString *fmt, ...) NS_FORMAT_FUNCTION(2, 3
 struct nvg_shader;
 struct nvg_s3_ctx;
 
+/* Serializes every use of the device's nvg_shader and nvg_s3_ctx (compute and render pipeline creation). */
+void NVGMTLCompileLock(void);
+void NVGMTLCompileUnlock(void);
+
 @interface NVGMTLDevice : MTLIOAccelDevice <MTLDevice>
 @property (nonatomic, readonly) struct nvg_device *core;
 @property (nonatomic, readonly) struct nvg_shader *shaderCompiler;
