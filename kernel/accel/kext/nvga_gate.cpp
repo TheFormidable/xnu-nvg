@@ -21,6 +21,7 @@
 #include "nvga_selstat.h"
 #include "nvga_layout.h"
 #include "nvga_wsurf.h"
+#include "nvga_fam.h"
 #include <IOKit/IOLib.h>
 #include <IOKit/IOBufferMemoryDescriptor.h>
 #include <IOKit/IORangeAllocator.h>
@@ -437,6 +438,7 @@ bool NVGAccelerator::start(IOService *provider)
     setProperty("nvga-phase", "A3m");
     setProperty("nvga-metal", kOSBooleanFalse);
     setProperty("nvga-state", "started");
+    nvgak::rmc_start(this);   // A8: the carriers of RMT clients (spec 02 §3), before registerService lets anyone open
     if (IOWorkLoop *wl = IOWorkLoop::workLoop()) {
         IOTimerEventSource *t = IOTimerEventSource::timerEventSource(this, nvga_publish);
         if (t && wl->addEventSource(t) == kIOReturnSuccess) {
@@ -534,6 +536,7 @@ IOReturn NVGAccelerator::setProperties(OSObject *properties)
 
 void NVGAccelerator::stop(IOService *provider)
 {
+    nvgak::rmc_stop(this);   // A8: no RMT open enters any more; the carriers are let go
     if (publisher) {   // removeEventSource takes the work loop's gate: no timeout runs after it returns
         IOTimerEventSource *t = (IOTimerEventSource *) publisher;
         t->cancelTimeout();
