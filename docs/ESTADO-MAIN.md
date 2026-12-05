@@ -1,4 +1,4 @@
-# Estado de `main` (actualizado 2026-12-05, 06:30 UTC)
+# Estado de `main` (actualizado 2026-12-05, 07:45 UTC)
 
 Isaac pidió (2026-12-04 22:03 UTC) traer a `main` todo lo que funciona de forma estable. Este documento dice qué
 entró, en qué commit de cada rama, con qué validación, cómo se activa y qué quedó fuera.
@@ -11,6 +11,21 @@ sección 7 del tercer informe consolidado (grupos A–H).
 **Nombres cortos** (solo en la documentación; el código y los bundles no cambian de nombre): **NVG-RMP** = NVGRM (RM
 oficial como kext), **NVG-DSP** = NVGDisplay (NVKMS), **NVG-FBR** = NVGFramebuffer, **NVG-ACC** = NVGAccelerator
 (y NVGAControl), **NVG-MTL** = NVGMetal, **NVG-AIR** = compilador AIR → NVVM → S3.
+
+## Tercera integración (2026-12-05 07:45 UTC, PR `claude/main-auto-4`): F4, WindowServer compone con NVG-MTL
+
+Isaac (07:38 UTC): detener todo, subir lo funcional y documentar el plan. El plan con todo lo pendiente está en
+[PLAN-ESCRITORIO.md](PLAN-ESCRITORIO.md). Entra la pila exacta que arrancó del 19.º al 23.º K1:
+
+| alias | rama @ commit | validación en la tarjeta |
+|---|---|---|
+| NVG-RMP | `claude/nvgrm-k1-20` 023831c (nvgrm-k1-14 18bb9cb, con D-K40 y ukc, + #100 `nvgRmNewClient`/XnuNvgRMT) | 18.º–23.º K1, kext `k1uvm-acc` (UUID EE8A2CED) |
+| NVG-ACC | NVGA 0.6.0 cc9290f (`claude/nvga-a4-fork-reuse`): NVGARMTClient (puerta RM para procesos con sandbox) | 19.º flip 240/240 (0.5.11); 21.º NotificationCenter con dispositivo; 23.º WS compone sobre 0.6.0 |
+| NVG-MTL | `claude/nvgmetal-m3` 24aae5b («f4k», runtime rt-113 5e0adc5): SPI de MTLDevice, newBufferWithIOSurface, newTextureWithBytesNoCopy, prioridades de cola, carga en el WindowServer de plataforma, NSError a nil, ws-req (#139) | 23.º K1: WindowServer compone el escritorio sin caídas |
+| NVG-FBR, NVG-DSP | ya en `main` (#150: 9a49147; display-out16 9fbc31f) | 19.º: 271/271 flips a 84,9 Hz, 0 Xid |
+
+Falta la imagen en el monitor: ver el plan. Queda fuera lo que aún no arrancó (NVGA 0.6.1–0.6.4, m3 después de
+24aae5b, #156).
 
 ## Segunda integración (2026-12-05, PR `claude/main-auto-2`)
 
