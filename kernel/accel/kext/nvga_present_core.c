@@ -15,6 +15,8 @@ static void zero(void *p, unsigned long n)
 
 static uint32_t bit(uint64_t mask, uint32_t f) { return f < 64 && ((mask >> f) & 1u); }
 
+static uint32_t rgb10a2_fourcc;   /* P8: root's word (nvga_pres_set_rgb10a2); read without a lock: one aligned word */
+
 uint32_t nvga_pres_format(uint32_t fourcc, uint64_t formats, uint32_t *nvkms_format, uint32_t *bpp)
 {
     /* Opaque variant first: the primary layer is not composited over anything, alpha is ignored either way, and
@@ -24,6 +26,15 @@ uint32_t nvga_pres_format(uint32_t fourcc, uint64_t formats, uint32_t *nvkms_for
         { NVGA_FOURCC_RGBA, NVGA_NVKMS_X8B8G8R8, NVGA_NVKMS_A8B8G8R8, 4 },           /* bytes R G B A = 0xAABBGGRR */
         { NVGA_FOURCC_RGHA, NVGA_NVKMS_RF16GF16BF16XF16, NVGA_NVKMS_RF16GF16BF16AF16, 8 },
     };
+    const uint32_t r10 = __atomic_load_n(&rgb10a2_fourcc, __ATOMIC_RELAXED);
+    if (r10 && fourcc == r10) {
+        uint32_t f = bit(formats, NVGA_NVKMS_X2B10G10R10) ? NVGA_NVKMS_X2B10G10R10
+                   : bit(formats, NVGA_NVKMS_A2B10G10R10) ? NVGA_NVKMS_A2B10G10R10 : 0xffffffffu;
+        if (f == 0xffffffffu) return NVGA_ST_UNSUPPORTED;
+        if (nvkms_format) *nvkms_format = f;
+        if (bpp) *bpp = 4;
+        return NVGA_ST_OK;
+    }
     for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++) {
         if (map[i].fourcc != fourcc) continue;
         uint32_t f = bit(formats, map[i].opaque) ? map[i].opaque : bit(formats, map[i].alpha) ? map[i].alpha : 0xffffffffu;
@@ -33,6 +44,25 @@ uint32_t nvga_pres_format(uint32_t fourcc, uint64_t formats, uint32_t *nvkms_for
         return NVGA_ST_OK;
     }
     return NVGA_ST_UNSUPPORTED;   /* 'l10r' among them: NVKMS 620.70.06 has no 10-bit format with red in the high bits */
+}
+
+uint32_t nvga_pres_set_rgb10a2(uint32_t fourcc)
+{
+    if (fourcc == NVGA_FOURCC_BGRA || fourcc == NVGA_FOURCC_RGBA || fourcc == NVGA_FOURCC_RGHA || fourcc == NVGA_FOURCC_L10R)
+        return NVGA_ST_INVALID;
+    __atomic_store_n(&rgb10a2_fourcc, fourcc, __ATOMIC_RELAXED);
+    return NVGA_ST_OK;
+}
+
+uint32_t nvga_pres_rgb10a2(void) { return __atomic_load_n(&rgb10a2_fourcc, __ATOMIC_RELAXED); }
+
+uint32_t nvga_pres_fourccs(uint64_t formats, uint32_t *out, uint32_t n)
+{
+    const uint32_t all[4] = { NVGA_FOURCC_BGRA, NVGA_FOURCC_RGBA, NVGA_FOURCC_RGHA, nvga_pres_rgb10a2() };
+    uint32_t k = 0;
+    for (unsigned i = 0; i < 4 && k < n; i++)
+        if (all[i] && !nvga_pres_format(all[i], formats, 0, 0)) out[k++] = all[i];
+    return k;
 }
 
 int nvga_pres_scanout_plane(const struct nvga_plane_desc *d, const struct nvga_pres_head *hd, uint32_t *nvkms_format)
@@ -323,4 +353,26 @@ void nvga_pres_attach(struct nvga_pres *p, const struct nvga_pres_ops *ops, stru
     be->sem_ref_fd = p->rm.sem_ref_fd ? pres_sem_ref_fd : 0;
     be->sem_unref = pres_sem_unref;
     /* be->client (the RM client grants name as their source) is the RM's and stays */
+}
+
+int nvga_pres_waits_woken(const struct nvga *g)
+{
+    for (uint32_t h = 0; h < NVGA_MAX_HEADS; h++) {
+        const struct nvga_tx *t = &g->heads[h].q[0];
+        if (t->state != NVGA_TX_WAITING) continue;
+        const struct nvga_plane *p = 0;
+        for (uint32_t i = 0; i < g->nplanes && !p; i++)
+            if (g->planes[i].surface && g->planes[i].surface == t->surface && g->planes[i].plane == t->plane)
+                p = &g->planes[i];
+        if (!p) return 0;
+        unsigned n = 0;
+        for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) {
+            const struct nvga_hold *x = &p->holds[k];
+            if (!x->id) continue;
+            if (!x->armed || !x->waiting) return 0;
+            n++;
+        }
+        if (!n) return 0;
+    }
+    return 1;
 }

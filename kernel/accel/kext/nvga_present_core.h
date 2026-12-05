@@ -106,6 +106,14 @@ struct nvga_pres {
 /* IOSurface FourCC -> NVKMS format accepted by the head (formats mask), and its bytes per pixel. 0 or
  * NVGA_ST_UNSUPPORTED. Opaque formats are preferred where NVKMS offers them (the primary layer is not blended). */
 uint32_t nvga_pres_format(uint32_t fourcc, uint64_t formats, uint32_t *nvkms_format, uint32_t *bpp);
+/* P8: RGB10A2 (Metal RGB10A2Unorm: one little-endian 32-bit word, red in bits 0-9, then green, blue, alpha in 30-31) is
+ * NVKMS's A2B10G10R10/X2B10G10R10. Which IOSurface FourCC CoreAnimation gives it on this system is not known yet
+ * (NVGMetal's probe prints it): until it is, root names it (setProperties {"nvga-present": {"rgb10a2-fourcc": n}}).
+ * 0 forgets it. NVGA_ST_INVALID for a FourCC this table already maps or knows to be another layout ('l10r'). */
+uint32_t nvga_pres_set_rgb10a2(uint32_t fourcc);
+uint32_t nvga_pres_rgb10a2(void);
+/* P8: the FourCCs the head can scan out now (formats mask), in the order nvga_pres_format tries them; at most n. */
+uint32_t nvga_pres_fourccs(uint64_t formats, uint32_t *out, uint32_t n);
 /* 1 when the plane can be scanned out on that head as it is: pitch layout, exactly the mode, mapped format, pitch a
  * multiple of the head's alignment and at least width * bpp, the allocation covering pitch * height. */
 int      nvga_pres_scanout_plane(const struct nvga_plane_desc *d, const struct nvga_pres_head *hd, uint32_t *nvkms_format);
@@ -134,6 +142,11 @@ void     nvga_pres_invalidate(struct nvga_pres *p);
 
 /* Is rm_memory scan-out memory this layer can flip? */
 int      nvga_pres_is_scanout(const struct nvga_pres *p, uint32_t rm_memory);
+/* P8: 1 when every head whose next frame waits (NVGA_TX_WAITING) waits only for holds the backend will wake the
+ * present worker for (armed, and sem_arm took them: nvga_hold.waiting), so the worker may sleep until that wake-up;
+ * 0 when a waiting frame has to be looked at again (an unarmed or polled hold, or no hold at all). 1 with nothing
+ * waiting. Under the family's lock. */
+int      nvga_pres_waits_woken(const struct nvga *g);
 
 #ifdef __cplusplus
 }
