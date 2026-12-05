@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  * S3 pipeline binary builder for NVIDIA's proprietary ICD 620.70.06: see nvg_s3_blob.h. Host-testable C, no GPU. */
 #include "nvg_s3_blob.h"
+#include "nvg_s3_opclass.h"
 #include <string.h>
 
 static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -20,11 +21,18 @@ static void wr64(uint8_t *p, uint64_t v) { wr32(p, (uint32_t)v); wr32(p + 4, (ui
  * mt, mt2): 0x4004b, 45, 53, 54, 55, 58, 83, and 23 in mt2 (threadgroup_position_in_grid); their fragments as pb12's.
  * 77 (128 bytes) in a mesh stage with per-primitive outputs: the driver's own (pb35 cprim, gmp.mesh) and air2nvvm's
  * meshPrim (pb36 dprim/eprim, drawn 4096/4096 from the exported binary alone) both carry it. */
+/* 21 (0x15): local memory, its size in the record (STL/LDL: WindowServer's blurs and window shadows). pb45's exports
+ * of a fragment (1056 and 160 bytes), a vertex and a kernel with local memory carry it, and their state blocks are
+ * those of the same stages without it (graphics: none; the kernel: its push and global words), so the size lives in
+ * the NVuc alone. */
 static int kind_known(uint32_t stage, uint32_t k) {
     if (k == 1 || k == 3 || k == 33 || k == 57 || k == 69) return 1;
+    if (k == 21 && (stage == NVG_S3_STAGE_COMPUTE || stage == NVG_S3_STAGE_VERTEX || stage == NVG_S3_STAGE_FRAGMENT)) return 1;
     switch (stage) {
     case NVG_S3_STAGE_COMPUTE: return k == 24;
-    case NVG_S3_STAGE_VERTEX: return k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
+    /* 23 in a vertex stage: pb43 v_quad (BSSY/BSYNC around gl_InstanceIndex branches), whose state words were those of
+     * the instance index alone (nvg_s3_state_graphics_mem) */
+    case NVG_S3_STAGE_VERTEX: return k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
     case NVG_S3_STAGE_FRAGMENT: return k == 44 || k == 45 || k == 53;
     case NVG_S3_STAGE_MESH: return k == 0x4004bu || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 77 ||
                                    k == 83;
@@ -77,6 +85,75 @@ void nvg_s3_state_compute(uint8_t st[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y,
         for (uint32_t o = ff[i].lo; o <= ff[i].hi; o += 4) wr32(st + o, 0xffffffffu);
     wr32(st + 0x2d4, 4); wr32(st + 0x2dc, 2); wr32(st + 0x2e4, 1); wr32(st + 0x2e8, 1);
     wr32(st + NVG_S3_STATE_LOCAL, x); wr32(st + NVG_S3_STATE_LOCAL + 4, y); wr32(st + NVG_S3_STATE_LOCAL + 8, z);
+}
+
+void nvg_s3_state_compute_table(uint8_t st[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z, uint32_t tg, int reads_table) {
+    /* pb40c: the driver's nvgl / nvgls / donor exports of the table layout, hash and tail words zeroed (nvg_s3_blob.h) */
+    nvg_s3_state_compute(st, x, y, z);
+    wr32(st + 0x34, 0); wr32(st + 0x50, 0x100);
+    if (reads_table) { wr32(st + 0x30, 1); wr32(st + 0x64, 2); wr32(st + 0x68, 3); wr32(st + 0x2dc, 5); }
+    wr32(st + NVG_S3_STATE_THREADGROUP, tg);
+    if (tg) { wr32(st + 0x54, 0x1000000); wr32(st + 0x58, 0x100); }
+}
+
+void nvg_s3_state_compute_used(uint8_t st[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z, uint32_t tg,
+                               const struct nvg_s3_use *u) {
+    /* pb40c, pb41, pb42: nvg_s3_blob.h */
+    nvg_s3_state_compute(st, x, y, z);
+    wr32(st + 0x30, (u->table ? 1u : 0u) | (u->bank3 ? 2u : 0u) | (u->bank4 ? 4u : 0u));
+    wr32(st + 0x34, u->bank0 ? 0x10000u : 0u);
+    wr32(st + 0x50, 0x100);
+    if (u->bank0_16) { wr32(st + 0x64, 2); wr32(st + 0x68, u->bank0_16); }
+    wr32(st + 0x2dc, u->global ? 5u : 2u);
+    wr32(st + NVG_S3_STATE_THREADGROUP, tg);
+    if (tg) { wr32(st + 0x54, 0x1000000); wr32(st + 0x58, 0x100); }
+}
+
+void nvg_s3_state_graphics_used(uint8_t st[NVG_S3_STATE_SIZE], int global, int fragment_surface_store) {
+    nvg_s3_state_graphics(st);
+    if (global) wr32(st + 0x2dc, 5);
+    if (fragment_surface_store) wr32(st + 0x5c, 1);
+}
+
+void nvg_s3_state_graphics_mem(uint8_t st[NVG_S3_STATE_SIZE], int fragment, const struct nvg_s3_mem *m) {
+    nvg_s3_state_graphics_used(st, m->global_load, fragment && m->surface_store);
+    if (!fragment && m->instance_id) wr32(st + 0x000, 0x10000);
+    if (fragment && m->flat_input) wr32(st + 0x028, 1);
+}
+
+int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m) {
+    uint32_t n, total; uint64_t base;
+    memset(m, 0, sizeof *m);
+    int rc = uc_check(uc, len, &n, &total, &base);
+    if (rc) return rc;
+    for (uint32_t i = 0; i < n; i++) {
+        const uint8_t *r = uc + UC_SECTIONS + UC_REC * i;
+        uint64_t p = rd64(r + 8), sz = rd32(r + 4);
+        if (rd32(r) != 1 || !p) continue;   /* kind 1: the code, 16-byte instructions */
+        const uint8_t *c = uc + (p - base);
+        for (uint64_t at = 0; at + 16 <= sz; at += 16) {
+            uint32_t op = rd32(c + at) & 0xfffu;
+            /* ALD (0x321) with no index register (RZ in bits 24-31) and attribute a[0x2f8]: the instance index;
+             * IPA (0x326) with mode 4 in bits 12-15 of its third word: IPA.CONSTANT (pb43, nvdisasm) */
+            if (op == 0x321u && (rd32(c + at) >> 24) == 0xffu && ((rd32(c + at + 4) >> 8) & 0xffffu) == 0x2f8u) m->instance_id = 1;
+            if (op == 0x326u && ((rd32(c + at + 8) >> 12) & 0xfu) == 4u) m->flat_input = 1;
+            size_t lo = 0, hi = sizeof nvg_s3_opclass / sizeof nvg_s3_opclass[0];
+            while (lo < hi) { size_t mid = (lo + hi) / 2; if (nvg_s3_opclass[mid].op < op) lo = mid + 1; else hi = mid; }
+            if (lo == sizeof nvg_s3_opclass / sizeof nvg_s3_opclass[0] || nvg_s3_opclass[lo].op != op) {
+                m->unknown_op = op;
+                return NVG_S3_UNSUPPORTED;
+            }
+            switch (nvg_s3_opclass[lo].cls) {
+            case 1: m->global_load = 1; break;
+            case 2: m->global_store = 1; break;
+            case 3: m->surface_load = 1; break;
+            case 4: m->surface_store = 1; break;
+            case 5: m->generic = 1; break;
+            default: break;
+            }
+        }
+    }
+    return NVG_S3_OK;
 }
 
 void nvg_s3_state_graphics(uint8_t st[NVG_S3_STATE_SIZE]) {
@@ -199,10 +276,14 @@ int nvg_s3_blob_build(const uint8_t *uc, size_t uc_len, const uint8_t *state, ui
 }
 
 int nvg_s3_blob_build_graphics(const uint8_t *uc, size_t uc_len, uint8_t *out, size_t *out_size) {
+    return nvg_s3_blob_build_graphics_state(uc, uc_len, NULL, out, out_size);
+}
+
+int nvg_s3_blob_build_graphics_state(const uint8_t *uc, size_t uc_len, const uint8_t *state, uint8_t *out, size_t *out_size) {
     int stage = nvg_s3_nvuc_stage(uc, uc_len);
     if (stage != NVG_S3_STAGE_VERTEX && stage != NVG_S3_STAGE_FRAGMENT && stage != NVG_S3_STAGE_MESH && stage != NVG_S3_STAGE_TASK) return stage < 0 ? NVG_S3_BAD_NVUC : NVG_S3_UNSUPPORTED;
     uint8_t st[NVG_S3_STATE_SIZE];
-    nvg_s3_state_graphics(st);
+    if (state) memcpy(st, state, NVG_S3_STATE_SIZE); else nvg_s3_state_graphics(st);
     return nvg_s3_blob_pack(uc, uc_len, st, 0, out, out_size);
 }
 

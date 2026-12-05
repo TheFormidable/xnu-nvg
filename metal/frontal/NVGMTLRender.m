@@ -1,0 +1,661 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* NVGMetal frontal, package "render": render pipelines, depth-stencil state, render passes and the render encoder
+ * (NVGMTLRender.h). The work is nvg-core's nvg_render (metal/core/nvg_render.h); the shaders are compiled by
+ * nvg_shader_render_pipeline (AIR -> NVVM -> S3) against the integrator's graphics layout. What NVGMetal cannot do fails
+ * visibly: nil with an NSError for pipelines, the command buffer in error with the reason for encoders. Textures and
+ * samplers of the render encoder are the textures package's category (NVGMTLTextures.m). */
+#import "NVGMTLRender.h"
+#include <pthread.h>
+#include "nvg_render.h"
+#include "nvg_s3_pipeline.h"
+#include "nvg_shader.h"
+#import "NVGMTLArguments.h"
+#if __has_include("NVGMTLTextures.h")
+#import "NVGMTLTextures.h"
+#import "NVGMTLPipelineCache.h"
+#define NVGMTL_HAVE_TEXTURES 1
+#endif
+
+/* ==== capabilities (only what nvg_render does) ======================================================================== */
+@implementation NVGMTLDevice (Render)
+/* rasterization rate maps: nvg_render has no variable rate shading (supportsRasterizationRateMapWithLayerCount: is NO,
+ * NVGMTLCaps.m), so no map is made and no MTLRasterizationRateMap method is ever reached; a pass naming one is refused */
+- (id<MTLRasterizationRateMap>)newRasterizationRateMapWithDescriptor:(MTLRasterizationRateMapDescriptor *)d
+{
+    NVGMTLLog("newRasterizationRateMapWithDescriptor (%s): rasterization rate maps are not supported", d.label.UTF8String ?: "no label");
+    return nil;
+}
+- (BOOL)supportsPullModelInterpolation { return NO; }
+- (BOOL)supportsShaderBarycentricCoordinates { return NO; }
+- (BOOL)areProgrammableSamplePositionsSupported { return NO; }
+- (BOOL)areRasterOrderGroupsSupported { return NO; }
+- (BOOL)supportsVertexAmplificationCount:(NSUInteger)n { return n == 1; }
+@end
+
+/* ==== render pipelines =============================================================================================== */
+/* what the build callback needs: the two functions' AIR and the compiler (kept by the pipeline object) */
+struct render_src {
+    struct nvg_shader *shader;
+    struct nvg_s3_ctx *s3;
+    struct nvg_s3_id layout_id;
+    const void *vair; size_t vair_len; char ventry[256]; char *vfc;
+    const void *fair; size_t fair_len; char fentry[256]; char *ffc;
+};
+
+static VkResult build_render(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs, VkPipeline *out,
+                             char *why, size_t why_len)
+{
+    struct render_src *k = ctx;
+    const char *va[2], *fa[2];
+    int vn = 0, fn = 0;
+    if (k->vfc) { va[vn++] = "--fc"; va[vn++] = k->vfc; }
+    if (k->ffc) { fa[fn++] = "--fc"; fa[fn++] = k->ffc; }
+    struct nvg_shader_fn v = { k->vair, k->vair_len, k->ventry, { 0, 0, 0 }, vn, va };
+    struct nvg_shader_fn f = { k->fair, k->fair_len, k->fentry, { 0, 0, 0 }, fn, fa };
+    /* the stages in nvg_s3_graphics_pipeline's order (vertex, fragment); their modules are the compiler's */
+    VkPipelineShaderStageCreateInfo st[2] = {
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_VERTEX_BIT, VK_NULL_HANDLE, k->ventry, NULL },
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, VK_NULL_HANDLE, k->fentry, NULL } };
+    VkGraphicsPipelineCreateInfo c = *ci;
+    c.stageCount = 2; c.pStages = st;
+    char *err = NULL;
+    NVGMTLCompileLock();   /* the compiler and the S3 key cache are shared with the compute pipelines */
+    VkResult r = nvg_shader_render_pipeline(k->shader, k->s3, &c, &k->layout_id, rs, NULL, &v, 0, &f, out, &err);
+    NVGMTLCompileUnlock();
+    if (r) {
+        char msg[1024];
+        snprintf(msg, sizeof msg, "%s + %s: %s", k->ventry, k->fentry, err ? err : "the compiler gave no reason");
+        if (why && why_len) snprintf(why, why_len, "%s", msg);
+        NVGMTLLog("render pipeline %s", msg);
+    }
+    free(err);
+    return r;
+}
+
+@implementation NVGMTLRenderPipelineState {
+    NVGMTLDevice *_device;
+    NSString *_label;
+    id<MTLFunction> _vertex, _fragment;   /* their AIR stays alive while variants may be built */
+    struct render_src _src;
+    struct nvg_render_pipeline *_p;
+    BOOL _icb;
+}
+@synthesize label = _label;
+- (void)dealloc
+{
+    nvg_render_pipeline_destroy(_device.core, _p);   /* its VkPipelines go once the GPU is done with them */
+    free(_src.vfc); free(_src.ffc);
+}
+- (struct nvg_render_pipeline *)core { return _p; }
+- (id<MTLDevice>)device { return _device; }
+- (BOOL)supportIndirectCommandBuffers { return _icb; }
+- (NSUInteger)maxTotalThreadsPerThreadgroup { return 0; }   /* tile functions: none */
+- (BOOL)threadgroupSizeMatchesTileSize { return NO; }
+- (NSUInteger)imageblockSampleLength { return 0; }
+
+static NSError *pipe_error(NSString *label, NSString *fmt, ...) NS_FORMAT_FUNCTION(2, 3);
+static NSError *pipe_error(NSString *label, NSString *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    NSString *s = [[NSString alloc] initWithFormat:fmt arguments:ap];
+    va_end(ap);
+    NVGMTLLog("render pipeline %s: %s", (label ?: @"").UTF8String, s.UTF8String);
+    return NVGMTLError(MTLLibraryErrorCompileFailure, @"render pipeline %@: %@", label ?: @"", s);
+}
+
+/* MTLRenderPipelineDescriptor -> nvg_render_pipeline_desc; nil, or the reason it is refused */
+static NSString *pipeline_desc(MTLRenderPipelineDescriptor *d, struct nvg_render_pipeline_desc *p)
+{
+    memset(p, 0, sizeof *p);
+    for (NSUInteger i = 0; i < 8; i++) {
+        MTLRenderPipelineColorAttachmentDescriptor *a = d.colorAttachments[i];
+        if (a.pixelFormat == MTLPixelFormatInvalid) continue;
+        p->color[i] = (struct nvg_render_color_desc){ (uint32_t)a.pixelFormat, (uint32_t)a.writeMask, a.blendingEnabled ? 1 : 0,
+            (uint32_t)a.rgbBlendOperation, (uint32_t)a.alphaBlendOperation, (uint32_t)a.sourceRGBBlendFactor,
+            (uint32_t)a.destinationRGBBlendFactor, (uint32_t)a.sourceAlphaBlendFactor, (uint32_t)a.destinationAlphaBlendFactor };
+    }
+    p->depth_format = (uint32_t)d.depthAttachmentPixelFormat;
+    p->stencil_format = (uint32_t)d.stencilAttachmentPixelFormat;
+    p->samples = (uint32_t)d.rasterSampleCount;
+    p->alpha_to_coverage = d.alphaToCoverageEnabled ? 1 : 0;
+    p->alpha_to_one = d.alphaToOneEnabled ? 1 : 0;
+    p->rasterization = d.rasterizationEnabled ? 1 : 0;
+    p->has_fragment = d.fragmentFunction != nil;
+    p->topology_class = (uint32_t)d.inputPrimitiveTopology;
+    p->max_vertex_amplification = (uint32_t)d.maxVertexAmplificationCount;
+    /* tessellation: a post-tessellation vertex function needs patches (drawPatches), which nvg_render does not draw;
+     * the descriptor's tessellation fields mean nothing without one (Metal ignores them too) */
+    if (d.vertexFunction.patchType != MTLPatchTypeNone)
+        return [NSString stringWithFormat:@"%@ is a post-tessellation vertex function: tessellation is not supported", d.vertexFunction.name];
+    MTLVertexDescriptor *vd = d.vertexDescriptor;
+    if (vd) {
+        p->has_vertex_descriptor = 1;
+        for (NSUInteger i = 0; i < 31; i++) {
+            MTLVertexAttributeDescriptor *a = vd.attributes[i];
+            if (a.format == MTLVertexFormatInvalid) continue;
+            if (a.offset > UINT32_MAX || a.bufferIndex >= 31) return [NSString stringWithFormat:@"vertex attribute %lu: offset or buffer index out of range", (unsigned long)i];
+            p->attr[i] = (struct nvg_vertex_attribute_desc){ (uint32_t)a.format, (uint32_t)a.offset, (uint32_t)a.bufferIndex };
+        }
+        for (NSUInteger b = 0; b < 31; b++) {
+            MTLVertexBufferLayoutDescriptor *l = vd.layouts[b];
+            if (l.stride == MTLBufferLayoutStrideDynamic) return [NSString stringWithFormat:@"vertex buffer %lu: dynamic stride (setVertexBuffer:offset:attributeStride:atIndex:) is not supported yet", (unsigned long)b];
+            if (l.stride > UINT32_MAX || l.stepRate > UINT32_MAX) return [NSString stringWithFormat:@"vertex buffer %lu: stride or step rate out of range", (unsigned long)b];
+            p->layout[b] = (struct nvg_vertex_layout_desc){ (uint32_t)l.stride, (uint32_t)l.stepFunction, (uint32_t)l.stepRate };
+        }
+    }
+    return nil;
+}
+
+static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPipelineDescriptor *d, MTLPipelineOption options,
+                                              NSError **error)
+{
+    NSString *label = d.label;
+    NVGMTLFunction *vf = (NVGMTLFunction *)d.vertexFunction, *ff = (NVGMTLFunction *)d.fragmentFunction;
+    if (!vf) { if (error) *error = pipe_error(label, @"no vertex function"); return nil; }
+    if (![vf isKindOfClass:[NVGMTLFunction class]] || (ff && ![ff isKindOfClass:[NVGMTLFunction class]])) {
+        if (error) *error = pipe_error(label, @"a function of another device"); return nil;
+    }
+    if (vf.functionType != MTLFunctionTypeVertex) { if (error) *error = pipe_error(label, @"%@ is not a vertex function", vf.name); return nil; }
+    if (ff && ff.functionType != MTLFunctionTypeFragment) { if (error) *error = pipe_error(label, @"%@ is not a fragment function", ff.name); return nil; }
+    /* nvg_shader builds vertex + fragment: the fragment's interface gives the vertex stage's outputs and the twin */
+    if (!ff) { if (error) *error = pipe_error(label, @"a render pipeline without a fragment function (depth-only or rasterization disabled) is not supported yet"); return nil; }
+    /* without the measured words of the graphics layout a vertex stage would compile without reaching its table */
+    if (!device.graphicsLayoutMeasured) {
+        if (error) *error = pipe_error(label, @"the bundle has no measured graphics layout (Resources/graphics-layout/rules.txt, vertex.txt, fragment.txt)");
+        return nil;
+    }
+    NSString *linking = NVGMTLRenderLinkingRefusal(d);   /* package 7 (NVGMTLPipelineCache.m) */
+    if (linking) { if (error) *error = pipe_error(label, @"%@", linking); return nil; }
+    struct nvg_render_pipeline_desc pd;
+    NSString *bad = pipeline_desc(d, &pd);
+    if (bad) { if (error) *error = pipe_error(label, @"%@", bad); return nil; }
+
+    NVGMTLRenderPipelineState *p = [NVGMTLRenderPipelineState new];
+    p->_device = device; p->_label = label; p->_vertex = vf; p->_fragment = ff; p->_icb = d.supportIndirectCommandBuffers;
+    /* the stages' constexpr samplers (package "texturas"): one that Vulkan cannot express refuses the pipeline */
+    NSError *se = nil;
+    if (!NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_VERTEX, device, vf, &se) || !NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_FRAGMENT, device, ff, &se)) {
+        if (error) *error = pipe_error(label, @"%@", se.localizedDescription);
+        return nil;
+    }
+    struct render_src *k = &p->_src;
+    k->shader = device.shaderCompiler; k->s3 = device.s3;
+    k->vair = vf.air.bytes; k->vair_len = vf.air.length;
+    k->fair = ff.air.bytes; k->fair_len = ff.air.length;
+    snprintf(k->ventry, sizeof k->ventry, "%s", vf.name.UTF8String);
+    snprintf(k->fentry, sizeof k->fentry, "%s", ff.name.UTF8String);
+    if ((vf.fcArgument && !(k->vfc = strdup(vf.fcArgument.UTF8String))) || (ff.fcArgument && !(k->ffc = strdup(ff.fcArgument.UTF8String)))) {
+        if (error) *error = pipe_error(label, @"no memory"); return nil;
+    }
+    const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS]; const VkPushConstantRange *push;
+    if (!nvg_render_layout(device.core, sets, &push)) { if (error) *error = pipe_error(label, @"the device has no graphics layout"); return nil; }
+    nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &k->layout_id);
+    /* checks the descriptor and builds the default variant now: a pipeline refused fails here, not at its first draw */
+    char why[512];
+    /* the descriptor's binary archives first, then the app cache (package 7); later variants use the app cache */
+    NVGMTLArchiveScope as;
+    if (!NVGMTLArchiveScopeBegin(&as, device, d.binaryArchives, options, error)) return nil;
+    int r = nvg_render_pipeline_create(device.core, &pd, build_render, k, &p->_p, why, sizeof why);
+    NVGMTLArchiveScopeEnd(&as);
+    if (r) { if (error) *error = pipe_error(label, @"%s (%d)", why, r); return nil; }
+    return p;
+}
+@end
+
+/* ==== reflection ===================================================================================================== */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+@interface NVGMTLRenderReflection : MTLRenderPipelineReflection
+- (instancetype)initWithVertexBindings:(NSArray<id<MTLBinding>> *)vb fragmentBindings:(NSArray<id<MTLBinding>> *)fb
+                       vertexArguments:(NSArray<MTLArgument *> *)va fragmentArguments:(NSArray<MTLArgument *> *)fa;
+@end
+@implementation NVGMTLRenderReflection {
+    NSArray<id<MTLBinding>> *_vb, *_fb;
+    NSArray<MTLArgument *> *_va, *_fa;
+}
+- (instancetype)initWithVertexBindings:(NSArray<id<MTLBinding>> *)vb fragmentBindings:(NSArray<id<MTLBinding>> *)fb
+                       vertexArguments:(NSArray<MTLArgument *> *)va fragmentArguments:(NSArray<MTLArgument *> *)fa
+{
+    if (!(self = [super init])) return nil;
+    _vb = vb; _fb = fb; _va = va; _fa = fa;
+    return self;
+}
+- (NSArray<id<MTLBinding>> *)vertexBindings { return _vb; }
+- (NSArray<id<MTLBinding>> *)fragmentBindings { return _fb; }
+- (NSArray<id<MTLBinding>> *)tileBindings { return @[]; }     /* no tile, object or mesh functions in these pipelines */
+- (NSArray<id<MTLBinding>> *)objectBindings { return @[]; }
+- (NSArray<id<MTLBinding>> *)meshBindings { return @[]; }
+- (NSArray<MTLArgument *> *)vertexArguments { return _va; }
+- (NSArray<MTLArgument *> *)fragmentArguments { return _fa; }
+- (NSArray<MTLArgument *> *)tileArguments { return nil; }
+@end
+
+/* The pipeline's reflection, built from both functions' AIR (air2nvvm --reflect): bindings and the same arguments as
+ * MTLArgument, buffers with their struct members. Without it the pipeline is refused: an app that asked for reflection
+ * would otherwise look its uniforms up in nothing. */
+static NVGMTLRenderReflection *render_reflection(MTLRenderPipelineDescriptor *d, NSError **error)
+{
+    NVGMTLFunction *vf = (NVGMTLFunction *)d.vertexFunction, *ff = (NVGMTLFunction *)d.fragmentFunction;
+    NSError *e = nil;
+    NSArray<MTLArgument *> *va = NVGMTLArgsArguments(vf, &e);
+    NSArray<MTLArgument *> *fa = va ? NVGMTLArgsArguments(ff, &e) : nil;
+    NSArray<id<MTLBinding>> *vb = fa ? NVGMTLArgsBindings(vf, &e) : nil;
+    NSArray<id<MTLBinding>> *fb = vb ? NVGMTLArgsBindings(ff, &e) : nil;
+    if (!fb) {
+        if (error) *error = pipe_error(d.label, @"reflection was asked for and cannot be made: %@", e.localizedDescription ?: @"no reason");
+        return nil;
+    }
+    return [[NVGMTLRenderReflection alloc] initWithVertexBindings:vb fragmentBindings:fb vertexArguments:va fragmentArguments:fa];
+}
+#pragma clang diagnostic pop
+
+/* the pipeline and, when asked for (BindingInfo = ArgumentInfo, BufferTypeInfo), its reflection */
+static id<MTLRenderPipelineState> make_with_reflection(NVGMTLDevice *device, MTLRenderPipelineDescriptor *d, MTLPipelineOption options,
+                                                       MTLRenderPipelineReflection **reflection, NSError **error)
+{
+    if (reflection) *reflection = nil;
+    id<MTLRenderPipelineState> p = make_render(device, d, options, error);
+    if (!p || !reflection || !(options & (MTLPipelineOptionBindingInfo | MTLPipelineOptionBufferTypeInfo))) return p;
+    NVGMTLRenderReflection *r = render_reflection(d, error);
+    if (!r) return nil;   /* the pipeline object is released: refused as a whole */
+    *reflection = r;
+    return p;
+}
+
+@implementation NVGMTLDevice (RenderPipelines)
+- (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d error:(NSError **)error
+{
+    return make_render(self, d, MTLPipelineOptionNone, error);
+}
+- (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
+                                                        reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error
+{
+    MTLRenderPipelineReflection *r = nil;
+    id<MTLRenderPipelineState> p = make_with_reflection(self, d, options, reflection ? &r : NULL, error);
+    if (reflection) *reflection = r;
+    return p;
+}
+- (void)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d completionHandler:(MTLNewRenderPipelineStateCompletionHandler)handler
+{
+    MTLRenderPipelineDescriptor *dc = [d copy];
+    NVGMTLCompileAsync(^{   /* NVGMTLPipelineCache.h: compile queue, handler on a global queue */
+        NSError *e = nil;
+        id<MTLRenderPipelineState> p = make_render(self, dc, MTLPipelineOptionNone, &e);
+        NVGMTLDeliver(^{ handler(p, e); });
+    });
+}
+- (void)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
+                           completionHandler:(MTLNewRenderPipelineStateWithReflectionCompletionHandler)handler
+{
+    MTLRenderPipelineDescriptor *dc = [d copy];
+    NVGMTLCompileAsync(^{
+        NSError *e = nil;
+        MTLRenderPipelineReflection *r = nil;
+        id<MTLRenderPipelineState> p = make_with_reflection(self, dc, options, &r, &e);
+        NVGMTLDeliver(^{ handler(p, r, e); });
+    });
+}
+- (id<MTLRenderPipelineState>)newRenderPipelineStateWithTileDescriptor:(MTLTileRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
+                                                            reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error
+{
+    (void)options;
+    if (reflection) *reflection = nil;
+    if (error) *error = pipe_error(d.label, @"tile pipelines: tile memory is not supported");
+    return nil;
+}
+- (id<MTLRenderPipelineState>)newRenderPipelineStateWithMeshDescriptor:(MTLMeshRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
+                                                            reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error
+{
+    (void)options;
+    if (reflection) *reflection = nil;
+    if (error) *error = pipe_error(d.label, @"mesh render pipelines are not supported yet");
+    return nil;
+}
+@end
+
+/* ==== depth-stencil state (plain data: Vulkan 1.3 sets it dynamically) =============================================== */
+@interface NVGMTLDepthStencilState ()
+- (instancetype)initWithDevice:(NVGMTLDevice *)device descriptor:(MTLDepthStencilDescriptor *)d;
+- (const struct nvg_depth_stencil_desc *)desc;
+@end
+@implementation NVGMTLDepthStencilState {
+    NVGMTLDevice *_device;
+    NSString *_label;
+    struct nvg_depth_stencil_desc _ds;
+}
+@synthesize label = _label;
+- (id<MTLDevice>)device { return _device; }
+- (const struct nvg_depth_stencil_desc *)desc { return &_ds; }
+static int stencil_desc(MTLStencilDescriptor *s, struct nvg_stencil_desc *o)
+{
+    if (!s) return 0;
+    *o = (struct nvg_stencil_desc){ (uint32_t)s.stencilCompareFunction, (uint32_t)s.stencilFailureOperation,
+                                    (uint32_t)s.depthFailureOperation, (uint32_t)s.depthStencilPassOperation, s.readMask, s.writeMask };
+    /* Always with Keep everywhere is Metal's default: no stencil test */
+    return !(o->compare == MTLCompareFunctionAlways && o->stencil_fail == MTLStencilOperationKeep &&
+             o->depth_fail == MTLStencilOperationKeep && o->pass == MTLStencilOperationKeep);
+}
+- (instancetype)initWithDevice:(NVGMTLDevice *)device descriptor:(MTLDepthStencilDescriptor *)d
+{
+    if (!(self = [super init])) return nil;
+    _device = device; _label = d.label;
+    nvg_depth_stencil_default(&_ds);
+    /* Always with no write is no depth test; a stencil side left at Metal's default is no stencil test */
+    _ds.depth_compare = (uint32_t)d.depthCompareFunction;
+    _ds.depth_write = d.depthWriteEnabled ? 1 : 0;
+    _ds.front_enabled = stencil_desc(d.frontFaceStencil, &_ds.front);
+    _ds.back_enabled = stencil_desc(d.backFaceStencil, &_ds.back);
+    return self;
+}
+@end
+
+@implementation NVGMTLDevice (DepthStencil)
+- (id<MTLDepthStencilState>)newDepthStencilStateWithDescriptor:(MTLDepthStencilDescriptor *)d
+{
+    return [[NVGMTLDepthStencilState alloc] initWithDevice:self descriptor:d];
+}
+@end
+
+/* ==== render passes =================================================================================================== */
+static struct nvg_texture *tex_core(id<MTLTexture> t)
+{
+#ifdef NVGMTL_HAVE_TEXTURES
+    if ([(id)t isKindOfClass:[NVGMTLTexture class]]) return ((NVGMTLTexture *)t).core;
+#endif
+    (void)t;
+    return NULL;
+}
+
+/* one attachment; nil, or the reason */
+static NSString *attachment(MTLRenderPassAttachmentDescriptor *a, const char *what, struct nvg_render_attachment *o, NVGMTLCommandBuffer *cb)
+{
+    memset(o, 0, sizeof *o);
+    if (!a.texture) return nil;
+    if (!(o->texture = tex_core(a.texture)))
+        return [NSString stringWithFormat:@"%s attachment: not a texture of this device%s", what,
+#ifdef NVGMTL_HAVE_TEXTURES
+                ""
+#else
+                " (the textures package is not built in)"
+#endif
+               ];
+    [cb keep:a.texture];
+    o->level = (uint32_t)a.level; o->slice = (uint32_t)a.slice; o->depth_plane = (uint32_t)a.depthPlane;
+    o->load = (uint32_t)a.loadAction; o->store = (uint32_t)a.storeAction;
+    if (a.storeActionOptions != MTLStoreActionOptionNone) return [NSString stringWithFormat:@"%s attachment: store action options (custom sample positions) are not supported", what];
+    if (a.resolveTexture) {
+        if (!(o->resolve = tex_core(a.resolveTexture))) return [NSString stringWithFormat:@"%s attachment: the resolve texture is not a texture of this device", what];
+        [cb keep:a.resolveTexture];
+        o->resolve_level = (uint32_t)a.resolveLevel; o->resolve_slice = (uint32_t)a.resolveSlice; o->resolve_depth_plane = (uint32_t)a.resolveDepthPlane;
+    }
+    return nil;
+}
+
+static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_desc *p, NVGMTLCommandBuffer *cb)
+{
+    memset(p, 0, sizeof *p);
+    NSString *bad;
+    for (NSUInteger i = 0; i < 8; i++) {
+        MTLRenderPassColorAttachmentDescriptor *a = d.colorAttachments[i];
+        if ((bad = attachment(a, "color", &p->color[i], cb))) return bad;
+        MTLClearColor cc = a.clearColor;
+        p->color[i].clear[0] = cc.red; p->color[i].clear[1] = cc.green; p->color[i].clear[2] = cc.blue; p->color[i].clear[3] = cc.alpha;
+    }
+    if ((bad = attachment(d.depthAttachment, "depth", &p->depth, cb))) return bad;
+    p->depth.clear[0] = d.depthAttachment.clearDepth;
+    p->depth.resolve_filter = (uint32_t)d.depthAttachment.depthResolveFilter;
+    if ((bad = attachment(d.stencilAttachment, "stencil", &p->stencil, cb))) return bad;
+    p->stencil.clear_stencil = d.stencilAttachment.clearStencil;
+    p->stencil.resolve_filter = (uint32_t)d.stencilAttachment.stencilResolveFilter;
+    p->width = (uint32_t)d.renderTargetWidth; p->height = (uint32_t)d.renderTargetHeight;
+    p->layers = (uint32_t)d.renderTargetArrayLength;
+    p->default_samples = (uint32_t)d.defaultRasterSampleCount;
+    p->visibility_buffer = d.visibilityResultBuffer != nil;
+    if (d.tileWidth || d.tileHeight || d.imageblockSampleLength || d.threadgroupMemoryLength) return @"tile memory (tile size, imageblocks, threadgroup memory) is not supported";
+    if (d.rasterizationRateMap) return @"rasterization rate maps are not supported";
+    if ([d getSamplePositions:NULL count:0]) return @"programmable sample positions are not supported";
+    for (NSUInteger i = 0; i < 4; i++)
+        if (d.sampleBufferAttachments[i].sampleBuffer) return @"counter sample buffers on a render pass are not supported yet";
+    return nil;
+}
+
+@implementation NVGMTLCommandBuffer (Render)
+- (id<MTLRenderCommandEncoder>)renderCommandEncoderWithDescriptor:(MTLRenderPassDescriptor *)d
+{
+    struct nvg_render_pass_desc p;
+    NSString *bad = pass_desc(d, &p, self);
+    if (bad) {
+        NVGMTLLog("renderCommandEncoderWithDescriptor: %s", bad.UTF8String);
+        [self failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"render pass: %@", bad)];
+        return nil;
+    }
+    NVGMTLRenderCommandEncoder *e = [[NVGMTLRenderCommandEncoder alloc] initWithCommandBuffer:self];
+    if (![self beginEncoder:e]) return nil;
+    char why[256];
+    if (nvg_render_begin(self.cmd, &p, why, sizeof why)) {
+        [self endEncoder:e];
+        NVGMTLLog("renderCommandEncoderWithDescriptor: %s", why);
+        [self failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"render pass: %s", why)];
+        return nil;
+    }
+    return e;
+}
+/* parallelRenderCommandEncoderWithDescriptor: is the Angry Birds package's (NVGMTLParallelRender.m), over this one */
+@end
+
+/* ==== render encoder ================================================================================================== */
+@implementation NVGMTLRenderCommandEncoder {
+    NVGMTLCommandBuffer *_cb;
+    struct nvg_cmd *_c;
+    NSString *_label;
+    id _pipeline;   /* the bound pipeline, held so that setting it again costs nothing (Core Animation does per draw) */
+    id _dss;        /* the bound depth-stencil state, likewise */
+}
+@synthesize label = _label;
+- (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb
+{
+    if (!(self = [super init])) return nil;
+    _cb = cb; _c = cb.cmd;
+    return self;
+}
+- (struct nvg_cmd *)core { return _c; }
+- (NVGMTLCommandBuffer *)nvgCommandBuffer { return _cb; }
+- (id<MTLDevice>)device { return _cb.device; }
+- (void)refuse:(NSString *)what
+{
+    NVGMTLLog("render encoder: %s", what.UTF8String);
+    [_cb failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"render encoder: %@", what)];
+}
+
+/* -- state -- */
+- (void)setRenderPipelineState:(id<MTLRenderPipelineState>)state
+{
+    if (state && state == _pipeline) return;   /* the pipeline is held, so the same pointer is the same pipeline */
+    _pipeline = state;
+    [_cb keep:state];
+    nvg_render_set_pipeline(_c, state ? ((NVGMTLRenderPipelineState *)state).core : NULL);
+    NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_VERTEX, state);
+    NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_FRAGMENT, state);
+}
+- (void)setDepthStencilState:(id<MTLDepthStencilState>)state
+{
+    if (state && state == _dss) return;
+    _dss = state;
+    [_cb keep:state];
+    nvg_render_set_depth_stencil(_c, state ? [(NVGMTLDepthStencilState *)state desc] : NULL);
+}
+- (void)setViewport:(MTLViewport)v { nvg_render_set_viewport(_c, v.originX, v.originY, v.width, v.height, v.znear, v.zfar); }
+- (void)setViewports:(const MTLViewport[])v count:(NSUInteger)n
+{
+    if (n == 1) { [self setViewport:v[0]]; return; }
+    [self refuse:[NSString stringWithFormat:@"setViewports with %lu viewports: only one is supported yet", (unsigned long)n]];
+}
+- (void)setScissorRect:(MTLScissorRect)r { nvg_render_set_scissor(_c, (uint32_t)r.x, (uint32_t)r.y, (uint32_t)r.width, (uint32_t)r.height); }
+- (void)setScissorRects:(const MTLScissorRect[])r count:(NSUInteger)n
+{
+    if (n == 1) { [self setScissorRect:r[0]]; return; }
+    [self refuse:[NSString stringWithFormat:@"setScissorRects with %lu rectangles: only one is supported yet", (unsigned long)n]];
+}
+- (void)setCullMode:(MTLCullMode)m { nvg_render_set_cull(_c, (uint32_t)m); }
+- (void)setFrontFacingWinding:(MTLWinding)w { nvg_render_set_winding(_c, (uint32_t)w); }
+- (void)setTriangleFillMode:(MTLTriangleFillMode)m { nvg_render_set_fill(_c, (uint32_t)m); }
+- (void)setDepthClipMode:(MTLDepthClipMode)m { nvg_render_set_depth_clip(_c, (uint32_t)m); }
+- (void)setDepthBias:(float)bias slopeScale:(float)slope clamp:(float)clamp { nvg_render_set_depth_bias(_c, bias, slope, clamp); }
+- (void)setBlendColorRed:(float)r green:(float)g blue:(float)b alpha:(float)a { nvg_render_set_blend_color(_c, r, g, b, a); }
+- (void)setStencilReferenceValue:(uint32_t)v { nvg_render_set_stencil_ref(_c, v, v); }
+- (void)setStencilFrontReferenceValue:(uint32_t)f backReferenceValue:(uint32_t)b { nvg_render_set_stencil_ref(_c, f, b); }
+- (void)setVisibilityResultMode:(MTLVisibilityResultMode)mode offset:(NSUInteger)offset
+{
+    (void)offset;
+    if (mode != MTLVisibilityResultModeDisabled) [self refuse:@"visibility results (occlusion queries) are not supported yet"];
+}
+- (void)setVertexAmplificationCount:(NSUInteger)count viewMappings:(const MTLVertexAmplificationViewMapping *)m
+{
+    (void)m;
+    if (count > 1) [self refuse:[NSString stringWithFormat:@"vertex amplification %lu is not supported", (unsigned long)count]];
+}
+- (void)setColorStoreAction:(MTLStoreAction)a atIndex:(NSUInteger)i { nvg_render_set_store_action(_c, (uint32_t)i, (uint32_t)a); }
+- (void)setDepthStoreAction:(MTLStoreAction)a { nvg_render_set_store_action(_c, NVG_RENDER_ATTACHMENT_DEPTH, (uint32_t)a); }
+- (void)setStencilStoreAction:(MTLStoreAction)a { nvg_render_set_store_action(_c, NVG_RENDER_ATTACHMENT_STENCIL, (uint32_t)a); }
+- (void)setColorStoreActionOptions:(MTLStoreActionOptions)o atIndex:(NSUInteger)i
+{
+    if (o != MTLStoreActionOptionNone) [self refuse:[NSString stringWithFormat:@"store action options on color %lu are not supported", (unsigned long)i]];
+}
+- (void)setDepthStoreActionOptions:(MTLStoreActionOptions)o { if (o != MTLStoreActionOptionNone) [self refuse:@"depth store action options are not supported"]; }
+- (void)setStencilStoreActionOptions:(MTLStoreActionOptions)o { if (o != MTLStoreActionOptionNone) [self refuse:@"stencil store action options are not supported"]; }
+
+/* -- buffers ([[buffer(n)]] of each stage; also vertex buffer n when the vertex descriptor reads it) -- */
+static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer> b, NSUInteger off, NSUInteger i)
+{
+    [e->_cb keep:b];
+    nvg_render_set_buffer(e->_c, stage, (uint32_t)i, b ? ((NVGMTLBuffer *)b).core : NULL, off);
+}
+- (void)setVertexBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { set_buf(self, NVG_RENDER_STAGE_VERTEX, b, o, i); }
+- (void)setFragmentBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { set_buf(self, NVG_RENDER_STAGE_FRAGMENT, b, o, i); }
+- (void)setVertexBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i { nvg_render_set_offset(_c, NVG_RENDER_STAGE_VERTEX, (uint32_t)i, o); }
+- (void)setFragmentBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i { nvg_render_set_offset(_c, NVG_RENDER_STAGE_FRAGMENT, (uint32_t)i, o); }
+- (void)setVertexBuffers:(const id<MTLBuffer> __unsafe_unretained[])b offsets:(const NSUInteger[])o withRange:(NSRange)r
+{
+    for (NSUInteger k = 0; k < r.length; k++) set_buf(self, NVG_RENDER_STAGE_VERTEX, b[k], o[k], r.location + k);
+}
+- (void)setFragmentBuffers:(const id<MTLBuffer> __unsafe_unretained[])b offsets:(const NSUInteger[])o withRange:(NSRange)r
+{
+    for (NSUInteger k = 0; k < r.length; k++) set_buf(self, NVG_RENDER_STAGE_FRAGMENT, b[k], o[k], r.location + k);
+}
+- (void)setVertexBytes:(const void *)bytes length:(NSUInteger)len atIndex:(NSUInteger)i
+{
+    nvg_render_set_bytes(_c, NVG_RENDER_STAGE_VERTEX, (uint32_t)i, bytes, len);
+}
+- (void)setFragmentBytes:(const void *)bytes length:(NSUInteger)len atIndex:(NSUInteger)i
+{
+    nvg_render_set_bytes(_c, NVG_RENDER_STAGE_FRAGMENT, (uint32_t)i, bytes, len);
+}
+- (void)setVertexBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o attributeStride:(NSUInteger)s atIndex:(NSUInteger)i
+{
+    (void)b; (void)o; (void)s;
+    [self refuse:[NSString stringWithFormat:@"setVertexBuffer:offset:attributeStride:atIndex: %lu: dynamic strides are not supported yet", (unsigned long)i]];
+}
+
+/* -- draws -- */
+- (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)ic baseInstance:(NSUInteger)bi
+{
+    nvg_render_draw(_c, (uint32_t)t, (uint32_t)s, (uint32_t)n, (uint32_t)ic, (uint32_t)bi);
+}
+- (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)ic
+{
+    nvg_render_draw(_c, (uint32_t)t, (uint32_t)s, (uint32_t)n, (uint32_t)ic, 0);
+}
+- (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n
+{
+    nvg_render_draw(_c, (uint32_t)t, (uint32_t)s, (uint32_t)n, 1, 0);
+}
+- (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)ib
+            indexBufferOffset:(NSUInteger)io instanceCount:(NSUInteger)ic baseVertex:(NSInteger)bv baseInstance:(NSUInteger)bi
+{
+    [_cb keep:ib];
+    nvg_render_draw_indexed(_c, (uint32_t)t, (uint32_t)n, (uint32_t)it, ib ? ((NVGMTLBuffer *)ib).core : NULL, io, (uint32_t)ic,
+                            (int32_t)bv, (uint32_t)bi);
+}
+- (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)ib
+            indexBufferOffset:(NSUInteger)io instanceCount:(NSUInteger)ic
+{
+    [self drawIndexedPrimitives:t indexCount:n indexType:it indexBuffer:ib indexBufferOffset:io instanceCount:ic baseVertex:0 baseInstance:0];
+}
+- (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)ib
+            indexBufferOffset:(NSUInteger)io
+{
+    [self drawIndexedPrimitives:t indexCount:n indexType:it indexBuffer:ib indexBufferOffset:io instanceCount:1 baseVertex:0 baseInstance:0];
+}
+- (void)drawPrimitives:(MTLPrimitiveType)t indirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o
+{
+    [_cb keep:b];
+    nvg_render_draw_indirect(_c, (uint32_t)t, b ? ((NVGMTLBuffer *)b).core : NULL, o);
+}
+- (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)ib indexBufferOffset:(NSUInteger)io
+               indirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o
+{
+    [_cb keep:ib]; [_cb keep:b];
+    nvg_render_draw_indexed_indirect(_c, (uint32_t)t, (uint32_t)it, ib ? ((NVGMTLBuffer *)ib).core : NULL, io,
+                                     b ? ((NVGMTLBuffer *)b).core : NULL, o);
+}
+
+/* -- tessellation: not supported (no tessellation pipeline can be made). The factors are plain state Metal lets an
+ * encoder set without drawing patches, so setting them refuses nothing; drawing patches fails the command buffer. -- */
+static void tess_state_once(void)
+{
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ NVGMTLLog("render encoder: tessellation factors set; patches are not drawn (tessellation is not supported)"); });
+}
+- (void)setTessellationFactorBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o instanceStride:(NSUInteger)s { (void)b; (void)o; (void)s; tess_state_once(); }
+- (void)setTessellationFactorScale:(float)scale { (void)scale; tess_state_once(); }
+- (void)drawPatches:(NSUInteger)cp patchStart:(NSUInteger)ps patchCount:(NSUInteger)pc patchIndexBuffer:(id<MTLBuffer>)pib
+    patchIndexBufferOffset:(NSUInteger)pio instanceCount:(NSUInteger)ic baseInstance:(NSUInteger)bi
+{
+    (void)ps; (void)pib; (void)pio; (void)ic; (void)bi;
+    [self refuse:[NSString stringWithFormat:@"drawPatches (%lu control points, %lu patches): tessellation is not supported", (unsigned long)cp, (unsigned long)pc]];
+}
+- (void)drawPatches:(NSUInteger)cp patchIndexBuffer:(id<MTLBuffer>)pib patchIndexBufferOffset:(NSUInteger)pio
+     indirectBuffer:(id<MTLBuffer>)ib indirectBufferOffset:(NSUInteger)io
+{
+    (void)pib; (void)pio; (void)ib; (void)io;
+    [self refuse:[NSString stringWithFormat:@"drawPatches indirect (%lu control points): tessellation is not supported", (unsigned long)cp]];
+}
+- (void)drawIndexedPatches:(NSUInteger)cp patchStart:(NSUInteger)ps patchCount:(NSUInteger)pc patchIndexBuffer:(id<MTLBuffer>)pib
+    patchIndexBufferOffset:(NSUInteger)pio controlPointIndexBuffer:(id<MTLBuffer>)cib controlPointIndexBufferOffset:(NSUInteger)cio
+             instanceCount:(NSUInteger)ic baseInstance:(NSUInteger)bi
+{
+    (void)ps; (void)pib; (void)pio; (void)cib; (void)cio; (void)ic; (void)bi;
+    [self refuse:[NSString stringWithFormat:@"drawIndexedPatches (%lu control points, %lu patches): tessellation is not supported", (unsigned long)cp, (unsigned long)pc]];
+}
+- (void)drawIndexedPatches:(NSUInteger)cp patchIndexBuffer:(id<MTLBuffer>)pib patchIndexBufferOffset:(NSUInteger)pio
+   controlPointIndexBuffer:(id<MTLBuffer>)cib controlPointIndexBufferOffset:(NSUInteger)cio indirectBuffer:(id<MTLBuffer>)ib
+      indirectBufferOffset:(NSUInteger)io
+{
+    (void)pib; (void)pio; (void)cib; (void)cio; (void)ib; (void)io;
+    [self refuse:[NSString stringWithFormat:@"drawIndexedPatches indirect (%lu control points): tessellation is not supported", (unsigned long)cp]];
+}
+
+/* -- ordering inside the pass: a barrier ends the segment, the next one's barriers order after it -- */
+- (void)memoryBarrierWithScope:(MTLBarrierScope)scope afterStages:(MTLRenderStages)after beforeStages:(MTLRenderStages)before
+{
+    (void)scope; (void)after; (void)before;
+    nvg_render_memory_barrier(_c);
+}
+- (void)memoryBarrierWithResources:(const id<MTLResource> __unsafe_unretained[])r count:(NSUInteger)n
+                       afterStages:(MTLRenderStages)after beforeStages:(MTLRenderStages)before
+{
+    (void)r; (void)n; (void)after; (void)before;
+    nvg_render_memory_barrier(_c);
+}
+- (void)textureBarrier { nvg_render_memory_barrier(_c); }
+
+- (void)insertDebugSignpost:(NSString *)s { [_cb nvgSignpost:s]; }
+- (void)pushDebugGroup:(NSString *)s { (void)s; }
+- (void)popDebugGroup {}
+- (void)endEncoding
+{
+    nvg_render_end(_c);
+    [_cb endEncoder:self];
+}
+@end

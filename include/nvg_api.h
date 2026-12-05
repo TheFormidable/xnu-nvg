@@ -46,7 +46,7 @@ typedef struct nvg_module nvg_module;
 enum nvg_struct_type {
     NVG_STRUCT_RUNTIME_OPEN_INFO = 1, NVG_STRUCT_VK_ENTRY = 2, NVG_STRUCT_IDENTITY = 3, NVG_STRUCT_CAPS = 4,
     NVG_STRUCT_SHADER_BLOB = 5, NVG_STRUCT_SHADER_STAGE = 6, NVG_STRUCT_MEM_TOKEN = 7, NVG_STRUCT_SURFACE_IMPORT = 8,
-    NVG_STRUCT_HEALTH = 9, NVG_STRUCT_TELEMETRY = 10, NVG_STRUCT_COMPILER_ENTRY = 11
+    NVG_STRUCT_HEALTH = 9, NVG_STRUCT_TELEMETRY = 10, NVG_STRUCT_COMPILER_ENTRY = 11, NVG_STRUCT_SURFACE_ENTRY = 12
 };
 typedef struct nvg_header { uint32_t type, size; } nvg_header;
 
@@ -109,6 +109,22 @@ typedef struct nvg_compiler_entry {
     int (*compiler_interface)(uint64_t id, const uint64_t *version, void **iface); /* gpucomp nvGetCompilerInterface */
 } nvg_compiler_entry;
 nvg_result nvg_runtime_compiler(nvg_runtime *rt, nvg_compiler_entry *out);
+/* An IOSurface plane's own video memory as Vulkan memory of this driver (design [05], Stage 145's surface token): the
+ * facade's existing entry points, typed. vram_fd returns a descriptor for vkAllocateMemory with VkImportMemoryFdInfoKHR
+ * (OPAQUE_FD) whose import is `bytes` of plane `plane` of IOSurface `surface` (the kernel grants it to this process:
+ * the fork's NVRM, or NVGAccelerator under NVGRM), or -1 with error() saying why (a Linux errno). A successful import
+ * owns the descriptor; otherwise vram_close closes it. NVG_E_UNSUPPORTED when the facade does not export them. */
+typedef struct nvg_surface_entry {
+    nvg_header h;
+    int (*vram_fd)(uint32_t surface, uint32_t plane, uint64_t bytes);
+    int (*vram_close)(int fd);
+    int (*error)(void);
+    /* the grant again for a reader whose IOSurface seed moved: the kernel first brings the plane's video memory up to
+     * date with the CPU's writes. 0 when the request reached the kernel (*status its answer, *block the video memory's
+     * name: another one means the plane moved), or -1 with error(). */
+    int (*refresh)(uint32_t surface, uint32_t plane, uint64_t bytes, uint32_t *status, uint32_t *block);
+} nvg_surface_entry;
+nvg_result nvg_runtime_surface(nvg_runtime *rt, nvg_surface_entry *out);
 
 /* ---- 4.2 shaders (design §5): AIR -> NVVM into NVIDIA's compiler -------------------------------------------------- */
 enum nvg_shader_stage { NVG_STAGE_VERTEX = 0, NVG_STAGE_FRAGMENT = 1, NVG_STAGE_COMPUTE = 2, NVG_STAGE_OBJECT = 3,

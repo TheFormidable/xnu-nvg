@@ -3136,7 +3136,7 @@ static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uin
  * - MAP: the virtual handle is an owned sparse reservation and the physical
  *   one an owned physical allocation of the same root; offsets and size are
  *   64 KiB-granular and inside both (a nonzero physical offset is legal
- *   here, unlike the single-bind NVOS46 path); dmaFlags follow the NVOS46
+ *   here, as on the single-bind NVOS46 path); dmaFlags follow the NVOS46
  *   sparse rule of worker_sparse_map_locked; kindOverride must be 0.
  * - UNMAP: an owned sparse reservation, 64 KiB-granular range inside it,
  *   dmaFlags 0.
@@ -3955,6 +3955,34 @@ int nvg_vfd_surface_dirty(uint32_t surface,uint32_t plane,uint32_t block,uint32_
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* SURF_VRAM again, without a token or a dup, on the root SURF_DIRTY uses (the one the import granted to: one root per
+ * process). The kernel answers it as the grant it already holds (NVGA: no second share for the same client) after it
+ * brought the plane's video memory up to date with what the CPU wrote since (NVGA-A4-superficies.md §9.3): a reader
+ * calls it when IOSurfaceGetSeed moved. The answer's block names the video memory: another one means it moved. */
+int nvg_vfd_surface_refresh(uint32_t surface,uint32_t plane,uint64_t size,uint32_t *status,uint32_t *block){
+    if(!status||!block)return 14;
+    if(!surface||!size)return 22;
+    pthread_mutex_lock(&lock);
+    int rc=95;
+    if(ready&&surface_share){
+        rc=19;
+        for(unsigned j=0;rc==19&&j<OBJECT_MAX;j++){
+            struct object *o=&objects[j];
+            if(!o->refs||o->device||o->root_uncertain||!o->card_known)continue;
+            for(unsigned k=0;k<DISCOVERY_ROOT_MAX;k++){
+                struct discovery_root *r=&o->roots[k];
+                if(!r->handle||!root_access(r)||!r->device_native)continue;
+                struct nvg_surf_share g={.version=NVG_SURF_SHARE_VERSION,.surface=surface,.plane=plane,.client=r->handle,
+                    .size=size,.status=UINT32_MAX};
+                rc=surface_share(context,o->cookie,NVG_ESC_SURF_VRAM,&g);
+                if(!rc&&(g.version!=NVG_SURF_SHARE_VERSION||g.surface!=surface||g.client!=r->handle||g.status==UINT32_MAX))rc=5;
+                if(!rc){*status=g.status;*block=g.status?0:g.block;}
+                break;
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
 /* NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD (620.70.06 os.c cliresCtrlCmdOsUnixImportObjectFromFd_IMPL):
  * RM takes the object an earlier export left on the open file `fd` names and dups it into the calling client under
  * hParent with the new name hObject. Stage 145 (zero-copy): vkAllocateMemory with VkImportMemoryFdInfoKHR(OPAQUE_FD).
@@ -4113,8 +4141,12 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
          * (1 MiB and 16 KiB observed), as the 0x42/0x22 families already do. */
         /* Stage 145: the same sysmem write-back family with PHYSICALITY_NONCONTIGUOUS (0xaa...), which the ICD
          * asks for large host-visible buffers (16 MiB observed); RM decides the pages. */
+        /* 13th K1 (2026-12-05, nvgmetal_sync): the cached sysmem family (COHERENCY_CACHED, 0x22...) with
+         * PHYSICALITY_NONCONTIGUOUS too (0x2a...), which the ICD asks for HOST_CACHED host-visible memory
+         * (NVGMetal's Shared pool, 16 MiB observed); RM decides the pages, as for 0xaa. */
         return ((a->attr==0xa2000000u||a->attr==0xa2800000u||a->attr==0xaa000000u||a->attr==0xaa800000u)&&(a->attr2==4||a->attr2==8))||
-               ((a->attr==0x42000000u||a->attr==0x42800000u||a->attr==0x22800000u||a->attr==0x22000000u)&&
+               ((a->attr==0x42000000u||a->attr==0x42800000u||a->attr==0x22800000u||a->attr==0x22000000u||
+                 a->attr==0x2a000000u||a->attr==0x2a800000u)&&
                 (a->attr2==4||a->attr2==8))||
                (a->attr==0x800000u&&a->attr2==4)||
                /* Stage 144: CPU-mappable VIDMEM with default page size
@@ -4158,14 +4190,18 @@ static int icd_heap_profile(const struct nvg_heap_alloc *a){
  * residency images (sparse probe, 2026-12-04): TEXTURE 0x1020004 and
  * 0x902000{4,5,6} (DEPTH_32/64/128 bytes per texel or block), and
  * 0x9020034 for a 4-sample color image.
- * AA_SAMPLES (7:4) is 1 sample for DEPTH; TEXTURE may also take the plain
- * 2, 4, 4_ROTATED and 8 sample counts (Vulkan sparseResidency2/4/8Samples).
+ * AA_SAMPLES (7:4): TEXTURE and DEPTH may take the plain 2, 4, 4_ROTATED
+ * and 8 sample counts (Vulkan sparseResidency2/4/8Samples; multisample
+ * depth attachments, DEPTH 0x1160014 for 2 samples).
  * The 6- and 16-sample and the VIRTUAL coverage modes are refused. */
 static int typed_sparse_attr(uint32_t type,uint32_t attr){
     uint32_t aa=(attr>>4)&15u,compr=(attr>>12)&3u,format=(attr>>16)&3u,ztype=(attr>>18)&1u,zs=(attr>>19)&7u;
     if(type!=1&&type!=2)return 0;
     if(attr&((1u<<3)|(3u<<8)|(3u<<10)|(1u<<14)|(1u<<22)))return 0;
-    if(aa&&(type!=2||(aa!=1&&aa!=2&&aa!=3&&aa!=5)))return 0;
+    /* 14th K1 (2026-12-05, nvgmetal_caps msaa-2/4/8): DEPTH takes the same sample counts, for a multisample
+     * depth attachment (Depth32Float 2DMultisample Private: 0x1160014 for 2 samples, refused here before, so
+     * vkBindImageMemory failed with -2 and the pass had no depth target). RM sizes and places it. */
+    if(aa&&aa!=1&&aa!=2&&aa!=3&&aa!=5)return 0;
     if((compr!=0&&compr!=2)||format!=2)return 0;
     if(type==2&&(ztype||zs))return 0;
     /* physicality DEFAULT or (Stage 145, images of 16 MiB and more: 0x9022004 observed) NONCONTIGUOUS */
@@ -4191,7 +4227,11 @@ static int heap_extra_profile(const struct nvg_heap_alloc *a){
         if(a->attr2==9&&(a->attr==0xaa800000u||a->attr==0x4a800000u||a->attr==0x2a800000u))return 2;
         /* Stage 145: the VA of an imported host pointer (ALLOC_OS_DESCRIPTOR, system memory): attr PAGE_SIZE_4KB|
          * LOCATION_PCI|NONCONTIGUOUS|WRITE_BACK, attr2 GPU_CACHEABLE_YES, whole 4 KiB pages (1080p BGRA8: 0x7e9000). */
-        if(a->attr2==4&&a->attr==0xaa800000u)return 2;
+        /* 14th K1 (2026-12-05, nvgmetal_args nocopy): the same VA for a host pointer imported into HOST_CACHED memory
+         * (newBufferWithBytesNoCopy, Shared): COHERENCY_CACHED instead of WRITE_BACK (0x2a800000, the cached family the
+         * Shared pool already uses), attr2 4, one 16 KiB page observed. A VA in the owned VASPACE only; RM maps the
+         * OS descriptor's pages with the coherency it records for them. */
+        if(a->attr2==4&&(a->attr==0xaa800000u||a->attr==0x2a800000u))return 2;
         /* Stage 144: VA for the 2 MiB VIDMEM pool with huge pages: attr
          * PAGE_SIZE_HUGE|PHYSICALITY_CONTIGUOUS, attr2 PAGE_SIZE_HUGE_2MB|
          * GPU_CACHEABLE|PREFER_NO_ZBC, whole 2 MiB pages only. */
@@ -4291,7 +4331,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     }
     if(rc)o->root_uncertain=1;
     else{arg->status=q.status;if(!q.status){arg->total=q.total;arg->free=q.free;memset(&arg->data,0,sizeof(arg->data));arg->data.alloc=q.data.alloc;arg->data.alloc.pad=arg->data.alloc.pad2=0;}}
-    fprintf(stderr,"NVG_HEAP_EXTRA_NATIVE kind=%d rc=%d status=0x%x size=0x%llx\n",kind,rc,q.status,(unsigned long long)q.data.alloc.size);
+    fprintf(stderr,"NVG_HEAP_EXTRA_NATIVE kind=%d rc=%d status=0x%x size=0x%llx offset=0x%llx\n",kind,rc,q.status,(unsigned long long)q.data.alloc.size,(unsigned long long)q.data.alloc.offset);
     return rc;
 }
 static int free_extra_heaps(struct object *o,struct discovery_root *r,uint32_t *status){
@@ -5134,9 +5174,17 @@ int nvg_vfd_zero_memory(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){r
  * pairs. The already proven native RM backend performs the actual bind.
  * No arbitrary GPU address, kernel mapping, fixed-offset override,
  * encryption, peer memory, or undocumented flag forwarding. */
-/* NVOS46 into an owned sparse reservation: one whole owned physical
- * allocation (64 KiB granular, offset 0), ordinary access, page kind and
- * page size only; no kernel mapping, P2P, cache or encryption overrides.
+/* NVOS46 into an owned sparse reservation: a 64 KiB-granular range of one
+ * owned physical allocation, ordinary access, page kind and page size only;
+ * no kernel mapping, P2P, cache or encryption overrides.
+ * 14th K1 (2026-12-05, nvgmetal_render depth-*@128/@256, nvgmetal_caps
+ * msaa-4/8): an image NVGMetal places inside a shared VkDeviceMemory block
+ * is bound into its typed reservation with NVOS46 offset = its place in the
+ * block (0x10000, 0x20000 and 0x40000 observed, flags 8 = PAGE_KIND_VIRTUAL).
+ * Refusing a nonzero offset left the image's VA unbacked: the GPU read
+ * depth 0 and dropped every write. RM (dmaAllocMapping) maps offset..
+ * offset+length of hMemory; the range is checked here inside the owned
+ * allocation, on the 64 KiB grid, and RM's reply must echo it.
  * A fixed offset must lie in the reservation; RM's chosen offset is checked
  * against the reservation and the binding is recorded so the physical
  * memory cannot be freed while mapped. */
@@ -5155,7 +5203,8 @@ int nvg_vfd_zero_memory(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){r
 static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,struct discovery_heap_extra *sp,struct discovery_heap_extra *phys,struct nvg_dma_map *arg){
     int fixed=(arg->flags&0x8000u)!=0;
     unsigned page=(arg->flags>>8)&15u;
-    if(arg->offset||arg->flags2||arg->kind||!arg->length||(arg->length&65535u)||arg->length>phys->size||
+    if((arg->offset&65535u)||arg->offset>=phys->size||arg->flags2||arg->kind||!arg->length||(arg->length&65535u)||
+       arg->length>phys->size-arg->offset||
        (arg->flags&~0x40008f0bu)||(arg->flags&3u)==3||page==1||page==3||page>6||
        /* nvos.h: ENABLE_FORCE_COMPRESSED_MAP (bit 30) only affects
         * PAGE_KIND_VIRTUAL mappings of compressed physical memory; RM
@@ -5177,10 +5226,10 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
     for(unsigned k=0;k<DISCOVERY_SPARSE_BIND_MAX;k++)if(!r->sparse_binds[k].sparse){slot=k;break;}
     if(slot==DISCOVERY_SPARSE_BIND_MAX)return 28;
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=sp->handle,.memory=phys->handle,
-        .length=arg->length,.flags=arg->flags,.dma_offset=arg->dma_offset,.status=UINT32_MAX};
+        .offset=arg->offset,.length=arg->length,.flags=arg->flags,.dma_offset=arg->dma_offset,.status=UINT32_MAX};
     int rc=dma_map(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=sp->handle||q.memory!=phys->handle||
-        q.offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
+        q.offset!=arg->offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
     if(!rc&&!q.status){
         uint64_t rel=q.dma_offset-sp->offset;
         if(q.dma_offset<sp->offset||rel>=sp->size||q.length>sp->size-rel||(q.dma_offset&65535u)||((fixed||relative)&&q.dma_offset!=want))rc=5;
@@ -5205,7 +5254,7 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
     }
     if(rc)o->root_uncertain=1;
     else{arg->status=q.status;arg->dma_offset=q.dma_offset;}
-    fprintf(stderr,"NVG_WORKER_SPARSE_MAP_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x offset=0x%llx\n",rc,q.status,(unsigned long long)arg->length,arg->flags,(unsigned long long)q.dma_offset);
+    fprintf(stderr,"NVG_WORKER_SPARSE_MAP_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x offset=0x%llx phys_offset=0x%llx\n",rc,q.status,(unsigned long long)arg->length,arg->flags,(unsigned long long)q.dma_offset,(unsigned long long)arg->offset);
     return rc;
 }
 /* Blackwell compute (0xcec0) objects are NVOS46-mapped into the client's
@@ -5351,11 +5400,21 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
             fprintf(stderr,"NVG_WORKER_SPARSE_UNBIND_NATIVE rc=%d status=0x%x offset=0x%llx\n",rc,arg->status,(unsigned long long)arg->dma_offset);
             return rc;
         }
-        /* NVOS47 on a sparse reservation with no memory: RM invalidates
-         * that 64 KiB-granular subrange of the owned reservation. */
-        uint64_t rel=arg->dma_offset-virt->offset;
-        if(arg->memory||arg->flags||!arg->size||(arg->size&65535u)||(arg->dma_offset&65535u)||
-           arg->dma_offset<virt->offset||rel>=virt->size||arg->size>virt->size-rel)return 95;
+        /* NVOS47 on a sparse reservation with no memory. In RM (620.70.06: _rmapiRmUnmapMemoryDma ->
+         * serverInterUnmapInternal, virtmemUnmapFrom) a nonzero size is a range over this hDma's own mappings only:
+         * hMemory is not passed down, there is no alignment or extent requirement, and a range that holds none of
+         * them is NV_OK with nothing done. The ICD sends that right after reserving a DEPTH image (texture probe,
+         * 13th K1, 2026-12-05: 64 KiB kind-4 reservation, then dma_offset 0x...0800 size 0x10000, for
+         * Depth32Float and Depth32Float_Stencil8); the 64 KiB grid and tail checks this had refused it (95) and
+         * the depth uploads that followed read back 0. What stays ours to check: no memory, no flags, a nonzero
+         * size without overflow, a start inside this reservation, and (below) no bind of ours cut in two. */
+        uint64_t rel=arg->dma_offset-virt->offset,end=arg->dma_offset+arg->size;
+        if(arg->memory||arg->flags||!arg->size||end<arg->dma_offset||arg->dma_offset<virt->offset||rel>=virt->size){
+            fprintf(stderr,"NVG_WORKER_SPARSE_UNMAP_REFUSED dma=0x%x memory=0x%x flags=0x%x offset=0x%llx size=0x%llx reservation=0x%llx+0x%llx\n",
+                arg->dma,arg->memory,arg->flags,(unsigned long long)arg->dma_offset,(unsigned long long)arg->size,
+                (unsigned long long)virt->offset,(unsigned long long)virt->size);
+            return 95;
+        }
         /* A bind only partly inside the range stays refused (EBUSY). Binds wholly inside it (the ICD's teardown
          * unmaps everything it bound in one call: eight binds, 8 MiB, observed 2026-12-04) are first unbound one by
          * one with their own memory, exactly as their single unmaps; the range then holds nothing of ours and is

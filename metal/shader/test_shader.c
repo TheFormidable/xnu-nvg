@@ -11,7 +11,8 @@
  *   pair <air> <fragment entry> <vertex|mesh> <entry> <x,y,z|->
  *       the render pipeline's order: the fragment (its links and live reads), then the other stage with them:
  *       <prefix>-f.* and <prefix>-v.*, and <prefix>.twin (the twin spec nvg_s3 gets)
- * NVG_SHADER_LR_RULES and NVG_SHADER_LR_LAYOUT (rules, lower.txt): a kernel's resolved record words from that layout */
+ * NVG_SHADER_LR_RULES and NVG_SHADER_LR_LAYOUT (rules, lower.txt): a kernel's resolved record words from that layout;
+ * NVG_SHADER_GLR_RULES, _VERTEX, _FRAGMENT: the same for vertex and fragment stages */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -20,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "nvg_shader.h"
+#include "nvg_s3_blob.h"
 
 static uint8_t *slurp(const char *p, size_t *n) {
     FILE *f = fopen(p, "rb");
@@ -73,6 +75,12 @@ int main(int argc, char **argv) {
         fprintf(stderr, "nvg_shader_set_compute_layout %s %s\n", getenv("NVG_SHADER_LR_RULES"), getenv("NVG_SHADER_LR_LAYOUT") ? getenv("NVG_SHADER_LR_LAYOUT") : "-");
         return 2;
     }
+    /* NVG_SHADER_GLR_RULES + _VERTEX + _FRAGMENT: nvg_shader_set_graphics_layout (vertex and fragment stages) */
+    if (getenv("NVG_SHADER_GLR_RULES") && nvg_shader_set_graphics_layout(s, getenv("NVG_SHADER_GLR_RULES"), getenv("NVG_SHADER_GLR_VERTEX"),
+                                                                         getenv("NVG_SHADER_GLR_FRAGMENT"))) {
+        fprintf(stderr, "nvg_shader_set_graphics_layout failed\n");
+        return 2;
+    }
     const char *prefix = argv[4], *mode = argv[5];
     size_t an = 0; uint8_t *air = slurp(argv[6], &an);
     if (!air) { fprintf(stderr, "read %s\n", argv[6]); return 2; }
@@ -88,6 +96,13 @@ int main(int argc, char **argv) {
         int r = nvg_shader_stage_nvuc(s, &fn, stage, stage == AIR2NVVM_KERNEL ? NULL : &rs, &rd, argc > 12 && strcmp(argv[12], "-") ? argv[12] : NULL, &st);
         if (r) { fprintf(stderr, "nvg_shader_stage_nvuc %d: %s\n", r, st.error ? st.error : ""); bad = 1; }
         else bad = write_stage(prefix, &st);
+        if (!r && stage == AIR2NVVM_KERNEL) {   /* what the kernel's S3 compute state follows (nvg_s3_state_compute_used) */
+            struct nvg_s3_mem m; int mr = nvg_s3_nvuc_memory(st.nvuc, st.nvuc_len, &m);
+            printf("use 0x%x bank0_16 %u table %u bank0 %u bank3 %u bank4 %u unmeasured %u memory %d global %d\n", st.use,
+                   NVG_SHADER_USE_BANK0_16(st.use), st.use & NVG_SHADER_USE_TABLE ? 1 : 0, st.use & NVG_SHADER_USE_BANK0 ? 1 : 0,
+                   st.use & NVG_SHADER_USE_BANK3 ? 1 : 0, st.use & NVG_SHADER_USE_BANK4 ? 1 : 0,
+                   st.use & NVG_SHADER_USE_UNMEASURED ? 1 : 0, mr, m.global_load || m.global_store);
+        }
         nvg_shader_stage_free(&st);
     } else if (!strcmp(mode, "pair") && argc >= 11) {
         /* nvg_shader_render_pipeline's order, without the pipeline */

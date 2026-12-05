@@ -1,0 +1,73 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvg-core textures package: formats and rules (nvg_texture_fmt.h). The only file of the package that includes
+ * nvg_core.h. */
+#include "nvg_texture_fmt.h"
+#include "nvg_core.h"
+#include <string.h>
+
+static int is_integer(const char *name)
+{
+    size_t n = strlen(name);
+    return (n > 4 && (!strcmp(name + n - 4, "Uint") || !strcmp(name + n - 4, "Sint")));
+}
+
+static uint32_t srgb_pair(const struct nvg_format *f)
+{
+    char want[64];
+    size_t n = strlen(f->name);
+    if (n + 6 >= sizeof want) return 0;
+    if (f->flags & NVG_FMT_SRGB) {
+        if (n < 5 || strcmp(f->name + n - 5, "_sRGB")) return 0;
+        memcpy(want, f->name, n - 5); want[n - 5] = 0;
+    } else {
+        memcpy(want, f->name, n); memcpy(want + n, "_sRGB", 6);
+    }
+    for (size_t i = 0; i < nvg_format_count(); i++) {
+        const struct nvg_format *g = nvg_format_at(i);
+        if (!strcmp(g->name, want) && g->vk && g->vk_features) return g->mtl;
+    }
+    return 0;
+}
+
+int nvg_texfmt_get(uint32_t mtl, struct nvg_texfmt *out)
+{
+    const struct nvg_format *f = nvg_format_lookup(mtl);
+    memset(out, 0, sizeof *out);
+    if (!f) return -1;
+    out->mtl = f->mtl; out->name = f->name; out->vk = f->vk;
+    out->block_w = f->block_w; out->block_h = f->block_h; out->bytes_per_block = f->bytes_per_block;
+    out->features = f->vk_features;
+    if (f->flags & NVG_FMT_HAS_DEPTH) out->flags |= NVG_TEXFMT_DEPTH;
+    if (f->flags & NVG_FMT_HAS_STENCIL) out->flags |= NVG_TEXFMT_STENCIL;
+    if (f->flags & NVG_FMT_STENCIL_VIEW) out->flags |= NVG_TEXFMT_STENCIL_VIEW;
+    if (f->flags & NVG_FMT_SRGB) out->flags |= NVG_TEXFMT_SRGB;
+    if (f->cls == NVG_FMT_BC) out->flags |= NVG_TEXFMT_COMPRESSED;
+    if (is_integer(f->name) || (f->flags & NVG_FMT_STENCIL_VIEW) || f->mtl == 253 /* Stencil8 */) out->flags |= NVG_TEXFMT_INTEGER;
+    if (mtl == 1) {                    /* A8Unorm: R8_UNORM's row, read through a swizzle */
+        const struct nvg_format *r8 = nvg_format_lookup(10);
+        out->flags |= NVG_TEXFMT_A8;
+        out->vk = r8 ? r8->vk : 0;
+        out->features = r8 ? r8->vk_features : 0;
+    }
+    if (f->cls == NVG_FMT_PLAIN || f->cls == NVG_FMT_BC) out->srgb_pair = srgb_pair(f);
+    return 0;
+}
+
+int nvg_texfmt_check(const struct nvg_texfmt_query *q, const char **why)
+{
+    struct nvg_texture_desc d = { q->type, q->pixel_format, q->storage, q->usage, q->width, q->height, q->depth, q->mipmaps,
+                                  q->array_length, q->samples, 0, 0 };
+    if (q->pixel_format == 1) {        /* A8Unorm: R8Unorm's rules, then its own */
+        if (q->usage & (NVG_MTL_USAGE_SHADER_WRITE | NVG_MTL_USAGE_SHADER_ATOMIC | NVG_MTL_USAGE_RENDER_TARGET)) {
+            *why = "A8Unorm is stored as R8 and read through a (0, 0, 0, R) swizzle; a shader write or a render target "
+                   "would need the shader to put alpha in R, which NVGMetal does not do";
+            return NVG_TEXFMT_UNSUPPORTED;
+        }
+        d.pixel_format = 10;
+    }
+    struct nvg_check c = nvg_check_texture(&d);
+    *why = c.why;
+    return (int)c.verdict;
+}
+
+int nvg_texfmt_supports_bc(void) { return nvg_supports_bc(); }

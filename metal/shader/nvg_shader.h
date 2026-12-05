@@ -47,22 +47,49 @@ void nvg_shader_destroy(struct nvg_shader *s);
 
 enum { NVG_SHADER_OK = 0, NVG_SHADER_REFUSED = 1 /* air2nvvm refused the function: error says why */,
        NVG_SHADER_WRONG_STAGE = 2, NVG_SHADER_STATE = 3, NVG_SHADER_COMPILE = 4, NVG_SHADER_NO_MEMORY = 5,
-       NVG_SHADER_PIPELINE = 6 /* nvg_s3_* returned an error */ };
+       NVG_SHADER_PIPELINE = 6 /* nvg_s3_* returned an error */,
+       NVG_SHADER_ARCHIVE_MISS = 7 /* the pipeline's archives lack the stage and it asked to fail then (nvg_shader_cache.h) */ };
 
 struct nvg_shader_stage {
     uint8_t *nvuc; size_t nvuc_len;    /* normalized NVuc (nvg_s3_compile) */
-    uint8_t *glvc; size_t glvc_len;    /* the GLVC compiled, state keys set */
+    uint8_t *glvc; size_t glvc_len;    /* the GLVC compiled, state keys set; NULL when the result came from the pipeline
+                                          cache (nvg_shader_cache.h: nvg_shader_set_cache, nvg_shader_scope_push) */
     struct air2nvvm_info info;
     char *links;                       /* the varyings' locations ("name=loc,..."), or NULL */
+    int reads_table;                   /* a kernel that loads the address table (its reflection's buffer_mask is not 0) */
+    uint32_t use;                      /* a kernel of the compute layout: what its S3 state follows (NVG_SHADER_USE_*,
+                                          nvg_s3_blob.h nvg_s3_state_compute_used); kept in the pipeline cache */
     char *error;                       /* on any error: what failed */
 };
 void nvg_shader_stage_free(struct nvg_shader_stage *st);
+/* stage.use: the descriptor banks the kernel binds past the address table (from its reflection's resources and each
+ * binding's descriptor kind in the compute layout), one bit for a binding whose bank no export has shown, and in the
+ * high half the compiler's bank-0 extent in 16-byte units (nvg_s3_compile_info) */
+#define NVG_SHADER_USE_TABLE 0x1u
+#define NVG_SHADER_USE_BANK0 0x2u
+#define NVG_SHADER_USE_BANK3 0x4u
+#define NVG_SHADER_USE_BANK4 0x8u
+#define NVG_SHADER_USE_UNMEASURED 0x10u
+#define NVG_SHADER_USE_BANK0_16(u) ((u) >> 16)
+
+/* Called after a stage was translated and compiled here (not served from an archive or the app cache), with the inputs
+ * nvg_shader_stage_nvuc got. NVGMetal records them (nvg_shader_recipes.h) so that a new NVGMetal or driver compiles
+ * them again before the app asks (WindowServer's first frames). NULL turns it off. */
+typedef void (*nvg_shader_compiled_fn)(void *ctx, int stage, const struct nvg_shader_fn *fn, const struct nvg_render_state *rs,
+                                       const struct nvg_fragment_reads *reads, const char *link);
+void nvg_shader_on_compiled(struct nvg_shader *s, nvg_shader_compiled_fn fn, void *ctx);
 
 /* One function to NVuc. stage: the AIR2NVVM_* the caller expects (refused otherwise). rs: the render pipeline (graphics
  * stages; NULL for a kernel); reads: the fragment's live reads (vertex and mesh stages); link: the --link of the
  * varyings already placed (NULL: none), every other varying placed by --link-auto. */
 int nvg_shader_stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int stage, const struct nvg_render_state *rs,
                           const struct nvg_fragment_reads *reads, const char *link, struct nvg_shader_stage *out);
+
+/* A function's reflection alone (air2nvvm without templates: no GLVC, no compiler), as a compute pipeline reads its own
+ * threadgroup memory and [[max_total_threads_per_threadgroup]] before it compiles: from the pipeline cache when it holds
+ * it (nvg_shader_cache.h), else translated and stored. fn->local is not used. 0, or an NVG_SHADER_* code with *error
+ * malloc'd. */
+int nvg_shader_function_info(struct nvg_shader *s, const struct nvg_shader_fn *fn, struct air2nvvm_info *info, char **error);
 
 /* the fragment's live reads (for the stage before the rasterizer) and its twin (for the keys), from its reflection */
 void nvg_shader_fragment_reads(const struct air2nvvm_info *frag, struct nvg_fragment_reads *out);
@@ -78,6 +105,22 @@ void nvg_shader_twin_output(const struct nvg_render_state *rs, uint8_t *type, ui
  * guessed. Both NULL: records keep air2nvvm's words (no buffer through the table reaches the GPU then). -1 when a
  * file cannot be read or parsed. */
 int nvg_shader_set_compute_layout(struct nvg_shader *s, const char *rules, const char *lowerdump);
+/* The same for vertex and fragment stages: rules (pb41's carry models 0 and 4) and the graphics layout's entries as each
+ * stage's compile got them (payload/nvgmetal/layout-vertex.txt, layout-fragment.txt). All NULL: as before. */
+int nvg_shader_set_graphics_layout(struct nvg_shader *s, const char *rules, const char *vertex, const char *fragment);
+
+/* Everything a compute pipeline decides before the driver is called (no Vulkan, so the CPU can run it: tools/ws_pipelines):
+ * the kernel's NVuc in *k and, with a compute layout set, the checks on its measured S3 state and the state itself
+ * (*has_state 1; 0 without a layout, where nvg_s3_compute_pipeline takes the template state). On failure *k is freed and
+ * *error malloc'd. On success the caller frees *k. */
+VkResult nvg_shader_compute_plan(struct nvg_shader *s, const struct nvg_shader_fn *kernel, struct nvg_shader_stage *k,
+                                 uint8_t state[NVG_S3_STATE_SIZE], int *has_state, char **error);
+/* The same for a vertex + fragment render pipeline: both NVuc (fragment first, its links and reads for the vertex
+ * stage), the twin, and with the graphics layout set each stage's measured state (*has_state 1). */
+VkResult nvg_shader_render_plan(struct nvg_shader *s, const struct nvg_render_state *rs, const struct nvg_shader_fn *vertex,
+                                const struct nvg_shader_fn *fragment, struct nvg_shader_stage *v, struct nvg_shader_stage *f,
+                                struct nvg_s3_twin_spec *twin, uint8_t vstate[NVG_S3_STATE_SIZE],
+                                uint8_t fstate[NVG_S3_STATE_SIZE], int *has_state, char **error);
 
 /* A compute pipeline from a kernel: ci's stage module is ignored, ci->pNext NULL; layout: the id of ci->layout. */
 VkResult nvg_shader_compute_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *ci,
