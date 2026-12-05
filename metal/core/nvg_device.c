@@ -177,6 +177,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     /* the heap (set 2) needs descriptor indexing with update after bind on every band it has */
     const char *missing = !f12.timelineSemaphore ? "timelineSemaphore" : !f13.synchronization2 ? "synchronization2"
                         : !f12.bufferDeviceAddress ? "bufferDeviceAddress" : !f2.features.shaderInt64 ? "shaderInt64"
+                        : !f13.dynamicRendering ? "dynamicRendering"
                         : !f12.runtimeDescriptorArray ? "runtimeDescriptorArray"
                         : !f12.descriptorBindingPartiallyBound ? "descriptorBindingPartiallyBound"
                         : !f12.descriptorBindingUpdateUnusedWhilePending ? "descriptorBindingUpdateUnusedWhilePending"
@@ -204,6 +205,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         if (lim) {
             nvg_say(why, why_len, "the heap's %s pass the device's update-after-bind limits", lim); goto fail;
         }
+        d->caps.uab_sampled_images = p12.maxPerStageDescriptorUpdateAfterBindSampledImages;
+        d->caps.uab_storage_images = p12.maxPerStageDescriptorUpdateAfterBindStorageImages;
+        d->caps.uab_samplers = p12.maxPerStageDescriptorUpdateAfterBindSamplers;
+        d->caps.uab_resources = p12.maxPerStageUpdateAfterBindResources;
     }
     d->caps.sampler_anisotropy = f2.features.samplerAnisotropy;
     d->caps.image_cube_array = f2.features.imageCubeArray;
@@ -213,6 +218,14 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->caps.storage_multisample = f2.features.shaderStorageImageMultisample;
     d->caps.mirror_clamp_to_edge = f12.samplerMirrorClampToEdge;
     d->caps.filter_minmax = f12.samplerFilterMinmax;
+    d->caps.independent_blend = f2.features.independentBlend;
+    d->caps.dual_src_blend = f2.features.dualSrcBlend;
+    d->caps.fill_mode_non_solid = f2.features.fillModeNonSolid;
+    d->caps.depth_clamp = f2.features.depthClamp;
+    d->caps.depth_bias_clamp = f2.features.depthBiasClamp;
+    d->caps.alpha_to_one = f2.features.alphaToOne;
+    d->caps.multi_viewport = f2.features.multiViewport;
+    d->caps.draw_indirect_first_instance = f2.features.drawIndirectFirstInstance;
     if (divisor && fdiv.vertexAttributeInstanceRateDivisor) {
         d->caps.vertex_divisor = divisor;
         d->caps.vertex_divisor_zero = fdiv.vertexAttributeInstanceRateZeroDivisor;
@@ -229,13 +242,15 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         if ((qp[i].queueFlags & (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT)) == (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT))
             family = i;
     if (family == UINT32_MAX) { nvg_say(why, why_len, "no graphics and compute queue family"); goto fail; }
+    d->caps.queue_family = family;
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, family, 1, &prio };
     VkPhysicalDeviceVertexAttributeDivisorFeaturesEXT ediv = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ATTRIBUTE_DIVISOR_FEATURES_EXT,
         .vertexAttributeInstanceRateDivisor = VK_TRUE, .vertexAttributeInstanceRateZeroDivisor = fdiv.vertexAttributeInstanceRateZeroDivisor };
     VkPhysicalDeviceVulkan13Features e13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
-                                             .pNext = d->caps.vertex_divisor ? &ediv : NULL, .synchronization2 = VK_TRUE };
+                                             .pNext = d->caps.vertex_divisor ? &ediv : NULL, .synchronization2 = VK_TRUE,
+                                             .dynamicRendering = VK_TRUE };
     VkPhysicalDeviceVulkan12Features e12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13,
                                              .timelineSemaphore = VK_TRUE, .bufferDeviceAddress = VK_TRUE,
                                              .descriptorIndexing = f12.descriptorIndexing,
@@ -261,6 +276,14 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     e2.features.shaderStorageImageReadWithoutFormat = f2.features.shaderStorageImageReadWithoutFormat;
     e2.features.shaderStorageImageWriteWithoutFormat = f2.features.shaderStorageImageWriteWithoutFormat;
     e2.features.shaderStorageImageMultisample = f2.features.shaderStorageImageMultisample;
+    e2.features.independentBlend = f2.features.independentBlend;
+    e2.features.dualSrcBlend = f2.features.dualSrcBlend;
+    e2.features.fillModeNonSolid = f2.features.fillModeNonSolid;
+    e2.features.depthClamp = f2.features.depthClamp;
+    e2.features.depthBiasClamp = f2.features.depthBiasClamp;
+    e2.features.alphaToOne = f2.features.alphaToOne;
+    e2.features.multiViewport = f2.features.multiViewport;
+    e2.features.drawIndirectFirstInstance = f2.features.drawIndirectFirstInstance;
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e2, 0, 1, &qci, 0, NULL, nw, want, NULL };
     if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
     d->gdpa = d->vk.GetDeviceProcAddr;
@@ -779,7 +802,7 @@ static void cmd_free(struct nvg_cmd *c)
         else d->free_dpools[d->nfree_dpools++] = c->dpools[i];
         pthread_mutex_unlock(&d->mu);
     }
-    free(c->dpools); free(c->commits);
+    free(c->dpools); free(c->commits); free(c->uses);
     pthread_mutex_lock(&d->mu);
     while (c->chunks) { struct chunk *k = c->chunks; c->chunks = k->next; k->used = 0; k->next = d->free_chunks; d->free_chunks = k; }
     pthread_mutex_unlock(&d->mu);
@@ -832,8 +855,7 @@ static int upload(struct nvg_cmd *c, uint32_t size, uint32_t align, struct chunk
         if (!k) {
             if (!(k = calloc(1, sizeof *k))) return VK_ERROR_OUT_OF_HOST_MEMORY;
             void *map = NULL;
-            VkResult r = make_buffer(d, CHUNK_BYTES, d->type_upload, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
-                                     VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, &k->buffer, &k->al, &map, &k->address);
+            VkResult r = make_buffer(d, CHUNK_BYTES, d->type_upload, BUFFER_USAGE,   /* setVertexBytes, staging copies, indirect */ &k->buffer, &k->al, &map, &k->address);
             if (r) { free(k); return r; }
             k->map = map;
             pthread_mutex_lock(&d->mu);
@@ -904,12 +926,18 @@ int nvg_cmd_args_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t
 {
     for (int i = 0; i < NVG_EXT_SLOTS; i++) {
         const struct nvg_args_hook *h = &c->d->args_hook[i];
-        if (!h->bound || !h->uses || !h->bound(c, stage)) continue;
+        if (!h->uses) continue;   /* asked whether or not bound(): useResource/useHeap live outside the argument set */
         int k = h->uses(c, stage, u + n, cap - n);
         if (k < 0) return -1;
         n += (size_t)k;
     }
     return (int)n;
+}
+struct nvg_hz_use *nvg_cmd_uses(struct nvg_cmd *c)
+{
+    if (!c->uses && !(c->uses = malloc(NVG_CMD_USES * sizeof *c->uses)))
+        nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "hazard uses");
+    return c->uses;
 }
 int nvg_cmd_args_prepare(struct nvg_cmd *c, int stage, VkCommandBuffer cb, VkPipelineLayout layout, VkPipelineBindPoint bp)
 {
@@ -1093,7 +1121,8 @@ static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t
         }
     }
     /* hazards: every bound buffer is read and written by this dispatch, and whatever the packages bound */
-    struct nvg_hz_use u[NVG_ADDRESS_TABLE_ENTRIES + NVG_ARGS_BINDINGS];
+    struct nvg_hz_use *u = nvg_cmd_uses(c);
+    if (!u) return -1;
     size_t nu = 0;
     int extra = nvg_cmd_args_bound(c, NVG_LAYOUT_COMPUTE);
     for (unsigned i = 0; i < NVG_ADDRESS_TABLE_ENTRIES; i++)
@@ -1101,8 +1130,8 @@ static int dispatch(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t
             u[nu++] = (struct nvg_hz_use){ c->buf[i]->rid, 0, 0, 0, 0, NVG_STAGE_COMPUTE_SHADER,
                                            NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE, 0 };
         }
-    if (extra) {
-        int n2 = nvg_cmd_args_uses(c, NVG_LAYOUT_COMPUTE, u, nu, sizeof u / sizeof u[0]);
+    {
+        int n2 = nvg_cmd_args_uses(c, NVG_LAYOUT_COMPUTE, u, nu, NVG_CMD_USES);
         if (n2 < 0) return -1;
         nu = (size_t)n2;
     }
