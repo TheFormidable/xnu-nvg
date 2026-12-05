@@ -96,6 +96,7 @@ struct nvga_ce_stats {
     uint64_t ce_bytes, ce_ns, ce_copies, bar1_bytes, bar1_ns, bar1_copies;
     uint64_t submits, drains, waits, wake_callback, wake_poll, already, timeouts, register_failed, orphans;
     uint64_t init_ns;
+    uint64_t blit_ce, blit_bar1, blit_lines;   /* P7: nvga_rm_blit by the copy engine, by BAR1, and their lines */
 };
 
 struct nvga_ce {
@@ -165,9 +166,66 @@ void     nvga_rm_sem_disarm(struct nvga_rm *rm, uint32_t sem_ref, uint64_t value
 /* Sleep until the writer's semaphore reaches `value` (callback wake, polled every poll_ns as a backstop), at most
  * timeout_ns. 0, NV_ERR_TIMEOUT, or the status of a bad reference. */
 uint32_t nvga_rm_sem_wait(struct nvga_rm *rm, uint32_t sem_ref, uint64_t value, uint64_t timeout_ns, uint64_t poll_ns);
+/* P5: one more reference to a sem_ref's entry (the family's events keep the semaphore they mirror), given back with
+ * nvga_rm_sem_unref; the entry and its mappings go with the last reference, whoever holds it. 0, or
+ * NV_ERR_INVALID_ARGUMENT for a sem_ref that is not live. Under the same serialisation as the backend's sem_ref. */
+uint32_t nvga_rm_sem_retain(struct nvga_rm *rm, uint32_t sem_ref);
+void     nvga_rm_sem_unref(struct nvga_rm *rm, uint32_t sem_ref);
+/* ---- P5 (rm/nvga_vamap.c, docs/NVGA-A4-superficies.md §12): the family's GPU addresses in NVGA's RM VA space ----
+ * The family's task ranges are NVGA_VA_WINDOWS windows of NVGA_VA_WINDOW bytes from NVGA_VA_BASE (nvga_gate.cpp
+ * new_task). A window is reserved (NV50_MEMORY_VIRTUAL at its fixed address) on its first map; a map is the memory at
+ * the family's address with DMA_OFFSET_FIXED and 4 KiB pages, checked. Under the family's lock. */
+#define NVGA_VA_BASE     (1ull << 45)
+#define NVGA_VA_WINDOW   (1ull << 40)
+#define NVGA_VA_WINDOWS  32u
+struct nvga_vamap_stats {
+    uint64_t windows, window_failed, maps, map_failed, unmaps, unmap_failed, refused, bytes;
+};
+struct nvga_vamap {
+    uint32_t open;
+    uint32_t h_window[NVGA_VA_WINDOWS];
+    uint32_t window_status[NVGA_VA_WINDOWS];   /* the RM's refusal of a window, kept: not asked again           */
+    struct nvga_vamap_stats st;
+};
+void     nvga_vamap_open(struct nvga_vamap *v);
+/* h_memory (NVGA's RM memory, e.g. a plane's video memory) at [va, va + bytes): 0, NV_ERR_INVALID_ARGUMENT (not
+ * 4 KiB aligned, outside the windows, across two), NV_ERR_INVALID_ADDRESS (the RM put it elsewhere: undone), or the
+ * RM's status. */
+uint32_t nvga_vamap_map(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t h_memory, uint64_t va, uint64_t bytes);
+/* Undo a map. After nvga_vamap_close, nothing (the windows' free took the mappings along). */
+void     nvga_vamap_unmap(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t h_memory, uint64_t va);
+/* Free the windows (and every mapping in them), before the RM client closes. */
+void     nvga_vamap_close(struct nvga_rm *rm, struct nvga_vamap *v);
+#ifdef __cplusplus
+#define NVGA_VA_ASSERT static_assert
+#else
+#define NVGA_VA_ASSERT _Static_assert
+#endif
+/* The windows end at 2^46 (64 TiB): below 2^47, inside the GMMU's 49-bit VA of the GPUs NVGRM drives; a window the RM
+ * cannot reserve there is refused and counted (nvga_vamap_stats.window_failed), never assumed. */
+NVGA_VA_ASSERT(NVGA_VA_BASE + NVGA_VA_WINDOWS * NVGA_VA_WINDOW <= (1ull << 47), "NVGA's windows end below 2^47");
+NVGA_VA_ASSERT(NVGA_VA_BASE >= NVGA_VA_WINDOWS * NVGA_VA_WINDOW, "NVGA's windows start above 32 TiB, clear of low VA");
+
 /* Self-test of the callback path without the GPU: a waiter on NVGA's own timeline surface, index 1, then
  * NV_SEMAPHORE_SURFACE_CTRL_CMD_SET_VALUE from the CPU. 0 when the callback ran; *ns is the time it took. */
 uint32_t nvga_ce_test_callback(struct nvga_rm *rm, uint64_t *ns);
+
+/* ---- P7 (docs/NVGA-P7-legado.md): WindowServer's legacy blits, inside NVGA's video memory ----
+ * A 2D pitch-linear copy (src != 0) or fill (src == 0): `lines` lines of `width_bytes` bytes, the first at byte dst_off
+ * of dst (src_off of src), each line dst_pitch (src_pitch) bytes after the one before. src may be dst: an overlapping
+ * copy then needs equal pitches and is done as memmove would. A fill writes `fill` as `bpp`-byte pixels (1, 2 or 4;
+ * width_bytes a multiple of bpp). Through the copy engine as be_copy does (mode AUTO: when it is up, BAR1 otherwise or
+ * when it breaks before writing an overlapping copy; mode BAR1: BAR1 only; mode CE: the copy engine only), and
+ * synchronous. 0, NV_ERR_INVALID_ARGUMENT (a memory NVGA does not hold, a range outside it, a bad size), or the RM's
+ * status. */
+struct nvga_rm_blit {
+    uint32_t dst, src;              /* video memory handles of NVGA's table; src 0: a fill                       */
+    uint64_t dst_off, src_off;
+    uint32_t dst_pitch, src_pitch;
+    uint32_t width_bytes, lines;
+    uint32_t fill, bpp;
+};
+uint32_t nvga_rm_blit(struct nvga_rm *rm, const struct nvga_rm_blit *b);
 
 #ifdef __cplusplus
 }

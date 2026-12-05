@@ -624,9 +624,14 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
             h.status = NVGA_ST_BUSY;
         } else {
             compositor_once(s);
-            if (s->rm_open)
+            if (s->rm_open) {
                 nvga_hold(&s->core, (uint64_t) (uintptr_t) task_, (uint32_t) proc_selfpid(), &h);
-            else
+                // P5: the plane's armed holds into its device cache resource's gartEvent (nvga_event.cpp)
+                const int k = h.status == NVGA_ST_OK && (h.op == NVGA_HOLD_ARM || h.op == NVGA_HOLD_ARM_FD)
+                            ? plane_slot(s, h.surface, h.plane) : -1;
+                if (k >= 0)
+                    nvgak::ev_hold_armed(accel_, h.surface, h.plane, s->side[k].res);
+            } else
                 h.status = NVGA_ST_NO_SURFACE;   // nothing granted yet on this boot
             family_unlock(accel_);
         }
@@ -692,9 +697,20 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                 // Only a plane a device cache of NVGA owns is granted: without it a CPU lock of the IOSurface would
                 // never page off what the GPU wrote. The refusal is counted (nvga-slots) and the family logs why.
                 NVGAResource *res = nvgak::cache_resource(cache);
+                // 25G342 (A4 §9.1): the family gives the device cache its video memory only when it wires it for GPU
+                // work, never in deviceCacheForIOSurface, so the first grant or export binds the plane here.
+                uint32_t bind = NVGA_ST_OK;
+                if (res && surf && !res->nv.id) {
+                    bind = nvgak::cache_bind(accel_, res, surf);
+                    if (bind == NVGA_ST_OK)
+                        NVGA_SLOT("cache: bound at grant/export");
+                    else
+                        NVGA_NOT_YET("cache: bind at grant/export refused");
+                }
                 const int k = plane_slot(s, id, idx);
                 uint32_t st = !surf ? NVGA_ST_NO_SURFACE
                             : !cache ? nvgak::cache_refusal()
+                            : bind != NVGA_ST_OK ? bind
                             : !res || !res->nv.id || res->nv.id != id || k < 0 || s->side[k].res != res ? NVGA_ST_UNSUPPORTED
                             : nvgak::cache_acquire(accel_, res, surf);
                 if (st == NVGA_ST_UNSUPPORTED && cache)
@@ -776,6 +792,12 @@ struct nvga *nvgak::a4_core(NVGAccelerator *a)
 {
     struct nvga_a4 *s = a ? a->a4 : nullptr;
     return s && s->rm_open ? &s->core : nullptr;
+}
+
+struct nvga_rm *nvgak::a4_rm(NVGAccelerator *a)
+{
+    struct nvga_a4 *s = a ? a->a4 : nullptr;
+    return s && s->rm_open ? &s->rm : nullptr;
 }
 
 uint32_t nvgak::a4_plane_of(NVGAccelerator *a, OSObject *surf, uint32_t plane, uint32_t *surface_id)

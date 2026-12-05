@@ -475,6 +475,22 @@ static void be_sem_unref(void *ctx, uint32_t sem_ref)
     sem_release(rm, e);
 }
 
+/* P5 (kext/nvga_event.cpp): the family's events mirror a writer's semaphore past the hold that named it, so they keep
+ * a reference of their own to the same entry, and give it back with nvga_rm_sem_unref (be->sem_unref without the
+ * display layer of nvga_present_core.c, which counts only the holds' references). */
+uint32_t nvga_rm_sem_retain(struct nvga_rm *rm, uint32_t sem_ref)
+{
+    if (sem_ref == 0 || sem_ref > NVGA_RM_MAX_SEM || !rm->sem[sem_ref - 1].h_surface)
+        return NV_ERR_INVALID_ARGUMENT;
+    rm->sem[sem_ref - 1].refs++;
+    return NV_OK;
+}
+
+void nvga_rm_sem_unref(struct nvga_rm *rm, uint32_t sem_ref)
+{
+    be_sem_unref(rm, sem_ref);
+}
+
 static uint32_t be_flip(void *ctx, uint32_t head, uint32_t rm_memory, const struct nvga_plane_desc *d)
 {
     (void) ctx; (void) head; (void) rm_memory; (void) d;
@@ -645,4 +661,178 @@ void nvga_rm_backend(struct nvga_rm *rm, struct nvga_backend *be)
     be->log = be_log;
     be->sem_arm = be_sem_arm;
     be->sem_disarm = be_sem_disarm;
+}
+
+/* ---- P7 (docs/NVGA-P7-legado.md): WindowServer's legacy blits ---- */
+
+/* A kernel BAR1 window over bytes [off, off + len) of memory h, page aligned as the RM maps it. *va: byte off. */
+static uint32_t bar1_window(struct nvga_rm *rm, uint32_t h, uint64_t bytes, uint64_t off, uint64_t len,
+                            volatile uint8_t **va, NvP64 *linear)
+{
+    const uint64_t at = off & ~0xfffull, end = (off + len + 0xfffull) & ~0xfffull;
+    nvidia_kernel_rmapi_ops_t o;
+    nvga_zero(&o, sizeof o);
+    o.op = NV04_MAP_MEMORY;
+    o.params.mapMemory.hClient = rm->h_client;
+    o.params.mapMemory.hDevice = rm->h_subdevice;
+    o.params.mapMemory.hMemory = h;
+    o.params.mapMemory.offset = at;
+    o.params.mapMemory.length = (end < bytes ? end : bytes) - at;
+    o.params.mapMemory.flags = DRF_DEF(OS33, _FLAGS, _ACCESS, _READ_WRITE);
+    nvga_call(rm, &o);
+    if (o.params.mapMemory.status != NV_OK) {
+        rm->last_status = o.params.mapMemory.status;
+        nvga_lg(rm, "blit: BAR1 map failed", off, o.params.mapMemory.status);
+        return o.params.mapMemory.status;
+    }
+    *linear = o.params.mapMemory.pLinearAddress;
+    *va = (volatile uint8_t *) NvP64_VALUE(o.params.mapMemory.pLinearAddress) + (off - at);
+    return NV_OK;
+}
+
+static void bar1_unwindow(struct nvga_rm *rm, uint32_t h, NvP64 linear)
+{
+    nvidia_kernel_rmapi_ops_t u;
+    nvga_zero(&u, sizeof u);
+    u.op = NV04_UNMAP_MEMORY;
+    u.params.unmapMemory.hClient = rm->h_client;
+    u.params.unmapMemory.hDevice = rm->h_subdevice;
+    u.params.unmapMemory.hMemory = h;
+    u.params.unmapMemory.pLinearAddress = linear;
+    nvga_call(rm, &u);
+    if (u.params.unmapMemory.status != NV_OK)
+        nvga_lg(rm, "blit: BAR1 unmap failed", h, u.params.unmapMemory.status);
+}
+
+/* memmove over BAR1 (uncached): volatile byte and 32-bit accesses, never turned into a call */
+static void bar1_move(volatile uint8_t *d, const volatile uint8_t *s, uint32_t n)
+{
+    if (d == s || !n)
+        return;
+    const int words = !(((uintptr_t) d | (uintptr_t) s | n) & 3u);
+    if (d < s || d >= s + n) {
+        if (words)
+            for (uint32_t i = 0; i < n; i += 4)
+                *(volatile uint32_t *) (d + i) = *(const volatile uint32_t *) (s + i);
+        else
+            for (uint32_t i = 0; i < n; i++)
+                d[i] = s[i];
+    } else if (words) {
+        for (uint32_t i = n; i; i -= 4)
+            *(volatile uint32_t *) (d + i - 4) = *(const volatile uint32_t *) (s + i - 4);
+    } else {
+        for (uint32_t i = n; i; i--)
+            d[i - 1] = s[i - 1];
+    }
+}
+
+static void bar1_fill(volatile uint8_t *d, uint32_t n, uint32_t v, uint32_t bpp)
+{
+    for (uint32_t i = 0; i < n; i += bpp) {
+        if (bpp == 4)
+            *(volatile uint32_t *) (d + i) = v;
+        else if (bpp == 2)
+            *(volatile uint16_t *) (d + i) = (uint16_t) v;
+        else
+            d[i] = (uint8_t) v;
+    }
+}
+
+/* Through BAR1, in chunks of lines whose windows stay within NVGA_RM_CHUNK. In place (s == d) one window covers both
+ * the source and the destination lines of a chunk, and the chunks go in memmove's order. */
+static uint32_t bar1_blit(struct nvga_rm *rm, struct nvga_rm_mem *d, struct nvga_rm_mem *s, const struct nvga_rm_blit *b)
+{
+    const uint64_t shift = s == d ? (b->dst_off > b->src_off ? b->dst_off - b->src_off : b->src_off - b->dst_off) : 0;
+    const uint64_t pitch = b->dst_pitch ? b->dst_pitch : b->width_bytes;
+    const uint64_t span1 = pitch + shift;                    /* one line, with its source when in place */
+    if (span1 > NVGA_RM_CHUNK)
+        return NV_ERR_NOT_SUPPORTED;
+    uint32_t per = (uint32_t) ((NVGA_RM_CHUNK - span1) / pitch) + 1u;
+    const int up = s == d && b->dst_off > b->src_off;
+    for (uint32_t done = 0; done < b->lines;) {
+        const uint32_t k = per < b->lines - done ? per : b->lines - done;
+        const uint32_t first = up ? b->lines - done - k : done;   /* the chunk's lines [first, first + k) */
+        const uint64_t dlo = b->dst_off + (uint64_t) first * b->dst_pitch;
+        const uint64_t dlen = (uint64_t) (k - 1u) * b->dst_pitch + b->width_bytes;
+        volatile uint8_t *dv = 0, *sv = 0;
+        NvP64 dl = 0, sl = 0;
+        uint32_t st;
+        if (s == d) {
+            const uint64_t slo = b->src_off + (uint64_t) first * b->src_pitch;
+            const uint64_t lo = dlo < slo ? dlo : slo, hi = (dlo > slo ? dlo : slo) + dlen;
+            if ((st = bar1_window(rm, d->handle, d->bytes, lo, hi - lo, &dv, &dl)) != NV_OK)
+                return st;
+            sv = dv + (slo - lo);
+            dv += dlo - lo;
+        } else {
+            if ((st = bar1_window(rm, d->handle, d->bytes, dlo, dlen, &dv, &dl)) != NV_OK)
+                return st;
+            if (s) {
+                const uint64_t slo = b->src_off + (uint64_t) first * b->src_pitch;
+                const uint64_t slen = (uint64_t) (k - 1u) * b->src_pitch + b->width_bytes;
+                if ((st = bar1_window(rm, s->handle, s->bytes, slo, slen, &sv, &sl)) != NV_OK) {
+                    bar1_unwindow(rm, d->handle, dl);
+                    return st;
+                }
+            }
+        }
+        for (uint32_t i = 0; i < k; i++) {
+            const uint32_t j = up ? k - 1u - i : i;
+            if (s)
+                bar1_move(dv + (uint64_t) j * b->dst_pitch, sv + (uint64_t) j * b->src_pitch, b->width_bytes);
+            else
+                bar1_fill(dv + (uint64_t) j * b->dst_pitch, b->width_bytes, b->fill, b->bpp);
+        }
+        if (sl)
+            bar1_unwindow(rm, s->handle, sl);
+        bar1_unwindow(rm, d->handle, dl);
+        done += k;
+    }
+    return NV_OK;
+}
+
+static int range_in(const struct nvga_rm_mem *m, uint64_t off, uint32_t pitch, uint32_t lines, uint32_t width)
+{
+    if (lines > 1 && pitch < width)
+        return 0;
+    const uint64_t span = (uint64_t) (lines - 1u) * pitch + width;   /* < 2^64: lines and pitch are 32-bit */
+    return off <= m->bytes && span <= m->bytes - off;
+}
+
+uint32_t nvga_rm_blit(struct nvga_rm *rm, const struct nvga_rm_blit *b)
+{
+    struct nvga_rm_mem *d = b ? mem_of(rm, b->dst) : 0, *s = b && b->src ? mem_of(rm, b->src) : 0;
+    if (!d || (b->src && !s) || !b->lines || !b->width_bytes)
+        return NV_ERR_INVALID_ARGUMENT;
+    if (!range_in(d, b->dst_off, b->dst_pitch, b->lines, b->width_bytes))
+        return NV_ERR_INVALID_ARGUMENT;
+    if (s && !range_in(s, b->src_off, b->src_pitch, b->lines, b->width_bytes))
+        return NV_ERR_INVALID_ARGUMENT;
+    if (!s && ((b->bpp != 1 && b->bpp != 2 && b->bpp != 4) || b->width_bytes % b->bpp))
+        return NV_ERR_INVALID_ARGUMENT;
+    struct nvga_rm_blit c = *b;
+    if (!s)
+        c.fill &= b->bpp == 4 ? 0xffffffffu : b->bpp == 2 ? 0xffffu : 0xffu;
+    if (s == d) {   /* in place: overlapping only with one pitch; else as two memories */
+        const uint64_t dend = c.dst_off + (uint64_t) (c.lines - 1u) * c.dst_pitch + c.width_bytes;
+        const uint64_t send = c.src_off + (uint64_t) (c.lines - 1u) * c.src_pitch + c.width_bytes;
+        const int overlap = c.dst_off < send && c.src_off < dend;
+        if (overlap && c.dst_pitch != c.src_pitch)
+            return NV_ERR_INVALID_ARGUMENT;
+        if (c.dst_off == c.src_off)
+            return NV_OK;            /* onto itself */
+    }
+    if (rm->ce.mode != NVGA_COPY_BAR1) {
+        uint32_t st = nvga_ce_blit(rm, d, s, &c);
+        if (st != NVGA_CE_USE_BAR1)
+            return st;
+    }
+    const uint64_t t0 = rm->sys.now_ns ? rm->sys.now_ns(rm->sys.ctx) : 0;
+    uint32_t st = bar1_blit(rm, d, s, &c);
+    if (st == NV_OK) {
+        rm->ce.st.blit_bar1++;
+        rm->ce.st.blit_lines += c.lines;
+        rm->ce.st.bar1_ns += (rm->sys.now_ns ? rm->sys.now_ns(rm->sys.ctx) : 0) - t0;
+    }
+    return st;
 }

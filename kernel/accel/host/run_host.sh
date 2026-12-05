@@ -13,9 +13,18 @@ FLAGS="-std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wno-sign-conversion -Werr
 SAN="-fsanitize=address,undefined -fno-sanitize-recover=all"
 $CC $FLAGS $SAN -I "$A/include" -I "$A/src" "$A/src/nvga_core.c" "$A/host/test_nvga_core.c" -o "$O/test_nvga_core"
 "$O/test_nvga_core"
+# P5: the family's events over the writers' semaphores (kext/nvga_event_core.c): mirrors, pairs, wrap, abandon, unbind
+$CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_event_core.c" "$A/host/test_nvga_event.c" -o "$O/test_nvga_event"
+"$O/test_nvga_event"
 # A5: the display side over the core (kext/nvga_present_core.c): formats, scan-out memory, free order, semaphore imports
 $CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/kext" "$A/src/nvga_core.c" "$A/kext/nvga_present_core.c" "$A/host/test_nvga_present.c" -o "$O/test_nvga_present"
 "$O/test_nvga_present"
+# P7: WindowServer's legacy blit rectangles in plane bytes (kext/nvga_wsurf_plan.h), also as C++ as the kext includes it
+$CC $FLAGS $SAN -I "$A/kext" "$A/host/test_nvga_wsurf_plan.c" -o "$O/test_nvga_wsurf_plan"
+"$O/test_nvga_wsurf_plan" > "$O/test_nvga_wsurf_plan.txt" || { cat "$O/test_nvga_wsurf_plan.txt"; exit 1; }
+tail -n 1 "$O/test_nvga_wsurf_plan.txt"
+printf '#include "nvga_wsurf_plan.h"\nint main(void) { return 0; }\n' > "$O/wsurf_plan.cpp"
+${CXX:-clang++} -std=c++17 -Wall -Wextra -Werror -Wconversion -I "$A/kext" -fsyntax-only "$O/wsurf_plan.cpp"
 # A4: the user client selector counter of the kext (kext/nvga_selstat.h), with threads
 $CC $FLAGS $SAN -pthread -I "$A/kext" "$A/host/test_nvga_selstat.c" -o "$O/test_nvga_selstat"
 "$O/test_nvga_selstat"
@@ -56,3 +65,25 @@ $CC $FLAGS $SAN -I "$A/kext" "$A/host/test_cache_model.c" -o "$O/test_cache_mode
 printf '#include "nvga_lock_owner.h"\n#include "nvga_cache_model.h"\nint main(void) { return 0; }\n' > "$O/cache_headers.cpp"
 ${CXX:-clang++} -std=c++17 -Wall -Wextra -Werror -Wconversion -I "$A/kext" -fsyntax-only "$O/cache_headers.cpp"
 echo "cache headers as C++: PASS"
+# A8 (docs/NVGA-A8-sala-limpia.md): the copy path's checks and pixel rules (kext/nvga_fam_pixconv.c), every half float
+# and channel value against a reference, both scan-out layouts, padding and unaligned mappings
+$CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/kext" "$A/kext/nvga_fam_pixconv.c" "$A/host/test_nvga_fam_pixconv.c" -o "$O/test_nvga_fam_pixconv"
+"$O/test_nvga_fam_pixconv"
+# A8: a resource's level offsets and a legacy surface's buffer shape (kext/nvga_fam_geom.c)
+$CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_fam_geom.c" "$A/host/test_nvga_fam_geom.c" -o "$O/test_nvga_fam_geom"
+"$O/test_nvga_fam_geom"
+# A8: RM clients through the accelerator (kext/nvga_fam_rmc.c): order and results of spec 02, carriers, close, threads
+$CC $FLAGS $SAN -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga_fam_rmc.c" "$A/host/test_nvga_fam_rmc.c" -o "$O/test_nvga_fam_rmc"
+"$O/test_nvga_fam_rmc"
+$CC $FLAGS -fsanitize=thread -pthread -I "$A/include" -I "$A/kext" "$A/kext/nvga_fam_rmc.c" "$A/host/test_nvga_fam_rmc.c" -o "$O/test_nvga_fam_rmc_tsan"
+"$O/test_nvga_fam_rmc_tsan"
+# A8 (§11): PerformanceStatistics from the RM's raw answers (kext/nvga_fam_perf_core.c): sensor choice, ranges, the
+# utilization ring and its age, VRAM, keys withdrawn instead of made up
+$CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_fam_perf_core.c" "$A/host/test_nvga_fam_perf.c" -o "$O/test_nvga_fam_perf"
+"$O/test_nvga_fam_perf"
+# A8 (spec 08 §1-§3): late registration of framebuffers (kext/nvga_fam_fbreg_core.c): the head table, the walk and its
+# stops, giving the count back after a NULL pipe, the arming levels; the header also as C++, as the kext includes it
+$CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_fam_fbreg_core.c" "$A/host/test_nvga_fam_fbreg.c" -o "$O/test_nvga_fam_fbreg"
+"$O/test_nvga_fam_fbreg"
+printf '#include "nvga_fam_fbreg_core.h"\nint main(void) { return 0; }\n' > "$O/fbreg_core.cpp"
+${CXX:-clang++} -std=c++17 -Wall -Wextra -Werror -Wconversion -I "$A/kext" -fsyntax-only "$O/fbreg_core.cpp"
