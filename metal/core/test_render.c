@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <vulkan/vulkan.h>
 #include "testdata/test_render_spv.h"
 
@@ -1027,6 +1028,311 @@ static void t_many(struct nvg_buffer *zero)
     nvg_render_pipeline_destroy(D, p);
 }
 
+
+/* ---- 13. Core Animation's composition (D3): what WindowServer draws into IOSurface textures ------------------------ */
+enum { BGR10A2 = 94, RGBA16F = 115 };
+struct cfmt { uint32_t mtl; VkFormat vk; uint32_t bpp; float tol; const char *name; };
+static const struct cfmt CFMT[3] = {
+    { BGRA8, VK_FORMAT_B8G8R8A8_UNORM, 4, 1.5f / 255, "BGRA8Unorm" },
+    { RGBA16F, VK_FORMAT_R16G16B16A16_SFLOAT, 8, 0.002f, "RGBA16Float" },
+    { BGR10A2, VK_FORMAT_A2R10G10B10_UNORM_PACK32, 4, 1.5f / 1023, "BGR10A2Unorm" } };
+
+static float half_to_float(uint16_t h)
+{
+    uint32_t e = h >> 10 & 31, m = h & 1023, s = h >> 15;
+    float v = e == 0 ? ldexpf((float)m, -24) : e == 31 ? INFINITY : ldexpf((float)(m | 1024), (int)e - 25);
+    return s ? -v : v;
+}
+/* the texture's pixels as float RGBA (W x H), whatever its format */
+static struct nvg_buffer *RB8;   /* one readback buffer of 8 bytes a pixel: the tracker orders its copies */
+static void readback_rgba(struct nvg_texture *t, const struct cfmt *f, float (*out)[4])
+{
+    if (!RB8) RB8 = mkbuf(NULL, (uint64_t)W * H * 8);
+    struct nvg_buffer *b = RB8;
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_hz_use u[2] = { { t->rid, 0, 1, 0, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC },
+                               { b->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 } };
+    CHECK(nvg_cmd_point(c, u, 2) == 0);
+    VkBufferImageCopy r = { 0, 0, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { W, H, 1 } };
+    DF(CmdCopyImageToBuffer)(nvg_cb_vk(nvg_cmd_cb(c)), t->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, b->buffer, 1, &r);
+    run(c);
+    for (int i = 0; i < W * H; i++) {
+        const uint8_t *p = (const uint8_t *)b->contents + (size_t)i * f->bpp;
+        if (f->mtl == BGRA8) { out[i][0] = p[2] / 255.f; out[i][1] = p[1] / 255.f; out[i][2] = p[0] / 255.f; out[i][3] = p[3] / 255.f; }
+        else if (f->mtl == RGBA16F) { uint16_t h[4]; memcpy(h, p, 8); for (int k = 0; k < 4; k++) out[i][k] = half_to_float(h[k]); }
+        else {
+            uint32_t v; memcpy(&v, p, 4);
+            out[i][0] = (v >> 20 & 1023) / 1023.f; out[i][1] = (v >> 10 & 1023) / 1023.f; out[i][2] = (v & 1023) / 1023.f; out[i][3] = (v >> 30) / 3.f;
+        }
+    }
+}
+static int cnear(const float *got, const float *want, float tol)
+{
+    for (int k = 0; k < 4; k++) if (fabsf(got[k] - want[k]) > tol) return 0;
+    return 1;
+}
+/* one pixel (x, y from the top) against want; prints the first few misses of a section */
+static unsigned cmiss;
+static void cpx(const struct cfmt *f, float (*px)[4], int x, int y, const float *want, const char *what)
+{
+    checks++;
+    float q[4];   /* what the format can hold: BGR10A2's alpha has 2 bits */
+    for (int k = 0; k < 4; k++) {
+        float steps = f->mtl == BGR10A2 ? (k == 3 ? 3.f : 1023.f) : f->mtl == BGRA8 ? 255.f : 0;
+        float v = steps && want[k] > 1 ? 1 : steps && want[k] < 0 ? 0 : want[k];   /* unorm targets clamp, float ones do not */
+        q[k] = steps ? roundf(v * steps) / steps : v;
+    }
+    want = q;
+    if (cnear(px[y * W + x], want, f->tol)) return;
+    failures++;
+    if (cmiss++ < 6)
+        fprintf(stderr, "FAIL composite %s %s (%d,%d) = %.4f %.4f %.4f %.4f, want %.4f %.4f %.4f %.4f\n", f->name, what, x, y,
+                px[y * W + x][0], px[y * W + x][1], px[y * W + x][2], px[y * W + x][3], want[0], want[1], want[2], want[3]);
+}
+/* Core Animation's blend modes on premultiplied colors: (src factor, dst factor) as MTLBlendFactor, and the CPU's result */
+struct camode { const char *name; uint32_t sf, df; };
+static const struct camode CAMODE[5] = {
+    { "copy", 1, 0 },             /* One, Zero (blending off gives the same) */
+    { "source-over", 1, 5 },      /* One, OneMinusSourceAlpha */
+    { "plus", 1, 1 },             /* One, One (plusL: kCAFilterPlusL) */
+    { "multiply", 6, 5 },         /* DestinationColor, OneMinusSourceAlpha (opaque destination) */
+    { "screen", 1, 3 } };         /* One, OneMinusSourceColor */
+static float factor(uint32_t f, const float *s, const float *d, int k)
+{
+    switch (f) {
+    case 0: return 0;
+    case 1: return 1;
+    case 3: return 1 - s[k];
+    case 5: return 1 - s[3];
+    case 6: return d[k];
+    default: return NAN;
+    }
+}
+static void blend_cpu(const struct camode *m, const float *s, const float *d, float *o)
+{
+    for (int k = 0; k < 4; k++) o[k] = s[k] * factor(m->sf, s, d, k) + d[k] * factor(m->df, s, d, k);   /* unorm clamps in cpx */
+}
+static struct nvg_render_pipeline *ca_pipeline(const struct cfmt *f, const struct camode *m, struct build_ctx *bc)
+{
+    char why[200];
+    struct nvg_render_pipeline_desc pd = color_desc(f->mtl);
+    pd.color[0].blending = m->df != 0 || m->sf != 1;
+    pd.color[0].src_rgb = pd.color[0].src_alpha = m->sf;
+    pd.color[0].dst_rgb = pd.color[0].dst_alpha = m->df;
+    struct nvg_render_pipeline *p = NULL;
+    int r = nvg_render_pipeline_create(D, &pd, build, bc, &p, why, sizeof why);
+    if (r) fprintf(stderr, "  %s %s: %s\n", f->name, m->name, why);
+    CHECK(r == 0 && p);
+    return p;
+}
+static void tint(struct nvg_cmd *c, const float *rgba) { CHECK(nvg_render_set_bytes(c, NVG_RENDER_STAGE_FRAGMENT, 0, rgba, 16) == 0); }
+
+static void t_composite(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct vtx full[6];
+    rect(full, -1, -1, 1, 1, 0.5f, 1, 1, 1, 1);   /* white: the tint (setFragmentBytes) gives each draw its color */
+    struct nvg_buffer *vb = mkbuf(full, sizeof full);
+    static float px[W * H][4];
+    const float DST[4] = { 0.2f, 0.4f, 0.6f, 1 }, SRC[4] = { 0.5f, 0.25f, 0, 0.5f };   /* premultiplied */
+    for (int fi = 0; fi < 3; fi++) {
+        const struct cfmt *f = &CFMT[fi];
+        struct nvg_render_format rf;
+        CHECK(nvg_render_pixel_format(f->mtl, &rf) == 0 && rf.vk == (uint32_t)f->vk);
+        struct nvg_texture *rt = mk_tex(f->mtl, f->vk, 1, NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ);
+        struct build_ctx bc[5];
+        struct nvg_render_pipeline *pm[5];
+        for (int m = 0; m < 5; m++) { bc[m] = (struct build_ctx){ SH.color, 0, { 0 } }; pm[m] = ca_pipeline(f, &CAMODE[m], &bc[m]); }
+        if (!pm[0] || !pm[1] || !pm[2] || !pm[3] || !pm[4]) continue;
+        cmiss = 0;
+
+        /* load actions: Clear (stored), Load + source-over on the left half (scissor), DontCare + copy over everything */
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        const double clear[4] = { DST[0], DST[1], DST[2], DST[3] };
+        struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, clear);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_end(c);
+        pp = pass1(rt, NVG_LOAD_LOAD, NULL);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, pm[1]);
+        bind_common(c, vb, zero);
+        tint(c, SRC);
+        nvg_render_set_scissor(c, 0, 0, W / 2, H);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+        nvg_render_end(c);
+        run(c);
+        readback_rgba(rt, f, px);
+        float over[4]; blend_cpu(&CAMODE[1], SRC, DST, over);
+        cpx(f, px, 8, 8, over, "load+source-over"); cpx(f, px, 31, 60, over, "load+source-over");
+        cpx(f, px, 40, 8, DST, "load (outside the scissor)"); cpx(f, px, 63, 63, DST, "load (outside the scissor)");
+        c = nvg_cmd_create(D, Q);
+        pp = pass1(rt, NVG_LOAD_DONT_CARE, NULL);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, pm[0]);
+        bind_common(c, vb, zero);
+        const float GREEN_[4] = { 0, 1, 0, 1 };
+        tint(c, GREEN_);
+        CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+        nvg_render_end(c);
+        run(c);
+        readback_rgba(rt, f, px);
+        cpx(f, px, 0, 0, GREEN_, "dont-care+copy"); cpx(f, px, 63, 63, GREEN_, "dont-care+copy"); cpx(f, px, 32, 20, GREEN_, "dont-care+copy");
+
+        /* the blend modes, one per column of 12 pixels, over the cleared destination; scissor per draw */
+        c = nvg_cmd_create(D, Q);
+        pp = pass1(rt, NVG_LOAD_CLEAR, clear);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        bind_common(c, vb, zero);
+        tint(c, SRC);
+        for (int m = 0; m < 5; m++) {
+            nvg_render_set_pipeline(c, pm[m]);
+            nvg_render_set_scissor(c, (uint32_t)(12 * m), 0, 12, H);
+            CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+        }
+        nvg_render_end(c);
+        run(c);
+        readback_rgba(rt, f, px);
+        for (int m = 0; m < 5; m++) {
+            float want[4]; blend_cpu(&CAMODE[m], SRC, DST, want);
+            cpx(f, px, 12 * m + 6, 32, want, CAMODE[m].name);
+        }
+        cpx(f, px, 62, 32, DST, "outside every scissor");
+
+        /* viewport and scissor per draw, a tint per draw: 64 cells of 8x8 (scissor) and the same cells again through the
+         * viewport with a half-size quad, so each cell's inner 4x4 takes the second color */
+        c = nvg_cmd_create(D, Q);
+        pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_pipeline(c, pm[0]);
+        bind_common(c, vb, zero);
+        float cell[64][4], inner[64][4];
+        for (int i = 0; i < 64; i++) {
+            cell[i][0] = (float)(i % 8) / 7; cell[i][1] = (float)(i / 8) / 7; cell[i][2] = 0.5f; cell[i][3] = 1;
+            inner[i][0] = 1 - cell[i][0]; inner[i][1] = 1 - cell[i][1]; inner[i][2] = 1; inner[i][3] = 1;
+            nvg_render_set_scissor(c, (uint32_t)(i % 8) * 8, (uint32_t)(i / 8) * 8, 8, 8);
+            tint(c, cell[i]);
+            CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+        }
+        nvg_render_set_scissor(c, 0, 0, W, H);
+        struct vtx halfq[6];
+        rect(halfq, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f, 1, 1, 1, 1);
+        struct nvg_buffer *hb = mkbuf(halfq, sizeof halfq);
+        nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, hb, 0);
+        for (int i = 0; i < 64; i++) {
+            nvg_render_set_viewport(c, (i % 8) * 8, (i / 8) * 8, 8, 8, 0, 1);
+            tint(c, inner[i]);
+            CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+        }
+        nvg_render_end(c);
+        run(c);
+        readback_rgba(rt, f, px);
+        for (int i = 0; i < 64; i++) {
+            int x0 = (i % 8) * 8, y0 = (i / 8) * 8;   /* Metal's viewport and scissor origin: the top left */
+            cpx(f, px, x0, y0, cell[i], "scissor cell"); cpx(f, px, x0 + 7, y0 + 7, cell[i], "scissor cell");
+            cpx(f, px, x0 + 3, y0 + 3, inner[i], "viewport cell"); cpx(f, px, x0 + 4, y0 + 4, inner[i], "viewport cell");
+        }
+
+        /* many small draws in one pass: 1024 quads of 2x2 pixels, each with its own tint, two pipelines alternating */
+        c = nvg_cmd_create(D, Q);
+        pp = pass1(rt, NVG_LOAD_DONT_CARE, NULL);
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        bind_common(c, vb, zero);
+        for (int i = 0; i < 1024; i++) {
+            nvg_render_set_pipeline(c, pm[i & 1]);   /* copy, source-over with alpha 1: the same result */
+            nvg_render_set_scissor(c, (uint32_t)(i % 32) * 2, (uint32_t)(i / 32) * 2, 2, 2);
+            const float t4[4] = { (float)(i % 32) / 31, (float)(i / 32) / 31, (float)(i & 7) / 7, 1 };
+            tint(c, t4);
+            CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+        }
+        nvg_render_end(c);
+        struct nvg_render_stats st = nvg_render_stats(c);
+        CHECK(st.draws == 1024);
+        run(c);
+        readback_rgba(rt, f, px);
+        unsigned bad = 0;
+        for (int i = 0; i < 1024; i++) {
+            const float t4[4] = { (float)(i % 32) / 31, (float)(i / 32) / 31, (float)(i & 7) / 7, 1 };
+            for (int k = 0; k < 4; k++) {
+                int x = (i % 32) * 2 + (k & 1), y = (i / 32) * 2 + (k >> 1);
+                if (!cnear(px[y * W + x], t4, f->tol)) bad++;
+            }
+        }
+        checks++;
+        if (bad) { failures++; fprintf(stderr, "FAIL composite %s many draws: %u of 4096 pixels wrong\n", f->name, bad); }
+        printf("test_render: composite %s: load/clear/dont-care, %d blend modes, scissor/viewport per draw, 1024 draws: %s\n",
+               f->name, 5, cmiss || bad ? "FAIL" : "ok");
+        nvg_buffer_destroy(D, hb);
+        for (int m = 0; m < 5; m++) nvg_render_pipeline_destroy(D, pm[m]);
+    }
+    nvg_buffer_destroy(D, vb);
+}
+
+
+/* ---- 14. CPU cost per draw (WindowServer: hundreds of draws a frame at 60-120 Hz) ------------------------------------ */
+static double now_ns(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e9 + t.tv_nsec; }
+/* ns per draw of encoding n draws as Core Animation does: a pipeline of three per draw, setVertexBytes (64 B of
+ * transform), setFragmentBytes (16 B), a scissor, with or without a texture bound; the best of reps runs */
+static double bench_draws(struct nvg_buffer *zero, int n, int reps, int with_texture, struct nvg_render_stats *stats)
+{
+    char why[200];
+    struct nvg_texture *rt = mk_tex(BGRA8, VK_FORMAT_B8G8R8A8_UNORM, 1, NVG_TEX_USAGE_RENDER_TARGET);
+    struct nvg_texture *src = mk_tex(BGRA8, VK_FORMAT_B8G8R8A8_UNORM, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET);
+    VkSamplerCreateInfo si = { VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, NULL, 0, VK_FILTER_LINEAR, VK_FILTER_LINEAR,
+                               VK_SAMPLER_MIPMAP_MODE_NEAREST, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                               VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, 0, VK_FALSE, 1, VK_FALSE, VK_COMPARE_OP_NEVER, 0, 0,
+                               VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK, VK_FALSE };
+    VkSampler smp;
+    CHECK(DF(CreateSampler)(nvg_device_vk(D), &si, NULL, &smp) == VK_SUCCESS);
+    struct build_ctx bc[3] = { { SH.color, 0, { 0 } }, { SH.color, 0, { 0 } }, { SH.color, 0, { 0 } } };   /* the texture is bound, not sampled */
+    struct nvg_render_pipeline *p[3];
+    for (int m = 0; m < 3; m++) {
+        struct nvg_render_pipeline_desc pd = color_desc(BGRA8);
+        pd.color[0].blending = m > 0; pd.color[0].dst_rgb = pd.color[0].dst_alpha = m == 1 ? 5 : 1;
+        CHECK(nvg_render_pipeline_create(D, &pd, build, &bc[m], &p[m], why, sizeof why) == 0);
+    }
+    struct vtx q[6];
+    rect(q, -1, -1, 1, 1, 0.5f, 1, 1, 1, 1);
+    struct nvg_buffer *vb = mkbuf(q, sizeof q);
+    float xf[16] = { 1 };
+    const float t4[4] = { 1, 1, 1, 1 };
+    double best = INFINITY;
+    for (int r = 0; r < reps; r++) {
+        struct nvg_cmd *c = nvg_cmd_create(D, Q);
+        struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+        double t0 = now_ns();
+        CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+        nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 0, vb, 0);
+        nvg_render_set_buffer(c, NVG_RENDER_STAGE_VERTEX, 1, zero, 0);
+        for (int i = 0; i < n; i++) {
+            nvg_render_set_pipeline(c, p[i % 3]);
+            nvg_render_set_bytes(c, NVG_RENDER_STAGE_VERTEX, 2, xf, sizeof xf);
+            nvg_render_set_bytes(c, NVG_RENDER_STAGE_FRAGMENT, 0, t4, sizeof t4);
+            nvg_render_set_scissor(c, (uint32_t)(i % 8) * 8, (uint32_t)(i / 8 % 8) * 8, 8, 8);
+            if (with_texture) bind_tex(c, src, smp);
+            nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0);
+        }
+        nvg_render_end(c);
+        double dt = (now_ns() - t0) / n;
+        if (stats) *stats = nvg_render_stats(c);
+        if (dt < best) best = dt;
+        run(c);
+    }
+    nvg_buffer_destroy(D, vb);
+    for (int m = 0; m < 3; m++) nvg_render_pipeline_destroy(D, p[m]);
+    DF(DeviceWaitIdle)(nvg_device_vk(D));
+    DF(DestroySampler)(nvg_device_vk(D), smp, NULL);
+    return best;
+}
+static void t_bench(struct nvg_buffer *zero, int reps)
+{
+    struct nvg_render_stats st;
+    double plain = bench_draws(zero, 2000, reps, 0, NULL);
+    double tex = bench_draws(zero, 2000, reps, 1, &st);
+    printf("test_render: encode cost per draw (2000 draws, pipeline + setVertexBytes + setFragmentBytes + scissor): "
+           "%.0f ns, with a texture bound %.0f ns (sets %llu, reused %llu, binds skipped %llu)\n", plain, tex,
+           (unsigned long long)st.sets, (unsigned long long)st.sets_reused, (unsigned long long)st.binds_skipped);
+}
+
 int main(void)
 {
     char why[256];
@@ -1074,10 +1380,17 @@ int main(void)
     t_features(zero);
     t_refusals(zero);
     t_many(zero);
+    t_composite(zero);
+#ifdef NVG_RENDER_BENCH
+    t_bench(zero, 7);
+#else
+    t_bench(zero, 1);   /* under the sanitizers: that it runs clean; the numbers come from bench_render.sh */
+#endif
 
     CHECK(hookst.ends > 0);   /* the render encoder told the argument hooks it ended */
     nvg_buffer_destroy(D, zero);
     nvg_buffer_destroy(D, RB);
+    if (RB8) nvg_buffer_destroy(D, RB8);
     nvg_cq_destroy(Q);
     DF(DeviceWaitIdle)(nvg_device_vk(D));
     nvg_device_collect(D);

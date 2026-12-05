@@ -449,6 +449,8 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
     NVGMTLCommandBuffer *_cb;
     struct nvg_cmd *_c;
     NSString *_label;
+    id _pipeline;   /* the bound pipeline, held so that setting it again costs nothing (Core Animation does per draw) */
+    id _dss;        /* the bound depth-stencil state, likewise */
 }
 @synthesize label = _label;
 - (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb
@@ -469,6 +471,8 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
 /* -- state -- */
 - (void)setRenderPipelineState:(id<MTLRenderPipelineState>)state
 {
+    if (state && state == _pipeline) return;   /* the pipeline is held, so the same pointer is the same pipeline */
+    _pipeline = state;
     [_cb keep:state];
     nvg_render_set_pipeline(_c, state ? ((NVGMTLRenderPipelineState *)state).core : NULL);
     NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_VERTEX, state);
@@ -476,6 +480,8 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
 }
 - (void)setDepthStencilState:(id<MTLDepthStencilState>)state
 {
+    if (state && state == _dss) return;
+    _dss = state;
     [_cb keep:state];
     nvg_render_set_depth_stencil(_c, state ? [(NVGMTLDepthStencilState *)state desc] : NULL);
 }
