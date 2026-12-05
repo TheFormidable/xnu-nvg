@@ -79,6 +79,15 @@ void nvg_s3_state_compute(uint8_t st[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y,
     wr32(st + NVG_S3_STATE_LOCAL, x); wr32(st + NVG_S3_STATE_LOCAL + 4, y); wr32(st + NVG_S3_STATE_LOCAL + 8, z);
 }
 
+void nvg_s3_state_compute_table(uint8_t st[NVG_S3_STATE_SIZE], uint32_t x, uint32_t y, uint32_t z, uint32_t tg, int reads_table) {
+    /* pb40c: the driver's nvgl / nvgls / donor exports of the table layout, hash and tail words zeroed (nvg_s3_blob.h) */
+    nvg_s3_state_compute(st, x, y, z);
+    wr32(st + 0x34, 0); wr32(st + 0x50, 0x100);
+    if (reads_table) { wr32(st + 0x30, 1); wr32(st + 0x64, 2); wr32(st + 0x68, 3); wr32(st + 0x2dc, 5); }
+    wr32(st + NVG_S3_STATE_THREADGROUP, tg);
+    if (tg) { wr32(st + 0x54, 0x1000000); wr32(st + 0x58, 0x100); }
+}
+
 void nvg_s3_state_graphics(uint8_t st[NVG_S3_STATE_SIZE]) {
     /* pb12's vertex and fragment exports: the compute state with 0x34 and the launch words (0x38-0x44) zero */
     nvg_s3_state_compute(st, 0, 0, 0);
