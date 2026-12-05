@@ -219,6 +219,9 @@ struct Ctx {
   // entry 64+n (0 selects 1), exactly as its SPIR-V translator writes it (n7g: textureRead, sampleTexel). The table then
   // covers entry 64+n: tableN entries.
   bool texHeap = false; unsigned tableN = kTableEntries;
+  // --heap-index raw (NVG Binding ABI v2, NVGMetal): a heap index is used as read, 0 being "no resource" that the heap
+  // never writes (a handle 0 is the application's error, as in Metal). Default: MetalTest's form, where 0 selects 1.
+  bool heapRaw = false;
   // binding of constexpr sampler k: 176+k in NVMTL; MetalTest's translator puts them elsewhere (n7g: 160 in a shader
   // without sampler arguments), so build_payload.py passes the binding its SPIR-V declares (--static-sampler-base)
   unsigned staticSmpBase = kStaticSmpBase;
@@ -385,7 +388,7 @@ struct Ctx {
     IRBuilder<>::InsertPointGuard guard(B); B.SetInsertPoint(&entry->getEntryBlock(), entry->getEntryBlock().getFirstInsertionPt());
     Value *w = B.CreateTrunc(ldc(B.getInt64Ty(), chain(table, B.getInt64Ty(), B.getInt32(64 + t.slot))), i32());
     Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
-    idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
+    if (!heapRaw) idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
     return heapH[t.slot] = heapAt(g, idx);
   }
   // a handle an argument buffer holds (TexInfo::dyn), at the current insertion point: the low word of the 64-bit
@@ -404,7 +407,7 @@ struct Ctx {
       return heapAt(smpHeap, B.CreateAnd(w, B.getInt32(0x7ff)));
     }
     Value *idx = B.CreateAnd(w, B.getInt32(0x1ffff));
-    idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
+    if (!heapRaw) idx = B.CreateSelect(B.CreateICmpEQ(idx, B.getInt32(0)), B.getInt32(1), idx);
     return heapAt(heapGlobal(t), idx);
   }
   Value *tableEntry(unsigned n, Type *ptrTy) {
@@ -2313,7 +2316,7 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
 static int run(int argc, const char *const *argv, Io *io) {
   std::unique_ptr<LLVMContext> ownC = std::make_unique<LLVMContext>();
   bool linkAuto = false;
-  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
+  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false, heapRaw = false; int setOverride = -1; unsigned staticSmpBase = kStaticSmpBase;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
   std::map<std::string, std::string> opt;
   Ctx *Xp = nullptr;
@@ -2346,6 +2349,11 @@ static int run(int argc, const char *const *argv, Io *io) {
       else if (a == "--buffers") { std::string v = next(); if (v != "ssbo" && v != "table") fail("stage", "--buffers ssbo|table"); buffersArg = v; }
       else if (a == "--ssbo") ssboArg = next();
       else if (a == "--tex-heap") texHeap = true;
+      else if (a == "--heap-index") {
+        std::string v = next();
+        if (v != "raw" && v != "metaltest") fail("stage", "--heap-index raw|metaltest");
+        heapRaw = v == "raw";
+      }
       else if (a == "--static-sampler-base") staticSmpBase = std::stoul(next());
       else if (a == "--visible") visibleArg = next();
       else in = a;
@@ -2357,7 +2365,7 @@ static int run(int argc, const char *const *argv, Io *io) {
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
                                   "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx|name=value,.. (a vector: idx=x:y:z:w)] [--link key=loc,..] [--link-auto] [--set s] [--classify] [--fc-default] [--amplification n] [--output-mask m] "
-                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--static-sampler-base b] [--visible f,..] "
+                                  "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--heap-index raw|metaltest] [--static-sampler-base b] [--visible f,..] "
                                   "[--glvc out.glvc --templates dir --dp-templates dir [--opt n] [--tess spacing,order]]");
     LLVMContext &C = *ownC;
     std::unique_ptr<Module> Mp = loadModule(in, entryName, C, io);
@@ -2405,7 +2413,7 @@ static int run(int argc, const char *const *argv, Io *io) {
     auto *air = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue());
     MDNode *outs = X.stage == "kernel" ? nullptr : cast<MDNode>(desc->getOperand(1));
     auto *ins = cast<MDNode>(desc->getOperand(2));
-    X.texHeap = texHeap; X.staticSmpBase = staticSmpBase;
+    X.texHeap = texHeap; X.heapRaw = heapRaw; X.staticSmpBase = staticSmpBase;
     if (texHeap)  // the address table must cover entry 64+n of every sampled texture
       for (const MDOperand &op : ins->operands()) {
         auto *n = cast<MDNode>(op);
