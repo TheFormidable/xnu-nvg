@@ -22,6 +22,7 @@ vi=(); [[ -n "${VULKAN_INCLUDE:-}" ]] && vi=(-I"$VULKAN_INCLUDE")
 san=(-fsanitize=address,undefined); [[ $(uname -s) == Darwin ]] && san=()
 "${cc[@]}" -std=c11 -O1 -g -Wall -Wextra -Werror -Wpedantic -Wno-missing-field-initializers "${san[@]}" "${vi[@]}" -I. nvg_s3_keycache.c nvg_s3_keys.c nvg_s3_blob.c test_s3_keycache.c -o "$kc"
 "$kc" "$kc.d"
+if command -v spirv-val >/dev/null; then for f in "$kc.d"/salted-*.spv; do spirv-val --target-env vulkan1.3 "$f"; done; echo "SALTED DONORS spirv-val PASS"; fi
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic "${vi[@]}" -I. -c nvg_s3_pipeline.c -o "$kc.d/p.o" && echo "S3 PIPELINE compiles"
 # the S3 state words that follow what a pipeline uses, against the 45 driver exports of NVGMetal's layouts (pb41, pb42),
 # and the memory-class scan of an NVuc's code (nvg_s3_opclass.h)

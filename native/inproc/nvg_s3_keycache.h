@@ -67,6 +67,11 @@ void nvg_s3_layout_id(uint32_t set_count, const VkDescriptorSetLayoutCreateInfo 
 /* The twin id of a fragment twin spec: inputs sorted by location, unused slots and padding ignored. */
 void nvg_s3_twin_id(const struct nvg_s3_twin_spec *twin, struct nvg_s3_id *out);
 
+/* The id of a pipeline's binaries (its blobs, NVuc and state, in stage order) on top of base (the twin id, or NULL):
+ * the cache's twin field for every kind since nvgm-c3, so that distinct binaries never share donated keys. */
+void nvg_s3_binary_id(const struct nvg_s3_id *base, unsigned n, const uint8_t *const *blobs, const size_t *sizes,
+                      struct nvg_s3_id *out);
+
 void nvg_s3_kc_init(struct nvg_s3_kc *kc, const struct nvg_s3_device_id *dev);
 void nvg_s3_kc_free(struct nvg_s3_kc *kc);
 struct nvg_s3_kc_entry *nvg_s3_kc_find(struct nvg_s3_kc *kc, int kind, const struct nvg_s3_id *layout,
