@@ -32,7 +32,9 @@ static void nvga_layout_evaluate(nvga_layout_result *r)
     static const nvga_layout_row rows[] = { NVGA_IOFAM_LAYOUT_ROWS(NVGA_ROW) };
 #undef NVGA_ROW
     const unsigned n_rows = sizeof rows / sizeof rows[0];
-    NvLayoutSeen seen[sizeof rows / sizeof rows[0]];
+    // Static, not on the stack (27 rows and 18 vtables were 1 KiB of probe's frame): only the caller that won
+    // g_layout.word runs this, once per boot.
+    static NvLayoutSeen seen[sizeof rows / sizeof rows[0]];
     for (unsigned i = 0; i < n_rows; i++) {
         seen[i].present = false;
         seen[i].size = 0;
@@ -49,9 +51,9 @@ static void nvga_layout_evaluate(nvga_layout_result *r)
         }
     }
 #define NVGA_VT(c, sym, n) { #c, nvga_layout_vt_##c + 2, n },
-    const NvLayoutVt all[] = { NVGA_IOFAM_LAYOUT_VTABLES(NVGA_VT) };
+    static const NvLayoutVt all[] = { NVGA_IOFAM_LAYOUT_VTABLES(NVGA_VT) };
 #undef NVGA_VT
-    char build[32];
+    static char build[32];
     size_t len = sizeof build - 1;
     build[0] = 0;
     if (sysctlbyname("kern.osversion", build, &len, nullptr, 0) != 0)
