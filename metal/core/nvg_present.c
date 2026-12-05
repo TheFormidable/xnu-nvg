@@ -63,6 +63,13 @@ static void say_once(struct present_dev *pd, uint32_t kind, const char *fmt, ...
     pd->k.log(pd->k.ctx, t);
 }
 
+static int commit_hook(struct nvg_cmd *c)
+{
+    if (nvg_present_commit(c) >= 0) return 0;
+    nvg_cmd_fail(c, -1, "presentation: no memory for the IOSurface write holds");
+    return -1;
+}
+
 int nvg_present_attach(struct nvg_device *d, const struct nvg_present_kernel *k)
 {
     struct present_dev *pd = pd_of(d, 1);
@@ -72,6 +79,7 @@ int nvg_present_attach(struct nvg_device *d, const struct nvg_present_kernel *k)
     if (pd->attached && memcmp(&pd->k, k, sizeof *k)) rc = -1;
     else { pd->k = *k; pd->attached = 1; }
     pthread_mutex_unlock(&pd->mu);
+    if (!rc) nvg_dev_commit_hook(d, NVG_EXT_PRESENT, commit_hook);   /* every command buffer may write an IOSurface */
     return rc;
 }
 
@@ -322,7 +330,7 @@ static void release_holds(void *ctx, struct nvg_cb *cb)
     pd_unref(pd);
 }
 
-/* every IOSurface plane the command buffer's own tracker saw, once per (surface, plane) with the plane's block */
+/* every IOSurface plane the command buffer wrote (its own tracker says), once per (surface, plane) with its block */
 static int collect(struct present_dev *pd, struct nvg_hz *local, nvmtl_fence_hold **recs, size_t *nrecs, struct held **out,
                    uint32_t **blocks, size_t *n)
 {
@@ -330,8 +338,7 @@ static int collect(struct present_dev *pd, struct nvg_hz *local, nvmtl_fence_hol
     *out = NULL; *blocks = NULL; *n = 0; *recs = NULL; *nrecs = 0;
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
-        uint32_t mips = 0, layers = 0;
-        if (nvg_hz_shape(local, st->tex->rid, &mips, &layers)) continue;   /* not used by this command buffer */
+        if (nvg_hz_written(local, st->tex->rid) != 1) continue;   /* not written by this command buffer */
         /* the fork's record of one command buffer's surfaces (16 a record): a 17th surface starts another record */
         size_t r = 0;
         for (; r < *nrecs; r++) {
