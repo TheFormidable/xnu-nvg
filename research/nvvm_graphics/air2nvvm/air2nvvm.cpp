@@ -2672,7 +2672,10 @@ static int run(int argc, const char *const *argv, Io *io) {
         Value *s = B.CreateShuffleVector(x, m);
         return et->isIntegerTy(32) ? s : B.CreateZExtOrTrunc(s, ty);
       };
-      if (kind == "air.buffer" || kind == "air.indirect_buffer" || kind == "air.visible_function_table") {
+      // a [[threadgroup(n)]] argument: Apple's compiler writes it as an air.buffer in address space 3 (maxthreads.air,
+      // metal 32023.883); air.threadgroup is the older form
+      bool tgArg = kind == "air.threadgroup" || (kind == "air.buffer" && ty->isPointerTy() && cast<PointerType>(ty)->getAddressSpace() == 3);
+      if (!tgArg && (kind == "air.buffer" || kind == "air.indirect_buffer" || kind == "air.visible_function_table")) {
         int loc = after(n, "air.location_index");
         if (loc < 0) fail("metadata", "buffer without location_index");
         if (!ty->isPointerTy()) fail("resource", "a buffer argument passed by value");
@@ -2689,7 +2692,7 @@ static int run(int argc, const char *const *argv, Io *io) {
         TexInfo s; s.slot = after(n, "air.location_index"); s.dim = "sampler";
         s.handleGlobal = X.handleGlobal(X.smpG, "sampler", s.slot, nullptr);
         X.resById[nextId] = s; v = X.placeholderFor(nextId++, ty);
-      } else if (kind == "air.threadgroup") {
+      } else if (tgArg) {
         int loc = after(n, "air.location_index");
         unsigned bytes = X.tgLen.count(loc) ? X.tgLen[loc] : 0;
         if (!bytes) {
@@ -3254,8 +3257,8 @@ static int run(int argc, const char *const *argv, Io *io) {
     for (const Res &r : X.res) if (r.kind == "shared" && !StringRef(r.glob).starts_with("nvmtl.tg.")) ownShared += r.bytes;
     int64_t maxTotalThreads = 0;
     for (unsigned i = 3; i < desc->getNumOperands(); ++i)
-      if (auto *pn = dyn_cast_or_null<MDNode>(desc->getOperand(i)); pn && has(pn, "air.max_total_threads_per_threadgroup"))
-        maxTotalThreads = after(pn, "air.max_total_threads_per_threadgroup", 0);
+      if (auto *pn = dyn_cast_or_null<MDNode>(desc->getOperand(i)); pn && has(pn, "air.max_work_group_size"))   // maxthreads.air
+        maxTotalThreads = after(pn, "air.max_work_group_size", 0);
     // ---- reflection ----
     std::string j;
     raw_string_ostream js(j);
