@@ -203,6 +203,10 @@ void nvg_cb_kernel_ns(struct nvg_cb *cb, uint64_t *start, uint64_t *end);
 int nvg_cb_enqueue(struct nvg_cb *cb);
 int nvg_cb_commit(struct nvg_cb *cb);
 void nvg_cb_wait_scheduled(struct nvg_cb *cb);
+/* commitAndWaitUntilSubmitted: returns once the submit thread has the command buffer, so its place in the device's
+ * queue is fixed; it does not wait for its event waits (a held command buffer counts as submitted, as in Metal, where
+ * the kernel holds it). Only after nvg_cb_commit. */
+void nvg_cb_wait_submitted(struct nvg_cb *cb);
 /* returns after the completed handlers ran (inside one of them, as soon as the status is final); the scheduled handlers
  * of a submission all run before any of its command buffers completes */
 void nvg_cb_wait_completed(struct nvg_cb *cb);

@@ -2,10 +2,15 @@
 /* NVGMetal frontal, package "sincronización": fences, events and shared events, GPU and kernel times, sampleTimestamps
  * and the timestamp counter set. The work is nvg-core's (metal/core/nvg_sync.h, nvg_queue.h); this file translates
  * Metal's objects and calls. What NVGMetal cannot honour fails visibly:
- *  - newSharedEventHandle / newSharedEventWithHandle: return nil with the reason logged. nvg-core exports and imports
- *    the event's payload (OPAQUE_FD), but an MTLSharedEventHandle is Apple's class with a private encoding (a Mach
- *    port, sent over XPC) and the fd must travel between processes through the kernel (metal/docs/04 §4.5): both are
- *    open, so no handle is made up.
+ *  - shared events are Apple's (_MTLSharedEvent, an IOSurfaceSharedEvent: a kernel object of IOSurfaceRoot, not of the
+ *    GPU), made by Metal.framework's own newSharedEvent / newSharedEventWithHandle: / newSharedEventWithMachPort:, so
+ *    handles, Mach ports, listeners and the CPU side work between processes as on any Mac. This is what CoreAnimation
+ *    and WindowServer exchange: a drawable's IOSurface carries such events (IOSurfaceAppendTransaction), and SkyLight
+ *    waits on and signals them on the compositor's command buffers (D6 census, metal/core/README-sync.md).
+ *    encodeSignalEvent / encodeWaitForEvent on one of them are bridged through the host, never assumed: the signal
+ *    is a timeline of NVGMetal's own whose completion the queue's watcher turns into setSignaledValue:; the wait is a
+ *    timeline the command buffer waits for (held without stopping other queues), which the event's listener signals
+ *    once the value is reached. MTLEvent (newEvent) stays a GPU-only timeline.
  *  - counters: only the "timestamp" set, at dispatch, blit and draw boundaries (stage boundaries would come with the
  *    pass descriptors' sample buffer attachments, which the render pass refuses).
  *  - render encoder fences and counter samples (package Angry Birds): the draws before them end their segment
@@ -18,6 +23,12 @@
 #include "nvg_sync.h"
 #import "NVGMTLRender.h"
 #include "nvg_render.h"
+
+/* Metal.framework implements these in MTLIOAccelDevice's superclass (_MTLDevice): declared for [super ...] */
+@interface MTLIOAccelDevice (NVGAppleSharedEvents)
+- (id<MTLSharedEvent>)newSharedEvent;
+- (id<MTLSharedEvent>)newSharedEventWithHandle:(MTLSharedEventHandle *)handle;
+@end
 
 /* ==== fences ======================================================================================================== */
 @interface NVGMTLFence ()
@@ -86,65 +97,75 @@ static void fence_update(NVGMTLCommandBuffer *cb, id<MTLFence> fence, VkPipeline
 - (id<MTLDevice>)device { return _device; }
 @end
 
-/* one notifyListener: request, until it runs */
-@interface NVGMTLEventNote : NSObject
+/* ==== Apple's shared events: the bridge through the host =========================================================== */
+static BOOL apple_shared(id<MTLEvent> ev)
+{
+    return ev && ![(id)ev isKindOfClass:[NVGMTLEvent class]] && [(id)ev conformsToProtocol:@protocol(MTLSharedEvent)];
+}
+static MTLSharedEventListener *bridge_listener(void)
+{
+    static MTLSharedEventListener *l; static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        l = [[MTLSharedEventListener alloc] initWithDispatchQueue:dispatch_queue_create("nvgmetal.shared-event-bridge", NULL)];
+    });
+    return l;
+}
+
+/* one bridged signal: the Apple event and its value, until the command buffer's work before it completes */
+@interface NVGMTLBridgeSignal : NSObject
 @property (nonatomic, strong) id<MTLSharedEvent> event;
-@property (nonatomic, strong) MTLSharedEventListener *listener;
-@property (nonatomic, copy) MTLSharedEventNotificationBlock block;
+@property (nonatomic) uint64_t value;
 @end
-@implementation NVGMTLEventNote
+@implementation NVGMTLBridgeSignal
 @end
-
-static void note_fire(void *ctx, int status)
+static void bridge_fire(void *ctx, int status)
 {
-    NVGMTLEventNote *n = (__bridge_transfer NVGMTLEventNote *)ctx;
-    if (status) return;                  /* device lost or gone first: Metal never runs it, nor does NVGMetal */
-    id<MTLSharedEvent> ev = n.event;
-    MTLSharedEventNotificationBlock block = n.block;
-    dispatch_queue_t q = n.listener.dispatchQueue ?: dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0);
-    dispatch_async(q, ^{ block(ev, ev.signaledValue); });
-}
-
-@interface NVGMTLSharedEvent : NVGMTLEvent <MTLSharedEvent>
-@end
-@implementation NVGMTLSharedEvent
-- (uint64_t)signaledValue
-{
-    VkResult r = VK_SUCCESS;
-    uint64_t v = nvg_event_value(self.core, &r);
-    if (r != VK_SUCCESS) NVGMTLLog("signaledValue: the driver reported %d", r);
-    return v;
-}
-- (void)setSignaledValue:(uint64_t)value
-{
-    int r = nvg_event_set_value(self.core, value);
-    if (r < 0) NVGMTLLog("setSignaledValue %llu: the driver reported %d", (unsigned long long)value, r);
-}
-- (BOOL)waitUntilSignaledValue:(uint64_t)value timeoutMS:(uint64_t)ms
-{
-    uint64_t ns = ms > UINT64_MAX / 1000000ull ? UINT64_MAX : ms * 1000000ull;
-    int r = nvg_event_wait(self.core, value, ns);
-    if (r < 0) NVGMTLLog("waitUntilSignaledValue %llu: the driver reported %d", (unsigned long long)value, r);
-    return r == 0;
-}
-- (void)notifyListener:(MTLSharedEventListener *)listener atValue:(uint64_t)value block:(MTLSharedEventNotificationBlock)block
-{
-    if (!block) return;
-    NVGMTLEventNote *n = [NVGMTLEventNote new];
-    n.event = self; n.listener = listener; n.block = block;
-    void *ctx = (__bridge_retained void *)n;
-    if (nvg_event_notify(self.core, value, note_fire, ctx)) {
-        (void)(__bridge_transfer NVGMTLEventNote *)ctx;
-        NVGMTLLog("notifyListener at %llu: not registered (no memory or the queue's watcher is missing)", (unsigned long long)value);
+    NVGMTLBridgeSignal *b = (__bridge_transfer NVGMTLBridgeSignal *)ctx;
+    if (status) {   /* the device was lost or destroyed before the work ran: the value is not signaled (as in Metal) */
+        NVGMTLLog("encodeSignalEvent %llu on a shared event: not signaled, the work before it never completed",
+                  (unsigned long long)b.value);
+        return;
     }
+    b.event.signaledValue = b.value;
 }
-- (MTLSharedEventHandle *)newSharedEventHandle
+static void bridge_signal(NVGMTLCommandBuffer *cb, id<MTLSharedEvent> ev, uint64_t value)
 {
-    NVGMTLLog("newSharedEventHandle: not offered yet (the payload exports as an fd, %s; Apple's handle encoding and "
-              "the kernel's transfer between processes are open)", nvg_event_exportable(self.core) ? "exportable" : "not exportable");
-    return nil;
+    char why[160];
+    struct nvg_event *t = nvg_event_create(cb.nvgDevice.core, 0, why, sizeof why);
+    if (!t) {
+        [cb failEncoding:NVGMTLError(MTLCommandBufferErrorInternal, @"encodeSignalEvent on a shared event: %s", why)];
+        return;
+    }
+    if (nvg_cmd_signal_event(cb.cmd, t, 1)) { nvg_event_release(t); return; }   /* failure recorded in the buffer */
+    NVGMTLBridgeSignal *b = [NVGMTLBridgeSignal new];
+    b.event = ev; b.value = value;
+    void *ctx = (__bridge_retained void *)b;
+    if (nvg_event_notify(t, 1, bridge_fire, ctx)) {
+        (void)(__bridge_transfer NVGMTLBridgeSignal *)ctx;
+        [cb failEncoding:NVGMTLError(MTLCommandBufferErrorInternal, @"encodeSignalEvent on a shared event: the queue's "
+                                                                     @"watcher did not take the notification")];
+    }
+    nvg_event_release(t);                        /* the command buffer and the notification keep their references */
 }
-@end
+static void bridge_wait(NVGMTLCommandBuffer *cb, id<MTLSharedEvent> ev, uint64_t value)
+{
+    if (ev.signaledValue >= value) return;       /* already there: nothing to wait for */
+    NVGMTLDevice *dev = cb.nvgDevice;
+    char why[160];
+    struct nvg_event *w = nvg_event_create(dev.core, 0, why, sizeof why);
+    if (!w) {
+        [cb failEncoding:NVGMTLError(MTLCommandBufferErrorInternal, @"encodeWaitForEvent on a shared event: %s", why)];
+        return;
+    }
+    if (nvg_cmd_wait_event(cb.cmd, w, 1)) { nvg_event_release(w); return; }
+    /* the listener releases the wait; it keeps the device (and so the timeline) alive until the value comes */
+    [ev notifyListener:bridge_listener() atValue:value block:^(id<MTLSharedEvent> e, uint64_t v) {
+        (void)e; (void)v; (void)dev;
+        int r = nvg_event_set_value(w, 1);
+        if (r < 0) NVGMTLLog("encodeWaitForEvent on a shared event: releasing the wait failed (%d)", r);
+        nvg_event_release(w);
+    }];
+}
 
 /* ==== counters: the "timestamp" set ================================================================================== */
 @interface NVGMTLCounter : NSObject <MTLCounter>
@@ -217,18 +238,20 @@ static struct nvg_counter_buffer *sample_core(NVGMTLCommandBuffer *cb, id<MTLCou
     if (!e) { NVGMTLLog("newEvent: %s", why); return nil; }
     return [[NVGMTLEvent alloc] initWithDevice:self event:e];
 }
+/* Apple's shared events (see the top of this file): Metal.framework's implementation, which does not touch the
+ * accelerator. Spelled out so that the choice is explicit and a missing implementation is logged, never guessed. */
 - (id<MTLSharedEvent>)newSharedEvent
 {
-    char why[160];
-    struct nvg_event *e = nvg_event_create(self.core, NVG_EVENT_SHARED, why, sizeof why);
-    if (!e) { NVGMTLLog("newSharedEvent: %s", why); return nil; }
-    return [[NVGMTLSharedEvent alloc] initWithDevice:self event:e];
+    if (![MTLIOAccelDevice instancesRespondToSelector:_cmd]) { NVGMTLLog("newSharedEvent: Metal.framework has none"); return nil; }
+    return [super newSharedEvent];
 }
 - (id<MTLSharedEvent>)newSharedEventWithHandle:(MTLSharedEventHandle *)handle
 {
-    NVGMTLLog("newSharedEventWithHandle (%s): not offered yet (Apple's handle encoding and the kernel's transfer between "
-              "processes are open)", handle.label.UTF8String ?: "no label");
-    return nil;
+    if (![MTLIOAccelDevice instancesRespondToSelector:_cmd]) {
+        NVGMTLLog("newSharedEventWithHandle: Metal.framework has none");
+        return nil;
+    }
+    return [super newSharedEventWithHandle:handle];
 }
 - (BOOL)nvgTimestamps
 {
@@ -381,17 +404,28 @@ static struct nvg_event *event_core(NVGMTLCommandBuffer *cb, id<MTLEvent> event,
         [cb failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"%s: an event of another device", what)];
         return NULL;
     }
-    if (!cb.cmd) { NVGMTLLog("%s after commit: ignored (Metal's rule)", what); return NULL; }
     return ((NVGMTLEvent *)event).core;
 }
 - (void)encodeWaitForEvent:(id<MTLEvent>)event value:(uint64_t)value
 {
+    if (!self.cmd) { NVGMTLLog("encodeWaitForEvent after commit: ignored (Metal's rule)"); return; }
+    if (apple_shared(event)) { bridge_wait(self, (id<MTLSharedEvent>)event, value); return; }
     struct nvg_event *e = event_core(self, event, "encodeWaitForEvent");
     if (e) nvg_cmd_wait_event(self.cmd, e, value);       /* a failure is recorded in the command buffer */
 }
 - (void)encodeSignalEvent:(id<MTLEvent>)event value:(uint64_t)value
 {
+    if (!self.cmd) { NVGMTLLog("encodeSignalEvent after commit: ignored (Metal's rule)"); return; }
+    if (apple_shared(event)) { bridge_signal(self, (id<MTLSharedEvent>)event, value); return; }
     struct nvg_event *e = event_core(self, event, "encodeSignalEvent");
     if (e) nvg_cmd_signal_event(self.cmd, e, value);
+}
+/* SkyLight's MetalContext::Flush calls it (D6 census): commit, then return once the command buffer has its place in
+ * the device's queue (a command buffer held on an event counts, as Metal's kernel holds it) */
+- (void)commitAndWaitUntilSubmitted
+{
+    [self commit];
+    struct nvg_cb *q = self.queueCB;
+    if (q && nvg_cb_status(q) >= NVG_CB_COMMITTED) nvg_cb_wait_submitted(q);
 }
 @end

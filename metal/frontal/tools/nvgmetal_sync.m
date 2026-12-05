@@ -10,12 +10,15 @@
  *   times     kernelStart/End and GPUStart/End: ordered, inside commit..completion, monotonic along one queue
  *   samples   sampleTimestamps: both clocks advance (the ratio is printed)
  *   counters  the "timestamp" set: blit-boundary samples, resolveCounters on the GPU and resolveCounterRange on the CPU
- *   handles   newSharedEventHandle: reported (NVGMetal refuses it until Apple's encoding and the kernel transfer exist)
+ *   apple     shared events are Apple's (IOSurfaceSharedEvent): GPU signal/wait bridged through the host, a handle
+ *             round trip (newSharedEventHandle -> newSharedEventWithHandle:), commitAndWaitUntilSubmitted on a held
+ *             command buffer returns (SkyLight's compositor uses all three, D6)
  * Last line: NVGMETAL_SYNC PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <IOKit/IOKitLib.h>
 #import <QuartzCore/QuartzCore.h>
+#import <objc/runtime.h>
 
 static int checks, failed;
 static void check(int ok, NSString *what)
@@ -95,17 +98,52 @@ static void events(id<MTLDevice> d, id<MTLCommandQueue> q1, id<MTLCommandQueue> 
     check([s waitUntilSignaledValue:5 timeoutMS:1000], @"host: waitUntilSignaledValue 5");
     check(!dispatch_semaphore_wait(noted, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) && noted_value >= 5,
           @"host: notifyListener did not run");
-    /* Metal's growing value */
+    /* a smaller value: Apple's event decides (printed, not checked: it is Metal.framework's object) */
     s.signaledValue = 4;
-    check(s.signaledValue == 5, @"host: a smaller value changed the event");
+    uint64_t after_host = s.signaledValue;
     id<MTLCommandBuffer> lo = need([q2 commandBuffer], "commandBuffer");
     [lo encodeSignalEvent:s value:2];
     [lo commit];
     [lo waitUntilCompleted];
-    check(lo.status == MTLCommandBufferStatusCompleted && s.signaledValue == 5, @"host: a smaller GPU signal changed the event");
-    printf("host     wait/timeout/notify ok, value %llu\n", (unsigned long long)s.signaledValue);
+    check(lo.status == MTLCommandBufferStatusCompleted, @"host: a GPU signal of a smaller value did not complete");
+    printf("host     wait/timeout/notify ok; smaller values: host -> %llu, GPU -> %llu (Apple's event decides)\n",
+           (unsigned long long)after_host, (unsigned long long)s.signaledValue);
+
+    /* Apple's shared event: class, handle round trip, GPU signal seen through the handle, GPU wait released through it */
+    printf("apple    shared event class %s, eventPort %s\n", object_getClassName(s),
+           [(id)s respondsToSelector:NSSelectorFromString(@"eventPort")] ? "yes" : "no");
     MTLSharedEventHandle *h = [s newSharedEventHandle];
-    printf("handles  newSharedEventHandle: %s\n", h ? "made" : "nil (refused by NVGMetal, see its log line)");
+    check(h != nil, @"apple: newSharedEventHandle");
+    id<MTLSharedEvent> s2 = h ? [d newSharedEventWithHandle:h] : nil;
+    check(s2 != nil, @"apple: newSharedEventWithHandle:");
+    if (!s2) return;
+    uint64_t base = s.signaledValue;
+    id<MTLCommandBuffer> sg = need([q1 commandBuffer], "commandBuffer");
+    id<MTLBlitCommandEncoder> sge = need([sg blitCommandEncoder], "blitCommandEncoder");
+    [sge fillBuffer:x range:NSMakeRange(0, N) value:0x22];
+    [sge endEncoding];
+    [sg encodeSignalEvent:s value:base + 1];
+    [sg commit];
+    check([s2 waitUntilSignaledValue:base + 1 timeoutMS:2000] && word(x, N / 4 - 1) == 0x22222222u,
+          @"apple: a GPU signal reaches the event through its handle, after the work before it");
+    id<MTLCommandBuffer> wt = need([q2 commandBuffer], "commandBuffer");
+    [wt encodeWaitForEvent:s2 value:base + 2];
+    id<MTLBlitCommandEncoder> wte = need([wt blitCommandEncoder], "blitCommandEncoder");
+    [wte copyFromBuffer:x sourceOffset:0 toBuffer:y destinationOffset:0 size:N];
+    [wte endEncoding];
+    double t0 = CACurrentMediaTime();
+    SEL caws = NSSelectorFromString(@"commitAndWaitUntilSubmitted");
+    if ([(id)wt respondsToSelector:caws]) ((void (*)(id, SEL))[(id)wt methodForSelector:caws])(wt, caws);
+    else [wt commit];
+    double t1 = CACurrentMediaTime();
+    check([(id)wt respondsToSelector:caws], @"apple: commitAndWaitUntilSubmitted (SkyLight calls it)");
+    check(t1 - t0 < 0.5, @"apple: commitAndWaitUntilSubmitted blocked on the event wait");
+    sleep_ms(20);
+    check(wt.status == MTLCommandBufferStatusCommitted && word(y, 0) != 0x22222222u, @"apple: the GPU wait on the handle's event holds");
+    s.signaledValue = base + 2;
+    [wt waitUntilCompleted];
+    check(wt.status == MTLCommandBufferStatusCompleted && word(y, N / 4 - 1) == 0x22222222u, @"apple: released by the host");
+    printf("apple    handle round trip ok; commitAndWaitUntilSubmitted %.2f ms; held then released by the host\n", (t1 - t0) * 1e3);
 }
 
 static void fences(id<MTLDevice> d, id<MTLCommandQueue> q)
