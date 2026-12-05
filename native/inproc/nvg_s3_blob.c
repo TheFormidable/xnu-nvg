@@ -21,8 +21,13 @@ static void wr64(uint8_t *p, uint64_t v) { wr32(p, (uint32_t)v); wr32(p + 4, (ui
  * mt, mt2): 0x4004b, 45, 53, 54, 55, 58, 83, and 23 in mt2 (threadgroup_position_in_grid); their fragments as pb12's.
  * 77 (128 bytes) in a mesh stage with per-primitive outputs: the driver's own (pb35 cprim, gmp.mesh) and air2nvvm's
  * meshPrim (pb36 dprim/eprim, drawn 4096/4096 from the exported binary alone) both carry it. */
+/* 21 (0x15): local memory, its size in the record (STL/LDL: WindowServer's blurs and window shadows). pb45's exports
+ * of a fragment (1056 and 160 bytes), a vertex and a kernel with local memory carry it, and their state blocks are
+ * those of the same stages without it (graphics: none; the kernel: its push and global words), so the size lives in
+ * the NVuc alone. */
 static int kind_known(uint32_t stage, uint32_t k) {
     if (k == 1 || k == 3 || k == 33 || k == 57 || k == 69) return 1;
+    if (k == 21 && (stage == NVG_S3_STAGE_COMPUTE || stage == NVG_S3_STAGE_VERTEX || stage == NVG_S3_STAGE_FRAGMENT)) return 1;
     switch (stage) {
     case NVG_S3_STAGE_COMPUTE: return k == 24;
     /* 23 in a vertex stage: pb43 v_quad (BSSY/BSYNC around gl_InstanceIndex branches), whose state words were those of
