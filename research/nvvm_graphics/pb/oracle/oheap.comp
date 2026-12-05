@@ -1,0 +1,29 @@
+#version 450
+// pb41 oracle: the heap (set 2) as an argument buffer reaches it: sampled images (binding 0), samplers (1), storage
+// images (2), uniform texel buffers (3), storage texel buffers (4), images and samplers indexed by a value read through the table
+// (non-uniform), texel buffers by a push word (the device enables no non-uniform texel-buffer indexing)
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_scalar_block_layout : require
+#extension GL_EXT_nonuniform_qualifier : require
+layout(local_size_x = 64) in;
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(set = 0, binding = 640, scalar) uniform T { uint64_t t[31]; };
+layout(set = 2, binding = 0) uniform texture2D ht[];
+layout(set = 2, binding = 1) uniform sampler hs[];
+layout(set = 2, binding = 2, r32ui) uniform uimage2D hi[];
+layout(set = 2, binding = 3) uniform textureBuffer hu[];
+layout(set = 2, binding = 4, r32ui) uniform uimageBuffer hb[];
+layout(buffer_reference, scalar) buffer U { uint v[]; };
+void main() {
+    uint g = gl_GlobalInvocationID.x + r3;
+    if (g >= r0) return;
+    U a = U(t[0]), o = U(t[1]);
+    uint k = a.v[g];
+    uint ti = k & 0x1ffffu, si = (k >> 17) & 0x7ffu;
+    vec4 c = textureLod(sampler2D(ht[nonuniformEXT(ti)], hs[nonuniformEXT(si)]), vec2(0.5), 0.0);
+    uint s = imageLoad(hi[nonuniformEXT(ti)], ivec2(g & 7u, 0)).x;
+    vec4 u = texelFetch(hu[r5], int(g));
+    imageStore(hb[r5], int(g), uvec4(s + floatBitsToUint(c.x) + floatBitsToUint(u.y)));
+    o.v[g] = s;
+}
