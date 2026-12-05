@@ -49,7 +49,7 @@ static void pd_destroy(struct nvg_device *d, void *p)
 static struct present_dev *pd_of(struct nvg_device *d, int make) { return nvg_dev_ext(d, NVG_EXT_PRESENT, make ? pd_make : NULL, pd_destroy); }
 
 enum { LOG_IMPORT = 1, LOG_OPEN = 2, LOG_DIRTY = 4, LOG_MOVED = 8, LOG_RELEASE = 16, LOG_STATE = 32, LOG_SEED = 64,
-       LOG_REFRESH_MOVED = 128 };
+       LOG_REFRESH_MOVED = 128, LOG_NOT_OWNER = 256 };
 /* one line per kind of refusal, so a frame loop that keeps failing does not flood the log */
 static void say_once(struct present_dev *pd, uint32_t kind, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static void say_once(struct present_dev *pd, uint32_t kind, const char *fmt, ...)
@@ -481,14 +481,23 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
     rec->pd = pd; rec->n = n;
     memcpy(rec->h, h, n * sizeof *h);
     free(h);
-    uint64_t opened = 0, refused = 0, dirty = 0, dirty_refused = 0; uint32_t last = 0;
+    uint64_t opened = 0, refused = 0, not_owner = 0, dirty = 0, dirty_refused = 0; uint32_t last = 0;
     for (size_t i = 0; i < n; i++) {
         struct held *x = &rec->h[i];
         /* the hold first: from here a reader of the plane waits for this command buffer */
         struct nvga_hold_req q = { .op = NVGA_HOLD_OPEN, .surface = x->surface, .plane = x->plane, .status = UINT32_MAX };
         int e = pd->k.hold(pd->k.ctx, &q);
         if (!e && q.status == NVGA_ST_OK && q.hold) { x->hold = q.hold; opened++; }
-        else {
+        else if (!e && q.status == NVGA_ST_NOT_OWNER) {
+            /* NVGA answers NOT_OWNER to a hold on a plane this task has no grant on, and (NVGA F4, doc NVGA-A4 §10) to
+             * any task but WindowServer on a plane the compositor took to the GPU first: no other process may delay
+             * what the display shows. The status does not tell the two apart (asked of NVGA); every plane here was
+             * imported through a grant, so on a live grant it is the compositor's plane. The write still happens;
+             * counted apart from the other refusals so a K1 log tells this case from a broken one. */
+            not_owner++; last = q.status;
+            say_once(pd, LOG_NOT_OWNER, "IOSurface %u plane %u: NVGA answered NOT_OWNER to a write hold (WindowServer's plane, "
+                     "held only by it, or a grant that is gone): this write takes no hold", x->surface, x->plane);
+        } else {
             refused++; if (!e) last = q.status;
             say_once(pd, LOG_OPEN, "IOSurface %u plane %u: NVGA refused a write hold (errno %d, status 0x%x): its readers may see "
                      "the frame before the GPU finished it", x->surface, x->plane, e, q.status);
@@ -509,7 +518,7 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
     }
     free(blocks);
     pthread_mutex_lock(&pd->mu);
-    pd->st.holds_opened += opened; pd->st.holds_refused += refused; pd->st.dirty += dirty; pd->st.dirty_refused += dirty_refused;
+    pd->st.holds_opened += opened; pd->st.holds_refused += refused; pd->st.holds_not_owner += not_owner; pd->st.dirty += dirty; pd->st.dirty_refused += dirty_refused;
     if (last) pd->st.last_status = last;
     pthread_mutex_unlock(&pd->mu);
     atomic_fetch_add(&pd->refs, 1);

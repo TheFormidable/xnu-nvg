@@ -129,6 +129,7 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len);
 struct nvg_present_stats {
     uint64_t textures, imports, import_refused;
     uint64_t holds_opened, holds_refused, holds_released, release_refused;
+    uint64_t holds_not_owner;      /* NVGA_ST_NOT_OWNER to a hold: WindowServer's plane (NVGA F4) or a grant that is gone */
     uint64_t dirty, dirty_refused, moved, overflow_records;
     uint64_t refreshed, refresh_refused;   /* grants again after a CPU write (seed moved) */
     uint32_t last_status;          /* the last NVGA status that was not OK */

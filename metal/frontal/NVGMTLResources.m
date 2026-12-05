@@ -126,6 +126,7 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
 {
     const struct nvg_mtlb_function *f = nvg_mtlb_find(&_m, name.UTF8String);
     uint32_t t = f ? nvg_mtlb_function_type(f->kind) : 0;
+    NVGMTLNoteFunction(name, fc, t != 0);   /* P10: WindowServer's census, nothing in any other process */
     if (!t) return nil;
     NSData *air = [_data subdataWithRange:NSMakeRange((NSUInteger)(f->air - (const uint8_t *)_data.bytes), f->air_size)];
     return [[NVGMTLFunction alloc] initWithDevice:_device name:name type:(MTLFunctionType)t air:air fc:fc];
