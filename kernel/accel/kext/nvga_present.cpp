@@ -89,11 +89,15 @@ OSObject *nvga_ios_lookup2(IOService *root, uint32_t id, task_t task) __asm__("_
 #define PS_IMPORTS 8u
 #define PS_SLACK   (1ull << 20)            // a pooled allocation serves a plane up to 1 MiB smaller
 #define PS_GEN_BACKSTOP_MS 16u             // P8: sleeping for a hold's wake-up, looked at again after this anyway
+#define PS_FORGET_RETRY_MS 100u            // 0.5.9: a forget NVGFramebuffer called busy is asked again after a done, or this
+#define PS_FORGET_ASKED  1u                // ps_km.forget: the core asked, the work loop asks NVGFramebuffer next
+#define PS_FORGET_DONE   2u                // nvgfb_forget agreed
+#define PS_FORGET_PARKED 3u                // nvgfb_forget said busy: no kick until a done or PS_FORGET_RETRY_MS
 
 enum { KM_FREE = 0, KM_POOL = 1, KM_TAKEN = 2 };
 struct ps_km {                             // one NVKMS scan-out allocation NVGA made
     uint32_t state;
-    uint32_t forget;                       // 1: the core asked to forget it; 2: nvgfb_forget agreed
+    uint32_t forget;                       // PS_FORGET_ASKED, PS_FORGET_DONE, PS_FORGET_PARKED (0: not asked)
     struct NvKmsKapiMemory *mem;
     uint32_t h_client, h_memory;           // NVKMS's handles (nvgfb_memory_rm), for nvga_rm_adopt
     uint64_t bytes;
@@ -130,6 +134,7 @@ struct ps_stats {
     uint64_t pool_made, pool_failed, pool_dropped, pool_misses, imports, import_failed, invalidations, binds;
     uint64_t sink_presented, sink_refused, submits_root;
     uint64_t gen_sleeps, gen_wakes;        // P8: passes that slept until a hold's wake-up, and the wake-ups that came
+    uint64_t forget_parked;                // 0.5.9: forgets NVGFramebuffer called busy, parked until a done or the timer
     uint32_t last_flip_status, last_bind_status;
 };
 
@@ -165,6 +170,7 @@ struct nvga_ps {
     IOInterruptEventSource *kick;
     IOTimerEventSource *timer;
     uint64_t published_ns;
+    uint64_t forget_retry_ns;              // 0.5.9: the last time the parked forgets were asked again
     struct ps_stats st;
     volatile uint32_t stop_home_done;
     // P8: the worker sleeps until a hold's wake-up (nvga-hold-wakeups callback): present_wake kicks while on_gen;
@@ -285,15 +291,17 @@ static uint32_t op_adopt(void *ctx, uint32_t h_client, uint32_t h_memory, uint64
 static int op_forget(void *ctx, void *kmem)
 {
     (void) ctx;
-    int busy = 1;
+    int busy = 1, first = 0;
     IOLockLock(g_ps.lock);
     struct ps_km *k = km_of((struct NvKmsKapiMemory *) kmem);
-    if (!k || k->forget == 2)
+    if (!k || k->forget == PS_FORGET_DONE)
         busy = 0;            // forgotten, or not NVGA's any more (the device went away with it)
-    else
-        k->forget = 1;
+    else if (!k->forget)
+        k->forget = PS_FORGET_ASKED, first = 1;
     IOLockUnlock(g_ps.lock);
-    if (busy)
+    // 0.5.9: only the first ask kicks. The core's retry (nvga_pres_reap) runs on every pass; kicking from it again
+    // while NVGFramebuffer still says busy spun the work loop without end (15th K1: a flip that never gave its done)
+    if (first)
         ps_kick();
     return busy;
 }
@@ -591,6 +599,7 @@ __attribute__((noinline)) static void ps_publish(const struct nvga_pres_stats *p
     PUT("nvgfb-flips", g_ps.st.flips); PUT("nvgfb-homes", g_ps.st.homes); PUT("nvgfb-flip-refused", g_ps.st.flip_refused);
     PUT("nvgfb-last-flip-status", g_ps.st.last_flip_status); PUT("nvgfb-dones", g_ps.st.dones);
     PUT("nvgfb-forgets", g_ps.st.forgets); PUT("nvgfb-forget-busy", g_ps.st.forget_busy);
+    PUT("nvgfb-forget-parked", g_ps.st.forget_parked);
     PUT("pool-made", g_ps.st.pool_made); PUT("pool-failed", g_ps.st.pool_failed); PUT("pool-dropped", g_ps.st.pool_dropped);
     PUT("pool-misses", g_ps.st.pool_misses); PUT("kapi-imports", g_ps.st.imports); PUT("kapi-import-failed", g_ps.st.import_failed);
     PUT("invalidations", g_ps.st.invalidations); PUT("binds", g_ps.st.binds); PUT("bind-status", g_ps.st.last_bind_status);
@@ -741,22 +750,32 @@ static void ps_run(void)
         }
         struct NvKmsKapiMemory **const fg = g_run.fg;
         unsigned nf = 0;
+        // 0.5.9: a parked forget is asked again only after a done (the plane may have left the screen) or every
+        // PS_FORGET_RETRY_MS; never from a kick of its own, so a flip whose done never comes cannot spin the loop
+        const uint64_t fnow = ps_now();
+        const bool unpark = nd || fnow - g_ps.forget_retry_ns >= PS_FORGET_RETRY_MS * 1000ull * 1000;
         IOLockLock(g_ps.lock);
         for (unsigned i = 0; i < PS_KM; i++)
-            if (g_ps.km[i].state == KM_TAKEN && g_ps.km[i].forget == 1)
+            if (g_ps.km[i].state == KM_TAKEN &&
+                (g_ps.km[i].forget == PS_FORGET_ASKED || (unpark && g_ps.km[i].forget == PS_FORGET_PARKED)))
                 fg[nf++] = g_ps.km[i].mem;
         IOLockUnlock(g_ps.lock);
+        if (unpark)
+            g_ps.forget_retry_ns = fnow;
         for (unsigned i = 0; i < nf; i++) {
             g_ps.st.forgets++;
-            if (g_ps.fbt.forget(fg[i])) {
-                g_ps.st.forget_busy++;   // on screen or pending: asked again after the next done
-                continue;
-            }
+            const int busy = g_ps.fbt.forget(fg[i]);
             IOLockLock(g_ps.lock);
             struct ps_km *k = km_of(fg[i]);
+            if (k && busy && k->forget != PS_FORGET_PARKED)
+                g_ps.st.forget_parked++;
             if (k)
-                k->forget = 2;
+                k->forget = busy ? PS_FORGET_PARKED : PS_FORGET_DONE;
             IOLockUnlock(g_ps.lock);
+            if (busy) {
+                g_ps.st.forget_busy++;   // on screen or pending: parked until the next done or the retry timer
+                continue;
+            }
             more = true;   // the core's retry frees it now
         }
         for (unsigned i = 0; i < ni; i++) {
@@ -820,6 +839,15 @@ static void ps_run(void)
         ps_publish(&snap);
     } else if (!waiting && g_ps.timer) {
         g_ps.timer->setTimeoutMS(500);   // what changed now is published by that pass
+    }
+    if (!waiting && g_ps.timer) {   // 0.5.9: a parked forget is asked again by the timer, not by kicks
+        bool parked = false;
+        IOLockLock(g_ps.lock);
+        for (unsigned i = 0; i < PS_KM && !parked; i++)
+            parked = g_ps.km[i].state == KM_TAKEN && g_ps.km[i].forget == PS_FORGET_PARKED;
+        IOLockUnlock(g_ps.lock);
+        if (parked)
+            g_ps.timer->setTimeoutMS(PS_FORGET_RETRY_MS);
     }
 }
 

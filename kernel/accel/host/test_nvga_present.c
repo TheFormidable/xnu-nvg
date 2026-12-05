@@ -190,8 +190,11 @@ static void test_alloc_and_free(void)
     CHECK(K.km[1].live && P.stats.forget_busy == 1 && K.kicks == kicks + 1);
     CHECK(strstr(LOG, "rm_free") == LOG);          /* NVGA's duplicate went first anyway */
     CHECK(nvga_pres_reap(&P) == 1 && K.km[1].live && P.stats.forget_busy == 1);
+    /* 0.5.9: a retry that is still busy does not kick (15th K1: the work loop spun on it) */
+    for (int i = 0; i < 5; i++) CHECK(nvga_pres_reap(&P) == 1);
+    CHECK(K.kicks == kicks + 1 && P.stats.forget_busy == 1);
     K.forget_busy = 0;
-    CHECK(nvga_pres_reap(&P) == 0 && !K.km[1].live && P.stats.forget_retried == 2);
+    CHECK(nvga_pres_reap(&P) == 0 && !K.km[1].live && P.stats.forget_retried == 7);
     CHECK(nvga_pres_reap(&P) == 0);
 
     /* failures on the way: NVKMS's memory freed, the plane gets ordinary memory */
