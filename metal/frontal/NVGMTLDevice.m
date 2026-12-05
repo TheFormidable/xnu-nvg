@@ -103,7 +103,7 @@ static void nvg_protection_set(id self, SEL _cmd, NSUInteger o)
 static void nvg_add_protection_options(void)
 {
     static const char *const classes[] = {
-        "NVGMTLCommandBuffer", "NVGMTLTexture", "NVGMTLSurfaceTexture", "NVGMTLBuffer", "NVGMTLHeap",
+        "NVGMTLCommandBuffer", "NVGMTLTexture", "NVGMTLSurfaceTexture", "NVGMTLBuffer", "NVGMTLNoCopyBuffer", "NVGMTLHeap",
         "NVGMTLRenderCommandEncoder", "NVGMTLComputeCommandEncoder", "NVGMTLBlitCommandEncoder",
         "NVGMTLParallelRenderCommandEncoder",
     };
@@ -113,6 +113,68 @@ static void nvg_add_protection_options(void)
         if (!c) { NVGMTLLog("protectionOptions: class %s not found", classes[i]); continue; }
         if (!class_respondsToSelector(c, get)) class_addMethod(c, get, (IMP)nvg_protection_get, "Q16@0:8");
         if (!class_respondsToSelector(c, set)) class_addMethod(c, set, (IMP)nvg_protection_set, "v24@0:8Q16");
+    }
+}
+
+/* Resource SPI that QuartzCore and SkyLight send without respondsToSelector: (P6 census, 26.x), on textures and buffers.
+ * setResponsibleProcess: / setOwnerWithIdentity: move the memory's accounting to another task: NVGA charges the
+ * allocating process and has no transfer, so the first is logged once and the second answers KERN_NOT_SUPPORTED.
+ * didModifyData: has nothing to do: replaceRegion: and CPU writes reach the GPU without a flush here.
+ * isComplete / waitUntilComplete: every command buffer committed before the call has finished on this device's queue
+ * (more than the resource's own last use, never less). */
+static void nvg_res_responsible(id self, SEL _cmd, int pid)
+{
+    (void)_cmd;
+    static int once;
+    if (!__atomic_exchange_n(&once, 1, __ATOMIC_RELAXED))
+        NVGMTLLog("-[%s setResponsibleProcess:%d]: memory stays charged to this process (NVGA has no transfer); logged once",
+                  object_getClassName(self), pid);
+}
+static int nvg_res_owner(id self, SEL _cmd, unsigned int token)
+{
+    (void)_cmd;
+    NVGMTLLog("-[%s setOwnerWithIdentity:0x%x]: ownership transfer is not supported", object_getClassName(self), token);
+    return 46;   /* KERN_NOT_SUPPORTED */
+}
+static void nvg_res_modified(id self, SEL _cmd) { (void)self; (void)_cmd; }
+static struct nvg_pq *nvg_res_queue(id self)
+{
+    id dev = [(id<MTLResource>)self device];
+    if (![dev isKindOfClass:[NVGMTLDevice class]]) return NULL;
+    return nvg_device_queue(((NVGMTLDevice *)dev).core);
+}
+static BOOL nvg_res_is_complete(id self, SEL _cmd)
+{
+    (void)_cmd;
+    struct nvg_pq *pq = nvg_res_queue(self);
+    return !pq || nvg_pq_lost(pq) || nvg_pq_retired(pq) >= nvg_pq_committed(pq);
+}
+static void nvg_res_wait(id self, SEL _cmd)
+{
+    (void)_cmd;
+    struct nvg_pq *pq = nvg_res_queue(self);
+    if (!pq) return;
+    uint64_t want = nvg_pq_committed(pq);
+    useconds_t us = 20;
+    while (nvg_pq_retired(pq) < want && !nvg_pq_lost(pq)) { usleep(us); if (us < 1000) us *= 2; }
+}
+static void nvg_add_resource_spi(void)
+{
+    static const char *const classes[] = { "NVGMTLTexture", "NVGMTLBuffer", "NVGMTLNoCopyBuffer" };
+    static const struct { const char *sel, *types; IMP imp; } m[] = {
+        { "setResponsibleProcess:", "v20@0:8i16", (IMP)nvg_res_responsible },
+        { "setOwnerWithIdentity:", "i20@0:8I16", (IMP)nvg_res_owner },
+        { "didModifyData", "v16@0:8", (IMP)nvg_res_modified },
+        { "isComplete", "c16@0:8", (IMP)nvg_res_is_complete },
+        { "waitUntilComplete", "v16@0:8", (IMP)nvg_res_wait },
+    };
+    for (size_t i = 0; i < sizeof classes / sizeof classes[0]; i++) {
+        Class c = objc_getClass(classes[i]);
+        if (!c) { NVGMTLLog("resource SPI: class %s not found", classes[i]); continue; }
+        for (size_t j = 0; j < sizeof m / sizeof m[0]; j++) {
+            SEL s = sel_registerName(m[j].sel);
+            if (!class_respondsToSelector(c, s)) class_addMethod(c, s, m[j].imp, m[j].types);
+        }
     }
 }
 
@@ -142,6 +204,7 @@ static void nvg_name_missing_selectors(void)
 {
     nvg_name_missing_selectors();
     nvg_add_protection_options();
+    nvg_add_resource_spi();
     Protocol *spi = objc_getProtocol("MTLDeviceSPI");
     if (!spi) NVGMTLLog("Metal has no MTLDeviceSPI protocol: MTLCopyAllDevices may refuse NVGMTLDevice");
     else if (!class_conformsToProtocol(self, spi) && !class_addProtocol(self, spi)) NVGMTLLog("cannot add MTLDeviceSPI to NVGMTLDevice");

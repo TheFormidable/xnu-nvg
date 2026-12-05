@@ -29,6 +29,11 @@
 - (BOOL)supportsShaderBarycentricCoordinates { return NO; }
 - (BOOL)areProgrammableSamplePositionsSupported { return NO; }
 - (BOOL)areRasterOrderGroupsSupported { return NO; }
+/* tile shaders, imageblocks and framebuffer reads are Apple GPU features (the families Apple8-10 are NO): QuartzCore
+ * takes its other path when these are NO (26th/27th K1 census, P6) */
+- (BOOL)supportsTileShaders { return NO; }
+- (BOOL)isFramebufferReadSupported { return NO; }
+- (BOOL)supportsImageBlocks { return NO; }
 - (BOOL)supportsVertexAmplificationCount:(NSUInteger)n { return n == 1; }
 @end
 
