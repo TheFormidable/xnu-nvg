@@ -30,7 +30,10 @@
  * pb44 (second argument "ca"): the same create info with Core Animation's color formats (RGBA8, BGRA8, BGRA8 sRGB, RGBA16F,
  * BGR10A2 as Vulkan's A2B10G10R10), premultiplied source-over blending and write masks (RGB, A, none), gv.vert + fnone.frag,
  * for the S3 state words and fragment keys that follow the color attachment (escritorio acelerado: WindowServer's pipelines).
- * usage: layout_oracle <ICD library> [sweep|render|ca]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
+ * pb45 (second argument "local"): a dynamically indexed private array in local memory (NVuc section 0x15, 14th K1:
+ * WindowServer's blurs and window shadows refused): l_frag (1056 bytes), l_frag8 (160 bytes), l_vert (vertex) with
+ * nvg_render's create info, and l_comp (compute), for the S3 state words that follow the local memory size.
+ * usage: layout_oracle <ICD library> [sweep|render|ca|local]    (LAYOUT_ORACLE_ANY_DEVICE=1: any vendor, for the CPU self-test on lavapipe;
  * without pipeline binaries the pipelines are created and nothing is exported) */
 #include <dlfcn.h>
 #include <stdint.h>
@@ -44,6 +47,7 @@
 #include "oracle/oracle_spv.h"
 #include "oracle/sweep/sweep_spv.h"
 #include "oracle/render/render_spv.h"
+#include "oracle/local/local_spv.h"
 
 typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
 #define FAIL(...) do { printf("ORACLE FAIL "); printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
@@ -270,6 +274,18 @@ int main(int argc, char **argv) {
         R("v_const", rd_vconst_vert, rd_fnone_frag, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT);
         R("v_quad", rd_vquad_vert, rd_fflat_frag, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT);
 #undef R
+        nvg_device_destroy(d);
+        printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
+        return bad ? 3 : 0;
+    }
+    if (argc > 2 && !strcmp(argv[2], "local")) {
+#define L(n, vs, fs) bad |= render_variant(gl, n, vs, sizeof vs, fs, sizeof fs, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, \
+                                           VK_SAMPLE_COUNT_1_BIT, VK_FORMAT_R8G8B8A8_UNORM, 0, ALL)
+        L("l_frag", rd_gv_vert, lc_lfrag_frag);
+        L("l_frag8", rd_gv_vert, lc_lfrag8_frag);
+        L("l_vert", lc_lvert_vert, rd_fnone_frag);
+#undef L
+        bad |= compute(cl, "l_comp", lc_lcomp_comp, sizeof lc_lcomp_comp);
         nvg_device_destroy(d);
         printf(bad ? "ORACLE FAIL\n" : "ORACLE PASS\n");
         return bad ? 3 : 0;
