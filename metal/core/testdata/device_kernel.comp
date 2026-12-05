@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: Apache-2.0
+// Host test of nvg_device (test_device.c): a stand-in for a kernel air2nvvm builds against Binding ABI v2, so the
+// device layer's table, push words and dispatch regions can run on a CPU Vulkan implementation. It reads the same
+// inputs the NVuc reads: [[buffer(n)]] = entry n of the address table (set 0 binding 640), the 12 push words
+// (threads_per_grid, thread_base, threadgroup_base, threadgroups_per_grid), the local size compiled in (here
+// specialization constants 0-2, as the variant's NVuc has it).
+//   buffer(0): uint in[], buffer(1): uint out[], buffer(2): { uint mul, add; } (setBytes), buffer(3): uint info[]
+//   out[i] = in[i] * mul + add, i = linear thread position in the grid
+//   info[4i..4i+3] = threads_per_threadgroup.x | .y << 16, threadgroup_position_in_grid.x | .y << 16,
+//                    threadgroups_per_grid.x | .y << 16, threads_per_grid.x | .y << 16
+// Regenerate test_device_spv.h: glslangValidator -V --target-env vulkan1.2 --vn device_kernel_spv -o test_device_spv.h device_kernel.comp
+#version 460
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+layout(local_size_x_id = 0, local_size_y_id = 1, local_size_z_id = 2) in;
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer U32 { uint v[]; };
+layout(set = 0, binding = 640, std140) uniform Table { uvec4 a[16]; } table;
+layout(push_constant, std430) uniform Push { uint w[12]; } pc;
+
+uint64_t entry(uint n) {
+    uvec4 q = table.a[n >> 1];
+    uvec2 h = (n & 1u) == 0u ? q.xy : q.zw;
+    return packUint2x32(h);
+}
+
+void main() {
+    uvec3 pos = gl_WorkGroupID * gl_WorkGroupSize + gl_LocalInvocationID + uvec3(pc.w[3], pc.w[4], pc.w[5]);
+    uvec3 grid = uvec3(pc.w[0], pc.w[1], pc.w[2]);
+    uvec3 group = gl_WorkGroupID + uvec3(pc.w[6], pc.w[7], pc.w[8]);
+    uvec3 groups = uvec3(pc.w[9], pc.w[10], pc.w[11]);
+    uint i = pos.x + grid.x * (pos.y + grid.y * pos.z);
+    U32 src = U32(entry(0)), dst = U32(entry(1)), arg = U32(entry(2)), info = U32(entry(3));
+    dst.v[i] = src.v[i] * arg.v[0] + arg.v[1];
+    if (entry(3) != 0ul) {
+        info.v[4 * i + 0] = gl_WorkGroupSize.x | gl_WorkGroupSize.y << 16;
+        info.v[4 * i + 1] = group.x | group.y << 16;
+        info.v[4 * i + 2] = groups.x | groups.y << 16;
+        info.v[4 * i + 3] = grid.x | grid.y << 16;
+    }
+}

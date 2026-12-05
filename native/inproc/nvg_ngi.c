@@ -17,6 +17,7 @@
 #include <vulkan/vulkan.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -62,6 +63,10 @@ static const char *facade_path(char *buf, size_t n) {
     const char *slash = strrchr(di.dli_fname, '/');
     size_t dir = slash ? (size_t)(slash - di.dli_fname) : 0;
     if (snprintf(buf, n, "%.*s%slibnvg_vulkan.dylib", (int)dir, di.dli_fname, slash ? "/" : "") >= (int)n) return NULL;
+    /* a link to the facade (NVGMetal.bundle's Contents/MacOS) is opened by its real path, so the facade finds its
+     * manifest and vendor closure next to itself (nvg_loader.c locate) */
+    char real[PATH_MAX];
+    if (realpath(buf, real) && strlen(real) < n) memcpy(buf, real, strlen(real) + 1);
     return buf;
 }
 
@@ -171,6 +176,17 @@ EXPORT nvg_result nvg_runtime_vk(nvg_runtime *rt, nvg_vk_entry *out) {
     if (!rt || !header_ok(out, NVG_STRUCT_VK_ENTRY, sizeof *out)) return -EINVAL;
     out->icd_interface_version = rt->icd_interface;
     out->get_instance_proc_addr = (void *(*)(nvg_vk_handle, const char *))(void *)rt->gipa;
+    return NVG_OK;
+}
+
+EXPORT nvg_result nvg_runtime_compiler(nvg_runtime *rt, nvg_compiler_entry *out) {
+    if (!rt || !header_ok(out, NVG_STRUCT_COMPILER_ENTRY, sizeof *out)) return -EINVAL;
+    void *(*vs)(const char *, const char *) = (void *(*)(const char *, const char *))dlsym(rt->lib, "nvg_backend_vendor_symbol_v1");
+    if (!vs) return fail(rt, NVG_E_UNSUPPORTED, "the facade does not export its vendor symbols%s", NULL);
+    out->glv_lookup = (void *(*)(const char *))vs("libnvidia-glvkspirv.so.620.70.06", "__nvvm_p9Q27wN5qg");
+    out->compiler_interface = (int (*)(uint64_t, const uint64_t *, void **))vs("libnvidia-gpucomp.so.620.70.06", "nvGetCompilerInterface");
+    if (!out->glv_lookup || !out->compiler_interface)
+        return fail(rt, NVG_E_UNSUPPORTED, "the facade's closure lacks NVIDIA's compiler entry points%s", NULL);
     return NVG_OK;
 }
 

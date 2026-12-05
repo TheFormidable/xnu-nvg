@@ -1,0 +1,140 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvgmetal_compute BUNDLE METALLIB [SERVICE]: NVGMetal's F1 probe on the GPU, as a Metal application sees the device.
+ * Loads NVGMetal.bundle by path (nothing installed, no MetalPluginName needed), makes NVGMTLDevice on the accelerator
+ * service SERVICE (default NVGAccelerator; the normal boot's is NVAccel), and runs the kernels of
+ * nvgmetal_compute.metal through public Metal calls only, checking every element on the CPU:
+ *   fill    4096 threads, groups of 64 (one region)        and 1000 threads, groups of 64 (an edge region)
+ *   copy    65536 threads through two buffers
+ *   shared  4096 threads, groups of 64, own threadgroup array + [[threadgroup(0)]] of 256 B
+ *   fc      function constants 0 and 1 by index, then by name
+ * Last line: NVGMETAL_COMPUTE PASS n/n, or FAIL with what failed. GPU work: run only in a GPU window. */
+#import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
+#import <IOKit/IOKitLib.h>
+
+static int checks, failed;
+static void check(int ok, NSString *what)
+{
+    checks++;
+    if (!ok) { failed++; printf("FAIL %s\n", what.UTF8String); }
+}
+
+static id<MTLBuffer> buf(id<MTLDevice> d, NSUInteger n)
+{
+    id<MTLBuffer> b = [d newBufferWithLength:n * 4 options:MTLResourceStorageModeShared];
+    if (b) memset(b.contents, 0xee, n * 4);
+    return b;
+}
+
+static int run(id<MTLCommandQueue> q, id<MTLComputePipelineState> p, NSArray<id<MTLBuffer>> *bufs, const void *bytes,
+               NSUInteger bytes_len, NSUInteger bytes_index, NSUInteger tg_len, MTLSize grid, MTLSize group, NSString *name)
+{
+    id<MTLCommandBuffer> cb = [q commandBuffer];
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    [e setComputePipelineState:p];
+    for (NSUInteger i = 0; i < bufs.count; i++) [e setBuffer:bufs[i] offset:0 atIndex:i];
+    if (bytes) [e setBytes:bytes length:bytes_len atIndex:bytes_index];
+    if (tg_len) [e setThreadgroupMemoryLength:tg_len atIndex:0];
+    [e dispatchThreads:grid threadsPerThreadgroup:group];
+    [e endEncoding];
+    double t0 = CFAbsoluteTimeGetCurrent();
+    [cb commit];
+    [cb waitUntilCompleted];
+    double ms = (CFAbsoluteTimeGetCurrent() - t0) * 1e3;
+    int ok = cb.status == MTLCommandBufferStatusCompleted;
+    printf("%-8s status %ld %.3f ms%s%s\n", name.UTF8String, (long)cb.status, ms, cb.error ? " error: " : "",
+           cb.error ? cb.error.localizedDescription.UTF8String : "");
+    check(ok, [NSString stringWithFormat:@"%@: command buffer status %ld", name, (long)cb.status]);
+    return ok;
+}
+
+static unsigned count_bad(const uint32_t *v, NSUInteger n, uint32_t (^want)(uint32_t), NSString *name)
+{
+    unsigned bad = 0;
+    for (uint32_t i = 0; i < n; i++)
+        if (v[i] != want(i)) { if (bad < 4) printf("  %s[%u] = 0x%08x, want 0x%08x\n", name.UTF8String, i, v[i], want(i)); bad++; }
+    printf("%-8s %lu/%lu\n", name.UTF8String, (unsigned long)(n - bad), (unsigned long)n);
+    check(!bad, [NSString stringWithFormat:@"%@: %u of %lu wrong", name, bad, (unsigned long)n]);
+    return bad;
+}
+
+int main(int argc, char **argv)
+{
+    @autoreleasepool {
+        if (argc < 3) { fprintf(stderr, "usage: %s NVGMetal.bundle probe.metallib [service]\n", argv[0]); return 2; }
+        const char *svc_name = argc > 3 ? argv[3] : "NVGAccelerator";
+        NSBundle *b = [NSBundle bundleWithPath:@(argv[1])];
+        NSError *err = nil;
+        if (!b || ![b loadAndReturnError:&err]) { printf("NVGMETAL_COMPUTE FAIL bundle: %s\n", err.localizedDescription.UTF8String); return 1; }
+        Class cls = b.principalClass;
+        io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(svc_name));
+        if (!svc) { printf("NVGMETAL_COMPUTE FAIL no %s service\n", svc_name); return 1; }
+        id<MTLDevice> d = [[cls alloc] performSelector:@selector(initWithAcceleratorPort:) withObject:(__bridge id)(void *)(uintptr_t)svc];
+        IOObjectRelease(svc);
+        if (!d) { printf("NVGMETAL_COMPUTE FAIL NVGMTLDevice refused (see the NVGMetal lines of the log)\n"); return 1; }
+        printf("device %s on %s, max threads per group %lu\n", d.name.UTF8String, svc_name,
+               (unsigned long)d.maxThreadsPerThreadgroup.width);
+        id<MTLLibrary> lib = [d newLibraryWithURL:[NSURL fileURLWithPath:@(argv[2])] error:&err];
+        if (!lib) { printf("NVGMETAL_COMPUTE FAIL library: %s\n", err.localizedDescription.UTF8String); return 1; }
+        id<MTLCommandQueue> q = [d newCommandQueue];
+        NSMutableDictionary<NSString *, id<MTLComputePipelineState>> *P = [NSMutableDictionary new];
+        for (NSString *n in @[ @"probe_fill", @"probe_copy", @"probe_shared" ]) {
+            double t0 = CFAbsoluteTimeGetCurrent();
+            id<MTLComputePipelineState> p = [d newComputePipelineStateWithFunction:[lib newFunctionWithName:n] error:&err];
+            printf("pipeline %-12s %s %.1f ms max %lu static tg %lu\n", n.UTF8String, p ? "ok" : err.localizedDescription.UTF8String,
+                   (CFAbsoluteTimeGetCurrent() - t0) * 1e3, (unsigned long)p.maxTotalThreadsPerThreadgroup,
+                   (unsigned long)p.staticThreadgroupMemoryLength);
+            check(p != nil, [NSString stringWithFormat:@"pipeline %@", n]);
+            if (p) P[n] = p;
+        }
+        if (P[@"probe_shared"]) {
+            check(P[@"probe_shared"].maxTotalThreadsPerThreadgroup == 64, @"probe_shared: maxTotalThreadsPerThreadgroup != 64");
+            check(P[@"probe_shared"].staticThreadgroupMemoryLength == 256, @"probe_shared: staticThreadgroupMemoryLength != 256");
+        }
+        if (P[@"probe_fill"]) {
+            for (int pass = 0; pass < 2; pass++) {
+                uint32_t n = pass ? 1000 : 4096;
+                id<MTLBuffer> o = buf(d, 4096);
+                if (run(q, P[@"probe_fill"], @[ o ], &n, 4, 1, 0, MTLSizeMake(n, 1, 1), MTLSizeMake(64, 1, 1), pass ? @"fill1000" : @"fill4096")) {
+                    const uint32_t *v = o.contents;
+                    count_bad(v, n, ^uint32_t(uint32_t i) { return i * 3u + 7u; }, pass ? @"fill1000" : @"fill4096");
+                    if (pass) count_bad(v + n, 4096 - n, ^uint32_t(uint32_t i) { (void)i; return 0xeeeeeeeeu; }, @"untouched");
+                }
+            }
+        }
+        if (P[@"probe_copy"]) {
+            id<MTLBuffer> in = buf(d, 65536), o = buf(d, 65536);
+            uint32_t *iv = in.contents;
+            for (uint32_t i = 0; i < 65536; i++) iv[i] = i * 2654435761u;
+            if (run(q, P[@"probe_copy"], @[ in, o ], NULL, 0, 0, 0, MTLSizeMake(65536, 1, 1), MTLSizeMake(256, 1, 1), @"copy"))
+                count_bad(o.contents, 65536, ^uint32_t(uint32_t i) { return (i * 2654435761u) ^ 0x5a5a5a5au; }, @"copy");
+        }
+        if (P[@"probe_shared"]) {
+            id<MTLBuffer> in = buf(d, 4096), o = buf(d, 4096);
+            uint32_t *iv = in.contents;
+            for (uint32_t i = 0; i < 4096; i++) iv[i] = i * 11u;
+            if (run(q, P[@"probe_shared"], @[ in, o ], NULL, 0, 0, 256, MTLSizeMake(4096, 1, 1), MTLSizeMake(64, 1, 1), @"shared"))
+                count_bad(o.contents, 4096, ^uint32_t(uint32_t i) {
+                    uint32_t g = i & ~63u, m = g + 63u - (i & 63u);
+                    return m * 11u + m;
+                }, @"shared");
+        }
+        for (int named = 0; named < 2; named++) {
+            MTLFunctionConstantValues *cv = [MTLFunctionConstantValues new];
+            uint32_t mul = named ? 13 : 5, add = named ? 1000 : 9;
+            if (named) { [cv setConstantValue:&mul type:MTLDataTypeUInt withName:@"fc_mul"]; [cv setConstantValue:&add type:MTLDataTypeUInt withName:@"fc_add"]; }
+            else { [cv setConstantValue:&mul type:MTLDataTypeUInt atIndex:0]; [cv setConstantValue:&add type:MTLDataTypeUInt atIndex:1]; }
+            id<MTLFunction> f = [lib newFunctionWithName:@"probe_fc" constantValues:cv error:&err];
+            id<MTLComputePipelineState> p = f ? [d newComputePipelineStateWithFunction:f error:&err] : nil;
+            NSString *nm = named ? @"fc-name" : @"fc-index";
+            printf("pipeline %-12s %s\n", nm.UTF8String, p ? "ok" : err.localizedDescription.UTF8String);
+            check(p != nil, [NSString stringWithFormat:@"pipeline %@", nm]);
+            if (!p) continue;
+            id<MTLBuffer> o = buf(d, 4096);
+            if (run(q, p, @[ o ], NULL, 0, 0, 0, MTLSizeMake(4096, 1, 1), MTLSizeMake(128, 1, 1), nm))
+                count_bad(o.contents, 4096, ^uint32_t(uint32_t i) { return i * mul + add; }, nm);
+        }
+        printf("NVGMETAL_COMPUTE %s %d/%d\n", failed ? "FAIL" : "PASS", checks - failed, checks);
+        return failed ? 1 : 0;
+    }
+}
