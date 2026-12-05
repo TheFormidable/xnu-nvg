@@ -18,7 +18,7 @@
 
 void NVGMTLLog(const char *fmt, ...)
 {
-    char t[768];
+    char t[1280];
     va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
     syslog(LOG_NOTICE, "NVGMetal: %s", t);
 }
@@ -73,6 +73,30 @@ static NSString *key_cache_path(void)
     NVGMTLArchitecture *_arch;
 }
 
+/* Metal's device list (MTLCopyAllDevices -> MTLIOAccelService -> MTLAddDevice, the path of every AppKit window) asserts
+ * that a driver's device conforms to MTLDeviceSPI as well as MTLDevice (19th K1: SecurityAgent aborted there). Apple's
+ * drivers declare it on their concrete class; the protocol is not in the public SDK, so it is added from Metal's own
+ * runtime metadata. MTLAddDevice then calls -initLimits, -initFeatureQueries and -initWorkarounds: what _MTLDevice
+ * implements is inherited; one it lacks gets a method that does nothing (no feature queries or workarounds of Apple's
+ * GPUs apply to this device), logged so the census sees it. */
+static void nvg_noop_init(id self, SEL _cmd)
+{
+    (void)self;
+    NVGMTLLog("%s: not implemented by Metal's base class, nothing to do for this device", sel_getName(_cmd));
+}
+
++ (void)load
+{
+    Protocol *spi = objc_getProtocol("MTLDeviceSPI");
+    if (!spi) NVGMTLLog("Metal has no MTLDeviceSPI protocol: MTLCopyAllDevices may refuse NVGMTLDevice");
+    else if (!class_conformsToProtocol(self, spi) && !class_addProtocol(self, spi)) NVGMTLLog("cannot add MTLDeviceSPI to NVGMTLDevice");
+    const char *inits[] = { "initLimits", "initFeatureQueries", "initWorkarounds" };
+    for (unsigned i = 0; i < sizeof inits / sizeof *inits; i++) {
+        SEL s = sel_registerName(inits[i]);
+        if (!class_respondsToSelector(self, s)) class_addMethod(self, s, (IMP)nvg_noop_init, "v@:");
+    }
+}
+
 - (instancetype)initWithAcceleratorPort:(mach_port_t)port
 {
     /* super first: returning nil before it would free an object whose base was never initialised (Metal's device list
@@ -81,7 +105,7 @@ static NSString *key_cache_path(void)
     if (!self) { NVGMTLLog("MTLIOAccelDevice refused accelerator port %u", port); return nil; }
     NSString *tpl = resource(@"templates"), *dpt = resource(@"dp-templates"), *cl = resource(@"compute-layout"), *gl = resource(@"graphics-layout"), *kc = key_cache_path();
     if (!tpl || !dpt) { NVGMTLLog("no device: the bundle lacks templates or dp-templates"); return nil; }
-    char why[256];
+    char why[1024];   /* the facade's reason (nvg_ngi.c) fits whole */
     if (nvg_frontal_open(getprogname(), tpl.fileSystemRepresentation, dpt.fileSystemRepresentation, kc.fileSystemRepresentation,
                          cl.fileSystemRepresentation, gl.fileSystemRepresentation, &_f, why, sizeof why)) {
         NVGMTLLog("no device for %s: %s", getprogname(), why);
@@ -223,23 +247,23 @@ static uint32_t storage_of(MTLResourceOptions o)
 
 /* ---- libraries ----------------------------------------------------------------------------------------------------- */
 - (id<MTLLibrary>)newLibraryWithData:(dispatch_data_t)data error:(NSError **)error
-{
+{ if (error) *error = nil;
     NSData *bytes = [NSData dataWithData:(NSData *)data];
     return [[NVGMTLLibrary alloc] initWithDevice:self data:bytes error:error];
 }
 - (id<MTLLibrary>)newLibraryWithURL:(NSURL *)url error:(NSError **)error
-{
+{ if (error) *error = nil;
     NSError *e = nil;
     NSData *d = [NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:&e];
     if (!d) { if (error) *error = e; return nil; }
     return [[NVGMTLLibrary alloc] initWithDevice:self data:d error:error];
 }
 - (id<MTLLibrary>)newLibraryWithFile:(NSString *)path error:(NSError **)error
-{
+{ if (error) *error = nil;
     return [self newLibraryWithURL:[NSURL fileURLWithPath:path] error:error];
 }
 - (id<MTLLibrary>)newDefaultLibraryWithBundle:(NSBundle *)bundle error:(NSError **)error
-{
+{ if (error) *error = nil;
     NSURL *u = [bundle URLForResource:@"default" withExtension:@"metallib"];
     if (!u) { if (error) *error = NVGMTLError(1, @"%@ has no default.metallib", bundle.bundlePath); return nil; }
     return [self newLibraryWithURL:u error:error];
@@ -247,7 +271,7 @@ static uint32_t storage_of(MTLResourceOptions o)
 - (id<MTLLibrary>)newDefaultLibrary { return [self newDefaultLibraryWithBundle:[NSBundle mainBundle] error:NULL]; }
 /* Metal source: Apple's compiler (through _MTLDevice) makes the AIR; its container is what NVGMetal reads */
 - (id<MTLLibrary>)newLibraryWithSource:(NSString *)source options:(MTLCompileOptions *)options error:(NSError **)error
-{
+{ if (error) *error = nil;
     NSString *refused = NVGMTLCompileOptionsRefusal(options);
     if (refused) { if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"newLibraryWithSource: %@", refused); return nil; }
     struct objc_super sup = { self, [MTLIOAccelDevice class] };
@@ -276,13 +300,13 @@ static uint32_t storage_of(MTLResourceOptions o)
 
 /* ---- compute pipelines --------------------------------------------------------------------------------------------- */
 - (id<MTLComputePipelineState>)newComputePipelineStateWithFunction:(id<MTLFunction>)function error:(NSError **)error
-{
+{ if (error) *error = nil;
     return [self newComputePipelineStateWithFunction:function options:MTLPipelineOptionNone reflection:NULL error:error];
 }
 - (id<MTLComputePipelineState>)newComputePipelineStateWithFunction:(id<MTLFunction>)function options:(MTLPipelineOption)options
                                                         reflection:(MTLAutoreleasedComputePipelineReflection *)reflection
                                                              error:(NSError **)error
-{
+{ if (error) *error = nil;
     if (reflection) *reflection = nil;
     if (![(id)function isKindOfClass:[NVGMTLFunction class]]) {
         if (error) *error = NVGMTLError(3, @"function %@ is not one of this device's", function.name);
@@ -301,7 +325,7 @@ static uint32_t storage_of(MTLResourceOptions o)
 - (id<MTLComputePipelineState>)newComputePipelineStateWithDescriptor:(MTLComputePipelineDescriptor *)desc options:(MTLPipelineOption)options
                                                           reflection:(MTLAutoreleasedComputePipelineReflection *)reflection
                                                                error:(NSError **)error
-{
+{ if (error) *error = nil;
     if (reflection) *reflection = nil;
     id<MTLFunction> f = desc.computeFunction;
     if (![(id)f isKindOfClass:[NVGMTLFunction class]]) {

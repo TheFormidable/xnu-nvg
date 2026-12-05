@@ -187,6 +187,31 @@ static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
 /* the core texture goes before the surface it reads the seed of (the superclass's dealloc then finds nothing left) */
 - (void)dealloc { [self destroyCore]; if (_surface) CFRelease(_surface); }
 @end
+
+/* A buffer over an IOSurface (-newBufferWithIOSurface:, SkyLight's PolyDeviceBlitBuffer::EnsureBuffer): an NVGMTLBuffer
+ * on the plane's video memory, imported by the same grant as the textures, with the same holds. NVGMTLBuffer's dealloc
+ * destroys the nvg_buffer; this one first takes it out of presentation's list and frees the import after the GPU. */
+@interface NVGMTLSurfaceBuffer : NVGMTLBuffer
+- (instancetype)initWithDevice:(NVGMTLDevice *)device surface:(struct nvg_surface_texture *)st iosurface:(IOSurfaceRef)surface;
+@end
+@implementation NVGMTLSurfaceBuffer {
+    NVGMTLDevice *_dev;
+    struct nvg_surface_texture *_st;
+    IOSurfaceRef _surface;
+}
+- (instancetype)initWithDevice:(NVGMTLDevice *)device surface:(struct nvg_surface_texture *)st iosurface:(IOSurfaceRef)surface
+{
+    /* NVGMTLBuffer destroys the buffer when its init fails: the import goes with it */
+    if (!(self = [super initWithDevice:device buffer:st->buf options:MTLResourceStorageModeShared])) {
+        nvg_present_buffer_forget(device.core, st);
+        return nil;
+    }
+    _dev = device; _st = st; _surface = (IOSurfaceRef)CFRetain(surface);
+    return self;
+}
+/* out of the commit hook's list while the surface (its seed) is still alive; NVGMTLBuffer's dealloc then destroys it */
+- (void)dealloc { nvg_present_buffer_forget(_dev.core, _st); _st = NULL; if (_surface) CFRelease(_surface); }
+@end
 #endif
 
 @implementation NVGMTLDevice (Present)
@@ -215,6 +240,28 @@ static struct nvg_surface_plane surface_plane(IOSurfaceRef s, NSUInteger plane)
     NVGMTLSurfaceTexture *t = [[NVGMTLSurfaceTexture alloc] initWithDevice:self surface:st descriptor:desc iosurface:surface plane:plane];
     if (!t) nvg_present_texture_destroy(self.core, st);
     return t;
+#endif
+}
+/* SkyLight's PolyDeviceBlitBuffer::EnsureBuffer (F4): a Shared buffer of the surface's bytes_per_row x height bytes,
+ * contents at IOSurfaceGetBaseAddress (the CPU sees the GPU's writes after an IOSurface lock, as in Metal) */
+- (id<MTLBuffer>)newBufferWithIOSurface:(IOSurfaceRef)surface
+{
+    if (!surface) { NVGMTLLog("newBufferWithIOSurface: without a surface"); return nil; }
+#ifndef NVGMTL_HAVE_TEXTURES
+    NVGMTLError(MTLCommandBufferErrorNotPermitted, @"IOSurface buffers: the textures package is not in this build");
+    return nil;
+#else
+    char why[320];
+    if (attach(self, why, sizeof why)) { NVGMTLError(MTLCommandBufferErrorNotPermitted, @"IOSurface %u: %s", IOSurfaceGetID(surface), why); return nil; }
+    const struct nvg_surface_plane p = surface_plane(surface, 0);
+    struct nvg_surface_texture *st = NULL;
+    const int r = nvg_present_buffer_create(self.core, &p, IOSurfaceGetBaseAddress(surface), &st, why, sizeof why);
+    if (r || !st) {
+        NVGMTLError(MTLCommandBufferErrorNotPermitted, @"newBufferWithIOSurface: IOSurface %u (%u planes, %u bytes a row x %u, alloc %llu): %s",
+                    p.surface, p.planes, p.bytes_per_row, p.height, (unsigned long long)p.alloc, why);
+        return nil;
+    }
+    return [[NVGMTLSurfaceBuffer alloc] initWithDevice:self surface:st iosurface:surface];
 #endif
 }
 @end

@@ -20,6 +20,7 @@ BOOL NVGMTLTextureDesc(MTLTextureDescriptor *d, struct nvg_texture_desc *out, NS
 /* called by dealloc: nvg_texture_destroy(device.core, core). A subclass that owns more (an IOSurface's memory)
  * overrides it and calls super. */
 - (void)destroyCore;
+- (void)nvgSetOwner:(id)owner;   /* kept alive with the texture, not shown (newTextureWithBytesNoCopy) */
 @end
 
 /* MTLBuffer newTextureWithDescriptor:offset:bytesPerRow: for a buffer of this device whose nvg_buffer is core:

@@ -18,7 +18,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 FRONTAL = ROOT / 'frontal'
 
 P6 = {'supportsFamily:', 'argumentBuffersSupport', 'readWriteTextureSupport', 'supportsTextureSampleCount:',
-      'supportsBCTextureCompression', 'maxBufferLength'}
+      'supportsBCTextureCompression', 'maxBufferLength', 'supportsSampleCount:'}
 
 # answers that are not claims of the table: derived from what nvg_device_create requires or measures, reviewed here
 REVIEWED = {
@@ -29,8 +29,18 @@ REVIEWED = {
                                 '(tools/nvgmetal_sync) is still pending',
 }
 
+# required methods of Metal's MTLDeviceSPI (NVGMTLDevice conforms to it: MTLAddDevice asserts it) that Metal's base
+# classes do not answer (census ~/nullmoth-claude/k1/caps-addev1/spi_gap.txt, macOS 25G342): the frontal must define
+# each, or a caller that trusts the conformance crashes with an unrecognized selector
+SPI_REQUIRED = {'singleFPConfig', 'halfFPConfig', 'doubleFPConfig', 'metalAssertionsEnabled', 'setMetalAssertionsEnabled:',
+                'supportsSampleCount:', 'newIndirectCommandBufferWithDescriptor:maxCount:options:',
+                'newIndirectComputeCommandEncoderWithBuffer:', 'newIndirectRenderCommandEncoderWithBuffer:',
+                'newVisibleFunctionTableWithDescriptor:',
+                # not required, but MTLIOAccelDevice's inherited version calls newVisibleFunctionTableWithDescriptor:
+                'newIntersectionFunctionTableWithDescriptor:'}
+
 CAPABILITY = re.compile(r'^(supports\w*|is\w*Supported|are\w*Supported|\w+Support|maxBufferLength)$')
-METHOD = re.compile(r'^-\s*\(([^)]*)\)\s*(\w+)((?::\s*\([^)]*\)\s*\w+\s*)?(?:\s+\w+:\s*\([^)]*\)\s*\w+\s*)*)', re.M)
+METHOD = re.compile(r'^-\s*\(([^)]*)\)\s*(\w+)((?::\s*\([^)]*\)\s*\w+)?(?:\s+\w+:\s*\([^)]*\)\s*\w+)*)', re.M)
 
 
 def selector(name, rest):
@@ -64,11 +74,13 @@ def strip_comments(s):
 
 def main():
     seen = {}
+    defined = set()
     errors = 0
     for f in sorted(FRONTAL.glob('*.m')):
         for block in device_blocks(strip_comments(f.read_text())):
             for m in METHOD.finditer(block):
                 sel = selector(m.group(2), m.group(3))
+                defined.add(sel)
                 base = sel.split(':')[0]
                 if not CAPABILITY.match(base):
                     continue
@@ -92,6 +104,9 @@ def main():
     for sel in missing:
         print(f'FAIL {sel} is not answered by the frontal (Metal would fall back to _MTLDevice\'s answer)')
     errors += len(missing)
+    for sel in sorted(SPI_REQUIRED - defined):
+        print(f'FAIL MTLDeviceSPI {sel} is not defined by NVGMTLDevice (unrecognized selector if Metal or an app calls it)')
+        errors += 1
     for sel in sorted(set(REVIEWED) - set(seen)):
         print(f'FAIL REVIEWED names {sel}, which the frontal does not define: drop the entry')
         errors += 1

@@ -558,6 +558,94 @@ static void free_planes(struct nvg_device *d)
         if (K.planes[i].memory) d->vk.FreeMemory(nvg_device_vk(d), K.planes[i].memory, NULL);
 }
 
+/* -newBufferWithIOSurface: (SkyLight, F4): a buffer on the plane's video memory, by the same grant, with the same holds */
+static void buffer_tests(struct nvg_device *d, struct nvg_cq *q)
+{
+    char why[320];
+    PFN_vkCmdFillBuffer fill = (PFN_vkCmdFillBuffer)nvg_dev_proc(d, "vkCmdFillBuffer");
+    PFN_vkCmdCopyBuffer copy = (PFN_vkCmdCopyBuffer)nvg_dev_proc(d, "vkCmdCopyBuffer");
+    PFN_vkMapMemory map = (PFN_vkMapMemory)nvg_dev_proc(d, "vkMapMemory");
+    PFN_vkUnmapMemory unmap = (PFN_vkUnmapMemory)nvg_dev_proc(d, "vkUnmapMemory");
+    const struct nvg_present_stats s0 = nvg_present_stats(d);
+    static uint8_t cpu[16384];   /* stands for IOSurfaceGetBaseAddress */
+
+    /* a surface of two planes: refused, nothing asked of the kernel */
+    k_surface(61, 0); k_surface(61, 1);
+    struct nvg_surface_plane two = nv12(61, 0);
+    struct nvg_surface_texture *x = NULL;
+    CHECK(nvg_present_buffer_create(d, &two, cpu, &x, why, sizeof why) == -1 && !x && strstr(why, "2 planes"));
+    CHECK(count(EV_GRANT, 61, -1) == 0);
+    /* a surface the kernel does not know: no descriptor */
+    struct nvg_surface_plane unknown = one_plane(63, 4096, 4, 4096, 1);
+    CHECK(nvg_present_buffer_create(d, &unknown, cpu, &x, why, sizeof why) == -1 && !x && strstr(why, "no descriptor"));
+
+    /* a buffer surface of 4 rows of 4096 bytes: the buffer is those 16384 bytes, granted in 64 KiB */
+    k_surface(60, 0);
+    struct nvg_surface_plane bp = one_plane(60, 4096, 4, 4096, 1);
+    struct nvg_surface_texture *sb = NULL;
+    int r = nvg_present_buffer_create(d, &bp, cpu, &sb, why, sizeof why);
+    if (r) fprintf(stderr, "  buffer: %s\n", why);
+    CHECK(r == 0 && sb && sb->buf && !sb->tex && sb->memory && sb->surface == 60 && sb->plane == 0);
+    if (!sb) return;
+    struct nvg_buffer *b = sb->buf;
+    CHECK(b->length == 16384 && b->contents == cpu && b->address && b->storage == NVG_STORAGE_SHARED && b->foreign);
+    CHECK(sb->block == find(60, 0)->block && K.last_grant == 65536);
+    struct nvg_present_stats s1 = nvg_present_stats(d);
+    CHECK(s1.buffers == s0.buffers + 1 && s1.textures == s0.textures + 1 && s1.imports == s0.imports + 1);
+
+    /* 1. the GPU writes the buffer: hold opened and DIRTY before the submission, released after; the bytes are the
+     *    plane's own memory */
+    struct nvg_cmd *c = nvg_cmd_create(d, q);
+    use_buffer(c, b, NVG_ACCESS_TRANSFER_WRITE);
+    fill(nvg_cb_vk(nvg_cmd_cb(c)), b->buffer, 0, VK_WHOLE_SIZE, 0xa5a5a5a5u);
+    int held = -1;
+    CHECK(submit(c, &held) == NVG_CB_COMPLETED);
+    CHECK(held == 1);
+    wait_released(60, 0);
+    CHECK(count(EV_OPEN, 60, NVG_CB_NOT_ENQUEUED) == 1 && count(EV_DIRTY, 60, NVG_CB_NOT_ENQUEUED) == 1);
+    CHECK(count(EV_CANCEL, 60, NVG_CB_COMPLETED) == 1);
+    CHECK(holds_out(60, 0) == 0 && find(60, 0)->dirty == 1);
+    {
+        void *m = NULL;
+        CHECK(map(nvg_device_vk(d), find(60, 0)->memory, 0, VK_WHOLE_SIZE, 0, &m) == 0 && m);
+        int ok = 1;
+        for (uint32_t i = 0; m && i < 16384; i++) if (((const uint8_t *)m)[i] != 0xa5) { ok = 0; break; }
+        CHECK(m && ok);
+        if (m) unmap(nvg_device_vk(d), find(60, 0)->memory);
+    }
+
+    /* 2. the CPU wrote the surface (seed moved), then a command buffer only reads the buffer: granted again first, no
+     *    hold (nothing written) */
+    struct nvg_buffer *dst = NULL;
+    CHECK(nvg_buffer_create(d, 16384, NVG_STORAGE_SHARED, &dst) == 0 && dst);
+    cpu_write(60, 0);
+    c = nvg_cmd_create(d, q);
+    use_buffer(c, b, NVG_ACCESS_TRANSFER_READ);
+    if (dst) use_buffer(c, dst, NVG_ACCESS_TRANSFER_WRITE);
+    VkBufferCopy region = { 0, 0, 16384 };
+    if (dst) copy(nvg_cb_vk(nvg_cmd_cb(c)), b->buffer, dst->buffer, 1, &region);
+    held = -1;
+    CHECK(submit(c, &held) == NVG_CB_COMPLETED);
+    CHECK(held == 0 && count(EV_REFRESH, 60, -1) == 1 && count(EV_OPEN, 60, -1) == 1);
+    if (dst) {
+        int ok = 1;
+        for (uint32_t i = 0; i < 16384; i++) if (((const uint8_t *)dst->contents)[i] != 0xa5) { ok = 0; break; }
+        CHECK(ok);   /* the GPU read the plane's memory */
+        nvg_buffer_destroy(d, dst);
+    }
+
+    /* 3. the frontal's way out (NVGMTLBuffer destroys the buffer itself): forget, then the owner's destroy */
+    nvg_present_buffer_forget(d, sb);
+    nvg_buffer_destroy(d, b);
+    CHECK(nvg_present_stats(d).buffers == s0.buffers && nvg_present_stats(d).textures == s0.textures);
+
+    /* 4. again on the same plane, gone with nvg_present_texture_destroy */
+    r = nvg_present_buffer_create(d, &bp, cpu, &sb, why, sizeof why);
+    CHECK(r == 0 && sb && sb->buf);
+    if (sb) nvg_present_texture_destroy(d, sb);
+    CHECK(nvg_present_stats(d).buffers == s0.buffers);
+}
+
 int main(void)
 {
     rules();
@@ -575,7 +663,7 @@ int main(void)
     VkResult vr;
     struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
     CHECK(q != NULL);
-    if (q) { device_tests(d, q); nvg_cq_destroy(q); }
+    if (q) { device_tests(d, q); buffer_tests(d, q); nvg_cq_destroy(q); }
     /* the planes' memory is the kernel's: it goes first (an import is a VkDeviceMemory of its own) */
     free_planes(d);
     nvg_device_destroy(d);   /* destroys the texture left behind, then its memory */
