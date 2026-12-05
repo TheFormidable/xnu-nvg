@@ -624,9 +624,14 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
             h.status = NVGA_ST_BUSY;
         } else {
             compositor_once(s);
-            if (s->rm_open)
+            if (s->rm_open) {
                 nvga_hold(&s->core, (uint64_t) (uintptr_t) task_, (uint32_t) proc_selfpid(), &h);
-            else
+                // P5: the plane's armed holds into its device cache resource's gartEvent (nvga_event.cpp)
+                const int k = h.status == NVGA_ST_OK && (h.op == NVGA_HOLD_ARM || h.op == NVGA_HOLD_ARM_FD)
+                            ? plane_slot(s, h.surface, h.plane) : -1;
+                if (k >= 0)
+                    nvgak::ev_hold_armed(accel_, h.surface, h.plane, s->side[k].res);
+            } else
                 h.status = NVGA_ST_NO_SURFACE;   // nothing granted yet on this boot
             family_unlock(accel_);
         }

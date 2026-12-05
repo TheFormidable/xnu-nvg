@@ -438,6 +438,25 @@ static void test_semaphore_share(void)
     be.sem_unref(be.ctx, a); be.sem_unref(be.ctx, c); be.sem_unref(be.ctx, d); be.sem_unref(be.ctx, e);
     CHECK(R.objects == live);
 
+    /* P5: the family's events retain the entry past its holds; it goes with the last reference, whichever it is */
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x77, 4, &a) == NV_OK && a);
+    CHECK(nvga_rm_sem_retain(&RM, a) == NV_OK && RM.sem[a - 1].refs == 2);
+    CHECK(nvga_rm_sem_retain(&RM, 0) == NV_ERR_INVALID_ARGUMENT && nvga_rm_sem_retain(&RM, NVGA_RM_MAX_SEM + 1) == NV_ERR_INVALID_ARGUMENT);
+    R.nfreed = 0;
+    be.sem_unref(be.ctx, a);                        /* the hold goes: the event's reference keeps it mapped */
+    CHECK(R.nfreed == 0 && be.sem_read(be.ctx, a, &v) == NV_OK);
+    nvga_rm_sem_unref(&RM, a);                      /* the last one */
+    CHECK(R.nfreed == 2 && R.objects == live && be.sem_read(be.ctx, a, &v) == NV_ERR_INVALID_ARGUMENT);
+    CHECK(nvga_rm_sem_retain(&RM, a) == NV_ERR_INVALID_ARGUMENT);   /* a freed entry is not revived */
+    nvga_rm_sem_unref(&RM, a);                      /* nor freed twice */
+    CHECK(R.nfreed == 2 && R.objects == live);
+    /* the other order: the event lets go first, the hold keeps it */
+    CHECK(be.sem_ref(be.ctx, 0xc1d0aaaa, 0x77, 4, &a) == NV_OK && nvga_rm_sem_retain(&RM, a) == NV_OK);
+    nvga_rm_sem_unref(&RM, a);
+    CHECK(be.sem_read(be.ctx, a, &v) == NV_OK);
+    be.sem_unref(be.ctx, a);
+    CHECK(R.objects == live && RM.sem[a - 1].h_surface == 0);
+
     /* ARM_FD: the same timeline exported once and armed every frame keeps its sem_ref; the import goes again */
     R.import_fd = 7; R.import_class = NV_SEMAPHORE_SURFACE; R.import_src = 0x900;
     CHECK(be.sem_ref_fd(be.ctx, 7, 2, &a) == NV_OK && a);

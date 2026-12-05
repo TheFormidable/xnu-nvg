@@ -13,6 +13,7 @@ clang++ -target x86_64-apple-macos13 -fapple-kext -mkernel -fno-rtti -fno-except
     -I "$A/kext" -I "$A/include" -c "$A/kext/NVGAccelerator.cpp" -o "$T/NVGAccelerator.o"
 clang++ -target x86_64-apple-macos13 -fapple-kext -mkernel -fno-rtti -fno-exceptions -std=gnu++17 -O2 -DNVGA_HOST_STUBS=1 -Wall -Werror -Wno-inconsistent-missing-override -Wno-overloaded-virtual -Wno-unused-parameter -I "$A/kext" -I "$A/include" -c "$A/kext/nvga_wsurf.cpp" -o "$T/nvga_wsurf.o"   # A6
 clang -target x86_64-apple-macos13 -std=gnu11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -I "$A/kext" -I "$A/src" -I "$A/include" -c "$A/kext/nvga_present_core.c" -o "$T/nvga_present_core.o"   # A5: kernel C, no libc
+clang -target x86_64-apple-macos13 -std=gnu11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -I "$A/kext" -c "$A/kext/nvga_event_core.c" -o "$T/nvga_event_core.o"   # P5: kernel C, no libc
 # D-K23: only C++ symbols may be defined (no memset/memcpy/strlen/printf... that the kernel also defines)
 BAD=$(python3 -c "
 import importlib.util, sys
@@ -25,7 +26,15 @@ CLASSES=$(sed -n '/#define NVGA_KEXT_CLASSES/,/^$/p' "$A/kext/NVGAccelerator.h" 
 set --
 for c in $CLASSES; do set -- "$@" --class "$c"; done
 python3 "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-25G342.json" "$A/kext/gen/iofam2_25G342.h" \
-    --obj "$T/NVGAccelerator.o" "$@"
+    --obj "$T/NVGAccelerator.o" "$@" | tee "$T/vtables.txt"
+# P5: the family's stamp address table exists only because NVGA's init (slot 35) calls setStampBaseAddress
+# (nvga_event.cpp); without the override the table stays NULL and the first signalStamp dereferences it. The slots
+# P5 must own, in the compiled vtables:
+for s in "NVGAEventMachine slot 35" "NVGAEventMachine slot 72" "NVGAEventMachine slot 73" "NVGAEventMachine slot 18" \
+         "NVGAMemoryMap slot 18"; do
+    grep -q "^$s: NVGA overrides" "$T/vtables.txt" || { echo "P5: $s is not NVGA's own"; exit 1; }
+done
+echo "P5 slots (event machine init 35, stamp interrupts 72/73, free; memory map free): NVGA's own"
 # A7 (docs/NVGA-A7-cabeceras-kdk.md): the tables made from the Kernel Debug Kits. 25G342's must say what the Mac's
 # kernel collections say, slot for slot; the headers made from them are current; the 24G517 (macOS 15.7.4) layer
 # passes the same probe; the DWARF field headers compile as C and as C++ and stay within each root's size (a
