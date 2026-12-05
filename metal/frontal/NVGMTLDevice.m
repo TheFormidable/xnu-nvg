@@ -247,23 +247,23 @@ static uint32_t storage_of(MTLResourceOptions o)
 
 /* ---- libraries ----------------------------------------------------------------------------------------------------- */
 - (id<MTLLibrary>)newLibraryWithData:(dispatch_data_t)data error:(NSError **)error
-{
+{ if (error) *error = nil;
     NSData *bytes = [NSData dataWithData:(NSData *)data];
     return [[NVGMTLLibrary alloc] initWithDevice:self data:bytes error:error];
 }
 - (id<MTLLibrary>)newLibraryWithURL:(NSURL *)url error:(NSError **)error
-{
+{ if (error) *error = nil;
     NSError *e = nil;
     NSData *d = [NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:&e];
     if (!d) { if (error) *error = e; return nil; }
     return [[NVGMTLLibrary alloc] initWithDevice:self data:d error:error];
 }
 - (id<MTLLibrary>)newLibraryWithFile:(NSString *)path error:(NSError **)error
-{
+{ if (error) *error = nil;
     return [self newLibraryWithURL:[NSURL fileURLWithPath:path] error:error];
 }
 - (id<MTLLibrary>)newDefaultLibraryWithBundle:(NSBundle *)bundle error:(NSError **)error
-{
+{ if (error) *error = nil;
     NSURL *u = [bundle URLForResource:@"default" withExtension:@"metallib"];
     if (!u) { if (error) *error = NVGMTLError(1, @"%@ has no default.metallib", bundle.bundlePath); return nil; }
     return [self newLibraryWithURL:u error:error];
@@ -271,7 +271,7 @@ static uint32_t storage_of(MTLResourceOptions o)
 - (id<MTLLibrary>)newDefaultLibrary { return [self newDefaultLibraryWithBundle:[NSBundle mainBundle] error:NULL]; }
 /* Metal source: Apple's compiler (through _MTLDevice) makes the AIR; its container is what NVGMetal reads */
 - (id<MTLLibrary>)newLibraryWithSource:(NSString *)source options:(MTLCompileOptions *)options error:(NSError **)error
-{
+{ if (error) *error = nil;
     NSString *refused = NVGMTLCompileOptionsRefusal(options);
     if (refused) { if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"newLibraryWithSource: %@", refused); return nil; }
     struct objc_super sup = { self, [MTLIOAccelDevice class] };
@@ -300,13 +300,13 @@ static uint32_t storage_of(MTLResourceOptions o)
 
 /* ---- compute pipelines --------------------------------------------------------------------------------------------- */
 - (id<MTLComputePipelineState>)newComputePipelineStateWithFunction:(id<MTLFunction>)function error:(NSError **)error
-{
+{ if (error) *error = nil;
     return [self newComputePipelineStateWithFunction:function options:MTLPipelineOptionNone reflection:NULL error:error];
 }
 - (id<MTLComputePipelineState>)newComputePipelineStateWithFunction:(id<MTLFunction>)function options:(MTLPipelineOption)options
                                                         reflection:(MTLAutoreleasedComputePipelineReflection *)reflection
                                                              error:(NSError **)error
-{
+{ if (error) *error = nil;
     if (reflection) *reflection = nil;
     if (![(id)function isKindOfClass:[NVGMTLFunction class]]) {
         if (error) *error = NVGMTLError(3, @"function %@ is not one of this device's", function.name);
@@ -325,7 +325,7 @@ static uint32_t storage_of(MTLResourceOptions o)
 - (id<MTLComputePipelineState>)newComputePipelineStateWithDescriptor:(MTLComputePipelineDescriptor *)desc options:(MTLPipelineOption)options
                                                           reflection:(MTLAutoreleasedComputePipelineReflection *)reflection
                                                                error:(NSError **)error
-{
+{ if (error) *error = nil;
     if (reflection) *reflection = nil;
     id<MTLFunction> f = desc.computeFunction;
     if (![(id)f isKindOfClass:[NVGMTLFunction class]]) {

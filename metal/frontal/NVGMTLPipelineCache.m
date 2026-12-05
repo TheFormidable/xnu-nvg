@@ -152,7 +152,7 @@ static NSError *archive_error(MTLBinaryArchiveError code, NSString *fmt, ...)
 @synthesize label = _label;
 
 - (instancetype)initWithDevice:(NVGMTLDevice *)device descriptor:(MTLBinaryArchiveDescriptor *)d error:(NSError **)error
-{
+{ if (error) *error = nil;
     if (!(self = [super init])) return nil;
     _device = device;
     const struct nvg_sc_id *id = device.pipelineCacheIdentity;
@@ -193,7 +193,7 @@ static NSError *archive_error(MTLBinaryArchiveError code, NSString *fmt, ...)
 /* add*: the pipeline is made as the app would make it (the same compile, so the archive holds exactly what a creation
  * looks up), with this archive recording every stage; the pipeline object is then dropped */
 - (BOOL)addComputePipelineFunctionsWithDescriptor:(MTLComputePipelineDescriptor *)d error:(NSError **)error
-{
+{ if (error) *error = nil;
     NVGMTLArchiveScope s = { { NULL, 0, _c, 0, NULL }, NULL };
     nvg_shader_scope_push(&s.sc);
     id<MTLComputePipelineState> p = [_device newComputePipelineStateWithDescriptor:d options:MTLPipelineOptionNone reflection:NULL error:error];
@@ -201,7 +201,7 @@ static NSError *archive_error(MTLBinaryArchiveError code, NSString *fmt, ...)
     return p != nil;
 }
 - (BOOL)addRenderPipelineFunctionsWithDescriptor:(MTLRenderPipelineDescriptor *)d error:(NSError **)error
-{
+{ if (error) *error = nil;
     NVGMTLArchiveScope s = { { NULL, 0, _c, 0, NULL }, NULL };
     nvg_shader_scope_push(&s.sc);
     id<MTLRenderPipelineState> p = [_device newRenderPipelineStateWithDescriptor:d error:error];
@@ -209,7 +209,7 @@ static NSError *archive_error(MTLBinaryArchiveError code, NSString *fmt, ...)
     return p != nil;
 }
 - (BOOL)addMeshRenderPipelineFunctionsWithDescriptor:(MTLMeshRenderPipelineDescriptor *)d error:(NSError **)error
-{
+{ if (error) *error = nil;
     NVGMTLArchiveScope s = { { NULL, 0, _c, 0, NULL }, NULL };
     nvg_shader_scope_push(&s.sc);
     id<MTLRenderPipelineState> p = [_device newRenderPipelineStateWithMeshDescriptor:d options:MTLPipelineOptionNone reflection:NULL error:error];
@@ -217,26 +217,26 @@ static NSError *archive_error(MTLBinaryArchiveError code, NSString *fmt, ...)
     return p != nil;
 }
 - (BOOL)addTileRenderPipelineFunctionsWithDescriptor:(MTLTileRenderPipelineDescriptor *)d error:(NSError **)error
-{
+{ if (error) *error = nil;
     if (error) *error = archive_error(MTLBinaryArchiveErrorCompilationFailure, @"tile pipeline %@: tile memory is not supported", d.label ?: @"");
     return NO;
 }
 - (BOOL)addFunctionWithDescriptor:(MTLFunctionDescriptor *)d library:(id<MTLLibrary>)library error:(NSError **)error
-{
+{ if (error) *error = nil;
     (void)library;
     if (error) *error = archive_error(MTLBinaryArchiveErrorCompilationFailure, @"function %@: binary functions (function pointers, "
                                       "visible functions) are not supported: supportsFunctionPointers is NO", d.name ?: @"");
     return NO;
 }
 - (BOOL)addLibraryWithDescriptor:(MTLStitchedLibraryDescriptor *)d error:(NSError **)error
-{
+{ if (error) *error = nil;
     (void)d;
     if (error) *error = archive_error(MTLBinaryArchiveErrorCompilationFailure, @"stitched libraries are not supported (their functions "
                                       "are visible functions, called through function pointers, which NVGMetal does not offer)");
     return NO;
 }
 - (BOOL)serializeToURL:(NSURL *)url error:(NSError **)error
-{
+{ if (error) *error = nil;
     size_t n = nvg_shader_cache_serialize(_c, NULL, 0);
     NSMutableData *data = [NSMutableData dataWithLength:n];
     /* entries added between the two calls make the second one refuse (size): measured again then */
@@ -359,7 +359,7 @@ NSString *NVGMTLCompileOptionsRefusal(MTLCompileOptions *o)
 /* ==== the device ======================================================================================================= */
 @implementation NVGMTLDevice (PipelineCache)
 - (id<MTLBinaryArchive>)newBinaryArchiveWithDescriptor:(MTLBinaryArchiveDescriptor *)d error:(NSError **)error
-{
+{ if (error) *error = nil;
     return [[NVGMTLBinaryArchive alloc] initWithDevice:self descriptor:d error:error];
 }
 
@@ -421,7 +421,7 @@ NSString *NVGMTLCompileOptionsRefusal(MTLCompileOptions *o)
 }
 
 - (id<MTLLibrary>)newLibraryWithStitchedDescriptor:(MTLStitchedLibraryDescriptor *)d error:(NSError **)error
-{
+{ if (error) *error = nil;
     (void)d;
     if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"stitched libraries are not supported (their functions are visible "
                                     "functions, called through function pointers: supportsFunctionPointers is NO)");
@@ -444,7 +444,7 @@ NSString *NVGMTLCompileOptionsRefusal(MTLCompileOptions *o)
     NVGMTLDeliver(^{ handler(f, e); });
 }
 - (id<MTLFunction>)newIntersectionFunctionWithDescriptor:(MTLIntersectionFunctionDescriptor *)d error:(NSError **)error
-{
+{ if (error) *error = nil;
     if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"intersection function %@: ray tracing is not supported", d.name ?: @"");
     return nil;
 }

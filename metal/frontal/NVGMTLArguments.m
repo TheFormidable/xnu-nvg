@@ -623,13 +623,13 @@ uint64_t NVGMTLArgsRenderStages(MTLRenderStages s)
 }
 
 - (id<MTLDynamicLibrary>)newDynamicLibrary:(id<MTLLibrary>)library error:(NSError **)error
-{
+{ if (error) *error = nil;
     if (error) *error = NVGMTLError(MTLDynamicLibraryErrorUnsupported, @"newDynamicLibrary (%@): dynamic libraries are not supported",
                                     library.label ? library.label : @"library");
     return nil;
 }
 - (id<MTLDynamicLibrary>)newDynamicLibraryWithURL:(NSURL *)url error:(NSError **)error
-{
+{ if (error) *error = nil;
     if (error) *error = NVGMTLError(MTLDynamicLibraryErrorUnsupported, @"newDynamicLibraryWithURL (%@): dynamic libraries are not supported",
                                     url.path);
     return nil;

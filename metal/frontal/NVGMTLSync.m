@@ -271,7 +271,7 @@ static struct nvg_counter_buffer *sample_core(NVGMTLCommandBuffer *cb, id<MTLCou
     return [self nvgTimestamps] ? @[ set ] : @[];
 }
 - (id<MTLCounterSampleBuffer>)newCounterSampleBufferWithDescriptor:(MTLCounterSampleBufferDescriptor *)desc error:(NSError **)error
-{
+{ if (error) *error = nil;
     NSString *why = nil;
     if (![(id)desc.counterSet isKindOfClass:[NVGMTLCounterSet class]]) why = @"the counter set is not this device's";
     else if (desc.storageMode != MTLStorageModeShared && desc.storageMode != MTLStorageModePrivate) why = @"storage mode";
