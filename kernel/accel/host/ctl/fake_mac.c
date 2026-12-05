@@ -747,7 +747,7 @@ static uint32_t cache_get(struct surf *s)
 {
     if (s->bound)
         return NVGA_ST_OK;
-    struct nvga_plane_desc d = { s->w, s->h, s->bpr, s->format, s->bytes, NVGA_LAYOUT_PITCH, 1 };
+    struct nvga_plane_desc d = { s->w, s->h, s->bpr, s->format, s->bytes, NVGA_LAYOUT_PITCH, 1, nvga_vram_min(s->bpr, s->h) };
     uint32_t st = nvga_plane_add(&core, s->id, 0, TASK, &d, (uint64_t) (uintptr_t) s->mem);
     if (st)
         return st;

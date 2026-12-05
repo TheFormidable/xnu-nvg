@@ -34,7 +34,7 @@ namespace nvgak {
 // ---- nvga_surf.cpp ----
 // The plane geometry NVGA registers (the IOSurface's own, page rounded within its memory): bytes, 0 when NVGA cannot
 // use the plane; *bpr its bytes per row. Takes no lock.
-uint64_t a4_plane_bytes(OSObject *surf, uint32_t plane, uint64_t *bpr);
+uint64_t a4_plane_bytes(OSObject *surf, uint32_t plane, uint64_t *bpr, uint64_t *vram = nullptr);   // vram: what the core allocates
 // P6: the plane's offset in the IOSurface's memory descriptor (what the family's system memory of the resource covers),
 // 0 when NVGA cannot use the plane. Takes no lock.
 uint64_t a4_plane_offset(OSObject *surf, uint32_t plane);

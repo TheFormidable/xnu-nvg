@@ -335,6 +335,23 @@ Desde 0.5.8, después de `cache_bind` el grant o export llama a `nvgak::cache_wi
 0x2 y la familia lleva la cuenta en `vidmem_wired`. Al liberar el recurso, `IOAccelVidMemory::free` lo desfija.
 nvga-slots: "cache: wired at grant/export".
 
+### 9.2.3 0.5.9: la VRAM cubre el layout del ICD (15.º K1, G4)
+
+El ICD importa la imagen lineal de una IOSurface con su propio layout: filas alineadas a 128 B y altura redondeada a 128
+filas (1920x1080 BGRA: 7680 × 1152 = 8 847 360 B; RGhA 17 694 720 B). Con 0.5.8 la VRAM del plano medía bpr × alto
+redondeado a 64 KiB, y el import se rechazaba (-2, luego 0x80000002). Desde 0.5.9:
+
+- `nvga_plane_desc.vram_min = nvga_vram_min(bpr, alto)` (src/nvga_core.h). `ensure_vram` reserva max(bytes, vram_min).
+  `calculateIOSurfaceDeviceCacheVRAMBytes` devuelve ese mismo tamaño a la familia.
+- GRANT/EXPORT sin rango aceptan un `size` mayor que el plano, hasta el doble de lo que NVGA reservaría. Antes de la
+  primera reserva fija la reserva. Después, pedir más de lo ya compartido es LIMIT. Con rango, todo sigue dentro de
+  `desc.bytes`. `size` devuelve lo reservado.
+- Page-on y page-off copian solo `desc.bytes`, el layout de la IOSurface.
+
+Queda del lado del ICD (D1): el pitch. La IOSurface alinea las filas a 64 B, y el ICD a 128 (832 → 896 a 200 px). El
+contenido de la VRAM lleva el pitch de la IOSurface. Los bytes por fila de una IOSurface no los decide ningún kext (no
+hay propiedad de alineación en IOSurface.kext de 25G342), así que el import debe usar el bpr de la IOSurface.
+
 ### 9.3 Contrato con NVGMetal (y con quien lea un plano)
 
 - **Píxeles viejos:** un lector que importó la VRAM y no vuelve a pedirla no ve lo que la CPU escribió después. NVGMetal

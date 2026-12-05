@@ -428,12 +428,12 @@ nvga_ret_t NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes(unsigned long lo
     OSObject *cache = *(OSObject *volatile *) at(this, RES_CACHE);
     OSObject *surf = cache ? *(OSObject *volatile *) at(cache, CACHE_SURF) : nullptr;
     const uint32_t plane = cache ? *(volatile uint32_t *) at(cache, CACHE_PLANE) : 0;
-    uint64_t bpr = 0;
-    const uint64_t bytes = surf ? nvgak::a4_plane_bytes(surf, plane, &bpr) : 0;
+    uint64_t bpr = 0, vmin = 0;
+    const uint64_t bytes = surf ? nvgak::a4_plane_bytes(surf, plane, &bpr, &vmin) : 0;
     nv.surf = surf;
     nv.plane = plane;
     nv.sys_off = bytes ? nvgak::a4_plane_offset(surf, plane) : 0;
-    nv.bytes = (bytes + 0xffffull) & ~0xffffull;   // the core's video memory is a 64 KiB multiple
+    nv.bytes = bytes ? (vmin + 0xffffull) & ~0xffffull : 0;   // the core's allocation: 64 KiB multiple, ICD rows (0.5.9)
     nv.bpr = bpr;
     if (vram)
         *vram = nv.bytes;

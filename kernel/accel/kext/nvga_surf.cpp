@@ -314,11 +314,12 @@ static uint32_t plane_geometry(OSObject *surf, uint32_t plane, IOMemoryDescripto
     d.bytes = bytes;
     d.layout = NVGA_LAYOUT_PITCH;
     d.cpu_cacheable = nvga_ios_cache(surf) == 0;   // the IOSurface's default (cacheable) CPU mapping
+    d.vram_min = nvga_vram_min(d.bytes_per_row, d.height);   // 0.5.9: the ICD's padded layout must fit the grant
     *mdp = md, *offp = off, *dp = d;
     return NVGA_ST_OK;
 }
 
-uint64_t nvgak::a4_plane_bytes(OSObject *surf, uint32_t plane, uint64_t *bpr)
+uint64_t nvgak::a4_plane_bytes(OSObject *surf, uint32_t plane, uint64_t *bpr, uint64_t *vram)
 {
     IOMemoryDescriptor *md;
     uint64_t off;
@@ -327,6 +328,8 @@ uint64_t nvgak::a4_plane_bytes(OSObject *surf, uint32_t plane, uint64_t *bpr)
         return 0;
     if (bpr)
         *bpr = d.bytes_per_row;
+    if (vram)
+        *vram = d.vram_min > d.bytes ? d.vram_min : d.bytes;
     return d.bytes;
 }
 
