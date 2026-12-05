@@ -5,6 +5,7 @@
  * own file (NVGMTLTextures.m, NVGMTLRender.m, NVGMTLSync.m, NVGMTLPresent.m, NVGMTLArguments.m: categories of the
  * same classes); this file and the shared headers belong to the integrator. */
 #import "NVGMTLInternal.h"
+#import "NVGMTLArguments.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <stdarg.h>
@@ -227,19 +228,21 @@ static uint32_t storage_of(MTLResourceOptions o)
                                                         reflection:(MTLAutoreleasedComputePipelineReflection *)reflection
                                                              error:(NSError **)error
 {
-    (void)options;
-    if (reflection) *reflection = nil;   /* reflection objects: not offered in M3 */
+    if (reflection) *reflection = nil;
     if (![(id)function isKindOfClass:[NVGMTLFunction class]]) {
         if (error) *error = NVGMTLError(3, @"function %@ is not one of this device's", function.name);
         return nil;
     }
-    return NVGMTLMakeComputePipeline(self, (NVGMTLFunction *)function, nil, 0, error);
+    id<MTLComputePipelineState> p = NVGMTLMakeComputePipeline(self, (NVGMTLFunction *)function, nil, 0, error);
+    /* BindingInfo and ArgumentInfo are the same bit; nil when air2nvvm gives no arguments */
+    if (p && reflection && (options & MTLPipelineOptionBindingInfo))
+        *reflection = NVGMTLArgsComputeReflection((NVGMTLFunction *)function, NULL);
+    return p;
 }
 - (id<MTLComputePipelineState>)newComputePipelineStateWithDescriptor:(MTLComputePipelineDescriptor *)desc options:(MTLPipelineOption)options
                                                           reflection:(MTLAutoreleasedComputePipelineReflection *)reflection
                                                                error:(NSError **)error
 {
-    (void)options;
     if (reflection) *reflection = nil;
     id<MTLFunction> f = desc.computeFunction;
     if (![(id)f isKindOfClass:[NVGMTLFunction class]]) {
@@ -250,7 +253,10 @@ static uint32_t storage_of(MTLResourceOptions o)
         if (error) *error = NVGMTLError(4, @"linked functions and preloaded libraries are not supported yet");
         return nil;
     }
-    return NVGMTLMakeComputePipeline(self, (NVGMTLFunction *)f, desc.label, desc.maxTotalThreadsPerThreadgroup, error);
+    id<MTLComputePipelineState> p = NVGMTLMakeComputePipeline(self, (NVGMTLFunction *)f, desc.label, desc.maxTotalThreadsPerThreadgroup, error);
+    if (p && reflection && (options & MTLPipelineOptionBindingInfo))
+        *reflection = NVGMTLArgsComputeReflection((NVGMTLFunction *)f, NULL);
+    return p;
 }
 - (void)newComputePipelineStateWithFunction:(id<MTLFunction>)function completionHandler:(MTLNewComputePipelineStateCompletionHandler)handler
 {

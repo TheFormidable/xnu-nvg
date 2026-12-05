@@ -4,6 +4,7 @@
  * nvg-core's (nvg_device: nvg_cmd, nvg_compute_*, nvg_blit_*); the queue model is nvg_queue's (Metal's enqueue order,
  * one timeline per MTLCommandQueue, completion in submission order). */
 #import "NVGMTLInternal.h"
+#import "NVGMTLArguments.h"
 
 @implementation NVGMTLComputeCommandEncoder {
     NVGMTLCommandBuffer *_cb;
@@ -60,12 +61,15 @@
 }
 /* resources reached through argument buffers or addresses are read and written by every later dispatch; with every
  * bound buffer already counted that way, a useResource adds nothing M3 can use yet (argument buffers: F2) */
-- (void)useResource:(id<MTLResource>)resource usage:(MTLResourceUsage)usage { (void)usage; [_cb keep:resource]; }
+- (void)useResource:(id<MTLResource>)resource usage:(MTLResourceUsage)usage
+{
+    NVGMTLArgsUseResource(_cb, resource, usage, NVG_STAGE_COMPUTE_SHADER);   /* keeps it; an untracked object fails the command buffer */
+}
 - (void)useResources:(const id<MTLResource> __unsafe_unretained *)resources count:(NSUInteger)count usage:(MTLResourceUsage)usage
 {
     for (NSUInteger i = 0; i < count; i++) [self useResource:resources[i] usage:usage];
 }
-- (void)useHeap:(id<MTLHeap>)heap { [_cb keep:heap]; }
+- (void)useHeap:(id<MTLHeap>)heap { NVGMTLArgsUseHeap(_cb, heap, NVG_STAGE_COMPUTE_SHADER); }
 /* a serial encoder orders every dispatch already (each is a barrier point of everything bound) */
 - (void)memoryBarrierWithScope:(MTLBarrierScope)scope { (void)scope; }
 - (void)memoryBarrierWithResources:(const id<MTLResource> __unsafe_unretained *)r count:(NSUInteger)n { (void)r; (void)n; }
