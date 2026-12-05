@@ -469,7 +469,7 @@ void NVGFramebuffer::publishFlipStats()
         { "by-event", f->by_event }, { "by-notifier", f->by_notifier }, { "stale-events", f->stale_events },
         { "producer-callbacks", (unsigned long long)fSemCallbacks }, { "sem-signals", f->sem_signals },
         { "sem-stale", f->sem_stale }, { "cancels", f->cancels }, { "hard-abandons", f->hard_abandons },
-        { "pending", f->queued != NVGFB_NO_INDEX }, { "waited-vblanks", f->waited_vblanks },
+        { "pending", f->queued != NVGFB_NO_INDEX }, { "nocommits", f->nocommits }, { "waited-vblanks", f->waited_vblanks },
         { "notifier", fNotif != nullptr }, { "vblanks", (unsigned long long)fVblCount },
     };
     for (unsigned i = 0; i < sizeof kv / sizeof kv[0]; i++) {

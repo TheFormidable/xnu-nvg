@@ -638,7 +638,7 @@ int nvgfb_flip_occurred(struct nvgfb_dev *d, NvU32 head, NvU32 layer, NvU64 vbla
     const int st = d->flip.cancelled ? NVGFB_DONE_CANCELLED : 0;
     d->flip.front = d->flip.queued;
     d->flip.queued = NVGFB_NO_INDEX;
-    d->flip.cancelled = 0; d->flip.waited_vblanks = 0;
+    d->flip.cancelled = 0; d->flip.waited_vblanks = 0; d->flip.nocommit = 0;
     if (d->flip.front == NVGFB_EXT_BUF) {
         nvgfb_flip_done_fn done = d->ext.done;
         void *ctx = d->ext.ctx;
@@ -765,6 +765,14 @@ enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *me
 
     surf = scache_get(d, mem, w, h, pitch, fmt);
     if (!surf) return fail(d, NVGFB_ERR_SURFACE, "flip_ext: createSurface");
+    if (!ss && d->flip.front == NVGFB_EXT_BUF && surf == d->ext_front) {   /* already on screen, nothing to wait for */
+        z(&d->ext, sizeof d->ext);
+        d->ext.surf = surf; d->ext.done = done; d->ext.ctx = ctx;
+        d->flip.waited_vblanks = 0; d->flip.cancelled = 0;
+        d->flip.nocommit = 1; d->flip.nocommits++;
+        d->flip.queued = NVGFB_EXT_BUF;
+        return NVGFB_OK;
+    }
 
     z(&d->ext, sizeof d->ext);
     d->ext.surf = surf; d->ext.done = done; d->ext.ctx = ctx;
@@ -820,7 +828,7 @@ int nvgfb_flip_event(struct nvgfb_dev *d, NvU64 vblank_ns)
     NvU64 ts;
     if (!d) return 0;
     d->flip.events++;
-    if (d->flip.queued == NVGFB_NO_INDEX) return 0;   /* already completed by the notifier */
+    if (d->flip.queued == NVGFB_NO_INDEX || d->flip.nocommit) return 0;   /* completed by the notifier / nothing sent */
     if (notif_query(d, &ts) == 0) { d->flip.stale_events++; return 0; }
     d->flip.by_event++;
     return nvgfb_flip_occurred(d, d->head, NVKMS_KAPI_LAYER_PRIMARY_IDX, vblank_ns);
@@ -831,6 +839,7 @@ int nvgfb_flip_vblank(struct nvgfb_dev *d, NvU64 vblank_ns)
     NvU64 ts;
     if (!d || d->flip.queued == NVGFB_NO_INDEX) return 0;
     d->flip.waited_vblanks++;
+    if (d->flip.nocommit) return nvgfb_flip_occurred(d, d->head, NVKMS_KAPI_LAYER_PRIMARY_IDX, vblank_ns);
     if (notif_query(d, &ts) == 1) {
         d->flip.by_notifier++;
         return nvgfb_flip_occurred(d, d->head, NVKMS_KAPI_LAYER_PRIMARY_IDX, ts ? ts : vblank_ns);
@@ -889,7 +898,7 @@ void nvgfb_flip_abandon(struct nvgfb_dev *d)
     if (!d || d->flip.queued == NVGFB_NO_INDEX) return;
     if (d->flip.queued == NVGFB_EXT_BUF) ext_abandon(d, -1);
     else home_abandon(d, -1);
-    d->flip.queued = NVGFB_NO_INDEX;
+    d->flip.queued = NVGFB_NO_INDEX; d->flip.nocommit = 0;
 }
 
 enum nvgfb_status nvgfb_flip_home(struct nvgfb_dev *d, nvgfb_flip_done_fn done, void *ctx, NvBool tearing)
@@ -898,6 +907,12 @@ enum nvgfb_status nvgfb_flip_home(struct nvgfb_dev *d, nvgfb_flip_done_fn done, 
     if (!d || !d->buf[0].surf) return NVGFB_ERR_ARGS;
     if (nvgfb_flip_pending(d)) return fail(d, NVGFB_ERR_FLIP_BUSY, "flip_home: pending");
     d->home.done = done; d->home.ctx = ctx;   /* before the commit: the event may beat the return */
+    if (d->flip.front == 0 && !d->ext_front) {   /* buffer 0 already on screen: nothing for NVKMS to do */
+        d->flip.waited_vblanks = 0; d->flip.cancelled = 0;
+        d->flip.nocommit = 1; d->flip.nocommits++;
+        d->flip.queued = 0;
+        return NVGFB_OK;
+    }
     s = nvgfb_flip_to(d, 0, tearing);
     if (s != NVGFB_OK) { d->home.done = 0; d->home.ctx = 0; }
     return s;

@@ -146,6 +146,10 @@ struct nvgfb_flip {
     NvU64 cancels, hard_abandons;
     NvU32 waited_vblanks;        /* vblanks seen with the current flip pending */
     NvU8  cancelled;             /* nvgfb_flip_cancel ran on the pending flip: done() reports NVGFB_DONE_CANCELLED */
+    NvU8  nocommit;              /* K1 boot 16: the pending "flip" asked for what is already on screen. NVKMS sends
+                                    no update then (no notifier write, no event), so none was committed: it completes
+                                    at the next vblank */
+    NvU64 nocommits;
 };
 
 /* done() status of a flip that latched after nvgfb_flip_cancel released its waits. */
@@ -315,8 +319,9 @@ enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *me
                                  nvgfb_flip_done_fn done, void *ctx, NvBool tearing);
 /* NVGAccelerator stops presenting: flip the primary layer back to buffer 0 (the framebuffer WindowServer draws
  * into) in the current mode. done(ctx, head, vblank_ns, 0) when it latches, done(..., -1) if abandoned; not called
- * when an error is returned. Always a real flip, even if buffer 0 is already on screen, so done is never called
- * from inside this call. */
+ * when an error is returned; never from inside this call. When buffer 0 is already on screen nothing is committed
+ * (NVKMS would send no update, so neither notifier nor event would ever come: K1 boot 16) and done follows at the
+ * next vblank. */
 enum nvgfb_status nvgfb_flip_home(struct nvgfb_dev *d, nvgfb_flip_done_fn done, void *ctx, NvBool tearing);
 /* The work-loop half of the producer callback: releases the display semaphore. */
 void nvgfb_sem_signal(struct nvgfb_dev *d, NvU32 sem_index);
