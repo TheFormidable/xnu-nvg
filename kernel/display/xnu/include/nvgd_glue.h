@@ -67,6 +67,16 @@ struct nvgd_display_ptrs {
 /* 1 and *p filled when p->abi is NVGD_DISPLAY_PTRS_ABI, 0 otherwise (nothing written). */
 int nvgd_display_ptrs_fill(struct nvgd_display_ptrs *p);
 
+/* callPlatformFunction("nvgDisplayMemRM", false, struct nvgd_display_mem_rm *, 0, 0, 0): nvg_display_mem_rm for
+ * NVGFramebuffer, which hands the handles to NVGAccelerator. Same layout as NVGFramebuffer's
+ * struct nvgfb_display_mem_rm. 1 and the handles filled on success, 0 otherwise. */
+struct nvgd_display_mem_rm {
+    void        *device;
+    void        *memory;
+    unsigned int h_client, h_memory;
+};
+int nvgd_display_mem_rm_fill(struct nvgd_display_mem_rm *a);
+
 #ifdef __cplusplus
 }
 #endif
