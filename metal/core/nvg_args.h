@@ -62,8 +62,9 @@ uint32_t nvg_args_heap_sampler(struct nvg_device *d, VkSampler s, char *why, siz
 /* The index dies now; it is handed out again once the GPU finished everything submitted until this call. */
 void nvg_args_heap_release(struct nvg_device *d, int kind, uint32_t index);
 /* Binds set 2 in cb (every NVGMetal pipeline layout has the heap at set 2). -1 (and the command buffer's
- * error) without a heap. The hook's prepare calls it before each dispatch and draw (binding set 0 does not disturb it,
- * but a pipeline layout switch can, so it is bound every time). */
+ * error) without a heap. The hook's prepare calls it before each dispatch and draw; it binds only when cb, the layout or
+ * the heap's set changed since the last bind in this encoder (binding sets 0 and 1 with the same layout does not
+ * disturb set 2; a layout switch, a new VkCommandBuffer or the end of the encoder makes it bind again). */
 int nvg_args_bind_heap(struct nvg_cmd *c, VkCommandBuffer cb, VkPipelineBindPoint bp, VkPipelineLayout layout);
 /* Registers the package's hook now (otherwise done by the first heap call). */
 void nvg_args_attach(struct nvg_device *d);

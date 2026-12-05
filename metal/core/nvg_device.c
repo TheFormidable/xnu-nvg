@@ -574,6 +574,7 @@ void nvg_device_destroy(struct nvg_device *d)
         }
         pthread_mutex_lock(&d->mu);
         while (d->free_chunks) { struct chunk *k = d->free_chunks; d->free_chunks = k->next; chunk_destroy(d, k); }
+        while (d->free_uses) { void *u = d->free_uses; memcpy(&d->free_uses, u, sizeof u); free(u); }
         pthread_mutex_unlock(&d->mu);
         nvg_pq_destroy(d->pq);
     }
@@ -847,10 +848,15 @@ static void cmd_free(struct nvg_cmd *c)
         else d->free_dpools[d->nfree_dpools++] = c->dpools[i];
         pthread_mutex_unlock(&d->mu);
     }
-    free(c->dpools); free(c->commits); free(c->uses);
+    free(c->dpools); free(c->commits); free(c->asw);
     pthread_mutex_lock(&d->mu);
+    if (c->uses && d->nfree_uses < NVG_FREE_USES) {
+        memcpy(c->uses, &d->free_uses, sizeof d->free_uses);
+        d->free_uses = c->uses; d->nfree_uses++; c->uses = NULL;
+    }
     while (c->chunks) { struct chunk *k = c->chunks; c->chunks = k->next; k->used = 0; k->next = d->free_chunks; d->free_chunks = k; }
     pthread_mutex_unlock(&d->mu);
+    free(c->uses);
     free(c);
 }
 static void cmd_unref(struct nvg_cmd *c)
@@ -980,6 +986,11 @@ int nvg_cmd_args_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t
 }
 struct nvg_hz_use *nvg_cmd_uses(struct nvg_cmd *c)
 {
+    if (c->uses) return c->uses;
+    struct nvg_device *d = c->d;
+    pthread_mutex_lock(&d->mu);
+    if ((c->uses = d->free_uses)) { memcpy(&d->free_uses, c->uses, sizeof d->free_uses); d->nfree_uses--; }
+    pthread_mutex_unlock(&d->mu);
     if (!c->uses && !(c->uses = malloc(NVG_CMD_USES * sizeof *c->uses)))
         nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "hazard uses");
     return c->uses;
@@ -1041,10 +1052,10 @@ static VkDescriptorPool make_pool(struct nvg_device *d)
     if (d->vk.CreateDescriptorPool(d->dev, &pi, NULL, &p)) return VK_NULL_HANDLE;
     return p;
 }
-VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table)
+/* a new argument set of the command buffer's pools (one more pool when the last is used up) */
+static VkDescriptorSet args_set_alloc(struct nvg_cmd *c, int stage)
 {
     struct nvg_device *d = c->d;
-    if (stage < 0 || stage >= NVG_LAYOUT_STAGES) { nvg_cmd_fail(c, -1, "argument set of stage %d", stage); return VK_NULL_HANDLE; }
     if (!c->dpool_left) {
         VkDescriptorPool p = VK_NULL_HANDLE;
         pthread_mutex_lock(&d->mu);
@@ -1063,20 +1074,87 @@ VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table)
     VkResult r = d->vk.AllocateDescriptorSets(d->dev, &ai, &set);
     if (r) { nvg_cmd_fail(c, r, "argument set: %d", r); return VK_NULL_HANDLE; }
     c->dpool_left--;
+    return set;
+}
+static uint64_t mix(uint64_t h, uint64_t v) { h ^= v; h *= 0x9e3779b97f4a7c15ull; return h ^ h >> 29; }
+/* The packages' writes as plain content (one image or sampler descriptor each, the only kind the hooks give today):
+ * n of them in *sw; -1 when one is of another shape (then the set is made as before and not remembered). */
+static int args_set_content(const VkWriteDescriptorSet *w, size_t n, struct args_set_write *sw)
+{
+    for (size_t i = 0; i < n; i++) {
+        if (w[i].descriptorCount != 1 || w[i].dstArrayElement != 0 || !w[i].pImageInfo || w[i].pNext) return -1;
+        if (w[i].descriptorType != VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE && w[i].descriptorType != VK_DESCRIPTOR_TYPE_STORAGE_IMAGE &&
+            w[i].descriptorType != VK_DESCRIPTOR_TYPE_SAMPLER) return -1;
+        sw[i] = (struct args_set_write){ w[i].dstBinding, (uint32_t)w[i].descriptorType, (uint32_t)w[i].pImageInfo->imageLayout, 0,
+                                         (uint64_t)w[i].pImageInfo->sampler, (uint64_t)w[i].pImageInfo->imageView };
+    }
+    return 0;
+}
+VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table)
+{
+    struct nvg_device *d = c->d;
+    if (stage < 0 || stage >= NVG_LAYOUT_STAGES) { nvg_cmd_fail(c, -1, "argument set of stage %d", stage); return VK_NULL_HANDLE; }
     VkWriteDescriptorSet w[NVG_ARGS_BINDINGS];
+    struct args_set_write sw[NVG_ARGS_BINDINGS];
+    VkDescriptorImageInfo ii[NVG_ARGS_BINDINGS];
     VkDescriptorBufferInfo bi = { table, 0, TABLE_BYTES };
-    w[0] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_ADDRESS_TABLE, 0, 1,
-                                   VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, NULL, &bi, NULL };
-    size_t n = 1;
-    for (int i = 0; i < NVG_EXT_SLOTS; i++) {
+    /* 1. what the packages bind for the stage, as content (the hooks fill dstSet with what they are given: nothing yet) */
+    size_t n = 0;
+    int plain = 1;
+    for (int i = 0; i < NVG_EXT_SLOTS && plain; i++) {
         const struct nvg_args_hook *h = &d->args_hook[i];
         if (!h->bound || !h->writes || !h->bound(c, stage)) continue;
-        int k = h->writes(c, stage, set, w + n, NVG_ARGS_BINDINGS - n);
+        int k = h->writes(c, stage, VK_NULL_HANDLE, w, NVG_ARGS_BINDINGS - 1 - n);
         if (k < 0) return VK_NULL_HANDLE;
-        /* each hook applies its own writes before the next one reuses its info storage */
-        d->vk.UpdateDescriptorSets(d->dev, (uint32_t)k, w + n, 0, NULL);
+        if (args_set_content(w, (size_t)k, sw + n)) plain = 0;
+        else n += (size_t)k;
     }
-    d->vk.UpdateDescriptorSets(d->dev, (uint32_t)n, w, 0, NULL);
+    uint64_t hash = 0;
+    if (plain) {
+        /* 2. a set of this command buffer with the same content: bind it again */
+        hash = mix(mix(14695981039346656037ull, (uint64_t)stage), (uint64_t)table);
+        for (size_t i = 0; i < n; i++)
+            hash = mix(mix(hash, (uint64_t)sw[i].binding << 32 | sw[i].type), sw[i].view ^ sw[i].sampler << 1 ^ sw[i].layout);
+        for (unsigned i = 0; i < c->naset; i++) {
+            const struct args_set_entry *e = &c->aset[i];
+            if (e->hash == hash && e->stage == (uint32_t)stage && e->table == table && e->n == n &&
+                (!n || !memcmp(c->asw + e->first, sw, n * sizeof *sw)))
+                return e->set;
+        }
+    }
+    VkDescriptorSet set = args_set_alloc(c, stage);
+    if (!set) return VK_NULL_HANDLE;
+    w[0] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, NVG_BIND_ADDRESS_TABLE, 0, 1,
+                                   VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, NULL, &bi, NULL };
+    if (!plain) {
+        /* a write the content above does not describe: the hooks write into the set itself, as they always did */
+        for (int i = 0; i < NVG_EXT_SLOTS; i++) {
+            const struct nvg_args_hook *h = &d->args_hook[i];
+            if (!h->bound || !h->writes || !h->bound(c, stage)) continue;
+            int k = h->writes(c, stage, set, w + 1, NVG_ARGS_BINDINGS - 1);
+            if (k < 0) return VK_NULL_HANDLE;
+            /* each hook applies its own writes before the next one reuses its info storage */
+            d->vk.UpdateDescriptorSets(d->dev, (uint32_t)k, w + 1, 0, NULL);
+        }
+        d->vk.UpdateDescriptorSets(d->dev, 1, w, 0, NULL);
+        return set;
+    }
+    /* 3. one update with the table and every write */
+    for (size_t i = 0; i < n; i++) {
+        ii[i] = (VkDescriptorImageInfo){ (VkSampler)sw[i].sampler, (VkImageView)sw[i].view, (VkImageLayout)sw[i].layout };
+        w[1 + i] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, sw[i].binding, 0, 1,
+                                           (VkDescriptorType)sw[i].type, &ii[i], NULL, NULL };
+    }
+    d->vk.UpdateDescriptorSets(d->dev, (uint32_t)(1 + n), w, 0, NULL);
+    /* 4. remembered (the oldest entry gives way; the content memory starts over when full, forgetting every entry) */
+    if (c->nasw + n > NVG_ARGS_SET_WRITES) { c->nasw = 0; c->naset = 0; c->aset_next = 0; }
+    if (n && nvg_grow((void **)&c->asw, &c->capasw, c->nasw + n, sizeof *c->asw)) return set;   /* not remembered */
+    unsigned slot = c->aset_next;
+    c->aset_next = (c->aset_next + 1) % NVG_ARGS_SET_CACHE;
+    if (c->naset < NVG_ARGS_SET_CACHE) c->naset++;
+    if (n) memcpy(c->asw + c->nasw, sw, n * sizeof *sw);
+    c->aset[slot] = (struct args_set_entry){ set, table, hash, (uint32_t)stage, (uint32_t)n, c->nasw };
+    c->nasw += n;
     return set;
 }
 
