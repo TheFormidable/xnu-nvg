@@ -5,6 +5,8 @@
 // Plain types only, as NVGAccelerator.h: the host check compiles this header without IOKit.
 //   - the GL, CL and video contexts the accelerator's factories make instead of NULL (nvga_fam_ctx.cpp, spec 03 §8);
 //   - RM clients opened through the accelerator under its carriers (nvga_fam_rmc_kext.cpp over nvga_fam_rmc.c, spec 02).
+//   - late registration of framebuffers, arming and enableAccelerator (nvga_fam_fbreg.cpp over nvga_fam_fbreg_core.c,
+//     spec 08 §1-§3).
 // NVGAEventMachine (spec 03 §4) is P5's (nvga_event.cpp): not here.
 #pragma once
 #include "nvga_env.h"
@@ -53,4 +55,20 @@ void rmc_stop(NVGAccelerator *a);
 // Whether RMT opens can succeed: carriers exist and NVGRM answered the probe of its nvgRmNewClient at start (for
 // NVGA_CAP_RMT in NVGA_SEL_CAPS, nvga_surf.cpp's owner). Advisory: each open still asks NVGRM.
 bool rmc_available();
+
+// nvga_fam_fbreg.cpp over nvga_fam_fbreg_core.c (spec 08 §1-§3): late registration of NVGFramebuffer's framebuffers in
+// the family's display machine, arming, and enableAccelerator. None may be called with the family's lock held.
+// From newDisplayMachine (NVGAccelerator.cpp): the machine the family will use (retained until fbreg_stop).
+void fbreg_machine(NVGAccelerator *a, IOAccelDisplayMachine *machine);
+// From start(), after registerService: enableAccelerator ("start"), the registration lock, the first-publish
+// notification of NVGFramebuffer (spec 01 §3 steps 7.10, 7.12, 7.13).
+void fbreg_start(NVGAccelerator *a);
+// From stop(), before present_stop: no notification any more; the framebuffers and the machine are let go.
+void fbreg_stop(NVGAccelerator *a);
+// enableAccelerator from `from` (a static string), counted in nvga-enabled-from / nvga-enable-count (spec 08 §3).
+void fbreg_enable(const char *from);
+// nvga_present.cpp, once {"nvga-present": true} armed NVGA (its scan-out gate): arming level 3 (spec 08 §2).
+void fbreg_present_armed(NVGAccelerator *a);
+// nvga_present.cpp, {"nvga-present": {"fbreg": 1..4}} (root): that arming level; 3 and 4 arm NVGA first.
+IOReturn fbreg_set_property(NVGAccelerator *a, OSObject *value);
 }
