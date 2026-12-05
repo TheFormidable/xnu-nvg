@@ -248,11 +248,30 @@ static void blits(struct nvg_device *d, struct nvg_cq *q)
     nvg_blit_texture_to_buffer(c, dd, 0, 0, o0, s1, out, 0, 32, 0);
     CHECK(nvg_cmd_error(c) == -1 && strstr(nvg_cmd_error_text(c), "DepthFromDepthStencil"));
     nvg_cmd_release(c);
-    /* depth and stencil of a D32S8 texture, each to a buffer */
+    /* depth and stencil of a D32S8 texture, each up from a buffer and back to a buffer, compared (the GPU probe's blit-ds) */
+    float *dv = in->contents;
+    uint8_t *sv = (uint8_t *)in->contents + 512;
+    for (uint32_t i = 0; i < 64; i++) { dv[i] = (float)i / 64.0f; sv[i] = (uint8_t)(i * 3 + 1); }
+    memset(out->contents, 0xcd, 2048);
+    c = nvg_cmd_create(d, q);
+    nvg_blit_buffer_to_texture_opt(c, in, 0, 32, 0, s1, dd, 0, 0, o0, NVG_BLIT_DEPTH_FROM_DEPTH_STENCIL);
+    nvg_blit_buffer_to_texture_opt(c, in, 512, 8, 0, s1, dd, 0, 0, o0, NVG_BLIT_STENCIL_FROM_DEPTH_STENCIL);
+    nvg_blit_texture_to_buffer_opt(c, dd, 0, 0, o0, s1, out, 0, 32, 0, NVG_BLIT_DEPTH_FROM_DEPTH_STENCIL);
+    nvg_blit_texture_to_buffer_opt(c, dd, 0, 0, o0, s1, out, 1024, 8, 0, NVG_BLIT_STENCIL_FROM_DEPTH_STENCIL);
+    run(c);
+    CHECK(!memcmp(out->contents, dv, 256));
+    CHECK(!memcmp((const uint8_t *)out->contents + 1024, sv, 64));
+    /* and in two command buffers: the upload, then the read back */
+    memset(out->contents, 0xcd, 2048);
+    c = nvg_cmd_create(d, q);
+    nvg_blit_buffer_to_texture_opt(c, in, 512, 8, 0, s1, dd, 0, 0, o0, NVG_BLIT_STENCIL_FROM_DEPTH_STENCIL);
+    run(c);
     c = nvg_cmd_create(d, q);
     nvg_blit_texture_to_buffer_opt(c, dd, 0, 0, o0, s1, out, 0, 32, 0, NVG_BLIT_DEPTH_FROM_DEPTH_STENCIL);
     nvg_blit_texture_to_buffer_opt(c, dd, 0, 0, o0, s1, out, 1024, 8, 0, NVG_BLIT_STENCIL_FROM_DEPTH_STENCIL);
     run(c);
+    CHECK(!memcmp(out->contents, dv, 256));
+    CHECK(!memcmp((const uint8_t *)out->contents + 1024, sv, 64));
     /* copy of every level and slice */
     struct nvg_texture *a2 = mk(d, desc2(NVG_TEX_2D_ARRAY, RGBA8, 16, 16, 1, 5, 2, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE));
     if (a2) {
