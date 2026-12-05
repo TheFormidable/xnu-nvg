@@ -16,7 +16,8 @@
  *   4. 30 frames with a write hold each, on this process's semaphore surface set from the CPU 2 ms after the submit
  *      (the writer is this process; nothing stands in for the GPU in the kernel): every frame must latch after its
  *      value, and the imports of the semaphore into NVKMS are reported (flip-waits counts the frames the display
- *      waited for in hardware; 0 while each hold brings a new RM reference, A5 §4).
+ *      waited for in hardware: from the second frame on, since the RM gives the same
+ *      reference for the same semaphore; reported, not required, until the import from a kernel thread is seen working).
  *   5. Back to the framebuffer's own buffer (surface 0): WindowServer's picture returns.
  *   6. NVGA's connection closed and the IOSurfaces released: their scan-out memory is forgotten by NVGFramebuffer and
  *      freed (nvgfb-forgets, forget-retried).
