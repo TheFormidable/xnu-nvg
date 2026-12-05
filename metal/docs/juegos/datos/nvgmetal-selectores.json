@@ -23,6 +23,34 @@
    "refuses": [],
    "class_selectors": []
   },
+  "NVGMTLArgument": {
+   "super": "MTLArgument",
+   "protocols": [],
+   "files": [
+    "NVGMTLArguments.m"
+   ],
+   "selectors": [
+    "access",
+    "arrayLength",
+    "bufferAlignment",
+    "bufferDataSize",
+    "bufferDataType",
+    "bufferPointerType",
+    "bufferStructType",
+    "index",
+    "initWithBinding:",
+    "isActive",
+    "isDepthTexture",
+    "name",
+    "textureDataType",
+    "textureType",
+    "threadgroupMemoryAlignment",
+    "threadgroupMemoryDataSize",
+    "type"
+   ],
+   "refuses": [],
+   "class_selectors": []
+  },
   "NVGMTLArgumentEncoder": {
    "super": "NSObject",
    "protocols": [
@@ -75,6 +103,27 @@
     "setVisibleFunctionTable:atIndex:",
     "setVisibleFunctionTables:withRange:"
    ],
+   "class_selectors": []
+  },
+  "NVGMTLArrayType": {
+   "super": "MTLArrayType",
+   "protocols": [],
+   "files": [
+    "NVGMTLArguments.m"
+   ],
+   "selectors": [
+    "argumentIndexStride",
+    "arrayLength",
+    "dataType",
+    "elementArrayType",
+    "elementPointerType",
+    "elementStructType",
+    "elementTextureReferenceType",
+    "elementType",
+    "initWithMember:",
+    "stride"
+   ],
+   "refuses": [],
    "class_selectors": []
   },
   "NVGMTLBinaryArchive": {
@@ -401,6 +450,7 @@
     "kernel",
     "label",
     "maxTotalThreadsPerThreadgroup",
+    "setSupportIndirectCommandBuffers:",
     "shaderValidation",
     "staticThreadgroupMemoryLength",
     "supportIndirectCommandBuffers",
@@ -418,7 +468,7 @@
    "selectors": [
     "arguments",
     "bindings",
-    "initWithBindings:"
+    "initWithBindings:arguments:"
    ],
    "refuses": [],
    "class_selectors": []
@@ -1078,6 +1128,26 @@
    "refuses": [],
    "class_selectors": []
   },
+  "NVGMTLRenderReflection": {
+   "super": "MTLRenderPipelineReflection",
+   "protocols": [],
+   "files": [
+    "NVGMTLRender.m"
+   ],
+   "selectors": [
+    "fragmentArguments",
+    "fragmentBindings",
+    "initWithVertexBindings:fragmentBindings:vertexArguments:fragmentArguments:",
+    "meshBindings",
+    "objectBindings",
+    "tileArguments",
+    "tileBindings",
+    "vertexArguments",
+    "vertexBindings"
+   ],
+   "refuses": [],
+   "class_selectors": []
+  },
   "NVGMTLRenderSubEncoder": {
    "super": "NSProxy",
    "protocols": [
@@ -1139,6 +1209,55 @@
     "setSignaledValue:",
     "signaledValue",
     "waitUntilSignaledValue:timeoutMS:"
+   ],
+   "refuses": [],
+   "class_selectors": []
+  },
+  "NVGMTLStaticSamplers": {
+   "super": "NSObject",
+   "protocols": [],
+   "files": [
+    "NVGMTLTextures.m"
+   ],
+   "selectors": [
+    "dealloc",
+    "device",
+    "setDevice:"
+   ],
+   "refuses": [],
+   "class_selectors": []
+  },
+  "NVGMTLStructMember": {
+   "super": "MTLStructMember",
+   "protocols": [],
+   "files": [
+    "NVGMTLArguments.m"
+   ],
+   "selectors": [
+    "argumentIndex",
+    "arrayType",
+    "dataType",
+    "initWithMember:",
+    "name",
+    "offset",
+    "pointerType",
+    "structType",
+    "textureReferenceType"
+   ],
+   "refuses": [],
+   "class_selectors": []
+  },
+  "NVGMTLStructType": {
+   "super": "MTLStructType",
+   "protocols": [],
+   "files": [
+    "NVGMTLArguments.m"
+   ],
+   "selectors": [
+    "dataType",
+    "initWithMembers:count:",
+    "memberByName:",
+    "members"
    ],
    "refuses": [],
    "class_selectors": []
@@ -1579,6 +1698,7 @@
     "kernel",
     "label",
     "maxTotalThreadsPerThreadgroup",
+    "setSupportIndirectCommandBuffers:",
     "shaderValidation",
     "staticThreadgroupMemoryLength",
     "supportIndirectCommandBuffers",
