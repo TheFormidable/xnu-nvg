@@ -55,6 +55,14 @@ struct nvg_device_caps {
     uint32_t max_threads_per_group;               /* maxComputeWorkGroupInvocations */
     uint32_t max_group_size[3];
     uint32_t max_threadgroup_memory;              /* maxComputeSharedMemorySize */
+    /* Vulkan 1.2 descriptor indexing for the bindless heap of set 2 (argument buffers): partially bound, update after
+     * bind and update-unused-while-pending for every heap binding, runtime arrays, non-uniform indexing of images */
+    uint32_t descriptor_indexing;
+    uint32_t external_memory_host;                /* VK_EXT_external_memory_host (newBufferWithBytesNoCopy) */
+    uint64_t host_pointer_align;                  /* minImportedHostPointerAlignment, 0 without the extension */
+    /* update-after-bind limits (the smaller of the per-stage and per-set limit; texel buffers count with images) */
+    uint32_t uab_sampled_images, uab_samplers, uab_storage_images, uab_resources;
+    uint32_t draw_indirect_first_instance;        /* baseInstance in indirect draws (MTLDraw*IndirectArguments) */
 };
 const struct nvg_device_caps *nvg_device_caps(const struct nvg_device *d);
 VkInstance nvg_device_instance(const struct nvg_device *d);
@@ -75,6 +83,9 @@ struct nvg_buffer {
     uint64_t length;
     uint32_t storage;
     struct nvg_allocation al;
+    /* A buffer over memory nvg_device does not own (newBufferWithBytesNoCopy: the app's pages): nvg_buffer_destroy
+     * hands it to release, which frees it once the GPU is done. NULL for the device's own buffers. */
+    void (*release)(struct nvg_device *d, struct nvg_buffer *b);
 };
 /* length > 0. Shared and Managed contents start zeroed (the range may be reused within the process); Private contents
  * are undefined, as in Metal, never another process's. 0, or a VkResult (< 0) from the driver, or -1 for a bad
