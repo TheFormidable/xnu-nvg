@@ -42,6 +42,7 @@ rm -rf "$O/obj"; mkdir -p "$O/obj"
 # 1 -------------------------------------------------------------------------------------------------------------------
 "${KCC[@]}" -std=gnu11 "${INC[@]}" "${NV[@]}" -c "$A/rm/nvga_rm.c" -o "$O/obj/nvga_rm.o" >> "$LOG" 2>&1 || die "nvga_rm.c (build.log)"
 "${KCC[@]}" -std=gnu11 "${INC[@]}" "${NV[@]}" -c "$A/rm/nvga_ce.c" -o "$O/obj/nvga_ce.o" >> "$LOG" 2>&1 || die "nvga_ce.c (build.log)"
+"${KCC[@]}" -std=gnu11 "${INC[@]}" "${NV[@]}" -c "$A/rm/nvga_vamap.c" -o "$O/obj/nvga_vamap.o" >> "$LOG" 2>&1 || die "nvga_vamap.c (build.log)"
 "${KCC[@]}" -std=gnu11 "${INC[@]}" -c "$A/src/nvga_core.c" -o "$O/obj/nvga_core.o" >> "$LOG" 2>&1 || die "nvga_core.c (build.log)"
 "${CXX[@]}" -c "$X/NVGAccelerator.cpp" -o "$O/obj/NVGAccelerator.o" >> "$LOG" 2>&1 || die "NVGAccelerator.cpp (build.log)"
 "${CXX[@]}" -c "$X/nvga_gate.cpp" -o "$O/obj/nvga_gate.o" >> "$LOG" 2>&1 || die "nvga_gate.cpp (build.log)"
