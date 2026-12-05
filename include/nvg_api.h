@@ -119,6 +119,10 @@ typedef struct nvg_surface_entry {
     int (*vram_fd)(uint32_t surface, uint32_t plane, uint64_t bytes);
     int (*vram_close)(int fd);
     int (*error)(void);
+    /* the grant again for a reader whose IOSurface seed moved: the kernel first brings the plane's video memory up to
+     * date with the CPU's writes. 0 when the request reached the kernel (*status its answer, *block the video memory's
+     * name: another one means the plane moved), or -1 with error(). */
+    int (*refresh)(uint32_t surface, uint32_t plane, uint64_t bytes, uint32_t *status, uint32_t *block);
 } nvg_surface_entry;
 nvg_result nvg_runtime_surface(nvg_runtime *rt, nvg_surface_entry *out);
 
