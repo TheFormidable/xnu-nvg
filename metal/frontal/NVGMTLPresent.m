@@ -108,7 +108,7 @@ static int attach(NVGMTLDevice *d, char *why, size_t n)
         e->h = (nvg_header){ NVG_STRUCT_SURFACE_ENTRY, sizeof *e };
         nvg_result r = nvg_runtime_surface(rt, e);
         if (r) { snprintf(why, n, "the runtime has no IOSurface entry points (%d): %s", r, nvg_runtime_error(rt)); return -1; }
-        struct nvg_present_kernel k = { pk.k, k_vram_fd, k_vram_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log };
+        struct nvg_present_kernel k = { pk.k, k_vram_fd, k_vram_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0 };
         if (nvg_present_attach(d.core, &k)) { snprintf(why, n, "nvg-core refused the presentation kernel side"); return -1; }
         objc_setAssociatedObject(d, kPresentKey, pk, OBJC_ASSOCIATION_RETAIN);
     }

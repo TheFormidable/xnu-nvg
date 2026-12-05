@@ -778,6 +778,158 @@ static void constexpr_samplers(struct nvg_device *d, struct nvg_cq *q)
     if (kc.module) DestroyShaderModule(dev, kc.module, NULL);
 }
 
+/* ---- ws: what WindowServer / CoreAnimation use -------------------------------------------------------------------- */
+enum { RGB10A2 = 90, BGR10A2 = 94, BGRA8_SRGB = 81, RG8 = 30, R16F = 25, RG16F = 65, R32U = 53, R8U = 13, RG32F = 105 };
+static const struct { uint32_t fmt, bpp; } ws_fmts[] = {
+    { BGRA8, 4 }, { BGRA8_SRGB, 4 }, { RGBA16F, 8 }, { BGR10A2, 4 }, { RGB10A2, 4 }, { R8, 1 }, { RG8, 2 }, { R16F, 2 }, { RG16F, 4 } };
+
+/* bytes in, bytes out, compared (any format: the copies move bits) */
+static int bytes_roundtrip(struct nvg_device *d, struct nvg_texture *t, uint32_t w, uint32_t h, uint32_t bpp, uint32_t salt)
+{
+    size_t n = (size_t)w * h * bpp;
+    uint8_t *a = malloc(n), *b = calloc(1, n);
+    for (size_t i = 0; i < n; i++) a[i] = (uint8_t)(i * 7u + salt + (i >> 8));
+    if (bpp == 8 || bpp == 2) for (size_t i = 1; i < n; i += 2) a[i] &= 0x3b;   /* halfs: no NaN or Inf (exact either way) */
+    uint32_t o0[3] = { 0, 0, 0 }, sz[3] = { w, h, 1 };
+    char why[256];
+    int r = nvg_texture_replace(d, t, 0, 0, o0, sz, a, (uint64_t)w * bpp, 0, why, sizeof why);
+    if (r) fprintf(stderr, "  replace: %s\n", why);
+    int ok = r == 0;
+    r = nvg_texture_read(d, t, 0, 0, o0, sz, b, (uint64_t)w * bpp, 0, why, sizeof why);
+    if (r) fprintf(stderr, "  read: %s\n", why);
+    ok = ok && r == 0 && !memcmp(a, b, n);
+    free(a); free(b);
+    return ok;
+}
+
+static void ws(struct nvg_device *d, struct nvg_cq *q)
+{
+    char why[256];
+    const uint32_t u_ca = NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_PIXEL_FORMAT_VIEW;
+    /* every CA format: Shared with CPU access (odd size), and a Private copy of it read back through a buffer */
+    for (size_t i = 0; i < sizeof ws_fmts / sizeof *ws_fmts; i++) {
+        uint32_t f = ws_fmts[i].fmt, bpp = ws_fmts[i].bpp, w = 37, h = 29;
+        struct nvg_texture *sh = mk(d, desc2(NVG_TEX_2D, f, w, h, 1, 1, 1, u_ca, NVG_STORAGE_SHARED));
+        struct nvg_texture *pv = mk(d, desc2(NVG_TEX_2D, f, w, h, 1, 1, 1, u_ca, NVG_STORAGE_PRIVATE));
+        struct nvg_buffer *out = NULL;
+        CHECK(nvg_buffer_create(d, (uint64_t)w * h * bpp, NVG_STORAGE_SHARED, &out) == 0);
+        if (sh && pv && out) {
+            int ok = bytes_roundtrip(d, sh, w, h, bpp, (uint32_t)i);
+            if (!ok) fprintf(stderr, "  ws: format %u CPU round trip\n", f);
+            CHECK(ok);
+            uint8_t *want = malloc((size_t)w * h * bpp);
+            uint32_t o0[3] = { 0, 0, 0 }, sz[3] = { w, h, 1 };
+            CHECK(nvg_texture_read(d, sh, 0, 0, o0, sz, want, (uint64_t)w * bpp, 0, why, sizeof why) == 0);
+            struct nvg_cmd *c = nvg_cmd_create(d, q);
+            nvg_blit_copy_texture(c, sh, 0, 0, o0, sz, pv, 0, 0, o0);
+            nvg_blit_texture_to_buffer(c, pv, 0, 0, o0, sz, out, 0, (uint64_t)w * bpp, 0);
+            if (run(c)) {
+                ok = !memcmp(out->contents, want, (size_t)w * h * bpp);
+                if (!ok) fprintf(stderr, "  ws: format %u Shared -> Private -> buffer\n", f);
+                CHECK(ok);
+            }
+            free(want);
+        }
+        if (out) nvg_buffer_destroy(d, out);
+        if (sh) nvg_texture_destroy(d, sh);
+        if (pv) nvg_texture_destroy(d, pv);
+    }
+    /* pixel format views between same-size formats, read back through the view (bits unchanged) */
+    static const struct { uint32_t from, to, bpp; } vw[] = {
+        { BGRA8, BGRA8_SRGB, 4 }, { BGRA8, RGBA8, 4 }, { BGRA8, R32U, 4 }, { BGRA8, BGR10A2, 4 }, { BGRA8, RG16F, 4 },
+        { BGR10A2, BGRA8, 4 }, { RGBA16F, RG32F, 8 }, { R8, R8U, 1 }, { RG8, R16F, 2 }, { BGRA8_SRGB, BGRA8, 4 } };
+    for (size_t i = 0; i < sizeof vw / sizeof *vw; i++) {
+        struct nvg_texture *t = mk(d, desc2(NVG_TEX_2D, vw[i].from, 16, 8, 1, 1, 1, u_ca, NVG_STORAGE_SHARED)), *v = NULL;
+        if (!t) continue;
+        uint32_t bpp = vw[i].bpp, n = 16 * 8 * bpp;
+        uint8_t *a = malloc(n), *b = calloc(1, n);
+        for (uint32_t k = 0; k < n; k++) a[k] = (uint8_t)(k * 13u + 5u);
+        if (bpp == 8 || bpp == 2 || vw[i].to == RG16F) for (uint32_t k = 1; k < n; k += 2) a[k] &= 0x3b;
+        uint32_t o0[3] = { 0, 0, 0 }, sz[3] = { 16, 8, 1 };
+        CHECK(nvg_texture_replace(d, t, 0, 0, o0, sz, a, 16 * bpp, 0, why, sizeof why) == 0);
+        int r = nvg_texture_create_view(d, t, vw[i].to, NVG_TEX_2D, 0, 1, 0, 1, 0, &v, why, sizeof why);
+        if (r) fprintf(stderr, "  ws: view %u -> %u: %s\n", vw[i].from, vw[i].to, why);
+        CHECK(r == 0 && v);
+        if (v) {
+            CHECK(nvg_texture_read(d, v, 0, 0, o0, sz, b, 16 * bpp, 0, why, sizeof why) == 0);
+            CHECK(!memcmp(a, b, n));
+            nvg_texture_destroy(d, v);
+        }
+        free(a); free(b);
+        nvg_texture_destroy(d, t);
+    }
+    /* sizes: power-of-two sides 64..4096 (8192 on the GPU probe) and the 5K/6K screens, BGRA8 and Depth32Float Private:
+     * 64x64 tiles at the four corners and the centre, up from a buffer and back */
+    static const uint32_t sides[][2] = { { 64, 64 }, { 128, 128 }, { 256, 256 }, { 512, 512 }, { 1024, 1024 }, { 2048, 2048 },
+                                         { 4096, 4096 }, { 5120, 2880 }, { 6016, 3384 } };
+    struct nvg_buffer *in = NULL, *out = NULL;
+    CHECK(nvg_buffer_create(d, 5 * 64 * 64 * 4, NVG_STORAGE_SHARED, &in) == 0);
+    CHECK(nvg_buffer_create(d, 5 * 64 * 64 * 4, NVG_STORAGE_SHARED, &out) == 0);
+    for (size_t i = 0; in && out && i < sizeof sides / sizeof *sides; i++)
+        for (int depth = 0; depth < 2; depth++) {
+            uint32_t w = sides[i][0], h = sides[i][1];
+            struct nvg_texture *t = mk(d, desc2(NVG_TEX_2D, depth ? D32F : BGRA8, w, h, 1, 1, 1,
+                                                NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET, NVG_STORAGE_PRIVATE));
+            if (!t) { fprintf(stderr, "  ws: %ux%u %s\n", w, h, depth ? "D32F" : "BGRA8"); continue; }
+            CHECK(nvg_texture_allocated_size(t) >= (uint64_t)w * h * 4);
+            uint32_t *src = in->contents;
+            for (uint32_t k = 0; k < 5 * 64 * 64; k++) {
+                uint32_t v = k * 2654435761u ^ (uint32_t)i;
+                src[k] = depth ? (uint32_t)(0x3e800000u + (v & 0x7fffffu)) : v;   /* depth: floats in [0.25, 0.5) */
+            }
+            memset(out->contents, 0xcd, 5 * 64 * 64 * 4);
+            const uint32_t at[5][3] = { { 0, 0, 0 }, { w - 64, 0, 0 }, { 0, h - 64, 0 }, { w - 64, h - 64, 0 }, { w / 2 - 32, h / 2 - 32, 0 } };
+            uint32_t s64[3] = { 64, 64, 1 }, nt = w >= 192 && h >= 192 ? 5 : 1;   /* tiles that do not overlap */
+            struct nvg_cmd *c = nvg_cmd_create(d, q);
+            for (uint32_t k = 0; k < nt; k++) nvg_blit_buffer_to_texture(c, in, k * 16384u, 256, 0, s64, t, 0, 0, at[k]);
+            for (uint32_t k = 0; k < nt; k++) nvg_blit_texture_to_buffer(c, t, 0, 0, at[k], s64, out, k * 16384u, 256, 0);
+            if (run(c)) {
+                int ok = !memcmp(in->contents, out->contents, nt * 64 * 64 * 4);
+                if (!ok) fprintf(stderr, "  ws: %ux%u %s tiles differ\n", w, h, depth ? "D32F" : "BGRA8");
+                CHECK(ok);
+            }
+            nvg_texture_destroy(d, t);
+        }
+    if (in) nvg_buffer_destroy(d, in);
+    if (out) nvg_buffer_destroy(d, out);
+    /* generateMipmaps of BGRA8 and RGBA16F: level 1 of 2x2-uniform blocks is exact */
+    for (int hf = 0; hf < 2; hf++) {
+        uint32_t bpp = hf ? 8 : 4;
+        struct nvg_texture *t = mk(d, desc2(NVG_TEX_2D, hf ? RGBA16F : BGRA8, 64, 64, 1, 7, 1, u_ca, NVG_STORAGE_PRIVATE));
+        struct nvg_buffer *b = NULL, *o = NULL;
+        CHECK(nvg_buffer_create(d, 64 * 64 * bpp, NVG_STORAGE_SHARED, &b) == 0);
+        CHECK(nvg_buffer_create(d, 32 * 32 * bpp, NVG_STORAGE_SHARED, &o) == 0);
+        if (t && b && o) {
+            const uint64_t c8[2] = { 0xff3366ccu, 0x80104020u }, c16[2] = { 0x3c00380034003000ull, 0x3800300038003c00ull };
+            for (uint32_t y = 0; y < 64; y++)
+                for (uint32_t x = 0; x < 64; x++) {
+                    int k = ((x / 2) ^ (y / 2)) & 1;
+                    if (hf) ((uint64_t *)b->contents)[y * 64 + x] = c16[k];
+                    else ((uint32_t *)b->contents)[y * 64 + x] = (uint32_t)c8[k];
+                }
+            uint32_t o0[3] = { 0, 0, 0 }, s64[3] = { 64, 64, 1 }, s32[3] = { 32, 32, 1 };
+            struct nvg_cmd *c = nvg_cmd_create(d, q);
+            nvg_blit_buffer_to_texture(c, b, 0, 64 * bpp, 0, s64, t, 0, 0, o0);
+            nvg_blit_generate_mipmaps(c, t);
+            nvg_blit_texture_to_buffer(c, t, 0, 1, o0, s32, o, 0, 32 * bpp, 0);
+            if (run(c)) {
+                int ok = 1;
+                for (uint32_t y = 0; y < 32; y++)
+                    for (uint32_t x = 0; x < 32; x++) {
+                        int k = (x ^ y) & 1;
+                        uint64_t got = hf ? ((uint64_t *)o->contents)[y * 32 + x] : ((uint32_t *)o->contents)[y * 32 + x];
+                        ok &= got == (hf ? c16[k] : c8[k]);
+                    }
+                if (!ok) fprintf(stderr, "  ws: generateMipmaps %s level 1\n", hf ? "RGBA16F" : "BGRA8");
+                CHECK(ok);
+            }
+        }
+        if (b) nvg_buffer_destroy(d, b);
+        if (o) nvg_buffer_destroy(d, o);
+        if (t) nvg_texture_destroy(d, t);
+    }
+}
+
 static void refusals_q(struct nvg_device *d, struct nvg_cq *q) { (void)q; refusals(d); }
 static void types_q(struct nvg_device *d, struct nvg_cq *q) { (void)q; types_and_cpu(d); }
 static void samplers_q(struct nvg_device *d, struct nvg_cq *q) { (void)q; samplers(d); }
@@ -808,7 +960,7 @@ int main(int argc, char **argv)
             { "linear_nocopy", linear_nocopy },
 #endif
             { "samplers", samplers_q }, { "heaps", heaps }, { "compute", compute },
-            { "constexpr", constexpr_samplers } };
+            { "constexpr", constexpr_samplers }, { "ws", ws } };
         for (size_t i = 0; i < sizeof sec / sizeof *sec; i++) {
             int on = argc < 2;
             for (int a = 1; a < argc; a++) on |= !strcmp(argv[a], sec[i].name);

@@ -763,6 +763,68 @@ uint64_t nvg_texture_linear_alignment(struct nvg_device *d, uint32_t pixel_forma
     return a;
 }
 
+/* What an import of external memory needs for this linear texture, measured on the very image nvg_tex_new would create
+ * (same flags, usage, format list, tiling and external handle types): the driver's verdict on importing it, the
+ * allocation size, the memory types and the row pitch. A pitch other than row_bytes is refused here, before any memory
+ * is imported (presentation: an import larger than what NVGA granted would map past the plane). 0, or -1 (why). */
+int nvg_texture_import_requirements(struct nvg_device *d, const struct nvg_texture_desc *desc, uint64_t row_bytes,
+                                    VkExternalMemoryHandleTypeFlags ht, uint64_t *size, uint32_t *type_bits,
+                                    uint64_t *row_pitch, char *why, size_t n)
+{
+    struct tdev *td = nvg_tex_dev(d);
+    if (!td) { nvg_say(why, n, "the driver lacks an image entry point, or no memory"); return -1; }
+    if (!row_bytes) { nvg_say(why, n, "an imported texture is linear: bytesPerRow 0"); return -1; }
+    struct image_ci ic;
+    if (build(d, td, desc, row_bytes, ht, &ic, why, n)) return -1;
+    PFN_vkGetPhysicalDeviceImageFormatProperties2 ifp =
+        (PFN_vkGetPhysicalDeviceImageFormatProperties2)nvg_dev_iproc(d, "vkGetPhysicalDeviceImageFormatProperties2");
+    if (ifp && ht) {
+        VkPhysicalDeviceImageDrmFormatModifierInfoEXT mi = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_DRM_FORMAT_MODIFIER_INFO_EXT,
+                                                             NULL, 0 /* DRM_FORMAT_MOD_LINEAR */, VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
+        VkPhysicalDeviceExternalImageFormatInfo ei = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO, NULL,
+                                                       (VkExternalMemoryHandleTypeFlagBits)ht };
+        VkImageFormatListCreateInfo list = ic.list;
+        const void *next = &ei;
+        if (ic.ci.flags & VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT && list.viewFormatCount) { list.pNext = next; next = &list; }
+        if (ic.ci.tiling == VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT) { mi.pNext = next; next = &mi; }
+        VkPhysicalDeviceImageFormatInfo2 fi = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2, next, ic.ci.format,
+                                                ic.ci.imageType, ic.ci.tiling, ic.ci.usage, ic.ci.flags };
+        VkExternalImageFormatProperties ep;
+        VkImageFormatProperties2 fp;
+        memset(&ep, 0, sizeof ep); memset(&fp, 0, sizeof fp);
+        ep.sType = VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES;
+        fp.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2; fp.pNext = &ep;
+        VkResult r = ifp(nvg_device_physical(d), &fi, &fp);
+        if (r) { nvg_say(why, n, "the driver has no linear %s image with this use for imported memory (%d)", ic.fmt.name, r); return -1; }
+        if (!(ep.externalMemoryProperties.externalMemoryFeatures & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT)) {
+            nvg_say(why, n, "the driver cannot import a linear %s image", ic.fmt.name); return -1;
+        }
+        if (desc->width > fp.imageFormatProperties.maxExtent.width || desc->height > fp.imageFormatProperties.maxExtent.height) {
+            nvg_say(why, n, "linear %s images go up to %ux%u", ic.fmt.name, fp.imageFormatProperties.maxExtent.width,
+                    fp.imageFormatProperties.maxExtent.height);
+            return -1;
+        }
+    }
+    VkImage img;
+    VkResult r = td->vk.CreateImage(d->dev, &ic.ci, NULL, &img);
+    if (r) { nvg_say(why, n, "vkCreateImage (linear %s %ux%u): %d", ic.fmt.name, desc->width, desc->height, r); return -1; }
+    VkMemoryRequirements mr;
+    td->vk.GetImageMemoryRequirements(d->dev, img, &mr);
+    VkImageSubresource sr = { td->drm_modifier ? VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT : VK_IMAGE_ASPECT_COLOR_BIT, 0, 0 };
+    VkSubresourceLayout lay;
+    td->vk.GetImageSubresourceLayout(d->dev, img, &sr, &lay);
+    td->vk.DestroyImage(d->dev, img, NULL);
+    *size = mr.size; *type_bits = mr.memoryTypeBits; *row_pitch = lay.rowPitch;
+    if (lay.rowPitch != row_bytes || lay.offset) {
+        nvg_say(why, n, "the driver lays a linear %s %ux%u out with rows of %llu bytes at offset %llu, not the %llu bytes a row "
+                "the memory has (alloc %llu)", ic.fmt.name, desc->width, desc->height, (unsigned long long)lay.rowPitch,
+                (unsigned long long)lay.offset, (unsigned long long)row_bytes, (unsigned long long)mr.size);
+        return -1;
+    }
+    if (!mr.size || !mr.memoryTypeBits) { nvg_say(why, n, "the driver gave no memory requirements for a linear %s", ic.fmt.name); return -1; }
+    return 0;
+}
+
 /* ---- CPU access ---------------------------------------------------------------------------------------------------- */
 /* the bytes of a region in the texture's format: rows of blocks, block rows, depth */
 static int region_ok(const struct nvg_texture *t, uint32_t mip, uint32_t slice, const uint32_t o[3], const uint32_t s[3],
@@ -863,13 +925,20 @@ static int cpu_access(struct nvg_device *d, struct nvg_texture *t, uint32_t mip,
     }
     struct nvg_buffer *st = td->stage;
     uint8_t *sp = st->contents;
-    if (upload)
-        for (uint32_t z = 0; z < s[2]; z++)
-            for (uint64_t y = 0; y < rows; y++) memcpy(sp + (z * rows + y) * row, app + z * bpi + y * bpr, row);
+    int packed = bpr == row && (s[2] == 1 || bpi == row * rows);   /* the app's rows are the staging layout: one copy */
+    if (upload) {
+        if (packed) memcpy(sp, app, total);
+        else
+            for (uint32_t z = 0; z < s[2]; z++)
+                for (uint64_t y = 0; y < rows; y++) memcpy(sp + (z * rows + y) * row, app + z * bpi + y * bpr, row);
+    }
     int r = via_gpu(d, t, mip, slice, o, s, upload, st, row, row * rows, why, n);
-    if (!r && !upload)
-        for (uint32_t z = 0; z < s[2]; z++)
-            for (uint64_t y = 0; y < rows; y++) memcpy(app + z * bpi + y * bpr, sp + (z * rows + y) * row, row);
+    if (!r && !upload) {
+        if (packed) memcpy(app, sp, total);
+        else
+            for (uint32_t z = 0; z < s[2]; z++)
+                for (uint64_t y = 0; y < rows; y++) memcpy(app + z * bpi + y * bpr, sp + (z * rows + y) * row, row);
+    }
     pthread_mutex_unlock(&td->xmu);
     return r;
 }

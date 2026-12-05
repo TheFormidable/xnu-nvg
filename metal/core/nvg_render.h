@@ -221,6 +221,7 @@ int nvg_render_draw_indexed_indirect(struct nvg_cmd *c, uint32_t primitive, uint
                                      uint64_t index_offset, const struct nvg_buffer *indirect, uint64_t offset);
 
 /* the render package's statistics for tests: segments begun, argument sets made, draws, bindings not recorded again */
-struct nvg_render_stats { uint64_t segments, sets, draws, binds_skipped, breaks; };
+/* sets: argument sets made; sets_reused: draws that kept the last set with the packages' bindings (the same writes) */
+struct nvg_render_stats { uint64_t segments, sets, draws, binds_skipped, breaks, sets_reused; };
 struct nvg_render_stats nvg_render_stats(struct nvg_cmd *c);
 #endif
