@@ -405,6 +405,8 @@ int main(void)
     CHECK(nvg_cb_status(o1) == NVG_CB_SCHEDULED, "another queue is not stopped by the hold");
     { struct timespec t = { 0, 20000000 }; nanosleep(&t, NULL); }
     CHECK(nvg_cb_status(p1) == NVG_CB_COMMITTED && nvg_cb_status(p2) == NVG_CB_COMMITTED, "p1 held, p2 behind it");
+    nvg_cb_wait_submitted(p1); nvg_cb_wait_submitted(p2);   /* commitAndWaitUntilSubmitted: does not wait for the event */
+    CHECK(nvg_cb_status(p1) == NVG_CB_COMMITTED && nvg_cb_status(p2) == NVG_CB_COMMITTED, "held ones count as submitted");
     pthread_mutex_lock(&mu);
     int part1_sent = nsubs >= 2 && subs[0].nwaits == 0 && subs[0].pval == 0;
     int o1_at = nsubs - 1;
