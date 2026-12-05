@@ -19,6 +19,12 @@ if command -v spirv-val >/dev/null; then for f in "$tw.d"/*.spv; do spirv-val --
 kc="${TMPDIR:-/tmp}/nvg_s3_kc.$$"; mkdir -p "$kc.d"
 trap 'rm -rf "$out" "$tw" "$tw.d" "$kc" "$kc.d"' EXIT
 vi=(); [[ -n "${VULKAN_INCLUDE:-}" ]] && vi=(-I"$VULKAN_INCLUDE")
+if ! printf '#include <vulkan/vulkan.h>\n#ifndef VK_KHR_pipeline_binary\n#error no VK_KHR_pipeline_binary\n#endif\n' |
+     "${cc[@]}" "${vi[@]}" -x c -fsyntax-only - 2>/dev/null; then
+  echo "test_s3_blob: FAIL: the Vulkan headers ${VULKAN_INCLUDE:-of the system} lack VK_KHR_pipeline_binary (1.3.296+);" \
+       "set VULKAN_INCLUDE to the include dir of Khronos' Vulkan-Headers" >&2
+  exit 1
+fi
 san=(-fsanitize=address,undefined); [[ $(uname -s) == Darwin ]] && san=()
 "${cc[@]}" -std=c11 -O1 -g -Wall -Wextra -Werror -Wpedantic -Wno-missing-field-initializers "${san[@]}" "${vi[@]}" -I. nvg_s3_keycache.c nvg_s3_keys.c nvg_s3_blob.c test_s3_keycache.c -o "$kc"
 "$kc" "$kc.d"
