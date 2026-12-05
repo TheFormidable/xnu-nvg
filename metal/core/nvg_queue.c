@@ -6,7 +6,15 @@
  * value N is reached only after every batch up to N finished. Completion therefore runs in FIFO order. Memory
  * dependencies between command buffers are the hazard tracker's barriers (nvg_exec.h), not this file's.
  *
- * Locks: cq->mu before pq->mu, never the other way. Handlers run with no lock held. */
+ * Parts and holds (nvg_queue.h, "Events"): the submit thread keeps every committed command buffer that still has
+ * parts to hand over in its private `held` list, in arrival order. Each pass walks it: a command buffer whose logical
+ * queue has an earlier one still held is skipped (Metal's order inside a queue); otherwise its next parts go into the
+ * batch while their waits can be met. Parts added in a pass can meet the waits of others, so passes repeat until one
+ * adds nothing. Deciding and submitting happen under sig_mu, the lock of every vkQueueSubmit2 and host signal, so the
+ * pending values the decisions read are the ones the driver sees.
+ *
+ * Locks: cq->mu before pq->mu, never the other way; sig_mu before hz_mu and before pq->mu; wmu alone. Handlers and
+ * notifications run with no lock held. */
 #include "nvg_queue.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -14,13 +22,28 @@
 #include <string.h>
 
 struct handler { nvg_cb_handler fn; void *ctx; };
-struct sem_op { VkSemaphoreSubmitInfo info; };
+struct op { struct nvg_timeline *tl; uint64_t value; VkPipelineStageFlags2 stages; int skip; };
+
+struct part {
+    VkCommandBuffer vk;
+    struct op *waits, *signals;
+    uint32_t nwaits, nsignals, capwaits, capsignals;
+    int touched;                     /* something was recorded into vk through nvg_cb_vk / nvg_cb_barrier */
+};
 
 struct nvg_cb {
     struct nvg_cq *cq;
     VkCommandPool pool;              /* one pool per command buffer: Metal records command buffers of one queue on
                                         any threads at once, and a VkCommandPool is externally synchronized */
-    VkCommandBuffer vk;
+    VkCommandBuffer vk;              /* part 0 */
+    VkCommandBuffer *xvk;            /* parts 1.. (kept with the struct for reuse) */
+    uint32_t nxvk, capxvk;
+    struct part *parts;
+    uint32_t nparts, capparts;
+    uint32_t next;                   /* first part not handed to the driver (submit thread) */
+    uint32_t inbatch;                /* parts of this command buffer in the batch being built (submit thread) */
+    int split;                       /* a signal was added: the next recording starts a new part */
+    int ready0;                      /* part 0 prepared (hazards resolved) */
     _Atomic int status;
     VkResult error;
     uint64_t value;                  /* logical timeline value */
@@ -30,12 +53,17 @@ struct nvg_cb {
     int run_prologue;                /* the submit thread's: run the prologue first */
     struct handler *sched, *done;
     uint32_t nsched, ndone, capsched, capdone;
-    VkSemaphoreSubmitInfo *waits, *signals;
-    uint32_t nwaits, nsignals, capwaits, capsignals;
     struct nvg_hz *hz;               /* local tracker, created on first use */
     VkCommandBuffer prologue;        /* barriers resolved at submit time; allocated on first need */
     VkResult prep;                   /* submit-time preparation result */
-    struct nvg_cb *next;             /* cq->enq list, pq lists, cq free list */
+    /* times */
+    VkQueryPool qpool;               /* two timestamps (start, end) at qidx, kept with the struct */
+    uint32_t qidx;
+    int timed;                       /* this use writes them */
+    int ticks_ok;
+    uint64_t ticks[2];
+    uint64_t k0, k1;                 /* host ns around the submits of the first and last part */
+    struct nvg_cb *next_cb;          /* cq->enq list, pq lists, cq free list, held list */
 };
 
 struct nvg_cq {
@@ -50,9 +78,19 @@ struct nvg_cq {
     struct nvg_cb *free;
 };
 
+#define QPOOL_PAIRS 128u
+struct qpool { VkQueryPool pool; struct qpool *next; };
+struct qslot { VkQueryPool pool; uint32_t idx; };
+
+struct notify { struct nvg_timeline *tl; uint64_t value; nvg_notify_fn fn; void *ctx; };
+struct wsem { VkSemaphore sem; uint64_t value; };
+
 struct nvg_pq {
     VkDevice dev;
     struct nvg_vk_fns vk;
+    struct nvg_vk_sync_fns sf;
+    int has_sync;
+    uint32_t ts_bits;
     VkQueue queue;
     uint32_t family;
     VkSemaphore timeline;
@@ -61,22 +99,35 @@ struct nvg_pq {
     struct nvg_cb *sub_head, *sub_tail;      /* committed, waiting for the submit thread */
     struct nvg_cb *fly_head, *fly_tail;      /* submitted, waiting for the GPU */
     uint64_t submitted, completed;
-    int lost, stop, exportable;
+    int lost, stop, exportable, kicked;
+    pthread_mutex_t sig_mu;                  /* every vkQueueSubmit2 and host signal, and the decisions before them */
     pthread_mutex_t hz_mu;
     struct nvg_hz *hz;
     nvg_image_lookup_fn image_lookup;
     void *image_ctx;
     struct nvg_hz_image_barrier *ib;  /* submit thread's scratch */
     size_t ib_cap;
-    pthread_t submit_thr, done_thr;
+    /* timestamp query slots (mu) */
+    struct qpool *qpools;
+    struct qslot *qfree; size_t nqfree, capqfree;
+    /* watcher (wmu) */
+    pthread_mutex_t wmu;
+    pthread_cond_t wcv;
+    VkSemaphore wake;
+    uint64_t wake_val;
+    struct notify *notes; size_t nnotes, capnotes;
+    struct wsem *blocked; size_t nblocked, capblocked;   /* foreign waits of held parts (published by the submit thread) */
+    VkSemaphore *dead; size_t ndead, capdead;           /* timelines retired while the watcher waits on a copy */
+    int wstop, wlost, wstarted, wwaiting;
+    pthread_t submit_thr, done_thr, watch_thr;
 };
 
 #define WAIT_SLICE_NS 100000000ull           /* the completion thread looks at `stop` every 100 ms */
 
 static void push(struct nvg_cb **h, struct nvg_cb **t, struct nvg_cb *cb)
 {
-    cb->next = NULL;
-    if (*t) (*t)->next = cb; else *h = cb;
+    cb->next_cb = NULL;
+    if (*t) (*t)->next_cb = cb; else *h = cb;
     *t = cb;
 }
 
@@ -84,6 +135,15 @@ static int grow(void **arr, uint32_t *cap, uint32_t n, size_t elem)
 {
     if (n < *cap) return 0;
     uint32_t nc = *cap ? *cap * 2 : 4;
+    void *p = realloc(*arr, nc * elem);
+    if (!p) return -1;
+    *arr = p; *cap = nc;
+    return 0;
+}
+static int growz(void **arr, size_t *cap, size_t n, size_t elem)
+{
+    if (n < *cap) return 0;
+    size_t nc = *cap ? *cap * 2 : 8;
     void *p = realloc(*arr, nc * elem);
     if (!p) return -1;
     *arr = p; *cap = nc;
@@ -107,11 +167,36 @@ static VkSemaphore timeline_create(VkDevice dev, const struct nvg_vk_fns *vk, in
     return *vr == VK_SUCCESS ? s : VK_NULL_HANDLE;
 }
 
+static uint64_t counter(struct nvg_pq *pq, VkSemaphore s)
+{
+    uint64_t v = 0;
+    if (pq->vk.GetSemaphoreCounterValue(pq->dev, s, &v) != VK_SUCCESS) return 0;
+    return v;
+}
+static void amax(_Atomic uint64_t *a, uint64_t v)
+{
+    uint64_t o = atomic_load(a);
+    while (o < v && !atomic_compare_exchange_weak(a, &o, v)) {}
+}
+
 /* ---- completion ---------------------------------------------------------------------------------------------- */
 static void cb_unref(struct nvg_cb *cb);
 
+static void read_ticks(struct nvg_pq *pq, struct nvg_cb *cb)
+{
+    uint64_t t[2];
+    cb->ticks_ok = 0;
+    if (!cb->timed || pq->sf.GetQueryPoolResults(pq->dev, cb->qpool, cb->qidx, 2, sizeof t, t, sizeof t[0],
+                                                 VK_QUERY_RESULT_64_BIT) != VK_SUCCESS)
+        return;
+    uint64_t mask = pq->ts_bits >= 64 ? ~0ull : (1ull << pq->ts_bits) - 1;
+    cb->ticks[0] = t[0] & mask; cb->ticks[1] = t[1] & mask;
+    cb->ticks_ok = 1;
+}
+
 static void finish(struct nvg_pq *pq, struct nvg_cb *cb, VkResult err)
 {
+    if (err == VK_SUCCESS) read_ticks(pq, cb);
     pthread_mutex_lock(&pq->mu);
     cb->error = err;
     atomic_store(&cb->status, err == VK_SUCCESS ? NVG_CB_COMPLETED : NVG_CB_ERROR);
@@ -158,7 +243,7 @@ static void *done_main(void *arg)
                 pthread_mutex_unlock(&pq->mu);
                 break;
             }
-            pq->fly_head = cb->next;
+            pq->fly_head = cb->next_cb;
             if (!pq->fly_head) pq->fly_tail = NULL;
             if (r == VK_SUCCESS) pq->completed = cb->pvalue;
             pthread_mutex_unlock(&pq->mu);
@@ -235,98 +320,399 @@ static int prepare(struct nvg_pq *pq, struct nvg_cb *cb)
     return r == VK_SUCCESS;
 }
 
+/* ---- watcher --------------------------------------------------------------------------------------------------- */
+/* under wmu: make the watcher look at its lists again */
+static void wake_locked(struct nvg_pq *pq)
+{
+    if (!pq->wstarted) return;
+    VkSemaphoreSignalInfo si = { VK_STRUCTURE_TYPE_SEMAPHORE_SIGNAL_INFO, NULL, pq->wake, pq->wake_val + 1 };
+    if (pq->sf.SignalSemaphore(pq->dev, &si) == VK_SUCCESS) pq->wake_val++;
+    pthread_cond_broadcast(&pq->wcv);
+}
+
+static void *watch_main(void *arg)
+{
+    struct nvg_pq *pq = arg;
+    VkSemaphore *sems = NULL; uint64_t *vals = NULL; size_t cap = 0;
+    struct notify *fire = NULL; size_t capfire = 0;
+    for (;;) {
+        pthread_mutex_lock(&pq->wmu);
+        while (!pq->wstop && pq->wlost && !pq->nnotes) pthread_cond_wait(&pq->wcv, &pq->wmu);
+        if (pq->wstop) { pthread_mutex_unlock(&pq->wmu); break; }
+        size_t n = 1 + pq->nnotes + pq->nblocked, nf = 0;
+        if (n > cap) {
+            VkSemaphore *ns = realloc(sems, n * sizeof *ns);
+            uint64_t *nv = realloc(vals, n * sizeof *nv);
+            if (ns) sems = ns;
+            if (nv) vals = nv;
+            if (!ns || !nv) { pthread_mutex_unlock(&pq->wmu); continue; }
+            cap = n;
+        }
+        size_t k = 0;
+        sems[k] = pq->wake; vals[k++] = pq->wake_val + 1;
+        for (size_t i = 0; i < pq->nnotes; i++) { sems[k] = pq->notes[i].tl->sem; vals[k++] = pq->notes[i].value; }
+        for (size_t i = 0; i < pq->nblocked; i++) { sems[k] = pq->blocked[i].sem; vals[k++] = pq->blocked[i].value; }
+        int lost = pq->wlost;
+        pq->wwaiting = 1;
+        pthread_mutex_unlock(&pq->wmu);
+
+        VkResult r = VK_SUCCESS;
+        if (!lost) {
+            VkSemaphoreWaitInfo wi = { VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO, NULL, VK_SEMAPHORE_WAIT_ANY_BIT,
+                                       (uint32_t)k, sems, vals };
+            r = pq->vk.WaitSemaphores(pq->dev, &wi, WAIT_SLICE_NS);
+            if (r == VK_TIMEOUT) continue;
+        }
+        int kick = 0;
+        pthread_mutex_lock(&pq->wmu);
+        pq->wwaiting = 0;
+        for (size_t i = 0; i < pq->ndead; i++) pq->vk.DestroySemaphore(pq->dev, pq->dead[i], NULL);
+        pq->ndead = 0;
+        if (r != VK_SUCCESS) pq->wlost = 1;
+        for (size_t i = 0; i < pq->nnotes;) {
+            struct notify *x = &pq->notes[i];
+            int reached = !pq->wlost && counter(pq, x->tl->sem) >= x->value;
+            if (!reached && !pq->wlost) { i++; continue; }
+            if (growz((void **)&fire, &capfire, nf, sizeof *fire)) break;
+            fire[nf] = *x; fire[nf++].value = reached ? 0 : (uint64_t)-1;   /* status, carried in value */
+            pq->notes[i] = pq->notes[--pq->nnotes];
+        }
+        for (size_t i = 0; i < pq->nblocked && !kick; i++)
+            if (pq->wlost || counter(pq, pq->blocked[i].sem) >= pq->blocked[i].value) kick = 1;
+        if (kick) pq->nblocked = 0;       /* the submit thread publishes what is still blocked */
+        pthread_mutex_unlock(&pq->wmu);
+        for (size_t i = 0; i < nf; i++) fire[i].fn(fire[i].ctx, fire[i].value ? -1 : 0);
+        if (kick) nvg_pq_kick(pq);
+    }
+    free(sems); free(vals); free(fire);
+    return NULL;
+}
+
+int nvg_pq_set_sync(struct nvg_pq *pq, const struct nvg_vk_sync_fns *f, uint32_t timestamp_bits)
+{
+    if (!f || !f->SignalSemaphore) return -1;
+    pthread_mutex_lock(&pq->wmu);
+    if (pq->has_sync) { pthread_mutex_unlock(&pq->wmu); return 0; }
+    pq->sf = *f;
+    pq->ts_bits = (f->CreateQueryPool && f->DestroyQueryPool && f->CmdResetQueryPool && f->CmdWriteTimestamp2 &&
+                   f->GetQueryPoolResults) ? timestamp_bits : 0;
+    VkResult r;
+    pq->wake = timeline_create(pq->dev, &pq->vk, 0, &r);
+    if (!pq->wake) { pthread_mutex_unlock(&pq->wmu); return r; }
+    if (pthread_create(&pq->watch_thr, NULL, watch_main, pq)) {
+        pq->vk.DestroySemaphore(pq->dev, pq->wake, NULL); pq->wake = VK_NULL_HANDLE;
+        pthread_mutex_unlock(&pq->wmu);
+        return VK_ERROR_INITIALIZATION_FAILED;
+    }
+    pq->wstarted = 1;
+    pthread_mutex_unlock(&pq->wmu);
+    pthread_mutex_lock(&pq->mu);
+    pq->has_sync = 1;               /* read by nvg_cb_create and the submit thread under mu */
+    pthread_mutex_unlock(&pq->mu);
+    return 0;
+}
+
+int nvg_pq_notify(struct nvg_pq *pq, struct nvg_timeline *tl, uint64_t value, nvg_notify_fn fn, void *ctx)
+{
+    if (!fn || !tl) return -1;
+    pthread_mutex_lock(&pq->wmu);
+    if (!pq->wstarted) { pthread_mutex_unlock(&pq->wmu); return -1; }
+    if (pq->wlost || pq->wstop) { pthread_mutex_unlock(&pq->wmu); fn(ctx, -1); return 0; }
+    if (counter(pq, tl->sem) >= value) { pthread_mutex_unlock(&pq->wmu); fn(ctx, 0); return 0; }
+    if (growz((void **)&pq->notes, &pq->capnotes, pq->nnotes, sizeof *pq->notes)) { pthread_mutex_unlock(&pq->wmu); return -1; }
+    pq->notes[pq->nnotes++] = (struct notify){ tl, value, fn, ctx };
+    wake_locked(pq);
+    pthread_mutex_unlock(&pq->wmu);
+    return 0;
+}
+
+void nvg_pq_destroy_timeline(struct nvg_pq *pq, VkSemaphore sem)
+{
+    if (!sem) return;
+    pthread_mutex_lock(&pq->wmu);
+    for (size_t i = 0; i < pq->nblocked;) {
+        if (pq->blocked[i].sem == sem) pq->blocked[i] = pq->blocked[--pq->nblocked]; else i++;
+    }
+    if (pq->wwaiting && !growz((void **)&pq->dead, &pq->capdead, pq->ndead, sizeof *pq->dead)) {
+        pq->dead[pq->ndead++] = sem;
+        wake_locked(pq);
+    } else {
+        pq->vk.DestroySemaphore(pq->dev, sem, NULL);
+    }
+    pthread_mutex_unlock(&pq->wmu);
+}
+
+void nvg_pq_kick(struct nvg_pq *pq)
+{
+    pthread_mutex_lock(&pq->mu);
+    pq->kicked = 1;
+    pthread_cond_broadcast(&pq->work);
+    pthread_mutex_unlock(&pq->mu);
+}
+
+int nvg_pq_signal(struct nvg_pq *pq, struct nvg_timeline *tl, uint64_t value)
+{
+    if (!pq->has_sync || !tl) return -1;
+    pthread_mutex_lock(&pq->sig_mu);
+    uint64_t cur = counter(pq, tl->sem), pend = atomic_load(&tl->pending);
+    if (value <= cur || value <= pend) { pthread_mutex_unlock(&pq->sig_mu); return 1; }
+    VkResult r;
+    if (pend > cur && !tl->foreign) {
+        /* GPU signals of this timeline are still pending: Vulkan wants this one after them, so it goes in the queue */
+        VkSemaphoreSubmitInfo s = { VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, NULL, tl->sem, value,
+                                    VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0 };
+        VkSubmitInfo2 si = { VK_STRUCTURE_TYPE_SUBMIT_INFO_2, NULL, 0, 0, NULL, 0, NULL, 1, &s };
+        r = pq->vk.QueueSubmit2(pq->queue, 1, &si, VK_NULL_HANDLE);
+    } else {
+        VkSemaphoreSignalInfo si = { VK_STRUCTURE_TYPE_SEMAPHORE_SIGNAL_INFO, NULL, tl->sem, value };
+        r = pq->sf.SignalSemaphore(pq->dev, &si);
+    }
+    if (r == VK_SUCCESS) amax(&tl->pending, value);
+    pthread_mutex_unlock(&pq->sig_mu);
+    if (r != VK_SUCCESS) {
+        if (r == VK_ERROR_DEVICE_LOST) { pthread_mutex_lock(&pq->mu); pq->lost = 1; pthread_mutex_unlock(&pq->mu); }
+        return r;
+    }
+    nvg_pq_kick(pq);
+    return 0;
+}
+
 /* ---- submission ---------------------------------------------------------------------------------------------- */
+/* Whether a wait can be met by what is already handed to the queue, set by the host, or reached. */
+static int wait_ok(struct nvg_pq *pq, const struct op *w)
+{
+    return atomic_load(&w->tl->pending) >= w->value || counter(pq, w->tl->sem) >= w->value;
+}
+static int part_ok(struct nvg_pq *pq, const struct part *p)
+{
+    for (uint32_t i = 0; i < p->nwaits; i++) if (!wait_ok(pq, &p->waits[i])) return 0;
+    return 1;
+}
+/* Adds a part to the batch: its signals that would not raise the value are left out (Metal: no change; Vulkan: a
+ * signal must be larger than the previous one), the others become the timeline's pending value. */
+static void take_signals(struct nvg_pq *pq, struct part *p)
+{
+    for (uint32_t i = 0; i < p->nsignals; i++) {
+        struct op *s = &p->signals[i];
+        uint64_t have = atomic_load(&s->tl->pending);
+        if (s->tl->foreign) { uint64_t c = counter(pq, s->tl->sem); if (c > have) have = c; }
+        s->skip = s->value <= have;
+        if (!s->skip) amax(&s->tl->pending, s->value);
+    }
+}
+
+struct ent { struct nvg_cb *cb; uint32_t part; };
+struct scratch {
+    struct ent *e; size_t ne, cape;
+    VkSubmitInfo2 *infos; size_t capinfos;
+    VkCommandBufferSubmitInfo *cbis; size_t capcbis;
+    VkSemaphoreSubmitInfo *sems; size_t capsems;
+    struct nvg_cq **blocked; size_t nblocked, capblocked;
+    struct wsem *fw; size_t nfw, capfw;
+};
+
+static int cq_blocked(const struct scratch *s, const struct nvg_cq *cq)
+{
+    for (size_t i = 0; i < s->nblocked; i++) if (s->blocked[i] == cq) return 1;
+    return 0;
+}
+
+static void held_remove(struct nvg_cb **head, struct nvg_cb **tail, struct nvg_cb *cb)
+{
+    struct nvg_cb *prev = NULL;
+    for (struct nvg_cb *x = *head; x; prev = x, x = x->next_cb) {
+        if (x != cb) continue;
+        if (prev) prev->next_cb = x->next_cb; else *head = x->next_cb;
+        if (*tail == x) *tail = prev;
+        x->next_cb = NULL;
+        return;
+    }
+}
+
 static void *submit_main(void *arg)
 {
     struct nvg_pq *pq = arg;
-    VkSubmitInfo2 *infos = NULL;
-    VkCommandBufferSubmitInfo *cbis = NULL;
-    VkSemaphoreSubmitInfo **sigs = NULL;
-    uint32_t cap = 0;
+    struct nvg_cb *held = NULL, *held_tail = NULL;
+    struct scratch s = { 0 };
+    int idle_stop = 0;
     for (;;) {
         pthread_mutex_lock(&pq->mu);
-        while (!pq->sub_head && !pq->stop) pthread_cond_wait(&pq->work, &pq->mu);
-        struct nvg_cb *batch = pq->sub_head;
+        while (!pq->sub_head && !pq->kicked && !pq->stop) pthread_cond_wait(&pq->work, &pq->mu);
+        struct nvg_cb *nw = pq->sub_head;
         pq->sub_head = pq->sub_tail = NULL;
-        int lost = pq->lost;
+        pq->kicked = 0;
+        int lost = pq->lost, stop = pq->stop;
         uint64_t base = pq->submitted;
         pthread_mutex_unlock(&pq->mu);
-        if (!batch) break;           /* stop, and nothing left to submit */
-
-        /* prologues, in submission order; a command buffer that cannot be prepared ends now with its error */
-        struct nvg_cb *failed = NULL, **link = &batch;
-        while (*link) {
-            struct nvg_cb *cb = *link;
-            int pro = lost ? 0 : prepare(pq, cb);
-            cb->run_prologue = pro;
-            if (!lost && cb->prep != VK_SUCCESS) { *link = cb->next; cb->next = failed; failed = cb; continue; }
-            link = &cb->next;
-        }
-        for (struct nvg_cb *cb = failed, *nx; cb; cb = nx) { nx = cb->next; finish(pq, cb, cb->prep); }
-        if (!batch) continue;
-
-        uint32_t n = 0;
-        for (struct nvg_cb *cb = batch; cb; cb = cb->next) n++;
-        if (n > cap) {
-            VkSubmitInfo2 *ni = realloc(infos, n * sizeof *ni);
-            VkCommandBufferSubmitInfo *nc = realloc(cbis, 2 * n * sizeof *nc);
-            VkSemaphoreSubmitInfo **ns = realloc(sigs, n * sizeof *ns);
-            if (ni) infos = ni;
-            if (nc) cbis = nc;
-            if (ns) sigs = ns;
-            if (ni && nc && ns) cap = n; else lost = -1;
-        }
-        VkResult r = lost ? VK_ERROR_DEVICE_LOST : VK_SUCCESS;
-        if (lost < 0) r = VK_ERROR_OUT_OF_HOST_MEMORY;
-        uint32_t i = 0;
-        for (struct nvg_cb *cb = batch; cb && r == VK_SUCCESS; cb = cb->next, i++) {
-            /* its own signals + the logical and physical timelines */
-            sigs[i] = malloc((cb->nsignals + 2) * sizeof **sigs);
-            if (!sigs[i]) { r = VK_ERROR_OUT_OF_HOST_MEMORY; while (i--) free(sigs[i]); break; }
-            if (cb->nsignals) memcpy(sigs[i], cb->signals, cb->nsignals * sizeof **sigs);
-            cb->pvalue = base + i + 1;
-            VkSemaphoreSubmitInfo lt = { VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, NULL, cb->cq->timeline, cb->value,
-                                         VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0 };
-            VkSemaphoreSubmitInfo pt = { VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, NULL, pq->timeline, cb->pvalue,
-                                         VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0 };
-            sigs[i][cb->nsignals] = lt;
-            sigs[i][cb->nsignals + 1] = pt;
-            uint32_t ncb = 0;
-            if (cb->run_prologue)
-                cbis[2 * i + ncb++] = (VkCommandBufferSubmitInfo){ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, NULL,
-                                                                   cb->prologue, 0 };
-            cbis[2 * i + ncb++] = (VkCommandBufferSubmitInfo){ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, NULL, cb->vk, 0 };
-            infos[i] = (VkSubmitInfo2){ VK_STRUCTURE_TYPE_SUBMIT_INFO_2, NULL, 0, cb->nwaits, cb->waits, ncb, &cbis[2 * i],
-                                        cb->nsignals + 2, sigs[i] };
-        }
-        if (r == VK_SUCCESS) {
-            r = pq->vk.QueueSubmit2(pq->queue, n, infos, VK_NULL_HANDLE);
-            for (uint32_t k = 0; k < n; k++) free(sigs[k]);
-        }
-
-        if (r != VK_SUCCESS) {
-            /* nothing of this batch reached the GPU: it completes now with the error */
-            pthread_mutex_lock(&pq->mu);
-            if (r == VK_ERROR_DEVICE_LOST) pq->lost = 1;
-            pthread_mutex_unlock(&pq->mu);
-            for (struct nvg_cb *cb = batch, *nx; cb; cb = nx) { nx = cb->next; finish(pq, cb, r); }
+        while (nw) { struct nvg_cb *nx = nw->next_cb; push(&held, &held_tail, nw); nw = nx; }
+        if (!held) { if (stop) break; continue; }
+        if (lost || idle_stop) {
+            /* nothing more reaches the GPU: what is held ends now (on a stop, what could never go) */
+            while (held) {
+                struct nvg_cb *cb = held; held = cb->next_cb; cb->next_cb = NULL;
+                finish(pq, cb, lost ? VK_ERROR_DEVICE_LOST : VK_ERROR_UNKNOWN);
+            }
+            held_tail = NULL;
+            if (stop) break;
             continue;
         }
+
+        /* ---- build the batch (under sig_mu: the pending values are the driver's) ---- */
+        struct nvg_cb *failed = NULL;
+        s.ne = 0;
+        pthread_mutex_lock(&pq->sig_mu);
+        for (int added = 1; added;) {
+            added = 0;
+            s.nblocked = 0;
+            for (struct nvg_cb *cb = held, *nx; cb; cb = nx) {
+                nx = cb->next_cb;
+                if (cq_blocked(&s, cb->cq)) continue;
+                uint32_t p = cb->next + cb->inbatch;
+                if (p == 0 && cb->error != VK_SUCCESS) {   /* recording failed: it never reaches the driver */
+                    cb->prep = cb->error;
+                    held_remove(&held, &held_tail, cb);
+                    cb->next_cb = failed; failed = cb;
+                    continue;
+                }
+                while (p < cb->nparts && part_ok(pq, &cb->parts[p])) {
+                    if (p == 0 && !cb->ready0) {
+                        int pro = prepare(pq, cb);
+                        if (cb->prep != VK_SUCCESS) break;
+                        cb->run_prologue = pro;
+                        cb->ready0 = 1;
+                    }
+                    if (growz((void **)&s.e, &s.cape, s.ne, sizeof *s.e)) break;
+                    take_signals(pq, &cb->parts[p]);
+                    s.e[s.ne++] = (struct ent){ cb, p };
+                    cb->inbatch++; p++; added = 1;
+                }
+                if (p == 0 && cb->prep != VK_SUCCESS) {
+                    /* its hazards cannot be resolved: it ends with the error, not submitted */
+                    held_remove(&held, &held_tail, cb);
+                    cb->next_cb = failed; failed = cb;
+                    continue;
+                }
+                if (p < cb->nparts && !growz((void **)&s.blocked, &s.capblocked, s.nblocked, sizeof *s.blocked))
+                    s.blocked[s.nblocked++] = cb->cq;
+            }
+        }
+
+        VkResult r = VK_SUCCESS;
+        uint32_t nlast = 0;
+        uint64_t k0 = 0, k1 = 0;
+        if (s.ne) {
+            size_t nsem = 0;
+            for (size_t i = 0; i < s.ne; i++) {
+                const struct part *pt = &s.e[i].cb->parts[s.e[i].part];
+                nsem += pt->nwaits + pt->nsignals + 2;
+            }
+            if (growz((void **)&s.infos, &s.capinfos, s.ne, sizeof *s.infos) ||
+                growz((void **)&s.cbis, &s.capcbis, 2 * s.ne, sizeof *s.cbis) ||
+                growz((void **)&s.sems, &s.capsems, nsem, sizeof *s.sems)) {
+                r = VK_ERROR_OUT_OF_HOST_MEMORY;
+            } else {
+                size_t ks = 0, kc = 0;
+                for (size_t i = 0; i < s.ne; i++) {
+                    struct nvg_cb *cb = s.e[i].cb;
+                    const struct part *pt = &cb->parts[s.e[i].part];
+                    VkSemaphoreSubmitInfo *w = &s.sems[ks];
+                    for (uint32_t j = 0; j < pt->nwaits; j++)
+                        s.sems[ks++] = (VkSemaphoreSubmitInfo){ VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, NULL,
+                            pt->waits[j].tl->sem, pt->waits[j].value, pt->waits[j].stages, 0 };
+                    VkSemaphoreSubmitInfo *sg = &s.sems[ks];
+                    for (uint32_t j = 0; j < pt->nsignals; j++)
+                        if (!pt->signals[j].skip)
+                            s.sems[ks++] = (VkSemaphoreSubmitInfo){ VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, NULL,
+                                pt->signals[j].tl->sem, pt->signals[j].value, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0 };
+                    if (s.e[i].part + 1 == cb->nparts) {
+                        /* the last part: the logical and physical timelines */
+                        cb->pvalue = base + ++nlast;
+                        s.sems[ks++] = (VkSemaphoreSubmitInfo){ VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, NULL,
+                            cb->cq->timeline, cb->value, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0 };
+                        s.sems[ks++] = (VkSemaphoreSubmitInfo){ VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, NULL,
+                            pq->timeline, cb->pvalue, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0 };
+                    }
+                    VkCommandBufferSubmitInfo *c = &s.cbis[kc];
+                    if (s.e[i].part == 0 && cb->run_prologue)
+                        s.cbis[kc++] = (VkCommandBufferSubmitInfo){ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, NULL,
+                                                                    cb->prologue, 0 };
+                    s.cbis[kc++] = (VkCommandBufferSubmitInfo){ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, NULL, pt->vk, 0 };
+                    s.infos[i] = (VkSubmitInfo2){ VK_STRUCTURE_TYPE_SUBMIT_INFO_2, NULL, 0, pt->nwaits, pt->nwaits ? w : NULL,
+                                                  (uint32_t)(&s.cbis[kc] - c), c, (uint32_t)(&s.sems[ks] - sg), sg };
+                }
+                k0 = nvg_host_ns();
+                r = pq->vk.QueueSubmit2(pq->queue, (uint32_t)s.ne, s.infos, VK_NULL_HANDLE);
+                k1 = nvg_host_ns();
+            }
+        }
+        pthread_mutex_unlock(&pq->sig_mu);
+        for (struct nvg_cb *cb = failed, *nx; cb; cb = nx) { nx = cb->next_cb; cb->next_cb = NULL; finish(pq, cb, cb->prep); }
+
+        if (r != VK_SUCCESS) {
+            /* nothing of this batch reached the GPU, and parts of it may have waited on each other: the queue is lost */
+            pthread_mutex_lock(&pq->mu);
+            pq->lost = 1;
+            pthread_mutex_unlock(&pq->mu);
+            for (size_t i = 0; i < s.ne; i++) s.e[i].cb->inbatch = 0;
+            while (held) {
+                struct nvg_cb *cb = held; held = cb->next_cb; cb->next_cb = NULL;
+                finish(pq, cb, r);
+            }
+            held_tail = NULL;
+            continue;
+        }
+
+        /* ---- after the submit: states, handlers, the in-flight list ---- */
+        struct nvg_cb *sched = NULL, *sched_tail = NULL;
         pthread_mutex_lock(&pq->mu);
-        pq->submitted = base + n;
-        for (struct nvg_cb *cb = batch; cb; cb = cb->next) atomic_store(&cb->status, NVG_CB_SCHEDULED);
+        pq->submitted = base + nlast;
+        for (size_t i = 0; i < s.ne; i++) {
+            struct nvg_cb *cb = s.e[i].cb;
+            if (s.e[i].part == 0) cb->k0 = k0;
+            if (!cb->inbatch) continue;          /* already done for this command buffer */
+            cb->next += cb->inbatch;
+            cb->inbatch = 0;
+            if (cb->next < cb->nparts) continue;
+            cb->k1 = k1;
+            atomic_store(&cb->status, NVG_CB_SCHEDULED);
+            held_remove(&held, &held_tail, cb);
+            push(&sched, &sched_tail, cb);
+        }
         pthread_cond_broadcast(&pq->state);
         pthread_mutex_unlock(&pq->mu);
-        for (struct nvg_cb *cb = batch, *nx; cb; cb = nx) {
-            nx = cb->next;
+        /* pvalue order = order of the last parts in the batch = order of sched (built in entry order) */
+        for (struct nvg_cb *cb = sched, *nx; cb; cb = nx) {
+            nx = cb->next_cb;
             run(cb->sched, cb->nsched, cb);
             pthread_mutex_lock(&pq->mu);
             push(&pq->fly_head, &pq->fly_tail, cb);
             pthread_cond_broadcast(&pq->work);
             pthread_mutex_unlock(&pq->mu);
         }
+
+        /* ---- what stays held: its foreign waits go to the watcher (the others move with this queue's work) ---- */
+        s.nfw = 0;
+        for (struct nvg_cb *cb = held; cb; cb = cb->next_cb) {
+            if (cb->next >= cb->nparts) continue;
+            const struct part *pt = &cb->parts[cb->next];
+            for (uint32_t j = 0; j < pt->nwaits; j++)
+                if (pt->waits[j].tl->foreign && !growz((void **)&s.fw, &s.capfw, s.nfw, sizeof *s.fw))
+                    s.fw[s.nfw++] = (struct wsem){ pt->waits[j].tl->sem, pt->waits[j].value };
+        }
+        pthread_mutex_lock(&pq->wmu);
+        if (pq->wstarted && (s.nfw || pq->nblocked)) {
+            if (!growz((void **)&pq->blocked, &pq->capblocked, s.nfw, sizeof *pq->blocked)) {
+                if (s.nfw) memcpy(pq->blocked, s.fw, s.nfw * sizeof *s.fw);
+                pq->nblocked = s.nfw;
+            }
+            wake_locked(pq);
+        }
+        pthread_mutex_unlock(&pq->wmu);
+        /* a stop with held work that this pass could not move: it can never go */
+        if (stop && !s.ne && held) idle_stop = 1, nvg_pq_kick(pq);
+        else if (stop && held) nvg_pq_kick(pq);
     }
-    free(infos); free(cbis); free(sigs);
+    free(s.e); free(s.infos); free(s.cbis); free(s.sems); free(s.blocked); free(s.fw);
     return NULL;
 }
 
@@ -345,6 +731,9 @@ struct nvg_pq *nvg_pq_create(VkDevice dev, const struct nvg_vk_fns *vk, VkQueue 
     pthread_cond_init(&pq->work, NULL);
     pthread_cond_init(&pq->state, NULL);
     pthread_mutex_init(&pq->hz_mu, NULL);
+    pthread_mutex_init(&pq->sig_mu, NULL);
+    pthread_mutex_init(&pq->wmu, NULL);
+    pthread_cond_init(&pq->wcv, NULL);
     if (!(pq->hz = nvg_hz_create())) goto fail;
     if (pthread_create(&pq->submit_thr, NULL, submit_main, pq)) goto fail;
     if (pthread_create(&pq->done_thr, NULL, done_main, pq)) {
@@ -357,6 +746,8 @@ struct nvg_pq *nvg_pq_create(VkDevice dev, const struct nvg_vk_fns *vk, VkQueue 
 fail:
     nvg_hz_destroy(pq->hz);
     pthread_mutex_destroy(&pq->hz_mu);
+    pthread_mutex_destroy(&pq->sig_mu);
+    pthread_mutex_destroy(&pq->wmu); pthread_cond_destroy(&pq->wcv);
     vk->DestroySemaphore(dev, pq->timeline, NULL);
     pthread_mutex_destroy(&pq->mu); pthread_cond_destroy(&pq->work); pthread_cond_destroy(&pq->state);
     free(pq);
@@ -371,18 +762,33 @@ void nvg_pq_destroy(struct nvg_pq *pq)
     pq->stop = 1;
     pthread_cond_broadcast(&pq->work);
     pthread_mutex_unlock(&pq->mu);
-    pthread_join(pq->submit_thr, NULL);        /* drains what was committed */
+    pthread_join(pq->submit_thr, NULL);        /* drains what was committed (held work that cannot go ends in error) */
     pthread_mutex_lock(&pq->mu);
     pthread_cond_broadcast(&pq->work);
     pthread_mutex_unlock(&pq->mu);
     pthread_join(pq->done_thr, NULL);          /* waits for the GPU */
+    if (pq->wstarted) {
+        pthread_mutex_lock(&pq->wmu);
+        pq->wstop = 1;
+        wake_locked(pq);
+        pthread_mutex_unlock(&pq->wmu);
+        pthread_join(pq->watch_thr, NULL);
+        for (size_t i = 0; i < pq->nnotes; i++) pq->notes[i].fn(pq->notes[i].ctx, -1);   /* never reached */
+        for (size_t i = 0; i < pq->ndead; i++) pq->vk.DestroySemaphore(pq->dev, pq->dead[i], NULL);
+        pq->vk.DestroySemaphore(pq->dev, pq->wake, NULL);
+    }
+    for (struct qpool *q = pq->qpools, *nx; q; q = nx) { nx = q->next; pq->sf.DestroyQueryPool(pq->dev, q->pool, NULL); free(q); }
     pq->vk.DestroySemaphore(pq->dev, pq->timeline, NULL);
     pthread_mutex_destroy(&pq->mu); pthread_cond_destroy(&pq->work); pthread_cond_destroy(&pq->state);
     nvg_hz_destroy(pq->hz);
     pthread_mutex_destroy(&pq->hz_mu);
-    free(pq->ib);
+    pthread_mutex_destroy(&pq->sig_mu);
+    pthread_mutex_destroy(&pq->wmu); pthread_cond_destroy(&pq->wcv);
+    free(pq->ib); free(pq->qfree); free(pq->notes); free(pq->blocked); free(pq->dead);
     free(pq);
 }
+
+uint32_t nvg_pq_family(const struct nvg_pq *pq) { return pq->family; }
 
 VkResult nvg_pq_export_timeline(struct nvg_pq *pq, PFN_vkGetSemaphoreFdKHR get_fd, int *fd)
 {
@@ -430,6 +836,32 @@ int nvg_pq_lost(struct nvg_pq *pq)
     pthread_mutex_lock(&pq->mu); int v = pq->lost; pthread_mutex_unlock(&pq->mu); return v;
 }
 
+/* a pair of timestamp queries for a new command buffer struct (pq->mu held) */
+static int qslot_get(struct nvg_pq *pq, struct qslot *out)
+{
+    if (!pq->nqfree) {
+        struct qpool *q = calloc(1, sizeof *q);
+        while (q && pq->capqfree < QPOOL_PAIRS)
+            if (growz((void **)&pq->qfree, &pq->capqfree, pq->capqfree, sizeof *pq->qfree)) { free(q); q = NULL; }
+        if (!q) return -1;
+        VkQueryPoolCreateInfo ci = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_TIMESTAMP,
+                                     2 * QPOOL_PAIRS, 0 };
+        if (pq->sf.CreateQueryPool(pq->dev, &ci, NULL, &q->pool) != VK_SUCCESS) { free(q); return -1; }
+        q->next = pq->qpools; pq->qpools = q;
+        for (uint32_t i = 0; i < QPOOL_PAIRS; i++) pq->qfree[pq->nqfree++] = (struct qslot){ q->pool, 2 * (QPOOL_PAIRS - 1 - i) };
+    }
+    *out = pq->qfree[--pq->nqfree];
+    return 0;
+}
+static void qslot_put(struct nvg_pq *pq, VkQueryPool pool, uint32_t idx)
+{
+    if (!pool) return;
+    pthread_mutex_lock(&pq->mu);
+    if (!growz((void **)&pq->qfree, &pq->capqfree, pq->nqfree, sizeof *pq->qfree))
+        pq->qfree[pq->nqfree++] = (struct qslot){ pool, idx };
+    pthread_mutex_unlock(&pq->mu);
+}
+
 /* ---- logical queue ------------------------------------------------------------------------------------------- */
 struct nvg_cq *nvg_cq_create(struct nvg_pq *pq, uint32_t max_in_flight, VkResult *vr)
 {
@@ -448,15 +880,18 @@ struct nvg_cq *nvg_cq_create(struct nvg_pq *pq, uint32_t max_in_flight, VkResult
 static void cb_free_struct(struct nvg_cb *cb)
 {
     nvg_hz_destroy(cb->hz);
-    free(cb->sched); free(cb->done); free(cb->waits); free(cb->signals); free(cb);
+    for (uint32_t i = 0; i < cb->capparts; i++) { free(cb->parts[i].waits); free(cb->parts[i].signals); }
+    free(cb->parts); free(cb->xvk);
+    free(cb->sched); free(cb->done); free(cb);
 }
 
 static void cq_free(struct nvg_cq *cq)
 {
     struct nvg_pq *pq = cq->pq;
     for (struct nvg_cb *cb = cq->free, *nx; cb; cb = nx) {
-        nx = cb->next;
+        nx = cb->next_cb;
         pq->vk.DestroyCommandPool(pq->dev, cb->pool, NULL);
+        qslot_put(pq, cb->qpool, cb->qidx);
         cb_free_struct(cb);
     }
     pq->vk.DestroySemaphore(pq->dev, cq->timeline, NULL);
@@ -484,13 +919,38 @@ static void cb_unref(struct nvg_cb *cb)
     if (atomic_fetch_sub(&cb->refs, 1) != 1) return;
     struct nvg_cq *cq = cb->cq;
     pthread_mutex_lock(&cq->mu);
-    cb->next = cq->free;
+    cb->next_cb = cq->free;
     cq->free = cb;
     cq->alive--;
     int last = cq->dead && cq->alive == 0;
     pthread_cond_signal(&cq->room);
     pthread_mutex_unlock(&cq->mu);
     if (last) cq_free(cq);
+}
+
+static const VkCommandBufferBeginInfo begin_info = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL,
+                                                     VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL };
+
+/* room for part n (new entries zeroed; their arrays are kept across uses of the struct) */
+static int parts_room(struct nvg_cb *cb, uint32_t n)
+{
+    if (n < cb->capparts) return 0;
+    uint32_t nc = cb->capparts ? cb->capparts * 2 : 4;
+    struct part *p = realloc(cb->parts, nc * sizeof *p);
+    if (!p) return -1;
+    memset(p + cb->capparts, 0, (nc - cb->capparts) * sizeof *p);
+    cb->parts = p; cb->capparts = nc;
+    return 0;
+}
+/* part 0 of a fresh use */
+static int parts_reset(struct nvg_cb *cb)
+{
+    if (parts_room(cb, 0)) return -1;
+    cb->parts[0].vk = cb->vk;
+    cb->parts[0].nwaits = cb->parts[0].nsignals = 0;
+    cb->parts[0].touched = 0;
+    cb->nparts = 1;
+    return 0;
 }
 
 struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
@@ -501,7 +961,7 @@ struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
     while (cq->alive >= cq->max_alive) pthread_cond_wait(&cq->room, &cq->mu);
     cq->alive++;
     struct nvg_cb *cb = cq->free;
-    if (cb) cq->free = cb->next;
+    if (cb) cq->free = cb->next_cb;
     pthread_mutex_unlock(&cq->mu);
 
     VkResult r;
@@ -523,33 +983,90 @@ struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
             cb_free_struct(cb); cb = NULL;
         }
     }
-    if (r == VK_SUCCESS) {
-        VkCommandBufferBeginInfo bi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL,
-                                        VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL };
-        r = pq->vk.BeginCommandBuffer(cb->vk, &bi);
-    }
+    if (r == VK_SUCCESS && parts_reset(cb)) r = VK_ERROR_OUT_OF_HOST_MEMORY;
+    if (r == VK_SUCCESS) r = pq->vk.BeginCommandBuffer(cb->vk, &begin_info);
     if (r != VK_SUCCESS) goto fail;
+    /* GPU start time: the first thing of part 0 (after its waits) */
+    cb->timed = 0;
+    pthread_mutex_lock(&pq->mu);
+    int timing = pq->has_sync && pq->ts_bits;
+    if (timing && !cb->qpool) {
+        struct qslot q;
+        if (!qslot_get(pq, &q)) { cb->qpool = q.pool; cb->qidx = q.idx; }
+    }
+    pthread_mutex_unlock(&pq->mu);
+    if (timing && cb->qpool) {
+        pq->sf.CmdResetQueryPool(cb->vk, cb->qpool, cb->qidx, 2);
+        pq->sf.CmdWriteTimestamp2(cb->vk, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, cb->qpool, cb->qidx);
+        cb->timed = 1;
+    }
     atomic_store(&cb->status, NVG_CB_NOT_ENQUEUED);
     atomic_store(&cb->refs, 1);
     cb->error = VK_SUCCESS;
     cb->value = cb->pvalue = 0;
-    cb->committed = 0;
-    cb->nsched = cb->ndone = cb->nwaits = cb->nsignals = 0;
+    cb->committed = cb->run_prologue = 0;
+    cb->next = cb->inbatch = 0;
+    cb->split = cb->ready0 = 0;
+    cb->ticks_ok = 0;
+    cb->k0 = cb->k1 = 0;
+    cb->nsched = cb->ndone = 0;
     nvg_hz_destroy(cb->hz);
     cb->hz = NULL;
     cb->prep = VK_SUCCESS;
-    cb->next = NULL;
+    cb->next_cb = NULL;
     return cb;
 fail:
     pthread_mutex_lock(&cq->mu);
-    if (cb) { cb->next = cq->free; cq->free = cb; }
+    if (cb) { cb->next_cb = cq->free; cq->free = cb; }
     cq->alive--;
     pthread_cond_signal(&cq->room);
     pthread_mutex_unlock(&cq->mu);
     return NULL;
 }
 
-VkCommandBuffer nvg_cb_vk(struct nvg_cb *cb) { return cb->vk; }
+/* ends the current part and starts the next one (between encoders) */
+static int new_part(struct nvg_cb *cb)
+{
+    struct nvg_pq *pq = cb->cq->pq;
+    uint32_t x = cb->nparts - 1;              /* index in xvk of the next part's VkCommandBuffer */
+    if (parts_room(cb, cb->nparts)) return -1;
+    struct part *cur = &cb->parts[cb->nparts - 1];
+    if (x >= cb->nxvk) {
+        if (grow((void **)&cb->xvk, &cb->capxvk, cb->nxvk, sizeof *cb->xvk)) return -1;
+        VkCommandBufferAllocateInfo ai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, cb->pool,
+                                           VK_COMMAND_BUFFER_LEVEL_PRIMARY, 1 };
+        VkResult r = pq->vk.AllocateCommandBuffers(pq->dev, &ai, &cb->xvk[cb->nxvk]);
+        if (r != VK_SUCCESS) { cb->error = r; return -1; }
+        cb->nxvk++;
+    } else {
+        VkResult r = pq->vk.ResetCommandBuffer(cb->xvk[x], 0);
+        if (r != VK_SUCCESS) { cb->error = r; return -1; }
+    }
+    VkResult r = pq->vk.EndCommandBuffer(cur->vk);
+    if (r == VK_SUCCESS) r = pq->vk.BeginCommandBuffer(cb->xvk[x], &begin_info);
+    if (r != VK_SUCCESS) { cb->error = r; return -1; }
+    struct part *np = &cb->parts[cb->nparts++];
+    np->vk = cb->xvk[x];
+    np->nwaits = np->nsignals = 0;
+    np->touched = 0;
+    cb->split = 0;
+    return 0;
+}
+
+static struct part *recording_part(struct nvg_cb *cb)
+{
+    if (!cb->committed && cb->split && new_part(cb)) return NULL;
+    struct part *p = &cb->parts[cb->nparts - 1];
+    if (!cb->committed) p->touched = 1;
+    return p;
+}
+
+VkCommandBuffer nvg_cb_vk(struct nvg_cb *cb)
+{
+    struct part *p = recording_part(cb);
+    return p ? p->vk : cb->parts[cb->nparts - 1].vk;
+}
+uint32_t nvg_cb_parts(const struct nvg_cb *cb) { return cb->nparts; }
 enum nvg_cb_status nvg_cb_status(struct nvg_cb *cb) { return (enum nvg_cb_status)atomic_load(&cb->status); }
 VkResult nvg_cb_error(struct nvg_cb *cb)
 {
@@ -577,7 +1094,10 @@ struct nvg_hz *nvg_cb_hazards(struct nvg_cb *cb)
 int nvg_cb_barrier(struct nvg_cb *cb, const struct nvg_hz_barriers *b)
 {
     if (cb->committed) return -1;
-    return record_barrier(cb->cq->pq, cb->vk, b);
+    if (!b->src_stages && !b->src_access && !b->image_count) return 0;
+    struct part *p = recording_part(cb);
+    if (!p) return -1;
+    return record_barrier(cb->cq->pq, p->vk, b);
 }
 
 int nvg_cb_on_scheduled(struct nvg_cb *cb, nvg_cb_handler fn, void *ctx)
@@ -589,21 +1109,45 @@ int nvg_cb_on_completed(struct nvg_cb *cb, nvg_cb_handler fn, void *ctx)
     return add_handler(cb, &cb->done, &cb->ndone, &cb->capdone, fn, ctx);
 }
 
-int nvg_cb_wait_event(struct nvg_cb *cb, VkSemaphore sem, uint64_t value, VkPipelineStageFlags2 stages)
+int nvg_cb_wait_event(struct nvg_cb *cb, struct nvg_timeline *tl, uint64_t value, VkPipelineStageFlags2 stages)
 {
-    if (cb->committed || !sem || grow((void **)&cb->waits, &cb->capwaits, cb->nwaits, sizeof *cb->waits)) return -1;
-    cb->waits[cb->nwaits++] = (VkSemaphoreSubmitInfo){ VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, NULL, sem, value,
-                                                        stages ? stages : VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0 };
+    if (cb->committed || !tl || !tl->sem) return -1;
+    if (!value) return 0;                    /* every event starts at 0 */
+    struct part *p = &cb->parts[cb->nparts - 1];
+    if ((p->touched || p->nsignals || cb->split) && new_part(cb)) return -1;
+    p = &cb->parts[cb->nparts - 1];
+    if (grow((void **)&p->waits, &p->capwaits, p->nwaits, sizeof *p->waits)) return -1;
+    p->waits[p->nwaits++] = (struct op){ tl, value, stages ? stages : VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0 };
     return 0;
 }
 
-int nvg_cb_signal_event(struct nvg_cb *cb, VkSemaphore sem, uint64_t value)
+int nvg_cb_signal_event(struct nvg_cb *cb, struct nvg_timeline *tl, uint64_t value)
 {
-    if (cb->committed || !sem || grow((void **)&cb->signals, &cb->capsignals, cb->nsignals, sizeof *cb->signals))
-        return -1;
-    cb->signals[cb->nsignals++] = (VkSemaphoreSubmitInfo){ VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, NULL, sem, value,
-                                                            VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0 };
+    if (cb->committed || !tl || !tl->sem) return -1;
+    struct part *p = &cb->parts[cb->nparts - 1];
+    if (grow((void **)&p->signals, &p->capsignals, p->nsignals, sizeof *p->signals)) return -1;
+    p->signals[p->nsignals++] = (struct op){ tl, value, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0 };
+    cb->split = 1;                           /* what is recorded next does not hold this signal back */
     return 0;
+}
+
+int nvg_cb_gpu_ticks(struct nvg_cb *cb, uint64_t *start, uint64_t *end)
+{
+    struct nvg_pq *pq = cb->cq->pq;
+    pthread_mutex_lock(&pq->mu);
+    int ok = atomic_load(&cb->status) == NVG_CB_COMPLETED && cb->ticks_ok;
+    if (ok) { if (start) *start = cb->ticks[0]; if (end) *end = cb->ticks[1]; }
+    pthread_mutex_unlock(&pq->mu);
+    return ok ? 0 : -1;
+}
+
+void nvg_cb_kernel_ns(struct nvg_cb *cb, uint64_t *start, uint64_t *end)
+{
+    struct nvg_pq *pq = cb->cq->pq;
+    pthread_mutex_lock(&pq->mu);
+    if (start) *start = cb->k0;
+    if (end) *end = atomic_load(&cb->status) >= NVG_CB_SCHEDULED ? cb->k1 : 0;
+    pthread_mutex_unlock(&pq->mu);
 }
 
 int nvg_cb_enqueue(struct nvg_cb *cb)
@@ -624,7 +1168,9 @@ int nvg_cb_commit(struct nvg_cb *cb)
     struct nvg_pq *pq = cq->pq;
     if (cb->committed) return -1;
     if (atomic_load(&cb->status) == NVG_CB_NOT_ENQUEUED && nvg_cb_enqueue(cb)) return -1;
-    VkResult r = pq->vk.EndCommandBuffer(cb->vk);
+    VkCommandBuffer last = cb->parts[cb->nparts - 1].vk;
+    if (cb->timed) pq->sf.CmdWriteTimestamp2(last, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, cb->qpool, cb->qidx + 1);
+    VkResult r = pq->vk.EndCommandBuffer(last);
     atomic_fetch_add(&cb->refs, 1);  /* held until completion */
     pthread_mutex_lock(&cq->mu);
     cb->committed = 1;
@@ -634,7 +1180,7 @@ int nvg_cb_commit(struct nvg_cb *cb)
     pthread_mutex_lock(&pq->mu);
     while (cq->enq_head && cq->enq_head->committed) {
         struct nvg_cb *h = cq->enq_head;
-        cq->enq_head = h->next;
+        cq->enq_head = h->next_cb;
         if (!cq->enq_head) cq->enq_tail = NULL;
         push(&pq->sub_head, &pq->sub_tail, h);
     }
