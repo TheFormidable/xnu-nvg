@@ -108,6 +108,7 @@ struct plane_k {
     uint64_t size; uint32_t type;
     uint32_t block, granted, dirty, holds[8], valid_vram;
     uint32_t seed, refreshed;    /* IOSurfaceGetSeed (a CPU write moves it); grants again */
+    uint32_t compositor;         /* WindowServer took it to the GPU first: holds from anyone else are NOT_OWNER (NVGA F4) */
 };
 static struct {
     struct nvg_device *d;
@@ -198,6 +199,7 @@ static int k_hold(void *ctx, struct nvga_hold_req *r)
     int kind = r->op == NVGA_HOLD_OPEN ? EV_OPEN : EV_CANCEL;
     if (!x || !x->memory) r->status = NVGA_ST_NO_SURFACE;
     else if (!x->granted) r->status = NVGA_ST_NOT_OWNER;
+    else if (r->op == NVGA_HOLD_OPEN && x->compositor) r->status = NVGA_ST_NOT_OWNER;
     else if (r->op == NVGA_HOLD_OPEN) {
         unsigned n = 0, k = 8;
         for (unsigned i = 0; i < 8; i++) { if (x->holds[i]) n++; else if (k == 8) k = i; }
@@ -414,6 +416,20 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     CHECK(submit(c, &held) == NVG_CB_COMPLETED && held == 0);
     CHECK(nvg_present_stats(d).holds_refused == 1 && nvg_present_stats(d).last_status == NVGA_ST_LIMIT && K.logs == logs + 1);
     K.hold_limit = 8;
+
+    /* 4b. NVGA F4: the plane is WindowServer's, so the hold is NOT_OWNER. Counted apart (not a refused hold), logged
+     *     once, the write still lands and no hold is left to release */
+    find(8, 0)->compositor = 1;
+    const unsigned logs2 = K.logs;
+    for (int k = 0; k < 2; k++) {
+        c = nvg_cmd_create(d, q);
+        use_image(c, b->tex, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
+        clear(nvg_cb_vk(nvg_cmd_cb(c)), b->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &red, 1, &all);
+        CHECK(submit(c, &held) == NVG_CB_COMPLETED && held == 0);
+    }
+    CHECK(nvg_present_stats(d).holds_not_owner == 2 && nvg_present_stats(d).holds_refused == 1);
+    CHECK(nvg_present_stats(d).last_status == NVGA_ST_NOT_OWNER && K.logs == logs2 + 1 && holds_out(8, 0) == 0);
+    find(8, 0)->compositor = 0;
 
     /* 5. a command buffer with no IOSurface texture asks the kernel nothing, even after a CPU write of a surface */
     cpu_write(8, 0);
