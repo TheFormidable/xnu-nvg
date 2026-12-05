@@ -1,11 +1,484 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* NVGMetal frontal, package "texturas": textures, samplers, heaps, texture blits and the compute encoder's textures and samplers.
- * This file belongs to that package (NVGMTLInternal.h). What is here now is what M3 answered before the package began:
- * refusals that fail visibly and capability answers that promise nothing. */
-#import "NVGMTLInternal.h"
+/* NVGMetal frontal, package "texturas": textures, samplers, heaps, texture blits and the textures and samplers of the
+ * compute (and render) encoders. The work is nvg-core's (metal/core: nvg_texture, nvg_texture_blit, nvg_sampler,
+ * nvg_heap; README-textures.md); these classes translate Metal's calls and keep the objects alive.
+ *
+ * Rules kept here: a descriptor or call NVGMetal cannot honour fails visibly (nil with an NSError where Metal has one,
+ * else a log line and nil; a refused encoder call ends the command buffer in MTLCommandBufferStatusError with the
+ * reason); capability answers say YES only for what was validated on the GPU (the probe tools/nvgmetal_textures.m). */
+#import "NVGMTLTextures.h"
+#if defined(__has_include)
+#if __has_include("NVGMTLRender.h")
+#import "NVGMTLRender.h"
+#define NVGMTL_HAVE_RENDER 1
+#endif
+#endif
+
+/* what the classes of this file say to each other */
+@interface NVGMTLTexture ()
+- (void)nvgSetParent:(id<MTLTexture>)p level:(NSUInteger)l slice:(NSUInteger)s;
+- (void)nvgSetBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o bytesPerRow:(NSUInteger)bpr;
+- (void)nvgSetHeap:(id<MTLHeap>)h offset:(NSUInteger)o;
+@end
+@interface NVGMTLHeap ()
+- (instancetype)initWithDevice:(NVGMTLDevice *)device heap:(struct nvg_heap *)h descriptor:(MTLHeapDescriptor *)d;
+@end
+
+/* ---- descriptors -------------------------------------------------------------------------------------------------- */
+static uint32_t storage_mode(MTLStorageMode m)
+{
+    switch (m) {
+    case MTLStorageModeShared: return NVG_STORAGE_SHARED;
+    case MTLStorageModeManaged: return NVG_STORAGE_MANAGED;
+    case MTLStorageModePrivate: return NVG_STORAGE_PRIVATE;
+    default: return 3;   /* Memoryless: nvg_texfmt_check refuses it with the reason */
+    }
+}
+
+static uint32_t pack_swizzle(MTLTextureSwizzleChannels s)
+{
+    if (s.red == MTLTextureSwizzleRed && s.green == MTLTextureSwizzleGreen && s.blue == MTLTextureSwizzleBlue &&
+        s.alpha == MTLTextureSwizzleAlpha)
+        return 0;
+    return (uint32_t)s.red | (uint32_t)s.green << 8 | (uint32_t)s.blue << 16 | (uint32_t)s.alpha << 24;
+}
+
+BOOL NVGMTLTextureDesc(MTLTextureDescriptor *d, struct nvg_texture_desc *o, NSError **error)
+{
+    memset(o, 0, sizeof *o);
+    MTLTextureUsage u = d.usage;
+    if (u & MTLTextureUsageShaderAtomic) {
+        if (error) *error = NVGMTLError(20, @"MTLTextureUsageShaderAtomic is not implemented yet (texture atomics: pending)");
+        return NO;
+    }
+    if (d.compressionType != MTLTextureCompressionTypeLossless) {
+        if (error) *error = NVGMTLError(20, @"lossy texture compression is an Apple-silicon feature NVGMetal does not have");
+        return NO;
+    }
+    o->type = (uint32_t)d.textureType;
+    o->pixel_format = (uint32_t)d.pixelFormat;
+    o->width = (uint32_t)d.width; o->height = (uint32_t)d.height; o->depth = (uint32_t)d.depth;
+    o->mip_levels = (uint32_t)d.mipmapLevelCount; o->array_length = (uint32_t)d.arrayLength;
+    o->sample_count = (uint32_t)d.sampleCount;
+    o->usage = (uint32_t)(u & (MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite | MTLTextureUsageRenderTarget |
+                               MTLTextureUsagePixelFormatView));
+    o->storage = storage_mode(d.storageMode);
+    o->swizzle = pack_swizzle(d.swizzle);
+    return YES;
+}
+
+static MTLResourceOptions options_of(MTLStorageMode s, MTLCPUCacheMode c, MTLHazardTrackingMode h)
+{
+    return ((MTLResourceOptions)s << MTLResourceStorageModeShift) | ((MTLResourceOptions)c << MTLResourceCPUCacheModeShift) |
+           ((MTLResourceOptions)h << MTLResourceHazardTrackingModeShift);
+}
+
+/* ---- MTLTexture ----------------------------------------------------------------------------------------------------- */
+@implementation NVGMTLTexture {
+    NVGMTLDevice *_device;
+    struct nvg_texture *_t;
+    MTLTextureDescriptor *_desc;
+    NSString *_label;
+    id<MTLTexture> _parent;          /* a view: the texture it was made from (kept alive) */
+    NSUInteger _parentLevel, _parentSlice;
+    id<MTLBuffer> _buffer;           /* a texture over a buffer: the buffer (kept alive) */
+    NSUInteger _bufferOffset, _bufferBPR;
+    id<MTLHeap> _heap;               /* a heap's texture */
+    NSUInteger _heapOffset;
+}
+
+- (instancetype)initWithDevice:(NVGMTLDevice *)device texture:(struct nvg_texture *)t descriptor:(MTLTextureDescriptor *)d
+{
+    if (!(self = [super init])) return nil;
+    _device = device; _t = t; _desc = [d copy];
+    return self;
+}
+- (void)nvgSetParent:(id<MTLTexture>)p level:(NSUInteger)l slice:(NSUInteger)s { _parent = p; _parentLevel = l; _parentSlice = s; }
+- (void)nvgSetBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o bytesPerRow:(NSUInteger)bpr { _buffer = b; _bufferOffset = o; _bufferBPR = bpr; }
+- (void)nvgSetHeap:(id<MTLHeap>)h offset:(NSUInteger)o { _heap = h; _heapOffset = o; }
+- (void)destroyCore { if (_t) nvg_texture_destroy(_device.core, _t); _t = NULL; }
+- (void)dealloc { [self destroyCore]; }
+- (struct nvg_texture *)core { return _t; }
+- (NVGMTLDevice *)nvgDevice { return _device; }
+- (uint64_t)nvgRid { return _t ? _t->rid : 0; }
+
+- (id<MTLDevice>)device { return _device; }
+- (NSString *)label { return _label; }
+- (void)setLabel:(NSString *)label { _label = [label copy]; }
+- (MTLTextureType)textureType { return _desc.textureType; }
+- (MTLPixelFormat)pixelFormat { return _desc.pixelFormat; }
+- (NSUInteger)width { return _desc.width; }
+- (NSUInteger)height { return _desc.height; }
+- (NSUInteger)depth { return _desc.depth; }
+- (NSUInteger)mipmapLevelCount { return _desc.mipmapLevelCount; }
+- (NSUInteger)sampleCount { return _desc.sampleCount; }
+- (NSUInteger)arrayLength { return _desc.arrayLength; }
+- (MTLTextureUsage)usage { return _desc.usage; }
+- (MTLTextureSwizzleChannels)swizzle { return _desc.swizzle; }
+- (MTLStorageMode)storageMode { return _desc.storageMode; }
+- (MTLCPUCacheMode)cpuCacheMode { return _desc.cpuCacheMode; }
+- (MTLHazardTrackingMode)hazardTrackingMode { return MTLHazardTrackingModeTracked; }   /* every resource is tracked */
+- (MTLResourceOptions)resourceOptions { return options_of(_desc.storageMode, _desc.cpuCacheMode, MTLHazardTrackingModeTracked); }
+- (BOOL)isFramebufferOnly { return NO; }
+- (BOOL)isShareable { return NO; }
+- (BOOL)isSparse { return NO; }
+- (BOOL)allowGPUOptimizedContents { return YES; }
+- (MTLTextureCompressionType)compressionType { return MTLTextureCompressionTypeLossless; }
+- (NSUInteger)firstMipmapInTail { return 0; }
+- (NSUInteger)tailSizeInBytes { return 0; }
+- (id<MTLTexture>)parentTexture { return _parent; }
+- (NSUInteger)parentRelativeLevel { return _parentLevel; }
+- (NSUInteger)parentRelativeSlice { return _parentSlice; }
+- (id<MTLResource>)rootResource { return _parent ? _parent.rootResource : (_buffer ? _buffer : self); }
+- (id<MTLBuffer>)buffer { return _buffer; }
+- (NSUInteger)bufferOffset { return _bufferOffset; }
+- (NSUInteger)bufferBytesPerRow { return _bufferBPR; }
+- (IOSurfaceRef)iosurface { return NULL; }
+- (NSUInteger)iosurfacePlane { return 0; }
+- (id<MTLHeap>)heap { return _heap; }
+- (NSUInteger)heapOffset { return _heapOffset; }
+- (NSUInteger)allocatedSize { return _t ? (NSUInteger)nvg_texture_allocated_size(_t) : 0; }
+- (BOOL)isAliasable { return _t && nvg_heap_texture_is_aliasable(_t); }
+- (void)makeAliasable { if (_heap && _t) nvg_heap_texture_make_aliasable(_t); }
+- (MTLPurgeableState)setPurgeableState:(MTLPurgeableState)state { (void)state; return MTLPurgeableStateNonVolatile; }
+/* the set 2 heap index (what air2nvvm reads from an argument buffer's handle) in the low 32 bits; the rid's low 32
+ * bits above it, for logs */
+- (MTLResourceID)gpuResourceID
+{
+    MTLResourceID r;
+    r._impl = _t ? ((uint64_t)(uint32_t)_t->rid << 32) | nvg_texture_heap_index(_t) : 0;
+    return r;
+}
+
+/* ---- CPU access ---- */
+static void region_of(MTLRegion r, uint32_t o[3], uint32_t s[3])
+{
+    o[0] = (uint32_t)r.origin.x; o[1] = (uint32_t)r.origin.y; o[2] = (uint32_t)r.origin.z;
+    s[0] = (uint32_t)r.size.width; s[1] = (uint32_t)r.size.height; s[2] = (uint32_t)r.size.depth;
+}
+- (void)replaceRegion:(MTLRegion)region mipmapLevel:(NSUInteger)level slice:(NSUInteger)slice withBytes:(const void *)bytes
+          bytesPerRow:(NSUInteger)bpr bytesPerImage:(NSUInteger)bpi
+{
+    uint32_t o[3], s[3];
+    char why[256];
+    region_of(region, o, s);
+    if (!_t || nvg_texture_replace(_device.core, _t, (uint32_t)level, (uint32_t)slice, o, s, bytes, bpr, bpi, why, sizeof why))
+        NVGMTLLog("replaceRegion on %s (level %lu, slice %lu) refused: %s", _label ? _label.UTF8String : "a texture",
+                  (unsigned long)level, (unsigned long)slice, _t ? why : "no texture");
+}
+- (void)replaceRegion:(MTLRegion)region mipmapLevel:(NSUInteger)level withBytes:(const void *)bytes bytesPerRow:(NSUInteger)bpr
+{
+    [self replaceRegion:region mipmapLevel:level slice:0 withBytes:bytes bytesPerRow:bpr bytesPerImage:bpr * region.size.height];
+}
+- (void)getBytes:(void *)bytes bytesPerRow:(NSUInteger)bpr bytesPerImage:(NSUInteger)bpi fromRegion:(MTLRegion)region
+     mipmapLevel:(NSUInteger)level slice:(NSUInteger)slice
+{
+    uint32_t o[3], s[3];
+    char why[256];
+    region_of(region, o, s);
+    if (!_t || nvg_texture_read(_device.core, _t, (uint32_t)level, (uint32_t)slice, o, s, bytes, bpr, bpi, why, sizeof why))
+        NVGMTLLog("getBytes from %s (level %lu, slice %lu) refused: %s", _label ? _label.UTF8String : "a texture",
+                  (unsigned long)level, (unsigned long)slice, _t ? why : "no texture");
+}
+- (void)getBytes:(void *)bytes bytesPerRow:(NSUInteger)bpr fromRegion:(MTLRegion)region mipmapLevel:(NSUInteger)level
+{
+    [self getBytes:bytes bytesPerRow:bpr bytesPerImage:bpr * region.size.height fromRegion:region mipmapLevel:level slice:0];
+}
+
+/* ---- views ---- */
+- (id<MTLTexture>)newTextureViewWithPixelFormat:(MTLPixelFormat)pf textureType:(MTLTextureType)type levels:(NSRange)levels
+                                         slices:(NSRange)slices swizzle:(MTLTextureSwizzleChannels)swizzle
+{
+    if (!_t) return nil;
+    struct nvg_texture *v = NULL;
+    char why[256];
+    uint32_t sw = pack_swizzle(swizzle);
+    if (nvg_texture_create_view(_device.core, _t, (uint32_t)pf, (uint32_t)type, (uint32_t)levels.location, (uint32_t)levels.length,
+                                (uint32_t)slices.location, (uint32_t)slices.length, sw, &v, why, sizeof why)) {
+        NVGMTLLog("newTextureView (format %lu, type %lu) refused: %s", (unsigned long)pf, (unsigned long)type, why);
+        return nil;
+    }
+    MTLTextureDescriptor *d = [_desc copy];
+    d.pixelFormat = pf; d.textureType = type;
+    NSUInteger one = 1;
+    d.width = MAX(_desc.width >> levels.location, one);
+    d.height = MAX(_desc.height >> levels.location, one);
+    d.depth = type == MTLTextureType3D ? MAX(_desc.depth >> levels.location, one) : 1;
+    d.mipmapLevelCount = levels.length;
+    NSUInteger faces = (type == MTLTextureTypeCube || type == MTLTextureTypeCubeArray) ? 6 : 1;
+    d.arrayLength = type == MTLTextureType3D ? 1 : MAX(slices.length / faces, one);
+    d.swizzle = swizzle;
+    NVGMTLTexture *t = [[NVGMTLTexture alloc] initWithDevice:_device texture:v descriptor:d];
+    [t nvgSetParent:self level:levels.location slice:slices.location];
+    return t;
+}
+- (id<MTLTexture>)newTextureViewWithPixelFormat:(MTLPixelFormat)pf textureType:(MTLTextureType)type levels:(NSRange)levels
+                                         slices:(NSRange)slices
+{
+    MTLTextureSwizzleChannels ident = MTLTextureSwizzleChannelsMake(MTLTextureSwizzleRed, MTLTextureSwizzleGreen, MTLTextureSwizzleBlue,
+                                                                    MTLTextureSwizzleAlpha);
+    return [self newTextureViewWithPixelFormat:pf textureType:type levels:levels slices:slices swizzle:ident];
+}
+- (id<MTLTexture>)newTextureViewWithPixelFormat:(MTLPixelFormat)pf
+{
+    NSUInteger slices = _t ? (_desc.textureType == MTLTextureType3D ? 1 : _t->layers) : 1;
+    return [self newTextureViewWithPixelFormat:pf textureType:_desc.textureType levels:NSMakeRange(0, _desc.mipmapLevelCount)
+                                        slices:NSMakeRange(0, slices)];
+}
+- (MTLSharedTextureHandle *)newSharedTextureHandle { NVGMTLLog("shared texture handles are not supported"); return nil; }
+- (id<MTLTexture>)remoteStorageTexture { return nil; }
+- (id<MTLTexture>)newRemoteTextureViewForDevice:(id<MTLDevice>)device { (void)device; return nil; }
+@end
+
+/* ---- MTLSamplerState ------------------------------------------------------------------------------------------------ */
+@implementation NVGMTLSamplerState {
+    NVGMTLDevice *_device;
+    struct nvg_sampler *_s;
+    NSString *_label;
+}
+- (instancetype)initWithDevice:(NVGMTLDevice *)device sampler:(struct nvg_sampler *)s label:(NSString *)label
+{
+    if (!(self = [super init])) return nil;
+    _device = device; _s = s; _label = [label copy];
+    return self;
+}
+- (void)dealloc { nvg_sampler_destroy(_device.core, _s); }
+- (struct nvg_sampler *)core { return _s; }
+- (id<MTLDevice>)device { return _device; }
+- (NSString *)label { return _label; }
+/* the set 2 heap's sampler index (supportArgumentBuffers), 0 without one */
+- (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = _s->id; return r; }
+@end
+
+/* ---- MTLHeap -------------------------------------------------------------------------------------------------------- */
+@class NVGMTLHeap;
+/* a buffer made in a heap: an NVGMTLBuffer whose range goes back to the heap when it goes */
+@interface NVGMTLHeapBuffer : NVGMTLBuffer
+- (instancetype)initWithHeap:(NVGMTLHeap *)heap buffer:(struct nvg_buffer *)b options:(MTLResourceOptions)options
+                      offset:(uint64_t)offset size:(uint64_t)size;
+@end
+
+@implementation NVGMTLHeap {
+    NVGMTLDevice *_device;
+    struct nvg_heap *_h;
+    MTLHeapDescriptor *_desc;
+    NSString *_label;
+    NSHashTable *_resources;         /* weak: what was made in it (nvgForEachRid) */
+}
+- (instancetype)initWithDevice:(NVGMTLDevice *)device heap:(struct nvg_heap *)h descriptor:(MTLHeapDescriptor *)d
+{
+    if (!(self = [super init])) return nil;
+    _device = device; _h = h; _desc = [d copy];
+    _resources = [NSHashTable weakObjectsHashTable];
+    return self;
+}
+- (void)dealloc { nvg_heap_destroy(_device.core, _h); }   /* the memory follows its last resource */
+- (struct nvg_heap *)core { return _h; }
+- (NVGMTLDevice *)nvgDevice { return _device; }
+- (uint64_t)nvgRid { return 0; }   /* the heap itself is not a tracked resource: its resources are (nvgForEachRid) */
+- (void)nvgForEachRid:(void (^)(uint64_t rid))block
+{
+    NSArray *all;
+    @synchronized (self) { all = _resources.allObjects; }
+    for (id r in all) {
+        uint64_t rid = [r isKindOfClass:[NVGMTLTexture class]] ? [(NVGMTLTexture *)r nvgRid]
+                     : [r isKindOfClass:[NVGMTLBuffer class]] ? ((NVGMTLBuffer *)r).core->rid : 0;
+        if (rid) block(rid);
+    }
+}
+- (id<MTLDevice>)device { return _device; }
+- (NSString *)label { return _label; }
+- (void)setLabel:(NSString *)label { _label = [label copy]; }
+- (MTLStorageMode)storageMode { return _desc.storageMode; }
+- (MTLCPUCacheMode)cpuCacheMode { return _desc.cpuCacheMode; }
+- (MTLHazardTrackingMode)hazardTrackingMode { return MTLHazardTrackingModeTracked; }   /* nvg_heap.h: tracked */
+- (MTLResourceOptions)resourceOptions { return options_of(_desc.storageMode, _desc.cpuCacheMode, MTLHazardTrackingModeTracked); }
+- (MTLHeapType)type { return _desc.type; }
+- (NSUInteger)size { return (NSUInteger)nvg_heap_size(_h); }
+- (NSUInteger)usedSize { return (NSUInteger)nvg_heap_used(_h); }
+- (NSUInteger)currentAllocatedSize { return (NSUInteger)nvg_heap_size(_h); }
+- (NSUInteger)maxAvailableSizeWithAlignment:(NSUInteger)alignment { return (NSUInteger)nvg_heap_max_available(_h, alignment); }
+- (MTLPurgeableState)setPurgeableState:(MTLPurgeableState)state { (void)state; return MTLPurgeableStateNonVolatile; }
+
+- (id<MTLBuffer>)nvgBufferWithLength:(NSUInteger)length options:(MTLResourceOptions)options offset:(uint64_t)offset
+{
+    MTLStorageMode sm = (MTLStorageMode)((options & MTLResourceStorageModeMask) >> MTLResourceStorageModeShift);
+    if (sm != _desc.storageMode) {
+        NVGMTLLog("heap buffer with storage mode %lu in a heap of %lu: Metal requires the heap's", (unsigned long)sm, (unsigned long)_desc.storageMode);
+        return nil;
+    }
+    struct nvg_buffer *b = NULL;
+    uint64_t off = 0;
+    char why[256];
+    if (nvg_heap_new_buffer(_device.core, _h, length, offset, &b, &off, why, sizeof why)) {
+        NVGMTLLog("heap buffer of %lu bytes refused: %s", (unsigned long)length, why);
+        return nil;
+    }
+    NVGMTLHeapBuffer *r = [[NVGMTLHeapBuffer alloc] initWithHeap:self buffer:b
+                                                         options:options_of(_desc.storageMode, _desc.cpuCacheMode, MTLHazardTrackingModeTracked)
+                                                          offset:off size:nvg_heap_buffer_size(_device.core, length)];
+    @synchronized (self) { [_resources addObject:r]; }
+    return r;
+}
+- (id<MTLBuffer>)newBufferWithLength:(NSUInteger)length options:(MTLResourceOptions)options
+{
+    return [self nvgBufferWithLength:length options:options offset:NVG_HEAP_AUTO_OFFSET];
+}
+- (id<MTLBuffer>)newBufferWithLength:(NSUInteger)length options:(MTLResourceOptions)options offset:(NSUInteger)offset
+{
+    return [self nvgBufferWithLength:length options:options offset:offset];
+}
+- (id<MTLTexture>)nvgTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(uint64_t)offset
+{
+    struct nvg_texture_desc td;
+    NSError *e = nil;
+    if (!NVGMTLTextureDesc(d, &td, &e)) return nil;
+    if (d.storageMode != _desc.storageMode) {
+        NVGMTLLog("heap texture with storage mode %lu in a heap of %lu: Metal requires the heap's", (unsigned long)d.storageMode, (unsigned long)_desc.storageMode);
+        return nil;
+    }
+    struct nvg_texture *t = NULL;
+    uint64_t off = 0;
+    char why[256];
+    if (nvg_heap_new_texture(_device.core, _h, &td, offset, &t, &off, why, sizeof why)) {
+        NVGMTLLog("heap texture refused: %s", why);
+        return nil;
+    }
+    NVGMTLTexture *r = [[NVGMTLTexture alloc] initWithDevice:_device texture:t descriptor:d];
+    [r nvgSetHeap:self offset:off];
+    @synchronized (self) { [_resources addObject:r]; }
+    return r;
+}
+- (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d { return [self nvgTextureWithDescriptor:d offset:NVG_HEAP_AUTO_OFFSET]; }
+- (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)offset { return [self nvgTextureWithDescriptor:d offset:offset]; }
+- (id<MTLAccelerationStructure>)newAccelerationStructureWithSize:(NSUInteger)size
+{
+    NVGMTLLog("acceleration structures in a heap are not supported (%lu bytes)", (unsigned long)size);
+    return nil;
+}
+- (id<MTLAccelerationStructure>)newAccelerationStructureWithDescriptor:(MTLAccelerationStructureDescriptor *)d
+{
+    (void)d; NVGMTLLog("acceleration structures in a heap are not supported"); return nil;
+}
+@end
+
+@implementation NVGMTLHeapBuffer {
+    NVGMTLHeap *_heap;
+    uint64_t _offset, _size;
+    BOOL _aliasable;
+}
+- (instancetype)initWithHeap:(NVGMTLHeap *)heap buffer:(struct nvg_buffer *)b options:(MTLResourceOptions)options
+                      offset:(uint64_t)offset size:(uint64_t)size
+{
+    if (!(self = [super initWithDevice:heap.nvgDevice buffer:b options:options])) return nil;
+    _heap = heap; _offset = offset; _size = size;
+    return self;
+}
+/* the range first (once the GPU is done), then NVGMTLBuffer's dealloc releases the buffer */
+- (void)dealloc { nvg_heap_buffer_release(_heap.nvgDevice.core, _heap.core, _offset, _size, _aliasable); }
+- (id<MTLHeap>)heap { return _heap; }
+- (NSUInteger)heapOffset { return (NSUInteger)_offset; }
+- (NSUInteger)allocatedSize { return (NSUInteger)_size; }
+- (BOOL)isAliasable { return _aliasable; }
+- (void)makeAliasable
+{
+    if (_aliasable) return;
+    _aliasable = YES;
+    nvg_heap_make_aliasable(_heap.core, _offset, _size);
+}
+@end
+
+/* ---- the device's textures, samplers and heaps ---------------------------------------------------------------------- */
+static BOOL package_ready(NVGMTLDevice *device)
+{
+    if (!nvg_texture_package_init(device.core)) return YES;
+    NVGMTLLog("textures: the driver lacks an image entry point, or no memory");
+    return NO;
+}
 
 @implementation NVGMTLDevice (Textures)
-- (MTLReadWriteTextureTier)readWriteTextureSupport { return MTLReadWriteTextureTierNone; }   /* textures: F2 */
+- (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d
+{
+    struct nvg_texture_desc td;
+    NSError *e = nil;
+    if (!package_ready(self) || !NVGMTLTextureDesc(d, &td, &e)) return nil;
+    struct nvg_texture *t = NULL;
+    char why[256];
+    int r = nvg_texture_create(self.core, &td, &t, why, sizeof why);
+    if (r) { NVGMTLLog("newTextureWithDescriptor (%lu, format %lu, %lux%lux%lu) refused: %s", (unsigned long)d.textureType,
+                       (unsigned long)d.pixelFormat, (unsigned long)d.width, (unsigned long)d.height, (unsigned long)d.depth, why);
+             return nil; }
+    return [[NVGMTLTexture alloc] initWithDevice:self texture:t descriptor:d];
+}
+- (id<MTLTexture>)newSharedTextureWithDescriptor:(MTLTextureDescriptor *)d
+{
+    (void)d; NVGMTLLog("shared textures (cross-process) are not supported"); return nil;
+}
+- (id<MTLTexture>)newSharedTextureWithHandle:(MTLSharedTextureHandle *)h
+{
+    (void)h; NVGMTLLog("shared texture handles are not supported"); return nil;
+}
+
+- (id<MTLSamplerState>)newSamplerStateWithDescriptor:(MTLSamplerDescriptor *)m
+{
+    if (!package_ready(self)) return nil;
+    struct nvg_sampler_desc s = { (uint32_t)m.minFilter, (uint32_t)m.magFilter, (uint32_t)m.mipFilter, (uint32_t)m.maxAnisotropy,
+                                  (uint32_t)m.sAddressMode, (uint32_t)m.tAddressMode, (uint32_t)m.rAddressMode,
+                                  (uint32_t)m.borderColor, m.normalizedCoordinates ? 1u : 0u, m.lodMinClamp, m.lodMaxClamp, 0.0f,
+                                  (uint32_t)m.compareFunction, 0, m.supportArgumentBuffers ? 1u : 0u };
+    /* lodBias and reductionMode are newer than some SDKs: read them only where the descriptor has them */
+    if ([m respondsToSelector:NSSelectorFromString(@"lodBias")]) s.lod_bias = [[m valueForKey:@"lodBias"] floatValue];
+    if ([m respondsToSelector:NSSelectorFromString(@"reductionMode")]) s.reduction = [[m valueForKey:@"reductionMode"] unsignedIntValue];
+    if ([m respondsToSelector:NSSelectorFromString(@"lodAverage")] && [[m valueForKey:@"lodAverage"] boolValue])
+        NVGMTLLog("sampler lodAverage is iOS-only in Metal: ignored as on a Mac GPU");
+    struct nvg_sampler *out = NULL;
+    char why[256];
+    if (nvg_sampler_from_metal(self.core, &s, &out, why, sizeof why)) {
+        NVGMTLLog("newSamplerStateWithDescriptor refused: %s", why);
+        return nil;
+    }
+    return [[NVGMTLSamplerState alloc] initWithDevice:self sampler:out label:m.label];
+}
+
+static struct nvg_heap_info heap_info(MTLHeapDescriptor *d)
+{
+    struct nvg_heap_info i = { d.size, storage_mode(d.storageMode), (uint32_t)d.type };
+    return i;
+}
+- (id<MTLHeap>)newHeapWithDescriptor:(MTLHeapDescriptor *)d
+{
+    if (!package_ready(self)) return nil;
+    struct nvg_heap_info hi = heap_info(d);
+    struct nvg_heap *h = NULL;
+    char why[256];
+    if (nvg_heap_create(self.core, &hi, &h, why, sizeof why)) { NVGMTLLog("newHeapWithDescriptor (%lu bytes) refused: %s", (unsigned long)d.size, why); return nil; }
+    return [[NVGMTLHeap alloc] initWithDevice:self heap:h descriptor:d];
+}
+- (MTLSizeAndAlign)heapTextureSizeAndAlignWithDescriptor:(MTLTextureDescriptor *)d
+{
+    MTLSizeAndAlign sa = { 0, 0 };
+    struct nvg_texture_desc td;
+    uint64_t size = 0, align = 0;
+    char why[256];
+    if (package_ready(self) && NVGMTLTextureDesc(d, &td, NULL)) {
+        if (!nvg_texture_requirements(self.core, &td, &size, &align, why, sizeof why)) { sa.size = (NSUInteger)size; sa.align = (NSUInteger)align; }
+        else NVGMTLLog("heapTextureSizeAndAlignWithDescriptor: %s", why);
+    }
+    return sa;
+}
+- (NSUInteger)minimumLinearTextureAlignmentForPixelFormat:(MTLPixelFormat)pf
+{
+    return package_ready(self) ? (NSUInteger)nvg_texture_linear_alignment(self.core, (uint32_t)pf) : 0;
+}
+- (NSUInteger)minimumTextureBufferAlignmentForPixelFormat:(MTLPixelFormat)pf
+{
+    /* texture buffers are refused for now (README-textures.md); the answer is still the device's */
+    NSUInteger a = (NSUInteger)nvg_device_caps(self.core)->props.limits.minTexelBufferOffsetAlignment;
+    return a ? a : [self minimumLinearTextureAlignmentForPixelFormat:pf];
+}
+
+/* capability answers: YES only for what the GPU probe validated (README-textures.md); the host test is not enough */
+- (MTLReadWriteTextureTier)readWriteTextureSupport { return MTLReadWriteTextureTierNone; }
 - (BOOL)supportsBCTextureCompression { return NO; }
 - (BOOL)supports32BitFloatFiltering { return NO; }
 - (BOOL)supports32BitMSAA { return NO; }
@@ -15,24 +488,260 @@
 - (NSUInteger)maxTextureLayers { return nvg_device_caps(self.core)->props.limits.maxImageArrayLayers; }
 @end
 
-@implementation NVGMTLComputeCommandEncoder (Textures)
-- (void)setTexture:(id<MTLTexture>)texture atIndex:(NSUInteger)index
+/* ---- textures over a buffer ----------------------------------------------------------------------------------------- */
+@implementation NVGMTLBuffer (Textures)
+- (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)offset bytesPerRow:(NSUInteger)bpr
 {
-    (void)texture;
-    NVGMTLLog("compute textures are not supported yet (index %lu)", (unsigned long)index);
-}
-- (void)setSamplerState:(id<MTLSamplerState>)sampler atIndex:(NSUInteger)index
-{
-    (void)sampler;
-    NVGMTLLog("samplers are not supported yet (index %lu)", (unsigned long)index);
+    NVGMTLDevice *device = (NVGMTLDevice *)self.device;
+    struct nvg_texture_desc td;
+    NSError *e = nil;
+    if (!package_ready(device) || !NVGMTLTextureDesc(d, &td, &e)) return nil;
+    if (d.storageMode != self.storageMode) {
+        NVGMTLLog("a buffer's texture takes the buffer's storage mode (%lu, not %lu)", (unsigned long)self.storageMode, (unsigned long)d.storageMode);
+        return nil;
+    }
+    struct nvg_texture *t = NULL;
+    char why[256];
+    if (nvg_texture_create_on_buffer(device.core, &td, self.core, offset, bpr, &t, why, sizeof why)) {
+        NVGMTLLog("newTextureWithDescriptor:offset:%lu bytesPerRow:%lu refused: %s", (unsigned long)offset, (unsigned long)bpr, why);
+        return nil;
+    }
+    if (self.contents) nvg_texture_set_cpu(t, (uint8_t *)self.contents + offset);   /* replace / getBytes copy directly */
+    NVGMTLTexture *r = [[NVGMTLTexture alloc] initWithDevice:device texture:t descriptor:d];
+    [r nvgSetBuffer:self offset:offset bytesPerRow:bpr];
+    return r;
 }
 @end
 
-@implementation NVGMTLBuffer (Textures)
-- (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)o bytesPerRow:(NSUInteger)bpr
+/* ---- encoders ------------------------------------------------------------------------------------------------------- */
+/* the core texture of a Metal texture, or NULL with the command buffer failed (a texture of another device) */
+static struct nvg_texture *core_texture(NVGMTLCommandBuffer *cb, id<MTLTexture> t, const char *what)
 {
-    (void)d; (void)o; (void)bpr;
-    NVGMTLLog("buffer textures are not supported yet (F2)");
-    return nil;
+    if (!t) return NULL;
+    if (![(id)t isKindOfClass:[NVGMTLTexture class]] || !((NVGMTLTexture *)t).core) {
+        [cb failEncoding:NVGMTLError(21, @"%s: a texture NVGMetal did not make (%@)", what, NSStringFromClass([(id)t class]))];
+        return NULL;
+    }
+    [cb keep:t];
+    return ((NVGMTLTexture *)t).core;
+}
+static struct nvg_buffer *core_buffer(NVGMTLCommandBuffer *cb, id<MTLBuffer> b, const char *what)
+{
+    if (![(id)b isKindOfClass:[NVGMTLBuffer class]]) {
+        [cb failEncoding:NVGMTLError(21, @"%s: a buffer NVGMetal did not make", what)];
+        return NULL;
+    }
+    [cb keep:b];
+    return ((NVGMTLBuffer *)b).core;
+}
+static const struct nvg_sampler *core_sampler(NVGMTLCommandBuffer *cb, id<MTLSamplerState> s, const char *what)
+{
+    if (!s) return NULL;
+    if (![(id)s isKindOfClass:[NVGMTLSamplerState class]]) {
+        [cb failEncoding:NVGMTLError(21, @"%s: a sampler NVGMetal did not make", what)];
+        return NULL;
+    }
+    [cb keep:s];
+    return ((NVGMTLSamplerState *)s).core;
+}
+static void set_texture(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stage, id<MTLTexture> t, NSUInteger index)
+{
+    struct nvg_texture *ct = core_texture(cb, t, "setTexture");
+    if (t && !ct) return;
+    nvg_stage_set_texture(c, stage, (uint32_t)index, ct);
+}
+static void set_sampler(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stage, id<MTLSamplerState> s, NSUInteger index)
+{
+    const struct nvg_sampler *cs = core_sampler(cb, s, "setSamplerState");
+    if (s && !cs) return;
+    nvg_stage_set_sampler(c, stage, (uint32_t)index, cs);
+}
+/* setSamplerState:lodMinClamp:lodMaxClamp: — the sampler with those clamps, kept by the command buffer until the GPU is
+ * done with it */
+static void set_sampler_lod(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stage, id<MTLSamplerState> s, float lo, float hi,
+                            NSUInteger index)
+{
+    const struct nvg_sampler *cs = core_sampler(cb, s, "setSamplerState:lodMinClamp:lodMaxClamp:");
+    if (!cs) { if (!s) nvg_stage_set_sampler(c, stage, (uint32_t)index, NULL); return; }
+    struct nvg_sampler *l = NULL;
+    char why[256];
+    if (nvg_sampler_with_lod_clamp(cb.nvgDevice.core, cs, lo, hi, &l, why, sizeof why)) {
+        [cb failEncoding:NVGMTLError(22, @"setSamplerState:lodMinClamp:%g lodMaxClamp:%g: %s", lo, hi, why)];
+        return;
+    }
+    nvg_cmd_keep_sampler(c, l);
+    nvg_stage_set_sampler(c, stage, (uint32_t)index, l);
+}
+
+@implementation NVGMTLComputeCommandEncoder (Textures)
+- (void)setTexture:(id<MTLTexture>)texture atIndex:(NSUInteger)index
+{
+    set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_COMPUTE, texture, index);
+}
+- (void)setTextures:(const id<MTLTexture> __unsafe_unretained *)textures withRange:(NSRange)range
+{
+    for (NSUInteger i = 0; i < range.length; i++) set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_COMPUTE, textures[i], range.location + i);
+}
+- (void)setSamplerState:(id<MTLSamplerState>)sampler atIndex:(NSUInteger)index
+{
+    set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_COMPUTE, sampler, index);
+}
+- (void)setSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)samplers withRange:(NSRange)range
+{
+    for (NSUInteger i = 0; i < range.length; i++) set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_COMPUTE, samplers[i], range.location + i);
+}
+- (void)setSamplerState:(id<MTLSamplerState>)sampler lodMinClamp:(float)lo lodMaxClamp:(float)hi atIndex:(NSUInteger)index
+{
+    set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_COMPUTE, sampler, lo, hi, index);
+}
+- (void)setSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)samplers lodMinClamps:(const float *)lo
+            lodMaxClamps:(const float *)hi withRange:(NSRange)range
+{
+    for (NSUInteger i = 0; i < range.length; i++)
+        set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_COMPUTE, samplers[i], lo[i], hi[i], range.location + i);
+}
+@end
+
+#ifdef NVGMTL_HAVE_RENDER
+@implementation NVGMTLRenderCommandEncoder (Textures)
+- (void)setVertexTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i { set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, t, i); }
+- (void)setFragmentTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i { set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, t, i); }
+- (void)setVertexTextures:(const id<MTLTexture> __unsafe_unretained *)t withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, t[i], r.location + i);
+}
+- (void)setFragmentTextures:(const id<MTLTexture> __unsafe_unretained *)t withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, t[i], r.location + i);
+}
+- (void)setVertexSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i { set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s, i); }
+- (void)setFragmentSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i { set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, s, i); }
+- (void)setVertexSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)s withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s[i], r.location + i);
+}
+- (void)setFragmentSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)s withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_sampler(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, s[i], r.location + i);
+}
+- (void)setVertexSamplerState:(id<MTLSamplerState>)s lodMinClamp:(float)lo lodMaxClamp:(float)hi atIndex:(NSUInteger)i
+{
+    set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s, lo, hi, i);
+}
+- (void)setFragmentSamplerState:(id<MTLSamplerState>)s lodMinClamp:(float)lo lodMaxClamp:(float)hi atIndex:(NSUInteger)i
+{
+    set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, s, lo, hi, i);
+}
+- (void)setVertexSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)s lodMinClamps:(const float *)lo
+                  lodMaxClamps:(const float *)hi withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_VERTEX, s[i], lo[i], hi[i], r.location + i);
+}
+- (void)setFragmentSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)s lodMinClamps:(const float *)lo
+                    lodMaxClamps:(const float *)hi withRange:(NSRange)r
+{
+    for (NSUInteger i = 0; i < r.length; i++) set_sampler_lod(self.nvgCommandBuffer, self.core, NVG_LAYOUT_FRAGMENT, s[i], lo[i], hi[i], r.location + i);
+}
+@end
+#endif
+
+static void origin3(MTLOrigin o, uint32_t v[3]) { v[0] = (uint32_t)o.x; v[1] = (uint32_t)o.y; v[2] = (uint32_t)o.z; }
+static void size3(MTLSize s, uint32_t v[3]) { v[0] = (uint32_t)s.width; v[1] = (uint32_t)s.height; v[2] = (uint32_t)s.depth; }
+static uint32_t blit_options(MTLBlitOption o)
+{
+    return (o & MTLBlitOptionDepthFromDepthStencil) ? NVG_BLIT_DEPTH_FROM_DEPTH_STENCIL
+         : (o & MTLBlitOptionStencilFromDepthStencil) ? NVG_BLIT_STENCIL_FROM_DEPTH_STENCIL : 0;
+}
+
+@implementation NVGMTLBlitCommandEncoder (Textures)
+- (void)copyFromTexture:(id<MTLTexture>)src sourceSlice:(NSUInteger)ss sourceLevel:(NSUInteger)sl sourceOrigin:(MTLOrigin)so
+             sourceSize:(MTLSize)size toTexture:(id<MTLTexture>)dst destinationSlice:(NSUInteger)ds
+       destinationLevel:(NSUInteger)dl destinationOrigin:(MTLOrigin)dorg
+{
+    struct nvg_texture *a = core_texture(self.nvgCommandBuffer, src, "copyFromTexture"), *b = core_texture(self.nvgCommandBuffer, dst, "copyFromTexture");
+    if (!a || !b) return;
+    uint32_t o1[3], s[3], o2[3];
+    origin3(so, o1); size3(size, s); origin3(dorg, o2);
+    nvg_blit_copy_texture(self.core, a, (uint32_t)ss, (uint32_t)sl, o1, s, b, (uint32_t)ds, (uint32_t)dl, o2);
+}
+- (void)copyFromTexture:(id<MTLTexture>)src sourceSlice:(NSUInteger)ss sourceLevel:(NSUInteger)sl toTexture:(id<MTLTexture>)dst
+       destinationSlice:(NSUInteger)ds destinationLevel:(NSUInteger)dl sliceCount:(NSUInteger)nslices levelCount:(NSUInteger)nlevels
+{
+    struct nvg_texture *a = core_texture(self.nvgCommandBuffer, src, "copyFromTexture"), *b = core_texture(self.nvgCommandBuffer, dst, "copyFromTexture");
+    if (!a || !b) return;
+    for (NSUInteger l = 0; l < nlevels; l++)
+        for (NSUInteger k = 0; k < nslices; k++) {
+            NSUInteger one = 1, w = MAX(src.width >> (sl + l), one), h = MAX(src.height >> (sl + l), one);
+            NSUInteger dep = src.textureType == MTLTextureType3D ? MAX(src.depth >> (sl + l), one) : 1;
+            uint32_t o[3] = { 0, 0, 0 }, s[3] = { (uint32_t)w, (uint32_t)h, (uint32_t)dep };
+            nvg_blit_copy_texture(self.core, a, (uint32_t)(ss + k), (uint32_t)(sl + l), o, s, b, (uint32_t)(ds + k), (uint32_t)(dl + l), o);
+        }
+}
+- (void)copyFromTexture:(id<MTLTexture>)src toTexture:(id<MTLTexture>)dst
+{
+    struct nvg_texture *a = core_texture(self.nvgCommandBuffer, src, "copyFromTexture"), *b = core_texture(self.nvgCommandBuffer, dst, "copyFromTexture");
+    if (a && b) nvg_blit_copy_texture_all(self.core, a, b);
+}
+- (void)copyFromBuffer:(id<MTLBuffer>)src sourceOffset:(NSUInteger)off sourceBytesPerRow:(NSUInteger)bpr
+     sourceBytesPerImage:(NSUInteger)bpi sourceSize:(MTLSize)size toTexture:(id<MTLTexture>)dst
+        destinationSlice:(NSUInteger)slice destinationLevel:(NSUInteger)level destinationOrigin:(MTLOrigin)o
+                 options:(MTLBlitOption)options
+{
+    struct nvg_buffer *b = core_buffer(self.nvgCommandBuffer, src, "copyFromBuffer:toTexture:");
+    struct nvg_texture *t = core_texture(self.nvgCommandBuffer, dst, "copyFromBuffer:toTexture:");
+    if (!b || !t) return;
+    uint32_t s[3], org[3];
+    size3(size, s); origin3(o, org);
+    nvg_blit_buffer_to_texture_opt(self.core, b, off, bpr, bpi, s, t, (uint32_t)slice, (uint32_t)level, org, blit_options(options));
+}
+- (void)copyFromBuffer:(id<MTLBuffer>)src sourceOffset:(NSUInteger)off sourceBytesPerRow:(NSUInteger)bpr
+     sourceBytesPerImage:(NSUInteger)bpi sourceSize:(MTLSize)size toTexture:(id<MTLTexture>)dst
+        destinationSlice:(NSUInteger)slice destinationLevel:(NSUInteger)level destinationOrigin:(MTLOrigin)o
+{
+    [self copyFromBuffer:src sourceOffset:off sourceBytesPerRow:bpr sourceBytesPerImage:bpi sourceSize:size toTexture:dst
+        destinationSlice:slice destinationLevel:level destinationOrigin:o options:MTLBlitOptionNone];
+}
+- (void)copyFromTexture:(id<MTLTexture>)src sourceSlice:(NSUInteger)slice sourceLevel:(NSUInteger)level sourceOrigin:(MTLOrigin)o
+             sourceSize:(MTLSize)size toBuffer:(id<MTLBuffer>)dst destinationOffset:(NSUInteger)off
+ destinationBytesPerRow:(NSUInteger)bpr destinationBytesPerImage:(NSUInteger)bpi options:(MTLBlitOption)options
+{
+    struct nvg_texture *t = core_texture(self.nvgCommandBuffer, src, "copyFromTexture:toBuffer:");
+    struct nvg_buffer *b = core_buffer(self.nvgCommandBuffer, dst, "copyFromTexture:toBuffer:");
+    if (!b || !t) return;
+    uint32_t s[3], org[3];
+    size3(size, s); origin3(o, org);
+    nvg_blit_texture_to_buffer_opt(self.core, t, (uint32_t)slice, (uint32_t)level, org, s, b, off, bpr, bpi, blit_options(options));
+}
+- (void)copyFromTexture:(id<MTLTexture>)src sourceSlice:(NSUInteger)slice sourceLevel:(NSUInteger)level sourceOrigin:(MTLOrigin)o
+             sourceSize:(MTLSize)size toBuffer:(id<MTLBuffer>)dst destinationOffset:(NSUInteger)off
+ destinationBytesPerRow:(NSUInteger)bpr destinationBytesPerImage:(NSUInteger)bpi
+{
+    [self copyFromTexture:src sourceSlice:slice sourceLevel:level sourceOrigin:o sourceSize:size toBuffer:dst destinationOffset:off
+   destinationBytesPerRow:bpr destinationBytesPerImage:bpi options:MTLBlitOptionNone];
+}
+- (void)generateMipmapsForTexture:(id<MTLTexture>)texture
+{
+    struct nvg_texture *t = core_texture(self.nvgCommandBuffer, texture, "generateMipmapsForTexture");
+    if (t) nvg_blit_generate_mipmaps(self.core, t);
+}
+/* Managed textures live in device memory and every CPU access goes through a completed copy: nothing to synchronize */
+- (void)synchronizeTexture:(id<MTLTexture>)texture slice:(NSUInteger)slice level:(NSUInteger)level
+{
+    (void)slice; (void)level; [self.nvgCommandBuffer keep:texture];
+}
+- (void)optimizeContentsForGPUAccess:(id<MTLTexture>)texture { (void)texture; }
+- (void)optimizeContentsForGPUAccess:(id<MTLTexture>)texture slice:(NSUInteger)slice level:(NSUInteger)level { (void)texture; (void)slice; (void)level; }
+- (void)optimizeContentsForCPUAccess:(id<MTLTexture>)texture { (void)texture; }
+- (void)optimizeContentsForCPUAccess:(id<MTLTexture>)texture slice:(NSUInteger)slice level:(NSUInteger)level { (void)texture; (void)slice; (void)level; }
+- (void)resetTextureAccessCounters:(id<MTLTexture>)t region:(MTLRegion)r mipLevel:(NSUInteger)l slice:(NSUInteger)s
+{
+    (void)t; (void)r; (void)l; (void)s;
+    [self.nvgCommandBuffer failEncoding:NVGMTLError(23, @"texture access counters (sparse textures) are not supported")];
+}
+- (void)getTextureAccessCounters:(id<MTLTexture>)t region:(MTLRegion)r mipLevel:(NSUInteger)l slice:(NSUInteger)s
+                   resetCounters:(BOOL)reset countersBuffer:(id<MTLBuffer>)b countersBufferOffset:(NSUInteger)o
+{
+    (void)t; (void)r; (void)l; (void)s; (void)reset; (void)b; (void)o;
+    [self.nvgCommandBuffer failEncoding:NVGMTLError(23, @"texture access counters (sparse textures) are not supported")];
 }
 @end

@@ -1,0 +1,352 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* nvg-core textures package: blits that involve textures, generateMipmaps, and the compute encoder's textures and
+ * samplers (nvg_texture.h, nvg_texture_ext.h). Each blit is a barrier point of its own (nvg_hz): copies read in
+ * TRANSFER_SRC and write in TRANSFER_DST; shader access is GENERAL. A refused blit records the reason in the command
+ * buffer (MTLCommandBufferStatusError at commit), nothing is approximated. */
+#include "nvg_texture_pkg.h"
+#include <stdlib.h>
+#include <string.h>
+
+static struct tdev *tdc(struct nvg_cmd *c)
+{
+    struct tdev *td = nvg_tex_dev(c->d);
+    if (!td) nvg_cmd_fail(c, VK_ERROR_INITIALIZATION_FAILED, "textures: the driver lacks an image entry point, or no memory");
+    return td;
+}
+
+/* the aspect of a buffer <-> texture copy, and its bytes per texel block in the buffer */
+static int copy_aspect(struct nvg_cmd *c, const struct nvg_texture *t, uint32_t options, VkImageAspectFlags *as, uint32_t *bpb)
+{
+    const struct nvg_texfmt *f = &tpkg(t)->fmt;
+    int dep = (f->flags & NVG_TEXFMT_DEPTH) != 0, sten = (f->flags & (NVG_TEXFMT_STENCIL | NVG_TEXFMT_STENCIL_VIEW)) != 0;
+    if (dep && sten && !(f->flags & NVG_TEXFMT_STENCIL_VIEW)) {
+        if (options == NVG_BLIT_DEPTH_FROM_DEPTH_STENCIL) { *as = VK_IMAGE_ASPECT_DEPTH_BIT; *bpb = 4; return 0; }
+        if (options == NVG_BLIT_STENCIL_FROM_DEPTH_STENCIL) { *as = VK_IMAGE_ASPECT_STENCIL_BIT; *bpb = 1; return 0; }
+        nvg_cmd_fail(c, -1, "a buffer copy of %s needs MTLBlitOptionDepthFromDepthStencil or StencilFromDepthStencil", f->name);
+        return -1;
+    }
+    if (options) { nvg_cmd_fail(c, -1, "blit option %u on %s, which is not a depth-stencil format", options, f->name); return -1; }
+    if (f->flags & NVG_TEXFMT_STENCIL_VIEW) { *as = VK_IMAGE_ASPECT_STENCIL_BIT; *bpb = 1; return 0; }
+    *as = dep ? VK_IMAGE_ASPECT_DEPTH_BIT : sten ? VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
+    *bpb = f->bytes_per_block;
+    return 0;
+}
+
+static int region_in(struct nvg_cmd *c, const struct nvg_texture *t, uint32_t slice, uint32_t mip, const uint32_t o[3], const uint32_t s[3])
+{
+    const struct nvg_texfmt *f = &tpkg(t)->fmt;
+    uint32_t sl = t->desc.type == NVG_TEX_3D ? 1 : t->layers;
+    uint32_t w = nvg_tex_dim(t->desc.width, mip), h = nvg_tex_dim(t->desc.height, mip);
+    uint32_t d = t->desc.type == NVG_TEX_3D ? nvg_tex_dim(t->desc.depth, mip) : 1;
+    if (mip >= t->mips || slice >= sl || o[0] > w || s[0] > w - o[0] || o[1] > h || s[1] > h - o[1] || o[2] > d || s[2] > d - o[2]) {
+        nvg_cmd_fail(c, -1, "blit region (%u,%u,%u)+(%u,%u,%u) at level %u slice %u outside %s %ux%ux%u", o[0], o[1], o[2], s[0], s[1],
+                     s[2], mip, slice, f->name, w, h, d);
+        return -1;
+    }
+    if (f->block_w > 1 && (o[0] % f->block_w || o[1] % f->block_h || ((o[0] + s[0]) % f->block_w && o[0] + s[0] != w) ||
+                           ((o[1] + s[1]) % f->block_h && o[1] + s[1] != h))) {
+        nvg_cmd_fail(c, -1, "blit region of %s is not whole blocks", f->name);
+        return -1;
+    }
+    return 0;
+}
+
+/* ---- texture <-> texture -------------------------------------------------------------------------------------------- */
+void nvg_blit_copy_texture(struct nvg_cmd *c, struct nvg_texture *src, uint32_t src_slice, uint32_t src_mip,
+                           const uint32_t so[3], const uint32_t size[3], struct nvg_texture *dst, uint32_t dst_slice,
+                           uint32_t dst_mip, const uint32_t dof[3])
+{
+    struct tdev *td;
+    if (c->error || !(td = tdc(c))) return;
+    if (!src || !dst) { nvg_cmd_fail(c, -1, "copy with no texture"); return; }
+    const struct nvg_texfmt *fs = &tpkg(src)->fmt, *fd = &tpkg(dst)->fmt;
+    if (fs->bytes_per_block != fd->bytes_per_block || fs->block_w != fd->block_w || fs->block_h != fd->block_h) {
+        nvg_cmd_fail(c, -1, "copy between %s and %s: texels of different sizes", fs->name, fd->name); return;
+    }
+    if (src->desc.sample_count != dst->desc.sample_count) { nvg_cmd_fail(c, -1, "copy between different sample counts"); return; }
+    if (nvg_tex_aspect(src) != nvg_tex_aspect(dst)) { nvg_cmd_fail(c, -1, "copy between %s and %s: different aspects", fs->name, fd->name); return; }
+    if (region_in(c, src, src_slice, src_mip, so, size) || region_in(c, dst, dst_slice, dst_mip, dof, size)) return;
+    if (!size[0] || !size[1] || !size[2]) return;
+    uint32_t sm = nvg_tex_mip(src, src_mip), sl = nvg_tex_layer(src, src_slice);
+    uint32_t dm = nvg_tex_mip(dst, dst_mip), dl = nvg_tex_layer(dst, dst_slice);
+    int same = src->rid == dst->rid && sm == dm && sl == dl;
+    if (same) {   /* one subresource: both ends in GENERAL; Metal forbids overlapping regions */
+        struct nvg_hz_use u = nvg_texture_use(src, src_mip, 1, src_slice, 1, NVG_STAGE_TRANSFER,
+                                              NVG_ACCESS_TRANSFER_READ | NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_GENERAL);
+        if (nvg_cmd_point(c, &u, 1)) return;
+    } else {
+        struct nvg_hz_use u[2] = {
+            nvg_texture_use(src, src_mip, 1, src_slice, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC),
+            nvg_texture_use(dst, dst_mip, 1, dst_slice, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST) };
+        if (nvg_cmd_point(c, u, 2)) return;
+    }
+    VkImageAspectFlags as = nvg_tex_aspect(src);
+    VkImageCopy r = { { as, sm, sl, 1 }, { (int32_t)so[0], (int32_t)so[1], (int32_t)so[2] },
+                      { as, dm, dl, 1 }, { (int32_t)dof[0], (int32_t)dof[1], (int32_t)dof[2] }, { size[0], size[1], size[2] } };
+    td->vk.CmdCopyImage(nvg_cb_vk(c->cb), src->image, same ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                        dst->image, same ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+}
+
+void nvg_blit_copy_texture_all(struct nvg_cmd *c, struct nvg_texture *src, struct nvg_texture *dst)
+{
+    struct tdev *td;
+    if (c->error || !(td = tdc(c))) return;
+    if (!src || !dst || src->rid == dst->rid) { nvg_cmd_fail(c, -1, "copyFromTexture:toTexture: needs two different textures"); return; }
+    const struct nvg_texfmt *fs = &tpkg(src)->fmt, *fd = &tpkg(dst)->fmt;
+    uint32_t mips = src->mips < dst->mips ? src->mips : dst->mips;
+    uint32_t sl = src->desc.type == NVG_TEX_3D ? 1 : src->layers, dl = dst->desc.type == NVG_TEX_3D ? 1 : dst->layers;
+    if (fs->bytes_per_block != fd->bytes_per_block || fs->block_w != fd->block_w || src->desc.sample_count != dst->desc.sample_count ||
+        sl != dl || src->desc.width != dst->desc.width || src->desc.height != dst->desc.height || src->desc.depth != dst->desc.depth ||
+        nvg_tex_aspect(src) != nvg_tex_aspect(dst)) {
+        nvg_cmd_fail(c, -1, "copyFromTexture:toTexture: the textures differ in size, slices, samples or texel size"); return;
+    }
+    struct nvg_hz_use u[2] = {
+        nvg_texture_use(src, 0, mips, 0, sl, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC),
+        nvg_texture_use(dst, 0, mips, 0, dl, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST) };
+    if (nvg_cmd_point(c, u, 2)) return;
+    VkImageAspectFlags as = nvg_tex_aspect(src);
+    VkImageCopy r[16];
+    for (uint32_t m0 = 0; m0 < mips; m0 += 16) {
+        uint32_t k = 0;
+        for (uint32_t m = m0; m < mips && k < 16; m++, k++)
+            r[k] = (VkImageCopy){ { as, nvg_tex_mip(src, m), nvg_tex_layer(src, 0), sl }, { 0, 0, 0 },
+                                  { as, nvg_tex_mip(dst, m), nvg_tex_layer(dst, 0), dl }, { 0, 0, 0 },
+                                  { nvg_tex_dim(src->desc.width, m), nvg_tex_dim(src->desc.height, m),
+                                    src->desc.type == NVG_TEX_3D ? nvg_tex_dim(src->desc.depth, m) : 1 } };
+        td->vk.CmdCopyImage(nvg_cb_vk(c->cb), src->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst->image,
+                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, k, r);
+    }
+}
+
+/* ---- buffer <-> texture --------------------------------------------------------------------------------------------- */
+static int buffer_copy(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, uint64_t bpr, uint64_t bpi, const uint32_t s[3],
+                       struct nvg_texture *t, uint32_t slice, uint32_t mip, const uint32_t o[3], uint32_t options, int to_texture,
+                       VkBufferImageCopy *out)
+{
+    if (c->error || !tdc(c)) return -1;
+    if (!b || !t) { nvg_cmd_fail(c, -1, "buffer copy with no buffer or texture"); return -1; }
+    VkImageAspectFlags as; uint32_t bpb;
+    if (copy_aspect(c, t, options, &as, &bpb) || region_in(c, t, slice, mip, o, s)) return -1;
+    const struct nvg_texfmt *f = &tpkg(t)->fmt;
+    if (t->desc.sample_count > 1) { nvg_cmd_fail(c, -1, "a buffer copy of a multisample texture"); return -1; }
+    uint64_t row = (uint64_t)((s[0] + f->block_w - 1) / f->block_w) * bpb, rows = (s[1] + f->block_h - 1) / f->block_h;
+    uint32_t salign = (as & (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) ? 4 : bpb;
+    if (bpr < row || bpr % bpb || off % salign || off % bpb) {
+        nvg_cmd_fail(c, -1, "buffer copy of %s: bytesPerRow %llu or offset %llu not a whole number of texels (or %u-aligned)", f->name,
+                     (unsigned long long)bpr, (unsigned long long)off, salign);
+        return -1;
+    }
+    if (s[2] > 1 && (bpi < bpr * rows || bpi % bpr)) {
+        nvg_cmd_fail(c, -1, "buffer copy of %s: bytesPerImage %llu is not a whole number of rows of the image", f->name, (unsigned long long)bpi);
+        return -1;
+    }
+    uint64_t need = (s[2] - 1) * bpi + (rows - 1) * bpr + row;
+    if (off > b->length || need > b->length - off) {
+        nvg_cmd_fail(c, -1, "buffer copy of %llu bytes at %llu past the buffer (%llu)", (unsigned long long)need, (unsigned long long)off,
+                     (unsigned long long)b->length);
+        return -1;
+    }
+    struct nvg_hz_use u[2] = {
+        { b->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, to_texture ? NVG_ACCESS_TRANSFER_READ : NVG_ACCESS_TRANSFER_WRITE, 0 },
+        nvg_texture_use(t, mip, 1, slice, 1, NVG_STAGE_TRANSFER, to_texture ? NVG_ACCESS_TRANSFER_WRITE : NVG_ACCESS_TRANSFER_READ,
+                        to_texture ? NVG_LAYOUT_TRANSFER_DST : NVG_LAYOUT_TRANSFER_SRC) };
+    if (nvg_cmd_point(c, u, 2)) return -1;
+    *out = (VkBufferImageCopy){ off, (uint32_t)(bpr / bpb * f->block_w), s[2] > 1 ? (uint32_t)(bpi / bpr * f->block_h) : 0,
+                                { as, nvg_tex_mip(t, mip), nvg_tex_layer(t, slice), 1 }, { (int32_t)o[0], (int32_t)o[1], (int32_t)o[2] },
+                                { s[0], s[1], s[2] } };
+    return 0;
+}
+
+void nvg_blit_buffer_to_texture_opt(struct nvg_cmd *c, const struct nvg_buffer *src, uint64_t offset, uint64_t bpr, uint64_t bpi,
+                                    const uint32_t size[3], struct nvg_texture *dst, uint32_t slice, uint32_t mip,
+                                    const uint32_t origin[3], uint32_t options)
+{
+    VkBufferImageCopy r;
+    if (!size[0] || !size[1] || !size[2]) return;
+    if (buffer_copy(c, src, offset, bpr, bpi, size, dst, slice, mip, origin, options, 1, &r)) return;
+    nvg_tex_dev(c->d)->vk.CmdCopyBufferToImage(nvg_cb_vk(c->cb), src->buffer, dst->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+}
+void nvg_blit_texture_to_buffer_opt(struct nvg_cmd *c, struct nvg_texture *src, uint32_t slice, uint32_t mip, const uint32_t origin[3],
+                                    const uint32_t size[3], const struct nvg_buffer *dst, uint64_t offset, uint64_t bpr, uint64_t bpi,
+                                    uint32_t options)
+{
+    VkBufferImageCopy r;
+    if (!size[0] || !size[1] || !size[2]) return;
+    if (buffer_copy(c, dst, offset, bpr, bpi, size, src, slice, mip, origin, options, 0, &r)) return;
+    nvg_tex_dev(c->d)->vk.CmdCopyImageToBuffer(nvg_cb_vk(c->cb), src->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst->buffer, 1, &r);
+}
+void nvg_blit_buffer_to_texture(struct nvg_cmd *c, const struct nvg_buffer *src, uint64_t offset, uint64_t bpr, uint64_t bpi,
+                                const uint32_t size[3], struct nvg_texture *dst, uint32_t slice, uint32_t mip, const uint32_t origin[3])
+{
+    nvg_blit_buffer_to_texture_opt(c, src, offset, bpr, bpi, size, dst, slice, mip, origin, 0);
+}
+void nvg_blit_texture_to_buffer(struct nvg_cmd *c, struct nvg_texture *src, uint32_t slice, uint32_t mip, const uint32_t origin[3],
+                                const uint32_t size[3], const struct nvg_buffer *dst, uint64_t offset, uint64_t bpr, uint64_t bpi)
+{
+    nvg_blit_texture_to_buffer_opt(c, src, slice, mip, origin, size, dst, offset, bpr, bpi, 0);
+}
+
+/* ---- generateMipmaps --------------------------------------------------------------------------------------------- */
+/* Each level from the one above with a linear filter (vkCmdBlitImage), every slice at once; a barrier point per level. */
+void nvg_blit_generate_mipmaps(struct nvg_cmd *c, struct nvg_texture *t)
+{
+    struct tdev *td;
+    if (c->error || !(td = tdc(c))) return;
+    const struct nvg_texfmt *f = &tpkg(t)->fmt;
+    const uint32_t need = 0x400 | 0x800 | 0x1000;   /* BLIT_SRC, BLIT_DST, SAMPLED_IMAGE_FILTER_LINEAR */
+    if ((f->features & need) != need || (f->flags & (NVG_TEXFMT_COMPRESSED | NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL | NVG_TEXFMT_INTEGER)) ||
+        t->desc.sample_count > 1) {
+        nvg_cmd_fail(c, -1, "generateMipmaps on %s: needs a filterable, uncompressed color format the driver can blit", f->name);
+        return;
+    }
+    uint32_t layers = t->desc.type == NVG_TEX_3D ? 1 : t->layers;
+    VkImageAspectFlags as = VK_IMAGE_ASPECT_COLOR_BIT;
+    for (uint32_t m = 1; m < t->mips; m++) {
+        struct nvg_hz_use u[2] = {
+            nvg_texture_use(t, m - 1, 1, 0, layers, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC),
+            nvg_texture_use(t, m, 1, 0, layers, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST) };
+        if (nvg_cmd_point(c, u, 2)) return;
+        int is3d = t->desc.type == NVG_TEX_3D;
+        VkImageBlit b = { { as, nvg_tex_mip(t, m - 1), nvg_tex_layer(t, 0), layers },
+                          { { 0, 0, 0 }, { (int32_t)nvg_tex_dim(t->desc.width, m - 1), (int32_t)nvg_tex_dim(t->desc.height, m - 1),
+                                           is3d ? (int32_t)nvg_tex_dim(t->desc.depth, m - 1) : 1 } },
+                          { as, nvg_tex_mip(t, m), nvg_tex_layer(t, 0), layers },
+                          { { 0, 0, 0 }, { (int32_t)nvg_tex_dim(t->desc.width, m), (int32_t)nvg_tex_dim(t->desc.height, m),
+                                           is3d ? (int32_t)nvg_tex_dim(t->desc.depth, m) : 1 } } };
+        td->vk.CmdBlitImage(nvg_cb_vk(c->cb), t->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, t->image,
+                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, VK_FILTER_LINEAR);
+    }
+}
+
+/* ---- argument tables: textures and samplers per stage (the device's argument hook, slot NVG_EXT_TEXTURE) ----------- */
+struct tstage {
+    struct nvg_texture *tex[NVG_BIND_TEXTURE_COUNT];
+    const struct nvg_sampler *smp[NVG_BIND_SAMPLER_COUNT];
+    uint32_t ntex, nsmp;              /* one past the highest bound index */
+};
+struct tcmd {
+    struct tstage st[NVG_LAYOUT_STAGES];
+    VkDescriptorImageInfo ii[NVG_BIND_TEXTURE_COUNT * 2 + NVG_BIND_SAMPLER_COUNT];   /* infos of the last writes */
+    struct nvg_sampler **kept; size_t nkept, capkept;   /* nvg_cmd_keep_sampler: released when the GPU is done */
+};
+static void *tcmd_make(struct nvg_cmd *c) { (void)c; return calloc(1, sizeof(struct tcmd)); }
+static void tcmd_free(struct nvg_cmd *c, void *p)
+{
+    struct tcmd *s = p;
+    for (size_t i = 0; i < s->nkept; i++) nvg_sampler_destroy(c->d, s->kept[i]);
+    free(s->kept);
+    free(s);
+}
+static struct tcmd *tcmd(struct nvg_cmd *c, int make)
+{
+    struct tcmd *s = nvg_cmd_ext(c, NVG_EXT_TEXTURE, make ? tcmd_make : NULL, tcmd_free);
+    if (!s && make) nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "texture bindings");
+    return s;
+}
+static int stage_ok(struct nvg_cmd *c, int stage)
+{
+    if (stage >= 0 && stage < NVG_LAYOUT_STAGES) return 1;
+    nvg_cmd_fail(c, -1, "texture binding for stage %d", stage);
+    return 0;
+}
+
+void nvg_stage_set_texture(struct nvg_cmd *c, int stage, uint32_t index, struct nvg_texture *t)
+{
+    if (!stage_ok(c, stage)) return;
+    if (index >= NVG_BIND_TEXTURE_COUNT) { nvg_cmd_fail(c, -1, "texture index %u is past the table (%u)", index, NVG_BIND_TEXTURE_COUNT); return; }
+    if (t && !nvg_tex_dev(c->d)) { nvg_cmd_fail(c, VK_ERROR_INITIALIZATION_FAILED, "textures: no device state"); return; }
+    struct tcmd *s = tcmd(c, t != NULL);
+    if (!s) return;
+    struct tstage *st = &s->st[stage];
+    st->tex[index] = t;
+    if (t && index >= st->ntex) st->ntex = index + 1;
+    while (st->ntex && !st->tex[st->ntex - 1]) st->ntex--;
+}
+void nvg_stage_set_sampler(struct nvg_cmd *c, int stage, uint32_t index, const struct nvg_sampler *sm)
+{
+    if (!stage_ok(c, stage)) return;
+    if (index >= NVG_BIND_SAMPLER_COUNT) { nvg_cmd_fail(c, -1, "sampler index %u is past the table (%u)", index, NVG_BIND_SAMPLER_COUNT); return; }
+    struct tcmd *s = tcmd(c, sm != NULL);
+    if (!s) return;
+    struct tstage *st = &s->st[stage];
+    st->smp[index] = sm;
+    if (sm && index >= st->nsmp) st->nsmp = index + 1;
+    while (st->nsmp && !st->smp[st->nsmp - 1]) st->nsmp--;
+}
+void nvg_cmd_keep_sampler(struct nvg_cmd *c, struct nvg_sampler *sm)
+{
+    if (!sm) return;
+    struct tcmd *s = tcmd(c, 1);
+    if (!s || nvg_grow((void **)&s->kept, &s->capkept, s->nkept + 1, sizeof *s->kept)) {
+        if (s) nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "sampler list");
+        nvg_sampler_destroy(c->d, sm);   /* the command buffer fails: it never reaches the GPU */
+        return;
+    }
+    s->kept[s->nkept++] = sm;
+}
+void nvg_compute_set_texture(struct nvg_cmd *c, uint32_t index, struct nvg_texture *t)
+{
+    nvg_stage_set_texture(c, NVG_LAYOUT_COMPUTE, index, t);
+}
+void nvg_compute_set_sampler(struct nvg_cmd *c, uint32_t index, const struct nvg_sampler *sm)
+{
+    nvg_stage_set_sampler(c, NVG_LAYOUT_COMPUTE, index, sm);
+}
+
+static int hk_bound(struct nvg_cmd *c, int stage)
+{
+    struct tcmd *s = tcmd(c, 0);
+    return s && stage >= 0 && stage < NVG_LAYOUT_STAGES && (s->st[stage].ntex || s->st[stage].nsmp);
+}
+static int hk_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t cap)
+{
+    struct tcmd *s = tcmd(c, 0);
+    if (!s) return 0;
+    const struct tstage *st = &s->st[stage];
+    uint64_t sh = stage == NVG_LAYOUT_COMPUTE ? NVG_STAGE_COMPUTE_SHADER
+                : stage == NVG_LAYOUT_VERTEX ? NVG_STAGE_VERTEX_SHADER : NVG_STAGE_FRAGMENT_SHADER;
+    size_t n = 0;
+    for (uint32_t i = 0; i < st->ntex; i++) {
+        struct nvg_texture *t = st->tex[i];
+        if (!t) continue;
+        if (n == cap) { nvg_cmd_fail(c, -1, "more texture uses than the device's dispatch takes"); return -1; }
+        uint64_t acc = NVG_ACCESS_SHADER_READ | (nvg_texture_storage_view(t) ? NVG_ACCESS_SHADER_WRITE : 0);
+        uint32_t layers = t->desc.type == NVG_TEX_3D ? 1 : t->layers;
+        u[n++] = nvg_texture_use(t, 0, t->mips, 0, layers, sh, acc, NVG_LAYOUT_GENERAL);
+    }
+    return (int)n;
+}
+static int hk_writes(struct nvg_cmd *c, int stage, VkDescriptorSet set, VkWriteDescriptorSet *w, size_t cap)
+{
+    struct tcmd *s = tcmd(c, 0);
+    if (!s) return 0;
+    const struct tstage *st = &s->st[stage];
+    size_t n = 0;
+    VkDescriptorImageInfo *ii = s->ii;
+#define PUT(binding, type, info) do { \
+        if (n == cap) { nvg_cmd_fail(c, -1, "more texture writes than the argument set takes"); return -1; } \
+        ii[n] = info; \
+        w[n] = (VkWriteDescriptorSet){ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, binding, 0, 1, type, &ii[n], NULL, NULL }; \
+        n++; } while (0)
+    for (uint32_t i = 0; i < st->ntex; i++) {
+        struct nvg_texture *t = st->tex[i];
+        if (!t) continue;
+        VkImageView sv = nvg_texture_sampled_view(t), so = nvg_texture_storage_view(t);
+        if (sv) PUT(NVG_BIND_TEXTURE_FIRST + i, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+                    ((VkDescriptorImageInfo){ VK_NULL_HANDLE, sv, VK_IMAGE_LAYOUT_GENERAL }));
+        if (so) PUT(NVG_BIND_STORAGE_FIRST + i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+                    ((VkDescriptorImageInfo){ VK_NULL_HANDLE, so, VK_IMAGE_LAYOUT_GENERAL }));
+    }
+    for (uint32_t i = 0; i < st->nsmp; i++)
+        if (st->smp[i])
+            PUT(NVG_BIND_SAMPLER_FIRST + i, VK_DESCRIPTOR_TYPE_SAMPLER,
+                ((VkDescriptorImageInfo){ st->smp[i]->sampler, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED }));
+#undef PUT
+    return (int)n;
+}
+static void hk_encoder_end(struct nvg_cmd *c)
+{
+    struct tcmd *s = tcmd(c, 0);
+    if (s) memset(s->st, 0, sizeof s->st);
+}
+const struct nvg_args_hook nvg_tex_args_hook = { hk_bound, hk_uses, hk_writes, NULL, hk_encoder_end };
