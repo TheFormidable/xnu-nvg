@@ -14,3 +14,17 @@ $CC $FLAGS $SAN -pthread -I "$A/kext" "$A/host/test_nvga_selstat.c" -o "$O/test_
 "$O/test_nvga_selstat"
 $CC $FLAGS -fsanitize=thread -pthread -I "$A/kext" "$A/host/test_nvga_selstat.c" -o "$O/test_nvga_selstat_tsan"
 "$O/test_nvga_selstat_tsan"
+# Reused from the fork's NVAccel (fork/, docs/NVGA-A4-reuso-fork.md): the page-off recheck after an unlocked wait, and
+# the byte range and validity bit of one plane, with the fork's own host tests (the plane rules as C and as C++)
+# (C++ with clang, as the kext is built: nvga_abi.h uses _Static_assert, which clang takes in C++ too; the C build
+# already runs the same arms under the sanitizers)
+FF="-std=c11 -Wall -Wextra -Werror -g -O1"
+$CC $FF $SAN -I "$A/fork" "$A/host/fork/test_pageoff_recheck.c" -o "$O/test_pageoff_recheck"
+"$O/test_pageoff_recheck" > "$O/test_pageoff_recheck.txt" || { cat "$O/test_pageoff_recheck.txt"; exit 1; }
+tail -n 1 "$O/test_pageoff_recheck.txt"
+$CC $FF $SAN -I "$A/include" -I "$A/fork" "$A/host/fork/test_plane_range.c" -o "$O/test_plane_range"
+"$O/test_plane_range" > "$O/test_plane_range.txt" || { cat "$O/test_plane_range.txt"; exit 1; }
+tail -n 1 "$O/test_plane_range.txt"
+${CXX:-clang++} -x c++ -std=c++17 -Wall -Wextra -Werror -g -O1 -I "$A/include" -I "$A/fork" "$A/host/fork/test_plane_range.c" -o "$O/test_plane_range_cpp"
+"$O/test_plane_range_cpp" > "$O/test_plane_range_cpp.txt" || { cat "$O/test_plane_range_cpp.txt"; exit 1; }
+tail -n 1 "$O/test_plane_range_cpp.txt"
