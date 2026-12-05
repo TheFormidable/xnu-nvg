@@ -131,7 +131,9 @@ nvga_ret_t NVGAccelerator::new2DContext()   // slot 327
 IOReturn NVGAccelerator::newUserClient(task *owner, void *security, unsigned int type, IOUserClient **handler)   // slot 239
 {
     if ((type & NVGA_UC_TYPE_MASK) == NVGA_UC_TYPE_BASE) {
-        IOReturn n = nvgak::new_client(this, owner, security, type, handler);
+        // A8 (spec 02): the RMT types are NVGRM's clients under the accelerator's carriers (nvga_fam_rmc_kext.cpp)
+        IOReturn n = nvgak::rmc_type(type) ? nvgak::rmc_new_client(this, owner, security, type, handler)
+                                           : nvgak::new_client(this, owner, security, type, handler);
         nvgak::count_call(NVGA_UC_NVGA, NVGA_SELSTAT_OPEN | (type & 0xffffu), n);
         return n;
     }
