@@ -379,6 +379,38 @@ static void ext_tests(struct nvg_device *d, struct nvg_cq *q)
     CHECK(deferred_ran == 1);
 }
 
+/* A buffer destroyed right after the commit of a command buffer that uses it, before the submit thread reached that
+ * command buffer: the release waits for the commit to retire, not for the physical timeline (which had no value for
+ * it yet; the CI saw VUID-vkQueueSubmit2-commandBuffer-03874 and lavapipe faulting on the freed buffer). */
+static void defer_after_commit_tests(struct nvg_device *d, struct nvg_cq *q)
+{
+    int early = 0;
+    d->vk.DeviceWaitIdle(d->dev);   /* the earlier tests' memory comes back here (same syncval note as below) */
+    for (int i = 0; i < 200; i++) {
+        struct nvg_buffer *b = NULL;
+        CHECK(nvg_buffer_create(d, 65536, NVG_STORAGE_PRIVATE, &b) == VK_SUCCESS);
+        if (!b) return;
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        CHECK(nvg_blit_fill_buffer(c, b, 0, 65536, 0xab) == 0);
+        struct nvg_cb *cb = nvg_cmd_cb(c);
+        nvg_cb_retain(cb);
+        CHECK(nvg_cb_commit(cb) == 0);
+        nvg_cmd_release(c);
+        pthread_mutex_lock(&d->mu); size_t before = d->ndef; pthread_mutex_unlock(&d->mu);
+        nvg_buffer_destroy(d, b);
+        pthread_mutex_lock(&d->mu); size_t after = d->ndef; pthread_mutex_unlock(&d->mu);
+        if (after <= before && nvg_cb_status(cb) < NVG_CB_COMPLETED) early++;
+        nvg_cb_wait_completed(cb);
+        nvg_cb_release(cb);
+        /* the next buffer reuses this memory: the validation layer's syncval does not follow host waits on a
+         * timeline semaphore (1.3.275), so a device wait tells it what nvg_cb_wait_completed already ensured */
+        d->vk.DeviceWaitIdle(d->dev);
+    }
+    nvg_device_collect(d);
+    CHECK(early == 0);
+    printf("defer after commit: %d of 200 released before their command buffer finished\n", early);
+}
+
 int main(void)
 {
     regions();
@@ -409,7 +441,7 @@ int main(void)
         VkResult vr;
         struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
         CHECK(q != NULL);
-        if (q) { ext_tests(d, q); nvg_cq_destroy(q); }
+        if (q) { ext_tests(d, q); defer_after_commit_tests(d, q); nvg_cq_destroy(q); }
     }
     nvg_device_destroy(d);
     CHECK(ext_destroyed == 1 && cmd_ext_made == 1 && cmd_ext_freed == 1);

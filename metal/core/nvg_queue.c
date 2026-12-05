@@ -65,6 +65,8 @@ struct nvg_cb {
     uint64_t ticks[2];
     uint64_t k0, k1;                 /* host ns around the submits of the first and last part */
     struct nvg_cb *next_cb;          /* cq->enq list, pq lists, cq free list, held list */
+    uint64_t seq;                    /* under pq->mu: commit order on the physical queue (nvg_pq_committed) */
+    struct nvg_cb *pend_prev, *pend_next;   /* under pq->mu: pq's committed-and-not-finished list, in commit order */
 };
 
 struct nvg_cq {
@@ -100,6 +102,8 @@ struct nvg_pq {
     struct nvg_cb *sub_head, *sub_tail;      /* committed, waiting for the submit thread */
     struct nvg_cb *fly_head, *fly_tail;      /* submitted, waiting for the GPU */
     uint64_t submitted, completed;
+    uint64_t commit_seq;                     /* command buffers committed (nvg_pq_committed) */
+    struct nvg_cb *pend_head, *pend_tail;    /* committed and not finished, in commit order (nvg_pq_retired) */
     int lost, stop, exportable, kicked;
     pthread_mutex_t sig_mu;                  /* every vkQueueSubmit2 and host signal, and the decisions before them */
     pthread_mutex_t hz_mu;
@@ -204,6 +208,13 @@ static void finish(struct nvg_pq *pq, struct nvg_cb *cb, VkResult err)
     pthread_mutex_lock(&pq->mu);
     cb->error = err;
     atomic_store(&cb->status, err == VK_SUCCESS ? NVG_CB_COMPLETED : NVG_CB_ERROR);
+    /* out of the pending list: what was deferred while it was pending may go once everything before it is gone too */
+    if (cb->seq) {
+        if (cb->pend_prev) cb->pend_prev->pend_next = cb->pend_next; else pq->pend_head = cb->pend_next;
+        if (cb->pend_next) cb->pend_next->pend_prev = cb->pend_prev; else pq->pend_tail = cb->pend_prev;
+        cb->pend_prev = cb->pend_next = NULL;
+        cb->seq = 0;
+    }
     pthread_cond_broadcast(&pq->state);
     pthread_mutex_unlock(&pq->mu);
     struct nvg_cb *outer = finishing;
@@ -846,6 +857,17 @@ uint64_t nvg_pq_submitted(struct nvg_pq *pq)
 {
     pthread_mutex_lock(&pq->mu); uint64_t v = pq->submitted; pthread_mutex_unlock(&pq->mu); return v;
 }
+uint64_t nvg_pq_committed(struct nvg_pq *pq)
+{
+    pthread_mutex_lock(&pq->mu); uint64_t v = pq->commit_seq; pthread_mutex_unlock(&pq->mu); return v;
+}
+uint64_t nvg_pq_retired(struct nvg_pq *pq)
+{
+    pthread_mutex_lock(&pq->mu);
+    uint64_t v = pq->pend_head ? pq->pend_head->seq - 1 : pq->commit_seq;
+    pthread_mutex_unlock(&pq->mu);
+    return v;
+}
 int nvg_pq_lost(struct nvg_pq *pq)
 {
     pthread_mutex_lock(&pq->mu); int v = pq->lost; pthread_mutex_unlock(&pq->mu); return v;
@@ -1196,6 +1218,12 @@ int nvg_cb_commit(struct nvg_cb *cb)
     atomic_store(&cb->status, NVG_CB_COMMITTED);
     /* hand over, in enqueue order, every command buffer at the head that is committed */
     pthread_mutex_lock(&pq->mu);
+    /* its commit number, before any physical value exists: a release deferred after this commit waits for it
+     * (nvg_pq_committed / nvg_pq_retired), even while it is still held in cq's enqueue order or the submit list */
+    cb->seq = ++pq->commit_seq;
+    cb->pend_next = NULL; cb->pend_prev = pq->pend_tail;
+    if (pq->pend_tail) pq->pend_tail->pend_next = cb; else pq->pend_head = cb;
+    pq->pend_tail = cb;
     while (cq->enq_head && cq->enq_head->committed) {
         struct nvg_cb *h = cq->enq_head;
         cq->enq_head = h->next_cb;
