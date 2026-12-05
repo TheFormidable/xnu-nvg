@@ -81,6 +81,14 @@ static bool isInt(const Metadata *m) {
 }
 static int64_t mdint(const Metadata *m) {
   if (isInt(m)) return cast<ConstantInt>(cast<ConstantAsMetadata>(m)->getValue())->getSExtValue();
+  // an attribute given by an expression ([[color(fc & 15)]]): Metal names a global its static initializer fills,
+  // constant once the initializers have run over the function constants
+  if (auto *c = dyn_cast_or_null<ConstantAsMetadata>(m))
+    if (auto *g = dyn_cast<GlobalVariable>(c->getValue()->stripPointerCasts())) {
+      if (g->isConstant() && g->hasDefinitiveInitializer())
+        if (auto *ci = dyn_cast<ConstantInt>(g->getInitializer())) return ci->getSExtValue();
+      fail("metadata", "an attribute given by " + g->getName() + ", which no static initializer made constant (a function constant it needs without --fc?)");
+    }
   fail("metadata", "expected integer metadata");
 }
 static bool has(const MDNode *n, StringRef s) {
@@ -2503,12 +2511,22 @@ static int run(int argc, const char *const *argv, Io *io) {
       for (MDNode *n : fcs->operands())
         if (auto *g = dyn_cast_or_null<GlobalVariable>(cast<ValueAsMetadata>(n->getOperand(0))->getValue())) fcIndex[g] = mdint(n->getOperand(3));
     std::vector<Function *> ctorFns;
-    if (GlobalVariable *ctors = M.getGlobalVariable("llvm.global_ctors")) {
-      if (auto *arr = dyn_cast<ConstantArray>(ctors->getInitializer())) {
-        for (Use &u : arr->operands()) {
-          auto *f = dyn_cast<Function>(cast<ConstantStruct>(u.get())->getOperand(1)->stripPointerCasts());
-          if (!f) continue;
-          ctorFns.push_back(f);
+    GlobalVariable *ctors = M.getGlobalVariable("llvm.global_ctors");
+    if (ctors)
+      if (auto *arr = dyn_cast<ConstantArray>(ctors->getInitializer()))
+        for (Use &u : arr->operands())
+          if (auto *f = dyn_cast<Function>(cast<ConstantStruct>(u.get())->getOperand(1)->stripPointerCasts())) ctorFns.push_back(f);
+    // Metal also lists them in !air.static_init: Unity's [[color(rp_output_remap_mask & 15)]] gives the render target
+    // index as a global (@__metal_implicit_attr_int_expr_0) that _GLOBAL__sub_I_program_source fills from the constant
+    NamedMDNode *staticInit = M.getNamedMetadata("air.static_init");
+    if (staticInit)
+      for (MDNode *n : staticInit->operands())
+        for (const MDOperand &op : n->operands())
+          if (auto *vm = dyn_cast_or_null<ValueAsMetadata>(op.get()))
+            if (auto *f = dyn_cast<Function>(vm->getValue()->stripPointerCasts()); f && !is_contained(ctorFns, f)) ctorFns.push_back(f);
+    if (!ctorFns.empty()) {
+      {
+        for (Function *f : ctorFns) {
           // run the initializer: the function constants are constants by now, so every branch and every stored value
           // is one (QuartzCore's ogl_metal_uber derives its feature flags over several blocks); each global it stores
           // then holds that value from the start
@@ -2604,7 +2622,8 @@ static int run(int argc, const char *const *argv, Io *io) {
           for (auto &[g, c] : mem) g->removeDeadConstantUsers();
         }
       }
-      ctors->eraseFromParent();
+      if (ctors) ctors->eraseFromParent();
+      if (staticInit) staticInit->eraseFromParent();
       for (Function *f : ctorFns) { f->removeDeadConstantUsers(); if (f->use_empty()) f->eraseFromParent(); }
     }
 
