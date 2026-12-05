@@ -127,6 +127,28 @@ static void test_formats(void)
     CHECK(nvga_pres_format(NVGA_FOURCC_RGBA, 1ull << NVGA_NVKMS_X8R8G8B8, &f, &bpp) == NVGA_ST_UNSUPPORTED);   /* not offered */
     CHECK(nvga_pres_format(NVGA_FOURCC_L10R, ~0ull, &f, &bpp) == NVGA_ST_UNSUPPORTED);   /* red high: no NVKMS format */
     CHECK(nvga_pres_format(0x34323076u /* '420v' */, ~0ull, &f, &bpp) == NVGA_ST_UNSUPPORTED);
+    /* P8: RGB10A2 once root names its FourCC (red in the low bits: NVKMS's B10G10R10 order) */
+    const uint32_t R10 = 0x7231306bu;   /* any FourCC for the test, not a claim about CoreAnimation's */
+    CHECK(nvga_pres_rgb10a2() == 0 && nvga_pres_format(R10, ~0ull, &f, &bpp) == NVGA_ST_UNSUPPORTED);
+    CHECK(nvga_pres_set_rgb10a2(NVGA_FOURCC_L10R) == NVGA_ST_INVALID && nvga_pres_set_rgb10a2(NVGA_FOURCC_BGRA) == NVGA_ST_INVALID);
+    CHECK(nvga_pres_set_rgb10a2(R10) == NVGA_ST_OK && nvga_pres_rgb10a2() == R10);
+    CHECK(nvga_pres_format(R10, all, &f, &bpp) == NVGA_ST_OK && f == NVGA_NVKMS_X2B10G10R10 && bpp == 4);
+    CHECK(nvga_pres_format(R10, 1ull << NVGA_NVKMS_A2B10G10R10, &f, &bpp) == NVGA_ST_OK && f == NVGA_NVKMS_A2B10G10R10);
+    CHECK(nvga_pres_format(R10, 1ull << NVGA_NVKMS_X8R8G8B8, &f, &bpp) == NVGA_ST_UNSUPPORTED);   /* head without 10-bit */
+    CHECK(nvga_pres_format(NVGA_FOURCC_L10R, ~0ull, &f, &bpp) == NVGA_ST_UNSUPPORTED);
+    uint32_t fc[4];
+    CHECK(nvga_pres_fourccs((1ull << NVGA_NVKMS_X8R8G8B8) | (1ull << NVGA_NVKMS_X2B10G10R10) | (1ull << NVGA_NVKMS_RF16GF16BF16AF16), fc, 4) == 3
+          && fc[0] == NVGA_FOURCC_BGRA && fc[1] == NVGA_FOURCC_RGHA && fc[2] == R10);
+    struct nvga_pres_head hd10 = { 0, 1920, 1080, 256, 1ull << NVGA_NVKMS_X2B10G10R10 };
+    struct nvga_plane_desc d10 = { 1920, 1080, 7680, R10, 7680ull * 1080, NVGA_LAYOUT_PITCH, 0 };
+    CHECK(nvga_pres_scanout_plane(&d10, &hd10, &f) == 1 && f == NVGA_NVKMS_X2B10G10R10);
+    d10.bytes_per_row = 7000; CHECK(nvga_pres_scanout_plane(&d10, &hd10, &f) == 0);   /* < width x 4 */
+    /* RGBA16F: 8 bytes a pixel, a pitch of the head's alignment */
+    struct nvga_pres_head hdh = { 0, 1920, 1080, 256, 1ull << NVGA_NVKMS_RF16GF16BF16AF16 };
+    struct nvga_plane_desc dh = { 1920, 1080, 15360, NVGA_FOURCC_RGHA, 15360ull * 1080, NVGA_LAYOUT_PITCH, 0 };
+    CHECK(nvga_pres_scanout_plane(&dh, &hdh, &f) == 1 && f == NVGA_NVKMS_RF16GF16BF16AF16);
+    dh.bytes_per_row = 7680; CHECK(nvga_pres_scanout_plane(&dh, &hdh, &f) == 0);       /* a BGRA pitch */
+    CHECK(nvga_pres_set_rgb10a2(0) == NVGA_ST_OK && nvga_pres_format(R10, ~0ull, &f, &bpp) == NVGA_ST_UNSUPPORTED);
 
     const struct nvga_pres_head hd = { 0, 1920, 1080, 256, all };
     struct nvga_plane_desc d = D1080;
