@@ -133,6 +133,7 @@ static struct {
     uint32_t next_block, next_hold;
     uint32_t refresh_status;     /* what a refresh answers (a test sets a refusal) */
     unsigned closed_fds, logs;
+    uint64_t last_grant;         /* the bytes the last grant asked for */
     pthread_mutex_t mu;
 } K = { .hold_limit = 8, .mu = PTHREAD_MUTEX_INITIALIZER };
 
@@ -154,7 +155,8 @@ static int k_vram_fd(void *ctx, uint32_t s, uint32_t p, uint64_t bytes, uint64_t
     pthread_mutex_lock(&K.mu);
     struct plane_k *x = find(s, p);
     int e = 0;
-    if (!x || !bytes || alloc < bytes) e = 2;   /* ENOENT: the runtime cannot name it */
+    K.last_grant = bytes;
+    if (!x || !bytes || bytes < alloc || bytes % 65536) e = 2;   /* the grant covers the image, in 64 KiB */
     else {
         VkDevice dev = nvg_device_vk(K.d);
         if (!x->memory) {
@@ -185,6 +187,7 @@ static int k_state(void *ctx, struct nvga_surf_state *r)
     else {
         r->status = NVGA_ST_OK; r->block = x->block; r->grants = x->granted;
         r->holds_open = 0; for (unsigned i = 0; i < 8; i++) if (x->holds[i]) r->holds_open++;
+        r->bytes = x->size;
         r->ready = r->holds_open == 0; r->valid = x->valid_vram ? NVGA_VALID_VRAM : (NVGA_VALID_VRAM | NVGA_VALID_SYS);
     }
     note(EV_STATE, r->surface, r->plane, r->status);
@@ -383,6 +386,7 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     int r = nvg_present_texture_create(d, &t64, &s7, &a, why, sizeof why);
     if (r) fprintf(stderr, "  create: %s\n", why);
     CHECK(r == 0 && a && a->tex && a->memory && a->surface == 7 && a->block == find(7, 0)->block && a->bytes == 256u * 32);
+    CHECK(K.last_grant == 65536);   /* the image's size (8192) rounded to 64 KiB, asked of NVGA */
     r = nvg_present_texture_create(d, &t64, &s8, &b, why, sizeof why);
     CHECK(r == 0 && b);
     if (!a || !b) return;

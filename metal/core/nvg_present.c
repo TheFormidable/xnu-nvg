@@ -291,23 +291,29 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
     uint64_t alloc = 0; uint32_t type = 0;
     if (nvg_present_import_shape(d, desc, p->bytes_per_row, &alloc, &type, why, why_len)) return -1;
     const uint64_t bytes = (uint64_t)p->bytes_per_row * p->height;
-    /* NVGA grants the plane's bytes rounded up to 64 KiB (NVGA_GRANT_ALIGN), no less: an image that needs more would be
-     * mapped past the plane's video memory by the import, so it is refused before anything reaches the kernel */
-    const uint64_t granted = (bytes + NVG_PRESENT_GRANT_ALIGN - 1) / NVG_PRESENT_GRANT_ALIGN * NVG_PRESENT_GRANT_ALIGN;
-    if (alloc > granted) {
-        pthread_mutex_lock(&pd->mu); pd->st.import_refused++; pthread_mutex_unlock(&pd->mu);
-        nvg_say(why, why_len, "IOSurface %u plane %u: the driver's LINEAR image needs alloc %llu vs granted %llu (%u bytes a row x %u "
-                "rows, rounded to 64 KiB)", p->surface, p->plane, (unsigned long long)alloc, (unsigned long long)granted,
-                p->bytes_per_row, p->height);
-        return -1;
+    /* The driver's LINEAR image may need more than the plane's bytes: its height is padded (a 1920x1080 BGRA8 image
+     * takes 7680 x 1152 bytes on the RTX 5050, 15th K1). Vulkan binds an image only to memory of its full size, so the
+     * grant asks NVGA for that much, rounded to 64 KiB; the IOSurface's visible size does not change. A plane whose
+     * video memory an earlier grant already made smaller cannot grow: refused here, before anything else. */
+    const uint64_t need = ((alloc > bytes ? alloc : bytes) + NVG_PRESENT_GRANT_ALIGN - 1) / NVG_PRESENT_GRANT_ALIGN * NVG_PRESENT_GRANT_ALIGN;
+    {
+        struct nvga_surf_state s0 = { .surface = p->surface, .plane = p->plane, .status = UINT32_MAX };
+        if (!k.surf_state(k.ctx, &s0) && s0.status == NVGA_ST_OK && s0.bytes && s0.bytes < alloc) {
+            pthread_mutex_lock(&pd->mu); pd->st.import_refused++; pthread_mutex_unlock(&pd->mu);
+            nvg_say(why, why_len, "IOSurface %u plane %u: the driver's LINEAR image needs alloc %llu vs granted %llu (the plane's video "
+                    "memory was made at that size by an earlier grant; %u bytes a row x %u rows)", p->surface, p->plane,
+                    (unsigned long long)alloc, (unsigned long long)s0.bytes, p->bytes_per_row, p->height);
+            return -1;
+        }
     }
+    const uint64_t granted = need;
     /* the seed before the grant: a CPU write that races with it is granted again at the next commit */
     uint32_t seed = 0;
     if (!p->owner) { nvg_say(why, why_len, "IOSurface %u plane %u: no surface to read its seed from", p->surface, p->plane); return -1; }
     const int se0 = k.seed(k.ctx, p->owner, &seed);
     if (se0) { nvg_say(why, why_len, "IOSurface %u plane %u: its seed cannot be read (errno %d)", p->surface, p->plane, se0); return -1; }
     int fd = -1;
-    int e = k.vram_fd(k.ctx, p->surface, p->plane, bytes, alloc, type, &fd);
+    int e = k.vram_fd(k.ctx, p->surface, p->plane, need, alloc, type, &fd);
     if (e || fd < 0) {
         pthread_mutex_lock(&pd->mu); pd->st.import_refused++; pthread_mutex_unlock(&pd->mu);
         nvg_say(why, why_len, "IOSurface %u plane %u: no descriptor for its video memory (errno %d)", p->surface, p->plane, e);
@@ -321,8 +327,9 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
         struct nvga_surf_state s = { .surface = p->surface, .plane = p->plane };
         const int se = k.surf_state(k.ctx, &s);
         pthread_mutex_lock(&pd->mu); pd->st.import_refused++; if (!se && s.status) pd->st.last_status = s.status; pthread_mutex_unlock(&pd->mu);
-        nvg_say(why, why_len, "IOSurface %u plane %u: the driver refused the import of its video memory (%d; NVGA status 0x%x)",
-                p->surface, p->plane, r, se ? 0u : s.status);
+        nvg_say(why, why_len, "IOSurface %u plane %u: the driver refused the import of its video memory (%d; NVGA status 0x%x; alloc "
+                "%llu vs granted %llu, asked %llu)", p->surface, p->plane, r, se ? 0u : s.status, (unsigned long long)alloc,
+                (unsigned long long)(se ? 0 : s.bytes), (unsigned long long)need);
         return r;
     }
     struct nvg_texture *t = NULL;
