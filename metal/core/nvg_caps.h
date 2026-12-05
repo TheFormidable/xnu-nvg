@@ -3,7 +3,8 @@
  *   - the claim table metal/caps/nvgmetal-caps.json (nvg_caps_claims.h, written by gen_claims.py): a claim is ON only
  *     after its test passed with NVGMetal on the RTX and the table names that run; PENDING and OFF answer NO;
  *   - the driver gate here, on nvg_device_caps: what the VkDevice that NVGMetal created really has.
- * A claim also needs the claims it lists in 'needs' (Mac2 needs Common3 and BC...). Apple GPU families are never
+ * A claim also needs the claims it lists in 'needs' (Mac2 needs Common3 and BC, Common3 needs indirect command buffers
+ * encoded by the CPU and by the GPU: ICB and ICB_GPU). Apple GPU families are never
  * claimed, ASTC is absent from the GPU and answers NO whatever the table says, Metal3 answers NO while nvg_device does
  * not enable VK_EXT_mesh_shader. Limits (maxBufferLength) are not claims: they are the driver's numbers.
  *
