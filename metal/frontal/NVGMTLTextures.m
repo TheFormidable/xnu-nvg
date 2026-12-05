@@ -9,6 +9,7 @@
 #import "NVGMTLTextures.h"
 #import <objc/runtime.h>
 #include "air2nvvm_api.h"
+#include "nvg_texture_fmt.h"
 #if defined(__has_include)
 #if __has_include("NVGMTLRender.h")
 #import "NVGMTLRender.h"
@@ -84,6 +85,7 @@ static MTLResourceOptions options_of(MTLStorageMode s, MTLCPUCacheMode c, MTLHaz
     id<MTLTexture> _parent;          /* a view: the texture it was made from (kept alive) */
     NSUInteger _parentLevel, _parentSlice;
     id<MTLBuffer> _buffer;           /* a texture over a buffer: the buffer (kept alive) */
+    id _owner;                       /* newTextureWithBytesNoCopy: the import of the app's pages (kept alive, not shown) */
     NSUInteger _bufferOffset, _bufferBPR;
     id<MTLHeap> _heap;               /* a heap's texture */
     NSUInteger _heapOffset;
@@ -98,6 +100,7 @@ static MTLResourceOptions options_of(MTLStorageMode s, MTLCPUCacheMode c, MTLHaz
 - (void)nvgSetParent:(id<MTLTexture>)p level:(NSUInteger)l slice:(NSUInteger)s { _parent = p; _parentLevel = l; _parentSlice = s; }
 - (void)nvgSetBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o bytesPerRow:(NSUInteger)bpr { _buffer = b; _bufferOffset = o; _bufferBPR = bpr; }
 - (void)nvgSetHeap:(id<MTLHeap>)h offset:(NSUInteger)o { _heap = h; _heapOffset = o; }
+- (void)nvgSetOwner:(id)owner { _owner = owner; }
 - (void)destroyCore { if (_t) nvg_texture_destroy(_device.core, _t); _t = NULL; }
 - (void)dealloc { [self destroyCore]; }
 - (struct nvg_texture *)core { return _t; }
@@ -405,7 +408,58 @@ static BOOL package_ready(NVGMTLDevice *device)
     return NO;
 }
 
+static id<MTLTexture> texture_on_buffer(id<MTLBuffer> buffer, struct nvg_buffer *core, MTLTextureDescriptor *d, NSUInteger offset,
+                                        NSUInteger bpr, VkExternalMemoryHandleTypeFlags handle_types, uint32_t flags, BOOL hidden,
+                                        const char *what);
+
 @implementation NVGMTLDevice (Textures)
+/* MTLDevice SPI that CoreAnimation calls (MetalContext::update_texture): a texture straight over the app's pages, rows
+ * packed tight (blocks for a compressed format), one level. The pages are imported like newBufferWithBytesNoCopy
+ * (VK_EXT_external_memory_host: page-aligned pointer and length) and the linear image is placed on them; nothing is
+ * copied. The deallocator runs once the texture is gone and the GPU is done with it, and never when this returns nil. */
+- (id<MTLTexture>)newTextureWithBytesNoCopy:(void *)bytes length:(NSUInteger)length descriptor:(MTLTextureDescriptor *)d
+                                deallocator:(void (^)(void *, NSUInteger))deallocator
+{
+    struct nvg_texture_desc td;
+    NSError *e = nil;
+    if (!package_ready(self) || !NVGMTLTextureDesc(d, &td, &e)) {
+        NVGMTLLog("newTextureWithBytesNoCopy: %s", e ? e.localizedDescription.UTF8String : "the textures package is not ready");
+        return nil;
+    }
+    struct nvg_texfmt f;
+    if (nvg_texfmt_get(td.pixel_format, &f) || !f.vk || !f.block_w || !f.block_h) {
+        NVGMTLLog("newTextureWithBytesNoCopy: pixel format %lu has no Vulkan format", (unsigned long)d.pixelFormat);
+        return nil;
+    }
+    if (d.textureType != MTLTextureType2D || d.mipmapLevelCount > 1 || d.arrayLength > 1 || d.sampleCount > 1) {
+        NVGMTLLog("newTextureWithBytesNoCopy: a texture over the app's bytes is 2D, one level, one slice, one sample "
+                  "(type %lu, %lu levels)", (unsigned long)d.textureType, (unsigned long)d.mipmapLevelCount);
+        return nil;
+    }
+    NSUInteger bpr = (d.width + f.block_w - 1) / f.block_w * f.bytes_per_block, rows = (d.height + f.block_h - 1) / f.block_h;
+    if (length < bpr * rows) {
+        NVGMTLLog("newTextureWithBytesNoCopy: %lu bytes hold less than %lu rows of %lu bytes", (unsigned long)length,
+                  (unsigned long)rows, (unsigned long)bpr);
+        return nil;
+    }
+    MTLStorageMode sm = d.storageMode;
+    if (sm != MTLStorageModeShared && sm != MTLStorageModeManaged) {
+        NVGMTLLog("newTextureWithBytesNoCopy: storage mode %lu refused (the app's pages are shared memory)", (unsigned long)sm);
+        return nil;
+    }
+    /* the app's deallocator only for a texture that exists: the import below runs its block when it goes */
+    __block BOOL made = NO;
+    void (^dl)(void *, NSUInteger) = deallocator ? ^(void *p, NSUInteger n) { if (made) deallocator(p, n); } : nil;
+    MTLResourceOptions opt = (MTLResourceOptions)sm << MTLResourceStorageModeShift | (MTLResourceOptions)d.cpuCacheMode << MTLResourceCPUCacheModeShift;
+    id<MTLBuffer> b = [self newBufferWithBytesNoCopy:bytes length:length options:opt deallocator:dl];   /* logs its refusal */
+    if (!b) return nil;
+    /* the import answers -core like NVGMTLBuffer (an nvg_buffer over the imported pages) */
+    struct nvg_buffer *core = [(NVGMTLBuffer *)b core];
+    id<MTLTexture> t = texture_on_buffer(b, core, d, 0, bpr, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT,
+                                         (uint32_t)NVG_TEX_USAGE_LINEAR_BLOCKS, YES, "newTextureWithBytesNoCopy");
+    made = t != nil;
+    return t;
+}
 - (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d
 {
     struct nvg_texture_desc td;
@@ -496,27 +550,39 @@ static struct nvg_heap_info heap_info(MTLHeapDescriptor *d)
 @end
 
 /* ---- textures over a buffer ----------------------------------------------------------------------------------------- */
-id<MTLTexture> NVGMTLTextureOnBuffer(id<MTLBuffer> buffer, struct nvg_buffer *core, MTLTextureDescriptor *d, NSUInteger offset,
-                                     NSUInteger bpr, VkExternalMemoryHandleTypeFlags handle_types)
+/* a linear texture over a buffer's memory; flags: usage bits of nvg-core's own (NVG_TEX_USAGE_LINEAR_BLOCKS); hidden: the buffer is kept but not the texture's
+ * -buffer (newTextureWithBytesNoCopy's import) */
+static id<MTLTexture> texture_on_buffer(id<MTLBuffer> buffer, struct nvg_buffer *core, MTLTextureDescriptor *d, NSUInteger offset,
+                                        NSUInteger bpr, VkExternalMemoryHandleTypeFlags handle_types, uint32_t flags, BOOL hidden,
+                                        const char *what)
 {
     NVGMTLDevice *device = (NVGMTLDevice *)buffer.device;
     struct nvg_texture_desc td;
     NSError *e = nil;
     if (!package_ready(device) || !NVGMTLTextureDesc(d, &td, &e)) return nil;
+    td.usage |= flags;
     if (d.storageMode != buffer.storageMode) {
-        NVGMTLLog("a buffer's texture takes the buffer's storage mode (%lu, not %lu)", (unsigned long)buffer.storageMode, (unsigned long)d.storageMode);
+        NVGMTLLog("%s: a buffer's texture takes the buffer's storage mode (%lu, not %lu)", what, (unsigned long)buffer.storageMode,
+                  (unsigned long)d.storageMode);
         return nil;
     }
     struct nvg_texture *t = NULL;
     char why[256];
     if (nvg_texture_create_on_buffer_ex(device.core, &td, core, offset, bpr, handle_types, &t, why, sizeof why)) {
-        NVGMTLLog("newTextureWithDescriptor:offset:%lu bytesPerRow:%lu refused: %s", (unsigned long)offset, (unsigned long)bpr, why);
+        NVGMTLLog("%s (format %lu, %lux%lu, offset %lu, bytesPerRow %lu) refused: %s", what, (unsigned long)d.pixelFormat,
+                  (unsigned long)d.width, (unsigned long)d.height, (unsigned long)offset, (unsigned long)bpr, why);
         return nil;
     }
     if (buffer.contents) nvg_texture_set_cpu(t, (uint8_t *)buffer.contents + offset);   /* replace / getBytes copy directly */
     NVGMTLTexture *r = [[NVGMTLTexture alloc] initWithDevice:device texture:t descriptor:d];
-    [r nvgSetBuffer:buffer offset:offset bytesPerRow:bpr];   /* keeps the buffer (and its memory) alive */
+    if (hidden) [r nvgSetOwner:buffer];   /* keeps the buffer (and its memory) alive */
+    else [r nvgSetBuffer:buffer offset:offset bytesPerRow:bpr];
     return r;
+}
+id<MTLTexture> NVGMTLTextureOnBuffer(id<MTLBuffer> buffer, struct nvg_buffer *core, MTLTextureDescriptor *d, NSUInteger offset,
+                                     NSUInteger bpr, VkExternalMemoryHandleTypeFlags handle_types)
+{
+    return texture_on_buffer(buffer, core, d, offset, bpr, handle_types, 0, NO, "newTextureWithDescriptor:offset:bytesPerRow:");
 }
 
 @implementation NVGMTLBuffer (Textures)

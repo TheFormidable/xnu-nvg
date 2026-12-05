@@ -426,6 +426,65 @@ static void linear_nocopy(struct nvg_device *d, struct nvg_cq *q)
     nvg_buffer_destroy(d, src);
     nvg_args_nocopy_destroy(d, b, nc, free, mem);
 }
+
+/* newTextureWithBytesNoCopy: a texture straight over the app's pages, rows packed tight; BGRA8, and BC1 (blocks) when
+ * the driver samples linear BC1; the app's memory goes back only after the texture and the import are released */
+static int nocopy_done;
+static void nocopy_free(void *p) { nocopy_done++; free(p); }
+static void bytes_nocopy(struct nvg_device *d, struct nvg_cq *q)
+{
+    char why[256];
+    const struct nvg_device_caps *caps = nvg_device_caps(d);
+    if (!caps->external_memory_host) { printf("test_textures: bytes no-copy skipped (no external_memory_host)\n"); return; }
+    size_t pal = (size_t)caps->host_pointer_alignment;
+    /* earlier sections' memory comes back here (same syncval note as at the end of each case below) */
+    ((PFN_vkDeviceWaitIdle)nvg_device_gdpa(d)(nvg_device_vk(d), "vkDeviceWaitIdle"))(nvg_device_vk(d));
+    static const struct { uint32_t fmt, w, h, row, rows; const char *name; } cs[] = {
+        { BGRA8, 64, 16, 256, 16, "BGRA8" }, { BC1, 64, 64, 128, 16, "BC1" } };
+    for (size_t i = 0; i < sizeof cs / sizeof *cs; i++) {
+        size_t len = ((size_t)cs[i].row * cs[i].rows + pal - 1) / pal * pal;
+        uint8_t *mem = aligned_alloc(pal, len);
+        CHECK(mem != NULL);
+        if (!mem) return;
+        for (size_t k = 0; k < len; k++) mem[k] = (uint8_t)(k * 29u + i);
+        struct nvg_buffer *b = NULL, *out = NULL;
+        struct nvg_nocopy *nc = NULL;
+        CHECK(nvg_args_buffer_nocopy(d, mem, len, &b, &nc, why, sizeof why) == 0 && b);
+        CHECK(nvg_buffer_create(d, (uint64_t)cs[i].row * cs[i].rows, NVG_STORAGE_SHARED, &out) == 0 && out);
+        if (!b || !out) { free(mem); return; }
+        struct nvg_texture *t = NULL;
+        struct nvg_texture_desc ld = desc2(NVG_TEX_2D, cs[i].fmt, cs[i].w, cs[i].h, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_SHARED);
+        if (cs[i].fmt == BC1)   /* without the flag a linear BC texture is refused (Metal's buffer textures) */
+            CHECK(nvg_texture_create_on_buffer_ex(d, &ld, b, 0, cs[i].row, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, &t,
+                                                  why, sizeof why) == -1 && strstr(why, "uncompressed"));
+        ld.usage |= (uint32_t)NVG_TEX_USAGE_LINEAR_BLOCKS;
+        int r = nvg_texture_create_on_buffer_ex(d, &ld, b, 0, cs[i].row, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, &t,
+                                                why, sizeof why);
+        if (r) {
+            printf("test_textures: bytes no-copy %s refused here: %s\n", cs[i].name, why);
+            CHECK(cs[i].fmt == BC1 && strstr(why, "linear"));   /* only a linear BC1 the driver cannot sample may be refused */
+        } else {
+            /* read by the GPU (a copy to a buffer) and by the CPU (straight from the pages) */
+            uint32_t o0[3] = { 0, 0, 0 }, sz[3] = { cs[i].w, cs[i].h, 1 };
+            struct nvg_cmd *c = nvg_cmd_create(d, q);
+            nvg_blit_texture_to_buffer(c, t, 0, 0, o0, sz, out, 0, cs[i].row, 0);
+            if (run(c)) CHECK(!memcmp(out->contents, mem, (size_t)cs[i].row * cs[i].rows));
+            uint8_t *cpu = malloc((size_t)cs[i].row * cs[i].rows);
+            CHECK(nvg_texture_read(d, t, 0, 0, o0, sz, cpu, cs[i].row, 0, why, sizeof why) == 0);
+            CHECK(!memcmp(cpu, mem, (size_t)cs[i].row * cs[i].rows));
+            free(cpu);
+            nvg_texture_destroy(d, t);
+        }
+        nvg_buffer_destroy(d, out);
+        /* the next case gets this one's memory back; the CI's syncval (1.3.275) does not follow host waits on a
+         * timeline, so it would see the reuse as a hazard: wait for idle here (as test_device does) */
+        ((PFN_vkDeviceWaitIdle)nvg_device_gdpa(d)(nvg_device_vk(d), "vkDeviceWaitIdle"))(nvg_device_vk(d));
+        int before = nocopy_done;
+        nvg_args_nocopy_destroy(d, b, nc, nocopy_free, mem);
+        nvg_device_collect(d);
+        CHECK(nocopy_done == before + 1);   /* the app gets its pages back once both are released */
+    }
+}
 #endif
 
 static void samplers(struct nvg_device *d)
@@ -982,7 +1041,7 @@ int main(int argc, char **argv)
             { "refusals", refusals_q }, { "types", types_q }, { "optional", optional }, { "blits", blits }, { "views", views },
             { "linear", linear },
 #ifdef TEST_WITH_ARGS
-            { "linear_nocopy", linear_nocopy },
+            { "linear_nocopy", linear_nocopy }, { "bytes_nocopy", bytes_nocopy },
 #endif
             { "samplers", samplers_q }, { "heaps", heaps }, { "compute", compute },
             { "constexpr", constexpr_samplers }, { "ws", ws } };
