@@ -170,6 +170,41 @@ uint32_t nvga_rm_sem_wait(struct nvga_rm *rm, uint32_t sem_ref, uint64_t value, 
  * NV_ERR_INVALID_ARGUMENT for a sem_ref that is not live. Under the same serialisation as the backend's sem_ref. */
 uint32_t nvga_rm_sem_retain(struct nvga_rm *rm, uint32_t sem_ref);
 void     nvga_rm_sem_unref(struct nvga_rm *rm, uint32_t sem_ref);
+/* ---- P5 (rm/nvga_vamap.c, docs/NVGA-A4-superficies.md §12): the family's GPU addresses in NVGA's RM VA space ----
+ * The family's task ranges are NVGA_VA_WINDOWS windows of NVGA_VA_WINDOW bytes from NVGA_VA_BASE (nvga_gate.cpp
+ * new_task). A window is reserved (NV50_MEMORY_VIRTUAL at its fixed address) on its first map; a map is the memory at
+ * the family's address with DMA_OFFSET_FIXED and 4 KiB pages, checked. Under the family's lock. */
+#define NVGA_VA_BASE     (1ull << 45)
+#define NVGA_VA_WINDOW   (1ull << 40)
+#define NVGA_VA_WINDOWS  32u
+struct nvga_vamap_stats {
+    uint64_t windows, window_failed, maps, map_failed, unmaps, unmap_failed, refused, bytes;
+};
+struct nvga_vamap {
+    uint32_t open;
+    uint32_t h_window[NVGA_VA_WINDOWS];
+    uint32_t window_status[NVGA_VA_WINDOWS];   /* the RM's refusal of a window, kept: not asked again           */
+    struct nvga_vamap_stats st;
+};
+void     nvga_vamap_open(struct nvga_vamap *v);
+/* h_memory (NVGA's RM memory, e.g. a plane's video memory) at [va, va + bytes): 0, NV_ERR_INVALID_ARGUMENT (not
+ * 4 KiB aligned, outside the windows, across two), NV_ERR_INVALID_ADDRESS (the RM put it elsewhere: undone), or the
+ * RM's status. */
+uint32_t nvga_vamap_map(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t h_memory, uint64_t va, uint64_t bytes);
+/* Undo a map. After nvga_vamap_close, nothing (the windows' free took the mappings along). */
+void     nvga_vamap_unmap(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t h_memory, uint64_t va);
+/* Free the windows (and every mapping in them), before the RM client closes. */
+void     nvga_vamap_close(struct nvga_rm *rm, struct nvga_vamap *v);
+#ifdef __cplusplus
+#define NVGA_VA_ASSERT static_assert
+#else
+#define NVGA_VA_ASSERT _Static_assert
+#endif
+/* The windows end at 2^46 (64 TiB): below 2^47, inside the GMMU's 49-bit VA of the GPUs NVGRM drives; a window the RM
+ * cannot reserve there is refused and counted (nvga_vamap_stats.window_failed), never assumed. */
+NVGA_VA_ASSERT(NVGA_VA_BASE + NVGA_VA_WINDOWS * NVGA_VA_WINDOW <= (1ull << 47), "NVGA's windows end below 2^47");
+NVGA_VA_ASSERT(NVGA_VA_BASE >= NVGA_VA_WINDOWS * NVGA_VA_WINDOW, "NVGA's windows start above 32 TiB, clear of low VA");
+
 /* Self-test of the callback path without the GPU: a waiter on NVGA's own timeline surface, index 1, then
  * NV_SEMAPHORE_SURFACE_CTRL_CMD_SET_VALUE from the CPU. 0 when the callback ran; *ns is the time it took. */
 uint32_t nvga_ce_test_callback(struct nvga_rm *rm, uint64_t *ns);
