@@ -340,7 +340,7 @@ en la auxKC (sudo de Isaac, por el coordinador), arranque K1 con `nvga=1 nvgacce
 cpulock, ce (40 y 256 MiB) y flip, por ese orden y cada uno en su propio proceso (el mismo binario relanzado con su
 subcomando), y da un veredicto por etapa: PASS (salida 0), FAIL (salida distinta de 0), SKIP (necesita sudo, o una etapa
 anterior paró la prueba), TIMEOUT (60 s sin salida o 300 s en total: SIGINT y, 5 s después, SIGKILL) o CRASH (señal).
-Tras cada etapa lee el log unificado buscando líneas `Xid` desde que empezó y el pid de WindowServer: un Xid nuevo, un
+Tras cada etapa lee el log unificado buscando líneas `NVRM: Xid` desde que empezó (sin contar el registro que `log` hace de su propia consulta) y el pid de WindowServer (por la información BSD corta, legible sin root): un Xid nuevo, un
 WindowServer caído o reiniciado, un TIMEOUT o un CRASH paran la prueba y todo lo que queda sale SKIP. Un FAIL normal no
 la para. Salida: 0 si todo PASS, 1 si algo falló o se paró, 3 si no falló nada pero algo se saltó (sin sudo), 2 uso.
 Opciones: `--only`, `--skip`, `--ce 40,256`, `--frames 240`, `--idle 60`, `--max 300` y `--log DIR` (cada etapa en

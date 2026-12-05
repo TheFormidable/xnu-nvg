@@ -17,8 +17,8 @@
  *            SIGKILL 5 s later. A process that does not go after SIGKILL is stuck in the kernel: reported, and the run
  *            ends there without waiting for it.
  *   CRASH    it ended by a signal (a BAR1 read that faulted, an abort).
- * Stop conditions: after every stage the run reads the unified log for "Xid" lines since it began, and WindowServer's
- * pid. A new Xid, a WindowServer that is gone or restarted, a TIMEOUT or a CRASH stops the run: every later stage is
+ * Stop conditions: after every stage the run reads the unified log for "NVRM: Xid" lines since it began (not log's own
+ * record of the query), and WindowServer's pid (from the short BSD info, readable without root). A new Xid, a WindowServer that is gone or restarted, a TIMEOUT or a CRASH stops the run: every later stage is
  * SKIP. A plain FAIL does not stop it (the next stage's checks are independent).
  * Exit status: 0 every selected stage PASS; 1 any FAIL, TIMEOUT, CRASH or stop; 3 no failure but some stage skipped
  * (for example, without sudo); 2 usage. With --log DIR each stage's whole output also goes to DIR/<n>-<stage>.txt and
@@ -79,8 +79,11 @@ static int all_ws_pid(void)
     n = proc_listallpids(pids, (int) (((size_t) n + 64) * sizeof *pids));
     int found = 0;
     for (int i = 0; i < n && !found; i++) {
-        char name[2 * MAXCOMLEN + 1];
-        if (proc_name(pids[i], name, sizeof name) > 0 && !strcmp(name, "WindowServer"))
+        /* proc_name() answers EPERM for another user's process without root (WindowServer is _windowserver's);
+         * the short BSD info is readable by anyone and carries the command name */
+        struct proc_bsdshortinfo bi;
+        if (pids[i] > 0 && proc_pidinfo(pids[i], PROC_PIDT_SHORTBSDINFO, 0, &bi, sizeof bi) == (int) sizeof bi &&
+            !strncmp(bi.pbsi_comm, "WindowServer", sizeof bi.pbsi_comm))
             found = pids[i];
     }
     free(pids);
@@ -95,8 +98,10 @@ static int all_xid_count(time_t since)
     struct tm tm;
     localtime_r(&since, &tm);
     strftime(start, sizeof start, "%Y-%m-%d %H:%M:%S", &tm);
+    /* "NVRM: Xid" is how the RM starts the line. /usr/bin/log logs its own invocation (args and all), so a looser
+     * predicate counts every earlier `log show` as an Xid: its own lines are left out by process and by text. */
     char *args[] = { "log", "show", "--style", "compact", "--start", start, "--predicate",
-                     "eventMessage CONTAINS \"Xid\"", NULL };
+                     "eventMessage CONTAINS \"NVRM: Xid\" AND process != \"log\"", NULL };
     int fd[2];
     if (pipe(fd))
         return -1;
@@ -117,7 +122,7 @@ static int all_xid_count(time_t since)
     int count = 0;
     char line[2048];
     while (f && fgets(line, sizeof line, f))
-        if (strstr(line, "Xid") && !strstr(line, "Filtering the log data"))
+        if (strstr(line, "NVRM: Xid") && !strstr(line, "Filtering the log data") && !strstr(line, "eventMessage CONTAINS"))
             count++;
     if (f)
         fclose(f);
