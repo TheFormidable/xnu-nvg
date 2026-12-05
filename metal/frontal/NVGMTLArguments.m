@@ -205,8 +205,8 @@ static void run_deallocator(void *x)
 - (void)setRenderPipelineStates:(const id<MTLRenderPipelineState> __unsafe_unretained *)p withRange:(NSRange)r { (void)p; (void)r; log_once("pipeline states in argument buffers are not supported", nil); }
 - (void)setComputePipelineState:(id<MTLComputePipelineState>)p atIndex:(NSUInteger)i { (void)p; (void)i; log_once("pipeline states in argument buffers are not supported", nil); }
 - (void)setComputePipelineStates:(const id<MTLComputePipelineState> __unsafe_unretained *)p withRange:(NSRange)r { (void)p; (void)r; log_once("pipeline states in argument buffers are not supported", nil); }
-- (void)setIndirectCommandBuffer:(id<MTLIndirectCommandBuffer>)b atIndex:(NSUInteger)i { (void)b; (void)i; log_once("indirect command buffers are not supported", nil); }
-- (void)setIndirectCommandBuffers:(const id<MTLIndirectCommandBuffer> __unsafe_unretained *)b withRange:(NSRange)r { (void)b; (void)r; log_once("indirect command buffers are not supported", nil); }
+- (void)setIndirectCommandBuffer:(id<MTLIndirectCommandBuffer>)b atIndex:(NSUInteger)i { (void)b; (void)i; log_once("an indirect command buffer in an argument buffer (encoding it from the GPU) is not supported", nil); }
+- (void)setIndirectCommandBuffers:(const id<MTLIndirectCommandBuffer> __unsafe_unretained *)b withRange:(NSRange)r { (void)b; (void)r; log_once("an indirect command buffer in an argument buffer (encoding it from the GPU) is not supported", nil); }
 - (void)setAccelerationStructure:(id<MTLAccelerationStructure>)a atIndex:(NSUInteger)i { (void)a; (void)i; log_once("acceleration structures in argument buffers are not supported", nil); }
 - (void)setVisibleFunctionTable:(id<MTLVisibleFunctionTable>)t atIndex:(NSUInteger)i { (void)t; (void)i; log_once("function tables are not supported (no function pointers)", nil); }
 - (void)setVisibleFunctionTables:(const id<MTLVisibleFunctionTable> __unsafe_unretained *)t withRange:(NSRange)r { (void)t; (void)r; log_once("function tables are not supported (no function pointers)", nil); }
@@ -620,13 +620,6 @@ uint64_t NVGMTLArgsRenderStages(MTLRenderStages s)
     return [[NVGMTLNoCopyBuffer alloc] initWithDevice:self buffer:b import:nc options:options deallocator:deallocator];
 }
 
-- (id<MTLIndirectCommandBuffer>)newIndirectCommandBufferWithDescriptor:(MTLIndirectCommandBufferDescriptor *)d
-                                                       maxCommandCount:(NSUInteger)n options:(MTLResourceOptions)o
-{
-    (void)d; (void)o;
-    NVGMTLLog("newIndirectCommandBufferWithDescriptor (%lu commands): indirect command buffers are not supported", (unsigned long)n);
-    return nil;
-}
 - (id<MTLDynamicLibrary>)newDynamicLibrary:(id<MTLLibrary>)library error:(NSError **)error
 {
     if (error) *error = NVGMTLError(MTLDynamicLibraryErrorUnsupported, @"newDynamicLibrary (%@): dynamic libraries are not supported",
@@ -655,16 +648,7 @@ uint64_t NVGMTLArgsRenderStages(MTLRenderStages s)
     const uint32_t t[3] = { (uint32_t)tg.width, (uint32_t)tg.height, (uint32_t)tg.depth };
     nvg_args_dispatch_indirect(self.core, ((NVGMTLBuffer *)b).core, o, t);
 }
-- (void)executeCommandsInBuffer:(id<MTLIndirectCommandBuffer>)icb withRange:(NSRange)range
-{
-    (void)icb; (void)range;
-    [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"indirect command buffers are not supported")];
-}
-- (void)executeCommandsInBuffer:(id<MTLIndirectCommandBuffer>)icb indirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o
-{
-    (void)icb; (void)b; (void)o;
-    [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"indirect command buffers are not supported")];
-}
+/* executeCommandsInBuffer: NVGMTLIndirect.m */
 - (void)setVisibleFunctionTable:(id<MTLVisibleFunctionTable>)t atBufferIndex:(NSUInteger)i
 {
     (void)t; (void)i;
@@ -706,10 +690,6 @@ static const MTLRenderStages kBothStages = MTLRenderStageVertex | MTLRenderStage
 {
     for (NSUInteger i = 0; i < n; i++) [self useHeap:h[i] stages:stages];
 }
-- (void)executeCommandsInBuffer:(id<MTLIndirectCommandBuffer>)icb withRange:(NSRange)range
-{
-    (void)icb; (void)range;
-    [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"indirect command buffers are not supported")];
-}
+/* executeCommandsInBuffer: NVGMTLIndirect.m */
 @end
 #endif
