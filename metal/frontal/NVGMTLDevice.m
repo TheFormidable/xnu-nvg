@@ -10,6 +10,7 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <IOKit/IOKitLib.h>
+#include <dlfcn.h>
 #include <stdarg.h>
 #include <syslog.h>
 #include <unistd.h>
@@ -85,8 +86,34 @@ static void nvg_noop_init(id self, SEL _cmd)
     NVGMTLLog("%s: not implemented by Metal's base class, nothing to do for this device", sel_getName(_cmd));
 }
 
+/* every NVGMetal class names the selector it lacks before Objective-C aborts the process: the crash reports of
+ * Metal's clients (iconservicesagent, CoreImage, 23rd K1) carry no "-[class selector]" text. The behaviour is
+ * unchanged: the original -doesNotRecognizeSelector: still raises. */
+static IMP nvg_dnrs_super;
+static void nvg_dnrs(id self, SEL _cmd, SEL missing)
+{
+    NVGMTLLog("-[%s %s]: not implemented by NVGMetal (unrecognized selector)", object_getClassName(self), sel_getName(missing));
+    ((void (*)(id, SEL, SEL))nvg_dnrs_super)(self, _cmd, missing);
+}
+static void nvg_name_missing_selectors(void)
+{
+    Dl_info di;
+    if (!dladdr((const void *)nvg_name_missing_selectors, &di) || !di.dli_fname) return;
+    unsigned n = 0;
+    const char **names = objc_copyClassNamesForImage(di.dli_fname, &n);
+    SEL dnrs = @selector(doesNotRecognizeSelector:);
+    nvg_dnrs_super = class_getMethodImplementation([NSObject class], dnrs);
+    for (unsigned i = 0; names && i < n; i++) {
+        Class c = objc_getClass(names[i]);
+        /* only classes whose own -doesNotRecognizeSelector: is NSObject's (Metal's base classes keep theirs) */
+        if (c && class_getMethodImplementation(c, dnrs) == nvg_dnrs_super) class_addMethod(c, dnrs, (IMP)nvg_dnrs, "v@::");
+    }
+    free(names);
+}
+
 + (void)load
 {
+    nvg_name_missing_selectors();
     Protocol *spi = objc_getProtocol("MTLDeviceSPI");
     if (!spi) NVGMTLLog("Metal has no MTLDeviceSPI protocol: MTLCopyAllDevices may refuse NVGMTLDevice");
     else if (!class_conformsToProtocol(self, spi) && !class_addProtocol(self, spi)) NVGMTLLog("cannot add MTLDeviceSPI to NVGMTLDevice");
