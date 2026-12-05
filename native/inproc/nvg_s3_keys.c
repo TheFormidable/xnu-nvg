@@ -232,7 +232,8 @@ static int donate_spv(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComput
     VkPipelineColorBlendStateCreateInfo cb = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, NULL, 0, VK_FALSE, 0, 1, &ba, { 0 } };
     VkGraphicsPipelineCreateInfo gpci = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &fl, 0, 2, stg, &vis, &ia, NULL, &vps, &rs, &ms,
         NULL, &cb, NULL, pl, rp, 0, VK_NULL_HANDLE, -1 };
-    if (gtmpl) { gpci = *gtmpl; gpci.pNext = &fl; gpci.flags = 0; gpci.stageCount = task ? 3 : 2; gpci.pStages = stg; gpci.basePipelineHandle = VK_NULL_HANDLE;
+    if (gtmpl) { fl.pNext = gtmpl->pNext;   /* dynamic rendering: the template's VkPipelineRenderingCreateInfo, kept */
+                 gpci = *gtmpl; gpci.pNext = &fl; gpci.flags = 0; gpci.stageCount = task ? 3 : 2; gpci.pStages = stg; gpci.basePipelineHandle = VK_NULL_HANDLE;
                  gpci.basePipelineIndex = -1; }
     if ((r = f.CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &gpci, NULL, &gp))) { *vk_result = r; st = NVG_S3_KEYS_DRIVER; goto out; }
     if ((st = file_keys(dev, &f, gp, k, &have, vk_result))) goto out;
