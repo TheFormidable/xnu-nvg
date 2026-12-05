@@ -40,7 +40,8 @@
     "core:1.3"
    ],
    "test": "nvgmetal_icb:cpu",
-   "state": "pending",
+   "state": "on",
+   "evidence": "nvgm14-35 (14th K1 boot, 05-dic 03:34Z): nvgmetal_icb from out30 = m3 f2d9e12 + runtime rt-109 on the RTX 5050, NVGMETAL_ICB PASS 39/39 (cpu-render 8/8 with pixel readback, cpu-compute 6/6, cpu-range 7/7, blit-reset-copy-optimize 12/12, cpu-modified-after-encode 3/3, refusals 3/3), rc 0, 0 Xid",
    "reference": "ICB thread, phase 1: replayed at encode through the normal draw/dispatch paths; CPU changes after encoding and before commit fail the command buffer"
   },
   {
