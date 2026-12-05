@@ -17,11 +17,15 @@ struct nvg_frontal {
     struct nvg_s3_compiler *compiler;
     struct nvg_shader *shader;
     struct nvg_s3_ctx *s3;
+    int compute_layout;                /* 1 once nvg_shader has the measured words of the compute layout: until then no
+                                          kernel can reach a buffer, so compute pipelines are refused */
 };
-/* templates, dp_templates: air2nvvm's GLVC templates and the device templates; key_cache: the S3 key cache file or NULL.
- * 0, or -1 with the reason in why; on failure nothing stays open. */
+/* templates, dp_templates: air2nvvm's GLVC templates and the device templates; key_cache: the S3 key cache file or NULL;
+ * compute_layout: a directory with rules.txt and layout.txt (nvg_shader_set_compute_layout: the resolved words of the
+ * compute layout, measured on the GPU), or NULL. Neither file there: the device opens without compute pipelines. Only
+ * one, or one that does not parse: refused. 0, or -1 with the reason in why; on failure nothing stays open. */
 int nvg_frontal_open(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
-                     struct nvg_frontal *out, char *why, size_t why_len);
+                     const char *compute_layout, struct nvg_frontal *out, char *why, size_t why_len);
 void nvg_frontal_close(struct nvg_frontal *f);
 
 /* the runtime alone (nvg_frontal_rt.c, the only file that includes nvg_api.h) */

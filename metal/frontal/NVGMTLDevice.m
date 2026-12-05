@@ -56,11 +56,11 @@ static NSString *key_cache_path(void)
      * builder then crashes); after it, nil is a clean refusal and Metal lists no device */
     self = [super initWithAcceleratorPort:port];
     if (!self) { NVGMTLLog("MTLIOAccelDevice refused accelerator port %u", port); return nil; }
-    NSString *tpl = resource(@"templates"), *dpt = resource(@"dp-templates"), *kc = key_cache_path();
+    NSString *tpl = resource(@"templates"), *dpt = resource(@"dp-templates"), *cl = resource(@"compute-layout"), *kc = key_cache_path();
     if (!tpl || !dpt) { NVGMTLLog("no device: the bundle lacks templates or dp-templates"); return nil; }
     char why[256];
     if (nvg_frontal_open(getprogname(), tpl.fileSystemRepresentation, dpt.fileSystemRepresentation, kc.fileSystemRepresentation,
-                         &_f, why, sizeof why)) {
+                         cl.fileSystemRepresentation, &_f, why, sizeof why)) {
         NVGMTLLog("no device for %s: %s", getprogname(), why);
         return nil;
     }
@@ -70,8 +70,9 @@ static NSString *key_cache_path(void)
     /* Apple's limit tables are filled from featureProfile by -initLimits, which _MTLDevice offers */
     SEL il = sel_registerName("initLimits");
     if ([self respondsToSelector:il]) ((void (*)(id, SEL))objc_msgSend)(self, il);
-    NVGMTLLog("device %s on accelerator port %u for %s: %llu MiB VRAM, keys %s", caps->props.deviceName, port, getprogname(),
-              (unsigned long long)(caps->device_local_bytes >> 20), kc ? kc.UTF8String : "not cached");
+    NVGMTLLog("device %s on accelerator port %u for %s: %llu MiB VRAM, keys %s, compute layout %s", caps->props.deviceName, port,
+              getprogname(), (unsigned long long)(caps->device_local_bytes >> 20), kc ? kc.UTF8String : "not cached",
+              _f.compute_layout ? "measured" : "NOT measured (compute pipelines refused)");
     return self;
 }
 
@@ -80,6 +81,7 @@ static NSString *key_cache_path(void)
 - (struct nvg_device *)core { return _core; }
 - (struct nvg_shader *)shaderCompiler { return _f.shader; }
 - (struct nvg_s3_ctx *)s3 { return _f.s3; }
+- (BOOL)computeLayoutMeasured { return _f.compute_layout != 0; }
 
 /* ---- identity and limits ----------------------------------------------------------------------------------------- */
 - (NSString *)name { return _name; }
