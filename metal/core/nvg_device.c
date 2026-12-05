@@ -177,6 +177,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     /* the heap (set 2) needs descriptor indexing with update after bind on every band it has */
     const char *missing = !f12.timelineSemaphore ? "timelineSemaphore" : !f13.synchronization2 ? "synchronization2"
                         : !f12.bufferDeviceAddress ? "bufferDeviceAddress" : !f2.features.shaderInt64 ? "shaderInt64"
+                        : !f13.dynamicRendering ? "dynamicRendering"
                         : !f12.runtimeDescriptorArray ? "runtimeDescriptorArray"
                         : !f12.descriptorBindingPartiallyBound ? "descriptorBindingPartiallyBound"
                         : !f12.descriptorBindingUpdateUnusedWhilePending ? "descriptorBindingUpdateUnusedWhilePending"
@@ -204,6 +205,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         if (lim) {
             nvg_say(why, why_len, "the heap's %s pass the device's update-after-bind limits", lim); goto fail;
         }
+        d->caps.uab_sampled_images = p12.maxPerStageDescriptorUpdateAfterBindSampledImages;
+        d->caps.uab_storage_images = p12.maxPerStageDescriptorUpdateAfterBindStorageImages;
+        d->caps.uab_samplers = p12.maxPerStageDescriptorUpdateAfterBindSamplers;
+        d->caps.uab_resources = p12.maxPerStageUpdateAfterBindResources;
     }
     d->caps.sampler_anisotropy = f2.features.samplerAnisotropy;
     d->caps.image_cube_array = f2.features.imageCubeArray;
@@ -213,6 +218,14 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->caps.storage_multisample = f2.features.shaderStorageImageMultisample;
     d->caps.mirror_clamp_to_edge = f12.samplerMirrorClampToEdge;
     d->caps.filter_minmax = f12.samplerFilterMinmax;
+    d->caps.independent_blend = f2.features.independentBlend;
+    d->caps.dual_src_blend = f2.features.dualSrcBlend;
+    d->caps.fill_mode_non_solid = f2.features.fillModeNonSolid;
+    d->caps.depth_clamp = f2.features.depthClamp;
+    d->caps.depth_bias_clamp = f2.features.depthBiasClamp;
+    d->caps.alpha_to_one = f2.features.alphaToOne;
+    d->caps.multi_viewport = f2.features.multiViewport;
+    d->caps.draw_indirect_first_instance = f2.features.drawIndirectFirstInstance;
     if (divisor && fdiv.vertexAttributeInstanceRateDivisor) {
         d->caps.vertex_divisor = divisor;
         d->caps.vertex_divisor_zero = fdiv.vertexAttributeInstanceRateZeroDivisor;
@@ -229,13 +242,15 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         if ((qp[i].queueFlags & (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT)) == (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT))
             family = i;
     if (family == UINT32_MAX) { nvg_say(why, why_len, "no graphics and compute queue family"); goto fail; }
+    d->caps.queue_family = family;
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, family, 1, &prio };
     VkPhysicalDeviceVertexAttributeDivisorFeaturesEXT ediv = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ATTRIBUTE_DIVISOR_FEATURES_EXT,
         .vertexAttributeInstanceRateDivisor = VK_TRUE, .vertexAttributeInstanceRateZeroDivisor = fdiv.vertexAttributeInstanceRateZeroDivisor };
     VkPhysicalDeviceVulkan13Features e13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
-                                             .pNext = d->caps.vertex_divisor ? &ediv : NULL, .synchronization2 = VK_TRUE };
+                                             .pNext = d->caps.vertex_divisor ? &ediv : NULL, .synchronization2 = VK_TRUE,
+                                             .dynamicRendering = VK_TRUE };
     VkPhysicalDeviceVulkan12Features e12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13,
                                              .timelineSemaphore = VK_TRUE, .bufferDeviceAddress = VK_TRUE,
                                              .descriptorIndexing = f12.descriptorIndexing,
@@ -261,6 +276,14 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     e2.features.shaderStorageImageReadWithoutFormat = f2.features.shaderStorageImageReadWithoutFormat;
     e2.features.shaderStorageImageWriteWithoutFormat = f2.features.shaderStorageImageWriteWithoutFormat;
     e2.features.shaderStorageImageMultisample = f2.features.shaderStorageImageMultisample;
+    e2.features.independentBlend = f2.features.independentBlend;
+    e2.features.dualSrcBlend = f2.features.dualSrcBlend;
+    e2.features.fillModeNonSolid = f2.features.fillModeNonSolid;
+    e2.features.depthClamp = f2.features.depthClamp;
+    e2.features.depthBiasClamp = f2.features.depthBiasClamp;
+    e2.features.alphaToOne = f2.features.alphaToOne;
+    e2.features.multiViewport = f2.features.multiViewport;
+    e2.features.drawIndirectFirstInstance = f2.features.drawIndirectFirstInstance;
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e2, 0, 1, &qci, 0, NULL, nw, want, NULL };
     if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
     d->gdpa = d->vk.GetDeviceProcAddr;
@@ -832,8 +855,7 @@ static int upload(struct nvg_cmd *c, uint32_t size, uint32_t align, struct chunk
         if (!k) {
             if (!(k = calloc(1, sizeof *k))) return VK_ERROR_OUT_OF_HOST_MEMORY;
             void *map = NULL;
-            VkResult r = make_buffer(d, CHUNK_BYTES, d->type_upload, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
-                                     VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, &k->buffer, &k->al, &map, &k->address);
+            VkResult r = make_buffer(d, CHUNK_BYTES, d->type_upload, BUFFER_USAGE,   /* setVertexBytes, staging copies, indirect */ &k->buffer, &k->al, &map, &k->address);
             if (r) { free(k); return r; }
             k->map = map;
             pthread_mutex_lock(&d->mu);

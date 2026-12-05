@@ -213,7 +213,7 @@ int nvg_dev_defer_fn(struct nvg_device *d, void (*fn)(struct nvg_device *, void 
 void *nvg_dev_ext(struct nvg_device *d, int slot, void *(*make)(struct nvg_device *), void (*destroy)(struct nvg_device *, void *));
 /* a package's per-command-buffer state (no lock: a command buffer is encoded by one thread at a time) */
 void *nvg_cmd_ext(struct nvg_cmd *c, int slot, void *(*make)(struct nvg_cmd *), void (*release)(struct nvg_cmd *, void *));
-/* size bytes of this command buffer's upload memory (host visible, coherent, kept until it completes), aligned to align
+/* size bytes of this command buffer's upload memory (host visible, coherent, kept until it completes; usable as uniform, storage, vertex, index, indirect and transfer source/destination), aligned to align
  * (a power of two up to 256): its CPU address, buffer and offset, and GPU address. 0, or a VkResult. */
 int nvg_cmd_upload(struct nvg_cmd *c, uint32_t size, uint32_t align, void **cpu, VkBuffer *buffer, uint64_t *offset,
                    VkDeviceAddress *address);
