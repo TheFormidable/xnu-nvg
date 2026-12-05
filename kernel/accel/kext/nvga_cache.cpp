@@ -379,7 +379,7 @@ nvga_ret_t NVGAResource::pageoff(IOAccelEvent *ev, bool b, bool *done, unsigned 
     return 0;
 }
 
-// P6 (docs/NVGA-A4-superficies.md §10). lockForCPUAccess calls it (0x14b8b58d) just before pageoffIfNeeded(1, 1),
+// P6 (docs/NVGA-A4-superficies.md §11). lockForCPUAccess calls it (0x14b8b58d) just before pageoffIfNeeded(1, 1),
 // when +0xc bit 6 is clear: a vendor rebuilds there the GPU paging buffer it copies with. NVGA's page-off has no such
 // buffer: it copies on its own copy-engine channel (or BAR1), set up per copy by the RM backend. Nothing to rebuild,
 // for every resource; counted.
@@ -389,7 +389,7 @@ nvga_ret_t NVGAResource::rebuildPagingBuffer()   // slot 58
     return 0;
 }
 
-// P6. The family itself never calls slots 60 and 61 of a resource on 25G342 (§10): they are the vendor's, for its own
+// P6. The family itself never calls slots 60 and 61 of a resource on 25G342 (§11): they are the vendor's, for its own
 // GPU commands. NVGA answers them for the planes it owns: a plane is one face and one level, pitch-linear, so face
 // 0, level 0 starts at 0 in the video memory, at the plane's offset in the IOSurface's memory (the family's system
 // memory of the resource covers the whole IOSurface), with the plane's bytes per row. Any other face or level, or a
@@ -437,12 +437,12 @@ nvga_ret_t NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes(unsigned long lo
         *pitch = bpr;
     if (bytes)
         NVGA_SLOT("NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes");
-    else   // P6, §10: no video memory, so no device cache, so no grant of it (counted, by design)
+    else   // P6, §11: no video memory, so no device cache, so no grant of it (counted, by design)
         NVGA_SLOT("NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes refused (a plane NVGA cannot use)");
     return 0;
 }
 
-// P6, §10: the aperture is the vendor's CPU window on the video memory. IOAccelResource2::lock_vidmem (0x14b887be)
+// P6, §11: the aperture is the vendor's CPU window on the video memory. IOAccelResource2::lock_vidmem (0x14b887be)
 // is its only user: addToAperture, then getApertureMemoryDescriptor(&offset) for a descriptor it maps into the task
 // with the resource's +0xc8 bytes, and removeFromAperture when that fails. NVGA refuses it by design: a CPU reader
 // gets the plane through system memory, paged off by the copy engine (D-A12: CPU reads through BAR1 ran at 9 MiB/s on
@@ -470,7 +470,7 @@ nvga_ret_t NVGAResource::getApertureMemoryDescriptor(unsigned long long *offset)
     return 0;
 }
 
-// P6, §10: a GPU address of the video memory, for the family's GPU page tables (IOAccelMemory::
+// P6, §11: a GPU address of the video memory, for the family's GPU page tables (IOAccelMemory::
 // createMappingInTaskAtAddressLength, IOAccelMemoryMap::getGPUVirtualAddress) and for IOAccelSharedUserClient2::
 // get_resource_offset through getPhysicalOffset (which hands it to the user process). NVGA refuses it by design: the
 // family's GPU address spaces carry no work of NVGA's (NVGAMemoryMap refuses commits, A3m §4), a plane's video memory
@@ -500,7 +500,7 @@ nvga_ret_t NVGAVidMemory::allocPhysical()   // slot 61
 {
     NVGAResource *res = OSDynamicCast(NVGAResource, (OSObject *) nv.res);
     if (!res || *at(res, RES_TYPE) != 0xc0 || (!res->nv.id && !res->nv.surf) || !res->nv.bytes) {
-        // P6, §10: video memory for any other resource of the family (new_resource, data buffers) is refused by
+        // P6, §11: video memory for any other resource of the family (new_resource, data buffers) is refused by
         // design: nothing NVGA runs reads it (the family's channels and page tables carry no GPU work, A3m §4; Metal's
         // memory is NVGMetal's, through the RM). createVidMemory then fails and allocMemory logs it.
         NVGA_SLOT("NVGAVidMemory::allocPhysical refused (not an IOSurface plane: no family GPU work, A3m §4)");

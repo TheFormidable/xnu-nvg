@@ -84,6 +84,33 @@ static void hold_wait_on(struct nvga *g, struct nvga_hold *h)
 
 /* The waiter goes first, also when sem_ref is lent to a flip: the flip's end may drop sem_ref later, but the waiter
  * is the hold's (it wakes the present worker for this hold's value), so it never outlives the hold. */
+static int is_compositor(const struct nvga *g, uint64_t task)
+{
+    for (unsigned k = 0; task && k < NVGA_MAX_COMPOSITORS; k++)
+        if (g->compositors[k] == task) return 1;
+    return 0;
+}
+
+uint32_t nvga_compositor(struct nvga *g, uint64_t task, int on)
+{
+    unsigned k;
+    if (!task) return NVGA_ST_INVALID;
+    for (k = 0; k < NVGA_MAX_COMPOSITORS; k++)
+        if (g->compositors[k] == task) { if (!on) g->compositors[k] = 0; return NVGA_ST_OK; }
+    if (!on) return NVGA_ST_OK;
+    for (k = 0; k < NVGA_MAX_COMPOSITORS; k++)
+        if (!g->compositors[k]) { g->compositors[k] = task; return NVGA_ST_OK; }
+    return NVGA_ST_LIMIT;
+}
+
+/* F4: the plane's writer is the first task that takes it to the GPU. */
+static void first_writer(struct nvga *g, struct nvga_plane *p, uint64_t task)
+{
+    if (p->first_writer) return;
+    p->first_writer = task;
+    p->compositor_owned = (uint32_t) is_compositor(g, task);
+}
+
 static void hold_free(struct nvga *g, struct nvga_hold *h)
 {
     struct nvga_tx *t;
@@ -218,6 +245,7 @@ void nvga_grant(struct nvga *g, uint64_t task, int holds_surface, struct nvga_su
     }
     r->source_client = g->be->client; r->source_memory = p->rm_memory;
     r->size = p->vram_bytes; r->block = p->block; r->status = NVGA_ST_OK;
+    first_writer(g, p, task);
     g->stats.grants++;
     return;
 out:
@@ -246,6 +274,7 @@ void nvga_export(struct nvga *g, uint64_t task, int holds_surface, struct nvga_s
         p->grants[k] = (struct nvga_grant){ .client = 0, .fd = r->fd, .task = task };
     }
     r->size = p->vram_bytes; r->block = p->block; r->status = NVGA_ST_OK;
+    first_writer(g, p, task);
     g->stats.exports++;
     return;
 out:
@@ -277,6 +306,9 @@ void nvga_hold(struct nvga *g, uint64_t task, uint32_t writer, struct nvga_hold_
     if (!grant_of(p, task)) { r->status = NVGA_ST_NOT_OWNER; return; }
     switch (r->op) {
     case NVGA_HOLD_OPEN:
+        if (p->compositor_owned && !is_compositor(g, task)) {
+            g->stats.holds_refused_compositor++; r->status = NVGA_ST_NOT_OWNER; return;
+        }
         for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) {
             if (p->holds[k].id) continue;
             h = &p->holds[k];
@@ -357,6 +389,7 @@ void nvga_state(struct nvga *g, struct nvga_surf_state *s)
 
 void nvga_task_gone(struct nvga *g, uint64_t task)
 {
+    nvga_compositor(g, task, 0);
     for (uint32_t i = 0; i < g->nplanes; i++) {
         struct nvga_plane *p = &g->planes[i];
         if (!p->surface) continue;
