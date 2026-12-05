@@ -130,3 +130,13 @@ nada y la siguiente pieza es la de §7.
 - Kext: todas las unidades compilan contra Kernel.framework de MacOSX11.3; `check_kpi` sin símbolos nuevos fuera de
   KPI (solo los dos conocidos de la nube, `___cxa_atexit` y `___dso_handle`); `kext/host_check.sh` PASS. Marco de
   `ws_blit`: 280 bytes (`-fstack-usage`).
+
+## Ranura 327 de la superficie heredada (0.5.7, 05-dic)
+
+`IOAccelLegacySurface::submit_swap` de 25G342 (0x1586f) llama a la ranura 327, que no tiene nombre en el KDK, cuando
+el recurso de atrás del swap es distinto del recurso del framebuffer. Los argumentos son: el evento de la superficie
+(+0x10e8), el recurso de atrás, el recurso del framebuffer y otros más. La respuesta no se mira, y después la familia
+marca los dos recursos con ese evento. Es la copia del swap en la ruta de scanout. Desde 0.5.7 va al mismo sumidero
+que `submitSwapCopy` (ranura 302): se muestra el primer recurso IOSurface (tipo 0xc0) de los dos y cualquier otra cosa
+se rechaza. nvga-wsurf cuenta `slot327`, `slot327-presented`, `slot327-a-type` y `slot327-b-type`. No está validado
+en la tarjeta.

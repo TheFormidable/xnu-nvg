@@ -244,10 +244,25 @@ nvga_ret_t NVGASurface::getDirtyBufferBitsFromPrivateModeBits(unsigned long long
     return 0;   // no bits
 }
 
-nvga_ret_t NVGASurface::nvga_unnamed_slot327(void *, void *, void *, void *, uint64_t, uint64_t, uint64_t, uint64_t)   // slot 327
+// Slot 327 (unnamed in the 25G342 KDK). IOAccelLegacySurface::submit_swap (0x1586f) calls it when the swap's back
+// resource (+0x11c0 path, r15) differs from the framebuffer's (r12): (this, IOAccelEvent* at this+0x10e8, back
+// resource, front resource, ...), then marks both resources with that event, and ignores the answer. It is the swap
+// copy of the scanout path, so it goes to the same sink as submitSwapCopy (slot 302), which shows the first IOSurface
+// resource of the two and refuses anything else. Not validated on the card: nvga-wsurf counts slot327 and its outcome.
+nvga_ret_t NVGASurface::nvga_unnamed_slot327(void *, void *a, void *b, void *, uint64_t, uint64_t, uint64_t, uint64_t)   // slot 327
 {
-    NVGA_NOT_YET("NVGASurface::nvga_unnamed_slot327");
+    NVGA_SLOT("NVGASurface::nvga_unnamed_slot327 (swap copy to the scanout)");
     bump(&g_wsurf.slot327);
+    IOAccelResource2 *ra = (IOAccelResource2 *) a, *rb = (IOAccelResource2 *) b;
+    put32(&g_wsurf.slot327_a_type1, resource_type1(ra));
+    put32(&g_wsurf.slot327_b_type1, resource_type1(rb));
+    const struct nvga_swap_sink *sink = __atomic_load_n(&g_swap_sink, __ATOMIC_ACQUIRE);
+    if (!ra && !rb)
+        bump(&g_wsurf.swap_no_resource);
+    else if (!sink || !sink->present)
+        bump(&g_wsurf.swap_no_sink);
+    else
+        bump(sink->present(sink->ctx, this, ra, rb) ? &g_wsurf.slot327_presented : &g_wsurf.swap_refused);
     return 0;
 }
 
