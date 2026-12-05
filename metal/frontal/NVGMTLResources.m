@@ -103,7 +103,7 @@ void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
 }
 @synthesize label = _label;
 - (instancetype)initWithDevice:(NVGMTLDevice *)device data:(NSData *)data error:(NSError **)error
-{
+{ if (error) *error = nil;
     if (!(self = [super init])) return nil;
     _device = device; _data = data;
     const char *why = NULL;
@@ -189,7 +189,7 @@ static NSString *fc_argument(MTLFunctionConstantValues *values, NSString **why)
 }
 
 - (id<MTLFunction>)newFunctionWithName:(NSString *)name constantValues:(MTLFunctionConstantValues *)values error:(NSError **)error
-{
+{ if (error) *error = nil;
     NSString *why = nil, *fc = values ? fc_argument(values, &why) : @"";
     if (!fc) {
         if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"function constants of %@: %@", name, why);
@@ -207,7 +207,7 @@ static NSString *fc_argument(MTLFunctionConstantValues *values, NSString **why)
     handler(f, e);
 }
 - (id<MTLFunction>)newFunctionWithDescriptor:(MTLFunctionDescriptor *)d error:(NSError **)error
-{
+{ if (error) *error = nil;
     if (d.options & MTLFunctionOptionCompileToBinary) {   /* package 7: a binary function is called through a function pointer */
         if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"function %@: MTLFunctionOptionCompileToBinary (binary functions, "
                                         "called through function pointers) is not supported: supportsFunctionPointers is NO", d.name);
