@@ -320,6 +320,21 @@ otro problema. `IOGraphicsAccelerator2::find_vram_descriptor` recorre los frameb
 cada uno su rango de VRAM (`getVRAMRange`, vtable +0x9b0). En 0.5.2 la display machine no tiene ninguno. El registro
 tardío de A8 (#98, 0.5.5) se los da, y NVGFramebuffer devuelve su apertura.
 
+### 9.2.2 Corrección tras el 15.º K1 (05-dic): sin wire no hay page-off
+
+Con 0.5.7, el grant ya funcionaba ("cache: bound at grant/export"), pero el page-off a la IOSurface no llegaba:
+`nvga_ctl surf` paso 6 y `cpulock` pasos 2–5. La causa está en el KDK 25G342:
+
+- `deviceCacheForIOSurface` sí llama a `allocMemory(NULL)` (ranura 36), y crea `NVGAVidMemory` en el recurso +0x88. Lo
+  que no hace es fijar esa VRAM.
+- `IOAccelResource2::pageoffIfNeeded` (0x25270) mira los flags de esa memoria (+0xc). Si es VRAM (0x4) sin fijar (sin
+  0x2), escribe en el log y vuelve sin hacer page-off.
+
+Desde 0.5.8, después de `cache_bind` el grant o export llama a `nvgak::cache_wire`. Este hace `IOAccelVidMemory::wire`
+(ranura 54), que es lo que haría el uso de GPU de la familia: `allocPhysical` encuentra el plano ya enlazado, pone el flag
+0x2 y la familia lleva la cuenta en `vidmem_wired`. Al liberar el recurso, `IOAccelVidMemory::free` lo desfija.
+nvga-slots: "cache: wired at grant/export".
+
 ### 9.3 Contrato con NVGMetal (y con quien lea un plano)
 
 - **Píxeles viejos:** un lector que importó la VRAM y no vuelve a pedirla no ve lo que la CPU escribió después. NVGMetal

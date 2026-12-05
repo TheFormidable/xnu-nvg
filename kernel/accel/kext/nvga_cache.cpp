@@ -41,6 +41,8 @@ void nvga_ios_cache_set_current(OSObject *cache) __asm__("__ZN20IOSurfaceDeviceC
 #define RES_NWORDS  0xac    // uint8_t
 #define RES_TYPE    0x14    // uint8_t: 0xc0 for an IOSurface device cache
 #define RES_CACHE   0xe0    // IOSurfaceDeviceCache *
+#define RES_MEMORY  0x88    // IOAccelMemory *: what allocMemory made (NVGAVidMemory for a device cache), KDK 25G342
+#define MEM_FLAGS   0x0c    // IOAccelMemory flags: 0x2 wired (IOAccelVidMemory::wire), 0x4 video memory
 // IOSurfaceDeviceCache: its IOSurface, its control context (the resource), its plane.
 #define CACHE_SURF  0x10
 #define CACHE_CTX   0x20
@@ -516,6 +518,30 @@ uint32_t nvgak::cache_bind(NVGAccelerator *a, NVGAResource *res, OSObject *surf)
         res->nv.seen_valid = 1;
     }
     nvgak::cache_words(a, res);
+    return NVGA_ST_OK;
+}
+
+// Under the family's lock, after cache_bind: the family's video memory object of the resource wired, as the family's
+// own GPU use would (IOAccelVidMemory::wire: allocPhysical, which finds the plane bound, then the wired flag and the
+// family's accounting). 15th K1: without it IOAccelResource2::pageoffIfNeeded (KDK 25G342, 0x25270) sees video memory
+// that is not wired, logs and returns, so a CPU lock of the IOSurface never reached NVGA's page-off. NVGA_ST_OK or why.
+uint32_t nvgak::cache_wire(NVGAResource *res)
+{
+    if (!res || !res->nv.id)
+        return NVGA_ST_NO_SURFACE;
+    NVGAVidMemory *vm = OSDynamicCast(NVGAVidMemory, *(OSObject *volatile *) at(res, RES_MEMORY));
+    if (!vm) {
+        NVGA_NOT_YET("cache: wire refused (the resource has no NVGAVidMemory)");
+        return NVGA_ST_UNSUPPORTED;
+    }
+    if (*(volatile uint32_t *) at(vm, MEM_FLAGS) & 0x2u)
+        return NVGA_ST_OK;   // wired already
+    if (!vm->wire()) {
+        NVGA_NOT_YET("cache: wire refused (allocPhysical)");
+        return __atomic_load_n(&g_refusal, __ATOMIC_RELAXED) ? __atomic_load_n(&g_refusal, __ATOMIC_RELAXED)
+                                                             : (uint32_t) NVGA_ST_INVALID;
+    }
+    NVGA_SLOT("cache: wired at grant/export");
     return NVGA_ST_OK;
 }
 

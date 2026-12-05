@@ -67,6 +67,9 @@ void cache_words(NVGAccelerator *a, NVGAResource *res);
 // work). On 25G342 the family wires the video memory only on GPU use, so a grant or an export binds first. `surf` is
 // the device cache's IOSurface, held by the caller (NULL only for a resource bound already). NVGA_ST_OK or why not.
 uint32_t cache_bind(NVGAccelerator *a, NVGAResource *res, OSObject *surf);
+// Under the family's lock, after cache_bind: the resource's video memory wired in the family (IOAccelVidMemory::wire),
+// without which the family never pages it off on a CPU lock (25G342). Never from allocPhysical (wire calls it).
+uint32_t cache_wire(NVGAResource *res);
 // Without the family's lock: make NVGA's cache the IOSurface's current one, so that the next CPU lock of the
 // IOSurface pages it off (IOSurfaceDeviceCache::setCurrent), and remember the IOSurface's counters after it.
 void cache_current(OSObject *cache, OSObject *surf);
