@@ -159,11 +159,40 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, NULL);
     VkExtensionProperties *ext = calloc(ne ? ne : 1, sizeof *ext);
     if (!ext || d->vk.EnumerateDeviceExtensionProperties(d->phys, NULL, &ne, ext) < 0) { free(ext); nvg_say(why, why_len, "extensions"); goto fail; }
-    const char *want[4]; uint32_t nw = 0;
+    const char *want[5]; uint32_t nw = 0;
     if ((d->caps.pipeline_binary = has_ext(ext, ne, "VK_KHR_pipeline_binary"))) want[nw++] = "VK_KHR_pipeline_binary";
     if ((d->caps.external_memory_fd = has_ext(ext, ne, "VK_KHR_external_memory_fd"))) want[nw++] = "VK_KHR_external_memory_fd";
     if ((d->caps.external_semaphore_fd = has_ext(ext, ne, "VK_KHR_external_semaphore_fd"))) want[nw++] = "VK_KHR_external_semaphore_fd";
+    if ((d->caps.external_memory_host = has_ext(ext, ne, "VK_EXT_external_memory_host"))) want[nw++] = "VK_EXT_external_memory_host";
     free(ext);
+    if (d->caps.external_memory_host) {
+        VkPhysicalDeviceExternalMemoryHostPropertiesEXT hp = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_MEMORY_HOST_PROPERTIES_EXT };
+        VkPhysicalDeviceProperties2 p2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &hp };
+        PFN_vkGetPhysicalDeviceProperties2 gp2 = (PFN_vkGetPhysicalDeviceProperties2)info->gipa(d->instance, "vkGetPhysicalDeviceProperties2");
+        if (gp2) { gp2(d->phys, &p2); d->caps.host_pointer_align = hp.minImportedHostPointerAlignment; }
+        if (!d->caps.host_pointer_align) d->caps.external_memory_host = 0;   /* not used without its alignment */
+    }
+    {   /* update-after-bind limits of the bindless heap */
+        VkPhysicalDeviceVulkan12Properties p12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES };
+        VkPhysicalDeviceProperties2 p2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &p12 };
+        PFN_vkGetPhysicalDeviceProperties2 gp2 = (PFN_vkGetPhysicalDeviceProperties2)info->gipa(d->instance, "vkGetPhysicalDeviceProperties2");
+        if (gp2) {
+            gp2(d->phys, &p2);
+#define MIN2(a, b) ((a) < (b) ? (a) : (b))
+            d->caps.uab_sampled_images = MIN2(p12.maxPerStageDescriptorUpdateAfterBindSampledImages, p12.maxDescriptorSetUpdateAfterBindSampledImages);
+            d->caps.uab_samplers = MIN2(p12.maxPerStageDescriptorUpdateAfterBindSamplers, p12.maxDescriptorSetUpdateAfterBindSamplers);
+            d->caps.uab_storage_images = MIN2(p12.maxPerStageDescriptorUpdateAfterBindStorageImages, p12.maxDescriptorSetUpdateAfterBindStorageImages);
+            d->caps.uab_resources = MIN2(p12.maxPerStageUpdateAfterBindResources, p12.maxUpdateAfterBindDescriptorsInAllPools);
+#undef MIN2
+        } else d->caps.descriptor_indexing = 0;
+    }
+    d->caps.draw_indirect_first_instance = f2.features.drawIndirectFirstInstance;
+    /* descriptor indexing (the bindless heap of set 2): every feature the heap needs, or none of them */
+    d->caps.descriptor_indexing = f12.runtimeDescriptorArray && f12.descriptorBindingPartiallyBound &&
+        f12.descriptorBindingUpdateUnusedWhilePending && f12.descriptorBindingSampledImageUpdateAfterBind &&
+        f12.descriptorBindingStorageImageUpdateAfterBind && f12.descriptorBindingUniformTexelBufferUpdateAfterBind &&
+        f12.descriptorBindingStorageTexelBufferUpdateAfterBind && f12.shaderSampledImageArrayNonUniformIndexing &&
+        f12.shaderStorageImageArrayNonUniformIndexing;
     if ((info->flags & NVG_DEV_EXPORTABLE_TIMELINE) && !d->caps.external_semaphore_fd) {
         nvg_say(why, why_len, "an exportable timeline was asked for and the device lacks VK_KHR_external_semaphore_fd"); goto fail;
     }
@@ -184,12 +213,20 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
                                              .synchronization2 = VK_TRUE };
     VkPhysicalDeviceVulkan12Features e12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13,
                                              .timelineSemaphore = VK_TRUE, .bufferDeviceAddress = VK_TRUE };
+    if (d->caps.descriptor_indexing) {
+        e12.descriptorIndexing = f12.descriptorIndexing;
+        e12.runtimeDescriptorArray = e12.descriptorBindingPartiallyBound = e12.descriptorBindingUpdateUnusedWhilePending = VK_TRUE;
+        e12.descriptorBindingSampledImageUpdateAfterBind = e12.descriptorBindingStorageImageUpdateAfterBind = VK_TRUE;
+        e12.descriptorBindingUniformTexelBufferUpdateAfterBind = e12.descriptorBindingStorageTexelBufferUpdateAfterBind = VK_TRUE;
+        e12.shaderSampledImageArrayNonUniformIndexing = e12.shaderStorageImageArrayNonUniformIndexing = VK_TRUE;
+    }
     /* VkPhysicalDevicePipelineBinaryFeaturesKHR, spelled out so older headers build it too */
     struct { VkStructureType sType; void *pNext; VkBool32 pipelineBinaries; } epb = {
         (VkStructureType)1000483000 /* VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_BINARY_FEATURES_KHR */, &e12, VK_TRUE };
     VkPhysicalDeviceFeatures2 e2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
                                      .pNext = d->caps.pipeline_binary ? (void *)&epb : (void *)&e12 };
     e2.features.shaderInt64 = VK_TRUE;
+    e2.features.drawIndirectFirstInstance = f2.features.drawIndirectFirstInstance;
     VkDeviceCreateInfo dci = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &e2, 0, 1, &qci, 0, NULL, nw, want, NULL };
     if ((r = d->vk.CreateDevice(d->phys, &dci, NULL, &d->dev))) { nvg_say(why, why_len, "vkCreateDevice: %d", r); d->dev = VK_NULL_HANDLE; goto fail; }
     d->gdpa = d->vk.GetDeviceProcAddr;
@@ -492,6 +529,7 @@ int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, s
 void nvg_buffer_destroy(struct nvg_device *d, struct nvg_buffer *b)
 {
     if (!b) return;
+    if (b->release) { b->release(d, b); return; }   /* memory the device does not own (no-copy buffers) */
     if (defer(d, (struct deferred){ .kind = DEFER_BUFFER, .buffer = b })) {
         d->vk.DeviceWaitIdle(d->dev);   /* no memory to park it: release it once the GPU is idle */
         pthread_mutex_lock(&d->mu); buffer_release(d, b); pthread_mutex_unlock(&d->mu);
