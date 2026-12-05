@@ -349,9 +349,15 @@ bool NVGFramebuffer::start(IOService *provider)
     /* K1 boot 23: WindowServer (with Metal) asked for the current mode with no display behind it ("Setting mode 0x0
      * ... displayID 0x0") and CoreDisplay never made the accelerator's display pipe. Open the GPU and light the native
      * mode now, off this thread, as debug.nvgfb_open does, so a display is there before WindowServer's first look.
-     * enableController still opens (or retries) through the gate if this has not finished or failed. */
-    fOpenWanted = true;
-    kick(fHotplugCall);
+     * enableController still opens (or retries) through the gate if this has not finished or failed.
+     * Only with nvgfbearly=1: the first boot with it (8e72a56, with NVGA nvgadesk=1) hung hard ~37 s in, inside the
+     * GPU open's display enumeration (last line the RM's ACPI DDC stub), so the default stays the open from
+     * IOFramebuffer::open that boots 12-23 ran. */
+    if (nvgfbArgIs1("nvgfbearly")) {
+        FBLOG("nvgfbearly=1: opening the GPU from start");
+        fOpenWanted = true;
+        kick(fHotplugCall);
+    }
     return true;
 }
 
